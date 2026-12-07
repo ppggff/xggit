@@ -7,6 +7,7 @@ import (
 	"go/token"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strconv"
 	"strings"
 	"testing"
@@ -14,6 +15,7 @@ import (
 	"unicode"
 
 	"github.com/egoist/mygo/ui"
+	"xggit/internal/collaboration"
 	"xggit/internal/gitread"
 )
 
@@ -149,5 +151,62 @@ func TestEnglishReadingSurfacesAtCompactWidth(t *testing.T) {
 		if !tt.HasText("Save") || !tt.HasText("Language / 语言") {
 			t.Fatal(tt.Texts())
 		}
+	}
+}
+
+func TestEnglishCommitAndInlineComments(t *testing.T) {
+	a, p, wait := collaborationFixture(t)
+	s := a.current()
+	wait(collabRun(t, a, p, "collaboration.view", collaboration.Request{Kind: "toggle"}))
+	line, err := collaborationLineAnchor(p, "new", 1, 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	const userText = "评论已撤回"
+	actor := collaboration.Actor{ID: "fixture", Name: "代码审阅", Kind: "user"}
+	state := a.collaboration.store.Snapshot()
+	state.Threads["commit-thread"] = collaboration.Thread{
+		ID: "commit-thread", Space: a.collaborationSpace(s), Root: "commit-comment",
+		Anchor: collaborationAnchor(p), Revision: 1, Resolved: true,
+	}
+	state.Comments["commit-comment"] = collaboration.Comment{
+		ID: "commit-comment", Thread: "commit-thread", Actor: actor, Revision: 1, Retracted: true,
+	}
+	state.Threads["line-thread"] = collaboration.Thread{
+		ID: "line-thread", Space: a.collaborationSpace(s), Root: "line-comment", Anchor: line, Revision: 1,
+	}
+	state.Comments["line-comment"] = collaboration.Comment{
+		ID: "line-comment", Thread: "line-thread", Body: userText, Actor: collaboration.Actor{ID: "local-user", Kind: "user", Name: "你"}, Revision: 1,
+	}
+	if err := a.collaboration.store.Commit(state.Revision, state); err != nil {
+		t.Fatal(err)
+	}
+	panel := anchorEditor(line)
+	collabRun(t, a, p, "collaboration.view", collaboration.Request{Kind: "expand", Target: panel, Status: "true"})
+	before := a.collaboration.store.Snapshot()
+	commit := ui.NewTester(func(c *ui.Context) { a.collaborationView(c, s, p, true) }, 850, 480)
+	diff := ui.NewTester(func(c *ui.Context) { a.fileView(c, s, p) }, 1000, 720)
+	assertLabels := func(tt *ui.Tester, labels ...string) {
+		t.Helper()
+		for _, label := range labels {
+			if _, ok := tt.Find(label); !ok {
+				t.Errorf("missing %q: %v", label, tt.Texts())
+			}
+		}
+	}
+
+	a.prefs.Language = "en"
+	commit.SetLocale("en")
+	diff.SetLocale("en")
+	assertLabels(commit, "Commit comments · Threads: 1", "Resolved", "Comment retracted", "Restore comment", actor.Name)
+	assertLabels(diff, "Diff line comments · New L1 · Threads: 1", "Comment list", "You", userText)
+
+	a.prefs.Language = "zh-Hans"
+	commit.SetLocale("zh-Hans")
+	diff.SetLocale("zh-Hans")
+	assertLabels(commit, "提交评论 · 1 个话题", "已解决", "评论已撤回", "恢复评论", actor.Name)
+	assertLabels(diff, "Diff 行评论 · 新版本 L1 · 1 个话题", "评论列表", "你", userText)
+	if after := a.collaboration.store.Snapshot(); !reflect.DeepEqual(after, before) || !p.collaboration.Open || !p.collaboration.Expanded[panel] {
+		t.Fatal("changing the locale changed comments or panel visibility")
 	}
 }

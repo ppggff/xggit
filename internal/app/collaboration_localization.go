@@ -1,7 +1,7 @@
 package app
 
-// These detached labels are only used when drawing the Todo surface.
-var englishTodoLabels = func() map[string]string {
+// These detached labels are used by the discussion and Todo renderers.
+var englishCollaborationLabels = func() map[string]string {
 	labels := map[string]string{}
 	for _, key := range []string{
 		"选择 Todo 或评论", "最新正文", "筛选",
@@ -30,6 +30,24 @@ var englishTodoLabels = func() map[string]string {
 		"发布评论或保存 Todo", "发布评论或保存 Todo · ⌘↵", "保留我的正文，使用最新版本重试",
 		"重试保存草稿", "展开评论组件", "收起评论组件",
 		"评论", "%s · %d 个话题", "暂无评论", "新建话题", "正在检查分支归属…",
+		"%d 个话题待核对", "%d 条回复", "上移",
+		"下移", "关联事项", "分享时原文",
+		"创建时间", "创建者", "删除历史话题",
+		"删除这条话题和 %d 条回复？", "历史评论 %d", "历史话题操作",
+		"原目标不可用", "原记录已更新；草稿未被覆盖。请对照上方最新正文后再决定。", "取消",
+		"你", "回复 · %s", "回复评论", "复制%s编号 %s", "复制评论编号 %s",
+		"存在未提交草稿", "展开评论", "工作区",
+		"已解决", "引用 #%d 操作", "引用（%d）",
+		"当前列表没有可添加的条目", "恢复评论", "打开 Todo：%s",
+		"打开引用 #%d · %s", "打开时核对工作区版本", "折叠评论",
+		"提交", "撤回评论", "新",
+		"旧", "暂无历史评论", "最后回复者",
+		"最近更新", "本次输入超过限制（标题 512 字节、正文 32 KiB），未接受此次修改，原草稿保持。", "此工作区 · 所有范围",
+		"比较", "添加引用", "确认删除",
+		"移除引用", "编辑评论", "编辑说明",
+		"草稿尚未落盘，内容已保留。请重试保存。", "解决话题", "评论列表",
+		"评论已撤回", "话题", "请回到工作区重新选择位置。原草稿可在这里编辑和复制。",
+		"跳转原位置", "跳转原位置 · %s", "重新打开话题",
 	} {
 		labels[key] = localize("en", key)
 	}

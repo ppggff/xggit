@@ -96,8 +96,8 @@ func worktreeCommentScopeLabel(scope string) string {
 	}
 }
 
-func workingCommentOrigin(anchor collaboration.Anchor) string {
-	scope := worktreeCommentScopeLabel(anchor.Source)
+func workingCommentOrigin(anchor collaboration.Anchor, t func(string) string) string {
+	scope := t(worktreeCommentScopeLabel(anchor.Source))
 	if anchor.Path == "" {
 		return scope
 	}
@@ -109,7 +109,7 @@ func workingCommentOrigin(anchor collaboration.Anchor) string {
 	if anchor.EndLine > anchor.Line {
 		lines += fmt.Sprintf("–%d", anchor.EndLine)
 	}
-	return fmt.Sprintf("%s · %s %s · %s", scope, anchor.Path, lines, side)
+	return fmt.Sprintf("%s · %s %s · %s", scope, anchor.Path, lines, t(side))
 }
 
 func (a *App) workingCommentLocationKey(s *session, p *page) string {

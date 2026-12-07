@@ -7892,9 +7892,9 @@
       "reason": "仓库与页的前台代次共同标识连续显示的原生阅读场景。 正文采用共用挂载键，原文件版本与阅读原语仍由正文协议校验。"
     },
     "internal/app/filebody_projection.go:*App.projectFileBodyText": {
-      "digest": "d21c18488cb9fabe30f78c510a2a0de43fd8b89842dae6e04a3120c642b82e9a",
+      "digest": "065de6a5174ea0b531e07e41e4abeea1d05146d5fff9d26f5a9020ccaa531974",
       "kind": "execution",
-      "reason": "投影时冻结两级导航寿命、显示模式、原页面的阅读目标和命令合同。 第 5 步：只投影原页和正文版本有效的淡框值。无执行或仓库读能力进入原生组件。 冻结当前已生效的 Diff 标记位置，仅向组件提供值。 根据所渲染的正文种类，从原标签页读取对应的折行值。 同一快照携带两个独立值，后台阅读器不随前台模式改写。 脱离投影只携带当前标签页已提交的分隔比例。"
+      "reason": "投影时冻结两级导航寿命、显示模式、原页面的阅读目标和命令合同。 第 5 步：只投影原页和正文版本有效的淡框值。无执行或仓库读能力进入原生组件。 冻结当前已生效的 Diff 标记位置，仅向组件提供值。 根据所渲染的正文种类，从原标签页读取对应的折行值。 同一快照携带两个独立值，后台阅读器不随前台模式改写。 脱离投影只携带当前标签页已提交的分隔比例。 正文投影提供本地化菜单及行内讨论标签，原命令参数、来源锚点和挂载验证沿用原合同。"
     },
     "internal/app/filebody_reader_commands.go:*App.applyFileReader": {
       "digest": "15925611761f016dc5cfc5e9764085b4771c0ea30f06d8a90c7aa8c44f401c0e",
@@ -8272,9 +8272,9 @@
       "reason": "H17: Builds private menu callbacks over frozen original Values, including recursive submenus; delayed choices cannot be re-stamped with the current frame."
     },
     "internal/filebodyui/surface.go:*native.menuButton": {
-      "digest": "8cc231bc8708a7d7c7f5b619c5f478bef4c13cc01d9126584411ca617e95ced8",
+      "digest": "0de7472e7424c64a889ec3d93c10cb3583ed650a7faf014be85561a358453efd",
       "kind": "component",
-      "reason": "Unified Todo comment index 2026-11-14: Native side-local annotations preserve EOF and clipping; gutter/selected-line actions map file coordinates and return proposals without executing commands."
+      "reason": "Unified Todo comment index 2026-11-14: Native side-local annotations preserve EOF and clipping; gutter/selected-line actions map file coordinates and return proposals without executing commands. 所选行评论使用已投影的菜单标签，命令参数仍来自原 Diff 选区及冻结视图。"
     },
     "internal/filebodyui/view.go:*Runtime.RenderText": {
       "digest": "ba43e23bd036c92149dce8fdfad24e60bea7a0e379b6e9c674ae15c396e8667b",
@@ -11267,9 +11267,9 @@
       "reason": "Dispatches thread.delete through collaboration command preparation; agent admission still excludes it."
     },
     "internal/app/collaboration_host.go:*App.collaborationView": {
-      "digest": "dd20338a4b0649fa22238475a6b944d7cc0538336322ca39045361f94a8aa5ac",
+      "digest": "341a60738a63c19ef611b8b0046b61b8b68a22c5baeaaa8604985fa373043d7d",
       "kind": "command-entry",
-      "reason": "按原界面 locale 投影脱离业务的 Todo 标签，原页面挂载、输入交接和正式协作命令分派继续使用同一路由。"
+      "reason": "按原界面 locale 投影脱离业务的 Todo 标签，原页面挂载、输入交接和正式协作命令分派继续使用同一路由。 使用窗口语言构建投影，原挂载验证与动作分派沿用稳定命令。"
     },
     "internal/app/collaboration_host.go:collaborationDraft": {
       "digest": "740d05e3d9bb2294354797cdc33b634eaaea3746982033101e4f14999efe4ae0",
@@ -11312,9 +11312,9 @@
       "reason": "仅返回逻辑行、偏移和列表位置；面板与滚动目标由宿主确定。"
     },
     "internal/collaborationui/view.go:Render": {
-      "digest": "b2cd6974268645ad701efa2730c33cdf48a011cf59ea02cb53e02421fcfa3a54",
+      "digest": "fe22ee32c2f8348443c2b48f5327c2ca3c43d35bf83a6d9c6be2d24fff4c4056",
       "kind": "component",
-      "reason": "Todo 类型及状态从同一选项定义绘制菜单和活动条件。缩短长分支，条件窄栏换行，各清除动作沿原页面协作命令；恢复只显示现有值。 分支归属等待提示随应用语言显示。 组件独有输入缓冲区与草稿分开，变更及发布交给已有协作命令；分隔预览等至松开。"
+      "reason": "Todo 类型及状态从同一选项定义绘制菜单和活动条件。缩短长分支，条件窄栏换行，各清除动作沿原页面协作命令；恢复只显示现有值。 分支归属等待提示随应用语言显示。 组件独有输入缓冲区与草稿分开，变更及发布交给已有协作命令；分隔预览等至松开。 评论类型和无障碍标签按窗口语言显示，原选择、搜索偏移和状态命令沿用既有合同。"
     },
     "internal/collaborationui/view.go:short": {
       "digest": "28c7097730b9d7a62543f01bbb56e3bd9a3cc1f738991eef906171a434d604d9",
@@ -11382,9 +11382,9 @@
       "reason": "Pure detail text projection. Suppresses an identical body only when a visible discussion root supplies it."
     },
     "internal/collaborationui/view.go:renderComposer": {
-      "digest": "74f2cfedd20f0af51c280a28ac8d7cb1fd57816126ba1455c1f6053b033c327c",
+      "digest": "36ab9ef79ef7fd17364999353886d36e6b2714b8d05d3bbbc99dd8abdf3b80e7",
       "kind": "component",
-      "reason": "新建、编辑及回复的控件标签按应用语言渲染，原页面草稿、保存发布、输入与组字命令路线保持。 组件独有输入缓冲区与草稿分开，变更及发布交给已有协作命令；分隔预览等至松开。"
+      "reason": "新建、编辑及回复的控件标签按应用语言渲染，原页面草稿、保存发布、输入与组字命令路线保持。 组件独有输入缓冲区与草稿分开，变更及发布交给已有协作命令；分隔预览等至松开。 草稿校验与错误提示按窗口语言显示，输入事件、校验和发布沿用原草稿合同。"
     },
     "internal/app/collaboration_anchors.go:anchorEditor": {
       "digest": "3c91a5957422f0de523b626545fd6a9ab6313baa8164165203a431c1d4609740",
@@ -11432,9 +11432,9 @@
       "reason": "Checks the active mount; relocated working lines require a scoped live lookup and matching text on the displayed line. A pinned draft may remain on the verified outgoing body."
     },
     "internal/app/collaboration_host.go:*App.collaborationModel": {
-      "digest": "1e14cd59e27a085bf74d83a8a4af2d22ca97326e0a2a07328919c0d8ff71cea3",
+      "digest": "f888eddb33ae4e2150007115ccd9faf80e44dc5a4e64f1381a4a19e4cb9025d8",
       "kind": "execution",
-      "reason": "Projects active discussions across scopes only for the same worktree in the overall panel. Derives source links and history from location results while retaining the exact original composer identity. Reads a detached list value from the addressed Todo tab and reads discussion state from that page. Compact panels do not acquire an inactive list. 只有已挂载编辑器才读取本仓库可见作者的公开编号和显示名，作者选择使用原草稿保存与恢复。 第 6 步：为选中事项投影单层引用的显示值，保留原列表缓存和草稿归属。 定位时将文字从 Todo 列表的筛选条件中排除，原过滤文字保存在页面；列表与命令使用同一状态、类型与分支范围。 Todo 投影从共享布局读取分栏高度，筛选、定位和滚动仍来自当前页。"
+      "reason": "Projects active discussions across scopes only for the same worktree in the overall panel. Derives source links and history from location results while retaining the exact original composer identity. Reads a detached list value from the addressed Todo tab and reads discussion state from that page. Compact panels do not acquire an inactive list. 只有已挂载编辑器才读取本仓库可见作者的公开编号和显示名，作者选择使用原草稿保存与恢复。 第 6 步：为选中事项投影单层引用的显示值，保留原列表缓存和草稿归属。 定位时将文字从 Todo 列表的筛选条件中排除，原过滤文字保存在页面；列表与命令使用同一状态、类型与分支范围。 Todo 投影从共享布局读取分栏高度，筛选、定位和滚动仍来自当前页。 讨论文案按应用语言投影，仓库正文和锚点按原记录传递，加载快照不执行操作。 回复标题中的本机作者标签随语言显示，原作者身份仍从原消息读取。"
     },
     "internal/app/collaboration_host.go:*App.consumeCollaborationActions": {
       "digest": "73af5ce3d899e31f7f783cfb12d4d28b11050661b24842bb645008f014008ac5",
@@ -11467,19 +11467,19 @@
       "reason": "Formats a supplied stored millisecond timestamp in local time for display and tooltip. Reads no current time and writes no state."
     },
     "internal/collaborationui/todo_metadata.go:todoMetadataCell": {
-      "digest": "d9b15e6c03274f9fc75ac497b6ba60001c5ef1974a0cdf0bcb8be9e847197b31",
+      "digest": "85d0d77c462bafe6125e43047ad8767d1b38ea8ba163cc0ee97f5ba684fc6e87",
       "kind": "component",
-      "reason": "Draws passive metadata for the provided row with named hover and accessibility help for the headerless columns. Pointer input passes through to the existing native table selection. 列表类型列可绘制投影提供的关键词样式，无语义事件或状态写入。"
+      "reason": "Draws passive metadata for the provided row with named hover and accessibility help for the headerless columns. Pointer input passes through to the existing native table selection. 列表类型列可绘制投影提供的关键词样式，无语义事件或状态写入。 翻译派生的类别和字段名，日期、作者名和编号保留原投影数据。"
     },
     "internal/collaborationui/todo_metadata.go:todoSource": {
-      "digest": "e1dfb8fbe66db1ebf5fa2b33ccccd99dc9d8ee3373bbf6bd6476b101ec062cbb",
+      "digest": "663d5086eef1dd756b0c07946e63aedd1cea00f3cc2c4aea705979e8384ac4d6",
       "kind": "component",
-      "reason": "Formats detached anchor values for the source row and tooltip. Does not read Git or retain selection state."
+      "reason": "Formats detached anchor values for the source row and tooltip. Does not read Git or retain selection state. 只有来源类别和侧标记按语言投影，原 Git 路径、对象和行号仍为数据。"
     },
     "internal/collaborationui/todo_metadata.go:todoSourceLink": {
-      "digest": "5efc454bdc9005236b85def40f0c43432a4a7e7b214fc865ec24ad9e5a41d6bb",
+      "digest": "c8e99aad28f6b7d7e5b80298e592f60032dda386b14d3615455c0acc322a3dd3",
       "kind": "component",
-      "reason": "Draws a compact source control in the title row, with clipped text and a full tooltip. Reports a native click to Render for the existing comment.locate proposal. Holds no execution capability."
+      "reason": "Draws a compact source control in the title row, with clipped text and a full tooltip. Reports a native click to Render for the existing comment.locate proposal. Holds no execution capability. 定位按钮按窗口语言显示，通过原命令跳往原锚点。"
     },
     "internal/collaborationui/view.go:statusAction": {
       "digest": "638f85fd6c363507d078d24565ff580937854e28e872dfcb4ef4b1eaea769c7d",
@@ -11627,19 +11627,19 @@
       "reason": "Retains only the mounted outgoing editor with the same document and typed anchor during the reading transition."
     },
     "internal/collaborationui/comments.go:*commentRenderer.comment": {
-      "digest": "953d42fb37ebbcf7c413f079c038880526cd5fdef39744cf8e515483208a0309",
+      "digest": "9186ae9d4e7ff180e891448e7dfc217cd4b4f75745be8750c0f4457fc0f75198",
       "kind": "component",
-      "reason": "行按钮仅报告行对象、期望修订及本次动作，原挂载补全作用域。 评论作者行显示独立评论号，紧凑讨论根行另显示同一话题号。两者只报告 clipboard.copy 意图，折叠、编辑、阅读恢复沿用原入口。 已解决标签保留在作者之前。 署名行展示发表时的 AI 身份和公开作者编号，复制、回复及折叠继续原命令路径。"
+      "reason": "行按钮仅报告行对象、期望修订及本次动作，原挂载补全作用域。 评论作者行显示独立评论号，紧凑讨论根行另显示同一话题号。两者只报告 clipboard.copy 意图，折叠、编辑、阅读恢复沿用原入口。 已解决标签保留在作者之前。 署名行展示发表时的 AI 身份和公开作者编号，复制、回复及折叠继续原命令路径。 评论状态、操作标签和编号按窗口语言显示。回复、折叠、撤回及恢复沿用原目标、修订和命令。 本机作者标签按窗口语言显示，自定义作者名和动作归属保留原数据。"
     },
     "internal/collaborationui/comments.go:*commentRenderer.header": {
-      "digest": "cf5ef5ccf26c8336d46d353cb244fbb6b0d0b12f1c00914f479d6f00de446a0e",
+      "digest": "1b21e419ac101c34bf9cec4117be88e101478bc799510e87074953d154290928",
       "kind": "component",
-      "reason": "展开回报只含新姿态，新建话题使用挂载时的目标。 使用应用语言显示讨论组名称、话题数及辅助名称，继续走原折叠与新建命令。"
+      "reason": "展开回报只含新姿态，新建话题使用挂载时的目标。 使用应用语言显示讨论组名称、话题数及辅助名称，继续走原折叠与新建命令。 面板和历史入口只变化显示文案，打开与折叠沿用原目标和讨论视图命令。"
     },
     "internal/collaborationui/comments.go:*commentRenderer.linkedTodo": {
-      "digest": "f1f73c82f28a950c852a5f2f11b50fcac01f48d6fbeec7c6f0386fe0eda153da",
+      "digest": "73d6db6a2b6b835158eebad589954f18a5d2ed61b12291589e48009b0f128bd0",
       "kind": "component",
-      "reason": "报告被点击的 Todo 条目，宿主执行定位或页面选择。"
+      "reason": "报告被点击的 Todo 条目，宿主执行定位或页面选择。 本地化默认标题和操作标签，打开维持原 Todo ID 和命令。"
     },
     "internal/collaborationui/comments.go:*commentRenderer.prelude": {
       "digest": "ddd5076a79a640523c36aab10ef1967dcea6d9915c039574ff4ed5c26f233e7c",
@@ -11672,19 +11672,19 @@
       "reason": "Matches an existing editor only on an interactive discussion. An aggregated source link cannot acquire input ownership."
     },
     "internal/collaborationui/discussion_list.go:renderWindowedDiscussion": {
-      "digest": "d6eeff7d846482d320f851b4bc0870bec3fb2d63a7b5feb1d402fac47495da65",
+      "digest": "0ecc0d7cb937491c1433adcfb84b1905acbda23c428ea290d85b1655d0ad21f7",
       "kind": "component",
-      "reason": "Native List preserves focused rows, logical reading and natural inline height. Renders the cached prelude body and emits only the same view and discussion proposals. 第 6 步：复用既有虚拟滚动绘制引用行，将选择和编辑提案交原宿主。 长讨论按消息身份恢复列表，逐行绘制沿用原草稿与讨论命令。 只有嵌在 Diff 内的已展开讨论截获纵向滚轮，继续按对应评论行键报告阅读位置。"
+      "reason": "Native List preserves focused rows, logical reading and natural inline height. Renders the cached prelude body and emits only the same view and discussion proposals. 第 6 步：复用既有虚拟滚动绘制引用行，将选择和编辑提案交原宿主。 长讨论按消息身份恢复列表，逐行绘制沿用原草稿与讨论命令。 只有嵌在 Diff 内的已展开讨论截获纵向滚轮，继续按对应评论行键报告阅读位置。 空态及无障碍标签使用窗口语言，阅读位置及报告沿用原列表合同。"
     },
     "internal/collaborationui/working_history.go:renderWorkingCommentHistory": {
-      "digest": "e236470605e228ddaf606f20a8a3c1253e9a25e51447ffa37b0162f5301a31b3",
+      "digest": "c35961419c6ecdb121d347dbd7e8f3165ab47856003168e578de8a6e30880ba6",
       "kind": "component",
-      "reason": "历史行确认与删除按所示线程修订发出，沿稳定命令应用。"
+      "reason": "历史行确认与删除按所示线程修订发出，沿稳定命令应用。 历史话题状态和删除提示按窗口语言显示，历史面板状态及确认修订沿用原命令。"
     },
     "internal/collaborationui/working_history.go:renderHistoricalReplies": {
-      "digest": "98fd199ac38fe75a8ab5ced1e16f93906b70ac74ce234475460812c695fdffb9",
+      "digest": "1b6e8322033e0a984189bbb07897bb3858e939b9133708c3a0b2497b37ae83d2",
       "kind": "component",
-      "reason": "Displays the detached history body in parent-child order with bounded indentation and no edit or write authority."
+      "reason": "Displays the detached history body in parent-child order with bounded indentation and no edit or write authority. 历史消息撤回占位使用窗口语言，作者和可见正文保持原值。 本机作者标签按窗口语言显示，历史消息仍只读。"
     },
     "internal/app/collaboration_index.go:*App.prepareCommentLocation": {
       "digest": "7ababc2af00126a974fd11d3cff1a77aeb8a6fd32e2874449a8079c684291b76",
@@ -11987,14 +11987,14 @@
       "reason": "构造只读失败报告，携带原挂载、正文、阅读版本与原阅读值。"
     },
     "internal/collaborationui/todo_metadata.go:entryNumber": {
-      "digest": "c517491f91b7431ea1b617f395920b90737569d358231b04b714eb5d71c38f89",
+      "digest": "97d9464389473a4176a044fe4e06c5934e28fdae241ba5b2e68e032e574de9ac",
       "kind": "component",
-      "reason": "将联合索引行映射至原 Todo 或话题内部身份，只返回脱离业务权限的复制意图。无设置或恢复。 接收可选的编号高亮段，沿原公开编号复制意图返回。"
+      "reason": "将联合索引行映射至原 Todo 或话题内部身份，只返回脱离业务权限的复制意图。无设置或恢复。 接收可选的编号高亮段，沿原公开编号复制意图返回。 投影标签用于复制提示，原 Todo 和话题编号身份沿用原合同。"
     },
     "internal/collaborationui/todo_metadata.go:numberButton": {
-      "digest": "e7737e625a147c82324ec3d45cf1728236d8fb1ced21e088753b8579c21ec04b",
+      "digest": "d1749a2b4a48fb96062f223325cf1f0fef7cab2905ae74072f3fa2b14afe9249",
       "kind": "component",
-      "reason": "普通文本作为可聚焦按钮，只报告已渲染对象类型和内部 ID，正式剪贴板命令在宿主执行。无独立业务状态、设置和恢复。 仅绘制编号高亮的独立文字样式，按钮仍返回原复制提案。"
+      "reason": "普通文本作为可聚焦按钮，只报告已渲染对象类型和内部 ID，正式剪贴板命令在宿主执行。无独立业务状态、设置和恢复。 仅绘制编号高亮的独立文字样式，按钮仍返回原复制提案。 编号的显示和提示按窗口语言排版，返回原复制意图及稳定目标。 评论复制提示使用单数文案，沿原复制类型和内部 ID 提交。"
     },
     "internal/app/cli_ui_show.go:*App.revealCLILine": {
       "digest": "10f02dd24c68b356a4e539eff743536974979baeba7e07d6ef4574cf4ee68d66",
@@ -12067,14 +12067,14 @@
       "reason": "组合原生报告包含所属事项修订和目标身份，不持有执行能力。"
     },
     "internal/collaborationui/todo_references.go:renderReferenceHeader": {
-      "digest": "224a6651143cd33b1008ccd40df794810fef0879514f42bc8e70fc43ea69c7e0",
+      "digest": "6e1929a3f7b662bf9b84396271ca0a0d7b145df5218297798f8594627eec1616",
       "kind": "component",
-      "reason": "在原生菜单打开修订内提出添加引用请求，由宿主提交 todo.update。"
+      "reason": "在原生菜单打开修订内提出添加引用请求，由宿主提交 todo.update。 引用菜单文案按窗口语言显示，仍按菜单打开时的 Todo 修订和原引用命令提交。"
     },
     "internal/collaborationui/todo_references.go:renderTodoReference": {
-      "digest": "ec8112de5429914d99af5302dd7df08c71b20d105a37687a479fa049163a0a59",
+      "digest": "d1bb00d58fef2ceb01256bc3916fb5b6c6e4830282ecb6520cf64f53e2da8d7c",
       "kind": "component",
-      "reason": "引用打开和编辑均发语义报告，源对象不由组件修改。"
+      "reason": "引用打开和编辑均发语义报告，源对象不由组件修改。 引用操作和状态显示本地化，动作只携带当前 Todo、引用及修订。"
     },
     "internal/app/todo_list_find.go:*App.projectTodoFind": {
       "digest": "0606508e8482ac2771c3a809ea878ae76b50b397b195b672ef2348f11e627b8b",

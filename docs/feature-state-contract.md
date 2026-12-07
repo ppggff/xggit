@@ -53,6 +53,12 @@ Diff 行级现场标记的细线覆盖正文与行号槽，颜色随窗口主题
 
 主题属于应用偏好，默认使用内置「深色」（空 ID）。切换仓库、页面或文件沿用当前主题，重启从设置恢复。右上角「⋯ → 主题」和「设置 → 通用与外观」共用 `ui.state.themes` 的选项和顺序。标题栏勾选 `ui.state.layout.theme` 对应的生效主题，选择时通过 `theme.select` 立即保存。设置通过 `settings.edit` 和 `settings.apply` 编辑和保存。快捷切换保留已编辑的主题和其他设置草稿，设置中未编辑的主题字段同步更新。
 
+## 评论界面语言
+
+评论面板、行内讨论、工作区历史和 Todo 中的讨论界面使用应用语言设置。旧设置无语言值时按原默认值显示中文，使用 `settings.edit` 修改 `language` 后由 `settings.apply` 保存。切换仓库、页面或文件及重启均从当前应用语言生成文案。`ui.state.layout.language` 返回生效语言。
+
+语言切换保留原讨论、作者、草稿、来源锚点和阅读位置。评论操作沿用 `collaboration.view`、`thread.create`、`comment.reply`、`comment.edit`、`comment.retract`、`comment.restore`、`thread.resolve`、`thread.reopen`、`thread.delete` 和 `comment.locate`。讨论开关和阅读位置仍从 `ui.state.repositories[].pages[].collaboration` 查询，工作区历史仍使用 `workingComments`。恢复按保存的页面状态重新投影。
+
 ## 各阅读器自动换行
 
 在「设置 → 阅读与 Diff」用 `settings.edit` 编辑下表所列字段，`settings.apply` 保存。字段值是字符串 `"true"` 或 `"false"`。取消丢弃草稿，打开中的设置草稿随工作区保存。全新安装六项默认关闭。`ui.state.layout` 以同名布尔字段返回六项生效的应用设置。

@@ -89,7 +89,7 @@ func (a *App) projectFileBodyText(c *ui.Context, owner *session, p *page) (fileB
 		options.ContextLines = n
 	}
 
-	options.DiffLabels = filebodyview.DiffLabels{Up: tr(c, "展开上方 20 行"), Down: tr(c, "展开下方 20 行"), AllAbove: tr(c, "展开上方全部隐藏行"), AllBelow: tr(c, "展开下方全部隐藏行"), All: tr(c, "展开此段"), Omitted: tr(c, "省略 %d 行")}
+	options.DiffLabels = filebodyview.DiffLabels{CommentSelection: tr(c, "评论选中行"), Up: tr(c, "展开上方 20 行"), Down: tr(c, "展开下方 20 行"), AllAbove: tr(c, "展开上方全部隐藏行"), AllBelow: tr(c, "展开下方全部隐藏行"), All: tr(c, "展开此段"), Omitted: tr(c, "省略 %d 行")}
 	options.ReaderLabels = filebodyview.ReaderLabels{FindText: tr(c, "查找文本"), GoToText: tr(c, "跳转到行"), CloseFind: tr(c, "关闭文件内查找"), CloseGoTo: tr(c, "关闭文件跳行"), CaseSensitive: tr(c, "区分大小写"), WholeWord: tr(c, "全词匹配"), Regexp: tr(c, "正则表达式"), InSelection: tr(c, "仅选中范围"), Previous: tr(c, "上一个匹配"), Next: tr(c, "下一个匹配")}
 	for _, target := range targets {
 		args := uiCommandArgs{Scope: "page", Target: target, Repository: a.repositoryCommandKey(owner), Page: p.id}
@@ -160,7 +160,7 @@ func (a *App) projectFileBodyText(c *ui.Context, owner *session, p *page) (fileB
 		sort.Strings(keys)
 		for _, key := range keys {
 			anchor := anchors[key]
-			m := a.collaborationModel(owner, p, true, &anchor)
+			m := a.collaborationModel(owner, p, true, &anchor, c.Locale())
 			m.Scene += "/" + key
 			mount := a.bindCollaborationMount(owner, p, &m, true)
 			if frame.comments == nil {
@@ -170,11 +170,11 @@ func (a *App) projectFileBodyText(c *ui.Context, owner *session, p *page) (fileB
 			if row, ok := locations[key]; ok {
 				anchor.Line, anchor.EndLine = row.Line, row.End
 			}
-			sideLabel := "新版本"
+			sideLabel := tr(c, "新版本")
 			if anchor.Side == "old" {
-				sideLabel = "旧版本"
+				sideLabel = tr(c, "旧版本")
 			}
-			m.Label = fmt.Sprintf("%s · %s L%d", collaboration.AnchorTag(anchor.Kind), sideLabel, anchor.Line)
+			m.Label = fmt.Sprintf("%s · %s L%d", tr(c, collaboration.AnchorTag(anchor.Kind)), sideLabel, anchor.Line)
 			if anchor.EndLine > anchor.Line {
 				m.Label += fmt.Sprintf("–L%d", anchor.EndLine)
 			}

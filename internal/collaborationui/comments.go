@@ -167,7 +167,7 @@ func (r *commentRenderer) header(c *ui.Context) {
 		}
 		if m.WorkingHistory && m.Expanded {
 			ui.Box(c).Grow(1)
-			label := fmt.Sprintf("历史评论 %d", m.HistoryCount)
+			label := fmt.Sprintf(m.Text("历史评论 %d"), m.HistoryCount)
 			if ui.Button(c.Key("working-comment-history"), label).Clicked() {
 				r.emit("collaboration.view", Input{Kind: "history-toggle"})
 			}
@@ -179,10 +179,10 @@ func (r *commentRenderer) linkedTodo(c *ui.Context, id string) {
 	m := r.model
 	title := m.TodoTitles[id]
 	if title == "" {
-		title = "关联事项"
+		title = m.Text("关联事项")
 	}
 	ui.Row(c).Padding(2, 22).Children(func() {
-		link := ui.ButtonBase(c.Key("linked"+id)).Role(ui.RoleButton).Label("打开 Todo："+title).Tooltip(title).Padding(2, 4)
+		link := ui.ButtonBase(c.Key("linked"+id)).Role(ui.RoleButton).Label(fmt.Sprintf(m.Text("打开 Todo：%s"), title)).Tooltip(title).Padding(2, 4)
 		link.Children(func() { ui.Text(c, "↗ "+short(title)).FontSize(11).TextColor(c.Theme().TextMuted) })
 		if link.Clicked() {
 			if m.Compact {
@@ -195,6 +195,7 @@ func (r *commentRenderer) linkedTodo(c *ui.Context, id string) {
 }
 
 func (r *commentRenderer) comment(c *ui.Context, th collaboration.Thread, co collaboration.Comment, children []string) {
+	m := r.model
 	id := co.ID
 	origin, readOnly := r.model.WorkingOrigins[th.ID]
 	folded := r.model.Collapsed[id]
@@ -202,22 +203,22 @@ func (r *commentRenderer) comment(c *ui.Context, th collaboration.Thread, co col
 	hover := row.Hovered() || row.FocusWithin()
 	row.Children(func() {
 		ui.Row(c).FillWidth().MinWidth(0).Gap(4).Children(func() {
-			icon, label := "down", "折叠评论"
+			icon, label := "down", m.Text("折叠评论")
 			if folded {
-				icon, label = "right", "展开评论"
+				icon, label = "right", m.Text("展开评论")
 			}
 			if iconButton(c, "fold", label, icon, true).Clicked() {
 				r.emit("collaboration.view", Input{Kind: "collapse", Target: id, Status: fmt.Sprint(!folded)})
 			}
 			if r.model.Compact && id == th.Root {
-				if copy, clicked := numberButton(c, th.PublicNumber, "话题", "thread-number", th.ID, true); clicked {
+				if copy, clicked := numberButton(c, m, th.PublicNumber, "话题", "thread-number", th.ID, true); clicked {
 					r.actions = append(r.actions, copy)
 				}
 			}
 			if th.Resolved && id == th.Root {
-				ui.Text(c, "已解决").FontSize(10).TextColor(c.Theme().TextMuted).Padding(1, 5).Radius(3).Background(c.Theme().SurfaceHover).Border(1, c.Theme().Border)
+				ui.Text(c, m.Text("已解决")).FontSize(10).TextColor(c.Theme().TextMuted).Padding(1, 5).Radius(3).Background(c.Theme().SurfaceHover).Border(1, c.Theme().Border)
 			}
-			name := co.Actor.Name
+			name := m.CommentAuthor(co)
 			if co.Actor.Kind == "agent" {
 				name = "AI · " + name
 				if number := co.Actor.PublicNumber; number != 0 && co.Actor.Name != fmt.Sprintf("AI #%d", number) {
@@ -225,7 +226,7 @@ func (r *commentRenderer) comment(c *ui.Context, th collaboration.Thread, co col
 				}
 			}
 			ui.Text(c, name).FontSize(11).TextColor(c.Theme().TextMuted).SingleLine().Ellipsis("…").MinWidth(0).Shrink(1).Tooltip(name)
-			if copy, clicked := numberButton(c, co.PublicNumber, "评论", "comment-number", id, false); clicked {
+			if copy, clicked := numberButton(c, m, co.PublicNumber, "评论", "comment-number", id, false); clicked {
 				r.actions = append(r.actions, copy)
 			}
 			if date, full := todoDate(co.Created); date != "" {
@@ -234,7 +235,7 @@ func (r *commentRenderer) comment(c *ui.Context, th collaboration.Thread, co col
 			if folded {
 				summary := co.Body
 				if co.Retracted {
-					summary = "评论已撤回"
+					summary = m.Text("评论已撤回")
 				}
 				ui.Text(c, short(summary)).SingleLine().Ellipsis("…").Shrink(1).MinWidth(0)
 			}
@@ -243,12 +244,12 @@ func (r *commentRenderer) comment(c *ui.Context, th collaboration.Thread, co col
 				if !cached {
 					count = r.descendants(id, map[string]bool{})
 				}
-				ui.Text(c, fmt.Sprintf("%d 条回复", count)).FontSize(11).TextColor(c.Theme().TextMuted)
+				ui.Text(c, fmt.Sprintf(m.Text("%d 条回复"), count)).FontSize(11).TextColor(c.Theme().TextMuted)
 			}
 			if readOnly {
 				return
 			}
-			if !th.Resolved && iconButton(c, "reply", "回复评论", "reply", hover).Clicked() {
+			if !th.Resolved && iconButton(c, "reply", m.Text("回复评论"), "reply", hover).Clicked() {
 				target := "reply-to:" + id
 				if id == th.Root {
 					for _, d := range r.model.Drafts {
@@ -260,21 +261,21 @@ func (r *commentRenderer) comment(c *ui.Context, th collaboration.Thread, co col
 				}
 				r.edit(target)
 			}
-			if !co.Retracted && iconButton(c, "edit", "编辑评论", "edit", hover).Clicked() {
+			if !co.Retracted && iconButton(c, "edit", m.Text("编辑评论"), "edit", hover).Clicked() {
 				r.edit("comment:" + id)
 			}
 			cmd := "comment.retract"
-			label, icon = "撤回评论", "archive"
+			label, icon = m.Text("撤回评论"), "archive"
 			if co.Retracted {
-				cmd, label, icon = "comment.restore", "恢复评论", "undo"
+				cmd, label, icon = "comment.restore", m.Text("恢复评论"), "undo"
 			}
 			if iconButton(c, "retract", label, icon, hover).Clicked() {
 				r.emit(cmd, Input{Target: id, ExpectedRevision: co.Revision})
 			}
 			if id == th.Root {
-				cmd, label, icon = "thread.resolve", "解决话题", "check"
+				cmd, label, icon = "thread.resolve", m.Text("解决话题"), "check"
 				if th.Resolved {
-					cmd, label, icon = "thread.reopen", "重新打开话题", "reopen"
+					cmd, label, icon = "thread.reopen", m.Text("重新打开话题"), "reopen"
 				}
 				if iconButton(c, "resolve", label, icon, hover).Clicked() {
 					r.emit(cmd, Input{Target: th.ID, ExpectedRevision: th.Revision})
@@ -283,7 +284,7 @@ func (r *commentRenderer) comment(c *ui.Context, th collaboration.Thread, co col
 			}
 		})
 		if readOnly && id == th.Root {
-			label := "跳转原位置 · " + origin
+			label := fmt.Sprintf(m.Text("跳转原位置 · %s"), origin)
 			link := ui.ButtonBase(c.Key("working-origin")).Role(ui.RoleButton).Label(label).Tooltip(origin).MinWidth(0).Padding(2, 22)
 			link.Children(func() {
 				ui.Text(c, "↗ "+origin).FontSize(11).TextColor(c.Theme().TextMuted).SingleLine().Ellipsis("…").MinWidth(0)
@@ -295,7 +296,7 @@ func (r *commentRenderer) comment(c *ui.Context, th collaboration.Thread, co col
 		if !folded {
 			body := co.Body
 			if co.Retracted {
-				body = "评论已撤回"
+				body = m.Text("评论已撤回")
 			}
 			ui.Text(c, body).Selectable().Padding(0, 22).FillWidth()
 		}
@@ -304,9 +305,9 @@ func (r *commentRenderer) comment(c *ui.Context, th collaboration.Thread, co col
 	if matchesComposer(r.model, th, id) {
 		ui.Column(c).FillWidth().Padding(2, 22).Children(func() {
 			editor := r.model
-			editor.EditorLabel = "回复 · " + co.Actor.Name
+			editor.EditorLabel = fmt.Sprintf(m.Text("回复 · %s"), m.CommentAuthor(co))
 			if editor.Publish == "comment.edit" {
-				editor.EditorLabel = "编辑评论"
+				editor.EditorLabel = m.Text("编辑评论")
 			}
 			r.actions = append(r.actions, renderComposer(c, editor, r.inputRuntime)...)
 		})

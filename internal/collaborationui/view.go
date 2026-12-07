@@ -78,20 +78,23 @@ func Render(c *ui.Context, m Model, inputs ...*InputRuntime) []Action {
 							actions = append(actions, statusAction(entry, done))
 						}
 						match := m.SearchMatches[entry.ID]
-						if copy, clicked := entryNumber(c, entry, todoNumberHighlight(m, entry, match)...); clicked {
+						if copy, clicked := entryNumber(c, m, entry, todoNumberHighlight(m, entry, match)...); clicked {
 							actions = append(actions, copy)
 						}
 						heading := entry.Title
 						if entry.Kind == "comment" {
-							heading = entry.Tag
+							heading = m.Text(entry.Tag)
 						}
 						ranges := match.Title
 						if entry.Kind == "comment" {
-							ranges = match.Tag
+							ranges = nil
+							if heading == entry.Tag {
+								ranges = match.Tag
+							}
 						}
 						ui.RichText(c, viewui.HighlightedSpans(heading, ranges, m.MatchBackground, m.MatchText)...).
 							Bold().SingleLine().Ellipsis("…").Grow(1).MinWidth(0).Tooltip(heading)
-						if todoSourceLink(c, entry.Anchor) {
+						if todoSourceLink(c, m, entry.Anchor) {
 							emit("comment.locate", Input{Target: entry.ID})
 						}
 						if entry.Kind == "todo" {
@@ -296,7 +299,7 @@ func Render(c *ui.Context, m Model, inputs ...*InputRuntime) []Action {
 						done := e.Status == "done"
 						// Center in the space through the start of the title text, including the table's title-cell inset.
 						checkbox := ui.Checkbox(c.Key(e.ID), &done, "").MarginStart(c.Theme().Space(2.5)).
-							Label("完成：" + e.Title).Disabled(e.Archived)
+							Label(fmt.Sprintf(m.Text("完成：%s"), e.Title)).Disabled(e.Archived)
 						if checkbox.Changed() {
 							actions = append(actions, statusAction(e, done))
 						}
@@ -305,7 +308,7 @@ func Render(c *ui.Context, m Model, inputs ...*InputRuntime) []Action {
 							if e.ID == m.LocateTarget {
 								ui.Box(c.Key("current-match")).Width(3).Height(14).Shrink(0).Radius(1).Background(c.Theme().Focus).PassThrough()
 							}
-							if copy, clicked := entryNumber(c, e, todoNumberHighlight(m, e, match)...); clicked {
+							if copy, clicked := entryNumber(c, m, e, todoNumberHighlight(m, e, match)...); clicked {
 								actions = append(actions, copy)
 							}
 							title, ranges := e.Title, match.Title
@@ -316,10 +319,10 @@ func Render(c *ui.Context, m Model, inputs ...*InputRuntime) []Action {
 								SingleLine().Ellipsis("…").Shrink(1).MinWidth(0).Tooltip(title).PassThrough()
 						})
 					default:
-						if col == 2 && len(match.Tag) > 0 {
-							todoMetadataCell(c, e, col, viewui.HighlightedSpans(e.Tag, match.Tag, m.MatchBackground, m.MatchText)...)
+						if col == 2 && m.Text(e.Tag) == e.Tag && len(match.Tag) > 0 {
+							todoMetadataCell(c, m, e, col, viewui.HighlightedSpans(e.Tag, match.Tag, m.MatchBackground, m.MatchText)...)
 						} else {
-							todoMetadataCell(c, e, col)
+							todoMetadataCell(c, m, e, col)
 						}
 					}
 				}).FillWidth().Grow(1).Margin(-(headerHeight + 1), 0, 0, 0).Label(m.Text("Todo 列表"))
@@ -433,15 +436,15 @@ func renderComposer(c *ui.Context, m Model, inputRuntime *InputRuntime) []Action
 		var collapse, publish ui.Element
 		feedback := func(c *ui.Context) {
 			if m.LocationUnavailable {
-				ui.Text(c, "请回到工作区重新选择位置。原草稿可在这里编辑和复制。").TextColor(c.Theme().TextMuted)
+				ui.Text(c, m.Text("请回到工作区重新选择位置。原草稿可在这里编辑和复制。")).TextColor(c.Theme().TextMuted)
 			} else if m.Conflict {
-				ui.Text(c, "原记录已更新；草稿未被覆盖。请对照上方最新正文后再决定。").TextColor(c.Theme().Danger)
+				ui.Text(c, m.Text("原记录已更新；草稿未被覆盖。请对照上方最新正文后再决定。")).TextColor(c.Theme().Danger)
 				if ui.Button(c, m.Text("保留我的正文，使用最新版本重试")).Clicked() {
 					view("rebase", "")
 				}
 			}
 			if m.Unsaved {
-				ui.Text(c, "草稿尚未落盘，内容已保留。请重试保存。").TextColor(c.Theme().Danger)
+				ui.Text(c, m.Text("草稿尚未落盘，内容已保留。请重试保存。")).TextColor(c.Theme().Danger)
 				retry = ui.Button(c, m.Text("重试保存草稿")).Clicked()
 			}
 		}
@@ -521,7 +524,7 @@ func renderComposer(c *ui.Context, m Model, inputRuntime *InputRuntime) []Action
 					tag = "组合 Todo"
 				}
 				if entry != nil {
-					if todoSourceLink(c, entry.Anchor) {
+					if todoSourceLink(c, m, entry.Anchor) {
 						emit("comment.locate", Input{Target: entry.ID})
 					}
 					tag = entry.Tag
@@ -598,7 +601,7 @@ func renderComposer(c *ui.Context, m Model, inputRuntime *InputRuntime) []Action
 			emit("composer.publish", Input{Title: d.Title, Body: d.Body})
 		}
 		if *inputError != "" {
-			ui.Text(c, *inputError).TextColor(c.Theme().Danger)
+			ui.Text(c, m.Text(*inputError)).TextColor(c.Theme().Danger)
 		}
 	})
 	return actions

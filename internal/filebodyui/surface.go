@@ -63,7 +63,7 @@ func (n *native) menuButton(c *ui.Context, icon, label string, items []filebodyv
 		if icon == "file" && n.kind == "diff" && n.diff != nil {
 			line, ok := n.diff.SelectedLines()
 			m.Separator()
-			if m.Item("评论选中行").Disabled(!ok).Chosen() {
+			if m.Item(n.frame.Options().DiffLabels.CommentSelection).Disabled(!ok).Chosen() {
 				n.commentRange(values, line)
 			}
 		}

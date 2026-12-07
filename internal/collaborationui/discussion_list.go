@@ -244,10 +244,10 @@ func renderWindowedDiscussion(c *ui.Context, root ui.Element, m Model, input *In
 				case discussionComposer:
 					r.actions = append(r.actions, renderComposer(c, m, input)...)
 				case discussionEmpty:
-					ui.Text(c, "暂无评论").FontSize(11).TextColor(c.Theme().TextMuted)
+					ui.Text(c, m.Text("暂无评论")).FontSize(11).TextColor(c.Theme().TextMuted)
 				}
 			})
-	}).FillWidth().Padding(0, 10).Gap(0).Label("评论列表")
+	}).FillWidth().Padding(0, 10).Gap(0).Label(m.Text("评论列表"))
 	if inlineHeight == nil {
 		list.Grow(1).MinHeight(0)
 	} else {

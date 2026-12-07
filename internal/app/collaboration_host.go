@@ -112,12 +112,16 @@ func collaborationDraft(state collaboration.State, space, pageID, editing string
 	}
 	return r, cmd, nil
 }
-func (a *App) collaborationModel(s *session, p *page, compact bool, override *collaboration.Anchor) collaborationui.Model {
+func (a *App) collaborationModel(s *session, p *page, compact bool, override *collaboration.Anchor, locales ...string) collaborationui.Model {
+	t := localeText(locales)
 	todo := p.todoListValue()
-	m := collaborationui.Model{Scroll: todo.Scroll, ListScroll: todo.ListScroll, Scene: p.id + "/collaboration", Repository: a.repositoryCommandKey(s), Page: p.id, Compact: compact, Collapsed: cloneFlags(p.collaboration.Collapsed), Selected: todo.Selected, Thread: p.collaboration.Thread, Query: todo.Query, Filter: todo.Filter, Editing: commentEditorTarget(p.collaboration.Editing), Error: a.collaboration.err}
+	m := collaborationui.Model{Scroll: todo.Scroll, ListScroll: todo.ListScroll, Scene: p.id + "/collaboration", Repository: a.repositoryCommandKey(s), Page: p.id, Compact: compact, Collapsed: cloneFlags(p.collaboration.Collapsed), Selected: todo.Selected, Thread: p.collaboration.Thread, Query: todo.Query, Filter: todo.Filter, Editing: commentEditorTarget(p.collaboration.Editing), Error: t(a.collaboration.err)}
+	if len(locales) > 0 && language(locales[0]) == "en" {
+		m.Labels = englishCollaborationLabels
+	}
 	if a.collaboration.store == nil {
 		if m.Error == "" {
-			m.Error = "协作存储不可用"
+			m.Error = t("协作存储不可用")
 		}
 		return m
 	}
@@ -158,12 +162,12 @@ func (a *App) collaborationModel(s *session, p *page, compact bool, override *co
 			root := state.Comments[th.Root]
 			title, _, _ := strings.Cut(root.Body, "\n")
 			if root.Retracted {
-				title = "评论已撤回"
+				title = t("评论已撤回")
 			}
 			if title == "" {
-				title = "工作区评论"
+				title = t("工作区评论")
 			}
-			history := collaborationview.HistoricalThread{ID: th.ID, Title: title, Location: workingCommentOrigin(th.Anchor), Reason: row.Reason, Revision: th.Revision, Open: p.collaboration.HistoryThread == th.ID, Confirm: p.collaboration.HistoryConfirm == th.ID && p.collaboration.HistoryConfirmRevision == th.Revision, DeleteAllowed: true}
+			history := collaborationview.HistoricalThread{ID: th.ID, Title: title, Location: workingCommentOrigin(th.Anchor, t), Reason: t(row.Reason), Revision: th.Revision, Open: p.collaboration.HistoryThread == th.ID, Confirm: p.collaboration.HistoryConfirm == th.ID && p.collaboration.HistoryConfirmRevision == th.Revision, DeleteAllowed: true}
 			comments := projection.appendDiscussionComments(nil, th)
 			history.Replies = max(0, len(comments)-1)
 			if history.Open {
@@ -186,7 +190,7 @@ func (a *App) collaborationModel(s *session, p *page, compact bool, override *co
 		sort.Slice(m.History, func(i, j int) bool { return m.History[i].ID < m.History[j].ID })
 	}
 	if space == "" {
-		m.Error = "仓库尚未登记"
+		m.Error = t("仓库尚未登记")
 	}
 	m.Tag, m.Branch = todo.Tag, todo.Branch
 	if p.todo != nil {
@@ -291,7 +295,7 @@ func (a *App) collaborationModel(s *session, p *page, compact bool, override *co
 				}
 				if overview && isWorkingComment(th.Anchor) && th.Anchor.Worktree == p.repo.Location() {
 					if !match {
-						m.WorkingOrigins[th.ID] = workingCommentOrigin(th.Anchor)
+						m.WorkingOrigins[th.ID] = workingCommentOrigin(th.Anchor, t)
 					}
 					match = true
 				}
@@ -350,9 +354,9 @@ func (a *App) collaborationModel(s *session, p *page, compact bool, override *co
 	sort.Slice(m.Drafts, func(i, j int) bool { return m.Drafts[i].Updated > m.Drafts[j].Updated })
 	if compact {
 		m.NewTarget = anchorEditor(anchor)
-		m.Label = collaboration.AnchorTag(anchor.Kind)
+		m.Label = t(collaboration.AnchorTag(anchor.Kind))
 		if overview {
-			m.Label = "工作区评论 · 所有范围"
+			m.Label = t("工作区评论 · 所有范围")
 		}
 	}
 	editing := m.Editing
@@ -363,7 +367,7 @@ func (a *App) collaborationModel(s *session, p *page, compact bool, override *co
 	if editing != "" {
 		r, cmd, e := collaborationDraft(state, space, p.id, editing)
 		if e != nil {
-			m.Label = e.Error()
+			m.Label = t(e.Error())
 			m.Editing = ""
 		} else {
 			_, m.Unsaved = a.collaboration.pending[r.DraftID]
@@ -372,12 +376,12 @@ func (a *App) collaborationModel(s *session, p *page, compact bool, override *co
 			if d, ok := state.Drafts[r.DraftID]; ok && d.Recovered && !compact {
 				m.Recovered = true
 				target, _, _ := collaborationDraftTarget(state, d)
-				m.RecoveryLabel = "恢复草稿 · " + collaboration.AnchorTag(target.Kind) + " · " + a.short(target.OID)
+				m.RecoveryLabel = t("恢复草稿") + " · " + t(collaboration.AnchorTag(target.Kind)) + " · " + a.short(target.OID)
 				if target.Path != "" {
 					m.RecoveryLabel += fmt.Sprintf(" · %s L%d", target.Path, target.Line)
 				}
 				if isWorkingComment(target) {
-					m.RecoveryLabel += " · 原目标须重新核对；正文仍可复制"
+					m.RecoveryLabel += " · " + t("原目标须重新核对；正文仍可复制")
 				}
 			}
 			probe := state
@@ -392,17 +396,17 @@ func (a *App) collaborationModel(s *session, p *page, compact bool, override *co
 			if m.Recovered && isWorkingComment(m.Draft.Anchor) && cmd == "thread.create" {
 				m.LocationUnavailable = true
 			}
-			m.EditorLabel = collaborationTitle(cmd)
+			m.EditorLabel = t(collaborationTitle(cmd))
 			if r.Parent != "" {
 				parent := state.Comments[r.Parent]
 				body := []rune(parent.Body)
 				if parent.Retracted {
-					body = []rune("评论已撤回")
+					body = []rune(t("评论已撤回"))
 				}
 				if len(body) > 60 {
 					body = append(body[:60], '…')
 				}
-				m.EditorLabel += " · " + parent.Actor.Name + "：" + string(body)
+				m.EditorLabel += " · " + m.CommentAuthor(parent) + "：" + string(body)
 			}
 			if r.OID != "" {
 				m.EditorLabel += " · " + a.short(r.OID)
@@ -425,10 +429,7 @@ func (a *App) collaborationModel(s *session, p *page, compact bool, override *co
 	return m
 }
 func (a *App) collaborationView(c *ui.Context, s *session, p *page, compact bool) {
-	m := a.collaborationModel(s, p, compact, nil)
-	if language(c.Locale()) == "en" {
-		m.Labels = englishTodoLabels
-	}
+	m := a.collaborationModel(s, p, compact, nil, c.Locale())
 	if !compact && m.Error == "" {
 		a.projectTodoFind(c, s, p, &m)
 	}

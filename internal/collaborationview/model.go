@@ -69,6 +69,14 @@ func (m Model) Text(key string) string {
 	return key
 }
 
+func (m Model) CommentAuthor(comment collaboration.Comment) string {
+	actor := comment.Actor
+	if actor.Kind == "user" && actor.ID == "local-user" && actor.Name == "你" {
+		return m.Text("你")
+	}
+	return actor.Name
+}
+
 type TodoReference struct {
 	ID, Title, Note, Status, Excerpt string
 	Number, TargetNumber, SourceMark uint64

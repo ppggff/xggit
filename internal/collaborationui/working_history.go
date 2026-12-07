@@ -11,12 +11,12 @@ func renderWorkingCommentHistory(c *ui.Context, m Model) []Action {
 	r := commentRenderer{model: m}
 	ui.Scroll(c.Key("working-history-list")).FillWidth().MaxHeight(224).MinHeight(0).Padding(4, 0).Children(func() {
 		ui.Column(c).FillWidth().Gap(4).Children(func() {
-			ui.Text(c, "此工作区 · 所有范围").FontSize(11).TextColor(c.Theme().TextMuted)
+			ui.Text(c, m.Text("此工作区 · 所有范围")).FontSize(11).TextColor(c.Theme().TextMuted)
 			if m.HistoryPending > 0 {
-				ui.Text(c, fmt.Sprintf("%d 个话题待核对", m.HistoryPending)).FontSize(11).TextColor(c.Theme().TextMuted)
+				ui.Text(c, fmt.Sprintf(m.Text("%d 个话题待核对"), m.HistoryPending)).FontSize(11).TextColor(c.Theme().TextMuted)
 			}
 			if m.HistoryCount == 0 && m.HistoryPending == 0 {
-				ui.Text(c, "暂无历史评论").FontSize(11).TextColor(c.Theme().TextMuted)
+				ui.Text(c, m.Text("暂无历史评论")).FontSize(11).TextColor(c.Theme().TextMuted)
 			}
 			for _, thread := range m.History {
 				item := c.Key(thread.ID)
@@ -28,28 +28,28 @@ func renderWorkingCommentHistory(c *ui.Context, m Model) []Action {
 							r.emit("collaboration.view", Input{Kind: "history-thread", Target: thread.ID})
 						}
 						if !thread.Confirm {
-							iconButton(item, "history-actions", "历史话题操作", "more", true).Menu(func(menu *ui.Menu) {
-								if menu.Item("删除历史话题").Disabled(!thread.DeleteAllowed).Chosen() {
+							iconButton(item, "history-actions", m.Text("历史话题操作"), "more", true).Menu(func(menu *ui.Menu) {
+								if menu.Item(m.Text("删除历史话题")).Disabled(!thread.DeleteAllowed).Chosen() {
 									r.emit("collaboration.view", Input{Kind: "history-confirm", Target: thread.ID})
 								}
 							})
 						}
 					})
 					ui.Text(item, thread.Location).FillWidth().FontSize(11).TextColor(c.Theme().TextMuted)
-					ui.Text(item, fmt.Sprintf("%s · %d 条回复", thread.Reason, thread.Replies)).FillWidth().FontSize(11).TextColor(c.Theme().TextMuted)
+					ui.Text(item, thread.Reason+" · "+fmt.Sprintf(m.Text("%d 条回复"), thread.Replies)).FillWidth().FontSize(11).TextColor(c.Theme().TextMuted)
 					if thread.Open {
-						renderHistoricalReplies(item, thread.Comments)
+						renderHistoricalReplies(item, m, thread.Comments)
 					}
 					if !thread.DeleteAllowed {
-						ui.Text(item, "存在未提交草稿").FontSize(11).TextColor(c.Theme().TextMuted)
+						ui.Text(item, m.Text("存在未提交草稿")).FontSize(11).TextColor(c.Theme().TextMuted)
 					}
 					if thread.Confirm {
-						ui.Text(item, fmt.Sprintf("删除这条话题和 %d 条回复？", thread.Replies)).FillWidth()
+						ui.Text(item, fmt.Sprintf(m.Text("删除这条话题和 %d 条回复？"), thread.Replies)).FillWidth()
 						ui.Row(item).Gap(6).Children(func() {
-							if ui.Button(item.Key("cancel"), "取消").Clicked() {
+							if ui.Button(item.Key("cancel"), m.Text("取消")).Clicked() {
 								r.emit("collaboration.view", Input{Kind: "history-cancel"})
 							}
-							if ui.Button(item.Key("confirm"), "确认删除").Disabled(!thread.DeleteAllowed).Clicked() {
+							if ui.Button(item.Key("confirm"), m.Text("确认删除")).Disabled(!thread.DeleteAllowed).Clicked() {
 								r.emit("thread.delete", Input{Target: thread.ID, ExpectedRevision: thread.Revision})
 							}
 						})
@@ -61,7 +61,7 @@ func renderWorkingCommentHistory(c *ui.Context, m Model) []Action {
 	return r.actions
 }
 
-func renderHistoricalReplies(c *ui.Context, comments []collaboration.Comment) {
+func renderHistoricalReplies(c *ui.Context, m Model, comments []collaboration.Comment) {
 	byID, children := commentTree(comments)
 	visited := map[string]bool{}
 	var draw func(collaboration.Comment, int)
@@ -72,10 +72,10 @@ func renderHistoricalReplies(c *ui.Context, comments []collaboration.Comment) {
 		visited[co.ID] = true
 		body := co.Body
 		if co.Retracted {
-			body = "评论已撤回"
+			body = m.Text("评论已撤回")
 		}
 		ui.Row(c.Key(co.ID)).FillWidth().Padding(0, 0, 0, float32(min(depth, 4)*12)).Children(func() {
-			ui.Text(c, co.Actor.Name+" · "+body).FillWidth().Selectable()
+			ui.Text(c, m.CommentAuthor(co)+" · "+body).FillWidth().Selectable()
 		})
 		for _, id := range children[co.ID] {
 			draw(byID[id], depth+1)
