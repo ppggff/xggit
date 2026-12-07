@@ -1,0 +1,373 @@
+package app
+
+import (
+	"context"
+	"encoding/json"
+	"os"
+	"path/filepath"
+	"reflect"
+	"slices"
+	"testing"
+	"time"
+
+	"github.com/egoist/mygo/ui"
+	"xggit/internal/gitread"
+	"xggit/internal/workspacenav"
+)
+
+func fileSelectionQueue(a *App) chan func() {
+	q := make(chan func(), 100)
+	a.uiPost = func(fn func()) { q <- fn }
+	return q
+}
+
+func fileSelectionApply(t *testing.T, q chan func()) {
+	t.Helper()
+	select {
+	case fn := <-q:
+		fn()
+	case <-time.After(10 * time.Second):
+		t.Fatal("file selection callback timed out")
+	}
+}
+
+func TestFileSelectionTypedPublicationAndRequestedDisplayedState(t *testing.T) {
+	a, p, wait := readingFixture(t, "sha256")
+	readRun(t, a, wait, "file.select", uiCommandArgs{Path: "README.md"})
+	oldCode, oldPath := p.body, p.currentPath
+	q := fileSelectionQueue(a)
+	r := a.ExecuteUICommand(a.pageCommandRequest("file.select", `{"path":"other.txt"}`))
+	if r.Status != "accepted" || r.Target.Path != "other.txt" || len(r.Receipts) != 0 || p.currentPath != oldPath || p.body != oldCode {
+		t.Fatal("request replaced prior publication", r)
+	}
+	state := a.UIState().Repositories[0].Pages[0]
+	if state.File != oldPath || state.FileRequest == nil || state.FileRequest.Path != "other.txt" || state.FileRequest.Status != "accepted" {
+		t.Fatal("request/display identity confused", state)
+	}
+	fileSelectionApply(t, q)
+	done, _ := a.UICommandResult(r.RequestID)
+	if done.Status != "completed" || p.currentPath != "other.txt" || string(p.raw) != "new\n" || len(done.Receipts) != 1 {
+		t.Fatal("prepared payload not committed", done)
+	}
+	fact := done.Receipts[0].Effects[0]
+	if fact.Kind != "file.selected" || fact.Before.Path != oldPath || fact.After.Path != "other.txt" || len(fact.After.ObjectIDs[1]) != 64 || done.Tasks[0].Binding == nil {
+		t.Fatal("missing fixed read/actual effect", done)
+	}
+	done.Target.Path = "external mutation"
+	done.Receipts[0].Effects[0].After.ObjectIDs[0] = "external mutation"
+	actual, _ := a.UICommandResult(r.RequestID)
+	if actual.Target.Path != "other.txt" || actual.Receipts[0].Effects[0].After.ObjectIDs[0] == "external mutation" {
+		t.Fatal("mutable result aliases kernel")
+	}
+	// Same-file reveal is a real model action with a receipt and no read.
+	p.detailsHidden = true
+	fast := a.ExecuteUICommand(a.pageCommandRequest("file.select", `{"path":"other.txt"}`))
+	if fast.Status != "completed" || p.detailsHidden || len(fast.Tasks) != 0 || len(fast.Receipts) != 1 {
+		t.Fatal("same-file reveal", fast)
+	}
+}
+
+func TestFileSelectionStaleContextReplacementAndClosedOwner(t *testing.T) {
+	for _, mode := range []string{"replacement", "scope", "side", "context", "selection", "reinstalled-document", "closed", "background"} {
+		t.Run(mode, func(t *testing.T) {
+			a, p, wait := readingFixture(t)
+			readRun(t, a, wait, "file.select", uiCommandArgs{Path: "README.md"})
+			oldCode, oldPath := p.body, p.currentPath
+			q := fileSelectionQueue(a)
+			r := a.ExecuteUICommand(a.pageCommandRequest("file.select", `{"path":"other.txt"}`))
+			switch mode {
+			case "replacement":
+				r2 := a.ExecuteUICommand(a.pageCommandRequest("file.select", `{"path":"README.md"}`))
+				for p.fileJob.busy {
+					fileSelectionApply(t, q)
+				}
+				done, _ := a.UICommandResult(r2.RequestID)
+				if done.Status != "completed" {
+					t.Fatal(done)
+				}
+			case "scope":
+				p.scope = "staged"
+			case "side":
+				p.side++
+			case "context":
+				p.fullContext = !p.fullContext
+			case "selection":
+				p.selected.Clear()
+			case "reinstalled-document":
+				p.bodyDocumentVersion++
+			case "closed":
+				a.current().pages = workspacenav.Tabs[*page]{}
+			case "background":
+				other := newPage(p.repo, "foreground", "tag")
+				a.sessions.Append(&session{repo: p.repo, pages: workspacenav.Of(other)})
+				a.sessions.SelectAt(1)
+			}
+			if mode != "replacement" {
+				fileSelectionApply(t, q)
+			}
+			done, _ := a.UICommandResult(r.RequestID)
+			if mode == "background" {
+				if done.Status != "completed" || p.currentPath != "other.txt" || a.sessions.Index() != 1 {
+					t.Fatal("background owner lost", done)
+				}
+			} else if done.Status != "canceled" || p.currentPath != oldPath || (mode != "replacement" && p.body != oldCode) || len(done.Receipts) != 0 {
+				t.Fatal("stale publication changed displayed file", done)
+			}
+		})
+	}
+}
+
+func TestFileSelectionFailureAndPendingRestartDoNotReplay(t *testing.T) {
+	a, p, wait := readingFixture(t)
+	readRun(t, a, wait, "detail.mode", uiCommandArgs{Mode: "tree"})
+	readRun(t, a, wait, "file.select", uiCommandArgs{Path: "README.md"})
+	oldModel, oldCode := p.directory, p.body
+	q := fileSelectionQueue(a)
+	failed := a.ExecuteUICommand(a.pageCommandRequest("file.select", `{"path":"deep/missing.go"}`))
+	fileSelectionApply(t, q)
+	failed, _ = a.UICommandResult(failed.RequestID)
+	if failed.Status != "failed" || p.currentPath != "README.md" || p.body != oldCode || p.directory != oldModel || len(failed.Receipts) != 0 {
+		t.Fatal("failed target published", failed)
+	}
+	request := a.UIState().Repositories[0].Pages[0].FileRequest
+	if request == nil || request.Path != "deep/missing.go" || request.Status != "failed" {
+		t.Fatal(request)
+	}
+	r := a.ExecuteUICommand(a.pageCommandRequest("file.select", `{"path":"deep/nested/你好 file.go"}`))
+	p.queryText = "unsubmitted search C"
+	saved := capturePage(p)
+	if saved.CurrentPath != "README.md" {
+		t.Fatal("pending path saved as displayed", saved.CurrentPath)
+	}
+	bytes, _ := json.Marshal(saved)
+	var restored savedPage
+	if err := json.Unmarshal(bytes, &restored); err != nil {
+		t.Fatal(err)
+	}
+	p.fileJob.stop()
+	fileSelectionApply(t, q)
+	canceled, _ := a.UICommandResult(r.RequestID)
+	if canceled.Status != "canceled" {
+		t.Fatal(canceled)
+	}
+	b := &App{prefs: defaults()}
+	b.prefs.NavigatorRecent = slices.Clone(a.prefs.NavigatorRecent)
+	before := slices.Clone(b.prefs.NavigatorRecent)
+	dest := newPage(p.repo, "restored", "history")
+	owner := &session{repo: p.repo, pages: workspacenav.Of(dest)}
+	b.sessions = workspacenav.Of(owner)
+	rq := fileSelectionQueue(b)
+	dest.restore = &restored
+	b.readRestoredPage(owner, dest)
+	for dest.historyJob.busy || dest.detailJob.busy || dest.fileJob.busy {
+		fileSelectionApply(t, rq)
+	}
+	if dest.currentPath != "README.md" || dest.queryText != p.queryText || len(b.commands.executions) != 0 || b.fileRequestState(owner, dest) != nil || !reflect.DeepEqual(before, b.prefs.NavigatorRecent) {
+		t.Fatal("restoration replayed request or lost actual reading", dest.currentPath)
+	}
+	owner.stop()
+	if b.bindingFactory != nil {
+		b.bindingFactory.Close()
+	}
+}
+
+func TestFileSelectionExplicitOwnerRejectsWithoutMutation(t *testing.T) {
+	a, p, wait := readingFixture(t)
+	readRun(t, a, wait, "file.select", uiCommandArgs{Path: "README.md"})
+	q := fileSelectionQueue(a)
+	other := newPage(p.repo, "foreground", "tag")
+	a.sessions.Append(&session{repo: p.repo, pages: workspacenav.Of(other)})
+	a.sessions.SelectAt(1)
+	r := a.ExecuteUICommand(a.pageCommandRequest("file.select", string(commandArguments(uiCommandArgs{Page: p.id, Path: "other.txt"}))))
+	fileSelectionApply(t, q)
+	done, _ := a.UICommandResult(r.RequestID)
+	if done.Status != "completed" || p.currentPath != "other.txt" || a.sessions.Index() != 1 {
+		t.Fatal(done)
+	}
+	before := a.UIState().Token
+	for _, args := range []uiCommandArgs{{Page: "closed-page", Path: "other.txt"}, {Repository: "wrong-repo", Page: p.id, Path: "other.txt"}, {Page: p.id, Path: "../other.txt"}} {
+		r := a.ExecuteUICommand(a.pageCommandRequest("file.select", string(commandArguments(args))))
+		if r.Status != "rejected" || a.UIState().Token != before {
+			t.Fatal("rejection mutated model", r)
+		}
+	}
+}
+
+func TestFileSelectionCapturedBindingSurvivesPreferenceChange(t *testing.T) {
+	a, p, wait := readingFixture(t)
+	readRun(t, a, wait, "file.select", uiCommandArgs{Path: "README.md"})
+	q := fileSelectionQueue(a)
+	r := a.ExecuteUICommand(a.pageCommandRequest("file.select", `{"path":"other.txt"}`))
+	if len(r.Tasks) != 1 || r.Tasks[0].Binding == nil {
+		t.Fatal("uncaptured binding", r)
+	}
+	bound := *r.Tasks[0].Binding
+	a.prefs.GitExecutable = "/nonexistent/git-after-admission"
+	fileSelectionApply(t, q)
+	done, _ := a.UICommandResult(r.RequestID)
+	if done.Status != "completed" || p.currentPath != "other.txt" || *done.Tasks[0].Binding != bound {
+		t.Fatal("configuration change redirected or canceled an admitted read", done)
+	}
+}
+
+func TestFileTreeBulkButtonsUseCommandsAndRestore(t *testing.T) {
+	a, p, wait := readingFixture(t)
+	readRun(t, a, wait, "detail.mode", uiCommandArgs{Mode: "tree"})
+	tt := ui.NewTester(func(c *ui.Context) { c.SetTheme(a.theme); a.filesView(c, p) }, 440, 450)
+	tt.Frame()
+	// Loaded-only expansion must not read lazy directories.
+	r := readRun(t, a, wait, "tree.expand", uiCommandArgs{Tree: "files", Expanded: uiBool(true), Mode: "loaded"})
+	if len(r.Tasks) != 0 || p.directory.fullLoaded {
+		t.Fatal("loaded expansion read whole tree", r)
+	}
+	readRun(t, a, wait, "tree.expand", uiCommandArgs{Tree: "files", Expanded: uiBool(true)})
+	if !p.directory.fullLoaded || !p.openDirs.Has("deep/nested") {
+		t.Fatal("full expansion missing directory")
+	}
+	tt.Frame()
+	if err := tt.Click("排列"); err != nil {
+		t.Fatal(err)
+	}
+	if err := tt.ChooseMenuItem("折叠全部目录"); err != nil {
+		t.Fatal(err)
+	}
+	latest, _ := a.UICommandResult(a.commands.order[len(a.commands.order)-1])
+	if latest.CommandID != "tree.expand" || !p.treeCollapsed {
+		t.Fatal("toolbar bypassed command", latest)
+	}
+	saved := capturePage(p)
+	dest := newPage(p.repo, "restored", "history")
+	applyPageInputs(dest, saved)
+	if !dest.treeCollapsed || dest.openDirs.Len() != 0 {
+		t.Fatal("bulk state not restored")
+	}
+}
+
+func TestTagOpenStablePublicEntryFreezesObjectAndPalette(t *testing.T) {
+	a, p, wait := readingFixture(t)
+	recentTagGit(t, a, "tag", "-a", "details", "-m", "Details")
+	s := a.current()
+	refs, err := s.repo.Refs(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.refs = refs
+	var ref gitread.Ref
+	for _, r := range refs {
+		if r.Name == "refs/tags/details" {
+			ref = r
+		}
+	}
+	openTestPanel(t, a, "commands.open", uiCommandArgs{Target: "tag.open"})
+	if a.commands.panel.values["revision"] != "" {
+		t.Fatal("implicit tag CAS")
+	}
+	a.commands.panel.values["target"] = ref.Name
+	a.commands.panel.values["revision"] = ref.ObjectOID
+	panel := a.snapshotCommandPanel()
+	b := &App{}
+	b.restoreCommandPanel(panel)
+	if b.commands.panel.values["target"] != ref.Name || b.commands.panel.values["revision"] != ref.ObjectOID || len(b.commands.executions) != 0 {
+		t.Fatal("command draft recovery replayed or lost CAS")
+	}
+	a.commands.panel.open = false
+	q := fileSelectionQueue(a)
+	r := a.ExecuteUICommand(a.pageCommandRequest("tag.open", string(commandArguments(uiCommandArgs{Target: ref.Name, Page: p.id, Revision: ref.ObjectOID}))))
+	dest := s.current()
+	count := s.pages.Len()
+	reused := a.ExecuteUICommand(a.pageCommandRequest("tag.open", string(commandArguments(uiCommandArgs{Target: ref.Name, Page: p.id, Revision: ref.ObjectOID}))))
+	if reused.Status != "completed" || len(reused.Tasks) != 0 || s.pages.Len() != count || !dest.historyJob.busy || dest.tag != nil {
+		t.Fatal("reuse must only activate the existing pending page", reused)
+	}
+	// A ref refresh after admission cannot redirect the captured object read.
+	for i := range s.refs {
+		if s.refs[i].Name == ref.Name {
+			s.refs[i].ObjectOID = p.repo.EmptyTree
+		}
+	}
+	fileSelectionApply(t, q)
+	done, _ := a.UICommandResult(r.RequestID)
+	if done.Status != "completed" || dest.tag == nil || dest.tag.OID != ref.ObjectOID || dest.sourceRev != ref.ObjectOID {
+		t.Fatal(done)
+	}
+	if done.Target == nil || done.Target.Revision != ref.ObjectOID || len(done.Receipts) != 2 || done.Receipts[1].Effects[0].Kind != "tag.loaded" || done.Receipts[1].Effects[0].After.Object.OID != ref.ObjectOID {
+		t.Fatal("tag publication missing guarded facts", done)
+	}
+	if a.prefs.NavigatorRecent[0].PageKind != "tag" {
+		t.Fatal("tag MRU missing")
+	}
+	s.refs = refs
+	// Blob tags now have a reproducible command with no hidden candidate.
+	recentTagGit(t, a, "tag", "blob-details", p.repo.Head+":README.md")
+	s.refs, err = s.repo.Refs(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	v := navCandidate{Kind: "tag", Target: "refs/tags/blob-details", Owner: s, Common: s.repo.Identity(), Worktree: s.repo.Path, Title: "blob-details"}
+	id, args := navigatorCommand(v)
+	if id != "tag.open" || args.Revision == "" {
+		t.Fatal(id, args)
+	}
+	a.executeNavigator(v)
+	fileSelectionApply(t, q)
+	latest, _ := a.UICommandResult(a.commands.order[len(a.commands.order)-1])
+	if latest.CommandID != "tag.open" || latest.Status != "completed" || s.current().tag.TargetType != "blob" {
+		t.Fatal(latest)
+	}
+	before := a.UIState().Token
+	args.Revision = p.repo.EmptyTree
+	bad := a.ExecuteUICommand(a.pageCommandRequest(id, string(commandArguments(args))))
+	if bad.Status != "rejected" || a.UIState().Token != before {
+		t.Fatal("tag CAS changed state", bad)
+	}
+	// Reusing a failed page also activates it; retry is an explicit refresh.
+	dest = s.current()
+	dest.tag = nil
+	dest.historyJob.err = "prior read failed"
+	seq := dest.historyJob.seq
+	args.Revision = ""
+	reused = a.ExecuteUICommand(a.pageCommandRequest(id, string(commandArguments(args))))
+	if reused.Status != "completed" || dest.historyJob.busy || dest.historyJob.seq != seq || dest.historyJob.err != "prior read failed" {
+		t.Fatal("reuse unexpectedly replayed a failed read", reused)
+	}
+	_ = wait
+}
+
+func TestFileSelectionLateDeliveryAfterWorktreeActivation(t *testing.T) {
+	a, p, wait := readingFixture(t)
+	readRun(t, a, wait, "file.select", uiCommandArgs{Page: p.id, Path: "README.md"})
+	s := a.current()
+	dir := filepath.Join(t.TempDir(), "linked")
+	creationGit(t, p.repo.Path, "worktree", "add", "-b", "file-selection-linked", dir, p.repo.Head)
+	if err := os.WriteFile(filepath.Join(dir, "other.txt"), []byte("linked worktree\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	creationGit(t, dir, "commit", "-am", "Different bytes in linked worktree")
+	dir, err := filepath.EvalSymlinks(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.worktrees, err = s.repo.Worktrees(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	queue := fileSelectionQueue(a)
+	drain := func(r UICommandResult) UICommandResult { return finishHistorySelection(t, a, queue, r) }
+	pending := a.ExecuteUICommand(a.pageCommandRequest("file.select", string(commandArguments(uiCommandArgs{Page: p.id, Path: "other.txt"}))))
+	if pending.Status != "accepted" {
+		t.Fatal(pending)
+	}
+	deliver := receiveProfileCallback(t, queue)
+	readRun(t, a, drain, "worktree.activate", uiCommandArgs{Page: p.id, Path: dir})
+	replacement := s.current()
+	if replacement.repo.Path != dir {
+		t.Fatalf("worktree activation selected %s, want %s", replacement.repo.Path, dir)
+	}
+	readRun(t, a, drain, "file.select", uiCommandArgs{Page: replacement.id, Path: "other.txt"})
+	pose := fileBodyPoseKey(replacement)
+	deliver()
+	got, _ := a.UICommandResult(pending.RequestID)
+	if got.Status != "canceled" || len(got.Receipts) != 0 || fileBodyPoseKey(replacement) != pose || string(replacement.raw) != "linked worktree\n" {
+		t.Fatal("old file reached replacement worktree", got, replacement.currentPath, string(replacement.raw))
+	}
+}

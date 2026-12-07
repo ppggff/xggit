@@ -1,0 +1,229 @@
+package commandaudit
+
+import (
+	"go/ast"
+	"go/token"
+	"slices"
+	"strings"
+)
+
+func detailUISource(r *Report, rel string, file *ast.File) {
+	view, renderer := strings.HasPrefix(rel, "internal/detailview/"), strings.HasPrefix(rel, "internal/detailui/")
+	if !view && !renderer {
+		return
+	}
+	issue := func(reason string) { r.Violations = append(r.Violations, "detail UI "+reason+": "+rel) }
+	imports := map[string]string{}
+	for _, imp := range file.Imports {
+		if imp.Name == nil && permittedAdapterPackage(rel, literal(imp.Path)) {
+			continue
+		}
+		path := literal(imp.Path)
+		imports[path[strings.LastIndex(path, "/")+1:]] = path
+		allowed := []string{"github.com/egoist/mygo/ui"}
+		if view {
+			allowed = append(allowed, "slices")
+		} else {
+			allowed = append(allowed, "xggit/internal/detailview", "xggit/internal/viewui")
+		}
+		if imp.Name != nil || !slices.Contains(allowed, path) {
+			issue("imports writable owner or executor")
+		}
+	}
+	api := map[string][2][]string{}
+	fields := map[string]map[string]string{}
+	if renderer {
+		api = map[string][2][]string{
+			"New": {{}, {"*Runtime"}}, "Begin": {{"*ui.Context"}, {"Slots"}}, "Release": {{"[]string"}, {}}, "Reading": {{"string"}, {"Pose", "bool"}}, "Source": {{"string"}, {"Source"}}, "Read": {{}, {"Pose", "bool"}},
+			"RenderWorkspace": {{"*ui.Context", "detailview.Workspace"}, {"Slots", "Report"}}, "RenderDetail": {{"*ui.Context", "detailview.Snapshot"}, {"Slots", "Report"}},
+		}
+		fields = map[string]map[string]string{
+			"Slots":   {"Header": "ui.Element", "Content": "ui.Element", "History": "ui.Element", "Detail": "ui.Element", "Files": "ui.Element", "Body": "ui.Element", "Comments": "ui.Element"},
+			"Runtime": {"info": "map[string]*nativeInfo", "opening": "map[string]detailview.Snapshot"}, "nativeInfo": {"scroll": "ui.ScrollState"}, "Report": {"Actions": "[]Action"}, "Source": {"runtime": "*Runtime"},
+		}
+	} else {
+		api = map[string][2][]string{
+			"New": {{"Values", "[]Choice", "[]MenuItem", "[]Parent", "[]Icon", "[]Label"}, {"Snapshot"}}, "Values": {{}, {"Values"}}, "Choices": {{"string"}, {"[]Control"}}, "Menu": {{"string"}, {"[]MenuItem"}}, "Parents": {{}, {"[]Parent"}}, "Icon": {{"string"}, {"*ui.SVG"}}, "Text": {{"string"}, {"string"}},
+		}
+		fields = map[string]map[string]string{
+			"Icon": {"SVG": "*ui.SVG"}, "Choice": {"Control": "Control"}, "MenuItem": {"Control": "Control"}, "Workspace": {"MarkLayers": "[]int"}, "Values": {"CommitInfo": "CommitInfo", "Reading": "Reading", "ParentMenu": "Control", "Info": "Control", "Comments": "Control", "CopyHash": "Control", "CopyMessage": "Control", "Expand": "Control"},
+			"CommitInfo": {"OID": "[]ui.Span", "Author": "[]ui.Span", "Committer": "[]ui.Span", "Message": "[]ui.Span"},
+			"Snapshot":   {"values": "Values", "choices": "[]Choice", "menus": "[]MenuItem", "parents": "[]Parent", "icons": "[]Icon", "labels": "[]Label"},
+		}
+	}
+	for _, decl := range file.Decls {
+		if gen, ok := decl.(*ast.GenDecl); ok && gen.Tok == token.VAR {
+			issue("retains global authority")
+		}
+		if fn, ok := decl.(*ast.FuncDecl); ok {
+			expected, found := api[fn.Name.Name]
+			if fn.Name.IsExported() && (!found || !closedRendererAPI(fn, imports, expected)) {
+				issue("API leaks writable authority or callback")
+			}
+			guards := map[string][]string{}
+			if renderer {
+				guards = map[string][]string{"RenderDetail": {"p.version != v.ReadingVersion", "TrackScroll(&p.scroll)", "v.ReadingVersion"}, "Reading": {"Version: p.version"}, "menu": {"r.opening[key] = frame", "original.Menu(name)", "Token: scope.Token"}, "split": {"draft.token != token", "!stdwidgets.PointerHeld(c) && draft.pending", "Panel: panel"}}
+			} else {
+				guards = map[string][]string{"Values": {"v.CommitInfo = v.CommitInfo.clone()"}, "clone": {"slices.Clone(v.OID)", "slices.Clone(v.Author)", "slices.Clone(v.Committer)", "slices.Clone(v.Message)"}, "New": {"values.CommitInfo = values.CommitInfo.clone()", "slices.Clone(choices)", "slices.Clone(menus)", "slices.Clone(parents)", "slices.Clone(icons)", "slices.Clone(labels)"}, "Choices": {"out := []Control{}", "out = append(out, item.Control)"}, "Menu": {"out := []MenuItem{}", "out = append(out, item)"}, "Parents": {"slices.Clone(s.parents)"}}
+			}
+			for _, guard := range guards[fn.Name.Name] {
+				if !strings.Contains(nodePublicationText(fn.Body), guard) {
+					issue("native scope or detached value guard missing " + fn.Name.Name)
+				}
+			}
+		}
+		ast.Inspect(decl, func(n ast.Node) bool {
+			switch x := n.(type) {
+			case *ast.GoStmt, *ast.ChanType, *ast.InterfaceType:
+				issue("hides authority")
+			case *ast.Ident:
+				if slices.Contains([]string{"App", "page", "session", "prefs", "Repo", "Store", "UICommandRequest", "Binding"}, x.Name) {
+					issue("retains writable owner")
+				}
+			case *ast.TypeSpec:
+				if x.Assign.IsValid() {
+					issue("aliases authority")
+				}
+				st, ok := x.Type.(*ast.StructType)
+				if !ok {
+					issue("hides non-value type")
+					break
+				}
+				for _, field := range st.Fields.List {
+					typ := settingsType(field.Type, imports)
+					for _, name := range field.Names {
+						allowed := slices.Contains([]string{"string", "bool", "float32", "uint64", "ui.Color"}, typ) || fields[x.Name.Name][name.Name] == typ
+						if view && x.Name.Name == "Snapshot" && name.IsExported() {
+							allowed = false
+						}
+						if !allowed {
+							issue("projection or report leaks authority")
+						}
+					}
+				}
+			case *ast.SelectorExpr:
+				if id, ok := x.X.(*ast.Ident); renderer && ok && imports[id.Name] == "xggit/internal/viewui" {
+					fn, _ := decl.(*ast.FuncDecl)
+					if fn == nil || !(fn.Name.Name == "RenderWorkspace" && x.Sel.Name == "PaintOutline" || fn.Name.Name == "RenderDetail" && x.Sel.Name == "CommitLinkColor") {
+						issue("unreviewed passive renderer capability")
+					}
+				}
+				if renderer && slices.Contains([]string{"Bind", "Window", "Services", "Application", "Use", "Provide", "OpenURL", "ReadFile", "WriteFile", "WriteClipboard", "OnClick", "NewBuffer", "NewState", "NewDiffState"}, x.Sel.Name) {
+					issue("executes outside semantic report")
+				}
+			}
+			return true
+		})
+	}
+}
+
+func detailHostSource(r *Report, rel string, file *ast.File) {
+	if !strings.HasPrefix(rel, "internal/app/") {
+		return
+	}
+	issue := func(reason string) { r.Violations = append(r.Violations, "detail UI "+reason+": "+rel) }
+	for _, imp := range file.Imports {
+		if literal(imp.Path) == "xggit/internal/detailui" && (!slices.Contains([]string{"internal/app/app.go", "internal/app/detail_host.go", "internal/app/detail_state.go"}, rel) || imp.Name != nil) {
+			issue("native component import escapes assembly owners")
+		}
+	}
+	ast.Inspect(file, func(n ast.Node) bool {
+		if id, ok := n.(*ast.Ident); ok && id.Name == "infoScroll" {
+			issue("Core owns native info scroll")
+		}
+		if field, ok := n.(*ast.Field); ok {
+			typ := nodePublicationText(field.Type)
+			if typ == "detailui.Slots" {
+				issue("Core retains frame slots")
+			}
+		}
+		return true
+	})
+	guards := map[string][]string{
+		"detailFrameValid":         {"a.current() == f.owner", "f.owner.current() == f.page", "f.display == renderedDetailPage(f.page)", "f.guard.matches(a.liveOpenPageGuard", "f.token == a.detailFrameToken"},
+		"consumeDetailReport":      {"!a.detailFrameValid(f)", "action.Token != f.token", "f.requests[action.Key]", "a.ExecuteUICommand", "action.Size > 10000", `if action.Panel == "commit-info"`, `!values.InfoOpen || values.Disabled || values.OID == "" || f.display != f.page`, "args.Repository, args.Page = a.repositoryCommandKey(f.owner), f.page.id"},
+		"infoReadingValue":         {"p.infoSourceOwner == p", "pose.Version == p.infoReadingVersion", "pose.DocumentID == infoDocumentIdentity(p)", "validHistoryCoordinate"},
+		"archiveDisplayedInfoPose": {"p.infoSourceOwner != p", "p.infoReadingVersion != display.infoReadingVersion", "pose.DocumentID == infoDocumentIdentity(display)", "display.infoX, display.infoY = pose.X, pose.Y"},
+		"detailView":               {"p.archiveDisplayedInfoPose(p.detailSnapshot)", "a.projectDetail", "a.detailUI.RenderDetail", "slots.Files.Children", "slots.Body.Children"},
+	}
+	for _, decl := range file.Decls {
+		fn, ok := decl.(*ast.FuncDecl)
+		if !ok {
+			continue
+		}
+		for _, guard := range guards[fn.Name.Name] {
+			if !strings.Contains(nodePublicationText(fn.Body), guard) {
+				issue("source or lifecycle guard missing " + fn.Name.Name)
+			}
+		}
+		if rel != "internal/app/detail_host.go" {
+			continue
+		}
+		parents := map[ast.Node]ast.Node{}
+		ast.Inspect(fn.Body, func(n ast.Node) bool {
+			if n == nil {
+				return false
+			}
+			ast.Inspect(n, func(child ast.Node) bool {
+				if child == nil || child == n {
+					return true
+				}
+				if _, exists := parents[child]; !exists {
+					parents[child] = n
+				}
+				return false
+			})
+			return true
+		})
+		ast.Inspect(fn.Body, func(n ast.Node) bool {
+			if selector, ok := n.(*ast.SelectorExpr); ok {
+				if id, ok := selector.X.(*ast.Ident); ok && slices.Contains([]string{"slots", "body"}, id.Name) && slices.Contains([]string{"Header", "Content", "History", "Detail", "Files", "Body", "Comments"}, selector.Sel.Name) {
+					outer, ok := parents[selector].(*ast.SelectorExpr)
+					if !ok || outer.Sel.Name != "Children" {
+						issue("slot escapes immediate assembly")
+					}
+				}
+			}
+			if call, ok := n.(*ast.CallExpr); ok {
+				name := callName(call.Fun)
+				if strings.HasPrefix(name, "ui.") {
+					issue("host renders native UI")
+				}
+				if strings.HasPrefix(fn.Name.Name, "project") && slices.Contains([]string{"a.ExecuteUICommand", "a.invokeCommand", "a.runTask", "a.persistPrefs"}, name) {
+					issue("projection executes business")
+				}
+				if fn.Name.Name == "workspace" || fn.Name.Name == "detailView" {
+					if strings.HasSuffix(name, ".Children") {
+						for _, arg := range call.Args {
+							if closure, ok := arg.(*ast.FuncLit); ok {
+								ast.Inspect(closure.Body, func(n ast.Node) bool {
+									if assign, ok := n.(*ast.AssignStmt); ok {
+										for _, lhs := range assign.Lhs {
+											if target, ok := lhs.(*ast.SelectorExpr); ok {
+												text := nodePublicationText(target)
+												if text != "a.error" {
+													issue("slot closure writes business state")
+												}
+											}
+										}
+									}
+									if inner, ok := n.(*ast.CallExpr); ok {
+										allowed := []string{"a.pageHeaderView", "a.renderPageHeader", "a.historyView", "a.tagView", "a.blameView", "a.artifactView", "a.matchesView", "a.detailView", "a.collaborationView", "a.filesView", "a.fileView", "detailui.RenderWorkspace", "body.History.Children", "body.Detail.Children", "a.consumeDetailReport", "err.Error", "len"}
+										if !slices.Contains(allowed, callName(inner.Fun)) {
+											issue("slot closure executes business helper")
+										}
+									}
+									if _, ok := n.(*ast.GoStmt); ok {
+										issue("slot escapes frame")
+									}
+									return true
+								})
+							}
+						}
+					}
+				}
+			}
+			return true
+		})
+	}
+}

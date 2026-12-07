@@ -1,0 +1,56 @@
+package commandaudit
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+func TestFileTreeBoundaryRejectsOwnersExecutorsAndSharedValues(t *testing.T) {
+	for _, tc := range []struct{ file, source, want string }{
+		{"internal/filetreecommand/helper.go", `import "os";func f(){os.ReadFile("x")}`, "imports authority"},
+		{"internal/filetreecommand/helper.go", `func f(p Actions){_=p.(interface{ Execute() })}`, "unwraps mounted port"},
+		{"internal/filetreeui/nested/helper.go", `import a "xggit/internal/app";var owner *a.App`, "imports authority"},
+		{"internal/filetreeui/helper.go", `import "os";func f(){os.ReadFile("x")}`, "imports authority"},
+		{"internal/filetreeui/helper.go", `func(r *Runtime)Render(c *ui.Context,snapshot filetreeview.Snapshot,owner *App)Report{return Report{}}`, "API permits hidden authority"},
+		{"internal/filetreeui/helper.go", `import "xggit/internal/filetreecommand";func f(){ _=filetreecommand.NewMenuReader(nil) }`, "UI binds command authority"},
+		{"internal/filetreeview/helper.go", `func(s Snapshot)Reframe(v Values,style Style,icons []Icon,labels map[string]string)Snapshot{s.values=v;return s}`, "projection clone missing"},
+		{"internal/filetreeui/helper.go", `type Hidden struct{Callback func()}`, "stores callback"},
+		{"internal/filetreeui/helper.go", `type Report struct{Owner *ui.OutlineState[string]}`, "projection or report leaks authority field"},
+		{"internal/filetreeui/helper.go", `func(p *pane)helper(){_=c.Window().Services()}`, "executes outside semantic port"},
+		{"internal/filetreeview/helper.go", `func(s Snapshot)Node(key string)(Node,bool){return s.nodes[key],true}`, "projection clone missing"},
+		{"internal/filetreeview/helper.go", `type Node struct{File *Repo}`, "projection or report leaks authority field"},
+		{"internal/filetreeview/helper.go", `func(s Snapshot)Children(key string)[]string{return s.nodes[key].Children}`, "projection clone missing"},
+
+		{"internal/app/restore.go", `func capturePage(){reading.Files=ui.ListPosition{}}`, "pending snapshot retains former anchor"},
+		{"internal/app/helper.go", `func(a *App)UIState(){a.maintainDirectoryReads()}`, "derived read escapes concrete lifecycle"},
+		{"internal/app/helper.go", `func(a *App)helper(){callback:=a.installDirectoryDerivedRead}`, "derived read escapes concrete lifecycle"},
+		{"internal/app/helper.go", `func(a *App)selectUserFile(){}`, "retired tree authority returned"},
+		{"internal/app/helper.go", `func(a *App)syncDirectories(p *page){}`, "retired tree authority returned"},
+		{"internal/app/helper.go", `type page struct{tree ui.OutlineState[string]}`, "page holds native writable tree"},
+		{"internal/app/filetree_reading.go", `func(p *page)captureFilesComponentPose(){p.fileFilter="hidden"}`, "primitive capture writes business state"},
+		{"internal/app/workspace_state.go", `func(a *App)endWorkspaceFrame(){a.fileTreeUI.ReleaseScenes(nil);a.fileTreeMounted.captureFilesComponentPose()}`, "native release precedes primitive capture"},
+		{"internal/app/directory_derived_read.go", `func(a *App)maintainDirectoryReads(){a.runTask(a.commands.active,nil,&p.treeJob,location,"rebuild-directory",resources,discardCanceledRead,work)}`, "task scheduler omits explicit owner"},
+	} {
+		t.Run(tc.want+"/"+tc.source, func(t *testing.T) {
+			root := t.TempDir()
+			writeSource(t, root, "base.go", fixture)
+			path := filepath.Join(root, tc.file)
+			if err := os.MkdirAll(filepath.Dir(path), 0700); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(path, []byte("package fixture\n"+tc.source), 0600); err != nil {
+				t.Fatal(err)
+			}
+			report, err := Scan(root)
+			if err != nil {
+				t.Fatal(err)
+			}
+			issues := strings.Join(Check(report, reviewed(report)), "\n")
+			if !strings.Contains(issues, tc.want) {
+				t.Fatal("review concealed file tree authority", issues)
+			}
+		})
+	}
+}

@@ -1,0 +1,172 @@
+package commandaudit
+
+import (
+	"go/ast"
+	"go/token"
+	"slices"
+)
+
+var commandRecordOwners = []string{"beginCommandRecord", "commandPublicationState", "finishCommandRecord", "observeCommandTask", "recordCommandRepository", "retainCommandPublication"}
+
+// Each observer hook has a named owner. Matching reviews cannot give a UI
+// helper, snapshot installer, method value or global another execution root.
+func commandObserverOwner(rel, name, capability string) bool {
+	key := rel + ":" + name
+	switch capability {
+	case "prepareCommandSteering":
+		return key == "internal/app/command_steering.go:prepareCommandSteering" || key == "internal/app/ui_command_execution.go:executeUICommand"
+	case "prepareCommandInvocation", "beginCommandRecord":
+		return key == "internal/app/command_steering.go:prepareCommandInvocation" || key == "internal/app/command_record.go:beginCommandRecord" || key == "internal/app/ui_command_execution.go:executeUICommand" || key == "internal/app/command_sequence_execution.go:newSequenceFrame"
+	case "finishCommandRecord", "recordCommandRepository", "recordObserver", "commandRecord":
+		return rel == "internal/app/command_record.go" && slices.Contains(commandRecordOwners, name) || capability == "recordCommandRepository" && key == "internal/app/command_steering.go:bindCommandRepository"
+	case "ObservePublication":
+		return key == "internal/app/command_record.go:retainCommandPublication"
+	case "retainCommandPublication", "commandPublicationState":
+		return key == "internal/app/command_record.go:"+capability || key == "internal/app/receipt_persistence.go:captureExecutionReceipts"
+	case "observeCommandTask":
+		return key == "internal/app/command_record.go:observeCommandTask" || key == "internal/app/ui_command_execution.go:trackUICommandTask" || key == "internal/app/history_selection_execution.go:applyHistorySelection" || key == "internal/app/restart_commands.go:applyRestart"
+	case "onTask":
+		return key == "internal/app/command_record.go:beginCommandRecord" || rel == "internal/app/command_kernel_execution.go" && slices.Contains([]string{"close", "terminate"}, name)
+	case "bindCommandRepository":
+		return key == "internal/app/command_steering.go:bindCommandRepository" || key == "internal/app/app.go:openConfigured" || key == "internal/app/app.go:switchWorktree" || key == "internal/app/catalog_source_execution.go:installCatalogSource" || key == "internal/app/workspace_commands.go:applyWorkspace" || key == "internal/app/catalog_activation_commands.go:installCatalogActivation" || key == "internal/app/catalog_activation_commands.go:finishCatalogActivation"
+	}
+	return true
+}
+
+func commandObserverSource(r *Report, rel string, file *ast.File) {
+	if rel == "internal/app/command_record.go" {
+		for _, imp := range file.Imports {
+			if !slices.Contains([]string{"encoding/json", "xggit/internal/operation"}, literal(imp.Path)) || imp.Name != nil {
+				r.Violations = append(r.Violations, "record observer imports unrelated capability: "+rel)
+			}
+		}
+	}
+	capabilities := []string{"prepareCommandSteering", "prepareCommandInvocation", "beginCommandRecord", "finishCommandRecord", "recordCommandRepository", "recordObserver", "commandRecord", "retainCommandPublication", "commandPublicationState", "observeCommandTask", "onTask", "bindCommandRepository", "ObservePublication"}
+	observerCalls := []string{"operationStore", "repoName", "Location", "operationState", "Begin", "Command", "commandSource", "LinkCommand", "Capture", "TaskResult", "finishCommandRecord", "terminal", "Task", "Finish", "Repository", "append", "len", "Marshal", "ObservePublication", "Identity", "catalogSessionMatches"}
+	for _, declaration := range file.Decls {
+		fn, _ := declaration.(*ast.FuncDecl)
+		name := ""
+		if fn != nil {
+			name = fn.Name.Name
+			if rel == "internal/app/command_record.go" && !slices.Contains(commandRecordOwners, name) {
+				r.Violations = append(r.Violations, "record observer adds unowned helper: "+rel+":"+name)
+			}
+		}
+		ast.Inspect(declaration, func(n ast.Node) bool {
+			capability := ""
+			if id, ok := n.(*ast.Ident); ok {
+				capability = id.Name
+			}
+			if slices.Contains(capabilities, capability) && !commandObserverOwner(rel, name, capability) {
+				allowedType := false
+				if gen, ok := declaration.(*ast.GenDecl); ok && gen.Tok == token.TYPE {
+					if rel == "internal/app/command_record.go" {
+						for _, spec := range gen.Specs {
+							if typ, ok := spec.(*ast.TypeSpec); ok && typ.Name.Name == "commandRecord" && typ.Name == n {
+								allowedType = true
+							}
+						}
+					}
+					if rel == "internal/app/ui_command_types.go" || rel == "internal/app/command_kernel_execution.go" {
+						for _, spec := range gen.Specs {
+							t, _ := spec.(*ast.TypeSpec)
+							if t == nil {
+								continue
+							}
+							st, _ := t.Type.(*ast.StructType)
+							if st == nil {
+								continue
+							}
+							for _, field := range st.Fields.List {
+								if len(field.Names) != 1 {
+									continue
+								}
+								if t.Name.Name == "uiCommandExecution" && field.Names[0].Name == "recordObserver" || t.Name.Name == "commandKernelExecution" && field.Names[0].Name == "onTask" {
+									ast.Inspect(field, func(x ast.Node) bool { allowedType = allowedType || x == n; return true })
+								}
+							}
+						}
+					}
+				}
+				if !allowedType {
+					r.Violations = append(r.Violations, "command observer authority escapes owner: "+rel+":"+name+":"+capability)
+				}
+			}
+			if rel == "internal/app/command_record.go" {
+				if value, ok := n.(*ast.ValueSpec); ok {
+					for _, id := range value.Names {
+						if id.Name == "store" {
+							r.Violations = append(r.Violations, "record observer substitutes business store: "+rel+":"+name)
+						}
+					}
+				}
+				if assign, ok := n.(*ast.AssignStmt); ok {
+					for _, lhs := range assign.Lhs {
+						if id, ok := lhs.(*ast.Ident); ok && id.Name == "store" {
+							valid := false
+							if name == "beginCommandRecord" && assign.Tok == token.DEFINE && len(assign.Lhs) == 1 && len(assign.Rhs) == 1 {
+								if call, ok := assign.Rhs[0].(*ast.CallExpr); ok && len(call.Args) == 0 {
+									if method, ok := call.Fun.(*ast.SelectorExpr); ok && method.Sel.Name == "operationStore" {
+										if receiver, ok := method.X.(*ast.Ident); ok && receiver.Name == "a" {
+											valid = true
+										}
+									}
+								}
+							}
+							if !valid {
+								r.Violations = append(r.Violations, "record observer substitutes business store: "+rel+":"+name)
+							}
+						}
+					}
+				}
+				if call, ok := n.(*ast.CallExpr); ok {
+					callee := ""
+					if id, ok := call.Fun.(*ast.Ident); ok {
+						callee = id.Name
+					}
+					if sel, ok := call.Fun.(*ast.SelectorExpr); ok {
+						callee = sel.Sel.Name
+						if slices.Contains([]string{"Capture", "Begin", "Command", "LinkCommand"}, callee) {
+							if receiver, ok := sel.X.(*ast.Ident); !ok || receiver.Name != "store" || name != "beginCommandRecord" {
+								r.Violations = append(r.Violations, "record observer captures non-record store: "+rel+":"+name+":"+callee)
+							}
+						}
+					}
+					if array, ok := call.Fun.(*ast.ArrayType); ok && array.Len == nil {
+						if id, ok := array.Elt.(*ast.Ident); ok && id.Name == "byte" {
+							callee = "append"
+						}
+					}
+					tabOrderRead := name == "commandPublicationState" && slices.Contains([]string{"a.sessions.All", "owner.pages.All"}, nodePublicationText(call.Fun))
+					if !tabOrderRead && !slices.Contains(observerCalls, callee) {
+						r.Violations = append(r.Violations, "record observer acquires business execution: "+rel+":"+name+":"+callee)
+					}
+				}
+				if t, ok := n.(*ast.TypeSpec); ok && t.Name.Name == "commandRecord" {
+					if st, ok := t.Type.(*ast.StructType); ok {
+						for _, field := range st.Fields.List {
+							value := rendered(token.NewFileSet(), field.Type)
+							if len(field.Names) != 1 || ast.IsExported(field.Names[0].Name) || !slices.Contains([]string{"bool", "*operation.Store", "string", "[]byte", "map[uint64]int"}, value) {
+								r.Violations = append(r.Violations, "record observer retains business capability: "+rel)
+							}
+						}
+					} else {
+						r.Violations = append(r.Violations, "record observer hides business capability: "+rel)
+					}
+				}
+			}
+			if t, ok := n.(*ast.TypeSpec); ok && t.Name.Name == "App" {
+				if st, ok := t.Type.(*ast.StructType); ok {
+					for _, field := range st.Fields.List {
+						for _, id := range field.Names {
+							if id.Name == "action" {
+								r.Violations = append(r.Violations, "retired App operation root: "+rel)
+							}
+						}
+					}
+				}
+			}
+			return true
+		})
+	}
+}

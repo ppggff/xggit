@@ -1,0 +1,326 @@
+package app
+
+import (
+	"bytes"
+	"encoding/json"
+	"image"
+	"image/png"
+	"os"
+	"path/filepath"
+	"reflect"
+	"strconv"
+	"strings"
+	"testing"
+
+	"xggit/internal/gitread"
+	"xggit/internal/workspacenav"
+)
+
+func presentationFacts(r UICommandResult, kind string) []commandKernelEffect {
+	var out []commandKernelEffect
+	for _, rec := range r.Receipts {
+		for _, f := range rec.Effects {
+			if f.Kind == kind {
+				out = append(out, f)
+			}
+		}
+	}
+	return out
+}
+func TestReadingPresentationPreferencesPersistAtomicallyAndDetach(t *testing.T) {
+	a, p, wait := readingFixture(t)
+	r := readRun(t, a, wait, "editor.configure", uiCommandArgs{Scope: "defaults", Columns: "1", Wrap: uiBool(true), Whitespace: uiBool(true), TabWidth: "7"})
+	facts := presentationFacts(r, "reading.presentation.applied")
+	if len(facts) != 1 || facts[0].After.Presentation.Columns != 1 || !facts[0].After.Presentation.Wrap || a.prefs.Layout != 1 || !a.prefs.Wrap || a.prefs.TabSize != 7 {
+		t.Fatal("display settings", r)
+	}
+	raw, err := os.ReadFile(prefPath())
+	if err != nil {
+		t.Fatal(err)
+	}
+	var saved prefs
+	if json.Unmarshal(raw, &saved) != nil || saved.Layout != 1 || saved.TabSize != 7 || !saved.Wrap {
+		t.Fatal("prefs not saved")
+	}
+	facts[0].After.Presentation.Columns = 9
+	again, _ := a.UICommandResult(r.RequestID)
+	if presentationFacts(again, "reading.presentation.applied")[0].After.Presentation.Columns != 1 {
+		t.Fatal("receipt aliases")
+	}
+	// The preference is application-owned and does not require an active repo.
+	a.sessions = workspacenav.Tabs[*session]{}
+	r = a.ExecuteUICommand(a.pageCommandRequest("editor.configure", `{"scope":"defaults","wrap":false}`))
+	if r.Status != "completed" || a.prefs.Wrap {
+		t.Fatal(r)
+	}
+	a.sessions = workspacenav.Of(&session{repo: p.repo, pages: workspacenav.Of(p)})
+	blocked := filepath.Join(t.TempDir(), "not-a-directory")
+	if err := os.WriteFile(blocked, []byte("keep"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("XGGIT_STATE_DIR", blocked)
+	r = a.ExecuteUICommand(a.pageCommandRequest("editor.configure", `{"scope":"defaults","columns":"2","wrap":true}`))
+	if r.Status != "failed" || a.prefs.Layout != 1 || a.prefs.Wrap || len(r.Receipts) != 0 {
+		t.Fatal("failed persistence changed model", r.Status, r.Error)
+	}
+}
+func TestReadingPresentationPagePanelsInputsAndExplicitOwner(t *testing.T) {
+	a, p, wait := readingFixture(t)
+	s := a.current()
+	applied := cloneUIQuery(p.query)
+	readRun(t, a, wait, "search.input", uiCommandArgs{Query: uiText("unsubmitted"), Kind: "author", Regexp: uiBool(true)})
+	readRun(t, a, wait, "search.input", uiCommandArgs{Target: "path", Query: uiText("draft/path")})
+	readRun(t, a, wait, "layout.panel", uiCommandArgs{Panel: "filters", Visible: uiBool(true)})
+	readRun(t, a, wait, "layout.panel", uiCommandArgs{Panel: "commit-info", Visible: uiBool(true)})
+	if !p.infoOpen || !p.filtersOpen || p.filterDraft.Path != "draft/path" || !reflect.DeepEqual(p.query, applied) || p.historyJob.busy {
+		t.Fatal("light controls executed a query")
+	}
+	saved := capturePage(p)
+	fresh := newPage(p.repo, p.title, p.kind)
+	applyPageInputs(fresh, saved)
+	if !fresh.infoOpen || !fresh.filtersOpen || fresh.queryText != "unsubmitted" || fresh.filterDraft.Path != "draft/path" || !fresh.searchRegexp {
+		t.Fatal("page controls not restored")
+	}
+	other := newPage(p.repo, "foreground", "tag")
+	s.pages.Append(other)
+	s.pages.SelectAt(1)
+	r := a.ExecuteUICommand(a.pageCommandRequest("layout.panel", string(commandArguments(uiCommandArgs{Panel: "filters", Visible: uiBool(false), Page: p.id}))))
+	if r.Status != "completed" || p.filtersOpen || s.current() != other {
+		t.Fatal("background panel stole focus", r)
+	}
+	before := a.UIState().Token
+	r = a.ExecuteUICommand(a.pageCommandRequest("layout.panel", `{"panel":"files","visible":true,"page":"closed"}`))
+	if r.Status != "rejected" || a.UIState().Token != before {
+		t.Fatal("closed target mutated")
+	}
+}
+func previewReadingFixture(t *testing.T) (*App, *page, func(UICommandResult) UICommandResult) {
+	a, p, wait := readingFixture(t)
+	var buf bytes.Buffer
+	if err := png.Encode(&buf, image.NewRGBA(image.Rect(0, 0, 4, 4))); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(p.repo.Path, "pixel.png"), buf.Bytes(), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(p.repo.Path, "README.md"), []byte("# Start\n\nbody\n\n## Last\n\nend\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	creationGit(t, p.repo.Path, "add", ".")
+	creationGit(t, p.repo.Path, "commit", "-m", "Previews")
+	readRun(t, a, wait, "page.refresh", uiCommandArgs{})
+	readRun(t, a, wait, "history.search", uiCommandArgs{Kind: "message", Query: uiText("Previews")})
+	return a, p, wait
+}
+func restorePresentationPage(t *testing.T, p *page) *page {
+	t.Helper()
+	raw, _ := json.Marshal(capturePage(p))
+	var saved savedPage
+	if err := json.Unmarshal(raw, &saved); err != nil {
+		t.Fatal(err)
+	}
+	b := &App{prefs: defaults()}
+	q := newPage(p.repo, "restored", p.kind)
+	s := &session{repo: p.repo, pages: workspacenav.Of(q)}
+	b.sessions = workspacenav.Of(s)
+	queue := fileSelectionQueue(b)
+	q.restore = &saved
+	b.readRestoredPage(s, q)
+	for q.historyJob.busy || q.detailJob.busy || q.fileJob.busy || q.treeJob.busy {
+		fileSelectionApply(t, queue)
+	}
+	if len(b.commands.executions) != 0 {
+		t.Fatal("restoration replayed command")
+	}
+	s.stop()
+	if b.bindingFactory != nil {
+		b.bindingFactory.Close()
+	}
+	return q
+}
+func TestReadingPresentationImageAndMarkdownRestoreActualState(t *testing.T) {
+	a, p, wait := previewReadingFixture(t)
+	before := viewerFingerprint(t, p.repo.Path)
+	readRun(t, a, wait, "file.select", uiCommandArgs{Path: "pixel.png"})
+	readRun(t, a, wait, "file.view", uiCommandArgs{Mode: "preview"})
+	r := readRun(t, a, wait, "image.zoom", uiCommandArgs{Direction: "set", Value: "1.6"})
+	if p.zoom != 1.6 || presentationFacts(r, "reading.presentation.applied")[0].After.Presentation.Zoom != 1.6 {
+		t.Fatal("zoom")
+	}
+	fresh := restorePresentationPage(t, p)
+	if fresh.preview != 2 || !fresh.hasImage() || fresh.zoom != 1.6 {
+		t.Fatal("image restore", fresh.preview, fresh.zoom)
+	}
+	for _, v := range []string{"NaN", "Inf", "0", "4.1"} {
+		r := a.ExecuteUICommand(a.pageCommandRequest("image.zoom", string(commandArguments(uiCommandArgs{Direction: "set", Value: v}))))
+		if r.Status != "rejected" || p.zoom != 1.6 {
+			t.Fatal("invalid zoom", r)
+		}
+	}
+	readRun(t, a, wait, "file.select", uiCommandArgs{Path: "README.md"})
+	readRun(t, a, wait, "file.view", uiCommandArgs{Mode: "preview"})
+	readRun(t, a, wait, "markdown.toc", uiCommandArgs{Visible: uiBool(true), Query: uiText("Last")})
+	p.queryText = "unsubmitted preview draft"
+	fresh = restorePresentationPage(t, p)
+	if fresh.preview != 2 || fresh.toc == nil || !fresh.toc.open || fresh.toc.filter != "Last" || fresh.queryText != p.queryText {
+		t.Fatal("Markdown restore")
+	}
+	target := strconv.Itoa(p.toc.headings[1].start)
+	r = readRun(t, a, wait, "markdown.toc", uiCommandArgs{Target: target})
+	if len(presentationFacts(r, "reading.navigation.requested")) != 1 || p.toc.open || p.toc.target != p.toc.headings[1].start {
+		t.Fatal("heading request")
+	}
+	fresh = restorePresentationPage(t, p)
+	if fresh.toc.target != -1 || fresh.toc.open {
+		t.Fatal("restored pending heading operation")
+	}
+	if !reflect.DeepEqual(before, viewerFingerprint(t, p.repo.Path)) {
+		t.Fatal("reading wrote repo")
+	}
+	state := markdownUIState(p)
+	state.Headings[0].Title = "external"
+	if p.toc.headings[0].title == "external" {
+		t.Fatal("heading query alias")
+	}
+}
+func TestFileHistoryReadingOptionsKeepAppliedQueryAndDrafts(t *testing.T) {
+	a, source, wait := readingFixture(t)
+	readRun(t, a, wait, "file.history", uiCommandArgs{Path: "README.md", Revision: source.comparison.New})
+	p := a.current().current()
+	p.queryText = "unsubmitted history"
+	p.filterDraft = gitread.HistoryFilter{Path: "unsubmitted/path"}
+	oldQuery := cloneUIQuery(p.query)
+	r := readRun(t, a, wait, "file.history.configure", uiCommandArgs{OnlyFile: uiBool(false)})
+	if p.onlyFile || p.queryText != "unsubmitted history" || p.filterDraft.Path != "unsubmitted/path" || !reflect.DeepEqual(oldQuery, p.query) || len(presentationFacts(r, "reading.options.applied")) != 1 {
+		t.Fatal("only-file changed query/drafts")
+	}
+	follow := !p.follow
+	r = readRun(t, a, wait, "file.history.configure", uiCommandArgs{Follow: uiBool(follow)})
+	if p.follow != follow || p.query.Follow != follow || p.query.Text != oldQuery.Text || p.queryText != "unsubmitted history" || p.filterDraft.Path != "unsubmitted/path" {
+		t.Fatal("follow submitted draft", p.query)
+	}
+	fresh := restorePresentationPage(t, p)
+	if fresh.onlyFile || fresh.follow != follow || fresh.queryText != p.queryText {
+		t.Fatal("file options restore")
+	}
+	q := fileSelectionQueue(a)
+	r = a.ExecuteUICommand(a.pageCommandRequest("file.history.configure", string(commandArguments(uiCommandArgs{Follow: uiBool(!follow)}))))
+	if r.Status != "accepted" {
+		t.Fatal(r)
+	}
+	a.current().commandEpoch++
+	fileSelectionApply(t, q)
+	done, _ := a.UICommandResult(r.RequestID)
+	if done.Status != "canceled" {
+		t.Fatal("late history options", done.Status)
+	}
+}
+func TestReadingPresentationFileLoadCommandUsesOriginalSizeLimit(t *testing.T) {
+	a, p, wait := readingFixture(t)
+	body := strings.Repeat("large line\n", 1400000)
+	if err := os.WriteFile(filepath.Join(p.repo.Path, "large.txt"), []byte(body), 0600); err != nil {
+		t.Fatal(err)
+	}
+	readRun(t, a, wait, "workspace.open", uiCommandArgs{})
+	p = a.current().current()
+	readRun(t, a, wait, "comparison.configure", uiCommandArgs{Scope: "untracked"})
+	readRun(t, a, wait, "file.select", uiCommandArgs{Path: "large.txt"})
+	if !p.largeFile {
+		t.Fatal("fixture not deferred")
+	}
+	r := readRun(t, a, wait, "file.load", uiCommandArgs{})
+	if p.largeFile || len(p.raw) != len(body) || len(r.Tasks) == 0 {
+		t.Fatal("explicit large load", r.Status, len(p.raw))
+	}
+	p.largeFile = true
+	p.fileSize = (32 << 20) + 1
+	r = a.ExecuteUICommand(a.pageCommandRequest("file.load", `{}`))
+	if r.Status != "rejected" {
+		t.Fatal("32MiB bypass")
+	}
+}
+func TestReadingPresentationFormsAndMarkdownBudget(t *testing.T) {
+	a, p, _ := readingFixture(t)
+	p.toc = newMarkdownTOC(strings.Repeat("# heading\n\n", 180))
+	state := markdownUIState(p)
+	if state.Count != 180 || len(state.Headings) != 128 || state.Omitted != 52 {
+		t.Fatal("heading budget", state)
+	}
+	a.selectPanelCommand("image.zoom")
+	spec, _ := findCommand("image.zoom")
+	a.commands.panel.values["direction"] = "in"
+	a.commands.panel.values["value"] = "invalid hidden"
+	args, err := parseCommandArguments(spec, a.panelCommandArguments(spec.UICommandSpec))
+	if err != nil || args.Value != "" {
+		t.Fatal("hidden zoom value leaked", err)
+	}
+}
+
+func TestReadingPresentationDiffNavigationReportsRequestAndKeepsActualReading(t *testing.T) {
+	a, p, wait := readingFixture(t)
+	if !p.hasDiff() {
+		t.Fatal("fixture has no Diff")
+	}
+	current := bodyDiffViewForTest(t, a, p).Current
+	r := readRun(t, a, wait, "diff.navigate", uiCommandArgs{Direction: "next"})
+	facts := presentationFacts(r, "reading.navigation.requested")
+	if len(facts) != 1 || facts[0].Before.Presentation.Target != current || facts[0].After.Presentation.Target != current+1 || len(presentationFacts(r, "reading.presentation.applied")) != 0 {
+		t.Fatal("navigation claimed rendered position", r)
+	}
+	view := bodyDiffViewForTest(t, a, p)
+	actual, inside := view.Current, view.Inside
+	state := a.diffUIState(p)
+	if state.CurrentHunk != actual+1 || state.InsideHunk != inside {
+		t.Fatal("query does not describe actual caret")
+	}
+	saved := capturePage(p)
+	fresh := restorePresentationPage(t, p)
+	if !reflect.DeepEqual(saved.Reading.Diff, capturePage(fresh).Reading.Diff) {
+		t.Fatal("restored a navigation request instead of actual reading")
+	}
+	readRun(t, a, wait, "file.view", uiCommandArgs{Mode: "source"})
+	r = a.ExecuteUICommand(a.pageCommandRequest("diff.navigate", `{"direction":"next"}`))
+	if r.Status != "rejected" || len(r.Receipts) != 0 {
+		t.Fatal("navigation accepted outside Diff", r)
+	}
+}
+
+func TestReadingPresentationClearReferenceCancelsOnlyItsOwnPendingLocate(t *testing.T) {
+	for _, own := range []bool{true, false} {
+		t.Run(strconv.FormatBool(own), func(t *testing.T) {
+			a, p, _ := readingFixture(t)
+			s := a.current()
+			source := p
+			if !own {
+				source = newPage(p.repo, "background", "revision")
+				source.query.Tips = []string{p.repo.Head}
+				s.pages.Append(source)
+				p.queryKind, p.queryText = "提交 ID / 引用", "local draft"
+			}
+			q := fileSelectionQueue(a)
+			req := a.pageCommandRequest("history.search", `{"kind":"ref","query":"HEAD~1"}`)
+			if !own {
+				req = commandRequest("history.locate", string(commandArguments(uiCommandArgs{Page: source.id, Target: "HEAD~1"})))
+			}
+			opening := a.ExecuteUICommand(req)
+			if opening.Status != "accepted" {
+				t.Fatal("fixture not pending", opening.Status, opening.Error)
+			}
+			cleared := a.ExecuteUICommand(a.pageCommandRequest("search.input", string(commandArguments(uiCommandArgs{Page: p.id, Query: uiText("")}))))
+			if cleared.Status != "completed" || p.queryText != "" {
+				t.Fatal("clear", cleared.Status, cleared.Error)
+			}
+			old, _ := a.UICommandResult(opening.RequestID)
+			if own && old.Status != "canceled" || !own && old.Status != "accepted" {
+				t.Fatal("wrong locate canceled", own, old.Status)
+			}
+			if !own {
+				s.locateJob.stop()
+			}
+			fileSelectionApply(t, q)
+			if s.current() != p || p.queryText != "" {
+				t.Fatal("late reference stole focus")
+			}
+		})
+	}
+}

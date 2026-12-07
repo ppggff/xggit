@@ -1,0 +1,60 @@
+package app
+
+import (
+	"github.com/egoist/mygo/ui"
+	"strings"
+	"testing"
+
+	"xggit/internal/workspacenav"
+)
+
+func TestSSHOpenCompletionRealSSHRequestedWorktreeAndOriginalClose(t *testing.T) {
+	f, dir := ownedCatalogReadSSHFixture(t, "completion-worktree")
+	workA, workB := dir+"/work-a", dir+"/work-b"
+	f.remote(t, "set -eu\ngit -c core.hooksPath=/dev/null -c commit.gpgsign=false clone --no-hardlinks --no-local "+sshRecoveryShellQuote(f.Repo)+" "+sshRecoveryShellQuote(workA)+" >/dev/null 2>&1\ngit -C "+sshRecoveryShellQuote(workA)+" -c core.hooksPath=/dev/null -c commit.gpgsign=false worktree add -b completion-linked "+sshRecoveryShellQuote(workB)+" HEAD >/dev/null 2>&1\n")
+	workA = strings.TrimSpace(f.remote(t, "cd "+sshRecoveryShellQuote(workA)+" && pwd -P"))
+	workB = strings.TrimSpace(f.remote(t, "cd "+sshRecoveryShellQuote(workB)+" && pwd -P"))
+	a, _, _ := operationFixture(t)
+	a.sessions = workspacenav.Tabs[*session]{}
+	queue, wait := gitSettingQueue(t, a)
+	t.Cleanup(func() {
+		a.cancelUICommands()
+		for _, s := range a.sessions.All() {
+			s.stop()
+		}
+		if a.bindingFactory != nil {
+			a.bindingFactory.Close()
+		}
+	})
+	result := a.ExecuteUICommand(a.pageCommandRequest("repo.ssh.open", string(commandArguments(uiCommandArgs{Host: f.Host, Path: workA, Git: dir + "/git", Adapter: "ssh-native"}))))
+	result = wait(result.RequestID)
+	if result.Status != "completed" || len(presentationFacts(result, "ssh.connection.saved")) != 1 {
+		t.Fatal("initial real SSH open did not save actual connection", result.Status, result.Error)
+	}
+	owner := a.current()
+	if !panelNavigationReady(owner.current()) {
+		t.Fatal("first remote worktree is not ready")
+	}
+	openTestPanel(t, a, "repo.ssh.dialog", uiCommandArgs{})
+	auxiliaryRun(t, a, "repo.draft", uiCommandArgs{Target: "ssh", Fields: []commandFormField{{"host", f.Host}, {"path", workB}, {"git", dir + "/git"}, {"adapter", "ssh-native"}}})
+	tt := ui.NewTester(a.sshOpenView, 700, 700)
+	roots := len(a.commands.order)
+	if err := tt.Click(a.tr("打开")); err != nil {
+		t.Fatal(err)
+	}
+	if len(a.commands.order) != roots+1 {
+		t.Fatal("remote worktree UI did not submit exactly one root", a.error)
+	}
+	id := a.commands.order[len(a.commands.order)-1]
+	for a.openJob.busy {
+		commandRecordCallback(t, queue)()
+	}
+	if !a.ssh.Open || owner.repo.Path != workA || !owner.workJob.busy {
+		t.Fatal("old ready remote worktree closed target dialog", a.ssh.Open, owner.repo.Path)
+	}
+	result = wait(id)
+	if result.Status != "completed" || a.ssh.Open || a.current() != owner || owner.repo.Path != workB || len(presentationFacts(result, "repository.worktree.applied")) != 1 || len(presentationFacts(result, "panel.closed")) != 1 {
+		t.Fatal("target remote worktree completion did not coordinate original closure", result.Status, result.Error)
+	}
+	t.Log("real OpenSSH/native Git, private cloned worktree A→B, actual SDK open button, delayed target application and same-root closure verified; source fixture Git is only read")
+}

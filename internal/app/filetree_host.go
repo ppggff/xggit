@@ -1,0 +1,131 @@
+package app
+
+import (
+	"fmt"
+	"xggit/internal/filetreeui"
+	"xggit/internal/filetreeview"
+)
+
+func (a *App) consumeFileTreeReport(f fileTreeFrame, report filetreeui.Report) error {
+	if report.Scene != f.scene {
+		return fmt.Errorf("文件树场景已变化")
+	}
+	if f.page.loadingSnapshot {
+		return nil
+	}
+	if !a.foregroundPage(f.owner, f.page) || f.scene != a.fileTreeScene(f.owner, f.page) {
+		if !report.HasColumns && len(report.Actions) == 0 {
+			return nil
+		}
+		return fmt.Errorf("文件树来源已变化")
+	}
+	meta := f.model.Values()
+	for _, input := range report.Inputs {
+		if input.Key != meta.Input.Key {
+			return fmt.Errorf("未知文件树输入")
+		}
+		a.registerNativeInput(input.Key, input.Element)
+	}
+	// Native scrolling is a primitive; columns and file selection are commands.
+	if report.Rows == fileTreeRowsToken(f.page) && report.Reading.Version == f.page.filesReadingVersion && report.Reading.Position.Row >= 0 && validHistoryCoordinate(report.Reading.Position.Offset) && !(len(f.page.roots) == 0 && meta.PendingRestore) {
+		f.page.filesPosition, f.page.filesAnchor = report.Reading.Position, report.Reading.Anchor
+		if len(f.page.roots) > 0 {
+			f.page.filesPositionKnown = true
+		}
+	}
+	if report.HasColumns {
+		if !a.fileTreeFrameValid(f) {
+			return fmt.Errorf("文件树来源已变化")
+		}
+		args := filesColumnArguments(report.Reading)
+		args.ProjectionToken = a.filesColumnsState(f.page).Token
+		port := mountedFileTreeCommands{app: a, frame: f, source: "button"}
+		if err := port.submit("files.columns", args); err != nil {
+			return err
+		}
+		f.token = a.fileTreeFrameToken(f.owner, f.page)
+	}
+	original := meta.Token
+	for _, action := range report.Actions {
+		if action.Scene != f.scene || action.Token != original || !a.fileTreeFrameValid(f) {
+			a.fileTreeUI.Outcome(f.scene, false)
+			return fmt.Errorf("文件树意图已失效")
+		}
+		if action.Source != "button" && action.Source != "menu" {
+			return fmt.Errorf("未知文件树事件来源")
+		}
+		port := mountedFileTreeCommands{app: a, frame: f, source: action.Source}
+		err := action.Dispatch(port)
+		if action.Kind == filetreeview.Expand || action.Kind == filetreeview.SelectFile && err != nil {
+			a.fileTreeUI.Outcome(f.scene, err == nil)
+		}
+		if err != nil {
+			return err
+		}
+		if action.Kind != filetreeview.Input && action.Kind != filetreeview.Expand {
+			return nil
+		}
+		f.token = a.fileTreeFrameToken(f.owner, f.page)
+	}
+	if report.Error != "" {
+		return fmt.Errorf("%s", report.Error)
+	}
+	return nil
+}
+
+// Only the typed action methods cross into filetreecommand. Command names,
+// page addresses and menu requests stay with the host that projected the tree.
+type mountedFileTreeCommands struct {
+	app    *App
+	frame  fileTreeFrame
+	source string
+}
+
+func (m mountedFileTreeCommands) submit(id string, args uiCommandArgs) error {
+	args.Page, args.Repository = m.frame.guard.Owner.PageID, m.frame.guard.Owner.RepoIdentity
+	return m.execute(UICommandRequest{Version: UICommandSchema, ID: id, Arguments: commandArguments(args)})
+}
+
+func (m mountedFileTreeCommands) execute(request UICommandRequest) error {
+	if !m.app.fileTreeFrameValid(m.frame) {
+		return fmt.Errorf("文件树意图已失效")
+	}
+	request.Source = m.source
+	result := m.app.ExecuteUICommand(request)
+	if result.Error != nil {
+		return fmt.Errorf("%s", result.Error.Message)
+	}
+	return nil
+}
+
+func (m mountedFileTreeCommands) Filter(value string) error {
+	return m.submit("files.filter", uiCommandArgs{Query: uiText(value)})
+}
+func (m mountedFileTreeCommands) SearchAll(value string) error {
+	return m.submit("files.scope", uiCommandArgs{Scope: "all", Query: uiText(value)})
+}
+func (m mountedFileTreeCommands) SelectFile(path string) error {
+	node, ok := m.frame.model.Node(path)
+	if !ok || node.Folder {
+		return fmt.Errorf("原文件目标不存在")
+	}
+	return m.submit("file.select", uiCommandArgs{Path: path})
+}
+func (m mountedFileTreeCommands) Expand(changes []filetreeview.Expansion) error {
+	args := uiCommandArgs{Tree: "files", ProjectionToken: fileTreeToken(m.frame.page)}
+	for _, change := range changes {
+		args.TreeChanges = append(args.TreeChanges, directoryChange{Target: change.Target, Expanded: change.Expanded, Recursive: change.Recursive})
+	}
+	return m.submit("tree.expand", args)
+}
+func (m mountedFileTreeCommands) Choose(key, row string) error {
+	requests := m.frame.requests
+	if row != "" {
+		_, requests = m.app.fileTreeRowMenu(m.frame, row)
+	}
+	request, ok := requests[key]
+	if !ok {
+		return fmt.Errorf("文件树控件缺少正式命令")
+	}
+	return m.execute(request)
+}

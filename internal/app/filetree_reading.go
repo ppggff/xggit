@@ -1,0 +1,89 @@
+package app
+
+import "xggit/internal/stdwidgets"
+
+import (
+	"fmt"
+	"github.com/egoist/mygo/ui"
+	"xggit/internal/filetreecommand"
+	"xggit/internal/filetreeui"
+	"xggit/internal/filetreeview"
+)
+
+func fileTreeRowsToken(p *page) string {
+	var roots *string
+	if len(p.roots) > 0 {
+		roots = &p.roots[0]
+	}
+	return fmt.Sprintf("files:%d:%d:%d:%p:%d", p.commandInstance, p.treeProjection, p.openDirs.revision, roots, len(p.roots))
+}
+func (p *page) restoreFilesPosition(position stdwidgets.ListPosition, anchor string) {
+	if !validHistoryCoordinate(position.Offset) {
+		position.Offset = 0
+	}
+	position.Row = max(0, position.Row)
+	p.filesPosition, p.filesAnchor = position, anchor
+	p.filesPositionKnown = true
+	p.filesReadingVersion++
+	p.filesRevealSerial++
+}
+func (p *page) resetFilesReading() {
+	p.restoreFilesPosition(stdwidgets.ListPosition{}, "")
+	p.filesPositionKnown = false
+}
+func (p *page) filesComponentPose() (filetreeui.Report, bool) {
+	if p == nil || p.filesSourceOwner != p {
+		return filetreeui.Report{}, false
+	}
+	report, ok := p.filesSource.Read()
+	if !ok || report.Scene != p.filesSourceScene || report.Rows != fileTreeRowsToken(p) || len(p.roots) == 0 && (p.restore != nil || p.restoreIdentity != nil || p.restoreDetail != nil || p.restoreReading != nil) || report.Reading.Version != p.filesReadingVersion || report.Reading.Position.Row < 0 || !validHistoryCoordinate(report.Reading.Position.Offset) {
+		return filetreeui.Report{}, false
+	}
+	return report, true
+}
+func (p *page) fileTreeViewport() (stdwidgets.ListPosition, string) {
+	if report, ok := p.filesComponentPose(); ok {
+		return report.Reading.Position, report.Reading.Anchor
+	}
+	return p.filesPosition, p.filesAnchor
+}
+func (p *page) captureFilesComponentPose() {
+	if p != nil {
+		if _, ok := p.filesComponentPose(); ok {
+			p.filesPositionKnown = true
+		}
+		p.filesPosition, p.filesAnchor = p.fileTreeViewport()
+	}
+}
+func (a *App) filesView(c *ui.Context, p *page) {
+	s := a.sessionForPage(p)
+	if s == nil && p.loadingSnapshot {
+		s = a.current()
+	}
+	if s == nil {
+		return
+	}
+	if a.fileTreeUI == nil {
+		a.fileTreeUI = filetreeui.New()
+	}
+	frame := a.projectFileTree(c, s, p)
+	if a.fileTreeMounted != p {
+		a.fileTreeMounted.captureFilesComponentPose()
+	}
+	a.fileTreeUI.ReleaseScenes([]string{frame.scene})
+	a.fileTreeMounted = p
+	a.fileTreeRendered = true
+	p.filesSource = a.fileTreeUI.Source(frame.scene)
+	p.filesSourceOwner, p.filesSourceScene = p, frame.scene
+	menus := filetreecommand.NewMenuReader(func(path string) []filetreeview.MenuItem {
+		items, _ := a.fileTreeRowMenu(frame, path)
+		return items
+	})
+	report := a.fileTreeUI.Render(c, frame.model, menus)
+	if err := a.consumeFileTreeReport(frame, report); err != nil {
+		a.error = err.Error()
+	}
+	if report.HasColumns {
+		a.fileTreeUI.ColumnsOutcome(frame.scene)
+	}
+}

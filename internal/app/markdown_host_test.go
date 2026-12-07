@@ -1,0 +1,145 @@
+package app
+
+import (
+	"github.com/egoist/mygo/ui"
+	"github.com/egoist/mygo/ui/markdown/parser"
+	"math"
+	"strconv"
+	"strings"
+	"testing"
+	"xggit/internal/markdownui"
+	"xggit/internal/previewresource"
+)
+
+func installMarkdownViewFixture(p *page) {
+	p.markdownInstance = historyCommandIdentity.Add(1)
+	p.md = markdownui.New(strconv.FormatUint(p.markdownInstance, 10), previewresource.Client{}, &markdownui.DiagramBudget{})
+}
+func diagramSourceForTest(source string, index int) string {
+	d := parser.New(parser.Default)
+	d.Set(source)
+	return d.Lines(index)
+}
+
+func TestMarkdownHostRejectsReplacedBodyAndRestoreReports(t *testing.T) {
+	a, p, wait := readingFixture(t)
+	frame := a.markdownProjection(p)
+	readRun(t, a, wait, "page.refresh", uiCommandArgs{})
+	count := len(a.commands.order)
+	before := p.toc.filter
+	report := markdownui.Report{Actions: []markdownui.Action{{Kind: markdownui.OutlineFilter, Value: "stale"}}, HasReading: true, Y: 99}
+	if err := a.consumeMarkdownReport(p, frame, report); err == nil || p.toc.filter != before || len(a.commands.order) != count || p.toc.scroll.Y == 99 {
+		t.Fatal("old body report changed replacement", err)
+	}
+	frame = a.markdownProjection(p)
+	p.toc.restoreVersion++
+	if err := a.consumeMarkdownReport(p, frame, report); err == nil || len(a.commands.order) != count {
+		t.Fatal("old reading report overwrote snapshot installation", err)
+	}
+	frame = a.markdownProjection(p)
+	if err := a.consumeMarkdownReport(p, frame, markdownui.Report{HasReading: true, Y: float32(math.NaN())}); err == nil {
+		t.Fatal("invalid scroll report accepted")
+	}
+	if err := a.consumeMarkdownReport(p, frame, markdownui.Report{Actions: []markdownui.Action{{Kind: 255}}}); err == nil {
+		t.Fatal("unknown event silently accepted")
+	}
+}
+func TestMarkdownCodeCopyUsesActualCommandAndFrozenBlock(t *testing.T) {
+	a, _, p := operationFixture(t)
+	p.currentPath, p.sourceRev = "README.md", p.commit.OID
+	p.raw = []byte("# Code\n\n```go\nfmt.Println(1)\n```\n")
+	p.toc = newMarkdownTOC(string(p.raw))
+	p.preview = 2
+	installMarkdownViewFixture(p)
+	tt := ui.NewTester(func(c *ui.Context) { a.markdownPreview(c, p) }, 600, 400)
+	if err := tt.Click("复制代码"); err != nil {
+		t.Fatal(err)
+	}
+	if tt.Clipboard() != "fmt.Println(1)\n" {
+		t.Fatal("wrong code", tt.Clipboard())
+	}
+	records := a.operationStore().Snapshot()
+	r, ok := a.UICommandResult(records[len(records)-1].Command.RequestID)
+	if !ok || r.CommandID != "clipboard.copy" || r.Status != "completed" || r.Target.Clipboard.Kind != "markdown-code" || r.Target.Path != p.currentPath || len(r.Receipts) != 1 {
+		t.Fatal("copy bypassed actual receipt", r)
+	}
+	if !tt.HasText("已复制") {
+		t.Fatal("actual success not acknowledged to component")
+	}
+	block := p.toc.blocks[0]
+	before := tt.Clipboard()
+	p.raw = []byte(strings.ReplaceAll(string(p.raw), "Println(1)", "Println(2)"))
+	r = a.ExecuteUICommand(a.pageExportRequest("clipboard.copy", uiCommandArgs{Kind: "markdown-code", Target: strconv.Itoa(block.Index), Revision: block.Key}))
+	if r.Status != "rejected" || tt.Clipboard() != before {
+		t.Fatal("changed body copied using old digest", r)
+	}
+}
+func TestMarkdownReadingRestoreInstallsWithoutSemanticEvents(t *testing.T) {
+	a, _, p := operationFixture(t)
+	p.currentPath, p.sourceRev = "README.md", p.commit.OID
+	p.raw = []byte("# Header\n\n" + strings.Repeat("paragraph\n\n", 150) + "```mermaid\ngraph LR\n A --> B\n```\n")
+	setBodySourceFixture(p, textCode(p.currentPath, p.raw))
+	p.toc = newMarkdownTOC(string(p.raw))
+	p.preview = 2
+	installMarkdownViewFixture(p)
+	d := p.toc.diagrams[0]
+	p.diagramModes = map[string]string{diagramModeKey(d.Index, d.Key): "source"}
+	p.toc.open, p.toc.filter, p.toc.scroll.Y = true, "saved filter", 450
+	saved := capturePage(p)
+	count := len(a.commands.order)
+	p.toc = newMarkdownTOC(string(p.raw))
+	p.diagramModes = nil
+	installMarkdownViewFixture(p)
+	copy := saved
+	p.restoreReading = &copy
+	restoreReadingPreview(p)
+	if p.toc.target != -1 || p.toc.filter != "saved filter" || !p.toc.open || diagramMode(p, d.Index, d.Key) != "source" || p.toc.scroll.Y != 450 {
+		t.Fatal("reading snapshot lost")
+	}
+	_ = ui.NewTester(func(c *ui.Context) { a.markdownPreview(c, p) }, 600, 400)
+	if p.toc.scroll.Y != 450 || len(a.commands.order) != count {
+		t.Fatal("restore replayed intent or lost reading")
+	}
+}
+
+func TestPendingMarkdownDetailSnapshotIsReadOnlyWithoutGlobalError(t *testing.T) {
+	a, p, _ := readingFixture(t)
+	p.preview = 2
+	rememberDetail(p)
+	p.selectionPending = true
+	display := displayedDetailPage(p)
+	if display == p || !display.loadingSnapshot {
+		t.Fatal("fixture is not pending detail")
+	}
+	count := len(a.commands.order)
+	before := p.toc.scroll
+	_ = ui.NewTester(func(c *ui.Context) { a.markdownPreview(c, display) }, 600, 400)
+	if a.error != "" || len(a.commands.order) != count || p.toc.scroll != before {
+		t.Fatal("old detail consumed business report", a.error)
+	}
+	if a.markdownProjection(display).Values().Source != string(p.raw) || !a.markdownProjection(display).Values().ReadOnly {
+		t.Fatal("old detail lost read-only body")
+	}
+}
+
+func TestEmptyClosedMarkdownCodeCopyPreservesNativeClipboardBehavior(t *testing.T) {
+	a, _, p := operationFixture(t)
+	p.currentPath, p.sourceRev = "README.md", p.commit.OID
+	p.raw = []byte("```go\n```\n")
+	p.toc = newMarkdownTOC(string(p.raw))
+	p.preview = 2
+	installMarkdownViewFixture(p)
+	tt := ui.NewTester(func(c *ui.Context) { a.markdownPreview(c, p) }, 600, 400)
+	a.diagnostic.services.WriteClipboard("sentinel")
+	if err := tt.Click("复制代码"); err != nil {
+		t.Fatal(err)
+	}
+	if tt.Clipboard() != "" {
+		t.Fatal("empty native copy was rejected")
+	}
+	records := a.operationStore().Snapshot()
+	r, _ := a.UICommandResult(records[len(records)-1].Command.RequestID)
+	if r.Status != "completed" || r.Target.Clipboard == nil || r.Target.Clipboard.Bytes != 0 || len(r.Receipts) != 1 {
+		t.Fatal("empty copy lacked actual receipt", r)
+	}
+}

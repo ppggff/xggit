@@ -1,0 +1,100 @@
+package historyread
+
+import (
+	"context"
+	"fmt"
+
+	"xggit/internal/gitread"
+	"xggit/internal/graph"
+)
+
+// WindowRequest describes one immutable traversal. Publication, user drafts,
+// reading positions, inverse payloads and follow-up reads stay in the Core.
+type WindowRequest struct {
+	Query                   gitread.Query
+	All, WithinAutoLimit    bool
+	Index                   *gitread.HistoryIndex
+	AutoLimit, RestoreCount int
+	Anchors                 []string
+	Prefix                  []gitread.Commit
+	Folds                   map[string]bool
+}
+
+type WindowResult struct {
+	Commits  []gitread.Commit
+	More     bool
+	Index    *gitread.HistoryIndex
+	Graph    graph.Layout
+	Foldable map[string]bool
+	Start    int
+}
+
+func ReadWindow(ctx context.Context, repo *gitread.Repo, request WindowRequest) (WindowResult, error) {
+	var result WindowResult
+	if err := ctx.Err(); err != nil {
+		return result, err
+	}
+	if repo == nil {
+		return result, fmt.Errorf("历史读取缺少仓库")
+	}
+	commits, more, index, err := Indexed(ctx, repo, request.Query, request.All || request.WithinAutoLimit, request.Index, request.AutoLimit)
+	if err == nil && request.WithinAutoLimit && !request.All && request.AutoLimit >= 0 && index.Len() > request.AutoLimit {
+		limit := request.Query.Limit
+		if limit <= 0 || limit > 1000 {
+			limit = 200
+		}
+		commits = commits[:min(limit, len(commits))]
+		more = len(commits) < index.Len()
+	}
+	if err == nil && request.RestoreCount > len(commits) && index != nil {
+		commits, more, err = index.Read(ctx, request.Query.Skip, request.RestoreCount)
+	}
+	if err != nil {
+		return result, err
+	}
+	if len(request.Anchors) > 0 && index != nil {
+		start, end := request.Query.Skip, request.Query.Skip+len(commits)
+		for _, id := range request.Anchors {
+			if pos := index.Position(id); pos >= 0 {
+				if pos < start {
+					start = pos
+				}
+				if pos >= end {
+					end = pos + 1
+				}
+			}
+		}
+		if start != request.Query.Skip || end != request.Query.Skip+len(commits) {
+			commits, more, err = index.Read(ctx, start, end-start)
+			if err != nil {
+				return result, err
+			}
+		}
+		result.Start = start
+	} else {
+		result.Start = request.Query.Skip
+	}
+	result.Commits = commits
+	if len(request.Prefix) > 0 {
+		result.Commits = make([]gitread.Commit, len(request.Prefix)+len(commits))
+		copy(result.Commits, request.Prefix)
+		copy(result.Commits[len(request.Prefix):], commits)
+	}
+	result.More, result.Index = more, index
+	return layoutWindow(ctx, result, request.Folds)
+}
+
+func layoutWindow(ctx context.Context, result WindowResult, folded map[string]bool) (WindowResult, error) {
+	result.Graph = graph.Build(result.Commits, folded)
+	result.Foldable = map[string]bool{}
+	folds := graph.NewFoldIndex(result.Commits)
+	for _, commit := range result.Commits {
+		if err := ctx.Err(); err != nil {
+			return WindowResult{}, err
+		}
+		if len(commit.Parents) == 2 {
+			result.Foldable[commit.OID] = len(folds.Foldable(commit.OID)) > 0
+		}
+	}
+	return result, nil
+}

@@ -1,0 +1,27 @@
+{
+  "Version": 2,
+  "ActiveRepo": "/fixture/repo-b",
+  "Sessions": [
+    {
+      "Path": "/fixture/repo-a", "Active": 1,
+      "Pages": [
+        {"PageID":"history-a","Kind":"history","Path":"/fixture/repo-a","Title":"History A","TopCommit":"top-a","Query":{"Text":"applied A"},"Inputs":{"Text":"unsubmitted A"}},
+        {"PageID":"todo-a","Kind":"todo","Path":"/fixture/repo-a","Title":"Todo A","Collaboration":{"Editing":"todo:new","Query":"A filter","ListScroll":81}}
+      ],
+      "WorkPages": [
+        {"PageID":"hidden-a","Kind":"history","Path":"/fixture/linked-a","Title":"Linked A","TopCommit":"top-linked","Inputs":{"Text":"hidden draft"}}
+      ]
+    },
+    {
+      "Path": "/fixture/repo-b", "Active": 1,
+      "Pages": [
+        {"PageID":"history-b","Kind":"history","Path":"/fixture/repo-b","Title":"History B","Inputs":{"Text":"unsubmitted B"}},
+        {"PageID":"todo-b","Kind":"todo","Path":"/fixture/repo-b","Title":"Todo B","Collaboration":{"Editing":"todo:new","Query":"B filter","ListScroll":26}}
+      ]
+    }
+  ],
+  "SourceReadings": {
+    "entry-a/alternate":{"EntryID":"entry-a","SourceID":"alternate","Path":"/fixture/alt-a","Pages":[{"PageID":"source-history","Kind":"history","Path":"/fixture/alt-a","CurrentPath":"other.txt","Inputs":{"Text":"source draft"}}]}
+  },
+  "Panels":{"PathInput":"unsubmitted repository path"}
+}

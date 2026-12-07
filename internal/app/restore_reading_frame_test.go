@@ -1,0 +1,206 @@
+package app
+
+import "xggit/internal/stdreader"
+
+import (
+	"encoding/json"
+	"fmt"
+	"os"
+	"path/filepath"
+	"reflect"
+	"strings"
+	"testing"
+
+	"github.com/egoist/mygo/ui"
+	"github.com/egoist/mygo/ui/editor"
+	"xggit/internal/gitread"
+	"xggit/internal/workspacenav"
+)
+
+func TestRestoredCodeReadingSurvivesFirstDetailFrames(t *testing.T) {
+	a, s, p := operationFixture(t)
+	a.theme = appTheme("gitweb")
+	var body strings.Builder
+	for i := range 240 {
+		fmt.Fprintf(&body, "fixture line %03d version 8\n", i)
+	}
+	p.commit = gitread.Commit{OID: "selected-version", Message: "Restored selection"}
+	p.comparison = gitread.Comparison{Old: "parent", New: p.commit.OID}
+	p.files = []gitread.File{{Path: "fixture.txt", Status: "M"}}
+	p.buildTree()
+	setFileIdentity(p, p.files[0])
+	p.sourceRev = p.commit.OID
+	setBodySourceFixture(p, textCode(p.currentPath, []byte(body.String())))
+	p.preview = 1
+	reading := p.fileBodyReadingValue().Code
+	reading.Y, reading.AnchorLine = 897, 46
+	reading.Selections = []editor.Selection{{Anchor: 1619, Head: 1619}}
+	restoreBodySourceFixture(p, reading)
+	encoded, err := json.Marshal(capturePage(p))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var saved savedPage
+	if err := json.Unmarshal(encoded, &saved); err != nil {
+		t.Fatal(err)
+	}
+	q := newPage(p.repo, "history", "history")
+	applyPageInputs(q, saved)
+	q.commit = p.commit
+	q.files = p.files
+	q.buildTree()
+	setFileIdentity(q, q.files[0])
+	q.sourceRev = q.commit.OID
+	setBodySourceFixture(q, textCode(q.currentPath, []byte(body.String())))
+	restoreReadingPreview(q)
+	s.pages = workspacenav.Of(q)
+	tt := ui.NewTester(func(c *ui.Context) { c.SetTheme(a.theme); a.detailView(c, s, q) }, 1000, 500)
+	for range 3 {
+		tt.Frame()
+		got := q.fileBodyReadingValue().Code
+		native, ok := q.fileBodyComponentPose()
+		if !ok {
+			t.Fatal("missing native pose")
+		}
+		first := native.Reading.Code.AnchorLine
+		if first < 40 || got.AnchorLine < 40 || !reflect.DeepEqual(got.Selections, reading.Selections) {
+			t.Fatalf("first detail frame lost saved reading: first=%d reading=%+v", first, got)
+		}
+	}
+	if len(a.commands.order) != 0 {
+		t.Fatal("restoration submitted a user command")
+	}
+}
+
+func TestRestoredCodeReadingThroughWorkspaceStartup(t *testing.T) {
+	a, p, wait := readingFixture(t)
+	var body strings.Builder
+	for i := range 240 {
+		fmt.Fprintf(&body, "fixture line %03d version 8\n", i)
+	}
+	if err := os.WriteFile(filepath.Join(p.repo.Path, "fixture.txt"), []byte(body.String()), 0600); err != nil {
+		t.Fatal(err)
+	}
+	creationGit(t, p.repo.Path, "add", "fixture.txt")
+	creationGit(t, p.repo.Path, "commit", "-m", "Long source")
+	refreshHistoryLoadFixture(t, a, p)
+	readRun(t, a, wait, "page.refresh", uiCommandArgs{})
+	readRun(t, a, wait, "history.search", uiCommandArgs{Kind: "message", Query: uiText("")})
+	readRun(t, a, wait, "history.select", uiCommandArgs{Mode: "replace", Commits: []string{p.repo.Head}})
+	selected := wait(a.ExecuteUICommand(a.pageCommandRequest("file.select", `{"path":"fixture.txt"}`)))
+	if selected.Status != "completed" {
+		t.Fatalf("file.select: %+v files=%+v commit=%s head=%s query=%+v", selected.Error, p.files, p.commit.OID, p.repo.Head, p.query)
+	}
+	readRun(t, a, wait, "file.view", uiCommandArgs{Mode: "source"})
+	reading := p.fileBodyReadingValue().Code
+	reading.Y, reading.AnchorLine = 897, 46
+	reading.Selections = []editor.Selection{{Anchor: 1619, Head: 1619}}
+	restoreBodySourceFixture(p, reading)
+	a.loadWorkspace()
+	a.resume.focus = pageFocusKey(p, "code")
+	if err := a.persistPrefs(a.prefs); err != nil {
+		t.Fatal(err)
+	}
+	if err := a.checkpoint(true); err != nil {
+		t.Fatal(err)
+	}
+	a.resume.store.Close()
+	b := &App{}
+	b.load()
+	catalogLoadForTest(t, b)
+	b.refreshTheme()
+	queue := fileSelectionQueue(b)
+	b.restore, b.restoreActive = b.prefs.OpenSessions, b.prefs.ActiveRepo
+	b.pendingRestores = map[string]savedSession{}
+	for _, saved := range b.restore {
+		b.openQueue = append(b.openQueue, saved.Path)
+		b.pendingRestores[saved.Path] = saved
+	}
+	b.nextOpen()
+	t.Cleanup(func() {
+		for _, s := range b.sessions.All() {
+			s.stop()
+		}
+		if b.bindingFactory != nil {
+			b.bindingFactory.Close()
+		}
+	})
+	tt := ui.NewTester(b.view, 1380, 920)
+	for b.openJob.busy || len(b.openQueue) > 0 || b.current() != nil && (b.current().current().historyJob.busy || b.current().current().detailJob.busy || b.current().current().fileJob.busy) {
+		if b.current() != nil {
+			if err := b.checkpoint(true); err != nil {
+				t.Fatal(err)
+			}
+			raw, err := os.ReadFile(filepath.Join(workspacePath(), "session.json"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			var checkpoint workspaceState
+			if err := json.Unmarshal(raw, &checkpoint); err != nil {
+				t.Fatal(err)
+			}
+			saved := checkpoint.Sessions[0].Pages[0]
+			if saved.Commit != p.commit.OID || saved.Reading == nil || saved.Reading.Code == nil || saved.Reading.Code.AnchorLine != 46 {
+				q := b.current().current()
+				t.Fatalf("checkpoint during restoration lost installed snapshot: commit=%s reading=%+v restoreDetail=%v restoreReading=%v", saved.Commit, saved.Reading, q.restoreDetail != nil, q.restoreReading != nil)
+			}
+		}
+		fileSelectionApply(t, queue)
+		tt.Frame()
+	}
+	if b.current() == nil || !b.current().current().hasSource() {
+		t.Fatal("workspace did not load saved source", b.error)
+	}
+	q := b.current().current()
+	t.Logf("restored source after startup reads: %+v", q.fileBodyReadingValue().Code)
+	for range 3 {
+		tt.Frame()
+		got := q.fileBodyReadingValue().Code
+		native, ok := q.fileBodyComponentPose()
+		if !ok {
+			t.Fatal("missing native pose")
+		}
+		first := native.Reading.Code.AnchorLine
+		if first < 40 || got.AnchorLine < 40 || !reflect.DeepEqual(got.Selections, reading.Selections) {
+			t.Fatalf("workspace startup lost saved reading: first=%d reading=%+v", first, got)
+		}
+	}
+	if len(b.commands.order) != 0 {
+		t.Fatal("workspace startup replayed user commands")
+	}
+}
+
+func TestPendingRestoredReadingSnapshotIsDetachedAndTargetBound(t *testing.T) {
+	_, _, p := operationFixture(t)
+	saved := savedPage{CurrentPath: "fixture.txt", SourceRev: "selected", Comparison: gitread.Comparison{Old: "parent", New: "selected"}, Preview: 1,
+		Reading: &pageReading{Code: &stdreader.ReadingState{AnchorLine: 46, Selections: []editor.Selection{{Anchor: 10, Head: 20}}, FindScope: []editor.Selection{{Anchor: 0, Head: 20}}, Folds: [][2]int{{1, 4}}, GoToOrigin: &stdreader.ReadingOrigin{Y: 900}},
+			Diff: &stdreader.DiffReadingState{Sides: [2]stdreader.ReadingState{{Selections: []editor.Selection{{Anchor: 1, Head: 2}}}, {}}, Revealed: [][2]int{{1, 4}}}, DiagramModes: map[string]string{"diagram": "source"}}}
+	applyPageInputs(p, saved)
+	v := captureReading(p)
+	if v.Code == nil || v.Diff == nil || v.Code.AnchorLine != 46 {
+		t.Fatal("pending installed reading was not captured")
+	}
+	v.Code.Selections[0].Anchor, v.Code.FindScope[0].Anchor, v.Code.Folds[0][0], v.Code.GoToOrigin.Y = 999, 999, 999, 999
+	v.Diff.Sides[0].Selections[0].Anchor, v.Diff.Revealed[0][0] = 999, 999
+	v.DiagramModes["diagram"] = "external"
+	if saved.Reading.Code.Selections[0].Anchor != 10 || saved.Reading.Code.FindScope[0].Anchor != 0 || saved.Reading.Code.Folds[0][0] != 1 || saved.Reading.Code.GoToOrigin.Y != 900 || saved.Reading.Diff.Sides[0].Selections[0].Anchor != 1 || saved.Reading.Diff.Revealed[0][0] != 1 || saved.Reading.DiagramModes["diagram"] != "source" {
+		t.Fatal("capture aliases the pending installed snapshot")
+	}
+	for name, change := range map[string]func(*page){
+		"comparison": func(p *page) { p.comparison.New = "replacement" },
+		"path":       func(p *page) { p.currentPath = "other.txt" },
+		"mode":       func(p *page) { p.mode = 1 },
+		"side":       func(p *page) { p.side = 1 },
+		"scope":      func(p *page) { p.scope = "worktree" },
+		"revision":   func(p *page) { p.sourceRev = "replacement" },
+	} {
+		t.Run(name, func(t *testing.T) {
+			q := newPage(p.repo, "history", "history")
+			applyPageInputs(q, saved)
+			change(q)
+			if got := captureReading(q); got.Code != nil || got.Diff != nil || got.DiagramModes != nil {
+				t.Fatal("pending reading crossed a replaced file target", got)
+			}
+		})
+	}
+}

@@ -1,0 +1,242 @@
+package app
+
+import (
+	"fmt"
+	"github.com/egoist/mygo/ui"
+	"path/filepath"
+	"slices"
+	"strings"
+	"xggit/internal/navigationview"
+)
+
+type navigationFrame struct {
+	model               navigationview.Snapshot
+	owner               *session
+	page                *page
+	epoch, pageInstance uint64
+	run, scene, token   string
+	navigator           bool
+	sidebarRows         []sideRow
+	candidates          map[string]navCandidate
+	menus               map[string]*navigationMenuPlan
+}
+
+func (a *App) sidebarScene(owner *session) string {
+	p := owner.current()
+	if p == nil {
+		return ""
+	}
+	return a.pageMountScene("sidebar", owner, p)
+}
+func (a *App) navigatorScene() string {
+	focus := a.navigationFocus()
+	return fmt.Sprintf("%s:navigator:%d:%d:%d", a.commandRun(), a.navigator.inputSession, focus.repository, focus.page)
+}
+func (a *App) navigationPresentation(c *ui.Context, frame *navigationFrame, values navigationview.Values) {
+	values.Style = navigationview.Style{InputDecorated: widgetDecorated(c, "input.border", a), MenuDecorated: widgetDecorated(c, "action.border", a), InputBorder: paletteWidget(c, "input.border", a), MenuBorder: paletteWidget(c, "action.border", a), SidebarBackground: a.customThemeRegion(c.Theme(), "sidebar"), Highlight: a.themeColor("search.navigation.text", c.Theme().Text), SelectedHighlight: a.themeColor("search.navigation.text.selected", c.Theme().AccentText)}
+	icons := []navigationview.Icon{}
+	for name, image := range appIcons {
+		color := paletteIcon(c, name, a)
+		if widgetDecorated(c, "icon", a) {
+			color = paletteWidget(c, "icon", a)
+		}
+		icons = append(icons, navigationview.Icon{Name: name, Image: image, Color: color})
+	}
+	labels := map[string]string{}
+	for _, label := range []string{"版本文件", "命令与状态", "关闭版本文件选择", "提交 / 分支 / tag", "版本草稿", "加载版本文件候选", "取消版本文件查询", "筛选文件路径…", "路径 fuzzy 查询", "清除路径查询", "文件跳转方式", "文件历史", "没有匹配的文件路径", "此版本没有文件", "版本文件候选", "仅显示前 50 项", "打开", "快速跳转", "快速跳转输入", "搜索或跳转…", "跳转类型", "恢复全部跳转类型", "/ 选择跳转类型", "筛选跳转类型", "输入类型名称…", "没有匹配的跳转类型", "没有匹配的目标 · 试试其他文字或类型", "跳转候选", "/ 类型 · ↑↓ 选择 · ↵ 打开 · Esc 关闭", "最近", "名称", "侧栏：", "过滤侧栏名称…", "侧边栏过滤", "清除侧栏过滤", "折叠侧栏分组", "展开侧栏分组", "折叠全部分组和目录", "展开全部分组和目录", "默认引用排序", "分支、远程和标签的默认排序；右键分组可单独设置", "侧栏显示", "全部条目／当前历史范围内的引用／手动隐藏的引用；不改变历史范围", "历史范围", "侧栏选项", "侧栏排序与显示；不改变历史范围", "独立分组排序", "此分组使用独立排序，右键修改", "当前工作区或其实际 HEAD 分支；与历史范围勾选无关", "侧栏列表"} {
+		labels[label] = localize(c.Locale(), label)
+	}
+	frame.model = navigationview.New(values, icons, labels)
+}
+func (f *navigationFrame) includeMenu(plan *navigationMenuPlan) {
+	if f.menus == nil {
+		f.menus = map[string]*navigationMenuPlan{}
+	}
+	for key := range plan.requests {
+		f.menus[key] = plan
+	}
+}
+func (a *App) sidebarProjection(c *ui.Context, owner *session) navigationFrame {
+	snapshot := a.cachedSidebarRows(owner)
+	rows, view := snapshot.rows, snapshot.view
+	f := navigationFrame{owner: owner, page: owner.current(), epoch: owner.commandEpoch, run: a.commandRun(), scene: a.sidebarScene(owner), token: a.sidebarTokenForRows(owner, snapshot.key), sidebarRows: rows}
+	if f.page != nil {
+		f.pageInstance = f.page.commandInstance
+	}
+	scope, explanation := historyScope(owner, c.Locale())
+	scopeLabel := localize(c.Locale(), "历史：") + scope
+	if !f.page.dynamicReferences() {
+		scopeLabel = localize(c.Locale(), "本页：") + scope
+	}
+	v := navigationview.Sidebar{Scene: f.scene, Token: f.token, RepositoryLabel: filepath.Base(f.page.repo.Path) + " · " + refLabel(f.page.repo.Branch), RepositoryTip: f.page.repo.Path + "\n" + f.page.repo.Head, Filter: owner.current().sideFilter, FilterKey: pageFocusKey(owner.current(), "sidebar"), Sort: sidebarSortID(normalizedSidebarSort(owner.current().sideSort)), Mode: map[string]string{"全部": "all", "仅引用": "references", "选定引用": "selected", "隐藏的": "hidden"}[sidebarMode(owner)], ScopeLabel: scopeLabel, ScopeTip: scope + "\n" + explanation, Cursor: -1, AllClosed: sidebarAllCollapsed(rows, view), Reading: navigationview.Reading{Position: owner.current().sidePosition, Version: owner.current().sideReadingVersion}}
+	v.FilterLifetime = a.textLifetime(v.FilterKey)
+	v.RevealSerial, v.RevealIndex = owner.current().sideRevealSerial, owner.current().sideRevealIndex
+	for _, j := range []*job{&owner.workJob, &owner.moduleJob, &owner.current().referenceJob} {
+		if j.err != "" {
+			v.Errors = append(v.Errors, jobErrorFor(c, j))
+		}
+	}
+	for _, sort := range []string{"名称", "最近提交", "文件夹优先 · 名称", "文件夹优先 · 最近提交"} {
+		v.Sorts = append(v.Sorts, navigationview.Choice{ID: sidebarSortID(sort), Label: localize(c.Locale(), sort)})
+	}
+	for _, mode := range []struct{ id, label string }{{"all", "全部"}, {"references", "仅引用"}, {"selected", "选定引用"}, {"hidden", "隐藏的"}} {
+		v.Modes = append(v.Modes, navigationview.Choice{ID: mode.id, Label: localize(c.Locale(), mode.label)})
+	}
+	v.Empty = localize(c.Locale(), "当前条件没有匹配的条目")
+	if sidebarMode(owner) == "隐藏的" {
+		v.Empty = localize(c.Locale(), "没有手动隐藏的引用")
+	}
+	ownerKey := a.sidebarOwnerIdentity(owner)
+	for i, row := range rows {
+		key := sidebarRowKey(row)
+		label := sideDisplayLabel(row, c.Locale())
+		tip := row.Target
+		if row.Kind == "worktree" {
+			tip = row.Path + "\n" + row.Target
+		}
+		if row.Header || row.Folder {
+			tip = localize(c.Locale(), "展开/收起分组 · ") + row.Path
+		}
+		closed := view.closed(row.Target)
+		value := navigationview.SidebarRow{Key: key, NativeKey: preferenceKey([]any{ownerKey, row, closed}), Label: label, Tooltip: tip, Icon: sidebarIcon(row), Depth: row.Depth, Header: row.Header, Folder: row.Folder, Reference: isReference(row), Closed: closed}
+		if value.Reference {
+			value.LabelHead, value.LabelTail = branchNameParts(label)
+		}
+		if row.Header {
+			if order, ok := owner.current().groupSort[row.Target]; ok {
+				value.CustomOrder = slices.Contains(groupOrders(row.Target), order.Order)
+			}
+		}
+		marker := sidebarContextMarker(owner, row)
+		if marker != "当前" {
+			value.ContextMarker = marker
+		}
+		value.Current = marker == "当前"
+		if value.Current {
+			value.StatusMarker = "✓"
+			value.StatusLabel = localize(c.Locale(), "当前工作区")
+			value.StatusTip = localize(c.Locale(), "当前打开的工作区；与历史范围勾选无关")
+		} else if owner.current().hidden[row.Target] {
+			value.StatusMarker = "−"
+		} else if owner.current().included[row.Target] {
+			value.StatusMarker = "✓"
+		}
+		if !value.Current && (owner.current().hidden[row.Target] || owner.current().included[row.Target]) {
+			value.StatusLabel = localize(c.Locale(), "历史范围标记")
+		}
+		v.Rows = append(v.Rows, value)
+		if key == owner.current().sideCursorKey {
+			v.Cursor = i
+		}
+	}
+	// A missing saved cursor has a derived default highlight only. No selection
+	// is installed from rendering; the next formal navigation owns its change.
+	if v.Cursor < 0 && owner.current().sideCursorKey != "" && len(v.Rows) > 0 {
+		v.Cursor = 0
+	}
+	a.navigationPresentation(c, &f, navigationview.Values{Sidebar: v})
+	return f
+}
+func (a *App) navigatorProjection(c *ui.Context) navigationFrame {
+	n := &a.navigator
+	f := navigationFrame{owner: n.context, run: a.commandRun(), scene: a.navigatorScene(), token: a.navigatorToken(), navigator: true, candidates: map[string]navCandidate{}}
+	if f.owner != nil {
+		f.epoch = f.owner.commandEpoch
+		f.page = f.owner.current()
+		if f.page != nil {
+			f.pageInstance = f.page.commandInstance
+		}
+	}
+	v := navigationview.Navigator{Scene: f.scene, Token: f.token, Open: a.palette, Query: n.query, QueryLifetime: a.textLifetime("navigator"), Category: navigatorCategoryID(n.category), Selected: n.row, Error: n.err, Reading: navigationview.Reading{Position: n.position, Version: n.readingVersion}}
+	if n.focus {
+		v.FocusSerial = n.focusSerial
+	}
+	v.RevealSerial, v.RevealIndex = n.revealSerial, n.revealIndex
+	for i, category := range navCategories {
+		v.Categories = append(v.Categories, navigationview.Choice{ID: navigatorCategories[i], Label: localize(c.Locale(), category)})
+	}
+	v.Context = localize(c.Locale(), "尚未打开仓库")
+	if n.context != nil {
+		v.Context = repoName(n.context)
+		v.ContextTip = n.context.repo.Path
+	}
+	if n.category == "仓库" || n.category == "页面" {
+		v.Context = localize(c.Locale(), "所有已打开仓库 / 最近仓库")
+	}
+	if v.ContextTip == "" {
+		v.ContextTip = v.Context
+	}
+	for _, match := range n.results {
+		candidate := match.Item
+		row := navigationview.Candidate{ID: candidate.ID, Key: a.navigatorCandidateIdentity(candidate), Title: candidate.Title, Subtitle: a.navigatorSubtitle(candidate, n.context), Description: candidate.Detail + "\n" + navAction(candidate, c.Locale()), KindLabel: localize(c.Locale(), navKinds[candidate.Kind]), Icon: navIcon(candidate.Kind), Disabled: candidate.Disabled != "", Recent: candidate.Recent && n.category != "最近", ShowKind: navShowsKind(n.category, n.query), Highlight: slices.Clone(match.Highlight)}
+		if candidate.Star {
+			row.Mark += "★ "
+		}
+		if candidate.Current {
+			row.Mark += localize(c.Locale(), "当前 ")
+		}
+		row.Mark = strings.TrimSpace(row.Mark)
+		if candidate.Kind == "branch" || candidate.Kind == "remote" || candidate.Kind == "tag" {
+			plan := a.newNavigationMenuPlan(candidate.Owner)
+			if a.validateNav(candidate) == nil {
+				row.Menu = a.navigationReferenceMenu(plan, sideRow{Kind: candidate.Kind, Target: candidate.Target, Label: candidate.Title})
+				f.includeMenu(plan)
+			}
+		}
+		v.Rows = append(v.Rows, row)
+		f.candidates[candidate.ID] = candidate
+	}
+	v.Count = fmt.Sprintf(localize(c.Locale(), "%d 项"), n.total)
+	if n.total > 50 {
+		v.Count = fmt.Sprintf(localize(c.Locale(), "前 50 / 共 %d 项"), n.total)
+	}
+	a.navigationPresentation(c, &f, navigationview.Values{Navigator: v})
+	return f
+}
+
+// Selection is intentionally excluded: hover may select a row before the
+// same native gesture releases its activation. Target incarnations remain in.
+func (a *App) navigatorCandidateIdentity(candidate navCandidate) string {
+	source := func(owner *session) string {
+		if owner == nil {
+			return ""
+		}
+		pageKey := ""
+		if p := owner.current(); p != nil {
+			pageKey = fmt.Sprintf("%p:%d:%s:%d:%d:%d", p, p.commandInstance, p.currentPath, p.selected.revision, p.detailJob.seq, p.fileJob.seq)
+		}
+		return fmt.Sprintf("%p:%d:%s:%s:%s", owner, owner.commandEpoch, owner.repo.Identity(), owner.repo.Path, pageKey)
+	}
+	pageKey := ""
+	if candidate.Page != nil {
+		pageKey = fmt.Sprintf("%p:%d", candidate.Page, candidate.Page.commandInstance)
+	}
+	refs := ""
+	if candidate.Owner != nil {
+		refs = candidate.Owner.navigationReferencesToken()
+	}
+	operation := ""
+	if id, _ := navigatorActivation(candidate); id == "history.undo" || id == "history.redo" {
+		if owner := a.current(); owner != nil {
+			operation = a.undoState(owner).Token
+		}
+	} else if id == "page.cancel" {
+		if owner := a.current(); owner != nil && owner.current() != nil {
+			p := owner.current()
+			operation = fmt.Sprintf("%d:%d:%d:%d:%d", p.historyJob.seq, p.detailJob.seq, p.fileJob.seq, p.treeJob.seq, p.searchReading.job.seq)
+		}
+	}
+	return preferenceKey([]any{operation, a.commandRun(), a.navigator.query, a.navigator.category, source(a.current()), source(candidate.Owner), pageKey, refs, candidate.ID, candidate.Kind, candidate.Target, candidate.Path, candidate.Command, candidate.Disabled, a.commands.definitions.key})
+}
+
+// Cursor movement does not change a row's target. Native activation/focus must
+// survive it, while a changed repository/page/ref/filter/preference does not.
+// The shared part of each native row identity includes the original owner and
+// reference state. Encode it once per projection, then bind each row to it.
+func (a *App) sidebarOwnerIdentity(owner *session) string {
+	current := ""
+	if p := owner.current(); p != nil {
+		current = fmt.Sprintf("%p:%d", p, p.commandInstance)
+	}
+	return preferenceKey([]any{a.sidebarScene(owner), current, owner.navigationReferencesToken(), owner.current().sideFilter, owner.current().sideSort, owner.current().sideMode, owner.current().groupSort, owner.current().included, owner.current().hidden, a.prefs.Stars[owner.repo.Identity()]})
+}

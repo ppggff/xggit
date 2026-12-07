@@ -1,0 +1,160 @@
+package app
+
+import (
+	"encoding/json"
+	"github.com/egoist/mygo/ui"
+	"testing"
+
+	"xggit/internal/workspacenav"
+)
+
+func TestStartupPanelRestoreCannotOverwriteAcceptedDraft(t *testing.T) {
+	a, _, _ := operationFixture(t)
+	old := settingsDraftFor(a.prefs)
+	old.Font = "saved-old-draft"
+	a.resume = &workspaceRuntime{inputs: map[string]inputPosition{}, panels: &savedPanels{Settings: true, SettingsDraft: old}}
+	a.openJob.busy = true
+	a.openQueue = []string{"pending repository"}
+	// Startup installs application panels before exposing input or automation.
+	a.restorePanels()
+	// Repository recovery can still be slow when the first edit arrives.
+	auxiliaryRun(t, a, "settings.edit", uiCommandArgs{Fields: []commandFormField{{"font", "new-accepted-draft"}, {"fontSize", "1e"}}})
+	if a.resume.panels != nil || a.settingsDraft.Font != "new-accepted-draft" {
+		t.Fatal("application drafts were not installed before command admission")
+	}
+	raw, err := a.workspaceSnapshot()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var saved workspaceState
+	if err := json.Unmarshal(raw, &saved); err != nil {
+		t.Fatal(err)
+	}
+	if saved.Panels.SettingsDraft.Font != "new-accepted-draft" {
+		t.Fatal("checkpoint replaced accepted draft")
+	}
+	a.openJob.busy, a.openQueue = false, nil
+	a.restorePanels()
+	if a.settingsDraft.Font != "new-accepted-draft" || a.settingsNumbers()["fontSize"].Text != "1e" {
+		t.Fatal("delayed recovery replaced accepted draft")
+	}
+	b := &App{prefs: a.prefs, resume: &workspaceRuntime{panels: &saved.Panels}, openQueue: []string{"slow again"}}
+	b.restorePanels()
+	if b.settingsDraft.Font != "new-accepted-draft" || b.settingsNumbers()["fontSize"].Text != "1e" || len(b.commands.executions) != 0 {
+		t.Fatal("cold recovery lost drafts or replayed an operation")
+	}
+}
+
+func TestStartupPickerRestoreUsesOriginalEpoch(t *testing.T) {
+	for _, changed := range []bool{false, true} {
+		a, s, _ := operationFixture(t)
+		old := savedVersionFiles{Present: true, Open: true, Common: s.repo.Identity(), Worktree: s.repo.Path, Source: a.versionFileSource(s), Query: "saved query"}
+		a.resume = &workspaceRuntime{inputs: map[string]inputPosition{}, panels: &savedPanels{VersionFiles: old}}
+		a.resume.restoreInputs = map[string]inputPosition{"version-files/query": {Anchor: 3, Caret: 8}}
+		a.resume.inputs["version-files/query"] = inputPosition{Anchor: 3, Caret: 8}
+		a.resume.restoreFocus, a.resume.focus = "version-files/query", "version-files/query"
+		a.openJob.busy = true
+		a.restorePanels()
+		if a.resume.versionFiles == nil {
+			t.Fatal("picker not deferred")
+		}
+		if changed {
+			auxiliaryRun(t, a, "navigation.files.open", uiCommandArgs{})
+		}
+		raw, err := a.workspaceSnapshot()
+		if err != nil {
+			t.Fatal(err)
+		}
+		var checkpoint workspaceState
+		if err := json.Unmarshal(raw, &checkpoint); err != nil {
+			t.Fatal(err)
+		}
+		if !changed && checkpoint.Panels.VersionFiles.Query != "saved query" {
+			t.Fatal("lost pending picker checkpoint")
+		}
+		if changed {
+			if _, exists := checkpoint.Inputs["version-files/query"]; exists || checkpoint.Focus == "version-files/query" || len(a.resume.restoreInputs) != 0 {
+				t.Fatal("new picker inherited old recovery input pose")
+			}
+		}
+		a.openJob.busy = false
+		a.restorePanels()
+		if changed && a.versionFiles.Query == "saved query" {
+			t.Fatal("late picker replaced new interaction")
+		}
+		if !changed && (!a.versionFiles.Open || a.versionFiles.Query != "saved query") {
+			t.Fatal("picker did not restore original owner")
+		}
+	}
+}
+
+func TestQueriesAndRejectedCommandsNeverInstallPendingWorkspace(t *testing.T) {
+	a, _, _ := operationFixture(t)
+	pending := &savedPanels{Settings: true, Diagnostics: true}
+	a.resume = &workspaceRuntime{panels: pending}
+	for _, id := range []string{"ui.state", "ui.commands", "unknown.command"} {
+		a.ExecuteUICommand(a.pageCommandRequest(id, `{}`))
+		if a.resume.panels != pending || a.settings || a.diagnostic.open || a.diagnostic.job.busy {
+			t.Fatal("observation or rejected request installed workspace", id)
+		}
+	}
+}
+
+func TestStartupNavigatorBindsContextWithoutReplacingDrafts(t *testing.T) {
+	for _, reopen := range []bool{false, true} {
+		a, owner, _ := operationFixture(t)
+		a.sessions = workspacenav.Tabs[*session]{}
+		a.resume = &workspaceRuntime{panels: &savedPanels{Palette: true, NavigatorQuery: "abcdef123", NavigatorCategory: "全部"}}
+		a.openQueue = []string{"slow repository"}
+		a.restorePanels()
+		if a.navigator.context != nil || !a.palette {
+			t.Fatal("bad early navigator installation")
+		}
+		if reopen {
+			auxiliaryRun(t, a, "panel.close", uiCommandArgs{Panel: "navigator"})
+			auxiliaryRun(t, a, "navigation.open", uiCommandArgs{})
+		}
+		a.sessions = workspacenav.Of(owner)
+		a.openQueue = nil
+		a.restorePanels()
+		if reopen {
+			if a.navigator.context != nil || a.navigator.query != "" {
+				t.Fatal("old restore rebound a newly opened navigator")
+			}
+			continue
+		}
+		if a.navigator.context != owner || a.navigator.query != "abcdef123" {
+			t.Fatal("lost deferred context or restored draft")
+		}
+		found := false
+		for _, candidate := range navDynamicCandidates(nil, a.navigator.query, a.navigator.context) {
+			if candidate.Kind == "commit" && candidate.Owner == owner {
+				found = true
+			}
+		}
+		if !found {
+			t.Fatal("restored navigator lost short SHA lookup")
+		}
+	}
+}
+
+func TestStartupPickerSameFrameInputCannotConsumeOldPose(t *testing.T) {
+	a, _, _ := operationFixture(t)
+	const key = "version-files/query"
+	a.resume = &workspaceRuntime{inputs: map[string]inputPosition{}, restoreInputs: map[string]inputPosition{key: {Anchor: 3, Caret: 8}}, restoreFocus: key, versionFiles: &pendingVersionFilesRestore{epoch: a.versionFiles.epoch}}
+	a.openJob.busy = true
+	mounted := false
+	_ = ui.NewTester(func(c *ui.Context) {
+		a.beginKeyboardInputs()
+		if !mounted {
+			auxiliaryRun(t, a, "navigation.files.open", uiCommandArgs{})
+			mounted = true
+		}
+		input := renderTextValueForTest(c, a, key, "new picker text").Element.Width(220).Label("new picker")
+		a.installWorkspaceInputReading() // Same-frame mount; no snapshot or next frame cleanup.
+		anchor, caret := input.TextAnchorCaret()
+		if anchor == 3 && caret == 8 || input.Focused() || a.resume.restoreFocus != "" || len(a.resume.restoreInputs) != 0 {
+			t.Fatal("new picker consumed previous picker pose", anchor, caret)
+		}
+	}, 260, 70)
+}

@@ -1,0 +1,157 @@
+// Package navigationview describes detached sidebar and quick-navigation UI.
+package navigationview
+
+import "xggit/internal/stdwidgets"
+
+import (
+	"github.com/egoist/mygo/ui"
+	"maps"
+	"slices"
+)
+
+type ActionKind uint8
+
+const (
+	Close ActionKind = iota + 1
+	Input
+	Category
+	Select
+	Submit
+	Activate
+	Navigate
+	Preference
+	Expand
+	MenuAction
+	Load
+	Cancel
+	Commands
+	SidebarMenu
+	SidebarQuick
+)
+
+type Choice struct{ ID, Label string }
+type MenuItem struct {
+	Key, Label                   string
+	Disabled, Checked, Separator bool
+	Children                     []MenuItem
+}
+type QuickAction struct {
+	Key, Text, Label string
+	WideOnly         bool
+}
+type SidebarRow struct {
+	Key, NativeKey, Label, LabelHead, LabelTail, Tooltip, Icon, ContextMarker, StatusMarker, StatusLabel, StatusTip string
+	Depth                                                                                                           int
+	Header, Folder, Reference, Closed, CustomOrder, Current                                                         bool
+}
+type Candidate struct {
+	ID, Key, Title, Subtitle, Description, KindLabel, Icon, Mark string
+	Disabled, Recent, ShowKind                                   bool
+	Highlight                                                    []int
+	Menu                                                         []MenuItem
+}
+type Reading struct {
+	Position stdwidgets.ListPosition
+	Version  uint64
+}
+type Sidebar struct {
+	Scene, Token, RepositoryLabel, RepositoryTip, Filter, FilterKey, FilterLifetime string
+	Sort, Mode, ScopeLabel, ScopeTip, Empty                                         string
+	Sorts, Modes                                                                    []Choice
+	Rows                                                                            []SidebarRow
+	Errors                                                                          []string
+	Cursor                                                                          int
+	AllClosed                                                                       bool
+	Reading                                                                         Reading
+	RevealIndex                                                                     int
+	RevealSerial                                                                    uint64
+}
+type Navigator struct {
+	Scene, Token, Query, QueryLifetime, Category, Context, ContextTip, Error, Count string
+	Open                                                                            bool
+	Categories                                                                      []Choice
+	Rows                                                                            []Candidate
+	Selected                                                                        int
+	FocusSerial, RevealSerial                                                       uint64
+	RevealIndex                                                                     int
+	Reading                                                                         Reading
+}
+type FileRow struct {
+	Path, Key, Head, Tail    string
+	HeadMatches, TailMatches []int
+}
+type FilePicker struct {
+	Scene, Token, TargetKey, RevisionDraft, RevisionLifetime, Query, QueryLifetime, Kind, Status, ResolvedRevision, Error string
+	Open, Loaded, Loading, CommandsOpen, FocusQuery, FocusRevision                                                        bool
+	Selected, Matched, PathCount                                                                                          int
+	Rows                                                                                                                  []FileRow
+	Reading                                                                                                               Reading
+	RevealIndex                                                                                                           int
+	RevealSerial, FocusSerial                                                                                             uint64
+}
+type Style struct {
+	InputDecorated, MenuDecorated                                            bool
+	InputBorder, MenuBorder, SidebarBackground, Highlight, SelectedHighlight ui.Color
+}
+type Icon struct {
+	Name  string
+	Image *ui.SVG
+	Color ui.Color
+}
+type Values struct {
+	Sidebar    Sidebar
+	Navigator  Navigator
+	FilePicker FilePicker
+	Style      Style
+}
+type Snapshot struct {
+	values Values
+	icons  []Icon
+	labels map[string]string
+}
+
+func cloneMenu(items []MenuItem) []MenuItem {
+	items = slices.Clone(items)
+	for i := range items {
+		items[i].Children = cloneMenu(items[i].Children)
+	}
+	return items
+}
+func cloneValues(v Values) Values {
+	s, n := &v.Sidebar, &v.Navigator
+	s.Sorts = slices.Clone(s.Sorts)
+	s.Modes = slices.Clone(s.Modes)
+	s.Errors = slices.Clone(s.Errors)
+	s.Rows = slices.Clone(s.Rows)
+	n.Categories = slices.Clone(n.Categories)
+	n.Rows = slices.Clone(n.Rows)
+	for i := range n.Rows {
+		n.Rows[i].Highlight = slices.Clone(n.Rows[i].Highlight)
+		n.Rows[i].Menu = cloneMenu(n.Rows[i].Menu)
+	}
+	f := &v.FilePicker
+	f.Rows = slices.Clone(f.Rows)
+	for i := range f.Rows {
+		f.Rows[i].HeadMatches = slices.Clone(f.Rows[i].HeadMatches)
+		f.Rows[i].TailMatches = slices.Clone(f.Rows[i].TailMatches)
+	}
+	return v
+}
+func New(v Values, icons []Icon, labels map[string]string) Snapshot {
+	return Snapshot{cloneValues(v), slices.Clone(icons), maps.Clone(labels)}
+}
+func (s Snapshot) Values() Values { return cloneValues(s.values) }
+func (s Snapshot) Icon(name string) Icon {
+	for _, icon := range s.icons {
+		if icon.Name == name {
+			return icon
+		}
+	}
+	return Icon{}
+}
+func (s Snapshot) Text(key string) string {
+	if text, ok := s.labels[key]; ok {
+		return text
+	}
+	return key
+}

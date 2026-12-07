@@ -1,0 +1,317 @@
+package app
+
+import (
+	"fmt"
+	"github.com/egoist/mygo/ui"
+	"maps"
+	"slices"
+	"strings"
+	"time"
+	"xggit/internal/gitread"
+	"xggit/internal/historyrow"
+	"xggit/internal/historyview"
+	"xggit/internal/navigationview"
+	"xggit/internal/viewui"
+)
+
+// Only Core retains original writable owners and executable requests. The
+// renderer receives the detached model plus opaque keys and finite intentions.
+type historyFrame struct {
+	ownerKey          string
+	locale            string
+	model             historyview.Snapshot
+	owner             *session
+	page              *page
+	epoch, instance   uint64
+	run, scene, token string
+	plan              *navigationMenuPlan
+	rows              *historyrow.Document
+}
+
+func (f *historyFrame) tr(key string) string { return localeText([]string{f.locale})(key) }
+
+type historyLanePalette [5]ui.Color
+
+func (a *App) historyLaneColors(c *ui.Context) historyLanePalette {
+	colors := historyLanePalette{ui.Hex("#76b5c5"), ui.Hex("#c9a86a"), ui.Hex("#a899d4"), ui.Hex("#81b798"), ui.Hex("#cf8d9c")}
+	if !c.Theme().Dark {
+		colors = historyLanePalette{ui.Hex("#267288"), ui.Hex("#946a20"), ui.Hex("#6d51a2"), ui.Hex("#32794b"), ui.Hex("#a3475f")}
+	}
+	for i := range colors {
+		colors[i] = a.themeColor(fmt.Sprint("graph.", i+1), colors[i])
+	}
+	return colors
+}
+func (colors historyLanePalette) color(key string) ui.Color {
+	return (historyview.CommitStyle{Palette: colors}).Color(key)
+}
+
+func (a *App) historyScene(s *session, p *page) string {
+	return a.pageMountScene("history", s, p)
+}
+func (a *App) historyFrameToken(s *session, p *page) string {
+	return a.historyFrameTokenForMenu(s, p, a.navigationMenuToken(s))
+}
+func (a *App) historyFrameTokenForMenu(s *session, p *page, menuToken string) string {
+	return preferenceKey([]any{a.historyScene(s, p), menuToken, historyProjectionToken(p), historySelectionToken(p), captureInputs(p), p.failedQuery, p.historyJob.seq, p.historyJob.busy, p.historyJob.err, a.exportJob.seq, a.exportJob.busy, a.prefs.HashLength, a.prefs.GraphLaneSpacing, a.prefs.Searches[recordKey(p.repo)], p.searchRecords, p.onlyFile, p.follow, p.historyReadingVersion, p.historyGraphReadingVersion, p.historyConditionReadingVersion, a.tabLayouts[p.kind].revision})
+}
+func historyMenuValues(items []navigationview.MenuItem) []historyview.MenuItem {
+	out := make([]historyview.MenuItem, len(items))
+	for i, item := range items {
+		out[i] = historyview.MenuItem{Key: item.Key, Label: item.Label, Disabled: item.Disabled, Checked: item.Checked, Separator: item.Separator, Children: historyMenuValues(item.Children)}
+	}
+	return out
+}
+func (f *historyFrame) item(label, id string, args uiCommandArgs, disabled, checked bool) historyview.MenuItem {
+	if args.Repository == "" {
+		args.Repository = f.ownerKey
+	}
+	if args.Page == "" {
+		if definition, ok := findCommand(id); ok && (definition.page || slices.ContainsFunc(definition.Parameters, func(parameter UIParameter) bool { return parameter.Name == "page" })) {
+			args.Page = f.page.id
+		}
+	}
+	item := f.plan.item(label, id, args, disabled, checked)
+	return historyview.MenuItem{Key: item.Key, Label: item.Label, Disabled: item.Disabled, Checked: item.Checked}
+}
+func (f *historyFrame) control(label, icon, id string, args uiCommandArgs, disabled, selected bool) historyview.Control {
+	item := f.item(label, id, args, disabled, selected)
+	return historyview.Control{Key: item.Key, Label: label, Tooltip: label, Icon: icon, Disabled: disabled, Selected: selected}
+}
+func (a *App) historyIdentityMenu(f *historyFrame, co gitread.Commit, role string) []historyview.MenuItem {
+	name, email, prefix := co.Author, co.Email, "author"
+	if role == "committer" {
+		name, email, prefix = co.Committer, co.CommitterEmail, "committer"
+	}
+	missing := strings.TrimSpace(name+email) == ""
+	return []historyview.MenuItem{
+		f.item(f.tr("在当前页筛选此身份"), "identity.search", uiCommandArgs{Kind: role, Query: uiText(identityQuery(name, email)), Name: name, Mode: "current"}, missing || !hasHistory(f.page), false),
+		f.item(f.tr("在新标签页搜索此身份"), "identity.search", uiCommandArgs{Kind: role, Query: uiText(identityQuery(name, email)), Name: name, Mode: "new"}, missing, false),
+		{Separator: true}, f.item(f.tr("复制姓名"), "clipboard.copy", uiCommandArgs{Kind: prefix + "-name", Target: co.OID}, name == "", false), f.item(f.tr("复制邮箱"), "clipboard.copy", uiCommandArgs{Kind: prefix + "-email", Target: co.OID}, email == "", false),
+	}
+}
+func (a *App) historyResultMenu(f *historyFrame) []historyview.MenuItem {
+	p := f.page
+	empty, selected := len(p.commits) == 0, len(selectedHistory(p)) == 0
+	busy := p.historyJob.busy
+	items := []historyview.MenuItem{f.item(f.tr("所选结果在新标签页打开"), "results.open", uiCommandArgs{}, selected || busy, false), {Separator: true}}
+	for _, format := range []string{"csv", "json"} {
+		for _, mode := range []string{"all", "selected"} {
+			label := "导出全部结果 · CSV…"
+			if mode == "selected" {
+				label = "导出所选结果 · CSV…"
+			}
+			if format == "json" {
+				label = strings.Replace(label, "CSV", "JSON", 1)
+			}
+			disabled := empty
+			if mode == "selected" {
+				disabled = selected
+			}
+			items = append(items, f.item(f.tr(label), "results.export", uiCommandArgs{Mode: mode, Format: format}, disabled || busy || a.exportJob.busy, false))
+		}
+	}
+	return items
+}
+func (a *App) historyRowMenus(f *historyFrame, co gitread.Commit, refs []refBadge) ([]historyview.MenuItem, []historyview.MenuItem) {
+	items := []historyview.MenuItem{}
+	for _, entry := range []struct{ label, kind string }{{"复制完整 message", "message"}, {"复制默认短 hash", "short-hash"}, {"复制完整 hash", "hash"}} {
+		items = append(items, f.item(f.tr(entry.label), "clipboard.copy", uiCommandArgs{Kind: entry.kind, Target: co.OID}, false, false))
+	}
+	items = append(items, f.item(f.tr("在新标签页查看相关分支 / tag"), "history.related.open", uiCommandArgs{Target: co.OID}, !fixedFileRevision(co.OID), false))
+	items = append(items, f.item(f.tr("完整提交信息"), "message.open", uiCommandArgs{Target: co.OID}, false, false))
+	identity := []historyview.MenuItem{{Label: f.tr("搜索作者"), Children: a.historyIdentityMenu(f, co, "author")}, {Label: f.tr("搜索提交者"), Children: a.historyIdentityMenu(f, co, "committer")}}
+	normal := append(slices.Clone(items), identity...)
+	author := append(a.historyIdentityMenu(f, co, "author"), historyview.MenuItem{Separator: true})
+	author = append(author, items...)
+	referenceItems := []historyview.MenuItem{}
+	for _, badge := range refs {
+		referenceItems = append(referenceItems, historyview.MenuItem{Label: badgeLabel(badge), Children: historyMenuValues(a.badgeNavigationItems(f.plan, badge))})
+	}
+	finish := func(base []historyview.MenuItem) []historyview.MenuItem {
+		if len(referenceItems) > 0 {
+			base = append(base, historyview.MenuItem{Separator: true})
+			base = append(base, referenceItems...)
+		}
+		base = append(base, historyview.MenuItem{Separator: true})
+		disabled := co.Shallow && len(co.Parents) == 0
+		for _, kind := range []string{"diff", "patch"} {
+			label := "生成 Diff…"
+			if kind == "patch" {
+				label = "生成 Patch…"
+			}
+			base = append(base, f.item(f.tr(label), "artifact.open", uiCommandArgs{Kind: kind, Target: co.OID}, disabled, false))
+		}
+		base = append(base, historyview.MenuItem{Separator: true})
+		base = append(base, a.historyResultMenu(f)...)
+		return base
+	}
+	return finish(normal), finish(author)
+}
+func historyColumnValues(layout ui.TableLayout) historyview.ColumnLayout {
+	out := historyview.ColumnLayout{Order: slices.Clone(layout.Order)}
+	keys := slices.Collect(maps.Keys(layout.Widths))
+	slices.Sort(keys)
+	for _, key := range keys {
+		out.Widths = append(out.Widths, historyview.ColumnWidth{ID: key, Width: layout.Widths[key]})
+	}
+	return out
+}
+func (a *App) projectHistory(c *ui.Context, s *session, p *page) historyFrame {
+	a.historyOwnerGuard(s, p)
+	projection, selection := historyProjectionToken(p), historySelectionToken(p)
+	f := historyFrame{ownerKey: a.repositoryCommandKey(s), locale: c.Locale(), owner: s, page: p, epoch: s.commandEpoch, instance: p.commandInstance, run: a.commandRun(), scene: a.historyScene(s, p), plan: a.newNavigationMenuPlan(s)}
+	f.token = a.historyFrameTokenForMenu(s, p, f.plan.token)
+	field := func(name, value, label, placeholder string) historyview.Field {
+		key := pageFocusKey(p, name)
+		return historyview.Field{Key: key, Lifetime: a.textLifetime(key), Value: value, Label: f.tr(label), Placeholder: f.tr(placeholder)}
+	}
+	v := historyview.Values{ColumnsToken: a.historyColumnsState(p).Token, Scene: f.scene, Token: f.token, TargetKey: f.scene, Projection: projection, SelectionToken: selection, Cursor: historyGraphCursor(p), Kind: commandSearchKindID(p.queryKind), Regexp: p.searchRegexp, OnlyFile: p.onlyFile, Follow: p.follow, FileHistory: p.kind == "file", FiltersOpen: p.filtersOpen, RecordsOpen: p.searchRecords.open, Shallow: p.repo.Shallow, ShowRegexp: p.queryKind != "提交 ID / 引用", Count: historyCount(p, c.Locale()), CountTooltip: historyCountDetail(p, c.Locale()), Scope: historySearchScope(s, p, c.Locale()), Lanes: p.graph.Lanes, GraphLaneSpacing: historyview.NormalizeGraphLaneSpacing(a.prefs.GraphLaneSpacing), HashWidth: float32(min(180, max(80, hashLength(a.prefs.HashLength)*7))), FocusField: p.conditionFocus, FocusSerial: p.historyFocusSerial, HoverAllowed: viewui.HoverAllowed(c)}
+	if v.FocusField == "text" {
+		v.FocusField = "query"
+	}
+	v.Query = field("query", p.queryText, "历史搜索", "搜索提交、作者、日期、ID、分支…")
+	v.LocateMode = p.historyFind.Enabled
+	v.SearchMode = []historyview.MenuItem{
+		f.item(f.tr("过滤"), "history.find", uiCommandArgs{Mode: "filter"}, false, !v.LocateMode),
+		f.item(f.tr("定位"), "history.find", uiCommandArgs{Mode: "locate"}, false, v.LocateMode),
+	}
+	if p.queryKind == "提交 ID / 引用" {
+		v.Query.Placeholder = f.tr("提交 ID、分支或标签…")
+	}
+	if p.queryKind == "版本代码" {
+		v.Query.Placeholder = f.tr("搜索版本代码…")
+		v.CodeRevision = a.short(codeSearchRevision(s, p))
+	}
+	v.Path = field("path", p.filterDraft.Path, "文件路径", "文件路径（可留空）")
+	v.Since = field("since", p.filterDraft.Since, "起始日期", "起始日期")
+	v.Until = field("until", p.filterDraft.Until, "结束日期", "结束日期")
+	v.RecordFilter = field("search-records", p.searchRecords.filter, "筛选搜索记录", "筛选搜索记录…")
+	for _, kind := range []string{"提交", "提交信息", "作者", "提交者", "代码变更", "提交 ID / 引用", "版本代码"} {
+		v.Kinds = append(v.Kinds, historyview.Choice{ID: commandSearchKindID(kind), Label: f.tr(kind)})
+	}
+	v.Selected = slices.Collect(p.selected.All())
+	slices.Sort(v.Selected)
+	// No native widget or mutable business reference leaves Core.
+	v.Reading = historyview.Reading{Rows: historyReadingRowsToken(p), Version: p.historyReadingVersion, ColumnsVersion: a.tabLayouts[p.kind].revision, GraphVersion: p.historyGraphReadingVersion, ConditionVersion: p.historyConditionReadingVersion, Position: p.historyPosition, Columns: historyColumnValues(a.tabLayouts[p.kind].Primary), GraphX: p.graphX, ConditionX: p.historyConditionX, ConditionY: p.historyConditionY, RevealSerial: p.historyRevealSerial, RevealIndex: p.historyRevealIndex, RevealAlign: uint8(p.historyRevealAlign)}
+	v.Search = f.control(f.tr("搜索"), "search", "history.search", uiCommandArgs{}, false, false)
+	clearID := "history.search"
+	if p.queryKind == "提交 ID / 引用" || p.queryKind == "版本代码" {
+		clearID = "search.input"
+	}
+	v.ClearQuery = f.control(f.tr("清除历史搜索"), "close", clearID, uiCommandArgs{Query: uiText("")}, false, false)
+	v.RegexpControl = f.control(f.tr("正则表达式"), "regex", "search.input", uiCommandArgs{Regexp: uiBool(!p.searchRegexp)}, false, p.searchRegexp)
+	v.Records = f.control(f.tr("搜索记录与收藏"), "clock", "layout.panel", uiCommandArgs{Panel: "search-records", Visible: uiBool(!p.searchRecords.open)}, false, false)
+	v.Filters = f.control(f.tr("筛选"), "", "layout.panel", uiCommandArgs{Panel: "filters", Visible: uiBool(!p.filtersOpen)}, false, false)
+	v.AddFilter = f.control(f.tr("添加筛选"), "", "history.filter.add", uiCommandArgs{Path: p.filterDraft.Path, Since: p.filterDraft.Since, Until: p.filterDraft.Until}, p.filterDraft == (gitread.HistoryFilter{}), false)
+	v.CloseFilters = f.control(f.tr("关闭筛选条"), "close", "layout.panel", uiCommandArgs{Panel: "filters", Visible: uiBool(false)}, false, false)
+	v.OnlyFileControl = f.control(f.tr("仅此文件"), "", "file.history.configure", uiCommandArgs{OnlyFile: uiBool(!p.onlyFile)}, false, p.onlyFile)
+	v.FollowControl = f.control(f.tr("跟随重命名"), "", "file.history.configure", uiCommandArgs{Follow: uiBool(!p.follow)}, false, p.follow)
+	v.More = []historyview.MenuItem{f.item(f.tr("日期优先（保持父子顺序）"), "history.order", uiCommandArgs{Sort: "date"}, false, p.query.Order != "topo"), f.item(f.tr("拓扑分组（连续展示支线）"), "history.order", uiCommandArgs{Sort: "topo"}, false, p.query.Order == "topo"), {Separator: true}, f.item(f.tr("清除历史条件"), "history.filters.clear", uiCommandArgs{}, false, false)}
+	v.ResultMenu = a.historyResultMenu(&f)
+	find := p.historyFindResults()
+	if v.LocateMode {
+		v.FindScope = f.tr("在已加载且展开的提交中定位")
+		v.Query = field("query", p.historyFind.Query, "定位历史匹配项", "在已加载提交中定位…")
+		v.Query.Lifetime += "/locate"
+		index, count := listFindCount(find.hits, p.historyFind.Current)
+		if index > 0 {
+			v.FindTarget = p.historyFind.Current
+		}
+		if p.historyFindReveal != 0 && p.historyFindReveal == p.historyRevealSerial {
+			v.Reading.RevealIndex = -1
+			if index > 0 {
+				v.Reading.RevealIndex = find.hits[index-1].row
+			}
+		}
+		if strings.TrimSpace(p.historyFind.Query) != "" {
+			v.FindStatus = fmt.Sprintf("%d / %d", index, count)
+			if index == 0 {
+				v.FindStatus = fmt.Sprintf(f.tr("%d 处"), count)
+			}
+			if count == 0 {
+				v.FindStatus = f.tr("无匹配")
+			}
+		}
+		v.ClearQuery = f.control(f.tr("清除定位词"), "close", "history.find", uiCommandArgs{Query: uiText("")}, false, false)
+		v.Search = f.control(f.tr("下一个命中"), "down", "history.find", uiCommandArgs{Direction: "next"}, count == 0, false)
+		v.Navigation = []historyview.Control{f.control(f.tr("上一个命中"), "up", "history.find", uiCommandArgs{Direction: "previous"}, count == 0, false)}
+	} else if p.query.Text != "" || len(p.query.Exact) > 0 {
+		v.Navigation = []historyview.Control{f.control(f.tr("上一个搜索结果"), "up", "search.navigate", uiCommandArgs{Direction: "previous"}, len(p.graph.Rows) == 0 || p.row <= 0 || p.historyJob.busy, false), f.control(f.tr("下一个搜索结果"), "down", "search.navigate", uiCommandArgs{Direction: "next"}, len(p.graph.Rows) == 0 || p.row >= len(p.graph.Rows)-1 && !p.more || p.historyJob.busy, false)}
+	}
+	if p.more {
+		v.LoadControls = append(v.LoadControls, f.control(f.tr("加载更多"), "", "history.load", uiCommandArgs{Mode: "next"}, p.historyJob.busy, false))
+	}
+	if p.more || p.historyStart > 0 {
+		v.LoadControls = append(v.LoadControls, f.control(f.tr("加载全部"), "", "history.load", uiCommandArgs{Mode: "all"}, p.historyJob.busy, false))
+	}
+	if p.selected.Len() == 2 {
+		v.Compare = f.control(f.tr("固定比较"), "", "comparison.pin", uiCommandArgs{}, false, false)
+	} else if p.selected.Len() > 2 {
+		v.SelectionWarning = f.tr("请选择恰好两个提交进行比较")
+	}
+	if len(p.commits) == 0 && !p.historyJob.busy && p.historyJob.err == "" {
+		v.Empty = f.tr("没有匹配的提交 · 调整搜索或筛选条件")
+	}
+	if p.historyJob.err != "" {
+		v.JobError = jobErrorFor(c, &p.historyJob)
+	}
+	if failed := failedQuery(p); failed != nil && !p.historyJob.busy {
+		v.JobError = f.tr("查询失败：") + failed.Query.Text + " · " + jobErrorLabel(c, failed.Error)
+		v.JobControls = append(v.JobControls, f.control(f.tr("重试失败查询"), "refresh", "page.query.retry", uiCommandArgs{}, retryQueryDisabled(p) != "", false))
+	}
+	palette := a.historyLaneColors(c)
+	a.historyDetails(&f, c, &v, palette)
+	now := time.Now()
+	rowKey := preferenceKey([]any{historyReadingRowsToken(p), s.repo.Location(), p.repo.Location(), s.repo.Head, p.query.Kind, p.query.Text, p.query.Regexp, s.navigationReferencesToken(), s.repo.Branch, a.prefs.HashLength, a.displayTheme(), c.Theme().Dark, c.Locale(), now.Format("2006-01-02 15:04")})
+	owner := historyRowsOwner{epoch: f.epoch, instance: f.instance}
+	cached := a.historyRows.slot(owner)
+	rebuildRows := cached.key != rowKey || !p.historyJob.busy && cached.generation != p.historyJob.seq
+	if rebuildRows {
+		badges := map[string][]historyview.Badge{}
+		for id, refs := range commitBadges(s) {
+			badges[id] = a.historyBadgeValues(c, refs)
+		}
+		doc := historyrow.Freeze(p.graph.Rows, p.canFold, p.folds, p.historyFieldMatcher("subject"), p.historyFieldMatcher("author"))
+		style := historyview.CommitStyle{Projection: projection, Head: s.repo.Head, Short: hashLength(a.prefs.HashLength), Palette: palette, Text: historyTextFormat(c.Locale()), Now: now}
+		*cached = historyRowsProjection{lineage: newHistoryLineage(p.commits), owner: owner, key: rowKey, model: historyview.NewCommitRows(doc, style, badges), commits: &doc}
+		if len(p.graph.Rows) > historyRowsCacheRows && len(p.commits) <= parkedHistoryCommits &&
+			cap(cached.lineage.parents.vertices) <= parkedHistoryParents && len(s.refs) <= parkedHistoryRefs {
+			cached.parkedProjection = p.historyProjection.projection
+		}
+	}
+	if rebuildRows || cached.cursor != v.Cursor {
+		flags := cached.lineage.related(v.Cursor)
+		// Build preserves commit order and only drops rows hidden by folding.
+		if len(flags) > 0 && len(p.graph.Rows) != len(p.commits) {
+			visible := make([]uint8, len(p.graph.Rows))
+			for i := range p.graph.Rows {
+				visible[i] = flags[cached.lineage.by[p.graph.Rows[i].Commit.OID]]
+			}
+			flags = visible
+		}
+		cached.cursor = v.Cursor
+		cached.focused = cached.model.WithCommitFocus(flags)
+	}
+	cached.generation = p.historyJob.seq
+	f.rows = cached.commits
+	v.TableMenu = []historyview.MenuItem{f.item(f.tr("全部折叠（当前已加载区域）"), "history.fold", uiCommandArgs{Mode: "collapse-all", ProjectionToken: projection}, false, false), f.item(f.tr("全部展开"), "history.fold", uiCommandArgs{Mode: "expand-all", ProjectionToken: projection}, false, false)}
+	highlightBG, highlightFG := searchThemeColors(c.Theme().Dark)
+	style := historyview.Style{GraphFocus: paletteIcon(c, "branch", a), GraphFocusText: c.Theme().AccentText, GraphFocusBackground: c.Theme().Accent, HighlightBackground: a.themeColor("search.match.background", highlightBG), GraphBackground: c.Theme().Background, Highlight: a.themeColor("search.match.text", highlightFG), InputDecorated: widgetDecorated(c, "input.border", a), InputBorder: paletteWidget(c, "input.border", a), MenuDecorated: widgetDecorated(c, "action.border", a), MenuBorder: paletteWidget(c, "action.border", a)}
+	icons := []historyview.Icon{}
+	for name, image := range appIcons {
+		icons = append(icons, historyview.Icon{Name: name, Image: image, Color: paletteIcon(c, name, a)})
+	}
+	labels := map[string]string{}
+	for _, label := range []string{"过滤", "定位", "搜索模式", "分支图", "自定义间距", "间距（点）", "请输入 16–48 点的整数", "取消", "应用"} {
+		labels[label] = f.tr(label)
+	}
+	for _, label := range []string{"恢复综合搜索", "移除类型，保留搜索草稿", "选择搜索类型", "/ 选择类型；默认综合搜索", "筛选搜索类型", "输入类型名称…", "综合：提交、作者、日期、ID、分支", "没有匹配的搜索类型", "调整列布局", "提交", "作者", "日期", "历史列表", "分支图横向滚动", "横向滚动查看分支图", "调整分支图列宽", "点击折叠支线", "已折叠 %d 条 · 点击展开", "仅此文件", "跟随重命名", "浅克隆", "仅显示本地已有历史；更早提交未包含在此克隆中", "结果", "结果操作", "更多", "没有搜索记录", "搜索记录与收藏", "当前筛选条件", "或", "完整提交信息", "提交信息浮层", "提交信息正文", "复制完整 hash", "复制完整 message", "查看此提交的全部引用", "引用详情浮层", "此提交的引用", "引用列表", "⇄ 本地分支与上游指向同一提交，已合并显示"} {
+		labels[label] = f.tr(label)
+	}
+	f.model = cached.focused.Reframe(v, style, icons, labels).WithFind(find.matcher)
+	if rebuildRows {
+		a.historyRows.trim()
+	}
+	return f
+}

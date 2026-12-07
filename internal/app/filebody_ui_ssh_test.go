@@ -1,0 +1,114 @@
+package app
+
+import (
+	"bytes"
+	"strconv"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/egoist/mygo/ui"
+
+	"xggit/internal/workspacenav"
+)
+
+func TestFileBodyUIRealSSHReadingArtifactFailureCancelAndSnapshot(t *testing.T) {
+	f, dir := ownedCatalogReadSSHFixture(t, "filebody-ui")
+	owned := sshRecoveryShellQuote(dir)
+	repo := dir + "/repository"
+	quoted := sshRecoveryShellQuote(repo)
+	f.remote(t, "set -eu\n/usr/bin/git clone --no-hardlinks --quiet -- "+sshRecoveryShellQuote(f.Repo)+" "+quoted+"\ni=0;while test $i -lt 160;do printf 'needle row %s\\n' \"$i\";i=$((i+1));done > "+quoted+"/body.txt\n/usr/bin/git -C "+quoted+" -c core.hooksPath=/dev/null add body.txt\n/usr/bin/git -C "+quoted+" -c user.name=FileBodyFixture -c user.email=filebody@example.test -c commit.gpgsign=false -c core.hooksPath=/dev/null commit -qm file-body")
+	a, _, _ := operationFixture(t)
+	a.sessions = workspacenav.Tabs[*session]{}
+	ensureUndoStorage(t, a)
+	queue := fileSelectionQueue(a)
+	t.Cleanup(func() {
+		a.cancelUICommands()
+		for _, s := range a.sessions.All() {
+			s.stop()
+		}
+		if a.bindingFactory != nil {
+			a.bindingFactory.Close()
+		}
+	})
+	open := waitReadLifecycle(t, a, queue, a.ExecuteUICommand(a.pageExportRequest("repo.ssh.open", uiCommandArgs{Host: f.Host, Path: repo, Git: dir + "/git", Adapter: "ssh-native"})))
+	if open.Status != "completed" {
+		t.Fatal("remote open", open.Status, open.Error)
+	}
+	s, p := a.current(), a.current().current()
+	selectFile := waitReadLifecycle(t, a, queue, a.ExecuteUICommand(a.pageExportRequest("file.select", uiCommandArgs{Path: "body.txt"})))
+	if selectFile.Status != "completed" {
+		t.Fatal(selectFile.Status, selectFile.Error)
+	}
+	themeRun(t, a, "file.view", uiCommandArgs{Mode: "source"})
+	tt := ui.NewTester(func(c *ui.Context) { a.fileView(c, s, p) }, 800, 350)
+	focusBodyForTest(a, p)
+	settleKeyboard(tt)
+	tt.Key(ui.Cmd, ui.KeyF)
+	settleKeyboard(tt)
+	tt.Type("needle")
+	settleKeyboard(tt)
+	if side := a.contentUIState(p).Sides[0]; side.Find.Query != "needle" || side.Find.Matches != 160 {
+		t.Fatal("native UI lost remote reading", side, a.error)
+	}
+	themeRun(t, a, "content.goto", uiCommandArgs{Target: "source", Line: "120"})
+	themeRun(t, a, "content.goto.apply", uiCommandArgs{Target: "source"})
+	settleKeyboard(tt)
+	if got := bodyReaderViewForTest(t, p, "source").Cursor; got.Line != 119 || p.fileBodyReadingValue().Code.Y <= 0 {
+		t.Fatal("remote body navigation did not reach actual native viewport", got)
+	}
+	artifact := waitReadLifecycle(t, a, queue, a.ExecuteUICommand(a.pageExportRequest("artifact.open", uiCommandArgs{Kind: "diff"})))
+	p = s.current()
+	if artifact.Status != "completed" || !p.hasSource() || len(p.raw) == 0 {
+		t.Fatal("remote artifact", artifact.Status, artifact.Error)
+	}
+	want := bytes.Clone(p.raw)
+	saved := capturePage(p)
+	f.remote(t, "printf fail > "+owned+"/mode")
+	failed := waitReadLifecycle(t, a, queue, a.ExecuteUICommand(a.pageExportRequest("artifact.open", uiCommandArgs{Kind: "diff"})))
+	if failed.Status == "completed" || len(presentationFacts(failed, "page.body.failed")) != 1 || s.current().hasSource() || !bytes.Equal(want, p.raw) {
+		t.Fatal("remote failure lost actual effect or retained body", failed.Status, failed.Error)
+	}
+	f.remote(t, "rm -f "+owned+"/ready\nprintf slow > "+owned+"/mode")
+	themeRun(t, a, "page.activate", uiCommandArgs{Page: p.id})
+	started := a.ExecuteUICommand(a.pageExportRequest("artifact.open", uiCommandArgs{Kind: "diff"}))
+	canceledPage := s.current()
+	deadline := time.Now().Add(12 * time.Second)
+	var pids []string
+	for time.Now().Before(deadline) {
+		pids = strings.Fields(f.remote(t, "cat "+owned+"/ready 2>/dev/null || :"))
+		if len(pids) > 0 {
+			break
+		}
+		time.Sleep(30 * time.Millisecond)
+	}
+	if len(pids) == 0 {
+		t.Fatal("owned artifact task did not start")
+	}
+	themeRun(t, a, "page.cancel", uiCommandArgs{})
+	done := waitReadLifecycle(t, a, queue, started)
+	if done.Status == "completed" || canceledPage.fileJob.busy || canceledPage.hasSource() || !bytes.Equal(want, p.raw) {
+		t.Fatal("canceled remote body published late", done.Status, done.Error)
+	}
+	for _, pid := range pids {
+		if _, err := strconv.Atoi(pid); err != nil {
+			t.Fatal(err)
+		}
+		if strings.TrimSpace(f.remote(t, "if /bin/kill -0 "+pid+" 2>/dev/null;then printf alive;fi")) != "" {
+			t.Fatal("remote task retained PID")
+		}
+	}
+	f.remote(t, "printf normal > "+owned+"/mode")
+	q := newPage(p.repo, "restored", "artifact")
+	q.restore = &saved
+	s.pages.Append(q)
+	count := len(a.commands.order)
+	a.readRestoredPage(s, q)
+	for q.historyJob.busy || q.fileJob.busy {
+		fileSelectionApply(t, queue)
+	}
+	if !q.hasSource() || !bytes.Equal(want, q.raw) || len(a.commands.order) != count || q.fileJob.command != nil || q.bodyDelivery.Kind != "" {
+		t.Fatal("remote direct snapshot lost bound body or replayed action", q.fileJob.err, a.error)
+	}
+	t.Log("headless SDK body + owned real OpenSSH/native Git: source Find/GoTo, actual artifact failure, cancellation/late-result rejection/PID release, independent snapshot continuation; original fixture fingerprint retained")
+}

@@ -1,0 +1,442 @@
+package app
+
+import (
+	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/egoist/mygo/ui"
+	"xggit/internal/gitread"
+	"xggit/internal/workspacenav"
+)
+
+func navFixture() *App {
+	r := &gitread.Repo{Common: "/repo/.git", Path: "/repo", Head: strings.Repeat("a", 40)}
+	p := newPage(r, "历史", "history")
+	s := &session{commandEpoch: historyCommandIdentity.Add(1), repo: r, pages: workspacenav.Of(p), refs: []gitread.Ref{{Name: "refs/heads/team/harbor_next", Kind: "branch", OID: r.Head}, {Name: "refs/remotes/origin/harbor_next", Kind: "remote", OID: r.Head}, {Name: "refs/tags/harbor_next", Kind: "tag", OID: r.Head}}}
+	if s.current() == nil {
+		s.pages = workspacenav.Of(newPage(s.repo, "history", "history"))
+	}
+	s.current().included = map[string]bool{"other": true}
+	s.current().hidden = map[string]bool{"refs/heads/team/harbor_next": true}
+	s.current().referenceMode = "selected"
+	return &App{prefs: defaults(), sessions: workspacenav.Of(s)}
+}
+func TestNavigatorFuzzyQualityTokensUnicodeAndCap(t *testing.T) {
+	source := []navCandidate{{ID: "exact", Title: "harbor_next", Kind: "branch"}, {ID: "fuzzy", Title: "h_a_r_b_o_r_next", Star: true, Recent: true, Kind: "branch"}, {ID: "aux", Title: "another", Detail: "harbor_next", Kind: "tag"}}
+	rows, _ := rankNavigator(source, "harbor_next", "全部")
+	if len(rows) != 3 || rows[0].Item.ID != "exact" || rows[1].Item.ID != "fuzzy" {
+		t.Fatal(rows)
+	}
+	rows, _ = rankNavigator(source, "HbNxT", "全部")
+	if len(rows) == 0 || len(rows[0].Highlight) != 5 {
+		t.Fatal(rows)
+	}
+	rows, _ = rankNavigator([]navCandidate{{ID: "zh", Title: "修复提交列表颜色", Detail: "sample-project /src/ui", Kind: "branch"}}, "列表 sample-project 修复", "全部")
+	if len(rows) != 1 {
+		t.Fatal("multiword unicode matching", rows)
+	}
+	var many []navCandidate
+	for i := 0; i < 1000; i++ {
+		many = append(many, navCandidate{ID: fmt.Sprint(i), Title: fmt.Sprintf("topic_%04d", i), Kind: "branch"})
+	}
+	many = append(many, navCandidate{ID: "last", Title: "topic", Kind: "branch"})
+	rows, total := rankNavigator(many, "topic", "全部")
+	if total != 1001 || len(rows) != 50 || rows[0].Item.ID != "last" {
+		t.Fatal("truncated before ranking", len(rows), total)
+	}
+}
+func TestNavigatorSourcesMergeBookmarksAndIncludeHiddenRefs(t *testing.T) {
+	a := navFixture()
+	s := a.current()
+	b := Bookmark{Kind: "branch", Target: s.refs[0].Name, Label: "old label"}
+	a.prefs.Stars[s.repo.Common] = []Bookmark{b}
+	a.prefs.Recent[s.repo.Common] = []Bookmark{b}
+	s.current().sideFilter = "never matches"
+	s.current().sideMode = "隐藏的"
+	rows, _ := rankNavigator(a.navigatorSources(), "hbnxt", "全部")
+	branches := 0
+	for _, v := range rows {
+		if v.Item.Kind == "branch" {
+			branches++
+			if !v.Item.Star || !v.Item.Recent || !strings.Contains(v.Item.Detail, "已隐藏") {
+				t.Fatal(v)
+			}
+		}
+	}
+	if branches != 1 {
+		t.Fatal("missing/duplicated reference", branches)
+	}
+	rows, _ = rankNavigator(a.navigatorSources(), "hbnxt", "标签")
+	if len(rows) != 1 || rows[0].Item.Kind != "tag" {
+		t.Fatal(rows)
+	}
+}
+func TestNavigatorExactPageActivationAndStaleTargets(t *testing.T) {
+	t.Setenv("XGGIT_STATE_DIR", t.TempDir())
+	a := navFixture()
+	s := a.current()
+	other := &gitread.Repo{Common: "/another/.git", Path: "/another"}
+	p := newPage(other, "blame · same.go", "blame")
+	s2 := &session{repo: other, pages: workspacenav.Of(newPage(other, "历史", "history"), p)}
+	a.sessions.Append(s2)
+	var target navCandidate
+	for _, v := range a.navigatorSources() {
+		if v.Page == p {
+			target = v
+		}
+	}
+	a.executeNavigator(target)
+	if a.current() != s2 || s2.current() != p || s2.pages.Len() != 2 || len(s.current().included) != 1 {
+		t.Fatal("page activation changed state")
+	}
+	s2.pages = workspacenav.Restore(s2.pages.Snapshot()[:1], 0)
+	if a.validateNav(target) == nil {
+		t.Fatal("closed page accepted")
+	}
+	a.sessions.SelectAt(0)
+	for _, v := range a.navigatorSources() {
+		if v.Kind == "branch" {
+			s.refs = nil
+			if a.validateNav(v) == nil {
+				t.Fatal("deleted ref accepted")
+			}
+			break
+		}
+	}
+	s.refs = []gitread.Ref{{Name: "refs/heads/topic", Kind: "branch"}}
+	for _, v := range a.navigatorSources() {
+		if v.Kind == "branch" {
+			s.repo.Path = "/another/worktree"
+			if a.validateNav(v) == nil {
+				t.Fatal("worktree identity lost")
+			}
+			break
+		}
+	}
+}
+func TestNavigatorKeyboardCancelHoverAndIME(t *testing.T) {
+	t.Setenv("XGGIT_STATE_DIR", t.TempDir())
+	a := &App{prefs: defaults()}
+	auxiliaryRun(t, a, "navigation.open", uiCommandArgs{})
+	a.navigator.source = []navCandidate{{ID: "a", Kind: "command", Title: "Alpha settings 测试", Command: "settings", Default: true}, {ID: "b", Kind: "command", Title: "Beta settings 测试", Command: "settings", Default: true}}
+	tt := ui.NewTester(func(c *ui.Context) { c.SetTheme(appTheme("")); a.paletteView(c) }, 900, 650)
+	tt.Key(0, ui.KeyDown)
+	if a.navigator.row != 1 {
+		t.Fatalf("Down did not select second candidate: %d, error=%s, records=%+v", a.navigator.row, a.error, a.operationStore().Snapshot())
+	}
+	tt.Frame()
+	if a.navigator.row != 1 {
+		t.Fatal("stationary pointer stole selection")
+	}
+	tt.Compose("测试", 2)
+	// Composition is private native UI state; its Enter must not execute.
+	tt.Key(0, ui.KeyEnter)
+	if !a.palette || a.settings {
+		t.Fatal("IME Enter executed navigation")
+	}
+	tt.Compose("", 0)
+	tt.Key(0, ui.KeyEnter)
+	if a.palette || !a.settings {
+		t.Fatalf("Enter did not execute selected candidate: open=%v settings=%v query=%q rows=%d row=%d composing=%v", a.palette, a.settings, a.navigator.query, len(a.navigator.results), a.navigator.row, tt.HasText("测试"))
+	}
+	auxiliaryRun(t, a, "navigation.open", uiCommandArgs{})
+	tt.Frame()
+	tt.Key(0, ui.KeyEscape)
+	if a.palette {
+		t.Fatal("Escape did not dismiss")
+	}
+}
+func TestNavigatorHashDedupAndNoAutomaticRevisionFallback(t *testing.T) {
+	a := navFixture()
+	s := a.current()
+	oid := s.repo.Head
+	s.pages.At(0).commits = []gitread.Commit{{OID: oid, Message: "hello"}}
+	source := a.navigatorSources()
+	out := navDynamicCandidates(source, oid, s)
+	seen := map[string]bool{}
+	for _, v := range out {
+		if seen[v.ID] {
+			t.Fatal("duplicate key", v.ID)
+		}
+		seen[v.ID] = true
+	}
+	out = navDynamicCandidates(source, "unmatched words", s)
+	for _, v := range out {
+		if v.Target == "unmatched words" && v.Kind != "command" {
+			t.Fatal("arbitrary text became revision")
+		}
+	}
+	if len(out) != len(source)+2 {
+		t.Fatal("missing explicit search fallback")
+	}
+}
+func BenchmarkNavigator(b *testing.B) {
+	for _, count := range []int{1000, 10000} {
+		b.Run(fmt.Sprint(count), func(b *testing.B) {
+			source := make([]navCandidate, count)
+			for i := range source {
+				source[i] = navCandidate{ID: fmt.Sprint(i), Title: fmt.Sprintf("team/harbor_next_catalog_%d", i), Detail: "sample-project /worktrees/sample-project_backup", Kind: "branch"}
+			}
+			b.ResetTimer()
+			for range b.N {
+				rankNavigator(source, "hbnxt catalog", "全部")
+			}
+		})
+	}
+}
+
+func TestNavigatorRecentSuccessIdentityAndRoundTrip(t *testing.T) {
+	t.Setenv("XGGIT_STATE_DIR", t.TempDir())
+	a := navFixture()
+	s := a.current()
+	var v navCandidate
+	for _, c := range a.navigatorSources() {
+		if c.Kind == "branch" {
+			v = c
+		}
+	}
+	a.navPending = &v
+	a.navigatorArrived(s, "branch", "wrong")
+	if len(a.prefs.NavigatorRecent) != 0 {
+		t.Fatal("wrong completion learned")
+	}
+	a.navigatorArrived(s, "branch", v.Target)
+	if len(a.prefs.NavigatorRecent) != 1 {
+		t.Fatal("success not learned")
+	}
+	v.Title = "new label"
+	a.rememberNavigator(v)
+	if len(a.prefs.NavigatorRecent) != 1 {
+		t.Fatal("label changed target identity")
+	}
+	reloaded := &App{}
+	reloaded.load()
+	if len(reloaded.prefs.NavigatorRecent) != 1 || reloaded.prefs.NavigatorRecent[0].Target != v.Target {
+		t.Fatal("recent target lost on restart")
+	}
+	one := newPage(s.repo, "one", "revision")
+	one.query.Tips = []string{"a"}
+	two := newPage(s.repo, "two", "revision")
+	two.query.Tips = []string{"b"}
+	if navPageLocator(one) == navPageLocator(two) {
+		t.Fatal("revision page roots conflated")
+	}
+}
+func TestNavigatorStableSelectionAndDiscovery(t *testing.T) {
+	a := sidebarFixture(t)
+	a.palette = true
+	n := &a.navigator
+	*n = navigatorState{category: "本地分支", source: []navCandidate{{ID: "a", Title: "a", Kind: "branch"}, {ID: "b", Title: "b", Kind: "branch"}}}
+	n.refresh()
+	auxiliaryRun(t, a, "navigation.select", uiCommandArgs{Direction: "next"})
+	n.source = append(n.source, navCandidate{ID: "0", Title: "0", Kind: "branch"})
+	n.results = nil
+	n.refresh()
+	if n.selectedID != "b" {
+		t.Fatal("selection moved to another identity")
+	}
+	var source []navCandidate
+	for i := 0; i < 80; i++ {
+		source = append(source, navCandidate{ID: fmt.Sprint(i), Title: "recent", Recent: true, Rank: 500 - i})
+	}
+	source = append(source, navCandidate{ID: "repo", Title: "repo", Kind: "repo", Default: true}, navCandidate{ID: "settings", Title: "阅读设置", Kind: "command", Default: true})
+	rows, _ := rankNavigator(source, "", "全部")
+	if len(rows) != 7 {
+		t.Fatal("MRU crowded out discovery", len(rows))
+	}
+}
+func TestNavigatorMouseDoesNotNavigateBeforeClick(t *testing.T) {
+	t.Setenv("XGGIT_STATE_DIR", t.TempDir())
+	a := &App{prefs: defaults()}
+	auxiliaryRun(t, a, "navigation.open", uiCommandArgs{})
+	a.navigator.source = []navCandidate{{ID: "a", Kind: "command", Title: "Alpha", Command: "settings", Default: true}, {ID: "b", Kind: "command", Title: "Beta", Command: "settings", Default: true}}
+	tt := ui.NewTester(func(c *ui.Context) { c.SetTheme(appTheme("gitweb")); a.paletteView(c) }, 900, 650)
+	rect, ok := tt.Find("Beta · 命令")
+	if !ok {
+		t.Fatal("missing candidate")
+	}
+	tt.Move(rect.X+10, rect.Y+10)
+	if a.settings || !a.palette || a.navigator.row != 1 {
+		t.Fatal("hover did not select without executing", a.navigator.row, a.error, a.operationStore().Snapshot())
+	}
+	tt.Key(0, ui.KeyUp)
+	tt.Frame()
+	if a.navigator.row != 0 {
+		t.Fatal("stationary pointer stole keyboard selection")
+	}
+	if err := tt.Click("Beta · 命令"); err != nil {
+		t.Fatal(err)
+	}
+	if !a.settings || a.palette {
+		t.Fatal("single click did not execute")
+	}
+}
+
+func TestNavigatorTypingKeepsBestCandidateSelected(t *testing.T) {
+	t.Setenv("XGGIT_STATE_DIR", t.TempDir())
+	a := &App{prefs: defaults()}
+	auxiliaryRun(t, a, "navigation.open", uiCommandArgs{})
+	a.navigator.source = []navCandidate{{ID: "a", Kind: "command", Title: "Alpha", Command: "settings", Default: true}, {ID: "b", Kind: "command", Title: "Beta", Command: "settings", Default: true}}
+	a.navigator.sourceIncludesCommits = true
+	tt := ui.NewTester(func(c *ui.Context) { c.SetTheme(appTheme("")); a.paletteView(c) }, 900, 650)
+	tt.Type("Beta")
+	if a.navigator.row != 0 || len(a.navigator.results) != 1 || a.navigator.selectedID != "b" {
+		t.Fatalf("filter lost selection: row %d, id %s", a.navigator.row, a.navigator.selectedID)
+	}
+	tt.Key(0, ui.KeyEnter)
+	if a.palette || !a.settings {
+		t.Fatal("typing then Enter failed")
+	}
+}
+func TestNavigatorRecentWorktreeDoesNotBecomeDuplicateRepo(t *testing.T) {
+	a := navFixture()
+	s := a.current()
+	s.worktrees = []gitread.Worktree{{Path: "/repo-other"}}
+	a.prefs.RecentRepos = []string{"/repo-other"}
+	count := 0
+	for _, v := range a.navigatorSources() {
+		if v.Kind == "repo" {
+			count++
+		}
+	}
+	if count != 1 {
+		t.Fatal("one common repository became multiple repo candidates", count)
+	}
+}
+
+func TestNavigatorHistoryCommandCancelsPendingNavigation(t *testing.T) {
+	a := navFixture()
+	s := a.current()
+	s.pages.Append(newPage(s.repo, "blame", "blame"))
+	s.pages.SelectAt(1)
+	cancelled := 0
+	s.workJob.cancel = func() { cancelled++ }
+	s.locateJob.cancel = func() { cancelled++ }
+	a.openJob.cancel = func() { cancelled++ }
+	before := s.workJob.seq
+	a.executeNavigator(navCandidate{Kind: "command", Command: "history", Owner: s, Common: s.repo.Common, Worktree: s.repo.Path})
+	if s.pages.Index() != 0 || cancelled != 3 || s.workJob.seq == before {
+		t.Fatal("late navigation still owns the page", s.pages.Index(), cancelled)
+	}
+}
+func TestNavigatorCodeSearchUsesBoundPageVersion(t *testing.T) {
+	a := navFixture()
+	s := a.current()
+	r := &gitread.Repo{Path: "/other/worktree", Head: "other-head"}
+	p := newPage(r, "old blame", "blame")
+	p.sourceRev = "old-snapshot"
+	if codeSearchRevision(s, p) != "old-snapshot" {
+		t.Fatal("Blame searched workspace HEAD")
+	}
+	p.kind = "file"
+	p.comparison.New = "selected-commit"
+	if codeSearchRevision(s, p) != "selected-commit" {
+		t.Fatal("file history ignored selected version")
+	}
+	p.comparison.New = ""
+	p.sourceRev = ""
+	if codeSearchRevision(s, p) != "other-head" {
+		t.Fatal("wrong worktree fallback")
+	}
+	p.kind = "working"
+	if codeSearchRevision(s, p) != "WORKTREE" {
+		t.Fatal("working tree search lost")
+	}
+}
+
+func TestNavigatorNarrowPanelRemainsInsideWindow(t *testing.T) {
+	for _, theme := range []string{"", "gitweb"} {
+		a := &App{prefs: defaults()}
+		auxiliaryRun(t, a, "navigation.open", uiCommandArgs{})
+		a.navigator.source = []navCandidate{{ID: "long", Kind: "branch", Title: strings.Repeat("很长的分支名称/", 10), Detail: strings.Repeat("worktree/path/", 20), Default: true}}
+		tt := ui.NewTester(func(c *ui.Context) { c.SetTheme(appTheme(theme)); a.paletteView(c) }, 340, 500)
+		tt.Frame()
+		for _, label := range []string{"快速跳转输入", "跳转类型", "跳转候选"} {
+			r, ok := tt.Find(label)
+			if !ok || r.X < 0 || r.Y < 0 || r.X+r.W > 340.5 || r.Y+r.H > 500.5 {
+				t.Fatal("narrow panel overflow", label, r)
+			}
+		}
+		input, _ := tt.Find("快速跳转输入")
+		slash, _ := tt.Find("跳转类型")
+		if input.H != 24 || slash.H != 22 || slash.X < input.X+input.W || slash.Y < input.Y || slash.Y+slash.H > input.Y+input.H {
+			t.Fatal("navigator search does not use the same compact field and slash sizes as history search", input, slash)
+		}
+	}
+}
+
+func TestNavigatorRepositoryAliasesMerge(t *testing.T) {
+	root := t.TempDir()
+	real := filepath.Join(root, "real")
+	alias := filepath.Join(root, "alias")
+	if err := os.Mkdir(real, 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(real, alias); err != nil {
+		t.Fatal(err)
+	}
+	// macOS's temporary directory itself can have /var and /private/var aliases.
+	canonical, err := filepath.EvalSymlinks(real)
+	if err != nil {
+		t.Fatal(err)
+	}
+	a := navFixture()
+	a.current().repo.Path = canonical
+	a.prefs.RecentRepos = []string{alias}
+	repos := 0
+	for _, v := range a.navigatorSources() {
+		if v.Kind == "repo" {
+			repos++
+		}
+	}
+	if repos != 1 {
+		t.Fatal("symlink path duplicated an open repository", repos)
+	}
+}
+
+func TestWorkspaceNavigatorEnterMatchesExplicitPageActivation(t *testing.T) {
+	a, first, _, tt := keyboardFixture(t)
+	other := &gitread.Repo{Common: "/second/.git", Path: "/second"}
+	target := newPage(other, "Todo keyboard target", "todo")
+	s := &session{repo: other, pages: workspacenav.Of(newPage(other, "历史", "history"), target)}
+	a.sessions.Append(s)
+	tt.Frame()
+	tt.Key(ui.Cmd, ui.KeyK)
+	settleKeyboard(tt)
+	if !a.palette {
+		t.Fatal("Cmd+K did not open the navigator")
+	}
+	tt.Type(target.title)
+	settleKeyboard(tt)
+	if a.navigator.row < 0 || a.navigator.row >= len(a.navigator.results) || a.navigator.results[a.navigator.row].Item.Page != target {
+		t.Fatal("keyboard search did not select the other repository's page", a.navigator.query)
+	}
+	tt.Key(0, ui.KeyEnter)
+	if a.palette || a.current() != s || s.current() != target {
+		t.Fatal("Enter did not activate the candidate page")
+	}
+	var keyboard *commandKernelEffect
+	for _, id := range a.commands.order {
+		r, _ := a.UICommandResult(id)
+		if r.CommandID == "page.activate" && r.Status == "completed" {
+			facts := presentationFacts(r, "page.activated")
+			if len(facts) != 1 {
+				t.Fatal("missing page receipt", r)
+			}
+			if keyboard != nil {
+				t.Fatal("duplicate keyboard activation")
+			}
+			keyboard = &facts[0]
+		}
+	}
+	auxiliaryRun(t, a, "page.activate", uiCommandArgs{Page: s.pages.At(0).id})
+	auxiliaryRun(t, a, "repo.activate", uiCommandArgs{Repository: a.repositoryCommandKey(first)})
+	direct := auxiliaryRun(t, a, "page.activate", uiCommandArgs{Page: target.id})
+	facts := presentationFacts(direct, "page.activated")
+	if keyboard == nil || len(facts) != 1 || *keyboard.Before.Workspace != *facts[0].Before.Workspace || *keyboard.After.Workspace != *facts[0].After.Workspace {
+		t.Fatal("keyboard and public command disagree", keyboard, direct)
+	}
+}

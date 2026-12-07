@@ -1,0 +1,311 @@
+package app
+
+import (
+	"os"
+	"os/exec"
+	"path/filepath"
+	"reflect"
+	"testing"
+	"xggit/internal/gitread"
+)
+
+func TestVersionFilesFormalFactsTargetsAndDetachedData(t *testing.T) {
+	a, origin, wait := readingFixture(t)
+	r := readRun(t, a, wait, "navigation.files.open", uiCommandArgs{})
+	facts := presentationFacts(r, "version-files.changed")
+	if len(facts) != 1 || facts[0].After.VersionFiles.Common != origin.repo.Identity() || !facts[0].After.VersionFiles.Open {
+		t.Fatal(r)
+	}
+	aux := a.commands.executions[r.RequestID].auxiliary
+	if aux.versionFiles != nil || aux.before.VersionFiles != nil || aux.after.VersionFiles != nil {
+		t.Fatal("terminal retained picker plan")
+	}
+	r = readRun(t, a, wait, "navigation.files.load", uiCommandArgs{})
+	ready := presentationFacts(r, "version-files.loaded")
+	if len(ready) != 1 || !ready[0].After.VersionFiles.Loaded || ready[0].After.VersionFiles.Revision != origin.repo.Head || ready[0].After.VersionFiles.Count != 4 || len(r.Tasks) != 1 || r.Tasks[0].Binding == nil || r.Target == nil || r.Target.VersionFiles == nil {
+		t.Fatal("missing actual fixed tree", r)
+	}
+	if a.commands.executions[r.RequestID].lifecycle.versionFilesLoad != nil {
+		t.Fatal("terminal retained tree intent")
+	}
+	copy := ready[0].After.clone()
+	copy.VersionFiles.Selected = "mutated"
+	if copy.equal(ready[0].After) {
+		t.Fatal("picker equality ignores actual selected path")
+	}
+	queried, _ := a.UICommandResult(r.RequestID)
+	if presentationFacts(queried, "version-files.loaded")[0].After.VersionFiles.Selected == "mutated" {
+		t.Fatal("picker receipt aliases")
+	}
+	state := a.UIState().VersionFiles
+	state.Candidates[0].Path = "mutated"
+	if a.versionFiles.Matches[0].Item.Path == "mutated" {
+		t.Fatal("query leaks writable candidates")
+	}
+	r = readRun(t, a, wait, "navigation.files.activate", uiCommandArgs{Path: "other.txt"})
+	p := a.current().current()
+	opened := presentationFacts(r, "page.rebuilt")
+	closed := presentationFacts(r, "version-files.activated")
+	if p == origin || p.sourceRev != origin.repo.Head || p.queryPath != "other.txt" || a.versionFiles.Open || len(opened) != 1 || len(closed) != 1 || closed[0].After.VersionFiles.Open || opened[0].After.Lifecycle.PageID != p.id || len(opened[0].After.ObjectIDs) != 1 || opened[0].After.ObjectIDs[0] != p.commit.OID {
+		t.Fatal("fixed navigation fact wrong", r)
+	}
+	if len(a.prefs.Recent[p.repo.Identity()]) == 0 || a.prefs.Recent[p.repo.Identity()][0].Target != p.commit.OID {
+		t.Fatal("initial commit was not projected from actual fixed page")
+	}
+	for _, receipt := range r.Receipts {
+		if receipt.ExecutionID != r.RequestID {
+			t.Fatal("unrelated navigation/close root")
+		}
+	}
+}
+
+func TestVersionFilesFormalEmptyBlameAndRetainedSuccessfulRefreshCache(t *testing.T) {
+	a, origin, wait := readingFixture(t)
+	s := a.current()
+	if err := os.WriteFile(filepath.Join(s.repo.Path, "empty.txt"), nil, 0600); err != nil {
+		t.Fatal(err)
+	}
+	for _, args := range [][]string{{"add", "empty.txt"}, {"-c", "commit.gpgsign=false", "-c", "core.hooksPath=/dev/null", "commit", "-m", "Owned empty file fixture"}} {
+		if out, err := exec.Command("git", append([]string{"-C", s.repo.Path}, args...)...).CombinedOutput(); err != nil {
+			t.Fatal(string(out), err)
+		}
+	}
+	readRun(t, a, wait, "navigation.files.open", uiCommandArgs{})
+	themeRun(t, a, "navigation.files.configure", uiCommandArgs{Revision: "HEAD"})
+	readRun(t, a, wait, "navigation.files.load", uiCommandArgs{})
+	readRun(t, a, wait, "navigation.files.activate", uiCommandArgs{Path: "empty.txt", Kind: "blame"})
+	p := s.current()
+	if p == origin || len(p.blame) != 0 || !primaryPageReady(p) || !p.primaryReady || p.historyJob.completed {
+		t.Fatal("valid empty primary data mistaken for missing task data")
+	}
+	// Preserve the actual successful empty snapshot despite a later refresh
+	// failure; activation can reuse it without falsely claiming a new read.
+	p.historyJob.err = "owned refresh failure"
+	p.historyJob.completed = false
+	readRun(t, a, wait, "page.activate", uiCommandArgs{Page: origin.id})
+	readRun(t, a, wait, "navigation.files.open", uiCommandArgs{})
+	r := a.ExecuteUICommand(a.pageExportRequest("navigation.files.activate", uiCommandArgs{Path: "empty.txt", Kind: "blame"}))
+	if r.Status != "completed" || s.current() != p || len(r.Tasks) != 0 || a.versionFiles.Open || len(presentationFacts(r, "page.activated")) != 1 {
+		t.Fatal("last successful empty snapshot not distinguished from first failure", r.Status)
+	}
+}
+
+func TestVersionFilesFormalEffectsContinueWhenRecordingDisabled(t *testing.T) {
+	a, origin, wait := readingFixture(t)
+	a.actions.Clear()
+	a.actions.SetEnabled(false)
+	a.prefs.OperationsDisabled = true
+	readRun(t, a, wait, "navigation.files.open", uiCommandArgs{})
+	readRun(t, a, wait, "navigation.files.load", uiCommandArgs{})
+	r := readRun(t, a, wait, "navigation.files.activate", uiCommandArgs{Path: "other.txt"})
+	if a.current().current() == origin || a.versionFiles.Open || len(presentationFacts(r, "page.rebuilt")) != 1 || len(presentationFacts(r, "version-files.activated")) != 1 || len(a.actions.Snapshot()) != 0 {
+		t.Fatal("recording controlled actual fixed navigation", r.Status)
+	}
+}
+
+func TestVersionFilesFormalFailedOrLoadingEmptyCacheRequiresPrimaryRead(t *testing.T) {
+	for _, mode := range []string{"failed", "loading"} {
+		t.Run(mode, func(t *testing.T) {
+			a, origin, wait := readingFixture(t)
+			s := a.current()
+			readRun(t, a, wait, "navigation.files.open", uiCommandArgs{})
+			readRun(t, a, wait, "navigation.files.load", uiCommandArgs{})
+			cached := newPage(s.repo, "pending file", "file")
+			cached.sourceRev, cached.currentPath, cached.queryPath = s.repo.Head, "other.txt", "other.txt"
+			cached.query = gitread.Query{Tips: []string{s.repo.Head}, Path: "other.txt", Kind: "提交", Limit: 200}
+			if mode == "failed" {
+				cached.historyJob.err = "owned first read failure"
+			} else {
+				cached.historyJob.busy = true
+			}
+			s.pages.Append(cached)
+			r := a.ExecuteUICommand(a.pageExportRequest("navigation.files.activate", uiCommandArgs{Path: "other.txt"}))
+			if r.Status != "accepted" || s.current() != origin || !a.versionFiles.Open {
+				t.Fatal("empty cache counted as primary success", r.Status)
+			}
+			r = wait(r)
+			if r.Status != "completed" || s.current() != cached || !primaryPageReady(cached) || len(cached.commits) == 0 || a.versionFiles.Open || s.pages.Len() != 2 {
+				t.Fatal("empty cache not read before reuse", r.Status)
+			}
+		})
+	}
+}
+
+func TestFixedRecentCachedRestoreCannotOverrideLaterCommitSelection(t *testing.T) {
+	a, origin, wait := readingFixture(t)
+	s := a.current()
+	readRun(t, a, wait, "navigation.files.open", uiCommandArgs{})
+	readRun(t, a, wait, "navigation.files.load", uiCommandArgs{})
+	readRun(t, a, wait, "navigation.files.activate", uiCommandArgs{Path: "other.txt"})
+	opened := s.current()
+	saved := pageSnapshot(opened)
+	recentID := ""
+	for _, v := range a.prefs.NavigatorRecent {
+		if v.Kind == "page" && v.PageKind == "file" && v.Path == "other.txt" {
+			recentID = recentPageID(v)
+			break
+		}
+	}
+	if recentID == "" {
+		t.Fatal("fixture lacks actual recent file page")
+	}
+	readRun(t, a, wait, "page.close", uiCommandArgs{})
+	placeholder := newPage(s.repo, opened.title, opened.kind)
+	applyPageInputs(placeholder, saved)
+	placeholder.restore = &saved
+	s.pages.Append(placeholder)
+	q := fileSelectionQueue(a)
+	r := a.ExecuteUICommand(a.pageExportRequest("navigation.recent.open", uiCommandArgs{Target: recentID}))
+	if r.Status != "accepted" || s.current() != origin {
+		t.Fatal(r.Status)
+	}
+	// Real semantic steering stays on the same origin page, with a new commit.
+	selected := origin.commits[len(origin.commits)-1].OID
+	newer := a.ExecuteUICommand(a.pageExportRequest("history.select", uiCommandArgs{Mode: "replace", Commits: []string{selected}, Cursor: selected}))
+	for newer.Status == "accepted" {
+		fileSelectionApply(t, q)
+		newer, _ = a.UICommandResult(newer.RequestID)
+	}
+	r, _ = a.UICommandResult(r.RequestID)
+	if r.Status != "canceled" || s.current() != origin || origin.commit.OID != selected || len(presentationFacts(r, "page.activated")) != 0 {
+		t.Fatal("cached restore stole later same-page intent", r.Status, newer.Status)
+	}
+	for _, ref := range a.commandJobRefs() {
+		if ref.job.command != nil && ref.job.command.execution == a.commands.executions[r.RequestID] {
+			t.Fatal("canceled root retained live task slot")
+		}
+	}
+}
+
+func TestVersionFilesFormalReadUsesLatestFilterWithoutRetargetingFixedTree(t *testing.T) {
+	a, _, wait := readingFixture(t)
+	readRun(t, a, wait, "navigation.files.open", uiCommandArgs{})
+	q := fileSelectionQueue(a)
+	r := a.ExecuteUICommand(a.pageCommandRequest("navigation.files.load", "{}"))
+	if r.Status != "accepted" {
+		t.Fatal(r)
+	}
+	readEpoch := a.versionFiles.readEpoch
+	token := a.UIState().VersionFiles.Token
+	themeRun(t, a, "navigation.files.filter", uiCommandArgs{Query: uiText("other"), ProjectionToken: token})
+	themeRun(t, a, "navigation.files.configure", uiCommandArgs{Kind: "blame", ProjectionToken: a.versionFilesToken()})
+	if a.versionFiles.readEpoch != readEpoch {
+		t.Fatal("reading preference replaced immutable Git request")
+	}
+	fileSelectionApply(t, q)
+	r, _ = a.UICommandResult(r.RequestID)
+	if r.Status != "completed" || !a.versionFiles.Loaded || a.versionFiles.Selected != "other.txt" || a.versionFiles.Kind != "blame" || a.versionFiles.Query != "other" || len(presentationFacts(r, "version-files.loaded")) != 1 {
+		t.Fatal(r, a.UIState().VersionFiles)
+	}
+	before := a.versionFilesFact()
+	stale := a.ExecuteUICommand(a.pageExportRequest("navigation.files.select", uiCommandArgs{Path: "other.txt", ProjectionToken: token}))
+	if stale.Status != "rejected" || len(stale.Receipts) != 0 || a.versionFilesFact() != before {
+		t.Fatal("stale chooser request accepted", stale)
+	}
+	token = a.versionFilesToken()
+	themeRun(t, a, "navigation.files.close", uiCommandArgs{})
+	themeRun(t, a, "navigation.files.open", uiCommandArgs{})
+	stale = a.ExecuteUICommand(a.pageExportRequest("navigation.files.filter", uiCommandArgs{Query: uiText(""), ProjectionToken: token}))
+	if stale.Status != "rejected" || a.versionFiles.Query != "other" {
+		t.Fatal("chooser reopen ABA accepted", stale)
+	}
+}
+
+func TestVersionFilesFormalRepositoryCloseOwnsInvalidationAndPaintIsReadOnly(t *testing.T) {
+	a, _, wait := readingFixture(t)
+	readRun(t, a, wait, "navigation.files.open", uiCommandArgs{})
+	readRun(t, a, wait, "navigation.files.load", uiCommandArgs{})
+	r := a.ExecuteUICommand(a.pageCommandRequest("repo.close", "{}"))
+	if r.Status != "completed" || a.versionFiles.Open || a.versionFiles.owner != nil || a.versionFiles.CandidateCount() != 0 {
+		t.Fatal("repository close left picker ownership", r)
+	}
+	if len(presentationFacts(r, "version-files.context.invalidated")) != 1 {
+		t.Fatal("invalidation not on repository execution", r)
+	}
+	before := a.versionFilesFact()
+	state := a.UIState()
+	if after := a.UIState(); !reflect.DeepEqual(state.VersionFiles, after.VersionFiles) || a.versionFilesFact() != before {
+		t.Fatal("query changed picker business state")
+	}
+}
+
+func TestVersionFilesFormalLateFixedReadKeepsPickerKindAndOrigin(t *testing.T) {
+	a, origin, wait := readingFixture(t)
+	readRun(t, a, wait, "navigation.files.open", uiCommandArgs{})
+	readRun(t, a, wait, "navigation.files.load", uiCommandArgs{})
+	// A newer picker selection must revoke this pending fixed navigation,
+	// even though its original Git read was already admitted.
+	q := fileSelectionQueue(a)
+	r := a.ExecuteUICommand(a.pageExportRequest("navigation.files.activate", uiCommandArgs{Path: "other.txt", Kind: "blame"}))
+	if r.Status != "accepted" {
+		t.Fatal(r)
+	}
+	themeRun(t, a, "navigation.files.filter", uiCommandArgs{Query: uiText("README")})
+	fileSelectionApply(t, q)
+	r, _ = a.UICommandResult(r.RequestID)
+	if r.Status != "canceled" || a.current().current() != origin || !a.versionFiles.Open || a.versionFiles.Kind != "history" || len(presentationFacts(r, "page.rebuilt")) != 0 || len(presentationFacts(r, "version-files.activated")) != 0 {
+		t.Fatal("late navigation replaced new picker intent", r)
+	}
+}
+
+func TestVersionFilesFormalCachedSnapshotRestoresBeforeActivation(t *testing.T) {
+	for _, kind := range []string{"history", "blame"} {
+		t.Run(kind, func(t *testing.T) {
+			a, origin, wait := readingFixture(t)
+			s := a.current()
+			readRun(t, a, wait, "navigation.files.open", uiCommandArgs{})
+			readRun(t, a, wait, "navigation.files.load", uiCommandArgs{})
+			readRun(t, a, wait, "navigation.files.activate", uiCommandArgs{Path: "other.txt", Kind: kind})
+			opened := s.current()
+			opened.queryText = "unsubmitted snapshot input"
+			saved := pageSnapshot(opened)
+			readRun(t, a, wait, "page.close", uiCommandArgs{})
+			if s.current() != origin {
+				t.Fatal("fixture origin lost")
+			}
+			// Install an inactive saved placeholder directly, as startup does.
+			placeholder := newPage(s.repo, opened.title, opened.kind)
+			applyPageInputs(placeholder, saved)
+			placeholder.restore = &saved
+			s.pages.Append(placeholder)
+			readRun(t, a, wait, "navigation.files.open", uiCommandArgs{})
+			q := fileSelectionQueue(a)
+			r := a.ExecuteUICommand(a.pageExportRequest("navigation.files.activate", uiCommandArgs{Path: "other.txt"}))
+			if r.Status != "accepted" || s.current() != origin || !a.versionFiles.Open {
+				t.Fatal("placeholder counted as navigation success", r.Status)
+			}
+			if kind == "history" {
+				fileSelectionApply(t, q)
+				if s.current() != origin || !a.versionFiles.Open || len(placeholder.commits) != 0 {
+					t.Fatal("identity-only restore was mistaken for primary content")
+				}
+			}
+			r = waitExport(t, a, q, r)
+			if r.Status != "completed" || s.current() != placeholder || a.versionFiles.Open || s.pages.Len() != 2 || placeholder.restore != nil || placeholder.restoreIdentity != nil || placeholder.restoreDetail != nil || placeholder.queryText != "unsubmitted snapshot input" {
+				t.Fatal("cached snapshot not restored before activation", r.Status, s.current() == placeholder, s.pages.Len(), placeholder.restore != nil, placeholder.restoreIdentity != nil, placeholder.restoreDetail != nil, placeholder.queryText)
+			}
+			if kind == "history" && len(placeholder.commits) == 0 || kind == "blame" && len(placeholder.blame) == 0 {
+				t.Fatal("empty restored primary content")
+			}
+			if len(presentationFacts(r, "version-files.activated")) != 1 {
+				t.Fatal("missing same-root attached close", r)
+			}
+		})
+	}
+}
+
+func TestVersionFilesFormalTaskReleasesOwnedSlot(t *testing.T) {
+	a, _, wait := readingFixture(t)
+	readRun(t, a, wait, "navigation.files.open", uiCommandArgs{})
+	q := fileSelectionQueue(a)
+	r := a.ExecuteUICommand(a.pageCommandRequest("navigation.files.load", "{}"))
+	tracked := a.current().versionFilesJob.command
+	if tracked == nil || tracked.slot != &a.current().versionFilesJob || tracked.generation != a.current().versionFilesJob.seq {
+		t.Fatal("task omitted original slot ownership")
+	}
+	fileSelectionApply(t, q)
+	r, _ = a.UICommandResult(r.RequestID)
+	if r.Status != "completed" || tracked.slot != nil {
+		t.Fatal("terminal retained writable task slot", r)
+	}
+}

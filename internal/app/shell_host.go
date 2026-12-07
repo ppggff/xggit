@@ -1,0 +1,241 @@
+package app
+
+import (
+	"fmt"
+	"github.com/egoist/mygo/ui"
+	"strconv"
+	"time"
+	"xggit/internal/navigationui"
+	"xggit/internal/shellui"
+	"xggit/internal/shellview"
+)
+
+type shellStatusFrame struct {
+	scene, token string
+	model        shellview.Status
+	requests     map[string]UICommandRequest
+	progress     commandJobRef
+	wake         time.Duration
+}
+
+func (a *App) shellStatusToken() string {
+	return preferenceKey([]any{a.shellScene(), a.notices.active(time.Now()).ID, a.notices.revision})
+}
+func (a *App) projectShellStatus(c *ui.Context) shellStatusFrame {
+	f := shellStatusFrame{scene: a.shellScene(), token: a.shellStatusToken(), requests: map[string]UICommandRequest{}}
+	now := c.Now()
+	active := a.notices.active(now)
+	v := shellview.Status{Scene: f.scene, Token: f.token, CloseIcon: appIcons["close"]}
+	task, wake := a.shellProgress(now)
+	f.progress, f.wake = task.ref, wake
+	if task.ref.job != nil {
+		v.ProgressLabel = tr(c, task.label)
+		if request := a.taskCancelRequest(task.ref); request != nil {
+			key := a.activityJobIdentity(task.ref)
+			f.requests[key] = *request
+			v.Cancel = shellview.Control{Key: key, Label: tr(c, "取消"), Tooltip: tr(c, "取消") + " · " + v.ProgressLabel}
+		}
+	}
+	v.BellIcon = appIcons["bell"]
+	v.CopyIcon = appIcons["copy"]
+	v.DetailsClosedIcon, v.DetailsOpenIcon = appIcons["forward"], appIcons["down"]
+	v.DetailsText = tr(c, "原始详情")
+	unread, unreadError := a.notices.unread()
+	v.UnreadError = unreadError
+	v.HistoryLabel, v.EmptyLabel = tr(c, "历史记录"), tr(c, "暂无通知记录")
+	v.DetailsLabel, v.HideDetailsLabel = tr(c, "查看原始详情"), tr(c, "收起原始详情")
+	v.Title = tr(c, "通知记录")
+	v.Summary = tr(c, "通知记录")
+	if v.UnreadError {
+		v.Summary = tr(c, "通知：有未读错误")
+	}
+	v.Collapse = tr(c, "收起通知")
+	historyAction := func(key, mode, label string) shellview.Control {
+		f.requests[key] = UICommandRequest{Version: UICommandSchema, ID: "notification.history", Arguments: commandArguments(uiCommandArgs{Mode: mode, ProjectionToken: a.noticeHistoryToken()}), Source: "button"}
+		return shellview.Control{Key: key, Label: label}
+	}
+	if unread > 0 {
+		v.ReadHistory = historyAction("read-history", "read", "")
+	}
+	if unread < len(a.notices.history) {
+		v.ClearRead = historyAction("clear-read", "clear-read", tr(c, "清除已读"))
+	}
+	copyNotice := func(entry notificationRecord, key string) shellview.Control {
+		label := tr(c, "复制通知内容")
+		f.requests[key] = UICommandRequest{Version: UICommandSchema, ID: "clipboard.copy", Arguments: commandArguments(uiCommandArgs{Kind: "notification", Target: entry.ID}), Source: "button"}
+		return shellview.Control{Key: key, Label: label, Tooltip: label, Color: paletteIcon(c, "copy", a)}
+	}
+	for _, entry := range a.notices.history {
+		summary := ""
+		if entry.Message == "无效历史组件阅读位置" || entry.Message == "无效侧栏阅读位置" {
+			summary = tr(c, "阅读位置校验提示")
+		}
+		v.History = append(v.History, shellview.Notice{ID: entry.ID, Message: noticeMessage(entry, c.Locale()), Summary: summary, Date: entry.At.Local().Format("01-02 15:04"), Copy: copyNotice(entry, "copy:"+entry.ID)})
+	}
+	if active.ID != "" {
+		failure := active.Kind != "copied" && active.Kind != "exported"
+		v.Active = shellview.Notice{ID: active.ID, Message: noticeMessage(active, c.Locale()), Failure: failure}
+		if active.Kind != "copied" {
+			v.Active.Copy = copyNotice(active, "copy-active")
+		}
+		if !failure {
+			v.Seconds = float32(active.At.Add(noticeDuration).Sub(now).Seconds())
+		}
+		label, panel := tr(c, "关闭通知"), "notification"
+		if active.Kind == "exported" {
+			label, panel = tr(c, "关闭导出提示"), "export-notice"
+		}
+		v.Close = shellview.Control{Key: "close-notice", Label: label, Tooltip: label, Color: paletteIcon(c, "close", a)}
+		f.requests[v.Close.Key] = UICommandRequest{Version: UICommandSchema, ID: "panel.close", Arguments: commandArguments(uiCommandArgs{Panel: panel, ProjectionToken: active.ID}), Source: "button"}
+	}
+	f.model = v
+	return f
+}
+func (a *App) consumeShellStatus(f shellStatusFrame, report shellui.Report) error {
+	if a.closing || f.scene != a.shellScene() || f.token != a.shellStatusToken() || report.Scene != f.scene || report.Token != f.token {
+		return fmt.Errorf("原状态提示已变化")
+	}
+	for _, action := range report.Actions {
+		if action.Scene != f.scene || action.Token != f.token || action.Source != "button" || f.token != a.shellStatusToken() {
+			return fmt.Errorf("原状态提示意图已失效")
+		}
+		request, ok := f.requests[action.Key]
+		if !ok {
+			return fmt.Errorf("状态提示缺少正式命令")
+		}
+		if action.Key == f.model.Cancel.Key && !a.shellProgressCurrent(f.progress, action.Key) {
+			continue
+		}
+		request.Source = action.Source
+		if result := a.ExecuteUICommand(request); result.Error != nil {
+			return fmt.Errorf("%s", result.Error.Message)
+		}
+	}
+	return nil
+}
+
+type shellLayoutFrame struct {
+	owner        *session
+	scene, token string
+	model        shellview.Layout
+	requests     map[string]UICommandRequest
+}
+
+func (a *App) shellLayoutToken() string {
+	owner := ""
+	if s := a.current(); s != nil {
+		owner = fmt.Sprintf("%p:%d:%t:%s", s, s.commandEpoch, s.unavailable != nil, s.unavailableError)
+	}
+	return preferenceKey([]any{a.shellScene(), owner, a.prefs.Sidebar, a.prefs.SidebarHidden, a.openJob.seq, a.openJob.busy})
+}
+func (a *App) projectShellLayout(c *ui.Context) shellLayoutFrame {
+	f := shellLayoutFrame{owner: a.current(), scene: a.shellScene(), token: a.shellLayoutToken(), requests: map[string]UICommandRequest{}}
+	v := shellview.Layout{Scene: f.scene, Token: f.token, HasRepository: f.owner != nil, Sidebar: a.prefs.Sidebar, SidebarHidden: a.prefs.SidebarHidden}
+	if s := f.owner; s != nil && s.unavailable != nil {
+		v.Unavailable = true
+		v.UnavailableTitle = tr(c, "仓库暂不可用")
+		v.Path = s.repo.Path
+		v.Error = s.unavailableError
+		v.Retry = shellview.Control{Key: "retry", Label: tr(c, "重试"), Disabled: a.openJob.busy}
+		if !v.Retry.Disabled {
+			f.requests["retry"] = UICommandRequest{Version: UICommandSchema, ID: "repo.open", Arguments: commandArguments(uiCommandArgs{Path: s.repo.Location()}), Source: "button"}
+		}
+	}
+	f.model = v
+	return f
+}
+func (a *App) consumeShellLayout(f shellLayoutFrame, report shellui.Report) error {
+	if a.closing || f.owner != a.current() || f.token != a.shellLayoutToken() || f.scene != a.shellScene() || report.Scene != f.scene || report.Token != f.token {
+		return fmt.Errorf("原应用布局已变化")
+	}
+	for _, action := range report.Actions {
+		if action.Scene != f.scene || action.Token != f.token || action.Source != "button" || f.token != a.shellLayoutToken() {
+			return fmt.Errorf("原应用布局意图已失效")
+		}
+		var request UICommandRequest
+		if action.Key == "resize" {
+			if !validHistoryCoordinate(float64(action.Size)) || action.Size < 100 || action.Size > 10000 || f.owner == nil || f.model.Unavailable || f.model.SidebarHidden {
+				return fmt.Errorf("无效侧栏布局候选")
+			}
+			request = UICommandRequest{Version: UICommandSchema, ID: "layout.resize", Arguments: commandArguments(uiCommandArgs{Panel: "sidebar", Value: strconv.FormatFloat(float64(action.Size), 'f', -1, 32)}), Source: "button"}
+		} else {
+			var ok bool
+			request, ok = f.requests[action.Key]
+			if !ok {
+				return fmt.Errorf("应用布局缺少正式命令")
+			}
+		}
+		if result := a.ExecuteUICommand(request); result.Error != nil {
+			return fmt.Errorf("%s", result.Error.Message)
+		}
+	}
+	return nil
+}
+func (a *App) unavailableView(c *ui.Context, s *session) {
+	if s != a.current() {
+		return
+	}
+	if a.shellUI == nil {
+		a.shellUI = shellui.New()
+	}
+	f := a.projectShellLayout(c)
+	_, report := a.shellUI.RenderLayout(c, f.model)
+	if len(report.Actions) > 0 {
+		if err := a.consumeShellLayout(f, report); err != nil {
+			a.error = err.Error()
+		}
+	}
+}
+func (a *App) shellView(c *ui.Context) {
+	if a.shellUI == nil {
+		a.shellUI = shellui.New()
+	}
+	slots := shellui.Begin(c)
+	layout := a.projectShellLayout(c)
+	slots.Content.Children(func() {
+		body, report := a.shellUI.RenderLayout(c, layout.model)
+		var sidebar navigationFrame
+		var sidebarReport navigationui.Report
+		body.Sidebar.Children(func() {
+			sidebar, sidebarReport = a.renderSidebar(c, layout.owner)
+			reading := navigationui.Report{Inputs: sidebarReport.Inputs, Scene: sidebarReport.Scene, Reading: sidebarReport.Reading, FocusConsumed: sidebarReport.FocusConsumed, Focused: sidebarReport.Focused, FocusWithin: sidebarReport.FocusWithin}
+			if err := a.consumeSidebarReport(sidebar, reading); err != nil {
+				a.error = err.Error()
+			}
+		})
+		body.Workspace.Children(func() {
+			if layout.owner == nil {
+				a.welcome(c)
+			} else {
+				a.workspace(c, layout.owner)
+			}
+		})
+		// Install semantic sidebar actions only after the old page's whole
+		// workspace has been drawn. The original frame guard remains mandatory.
+		if len(sidebarReport.Actions) > 0 {
+			if err := a.consumeSidebarReport(sidebar, sidebarReport); err != nil {
+				a.error = err.Error()
+			}
+		}
+		if len(report.Actions) > 0 {
+			if err := a.consumeShellLayout(layout, report); err != nil {
+				a.error = err.Error()
+			}
+		}
+	})
+	// Assemble the header after the split so both use this frame's UI-only preview.
+	slots.Header.Children(func() { a.titleBarView(c, slots.Width) })
+	a.observeShellNotices(c.Now())
+	status := a.projectShellStatus(c)
+	if status.wake > 0 {
+		c.After(status.wake)
+	}
+	slots.Status.Children(func() {
+		report := shellui.RenderStatus(c, status.model)
+		if len(report.Actions) > 0 {
+			if err := a.consumeShellStatus(status, report); err != nil && status.token == a.shellStatusToken() {
+				a.error = err.Error()
+			}
+		}
+	})
+}

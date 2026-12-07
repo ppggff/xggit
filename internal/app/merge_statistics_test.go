@@ -1,0 +1,117 @@
+package app
+
+import (
+	"fmt"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"testing"
+)
+
+func TestMergeStatsPublicationKeepsFileSelectionAndRejectsSupersededTarget(t *testing.T) {
+	a, _, wait := readingFixture(t)
+	dir := t.TempDir()
+	git := func(args ...string) string {
+		t.Helper()
+		c := exec.Command("git", append([]string{"-C", dir, "-c", "user.name=QA", "-c", "user.email=qa@example.invalid", "-c", "commit.gpgsign=false", "-c", "core.hooksPath=/dev/null"}, args...)...)
+		out, err := c.CombinedOutput()
+		if err != nil {
+			t.Fatalf("git %v %s %v", args, out, err)
+		}
+		return string(out)
+	}
+	git("init", "-qb", "main")
+	if err := os.WriteFile(filepath.Join(dir, "zzz-deleted"), []byte("a deleted file with unrelated content\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	git("add", ".")
+	git("commit", "-qm", "base")
+	git("switch", "-qc", "other")
+	git("rm", "-q", "--", "zzz-deleted")
+	const added = 1024
+	for i := 0; i < added; i++ {
+		if err := os.WriteFile(filepath.Join(dir, fmt.Sprintf("file%04d", i)), []byte("first\nsecond\n"), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	git("add", ".")
+	git("commit", "-qm", "files")
+	git("switch", "-q", "main")
+	git("commit", "--allow-empty", "-qm", "mainline")
+	git("merge", "-q", "--no-ff", "-m", "merge", "other")
+	readRun(t, a, wait, "repo.open", uiCommandArgs{Path: dir})
+	s := a.current()
+	p := s.current()
+	t.Cleanup(s.stop)
+	merge := s.repo.Head
+	ordinary := p.commits[0].Parents[0]
+	selectID := func(id string) UICommandResult {
+		return a.ExecuteUICommand(a.pageExportRequest("history.select", uiCommandArgs{Page: p.id, Mode: "replace", Commits: []string{id}, Cursor: id}))
+	}
+	wait(selectID(ordinary))
+	queue := fileSelectionQueue(a)
+	r := selectID(merge)
+	fileSelectionApply(t, queue)
+	if !p.statsJob.busy || p.selectionPending || !a.filesViewState(p).PartialList || len(p.files) != 1 || p.currentPath != "file0000" || !p.hasDiff() {
+		t.Fatal("first file was not independently readable", p.currentPath, len(p.files))
+	}
+	body := p.body
+	version := p.bodyDocumentVersion
+	fileSelectionApply(t, queue)
+	if p.body != body || p.bodyDocumentVersion != version || p.fileListPartial {
+		t.Fatal("full list replaced the displayed document or stayed partial")
+	}
+	if !p.statsJob.busy || p.detailJob.busy || p.selectionPending || len(p.files) != added+1 || !a.filesViewState(p).StatisticsLoading {
+		t.Fatal("file list was not usable ahead of statistics", p.statsJob.result)
+	}
+	other := p.files[len(p.files)/2].Path
+	file := a.ExecuteUICommand(a.pageExportRequest("file.select", uiCommandArgs{Page: p.id, Path: other}))
+	if file.Status != "accepted" {
+		t.Fatal("early file selection rejected", file.Error)
+	}
+	for p.statsJob.busy || p.fileJob.busy {
+		fileSelectionApply(t, queue)
+	}
+	done, _ := a.UICommandResult(r.RequestID)
+	chosen, _ := a.UICommandResult(file.RequestID)
+	if done.Status != "completed" || chosen.Status != "completed" || p.currentPath != other || p.sourcePath != other || p.sourceRev != merge || !p.hasDiff() || p.files[250].Stats == nil || a.filesViewState(p).StatisticsLoading {
+		t.Fatal("late stats disturbed selected file", done.Error, chosen.Error, p.currentPath)
+	}
+	// Invalidate the comparison, cancel after the first readable file, and drain the late list.
+	git("config", "diff.algorithm", "patience")
+	selectID(ordinary)
+	for p.detailJob.busy {
+		fileSelectionApply(t, queue)
+	}
+	old := selectID(merge)
+	fileSelectionApply(t, queue)
+	if !p.statsJob.busy {
+		t.Fatal("expected fresh counts")
+	}
+	canceled := a.ExecuteUICommand(a.pageExportRequest("page.cancel", uiCommandArgs{Page: p.id}))
+	if canceled.Error != nil {
+		t.Fatal(canceled.Error)
+	}
+	fileSelectionApply(t, queue)
+	st, _ := a.UICommandResult(old.RequestID)
+	if st.Status != "canceled" || !a.filesViewState(p).PartialList || a.filesViewState(p).StatisticsLoading || len(p.files) != 1 || p.currentPath != "file0000" {
+		t.Fatal("canceled list was installed or reported complete", st.Status)
+	}
+	selectID(ordinary)
+	fileSelectionApply(t, queue)
+	old = selectID(merge)
+	fileSelectionApply(t, queue)
+	fileSelectionApply(t, queue)
+	if !p.statsJob.busy || p.fileListPartial {
+		t.Fatal("expected pending totals on the complete list")
+	}
+	newer := selectID(ordinary)
+	// Both the superseded statistics job and the new detail job deliver once.
+	fileSelectionApply(t, queue)
+	fileSelectionApply(t, queue)
+	st, _ = a.UICommandResult(old.RequestID)
+	latest, _ := a.UICommandResult(newer.RequestID)
+	if st.Status != "canceled" || latest.Status != "completed" || p.commit.OID != ordinary || len(p.files) != 0 {
+		t.Fatal(st.Status, latest.Status, p.commit.OID)
+	}
+}

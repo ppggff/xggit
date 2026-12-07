@@ -1,0 +1,97 @@
+package app
+
+import (
+	"encoding/json"
+	"fmt"
+	"testing"
+
+	"github.com/egoist/mygo/ui"
+	"xggit/internal/collaboration"
+)
+
+func TestCollaborationNumbersUseSamePublishedObjectsInTodoAndDiff(t *testing.T) {
+	a, p, wait := collaborationFixture(t)
+	s := a.current()
+	repository := a.repositoryCommandKey(s)
+	readRun(t, a, wait, "file.select", uiCommandArgs{Path: "other.txt"})
+	anchor, err := collaborationLineAnchor(p, "new", 1, 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	panel := anchorEditor(anchor)
+	collabRun(t, a, p, "collaboration.view", collaboration.Request{Kind: "expand", Target: panel, Status: "true"})
+	collabRun(t, a, p, "collaboration.view", collaboration.Request{Kind: "edit", Target: panel})
+	store := a.collaboration.store
+	space := a.collaborationSpace(s)
+	draft, command, err := collaborationDraft(store.Snapshot(), space, p.id, panel)
+	if err != nil {
+		t.Fatal(err)
+	}
+	draft.Body = "Problem on this Git line"
+	collabRun(t, a, p, "collaboration.draft", draft)
+	collabRun(t, a, p, command, draft)
+	state := store.NumberedSnapshot()
+	var thread collaboration.Thread
+	for _, item := range state.Threads {
+		thread = item
+	}
+	root := state.Comments[thread.Root]
+	collabRun(t, a, p, "comment.reply", collaboration.Request{Target: thread.ID, Parent: root.ID, Body: "Reply to the original line", ExpectedRevision: thread.Revision})
+	publicThread := fmt.Sprintf("#%d", thread.PublicNumber)
+	publicRoot := fmt.Sprintf("#%d", root.PublicNumber)
+	args, err := json.Marshal(collaboration.Request{Repository: repository, Target: thread.ID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	query, queryErr := a.queryCollaborationCommand("thread.get", args)
+	if queryErr != nil {
+		t.Fatal(queryErr)
+	}
+	var reply collaboration.Comment
+	for _, c := range query.(map[string]any)["comments"].([]collaboration.Comment) {
+		if c.Parent == root.ID {
+			reply = c
+		}
+	}
+	if root.PublicNumber == 0 || reply.PublicNumber == 0 || root.PublicNumber == reply.PublicNumber || thread.PublicNumber == 0 || thread.PublicNumber == root.PublicNumber || thread.PublicNumber == reply.PublicNumber {
+		t.Fatal("thread, root and reply must have different numbers", thread.PublicNumber, root.PublicNumber, reply.PublicNumber)
+	}
+
+	tt := ui.NewTester(a.view, 860, 720)
+	tt.Frame()
+	checkCopy := func(label, want string) {
+		t.Helper()
+		if err := tt.Click(label); err != nil {
+			t.Fatal(err)
+		}
+		tt.Frame()
+		if tt.Clipboard() != want {
+			t.Fatal("unexpected clipboard", label, tt.Clipboard(), want)
+		}
+	}
+	checkCopy("复制话题编号 "+publicThread, publicThread)
+	checkCopy("复制评论编号 "+publicRoot, publicRoot)
+	publicReply := fmt.Sprintf("#%d", reply.PublicNumber)
+	checkCopy("复制评论编号 "+publicReply, publicReply)
+
+	readRun(t, a, wait, "todo.open", uiCommandArgs{})
+	p = s.current()
+	collabRun(t, a, p, "collaboration.view", collaboration.Request{Kind: "filter", Title: publicThread})
+	m := a.collaborationModel(s, p, false, nil)
+	if len(m.Entries) != 1 || m.Entries[0].PublicNumber != thread.PublicNumber {
+		t.Fatal("exact search returned the wrong row", m.Entries)
+	}
+	collabRun(t, a, p, "collaboration.view", collaboration.Request{Kind: "select", Target: "thread:" + thread.ID})
+	collabRun(t, a, p, "collaboration.view", collaboration.Request{Kind: "edit", Target: "reply-to:" + root.ID})
+	draft, _, err = collaborationDraft(store.Snapshot(), space, p.id, "reply-to:"+root.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	draft.Body = "unsubmitted reply"
+	collabRun(t, a, p, "collaboration.draft", draft)
+	tt.Frame()
+	checkCopy("复制话题编号 "+publicThread, publicThread)
+	if got := store.Snapshot().Drafts[draft.DraftID].Body; got != draft.Body || p.collaboration.Editing != "reply-to:"+root.ID {
+		t.Fatal("copy lost the draft or detached the composer", got, p.collaboration.Editing)
+	}
+}

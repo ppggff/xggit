@@ -1,0 +1,292 @@
+package app
+
+import (
+	"context"
+	"encoding/json"
+	"reflect"
+	"strings"
+	"testing"
+	"time"
+
+	"xggit/internal/gitread"
+)
+
+func recentHistoryFixture(t *testing.T, a *App, kind string) navVisit {
+	t.Helper()
+	s := a.current()
+	q := gitread.Query{Tips: []string{s.repo.Head}, Kind: "提交信息", Text: "Second", Order: "topo"}
+	switch kind {
+	case "author":
+		q.Kind, q.Text = "作者", "Reading Fixture"
+	case "committer":
+		q.Kind, q.Text = "提交者", "reading@example.test"
+	case "pickaxe":
+		q.Kind, q.Text, q.Path = "代码变更", "new", "other.txt"
+	case "regexp":
+		q.Text, q.Regexp = "^Sec.*", true
+	case "empty":
+		q.Text = "no-such-history-message"
+	case "exact":
+		q.Kind, q.Text = "提交", ""
+		q.Exact = []string{s.current().commit.Parents[0]}
+	case "follow":
+		q.Kind, q.Text, q.Path, q.Follow = "提交", "", "other.txt", true
+	case "legacy-path-date":
+		q.Kind, q.Text, q.Path, q.Since, q.Until = "提交", "", "other.txt", "2000-01-01", "2099-01-01"
+	case "filters":
+		q.Kind, q.Text = "提交", ""
+		q.Filters = []gitread.HistoryFilter{{Path: "README.md", Until: "2099-01-01"}, {Path: "other.txt", Since: "2000-01-01"}}
+	case "revision": // Common applied query used by shared interleaving/recovery tests.
+	default:
+		t.Fatal("unknown fixture", kind)
+	}
+	p := newPage(s.repo, "提交信息 · stored query", "revision")
+	init, err := readRecentHistoryPage(context.Background(), s.repo, canonicalPageQuery(q), a.recentHistoryPolicy())
+	if err != nil {
+		t.Fatal(err)
+	}
+	init(p)
+	p.title = "提交信息 · stored query"
+	p.queryText = "unsubmitted closed draft"
+	p.filterDraft = gitread.HistoryFilter{Path: "../unsubmitted"}
+	// A located/paged window is not part of the target.
+	p.query.Skip, p.query.Limit = 37, 1
+	s.pages.Append(p)
+	v := rememberRecentPage(t, a, p)
+	closePageForTest(t, a, s)
+	return v
+}
+
+func TestRecentHistoryRebuildRealGit(t *testing.T) {
+	for _, format := range []string{"sha1", "sha256"} {
+		for _, kind := range []string{"revision", "author", "committer", "pickaxe", "regexp", "empty", "exact", "follow", "legacy-path-date", "filters"} {
+			t.Run(format+"/"+kind, func(t *testing.T) {
+				a, origin, wait := readingFixture(t, format)
+				v := recentHistoryFixture(t, a, kind)
+				before := viewerFingerprint(t, origin.repo.Path)
+				data, _ := json.Marshal(a.prefs.NavigatorRecent)
+				a.prefs.NavigatorRecent = nil
+				if err := json.Unmarshal(data, &a.prefs.NavigatorRecent); err != nil {
+					t.Fatal(err)
+				}
+				state := a.UIState().Repositories[0].RecentPages[0]
+				if state.Disabled != "" || state.PageID != "" || state.PageTarget.Query.Skip != 0 || state.PageTarget.Query.Limit != 0 {
+					t.Fatal(state)
+				}
+				a.selectPanelCommand("navigation.recent.open")
+				if !slicesContain(a.commandSuggestions("navigation.recent.open", "target"), state.ID) {
+					t.Fatal("missing command target")
+				}
+				result := a.ExecuteUICommand(a.pageCommandRequest("navigation.recent.open", string(commandArguments(uiCommandArgs{Target: state.ID}))))
+				if result.Status != "accepted" || a.current().current() != origin || a.current().pages.Len() != 1 {
+					t.Fatal("published before read", result)
+				}
+				if got := wait(result); got.Status != "completed" {
+					t.Fatal(got)
+				}
+				p := a.current().current()
+				if navPageLocator(p) != v.Target || !reflect.DeepEqual(canonicalPageQuery(p.query), *v.PageTarget.Query) || p.queryText != v.PageTarget.Query.Text || p.filterDraft != (gitread.HistoryFilter{}) || p.historyStart != 0 || p.title != v.Label {
+					t.Fatal("wrong applied query", p.query, p.queryText)
+				}
+				want := 1
+				switch kind {
+				case "author", "committer", "follow", "legacy-path-date", "filters":
+					want = 2
+				case "empty":
+					want = 0
+				}
+				if len(p.commits) != want || p.historyIndex == nil || len(p.graph.Rows) != want {
+					t.Fatal("wrong results", kind, len(p.commits), want)
+				}
+				if want > 0 && (p.commit.OID != p.commits[0].OID || p.selected.Len() != 1 || p.row != 0 || p.appliedFilter == nil) {
+					t.Fatal("initial selection missing")
+				}
+				if kind == "exact" && p.commit.OID != origin.commit.Parents[0] {
+					t.Fatal("exact selection expanded")
+				}
+				if kind == "empty" && (p.row != -1 || p.commit.OID != "" || p.selected.Len() != 0) {
+					t.Fatal("empty query inherited selection")
+				}
+				p.queryText, p.fileFilter = "live draft", "live filter"
+				again := readRun(t, a, wait, "navigation.recent.open", uiCommandArgs{Target: state.ID})
+				if len(again.Tasks) != 0 || a.current().current() != p || a.current().pages.Len() != 2 || p.queryText != "live draft" || p.fileFilter != "live filter" {
+					t.Fatal("reuse reset reading")
+				}
+				if !reflect.DeepEqual(before, viewerFingerprint(t, origin.repo.Path)) {
+					t.Fatal("rebuild changed repository")
+				}
+			})
+		}
+	}
+}
+
+func TestRecentHistoryUsesCurrentLoadPolicyAndFrozenTips(t *testing.T) {
+	for _, mode := range []string{"paged", "all", "auto"} {
+		t.Run(mode, func(t *testing.T) {
+			a, origin, wait := readingFixture(t)
+			v := recentHistoryFixture(t, a, "author")
+			recentTagGit(t, a, "update-ref", "refs/heads/"+origin.repo.Branch, origin.commit.Parents[0])
+			before := viewerFingerprint(t, origin.repo.Path)
+			a.prefs.HistoryBatch, a.prefs.AutoHistoryLimit = 1, 0
+			if mode == "all" {
+				a.prefs.HistoryBatch = 0
+			}
+			if mode == "auto" {
+				a.prefs.AutoHistoryLimit = 100000
+			}
+			readRun(t, a, wait, "navigation.recent.open", uiCommandArgs{Target: recentPageID(v)})
+			p := a.current().current()
+			want := 2
+			if mode == "paged" {
+				want = 1
+			}
+			if len(p.commits) != want || p.more != (mode == "paged") || p.commits[0].OID != origin.commit.OID || navPageLocator(p) != v.Target {
+				t.Fatal("policy or branch movement changed target", p.query, p.commits)
+			}
+			if !reflect.DeepEqual(before, viewerFingerprint(t, origin.repo.Path)) {
+				t.Fatal("rebuild changed ref")
+			}
+		})
+	}
+}
+
+func TestRecentHistoryInvalidTargetsAndReadFailuresKeepOrigin(t *testing.T) {
+	for _, mode := range []string{"no-query", "no-roots", "symbolic-tip", "bad-exact", "path-escape", "filter-escape", "bad-kind", "bad-order", "pagination", "extra-field", "summary", "missing-tip", "missing-exact-empty", "bad-regexp"} {
+		t.Run(mode, func(t *testing.T) {
+			a, origin, wait := readingFixture(t)
+			v := recentHistoryFixture(t, a, "revision")
+			if mode == "summary" {
+				v.PageTarget = nil
+			} else {
+				v = rewriteRecentTarget(v, func(x *navPageTarget) {
+					q := x.Query
+					switch mode {
+					case "no-query":
+						x.Query = nil
+					case "no-roots":
+						q.Tips = nil
+					case "symbolic-tip":
+						q.Tips = []string{"HEAD"}
+					case "bad-exact":
+						q.Exact = []string{"WORKTREE"}
+					case "path-escape":
+						q.Path = "../escape"
+					case "filter-escape":
+						q.Filters = []gitread.HistoryFilter{{Path: "/absolute"}}
+					case "bad-kind":
+						q.Kind = "unknown"
+					case "bad-order":
+						q.Order = "unknown"
+					case "pagination":
+						q.Skip = 3
+					case "extra-field":
+						x.Name = "unrelated"
+					case "missing-tip":
+						q.Tips = []string{strings.Repeat("e", len(origin.repo.Head))}
+					case "missing-exact-empty":
+						q.Exact = []string{strings.Repeat("e", len(origin.repo.Head))}
+						q.Text = "no-match"
+					case "bad-regexp":
+						q.Regexp = true
+						q.Text = "["
+					}
+				})
+			}
+			a.prefs.NavigatorRecent = []navVisit{v}
+			r := wait(a.ExecuteUICommand(a.pageCommandRequest("navigation.recent.open", string(commandArguments(uiCommandArgs{Target: recentPageID(v)})))))
+			want := "rejected"
+			if mode == "missing-tip" || mode == "missing-exact-empty" || mode == "bad-regexp" {
+				want = "failed"
+			}
+			if r.Status != want || a.current().current() != origin || a.current().pages.Len() != 1 {
+				t.Fatal("invalid target published", mode, r)
+			}
+		})
+	}
+}
+
+func TestRecentHistoryOrdinaryEntriesRecordOnlySuccess(t *testing.T) {
+	for _, entry := range []string{"selection", "identity", "outside-filter"} {
+		t.Run(entry, func(t *testing.T) {
+			a, origin, _ := readingFixture(t)
+			s := a.current()
+			queue := make(chan func(), 100)
+			a.uiPost = func(fn func()) { queue <- fn }
+			switch entry {
+			case "selection":
+				result := a.ExecuteUICommand(a.pageExportRequest("results.open", uiCommandArgs{Page: origin.id}))
+				if result.Status != "accepted" {
+					t.Fatal("formal result tab failed", result.Status, result.Error)
+				}
+			case "identity":
+				a.invokePageCommand("identity.search", "menu", s, origin, uiCommandArgs{Kind: "author", Query: uiText(identityQuery(origin.commit.Author, origin.commit.Email)), Name: origin.commit.Author, Mode: "new"})
+			case "outside-filter":
+				a.invokeCommand("history.locate", "button", uiCommandArgs{Repository: s.repo.Identity(), Page: s.pages.At(0).id, Worktree: s.repo.Path, Target: origin.commit.Parents[0]})
+			}
+			for _, v := range a.prefs.NavigatorRecent {
+				if v.PageKind == "revision" {
+					t.Fatal("recorded before successful history")
+				}
+			}
+			deadline := time.After(10 * time.Second)
+			for s.current() == origin || s.current().historyJob.busy || s.locateJob.busy {
+				select {
+				case fn := <-queue:
+					fn()
+				case <-deadline:
+					t.Fatal("ordinary entry timed out")
+				}
+			}
+			p := s.current()
+			if p.kind != "revision" || len(a.prefs.NavigatorRecent) == 0 || a.prefs.NavigatorRecent[0].PageKind != "revision" || a.prefs.NavigatorRecent[0].Target != navPageLocator(p) {
+				t.Fatal("ordinary entry not recorded")
+			}
+			saved, _ := json.Marshal(a.prefs.NavigatorRecent)
+			for p.detailJob.busy || p.fileJob.busy || p.treeJob.busy {
+				select {
+				case fn := <-queue:
+					fn()
+				case <-deadline:
+					t.Fatal("initial detail timed out")
+				}
+			}
+			reading := capturePage(p)
+			p.restore = &reading
+			a.readRestoredPage(s, p) // Explicit snapshot reload is not another visit.
+			for p.historyJob.busy || p.detailJob.busy || p.fileJob.busy || p.treeJob.busy {
+				select {
+				case fn := <-queue:
+					fn()
+				case <-deadline:
+					t.Fatal("reload timed out")
+				}
+			}
+			after, _ := json.Marshal(a.prefs.NavigatorRecent)
+			if !reflect.DeepEqual(saved, after) {
+				t.Fatal("automatic reload reordered MRU")
+			}
+		})
+	}
+}
+
+func TestRecentHistoryFailedAndDraftQueriesDoNotReplaceAppliedTarget(t *testing.T) {
+	a, _, wait := readingFixture(t)
+	v := recentHistoryFixture(t, a, "revision")
+	readRun(t, a, wait, "navigation.recent.open", uiCommandArgs{Target: recentPageID(v)})
+	p := a.current().current()
+	failed := wait(a.ExecuteUICommand(a.pageCommandRequest("history.search", `{"query":"[","kind":"message","regexp":true}`)))
+	if failed.Status != "failed" || navPageLocator(p) != v.Target || a.prefs.NavigatorRecent[0].Target != v.Target {
+		t.Fatal("failed predicate replaced applied target", failed)
+	}
+	p.queryText = "C draft not submitted"
+	closePageForTest(t, a, a.current())
+	readRun(t, a, wait, "navigation.recent.open", uiCommandArgs{Target: recentPageID(v)})
+	q := a.current().current()
+	if q.queryText != "Second" || q.query.Regexp || len(q.commits) != 1 || q.failedQuery != nil {
+		t.Fatal("replayed failed query or draft", q.query, q.queryText)
+	}
+	readRun(t, a, wait, "history.search", uiCommandArgs{Query: uiText("Reading Fixture"), Kind: "author"})
+	if a.prefs.NavigatorRecent[0].Target != navPageLocator(q) || a.prefs.NavigatorRecent[0].Target == v.Target || a.prefs.NavigatorRecent[0].PageTarget.Query.Kind != "作者" {
+		t.Fatal("successful new predicate not remembered")
+	}
+}

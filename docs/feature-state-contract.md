@@ -1,0 +1,120 @@
+# 功能状态与命令约定
+
+每个交互都要说明状态属于应用、仓库、页面还是当前文件，记录默认值、保存位置，以及切换文件、切换页面和重启时如何恢复。用户动作进入稳定命令，控件和 CLI 共用同一执行过程。恢复时直接安装保存的数据。
+
+| 状态 | 保存与恢复 |
+| --- | --- |
+| 应用设置 | 保存界面偏好、连接配置和用户授权；重新启动后按保存值生效。 |
+| 工作区与页面 | 各页独立保存查询、选中项和阅读位置。还原到对应仓库、页面和文件，异步读取在结果返回时核对归属。 |
+| 行内讨论 | 讨论及锚点属于仓库，草稿按页面与来源保留。重开后恢复阅读和编辑状态。 |
+| 终端现场标记 | 属于当前作者、页面和正文版本，重启或现场变化后失效。 |
+
+每项改动需要记录对应的稳定命令、可查询字段以及失败时的结果。验证应覆盖命令入口、切换和重启。新增事件 API 或 UI 包时，也要扩展命令边界检查。[命令注册与状态清单](command-contracts.md)
+
+窄窗标题栏按当前宽度分配仓库菜单和操作按钮的空间。切换仓库沿用 `repo.activate`，当前仓库可从 `ui.state.activeRepository` 查询。重新启动时从工作区恢复已选仓库。
+
+快速跳转属于当前工作区，默认关闭。新打开时绑定当前仓库与页面，采用空查询和「全部」。候选缓存只属于这次打开，查询普通文本或改选「提交」时同步纳入已载入的提交，关闭后释放。重启按工作区恢复面板、查询、分类与请求选择，再按恢复后的来源重建候选。切换仓库或页面后沿用原目标和投影校验，不新增设置。快捷键和按钮共用 `navigation.open`，编辑与选择沿用 `navigation.input` 和 `navigation.select`。`ui.state.navigator` 的 `token`、`selected`、`count`、`total` 和 `candidates` 继续描述当前查询。
+
+类型弹层的打开、筛选和光标属于当前面板控件，关闭、切换或重启后按关闭状态安装。点击输入框内的 `/` 或在输入起点按 `/` 打开弹层。确认类型或点击框内类型标记恢复「全部」，都经 `navigation.input` 更新 `ui.state.navigator.category` 并保留查询草稿。类型标记随已保存的分类派生，默认「全部」时省略。过期视图和动作直接丢弃，业务失败使用原命令错误。哈希查询在「全部」或「提交」分类可派生版本文件候选，继续保留原首选定位项。候选的 `activation` 使用 `navigation.files.open`，传入可选 `revision` 及原 `repository`、`worktree`，打开后在 `ui.state.versionFiles.revisionDraft` 可查询。版本改变会使旧文件清单和读取代次失效。版本草稿随选择器恢复，文件清单由 `navigation.files.load` 显式读取。
+
+远程更新事务属于当前安装和状态目录，切换仓库、页面或文件沿用同一记录。默认没有待安装事务。事务阶段保存在更新日志中，当前进程的 MyGo 换包助手仅在内存中记录。`updates.check`、`updates.install` 和 `app.restart` 是面板和活动入口共用的命令。`ui.state.updates` 提供 `phase`、`swapOnExit`、`recoveryAvailable`、`healthChecking` 和 `healthError`。重启后恢复工作区，仅新版可在实际校验后确认原事务。重启结果的 `updateRelaunchRequested` 表示已请求框架重开，后续取消命令跟踪也会保留这项事实。
+
+本地开发升级属于安装和状态目录。维护命令 `python3 scripts/upgrade-local-macos.py` 在旧应用正常退出后执行。事务中的 `FromBuild` 和 `Build` 记录旧包和候选的构建号，旧日志缺省时沿用版本校验。工作区、页面及文件随会话恢复。新版首次启动校验自身和目标包后，通过 `ui.state.updates.phase` 报告健康，`fromBuild` 和 `build` 可区分同一版本的两次构建。升级命令本身不写入会话。
+
+版本文件面板的版本草稿、查询、跳转方式、选中路径和阅读位置属于当前工作区的选择器，默认关闭，方式为文件历史。候选表只在显式执行 `navigation.files.load` 后生成。切换仓库或工作区按原来源校验并收起面板，同一上下文重开可复用已加载的版本。重启直接恢复草稿和选中锚点，重新加载后以当前查询核对锚点，零匹配时清除选中路径。控件和命令共用 `navigation.files.filter`、`navigation.files.select` 和 `navigation.files.activate`。`ui.state.versionFiles` 的 `loaded`、`pathCount`、`matchedCount`、`candidates` 和 `selectedPath` 分别表示是否已加载、版本文件总数、完整命中数、可见候选和当前选中项。截断提示和空态从这些值派生，不新增设置。
+
+Mermaid 块的图形或源码模式属于当前文件的 Markdown 阅读状态，默认显示图形。`markdown.diagram` 负责切换，`ui.state.repositories[].pages[].markdown.diagrams[]` 提供块的 `index`、`key` 和 `mode`。切页或重启时直接安装保存的模式，源码模式直接呈现代码。位图只在图形模式请求，渲染失败显示源码和错误提示，位图与后台任务不写入工作区。
+
+## 主窗口任务进度
+
+进度浮层属于当前应用运行，默认隐藏。打开仓库、导出、页内读取及仓库定位等任务持续满 250 毫秒后，可显示在主窗口右下角的通知图标左侧，完成即收起。切换页或仓库时按当前页和仓库重新选择，应用级任务仍可显示。浮层和显示计时均不保存，重启时从新任务开始。大合并文件清单、行数和专用面板的进度继续在各自位置提供。
+
+`ui.state.activity.progress` 返回当前可显示任务的名称、身份、代次及取消请求。界面发布其中的 `task.cancel`，诊断导出沿用 `diagnostics.cancel`。按钮只针对原任务代次，过期事件静默失效。自动读取引用和子模块状态仍在活动面板中观察。`ui.state.activity.jobs` 继续即时列出活动面板中的任务。浮层展示变化属于派生的运行时状态，不单独增加状态版本。
+
+## 命令目标、正文与预览
+
+| 交互 | 归属、恢复与查询 |
+| --- | --- |
+| 命令表单 | 可用原因属于当前工作区的命令表单，随所选命令、目标页及参数重新计算。指定页关闭或重建后须重新选目标。可通过 `ui.commands` 查询前台命令目录。提交 `comparison.pin` 等命令时使用绑定页的实例与参数，恢复表单只安装草稿。 |
+| 源码及 Diff 查找 | 查询、选区和查找选项属于页内的当前文件及对应侧，由现有 `content.find` 编辑。`ui.state.repositories[].pages[].content.sides[].find` 提供命中数、当前项和正则错误。匹配摘要默认为空，切换查询、选区、侧或正文时重新核算。再次打开或重启时从阅读状态恢复，缓存可随时重建。 |
+| 标签页与 Diff | 每个标签页持有自己的阅读位置、选择、评论目标与焦点。应用只在内存中复用同一文档版本的解析结果。切回标签页或按工作区恢复时新建控件，旧挂载的事件失效。单／双栏沿用 `editor.configure` 的 `columns` 与原页设置，增删标记位置沿用应用设置。 |
+| Mermaid | 沿用文件级 `markdown.diagram` 和块的已存显示模式。靠近视口时请求图形，离屏收回像素，保持阅读位置的占位尺寸。释放后回看重新生成，失败可读源码，预算不足可滚动或切到源码。像素预算为组件常量，重启时缓存为空。 |
+| AI 客户端 | `xggitctl ui state --include actions` 根据本次授权、作者、活动页和面板返回操作状态。可查询授权范围内后台页的阅读状态。前台页签发视图令牌。授权范围和写入准入仍在 `ui show`、`ui mark set`、`ui find` 执行时核对。可用原因、令牌和恢复中的状态均为运行时值。 |
+
+历史页用 `history.select` 切换提交。等待期间可显示本页上一次成功读取的详情快照，暂停其中的文件和正文操作。新文件列表与首个 Diff 一起发布后恢复可用。已有的失败和取消反馈继续沿原命令处理。`ui.state.repositories[].pages[]` 用 `selectedTarget` 表示新选择、`displayedTarget` 表示仍显示的旧详情，`readingPending` 表示正在读取。CLI 的 `selected`、`displayed` 和 `readiness` 可查询相同的区分。快照只属于本页，切页按各自的详情状态显示，重启按已保存的选中目标读取，等待中的旧文件与阅读位置不写给新目标。本功能默认启用，无额外设置。
+
+Diff 两种标记位置的 `+` 和 `−` 共用应用主题中的 `editor.Added` 与 `editor.Deleted`。默认使用当前代码主题的增删色。主题编辑器「代码与 Diff」分组支持实时预览，`theme.edit` 修改草稿，`theme.save` 保存并应用，`theme.cancel` 放弃修改。切换仓库、页面或文件沿用当前主题，重启恢复已保存的配色。`ui.state.inputDrafts.themeEditor` 提供当前编辑草稿，`ui.state.themePreview` 提供预览状态。
+
+Diff 行级现场标记的细线覆盖正文与行号槽，颜色随窗口主题的焦点色。双栏只在标记所属侧绘制。`ui mark set` 提交标记，`ui mark get` 查询可见性。标记的运行代次、页面归属和恢复规则沿用原合同，颜色随已保存的窗口主题恢复。
+
+「设置 → 阅读与 Diff → Diff 增删标记位置」属于应用偏好，默认「固定栏」（`fixed`），可选「原生行首」（`native`）。保存后当前和其他标签、仓库的 Diff 使用同一位置，保留当前文档和阅读状态。打开设置用 `settings.open`，修改用 `settings.edit` 的 `{"fields":[{"name":"diffMarkerPosition","value":"native"}]}`，保存用 `settings.apply`。取消丢弃改动。`ui.state.layout.diffMarkerPosition` 返回生效值，设置打开时 `ui.state.inputDrafts.settings.DiffMarkerPosition` 返回草稿。重启直接恢复设置和未提交的草稿。旧版设置文件缺少该字段时使用固定栏，旧设置草稿缺少该字段时继承已保存的偏好。
+
+## 应用主题
+
+主题属于应用偏好，默认使用内置「深色」（空 ID）。切换仓库、页面或文件沿用当前主题，重启从设置恢复。右上角「⋯ → 主题」和「设置 → 通用与外观」共用 `ui.state.themes` 的选项和顺序。标题栏勾选 `ui.state.layout.theme` 对应的生效主题，选择时通过 `theme.select` 立即保存。设置通过 `settings.edit` 和 `settings.apply` 编辑和保存。快捷切换保留已编辑的主题和其他设置草稿，设置中未编辑的主题字段同步更新。
+
+## 各阅读器自动换行
+
+在「设置 → 阅读与 Diff」用 `settings.edit` 编辑下表所列字段，`settings.apply` 保存。字段值是字符串 `"true"` 或 `"false"`。取消丢弃草稿，打开中的设置草稿随工作区保存。全新安装六项默认关闭。`ui.state.layout` 以同名布尔字段返回六项生效的应用设置。
+
+| 设置字段 | 生效范围和恢复 |
+| --- | --- |
+| `diffWrap`、`sourceWrap` | 新页默认值。当前标签可在「本页查看选项」独立修改两项，命令为 `editor.configure`，使用 `scope: "page"`、目标页、`wrapEditor: "diff"` 或 `"source"` 和布尔值 `wrap`。单栏、双栏共用 Diff 选项。切文件或切视图沿用该页选择，派生页复制来源页选项，重启直接恢复。每页的 `effectiveOptions.Wrap`、`effectiveOptions.SourceWrap` 分别返回 Diff 与源码的实际值。 |
+| `blameWrap`、`searchContextWrap` | 应用设置，保存后对已打开和以后打开的页面生效。Blame 仅折排代码列，搜索仅折排上下文。选择、定位和高亮继续使用 Git 的逻辑行号与原始文本。 |
+| `markdownCodeWrap`、`commandOutputWrap` | 应用设置，跨文件、标签及重启沿用。前者控制预览里的代码块和 Mermaid 源码；后者控制命令面板的只读结果。Markdown 普通段落、可编辑的命令定义和诊断日志沿用原有规则。 |
+
+327 的共享 `Wrap` 在设置、页面和未提交的设置草稿中同时作为 Diff 与源码的初始值。两值相同时继续兼容旧页面的存储格式和撤销回执。旧命令 `editor.configure` 只传 `wrap` 或 `settings.edit` 使用旧字段 `wrap` 时仍同时修改两项。一个设置请求同时指定旧字段和新的 Diff 或源码字段会整笔拒绝。
+
+## 历史分支条件与预览资源
+
+分支条件属于当前历史页。图标按本页图线及当前主题取色；若尖端不在已加载的图中，则以尖端提交为颜色键。标签和路径、日期、文本条件沿用原有图标。颜色随引用尖端、布局和主题重新计算。
+
+「设置 → 阅读与 Diff → 分支图横向间距」属于应用偏好，单位为逻辑点，范围 16–48，默认 24。用 `settings.edit` 的 `graphLaneSpacing` 字段编辑草稿，`settings.apply` 保存，取消丢弃草稿。保存后当前及其他仓库、页面共用同一间距，切换文件不改变它。横向滚动保留在新图幅的有效范围内。重启从设置恢复，旧版设置文件缺省时使用 24，旧版设置草稿缺省时继承已保存的值。`ui.state.layout.graphLaneSpacing` 返回生效值，打开设置时 `ui.state.inputDrafts.settings.GraphLaneSpacing` 返回草稿有效值，`ui.state.settingsNumbers.graphLaneSpacing` 返回当前输入文本和有效性。
+
+分支图右键菜单的「分支图间距」可选 16、24、32、40、48 点，勾选当前值，并提供每次增减 1 点的入口。菜单和命令调用共用 `history.graph.spacing`，传入 `{"value":"32"}` 这样的绝对间距。保存成功后立即生效，设置中未编辑的间距字段随之更新。已输入的间距草稿和其他设置草稿保留。过期菜单失效，越界或保存失败时保留已生效值。切页和重启从同一应用偏好读取间距，无菜单状态需要恢复。
+
+「自定义间距…」从当前值开始编辑，确认和回车沿原菜单作用域提交 `history.graph.spacing`。越界可当场更正，取消或 Escape 丢弃输入。输入框是历史组件的临时状态，打开时绑定原页面，切页或重启后关闭。实际间距仍可从 `ui.state.layout.graphLaneSpacing` 查询。
+
+右键「拖动调整列宽」和「更多 → 调整列布局」打开同一个列头编辑状态。拖动列头右边缘时预览，松手后通过 `history.columns` 保存该标签类型的列布局，`ui.state.repositories[].pages[].historyColumns` 可查询。列宽默认随原历史布局计算。列头编辑状态跟随当前挂载，换页和重启时从关闭状态开始。
+
+文件列表右键的「拖动调整列宽」与「排列 → 调整列布局」共用临时列头开关。拖动时预览，松手通过 `files.columns` 保存该标签类型的列布局，从 `ui.state.repositories[].pages[].filesColumns` 查询。未设置的类型采用自动列宽。首次挂载从关闭列头编辑开始。
+
+在列表内按住 Option 时，分支图列和文件名列的右边缘显示拖动把手。松手通过同一条 `history.columns` 或 `files.columns` 保存。拖动过程中可先松开 Option，鼠标松手时仍提交。取消拖动或切换来源时丢弃未提交的宽度。Option 状态和把手不保存。文件列表平时保留紧凑行，在 Option 临时分列或右键开启列头时使用已保存的宽度。
+
+展开的提交详情区底部分隔线通过 `layout.resize` 的 `commit-info` 区域接受 100–10000 逻辑点，松手时提交。已保存高度由 `ui.state.repositories[].pages[].commitInfoHeight` 返回，字段缺省表示随可用高度自动取 100–220 点。窄窗中的临时限制不会写回。同类标签跨仓库共用高度，关掉再展开、切文件或重启均恢复。详情的开关和滚动仍属于原标签。恢复直接安装高度。
+
+右上角应用菜单的「恢复此类标签的默认布局」与稳定命令 `layout.reset` 共用一次发布。传入有效的 `repository` 和 `page`，由目标页决定类型。应用从 `TabLayouts` 清除该类型的列宽和顺序、提交信息高度、双栏 Diff 比例，以及该类型所用的搜索或 Todo 分隔位置。`ui.state` 通过页面的 `historyColumns`、`filesColumns`、`searchColumns`、`blameColumns`、`commitInfoHeight`、`diffSplitPercent`、`searchSplitPercent` 和 `collaboration.Split` 返回对应的生效布局。回到默认后同类标签跨仓库同步使用自动列宽和内置分隔尺寸，重启直接安装默认布局。现有选择、滚动、查询、开关、全局分隔尺寸和分支间距各自保留。应用后保存失败时报告失败，可重试同一命令补做保存。
+
+双栏 Diff 的分隔比例按标签类型保存，默认左右各半。拖动时只预览，松手或在分隔线上按方向键后通过 `layout.resize` 提交 `{"panel":"diff-sides","value":"65"}`，比例表示左栏所占百分比，必须大于 0 且小于 100。`ui.state.repositories[].pages[].diffSplitPercent` 查询已应用的比例。切文件、切换到单栏或源码再切回、新开同类标签及重启，均使用共享比例。
+
+表格列布局和阅读区分隔属于应用内的标签类型，跨仓库共用，在工作区的 `TabLayouts` 每种类型存一份。搜索和 Blame 使用 `search.columns`、`blame.columns`，可从页面的 `searchColumns`、`blameColumns` 查询。搜索分栏沿用 `layout.resize` 的 `search-results`，状态字段为 `searchSplitPercent`，默认 60%。Todo 分栏沿用 `collaboration.view` 的 `split`，状态字段为 `collaboration.Split`，默认 230 点。列宽命令的 `reset` 让该类型恢复自动列宽。工作区直接安装生效值，迁移旧工作区时优先采用活动仓库的当前标签的自定义值，逐项从其他已开标签和关闭仓库的保存记录补齐。存盘失败时保留旧快照并报告失败，本次已应用尺寸可重试保存。选中项、筛选、滚动和阅读位置仍由各个标签页各自保存。
+
+历史行的 `HEAD` 标签从仓库的 HEAD、分支和引用派生。同一行已有当前本地分支标签时省略重复名称。标签随仓库刷新、切页和重启重新生成，采用同一默认规则，无额外设置。`ui.state.repositories[].head` 和 `.branch` 查询对应仓库状态，标签菜单沿用 `clipboard.copy`、`worktree.activate` 和 `history.locate`。
+
+`history.scope` 取消最后一个包含的分支，或 `history.condition.remove` 移除最后一个分支条件后，范围回到 `all`，其余排除、路径和搜索条件继续生效。选择「清除以上条件」还会移除其余已应用条件。每页的 `referenceScope.input` 与 `referenceScope.applied` 分别反映请求和已安装范围，`historyWindow` 提供加载数量。关闭再重开直接恢复该页已保存范围，其他标签继续使用各自的选择。固定修订和显式提交选集保留它们的来源范围。
+
+Diff 的纵向偏移使用窗口逻辑点。相同布局恢复保存的偏移；当窗口变高使保存值越过内容底部时，恢复到新的合法底部。Mermaid 图形/源码模式继续属于文件；渲染预算、离屏取消信号及编码结果缓存属于运行中的窗口，切页时不会启动后台页的图表渲染。
+
+### 大仓库历史首屏
+
+`repo.open`、`history.scope` 与 `history.condition.remove` 沿用当前历史页的范围。简单本地查询满足原自动加载条件时，可以先安装一批可选择的提交。`historyWindow.start`、`loaded`、`total` 和 `hasMore` 返回当时实际安装的窗口。后台继续读取同一 Git 索引，完整历史安装后按当时的光标、顶行提交和行内偏移恢复。用户在此期间切换范围或关闭页面会使旧结果失效。首批与补全共用原执行，撤销只记录一次范围变化。
+
+分批读取属于运行时安排。加载上限、读取批量和页面保存方式沿用现有选项。重启按原保存窗口、选中项和阅读锚点恢复；正在运行的补全任务不写入工作区。普通提交、合并提交和折叠行仍使用 `history.select` 及原详情状态字段。
+
+### 提交信息搜索与大合并统计
+
+`history.search` 的简单本地提交信息查询属于当前历史页。首批不足以确定总量时，`historyWindow.totalKnown` 为 `false`，`loaded` 是已安装数量，`hasMore` 表示仍有命中；得到完整 Git 索引后才报告实际总数。现有自动加载上限继续决定最终显示条数。原选中提交若也可能命中、且在首批之外，先取得完整索引，再按原加载上限恢复窗口内的光标。切换范围、取消、撤销和重启沿用原页约定。查询结果的内存缓存随会话释放。
+
+全量导出继续遵守原有的忙态检查。取消补全后以 `results.export` 导出全部结果时，工作线程从原查询、执行绑定和已验证的前缀重建完整索引。接收回执的 `target.export.countPending` 可以为 `true`，文件成功写入后的 `file.exported` 效果给出实际 `count`。选中项导出继续按原冻结选集执行。
+
+`history.select` 选择本地大合并时，文件清单、所选文件和阅读位置属于当前页面。能独立确认第一项时先展示正文，`filesView.partialList` 为真，文件过滤仅作用于已载入路径。完整清单通过来源校验后此字段恢复为假，即可用文件树或 `file.select` 改选任意路径，即使 `statisticsLoading` 仍为真。原命令的统计任务只更新计数，保留当前文件、正文和阅读位置。`filesView.statisticsLoading` 表示补全仍在进行，`statisticsError` 提供失败或取消的原因。通过 `page.cancel` 或按代次取消清单补全后，已显示的文件仍可阅读，`partialList` 继续为真，刷新可重新加载。切换提交、关闭页面或替换仓库使旧结果失效。部分清单、统计缓存和任务属于运行时，无新增设置。重启沿用已保存的比较、选中项和阅读位置重新读取。
+
+历史页的图线、高亮与定位命中均可从已加载的提交重新计算。`history.find` 的查询、当前命中和阅读位置沿用原页状态，`page.activate` 返回该页后恢复原选择。运行中的显示缓存以页面及行投影为身份，换页不重放选择命令，重启按已保存的状态重新读取。这些性能优化沿用原设置和查询字段。
+
+`history.select` 和 `file.select` 的本地优化只改变同一读取任务内部的调度。所选提交、文件、旧新侧和阅读位置仍属于原页，完成时核对页实例与比较代次。大合并的统计分组和一次性文件元数据查询随选择取消而释放。二者均为运行时资源，不保存到设置或工作区。严格的文件选择读取失败时保留原文件，取消的任务不会安装晚到的正文。恢复和公开状态查询沿用原有字段与默认值。
+
+### 完整提交高亮与页面列表回顶
+
+`history.search` 可从本页完整的同范围载入历史重建普通文本结果。内存基线和匹配跨度属于运行时，默认没有缓存，换范围按已安装结果更新，重启按原查询独立读取，沿用 `appliedQuery` 与 `historyWindow`。展开信息沿用 `layout.panel` 的 `commit-info` 与页面的 `commitInfoOpen`，正文使用应用代码字体和大小。高亮由已应用的搜索条件与 `history.find` 的定位词派生，切页、切换提交或重启后按恢复的页面重新计算。父链接继续提交 `history.locate`。
+
+双击可见标签与 `page.top` 共用页面阅读操作。历史及文件历史回到当前已载入列表的第一行，代码搜索和 Blame 回到各自结果顶部，Todo 回到条目列表顶部，工作区和固定比较回到文件列表顶部。标签详情将正文纵向偏移归零。回顶保留选择、筛选与文件正文，默认阅读位置为顶部。列表位置从 `ui.state.repositories[].pages[].reading` 查询，Todo 沿用该页的 `collaboration.ListScroll`。工作区直接保存和恢复阅读位置。

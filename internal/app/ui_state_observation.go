@@ -1,0 +1,90 @@
+package app
+
+import (
+	"reflect"
+	"slices"
+	"sort"
+	"xggit/internal/gitread"
+)
+
+// This is derived, owner-thread-only data. It is never persisted or returned.
+// Query slices are compared by value, including in-place tail changes. Selection
+// uses the existing authoritative revision and is cloned for public queries.
+type pageObservationCache struct {
+	owner             *page
+	query             gitread.Query
+	queryKey          string
+	menuKey           string
+	selectionRevision uint64
+	selectionCount    int
+	selected          []string
+	selectionKey      string
+}
+
+func sameObservedQuery(a, b gitread.Query) bool {
+	if !slices.Equal(a.Exact, b.Exact) || !slices.Equal(a.Tips, b.Tips) || !reflect.DeepEqual(a.Filters, b.Filters) {
+		return false
+	}
+	// Preserve nil versus empty: it remains observable in the complete JSON.
+	if (a.Exact == nil) != (b.Exact == nil) || (a.Tips == nil) != (b.Tips == nil) {
+		return false
+	}
+	a.Exact, b.Exact, a.Tips, b.Tips, a.Filters, b.Filters = nil, nil, nil, nil, nil, nil
+	return reflect.DeepEqual(a, b)
+}
+
+func (c *pageObservationCache) observeQuery(p *page) {
+	if c.owner != p {
+		*c = pageObservationCache{owner: p}
+	}
+	if c.queryKey == "" || !sameObservedQuery(c.query, p.query) {
+		c.query = cloneUIQuery(p.query)
+		c.queryKey = preferenceKey(c.query)
+		c.menuKey = ""
+	}
+}
+
+func (p *page) navigationQueryToken() string {
+	c := &p.observation
+	c.observeQuery(p)
+	if c.menuKey == "" {
+		q := c.query
+		q.Skip, q.Limit = 0, 0
+		c.menuKey = preferenceKey(q)
+	}
+	return c.menuKey
+}
+func (c *pageObservationCache) fingerprints(p *page) (string, string) {
+	c.observeQuery(p)
+	if c.selectionKey == "" || c.selectionRevision != p.selected.revision || c.selectionCount != p.selected.Len() {
+		c.selected = nil
+		if p.selected.Len() != 0 {
+			c.selected = make([]string, 0, p.selected.Len())
+			for id := range p.selected.All() {
+				c.selected = append(c.selected, id)
+			}
+			sort.Strings(c.selected)
+		}
+		c.selectionRevision, c.selectionCount = p.selected.revision, p.selected.Len()
+		c.selectionKey = preferenceKey(c.selected)
+	}
+	return c.queryKey, c.selectionKey
+}
+
+func (a *App) uiStateToken() UIStateToken { return a.observeUIState(false).Token }
+
+// Builtin schemas/contracts are immutable after registration, not live model
+// state. Observe their dynamic availability without cloning those schemas.
+// Public ui.commands and ui.state continue to return the complete catalog.
+func (a *App) commandObservationSpecs() []UICommandSpec {
+	definitions := commandObservationDefinitions()
+	out := make([]UICommandSpec, 0, len(definitions))
+	for _, d := range definitions {
+		kind := "action"
+		if d.handler.query() {
+			kind = "query"
+		}
+		out = append(out, UICommandSpec{ID: d.ID, Title: a.tr(d.Title), Disabled: a.commandDisabled(d), Definition: UICommandDefinitionInfo{Origin: "builtin", Kind: kind}})
+	}
+	return append(out, a.userCommandSpecs()...)
+}

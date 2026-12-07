@@ -1,0 +1,72 @@
+package historyview
+
+import (
+	"hash/fnv"
+	"maps"
+	"slices"
+	"strings"
+	"time"
+
+	"github.com/egoist/mygo/ui"
+	"xggit/internal/historyrow"
+)
+
+// CommitStyle captures only presentation values used by the virtual table.
+type CommitStyle struct {
+	Projection, Head string
+	Short            int
+	Palette          [5]ui.Color
+	Text             historyrow.Format
+	Now              time.Time
+}
+
+func (s CommitStyle) Color(key string) ui.Color {
+	h := fnv.New32a()
+	h.Write([]byte(key))
+	return s.Palette[h.Sum32()%uint32(len(s.Palette))]
+}
+func NewCommitRows(doc historyrow.Document, style CommitStyle, badges map[string][]Badge) Snapshot {
+	badges = maps.Clone(badges)
+	for id, v := range badges {
+		badges[id] = cloneRow(Row{Badges: v}).Badges
+	}
+	s := Snapshot{doc: doc, commitStyle: style, badges: badges}
+	return s.indexParents()
+}
+func (s Snapshot) commitRow(i int) Row {
+	d, style := s.doc, s.commitStyle
+	co := d.Commit(i)
+	id := co.OID
+	key, lane, hidden, boundary, can, folded := d.Lane(i)
+	row := Row{
+		OID: id, Key: style.Projection + ":" + id, Subject: co.Subject(), MessageTooltip: co.Message,
+		Author: co.Author, Committer: co.Committer, AuthorTooltip: style.Text.Person(co),
+		Date: time.Unix(co.Time, 0).Format("2006-01-02"), DateTooltip: style.Text.Date(co, style.Now),
+		Hash: id[:min(len(id), style.Short)], Lane: lane, Hidden: hidden, Color: style.Color(key),
+		Boundary: boundary, CanFold: can, Folded: folded, Head: id == style.Head, Badges: slices.Clone(s.badges[id]),
+	}
+	row.GraphTooltip = row.Hash + " · " + row.Subject
+	for j := range row.Badges {
+		row.Badges[j].Menu = cloneMenu(row.Badges[j].Menu)
+		row.GraphTooltip += "\n" + row.Badges[j].Label
+	}
+	if len(co.Parents) > 0 {
+		row.GraphTooltip += "\n" + strings.Join(co.Parents, "\n")
+	}
+	for j := 0; j < d.EdgeCount(i); j++ {
+		edge := d.Edge(i, j)
+		row.Edges = append(row.Edges, Edge{From: edge.From, To: edge.To, Start: edge.Start, End: edge.End, Color: style.Color(edge.Key), Source: edge.Source, Target: edge.Target})
+	}
+	row.SubjectMatches = nonemptyRanges(d.Matches(row.Subject, true))
+	row.AuthorMatches = nonemptyRanges(d.Matches(row.Author, false))
+	return row
+}
+func nonemptyRanges(pairs [][]int) []TextRange {
+	var result []TextRange
+	for _, p := range pairs {
+		if p[1] > p[0] {
+			result = append(result, TextRange{Start: p[0], End: p[1]})
+		}
+	}
+	return result
+}

@@ -1,0 +1,280 @@
+package app
+
+import (
+	"encoding/json"
+	"os"
+	"path/filepath"
+	"reflect"
+	"testing"
+
+	"xggit/internal/workspacenav"
+)
+
+func TestUndoReadPreparationDoesNotPublishCandidateState(t *testing.T) {
+	for _, kind := range []string{"filter", "scope"} {
+		t.Run(kind, func(t *testing.T) {
+			a, s, p, _, _ := makeLinkedUndo(t, kind)
+			before := currentFilter(s, p)
+			query := cloneUIQuery(p.query)
+			original := saveUndo(s.undo.past)
+			q := fileSelectionQueue(a)
+			result := a.ExecuteUICommand(a.pageCommandRequest("history.undo", `{}`))
+			if result.Status != "accepted" || !s.undo.busy || !sameFilterState(before, currentFilter(s, p)) || !reflect.DeepEqual(query, p.query) || len(s.undo.future) != 0 {
+				t.Fatal("candidate modified business state before its read", result.Status, result.Error)
+			}
+			data, err := a.workspaceSnapshot()
+			if err != nil {
+				t.Fatal(err)
+			}
+			var saved workspaceState
+			if err = json.Unmarshal(data, &saved); err != nil {
+				t.Fatal(err)
+			}
+			if !reflect.DeepEqual(saved.Sessions[0].Undo, original) || !reflect.DeepEqual(saved.Sessions[0].Pages[0].Included, before.Included) || !reflect.DeepEqual(saved.Sessions[0].Pages[0].Query, query) {
+				t.Fatal("checkpoint stored an unpublished inverse")
+			}
+			callback := receiveProfileCallback(t, q)
+			callback()
+			result, _ = a.UICommandResult(result.RequestID)
+			result = waitReadLifecycle(t, a, q, result)
+			if result.Status != "completed" || len(s.undo.future) != 1 || len(s.undo.past) != 0 {
+				t.Fatal("read did not publish inverse", result.Status, result.Error)
+			}
+			joint := false
+			for _, r := range result.Receipts {
+				body, inverse := false, false
+				for _, f := range r.Effects {
+					body = body || f.Kind == "page.body.ready" && f.After.Body.Kind == "history"
+					inverse = inverse || f.Kind == "undo.applied"
+				}
+				joint = joint || body && inverse
+			}
+			if !joint {
+				t.Fatal("history and inverse were not the same atomic publication")
+			}
+			snapshot := pageSnapshot(p)
+			stack := saveUndo(s.undo.future)
+			callback() // A duplicate owner callback cannot republish a completed job.
+			frozen, _ := a.UICommandResult(result.RequestID)
+			if !reflect.DeepEqual(snapshot, pageSnapshot(p)) || !reflect.DeepEqual(stack, saveUndo(s.undo.future)) || !reflect.DeepEqual(result, frozen) {
+				t.Fatal("duplicate result changed model, stack or frozen receipts")
+			}
+		})
+	}
+}
+
+func TestUndoWorkspaceFailureRetainsActualInverseAndPriorSnapshot(t *testing.T) {
+	for _, kind := range []string{"filter", "scope", "close-page"} {
+		t.Run(kind, func(t *testing.T) {
+			a, s, _, wait, _ := makeLinkedUndo(t, kind)
+			if err := a.checkpoint(true); err != nil {
+				t.Fatal(err)
+			}
+			before, err := os.ReadFile(filepath.Join(workspacePath(), "session.json"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			info, err := os.Stat(workspacePath())
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err = os.Chmod(workspacePath(), 0500); err != nil {
+				t.Fatal(err)
+			}
+			t.Cleanup(func() { os.Chmod(workspacePath(), info.Mode().Perm()) })
+			result := wait(a.ExecuteUICommand(a.pageCommandRequest("history.undo", `{}`)))
+			if result.Status != "failed" || result.Error == nil || result.Error.Code != "undo_save_failed" || len(s.undo.future) != 1 || len(s.undo.past) != 0 || s.undo.busy || s.undo.current != nil {
+				t.Fatal("failed save lost actual inverse or settlement", result.Status, result.Error)
+			}
+			if len(presentationFacts(result, "undo.applied")) != 1 {
+				t.Fatal("failed save lost actual prefix")
+			}
+			after, err := os.ReadFile(filepath.Join(workspacePath(), "session.json"))
+			if err != nil || !reflect.DeepEqual(before, after) {
+				t.Fatal("failed checkpoint destroyed prior valid snapshot", err)
+			}
+			if err = os.Chmod(workspacePath(), info.Mode().Perm()); err != nil {
+				t.Fatal(err)
+			}
+			if err = a.checkpoint(true); err != nil {
+				t.Fatal(err)
+			}
+			after, err = os.ReadFile(filepath.Join(workspacePath(), "session.json"))
+			var saved workspaceState
+			if err != nil || json.Unmarshal(after, &saved) != nil || len(saved.Sessions[0].Redo) != 1 {
+				t.Fatal("explicit retry failed to save actual state", err)
+			}
+		})
+	}
+}
+
+func TestUndoMissingStoreUnknownPayloadAndStaleProjectionFailClosed(t *testing.T) {
+	a, s, _ := operationFixture(t)
+	toggleFavoriteForTest(t, a, s, Bookmark{Kind: "branch", Target: "main"})
+	workspace := a.resume
+	a.resume = nil // Explicitly remove the now-required forward storage fixture.
+	if r := a.ExecuteUICommand(a.pageCommandRequest("history.undo", `{}`)); r.Status != "rejected" || len(s.undo.future) != 0 {
+		t.Fatal("inverse without storage admitted", r.Status)
+	}
+	a.resume = workspace
+	a.UIState()
+	token := a.undoState(s).Token
+	toggleFavoriteForTest(t, a, s, Bookmark{Kind: "branch", Target: "other"})
+	if r := a.ExecuteUICommand(a.pageExportRequest("history.undo", uiCommandArgs{ProjectionToken: token})); r.Status != "rejected" || len(s.undo.future) != 0 {
+		t.Fatal("stale inverse projection admitted", r.Status)
+	}
+	s.undo.past = append(s.undo.past, undoCommand{kind: "unknown"})
+	if r := a.ExecuteUICommand(a.pageCommandRequest("history.undo", `{}`)); r.Status != "rejected" || len(s.undo.future) != 0 {
+		t.Fatal("unsupported inverse admitted", r.Status)
+	}
+}
+
+func TestUndoPreparedPayloadIsDetachedAndKeepsItsExactKey(t *testing.T) {
+	for _, kind := range []string{"favorite", "filter", "scope", "close-page"} {
+		t.Run(kind, func(t *testing.T) {
+			a, s, _, _, _ := makeLinkedUndo(t, kind)
+			intent, err := a.resolveUndoReplay("history.undo", uiCommandArgs{})
+			if err != nil {
+				t.Fatal(err)
+			}
+			before := undoPayloadKey(s.undo.past[0])
+			if undoPayloadKey(intent.command) != before {
+				t.Fatal("cloning changed actual payload identity")
+			}
+			intent.command.before.Hidden = map[string]bool{"detached": true}
+			if intent.command.closed != nil {
+				intent.command.closed.Folds = map[string]bool{"detached": true}
+			}
+			if undoPayloadKey(s.undo.past[0]) != before {
+				t.Fatal("prepared inverse aliases stored payload")
+			}
+		})
+	}
+}
+
+func TestUndoReopenedPageDoesNotOwnTheStoredInverseMaps(t *testing.T) {
+	a, history, wait := readingFixture(t)
+	ensureUndoStorage(t, a)
+	s := a.current()
+	readRun(t, a, wait, "file.history", uiCommandArgs{Revision: history.commit.OID, Path: "README.md"})
+	filePage := s.current()
+	filePage.folds["initial"] = true
+	readRun(t, a, wait, "page.close", uiCommandArgs{Page: filePage.id})
+	result := readRun(t, a, wait, "history.undo", uiCommandArgs{})
+	if result.Status != "completed" {
+		t.Fatal(result.Error)
+	}
+	before := undoPayloadKey(s.undo.future[0])
+	p := s.current()
+	if p.id != filePage.id || !p.folds["initial"] {
+		t.Fatal("reopened file history did not restore its fold state")
+	}
+	p.folds["later-component-change"] = true
+	if undoPayloadKey(s.undo.future[0]) != before {
+		t.Fatal("reopened page aliases stored inverse snapshot")
+	}
+}
+
+func TestUndoFavoritePreparationFailureAndPairedColdSnapshotInstall(t *testing.T) {
+	t.Run("preparation-failed", func(t *testing.T) {
+		a, s, _, wait, _ := makeLinkedUndo(t, "favorite")
+		if err := a.checkpoint(true); err != nil {
+			t.Fatal(err)
+		}
+		before := saveUndo(s.undo.past)
+		stars := preferenceKey(a.prefs.Stars)
+		if err := os.Chmod(workspacePath(), 0500); err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { os.Chmod(workspacePath(), 0700) })
+		result := wait(a.ExecuteUICommand(a.pageCommandRequest("history.undo", `{}`)))
+		if result.Status != "failed" || len(presentationFacts(result, "undo.applied")) != 0 || !reflect.DeepEqual(before, saveUndo(s.undo.past)) || preferenceKey(a.prefs.Stars) != stars || s.undo.busy {
+			t.Fatal("failed pair preparation changed state", result.Status, result.Error)
+		}
+	})
+	t.Run("cold-between-writes", func(t *testing.T) {
+		a, s, p, _, _ := makeLinkedUndo(t, "favorite")
+		p.queryText = "unsubmitted preserved paired snapshot"
+		intent, err := a.resolveUndoReplay("history.undo", uiCommandArgs{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		stored := a.prefs
+		stored.Stars = map[string][]Bookmark{s.repo.Identity(): {}}
+		// Simulate a process loss exactly after the real settings write and before
+		// the owner model/normal workspace publication, without executing a command.
+		if err = a.persistUndoFavorite(&uiCommandExecution{undo: intent}, stored); err != nil {
+			t.Fatal(err)
+		}
+		a.resume.store.Close()
+		b := &App{}
+		b.load()
+		b.loadWorkspace()
+		defer b.resume.store.Close()
+		if b.resume.blocked || len(b.prefs.OpenSessions) != 1 {
+			t.Fatal("paired recovery failed", b.error)
+		}
+		saved := b.prefs.OpenSessions[0]
+		if len(b.prefs.Stars[s.repo.Identity()]) != 0 || len(saved.Undo) != 0 || len(saved.Redo) != 1 || saved.Redo[0].Latest != nil || saved.Pages[0].Inputs.Text != p.queryText || len(b.commands.executions) != 0 || b.openJob.busy {
+			t.Fatal("paired installer lost payload/draft or replayed action")
+		}
+		if b.resume.store.HasPairedSnapshot() {
+			t.Fatal("durable recovery did not release pair")
+		}
+	})
+}
+
+func TestPairedSnapshotUnsupportedWorkspaceCannotReplaceValidCheckpoint(t *testing.T) {
+	a, _, _, _, _ := makeLinkedUndo(t, "favorite")
+	before, err := a.workspaceSnapshot()
+	if err != nil {
+		t.Fatal(err)
+	}
+	settings, err := os.ReadFile(prefPath())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = a.resume.store.PreparePairedSnapshot(before, []byte(`{"Version":99}`), []byte("before"), settings); err != nil {
+		t.Fatal(err)
+	}
+	a.resume.store.Close()
+	b := &App{}
+	b.load()
+	b.loadWorkspace()
+	defer b.resume.store.Close()
+	disk, err := os.ReadFile(filepath.Join(workspacePath(), "session.json"))
+	if !b.resume.blocked || err != nil || !reflect.DeepEqual(before, disk) || !b.resume.store.HasPairedSnapshot() {
+		t.Fatal("invalid candidate overwrote prior valid snapshot or discarded recovery evidence", err)
+	}
+}
+
+func TestUndoLateReadCannotModifyReplacementWithSameStableIDs(t *testing.T) {
+	for _, replace := range []string{"page", "session"} {
+		t.Run(replace, func(t *testing.T) {
+			a, s, p, _, _ := makeLinkedUndo(t, "filter")
+			original := saveUndo(s.undo.past)
+			before := currentFilter(s, p)
+			q := fileSelectionQueue(a)
+			result := a.ExecuteUICommand(a.pageCommandRequest("history.undo", `{}`))
+			if result.Status != "accepted" {
+				t.Fatal(result.Status, result.Error)
+			}
+			late := receiveProfileCallback(t, q)
+			replacement := newPage(s.repo, "replacement", "history")
+			replacement.id = p.id
+			replacement.queryText = "replacement unpublished input"
+			if replace == "page" {
+				s.pages.Replace(0, replacement)
+			} else {
+				next := *s
+				next.pages = workspacenav.Of(replacement)
+				a.sessions = workspacenav.Of(&next)
+			}
+			late()
+			result, _ = a.UICommandResult(result.RequestID)
+			if result.Status != "canceled" || len(presentationFacts(result, "undo.applied")) != 0 || !reflect.DeepEqual(original, saveUndo(s.undo.past)) || !sameFilterState(before, currentFilter(s, p)) || replacement.queryText != "replacement unpublished input" || s.undo.busy || s.undo.current != nil {
+				t.Fatal("late inverse modified replaced owner or stack", result.Status, result.Error)
+			}
+		})
+	}
+}

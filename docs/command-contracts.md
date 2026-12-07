@@ -1,0 +1,311 @@
+# 当前命令注册合同（自动生成）
+
+由实际集中声明、正式typed路线、可用策略和状态/结果合同生成；不要手工同步此清单。运行 `./scripts/go.sh run ./scripts/command-contracts -write` 更新，省略 `-write` 检查漂移。新增交互的状态归属、命令和恢复要求见[功能状态约定](feature-state-contract.md)。
+
+查询只观察已加载投影；操作只沿原正式根、原目标与任务发布实际收据。合同不是成功事实，结果以真实receipt/终态为准。共同附带状态只由受限原执行协调者消费；恢复不重放动作。
+
+## 稳定声明与路线
+
+| ID | 正式处理器 | 目标准入 | 逆向 | 可用策略 | 主要状态 | 实际结果 |
+| --- | --- | --- | --- | --- | --- | --- |
+| activity.configure | auxiliary | resolved-target | none | base | settings | auxiliary |
+| activity.panel | activity-panel | resolved-target | none | base | settings | auxiliary |
+| app.restart | auxiliary | resolved-target | none | restart | update-restart | update-restart |
+| app.updates | auxiliary | resolved-target | none | base | update-restart | update-restart |
+| artifact.export | export | resolved-target | none | base | external-output | external-output |
+| artifact.open | read-lifecycle | explicit-or-foreground | none | page-creation | workspace | repository |
+| automation.configure | auxiliary | resolved-target | none | base | settings | auxiliary |
+| automation.context | query:automation.context | foreground | none | observation | observation | observation |
+| automation.status | query:automation.status | foreground | none | observation | observation | observation |
+| blame.columns | read-lifecycle | explicit-or-foreground | none | base | tab-layout | reading |
+| blame.move | read-lifecycle | resolved-target | none | result-selection | history | selection |
+| blame.open | location | resolved-target | none | result-selection | history | selection |
+| blame.select | read-lifecycle | resolved-target | none | result-selection | history | selection |
+| catalog.activate | read-lifecycle | explicit-or-foreground | none | catalog-write | catalog | catalog |
+| catalog.add | read-lifecycle | explicit-or-foreground | none | catalog-write | catalog | catalog |
+| catalog.close | auxiliary | resolved-target | none | catalog-closure | catalog | catalog |
+| catalog.draft | auxiliary | resolved-target | none | catalog-write | catalog | catalog |
+| catalog.edit | read-lifecycle | explicit-or-foreground | none | catalog-edit | catalog | catalog |
+| catalog.filter | auxiliary | resolved-target | none | catalog-panel | catalog | catalog |
+| catalog.open | auxiliary | resolved-target | none | catalog-panel | catalog | catalog |
+| catalog.profile.draft | auxiliary | resolved-target | none | catalog-write | catalog | catalog |
+| catalog.profile.select | auxiliary | resolved-target | none | catalog-panel | catalog | catalog |
+| catalog.remove | auxiliary | resolved-target | none | catalog-closure | catalog | catalog |
+| catalog.restore | auxiliary | resolved-target | none | catalog-closure | catalog | catalog |
+| catalog.section | auxiliary | resolved-target | none | catalog-panel | catalog | catalog |
+| catalog.select | auxiliary | resolved-target | none | catalog-panel | catalog | catalog |
+| clipboard.copy | clipboard | resolved-target | none | base | external-output | external-output |
+| code.search | read-lifecycle | explicit-or-foreground | none | base | workspace | repository |
+| collaboration.client | collaboration | resolved-target | none | base | collaboration | collaboration |
+| collaboration.draft | collaboration | resolved-target | none | base | collaboration | collaboration |
+| collaboration.draft.discard | collaboration | resolved-target | none | base | collaboration | collaboration |
+| collaboration.grant | collaboration | resolved-target | none | base | collaboration | collaboration |
+| collaboration.management | collaboration | resolved-target | none | base | collaboration | collaboration |
+| collaboration.revoke | collaboration | resolved-target | none | base | collaboration | collaboration |
+| collaboration.view | collaboration | resolved-target | none | base | collaboration | collaboration |
+| commands.definition.archive | auxiliary | resolved-target | none | base | command-definitions | command-definitions |
+| commands.definition.binding | auxiliary | resolved-target | none | base | command-definitions | command-definitions |
+| commands.definition.discard | auxiliary | resolved-target | none | base | command-definitions | command-definitions |
+| commands.definition.draft | auxiliary | resolved-target | none | base | command-definitions | command-definitions |
+| commands.definition.edit | auxiliary | resolved-target | none | base | command-definitions | command-definitions |
+| commands.definition.editor | auxiliary | resolved-target | none | base | command-definitions | command-definitions |
+| commands.definition.input | auxiliary | resolved-target | none | base | command-definitions | command-definitions |
+| commands.definition.new | auxiliary | resolved-target | none | base | command-definitions | command-definitions |
+| commands.definition.save | auxiliary | resolved-target | none | base | command-definitions | command-definitions |
+| commands.definition.step | auxiliary | resolved-target | none | base | command-definitions | command-definitions |
+| commands.definition.validate | query:commands.definition.validate | foreground | none | observation | observation | observation |
+| commands.form | auxiliary | resolved-target | none | base | command-panel | auxiliary |
+| commands.library.filter | auxiliary | resolved-target | none | base | command-panel | auxiliary |
+| commands.library.open | auxiliary | resolved-target | none | base | command-panel | auxiliary |
+| commands.library.select | auxiliary | resolved-target | none | base | command-panel | auxiliary |
+| commands.open | auxiliary | resolved-target | none | base | command-panel | auxiliary |
+| commands.output | auxiliary | resolved-target | none | command-output | command-panel | auxiliary |
+| commands.sequence.cancel | auxiliary | resolved-target | none | base | command-panel | command-definitions |
+| commands.sequence.result | query:commands.sequence.result | foreground | none | observation | observation | observation |
+| comment.edit | collaboration | resolved-target | none | base | collaboration | collaboration |
+| comment.locate | read-lifecycle | explicit-or-foreground | none | base | workspace | repository |
+| comment.reply | collaboration | resolved-target | none | base | collaboration | collaboration |
+| comment.restore | collaboration | resolved-target | none | base | collaboration | collaboration |
+| comment.retract | collaboration | resolved-target | none | base | collaboration | collaboration |
+| comparison.configure | read-lifecycle | explicit-or-foreground | none | base | file-reading | reading |
+| comparison.pin | read-lifecycle | explicit-or-foreground | none | page-creation | workspace | repository |
+| comparison.swap | read-lifecycle | explicit-or-foreground | none | comparison-swap | file-reading | reading |
+| connection.configure | profile | foreground | none | shared-profile | catalog | catalog |
+| connection.probe | profile | foreground | none | shared-profile | catalog | catalog |
+| connection.remove | profile | foreground | none | shared-profile | catalog | catalog |
+| content.find | reader | foreground | none | content | reader | reader |
+| content.find.close | reader | foreground | none | content | reader | reader |
+| content.find.move | reader | foreground | none | content | reader | reader |
+| content.goto | reader | foreground | none | content | reader | reader |
+| content.goto.apply | reader | foreground | none | content | reader | reader |
+| content.goto.close | reader | foreground | none | content | reader | reader |
+| detail.mode | read-lifecycle | explicit-or-foreground | none | reading | file-reading | reading |
+| diagnostics.cancel | cancel | resolved-target | none | diagnostic | log-console | cancel |
+| diagnostics.clean | auxiliary | resolved-target | none | diagnostic | log-console | log-console |
+| diagnostics.close | auxiliary | resolved-target | none | diagnostic | log-console | log-console |
+| diagnostics.copy | clipboard | resolved-target | none | diagnostic | external-output | external-output |
+| diagnostics.detail.close | auxiliary | resolved-target | none | diagnostic | log-console | log-console |
+| diagnostics.export | export | resolved-target | none | diagnostic | external-output | external-output |
+| diagnostics.filter | auxiliary | resolved-target | none | diagnostic | log-console | log-console |
+| diagnostics.filters.clear | auxiliary | resolved-target | none | diagnostic | log-console | log-console |
+| diagnostics.find | reader | foreground | none | diagnostic | log-console | reader |
+| diagnostics.find.close | reader | foreground | none | diagnostic | log-console | reader |
+| diagnostics.find.move | reader | foreground | none | diagnostic | log-console | reader |
+| diagnostics.follow | auxiliary | resolved-target | none | diagnostic | log-console | log-console |
+| diagnostics.open | auxiliary | resolved-target | none | diagnostic-open | log-console | log-console |
+| diagnostics.operations | auxiliary | resolved-target | none | diagnostic | log-console | log-console |
+| diagnostics.refresh | auxiliary | resolved-target | none | diagnostic-read | log-console | log-console |
+| diagnostics.section | auxiliary | resolved-target | none | diagnostic | log-console | log-console |
+| diagnostics.select | auxiliary | resolved-target | none | diagnostic | log-console | log-console |
+| diagnostics.settings | auxiliary | resolved-target | none | diagnostic | log-console | log-console |
+| diagnostics.task | auxiliary | resolved-target | none | diagnostic | log-console | log-console |
+| diagnostics.wrap | auxiliary | resolved-target | none | diagnostic | log-console | log-console |
+| diff.context | read-lifecycle | resolved-target | none | diff-context | file-reading | reading |
+| diff.expand | read-lifecycle | resolved-target | none | diff-context | file-reading | reading |
+| diff.navigate | read-lifecycle | resolved-target | none | base | file-reading | reading |
+| editor.configure | read-lifecycle | resolved-target | none | base | settings | reading |
+| execution.configure | profile | foreground | none | shared-profile | catalog | catalog |
+| execution.remove | profile | foreground | none | shared-profile | catalog | catalog |
+| favorite.move | repository-preferences | resolved-target | none | base | repository-preferences | preferences |
+| favorite.set | repository-preferences | resolved-target | favorite | base | repository-preferences | preferences |
+| file.blame | read-lifecycle | explicit-or-foreground | none | base | workspace | repository |
+| file.history | read-lifecycle | explicit-or-foreground | none | base | workspace | repository |
+| file.history.configure | read-lifecycle | explicit-or-foreground | none | reading-presentation | file-reading | reading |
+| file.load | read-lifecycle | explicit-or-foreground | none | reading-presentation | file-reading | reading |
+| file.select | file-selection | resolved-target | none | reading | file-reading | selection |
+| file.side | read-lifecycle | explicit-or-foreground | none | reading | file-reading | reading |
+| file.view | read-lifecycle | resolved-target | none | reading | file-reading | reading |
+| files.columns | read-lifecycle | explicit-or-foreground | none | base | tab-layout | reading |
+| files.filter | files | resolved-target | none | files | file-reading | reading |
+| files.layout | files | resolved-target | none | files | file-reading | reading |
+| files.scope | files | resolved-target | none | files | file-reading | reading |
+| git.configure | execution-configuration | foreground | none | execution-configuration | execution-configuration | execution-configuration |
+| git.probe | execution-configuration | foreground | none | execution-configuration | execution-configuration | execution-configuration |
+| history.columns | read-lifecycle | explicit-or-foreground | none | base | tab-layout | reading |
+| history.condition.remove | read-lifecycle | explicit-or-foreground | condition | base | history | reading |
+| history.filter.add | read-lifecycle | explicit-or-foreground | filter | history-input | history | reading |
+| history.filters.clear | read-lifecycle | explicit-or-foreground | filter | history-input | history | reading |
+| history.find | read-lifecycle | resolved-target | none | reading-presentation | history | reading |
+| history.fold | read-lifecycle | explicit-or-foreground | none | history-fold | history | reading |
+| history.graph.spacing | graph-spacing | resolved-target | none | base | settings | auxiliary |
+| history.load | read-lifecycle | explicit-or-foreground | none | history-load | history | reading |
+| history.locate | location | resolved-target | none | base | history | selection |
+| history.main | read-lifecycle | explicit-or-foreground | none | base | history | reading |
+| history.order | read-lifecycle | explicit-or-foreground | filter | base | history | reading |
+| history.redo | undo | foreground | none | redo | undo | undo |
+| history.related.open | read-lifecycle | explicit-or-foreground | none | base | workspace | repository |
+| history.scope | read-lifecycle | explicit-or-foreground | scope | history-scope | history | reading |
+| history.search | history-search | explicit-or-foreground | filter | history-input | history | selection |
+| history.select | history-selection | foreground | none | base | history | selection |
+| history.undo | undo | foreground | none | undo | undo | undo |
+| identity.search | read-lifecycle | explicit-or-foreground | filter | base | workspace | repository |
+| image.zoom | read-lifecycle | resolved-target | none | reading-presentation | file-reading | reading |
+| layout.detail | read-lifecycle | resolved-target | none | reading | file-reading | reading |
+| layout.panel | read-lifecycle | resolved-target | none | base | workspace | reading |
+| layout.reset | read-lifecycle | explicit-or-foreground | none | base | tab-layout | reading |
+| layout.resize | read-lifecycle | resolved-target | none | base | workspace | reading |
+| markdown.diagram | read-lifecycle | resolved-target | none | base | file-reading | reading |
+| markdown.toc | read-lifecycle | resolved-target | none | reading-presentation | file-reading | reading |
+| message.open | auxiliary | resolved-target | none | base | command-panel | auxiliary |
+| navigation.back | read-lifecycle | explicit-or-foreground | none | back | workspace | repository |
+| navigation.files.activate | read-lifecycle | explicit-or-foreground | none | version-files | version-files | reading |
+| navigation.files.cancel | auxiliary | resolved-target | none | version-files | version-files | reading |
+| navigation.files.close | auxiliary | resolved-target | none | version-files | version-files | reading |
+| navigation.files.configure | auxiliary | resolved-target | none | version-files | version-files | reading |
+| navigation.files.filter | auxiliary | resolved-target | none | version-files | version-files | reading |
+| navigation.files.load | read-lifecycle | explicit-or-foreground | none | version-files | version-files | reading |
+| navigation.files.open | auxiliary | resolved-target | none | version-files | version-files | reading |
+| navigation.files.select | auxiliary | resolved-target | none | version-files | version-files | reading |
+| navigation.forward | read-lifecycle | explicit-or-foreground | none | forward | workspace | repository |
+| navigation.input | auxiliary | resolved-target | none | base | navigator | auxiliary |
+| navigation.open | auxiliary | resolved-target | none | base | navigator | auxiliary |
+| navigation.recent.open | read-lifecycle | explicit-or-foreground | none | base | workspace | repository |
+| navigation.select | auxiliary | resolved-target | none | base | navigator | auxiliary |
+| notification.history | auxiliary | resolved-target | none | base | command-panel | auxiliary |
+| operations.clear | auxiliary | resolved-target | none | base | operation-history | auxiliary |
+| operations.diagnostics | auxiliary | resolved-target | none | base | operation-history | auxiliary |
+| operations.filter | auxiliary | resolved-target | none | base | operation-history | auxiliary |
+| operations.open | auxiliary | resolved-target | none | base | operation-history | auxiliary |
+| operations.receipts | query:operations.receipts | foreground | none | base | observation | observation |
+| operations.select | auxiliary | resolved-target | none | base | operation-history | auxiliary |
+| page.activate | workspace | resolved-target | none | base | workspace | repository |
+| page.cancel | cancel | resolved-target | none | page-cancel | task-lifetime | cancel |
+| page.close | workspace | resolved-target | close-page | page-close | workspace | repository |
+| page.query.retry | read-lifecycle | explicit-or-foreground | none | query-retry | workspace | repository |
+| page.refresh | read-lifecycle | explicit-or-foreground | none | page-refresh | workspace | repository |
+| page.top | read-lifecycle | resolved-target | none | reading-presentation | page-list-reading | reading |
+| panel.close | auxiliary | resolved-target | none | base | command-panel | auxiliary |
+| reader.control | reader | foreground | none | base | reader | reader |
+| repo.activate | workspace | resolved-target | none | base | workspace | repository |
+| repo.close | workspace | resolved-target | none | repository-close | workspace | repository |
+| repo.draft | auxiliary | resolved-target | none | base | settings-draft | auxiliary |
+| repo.open | read-lifecycle | explicit-or-foreground | none | repository-open | workspace | repository |
+| repo.source.configure | read-lifecycle | explicit-or-foreground | none | shared-profile | catalog | catalog |
+| repo.source.select | read-lifecycle | explicit-or-foreground | none | shared-profile | catalog | catalog |
+| repo.ssh.dialog | auxiliary | resolved-target | none | base | settings-draft | auxiliary |
+| repo.ssh.open | read-lifecycle | explicit-or-foreground | none | ssh-open | workspace | repository |
+| repo.ssh.probe | execution-configuration | foreground | none | execution-configuration | execution-configuration | execution-configuration |
+| results.export | export | resolved-target | none | base | external-output | external-output |
+| results.open | read-lifecycle | explicit-or-foreground | none | page-creation | workspace | repository |
+| search.columns | read-lifecycle | explicit-or-foreground | none | base | tab-layout | reading |
+| search.input | read-lifecycle | resolved-target | none | reading-presentation | history | reading |
+| search.navigate | read-lifecycle | resolved-target | none | result-selection | history | selection |
+| search.open | read-lifecycle | explicit-or-foreground | none | result-selection | workspace | repository |
+| search.record.manage | repository-preferences | resolved-target | none | base | repository-preferences | preferences |
+| search.replay | read-lifecycle | explicit-or-foreground | none | base | workspace | repository |
+| search.select | read-lifecycle | resolved-target | none | result-selection | history | selection |
+| settings.apply | execution-configuration | foreground | none | execution-configuration | execution-configuration | execution-configuration |
+| settings.edit | settings-draft | resolved-target | none | base | settings-draft | auxiliary |
+| settings.open | auxiliary | resolved-target | none | settings-open | settings-draft | auxiliary |
+| sidebar.configure | repository-preferences | resolved-target | none | base | repository-preferences | preferences |
+| sidebar.navigate | sidebar | foreground | none | workspace-modal | workspace | repository |
+| stash.open | read-lifecycle | explicit-or-foreground | none | base | workspace | repository |
+| submodule.open | read-lifecycle | explicit-or-foreground | none | base | workspace | repository |
+| tag.open | tag | resolved-target | none | base | workspace | repository |
+| task.cancel | cancel | resolved-target | none | any-task | task-lifetime | cancel |
+| theme.apply | auxiliary | resolved-target | none | theme-edit | theme | theme |
+| theme.cancel | auxiliary | resolved-target | none | theme-edit | theme | theme |
+| theme.delete | auxiliary | resolved-target | none | theme-edit | theme | theme |
+| theme.draft | auxiliary | resolved-target | none | theme-draft | theme | theme |
+| theme.duplicate | auxiliary | resolved-target | none | theme-edit | theme | theme |
+| theme.edit | auxiliary | resolved-target | none | theme-edit | theme | theme |
+| theme.editor | auxiliary | resolved-target | none | theme-edit | theme | theme |
+| theme.export | export | resolved-target | none | theme-file | external-output | external-output |
+| theme.filter | auxiliary | resolved-target | none | theme-edit | theme | theme |
+| theme.group | auxiliary | resolved-target | none | theme-edit | theme | theme |
+| theme.import | theme-import | foreground | none | theme-file | theme | theme |
+| theme.preview | auxiliary | resolved-target | none | theme-edit | theme | theme |
+| theme.reset | auxiliary | resolved-target | none | theme-edit | theme | theme |
+| theme.role.move | auxiliary | resolved-target | none | theme-edit | theme | theme |
+| theme.role.select | auxiliary | resolved-target | none | theme-edit | theme | theme |
+| theme.save | auxiliary | resolved-target | none | theme-edit | theme | theme |
+| theme.select | auxiliary | resolved-target | none | theme-edit | theme | theme |
+| thread.create | collaboration | resolved-target | none | base | collaboration | collaboration |
+| thread.delete | collaboration | resolved-target | none | base | collaboration | collaboration |
+| thread.get | query:thread.get | resolved-target | none | observation | observation | observation |
+| thread.list | query:thread.list | resolved-target | none | observation | observation | observation |
+| thread.reopen | collaboration | resolved-target | none | base | collaboration | collaboration |
+| thread.resolve | collaboration | resolved-target | none | base | collaboration | collaboration |
+| todo.archive | collaboration | resolved-target | none | base | collaboration | collaboration |
+| todo.create | collaboration | resolved-target | none | base | collaboration | collaboration |
+| todo.create-from-thread | collaboration | resolved-target | none | base | collaboration | collaboration |
+| todo.get | query:todo.get | resolved-target | none | observation | observation | observation |
+| todo.item.open | read-lifecycle | resolved-target | none | base | workspace | repository |
+| todo.list | query:todo.list | resolved-target | none | observation | observation | observation |
+| todo.open | read-lifecycle | explicit-or-foreground | none | base | workspace | repository |
+| todo.restore | collaboration | resolved-target | none | base | collaboration | collaboration |
+| todo.status | collaboration | resolved-target | none | base | collaboration | collaboration |
+| todo.update | collaboration | resolved-target | none | base | collaboration | collaboration |
+| toolbar.configure | auxiliary | resolved-target | none | base | settings | auxiliary |
+| tree.expand | tree | resolved-target | none | base | workspace | reading |
+| tree.retry | tree | resolved-target | none | files | workspace | reading |
+| ui.commands | query:ui.commands | foreground | none | observation | observation | observation |
+| ui.focus | read-lifecycle | resolved-target | none | observation | workspace | reading |
+| ui.mark.clear | auxiliary | resolved-target | none | base | cli-marks | auxiliary |
+| ui.mark.set | auxiliary | resolved-target | none | base | cli-marks | auxiliary |
+| ui.result | query:ui.result | foreground | none | observation | observation | observation |
+| ui.show | read-lifecycle | resolved-target | none | base | workspace | repository |
+| ui.state | query:ui.state | foreground | none | observation | observation | observation |
+| updates.cancel | cancel | resolved-target | none | updates | update-restart | cancel |
+| updates.check | auxiliary | resolved-target | none | updates | update-restart | update-restart |
+| updates.install | auxiliary | resolved-target | none | updates | update-restart | update-restart |
+| updates.recovery.reveal | auxiliary | resolved-target | none | updates | update-restart | update-restart |
+| workspace.open | read-lifecycle | explicit-or-foreground | none | working-tree | workspace | repository |
+| worktree.activate | read-lifecycle | explicit-or-foreground | none | base | workspace | repository |
+
+## 状态、默认与保存恢复
+
+| 合同 | 归属 | 查询字段 | 默认 | 保存 | 保存失败 | 恢复 |
+| --- | --- | --- | --- | --- | --- | --- |
+| catalog | application-settings, repository, current-run | catalog, repositories, draftForms, sshConnections | 原repocatalog默认/来源身份及空独立草稿；活动Binding只当前运行 | 原catalog存储及workspace面板草稿；验证成功后正式提交 | 原条目/有效文件保持，保实际前缀/草稿；原执行失败 | 直接安装catalog与草稿；不探测/连接/提交来源，不借旧Binding续任务 |
+| cli-marks | current-run, page | automation | 每位作者在本页初始没有标记 | 仅保留本次运行中的页与内容版本 | 保留原标记版本 | 重启不安装标记，切页后旧标记失效 |
+| collaboration | repository, page | collaboration | empty; AI grants disabled | atomic collaboration shard index and page view workspace | previous data and draft retained | install saved data; never replay commands |
+| command-definitions | application-settings, current-run | commandDefinitions, userShortcuts, readers, commandLibrary | 原定义目录/空新建草稿；Source与Reading唯一Core归属 | 原定义存储与workspace草稿/阅读；明确save才保存定义和绑定 | 保原已保存定义/绑定、未提交Source和实际前缀 | 直接安装定义/草稿/阅读；不保存草稿、不执行组合/步骤 |
+| command-panel | current-run | commandForm, commandOutput, commandLibrary, commandSequences, panels, notifications | 原表单/空结果和面板默认；通知历史为空并收起 | 原workspace表单/阅读及最近50条通知历史；执行、当前弹出和通知展开不保存 | 保未提交参数和真实执行前缀、旧有效快照 | 直接安装只读历史及原表单/阅读，不重弹通知、执行选中命令或继续组合 |
+| execution-configuration | application-settings, repository, current-run | settingsForm, git, sshProbe, catalog | defaults()/settingsDraftFor原Git/SSH默认；已应用、草稿与运行探测分离 | 原settings与catalog默认执行配置分步真实保存；探测/Binding不保存为动作 | 已保存settings前缀保留；catalog失败独立报告，旧有效目录不丢，明确重试补齐 | 直接装已应用配置/草稿/目录，独立启动读取；不重放probe/configure或借旧Binding续任务 |
+| external-output | current-run | exportNotice, commandOutput, panels | 无待执行复制/导出；显式冻结原目标/载荷 | 只显式外部目标/实际收据；原面板关闭/Reading沿原workspace | 真实外部完成前缀保留；失败不得伪造输出或删除用户数据 | 不重放复制/导出/对话框，不保存资源任务 |
+| file-reading | page, file, current-run | repositories.pages.reading, repositories.pages.comparison, repositories.pages.filesView, repositories.pages.selectedTarget, repositories.pages.displayedTarget | newPage原比较/changes/右侧/原文件阅读默认；省略保当前应用值 | 原workspace v2的模式、侧、预览/阅读/文件选中；pending与正文资源不保存 | 保最后已应用目标/正文及旧有效快照，原执行报告真实前缀 | 按保存目标独立读取/安装，再恢复阅读；不提交pending、不请求焦点 |
+| history | repository, page, current-run | repositories.pages.historyWindow, repositories.pages.selectionState, repositories.pages.appliedQuery, repositories.pages.inputDrafts | newPage与defaults()的历史批量/自动限额；草稿、已应用Query分离 | 原workspace v2保存查询、选择/范围/fold和锚点；真实Undo按仓库保存 | 主读取未成功不换已应用查询/逆向；配对保存失败保真实前缀 | 原count/目标/阅读快照直接安装与读取；丢advance/record/MRU/旧操作 |
+| log-console | application-settings, current-run | diagnostics, readers, panels | 原logconsole defaults和空已加载结果；阅读/过滤独立 | 原settings/workspace日志偏好、过滤和Reading；正文任务/PID不保存 | 原有效配置保持；清理/导出等外部实际前缀独立报告 | 直接装偏好/阅读，必要独立读取；不重放清理、复制或旧跟随任务 |
+| navigator | application-settings, repository, current-run | navigator, repositories | 空输入/当前选择与defaults()的最近项限制 | 原workspace面板输入/阅读；settings最近/搜索记录只消费实际事实 | 保当前实际前缀及旧有效磁盘，报告失败 | 只装面板/最近记录，不激活结果或推进轨迹 |
+| observation | current-run | token, commands, jobs | 当前已加载只读投影；无新业务默认值 | 不保存查询或执行动作 | 查询不写存储 | 观察直接安装后的状态，不启动业务执行 |
+| operation-history | application-settings, current-run | operations, panels, diagnostics | 原operation/logconsole初值及实际历史记录 | 原operation存储和workspace面板过滤/阅读；记录只消费实际收据/终态 | 保真实已完成前缀及旧文件，明确记录保存失败 | 直接装历史及面板；不重执行记录、不重放清空/诊断打开 |
+| original-execution-companions | application-settings, current-run | panels, navigator, layout, catalog, repositories, jobs | 默认无待消费附带意图；沿原prefs最近/工具栏统计和受限面板姿态 | 只消费实际原执行事实；最近/工具栏usage按原settings保存，面板/阅读按workspace v2 | 保主业务真实前缀及旧有效快照，原根报告附带失败；不创建新根或自动重试 | 直接安装已有最近/usage/面板姿态；不增统计、不重放关闭/激活/焦点 |
+| page-list-reading | page | repositories.pages.reading, repositories.pages.collaboration | 新页面列表默认从顶部阅读 | 在工作区保存现有的列表阅读位置 | 保留上一份有效工作区快照和本次已发布位置 | 直接安装所在页的阅读位置，不重放双击或选择 |
+| reader | page, file, current-run | readers, repositories.pages.reading, diagnostics, commandOutput, commandDefinitions | 各所属文档唯一Reading默认；原生组件私有IME/光标/Undo | 原页面/文件或所属面板的Reading；原生姿态仅受限回收 | 保旧有效快照和实际Reading前缀；失败不改变其它文档 | 直接安装原文档Reading，不执行查找/跳行/折叠命令 |
+| repository-preferences | repository, application-settings | repositories, layout | defaults()/新仓库空收藏、原排序与侧栏偏好 | 原settings按仓库身份键及workspace v2；收藏增删/排序与真实逆向以既有Version1配对快照保存，实际发布后同步checkpoint | 准备/设置失败保原模型与栈；发布后会话失败保真实前缀/配对候选并明确失败 | 按实际settings hash直接安装偏好/排序/真实栈，未发布origin/latest不虚构；不重放收藏、移动、筛选或组合 |
+| settings | application-settings, current-run | settingsForm, activity, layout, git, automation | defaults()的已应用设置；参数省略保现值 | 应用settings；规范化候选保存成功后发布，探测仅当前运行 | 旧有效磁盘及已应用设置保持，保原草稿/实际前缀，原执行失败 | 直接安装settings与独立草稿；不提交、不探测、不续任务 |
+| settings-draft | application-settings, current-run | settingsForm, settingsNumbers, inputDrafts, panels, sshProbe | settingsDraftFor/defaults()；打开时从已应用值准备独立草稿；category缺省general，切分类保留整份草稿 | 原workspace inputs/面板姿态及SettingsCategory；分类仅保存会话，不写settings；仅明确apply/configure保存应用settings | 草稿保留，旧已应用设置和有效文件保持 | 直接装草稿/原生阅读，不提交/探测/焦点或连接 |
+| tab-layout | application-settings | repositories.pages.historyColumns, repositories.pages.filesColumns, repositories.pages.searchColumns, repositories.pages.blameColumns, repositories.pages.diffSplitPercent, repositories.pages.commitInfoHeight, repositories.pages.searchSplitPercent, repositories.pages.collaboration | 使用各标签类型的默认列布局和分隔尺寸 | 松手或恢复默认时写入工作区顶层，同类型跨仓库共用 | 保留上一份有效快照，报告已应用的布局，可重试保存 | 直接安装共享布局，旧工作区优先继承活动标签的自定义值 |
+| task-lifetime | current-run | jobs, updates, diagnostics, commandSequences | 当前运行无旧任务；原execution/target/job代次/Binding限定寿命 | 不保存任务/取消意图为待执行动作；实际记录按原operation存储 | 保实际事实与原事务取消结算，不伪造业务成功 | 不恢复旧执行/PID/取消请求；独立读取按保存目标重新取得资源 |
+| theme | application-settings, current-run | themes, themePreview, panels, settingsForm | defaults()原主题/主题编辑初值；草稿/预览/已应用调色板分离 | 原settings、主题目录文件及workspace编辑草稿/阅读；导出仅显式目标 | 保旧有效主题/设置与未提交草稿；已完成外部前缀如实报告 | 直接安装主题/草稿，Context只拿值副本；不apply/preview/save/import/export |
+| undo | repository, page, file, current-run | repositories.undo, repositories.pages, commandSequences | 原真实逆向栈/端点；不从记录文字推导 | 原workspace/settings及paired snapshot的真实载荷和组合完成前缀 | 保真实已应用前缀与可恢复配对证据，明确失败，不吞入新草稿 | 独立安装栈/值与只读重建，不自动执行Undo/Redo或续组合 |
+| update-restart | application-settings, current-run | updates, restart, panels | 原selfupdate状态机/空当前任务；从实际journal恢复可观察状态 | 原selfupdate事务journal/备份及受保护的原workspace/settings快照 | 原事务按真实验证/回滚结算；workspace失败保原进程/现场 | 独立安装原现场与事务可观察结果，不续下载/安装/未完成命令；新进程健康握手归原启动生命周期 |
+| version-files | page, current-run | versionFiles, repositories.pages | 原文件候选默认类型/空筛选，原版本目标与草稿分离 | 原workspace候选面板目标、筛选/布局及阅读；cache/任务不保存 | 保原应用候选/旧快照及未提交输入，原执行失败 | 直接装面板/目标，必要独立只读重建，不激活文件或续旧任务 |
+| workspace | repository, page, file, current-run | repositories, activeRepository, activePage, panels | newPage/新仓库默认页与空集合；既有现场优先 | 原workspace v2/catalog/最近记录；草稿和阅读独立捕获 | 旧有效快照保留，原根实际前缀及失败可查询 | 独立快照安装后必要只读重建；不重放创建/关闭/切换/焦点 |
+
+## 实际效果、任务与通知
+
+命名空间以 `.*` 限定领域，核心在交换模型前校验；保存前的明确预检不发布事实。`read`使用原读取取消合同；`transaction`等实际验证/回滚结算。共同附带效果列在每个操作合同中，不能用于建立新用户根。
+
+| 合同 | 实际效果 | 允许任务策略 | 任务归属与取消 | 结果通知 |
+| --- | --- | --- | --- | --- |
+| auxiliary | panel.*, command.*, commands.*, operations.*, settings.*, activity.*, toolbar.*, titlebar.*, automation.*, repository.draft.*, repository.inputs.*, repo.draft.*, ssh.draft.*, message.*, navigation.*, navigator.*, version-files.*, log.*, panel.closed, panel.focus.deferred, settings.closed, titlebar.usage.saved, task.cancel.requested, panel.task.cancel.requested | read | 原执行的明确文件/领域读取；快照与派生读取另属所属生命周期 | 实际receipt和原根终态；失败/取消/已完成前缀分开 |
+| cancel | task.*, panel.task.*, update.*, log.*, panel.closed, panel.focus.deferred, settings.closed, titlebar.usage.saved, task.cancel.requested, panel.task.cancel.requested |  | 只取消原任务/代次；读取封闭，事务等待实际结果；不创建无关任务 | 取消请求与被取消原根终态分开，保真实已完成前缀 |
+| catalog | panel.opened, panel.refreshed, catalog.*, profile.*, connection.*, execution.*, repository.*, worktree.*, page.*, history.*, file.*, reading.*, directory.*, sidebar.*, version-files.*, ssh.*, search.context.target.applied, panel.closed, panel.focus.deferred, settings.closed, titlebar.usage.saved, task.cancel.requested, panel.task.cancel.requested | read | 原Store/来源/目标与冻结Binding；只原必需任务或明确事务结算 | 实际保存、读取、取消/部分完成与终态逐步归原根 |
+| collaboration | collaboration.*, panel.closed, panel.focus.deferred, settings.closed, titlebar.usage.saved, task.cancel.requested, panel.task.cancel.requested | read | atomic local store; cancellable anchor navigation and derived Git branch reads | durable revision and explicit target |
+| command-definitions | definition.*, command.*, commands.*, sequence.*, panel.closed, panel.focus.deferred, settings.closed, titlebar.usage.saved, task.cancel.requested, panel.task.cancel.requested |  | Source编辑同步；执行仅原编译计划/子根/任务，恢复不执行 | 实际Source接受/保存/组合前缀及终态；原生InputVersion只组件确认 |
+| execution-configuration | git.*, ssh.*, settings.*, catalog.execution.synced, panel.closed, panel.focus.deferred, settings.closed, titlebar.usage.saved, task.cancel.requested, panel.task.cancel.requested | read | 原执行配置意图/设置scene与冻结探测资源；成功后同步真实catalog默认项 | git/ssh实际探测、settings已保存和catalog同步分步事实；失败保真实前缀 |
+| external-output | clipboard.*, file.exported, export.*, artifact.export.*, panel.closed, panel.focus.deferred, settings.closed, titlebar.usage.saved, task.cancel.requested, panel.task.cancel.requested | read | 原冻结载荷/目标/Binding及受限handoff；取消/失败结算原资源 | 以实际外部交接完成为准；部分/失败不冒充成功，不要求Undo |
+| log-console | panel.opened, panel.refreshed, log.*, task.*, reader.*, panel.closed, panel.focus.deferred, settings.closed, titlebar.usage.saved, task.cancel.requested, panel.task.cancel.requested | read | 原store/run/console intent与任务；恢复独立，迟到拒绝 | 只实际console结果与外部交接；失败/取消/PID释放归原任务 |
+| observation |  |  | none:observation | 独立只读Data/查询错误；不生成业务成功收据 |
+| preferences | favorite.*, sidebar.*, search.records.*, search.record.*, search-records.*, panel.closed, panel.focus.deferred, settings.closed, titlebar.usage.saved, task.cancel.requested, panel.task.cancel.requested |  | 同步准备/保存/实际发布；不自动启动Git读取 | 保存失败与实际应用前缀按原根通知；无变化不伪造变化 |
+| reader | reader.*, panel.closed, panel.focus.deferred, settings.closed, titlebar.usage.saved, task.cancel.requested, panel.task.cancel.requested |  | 只操作已加载原文档；派生渲染归文件/页面生命周期，不建资源命令根 | 原文档/参数/内容版本核对后实际发布，拒绝旧候选/原生确认 |
+| reading | page.*, history.*, reading.*, file.*, files.*, directory.*, sidebar.*, version-files.*, search.*, blame.*, diff.*, layout.*, focus.*, editor.*, markdown.*, image.*, panel.closed, panel.focus.deferred, settings.closed, titlebar.usage.saved, task.cancel.requested, panel.task.cancel.requested | read | 原execution+原parent+原target/version/job.seq+冻结Binding；必需读取取消封闭原根 | 具体结果沿原任务发布；失败/迟到不改替换目标，快照安装无根 |
+| repository | tag.*, message.opened, repository.*, worktree.*, page.*, history.*, file.*, reading.*, directory.*, sidebar.*, search.*, blame.*, version-files.*, navigation.*, settings.*, git.*, ssh.*, execution.*, panel.closed, panel.focus.deferred, settings.closed, titlebar.usage.saved, task.cancel.requested, panel.task.cancel.requested | read | 原执行/页面/来源/版本和冻结Binding；独立恢复另有端口 | 原根收据及实际终态；已重建/已关闭前缀如实保留 |
+| selection | history.*, file.*, page.*, reading.*, search.*, blame.*, directory.*, panel.closed, panel.focus.deferred, settings.closed, titlebar.usage.saved, task.cancel.requested, panel.task.cancel.requested | read | 原执行/目标的明确读取或精确同根复用；晚到及取消失效 | 选择实际前缀与后续读取成功/失败分别通知，不把调用或UI摘要当成功 |
+| theme | theme.*, settings.*, panel.closed, panel.focus.deferred, settings.closed, titlebar.usage.saved, task.cancel.requested, panel.task.cancel.requested | read | 文件对话框/IO明确原执行归属；取消不apply草稿 | 真实保存/导入/预览事实及原根终态；附带关闭同根 |
+| undo | history.*, favorite.*, sidebar.*, search.*, undo.*, redo.*, page.*, repository.*, reading.*, file.*, directory.*, navigation.*, workspace.*, panel.closed, panel.focus.deferred, settings.closed, titlebar.usage.saved, task.cancel.requested, panel.task.cancel.requested | read | 固定原Store/栈端点/载荷/Binding；读取成功后移栈，事务取消守原屏障 | 原逆向根/子步骤的实际效果，失败/取消/保存前缀与终态明确 |
+| update-restart | panel.opened, panel.refreshed, update.*, app.restart.*, panel.closed, panel.focus.deferred, settings.closed, titlebar.usage.saved, task.cancel.requested, panel.task.cancel.requested | read, transaction | 原update/restart意图/代次；事务取消等待实际验证/回滚/退出释放 | 退出换包以 staged 记录交接，以新版实际校验和会话恢复确认健康。框架重启只记录请求，普通重启记录实际创建的进程 |
+
+用户preset/composite根关联user-sequence-plan、command-definitions与compiled-sequence；只拥有原编译计划sequence屏障，子步骤继续各自注册合同和实际完成前缀。源文本、已保存定义、运行计划及原生输入状态相互独立，恢复不会继续组合。

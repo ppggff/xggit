@@ -1,0 +1,54 @@
+package app
+
+import "xggit/internal/detailview"
+
+func infoDocumentIdentity(p *page) string {
+	return preferenceKey(p.commit)
+}
+func (p *page) infoReadingValue() detailview.Reading {
+	if p != nil && p.infoSourceOwner == p {
+		pose, ok := p.infoSource.Read()
+		if ok && pose.Ready && pose.Version == p.infoReadingVersion && pose.Scene == p.infoSourceScene && pose.DocumentID == p.infoSourceDocument && pose.DocumentID == infoDocumentIdentity(p) && validHistoryCoordinate(float64(pose.X)) && validHistoryCoordinate(float64(pose.Y)) {
+			return detailview.Reading{X: pose.X, Y: pose.Y}
+		}
+	}
+	if p == nil {
+		return detailview.Reading{}
+	}
+	return detailview.Reading{X: p.infoX, Y: p.infoY}
+}
+func (p *page) captureInfoComponentPose() {
+	if p == nil {
+		return
+	}
+	pose := p.infoReadingValue()
+	p.infoX, p.infoY = pose.X, pose.Y
+}
+
+// A target may already have changed while its old, consistent snapshot is
+// still displayed. Archive the last native pose to that exact document only.
+func (p *page) archiveDisplayedInfoPose(display *page) {
+	if p == nil || display == nil || p == display || p.infoSourceOwner != p || p.infoReadingVersion != display.infoReadingVersion {
+		return
+	}
+	pose, ok := p.infoSource.Read()
+	if ok && pose.Ready && pose.Version == display.infoReadingVersion && pose.Scene == p.infoSourceScene && pose.DocumentID == p.infoSourceDocument && pose.DocumentID == infoDocumentIdentity(display) && validHistoryCoordinate(float64(pose.X)) && validHistoryCoordinate(float64(pose.Y)) {
+		display.infoX, display.infoY = pose.X, pose.Y
+	}
+}
+
+// The previous document and rows remain on screen while the next selection
+// reads. Keep their last native positions with their original snapshot.
+func (p *page) archiveDisplayedFilePose(display *page) {
+	if display == nil || display != p.detailSnapshot || !display.loadingSnapshot ||
+		p.currentPath != display.currentPath || p.bodyDocumentVersion != display.bodyDocumentVersion {
+		return
+	}
+	if report, ok := p.fileBodyComponentPose(); ok {
+		display.installBodyComponentPose(report)
+	}
+	if report, ok := p.filesComponentPose(); ok && report.Rows == fileTreeRowsToken(display) {
+		display.filesPosition, display.filesAnchor = report.Reading.Position, report.Reading.Anchor
+		display.filesPositionKnown = true
+	}
+}

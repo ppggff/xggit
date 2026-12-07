@@ -1,0 +1,326 @@
+package historyui
+
+import (
+	"github.com/egoist/mygo/ui"
+	"xggit/internal/historycommand"
+	"xggit/internal/historyview"
+	"xggit/internal/stdwidgets"
+	"xggit/internal/viewui"
+)
+
+func (r *Runtime) Render(c *ui.Context, frame historyview.Snapshot, commands historycommand.Client) Report {
+	scene := frame.Scene()
+	p := r.panes[scene]
+	if p == nil {
+		p = &pane{}
+		r.panes[scene] = p
+	}
+	p.mount(frame)
+	v := p.values
+	p.commands = commands
+	p.focus.Begin(c, v.Scene)
+	defer p.focus.End()
+	c = c.Key(v.Scene)
+	area := ui.Column(c).Fill().MinWidth(0)
+	width := area.Bounds().W
+	if width <= 0 {
+		width, _ = c.Size()
+	}
+	if width <= 0 {
+		width = 1100
+	}
+	if window, _ := c.Size(); window > 0 {
+		width = min(width, window)
+	}
+	area.Children(func() {
+		p.toolbar(c, v, width)
+		if len(v.Conditions) > 0 {
+			p.conditions(c, v, width)
+		}
+		if v.FiltersOpen {
+			p.filters(c, v, width)
+		}
+		if v.FileHistory {
+			ui.Row(c).FillWidth().Padding(2, 5).Gap(4).Children(func() {
+				only, follow := v.OnlyFile, v.Follow
+				if ui.Checkbox(c.Key(v.OnlyFileControl.Key), &only, frame.Text("仅此文件")).Changed() {
+					p.action(v, historyview.Check, v.OnlyFileControl.Key, "only-file", "", "", "button", only)
+				}
+				if ui.Checkbox(c.Key(v.FollowControl.Key), &follow, frame.Text("跟随重命名")).Changed() {
+					p.action(v, historyview.Check, v.FollowControl.Key, "follow", "", "", "button", follow)
+				}
+			})
+		}
+		if v.JobError != "" || len(v.JobControls) > 0 {
+			ui.Row(c).FillWidth().Padding(3, 5).Gap(5).AlignItems(ui.Center).Children(func() {
+				if v.JobError != "" {
+					ui.Text(c, v.JobError).SingleLine().Ellipsis("…").MinWidth(0).Grow(1).TextColor(c.Theme().Danger).Tooltip(v.JobError)
+				}
+				for _, control := range v.JobControls {
+					p.control(c, v, control)
+				}
+			})
+		}
+		if frame.Count() == 0 && v.Empty != "" {
+			ui.Text(c, v.Empty).TextColor(c.Theme().TextMuted).Padding(8)
+		}
+		viewport := ui.Column(c.Key("history-viewport")).Grow(1).FillWidth().MinHeight(0).Clip()
+		viewport.Children(func() {
+			p.table(c, v, width)
+			p.columnResize.Render(c, viewport, &p.list.Columns, "graph", frame.Text("调整分支图列宽"), v.Token, frame.Count() > 0 && p.spacingScope == "")
+			graphWidth := p.graphViewport
+			if graphWidth <= 0 {
+				graphWidth = 140
+			}
+			canvas := historyview.GraphCanvasWidth(v.Lanes, v.GraphLaneSpacing)
+			if canvas > graphWidth {
+				p.graphScroll.X = min(max(float32(0), p.graphScroll.X), canvas-graphWidth)
+				thumbWidth := min(graphWidth, max(float32(18), graphWidth*graphWidth/canvas))
+				travel := graphWidth - thumbWidth
+				left := p.graphWindowX - viewport.Bounds().X
+				thumb := ui.ButtonBase(c.Key("graph-scroll")).Absolute().Left(left + p.graphScroll.X/(canvas-graphWidth)*travel).Bottom(0).Width(thumbWidth).Height(5).Radius(2).Background(c.Theme().Border).Label(frame.Text("分支图横向滚动")).Tooltip(frame.Text("横向滚动查看分支图"))
+				if dx, _, drag := thumb.Dragged(); drag {
+					if travel > 0 {
+						p.graphScroll.X = min(max(float32(0), p.graphScroll.X+dx*(canvas-graphWidth)/travel), canvas-graphWidth)
+					}
+				}
+				step := float32(historyview.NormalizeGraphLaneSpacing(v.GraphLaneSpacing))
+				thumb.OnShortcut(0, ui.KeyLeft, func() { p.graphScroll.X = max(float32(0), p.graphScroll.X-step) })
+				thumb.OnShortcut(0, ui.KeyRight, func() { p.graphScroll.X = min(canvas-graphWidth, p.graphScroll.X+step) })
+			} else {
+				p.graphScroll.X = 0
+			}
+		})
+		if len(v.LoadControls) > 0 || v.Compare.Key != "" || v.SelectionWarning != "" {
+			ui.Row(c).Padding(3, 6).Gap(6).AlignItems(ui.Center).Children(func() {
+				for _, control := range v.LoadControls {
+					p.control(c, v, control)
+				}
+				if v.Compare.Key != "" {
+					p.control(c, v, v.Compare)
+				}
+				if v.SelectionWarning != "" {
+					ui.Text(c, v.SelectionWarning).TextColor(c.Theme().Warning)
+				}
+			})
+		}
+	})
+	p.spacingDialog(c)
+	if p.submitKey != "" {
+		p.action(v, historyview.Button, p.submitKey, "", "", "", "button", false)
+		p.submitKey = ""
+	}
+	report := p.report
+	p.report = Report{}
+	report.Scene = v.Scene
+	report.Reading = p.reading()
+	report.GraphViewport = p.graphViewport
+	if !stdwidgets.PointerHeld(c) && !p.columnsPending && !sameColumnLayout(report.Reading.Columns, v.Reading.Columns) {
+		report.HasColumns = true
+		p.columnsPending = true
+	}
+	return report
+}
+func (p *pane) toolbar(c *ui.Context, v historyview.Values, width float32) {
+	primary := func() {
+		mode := p.frame.Text("过滤")
+		if v.LocateMode {
+			mode = p.frame.Text("定位")
+		}
+		p.menuButton(c, v, v.TargetKey+":search-mode", mode, v.SearchMode).
+			Label(p.frame.Text("搜索模式") + " · " + mode)
+		style := p.frame.Style()
+		group := viewui.SearchFieldGroup(c.Key("search-group"), viewui.TextDecoration{Decorated: style.InputDecorated, Border: style.InputBorder})
+		group.Children(func() {
+			if !v.LocateMode && v.Kind != "" && v.Kind != "commit" {
+				label := v.Kind
+				for _, kind := range v.Kinds {
+					if kind.ID == v.Kind {
+						label = kind.Label
+					}
+				}
+				if ui.Button(c.Key("clear-kind"), label+" ×").Height(viewui.SearchFieldButtonHeight).Label(p.frame.Text("恢复综合搜索")).Tooltip(p.frame.Text("移除类型，保留搜索草稿")).Clicked() {
+					p.action(v, historyview.Edit, "", "kind", "commit", "", "button", false)
+				}
+			}
+			scope := v.Scope
+			if v.LocateMode {
+				scope = v.FindScope
+			}
+			input := p.textField(c, v, "query", v.Query).Description(scope).Grow(1).Shrink(1).Border(0, c.Theme().Border).Radius(0)
+			if input.FocusVisible() {
+				group.Border(1, c.Theme().Focus)
+			}
+			if !v.LocateMode {
+				p.searchKinds(c, v)
+			}
+			if v.Query.Value != "" {
+				p.control(c, v, v.ClearQuery)
+			}
+			if !v.LocateMode && v.ShowRegexp {
+				p.control(c, v, v.RegexpControl)
+			}
+			if !v.LocateMode && v.CodeRevision != "" {
+				ui.Text(c, v.CodeRevision).Font("monospace").FontSize(10)
+			}
+			if v.LocateMode {
+				ui.Text(c, v.FindStatus).FontSize(10).TextColor(c.Theme().TextMuted).SingleLine().Tooltip(v.FindScope)
+				for _, control := range v.Navigation {
+					p.control(c, v, control)
+				}
+				p.control(c, v, v.Search)
+			} else {
+				p.control(c, v, v.Search)
+				p.records(c, v)
+			}
+		})
+	}
+	secondary := func() {
+		for _, control := range v.ResultControls {
+			p.control(c, v, control)
+		}
+		if len(v.ResultMenu) > 0 {
+			p.menuButton(c, v, v.TargetKey+":results", p.frame.Text("结果"), v.ResultMenu).Label(p.frame.Text("结果操作")).Border(0, c.Theme().Border)
+		}
+		if !v.LocateMode {
+			for _, control := range v.Navigation {
+				p.control(c, v, control)
+			}
+		}
+		if len(v.FilterMenu) > 0 {
+			p.menuButton(c, v, v.Filters.Key, v.Filters.Label, v.FilterMenu)
+		} else {
+			p.control(c, v, v.Filters)
+		}
+		ui.ButtonBase(c.Key(v.TargetKey+":more")).Menu(func(menu *ui.Menu) {
+			p.menuItems(menu, v, v.More)
+			menu.Separator()
+			if menu.Item(p.frame.Text("调整列布局")).Checked(p.showColumns).Chosen() {
+				p.showColumns = !p.showColumns
+			}
+		}).Radius(3).Size(26, 24).Label(p.frame.Text("更多")).Tooltip(p.frame.Text("更多")).Children(func() { p.icon(c, "more").Size(16, 16) })
+		if v.Shallow {
+			ui.Text(c, p.frame.Text("浅克隆")).FontSize(10).TextColor(c.Theme().Warning).Tooltip(p.frame.Text("仅显示本地已有历史；更早提交未包含在此克隆中"))
+		}
+		ui.Text(c, v.Count).FontSize(10).TextColor(c.Theme().TextMuted).Tooltip(v.CountTooltip)
+	}
+	if width < 760 {
+		ui.Row(c.Key("primary")).FillWidth().MinWidth(0).Padding(3, 5).Gap(4).AlignItems(ui.Center).Children(primary)
+		ui.Row(c.Key("secondary")).FillWidth().MinWidth(0).Padding(3, 5).Gap(4).AlignItems(ui.Center).Children(secondary)
+	} else {
+		ui.Row(c.Key("primary")).FillWidth().MinWidth(0).Padding(3, 5).Gap(4).AlignItems(ui.Center).Children(func() { primary(); secondary() })
+	}
+
+}
+func (p *pane) filters(c *ui.Context, v historyview.Values, width float32) {
+	dates := func() {
+		p.textField(c, v, "since", v.Since).Width(95)
+		p.clearField(c, v, "since")
+		p.textField(c, v, "until", v.Until).Width(95)
+		p.clearField(c, v, "until")
+	}
+	area := ui.Column(c).FillWidth()
+	c.Root().OnShortcut(0, ui.KeyEscape, func() {
+		composing := false
+		for _, active := range p.composing {
+			composing = composing || active
+		}
+		if !composing {
+			p.action(v, historyview.Button, v.CloseFilters.Key, "", "", "", "shortcut", false)
+		}
+	})
+	area.Children(func() {
+		ui.Row(c).FillWidth().MinWidth(0).Padding(2, 5).Gap(4).AlignItems(ui.Center).Children(func() {
+			p.textField(c, v, "path", v.Path).Grow(1).Shrink(1)
+			p.clearField(c, v, "path")
+			if width >= 700 {
+				dates()
+			}
+			p.control(c, v, v.AddFilter)
+			p.control(c.Key("close-filters"), v, v.CloseFilters)
+		})
+		if width < 700 {
+			ui.Row(c).FillWidth().Padding(2, 5).Gap(4).Children(dates)
+		}
+	})
+}
+func (p *pane) records(c *ui.Context, v historyview.Values) {
+	button := p.control(c, v, v.Records)
+	open := v.RecordsOpen
+	ui.Popover(c, button, &open, func() {
+		ui.Column(c).Width(min(float32(440), max(float32(240), c.Root().Bounds().W-32))).Padding(7).Gap(5).Children(func() {
+			ui.Row(c).FillWidth().Children(func() {
+				p.textField(c, v, "search-records", v.RecordFilter).Grow(1).Shrink(1)
+				p.clearField(c, v, "search-records")
+			})
+			ui.Scroll(c).MaxHeight(340).FillWidth().Children(func() {
+				if len(v.RecordsList) == 0 {
+					ui.Text(c, p.frame.Text("没有搜索记录")).Padding(8).TextColor(c.Theme().TextMuted)
+				}
+				for _, record := range v.RecordsList {
+					ui.Row(c.Key(record.Key)).FillWidth().MinWidth(0).Gap(4).AlignItems(ui.Center).Children(func() {
+						b := ui.ButtonBase(c.Key(record.Replay.Key)).Role(ui.RoleButton).Label(record.Replay.Label).Disabled(record.Disabled).Grow(1).MinWidth(0).Shrink(1).Padding(5, 6).Radius(3).Tooltip(record.Tooltip)
+						if b.Hovered() || b.FocusVisible() {
+							b.Background(c.Theme().SurfaceHover)
+						}
+						b.Children(func() {
+							ui.Column(c).FillWidth().MinWidth(0).Children(func() {
+								ui.Text(c, record.Title).SingleLine().Ellipsis("…").FillWidth()
+								ui.Text(c, record.Detail).FontSize(10).TextColor(c.Theme().TextMuted).SingleLine().Ellipsis("…").FillWidth()
+							})
+						})
+						if b.Clicked() {
+							p.action(v, historyview.Button, record.Replay.Key, "", "", "", "button", false)
+						}
+						p.control(c, v, record.Star)
+						p.control(c, v, record.Delete)
+					})
+				}
+			})
+			p.control(c, v, v.RecordsClear)
+		})
+	}).Label(p.frame.Text("搜索记录与收藏"))
+	if open != v.RecordsOpen {
+		p.action(v, historyview.RecordsPanel, "", "", "", "", "internal", open)
+	}
+}
+
+func (p *pane) clearField(c *ui.Context, v historyview.Values, name string) {
+	for _, field := range v.ClearFields {
+		if field.Name == name {
+			p.control(c, v, field.Control)
+		}
+	}
+}
+func (p *pane) conditions(c *ui.Context, v historyview.Values, width float32) {
+	ui.Scroll(c).TrackScroll(&p.conditionScroll).FillWidth().MinWidth(0).MaxHeight(90).Label(p.frame.Text("当前筛选条件")).Children(func() {
+		ui.Row(c).FillWidth().Wrap().Gap(4).Padding(2, 5).Children(func() {
+			seen := false
+			for _, condition := range v.Conditions {
+				if condition.Alternative {
+					if seen {
+						ui.Text(c, p.frame.Text("或")).FontSize(10).TextColor(c.Theme().TextMuted).Padding(3, 1)
+					}
+					seen = true
+				}
+				ui.Row(c).MinWidth(0).MaxWidth(max(float32(100), width-12)).Gap(0).AlignItems(ui.Center).Radius(3).Background(c.Theme().Surface).Children(func() {
+					b := ui.ButtonBase(c.Key(condition.Key)).Role(ui.RoleButton).Label(condition.Accessible).MinWidth(0).MaxWidth(max(float32(60), width-34)).Shrink(1).Padding(3, 6).Gap(4).Radius(3).Tooltip(condition.Tooltip).ContextMenu(func(m *ui.Menu) { p.menuItems(m, v, condition.Menu) })
+					if b.Hovered() || b.FocusVisible() {
+						b.Background(c.Theme().SurfaceHover)
+					}
+					b.Children(func() {
+						icon := p.icon(c, condition.Icon)
+						if condition.LaneColor.A != 0 {
+							icon.TextColor(condition.LaneColor)
+						}
+						ui.Text(c, condition.Label).FontSize(11).SingleLine().Ellipsis("…").MinWidth(0).Shrink(1)
+					})
+					if b.Clicked() {
+						p.action(v, historyview.Button, condition.Key, "", "", "", "button", false)
+					}
+					p.control(c, v, condition.Remove)
+				})
+			}
+		})
+	})
+}

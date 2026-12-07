@@ -1,0 +1,149 @@
+package app
+
+import (
+	"testing"
+	"xggit/internal/gitread"
+	"xggit/internal/graph"
+)
+
+func TestNavigationAcrossPages(t *testing.T) {
+	main, blame := &page{}, &page{}
+	v := func(p *page, id string) visit { return visit{page: p, commit: gitread.Commit{OID: id}} }
+	n := navigation{}
+	n.push(v(main, "a"))
+	n.push(v(blame, ""))
+	n.push(v(main, "b"))
+	if !n.can(-1) || n.can(1) {
+		t.Fatal("incorrect bounds")
+	}
+	n.index--
+	if n.visits[n.index].page != blame {
+		t.Fatal("did not return to blame")
+	}
+	n.push(v(main, "c"))
+	if len(n.visits) != 3 || n.visits[2].commit.OID != "c" || n.can(1) {
+		t.Fatal("forward branch not truncated")
+	}
+	n.remove(blame)
+	if len(n.visits) != 2 || n.index != 1 {
+		t.Fatal("closed tab retained")
+	}
+}
+func TestNavigationLoadingAndLimit(t *testing.T) {
+	p := &page{}
+	n := navigation{}
+	n.push(visit{page: p})
+	n.push(visit{page: p, commit: gitread.Commit{OID: "loaded"}})
+	if len(n.visits) != 1 {
+		t.Fatal("load added empty history stop")
+	}
+	for i := 0; i < 120; i++ {
+		n.push(visit{page: &page{}})
+	}
+	if len(n.visits) != 100 || n.index != 99 {
+		t.Fatal("unbounded history")
+	}
+	n.remove(n.visits[99].page)
+	if n.index != 98 {
+		t.Fatal("bad current after close")
+	}
+}
+
+func TestNavigationComparisonAndClosedForwardPage(t *testing.T) {
+	p, other := &page{}, &page{}
+	n := navigation{}
+	first := visit{page: p, commit: gitread.Commit{OID: "new"}, comparison: gitread.Comparison{Old: "parent", New: "new"}}
+	pair := first
+	pair.comparison.Old = "another"
+	n.push(first)
+	n.push(pair)
+	if len(n.visits) != 2 {
+		t.Fatal("comparison endpoints were lost")
+	}
+	n.push(visit{page: other})
+	n.index = 1
+	n.remove(other)
+	if n.can(1) || n.index != 1 || n.visits[1].comparison.Old != "another" {
+		t.Fatal("closed forward page was retained or comparison changed")
+	}
+	n.push(pair)
+	if len(n.visits) != 2 {
+		t.Fatal("replaying current location added history")
+	}
+}
+
+func TestEmptyHistoryDropsPreviousVersionIdentity(t *testing.T) {
+	p := newPage(&gitread.Repo{Path: "/repo"}, "history", "history")
+	p.commit = gitread.Commit{OID: "tip"}
+	p.comparison = gitread.Comparison{Old: "base", New: "tip"}
+	p.currentPath = "stale.go"
+	p.file = gitread.File{Path: "stale.go"}
+	p.files = []gitread.File{p.file}
+	p.clearCommitDetails("empty")
+	v := capturePage(p)
+	if v.Commit != "" || v.Comparison.New != "" || v.CurrentPath != "" || p.file.Path != "" || len(p.files) != 0 {
+		t.Fatal("empty history retained previous version identity")
+	}
+}
+
+func TestRevealFoldedCommitAndSaveJumpOffset(t *testing.T) {
+	p := newPage(&gitread.Repo{Path: "/repo"}, "history", "history")
+	p.commits = []gitread.Commit{{OID: "merge", Parents: []string{"main", "side"}}, {OID: "main", Parents: []string{"root"}}, {OID: "side", Parents: []string{"root"}}, {OID: "root"}}
+	p.folds["merge"] = true
+	if !revealCommit(p, "side") || p.folds["merge"] || p.row < 0 || p.graph.Rows[p.row].Commit.OID != "side" || !p.selected.Has("side") {
+		t.Fatal("folded target was not revealed")
+	}
+	p.historyStart = 194
+	v := capturePage(p)
+	fresh := newPage(p.repo, "history", "history")
+	applyPageInputs(fresh, v)
+	if fresh.historyStart != 194 || fresh.query.Skip != 194 {
+		t.Fatal("located history offset lost on restore")
+	}
+	a, b := currentVisit(p), currentVisit(p)
+	b.start = 0
+	if sameVisit(a, b) {
+		t.Fatal("different history windows collapsed into one visit")
+	}
+}
+
+func TestBackRestoresPaginationAndInvalidatesPendingHistory(t *testing.T) {
+	p := newPage(&gitread.Repo{Path: "/repo"}, "history", "history")
+	p.commits = []gitread.Commit{{OID: "first"}}
+	p.more = true
+	v := currentVisit(p)
+	p.historyStart = 194
+	p.more = false
+	p.historyJob.busy = true
+	generation := p.historyJob.seq
+	restoreHistoryWindow(p, v)
+	if !p.more || p.historyStart != 0 || p.historyJob.busy || p.historyJob.seq == generation {
+		t.Fatal("back lost pagination or kept pending completion")
+	}
+}
+func TestNewSelectionInvalidatesPendingLocate(t *testing.T) {
+	a, _, p := operationFixture(t)
+	p.locationJob.busy = true
+	generation := p.locationJob.seq
+	result := selectHistory(t, a, p, uiCommandArgs{Mode: "clear"})
+	if result.Status != "completed" {
+		t.Fatal("formal selection failed", result.Status, result.Error)
+	}
+	if p.locationJob.busy || p.locationJob.seq == generation {
+		t.Fatal("old locate can override newer selection")
+	}
+}
+
+func TestRevealVisibleCommitReusesLayout(t *testing.T) {
+	p := newPage(&gitread.Repo{}, "历史", "history")
+	p.commits = []gitread.Commit{{OID: "merge", Parents: []string{"main", "side"}}, {OID: "main", Parents: []string{"base"}}, {OID: "side", Parents: []string{"base"}}, {OID: "base"}}
+	p.graph = graph.Build(p.commits, nil)
+	before := &p.graph.Rows[0]
+	p.selected.Add("side")
+	if !revealCommit(p, "main") || &p.graph.Rows[0] != before || p.row != 1 || p.selected.Len() != 1 || !p.selected.Has("main") {
+		t.Fatal("visible jump rebuilt layout or lost identity")
+	}
+	if revealCommit(p, "missing") || p.row != 1 || !p.selected.Has("main") {
+		t.Fatal("unknown jump changed selection")
+	}
+}

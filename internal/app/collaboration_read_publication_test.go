@@ -1,0 +1,148 @@
+package app
+
+import (
+	"fmt"
+	"github.com/egoist/mygo/ui"
+	"os"
+	"path/filepath"
+	"testing"
+	"xggit/internal/collaboration"
+)
+
+func TestCollaborationRemainingReadPublication(t *testing.T) {
+	for _, route := range []string{"page.refresh", "history.locate", "recent-file", "recent-blame"} {
+		for _, inline := range []bool{false, true} {
+			for _, mode := range []string{"composing", "confirmed", "save-failed"} {
+				composing := mode == "composing"
+				t.Run(fmt.Sprintf("%s/%s/inline=%v", route, mode, inline), func(t *testing.T) {
+					a, p, wait := collaborationFixture(t)
+					s := a.current()
+					args := uiCommandArgs{Page: p.id}
+					command := route
+					if route == "recent-file" || route == "recent-blame" {
+						open := "file.history"
+						if route == "recent-blame" {
+							open = "file.blame"
+						}
+						readRun(t, a, wait, open, uiCommandArgs{Revision: p.commit.OID, Path: "other.txt"})
+						visit := rememberRecentPage(t, a, s.current())
+						closePageForTest(t, a, s)
+						args = uiCommandArgs{Target: recentPageID(visit)}
+						command = "navigation.recent.open"
+					} else if route == "history.locate" {
+						args.Target = p.commit.Parents[0]
+					}
+
+					target := "thread:commit:" + p.commit.OID
+					if inline {
+						readRun(t, a, wait, "file.select", uiCommandArgs{Path: "other.txt"})
+						anchor, err := collaborationLineAnchor(p, "new", 1, 1)
+						if err != nil {
+							t.Fatal(err)
+						}
+						target = anchorEditor(anchor)
+					}
+					collabRun(t, a, p, "collaboration.view", collaboration.Request{Kind: "edit", Target: target})
+					var hook func()
+					tt := ui.NewTester(func(c *ui.Context) {
+						if hook != nil {
+							fn := hook
+							hook = nil
+							fn()
+						}
+						a.view(c)
+					}, 1200, 900)
+					if err := tt.Click("讨论草稿"); err != nil {
+						t.Fatal(err)
+					}
+					tt.Type("saved")
+					draftID := p.id + "/" + p.collaboration.Editing
+					q := fileSelectionQueue(a)
+					result := a.ExecuteUICommand(a.pageCommandRequest(command, string(commandArguments(args))))
+					if result.Status != "accepted" {
+						t.Fatal(result.Error)
+					}
+					restore := func() {}
+					if mode == "save-failed" {
+						path := filepath.Join(filepath.Dir(prefPath()), "collaboration.json")
+						backup := path + ".saved"
+						if err := os.Rename(path, backup); err != nil {
+							t.Fatal(err)
+						}
+						if err := os.Mkdir(path, 0700); err != nil {
+							t.Fatal(err)
+						}
+						restored := false
+						restore = func() {
+							if !restored {
+								if err := os.Remove(path); err != nil {
+									t.Fatal(err)
+								}
+								if err := os.Rename(backup, path); err != nil {
+									t.Fatal(err)
+								}
+								restored = true
+							}
+						}
+						defer restore()
+					}
+					if composing {
+						tt.Compose("候选", 2)
+						fileSelectionApply(t, q)
+					} else {
+						hook = func() { fileSelectionApply(t, q) }
+						tt.Type(" late")
+					}
+					done, _ := a.UICommandResult(result.RequestID)
+					if mode != "confirmed" {
+						blocked := false
+						for _, task := range done.Tasks {
+							if task.Status == "input_blocked" {
+								blocked = true
+							}
+							if task.Status == "content-error" {
+								t.Fatal("handoff failure relabeled", task)
+							}
+						}
+						if !blocked {
+							t.Fatal("missing input-blocked task", done.Tasks)
+						}
+					}
+					if mode == "save-failed" {
+						if done.Status != "failed" || done.Error == nil || done.Error.Code != "input_blocked" || a.current().current() != p || p.restoreDetail != nil || a.collaboration.pending[draftID].Body != "saved late" {
+							t.Fatal("save failure detached input", done)
+						}
+						restore()
+						if err := tt.Click("重试保存草稿"); err != nil {
+							t.Fatal(err)
+						}
+						retry := a.ExecuteUICommand(a.pageCommandRequest(command, string(commandArguments(args))))
+						retry = waitReadLifecycle(t, a, q, retry)
+						if retry.Status != "completed" || a.collaboration.store.Snapshot().Drafts[draftID].Body != "saved late" {
+							t.Fatal("save retry failed", retry)
+						}
+					} else if composing {
+						if capture, ok := a.captureCollaborationInput(s, p); !ok || !capture.Composing || p.restoreDetail != nil {
+							t.Fatal("editor was detached during publication")
+						}
+						if done.Status != "failed" || done.Error == nil || done.Error.Code != "input_blocked" || a.current().current() != p || s.pages.At(0) != p {
+							t.Fatal("replaced live editor", done.Status, done.Error)
+						}
+						tt.Type(" confirmed")
+						retry := a.ExecuteUICommand(a.pageCommandRequest(command, string(commandArguments(args))))
+						retry = waitReadLifecycle(t, a, q, retry)
+						if retry.Status != "completed" || a.collaboration.store.Snapshot().Drafts[draftID].Body != "saved confirmed" {
+							t.Fatal("retry lost input", retry.Status, retry.Error)
+						}
+					} else {
+						done = waitReadLifecycle(t, a, q, done)
+						if done.Status != "completed" || a.collaboration.store.Snapshot().Drafts[draftID].Body != "saved late" {
+							t.Fatal("lost late input", done.Status, done.Error)
+						}
+					}
+				})
+			}
+		}
+	}
+
+}

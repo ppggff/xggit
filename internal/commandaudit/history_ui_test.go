@@ -1,0 +1,65 @@
+package commandaudit
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+func TestHistoryBoundaryRejectsWritableProjectionCallbacksAndReceiptBypass(t *testing.T) {
+	for _, tc := range []struct{ file, source, want string }{
+		{"internal/historyrow/escape.go", `import "xggit/internal/gitread";func load(){_,_=gitread.Open(nil, "x")}`, "row document escapes detached values"},
+		{"internal/historyrow/escape.go", `type Document struct{Rows []graph.Row}`, "row document escapes detached values"},
+		{"internal/historyview/commit_rows.go", `func NewCommitRows(d historyrow.Document, f func()) Snapshot{return Snapshot{}}`, "API permits hidden authority"},
+		{"internal/historyui/nested/helper.go", `import a "xggit/internal/app";var owner *a.App`, "imports authority"},
+		{"internal/historyui/helper.go", `import "os";func f(){os.ReadFile("x")}`, "imports authority"},
+		{"internal/historyui/helper.go", `type Hidden struct{Callback func()}`, "stores callback"},
+		{"internal/historyui/helper.go", `type Hidden struct{Owner *ui.ListState}`, "projection or report leaks authority field"},
+		{"internal/historyui/helper.go", `func(r *Runtime)Source(scene string,owner *App)ReadingSource{return ReadingSource{}}`, "API permits hidden authority"},
+		{"internal/historyui/helper.go", `type ReadingSource struct{Runtime *Runtime}`, "projection or report leaks authority field"},
+		{"internal/historyui/helper.go", `func(r *Runtime)Render(c *ui.Context,s historyview.Snapshot,callback func())Report{return Report{}}`, "API permits hidden authority"},
+		{"internal/historyui/helper.go", `import h "xggit/internal/historycommand";func f(){_=h.Bind}`, "renderer constructs command callbacks"},
+		{"internal/historyui/helper.go", `func(p *pane)f(){callback:=p.commands.Select;_=callback}`, "renderer aliases command authority"},
+		{"internal/historyui/helper.go", `func(p *pane)f(){_=p.list.Window().Services()}`, "executes outside semantic port"},
+		{"internal/historyview/helper.go", `type Values struct{Owner *App}`, "projection or report leaks authority field"},
+		{"internal/historyview/helper.go", `func(s Snapshot)Values()Values{return s.values}`, "projection clone missing"},
+		{"internal/historyview/find.go", `import "regexp";func(s Snapshot)WithFind(m *regexp.Regexp)Snapshot{return s}`, "API permits hidden authority"},
+		{"internal/historyview/find.go", `import "xggit/internal/viewui";func f(){_=viewui.TextInput}`, "find model uses unreviewed view primitive"},
+		{"internal/historycommand/helper.go", `func Execute(id string,args any)Result{return Result{}}`, "command port exposes generic execution"},
+		{"internal/historycommand/helper.go", `type Client struct{Execute func(string)Result}`, "command port retains extra capability"},
+		{"internal/app/helper.go", `import h "xggit/internal/historycommand";func f(){_=h.Bind}`, "command factory escapes Core assembly"},
+		{"internal/app/history_reading.go", `func(p *page)historyComponentPose(){return report,true}`, "snapshot primitive source guard missing"},
+		{"internal/app/history_host.go", `func(a *App)installHistoryComponentReading(){p.historyPosition=report.Reading.Position}`, "original command or receipt guard missing"},
+
+		{"internal/app/workspace_state.go", `func captureReading(p *page){v.Columns=native.Reading.Columns}`, "snapshot saves native business preview"},
+		{"internal/app/history_reading.go", `func(p *page)captureHistoryComponentPose(){p.queryText="hidden"}`, "release primitive writes business state"},
+		{"internal/app/workspace_state.go", `func(a *App)endWorkspaceFrame(){a.historyUI.ReleaseScenes(nil);a.historyMounted.captureHistoryComponentPose()}`, "assembly releases native reading before capture"},
+		{"internal/app/history_reading.go", `func(a *App)historyView(){helper(a)}`, "assembly calls unbounded helper"},
+		{"internal/app/history_reading.go", `func(a *App)historyView(){p.queryText="hidden"}`, "assembly writes business state"},
+		{"internal/app/history_reading.go", `func(a *App)historyView(){ui.Button(c,"x").OnClick(func(){a.invokeCommand(id,source,args)})}`, "assembly captures business closure"},
+		{"internal/app/history_command_port.go", `func(b *historyCommandBridge)selectIntent(){return accepted}`, "original command or receipt guard missing"},
+		{"internal/app/history_host.go", `func(a *App)consumeHistoryReport(){a.ExecuteUICommand(request)}`, "original command or receipt guard missing"},
+		{"internal/app/old.go", `func bindHistorySelection(){}`, "retired native business renderer"},
+	} {
+		t.Run(tc.want+"/"+tc.source, func(t *testing.T) {
+			root := t.TempDir()
+			writeSource(t, root, "base.go", fixture)
+			path := filepath.Join(root, tc.file)
+			if err := os.MkdirAll(filepath.Dir(path), 0700); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(path, []byte("package fixture\n"+tc.source), 0600); err != nil {
+				t.Fatal(err)
+			}
+			report, err := Scan(root)
+			if err != nil {
+				t.Fatal(err)
+			}
+			issues := strings.Join(Check(report, reviewed(report)), "\n")
+			if !strings.Contains(issues, tc.want) {
+				t.Fatal("review concealed history authority", issues)
+			}
+		})
+	}
+}

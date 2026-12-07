@@ -1,0 +1,459 @@
+package app
+
+import (
+	"bytes"
+	"encoding/json"
+	"github.com/egoist/mygo/ui"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"xggit/internal/gitread"
+)
+
+func TestDetailCommitInfoHeightSharesByTabKind(t *testing.T) {
+	a, p, _ := readingFixture(t)
+	ensureUndoStorage(t, a)
+	s := a.current()
+	tt := ui.NewTester(func(c *ui.Context) { a.detailView(c, s, p) }, 1000, 590)
+	if err := tt.Click("完整信息"); err != nil {
+		t.Fatal(err)
+	}
+	settleKeyboard(tt)
+	body, ok := tt.Find("完整提交信息正文")
+	split, ready := tt.Find("layout-resize/commit-info")
+	if !ok || !ready {
+		t.Fatal("commit information split is missing")
+	}
+	x, y := split.X+split.W/2, body.Y+body.H+.5
+	roots := len(a.commands.order)
+	tt.Press(x, y)
+	tt.Move(x, y+55)
+	tt.Frame()
+	if during, _ := tt.Find("完整提交信息正文"); during.H <= body.H || len(a.commands.order) != roots || a.layoutSize("commit-info", p) != 0 {
+		t.Fatal("drag should preview the height without committing", during, body, a.error)
+	}
+	tt.Release(x, y+55)
+	settleKeyboard(tt)
+	height := a.layoutSize("commit-info", p)
+	if height <= body.H || len(a.commands.order) != roots+1 {
+		t.Fatal("release did not apply one resize", height, body, a.error)
+	}
+	if r := mustUICommandResult(t, a, a.commands.order[roots]); r.CommandID != "layout.resize" || r.Status != "completed" || len(r.Receipts) != 1 {
+		t.Fatal(r)
+	}
+	if state := a.UIState(); state.Repositories[0].Pages[0].CommitInfoHeight != height {
+		t.Fatal("commit information height missing from public state")
+	}
+	tt.SetSize(1000, 325)
+	settleKeyboard(tt)
+	if smaller, _ := tt.Find("完整提交信息正文"); smaller.H >= height ||
+		len(a.commands.order) != roots+1 || a.layoutSize("commit-info", p) != height {
+		t.Fatal("fitting a short window changed the saved height", smaller, height)
+	}
+	saved := readTabLayoutFixtureWorkspace(t)
+	restarted := &App{}
+	restarted.restoreTabLayouts(saved.TabLayouts, saved.ActiveRepo, saved.Sessions, saved.SourceReadings)
+	other := &gitread.Repo{Path: t.TempDir()}
+	if restarted.layoutSize("commit-info", newPage(other, "history", "history")) != height ||
+		restarted.layoutSize("commit-info", newPage(other, "file history", "file")) != 0 {
+		t.Fatal("new repository lost the shared height or another tab kind inherited it")
+	}
+}
+
+func TestDetailNativeInfoPoseInstallSwitchAndSnapshotWithoutReplay(t *testing.T) {
+	a, p, wait := readingFixture(t)
+	s := a.current()
+	p.commit.Message = strings.Repeat("long accepted commit metadata line\n", 160)
+	tt := ui.NewTester(func(c *ui.Context) {
+		a.beginWorkspaceFrame()
+		defer a.endWorkspaceFrame(c)
+		a.detailView(c, s, s.current())
+	}, 1000, 550)
+	if err := tt.Click("完整信息"); err != nil {
+		t.Fatal(err)
+	}
+	if !p.infoOpen {
+		t.Fatal("semantic info command did not publish")
+	}
+	body, ok := tt.Find("完整提交信息正文")
+	if !ok {
+		t.Fatal("missing info scroll")
+	}
+	tt.Scroll(body.X+body.W-20, body.Y+body.H/2, 0, 900)
+	tt.Frame()
+	wanted := p.infoReadingValue().Y
+	if wanted < 100 {
+		t.Fatal("native info did not scroll", wanted)
+	}
+	saved := capturePage(p)
+	if saved.Reading.InfoY != wanted || !saved.InfoOpen {
+		t.Fatal("last native pose lost")
+	}
+	before := len(a.commands.order)
+	q := newPage(p.repo, "rebuilt", "history")
+	q.commit = p.commit
+	q.comparison = p.comparison
+	applyPageInputs(q, saved)
+	restorePageReading(q, saved.Reading)
+	s.pages.Replace(s.pages.Index(), q)
+	tt.Frame()
+	if q.infoReadingValue().Y != wanted || len(a.commands.order) != before {
+		t.Fatal("snapshot replayed or lost info", q.infoReadingValue(), a.error)
+	}
+	// A same-object install invalidates the old source before another UI draw.
+	restorePageReading(q, &pageReading{InfoY: 80})
+	if q.infoReadingValue().Y != 80 {
+		t.Fatal("old pose overrode install")
+	}
+	tt.Frame()
+	if q.infoReadingValue().Y != 80 {
+		t.Fatal("new native info ignored install", q.infoReadingValue())
+	}
+	// Hiding and repainting the panel does not create another user root.
+	readRun(t, a, wait, "layout.panel", uiCommandArgs{Panel: "commit-info", Visible: uiBool(false)})
+	tt.Frame()
+	before = len(a.commands.order)
+	tt.Frame()
+	if len(a.commands.order) != before {
+		t.Fatal("paint created root")
+	}
+}
+
+func TestDetailSnapshotPreferencesAreProjectedWithoutMutatingDisplayedState(t *testing.T) {
+	a, p, _ := readingFixture(t)
+	s := a.current()
+	rememberDetail(p)
+	d := p.detailSnapshot
+	p.selectionPending = true
+	p.infoOpen = true
+	p.filesHidden = true
+	p.detailFocus = true
+	tt := ui.NewTester(func(c *ui.Context) { a.detailView(c, s, p) }, 1000, 550)
+	tt.Frame()
+	if d.infoOpen || d.filesHidden || d.detailFocus || !p.infoOpen || !p.filesHidden || !p.detailFocus {
+		t.Fatal("display snapshot became preference mirror")
+	}
+	if _, ok := tt.Find("完整提交信息正文"); !ok {
+		t.Fatal("live info preference was not projected")
+	}
+	before := len(a.commands.order)
+	if err := tt.Click("收起信息"); err != nil {
+		t.Fatal(err)
+	}
+	if len(a.commands.order) != before {
+		t.Fatal("disabled old metadata executed against pending selection")
+	}
+}
+
+func TestDetailPendingSelectionArchivesLatestPoseToOriginalDisplayedDocument(t *testing.T) {
+	a, p, queue := historyReadFixture(t)
+	s := a.current()
+	p.commit.Message = strings.Repeat("accepted original metadata line\n", 160)
+	rememberDetail(p)
+	p.infoOpen = true
+	tt := ui.NewTester(func(c *ui.Context) { a.detailView(c, s, p) }, 1000, 550)
+	body, ok := tt.Find("完整提交信息正文")
+	if !ok {
+		t.Fatal("missing info")
+	}
+	tt.Scroll(body.X+body.W-20, body.Y+body.H/2, 0, 900)
+	tt.Frame()
+	wanted := p.infoReadingValue().Y
+	if wanted < 100 {
+		t.Fatal("native info did not scroll")
+	}
+	old := p.detailSnapshot
+	r := selectHistory(t, a, p, uiCommandArgs{Mode: "replace", Commits: []string{p.commits[1].OID}})
+	if r.Status != "accepted" || displayedDetailPage(p) != p || !detailTargetPending(p) {
+		t.Fatal("fixture did not enter new-target placeholder")
+	}
+	tt.Frame()
+	if old.infoReadingValue().Y != wanted {
+		t.Fatal("pending snapshot lost final original pose", old.infoReadingValue(), wanted)
+	}
+	if p.infoReadingValue().Y == wanted {
+		t.Fatal("old pose was assigned to replacement commit")
+	}
+	r = finishHistorySelection(t, a, queue, r)
+	if r.Status != "completed" {
+		t.Fatal(r.Status, r.Error)
+	}
+	tt.Frame()
+	if p.infoReadingValue().Y == wanted {
+		t.Fatal("late old pose acquired completed replacement")
+	}
+}
+
+func TestDetailFrozenMenuAndOldInfoPressRejectReplacedTarget(t *testing.T) {
+	a, p, queue := historyReadFixture(t)
+	s := a.current()
+	tt := ui.NewTester(func(c *ui.Context) { a.detailView(c, s, p) }, 1000, 550)
+	if err := tt.Click("提交"); err != nil {
+		t.Fatal(err)
+	}
+	if len(tt.Menu()) == 0 {
+		t.Fatal("missing real commit menu")
+	}
+	r := selectHistory(t, a, p, uiCommandArgs{Mode: "replace", Commits: []string{p.commits[1].OID}})
+	r = finishHistorySelection(t, a, queue, r)
+	if r.Status != "completed" {
+		t.Fatal(r.Status, r.Error)
+	}
+	tt.Frame()
+	before := len(a.commands.order)
+	if err := tt.ChooseMenuItem("复制完整 message"); err != nil {
+		t.Fatal(err)
+	}
+	if len(a.commands.order) != before || tt.Clipboard() != "" {
+		t.Fatal("old menu acquired new commit")
+	}
+	a.error = ""
+	tt.Frame()
+	button, ok := tt.Find("完整信息")
+	if !ok {
+		t.Fatal("missing info button")
+	}
+	x, y := button.X+button.W/2, button.Y+button.H/2
+	tt.Press(x, y)
+	restorePageReading(p, &pageReading{InfoY: 73})
+	tt.Frame()
+	before = len(a.commands.order)
+	tt.Release(x, y)
+	if p.infoOpen || len(a.commands.order) != before {
+		t.Fatal("old native press survived same-object install")
+	}
+}
+
+func TestDetailNativeMenusPublishActualClipboardFavoriteAndParentTarget(t *testing.T) {
+	a, p, wait := readingFixture(t)
+	ensureUndoStorage(t, a)
+	s := a.current()
+	tt := ui.NewTester(func(c *ui.Context) { a.detailView(c, s, p) }, 1000, 550)
+	if err := tt.Click("提交"); err != nil {
+		t.Fatal(err)
+	}
+	if err := tt.ChooseMenuItem("复制完整 message"); err != nil || tt.Clipboard() != p.commit.Message {
+		t.Fatal("actual metadata copy", err, a.error)
+	}
+	r := mustUICommandResult(t, a, a.commands.order[len(a.commands.order)-1])
+	if r.CommandID != "clipboard.copy" || len(presentationFacts(r, "clipboard.written")) != 1 {
+		t.Fatal("no actual clipboard fact")
+	}
+	if err := tt.Click("提交"); err != nil {
+		t.Fatal(err)
+	}
+	if err := tt.ChooseMenuItem("收藏 / 取消收藏"); err != nil {
+		t.Fatal(err)
+	}
+	if bookmarkIndex(a.prefs.Stars[s.repo.Identity()], Bookmark{Kind: "commit", Target: p.commit.OID}) < 0 {
+		t.Fatal("favorite menu did not persist target", a.error)
+	}
+	readRun(t, a, wait, "layout.panel", uiCommandArgs{Panel: "commit-info", Visible: uiBool(true)})
+	tt.Frame()
+	parent := p.commit.Parents[0]
+	if err := tt.Click("父提交 " + parent); err != nil {
+		t.Fatal(err)
+	}
+	last := a.commands.order[len(a.commands.order)-1]
+	r = wait(mustUICommandResult(t, a, last))
+	if r.CommandID != "history.locate" || r.Status != "completed" || s.current().commit.OID != parent {
+		t.Fatal("parent link changed original main history target", r.CommandID, r.Status, r.Error, s.current().commit.OID, parent, a.error, len(a.commands.order))
+	}
+}
+
+func TestDetailNativeSplitCommitsOnceAndSaveFailureKeepsAppliedSize(t *testing.T) {
+	a, p, _ := readingFixture(t)
+	s := a.current()
+	tt := ui.NewTester(func(c *ui.Context) { a.detailView(c, s, p) }, 1000, 550)
+	settleKeyboard(tt)
+	// The SDK split separator is the keyboard target between files and body.
+	split, ok := tt.Find("layout-resize/files")
+	if !ok {
+		t.Fatal("missing actual files split")
+	}
+	x, y := split.X+a.prefs.Files+.5, split.Y+split.H/2
+	before := len(a.commands.order)
+	size := a.prefs.Files
+	tt.Press(x, y)
+	tt.Move(x+35, y)
+	tt.Frame()
+	if len(a.commands.order) != before || a.prefs.Files != size {
+		t.Fatal("drag preview wrote business")
+	}
+	tt.Release(x+55, y)
+	settleKeyboard(tt)
+	if len(a.commands.order) != before+1 || a.prefs.Files <= size {
+		t.Fatal("release missing actual resize", a.error, a.prefs.Files, size)
+	}
+	r := mustUICommandResult(t, a, a.commands.order[len(a.commands.order)-1])
+	if r.CommandID != "layout.resize" || len(r.Receipts) != 1 {
+		t.Fatal("resize fact missing")
+	}
+	stored, err := os.ReadFile(prefPath())
+	if err != nil {
+		t.Fatal(err)
+	}
+	var saved prefs
+	if err = json.Unmarshal(stored, &saved); err != nil || saved.Files != a.prefs.Files {
+		t.Fatal("preferred size not saved", err)
+	}
+	blocked := filepath.Join(t.TempDir(), "blocked")
+	if err = os.WriteFile(blocked, []byte("file"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("XGGIT_STATE_DIR", blocked)
+	size = a.prefs.Files
+	before = len(a.commands.order)
+	tt.Key(0, ui.KeyRight)
+	settleKeyboard(tt)
+	r = mustUICommandResult(t, a, a.commands.order[len(a.commands.order)-1])
+	if len(a.commands.order) != before+1 || r.Status != "failed" || len(r.Receipts) != 0 || a.prefs.Files != size {
+		t.Fatal("failed persistence applied native candidate", r.Status, a.error)
+	}
+	count := len(a.commands.order)
+	tt.SetSize(480, 420)
+	settleKeyboard(tt)
+	if a.prefs.Files != size || len(a.commands.order) != count {
+		t.Fatal("window fit was saved")
+	}
+}
+
+func TestDetailInfoCloseUndoAndFailedCheckpointRetainFinalNativePose(t *testing.T) {
+	a, p, wait := readingFixture(t)
+	s := a.current()
+	creationGit(t, p.repo.Path, "commit", "--allow-empty", "-m", strings.Repeat("long durable commit information\n", 160))
+	readRun(t, a, wait, "page.refresh", uiCommandArgs{})
+	readRun(t, a, wait, "history.search", uiCommandArgs{Kind: "message", Query: uiText("")})
+	readRun(t, a, wait, "history.select", uiCommandArgs{Mode: "replace", Commits: []string{p.repo.Head}})
+	readRun(t, a, wait, "results.open", uiCommandArgs{Page: p.id})
+	p = s.current()
+	if s.pages.Index() == 0 {
+		t.Fatal("missing closable result page")
+	}
+	readRun(t, a, wait, "layout.panel", uiCommandArgs{Panel: "commit-info", Visible: uiBool(true)})
+	ensureUndoStorage(t, a)
+	tt := ui.NewTester(func(c *ui.Context) {
+		a.beginWorkspaceFrame()
+		defer a.endWorkspaceFrame(c)
+		a.detailView(c, s, s.current())
+	}, 1000, 550)
+	body, ok := tt.Find("完整提交信息正文")
+	if !ok {
+		t.Fatal("missing info")
+	}
+	tt.Scroll(body.X+body.W-20, body.Y+body.H/2, 0, 600)
+	tt.Frame()
+	first := p.infoReadingValue().Y
+	if first < 100 {
+		t.Fatal("native info did not scroll")
+	}
+	if err := a.checkpoint(true); err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(workspacePath(), "session.json")
+	durable, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tt.Scroll(body.X+body.W-20, body.Y+body.H/2, 0, 300)
+	tt.Frame()
+	latest := p.infoReadingValue().Y
+	roots := len(a.commands.order)
+	if latest <= first {
+		t.Fatal("latest pose did not advance")
+	}
+	if err = os.Chmod(workspacePath(), 0500); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { os.Chmod(workspacePath(), 0700) })
+	failed := a.checkpoint(true)
+	after, err := os.ReadFile(path)
+	if failed == nil || err != nil || !bytes.Equal(durable, after) || p.infoReadingValue().Y != latest || len(a.commands.order) != roots {
+		t.Fatal("save failure lost pose/durable state or created root", failed, err)
+	}
+	if err = os.Chmod(workspacePath(), 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err = a.checkpoint(true); err != nil {
+		t.Fatal(err)
+	}
+	id := p.id
+	readRun(t, a, wait, "page.close", uiCommandArgs{Page: id})
+	readRun(t, a, wait, "history.undo", uiCommandArgs{})
+	p = s.current()
+	if p.id != id || !p.infoOpen {
+		t.Fatal("Undo did not restore page info")
+	}
+	roots = len(a.commands.order)
+	tt.Frame()
+	if p.infoReadingValue().Y != latest || len(a.commands.order) != roots {
+		t.Fatal("Undo mount replayed or lost info", p.infoReadingValue(), latest, a.error)
+	}
+	// A cold independent snapshot installation rebuilds Git data without
+	// replaying the command that opened, toggled, or scrolled the panel.
+	saved := capturePage(p)
+	q := newPage(p.repo, p.title, p.kind)
+	applyPageInputs(q, saved)
+	q.restore = &saved
+	s.pages.Replace(s.pages.Index(), q)
+	queue := fileSelectionQueue(a)
+	tt.Frame()
+	for q.historyJob.busy || q.detailJob.busy || q.fileJob.busy {
+		fileSelectionApply(t, queue)
+		tt.Frame()
+	}
+	if q.infoReadingValue().Y != latest || len(a.commands.order) != roots || !q.infoOpen {
+		t.Fatal("cold install replayed or lost info", q.infoReadingValue(), latest, a.error)
+	}
+}
+
+func TestDetailNativeIdentityStashAndWorkingControlsShareSemanticImplementations(t *testing.T) {
+	a, p, wait := readingFixture(t)
+	s := a.current()
+	tt := ui.NewTester(func(c *ui.Context) { a.detailView(c, s, s.current()) }, 1100, 550)
+	if err := tt.RightClick(p.commit.Author); err != nil {
+		t.Fatal(err)
+	}
+	if err := tt.ChooseMenuItem("复制邮箱"); err != nil {
+		t.Fatal(err)
+	}
+	if tt.Clipboard() != p.commit.Email {
+		t.Fatal("identity copy used wrong accepted role", a.error)
+	}
+	if err := tt.RightClick(p.commit.Author); err != nil {
+		t.Fatal(err)
+	}
+	if err := tt.ChooseMenuItem("在新标签页搜索此身份"); err != nil {
+		t.Fatal(err)
+	}
+	r := wait(mustUICommandResult(t, a, a.commands.order[len(a.commands.order)-1]))
+	identity := s.current()
+	if r.CommandID != "identity.search" || r.Status != "completed" || identity == p || identity.query.Kind != "作者" || identity.query.Text != identityQuery(p.commit.Author, p.commit.Email) {
+		t.Fatal("identity menu did not apply original role/query", r.Status, r.Error, a.error)
+	}
+	readRun(t, a, wait, "page.activate", uiCommandArgs{Page: p.id})
+	creationStash(t, a, p)
+	readRun(t, a, wait, "stash.open", uiCommandArgs{Target: s.stashes[0].Name})
+	tt.Frame()
+	stash := s.current()
+	if err := tt.Click("已暂存"); err != nil {
+		t.Fatal(err)
+	}
+	r = wait(mustUICommandResult(t, a, a.commands.order[len(a.commands.order)-1]))
+	tt.Frame()
+	if r.CommandID != "comparison.configure" || r.Status != "completed" || stash.stashPart != 1 || capturePage(stash).StashPart != 1 {
+		t.Fatal("native stash candidate did not become actual applied part", r.Status, r.Error, a.error)
+	}
+	readRun(t, a, wait, "workspace.open", uiCommandArgs{})
+	tt.Frame()
+	working := s.current()
+	if err := tt.Click("未跟踪"); err != nil {
+		t.Fatal(err)
+	}
+	r = wait(mustUICommandResult(t, a, a.commands.order[len(a.commands.order)-1]))
+	tt.Frame()
+	if r.CommandID != "comparison.configure" || r.Status != "completed" || working.scope != "untracked" || capturePage(working).Scope != "untracked" {
+		t.Fatal("native working scope did not publish actual target", r.Status, r.Error, a.error)
+	}
+}

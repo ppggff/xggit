@@ -1,0 +1,173 @@
+package app
+
+import (
+	"context"
+	"fmt"
+
+	"github.com/egoist/mygo/ui"
+	"xggit/internal/gitread"
+)
+
+func (a *App) newHistorySelectionExecution(result UICommandResult, intent *historySelectionIntent) (*uiCommandExecution, error) {
+	var binding *gitread.Binding
+	var err error
+	if intent.reuse != nil {
+		binding = intent.reuse.kernel.binding
+	} else if len(intent.chosen) > 0 && !intent.ready {
+		binding, err = a.bindingForTask(a.executionForLocation(intent.page.repo.Location()))
+		if err != nil {
+			return nil, err
+		}
+	}
+	kernel, err := startCommandKernel(context.Background(), commandKernelStart{ExecutionID: result.RequestID, CommandID: result.CommandID, Target: intent.target, Guard: a.historyOwnerGuard(intent.owner, intent.page), Binding: binding})
+	if err != nil {
+		return nil, err
+	}
+	e := &uiCommandExecution{result: result, kernel: kernel, selection: intent}
+	kernel.onTerminal = func() {
+		intent.owner = nil
+		intent.page = nil
+		intent.ids = nil
+		intent.chosen = nil
+		intent.reuse = nil
+	}
+	return e, nil
+}
+
+func (a *App) activeHistorySelection(p *page) *uiCommandExecution {
+	e := a.commands.active
+	if e != nil && e.selection != nil && e.selection.page == p && e.kernel.running() {
+		return e
+	}
+	return nil
+}
+
+func (a *App) historyReadGuard(e *uiCommandExecution, generation uint64) commandKernelGuard {
+	g := a.liveHistoryGuard(e.selection)
+	if g.Owner.PageID == "" {
+		return g
+	}
+	g.Requests = []commandKernelRequestFence{{Lane: "selection", Generation: e.selection.page.selected.revision}, {Lane: "job", Generation: generation}}
+	return g
+}
+
+func (a *App) applySelectedCommitState(p *page, c gitread.Commit) {
+	p.pendingDetailMode = nil
+	p.selectionPending = false
+	a.revealGraphLane(p)
+	p.commit, p.parent, p.mode, p.side, p.scope = c, 0, 0, 0, ""
+	old := p.repo.EmptyTree
+	if len(c.Parents) > 0 {
+		old = c.Parents[0]
+	}
+	if c.Shallow {
+		old = ""
+	}
+	p.comparison = gitread.Comparison{Old: old, New: c.OID}
+}
+
+func (a *App) applyHistorySelection(e *uiCommandExecution, intent *historySelectionIntent) error {
+	if e == nil || e.kernel == nil || intent == nil || a.commands.active != e || !a.taskOwnerAllowed(e, a.commands.activeTask) {
+		return fmt.Errorf("历史选择缺少原执行合同")
+	}
+	s, p := intent.owner, intent.page
+	live := a.liveHistoryGuard(intent)
+	if live.PageIncarnation == 0 || e.locate == nil && !e.kernel.guard.matches(live) {
+		return fmt.Errorf("历史目标已失效")
+	}
+	s.workJob.stop()
+	if e.locate == nil {
+		p.locationJob.stop()
+	}
+	if intent.reuse == nil && !intent.ready {
+		p.detailJob.stop()
+		p.statsJob.stop()
+		p.fileJob.stop()
+		p.treeJob.stop()
+	}
+	after := intent.target.clone()
+	before := intent.before.clone()
+	before.CursorOID = historyGraphCursor(p)
+	after.CursorOID = intent.hiddenCursor
+	if intent.row >= 0 && intent.row < len(p.graph.Rows) {
+		after.CursorOID = p.graph.Rows[intent.row].Commit.OID
+	}
+	facts := []commandKernelEffect{{Kind: "history.selection.applied", Before: before, After: after}}
+	swap := func() UIStateToken {
+		p.selected.replace(intent.ids)
+		p.row = intent.row
+		p.hiddenGraphCursor = intent.hiddenCursor
+		if intent.reveal && intent.row >= 0 {
+			p.revealHistoryRow(intent.row, ui.Center)
+		}
+		switch len(intent.chosen) {
+		case 1:
+			if intent.ready || intent.reuse != nil {
+				p.pendingDetailMode = nil
+				a.revealGraphLane(p)
+			} else {
+				a.applySelectedCommitState(p, intent.chosen[0])
+			}
+		case 2:
+			p.pendingDetailMode = nil
+			p.commit = intent.chosen[0]
+			p.mode = 0
+			p.scope = ""
+			p.comparison = gitread.Comparison{Old: intent.chosen[1].OID, New: intent.chosen[0].OID}
+		default:
+			p.clearCommitDetailsState("请选择一个或两个提交")
+		}
+		p.selectionPending = len(intent.chosen) > 0 && !intent.ready
+		return a.uiStateToken()
+	}
+	var err error
+	if task := a.commands.activeTask; task != nil {
+		err = task.kernel.commit(a.typedTaskGuard(e, task.slot, task.generation), facts, swap)
+	} else {
+		err = e.kernel.commit(a.liveHistoryGuard(intent), facts, swap)
+	}
+	intent.ids = nil // The cache retains bounded semantic targets, not a 100k-key set.
+	if err != nil {
+		return err
+	}
+	if intent.reuse != nil {
+		var task *commandKernelTask
+		task, err = e.kernel.reuseRead(intent.reuse.kernel)
+		if err == nil {
+			info := e.kernel.binding.Info()
+			e.result.Tasks = append(e.result.Tasks, UICommandTaskState{ExecutionID: e.result.RequestID, ExecutionTaskID: task.state.ID, ReusedExecutionID: intent.reuse.result.RequestID, Kind: "reused-read", Status: "running", Location: p.repo.Location(), SourceID: e.kernel.guard.Owner.SourceID, Binding: &info})
+			a.observeCommandTask(e, task.state.ID, "reused-read", "", 0)
+		}
+		return err
+	}
+	if len(intent.chosen) > 0 && !intent.ready {
+		a.readCommandDetail(e, p)
+	}
+	return nil
+}
+
+func displayedDetailPage(p *page) *page {
+	// A same-target read must not remount a live composer under a snapshot's
+	// identity. The old immutable body remains installed until publication.
+	if p.collaboration.Editing != "" && detailMatchesSnapshot(p) && p.currentPath == p.detailSnapshot.currentPath && !p.loadingSnapshot {
+		return p
+	}
+	pending := (p.selectionPending || p.detailJob.busy || p.historyJob.busy || p.fileJob.busy && !detailMatchesSnapshot(p)) && p.detailSnapshot != nil
+	if pending && detailMatchesSnapshot(p) && p.currentPath == p.detailSnapshot.currentPath && p.pendingDetailMode == nil {
+		return p.detailSnapshot
+	}
+	return p
+}
+
+// The selected target has no installed details yet. Commands that operate on
+// the selection must wait even when the previous snapshot is visible.
+func detailTargetPending(p *page) bool {
+	return p.selectionPending && !detailMatchesSnapshot(p)
+}
+
+func renderedDetailPage(p *page) *page {
+	if detailTargetPending(p) && p.detailSnapshot != nil {
+		return p.detailSnapshot
+	}
+	return displayedDetailPage(p)
+}

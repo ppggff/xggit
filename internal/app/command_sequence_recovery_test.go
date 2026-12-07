@@ -1,0 +1,154 @@
+package app
+
+import (
+	"encoding/json"
+	"fmt"
+	"reflect"
+	"testing"
+	"xggit/internal/gitread"
+)
+
+// Closing checkpoints before stopping live commands so a failed save can keep
+// the window open. The checkpoint must describe published effects, including
+// the filter before an inverse read that has not committed yet.
+func TestSequencePartialUndoCheckpointBeforeExitKeepsPublishedFilter(t *testing.T) {
+	a, p, _ := definitionFixture(t)
+	a.loadWorkspace()
+	defer a.resume.store.Close()
+	s := a.current()
+	q := make(chan func(), 100)
+	a.uiPost = func(fn func()) { q <- fn }
+	id := saveSequence(t, a, fmt.Sprintf(`{"name":"checkpoint","undo":"group","steps":[{"command":"history.filter.add","arguments":{"path":"other.txt"}},{"command":"favorite.set","arguments":{"kind":"commit","target":%q,"enabled":true}}]}`, p.commit.OID))
+	if r := drainSequence(t, a, q, a.ExecuteUICommand(a.pageCommandRequest(id, `{}`))); r.Status != "completed" {
+		t.Fatal(r)
+	}
+	before := pageSnapshot(p)
+	undo := a.ExecuteUICommand(a.pageCommandRequest("history.undo", `{}`))
+	defer a.cancelUICommands()
+	if undo.Status != "accepted" || len(s.undo.past) != 1 || len(s.undo.future) != 1 {
+		t.Fatal("did not reach partial inverse read", undo)
+	}
+	raw, err := a.workspaceSnapshot()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var saved workspaceState
+	if err = json.Unmarshal(raw, &saved); err != nil {
+		t.Fatal(err)
+	}
+	page := saved.Sessions[0].Pages[0]
+	if !reflect.DeepEqual(page.Inputs, before.Inputs) || !reflect.DeepEqual(page.Query, before.Query) {
+		t.Fatalf("checkpoint saved unpublished inverse filter: before=%+v saved=%+v", before.Inputs, page.Inputs)
+	}
+}
+
+func TestSequenceInverseCheckpointKeepsLaterDraftAndUnpublishedFields(t *testing.T) {
+	for _, redo := range []bool{false, true} {
+		t.Run(fmt.Sprint(redo), func(t *testing.T) {
+			a, p, _ := definitionFixture(t)
+			a.loadWorkspace()
+			defer a.resume.store.Close()
+			s := a.current()
+			q := make(chan func(), 100)
+			a.uiPost = func(fn func()) { q <- fn }
+			id := saveSequence(t, a, fmt.Sprintf(`{"name":"later draft","undo":"group","steps":[{"command":"history.filter.add","arguments":{"path":"other.txt"}},{"command":"favorite.set","arguments":{"kind":"commit","target":%q,"enabled":true}}]}`, p.commit.OID))
+			drainSequence(t, a, q, a.ExecuteUICommand(a.pageCommandRequest(id, `{}`)))
+			command := "history.undo"
+			if redo {
+				drainSequence(t, a, q, a.ExecuteUICommand(a.pageCommandRequest(command, `{}`)))
+				command = "history.redo"
+			}
+			before := pageSnapshot(p)
+			pending := a.ExecuteUICommand(a.pageCommandRequest(command, `{}`))
+			defer a.cancelUICommands()
+			if pending.Status != "accepted" {
+				t.Fatal(pending)
+			}
+			p.queryText, p.fileFilter = "later unsubmitted draft", "later file filter"
+			p.filterDraft = gitread.HistoryFilter{Path: "later condition"}
+			live := *captureInputs(p)
+			raw, err := a.workspaceSnapshot()
+			if err != nil {
+				t.Fatal(err)
+			}
+			var saved workspaceState
+			if err = json.Unmarshal(raw, &saved); err != nil {
+				t.Fatal(err)
+			}
+			page := saved.Sessions[0].Pages[0]
+			if page.Inputs.Text != live.Text || page.Inputs.FileFilter != live.FileFilter || page.Inputs.FilterDraft != live.FilterDraft || !reflect.DeepEqual(page.Inputs.Filters, before.Inputs.Filters) || !reflect.DeepEqual(page.Query, before.Query) {
+				t.Fatal("later draft discarded or unpublished filter saved", page.Inputs, before.Inputs)
+			}
+			if !reflect.DeepEqual(live, *captureInputs(p)) || !s.undo.busy {
+				t.Fatal("checkpoint mutated live replay")
+			}
+		})
+	}
+}
+
+func TestSequenceScopeInverseCheckpointKeepsPublishedFlags(t *testing.T) {
+	a, p, _ := definitionFixture(t)
+	a.loadWorkspace()
+	defer a.resume.store.Close()
+	s := a.current()
+	refs, err := p.repo.Refs(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.refs = refs
+	q := make(chan func(), 100)
+	a.uiPost = func(fn func()) { q <- fn }
+	id := saveSequence(t, a, fmt.Sprintf(`{"name":"scope checkpoint","undo":"group","steps":[{"command":"history.scope","arguments":{"mode":"only","target":%q}},{"command":"favorite.set","arguments":{"kind":"commit","target":%q,"enabled":true}}]}`, "refs/heads/"+s.repo.Branch, p.commit.OID))
+	r := drainSequence(t, a, q, a.ExecuteUICommand(a.pageCommandRequest(id, `{}`)))
+	if r.Status != "completed" {
+		t.Fatal(r)
+	}
+	before := cloneFlags(s.current().included)
+	undo := a.ExecuteUICommand(a.pageCommandRequest("history.undo", `{}`))
+	defer a.cancelUICommands()
+	if undo.Status != "accepted" || !reflect.DeepEqual(s.current().included, before) {
+		t.Fatal("scope inverse changed published flags", undo)
+	}
+	p.queryText = "keep scope draft"
+	raw, err := a.workspaceSnapshot()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var saved workspaceState
+	if err = json.Unmarshal(raw, &saved); err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(saved.Sessions[0].Pages[0].Included, before) || saved.Sessions[0].Pages[0].Inputs.Text != p.queryText || !reflect.DeepEqual(s.current().included, before) {
+		t.Fatal("scope checkpoint saved candidate flags or changed draft")
+	}
+}
+
+func TestActivityPanelObservesPartialUndoWithoutCancelingIt(t *testing.T) {
+	a, p, _ := definitionFixture(t)
+	s := a.current()
+	q := make(chan func(), 100)
+	a.uiPost = func(fn func()) { q <- fn }
+	id := saveSequence(t, a, fmt.Sprintf(`{"name":"activity observer","undo":"group","steps":[{"command":"history.filter.add","arguments":{"path":"other.txt"}},{"command":"favorite.set","arguments":{"kind":"commit","target":%q,"enabled":true}}]}`, p.commit.OID))
+	drainSequence(t, a, q, a.ExecuteUICommand(a.pageCommandRequest(id, `{}`)))
+	run := a.ExecuteUICommand(a.pageCommandRequest("history.undo", `{}`))
+	defer a.cancelUICommands()
+	for _, visible := range []bool{true, false, true} {
+		result := a.ExecuteUICommand(a.pageCommandRequest("activity.panel", fmt.Sprintf(`{"visible":%v}`, visible)))
+		current, _ := a.UICommandResult(run.RequestID)
+		if result.Status != "completed" || current.Status != "accepted" || !s.undo.busy || !p.historyJob.busy || len(s.undo.past) != 1 || len(s.undo.future) != 1 {
+			t.Fatal("activity visibility canceled Undo", result, current)
+		}
+	}
+	for _, j := range a.activityJobs() {
+		if j.Cancel != nil && j.Name == "history" {
+			a.cancelTaskFromUI(j.Cancel)
+		}
+	}
+	for len(q) > 0 {
+		(<-q)()
+	}
+	current, _ := a.UICommandResult(run.RequestID)
+	if current.Status != "partial" || s.undo.busy || p.historyJob.busy || !a.activity.open {
+		t.Fatal("explicit activity stop failed", current)
+	}
+}

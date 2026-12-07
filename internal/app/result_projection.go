@@ -1,0 +1,56 @@
+package app
+
+import (
+	"fmt"
+	"xggit/internal/gitread"
+)
+
+type resultProjectionIdentity struct {
+	blame                 *gitread.BlameLine
+	match                 *gitread.Match
+	kind, revision, path  string
+	count                 int
+	generation            uint64
+	projection, selection uint64
+	modelRow              int
+	modelRevision         uint64
+	value                 commandKernelResultSelection
+}
+
+func resultProjection(p *page) *resultProjectionIdentity {
+	v := &p.resultIdentity
+	if p.commandInstance == 0 {
+		p.commandInstance = historyCommandIdentity.Add(1)
+	}
+	var b *gitread.BlameLine
+	var m *gitread.Match
+	n := len(p.matches)
+	row := p.matchRow
+	if p.kind == "blame" {
+		n, row = len(p.blame), p.blameRow
+		if n > 0 {
+			b = &p.blame[0]
+		}
+	} else if n > 0 {
+		m = &p.matches[0]
+	}
+	if v.projection == 0 || v.blame != b || v.match != m || v.kind != p.kind || v.revision != p.sourceRev || v.path != p.currentPath || v.count != n || v.generation != p.historyJob.seq {
+		v.blame, v.match, v.kind, v.revision, v.path, v.count, v.generation = b, m, p.kind, p.sourceRev, p.currentPath, n, p.historyJob.seq
+		v.projection++
+		v.selection = 0
+	}
+	if v.selection == 0 || v.modelRow != row || v.modelRevision != p.matchSelected.revision {
+		v.selection++
+		v.modelRow, v.modelRevision = row, p.matchSelected.revision
+		v.value = resultSelectionValue(p, row, selectedResultRows(p))
+	}
+	return v
+}
+func resultProjectionToken(p *page) string {
+	v := resultProjection(p)
+	return fmt.Sprintf("result:%d:%d", p.commandInstance, v.projection)
+}
+func resultSelectionToken(p *page) string {
+	v := resultProjection(p)
+	return fmt.Sprintf("result-selection:%d:%d:%d", p.commandInstance, v.projection, v.selection)
+}

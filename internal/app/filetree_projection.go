@@ -1,0 +1,234 @@
+package app
+
+import (
+	"fmt"
+	"github.com/egoist/mygo/ui"
+	"slices"
+	"xggit/internal/filetreeview"
+)
+
+// Executable requests and writable owners never cross the filetreeview boundary.
+type fileTreeFrame struct {
+	owner        *session
+	page         *page
+	guard        commandKernelGuard
+	scene, token string
+	locale       string
+	model        filetreeview.Snapshot
+	requests     map[string]UICommandRequest
+}
+
+type fileTreeRowsProjection struct {
+	instance          uint64
+	palette, widest   string
+	generation, stats uint64
+	count             int
+	model             filetreeview.Snapshot
+}
+
+func (a *App) fileTreeScene(s *session, p *page) string {
+	return a.pageMountScene("files", s, p)
+}
+func (a *App) fileTreeFrameToken(s *session, p *page) string {
+	return preferenceKey([]any{a.fileTreeScene(s, p), a.navigationMenuToken(s), fileTreeToken(p), p.comparison, p.mode, p.side, p.scope, p.currentPath, p.fileFilter, p.wholeTree, p.flatFiles, p.loadingSnapshot, p.detailJob.seq, p.detailJob.busy, p.fileJob.seq, p.fileJob.busy, p.treeJob.seq, p.treeJob.busy, p.treeJob.err, p.directoryLoading, p.directoryReadPaused, a.tabLayouts[p.kind].revision, p.filesReadingVersion})
+}
+func (a *App) fileTreeFrameValid(f fileTreeFrame) bool {
+	return !a.closing && f.owner != nil && f.page != nil && a.current() == f.owner && f.owner.current() == f.page && f.guard.matches(a.historyOwnerGuard(f.owner, f.page)) && f.token == a.fileTreeFrameToken(f.owner, f.page)
+}
+func (f *fileTreeFrame) item(label, id string, args uiCommandArgs, disabled, checked bool) filetreeview.MenuItem {
+	args.Repository, args.Page = f.page.repo.Identity(), f.page.id
+	request := UICommandRequest{Version: UICommandSchema, ID: id, Arguments: commandArguments(args), Source: "menu"}
+	key := id + ":" + preferenceKey(request.Arguments)
+	if !disabled {
+		f.requests[key] = request
+	}
+	return filetreeview.MenuItem{Key: key, Label: label, Disabled: disabled, Checked: checked}
+}
+func (f *fileTreeFrame) control(label, tip, icon, id string, args uiCommandArgs, disabled, selected bool) filetreeview.Control {
+	item := f.item(label, id, args, disabled, selected)
+	return filetreeview.Control{Key: item.Key, Label: label, Tooltip: tip, Icon: icon, Disabled: disabled, Selected: selected}
+}
+func (a *App) projectFileTree(c *ui.Context, s *session, p *page) fileTreeFrame {
+	guard := a.historyOwnerGuard(s, p)
+	f := fileTreeFrame{owner: s, page: p, guard: guard, scene: a.fileTreeScene(s, p), locale: c.Locale(), requests: map[string]UICommandRequest{}}
+	f.token = a.fileTreeFrameToken(s, p)
+	text := func(key string) string { return tr(c, key) }
+	path := p.currentPath
+	if pending := a.fileRequestState(s, p); pending != nil && pending.Status == "accepted" {
+		path = pending.Path
+	}
+	v := filetreeview.Values{Scene: f.scene, Token: f.token, TargetKey: preferenceKey([]any{f.scene, p.repo.Location(), p.comparison, p.mode, p.side, p.scope, p.loadingSnapshot}), SelectionToken: preferenceKey([]any{path, p.fileJob.seq, p.fileJob.busy}), CurrentPath: path, Loading: p.loadingSnapshot, Directory: p.directory != nil, TreeMode: p.mode == 1, Whole: p.wholeTree, Flat: p.flatFiles, Collapsed: p.treeCollapsed, PendingRestore: p.restore != nil || p.restoreIdentity != nil || p.restoreDetail != nil || p.restoreReading != nil, Expanded: slices.Collect(p.openDirs.All())}
+	slices.Sort(v.Expanded)
+	placeholder := fmt.Sprintf(text("过滤 %d 个文件"), len(p.files))
+	if p.fileListPartial {
+		placeholder = text("过滤已加载路径")
+	} else if p.directory != nil {
+		placeholder = text("过滤已加载路径 · 回车搜索全部")
+		if p.wholeTree {
+			placeholder = text("过滤全部路径")
+		}
+	}
+	key := pageFocusKey(p, "file-filter")
+	v.Input = filetreeview.Field{Key: key, Lifetime: a.textLifetime(key), Value: p.fileFilter, Label: text("文件过滤"), Placeholder: placeholder, Tooltip: text("输入只过滤当前路径范围；回车或搜索图标查找整个提交的文件路径，不搜索代码内容")}
+	if p.fileListPartial && p.statsJob.busy {
+		v.StatisticsHint = text("正在读取完整改动文件清单…")
+	} else if p.fileListPartial && !p.loadingSnapshot {
+		v.Error = text("改动文件清单不完整，请刷新详情")
+		if p.fileStatisticsError != "" {
+			v.Error += " · " + p.fileStatisticsError
+		}
+	} else if p.statsJob.busy {
+		v.StatisticsHint = text("正在计算改动行数…")
+	} else if p.mode == 0 && len(p.files) > 0 && p.fileStatisticsError != "" {
+		v.Error = text("未能取得改动行数") + " · " + p.fileStatisticsError
+	}
+	v.Clear = f.control(text("清除文件过滤"), text("清除文件过滤"), "close", "files.filter", uiCommandArgs{Query: uiText("")}, false, false)
+	scope, label, tip := "all", text("查找整个提交"), text("搜索整个提交的文件路径 · 回车；不会搜索代码内容")
+	if p.wholeTree {
+		scope, label = "loaded", text("返回目录浏览")
+		tip = label
+	}
+	v.Scope = f.control(label, tip, "search", "files.scope", uiCommandArgs{Scope: scope}, p.treeJob.busy, p.wholeTree)
+	expand := fileTreeAllCollapsed(p) && !p.expandAllPending
+	label, tip, icon := text("折叠文件目录"), text("折叠全部目录"), "collapse"
+	if expand {
+		label, tip, icon = text("展开文件目录"), text("展开全部目录"), "expand"
+	}
+	v.Toggle = f.control(label, tip, icon, "tree.expand", uiCommandArgs{Tree: "files", Expanded: uiBool(expand)}, !fileTreeHasFolders(p), false)
+	v.Arrange = []filetreeview.MenuItem{
+		f.item(text("折叠全部目录"), "tree.expand", uiCommandArgs{Tree: "files", Expanded: uiBool(false)}, false, false),
+		f.item(text("展开全部目录"), "tree.expand", uiCommandArgs{Tree: "files", Expanded: uiBool(true)}, false, false),
+		f.item(text("展开已加载目录"), "tree.expand", uiCommandArgs{Tree: "files", Expanded: uiBool(true), Mode: "loaded"}, false, false),
+		f.item(text("收起文件栏"), "layout.panel", uiCommandArgs{Panel: "files", Visible: uiBool(false)}, false, false), {Separator: true},
+		f.item(text("目录树"), "files.layout", uiCommandArgs{Mode: "tree"}, false, !p.flatFiles),
+		f.item(text("路径列表"), "files.layout", uiCommandArgs{Mode: "list"}, false, p.flatFiles)}
+	if p.mode == 1 && p.directory != nil {
+		v.Error = p.treeJob.err
+		if len(p.directory.failed) > 0 {
+			v.Retry = f.control(text("重试目录"), text("重试目录"), "", "tree.retry", uiCommandArgs{}, false, false)
+		}
+	}
+	v.Reading = filetreeview.Reading{Rows: fileTreeRowsToken(p), Installed: p.filesPositionKnown, Version: p.filesReadingVersion, ColumnsVersion: a.tabLayouts[p.kind].revision, RevealSerial: p.filesRevealSerial, Position: p.filesPosition, Anchor: p.filesAnchor, ColumnOrder: slices.Clone(a.tabLayouts[p.kind].Files.Order)}
+	for id, width := range a.tabLayouts[p.kind].Files.Widths {
+		v.Reading.ColumnWidths = append(v.Reading.ColumnWidths, filetreeview.ColumnWidth{ID: id, Width: width})
+	}
+	slices.SortFunc(v.Reading.ColumnWidths, func(a, b filetreeview.ColumnWidth) int {
+		if a.ID < b.ID {
+			return -1
+		}
+		if a.ID > b.ID {
+			return 1
+		}
+		return 0
+	})
+	palette := preferenceKey([]any{c.Locale(), c.Theme().Dark, a.displayTheme()})
+	cached := a.fileTreeRows
+	if cached.instance != p.commandInstance || cached.generation != p.treeProjection || cached.stats != p.fileStatsProjection || cached.count != len(p.roots) || cached.palette != palette {
+		model, widest := a.projectFileTreeRows(c, p)
+		cached = fileTreeRowsProjection{instance: p.commandInstance, palette: palette, widest: widest, generation: p.treeProjection, stats: p.fileStatsProjection, count: len(p.roots), model: model}
+		a.fileTreeRows = cached
+	}
+	v.StatsWidest = cached.widest
+	icons := []filetreeview.Icon{}
+	for name, image := range appIcons {
+		icons = append(icons, filetreeview.Icon{Name: name, Image: image, Color: paletteIcon(c, name, a)})
+	}
+	labels := map[string]string{}
+	for _, key := range []string{"调整列布局", "拖动调整列宽", "调整文件名列宽", "排列", "状态", "行数", "文件列表", "二进制", "二进制文件不统计文本行数", "未读取行数；选择文件后更新，无明确比较的文件不统计", "文件行数 · 按当前比较与忽略空白设置统计；与单栏/双栏和上下文展开无关", "新增 %d 行", "删除 %d 行"} {
+		labels[key] = text(key)
+	}
+	style := filetreeview.Style{InputDecorated: widgetDecorated(c, "input.border", a), InputBorder: paletteWidget(c, "input.border", a), MenuDecorated: widgetDecorated(c, "action.border", a), MenuBorder: paletteWidget(c, "action.border", a), SelectedIcon: a.themeColor("icon.selected", c.Theme().AccentText)}
+	f.model = cached.model.Reframe(v, style, icons, labels)
+	return f
+}
+
+func (a *App) projectFileTreeRows(c *ui.Context, p *page) (filetreeview.Snapshot, string) {
+	widest := "+0−0"
+	nodes := make([]filetreeview.Node, 0, len(p.fileMap)+len(p.children))
+	for _, path := range fileTreeNodeKeys(p) {
+		children, folder := p.children[path]
+		node := filetreeview.Node{Key: path, Label: p.treeLabels[path], Tooltip: path, Folder: folder, Children: children, Icon: "folder"}
+		if file, ok := p.fileMap[path]; ok {
+			// Decorate directory rows without changing the source-file identity
+			// used by reads, version navigation and copy menus.
+			if p.mode == 1 && p.directory != nil && p.directory.comparison == p.comparison {
+				if change, exists := p.directory.changes[path]; exists {
+					file.Status, file.Stats = change.Status, change.Stats
+				}
+				node.ShowStats = p.directory.statisticsError != ""
+			}
+
+			if p.mode == 1 && p.directory == nil {
+				node.ShowStats = p.fileStatisticsError != ""
+			}
+			node.Icon = fileIconName(path)
+			status := file.Status
+			if file.Mode == "160000" {
+				node.Icon = "worktree"
+				status = "submodule"
+			}
+			symbol, meaning, _ := statusStyle(status, c.Theme().Dark)
+			node.Status, node.StatusTooltip = symbol, tr(c, meaning)+" · "+file.Status
+			node.StatusColor, node.SelectedStatusColor = fileStatusForeground(c, status, false, a), fileStatusForeground(c, status, true, a)
+			node.AddedColor, node.SelectedAddedColor = fileStatusForeground(c, "A", false, a), fileStatusForeground(c, "A", true, a)
+			node.DeletedColor, node.SelectedDeletedColor = fileStatusForeground(c, "D", false, a), fileStatusForeground(c, "D", true, a)
+			if stats := file.Stats; stats != nil {
+				node.Stats = filetreeview.Stats{Known: true, Binary: stats.Binary, Added: stats.Added, Deleted: stats.Deleted}
+				n := fmt.Sprintf("+%d−%d", stats.Added, stats.Deleted)
+				if len(n) > len(widest) {
+					widest = n
+				}
+			}
+		}
+		nodes = append(nodes, node)
+	}
+	return filetreeview.New(filetreeview.Values{}, p.roots, nodes, filetreeview.Style{}, nil, nil), widest
+}
+
+// Build only the requested row's menu, and use the same description when
+// validating the choice against the original frame.
+func (a *App) fileTreeRowMenu(f fileTreeFrame, target string) ([]filetreeview.MenuItem, map[string]UICommandRequest) {
+	p := f.page
+	file, ok := p.fileMap[target]
+	if !copyPathKnown(p, target) || p.loadingSnapshot || !a.fileTreeFrameValid(f) {
+		return nil, nil
+	}
+	text := localeText([]string{f.locale})
+	f.requests = map[string]UICommandRequest{}
+	actions := func(side int) []filetreeview.MenuItem {
+		revision, path := fileSource(p.repo, p.comparison, file, p.scope, side)
+		valid := len(revision) >= 40 && path != ""
+		return []filetreeview.MenuItem{f.item(text("文件历史"), "file.history", uiCommandArgs{Path: path, Revision: revision}, !valid, false), f.item("Blame", "file.blame", uiCommandArgs{Path: path, Revision: revision}, !valid || file.Mode == "160000" || file.Status == "submodule" || p.module != nil && file.Path == p.currentPath, false)}
+	}
+	var items []filetreeview.MenuItem
+	for _, value := range copyPathValues(p, target) {
+		items = append(items, f.item(text(value.label), "clipboard.copy", uiCommandArgs{Kind: value.kind, Target: value.target, Revision: clipboardKey(value.text)}, false, false))
+	}
+	if !ok {
+		return items, f.requests
+	}
+	items = append(items, filetreeview.MenuItem{Separator: true})
+	items = append(items, actions(p.side)...)
+	if p.scope != "conflicts" {
+		items = append(items, filetreeview.MenuItem{Label: text("新版本"), Children: actions(0)}, filetreeview.MenuItem{Label: text("旧版本"), Children: actions(1)})
+	}
+	return items, f.requests
+}
+func fileTreeNodeKeys(p *page) []string {
+	seen := map[string]bool{}
+	for key, children := range p.children {
+		seen[key] = true
+		for _, child := range children {
+			seen[child] = true
+		}
+	}
+	for _, key := range p.roots {
+		seen[key] = true
+	}
+	out := []string{}
+	for key := range seen {
+		out = append(out, key)
+	}
+	slices.Sort(out)
+	return out
+}

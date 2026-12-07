@@ -1,0 +1,672 @@
+package app
+
+import (
+	"crypto/sha256"
+	"encoding/json"
+	"fmt"
+	"maps"
+	"slices"
+	"sort"
+	"time"
+	"xggit/internal/titlebar"
+
+	"xggit/internal/buildinfo"
+	"xggit/internal/gitread"
+	"xggit/internal/historyview"
+	"xggit/internal/operation"
+)
+
+type UIJobState struct {
+	Lifecycle       *commandKernelReadLifecycle `json:"lifecycle,omitempty"`
+	Cancel          *UICommandRequest           `json:"cancel,omitempty"`
+	ExecutionID     string                      `json:"executionId,omitempty"`
+	ExecutionTaskID uint64                      `json:"executionTaskId,omitempty"`
+	SourceID        string                      `json:"sourceId,omitempty"`
+	Binding         *gitread.BindingInfo        `json:"executionBinding,omitempty"`
+	Executor        gitread.Executor            `json:"gitExecutor"`
+	Name            string                      `json:"name"`
+	Owner           string                      `json:"owner,omitempty"`
+	Generation      uint64                      `json:"generation"`
+	Loading         bool                        `json:"loading"`
+	Error           string                      `json:"error,omitempty"`
+}
+type UIPageState struct {
+	Collaboration          collaborationView        `json:"collaboration"`
+	WorkingComments        *UIWorkingComments       `json:"workingComments,omitempty"`
+	ExternalDirty          bool                     `json:"externalDirty,omitempty"`
+	RefreshPending         bool                     `json:"refreshPending"`
+	RelatedOrigin          string                   `json:"relatedOrigin,omitempty"`
+	RequestedQuery         *QueryFailure            `json:"requestedQuery,omitempty"`
+	EffectiveOptions       pageReadingOptions       `json:"effectiveOptions"`
+	Sidebar                *UIPageSidebarState      `json:"sidebar"`
+	ReferenceScope         *UIReferenceScopeState   `json:"referenceScope,omitempty"`
+	CopyTargets            []UICopyTarget           `json:"copyTargets"`
+	FilesColumns           *UIHistoryColumns        `json:"filesColumns,omitempty"`
+	HistoryColumns         *UIHistoryColumns        `json:"historyColumns,omitempty"`
+	PreviewResourceRead    string                   `json:"previewResourceRead,omitempty"`
+	PreviewResourceError   string                   `json:"previewResourceError,omitempty"`
+	PrimaryReady           bool                     `json:"primaryReady"`
+	SearchSplitPercent     float32                  `json:"searchSplitPercent,omitempty"`
+	DiffSplitPercent       float32                  `json:"diffSplitPercent,omitempty"`
+	Graph                  *UIHistoryGraphState     `json:"graph,omitempty"`
+	HistoryWindow          *UIHistoryWindow         `json:"historyWindow,omitempty"`
+	InfoOpen               bool                     `json:"commitInfoOpen"`
+	CommitInfoHeight       float32                  `json:"commitInfoHeight,omitempty"`
+	OnlyFile               bool                     `json:"onlyFile"`
+	Follow                 bool                     `json:"followRenames"`
+	ImageZoom              float32                  `json:"imageZoom"`
+	Markdown               *UIMarkdownState         `json:"markdown,omitempty"`
+	ComparisonOptions      *UIComparisonOptions     `json:"comparisonOptions,omitempty"`
+	Tag                    *UITagState              `json:"tag,omitempty"`
+	DirectoryRead          *UIDirectoryRead         `json:"directoryRead,omitempty"`
+	DirectoryReadPaused    bool                     `json:"directoryReadPaused"`
+	FilesView              *UIFilesViewState        `json:"filesView,omitempty"`
+	FileTreeToken          string                   `json:"fileTreeToken,omitempty"`
+	FileDirectories        []UIFileDirectory        `json:"fileDirectories"`
+	FileDirectoryCount     int                      `json:"fileDirectoryCount"`
+	FileDirectoriesOmitted int                      `json:"fileDirectoriesOmitted"`
+	FileRequest            *UIFileRequest           `json:"fileRequest,omitempty"`
+	SelectionState         *UIHistorySelectionState `json:"selectionState,omitempty"`
+	SelectedTarget         *UIReadingTarget         `json:"selectedTarget,omitempty"`
+	DisplayedTarget        *UIReadingTarget         `json:"displayedTarget,omitempty"`
+	ReadingPending         bool                     `json:"readingPending,omitempty"`
+	ReadingError           string                   `json:"readingError,omitempty"`
+	AppliedCodeQuery       *UIAppliedCodeQuery      `json:"appliedCodeQuery,omitempty"`
+	FailedQuery            *UIQueryFailure          `json:"failedQuery,omitempty"`
+	Content                *UIContentState          `json:"content,omitempty"`
+	SearchColumns          *UIHistoryColumns        `json:"searchColumns,omitempty"`
+	BlameColumns           *UIHistoryColumns        `json:"blameColumns,omitempty"`
+	BlameNavigation        *UIBlameNavigation       `json:"blameNavigation,omitempty"`
+	ResultNavigation       *UIResultNavigation      `json:"resultNavigation,omitempty"`
+	AvailableFileViews     []string                 `json:"availableFileViews"`
+	Diff                   *UIDiffState             `json:"diff,omitempty"`
+	ExpandedDirectories    []string                 `json:"expandedDirectories"`
+	DetailFocused          bool                     `json:"detailFocused"`
+	Reading                *commandKernelReading    `json:"reading,omitempty"`
+	AvailableFileSides     []string                 `json:"availableFileSides"`
+	PendingDetailMode      string                   `json:"pendingDetailMode,omitempty"`
+	DetailMode             string                   `json:"detailMode"`
+	ContentMessage         string                   `json:"contentMessage,omitempty"`
+	ID                     string                   `json:"id"`
+	Kind                   string                   `json:"kind"`
+	Title                  string                   `json:"title"`
+	Worktree               string                   `json:"worktree"`
+	Active                 bool                     `json:"active"`
+	Commit                 string                   `json:"commit,omitempty"`
+	Selected               []string                 `json:"selectedCommits,omitempty"`
+	Comparison             gitread.Comparison       `json:"comparison"`
+	File                   string                   `json:"file,omitempty"`
+	FileMode               string                   `json:"fileMode"`
+	Scope                  string                   `json:"scope,omitempty"`
+	Applied                gitread.Query            `json:"appliedQuery"`
+	Draft                  *pageInputs              `json:"inputDrafts"`
+	HistoryState           string                   `json:"historyState"`
+	DetailState            string                   `json:"detailState"`
+	FileState              string                   `json:"fileState"`
+	TreeState              string                   `json:"treeState"`
+	LoadedCommits          int                      `json:"loadedCommitCount"`
+	More                   bool                     `json:"hasMoreHistory"`
+	LoadedFiles            int                      `json:"loadedFileCount"`
+	DetailsVisible         bool                     `json:"detailsVisible"`
+	FilesVisible           bool                     `json:"filesVisible"`
+	TreeCollapsed          bool                     `json:"treeCollapsed"`
+}
+type UIRepositoryState struct {
+	DisplayLabel              string                 `json:"displayLabel"`
+	Freshness                 UIRepositoryFreshness  `json:"freshness"`
+	Favorites                 *UIFavoritesState      `json:"favorites"`
+	SidebarPreferences        *UISidebarPreferences  `json:"sidebarPreferences"`
+	ReferenceScope            *UIReferenceScopeState `json:"referenceScope,omitempty"`
+	SearchRecords             []UISearchRecordState  `json:"searchRecords"`
+	SearchRecordCount         int                    `json:"searchRecordCount"`
+	SearchRecordsOmitted      int                    `json:"searchRecordsOmitted"`
+	SidebarDirectories        []UISidebarDirectory   `json:"sidebarDirectories"`
+	LocationRequest           *UILocationRequest     `json:"locationRequest,omitempty"`
+	RecentPages               []UIRecentPageState    `json:"recentPages"`
+	ProviderInfo              gitread.ProviderInfo   `json:"providerInfo"`
+	EntryID                   string                 `json:"entryId,omitempty"`
+	SourceID                  string                 `json:"sourceId,omitempty"`
+	Provider                  string                 `json:"provider,omitempty"`
+	SidebarToken              string                 `json:"sidebarToken"`
+	SidebarCursorKey          string                 `json:"sidebarCursorKey"`
+	SidebarRequestedCursorKey string                 `json:"sidebarRequestedCursorKey"`
+	Endpoint                  gitread.SSHConfig      `json:"endpoint"`
+	Location                  string                 `json:"location"`
+	SidebarCollapsed          []string               `json:"sidebarCollapsed"`
+	FilteredSidebarCollapsed  []string               `json:"filteredSidebarCollapsed"`
+	Navigation                UINavState             `json:"navigation"`
+	Undo                      UIUndoState            `json:"undo"`
+	Head                      string                 `json:"head"`
+	Branch                    string                 `json:"branch"`
+	ID                        string                 `json:"id"`
+	Name                      string                 `json:"name"`
+	Worktree                  string                 `json:"worktree"`
+	Active                    bool                   `json:"active"`
+	Available                 bool                   `json:"available"`
+	Error                     string                 `json:"error,omitempty"`
+	Included                  []string               `json:"includedRefs"`
+	Hidden                    []string               `json:"hiddenRefs"`
+	SidebarFilter             string                 `json:"sidebarFilter"`
+	SidebarMode               string                 `json:"sidebarMode"`
+	LoadedRefs                int                    `json:"loadedRefCount"`
+	Pages                     []UIPageState          `json:"pages"`
+}
+type UINavState struct {
+	Index   int    `json:"index"`
+	Count   int    `json:"count"`
+	Back    string `json:"back,omitempty"`
+	Forward string `json:"forward,omitempty"`
+}
+type UIUndoState struct {
+	NextUndo *UIUndoEntry `json:"nextUndo,omitempty"`
+	NextRedo *UIUndoEntry `json:"nextRedo,omitempty"`
+	Past     int          `json:"pastCount"`
+	Future   int          `json:"futureCount"`
+	Busy     bool         `json:"busy"`
+	Digest   string       `json:"digest"`
+	Token    string       `json:"token"`
+}
+
+func navState(s *session) UINavState {
+	n := s.navigation
+	out := UINavState{Index: n.index, Count: len(n.visits)}
+	key := func(v visit) string {
+		page := ""
+		if v.page != nil {
+			page = v.page.id
+		} else if v.saved != nil {
+			page = v.saved.PageID
+		}
+		return navID(page, v.commit.OID, v.comparison.Old, v.comparison.New, fmt.Sprint(v.start))
+	}
+	if n.can(-1) {
+		out.Back = key(n.visits[n.index-1])
+	}
+	if n.can(1) {
+		out.Forward = key(n.visits[n.index+1])
+	}
+	return out
+}
+func undoState(s *session) UIUndoState {
+	out := UIUndoState{Past: len(s.undo.past), Future: len(s.undo.future), Busy: s.undo.busy}
+	var states []any
+	if out.Past > 0 {
+		states = append(states, savedUndoFrom(s.undo.past[out.Past-1]))
+		out.NextUndo = undoStackEntryState(s.undo.past)
+	}
+	if out.Future > 0 {
+		states = append(states, savedUndoFrom(s.undo.future[out.Future-1]))
+		out.NextRedo = undoStackEntryState(s.undo.future)
+	}
+	var undoRemaining, redoRemaining int
+	if out.NextUndo != nil {
+		undoRemaining = out.NextUndo.GroupRemaining
+	}
+	if out.NextRedo != nil {
+		redoRemaining = out.NextRedo.GroupRemaining
+	}
+	states = append(states, undoRemaining, redoRemaining)
+	data, _ := json.Marshal(states)
+	out.Digest = fmt.Sprintf("%x", sha256.Sum256(data))
+	return out
+}
+
+type UILayoutState struct {
+	TitlebarToken        string               `json:"titlebarToken"`
+	ToolbarFixedActions  []toolbarActionState `json:"toolbarFixedActions"`
+	ToolbarRecentActions []toolbarActionState `json:"toolbarRecentActions"`
+	ToolbarSlots         int                  `json:"toolbarSlots"`
+	ToolbarActions       []toolbarActionState `json:"toolbarCandidates"`
+	Font                 string               `json:"font"`
+	FontSize             float32              `json:"fontSize"`
+	TabSize              int                  `json:"tabSize"`
+	SidebarVisible       bool                 `json:"sidebarVisible"`
+	SidebarWidth         float32              `json:"sidebarWidth"`
+	HistoryHeight        float32              `json:"historyHeight"`
+	GraphLaneSpacing     int                  `json:"graphLaneSpacing"`
+	FilesWidth           float32              `json:"filesWidth"`
+	Theme                string               `json:"theme"`
+	Language             string               `json:"language"`
+	DiffMarkerPosition   string               `json:"diffMarkerPosition"`
+	DiffColumns          int                  `json:"diffColumns"`
+	Wrap                 bool                 `json:"wrap"`
+	DiffWrap             bool                 `json:"diffWrap"`
+	SourceWrap           bool                 `json:"sourceWrap"`
+	BlameWrap            bool                 `json:"blameWrap"`
+	SearchContextWrap    bool                 `json:"searchContextWrap"`
+	MarkdownCodeWrap     bool                 `json:"markdownCodeWrap"`
+	CommandOutputWrap    bool                 `json:"commandOutputWrap"`
+	ShowWhitespace       bool                 `json:"showWhitespace"`
+	DiffContext          string               `json:"defaultDiffContext"`
+}
+type UIPanelState struct {
+	CommandLibrary bool `json:"commandLibrary"`
+	Catalog        bool `json:"catalog"`
+	ThemeEditor    bool `json:"themeEditor"`
+	SSH            bool `json:"ssh"`
+	Commands       bool `json:"commands"`
+	Settings       bool `json:"settings"`
+	Navigator      bool `json:"navigator"`
+	Operations     bool `json:"operations"`
+	Diagnostics    bool `json:"diagnostics"`
+	Updates        bool `json:"updates"`
+	CommitMessage  bool `json:"commitMessage"`
+}
+type UIAppDrafts struct {
+	ThemeEditor              *themeEditorUI    `json:"themeEditor,omitempty"`
+	SSH                      *sshOpenState     `json:"ssh,omitempty"`
+	Settings                 *readingPrefs     `json:"settings,omitempty"`
+	SettingsHistoryLimitText string            `json:"settingsHistoryLimitText,omitempty"`
+	RepositoryPath           string            `json:"repositoryPath"`
+	NavigatorQuery           string            `json:"navigatorQuery"`
+	OperationFilter          string            `json:"operationFilter"`
+	DiagnosticQuery          string            `json:"diagnosticQuery"`
+	DiagnosticLevel          string            `json:"diagnosticLevel"`
+	CommandID                string            `json:"commandId"`
+	CommandArguments         map[string]string `json:"commandArguments"`
+}
+type SSHProbeState struct {
+	Endpoint gitread.SSHConfig     `json:"endpoint"`
+	Info     *gitread.Capabilities `json:"info,omitempty"`
+	Loading  bool                  `json:"loading"`
+	Error    string                `json:"error,omitempty"`
+}
+type UICommandOutputState struct {
+	ProjectionToken string `json:"projectionToken,omitempty"`
+	Bytes           int    `json:"bytes"`
+	PreviewLimit    int    `json:"previewLimit"`
+	Limited         bool   `json:"limited"`
+	Expanded        bool   `json:"expanded"`
+}
+type UIStateSnapshot struct {
+	Collaboration        map[string]any                   `json:"collaboration"`
+	Restart              UIRestartState                   `json:"restart"`
+	Readers              []UIReaderState                  `json:"readers"`
+	Automation           UIAutomationState                `json:"automation"`
+	UserShortcuts        []UIUserShortcut                 `json:"userShortcuts"`
+	CommitMessage        UICommitMessageState             `json:"commitMessage"`
+	Operations           UIOperationsState                `json:"operations"`
+	DraftForms           map[string]UIDraftFormState      `json:"draftForms"`
+	ManagementRepository string                           `json:"managementRepository,omitempty"`
+	ManagementClient     string                           `json:"managementClient,omitempty"`
+	ManagementSection    string                           `json:"managementSection,omitempty"`
+	SettingsForm         UISettingsFormState              `json:"settingsForm"`
+	SettingsNumbers      map[string]UISettingsNumberState `json:"settingsNumbers,omitempty"`
+	Navigator            UINavigatorState                 `json:"navigator"`
+	CommandForm          UICommandFormState               `json:"commandForm"`
+	CommandLibrary       UICommandLibraryState            `json:"commandLibrary"`
+	CommandSequences     UISequenceState                  `json:"commandSequences"`
+	CommandDefinitions   UICommandDefinitionsState        `json:"commandDefinitions"`
+	Notifications        UINotificationState              `json:"notifications"`
+	ExportNotice         string                           `json:"exportNotice,omitempty"`
+	SettingsSession      uint64                           `json:"settingsSession,omitempty"`
+	Activity             UIActivityState                  `json:"activity"`
+	VersionFiles         UIVersionFiles                   `json:"versionFiles"`
+	Diagnostics          UIDiagnosticState                `json:"diagnostics"`
+	Updates              UIUpdateState                    `json:"updates"`
+	FilePayloadCache     UIFilePayloadCache               `json:"filePayloadCache"`
+	Catalog              UICatalogState                   `json:"catalog"`
+	CommandOutput        UICommandOutputState             `json:"commandOutput"`
+	Focus                UIFocusState                     `json:"focus"`
+	Themes               []themeSummary                   `json:"themes"`
+	ThemePreview         bool                             `json:"themePreview"`
+	SSHProbe             SSHProbeState                    `json:"sshProbe"`
+	SSHConnections       []gitread.SSHConfig              `json:"sshConnections"`
+	Git                  UIGitExecutionState              `json:"git"`
+	AppVersion           string                           `json:"appVersion"`
+	Build                string                           `json:"build"`
+	Channel              string                           `json:"channel"`
+	Version              int                              `json:"version"`
+	Token                UIStateToken                     `json:"token"`
+	ActiveRepository     string                           `json:"activeRepository,omitempty"`
+	ActivePage           string                           `json:"activePage,omitempty"`
+	Repositories         []UIRepositoryState              `json:"repositories"`
+	Layout               UILayoutState                    `json:"layout"`
+	Panels               UIPanelState                     `json:"panels"`
+	Drafts               UIAppDrafts                      `json:"inputDrafts"`
+	Jobs                 []UIJobState                     `json:"jobs"`
+	Commands             []UICommandSpec                  `json:"commands"`
+	Error                string                           `json:"error,omitempty"`
+}
+
+func mapKeys(m map[string]bool) []string {
+	out := []string{}
+	for key, on := range m {
+		if on {
+			out = append(out, key)
+		}
+	}
+	sort.Strings(out)
+	return out
+}
+func loadState(j job, loaded, pending bool) string {
+	if j.busy {
+		return "loading"
+	}
+	if j.err != "" {
+		return "error"
+	}
+	if pending {
+		return "unloaded"
+	}
+	if loaded || j.completed {
+		return "loaded"
+	}
+	if j.result == "canceled" {
+		return "canceled"
+	}
+	return "unloaded"
+}
+
+// UIState must run on the UI thread. It snapshots descriptors, never Git bodies,
+// editor buffers, preferences secrets, or transient tooltip/menu windows.
+func (a *App) UIState() UIStateSnapshot { return a.observeUIState(true) }
+
+// Only full public queries detach the large semantic collections. Internal
+// command fences use their content fingerprints and never return this projection.
+func (a *App) observeUIState(full bool) UIStateSnapshot {
+	type pageCollections struct{ Query, Selected string }
+	var collections []pageCollections
+	var pages []*page
+	var pageOwners []*session
+	commands := a.commandObservationSpecs()
+	runtime := &a.commands
+	if runtime.run == "" {
+		runtime.run = operation.Token()
+	}
+	columns := 2
+	if a.prefs.Layout == 1 {
+		columns = 1
+	}
+	v := UIStateSnapshot{Collaboration: a.collaborationUIState(), Restart: a.restartUIState(), UserShortcuts: a.userShortcutState(), CommandSequences: a.sequenceState(), CommandForm: a.commandFormState(), ExportNotice: a.exportNotice, Notifications: a.notificationUIState(), SettingsSession: a.settingsSession, CommandOutput: UICommandOutputState{ProjectionToken: a.commandOutputToken(), Bytes: len(runtime.panel.resultJSON), PreviewLimit: commandPreviewBytes, Limited: runtime.panel.outputLimited, Expanded: runtime.panel.outputExpanded}, Focus: a.keyboardSnapshot(), Themes: a.themeSummaries(a.prefs.Language), ThemePreview: a.themeEditor.Open && a.themeEditor.Preview, SSHProbe: SSHProbeState{a.sshProbeFor, a.sshProbeInfo, a.sshProbe.busy, a.sshProbe.err}, SSHConnections: a.sshConnections(), Git: a.gitUIState(), AppVersion: buildinfo.Version, Build: buildinfo.Build, Channel: buildinfo.Channel, Version: UICommandSchema, Repositories: []UIRepositoryState{}, Jobs: []UIJobState{}, Commands: commands, Error: a.applicationError(),
+		Layout:         UILayoutState{TitlebarToken: a.titlebarSettingsToken(), ToolbarSlots: titlebar.SlotCount(a.prefs.ToolbarSlots), ToolbarActions: a.toolbarActionStates(), ToolbarFixedActions: toolbarStates(a.fixedToolbarActions()), ToolbarRecentActions: toolbarStates(a.recentToolbarActions()), Font: a.prefs.Font, FontSize: a.prefs.FontSize, TabSize: a.prefs.TabSize, SidebarVisible: !a.prefs.SidebarHidden, SidebarWidth: a.prefs.Sidebar, HistoryHeight: a.prefs.History, GraphLaneSpacing: historyview.NormalizeGraphLaneSpacing(a.prefs.GraphLaneSpacing), FilesWidth: a.prefs.Files, Theme: a.prefs.Theme, Language: language(a.prefs.Language), DiffMarkerPosition: normalizedDiffMarkerPosition(a.prefs.DiffMarkerPosition), DiffColumns: columns, Wrap: a.prefs.Wrap, DiffWrap: a.prefs.Wrap, SourceWrap: sourceWrapValue(a.prefs.Wrap, a.prefs.SourceWrap), BlameWrap: a.prefs.BlameWrap, SearchContextWrap: a.prefs.SearchContextWrap, MarkdownCodeWrap: a.prefs.MarkdownCodeWrap, CommandOutputWrap: a.prefs.CommandOutputWrap, ShowWhitespace: a.prefs.ShowWhitespace, DiffContext: defaultDiffContext(a.prefs.DiffContext)},
+		CommandLibrary: a.commandLibraryStateFrom(commands), CommandDefinitions: a.definitionState(),
+		Panels: UIPanelState{a.commands.library.open, a.catalog.panel.Open, a.themeEditor.Open, a.ssh.Open, runtime.panel.open, a.settings, a.palette, a.actionView.open, a.diagnostic.open, a.updates.open, a.messageOpen},
+		Drafts: UIAppDrafts{RepositoryPath: a.pathInput, NavigatorQuery: a.navigator.query, OperationFilter: a.actionView.filter, DiagnosticQuery: a.diagnostic.query, DiagnosticLevel: a.diagnostic.level, CommandID: runtime.panel.id, CommandArguments: runtime.panel.values}}
+	v.Automation = a.automationState()
+	v.Readers = a.readerStates()
+	v.FilePayloadCache = a.fileCache.snapshot()
+	v.SettingsForm = a.settingsFormState()
+	v.ManagementSection = a.managementDestination()
+	if v.ManagementSection == "drafts" {
+		v.ManagementRepository = a.managementRepoFilter()
+	}
+	if v.ManagementSection == "grants" {
+		v.ManagementClient = a.managementClientID
+	}
+	v.DraftForms = a.draftFormStates()
+	v.Operations = a.operationsUIState()
+	v.CommitMessage = a.commitMessageState()
+	if a.settings {
+		v.SettingsNumbers = a.settingsNumbers()
+	}
+	v.Navigator = a.navigatorUIState()
+	v.Activity = a.activityUIState()
+	v.Updates = a.updateUIState()
+	v.Catalog = a.catalogUIState()
+	v.Diagnostics = a.diagnosticUIState()
+	v.VersionFiles = a.versionFilesUIState()
+	if a.sshProbeInfo != nil {
+		info := *a.sshProbeInfo
+		v.SSHProbe.Info = &info
+	}
+	if v.Git.Probe != nil {
+		probe := *v.Git.Probe
+		v.Git.Probe = &probe
+	}
+	v.Drafts.CommandArguments = maps.Clone(runtime.panel.values)
+	if a.themeEditor.Open {
+		draft := a.themeEditorSnapshot()
+		v.Drafts.ThemeEditor = &draft
+	}
+	sshDraft := a.ssh
+	v.Drafts.SSH = &sshDraft
+	if a.settings {
+		draft := cloneReadingPrefs(a.settingsDraft)
+		v.Drafts.Settings = &draft
+		v.Drafts.SettingsHistoryLimitText = draft.autoLimitText
+	}
+	cancelRefs := map[*job]commandJobRef{}
+	for _, ref := range a.commandJobRefs() {
+		if ref.job.busy {
+			cancelRefs[ref.job] = ref
+		}
+	}
+	addJob := func(name, owner string, j *job) {
+		state := UIJobState{SourceID: j.sourceID, Executor: j.executor, Name: name, Owner: owner, Generation: j.seq, Loading: j.busy, Error: j.err}
+		if ref, ok := cancelRefs[j]; ok {
+			state.Cancel = a.taskCancelRequest(ref)
+		}
+		if j.command != nil {
+			state.ExecutionID = j.command.execution.result.RequestID
+			state.ExecutionTaskID = j.command.kernel.state.ID
+			if v := j.command.execution.lifecycle; v != nil {
+				value := v.state
+				state.Lifecycle = &value
+			}
+		}
+		if j.binding != nil {
+			info := j.binding.Info()
+			state.Binding = &info
+		}
+		v.Jobs = append(v.Jobs, state)
+	}
+	addJob("open-repository", "", &a.openJob)
+	addJob("choose-repository", "", &a.chooseJob)
+	addJob("export", "", &a.exportJob)
+	addJob("git-configuration", "", &a.git.job)
+	addJob("ssh-probe", "", &a.sshProbe)
+	addJob("catalog-management", "", &a.catalog.job)
+	addJob("diagnostics", "", &a.diagnostic.job)
+	addJob("updates", "", &a.updates.job)
+	displayLabels := repositoryLabels(a.sessions)
+	for _, s := range a.sessions.All() {
+		if s.repo == nil {
+			continue
+		}
+		repo := UIRepositoryState{DisplayLabel: displayLabels[s], Freshness: a.repositoryFreshness(s), Favorites: a.favoritesState(s), Endpoint: s.repo.Endpoint, Location: s.repo.Location(), Navigation: navState(s), Undo: a.undoState(s), Head: s.repo.Head, Branch: s.repo.Branch, ID: s.repo.Identity(), Name: repoName(s), Worktree: s.repo.Path, Active: s == a.current(), Available: s.unavailable == nil, Error: s.unavailableError, LoadedRefs: len(s.refs), Pages: []UIPageState{}}
+		sidebar := a.cachedSidebarRows(s)
+		if p := s.current(); p != nil {
+			repo.SidebarPreferences = sidebarPreferencesState(s)
+			if index := sidebarCursorIndex(sidebar.rows, p.sideCursorKey); index >= 0 {
+				repo.SidebarCursorKey = sidebarRowKey(sidebar.rows[index])
+			}
+			repo.SidebarRequestedCursorKey = p.sideCursorKey
+			repo.SidebarCollapsed, repo.FilteredSidebarCollapsed = mapKeys(p.collapsed), mapKeys(p.filterCollapsed)
+			repo.Included, repo.Hidden = mapKeys(p.included), mapKeys(p.hidden)
+			repo.SidebarFilter, repo.SidebarMode = p.sideFilter, sidebarMode(s)
+		}
+		repo.LocationRequest = a.locationRequestState(s)
+		repo.SearchRecords, repo.SearchRecordCount = a.searchRecordStates(s)
+		repo.ReferenceScope = referenceScopeState(s)
+		repo.SearchRecordsOmitted = repo.SearchRecordCount - len(repo.SearchRecords)
+		if c := v.Catalog.Data; c != nil {
+			// Catalog source identity and CLI implementation capabilities are
+			// distinct; neither requires a probe during a UI state query.
+			ref, ok := c.Resolve(s.repo.Identity())
+			if !ok {
+				ref, ok = c.Resolve(s.repo.Location())
+			}
+			if ok {
+				repo.EntryID, repo.SourceID = ref.EntryID, ref.SourceID
+				repo.Provider = string(c.Entries[ref.EntryID].Sources[ref.SourceID].Kind)
+			}
+		}
+		repo.ProviderInfo = s.repo.ProviderInfo()
+		repo.RecentPages = a.recentPageStates(s)
+		if repo.Active {
+			v.ActiveRepository = repo.ID
+		}
+		addJob("switch-worktree", repo.ID, &s.workJob)
+		addJob("locate", repo.ID, &s.locateJob)
+		addJob("recent-page", repo.ID, &s.recentJob)
+		addJob("version-files", repo.ID, &s.versionFilesJob)
+		addJob("submodules", repo.ID, &s.moduleJob)
+		for _, p := range s.pages.All() {
+			addJob("page-source", p.id, &p.sourceJob)
+			addJob("page-location", p.id, &p.locationJob)
+			addJob("references", p.id, &p.referenceJob)
+			pending := p.restore != nil || p.restoreIdentity != nil
+			fileMode := "diff"
+			if p.mode == 1 {
+				fileMode = "diff"
+			}
+			if p.preview == 1 {
+				fileMode = "source"
+			}
+			if p.preview == 2 {
+				fileMode = "preview"
+			}
+			detailMode := "changes"
+			if p.mode == 1 {
+				detailMode = "tree"
+			}
+			directories := []string{}
+			for dir := range p.openDirs.All() {
+				directories = append(directories, dir)
+			}
+			sort.Strings(directories)
+			pendingMode := ""
+			if p.pendingDetailMode != nil {
+				pendingMode = "changes"
+				if *p.pendingDetailMode == 1 {
+					pendingMode = "tree"
+				}
+			}
+			reading := readingValue(p)
+			page := UIPageState{Collaboration: p.collaborationValue(), RefreshPending: p.refreshPending, ExternalDirty: p.externalDirty, RelatedOrigin: p.relatedOrigin, RequestedQuery: cloneQueryFailure(p.requestedQuery), EffectiveOptions: a.effectiveReadingOptions(p), Sidebar: a.pageSidebarState(s, p), ReferenceScope: pageReferenceScopeState(p), PreviewResourceRead: p.previewResources.ID(), PreviewResourceError: p.previewResourceError, PrimaryReady: primaryPageReady(p), Graph: historyGraphState(p), HistoryColumns: a.historyColumnsState(p), FilesColumns: a.filesColumnsState(p), HistoryWindow: historyWindow(p), InfoOpen: p.infoOpen, OnlyFile: p.onlyFile, Follow: p.follow, ImageZoom: p.zoom, Markdown: markdownUIState(p), Reading: &reading, AvailableFileSides: availableFileSides(p), PendingDetailMode: pendingMode, AppliedCodeQuery: appliedCodeQueryState(p), FailedQuery: queryFailureState(p), Content: a.contentUIState(p), SearchColumns: a.searchColumnsState(p), BlameColumns: a.blameColumnsState(p), BlameNavigation: blameNavigationState(p), ResultNavigation: resultNavigationState(p), AvailableFileViews: availableReadingViews(p), Diff: a.diffUIState(p), ExpandedDirectories: directories, DetailFocused: p.detailFocus, DetailMode: detailMode, ContentMessage: p.message, ID: p.id, Kind: p.kind, Title: p.title, Worktree: p.repo.Path, Active: p == s.current(), Commit: p.commit.OID, Comparison: p.comparison, File: p.currentPath, FileMode: fileMode, Scope: p.scope, Draft: captureInputs(p), HistoryState: loadState(p.historyJob, p.commits != nil || p.blame != nil || p.matches != nil || p.kind == "search" && p.searchReading.index != nil || tagPayloadReady(p), pending), DetailState: loadState(p.detailJob, p.files != nil, pending), FileState: loadState(p.fileJob, p.hasSource() || p.hasDiff() || p.hasImage() || p.md != nil || p.raw != nil, pending), TreeState: loadState(p.treeJob, p.directory != nil || p.files != nil, pending), LoadedCommits: len(p.commits), More: p.more, LoadedFiles: len(p.files), DetailsVisible: !p.detailsHidden, FilesVisible: !p.filesHidden, TreeCollapsed: p.treeCollapsed}
+			if p.largeFile && !p.fileJob.busy && p.fileJob.err == "" {
+				page.FileState = "deferred"
+			}
+			page.FileRequest = a.fileRequestState(s, p)
+			page.FilesView = a.filesViewState(p)
+			page.ComparisonOptions = comparisonOptions(p)
+			page.DirectoryRead = directoryReadState(p)
+			page.Tag = tagUIState(p)
+			page.DirectoryReadPaused = p.directoryReadPaused
+			page.FileDirectories = fileDirectoriesState(p)
+			page.FileDirectoryCount = len(p.children)
+			page.FileDirectoriesOmitted = page.FileDirectoryCount - len(page.FileDirectories)
+			if readingPage(p) {
+				page.FileTreeToken = fileTreeToken(p)
+			}
+			queryKey, selectionKey := p.observation.fingerprints(p)
+			collections = append(collections, pageCollections{queryKey, selectionKey})
+			pages = append(pages, p)
+			if hasHistory(p) {
+				populateHistoryReadingState(&page, p)
+			}
+			if page.BlameNavigation != nil {
+				for _, e := range a.commands.executions {
+					if e.locate != nil && e.locate.blame && e.locate.source == p && e.kernel.running() {
+						page.BlameNavigation.OpeningCommit = e.locate.oid
+						page.BlameNavigation.OpenRequestID = e.result.RequestID
+						break
+					}
+				}
+			}
+			if full {
+				pageOwners = append(pageOwners, s)
+			}
+			page.WorkingComments = a.workingCommentsUIState(s, p, false)
+			if p.kind == "search" {
+				page.SearchSplitPercent = a.layoutSize("search-results", p)
+			}
+			if p.kind == "todo" {
+				page.Collaboration.Split = a.tabLayouts[p.kind].PaneSplit
+			}
+			if readingPage(p) {
+				page.DiffSplitPercent = a.layoutSize("diff-sides", p)
+				page.CommitInfoHeight = a.layoutSize("commit-info", p)
+			}
+			if repo.Active && page.Active {
+				v.ActivePage = p.id
+			}
+			repo.Pages = append(repo.Pages, page)
+			addJob("history", p.id, &p.historyJob)
+			addJob("detail", p.id, &p.detailJob)
+			addJob("file", p.id, &p.fileJob)
+			addJob("tree", p.id, &p.treeJob)
+			addJob("search-context", p.id, &p.searchReading.job)
+		}
+		repo.SidebarDirectories = sidebar.directoryStates()
+		repo.SidebarToken = a.sidebarTokenForRows(s, sidebar.key)
+		repo.SidebarCollapsed, repo.FilteredSidebarCollapsed = mapKeys(sidebar.view.collapsed), mapKeys(sidebar.view.filterCollapsed)
+		v.Repositories = append(v.Repositories, repo)
+	}
+	// Descriptive records change while a command is being recorded. Keep those
+	// observations out of the UI model token; operations has its own collection
+	// token. Its user-controlled filters/expansion still belong to UI state.
+	operations := v.Operations
+	readers := v.Readers
+	// The command output may itself display ui.state. Its document generation
+	// has a separate reader token; including it in the model revision would
+	// make displaying a query invalidate that same query forever.
+	v.Readers = slices.DeleteFunc(slices.Clone(readers), func(r UIReaderState) bool { return r.Scope == "command-output" })
+	v.Operations = UIOperationsState{Open: operations.Open, Query: operations.Query, Scope: operations.Scope, Result: operations.Result, Expanded: a.actionView.expanded, Recording: operations.Recording}
+	outputToken := v.CommandOutput.ProjectionToken
+	v.CommandOutput.ProjectionToken = ""
+	freshness := make([]UIRepositoryFreshness, len(v.Repositories))
+	for i := range v.Repositories {
+		freshness[i] = v.Repositories[i].Freshness
+		v.Repositories[i].Freshness = UIRepositoryFreshness{}
+	}
+	// Builtin observation specs contain four varying scalar fields. Encode
+	// those directly instead of serializing the empty nested schema for every
+	// command on every state fence. User definitions retain the full encoding.
+	builtins := make([][4]string, 0, len(commands))
+	for i := range commands {
+		spec := &commands[i]
+		if spec.Definition.Origin != "builtin" {
+			break
+		}
+		builtins = append(builtins, [4]string{spec.ID, spec.Title, spec.Definition.Kind, spec.Disabled})
+	}
+	v.Commands = commands[len(builtins):]
+	data, _ := json.Marshal(struct {
+		State       UIStateSnapshot
+		Collections []pageCollections
+		Builtins    [][4]string
+	}{v, collections, builtins})
+	v.Commands = commands
+	for i := range v.Repositories {
+		v.Repositories[i].Freshness = freshness[i]
+	}
+	v.CommandOutput.ProjectionToken = outputToken
+	v.Operations = operations
+	v.Readers = readers
+	hash := sha256.Sum256(data)
+	if !runtime.initialized || hash != runtime.fingerprint {
+		runtime.revision++
+		runtime.fingerprint = hash
+		runtime.initialized = true
+	}
+	v.Token = UIStateToken{runtime.run, runtime.revision}
+	if full {
+		v.Activity.Progress = a.shellProgressUIState(time.Now())
+		v.Commands = a.UICommands()
+		index := 0
+		for ri := range v.Repositories {
+			for pi := range v.Repositories[ri].Pages {
+				p := pages[index]
+				index++
+				v.Repositories[ri].Pages[pi].CopyTargets = a.copyTargets(p)
+				if p.kind == "working" {
+					v.Repositories[ri].Pages[pi].WorkingComments = a.workingCommentsUIState(pageOwners[index-1], p, true)
+				}
+				v.Repositories[ri].Pages[pi].Applied = cloneUIQuery(p.query)
+				v.Repositories[ri].Pages[pi].Selected = slices.Clone(p.observation.selected)
+			}
+		}
+	}
+	return v
+}
+
+// Clone at the ownership boundary instead of decoding the complete snapshot
+// again. Returned mutable containers must never alias application state.
+func cloneUIQuery(q gitread.Query) gitread.Query {
+	q.Tips = slices.Clone(q.Tips)
+	q.Exact = slices.Clone(q.Exact)
+	q.Filters = slices.Clone(q.Filters)
+	return q
+}

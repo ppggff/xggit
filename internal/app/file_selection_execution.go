@@ -1,0 +1,274 @@
+package app
+
+import (
+	"context"
+	"fmt"
+
+	"xggit/internal/detailread"
+	"xggit/internal/gitread"
+)
+
+// The requested path never replaces the displayed identity until its payload
+// is ready. Retain only immutable context in the bounded completed-result cache.
+type fileSelectionIntent struct {
+	repo            *gitread.Repo
+	documentVersion uint64
+	owner           *session
+	page            *page
+	guard           commandKernelGuard
+	comparison      gitread.Comparison
+	mode, side      int
+	scope           string
+	full            bool
+	selection       uint64
+	path            string
+	ready           bool
+}
+
+func (a *App) commandOwnerPageByID(args uiCommandArgs, accepts func(*page) bool) (*session, *page, error) {
+	if args.Page == "" {
+		return nil, nil, fmt.Errorf("请明确指定页面 ID")
+	}
+	var owner *session
+	var target *page
+	for _, s := range a.sessions.All() {
+		for _, p := range s.pages.All() {
+			if p == nil || p.id != args.Page {
+				continue
+			}
+			if target != nil {
+				return nil, nil, fmt.Errorf("页面目标不唯一")
+			}
+			owner, target = s, p
+		}
+	}
+	if target == nil || !accepts(target) {
+		return nil, nil, fmt.Errorf("目标页面已关闭或不支持此阅读操作")
+	}
+	context := *owner
+	context.repo = target.repo
+	if args.Repository != "" && !a.catalogSessionMatches(&context, args.Repository) {
+		return nil, nil, fmt.Errorf("页面与指定仓库来源不匹配")
+	}
+	return owner, target, nil
+}
+
+func (a *App) commandOwnerPage(args uiCommandArgs, accepts func(*page) bool) (*session, *page, error) {
+	if args.Page != "" {
+		return a.commandOwnerPageByID(args, accepts)
+	}
+	// Repository-scoped navigation and preference commands can resolve their
+	// repository context here. Formal page commands reject missing PageID before
+	// reaching this resolver; they never take this convenience path.
+	var owner *session
+	for _, s := range a.sessions.All() {
+		if args.Repository == "" {
+			if s == a.current() {
+				owner = s
+			}
+			continue
+		}
+		if !a.catalogSessionMatches(s, args.Repository) {
+			continue
+		}
+		if owner != nil {
+			return nil, nil, fmt.Errorf("仓库目标不唯一，请指定页面")
+		}
+		owner = s
+	}
+	if owner != nil && owner.current() != nil && accepts(owner.current()) {
+		return owner, owner.current(), nil
+	}
+	return nil, nil, fmt.Errorf("当前页面不支持此阅读操作")
+}
+
+func (a *App) resolveFileSelection(args uiCommandArgs) (*fileSelectionIntent, error) {
+	if a.closing {
+		return nil, fmt.Errorf("应用正在关闭")
+	}
+	s, p, err := a.commandOwnerPageByID(args, readingPage)
+	if err != nil {
+		return nil, err
+	}
+	if s.unavailable != nil {
+		return nil, fmt.Errorf("仓库暂不可用，请重试")
+	}
+	if reason := readingPageDisabled(p, "file.select"); reason != "" {
+		return nil, fmt.Errorf("%s", reason)
+	}
+	if err := validateReadingFile(p, args.Path); err != nil {
+		return nil, err
+	}
+	if args.Path != p.currentPath || p.fileJob.busy || p.fileJob.err != "" || p.fileJob.result == "input_blocked" {
+		if err := a.handoffCollaborationInput(s, p); err != nil {
+			return nil, err
+		}
+	}
+	return &fileSelectionIntent{repo: p.repo, documentVersion: p.bodyDocumentVersion, owner: s, page: p, guard: a.historyOwnerGuard(s, p), comparison: p.comparison, mode: p.mode, side: p.side, scope: p.scope, full: p.fullContext, selection: p.selected.revision, path: args.Path, ready: args.Path == p.currentPath && !p.fileJob.busy && p.fileJob.err == "" && p.fileJob.result != "input_blocked"}, nil
+}
+
+func (v *fileSelectionIntent) matches(p *page) bool {
+	return p.comparison == v.comparison && p.mode == v.mode && p.side == v.side && p.scope == v.scope && p.fullContext == v.full && p.selected.revision == v.selection
+}
+
+// Source identity belongs to the captured endpoint and worktree. A fresh
+// metadata descriptor for that source can still receive an earlier result.
+func sameReadRepository(current, original *gitread.Repo) bool {
+	return current != nil && original != nil && current.Identity() == original.Identity() && current.Location() == original.Location()
+}
+
+// Working comparisons may resolve a side through HEAD. A comparison of
+// captured object IDs remains valid when an unrelated branch advances.
+func sameReadComparison(current, original *gitread.Repo, comparison gitread.Comparison, scope string) bool {
+	if !sameReadRepository(current, original) {
+		return false
+	}
+	return current.Head == original.Head || scope == "" && comparison.Scope == "" &&
+		fixedFileRevision(comparison.New) && (comparison.Old == "" || fixedFileRevision(comparison.Old))
+}
+
+func (a *App) fileSelectionGuard(v *fileSelectionIntent, generation *uint64) commandKernelGuard {
+	if v.page == nil || !sameReadComparison(v.page.repo, v.repo, v.comparison, v.scope) || v.page.bodyDocumentVersion != v.documentVersion || !v.matches(v.page) {
+		return commandKernelGuard{}
+	}
+	g := a.liveOpenPageGuard(v.owner, v.page)
+	if generation != nil {
+		g.Requests = []commandKernelRequestFence{{Lane: "file", Generation: *generation}}
+	}
+	return g
+}
+
+func (a *App) newFileSelectionExecution(result UICommandResult, v *fileSelectionIntent) (*uiCommandExecution, error) {
+	var binding *gitread.Binding
+	var err error
+	if !v.ready {
+		binding, err = a.bindingForTask(a.executionForLocation(v.page.repo.Location()))
+		if err != nil {
+			return nil, err
+		}
+	}
+	target := commandKernelTarget{Owner: v.guard.Owner, ObjectIDs: []string{v.comparison.Old, v.comparison.New}, Path: v.path, Side: fmt.Sprintf("%d:%d:%s", v.mode, v.side, v.scope)}
+	k, err := startCommandKernel(context.Background(), commandKernelStart{ExecutionID: result.RequestID, CommandID: result.CommandID, Target: target, Guard: v.guard, Binding: binding})
+	if err != nil {
+		return nil, err
+	}
+	e := &uiCommandExecution{result: result, kernel: k, file: v}
+	k.onTerminal = func() { v.repo, v.owner, v.page = nil, nil, nil }
+	return e, nil
+}
+
+func (a *App) applyFileSelection(e *uiCommandExecution) error {
+	v := e.file
+	if !v.guard.matches(a.fileSelectionGuard(v, nil)) {
+		return fmt.Errorf("历史目标已失效")
+	}
+	if a.current() == v.owner && v.owner.current() == v.page {
+		a.cancelKeyboardTransfer()
+	}
+	if v.ready {
+		return a.commitFileSelection(e, nil)
+	}
+	p, repo := v.page, v.repo
+	chosen, _ := loadedReadingFile(p, v.path)
+	selection := detailread.Selection{File: chosen}
+	if p.directory != nil {
+		selection.File = gitread.File{Path: v.path}
+		selection.Dirs = p.directory.dirs // Published directory models are immutable.
+		selection.Revision = v.comparison.New
+	}
+	req := detailread.FileRequest{Blobs: v.owner.mergeChanges.BlobHint(repo, v.comparison, chosen), Comparison: v.comparison, Mode: v.mode, Side: v.side, Scope: v.scope, Limit: gitread.MaxBlob, Strict: true}
+	reader := a.fileReader()
+	p.restoreReading = nil
+	binding := e.kernel.binding
+	resources := taskResources{binding: binding, executor: binding.Executor(), sourceID: v.guard.Owner.SourceID}
+	a.runTask(e, a.commands.activeTask, &p.fileJob, repo.Location(), "select-file", resources, discardCanceledRead, func(ctx context.Context) (func(), error) {
+		result := reader.readSelection(ctx, repo, selection, req)
+		if result.failure != nil {
+			return nil, result.failure
+		}
+		if result.contentError != nil {
+			return nil, result.contentError
+		}
+		return func() {
+			if err := a.commitFileSelection(e, &result); err != nil {
+				e.fail("publication_failed", err.Error())
+			}
+		}, nil
+	})
+	return nil
+}
+
+// Only this execution can publish its selected file. Failure and cancellation
+// leave the previously installed directory, document, and reading pose intact.
+func (a *App) commitFileSelection(e *uiCommandExecution, result *selectedFileResult) error {
+	if e == nil || e.file == nil || a.commands.active != e {
+		return fmt.Errorf("文件选择缺少原执行")
+	}
+	v := e.file
+	if !v.guard.matches(a.fileSelectionGuard(v, nil)) {
+		return fmt.Errorf("文件选择目标已变化")
+	}
+	p := v.page
+	task := a.commands.activeTask
+	if result != nil {
+		if task == nil || task.execution != e || task.slot != &p.fileJob || task.generation != p.fileJob.seq || a.taskBinding != e.kernel.binding {
+			return fmt.Errorf("文件选择读取已失效")
+		}
+		chosen, content := result.selection.File, result.content
+		rev, path := fileSource(v.repo, v.comparison, chosen, v.scope, v.side)
+		if result.selection.Dirs != nil && (p.directory == nil || p.directory.key != treeKey(p)) {
+			return fmt.Errorf("原文件树已变化")
+		}
+		if chosen.Path != v.path || content == nil || content.repo != v.repo || content.binding != e.kernel.binding || content.revision != rev || content.path != path {
+			return fmt.Errorf("文件内容与原请求不匹配")
+		}
+		if !a.allowCommentPublication(v.owner, p) {
+			return nil
+		}
+	} else if !v.ready || task != nil {
+		return fmt.Errorf("缺少已读取的文件")
+	}
+	before := e.kernel.result.Target.clone()
+	before.Path = p.currentPath
+	facts := []commandKernelEffect{{Kind: "file.selected", Before: before, After: e.kernel.result.Target.clone()}}
+	swap := func() UIStateToken {
+		if result != nil {
+			if result.selection.Dirs != nil {
+				merged := p.directory.copy()
+				for dir, entries := range result.selection.Dirs {
+					if _, ok := merged.dirs[dir]; !ok {
+						merged.dirs[dir] = entries
+					}
+					delete(merged.failed, dir)
+				}
+				p.publishDirectory(merged)
+			}
+			setFileIdentity(p, result.selection.File)
+			result.content.install(a, p)
+			rememberDetail(p)
+		}
+		p.detailsHidden = false
+		return a.uiStateToken()
+	}
+	if task != nil {
+		return task.kernel.commit(a.fileSelectionGuard(v, &task.generation), facts, swap)
+	}
+	return e.kernel.commit(a.fileSelectionGuard(v, nil), facts, swap)
+}
+
+type UIFileRequest struct {
+	RequestID string `json:"requestId"`
+	Path      string `json:"path"`
+	Status    string `json:"status"`
+}
+
+func (a *App) fileRequestState(s *session, p *page) *UIFileRequest {
+	for i := len(a.commands.order) - 1; i >= 0; i-- {
+		e := a.commands.executions[a.commands.order[i]]
+		if e == nil || e.file == nil || !e.file.matches(p) || !e.file.guard.matches(a.historyOwnerGuard(s, p)) {
+			continue
+		}
+		return &UIFileRequest{RequestID: e.result.RequestID, Path: e.file.path, Status: e.kernel.result.Status}
+	}
+	return nil
+}

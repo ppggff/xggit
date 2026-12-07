@@ -1,0 +1,270 @@
+package app
+
+import (
+	"encoding/json"
+	"github.com/egoist/mygo/ui"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"xggit/internal/gitread"
+)
+
+func TestResultOpenRejectsMissingOriginalFormalExecution(t *testing.T) {
+	a, p, _ := readingFixture(t)
+	q := fileSelectionQueue(a)
+	v := &readLifecycleIntent{route: "search.open", owner: a.current(), origin: p}
+	pages, generation, records := a.current().pages.Len(), p.fileJob.seq, len(a.actions.Snapshot())
+	if err := a.openMatchedFile(v, gitread.Match{Path: "README.md", Line: 1}); err == nil {
+		t.Fatal("unowned result read accepted")
+	}
+	if a.current().pages.Len() != pages || p.fileJob.seq != generation || p.fileJob.busy || len(q) != 0 || len(a.actions.Snapshot()) != records {
+		t.Fatal("missing formal contract performed work")
+	}
+}
+
+func TestBlameCommandsGroupsIdentityAndFocus(t *testing.T) {
+	a, _, p, tt := keyboardFixture(t)
+	p.kind = "blame"
+	p.currentPath = "demo.go"
+	p.sourceRev = strings.Repeat("a", 40)
+	p.blame = []gitread.BlameLine{{Line: 10, OID: strings.Repeat("a", 40), Text: "one"}, {Line: 20, OID: strings.Repeat("a", 40), Text: "two"}, {Line: 30, OID: strings.Repeat("b", 40), Text: "three"}, {Line: 40, OID: strings.Repeat("b", 40), Text: "four"}, {Line: 50, OID: strings.Repeat("a", 40), Text: "five"}}
+	settleKeyboard(tt)
+	themeRun(t, a, "blame.select", uiCommandArgs{Line: "20"})
+	themeRun(t, a, "blame.move", uiCommandArgs{Direction: "next-commit"})
+	if selectedBlameLine(p) != 30 {
+		t.Fatal("next attribution block")
+	}
+	themeRun(t, a, "blame.move", uiCommandArgs{Direction: "previous-commit"})
+	if selectedBlameLine(p) != 10 {
+		t.Fatal("previous block must land at its first line")
+	}
+	themeRun(t, a, "blame.move", uiCommandArgs{Direction: "last"})
+	if selectedBlameLine(p) != 50 {
+		t.Fatal("last line")
+	}
+	before := p.blameRow
+	r := a.ExecuteUICommand(a.pageCommandRequest("blame.select", `{"line":"999"}`))
+	if r.Status != "rejected" || p.blameRow != before {
+		t.Fatal("bad line mutated cursor")
+	}
+	tt.Key(ui.Cmd, ui.Key2)
+	settleKeyboard(tt)
+	if a.UIState().Focus.Region != "blame" {
+		t.Fatal("adaptive Cmd2")
+	}
+	tt.Key(ui.Alt, ui.KeyUp)
+	settleKeyboard(tt)
+	if selectedBlameLine(p) != 30 {
+		t.Fatal("Option Up did not navigate block")
+	}
+	saved := capturePage(p)
+	data, _ := json.Marshal(saved)
+	var decoded savedPage
+	json.Unmarshal(data, &decoded)
+	p.blame = append([]gitread.BlameLine{{Line: 1}}, p.blame...)
+	restoreBlameSelection(p, decoded)
+	if selectedBlameLine(p) != 30 || p.blameRow != 3 {
+		t.Fatal("line identity not restored")
+	}
+	state := a.UIState().Repositories[0].Pages[0].BlameNavigation
+	if state.Line != 30 || state.Commit != strings.Repeat("b", 40) || !state.CanOpen {
+		t.Fatal(state)
+	}
+	p.blame[p.blameRow].OID = strings.Repeat("0", 40)
+	r = a.ExecuteUICommand(a.pageCommandRequest("blame.open", `{}`))
+	if r.Status != "rejected" {
+		t.Fatal("uncommitted line opened a fake commit")
+	}
+}
+func TestResultIdentityRestoresCursorAndExactSelection(t *testing.T) {
+	p := newPage(&gitread.Repo{}, "search", "search")
+	p.matches = []gitread.Match{{Path: "a", Line: 2}, {Path: "b", Line: 4}}
+	p.searchReading.index = map[string]map[int]gitread.Match{}
+	p.matchRow = 0
+	p.matchSelected.Add(1)
+	saved := capturePage(p)
+	p.matches = []gitread.Match{{Path: "b", Line: 4}, {Path: "new", Line: 1}, {Path: "a", Line: 2}}
+	restoreResultSelection(p, &saved)
+	if p.matchRow != 2 || p.matchSelected.Len() != 1 || !p.matchSelected.Has(0) {
+		t.Fatal("cursor and selection were conflated", p.matchRow, selectedMatches(p))
+	}
+	p.matchSelected.Clear()
+	empty := capturePage(p)
+	restoreResultSelection(p, &empty)
+	if p.matchSelected.Len() != 0 || p.matchRow != 2 {
+		t.Fatal("explicit empty selection was not preserved")
+	}
+	p.restoreSearch = &saved
+	p.matches = nil
+	pending := captureReading(p)
+	if pending.MatchTarget == nil || *pending.MatchTarget != *saved.Reading.MatchTarget {
+		t.Fatal("checkpoint during restore lost result identity")
+	}
+}
+func TestResultCommandsRealGitOpenAtFrozenRevisionAndBack(t *testing.T) {
+	a, _, wait := readingFixture(t)
+	readRun(t, a, wait, "code.search", uiCommandArgs{Query: func() *string { s := "e"; return &s }()})
+	s := a.current()
+	p := s.current()
+	rev := p.sourceRev
+	readRun(t, a, wait, "search.select", uiCommandArgs{Path: "README.md", Line: "3"})
+	state := a.UIState().Repositories[0].Pages[s.pages.Index()].ResultNavigation
+	if state.Path != "README.md" || state.Line != 3 || state.SelectedCount != 1 {
+		t.Fatal(state)
+	}
+	p.queryText = "unsubmitted different query"
+	readRun(t, a, wait, "search.open", uiCommandArgs{})
+	q := s.current()
+	if q == p || q.currentPath != "README.md" || q.sourceRev != rev || !q.hasSource() || bodyReaderViewForTest(t, q, "source").Cursor.Line != 2 {
+		t.Fatal("opened wrong revision or line", q.currentPath, q.sourceRev)
+	}
+	readRun(t, a, wait, "navigation.back", uiCommandArgs{})
+	if s.current() != p || p.matches[p.matchRow].Line != 3 || p.queryText != "unsubmitted different query" {
+		t.Fatal("back did not retain source result/draft")
+	}
+	readRun(t, a, wait, "search.navigate", uiCommandArgs{Direction: "next"})
+	if p.matchRow < 1 {
+		t.Fatal("next did not move")
+	}
+	readRun(t, a, wait, "search.navigate", uiCommandArgs{Direction: "previous"})
+	// Refresh reuses the applied query, leaving the unsubmitted input untouched.
+	readRun(t, a, wait, "page.refresh", uiCommandArgs{})
+	if p.searchReading.text != "e" || p.queryText != "unsubmitted different query" {
+		t.Fatal("refresh submitted input draft")
+	}
+}
+func TestResultWorktreeStaleOpenDoesNotCreatePage(t *testing.T) {
+	a, source, wait := readingFixture(t)
+	source.kind = "working"
+	query := "new"
+	readRun(t, a, wait, "code.search", uiCommandArgs{Query: &query})
+	s := a.current()
+	p := s.current()
+	n := s.pages.Len()
+	if p.sourceRev != "WORKTREE" {
+		t.Fatal("fixture not searching worktree")
+	}
+	if err := os.WriteFile(filepath.Join(p.repo.Path, "other.txt"), []byte("changed since search\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	got := wait(a.ExecuteUICommand(a.pageCommandRequest("search.open", `{}`)))
+	if got.Status != "failed" || s.pages.Len() != n || s.current() != p || !strings.Contains(p.fileJob.err, "文件内容已变化") {
+		t.Fatal("stale worktree hit opened an incorrect line", got)
+	}
+}
+func TestResultTableMoveAndLocateCancelPendingOpen(t *testing.T) {
+	a, _, wait := readingFixture(t)
+	query := "e"
+	readRun(t, a, wait, "code.search", uiCommandArgs{Query: &query})
+	s := a.current()
+	p := s.current()
+	tt := ui.NewTester(a.view, 1100, 800)
+	settleKeyboard(tt)
+	first := a.ExecuteUICommand(a.pageCommandRequest("search.open", `{}`))
+	old := p.fileJob.seq
+	settleKeyboard(tt)
+	if err := tt.Click("deep/nested/你好 file.go"); err != nil {
+		t.Fatal(err)
+	}
+	if p.fileJob.seq == old {
+		t.Fatalf("table selection failed to cancel open: cursor=%d context=%d paths=%+v selected=%+v old=%d now=%d", p.matchRow, p.searchReading.row, p.matches, selectedMatches(p), old, p.fileJob.seq)
+	}
+	got, _ := a.UICommandResult(first.RequestID)
+	if got.Status != "canceled" {
+		t.Fatal(got)
+	}
+	n := s.pages.Len()
+	a.completeTask(&p.fileJob, old, func() { a.addPage(s, newPage(p.repo, "wrong", "compare")) }, nil, discardCanceledRead)
+	if s.pages.Len() != n {
+		t.Fatal("old callback published a page")
+	}
+	next := a.ExecuteUICommand(a.pageCommandRequest("search.open", `{}`))
+	old = p.fileJob.seq
+	// A new locate intent must invalidate the queued old open before Git returns.
+	a.invokeCommand("history.locate", "button", uiCommandArgs{Repository: s.repo.Identity(), Page: s.pages.At(0).id, Worktree: s.repo.Path, Target: "HEAD~1"})
+	got, _ = a.UICommandResult(next.RequestID)
+	if got.Status != "canceled" || p.fileJob.seq == old {
+		t.Fatal("new locate did not cancel the old open", got)
+	}
+	a.completeTask(&p.fileJob, old, func() { a.addPage(s, newPage(p.repo, "wrong2", "compare")) }, nil, discardCanceledRead)
+	if s.pages.Len() != n {
+		t.Fatal("old open overtook the new locate")
+	}
+	s.locateJob.stop()
+}
+func TestResultAdaptiveFocusAndF3KeepsEditorFindPriority(t *testing.T) {
+	a, _, wait := readingFixture(t)
+	query := "e"
+	readRun(t, a, wait, "code.search", uiCommandArgs{Query: &query})
+	p := a.current().current()
+	tt := ui.NewTester(a.view, 1100, 800)
+	settleKeyboard(tt)
+	for _, spec := range []struct {
+		key    ui.Key
+		region string
+	}{{ui.Key2, "search-results"}, {ui.KeyF, "search-input"}, {ui.Key4, "search-context"}} {
+		tt.Key(ui.Cmd, spec.key)
+		settleKeyboard(tt)
+		if a.UIState().Focus.Region != spec.region {
+			t.Fatal("adaptive focus", spec.region, a.UIState().Focus)
+		}
+	}
+	before := p.matchRow
+	tt.Key(0, ui.KeyF3)
+	settleKeyboard(tt)
+	if p.matchRow != min(before+1, len(p.matches)-1) {
+		t.Fatal("F3 did not step results")
+	}
+	// Cover active search context focus in the session's stable focus key.
+	if a.UIState().Focus.Key != pageFocusKey(p, "search-context") {
+		t.Fatal("context lost keyboard focus")
+	}
+}
+
+func TestResultF3DoesNotInterceptEditorFindOrModal(t *testing.T) {
+	a, _, _ := readingFixture(t)
+	tt := ui.NewTester(a.view, 1100, 800)
+	settleKeyboard(tt)
+	tt.Key(ui.Cmd, ui.Key4)
+	settleKeyboard(tt)
+	tt.Key(ui.Cmd, ui.KeyF)
+	settleKeyboard(tt)
+	before := len(a.commands.order)
+	tt.Key(0, ui.KeyF3)
+	settleKeyboard(tt)
+	if len(a.commands.order) != before {
+		t.Fatal("F3 in editor find dispatched result navigation")
+	}
+	installSettingsViewFixture(a)
+	settleKeyboard(tt)
+	before = len(a.commands.order)
+	tt.Key(0, ui.KeyF3)
+	settleKeyboard(tt)
+	if len(a.commands.order) != before {
+		t.Fatal("F3 escaped modal")
+	}
+}
+
+func TestBlameOpenUsesLineCommitAndRetainsPageSelection(t *testing.T) {
+	a, source, wait := readingFixture(t)
+	rev := source.comparison.New
+	readRun(t, a, wait, "file.blame", uiCommandArgs{Path: "README.md", Revision: rev})
+	s := a.current()
+	p := s.current()
+	readRun(t, a, wait, "blame.select", uiCommandArgs{Line: "3"})
+	oid := p.blame[p.blameRow].OID
+	readRun(t, a, wait, "blame.open", uiCommandArgs{})
+	if s.current() == p || s.current().commit.OID != oid {
+		t.Fatal("Blame opened a different commit")
+	}
+	if selectedBlameLine(p) != 3 {
+		t.Fatal("opening attribution lost source selection")
+	}
+	// Selection state remains independently queryable on the inactive source tab.
+	for _, page := range a.UIState().Repositories[0].Pages {
+		if page.ID == p.id && page.BlameNavigation.Line != 3 {
+			t.Fatal("inactive blame state lost")
+		}
+	}
+}

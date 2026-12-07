@@ -1,0 +1,50 @@
+package app
+
+import (
+	"xggit/internal/gitread"
+	"xggit/internal/workspacenav"
+)
+
+// Failed startup opens retain the original session as data, rather than
+// replacing its saved pages with an empty view at the next application exit.
+func (a *App) addUnavailable(saved savedSession, err error, activate bool) *session {
+	delete(a.pendingRestores, saved.Path)
+	for _, s := range a.sessions.All() {
+		if s.unavailable != nil && s.repo.Location() == saved.Path {
+			s.unavailableError = err.Error()
+			if activate {
+				a.selectRepository(s)
+			}
+			return s
+		}
+	}
+	r := gitread.Placeholder(saved.Path)
+	r.Bare = true
+	s := &session{commandEpoch: historyCommandIdentity.Add(1), repo: r, unavailable: &saved, unavailableError: err.Error(), pages: workspacenav.Of(newPage(r, "历史", "history"))}
+	a.installSessionState(s, saved.Path, false, activate)
+	return s
+}
+
+// Replacing a recovered placeholder is performed before Common de-duplication.
+// Keep already-open pages and cached worktrees when the same repository was
+// opened through another worktree while its saved path was unavailable.
+func (a *App) installSession(s *session, path string, restoring bool) {
+	a.retireMergedSessionJobs(s, restoring)
+	a.installSessionState(s, path, restoring, true)
+}
+
+func (a *App) retireMergedSessionJobs(s *session, restoring bool) {
+	if !restoring {
+		return
+	}
+	for _, old := range a.sessions.All() {
+		if old != s && old.unavailable == nil && old.repo.Identity() == s.repo.Identity() {
+			old.locateJob.stop()
+			old.workJob.stop()
+			for _, p := range old.pages.All() {
+				p.referenceJob.stop()
+			}
+			old.moduleJob.stop()
+		}
+	}
+}

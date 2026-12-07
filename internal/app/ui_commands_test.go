@@ -1,0 +1,300 @@
+package app
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"strings"
+	"testing"
+	"unicode"
+
+	"github.com/egoist/mygo/ui"
+	"xggit/internal/gitread"
+)
+
+func commandRequest(id, args string) UICommandRequest {
+	return UICommandRequest{Version: 1, ID: id, Arguments: json.RawMessage(args), Source: "test"}
+}
+
+func testUICommandExecution(t *testing.T, id string) *uiCommandExecution {
+	t.Helper()
+	result := UICommandResult{Version: 1, RequestID: newCommandRequestID(), CommandID: id}
+	k, err := startCommandKernel(context.Background(), commandKernelStart{ExecutionID: result.RequestID, CommandID: id})
+	if err != nil {
+		t.Fatal(err)
+	}
+	e := &uiCommandExecution{result: result, kernel: k, auxiliary: &auxiliaryIntent{}}
+	t.Cleanup(func() { e.kernel.cancel("test_cleanup", "test ended") })
+	return e
+}
+func TestUIStateQueryIsStableDetachedAndSeparatesDraftFromApplied(t *testing.T) {
+	a, _, p := operationFixture(t)
+	p.query = gitread.Query{Text: "applied", Tips: []string{"abc"}, Filters: []gitread.HistoryFilter{{Path: "src"}}}
+	p.queryText = "unsent draft"
+	one := a.UIState()
+	two := a.UIState()
+	if one.Token != two.Token {
+		t.Fatal("read changed revision", one.Token, two.Token)
+	}
+	page := one.Repositories[0].Pages[0]
+	if page.Applied.Text != "applied" || page.Draft.Text != "unsent draft" || page.HistoryState != "unloaded" {
+		t.Fatal(page)
+	}
+	one.Repositories[0].Pages[0].Applied.Tips[0] = "mutated"
+	one.Repositories[0].Pages[0].Applied.Filters[0].Path = "mutated"
+	if p.query.Tips[0] != "abc" || p.query.Filters[0].Path != "src" {
+		t.Fatal("query snapshot aliases live state")
+	}
+	result := a.ExecuteUICommand(a.pageCommandRequest("ui.state", "{}"))
+	if result.Status != "completed" || len(a.actions.Snapshot()) != 0 || a.UIState().Token != two.Token {
+		t.Fatal("state query mutated application", result)
+	}
+	p.queryText = "another draft"
+	if a.UIState().Token == two.Token {
+		t.Fatal("draft changes missing from revision")
+	}
+}
+func TestUICommandRejectsStaleMalformedAndUnavailableWithoutEffects(t *testing.T) {
+	a, _, _ := operationFixture(t)
+	token := a.UIState().Token
+	requests := []UICommandRequest{
+		{Version: 2, ID: "layout.panel"}, commandRequest("unknown", "{}"), commandRequest("layout.panel", `{"panel":"sidebar","visible":"false"}`), commandRequest("layout.panel", `{"panel":"sidebar","visible":null}`), commandRequest("layout.panel", `{"panel":"sidebar","visible":false,"shell":"anything"}`), commandRequest("layout.panel", `{"panel":"unknown","visible":false}`), commandRequest("layout.panel", `{"panel":"sidebar"}`), commandRequest("navigation.back", "{}"),
+	}
+	stale := commandRequest("layout.panel", `{"panel":"sidebar","visible":false}`)
+	stale.Expected = &UIStateToken{Run: "old-run", Revision: token.Revision}
+	requests = append(requests, stale)
+	for _, req := range requests {
+		r := a.ExecuteUICommand(req)
+		if r.Status != "rejected" || r.Error == nil || a.prefs.SidebarHidden || len(a.actions.Snapshot()) != 0 {
+			t.Fatal(req, r)
+		}
+	}
+	if a.UIState().Token != token {
+		t.Fatal("rejected requests changed state")
+	}
+}
+func TestLayoutCommandAndButtonUseSameHandlerAndRecordMetadata(t *testing.T) {
+	a, _, _ := operationFixture(t)
+	before := a.UIState().Token
+	req := commandRequest("layout.panel", `{"panel":"sidebar","visible":false}`)
+	req.Expected = &before
+	result := a.ExecuteUICommand(req)
+	if result.Status != "completed" || !a.prefs.SidebarHidden || result.AfterToken == before || result.ActionID == "" {
+		t.Fatal(result)
+	}
+	records := a.actions.Snapshot()
+	if len(records) != 1 || records[0].Command == nil || records[0].Command.ID != "layout.panel" || records[0].Command.Source != "test" || records[0].Command.RequestID != result.RequestID {
+		t.Fatal(records)
+	}
+	stale := req
+	stale.Arguments = json.RawMessage(`{"panel":"sidebar","visible":true}`)
+	if rejected := a.ExecuteUICommand(stale); rejected.Error == nil || rejected.Error.Code != "stale_state" || !a.prefs.SidebarHidden {
+		t.Fatal("stale mutation applied", rejected)
+	}
+	tt := ui.NewTester(func(c *ui.Context) { a.titleBarView(c, 900) }, 900, 60)
+	if err := tt.Click("显示侧栏"); err != nil {
+		t.Fatal(err)
+	}
+	if a.prefs.SidebarHidden {
+		t.Fatal("button handler differs")
+	}
+	records = a.actions.Snapshot()
+	last := records[len(records)-1]
+	if last.Command == nil || last.Command.ID != "layout.panel" || last.Command.Source != "button" {
+		t.Fatal(last)
+	}
+}
+func TestCommandResultsTrackDependentJobsAndRejectLateCompletion(t *testing.T) {
+	for _, finish := range []string{"ok", "error", "cancel"} {
+		t.Run(finish, func(t *testing.T) {
+			a, _, _ := operationFixture(t)
+			e := testUICommandExecution(t, "test")
+			a.commands.active = e
+			first, second := job{busy: true}, job{busy: true}
+			a.trackUICommandTask(a.commands.active, a.commands.activeTask, &first, "first", "r", 1, 0)
+			a.commands.active = nil
+			e.kernel.finishBody(nil)
+			if e.snapshot().Status != "accepted" {
+				t.Fatal("running command reported completed")
+			}
+			a.completeTask(&first, 0, func() { a.trackUICommandTask(a.commands.active, a.commands.activeTask, &second, "second", "r", 2, 0) }, nil, discardCanceledRead)
+			if e.snapshot().Status != "accepted" || len(e.result.Tasks) != 2 {
+				t.Fatal(e.snapshot())
+			}
+			switch finish {
+			case "ok":
+				a.completeTask(&second, 0, nil, nil, discardCanceledRead)
+			case "error":
+				a.completeTask(&second, 0, nil, errors.New("read failed"), discardCanceledRead)
+			case "cancel":
+				second.stop()
+				a.completeTask(&second, 0, func() { t.Fatal("late apply") }, nil, discardCanceledRead)
+			}
+			want := map[string]string{"ok": "completed", "error": "failed", "cancel": "canceled"}[finish]
+			if e.snapshot().Status != want {
+				t.Fatal(e.snapshot())
+			}
+		})
+	}
+}
+func TestUIStateDistinguishesLoadedEmptyLoadingAndCancellation(t *testing.T) {
+	a, _, p := operationFixture(t)
+	state := func() string { return a.UIState().Repositories[0].Pages[0].HistoryState }
+	if state() != "unloaded" {
+		t.Fatal(state())
+	}
+	p.historyJob.busy = true
+	if state() != "loading" {
+		t.Fatal(state())
+	}
+	a.completeTask(&p.historyJob, p.historyJob.seq, nil, nil, discardCanceledRead)
+	if state() != "loaded" {
+		t.Fatal("successful empty read is not loaded", state())
+	}
+	p.historyJob.completed = false
+	p.historyJob.busy = true
+	p.historyJob.stop()
+	if state() != "canceled" {
+		t.Fatal(state())
+	}
+	p.historyJob.err = context.DeadlineExceeded.Error()
+	if state() != "error" {
+		t.Fatal(state())
+	}
+}
+func TestCommandCatalogUniqueAndAllSchemaEnumsValidate(t *testing.T) {
+	seen := map[string]bool{}
+	for _, spec := range commandDefinitions() {
+		if seen[spec.ID] {
+			t.Fatal("duplicate", spec.ID)
+		}
+		seen[spec.ID] = true
+		for _, param := range spec.Parameters {
+			allowedExecutable := param.Name == "executable" && (spec.ID == "git.probe" || spec.ID == "git.configure") && len(spec.Parameters) == 1
+			profileReference := param.Name == "execution" && (spec.ID == "catalog.add" || spec.ID == "catalog.draft" || spec.ID == "repo.source.configure")
+			if param.Name == "shell" || (strings.Contains(param.Name, "exec") && !allowedExecutable && !profileReference) {
+				t.Fatal("arbitrary execution exposed")
+			}
+		}
+	}
+	a := &App{prefs: defaults()}
+	r := a.ExecuteUICommand(a.pageCommandRequest("ui.result", `{"requestId":"gone"}`))
+	if r.Status != "rejected" || r.Error.Code != "unknown_request" {
+		t.Fatal(r)
+	}
+}
+
+func TestCommandFileSourcePreservesRenameOldSideAndExplicitTargets(t *testing.T) {
+	a, _, p := operationFixture(t)
+	p.file = gitread.File{Path: "new.go", OldPath: "old.go", Status: "R"}
+	p.currentPath = "new.go"
+	p.side = 1
+	p.comparison = gitread.Comparison{Old: strings.Repeat("a", 40), New: strings.Repeat("b", 40)}
+	rev, file := commandFileSource(p, uiCommandArgs{})
+	if rev != p.comparison.Old || file != "old.go" {
+		t.Fatal(rev, file)
+	}
+	p.file.Mode = "160000"
+	args := uiCommandArgs{Revision: p.comparison.New, Path: "normal.go"}
+	if _, _, err := a.preparePageCreation("file.blame", args, a.current(), p); err != nil {
+		t.Fatal("unrelated selected submodule blocked explicit file", err)
+	}
+}
+func TestRepeatedEmptyLocateSearchRemainsInvalid(t *testing.T) {
+	a, _, p := operationFixture(t)
+	p.queryKind = "提交 ID / 引用"
+	for i := 0; i < 2; i++ {
+		if _, err := prepareHistorySearchCommand(a, commandRequest("history.search", `{}`), uiCommandArgs{Query: uiText("")}); err == nil {
+			t.Fatal("empty locate accepted")
+		}
+	}
+}
+func TestCommandKeepsLoadedListButReportsNestedContentError(t *testing.T) {
+	a, _, p := operationFixture(t)
+	e := testUICommandExecution(t, "file.history")
+	a.commands.active = e
+	j := job{busy: true}
+	a.trackUICommandTask(a.commands.active, a.commands.activeTask, &j, "load-commit", "r", 1, 0)
+	a.commands.active = nil
+	e.kernel.finishBody(nil)
+	a.completeTask(&j, 0, func() {
+		p.files = []gitread.File{{Path: "broken.go"}}
+		p.fileJob.err = "blob missing"
+		a.commandContentFailure(errors.New("blob missing"))
+	}, nil, discardCanceledRead)
+	if len(p.files) != 1 || e.snapshot().Status != "failed" || e.result.Error.Code != "content_read_failed" || e.result.Tasks[0].Status != "content-error" {
+		t.Fatal(e.snapshot())
+	}
+}
+func TestRestoredCommandFormNeverReplaysMutation(t *testing.T) {
+	a, _, _ := operationFixture(t)
+	openTestPanel(t, a, "commands.open", uiCommandArgs{Target: "layout.panel"})
+	a.commands.panel.values["visible"] = "false"
+	saved := a.snapshotCommandPanel()
+	b, _, _ := operationFixture(t)
+	b.restoreCommandPanel(saved)
+	if b.prefs.SidebarHidden || !b.commands.panel.open || b.commands.panel.id != "layout.panel" || b.commands.panel.values["visible"] != "false" {
+		t.Fatal("form was lost or executed")
+	}
+	if b.commands.panel.result.CommandID != "ui.state" || len(b.actions.Snapshot()) != 0 {
+		t.Fatal("restoration replayed action")
+	}
+}
+
+func TestCommandCatalogTitlesAndParametersAreLocalized(t *testing.T) {
+	a := &App{prefs: defaults()}
+	a.prefs.Language = "en"
+	for _, spec := range a.UICommands() {
+		if strings.ContainsFunc(spec.Title, func(r rune) bool { return unicode.Is(unicode.Han, r) }) {
+			t.Fatal(spec.ID, spec.Title)
+		}
+		for _, p := range spec.Parameters {
+			if strings.ContainsFunc(p.Title, func(r rune) bool { return unicode.Is(unicode.Han, r) }) {
+				t.Fatal(spec.ID, p)
+			}
+		}
+	}
+}
+
+func TestCommandStateReportsTreeExpansionAndGuardsUndoChanges(t *testing.T) {
+	a, s, _ := operationFixture(t)
+	ensureUndoStorage(t, a)
+	s.refs = []gitread.Ref{{Name: "refs/heads/folder/main", Kind: "branch"}}
+	before := a.UIState().Token
+	result := a.ExecuteUICommand(a.pageCommandRequest("tree.expand", `{"tree":"sidebar","expanded":false}`))
+	if result.Status != "completed" || len(a.UIState().Repositories[0].SidebarCollapsed) == 0 || a.UIState().Token == before {
+		t.Fatal("collapse is not represented in state", result)
+	}
+	token := a.UIState().Token
+	s.undo.past = append(s.undo.past, undoCommand{kind: "favorite", bookmark: Bookmark{Target: "a"}})
+	if a.UIState().Token == token {
+		t.Fatal("undo stack change missing from state guard")
+	}
+}
+
+// Legacy UI-flow fixtures capture their page at the event boundary, just like
+// invokeCommand. Formal missing-target and wrong-source tests use commandRequest
+// directly and therefore exercise the production admission unchanged.
+func (a *App) pageCommandRequest(id, raw string) UICommandRequest {
+	req := commandRequest(id, raw)
+	var args uiCommandArgs
+	if json.Unmarshal(req.Arguments, &args) != nil {
+		return req
+	}
+	d, ok := findCommand(id)
+	if ok && commandNeedsPage(d, args) && args.Page == "" && a.current() != nil && a.current().current() != nil {
+		var fields map[string]json.RawMessage
+		if json.Unmarshal(req.Arguments, &fields) == nil {
+			if fields == nil {
+				fields = map[string]json.RawMessage{}
+			}
+			fields["page"], _ = json.Marshal(a.current().current().id)
+			req.Arguments, _ = json.Marshal(fields)
+		}
+	}
+	return req
+}
+
+func (a *App) pageExportRequest(id string, args uiCommandArgs) UICommandRequest {
+	return a.pageCommandRequest(id, string(commandArguments(args)))
+}

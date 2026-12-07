@@ -1,0 +1,210 @@
+package app
+
+import (
+	"encoding/json"
+	"fmt"
+)
+
+func (a *App) sequenceLeafOwner(r *commandSequenceRun, def commandDefinition, values map[string]json.RawMessage) (*session, *page, error) {
+	var args uiCommandArgs
+	raw, err := json.Marshal(values)
+	if err != nil {
+		return nil, nil, err
+	}
+	if err := json.Unmarshal(raw, &args); err != nil {
+		return nil, nil, err
+	}
+	pageScoped := commandNeedsPage(def, args)
+	if !def.repository && !pageScoped {
+		return nil, nil, nil
+	}
+	owner, p := r.owner, r.page
+	text := func(k string) string { var s string; _ = json.Unmarshal(values[k], &s); return s }
+	repository, pageID := text("repository"), text("page")
+	if repository != "" || pageID != "" {
+		owner, p = nil, nil
+		matches := 0
+		for candidate, source := range r.sources {
+			if repository != "" && !a.catalogSessionMatches(candidate, repository) {
+				continue
+			}
+			if pageID == "" {
+				owner, p = candidate, source.page
+				if candidate == r.owner {
+					p = r.page
+				}
+				matches++
+				continue
+			}
+			for q := range r.pages {
+				if q.id == pageID && candidate.pages.Contains(q) {
+					owner, p = candidate, q
+					matches++
+				}
+			}
+		}
+		if matches > 1 {
+			return nil, nil, fmt.Errorf("组合目标不唯一，请指定页面")
+		}
+	}
+	if owner == nil || p == nil {
+		return nil, nil, fmt.Errorf("组合的仓库或页面上下文不可用")
+	}
+	source := r.sources[owner]
+	if source == nil || !a.sessions.Contains(owner) || source.epoch != owner.commandEpoch || owner.unavailable != nil {
+		return nil, nil, fmt.Errorf("组合的仓库或页面上下文已变化")
+	}
+	found := false
+	for _, q := range owner.pages.All() {
+		found = found || q == p
+	}
+
+	if !found || r.pages[p] != p.commandInstance {
+		return nil, nil, fmt.Errorf("组合的仓库或页面上下文已变化")
+	}
+	fields := map[string]bool{}
+	for _, param := range def.Parameters {
+		fields[param.Name] = true
+	}
+	if fields["repository"] && repository == "" {
+		values["repository"], _ = sequenceJSON(a.repositoryCommandKey(owner))
+	}
+	if fields["page"] && pageID == "" {
+		values["page"], _ = sequenceJSON(p.id)
+	}
+	if (!fields["repository"] || pageScoped && !fields["page"]) && (a.current() != owner || owner.current() != p && !(r.plan.replay != nil && !pageScoped)) {
+		return nil, nil, fmt.Errorf("组合的当前页面已切换，请显式指定目标")
+	}
+	return owner, p, nil
+}
+
+// Only actual domain publications supply these optional outputs. Queries and
+// commands without a corresponding publication leave them empty.
+func sequenceOutputs(result UICommandResult) map[string]string {
+	out := map[string]string{"requestId": result.RequestID, "commandId": result.CommandID, "status": result.Status, "actionId": result.ActionID}
+	for _, effect := range sequenceEffects(result) {
+		t := effect.After
+		if t.Owner.RepoIdentity != "" {
+			out["repository"] = t.Owner.RepoIdentity
+		}
+		if t.Owner.PageID != "" {
+			out["page"] = t.Owner.PageID
+		}
+		if t.DestinationPageID != "" {
+			out["page"] = t.DestinationPageID
+		}
+		if t.Path != "" {
+			out["path"] = t.Path
+		}
+		if t.Lifecycle != nil {
+			if t.Lifecycle.PageID != "" {
+				out["page"] = t.Lifecycle.PageID
+			}
+			if t.Lifecycle.Repository != "" {
+				out["repository"] = t.Lifecycle.Repository
+			}
+		}
+		if t.Workspace != nil {
+			out["repository"], out["page"] = t.Workspace.ActiveRepository, t.Workspace.ActivePage
+		}
+		if t.CursorOID != "" {
+			out["commit"] = t.CursorOID
+		} else if len(t.ObjectIDs) == 1 {
+			out["commit"] = t.ObjectIDs[0]
+		}
+	}
+	return out
+}
+
+// Capture context at actual publication, before unrelated UI input can run.
+func (a *App) captureSequenceContext(r *commandSequenceRun, receipt commandKernelReceipt, request UICommandResult) {
+	if r.stopped {
+		return
+	}
+	// Inverse groups count only actual stack movement. A failed body read is
+	// still an inspectable child receipt, not a partially applied inverse.
+	if sequenceStepHasEffects(r, UICommandResult{Receipts: []commandKernelReceipt{receipt}}) {
+		markSequenceStepEffect(&r.view, request)
+		for _, frame := range r.stack {
+			frame.effect = true
+			token := receipt.CommittedToken
+			frame.execution.result.CommittedToken = &token
+			frame.execution.result.AfterToken = token
+		}
+	}
+	for _, effect := range receipt.Effects {
+		t := effect.After
+		repository, pageID := t.Owner.RepoIdentity, t.DestinationPageID
+		if t.Lifecycle != nil {
+			if t.Lifecycle.PageID != "" {
+				pageID = t.Lifecycle.PageID
+			}
+			if t.Lifecycle.Repository != "" {
+				repository = t.Lifecycle.Repository
+			}
+		}
+		explicitWorkspace := t.Workspace != nil && t.Workspace.ActivePage != "" && t.Workspace.RepositoryOpen
+		if explicitWorkspace {
+			repository, pageID = t.Workspace.ActiveRepository, t.Workspace.ActivePage
+		}
+		if pageID == "" {
+			continue
+		}
+		for owner := range r.sources {
+			if repository != "" && !a.catalogSessionMatches(owner, repository) {
+				continue
+			}
+			for _, p := range owner.pages.All() {
+				if p.id == pageID {
+					a.historyOwnerGuard(owner, p)
+					r.pages[p] = p.commandInstance
+					if explicitWorkspace || t.DestinationPageID != "" || effect.Kind == "page.created" || effect.Kind == "tag.page.created" {
+						r.owner, r.page, r.pageInstance = owner, p, p.commandInstance
+					}
+				}
+			}
+		}
+	}
+}
+
+// Original leaf identity handles both synchronous publication (before the
+// scheduler can retain r.active) and asynchronous results. No completion count,
+// status or receipt is invented by this bounded summary update.
+func markSequenceStepEffect(r *UISequenceRun, request UICommandResult) {
+	if request.RootRequestID == "" || r.RequestID != request.RootRequestID {
+		return
+	}
+	r.HasEffects = true
+	parent := request.ParentRequestID
+	for j := range r.Steps {
+		step := &r.Steps[j]
+		if step.StepID == request.StepID && step.ParentID == parent {
+			step.Effect, step.RequestID = true, request.RequestID
+			break
+		}
+	}
+	for range len(r.Steps) {
+		if parent == r.RequestID || parent == "" {
+			break
+		}
+		found := false
+		for j := range r.Steps {
+			step := &r.Steps[j]
+			if step.RequestID == parent {
+				step.Effect, parent, found = true, step.ParentID, true
+				break
+			}
+		}
+		if !found {
+			break
+		}
+	}
+}
+
+func sequenceEffects(result UICommandResult) []commandKernelEffect {
+	effects := []commandKernelEffect{}
+	for _, receipt := range result.Receipts {
+		effects = append(effects, receipt.Effects...)
+	}
+	return effects
+}

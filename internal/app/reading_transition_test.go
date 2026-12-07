@@ -1,0 +1,249 @@
+package app
+
+import (
+	"encoding/json"
+	"os"
+	"path/filepath"
+	"reflect"
+	"strings"
+	"testing"
+
+	"xggit/internal/workspacenav"
+)
+
+func readingFacts(r UICommandResult, kind string) []commandKernelEffect {
+	var out []commandKernelEffect
+	for _, receipt := range r.Receipts {
+		for _, fact := range receipt.Effects {
+			if fact.Kind == kind {
+				out = append(out, fact)
+			}
+		}
+	}
+	return out
+}
+func TestReadingTransitionRequestedAppliedAndDetachedFacts(t *testing.T) {
+	for _, format := range []string{"sha1", "sha256"} {
+		t.Run(format, func(t *testing.T) {
+			a, p, wait := readingFixture(t, format)
+			readRun(t, a, wait, "file.select", uiCommandArgs{Path: "other.txt"})
+			readRun(t, a, wait, "file.view", uiCommandArgs{Mode: "source"})
+			q := fileSelectionQueue(a)
+			for _, tc := range []struct {
+				id, args   string
+				mode, side int
+				raw        string
+			}{
+				{"file.side", `{"side":"old"}`, 0, 1, "old\n"},
+				{"detail.mode", `{"mode":"tree"}`, 1, 1, "old\n"},
+				{"file.side", `{"side":"new"}`, 1, 0, "new\n"},
+				{"detail.mode", `{"mode":"changes"}`, 0, 0, "new\n"},
+			} {
+				old, code := readingValue(p), p.body
+				r := a.ExecuteUICommand(a.pageCommandRequest(tc.id, tc.args))
+				if r.Status != "accepted" || p.body != code || p.mode != map[string]int{"changes": 0, "tree": 1}[old.Mode] || p.side != map[string]int{"new": 0, "old": 1}[old.Side] {
+					t.Fatal("request replaced applied content", r)
+				}
+				state := a.UIState().Repositories[0].Pages[0]
+				if len(readingFacts(r, "reading.requested")) != 1 || state.Reading == nil || state.Reading.PendingMode == "" && state.Reading.PendingSide == "" {
+					t.Fatal("missing pending state", r, state)
+				}
+				saved := capturePage(p)
+				if saved.Mode != p.mode || saved.Side != p.side {
+					t.Fatal("saved pending request", saved)
+				}
+				fileSelectionApply(t, q)
+				done, _ := a.UICommandResult(r.RequestID)
+				facts := readingFacts(done, "reading.applied")
+				if done.Status != "completed" || len(facts) != 1 || p.mode != tc.mode || p.side != tc.side || string(p.raw) != tc.raw || p.pendingFileSide != nil || p.pendingDetailMode != nil {
+					t.Fatal("publication", done, readingValue(p), string(p.raw))
+				}
+				if *facts[0].After.Reading != readingValue(p) || done.Tasks[0].Binding == nil {
+					t.Fatal("actual source fact/binding", facts[0], readingValue(p))
+				}
+				facts[0].After.Reading.Side = "corrupt"
+				again, _ := a.UICommandResult(r.RequestID)
+				if readingFacts(again, "reading.applied")[0].After.Reading.Side == "corrupt" {
+					t.Fatal("aliased fact")
+				}
+			}
+			// The source reader remains selected after changing versions.
+			readRun(t, a, wait, "file.view", uiCommandArgs{Mode: "source"})
+			r := a.ExecuteUICommand(a.pageCommandRequest("file.side", `{"side":"old"}`))
+			fileSelectionApply(t, q)
+			r, _ = a.UICommandResult(r.RequestID)
+			if r.Status != "completed" || p.preview != 1 {
+				t.Fatal("source view lost", r, p.preview)
+			}
+			noop := a.ExecuteUICommand(a.pageCommandRequest("file.side", `{"side":"old"}`))
+			if noop.Status != "completed" || len(noop.Tasks) != 0 || len(noop.Receipts) != 0 {
+				t.Fatal("no-op reread", noop)
+			}
+		})
+	}
+}
+func TestReadingTransitionFailureRetainsLastSuccessfulContent(t *testing.T) {
+	for _, id := range []string{"detail.mode", "file.side"} {
+		t.Run(id, func(t *testing.T) {
+			a, p, wait := readingFixture(t)
+			readRun(t, a, wait, "file.select", uiCommandArgs{Path: "other.txt"})
+			oldCode, oldRaw := p.body, string(p.raw)
+			args := `{"mode":"tree"}`
+			if id == "file.side" {
+				p.comparison.Old = strings.Repeat("f", 40)
+				args = `{"side":"old"}`
+			} else {
+				p.comparison.New = strings.Repeat("f", 40)
+			}
+			q := fileSelectionQueue(a)
+			r := a.ExecuteUICommand(a.pageCommandRequest(id, args))
+			fileSelectionApply(t, q)
+			r, _ = a.UICommandResult(r.RequestID)
+			if r.Status != "failed" || p.body != oldCode || string(p.raw) != oldRaw || p.mode != 0 || p.side != 0 || p.pendingFileSide != nil || p.pendingDetailMode != nil || len(readingFacts(r, "reading.applied")) != 0 || len(readingFacts(r, "reading.failed")) != 1 {
+				t.Fatal("failed request published", r, readingValue(p))
+			}
+		})
+	}
+}
+func TestReadingTransitionCancellationStaleAndBackground(t *testing.T) {
+	for _, id := range []string{"detail.mode", "file.side"} {
+		for _, change := range []string{"cancel", "scope", "context", "selection", "closed", "background"} {
+			t.Run(id+"/"+change, func(t *testing.T) {
+				a, p, wait := readingFixture(t)
+				readRun(t, a, wait, "file.select", uiCommandArgs{Path: "other.txt"})
+				q := fileSelectionQueue(a)
+				args := `{"mode":"tree"}`
+				if id == "file.side" {
+					args = `{"side":"old"}`
+				}
+				r := a.ExecuteUICommand(a.pageCommandRequest(id, args))
+				oldCode := p.body
+				switch change {
+				case "cancel":
+					if id == "file.side" {
+						p.fileJob.stop()
+					} else {
+						p.detailJob.stop()
+					}
+				case "scope":
+					p.scope = "staged"
+				case "context":
+					p.fullContext = !p.fullContext
+				case "selection":
+					p.selected.Clear()
+				case "closed":
+					a.current().pages = workspacenav.Tabs[*page]{}
+				case "background":
+					a.current().pages.Append(newPage(p.repo, "foreground", "tag"))
+					a.current().pages.SelectAt(1)
+				}
+				fileSelectionApply(t, q)
+				done, _ := a.UICommandResult(r.RequestID)
+				if change == "background" {
+					if done.Status != "completed" || a.current().pages.Index() != 1 || len(readingFacts(done, "reading.applied")) != 1 {
+						t.Fatal(done)
+					}
+				} else if done.Status != "canceled" || p.body != oldCode || len(readingFacts(done, "reading.applied")) != 0 {
+					t.Fatal("stale publication", done)
+				}
+				if p.pendingFileSide != nil || p.pendingDetailMode != nil {
+					t.Fatal("orphan pending request")
+				}
+			})
+		}
+	}
+}
+func TestReadingTransitionRestoreAppliedAndPendingWithoutReplay(t *testing.T) {
+	for _, pending := range []bool{false, true} {
+		t.Run(map[bool]string{false: "applied", true: "pending"}[pending], func(t *testing.T) {
+			a, p, wait := readingFixture(t)
+			readRun(t, a, wait, "detail.mode", uiCommandArgs{Mode: "tree"})
+			readRun(t, a, wait, "file.select", uiCommandArgs{Path: "other.txt"})
+			readRun(t, a, wait, "file.side", uiCommandArgs{Side: "old"})
+			p.queryText = "unsubmitted detail draft"
+			q := fileSelectionQueue(a)
+			if pending {
+				a.ExecuteUICommand(a.pageCommandRequest("file.side", `{"side":"new"}`))
+			}
+			data, _ := json.Marshal(capturePage(p))
+			var saved savedPage
+			json.Unmarshal(data, &saved)
+			if saved.Mode != 1 || saved.Side != 1 {
+				t.Fatal("saved target instead of applied", saved.Mode, saved.Side)
+			}
+			if pending {
+				p.fileJob.stop()
+				fileSelectionApply(t, q)
+			}
+			b := &App{prefs: defaults()}
+			dest := newPage(p.repo, "restored", "history")
+			owner := &session{repo: p.repo, pages: workspacenav.Of(dest)}
+			b.sessions = workspacenav.Of(owner)
+			rq := fileSelectionQueue(b)
+			dest.restore = &saved
+			b.readRestoredPage(owner, dest)
+			for dest.historyJob.busy || dest.detailJob.busy || dest.fileJob.busy {
+				fileSelectionApply(t, rq)
+			}
+			if dest.mode != 1 || dest.side != 1 || dest.currentPath != "other.txt" || string(dest.raw) != "old\n" || dest.queryText != p.queryText || len(b.commands.executions) != 0 || dest.pendingFileSide != nil || dest.pendingDetailMode != nil {
+				t.Fatal("restore lost reading/replayed request", readingValue(dest))
+			}
+			owner.stop()
+			if b.bindingFactory != nil {
+				b.bindingFactory.Close()
+			}
+		})
+	}
+}
+func TestReadingTransitionExplicitOwnerAndValidation(t *testing.T) {
+	a, p, wait := readingFixture(t)
+	readRun(t, a, wait, "file.select", uiCommandArgs{Path: "other.txt"})
+	owner := a.current()
+	other := newPage(p.repo, "foreground", "tag")
+	owner.pages.Append(other)
+	owner.pages.SelectAt(1)
+	q := fileSelectionQueue(a)
+	r := a.ExecuteUICommand(a.pageCommandRequest("file.side", string(commandArguments(uiCommandArgs{Side: "old", Page: p.id}))))
+	fileSelectionApply(t, q)
+	r, _ = a.UICommandResult(r.RequestID)
+	if r.Status != "completed" || p.side != 1 || owner.current() != other {
+		t.Fatal("explicit owner/focus", r)
+	}
+	before := viewerFingerprint(t, p.repo.Path)
+	for _, args := range []string{`{"side":"ours"}`, `{"side":"bogus"}`, `{"side":"old","page":"closed"}`} {
+		r := a.ExecuteUICommand(a.pageCommandRequest("file.side", args))
+		if r.Status != "rejected" {
+			t.Fatal("invalid target admitted", r)
+		}
+	}
+	if !reflect.DeepEqual(before, viewerFingerprint(t, p.repo.Path)) {
+		t.Fatal("read changed repository")
+	}
+}
+func TestReadingTransitionRenameOldPathAndMissingConflictStage(t *testing.T) {
+	a, p, wait := readingFixture(t)
+	if err := os.Rename(filepath.Join(p.repo.Path, "other.txt"), filepath.Join(p.repo.Path, "renamed.txt")); err != nil {
+		t.Fatal(err)
+	}
+	creationGit(t, p.repo.Path, "add", ".")
+	creationGit(t, p.repo.Path, "commit", "-m", "Rename")
+	readRun(t, a, wait, "page.refresh", uiCommandArgs{})
+	query := "Rename"
+	readRun(t, a, wait, "history.search", uiCommandArgs{Query: &query, Kind: "message"})
+	readRun(t, a, wait, "file.select", uiCommandArgs{Path: "renamed.txt"})
+	r := readRun(t, a, wait, "file.side", uiCommandArgs{Side: "old"})
+	fact := readingFacts(r, "reading.applied")[0]
+	if p.sourcePath != "other.txt" || string(p.raw) != "new\n" || fact.After.Reading.SourcePath != p.sourcePath {
+		t.Fatal("rename source", fact, readingValue(p))
+	}
+	// A nonexistent conflict stage is a successful, explicit placeholder,
+	// unlike a failed object read. No old code may survive that publication.
+	p.kind, p.scope = "working", "conflicts"
+	p.side = 0
+	p.file.Path = "absent.txt"
+	p.currentPath = p.file.Path
+	r = readRun(t, a, wait, "file.side", uiCommandArgs{Side: "base"})
+	if p.side != 1 || p.hasSource() || p.raw != nil || !strings.Contains(p.message, "不存在所选版本") || readingFacts(r, "reading.applied")[0].After.Reading.SourceRevision != "STAGE1" {
+		t.Fatal("missing stage stale content", r, p.message)
+	}
+}

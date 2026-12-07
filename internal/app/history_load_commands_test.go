@@ -1,0 +1,340 @@
+package app
+
+import "xggit/internal/stdwidgets"
+
+import (
+	"os/exec"
+	"path/filepath"
+	"reflect"
+	"testing"
+	"time"
+
+	"github.com/egoist/mygo/ui"
+	"xggit/internal/gitread"
+	"xggit/internal/graph"
+)
+
+func historyLoadFixture(t *testing.T) (*App, *page, func(UICommandResult) UICommandResult) {
+	t.Helper()
+	a, p, wait := readingFixture(t)
+	for i := 0; i < 5; i++ {
+		cmd := exec.Command("git", "-C", p.repo.Path, "-c", "core.hooksPath=/dev/null", "-c", "commit.gpgsign=false", "commit", "--allow-empty", "-qm", "More history")
+		if out, err := cmd.CombinedOutput(); err != nil {
+			t.Fatal(err, string(out))
+		}
+	}
+	a.prefs.HistoryBatch, a.prefs.AutoHistoryLimit = 2, 0
+	refreshHistoryLoadFixture(t, a, p)
+	readRun(t, a, wait, "history.search", uiCommandArgs{Kind: "message", Query: uiText("")})
+	if len(p.commits) != 2 || !p.more {
+		t.Fatal("fixture did not page", len(p.commits), p.more)
+	}
+	return a, p, wait
+}
+
+func refreshHistoryLoadFixture(t *testing.T, a *App, p *page) {
+	t.Helper()
+	r, err := gitread.Open(t.Context(), p.repo.Path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	refs, err := r.Refs(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	a.current().repo, p.repo, a.current().refs = r, r, refs
+}
+
+func TestHistoryLoadCommandContinuesIndexPreservesDraftAndRestores(t *testing.T) {
+	a, p, wait := historyLoadFixture(t)
+	index, selected, comparison := p.historyIndex, p.commit.OID, p.comparison
+	p.queryText, p.filterDraft = "unsubmitted load draft", gitread.HistoryFilter{Path: "draft/path"}
+	p.folds["unused"] = false
+	beforeRepo := viewerFingerprint(t, p.repo.Path)
+	r := readRun(t, a, wait, "history.load", uiCommandArgs{Mode: "next"})
+	if p.historyIndex != index || len(p.commits) != 4 || p.commit.OID != selected || p.comparison != comparison || p.query.Text != "" || p.queryText != "unsubmitted load draft" || p.filterDraft.Path != "draft/path" {
+		t.Fatal("continuation changed query/selection", r.Status)
+	}
+	facts := presentationFacts(r, "page.body.ready")
+	if r.Target.HistoryWindow.Loaded != 2 || len(facts) != 1 || facts[0].After.HistoryWindow.Loaded != 4 {
+		t.Fatal("window facts", r)
+	}
+	r = readRun(t, a, wait, "history.load", uiCommandArgs{Mode: "all"})
+	if len(p.commits) != 7 || p.more || p.historyIndex != index || historyWindow(p).Start != 0 {
+		t.Fatal("all rebuilt traversal", r)
+	}
+	seen := map[string]bool{}
+	for _, commit := range p.commits {
+		if seen[commit.OID] {
+			t.Fatal("duplicate boundary")
+		}
+		seen[commit.OID] = true
+	}
+	copy, _ := a.UICommandResult(r.RequestID)
+	copy.Target.HistoryWindow.Loaded = 999
+	again, _ := a.UICommandResult(r.RequestID)
+	if again.Target.HistoryWindow.Loaded != 4 {
+		t.Fatal("window aliases model/result")
+	}
+	fresh := restorePresentationPage(t, p)
+	if len(fresh.commits) != 7 || fresh.queryText != p.queryText || fresh.filterDraft != p.filterDraft || fresh.commit.OID != p.commit.OID || !reflect.DeepEqual(fresh.folds, p.folds) {
+		t.Fatal("history window/drafts not restored")
+	}
+	if !reflect.DeepEqual(beforeRepo, viewerFingerprint(t, p.repo.Path)) {
+		t.Fatal("load wrote repository")
+	}
+	before := a.UIState().Token
+	r = a.ExecuteUICommand(a.pageCommandRequest("history.load", `{"mode":"next"}`))
+	if r.Status != "rejected" || a.UIState().Token != before {
+		t.Fatal("end of history mutated", r)
+	}
+	a.selectPanelCommand("history.load")
+	a.commands.panel.values["mode"] = "all"
+	b := &App{prefs: defaults()}
+	b.restoreCommandPanel(a.snapshotCommandPanel())
+	if b.commands.panel.values["mode"] != "all" || len(b.commands.order) != 0 {
+		t.Fatal("form replayed")
+	}
+}
+
+func TestHistoryLoadCommandKeepsInflightDetail(t *testing.T) {
+	a, p, _ := historyLoadFixture(t)
+	queue := fileSelectionQueue(a)
+	selected := a.ExecuteUICommand(a.pageCommandRequest("history.select", string(commandArguments(uiCommandArgs{Mode: "replace", Commits: []string{p.commits[1].OID}}))))
+	var detail func()
+	select {
+	case detail = <-queue:
+	case <-time.After(10 * time.Second):
+		t.Fatal("detail did not prepare")
+	}
+	generation := p.detailJob.seq
+	r := a.ExecuteUICommand(a.pageCommandRequest("history.load", `{"mode":"next"}`))
+	fileSelectionApply(t, queue)
+	r, _ = a.UICommandResult(r.RequestID)
+	if r.Status != "completed" || !p.detailJob.busy || p.detailJob.seq != generation {
+		t.Fatal("paging canceled in-flight detail", r.Status)
+	}
+	detail()
+	selected, _ = a.UICommandResult(selected.RequestID)
+	selected = waitReadLifecycle(t, a, queue, selected)
+	if selected.Status != "completed" || !detailFileBelongsToSelection(p) {
+		t.Fatal("selected detail lost after paging", selected.Status)
+	}
+}
+
+func TestHistoryLoadCommandReconcilesFoldChangedDuringRead(t *testing.T) {
+	a, p, wait := historyLoadFixture(t)
+	git := func(args ...string) {
+		t.Helper()
+		cmd := exec.Command("git", append([]string{"-C", p.repo.Path, "-c", "core.hooksPath=/dev/null", "-c", "commit.gpgsign=false"}, args...)...)
+		if out, err := cmd.CombinedOutput(); err != nil {
+			t.Fatal(err, string(out))
+		}
+	}
+	branch := p.repo.Branch
+	git("checkout", "-qb", "fold-side", "HEAD~2")
+	git("commit", "--allow-empty", "-qm", "Side")
+	git("checkout", "-q", branch)
+	git("merge", "--no-ff", "-qm", "Merge fold-side", "fold-side")
+	a.prefs.HistoryBatch = 6
+	refreshHistoryLoadFixture(t, a, p)
+	readRun(t, a, wait, "history.search", uiCommandArgs{Kind: "message", Query: uiText("")})
+	merge := p.commits[0].OID
+	if !p.canFold[merge] || !p.more {
+		t.Fatal("fixture lacks foldable merge", p.canFold)
+	}
+	queue := fileSelectionQueue(a)
+	r := a.ExecuteUICommand(a.pageCommandRequest("history.load", `{"mode":"next"}`))
+	var pending func()
+	select {
+	case pending = <-queue:
+	case <-time.After(10 * time.Second):
+		t.Fatal("load did not prepare")
+	}
+	a.fold(p, merge, true)
+	pending()
+	r, _ = a.UICommandResult(r.RequestID)
+	if r.Status != "completed" || !p.folds[merge] || !reflect.DeepEqual(p.graph, graph.Build(p.commits, p.folds)) {
+		t.Fatal("published stale fold projection", r.Status)
+	}
+}
+
+func TestHistoryLoadCommandLocatedPrefixKeepsLaterSelectionAndTop(t *testing.T) {
+	a, p, wait := historyLoadFixture(t)
+	window, more, err := p.historyIndex.Read(t.Context(), 3, 2)
+	if err != nil {
+		t.Fatal(err)
+	}
+	p.commits, p.graph, p.historyStart, p.more = window, graph.Build(window, p.folds), 3, more
+	p.query.Skip = 3
+	readRun(t, a, wait, "history.select", uiCommandArgs{Mode: "replace", Commits: []string{window[0].OID}})
+	p.restoreHistoryPosition(stdwidgets.ListPosition{Row: 1, Offset: .25})
+	queue := fileSelectionQueue(a)
+	r := a.ExecuteUICommand(a.pageCommandRequest("history.load", `{"mode":"all"}`))
+	var pending func()
+	select {
+	case pending = <-queue:
+	case <-time.After(10 * time.Second):
+		t.Fatal("load did not prepare")
+	}
+	chosen := a.ExecuteUICommand(a.pageCommandRequest("history.select", string(commandArguments(uiCommandArgs{Mode: "replace", Commits: []string{window[1].OID}}))))
+	chosen = waitReadLifecycle(t, a, queue, chosen)
+	if chosen.Status != "completed" {
+		t.Fatal(chosen)
+	}
+	pending()
+	r, _ = a.UICommandResult(r.RequestID)
+	if r.Status != "completed" || p.historyStart != 0 || len(p.commits) != 7 || p.commit.OID != window[1].OID || p.graph.Rows[p.row].Commit.OID != window[1].OID {
+		t.Fatal("prefix replaced newer selection", r.Status)
+	}
+	pos := p.historyPosition
+	if p.graph.Rows[pos.Row].Commit.OID != window[1].OID {
+		t.Fatal("lost live top anchor", pos)
+	}
+}
+
+func TestHistoryLoadCommandBackgroundCancelAndRetiredSource(t *testing.T) {
+	for _, mode := range []string{"background", "cancel", "epoch"} {
+		t.Run(mode, func(t *testing.T) {
+			a, p, _ := historyLoadFixture(t)
+			s := a.current()
+			oldCount := len(p.commits)
+			front := newPage(p.repo, "foreground", "tag")
+			s.pages.Append(front)
+			s.pages.SelectAt(1)
+			queue := fileSelectionQueue(a)
+			r := a.ExecuteUICommand(a.pageCommandRequest("history.load", string(commandArguments(uiCommandArgs{Mode: "next", Page: p.id}))))
+			if r.Status != "accepted" {
+				t.Fatal(r)
+			}
+			if mode == "cancel" {
+				a.ExecuteUICommand(a.pageCommandRequest("task.cancel", string(commandArguments(uiCommandArgs{Job: "history", Page: p.id}))))
+			}
+			if mode == "epoch" {
+				s.commandEpoch++
+			}
+			r = waitReadLifecycle(t, a, queue, r)
+			if s.current() != front {
+				t.Fatal("background load stole focus")
+			}
+			if mode == "background" {
+				if r.Status != "completed" || len(p.commits) != 4 {
+					t.Fatal(r.Status)
+				}
+			} else if r.Status != "canceled" || len(p.commits) != oldCount || len(bodyFacts(r)) != 0 {
+				t.Fatal("late window published", r.Status)
+			}
+		})
+	}
+}
+
+func TestComparisonSwapCommandRestoresAndRejectsRootAndBusy(t *testing.T) {
+	a, p, wait := readingFixture(t)
+	old := p.comparison
+	file := p.currentPath
+	p.queryText = "unsubmitted swap draft"
+	r := readRun(t, a, wait, "comparison.swap", uiCommandArgs{})
+	if p.comparison.Old != old.New || p.comparison.New != old.Old || p.currentPath != file || p.queryText != "unsubmitted swap draft" || len(lifecycleFacts(r)) != 1 {
+		t.Fatal("swap", r.Status, p.comparison)
+	}
+	if !comparisonOptions(p).SwapAvailable {
+		t.Fatal("missing availability")
+	}
+	fresh := restorePresentationPage(t, p)
+	if fresh.comparison != p.comparison || fresh.currentPath != p.currentPath || fresh.queryText != p.queryText {
+		t.Fatal("swapped comparison did not restore")
+	}
+	front := newPage(p.repo, "foreground", "tag")
+	a.current().pages.Append(front)
+	a.current().pages.SelectAt(1)
+	readRun(t, a, wait, "comparison.swap", uiCommandArgs{Page: p.id})
+	if p.comparison != old || a.current().current() != front {
+		t.Fatal("background swap")
+	}
+	a.current().pages.SelectAt(0)
+	p.comparison.Old = p.repo.EmptyTree
+	before := a.UIState().Token
+	r = a.ExecuteUICommand(a.pageCommandRequest("comparison.swap", `{}`))
+	if r.Status != "rejected" || a.UIState().Token != before {
+		t.Fatal("root swap changed model")
+	}
+	p.comparison = old
+	p.fileJob.busy = true
+	r = a.ExecuteUICommand(a.pageCommandRequest("comparison.swap", `{}`))
+	p.fileJob.busy = false
+	if r.Status != "rejected" {
+		t.Fatal("busy swap accepted")
+	}
+}
+
+func TestWorktreeActivationExplicitPageAndLaterTabKeepsForeground(t *testing.T) {
+	for _, background := range []bool{true, false} {
+		t.Run(map[bool]string{true: "background", false: "later-tab"}[background], func(t *testing.T) {
+			a, p, _ := readingFixture(t)
+			s := a.current()
+			dir := filepath.Join(t.TempDir(), "linked")
+			cmd := exec.Command("git", "-C", p.repo.Path, "-c", "core.hooksPath=/dev/null", "worktree", "add", "--detach", dir, p.repo.Head)
+			if out, err := cmd.CombinedOutput(); err != nil {
+				t.Fatal(err, string(out))
+			}
+			dir, _ = filepath.EvalSymlinks(dir)
+			ws, err := s.repo.Worktrees(t.Context())
+			if err != nil {
+				t.Fatal(err)
+			}
+			s.worktrees = ws
+			front := newPage(p.repo, "keep foreground", "tag")
+			s.pages.Append(front)
+			if background {
+				s.pages.SelectAt(1)
+			}
+			queue := fileSelectionQueue(a)
+			r := a.ExecuteUICommand(a.pageCommandRequest("worktree.activate", string(commandArguments(uiCommandArgs{Path: dir, Page: p.id, Repository: s.repo.Identity()}))))
+			if !background {
+				a.ExecuteUICommand(a.pageCommandRequest("page.activate", string(commandArguments(uiCommandArgs{Page: front.id}))))
+			}
+			r = waitReadLifecycle(t, a, queue, r)
+			if s.current() != front || background && (r.Status != "completed" || s.repo.Path != dir) || !background && (r.Status != "canceled" || s.repo.Path != p.repo.Path) {
+				t.Fatal("worktree stole focus", r.Status, r.Error, s.repo.Path)
+			}
+		})
+	}
+}
+
+func TestReadEntryButtonsUseStableCommands(t *testing.T) {
+	t.Run("history", func(t *testing.T) {
+		a, p, wait := historyLoadFixture(t)
+		tt := ui.NewTester(func(c *ui.Context) { c.SetTheme(a.theme); a.historyView(c, a.current(), p) }, 900, 600)
+		if err := tt.Click("加载更多"); err != nil {
+			t.Fatal(err)
+		}
+		id := a.commands.order[len(a.commands.order)-1]
+		r, _ := a.UICommandResult(id)
+		r = wait(r)
+		if r.CommandID != "history.load" || r.Status != "completed" || len(p.commits) != 4 {
+			t.Fatal("button bypassed command", r)
+		}
+	})
+	t.Run("submodule", func(t *testing.T) {
+		a, p, wait := readingFixture(t)
+		dir := filepath.Join(t.TempDir(), "child")
+		cmd := exec.Command("git", "clone", "-q", p.repo.Path, dir)
+		if out, err := cmd.CombinedOutput(); err != nil {
+			t.Fatal(err, string(out))
+		}
+		p.module = &gitread.SubmoduleInfo{Initialized: true, HasRecorded: true, Path: "child", LocalPath: dir}
+		tt := ui.NewTester(func(c *ui.Context) { c.SetTheme(a.theme); a.fileView(c, a.current(), p) }, 700, 400)
+		if err := tt.Click("打开本地子模块"); err != nil {
+			t.Fatal(err)
+		}
+		id := a.commands.order[len(a.commands.order)-1]
+		r, _ := a.UICommandResult(id)
+		r = wait(r)
+		if r.CommandID != "repo.open" || r.Status != "completed" || a.sessions.Len() != 2 {
+			t.Fatal("submodule bypassed command", r.Status, r.CommandID, a.error)
+		}
+		for _, s := range a.sessions.All() {
+			s.stop()
+		}
+	})
+}

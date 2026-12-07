@@ -1,0 +1,568 @@
+package app
+
+import (
+	"context"
+	"fmt"
+	"maps"
+	"slices"
+
+	"xggit/internal/detailread"
+	"xggit/internal/gitread"
+)
+
+type detailReadKind uint8
+
+const (
+	detailChanges detailReadKind = iota + 1
+	detailTree
+	detailSide
+	detailShallow
+)
+
+type detailReadPlan struct {
+	external                 *externalPageRead
+	externalReading          *savedPage
+	owner                    *session
+	page                     *page
+	repo                     *gitread.Repo
+	guard                    commandKernelGuard
+	execution                *uiCommandExecution
+	task                     *uiCommandTask
+	resources                taskResources
+	job                      *job
+	generation, selection    uint64
+	snapshot, installed      bool
+	kind                     detailReadKind
+	sourceKey                string
+	pendingMode, pendingSide *int
+	comparison               gitread.Comparison
+	mode, side, preview      int
+	scope                    string
+	full, preserve           bool
+	files                    detailread.FilesRequest
+	treeRequest              detailread.TreeRequest
+	mergeCache               *gitread.MergeChanges
+	mergeStats               *gitread.PendingMerge
+	treeKey                  string
+	whole                    bool
+	file                     gitread.File
+}
+type detailReadResult struct {
+	firstOnly             bool
+	statisticsError       string
+	files                 []gitread.File
+	directory             *directoryTree
+	chosen                gitread.File
+	content               *fileContent
+	failure, contentError error
+}
+
+func (a *App) prepareDetailRead(p *page, e *uiCommandExecution) (*detailReadPlan, error) {
+	s := a.sessionForPage(p)
+	if s == nil || p == nil || p.repo == nil {
+		return nil, fmt.Errorf("详情读取缺少原页面")
+	}
+	guard := a.liveOpenPageGuard(s, p)
+	if guard.PageIncarnation == 0 {
+		return nil, fmt.Errorf("详情读取缺少已安装原页面")
+	}
+	// Admission has already selected this page. Retire earlier reading work
+	// before freezing the applied target; its cleanup may consume only its own
+	// pending mode/side pointer, never the newly admitted request.
+	p.detailJob.stop()
+	p.statsJob.stop()
+	p.fileJob.stop()
+	p.treeJob.stop()
+	p.expandAllPending = false
+	p.directoryLoading = ""
+	plan := &detailReadPlan{owner: s, page: p, repo: p.repo, guard: guard, execution: e, job: &p.detailJob, kind: detailChanges, sourceKey: fileBodyPoseKey(p), selection: p.selected.revision, pendingMode: p.pendingDetailMode, pendingSide: p.pendingFileSide, comparison: p.comparison, mode: requestedDetailMode(p), side: p.side, preview: p.preview, scope: p.scope, full: p.fullContext, preserve: p.pendingDetailMode != nil}
+	plan.files = detailread.FilesRequest{Comparison: plan.comparison, Mode: plan.mode, Scope: plan.scope, FilterPath: p.queryPath, RestorePath: p.restoreFile, OnlyFile: p.kind == "file" && p.onlyFile, Follow: p.follow, Tips: append([]string(nil), p.query.Tips...)}
+	if missingShallowParent(p) {
+		plan.kind = detailShallow
+		return plan, nil
+	}
+	if plan.mode == 1 && !(p.kind == "file" && p.onlyFile && p.queryPath != "") {
+		plan.kind = detailTree
+		plan.treeKey = treeKey(p)
+		model := p.directoryCache[plan.treeKey]
+		if model == nil {
+			model = newDirectoryTree(plan.treeKey)
+		}
+		model = model.copy()
+		chosen := p.restoreFile
+		if chosen == "" {
+			chosen = p.currentPath
+		}
+		plan.whole = p.wholeTree || p.flatFiles
+		plan.treeRequest = detailread.TreeRequest{Revision: plan.comparison.New, Path: chosen, Dirs: model.dirs, Full: model.full, FullLoaded: model.fullLoaded, Whole: plan.whole}
+		if plan.comparison.Old != "" || plan.comparison.Scope != "" {
+			comparison := plan.comparison
+			plan.treeRequest.Comparison = &comparison
+			if comparison.Scope == "" && model.comparison == comparison && model.statisticsError == "" {
+				// Successful Changes requires immutable full OIDs for this scope.
+				plan.treeRequest.CachedChanges = model.changes
+			}
+		}
+	}
+	return plan, nil
+}
+func (a *App) readCommandDetail(e *uiCommandExecution, p *page) {
+	if e == nil || e.kernel == nil || e.lifecycle == nil && e.selection == nil && e.undo == nil || a.commands.active != e || !a.taskOwnerAllowed(e, a.commands.activeTask) {
+		a.error = "详情读取缺少正式执行合同"
+		if e != nil && e.kernel != nil {
+			e.fail("missing_detail_contract", a.error)
+		}
+		return
+	}
+	plan, err := a.prepareDetailRead(p, e)
+	if err != nil {
+		e.fail("missing_detail_contract", err.Error())
+		return
+	}
+	plan.resources = a.repositoryTaskResources(e, &p.detailJob, p.repo)
+	a.beginDetailRead(plan, a.commands.activeTask)
+}
+func (a *App) readRestoredDetail(origin *pageRestoreRead) {
+	if origin == nil || !a.pageRestoreContinuationCurrent(origin) {
+		a.error = "详情恢复缺少原快照读取合同"
+		return
+	}
+	plan, err := a.prepareDetailRead(origin.page, origin.execution)
+	if err != nil {
+		a.error = err.Error()
+		return
+	}
+	plan.snapshot = origin.execution == nil
+	plan.resources = origin.resources
+	a.beginDetailRead(plan, origin.task)
+}
+func (a *App) readSnapshotHistoryDetail(origin *historyReadPlan) {
+	if origin == nil || origin.page == nil || origin.owner == nil || origin.resources.binding == nil || !origin.snapshot || !origin.installed || origin.execution != nil || origin.task != nil || a.commands.active != nil || a.commands.activeTask != nil || !origin.sourceCurrent() || origin.page.historyJob.seq != origin.generation || !origin.guard.matches(a.liveOpenPageGuard(origin.owner, origin.page)) || a.taskBinding != origin.resources.binding {
+		a.error = "历史详情缺少原快照安装合同"
+		return
+	}
+	plan, err := a.prepareDetailRead(origin.page, nil)
+	if err != nil {
+		a.error = err.Error()
+		return
+	}
+	plan.snapshot = true
+	if origin.external != nil {
+		plan.external = &externalPageRead{display: origin.external.display, key: externalPageKey(plan.owner, plan.page)}
+	}
+	plan.resources = origin.resources
+	a.beginDetailRead(plan, nil)
+}
+func (a *App) readFileSide(e *uiCommandExecution, p *page, v *readingTransitionIntent) {
+	if e == nil || e.kernel == nil || e.lifecycle == nil || v == nil || e.lifecycle.reading != v || e.lifecycle.origin != p || a.commands.active != e || !a.taskOwnerAllowed(e, a.commands.activeTask) || !v.matches(p) {
+		if e != nil {
+			e.fail("missing_detail_contract", "文件版本缺少原阅读执行")
+		}
+		return
+	}
+	plan, err := a.prepareDetailRead(p, e)
+	if err != nil {
+		e.fail("missing_detail_contract", err.Error())
+		return
+	}
+	plan.kind, plan.job, plan.mode, plan.side, plan.file, plan.preserve = detailSide, &p.fileJob, v.mode, v.nextSide, p.file, true
+	if plan.file.Path == "" {
+		e.fail("missing_detail_contract", "文件版本缺少实际文件目标")
+		return
+	}
+	plan.resources = a.repositoryTaskResources(e, &p.fileJob, p.repo)
+	a.beginDetailRead(plan, a.commands.activeTask)
+}
+func (a *App) beginDetailRead(plan *detailReadPlan, parent *uiCommandTask) {
+	if plan == nil || plan.owner == nil || plan.page == nil || plan.repo == nil || plan.job == nil || plan.guard.PageIncarnation == 0 || plan.guard.SourceEpoch == 0 || plan.sourceKey == "" || (plan.execution == nil) != plan.snapshot || plan.snapshot && parent != nil || plan.kind < detailChanges || plan.kind > detailShallow || plan.resources.binding == nil && plan.resources.err == nil && (plan.snapshot || plan.kind != detailShallow) {
+		a.error = "详情读取缺少明确发布合同"
+		return
+	}
+	p := plan.page
+	stageMerge := plan.execution != nil && plan.execution.selection != nil && plan.execution.selection.page == p
+	localMerge := plan.kind == detailChanges && p.kind == "history" && len(p.commit.Parents) > 1 &&
+		p.selected.Len() == 1 && plan.mode == 0 && plan.scope == "" && plan.files.RestorePath == "" && plan.repo.Endpoint.Host == ""
+	if plan.mergeStats == nil && localMerge {
+		if stageMerge && plan.owner.mergeChanges == nil {
+			plan.owner.mergeChanges = &gitread.MergeChanges{}
+		}
+		plan.mergeCache = plan.owner.mergeChanges
+	}
+	if plan.kind != detailSide {
+		if plan.kind == detailTree {
+			p.directoryReadPaused = false
+		}
+	}
+	if plan.kind == detailShallow {
+		plan.generation, plan.task = p.detailJob.seq, parent
+		result := detailReadResult{}
+		if plan.snapshot {
+			a.installSnapshotDetailResult(plan, result)
+		} else {
+			a.publishCommandDetailResult(plan, result)
+		}
+		return
+	}
+	operation := "load-commit"
+	if plan.mergeStats != nil {
+		operation = "file-statistics"
+	} else if plan.kind == detailTree {
+		operation = "load-tree"
+	} else if plan.kind == detailSide {
+		operation = "select-file"
+	}
+	selection := detailread.Selection{File: plan.file}
+	switch plan.kind {
+	case detailChanges:
+		files := plan.files
+		selection.Changes = &files
+	case detailTree:
+		tree := plan.treeRequest
+		selection.Tree = &tree
+	}
+	var mergeSelection context.Context
+	if stageMerge {
+		mergeSelection = plan.execution.kernel.ctx
+	}
+	reader, repo := a.fileReader(), plan.repo
+	file := detailread.FileRequest{Comparison: plan.comparison, Mode: plan.mode, Side: plan.side, Scope: plan.scope, Limit: gitread.MaxBlob, Strict: plan.kind == detailSide}
+	preserve, key := plan.preserve, plan.treeKey
+	a.runTask(plan.execution, parent, plan.job, plan.repo.Location(), operation, plan.resources, discardCanceledRead, func(ctx context.Context) (func(), error) {
+		var read selectedFileResult
+		var pending *gitread.PendingMerge
+		switch {
+		case plan.mergeStats.NeedsPaths():
+			read.selection.Files, pending, read.failure = plan.mergeStats.Expand(ctx, repo, file.Comparison)
+		case plan.mergeStats != nil:
+			read.selection.Files, read.failure = plan.mergeCache.Complete(ctx, repo, file.Comparison, plan.mergeStats)
+		case plan.mergeCache != nil:
+			read, pending = reader.readMergeSelection(ctx, repo, plan.mergeCache, selection, file, mergeSelection)
+		default:
+			read = reader.readSelection(ctx, repo, selection, file)
+		}
+		data := read.selection
+		result := detailReadResult{firstOnly: pending.NeedsPaths(), failure: read.failure, contentError: read.contentError, content: read.content, files: data.Files, chosen: data.File, statisticsError: data.StatisticsError}
+		if tree := data.Tree; tree != nil {
+			result.directory = &directoryTree{key: key, comparison: file.Comparison, changes: tree.Changes, statisticsError: tree.StatisticsError, dirs: tree.Dirs, failed: map[string]string{}, full: tree.Full, fullLoaded: tree.FullLoaded}
+		}
+		if preserve && result.contentError != nil {
+			result.failure = result.contentError
+		}
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
+		return func() {
+			if plan.snapshot {
+				a.installSnapshotDetailResult(plan, result)
+			} else if published := a.publishCommandDetailResult(plan, result); published && pending != nil && result.failure == nil && result.contentError == nil {
+				fill := *plan
+				fill.installed = false
+				fill.mergeStats = pending
+				fill.job = &p.statsJob
+				a.beginDetailRead(&fill, plan.task)
+			}
+		}, result.failure
+	})
+	plan.generation, plan.task = plan.job.seq, plan.job.command
+	if plan.mergeStats != nil && plan.job.busy {
+		plan.job.onResult = func(err error) {
+			if err != nil && plan.job.seq == plan.generation && p.comparison == plan.comparison && p.selected.revision == plan.selection {
+				p.fileStatisticsError = err.Error()
+			}
+		}
+	}
+}
+func (a *App) detailReadCurrent(plan *detailReadPlan) bool {
+	if plan == nil || plan.installed || a.closing || plan.owner == nil || plan.page == nil || plan.job == nil || plan.generation == 0 || (plan.kind != detailShallow || plan.snapshot) && plan.resources.binding == nil {
+		return false
+	}
+	p := plan.page
+	// A shallow-boundary notice is a synchronous root publication with no
+	// executor or scheduler callback. Task and snapshot ports still require the
+	// exact binding installed by their original completion.
+	direct := plan.kind == detailShallow && !plan.snapshot && plan.task == nil
+	poseCurrent := fileBodyPoseKey(p) == plan.sourceKey && p.pendingDetailMode == plan.pendingMode && p.pendingFileSide == plan.pendingSide && p.fullContext == plan.full
+	if plan.mergeStats != nil {
+		poseCurrent = plan.mode == p.mode && p.pendingDetailMode == nil && plan.execution != nil && plan.execution.selection != nil && plan.job == &p.statsJob
+	}
+	return a.externalPageReadCurrent(plan.external, plan.owner, p) && sameReadComparison(p.repo, plan.repo, plan.comparison, plan.scope) && plan.guard.matches(a.liveOpenPageGuard(plan.owner, p)) && plan.job.seq == plan.generation && poseCurrent && p.selected.revision == plan.selection && a.commands.active == plan.execution && a.commands.activeTask == plan.task && (direct || a.taskBinding == plan.resources.binding)
+}
+func (a *App) detailResultMatches(plan *detailReadPlan, result detailReadResult) bool {
+	if result.failure != nil {
+		return true
+	}
+	if plan.kind == detailTree && (result.directory == nil || result.directory.key != plan.treeKey) {
+		return false
+	}
+	if plan.kind == detailSide && result.chosen != plan.file {
+		return false
+	}
+	if result.content != nil {
+		revision, path := fileSource(plan.repo, plan.comparison, result.chosen, plan.scope, plan.side)
+		if result.content.repo != plan.repo || result.content.binding != plan.resources.binding || result.content.revision != revision || result.content.path != path {
+			return false
+		}
+	}
+	return result.chosen.Path == "" || result.content != nil || result.contentError != nil
+}
+func (a *App) publishCommandDetailResult(plan *detailReadPlan, result detailReadResult) bool {
+	if !a.detailReadCurrent(plan) || plan.snapshot || plan.execution == nil {
+		discardDetailRead(plan)
+		return false
+	}
+	e, p := plan.execution, plan.page
+	if !a.detailResultMatches(plan, result) {
+		plan.job.result, plan.job.completed = "failed", false
+		e.fail("invalid_detail_result", "详情结果与原请求不匹配")
+		return false
+	}
+	if plan.mergeStats == nil && (result.failure == nil || plan.kind != detailSide && plan.pendingMode == nil) && !a.allowCommentPublication(plan.owner, p) {
+		if e.lifecycle != nil && e.lifecycle.reading != nil {
+			e.lifecycle.reading.clearPending(p)
+		}
+		return false
+	}
+	status, kind := "ready", "history.detail.ready"
+	if result.failure != nil {
+		status, kind = "failed", "history.detail.failed"
+	} else if result.contentError != nil {
+		status, kind = "content-failed", "history.detail.content-failed"
+	}
+	guard := e.kernel.guard
+	if plan.task != nil {
+		guard = plan.task.kernel.guard
+	}
+	var fact commandKernelEffect
+	var lifecycle *commandKernelReadLifecycle
+	if e.lifecycle != nil && e.lifecycle.reading != nil && e.lifecycle.origin == p {
+		before := readingValue(p)
+		after := before
+		name := "reading.failed"
+		if result.failure == nil {
+			name = "reading.applied"
+			after = commandKernelReading{Mode: detailModeName(plan.mode), Side: fileSideName(plan.scope, plan.side), Path: result.chosen.Path}
+			if result.chosen.Path != "" {
+				after.SourceRevision, after.SourcePath = fileSource(plan.repo, plan.comparison, result.chosen, plan.scope, plan.side)
+			}
+		} else {
+			after.PendingMode, after.PendingSide = "", ""
+		}
+		fact = commandKernelEffect{Kind: name, Before: commandKernelTarget{Owner: guard.Owner, Reading: &before}, After: commandKernelTarget{Owner: guard.Owner, Reading: &after}}
+	} else if e.selection != nil && e.selection.page == p {
+		before := a.historyTarget(e.selection.owner, p)
+		before.Path = p.currentPath
+		after := e.selection.target.clone()
+		after.Path = result.chosen.Path
+		if plan.mergeStats != nil {
+			after.Path = p.currentPath
+			kind = "history.detail.statistics." + status
+			if plan.mergeStats.NeedsPaths() {
+				kind = "history.detail.paths." + status
+			}
+		}
+		fact = commandKernelEffect{Kind: kind, Before: before, After: after}
+	} else {
+		if e.lifecycle == nil && e.undo == nil {
+			e.fail("missing_detail_contract", "详情缺少业务发布合同")
+			return false
+		}
+		before := a.lifecycleValue(plan.owner, p, plan.repo, "reading")
+		after := before
+		before.Operation, after.Operation = e.result.CommandID, e.result.CommandID
+		after.Phase, after.Revision, after.Path = "body-"+status, plan.comparison.New, result.chosen.Path
+		body := commandKernelBody{Kind: "detail", Status: status, Revision: plan.comparison.New, Path: result.chosen.Path}
+		fact = commandKernelEffect{Kind: "page.body." + status, Before: commandKernelTarget{Owner: guard.Owner, Lifecycle: &before}, After: commandKernelTarget{Owner: guard.Owner, Lifecycle: &after, Body: &body}}
+		lifecycle = &after
+	}
+	swap := func() UIStateToken {
+		a.installDetailResult(plan, result)
+		if lifecycle != nil && e.lifecycle != nil {
+			e.lifecycle.state = *lifecycle
+		}
+		return a.uiStateToken()
+	}
+	var err error
+	if plan.task != nil {
+		err = plan.task.kernel.commit(guard, []commandKernelEffect{fact}, swap)
+	} else {
+		// The concrete plan already checks the original page incarnation.
+		// Application roots (for example Back across pages/worktrees) retain
+		// their admitted root guard rather than being rebound to that page.
+		err = e.kernel.commit(guard, []commandKernelEffect{fact}, swap)
+	}
+	if err != nil {
+		e.fail("publication_failed", err.Error())
+		return false
+	}
+	if result.failure == nil && result.contentError != nil {
+		a.commandContentFailure(result.contentError)
+	}
+	if result.failure == nil && result.contentError == nil && e.selection == nil && plan.kind == detailChanges {
+		a.rememberExplicitComparison(p)
+	}
+	return true
+}
+func (a *App) installSnapshotDetailResult(plan *detailReadPlan, result detailReadResult) bool {
+	if !a.detailReadCurrent(plan) || !plan.snapshot || plan.execution != nil || plan.task != nil {
+		discardDetailRead(plan)
+		return false
+	}
+	if !a.detailResultMatches(plan, result) {
+		plan.job.result, plan.job.completed, plan.job.err = "failed", false, "详情快照结果与请求不匹配"
+		return false
+	}
+	if plan.external != nil && result.failure != nil {
+		plan.owner.external.failed(plan.repo, result.failure)
+		plan.page.externalDirty = true
+		return false
+	}
+	if !a.allowCommentPublication(plan.owner, plan.page) {
+		plan.job.result, plan.job.completed = "input_blocked", false
+		if plan.external != nil {
+			plan.page.externalDirty = true
+		}
+		return false
+	}
+	if plan.externalReading != nil {
+		plan.page.restoreReading = plan.externalReading
+	}
+	a.installDetailResult(plan, result)
+	if plan.external != nil {
+		plan.owner.external.failures = 0
+		plan.page.externalDirty = false
+		if v := plan.externalReading; v != nil && v.Reading != nil {
+			plan.page.restoreFilesPosition(v.Reading.Files, v.Reading.FilesAnchor)
+		}
+		plan.page.restoreReading = nil
+	}
+	if plan.external == nil {
+		a.reconcileNavigationPage(plan.page, true)
+	}
+	return true
+}
+func (a *App) installDetailResult(plan *detailReadPlan, result detailReadResult) {
+	plan.installed = true
+	p := plan.page
+	if plan.mergeStats != nil {
+		if result.failure != nil {
+			p.fileStatisticsError = result.failure.Error()
+			return
+		}
+		if plan.mergeStats.NeedsPaths() {
+			p.files, p.fileListPartial = result.files, false
+			if len(p.files) > 0 && p.files[0].Path == p.currentPath {
+				p.files[0].Stats = p.file.Stats
+			}
+			p.buildTree()
+			rememberDetail(p)
+			return
+		}
+		// Keep the active file, tree filter, reading pose and any later file selection.
+		p.files = slices.Clone(p.files)
+		p.fileMap = maps.Clone(p.fileMap)
+		for i, f := range result.files {
+			if i >= len(p.files) || p.files[i].Path != f.Path {
+				continue
+			}
+			if p.files[i].Stats != nil {
+				continue
+			}
+			p.files[i].Stats = f.Stats
+			if shown, ok := p.fileMap[f.Path]; ok {
+				shown.Stats = f.Stats
+				p.fileMap[f.Path] = shown
+			}
+			if p.currentPath == f.Path {
+				p.file.Stats = f.Stats
+			}
+		}
+		p.fileStatsProjection++
+		p.fileStatisticsError = ""
+		rememberDetail(p)
+		return
+	}
+	if result.failure != nil {
+		if plan.kind == detailSide {
+			p.pendingFileSide = nil
+		} else if plan.pendingMode != nil {
+			p.pendingDetailMode, p.restoreFile = nil, ""
+		} else if plan.kind != detailSide {
+			if plan.kind == detailTree {
+				p.directory = nil
+			}
+			p.fileListPartial = false
+			p.files, p.roots, p.children, p.fileMap, p.treeLabels = nil, nil, nil, nil, nil
+			if plan.kind != detailTree {
+				p.resetFilesReading()
+			}
+			p.detailSnapshot = nil
+			setFileIdentity(p, gitread.File{})
+		}
+		p.selectionPending = false
+		return
+	}
+	if plan.kind != detailSide {
+		p.fileListPartial = result.firstOnly
+	}
+	switch plan.kind {
+	case detailShallow:
+		p.mode, p.pendingDetailMode = plan.mode, nil
+		p.detailJob.err, p.fileJob.err, p.treeJob.err = "", "", ""
+		p.directory, p.files, p.roots, p.children, p.fileMap = nil, nil, nil, nil, nil
+		setFileIdentity(p, gitread.File{})
+		p.message = "浅克隆边界：父提交不在本地，无法计算此提交的变更；可查看文件树"
+	case detailChanges:
+		p.mode, p.pendingDetailMode, p.directory = plan.mode, nil, nil
+		p.files = result.files
+		p.fileStatisticsError = result.statisticsError
+		p.resetFilesReading()
+		p.buildTree()
+		p.restoreFile, p.fileJob.err = "", ""
+		setFileIdentity(p, result.chosen)
+		if result.content != nil {
+			result.content.install(a, p)
+		}
+		if result.contentError != nil {
+			p.fileJob.err = result.contentError.Error()
+		}
+		if len(result.files) == 0 {
+			p.message = "此范围没有文件改动"
+		}
+	case detailTree:
+		p.mode, p.pendingDetailMode, p.side, p.wholeTree = 1, nil, plan.side, plan.whole
+		p.publishDirectory(result.directory)
+		p.restoreFile = ""
+		setFileIdentity(p, result.chosen)
+		if result.chosen.Path == "" {
+			p.preview = 1
+			p.message = "选择文件查看内容"
+		}
+		p.fileJob.err = ""
+		if result.content != nil {
+			result.content.install(a, p)
+		}
+		if result.contentError != nil {
+			p.fileJob.err = result.contentError.Error()
+		}
+	case detailSide:
+		p.side, p.pendingFileSide = plan.side, nil
+		setFileIdentity(p, result.chosen)
+		result.content.install(a, p)
+		if plan.preview == 1 && p.hasSource() {
+			p.preview = 1
+		}
+		if plan.preview == 2 && renderedPreviewAvailable(p) {
+			p.preview = 2
+		}
+	}
+	p.selectionPending = false
+	rememberDetail(p)
+}
+func discardDetailRead(plan *detailReadPlan) {
+	if plan != nil && !plan.installed && plan.job != nil && plan.job.seq == plan.generation {
+		plan.job.result, plan.job.completed, plan.job.err = "canceled", false, ""
+		if plan.external != nil {
+			plan.page.externalDirty = true
+		}
+	}
+}

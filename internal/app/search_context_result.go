@@ -1,0 +1,205 @@
+package app
+
+import (
+	"context"
+	"fmt"
+	"slices"
+	"xggit/internal/gitread"
+	"xggit/internal/searchread"
+)
+
+type searchContextRead struct {
+	owner                *session
+	page                 *page
+	repo                 *gitread.Repo
+	guard                commandKernelGuard
+	execution            *uiCommandExecution
+	task                 *uiCommandTask
+	resources            taskResources
+	snapshot             *savedPage
+	generation           uint64
+	projection, revision string
+	row                  int
+	hit                  gitread.Match
+	hits                 map[int]gitread.Match
+	cached               bool
+}
+type searchContextResult struct {
+	lines   []string
+	failure error
+}
+
+func (a *App) prepareSearchContext(p *page, e *uiCommandExecution) (*searchContextRead, error) {
+	s := a.sessionForPage(p)
+	if s == nil || p.repo == nil || p.kind != "search" {
+		return nil, fmt.Errorf("搜索上下文缺少原页面")
+	}
+	if p.matchRow == p.searchReading.row {
+		return nil, nil
+	}
+	p.captureSearchComponentPose()
+	plan := &searchContextRead{owner: s, page: p, repo: p.repo, guard: a.historyOwnerGuard(s, p), execution: e, projection: resultProjectionToken(p), revision: p.sourceRev, row: p.matchRow, hits: map[int]gitread.Match{}}
+	if plan.row >= 0 && plan.row < len(p.matches) {
+		plan.hit = p.matches[plan.row]
+		plan.hit.Ranges = slices.Clone(plan.hit.Ranges)
+		for line, hit := range p.searchReading.index[plan.hit.Path] {
+			hit.Ranges = slices.Clone(hit.Ranges)
+			plan.hits[line] = hit
+		}
+		plan.cached = p.sourceRev != "WORKTREE" && p.searchReading.path == plan.hit.Path && p.searchReading.lines != nil && searchread.Validate(p.searchReading.lines, plan.hit) == nil
+	}
+	return plan, nil
+}
+func installSearchContextTarget(plan *searchContextRead) {
+	p := plan.page
+	v := &p.searchReading
+	v.job.stop()
+	v.job.err = ""
+	v.row = plan.row
+	p.searchContextX, p.searchContextY = 0, 0
+	if !plan.cached {
+		v.path, v.lines, v.hits = "", nil, nil
+	} else {
+		v.hits = plan.hits
+	}
+}
+func (a *App) searchContext(p *page) {
+	e := a.commands.active
+	if e == nil || e.kernel == nil || e.lifecycle == nil && e.undo == nil {
+		a.error = "搜索上下文缺少正式执行合同"
+		return
+	}
+	plan, err := a.prepareSearchContext(p, e)
+	if err != nil {
+		e.fail("missing_context_contract", err.Error())
+		return
+	}
+	if plan == nil {
+		return
+	}
+	plan.resources = a.repositoryTaskResources(e, &p.searchReading.job, p.repo)
+	before := commandKernelBody{Kind: "search-context", Revision: p.sourceRev, Path: p.searchReading.path, Count: len(p.searchReading.lines)}
+	after := commandKernelBody{Kind: "search-context", Revision: plan.revision, Path: plan.hit.Path, Status: "pending"}
+	if plan.cached {
+		after.Status, after.Count = "ready", len(p.searchReading.lines)
+	} else if plan.hit.Line == 0 {
+		after.Status = "cleared"
+	}
+	beforeTarget := a.lifecycleValue(plan.owner, p, p.repo, "reading")
+	afterTarget := beforeTarget
+	beforeTarget.Revision, beforeTarget.Path = p.sourceRev, p.searchReading.path
+	afterTarget.Phase, afterTarget.Revision, afterTarget.Path = "context-requested", plan.revision, plan.hit.Path
+	if !a.publishReadModel(e, "search.context.target.applied", commandKernelTarget{Body: &before, Lifecycle: &beforeTarget}, commandKernelTarget{Body: &after, Lifecycle: &afterTarget}, func() { installSearchContextTarget(plan) }) {
+		return
+	}
+	if plan.hit.Line > 0 && !plan.cached {
+		a.beginSearchContextRead(plan, a.commands.activeTask)
+	}
+}
+func (a *App) readSnapshotSearchContext(origin *searchReadPlan) {
+	if origin == nil || !origin.installed || origin.execution != nil || origin.saved == nil || !origin.restoring || origin.resources.binding == nil || a.commands.active != nil || a.commands.activeTask != nil || a.taskBinding != origin.resources.binding || origin.page.historyJob.seq != origin.generation || !origin.guard.matches(a.liveOpenPageGuard(origin.owner, origin.page)) {
+		a.error = "搜索上下文恢复缺少已安装的原快照合同"
+		return
+	}
+	plan, err := a.prepareSearchContext(origin.page, nil)
+	if err != nil {
+		a.error = err.Error()
+		return
+	}
+	if plan == nil {
+		return
+	}
+	plan.resources, plan.snapshot = origin.resources, origin.saved
+	installSearchContextTarget(plan)
+	if plan.hit.Line > 0 && !plan.cached {
+		a.beginSearchContextRead(plan, nil)
+	}
+}
+func (a *App) beginSearchContextRead(plan *searchContextRead, parent *uiCommandTask) {
+	if plan == nil || plan.resources.binding == nil && plan.resources.err == nil || plan.execution == nil && plan.snapshot == nil {
+		a.error = "搜索上下文缺少执行或快照结果合同"
+		if plan != nil && plan.execution != nil {
+			plan.execution.fail("missing_search_contract", a.error)
+		}
+		return
+	}
+	a.runTask(plan.execution, parent, &plan.page.searchReading.job, plan.repo.Location(), "load-search-result", plan.resources, discardCanceledRead, func(ctx context.Context) (func(), error) {
+		result := searchContextResult{}
+		data, err := plan.repo.Blob(ctx, plan.revision, plan.hit.Path, gitread.MaxBlob)
+		if err == nil {
+			result.lines, err = searchread.ContextLines(data, plan.hit)
+		}
+		result.failure = err
+		return func() {
+			if plan.execution == nil {
+				a.installSnapshotSearchContext(plan, result)
+			} else {
+				a.publishCommandSearchContext(plan, result)
+			}
+		}, err
+	})
+	plan.generation, plan.task = plan.page.searchReading.job.seq, plan.page.searchReading.job.command
+}
+func (a *App) searchContextReadCurrent(plan *searchContextRead) bool {
+	if plan == nil || a.closing || plan.page == nil || plan.owner == nil || plan.resources.binding == nil || plan.generation == 0 {
+		return false
+	}
+	p := plan.page
+	if !plan.guard.matches(a.liveOpenPageGuard(plan.owner, p)) || !sameReadRepository(p.repo, plan.repo) || p.sourceRev != plan.revision || resultProjectionToken(p) != plan.projection || p.searchReading.job.seq != plan.generation || p.matchRow != plan.row || p.searchReading.row != plan.row || plan.row < 0 || plan.row >= len(p.matches) || a.commands.active != plan.execution || a.commands.activeTask != plan.task || a.taskBinding != plan.resources.binding {
+		return false
+	}
+	hit := p.matches[plan.row]
+	return hit.Path == plan.hit.Path && hit.Line == plan.hit.Line && hit.Text == plan.hit.Text
+}
+func discardSearchContextRead(plan *searchContextRead) {
+	if plan != nil && plan.page != nil && plan.page.searchReading.job.seq == plan.generation {
+		plan.page.searchReading.job.result, plan.page.searchReading.job.completed = "canceled", false
+	}
+}
+func installSearchContextResult(plan *searchContextRead, result searchContextResult) {
+	if result.failure != nil {
+		return
+	}
+	p := plan.page
+	p.searchReading.path, p.searchReading.lines, p.searchReading.hits = plan.hit.Path, result.lines, plan.hits
+}
+func (a *App) publishCommandSearchContext(plan *searchContextRead, result searchContextResult) bool {
+	if !a.searchContextReadCurrent(plan) || plan.execution == nil || plan.task == nil {
+		discardSearchContextRead(plan)
+		return false
+	}
+	e, p := plan.execution, plan.page
+	status, count := "ready", len(result.lines)
+	if result.failure != nil {
+		status, count = "failed", 0
+	}
+	before := a.lifecycleValue(plan.owner, p, p.repo, "reading")
+	after := before
+	before.Operation, after.Operation = e.result.CommandID, e.result.CommandID
+	after.Phase, after.Revision, after.Path = "body-"+status, plan.revision, plan.hit.Path
+	body := commandKernelBody{Kind: "search-context", Status: status, Revision: plan.revision, Path: plan.hit.Path, Count: count}
+	fact := commandKernelEffect{Kind: "page.body." + status, Before: commandKernelTarget{Owner: plan.task.kernel.guard.Owner, Lifecycle: &before}, After: commandKernelTarget{Owner: plan.task.kernel.guard.Owner, Lifecycle: &after, Body: &body}}
+	err := plan.task.kernel.commit(plan.task.kernel.guard, []commandKernelEffect{fact}, func() UIStateToken {
+		installSearchContextResult(plan, result)
+		if e.lifecycle != nil {
+			e.lifecycle.state = after
+		}
+		return a.uiStateToken()
+	})
+	if err != nil {
+		e.fail("publication_failed", err.Error())
+		return false
+	}
+	return true
+}
+func (a *App) installSnapshotSearchContext(plan *searchContextRead, result searchContextResult) bool {
+	if !a.searchContextReadCurrent(plan) || plan.execution != nil || plan.task != nil || plan.snapshot == nil {
+		discardSearchContextRead(plan)
+		return false
+	}
+	if result.failure != nil {
+		return false
+	}
+	installSearchContextResult(plan, result)
+	return true
+}

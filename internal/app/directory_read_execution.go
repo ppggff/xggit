@@ -1,0 +1,415 @@
+package app
+
+import (
+	"context"
+	"fmt"
+	"slices"
+	"sort"
+
+	"github.com/egoist/mygo/ui"
+	"xggit/internal/gitread"
+)
+
+func (a *App) directoryIntent(s *session, p *page) *treeDirectoryIntent {
+	v := &treeDirectoryIntent{owner: s, page: p, guard: a.historyOwnerGuard(s, p), comparison: p.comparison, mode: p.mode, side: p.side, scope: p.scope, selection: p.selected.revision}
+	if p.directory != nil {
+		v.key = p.directory.key
+	}
+	return v
+}
+
+func (a *App) resolveDirectoryRead(id string, args uiCommandArgs) (*treeDirectoryIntent, error) {
+	check := args
+	if id == "tree.retry" {
+		check = uiCommandArgs{Tree: "files", Expanded: uiBool(false), Repository: args.Repository, Page: args.Page}
+	}
+	target, err := a.resolveFileDirectoryExpansion(check)
+	if err != nil {
+		return nil, err
+	}
+	p := target.page
+	if args.ProjectionToken != "" && args.ProjectionToken != fileTreeToken(p) {
+		return nil, fmt.Errorf("目录视图已变化，请重新查询")
+	}
+	v := a.directoryIntent(target.owner, p)
+	v.args, v.paths, v.retry, v.changes = args, target.paths, id == "tree.retry", target.changes
+	if v.retry {
+		if p.mode != 1 || p.directory == nil {
+			return nil, fmt.Errorf("请先切换到文件树")
+		}
+		if args.Target != "" {
+			if err := validateReadingPath(args.Target); err != nil {
+				return nil, err
+			}
+			if p.directory.failed[args.Target] != "" {
+				v.paths = []string{args.Target}
+			}
+		} else {
+			for dir := range p.directory.failed {
+				v.paths = append(v.paths, dir)
+			}
+			sort.Strings(v.paths)
+		}
+		if len(v.paths) == 0 {
+			return nil, fmt.Errorf("没有需要重试的目录")
+		}
+		v.read = true
+	} else if len(v.changes) > 0 {
+		if p.directory != nil && !p.wholeTree {
+			for _, change := range v.changes {
+				if change.expanded {
+					for _, dir := range change.paths {
+						if _, loaded := p.directory.dirs[dir]; !loaded && p.directory.failed[dir] == "" {
+							v.read = true
+						}
+					}
+				}
+			}
+		}
+	} else if p.directory != nil && *args.Expanded && args.Mode != "loaded" {
+		v.all = args.Target == ""
+		v.read = v.all && !p.directory.fullLoaded
+		if !v.all && !p.wholeTree {
+			for _, dir := range v.paths {
+				if _, loaded := p.directory.dirs[dir]; !loaded && p.directory.failed[dir] == "" {
+					v.read = true
+				}
+			}
+		}
+	}
+	if v.read && a.win == nil && a.uiPost == nil {
+		return nil, fmt.Errorf("此命令需要应用窗口")
+	}
+	// A path-view transaction owns its full-tree read. Do not silently attach a
+	// lazy read to it or cancel it merely by opening an individual directory.
+	if v.read && !v.all && p.treeJob.busy && p.directoryReadFull {
+		return nil, fmt.Errorf("请等待读取完成")
+	}
+	return v, nil
+}
+
+func (a *App) directoryGuard(v *treeDirectoryIntent, generation *uint64) commandKernelGuard {
+	if v == nil || v.page == nil || v.owner == nil {
+		return commandKernelGuard{}
+	}
+	p := v.page
+	if p.loadingSnapshot || p.detailJob.busy || p.selectionPending || p.pendingDetailMode != nil || v.comparison != p.comparison || v.mode != p.mode || v.side != p.side || v.scope != p.scope || v.selection != p.selected.revision || v.key != "" && (p.directory == nil || p.directory.key != v.key) {
+		return commandKernelGuard{}
+	}
+	g := a.liveHistoryGuard(&historySelectionIntent{owner: v.owner, page: p})
+	if generation != nil {
+		g.Requests = []commandKernelRequestFence{{Lane: "tree-job", Generation: *generation}}
+	}
+	return g
+}
+
+func directoryValue(p *page, dir string) *commandKernelDirectory {
+	v := &commandKernelDirectory{Expanded: !p.treeCollapsed, Loaded: p.directory == nil}
+	if dir != "" {
+		v.Expanded = p.openDirs.Has(dir)
+	}
+	if p.directory != nil {
+		v.FullLoaded, v.LoadedCount = p.directory.fullLoaded, len(p.directory.dirs)
+		if dir == "" {
+			v.Loaded = p.directory.fullLoaded
+		} else {
+			_, v.Loaded = p.directory.dirs[dir]
+			v.Error = p.directory.failed[dir]
+		}
+	}
+	return v
+}
+
+func (a *App) newDirectoryExecution(result UICommandResult, v *treeDirectoryIntent) (*uiCommandExecution, error) {
+	var binding *gitread.Binding
+	var err error
+	if v.read {
+		binding, err = a.bindingForTask(a.executionForLocation(v.page.repo.Location()))
+		if err != nil {
+			return nil, err
+		}
+	}
+	target := commandKernelTarget{Owner: v.guard.Owner, ObjectIDs: []string{v.comparison.Old, v.comparison.New}, Path: v.args.Target, Directory: directoryValue(v.page, v.args.Target)}
+	if !v.retry && v.args.Expanded != nil {
+		target.Directory.Expanded = *v.args.Expanded
+	}
+	k, err := startCommandKernel(context.Background(), commandKernelStart{ExecutionID: result.RequestID, CommandID: result.CommandID, Guard: v.guard, Binding: binding, Target: target})
+	if err != nil {
+		return nil, err
+	}
+	e := &uiCommandExecution{result: result, kernel: k, directory: v}
+	k.onTerminal = func() { v.owner = nil; v.page = nil; v.paths = nil; v.changes = nil }
+	return e, nil
+}
+
+func (a *App) commitDirectory(e *uiCommandExecution, kind, dir string, after *commandKernelDirectory, swap func()) error {
+	v, p := e.directory, e.directory.page
+	before := e.kernel.result.Target.clone()
+	before.Path, before.Directory = dir, directoryValue(p, dir)
+	next := before.clone()
+	next.Directory = after
+	facts := []commandKernelEffect{{Kind: kind, Before: before, After: next}}
+	apply := func() UIStateToken { swap(); return a.uiStateToken() }
+	var err error
+	if task := a.commands.activeTask; task != nil {
+		err = task.kernel.commit(a.directoryGuard(v, &p.treeJob.seq), facts, apply)
+	} else {
+		err = e.kernel.commit(a.directoryGuard(v, nil), facts, apply)
+	}
+	if err == nil {
+		rememberDetail(p)
+	}
+	return err
+}
+
+// Starting a new metadata demand supersedes the previous queued demand. The
+// already published expansion/metadata stays applied. The new execution owns
+// every serial continuation and retains its admission-time Binding.
+func (a *App) applyDirectoryCommand(e *uiCommandExecution) error {
+	v, p := e.directory, e.directory.page
+	if !v.guard.matches(a.directoryGuard(v, nil)) {
+		return fmt.Errorf("目录目标已失效")
+	}
+	args := v.args
+	if v.read {
+		p.treeJob.stop()
+		p.directoryReadPaused = false
+		p.directoryLoading, p.expandAllPending = "", false
+	}
+	if v.all && v.read {
+		p.expandAllPending = true
+		a.startDirectoryRead(v, e, "*")
+		return nil
+	}
+	if len(v.changes) > 0 {
+		facts := []commandKernelEffect{}
+		for _, change := range v.changes {
+			before := e.kernel.result.Target.clone()
+			before.Path, before.Directory = change.target, directoryValue(p, change.target)
+			after := before.clone()
+			after.Directory.Expanded = change.expanded
+			facts = append(facts, commandKernelEffect{Kind: "directory.expansion.applied", Before: before, After: after})
+		}
+		if err := e.kernel.commit(a.directoryGuard(v, nil), facts, func() UIStateToken {
+			for _, change := range v.changes {
+				applyFileDirectoryExpansion(p, change.paths, change.expanded)
+			}
+			return a.uiStateToken()
+		}); err != nil {
+			return err
+		}
+		rememberDetail(p)
+		if v.read {
+			a.continueDirectoryRead(v, e)
+		} else if p.treeJob.busy && !p.directoryReadFull && !directoryExpanded(p, p.directoryLoading) {
+			p.treeJob.stop()
+			p.directoryLoading = ""
+		}
+		return nil
+	}
+	model := p.directory
+	if v.all && model != nil {
+		model = model.copy()
+		indexFullDirectories(model)
+	}
+	after := directoryValue(p, args.Target)
+	kind := "directory.expansion.applied"
+	if v.retry {
+		kind = "directory.retry.requested"
+		// Failed entries remain retryable until their own successful read.
+		// Canceling the first queued read must not erase later failures.
+	} else {
+		after.Expanded = *args.Expanded
+	}
+	if model != nil {
+		after.LoadedCount, after.FullLoaded = len(model.dirs), model.fullLoaded
+	}
+	err := a.commitDirectory(e, kind, args.Target, after, func() {
+		if model != nil && model != p.directory {
+			p.publishDirectory(model)
+		}
+		if v.retry {
+			p.treeJob.err = ""
+		} else if args.Target != "" {
+			applyFileDirectoryExpansion(p, v.paths, *args.Expanded)
+		} else if !*args.Expanded {
+			collapseFileTree(p)
+		} else {
+			expandLoadedFileTree(p)
+		}
+	})
+	if err != nil {
+		return err
+	}
+	if v.read {
+		a.continueDirectoryRead(v, e)
+	} else if p.treeJob.busy && !p.directoryReadFull && !directoryExpanded(p, p.directoryLoading) {
+		p.treeJob.stop()
+		p.directoryLoading = ""
+	}
+	return nil
+}
+
+func applyFileDirectoryExpansion(p *page, paths []string, expanded bool) {
+	p.captureFilesComponentPose()
+	p.filesReadingVersion++
+	p.filesRevealSerial++
+	var base ui.Selection[string]
+	for _, dir := range p.filterTreeOpen {
+		base.Add(dir)
+	}
+	for _, dir := range paths {
+		if expanded {
+			p.openDirs.Add(dir)
+			base.Add(dir)
+		} else {
+			p.openDirs.Remove(dir)
+			base.Remove(dir)
+		}
+	}
+	if expanded {
+		p.treeCollapsed = false
+	}
+	if p.filterTreeActive {
+		p.filterTreeOpen = slices.Collect(base.All())
+	}
+}
+
+func pendingDirectory(p *page) string {
+	var pending []string
+	for dir := range p.openDirs.All() {
+		if !directoryExpanded(p, dir) || p.directory.failed[dir] != "" {
+			continue
+		}
+		if _, loaded := p.directory.dirs[dir]; loaded {
+			continue
+		}
+		if _, folder := p.children[dir]; folder {
+			pending = append(pending, dir)
+		}
+	}
+	sort.Strings(pending)
+	if len(pending) > 0 {
+		return pending[0]
+	}
+	return ""
+}
+
+func (a *App) continueDirectoryRead(v *treeDirectoryIntent, e *uiCommandExecution) {
+	if !v.guard.matches(a.directoryGuard(v, nil)) {
+		return
+	}
+	dir := ""
+	if v.retry {
+		if len(v.paths) > 0 {
+			dir, v.paths = v.paths[0], v.paths[1:]
+		}
+	} else if !v.page.wholeTree {
+		dir = pendingDirectory(v.page)
+	}
+	if dir != "" {
+		a.startDirectoryRead(v, e, dir)
+	}
+}
+
+func (a *App) startDirectoryRead(v *treeDirectoryIntent, e *uiCommandExecution, dir string) {
+	if e == nil || e.directory != v || e.kernel == nil {
+		a.error = "目录读取缺少原执行合同"
+		return
+	}
+	p, r, rev := v.page, v.page.repo, v.comparison.New
+	p.directoryLoading = dir
+	full := v.all
+	p.directoryReadFull = full
+	kind := "load-directory"
+	if full {
+		kind = "load-tree"
+	}
+	a.withLocationBinding(e, func() {
+		a.taskRepo(&p.treeJob, r, kind, func(ctx context.Context) (func(), error) {
+			var entries []gitread.File
+			var err error
+			if full {
+				entries, err = r.Tree(ctx, rev)
+			} else {
+				entries, err = r.TreeDirectory(ctx, rev, dir)
+			}
+			return func() {
+				if !v.guard.matches(a.directoryGuard(v, nil)) {
+					return
+				}
+				next := p.directory.copy()
+				if err != nil {
+					if !full {
+						next.failed[dir] = err.Error()
+						after := directoryValue(p, dir)
+						after.Error = err.Error()
+						if failure := a.commitDirectory(e, "directory.metadata.failed", dir, after, func() { p.publishDirectory(next) }); failure != nil {
+							e.fail("publication_failed", failure.Error())
+							return
+						}
+					}
+				} else {
+					if full {
+						next.full, next.fullLoaded = entries, true
+						indexFullDirectories(next)
+						next.failed = map[string]string{}
+					} else {
+						next.dirs[dir] = entries
+						delete(next.failed, dir)
+					}
+					factDir := dir
+					if full {
+						factDir = ""
+					}
+					after := directoryValue(p, factDir)
+					after.Loaded, after.FullLoaded, after.LoadedCount, after.Error = true, next.fullLoaded, len(next.dirs), ""
+					if full {
+						after.Expanded = true
+					}
+					publish := func() {
+						p.publishDirectory(next)
+						if full {
+							expandLoadedFileTree(p)
+						}
+					}
+					if failure := a.commitDirectory(e, "directory.metadata.loaded", factDir, after, publish); failure != nil {
+						e.fail("publication_failed", failure.Error())
+						return
+					}
+				}
+				if !full {
+					a.continueDirectoryRead(v, e)
+				}
+			}, err
+		})
+	})
+
+	seq := p.treeJob.seq
+	p.treeJob.onResult = func(error) {
+		if p.treeJob.seq == seq {
+			p.directoryLoading, p.expandAllPending = "", false
+			p.directoryReadFull = false
+		}
+	}
+}
+
+type UIDirectoryRead struct {
+	RequestID string `json:"requestId,omitempty"`
+	Path      string `json:"path"`
+	Kind      string `json:"kind"`
+}
+
+func directoryReadState(p *page) *UIDirectoryRead {
+	if !p.treeJob.busy || p.directoryLoading == "" {
+		return nil
+	}
+	v := &UIDirectoryRead{Path: p.directoryLoading, Kind: "rebuild"}
+	if c := p.treeJob.command; c != nil {
+		if c.execution.directory == nil {
+			return nil // filesView.pending describes the other full-tree owner.
+		}
+		v.RequestID, v.Kind = c.execution.result.RequestID, c.kind
+	}
+	return v
+}

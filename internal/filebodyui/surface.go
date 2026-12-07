@@ -1,0 +1,248 @@
+package filebodyui
+
+import (
+	"github.com/egoist/mygo/ui"
+	"xggit/internal/filebodyview"
+)
+
+func (n *native) control(c *ui.Context, control filebodyview.Control) {
+	if control.Key == "" {
+		return
+	}
+	b := ui.ButtonBase(c.Key(control.Key)).Role(ui.RoleButton).Label(control.Label).Tooltip(control.Tooltip).Disabled(control.Disabled).Padding(3, 5).Radius(3).Shrink(0)
+	if control.Selected {
+		b.Background(c.Theme().Accent)
+	} else if b.Hovered() || b.FocusVisible() {
+		b.Background(c.Theme().SurfaceHover)
+	}
+	b.Children(func() {
+		if control.Icon != "" {
+			n.icon(c, control.Icon)
+		} else {
+			ui.Text(c, control.Label).FontSize(11).SingleLine()
+		}
+	})
+	if b.Clicked() {
+		action := n.intent(n.frame.Values(), "", "control", "button")
+		action.Key = control.Key
+		n.send(n.frame.Values(), action)
+	}
+}
+func (n *native) icon(c *ui.Context, name string) {
+	for _, icon := range n.frame.Surface().Icons {
+		if icon.Name == name {
+			ui.Icon(c, icon.Image).Size(14, 14).TextColor(icon.Color)
+			return
+		}
+	}
+}
+func (n *native) menu(m *ui.Menu, items []filebodyview.MenuItem, values filebodyview.Values) {
+	for _, item := range items {
+		if item.Separator {
+			m.Separator()
+			continue
+		}
+		if len(item.Children) > 0 {
+			m.Submenu(item.Label, func(child *ui.Menu) { n.menu(child, item.Children, values) })
+			continue
+		}
+		if m.Item(item.Label).Disabled(item.Disabled).Checked(item.Checked).Chosen() {
+			action := n.intent(values, "", "control", "menu")
+			action.Key = item.Key
+			n.send(values, action)
+		}
+	}
+}
+func (n *native) menuButton(c *ui.Context, icon, label string, items []filebodyview.MenuItem) {
+	if len(items) == 0 {
+		return
+	}
+	values := n.frame.Values()
+	b := ui.ButtonBase(c).Role(ui.RoleButton).Label(label).Tooltip(label).Padding(3, 5).Radius(3).Shrink(0).Menu(func(m *ui.Menu) {
+		n.menu(m, items, values)
+		if icon == "file" && n.kind == "diff" && n.diff != nil {
+			line, ok := n.diff.SelectedLines()
+			m.Separator()
+			if m.Item("评论选中行").Disabled(!ok).Chosen() {
+				n.commentRange(values, line)
+			}
+		}
+	})
+	if b.Hovered() || b.FocusVisible() {
+		b.Background(c.Theme().SurfaceHover)
+	}
+	b.Children(func() {
+		if icon != "" {
+			n.icon(c, icon)
+		} else {
+			ui.Text(c, label+" ▾").FontSize(11).SingleLine()
+		}
+	})
+}
+func (n *native) choices(c *ui.Context, choices []filebodyview.Choice, compact bool, label string) {
+	if len(choices) < 2 {
+		return
+	}
+	if compact {
+		items := []filebodyview.MenuItem{}
+		for _, choice := range choices {
+			items = append(items, filebodyview.MenuItem{Key: choice.Key, Label: choice.Label, Checked: choice.Selected})
+			if choice.Selected {
+				label = choice.Label
+			}
+		}
+		n.menuButton(c, "", label, items)
+		return
+	}
+	names := []string{}
+	selected := 0
+	for i, choice := range choices {
+		names = append(names, choice.Label)
+		if choice.Selected {
+			selected = i
+		}
+	}
+	if ui.Segmented(c, &selected, names...).Changed() {
+		action := n.intent(n.frame.Values(), "", "control", "button")
+		action.Key = choices[selected].Key
+		n.send(n.frame.Values(), action)
+	}
+}
+
+// Render owns the complete file surface. The two slots are same-frame native
+// containers for the separately isolated Markdown component, never callbacks.
+func (r *Runtime) Render(c *ui.Context, frame filebodyview.Snapshot) Report {
+	values := frame.Values()
+	n := r.mountedReader(frame)
+	// Non-text bodies still have an exact document/scene identity for their UI
+	// intents. They do not acquire a fallback reader or any execution capability.
+	if failure := n.mount(frame); failure != "" {
+		return n.failureReport(frame, failure)
+	}
+	n.commentInput.Clear()
+	c = c.Key(struct{ Scene, Document string }{values.Scene, values.DocumentID})
+	surface := frame.Surface()
+	var toolbar, content ui.Element
+	var textReport Report
+	area := ui.Column(c).Fill().MinWidth(0)
+	compact := area.Bounds().W > 0 && area.Bounds().W < 580
+	area.Children(func() {
+		ui.Row(c).Disabled(surface.Loading).FillWidth().MinWidth(0).Padding(3, 5).Gap(4).AlignItems(ui.Center).Children(func() {
+			n.control(c, surface.Panel)
+			label := surface.Path
+			if compact {
+				label = surface.BasePath
+			}
+			width := float32(100000)
+			if compact {
+				width = max(float32(24), area.Bounds().W-304)
+			}
+			path := ui.Text(c.Key(values.DocumentID+":path:"+label), label).Selectable().MaxWidth(width).SingleLine().Ellipsis("…").MinWidth(0).Shrink(1).Grow(1).FontSize(11).Tooltip(surface.Path + "\n" + surface.FileStats)
+			path.ContextMenu(func(m *ui.Menu) {
+				m.EditItems()
+				m.Separator()
+				n.menu(m, surface.PathMenu, values)
+			})
+			if !compact && surface.FileStats != "" {
+				ui.Text(c, surface.FileStats).Margin(0, 8, 0, 0).Shrink(0).Font("monospace").FontSize(10).TextColor(c.Theme().TextMuted).Tooltip(surface.Path)
+			}
+			n.choices(c, surface.Views, compact, "")
+			if surface.TOC {
+				toolbar = ui.Row(c).Shrink(0)
+			}
+			n.menuButton(c, "file", surface.FileMenuLabel, surface.FileMenu)
+			n.control(c, surface.Ignore)
+			n.control(c, surface.Full)
+			n.control(c, surface.Collapse)
+			options := []filebodyview.MenuItem{}
+			for _, item := range surface.Options {
+				if item.Key != "copy-path" {
+					options = append(options, item)
+				}
+			}
+			n.control(c, surface.Columns)
+			n.menuButton(c, "settings", surface.OptionsLabel, options)
+			n.choices(c, surface.Sides, true, surface.SidesLabel)
+			n.control(c, surface.Previous)
+			n.control(c, surface.Next)
+		})
+		ui.Box(c).FillWidth().Height(1).Shrink(0).Background(c.Theme().Border).Label(surface.SeparatorLabel)
+		if surface.Error != "" {
+			ui.Text(c, surface.Error).SingleLine().Ellipsis("…").FillWidth().TextColor(c.Theme().Danger).Padding(5).Tooltip(surface.ErrorTip)
+		}
+		if surface.Message != "" {
+			ui.Text(c, surface.Message).TextColor(c.Theme().TextMuted).Padding(6)
+		}
+		if surface.HideContent {
+			return
+		}
+		if surface.ModuleTitle != "" {
+			ui.Column(c).FillWidth().Padding(12).Gap(9).Children(func() {
+				ui.Text(c, surface.ModuleTitle).Bold()
+				ui.Text(c, surface.ModulePath).SingleLine()
+				ui.Row(c).Gap(6).Children(func() {
+					ui.Text(c, surface.Recorded).Font("monospace").SingleLine().Ellipsis("…").MinWidth(0).Grow(1)
+					n.control(c, surface.CopyRecorded)
+				})
+				if surface.Head != "" {
+					ui.Row(c).Gap(6).Children(func() {
+						ui.Text(c, surface.Head).Font("monospace").SingleLine().Ellipsis("…").MinWidth(0).Grow(1)
+						n.control(c, surface.CopyHead)
+					})
+				}
+				ui.Text(c, surface.ModuleState)
+				if surface.ModuleMissing != "" {
+					ui.Text(c, surface.ModuleMissing).TextColor(c.Theme().TextMuted)
+				}
+				n.control(c, surface.OpenModule)
+				if surface.ModuleError != "" {
+					ui.Text(c, surface.ModuleError).TextColor(c.Theme().Danger)
+				}
+			})
+			return
+		}
+		if surface.LargeNotice != "" {
+			ui.Column(c).Padding(12).Gap(8).Children(func() {
+				ui.Text(c, surface.LargeNotice)
+				if surface.SelectedSize != "" {
+					ui.Text(c, surface.SelectedSize)
+				}
+				n.control(c, surface.Load)
+				if surface.LimitNotice != "" {
+					ui.Text(c, surface.LimitNotice).TextColor(c.Theme().TextMuted)
+				}
+			})
+			return
+		}
+		if values.Kind == "source" && values.TextAvailable || values.Kind == "diff" && frame.Document().Values().HasPatch {
+			textReport = r.RenderText(c, frame)
+			return
+		}
+		if surface.HasImage {
+			ui.Row(c).Gap(5).Children(func() { n.control(c, surface.ZoomOut); n.control(c, surface.ZoomIn) })
+			if n.bitmap == nil {
+				textReport.Error = "文件图片缺少独立像素文档"
+				return
+			}
+			ui.Scroll(c).TrackScroll(&n.imageScroll).Grow(1).FillWidth().Children(func() { ui.Image(c, n.bitmap).Width(600 * surface.Zoom).Fit(ui.Contain) })
+			return
+		}
+		if surface.Markdown {
+			content = ui.Column(c).Grow(1).FillWidth().MinWidth(0).MinHeight(0)
+			return
+		}
+		if surface.EmptyText != "" {
+			ui.Text(c, surface.EmptyText).Padding(10)
+		}
+	})
+	report, _ := r.Reading(values.Scene)
+	report.Comments = textReport.Comments
+	report.DiffSplitPercent = textReport.DiffSplitPercent
+	report.Actions = append(textReport.Actions, n.actions...)
+	n.actions = nil
+	report.Inputs, report.Overlays = textReport.Inputs, textReport.Overlays
+	report.ReaderFocusConsumed = textReport.ReaderFocusConsumed
+	report.ToolbarSlot, report.ContentSlot = toolbar, content
+	report.Error = textReport.Error
+	return report
+}

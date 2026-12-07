@@ -1,0 +1,379 @@
+package app
+
+import (
+	"fmt"
+	"strings"
+
+	"xggit/internal/gitread"
+)
+
+func pageCreationDefinitions() []commandDefinition {
+	str := func(name, title string, required bool) UIParameter {
+		return UIParameter{Name: name, Title: title, Type: "string", Required: required}
+	}
+	def := func(id string, handler commandHandler, admission commandAdmission, undo commandUndo, contract commandContract, title, action string, args ...UIParameter) commandDefinition {
+		args = append(args, str("repository", "仓库身份", false), str("page", "页面 ID", false))
+		return commandDefinition{handler: handler, contract: contract, admission: admission, undo: undo, UICommandSpec: UICommandSpec{ID: id, Title: title, Parameters: args}, repository: true, page: true, async: true, action: action}
+	}
+	return []commandDefinition{
+		def("comment.locate", handleReadLifecycle, admitExplicitOwner, undoNone, contract(availableBase, stateWorkspace, resultRepository), "跳转评论原位置", "new-search-tab", str("target", "统一列表条目 ID", true)),
+		def("todo.open", handleReadLifecycle, admitExplicitOwner, undoNone, contract(availableBase, stateWorkspace, resultRepository), "仓库 Todo 与讨论", "new-search-tab", str("target", "事项ID", false), str("mode", "new 或留空复用", false)),
+		def("history.related.open", handleReadLifecycle, admitExplicitOwner, undoNone, contract(availableBase, stateWorkspace, resultRepository), "在新标签页查看相关分支 / tag", "new-search-tab", str("target", "完整提交 ID", true)),
+		def("stash.open", handleReadLifecycle, admitExplicitOwner, undoNone, contract(availableBase, stateWorkspace, resultRepository), "查看 Stash", "open-stash", str("target", "Stash 引用或提交", true)),
+		def("submodule.open", handleReadLifecycle, admitExplicitOwner, undoNone, contract(availableBase, stateWorkspace, resultRepository), "查看子模块详情", "open-submodule", str("path", "子模块路径", true), str("revision", "提交版本", false)),
+		def("comparison.pin", handleReadLifecycle, admitExplicitOwner, undoNone, contract(availablePageCreation, stateWorkspace, resultRepository), "固定比较", "compare-commits"),
+		def("artifact.open", handleReadLifecycle, admitExplicitOwner, undoNone, contract(availablePageCreation, stateWorkspace, resultRepository), "生成 Diff 或 Patch", "open-file", UIParameter{Name: "kind", Title: "产物类型", Type: "string", Required: true, Enum: []string{"diff", "patch"}}, str("target", "已加载的提交 ID", false)),
+		def("results.open", handleReadLifecycle, admitExplicitOwner, undoNone, contract(availablePageCreation, stateWorkspace, resultRepository), "所选结果在新标签页打开", "new-search-tab"),
+		def("identity.search", handleReadLifecycle, admitExplicitOwner, undoFilter, contract(availableBase, stateWorkspace, resultRepository), "搜索提交身份", "search", UIParameter{Name: "kind", Title: "身份类型", Type: "string", Required: true, Enum: []string{"author", "committer"}}, str("query", "身份搜索内容", true), str("name", "显示姓名", false), UIParameter{Name: "mode", Title: "搜索位置", Type: "string", Enum: []string{"current", "new"}}),
+		def("search.replay", handleReadLifecycle, admitExplicitOwner, undoNone, contract(availableBase, stateWorkspace, resultRepository), "执行已保存搜索", "replay-search", str("target", "搜索记录 ID", true)),
+	}
+}
+
+func pageCreationCommand(id string) bool {
+	switch id {
+	case "ui.show", "todo.item.open", "comment.locate", "todo.open", "history.related.open", "file.history", "file.blame", "workspace.open", "code.search", "search.open", "stash.open", "submodule.open", "comparison.pin", "artifact.open", "results.open", "identity.search", "search.replay":
+		return true
+	}
+	return false
+}
+
+// Admission is pure. Capture stable OIDs and record data before a worker starts;
+// mutable sidebar labels, editable inputs and prefs are not deferred targets.
+func (a *App) preparePageCreation(id string, args uiCommandArgs, s *session, p *page) (uiCommandArgs, *searchRecord, error) {
+	var record *searchRecord
+	if (id == "results.open" || id == "search.open") && p.historyJob.busy {
+		return args, nil, fmt.Errorf("请等待读取完成")
+	}
+	if id != "todo.open" && id != "workspace.open" && id != "stash.open" && id != "submodule.open" && id != "search.replay" && (p.restore != nil || p.restoreIdentity != nil) {
+		return args, nil, fmt.Errorf("请等待读取完成")
+	}
+	switch id {
+	case "todo.open":
+		if args.Target != "" {
+			if a.collaboration.store == nil {
+				return args, nil, fmt.Errorf("协作存储不可用")
+			}
+			todo, ok := a.collaboration.store.Context([]string{args.Target}, nil).Todos[args.Target]
+			if !ok || todo.Space != a.collaborationSpace(s) {
+				return args, nil, fmt.Errorf("事项不属于该仓库")
+			}
+		}
+	case "history.related.open":
+		if !fixedFileRevision(args.Target) {
+			return args, nil, fmt.Errorf("请选择真实提交的完整 ID")
+		}
+	case "file.history", "file.blame":
+		args.Revision, args.Path = commandFileSource(p, args)
+		if !fixedFileRevision(args.Revision) || args.Path == "" {
+			return args, nil, fmt.Errorf("请选择已提交的文件版本")
+		}
+		if err := validateReadingPath(args.Path); err != nil {
+			return args, nil, err
+		}
+		if id == "file.blame" && args.Path == p.currentPath && (p.file.Mode == "160000" || p.module != nil) {
+			return args, nil, fmt.Errorf("子模块不支持文件 Blame")
+		}
+	case "workspace.open":
+		if err := p.repo.Require(gitread.CapWorkingTree); err != nil {
+			return args, nil, err
+		}
+	case "code.search":
+		if args.Query == nil || *args.Query == "" {
+			return args, nil, fmt.Errorf("请输入要查找的代码文本")
+		}
+		if args.Regexp == nil {
+			args.Regexp = uiBool(p.searchRegexp)
+		}
+	case "search.open":
+		if p.kind == "search" {
+			if _, err := searchRowForTarget(p, args); err != nil {
+				return args, nil, err
+			}
+		} else if !hasHistory(p) || p.row < 0 || p.row >= len(p.graph.Rows) {
+			return args, nil, fmt.Errorf("请先选择历史结果")
+		}
+	case "stash.open":
+		for _, ref := range s.stashes {
+			if ref.Name == args.Target {
+				args.Target = ref.OID
+				break
+			}
+		}
+		if !fixedFileRevision(args.Target) {
+			return args, nil, fmt.Errorf("请选择已提交的文件版本")
+		}
+	case "submodule.open":
+		if err := validateReadingPath(args.Path); err != nil {
+			return args, nil, err
+		}
+		if args.Revision == "" {
+			args.Revision = codeSearchRevision(s, p)
+		}
+		if !fixedFileRevision(args.Revision) {
+			return args, nil, fmt.Errorf("请选择已提交的文件版本")
+		}
+	case "comparison.pin":
+		if p.selected.Len() != 2 || p.comparison.New == "" || p.comparison.Old == "" {
+			return args, nil, fmt.Errorf("请选择恰好两个提交进行比较")
+		}
+	case "artifact.open":
+		if _, err := prepareArtifactSource(p, args.Target); err != nil {
+			return args, nil, err
+		}
+	case "results.open":
+		if p.kind == "search" {
+			if !hasSelectedMatch(p) {
+				return args, nil, fmt.Errorf("请先选择搜索结果")
+			}
+		} else if !hasHistory(p) || !hasSelectedHistory(p) {
+			return args, nil, fmt.Errorf("请先选择搜索结果")
+		}
+	case "identity.search":
+		if args.Query == nil || strings.TrimSpace(*args.Query) == "" {
+			return args, nil, fmt.Errorf("请输入搜索内容")
+		}
+		if args.Mode == "" {
+			args.Mode = "new"
+		}
+		if args.Mode == "current" && !hasHistory(p) {
+			return args, nil, fmt.Errorf("当前页面不支持历史筛选")
+		}
+	case "search.replay":
+		for _, v := range a.prefs.Searches[recordKey(p.repo)] {
+			if v.ID == args.Target {
+				v.Query = cloneSearchQuery(v.Query)
+				record = &v
+				break
+			}
+		}
+		if record == nil {
+			return args, nil, fmt.Errorf("页面目标已变化，请重新选择")
+		}
+	}
+	return args, record, nil
+}
+
+func (a *App) applyPageCreation(v *readLifecycleIntent) error {
+	s, p, args := v.owner, v.origin, v.args
+	switch v.route {
+	case "ui.show", "todo.item.open":
+		return a.applyCLIShow(v)
+	case "comment.locate":
+		return a.openCollaborationLocation(v)
+	case "todo.open":
+		if args.Target != "" {
+			if a.collaboration.store == nil {
+				return fmt.Errorf("协作存储不可用")
+			}
+			t, ok := a.collaboration.store.Context([]string{args.Target}, nil).Todos[args.Target]
+			if !ok || t.Space != a.collaborationSpace(s) {
+				return fmt.Errorf("事项不属于该仓库")
+			}
+		}
+		return a.openTodoPage(s, p, args.Target, args.Mode == "new")
+	case "history.related.open":
+		a.openRelatedReferences(s, p, args.Target)
+	case "file.history", "file.blame":
+		kind := "file"
+		if v.route == "file.blame" {
+			kind = "blame"
+		}
+		a.filePage(s, p, args.Revision, args.Path, kind)
+	case "workspace.open":
+		a.working(s, p)
+	case "code.search":
+		a.codeSearch(s, &page{pageQueryState: pageQueryState{queryText: *args.Query, searchRegexp: *args.Regexp}, repo: p.repo, kind: p.kind, comparison: p.comparison, sourceRev: p.sourceRev})
+	case "search.open":
+		if p.kind == "search" {
+			row, _ := searchRowForTarget(p, args)
+			return a.openMatchedFile(v, p.matches[row])
+		}
+		return fmt.Errorf("缺少历史结果消息准备合同")
+	case "stash.open":
+		a.stashPage(s, p, args.Target)
+	case "submodule.open":
+		a.openSubmodulePage(s, p, args.Revision, args.Path)
+	case "comparison.pin":
+		q := newPage(p.repo, "比较", "compare")
+		q.comparison, q.commit = p.comparison, p.commit
+		if a.addPage(s, q) {
+			a.readCommandDetail(a.commands.active, q)
+		}
+	case "artifact.open":
+		if v.artifact == nil {
+			return fmt.Errorf("缺少产物准备合同")
+		}
+		a.artifactPage(s, *v.artifact, args.Kind)
+	case "results.open":
+		if p.kind == "search" {
+			a.selectedSearchTab(s, p)
+		} else {
+			a.selectedHistoryTab(s, p)
+		}
+	case "identity.search":
+		a.applyIdentitySearch(s, p, args)
+	case "search.replay":
+		a.replaySearch(s, p, *v.record)
+	}
+	return nil
+}
+
+func (a *App) pageCommandArguments(s *session, p *page) uiCommandArgs {
+	return uiCommandArgs{Repository: a.repositoryCommandKey(s), Page: p.id}
+}
+
+func (a *App) invokePageCommand(id, source string, s *session, p *page, args uiCommandArgs) {
+	args.Repository, args.Page = a.repositoryCommandKey(s), p.id
+	a.invokeCommand(id, source, args)
+}
+
+type UISearchRecordState struct {
+	ID       string `json:"id"`
+	Worktree string `json:"worktree"`
+	Revision string `json:"revision,omitempty"`
+	Mode     string `json:"mode"`
+	Kind     string `json:"kind"`
+	Text     string `json:"text"`
+	Starred  bool   `json:"starred"`
+}
+
+func (a *App) searchRecordStates(s *session) ([]UISearchRecordState, int) {
+	items := a.prefs.Searches[recordKey(s.repo)]
+	out := make([]UISearchRecordState, 0, min(128, len(items)))
+	for _, v := range items[:min(128, len(items))] {
+		out = append(out, UISearchRecordState{ID: v.ID, Worktree: v.Worktree, Revision: v.Revision, Mode: v.Mode, Kind: v.Query.Kind, Text: boundedRecentLabel(v.Query.Text), Starred: v.Starred})
+	}
+	return out, len(items)
+}
+
+func (a *App) historySearchCreatesPage(args uiCommandArgs) bool {
+	if args.Kind != "" {
+		return commandSearchKind(args.Kind) == "版本代码"
+	}
+	return a.current() != nil && a.current().current() != nil && a.current().current().queryKind == "版本代码"
+}
+
+func (a *App) resolveSidebarPageCreation(args uiCommandArgs) (*readLifecycleIntent, error) {
+	if args.Direction != "activate" {
+		return nil, nil
+	}
+	s := a.current()
+	if s == nil {
+		return nil, nil
+	}
+	key := args.Target
+	if key == "" {
+		key = s.current().sideCursorKey
+	}
+	rows, _ := a.sidebarRowsSnapshot(s)
+	for _, row := range rows {
+		if sidebarRowKey(row) != key || row.Header || row.Folder {
+			continue
+		}
+		id, target := "", uiCommandArgs{Repository: a.repositoryCommandKey(s)}
+		switch row.Kind {
+		case "working":
+			id = "workspace.open"
+		case "stash":
+			id = "stash.open"
+			target.Target = row.Target
+		case "submodule":
+			id = "submodule.open"
+			target.Path = row.Path
+			target.Revision = s.repo.Head
+		case "file", "blame":
+			id = "file.history"
+			if row.Kind == "blame" {
+				id = "file.blame"
+			}
+			target.Path = row.Path
+			target.Revision = row.Target
+		case "worktree":
+			id = "worktree.activate"
+			target.Path = row.Path
+		}
+		if id == "" {
+			return nil, nil
+		}
+		v, err := a.resolveReadLifecycle(id, target)
+		if err != nil {
+			return nil, err
+		}
+		v.id, v.sideKey, v.state.Operation = "sidebar.navigate", key, "sidebar.navigate"
+		return v, nil
+	}
+	return nil, nil
+}
+
+func (a *App) applyPageSidebarCursor(e *uiCommandExecution) error {
+	v := e.lifecycle
+	if !v.originGuard.matches(a.liveOpenPageGuard(v.owner, v.origin)) {
+		return fmt.Errorf("页面目标已变化，请重新选择")
+	}
+	rows, _ := a.sidebarRowsSnapshot(v.owner)
+	for i, row := range rows {
+		if sidebarRowKey(row) != v.sideKey {
+			continue
+		}
+		before := commandKernelTarget{Owner: v.guard.Owner, Reference: v.owner.current().sideCursorKey}
+		after := before
+		after.Reference = v.sideKey
+		return e.kernel.commit(v.guard, []commandKernelEffect{{Kind: "sidebar.cursor.applied", Before: before, After: after}}, func() UIStateToken {
+			v.owner.current().sidebarRows = rows
+			v.owner.current().sideCursor = i
+			v.owner.current().sideCursorKey = v.sideKey
+			return a.uiStateToken()
+		})
+	}
+	return fmt.Errorf("页面目标已变化，请重新选择")
+}
+
+// Reuse the addressed Todo tab when there are several in the same repository.
+func (s *session) todoDestination(origin *page) *page {
+	if origin.todo != nil {
+		return origin
+	}
+	for _, p := range s.pages.All() {
+		if p.todo != nil {
+			return p
+		}
+	}
+	return nil
+}
+
+func (a *App) openTodoPage(s *session, origin *page, target string, newTab bool) error {
+	_, err := a.openTodoPageDestination(s, origin, target, newTab, "")
+	return err
+}
+
+func (a *App) openTodoPageDestination(s *session, origin *page, target string, newTab bool, comment string) (*page, error) {
+	if !newTab {
+		if dest := s.todoDestination(origin); dest != nil {
+			plan, err := a.preparePageOpen(s, origin, pageOpenPlan{destination: dest, activate: true})
+			if err != nil {
+				return nil, err
+			}
+			before, after := a.lifecycleValue(s, origin, origin.repo, "reading"), a.lifecycleValue(s, dest, dest.repo, "activated")
+			a.publishReadLifecycle(a.commands.active, "page.activated", before, after, func() {
+				plan.install()
+				if target != "" {
+					dest.selectTodoEntry(target)
+					if comment != "" {
+						dest.selectTodoComment(target, comment)
+					}
+				}
+			})
+			return dest, nil
+		}
+	}
+	dest := newPage(origin.repo, "Todo", "todo")
+	dest.selectTodoEntry(target)
+	if comment != "" {
+		dest.selectTodoComment(target, comment)
+	}
+	restorePageSidebar(dest, capturePageSidebar(origin))
+	if !a.addPage(s, dest) {
+		return nil, fmt.Errorf("无法打开目标 Todo 页面")
+	}
+	return dest, nil
+}

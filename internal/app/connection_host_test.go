@@ -1,0 +1,232 @@
+package app
+
+import (
+	"fmt"
+	"github.com/egoist/mygo/ui"
+	"path/filepath"
+	"testing"
+	"xggit/internal/connectionui"
+	"xggit/internal/connectionview"
+	"xggit/internal/repocatalog"
+	"xggit/internal/workspacenav"
+)
+
+func TestConnectionReferenceMenuUsesOneSemanticRoot(t *testing.T) {
+	a, entry, source := draftCatalogFixture(t)
+	installCatalogPanelFixture(t, a)
+	catalog := a.catalog.store.Snapshot()
+	execution := catalog.Entries[entry].Sources[source].ExecutionID
+	catalogRun(t, a, "catalog.section", map[string]any{"mode": "executions"})
+	catalogRun(t, a, "catalog.profile.select", map[string]any{"kind": "execution", "target": execution})
+	tt := ui.NewTester(a.catalogView, 1100, 800)
+	menu := fmt.Sprintf(a.tr("引用来源：%d"), len(catalog.ExecutionRefs(execution)))
+	if err := tt.Click(menu); err != nil {
+		t.Fatal(err)
+	}
+	roots := len(a.commands.order)
+	label := catalogName(catalog.Entries[entry]) + " · " + catalogSourceDisplay(catalog, catalog.Entries[entry].Sources[source])
+	if err := tt.ChooseMenuItem(label); err != nil {
+		t.Fatal(err)
+	}
+	if a.catalog.panel.Section != "repositories" || a.catalog.panel.Selected != source || len(a.commands.order) != roots+1 {
+		t.Fatal("reference menu did not switch section and target in one root", a.error)
+	}
+	result, _ := a.UICommandResult(a.commands.order[len(a.commands.order)-1])
+	if result.Status != "completed" || result.CommandID != "catalog.select" || len(presentationFacts(result, "catalog.panel.changed")) != 1 {
+		t.Fatal("reference selection missing actual fact", result.Status, result.Error)
+	}
+}
+func TestConnectionSSHProbeUsesPublishedEditAndKeepsDraftUnapplied(t *testing.T) {
+	a, _, wait := appSSHFixture(t)
+	openTestPanel(t, a, "repo.ssh.dialog", uiCommandArgs{})
+	var frame connectionFrame
+	_ = ui.NewTester(func(c *ui.Context) { frame = a.connectionProjection(c, "ssh") }, 700, 600)
+	v := frame.model.Values()
+	report := connectionui.Report{Actions: []connectionui.Action{
+		{Kind: connectionview.EditField, Source: "button", Scene: v.Scene, PanelToken: v.PanelToken, DraftToken: v.DraftToken, Name: "host", Value: "host-a"},
+		{Kind: connectionview.ProbeSSH, Source: "button", Scene: v.Scene, PanelToken: v.PanelToken, DraftToken: v.DraftToken},
+	}}
+	if err := a.consumeConnectionReport(frame, report); err != nil {
+		t.Fatal(err)
+	}
+	result := wait(a.commands.order[len(a.commands.order)-1])
+	if result.Status != "completed" || a.ssh.Host != "host-a" || a.sshProbeFor.Host != "host-a" || a.sshProbeInfo == nil || a.sessions.Len() != 0 || len(a.prefs.SSHProfiles) != 0 {
+		t.Fatal("probe used old draft or saved/opened repository", result.Status, result.Error)
+	}
+}
+func TestConnectionSSHActualProbeButton(t *testing.T) {
+	a, _, wait := appSSHFixture(t)
+	openTestPanel(t, a, "repo.ssh.dialog", uiCommandArgs{})
+	auxiliaryRun(t, a, "repo.draft", uiCommandArgs{Target: "ssh", Fields: []commandFormField{{"host", "host-a"}}})
+	tt := ui.NewTester(a.sshOpenView, 700, 600)
+	roots := len(a.commands.order)
+	if err := tt.Click(a.tr("测试连接")); err != nil {
+		t.Fatal(err)
+	}
+	if len(a.commands.order) != roots+1 {
+		t.Fatal("probe button not semantic root", a.error)
+	}
+	result := wait(a.commands.order[len(a.commands.order)-1])
+	if result.Status != "completed" || a.sshProbeInfo == nil || result.CommandID != "repo.ssh.probe" {
+		t.Fatal("probe button failed", result.Status, result.Error)
+	}
+}
+func TestConnectionWelcomeInputSubmitOpensItsPublishedPath(t *testing.T) {
+	a, p, _, _ := catalogActivationFixture(t)
+	a.sessions = workspacenav.Tabs[*session]{}
+	queue := fileSelectionQueue(a)
+	tt := ui.NewTester(a.welcome, 1100, 800)
+	if err := tt.Click(a.tr("本地 Git 仓库路径")); err != nil {
+		t.Fatal(err)
+	}
+	tt.Key(ui.Cmd, ui.KeyA)
+	tt.Type(p.repo.Path)
+	roots := len(a.commands.order)
+	tt.Key(0, ui.KeyEnter)
+	if len(a.commands.order) != roots+1 {
+		t.Fatal("enter did not submit exactly once", a.pathInput, a.error)
+	}
+	result, _ := a.UICommandResult(a.commands.order[len(a.commands.order)-1])
+	result = waitReadLifecycle(t, a, queue, result)
+	if result.Status != "completed" || result.CommandID != "repo.open" || a.current() == nil || a.current().repo.Location() != p.repo.Location() {
+		t.Fatal("welcome did not open published draft", result.Status, result.Error)
+	}
+}
+
+func TestConnectionCatalogPendingSaveCannotAdoptEquivalentStore(t *testing.T) {
+	a, _, source := draftCatalogFixture(t)
+	installCatalogPanelFixture(t, a)
+	catalogRun(t, a, "catalog.select", map[string]any{"repository": source})
+	a.catalog.store.Close()
+	replacement, err := repocatalog.Open(filepath.Dir(prefPath()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { replacement.Close() })
+	replace := false
+	tt := ui.NewTester(func(c *ui.Context) {
+		if replace {
+			a.catalog.store = replacement
+			replace = false
+		}
+		a.catalogView(c)
+	}, 1100, 800)
+	bounds, ok := tt.Find(a.tr("保存"))
+	if !ok {
+		t.Fatal("save absent")
+	}
+	roots := len(a.commands.order)
+	tt.Press(bounds.X+bounds.W/2, bounds.Y+bounds.H/2)
+	replace = true
+	tt.Release(bounds.X+bounds.W/2, bounds.Y+bounds.H/2)
+	if len(a.commands.order) != roots {
+		t.Fatal("pending save adopted a new Store instance", a.error)
+	}
+}
+func TestConnectionWelcomePendingClickCannotOpenNewDefaultSource(t *testing.T) {
+	a, entry, source := draftCatalogFixture(t)
+	a.sessions = workspacenav.Tabs[*session]{}
+	catalog := a.catalog.store.Snapshot()
+	name := catalogName(catalog.Entries[entry])
+	replace := false
+	tt := ui.NewTester(func(c *ui.Context) {
+		if replace {
+			if err := a.catalogUpdate(func(c *repocatalog.Catalog) error {
+				e := c.Entries[entry]
+				s := e.Sources[source]
+				s.ID = "source-ui-replacement"
+				s.Local = &repocatalog.LocalLocation{Path: "/nonexistent/ui-replacement"}
+				s.CanonicalIdentity = ""
+				s.TargetObserved = false
+				e.Sources[s.ID] = s
+				e.DefaultSourceID = s.ID
+				c.Entries[entry] = e
+				return nil
+			}); err != nil {
+				t.Fatal(err)
+			}
+			replace = false
+		}
+		a.welcome(c)
+	}, 1100, 800)
+	bounds, ok := tt.Find(name)
+	if !ok {
+		t.Fatal("welcome row absent", name)
+	}
+	roots := len(a.commands.order)
+	tt.Press(bounds.X+bounds.W/2, bounds.Y+bounds.H/2)
+	replace = true
+	tt.Release(bounds.X+bounds.W/2, bounds.Y+bounds.H/2)
+	if len(a.commands.order) != roots || a.openJob.busy {
+		t.Fatal("old click opened replacement source", a.error)
+	}
+}
+
+func TestConnectionCatalogReadingRestoresWithoutReplayingDraftOrJobs(t *testing.T) {
+	a, _, source := draftCatalogFixture(t)
+	installCatalogPanelFixture(t, a)
+	catalogRun(t, a, "catalog.select", map[string]any{"repository": source})
+	catalogRun(t, a, "catalog.draft", map[string]any{"repository": source, "kind": "ssh-git", "host": "pending host", "port": "2e"})
+	a.catalog.panel.ScrollY = 100000
+	tt := ui.NewTester(a.catalogView, 620, 380)
+	tt.Frame()
+	_, reading, mounted := a.connectionUI.CatalogReading()
+	if !mounted || reading.Y <= 0 || reading.Y >= 100000 {
+		t.Fatal("native editor scroll not clamped", reading)
+	}
+	saved := a.catalogPanelSnapshot()
+	if saved.ScrollY != reading.Y {
+		t.Fatal("snapshot missed final native reading", saved.ScrollY, reading.Y)
+	}
+	saved.ScrollY = 17
+	roots := len(a.commands.order)
+	version := a.catalog.readingVersion
+	a.installCatalogPanelSnapshot(saved)
+	if a.catalog.readingVersion <= version || a.catalogReadingValue().Y != 17 {
+		t.Fatal("old component replaced installed reading")
+	}
+	tt.Frame()
+	_, draft := a.catalogDraftValue(source)
+	if draft.Host != "pending host" || draft.Port != "2e" || len(a.commands.order) != roots || a.catalog.job.busy || a.openJob.busy || a.sshProbe.busy {
+		t.Fatal("restoration submitted draft, executed probe or lost raw text", draft)
+	}
+}
+func TestConnectionExecutionEditorActualSavePersistsEditedDraft(t *testing.T) {
+	a, _, wait := sharedProfileFixture(t)
+	installCatalogPanelFixture(t, a)
+	catalogRun(t, a, "catalog.section", map[string]any{"mode": "executions"})
+	catalogRun(t, a, "catalog.profile.select", map[string]any{"kind": "execution", "target": "new"})
+	wrapper := appGitWrapper(t)
+	catalogRun(t, a, "catalog.profile.draft", map[string]any{"kind": "execution", "target": "new", "mode": "local-git", "git": wrapper})
+	tt := ui.NewTester(a.catalogView, 1100, 800)
+	label, ok := tt.Find(a.tr("显示名称"))
+	if !ok {
+		t.Fatal("name absent")
+	}
+	tt.ClickAt(label.X+175, label.Y+label.H/2)
+	tt.Key(ui.Cmd, ui.KeyA)
+	tt.Type("UI local execution")
+	if a.profileDraftValue("execution", "new").Name != "UI local execution" {
+		t.Fatal("text did not use draft command", a.error)
+	}
+	roots := len(a.commands.order)
+	if err := tt.Click(a.tr("保存")); err != nil {
+		t.Fatal(err)
+	}
+	if len(a.commands.order) != roots+1 {
+		t.Fatal("save has no single root", a.error)
+	}
+	result := wait(a.commands.order[len(a.commands.order)-1])
+	if result.Status != "completed" || result.CommandID != "execution.configure" || len(presentationFacts(result, "execution.configured")) != 1 {
+		t.Fatal("profile not actually configured", result.Status, result.Error)
+	}
+	found := false
+	for _, profile := range a.catalog.store.Snapshot().Executions {
+		if profile.Name == "UI local execution" && profile.Git == wrapper {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatal("saved profile not in catalog")
+	}
+}

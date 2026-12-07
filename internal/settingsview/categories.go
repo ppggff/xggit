@@ -1,0 +1,28 @@
+package settingsview
+
+// Categories organize one shared draft; they never own preference values.
+func Categories() []Choice {
+	return []Choice{{Value: "general", Label: "通用与外观"}, {Value: "reading", Label: "阅读与 Diff"}, {Value: "repository", Label: "仓库与加载"}, {Value: "connection", Label: "连接与自动化"}, {Value: "diagnostics", Label: "诊断"}}
+}
+func NormalizeCategory(value string) string {
+	for _, category := range Categories() {
+		if value == category.Value {
+			return value
+		}
+	}
+	return "general"
+}
+func FieldCategory(name string) string {
+	switch name {
+	case "font", "fontSize", "tabWidth", "hashLength", "graphLaneSpacing", "diffContext", "diffMarkerPosition", "columns", "wrap", "diffWrap", "sourceWrap", "blameWrap", "searchContextWrap", "markdownCodeWrap", "commandOutputWrap", "showWhitespace", "hoverModifier":
+		return "reading"
+	case "historyBatch", "autoHistoryLimit", "gitExecutable":
+		return "repository"
+	case "automationEnabled", "automationContentRead":
+		return "connection"
+	case "recordOperations", "logLevel", "logSave", "logCaptureGit", "logFileMiB", "logFiles", "logDays", "logOutputKiB":
+		return "diagnostics"
+	default:
+		return "general"
+	}
+}

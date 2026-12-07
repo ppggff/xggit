@@ -1,0 +1,140 @@
+package collaborationui
+
+import (
+	"fmt"
+	"strings"
+	"time"
+
+	"github.com/egoist/mygo/ui"
+	"xggit/internal/collaboration"
+)
+
+func todoColumns() []ui.TableColumn {
+	return []ui.TableColumn{
+		{ID: "done", Width: 50, Align: ui.Center, Fixed: true},
+		{ID: "title", MinWidth: 134, Fixed: true},
+		{ID: "tag", Width: 94, Fixed: true},
+		{ID: "created", Width: 120, Fixed: true},
+		{ID: "updated", Width: 120, Fixed: true},
+		{ID: "creator", Width: 84, Fixed: true},
+		{ID: "reply", Width: 92, Fixed: true},
+	}
+}
+
+func todoMetadataCell(c *ui.Context, e collaboration.Entry, column int, highlighted ...ui.Span) {
+	var field, label, tooltip string
+	switch column {
+	case 2:
+		label = e.Tag
+	case 3:
+		field = "创建时间"
+		label, tooltip = todoDate(e.Created)
+	case 4:
+		field = "最近更新"
+		label, tooltip = todoDate(e.LastActivity)
+	case 5:
+		field, label = "创建者", e.CreatedBy
+	case 6:
+		field, label = "最后回复者", e.LastReplyBy
+	}
+	if label == "" {
+		label = "—"
+	}
+	if tooltip == "" {
+		tooltip = label
+	}
+	if field != "" {
+		tooltip = field + " · " + tooltip
+	}
+	if len(highlighted) == 0 {
+		highlighted = []ui.Span{{Text: label}}
+	}
+	ui.RichText(c, highlighted...).FontSize(11).TextColor(c.Theme().TextMuted).
+		SingleLine().Ellipsis("…").MinWidth(0).Tooltip(tooltip).PassThrough()
+}
+
+func todoDate(unixMillis int64) (string, string) {
+	if unixMillis == 0 {
+		return "", ""
+	}
+	stamp := time.UnixMilli(unixMillis)
+	return stamp.Format("2006-01-02 15:04"), stamp.Format("2006-01-02 15:04:05 -07:00")
+}
+
+func entryNumber(c *ui.Context, e collaboration.Entry, highlighted ...ui.Span) (Action, bool) {
+	if e.Kind == "comment" {
+		return numberButton(c, e.PublicNumber, "话题", "thread-number", strings.TrimPrefix(e.ID, "thread:"), false, highlighted...)
+	}
+	return numberButton(c, e.PublicNumber, "Todo", "todo-number", e.ID, false, highlighted...)
+}
+
+func numberButton(c *ui.Context, number uint64, label, kind, id string, showKind bool, highlighted ...ui.Span) (Action, bool) {
+	if number == 0 {
+		return Action{}, false
+	}
+	value := fmt.Sprintf("#%d", number)
+	title := "复制" + label + "编号 " + value
+	if showKind {
+		value = label + " " + value
+	}
+	if len(highlighted) == 0 {
+		highlighted = []ui.Span{{Text: value}}
+	}
+	button := ui.ButtonBase(c.Key(kind+"/"+id)).Role(ui.RoleButton).Label(title).Tooltip(title).
+		Shrink(0).Height(18).Padding(0, 3).AlignItems(ui.Center).Children(func() {
+		ui.RichText(c, highlighted...).SingleLine().FontSize(11).TextColor(c.Theme().Focus).PassThrough()
+	})
+	return Action{ID: "clipboard.copy", Input: Input{Kind: kind, Target: id}}, button.Clicked()
+}
+
+func todoSourceLink(c *ui.Context, a collaboration.Anchor) bool {
+	source, lines, tooltip := todoSource(a)
+	if source == "" {
+		return false
+	}
+	return ui.ButtonBase(c.Key("anchor-link")).Height(18).MinWidth(0).Shrink(1).Clip().
+		Role(ui.RoleButton).Label("跳转原位置").Tooltip(tooltip).Padding(0, 4).Gap(6).Justify(ui.Start).AlignItems(ui.Center).Children(func() {
+		ui.Text(c, "↗ "+source).FontSize(11).TextColor(c.Theme().Focus).SingleLine().Ellipsis("…").MinWidth(0).Shrink(1)
+		if a.Path != "" {
+			ui.Text(c, a.Path).FontSize(11).SingleLine().Ellipsis("…").MinWidth(0).Shrink(1).PassThrough()
+		}
+		if lines != "" {
+			ui.Text(c, lines).FontSize(11).TextColor(c.Theme().TextMuted).SingleLine().Shrink(0)
+		}
+	}).Clicked()
+}
+
+func todoSource(a collaboration.Anchor) (source, lines, tooltip string) {
+	oid := a.OID
+	if oid == "" {
+		oid = a.New
+	}
+	switch {
+	case a.Kind == "working" || a.Kind == "line" && (a.Worktree != "" || a.Snapshot != ""):
+		source, tooltip = "工作区", a.Worktree
+	case a.Kind == "comparison":
+		source = "比较 " + a.Old[:min(9, len(a.Old))] + " → " + a.New[:min(9, len(a.New))]
+		tooltip = a.Old + " → " + a.New
+	case (a.Kind == "commit" || a.Kind == "line") && oid != "":
+		source, tooltip = "提交 "+oid[:min(9, len(oid))], oid
+	default:
+		return "", "", ""
+	}
+	if a.Line > 0 {
+		side := "新"
+		if a.Side == "old" {
+			side = "旧"
+		}
+		lines = fmt.Sprintf("%s L%d", side, a.Line)
+		if a.EndLine > a.Line {
+			lines += fmt.Sprintf("–L%d", a.EndLine)
+		}
+	}
+	parts := []string{source}
+	for _, part := range []string{tooltip, a.Path, lines} {
+		if part != "" {
+			parts = append(parts, part)
+		}
+	}
+	return source, lines, strings.Join(parts, "\n")
+}

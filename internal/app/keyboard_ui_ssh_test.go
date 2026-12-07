@@ -1,0 +1,96 @@
+package app
+
+import (
+	"github.com/egoist/mygo/ui"
+	"maps"
+	"testing"
+
+	"xggit/internal/workspacenav"
+)
+
+// Real owned OpenSSH/native Git and actual global/native SDK input controls.
+// macOS IME/window acceptance remains a separate final candidate requirement.
+func TestKeyboardUIRealSSHRefreshFocusDraftAndIndependentRestore(t *testing.T) {
+	f, dir := ownedCatalogReadSSHFixture(t, "keyboard-ui")
+	a, _, _ := operationFixture(t)
+	a.sessions = workspacenav.Tabs[*session]{}
+	ensureUndoStorage(t, a)
+	a.loadCatalog()
+	if a.catalog.err != "" {
+		t.Fatal(a.catalog.err)
+	}
+	if a.catalog.store != nil {
+		t.Cleanup(a.catalog.store.Close)
+	}
+	q := fileSelectionQueue(a)
+	t.Cleanup(func() {
+		a.cancelUICommands()
+		for _, s := range a.sessions.All() {
+			s.stop()
+		}
+		if a.bindingFactory != nil {
+			a.bindingFactory.Close()
+		}
+	})
+	opened := waitReadLifecycle(t, a, q, a.ExecuteUICommand(a.pageExportRequest("repo.ssh.open", uiCommandArgs{Host: f.Host, Path: f.Repo, Git: dir + "/git", Adapter: "ssh-native"})))
+	if opened.Status != "completed" {
+		t.Fatal(opened.Status, opened.Error)
+	}
+	s, p := a.current(), a.current().current()
+	a.refreshTheme()
+	tt := ui.NewTester(a.view, 1100, 800)
+	tt.Key(ui.Cmd, ui.KeyR)
+	refresh := mustUICommandResult(t, a, a.commands.order[len(a.commands.order)-1])
+	if refresh.CommandID != "page.refresh" {
+		t.Fatal("global shortcut did not preserve semantic refresh", refresh.CommandID, a.error)
+	}
+	refresh = waitReadLifecycle(t, a, q, refresh)
+	tt.Frame()
+	if refresh.Status != "completed" || !p.primaryReady {
+		t.Fatal("actual remote refresh", refresh.Status, refresh.Error)
+	}
+	bound := false
+	for _, task := range refresh.Tasks {
+		bound = bound || task.Binding != nil && task.Binding.Backend == "ssh-native" && task.ExecutionID == refresh.RequestID
+	}
+	if !bound {
+		t.Fatal("shortcut refresh lost original SSH Binding")
+	}
+	tt.Key(ui.Cmd, ui.Key2)
+	settleKeyboard(tt)
+	tt.Key(ui.Cmd, ui.KeyF)
+	settleKeyboard(tt)
+	if !tt.Focused("历史搜索") {
+		t.Fatal("native remote query focus", a.UIState().Focus, a.error)
+	}
+	tt.Key(ui.Cmd, ui.KeyA)
+	tt.Type("unsubmitted remote draft")
+	settleKeyboard(tt)
+	if p.queryText != "unsubmitted remote draft" || p.query.Text == p.queryText || p.historyJob.busy {
+		t.Fatal("focus/native edit submitted remote query", p.queryText, p.query.Text, a.error)
+	}
+	if err := a.checkpoint(true); err != nil {
+		t.Fatal(err)
+	}
+	saved := capturePage(p)
+	focus := a.resume.focus
+	positions := maps.Clone(a.resume.inputs)
+	serial := a.keyboard.serial
+	roots := len(a.commands.order)
+	rebuilt := newPage(p.repo, p.title, p.kind)
+	applyPageInputs(rebuilt, saved)
+	rebuilt.restore = &saved
+	s.pages.Replace(s.pages.Index(), rebuilt)
+	a.resume.restoreFocus = focus
+	a.resume.restoreInputs = positions
+	tt.Frame()
+	for rebuilt.historyJob.busy || rebuilt.detailJob.busy || rebuilt.fileJob.busy {
+		fileSelectionApply(t, q)
+		tt.Frame()
+	}
+	settleKeyboard(tt)
+	if rebuilt.queryText != "unsubmitted remote draft" || rebuilt.query.Text == rebuilt.queryText || len(a.commands.order) != roots || a.keyboard.serial != serial || !tt.Focused("历史搜索") {
+		t.Fatal("independent remote restore replayed/fresh-focused or lost draft", rebuilt.queryText, rebuilt.query.Text, a.UIState().Focus, a.error)
+	}
+	t.Log("actual global/native SDK + real owned SSH: original refresh Binding, semantic focus, unsubmitted input, independent snapshot input/focus install without roots or fresh focus serial; remote Git unchanged")
+}

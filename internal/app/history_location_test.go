@@ -1,0 +1,329 @@
+package app
+
+import (
+	"encoding/json"
+	"os/exec"
+	"reflect"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+
+	"xggit/internal/gitread"
+	"xggit/internal/graph"
+	"xggit/internal/workspacenav"
+)
+
+func locationFixture(t *testing.T) (*App, *page, chan func()) {
+	t.Helper()
+	a, p, q := historyReadFixture(t)
+	s := a.current()
+	s.refs = []gitread.Ref{{Name: "refs/heads/location", OID: p.commits[1].OID, Kind: "branch"}, {Name: "refs/remotes/origin/location", OID: p.commits[1].OID, Kind: "remote"}, {Name: "refs/tags/location-tag", OID: p.commits[1].OID, Kind: "tag", TargetType: "commit"}, {Name: "refs/tags/blob-tag", OID: strings.Repeat("f", 40), Kind: "tag", TargetType: "blob"}}
+	p.query.Tips = s.tips(s.current())
+	p.historyIndex = nil
+	return a, p, q
+}
+func runLocation(a *App, p *page, target string) UICommandResult {
+	return a.ExecuteUICommand(a.pageCommandRequest("history.locate", string(commandArguments(uiCommandArgs{Repository: p.repo.Identity(), Page: p.id, Worktree: p.repo.Path, Target: target}))))
+}
+
+func TestHistoryLocationLoadedReferencesPreserveWindowAndVisitKind(t *testing.T) {
+	for _, kind := range []string{"branch", "remote", "tag"} {
+		for _, logging := range []bool{true, false} {
+			t.Run(kind+map[bool]string{true: "/logged", false: "/unlogged"}[logging], func(t *testing.T) {
+				a, p, q := locationFixture(t)
+				a.prefs.OperationsDisabled = !logging
+				a.actions.SetEnabled(logging)
+				var ref gitread.Ref
+				for _, r := range a.current().refs {
+					if r.Kind == kind && r.IsCommit() {
+						ref = r
+						break
+					}
+				}
+				p.more = true
+				p.historyStart = 17
+				p.query.Skip = 17
+				p.queryText = "unsent C"
+				r := runLocation(a, p, ref.Name)
+				if r.Status != "accepted" || r.Target.Reference != ref.Name || r.Target.ObjectIDs[0] != ref.OID || len(r.Receipts) != 2 || r.Receipts[0].Effects[0].Kind != "history.location.applied" {
+					t.Fatal(r)
+				}
+				state := a.UIState().Repositories[0].LocationRequest
+				if state == nil || state.Commit != ref.OID || state.Reference != ref.Name || state.Phase != "reading" {
+					t.Fatal(state)
+				}
+				done := finishHistorySelection(t, a, q, r)
+				if done.Status != "completed" || len(done.Receipts) != 3 || !p.more || p.historyStart != 17 || p.query.Skip != 17 || p.queryText != "unsent C" {
+					t.Fatal(done)
+				}
+				if recent := a.prefs.NavigatorRecent[0]; recent.Kind != kind || recent.Target != ref.Name {
+					t.Fatal(recent)
+				}
+				if a.UIState().Repositories[0].LocationRequest != nil {
+					t.Fatal("stale request summary")
+				}
+				if !logging && done.ActionID != "" {
+					t.Fatal("logging affected execution")
+				}
+			})
+		}
+	}
+}
+
+func TestHistoryLocationFreezesAcceptedRefAndBindingInBackground(t *testing.T) {
+	a, p, q := locationFixture(t)
+	s := a.current()
+	parent, head := p.commits[1].OID, p.commits[0].OID
+	git := func(oid string) {
+		t.Helper()
+		if out, err := exec.Command("git", "-C", p.repo.Path, "update-ref", "refs/heads/location", oid).CombinedOutput(); err != nil {
+			t.Fatal(err, string(out))
+		}
+	}
+	git(parent)
+	p.commits = nil
+	p.graph = graph.Layout{}
+	r := runLocation(a, p, "refs/heads/location")
+	if r.Status != "accepted" || len(r.Receipts) != 0 {
+		t.Fatal(r)
+	}
+	binding := a.commands.executions[r.RequestID].kernel.binding.Info()
+	git(head) // The live ref moves after acceptance; this execution keeps parent.
+	other := newPage(p.repo, "other", "compare")
+	s.pages.Append(other)
+	a.invokeCommand("page.activate", "test", uiCommandArgs{Page: s.pages.At(1).id})
+	a.prefs.GitExecutable = "/missing/new-git"
+	got := finishHistorySelection(t, a, q, r)
+	if got.Status != "completed" || p.commit.OID != parent || s.current() != other {
+		t.Fatal(got, p.commit.OID)
+	}
+	for _, task := range got.Tasks {
+		if task.Binding == nil || task.Binding.ConfigurationID != binding.ConfigurationID {
+			t.Fatal(task)
+		}
+	}
+}
+
+func TestHistoryLocationPureAdmissionAndExplicitBackgroundOwner(t *testing.T) {
+	a, p, q := locationFixture(t)
+	count := len(a.commands.executions)
+	token := a.UIState().Token
+	for _, args := range []uiCommandArgs{
+		{Target: "refs/heads/location", Revision: p.commits[0].OID},
+		{Target: "refs/heads/location", Worktree: p.repo.Path + "/changed"},
+		{Target: "refs/tags/blob-tag"}, {Target: "HEAD", Page: "closed"}, {Target: "\x00"},
+	} {
+		r := a.ExecuteUICommand(a.pageCommandRequest("history.locate", string(commandArguments(args))))
+		if r.Status != "rejected" || len(a.commands.executions) != count || a.UIState().Token != token {
+			t.Fatal(r)
+		}
+	}
+	unavailable := &session{repo: p.repo, pages: workspacenav.Of(newPage(p.repo, "unavailable", "history")), unavailable: &savedSession{}}
+	a.sessions.Append(unavailable)
+	a.sessions.SelectAt(1)
+	r := runLocation(a, p, "refs/heads/location")
+	got := finishHistorySelection(t, a, q, r)
+	if got.Status != "completed" || a.current() != unavailable || p.commit.OID != a.sessions.At(0).refs[0].OID {
+		t.Fatal(got)
+	}
+}
+
+func TestHistoryLocationSidebarAndPaletteAreSingleExecutions(t *testing.T) {
+	for _, entry := range []string{"sidebar", "palette"} {
+		t.Run(entry, func(t *testing.T) {
+			a, p, q := locationFixture(t)
+			s := a.current()
+			var row sideRow
+			for _, r := range a.sideRows(s) {
+				if r.Target == "refs/heads/location" && r.Kind == "branch" {
+					row = r
+					break
+				}
+			}
+			if row.Target == "" {
+				t.Fatal("missing sidebar fixture")
+			}
+			count := len(a.actions.Snapshot())
+			var result UICommandResult
+			if entry == "sidebar" {
+				result = a.ExecuteUICommand(a.pageCommandRequest("sidebar.navigate", string(commandArguments(uiCommandArgs{Direction: "activate", Target: sidebarRowKey(row)}))))
+				if s.current().sideCursorKey != sidebarRowKey(row) || result.Receipts[0].Effects[0].Kind != "sidebar.cursor.applied" {
+					t.Fatal(result)
+				}
+			} else {
+				a.palette = true
+				a.executeNavigator(navCandidate{Kind: "branch", Target: row.Target, Title: "location", Owner: s, Common: p.repo.Identity(), Worktree: p.repo.Path})
+				if a.palette {
+					t.Fatal("palette did not close")
+				}
+				record := a.actions.Snapshot()[count]
+				result, _ = a.UICommandResult(record.Command.RequestID)
+				var args uiCommandArgs
+				json.Unmarshal(record.Command.Arguments, &args)
+				if record.Command.ID != "history.locate" || args.Repository == "" || args.Page != p.id || args.Revision != s.refs[0].OID {
+					t.Fatal("pointer-only candidate", record.Command)
+				}
+			}
+			got := finishHistorySelection(t, a, q, result)
+			if got.Status != "completed" || len(a.actions.Snapshot()) != count+1 {
+				t.Fatal("duplicate/missing command", got)
+			}
+		})
+	}
+}
+
+func TestHistoryLocationRefSearchKeepsAppliedQueryAndDraftContract(t *testing.T) {
+	a, p, q := locationFixture(t)
+	p.queryText = "old draft C"
+	applied := p.query
+	r := a.ExecuteUICommand(a.pageCommandRequest("history.search", `{"kind":"ref","query":"refs/heads/location"}`))
+	if r.Status != "accepted" || r.Receipts[0].Effects[0].Kind != "history.location.requested" || r.Receipts[0].Effects[0].Before.Reference != "old draft C" {
+		t.Fatal(r)
+	}
+	got := finishHistorySelection(t, a, q, r)
+	if got.Status != "completed" || p.queryKind != "提交 ID / 引用" || p.queryText != "refs/heads/location" || !reflect.DeepEqual(p.query, applied) {
+		t.Fatal(got)
+	}
+	saved := capturePage(p)
+	restored := newPage(p.repo, "restored", "history")
+	applyPageInputs(restored, saved)
+	if restored.queryText != p.queryText || restored.queryKind != p.queryKind {
+		t.Fatal("input not restorable")
+	}
+}
+
+func TestPageOpenLocationAfterNavigationRoundTrip(t *testing.T) {
+	for _, route := range []string{"page.activate", "repo.activate"} {
+		t.Run(route, func(t *testing.T) {
+			a, origin, queue := locationFixture(t)
+			s := a.current()
+			wait := func(r UICommandResult) UICommandResult { return finishHistorySelection(t, a, queue, r) }
+			var away, back uiCommandArgs
+			if route == "page.activate" {
+				readRun(t, a, wait, "todo.open", uiCommandArgs{})
+				away, back = uiCommandArgs{Page: s.current().id}, uiCommandArgs{Page: origin.id}
+			} else {
+				other := openOtherNavigationRepo(t, a, wait)
+				away, back = uiCommandArgs{Repository: other.repo.Identity()}, uiCommandArgs{Repository: origin.repo.Identity()}
+			}
+			readRun(t, a, wait, route, back)
+			count := s.pages.Len()
+			target := origin.commits[1].OID
+			origin.query.Text, origin.query.Kind = "Second", "提交信息"
+			origin.commits = slices.Clone(origin.commits[:1])
+			origin.graph = graph.Build(origin.commits, nil)
+			request := runLocation(a, origin, target)
+			if request.Status != "accepted" || len(request.Receipts) != 0 {
+				t.Fatal(request)
+			}
+			readRun(t, a, wait, route, away)
+			readRun(t, a, wait, route, back)
+			done := wait(request)
+			if done.Status != "completed" || a.current() != s || s.current() != origin || s.pages.Len() != count+1 {
+				t.Fatalf("late location %s, foreground %s, pages %d", done.Status, s.current().kind, s.pages.Len())
+			}
+			dest := s.pages.At(count)
+			facts := presentationFacts(done, "history.location.applied")
+			if dest.kind != "revision" || dest.commit.OID != target || len(facts) != 1 || facts[0].After.DestinationPageID != dest.id {
+				t.Fatal("background location lost its result or receipt", done)
+			}
+		})
+	}
+}
+
+func TestHistoryLocationOutsideFilterSupersessionAndRestore(t *testing.T) {
+	a, p, q := locationFixture(t)
+	s := a.current()
+	head, parent := p.commits[0].OID, p.commits[1].OID
+	p.query.Text = "Second"
+	p.query.Kind = "提交信息"
+	p.commits = slices.Clone(p.commits[:1])
+	p.graph = graph.Build(p.commits, nil)
+	applied := p.query
+	r := runLocation(a, p, parent)
+	got := finishHistorySelection(t, a, q, r)
+	dest := s.current()
+	if got.Status != "completed" || dest == p || dest.kind != "revision" || dest.commit.OID != parent || !reflect.DeepEqual(p.query, applied) {
+		t.Fatal(got)
+	}
+	if a.prefs.NavigatorRecent[0].PageKind != "revision" {
+		t.Fatal("outside history not recorded")
+	}
+	s.pages.SelectAt(0)
+	p.commits = nil
+	p.graph = graph.Layout{}
+	p.historyIndex = nil
+	old := runLocation(a, p, parent)
+	fresh := runLocation(a, p, head)
+	latest := finishHistorySelection(t, a, q, fresh)
+	canceled, _ := a.UICommandResult(old.RequestID)
+	if canceled.Status != "canceled" || latest.Status != "completed" || s.current() != p || p.commit.OID != head {
+		t.Fatal(canceled, latest)
+	}
+	// A snapshot installs the actual result and draft; no execution is saved.
+	p.queryText = "unsent C"
+	saved := capturePage(p)
+	b := &App{prefs: defaults()}
+	b.prefs.NavigatorRecent = slices.Clone(a.prefs.NavigatorRecent)
+	target := newPage(p.repo, "restored", "history")
+	owner := &session{repo: p.repo, pages: workspacenav.Of(target)}
+	b.sessions = workspacenav.Of(owner)
+	queue, _ := gitSettingQueue(t, b)
+	target.restore = &saved
+	before := slices.Clone(b.prefs.NavigatorRecent)
+	b.readRestoredPage(owner, target)
+	deadline := time.After(10 * time.Second)
+	for target.historyJob.busy || target.detailJob.busy || target.fileJob.busy {
+		select {
+		case fn := <-queue:
+			fn()
+		case <-deadline:
+			t.Fatal("restore timed out")
+		}
+	}
+	if target.commit.OID != head || target.queryText != "unsent C" || len(b.commands.executions) != 0 || !reflect.DeepEqual(before, b.prefs.NavigatorRecent) {
+		t.Fatal("restore replayed location")
+	}
+	owner.stop()
+	if b.bindingFactory != nil {
+		b.bindingFactory.Close()
+	}
+}
+
+func TestHistoryLocationFormLeavesReferenceCASOptional(t *testing.T) {
+	a, p, q := locationFixture(t)
+	openTestPanel(t, a, "commands.open", uiCommandArgs{Target: "history.locate"})
+	panel := &a.commands.panel
+	if panel.values["revision"] != "" || panel.values["worktree"] != p.repo.Path {
+		t.Fatal("wrong location defaults", panel.values)
+	}
+	panel.values["target"] = "refs/heads/location"
+	d, _ := findCommand("history.locate")
+	raw := a.panelCommandArguments(d.UICommandSpec)
+	var fields map[string]json.RawMessage
+	json.Unmarshal(raw, &fields)
+	if fields["revision"] != nil {
+		t.Fatal("implicit CAS serialized", string(raw))
+	}
+	r := a.ExecuteUICommand(a.pageCommandRequest("history.locate", string(raw)))
+	if got := finishHistorySelection(t, a, q, r); got.Status != "completed" || p.commit.OID != a.current().refs[0].OID {
+		t.Fatal(got)
+	}
+	// An explicit CAS is still a saved form draft, never automatically executed.
+	panel.values["revision"] = p.commit.OID
+	saved := a.snapshotCommandPanel()
+	var decoded savedCommandPanel
+	data, _ := json.Marshal(saved)
+	if err := json.Unmarshal(data, &decoded); err != nil {
+		t.Fatal(err)
+	}
+	if decoded.Values["revision"] != p.commit.OID {
+		t.Fatal("CAS draft not saved", decoded)
+	}
+	b := &App{prefs: defaults()}
+	b.restoreCommandPanel(decoded)
+	if b.commands.panel.values["revision"] != p.commit.OID || len(b.commands.executions) != 0 {
+		t.Fatal("form restoration replayed location")
+	}
+}

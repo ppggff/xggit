@@ -1,0 +1,291 @@
+package app
+
+import (
+	"fmt"
+	"maps"
+	"strings"
+
+	"xggit/internal/catalogstate"
+	"xggit/internal/repocatalog"
+)
+
+type catalogInputRename struct{ from, to string }
+type catalogPanelIntent struct {
+	id, key               string
+	before, after         catalogstate.State
+	drafts                map[string]*catalogDraft
+	profiles              map[string]*profileDraft
+	renames               []catalogInputRename
+	beforeFact, afterFact commandKernelAuxiliary
+	storeBefore           repocatalog.Catalog
+	sort                  string
+	persistSort, stopJob  bool
+	jobGeneration         uint64
+	epoch                 uint64
+}
+
+func catalogPanelCommand(id string) bool {
+	switch id {
+	case "catalog.open", "catalog.filter", "catalog.select", "catalog.section", "catalog.profile.select":
+		return true
+	}
+	return false
+}
+func (a *App) catalogPanelDisabled(id string) string {
+	if a.closing {
+		return "应用正在关闭"
+	}
+	if id == "catalog.open" {
+		if !a.catalog.panel.Open && (a.palette || a.otherWorkspacePanelOpen()) {
+			return "请先关闭当前面板"
+		}
+		return ""
+	}
+	if a.catalog.store == nil || a.catalog.err != "" {
+		return "仓库目录不可用"
+	}
+	if id != "catalog.filter" && a.catalog.job.busy {
+		return "请等待仓库验证结束，或关闭管理窗口取消"
+	}
+	if id != "catalog.filter" && (a.openJob.busy || len(a.openQueue) > 0) {
+		return "请等待仓库读取结束"
+	}
+	return ""
+}
+func (a *App) catalogPanelKey() string {
+	revision := uint64(0)
+	if a.catalog.store != nil {
+		revision = a.catalog.store.Snapshot().Revision
+	}
+	return preferenceKey(struct {
+		Run             string
+		State           catalogstate.State
+		Drafts          map[string]*catalogDraft
+		Profiles        map[string]*profileDraft
+		Revision, Epoch uint64
+	}{a.commandRun(), a.catalog.panel.State, a.catalog.panel.Drafts, a.catalog.panel.ProfileDrafts, revision, a.catalog.panelEpoch})
+}
+func (a *App) catalogPanelToken() string { return "catalog-panel:" + a.catalogPanelKey() }
+func cloneCatalogDrafts(in map[string]*catalogDraft) map[string]*catalogDraft {
+	out := maps.Clone(in)
+	for k, v := range out {
+		if v != nil {
+			x := *v
+			out[k] = &x
+		}
+	}
+	return out
+}
+func cloneProfileDrafts(in map[string]*profileDraft) map[string]*profileDraft {
+	out := maps.Clone(in)
+	for k, v := range out {
+		if v != nil {
+			x := *v
+			out[k] = &x
+		}
+	}
+	return out
+}
+func catalogPanelFact(state catalogstate.State, drafts map[string]*catalogDraft, profiles map[string]*profileDraft, epoch uint64) commandKernelAuxiliary {
+	return commandKernelAuxiliary{Panel: "catalog", Visible: state.Open, Category: state.Section, Selected: state.Selected, ProfileSelected: state.ProfileSelected, Mode: state.Mode, Session: epoch, Count: len(drafts) + len(profiles), Key: preferenceKey(struct {
+		State    catalogstate.State
+		Drafts   map[string]*catalogDraft
+		Profiles map[string]*profileDraft
+	}{state, drafts, profiles})}
+}
+func (a *App) resolveCatalogPanel(id string, args uiCommandArgs) (*auxiliaryIntent, error) {
+	if reason := a.catalogPanelDisabled(id); reason != "" && !(id == "catalog.open" && args.Visible != nil && !*args.Visible && !a.closing) {
+		return nil, fmt.Errorf("%s", reason)
+	}
+	if args.ProjectionToken != "" && args.ProjectionToken != a.catalogPanelToken() {
+		return nil, fmt.Errorf("仓库管理状态已变化，请重新查询")
+	}
+	in := catalogstate.Intent{ID: id, Visible: args.Visible == nil || *args.Visible, Mode: args.Mode, Repository: args.Repository, Kind: args.Kind, Target: args.Target}
+	if args.Query != nil {
+		in.SetQuery = true
+		in.Query = *args.Query
+	}
+	if id == "catalog.open" && in.Visible && !a.catalog.panel.Open && (a.palette || a.otherWorkspacePanelOpen()) {
+		return nil, fmt.Errorf("请先关闭当前面板")
+	}
+	c := repocatalog.New()
+	if a.catalog.store != nil {
+		c = a.catalog.store.Snapshot()
+	}
+	if id == "catalog.select" && args.Repository != "new" {
+		ref, _, _, err := c.Lookup(args.Repository)
+		if err != nil {
+			return nil, err
+		}
+		in.Repository = ref.SourceID
+	}
+	if id == "catalog.profile.select" && args.Target != "new" {
+		if args.Kind == "connection" {
+			if _, ok := c.Connections[args.Target]; !ok {
+				return nil, fmt.Errorf("连接配置不存在")
+			}
+		} else if args.Kind == "execution" {
+			if _, ok := c.Executions[args.Target]; !ok {
+				return nil, fmt.Errorf("执行配置不存在")
+			}
+		}
+	}
+	if args.Sort != "" {
+		if a.catalog.job.busy {
+			return nil, fmt.Errorf("请等待仓库验证结束")
+		}
+		if args.Sort != "recent" && args.Sort != "name" && args.Sort != "custom" {
+			return nil, fmt.Errorf("未知仓库排序")
+		}
+	}
+	plan, err := catalogstate.Prepare(a.catalog.panel.State, in)
+	if err != nil {
+		return nil, err
+	}
+	v := &catalogPanelIntent{id: id, key: a.catalogPanelKey(), before: a.catalog.panel.State, after: plan.After, drafts: cloneCatalogDrafts(a.catalog.panel.Drafts), profiles: cloneProfileDrafts(a.catalog.panel.ProfileDrafts), storeBefore: c, sort: args.Sort, persistSort: args.Sort != "" && args.Sort != c.Sort, epoch: a.catalog.panelEpoch, jobGeneration: a.catalog.job.seq}
+	if id == "catalog.select" || id == "catalog.open" && in.Visible {
+		raw := v.after.Selected
+		if id == "catalog.select" {
+			raw = args.Repository
+		}
+		key, d := a.catalogDraftValue(raw)
+		d.Baseline = normalizeCatalogBaseline(d.Baseline)
+		if d.Baseline == "" && key != "new" {
+			d.Baseline = catalogTargetKey(a.initialCatalogDraft(key))
+		}
+		if v.drafts == nil {
+			v.drafts = map[string]*catalogDraft{}
+		}
+		if raw != key && v.drafts[raw] != nil && v.drafts[key] == nil {
+			delete(v.drafts, raw)
+			v.renames = append(v.renames, catalogInputRename{"catalog/" + raw + "/", "catalog/" + key + "/"})
+		}
+		v.after.Selected = key
+		v.drafts[key] = &d
+	}
+	if id == "catalog.profile.select" || (id == "catalog.open" && in.Visible || id == "catalog.section") && (v.after.Section == "connections" || v.after.Section == "executions") {
+		kind, target := "execution", "new"
+		if v.after.Section == "connections" {
+			kind = "connection"
+		}
+		if id == "catalog.profile.select" {
+			kind, target = args.Kind, args.Target
+		} else if prefix := kind + "/"; strings.HasPrefix(v.after.ProfileSelected, prefix) {
+			target = strings.TrimPrefix(v.after.ProfileSelected, prefix)
+		}
+		if v.profiles == nil {
+			v.profiles = map[string]*profileDraft{}
+		}
+		d := a.profileDraftValue(kind, target)
+		v.profiles[profileKey(kind, target)] = &d
+	}
+	v.stopJob = id == "catalog.open" && !in.Visible && a.catalog.fromPanel && a.catalog.job.busy
+	before := catalogPanelFact(v.before, a.catalog.panel.Drafts, a.catalog.panel.ProfileDrafts, v.epoch)
+	after := catalogPanelFact(v.after, v.drafts, v.profiles, v.epoch)
+	if before.Key != after.Key {
+		v.epoch++
+		after.Session = v.epoch
+	}
+	v.beforeFact, v.afterFact = before, after
+	out := &auxiliaryIntent{catalogPanel: v, before: commandKernelTarget{Auxiliary: &v.beforeFact}, after: commandKernelTarget{Auxiliary: &v.afterFact}}
+	if args.Sort != "" {
+		before := catalogExecutionFact(c)
+		after := before
+		if v.persistSort {
+			planned := c.Clone()
+			planned.Sort = v.sort
+			planned.Revision++
+			after = catalogExecutionFact(planned)
+		}
+		out.before.Catalog, out.after.Catalog = &before, &after
+	}
+	return out, nil
+}
+func (a *App) applyCatalogPanel(e *uiCommandExecution, v *catalogPanelIntent) error {
+	if a.closing || a.catalogPanelKey() != v.key || a.catalog.job.seq != v.jobGeneration {
+		return fmt.Errorf("仓库管理状态已变化，请重新查询")
+	}
+	effects := []commandKernelEffect{}
+	if v.persistSort {
+		if a.catalog.store == nil {
+			return fmt.Errorf("仓库目录不可用")
+		}
+		if err := a.catalog.store.Update(v.storeBefore.Revision, nil, func(c *repocatalog.Catalog) error { c.Sort = v.sort; return nil }); err != nil {
+			return err
+		}
+		b, z := catalogExecutionFact(v.storeBefore), catalogExecutionFact(a.catalog.store.Snapshot())
+		effects = append(effects, commandKernelEffect{Kind: "catalog.sorted", Before: commandKernelTarget{Catalog: &b}, After: commandKernelTarget{Catalog: &z}})
+	}
+	focusCatalog := v.id == "catalog.open" && v.after.Open && a.managementSection != "catalog"
+	if v.beforeFact != v.afterFact || focusCatalog {
+		after := v.afterFact
+		after.FocusRequested = focusCatalog
+		kind := "catalog.panel.changed"
+		if v.before.Open != v.after.Open {
+			kind = "panel.closed"
+			if v.after.Open {
+				kind = "panel.opened"
+			}
+		}
+		effects = append(effects, commandKernelEffect{Kind: kind, Before: commandKernelTarget{Auxiliary: &v.beforeFact}, After: commandKernelTarget{Auxiliary: &after}})
+	}
+	if v.stopJob {
+		before := commandKernelJob{Name: "catalog", Generation: v.jobGeneration}
+		after := before
+		after.Requested = true
+		effects = append(effects, commandKernelEffect{Kind: "task.cancel.requested", Before: commandKernelTarget{Task: &before}, After: commandKernelTarget{Task: &after}})
+	}
+	if len(effects) > 0 {
+		if err := e.kernel.commitGuard(commandKernelGuard{}, commandKernelGuard{}, effects, func() UIStateToken {
+			a.installCatalogPanelPlan(v)
+			if focusCatalog {
+				a.managementSection = "catalog"
+			}
+			return a.uiStateToken()
+		}); err != nil {
+			return err
+		}
+	}
+	a.releaseCatalogPanelTask(v)
+	if v.id == "catalog.open" && v.after.Open {
+		a.coordinatePanelClose(e, "commands")
+		a.coordinatePanelClose(e, "ssh")
+		a.coordinatePanelClose(e, "navigator")
+	}
+	return nil
+}
+func (a *App) installCatalogPanelPlan(v *catalogPanelIntent) {
+	a.catalog.panel.interactionError = ""
+	a.catalog.panel.interactionRequest = ""
+	if v.before.Open != v.after.Open || v.before.Selected != v.after.Selected || v.before.ProfileSelected != v.after.ProfileSelected || v.before.Section != v.after.Section {
+		a.catalog.inputSession++
+	}
+	a.catalog.panel.State = v.after
+	a.catalog.panel.Drafts = v.drafts
+	a.catalog.panel.ProfileDrafts = v.profiles
+	a.catalog.panelEpoch = v.epoch
+	a.installCatalogInputRenames(v.renames)
+}
+func (a *App) releaseCatalogPanelTask(v *catalogPanelIntent) {
+	if v != nil && v.stopJob && a.catalog.job.seq == v.jobGeneration {
+		a.catalog.job.stop()
+	}
+}
+func (a *App) installCatalogInputRenames(renames []catalogInputRename) {
+	if a.resume == nil {
+		return
+	}
+	for _, r := range renames {
+		for _, positions := range []map[string]inputPosition{a.resume.inputs, a.resume.restoreInputs} {
+			for key, pos := range positions {
+				if next := catalogstate.RemapInputKey(key, r.from, r.to); next != key {
+					positions[next] = pos
+					delete(positions, key)
+				}
+			}
+		}
+		for _, key := range []*string{&a.resume.focus, &a.resume.restoreFocus, &a.keyboard.pending} {
+			*key = catalogstate.RemapInputKey(*key, r.from, r.to)
+		}
+	}
+}

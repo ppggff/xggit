@@ -1,0 +1,372 @@
+package app
+
+import (
+	"context"
+	"encoding/json"
+	"os"
+	"path/filepath"
+	"reflect"
+	"strings"
+	"testing"
+	"time"
+	"xggit/internal/operation"
+	"xggit/internal/searchread"
+	"xggit/internal/workspacenav"
+
+	"github.com/egoist/mygo/ui"
+	"xggit/internal/gitread"
+)
+
+func typedRecentFixture(t *testing.T, a *App, kind string) navVisit {
+	t.Helper()
+	if kind == "tag" {
+		return recentTagFixture(t, a, "annotated")
+	}
+	if kind == "revision" {
+		return recentHistoryFixture(t, a, kind)
+	}
+	s := a.current()
+	p := newPage(s.repo, kind, "compare")
+	p.comparison = gitread.Comparison{Old: s.current().commit.Parents[0], New: s.repo.Head}
+	switch kind {
+	case "compare-empty":
+		p.comparison.Old = p.comparison.New
+	case "source":
+		p.comparison.Old = ""
+		p.currentPath = "other.txt"
+		p.mode = 1
+	case "search", "search-none", "search-blank", "search-subset", "search-regexp":
+		p.kind, p.sourceRev = "search", s.repo.Head
+		text, re := "new", false
+		switch kind {
+		case "search-none":
+			text = "no-match-in-fixture"
+		case "search-blank":
+			text = ""
+		case "search-subset":
+			text = "e"
+			p.searchSubset = []searchread.Target{{Path: "other.txt", Line: 1}}
+		case "search-regexp":
+			text, re = "^n.w$", true
+		}
+		hits, err := s.repo.Grep(context.Background(), p.sourceRev, text, gitread.SearchOptions{Regexp: re, WithRanges: true})
+		if err != nil {
+			t.Fatal(err)
+		}
+		hits = searchread.Filter(hits, p.searchSubset)
+		p.resetSearchResults(hits, searchread.Index(hits), text, re)
+		p.queryText = "unsubmitted closed draft"
+	}
+	s.pages.Append(p)
+	v := rememberRecentPage(t, a, p)
+	closePageForTest(t, a, s)
+	return v
+}
+
+func TestRecentCompareSearchRebuildRealGit(t *testing.T) {
+	for _, format := range []string{"sha1", "sha256"} {
+		for _, kind := range []string{"compare", "compare-empty", "source", "search", "search-none", "search-blank", "search-subset", "search-regexp"} {
+			t.Run(format+"/"+kind, func(t *testing.T) {
+				a, origin, wait := readingFixture(t, format)
+				before := viewerFingerprint(t, origin.repo.Path)
+				origin.fileFilter = "origin draft"
+				v := typedRecentFixture(t, a, kind)
+				s := a.current()
+				data, _ := json.Marshal(a.prefs.NavigatorRecent)
+				a.prefs.NavigatorRecent = nil
+				if err := json.Unmarshal(data, &a.prefs.NavigatorRecent); err != nil {
+					t.Fatal(err)
+				}
+				// Pure availability and prefs restore never create pages or start jobs.
+				snap := a.UIState()
+				recent := snap.Repositories[0].RecentPages[0]
+				if recent.Disabled != "" || recent.PageID != "" || s.pages.Len() != 1 || s.recentJob.busy {
+					t.Fatal(recent)
+				}
+				a.selectPanelCommand("navigation.recent.open")
+				if suggestions := a.commandSuggestions("navigation.recent.open", "target"); !slicesContain(suggestions, recent.ID) {
+					t.Fatal("recent command suggests wrong target", suggestions)
+				}
+				result := a.ExecuteUICommand(a.pageCommandRequest("navigation.recent.open", string(commandArguments(uiCommandArgs{Target: recent.ID}))))
+				if result.Status != "accepted" || s.current() != origin || s.pages.Len() != 1 {
+					t.Fatal("published before reading", result)
+				}
+				if got := wait(result); got.Status != "completed" {
+					t.Fatal(got)
+				}
+				p := s.current()
+				if p == origin || p.kind != v.PageKind || navPageLocator(p) != v.Target || s.pages.Len() != 2 || origin.fileFilter != "origin draft" {
+					t.Fatal("wrong reconstruction")
+				}
+				if p.kind == "search" {
+					if p.queryText != v.PageTarget.Text || p.searchRegexp != v.PageTarget.Regexp || p.searchReading.index == nil {
+						t.Fatal("submitted closed draft or no applied query")
+					}
+					if kind == "search-none" || kind == "search-blank" {
+						if len(p.matches) != 0 || p.matchRow != -1 {
+							t.Fatal("empty search failed")
+						}
+					} else if len(p.matches) != 1 || p.matchRow != 0 {
+						t.Fatal("missing matches", p.matches)
+					}
+				} else if kind == "compare-empty" {
+					if len(p.files) != 0 || p.message == "" {
+						t.Fatal("empty comparison failed")
+					}
+				} else if p.currentPath == "" || !p.hasSource() {
+					t.Fatal("no primary file content")
+				}
+				if kind == "source" && (p.currentPath != "other.txt" || p.preview != 1 || p.mode != 1) {
+					t.Fatal("source identity or mode")
+				}
+				// Exact reuse is synchronous and retains live page state.
+				p.fileFilter, p.queryText = "live filter", "live draft"
+				again := readRun(t, a, wait, "navigation.recent.open", uiCommandArgs{Target: recent.ID})
+				if len(again.Tasks) != 0 || s.pages.Len() != 2 || s.current() != p || p.fileFilter != "live filter" || p.queryText != "live draft" {
+					t.Fatal("reuse reset reading")
+				}
+				if !reflect.DeepEqual(before, viewerFingerprint(t, origin.repo.Path)) {
+					t.Fatal("rebuild changed repo")
+				}
+			})
+		}
+	}
+}
+
+func slicesContain(ss []string, want string) bool {
+	for _, s := range ss {
+		if s == want {
+			return true
+		}
+	}
+	return false
+}
+
+func rewriteRecentTarget(v navVisit, edit func(*navPageTarget)) navVisit {
+	v.PageTarget = clonePageTarget(v.PageTarget)
+	edit(v.PageTarget)
+	v.Target, _ = pageTargetKey(v.PageTarget)
+	v.Path = v.PageTarget.Path
+	return v
+}
+
+func TestRecentCompareSearchFailureKeepsOrigin(t *testing.T) {
+	for _, mode := range []string{"missing-object", "missing-file", "missing-new", "bad-regexp", "missing-empty-search"} {
+		t.Run(mode, func(t *testing.T) {
+			a, origin, wait := readingFixture(t)
+			v := typedRecentFixture(t, a, "source")
+			switch mode {
+			case "missing-object":
+				entry, err := origin.repo.FileEntry(context.Background(), origin.repo.Head, "other.txt")
+				if err != nil {
+					t.Fatal(err)
+				}
+				if err := os.Remove(filepath.Join(origin.repo.Common, "objects", entry.OID[:2], entry.OID[2:])); err != nil {
+					t.Fatal(err)
+				}
+			case "missing-new":
+				v = rewriteRecentTarget(v, func(x *navPageTarget) { x.Comparison.New = strings.Repeat("e", 40) })
+			case "missing-file":
+				v = rewriteRecentTarget(v, func(x *navPageTarget) { x.Path = "missing.txt" })
+			case "bad-regexp", "missing-empty-search":
+				v = typedRecentFixture(t, a, "search")
+				v = rewriteRecentTarget(v, func(x *navPageTarget) {
+					if mode == "bad-regexp" {
+						x.Text, x.Regexp = "[", true
+					} else {
+						x.Text, x.Revision = "", strings.Repeat("e", 40)
+					}
+				})
+			}
+			a.prefs.NavigatorRecent = []navVisit{v}
+			r := wait(a.ExecuteUICommand(a.pageCommandRequest("navigation.recent.open", string(commandArguments(uiCommandArgs{Target: recentPageID(v)})))))
+			if r.Status != "failed" || a.current().current() != origin || a.current().pages.Len() != 1 || a.current().recentJob.err == "" {
+				t.Fatal("failed rebuild published page", r)
+			}
+		})
+	}
+}
+
+func TestRecentCompareSearchRejectUnsupportedTargets(t *testing.T) {
+	t.Setenv("XGGIT_STATE_DIR", t.TempDir())
+	a := navFixture()
+	s := a.current()
+	oid := strings.Repeat("a", 40)
+	target := &navPageTarget{Kind: "compare", Comparison: &gitread.Comparison{Old: oid, New: oid}}
+	key, _ := pageTargetKey(target)
+	v := navVisit{Common: s.repo.Identity(), Worktree: s.repo.Path, Kind: "page", PageKind: "compare", TargetVersion: 1, Target: key, PageTarget: target}
+	bad := []navVisit{rewriteRecentTarget(v, func(x *navPageTarget) { x.Comparison.New = "WORKTREE" }), rewriteRecentTarget(v, func(x *navPageTarget) { x.Comparison.Scope = "staged" }), rewriteRecentTarget(v, func(x *navPageTarget) { x.Comparison.Old = ""; x.Path = "../escape" }), rewriteRecentTarget(v, func(x *navPageTarget) { x.Comparison.New = "HEAD" }), rewriteRecentTarget(v, func(x *navPageTarget) { x.Text = "extra identity field" })}
+	identity := v
+	identity.PageTarget = nil
+	bad = append(bad, identity)
+	search := navVisit{Common: v.Common, Worktree: v.Worktree, Kind: "page", PageKind: "search", TargetVersion: 1, PageTarget: &navPageTarget{Kind: "search", Revision: oid, Text: "x"}}
+	search.Target, _ = pageTargetKey(search.PageTarget)
+	bad = append(bad, rewriteRecentTarget(search, func(x *navPageTarget) { x.Revision = "WORKTREE" }), rewriteRecentTarget(search, func(x *navPageTarget) { x.Subset = []searchread.Target{{Path: "../escape", Line: 1}} }), rewriteRecentTarget(search, func(x *navPageTarget) { x.Subset = []searchread.Target{{Path: "ok", Line: 0}} }))
+	for _, record := range bad {
+		a.prefs.NavigatorRecent = []navVisit{record}
+		state := a.recentPageStates(s)[0]
+		if state.Disabled == "" {
+			t.Fatal("bad target exposed", record)
+		}
+		got := a.ExecuteUICommand(a.pageCommandRequest("navigation.recent.open", string(commandArguments(uiCommandArgs{Target: recentPageID(record)}))))
+		if got.Status != "rejected" || len(got.Tasks) != 0 || s.recentJob.busy {
+			t.Fatal("bad target executed", got)
+		}
+	}
+}
+
+func TestRecentCompareSearchLatePublicationAndCancellation(t *testing.T) {
+	for _, kind := range []string{"compare", "search", "source", "tag", "revision"} {
+		for _, mode := range []string{"cancel", "record-change", "source-change", "switch-page", "replay-search", "reuse-appeared", "background-origin"} {
+			t.Run(kind+"/"+mode, func(t *testing.T) {
+				a, origin, _ := readingFixture(t)
+				v := typedRecentFixture(t, a, kind)
+				s := a.current()
+				queue := make(chan func(), 100)
+				a.uiPost = func(fn func()) { queue <- fn }
+				got := a.ExecuteUICommand(a.pageCommandRequest("navigation.recent.open", string(commandArguments(uiCommandArgs{Target: recentPageID(v)}))))
+				var callback func()
+				select {
+				case callback = <-queue:
+				case <-time.After(10 * time.Second):
+					t.Fatal("no completion")
+				}
+				var appeared *page
+				switch mode {
+				case "cancel":
+					if result := a.ExecuteUICommand(a.pageCommandRequest("page.cancel", `{}`)); result.Status != "completed" {
+						t.Fatal(result)
+					}
+				case "record-change":
+					a.prefs.NavigatorRecent = nil
+				case "source-change":
+					s.repo = &gitread.Repo{Common: "/changed/.git", Path: s.repo.Path}
+				case "switch-page":
+					s.pages.Append(newPage(s.repo, "other", "compare"))
+					a.invokeCommand("page.activate", "test", uiCommandArgs{Page: s.pages.At(1).id})
+				case "replay-search":
+					record := searchRecord{Mode: "code", Worktree: filepath.Join(t.TempDir(), "missing-worktree"), Revision: s.repo.Head, Query: gitread.Query{Text: "later"}}
+					record.ID = searchRecordID(record)
+					a.prefs.Searches[recordKey(s.repo)] = append(a.prefs.Searches[recordKey(s.repo)], record)
+					replay := a.ExecuteUICommand(a.pageExportRequest("search.replay", uiCommandArgs{Target: record.ID}))
+					if replay.Status != "accepted" {
+						t.Fatal("formal replay did not start", replay.Status, replay.Error)
+					}
+					select {
+					case replayed := <-queue:
+						replayed()
+					case <-time.After(10 * time.Second):
+						t.Fatal("replay did not finish")
+					}
+					if origin.sourceJob.err == "" {
+						t.Fatal("later replay unexpectedly succeeded")
+					}
+				case "reuse-appeared":
+					appeared = newPage(s.repo, "appeared", v.PageKind)
+					init, err := a.readRecentTypedPage(context.Background(), s.repo, v.PageTarget, a.recentHistoryPolicy())
+					if err != nil {
+						t.Fatal(err)
+					}
+					init(appeared)
+					appeared.fileFilter = "keep"
+					s.pages.Append(appeared)
+				case "background-origin":
+					origin.queryText = "new draft"
+					origin.revealHistoryRow(0, ui.Start)
+				}
+				count := s.pages.Len()
+				callback()
+				result, _ := a.UICommandResult(got.RequestID)
+				if mode == "reuse-appeared" {
+					if result.Status != "completed" || s.pages.Len() != count || s.current() != appeared || appeared.fileFilter != "keep" {
+						t.Fatal("late exact reuse failed", result)
+					}
+				} else if mode == "background-origin" {
+					if s.current() == origin || s.pages.Len() != count+1 {
+						t.Fatal("origin draft canceled valid navigation")
+					}
+				} else if result.Status != "canceled" || s.pages.Len() != count {
+					t.Fatal("stale read published", result)
+				}
+			})
+		}
+	}
+}
+
+func TestRecentCompareSearchWorkspaceRestoreDoesNotReplay(t *testing.T) {
+	for _, kind := range []string{"compare", "source", "search-subset", "tag", "revision"} {
+		t.Run(kind, func(t *testing.T) {
+			a, origin, wait := readingFixture(t, "sha256")
+			v := typedRecentFixture(t, a, kind)
+			readRun(t, a, wait, "navigation.recent.open", uiCommandArgs{Target: recentPageID(v)})
+			p := a.current().current()
+			if kind != "tag" {
+				p.queryText = "D draft after rebuild"
+			}
+			p.fileFilter = "reading filter"
+			a.captureSessions()
+			bytes, err := json.Marshal(a.prefs.OpenSessions)
+			if err != nil {
+				t.Fatal(err)
+			}
+			var saved []savedSession
+			if err = json.Unmarshal(bytes, &saved); err != nil {
+				t.Fatal(err)
+			}
+			prefsBytes, _ := json.Marshal(a.prefs.NavigatorRecent)
+			queue := make(chan func(), 100)
+			b := &App{prefs: defaults(), actions: operation.New(), restore: saved, uiPost: func(fn func()) { queue <- fn }}
+			if err = json.Unmarshal(prefsBytes, &b.prefs.NavigatorRecent); err != nil {
+				t.Fatal(err)
+			}
+			s := &session{repo: origin.repo, pages: workspacenav.Of(newPage(origin.repo, "history", "history"))}
+			b.sessions = workspacenav.Of(s)
+			b.refreshTheme()
+			t.Cleanup(s.stop)
+			b.restoreSession(s)
+			q := s.current()
+			if navPageLocator(q) != v.Target || len(b.commands.order) != 0 || s.recentJob.busy {
+				t.Fatal("restore replayed recent open")
+			}
+			b.readRestoredPage(s, q)
+			deadline := time.After(10 * time.Second)
+			for q.historyJob.busy || q.detailJob.busy || q.fileJob.busy || q.searchReading.job.busy {
+				select {
+				case fn := <-queue:
+					fn()
+				case <-deadline:
+					t.Fatal("restore timeout")
+				}
+			}
+			if q.id != p.id || q.queryText != p.queryText || q.fileFilter != p.fileFilter || navPageLocator(q) != v.Target || len(b.commands.order) != 0 || len(b.actions.Snapshot()) != 0 {
+				t.Fatal("workspace lost reading/draft or replayed command", capturePage(q))
+			}
+			if kind == "search-subset" && (!reflect.DeepEqual(p.searchSubset, q.searchSubset) || q.searchReading.text != v.PageTarget.Text || len(q.matches) != 1) {
+				t.Fatal("subset restore changed target")
+			}
+			if kind == "source" && (q.currentPath != "other.txt" || !q.hasSource() || q.mode != 1) {
+				t.Fatal("source restore")
+			}
+			if kind == "tag" && (q.tag == nil || q.tag.OID != v.PageTarget.Revision || q.tag.Name != v.PageTarget.Name) {
+				t.Fatal("tag restore changed frozen object", q.tag)
+			}
+		})
+	}
+}
+
+func TestRecentCompareSearchEnglishLabels(t *testing.T) {
+	a := &App{prefs: defaults()}
+	a.prefs.Language = "en"
+	for _, tc := range []struct{ kind, label, want string }{{"compare", "比较 · abc → def", "Compare · abc → def"}, {"compare", "文件 · 路径.go", "File · 路径.go"}, {"search", "结果选集 · 搜索内容", "Result Selection · 搜索内容"}} {
+		p := &page{kind: tc.kind, title: tc.label}
+		want := tc.want
+		if got := a.pageTitle(p); got != want {
+			t.Fatal("untranslated generated prefix", got, want)
+		}
+		v := navVisit{Kind: "page", PageKind: tc.kind, Label: tc.label, TargetVersion: 1, Target: "label-only"}
+		a.prefs.NavigatorRecent = []navVisit{v}
+		if got := a.commandSuggestionLabel("navigation.recent.open", recentPageID(v)); got != want {
+			t.Fatal("untranslated menu label", got, want)
+		}
+	}
+}

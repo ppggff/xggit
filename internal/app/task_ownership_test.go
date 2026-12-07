@@ -1,0 +1,186 @@
+package app
+
+import (
+	"context"
+	"errors"
+	"testing"
+	"time"
+	"xggit/internal/gitread"
+)
+
+func TestCommandTaskOwnershipUsesExplicitRootAndSealedParent(t *testing.T) {
+	a, _, _ := operationFixture(t)
+	q := fileSelectionQueue(a)
+	original := testUICommandExecution(t, "original")
+	unrelated := testUICommandExecution(t, "unrelated")
+	a.commands.active = unrelated
+	defer func() { a.commands.active = nil }()
+	first := job{busy: true}
+	if !a.trackUICommandTask(original, nil, &first, "first", "", 0, 0) {
+		t.Fatal("original task rejected")
+	}
+	parent := first.command
+	original.kernel.finishBody(nil)
+	second := job{}
+	defer first.stop()
+	defer second.stop()
+	applied := false
+	a.runTask(original, parent, &second, "", "second", taskResources{}, discardCanceledRead, func(context.Context) (func(), error) {
+		return func() {
+			applied = true
+			if a.commands.active != original || a.commands.activeTask == nil || a.commands.activeTask.execution != original {
+				t.Fatal("completion lost original execution")
+			}
+		}, nil
+	})
+	if second.command == nil || second.command.execution != original || len(unrelated.snapshot().Tasks) != 0 || original.kernel.pending != 2 {
+		t.Fatal("registration borrowed unrelated root")
+	}
+	a.completeTask(&first, first.seq, nil, nil, discardCanceledRead)
+	if original.snapshot().Status != "accepted" {
+		t.Fatal("sealed root ended before continuation")
+	}
+	select {
+	case apply := <-q:
+		apply()
+	case <-time.After(5 * time.Second):
+		t.Fatal("completion missing")
+	}
+	if !applied || original.snapshot().Status != "completed" || len(original.snapshot().Tasks) != 2 || a.commands.active != unrelated || len(unrelated.snapshot().Tasks) != 0 {
+		t.Fatal("original completion or ambient restoration lost")
+	}
+}
+
+func TestCommandTaskOwnershipRejectsForeignParentBeforeReplacingJob(t *testing.T) {
+	for _, mode := range []string{"foreign-parent", "missing-root", "terminal", "sealed-without-parent"} {
+		t.Run(mode, func(t *testing.T) {
+			a, _, _ := operationFixture(t)
+			original := testUICommandExecution(t, "original")
+			foreign := testUICommandExecution(t, "foreign")
+			parentJob := job{busy: true}
+			if !a.trackUICommandTask(foreign, nil, &parentJob, "parent", "", 0, 0) {
+				t.Fatal("fixture")
+			}
+			defer parentJob.stop()
+			target, parent := original, parentJob.command
+			switch mode {
+			case "missing-root":
+				target = nil
+			case "terminal":
+				original.kernel.finishBody(nil)
+				parent = nil
+			case "sealed-without-parent":
+				hold := job{busy: true}
+				if !a.trackUICommandTask(original, nil, &hold, "hold", "", 0, 0) {
+					t.Fatal("fixture")
+				}
+				defer hold.stop()
+				original.kernel.finishBody(nil)
+				parent = nil
+			}
+			canceled, called := false, false
+			j := job{busy: true, seq: 42, cancel: func() { canceled = true }}
+			a.runTask(target, parent, &j, "", "rejected", taskResources{}, discardCanceledRead, func(context.Context) (func(), error) { called = true; return nil, nil })
+			if canceled || called || !j.busy || j.seq != 42 || j.command != nil || len(foreign.snapshot().Tasks) != 1 {
+				t.Fatal("rejected owner replaced existing job")
+			}
+		})
+	}
+}
+
+func TestIndependentTaskDoesNotBorrowAmbientExecution(t *testing.T) {
+	a, _, _ := operationFixture(t)
+	q := fileSelectionQueue(a)
+	ambient := testUICommandExecution(t, "ambient")
+	a.commands.active = ambient
+	defer func() { a.commands.active = nil }()
+	entered, release := make(chan struct{}), make(chan struct{})
+	j := job{}
+	defer j.stop()
+	applied := false
+	a.runTask(nil, nil, &j, "", "independent", taskResources{}, discardCanceledRead, func(ctx context.Context) (func(), error) {
+		close(entered)
+		<-release
+		return func() { applied = true }, ctx.Err()
+	})
+	<-entered
+	ambient.kernel.cancel("fixture_cancel", "cancel unrelated root")
+	close(release)
+	select {
+	case apply := <-q:
+		apply()
+	case <-time.After(5 * time.Second):
+		t.Fatal("completion missing")
+	}
+	if !applied || j.command != nil || j.result != "ok" || len(ambient.snapshot().Tasks) != 0 {
+		t.Fatal("independent scheduler borrowed ambient task/context")
+	}
+}
+
+func TestIndependentCompletionKeepsOwnBindingAcrossContinuationAndRestoresAmbient(t *testing.T) {
+	a, _, p := operationFixture(t)
+	q := fileSelectionQueue(a)
+	originalBinding := gitread.NewBinding(gitread.Executor{Executable: "/owned/restore/git"})
+	ambientBinding := gitread.NewBinding(gitread.Executor{Executable: "/unrelated/command/git"})
+	ambient := testUICommandExecution(t, "ambient")
+	anchor := job{busy: true}
+	if !a.trackUICommandTask(ambient, nil, &anchor, "ambient", "", 0, 0) {
+		t.Fatal("fixture")
+	}
+	defer anchor.stop()
+	ambientTask := anchor.command
+	first, second := job{}, job{}
+	defer first.stop()
+	defer second.stop()
+	onResult, applied, continued := false, false, false
+
+	a.runTask(nil, nil, &first, p.repo.Location(), "independent-first", taskResources{executor: originalBinding.Executor(), binding: originalBinding, sourceID: "restore-source"}, discardCanceledRead, func(ctx context.Context) (func(), error) {
+		if gitread.BindingFromContext(ctx) != originalBinding {
+			return nil, errors.New("worker lost original binding")
+		}
+		return func() {
+			applied = true
+			if a.commands.active != nil || a.commands.activeTask != nil || a.taskBinding != originalBinding {
+				t.Fatal("independent application borrowed ambient origin")
+			}
+			a.taskNamed(&second, p.repo.Location(), "independent-second", func(ctx context.Context) (func(), error) {
+				if gitread.BindingFromContext(ctx) != originalBinding {
+					return nil, errors.New("continuation lost original binding")
+				}
+				return func() {
+					continued = true
+					if a.commands.active != nil || a.commands.activeTask != nil || a.taskBinding != originalBinding {
+						t.Fatal("second completion borrowed ambient origin")
+					}
+				}, nil
+			})
+		}, nil
+	})
+	first.onResult = func(err error) {
+		onResult = true
+		if err != nil || a.commands.active != nil || a.commands.activeTask != nil || a.taskBinding != originalBinding || a.taskSourceID != "restore-source" {
+			t.Fatal("independent result notification borrowed ambient origin")
+		}
+	}
+	a.commands.active, a.commands.activeTask = ambient, ambientTask
+	executor := ambientBinding.Executor()
+	a.taskExecutor, a.taskBinding, a.taskSourceID = &executor, ambientBinding, "ambient-source"
+	defer func() {
+		a.commands.active, a.commands.activeTask = nil, nil
+		a.taskExecutor, a.taskBinding, a.taskSourceID = nil, nil, ""
+	}()
+	for i := 0; i < 2; i++ {
+		select {
+		case apply := <-q:
+			apply()
+		case <-time.After(5 * time.Second):
+			t.Fatal("independent completion missing")
+		}
+		if a.commands.active != ambient || a.commands.activeTask != ambientTask || a.taskBinding != ambientBinding || a.taskExecutor != &executor || a.taskSourceID != "ambient-source" {
+			t.Fatal("completion failed to restore outer environment")
+		}
+	}
+	if !onResult || !applied || !continued || len(ambient.snapshot().Tasks) != 1 || second.command != nil || second.binding != originalBinding {
+		t.Fatal("independent continuation joined unrelated execution")
+	}
+}

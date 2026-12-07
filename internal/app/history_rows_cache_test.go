@@ -1,0 +1,178 @@
+package app
+
+import (
+	"fmt"
+	"reflect"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/egoist/mygo/ui"
+	"xggit/internal/gitread"
+	"xggit/internal/graph"
+	"xggit/internal/historyview"
+	"xggit/internal/workspacenav"
+)
+
+func TestHistoryRowsCacheReusesValuesAcrossNativeUnmount(t *testing.T) {
+	a, s, p := selectionFixture(t, 4, 40)
+	other := newPage(p.repo, "outside", "artifact")
+	s.pages.Append(other)
+	p.row = 0
+	var rendered historyFrame
+	tester := ui.NewTester(func(c *ui.Context) {
+		a.beginWorkspaceFrame()
+		if s.current() == p {
+			a.historyView(c, s, p)
+			rendered = a.projectHistory(c, s, p)
+		}
+		a.endWorkspaceFrame(c)
+	}, 1100, 500)
+	first, sampledAt := rendered, time.Now().Truncate(time.Minute)
+	activate := func(target *page) {
+		t.Helper()
+		result := a.ExecuteUICommand(a.pageCommandRequest("page.activate", string(commandArguments(uiCommandArgs{Page: target.id}))))
+		if result.Status != "completed" {
+			t.Fatal(result)
+		}
+		tester.Frame()
+	}
+	sameRows := func(left, right historyFrame) bool {
+		return reflect.ValueOf(left.rows).Pointer() == reflect.ValueOf(right.rows).Pointer()
+	}
+	activate(other)
+	if _, ok := a.historyUI.Reading(first.scene); ok || len(a.historyRows.entries) != 1 {
+		t.Fatal("unmount should release the native pane and retain the detached rows")
+	}
+	activate(p)
+	if !rendered.model.Row(0).Focused || time.Now().Truncate(time.Minute).Equal(sampledAt) && !sameRows(first, rendered) {
+		t.Fatal("returning to history lost its cached rows or graph focus")
+	}
+	first, sampledAt = rendered, time.Now().Truncate(time.Minute)
+	p.row = 1
+	tester.Frame()
+	if rendered.model.Row(0).Focused || !rendered.model.Row(1).Focused ||
+		time.Now().Truncate(time.Minute).Equal(sampledAt) && !sameRows(first, rendered) {
+		t.Fatal("cursor change must update the graph focus independently")
+	}
+	p.query.Kind, p.query.Text = "提交", "subject"
+	tester.Frame()
+	if sameRows(first, rendered) || len(rendered.model.Row(0).SubjectMatches) == 0 {
+		t.Fatal("applied search must rebuild matching rows")
+	}
+	filtered, sampledAt := rendered, time.Now().Truncate(time.Minute)
+	find := func(args uiCommandArgs) {
+		t.Helper()
+		args.Page = p.id
+		result := a.ExecuteUICommand(a.pageCommandRequest("history.find", string(commandArguments(args))))
+		if result.Status != "completed" {
+			t.Fatal(result)
+		}
+		tester.Frame()
+		if time.Now().Truncate(time.Minute).Equal(sampledAt) && !sameRows(filtered, rendered) {
+			t.Fatal("locate mode or text rebuilt the history row cache")
+		}
+	}
+	find(uiCommandArgs{Mode: "locate", Query: uiText("ject")})
+	row := rendered.model.Row(0)
+	if got := row.SubjectMatches; len(got) != 1 || got[0].Start != strings.Index(row.Subject, "ject") {
+		t.Fatal("locate did not replace the applied search highlight", got)
+	}
+	find(uiCommandArgs{Query: uiText("missing")})
+	if got := rendered.model.Row(0).SubjectMatches; len(got) != 0 {
+		t.Fatal("locate retained highlights for an old query", got)
+	}
+	find(uiCommandArgs{Mode: "filter"})
+	if got := rendered.model.Row(0).SubjectMatches; !reflect.DeepEqual(got, filtered.model.Row(0).SubjectMatches) {
+		t.Fatal("filter mode did not restore the applied search highlight", got)
+	}
+	first = rendered
+	s.refs = append(s.refs, gitread.Ref{Kind: "branch", Name: "refs/heads/topic", OID: p.commits[0].OID})
+	tester.Frame()
+	if sameRows(first, rendered) || len(rendered.model.Row(0).Badges) == len(first.model.Row(0).Badges) {
+		t.Fatal("new references must update cached badges")
+	}
+	first = rendered
+	p.historyJob.seq++
+	tester.Frame()
+	if sameRows(first, rendered) || first.model.Values().Projection == rendered.model.Values().Projection {
+		t.Fatal("a refreshed history generation must replace the cached projection")
+	}
+}
+
+func TestHistoryRowsCacheLimitsAndPrunesOwners(t *testing.T) {
+	var a App
+	appendEntry := func(owner historyRowsOwner, rows int) {
+		a.historyRows.slot(owner).model = historyview.New(historyview.Values{}, make([]historyview.Row, rows), historyview.Style{}, nil, nil)
+		a.historyRows.trim()
+	}
+	for instance := uint64(1); instance <= historyRowsCachePages; instance++ {
+		appendEntry(historyRowsOwner{epoch: 1, instance: instance}, 1)
+	}
+	a.historyRows.slot(historyRowsOwner{epoch: 1, instance: 1})
+	appendEntry(historyRowsOwner{epoch: 2, instance: 5}, 1)
+	entries := a.historyRows.entries
+	if len(entries) != historyRowsCachePages || entries[0].owner.instance != 3 || entries[2].owner.instance != 1 {
+		t.Fatal("capacity should evict the least recently used page")
+	}
+	owner := historyRowsOwner{epoch: 2, instance: 5}
+	p := &page{commandInstance: owner.instance}
+	s := &session{commandEpoch: owner.epoch, pages: workspacenav.Of(p)}
+	a.sessions = workspacenav.Of(s)
+	a.pruneHistoryRows()
+	if len(a.historyRows.entries) != 1 || a.historyRows.entries[0].owner != owner {
+		t.Fatal("closed repositories must release their cached projections")
+	}
+	s.pages = workspacenav.Tabs[*page]{}
+	a.pruneHistoryRows()
+	if len(a.historyRows.entries) != 0 {
+		t.Fatal("closed pages must release their cached projections")
+	}
+
+	s.pages = workspacenav.Of(p)
+	appendEntry(historyRowsOwner{epoch: 2, instance: 6}, 3)
+	appendEntry(owner, historyRowsCacheRows-2)
+	if len(a.historyRows.entries) != 1 || a.historyRows.entries[0].owner != owner {
+		t.Fatal("retained pages must fit the total row budget")
+	}
+	appendEntry(owner, historyRowsCacheRows+1)
+	a.historyMounted = p
+	a.pruneHistoryRows()
+	if len(a.historyRows.entries) != 1 {
+		t.Fatal("oversized current history should still reuse its own frames")
+	}
+	a.historyMounted = nil
+	a.pruneHistoryRows()
+	if len(a.historyRows.entries) != 0 {
+		t.Fatal("oversized history must be released when unmounted")
+	}
+}
+
+func TestParkedHistoryRowsRequireSameLiveGraph(t *testing.T) {
+	a, s, p := selectionFixture(t, 1, 40)
+	p.commits = make([]gitread.Commit, historyRowsCacheRows+1)
+	for i := range p.commits {
+		p.commits[i].OID = fmt.Sprintf("%040x", i+1)
+	}
+	p.graph = graph.Build(p.commits, nil)
+	tester := ui.NewTester(func(c *ui.Context) { a.projectHistory(c, s, p) }, 920, 550)
+	checkParked := func(want bool) {
+		t.Helper()
+		a.pruneHistoryRows()
+		if got := len(a.historyRows.entries) == 1; got != want {
+			t.Fatalf("parked %t, want %t", got, want)
+		}
+	}
+	checkParked(true)
+	p.graph = graph.Build(p.commits, nil)
+	checkParked(false)
+	tester.Frame()
+	checkParked(true)
+	s.refs = make([]gitread.Ref, parkedHistoryRefs+1)
+	checkParked(false)
+	s.refs = nil
+	tester.Frame()
+	checkParked(true)
+	s.pages = workspacenav.Tabs[*page]{}
+	checkParked(false)
+}

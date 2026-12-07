@@ -1,0 +1,380 @@
+package app
+
+import (
+	"encoding/json"
+	"os"
+	"path/filepath"
+	"reflect"
+	"slices"
+	"testing"
+	"time"
+
+	"xggit/internal/gitread"
+	"xggit/internal/graph"
+	"xggit/internal/workspacenav"
+)
+
+func historyReadFixture(t *testing.T) (*App, *page, chan func()) {
+	t.Helper()
+	a, p, _ := readingFixture(t)
+	commits, err := p.repo.History(t.Context(), gitread.Query{Tips: []string{p.repo.Head}})
+	if err != nil || len(commits) < 2 {
+		t.Fatal(err)
+	}
+	p.commits, p.query = commits, gitread.Query{Tips: []string{p.repo.Head}}
+	p.graph = graph.Build(commits, nil)
+	queue, _ := gitSettingQueue(t, a)
+	return a, p, queue
+}
+
+func finishHistorySelection(t *testing.T, a *App, queue chan func(), r UICommandResult) UICommandResult {
+	t.Helper()
+	deadline := time.After(10 * time.Second)
+	for r.Status == "accepted" {
+		if latest, ok := a.UICommandResult(r.RequestID); ok && latest.Status != "accepted" {
+			return latest
+		}
+		select {
+		case fn := <-queue:
+			fn()
+		case <-deadline:
+			t.Fatal("selection read did not finish", r)
+		}
+		r, _ = a.UICommandResult(r.RequestID)
+	}
+	return r
+}
+
+func TestHistorySelectionRealGitPendingReuseAndActualEffects(t *testing.T) {
+	a, p, queue := historyReadFixture(t)
+	parent := p.commits[1]
+	oldCommit, oldPath := p.commit.OID, p.currentPath
+	r := selectHistory(t, a, p, uiCommandArgs{Mode: "replace", Commits: []string{parent.OID}})
+	if r.Status != "accepted" || len(r.Receipts) != 1 || !p.selectionPending {
+		t.Fatal(r)
+	}
+	state := a.UIState().Repositories[0].Pages[0]
+	if state.SelectedTarget.Commit != parent.OID || state.DisplayedTarget == nil ||
+		state.DisplayedTarget.Commit != oldCommit || state.DisplayedTarget.File != oldPath || !state.ReadingPending {
+		t.Fatal("requested and displayed identities collapsed", state)
+	}
+	saved := capturePage(p)
+	if saved.Commit != parent.OID || saved.CurrentPath != "" || saved.Reading.Code != nil || saved.Reading.Diff != nil {
+		t.Fatal("old file reading bound to selected parent", saved)
+	}
+	seq := p.detailJob.seq
+	reselected := selectHistory(t, a, p, uiCommandArgs{Mode: "replace", Commits: []string{parent.OID}})
+	if reselected.Status != "accepted" || p.detailJob.seq != seq || len(reselected.Tasks) != 1 || reselected.Tasks[0].ReusedExecutionID != r.RequestID {
+		t.Fatal("same-target reselect reissued read", reselected)
+	}
+	got := finishHistorySelection(t, a, queue, r)
+	second, _ := a.UICommandResult(reselected.RequestID)
+	if got.Status != "completed" || len(got.Receipts) != 2 || got.Receipts[1].Effects[0].Kind != "history.detail.ready" || second.Status != "completed" || len(second.Receipts) != 1 {
+		t.Fatal("reuse duplicated/lost publication", got, second)
+	}
+	if p.selectionPending || p.commit.OID != parent.OID || p.currentPath == "" {
+		t.Fatal("detail not installed")
+	}
+	state = a.UIState().Repositories[0].Pages[0]
+	if state.ReadingPending || state.DisplayedTarget.Commit != parent.OID || state.SelectedTarget.File != p.currentPath {
+		t.Fatal(state)
+	}
+	// Back/forward consumption is separate; no per-paint duplicate visit.
+	count := len(a.current().navigation.visits)
+	if !visitAlreadyObserved(&a.current().navigation, p) {
+		t.Fatal("effect not observed by navigation")
+	}
+	if len(a.current().navigation.visits) != count {
+		t.Fatal("query changed trail")
+	}
+}
+
+func TestHistorySelectionComparisonMRUWaitsForSuccessAndLogsCanBeOff(t *testing.T) {
+	for _, logging := range []bool{true, false} {
+		t.Run(map[bool]string{true: "logging", false: "no logging"}[logging], func(t *testing.T) {
+			a, p, queue := historyReadFixture(t)
+			a.prefs.OperationsDisabled = !logging
+			a.actions.SetEnabled(logging)
+			before := slices.Clone(a.prefs.NavigatorRecent)
+			// Reverse argument order; visible graph order still determines New/Old.
+			r := selectHistory(t, a, p, uiCommandArgs{Mode: "replace", Commits: []string{p.commits[1].OID, p.commits[0].OID}})
+			if r.Status != "accepted" || p.comparison.New != p.commits[0].OID || p.comparison.Old != p.commits[1].OID || !reflect.DeepEqual(before, a.prefs.NavigatorRecent) {
+				t.Fatal("comparison recorded before successful reading", r)
+			}
+			got := finishHistorySelection(t, a, queue, r)
+			if got.Status != "completed" || len(got.Receipts) != 2 || len(a.prefs.NavigatorRecent) == 0 || reflect.DeepEqual(before, a.prefs.NavigatorRecent) {
+				t.Fatal("comparison success not projected", got)
+			}
+			if got.RequestID == "" || !logging && got.ActionID != "" {
+				t.Fatal("logging controls business identity", got)
+			}
+		})
+	}
+}
+
+func TestHistorySelectionNewTargetCancelsQueuedReadAndClosedPageRejects(t *testing.T) {
+	a, p, queue := historyReadFixture(t)
+	r := selectHistory(t, a, p, uiCommandArgs{Mode: "replace", Commits: []string{p.commits[1].OID}})
+	if r.Status != "accepted" {
+		t.Fatal(r)
+	}
+	clear := selectHistory(t, a, p, uiCommandArgs{Mode: "clear"})
+	frozen, _ := a.UICommandResult(r.RequestID)
+	if clear.Status != "completed" || frozen.Status != "canceled" {
+		t.Fatal(clear, frozen)
+	}
+	select {
+	case fn := <-queue:
+		fn()
+	case <-time.After(5 * time.Second):
+		t.Fatal("missing canceled callback")
+	}
+	if p.commit.OID != "" || p.selected.Len() != 0 || p.selectionPending {
+		t.Fatal("late callback overrode clear")
+	}
+	got, _ := a.UICommandResult(r.RequestID)
+	got.AfterToken = frozen.AfterToken
+	if !reflect.DeepEqual(got, frozen) {
+		t.Fatal("late callback changed frozen effects")
+	}
+	// An explicit page that is gone may not fall back to the active page.
+	args := uiCommandArgs{Mode: "all", Page: p.id, ProjectionToken: historyProjectionToken(p)}
+	a.current().pages = workspacenav.Tabs[*page]{}
+	if result := a.ExecuteUICommand(a.pageCommandRequest("history.select", string(commandArguments(args)))); result.Status != "rejected" {
+		t.Fatal("closed owner was retargeted", result)
+	}
+}
+
+func TestHistorySelectionLateReadPreservesReplacementFileAndReading(t *testing.T) {
+	for _, stage := range []string{"detail", "file"} {
+		t.Run(stage, func(t *testing.T) {
+			a, p, queue := historyReadFixture(t)
+			a.initializeSessionReadingOptions(a.current())
+			wait := func(r UICommandResult) UICommandResult { return finishHistorySelection(t, a, queue, r) }
+			oldCommit, newCommit := p.commits[1].OID, p.commits[0].OID
+			selectCommit := func(id string) UICommandResult {
+				return selectHistory(t, a, p, uiCommandArgs{Mode: "replace", Commits: []string{id}})
+			}
+			old := selectCommit(oldCommit)
+			if stage == "file" {
+				if done := wait(old); done.Status != "completed" || p.currentPath == "other.txt" {
+					t.Fatal("old commit needs a different file to select", done.Status, p.currentPath)
+				}
+				old = a.ExecuteUICommand(a.pageCommandRequest("file.select", `{"path":"other.txt"}`))
+			}
+			if old.Status != "accepted" {
+				t.Fatal("expected an outstanding read", old.Status, old.Error)
+			}
+			// Git has finished reading A. Hold its real UI callback until B is displayed.
+			late := receiveProfileCallback(t, queue)
+			if done := wait(selectCommit(newCommit)); done.Status != "completed" {
+				t.Fatal("replacement selection failed", done)
+			}
+			readRun(t, a, wait, "file.select", uiCommandArgs{Path: "README.md"})
+			readRun(t, a, wait, "editor.configure", uiCommandArgs{Scope: "page", Context: "full"})
+			if !p.hasDiff() || string(p.raw) != "# Second\n\nhello\n" {
+				t.Fatal("replacement file did not load")
+			}
+			pose := p.fileBodyReadingValue().Diff
+			pose.Y = 12
+			restoreBodyDiffFixture(p, pose)
+			version := p.bodyDocumentVersion
+			late()
+
+			state := a.UIState().Repositories[0].Pages[0]
+			saved := pageSnapshot(p)
+			if state.DisplayedTarget == nil || state.DisplayedTarget.Commit != newCommit || state.ReadingPending ||
+				state.Comparison.Old != oldCommit || state.Comparison.New != newCommit || state.File != "README.md" ||
+				p.bodyDocumentVersion != version || string(p.raw) != "# Second\n\nhello\n" {
+				t.Fatal("late read changed the displayed commit, comparison or file", state.DisplayedTarget, state.Comparison, state.File)
+			}
+			if state.EffectiveOptions.Context != "full" || saved.Reading.Diff == nil || !saved.Reading.Diff.ExpandUnchanged ||
+				saved.Reading.Diff.Y != 12 || saved.Commit != newCommit || saved.Comparison != state.Comparison || saved.CurrentPath != state.File {
+				t.Fatal("late read changed the replacement page checkpoint", saved.Reading.Diff)
+			}
+			if done, _ := a.UICommandResult(old.RequestID); done.Status != "canceled" || len(done.Receipts) != len(old.Receipts) {
+				t.Fatal("late read published an additional effect", done.Status, done.Receipts)
+			}
+		})
+	}
+}
+
+func TestHistorySelectionRestoreSelectedBDoesNotReplayOrUseAReading(t *testing.T) {
+	a, p, queue := historyReadFixture(t)
+	r := selectHistory(t, a, p, uiCommandArgs{Mode: "replace", Commits: []string{p.commits[1].OID}})
+	if r.Status != "accepted" {
+		t.Fatal(r)
+	}
+	p.queryText = "unsubmitted C"
+	saved := capturePage(p)
+	data, _ := json.Marshal(saved)
+	var decoded savedPage
+	if err := json.Unmarshal(data, &decoded); err != nil {
+		t.Fatal(err)
+	}
+	before := slices.Clone(a.prefs.NavigatorRecent)
+	a.current().stop()
+	// New application/process model; restorePage reads B, not history.select.
+	b := &App{prefs: defaults()}
+	q := newPage(p.repo, "restored", "history")
+	owner := &session{repo: p.repo, pages: workspacenav.Of(q)}
+	b.sessions = workspacenav.Of(owner)
+	restoredQueue, _ := gitSettingQueue(t, b)
+	q.restore = &decoded
+	b.readRestoredPage(owner, q)
+	deadline := time.After(10 * time.Second)
+	for q.historyJob.busy || q.detailJob.busy || q.fileJob.busy {
+		select {
+		case fn := <-restoredQueue:
+			fn()
+		case <-deadline:
+			t.Fatal("restore timeout")
+		}
+	}
+	if q.commit.OID != saved.Commit || q.queryText != "unsubmitted C" || len(b.commands.executions) != 0 || len(b.prefs.NavigatorRecent) != 0 {
+		t.Fatal("restore replayed or restored wrong target", q.commit.OID, q.queryText)
+	}
+	if !reflect.DeepEqual(before, a.prefs.NavigatorRecent) {
+		t.Fatal("cancel changed MRU")
+	}
+	_ = queue
+	owner.stop()
+	if b.bindingFactory != nil {
+		b.bindingFactory.Close()
+	}
+}
+
+func TestHistorySelectionPresentationChangesKeepCompletedFileReading(t *testing.T) {
+	a, p, wait := readingFixture(t)
+	readRun(t, a, wait, "file.select", uiCommandArgs{Path: "other.txt"})
+	for _, context := range []string{"full", "3", "full"} {
+		if r := a.invokeDiffReading(p, "diff.context", "test", uiCommandArgs{Context: context}); r.Status != "completed" {
+			t.Fatal(r)
+		}
+		p.infoY = 37
+		saved := capturePage(p)
+		if saved.CurrentPath != "other.txt" || saved.Reading.Diff == nil || saved.Reading.InfoY != 37 {
+			t.Fatal("display option discarded completed reading", context, saved.CurrentPath)
+		}
+		q := newPage(p.repo, "restored", "history")
+		applyPageInputs(q, saved)
+		if q.currentPath != "other.txt" || q.restoreReading == nil || q.restoreReading.Reading.Diff == nil {
+			t.Fatal("completed file reading not restorable")
+		}
+	}
+}
+
+func TestHistorySelectionTrailTracksExpandedWindow(t *testing.T) {
+	a, s, p := selectionFixture(t, 4, 40)
+	all := slices.Clone(p.commits)
+	p.commits = p.commits[:2]
+	p.graph = graph.Build(p.commits, nil)
+	p.more = true
+	selectHistory(t, a, p, uiCommandArgs{Mode: "replace", Commits: []string{all[0].OID}})
+	p.commits = all
+	p.graph = graph.Build(all, nil)
+	p.query.Limit = 4
+	p.more = false
+	p.historyJob.seq++
+	if visitAlreadyObserved(&s.navigation, p) {
+		t.Fatal("expanded window considered unchanged")
+	}
+	s.navigation.push(currentVisit(p))
+	selectHistory(t, a, p, uiCommandArgs{Mode: "replace", Commits: []string{all[1].OID}})
+	result := a.ExecuteUICommand(a.pageExportRequest("navigation.back", uiCommandArgs{}))
+	if result.Status != "accepted" && result.Status != "completed" {
+		t.Fatal("formal Back failed", result.Status, result.Error)
+	}
+	if len(p.commits) != 4 || p.more || p.query.Limit != 4 || p.commit.OID != all[0].OID {
+		t.Fatal("Back lost expanded history window", len(p.commits), p.more, p.query)
+	}
+}
+
+func TestHistorySelectionHeadlessAndBackgroundDelivery(t *testing.T) {
+	for _, scene := range []string{"headless", "A-B-A"} {
+		t.Run(scene, func(t *testing.T) {
+			a, p, queue := historyReadFixture(t)
+			wait := func(r UICommandResult) UICommandResult { return finishHistorySelection(t, a, queue, r) }
+			other := openOtherNavigationRepo(t, a, wait)
+			target := p.commits[1].OID
+			owner := a.historyOwnerGuard(a.sessionForPage(p), p).Owner
+			otherPose := fileBodyPoseKey(other)
+			if scene == "headless" {
+				a.uiPost = nil
+			} else {
+				readRun(t, a, wait, "repo.activate", uiCommandArgs{Repository: p.repo.Identity()})
+			}
+			result := selectHistory(t, a, p, uiCommandArgs{Mode: "replace", Commits: []string{target}})
+			if scene == "A-B-A" {
+				if result.Status != "accepted" {
+					t.Fatal(result)
+				}
+				deliver := receiveProfileCallback(t, queue)
+				readRun(t, a, wait, "repo.activate", uiCommandArgs{Repository: other.repo.Identity()})
+				readRun(t, a, wait, "repo.activate", uiCommandArgs{Repository: p.repo.Identity()})
+				deliver()
+				result = wait(result)
+			} else if a.current().current() != other {
+				t.Fatal("headless command moved foreground")
+			}
+			queried, ok := a.UICommandResult(result.RequestID)
+			if !ok || result.Status != "completed" || queried.AfterToken != result.AfterToken || len(result.Receipts) != 2 || result.Receipts[1].Effects[0].Kind != "history.detail.ready" || result.Receipts[1].Effects[0].After.Owner != owner || p.commit.OID != target || p.sourceRev != target || p.currentPath != "README.md" || string(p.raw) != "# First\n" || fileBodyPoseKey(other) != otherPose || string(other.raw) != "repository B\n" {
+				t.Fatal("detail installed on wrong owner or lost completion", scene, result, p.currentPath, string(p.raw))
+			}
+		})
+	}
+}
+
+func TestHistorySelectionLateDeliveryAfterCloseUndo(t *testing.T) {
+	a, p, wait := readingFixture(t)
+	ensureUndoStorage(t, a)
+	readRun(t, a, wait, "file.history", uiCommandArgs{Path: "README.md", Revision: p.repo.Head})
+	original := a.current().current()
+	if len(original.commits) < 2 {
+		t.Fatal("file history fixture", len(original.commits))
+	}
+	queue := fileSelectionQueue(a)
+	drain := func(r UICommandResult) UICommandResult { return finishHistorySelection(t, a, queue, r) }
+	pending := selectHistory(t, a, original, uiCommandArgs{Mode: "replace", Commits: []string{original.commits[1].OID}})
+	if pending.Status != "accepted" {
+		t.Fatal(pending)
+	}
+	deliver := receiveProfileCallback(t, queue)
+	readRun(t, a, drain, "page.close", uiCommandArgs{Page: original.id})
+	readRun(t, a, drain, "history.undo", uiCommandArgs{})
+	replacement := a.current().current()
+	if replacement == original || replacement.id != original.id {
+		t.Fatal("undo did not reopen original page ID")
+	}
+	pose := fileBodyPoseKey(replacement)
+	deliver()
+	result, _ := a.UICommandResult(pending.RequestID)
+	if result.Status != "canceled" || len(result.Receipts) != 1 || fileBodyPoseKey(replacement) != pose {
+		t.Fatal("old detail reached reopened page", result)
+	}
+}
+
+func TestHistorySelectionHeadlessReadErrorAndRetry(t *testing.T) {
+	a, p, _ := historyReadFixture(t)
+	a.uiPost = nil
+	target := p.commits[1].OID
+	gitDir := filepath.Join(p.repo.Path, ".git")
+	moved := filepath.Join(t.TempDir(), "offline.git")
+	if err := os.Rename(gitDir, moved); err != nil {
+		t.Fatal(err)
+	}
+	selectTarget := func() UICommandResult {
+		return selectHistory(t, a, p, uiCommandArgs{Mode: "replace", Commits: []string{target}})
+	}
+	failed := selectTarget()
+	if err := os.Rename(moved, gitDir); err != nil {
+		t.Fatal(err)
+	}
+	if failed.Status != "failed" || len(failed.Receipts) != 2 || failed.Receipts[1].Effects[0].Kind != "history.detail.failed" || p.detailJob.busy {
+		t.Fatal("headless read failure did not settle", failed)
+	}
+	done := selectTarget()
+	if done.Status != "completed" || len(done.Receipts) != 2 || done.Receipts[1].Effects[0].Kind != "history.detail.ready" || p.sourceRev != target || string(p.raw) != "# First\n" {
+		t.Fatal("retry did not install requested commit", done, p.currentPath)
+	}
+}

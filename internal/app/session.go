@@ -1,0 +1,246 @@
+package app
+
+import "xggit/internal/stdwidgets"
+
+import (
+	"maps"
+	"sort"
+	"xggit/internal/gitread"
+)
+
+// Saved sessions intentionally contain query inputs, not cached Git objects.
+// Reopening always re-reads repository state through the read-only service.
+type savedSession struct {
+	EntryID, SourceID                   string `json:",omitempty"`
+	SideCursorKey                       string
+	SidePosition                        stdwidgets.ListPosition
+	FilterCollapsed                     map[string]bool
+	Temporary                           string
+	Trail                               savedTrail
+	Undo, Redo                          []savedUndo
+	GroupSort                           map[string]sidebarOrder
+	Collapsed                           map[string]bool
+	Pages                               []savedPage
+	WorkPages                           []savedPage
+	Active                              int
+	RefsOnly                            bool `json:",omitempty"` // legacy migration
+	SideMode                            string
+	Path                                string
+	Included, Hidden                    map[string]bool
+	Text, Kind, QueryPath, Since, Until string
+	SideFilter, SideSort                string
+	Folds                               map[string]bool
+}
+
+func (a *App) captureSessions() {
+	a.prefs.OpenSessions, a.prefs.ActiveRepo = a.captureSessionState()
+}
+
+// Capture the current owner-thread reading, without changing prefs mirrors or
+// running a user action. A lifecycle retaining it uses cloneCatalogReading to
+// detach all nested reading values before installing a different owner.
+func captureSessionReading(s *session) savedSession {
+	if s.unavailable != nil {
+		return *s.unavailable
+	}
+	p := s.pages.At(0)
+	var pages []savedPage
+
+	for _, page := range s.pages.All() {
+		pages = append(pages, pageSnapshot(page))
+	}
+	var workPages []savedPage
+	paths := make([]string, 0, len(s.workPages))
+	for path := range s.workPages {
+		if path != s.repo.Path {
+			paths = append(paths, path)
+		}
+	}
+	sort.Strings(paths)
+	for _, path := range paths {
+		workPages = append(workPages, pageSnapshot(s.workPages[path]))
+	}
+	inputs := captureInputs(p)
+	if pages[0].Inputs != nil {
+		inputs = pages[0].Inputs
+	}
+	return savedSession{Temporary: s.temporary, Trail: captureTrail(s), Undo: saveUndo(s.undo.past), Redo: saveUndo(s.undo.future), WorkPages: workPages, Pages: pages, Active: s.pages.Index(), Path: s.repo.Location(), Text: inputs.Text, Kind: inputs.Kind, QueryPath: inputs.Path, Since: inputs.Since, Until: inputs.Until, Folds: p.folds}
+}
+
+func (a *App) captureSessionState() ([]savedSession, string) {
+	var sessions []savedSession
+	active := a.prefs.ActiveRepo
+	for _, s := range a.sessions.All() {
+		a.captureSidebarComponentReading(s)
+		sessions = append(sessions, captureSessionReading(s))
+	}
+	seen := map[string]bool{}
+	if a.catalog.store != nil {
+		catalog := a.catalog.store.Snapshot()
+		for i := range sessions {
+			saved := &sessions[i]
+			lookup := a.sessions.At(i).repo.Identity()
+			if a.sessions.At(i).unavailable != nil && saved.SourceID != "" {
+				lookup = saved.SourceID
+			}
+			ref, ok := catalog.Resolve(lookup)
+			if !ok {
+				ref, ok = catalog.Resolve(saved.Path)
+			}
+			if ok {
+				saved.EntryID, saved.SourceID = ref.EntryID, ref.SourceID
+			}
+		}
+	}
+	for _, saved := range sessions {
+		seen[saved.Path] = true
+	}
+	for _, saved := range a.restore {
+		if _, pending := a.pendingRestores[saved.Path]; pending && !seen[saved.Path] {
+			sessions = append(sessions, saved)
+			seen[saved.Path] = true
+		}
+	}
+	if s := a.current(); s != nil {
+		active = s.repo.Location()
+	} else if _, pending := a.pendingRestores[active]; !pending {
+		active = ""
+	}
+	return sessions, active
+}
+func (a *App) restoreSession(s *session, snapshots ...savedSession) {
+	defer a.initializeSessionReadingOptions(s)
+	if len(snapshots) == 0 {
+		snapshots = a.restore
+	}
+	for _, saved := range snapshots {
+		if !a.catalogReadingMatches(saved, s) {
+			continue
+		}
+		p := s.pages.At(0)
+		s.current().sidePosition = saved.SidePosition
+		s.current().sideReadingVersion++
+		s.current().filterCollapsed = maps.Clone(saved.FilterCollapsed)
+		s.temporary = saved.Temporary
+		s.current().groupSort = maps.Clone(saved.GroupSort)
+		s.current().sideMode = saved.SideMode
+		if s.current().sideMode == "" && saved.RefsOnly {
+			s.current().sideMode = "仅引用"
+		}
+		s.current().sideMode = sidebarMode(s)
+		s.current().collapsed = saved.Collapsed
+		if saved.Included != nil {
+			s.current().included = saved.Included
+		}
+		if saved.Hidden != nil {
+			s.current().hidden = saved.Hidden
+		}
+		if saved.Folds != nil {
+			p.folds = saved.Folds
+		}
+		p.queryText, p.queryKind, p.queryPath = saved.Text, saved.Kind, saved.QueryPath
+		p.since, p.until = saved.Since, saved.Until
+		s.current().sideFilter, s.current().sideSort = saved.SideFilter, normalizedSidebarSort(saved.SideSort)
+		s.current().sideCursorKey = saved.SideCursorKey
+		if len(saved.Pages) > 0 {
+			pages := make([]*page, len(saved.Pages))
+			for i, v := range saved.Pages {
+				if v.Sidebar == nil {
+					v.Sidebar = &savedSidebar{Filter: saved.SideFilter, Sort: saved.SideSort, Mode: saved.SideMode, Cursor: saved.SideCursorKey, Position: saved.SidePosition, Collapsed: saved.Collapsed, FilterCollapsed: saved.FilterCollapsed, GroupSort: saved.GroupSort}
+				}
+				if v.ReferenceMode == "" && i == 0 {
+					v.ReferenceMode = "all"
+					if len(saved.Included) > 0 {
+						v.ReferenceMode = "selected"
+					}
+					v.Included, v.Hidden = cloneFlags(saved.Included), cloneFlags(saved.Hidden)
+				}
+				p := newPage(s.repo, v.Title, v.Kind)
+				applyPageInputs(p, v)
+				snapshot := v
+				p.restore = &snapshot
+				pages[i] = p
+			}
+			mains := map[string]*page{}
+			for _, v := range saved.WorkPages {
+				if v.Sidebar == nil {
+					v.Sidebar = &savedSidebar{Filter: saved.SideFilter, Sort: saved.SideSort, Mode: saved.SideMode, Cursor: saved.SideCursorKey, Position: saved.SidePosition, Collapsed: saved.Collapsed, FilterCollapsed: saved.FilterCollapsed, GroupSort: saved.GroupSort}
+				}
+				if v.ReferenceMode == "" && v.Kind == "history" {
+					v.ReferenceMode = "all"
+					if len(saved.Included) > 0 {
+						v.ReferenceMode = "selected"
+					}
+					v.Included, v.Hidden = cloneFlags(saved.Included), cloneFlags(saved.Hidden)
+				}
+				p := newPage(s.repo, v.Title, v.Kind)
+				applyPageInputs(p, v)
+				snapshot := v
+				p.restore = &snapshot
+				key := gitread.Placeholder(v.Path).Path
+				if key != "" && key != s.repo.Path {
+					mains[key] = p
+				}
+			}
+			s.installSourcePages(pages, saved.Active, mains)
+		}
+		restoreTrail(s, saved.Trail)
+		s.undo.past = loadUndo(saved.Undo)
+		s.undo.future = loadUndo(saved.Redo)
+		s.normalizeUndoGroups()
+		break
+	}
+}
+func (a *App) nextOpen() {
+	if a.closing || a.openJob.busy {
+		return
+	}
+	if len(a.openQueue) > 0 {
+		path := a.openQueue[0]
+		a.openQueue = a.openQueue[1:]
+		a.readRepositorySnapshot(path)
+	} else if a.restoreActive != "" {
+		for _, s := range a.sessions.All() {
+			if s.repo.Location() == a.restoreActive {
+				a.selectRepository(s)
+				break
+			}
+		}
+		a.restoreActive = ""
+	}
+	if len(a.openQueue) == 0 && !a.openJob.busy {
+		a.startupNavigated = false
+	}
+	a.finishWorkspaceStartup()
+}
+
+func pageSnapshot(p *page) savedPage {
+	// A history read is still reconstructing an already-installed snapshot.
+	// Do not save an empty reader/selection if exit or a periodic checkpoint
+	// happens between repository identity, history and file completions.
+	for _, saved := range []*savedPage{p.restore, p.restoreIdentity, p.restoreDetail, p.restoreSearch} {
+		if saved == nil {
+			continue
+		}
+		v := *saved
+		normalizeLegacySearch(&v)
+		v.PageID = p.id
+		v.RelatedOrigin = p.relatedOrigin
+		v.RequestedQuery = savedRequestedQuery(p)
+		v.FailedQuery = failedQuery(p)
+		v.Sidebar = capturePageSidebar(p)
+		v.ReadingOptions = encodePageReadingOptions(p.readingOptions)
+		if p.inputsRestored || p.restoreDetail != nil {
+			v.Collaboration = p.savedCollaborationView()
+			v.Reading = saved.readingWithPageContext(p)
+			v.DiffContext, v.FullContext = p.diffContext, p.fullContext
+		}
+		v.ReferenceMode, v.Included, v.Hidden = p.referenceMode, cloneFlags(p.included), cloneFlags(p.hidden)
+		if p.inputsRestored {
+			v.Inputs = captureInputs(p)
+			v.SearchText, v.SearchKind, v.SearchRegexp = p.queryText, p.queryKind, p.searchRegexp
+		}
+		return v
+	}
+	return capturePage(p)
+}

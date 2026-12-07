@@ -1,0 +1,480 @@
+package app
+
+import (
+	"encoding/json"
+	"math"
+	"os"
+	"reflect"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/egoist/mygo/ui"
+	"xggit/internal/buildinfo"
+	"xggit/internal/gitread"
+	"xggit/internal/updateexec"
+	"xggit/internal/workspacenav"
+)
+
+func TestActivitySettingsAndPanelRestoreWithoutReplay(t *testing.T) {
+	a, _, _ := operationFixture(t)
+	a.loadWorkspace()
+	defer a.resume.store.Close()
+	for _, bad := range []string{`{}`, `{"enabled":null}`, `{"enabled":"false"}`} {
+		if r := a.ExecuteUICommand(a.pageCommandRequest("activity.configure", bad)); r.Status != "rejected" {
+			t.Fatal(r)
+		}
+	}
+	for _, cmd := range []UICommandRequest{commandRequest("activity.configure", `{"enabled":false}`), commandRequest("activity.panel", `{"visible":true}`)} {
+		if r := a.ExecuteUICommand(cmd); r.Status != "completed" {
+			t.Fatal(r)
+		}
+	}
+	installSettingsViewFixture(a)
+	enabled := true
+	a.settingsDraft.ActivityMotion = &enabled
+	v := a.UIState()
+	*v.Drafts.Settings.ActivityMotion = false
+	if !*a.settingsDraft.ActivityMotion {
+		t.Fatal("query aliases settings draft")
+	}
+	data, err := a.workspaceSnapshot()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var saved workspaceState
+	if err = json.Unmarshal(data, &saved); err != nil {
+		t.Fatal(err)
+	}
+	if !saved.Panels.Activity || !*saved.Panels.SettingsDraft.ActivityMotion {
+		t.Fatal("missing panel/draft state")
+	}
+	b := &App{}
+	b.load()
+	b.resume = &workspaceRuntime{panels: &saved.Panels}
+	b.restorePanels()
+	if !b.activity.open || !b.prefs.ActivityMotionDisabled || !*b.settingsDraft.ActivityMotion || len(b.commands.order) != 0 || b.activity.view.Metrics().HasClock || b.updates.job.busy {
+		t.Fatal("restore replayed an action or applied a draft")
+	}
+	if !readingSettings(b.prefs, readingPrefs{}).ActivityMotionDisabled {
+		t.Fatal("old draft overwrites new preference")
+	}
+	if r := a.ExecuteUICommand(a.pageCommandRequest("settings.apply", `{}`)); r.Status != "completed" || a.prefs.ActivityMotionDisabled {
+		t.Fatal(r)
+	}
+	if r := a.ExecuteUICommand(a.pageCommandRequest("activity.panel", `{"visible":false}`)); r.Status != "completed" || a.activity.open {
+		t.Fatal(r)
+	}
+	// A failed atomic save leaves the effective preference alone.
+	t.Setenv("XGGIT_STATE_DIR", t.TempDir()+"/not-a-directory")
+	if err = os.WriteFile(prefPathDir(), []byte("x"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if r := a.ExecuteUICommand(a.pageCommandRequest("activity.configure", `{"enabled":false}`)); r.Status != "failed" || a.prefs.ActivityMotionDisabled {
+		t.Fatal(r)
+	}
+}
+
+// Kept local so tests never write to the user's settings path.
+func prefPathDir() string { return strings.TrimSuffix(prefPath(), "/settings.json") }
+
+func TestActivityUsesRuntimeJobsAndManualUpdateOnly(t *testing.T) {
+	a, s, p := operationFixture(t)
+	a.diagnostic.job.busy = true
+	a.diagnostic.liveJob.busy = true
+	if v := a.activityUIState(); v.Mode != "idle" || len(v.Jobs) != 0 {
+		t.Fatal(v)
+	}
+	p.fileJob.busy = true
+	p.fileJob.seq = 4
+	s.moduleJob.busy = true
+	q := newPage(s.repo, "Other page", "blame")
+	s.pages.Append(q)
+	q.historyJob.busy = true
+	a.updates.candidate = &updateOffer{Summary: updateexec.Summary{Version: "99.1.0"}}
+	v := a.UIState()
+	if v.Activity.Mode != "tasks" || !v.Activity.UpdateAvailable || len(v.Activity.Jobs) != 3 {
+		t.Fatal(v.Activity)
+	}
+	for i := 0; i < 4; i++ {
+		if a.UIState().Token != v.Token {
+			t.Fatal("query advances animation")
+		}
+	}
+	if a.updates.job.busy || a.updates.installing || a.updates.downloaded.Load() != 0 {
+		t.Fatal("query starts download")
+	}
+	a.updates.job.busy = true
+	if next := a.activityUIState(); next.Mode != "tasks" || len(next.Jobs) != len(v.Activity.Jobs) {
+		t.Fatal("update row duplicated as a generic task", next)
+	}
+	a.updates.job.busy = false
+	a.updates.transaction.Phase = "installed"
+	a.updates.transaction.Version = buildinfo.Version
+	if a.activityHasUpdate() {
+		t.Fatal("current version marked as available")
+	}
+}
+
+func TestActivityDirectCancelTargetsBackgroundPageAndRejectsStale(t *testing.T) {
+	a, s, p := operationFixture(t)
+	q := newPage(s.repo, "Other", "history")
+	s.pages.Append(q)
+	s.pages.SelectAt(1)
+	p.fileJob = job{busy: true, seq: 4}
+	q.fileJob = job{busy: true, seq: 9}
+	a.activity.open = true
+	jobs := a.activityJobs()
+	if len(jobs) != 2 || jobs[0].Cancel == nil || jobs[1].Cancel == nil {
+		t.Fatal(jobs)
+	}
+	var args uiCommandArgs
+	if err := json.Unmarshal(jobs[0].Cancel.Arguments, &args); err != nil || args.Page != p.id || args.Generation != "4" {
+		t.Fatal("background cancel lacks exact owner", args, err)
+	}
+	for _, j := range a.UIState().Jobs {
+		if j.Name == "file" && j.Owner == p.id && !reflect.DeepEqual(j.Cancel, jobs[0].Cancel) {
+			t.Fatal("activity and public job cancellation diverged")
+		}
+	}
+	// Render a captured row so the current page can change independently.
+	tt := ui.NewTester(func(c *ui.Context) { a.activityPanel(c, jobs[:1]) }, 420, 360)
+	if err := tt.Click("取消 · 读取文件"); err != nil {
+		t.Fatal(err)
+	}
+	last, _ := a.UICommandResult(a.commands.order[len(a.commands.order)-1])
+	if p.fileJob.busy || !q.fileJob.busy || !a.activity.open || s.current() != q || last.CommandID != "task.cancel" || last.Status != "completed" || last.Receipts[0].Effects[0].After.Task.Owner != p.id {
+		t.Fatal("row canceled foreground instead of captured background task", last)
+	}
+	p.fileJob = job{busy: true, seq: 5}
+	count := len(a.commands.order)
+	a.cancelTaskFromUI(jobs[0].Cancel)
+	if len(a.commands.order) != count || a.error != "任务已变化，请重新查询" || !p.fileJob.busy || !q.fileJob.busy {
+		t.Fatal("stale row canceled replacement", a.error)
+	}
+	// Queries return detached DTOs and don't operate on the tasks.
+	next := a.activityJobs()
+	next[0].Cancel.Arguments[0] = ' '
+	var valid uiCommandArgs
+	if err := json.Unmarshal(a.activityJobs()[0].Cancel.Arguments, &valid); err != nil || valid.Generation != "5" {
+		t.Fatal("query aliases model", err)
+	}
+}
+
+func TestRepositoryReadCancelBannerAndActivityRestore(t *testing.T) {
+	for _, surface := range []string{"banner", "activity"} {
+		t.Run(surface, func(t *testing.T) {
+			a, _, p := operationFixture(t)
+			a.loadWorkspace()
+			defer a.resume.store.Close()
+			p.queryText = "unsubmitted"
+			p.currentPath = "README.md"
+			a.openJob = job{busy: true, seq: 6}
+			p.fileJob = job{busy: true, seq: 7}
+			a.activity.open = surface == "activity"
+			settings := preferenceKey(a.prefs)
+			tt := ui.NewTester(func(c *ui.Context) {
+				if surface == "banner" {
+					a.shellView(c)
+				} else {
+					a.activityPanel(c, a.activityJobs())
+				}
+			}, 420, 360)
+			label := "取消"
+			if surface == "activity" {
+				label = "取消 · 读取仓库"
+			}
+			if err := tt.Click(label); err != nil {
+				t.Fatal(err)
+			}
+			last, _ := a.UICommandResult(a.commands.order[len(a.commands.order)-1])
+			if a.openJob.busy || !p.fileJob.busy || p.queryText != "unsubmitted" || p.currentPath != "README.md" || preferenceKey(a.prefs) != settings || last.CommandID != "task.cancel" || last.Status != "completed" {
+				t.Fatal("cancel lost unrelated task, draft or setting", last)
+			}
+			if surface == "banner" && tt.HasText("正在读取仓库…") || surface == "activity" && tt.HasText(label) {
+				t.Fatal("finished job kept a cancel control")
+			}
+			data, err := a.workspaceSnapshot()
+			if err != nil {
+				t.Fatal(err)
+			}
+			var saved workspaceState
+			if err = json.Unmarshal(data, &saved); err != nil {
+				t.Fatal(err)
+			}
+			b := &App{prefs: defaults(), resume: &workspaceRuntime{panels: &saved.Panels}}
+			b.restorePanels()
+			if b.activity.open != a.activity.open || len(b.activityJobs()) != 0 || len(b.commands.order) != 0 || saved.Sessions[0].Text != "unsubmitted" || saved.Sessions[0].Pages[0].CurrentPath != "README.md" {
+				t.Fatal("restoration replayed cancellation or lost reading")
+			}
+		})
+	}
+}
+
+func TestDirectReadCancelControlsCompactAndLocalized(t *testing.T) {
+	for _, locale := range []string{"zh-Hans", "en"} {
+		for _, width := range []int{240, 480} {
+			a, _, _ := operationFixture(t)
+			a.prefs.Language = locale
+			a.openJob = job{busy: true, seq: 2}
+			for _, surface := range []string{"banner", "activity"} {
+				tt := ui.NewTester(func(c *ui.Context) {
+					if surface == "banner" {
+						a.shellView(c)
+					} else {
+						a.activityPanel(c, a.activityJobs())
+					}
+				}, width, 360)
+				tt.SetLocale(locale)
+				settleKeyboard(tt)
+				label := a.tr("取消")
+				if surface == "activity" {
+					label = a.tr("取消") + " · " + a.tr("读取仓库")
+				}
+				r, ok := tt.Find(label)
+				if !ok || r.X < 0 || r.Y < 0 || r.X+r.W > float32(width) || r.Y+r.H > 360 {
+					t.Fatal("cancel control clipped", locale, width, surface, r)
+				}
+				if surface == "banner" {
+					bell, found := tt.Find(a.tr("通知记录"))
+					if !found || r.X+r.W > bell.X || r.Y < bell.Y || r.Y+r.H > bell.Y+bell.H {
+						t.Fatal("progress control must be left of the bell on the same row", locale, width, r, bell)
+					}
+				} else if math.Abs(float64(r.W-26)) > .01 || math.Abs(float64(r.H-24)) > .01 {
+					t.Fatal("activity cancel size changed", locale, width, r)
+				}
+			}
+		}
+	}
+}
+
+func TestRepositoryReadCancelDuringStartupKeepsPendingReading(t *testing.T) {
+	a, _, p := operationFixture(t)
+	a.loadWorkspace()
+	defer a.resume.store.Close()
+	p.queryText, p.currentPath = "pending draft", "README.md"
+	a.captureSessions()
+	first := a.prefs.OpenSessions[0]
+	second := first
+	second.Path = "/other-pending-repo"
+	a.sessions = workspacenav.Tabs[*session]{}
+	a.restore = []savedSession{first, second}
+	a.pendingRestores = map[string]savedSession{first.Path: first, second.Path: second}
+	a.openQueue = []string{second.Path}
+	a.prefs.ActiveRepo = first.Path
+	a.openJob = job{busy: true, seq: 3}
+	tt := ui.NewTester(a.shellView, 420, 260)
+	if err := tt.Click("取消"); err != nil {
+		t.Fatal(err)
+	}
+	data, err := a.workspaceSnapshot()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var saved workspaceState
+	if err = json.Unmarshal(data, &saved); err != nil {
+		t.Fatal(err)
+	}
+	if a.openJob.busy || len(a.openQueue) != 0 || !reflect.DeepEqual(saved.Sessions, a.restore) || saved.ActiveRepo != first.Path {
+		t.Fatal("startup cancellation lost unread saved pages or continued queue")
+	}
+}
+
+func TestActivityPaintOnlyAnimationAndReducedMotion(t *testing.T) {
+	a, _, _ := operationFixture(t)
+	a.refreshTheme()
+	builds := 0
+	tt := ui.NewTester(func(c *ui.Context) { builds++; c.SetTheme(a.theme); a.titleBarView(c, 1000) }, 1000, 300)
+	tt.SetTitleBar(ui.TitleBar{Left: 69, Height: 32})
+	settleKeyboard(tt)
+	phase := a.activity.view.Metrics().Phase
+	count := builds
+	tt.Advance(400 * time.Millisecond)
+	if a.activity.view.Metrics().Phase != phase || builds != count {
+		t.Fatal("settled idle title bar scheduled work")
+	}
+	a.updates.job.busy = true
+	tt.Frame()
+	before := a.UIState().Token
+	count = builds
+	phase = a.activity.view.Metrics().Phase
+	tt.Advance(400 * time.Millisecond)
+	if a.activity.view.Metrics().Phase <= phase || builds != count || a.UIState().Token != before {
+		t.Fatal("animation rebuilt UI or changed semantic state", builds, count, a.activity.view.Metrics().Phase, phase)
+	}
+	a.updates.job.busy = false
+	tt.Frame()
+	for range 20 {
+		tt.Advance(80 * time.Millisecond)
+	}
+	phase = a.activity.view.Metrics().Phase
+	tt.Advance(400 * time.Millisecond)
+	if a.activity.view.Metrics().Phase != phase {
+		t.Fatal("activity motion did not settle")
+	}
+	a.updates.job.busy = true
+	tt.SetPreferences(ui.Preferences{ReduceMotion: true})
+	settleKeyboard(tt)
+	phase = a.activity.view.Metrics().Phase
+	tt.Advance(400 * time.Millisecond)
+	if a.activity.view.Metrics().Phase != phase {
+		t.Fatal("reduced motion still animates")
+	}
+	tt.SetPreferences(ui.Preferences{})
+	a.prefs.ActivityMotionDisabled = true
+	tt.Frame()
+	phase = a.activity.view.Metrics().Phase
+	tt.Advance(time.Second)
+	if a.activity.view.Metrics().Phase != phase {
+		t.Fatal("saved motion setting ignored")
+	}
+}
+
+func TestActivityRecentsUseStableCommandsAndSourceIsolation(t *testing.T) {
+	a, s, p := operationFixture(t)
+	s.refs = []gitread.Ref{{Name: "refs/heads/main", Kind: "branch"}}
+	a.prefs.NavigatorRecent = []navVisit{
+		{Common: s.repo.Identity(), Worktree: s.repo.Path, Kind: "branch", Target: "refs/heads/main", Label: "main"},
+		{Common: s.repo.Identity(), Worktree: s.repo.Path, Kind: "commit", Target: "refs/heads/main", Label: "commit"},
+		{Common: s.repo.Identity(), Worktree: s.repo.Path, SourceID: "other-source", Kind: "commit", Target: strings.Repeat("a", 40)},
+		{Common: "other", Worktree: s.repo.Path, Kind: "commit", Target: "other"},
+	}
+	recent := a.activityRecents()
+	if len(recent) != 3 || recent[0].ID == recent[1].ID || recent[0].Command != "history.locate" || recent[2].Disabled == "" {
+		t.Fatal(recent)
+	}
+	p.kind = "revision"
+	p.query = gitread.Query{Tips: []string{strings.Repeat("a", 40)}, Kind: "提交"}
+	// A reused empty result is loaded, rather than an unstarted placeholder.
+	p.historyJob.completed = true
+	rememberRecentPage(t, a, p)
+	items := a.activityRecents()
+	if items[0].Command != "navigation.recent.open" || items[0].Disabled != "" {
+		t.Fatal(items)
+	}
+	// UI click uses the same validated recent command and existing page, no Git.
+	a.uiPost = func(fn func()) { fn() }
+	tt := ui.NewTester(func(c *ui.Context) { a.titleBarView(c, 1000) }, 1000, 600)
+	if err := tt.Click("活动与最近浏览"); err != nil {
+		t.Fatal(err)
+	}
+	if err := tt.Click(items[0].Title); err != nil {
+		t.Fatal(err)
+	}
+	if a.activity.open || s.current() != p || s.pages.Len() != 1 {
+		t.Fatal("recent activation did not reuse page")
+	}
+}
+
+func TestActivityCompactGeometryAndPopover(t *testing.T) {
+	for _, width := range []int{480, 640, 757, 1100} {
+		for _, hidden := range []bool{false, true} {
+			for _, locale := range []string{"zh-Hans", "en"} {
+				a := navFixture()
+				a.refreshTheme()
+				a.prefs.SidebarHidden = hidden
+				tt := ui.NewTester(func(c *ui.Context) { c.SetTheme(a.theme); a.titleBarView(c, float32(width)) }, width, 360)
+				tt.SetLocale(locale)
+				tt.SetTitleBar(ui.TitleBar{Left: 69, Right: 0, Height: 32})
+				settleKeyboard(tt)
+				if hidden {
+					name := "显示侧栏"
+					if locale == "en" {
+						name = "Show sidebar"
+					}
+					if _, ok := tt.Find(name); !ok {
+						t.Fatal("hidden sidebar cannot be reopened", width, locale)
+					}
+				}
+				label := "活动与最近浏览"
+				close := "关闭活动面板"
+				if locale == "en" {
+					label = "Activity and recents"
+					close = "Close activity"
+				}
+				r, ok := tt.Find(label)
+				if !ok || r.X < 83 || r.X+r.W > float32(width) || r.H > 32 {
+					t.Fatal(width, hidden, locale, r)
+				}
+				name, named := tt.Find("xggit")
+				if !named {
+					t.Fatal("adaptive name visibility", width, hidden, name, r)
+				}
+				if named {
+					if name.W < 24 || name.H > 24 || name.X < r.X || name.X+name.W > r.X+r.W {
+						t.Fatal("name clipped", name, r)
+					}
+					if math.Abs(float64(name.X-r.X-4)) > .5 || a.activity.view.Metrics().Canvas.X != r.X || a.activity.view.Metrics().Canvas.W != r.W {
+						t.Fatal("name inset or full particle field changed", name, r, a.activity.view.Metrics().Canvas)
+					}
+					if err := tt.Click("xggit"); err != nil {
+						t.Fatal(err)
+					}
+					if !a.activity.open {
+						t.Fatal("name no longer shares hotspot")
+					}
+				} else {
+					if err := tt.Click(label); err != nil {
+						t.Fatal(err)
+					}
+				}
+				r, ok = tt.Find(close)
+				if !ok || r.X < 0 || r.X+r.W > float32(width) || r.Y+r.H > 360 {
+					t.Fatal("popover outside window", width, r)
+				}
+				if err := tt.Click(close); err != nil {
+					t.Fatal(err)
+				}
+				if a.activity.open {
+					t.Fatal("panel did not close")
+				}
+			}
+		}
+	}
+}
+
+func TestActivityPanelHasSemanticIconsAndRecentDetails(t *testing.T) {
+	a, s, p := operationFixture(t)
+	p.kind = "blame"
+	p.queryPath = "src/file.go"
+	p.query.Tips = []string{strings.Repeat("a", 40)}
+	p.sourceRev = p.query.Tips[0]
+	rememberRecentPage(t, a, p)
+	p.fileJob.busy = true
+	v := a.activityUIState()
+	if len(v.Jobs) != 1 || appIcons[v.Jobs[0].Icon] == nil {
+		t.Fatal(v.Jobs)
+	}
+	if len(v.Recent) != 1 || v.Recent[0].PageKind != "blame" || v.Recent[0].Icon != "blame" || !strings.Contains(v.Recent[0].Summary, a.short(p.query.Tips[0])) {
+		t.Fatal(v.Recent)
+	}
+	s.workJob.busy = true
+	a.activity.open = true
+	tt := ui.NewTester(func(c *ui.Context) { a.titleBarView(c, 900) }, 900, 500)
+	settleKeyboard(tt)
+	for _, label := range []string{"应用更新", "任务图标 · 读取文件", "浏览类型图标 · blame"} {
+		if _, ok := tt.Find(label); !ok {
+			t.Fatal("missing panel icon", label)
+		}
+	}
+	for _, kind := range []string{"blame", "compare", "tag", "search", "working"} {
+		if icon := activityRecentIcon("page", kind); appIcons[icon] == nil || icon == "worktree" {
+			t.Fatal(kind, icon)
+		}
+	}
+}
+
+func TestActivityRecentSnapshotDetachedAndBounded(t *testing.T) {
+	a, s, _ := operationFixture(t)
+	for i := 0; i < 30; i++ {
+		a.prefs.NavigatorRecent = append(a.prefs.NavigatorRecent, navVisit{Common: s.repo.Identity(), Worktree: s.repo.Path, Kind: "commit", Target: strings.Repeat("a", 40), Label: "A"})
+	}
+	v := a.UIState()
+	if len(v.Activity.Recent) != 8 {
+		t.Fatal(len(v.Activity.Recent))
+	}
+	v.Activity.Recent[0].Title = "changed"
+	if reflect.DeepEqual(v.Activity.Recent, a.activityUIState().Recent) {
+		t.Fatal("snapshot mutation affected runtime")
+	}
+}

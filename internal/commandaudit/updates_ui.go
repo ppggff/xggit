@@ -1,0 +1,156 @@
+package commandaudit
+
+import (
+	"go/ast"
+	"go/token"
+	"slices"
+	"strings"
+)
+
+func updatesUISource(r *Report, rel string, file *ast.File) {
+	view, model, host := strings.HasPrefix(rel, "internal/updatesui/"), strings.HasPrefix(rel, "internal/updatesview/"), rel == "internal/app/updates_host.go"
+	if !view && !model && !host {
+		return
+	}
+	issue := func(reason string) { r.Violations = append(r.Violations, "updates "+reason+": "+rel) }
+	aliases := map[string]string{}
+	for _, imp := range file.Imports {
+		path := literal(imp.Path)
+		name := path[strings.LastIndex(path, "/")+1:]
+		if imp.Name != nil {
+			name = imp.Name.Name
+		}
+		aliases[name] = path
+		allowed := []string{"maps", "slices", "github.com/egoist/mygo/ui"}
+		if view {
+			allowed = []string{"time", "github.com/egoist/mygo/ui", "xggit/internal/updatesview"}
+		}
+		if !host && (!slices.Contains(allowed, path) || name == "." || name == "_") {
+			issue("UI imports authority")
+		}
+	}
+	for _, decl := range file.Decls {
+		fn, _ := decl.(*ast.FuncDecl)
+		if host && fn != nil && fn.Name.Name == "consumeUpdatesActions" {
+			for _, text := range []string{"a.commandRun() != f.run", "a.updates.panelSession != f.session", "a.updatesScene() != v.Scene", "a.updateProjectionToken() != v.Token", "action.Key != f.keys[action.Kind]", "f.requests[action.Kind]", "a.ExecuteUICommand(request)"} {
+				if !strings.Contains(nodePublicationText(fn.Body), text) {
+					issue("original panel or frozen action guard missing")
+				}
+			}
+		}
+		if host {
+			if fn == nil || fn.Name.Name != "updatesView" {
+				continue
+			}
+			ast.Inspect(fn.Body, func(n ast.Node) bool {
+				switch x := n.(type) {
+				case *ast.FuncLit:
+					issue("assembly captures business closure")
+				case *ast.CallExpr:
+					if !slices.Contains([]string{"updatesui.New", "a.updatesProjection", "a.updatesUI.Render", "frame.model.Values", "a.consumeUpdatesActions", "err.Error"}, nodePublicationText(x.Fun)) {
+						issue("assembly executes unbounded helper")
+					}
+				case *ast.AssignStmt:
+					if x.Tok != token.DEFINE {
+						for _, lhs := range x.Lhs {
+							if !slices.Contains([]string{"a.updatesUI", "a.error"}, nodePublicationText(lhs)) {
+								issue("assembly writes business state")
+							}
+						}
+					}
+				}
+				return true
+			})
+			continue
+		}
+		if gen, ok := decl.(*ast.GenDecl); ok && gen.Tok == token.VAR {
+			issue("UI retains global authority")
+		}
+		if fn != nil && fn.Name.IsExported() {
+			contracts := map[string][2][]string{"New": {{"Values", "[]Line", "map[string]string"}, {"Snapshot"}}, "Values": {{}, {"Values"}}, "Lines": {{}, {"[]Line"}}, "Text": {{"string"}, {"string"}}}
+			if view {
+				contracts = map[string][2][]string{"New": {{}, {"*Runtime"}}, "Render": {{"*ui.Context", "updatesview.Snapshot"}, {"[]Action"}}}
+			}
+			contract, ok := contracts[fn.Name.Name]
+			if !ok || !closedRendererAPI(fn, aliases, contract) {
+				issue("API permits hidden authority")
+			}
+		}
+		ast.Inspect(decl, func(n ast.Node) bool {
+			switch x := n.(type) {
+			case *ast.InterfaceType, *ast.ChanType:
+				issue("UI hides authority carrier")
+			case *ast.GoStmt:
+				issue("UI starts unowned async work")
+			case *ast.Ident:
+				if slices.Contains([]string{"any", "error", "App", "session", "page", "prefs", "Store", "Repo", "Binding", "UICommandRequest"}, x.Name) {
+					issue("UI retains business owner")
+				}
+			case *ast.StarExpr:
+				if !(view && slices.Contains([]string{"Runtime", "ui.Context"}, settingsType(x.X, aliases))) {
+					issue("UI exposes writable pointer")
+				}
+			case *ast.Field:
+				if _, ok := x.Type.(*ast.FuncType); ok {
+					issue("UI stores callback")
+				}
+			case *ast.TypeSpec:
+				if x.Assign.IsValid() {
+					issue("UI aliases authority")
+				}
+				if _, ok := x.Type.(*ast.FuncType); ok {
+					issue("UI aliases callback")
+				}
+				if fields, ok := x.Type.(*ast.StructType); ok {
+					for _, field := range fields.Fields.List {
+						text := settingsType(field.Type, aliases)
+						allowed := slices.Contains([]string{"string", "bool", "uint8", "uint64", "float32", "float64", "ui.Color"}, text)
+						if model {
+							allowed = allowed || slices.Contains([]string{"Section", "ActionKind", "Button"}, text)
+							for _, name := range field.Names {
+								allowed = allowed || x.Name.Name == "Snapshot" && !name.IsExported() && map[string]string{"values": "Values", "lines": "[]Line", "labels": "map[string]string"}[name.Name] == text
+							}
+						} else {
+							allowed = allowed || slices.Contains([]string{"updatesview.ActionKind", "[]Action"}, text)
+							if len(field.Names) == 1 {
+								name := field.Names[0]
+								allowed = allowed || x.Name.Name == "Runtime" && !name.IsExported() && map[string]string{"frame": "updatesview.Snapshot", "actions": "[]Action"}[name.Name] == text
+							}
+						}
+						if !allowed {
+							issue("projection or report leaks authority field")
+						}
+					}
+				}
+			case *ast.SelectorExpr:
+				if pkg, ok := x.X.(*ast.Ident); ok && aliases[pkg.Name] == "github.com/egoist/mygo/ui" {
+					allowed := []string{"Color"}
+					if view {
+						allowed = []string{"Button", "Center", "Column", "Context", "Element", "End", "Modal", "PrimaryButton", "Progress", "Row", "Scroll", "Text"}
+					}
+					if !slices.Contains(allowed, x.Sel.Name) {
+						issue("renderer uses unreviewed SDK entry")
+					}
+				}
+				if view && slices.Contains([]string{"Window", "Application", "Services", "WriteClipboard", "OpenURL", "FileDialog", "Exec", "Run", "ReadFile", "WriteFile", "Use", "Provide"}, x.Sel.Name) {
+					issue("UI executes outside semantic port")
+				}
+			}
+			return true
+		})
+		if fn != nil {
+			required := map[string][]string{}
+			if model {
+				required = map[string][]string{"New": {"lines: slices.Clone(lines)", "labels: maps.Clone(labels)"}, "Lines": {"return slices.Clone(s.lines)"}}
+			} else {
+				required = map[string][]string{"button": {"c.Key(button.Key)"}, "Render": {"c.Key(v.Scene)", "c.Key(v.Scene+\":close\")"}}
+			}
+			body := nodePublicationText(fn.Body)
+			for _, text := range required[fn.Name.Name] {
+				if !strings.Contains(body, text) {
+					issue("projection clone or fixed native identity missing")
+				}
+			}
+		}
+	}
+}

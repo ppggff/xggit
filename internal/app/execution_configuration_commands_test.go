@@ -1,0 +1,302 @@
+package app
+
+import (
+	"os"
+	"path/filepath"
+	"testing"
+
+	"xggit/internal/gitread"
+	"xggit/internal/repocatalog"
+)
+
+func TestExecutionConfigurationActualFactsAndDetachedProjection(t *testing.T) {
+	a, _, _ := operationFixture(t)
+	_, wait := gitSettingQueue(t, a)
+	value := appGitWrapper(t)
+	r := a.ExecuteUICommand(a.pageExportRequest("git.configure", uiCommandArgs{Executable: uiText(value)}))
+	if r.Status != "accepted" || r.Target == nil || r.Target.ExecutionConfiguration == nil || r.Target.Owner != (commandKernelOwner{}) {
+		t.Fatal("missing application target", r.Status)
+	}
+	r = wait(r.RequestID)
+	if r.Status != "completed" || len(presentationFacts(r, "git.probed")) != 1 || len(presentationFacts(r, "git.configured")) != 1 || a.prefs.GitExecutable != value {
+		t.Fatal("configuration lacks actual probe and saved prefix", r.Status)
+	}
+	f := presentationFacts(r, "git.configured")[0].After.ExecutionConfiguration
+	if f.Configured != value || f.Path != value || f.Version == "" || f.AppliedKey == "" {
+		t.Fatal("wrong configuration fact", f)
+	}
+	projection := a.gitUIState()
+	projection.Probe.Version = "external mutation"
+	if a.git.probe.Version == projection.Probe.Version {
+		t.Fatal("probe pointer leaked into UI")
+	}
+	f.Configured = "external mutation"
+	again, _ := a.UICommandResult(r.RequestID)
+	if presentationFacts(again, "git.configured")[0].After.ExecutionConfiguration.Configured != value {
+		t.Fatal("receipt target aliases caller")
+	}
+	if a.commands.executions[r.RequestID].configuration.binding != nil {
+		t.Fatal("terminal retained binding")
+	}
+}
+func TestExecutionConfigurationSaveFailureRetainsRealProbePrefix(t *testing.T) {
+	a, _, _ := operationFixture(t)
+	queue, wait := gitSettingQueue(t, a)
+	value := appGitWrapper(t)
+	r := a.ExecuteUICommand(a.pageExportRequest("git.configure", uiCommandArgs{Executable: uiText(value)}))
+	fn := <-queue
+	if err := os.Mkdir(prefPath(), 0700); err != nil {
+		t.Fatal(err)
+	}
+	fn()
+	r = wait(r.RequestID)
+	if r.Status != "failed" || r.Error.Code != "settings_save_failed" || a.prefs.GitExecutable != "" || a.git.active != nil || a.git.probe == nil || a.git.probe.Executable != value || len(presentationFacts(r, "git.probed")) != 1 || len(presentationFacts(r, "git.configured")) != 0 {
+		t.Fatal("failed save confused verification with application", r.Status, r.Error)
+	}
+	record := retainedCommandRecord(t, a, r.ActionID)
+	if record.Status != "partial" || !record.AfterApplied || record.Receipts == nil || len(record.Receipts.Items) != 1 || record.Receipts.Items[0].Effects[0].Kind != "git.probed" {
+		t.Fatal("save failure lost actual Git probe prefix", record.Status)
+	}
+}
+func TestExecutionConfigurationSettingsSessionABACancelsOldApply(t *testing.T) {
+	a, _, _ := operationFixture(t)
+	queue, wait := gitSettingQueue(t, a)
+	installSettingsViewFixture(a)
+	value := appGitWrapper(t)
+	a.settingsDraft.GitExecutable = value
+	r := a.ExecuteUICommand(a.pageExportRequest("settings.apply", uiCommandArgs{}))
+	fn := <-queue
+	original := a.settingsDraft.Font
+	auxiliaryRun(t, a, "panel.close", uiCommandArgs{Panel: "settings"})
+	auxiliaryRun(t, a, "settings.open", uiCommandArgs{})
+	fn()
+	r = wait(r.RequestID)
+	if r.Status != "canceled" || a.git.probe != nil || a.git.active != nil || len(r.Receipts) != 0 || a.settingsDraft.Font != original {
+		t.Fatal("ABA result installed after a newer settings intent", r.Status)
+	}
+}
+func TestExecutionConfigurationUnchangedGitAppliesSettingsWithoutTask(t *testing.T) {
+	a, _, _ := operationFixture(t)
+	installSettingsViewFixture(a)
+	a.settingsDraft.Font = "formal saved font"
+	a.uiPost = nil
+	r := a.ExecuteUICommand(a.pageExportRequest("settings.apply", uiCommandArgs{}))
+	if r.Status != "completed" || a.settings || a.prefs.Font != "formal saved font" || a.git.job.busy || len(r.Tasks) != 0 || len(presentationFacts(r, "settings.applied")) != 1 || len(presentationFacts(r, "settings.closed")) != 1 || len(presentationFacts(r, "git.probed")) != 0 {
+		t.Fatal("synchronous settings bypassed formal publication", r.Status, r.Error)
+	}
+	b := &App{}
+	b.load()
+	if b.prefs.Font != "formal saved font" {
+		t.Fatal("saved settings were not installed on load")
+	}
+}
+func TestExecutionConfigurationMergesUnrelatedNavigationDuringProbe(t *testing.T) {
+	a, _, _ := operationFixture(t)
+	queue, wait := gitSettingQueue(t, a)
+	value := appGitWrapper(t)
+	r := a.ExecuteUICommand(a.pageExportRequest("git.configure", uiCommandArgs{Executable: uiText(value)}))
+	fn := <-queue
+	a.prefs.RecentRepos = []string{filepath.Join(t.TempDir(), "new recent")}
+	fn()
+	r = wait(r.RequestID)
+	if r.Status != "completed" || len(a.prefs.RecentRepos) != 1 || a.prefs.GitExecutable != value {
+		t.Fatal("configuration replaced navigation made during verification", r.Status)
+	}
+}
+func TestExecutionConfigurationFactCloneAndEquality(t *testing.T) {
+	f := commandKernelExecutionConfiguration{Configured: "old", Candidate: "candidate", Version: "git version fixture", SettingsSession: 9}
+	x := commandKernelTarget{ExecutionConfiguration: &f}
+	y := x.clone()
+	if !x.equal(y) || y.ExecutionConfiguration == x.ExecutionConfiguration {
+		t.Fatal("configuration clone not independent")
+	}
+	y.ExecutionConfiguration.SettingsSession++
+	if x.equal(y) {
+		t.Fatal("configuration session missing from equality")
+	}
+}
+func TestExecutionConfigurationStartupIsNotRestoredUserCommand(t *testing.T) {
+	a, _, _ := operationFixture(t)
+	queue, _ := gitSettingQueue(t, a)
+	a.verifyStartupGit()
+	(<-queue)()
+	if a.git.active == nil || len(a.commands.executions) != 0 || len(a.actions.Snapshot()) != 0 {
+		t.Fatal("startup verification replayed a user command")
+	}
+	copied := a.gitUIState()
+	copied.Probe = &gitread.Executor{Version: "replacement"}
+	if a.git.probe.Version == copied.Probe.Version {
+		t.Fatal("startup query leaked state")
+	}
+}
+
+// Fixture-only installation for rendering tests; production settings use the formal publisher.
+func (a *App) applySettings() {
+	a.prefs = readingSettings(a.prefs, a.settingsDraft)
+	a.syncReadingSettings()
+}
+
+func TestExecutionConfigurationCatalogFailureKeepsSavedPrefixAndPartialRecord(t *testing.T) {
+	for _, id := range []string{"git.configure", "settings.apply"} {
+		t.Run(id, func(t *testing.T) {
+			a, _, _ := operationFixture(t)
+			a.save()
+			catalogLoadForTest(t, a)
+			queue, wait := gitSettingQueue(t, a)
+			value := appGitWrapper(t)
+			args := uiCommandArgs{Executable: uiText(value)}
+			if id == "settings.apply" {
+				installSettingsViewFixture(a)
+				a.settingsDraft.GitExecutable = value
+				args = uiCommandArgs{}
+			}
+			r := a.ExecuteUICommand(a.pageExportRequest(id, args))
+			fn := <-queue
+			a.catalog.store.Close()
+			fn()
+			r = wait(r.RequestID)
+			kind := "git.configured"
+			if id == "settings.apply" {
+				kind = "settings.applied"
+			}
+			if r.Status != "failed" || r.Error.Code != "catalog_save_failed" || a.prefs.GitExecutable != value || len(presentationFacts(r, "git.probed")) != 1 || len(presentationFacts(r, kind)) != 1 || len(presentationFacts(r, "catalog.execution.synced")) != 0 || len(r.Tasks) != 1 || r.Tasks[0].Status != "error" {
+				t.Fatal("catalog failure erased prefix or contradicted task result", r.Status, r.Error, r.Tasks)
+			}
+			records := a.actions.Snapshot()
+			last := records[len(records)-1]
+			if last.Status != "partial" || !last.AfterApplied || last.Receipts.Summary().Count != len(r.Receipts) {
+				t.Fatal("catalog failure lost its actual partial record", last.Status, last.AfterApplied)
+			}
+			b := &App{}
+			b.load()
+			if b.prefs.GitExecutable != value {
+				t.Fatal("real saved settings prefix missing")
+			}
+		})
+	}
+}
+func TestExecutionConfigurationPublishesOnlyActualDefaultCatalogChange(t *testing.T) {
+	a, _, _ := operationFixture(t)
+	a.save()
+	catalogLoadForTest(t, a)
+	_, wait := gitSettingQueue(t, a)
+	value := appGitWrapper(t)
+	before := a.catalog.store.Snapshot()
+	r := a.ExecuteUICommand(a.pageExportRequest("git.configure", uiCommandArgs{Executable: uiText(value)}))
+	r = wait(r.RequestID)
+	facts := presentationFacts(r, "catalog.execution.synced")
+	after := a.catalog.store.Snapshot()
+	if r.Status != "completed" || len(facts) != 1 || facts[0].Before.Catalog.Revision != before.Revision || facts[0].After.Catalog.Revision != after.Revision || facts[0].After.Catalog.ApplicationGit != value || after.Revision != before.Revision+1 {
+		t.Fatal("actual default profile write missing", r.Status, r.Error)
+	}
+	if len(after.Entries) != len(before.Entries) || len(after.Connections) != len(before.Connections) {
+		t.Fatal("default Git changed unrelated catalog data")
+	}
+}
+func TestExecutionConfigurationSyncSettingsPreservesActualProbeCandidate(t *testing.T) {
+	a, _, _ := operationFixture(t)
+	_, wait := gitSettingQueue(t, a)
+	value := appGitWrapper(t)
+	r := a.ExecuteUICommand(a.pageExportRequest("git.probe", uiCommandArgs{Executable: uiText(value)}))
+	r = wait(r.RequestID)
+	if r.Status != "completed" || a.git.candidate != value || a.prefs.GitExecutable != "" {
+		t.Fatal("probe fixture failed")
+	}
+	installSettingsViewFixture(a)
+	a.settingsDraft.Font = "new font"
+	r = a.ExecuteUICommand(a.pageExportRequest("settings.apply", uiCommandArgs{}))
+	facts := presentationFacts(r, "settings.applied")
+	if r.Status != "completed" || len(facts) != 1 || *facts[0].After.ExecutionConfiguration != a.executionConfigurationFact() || a.git.candidate != value {
+		t.Fatal("synchronous fact differs from actual probe candidate", r.Status)
+	}
+}
+func TestExecutionConfigurationSyncSaveFailureKeepsDraftAndNoEffects(t *testing.T) {
+	a, _, _ := operationFixture(t)
+	installSettingsViewFixture(a)
+	a.settingsDraft.Font = "must remain draft"
+	if err := os.Mkdir(prefPath(), 0700); err != nil {
+		t.Fatal(err)
+	}
+	r := a.ExecuteUICommand(a.pageExportRequest("settings.apply", uiCommandArgs{}))
+	if r.Status != "failed" || r.Error.Code != "settings_save_failed" || !a.settings || a.prefs.Font == a.settingsDraft.Font || len(r.Receipts) != 0 || len(r.Tasks) != 0 {
+		t.Fatal("synchronous save failure applied or closed draft", r.Status, r.Error)
+	}
+}
+
+func TestExecutionConfigurationIndependentProbeUsesCurrentPanelObservation(t *testing.T) {
+	a, _, _ := operationFixture(t)
+	queue, wait := gitSettingQueue(t, a)
+	installSettingsViewFixture(a)
+	value := appGitWrapper(t)
+	r := a.ExecuteUICommand(a.pageExportRequest("git.probe", uiCommandArgs{Executable: uiText(value)}))
+	fn := <-queue
+	auxiliaryRun(t, a, "panel.close", uiCommandArgs{Panel: "settings"})
+	fn()
+	r = wait(r.RequestID)
+	facts := presentationFacts(r, "git.probed")
+	if r.Status != "completed" || len(facts) != 1 || *facts[0].After.ExecutionConfiguration != a.executionConfigurationFact() {
+		t.Fatal("unbound panel state was frozen into actual probe fact", r.Status)
+	}
+}
+
+func TestExecutionConfigurationSameValueRetryRepairsPartialCatalogFailure(t *testing.T) {
+	a, _, _ := operationFixture(t)
+	a.save()
+	catalogLoadForTest(t, a)
+	queue, wait := gitSettingQueue(t, a)
+	value := appGitWrapper(t)
+	r := a.ExecuteUICommand(a.pageExportRequest("git.configure", uiCommandArgs{Executable: uiText(value)}))
+	fn := <-queue
+	a.catalog.store.Close()
+	fn()
+	r = wait(r.RequestID)
+	if r.Status != "failed" || r.Error.Code != "catalog_save_failed" || a.catalog.err == "" {
+		t.Fatal("missing initial partial failure")
+	}
+	reopened, err := repocatalog.Open(filepath.Dir(prefPath()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	a.catalog.store = reopened
+	t.Cleanup(reopened.Close)
+	r = a.ExecuteUICommand(a.pageExportRequest("git.configure", uiCommandArgs{Executable: uiText(value)}))
+	r = wait(r.RequestID)
+	if r.Status != "completed" || a.catalog.err != "" || a.catalog.message != "" || a.error != "" || len(presentationFacts(r, "catalog.execution.synced")) != 1 || a.catalog.store.Snapshot().Executions[repocatalog.LocalDefaultExecution].Git != value {
+		t.Fatal("same-value retry did not repair catalog and release management", r.Status, r.Error)
+	}
+	installSettingsViewFixture(a)
+	a.settingsDraft.Font = "unrelated font"
+	r = a.ExecuteUICommand(a.pageExportRequest("settings.apply", uiCommandArgs{}))
+	if r.Status != "completed" || len(presentationFacts(r, "catalog.execution.synced")) != 0 {
+		t.Fatal("consistent default rewritten by unrelated settings")
+	}
+}
+
+func TestExecutionConfigurationDifferentValueRecoveryRetainsUnrelatedError(t *testing.T) {
+	a, _, _ := operationFixture(t)
+	a.save()
+	catalogLoadForTest(t, a)
+	queue, wait := gitSettingQueue(t, a)
+	first := appGitWrapper(t)
+	r := a.ExecuteUICommand(a.pageExportRequest("git.configure", uiCommandArgs{Executable: uiText(first)}))
+	fn := <-queue
+	a.catalog.store.Close()
+	fn()
+	r = wait(r.RequestID)
+	if r.Status != "failed" || a.catalog.err == "" {
+		t.Fatal("missing initial failure")
+	}
+	reopened, err := repocatalog.Open(filepath.Dir(prefPath()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	a.catalog.store = reopened
+	t.Cleanup(reopened.Close)
+	a.error = "another operation failed"
+	second := appGitWrapper(t)
+	r = a.ExecuteUICommand(a.pageExportRequest("git.configure", uiCommandArgs{Executable: uiText(second)}))
+	r = wait(r.RequestID)
+	if r.Status != "completed" || a.catalog.err != "" || a.catalog.message != "" || a.error != "another operation failed" || a.prefs.GitExecutable != second || a.catalog.store.Snapshot().Executions[repocatalog.LocalDefaultExecution].Git != second || len(presentationFacts(r, "catalog.execution.synced")) != 1 {
+		t.Fatal("recovery left stale catalog or erased unrelated error", r.Status, r.Error)
+	}
+}

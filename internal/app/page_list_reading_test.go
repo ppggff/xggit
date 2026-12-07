@@ -1,0 +1,104 @@
+package app
+
+import (
+	"slices"
+	"testing"
+
+	"github.com/egoist/mygo/ui"
+	"xggit/internal/gitread"
+	"xggit/internal/stdwidgets"
+)
+
+func TestPageTopCommandPreservesSelectedTargetsAndStoresReadingPosition(t *testing.T) {
+	a, p, wait := readingFixture(t)
+	anchor := p.commit.OID
+	beyond := stdwidgets.ListPosition{Row: 4, Offset: 2}
+	p.restoreHistoryPosition(beyond)
+	readRun(t, a, wait, "page.top", uiCommandArgs{})
+	if p.commit.OID != anchor || p.historyViewportPosition() != (stdwidgets.ListPosition{}) || capturePage(p).Reading.History != (stdwidgets.ListPosition{}) {
+		t.Fatal("history top changed the selected commit or lost the saved position")
+	}
+	s := a.current()
+	for _, kind := range []string{"search", "blame", "todo", "working", "compare", "tag"} {
+		t.Run(kind, func(t *testing.T) {
+			q := newPage(p.repo, kind+"-top", kind)
+			s.pages.Append(q)
+			q.currentPath = "other.txt"
+			q.restoreSearchPosition(beyond)
+			q.restoreBlamePosition(beyond)
+			q.restoreFilesPosition(beyond, "other.txt")
+			q.tagX, q.tagY = 8, 90
+			if q.todo != nil {
+				q.todo.Selected, q.todo.ListScroll, q.todo.FindReveal = "selected", 150, 30
+			}
+			readRun(t, a, wait, "page.top", uiCommandArgs{Page: q.id})
+			saved := capturePage(q)
+			var ok bool
+			switch kind {
+			case "search":
+				ok = saved.Reading.Matches == (stdwidgets.ListPosition{})
+			case "blame":
+				ok = saved.Reading.Blame == (stdwidgets.ListPosition{})
+			case "working", "compare":
+				ok = saved.Reading.Files == (stdwidgets.ListPosition{}) && q.currentPath == "other.txt"
+			case "todo":
+				ok = q.todo.Selected == "selected" && q.todo.ListScroll == 0 && q.todo.FindReveal == 0
+			case "tag":
+				ok = q.tagY == 0 && q.tagX == 8
+			}
+			if !ok {
+				t.Fatal("wrong saved position or changed selection", saved.Reading)
+			}
+		})
+	}
+}
+
+func TestExpandedCommitHighlightsAppliedFilterAndLiveLocate(t *testing.T) {
+	a, p, wait := readingFixture(t)
+	p.commit.Message = "subject\n\nBody Cache and 你好\nnext line"
+	p.query = gitread.Query{Kind: "提交信息", Text: "^Body Cache", Regexp: true}
+	p.queryText = "next line"
+	readRun(t, a, wait, "history.find", uiCommandArgs{Mode: "locate", Query: uiText("你好")})
+	readRun(t, a, wait, "layout.panel", uiCommandArgs{Panel: "commit-info", Visible: uiBool(true)})
+	var hits []string
+	ui.NewTester(func(c *ui.Context) {
+		value := a.projectDetail(c, a.current(), p, true).model.Values().CommitInfo
+		if value.Font != a.prefs.Font || value.FontSize != a.prefs.FontSize {
+			t.Fatal("expanded info did not use the code font")
+		}
+		hits = nil
+		for _, run := range value.Message {
+			if run.Weight == 600 {
+				hits = append(hits, run.Text)
+			}
+		}
+	}, 1000, 500)
+	if !slices.Equal(hits, []string{"Body Cache", "你好"}) {
+		t.Fatalf("wrong expanded match spans %q", hits)
+	}
+}
+
+func TestHistorySearchReusesCompleteLoadedPagination(t *testing.T) {
+	a, p, wait := readingFixture(t)
+	a.prefs.AutoHistoryLimit, a.prefs.HistoryBatch = 1, 1
+	readRun(t, a, wait, "history.search", uiCommandArgs{Kind: "message", Query: uiText("")})
+	if !p.more || len(p.commits) != 1 || p.loadedFilter == nil {
+		t.Fatalf("expected a partial base window, got %d rows, more=%v", len(p.commits), p.more)
+	}
+	readRun(t, a, wait, "history.load", uiCommandArgs{Mode: "all"})
+	if p.more || len(p.commits) != 2 {
+		t.Fatalf("expected to finish paging, got %d rows, more=%v", len(p.commits), p.more)
+	}
+	base := p.loadedFilter
+	if base == nil {
+		t.Fatal("lost the loaded source after pagination")
+	}
+	readRun(t, a, wait, "history.search", uiCommandArgs{Kind: "message", Query: uiText("First")})
+	if p.loadedFilter != base || len(p.commits) != 1 || p.commits[0].Subject() != "First" {
+		t.Fatal("command did not reuse the original complete base")
+	}
+	readRun(t, a, wait, "history.search", uiCommandArgs{Kind: "message", Query: uiText("")})
+	if p.loadedFilter != base || p.historyIndex.Len() != 2 || !p.more {
+		t.Fatal("clearing the search lost the original index or default paging")
+	}
+}

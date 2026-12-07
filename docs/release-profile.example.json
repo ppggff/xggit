@@ -1,0 +1,7 @@
+{
+  "version": "0.1.1",
+  "channel": "stable",
+  "identifier": "dev.xggit.desktop",
+  "feed": "https://downloads.example.org/xggit/stable/update-darwin-arm64.json",
+  "publicKey": "REPLACE_WITH_BASE64_ED25519_PUBLIC_KEY"
+}

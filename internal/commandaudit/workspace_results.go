@@ -1,0 +1,262 @@
+package commandaudit
+
+import (
+	"go/ast"
+	"go/token"
+	"slices"
+	"strings"
+)
+
+// Workspace reads carry concrete data to one command publication or one
+// installed-snapshot port. No arbitrary apply closure or ambient nil fallback.
+func workspaceResultSource(r *Report, rel string, file *ast.File) {
+	app := strings.HasPrefix(rel, "internal/app/")
+	history := rel == "internal/app/history_read_result.go"
+	detail := rel == "internal/app/detail_read_result.go"
+	domain := strings.HasPrefix(rel, "internal/detailread/") || rel == "internal/historyread/window.go"
+	if !app && !domain {
+		return
+	}
+	issue := func(reason string) { r.Violations = append(r.Violations, "workspace result "+reason+": "+rel) }
+	aliases := map[string]string{}
+	for _, imp := range file.Imports {
+		path := literal(imp.Path)
+		alias := path[strings.LastIndex(path, "/")+1:]
+		if imp.Name != nil {
+			alias = imp.Name.Name
+		}
+		aliases[alias] = path
+		payloadError := rel == "internal/detailread/payload.go" && (path == "io/fs" || path == "errors")
+		if domain && (!payloadError && !slices.Contains([]string{"context", "fmt", "path", "slices", "maps", "time", "strings", "xggit/internal/gitread", "xggit/internal/graph"}, path) || alias == "." || alias == "_") {
+			issue("domain imports authority or hidden dependency")
+		}
+	}
+	// Read services may express a duration, but may not introduce timers,
+	// callbacks or ambient clocks through the newly allowed time import.
+	if domain {
+		ast.Inspect(file, func(n ast.Node) bool {
+			if sel, ok := n.(*ast.SelectorExpr); ok {
+				if id, ok := sel.X.(*ast.Ident); ok && aliases[id.Name] == "time" && sel.Sel.Name != "Second" {
+					issue("domain time authority exceeds duration constant")
+				}
+			}
+			return true
+		})
+	}
+	h, d := "internal/app/history_read_result.go:", "internal/app/detail_read_result.go:"
+	owners := map[string][]string{
+		"prepareHistoryRead":            {h + "historyMode", h + "readRestoredHistory", h + "readRepositoryHistory"},
+		"beginHistoryRead":              {h + "beginHistoryRead", "internal/app/external_observation.go:readExternalPage", h + "historyMode", h + "readRestoredHistory", h + "readRepositoryHistory"},
+		"readRestoredHistory":           {"internal/app/page_restore_read.go:continueRestoredPageRead"},
+		"readRepositoryHistory":         {"internal/app/repository_snapshot_read.go:publishRepositorySnapshotRead"},
+		"publishCommandHistoryResult":   {h + "beginHistoryRead"},
+		"installSnapshotHistoryResult":  {h + "beginHistoryRead"},
+		"prepareHistoryInstallation":    {h + "publishCommandHistoryResult", h + "installSnapshotHistoryResult"},
+		"installHistoryResult":          {h + "publishCommandHistoryResult", h + "installSnapshotHistoryResult"},
+		"continueCommandHistoryResult":  {h + "publishCommandHistoryResult"},
+		"continueSnapshotHistoryResult": {h + "installSnapshotHistoryResult"},
+		"prepareDetailRead":             {"internal/app/external_observation.go:readExternalPage", d + "readCommandDetail", d + "readRestoredDetail", d + "readSnapshotHistoryDetail", d + "readFileSide"},
+		"beginDetailRead":               {d + "beginDetailRead", "internal/app/external_observation.go:readExternalPage", d + "readCommandDetail", d + "readRestoredDetail", d + "readSnapshotHistoryDetail", d + "readFileSide"},
+		"readRestoredDetail":            {"internal/app/page_restore_read.go:continueRestoredPageRead"},
+		"readSnapshotHistoryDetail":     {h + "continueSnapshotHistoryResult"},
+		"readFileSide":                  {"internal/app/reading_transition.go:applyReadingTransition"},
+		"publishCommandDetailResult":    {d + "beginDetailRead"},
+		"installSnapshotDetailResult":   {d + "beginDetailRead"},
+		"installDetailResult":           {d + "publishCommandDetailResult", d + "installSnapshotDetailResult"},
+	}
+	types := map[string][]string{
+		"historyReadPlan": {"internal/app/external_observation.go:readExternalPage", h + "", h + "history", h + "historyMode", h + "prepareHistoryRead", h + "readRestoredHistory", h + "readRepositoryHistory", h + "beginHistoryRead", h + "sourceCurrent", h + "historyReadCurrent", h + "prepareHistoryInstallation", h + "publishCommandHistoryResult", h + "installSnapshotHistoryResult", h + "installHistoryResult", h + "continueCommandHistoryResult", h + "continueSnapshotHistoryResult", h + "discardHistoryRead", d + "readSnapshotHistoryDetail"},
+	}
+	retired := []string{"publishPageBody", "pageBodyResult", "publishHistoryDetail", "publishDetailReading", "readingTransitionFailure", "loadDirectoryTree", "directoryFailure", "loadFiles", "publishReadingFile", "selectReadingFile", "readHistory", "readIndexedHistory", "selectionChanged", "selectCommit"}
+	for _, decl := range file.Decls {
+		fn, _ := decl.(*ast.FuncDecl)
+		key := rel + ":"
+		if fn != nil {
+			key += fn.Name.Name
+		}
+		if gen, ok := decl.(*ast.GenDecl); ok && gen.Tok != token.TYPE && (history || detail) {
+			ast.Inspect(gen, func(n ast.Node) bool {
+				if id, ok := n.(*ast.Ident); ok && slices.Contains([]string{"historyReadPlan", "detailReadPlan", "historyReadResult", "detailReadResult"}, id.Name) {
+					issue("global retains read lifetime or result authority")
+				}
+				return true
+			})
+		}
+		calls := map[ast.Expr]bool{}
+		selectors := map[*ast.Ident]bool{}
+		ast.Inspect(decl, func(n ast.Node) bool {
+			if call, ok := n.(*ast.CallExpr); ok {
+				calls[call.Fun] = true
+			}
+			if sel, ok := n.(*ast.SelectorExpr); ok {
+				selectors[sel.Sel] = true
+			}
+			return true
+		})
+		ast.Inspect(decl, func(n ast.Node) bool {
+			if typ, ok := n.(*ast.TypeSpec); ok && (history || detail || domain) {
+				ast.Inspect(typ.Type, func(n ast.Node) bool {
+					switch n.(type) {
+					case *ast.FuncType, *ast.InterfaceType, *ast.ChanType:
+						issue("model hides callback, interface or channel authority")
+					}
+					return true
+				})
+			}
+			var name string
+			var expression ast.Expr
+			switch x := n.(type) {
+			case *ast.SelectorExpr:
+				name, expression = x.Sel.Name, x
+				if id, ok := x.X.(*ast.Ident); ok {
+					if (history || detail) && aliases[id.Name] == "github.com/egoist/mygo/ui" && !slices.Contains([]string{"ListPosition", "Start", "Center"}, x.Sel.Name) {
+						issue("result port retains native UI capability")
+					}
+					path := aliases[id.Name]
+					if path == "xggit/internal/historyread" && x.Sel.Name == "ReadWindow" && (key != h+"beginHistoryRead" || !calls[x]) {
+						issue("history reader escapes original worker")
+					}
+					if domain && (path == "io/fs" && name != "ErrNotExist" || path == "errors" && name != "Is") {
+						issue("payload imports filesystem or unsupported error capability")
+					}
+					if path == "xggit/internal/detailread" {
+						switch name {
+						case "Files", "Tree":
+							issue("detail listing escapes selection service")
+						case "Select", "ReadFile":
+							owner := "internal/app/file_content.go:readSelection"
+							if name == "ReadFile" {
+								owner = "internal/app/file_payload_cache.go:load"
+							}
+							if key != owner || !calls[x] {
+								issue("detail reader escapes original worker")
+							}
+						}
+					}
+				}
+			case *ast.Ident:
+				if app && slices.Contains(retired, x.Name) {
+					issue("retired generic body or detail chain returned")
+				}
+				if (history || detail || domain) && x.Name == "any" {
+					issue("model hides untyped authority")
+				}
+				if allowed, ok := types[x.Name]; ok && !slices.Contains(allowed, key) {
+					issue("plan leaks outside concrete owner")
+				}
+				if app && slices.Contains([]string{"detailReadPlan", "detailReadResult"}, x.Name) && !detail {
+					issue("detail plan leaks outside concrete owner")
+				}
+				if !selectors[x] && !(fn != nil && fn.Name == x) {
+					name, expression = x.Name, x
+				}
+			}
+			if name == "commitFileSelection" && (key != "internal/app/file_selection_execution.go:applyFileSelection" || !calls[expression]) {
+				issue("file publisher escapes original command")
+			}
+			if allowed, ok := owners[name]; ok && (!slices.Contains(allowed, key) || !calls[expression]) {
+				issue("publisher or installer escapes concrete owner " + name)
+			}
+			return true
+		})
+		if fn != nil && fn.Name.Name == "commitFileSelection" {
+			if rel != "internal/app/file_selection_execution.go" {
+				issue("file publisher declared outside owner")
+			}
+			body := nodePublicationText(fn.Body)
+			for _, term := range []string{"e == nil || e.file == nil || a.commands.active != e", "!v.guard.matches(a.fileSelectionGuard(v, nil))", "task.execution != e", "task.slot != &p.fileJob", "task.generation != p.fileJob.seq", "a.taskBinding != e.kernel.binding", "chosen.Path != v.path", "content.repo != v.repo", "content.binding != e.kernel.binding", "content.revision != rev", "content.path != path", "task.kernel.commit", "e.kernel.commit"} {
+				if !strings.Contains(body, term) {
+					issue("file publication loses original target: " + term)
+				}
+			}
+		}
+		if fn != nil {
+			provider := ""
+			if _, protected := owners[fn.Name.Name]; protected {
+				provider = strings.TrimSuffix(d, ":")
+				if strings.Contains(fn.Name.Name, "History") {
+					provider = strings.TrimSuffix(h, ":")
+				}
+			}
+			if slices.Contains([]string{"history", "historyMode"}, fn.Name.Name) {
+				provider = strings.TrimSuffix(h, ":")
+			}
+			if fn.Name.Name == "readCommandDetail" {
+				provider = strings.TrimSuffix(d, ":")
+			}
+			if fn.Name.Name == "readSnapshotHistoryDetail" {
+				provider = strings.TrimSuffix(d, ":")
+			}
+			if provider != "" && rel != provider {
+				issue("entry or publisher declared outside owner")
+			}
+			if domain {
+				for _, field := range fn.Type.Params.List {
+					switch field.Type.(type) {
+					case *ast.FuncType, *ast.InterfaceType, *ast.ChanType:
+						issue("domain accepts execution callback or hidden interface")
+					}
+				}
+			}
+		}
+		if fn == nil || (!history && !detail) {
+			continue
+		}
+		for _, field := range fn.Type.Params.List {
+			switch field.Type.(type) {
+			case *ast.FuncType, *ast.InterfaceType, *ast.ChanType:
+				issue("port accepts callback, interface or channel authority")
+			}
+		}
+		if signature, checked := map[string][]string{
+			"publishCommandHistoryResult": {"*historyReadPlan", "historyReadResult"}, "installSnapshotHistoryResult": {"*historyReadPlan", "historyReadResult"},
+			"installHistoryResult": {"*historyReadPlan", "historyInstallation"}, "prepareHistoryInstallation": {"*historyReadPlan", "historyReadResult"},
+			"continueCommandHistoryResult": {"*historyReadPlan", "historyFollowup"}, "continueSnapshotHistoryResult": {"*historyReadPlan", "historyFollowup"},
+			"publishCommandDetailResult": {"*detailReadPlan", "detailReadResult"}, "installSnapshotDetailResult": {"*detailReadPlan", "detailReadResult"}, "installDetailResult": {"*detailReadPlan", "detailReadResult"},
+		}[fn.Name.Name]; checked {
+			params := []string{}
+			for _, field := range fn.Type.Params.List {
+				for range max(1, len(field.Names)) {
+					params = append(params, nodePublicationText(field.Type))
+				}
+			}
+			if !slices.Equal(params, signature) {
+				issue("publisher lost concrete data-only signature")
+			}
+		}
+		body := nodePublicationText(fn.Body)
+		guards := map[string][]string{
+			"historyMode":                   {"execution == nil", "execution.lifecycle == nil && execution.undo == nil", "missing_history_contract"},
+			"beginHistoryRead":              {"(plan.execution == nil) != plan.snapshot", "plan.snapshot && parent != nil", "plan.resources", "discardCanceledRead", "next != nil && published && plan.installed && err == nil", "a.beginHistoryRead(&fill, plan.task)"},
+			"sourceCurrent":                 {"sameReadRepository(plan.page.repo, plan.repo)", "plan.owner.referenceTips", "scope.Included", "scope.Hidden", "plan.read.Query.Tips"},
+			"historyReadCurrent":            {"plan.installed", "a.closing", "plan.sourceCurrent()", "plan.guard.matches(a.liveOpenPageGuard(plan.owner, p))", "p.historyJob.seq == plan.generation", "p.restoreDetail == plan.saved", "a.commands.active == plan.execution", "a.commands.activeTask == plan.task", "a.taskBinding == plan.resources.binding"},
+			"readRestoredHistory":           {"!a.pageRestoreContinuationCurrent(origin)", "plan.resources = origin.resources"},
+			"readRepositoryHistory":         {"origin.generation != a.openJob.seq", "a.taskBinding != origin.resources.binding", "s.pages.At(0) != p", "plan.snapshot = true"},
+			"publishCommandHistoryResult":   {"!a.historyReadCurrent(plan)", "plan.snapshot", "plan.task == nil", "plan.task.kernel.commit", "a.prepareUndoHistoryPublication", "a.persistUndoPublication"},
+			"installSnapshotHistoryResult":  {"!a.historyReadCurrent(plan)", "!plan.snapshot", "plan.execution != nil", "plan.task != nil", "a.installHistoryResult"},
+			"continueCommandHistoryResult":  {"plan.snapshot", "plan.execution == nil", "a.commands.active != plan.execution"},
+			"continueSnapshotHistoryResult": {"plan.snapshot", "plan.execution == nil", "a.readSnapshotHistoryDetail"},
+			"readCommandDetail":             {"e == nil", "e.lifecycle == nil && e.selection == nil && e.undo == nil", "a.commands.active != e", "missing_detail_contract"},
+			"beginDetailRead":               {"(plan.execution == nil) != plan.snapshot", "plan.snapshot && parent != nil", "discardCanceledRead", "published && pending != nil && result.failure == nil && result.contentError == nil", "fill.job = &p.statsJob", "a.beginDetailRead(&fill, plan.task)", "mergeSelection = plan.execution.kernel.ctx", "plan.mergeStats.Expand(ctx, repo, file.Comparison)", "plan.mergeCache.Complete(ctx, repo, file.Comparison, plan.mergeStats)"},
+			"detailReadCurrent":             {"plan.installed", "a.closing", "sameReadComparison(p.repo, plan.repo, plan.comparison, plan.scope)", "plan.guard.matches(a.liveOpenPageGuard(plan.owner, p))", "plan.job.seq == plan.generation", "fileBodyPoseKey(p) == plan.sourceKey", "p.selected.revision == plan.selection", "p.pendingDetailMode == plan.pendingMode", "p.pendingFileSide == plan.pendingSide", "a.commands.active == plan.execution", "a.commands.activeTask == plan.task", "direct || a.taskBinding == plan.resources.binding"},
+			"readRestoredDetail":            {"!a.pageRestoreContinuationCurrent(origin)", "plan.resources = origin.resources"},
+			"readSnapshotHistoryDetail":     {"!origin.sourceCurrent()", "!origin.snapshot", "!origin.installed", "origin.execution != nil", "origin.task != nil", "origin.page.historyJob.seq != origin.generation", "origin.guard.matches(a.liveOpenPageGuard(origin.owner, origin.page))"},
+			"publishCommandDetailResult":    {"!a.detailReadCurrent(plan)", "plan.snapshot", "!a.detailResultMatches(plan, result)", "plan.task.kernel.commit", "e.kernel.commit(guard"},
+			"installSnapshotDetailResult":   {"!a.detailReadCurrent(plan)", "!plan.snapshot", "plan.execution != nil", "plan.task != nil", "!a.detailResultMatches(plan, result)"},
+		}
+		for _, required := range guards[fn.Name.Name] {
+			if !strings.Contains(body, required) {
+				issue("original owner/lifecycle guard missing " + fn.Name.Name + ":" + required)
+			}
+		}
+		snapshot := slices.Contains([]string{"installSnapshotHistoryResult", "continueSnapshotHistoryResult", "installSnapshotDetailResult", "readRestoredHistory", "readRepositoryHistory", "readRestoredDetail", "readSnapshotHistoryDetail"}, fn.Name.Name)
+		if snapshot {
+			ast.Inspect(fn.Body, func(n ast.Node) bool {
+				if sel, ok := n.(*ast.SelectorExpr); ok && slices.Contains([]string{"ExecuteUICommand", "userOperation", "requestWorkspaceFocus", "rememberSearch", "rememberNavigator", "recent", "stepHistory", "historyMode", "history", "readCommandDetail"}, sel.Sel.Name) {
+					issue("snapshot replays user action or recent/focus")
+				}
+				return true
+			})
+		}
+	}
+}

@@ -1,0 +1,348 @@
+package app
+
+import (
+	"encoding/json"
+	"os"
+	"path/filepath"
+	"reflect"
+	"testing"
+
+	"xggit/internal/collaboration"
+	"xggit/internal/gitread"
+)
+
+// Include every repository, including the last selected page of an inactive
+// repository. A foreground-only state query would miss writes to its trail.
+func workspaceVisits(t *testing.T, a *App) string {
+	t.Helper()
+	var trails []savedTrail
+	for _, s := range a.sessions.All() {
+		trails = append(trails, captureTrail(s))
+	}
+	b, err := json.Marshal([]any{trails, a.prefs.NavigatorRecent, a.prefs.Recent})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(b)
+}
+
+func TestBackgroundRangeReadKeepsNavigation(t *testing.T) {
+	for _, command := range []string{"history.scope", "history.locate"} {
+		for _, route := range []string{"hidden", "page-return", "repo-return", "hidden-at-start"} {
+			t.Run(command+"/"+route, func(t *testing.T) {
+				a, p, q := historyReadFixture(t)
+				wait := waitReadQueue(a, q, t)
+				s := a.current()
+				ensureUndoStorage(t, a)
+				target := p.commits[1].OID
+				creationGit(t, p.repo.Path, "branch", "scope-background", target)
+				refs, err := p.repo.Refs(t.Context())
+				if err != nil {
+					t.Fatal(err)
+				}
+				s.refs = refs
+				readRun(t, a, wait, "todo.open", uiCommandArgs{})
+				todo := s.current()
+				readRun(t, a, wait, "page.activate", uiCommandArgs{Page: p.id})
+				var peer *page
+				if route == "repo-return" {
+					peer = openOtherNavigationRepo(t, a, wait)
+					readRun(t, a, wait, "repo.activate", uiCommandArgs{Repository: p.repo.Identity()})
+				}
+				if route == "hidden-at-start" {
+					readRun(t, a, wait, "page.activate", uiCommandArgs{Page: todo.id})
+				}
+				args := uiCommandArgs{Page: p.id, Mode: "only", Target: "refs/heads/scope-background"}
+				if command == "history.locate" {
+					args.Mode, args.Target = "", "HEAD~1" // resolves in Git even with a loaded window
+				}
+				r := a.ExecuteUICommand(a.pageExportRequest(command, args))
+				if r.Status != "accepted" {
+					t.Fatal(r)
+				}
+				switch route {
+				case "hidden", "page-return":
+					readRun(t, a, wait, "page.activate", uiCommandArgs{Page: todo.id})
+				case "repo-return":
+					readRun(t, a, wait, "repo.activate", uiCommandArgs{Repository: peer.repo.Identity()})
+				}
+				if route == "page-return" || route == "hidden-at-start" {
+					readRun(t, a, wait, "page.activate", uiCommandArgs{Page: p.id})
+				} else if route == "repo-return" {
+					readRun(t, a, wait, "repo.activate", uiCommandArgs{Repository: p.repo.Identity()})
+				}
+				before, focus, sibling := workspaceVisits(t, a), a.navigationFocus(), capturePage(todo)
+				done := waitReadLifecycle(t, a, q, r)
+				if done.Status != "completed" || p.commit.OID != target || command == "history.scope" && (len(p.commits) != 1 || !p.included[args.Target]) {
+					t.Fatal("original range not installed", done.Status, done.Error, p.commit.Subject(), len(p.commits))
+				}
+				if a.navigationFocus() != focus || !reflect.DeepEqual(sibling, capturePage(todo)) || workspaceVisits(t, a) != before {
+					t.Fatal("range result changed focus, sibling, or recorded visits", s.navigation.index, trailPageIDs(s))
+				}
+			})
+		}
+	}
+}
+
+func TestHiddenRefreshInstallsOnlyOwner(t *testing.T) {
+	for _, route := range []string{"page", "repository"} {
+		t.Run(route, func(t *testing.T) {
+			a, p, wait := readingFixture(t)
+			s := a.current()
+			readRun(t, a, wait, "workspace.open", uiCommandArgs{})
+			work := s.current()
+			if err := os.WriteFile(filepath.Join(p.repo.Path, "other.txt"), []byte("before\n"), 0600); err != nil {
+				t.Fatal(err)
+			}
+			readRun(t, a, wait, "page.refresh", uiCommandArgs{Page: work.id})
+			readRun(t, a, wait, "file.select", uiCommandArgs{Page: work.id, Path: "other.txt"})
+			if string(work.raw) != "before\n" {
+				t.Fatal("working page not loaded", work.currentPath)
+			}
+			var front *page
+			if route == "repository" {
+				front = openOtherNavigationRepo(t, a, wait)
+			} else {
+				readRun(t, a, wait, "page.activate", uiCommandArgs{Page: p.id})
+				front = p
+			}
+			if err := os.WriteFile(filepath.Join(p.repo.Path, "other.txt"), []byte("owner only\n"), 0600); err != nil {
+				t.Fatal(err)
+			}
+			before, focus, sibling, body := workspaceVisits(t, a), a.navigationFocus(), capturePage(front), front.body
+			r := readRun(t, a, wait, "page.refresh", uiCommandArgs{Page: work.id})
+			if len(presentationFacts(r, "repository.refreshed")) != 1 || string(work.raw) != "owner only\n" {
+				t.Fatal("refresh missed owner", r.Status, work.currentPath, string(work.raw))
+			}
+			if a.navigationFocus() != focus || a.current().current() != front || !reflect.DeepEqual(sibling, capturePage(front)) || body != front.body || workspaceVisits(t, a) != before {
+				t.Fatal("hidden refresh changed foreground or recorded visits")
+			}
+		})
+	}
+}
+
+func TestExternalDisplayExpiresAcrossRoundTrip(t *testing.T) {
+	for _, phase := range []string{"observation", "history", "working"} {
+		for _, route := range []string{"page", "repository", "window"} {
+			t.Run(phase+"/"+route, func(t *testing.T) {
+				a, p, q := historyReadFixture(t)
+				wait := waitReadQueue(a, q, t)
+				s := a.current()
+				var peer *page
+				if route == "repository" {
+					peer = openOtherNavigationRepo(t, a, wait)
+					readRun(t, a, wait, "repo.activate", uiCommandArgs{Repository: p.repo.Identity()})
+				}
+				readRun(t, a, wait, "todo.open", uiCommandArgs{})
+				todo := s.current()
+				readRun(t, a, wait, "page.activate", uiCommandArgs{Page: p.id})
+				a.setExternalForeground(true)
+				s.external = &externalRepository{}
+				if phase == "working" {
+					readRun(t, a, wait, "workspace.open", uiCommandArgs{})
+					p = s.current()
+					if err := os.WriteFile(filepath.Join(p.repo.Path, "other.txt"), []byte("observed working edit\n"), 0600); err != nil {
+						t.Fatal(err)
+					}
+				} else {
+					creationGit(t, p.repo.Path, "commit", "--allow-empty", "-m", "new external commit")
+					fresh, err := gitread.Open(t.Context(), p.repo.Path)
+					if err != nil {
+						t.Fatal(err)
+					}
+					s.refs, err = fresh.Refs(t.Context())
+					if err != nil {
+						t.Fatal(err)
+					}
+				}
+				p.externalDirty = phase != "observation"
+				a.maintainExternalReads()
+				if !s.external.job.busy && !p.historyJob.busy && !p.detailJob.busy {
+					t.Fatal("fixture did not start read")
+				}
+				deliver := receiveProfileCallback(t, q)
+				switch route {
+				case "page":
+					readRun(t, a, wait, "page.activate", uiCommandArgs{Page: todo.id})
+					readRun(t, a, wait, "page.activate", uiCommandArgs{Page: p.id})
+				case "repository":
+					readRun(t, a, wait, "repo.activate", uiCommandArgs{Repository: peer.repo.Identity()})
+					readRun(t, a, wait, "repo.activate", uiCommandArgs{Repository: p.repo.Identity()})
+				case "window":
+					a.setExternalForeground(false)
+					a.setExternalForeground(true)
+				}
+				before, focus, body, checked := workspaceVisits(t, a), a.navigationFocus(), p.body, s.external.checked
+				count := len(p.commits)
+				deliver()
+				if p.body != body || len(p.commits) != count || !s.external.checked.Equal(checked) || phase != "observation" && !p.externalDirty || focus != a.navigationFocus() || before != workspaceVisits(t, a) {
+					t.Fatal("an expired external display updated the page, observation, or visits")
+				}
+				a.maintainExternalReads()
+				externalDrain(t, a, p, q)
+				if phase == "working" && string(p.raw) != "observed working edit\n" || phase == "history" && (len(p.commits) != 3 || p.externalDirty) || phase == "observation" && s.external.checked.IsZero() {
+					t.Fatal("current display did not receive fresh data", len(p.commits), p.externalDirty, p.currentPath, s.external.issue)
+				}
+				if before != workspaceVisits(t, a) || focus != a.navigationFocus() {
+					t.Fatal("fresh external result changed visits or focus")
+				}
+			})
+		}
+	}
+}
+
+func TestDerivedDisplayReadsRestartAfterRoundTrip(t *testing.T) {
+	for _, kind := range []string{"references", "directory"} {
+		for _, failed := range []bool{false, true} {
+			t.Run(kind+map[bool]string{false: "/success", true: "/failure"}[failed], func(t *testing.T) {
+				a, p, wait := readingFixture(t)
+				s := a.current()
+				readRun(t, a, wait, "todo.open", uiCommandArgs{})
+				other := s.current()
+				readRun(t, a, wait, "page.activate", uiCommandArgs{Page: p.id})
+				maintain := a.maintainSidebarReferenceReads
+				switch kind {
+				case "references":
+					p.sideMode = "仅引用"
+					refs, err := p.repo.Refs(t.Context())
+					if err != nil {
+						t.Fatal(err)
+					}
+					s.refs = refs
+				case "directory":
+					readRun(t, a, wait, "detail.mode", uiCommandArgs{Mode: "tree"})
+					p.openDirs.Add("deep")
+					maintain = a.maintainDirectoryReads
+				}
+				if failed {
+					a.prefs.GitExecutable = "/xggit-test-missing-display-git"
+				}
+				q := fileSelectionQueue(a)
+				maintain()
+				old := receiveProfileCallback(t, q)
+				readRun(t, a, wait, "page.activate", uiCommandArgs{Page: other.id})
+				readRun(t, a, wait, "page.activate", uiCommandArgs{Page: p.id})
+				before, model, focus := workspaceVisits(t, a), p.directory, a.navigationFocus()
+				old()
+				if p.referenceKey != "" || p.scopeRefs != nil || p.referenceJob.err != "" || p.directory != model || p.treeJob.err != "" || before != workspaceVisits(t, a) || focus != a.navigationFocus() {
+					t.Fatal("stale derived read published")
+				}
+				if failed {
+					a.prefs.GitExecutable = ""
+				}
+				maintain()
+				fileSelectionApply(t, q)
+				if kind == "references" && len(p.scopeRefs) == 0 || kind == "directory" && len(p.directory.dirs["deep"]) == 0 || before != workspaceVisits(t, a) || focus != a.navigationFocus() {
+					t.Fatal("fresh display did not load its own data")
+				}
+			})
+		}
+	}
+}
+
+func TestExternalWorkingCommentResultKeepsOriginalDisplay(t *testing.T) {
+	a, history, wait := collaborationFixture(t)
+	if err := os.WriteFile(filepath.Join(history.repo.Path, "other.txt"), []byte("line for discussion\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	readRun(t, a, wait, "workspace.open", uiCommandArgs{})
+	s := a.current()
+	p := s.current()
+	anchor, err := collaborationLineAnchor(p, "new", 1, 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	editor := anchorEditor(anchor)
+	collabRun(t, a, p, "collaboration.view", collaboration.Request{Kind: "edit", Target: editor})
+	draft, cmd, err := collaborationDraft(a.collaboration.snapshot(), a.collaborationSpace(s), p.id, editor)
+	if err != nil {
+		t.Fatal(err)
+	}
+	draft.Body = "External display test"
+	collabRun(t, a, p, "collaboration.draft", draft)
+	published := wait(collabRun(t, a, p, cmd, draft))
+	if published.Status != "completed" {
+		t.Fatal(published.Error)
+	}
+	q := fileSelectionQueue(a)
+	a.maintainWorkingCommentLocations(s, p)
+	late := receiveProfileCallback(t, q)
+	readRun(t, a, wait, "page.activate", uiCommandArgs{Page: history.id})
+	readRun(t, a, wait, "page.activate", uiCommandArgs{Page: p.id})
+	visits, generation, focus := workspaceVisits(t, a), p.workingCommentLocations.revision, a.navigationFocus()
+	late()
+	if p.workingCommentLocations.revision != generation || workspaceVisits(t, a) != visits {
+		t.Fatal("old comment-location display was applied")
+	}
+	a.maintainWorkingCommentLocations(s, p)
+	fileSelectionApply(t, q)
+	if len(p.workingCommentLocations.rows) != 1 || p.workingCommentLocations.revision != generation+1 || workspaceVisits(t, a) != visits || focus != a.navigationFocus() {
+		t.Fatal("fresh display failed to install comment location")
+	}
+}
+
+func TestHiddenRefreshOfUnavailablePageKeepsForegroundRepository(t *testing.T) {
+	for _, route := range []string{"hidden", "left", "returned", "foreground"} {
+		t.Run(route, func(t *testing.T) {
+			a, p, wait := readingFixture(t)
+			a.captureSessions()
+			saved := a.prefs.OpenSessions[0]
+			peer := openOtherNavigationRepo(t, a, wait)
+			readRun(t, a, wait, "repo.close", uiCommandArgs{Repository: p.repo.Identity()})
+			a.addUnavailable(saved, os.ErrNotExist, route != "hidden")
+			placeholder := a.sessions.At(a.sessions.Len() - 1)
+			q := fileSelectionQueue(a)
+			r := a.ExecuteUICommand(a.pageExportRequest("page.refresh", uiCommandArgs{Page: placeholder.current().id}))
+			if r.Status != "accepted" {
+				t.Fatal(r)
+			}
+			if route == "left" || route == "returned" {
+				readRun(t, a, wait, "repo.activate", uiCommandArgs{Repository: peer.repo.Identity()})
+			}
+			if route == "returned" {
+				readRun(t, a, wait, "repo.activate", uiCommandArgs{Repository: placeholder.repo.Identity()})
+			}
+			before, visit, body := a.navigationFocus(), string(navigationJSON(t, a)), peer.body
+			recents := append([]string(nil), a.prefs.RecentRepos...)
+			done := waitReadLifecycle(t, a, q, r)
+			restored := a.sessions.At(a.sessions.Len() - 1)
+			if done.Status != "completed" || restored.unavailable != nil || restored.current().id != p.id {
+				t.Fatal("placeholder did not recover", done.Status, done.Error)
+			}
+			switch route {
+			case "foreground":
+				if a.current() != restored || len(a.prefs.RecentRepos) == 0 || a.prefs.RecentRepos[0] != p.repo.Location() {
+					t.Fatal("foreground retry lost its original arrival")
+				}
+			case "returned":
+				if a.current() != restored || !reflect.DeepEqual(recents, a.prefs.RecentRepos) {
+					t.Fatal("returning to the placeholder recorded a new arrival")
+				}
+			default:
+				if a.current().current() != peer || a.navigationFocus() != before || peer.body != body || string(navigationJSON(t, a)) != visit || !reflect.DeepEqual(recents, a.prefs.RecentRepos) {
+					t.Fatal("background repository retry changed foreground or recent visits")
+				}
+			}
+		})
+	}
+}
+
+func TestFrozenVisitKeepsLoadedWorkingPageWarm(t *testing.T) {
+	a, p, wait := readingFixture(t)
+	if err := os.WriteFile(filepath.Join(p.repo.Path, "other.txt"), []byte("still loaded\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	readRun(t, a, wait, "workspace.open", uiCommandArgs{})
+	s := a.current()
+	work := s.current()
+	readRun(t, a, wait, "page.refresh", uiCommandArgs{Page: work.id})
+	body := work.body
+	if string(work.raw) != "still loaded\n" || body == nil {
+		t.Fatal("missing loaded working page")
+	}
+	readRun(t, a, wait, "todo.open", uiCommandArgs{})
+	r := readRun(t, a, wait, "navigation.back", uiCommandArgs{})
+	if s.current() != work || work.body != body || len(r.Tasks) != 0 {
+		t.Fatal("frozen visit re-read a loaded working page", len(r.Tasks))
+	}
+}

@@ -1,0 +1,186 @@
+package app
+
+import (
+	"fmt"
+	"github.com/egoist/mygo/ui"
+	"sort"
+	"strings"
+	"xggit/internal/collaboration"
+	"xggit/internal/filebodyview"
+	"xggit/internal/workingcommentread"
+	"xggit/internal/workspacenav"
+)
+
+// All writable owners and formal reader arguments remain in Core. The native
+// component receives only model, which contains detached data and closed values.
+type fileBodyReaderPlan struct {
+	args     uiCommandArgs
+	identity string
+}
+type fileBodyFrame struct {
+	repoLifetime, pageLifetime workspacenav.Lifetime
+	owner                      *session
+	page                       *page
+	guard                      commandKernelGuard
+	preview                    int
+	scene, document, token     string
+	model                      filebodyview.Snapshot
+	readers                    map[string]fileBodyReaderPlan
+	requests                   map[string]UICommandRequest
+	comments                   map[string]collaborationMount
+}
+
+func (a *App) fileBodyDocumentIdentity(p *page) string {
+	return preferenceKey([]any{a.commandRun(), p.commandInstance, p.bodyDocumentVersion, p.currentPath, p.sourceRev, p.sourcePath, p.comparison, p.mode, p.side, p.scope, fmt.Sprintf("%p", p.body)})
+}
+func (a *App) fileBodyScene(owner *session, p *page) string {
+	return a.pageMountScene("file-body", owner, p)
+}
+func (a *App) fileBodyFrameToken(owner *session, p *page) string {
+	return preferenceKey([]any{a.fileBodyScene(owner, p), a.fileBodyDocumentIdentity(p), p.bodyReadingVersion, p.preview, p.loadingSnapshot, p.fileJob.seq, p.fileJob.busy, p.detailJob.seq, p.detailJob.busy, p.historyJob.seq, p.historyJob.busy, a.readerFocus, a.prefs.Font, a.prefs.FontSize, a.prefs.TabSize, a.effectiveReadingOptions(p), a.tabLayouts[p.kind].DiffSplit, a.prefs.DiffMarkerPosition, a.pageDiffContext(p)})
+}
+func (a *App) fileBodyFrameValid(frame fileBodyFrame) bool {
+	return !a.closing && frame.owner != nil && frame.page != nil && a.current() == frame.owner && frame.owner.current() == frame.page && frame.preview == frame.page.preview && frame.scene == a.fileBodyScene(frame.owner, frame.page) && frame.guard.matches(a.liveHistoryGuard(&historySelectionIntent{owner: frame.owner, page: frame.page})) && frame.document == a.fileBodyDocumentIdentity(frame.page) && frame.token == a.fileBodyFrameToken(frame.owner, frame.page)
+}
+func (a *App) projectFileBodyText(c *ui.Context, owner *session, p *page) (fileBodyFrame, error) {
+	frame := fileBodyFrame{owner: owner, page: p, readers: map[string]fileBodyReaderPlan{}}
+	if owner == nil || owner.repo == nil || p == nil || p.repo == nil || (p.hasSource() || p.hasDiff()) && p.bodyDocumentVersion == 0 {
+		return frame, fmt.Errorf("文件正文缺少已安装的文档合同")
+	}
+	document := p.bodyDocumentValue()
+	data := document.Values()
+	if p.hasSource() && data.SourcePath == "" || p.hasDiff() && !data.HasPatch {
+		return frame, fmt.Errorf("文件正文缺少已校验的源码或 Git patch")
+	}
+	frame.repoLifetime, frame.pageLifetime = a.sessions.Lifetime(), owner.pages.Lifetime()
+	frame.preview = p.preview
+	frame.guard = a.historyOwnerGuard(owner, p)
+	frame.scene = a.fileBodyScene(owner, p)
+	frame.document = a.fileBodyDocumentIdentity(p)
+	frame.token = a.fileBodyFrameToken(owner, p)
+	values := filebodyview.Values{Scene: frame.scene, Token: frame.token, DocumentID: frame.document, ReadingVersion: p.bodyReadingVersion, TextAvailable: p.hasSource(), Disabled: p.loadingSnapshot || !(contentAvailable(p) || p.kind == "artifact" && p.hasSource() && !p.fileJob.busy)}
+	if p.bodyDelivery.Version == p.bodyReadingVersion {
+		values.Delivery = p.bodyDelivery
+	}
+	values.Kind = "source"
+	targets := []string{"source"}
+	if p.preview == 2 {
+		values.Kind = "preview"
+		targets = nil
+	}
+	if p.preview == 0 && p.kind != "artifact" {
+		values.Kind = "diff"
+		targets = []string{"new"}
+		if a.effectiveReadingOptions(p).Layout == 0 {
+			targets = []string{"old", "new"}
+		}
+	}
+	pageOptions := a.effectiveReadingOptions(p)
+	options := filebodyview.Options{FontFamily: a.prefs.Font, FontSize: a.prefs.FontSize, TabSize: a.prefs.TabSize, Layout: pageOptions.Layout, Wrap: pageOptions.Wrap, SourceWrap: pageOptions.SourceWrap, ShowWhitespace: pageOptions.ShowWhitespace, NativeDiffMarkers: a.prefs.DiffMarkerPosition == diffMarkerNative, Theme: *a.customCodeTheme(c), DynamicHunks: p.diffHeaders != nil, ExpansionLines: 20, ContextLines: 3, UpIcon: appIcons["up"], DownIcon: appIcons["down"], CloseIcon: appIcons["close"]}
+	options.DiffSplitPercent = a.layoutSize("diff-sides", p)
+	if context := a.pageDiffContext(p); context == "full" {
+		options.ContextLines = -1
+	} else {
+		var n int
+		fmt.Sscanf(context, "%d", &n)
+		if n == 0 {
+			n = -1
+		}
+		options.ContextLines = n
+	}
+
+	options.DiffLabels = filebodyview.DiffLabels{Up: tr(c, "展开上方 20 行"), Down: tr(c, "展开下方 20 行"), AllAbove: tr(c, "展开上方全部隐藏行"), AllBelow: tr(c, "展开下方全部隐藏行"), All: tr(c, "展开此段"), Omitted: tr(c, "省略 %d 行")}
+	options.ReaderLabels = filebodyview.ReaderLabels{FindText: tr(c, "查找文本"), GoToText: tr(c, "跳转到行"), CloseFind: tr(c, "关闭文件内查找"), CloseGoTo: tr(c, "关闭文件跳行"), CaseSensitive: tr(c, "区分大小写"), WholeWord: tr(c, "全词匹配"), Regexp: tr(c, "正则表达式"), InSelection: tr(c, "仅选中范围"), Previous: tr(c, "上一个匹配"), Next: tr(c, "下一个匹配")}
+	for _, target := range targets {
+		args := uiCommandArgs{Scope: "page", Target: target, Repository: a.repositoryCommandKey(owner), Page: p.id}
+		if !values.Disabled && p.hasDiff() || !values.Disabled && p.hasSource() {
+			mount, err := a.readerMount(args)
+			if err != nil {
+				return frame, err
+			}
+			args = mount.args
+			args.ProjectionToken = mount.identity
+			frame.readers[target] = fileBodyReaderPlan{args: args, identity: mount.identity}
+			binding := readerBinding{app: a, args: args}
+			find, gotoKey := binding.fieldKey("find"), binding.fieldKey("goto")
+			switch target {
+			case "source":
+				values.SourceFindKey, values.SourceGoToKey = find, gotoKey
+			case "old":
+				values.OldFindKey, values.OldGoToKey = find, gotoKey
+			case "new":
+				values.NewFindKey, values.NewGoToKey = find, gotoKey
+			}
+			if request := a.readerFocus; request.Token == mount.identity && request.Kind != "" {
+				values.ReaderFocusTarget, values.ReaderFocusKind, values.ReaderFocusSerial = target, request.Kind, request.Serial
+			}
+		}
+	}
+	reading := p.fileBodyReadingValue()
+	frame.model = filebodyview.New(values, options, reading, document).WithMarks(a.cliBodyMarks(owner, p))
+	if values.Kind == "diff" && !p.loadingSnapshot && (!values.Disabled || detailMatchesSnapshot(p) && p.currentPath == p.detailSnapshot.currentPath) && a.collaboration.store != nil {
+		anchors := map[string]collaboration.Anchor{}
+		locations := map[string]workingcommentread.Location{}
+		published, _ := a.collaborationViewState(owner)
+		var workingRows map[string]workingcommentread.Location
+		if p.kind == "working" {
+			workingRows = a.currentWorkingCommentRows(owner, p)
+		}
+		for _, th := range published.Threads {
+			if th.Space != a.collaborationSpace(owner) || th.Anchor.Kind != "line" {
+				continue
+			}
+			if row, ok := displayedWorkingCommentLine(p, th.Anchor, workingRows[th.ID]); ok {
+				key := anchorEditor(th.Anchor)
+				anchors[key], locations[key] = th.Anchor, row
+				continue
+			}
+			if th.Anchor.Path != p.currentPath {
+				continue
+			}
+			fresh, err := collaborationLineAnchor(p, th.Anchor.Side, th.Anchor.Line, th.Anchor.EndLine)
+			if err == nil && sameCollaborationAnchor(th.Anchor, fresh) {
+				anchors[anchorEditor(fresh)] = fresh
+			}
+		}
+		if strings.HasPrefix(p.collaboration.Editing, "anchor:") {
+			anchor, err := parseAnchorEditor(p.collaboration.Editing)
+			if err == nil && anchor.Kind == "line" && anchor.Path == p.currentPath {
+				fresh, err := collaborationLineAnchor(p, anchor.Side, anchor.Line, anchor.EndLine)
+				if err == nil && sameCollaborationAnchor(anchor, fresh) || a.retainWorkingDraftAnchor(owner, p, anchor) {
+					anchors[anchorEditor(anchor)] = anchor
+				}
+			}
+		}
+		reviews := []filebodyview.Review{}
+		keys := []string{}
+		for key := range anchors {
+			keys = append(keys, key)
+		}
+		sort.Strings(keys)
+		for _, key := range keys {
+			anchor := anchors[key]
+			m := a.collaborationModel(owner, p, true, &anchor)
+			m.Scene += "/" + key
+			mount := a.bindCollaborationMount(owner, p, &m, true)
+			if frame.comments == nil {
+				frame.comments = map[string]collaborationMount{}
+			}
+			frame.comments[mount.base] = mount
+			if row, ok := locations[key]; ok {
+				anchor.Line, anchor.EndLine = row.Line, row.End
+			}
+			sideLabel := "新版本"
+			if anchor.Side == "old" {
+				sideLabel = "旧版本"
+			}
+			m.Label = fmt.Sprintf("%s · %s L%d", collaboration.AnchorTag(anchor.Kind), sideLabel, anchor.Line)
+			if anchor.EndLine > anchor.Line {
+				m.Label += fmt.Sprintf("–L%d", anchor.EndLine)
+			}
+			reviews = append(reviews, filebodyview.Review{Key: key, Side: anchor.Side, Line: anchor.EndLine, Model: m})
+		}
+		frame.model = frame.model.WithReviews(reviews)
+	}
+	return frame, nil
+}

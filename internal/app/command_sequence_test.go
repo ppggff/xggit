@@ -1,0 +1,443 @@
+package app
+
+import (
+	"encoding/json"
+	"fmt"
+	"reflect"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/egoist/mygo/ui"
+	"xggit/internal/commanddefs"
+)
+
+func saveSequence(t *testing.T, a *App, source string) string {
+	t.Helper()
+	ensureUndoStorage(t, a)
+	d := createDefinition(t, a, "preset")
+	setDefinitionSource(t, a, d.ID, source)
+	if _, issues := a.checkDefinitionDraft(a.commands.definitions.drafts[d.ID]); len(issues) > 0 {
+		t.Fatal("invalid sequence fixture", issues)
+	}
+	auxiliaryRun(t, a, "commands.definition.save", uiCommandArgs{Target: d.ID})
+	return d.ID
+}
+func sequenceView(t *testing.T, result UICommandResult) UISequenceRun {
+	t.Helper()
+	v, ok := result.Data.(UISequenceRun)
+	if !ok {
+		t.Fatalf("not sequence data: %#v", result)
+	}
+	return v
+}
+func drainSequence(t *testing.T, a *App, q chan func(), result UICommandResult) UICommandResult {
+	t.Helper()
+	deadline := time.After(10 * time.Second)
+	for result.Status == "accepted" {
+		select {
+		case fn := <-q:
+			fn()
+		case <-deadline:
+			t.Fatal("sequence timeout", result)
+		}
+		result, _ = a.UICommandResult(result.RequestID)
+	}
+	return result
+}
+func TestSequencePureQueriesNestedInputsAndIndependentIdentity(t *testing.T) {
+	a, _, _ := definitionFixture(t)
+	child := saveSequence(t, a, `{"name":"query","parameters":[{"name":"id","type":"string","required":true}],"steps":[{"command":"ui.result","bindings":[{"argument":"requestId","source":"input","input":"id"}]}]}`)
+	root := saveSequence(t, a, fmt.Sprintf(`{"name":"nested","steps":[{"id":"first","command":"ui.state"},{"command":%q,"bindings":[{"argument":"id","source":"step","step":"first","field":"requestId"}]}]}`, child))
+	result := a.ExecuteUICommand(a.pageCommandRequest(root, `{}`))
+	view := sequenceView(t, result)
+	if result.Status != "completed" || view.Completed != 2 || view.Total != 2 || view.HasEffects || len(view.Steps) != 3 || view.Definitions[child] != 1 {
+		t.Fatal("query sequence did not complete", result)
+	}
+	for _, step := range view.Steps {
+		got, ok := a.UICommandResult(step.RequestID)
+		if !ok || got.ParentRequestID != step.ParentID || got.RootRequestID != result.RequestID || got.StepID != step.StepID {
+			t.Fatal("child identity not independently queryable", step, got)
+		}
+	}
+	records := a.actions.Snapshot()
+	found := 0
+	for _, record := range records {
+		if record.Command != nil && record.Command.RootRequestID == result.RequestID {
+			found++
+			if record.Command.ID == child && record.Command.ParentRequestID != result.RequestID {
+				t.Fatal("nested action lost parent")
+			}
+		}
+	}
+	if found != 2 {
+		t.Fatal("query children overwrote parent operation", found)
+	}
+	view.Definitions[child] = 999
+	view.Steps[0].Outputs["requestId"] = "changed"
+	got, _ := a.sequenceResult(result.RequestID)
+	if got.Definitions[child] != 1 || got.Steps[0].Outputs["requestId"] == "changed" {
+		t.Fatal("sequence query aliases state")
+	}
+}
+func TestSequenceWaitsForAsyncReadsAndUsesFrozenDefinition(t *testing.T) {
+	a, p, _ := definitionFixture(t)
+	q := make(chan func(), 100)
+	a.uiPost = func(fn func()) { q <- fn }
+	child := saveSequence(t, a, `{"name":"child","steps":[{"command":"history.search","arguments":{"query":"First","kind":"message"}}]}`)
+	root := saveSequence(t, a, fmt.Sprintf(`{"name":"async","steps":[{"command":"history.search","arguments":{"query":"Second","kind":"message"}},{"command":%q}]}`, child))
+	result := a.ExecuteUICommand(a.pageCommandRequest(root, `{}`))
+	if result.Status != "accepted" || len(sequenceView(t, result).Steps) != 1 {
+		t.Fatal("second step started before read completion", result)
+	}
+	auxiliaryRun(t, a, "commands.definition.edit", uiCommandArgs{Target: child, Mode: "edit"})
+	setDefinitionSource(t, a, child, `{"name":"child new","steps":[{"command":"history.search","arguments":{"query":"Second","kind":"message"}}]}`)
+	auxiliaryRun(t, a, "commands.definition.save", uiCommandArgs{Target: child})
+	result = drainSequence(t, a, q, result)
+	view := sequenceView(t, result)
+	if result.Status != "completed" || p.query.Text != "First" || view.Definitions[child] != 1 || a.commands.definitions.entry(child).record.Revision != 2 || p.historyJob.busy || p.detailJob.busy || p.fileJob.busy {
+		t.Fatal("definition drift or early task barrier", result, p.query.Text)
+	}
+	run := a.commands.executions[result.RequestID].sequence
+	if run.plan != nil || run.sources != nil || run.stack != nil || run.active != nil {
+		t.Fatal("terminal run retained plan/binding/page references")
+	}
+}
+func TestSequenceFailuresAndNestedPartialBelongToActualFrames(t *testing.T) {
+	for _, inside := range []bool{false, true} {
+		a, _, _ := definitionFixture(t)
+		steps := `{"command":"file.select","arguments":{"path":"missing.txt"}}`
+		if inside {
+			steps = `{"command":"editor.configure","arguments":{"scope":"defaults","columns":"1"}},` + steps
+		}
+		child := saveSequence(t, a, `{"name":"child","steps":[`+steps+`]}`)
+		rootSteps := fmt.Sprintf(`{"command":%q}`, child)
+		if !inside {
+			rootSteps = `{"command":"editor.configure","arguments":{"scope":"defaults","columns":"1"}},` + rootSteps
+		}
+		root := saveSequence(t, a, `{"name":"partial","steps":[`+rootSteps+`,{"command":"ui.state"}]}`)
+		result := a.ExecuteUICommand(a.pageCommandRequest(root, `{}`))
+		view := sequenceView(t, result)
+		if result.Status != "partial" || view.Cause != "failed" || !view.HasEffects || a.prefs.Layout != 1 {
+			t.Fatal("partial lost applied preferences", result)
+		}
+		var nested UISequenceStep
+		for _, step := range view.Steps {
+			if step.CommandID == child {
+				nested = step
+			}
+		}
+		want := "failed"
+		if inside {
+			want = "partial"
+		}
+		if nested.Status != want || nested.Effect != inside {
+			t.Fatal("nested result borrowed effects from ancestor", inside, nested)
+		}
+		for _, step := range view.Steps {
+			if step.CommandID == "ui.state" {
+				t.Fatal("continued past failure")
+			}
+		}
+	}
+	a, _, _ := definitionFixture(t)
+	root := saveSequence(t, a, `{"name":"first fails","steps":[{"command":"file.select","arguments":{"path":"missing.txt"}},{"command":"ui.state"}]}`)
+	if result := a.ExecuteUICommand(a.pageCommandRequest(root, `{}`)); result.Status != "failed" || sequenceView(t, result).HasEffects {
+		t.Fatal("failure without child effect invented partial", result)
+	}
+}
+func TestSequenceCancelStopsOwnedReadAndNeverRunsFollowingStep(t *testing.T) {
+	a, p, _ := definitionFixture(t)
+	q := make(chan func(), 100)
+	a.uiPost = func(fn func()) { q <- fn }
+	root := saveSequence(t, a, `{"name":"cancel","steps":[{"command":"history.search","arguments":{"query":"First","kind":"message"}},{"command":"editor.configure","arguments":{"scope":"defaults","columns":"1"}}]}`)
+	result := a.ExecuteUICommand(a.pageCommandRequest(root, `{}`))
+	if result.Status != "accepted" {
+		t.Fatal(result)
+	}
+	auxiliaryRun(t, a, "commands.sequence.cancel", uiCommandArgs{Target: result.RequestID})
+	final, _ := a.UICommandResult(result.RequestID)
+	view := sequenceView(t, final)
+	if view.HasEffects && final.CommittedToken == nil {
+		t.Fatal("cancel lost actual child committed token")
+	}
+	if final.Status != "partial" && final.Status != "canceled" || view.Cause != "canceled" || p.historyJob.busy || len(view.Steps) != 1 || a.prefs.Layout == 1 {
+		t.Fatal("cancel continued or failed to stop owned work", final)
+	}
+	for i := 0; i < 8; i++ {
+		select {
+		case fn := <-q:
+			fn()
+		case <-time.After(5 * time.Millisecond):
+		}
+	}
+	again, _ := a.UICommandResult(result.RequestID)
+	if !reflect.DeepEqual(final.Status, again.Status) || len(sequenceView(t, again).Steps) != 1 {
+		t.Fatal("late callback restarted canceled sequence")
+	}
+}
+func TestSequenceNewPageOutputAndImplicitContext(t *testing.T) {
+	a, p, _ := definitionFixture(t)
+	q := make(chan func(), 100)
+	a.uiPost = func(fn func()) { q <- fn }
+	root := saveSequence(t, a, `{"name":"new page","steps":[{"id":"opened","command":"file.history","arguments":{"path":"README.md"}},{"command":"history.search","arguments":{"query":"First","kind":"message"}}]}`)
+	result := a.ExecuteUICommand(a.pageCommandRequest(root, `{}`))
+	if !sequenceView(t, result).HasEffects || !a.snapshotSequences()[0].HasEffects {
+		t.Fatal("published page creation not reflected before read completion")
+	}
+	result = drainSequence(t, a, q, result)
+	view := sequenceView(t, result)
+	if result.Status != "completed" || a.current().current() == p || a.current().current().query.Text != "First" || view.Steps[0].Outputs["page"] != a.current().current().id {
+		t.Fatal("new page did not become the sequence context", result)
+	}
+}
+func TestSequenceRestoreRetainsInterruptedRunsWithFullHistoryAndInputForms(t *testing.T) {
+	a, _, _ := definitionFixture(t)
+	root := saveSequence(t, a, `{"name":"params","parameters":[{"name":"kind","type":"string"}],"steps":[{"command":"ui.state"}]}`)
+	auxiliaryRun(t, a, "commands.open", uiCommandArgs{Target: root, Fields: []commandFormField{{"kind", "作者"}}})
+	for i := 0; i < 10; i++ {
+		if result := a.ExecuteUICommand(a.pageCommandRequest(root, `{}`)); result.Status != "completed" {
+			t.Fatal(result)
+		}
+	}
+	q := make(chan func(), 100)
+	a.uiPost = func(fn func()) { q <- fn }
+	active := saveSequence(t, a, `{"name":"active","steps":[{"command":"history.search","arguments":{"query":"First"}},{"command":"ui.state"}]}`)
+	run := a.ExecuteUICommand(a.pageCommandRequest(active, `{}`))
+	if run.Status != "accepted" {
+		t.Fatal(run)
+	}
+	saved := a.snapshotSequences()
+	b := &App{prefs: defaults()}
+	b.restoreSequences(saved)
+	view, ok := b.sequenceResult(run.RequestID)
+	if !ok || view.Status != "interrupted" || !view.Historical || len(b.commands.executions) != 0 || len(b.commands.sequences.live) != 0 {
+		t.Fatal("live run lost or replayed at recovery", b.sequenceState())
+	}
+	panel := a.snapshotCommandPanel()
+	b.commands.definitions.entries = a.commands.definitions.entries
+	b.restoreCommandPanel(panel)
+	if b.commands.panel.id != root || b.commands.panel.values["kind"] != "作者" || len(b.commands.sequences.live) != 0 {
+		t.Fatal("user form lost, normalized or auto-executed", b.commands.panel.id, b.commands.panel.values)
+	}
+	a.stopSequence(a.commands.sequences.live[run.RequestID], "canceled", nil)
+}
+func TestSequenceUserFormAndRunButtonUseSameDispatcher(t *testing.T) {
+	a, _, _ := definitionFixture(t)
+	root := saveSequence(t, a, `{"name":"run me","steps":[{"command":"ui.state"},{"command":"ui.commands"}]}`)
+	tt := ui.NewTester(a.commandLibraryView, 1000, 700)
+	if err := tt.Click("运行已保存定义"); err != nil {
+		t.Fatal(err)
+	}
+	if !a.commands.panel.open || a.commands.panel.id != root {
+		t.Fatal("run button did not open user form")
+	}
+	tt = ui.NewTester(a.commandPanelView, 1000, 700)
+	if err := tt.Click("执行命令"); err != nil {
+		t.Fatal(err)
+	}
+	if a.commands.panel.result.Status != "completed" || a.commands.panel.result.CommandID != root {
+		t.Fatal("user form did not dispatch sequence", a.commands.panel.result)
+	}
+}
+func TestSequenceRejectsUnsupportedAndInvalidInputWithoutAdmission(t *testing.T) {
+	a, _, _ := definitionFixture(t)
+	root := saveSequence(t, a, `{"name":"unsupported","steps":[{"command":"app.restart"}]}`)
+	before := len(a.commands.order)
+	result := a.ExecuteUICommand(a.pageCommandRequest(root, `{}`))
+	if result.Status != "rejected" || len(a.commands.order) != before || !strings.Contains(result.Error.Message, "组合") {
+		t.Fatal("unsupported environment command admitted", result)
+	}
+	root = saveSequence(t, a, `{"name":"input","parameters":[{"name":"names","type":"string[]","required":true}],"steps":[{"command":"ui.state"}]}`)
+	for _, raw := range []string{`{}`, `{"names":[null]}`, `{"names":[],"other":1}`, `{"names":[],"names":[]}`} {
+		before = len(a.commands.order)
+		result = a.ExecuteUICommand(a.pageCommandRequest(root, raw))
+		if result.Status != "rejected" || len(a.commands.order) != before {
+			t.Fatal("invalid input admitted", raw, result)
+		}
+	}
+}
+
+func TestSequenceReusedReadWaitsAndCancelDoesNotStopProducer(t *testing.T) {
+	for _, cancel := range []bool{false, true} {
+		a, p, q := historyReadFixture(t)
+		store, err := commanddefs.Open(t.TempDir())
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(store.Close)
+		a.commands.definitions.store = store
+		_, a.commands.definitions.key = store.Snapshot()
+		oid := p.commits[1].OID
+		root := saveSequence(t, a, fmt.Sprintf(`{"name":"reused","steps":[{"command":"history.select","arguments":{"mode":"replace","commits":[%q]}},{"command":"editor.configure","arguments":{"scope":"defaults","columns":"1"}}]}`, oid))
+		auxiliaryRun(t, a, "panel.close", uiCommandArgs{Panel: "command-library"})
+		producer := selectHistory(t, a, p, uiCommandArgs{Mode: "replace", Commits: []string{oid}})
+		seq := p.detailJob.seq
+		result := a.ExecuteUICommand(a.pageCommandRequest(root, `{}`))
+		if result.Status != "accepted" || p.detailJob.seq != seq || a.prefs.Layout == 1 {
+			t.Fatal("sequence did not wait for reused producer", result)
+		}
+		view := sequenceView(t, result)
+		child, _ := a.UICommandResult(view.Steps[0].RequestID)
+		if len(child.Tasks) != 1 || child.Tasks[0].ReusedExecutionID != producer.RequestID {
+			t.Fatal("reused dependency not exposed", child)
+		}
+		if cancel {
+			auxiliaryRun(t, a, "commands.sequence.cancel", uiCommandArgs{Target: result.RequestID})
+			pstate, _ := a.UICommandResult(producer.RequestID)
+			if pstate.Status != "accepted" || !p.detailJob.busy {
+				t.Fatal("sequence cancellation stopped shared producer", pstate)
+			}
+			finished := finishHistorySelection(t, a, q, producer)
+			if finished.Status != "completed" || a.prefs.Layout == 1 {
+				t.Fatal("producer did not finish independently", finished)
+			}
+		} else {
+			result = drainSequence(t, a, q, result)
+			if result.Status != "completed" || a.prefs.Layout != 1 || p.detailJob.busy || p.fileJob.busy {
+				t.Fatal("reuse barrier skipped continuation", result)
+			}
+		}
+	}
+}
+
+func TestSequenceLaterReadsRetainCapturedGitExecutor(t *testing.T) {
+	a, p, _ := definitionFixture(t)
+	q := make(chan func(), 100)
+	a.uiPost = func(fn func()) { q <- fn }
+	root := saveSequence(t, a, `{"name":"binding","steps":[{"command":"history.search","arguments":{"query":"First","kind":"message"}},{"command":"history.search","arguments":{"query":"Second","kind":"message"}}]}`)
+	result := a.ExecuteUICommand(a.pageCommandRequest(root, `{}`))
+	if result.Status != "accepted" {
+		t.Fatal(result)
+	}
+	a.prefs.GitExecutable = "/missing/git-after-admission"
+	result = drainSequence(t, a, q, result)
+	if result.Status != "completed" || p.query.Text != "Second" {
+		t.Fatal("later step used live changed Git configuration", result)
+	}
+	for _, step := range sequenceView(t, result).Steps {
+		if child := a.commands.executions[step.RequestID]; child != nil && child.kernel.onReceipt != nil {
+			t.Fatal("terminal child retained sequence observer")
+		}
+	}
+}
+
+func TestSequenceJournalBudgetAndOperationRecordingRemainIndependent(t *testing.T) {
+	a, _, _ := definitionFixture(t)
+	root := saveSequence(t, a, `{"name":"no record","steps":[{"command":"ui.state"},{"command":"ui.commands"}]}`)
+	a.actions.SetEnabled(false)
+	result := a.ExecuteUICommand(a.pageCommandRequest(root, `{}`))
+	view := sequenceView(t, result)
+	if result.Status != "completed" || result.ActionID != "" || view.Completed != 2 {
+		t.Fatal("recording flag controlled execution", result)
+	}
+	large := view
+	large.Steps = nil
+	for i := 0; i < 256; i++ {
+		large.Steps = append(large.Steps, UISequenceStep{StepID: "s", CommandID: "ui.state", Status: "completed", Outputs: map[string]string{"path": strings.Repeat("x", 4096)}})
+	}
+	saved := savedSequenceSummary(large)
+	if !saved.DetailsOmitted || len(saved.Steps) != 256 || !validSequenceSummary(saved) {
+		t.Fatal("journal budget lost identities or retained oversized details")
+	}
+	if len(large.Steps[0].Outputs["path"]) != 4096 {
+		t.Fatal("journal compaction mutated live result")
+	}
+}
+
+func TestSequenceExplicitNewPageBindingAndTerminalCancelAreStable(t *testing.T) {
+	a, p, _ := definitionFixture(t)
+	q := make(chan func(), 100)
+	a.uiPost = func(fn func()) { q <- fn }
+	root := saveSequence(t, a, `{"name":"bound page","steps":[{"id":"opened","command":"file.history","arguments":{"path":"README.md"}},{"command":"layout.detail","arguments":{"expanded":true},"bindings":[{"argument":"page","source":"step","step":"opened","field":"page"}]}]}`)
+	result := drainSequence(t, a, q, a.ExecuteUICommand(a.pageCommandRequest(root, `{}`)))
+	if result.Status != "completed" || a.current().current() == p || !a.current().current().detailFocus || result.CommittedToken == nil {
+		t.Fatal("page output did not target admitted destination", result)
+	}
+	before := a.sequenceState()
+	auxiliaryRun(t, a, "commands.sequence.cancel", uiCommandArgs{Target: result.RequestID})
+	if !reflect.DeepEqual(before, a.sequenceState()) {
+		t.Fatal("terminal cancel altered history")
+	}
+}
+
+func TestSequenceRawInputsDoNotGrowWithHTMLCharacters(t *testing.T) {
+	s := definitionStep{ID: "s", Arguments: []byte(`{}`), Bindings: []definitionBinding{{Argument: "query", Source: "input", Input: "query"}}}
+	value := `"` + strings.Repeat("<", 4000) + `"`
+	f := &sequenceFrame{inputs: map[string]json.RawMessage{"query": json.RawMessage(value)}}
+	raw, err := sequenceArguments(f, s)
+	if err != nil || len(raw) > 16<<10 || strings.Contains(string(raw), `\u003c`) {
+		t.Fatal("unnecessary escaping exceeded transport budget", len(raw), err)
+	}
+}
+
+func TestSequenceDeepSharedDefinitionsRetainWholeSummary(t *testing.T) {
+	a, _, _ := definitionFixture(t)
+	child := saveSequence(t, a, `{"name":"leaf","steps":[{"command":"ui.commands"},{"command":"ui.commands"}]}`)
+	for i := 0; i < 6; i++ {
+		child = saveSequence(t, a, fmt.Sprintf(`{"name":"level","steps":[{"command":%q}]}`, child))
+	}
+	steps := []string{}
+	for i := 0; i < 32; i++ {
+		steps = append(steps, fmt.Sprintf(`{"command":%q}`, child))
+	}
+	root := saveSequence(t, a, `{"name":"shared","steps":[`+strings.Join(steps, ",")+`]}`)
+	a.actions.SetEnabled(false)
+	result := a.ExecuteUICommand(a.pageCommandRequest(root, `{}`))
+	view := sequenceView(t, result)
+	if result.Status != "completed" || len(view.Steps) != 288 || view.Completed != 64 {
+		t.Fatal("shared nested sequence exceeded wrong budget", result.Status, len(view.Steps), view.Completed)
+	}
+	b := &App{prefs: defaults()}
+	b.restoreSequences(a.snapshotSequences())
+	restored, ok := b.sequenceResult(result.RequestID)
+	if !ok || len(restored.Steps) != 288 || !restored.Historical {
+		t.Fatal("valid large execution summary was discarded on recovery")
+	}
+}
+
+func TestSequenceNestedTerminalDataDoesNotChangeWithParent(t *testing.T) {
+	a, _, _ := definitionFixture(t)
+	q := make(chan func(), 100)
+	a.uiPost = func(fn func()) { q <- fn }
+	child := saveSequence(t, a, `{"name":"child","steps":[{"command":"ui.state"},{"command":"ui.commands"}]}`)
+	root := saveSequence(t, a, fmt.Sprintf(`{"name":"parent","steps":[{"command":%q},{"command":"history.search","arguments":{"query":"First"}}]}`, child))
+	result := a.ExecuteUICommand(a.pageCommandRequest(root, `{}`))
+	view := sequenceView(t, result)
+	nested, _ := a.UICommandResult(view.Steps[0].RequestID)
+	data := sequenceView(t, nested)
+	if nested.Status != "completed" || data.Status != "completed" || data.DefinitionID != child || len(data.Steps) != 2 {
+		t.Fatal("nested data used parent progress", nested)
+	}
+	result = drainSequence(t, a, q, result)
+	after, _ := a.UICommandResult(nested.RequestID)
+	if result.Status != "completed" || !reflect.DeepEqual(data, sequenceView(t, after)) {
+		t.Fatal("terminal nested result changed with parent")
+	}
+}
+
+func TestSequenceNestedCanceledAndInterruptedCausesStayFrozen(t *testing.T) {
+	for _, cause := range []string{"canceled", "interrupted"} {
+		a, _, _ := definitionFixture(t)
+		q := make(chan func(), 100)
+		a.uiPost = func(fn func()) { q <- fn }
+		child := saveSequence(t, a, `{"name":"waiting child","steps":[{"command":"layout.detail","arguments":{"expanded":true}},{"command":"history.search","arguments":{"query":"First"}},{"command":"ui.state"}]}`)
+		root := saveSequence(t, a, fmt.Sprintf(`{"name":"outer","steps":[{"command":%q},{"command":"ui.commands"}]}`, child))
+		result := a.ExecuteUICommand(a.pageCommandRequest(root, `{}`))
+		view := sequenceView(t, result)
+		if result.Status != "accepted" {
+			t.Fatal(result)
+		}
+		id := view.Steps[0].RequestID
+		if cause == "canceled" {
+			auxiliaryRun(t, a, "commands.sequence.cancel", uiCommandArgs{Target: result.RequestID})
+		} else {
+			a.cancelUICommands()
+		}
+		nested, _ := a.UICommandResult(id)
+		data := sequenceView(t, nested)
+		if data.Cause != cause || !data.HasEffects || nested.CommittedToken == nil {
+			t.Fatal("nested terminal cause or actual effect was lost", cause, nested)
+		}
+	}
+}

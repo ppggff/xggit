@@ -1,0 +1,224 @@
+package app
+
+import (
+	"encoding/json"
+	"github.com/egoist/mygo/ui"
+	"os"
+	"path/filepath"
+	"reflect"
+	"slices"
+	"testing"
+	"xggit/internal/operation"
+	"xggit/internal/workspacenav"
+)
+
+func sidebarFixture(t *testing.T) *App {
+	t.Helper()
+	t.Setenv("XGGIT_STATE_DIR", t.TempDir())
+	a := navFixture()
+	a.commands.run = operation.Token()
+	ensureUndoStorage(t, a)
+	return a
+}
+func sidebarRun(t *testing.T, a *App, id string, args uiCommandArgs) UICommandResult {
+	t.Helper()
+	if args.Page == "" {
+		args.Page = a.current().current().id
+	}
+	result := a.ExecuteUICommand(a.pageExportRequest(id, args))
+	if result.Status != "completed" {
+		t.Fatal(id, result.Status, result.Error)
+	}
+	return result
+}
+
+func TestSidebarProjectionIsDetachedAndQueriesDoNotInstallDefaults(t *testing.T) {
+	a := sidebarFixture(t)
+	s := a.current()
+	s.current().hidden = map[string]bool{}
+	a.UIState()
+	before := a.UIState().Token
+	rows, view := a.sidebarRowsSnapshot(s)
+	if !view.closed("BRANCHES") || len(rows) == 0 {
+		t.Fatal("default projection missing")
+	}
+	view.collapsed["BRANCHES"] = false
+	view.filterCollapsed = map[string]bool{"injected": true}
+	rows[0].Target = "injected"
+	a.sideRows(s)
+	a.sidebarProjectionToken(s)
+	state := a.UIState()
+	if s.current().collapsed != nil || s.current().filterCollapsed != nil || s.current().sideCursorKey != "" || state.Token != before || len(a.commands.order) != 0 || a.bindingFactory != nil {
+		t.Fatal("query installed defaults, shared state, commands or an executor")
+	}
+	if !slices.Contains(state.Repositories[0].SidebarCollapsed, "BRANCHES") || state.Repositories[0].SidebarToken == "" {
+		t.Fatal("query omitted effective defaults/token")
+	}
+	next, _ := a.sidebarRowsSnapshot(s)
+	if next[0].Target == "injected" {
+		t.Fatal("row projection aliases model")
+	}
+}
+
+func TestSidebarFormalFactsAndSavedValuesUseOriginalRepository(t *testing.T) {
+	a := sidebarFixture(t)
+	s := a.current()
+	s.current().hidden = map[string]bool{}
+	before := a.UIState().Repositories[0].SidebarToken
+	r := sidebarRun(t, a, "tree.expand", uiCommandArgs{Tree: "sidebar", Expanded: uiBool(true), ProjectionToken: before})
+	if len(presentationFacts(r, "sidebar.expansion.applied")) != 1 || len(r.Tasks) != 0 || a.bindingFactory != nil || r.Target.Owner.PageID != s.current().id || r.Target.Owner.RepoIdentity != s.repo.Identity() {
+		t.Fatal("expansion did not use a formal repository-only publication", r.Status)
+	}
+	token := a.UIState().Repositories[0].SidebarToken
+	stale := a.ExecuteUICommand(a.pageExportRequest("tree.expand", uiCommandArgs{Page: s.current().id, Tree: "sidebar", Expanded: uiBool(false), ProjectionToken: before}))
+	if stale.Status != "rejected" || a.UIState().Repositories[0].SidebarToken != token {
+		t.Fatal("stale sidebar projection admitted")
+	}
+	r = sidebarRun(t, a, "sidebar.navigate", uiCommandArgs{Direction: "next", ProjectionToken: token})
+	if len(presentationFacts(r, "sidebar.cursor.applied")) != 1 || s.current().sideCursor != 0 || s.current().sideCursorKey != sidebarRowKey(s.current().sidebarRows[0]) {
+		t.Fatal("formal first cursor skipped or lacked actual fact")
+	}
+	raw, err := os.ReadFile(filepath.Join(workspacePath(), "session.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var saved workspaceState
+	if err = json.Unmarshal(raw, &saved); err != nil {
+		t.Fatal(err)
+	}
+	if len(saved.Sessions) != 1 || saved.Sessions[0].Pages[0].Sidebar.Cursor != s.current().sideCursorKey || !reflect.DeepEqual(saved.Sessions[0].Pages[0].Sidebar.Collapsed, s.current().collapsed) {
+		t.Fatal("saved state did not consume actual publication")
+	}
+	result, _ := a.UICommandResult(r.RequestID)
+	result.Target.SidebarInteraction.Cursor = "external"
+	again, _ := a.UICommandResult(r.RequestID)
+	if again.Target.SidebarInteraction.Cursor == "external" {
+		t.Fatal("public target aliases execution")
+	}
+}
+
+func TestSidebarSaveFailureRetainsActualPrefixAndOldSnapshot(t *testing.T) {
+	a := sidebarFixture(t)
+	s := a.current()
+	s.current().hidden = map[string]bool{}
+	if err := a.checkpoint(true); err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(workspacePath(), "session.json")
+	before, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = os.Chmod(workspacePath(), 0500); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { os.Chmod(workspacePath(), 0700) })
+	r := a.ExecuteUICommand(a.pageExportRequest("tree.expand", uiCommandArgs{Page: s.current().id, Tree: "sidebar", Expanded: uiBool(true)}))
+	if r.Status != "failed" || r.Error == nil || r.Error.Code != "sidebar_save_failed" || len(presentationFacts(r, "sidebar.expansion.applied")) != 1 || sidebarClosed(s, "BRANCHES") {
+		t.Fatal("save failure lost actual prefix or hid failure", r.Status, r.Error)
+	}
+	after, err := os.ReadFile(path)
+	if err != nil || !reflect.DeepEqual(before, after) {
+		t.Fatal("save failure destroyed prior checkpoint", err)
+	}
+	records := a.operationStore().Snapshot()
+	record := records[len(records)-1]
+	if record.Status != "partial" || !record.AfterApplied || record.Receipts == nil || len(record.Receipts.Items) != 1 || record.Receipts.Items[0].Effects[0].Kind != "sidebar.expansion.applied" {
+		t.Fatal("actual failure prefix absent from operation record", record.Status, record.AfterApplied)
+	}
+	if err = os.Chmod(workspacePath(), 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err = a.checkpoint(true); err != nil {
+		t.Fatal(err)
+	}
+	a.resume.store.Close()
+	b := &App{prefs: defaults()}
+	b.loadWorkspace()
+	defer b.resume.store.Close()
+	if b.resume.blocked || len(b.prefs.OpenSessions) != 1 || b.prefs.OpenSessions[0].Collapsed["BRANCHES"] || len(b.commands.executions) != 0 || b.openJob.busy {
+		t.Fatal("snapshot recovery replayed action or lost actual expansion", b.error)
+	}
+}
+
+func TestSidebarIntentRejectsReplacedOwnersAndChangedProjection(t *testing.T) {
+	for _, change := range []string{"session", "projection", "store"} {
+		t.Run(change, func(t *testing.T) {
+			a := sidebarFixture(t)
+			s := a.current()
+			s.current().hidden = map[string]bool{}
+			v, err := a.resolveSidebarInteraction("tree.expand", uiCommandArgs{Tree: "sidebar", Expanded: uiBool(true)})
+			if err != nil {
+				t.Fatal(err)
+			}
+			e, err := a.newSidebarInteractionExecution(UICommandResult{Version: 1, RequestID: newCommandRequestID(), CommandID: "tree.expand"}, v)
+			if err != nil {
+				t.Fatal(err)
+			}
+			a.commands.active = e
+			switch change {
+			case "session":
+				next := *s
+				next.commandEpoch = historyCommandIdentity.Add(1)
+				a.sessions = workspacenav.Of(&next)
+			case "projection":
+				s.current().sideFilter = "newer unsubmitted sidebar filter"
+			case "store":
+				next := *a.resume
+				a.resume = &next
+			}
+			before := preferenceKey(captureSessionReading(s))
+			if err = a.applySidebarInteraction(e); err == nil || len(e.kernel.result.Receipts) != 0 || preferenceKey(captureSessionReading(s)) != before {
+				t.Fatal("prepared state reached a replaced owner or projection")
+			}
+			e.kernel.cancel("superseded", "test owner changed")
+			if v.owner != nil || v.store != nil || v.plan.Closed != nil {
+				t.Fatal("terminal inverse retained authority")
+			}
+		})
+	}
+}
+
+func TestSidebarUnknownLeafAndMissingAuthorityNeverFallBack(t *testing.T) {
+	a := sidebarFixture(t)
+	s := a.current()
+	s.current().hidden = map[string]bool{}
+	b := Bookmark{Kind: "unregistered", Target: "missing", Label: "unknown leaf"}
+	a.prefs.Stars[s.repo.Identity()] = []Bookmark{b}
+	rows, _ := a.sidebarRowsSnapshot(s)
+	key := ""
+	for _, row := range rows {
+		if row.Kind == b.Kind {
+			key = sidebarRowKey(row)
+		}
+	}
+	before := preferenceKey(captureSessionReading(s))
+	r := a.ExecuteUICommand(a.pageExportRequest("sidebar.navigate", uiCommandArgs{Direction: "activate", Target: key}))
+	if key == "" || r.Status != "rejected" || len(r.Receipts) != 0 || a.bindingFactory != nil || preferenceKey(captureSessionReading(s)) != before {
+		t.Fatal("unknown leaf entered implicit navigation", r.Status, r.Error)
+	}
+	a.resume.blocked = true
+	r = a.ExecuteUICommand(a.pageExportRequest("sidebar.navigate", uiCommandArgs{Direction: "next"}))
+	if r.Status != "rejected" || s.current().sideCursorKey != "" {
+		t.Fatal("missing necessary state authority was ignored")
+	}
+}
+
+func TestSidebarFrameDoesNotPublishCursorRemapDuringRendering(t *testing.T) {
+	a := sidebarFixture(t)
+	s := a.current()
+	s.current().hidden = map[string]bool{}
+	s.current().collapsed = map[string]bool{}
+	s.current().sideCursorKey = "removed-row"
+	tt := ui.NewTester(func(c *ui.Context) { a.sidebar(c, s) }, 300, 700)
+	if s.current().sideCursorKey != "removed-row" || s.current().sideCursor != 0 {
+		t.Fatal("rendering wrote business selection instead of deriving cursor", s.current().sideCursorKey, s.current().sideCursor)
+	}
+	if err := tt.Click("折叠侧栏分组"); err != nil {
+		t.Fatal(err)
+	}
+	rows, view := a.sidebarRowsSnapshot(s)
+	if !sidebarAllCollapsed(rows, view) || s.current().sideCursorKey == "removed-row" {
+		t.Fatal("formal expansion did not publish actual cursor prefix", a.error)
+	}
+}

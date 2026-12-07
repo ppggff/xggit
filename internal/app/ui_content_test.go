@@ -1,0 +1,200 @@
+package app
+
+import (
+	"github.com/egoist/mygo/ui"
+	"strings"
+	"testing"
+	"xggit/internal/gitread"
+	"xggit/internal/workspacenav"
+)
+
+func TestHistoryLimitFieldEditingAndPresets(t *testing.T) {
+	t.Setenv("XGGIT_STATE_DIR", t.TempDir())
+	for _, locale := range []string{"zh-Hans", "en"} {
+		a := &App{prefs: defaults()}
+		a.prefs.Language = locale
+		installSettingsViewFixture(a)
+		tt := ui.NewTester(a.settingsView, 520, 700)
+		tt.SetLocale(locale)
+		if err := tt.Click(localize(locale, "仓库与加载")); err != nil {
+			t.Fatal(err)
+		}
+		tt.Frame()
+
+		limit, ok := tt.Find(localize(locale, "自动加载提交上限"))
+		cancel, _ := tt.Find(localize(locale, "取消"))
+		save, _ := tt.Find(localize(locale, "保存"))
+		if !ok || limit.W < 120 || limit.X+limit.W > 520 || save.Y != cancel.Y || save.Y+save.H > 700 {
+			t.Fatal("settings layout overflow", locale, limit, cancel, save)
+		}
+		key := localize(locale, "自动加载提交上限")
+		if err := tt.Click(key); err != nil {
+			t.Fatal(err)
+		}
+		tt.Key(ui.Cmd, ui.KeyA)
+		tt.Type("123456789")
+		if a.settingsDraft.AutoHistoryLimit != 123456789 {
+			t.Fatal("custom limit lost", a.settingsDraft)
+		}
+		tt.Key(ui.Cmd, ui.KeyA)
+		tt.Type("invalid")
+		if err := tt.Click(localize(locale, "保存")); err != nil {
+			t.Fatal(err)
+		}
+		if !a.settings || a.prefs.AutoHistoryLimit != 100000 {
+			t.Fatal("invalid input saved")
+		}
+		if err := tt.Click(localize(locale, "加载上限预设")); err != nil {
+			t.Fatal(err)
+		}
+		if err := tt.ChooseMenuItem(localize(locale, "无限")); err != nil {
+			t.Fatal(err)
+		}
+		if err := tt.Click(localize(locale, "保存")); err != nil {
+			t.Fatal(err)
+		}
+		a.load()
+		if a.settings || a.prefs.AutoHistoryLimit != -1 {
+			t.Fatal("preset did not save")
+		}
+	}
+}
+func TestNavigatorCompactRowsKeepSearchAndDisambiguation(t *testing.T) {
+	a := navFixture()
+	s := a.current()
+	co := gitread.Commit{OID: strings.Repeat("b", 40), Message: "Fix reader", Author: "Alice"}
+	s.pages.At(0).commits = []gitread.Commit{co}
+	source := a.navigatorSources()
+	var commit navCandidate
+	for _, v := range source {
+		if v.Kind == "commit" {
+			commit = v
+		}
+	}
+	if got := a.navigatorSubtitle(commit, s); got != "Alice" {
+		t.Fatal(got)
+	}
+	rows, _ := rankNavigator(source, co.OID, "提交")
+	if len(rows) != 1 {
+		t.Fatal("complete hash no longer searchable")
+	}
+	other := &session{repo: &gitread.Repo{Common: "/other/repo/.git", Path: "/other/repo"}}
+	if other.current() == nil {
+		other.pages = workspacenav.Of(newPage(other.repo, "history", "history"))
+	}
+	if got := a.navigatorSubtitle(commit, other); !strings.Contains(got, s.repo.Path) {
+		t.Fatal("cross repo context lost", got)
+	}
+	for _, v := range source {
+		if v.Kind == "branch" && !strings.Contains(a.navigatorSubtitle(v, s), "已隐藏") {
+			t.Fatal("hidden state lost")
+		}
+	}
+	if navShowsKind("标签", "") || !navShowsKind("全部", "") || navShowsKind("全部", "> refresh") {
+		t.Fatal("category redundancy")
+	}
+}
+func TestPreviewCapabilitiesRetainVersionAndComparison(t *testing.T) {
+	a := &App{prefs: defaults()}
+	p := newPage(&gitread.Repo{}, "history", "history")
+	p.currentPath = "readme.MD"
+	setBodySourceFixture(p, textCode(p.currentPath, []byte("# Hello")))
+	installMarkdownViewFixture(p)
+	if !renderedPreviewAvailable(p) {
+		t.Fatal("markdown preview removed")
+	}
+	p.currentPath = "main.go"
+	if renderedPreviewAvailable(p) {
+		t.Fatal("plain code has rendered preview")
+	}
+	p.commit = gitread.Commit{OID: strings.Repeat("a", 40), Parents: []string{strings.Repeat("b", 40)}}
+	p.comparison = gitread.Comparison{Old: p.commit.Parents[0], New: p.commit.OID}
+	if strings.Contains(comparisonLabel(a, p), "→") {
+		t.Fatal("ordinary parent repeated")
+	}
+	p.comparison.Old, p.comparison.New = p.comparison.New, p.comparison.Old
+	if !strings.Contains(comparisonLabel(a, p), "→") {
+		t.Fatal("reversed comparison hidden")
+	}
+	p.comparison.Old, p.comparison.New = p.comparison.New, p.comparison.Old
+	p.kind = "compare"
+	if !strings.Contains(comparisonLabel(a, p), "→") {
+		t.Fatal("comparison direction hidden")
+	}
+	p.kind = "history"
+	p.commit.Parents = append(p.commit.Parents, strings.Repeat("c", 40))
+	if !strings.Contains(comparisonLabel(a, p), "→") {
+		t.Fatal("merge base hidden")
+	}
+}
+
+func TestReferenceOnlyFilterUsesToolbarMenu(t *testing.T) {
+	a := navFixture()
+	s := a.current()
+	p := s.pages.At(0)
+	tt := ui.NewTester(func(c *ui.Context) {
+		a.bindDiagnosticServices(c)
+		ui.Column(c).Fill().Children(func() { a.historyView(c, s, p) })
+	}, 500, 300)
+	if err := tt.Click("筛选 · 2"); err != nil {
+		t.Fatal(err)
+	}
+	if err := tt.ChooseMenuItem("路径与日期…"); err != nil {
+		t.Fatal(err, tt.Menu(), tt.Texts(), a.error)
+	}
+	if !p.filtersOpen || len(s.current().included) != 1 || len(s.current().hidden) != 1 {
+		t.Fatal("filter entry changed scope")
+	}
+	if _, ok := tt.Find("显示：other"); !ok {
+		t.Fatal("reference condition not visible")
+	}
+	if err := tt.RightClick("显示：other"); err != nil {
+		t.Fatal(err)
+	}
+	if err := tt.ChooseMenuItem("复制条件"); err != nil {
+		t.Fatal(err)
+	}
+	if tt.Clipboard() != "other" {
+		t.Fatal("condition did not copy canonical ref")
+	}
+	p.query.Path = "src"
+	p.queryPath = "src"
+	tt.Frame()
+	if err := tt.Click("路径：src"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Key(ui.Cmd, ui.KeyA)
+	tt.Type("focused-path")
+	if !p.filtersOpen || p.filterDraft.Path != "focused-path" {
+		t.Fatal("condition did not focus actual path input", p.filterDraft.Path)
+	}
+
+}
+
+func TestFilterChipsFocusEditableFields(t *testing.T) {
+	for _, width := range []int{600, 1000} {
+		a := navFixture()
+		s := a.current()
+		p := s.pages.At(0)
+		p.query = gitread.Query{Kind: "作者", Text: "Alice", Path: "src", Since: "2026-01-01"}
+		p.queryKind = "作者"
+		p.queryText = "Alice"
+		p.queryPath = "src"
+		p.since = "2026-01-01"
+		tt := ui.NewTester(func(c *ui.Context) { a.historyView(c, s, p) }, width, 500)
+		for _, field := range []struct {
+			label string
+			value *string
+		}{{"路径：src", &p.filterDraft.Path}, {"起始：2026-01-01", &p.filterDraft.Since}, {"作者：Alice", &p.queryText}} {
+			if err := tt.Click(field.label); err != nil {
+				t.Fatal(err)
+			}
+			tt.Frame()
+			tt.Key(ui.Cmd, ui.KeyA)
+			tt.Type("edited")
+			if *field.value != "edited" {
+				t.Fatal("chip focused wrong field", width, field.label, *field.value)
+			}
+		}
+	}
+}

@@ -1,0 +1,203 @@
+package commandaudit
+
+import (
+	"go/ast"
+	"go/token"
+	"slices"
+	"strings"
+)
+
+// Core owns business state. Native widget creation, retained Local state and
+// event registration belong to independent UI packages, including tagged QA.
+func appUIHostSource(r *Report, rel string, file *ast.File) {
+	if !strings.HasPrefix(rel, "internal/app/") {
+		return
+	}
+	issue := func(reason string) { r.Violations = append(r.Violations, "App UI host "+reason+": "+rel) }
+	aliases := map[string]bool{}
+	for _, imp := range file.Imports {
+		if literal(imp.Path) != "github.com/egoist/mygo/ui" {
+			continue
+		}
+		alias := "ui"
+		if imp.Name != nil {
+			alias = imp.Name.Name
+		}
+		if alias == "." || alias == "_" {
+			issue("hides native namespace")
+		}
+		aliases[alias] = true
+	}
+	values := []string{"Align", "Alt", "Center", "Cmd", "Color", "Context", "DarkTheme", "Element", "Hex", "Key", "Key1", "Key2", "Key3", "Key4", "KeyA", "KeyB", "KeyC", "KeyD", "KeyE", "KeyF", "KeyG", "KeyH", "KeyI", "KeyJ", "KeyK", "KeyL", "KeyM", "KeyN", "KeyO", "KeyP", "KeyR", "KeyS", "KeyT", "KeyU", "KeyW", "KeyX", "KeyY", "KeyZ", "KeyComma", "KeyF3", "LightTheme", "ListPosition", "Modifiers", "MustParseSVG", "RGBA", "SVG", "Selection", "Services", "Shift", "Start", "TableLayout", "Theme", "View"}
+	contextParameters := map[*ast.SelectorExpr]bool{}
+	for _, decl := range file.Decls {
+		fn, _ := decl.(*ast.FuncDecl)
+		name := ""
+		if fn != nil {
+			name = fn.Name.Name
+		}
+		contexts := map[string]bool{}
+		locals := map[string]bool{}
+		if fn != nil && fn.Type.Params != nil {
+			for _, field := range fn.Type.Params.List {
+				star, ok := field.Type.(*ast.StarExpr)
+				if !ok {
+					continue
+				}
+				sel, ok := star.X.(*ast.SelectorExpr)
+				if !ok || sel.Sel.Name != "Context" {
+					continue
+				}
+				id, ok := sel.X.(*ast.Ident)
+				if !ok || !aliases[id.Name] {
+					continue
+				}
+				for _, id := range field.Names {
+					contexts[id.Name] = true
+					locals[id.Name] = true
+				}
+				contextParameters[sel] = len(field.Names) > 0
+			}
+		}
+		if fn != nil && fn.Body != nil {
+			ast.Inspect(fn.Body, func(n ast.Node) bool {
+				switch x := n.(type) {
+				case *ast.AssignStmt:
+					if x.Tok == token.DEFINE {
+						for _, lhs := range x.Lhs {
+							if id, ok := lhs.(*ast.Ident); ok {
+								locals[id.Name] = true
+							}
+						}
+					}
+				case *ast.ValueSpec:
+					for _, id := range x.Names {
+						locals[id.Name] = true
+					}
+				}
+				return true
+			})
+		}
+		// A local alias or captured method cannot widen the Context contract.
+		for changed := true; changed; {
+			changed = false
+			ast.Inspect(decl, func(n ast.Node) bool {
+				bind := func(names, values []ast.Expr) {
+					for i, value := range values {
+						id, ok := value.(*ast.Ident)
+						if !ok || !contexts[id.Name] || i >= len(names) {
+							continue
+						}
+						if target, ok := names[i].(*ast.Ident); ok && !contexts[target.Name] {
+							contexts[target.Name], changed = true, true
+						}
+					}
+				}
+				switch x := n.(type) {
+				case *ast.AssignStmt:
+					bind(x.Lhs, x.Rhs)
+				case *ast.ValueSpec:
+					names := []ast.Expr{}
+					for _, id := range x.Names {
+						names = append(names, id)
+					}
+					bind(names, x.Values)
+				}
+				return true
+			})
+		}
+		ast.Inspect(decl, func(n ast.Node) bool {
+			switch x := n.(type) {
+			case *ast.AssignStmt:
+				for i, rhs := range x.Rhs {
+					if id, ok := rhs.(*ast.Ident); ok && contexts[id.Name] && i < len(x.Lhs) {
+						if target, ok := x.Lhs[i].(*ast.Ident); !ok || !locals[target.Name] {
+							issue("retains native Context outside current host call")
+						}
+					}
+				}
+			case *ast.ReturnStmt:
+				for _, value := range x.Results {
+					if id, ok := value.(*ast.Ident); ok && contexts[id.Name] {
+						issue("returns native Context capability")
+					}
+				}
+			}
+			sel, ok := n.(*ast.SelectorExpr)
+			if !ok {
+				return true
+			}
+			highlightSpan := rel == "internal/app/detail_host.go" && name == "projectCommitInfo" && sel.Sel.Name == "Span"
+			if id, ok := sel.X.(*ast.Ident); ok && aliases[id.Name] && !highlightSpan && !slices.Contains(values, sel.Sel.Name) {
+				issue("creates or captures native widget capability " + sel.Sel.Name)
+			}
+			if id, ok := sel.X.(*ast.Ident); ok && aliases[id.Name] && sel.Sel.Name == "Context" && !contextParameters[sel] {
+				issue("stores, aliases or contains native Context outside direct host parameter")
+			}
+			clockRead := rel == "internal/app/shell_host.go" && slices.Contains([]string{"projectShellStatus", "shellView"}, name) && sel.Sel.Name == "Now"
+			if id, ok := sel.X.(*ast.Ident); ok && contexts[id.Name] && !clockRead && !slices.Contains([]string{"Locale", "Theme", "After", "Services", "SetTheme"}, sel.Sel.Name) {
+				issue("widens native Context contract " + sel.Sel.Name)
+			}
+			scalarDrop := rel == "internal/app/log_projection.go" && nodePublicationText(sel) == "status.Dropped" || rel == "internal/app/log_soak_native.go" && nodePublicationText(sel) == "v.Storage.Dropped"
+			systemFocus := rel == "internal/app/external_observation.go" && name == "startExternalMonitor" && slices.Contains([]string{"a.win.OnFocus", "a.win.OnBlur", "a.win.OnMinimize"}, nodePublicationText(sel))
+			if !systemFocus && !scalarDrop && slices.Contains([]string{"Access", "CopyData", "DragDataFrom", "OnPaste", "OnTextKey", "HandleInput", "Draw", "DrawOver", "ContextMenu", "OnClick", "OnChange", "OnSubmit", "OnKey", "OnShortcut", "OnTextInput", "OnFocus", "OnBlur", "OnMinimize", "OnMouseDown", "OnMouseUp", "OnDrag", "OnDrop", "Clicked", "DoubleClicked", "Changed", "Chosen", "Submitted", "Pressed", "Released", "Keyed", "Dragged", "Dropped"}, sel.Sel.Name) {
+				issue("registers or consumes native event " + sel.Sel.Name)
+			}
+			if slices.Contains([]string{"Children", "Menu", "Shortcut"}, sel.Sel.Name) && !appHostValueMember(rel, name, nodePublicationText(sel)) {
+				issue("captures native event or unbounded slot " + sel.Sel.Name)
+			}
+			if sel.Sel.Name == "Services" && !(rel == "internal/app/diagnostic_commands.go" && name == "bindDiagnosticServices") {
+				if id, ok := sel.X.(*ast.Ident); !ok || !aliases[id.Name] {
+					issue("captures native service outside execution binding")
+				}
+			}
+			if sel.Sel.Name == "SetTheme" {
+				issue("shares Core palette with native Context")
+			}
+			if sel.Sel.Name == "maintainCommandPanelResult" && !(rel == "internal/app/workspace_state.go" && name == "beginWorkspaceFrame") {
+				issue("observes execution outside Core lifecycle")
+			}
+			if sel.Sel.Name == "publishCommandPanelObservation" && !(rel == "internal/app/command_result_observation.go" && name == "maintainCommandPanelResult") {
+				issue("publishes observation outside original observer")
+			}
+			if rel == "internal/app/command_projection.go" && slices.Contains([]string{"UICommandResult", "setCommandPanelResult", "maintainCommandPanelResult", "publishCommandPanelObservation", "ExecuteUICommand"}, sel.Sel.Name) {
+				issue("projection executes or publishes")
+			}
+			return true
+		})
+	}
+}
+
+// These are value fields/enum names and the current-pass assembly slots already
+// constrained by the detail/shell/filebody gates. They are not callback ports.
+func appHostValueMember(rel, fn, member string) bool {
+	file := strings.TrimPrefix(rel, "internal/app/")
+	fields := map[string][]string{
+		"filetree_projection.go":         {"node.Menu"},
+		"history_projection.go":          {"item.Children"},
+		"history_command_port.go":        {"item.Children"},
+		"sidebar_command_port.go":        {"item.Children"},
+		"shell_header_host.go":           {"v.Menu"},
+		"connection_projection.go":       {"connectionview.Menu"},
+		"settings_projection.go":         {"settingsview.Menu"},
+		"navigation_projection.go":       {"v.Menu", "value.Menu", "row.Menu"},
+		"command_definition_drafts.go":   {"d.Shortcut", "spec.Definition.Shortcut", "e.record.Shortcut"},
+		"command_definition_commands.go": {"doc.Shortcut"},
+		"command_definition_source.go":   {"value.Shortcut", "out.Shortcut", "doc.Shortcut"},
+		"command_definition_view.go":     {"e.record.Shortcut"},
+		"command_shortcuts.go":           {"d.Shortcut", "other.Shortcut", "e.record.Shortcut"},
+		"command_projection.go":          {"lib.Shortcut"},
+		"keyboard_command_port.go":       {"keyboardview.Shortcut"},
+	}
+	if slices.Contains(fields[file], member) {
+		return true
+	}
+	slots := map[string][]string{
+		"detail_host.go:workspace":          {"slots.Header.Children", "slots.Content.Children", "body.History.Children", "body.Detail.Children"},
+		"detail_host.go:detailView":         {"slots.Files.Children", "slots.Body.Children", "slots.Comments.Children"},
+		"shell_host.go:shellView":           {"slots.Header.Children", "slots.Status.Children", "slots.Content.Children", "body.Sidebar.Children", "body.Workspace.Children"},
+		"shell_header_host.go:titleBarView": {"slots.Activity.Children"},
+		"filebody_host.go:fileView":         {"report.ToolbarSlot.Children", "report.ContentSlot.Children"},
+	}
+	return slices.Contains(slots[file+":"+fn], member)
+}

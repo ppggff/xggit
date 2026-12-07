@@ -1,0 +1,167 @@
+package app
+
+import (
+	"fmt"
+	"github.com/egoist/mygo/ui"
+	"xggit/internal/shellui"
+	"xggit/internal/shellview"
+)
+
+type shellHeaderFrame struct {
+	scene, token, locale string
+	owner                *session
+	model                shellview.Header
+	requests             map[string]UICommandRequest
+}
+
+func (a *App) shellScene() string { return "shell:" + a.commandRun() }
+func (a *App) shellRoster() string {
+	rows := []any{}
+	for _, s := range a.sessions.All() {
+		rows = append(rows, []any{fmt.Sprintf("%p", s), s.commandEpoch, a.repositoryCommandKey(s), repoName(s)})
+	}
+	return preferenceKey(rows)
+}
+func (a *App) shellHeaderToken(themes []themeSummary) string {
+	active := ""
+	if s := a.current(); s != nil {
+		active = fmt.Sprintf("%p:%d:%d", s, s.commandEpoch, s.pages.Selection())
+	}
+	return preferenceKey([]any{a.shellScene(), a.shellRoster(), a.sessions.Selection(), active, a.prefs.Sidebar, a.prefs.SidebarHidden, a.prefs.ToolbarSlots, a.prefs.ToolbarOrder, a.prefs.ToolbarUsage, a.workspacePanelOpen(), a.prefs.Theme, a.themeEditor.Open, a.prefs.Language, themes})
+}
+func (a *App) projectShellHeader(c *ui.Context, width float32) shellHeaderFrame {
+	themes := a.themeSummaries(c.Locale())
+	f := shellHeaderFrame{scene: a.shellScene(), token: a.shellHeaderToken(themes), locale: c.Locale(), owner: a.current(), requests: map[string]UICommandRequest{}}
+	control := func(label, icon, id string, args uiCommandArgs, disabled bool) shellview.Control {
+		key := id + ":" + preferenceKey(args)
+		if !disabled {
+			f.requests[key] = UICommandRequest{Version: UICommandSchema, ID: id, Arguments: commandArguments(args), Source: "button"}
+		}
+		color := paletteIcon(c, icon, a)
+		if widgetDecorated(c, "icon", a) {
+			color = paletteWidget(c, "icon", a)
+		}
+		return shellview.Control{Key: key, Label: tr(c, label), Tooltip: tr(c, label), Icon: icon, Color: color, Disabled: disabled}
+	}
+	v := shellview.HeaderValues{Scene: f.scene, Token: f.token, Roster: a.shellRoster(), Width: width, Sidebar: a.prefs.Sidebar, SidebarHidden: a.prefs.SidebarHidden, HasRepository: a.sessions.Len() > 0, Background: a.customThemeRegion(c.Theme(), "toolbar"), SidebarBackground: a.customThemeRegion(c.Theme(), "sidebar"), MenuDecorated: widgetDecorated(c, "action.border", a), MenuBorder: paletteWidget(c, "action.border", a)}
+	repos := []shellview.Repository{}
+	repoLabels := repositoryLabels(a.sessions)
+	for _, s := range a.sessions.All() {
+		key := fmt.Sprintf("%p:%d", s, s.commandEpoch)
+		activate := control("", "", "repo.activate", uiCommandArgs{Repository: a.repositoryCommandKey(s)}, false)
+		repos = append(repos, shellview.Repository{Key: key, Title: repoLabels[s], Location: s.repo.Location(), Activate: activate.Key})
+		if s == a.current() {
+			v.Active = key
+		}
+	}
+	label := "收起侧栏"
+	if a.prefs.SidebarHidden {
+		label = "显示侧栏"
+	}
+	v.Toggle = control(label, "panel", "layout.panel", uiCommandArgs{Panel: "sidebar", Visible: uiBool(a.prefs.SidebarHidden)}, false)
+	closeArgs := uiCommandArgs{}
+	if f.owner != nil {
+		closeArgs.Repository = a.repositoryCommandKey(f.owner)
+	}
+	v.Close = control("关闭当前仓库", "close", "repo.close", closeArgs, f.owner == nil)
+	v.Open = control("打开", "plus", "repo.open", uiCommandArgs{}, false)
+	v.Open.Tooltip = tr(c, "打开仓库 · ⌘O")
+	v.Navigate = control("快速跳转", "search", "navigation.open", uiCommandArgs{}, false)
+	v.Navigate.Tooltip = tr(c, "快速跳转 · ⌘K")
+	v.Menu = shellview.Control{Key: "app-menu", Label: tr(c, "应用菜单"), Tooltip: tr(c, "应用菜单"), Icon: "more", Color: paletteIcon(c, "more", a)}
+	if widgetDecorated(c, "icon", a) {
+		v.Menu.Color = paletteWidget(c, "icon", a)
+	}
+	order := []shellview.Order{}
+	for _, item := range a.fixedToolbarActions() {
+		order = append(order, shellview.Order{ID: item.ID, Recent: item.Recent})
+	}
+	toolbar := []shellview.Toolbar{}
+	for _, item := range toolbarPool {
+		d, _ := findCommand(item.ID)
+		disabled := a.commandDisabled(d)
+		b := control("", item.Icon, item.ID, uiCommandArgs{}, disabled != "")
+		b.Label = tr(c, "快捷入口") + " · " + tr(c, item.Title)
+		b.Tooltip = tr(c, item.Title)
+		if disabled != "" {
+			b.Tooltip += "\n" + disabled
+		}
+		toolbar = append(toolbar, shellview.Toolbar{ID: item.ID, Control: b})
+	}
+	menu := []shellview.MenuItem{}
+	themeMenu := tr(c, "主题")
+	for _, theme := range themes {
+		item := control("", "", "theme.select", uiCommandArgs{Target: theme.ID}, false)
+		item.Label, item.Tooltip = theme.Name, theme.Name
+		menu = append(menu, shellview.MenuItem{Control: item, Submenu: themeMenu, Checked: a.prefs.Theme == theme.ID})
+	}
+	if f.owner != nil && f.owner.unavailable == nil && supportsTabLayout(f.owner.current()) {
+		args := a.pageCommandArguments(f.owner, f.owner.current())
+		menu = append(menu, shellview.MenuItem{Control: control("恢复此类标签的默认布局", "", "layout.reset", args, false)})
+	}
+	menu = append(menu, shellview.MenuItem{Separator: true})
+	if recent := a.recentToolbarActions(); len(recent) > 0 {
+		menu = append(menu, shellview.MenuItem{Control: shellview.Control{Label: tr(c, "最近使用"), Disabled: true}})
+		for _, item := range recent {
+			d, _ := findCommand(item.ID)
+			menu = append(menu, shellview.MenuItem{Control: control(item.Title, "", item.ID, uiCommandArgs{}, a.commandDisabled(d) != "")})
+		}
+		menu = append(menu, shellview.MenuItem{Separator: true}, shellview.MenuItem{Control: shellview.Control{Label: tr(c, "全部功能"), Disabled: true}})
+	}
+	for _, entry := range []struct{ label, id string }{{"仓库 Todo 与讨论", "todo.open"}, {"仓库管理", "catalog.open"}, {"打开 SSH 仓库…", "repo.ssh.dialog"}, {"关闭当前仓库", "repo.close"}, {"", ""}, {"操作历史", "operations.open"}, {"诊断控制台", "diagnostics.open"}, {"命令与状态", "commands.open"}, {"命令库", "commands.library.open"}, {"", ""}, {"设置", "settings.open"}, {"版本与更新", "app.updates"}} {
+		if entry.id == "" {
+			menu = append(menu, shellview.MenuItem{Separator: true})
+			continue
+		}
+		args := uiCommandArgs{}
+		if entry.id == "todo.open" && f.owner != nil {
+			args = a.pageCommandArguments(f.owner, f.owner.current())
+		}
+		if entry.id == "repo.close" {
+			args = closeArgs
+		}
+		menu = append(menu, shellview.MenuItem{Control: control(entry.label, "", entry.id, args, (entry.id == "repo.close" || entry.id == "todo.open") && f.owner == nil)})
+	}
+	icons := []shellview.Icon{}
+	for _, name := range []string{"panel", "close", "plus", "search", "more", "folder", "code", "settings", "recent", "toc", "remote", "export"} {
+		icons = append(icons, shellview.Icon{Name: name, SVG: appIcons[name]})
+	}
+	labels := []shellview.Label{}
+	for _, entry := range []struct{ key, text string }{{"title", "仓库与应用工具栏"}, {"seam", "侧栏标题分隔线"}, {"recent", "最近使用"}} {
+		labels = append(labels, shellview.Label{Key: entry.key, Text: tr(c, entry.text)})
+	}
+	f.model = shellview.NewHeader(v, repos, order, toolbar, menu, icons, labels)
+	return f
+}
+func (a *App) consumeShellHeader(f shellHeaderFrame, report shellui.Report) error {
+	if a.closing || a.current() != f.owner || f.scene != a.shellScene() || f.token != a.shellHeaderToken(a.themeSummaries(f.locale)) || report.Scene != f.scene || report.Token != f.token {
+		return fmt.Errorf("原仓库标题栏场景已变化")
+	}
+	for _, action := range report.Actions {
+		if action.Scene != f.scene || action.Token != f.token || action.Source != "button" && action.Source != "menu" || a.current() != f.owner || f.token != a.shellHeaderToken(a.themeSummaries(f.locale)) {
+			return fmt.Errorf("原标题栏意图已失效")
+		}
+		request, ok := f.requests[action.Key]
+		if !ok {
+			return fmt.Errorf("标题栏控件缺少正式命令")
+		}
+		request.Source = action.Source
+		if result := a.ExecuteUICommand(request); result.Error != nil {
+			return fmt.Errorf("%s", result.Error.Message)
+		}
+	}
+	return nil
+}
+func (a *App) titleBarView(c *ui.Context, width float32) {
+	if a.shellUI == nil {
+		a.shellUI = shellui.New()
+	}
+	f := a.projectShellHeader(c, width)
+	slots, report := a.shellUI.RenderHeader(c, f.model)
+	slots.Activity.Children(func() { a.activityButton(c, slots.ActivityWidth, slots.KeepActivityName) })
+	if len(report.Actions) > 0 {
+		if err := a.consumeShellHeader(f, report); err != nil {
+			a.error = err.Error()
+		}
+	}
+}

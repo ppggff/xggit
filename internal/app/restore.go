@@ -1,0 +1,323 @@
+package app
+
+import "xggit/internal/stdreader"
+
+import "xggit/internal/stdwidgets"
+
+import (
+	"maps"
+	"slices"
+	"xggit/internal/filebodyview"
+	"xggit/internal/gitread"
+	"xggit/internal/searchread"
+	"xggit/internal/workspacesnapshot"
+)
+
+type savedPage struct {
+	// The live observer may retain scroll while replacing a visible body. Never serialized.
+	liveViewport     bool
+	Collaboration    collaborationView                        `json:",omitzero"`
+	RelatedOrigin    string                                   `json:",omitempty"`
+	RequestedQuery   *QueryFailure                            `json:",omitempty"`
+	AppliedFilter    *filterState                             `json:",omitempty"`
+	ReadingOptions   *workspacesnapshot.AppPageReadingOptions `json:",omitempty"`
+	Sidebar          *savedSidebar                            `json:",omitempty"`
+	ReferenceMode    string                                   `json:",omitempty"`
+	Included, Hidden map[string]bool                          `json:",omitzero"`
+
+	FailedQuery                                      *QueryFailure `json:",omitempty"`
+	BlameLine                                        int
+	DetailFocus                                      bool
+	SearchApplied                                    bool
+	LoadedCount                                      int
+	AppliedSearch                                    string
+	AppliedSearchRegexp                              bool
+	Inputs                                           *pageInputs  `json:",omitempty"`
+	Reading                                          *pageReading `json:",omitempty"`
+	PageID                                           string       `json:",omitempty"`
+	ArtifactKind                                     string
+	SearchSubset                                     []searchread.Target
+	SearchRegexp                                     bool
+	DiffContext                                      string
+	Notice                                           string
+	SearchKind, SearchText                           string
+	Selected, OpenDirs                               []string
+	TopCommit                                        string
+	Path, Title, Kind                                string
+	Query                                            gitread.Query
+	Commit                                           string
+	Comparison                                       gitread.Comparison
+	CurrentPath, SourceRev, Scope, FileFilter        string
+	Mode, Preview, Side, Parent, StashPart, BlameRow int
+	OnlyFile, FullContext, InfoOpen                  bool
+	WholeTree, FlatFiles                             bool
+	FilesHidden, DetailsHidden, TreeCollapsed        bool
+	Folds                                            map[string]bool
+}
+
+func capturePage(p *page) savedPage {
+	q := p.query
+	q.Filters = slices.Clone(p.query.Filters)
+	q.Exact = slices.Clone(p.query.Exact)
+	q.Tips = slices.Clone(p.query.Tips)
+	// Applied query and unsubmitted input drafts are independent.
+	q.Skip = p.historyStart
+
+	top := ""
+	// A restored background list may never have been drawn: Visible still
+	// reports zero (or its old layout), while the logical anchor already moved
+	// to keep the saved commit in view after new commits were inserted.
+	reading := captureReading(p)
+	first := reading.History.Row
+	if first >= 0 && first < len(p.graph.Rows) {
+		top = p.graph.Rows[first].Commit.OID
+	}
+	openDirs := slices.Collect(p.openDirs.All())
+	if p.filterTreeActive {
+		openDirs = append([]string(nil), p.filterTreeOpen...)
+	}
+	v := savedPage{Collaboration: p.savedCollaborationView(), RelatedOrigin: p.relatedOrigin, RequestedQuery: savedRequestedQuery(p), AppliedFilter: cloneFilterState(p.appliedFilter), ReadingOptions: encodePageReadingOptions(p.readingOptions), Sidebar: capturePageSidebar(p), ReferenceMode: p.referenceMode, Included: cloneFlags(p.included), Hidden: cloneFlags(p.hidden), FailedQuery: failedQuery(p), BlameLine: selectedBlameLine(p), DetailFocus: p.detailFocus, DiffContext: p.diffContext, SearchApplied: p.searchReading.index != nil, LoadedCount: len(p.commits), AppliedSearch: p.searchReading.text, AppliedSearchRegexp: p.searchReading.regexp, Inputs: captureInputs(p), Reading: reading, PageID: p.id, ArtifactKind: p.artifactKind, SearchSubset: slices.Clone(p.searchSubset), SearchRegexp: p.searchRegexp, FilesHidden: p.filesHidden, DetailsHidden: p.detailsHidden, TreeCollapsed: p.treeCollapsed, WholeTree: p.wholeTree, FlatFiles: p.flatFiles, Notice: p.notice, SearchKind: p.queryKind, SearchText: p.queryText, Selected: slices.Collect(p.selected.All()), OpenDirs: openDirs, TopCommit: top, Path: p.repo.Location(), Title: p.title, Kind: p.kind, Query: q, Commit: p.commit.OID, Comparison: p.comparison, CurrentPath: p.currentPath, SourceRev: p.sourceRev, Scope: p.scope, FileFilter: p.fileFilter, Mode: p.mode, Preview: p.preview, Side: p.side, Parent: p.parent, StashPart: p.stashPart, BlameRow: p.blameRow, OnlyFile: p.onlyFile, FullContext: p.fullContext, InfoOpen: p.infoOpen, Folds: maps.Clone(p.folds)}
+	if p.selectionPending || !detailFileBelongsToSelection(p) {
+		v.CurrentPath, v.SourceRev, v.Preview = "", "", 0
+		if v.Reading != nil {
+			reading := *v.Reading
+			reading.Code, reading.Diff = nil, nil
+			reading.SourceDigest, reading.DiffDigest = "", ""
+			reading.Files = stdwidgets.ListPosition{}
+			reading.FilesAnchor = ""
+			reading.ImageX, reading.ImageY, reading.InfoX, reading.InfoY = 0, 0, 0, 0
+			reading.MarkdownX, reading.MarkdownY = 0, 0
+			reading.TOCOpen, reading.TOCFilter = false, ""
+			v.Reading = &reading
+		}
+	}
+	return v
+}
+func applyPageInputs(p *page, v savedPage) {
+	p.restoreCollaborationView(v.Collaboration)
+	p.readingOptions = decodePageReadingOptions(v.ReadingOptions)
+	restorePageSidebar(p, v.Sidebar)
+	// A legacy commit tab becomes a revision tab when its identity read
+	// starts. A checkpoint of the still-dormant tab also needs its range.
+	if hasHistory(p) || p.kind == "commit" && v.Commit != "" {
+		h := &p.historyPageState
+		h.appliedFilter = cloneFilterState(v.AppliedFilter)
+		h.referenceMode = v.ReferenceMode
+		if h.referenceMode == "" && p.kind == "history" {
+			h.referenceMode = "all"
+		}
+		h.included, h.hidden = cloneFlags(v.Included), cloneFlags(v.Hidden)
+		h.historyStart = v.Query.Skip
+		if v.Folds != nil {
+			h.folds = maps.Clone(v.Folds)
+		}
+		h.selected.replace(v.Selected)
+	}
+	p.selectionPending = false
+	p.pendingDetailMode = nil
+	p.pendingFileSide = nil
+	p.inputsRestored = true
+	p.failedQuery = cloneQueryFailure(v.FailedQuery)
+	p.relatedOrigin = v.RelatedOrigin
+	p.requestedQuery = cloneQueryFailure(v.RequestedQuery)
+	if p.requestedQuery != nil && (p.requestedQuery.Status == "interrupted" || p.requestedQuery.Status == "failed") {
+		p.failedQuery = cloneQueryFailure(p.requestedQuery)
+	}
+	p.detailFocus = v.DetailFocus
+	if v.PageID != "" {
+		p.id = v.PageID
+	}
+	p.notice = v.Notice
+	p.diffContext = validDiffContext(v.DiffContext)
+	p.artifactKind = v.ArtifactKind
+	p.searchSubset = slices.Clone(v.SearchSubset)
+	p.filesHidden, p.detailsHidden, p.treeCollapsed = v.FilesHidden, v.DetailsHidden, v.TreeCollapsed
+	p.wholeTree, p.flatFiles = v.WholeTree, v.FlatFiles
+	p.searchRegexp = v.Query.Regexp
+	p.query = cloneUIQuery(v.Query)
+	p.historyFilters = slices.Clone(v.Query.Filters)
+	p.queryText, p.queryKind, p.queryPath, p.since, p.until, p.follow = v.Query.Text, v.Query.Kind, v.Query.Path, v.Query.Since, v.Query.Until, v.Query.Follow
+	if v.SearchKind != "" {
+		p.queryKind, p.queryText = v.SearchKind, v.SearchText
+		p.searchRegexp = v.SearchRegexp
+	}
+	p.comparison, p.scope, p.mode, p.preview, p.side, p.parent = v.Comparison, v.Scope, v.Mode, v.Preview, v.Side, v.Parent
+	p.onlyFile, p.fullContext, p.infoOpen = v.OnlyFile, v.FullContext, v.InfoOpen
+	p.fileFilter, p.sourceRev, p.currentPath = v.FileFilter, v.SourceRev, v.CurrentPath
+	p.stashPart, p.blameRow = v.StashPart, v.BlameRow
+	applyInputs(p, v.Inputs)
+	restorePageReading(p, v.Reading)
+	p.restoreFile = v.CurrentPath
+	p.restoreReading = nil
+	if v.CurrentPath != "" || v.Kind == "artifact" {
+		reading := v
+		p.restoreReading = &reading
+	}
+	p.openDirs.Clear()
+	for _, path := range v.OpenDirs {
+		p.openDirs.Add(path)
+	}
+}
+
+// File loading installs defaults first; restore only when the successfully
+// loaded payload still has the saved file/version identity and capability.
+func mutableReadingRevision(rev string) bool {
+	switch rev {
+	case "WORKTREE", "INDEX", "STAGE1", "STAGE2", "STAGE3":
+		return true
+	}
+	return false
+}
+func mutableReadingComparison(comp gitread.Comparison, scope string) bool {
+	return scope != "" || comp.Scope != "" || mutableReadingRevision(comp.Old) || mutableReadingRevision(comp.New)
+}
+
+// Preserve editable reader controls while dropping coordinates that referred to
+// a different text, including the saved search range and the goto return point.
+func withoutTextPosition(r stdreader.ReadingState, liveViewport bool) stdreader.ReadingState {
+	r.Selections, r.FindScope, r.Folds, r.GoToOrigin = nil, nil, nil, nil
+	if !liveViewport {
+		r.X, r.Y, r.AnchorLine, r.AnchorOffset = 0, 0, 0, 0
+	}
+	r.InSelection = false
+	return r
+}
+func restoreReadingPreview(p *page) {
+	saved := p.restoreReading
+	if saved == nil {
+		return
+	}
+	p.restoreReading = nil
+	if saved.Comparison != p.comparison || saved.CurrentPath != p.currentPath || saved.Mode != p.mode || saved.Side != p.side || saved.Scope != p.scope || saved.SourceRev != "" && saved.SourceRev != p.sourceRev || saved.Kind == "artifact" && (p.kind != "artifact" || saved.ArtifactKind != p.artifactKind) {
+		return
+	}
+	if v := saved.readingWithPageContext(p); v != nil {
+		p.bodyReadingVersion++
+		p.bodyDelivery = filebodyview.Delivery{}
+		sourceDigest, diffDigest := p.bodyDocumentValue().ReadingDigests()
+		sourceMatches := !mutableReadingRevision(p.sourceRev) || sourceDigest != "" && sourceDigest == v.SourceDigest
+		if p.body != nil {
+			reading := p.body.Reading()
+			if p.hasSource() && v.Code != nil {
+				reading.Code = *v.Code
+				if !sourceMatches {
+					reading.Code = withoutTextPosition(reading.Code, saved.liveViewport)
+				}
+			}
+			if p.hasDiff() && v.Diff != nil {
+				reading.Diff = *v.Diff
+				if mutableReadingComparison(p.comparison, p.scope) && (diffDigest == "" || diffDigest != v.DiffDigest) {
+					reading.Diff = stdreader.DiffReadingState{OldActive: v.Diff.OldActive, ExpandUnchanged: v.Diff.ExpandUnchanged}
+					if saved.liveViewport {
+						reading.Diff.Y = v.Diff.Y
+					}
+					for i, side := range v.Diff.Sides {
+						reading.Diff.Sides[i] = withoutTextPosition(side, saved.liveViewport)
+					}
+				}
+			}
+			p.body.Install(reading)
+		}
+		if p.toc != nil {
+			p.diagramModes = validDiagramModes(p, v.DiagramModes)
+			if sourceMatches || saved.liveViewport {
+				p.toc.scroll.X, p.toc.scroll.Y = v.MarkdownX, v.MarkdownY
+			} else {
+				p.toc.scroll.X, p.toc.scroll.Y = 0, 0
+			}
+			p.toc.restoreVersion++
+			p.toc.open, p.toc.filter = v.TOCOpen, v.TOCFilter
+		}
+		p.restoreFilesPosition(v.Files, v.FilesAnchor)
+	}
+	switch saved.Preview {
+	case 0:
+		if p.hasDiff() {
+			p.preview = 0
+		}
+	case 1:
+		if p.hasSource() {
+			p.preview = 1
+		}
+	case 2:
+		if renderedPreviewAvailable(p) {
+			p.preview = 2
+		}
+	}
+}
+
+// File reading can arrive after an explicit page context change. Retain the
+// file's cursors and revealed ranges, adjusting only the context-driven flag.
+func (v *savedPage) readingWithPageContext(p *page) *pageReading {
+	reading := v.Reading
+	if reading == nil || reading.Diff == nil || p.diffContext == "" ||
+		(v.DiffContext == p.diffContext && v.FullContext == p.fullContext) {
+		return reading
+	}
+	updated, diff := *reading, *reading.Diff
+	diff.ExpandUnchanged = p.fullContext || p.diffContext == "full"
+	updated.Diff = &diff
+	return &updated
+}
+
+func applyRestoredPageInputs(p *page, v savedPage) {
+	live := captureInputs(p)
+	detailFocus := p.detailFocus
+	if p.inputsRestored {
+		v.Collaboration = p.savedCollaborationView()
+	}
+	applyPageInputs(p, v)
+	p.detailFocus = detailFocus
+	applyInputs(p, live)
+}
+
+func restoreHistoryQuery(s *session, p *page, v savedPage, batch int) gitread.Query {
+	q := v.Query
+	q.Limit = batch
+	scope := *p
+	if v.AppliedFilter != nil {
+		scope.referenceMode = v.AppliedFilter.ReferenceMode
+		scope.included, scope.hidden = v.AppliedFilter.Included, v.AppliedFilter.Hidden
+	}
+	if scope.dynamicReferences() {
+		q.Tips = s.tips(&scope)
+	}
+	return q
+}
+func restoreHistoryReading(p *page, v savedPage) {
+	reading := v.Reading
+	if reading == nil {
+		return
+	}
+	if reading.HistoryCursor != "" {
+		remapHistoryGraphCursor(p, reading.HistoryCursor)
+	}
+	p.graphX = reading.GraphX
+	p.historyGraphReadingVersion++
+	position := reading.History
+	if v.TopCommit != "" {
+		for i, row := range p.graph.Rows {
+			if row.Commit.OID == v.TopCommit {
+				position.Row = i
+				break
+			}
+		}
+	}
+	p.restoreHistoryPosition(position)
+}
+
+func restoreCodeSearch(v savedPage) bool {
+	return v.Inputs == nil || v.SearchApplied || v.AppliedSearch != ""
+}
+
+// Older lazy search pages stored only their submitted query fields. Preserve
+// that legacy meaning before adding a separate modern draft descriptor.
+func normalizeLegacySearch(v *savedPage) {
+	if v.Kind == "search" && v.Inputs == nil {
+		v.AppliedSearch = v.SearchText
+		if v.AppliedSearch == "" {
+			v.AppliedSearch = v.Query.Text
+		}
+		v.SearchApplied = v.AppliedSearch != ""
+	}
+}

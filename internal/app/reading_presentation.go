@@ -1,0 +1,802 @@
+package app
+
+import (
+	"crypto/sha256"
+	"encoding/json"
+	"fmt"
+	"github.com/egoist/mygo/ui"
+	"math"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"xggit/internal/filebodyview"
+	"xggit/internal/gitread"
+)
+
+// Small scalar facts describe changes to reading controls, never document text
+// or native views. Focus/heading facts describe requests, not rendered geometry.
+type commandKernelPresentation struct {
+	Serial         uint64  `json:"requestSerial,omitempty"`
+	OnlyFile       bool    `json:"onlyFile"`
+	Follow         bool    `json:"follow"`
+	Regexp         bool    `json:"regexp"`
+	Kind           string  `json:"kind"`
+	Field          string  `json:"field,omitempty"`
+	Value          string  `json:"value,omitempty"`
+	Path           string  `json:"path,omitempty"`
+	Revision       string  `json:"revision,omitempty"`
+	TextKey        string  `json:"textKey,omitempty"`
+	Bytes          int     `json:"bytes,omitempty"`
+	Visible        bool    `json:"visible"`
+	DetailsVisible bool    `json:"detailsVisible"`
+	FilesVisible   bool    `json:"filesVisible"`
+	Focused        bool    `json:"focused"`
+	Wrap           bool    `json:"wrap"`
+	SourceWrap     bool    `json:"sourceWrap"`
+	Whitespace     bool    `json:"whitespace"`
+	Columns        int     `json:"columns,omitempty"`
+	TabWidth       int     `json:"tabWidth,omitempty"`
+	Zoom           float32 `json:"zoom,omitempty"`
+	HeadingCount   int     `json:"headingCount,omitempty"`
+	Target         int     `json:"target"`
+	Size           float32 `json:"size,omitempty"`
+}
+
+func readingPresentationCommand(id string) bool {
+	switch id {
+	case "search.columns", "blame.columns", "files.columns", "history.columns", "ui.focus", "diff.context", "diff.expand", "markdown.diagram", "layout.resize", "layout.reset", "editor.configure", "layout.panel", "layout.detail", "file.view", "search.input", "history.find", "page.top", "image.zoom", "markdown.toc", "diff.navigate":
+		return true
+	}
+	return false
+}
+func globalReadingPresentation(id string, args uiCommandArgs) bool {
+	return id == "layout.resize" && !sharedLayoutPanel(args.Panel) || id == "editor.configure" && args.Scope == "defaults" || id == "layout.panel" && args.Panel == "sidebar"
+}
+func textPresentation(kind, field, value string) commandKernelPresentation {
+	return commandKernelPresentation{Kind: kind, Field: field, Bytes: len(value), TextKey: fmt.Sprintf("%x", sha256.Sum256([]byte(value)))}
+}
+func editorPresentation(p prefs) commandKernelPresentation {
+	columns := 2
+	if p.Layout == 1 {
+		columns = 1
+	}
+	return commandKernelPresentation{Kind: "editor", Value: defaultDiffContext(p.DiffContext), Wrap: p.Wrap, SourceWrap: sourceWrapValue(p.Wrap, p.SourceWrap), Whitespace: p.ShowWhitespace, Columns: columns, TabWidth: p.TabSize}
+}
+func markdownPresentation(p *page) commandKernelPresentation {
+	v := textPresentation("markdown", "filter", p.toc.filter)
+	v.Path, v.Revision = p.currentPath, p.sourceRev
+	v.Visible, v.HeadingCount, v.Target = p.toc.open, len(p.toc.headings), p.toc.target
+	return v
+}
+
+// Validation and planning are pure. The swap runs only inside kernel.commit;
+// prefs are persisted outside that swap before publishing a successful change.
+func (a *App) readingPresentationPlan(id string, args uiCommandArgs, p *page) (before, after commandKernelPresentation, swap func(), stored *prefs, err error) {
+	swap = func() {}
+	fail := func(message string) (commandKernelPresentation, commandKernelPresentation, func(), *prefs, error) {
+		return before, after, swap, nil, fmt.Errorf("%s", message)
+	}
+	if id == "editor.configure" {
+		if args.WrapEditor != "" && args.Wrap == nil {
+			return fail("请选择是否自动换行")
+		}
+		if args.Context == "" && args.TabWidth == "" && args.Whitespace == nil && args.Wrap == nil && args.Columns == "" {
+			return fail("至少提供一个显示设置")
+		}
+		if args.Scope != "page" && args.Scope != "defaults" {
+			return fail("请选择本页或新页默认值")
+		}
+		if args.Scope == "page" && (p == nil || p.restore != nil || p.restoreIdentity != nil) {
+			return fail("目标页面不可用或正在恢复")
+		}
+		if args.Scope == "page" && args.TabWidth != "" {
+			return fail("Tab 宽度属于应用设置，请使用 defaults")
+		}
+		candidate := a.prefs
+		if args.Scope == "page" {
+			value := a.effectiveReadingOptions(p)
+			candidate.Layout, candidate.Wrap, candidate.ShowWhitespace, candidate.DiffContext = value.Layout, value.Wrap, value.ShowWhitespace, a.pageDiffContext(p)
+			candidate.SourceWrap = sourceWrapOverride(value.Wrap, value.SourceWrap)
+		}
+		before = editorPresentation(candidate)
+		if args.Context != "" {
+			candidate.DiffContext = args.Context
+		}
+		if args.TabWidth != "" {
+			candidate.TabSize, _ = strconv.Atoi(args.TabWidth)
+		}
+		if args.Whitespace != nil {
+			candidate.ShowWhitespace = *args.Whitespace
+		}
+		if args.Wrap != nil {
+			source := sourceWrapValue(candidate.Wrap, candidate.SourceWrap)
+			if args.WrapEditor != "source" {
+				candidate.Wrap = *args.Wrap
+			}
+			if args.WrapEditor != "diff" {
+				source = *args.Wrap
+			}
+			candidate.SourceWrap = sourceWrapOverride(candidate.Wrap, source)
+		}
+		if args.Columns != "" {
+			candidate.Layout = 0
+			if args.Columns == "1" {
+				candidate.Layout = 1
+			}
+		}
+		after = editorPresentation(candidate)
+		if args.Scope == "defaults" {
+			stored = &candidate
+			swap = func() {
+				// Install any initial current-state snapshots before changing defaults.
+				for _, s := range a.sessions.All() {
+					a.initializeSessionReadingOptions(s)
+				}
+				a.prefs = candidate
+			}
+		} else {
+			value := readingOptionsFromPrefs(candidate)
+			swap = func() {
+				p.readingOptions = &value
+				if args.Context != "" {
+					p.diffContext = args.Context
+					p.fullContext = args.Context == "full"
+				}
+				a.configurePageDiff(p)
+			}
+		}
+		return
+	}
+	if id == "layout.reset" {
+		if !supportsTabLayout(p) {
+			return fail("当前页面没有可恢复的标签布局")
+		}
+		before = commandKernelPresentation{Kind: "tab-layout", Field: p.kind}
+		if layout := a.tabLayouts[p.kind]; !tabLayoutEmpty(layout) {
+			before.Value = preferenceKey(layout)
+		}
+		after = commandKernelPresentation{Kind: "tab-layout", Field: p.kind}
+		swap = func() { a.setTabLayout(p.kind, tabLayout{}) }
+		return
+	}
+	if id == "layout.resize" {
+		value, e := layoutResizeValue(args)
+		if e != nil {
+			return fail(e.Error())
+		}
+		if args.Panel == "search-results" && (p == nil || p.kind != "search" || p.restore != nil) {
+			return fail("当前页面没有搜索结果分隔区")
+		}
+		if args.Panel == "diff-sides" && (!contentAvailable(p) || p.preview != 0 || a.effectiveReadingOptions(p).Layout != 0) {
+			return fail("当前页面没有可用的双栏 Diff")
+		}
+		if args.Panel == "commit-info" && (!readingPage(p) || !p.infoOpen || p.commit.OID == "" || p.detailsHidden || detailTargetPending(p) || p.restore != nil || p.restoreIdentity != nil || p.restoreDetail != nil) {
+			return fail("请先打开已载入的完整提交信息")
+		}
+		before = commandKernelPresentation{Kind: "layout-size", Field: args.Panel, Size: a.layoutSize(args.Panel, p)}
+		after = before
+		after.Size = value
+		switch args.Panel {
+		case "search-results":
+			if p.restoreSearch != nil {
+				return fail("请等待搜索恢复完成")
+			}
+			layout := a.tabLayouts[p.kind]
+			layout.PaneSplit = value
+			swap = func() { a.setTabLayout(p.kind, layout) }
+		case "diff-sides":
+			layout := a.tabLayouts[p.kind]
+			layout.DiffSplit = value
+			swap = func() { a.setTabLayout(p.kind, layout) }
+		case "commit-info":
+			layout := a.tabLayouts[p.kind]
+			layout.CommitInfoHeight = value
+			swap = func() { a.setTabLayout(p.kind, layout) }
+		default:
+			candidate := a.prefs
+			switch args.Panel {
+			case "sidebar":
+				candidate.Sidebar = value
+			case "history":
+				candidate.History = value
+			case "files":
+				candidate.Files = value
+			default:
+				return fail("未知布局区域")
+			}
+			stored = &candidate
+			swap = func() { a.prefs = candidate }
+		}
+		return
+	}
+	if id == "layout.panel" && args.Panel == "sidebar" {
+		before = commandKernelPresentation{Kind: "panel", Field: "sidebar", Visible: !a.prefs.SidebarHidden}
+		after = before
+		after.Visible = *args.Visible
+		candidate := a.prefs
+		candidate.SidebarHidden = !*args.Visible
+		stored = &candidate
+		swap = func() { a.prefs = candidate }
+		return
+	}
+	if p == nil || p.restore != nil || p.restoreIdentity != nil || p.restoreDetail != nil {
+		return fail("请等待页面恢复完成")
+	}
+	switch id {
+	case "search.columns":
+		var layout ui.TableLayout
+		layout, err = a.prepareSearchColumns(p, args)
+		if err != nil {
+			return
+		}
+		tab := a.tabLayouts[p.kind]
+		before, after = searchColumnsPresentation(tab.Primary), searchColumnsPresentation(layout)
+		tab.Primary = layout
+		swap = func() { a.setTabLayout(p.kind, tab) }
+	case "blame.columns":
+		var layout ui.TableLayout
+		layout, err = a.prepareBlameColumns(p, args)
+		if err != nil {
+			return
+		}
+		tab := a.tabLayouts[p.kind]
+		before, after = blameColumnsPresentation(tab.Primary), blameColumnsPresentation(layout)
+		tab.Primary = layout
+		swap = func() { a.setTabLayout(p.kind, tab) }
+	case "files.columns":
+		var layout ui.TableLayout
+		layout, err = a.prepareFilesColumns(p, args)
+		if err != nil {
+			return
+		}
+		tab := a.tabLayouts[p.kind]
+		before, after = filesColumnsPresentation(tab.Files), filesColumnsPresentation(layout)
+		tab.Files = layout
+		swap = func() { a.setTabLayout(p.kind, tab) }
+	case "history.columns":
+		var layout ui.TableLayout
+		layout, err = a.prepareHistoryColumns(p, args)
+		if err != nil {
+			return
+		}
+		tab := a.tabLayouts[p.kind]
+		before, after = historyColumnsPresentation(tab.Primary), historyColumnsPresentation(layout)
+		tab.Primary = layout
+		swap = func() { a.setTabLayout(p.kind, tab) }
+	case "markdown.diagram":
+		if p.toc == nil || p.md == nil || p.preview != 2 {
+			return fail("请先打开 Markdown 预览")
+		}
+		var diagram *UIMarkdownDiagram
+		for _, item := range p.toc.diagrams {
+			if strconv.Itoa(item.Index) == args.Target {
+				copy := item
+				diagram = &copy
+				break
+			}
+		}
+		if diagram == nil || args.Revision != "" && args.Revision != diagram.Key {
+			return fail("图表内容已变化，请重新查询")
+		}
+		if args.Mode != "graph" && args.Mode != "source" {
+			return fail("未知图表显示模式")
+		}
+		key := diagramModeKey(diagram.Index, diagram.Key)
+		if args.Mode == "source" && p.diagramModes[key] != "source" && len(p.diagramModes) >= 128 {
+			return fail("图表阅读状态已达到128项，请先将其他图表切回图形")
+		}
+		before = commandKernelPresentation{Kind: "diagram-mode", Field: key, Value: diagramMode(p, diagram.Index, diagram.Key), Path: p.currentPath, Revision: p.sourceRev}
+		after = before
+		after.Value = args.Mode
+		swap = func() {
+			if p.diagramModes == nil {
+				p.diagramModes = map[string]string{}
+			}
+			if args.Mode == "graph" {
+				delete(p.diagramModes, key)
+			} else {
+				p.diagramModes[key] = "source"
+			}
+		}
+	case "layout.panel":
+		before = commandKernelPresentation{Kind: "panel", Field: args.Panel, DetailsVisible: !p.detailsHidden, FilesVisible: !p.filesHidden, Focused: p.detailFocus}
+		switch args.Panel {
+		case "details":
+			before.Visible = !p.detailsHidden
+		case "files":
+			before.Visible = !p.filesHidden
+		case "filters":
+			if !hasHistory(p) {
+				return fail("当前页面不支持历史筛选")
+			}
+			before.Visible = p.filtersOpen
+		case "search-records":
+			if !hasHistory(p) && p.kind != "search" {
+				return fail("当前页面没有搜索输入")
+			}
+			before.Visible = p.searchRecords.open
+		case "commit-info":
+			if !readingPage(p) || p.commit.OID == "" {
+				return fail("请先选择提交")
+			}
+			before.Visible = p.infoOpen
+		default:
+			return fail("当前页面不支持此面板")
+		}
+		after = before
+		after.Visible = *args.Visible
+		if args.Panel == "details" {
+			after.DetailsVisible = *args.Visible
+			after.Focused = false
+		}
+		if args.Panel == "files" {
+			after.FilesVisible = *args.Visible
+		}
+		swap = func() {
+			switch args.Panel {
+			case "details":
+				p.detailsHidden = !*args.Visible
+				p.detailFocus = false
+			case "files":
+				p.filesHidden = !*args.Visible
+				rememberDetail(p)
+			case "filters":
+				p.filtersOpen = *args.Visible
+				if !*args.Visible {
+					p.conditionFocus = ""
+				}
+			case "search-records":
+				if *args.Visible || p.searchRecords.open != *args.Visible {
+					p.searchRecords.inputSession++
+				}
+				if p.searchRecords.open != *args.Visible {
+					p.searchRecords.revision++
+				}
+				p.searchRecords.open = *args.Visible
+				if *args.Visible {
+					p.searchRecords.filter = ""
+				}
+			case "commit-info":
+				p.infoOpen = *args.Visible
+			}
+		}
+	case "layout.detail", "file.view":
+		if reason := readingPageDisabled(p, id); reason != "" {
+			return fail(reason)
+		}
+		before = commandKernelPresentation{Kind: id, DetailsVisible: !p.detailsHidden, Focused: p.detailFocus, Value: []string{"diff", "source", "preview"}[min(max(p.preview, 0), 2)]}
+		after = before
+		after.DetailsVisible = true
+		if id == "layout.detail" {
+			after.Focused = *args.Expanded
+			swap = func() { a.cancelKeyboardTransfer(); p.detailFocus = *args.Expanded; p.detailsHidden = false }
+		} else {
+			switch args.Mode {
+			case "preview":
+				if !renderedPreviewAvailable(p) {
+					return fail("此文件没有可用的渲染预览")
+				}
+			case "source":
+				if !p.hasSource() {
+					return fail("此文件没有可用的文本源码")
+				}
+			case "diff":
+				if !p.hasDiff() {
+					return fail("此文件没有可用的文本 Diff")
+				}
+			}
+			after.Value = args.Mode
+			swap = func() {
+				a.cancelKeyboardTransfer()
+				next := map[string]int{"diff": 0, "source": 1, "preview": 2}[args.Mode]
+				if p.preview != next {
+					p.captureBodyComponentPose()
+					p.bodyReadingVersion++
+					p.bodyDelivery = filebodyview.Delivery{}
+					p.preview = next
+				}
+				p.detailsHidden = false
+				rememberDetail(p)
+			}
+		}
+	case "image.zoom":
+		if !p.hasImage() || p.preview != 2 || p.fileJob.busy || p.detailJob.busy || p.historyJob.busy {
+			return fail("请先打开图片预览")
+		}
+		before = commandKernelPresentation{Kind: "image", Path: p.currentPath, Revision: p.sourceRev, Zoom: p.zoom}
+		after = before
+		switch args.Direction {
+		case "in":
+			after.Zoom = min(4, p.zoom*1.25)
+		case "out":
+			after.Zoom = max(.25, p.zoom/1.25)
+		case "reset":
+			after.Zoom = 1
+		case "set":
+			n, e := strconv.ParseFloat(args.Value, 32)
+			if e != nil || math.IsNaN(n) || math.IsInf(n, 0) || n < .25 || n > 4 {
+				return fail("图片缩放须为 0.25 到 4")
+			}
+			after.Zoom = float32(n)
+		}
+		if args.Direction != "set" && args.Value != "" {
+			return fail("仅设置缩放时接受数值")
+		}
+		swap = func() { p.zoom = after.Zoom }
+	case "markdown.toc":
+		if p.preview != 2 || p.toc == nil || p.md == nil || !strings.EqualFold(filepath.Ext(p.currentPath), ".md") || p.fileJob.busy || p.detailJob.busy || p.historyJob.busy {
+			return fail("请先打开 Markdown 预览")
+		}
+		if args.Visible == nil && args.Query == nil && args.Target == "" {
+			return fail("请指定目录显示、过滤或标题")
+		}
+		before = markdownPresentation(p)
+		after = before
+		filter := p.toc.filter
+		target := p.toc.target
+		if args.Visible != nil {
+			after.Visible = *args.Visible
+		}
+		if args.Query != nil {
+			filter = *args.Query
+			v := textPresentation("markdown", "filter", filter)
+			after.TextKey, after.Bytes = v.TextKey, v.Bytes
+		}
+		if args.Target != "" {
+			n, e := strconv.Atoi(args.Target)
+			found := false
+			for _, h := range p.toc.headings {
+				found = found || h.start == n
+			}
+			if e != nil || !found {
+				return fail("标题已变化，请重新查询")
+			}
+			if args.Visible != nil && *args.Visible {
+				return fail("跳转标题时目录将关闭")
+			}
+			target = n
+			after.Target = n
+			after.Visible = false
+		}
+		swap = func() { p.toc.open = after.Visible; p.toc.filter = filter; p.toc.target = target }
+	case "diff.navigate":
+		if !p.hasDiff() || p.preview != 0 || p.fileJob.busy || p.detailJob.busy || p.historyJob.busy {
+			return fail("请先打开文本 Diff")
+		}
+		derived, planErr := p.body.DiffView(p.fileBodyReadingValue(), a.fileBodyDiffOptions(p))
+		if planErr != nil {
+			return fail(planErr.Error())
+		}
+		current := derived.Current
+		next := current + 1
+		if args.Direction == "previous" {
+			next = max(0, current-1)
+		}
+		before = commandKernelPresentation{Kind: "diff-navigation", Path: p.currentPath, Revision: p.sourceRev, Target: current}
+		after = before
+		after.Target = next
+		nextReading, planErr := p.body.PlanHunk(next, p.fileBodyReadingValue(), a.fileBodyDiffOptions(p))
+		if planErr != nil {
+			return fail(planErr.Error())
+		}
+		swap = func() {
+			p.body.Install(nextReading)
+			p.bodyReadingVersion++
+			p.bodyDelivery = filebodyview.Delivery{Kind: "reveal", Version: p.bodyReadingVersion}
+		}
+	case "search.input":
+		return a.searchInputPlan(p, args)
+	case "history.find":
+		return p.historyFindPlan(args)
+	case "page.top":
+		before, after, swap, err = p.pageListTopPlan()
+	}
+	return
+}
+func (a *App) searchInputPlan(p *page, args uiCommandArgs) (before, after commandKernelPresentation, swap func(), stored *prefs, err error) {
+	swap = func() {}
+	if !hasHistory(p) && p.kind != "search" {
+		err = fmt.Errorf("当前页面没有搜索输入")
+		return
+	}
+	field := args.Target
+	if field == "" {
+		field = "text"
+	}
+	if args.Kind != "" && p.kind == "search" {
+		err = fmt.Errorf("代码结果页不切换搜索类型")
+		return
+	}
+	if field != "text" && (args.Kind != "" || args.Regexp != nil) {
+		err = fmt.Errorf("筛选字段不接受搜索类型或正则设置")
+		return
+	}
+	if args.Query == nil && args.Kind == "" && args.Regexp == nil && args.Target == "" {
+		err = fmt.Errorf("请指定输入内容")
+		return
+	}
+	if field == "text" && args.Query != nil || args.Kind != "" || args.Regexp != nil {
+		before = textPresentation("search-input", "text", p.queryText)
+		before.Value = commandSearchKindID(p.queryKind)
+		before.Regexp = p.searchRegexp
+		after = before
+		text := p.queryText
+		kind := p.queryKind
+		regexp := p.searchRegexp
+		if args.Query != nil {
+			text = *args.Query
+			v := textPresentation("search-input", "text", text)
+			after.Bytes, after.TextKey = v.Bytes, v.TextKey
+		}
+		if args.Kind != "" {
+			kind = commandSearchKind(args.Kind)
+			after.Value = args.Kind
+		}
+		if args.Regexp != nil {
+			regexp = *args.Regexp
+			after.Regexp = regexp
+		}
+		swap = func() { p.queryText, p.queryKind, p.searchRegexp = text, kind, regexp }
+		return
+	}
+	if field == "search-records" && args.Query != nil {
+		before = textPresentation("search-record-filter", field, p.searchRecords.filter)
+		after = textPresentation("search-record-filter", field, *args.Query)
+		swap = func() {
+			if p.searchRecords.filter != *args.Query {
+				p.searchRecords.revision++
+			}
+			p.searchRecords.filter = *args.Query
+		}
+		return
+	}
+	if !hasHistory(p) {
+		err = fmt.Errorf("当前页面不支持历史筛选")
+		return
+	}
+	if args.Query != nil {
+		old := ""
+		switch field {
+		case "path":
+			old = p.filterDraft.Path
+		case "since":
+			old = p.filterDraft.Since
+		case "until":
+			old = p.filterDraft.Until
+		default:
+			err = fmt.Errorf("未知筛选输入字段")
+			return
+		}
+		before = textPresentation("filter-input", field, old)
+		after = textPresentation("filter-input", field, *args.Query)
+		swap = func() {
+			switch field {
+			case "path":
+				p.filterDraft.Path = *args.Query
+			case "since":
+				p.filterDraft.Since = *args.Query
+			case "until":
+				p.filterDraft.Until = *args.Query
+			}
+		}
+		return
+	}
+	// Condition chips open/focus their existing applied value, without executing
+	// a query or submitting the unrelated search/path/date input drafts.
+	draft := p.filterDraft
+	focus := field
+	if field != "text" && field != "path" && field != "since" && field != "until" {
+		found := false
+		for _, c := range historyConditions(a.sessionForPage(p), p) {
+			if c.key == field && conditionReference(c) == "" {
+				found = true
+				if strings.HasPrefix(field, "filter:") {
+					_ = json.Unmarshal([]byte(strings.TrimPrefix(field, "filter:")), &draft)
+				} else {
+					draft = appliedFilterDraft(p)
+				}
+				focus = "path"
+			}
+		}
+		if !found {
+			err = fmt.Errorf("筛选条件已变化，请重新选择")
+			return
+		}
+	} else if field != "text" {
+		draft = appliedFilterDraft(p)
+	}
+	before = commandKernelPresentation{Kind: "filter-focus", Field: p.conditionFocus, Visible: p.filtersOpen}
+	after = before
+	after.Field = focus
+	if focus != "text" {
+		after.Visible = true
+	}
+	after.Target = 1
+	swap = func() {
+		p.filterDraft = draft
+		p.conditionFocus = focus
+		if focus != "" {
+			p.historyFocusSerial++
+		}
+		p.filtersOpen = after.Visible
+	}
+	return
+}
+func (a *App) applyReadingPresentation(e *uiCommandExecution, v *readLifecycleIntent) error {
+	if v.focusRequest != nil {
+		return a.applyWorkspaceFocus(e, v)
+	}
+	if v.diff != nil {
+		return a.applyDiffReading(v)
+	}
+	if a.closing || !v.application && !v.guard.matches(a.liveOpenPageGuard(v.owner, v.origin)) {
+		return fmt.Errorf("阅读目标已变化，请重新选择")
+	}
+	before, after, swap, stored, err := a.readingPresentationPlan(v.id, v.args, v.origin)
+	if err != nil {
+		return err
+	}
+	if v.presentation.Path != "" && (after.Path != v.presentation.Path || after.Revision != v.presentation.Revision) {
+		return fmt.Errorf("阅读目标已变化，请重新选择")
+	}
+	// Clearing a reference draft also revokes the pending locate it initiated.
+	// Other pages may own the repository's newer locate and remain untouched.
+	if v.id == "search.input" && v.origin != nil && v.origin.queryKind == "提交 ID / 引用" && v.args.Query != nil && *v.args.Query == "" && (v.args.Target == "" || v.args.Target == "text") {
+		for _, old := range a.commands.executions {
+			if old.locate != nil && old.kernel.running() && old.locate.source == v.origin {
+				a.cancelLocationExecution(old, "superseded", "Reference input cleared")
+			}
+		}
+	}
+	if before == after {
+		if v.id == "search.columns" || v.id == "blame.columns" || v.id == "history.columns" || v.id == "files.columns" {
+			return a.saveReadingColumns(e, after)
+		}
+		if v.id == "layout.reset" || v.id == "layout.resize" && sharedLayoutPanel(v.args.Panel) {
+			return a.checkpoint(true)
+		}
+		return nil
+	}
+	if stored != nil {
+		if err = a.persistPrefs(*stored); err != nil {
+			return fmt.Errorf("保存设置失败：%w", err)
+		}
+	}
+	kind := "reading.presentation.applied"
+	if v.id == "diff.navigate" || v.id == "markdown.toc" && v.args.Target != "" || v.id == "search.input" && after.Kind == "filter-focus" {
+		kind = "reading.navigation.requested"
+	}
+	if !a.publishReadModel(e, kind, commandKernelTarget{Presentation: &before}, commandKernelTarget{Presentation: &after}, swap) {
+		return fmt.Errorf("阅读操作已失效")
+	}
+	if v.id == "search.columns" || v.id == "blame.columns" || v.id == "history.columns" || v.id == "files.columns" {
+		return a.saveReadingColumns(e, after)
+	}
+	if v.id == "layout.reset" || v.id == "layout.resize" && sharedLayoutPanel(v.args.Panel) {
+		return a.checkpoint(true)
+	}
+	return nil
+}
+
+func appliedFilterDraft(p *page) gitread.HistoryFilter {
+	return gitread.HistoryFilter{Path: p.query.Path, Since: p.query.Since, Until: p.query.Until}
+}
+
+func (a *App) invokeReadingPresentation(p *page, id, source string, args uiCommandArgs) UICommandResult {
+	args.Page = p.id
+	if s := a.sessionForPage(p); s != nil {
+		args.Repository = a.repositoryCommandKey(s)
+	}
+	return a.invokeCommand(id, source, args)
+}
+
+type UIMarkdownHeading struct {
+	Position int    `json:"position"`
+	Level    int    `json:"level"`
+	Title    string `json:"title"`
+}
+type UIMarkdownDiagram struct {
+	Mode  string `json:"mode"`
+	Index int    `json:"index"`
+	Bytes int    `json:"bytes"`
+	Key   string `json:"key"`
+}
+type UIMarkdownCodeBlock struct {
+	Index    int    `json:"index"`
+	Bytes    int    `json:"bytes"`
+	Key      string `json:"key"`
+	Language string `json:"language"`
+	Open     bool   `json:"open"`
+}
+type UIMarkdownState struct {
+	CodeBlocks        []UIMarkdownCodeBlock `json:"codeBlocks"`
+	CodeBlockCount    int                   `json:"codeBlockCount"`
+	CodeBlocksOmitted int                   `json:"codeBlocksOmitted"`
+	Diagrams          []UIMarkdownDiagram   `json:"diagrams"`
+	DiagramCount      int                   `json:"diagramCount"`
+	DiagramsOmitted   int                   `json:"diagramsOmitted"`
+	Open              bool                  `json:"open"`
+	Filter            string                `json:"filter"`
+	Count             int                   `json:"headingCount"`
+	Omitted           int                   `json:"omitted"`
+	PendingTarget     int                   `json:"pendingTarget"`
+	Headings          []UIMarkdownHeading   `json:"headings"`
+}
+
+func markdownUIState(p *page) *UIMarkdownState {
+	if p.toc == nil {
+		return nil
+	}
+	v := &UIMarkdownState{Open: p.toc.open, Filter: p.toc.filter, Count: len(p.toc.headings), PendingTarget: p.toc.target, Headings: []UIMarkdownHeading{}}
+	for _, h := range p.toc.headings[:min(128, len(p.toc.headings))] {
+		r := []rune(h.title)
+		if len(r) > 256 {
+			r = r[:256]
+		}
+		v.Headings = append(v.Headings, UIMarkdownHeading{h.start, h.level, string(r)})
+	}
+	v.CodeBlockCount = len(p.toc.blocks)
+	v.CodeBlocks = []UIMarkdownCodeBlock{}
+	for _, b := range p.toc.blocks[:min(128, len(p.toc.blocks))] {
+		v.CodeBlocks = append(v.CodeBlocks, UIMarkdownCodeBlock{b.Index, b.Bytes, b.Key, b.Language, b.Open})
+	}
+	v.CodeBlocksOmitted = v.CodeBlockCount - len(v.CodeBlocks)
+	v.DiagramCount = len(p.toc.diagrams)
+	v.Diagrams = append([]UIMarkdownDiagram{}, p.toc.diagrams[:min(128, len(p.toc.diagrams))]...)
+	for i := range v.Diagrams {
+		d := &v.Diagrams[i]
+		d.Mode = diagramMode(p, d.Index, d.Key)
+	}
+	v.DiagramsOmitted = v.DiagramCount - len(v.Diagrams)
+	v.Omitted = v.Count - len(v.Headings)
+	return v
+}
+func (a *App) readingPresentationAvailability(id string, p *page) string {
+	switch id {
+	case "image.zoom":
+		if !p.hasImage() || p.preview != 2 {
+			return "请先打开图片预览"
+		}
+	case "markdown.toc":
+		if p.toc == nil || p.md == nil || p.preview != 2 {
+			return "请先打开 Markdown 预览"
+		}
+	case "search.input":
+		if !hasHistory(p) && p.kind != "search" {
+			return "当前页面没有搜索输入"
+		}
+	case "page.top":
+		return p.pageListTopDisabled()
+	case "history.find":
+		if !hasHistory(p) {
+			return "当前页面没有历史列表"
+		}
+	case "file.history.configure":
+		if p.kind != "file" {
+			return "请先打开文件历史"
+		}
+	case "file.load":
+		if !p.largeFile || p.currentPath == "" || p.fileSize > 32<<20 {
+			return "当前文件不支持继续加载"
+		}
+	}
+	return ""
+}
+func (a *App) readingPresentationFormField(id, field string) bool {
+	v := a.commands.panel.values
+	if id == "editor.configure" && field == "tabWidth" {
+		return v["scope"] == "defaults"
+	}
+	if id == "image.zoom" && field == "value" {
+		return v["direction"] == "set"
+	}
+	if id == "search.input" {
+		if field == "kind" && a.panelOwnerContext() != nil && a.panelOwnerContext().current().kind == "search" {
+			return false
+		}
+		if field == "kind" || field == "regexp" {
+			return v["target"] == "" || v["target"] == "text"
+		}
+	}
+	return true
+}

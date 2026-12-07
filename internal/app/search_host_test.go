@@ -1,0 +1,510 @@
+package app
+
+import (
+	"bytes"
+	"encoding/json"
+	"fmt"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"reflect"
+	"strconv"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/egoist/mygo/ui"
+	"xggit/internal/gitread"
+	"xggit/internal/searchread"
+	"xggit/internal/workspacenav"
+)
+
+func longSearchFixture(t *testing.T) (*App, *page, func(UICommandResult) UICommandResult) {
+	t.Helper()
+	a, source, wait := readingFixture(t)
+	var text strings.Builder
+	for i := 0; i < 300; i++ {
+		fmt.Fprintf(&text, "target row %03d\n", i)
+	}
+	if err := os.WriteFile(filepath.Join(source.repo.Path, "long.txt"), []byte(text.String()), 0600); err != nil {
+		t.Fatal(err)
+	}
+	cmd := exec.Command("git", "-C", source.repo.Path, "-c", "core.hooksPath=/dev/null", "add", "long.txt")
+	if out, err := cmd.CombinedOutput(); err != nil {
+		t.Fatal(err, string(out))
+	}
+	readRun(t, a, wait, "workspace.open", uiCommandArgs{})
+	readRun(t, a, wait, "code.search", uiCommandArgs{Query: uiText("target")})
+	p := a.current().current()
+	if len(p.matches) != 300 {
+		t.Fatal("actual Git hits", len(p.matches))
+	}
+	return a, p, wait
+}
+func TestSearchNativePendingGestureCannotAcquireReplacementSelectionOrScene(t *testing.T) {
+	for _, change := range []string{"selection", "scene"} {
+		for _, label := range []string{"上一个搜索结果", "下一个搜索结果", "所选结果在新标签页打开"} {
+			t.Run(change+label, func(t *testing.T) {
+				a, p, wait := resultSearchFixture(t)
+				readRun(t, a, wait, "search.select", uiCommandArgs{Path: p.matches[1].Path, Line: strconv.Itoa(p.matches[1].Line), Reveal: uiBool(false)})
+				tt := ui.NewTester(func(c *ui.Context) { a.matchesView(c, a.current(), p) }, 900, 450)
+				rect, ok := tt.Find(label)
+				if !ok {
+					t.Fatal("missing actual control", label)
+				}
+				x, y := rect.X+rect.W/2, rect.Y+rect.H/2
+				tt.Press(x, y)
+				if change == "selection" {
+					readRun(t, a, wait, "search.select", uiCommandArgs{Path: p.matches[0].Path, Line: strconv.Itoa(p.matches[0].Line), Reveal: uiBool(false)})
+				} else {
+					a.current().commandEpoch++
+				}
+				roots, row := len(a.commands.order), p.matchRow
+				tt.Frame()
+				tt.Release(x, y)
+				if len(a.commands.order) != roots || p.matchRow != row {
+					t.Fatal("old press retargeted", a.error, len(a.commands.order)-roots)
+				}
+			})
+		}
+	}
+}
+func TestSearchColumnsSaveFailurePrefixRetryConversionAndDetachedQuery(t *testing.T) {
+	a, p, _ := resultSearchFixture(t)
+	ensureUndoStorage(t, a)
+	args := uiCommandArgs{Page: p.id, ColumnOrder: []string{"line", "path", "text"}, ColumnWidths: []historyColumnWidth{{ID: "path", Width: "280"}}}
+	first := a.ExecuteUICommand(a.pageCommandRequest("search.columns", string(commandArguments(args))))
+	if first.Status != "completed" || len(presentationFacts(first, "reading.presentation.applied")) != 1 {
+		t.Fatal(first)
+	}
+	path := filepath.Join(workspacePath(), "session.json")
+	before, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	state := a.searchColumnsState(p)
+	state.Order[0] = "mutated"
+	state.Widths[0].Width = "1"
+	if a.tabLayouts[p.kind].Primary.Order[0] != "line" || a.tabLayouts[p.kind].Primary.Widths["path"] != 280 {
+		t.Fatal("query leaked")
+	}
+	if err = os.Chmod(workspacePath(), 0500); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { os.Chmod(workspacePath(), 0700) })
+	args.ColumnWidths[0].Width = "310"
+	failed := a.ExecuteUICommand(a.pageCommandRequest("search.columns", string(commandArguments(args))))
+	after, err := os.ReadFile(path)
+	if failed.Status != "failed" || a.tabLayouts[p.kind].Primary.Widths["path"] != 310 || len(presentationFacts(failed, "reading.presentation.applied")) != 1 || len(presentationFacts(failed, "search.columns.saved")) != 0 || err != nil || !bytes.Equal(before, after) {
+		t.Fatal("lost prefix/durable", failed.Status, failed.Error, err)
+	}
+	if err = os.Chmod(workspacePath(), 0700); err != nil {
+		t.Fatal(err)
+	}
+	retry := a.ExecuteUICommand(a.pageCommandRequest("search.columns", string(commandArguments(args))))
+	if retry.Status != "completed" || len(presentationFacts(retry, "reading.presentation.applied")) != 0 || len(presentationFacts(retry, "search.columns.saved")) != 1 {
+		t.Fatal(retry)
+	}
+	var saved workspaceState
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = json.Unmarshal(data, &saved); err != nil {
+		t.Fatal(err)
+	}
+	next := newPage(p.repo, "restored", "search")
+	restorePageReading(next, saved.Sessions[0].Pages[1].Reading)
+	restarted := &App{}
+	restarted.restoreTabLayouts(saved.TabLayouts, saved.ActiveRepo, saved.Sessions, saved.SourceReadings)
+	if !reflect.DeepEqual(restarted.searchColumnsState(next), a.searchColumnsState(p)) || next.searchDelivery.Version != 0 {
+		t.Fatal("restore layout")
+	}
+	for _, keys := range [][]string{{"文件", "行", "内容"}, {"File", "Line", "Content"}} {
+		legacy := &App{tabLayouts: make(map[string]tabLayout)}
+		legacy.importTabLayout(savedPage{Kind: next.kind, Reading: &pageReading{MatchesColumns: ui.TableLayout{Order: keys, Widths: map[string]float32{keys[0]: 330}}}})
+		if !reflect.DeepEqual(legacy.tabLayouts[next.kind].Primary.Order, []string{"path", "line", "text"}) || legacy.tabLayouts[next.kind].Primary.Widths["path"] != 330 {
+			t.Fatal("current layout lost")
+		}
+	}
+	original, roots := preferenceKey(capturePage(p)), len(a.commands.order)
+	for _, bad := range []uiCommandArgs{{ColumnOrder: []string{"path", "path"}}, {ColumnWidths: []historyColumnWidth{{ID: "text", Width: "NaN"}}}, {ColumnOrder: []string{"unknown"}}, {ColumnOrder: []string{"path"}, ProjectionToken: "stale"}} {
+		got := a.ExecuteUICommand(a.pageCommandRequest("search.columns", string(commandArguments(bad))))
+		if got.Status != "rejected" || len(a.commands.order) != roots || preferenceKey(capturePage(p)) != original {
+			t.Fatal("invalid columns changed", got)
+		}
+	}
+}
+func TestSearchNativeColumnPreviewAndSplitPublishOnlyAtRelease(t *testing.T) {
+	a, p, _ := resultSearchFixture(t)
+	tt := ui.NewTester(func(c *ui.Context) { a.matchesView(c, a.current(), p) }, 900, 450)
+	tt.Frame()
+	line, ok := tt.Find("行")
+	if !ok {
+		t.Fatal("missing actual line header")
+	}
+	x, y := line.X-12, line.Y+line.H/2
+	for trial := line.X - 20; trial < line.X; trial++ {
+		tt.Move(trial, y)
+		if tt.Cursor() == ui.CursorResizeEW {
+			x = trial
+			break
+		}
+	}
+	roots := len(a.commands.order)
+	tt.Press(x, y)
+	tt.Move(x-25, y)
+	if len(a.commands.order) != roots || len(captureReading(p).MatchesColumns.Widths) != 0 {
+		t.Fatal("native columns preview persisted")
+	}
+	tt.Release(x-25, y)
+	if len(a.commands.order) != roots+1 || a.tabLayouts[p.kind].Primary.Widths["path"] <= 0 {
+		t.Fatal("no formal column release", a.error, a.tabLayouts[p.kind].Primary)
+	}
+	got := mustUICommandResult(t, a, a.commands.order[len(a.commands.order)-1])
+	if got.CommandID != "search.columns" {
+		t.Fatal(got)
+	}
+	split, ok := tt.Find("layout-resize/search-results")
+	if !ok {
+		t.Fatal("missing split")
+	}
+	x, y = split.X+split.W/2, split.Y+split.H/2
+	for trial := split.Y; trial < split.Y+split.H; trial++ {
+		tt.Move(x, trial)
+		if tt.Cursor() == ui.CursorResizeNS {
+			y = trial
+			break
+		}
+	}
+	roots = len(a.commands.order)
+	before := a.tabLayouts[p.kind].PaneSplit
+	tt.Press(x, y)
+	tt.Move(x, y-30)
+	if len(a.commands.order) != roots || a.tabLayouts[p.kind].PaneSplit != before || captureReading(p).SearchSplit != 0 {
+		t.Fatal("split preview persisted")
+	}
+	tt.Release(x, y-30)
+	if len(a.commands.order) != roots+1 || a.tabLayouts[p.kind].PaneSplit == before {
+		t.Fatal("no formal split release", a.error, a.tabLayouts[p.kind].PaneSplit, before)
+	}
+}
+func TestSearchSnapshotRepeatedPendingRestoreKeepsDraftAnchorAndAppliedQuery(t *testing.T) {
+	a, p, wait := longSearchFixture(t)
+	readRun(t, a, wait, "search.select", uiCommandArgs{Path: p.matches[1].Path, Line: strconv.Itoa(p.matches[1].Line), Reveal: uiBool(false)})
+	tt := ui.NewTester(func(c *ui.Context) { a.matchesView(c, a.current(), p) }, 850, 330)
+	list, ok := tt.Find("代码搜索结果")
+	if !ok {
+		t.Fatal("missing table")
+	}
+	tt.Scroll(list.X+list.W-20, list.Y+list.H/2, 0, 1400)
+	tt.Frame()
+	wanted := captureReading(p).Matches
+	if wanted.Row < 20 {
+		t.Fatal("scroll failed", wanted)
+	}
+	readRun(t, a, wait, "search.input", uiCommandArgs{Query: uiText("unsubmitted [ draft"), Regexp: uiBool(true)})
+	saved := capturePage(p)
+	saved.Reading.SearchX, saved.Reading.SearchY = 11, 17
+	saved.Reading.MatchesColumns = ui.TableLayout{Order: []string{"line", "path", "text"}, Widths: map[string]float32{"path": 275}}
+	for repeat := 0; repeat < 2; repeat++ {
+		b := &App{prefs: defaults()}
+		dest := newPage(p.repo, "restored", "search")
+		owner := &session{repo: p.repo, pages: workspacenav.Of(dest)}
+		b.sessions = workspacenav.Of(owner)
+		q := fileSelectionQueue(b)
+		dest.restore = &saved
+		b.readRestoredPage(owner, dest)
+		for dest.restoreSearch == nil && dest.historyJob.busy {
+			fileSelectionApply(t, q)
+		}
+		if dest.restoreSearch == nil {
+			t.Fatal("no pending search snapshot", b.error)
+		}
+		// Rebuilding while the applied query has not returned must preserve original
+		// snapshot data, including independent visible anchor and input drafts.
+		ui.NewTester(func(c *ui.Context) { b.matchesView(c, owner, dest) }, 850, 330).Frame()
+		pending := pageSnapshot(dest)
+		if pending.AppliedSearch != "target" || pending.Inputs.Text != "unsubmitted [ draft" || pending.Reading.MatchesAnchor == nil || *pending.Reading.MatchesAnchor != *saved.Reading.MatchesAnchor || pending.Reading.SearchY != 17 || pending.Reading.MatchesColumns.Widths["path"] != 275 || len(b.commands.order) != 0 {
+			t.Fatal("pending restart lost accepted state", pending, b.error)
+		}
+		saved = pending
+		for dest.historyJob.busy || dest.searchReading.job.busy {
+			fileSelectionApply(t, q)
+		}
+		ui.NewTester(func(c *ui.Context) { b.matchesView(c, owner, dest) }, 850, 330).Frame()
+		if len(dest.matches) != 300 || dest.matchRow != 1 || dest.searchViewport() != wanted || dest.searchReading.text != "target" || dest.queryText != "unsubmitted [ draft" || len(b.commands.order) != 0 || dest.searchDelivery.Version != 0 || len(b.prefs.Searches) != 0 {
+			t.Fatal("snapshot replayed or lost actual state", dest.searchViewport(), wanted, dest.queryText, b.error)
+		}
+		owner.stop()
+	}
+}
+func TestSearchReadQueuedLateCompletionCannotReplaceCanceledClosedOrRevisedPage(t *testing.T) {
+	for _, change := range []string{"cancel", "close", "replace"} {
+		t.Run(change, func(t *testing.T) {
+			a, p, _ := resultSearchFixture(t)
+			q := fileSelectionQueue(a)
+			original := append([]gitread.Match(nil), p.matches...)
+			started := a.ExecuteUICommand(a.pageCommandRequest("page.refresh", "{}"))
+			for !p.historyJob.busy {
+				fileSelectionApply(t, q)
+			}
+			var callback func()
+			select {
+			case callback = <-q:
+			case <-time.After(5 * time.Second):
+				t.Fatal("read not queued")
+			}
+			switch change {
+			case "cancel":
+				a.cancelTaskFromUI(a.jobCancelRequest(&p.historyJob))
+			case "close":
+				themeRun(t, a, "page.close", uiCommandArgs{Page: p.id})
+			case "replace":
+				p.sourceRev = "replacement"
+			}
+			callback()
+			got := waitReadLifecycle(t, a, q, mustUICommandResult(t, a, started.RequestID))
+			if got.Status == "completed" || len(presentationFacts(got, "page.body.ready")) != 0 || !reflect.DeepEqual(p.matches, original) {
+				t.Fatal("late result installed", got.Status)
+			}
+		})
+	}
+}
+func TestSearchSnapshotMissingSelectedTargetDoesNotReuseOtherFileContextPose(t *testing.T) {
+	a, p, _ := resultSearchFixture(t)
+	saved := capturePage(p)
+	saved.Reading.MatchTarget = &searchread.Target{Path: "removed.txt", Line: 100}
+	saved.Reading.SearchX, saved.Reading.SearchY = 43, 87
+	b := &App{prefs: defaults()}
+	next := newPage(p.repo, "restored", "search")
+	s := &session{repo: p.repo, pages: workspacenav.Of(next)}
+	b.sessions = workspacenav.Of(s)
+	q := fileSelectionQueue(b)
+	next.restore = &saved
+	b.readRestoredPage(s, next)
+	for next.historyJob.busy || next.searchReading.job.busy {
+		fileSelectionApply(t, q)
+	}
+	if next.matchRow != 0 || next.searchContextX != 0 || next.searchContextY != 0 || len(b.commands.order) != 0 {
+		t.Fatal("old file pose reused", next.matchRow, next.searchContextX, next.searchContextY, b.error)
+	}
+	// Between cursor acceptance and target preparation, the old body must not be
+	// projected or snapshotted as the new target's context.
+	p.searchContextX, p.searchContextY = 19, 29
+	p.searchReading.row = p.matchRow + 1
+	var frame searchFrame
+	ui.NewTester(func(c *ui.Context) { frame = a.projectSearch(c, a.current(), p) }, 850, 330)
+	if frame.model.Values().ContextReady || captureReading(p).SearchY != 0 {
+		t.Fatal("old context advertised as current")
+	}
+	s.stop()
+}
+
+func TestSearchBindingPreparationFailureSettlesOriginalTask(t *testing.T) {
+	for _, kind := range []string{"grep", "context"} {
+		t.Run(kind, func(t *testing.T) {
+			a, p, wait := resultSearchFixture(t)
+			// Invalid adapter fails Bind before transport execution. This is a local
+			// preparation test, not SSH integration evidence.
+			p.repo.Endpoint = gitread.SSHConfig{Host: "unused.invalid", Adapter: "invalid"}
+			var got UICommandResult
+			if kind == "grep" {
+				got = wait(a.ExecuteUICommand(a.pageCommandRequest("history.search", string(commandArguments(uiCommandArgs{Kind: "code", Query: uiText("new")})))))
+			} else {
+				p.sourceRev = "WORKTREE"
+				hit := p.matches[len(p.matches)-1]
+				got = wait(a.ExecuteUICommand(a.pageCommandRequest("search.select", string(commandArguments(uiCommandArgs{Path: hit.Path, Line: strconv.Itoa(hit.Line), Reveal: uiBool(false)})))))
+			}
+			if got.Status != "failed" || len(got.Tasks) == 0 || got.Tasks[len(got.Tasks)-1].Status != "error" {
+				t.Fatal("preparation error silently succeeded", got.Status, got.Error, got.Tasks)
+			}
+			if kind == "grep" && p.historyJob.err == "" || kind == "context" && p.searchReading.job.err == "" {
+				t.Fatal("missing failure state")
+			}
+			if len(presentationFacts(got, "page.body.ready")) != 0 {
+				t.Fatal("false ready")
+			}
+		})
+	}
+}
+func TestSearchFailedSnapshotRefreshRetriesAppliedQueryWithoutSubmittingDraft(t *testing.T) {
+	_, p, _ := resultSearchFixture(t)
+	saved := capturePage(p)
+	saved.Inputs.Text = "unsubmitted [ draft"
+	saved.Inputs.Regexp = true
+	b := &App{prefs: defaults()}
+	dest := newPage(p.repo, "restored", "search")
+	s := &session{repo: p.repo, pages: workspacenav.Of(dest)}
+	b.sessions = workspacenav.Of(s)
+	q := fileSelectionQueue(b)
+	dest.restore = &saved
+	b.readRestoredPage(s, dest)
+	for dest.restoreSearch == nil && dest.historyJob.busy {
+		fileSelectionApply(t, q)
+	}
+	if dest.restoreSearch == nil {
+		t.Fatal("missing pending snapshot", b.error)
+	}
+	// Retire the original worker; the installed snapshot remains retry data.
+	dest.historyJob.stop()
+	dest.historyJob.err = "transient grep failure"
+	roots := len(b.commands.order)
+	got := waitReadLifecycle(t, b, q, b.ExecuteUICommand(b.pageCommandRequest("page.refresh", "{}")))
+	if got.Status != "completed" || len(dest.matches) != len(p.matches) || dest.searchReading.text != p.searchReading.text || dest.queryText != "unsubmitted [ draft" || dest.restoreSearch != nil || len(b.commands.order) != roots+1 || len(presentationFacts(got, "page.body.ready")) != 2 || len(b.prefs.Searches) != 0 {
+		t.Fatal("snapshot retry lost actual query/state", got.Status, got.Error, b.error, dest.queryText, len(dest.matches), len(got.Receipts))
+	}
+	s.stop()
+}
+
+func TestSearchNativeMenuUsesAcceptedRowAndFrozenOpeningScope(t *testing.T) {
+	for _, stale := range []bool{false, true} {
+		t.Run(fmt.Sprint(stale), func(t *testing.T) {
+			a, p, _ := resultSearchFixture(t)
+			q := fileSelectionQueue(a)
+			tt := ui.NewTester(func(c *ui.Context) { a.matchesView(c, a.current(), p) }, 900, 450)
+			target := p.matches[len(p.matches)-1]
+			if err := tt.RightClick(target.Text); err != nil {
+				t.Fatal(err)
+			}
+			if len(tt.Menu()) == 0 || p.matchRow != len(p.matches)-1 || p.matchSelected.Len() != 1 {
+				t.Fatal("row menu did not accept real candidate", p.matchRow, tt.Menu(), a.error)
+			}
+			// Completion only changes the derived context. It must not invalidate this
+			// menu's unchanged original selection and enabled semantic requests.
+			for p.searchReading.job.busy {
+				fileSelectionApply(t, q)
+			}
+			tt.Frame()
+			if stale {
+				hit := p.matches[0]
+				r := a.ExecuteUICommand(a.pageCommandRequest("search.select", string(commandArguments(uiCommandArgs{Path: hit.Path, Line: strconv.Itoa(hit.Line), Reveal: uiBool(false)}))))
+				waitReadLifecycle(t, a, q, r)
+				tt.Frame()
+			}
+			roots, pages := len(a.commands.order), a.current().pages.Len()
+			if err := tt.ChooseMenuItem("所选结果在新标签页打开"); err != nil {
+				t.Fatal(err)
+			}
+			if stale {
+				if len(a.commands.order) != roots || a.current().pages.Len() != pages {
+					t.Fatal("old menu acquired later selection", a.error)
+				}
+				return
+			}
+			if len(a.commands.order) != roots+1 || a.current().pages.Len() != pages+1 {
+				t.Fatal("known row menu did not execute", a.error)
+			}
+			got := waitReadLifecycle(t, a, q, mustUICommandResult(t, a, a.commands.order[len(a.commands.order)-1]))
+			dest := a.current().current()
+			if got.Status != "completed" || got.CommandID != "results.open" || len(dest.matches) != 1 || dest.matches[0].Path != target.Path || dest.matches[0].Line != target.Line {
+				t.Fatal("menu opened wrong actual subset", got.Status, got.Error, dest.matches)
+			}
+			for _, fact := range presentationFacts(got, "search.context.target.applied") {
+				if fact.After.Lifecycle == nil || fact.After.Lifecycle.PageID != dest.id || fact.After.Lifecycle.Path != target.Path {
+					t.Fatal("derived context lost destination", fact)
+				}
+			}
+		})
+	}
+}
+
+func TestSearchNativeRefreshPreservesLaterViewportAndFailedDraft(t *testing.T) {
+	a, p, _ := longSearchFixture(t)
+	q := fileSelectionQueue(a)
+	tt := ui.NewTester(func(c *ui.Context) { a.matchesView(c, a.current(), p) }, 850, 330)
+	list, ok := tt.Find("代码搜索结果")
+	if !ok {
+		t.Fatal("missing actual table")
+	}
+	tt.Scroll(list.X+list.W-20, list.Y+list.H/2, 0, 1100)
+	tt.Frame()
+	first := p.searchViewport()
+	pending := a.ExecuteUICommand(a.pageCommandRequest("page.refresh", "{}"))
+	for !p.historyJob.busy {
+		fileSelectionApply(t, q)
+	}
+	tt.Frame()
+	tt.Scroll(list.X+list.W-20, list.Y+list.H/2, 0, 350)
+	tt.Frame()
+	latest := p.searchViewport()
+	if latest.Row <= first.Row {
+		t.Fatal("scroll did not advance", latest, first)
+	}
+	refreshed := waitReadLifecycle(t, a, q, pending)
+	tt.Frame()
+	if refreshed.Status != "completed" || p.searchViewport() != latest {
+		t.Fatal("read overwrote later pose", refreshed.Status, p.searchViewport(), latest)
+	}
+	failed := waitReadLifecycle(t, a, q, a.ExecuteUICommand(a.pageCommandRequest("history.search", string(commandArguments(uiCommandArgs{Kind: "code", Query: uiText("["), Regexp: uiBool(true)})))))
+	tt.Frame()
+	if failed.Status != "failed" || len(p.matches) != 300 || p.searchReading.text != "target" || p.queryText != "[" || p.searchViewport() != latest || len(presentationFacts(failed, "page.body.failed")) != 1 || len(presentationFacts(failed, "page.body.ready")) != 0 {
+		t.Fatal("failed draft replaced accepted body", failed.Status, failed.Error, p.searchViewport(), latest)
+	}
+	retry := waitReadLifecycle(t, a, q, a.ExecuteUICommand(a.pageCommandRequest("page.refresh", "{}")))
+	tt.Frame()
+	if retry.Status != "completed" || p.queryText != "[" || !p.searchRegexp || p.searchReading.text != "target" || p.searchReading.regexp || p.searchViewport() != latest {
+		t.Fatal("refresh submitted draft or lost applied result", retry.Status, retry.Error, p.queryText, p.searchViewport())
+	}
+}
+
+func TestSearchLoadedEmptyResultHasReadyFactsAndDirectSnapshot(t *testing.T) {
+	a, _, wait := readingFixture(t)
+	got := readRun(t, a, wait, "code.search", uiCommandArgs{Query: uiText("absent-needle")})
+	p := a.current().current()
+	state := a.UIState().Repositories[0].Pages[a.current().pages.Index()]
+	if len(p.matches) != 0 || p.searchReading.index == nil || !state.PrimaryReady || state.HistoryState != "loaded" || len(presentationFacts(got, "page.body.ready")) != 1 || presentationFacts(got, "page.body.ready")[0].After.Body.Count != 0 {
+		t.Fatal("empty success misreported", state.PrimaryReady, state.HistoryState, got.Status)
+	}
+	saved := capturePage(p)
+	b := &App{prefs: defaults()}
+	dest := newPage(p.repo, "restored", "search")
+	s := &session{repo: p.repo, pages: workspacenav.Of(dest)}
+	b.sessions = workspacenav.Of(s)
+	q := fileSelectionQueue(b)
+	dest.restore = &saved
+	b.readRestoredPage(s, dest)
+	for dest.historyJob.busy {
+		fileSelectionApply(t, q)
+	}
+	if !primaryPageReady(dest) || len(b.commands.order) != 0 || dest.searchReading.text != "absent-needle" || dest.searchDelivery.Version != 0 {
+		t.Fatal("empty snapshot replayed or not ready", b.error, dest.searchReading)
+	}
+	s.stop()
+}
+
+func TestCatalogReloadConcreteBodiesKeepTaskAuthorityAndActualPageTarget(t *testing.T) {
+	for _, kind := range []string{"blame", "file-body"} {
+		t.Run(kind, func(t *testing.T) {
+			a, source, wait := readingFixture(t)
+			if kind == "blame" {
+				readRun(t, a, wait, "file.blame", uiCommandArgs{Path: "README.md", Revision: source.comparison.New})
+			} else {
+				readRun(t, a, wait, "code.search", uiCommandArgs{Query: uiText("hello")})
+				readRun(t, a, wait, "search.open", uiCommandArgs{Path: "README.md", Line: "3"})
+			}
+			p := a.current().current()
+			catalogLoadForTest(t, a)
+			a.syncCatalog(p.repo)
+			ref, ok := a.catalog.store.Snapshot().Resolve(p.repo.Identity())
+			if !ok {
+				t.Fatal("missing source")
+			}
+			original, roots := string(p.raw), len(a.commands.order)
+			q := fileSelectionQueue(a)
+			got := waitReadLifecycle(t, a, q, a.ExecuteUICommand(a.pageCommandRequest("catalog.edit", string(commandArguments(uiCommandArgs{Repository: ref.SourceID, Git: "/usr/bin/git"})))))
+			if got.Status != "completed" || a.current().current() != p || len(a.commands.order) != roots+1 {
+				t.Fatal("compound source reload lost concrete read", kind, got.Status, got.Error)
+			}
+			actual := false
+			for _, fact := range append(presentationFacts(got, "page.body.ready"), presentationFacts(got, "page.restored")...) {
+				if fact.After.Lifecycle != nil && fact.After.Lifecycle.PageID == p.id && fact.After.Body != nil && fact.After.Body.Path == "README.md" {
+					actual = true
+				}
+			}
+			if !actual || kind == "blame" && len(p.blame) != 3 || kind == "file-body" && (len(p.raw) == 0 || string(p.raw) != original) {
+				t.Fatal("lost concrete payload/actual lifecycle", kind, actual, len(p.blame), len(p.raw))
+			}
+		})
+	}
+}

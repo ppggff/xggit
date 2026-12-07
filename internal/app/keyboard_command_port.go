@@ -1,0 +1,166 @@
+package app
+
+import (
+	"fmt"
+	"github.com/egoist/mygo/ui"
+	"xggit/internal/keyboardcommand"
+	"xggit/internal/keyboardui"
+	"xggit/internal/keyboardview"
+)
+
+type shortcutBinding struct {
+	request                                  UICommandRequest
+	focus, identity, searchRows, definitions string
+}
+type shortcutFrame struct {
+	run      string
+	owner    *session
+	page     *page
+	guard    commandKernelGuard
+	model    keyboardview.Shortcuts
+	bindings map[string]shortcutBinding
+}
+
+func (a *App) shortcutSearchRows(p *page) string {
+	if p != nil && hasHistory(p) && p.historyFind.Enabled {
+		return preferenceKey([]any{historyReadingRowsToken(p), p.historyFind.Query})
+	}
+	if p == nil || p.kind != "search" {
+		return ""
+	}
+	first := ""
+	if len(p.matches) > 0 {
+		first = fmt.Sprintf("%p", &p.matches[0])
+	}
+	return preferenceKey([]any{p.commandInstance, p.historyJob.seq, p.sourceRev, first, len(p.matches), p.searchReading.text, p.searchReading.regexp})
+}
+func (a *App) projectShortcuts() shortcutFrame {
+	f := shortcutFrame{run: a.commandRun(), owner: a.current(), bindings: map[string]shortcutBinding{}}
+	if f.owner != nil {
+		f.page = f.owner.current()
+		if f.page != nil {
+			f.guard = a.historyOwnerGuard(f.owner, f.page)
+		}
+	}
+	entries := []keyboardview.Shortcut{}
+	add := func(mods ui.Modifiers, key ui.Key, id string, args uiCommandArgs, focus, rows, definitions string) {
+		if f.owner != nil && f.page != nil {
+			definition, _ := findCommand(id)
+			for _, parameter := range definition.Parameters {
+				if parameter.Name == "repository" {
+					args.Repository = a.repositoryCommandKey(f.owner)
+				}
+				if parameter.Name == "page" {
+					args.Page = f.page.id
+				}
+			}
+		}
+		bindingKey := fmt.Sprintf("%d:%d:%s:%s", mods, key, id, preferenceKey(args))
+		entry := shortcutBinding{request: UICommandRequest{Version: UICommandSchema, ID: id, Arguments: commandArguments(args), Source: "shortcut"}, focus: focus, searchRows: rows, definitions: definitions}
+		if focus != "" {
+			if target, err := a.workspaceFocusKey(focus); err == nil {
+				entry.identity = a.workspaceFocusIdentity(focus, target)
+			} else {
+				return
+			}
+		}
+		f.bindings[bindingKey] = entry
+		entries = append(entries, keyboardview.Shortcut{ID: bindingKey, Mods: mods, Key: key})
+	}
+	add(ui.Cmd, ui.KeyO, "repo.open", uiCommandArgs{}, "", "", "")
+	add(ui.Cmd, ui.KeyK, "navigation.open", uiCommandArgs{}, "", "", "")
+	add(ui.Cmd|ui.Shift, ui.KeyK, "commands.open", uiCommandArgs{}, "", "", "")
+	add(ui.Cmd, ui.KeyComma, "settings.open", uiCommandArgs{}, "", "", "")
+	if f.owner != nil && f.page != nil {
+		add(ui.Cmd, ui.KeyR, "page.refresh", uiCommandArgs{}, "", "", "")
+	}
+	if !a.workspaceModalOpen() && !a.commands.panel.open {
+		for _, spec := range []struct {
+			mods   ui.Modifiers
+			key    ui.Key
+			target string
+		}{{ui.Cmd, ui.Key1, "sidebar"}, {ui.Cmd, ui.Key2, "history"}, {ui.Cmd, ui.Key3, "files"}, {ui.Cmd, ui.Key4, "content"}, {ui.Cmd, ui.KeyF, "history-search"}, {ui.Cmd | ui.Shift, ui.KeyF, "file-filter"}} {
+			target := spec.target
+			if p := f.page; p != nil {
+				if target == "history" {
+					if p.kind == "blame" {
+						target = "blame"
+					}
+					if p.kind == "search" {
+						target = "search-results"
+					}
+				}
+				if p.kind == "search" {
+					if target == "history-search" {
+						target = "search-input"
+					}
+					if target == "content" {
+						target = "search-context"
+					}
+				}
+			}
+			if target == "history-search" && focusRegion(a.keyboardContext()) == "content" {
+				continue
+			}
+			add(spec.mods, spec.key, "ui.focus", uiCommandArgs{Target: target}, target, "", "")
+		}
+		searchCommand := "search.navigate"
+		if f.page != nil && hasHistory(f.page) && f.page.historyFind.Enabled {
+			searchCommand = "history.find"
+		}
+		definition, _ := findCommand(searchCommand)
+		if !a.exportJob.busy && focusRegion(a.keyboardContext()) != "content" && a.commandDisabled(definition) == "" {
+			rows := a.shortcutSearchRows(f.page)
+			add(0, ui.KeyF3, searchCommand, uiCommandArgs{Direction: "next"}, "", rows, "")
+			add(ui.Shift, ui.KeyF3, searchCommand, uiCommandArgs{Direction: "previous"}, "", rows, "")
+		}
+		shortcuts := a.userShortcutState()
+		definitions := preferenceKey(shortcuts)
+		for _, binding := range shortcuts {
+			_, key, _ := definitionShortcut(binding.Chord)
+			target := binding.Target
+			if a.commands.panel.id == target {
+				target = ""
+			}
+			add(ui.Cmd|ui.Alt|ui.Shift, key, "commands.open", uiCommandArgs{Target: target}, "", "", definitions)
+		}
+	}
+	f.model = keyboardview.NewShortcuts(entries)
+	return f
+}
+func (a *App) consumeShortcut(f shortcutFrame, key string) bool {
+	if a.closing || f.run != a.commandRun() || f.owner != a.current() {
+		return false
+	}
+	if f.owner != nil && (f.page != f.owner.current() || f.page != nil && !f.guard.matches(a.liveOpenPageGuard(f.owner, f.page))) {
+		return false
+	}
+	binding, ok := f.bindings[key]
+	if !ok {
+		a.error = "快捷键缺少已登记语义"
+		return false
+	}
+	if binding.focus != "" {
+		target, err := a.workspaceFocusKey(binding.focus)
+		if err != nil || binding.identity != a.workspaceFocusIdentity(binding.focus, target) {
+			return false
+		}
+	}
+	if binding.searchRows != "" && (a.workspaceModalOpen() || a.commands.panel.open || a.exportJob.busy || focusRegion(a.keyboardContext()) == "content" || binding.searchRows != a.shortcutSearchRows(f.page)) {
+		return false
+	}
+	if binding.definitions != "" && (a.workspaceModalOpen() || a.commands.panel.open || binding.definitions != preferenceKey(a.userShortcutState())) {
+		return false
+	}
+	result := a.ExecuteUICommand(binding.request)
+	if result.Error != nil {
+		a.error = result.Error.Message
+		return false
+	}
+	return true
+}
+func (a *App) registerGlobalShortcuts(c *ui.Context) {
+	f := a.projectShortcuts()
+	client := keyboardcommand.NewClient(func(key string) bool { return a.consumeShortcut(f, key) })
+	keyboardui.RegisterShortcuts(c, f.model, client)
+}

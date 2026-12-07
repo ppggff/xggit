@@ -1,0 +1,104 @@
+package app
+
+import (
+	"reflect"
+	"testing"
+
+	"xggit/internal/workspacenav"
+)
+
+func TestPageIsolationSidebarBackgroundQueryAndDurableState(t *testing.T) {
+	a, p, _ := readingFixture(t)
+	s := a.current()
+	other := newPage(p.repo, "other", "history")
+	s.pages.Append(other)
+	p.sideFilter = "foreground draft"
+	p.collapsed = map[string]bool{"BRANCHES": true}
+	before := capturePageSidebar(p)
+	preferenceRun(t, a, "sidebar.configure", uiCommandArgs{Page: other.id, Query: uiText("background draft"), Sort: "folders-recent", Mode: "hidden"})
+	if s.current() != p || !reflect.DeepEqual(before, capturePageSidebar(p)) {
+		t.Fatal("background configuration altered foreground")
+	}
+	state := a.UIState()
+	if state.Repositories[0].Pages[0].Sidebar.Filter != "foreground draft" || state.Repositories[0].Pages[1].Sidebar.Filter != "background draft" {
+		t.Fatal("query used current sidebar for both pages")
+	}
+	other.collapsed = map[string]bool{"TAGS": true}
+	other.filterCollapsed = map[string]bool{"filtered": true}
+	other.sideCursorKey = "retained cursor"
+	saved := decodeAppSavedPage(encodeAppSavedPage(capturePage(other)))
+	restored := newPage(p.repo, "restored", "history")
+	applyPageInputs(restored, saved)
+	if !reflect.DeepEqual(capturePageSidebar(other), capturePageSidebar(restored)) {
+		t.Fatal("sidebar durable roundtrip lost page state")
+	}
+	restored.collapsed["TAGS"] = false
+	if !other.collapsed["TAGS"] || !saved.Sidebar.Collapsed["TAGS"] {
+		t.Fatal("restored sidebar aliases live or saved maps")
+	}
+	s.pages.SelectAt(1)
+	s.pages.SelectAt(0)
+	if !reflect.DeepEqual(before, capturePageSidebar(p)) {
+		t.Fatal("tab roundtrip lost sidebar")
+	}
+}
+
+func TestPageIsolationReferenceJobsStayBoundToPages(t *testing.T) {
+	a, p, _ := readingFixture(t)
+	s := a.current()
+	other := newPage(p.repo, "other", "history")
+	s.pages.Append(other)
+	seen := map[*page]bool{}
+	for _, ref := range a.commandJobRefs() {
+		if ref.name == "references" {
+			if ref.page == nil || ref.job != &ref.page.referenceJob {
+				t.Fatal("reference job is not page owned")
+			}
+			seen[ref.page] = true
+		}
+	}
+	if !seen[p] || !seen[other] {
+		t.Fatal("background reference job missing from cancellation registry")
+	}
+	stopped := false
+	other.referenceJob.cancel = func() { stopped = true }
+	preferenceRun(t, a, "page.close", uiCommandArgs{Page: other.id})
+	if !stopped || s.current() != p {
+		t.Fatal("close did not retire only target page reference job")
+	}
+	s.pages = workspacenav.Tabs[*page]{}
+	_ = a.commandJobRefs()
+	_ = a.UIState()
+	s.stop()
+}
+
+func TestPageIsolationBackgroundSidebarExpansionAndFocusRejection(t *testing.T) {
+	a := sidebarFixture(t)
+	s := a.current()
+	p := s.current()
+	other := newPage(p.repo, "background", "history")
+	s.pages.Append(other)
+	before := capturePageSidebar(p)
+	token := a.pageSidebarState(s, other).Token
+	result := a.ExecuteUICommand(exportRequest("tree.expand", uiCommandArgs{Page: other.id, Tree: "sidebar", Expanded: uiBool(true), ProjectionToken: token}))
+	if result.Status != "completed" || result.Target.Owner.PageID != other.id || s.current() != p || !reflect.DeepEqual(before, capturePageSidebar(p)) {
+		t.Fatal("background expansion changed foreground", result.Status, result.Error)
+	}
+	if !sidebarAllExpandedForTest(a, s, other) {
+		t.Fatal("background expansion not installed")
+	}
+	result = a.ExecuteUICommand(exportRequest("sidebar.navigate", uiCommandArgs{Page: other.id, Direction: "next"}))
+	if result.Status != "rejected" || s.current() != p {
+		t.Fatal("background keyboard action borrowed foreground")
+	}
+}
+func sidebarAllExpandedForTest(a *App, s *session, p *page) bool {
+	context := sidebarContext(s, p)
+	rows, view := a.sidebarRowsSnapshot(&context)
+	for _, row := range rows {
+		if (row.Header || row.Folder) && view.closed(row.Target) {
+			return false
+		}
+	}
+	return true
+}

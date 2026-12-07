@@ -1,0 +1,398 @@
+// Package settingsui owns form controls and native reading only. Business
+// drafts/preferences, probes and persistence remain behind semantic actions.
+package settingsui
+
+import (
+	"github.com/egoist/mygo/ui"
+	"strconv"
+	"strings"
+	"time"
+	"xggit/internal/settingsview"
+	"xggit/internal/viewstate"
+	"xggit/internal/viewui"
+)
+
+type ActionKind uint8
+
+const (
+	Edit ActionKind = iota + 1
+	Apply
+	Close
+	Updates
+	Diagnostics
+	EditTheme
+	Automation
+	AutomationCopy
+	ProbeGit
+	CancelGit
+	Category
+	Search
+	Reveal
+)
+
+type Action struct {
+	Kind                              ActionKind
+	Scene, Token, Name, Value, Source string
+}
+type Input struct {
+	Key     string
+	Element ui.Element
+}
+type NumberReading struct {
+	Key     string
+	Reading viewstate.InputReading
+}
+type Report struct {
+	Actions    []Action
+	Inputs     []Input
+	Numbers    []NumberReading
+	HasReading bool
+	X, Y       float32
+}
+type Runtime struct {
+	frame         settingsview.Snapshot
+	report        Report
+	scroll        ui.ScrollState
+	mounted       bool
+	scene         string
+	version       uint64
+	revealVersion uint64
+	revealUntil   time.Time
+}
+
+func New() *Runtime { return &Runtime{} }
+func (r *Runtime) emit(kind ActionKind, name, value, source string) {
+	v := r.frame.Values()
+	r.report.Actions = append(r.report.Actions, Action{Kind: kind, Scene: v.Scene, Token: v.FormToken, Name: name, Value: value, Source: source})
+}
+func (r *Runtime) quiet(c *ui.Context, label string) ui.Element {
+	b := ui.ButtonBase(c).Role(ui.RoleButton).Label(label).Padding(3, 5).Radius(3)
+	if b.Hovered() || b.FocusVisible() {
+		b.Background(c.Theme().SurfaceHover)
+	}
+	return b.Children(func() {
+		ui.Text(c, label).SingleLine().Ellipsis("…").MinWidth(0).Shrink(1).FontSize(11).TextColor(c.Theme().TextMuted)
+	})
+}
+func (r *Runtime) row(c *ui.Context, label string, body func()) ui.Element {
+	return ui.Row(c).FillWidth().MinWidth(0).Gap(10).AlignItems(ui.Center).Children(func() {
+		ui.Text(c, label).Width(min(float32(155), max(float32(75), (c.Root().Bounds().W-230)*0.38))).Shrink(0).FontSize(12)
+		ui.Row(c).MinWidth(0).Grow(1).Gap(6).AlignItems(ui.Center).Children(body)
+	})
+}
+func (r *Runtime) menu(c *ui.Context, field settingsview.Field, label, accessible string) ui.Element {
+	// The SDK rebuilds a chosen menu in a later frame. Bind its native identity
+	// to the displayed form token so a pending choice cannot edit a new draft.
+	values, choices := r.frame.Values(), field.Options
+	selected := field.Value
+	if field.Kind == settingsview.AutoLimit {
+		selected = field.Selected
+	}
+	b := ui.MenuButton(c.Key(values.FormToken+":"+field.Name+":menu"), label, func(m *ui.Menu) {
+		for _, choice := range choices {
+			if m.Item(choice.Label).Checked(choice.Value == selected).Disabled(choice.Disabled).Chosen() {
+				r.report.Actions = append(r.report.Actions, Action{Kind: Edit, Scene: values.Scene, Token: values.FormToken, Name: field.Name, Value: choice.Value, Source: "menu"})
+			}
+		}
+	}).Label(label).Height(24).Padding(2, 7).Gap(4).AlignItems(ui.Center)
+	if accessible != "" {
+		b.Label(accessible)
+	}
+	if values.Style.MenuDecorated {
+		b.Border(1, values.Style.MenuBorder)
+	}
+	return b
+}
+func (r *Runtime) text(c *ui.Context, field settingsview.Field) ui.Element {
+	v := r.frame.Values()
+	edit := viewui.TextInput(c, field.InputKey, field.Lifetime, field.Value, viewui.TextDecoration{Border: v.Style.InputBorder, Decorated: v.Style.InputDecorated})
+	r.report.Inputs = append(r.report.Inputs, Input{field.InputKey, edit.Element})
+	if edit.Element.Changed() {
+		r.emit(Edit, field.Name, edit.Value, "button")
+	}
+	if field.Invalid {
+		edit.Element.Border(1, c.Theme().Danger)
+	}
+	return edit.Element.MinWidth(0).Grow(1).Label(field.Caption).Placeholder(field.Placeholder).Tooltip(field.Tooltip)
+}
+func (r *Runtime) field(c *ui.Context, field settingsview.Field) {
+	c = c.Key(field.Name)
+	switch field.Kind {
+	case settingsview.Text:
+		r.text(c, field)
+	case settingsview.Number:
+		edit := viewui.NumberInput(c, field.InputKey, field.Lifetime, field.NumberValue, field.Low, field.High, 1, field.NumberState)
+		if edit.State.Draft != field.NumberState.Draft {
+			r.emit(Edit, field.Name, edit.State.Draft, "button")
+		}
+		r.report.Numbers = append(r.report.Numbers, NumberReading{field.NumberKey, edit.State.InputReading})
+		edit.Element.FillWidth().Label(field.Caption)
+	case settingsview.Toggle:
+		value := field.Value == "true"
+		if ui.Checkbox(c.Key(field.Value), &value, field.Caption).Disabled(field.Disabled).Tooltip(field.Tooltip).Changed() {
+			r.emit(Edit, field.Name, strconv.FormatBool(value), "button")
+		}
+	case settingsview.Segmented:
+		selected := 0
+		labels := []string{}
+		for i, choice := range field.Options {
+			labels = append(labels, choice.Label)
+			if choice.Value == field.Value {
+				selected = i
+			}
+		}
+		if ui.Segmented(c, &selected, labels...).Changed() && selected >= 0 && selected < len(field.Options) {
+			r.emit(Edit, field.Name, field.Options[selected].Value, "button")
+		}
+	case settingsview.Menu:
+		b := r.menu(c, field, field.Caption, "").Tooltip(field.Tooltip)
+		if field.Fill {
+			b.FillWidth()
+		}
+	case settingsview.Theme:
+		r.menu(c, field, field.Caption, "")
+		if r.quiet(c.Key(field.Value), r.frame.Text("编辑主题")).Clicked() {
+			r.emit(EditTheme, field.Name, field.Value, "button")
+		}
+	case settingsview.AutoLimit:
+		ui.Row(c).MinWidth(0).Grow(1).Gap(0).Children(func() { r.text(c, field); r.menu(c, field, "", r.frame.Text("加载上限预设")) })
+	}
+}
+func (r *Runtime) git(c *ui.Context) {
+	v := r.frame.Values()
+	g := v.Git
+	if g.Error != "" {
+		ui.Text(c, g.Error).FillWidth().FontSize(11).TextColor(c.Theme().Danger)
+	}
+	ui.Row(c).FillWidth().Gap(8).Children(func() {
+		if r.quiet(c.Key(v.FormToken+":probe"), r.frame.Text("探测版本")).Disabled(g.ProbeDisabled).Clicked() {
+			r.emit(ProbeGit, "", "", "button")
+		}
+		if g.Current != "" {
+			ui.Text(c, g.Current).SingleLine().Ellipsis("…").TextColor(c.Theme().TextMuted).Grow(1).Tooltip(g.CurrentPath)
+		}
+	})
+	if g.Probe != "" {
+		ui.Text(c, g.Probe).FillWidth().FontSize(11)
+	}
+	if g.Busy && !g.SettingsBusy {
+		r.job(c)
+	} else if g.Failure != "" {
+		ui.Text(c, g.Failure).FillWidth().FontSize(11).TextColor(c.Theme().Danger).Tooltip(g.FailureDetail)
+	}
+}
+func (r *Runtime) job(c *ui.Context) {
+	v := r.frame.Values()
+	if v.Git.Busy {
+		ui.Row(c).Padding(3, 7).Gap(8).Children(func() {
+			ui.Text(c, r.frame.Text("读取中…")).TextColor(c.Theme().TextMuted)
+			if v.Git.CancelKey != "" && ui.Button(c.Key(v.Git.CancelKey), r.frame.Text("取消")).Clicked() {
+				r.emit(CancelGit, "", v.Git.CancelKey, "button")
+			}
+		})
+	}
+	if v.Git.JobError != "" {
+		ui.Text(c, v.Git.JobError).SingleLine().Ellipsis("…").FillWidth().TextColor(c.Theme().Danger).Padding(5).Tooltip(v.Git.JobErrorDetail)
+	}
+}
+func (r *Runtime) Render(c *ui.Context, frame settingsview.Snapshot) Report {
+	return r.render(c, frame, false, 0)
+}
+
+// Content mounts the existing settings form inside the management dialog.
+func (r *Runtime) Content(c *ui.Context, frame settingsview.Snapshot, height float32) Report {
+	return r.render(c, frame, true, height)
+}
+
+func (r *Runtime) render(c *ui.Context, frame settingsview.Snapshot, embedded bool, contentHeight float32) Report {
+	r.frame = frame
+	v := frame.Values()
+	size := c.Root().Bounds()
+	width, height := size.W, size.H
+	if width <= 0 {
+		width = 1000
+	}
+	if height <= 0 {
+		height = 700
+	}
+	if !r.mounted || r.scene != v.Scene || r.version != v.Reading.Version {
+		r.scroll.X, r.scroll.Y = v.Reading.X, v.Reading.Y
+		if r.scene != v.Scene {
+			r.revealVersion, r.revealUntil = 0, time.Time{}
+		}
+		r.scene, r.version, r.mounted = v.Scene, v.Reading.Version, size.W > 0 && size.H > 0
+	}
+	c = c.Key(v.Scene)
+	open := v.Open
+	searching := embedded && strings.TrimSpace(v.SearchQuery) != ""
+	search := v.SearchQuery
+	draw := func() {
+		column := ui.Column(c).MaxHeight(height - 40).Gap(8)
+		if embedded {
+			column.FillWidth().Height(contentHeight).MinWidth(0)
+		} else {
+			column.Width(min(float32(720), width-48))
+		}
+		column.Children(func() {
+			viewui.PanelHeading(c).Children(func() {
+				viewui.PanelTitle(c, frame.Text("设置"))
+				if ui.Button(c, frame.Text("版本与更新")).Clicked() {
+					r.emit(Updates, "", "", "button")
+				}
+			})
+
+			if embedded {
+				viewui.PanelDivider(c)
+				categories := settingsview.Categories()
+				labels := make([]string, len(categories))
+				selected := 0
+				for i, category := range categories {
+					labels[i] = frame.Text(category.Label)
+					if category.Value == settingsview.NormalizeCategory(v.Category) {
+						selected = i
+					}
+				}
+				if ui.Tabs(c.Key(v.FormToken+":settings-tabs"), &selected, labels...).Disabled(v.Git.SettingsBusy).Changed() {
+					r.emit(Category, "", categories[selected].Value, "button")
+				}
+				search = r.searchBar(c)
+			}
+
+			if searching {
+				r.searchResults(c, v.SearchQuery)
+			} else {
+				body := ui.Row(c).FillWidth().MinHeight(0).AlignItems(ui.Start).Gap(18)
+				if embedded {
+					body.Grow(1).AlignItems(ui.Stretch)
+				}
+				body.Children(func() {
+					if !embedded {
+						ui.Column(c.Key("categories")).Width(138).Shrink(0).Gap(6).Label(frame.Text("设置分类")).Disabled(v.Git.SettingsBusy).Children(func() {
+							for _, category := range settingsview.Categories() {
+								button := ui.Button(c.Key(v.FormToken+":"+category.Value), frame.Text(category.Label)).FillWidth()
+								if category.Value == settingsview.NormalizeCategory(v.Category) {
+									button.Background(c.Theme().Selection)
+								}
+								if button.Clicked() {
+									r.emit(Category, "", category.Value, "button")
+								}
+							}
+						})
+					}
+					scroll := ui.Scroll(c.Key(v.Category)).TrackScroll(&r.scroll).Grow(1).MinWidth(0).MinHeight(0).
+						Padding(0, 12, 0, 0).Label(frame.Text("阅读设置选项")).Disabled(v.Git.SettingsBusy)
+					if embedded {
+						scroll.FillHeight()
+					} else {
+						scroll.Height(min(float32(430), max(float32(80), height-225)))
+					}
+					scroll.Children(func() {
+						ui.Column(c).FillWidth().Gap(12).Children(func() {
+							if !embedded {
+								for _, category := range settingsview.Categories() {
+									if category.Value == settingsview.NormalizeCategory(v.Category) {
+										ui.Text(c, frame.Text(category.Label)).Bold().FontSize(15)
+									}
+								}
+							}
+							for _, field := range frame.Fields() {
+								if v.Category != "" && settingsview.FieldCategory(field.Name) != v.Category {
+									continue
+								}
+								if field.Header != "" {
+									ui.Text(c, field.Header).Bold().Padding(8, 0, 0, 0)
+								}
+								var row ui.Element
+								if field.Standalone {
+									row = ui.Column(c.Key(field.Name)).FillWidth().Children(func() { r.field(c, field) })
+								} else {
+									row = r.row(c.Key(field.Name+":row"), field.Label, func() {
+										r.field(c, field)
+										if field.Name == "automationEnabled" {
+											if r.quiet(c.Key("cli-config"), frame.Text("连接配置")).Clicked() {
+												r.emit(Automation, "", "", "button")
+											}
+											if r.quiet(c.Key("cli-copy"), frame.Text("复制给 AI")).Disabled(v.CLIInstance == "" || v.CLIPath == "").Clicked() {
+												r.emit(AutomationCopy, "", "", "button")
+											}
+										}
+									})
+								}
+								r.highlight(c, row, field.Name, v)
+								if field.Name == "automationEnabled" && v.CLIInstance != "" {
+									ui.Text(c, frame.Text("实例 ID")+"  "+v.CLIInstance).FontSize(11).Selectable().FillWidth()
+									ui.Text(c, v.CLIPath).FontSize(11).Selectable().FillWidth()
+								}
+								if field.Name == "gitExecutable" {
+									r.git(c)
+								}
+							}
+							if v.Category == "diagnostics" {
+								ui.Text(c, frame.Text("关闭保存不会立即删除旧日志；可在控制台清空。详细内容默认关闭，导出前请检查。")).FontSize(11).FillWidth()
+								if ui.Button(c, frame.Text("诊断控制台")).Clicked() {
+									r.emit(Diagnostics, "", "", "button")
+								}
+							}
+							if v.Category == "reading" {
+								ui.Text(c, frame.Text("func 示例() { return 42 }")).Font(v.SampleFont).FontSize(v.SampleSize).SingleLine().Clip()
+							}
+						})
+					})
+				})
+			}
+			if v.ValidationMessage != "" {
+				ui.Text(c, v.ValidationMessage).FillWidth().FontSize(11).TextColor(c.Theme().Danger)
+			}
+
+			if v.Git.SettingsBusy {
+				r.job(c)
+			}
+			ui.Row(c).FillWidth().Shrink(0).Gap(8).Justify(ui.End).Children(func() {
+				ui.Text(c, frame.Text("切换分类不会保存或丢弃修改")).FontSize(11).TextColor(c.Theme().TextMuted).SingleLine().Ellipsis("…").MinWidth(0).Grow(1)
+				if !embedded && ui.Button(c, frame.Text("取消")).Clicked() {
+					r.emit(Close, "", "", "button")
+				}
+				save := ui.PrimaryButton(c.Key(v.FormToken+":apply"), frame.Text("保存")).Disabled(v.SaveDisabled)
+				if v.Style.PrimaryDecorated {
+					color := v.Style.Primary
+					if save.Hovered() {
+						color = v.Style.PrimaryHover
+					}
+					if save.Pressed() {
+						color = v.Style.PrimaryPressed
+					}
+					save.Background(color).TextColor(v.Style.PrimaryText)
+				}
+				if !v.AutoLimitValid {
+					save.Tooltip(frame.Text("上限可填写 1–1000000000，或选择关闭/无限"))
+				}
+				if save.Clicked() {
+					r.emit(Apply, "", "", "button")
+				}
+			})
+		})
+	}
+	if embedded {
+		draw()
+	} else {
+		ui.Modal(c, &open, draw)
+	}
+	if v.Open && !open {
+		r.emit(Close, "", "", "internal")
+	}
+	// Native draft changes emitted while drawing the form precede search.
+	if search != v.SearchQuery {
+		r.emit(Search, "", search, "button")
+	}
+	r.report.HasReading = v.Open && !searching
+	r.report.X, r.report.Y = r.scroll.X, r.scroll.Y
+	report := r.report
+	r.report = Report{}
+	return report
+}
+func (r *Runtime) Reading() (string, settingsview.Reading, bool) {
+	if r == nil || !r.mounted {
+		return "", settingsview.Reading{}, false
+	}
+	return r.scene, settingsview.Reading{X: r.scroll.X, Y: r.scroll.Y, Version: r.version}, true
+}

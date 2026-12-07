@@ -1,0 +1,134 @@
+package app
+
+import (
+	"crypto/sha256"
+	"encoding/json"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"reflect"
+	"testing"
+	"time"
+
+	"github.com/egoist/mygo/ui"
+	"xggit/internal/operation"
+	"xggit/internal/workspacenav"
+)
+
+// Exercise full-width identities through the actual command/worker/restore
+// chain. Capability detection alone cannot catch a truncated parent or blame ID.
+func TestSHA256ReadingCommandsAndRestoration(t *testing.T) {
+	t.Setenv("GIT_CONFIG_GLOBAL", os.DevNull)
+	t.Setenv("GIT_CONFIG_NOSYSTEM", "1")
+	a, history, wait := readingFixture(t, "sha256")
+	root := history.repo.Path
+	fingerprint := func() map[string][32]byte {
+		t.Helper()
+		out := map[string][32]byte{}
+		if err := filepath.WalkDir(root, func(name string, entry fs.DirEntry, err error) error {
+			if err != nil || entry.IsDir() {
+				return err
+			}
+			var body []byte
+			if entry.Type()&os.ModeSymlink != 0 {
+				var target string
+				target, err = os.Readlink(name)
+				body = []byte(target)
+			} else {
+				body, err = os.ReadFile(name)
+			}
+			if err == nil {
+				rel, _ := filepath.Rel(root, name)
+				out[rel] = sha256.Sum256(body)
+			}
+			return err
+		}); err != nil {
+			t.Fatal(err)
+		}
+		return out
+	}
+	before := fingerprint()
+	if history.repo.Capabilities.ObjectFormat != "sha256" || len(history.repo.EmptyTree) != 64 || len(history.commit.OID) != 64 || len(history.commit.Parents) != 1 || len(history.commit.Parents[0]) != 64 {
+		t.Fatal("history lost full object IDs", history.repo.Capabilities, history.commit)
+	}
+	tip := history.commit.OID
+	readRun(t, a, wait, "file.select", uiCommandArgs{Path: "other.txt"})
+	if history.comparison.New != tip || history.comparison.Old != history.commit.Parents[0] || !history.hasDiff() || string(history.raw) != "new\n" {
+		t.Fatal("diff has wrong versions or content", history.comparison)
+	}
+	frame := ui.NewTester(func(c *ui.Context) { c.SetTheme(a.theme); a.fileView(c, a.current(), history) }, 1000, 500)
+	frame.Frame()
+	readRun(t, a, wait, "detail.mode", uiCommandArgs{Mode: "tree"})
+	readRun(t, a, wait, "file.select", uiCommandArgs{Path: "deep/nested/你好 file.go"})
+	if history.currentPath != "deep/nested/你好 file.go" || string(history.raw) != "package main\n" {
+		t.Fatal("lazy tree lost path or content")
+	}
+	readRun(t, a, wait, "file.history", uiCommandArgs{Path: "other.txt", Revision: tip})
+	fileHistory := a.current().current()
+	if fileHistory.kind != "file" || fileHistory.sourceRev != tip || len(fileHistory.commits) != 2 {
+		t.Fatal("file history lost the fixed version", fileHistory.sourceRev, len(fileHistory.commits))
+	}
+	readRun(t, a, wait, "file.blame", uiCommandArgs{Path: "other.txt", Revision: tip})
+	blame := a.current().current()
+	readRun(t, a, wait, "blame.select", uiCommandArgs{Line: "1"})
+	if len(blame.blame) != 1 || blame.blame[0].OID != tip || blame.blame[0].Text != "new" {
+		t.Fatal("blame lost attribution", blame.blame)
+	}
+	// The workspace records the displayed visit each frame, as in the native UI.
+	frame = ui.NewTester(a.view, 1100, 800)
+	settleKeyboard(frame)
+	readRun(t, a, wait, "blame.open", uiCommandArgs{})
+	settleKeyboard(frame)
+	readRun(t, a, wait, "navigation.back", uiCommandArgs{})
+	if a.current().current() != blame || selectedBlameLine(blame) != 1 {
+		t.Fatal("return lost the source blame row")
+	}
+	query := "new"
+	readRun(t, a, wait, "code.search", uiCommandArgs{Query: &query})
+	search := a.current().current()
+	readRun(t, a, wait, "search.select", uiCommandArgs{Path: "other.txt", Line: "1"})
+	search.queryText = "unsubmitted SHA-256 draft"
+	readRun(t, a, wait, "search.open", uiCommandArgs{})
+	if opened := a.current().current(); opened.sourceRev != tip || opened.currentPath != "other.txt" || string(opened.raw) != "new\n" {
+		t.Fatal("search opened another version", opened.sourceRev, opened.currentPath)
+	}
+	readRun(t, a, wait, "navigation.back", uiCommandArgs{})
+	if a.current().current() != search || search.queryText != "unsubmitted SHA-256 draft" {
+		t.Fatal("search draft did not survive return")
+	}
+	// Persist a real blame page, then re-read it in a fresh App. No user command
+	// is replayed and the 64-character source identity must survive serialization.
+	readRun(t, a, wait, "page.activate", uiCommandArgs{Page: blame.id})
+	a.captureSessions()
+	encoded, err := json.Marshal(a.prefs.OpenSessions)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var saved []savedSession
+	if err = json.Unmarshal(encoded, &saved); err != nil {
+		t.Fatal(err)
+	}
+	queue := make(chan func(), 100)
+	b := &App{prefs: defaults(), actions: operation.New(), restore: saved, uiPost: func(fn func()) { queue <- fn }}
+	s := &session{repo: history.repo, pages: workspacenav.Of(newPage(history.repo, "history", "history"))}
+	b.sessions = workspacenav.Of(s)
+	t.Cleanup(s.stop)
+	b.restoreSession(s)
+	p := s.current()
+	b.readRestoredPage(s, p)
+	deadline := time.After(10 * time.Second)
+	for p.historyJob.busy {
+		select {
+		case fn := <-queue:
+			fn()
+		case <-deadline:
+			t.Fatal("restore timed out")
+		}
+	}
+	if p.historyJob.err != "" || p.sourceRev != tip || len(p.blame) != 1 || p.blame[0].OID != tip || selectedBlameLine(p) != 1 || len(b.commands.order) != 0 {
+		t.Fatal("restore lost identity or replayed a command", p.historyJob.err, p.sourceRev, p.blame, len(b.commands.order))
+	}
+	if !reflect.DeepEqual(before, fingerprint()) {
+		t.Fatal("read chain changed repository files")
+	}
+}

@@ -1,0 +1,50 @@
+{
+  "fill": {
+    "solid": "srgb:0.15686,0.17255,0.20392,1.00000"
+  },
+  "groups": [
+    {
+      "name": "Branch",
+      "layers": [
+        {
+          "name": "Branch",
+          "image-name": "branch.svg",
+          "glass": false
+        }
+      ],
+      "lighting": "combined",
+      "shadow": {
+        "kind": "neutral",
+        "opacity": 0.12
+      },
+      "specular": false,
+      "translucency": {
+        "enabled": false,
+        "value": 0.1
+      }
+    },
+    {
+      "name": "Main",
+      "layers": [
+        {
+          "name": "Main",
+          "image-name": "main.svg",
+          "glass": false
+        }
+      ],
+      "lighting": "combined",
+      "shadow": {
+        "kind": "neutral",
+        "opacity": 0.12
+      },
+      "specular": false,
+      "translucency": {
+        "enabled": false,
+        "value": 0.1
+      }
+    }
+  ],
+  "supported-platforms": {
+    "squares": "shared"
+  }
+}

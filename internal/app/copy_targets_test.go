@@ -1,0 +1,234 @@
+package app
+
+import (
+	"path/filepath"
+	"reflect"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/egoist/mygo/ui"
+	"github.com/egoist/mygo/ui/editor"
+	"xggit/internal/gitread"
+)
+
+func TestCopyMetadataCommandsPreservePageAndRejectUnavailable(t *testing.T) {
+	a, p, tt := clipboardFixture(t)
+	s := a.current()
+	name := "src/中文 space.go"
+	p.fileMap[name] = gitread.File{Path: name, OldPath: "old name.go", Status: "R"}
+	p.children["src"] = []string{name}
+	s.refs = append(s.refs, gitread.Ref{Name: "refs/heads/feature/中文", Kind: "branch", OID: p.commit.OID})
+	before := capturePage(p)
+	for _, test := range []struct{ kind, target, want string }{
+		{"file-name", name, "中文 space.go"}, {"file-path", name, name}, {"file-old-path", name, "old name.go"},
+		{"file-absolute", name, filepath.Join(p.repo.Path, name)}, {"file-name", "src", "src"},
+		{"ref-name", "refs/heads/feature/中文", "feature/中文"}, {"ref-full", "refs/heads/feature/中文", "refs/heads/feature/中文"},
+		{"worktree-path", p.repo.Path, p.repo.Path},
+	} {
+		result := copyRun(t, a, uiCommandArgs{Kind: test.kind, Target: test.target, Revision: clipboardKey(test.want)})
+		fact := presentationFacts(result, "clipboard.written")[0].After
+		wantPath := ""
+		if strings.HasPrefix(test.kind, "file-") {
+			wantPath = test.target
+			if test.kind == "file-old-path" {
+				wantPath = test.want
+			}
+		}
+		if fact.Path != wantPath || fact.Revision != "" {
+			t.Fatal("copied target metadata refers to current file", test, fact)
+		}
+		if tt.Clipboard() != test.want {
+			t.Fatal(test, tt.Clipboard())
+		}
+	}
+	if !reflect.DeepEqual(before, capturePage(p)) {
+		t.Fatal("copy changed page, drafts, or reading")
+	}
+	for _, args := range []uiCommandArgs{{Kind: "file-path", Target: "missing"}, {Kind: "file-path", Target: name, Revision: "stale"}, {Kind: "ref-full", Target: "refs/heads/gone"}, {Kind: "hunk-header", Target: "gone"}} {
+		old := tt.Clipboard()
+		r := a.ExecuteUICommand(a.pageCommandRequest("clipboard.copy", string(commandArguments(args))))
+		if r.Status != "rejected" || tt.Clipboard() != old {
+			t.Fatal(args, r)
+		}
+	}
+	p.repo.Endpoint.Host = "example.invalid"
+	if _, err := a.copyMetadata(s, p, "file-absolute", name); err == nil {
+		t.Fatal("SSH path presented as local")
+	}
+	if _, err := a.copyMetadata(s, p, "file-path", name); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestCopyFileTreeMenusTargetRowAndKeepOriginalNavigation(t *testing.T) {
+	a, p, _ := clipboardFixture(t)
+	p.files = append(p.files, gitread.File{Path: "sub/other.go", Status: "A"})
+	p.buildTree()
+	p.openDirs.Add("sub")
+	tt := ui.NewTester(func(c *ui.Context) { a.bindDiagnosticServices(c); a.filesView(c, p) }, 650, 450)
+	before := capturePage(p)
+	if err := tt.RightClick("other.go"); err != nil {
+		t.Fatal(err, tt.Texts())
+	}
+	if !slices.Contains(tt.Menu(), "文件历史") || !slices.Contains(tt.Menu(), "复制文件名") {
+		t.Fatal(tt.Menu())
+	}
+	if err := tt.ChooseMenuItem("复制文件名"); err != nil {
+		t.Fatal(err)
+	}
+	if tt.Clipboard() != "other.go" || p.currentPath != before.CurrentPath || p.fileJob.busy {
+		t.Fatal("copy navigated", tt.Clipboard(), p.currentPath)
+	}
+	if err := tt.RightClick("sub"); err != nil {
+		t.Fatal(err)
+	}
+	if err := tt.ChooseMenuItem("复制仓库相对路径"); err != nil {
+		t.Fatal(err, tt.Menu())
+	}
+	if tt.Clipboard() != "sub" {
+		t.Fatal(tt.Clipboard())
+	}
+	if !reflect.DeepEqual(before.Inputs, capturePage(p).Inputs) {
+		t.Fatal("draft changed")
+	}
+}
+
+func TestCopyHunkCommandsSelectionAndExpansionBothLayouts(t *testing.T) {
+	for _, layout := range []editor.DiffLayout{editor.DiffSplit, editor.DiffUnified} {
+		t.Run(string(rune('0'+layout)), func(t *testing.T) {
+			a, p := dynamicFixture(t, layout)
+			tt := ui.NewTester(func(c *ui.Context) { a.bindDiagnosticServices(c); a.fileView(c, a.current(), p) }, 1100, 600)
+			values := a.copyHeaderValues(p)
+			var header, section copyValue
+			for _, v := range values {
+				if header.text == "" && v.kind == "hunk-header" {
+					header = v
+				}
+				if section.text == "" && v.kind == "hunk-section" {
+					section = v
+				}
+			}
+			if !strings.Contains(section.text, "first") {
+				t.Fatal(values)
+			}
+			if err := tt.RightClick(header.text); err != nil {
+				t.Fatal(err, tt.Texts())
+			}
+			if !slices.Contains(tt.Menu(), "Copy") || !slices.Contains(tt.Menu(), "Select All") {
+				t.Fatal("native edit items lost", tt.Menu())
+			}
+			if err := tt.ChooseMenuItem("复制函数上下文"); err != nil {
+				t.Fatal(err, tt.Menu())
+			}
+			if tt.Clipboard() != section.text {
+				t.Fatal(tt.Clipboard(), section)
+			}
+			if err := tt.Click(header.text); err != nil {
+				t.Fatal(err)
+			}
+			tt.Key(ui.Cmd, ui.KeyA)
+			tt.Key(ui.Cmd, ui.KeyC)
+			if tt.Clipboard() != header.text {
+				t.Fatal("selection copy", tt.Clipboard(), header.text)
+			}
+			if err := tt.Click("展开上方 20 行"); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := a.copyMetadata(a.current(), p, "hunk-header", header.target); err == nil {
+				t.Fatal("expanded stale header still valid")
+			}
+			if a.error != "" {
+				t.Fatal(a.error)
+			}
+		})
+	}
+}
+
+func TestCopyPathNativeSelectionPreservesMenusAndDocumentIdentity(t *testing.T) {
+	a, p, _ := clipboardFixture(t)
+	tt := ui.NewTester(func(c *ui.Context) { a.fileView(c, a.current(), p) }, 1000, 500)
+	if err := tt.Click(p.currentPath); err != nil {
+		t.Fatal(err, tt.Texts())
+	}
+	tt.Key(ui.Cmd, ui.KeyA)
+	tt.Key(ui.Cmd, ui.KeyC)
+	if tt.Clipboard() != p.currentPath {
+		t.Fatal(tt.Clipboard(), p.currentPath)
+	}
+	if err := tt.RightClick(p.currentPath); err != nil {
+		t.Fatal(err)
+	}
+	if err := tt.ChooseMenuItem("复制文件名"); err != nil {
+		t.Fatal(err, tt.Menu())
+	}
+	if tt.Clipboard() != filepath.Base(p.currentPath) {
+		t.Fatal(tt.Clipboard())
+	}
+	for _, target := range a.copyTargets(p) {
+		if target.Revision == "" {
+			t.Fatal("missing query key")
+		}
+	}
+}
+
+func TestCopyHunkTakesFocusFromDraftInput(t *testing.T) {
+	a, p := dynamicFixture(t, editor.DiffSplit)
+	draft := "unsubmitted draft"
+	tt := ui.NewTester(func(c *ui.Context) {
+		ui.Column(c).Fill().Children(func() {
+			ui.TextInput(c, &draft).Label("Draft")
+			a.bindDiagnosticServices(c)
+			a.fileView(c, a.current(), p)
+		})
+	}, 1100, 600)
+	if err := tt.Click("Draft"); err != nil {
+		t.Fatal(err)
+	}
+	var header string
+	for _, v := range a.copyHeaderValues(p) {
+		if v.kind == "hunk-header" {
+			header = v.text
+			break
+		}
+	}
+	if err := tt.Click(header); err != nil {
+		t.Fatal(err)
+	}
+	tt.Key(ui.Cmd, ui.KeyA)
+	tt.Key(ui.Cmd, ui.KeyC)
+	if tt.Clipboard() != header {
+		t.Fatal("previous input kept focus", tt.Clipboard(), header)
+	}
+	if draft != "unsubmitted draft" {
+		t.Fatal(draft)
+	}
+}
+
+func TestCopyTargetsDiscoveryDoesNotChangeUIModelToken(t *testing.T) {
+	a, p, _ := clipboardFixture(t)
+	short := a.observeUIState(false)
+	full := a.UIState()
+	again := a.observeUIState(false)
+	if short.Token != full.Token || full.Token != again.Token {
+		t.Fatal("copy discovery changed token", short.Token, full.Token, again.Token)
+	}
+	found := false
+	for _, repo := range full.Repositories {
+		for _, page := range repo.Pages {
+			if page.ID == p.id && len(page.CopyTargets) > 0 {
+				found = true
+			}
+		}
+	}
+	if !found {
+		t.Fatal("copy targets missing")
+	}
+	for _, repo := range short.Repositories {
+		for _, page := range repo.Pages {
+			if len(page.CopyTargets) != 0 {
+				t.Fatal("hot observation builds targets")
+			}
+		}
+	}
+}

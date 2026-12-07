@@ -1,0 +1,194 @@
+package app
+
+import (
+	"fmt"
+	"github.com/egoist/mygo/ui"
+	"reflect"
+	"strings"
+	"testing"
+	"xggit/internal/gitread"
+	"xggit/internal/workspacenav"
+)
+
+func TestIdentitySearchKeepsAppliedScopeAndUsesLiteralEmail(t *testing.T) {
+	s := navFixture().current()
+	p := s.current()
+	p.query = gitread.Query{Tips: []string{strings.Repeat("a", 40)}, Exact: []string{strings.Repeat("b", 40)}, Kind: "提交信息", Text: "old", Path: "src", Since: "2026-01-01", Filters: []gitread.HistoryFilter{{Path: "docs"}}, Regexp: true}
+	co := gitread.Commit{Author: "Same", Email: "a+b@example.test", Committer: "Builder", CommitterEmail: "build@example.test"}
+	q := prepareIdentitySearch(s, p, co, "作者", true)
+	if q == p || q.queryText != "<a+b@example.test>" || q.searchRegexp || q.queryPath != "src" || q.since != "2026-01-01" || !reflect.DeepEqual(q.query.Exact, p.query.Exact) || len(q.historyFilters) != 1 {
+		t.Fatal(q)
+	}
+	if p.queryText == q.queryText {
+		t.Fatal("new tab modified source")
+	}
+	q.query.Tips[0] = "changed"
+	if p.query.Tips[0] == "changed" {
+		t.Fatal("shared scope")
+	}
+	q = prepareIdentitySearch(s, p, co, "提交者", false)
+	if q != p || q.queryText != "<build@example.test>" || q.queryKind != "提交者" || !q.recordSearch {
+		t.Fatal(q)
+	}
+	if identityQuery("Same", "") != "Same" {
+		t.Fatal("missing email fallback")
+	}
+}
+
+func TestIdentityMenuIntentPublishesActualQueryAndKeepsSource(t *testing.T) {
+	for _, newTab := range []bool{false, true} {
+		a, p, wait := readingFixture(t)
+		s := a.current()
+		before := len(a.commands.order)
+		oldQuery := cloneUIQuery(p.query)
+		mode := "current"
+		if newTab {
+			mode = "new"
+		}
+		a.invokePageCommand("identity.search", "menu", s, p, uiCommandArgs{Kind: "author", Query: uiText(identityQuery(p.commit.Author, p.commit.Email)), Name: p.commit.Author, Mode: mode})
+		if len(a.commands.order) != before+1 {
+			t.Fatal("identity menu did not admit one formal intent")
+		}
+		r, _ := a.UICommandResult(a.commands.order[len(a.commands.order)-1])
+		r = wait(r)
+		target := s.current()
+		if r.Status != "completed" || r.CommandID != "identity.search" || target.query.Text != "<reading@example.test>" || len(target.commits) == 0 || len(r.Receipts) == 0 || !retainedCommandRecord(t, a, r.ActionID).AfterApplied {
+			t.Fatal("identity intent did not apply real query/body", r.Status, r.Error, target.query)
+		}
+		if newTab && (target == p || !reflect.DeepEqual(p.query, oldQuery)) || !newTab && target != p {
+			t.Fatalf("identity target/source changed: new=%v same=%v before=%#v after=%#v", newTab, target == p, oldQuery, p.query)
+		}
+	}
+}
+func TestSearchRecordsDeduplicateBoundAndKeepFavoritesAcrossReload(t *testing.T) {
+	t.Setenv("XGGIT_STATE_DIR", t.TempDir())
+	a := &App{prefs: defaults()}
+	r := &gitread.Repo{Path: "/repo", Common: "/repo/.git"}
+	first := searchRecord{Worktree: r.Path, Mode: "history", Query: gitread.Query{Text: "first", Kind: "作者", Tips: []string{"tip"}}}
+	a.rememberSearch(r, first)
+	id := a.prefs.Searches[r.Common][0].ID
+	a.changeSearchRecord(r, id, "star")
+	for i := 0; i < 35; i++ {
+		v := first
+		v.Query.Text = fmt.Sprint(i)
+		a.rememberSearch(r, v)
+	}
+	if len(a.prefs.Searches[r.Common]) != 31 {
+		t.Fatal("bound dropped favorite", len(a.prefs.Searches[r.Common]))
+	}
+	a.rememberSearch(r, first)
+	if len(a.prefs.Searches[r.Common]) != 31 || !a.prefs.Searches[r.Common][0].Starred || a.prefs.Searches[r.Common][0].ID != id {
+		t.Fatal("duplicate or lost star")
+	}
+	first.Query.Tips[0] = "changed"
+	if a.prefs.Searches[r.Common][0].Query.Tips[0] != "tip" {
+		t.Fatal("scope mutated")
+	}
+	loaded := &App{}
+	loaded.load()
+	if len(loaded.prefs.Searches[r.Common]) != 31 || !loaded.prefs.Searches[r.Common][0].Starred {
+		t.Fatal("reload lost searches")
+	}
+	loaded.changeSearchRecord(r, id, "delete")
+	if len(loaded.prefs.Searches[r.Common]) != 30 {
+		t.Fatal("delete")
+	}
+	other := &gitread.Repo{Path: "/other", Common: "/other/.git"}
+	a.rememberSearch(other, searchRecord{Worktree: "/other", Query: gitread.Query{Text: "other"}})
+	if len(a.prefs.Searches[r.Common]) != 31 || len(a.prefs.Searches[other.Common]) != 1 {
+		t.Fatal("repo isolation")
+	}
+}
+func TestRecordedSearchReplaysFrozenQueryAndVersion(t *testing.T) {
+	r := &gitread.Repo{Path: "/repo", Common: "/repo/.git"}
+	s := &session{repo: r}
+	if s.current() == nil {
+		s.pages = workspacenav.Of(newPage(s.repo, "history", "history"))
+	}
+	p := newPage(r, "", "revision")
+	p.query = gitread.Query{Tips: []string{"version"}, Exact: []string{"id"}, Text: "old", Kind: "作者", Regexp: true, Path: "src", Filters: []gitread.HistoryFilter{{Path: "docs", Since: "2026-01-01"}}}
+	v := makeSearchRecord(s, p, p.query, false)
+	q := prepareRecordedSearch(r, v)
+	if q.kind != "revision" || q.queryText != "old" || !q.searchRegexp || !reflect.DeepEqual(q.query.Filters, v.Query.Filters) || q.query.Tips[0] != "version" {
+		t.Fatal(q)
+	}
+	changed := v
+	changed.Query = cloneSearchQuery(v.Query)
+	changed.Query.Tips[0] = "different"
+	if searchRecordID(changed) == v.ID {
+		t.Fatal("scope omitted from ID")
+	}
+	p.sourceRev = "WORKTREE"
+	p.queryText = "code"
+	p.searchRegexp = true
+	v = makeSearchRecord(s, p, gitread.Query{}, true)
+	q = prepareRecordedSearch(r, v)
+	if q.kind != "search" || q.sourceRev != "WORKTREE" || q.queryText != "code" || !q.searchRegexp {
+		t.Fatal(q)
+	}
+}
+func TestSearchRecordPanelFitsAndSupportsFavoriteAndFilter(t *testing.T) {
+	t.Setenv("XGGIT_STATE_DIR", t.TempDir())
+	for _, locale := range []string{"zh-Hans", "en"} {
+		a := navFixture()
+		s := a.current()
+		p := s.current()
+		a.rememberSearch(p.repo, searchRecord{Mode: "history", Worktree: p.repo.Path, Scope: "main @ abcdef", Query: gitread.Query{Kind: "作者", Text: "Alice"}})
+		tt := ui.NewTester(func(c *ui.Context) { a.historyView(c, s, p) }, 360, 500)
+		tt.SetLocale(locale)
+		if err := tt.Click(localize(locale, "搜索记录与收藏")); err != nil {
+			t.Fatal(err)
+		}
+		if _, ok := tt.Find(localize(locale, "执行搜索：") + "Alice"); !ok {
+			t.Fatal("missing saved search")
+		}
+		if err := tt.Click(localize(locale, "收藏搜索")); err != nil {
+			t.Fatal(err)
+		}
+		if !a.prefs.Searches[recordKey(p.repo)][0].Starred {
+			t.Fatal("favorite not saved")
+		}
+		if err := tt.Click(localize(locale, "筛选搜索记录")); err != nil {
+			t.Fatal(err)
+		}
+		tt.Type("missing")
+		if _, ok := tt.Find(localize(locale, "没有搜索记录")); !ok {
+			t.Fatal("filter ignored")
+		}
+		if err := tt.Click(localize(locale, "清除搜索记录过滤")); err != nil {
+			t.Fatal(err)
+		}
+		if _, ok := tt.Find(localize(locale, "执行搜索：") + "Alice"); !ok {
+			t.Fatal("filter clear lost record")
+		}
+	}
+}
+
+func TestSearchToolbarAndGeneratedTitlesAcrossLocalesAndWidths(t *testing.T) {
+	for _, locale := range []string{"zh-Hans", "en"} {
+		for _, width := range []int{500, 760, 1100} {
+			a := navFixture()
+			a.prefs.Language = locale
+			s := a.current()
+			p := s.current()
+			p.query = gitread.Query{Kind: "作者", Text: "Alice"}
+			p.queryKind = "作者"
+			p.queryText = "Alice"
+			tt := ui.NewTester(func(c *ui.Context) { a.historyView(c, s, p) }, width, 500)
+			tt.SetLocale(locale)
+			for _, label := range []string{"历史搜索", "搜索记录与收藏", "结果操作"} {
+				b, ok := tt.Find(localize(locale, label))
+				if !ok || b.X < 0 || b.X+b.W > float32(width)+1 || b.W < 18 {
+					t.Fatal(locale, width, label, b)
+				}
+			}
+		}
+	}
+	a := &App{prefs: defaults()}
+	a.prefs.Language = "en"
+	for _, tc := range []struct{ kind, title, want string }{{"revision", "作者 · 中文姓名", "Author · 中文姓名"}, {"revision", "结果选集 · 2", "Result Selection · 2"}, {"artifact", "提交 Patch · abc", "Commit Patch · abc"}} {
+		if got := a.pageTitle(newPage(nil, tc.title, tc.kind)); got != tc.want {
+			t.Fatal(got, tc.want)
+		}
+	}
+}

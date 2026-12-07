@@ -1,0 +1,237 @@
+package commandaudit
+
+import (
+	"go/ast"
+	"slices"
+	"strings"
+)
+
+func pageRestoreSource(r *Report, rel string, file *ast.File) {
+	if !strings.HasPrefix(rel, "internal/app/") {
+		return
+	}
+	const owner = "internal/app/page_restore_read.go"
+	allowed := map[string][]string{
+		"maintainPageRestores":           {"internal/app/workspace_state.go:beginWorkspaceFrame"},
+		"readRestoredPage":               {"internal/app/workspace_commands.go:applyWorkspace", "internal/app/read_lifecycle.go:activateLifecyclePage", owner + ":maintainPageRestores"},
+		"restoreCommandPage":             {"internal/app/catalog_activation_commands.go:applyCatalogActivation", "internal/app/catalog_activation_commands.go:installCatalogActivation", "internal/app/catalog_reload_commands.go:beginCatalogReloadReading", "internal/app/undo_commands.go:applyUndoReplay", "internal/app/fixed_file_commands.go:beginCachedFixedFileRestore", "internal/app/navigation.go:applyVisit", "internal/app/app.go:switchWorktree", "internal/app/pages.go:refreshPage"},
+		"snapshotReadResources":          {"internal/app/external_observation.go:maintainExternalReads", "internal/app/external_observation.go:readExternalPage", "internal/app/directory_derived_read.go:maintainDirectoryReads", owner + ":readRestoredPage", owner + ":restoreCommandPage", "internal/app/repository_snapshot_read.go:readRepositorySnapshot"},
+		"beginPageRestore":               {owner + ":readRestoredPage", owner + ":restoreCommandPage"},
+		"pageRestoreReadCurrent":         {owner + ":publishSnapshotPageRead", owner + ":publishCommandPageRestore"},
+		"pageRestoreContextCurrent":      {owner + ":pageRestoreReadCurrent", owner + ":pageRestoreContinuationCurrent"},
+		"pageRestoreContinuationCurrent": {owner + ":continueRestoredPageRead", "internal/app/history_read_result.go:readRestoredHistory", "internal/app/detail_read_result.go:readRestoredDetail", "internal/app/filebody_result.go:readSnapshotFileBody", "internal/app/search_read_result.go:readRestoredSearch", "internal/app/tag_read_result.go:readRestoredTag"},
+		"pageRestoreResultMatches":       {owner + ":publishSnapshotPageRead", owner + ":publishCommandPageRestore"},
+		"discardPageRestoreRead":         {owner + ":publishSnapshotPageRead", owner + ":publishCommandPageRestore", owner + ":continueRestoredPageRead"},
+		"installRestoredPageRead":        {owner + ":publishSnapshotPageRead", owner + ":publishCommandPageRestore"},
+		"publishSnapshotPageRead":        {owner + ":beginPageRestore"},
+		"publishCommandPageRestore":      {owner + ":beginPageRestore"},
+		"continueRestoredPageRead":       {owner + ":beginPageRestore"},
+		"configuredExecutionForLocation": {"internal/app/collaboration_index.go:collaborationIndexKeyForProjection", "internal/app/collaboration_index.go:maintainCollaborationIndex", "internal/app/directory_derived_read.go:directoryConfiguration", owner + ":snapshotReadResources", "internal/app/navigation_menus.go:navigationMenuToken", "internal/app/sidebar_reference_read.go:sidebarReferenceKey", "internal/app/file_picker_host.go:filePickerExecutionKey"},
+		"newExecutionBinding":            {owner + ":snapshotReadResources", "internal/app/execution_binding.go:bindingForTask", "internal/app/sidebar_reference_read.go:maintainSidebarReferenceReads", "internal/app/cli_source.go:queryCLISource", "internal/app/cli_ui_show.go:prepareShowIntent", "internal/app/cli_composite.go:queryCLICompositeExcerpt"},
+	}
+	helperCalls := map[string][]string{
+		"configuredExecutionForLocation": {"a.catalogLookup", "a.catalog.store.Snapshot", "a.gitExecutor", "catalogSourceExecutor", "gitread.ParseLocation", "endpoint.ID"},
+		"newExecutionBinding":            {"gitread.NewBindingFactory", "a.bindingFactory.Bind", "a.bindingFactory.Transport"},
+		"snapshotReadResources":          {"a.catalogLookup", "a.configuredExecutionForLocation", "a.newExecutionBinding", "r.binding.Executor"},
+		"readRestoredPage":               {"a.beginPageRestore", "a.snapshotReadResources", "err.Error"},
+		"restoreCommandPage":             {"a.taskOwnerAllowed", "a.catalogLookup", "a.snapshotReadResources", "a.beginPageRestore", "resources.binding.Executor", "e.fail", "err.Error"},
+		"beginPageRestore":               {"cloneCatalogPageReading", "fmt.Errorf", "applyPageInputs", "a.historyOwnerGuard", "s.repo.Identity", "a.runTask", "historyread.Restore", "blameread.Tokens", "a.publishSnapshotPageRead", "a.publishCommandPageRestore", "a.continueRestoredPageRead"},
+		"pageRestoreReadCurrent":         {"a.pageRestoreContextCurrent"},
+		"pageRestoreContextCurrent":      {"plan.guard.matches", "a.liveOpenPageGuard"},
+		"pageRestoreContinuationCurrent": {"a.pageRestoreContextCurrent", "sameReadComparison"},
+		"pageRestoreResultMatches":       {"result.Repo.Identity"},
+		"discardPageRestoreRead":         {},
+		"installRestoredPageRead":        {"applyRestoredPageInputs", "installBlameData", "a.historyOwnerGuard"},
+		"publishSnapshotPageRead":        {"a.pageRestoreReadCurrent", "discardPageRestoreRead", "pageRestoreResultMatches", "a.installRestoredPageRead", "hasHistory", "a.reconcileNavigationPage"},
+		"publishCommandPageRestore":      {"a.pageRestoreReadCurrent", "discardPageRestoreRead", "pageRestoreResultMatches", "plan.execution.fail", "a.lifecycleValue", "a.typedTaskGuard", "len", "plan.task.kernel.commit", "a.installRestoredPageRead", "a.uiStateToken", "e.fail", "err.Error"},
+		"continueRestoredPageRead":       {"a.pageRestoreContinuationCurrent", "discardPageRestoreRead", "a.prepareArtifactName", "a.readSnapshotFileBody", "func() {\n\tplan.installedRepo = nil\n}", "a.readRestoredHistory", "a.readRestoredTag", "a.loadArtifact", "restoreCodeSearch", "p.matchSelected.Clear", "a.readRestoredSearch", "p.buildTree", "a.loadFile", "a.readRestoredDetail"},
+	}
+	aliases := map[string]bool{}
+	selectorNames := map[*ast.Ident]bool{}
+	ast.Inspect(file, func(n ast.Node) bool {
+		if selector, ok := n.(*ast.SelectorExpr); ok {
+			selectorNames[selector.Sel] = true
+		}
+		return true
+	})
+	for _, imp := range file.Imports {
+		if literal(imp.Path) == "xggit/internal/historyread" {
+			alias := "historyread"
+			if imp.Name != nil {
+				alias = imp.Name.Name
+			}
+			aliases[alias] = true
+		}
+	}
+	for _, decl := range file.Decls {
+		fn, _ := decl.(*ast.FuncDecl)
+		key := rel + ":"
+		if fn != nil {
+			key += fn.Name.Name
+		}
+		calls := map[ast.Expr]*ast.CallExpr{}
+		ast.Inspect(decl, func(n ast.Node) bool {
+			if c, ok := n.(*ast.CallExpr); ok {
+				calls[c.Fun] = c
+			}
+			return true
+		})
+		ast.Inspect(decl, func(n ast.Node) bool {
+			switch v := n.(type) {
+			case *ast.SelectorExpr:
+				if x, ok := v.X.(*ast.Ident); ok && aliases[x.Name] && v.Sel.Name == "Restore" {
+					if key != owner+":beginPageRestore" || calls[v] == nil {
+						r.Violations = append(r.Violations, "page restore reader escapes owned worker: "+key)
+					}
+				}
+				if owners, protected := allowed[v.Sel.Name]; protected {
+					if !slices.Contains(owners, key) || calls[v] == nil {
+						r.Violations = append(r.Violations, "page restore capability escapes concrete owner: "+key+":"+v.Sel.Name)
+					}
+				}
+			case *ast.Ident:
+				if selectorNames[v] {
+					return true
+				}
+				if v.Name == "pageRestoreRead" && rel != owner && key != "internal/app/history_read_result.go:readRestoredHistory" && key != "internal/app/detail_read_result.go:readRestoredDetail" && key != "internal/app/filebody_result.go:readSnapshotFileBody" && key != "internal/app/search_read_result.go:readRestoredSearch" && key != "internal/app/tag_read_result.go:readRestoredTag" {
+					r.Violations = append(r.Violations, "page restore runtime leaks through projection or alias: "+key)
+				}
+				if owners, protected := allowed[v.Name]; protected {
+					if fn != nil && fn.Name == v {
+						return true
+					}
+					if !slices.Contains(owners, key) || calls[v] == nil {
+						r.Violations = append(r.Violations, "page restore capability captured through alias: "+key+":"+v.Name)
+					}
+				}
+			}
+			return true
+		})
+		if fn == nil {
+			continue
+		}
+		if rel == owner {
+			body := nodePublicationText(fn.Body)
+			required := map[string][]string{
+				"pageRestoreReadCurrent":         {"a.pageRestoreContextCurrent(plan)", "plan.page.restoreIdentity == plan.snapshot"},
+				"pageRestoreContextCurrent":      {"plan.resources.binding == nil", "plan.generation == 0", "a.closing", "p.historyJob.seq == plan.generation", "plan.guard.matches(a.liveOpenPageGuard(plan.owner, p))", "a.commands.active == plan.execution", "a.commands.activeTask == plan.task", "a.taskBinding == plan.resources.binding"},
+				"pageRestoreContinuationCurrent": {"!a.pageRestoreContextCurrent(plan)", "plan.installedRepo == nil", "p.restoreIdentity == nil", "sameReadComparison(p.repo, plan.installedRepo, saved.Comparison, saved.Scope)", "p.kind == saved.Kind", "p.comparison == saved.Comparison", "p.currentPath == saved.CurrentPath", "p.sourceRev == saved.SourceRev", "p.mode == saved.Mode", "p.side == saved.Side", "p.scope == saved.Scope", "p.artifactKind == saved.ArtifactKind"},
+				"continueRestoredPageRead":       {"!a.pageRestoreContinuationCurrent(plan)", "plan.installedRepo = nil"},
+			}
+			for _, guard := range required[fn.Name.Name] {
+				if !strings.Contains(body, guard) {
+					r.Violations = append(r.Violations, "page restore concrete continuation guard missing: "+key+":"+guard)
+				}
+			}
+		}
+		if helpers, protected := helperCalls[fn.Name.Name]; protected {
+			appAliases := map[string]bool{"a": true}
+			for changed := true; changed; {
+				changed = false
+				ast.Inspect(fn.Body, func(n ast.Node) bool {
+					if spec, ok := n.(*ast.ValueSpec); ok {
+						for i, value := range spec.Values {
+							if i < len(spec.Names) && pageRestoreAppAlias(value, appAliases) && !appAliases[spec.Names[i].Name] {
+								appAliases[spec.Names[i].Name], changed = true, true
+							}
+						}
+					}
+					if loop, ok := n.(*ast.RangeStmt); ok && pageRestoreAppAlias(loop.X, appAliases) {
+						for _, value := range []ast.Expr{loop.Key, loop.Value} {
+							if id, ok := value.(*ast.Ident); ok && !appAliases[id.Name] {
+								appAliases[id.Name], changed = true, true
+							}
+						}
+					}
+					if assign, ok := n.(*ast.AssignStmt); ok {
+						for i, rhs := range assign.Rhs {
+							if i < len(assign.Lhs) && pageRestoreAppAlias(rhs, appAliases) {
+								if id, ok := assign.Lhs[i].(*ast.Ident); ok && !appAliases[id.Name] {
+									appAliases[id.Name], changed = true, true
+								}
+							}
+						}
+					}
+					return true
+				})
+			}
+			ast.Inspect(fn.Body, func(n ast.Node) bool {
+				if increment, ok := n.(*ast.IncDecStmt); ok && pageRestoreAppAlias(increment.X, appAliases) {
+					r.Violations = append(r.Violations, "page restore writes App state through increment alias: "+key)
+				}
+				if call, ok := n.(*ast.CallExpr); ok {
+					if !slices.Contains(helpers, nodePublicationText(call.Fun)) {
+						r.Violations = append(r.Violations, "page restore calls unbounded authority helper: "+key+":"+nodePublicationText(call.Fun))
+					}
+				}
+				if assign, ok := n.(*ast.AssignStmt); ok {
+					for _, lhs := range assign.Lhs {
+						if _, local := lhs.(*ast.Ident); local && nodePublicationText(lhs) != "a" {
+							continue
+						}
+						if !pageRestoreAppAlias(lhs, appAliases) {
+							continue
+						}
+						name := nodePublicationText(lhs)
+						allowedWrite := fn.Name.Name == "newExecutionBinding" && slices.Contains([]string{"a.bindingFactory", "a.sshTransport"}, name) || slices.Contains([]string{"readRestoredPage", "restoreCommandPage"}, fn.Name.Name) && name == "a.error"
+						if !allowedWrite {
+							r.Violations = append(r.Violations, "page restore writes App state through direct or shared alias: "+key)
+						}
+					}
+				}
+				return true
+			})
+		}
+		if _, protected := allowed[fn.Name.Name]; protected {
+			expected := owner
+			if slices.Contains([]string{"configuredExecutionForLocation", "newExecutionBinding"}, fn.Name.Name) {
+				expected = "internal/app/execution_binding.go"
+			}
+			if rel != expected {
+				r.Violations = append(r.Violations, "page restore authority declared outside owner: "+key)
+			}
+		}
+		if slices.Contains([]string{"snapshotReadResources", "readRestoredPage", "restoreCommandPage", "beginPageRestore", "configuredExecutionForLocation", "newExecutionBinding"}, fn.Name.Name) {
+			ast.Inspect(fn, func(n ast.Node) bool {
+				if id, ok := n.(*ast.Ident); ok && slices.Contains([]string{"active", "activeTask", "taskExecutor", "taskBinding", "taskSourceID"}, id.Name) {
+					r.Violations = append(r.Violations, "page restore preparation borrows ambient execution: "+key)
+				}
+				return true
+			})
+		}
+		if slices.Contains([]string{"publishSnapshotPageRead", "publishCommandPageRestore", "installRestoredPageRead"}, fn.Name.Name) {
+			if fn.Type.Params == nil || len(fn.Type.Params.List) != 3 || nodePublicationText(fn.Type.Params.List[0].Type) != "*pageRestoreRead" || nodePublicationText(fn.Type.Params.List[1].Type) != "historyread.RestoreResult" || nodePublicationText(fn.Type.Params.List[2].Type) != "[][]editor.Token" {
+				r.Violations = append(r.Violations, "page restore publication loses concrete payload: "+key)
+			}
+		}
+		if fn.Name.Name == "publishSnapshotPageRead" || fn.Name.Name == "publishCommandPageRestore" {
+			condition := "plan == nil || plan.execution != nil || plan.task != nil || !a.pageRestoreReadCurrent(plan)"
+			if fn.Name.Name == "publishCommandPageRestore" {
+				condition = "plan == nil || plan.execution == nil || plan.task == nil || !a.pageRestoreReadCurrent(plan)"
+			}
+			if fn.Body == nil || len(fn.Body.List) < 2 {
+				r.Violations = append(r.Violations, "page restore publication lacks origin admission: "+key)
+				continue
+			}
+			check, ok := fn.Body.List[0].(*ast.IfStmt)
+			payload, ok2 := fn.Body.List[1].(*ast.IfStmt)
+			if !ok || nodePublicationText(check.Cond) != condition || !ok2 || nodePublicationText(payload.Cond) != "!pageRestoreResultMatches(plan, result)" {
+				r.Violations = append(r.Violations, "page restore publication lacks origin or payload admission: "+key)
+			}
+		}
+	}
+}
+
+func pageRestoreAppAlias(expr ast.Expr, aliases map[string]bool) bool {
+	found := false
+	ast.Inspect(expr, func(n ast.Node) bool {
+		if _, ok := n.(*ast.CallExpr); ok {
+			return false // admitted helpers return their concrete detached values
+		}
+		if id, ok := n.(*ast.Ident); ok && aliases[id.Name] {
+			found = true
+		}
+		return true
+	})
+	return found
+}

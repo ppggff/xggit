@@ -1,0 +1,36 @@
+package app
+
+import (
+	"encoding/json"
+	"fmt"
+)
+
+// A recorded command is inspected as a form, never executed or reconstructed
+// from display text. Resolution freezes its exact retained argument values.
+func (a *App) recordedCommandForm(operationID string) (string, []commandFormField, error) {
+	r, ok := a.retainedOperation(operationID)
+	if !ok || r.Command == nil {
+		return "", nil, fmt.Errorf("操作记录或原命令已不再保留")
+	}
+	d, ok := a.formDefinition(r.Command.ID)
+	if !ok {
+		return "", nil, fmt.Errorf("原命令定义已不可用")
+	}
+	var values map[string]json.RawMessage
+	if err := json.Unmarshal(r.Command.Arguments, &values); err != nil {
+		return "", nil, fmt.Errorf("原命令参数不可读：%w", err)
+	}
+	fields := []commandFormField{}
+	for _, parameter := range d.Parameters {
+		if raw, ok := values[parameter.Name]; ok {
+			value := string(raw)
+			if parameter.Type == "string" {
+				if err := json.Unmarshal(raw, &value); err != nil {
+					return "", nil, fmt.Errorf("原命令字段 %s 不是字符串", parameter.Name)
+				}
+			}
+			fields = append(fields, commandFormField{Name: parameter.Name, Value: value})
+		}
+	}
+	return d.ID, fields, nil
+}

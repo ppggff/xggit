@@ -1,0 +1,331 @@
+package app
+
+import (
+	"context"
+	"encoding/json"
+	"os"
+	"path/filepath"
+	"reflect"
+	"testing"
+
+	"github.com/egoist/mygo/ui"
+
+	"xggit/internal/workspacenav"
+)
+
+func typedTagFixture(t *testing.T, a *App, kind string) (string, string) {
+	t.Helper()
+	name, target := "typed-"+kind, "HEAD"
+	switch kind {
+	case "blob", "raw-blob":
+		target = "HEAD:README.md"
+	case "tree", "raw-tree":
+		target = "HEAD^{tree}"
+	case "nested":
+		recentTagGit(t, a, "tag", "-a", "typed-inner", "-m", "Inner", target)
+		target = "refs/tags/typed-inner"
+	}
+	if kind == "raw-blob" || kind == "raw-tree" || kind == "raw-commit" {
+		oid := recentTagGit(t, a, "rev-parse", target)
+		return oid, oid
+	}
+	if kind == "lightweight" {
+		recentTagGit(t, a, "tag", name, target)
+	} else {
+		recentTagGit(t, a, "tag", "-a", name, "-m", "Typed annotation "+kind, target)
+	}
+	s := a.current()
+	refs, err := s.repo.Refs(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.refs = refs
+	return "refs/tags/" + name, recentTagGit(t, a, "rev-parse", "refs/tags/"+name)
+}
+
+func TestTagCancelButtonUsesTargetedCommandWithoutCancelingOtherReads(t *testing.T) {
+	a, origin, _ := readingFixture(t)
+	name, _ := typedTagFixture(t, a, "annotated")
+	q := fileSelectionQueue(a)
+	r := a.ExecuteUICommand(a.pageCommandRequest("tag.open", string(commandArguments(uiCommandArgs{Target: name}))))
+	s, p := a.current(), a.current().current()
+	otherCanceled := false
+	s.recentJob = job{busy: true, cancel: func() { otherCanceled = true }}
+	clickShellProgressCancel(t, a, "history")
+	last, _ := a.UICommandResult(a.commands.order[len(a.commands.order)-1])
+	if last.CommandID != "task.cancel" || last.Status != "completed" || !s.recentJob.busy || otherCanceled || p.historyJob.busy || p.tag != nil {
+		t.Fatal("cancel bypassed command or stopped unrelated read", last)
+	}
+	fileSelectionApply(t, q)
+	done, _ := a.UICommandResult(r.RequestID)
+	if done.Status != "canceled" || len(done.Receipts) != 1 || tagUIState(p).RequestID != "" {
+		t.Fatal(done)
+	}
+	s.recentJob.stop()
+	s.pages.SelectAt(0)
+	before := a.UIState().Token
+	bad := a.ExecuteUICommand(a.pageCommandRequest("page.cancel", `{"target":"tag"}`))
+	if bad.Status != "rejected" || a.UIState().Token != before || s.current() != origin {
+		t.Fatal("wrong target cancel mutated state", bad)
+	}
+}
+
+func TestTagTypedObjectsFixedBindingAndDetachedFacts(t *testing.T) {
+	for _, format := range []string{"sha1", "sha256"} {
+		for _, kind := range []string{"annotated", "lightweight", "blob", "tree", "nested", "raw-blob", "raw-tree", "raw-commit"} {
+			t.Run(format+"/"+kind, func(t *testing.T) {
+				a, origin, _ := readingFixture(t, format)
+				name, object := typedTagFixture(t, a, kind)
+				before := viewerFingerprint(t, origin.repo.Path)
+				q := fileSelectionQueue(a)
+				r := a.ExecuteUICommand(a.pageCommandRequest("tag.open", string(commandArguments(uiCommandArgs{Target: name, Revision: object, Page: origin.id}))))
+				s, p := a.current(), a.current().current()
+				if r.Status != "accepted" || r.Target.Revision != object || r.Target.DestinationPageID != p.id || len(r.Receipts) != 1 || r.Receipts[0].Effects[0].Kind != "tag.page.created" || p.tag != nil || p.kind != "tag" {
+					t.Fatal(r)
+				}
+				v := tagUIState(p)
+				if v.Loaded || v.Object != nil || v.RequestID != r.RequestID || v.Revision != object {
+					t.Fatal(v)
+				}
+				binding := *r.Tasks[0].Binding
+				a.prefs.GitExecutable = "/missing/git-after-tag-admission"
+				for i := range s.refs {
+					if s.refs[i].Name == name {
+						s.refs[i].ObjectOID = origin.repo.EmptyTree
+					}
+				}
+				fileSelectionApply(t, q)
+				done, _ := a.UICommandResult(r.RequestID)
+				if done.Status != "completed" || p.tag == nil || p.tag.OID != object || len(done.Receipts) != 2 || *done.Tasks[0].Binding != binding {
+					t.Fatal(done)
+				}
+				fact := done.Receipts[1].Effects[0]
+				if fact.Kind != "tag.loaded" || fact.Before.Owner.PageID != p.id || fact.After.Owner.PageID != p.id || fact.Before.Object != nil || fact.After.Object.OID != object || fact.After.Object.Target != p.tag.Target {
+					t.Fatal(fact)
+				}
+				if v := tagUIState(p); !v.Loaded || v.RequestID != "" || v.Object.TargetType != p.tag.TargetType {
+					t.Fatal(v)
+				}
+				done.Receipts[1].Effects[0].After.Object.OID = "external mutation"
+				actual, _ := a.UICommandResult(r.RequestID)
+				if actual.Receipts[1].Effects[0].After.Object.OID != object || p.tag.OID != object {
+					t.Fatal("object result aliases kernel/model")
+				}
+				if a.commands.executions[r.RequestID].tag.destination != nil || a.commands.executions[r.RequestID].tag.owner != nil {
+					t.Fatal("terminal tag retained live owner/page")
+				}
+				if !reflect.DeepEqual(before, viewerFingerprint(t, origin.repo.Path)) {
+					t.Fatal("tag read changed repository")
+				}
+			})
+		}
+	}
+}
+
+func TestTagCancellationInvalidationAndIndependentOrigin(t *testing.T) {
+	for _, mode := range []string{"cancel", "page-closed", "repo-closed", "name", "object", "worktree", "epoch", "failure", "origin-closed", "foreground-switch", "background"} {
+		t.Run(mode, func(t *testing.T) {
+			a, origin, _ := readingFixture(t)
+			name, object := typedTagFixture(t, a, "annotated")
+			oldCode, oldPath := origin.body, origin.currentPath
+			q := fileSelectionQueue(a)
+			if mode == "failure" {
+				if err := os.Remove(filepath.Join(origin.repo.Common, "objects", object[:2], object[2:])); err != nil {
+					t.Fatal(err)
+				}
+			}
+			s := a.current()
+			if mode == "background" {
+				other := newPage(origin.repo, "foreground", "history")
+				a.sessions.Append(&session{repo: origin.repo, pages: workspacenav.Of(other)})
+				a.sessions.SelectAt(1)
+			}
+			r := a.ExecuteUICommand(a.pageCommandRequest("tag.open", string(commandArguments(uiCommandArgs{Target: name, Repository: s.repo.Identity(), Page: origin.id}))))
+			p := s.pages.At(s.pages.Len() - 1)
+			if r.Status != "accepted" {
+				t.Fatal(r)
+			}
+			switch mode {
+			case "cancel":
+				a.ExecuteUICommand(a.pageCommandRequest("page.cancel", `{}`))
+			case "page-closed":
+				s.pages = workspacenav.Restore(s.pages.Snapshot()[:1], 0)
+				s.pages.SelectAt(0)
+			case "repo-closed":
+				a.sessions = workspacenav.Tabs[*session]{}
+			case "name":
+				p.queryText = "other name"
+			case "object":
+				p.sourceRev = p.repo.EmptyTree
+			case "worktree":
+				next := *s.repo
+				next.Path += "-other-worktree"
+				s.repo = &next
+			case "epoch":
+				s.commandEpoch++
+			case "origin-closed":
+				s.pages = workspacenav.Restore(s.pages.Snapshot()[1:], 0)
+				s.pages.SelectAt(0)
+			case "foreground-switch":
+				s.pages.SelectAt(0)
+			}
+			fileSelectionApply(t, q)
+			done, _ := a.UICommandResult(r.RequestID)
+			want := "canceled"
+			if mode == "failure" {
+				want = "failed"
+			}
+			if mode == "origin-closed" || mode == "foreground-switch" || mode == "background" || mode == "worktree" {
+				want = "completed"
+			}
+			if done.Status != want || origin.body != oldCode || origin.currentPath != oldPath || len(done.Receipts) != map[bool]int{true: 2, false: 1}[want == "completed" || want == "failed"] {
+				t.Fatal("tag outcome/receipt/origin", done)
+			}
+			if want == "failed" && (len(presentationFacts(done, "page.body.failed")) != 1 || len(presentationFacts(done, "tag.loaded")) != 0) {
+				t.Fatal("missing actual Tag failure fact")
+			}
+			if want != "completed" && (p.tag != nil || tagUIState(p).RequestID != "") {
+				t.Fatal("stale tag published or remained pending")
+			}
+			if mode == "foreground-switch" && s.current() != origin {
+				t.Fatal("completion stole foreground")
+			}
+			if mode == "background" && (a.sessions.Index() != 1 || s.current() != origin) {
+				t.Fatal("background owner stole active page/repo")
+			}
+		})
+	}
+}
+
+func TestTagSidebarPaletteAndMenuUseOneTypedExecution(t *testing.T) {
+	a, origin, _ := readingFixture(t)
+	ensureUndoStorage(t, a)
+	name, object := typedTagFixture(t, a, "blob")
+	s := a.current()
+	s.current().collapsed["TAGS"] = false
+	rows, _ := a.sidebarRowsSnapshot(s)
+	key := ""
+	for _, row := range rows {
+		if row.Kind == "tag" && row.Target == name {
+			key = sidebarRowKey(row)
+		}
+	}
+	if key == "" {
+		t.Fatal("tag row absent")
+	}
+	q := fileSelectionQueue(a)
+	s.current().sidebarRows = a.sideRows(s)
+	s.current().sideCursor = sidebarCursorIndex(s.current().sidebarRows, s.current().sideCursorKey)
+	count := len(a.commands.order)
+	r := a.invokeCommand("sidebar.navigate", "shortcut", uiCommandArgs{Page: origin.id, Direction: "activate", Target: key})
+	if r.Status != "accepted" || r.CommandID != "sidebar.navigate" || origin.sideCursorKey != key || len(a.commands.order) != count+1 || len(r.Receipts[0].Effects) != 2 {
+		t.Fatal("sidebar nested/bypassed tag command", r)
+	}
+	p := s.current()
+	fileSelectionApply(t, q)
+	done, _ := a.UICommandResult(r.RequestID)
+	if done.Status != "completed" || p.tag.OID != object || done.Receipts[1].Effects[0].Kind != "tag.loaded" {
+		t.Fatal(done)
+	}
+	if origin.sideCursor < 0 || sidebarRowKey(origin.sidebarRows[origin.sideCursor]) != key {
+		t.Fatal("stable and numeric sidebar cursors diverged")
+	}
+	if p.sideCursorKey != "" {
+		t.Fatal("new tag page inherited source sidebar cursor")
+	}
+	a.invokeCommand("page.activate", "test", uiCommandArgs{Page: origin.id})
+	want := sidebarRowKey(s.current().sidebarRows[max(0, s.current().sideCursor-1)])
+	moved := a.invokeCommand("sidebar.navigate", "shortcut", uiCommandArgs{Page: origin.id, Direction: "previous"})
+	if moved.Status != "completed" || s.current().sideCursorKey != want {
+		t.Fatal("keyboard moved from old cursor", moved)
+	}
+	// Canonical palette parameters reproduce the same frozen object, with no
+	// private candidate, new page, read or implicit failed-read retry.
+	v := navCandidate{Kind: "tag", Target: name, Owner: s, Common: s.repo.Identity(), Worktree: s.repo.Path, Title: "blob"}
+	id, args := navigatorCommand(v)
+	if id != "tag.open" || args.Revision != object {
+		t.Fatal(id, args)
+	}
+	a.executeNavigator(v)
+	latest, _ := a.UICommandResult(a.commands.order[len(a.commands.order)-1])
+	if latest.CommandID != "tag.open" || latest.Status != "completed" || len(latest.Tasks) != 0 || s.current() != p || s.pages.Len() != 2 {
+		t.Fatal(latest)
+	}
+	tt := ui.NewTester(func(c *ui.Context) {
+		frame := referenceMenuFixture(a, s, sideRow{Kind: "tag", Target: name, Label: name})
+		ui.MenuButton(c.Key(frame.plan.token), "tag ref", func(m *ui.Menu) { renderNavigationMenuFixture(a, m, frame) })
+	}, 400, 300)
+	if err := tt.Click("tag ref"); err != nil {
+		t.Fatal(err)
+	}
+	if err := tt.ChooseMenuItem("查看标签详情"); err != nil {
+		t.Fatal(err)
+	}
+	latest, _ = a.UICommandResult(a.commands.order[len(a.commands.order)-1])
+	if latest.CommandID != "tag.open" || len(latest.Receipts) != 1 || latest.Receipts[0].Effects[0].After.Object.OID != object {
+		t.Fatal(latest)
+	}
+	state := a.UIState()
+	token := state.Token
+	state.Repositories[0].Pages[1].Tag.Object.OID = "external mutation"
+	if a.UIState().Token != token || p.tag.OID != object || a.UIState().Repositories[0].Pages[1].Tag.Object.OID != object {
+		t.Fatal("tag state impure or aliased")
+	}
+	_ = origin
+}
+
+func TestTagPendingAndLoadedRestoreFrozenObjectWithoutReplay(t *testing.T) {
+	for _, pending := range []bool{true, false} {
+		t.Run(map[bool]string{true: "pending", false: "loaded"}[pending], func(t *testing.T) {
+			a, _, _ := readingFixture(t)
+			name, object := typedTagFixture(t, a, "annotated")
+			q := fileSelectionQueue(a)
+			r := a.ExecuteUICommand(a.pageCommandRequest("tag.open", string(commandArguments(uiCommandArgs{Target: name}))))
+			p := a.current().current()
+			if !pending {
+				fileSelectionApply(t, q)
+			}
+			saved := capturePage(p)
+			data, _ := json.Marshal(saved)
+			var decoded savedPage
+			if err := json.Unmarshal(data, &decoded); err != nil {
+				t.Fatal(err)
+			}
+			if decoded.SourceRev != object || decoded.SearchText != name {
+				t.Fatal("lost frozen object")
+			}
+			openTestPanel(t, a, "commands.open", uiCommandArgs{Target: "tag.open"})
+			a.commands.panel.values["target"], a.commands.panel.values["revision"] = "draft tag", "unsubmitted object"
+			panel := a.snapshotCommandPanel()
+			recentTagGit(t, a, "tag", "-f", "-a", "typed-annotated", "-m", "Moved", "HEAD^")
+			b := &App{prefs: defaults()}
+			b.prefs.NavigatorRecent = append([]navVisit(nil), a.prefs.NavigatorRecent...)
+			mru, _ := json.Marshal(b.prefs.NavigatorRecent)
+			dest := newPage(p.repo, "restored", "tag")
+			owner := &session{repo: p.repo, pages: workspacenav.Of(dest)}
+			b.sessions = workspacenav.Of(owner)
+			queue := fileSelectionQueue(b)
+			b.restoreCommandPanel(panel)
+			dest.restore = &decoded
+			b.readRestoredPage(owner, dest)
+			for dest.historyJob.busy || dest.detailJob.busy || dest.fileJob.busy {
+				fileSelectionApply(t, queue)
+			}
+			after, _ := json.Marshal(b.prefs.NavigatorRecent)
+			if dest.tag == nil || dest.tag.OID != object || dest.tag.Message != "Typed annotation annotated\n" || len(b.commands.executions) != 0 || !reflect.DeepEqual(mru, after) || b.commands.panel.values["revision"] != "unsubmitted object" || tagUIState(dest).RequestID != "" {
+				t.Fatal("restore followed moved ref/replayed/lost draft", dest.tag)
+			}
+			if pending {
+				fileSelectionApply(t, q)
+				done, _ := a.UICommandResult(r.RequestID)
+				if done.Status != "completed" {
+					t.Fatal(done)
+				}
+			}
+			owner.stop()
+			if b.bindingFactory != nil {
+				b.bindingFactory.Close()
+			}
+		})
+	}
+}

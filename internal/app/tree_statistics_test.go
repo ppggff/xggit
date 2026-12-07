@@ -1,0 +1,71 @@
+package app
+
+import (
+	"context"
+	"github.com/egoist/mygo/ui"
+	"testing"
+	"xggit/internal/detailread"
+	"xggit/internal/filetreeview"
+	"xggit/internal/gitread"
+)
+
+func TestTreeStatisticsLoadThroughCommandAndDoNotChangeSourceIdentity(t *testing.T) {
+	a, p, wait := readingFixture(t)
+	before := p.comparison
+	result := wait(a.ExecuteUICommand(a.pageCommandRequest("detail.mode", `{"mode":"tree"}`)))
+	if result.Status != "completed" {
+		t.Fatal(result)
+	}
+	var model filetreeview.Snapshot
+	tt := ui.NewTester(func(c *ui.Context) { model, _ = a.projectFileTreeRows(c, p) }, 500, 300)
+	node, ok := model.Node("README.md")
+	if !ok || !node.Stats.Known || node.Stats.Added != 3 || node.Stats.Deleted != 1 || node.Status != "M" {
+		t.Fatal("missing actual Git comparison statistics", node)
+	}
+	if p.fileMap["README.md"].Status != "" || p.fileMap["README.md"].OldPath != "" {
+		t.Fatal("presentation changed tree source identity")
+	}
+	plan, err := a.prepareDetailRead(p, nil)
+	if err != nil || plan.treeRequest.CachedChanges == nil {
+		t.Fatal("immutable comparison stats not reused", err)
+	}
+	// Even an otherwise matching directory cache cannot leak another comparison.
+	p.comparison.Old = p.comparison.New
+	tt.Frame()
+	node, _ = model.Node("README.md")
+	if node.Stats.Known || node.Status != "" {
+		t.Fatal("stale comparison statistics", node)
+	}
+	plan, err = a.prepareDetailRead(p, nil)
+	if err != nil || plan.treeRequest.CachedChanges != nil {
+		t.Fatal("different comparison reused statistics", err)
+	}
+	p.comparison = before
+}
+
+func TestTreeStatisticsFailureDoesNotBlockSourceBrowsing(t *testing.T) {
+	_, p, _ := readingFixture(t)
+	bad := gitread.Comparison{Old: "missing-parent", New: p.comparison.New}
+	result, err := detailread.Tree(context.Background(), p.repo, detailread.TreeRequest{Revision: p.comparison.New, Comparison: &bad})
+	if err != nil || len(result.Dirs[""]) == 0 || result.StatisticsError == "" || result.Changes != nil {
+		t.Fatal("statistics failure hid tree or fabricated data", result, err)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	if _, err := detailread.Tree(ctx, p.repo, detailread.TreeRequest{Revision: p.comparison.New, Comparison: &bad}); err == nil {
+		t.Fatal("cancel ignored")
+	}
+}
+
+func TestTreeStatisticsOnlyFileHistory(t *testing.T) {
+	a, p, wait := readingFixture(t)
+	p.kind, p.onlyFile, p.queryPath = "file", true, "README.md"
+	result := wait(a.ExecuteUICommand(a.pageCommandRequest("detail.mode", `{"mode":"tree"}`)))
+	if result.Status != "completed" || len(p.files) != 1 {
+		t.Fatal("only-file tree changed scope", result, len(p.files))
+	}
+	file := p.files[0]
+	if file.Stats == nil || file.Stats.Added != 3 || file.Stats.Deleted != 1 || file.OldPath != "" || file.Status != "" {
+		t.Fatal("only-file statistics/identity", file)
+	}
+}

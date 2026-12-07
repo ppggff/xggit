@@ -1,0 +1,194 @@
+package app
+
+import (
+	"encoding/json"
+	"reflect"
+	"strconv"
+	"testing"
+
+	"github.com/egoist/mygo/ui"
+)
+
+func TestTaskCancelQueryReferenceTargetsExactJobAndGeneration(t *testing.T) {
+	a, p, wait := readingFixture(t)
+	readRun(t, a, wait, "file.view", uiCommandArgs{Mode: "source"})
+	queue := fileSelectionQueue(a)
+	r := a.ExecuteUICommand(a.pageCommandRequest("file.select", `{"path":"other.txt"}`))
+	p.historyJob = job{busy: true}
+	a.current().recentJob = job{busy: true}
+	fileJob := func() UIJobState {
+		t.Helper()
+		for _, j := range a.UIState().Jobs {
+			if j.Name == "file" && j.Owner == p.id {
+				return j
+			}
+		}
+		t.Fatal("page has no running file job")
+		return UIJobState{}
+	}
+	first := fileJob()
+	request := first.Cancel
+	if request == nil || request.ID != "task.cancel" || first.ExecutionID != r.RequestID {
+		t.Fatal("running file has no cancellation reference for the original request", first)
+	}
+	oldPath, oldCode := p.currentPath, p.body
+	result := a.ExecuteUICommand(*request)
+	if result.Status != "completed" || p.fileJob.busy || !p.historyJob.busy || !a.current().recentJob.busy || p.currentPath != oldPath || p.body != oldCode || result.Receipts[0].Effects[0].Kind != "task.cancel.requested" || result.Receipts[0].Effects[0].After.Task.ExecutionID != r.RequestID {
+		t.Fatal(result)
+	}
+	fileSelectionApply(t, queue)
+	done, _ := a.UICommandResult(r.RequestID)
+	if done.Status != "canceled" {
+		t.Fatal(done)
+	}
+	p.historyJob.stop()
+	a.current().recentJob.stop()
+	// A previous button's captured generation must not cancel a replacement.
+	second := a.ExecuteUICommand(a.pageCommandRequest("file.select", `{"path":"other.txt"}`))
+	before := fileJob()
+	if second.Status != "accepted" || !before.Loading || before.Cancel == nil || before.Generation <= first.Generation || before.ExecutionID != second.RequestID {
+		t.Fatal("expected a new, cancellable file request", second, before)
+	}
+	// Let the worker finish filling the cache, but hold its UI delivery.
+	deliver := receiveProfileCallback(t, queue)
+	stale := a.ExecuteUICommand(*request)
+	after := fileJob()
+	if stale.Status != "rejected" || len(stale.Receipts) != 0 || !after.Loading || after.ExecutionID != before.ExecutionID || after.ExecutionTaskID != before.ExecutionTaskID || after.Generation != before.Generation || !reflect.DeepEqual(after.Cancel, before.Cancel) {
+		t.Fatal("stale cancel affected the replacement file job", stale, before, after)
+	}
+	deliver()
+	done, _ = a.UICommandResult(second.RequestID)
+	if done.Status != "completed" {
+		t.Fatal(done)
+	}
+}
+
+func TestTaskCancelGenericViewWorktreeAndSearchContext(t *testing.T) {
+	a, p, _ := readingFixture(t)
+	s := a.current()
+	for _, mode := range []string{"history", "file", "search-context", "switch-worktree", "git-configuration", "ssh-probe", "catalog-management", "choose-repository", "export"} {
+		t.Run(mode, func(t *testing.T) {
+			var ref commandJobRef
+			for _, candidate := range a.commandJobRefs() {
+				if candidate.name == mode && (candidate.page == nil || candidate.page == p) {
+					ref = candidate
+					break
+				}
+			}
+			if ref.job == nil {
+				t.Fatal("unknown job")
+			}
+			*ref.job = job{busy: true, seq: 8}
+			s.recentJob = job{busy: true}
+			a.activity.open = true
+			title := ""
+			for _, j := range a.activityJobs() {
+				if j.Name == mode {
+					title = j.Title
+				}
+			}
+			if mode == "search-context" {
+				// Context preload is not user activity. Its explicit job request
+				// remains cancellable through the command interface.
+				if title != "" {
+					t.Fatal("context preload leaked into activity")
+				}
+				request := a.jobCancelRequest(ref.job)
+				if request == nil {
+					t.Fatal("missing context cancel target")
+				}
+				a.ExecuteUICommand(*request)
+			} else {
+				tt := ui.NewTester(func(c *ui.Context) { a.activityPanel(c, a.activityJobs()) }, 700, 600)
+				if err := tt.Click(a.tr("取消") + " · " + title); err != nil {
+					t.Fatal(err)
+				}
+			}
+			last, _ := a.UICommandResult(a.commands.order[len(a.commands.order)-1])
+			if last.CommandID != "task.cancel" || last.Status != "completed" || ref.job.busy || !s.recentJob.busy {
+				t.Fatal("generic button bypassed owner-specific command", last)
+			}
+			s.recentJob.stop()
+		})
+	}
+	// The updater is stage-aware and never receives an unrestricted job cancel.
+	a.updates.job = job{busy: true}
+	for _, j := range a.UIState().Jobs {
+		if j.Name == "updates" && j.Cancel != nil {
+			t.Fatal("updater exposed unsafe cancellation")
+		}
+	}
+	bad := a.ExecuteUICommand(a.pageCommandRequest("task.cancel", `{"job":"updates"}`))
+	if bad.Status != "rejected" || !a.updates.job.busy {
+		t.Fatal(bad)
+	}
+	a.updates.job.stop()
+}
+
+func TestTaskCancelPendingUndoAndRedoPreserveOnlyMatchedReplay(t *testing.T) {
+	for _, redo := range []bool{false, true} {
+		for _, command := range []string{"page.cancel", "task.cancel"} {
+			t.Run(command+"/"+strconv.FormatBool(redo), func(t *testing.T) {
+				a, p, wait := readingFixture(t)
+				ensureUndoStorage(t, a)
+				s := a.current()
+				readRun(t, a, wait, "history.search", uiCommandArgs{Query: uiText("Sec"), Kind: "message"})
+				readRun(t, a, wait, "history.search", uiCommandArgs{Query: uiText("Second"), Kind: "message"})
+				if redo {
+					readRun(t, a, wait, "history.undo", uiCommandArgs{})
+				}
+				before := currentFilter(s, p)
+				past, future := len(s.undo.past), len(s.undo.future)
+				queue := fileSelectionQueue(a)
+				id := "history.undo"
+				if redo {
+					id = "history.redo"
+				}
+				r := a.ExecuteUICommand(a.pageCommandRequest(id, `{}`))
+				if r.Status != "accepted" || !s.undo.busy || s.undo.current == nil || p.historyJob.command == nil || p.historyJob.command.execution.undo != s.undo.current {
+					t.Fatal("no pending replay", r)
+				}
+				if command == "task.cancel" {
+					// An independent lane must not roll back this replay merely
+					// because it belongs to the same repository/page.
+					p.fileJob = job{busy: true}
+					unrelated := a.ExecuteUICommand(a.pageCommandRequest("task.cancel", string(commandArguments(uiCommandArgs{Job: "file", Page: p.id}))))
+					if unrelated.Status != "completed" || !s.undo.busy || !p.historyJob.busy {
+						t.Fatal("unrelated cancel interrupted Undo", unrelated)
+					}
+				}
+				args := uiCommandArgs{}
+				if command == "task.cancel" {
+					args = uiCommandArgs{Job: "history", Page: p.id, Generation: strconv.FormatUint(p.historyJob.seq, 10)}
+				}
+				result := a.ExecuteUICommand(a.pageCommandRequest(command, string(commandArguments(args))))
+				fileSelectionApply(t, queue)
+				if result.Status != "completed" || s.undo.busy || !reflect.DeepEqual(currentFilter(s, p), before) || len(s.undo.past) != past || len(s.undo.future) != future {
+					t.Fatal("cancel stranded Undo filter", result)
+				}
+				if _, reason := a.undoReady(s, redo); reason != "" {
+					t.Fatal("replay no longer retryable", reason)
+				}
+			})
+		}
+	}
+}
+
+func TestTaskCancelDraftAndAppliedWorkspaceRestoreNeverReplay(t *testing.T) {
+	a, p, _ := readingFixture(t)
+	openTestPanel(t, a, "commands.open", uiCommandArgs{Target: "task.cancel"})
+	if a.commands.panel.values["repository"] != "" || a.commands.panel.values["page"] != "" || a.commands.panel.values["generation"] != "" {
+		t.Fatal("cancel draft picked an implicit owner/generation")
+	}
+	a.commands.panel.values["job"], a.commands.panel.values["page"], a.commands.panel.values["generation"] = "history", p.id, "unsubmitted generation"
+	data, _ := json.Marshal(a.snapshotCommandPanel())
+	var panel savedCommandPanel
+	if err := json.Unmarshal(data, &panel); err != nil {
+		t.Fatal(err)
+	}
+	b := &App{prefs: defaults()}
+	b.restoreCommandPanel(panel)
+	if b.commands.panel.values["generation"] != "unsubmitted generation" || len(b.commands.executions) != 0 {
+		t.Fatal("cancel draft replayed")
+	}
+}

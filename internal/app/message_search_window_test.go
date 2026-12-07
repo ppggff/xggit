@@ -1,0 +1,101 @@
+package app
+
+import (
+	"encoding/json"
+	"fmt"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/egoist/mygo"
+	"xggit/internal/gitread"
+)
+
+func TestMessageSearchExportsFullFrozenQueryAfterCancelingPrefix(t *testing.T) {
+	a, _, wait := readingFixture(t)
+	ensureUndoStorage(t, a)
+	dir := t.TempDir()
+	git := func(input string, args ...string) {
+		t.Helper()
+		c := exec.Command("git", append([]string{"-C", dir}, args...)...)
+		c.Stdin = strings.NewReader(input)
+		if out, err := c.CombinedOutput(); err != nil {
+			t.Fatal(err, string(out))
+		}
+	}
+	git("", "init", "-qb", "main")
+	var stream strings.Builder
+	for i := 1; i <= 320; i++ {
+		msg := "fix"
+		if i%2 == 0 {
+			msg = "other"
+		}
+		fmt.Fprintf(&stream, "commit refs/heads/main\nmark :%d\ncommitter QA <qa@example.invalid> %d +0000\ndata %d\n%s\n\n", i, 1700000000+i, len(msg), msg)
+	}
+	for i := 0; i < 128; i++ {
+		fmt.Fprintf(&stream, "reset refs/heads/t%d\nfrom :320\n\n", i)
+	}
+	git(stream.String(), "fast-import", "--quiet")
+	// Keep the base traversal incomplete so this test exercises the Git
+	// reader's cancellable prefix. A fully loaded base returns all matches
+	// in the first callback.
+	autoLimit := a.prefs.AutoHistoryLimit
+	a.prefs.HistoryBatch, a.prefs.AutoHistoryLimit = 25, 0
+	readRun(t, a, wait, "repo.open", uiCommandArgs{Path: dir})
+	a.prefs.AutoHistoryLimit = autoLimit
+	s := a.current()
+	p := s.current()
+	t.Cleanup(s.stop)
+	queue := fileSelectionQueue(a)
+	search := func(text string) UICommandResult {
+		return a.ExecuteUICommand(a.pageExportRequest("history.search", uiCommandArgs{Page: p.id, Query: uiText(text), Kind: "message"}))
+	}
+	first := search("fix")
+	fileSelectionApply(t, queue)
+	w := historyWindow(p)
+	if w.TotalKnown || w.Total != 0 || !w.HasMore || w.Loaded != 25 || p.query.Text != "fix" {
+		t.Fatalf("misleading prefix: %+v", w)
+	}
+	cancel := a.ExecuteUICommand(a.pageExportRequest("page.cancel", uiCommandArgs{Page: p.id}))
+	if cancel.Status != "completed" || p.historyJob.busy {
+		t.Fatal("failed to cancel pending fill", cancel.Error)
+	}
+	dest := filepath.Join(t.TempDir(), "all.json")
+	entered, release := make(chan struct{}), make(chan struct{})
+	a.exportSave = func(mygo.SaveDialogOptions) (string, error) { close(entered); <-release; return dest, nil }
+	export := a.ExecuteUICommand(a.pageExportRequest("results.export", uiCommandArgs{Page: p.id, Mode: "all", Format: "json"}))
+	if export.Status != "accepted" || !export.Target.Export.CountPending {
+		t.Fatal(export.Status, export.Error)
+	}
+	<-entered
+	latest := search("other")
+	close(release)
+	for p.historyJob.busy || p.detailJob.busy || a.exportJob.busy {
+		fileSelectionApply(t, queue)
+	}
+	old, _ := a.UICommandResult(first.RequestID)
+	current, _ := a.UICommandResult(latest.RequestID)
+	done, _ := a.UICommandResult(export.RequestID)
+	if old.Status != "canceled" || current.Status != "completed" || done.Status != "completed" || p.query.Text != "other" || len(p.commits) != 160 {
+		t.Fatal(old.Status, current.Status, done.Status, done.Error)
+	}
+	effect := done.Receipts[len(done.Receipts)-1].Effects[0].After.Export
+	if effect.Count != 160 || effect.CountPending {
+		t.Fatalf("wrong final export count %+v", effect)
+	}
+	var snapshot struct {
+		Query   gitread.Query
+		Commits []gitread.Commit
+	}
+	data, err := os.ReadFile(dest)
+	if err != nil || json.Unmarshal(data, &snapshot) != nil || len(snapshot.Commits) != 160 || snapshot.Query.Text != "fix" {
+		t.Fatal("truncated or retargeted export", err)
+	}
+	for _, c := range snapshot.Commits {
+		if c.Subject() != "fix" {
+			t.Fatal("wrong exported traversal")
+		}
+	}
+}

@@ -1,0 +1,444 @@
+package app
+
+import (
+	"context"
+	"fmt"
+	"maps"
+	"slices"
+	"strings"
+	"xggit/internal/historyread"
+
+	"github.com/egoist/mygo/ui"
+	"xggit/internal/gitread"
+	"xggit/internal/graph"
+)
+
+// One fixed location intent and its required reads. Blame adds a source-line
+// selection; reference/UI adapters share the same location/selection publisher.
+type historyLocationIntent struct {
+	activate                            bool
+	blame                               bool
+	origin                              *page
+	focus                               navigationFocus
+	target, reference, refKind, sideKey string
+	searchInputs                        *uiCommandArgs
+	owner                               *session
+	source, history                     *page
+	originGuard                         commandKernelGuard
+	historyGuard                        commandKernelGuard
+	revision, path, oid                 string
+	row, line                           int
+	sourceGeneration                    uint64
+}
+
+func (a *App) liveLocationOrigin(v *historyLocationIntent) commandKernelGuard {
+	if v == nil || v.owner == nil || v.source == nil {
+		return commandKernelGuard{}
+	}
+	live := a.liveHistoryGuard(&historySelectionIntent{owner: v.owner, page: v.source})
+	p := v.source
+	if !v.originGuard.matches(live) || v.source.repo.Location() != v.history.repo.Location() {
+		return commandKernelGuard{}
+	}
+	if v.blame && (p.sourceRev != v.revision || p.currentPath != v.path || p.historyJob.seq != v.sourceGeneration || v.row >= len(p.blame) || p.blame[v.row].OID != v.oid || p.blame[v.row].Line != v.line) {
+		return commandKernelGuard{}
+	}
+	return live
+}
+
+func (a *App) typedTaskGuard(e *uiCommandExecution, j *job, generation uint64) commandKernelGuard {
+	if e.collaboration != nil {
+		v := e.collaboration
+		if j != &v.page.sourceJob {
+			return commandKernelGuard{}
+		}
+		g := a.liveOpenPageGuard(v.owner, v.page)
+		g.Requests = []commandKernelRequestFence{{Lane: "collaboration-source", Generation: generation}}
+		return g
+	}
+	if e.undo != nil {
+		return a.undoReplayTaskGuard(e.undo, j, generation)
+	}
+	if e.sharedProfile != nil {
+		return a.sharedProfileTaskGuard(e.sharedProfile, j, generation)
+	}
+	if e.configuration != nil {
+		v := e.configuration
+		expected := &a.git.job
+		if v.id == "repo.ssh.probe" {
+			expected = &a.sshProbe
+		}
+		if j != expected || generation != v.generation {
+			return commandKernelGuard{}
+		}
+		return a.executionConfigurationGuard(v)
+	}
+	if e.themeImport != nil {
+		return a.themeImportGuard(e.themeImport)
+	}
+	if e.auxiliary != nil {
+		if v := e.auxiliary.updateRecovery; v != nil {
+			return a.updateRecoveryTaskGuard(v, j, generation)
+		}
+		if v := e.auxiliary.updateInstall; v != nil {
+			return a.updateInstallTaskGuard(v, j, generation)
+		}
+		if v := e.auxiliary.updateCheck; v != nil {
+			return a.updateCheckTaskGuard(v, j, generation)
+		}
+		if v := e.auxiliary.logMaintenance; v != nil {
+			return a.diagnosticMaintenanceTaskGuard(v, j, generation)
+		}
+		if v := e.auxiliary.logRead; v != nil {
+			return a.diagnosticReadTaskGuard(v, j, generation)
+		}
+		return commandKernelGuard{Requests: []commandKernelRequestFence{{Lane: "auxiliary-job", Generation: generation}}}
+	}
+	if e.export != nil {
+		return a.fileExportGuard(e.export)
+	}
+	if e.lifecycle != nil {
+		return a.readLifecycleGuard(e, j, generation)
+	}
+	if e.tag != nil {
+		return a.tagReadGuard(e.tag, &generation)
+	}
+	if e.directory != nil {
+		return a.directoryGuard(e.directory, &generation)
+	}
+	if e.files != nil {
+		return a.filesViewGuard(e.files, &generation)
+	}
+	if e.file != nil {
+		return a.fileSelectionGuard(e.file, &generation)
+	}
+	if e.locate != nil {
+		v := e.locate
+		if !v.originGuard.matches(a.liveLocationOrigin(v)) {
+			return commandKernelGuard{}
+		}
+		if j == &v.source.locationJob {
+			g := a.liveHistoryGuard(&historySelectionIntent{owner: v.owner, page: v.history})
+			if g.Owner.PageID == "" {
+				return g
+			}
+			g.Requests = []commandKernelRequestFence{{Lane: "selection", Generation: v.history.selected.revision}, {Lane: "history", Generation: v.history.historyJob.seq}, {Lane: "job", Generation: generation}}
+			return g
+		}
+	}
+	return a.historyReadGuard(e, generation)
+}
+
+func (a *App) newHistoryLocationExecution(result UICommandResult, v *historyLocationIntent) (*uiCommandExecution, error) {
+	binding, err := a.bindingForTask(a.executionForLocation(v.source.repo.Location()))
+	if err != nil {
+		return nil, err
+	}
+	target := commandKernelTarget{Owner: v.originGuard.Owner, Path: v.path, Revision: v.revision, Line: v.line, Reference: v.reference}
+	if v.oid != "" {
+		target.ObjectIDs = []string{v.oid}
+	}
+	k, err := startCommandKernel(context.Background(), commandKernelStart{ExecutionID: result.RequestID, CommandID: result.CommandID, Target: target, Guard: v.originGuard, Binding: binding})
+	if err != nil {
+		return nil, err
+	}
+	e := &uiCommandExecution{result: result, kernel: k, locate: v}
+	k.onTerminal = func() {
+		// Invalidating the source stops its in-flight destination read. Keep
+		// the applied selection, but retire the old-version waiting snapshot.
+		// This is cancellation cleanup, not a successful publication receipt.
+		if k.result.Status == "canceled" && e.selection != nil {
+			p := e.selection.page
+			if p != nil && p.selectionPending && historySelectionToken(p) == e.selection.target.SelectionKey {
+				commit, comparison := p.commit, p.comparison
+				p.clearCommitDetailsState("")
+				setFileIdentity(p, gitread.File{})
+				p.commit, p.comparison = commit, comparison
+				p.message = "读取已取消，请刷新重试"
+			}
+		}
+		v.owner = nil
+		v.source = nil
+		v.origin = nil
+		v.history = nil
+		v.searchInputs = nil
+		if e.selection != nil {
+			e.selection.owner = nil
+			e.selection.page = nil
+			e.selection.ids = nil
+			e.selection.chosen = nil
+			e.selection.reuse = nil
+		}
+	}
+	return e, nil
+}
+
+func (a *App) withLocationBinding(e *uiCommandExecution, fn func()) {
+	executor := e.kernel.binding.Executor()
+	oldExecutor, oldBinding, oldSource := a.taskExecutor, a.taskBinding, a.taskSourceID
+	a.taskExecutor, a.taskBinding, a.taskSourceID = &executor, e.kernel.binding, e.kernel.guard.Owner.SourceID
+	defer func() { a.taskExecutor, a.taskBinding, a.taskSourceID = oldExecutor, oldBinding, oldSource }()
+	fn()
+}
+
+func (a *App) applyHistoryLocation(e *uiCommandExecution) error {
+	v := e.locate
+	s, p := v.owner, v.history
+	if v.blame {
+		before := e.kernel.result.Target.clone()
+		before.Line = selectedBlameLine(v.source)
+		before.ObjectIDs = nil
+		if v.source.blameRow >= 0 && v.source.blameRow < len(v.source.blame) {
+			before.ObjectIDs = []string{v.source.blame[v.source.blameRow].OID}
+		}
+		err := e.kernel.commit(a.liveLocationOrigin(v), []commandKernelEffect{{Kind: "blame.line.selected", Before: before, After: e.kernel.result.Target}}, func() UIStateToken { v.source.blameRow = v.row; return a.uiStateToken() })
+		if err != nil {
+			return err
+		}
+	} else if v.sideKey != "" || v.searchInputs != nil {
+		before, after := e.kernel.result.Target.clone(), e.kernel.result.Target.clone()
+		kind := "history.location.requested"
+		if v.sideKey != "" {
+			before.Reference = s.current().sideCursorKey
+			after.Reference = v.sideKey
+			kind = "sidebar.cursor.applied"
+		} else {
+			before.Reference = v.source.queryText
+		}
+		if err := e.kernel.commit(a.liveLocationOrigin(v), []commandKernelEffect{{Kind: kind, Before: before, After: after}}, func() UIStateToken {
+			if v.sideKey != "" {
+				rows := a.sideRows(s)
+				s.current().sidebarRows = rows
+				for i, r := range rows {
+					if sidebarRowKey(r) == v.sideKey {
+						s.current().sideCursor = i
+						s.current().sideCursorKey = v.sideKey
+						break
+					}
+				}
+			}
+			if v.searchInputs != nil {
+				args := v.searchInputs
+				if args.Query != nil {
+					v.source.queryText = *args.Query
+				}
+				if args.Kind != "" {
+					v.source.queryKind = commandSearchKind(args.Kind)
+				}
+				if args.Regexp != nil {
+					v.source.searchRegexp = *args.Regexp
+				}
+			}
+			return a.uiStateToken()
+		}); err != nil {
+			return err
+		}
+	}
+	if v.activate {
+		v.focus = a.navigationFocus()
+		a.cancelKeyboardTransfer()
+	}
+	if !v.blame && v.activate {
+		a.navPending = nil
+	}
+	for _, old := range a.commands.executions {
+		if old != e && old.locate != nil && old.locate.owner == s && old.locate.source == v.source && old.kernel.running() {
+			a.cancelLocationExecution(old, "superseded", "new location requested")
+		}
+	}
+	if v.activate {
+		s.workJob.stop()
+	}
+	v.source.locationJob.stop()
+	// Preserve the old successful history until the prepared location is ready.
+	for _, c := range p.commits {
+		if hasHistory(p) && c.OID == v.oid && !p.historyJob.busy && slices.Equal(p.query.Tips, s.tips(p)) {
+			return a.publishHistoryLocation(e, locatedHistory{keepWindow: true, commit: c, commits: p.commits, layout: p.graph, query: p.query, index: p.historyIndex, canFold: p.canFold, position: 0}, false)
+		}
+	}
+	q := p.query
+	if p.dynamicReferences() {
+		q.Tips = s.tips(p)
+	}
+	q.Skip = 0
+	q.Limit = a.historyBatchSize()
+	snapshot, folds, r := p.historyIndex, maps.Clone(p.folds), p.repo
+	all, auto := a.prefs.HistoryBatch == 0, a.prefs.AutoHistoryLimit
+	if hasHistory(p) {
+		p.historyJob.stop()
+	}
+	a.withLocationBinding(e, func() {
+		a.taskRepo(&v.source.locationJob, r, "locate-commit", func(ctx context.Context) (func(), error) {
+			target := v.oid
+			if target == "" {
+				target = v.target
+			}
+			prepared, err := prepareHistoryLocation(ctx, r, target, q, snapshot, folds)
+			if err != nil {
+				return nil, err
+			}
+			outside := prepared.position < 0 || !hasHistory(p)
+			if outside {
+				q := gitread.Query{Tips: []string{prepared.commit.OID}, Limit: q.Limit}
+				cs, _, index, err := historyread.Indexed(ctx, r, q, all, nil, auto)
+				if err != nil {
+					return nil, err
+				}
+				prepared.query, prepared.commits, prepared.index = q, cs, index
+				prepared.layout = graph.Build(cs, nil)
+				prepared.canFold = map[string]bool{}
+				idx := graph.NewFoldIndex(cs)
+				for _, c := range cs {
+					if len(c.Parents) == 2 {
+						prepared.canFold[c.OID] = len(idx.Foldable(c.OID)) > 0
+					}
+				}
+			}
+			return func() {
+				if err := a.publishHistoryLocation(e, prepared, outside); err != nil && e.kernel.result.Error == nil {
+					e.fail("location_failed", err.Error())
+				}
+			}, nil
+		})
+	})
+	return nil
+}
+
+// A scoped synchronous task allows a source-page command to commit a different
+// page under that page's guard, without nesting public commands or fake Effects.
+func (a *App) locationCommitTask(e *uiCommandExecution, p *page, kind string, fn func(*uiCommandTask) error) error {
+	prior := a.commands.activeTask
+	j := &job{location: p.repo.Location(), sourceID: e.kernel.guard.Owner.SourceID, binding: e.kernel.binding}
+	if !a.trackUICommandTask(e, prior, j, kind, "", 0, 0) {
+		return fmt.Errorf("无法登记定位提交")
+	}
+	task := j.command
+	a.commands.activeTask = task
+	err := fn(task)
+	a.commands.activeTask = prior
+	if err != nil {
+		task.finish("failed")
+	} else {
+		task.finish("ok")
+	}
+	return err
+}
+
+func (a *App) publishHistoryLocation(e *uiCommandExecution, prepared locatedHistory, outside bool) error {
+	v := e.locate
+	s, p := v.owner, v.history
+	if !v.originGuard.matches(a.liveLocationOrigin(v)) || !v.historyGuard.matches(a.liveHistoryGuard(&historySelectionIntent{owner: s, page: p})) {
+		return fmt.Errorf("历史目标已失效")
+	}
+	// Prepare reveal/fold geometry on a detached page before the model swap.
+	destination := p
+	if outside {
+		label := a.short(prepared.commit.OID)
+		if strings.HasPrefix(v.reference, "refs/") {
+			label = refLabel(v.reference)
+		}
+		destination = newPage(p.repo, "筛选外 · "+label, "revision")
+	}
+	detached := *destination
+	detached.folds = maps.Clone(destination.folds)
+	detached.selected = historySelected{}
+	detached.commits, detached.graph = prepared.commits, prepared.layout
+	if !revealCommit(&detached, prepared.commit.OID) {
+		return fmt.Errorf("定位结果中缺少目标提交")
+	}
+	// Returning to the same page after navigating away preserves the Git
+	// result, but ends the original request's permission to move focus.
+	originActive := v.activate && a.current() == s && s.current() == v.origin &&
+		a.navigationFocus() == v.focus
+	// Protect both activation and a visible destination updated without activation.
+	if !outside && (!originActive || destination == v.origin) && !a.allowCommentPublication(s, p) {
+		return fmt.Errorf("评论输入尚未交接")
+	}
+	opening, err := a.preparePageOpen(s, p, pageOpenPlan{destination: destination, create: outside, activate: originActive})
+	if err != nil {
+		return err
+	}
+	// A location task is guarded by the original history page even when it
+	// creates a separate filtered-out page. Its Effect names that destination.
+	e.selection = &historySelectionIntent{owner: s, page: p}
+	err = a.locationCommitTask(e, p, "publish-location", func(task *uiCommandTask) error {
+		before := a.historyTarget(s, p)
+		after := before.clone()
+		after.ObjectIDs = []string{prepared.commit.OID}
+		after.DestinationPageID = destination.id
+		live := a.typedTaskGuard(e, &job{}, 0)
+		return task.kernel.commit(live, []commandKernelEffect{{Kind: "history.location.applied", Before: before, After: after}}, func() UIStateToken {
+			opening.install()
+			if originActive {
+				// Carry the explicit navigation into its destination's selection receipt.
+				v.focus = a.navigationFocus()
+			}
+			if outside {
+				destination.notice = "此页显示目标提交及其祖先；原历史筛选条件已保留。"
+			}
+			if !prepared.keepWindow {
+				destination.query, destination.historyIndex = prepared.query, prepared.index
+				destination.historyStart = prepared.query.Skip
+				destination.commits, destination.canFold = prepared.commits, prepared.canFold
+				destination.more = prepared.index != nil && prepared.query.Skip+len(prepared.commits) < prepared.index.Len()
+			}
+			destination.graph = detached.graph
+			destination.folds = detached.folds
+			destination.restore = nil
+			destination.restoreIdentity = nil
+			destination.restoreDetail = nil
+			destination.restoreFile = ""
+			return a.uiStateToken()
+		})
+	})
+	if err != nil {
+		return err
+	}
+	intent, err := a.resolveHistorySelection(uiCommandArgs{Repository: s.repo.Identity(), Page: destination.id, Mode: "replace", Commits: []string{prepared.commit.OID}, Cursor: prepared.commit.OID})
+	if err != nil {
+		return err
+	}
+	// A history.select producer has a different command/root target from
+	// blame.open. Its reuse candidate is not an admitted cross-command lease.
+	intent.reuse = nil
+	e.selection = intent
+	err = a.locationCommitTask(e, destination, "select-located-commit", func(*uiCommandTask) error { return a.applyHistorySelection(e, e.selection) })
+	if err == nil {
+		destination.revealHistoryRow(intent.row, ui.Center)
+	}
+	return err
+}
+
+func (a *App) cancelLocationPageCommands(p *page) {
+	for _, e := range a.commands.executions {
+		if e.locate == nil || (e.locate.source != p && e.locate.origin != p) || !e.kernel.running() {
+			continue
+		}
+		a.cancelLocationExecution(e, "page_closed", "source page closed")
+	}
+}
+
+func (a *App) cancelLocationExecution(e *uiCommandExecution, code, message string) {
+	source := e.locate.source
+	var destination *page
+	if e.selection != nil {
+		destination = e.selection.page
+	}
+	e.kernel.cancel(code, message)
+	if source.locationJob.command != nil && source.locationJob.command.execution == e {
+		source.locationJob.stop()
+	}
+	if destination != nil {
+		for _, j := range []*job{&destination.detailJob, &destination.fileJob, &destination.treeJob} {
+			if j.command != nil && j.command.execution == e {
+				j.stop()
+			}
+		}
+	}
+}
+
+func stopLegacyLocation(s *session) {
+	if s.locateJob.command == nil || s.locateJob.command.execution.locate == nil {
+		s.locateJob.stop()
+	}
+}

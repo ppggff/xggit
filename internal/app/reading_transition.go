@@ -1,0 +1,141 @@
+package app
+
+import (
+	"fmt"
+
+	"xggit/internal/gitread"
+)
+
+// Page-owned reading state. Requests are transient; only a successful swap is
+// saved. These bounded scalar facts never contain file bodies or native views.
+type commandKernelReading struct {
+	Mode           string `json:"mode"`
+	Side           string `json:"side"`
+	Path           string `json:"path,omitempty"`
+	SourceRevision string `json:"sourceRevision,omitempty"`
+	SourcePath     string `json:"sourcePath,omitempty"`
+	PendingMode    string `json:"pendingMode,omitempty"`
+	PendingSide    string `json:"pendingSide,omitempty"`
+}
+
+type readingTransitionIntent struct {
+	comparison                              gitread.Comparison
+	scope, path, sourceRevision, sourcePath string
+	mode, side, nextMode, nextSide, preview int
+	full                                    bool
+	selection                               uint64
+}
+
+func detailModeName(mode int) string {
+	if mode == 1 {
+		return "tree"
+	}
+	return "changes"
+}
+func fileSideName(scope string, side int) string {
+	if scope == "conflicts" {
+		return []string{"worktree", "base", "ours", "theirs"}[min(max(side, 0), 3)]
+	}
+	if side == 1 {
+		return "old"
+	}
+	return "new"
+}
+func availableFileSides(p *page) []string {
+	if p.scope == "conflicts" {
+		return []string{"worktree", "base", "ours", "theirs"}
+	}
+	if p.comparison.Old != "" {
+		return []string{"new", "old"}
+	}
+	return []string{}
+}
+func readingValue(p *page) commandKernelReading {
+	v := commandKernelReading{Mode: detailModeName(p.mode), Side: fileSideName(p.scope, p.side), Path: p.currentPath, SourceRevision: p.sourceRev, SourcePath: p.sourcePath}
+	if p.pendingDetailMode != nil {
+		v.PendingMode = detailModeName(*p.pendingDetailMode)
+	}
+	if p.pendingFileSide != nil {
+		v.PendingSide = fileSideName(p.scope, *p.pendingFileSide)
+	}
+	return v
+}
+func prepareReadingTransition(id string, args uiCommandArgs, p *page) (*readingTransitionIntent, error) {
+	if id != "detail.mode" && id != "file.side" {
+		return nil, nil
+	}
+	if reason := readingPageDisabled(p, id); reason != "" {
+		return nil, fmt.Errorf("%s", reason)
+	}
+	v := &readingTransitionIntent{comparison: p.comparison, scope: p.scope, path: p.currentPath, sourceRevision: p.sourceRev, sourcePath: p.sourcePath, mode: p.mode, side: p.side, nextMode: p.mode, nextSide: p.side, preview: p.preview, full: p.fullContext, selection: p.selected.revision}
+	if id == "detail.mode" {
+		if args.Mode == "tree" {
+			v.nextMode = 1
+		} else {
+			v.nextMode = 0
+		}
+	} else {
+		found := false
+		for i, side := range availableFileSides(p) {
+			if side == args.Side {
+				v.nextSide, found = i, true
+				break
+			}
+		}
+		if !found {
+			return nil, fmt.Errorf("当前文件不支持此版本")
+		}
+	}
+	return v, nil
+}
+func (v *readingTransitionIntent) matches(p *page) bool {
+	return p != nil && p.comparison == v.comparison && p.scope == v.scope && p.currentPath == v.path && p.sourceRev == v.sourceRevision && p.sourcePath == v.sourcePath && p.mode == v.mode && p.side == v.side && p.fullContext == v.full && p.selected.revision == v.selection
+}
+func (v *readingTransitionIntent) clearPending(p *page) {
+	if p == nil {
+		return
+	}
+	if p.pendingDetailMode == &v.nextMode {
+		p.pendingDetailMode, p.restoreFile = nil, ""
+	}
+	if p.pendingFileSide == &v.nextSide {
+		p.pendingFileSide = nil
+	}
+}
+func (v *readingTransitionIntent) target() commandKernelReading {
+	return commandKernelReading{Mode: detailModeName(v.nextMode), Side: fileSideName(v.scope, v.nextSide), Path: v.path}
+}
+func (a *App) applyReadingTransition(l *readLifecycleIntent) error {
+	v, p := l.reading, l.origin
+	if !v.matches(p) || !l.guard.matches(a.liveOpenPageGuard(l.owner, p)) {
+		return fmt.Errorf("阅读目标已变化，请重新选择")
+	}
+	if v.mode == v.nextMode && v.side == v.nextSide {
+		return nil
+	}
+	a.cancelKeyboardTransfer()
+	before, after := readingValue(p), readingValue(p)
+	if l.id == "detail.mode" {
+		after.PendingMode = detailModeName(v.nextMode)
+	} else {
+		after.PendingSide = fileSideName(v.scope, v.nextSide)
+	}
+	if !a.publishReadModel(a.commands.active, "reading.requested", commandKernelTarget{Reading: &before}, commandKernelTarget{Reading: &after}, func() {
+		p.detailsHidden = false
+		p.restoreReading = nil
+		if l.id == "detail.mode" {
+			p.pendingDetailMode = &v.nextMode
+			p.restoreFile = p.currentPath
+		} else {
+			p.pendingFileSide = &v.nextSide
+		}
+	}) {
+		return fmt.Errorf("阅读请求已失效")
+	}
+	if l.id == "detail.mode" {
+		a.readCommandDetail(a.commands.active, p)
+		return nil
+	}
+	a.readFileSide(a.commands.active, p, v)
+	return nil
+}

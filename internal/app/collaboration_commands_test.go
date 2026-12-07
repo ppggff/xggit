@@ -1,0 +1,317 @@
+package app
+
+import (
+	"encoding/json"
+	"fmt"
+	"os"
+	"path/filepath"
+	"reflect"
+	"strings"
+	"testing"
+	"time"
+	"xggit/internal/automation"
+	"xggit/internal/collaboration"
+	"xggit/internal/repocatalog"
+)
+
+func collaborationFixture(t *testing.T) (*App, *page, func(UICommandResult) UICommandResult) {
+	a, p, wait := readingFixture(t)
+	var err error
+	a.catalog.store, err = repocatalog.Open(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	a.syncCatalog(p.repo)
+	a.loadCollaboration()
+	t.Cleanup(func() { a.collaboration.store.Close(); a.catalog.store.Close() })
+	if a.collaborationSpace(a.current()) == "" {
+		t.Fatal("no space")
+	}
+	return a, p, wait
+}
+func collabRun(t *testing.T, a *App, p *page, cmd string, r collaboration.Request) UICommandResult {
+	t.Helper()
+	r.Repository = a.repositoryCommandKey(a.current())
+	r.Page = p.id
+	v := a.submitCollaboration(cmd, r)
+	if v.Error != nil {
+		t.Fatal(cmd, v.Error)
+	}
+	return v
+}
+func TestCollaborationCommandsDraftsAndIsolation(t *testing.T) {
+	a, p, wait := collaborationFixture(t)
+	p.queryText = "original search draft"
+	before := viewerFingerprint(t, p.repo.Path)
+	collabRun(t, a, p, "collaboration.view", collaboration.Request{Kind: "edit", Target: "thread:commit:" + p.commit.OID})
+	space := a.collaborationSpace(a.current())
+	r, cmd, e := collaborationDraft(a.collaboration.store.Snapshot(), space, p.id, p.collaboration.Editing)
+	if e != nil {
+		t.Fatal(e)
+	}
+	r.Body = "整体评论中文草稿"
+	collabRun(t, a, p, "collaboration.draft", r)
+	saved := capturePage(p)
+	q := newPage(p.repo, "restored", "history")
+	applyPageInputs(q, saved)
+	if !reflect.DeepEqual(q.collaboration, p.collaboration) {
+		t.Fatal("view not restored")
+	}
+	readRun(t, a, wait, "todo.open", uiCommandArgs{})
+	todoPage := a.current().current()
+	if todoPage.kind != "todo" || p.queryText != "original search draft" {
+		t.Fatal("page creation altered original")
+	}
+	v := collabRun(t, a, p, cmd, r)
+	var result collaboration.Result
+	raw, _ := json.Marshal(v.Data)
+	json.Unmarshal(raw, &result)
+	if result.ID == "" {
+		t.Fatal(v)
+	}
+	if len(a.collaboration.store.Snapshot().Drafts) != 0 {
+		t.Fatal("published draft retained")
+	}
+	collabRun(t, a, todoPage, "todo.create-from-thread", collaboration.Request{Target: result.ID, ExpectedRevision: 1, Title: "跟进"})
+	if !reflect.DeepEqual(before, viewerFingerprint(t, p.repo.Path)) {
+		t.Fatal("git changed")
+	}
+	if len(a.collaboration.store.Snapshot().Todos) != 1 {
+		t.Fatal("no todo")
+	}
+}
+func TestCollaborationExternalAuthorization(t *testing.T) {
+	a, p, _ := collaborationFixture(t)
+	a.prefs.AutomationEnabled = true
+	raw, _ := json.Marshal(collaboration.Request{Repository: a.repositoryCommandKey(a.current()), Page: p.id, Title: "AI task", RequestID: "retry"})
+	req := automation.Request{Method: "collaboration", Run: a.commandRun(), Command: "todo.create", Grant: "invalid", Arguments: raw}
+	if a.executeCollaborationAutomation(req).Error == nil {
+		t.Fatal("missing grant accepted")
+	}
+	collabRun(t, a, p, "collaboration.grant", collaboration.Request{Title: "Test agent"})
+	req.Grant = a.collaboration.secret
+	v := a.executeCollaborationAutomation(req)
+	if v.Error != nil {
+		t.Fatal(v.Error)
+	}
+	v = a.executeCollaborationAutomation(req)
+	if v.Error != nil {
+		t.Fatal(v.Error)
+	}
+	s := a.collaboration.store.Snapshot()
+	if len(s.Todos) != 1 {
+		t.Fatal("retry duplicated")
+	}
+	for _, td := range s.Todos {
+		if td.Actor.Kind != "agent" {
+			t.Fatal("untrusted author")
+		}
+	}
+	req.Command = "repo.close"
+	if a.executeCollaborationAutomation(req).Error == nil {
+		t.Fatal("arbitrary execution")
+	}
+	for _, g := range s.Grants {
+		collabRun(t, a, p, "collaboration.revoke", collaboration.Request{Target: g.ID})
+	}
+	req.Command = "todo.create"
+	if a.executeCollaborationAutomation(req).Error == nil {
+		t.Fatal("revoked allowed")
+	}
+}
+
+func TestCollaborationAIKeepsUserDraftAndRetryView(t *testing.T) {
+	a, p, _ := collaborationFixture(t)
+	collabRun(t, a, p, "collaboration.view", collaboration.Request{Kind: "edit", Target: "todo:new"})
+	r, _, _ := collaborationDraft(a.collaboration.store.Snapshot(), a.collaborationSpace(a.current()), p.id, p.collaboration.Editing)
+	r.Title = "用户草稿"
+	r.Body = "尚未发布"
+	collabRun(t, a, p, "collaboration.draft", r)
+	before := a.collaboration.store.Snapshot().Drafts
+	view := p.collaboration
+	collabRun(t, a, p, "collaboration.grant", collaboration.Request{Title: "test"})
+	raw, _ := json.Marshal(collaboration.Request{Repository: p.repo.Identity(), Page: p.id, Title: "AI created", RequestID: "ai-1"})
+	req := automation.Request{Method: "collaboration", Run: a.commandRun(), Command: "todo.create", Grant: a.collaboration.secret, Arguments: raw}
+	for range 2 {
+		res := a.executeCollaborationAutomation(req)
+		if res.Error != nil {
+			t.Fatal(res.Error)
+		}
+		if strings.Contains(string(res.Data), "originContext") {
+			t.Fatal("unrelated context leaked")
+		}
+	}
+	if !reflect.DeepEqual(p.collaboration, view) || !reflect.DeepEqual(before, a.collaboration.store.Snapshot().Drafts) {
+		t.Fatal("AI affected user draft/view")
+	}
+}
+func TestCollaborationResumeCommitDraftFromClosedPage(t *testing.T) {
+	a, p, wait := collaborationFixture(t)
+	space := a.collaborationSpace(a.current())
+	edit := "thread:commit:" + p.commit.OID
+	collabRun(t, a, p, "collaboration.view", collaboration.Request{Kind: "edit", Target: edit})
+	r, _, _ := collaborationDraft(a.collaboration.store.Snapshot(), space, p.id, edit)
+	r.Body = "保留的评论"
+	collabRun(t, a, p, "collaboration.draft", r)
+	readRun(t, a, wait, "todo.open", uiCommandArgs{})
+	q := a.current().current()
+	collabRun(t, a, q, "collaboration.view", collaboration.Request{Kind: "resume", Target: r.DraftID})
+	r, cmd, e := collaborationDraft(a.collaboration.store.Snapshot(), space, q.id, q.collaboration.Editing)
+	if e != nil {
+		t.Fatal(e)
+	}
+	collabRun(t, a, q, cmd, r)
+	if len(a.collaboration.store.Snapshot().Threads) != 1 {
+		t.Fatal("resumed publish failed")
+	}
+}
+func TestCollaborationThreadQueryPagination(t *testing.T) {
+	s := collaboration.NewState()
+	s.Threads["thread"] = collaboration.Thread{ID: "thread", Space: "repo"}
+	for i := range 110 {
+		id := fmt.Sprintf("%03d", i)
+		s.Comments[id] = collaboration.Comment{ID: id, Thread: "thread", Body: strings.Repeat("中", 10000)}
+	}
+	cursor := ""
+	count := 0
+	for {
+		v, e := collaborationQuery(s, "thread.get", collaboration.Request{Repository: "repo", Target: "thread", Cursor: cursor})
+		if e != nil {
+			t.Fatal(e)
+		}
+		b, _ := json.Marshal(v)
+		if len(b) > 300000 {
+			t.Fatal("unbounded")
+		}
+		m := v.(map[string]any)
+		count += len(m["comments"].([]collaboration.Comment))
+		cursor = m["nextCursor"].(string)
+		if cursor == "" {
+			break
+		}
+	}
+	if count != 110 {
+		t.Fatal(count)
+	}
+}
+
+func TestCollaborationFailedDraftSaveRetainsCandidate(t *testing.T) {
+	a, p, _ := collaborationFixture(t)
+	collabRun(t, a, p, "collaboration.view", collaboration.Request{Kind: "edit", Target: "todo:new"})
+	r, _, _ := collaborationDraft(a.collaboration.store.Snapshot(), a.collaborationSpace(a.current()), p.id, p.collaboration.Editing)
+	r.Title = "不得丢失"
+	r.Body = "写盘失败时保留输入"
+	dir := filepath.Dir(prefPath())
+	moved := dir + "-moved"
+	if err := os.Rename(dir, moved); err != nil {
+		t.Fatal(err)
+	}
+	result := a.submitCollaboration("collaboration.draft", r)
+	if err := os.Rename(moved, dir); err != nil {
+		t.Fatal(err)
+	}
+	if result.Error == nil || a.collaboration.pending[r.DraftID].Body != r.Body {
+		t.Fatal("failed save discarded input", result.Error)
+	}
+	if a.prepareApplicationClose() == nil {
+		t.Fatal("allowed close with unsaved input")
+	}
+	collabRun(t, a, p, "collaboration.draft", r)
+	if len(a.collaboration.pending) != 0 {
+		t.Fatal("retry not cleared")
+	}
+}
+func TestCollaborationReadCommandsArePureAndBodyPrivate(t *testing.T) {
+	a, p, _ := collaborationFixture(t)
+	collabRun(t, a, p, "todo.create", collaboration.Request{Title: "x", Body: "private published body"})
+	before := a.collaboration.store.Snapshot()
+	v := collabRun(t, a, p, "todo.list", collaboration.Request{})
+	if len(v.Receipts) != 0 || !reflect.DeepEqual(before, a.collaboration.store.Snapshot()) {
+		t.Fatal("query wrote state")
+	}
+	for _, entry := range a.operationStore().Snapshot() {
+		if entry.Command != nil && strings.Contains(string(entry.Command.Arguments), "private published body") {
+			t.Fatal("body leaked to operation history")
+		}
+	}
+}
+
+func TestCollaborationTodoSnapshotRestoresWithoutDetailOrReplay(t *testing.T) {
+	a, p, wait := collaborationFixture(t)
+	readRun(t, a, wait, "todo.open", uiCommandArgs{})
+	original := a.current().current()
+	original.restoreCollaborationView(collaborationView{Filter: "doing", Query: "独立筛选", Editing: "todo:new", Scroll: 24, ListScroll: 12})
+	saved := capturePage(original)
+	q := newPage(p.repo, "Todo", "todo")
+	q.restore = &saved
+	s := a.current()
+	s.pages.Append(q)
+	queue := fileSelectionQueue(a)
+	count := len(a.commands.order)
+	a.readRestoredPage(s, q)
+	deadline := time.After(10 * time.Second)
+	for q.restoreIdentity != nil || q.historyJob.busy {
+		select {
+		case fn := <-queue:
+			fn()
+		case <-deadline:
+			t.Fatal("Todo restore timed out", q.historyJob.err)
+		}
+	}
+	if q.historyJob.err != "" || q.restore != nil || !reflect.DeepEqual(q.collaborationValue(), original.collaborationValue()) || q.detailJob.busy || q.fileJob.busy || len(a.commands.order) != count {
+		t.Fatal("Todo restoration changed view, failed or replayed work", q.historyJob.err, q.collaboration)
+	}
+}
+
+func TestCollaborationNestedDraftAndPageFoldIsolation(t *testing.T) {
+	a, p, _ := collaborationFixture(t)
+	collabRun(t, a, p, "thread.create", collaboration.Request{Kind: "commit", OID: p.commit.OID, Body: "root"})
+	state := a.collaboration.store.Snapshot()
+	var th collaboration.Thread
+	for _, item := range state.Threads {
+		th = item
+	}
+	root := collaboration.RootComment(state, th.ID)
+	collabRun(t, a, p, "collaboration.view", collaboration.Request{Kind: "edit", Target: "reply-to:" + root})
+	r, cmd, e := collaborationDraft(a.collaboration.store.Snapshot(), th.Space, p.id, p.collaboration.Editing)
+	if e != nil || cmd != "comment.reply" || r.Parent != root {
+		t.Fatal(r, cmd, e)
+	}
+	r.Body = "嵌套回复草稿"
+	collabRun(t, a, p, "collaboration.draft", r)
+	collabRun(t, a, p, "collaboration.view", collaboration.Request{Kind: "collapse", Target: root, Status: "true"})
+	saved := capturePage(p)
+	q := newPage(p.repo, "restored", "history")
+	applyPageInputs(q, saved)
+	if !q.collaboration.Collapsed[root] {
+		t.Fatal("fold not restored")
+	}
+	delete(q.collaboration.Collapsed, root)
+	if !p.collaboration.Collapsed[root] || !saved.Collaboration.Collapsed[root] {
+		t.Fatal("snapshot map alias")
+	}
+	got, _, e := collaborationDraft(a.collaboration.store.Snapshot(), th.Space, p.id, p.collaboration.Editing)
+	if e != nil || got.Parent != root || got.Body != r.Body {
+		t.Fatal("draft lost", got, e)
+	}
+}
+
+func TestCollaborationLateDraftSaveKeepsCapturedTarget(t *testing.T) {
+	a, p, _ := collaborationFixture(t)
+	collabRun(t, a, p, "thread.create", collaboration.Request{Kind: "commit", OID: p.commit.OID, Body: "root"})
+	state := a.collaboration.store.Snapshot()
+	var th collaboration.Thread
+	for _, v := range state.Threads {
+		th = v
+	}
+	oldKey := "reply:" + th.ID
+	collabRun(t, a, p, "collaboration.view", collaboration.Request{Kind: "edit", Target: oldKey})
+	old, _, _ := collaborationDraft(a.collaboration.store.Snapshot(), th.Space, p.id, oldKey)
+	collabRun(t, a, p, "collaboration.view", collaboration.Request{Kind: "edit", Target: "reply-to:" + th.Root})
+	old.Body = "此前编辑器的最后输入"
+	collabRun(t, a, p, "collaboration.draft", old)
+	saved := a.collaboration.store.Snapshot().Drafts[old.DraftID]
+	if saved.Kind != oldKey || saved.Body != old.Body || saved.Parent != "" {
+		t.Fatal("late save retargeted", saved)
+	}
+}

@@ -1,0 +1,168 @@
+package app
+
+import (
+	"fmt"
+	"github.com/egoist/mygo/ui"
+	"strings"
+	"xggit/internal/searchview"
+)
+
+type searchFrame struct {
+	owner                  *session
+	page                   *page
+	guard                  commandKernelGuard
+	scene, document, token string
+	locale                 string
+	model                  searchview.Snapshot
+	requests               map[string]UICommandRequest
+}
+
+func (a *App) searchScene(s *session, p *page) string {
+	return a.pageMountScene("search", s, p)
+}
+func (a *App) searchFrameToken(s *session, p *page) string {
+	return preferenceKey([]any{a.searchScene(s, p), resultProjectionToken(p), resultSelectionToken(p), p.searchReadingVersion, a.tabLayouts[p.kind].revision, p.queryText, p.searchRegexp, p.historyJob.seq, p.historyJob.busy, p.historyJob.err, p.failedQuery, p.searchRecords, a.exportJob.seq, a.exportJob.busy, p.fileJob.seq, p.fileJob.busy, p.fileJob.err, a.prefs.Searches[recordKey(p.repo)], p.loadingSnapshot, a.prefs.SearchContextWrap})
+}
+func (a *App) searchFrameValid(f searchFrame) bool {
+	return !a.closing && f.owner != nil && f.page != nil && a.current() == f.owner && f.owner.current() == f.page && f.guard.matches(a.liveOpenPageGuard(f.owner, f.page)) && f.document == resultProjectionToken(f.page)
+}
+func (f *searchFrame) control(label, icon, id string, args uiCommandArgs, disabled, selected bool) searchview.Control {
+	if definition, ok := findCommand(id); ok {
+		for _, parameter := range definition.Parameters {
+			if parameter.Name == "repository" && args.Repository == "" {
+				args.Repository = f.owner.repo.Identity()
+			}
+			if parameter.Name == "page" && args.Page == "" {
+				args.Page = f.page.id
+			}
+		}
+	}
+	request := UICommandRequest{Version: UICommandSchema, ID: id, Arguments: commandArguments(args), Source: "button"}
+	key := id + ":" + preferenceKey(request.Arguments)
+	f.requests[key] = request
+	return searchview.Control{Key: key, Label: label, Tooltip: label, Icon: icon, Disabled: disabled, Selected: selected}
+}
+func (f *searchFrame) item(label, id string, args uiCommandArgs, disabled bool) searchview.MenuItem {
+	control := f.control(label, "", id, args, disabled, false)
+	if disabled {
+		delete(f.requests, control.Key)
+	}
+	return searchview.MenuItem{Key: control.Key, Label: label, Disabled: disabled}
+}
+func (a *App) searchResultMenu(f *searchFrame, text func(string) string) []searchview.MenuItem {
+	p := f.page
+	empty, selected := len(p.matches) == 0, p.matchSelected.Len() == 0
+	items := []searchview.MenuItem{f.item(text("所选结果在新标签页打开"), "results.open", uiCommandArgs{}, selected || p.historyJob.busy), {Separator: true}}
+	for _, format := range []string{"csv", "json"} {
+		for _, mode := range []string{"all", "selected"} {
+			label := "导出全部结果 · CSV…"
+			if mode == "selected" {
+				label = "导出所选结果 · CSV…"
+			}
+			if format == "json" {
+				label = strings.Replace(label, "CSV", "JSON", 1)
+			}
+			disabled := empty
+			if mode == "selected" {
+				disabled = selected
+			}
+			items = append(items, f.item(text(label), "results.export", uiCommandArgs{Mode: mode, Format: format}, disabled || p.historyJob.busy || a.exportJob.busy))
+		}
+	}
+	return items
+}
+func (a *App) projectSearch(c *ui.Context, s *session, p *page) searchFrame {
+	document := resultProjectionToken(p)
+	f := searchFrame{owner: s, page: p, guard: a.historyOwnerGuard(s, p), scene: a.searchScene(s, p), document: document, requests: map[string]UICommandRequest{}, locale: c.Locale()}
+	f.token = a.searchFrameToken(s, p)
+	if p.searchDocument.Values().ID != document {
+		rows := make([]searchview.Row, len(p.matches))
+		for i, hit := range p.matches {
+			rows[i] = searchview.Row{Path: hit.Path, Line: hit.Line, Text: hit.Text}
+			for _, r := range hit.Ranges {
+				rows[i].Ranges = append(rows[i].Ranges, searchview.TextRange{Start: r.Start, End: r.End})
+			}
+		}
+		p.searchDocument = searchview.NewDocument(searchview.DocumentValues{ID: document, Revision: p.sourceRev, Query: p.searchReading.text, Regexp: p.searchReading.regexp, Subset: len(p.searchSubset) > 0}, rows)
+	}
+	text := func(key string) string { return tr(c, key) }
+	v := searchview.Values{Scene: f.scene, Token: f.token, SelectionToken: resultSelectionToken(p), SelectedRow: p.matchRow, Files: p.searchReading.files, Disabled: p.loadingSnapshot || p.restoreIdentity != nil, Loading: p.historyJob.busy, Ready: p.searchReading.index != nil, Stale: p.queryText != p.searchReading.text || p.searchRegexp != p.searchReading.regexp, RecordsOpen: p.searchRecords.open, Delivery: p.searchDelivery, Error: jobErrorFor(c, &p.historyJob), ContextID: searchContextIdentity(p), ContextReady: searchContextReady(p), ContextError: jobErrorFor(c, &p.searchReading.job), FileError: jobErrorFor(c, &p.fileJob)}
+	key := pageFocusKey(p, "query")
+	v.Query = searchview.Field{Key: key, Lifetime: a.textLifetime(key), Value: p.queryText, Label: text("代码搜索输入")}
+	key = pageFocusKey(p, "search-records")
+	v.RecordFilter = searchview.Field{Key: key, Lifetime: a.textLifetime(key), Value: p.searchRecords.filter, Label: text("筛选搜索记录"), Placeholder: text("筛选搜索记录…")}
+	v.Search = f.control(text("搜索"), "", "history.search", uiCommandArgs{Kind: "code", Query: uiText(p.queryText), Regexp: uiBool(p.searchRegexp)}, false, false)
+	v.ClearQuery = f.control(text("清除代码搜索"), "close", "history.search", uiCommandArgs{Kind: "code", Query: uiText(""), Regexp: uiBool(p.searchRegexp)}, false, false)
+	v.RegexpControl = f.control(text("正则表达式"), "", "search.input", uiCommandArgs{Regexp: uiBool(!p.searchRegexp)}, false, p.searchRegexp)
+	v.RegexpControl.Caption = ".*"
+	v.RegexpControl.Tooltip = text("正则表达式（POSIX ERE）；提交与身份忽略大小写，代码变更区分大小写，版本代码正则忽略大小写")
+	v.Records = f.control(text("搜索记录与收藏"), "clock", "layout.panel", uiCommandArgs{Panel: "search-records", Visible: uiBool(!p.searchRecords.open)}, false, p.searchRecords.open)
+	v.Previous = f.control(text("上一个搜索结果"), "up", "search.navigate", uiCommandArgs{Direction: "previous"}, len(p.matches) == 0 || p.matchRow <= 0 || p.historyJob.busy, false)
+	v.Next = f.control(text("下一个搜索结果"), "down", "search.navigate", uiCommandArgs{Direction: "next"}, len(p.matches) == 0 || p.matchRow >= len(p.matches)-1 || p.historyJob.busy, false)
+	v.Previous.Tooltip = text("上一个搜索结果 · ⇧F3")
+	v.Next.Tooltip = text("下一个搜索结果 · F3")
+	v.OpenResults = f.control(text("所选结果在新标签页打开"), "new-tab", "results.open", uiCommandArgs{}, p.matchSelected.Len() == 0 || p.historyJob.busy, false)
+	for _, control := range []*searchview.Control{&v.Previous, &v.Next, &v.OpenResults} {
+		control.Scope = v.SelectionToken
+	}
+	v.ClearQuery.Scope = p.queryText
+	if p.failedQuery != nil {
+		v.Retry = f.control(text("重试"), "", "page.query.retry", uiCommandArgs{}, p.historyJob.busy, false)
+	}
+	context := []searchview.Row{}
+	if row := p.matchRow; row >= 0 && row < len(p.matches) {
+		hit := p.matches[row]
+		v.ContextTitle = fmt.Sprintf("%s:%d", hit.Path, hit.Line)
+		if v.ContextReady {
+			for i := max(0, hit.Line-4); i < min(len(p.searchReading.lines), hit.Line+3); i++ {
+				line := searchview.Row{Line: i + 1, Text: p.searchReading.lines[i]}
+				if match, ok := p.searchReading.hits[i+1]; ok && match.Text == line.Text {
+					for _, r := range match.Ranges {
+						line.Ranges = append(line.Ranges, searchview.TextRange{Start: r.Start, End: r.End})
+					}
+				}
+				context = append(context, line)
+			}
+		}
+	}
+	records := []searchview.Record{}
+	for _, starred := range []bool{true, false} {
+		for _, record := range a.prefs.Searches[recordKey(p.repo)] {
+			if !record.Starred {
+				v.CanClearRecords = true
+			}
+			if record.Starred != starred || !strings.Contains(strings.ToLower(text(record.Query.Kind)+" "+record.Query.Kind+" "+record.Query.Text+" "+recordScope(record, c.Locale())), strings.ToLower(p.searchRecords.filter)) {
+				continue
+			}
+			entry := searchview.Record{Key: record.ID, Title: text(record.Query.Kind) + " · " + record.Query.Text, Detail: recordScope(record, c.Locale())}
+			entry.Replay = f.control(text("执行搜索：")+record.Query.Text, "", "search.replay", uiCommandArgs{Target: record.ID}, false, false)
+			mode, label := "star", "收藏搜索"
+			if record.Starred {
+				mode, label = "unstar", "取消收藏搜索"
+			}
+			entry.Star = f.control(text(label), "star", "search.record.manage", uiCommandArgs{Target: record.ID, Mode: mode}, false, record.Starred)
+			entry.Delete = f.control(text("删除搜索记录"), "close", "search.record.manage", uiCommandArgs{Target: record.ID, Mode: "delete"}, false, false)
+			records = append(records, entry)
+		}
+	}
+	v.ClearRecords = f.control(text("清除未收藏记录"), "", "search.record.manage", uiCommandArgs{Mode: "clear-recent"}, !v.CanClearRecords, false)
+	v.ClearRecords.Scope = preferenceKey(a.prefs.Searches[recordKey(p.repo)])
+	bg, fg := searchThemeColors(c.Theme().Dark)
+	style := searchview.Style{WrapContext: a.prefs.SearchContextWrap, HashLength: hashLength(a.prefs.HashLength), ContextFont: a.prefs.Font, ContextFontSize: a.prefs.FontSize, InputDecorated: widgetDecorated(c, "input.border", a), InputBorder: paletteWidget(c, "input.border", a), MatchBackground: a.themeColor("search.match.background", bg), MatchText: a.themeColor("search.match.text", fg)}
+	reading := searchview.Reading{Version: p.searchReadingVersion, LayoutVersion: a.tabLayouts[p.kind].revision, Position: p.searchPosition, ContextX: p.searchContextX, ContextY: p.searchContextY, Split: a.layoutSize("search-results", p)}
+	columns := historyColumnValues(a.tabLayouts[p.kind].Primary)
+	reading.Order = columns.Order
+	for _, w := range columns.Widths {
+		reading.Widths = append(reading.Widths, searchview.ColumnWidth{ID: w.ID, Width: w.Width})
+	}
+	labels := []searchview.Label{}
+	for _, label := range []struct{ key, text string }{{"revision", "代码内容 @ "}, {"context", "搜索上下文"}, {"file", "文件"}, {"line", "行"}, {"text", "内容"}, {"results", "代码搜索结果"}, {"counts", "%d 个文件 · %d 行匹配"}, {"stale", "上次搜索结果"}, {"records", "搜索记录与收藏"}, {"no-records", "没有搜索记录"}, {"clear-record-filter", "清除搜索记录过滤"}, {"actions", "结果操作"}} {
+		labels = append(labels, searchview.Label{Key: label.key, Text: text(label.text)})
+	}
+	icons := []searchview.Icon{}
+	for _, name := range []string{"close", "clock", "up", "down", "new-tab", "toc", "star"} {
+		icons = append(icons, searchview.Icon{Name: name, SVG: appIcons[name]})
+	}
+	f.model = searchview.New(v, style, p.searchDocument, reading, selectedResultRows(p), context, records, a.searchResultMenu(&f, text), labels, icons)
+	return f
+}

@@ -1,0 +1,54 @@
+package commandaudit
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+func TestFileBodyDomainAndHostRejectRetainedAuthorityAndSnapshotReplay(t *testing.T) {
+	for _, tc := range []struct{ path, source, want string }{
+		{"internal/app/filebody_reading.go", `func(p *page)acceptsBodyPose(report Report)bool{return true}`, "source or result guard missing"},
+		{"internal/app/filebody_host.go", `func(a *App)consumeFileBodyReport(f Frame, report Report){a.registerNativeInput(input.Key,input.Element);if !f.page.bodySource.Owns(report.Mount){return}}`, "registers input or reading before mount validation"},
+		{"internal/app/other.go", `func(p *page)writePose(r Report){p.installBodyComponentPose(r)}`, "result capability escapes concrete owner"},
+		{"internal/readingcontrol/helper.go", `import "github.com/egoist/mygo/ui/editor";type Text struct{state *editor.State}`, "retains native component state"},
+		{"internal/readingcontrol/helper.go", `import "github.com/egoist/mygo/ui/editor";type Text struct{reading editor.ReadingState}`, "text index retains reading or native authority"},
+		{"internal/readingcontrol/helper.go", `import "github.com/egoist/mygo/ui/editor";func(t *Text)Buffer()*editor.Buffer{return t.buffer}`, "API leaks writable state"},
+		{"internal/readingcontrol/helper.go", `import "github.com/egoist/mygo/ui/editor";func CloneReading(value editor.ReadingState)editor.ReadingState{return value}`, "detached value guard missing"},
+		{"internal/filereading/nested/helper.go", `import "xggit/internal/gitread";func helper(){_=gitread.Open}`, "imports execution or UI authority"},
+		{"internal/filereading/helper.go", `import "github.com/egoist/mygo/ui/editor";type Model struct{state *editor.State}`, "retains native component state"},
+		{"internal/filereading/helper.go", `import "github.com/egoist/mygo/ui/editor";type native editor.State`, "aliases authority"},
+		{"internal/filereading/helper.go", `type Model struct{hidden []func()}`, "retains callback authority"},
+		{"internal/filereading/helper.go", `import "github.com/egoist/mygo/ui/editor";func(m *Model)Buffer()*editor.Buffer{return m.source}`, "API leaks writable state"},
+		{"internal/filereading/helper.go", `func(m *Model)Install(value filebodyview.Reading){m.reading=copyReading(value);helper()}`, "snapshot installation executes actions"},
+		{"internal/filereading/helper.go", `func(m *Model)Reading()filebodyview.Reading{return m.reading}`, "detached value guard missing"},
+		{"internal/filereading/helper.go", `func helper(m *Model){m.source.Reset("edited")}`, "mutates text or native UI"},
+		{"internal/app/app.go", `type page struct{code *editor.State}`, "page retains native reader"},
+		{"internal/app/filebody_reading.go", `func(p *page)captureBodyComponentPose(){p.preview=1}`, "primitive capture writes business state"},
+		{"internal/app/filebody_reading.go", `func(p *page)captureBodyComponentPose(){hidden(p)}`, "primitive capture calls unbounded helper"},
+		{"internal/app/filebody_result.go", `func(a *App)installSnapshotFileBody(plan *fileBodyRead,result fileBodyResult)bool{a.installFileBodyResult(plan,result);return true}`, "source or result guard missing"},
+		{"internal/app/view.go", `func configureDiffEOF(){}`, "retired reader authority returned"},
+		{"internal/filebodyui/expansion.go", `func(n *native)helper(){n.diff.ExpandRegionAt(1,"up","above")}`, "executes business reading action"},
+		{"internal/filebodyui/expansion.go", `func(n *native)installExpansionGeometry(frame filebodyview.Snapshot)bool{n.diff.ExpandRegionAt(1,"up","above");return true}`, "native expansion geometry guard missing"},
+	} {
+		t.Run(tc.want, func(t *testing.T) {
+			root := t.TempDir()
+			writeSource(t, root, "base.go", fixture)
+			path := filepath.Join(root, tc.path)
+			if err := os.MkdirAll(filepath.Dir(path), 0700); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(path, []byte("package fixture\n"+tc.source), 0600); err != nil {
+				t.Fatal(err)
+			}
+			r, err := Scan(root)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !strings.Contains(strings.Join(Check(r, reviewed(r)), "\n"), tc.want) {
+				t.Fatal("review hid file reading authority", r.Violations)
+			}
+		})
+	}
+}

@@ -1,0 +1,233 @@
+package app
+
+import "xggit/internal/stdreader"
+
+import "xggit/internal/stdwidgets"
+
+import (
+	"os"
+	"os/exec"
+	"path/filepath"
+	"reflect"
+	"testing"
+	"time"
+	"xggit/internal/gitread"
+)
+
+func externalDrain(t *testing.T, a *App, p *page, q chan func()) {
+	t.Helper()
+	for a.current().external.job.busy || p.historyJob.busy || p.detailJob.busy || p.fileJob.busy {
+		fileSelectionApply(t, q)
+	}
+}
+func TestExternalHistoryPreservesDraftSelectionBodyAndReading(t *testing.T) {
+	a, p, q := historyReadFixture(t)
+	a.prefs.HistoryBatch = 1
+	s := a.current()
+	p.query.Text = ""
+	p.query.Kind = ""
+	p.queryText = "unsent draft"
+	p.queryPath = "unsent path"
+	p.restoreHistoryPosition(stdwidgets.ListPosition{Row: 1, Offset: 3})
+	originalBody := p.body
+	original := capturePage(p)
+	commands := len(a.commands.executions)
+	locSeq := s.locateJob.seq
+	a.maintainExternalReads()
+	externalDrain(t, a, p, q)
+	if p.externalDirty {
+		a.maintainExternalReads()
+		externalDrain(t, a, p, q)
+	}
+	// A real external commit moves HEAD, while the selected immutable commit stays.
+	if err := os.WriteFile(filepath.Join(p.repo.Path, "new.txt"), []byte("external\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	for _, args := range [][]string{{"add", "new.txt"}, {"-c", "commit.gpgsign=false", "commit", "-m", "external update"}} {
+		if out, e := exec.Command("git", append([]string{"-C", p.repo.Path}, args...)...).CombinedOutput(); e != nil {
+			t.Fatal(e, string(out))
+		}
+	}
+	s.external.next = time.Time{}
+	a.maintainExternalReads()
+	externalDrain(t, a, p, q)
+	if !p.externalDirty {
+		t.Fatal("external HEAD did not invalidate history")
+	}
+	a.maintainExternalReads()
+	externalDrain(t, a, p, q)
+	got := capturePage(p)
+	if p.externalDirty || len(p.commits) != 3 || got.Commit != original.Commit || got.TopCommit != original.TopCommit || got.SearchText != original.SearchText || !reflect.DeepEqual(got.Inputs, original.Inputs) || p.body != originalBody || len(a.commands.executions) != commands || s.locateJob.seq != locSeq {
+		t.Fatalf("preservation mismatch dirty=%v count=%d old=%+v got=%+v", p.externalDirty, len(p.commits), original, got)
+	}
+}
+func TestExternalHistoryRejectsLateDraftAndPanelChange(t *testing.T) {
+	for _, change := range []string{"draft", "panel"} {
+		t.Run(change, func(t *testing.T) {
+			a, p, q := historyReadFixture(t)
+			s := a.current()
+			s.external = &externalRepository{}
+			p.externalDirty = true
+			original := p.body
+			a.maintainExternalReads()
+			if !p.historyJob.busy || p.restoreDetail != nil {
+				t.Fatal("auto read interfered with command restore state")
+			}
+			if change == "draft" {
+				p.queryText = "newer unsent"
+			} else {
+				p.filesHidden = !p.filesHidden
+			}
+			externalDrain(t, a, p, q)
+			if !p.externalDirty || p.body != original {
+				t.Fatal("late result published")
+			}
+			if change == "draft" && p.queryText != "newer unsent" {
+				t.Fatal("draft overwritten")
+			}
+		})
+	}
+}
+func TestExternalWorkingRepeatedEditAndFailedReadPreserveBody(t *testing.T) {
+	a, p, q := historyReadFixture(t)
+	s := a.current()
+	p.kind = "working"
+	p.comparison = gitread.Comparison{New: "WORKTREE", Scope: "unstaged"}
+	p.scope = "unstaged"
+	path := filepath.Join(p.repo.Path, "README.md")
+	for i, body := range []string{"first external edit\n", "second external edit\n"} {
+		var expected stdreader.DiffReadingState
+		if i == 1 {
+			expected = p.body.Reading().Diff
+			expected.Y = 29
+			expected.Sides[1].Find = "unsent-find"
+			expected.Sides[1].FindOpen = true
+			restoreBodyDiffFixture(p, expected)
+		}
+		if err := os.WriteFile(path, []byte(body), 0600); err != nil {
+			t.Fatal(err)
+		}
+		if s.external != nil {
+			s.external.next = time.Time{}
+		}
+		a.maintainExternalReads()
+		externalDrain(t, a, p, q)
+		a.maintainExternalReads()
+		externalDrain(t, a, p, q)
+		if i == 1 && !reflect.DeepEqual(p.body.Reading().Diff, expected) {
+			t.Fatalf("worktree reading lost: old=%+v new=%+v", expected, p.body.Reading().Diff)
+		}
+		if string(p.raw) != body {
+			t.Fatalf("worktree did not update: %q", p.raw)
+		}
+	}
+	old := p.body
+	a.prefs.GitExecutable = "/missing/git"
+	s.external.next = time.Time{}
+	a.maintainExternalReads()
+	externalDrain(t, a, p, q)
+	if p.body != old || s.external.issue == "" {
+		t.Fatal("failed observation destroyed body or lacked error")
+	}
+}
+
+func TestExternalObservationDoesNotInvalidateStableUIToken(t *testing.T) {
+	a, p, q := historyReadFixture(t)
+	a.maintainExternalReads()
+	externalDrain(t, a, p, q)
+	a.maintainExternalReads()
+	externalDrain(t, a, p, q)
+	before := a.UIState().Token
+	a.current().external.next = time.Time{}
+	a.maintainExternalReads()
+	if got := a.UIState().Token; got != before {
+		t.Fatal("poll admission invalidated token", before, got)
+	}
+	externalDrain(t, a, p, q)
+	if got := a.UIState().Token; got != before {
+		t.Fatal("no-op completion invalidated token", before, got)
+	}
+}
+func TestExternalDefersPendingFileSelection(t *testing.T) {
+	a, p, q := historyReadFixture(t)
+	s := a.current()
+	s.external = &externalRepository{}
+	p.externalDirty = true
+	r := a.ExecuteUICommand(a.pageCommandRequest("file.select", `{"path":"other.txt"}`))
+	if r.Status != "accepted" {
+		t.Fatal(r)
+	}
+	seq := p.historyJob.seq
+	a.maintainExternalReads()
+	if p.historyJob.seq != seq {
+		t.Fatal("auto read started during command")
+	}
+	externalDrain(t, a, p, q)
+	done, _ := a.UICommandResult(r.RequestID)
+	if done.Status != "completed" || p.currentPath != "other.txt" || !p.externalDirty {
+		t.Fatal("automatic refresh overtook selection", done, p.currentPath)
+	}
+}
+func TestExternalPresentationKeyStableForSelectionsAndDirectories(t *testing.T) {
+	a, p, _ := historyReadFixture(t)
+	p.selected.Add("one")
+	p.selected.Add("two")
+	p.openDirs.Add("src")
+	p.openDirs.Add("docs")
+	key := externalPageKey(a.current(), p)
+	for i := 0; i < 100; i++ {
+		if got := externalPageKey(a.current(), p); got != key {
+			t.Fatal("unordered selection produced unstable fence")
+		}
+	}
+}
+func TestExternalHistoryKeepsFilteredExpansionAndActualWindowStart(t *testing.T) {
+	a, p, q := historyReadFixture(t)
+	s := a.current()
+	s.external = &externalRepository{}
+	p.query.Text = ""
+	p.query.Kind = ""
+	p.historyStart = 1
+	p.filterTreeActive = true
+	p.filterTreeOpen = []string{"before-filter"}
+	p.openDirs.Clear()
+	p.openDirs.Add("matching/current")
+	p.externalDirty = true
+	a.maintainExternalReads()
+	externalDrain(t, a, p, q)
+	if p.historyStart != 0 || p.query.Skip != 0 {
+		t.Fatal("anchor shifted window but restored obsolete skip", p.historyStart, p.query.Skip)
+	}
+	if !p.openDirs.Has("matching/current") || p.openDirs.Has("before-filter") {
+		t.Fatal("filtered live expansion was overwritten")
+	}
+}
+func TestExternalObservationKeepsMultipleBranchScope(t *testing.T) {
+	a, p, q := historyReadFixture(t)
+	s := a.current()
+	for _, branch := range []string{"include-one", "include-two"} {
+		if out, e := exec.Command("git", "-C", p.repo.Path, "branch", branch, map[string]string{"include-one": p.commits[0].OID, "include-two": p.commits[1].OID}[branch]).CombinedOutput(); e != nil {
+			t.Fatal(e, string(out))
+		}
+	}
+	s.current().included = map[string]bool{"refs/heads/include-one": true, "refs/heads/include-two": true}
+	s.current().hidden = map[string]bool{"refs/heads/not-included": true}
+	p.query.Text = ""
+	p.query.Kind = ""
+	p.queryText = "scope draft"
+	beforeIncluded, beforeHidden := preferenceKey(s.current().included), preferenceKey(s.current().hidden)
+	a.maintainExternalReads()
+	externalDrain(t, a, p, q)
+	a.maintainExternalReads()
+	externalDrain(t, a, p, q)
+	if preferenceKey(s.current().included) != beforeIncluded || preferenceKey(s.current().hidden) != beforeHidden || p.queryText != "scope draft" || len(p.query.Tips) != 2 {
+		t.Fatal("observation changed branch range", p.query.Tips)
+	}
+}
+func TestHeadlessWorkspaceFrameDoesNotStartObserver(t *testing.T) {
+	a, _, _ := historyReadFixture(t)
+	a.beginWorkspaceFrame()
+	if a.current().external != nil {
+		t.Fatal("headless frame started background Git observation")
+	}
+}

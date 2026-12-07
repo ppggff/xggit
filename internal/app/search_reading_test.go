@@ -1,0 +1,140 @@
+package app
+
+import (
+	"context"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"testing"
+	"xggit/internal/searchread"
+	"xggit/internal/workspacenav"
+
+	"github.com/egoist/mygo/ui"
+	"xggit/internal/gitread"
+)
+
+func TestSearchContextRejectsChangedFile(t *testing.T) {
+	hit := gitread.Match{Line: 2, Text: "target"}
+	if lines, err := searchread.ContextLines([]byte("before\ntarget\nafter\n"), hit); err != nil || len(lines) != 3 {
+		t.Fatal(lines, err)
+	}
+	for _, data := range []string{"before\nchanged\n", "short"} {
+		if _, err := searchread.ContextLines([]byte(data), hit); err == nil {
+			t.Fatal("stale content accepted")
+		}
+	}
+}
+func TestHistoryDisplayHighlightUsesAppliedQuery(t *testing.T) {
+	p := newPage(nil, "", "history")
+	p.query = gitread.Query{Kind: "提交信息", Text: "a.b"}
+	p.queryText = "other"
+	p.searchRegexp = true
+	ranges := func(text, field string) [][]int {
+		if r := p.historyFieldMatcher(field); r != nil {
+			return r.FindAllStringIndex(text, -1)
+		}
+		return nil
+	}
+	if len(ranges("A.B axb", "subject")) != 1 || len(ranges("a.b", "author")) != 0 {
+		t.Fatal("draft or wrong field")
+	}
+	p.query.Regexp = true
+	if len(ranges("A.B axb", "subject")) != 2 {
+		t.Fatal("POSIX ERE display")
+	}
+	p.query.Kind = "代码变更"
+	if len(ranges("a.b", "subject")) != 0 {
+		t.Fatal("pickaxe decorated unrelated subject")
+	}
+	if displaySearchMatcher("[", true) != nil {
+		t.Fatal("invalid expression")
+	}
+}
+func TestSavedRenderedPreviewRestoredAfterRealFileLoad(t *testing.T) {
+	dir := t.TempDir()
+	git := func(args ...string) {
+		t.Helper()
+		c := exec.Command("git", append([]string{"-C", dir, "-c", "commit.gpgsign=false"}, args...)...)
+		c.Env = append(os.Environ(), "GIT_CONFIG_GLOBAL=/dev/null", "GIT_CONFIG_NOSYSTEM=1", "GIT_AUTHOR_NAME=Test", "GIT_AUTHOR_EMAIL=test@example.test", "GIT_COMMITTER_NAME=Test", "GIT_COMMITTER_EMAIL=test@example.test")
+		if b, e := c.CombinedOutput(); e != nil {
+			t.Fatalf("%v %s", e, b)
+		}
+	}
+	git("init", "-q")
+	if err := os.WriteFile(filepath.Join(dir, "README.md"), []byte("# Heading\n\n**text**\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	git("add", ".")
+	git("commit", "-qm", "preview")
+	r, err := gitread.Open(context.Background(), dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	saved := savedPage{CurrentPath: "README.md", SourceRev: r.Head, Mode: 1, Preview: 2, Comparison: gitread.Comparison{New: r.Head}}
+	for _, wrong := range []bool{false, true} {
+		p := newPage(r, "file", "compare")
+		applyPageInputs(p, saved)
+		if wrong {
+			p.restoreReading.CurrentPath = "other.md"
+		}
+		f := gitread.File{Path: "README.md"}
+		apply, err := readFile(context.Background(), r, p.comparison, p.mode, p.side, p.scope, false, f)
+		if err != nil {
+			t.Fatal(err)
+		}
+		setFileIdentity(p, f)
+		apply.install(&App{}, p)
+		want := 2
+		if wrong {
+			want = 1
+		}
+		if p.preview != want || p.restoreReading != nil || p.md == nil || !strings.Contains(string(p.raw), "Heading") {
+			t.Fatalf("preview=%d want %d", p.preview, want)
+		}
+	}
+	p := newPage(r, "", "")
+	p.restoreReading = &savedPage{Preview: 2}
+	applyPageInputs(p, savedPage{})
+	if p.restoreReading != nil {
+		t.Fatal("old restore intent leaked")
+	}
+	// Unsupported rendered files retain the readable fallback.
+	p = &page{preview: 1, currentPath: "file.txt", restoreReading: &savedPage{CurrentPath: "file.txt", Preview: 2}}
+	restoreReadingPreview(p)
+	if p.preview != 1 {
+		t.Fatal("unavailable renderer selected")
+	}
+}
+
+func TestSearchResultAndContextBothRemainVisible(t *testing.T) {
+	a := &App{prefs: defaults()}
+	p := newPage(&gitread.Repo{}, "search", "search")
+	p.sourceRev = strings.Repeat("a", 40)
+	p.queryText = "target"
+	p.matches = []gitread.Match{{Path: "a.go", Line: 2, Text: "target", Ranges: []gitread.MatchRange{{Start: 0, End: 6}}}}
+	p.matchRow = 0
+	p.searchReading = searchReading{row: 0, files: 1, text: "target", path: "a.go", lines: []string{"before", "target", "after"}, hits: map[int]gitread.Match{2: p.matches[0]}}
+	s := &session{repo: p.repo, pages: workspacenav.Of(p)}
+	a.sessions = workspacenav.Of(s)
+	p.searchReading.index = searchread.Index(p.matches)
+	p.matchSelected.Add(0)
+	tt := ui.NewTester(func(c *ui.Context) { a.matchesView(c, s, p) }, 1000, 600)
+	row, ok := tt.Find("target")
+	context, found := tt.Find("a.go:2")
+	count, counted := tt.Find("1 个文件 · 1 行匹配")
+	if !ok || !found || !counted || row.H < 12 || context.Y < 200 || context.Y >= 550 || count.Y > 600 {
+		t.Fatal("search split lost results or context", row, context, count)
+	}
+}
+
+func TestReplacingSearchResultsRejectsOldContextCompletion(t *testing.T) {
+	p := newPage(nil, "", "")
+	stale := p.searchReading.job.seq
+	p.searchReading.job.busy = true
+	p.resetSearchResults(nil, nil, "new", false)
+	(&App{}).completeTask(&p.searchReading.job, stale, func() { p.searchReading.path = "stale" }, nil, discardCanceledRead)
+	if p.searchReading.path != "" || p.searchReading.job.busy || p.title != "搜索 · new" {
+		t.Fatal("stale completion", p.searchReading)
+	}
+}

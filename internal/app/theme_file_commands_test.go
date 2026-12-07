@@ -1,0 +1,359 @@
+package app
+
+import (
+	"bytes"
+	"crypto/sha256"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+	"syscall"
+	"testing"
+
+	"github.com/egoist/mygo"
+
+	"xggit/internal/workspacenav"
+)
+
+func themeFileFixture(t *testing.T) (*App, chan func(), string, []byte) {
+	t.Helper()
+	a, _, _ := operationFixture(t)
+	q := fileSelectionQueue(a)
+	path := filepath.Join(t.TempDir(), "theme.json")
+	data := []byte(`{"version":1,"id":"custom:foreign","name":"Imported","base":"gitweb","colors":{"ui.Background":"#102030"}}`)
+	if err := os.WriteFile(path, data, 0600); err != nil {
+		t.Fatal(err)
+	}
+	// Local file operations must not probe, resolve or inherit this invalid Git.
+	a.prefs.GitExecutable = filepath.Join(t.TempDir(), "missing-git")
+	return a, q, path, data
+}
+
+func TestThemeImportAtomicActualFactSettingsAndSnapshotRestore(t *testing.T) {
+	a, q, path, data := themeFileFixture(t)
+	installSettingsViewFixture(a)
+	a.settingsDraft.Font = "unsubmitted"
+	before := preferenceKey(a.prefs)
+	cancels := 0
+	a.current().undo.cancel = func() { cancels++ }
+	r := a.ExecuteUICommand(a.pageExportRequest("theme.import", uiCommandArgs{Path: path}))
+	if r.Status != "accepted" || len(r.Receipts) != 0 || a.themeEditor.Open || !a.settings || a.chooseJob.binding != nil || cancels != 0 {
+		t.Fatal("import changed state before read success", r, cancels)
+	}
+	r = waitExport(t, a, q, r)
+	facts := presentationFacts(r, "theme.imported")
+	if r.Status != "completed" || len(facts) != 1 || a.settings || !a.themeEditor.Open || !a.themeEditor.ReturnSettings || a.themeEditor.Draft.ID != "" || a.themeEditor.Hex != "#102030" || a.settingsDraft.Font != "unsubmitted" || preferenceKey(a.prefs) != before {
+		t.Fatal("import applied/saved or lost settings draft", r)
+	}
+	f := facts[0].After.Theme
+	if f.FilePath != path || f.FileBytes != len(data) || f.FileKey != fmt.Sprintf("%x", sha256.Sum256(data)) || f.EditorKey != preferenceKey(a.themeEditor) || r.Tasks[0].Binding != nil || r.Tasks[0].ExecutionID != r.RequestID {
+		t.Fatal("missing actual owned read fact", r)
+	}
+	stored := storedReceipts(t, a, r.ActionID)
+	if stored.History == nil || len(stored.History.Executions) != 1 || stored.History.Executions[0].Route != "dedicated" {
+		t.Fatal(stored)
+	}
+	v := a.commands.executions[r.RequestID].themeImport
+	if v.palettes != nil || v.original.Open || v.path != "" {
+		t.Fatal("terminal retained draft plan")
+	}
+	a.resume = &workspaceRuntime{inputs: map[string]inputPosition{}}
+	snapshot, err := a.workspaceSnapshot()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var w workspaceState
+	if err := json.Unmarshal(snapshot, &w); err != nil {
+		t.Fatal(err)
+	}
+	b := &App{prefs: a.prefs, resume: &workspaceRuntime{panels: &w.Panels}}
+	b.restorePanels()
+	if preferenceKey(b.themeEditor) != preferenceKey(a.themeEditor) || b.chooseJob.busy || b.exportJob.busy || len(b.commands.executions) != 0 || b.settingsDraft.Font != "unsubmitted" {
+		t.Fatal("restore executed import or lost draft")
+	}
+}
+
+func TestThemeImportFailuresAndDialogCancelLeaveOriginalState(t *testing.T) {
+	for _, scenario := range []string{"invalid", "oversize", "directory", "fifo", "missing", "dialog-error", "dialog-cancel"} {
+		t.Run(scenario, func(t *testing.T) {
+			a, q, path, _ := themeFileFixture(t)
+			themeRun(t, a, "theme.editor", uiCommandArgs{})
+			themeRun(t, a, "theme.draft", uiCommandArgs{Fields: []commandFormField{{Name: "hex", Value: "#12"}}})
+			before, prefs := preferenceKey(a.themeEditor), preferenceKey(a.prefs)
+			want := "failed"
+			switch scenario {
+			case "invalid":
+				os.WriteFile(path, []byte(`{"bad":true}`), 0600)
+			case "oversize":
+				os.WriteFile(path, bytes.Repeat([]byte("x"), 65537), 0600)
+			case "directory":
+				path = filepath.Dir(path)
+			case "fifo":
+				path = filepath.Join(filepath.Dir(path), "pipe")
+				if err := syscall.Mkfifo(path, 0600); err != nil {
+					t.Fatal(err)
+				}
+			case "missing":
+				path += "-missing"
+			case "dialog-error":
+				path = ""
+				a.themeOpen = func(mygo.OpenDialogOptions) ([]string, error) { return nil, errors.New("owned picker failed") }
+			case "dialog-cancel":
+				path = ""
+				want = "canceled"
+				a.themeOpen = func(mygo.OpenDialogOptions) ([]string, error) { return nil, nil }
+			}
+			r := waitExport(t, a, q, a.ExecuteUICommand(a.pageExportRequest("theme.import", uiCommandArgs{Path: path})))
+			taskStatus := "error"
+			if want == "canceled" {
+				taskStatus = "canceled"
+			}
+			if r.Status != want || len(r.Receipts) != 0 || preferenceKey(a.themeEditor) != before || preferenceKey(a.prefs) != prefs || r.Tasks[0].Status != taskStatus {
+				t.Fatal("failed import replaced original", r)
+			}
+			found := false
+			for _, record := range a.actions.Snapshot() {
+				if record.ID == r.ActionID {
+					found = true
+					if record.Status != want || want == "canceled" && record.AfterApplied {
+						t.Fatal("actual cancellation misreported", record.Status, record.AfterApplied)
+					}
+				}
+			}
+			if !found {
+				t.Fatal("missing operation outcome")
+			}
+		})
+	}
+}
+
+func TestThemeImportLateResultsCannotReplaceNewDraftOrRun(t *testing.T) {
+	for _, scenario := range []string{"cancel-reopen", "task-cancel", "draft-aba", "settings", "new-run", "exit"} {
+		t.Run(scenario, func(t *testing.T) {
+			a, q, path, _ := themeFileFixture(t)
+			themeRun(t, a, "theme.editor", uiCommandArgs{})
+			entered, release := make(chan struct{}), make(chan struct{})
+			a.themeOpen = func(mygo.OpenDialogOptions) ([]string, error) { close(entered); <-release; return []string{path}, nil }
+			r := a.ExecuteUICommand(a.pageExportRequest("theme.import", uiCommandArgs{}))
+			<-entered
+			switch scenario {
+			case "cancel-reopen":
+				themeRun(t, a, "theme.cancel", uiCommandArgs{})
+				themeRun(t, a, "theme.editor", uiCommandArgs{Target: "gitweb"})
+			case "task-cancel":
+				a.cancelTaskFromUI(a.jobCancelRequest(&a.chooseJob))
+			case "draft-aba":
+				a.themeImportEpoch += 2
+			case "settings":
+				a.settingsDraft.Font = "replacement"
+			case "new-run":
+				a.commands.run = "other-run"
+			case "exit":
+				a.cancelUICommands()
+				a.chooseJob.stop()
+				a.closing = true
+			}
+			before := preferenceKey(a.themeEditor)
+			close(release)
+			fileSelectionApply(t, q)
+			r, _ = a.UICommandResult(r.RequestID)
+			if r.Status != "canceled" || len(r.Receipts) != 0 || preferenceKey(a.themeEditor) != before {
+				t.Fatal("late import changed replacement state", r)
+			}
+		})
+	}
+}
+
+func TestThemeExportFrozenLocalFileAndActualFact(t *testing.T) {
+	a, q, _, _ := themeFileFixture(t)
+	themeRun(t, a, "theme.editor", uiCommandArgs{Target: "gitweb"})
+	original := cloneTheme(a.themeEditor.Draft)
+	path := filepath.Join(t.TempDir(), "export.json")
+	entered, release := make(chan struct{}), make(chan struct{})
+	a.exportSave = func(mygo.SaveDialogOptions) (string, error) { close(entered); <-release; return path, nil }
+	r := a.ExecuteUICommand(a.pageExportRequest("theme.export", uiCommandArgs{}))
+	if r.Status != "accepted" || len(r.Receipts) != 0 || a.exportJob.binding != nil {
+		t.Fatal(r)
+	}
+	<-entered
+	themeRun(t, a, "theme.edit", uiCommandArgs{Name: "new draft", Role: "ui.Text", Color: "#102030"})
+	themeRun(t, a, "theme.cancel", uiCommandArgs{})
+	a.sessions = workspacenav.Tabs[*session]{}
+	close(release)
+	r = waitExport(t, a, q, r)
+	data, err := os.ReadFile(path)
+	var got customTheme
+	decodeErr := json.Unmarshal(data, &got)
+	facts := presentationFacts(r, "file.exported")
+	if err != nil || decodeErr != nil || r.Status != "completed" || preferenceKey(got) != preferenceKey(original) || len(facts) != 1 || a.themeEditor.Open || len(a.prefs.CustomThemes) != 0 {
+		t.Fatal("export retargeted draft", r, err)
+	}
+	f := facts[0].After.Export
+	if f.Kind != "theme" || f.Source.PageID != "" || f.Destination != path || f.Bytes != int64(len(data)) || f.Key != fmt.Sprintf("%x", sha256.Sum256(data)) || a.exportNotice != path || r.Tasks[0].Binding != nil {
+		t.Fatal("wrong export fact", r)
+	}
+	assertNoExportTemps(t, path)
+}
+
+func TestThemeExportSavedDefinitionAndConfirmedDialogOutcomes(t *testing.T) {
+	for _, scenario := range []string{"saved", "confirmed-replace", "dialog-cancel", "dialog-error"} {
+		t.Run(scenario, func(t *testing.T) {
+			a, q, _, _ := themeFileFixture(t)
+			themeRun(t, a, "theme.editor", uiCommandArgs{Target: "gitweb"})
+			themeRun(t, a, "theme.save", uiCommandArgs{})
+			id := a.prefs.Theme
+			args := uiCommandArgs{Target: id}
+			path := filepath.Join(t.TempDir(), "theme.json")
+			if scenario == "saved" {
+				args.Path = path
+			}
+			if scenario == "confirmed-replace" {
+				os.WriteFile(path, []byte("confirmed previous contents"), 0600)
+			}
+			a.exportSave = func(mygo.SaveDialogOptions) (string, error) {
+				if scenario == "dialog-cancel" {
+					return "", nil
+				}
+				if scenario == "dialog-error" {
+					return "", errors.New("owned save dialog error")
+				}
+				return path, nil
+			}
+			before := preferenceKey(a.prefs)
+			r := waitExport(t, a, q, a.ExecuteUICommand(a.pageExportRequest("theme.export", args)))
+			if preferenceKey(a.prefs) != before || a.themeEditor.Open {
+				t.Fatal("export applied editor or preferences", r)
+			}
+			if scenario == "dialog-cancel" || scenario == "dialog-error" {
+				want := "failed"
+				if scenario == "dialog-cancel" {
+					want = "canceled"
+				}
+				if r.Status != want || len(r.Receipts) != 0 {
+					t.Fatal(r)
+				}
+				if _, err := os.Stat(path); !os.IsNotExist(err) {
+					t.Fatal("failed export created destination", err)
+				}
+			} else {
+				data, err := os.ReadFile(path)
+				var got customTheme
+				if err != nil || json.Unmarshal(data, &got) != nil || got.ID != id || r.Status != "completed" || len(presentationFacts(r, "file.exported")) != 1 {
+					t.Fatal(r, err)
+				}
+			}
+			assertNoExportTemps(t, path)
+		})
+	}
+}
+
+func TestThemeExportExplicitPathNoClobberFailureAndCancel(t *testing.T) {
+	for _, scenario := range []string{"exists", "raced", "cancel", "failure"} {
+		t.Run(scenario, func(t *testing.T) {
+			a, q, _, _ := themeFileFixture(t)
+			themeRun(t, a, "theme.editor", uiCommandArgs{})
+			path := filepath.Join(t.TempDir(), "out.json")
+			if scenario == "exists" {
+				os.WriteFile(path, []byte("owned"), 0600)
+			}
+			if scenario == "failure" {
+				path = filepath.Join(path, "no-parent.json")
+			}
+			before := preferenceKey(a.themeEditor)
+			r := a.ExecuteUICommand(a.pageExportRequest("theme.export", uiCommandArgs{Path: path}))
+			if scenario == "exists" {
+				if r.Status != "rejected" || len(r.Receipts) != 0 {
+					t.Fatal(r)
+				}
+				return
+			}
+			callback := <-q
+			if scenario == "raced" {
+				os.WriteFile(path, []byte("new destination"), 0600)
+			}
+			if scenario == "cancel" {
+				a.cancelTaskFromUI(a.jobCancelRequest(&a.exportJob))
+			}
+			callback()
+			r, _ = a.UICommandResult(r.RequestID)
+			want := "failed"
+			if scenario == "cancel" {
+				want = "canceled"
+			}
+			if r.Status != want || len(r.Receipts) != 0 || a.exportNotice != "" || preferenceKey(a.themeEditor) != before {
+				t.Fatal(r)
+			}
+			if scenario == "raced" {
+				data, _ := os.ReadFile(path)
+				if string(data) != "new destination" {
+					t.Fatal("overwrote raced file")
+				}
+			}
+			if scenario == "cancel" {
+				if _, err := os.Stat(path); !os.IsNotExist(err) {
+					t.Fatal("canceled file installed", err)
+				}
+			}
+			assertNoExportTemps(t, path)
+		})
+	}
+}
+
+func TestThemeFilePaletteDismissalUsesActualOriginalExecution(t *testing.T) {
+	for _, scenario := range []string{"success", "recording-disabled", "failure", "canceled", "replacement", "selection", "selection-aba"} {
+		t.Run(scenario, func(t *testing.T) {
+			a, q, path, _ := themeFileFixture(t)
+			themeRun(t, a, "navigation.open", uiCommandArgs{})
+			if scenario == "recording-disabled" {
+				a.actions.Clear()
+				a.actions.SetEnabled(false)
+				a.prefs.OperationsDisabled = true
+			}
+			if scenario == "failure" {
+				os.WriteFile(path, []byte(`bad`), 0600)
+			}
+			req := exportRequest("theme.import", uiCommandArgs{Path: path})
+			req.Source = "palette"
+			r := a.ExecuteUICommand(req)
+			if !a.palette || len(r.Receipts) != 0 {
+				t.Fatal("palette closed before actual result", r)
+			}
+			if scenario == "replacement" {
+				query := "replacement"
+				themeRun(t, a, "navigation.input", uiCommandArgs{Query: &query})
+			}
+			if scenario == "selection" || scenario == "selection-aba" {
+				original := a.navigator.selectedID
+				themeRun(t, a, "navigation.select", uiCommandArgs{Direction: "next"})
+				if a.navigator.selectedID == original {
+					t.Fatal("fixture has no second candidate")
+				}
+				if scenario == "selection-aba" {
+					themeRun(t, a, "navigation.select", uiCommandArgs{Target: original})
+				}
+			}
+			if scenario == "canceled" {
+				a.chooseJob.stop()
+			}
+			fileSelectionApply(t, q)
+			r, _ = a.UICommandResult(r.RequestID)
+			closed := presentationFacts(r, "panel.closed")
+			if scenario == "success" || scenario == "recording-disabled" {
+				if r.Status != "completed" || a.palette || len(closed) != 1 || closed[0].After.Auxiliary.Panel != "navigator" {
+					t.Fatal(r)
+				}
+				if scenario == "recording-disabled" && len(a.actions.Snapshot()) != 0 {
+					t.Fatal("disabled recorder retained action")
+				}
+				for _, receipt := range r.Receipts {
+					if receipt.ExecutionID != r.RequestID {
+						t.Fatal("unrelated close root")
+					}
+				}
+			} else if !a.palette || len(closed) != 0 {
+				t.Fatal("closed failed or replacement palette", r)
+			}
+		})
+	}
+}

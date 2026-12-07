@@ -1,0 +1,130 @@
+package app
+
+import (
+	"bytes"
+	"fmt"
+	"os/exec"
+	"testing"
+	"time"
+)
+
+func TestProgressiveBranchHistoryRetainsLiveSelectionAndReading(t *testing.T) {
+	a, _, wait := readingFixture(t)
+	ensureUndoStorage(t, a)
+	dir := t.TempDir()
+	git := func(input string, args ...string) {
+		t.Helper()
+		cmd := exec.Command("git", append([]string{"-C", dir}, args...)...)
+		cmd.Stdin = bytes.NewBufferString(input)
+		if out, err := cmd.CombinedOutput(); err != nil {
+			t.Fatalf("git %v: %v %s", args, err, out)
+		}
+	}
+	git("", "init", "-q", "-b", "main")
+	var records bytes.Buffer
+	for i := 1; i <= 2100; i++ {
+		fmt.Fprintf(&records, "commit refs/heads/main\nmark :%d\ncommitter QA <qa@example.invalid> %d +0000\ndata 4\nline\n\n", i, 1700000000+i)
+	}
+	for i := 0; i < 129; i++ {
+		fmt.Fprintf(&records, "reset refs/heads/topic-%03d\nfrom :2090\n\n", i)
+	}
+	git(records.String(), "fast-import", "--quiet")
+	readRun(t, a, wait, "repo.open", uiCommandArgs{Path: dir})
+	s := a.current()
+	p := s.current()
+	if len(p.commits) != 2100 {
+		t.Fatalf("open %d %s", len(p.commits), p.historyJob.result)
+	}
+	queue := make(chan func(), 60)
+	a.uiPost = func(fn func()) { queue <- fn }
+	next := func() {
+		t.Helper()
+		select {
+		case fn := <-queue:
+			fn()
+		case <-time.After(8 * time.Second):
+			t.Fatal("timeout awaiting history", len(p.commits), p.historyJob.result)
+		}
+	}
+	scope := func(name string) UICommandResult {
+		return a.ExecuteUICommand(a.pageExportRequest("history.scope", uiCommandArgs{Page: p.id, Mode: "only", Target: "refs/heads/" + name}))
+	}
+	initial := scope("topic-001")
+	for p.historyJob.busy || p.detailJob.busy {
+		next()
+	}
+	if len(p.commits) != 2090 {
+		st, _ := a.UICommandResult(initial.RequestID)
+		t.Fatalf("uninterrupted %d %+v err=%v", len(p.commits), st.Tasks, st.Error)
+	}
+	r := scope("topic-000")
+	next()
+	if len(p.commits) != 200 || p.historyIndex.Len() != 2090 || !p.historyJob.busy {
+		t.Fatalf("first window %d %s %s", len(p.commits), p.historyJob.result, r.Status)
+	}
+	cursor := p.commits[37].OID
+	anchor := p.commits[49].OID
+	choose := a.ExecuteUICommand(a.pageExportRequest("history.select", uiCommandArgs{Page: p.id, Mode: "replace", Commits: []string{cursor}, Cursor: cursor}))
+	if choose.Status != "accepted" && choose.Status != "completed" {
+		t.Fatal(choose.Error)
+	}
+	pos := p.historyViewportPosition()
+	pos.Row = 49
+	pos.Offset = 4
+	p.restoreHistoryPosition(pos)
+	for p.historyJob.busy || p.detailJob.busy {
+		next()
+	}
+	if view := p.historyViewportPosition(); view.Offset != 4 || p.graph.Rows[view.Row].Commit.OID != anchor {
+		t.Fatalf("lost reading anchor %+v", view)
+	}
+	if len(p.commits) != 2090 || p.commit.OID != cursor || !p.selected.Has(cursor) {
+		status, _ := a.UICommandResult(r.RequestID)
+		t.Fatalf("filled %d history=%s selected=%t error=%v tasks=%+v", len(p.commits), p.historyJob.result, p.commit.OID == cursor, status.Error, status.Tasks)
+	}
+	// Queue a replacement before allowing the old full read to publish.
+	first := scope("main")
+	next()
+	if len(p.commits) != 200 {
+		t.Fatalf("missing provisional rows: %d", len(p.commits))
+	}
+	newest := scope("topic-002")
+	for p.historyJob.busy || p.detailJob.busy {
+		next()
+	}
+	result, _ := a.UICommandResult(newest.RequestID)
+	old, _ := a.UICommandResult(first.RequestID)
+	if result.Status != "completed" || old.Status != "canceled" || len(p.commits) != 2090 || !p.appliedFilter.Included["refs/heads/topic-002"] {
+		t.Fatalf("superseded scope %s/%s, %d", old.Status, result.Status, len(p.commits))
+	}
+
+	// A deep cursor stays in the first batch even when its absolute row changes.
+	deep := p.commits[1100].OID
+	pick := a.ExecuteUICommand(a.pageExportRequest("history.select", uiCommandArgs{Page: p.id, Mode: "replace", Commits: []string{deep}, Cursor: deep}))
+	for p.detailJob.busy || p.fileJob.busy {
+		next()
+	}
+	if got, _ := a.UICommandResult(pick.RequestID); got.Status != "completed" {
+		t.Fatal(got.Error)
+	}
+	priorUndo := len(s.undo.past)
+	deepScope := scope("main")
+	next()
+	if p.historyStart == 0 || len(p.commits) != 200 || p.commit.OID != deep {
+		t.Fatal("deep cursor not installed in first window", p.historyStart, p.row)
+	}
+	for p.historyJob.busy || p.detailJob.busy {
+		next()
+	}
+	if done, _ := a.UICommandResult(deepScope.RequestID); done.Status != "completed" || p.historyStart != 0 || p.commit.OID != deep || len(s.undo.past) != priorUndo+1 {
+		t.Fatal("full window lost deep cursor or wrote duplicate undo", done.Error)
+	}
+	undo := a.ExecuteUICommand(a.pageExportRequest("history.undo", uiCommandArgs{}))
+	for p.historyJob.busy || p.detailJob.busy {
+		next()
+	}
+	if done, _ := a.UICommandResult(undo.RequestID); done.Status != "completed" || !p.appliedFilter.Included["refs/heads/topic-002"] {
+		t.Fatal("one undo must restore the previous branch", done.Error)
+	}
+
+}

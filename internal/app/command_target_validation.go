@@ -1,0 +1,50 @@
+package app
+
+import (
+	"fmt"
+	"strings"
+)
+
+func (a *App) validateRepositoryOpen(id string, args uiCommandArgs) error {
+	switch id {
+	case "repo.ssh.open":
+		if args.Path == "" {
+			return fmt.Errorf("远程仓库须为绝对路径")
+		}
+		_, _, err := sshArguments(args)
+		return err
+	case "repo.open":
+		if ref, ok := a.catalogLookup(args.Path); ok && a.catalog.store.Snapshot().Entries[ref.EntryID].Archived {
+			return fmt.Errorf("请先恢复已归档条目")
+		}
+		if args.Path == "" && a.win == nil {
+			return fmt.Errorf("此命令需要应用窗口")
+		}
+		return nil
+	default:
+		return fmt.Errorf("missing repository open target contract: %s", id)
+	}
+}
+func (a *App) validateHistorySearchTarget(args uiCommandArgs) error {
+	_, p, err := a.commandOwnerPage(args, func(p *page) bool { return p != nil })
+	if err != nil {
+		return err
+	}
+	kind, text := commandSearchKind(args.Kind), p.queryText
+	if kind == "" {
+		kind = p.queryKind
+	}
+	if args.Query != nil {
+		text = *args.Query
+	}
+	if p.kind == "search" && kind != "版本代码" {
+		return fmt.Errorf("当前页面不支持历史筛选")
+	}
+	if kind == "提交 ID / 引用" && strings.TrimSpace(text) == "" {
+		return fmt.Errorf("请输入提交 ID、分支或 tag")
+	}
+	if kind == "版本代码" && text == "" && p.kind != "search" {
+		return fmt.Errorf("请输入要查找的代码文本")
+	}
+	return nil
+}

@@ -1,0 +1,120 @@
+package app
+
+import (
+	"context"
+	"fmt"
+	"os/exec"
+	"reflect"
+	"slices"
+	"strings"
+	"testing"
+)
+
+func TestPageIsolationRelatedReferencesCreatesIndependentHistory(t *testing.T) {
+	a, p, wait, main, topic := referenceFixture(t)
+	s := a.current()
+	root, err := p.repo.Resolve(context.Background(), "HEAD~1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	readRun(t, a, wait, "history.scope", uiCommandArgs{Page: p.id, Mode: "only", Target: main})
+	p.queryText = "unsubmitted draft"
+	p.sideFilter = "original"
+	before := capturePage(p)
+	result := wait(a.ExecuteUICommand(commandRequest("history.related.open", string(commandArguments(uiCommandArgs{Page: p.id, Target: root})))))
+	q := s.current()
+	if result.Status != "completed" {
+		t.Fatalf("%s: error=%+v detail=%s comparison=%+v commit=%+v", result.Status, result.Error, q.detailJob.err, q.comparison, q.commit)
+	}
+	if q == p || q.kind != "history" || q.referenceMode != "selected" || !q.included[main] || !q.included[topic] || len(q.included) != 2 || q.relatedOrigin != root || q.sideFilter != "" || q.sideMode != "选定引用" || q.queryText != "" || q.commit.OID != root {
+		t.Fatalf("wrong new page: kind=%s included=%v selected=%s result=%s", q.kind, q.included, q.commit.OID, result.Status)
+	}
+	if !reflect.DeepEqual(before, capturePage(p)) {
+		t.Fatal("new page changed source")
+	}
+	saved := decodeAppSavedPage(encodeAppSavedPage(capturePage(q)))
+	restored := newPage(q.repo, "restore", "history")
+	applyPageInputs(restored, saved)
+	if restored.relatedOrigin != root || restored.sideMode != "选定引用" || !reflect.DeepEqual(restored.included, q.included) {
+		t.Fatal("related context not durable")
+	}
+	creationGit(t, p.repo.Path, "branch", "added-later", root)
+	readRun(t, a, wait, "page.refresh", uiCommandArgs{Page: q.id})
+	if len(q.included) != 2 || q.included["refs/heads/added-later"] {
+		t.Fatal("refresh recomputed related set")
+	}
+	// The generic selected view excludes unrelated non-reference rows.
+	view := sidebarContext(s, q)
+	if sidebarAllows(&view, "working", "") || sidebarAllows(&view, "branch", "refs/heads/added-later") || !sidebarAllows(&view, "branch", main) {
+		t.Fatal("selected view does not follow page range")
+	}
+	refs, err := q.repo.ContainingReferences(context.Background(), root)
+	if err != nil || len(refs) != 3 {
+		t.Fatal(refs, err)
+	}
+}
+
+func TestPageIsolationRelatedReferencesBackgroundAndCancellation(t *testing.T) {
+	for _, cancel := range []bool{false, true} {
+		t.Run(fmt.Sprint(cancel), func(t *testing.T) {
+			a, p, queue := historyReadFixture(t)
+			s := a.current()
+			q := newPage(p.repo, "other", "history")
+			s.pages.Append(q)
+			s.pages.SelectAt(1)
+			p.queryText = "source draft"
+			before := capturePage(p)
+			result := a.ExecuteUICommand(commandRequest("history.related.open", string(commandArguments(uiCommandArgs{Page: p.id, Target: p.repo.Head}))))
+			if result.Status != "accepted" {
+				t.Fatalf("start: %s %+v", result.Status, result.Error)
+			}
+			if cancel {
+				stopped := a.ExecuteUICommand(commandRequest("page.cancel", string(commandArguments(uiCommandArgs{Page: p.id}))))
+				if stopped.Status != "completed" {
+					t.Fatalf("cancel: %s %+v", stopped.Status, stopped.Error)
+				}
+			}
+			result = finishHistorySelection(t, a, queue, result)
+			want := 3
+			if cancel {
+				want = 2
+			}
+			if s.pages.Len() != want || s.current() != q || !reflect.DeepEqual(before, capturePage(p)) {
+				t.Fatalf("background/cancel changed source or focus: pages=%d status=%s", s.pages.Len(), result.Status)
+			}
+			if !cancel && result.Status != "completed" {
+				t.Fatalf("result: %s %+v", result.Status, result.Error)
+			}
+		})
+	}
+}
+
+func TestPageIsolationRelatedReferencesEmptyAndFailureKeepSource(t *testing.T) {
+	for _, missing := range []bool{false, true} {
+		t.Run(fmt.Sprint(missing), func(t *testing.T) {
+			a, p, wait := readingFixture(t)
+			s := a.current()
+			p.queryText = "unsent"
+			before := capturePage(p)
+			target := strings.Repeat("f", len(p.repo.Head))
+			if !missing {
+				cmd := exec.Command("git", "-C", p.repo.Path, "commit-tree", "HEAD^{tree}", "-m", "unreferenced")
+				out, err := cmd.CombinedOutput()
+				if err != nil {
+					t.Fatal(err, string(out))
+				}
+				target = strings.TrimSpace(string(out))
+			}
+			result := wait(a.ExecuteUICommand(commandRequest("history.related.open", string(commandArguments(uiCommandArgs{Page: p.id, Target: target})))))
+			if s.pages.Len() != 1 || s.current() != p || !reflect.DeepEqual(before, capturePage(p)) {
+				t.Fatal("empty/failed lookup changed source")
+			}
+			if missing && result.Status != "failed" || !missing && result.Status != "completed" {
+				t.Fatalf("unexpected status %s: %+v", result.Status, result.Error)
+			}
+			if !missing && !slices.Contains(lifecycleFacts(result), "history.references.empty") {
+				t.Fatal("empty result missing explicit receipt")
+			}
+		})
+	}
+}

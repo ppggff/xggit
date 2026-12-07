@@ -1,0 +1,322 @@
+package app
+
+import (
+	"fmt"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/egoist/mygo/ui"
+	"xggit/internal/gitread"
+	"xggit/internal/workspacenav"
+)
+
+func TestSidebarColumnsAndHoverActions(t *testing.T) {
+	a := &App{prefs: defaults()}
+	s := &session{repo: &gitread.Repo{Bare: true, Common: "test"}, refs: []gitread.Ref{{Name: "refs/heads/a", Kind: "branch"}, {Name: "refs/heads/folder/child", Kind: "branch"}}}
+	if s.current() == nil {
+		s.pages = workspacenav.Of(newPage(s.repo, "history", "history"))
+	}
+	if s.current() == nil {
+		s.pages = workspacenav.Of(newPage(s.repo, "history", "history"))
+	}
+	s.current().collapsed = map[string]bool{}
+	if s.current() == nil {
+		s.pages = workspacenav.Of(newPage(s.repo, "history", "history"))
+	}
+	s.current().included = map[string]bool{"refs/heads/a": true}
+	s.current().hidden = map[string]bool{}
+	s.current().referenceMode = "selected"
+	a.sessions = workspacenav.Of(s)
+	tt := ui.NewTester(func(c *ui.Context) { a.sidebar(c, s) }, 300, 500)
+	leaf, ok := tt.Find("a")
+	if !ok {
+		t.Fatal("missing leaf")
+	}
+	folder, ok := tt.Find("folder")
+	if !ok || folder.X != leaf.X {
+		t.Fatalf("folder and leaf names moved: %v %v", folder, leaf)
+	}
+	if _, ok := tt.Find("＋"); ok {
+		t.Fatal("idle actions visible")
+	}
+	tt.Move(leaf.X+4, leaf.Y+leaf.H/2)
+	if _, ok := tt.Find("⊘"); !ok {
+		t.Fatal("hover actions unavailable")
+	}
+	checks := 0
+	for _, text := range tt.Texts() {
+		if text == "✓" {
+			checks++
+		}
+	}
+	// The button registers its accessible label and its drawn glyph.
+	if checks != 2 {
+		t.Fatalf("hover renders %d scope checks", checks)
+	}
+	if more, ok := tt.Find("☆"); !ok || more.X+more.W > 282 {
+		t.Fatalf("actions intrude into scrollbar gutter: %v", more)
+	}
+	hovered, _ := tt.Find("a")
+	if hovered.X != leaf.X {
+		t.Fatal("hover shifted name")
+	}
+	tt.Move(295, 490)
+	if _, ok := tt.Find("⊘"); ok {
+		t.Fatal("actions remained after mouse left")
+	}
+	s.current().included = map[string]bool{}
+	s.current().hidden["refs/heads/a"] = true
+	tt.Frame()
+	hidden, _ := tt.Find("a")
+	if hidden.X != leaf.X {
+		t.Fatal("scope marker shifted name")
+	}
+}
+
+func TestRefsOnlyPreservesHistoryScope(t *testing.T) {
+	a := &App{prefs: defaults()}
+	s := &session{repo: &gitread.Repo{Common: "test"}, refs: []gitread.Ref{{Name: "refs/heads/a", Kind: "branch"}, {Name: "refs/tags/v1", Kind: "tag"}}, worktrees: []gitread.Worktree{{Path: "other"}}}
+	if s.current() == nil {
+		s.pages = workspacenav.Of(newPage(s.repo, "history", "history"))
+	}
+	if s.current() == nil {
+		s.pages = workspacenav.Of(newPage(s.repo, "history", "history"))
+	}
+	s.current().scopeRefs = map[string]bool{"refs/heads/a": true}
+	s.current().sideMode = "仅引用"
+	s.current().collapsed = map[string]bool{}
+	if s.current() == nil {
+		s.pages = workspacenav.Of(newPage(s.repo, "history", "history"))
+	}
+	s.current().included = map[string]bool{"refs/heads/a": true}
+	s.current().referenceMode = "selected"
+	a.prefs.Stars["test"] = []Bookmark{{Kind: "commit", Target: "abc", Label: "commit"}, {Kind: "branch", Target: "refs/heads/a", Label: "a"}}
+	rows := a.sideRows(s)
+	n := 0
+	for _, r := range rows {
+		if !r.Header && !r.Folder {
+			n++
+			if !isReference(r) {
+				t.Fatal(r)
+			}
+		}
+	}
+	if n != 2 || !s.current().included["refs/heads/a"] {
+		t.Fatal("lost reference or changed history")
+	}
+}
+
+func TestCommitCopiesUseFullMessageAndConfiguredHash(t *testing.T) {
+	a := &App{prefs: defaults()}
+	a.prefs.HashLength = 12
+	co := gitread.Commit{OID: strings.Repeat("abcdef", 7)[:40], Message: "Subject\n\nFull body\n\nTrailer: value"}
+	if a.short(co.OID) != co.OID[:12] || co.Message != "Subject\n\nFull body\n\nTrailer: value" {
+		t.Fatal("hash presentation altered original commit data")
+	}
+	installSettingsViewFixture(a)
+	a.settingsDraft.HashLength = 15
+	a.settings = false
+	if len(a.short(co.OID)) != 12 {
+		t.Fatal("cancel leaked draft")
+	}
+	installSettingsViewFixture(a)
+	a.settingsDraft.HashLength = 15
+	a.applySettings()
+	if len(a.short(co.OID)) != 15 {
+		t.Fatal("save failed")
+	}
+	a.prefs.HashLength = 64
+	if a.short(co.OID) != co.OID {
+		t.Fatal("short OID overflow")
+	}
+}
+func TestMetadataTooltipTimes(t *testing.T) {
+	now := time.Unix(1800000000, 0)
+	for _, tc := range []struct {
+		stamp int64
+		want  string
+	}{{0, "未记录时间"}, {now.Unix() - 90, "1分钟前"}, {now.Unix() + 7200, "2小时后"}} {
+		if got := relativeTime(tc.stamp, now); got != tc.want {
+			t.Fatal(got)
+		}
+	}
+	co := gitread.Commit{Author: "Alice", Email: "a@test", Committer: "Bob", CommitterEmail: "b@test", Time: now.Unix() - 3600, CommitTime: now.Unix() - 60}
+	if got := personTooltip(co); !strings.Contains(got, "Alice <a@test>") || !strings.Contains(got, "Bob <b@test>") {
+		t.Fatal(got)
+	}
+	if got := dateTooltip(co, now); !strings.Contains(got, "1小时前") || !strings.Contains(got, "1分钟前") {
+		t.Fatal(got)
+	}
+}
+
+func TestSidebarActionsStayOutsideScrollTrack(t *testing.T) {
+	a := &App{prefs: defaults()}
+	s := &session{repo: &gitread.Repo{Bare: true, Common: "test"}}
+	if s.current() == nil {
+		s.pages = workspacenav.Of(newPage(s.repo, "history", "history"))
+	}
+	if s.current() == nil {
+		s.pages = workspacenav.Of(newPage(s.repo, "history", "history"))
+	}
+	s.current().collapsed = map[string]bool{}
+	for i := 0; i < 100; i++ {
+		s.refs = append(s.refs, gitread.Ref{Name: fmt.Sprintf("refs/heads/branch-%03d", i), Kind: "branch"})
+	}
+	a.sessions = workspacenav.Of(s)
+	tt := ui.NewTester(func(c *ui.Context) { a.sidebar(c, s) }, 300, 300)
+	row, ok := tt.Find("branch-000")
+	if !ok {
+		t.Fatal("missing row")
+	}
+	tt.Move(row.X+4, row.Y+row.H/2)
+	more, ok := tt.Find("☆")
+	if !ok || more.X+more.W > 282 {
+		t.Fatalf("scroll track overlaps action %v", more)
+	}
+}
+func TestConditionSummaryGroupsReferenceLabels(t *testing.T) {
+	s := &session{}
+	if s.current() == nil {
+		s.pages = workspacenav.Of(newPage(s.repo, "history", "history"))
+	}
+	if s.current() == nil {
+		s.pages = workspacenav.Of(newPage(s.repo, "history", "history"))
+	}
+	s.current().included = map[string]bool{"refs/heads/a": true, "refs/tags/v1": true}
+	s.current().hidden = map[string]bool{"refs/remotes/origin/old": true}
+	s.current().referenceMode = "selected"
+	p := s.current()
+	p.query.Text = "fix"
+	p.query.Kind = "提交信息"
+	got := historyConditionsSummary(historyConditions(s, p))
+	if got != "引用：a、v1 · 隐藏：origin/old · 提交信息：fix" {
+		t.Fatal(got)
+	}
+}
+
+func TestMouseActionFocusDoesNotPinSidebarButtons(t *testing.T) {
+	t.Setenv("XGGIT_STATE_DIR", t.TempDir())
+	a := &App{prefs: defaults()}
+	s := &session{repo: &gitread.Repo{Bare: true, Common: "test"}, refs: []gitread.Ref{{Name: "refs/heads/a", Kind: "branch"}}}
+	if s.current() == nil {
+		s.pages = workspacenav.Of(newPage(s.repo, "history", "history"))
+	}
+	if s.current() == nil {
+		s.pages = workspacenav.Of(newPage(s.repo, "history", "history"))
+	}
+	s.current().collapsed = map[string]bool{}
+	a.sessions = workspacenav.Of(s)
+	tt := ui.NewTester(func(c *ui.Context) { a.sidebar(c, s) }, 300, 400)
+	r, _ := tt.Find("a")
+	tt.Move(r.X+4, r.Y+r.H/2)
+	if err := tt.Click("☆"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Move(298, 398)
+	if _, ok := tt.Find("⊘"); ok {
+		t.Fatal("mouse action focus pinned buttons after pointer left")
+	}
+	if _, ok := tt.Find("⋯"); ok {
+		t.Fatal("redundant more button remains")
+	}
+}
+func TestSidebarDisplayModesAndLegacyRestore(t *testing.T) {
+	s := &session{repo: &gitread.Repo{Path: "repo"}}
+	if s.current() == nil {
+		s.pages = workspacenav.Of(newPage(s.repo, "history", "history"))
+	}
+	if s.current() == nil {
+		s.pages = workspacenav.Of(newPage(s.repo, "history", "history"))
+	}
+	s.current().scopeRefs = map[string]bool{"inside": true, "hidden": true}
+	if s.current() == nil {
+		s.pages = workspacenav.Of(newPage(s.repo, "history", "history"))
+	}
+	s.current().hidden = map[string]bool{"hidden": true}
+	for _, tc := range []struct {
+		mode, kind, target string
+		want               bool
+	}{
+		{"全部", "working", "", true}, {"全部", "branch", "outside", true},
+		{"仅引用", "branch", "inside", true}, {"仅引用", "tag", "outside", false}, {"仅引用", "branch", "hidden", false},
+		{"隐藏的", "tag", "hidden", true}, {"隐藏的", "remote", "inside", false}, {"隐藏的", "working", "", false},
+	} {
+		s.current().sideMode = tc.mode
+		if got := sidebarAllows(s, tc.kind, tc.target); got != tc.want {
+			t.Fatal(tc, got)
+		}
+	}
+	s.pages = workspacenav.Of(newPage(s.repo, "history", "history"))
+	a := &App{prefs: defaults(), restore: []savedSession{{Path: "repo", RefsOnly: true}}}
+	a.restoreSession(s)
+	if sidebarMode(s) != "仅引用" {
+		t.Fatal("legacy mode lost")
+	}
+	s.current().sideMode = "隐藏的"
+	a.sessions = workspacenav.Of(s)
+	a.captureSessions()
+	if a.prefs.OpenSessions[0].Pages[0].Sidebar.Mode != "隐藏的" || a.prefs.OpenSessions[0].RefsOnly {
+		t.Fatal("new mode not saved independently")
+	}
+}
+
+func TestCurrentWorktreeCheckAlignsAndHidesOnHover(t *testing.T) {
+	for _, width := range []int{180, 235, 300} {
+		a := &App{prefs: defaults()}
+		s := &session{repo: &gitread.Repo{Path: "/repo", Common: "test", Branch: "main"}, refs: []gitread.Ref{{Name: "refs/heads/main", Kind: "branch"}}, worktrees: []gitread.Worktree{{Path: "/repo", Head: "abc", Branch: "refs/heads/main"}}}
+		if s.current() == nil {
+			s.pages = workspacenav.Of(newPage(s.repo, "history", "history"))
+		}
+		if s.current() == nil {
+			s.pages = workspacenav.Of(newPage(s.repo, "history", "history"))
+		}
+		s.current().collapsed = map[string]bool{}
+		if s.current() == nil {
+			s.pages = workspacenav.Of(newPage(s.repo, "history", "history"))
+		}
+		s.current().included = map[string]bool{"refs/heads/main": true}
+		s.current().hidden = map[string]bool{}
+		s.current().referenceMode = "selected"
+		a.sessions = workspacenav.Of(s)
+		tt := ui.NewTester(func(c *ui.Context) { a.sidebar(c, s) }, width, 500)
+		idle, ok := tt.Find("当前工作区")
+		if !ok {
+			t.Fatal("missing current marker")
+		}
+		branch, ok := tt.Find("历史范围标记")
+		if !ok || branch.X != idle.X || branch.W != idle.W {
+			t.Fatal("checks not aligned", width, idle, branch, ok)
+		}
+		if markerInkColors(tt, idle) < 2 {
+			t.Fatal("current check is not visible")
+		}
+		tt.Move(float32(width)/2, idle.Y+idle.H/2)
+		if _, ok := tt.Find("◎"); !ok {
+			t.Fatalf("width %d: hover action did not appear", width)
+		}
+		if colors := markerInkColors(tt, idle); colors != 1 {
+			t.Fatal("current check not hidden on hover", colors)
+		}
+		hovered, _ := tt.Find("当前工作区")
+		if idle != hovered {
+			t.Fatalf("width %d: marker shifted on hover: %v -> %v", width, idle, hovered)
+		}
+		tt.Move(float32(width-2), 490)
+		restored, _ := tt.Find("当前工作区")
+		if restored != idle {
+			t.Fatal("marker shifted after hover", idle, restored)
+		}
+	}
+}
+
+func markerInkColors(tt *ui.Tester, r ui.Rect) int {
+	colors := map[[4]uint32]bool{}
+	for y := int(r.Y) + 1; y < int(r.Y+r.H)-1; y++ {
+		for x := int(r.X) + 1; x < int(r.X+r.W)-1; x++ {
+			red, green, blue, alpha := tt.Image().At(x, y).RGBA()
+			colors[[4]uint32{red, green, blue, alpha}] = true
+		}
+	}
+	return len(colors)
+}

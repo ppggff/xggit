@@ -1,0 +1,965 @@
+package app
+
+import "xggit/internal/stdreader"
+
+import (
+	"bytes"
+	"crypto/sha256"
+	"encoding/json"
+	"fmt"
+	"slices"
+	"sort"
+	"strconv"
+	"strings"
+	"time"
+
+	"xggit/internal/commandview"
+	"xggit/internal/fuzzymatch"
+)
+
+type uiCommandPanel struct {
+	pageTarget                                    uint64
+	panelSession, readingVersion, bodyFocusSerial uint64
+	bodyReveal                                    bool
+	open                                          bool
+	id                                            string
+	values                                        map[string]string
+	result                                        UICommandResult
+	resultJSON                                    string
+	resultKey                                     string
+	outputLimited                                 bool
+	outputExpanded                                bool
+	formRevision                                  uint64
+	inputSession                                  uint64
+	output                                        *commandText
+	outputReading                                 *stdreader.ReadingState
+	scroll                                        commandview.Reading
+	lastPoll                                      time.Time
+}
+
+func (a *App) selectPanelCommand(id string) {
+	a.commands.panel.inputSession++
+	a.commands.panel.id = id
+	a.commands.panel.values = a.commandFormDefaults(id)
+	a.bindPanelPage()
+	a.commands.panel.formRevision++
+}
+func (a *App) commandFormDefaults(id string) map[string]string {
+	p := &uiCommandPanel{id: id, values: map[string]string{}}
+	if sequenceCommandID(id) {
+		d, _ := a.formDefinition(id)
+		for _, pdef := range d.Parameters {
+			if pdef.Type == "boolean" {
+				p.values[pdef.Name] = "false"
+			}
+			if pdef.Type == "string[]" {
+				p.values[pdef.Name] = "[]"
+			}
+			if pdef.Required && len(pdef.Enum) > 0 {
+				p.values[pdef.Name] = pdef.Enum[0]
+			}
+		}
+		return commandValuesFor(a, id, p.values)
+	}
+
+	if s := a.current(); s != nil {
+		p.values["repository"] = s.repo.Identity()
+		if page := s.current(); page != nil {
+			p.values["page"] = page.id
+			p.values["query"] = page.queryText
+			p.values["kind"] = commandSearchKindID(page.queryKind)
+			p.values["regexp"] = strconv.FormatBool(page.searchRegexp)
+			p.values["path"] = page.currentPath
+			p.values["revision"] = codeSearchRevision(s, page)
+			if id == "file.history" || id == "file.blame" {
+				rev, file := commandFileSource(page, uiCommandArgs{})
+				p.values["revision"], p.values["path"] = rev, file
+			}
+		}
+	}
+	switch id {
+	case "commands.library.open", "commands.library.select":
+		p.values["target"] = a.commands.library.snapshot().Selected
+		if id == "commands.library.open" {
+			p.values["query"], p.values["kind"], p.values["source"] = a.commands.library.query, commandLibraryKind(a.commands.library.kind), commandLibrarySource(a.commands.library.source)
+		}
+	case "commands.library.filter":
+		p.values["query"], p.values["kind"] = a.commands.library.query, commandLibraryKind(a.commands.library.kind)
+		p.values["source"] = commandLibrarySource(a.commands.library.source)
+		p.values["projectionToken"] = ""
+	case "commands.form":
+		p.values["mode"], p.values["target"], p.values["fields"], p.values["projectionToken"] = "select", "ui.state", "[]", ""
+	case "panel.close":
+		p.values["panel"] = "commands"
+	case "message.open", "history.related.open":
+		if s := a.current(); s != nil && s.current() != nil {
+			page := s.current()
+			p.values["target"] = page.commit.OID
+			if page.row >= 0 && page.row < len(page.graph.Rows) {
+				p.values["target"] = page.graph.Rows[page.row].Commit.OID
+			}
+		}
+	case "results.export":
+		p.values["mode"], p.values["format"] = "all", "csv"
+		p.values["projectionToken"], p.values["selectionToken"] = "", ""
+	case "artifact.export":
+		p.values["revision"] = ""
+	case "clipboard.copy":
+		p.values["scope"] = "page"
+		p.values["kind"] = "hash"
+		if s := a.current(); s != nil && s.current() != nil {
+			p.values["target"] = s.current().commit.OID
+		}
+		p.values["revision"] = ""
+	case "history.load":
+		p.values["mode"] = "next"
+	case "history.scope":
+		p.values["mode"] = "only"
+		if s := a.current(); s != nil {
+			for _, ref := range s.refs {
+				if ref.Name == "refs/heads/"+s.repo.Branch && ref.IsCommit() {
+					p.values["target"] = ref.Name
+				}
+			}
+		}
+	case "history.order":
+		p.values["sort"] = "date"
+		if s := a.current(); s != nil && s.current().query.Order == "topo" {
+			p.values["sort"] = "topo"
+		}
+	case "history.condition.remove":
+		p.values["target"] = "all"
+	case "history.search":
+		if s := a.current(); s != nil && s.current() != nil && s.current().kind == "search" {
+			p.values["kind"] = "code"
+		}
+	case "identity.search":
+		p.values["mode"], p.values["kind"], p.values["query"], p.values["name"] = "new", "author", "", ""
+	case "artifact.open":
+		p.values["kind"] = "diff"
+	case "files.filter":
+		if s := a.current(); s != nil && s.current() != nil {
+			p.values["query"] = s.current().fileFilter
+		}
+	case "files.scope":
+		p.values["query"] = ""
+		if s := a.current(); s != nil && s.current() != nil {
+			p.values["query"] = s.current().fileFilter
+		}
+		p.values["scope"] = "all"
+	case "files.layout":
+		p.values["mode"] = "tree"
+		if s := a.current(); s != nil && s.current() != nil && s.current().flatFiles {
+			p.values["mode"] = "list"
+		}
+	case "history.locate", "tag.open":
+		// revision is an optional reference CAS, not the file-reading version.
+		p.values["revision"] = ""
+		if s := a.current(); s != nil {
+			p.values["worktree"] = s.repo.Path
+		}
+	case "repo.open":
+		p.values["path"] = ""
+	case "worktree.activate":
+		if s := a.current(); s != nil {
+			p.values["path"] = s.repo.Path
+		}
+	}
+	if s := a.current(); s != nil && s.current() != nil {
+		p.values["context"] = a.pageDiffContext(s.current())
+	}
+	p.values["host"] = a.ssh.Host
+	p.values["user"] = a.ssh.User
+	p.values["port"] = a.ssh.Port
+	p.values["git"] = a.ssh.Git
+	p.values["python"] = a.ssh.Python
+	p.values["adapter"] = a.ssh.Adapter
+	if id == "repo.ssh.open" {
+		p.values["path"] = a.ssh.Path
+	}
+	if strings.HasPrefix(id, "catalog.") {
+		p.values["kind"] = "local-git"
+		p.values["path"], p.values["git"] = "", ""
+		if a.catalog.panel.Selected != "" {
+			p.values["repository"] = a.catalog.panel.Selected
+		}
+	}
+	if strings.HasPrefix(id, "execution.") || strings.HasPrefix(id, "connection.") || strings.HasPrefix(id, "catalog.profile.") {
+		kind := "execution"
+		if strings.HasPrefix(id, "connection.") {
+			kind = "connection"
+		}
+		target := "new"
+		if parts := strings.SplitN(a.catalog.panel.ProfileSelected, "/", 2); len(parts) == 2 && parts[0] == kind {
+			target = parts[1]
+		}
+		draft := a.profileDraftValue(kind, target)
+		p.values["target"] = target
+		p.values["kind"], p.values["name"], p.values["git"], p.values["python"], p.values["host"], p.values["user"], p.values["port"], p.values["connection"] = draft.Backend, draft.Name, draft.Git, draft.Python, draft.Host, draft.User, draft.Port, draft.Connection
+		p.values["adapter"] = draft.Adapter
+		if draft.Backend == "local-git" {
+			p.values["adapter"] = "local"
+		}
+		if strings.HasPrefix(id, "catalog.profile.") {
+			p.values["kind"] = kind
+		}
+	}
+	if strings.HasPrefix(id, "theme.") {
+		p.values["target"] = a.prefs.Theme
+		p.values["path"] = ""
+		if a.themeEditor.Open {
+			p.values["name"] = a.themeEditor.Draft.Name
+			p.values["role"] = a.themeEditor.Role
+			p.values["color"] = a.themeEditor.Hex
+			if (id == "theme.export" || id == "theme.delete") && a.themeEditor.Draft.ID != "" {
+				p.values["target"] = a.themeEditor.Draft.ID
+			}
+		}
+	}
+	p.values["executable"] = a.prefs.GitExecutable
+	if a.settings {
+		p.values["executable"] = a.settingsDraft.GitExecutable
+	}
+	if id == "ui.focus" {
+		p.values["target"] = "history-search"
+	}
+	p.values["direction"] = "all"
+	if id == "blame.move" || id == "search.navigate" {
+		p.values["direction"] = "next"
+	}
+	if s := a.current(); s != nil && s.current() != nil {
+		page := s.current()
+		if strings.HasPrefix(id, "blame.") && page.blameRow >= 0 && page.blameRow < len(page.blame) {
+			p.values["line"] = strconv.Itoa(page.blame[page.blameRow].Line)
+		}
+		if strings.HasPrefix(id, "search.") && page.kind == "search" && page.matchRow >= 0 && page.matchRow < len(page.matches) {
+			p.values["path"] = page.matches[page.matchRow].Path
+			p.values["line"] = strconv.Itoa(page.matches[page.matchRow].Line)
+		}
+	}
+	if id == "sidebar.navigate" {
+		p.values["direction"] = "next"
+	}
+	if id == "image.zoom" {
+		p.values["direction"], p.values["value"] = "reset", "1"
+	}
+	if id == "diff.navigate" {
+		p.values["direction"] = "next"
+	}
+	if id == "search.input" {
+		p.values["target"] = "text"
+	}
+	if id == "file.history.configure" && a.current() != nil && a.current().current() != nil {
+		q := a.current().current()
+		p.values["onlyFile"], p.values["follow"] = strconv.FormatBool(q.onlyFile), strconv.FormatBool(q.follow)
+	}
+	if id == "markdown.toc" && a.current() != nil && a.current().current() != nil && a.current().current().toc != nil {
+		p.values["query"] = a.current().current().toc.filter
+		p.values["target"] = ""
+	}
+	if id == "editor.configure" {
+		p.values["scope"] = "defaults"
+		p.values["columns"] = "2"
+		if a.prefs.Layout == 1 {
+			p.values["columns"] = "1"
+		}
+		p.values["wrapEditor"] = "diff"
+		p.values["wrap"] = strconv.FormatBool(a.prefs.Wrap)
+		p.values["context"] = defaultDiffContext(a.prefs.DiffContext)
+	}
+	p.values["tabWidth"] = strconv.Itoa(a.prefs.TabSize)
+	p.values["whitespace"] = strconv.FormatBool(a.prefs.ShowWhitespace)
+	p.values["visible"] = "true"
+	p.values["expanded"] = "true"
+	p.values["panel"] = "sidebar"
+	if id == "layout.detail" && a.current() != nil && a.current().current() != nil {
+		p.values["expanded"] = strconv.FormatBool(!a.current().current().detailFocus)
+	}
+	if id == "detail.mode" {
+		p.values["mode"] = "tree"
+	}
+	if resultSelectionCommand(id) {
+		p.values["reveal"] = "true"
+	}
+	if id == "search.select" {
+		p.values["mode"] = "replace"
+		if a.current() != nil && a.current().current() != nil && a.current().current().kind == "search" {
+			page := a.current().current()
+			p.values["projectionToken"], p.values["selectionToken"] = resultProjectionToken(page), resultSelectionToken(page)
+			if page.matchRow >= 0 && page.matchRow < len(page.matches) {
+				hit := page.matches[page.matchRow]
+				p.values["path"], p.values["line"] = hit.Path, strconv.Itoa(hit.Line)
+			}
+		}
+	}
+	if id == "file.side" {
+		p.values["side"] = "old"
+		if a.current() != nil && a.current().current() != nil && a.current().current().scope == "conflicts" {
+			p.values["side"] = "ours"
+		}
+	}
+	if id == "file.view" {
+		p.values["mode"] = "source"
+	}
+	p.values["tree"] = "sidebar"
+	if id == "history.fold" {
+		p.values["mode"], p.values["target"] = "collapse-all", ""
+		if s := a.current(); s != nil && s.current() != nil && hasHistory(s.current()) {
+			p.values["projectionToken"] = historyProjectionToken(s.current())
+		}
+	}
+	if id == "history.select" {
+		p.values["mode"], p.values["commits"] = "replace", "[]"
+		if s := a.current(); s != nil && s.current() != nil {
+			page := s.current()
+			p.values["projectionToken"], p.values["selectionToken"] = historyProjectionToken(page), historySelectionToken(page)
+			if fixedFileRevision(page.commit.OID) {
+				data, _ := json.Marshal([]string{page.commit.OID})
+				p.values["commits"] = string(data)
+			}
+		}
+	}
+	if id == "task.cancel" {
+		p.values["repository"], p.values["page"], p.values["generation"] = "", "", ""
+	}
+	if workspaceCommand(id) && a.current() != nil {
+		p.values["repository"] = a.repositoryCommandKey(a.current())
+	}
+
+	if id == "favorite.set" || id == "favorite.move" {
+		p.values["kind"], p.values["enabled"], p.values["direction"] = "commit", "true", "up"
+		if s := a.current(); s != nil && s.current() != nil {
+			p.values["target"] = s.current().commit.OID
+		}
+	}
+	if id == "search.record.manage" {
+		p.values["mode"], p.values["target"] = "star", ""
+		if s := a.current(); s != nil {
+			xs := a.prefs.Searches[recordKey(s.repo)]
+			if len(xs) > 0 {
+				p.values["target"] = xs[0].ID
+			}
+		}
+	}
+	if id == "sidebar.configure" {
+		p.values["group"], p.values["reset"] = "", "false"
+		if s := a.current(); s != nil {
+			p.values["sort"], p.values["mode"], p.values["query"] = sidebarSortID(s.current().sideSort), sidebarModeID(s), s.current().sideFilter
+		}
+	}
+	a.diagnosticPanelValues(id, p)
+	a.contentPanelValues(id, p)
+	if strings.HasPrefix(id, "navigation.files.") {
+		v := a.versionFiles
+		p.values["revision"] = v.RevisionDraft
+		p.values["query"] = v.Query
+		p.values["kind"] = v.Kind
+		p.values["path"] = v.Selected
+	}
+	switch id {
+	case "operations.filter":
+		p.values["query"], p.values["scope"], p.values["result"] = a.actionView.filter, a.operationScopeID(), operationResultID(a.actionView.result)
+	case "operations.select":
+		p.values["target"], p.values["visible"] = a.actionView.expanded, "true"
+	case "operations.diagnostics", "operations.receipts":
+		p.values["target"] = a.actionView.expanded
+	case "repo.draft":
+		p.values["target"], p.values["fields"], p.values["projectionToken"] = "local", "[]", ""
+	case "theme.draft":
+		p.values["fields"], p.values["projectionToken"] = "[]", ""
+	case "settings.edit":
+		p.values["fields"], p.values["projectionToken"] = "[]", ""
+	case "navigation.input":
+		p.values["query"], p.values["category"], p.values["projectionToken"] = a.navigator.query, navigatorCategoryID(a.navigator.category), ""
+	case "navigation.select":
+		p.values["target"], p.values["direction"], p.values["projectionToken"] = "", "next", ""
+	case "commands.open":
+		p.values["target"], p.values["fields"] = "", "[]"
+	}
+	if id == "catalog.edit" {
+		// The form submits the metadata it displays. A blank program means no
+		// program edit; generic navigation direction/SSH defaults do not apply.
+		draft := a.initialCatalogDraft(p.values["repository"])
+		p.values["name"], p.values["group"], p.values["favorite"] = draft.Name, draft.Group, strconv.FormatBool(draft.Favorite)
+		p.values["direction"], p.values["git"], p.values["python"] = "", "", ""
+		p.values["projectionToken"] = ""
+	}
+	if catalogSourceCommand(id) {
+		// Omitted source fields keep their applied values in the resolver.
+		// Current file/search and unrelated SSH drafts are not source inputs.
+		key := p.values["repository"]
+		if a.catalog.store != nil {
+			if ref, ok := a.catalog.store.Snapshot().Resolve(key); ok {
+				key = ref.SourceID
+			}
+		}
+		draft := a.initialCatalogDraft(key)
+		for _, field := range []string{"kind", "path", "host", "user", "port", "git", "python", "adapter", "connection", "execution", "projectionToken"} {
+			p.values[field] = ""
+		}
+		p.values["repository"], p.values["target"] = key, key
+		p.values["name"], p.values["group"], p.values["favorite"] = draft.Name, draft.Group, strconv.FormatBool(draft.Favorite)
+	}
+	return commandValuesFor(a, id, p.values)
+}
+func (a *App) setCommandPanelResult(result UICommandResult) {
+	p := &a.commands.panel
+	p.result = result
+	if state, ok := result.Data.(UIStateSnapshot); ok {
+		state.CommandOutput.ProjectionToken = ""
+		state.Readers = slices.DeleteFunc(slices.Clone(state.Readers), func(r UIReaderState) bool { return r.Scope == "command-output" })
+		result.Data = state
+	}
+
+	data, _ := json.Marshal(result)
+	limited := len(data) > commandPreviewBytes
+	if !limited {
+		var pretty bytes.Buffer
+		_ = json.Indent(&pretty, data, "", "  ")
+		if pretty.Len() <= commandPreviewBytes {
+			data = pretty.Bytes()
+		} else {
+			limited = true
+		}
+	}
+	text := string(data)
+	if text != p.resultJSON {
+		p.outputReading = nil
+		p.resultJSON = text
+		p.resultKey = fmt.Sprintf("%x", sha256.Sum256(data))
+		p.outputExpanded = false
+		p.outputLimited = limited
+		if limited {
+			p.output = newCommandText("state-preview.txt", string(commandJSONPreview(data)))
+		} else {
+			p.output = newCommandText("state.json", string(data))
+		}
+		reading := p.output.index.View(stdreader.ReadingState{}).Reading
+		p.outputReading = cloneCommandReading(&reading)
+	}
+
+}
+func (a *App) panelCommandArguments(spec UICommandSpec) json.RawMessage {
+	values := map[string]any{}
+	for _, param := range spec.Parameters {
+		if !catalogWriteFormField(spec.ID, param.Name, a.commands.panel.values) {
+			continue
+		}
+		if !auxiliaryFormField(spec.ID, param.Name) {
+			continue
+		}
+		if !clipboardFormField(spec.ID, param.Name, a.commands.panel.values) {
+			continue
+		}
+		if !repositoryPreferenceFormField(spec.ID, param.Name, a.commands.panel.values) {
+			continue
+		}
+		if !a.readingPresentationFormField(spec.ID, param.Name) {
+			continue
+		}
+		if spec.ID == "history.fold" && !historyFoldFormField(a.commands.panel.values["mode"], param.Name) {
+			continue
+		}
+		if spec.ID == "history.scope" && !referenceScopeFormField(a.commands.panel.values["mode"], param.Name) {
+			continue
+		}
+		if spec.ID == "search.select" && !resultSelectionFormField(a.commands.panel.values["mode"], param.Name) {
+			continue
+		}
+		if spec.ID == "history.select" && !historySelectionFormField(a.commands.panel.values["mode"], param.Name) {
+			continue
+		}
+		value := a.commands.panel.values[param.Name]
+		if param.Type == "string[]" || param.Type == "object[]" || param.Type == "object" {
+			if value != "" {
+				values[param.Name] = json.RawMessage(value)
+			}
+			continue
+		}
+		if param.Type == "integer" {
+			if value == "" {
+				continue
+			}
+			v, err := strconv.ParseUint(value, 10, 64)
+			if err != nil {
+				values[param.Name] = value
+			} else {
+				values[param.Name] = v
+			}
+			continue
+		}
+		if param.Type == "boolean" {
+			v, _ := strconv.ParseBool(value)
+			values[param.Name] = v
+		} else if value != "" || (spec.ID == "catalog.edit" || spec.ID == "repo.source.configure") && (param.Name == "name" || param.Name == "group") || param.Name == "query" || param.Name == "executable" || spec.ID == "content.goto" || spec.ID == "diagnostics.filter" || spec.ID == "navigation.files.configure" || param.Required {
+			values[param.Name] = value
+		}
+	}
+	data, _ := json.Marshal(values)
+	return data
+}
+
+func catalogWriteFormField(id, name string, values map[string]string) bool {
+	if id != "catalog.edit" || values["direction"] == "" {
+		return true
+	}
+	return name == "repository" || name == "direction" || name == "projectionToken"
+}
+func (a *App) commandSuggestions(id, name string) []string {
+	if (id == "commands.form" || id == "commands.open") && name == "target" {
+		out := []string{}
+		for _, d := range commandDefinitions() {
+			out = append(out, d.ID)
+		}
+		return out
+	}
+	if id == "navigation.select" && name == "target" {
+		out := []string{}
+		for _, m := range a.navigator.results {
+			out = append(out, m.Item.ID)
+		}
+		return out
+	}
+	if fileExportCommand(id) && (name == "revision" || name == "projectionToken" || name == "selectionToken") {
+		return nil
+	}
+	if id == "clipboard.copy" && (name == "target" || name == "revision") {
+		return a.clipboardSuggestions(name)
+	}
+	if id == "task.cancel" && name == "job" {
+		out := []string{}
+		seen := map[string]bool{}
+		for _, ref := range a.commandJobRefs() {
+			if ref.job.busy && !seen[ref.name] {
+				out = append(out, ref.name)
+				seen[ref.name] = true
+			}
+		}
+		sort.Strings(out)
+		return out
+	}
+	if id == "navigation.recent.open" && name == "target" {
+		out := []string{}
+		if s := a.panelOwnerContext(); s != nil {
+			for _, v := range a.recentPageStates(s) {
+				if v.Disabled == "" {
+					out = append(out, v.ID)
+				}
+			}
+		}
+		return out
+	}
+	if strings.HasPrefix(id, "navigation.files.") && name == "path" {
+		out := []string{}
+		for _, m := range a.versionFiles.Matches {
+			out = append(out, m.Item.Path)
+		}
+		return out
+	}
+	if strings.HasPrefix(id, "diagnostics.") {
+		return a.diagnosticSuggestions(id, name)
+	}
+	out := []string{}
+	switch name {
+	case "adapter":
+		out = append(out, "ssh-native", "ssh-helper", "local")
+	case "repository":
+		for _, s := range a.sessions.All() {
+			key := s.repo.Identity()
+			if workspaceCommand(id) || id == "task.cancel" {
+				key = a.repositoryCommandKey(s)
+			}
+			out = append(out, key)
+		}
+	case "page":
+		for _, s := range a.sessions.All() {
+			for _, p := range s.pages.All() {
+				out = append(out, p.id)
+			}
+		}
+	case "group":
+		if id == "sidebar.configure" {
+			if s := a.preferencePanelOwner(); s != nil {
+				for _, g := range sidebarPreferencesState(s).Groups {
+					out = append(out, g.ID)
+				}
+			}
+		}
+	case "sort":
+		if id == "sidebar.configure" {
+			if group := sidebarGroupName(a.commands.panel.values["group"]); group != "" {
+				for _, choice := range groupOrders(group) {
+					out = append(out, sidebarOrderID(choice))
+				}
+			} else {
+				out = append(out, "name", "recent", "folders-name", "folders-recent")
+			}
+		}
+	case "mode":
+		if id == "sidebar.configure" {
+			out = append(out, "all", "references", "hidden")
+		}
+	case "target":
+		if id == "favorite.set" || id == "favorite.move" {
+			if s := a.preferencePanelOwner(); s != nil {
+				kind := a.commands.panel.values["kind"]
+				for _, b := range a.prefs.Stars[s.repo.Identity()] {
+					if b.Kind == kind {
+						out = append(out, b.Target)
+					}
+				}
+				if id == "favorite.set" {
+					for _, r := range s.refs {
+						if r.Kind == kind {
+							out = append(out, r.Name)
+						}
+					}
+					if p := s.current(); p != nil && kind == "commit" {
+						for i, c := range p.commits {
+							if i == 100 {
+								break
+							}
+							out = append(out, c.OID)
+						}
+					}
+				}
+			}
+			break
+		}
+		if id == "history.fold" {
+			if _, p, err := a.commandOwnerPage(uiCommandArgs{Repository: a.commands.panel.values["repository"], Page: a.commands.panel.values["page"]}, func(p *page) bool { return p != nil && hasHistory(p) }); err == nil {
+				for _, co := range p.commits {
+					if p.canFold[co.OID] || p.folds[co.OID] {
+						out = append(out, co.OID)
+					}
+				}
+			}
+			break
+		}
+		if id == "history.scope" {
+			if s, p, err := a.commandOwnerPage(uiCommandArgs{Repository: a.commands.panel.values["repository"], Page: a.commands.panel.values["page"]}, func(p *page) bool { return p != nil }); err == nil {
+				for _, ref := range s.refs {
+					if ref.IsCommit() && isReference(sideRow{Kind: ref.Kind}) {
+						out = append(out, ref.Name)
+					}
+				}
+				out = append(out, mapKeys(p.included)...)
+				out = append(out, mapKeys(p.hidden)...)
+			}
+			break
+		}
+		if id == "search.replay" || id == "search.record.manage" {
+			if s := a.preferencePanelOwner(); s != nil {
+				for _, v := range a.prefs.Searches[recordKey(s.repo)] {
+					out = append(out, v.ID)
+				}
+			}
+			break
+		}
+		if s := a.panelOwnerContext(); s != nil && id == "stash.open" {
+			for _, v := range s.stashes {
+				out = append(out, v.Name, v.OID)
+			}
+			break
+		}
+		if id == "tree.expand" {
+			if s := a.panelOwnerContext(); s != nil {
+				if a.commands.panel.values["tree"] == "sidebar" {
+					rows, _ := a.sidebarRowsSnapshot(s)
+					for _, row := range rows {
+						if row.Header || row.Folder {
+							out = append(out, sidebarRowKey(row))
+						}
+					}
+				} else if p := s.current(); p != nil {
+					for k := range p.children {
+						out = append(out, k)
+					}
+				}
+			}
+			break
+		}
+		if s := a.panelOwnerContext(); s != nil {
+			for _, ref := range s.refs {
+				if id == "tag.open" && ref.Kind != "tag" {
+					continue
+				}
+				out = append(out, ref.Name)
+			}
+			if p := s.current(); p != nil && id != "tag.open" {
+				for i, c := range p.commits {
+					if i == 100 {
+						break
+					}
+					out = append(out, c.OID)
+				}
+			}
+		}
+	case "path":
+		if id == "favorite.set" || id == "favorite.move" {
+			if s := a.preferencePanelOwner(); s != nil {
+				for _, b := range a.prefs.Stars[s.repo.Identity()] {
+					if b.Kind == a.commands.panel.values["kind"] && b.Target == a.commands.panel.values["target"] {
+						out = append(out, b.Path)
+					}
+				}
+			}
+			break
+		}
+		if id == "repo.open" {
+			out = append(out, a.prefs.RecentRepos...)
+		} else if s := a.panelOwnerContext(); s != nil {
+			if id == "worktree.activate" {
+				for _, w := range s.worktrees {
+					out = append(out, w.Path)
+				}
+			} else if p := s.current(); p != nil {
+				for _, file := range p.files {
+					out = append(out, file.Path)
+				}
+			}
+		}
+	case "revision":
+		if s := a.panelOwnerContext(); s != nil {
+			for _, r := range s.refs {
+				if id == "tag.open" {
+					if r.Kind == "tag" {
+						out = append(out, r.ObjectOID)
+					}
+				} else {
+					out = append(out, r.OID)
+				}
+			}
+			if p := s.current(); p != nil && id != "tag.open" {
+				out = append(out, p.commit.OID, p.comparison.Old, p.comparison.New)
+			}
+		}
+	case "requestId":
+		out = append(out, a.commands.order...)
+	}
+	sort.Strings(out)
+	unique := []string{}
+	for _, value := range out {
+		if value != "" && (len(unique) == 0 || unique[len(unique)-1] != value) {
+			unique = append(unique, value)
+		}
+	}
+	needle := a.commands.panel.values[name]
+	exact := false
+	for _, value := range unique {
+		if value == needle {
+			exact = true
+			break
+		}
+	}
+	if needle != "" && !exact {
+		type match struct {
+			value string
+			score int
+		}
+		matches := []match{}
+		for _, value := range unique {
+			score, _, ok := fuzzymatch.Field(value, needle)
+			if ok {
+				matches = append(matches, match{value, score})
+			}
+		}
+		sort.SliceStable(matches, func(i, j int) bool { return matches[i].score > matches[j].score })
+		unique = nil
+		for _, m := range matches {
+			unique = append(unique, m.value)
+		}
+	}
+	if len(unique) > 200 {
+		unique = unique[:200]
+	}
+	return unique
+}
+
+func (a *App) commandSuggestionLabel(id, value string) string {
+	if id == "navigation.recent.open" {
+		for _, v := range a.prefs.NavigatorRecent {
+			if v.Kind == "page" && recentPageID(v) == value {
+				label := a.pageTitle(&page{kind: v.PageKind, title: v.Label})
+				if v.PageTarget != nil {
+					if rev := v.PageTarget.Revision; rev != "" {
+						label += " · " + a.short(rev)
+					}
+					if v.PageTarget.Regexp {
+						label += " · " + a.tr("正则表达式")
+					}
+				} else if v.TargetVersion == 0 {
+					label += " · " + a.short(v.Target)
+				}
+				return label
+			}
+		}
+	}
+	return value
+}
+func commandEnumLabel(value, locale string) string {
+	labels := map[string]string{"sidebar": "侧栏", "details": "详情", "files": "文件栏", "replace": "替换选集", "toggle": "切换选中", "range": "区间选择", "ranges": "区间组合", "add": "加入选集", "remove": "移出选集"}
+	if kind := commandSearchKind(value); kind != "" {
+		return localize(locale, kind)
+	}
+	if label := labels[value]; label != "" {
+		return localize(locale, label)
+	}
+	if value == "" {
+		return localize(locale, "保持当前值")
+	}
+	return localize(locale, value)
+}
+
+func commandPanelValues(id string, values map[string]string) map[string]string {
+	return commandValuesFor(nil, id, values)
+}
+func commandValuesFor(a *App, id string, values map[string]string) map[string]string {
+	var d UICommandSpec
+	if a != nil {
+		d, _ = a.formDefinition(id)
+	} else {
+		definition, _ := findCommand(id)
+		d = definition.UICommandSpec
+	}
+	out := map[string]string{}
+	for _, p := range d.Parameters {
+		if value, ok := values[p.Name]; ok {
+			if p.Name == "kind" && !sequenceCommandID(id) {
+				for _, id := range []string{"commit", "message", "author", "committer", "pickaxe", "ref", "code"} {
+					if value == commandSearchKind(id) {
+						value = id
+						break
+					}
+				}
+			}
+			out[p.Name] = value
+		}
+	}
+	if id == "history.scope" && out["enabled"] == "" {
+		out["enabled"] = "true"
+	}
+	return out
+}
+
+func (a *App) executePanelRequest(req UICommandRequest) {
+	if d, ok := findCommand(req.ID); ok {
+		args, err := parseCommandArguments(d, req.Arguments)
+		if err == nil && commandNeedsPage(d, args) && a.commands.panel.pageTarget != 0 {
+			_, p, e := a.commandOwnerPage(args, func(p *page) bool { return p != nil })
+			if e != nil || p.commandInstance != a.commands.panel.pageTarget {
+				a.setCommandPanelResult(UICommandResult{Version: UICommandSchema, CommandID: req.ID, Status: "rejected", Error: &UICommandError{Code: "invalid_target", Message: "原页面已关闭或重建，请重新选择命令目标"}})
+				return
+			}
+		}
+	}
+	result := a.ExecuteUICommand(req)
+	// A presentation command changes the existing output, rather than replacing
+	// that output with its own acknowledgement.
+	if req.ID != "commands.output" || result.Error != nil {
+		a.setCommandPanelResult(result)
+	}
+}
+
+func (a *App) commandFormDisabled(d UICommandSpec) string {
+	if sequenceCommandID(d.ID) {
+		return a.sequenceDisabled(d.ID)
+	}
+	definition, ok := findCommand(d.ID)
+	if !ok {
+		return a.tr("所选命令已不可用")
+	}
+	if definition.admission != admitForeground && a.commands.panel.values["page"] != "" && !a.restartPending() {
+		args, err := parseCommandArguments(definition, a.panelCommandArguments(d))
+		if err != nil {
+			return a.tr(err.Error())
+		}
+		if commandNeedsPage(definition, args) {
+			owner, p, err := a.commandOwnerPage(args, func(p *page) bool { return p != nil })
+			if err != nil {
+				return a.tr(err.Error())
+			}
+			if target := a.commands.panel.pageTarget; target != 0 && p.commandInstance != target {
+				return a.tr("原页面已关闭或重建，请重新选择命令目标")
+			}
+			return (availabilityContext{App: a, owner: owner, page: p, args: args}).reason(definition)
+		}
+	}
+	return a.commandDisabled(definition)
+}
+func (a *App) commandResultCaption(result UICommandResult) string {
+	name := result.CommandID
+	if d, ok := findCommand(result.CommandID); ok {
+		name = a.tr(d.Title)
+	}
+	if run, ok := result.Data.(UISequenceRun); ok && (sequenceCommandID(result.CommandID) || undoReplayCommand(result.CommandID)) {
+		name = run.Name
+		if undoReplayCommand(result.CommandID) {
+			label := "撤销"
+			if result.CommandID == "history.redo" {
+				label = "重做"
+			}
+			name = a.tr(label) + " · " + name
+		}
+	}
+	status := sequenceStatusLabel(result.Status)
+	if result.Status == "rejected" {
+		status = "未执行"
+	}
+	if status == "" {
+		status = result.Status
+	}
+	return name + " · " + a.tr(status)
+}
+func (a *App) sequenceCurrentStep(run UISequenceRun) string {
+	if run.Status == "completed" {
+		return ""
+	}
+	for i := len(run.Steps) - 1; i >= 0; i-- {
+		step := run.Steps[i]
+		d, ok := findCommand(step.CommandID)
+		if !ok {
+			continue
+		}
+		label := "当前步骤：%s"
+		if step.Status == "failed" || step.Status == "rejected" {
+			label = "失败步骤：%s"
+		}
+		return fmt.Sprintf(a.tr(label), a.tr(d.Title))
+	}
+	return ""
+}
+
+// Candidate projection uses the same explicit page as command execution.
+func (a *App) panelOwnerContext() *session {
+	v := a.commands.panel.values
+	if v["page"] != "" {
+		s, p, err := a.commandOwnerPage(uiCommandArgs{Page: v["page"], Repository: v["repository"]}, func(p *page) bool { return p != nil })
+		if err != nil {
+			return nil
+		}
+		view := sidebarContext(s, p)
+		return &view
+	}
+	if d, ok := findCommand(a.commands.panel.id); ok && commandNeedsPage(d, uiCommandArgs{Scope: v["scope"]}) {
+		return nil
+	}
+	for _, s := range a.sessions.All() {
+		if a.catalogSessionMatches(s, v["repository"]) {
+			return s
+		}
+	}
+	return nil
+}
+func (a *App) bindPanelPage() {
+	a.commands.panel.pageTarget = 0
+	id := a.commands.panel.values["page"]
+	if id == "" {
+		return
+	}
+	s, p, err := a.commandOwnerPage(uiCommandArgs{Page: id, Repository: a.commands.panel.values["repository"]}, func(p *page) bool { return p != nil })
+	if err == nil {
+		a.historyOwnerGuard(s, p)
+		a.commands.panel.pageTarget = p.commandInstance
+	}
+}

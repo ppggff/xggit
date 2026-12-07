@@ -1,0 +1,383 @@
+// Package detailui owns workspace layout, split previews and commit metadata UI.
+package detailui
+
+import (
+	"github.com/egoist/mygo/ui"
+	"xggit/internal/detailview"
+	"xggit/internal/stdwidgets"
+	"xggit/internal/viewui"
+)
+
+type Action struct {
+	Scene, Token, Key, Source, Panel string
+	Size                             float32
+}
+type Pose struct {
+	Version           uint64
+	Scene, DocumentID string
+	X, Y              float32
+	Ready             bool
+}
+type Report struct {
+	Scene, Token string
+	Actions      []Action
+}
+
+// Slots are native elements of this frame only. The host attaches already
+// isolated renderers through immediate Element.Children, never a UI callback.
+type Slots struct{ Header, Content, History, Detail, Files, Body, Comments ui.Element }
+type nativeInfo struct {
+	scene, document string
+	version         uint64
+	scroll          ui.ScrollState
+	ready           bool
+}
+type splitDraft struct {
+	value, applied float32
+	pending        bool
+	token          string
+}
+type Runtime struct {
+	info    map[string]*nativeInfo
+	opening map[string]detailview.Snapshot
+}
+
+func New() *Runtime {
+	return &Runtime{info: map[string]*nativeInfo{}, opening: map[string]detailview.Snapshot{}}
+}
+func Begin(c *ui.Context) Slots {
+	s := Slots{}
+	ui.Column(c).Fill().Children(func() {
+		s.Header = ui.Column(c).FillWidth().Shrink(0)
+		s.Content = ui.Column(c).Grow(1).FillWidth().MinWidth(0).MinHeight(0)
+	})
+	return s
+}
+func (r *Runtime) Release(active []string) {
+	for scene := range r.info {
+		keep := false
+		for _, wanted := range active {
+			keep = keep || wanted == scene
+		}
+		if !keep {
+			delete(r.info, scene)
+		}
+	}
+	// Menus keep only their original immutable frame until selection or unmount.
+	for key, frame := range r.opening {
+		keep := false
+		for _, wanted := range active {
+			keep = keep || wanted == frame.Values().Scene
+		}
+		if !keep {
+			delete(r.opening, key)
+		}
+	}
+}
+func (r *Runtime) Reading(scene string) (Pose, bool) {
+	p := r.info[scene]
+	if p == nil {
+		return Pose{}, false
+	}
+	return Pose{Version: p.version, Scene: p.scene, DocumentID: p.document, X: p.scroll.X, Y: p.scroll.Y, Ready: p.ready}, true
+}
+
+type Source struct {
+	runtime *Runtime
+	scene   string
+}
+
+func (r *Runtime) Source(scene string) Source { return Source{runtime: r, scene: scene} }
+func (s Source) Read() (Pose, bool) {
+	if s.runtime == nil {
+		return Pose{}, false
+	}
+	return s.runtime.Reading(s.scene)
+}
+func emit(report *Report, key, source string) {
+	if key != "" {
+		report.Actions = append(report.Actions, Action{Scene: report.Scene, Token: report.Token, Key: key, Source: source})
+	}
+}
+func button(c *ui.Context, control detailview.Control, icon *ui.SVG, scope string) ui.Element {
+	key := struct{ Scope, Key string }{scope, control.Key}
+	if icon == nil {
+		return ui.Button(c.Key(key), control.Label).Tooltip(control.Tooltip).Disabled(control.Disabled).Selected(control.Selected)
+	}
+	b := ui.ButtonBase(c.Key(key)).Role(ui.RoleButton).Label(control.Label).Tooltip(control.Tooltip).Disabled(control.Disabled).Selected(control.Selected).Size(26, 24).Shrink(0).Radius(3)
+	if b.Hovered() || b.FocusVisible() {
+		b.Background(c.Theme().SurfaceHover)
+	}
+	b.Children(func() { ui.Icon(c, icon).Size(14, 14).Shrink(0).TextColor(control.IconColor) })
+	return b
+}
+func split(c *ui.Context, panel, scene, token string, shown, applied float32, vertical bool, report *Report) (ui.Element, ui.Element) {
+	root := ui.Column(c.Key(struct{ Scene, Panel string }{scene, panel})).Grow(1).FillWidth().MinWidth(0).MinHeight(0)
+	draft := ui.Local(root, "split", func() splitDraft { return splitDraft{value: shown, applied: applied, token: token} })
+	if draft.applied != applied || draft.token != token {
+		draft.value, draft.applied, draft.pending, draft.token = shown, applied, false, token
+	}
+	var first, second ui.Element
+	root.Children(func() {
+		// These closures assemble native slots only; no host callback enters UI.
+		a := func() { first = ui.Column(c).Fill().MinWidth(0).MinHeight(0) }
+		b := func() { second = ui.Column(c).Fill().MinWidth(0).MinHeight(0) }
+		var element ui.Element
+		if vertical {
+			element = ui.SplitVertical(c, &draft.value, a, b)
+		} else {
+			element = ui.Split(c, &draft.value, a, b)
+		}
+		element.Fill().Label("layout-resize/" + panel)
+		if panel == "commit-info" {
+			element.SplitLimits(ui.SplitLimits{FirstMin: 100, SecondMin: 80})
+		}
+		if element.Changed() {
+			draft.pending = true
+		}
+		if !stdwidgets.PointerHeld(c) && draft.pending {
+			report.Actions = append(report.Actions, Action{Scene: scene, Token: token, Key: "resize", Source: "button", Panel: panel, Size: max(float32(100), draft.value)})
+			draft.pending = false
+			draft.value = applied
+		} else if !draft.pending {
+			draft.value = shown
+		}
+	})
+	return first, second
+}
+func RenderWorkspace(c *ui.Context, v detailview.Workspace) (Slots, Report) {
+	s := Slots{}
+	report := Report{Scene: v.Scene, Token: v.Token}
+	root := ui.Column(c.Key(v.Scene)).Fill()
+	root.Children(func() {
+		if v.Restoring {
+			if v.RestoreError != "" {
+				ui.Text(c, v.RestoreError).SingleLine().Ellipsis("…").FillWidth().TextColor(c.Theme().Danger).Padding(5).Tooltip(v.RestoreError)
+			}
+			ui.Text(c, v.RestorePath).Padding(8)
+			return
+		}
+		if v.Notice != "" {
+			ui.Text(c, v.Notice).SingleLine().FillWidth().Tooltip(v.Notice).TextColor(c.Theme().TextMuted).Padding(3, 6)
+		}
+		if v.HasHistory && v.DetailsHidden {
+			s.History = ui.Column(c).Fill()
+			return
+		}
+		if v.HasHistory && !v.DetailFocus {
+			height := v.History
+			if h := root.Bounds().H; h > 0 && h < 520 {
+				height = min(height, max(float32(100), (h-32)/2))
+			}
+			s.History, s.Detail = split(c, "history", v.Scene, v.Token, height, v.History, true, &report)
+		} else {
+			s.Detail = ui.Column(c).Fill()
+		}
+		if len(v.MarkLayers) > 0 {
+			s.Detail.DrawOver(func(p *ui.Painter, bounds ui.Rect) {
+				for _, layer := range v.MarkLayers {
+					viewui.PaintOutline(p, bounds, layer, c.Theme().Accent)
+				}
+			})
+		}
+	})
+	return s, report
+}
+func (r *Runtime) menu(c *ui.Context, m *ui.Menu, frame detailview.Snapshot, name string, report *Report) {
+	chosen := -1
+	for i, item := range frame.Menu(name) {
+		if item.Separator {
+			m.Separator()
+			continue
+		}
+		if m.Item(item.Control.Label).Disabled(item.Control.Disabled).Checked(item.Control.Selected).Chosen() {
+			chosen = i
+		}
+	}
+	v := frame.Values()
+	key := v.Scene + ":" + name
+	if chosen < 0 {
+		r.opening[key] = frame
+		return
+	}
+	original, ok := r.opening[key]
+	delete(r.opening, key)
+	items := original.Menu(name)
+	scope := original.Values()
+	if !ok || chosen >= len(items) || scope.Scene != v.Scene {
+		return
+	}
+	item := items[chosen]
+	if item.Separator || item.Control.Disabled {
+		return
+	}
+	report.Actions = append(report.Actions, Action{Scene: scope.Scene, Token: scope.Token, Key: item.Control.Key, Source: "menu"})
+}
+func choices(c *ui.Context, frame detailview.Snapshot, group string, segmented bool, report *Report) {
+	items := frame.Choices(group)
+	if len(items) == 0 {
+		return
+	}
+	names := make([]string, len(items))
+	selected := 0
+	for i, item := range items {
+		names[i] = item.Label
+		if item.Selected {
+			selected = i
+		}
+	}
+	v := frame.Values()
+	key := struct{ Scene, Token, Group string }{v.Scene, v.Token, group}
+	var e ui.Element
+	if segmented {
+		e = ui.Segmented(c.Key(key), &selected, names...)
+	} else {
+		e = ui.Tabs(c.Key(key), &selected, names...)
+	}
+	if e.Changed() && selected >= 0 && selected < len(items) && !items[selected].Disabled {
+		emit(report, items[selected].Key, "button")
+	}
+}
+func (r *Runtime) RenderDetail(c *ui.Context, frame detailview.Snapshot) (Slots, Report) {
+	v := frame.Values()
+	s := Slots{}
+	report := Report{Scene: v.Scene, Token: v.Token}
+	p := r.info[v.Scene]
+	if p == nil {
+		p = &nativeInfo{}
+		r.info[v.Scene] = p
+	}
+	if p.scene != v.Scene || p.document != v.DocumentID || p.version != v.ReadingVersion {
+		p.scene, p.document, p.version, p.scroll = v.Scene, v.DocumentID, v.ReadingVersion, ui.ScrollState{X: v.Reading.X, Y: v.Reading.Y}
+	}
+	if v.Empty {
+		ui.Text(c, frame.Text("empty")).TextColor(c.Theme().TextMuted).Padding(8)
+		return s, report
+	}
+	p.ready = true
+	area := ui.Column(c.Key(struct {
+		Scene, Document string
+		Version         uint64
+	}{v.Scene, v.DocumentID, v.ReadingVersion})).Fill().Background(v.Background)
+	measuredWidth := area.Bounds().W
+	if v.Working {
+		area.Draw(func(_ *ui.Painter, rect ui.Rect) {
+			if rect.W != measuredWidth {
+				c.Invalidate()
+			}
+		})
+	}
+	area.Children(func() {
+		ui.Row(c.Key(v.Token)).Disabled(v.Disabled).Padding(3, 6).Gap(5).AlignItems(ui.Center).Children(func() {
+			if v.Working {
+				r.workingToolbar(c, frame, area.Bounds().W, &report)
+				return
+			}
+			if v.Working {
+				choices(c, frame, "working", false, &report)
+			} else {
+				choices(c, frame, "mode", true, &report)
+				label := v.Comparison
+				if label == "" {
+					label = frame.Text("commit")
+				}
+				ui.ButtonBase(c.Key("commit-menu")).Label(frame.Text("commit")).Tooltip(v.ComparisonTooltip).Padding(3, 5).Shrink(0).Menu(func(m *ui.Menu) { r.menu(c, m, frame, "commit", &report) }).Children(func() {
+					ui.Text(c, label+" ▾").Font("monospace").FontSize(11).SingleLine().MaxWidth(210).Ellipsis("…")
+				})
+				choices(c, frame, "stash", false, &report)
+				if v.ParentMenu.Key != "" {
+					b := ui.MenuButton(c.Key(struct{ Scene, Token, Name string }{v.Scene, v.Token, "parent"}), v.ParentMenu.Label, func(m *ui.Menu) { r.menu(c, m, frame, "parent", &report) }).Height(24).Padding(2, 7).Gap(4).AlignItems(ui.Center)
+					if v.MenuDecorated {
+						b.Border(1, v.MenuBorder)
+					}
+				}
+			}
+			if v.OID != "" {
+				ui.Text(c.Key(v.Scene+":"+v.OID+":subject"), v.Subject).Selectable().Bold().SingleLine().Ellipsis("…").MinWidth(0).Shrink(1).Grow(1).Tooltip(v.Message)
+				if area.Bounds().W >= 850 {
+					ui.Text(c.Key(v.Scene+":"+v.OID+":author-compact"), v.Author).Selectable().ContextMenu(func(m *ui.Menu) { m.EditItems(); m.Separator(); r.menu(c, m, frame, "author", &report) }).SingleLine().MaxWidth(100).FontSize(10).TextColor(c.Theme().TextMuted).Tooltip(v.AuthorTooltip)
+				}
+				if area.Bounds().W >= 620 {
+					ui.Text(c.Key(v.Scene+":"+v.OID+":date"), v.Date).Selectable().FontSize(10).TextColor(c.Theme().TextMuted).Tooltip(v.DateTooltip)
+				}
+			} else {
+				ui.Box(c).Grow(1)
+			}
+			for _, control := range []detailview.Control{v.Comments, v.Info} {
+				if control.Key != "" && button(c, control, frame.Icon(control.Icon), v.Token).Clicked() {
+					emit(&report, control.Key, "button")
+				}
+			}
+			if v.Working {
+				ui.MenuButton(c.Key("working-menu"), frame.Text("commit"), func(m *ui.Menu) { r.menu(c, m, frame, "commit", &report) })
+			}
+			if v.Expand.Key != "" && button(c, v.Expand, frame.Icon(v.Expand.Icon), v.Token).Clicked() {
+				emit(&report, v.Expand.Key, "button")
+			}
+		})
+		if v.CommentsOpen {
+			s.Comments = ui.Column(c).FillWidth().Height(min(float32(300), max(float32(170), area.Bounds().H*.45))).Shrink(0)
+		}
+		body := func() {
+			if v.Error != "" {
+				ui.Text(c, v.Error).SingleLine().Ellipsis("…").FillWidth().TextColor(c.Theme().Danger).Padding(5).Tooltip(v.Error)
+			}
+			if v.FilesHidden {
+				s.Body = ui.Column(c).Fill()
+				return
+			}
+			width := v.Files
+			if w := area.Bounds().W; w > 0 && w < 900 {
+				width = min(width, max(float32(100), w*.28))
+			}
+			s.Files, s.Body = split(c, "files", v.Scene, v.Token, width, v.Files, false, &report)
+		}
+		if !v.InfoOpen || v.OID == "" {
+			ui.Box(c).FillWidth().Height(1).Shrink(0).Background(c.Theme().Border).Label(frame.Text("separator"))
+			body()
+			return
+		}
+		height := v.CommitInfoHeight
+		if height == 0 {
+			height = min(float32(220), max(float32(100), area.Bounds().H*.35))
+		}
+		var infoSlot, bodySlot ui.Element
+		if v.Disabled {
+			height = min(height, max(0, area.Bounds().H-100))
+			infoSlot = ui.Column(c).FillWidth().Height(height).Shrink(0)
+			ui.Box(c).FillWidth().Height(1).Shrink(0).Background(c.Theme().Border)
+			bodySlot = ui.Column(c).Grow(1).FillWidth().MinHeight(0)
+		} else {
+			infoSlot, bodySlot = split(c, "commit-info", v.Scene, v.Token, height, v.CommitInfoHeight, true, &report)
+		}
+		infoSlot.Children(func() {
+			ui.Scroll(c).Label(frame.Text("info-body")).TrackScroll(&p.scroll).Fill().MinHeight(0).Padding(5, 8).Selectable().Children(func() {
+				info := v.CommitInfo
+				ui.RichText(c, info.OID...).Font(info.Font).FontSize(info.FontSize).TextColor(c.Theme().TextMuted).FillWidth()
+				ui.RichText(c.Key(struct{ Token, Role string }{v.Token, "author"}), info.Author...).Font(info.Font).FontSize(info.FontSize).FillWidth().ContextMenu(func(m *ui.Menu) { r.menu(c, m, frame, "author", &report) })
+				ui.RichText(c.Key(struct{ Token, Role string }{v.Token, "committer"}), info.Committer...).Font(info.Font).FontSize(info.FontSize).FillWidth().ContextMenu(func(m *ui.Menu) { r.menu(c, m, frame, "committer", &report) })
+				for _, parent := range frame.Parents() {
+					link := ui.ButtonBase(c.Key(struct{ Token, Key string }{v.Token, parent.Key})).Role(ui.RoleLink).Label(parent.Label).
+						AlignSelf(ui.Start).Cursor(ui.CursorPointer).Tooltip(parent.Tooltip).Disabled(v.Disabled)
+					link.Children(func() {
+						text := ui.Text(c, parent.Label).Font("monospace").FontSize(min(float32(11), info.FontSize)).TextColor(viewui.CommitLinkColor(c.Theme().Dark, false))
+						if link.Hovered() || link.FocusVisible() {
+							text.Underline()
+						}
+					})
+					if link.Clicked() {
+						emit(&report, parent.Key, "button")
+					}
+				}
+				ui.Box(c).Height(1).FillWidth().Margin(5, 0).Background(c.Theme().Border)
+				ui.RichText(c, info.Message...).Font(info.Font).FontSize(info.FontSize).FillWidth()
+			})
+		})
+		bodySlot.Children(body)
+	})
+	if v.BodyPlaceholder != "" {
+		s.Body.Children(func() { ui.Text(c, v.BodyPlaceholder).TextColor(c.Theme().TextMuted).Padding(12) })
+	}
+
+	return s, report
+}

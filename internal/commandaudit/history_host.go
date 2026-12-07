@@ -1,0 +1,190 @@
+package commandaudit
+
+import (
+	"go/ast"
+	"slices"
+	"strings"
+)
+
+func historyHostSource(r *Report, rel string, file *ast.File) {
+	if !strings.HasPrefix(rel, "internal/app/") && !strings.HasPrefix(rel, "internal/historycommand/") {
+		return
+	}
+	issue := func(reason string) { r.Violations = append(r.Violations, "history "+reason+": "+rel) }
+	aliases := map[string]string{}
+	for _, imp := range file.Imports {
+		name := literal(imp.Path)
+		name = name[strings.LastIndex(name, "/")+1:]
+		if imp.Name != nil {
+			name = imp.Name.Name
+		}
+		aliases[name] = literal(imp.Path)
+	}
+	if strings.HasPrefix(rel, "internal/historycommand/") {
+		historyCommandSource(r, rel, file)
+		return
+	}
+	for _, decl := range file.Decls {
+		fn, _ := decl.(*ast.FuncDecl)
+		ast.Inspect(decl, func(n ast.Node) bool {
+			if selector, ok := n.(*ast.SelectorExpr); ok {
+				if pkg, ok := selector.X.(*ast.Ident); ok && aliases[pkg.Name] == "xggit/internal/historycommand" && selector.Sel.Name == "Bind" && !(rel == "internal/app/history_command_port.go" && fn != nil && fn.Name.Name == "bindHistoryCommands") {
+					issue("command factory escapes Core assembly")
+				}
+			}
+			return true
+		})
+		if fn == nil {
+			continue
+		}
+		if slices.Contains([]string{"bindHistorySelection", "historyCandidateArguments", "historyCommitMenu", "historyToolbar", "historyFilterEditor", "activeFiltersView", "historyFiltersButton", "graphCell", "graphScrollView", "refBadges", "referenceTooltip", "commitMessageTooltip", "historyFilterShortcut", "focusHistoryCondition"}, fn.Name.Name) {
+			issue("retired native business renderer")
+		}
+		body := nodePublicationText(fn.Body)
+		required := map[string][]string{
+			"bindHistoryCommands":            {"historycommand.Bind(bridge.selectIntent, bridge.describeMenu, bridge.chooseMenu)"},
+			"installHistoryComponentReading": {"!a.historyFrameValid(frame)", "report.Scene != frame.scene", "reading.Rows != historyReadingRowsToken(p)", "reading.Version == p.historyReadingVersion", "validHistoryCoordinate(position.Offset)", "reading.GraphVersion == p.historyGraphReadingVersion", "reading.ConditionVersion == p.historyConditionReadingVersion"},
+			"historyFrameValid":              {"a.current() == frame.owner", "frame.owner.commandEpoch == frame.epoch", "frame.owner.current() == frame.page", "frame.page.commandInstance == frame.instance", "a.commandRun() == frame.run"},
+			"selectIntent":                   {"!b.valid()", "intent.Projection != historyProjectionToken(b.frame.page)", "intent.Base != historySelectionToken(b.frame.page)", `ID: "history.select"`, `effect.Kind == "history.selection.applied"`, `effect.After.SelectionKey == historySelectionToken(b.frame.page)`},
+			"chooseMenu":                     {"scope.keys[choice.Key]", "!permitted", "!b.valid()", "scope.token != b.expected", "scope.selection != historySelectionToken(b.frame.page)", "b.app.navigationMenuValid(b.frame.plan)", "b.frame.plan.requests[choice.Key]", "input && choice.Key == historyview.GraphSpacingInputKey", "b.app.graphSpacingValue(choice.Value)", "b.app.ExecuteUICommand(request)"},
+			"consumeHistoryReport":           {"report.Scene != frame.scene", "a.verifyHistoryMenuResult(frame, report.MenuResult)", "bridge.selectionAcknowledged(report.Selection, report.SelectionResult)", "!bridge.valid()", "action.Scene != frame.scene", "action.Token != frame.token", "frame.plan.requests[action.Key]"},
+			"selectionAcknowledged":          {"result.Sequence != intent.Sequence", "result.Proposal != preferenceKey(intent)", "hmac.Equal"},
+		}
+		if rel == "internal/app/history_reading.go" && fn.Name.Name == "historyComponentPose" {
+			for _, guard := range []string{"p.historySourceOwner != p", "p.historySource.Read()", "report.Scene != p.historySourceScene", "report.Rows != historyReadingRowsToken(p)", "len(p.graph.Rows) == 0", "validHistoryCoordinate"} {
+				if !strings.Contains(body, guard) {
+					issue("snapshot primitive source guard missing")
+				}
+			}
+		}
+		if rel == "internal/app/workspace_state.go" && fn.Name.Name == "captureReading" {
+			for _, guard := range []string{"p.historyComponentPose()", "native.Reading.Version == p.historyReadingVersion", "native.Reading.GraphVersion == p.historyGraphReadingVersion", "native.Reading.ConditionVersion == p.historyConditionReadingVersion"} {
+				if !strings.Contains(body, guard) {
+					issue("snapshot primitive version guard missing")
+				}
+			}
+			if strings.Contains(body, "native.Reading.Columns") {
+				issue("snapshot saves native business preview")
+			}
+		}
+		if rel == "internal/app/history_command_port.go" || rel == "internal/app/history_host.go" {
+			for _, guard := range required[fn.Name.Name] {
+				if !strings.Contains(body, guard) {
+					issue("original command or receipt guard missing")
+				}
+			}
+		}
+		if rel == "internal/app/history_reading.go" && fn.Name.Name == "captureHistoryComponentPose" {
+			for _, guard := range []string{"p.historyComponentPose()", "native.Reading.Version == p.historyReadingVersion", "native.Reading.GraphVersion == p.historyGraphReadingVersion", "native.Reading.ConditionVersion == p.historyConditionReadingVersion"} {
+				if !strings.Contains(body, guard) {
+					issue("release primitive version guard missing")
+				}
+			}
+			ast.Inspect(fn.Body, func(n ast.Node) bool {
+				switch x := n.(type) {
+				case *ast.AssignStmt:
+					for _, lhs := range x.Lhs {
+						text := nodePublicationText(lhs)
+						if strings.HasPrefix(text, "p.") && !slices.Contains([]string{"p.historyPosition", "p.graphX", "p.historyConditionX", "p.historyConditionY"}, text) {
+							issue("release primitive writes business state")
+						}
+					}
+				case *ast.CallExpr:
+					if callName(x.Fun) != "p.historyComponentPose" {
+						issue("release primitive calls unbounded helper")
+					}
+				case *ast.FuncLit, *ast.GoStmt:
+					issue("release primitive captures hidden authority")
+				}
+				return true
+			})
+		}
+		if rel == "internal/app/history_reading.go" && fn.Name.Name == "historyView" || rel == "internal/app/workspace_state.go" && fn.Name.Name == "endWorkspaceFrame" {
+			release := strings.Index(body, "a.historyUI.ReleaseScenes(")
+			capture := strings.Index(body, "a.historyMounted.captureHistoryComponentPose()")
+			if release >= 0 && (capture < 0 || capture > release) {
+				issue("assembly releases native reading before capture")
+			}
+		}
+		if rel == "internal/app/history_reading.go" && fn.Name.Name == "historyView" {
+			ast.Inspect(fn.Body, func(n ast.Node) bool {
+				switch x := n.(type) {
+				case *ast.FuncLit:
+					issue("assembly captures business closure")
+				case *ast.CallExpr:
+					call := callName(x.Fun)
+					if !slices.Contains([]string{"a.bindDiagnosticServices", "historyui.New", "a.projectHistory", "a.historyUI.ReleaseScenes", "a.historyMounted.captureHistoryComponentPose", "a.historyUI.Source", "a.bindHistoryCommands", "a.historyUI.Render", "a.consumeHistoryReport", "err.Error", "historyColumnValues", "a.historyUI.ColumnsOutcome", "a.historyFrameValid", "slices.Equal"}, call) {
+						issue("assembly calls unbounded helper")
+					}
+				case *ast.AssignStmt:
+					for _, lhs := range x.Lhs {
+						if strings.HasPrefix(nodePublicationText(lhs), "p.") && !slices.Contains([]string{"p.historySource", "p.historySourceOwner", "p.historySourceScene"}, nodePublicationText(lhs)) {
+							issue("assembly writes business state")
+						}
+					}
+				}
+				return true
+			})
+		}
+	}
+}
+
+func historyCommandBind(rel string, fn *ast.FuncDecl, selector *ast.SelectorExpr) bool {
+	return rel == "internal/app/history_command_port.go" && fn.Name.Name == "bindHistoryCommands" && nodePublicationText(selector) == "historycommand.Bind"
+}
+
+func historyCommandSource(r *Report, rel string, file *ast.File) {
+	issue := func(reason string) { r.Violations = append(r.Violations, "history "+reason+": "+rel) }
+	for _, imp := range file.Imports {
+		if literal(imp.Path) != "xggit/internal/historyview" || imp.Name != nil {
+			issue("command port imports authority")
+		}
+	}
+	allowedFields := map[string]map[string]string{
+		"Client":          {"selectIntent": "func(historyview.Selection) SelectionResult", "describeMenu": "func(MenuRequest) historyview.MenuSnapshot", "chooseMenu": "func(MenuChoice) Result"},
+		"SelectionResult": {"Sequence": "uint64", "Accepted": "bool", "RequestID": "string", "SelectionToken": "string", "Token": "string", "Error": "string", "Proposal": "string", "Proof": "string"},
+		"MenuRequest":     {"Row": "string", "Column": "string", "Reference": "string"},
+		"MenuChoice":      {"Scope": "string", "Key": "string", "Value": "string", "Reading": "historyview.Reading", "GraphViewport": "float32"},
+		"Result":          {"RequestID": "string", "Status": "string", "Error": "string", "Scope": "string", "Proof": "string"},
+	}
+	for _, decl := range file.Decls {
+		if fn, ok := decl.(*ast.FuncDecl); ok {
+			contracts := map[string][2][]string{
+				"Bind":   {{"func(historyview.Selection) SelectionResult", "func(MenuRequest) historyview.MenuSnapshot", "func(MenuChoice) Result"}, {"Client"}},
+				"Select": {{"historyview.Selection"}, {"SelectionResult"}}, "Menu": {{"MenuRequest"}, {"historyview.MenuSnapshot"}}, "Choose": {{"MenuChoice"}, {"Result"}},
+			}
+			contract, ok := contracts[fn.Name.Name]
+			if !ok || !closedRendererAPI(fn, nil, contract) {
+				issue("command port exposes generic execution")
+			}
+		}
+		ast.Inspect(decl, func(n ast.Node) bool {
+			switch x := n.(type) {
+			case *ast.TypeSpec:
+				st, ok := x.Type.(*ast.StructType)
+				if !ok || x.Assign.IsValid() {
+					issue("command port hides authority")
+					return true
+				}
+				fields, ok := allowedFields[x.Name.Name]
+				if !ok {
+					issue("command port hides authority")
+					return true
+				}
+				for _, field := range st.Fields.List {
+					if len(field.Names) == 0 {
+						issue("command port hides authority")
+					}
+					for _, name := range field.Names {
+						if fields[name.Name] != nodePublicationText(field.Type) {
+							issue("command port retains extra capability")
+						}
+					}
+				}
+			case *ast.GoStmt, *ast.InterfaceType, *ast.ChanType:
+				issue("command port hides authority")
+			}
+			return true
+		})
+	}
+}

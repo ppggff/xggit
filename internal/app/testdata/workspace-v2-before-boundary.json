@@ -1,0 +1,4773 @@
+{
+  "Notifications": [
+    {
+      "ID": "draft-未提交",
+      "Kind": "draft-未提交",
+      "Message": "draft-未提交",
+      "At": "2026-11-12T01:02:03Z"
+    }
+  ],
+  "SourceReadings": {
+    "draft-未提交": {
+      "EntryID": "draft-未提交",
+      "SourceID": "draft-未提交",
+      "SideCursorKey": "draft-未提交",
+      "SidePosition": {
+        "Row": 7,
+        "Offset": 4.25,
+        "Following": true
+      },
+      "FilterCollapsed": {
+        "draft-未提交": true
+      },
+      "Temporary": "draft-未提交",
+      "Trail": {
+        "Visits": [
+          {
+            "FailedQuery": {
+              "kind": "draft-未提交",
+              "query": {
+                "Filters": [
+                  {
+                    "Path": "draft-未提交",
+                    "Since": "draft-未提交",
+                    "Until": "draft-未提交"
+                  }
+                ],
+                "Order": "draft-未提交",
+                "Tips": [
+                  "draft-未提交"
+                ],
+                "Exact": [
+                  "draft-未提交"
+                ],
+                "Skip": 7,
+                "Limit": 7,
+                "Text": "draft-未提交",
+                "Kind": "draft-未提交",
+                "Path": "draft-未提交",
+                "Since": "draft-未提交",
+                "Until": "draft-未提交",
+                "Follow": true,
+                "Regexp": true
+              },
+              "revision": "draft-未提交",
+              "all": true,
+              "error": "draft-未提交"
+            },
+            "BlameLine": 7,
+            "DetailFocus": true,
+            "SearchApplied": true,
+            "LoadedCount": 7,
+            "AppliedSearch": "draft-未提交",
+            "AppliedSearchRegexp": true,
+            "Inputs": {
+              "Text": "draft-未提交",
+              "Kind": "draft-未提交",
+              "Path": "draft-未提交",
+              "Since": "draft-未提交",
+              "Until": "draft-未提交",
+              "FileFilter": "draft-未提交",
+              "Regexp": true,
+              "Follow": true,
+              "Filters": [
+                {
+                  "Path": "draft-未提交",
+                  "Since": "draft-未提交",
+                  "Until": "draft-未提交"
+                }
+              ],
+              "FilterDraft": {
+                "Path": "draft-未提交",
+                "Since": "draft-未提交",
+                "Until": "draft-未提交"
+              },
+              "FiltersOpen": true,
+              "CompareA": "draft-未提交",
+              "CompareB": "draft-未提交",
+              "SearchRecordsOpen": true,
+              "SearchRecordsFilter": "draft-未提交"
+            },
+            "Reading": {
+              "TagX": 4.25,
+              "TagY": 4.25,
+              "MatchesAnchor": {
+                "Path": "draft-未提交",
+                "Line": 7
+              },
+              "MatchesColumnVersion": 7,
+              "BlameColumnVersion": 7,
+              "FilesColumnVersion": 7,
+              "FilesAnchor": "draft-未提交",
+              "HistoryColumnVersion": 7,
+              "ImageX": 4.25,
+              "ImageY": 4.25,
+              "InfoX": 4.25,
+              "InfoY": 4.25,
+              "ConditionX": 4.25,
+              "ConditionY": 4.25,
+              "History": {
+                "Row": 7,
+                "Offset": 4.25,
+                "Following": true
+              },
+              "Files": {
+                "Row": 7,
+                "Offset": 4.25,
+                "Following": true
+              },
+              "Blame": {
+                "Row": 7,
+                "Offset": 4.25,
+                "Following": true
+              },
+              "Matches": {
+                "Row": 7,
+                "Offset": 4.25,
+                "Following": true
+              },
+              "Columns": {
+                "Order": [
+                  "draft-未提交"
+                ],
+                "Widths": {
+                  "draft-未提交": 4.25
+                }
+              },
+              "FilesColumns": {
+                "Order": [
+                  "draft-未提交"
+                ],
+                "Widths": {
+                  "draft-未提交": 4.25
+                }
+              },
+              "BlameColumns": {
+                "Order": [
+                  "draft-未提交"
+                ],
+                "Widths": {
+                  "draft-未提交": 4.25
+                }
+              },
+              "MatchesColumns": {
+                "Order": [
+                  "draft-未提交"
+                ],
+                "Widths": {
+                  "draft-未提交": 4.25
+                }
+              },
+              "GraphX": 4.25,
+              "HistoryCursor": "draft-未提交",
+              "Code": {
+                "Selections": [
+                  {
+                    "Anchor": 7,
+                    "Head": 7
+                  }
+                ],
+                "FindScope": [
+                  {
+                    "Anchor": 7,
+                    "Head": 7
+                  }
+                ],
+                "X": 4.25,
+                "Y": 4.25,
+                "AnchorLine": 7,
+                "AnchorOffset": 4.25,
+                "Folds": [
+                  [
+                    7,
+                    7
+                  ]
+                ],
+                "FindOpen": true,
+                "ReplaceOpen": true,
+                "CaseSensitive": true,
+                "WholeWord": true,
+                "Regex": true,
+                "InSelection": true,
+                "Find": "draft-未提交",
+                "Replace": "draft-未提交",
+                "GoToOpen": true,
+                "GoToText": "draft-未提交",
+                "GoToOrigin": {
+                  "X": 4.25,
+                  "Y": 4.25
+                }
+              },
+              "Diff": {
+                "Sides": [
+                  {
+                    "Selections": [
+                      {
+                        "Anchor": 7,
+                        "Head": 7
+                      }
+                    ],
+                    "FindScope": [
+                      {
+                        "Anchor": 7,
+                        "Head": 7
+                      }
+                    ],
+                    "X": 4.25,
+                    "Y": 4.25,
+                    "AnchorLine": 7,
+                    "AnchorOffset": 4.25,
+                    "Folds": [
+                      [
+                        7,
+                        7
+                      ]
+                    ],
+                    "FindOpen": true,
+                    "ReplaceOpen": true,
+                    "CaseSensitive": true,
+                    "WholeWord": true,
+                    "Regex": true,
+                    "InSelection": true,
+                    "Find": "draft-未提交",
+                    "Replace": "draft-未提交",
+                    "GoToOpen": true,
+                    "GoToText": "draft-未提交",
+                    "GoToOrigin": {
+                      "X": 4.25,
+                      "Y": 4.25
+                    }
+                  },
+                  {
+                    "Selections": [
+                      {
+                        "Anchor": 7,
+                        "Head": 7
+                      }
+                    ],
+                    "FindScope": [
+                      {
+                        "Anchor": 7,
+                        "Head": 7
+                      }
+                    ],
+                    "X": 4.25,
+                    "Y": 4.25,
+                    "AnchorLine": 7,
+                    "AnchorOffset": 4.25,
+                    "Folds": [
+                      [
+                        7,
+                        7
+                      ]
+                    ],
+                    "FindOpen": true,
+                    "ReplaceOpen": true,
+                    "CaseSensitive": true,
+                    "WholeWord": true,
+                    "Regex": true,
+                    "InSelection": true,
+                    "Find": "draft-未提交",
+                    "Replace": "draft-未提交",
+                    "GoToOpen": true,
+                    "GoToText": "draft-未提交",
+                    "GoToOrigin": {
+                      "X": 4.25,
+                      "Y": 4.25
+                    }
+                  }
+                ],
+                "Y": 4.25,
+                "OldActive": true,
+                "Revealed": [
+                  [
+                    7,
+                    7
+                  ]
+                ],
+                "Selected": {
+                  "Side": 7,
+                  "Start": 7,
+                  "End": 7
+                },
+                "HasSelection": true,
+                "ExpandUnchanged": true
+              },
+              "MarkdownX": 4.25,
+              "MarkdownY": 4.25,
+              "TOCOpen": true,
+              "TOCFilter": "draft-未提交",
+              "DiagramModes": {
+                "draft-未提交": "draft-未提交"
+              },
+              "SearchX": 4.25,
+              "SearchY": 4.25,
+              "SearchSplit": 4.25,
+              "MatchSelected": [
+                7
+              ],
+              "MatchRow": 7,
+              "MatchTarget": {
+                "Path": "draft-未提交",
+                "Line": 7
+              },
+              "MatchSelectedTargets": [
+                {
+                  "Path": "draft-未提交",
+                  "Line": 7
+                }
+              ],
+              "Zoom": 4.25
+            },
+            "PageID": "draft-未提交",
+            "ArtifactKind": "draft-未提交",
+            "SearchSubset": [
+              {
+                "Path": "draft-未提交",
+                "Line": 7
+              }
+            ],
+            "SearchRegexp": true,
+            "DiffContext": "draft-未提交",
+            "Notice": "draft-未提交",
+            "SearchKind": "draft-未提交",
+            "SearchText": "draft-未提交",
+            "Selected": [
+              "draft-未提交"
+            ],
+            "OpenDirs": [
+              "draft-未提交"
+            ],
+            "TopCommit": "draft-未提交",
+            "Path": "draft-未提交",
+            "Title": "draft-未提交",
+            "Kind": "draft-未提交",
+            "Query": {
+              "Filters": [
+                {
+                  "Path": "draft-未提交",
+                  "Since": "draft-未提交",
+                  "Until": "draft-未提交"
+                }
+              ],
+              "Order": "draft-未提交",
+              "Tips": [
+                "draft-未提交"
+              ],
+              "Exact": [
+                "draft-未提交"
+              ],
+              "Skip": 7,
+              "Limit": 7,
+              "Text": "draft-未提交",
+              "Kind": "draft-未提交",
+              "Path": "draft-未提交",
+              "Since": "draft-未提交",
+              "Until": "draft-未提交",
+              "Follow": true,
+              "Regexp": true
+            },
+            "Commit": "draft-未提交",
+            "Comparison": {
+              "Old": "draft-未提交",
+              "New": "draft-未提交",
+              "Scope": "draft-未提交",
+              "IgnoreSpace": true
+            },
+            "CurrentPath": "draft-未提交",
+            "SourceRev": "draft-未提交",
+            "Scope": "draft-未提交",
+            "FileFilter": "draft-未提交",
+            "Mode": 7,
+            "Preview": 7,
+            "Side": 7,
+            "Parent": 7,
+            "StashPart": 7,
+            "BlameRow": 7,
+            "OnlyFile": true,
+            "FullContext": true,
+            "InfoOpen": true,
+            "WholeTree": true,
+            "FlatFiles": true,
+            "FilesHidden": true,
+            "DetailsHidden": true,
+            "TreeCollapsed": true,
+            "Folds": {
+              "draft-未提交": true
+            }
+          }
+        ],
+        "Index": 7
+      },
+      "Undo": [
+        {
+          "Group": {
+            "root": "draft-未提交",
+            "definition": "draft-未提交",
+            "revision": 7,
+            "name": "draft-未提交",
+            "count": 7
+          },
+          "ID": "draft-未提交",
+          "Origin": {
+            "version": 7,
+            "operationId": "draft-未提交",
+            "executionId": "draft-未提交",
+            "commandId": "draft-未提交",
+            "sequence": 7,
+            "effect": "draft-未提交",
+            "committedToken": {
+              "run": "draft-未提交",
+              "revision": 7
+            },
+            "payloadKey": "draft-未提交"
+          },
+          "Latest": {
+            "version": 7,
+            "operationId": "draft-未提交",
+            "executionId": "draft-未提交",
+            "commandId": "draft-未提交",
+            "sequence": 7,
+            "effect": "draft-未提交",
+            "committedToken": {
+              "run": "draft-未提交",
+              "revision": 7
+            },
+            "payloadKey": "draft-未提交"
+          },
+          "Kind": "draft-未提交",
+          "PageID": "draft-未提交",
+          "Worktree": "draft-未提交",
+          "Before": {
+            "Context": [
+              "draft-未提交"
+            ],
+            "Query": {
+              "Filters": [
+                {
+                  "Path": "draft-未提交",
+                  "Since": "draft-未提交",
+                  "Until": "draft-未提交"
+                }
+              ],
+              "Order": "draft-未提交",
+              "Tips": [
+                "draft-未提交"
+              ],
+              "Exact": [
+                "draft-未提交"
+              ],
+              "Skip": 7,
+              "Limit": 7,
+              "Text": "draft-未提交",
+              "Kind": "draft-未提交",
+              "Path": "draft-未提交",
+              "Since": "draft-未提交",
+              "Until": "draft-未提交",
+              "Follow": true,
+              "Regexp": true
+            },
+            "Included": {
+              "draft-未提交": true
+            },
+            "Hidden": {
+              "draft-未提交": true
+            }
+          },
+          "After": {
+            "Context": [
+              "draft-未提交"
+            ],
+            "Query": {
+              "Filters": [
+                {
+                  "Path": "draft-未提交",
+                  "Since": "draft-未提交",
+                  "Until": "draft-未提交"
+                }
+              ],
+              "Order": "draft-未提交",
+              "Tips": [
+                "draft-未提交"
+              ],
+              "Exact": [
+                "draft-未提交"
+              ],
+              "Skip": 7,
+              "Limit": 7,
+              "Text": "draft-未提交",
+              "Kind": "draft-未提交",
+              "Path": "draft-未提交",
+              "Since": "draft-未提交",
+              "Until": "draft-未提交",
+              "Follow": true,
+              "Regexp": true
+            },
+            "Included": {
+              "draft-未提交": true
+            },
+            "Hidden": {
+              "draft-未提交": true
+            }
+          },
+          "Bookmark": {
+            "Kind": "draft-未提交",
+            "Target": "draft-未提交",
+            "Label": "draft-未提交",
+            "Path": "draft-未提交"
+          },
+          "WasStarred": true,
+          "StarIndex": 7,
+          "Closed": {
+            "FailedQuery": {
+              "kind": "draft-未提交",
+              "query": {
+                "Filters": [
+                  {
+                    "Path": "draft-未提交",
+                    "Since": "draft-未提交",
+                    "Until": "draft-未提交"
+                  }
+                ],
+                "Order": "draft-未提交",
+                "Tips": [
+                  "draft-未提交"
+                ],
+                "Exact": [
+                  "draft-未提交"
+                ],
+                "Skip": 7,
+                "Limit": 7,
+                "Text": "draft-未提交",
+                "Kind": "draft-未提交",
+                "Path": "draft-未提交",
+                "Since": "draft-未提交",
+                "Until": "draft-未提交",
+                "Follow": true,
+                "Regexp": true
+              },
+              "revision": "draft-未提交",
+              "all": true,
+              "error": "draft-未提交"
+            },
+            "BlameLine": 7,
+            "DetailFocus": true,
+            "SearchApplied": true,
+            "LoadedCount": 7,
+            "AppliedSearch": "draft-未提交",
+            "AppliedSearchRegexp": true,
+            "Inputs": {
+              "Text": "draft-未提交",
+              "Kind": "draft-未提交",
+              "Path": "draft-未提交",
+              "Since": "draft-未提交",
+              "Until": "draft-未提交",
+              "FileFilter": "draft-未提交",
+              "Regexp": true,
+              "Follow": true,
+              "Filters": [
+                {
+                  "Path": "draft-未提交",
+                  "Since": "draft-未提交",
+                  "Until": "draft-未提交"
+                }
+              ],
+              "FilterDraft": {
+                "Path": "draft-未提交",
+                "Since": "draft-未提交",
+                "Until": "draft-未提交"
+              },
+              "FiltersOpen": true,
+              "CompareA": "draft-未提交",
+              "CompareB": "draft-未提交",
+              "SearchRecordsOpen": true,
+              "SearchRecordsFilter": "draft-未提交"
+            },
+            "Reading": {
+              "TagX": 4.25,
+              "TagY": 4.25,
+              "MatchesAnchor": {
+                "Path": "draft-未提交",
+                "Line": 7
+              },
+              "MatchesColumnVersion": 7,
+              "BlameColumnVersion": 7,
+              "FilesColumnVersion": 7,
+              "FilesAnchor": "draft-未提交",
+              "HistoryColumnVersion": 7,
+              "ImageX": 4.25,
+              "ImageY": 4.25,
+              "InfoX": 4.25,
+              "InfoY": 4.25,
+              "ConditionX": 4.25,
+              "ConditionY": 4.25,
+              "History": {
+                "Row": 7,
+                "Offset": 4.25,
+                "Following": true
+              },
+              "Files": {
+                "Row": 7,
+                "Offset": 4.25,
+                "Following": true
+              },
+              "Blame": {
+                "Row": 7,
+                "Offset": 4.25,
+                "Following": true
+              },
+              "Matches": {
+                "Row": 7,
+                "Offset": 4.25,
+                "Following": true
+              },
+              "Columns": {
+                "Order": [
+                  "draft-未提交"
+                ],
+                "Widths": {
+                  "draft-未提交": 4.25
+                }
+              },
+              "FilesColumns": {
+                "Order": [
+                  "draft-未提交"
+                ],
+                "Widths": {
+                  "draft-未提交": 4.25
+                }
+              },
+              "BlameColumns": {
+                "Order": [
+                  "draft-未提交"
+                ],
+                "Widths": {
+                  "draft-未提交": 4.25
+                }
+              },
+              "MatchesColumns": {
+                "Order": [
+                  "draft-未提交"
+                ],
+                "Widths": {
+                  "draft-未提交": 4.25
+                }
+              },
+              "GraphX": 4.25,
+              "HistoryCursor": "draft-未提交",
+              "Code": {
+                "Selections": [
+                  {
+                    "Anchor": 7,
+                    "Head": 7
+                  }
+                ],
+                "FindScope": [
+                  {
+                    "Anchor": 7,
+                    "Head": 7
+                  }
+                ],
+                "X": 4.25,
+                "Y": 4.25,
+                "AnchorLine": 7,
+                "AnchorOffset": 4.25,
+                "Folds": [
+                  [
+                    7,
+                    7
+                  ]
+                ],
+                "FindOpen": true,
+                "ReplaceOpen": true,
+                "CaseSensitive": true,
+                "WholeWord": true,
+                "Regex": true,
+                "InSelection": true,
+                "Find": "draft-未提交",
+                "Replace": "draft-未提交",
+                "GoToOpen": true,
+                "GoToText": "draft-未提交",
+                "GoToOrigin": {
+                  "X": 4.25,
+                  "Y": 4.25
+                }
+              },
+              "Diff": {
+                "Sides": [
+                  {
+                    "Selections": [
+                      {
+                        "Anchor": 7,
+                        "Head": 7
+                      }
+                    ],
+                    "FindScope": [
+                      {
+                        "Anchor": 7,
+                        "Head": 7
+                      }
+                    ],
+                    "X": 4.25,
+                    "Y": 4.25,
+                    "AnchorLine": 7,
+                    "AnchorOffset": 4.25,
+                    "Folds": [
+                      [
+                        7,
+                        7
+                      ]
+                    ],
+                    "FindOpen": true,
+                    "ReplaceOpen": true,
+                    "CaseSensitive": true,
+                    "WholeWord": true,
+                    "Regex": true,
+                    "InSelection": true,
+                    "Find": "draft-未提交",
+                    "Replace": "draft-未提交",
+                    "GoToOpen": true,
+                    "GoToText": "draft-未提交",
+                    "GoToOrigin": {
+                      "X": 4.25,
+                      "Y": 4.25
+                    }
+                  },
+                  {
+                    "Selections": [
+                      {
+                        "Anchor": 7,
+                        "Head": 7
+                      }
+                    ],
+                    "FindScope": [
+                      {
+                        "Anchor": 7,
+                        "Head": 7
+                      }
+                    ],
+                    "X": 4.25,
+                    "Y": 4.25,
+                    "AnchorLine": 7,
+                    "AnchorOffset": 4.25,
+                    "Folds": [
+                      [
+                        7,
+                        7
+                      ]
+                    ],
+                    "FindOpen": true,
+                    "ReplaceOpen": true,
+                    "CaseSensitive": true,
+                    "WholeWord": true,
+                    "Regex": true,
+                    "InSelection": true,
+                    "Find": "draft-未提交",
+                    "Replace": "draft-未提交",
+                    "GoToOpen": true,
+                    "GoToText": "draft-未提交",
+                    "GoToOrigin": {
+                      "X": 4.25,
+                      "Y": 4.25
+                    }
+                  }
+                ],
+                "Y": 4.25,
+                "OldActive": true,
+                "Revealed": [
+                  [
+                    7,
+                    7
+                  ]
+                ],
+                "Selected": {
+                  "Side": 7,
+                  "Start": 7,
+                  "End": 7
+                },
+                "HasSelection": true,
+                "ExpandUnchanged": true
+              },
+              "MarkdownX": 4.25,
+              "MarkdownY": 4.25,
+              "TOCOpen": true,
+              "TOCFilter": "draft-未提交",
+              "DiagramModes": {
+                "draft-未提交": "draft-未提交"
+              },
+              "SearchX": 4.25,
+              "SearchY": 4.25,
+              "SearchSplit": 4.25,
+              "MatchSelected": [
+                7
+              ],
+              "MatchRow": 7,
+              "MatchTarget": {
+                "Path": "draft-未提交",
+                "Line": 7
+              },
+              "MatchSelectedTargets": [
+                {
+                  "Path": "draft-未提交",
+                  "Line": 7
+                }
+              ],
+              "Zoom": 4.25
+            },
+            "PageID": "draft-未提交",
+            "ArtifactKind": "draft-未提交",
+            "SearchSubset": [
+              {
+                "Path": "draft-未提交",
+                "Line": 7
+              }
+            ],
+            "SearchRegexp": true,
+            "DiffContext": "draft-未提交",
+            "Notice": "draft-未提交",
+            "SearchKind": "draft-未提交",
+            "SearchText": "draft-未提交",
+            "Selected": [
+              "draft-未提交"
+            ],
+            "OpenDirs": [
+              "draft-未提交"
+            ],
+            "TopCommit": "draft-未提交",
+            "Path": "draft-未提交",
+            "Title": "draft-未提交",
+            "Kind": "draft-未提交",
+            "Query": {
+              "Filters": [
+                {
+                  "Path": "draft-未提交",
+                  "Since": "draft-未提交",
+                  "Until": "draft-未提交"
+                }
+              ],
+              "Order": "draft-未提交",
+              "Tips": [
+                "draft-未提交"
+              ],
+              "Exact": [
+                "draft-未提交"
+              ],
+              "Skip": 7,
+              "Limit": 7,
+              "Text": "draft-未提交",
+              "Kind": "draft-未提交",
+              "Path": "draft-未提交",
+              "Since": "draft-未提交",
+              "Until": "draft-未提交",
+              "Follow": true,
+              "Regexp": true
+            },
+            "Commit": "draft-未提交",
+            "Comparison": {
+              "Old": "draft-未提交",
+              "New": "draft-未提交",
+              "Scope": "draft-未提交",
+              "IgnoreSpace": true
+            },
+            "CurrentPath": "draft-未提交",
+            "SourceRev": "draft-未提交",
+            "Scope": "draft-未提交",
+            "FileFilter": "draft-未提交",
+            "Mode": 7,
+            "Preview": 7,
+            "Side": 7,
+            "Parent": 7,
+            "StashPart": 7,
+            "BlameRow": 7,
+            "OnlyFile": true,
+            "FullContext": true,
+            "InfoOpen": true,
+            "WholeTree": true,
+            "FlatFiles": true,
+            "FilesHidden": true,
+            "DetailsHidden": true,
+            "TreeCollapsed": true,
+            "Folds": {
+              "draft-未提交": true
+            }
+          },
+          "Index": 7
+        }
+      ],
+      "Redo": [
+        {
+          "Group": {
+            "root": "draft-未提交",
+            "definition": "draft-未提交",
+            "revision": 7,
+            "name": "draft-未提交",
+            "count": 7
+          },
+          "ID": "draft-未提交",
+          "Origin": {
+            "version": 7,
+            "operationId": "draft-未提交",
+            "executionId": "draft-未提交",
+            "commandId": "draft-未提交",
+            "sequence": 7,
+            "effect": "draft-未提交",
+            "committedToken": {
+              "run": "draft-未提交",
+              "revision": 7
+            },
+            "payloadKey": "draft-未提交"
+          },
+          "Latest": {
+            "version": 7,
+            "operationId": "draft-未提交",
+            "executionId": "draft-未提交",
+            "commandId": "draft-未提交",
+            "sequence": 7,
+            "effect": "draft-未提交",
+            "committedToken": {
+              "run": "draft-未提交",
+              "revision": 7
+            },
+            "payloadKey": "draft-未提交"
+          },
+          "Kind": "draft-未提交",
+          "PageID": "draft-未提交",
+          "Worktree": "draft-未提交",
+          "Before": {
+            "Context": [
+              "draft-未提交"
+            ],
+            "Query": {
+              "Filters": [
+                {
+                  "Path": "draft-未提交",
+                  "Since": "draft-未提交",
+                  "Until": "draft-未提交"
+                }
+              ],
+              "Order": "draft-未提交",
+              "Tips": [
+                "draft-未提交"
+              ],
+              "Exact": [
+                "draft-未提交"
+              ],
+              "Skip": 7,
+              "Limit": 7,
+              "Text": "draft-未提交",
+              "Kind": "draft-未提交",
+              "Path": "draft-未提交",
+              "Since": "draft-未提交",
+              "Until": "draft-未提交",
+              "Follow": true,
+              "Regexp": true
+            },
+            "Included": {
+              "draft-未提交": true
+            },
+            "Hidden": {
+              "draft-未提交": true
+            }
+          },
+          "After": {
+            "Context": [
+              "draft-未提交"
+            ],
+            "Query": {
+              "Filters": [
+                {
+                  "Path": "draft-未提交",
+                  "Since": "draft-未提交",
+                  "Until": "draft-未提交"
+                }
+              ],
+              "Order": "draft-未提交",
+              "Tips": [
+                "draft-未提交"
+              ],
+              "Exact": [
+                "draft-未提交"
+              ],
+              "Skip": 7,
+              "Limit": 7,
+              "Text": "draft-未提交",
+              "Kind": "draft-未提交",
+              "Path": "draft-未提交",
+              "Since": "draft-未提交",
+              "Until": "draft-未提交",
+              "Follow": true,
+              "Regexp": true
+            },
+            "Included": {
+              "draft-未提交": true
+            },
+            "Hidden": {
+              "draft-未提交": true
+            }
+          },
+          "Bookmark": {
+            "Kind": "draft-未提交",
+            "Target": "draft-未提交",
+            "Label": "draft-未提交",
+            "Path": "draft-未提交"
+          },
+          "WasStarred": true,
+          "StarIndex": 7,
+          "Closed": {
+            "FailedQuery": {
+              "kind": "draft-未提交",
+              "query": {
+                "Filters": [
+                  {
+                    "Path": "draft-未提交",
+                    "Since": "draft-未提交",
+                    "Until": "draft-未提交"
+                  }
+                ],
+                "Order": "draft-未提交",
+                "Tips": [
+                  "draft-未提交"
+                ],
+                "Exact": [
+                  "draft-未提交"
+                ],
+                "Skip": 7,
+                "Limit": 7,
+                "Text": "draft-未提交",
+                "Kind": "draft-未提交",
+                "Path": "draft-未提交",
+                "Since": "draft-未提交",
+                "Until": "draft-未提交",
+                "Follow": true,
+                "Regexp": true
+              },
+              "revision": "draft-未提交",
+              "all": true,
+              "error": "draft-未提交"
+            },
+            "BlameLine": 7,
+            "DetailFocus": true,
+            "SearchApplied": true,
+            "LoadedCount": 7,
+            "AppliedSearch": "draft-未提交",
+            "AppliedSearchRegexp": true,
+            "Inputs": {
+              "Text": "draft-未提交",
+              "Kind": "draft-未提交",
+              "Path": "draft-未提交",
+              "Since": "draft-未提交",
+              "Until": "draft-未提交",
+              "FileFilter": "draft-未提交",
+              "Regexp": true,
+              "Follow": true,
+              "Filters": [
+                {
+                  "Path": "draft-未提交",
+                  "Since": "draft-未提交",
+                  "Until": "draft-未提交"
+                }
+              ],
+              "FilterDraft": {
+                "Path": "draft-未提交",
+                "Since": "draft-未提交",
+                "Until": "draft-未提交"
+              },
+              "FiltersOpen": true,
+              "CompareA": "draft-未提交",
+              "CompareB": "draft-未提交",
+              "SearchRecordsOpen": true,
+              "SearchRecordsFilter": "draft-未提交"
+            },
+            "Reading": {
+              "TagX": 4.25,
+              "TagY": 4.25,
+              "MatchesAnchor": {
+                "Path": "draft-未提交",
+                "Line": 7
+              },
+              "MatchesColumnVersion": 7,
+              "BlameColumnVersion": 7,
+              "FilesColumnVersion": 7,
+              "FilesAnchor": "draft-未提交",
+              "HistoryColumnVersion": 7,
+              "ImageX": 4.25,
+              "ImageY": 4.25,
+              "InfoX": 4.25,
+              "InfoY": 4.25,
+              "ConditionX": 4.25,
+              "ConditionY": 4.25,
+              "History": {
+                "Row": 7,
+                "Offset": 4.25,
+                "Following": true
+              },
+              "Files": {
+                "Row": 7,
+                "Offset": 4.25,
+                "Following": true
+              },
+              "Blame": {
+                "Row": 7,
+                "Offset": 4.25,
+                "Following": true
+              },
+              "Matches": {
+                "Row": 7,
+                "Offset": 4.25,
+                "Following": true
+              },
+              "Columns": {
+                "Order": [
+                  "draft-未提交"
+                ],
+                "Widths": {
+                  "draft-未提交": 4.25
+                }
+              },
+              "FilesColumns": {
+                "Order": [
+                  "draft-未提交"
+                ],
+                "Widths": {
+                  "draft-未提交": 4.25
+                }
+              },
+              "BlameColumns": {
+                "Order": [
+                  "draft-未提交"
+                ],
+                "Widths": {
+                  "draft-未提交": 4.25
+                }
+              },
+              "MatchesColumns": {
+                "Order": [
+                  "draft-未提交"
+                ],
+                "Widths": {
+                  "draft-未提交": 4.25
+                }
+              },
+              "GraphX": 4.25,
+              "HistoryCursor": "draft-未提交",
+              "Code": {
+                "Selections": [
+                  {
+                    "Anchor": 7,
+                    "Head": 7
+                  }
+                ],
+                "FindScope": [
+                  {
+                    "Anchor": 7,
+                    "Head": 7
+                  }
+                ],
+                "X": 4.25,
+                "Y": 4.25,
+                "AnchorLine": 7,
+                "AnchorOffset": 4.25,
+                "Folds": [
+                  [
+                    7,
+                    7
+                  ]
+                ],
+                "FindOpen": true,
+                "ReplaceOpen": true,
+                "CaseSensitive": true,
+                "WholeWord": true,
+                "Regex": true,
+                "InSelection": true,
+                "Find": "draft-未提交",
+                "Replace": "draft-未提交",
+                "GoToOpen": true,
+                "GoToText": "draft-未提交",
+                "GoToOrigin": {
+                  "X": 4.25,
+                  "Y": 4.25
+                }
+              },
+              "Diff": {
+                "Sides": [
+                  {
+                    "Selections": [
+                      {
+                        "Anchor": 7,
+                        "Head": 7
+                      }
+                    ],
+                    "FindScope": [
+                      {
+                        "Anchor": 7,
+                        "Head": 7
+                      }
+                    ],
+                    "X": 4.25,
+                    "Y": 4.25,
+                    "AnchorLine": 7,
+                    "AnchorOffset": 4.25,
+                    "Folds": [
+                      [
+                        7,
+                        7
+                      ]
+                    ],
+                    "FindOpen": true,
+                    "ReplaceOpen": true,
+                    "CaseSensitive": true,
+                    "WholeWord": true,
+                    "Regex": true,
+                    "InSelection": true,
+                    "Find": "draft-未提交",
+                    "Replace": "draft-未提交",
+                    "GoToOpen": true,
+                    "GoToText": "draft-未提交",
+                    "GoToOrigin": {
+                      "X": 4.25,
+                      "Y": 4.25
+                    }
+                  },
+                  {
+                    "Selections": [
+                      {
+                        "Anchor": 7,
+                        "Head": 7
+                      }
+                    ],
+                    "FindScope": [
+                      {
+                        "Anchor": 7,
+                        "Head": 7
+                      }
+                    ],
+                    "X": 4.25,
+                    "Y": 4.25,
+                    "AnchorLine": 7,
+                    "AnchorOffset": 4.25,
+                    "Folds": [
+                      [
+                        7,
+                        7
+                      ]
+                    ],
+                    "FindOpen": true,
+                    "ReplaceOpen": true,
+                    "CaseSensitive": true,
+                    "WholeWord": true,
+                    "Regex": true,
+                    "InSelection": true,
+                    "Find": "draft-未提交",
+                    "Replace": "draft-未提交",
+                    "GoToOpen": true,
+                    "GoToText": "draft-未提交",
+                    "GoToOrigin": {
+                      "X": 4.25,
+                      "Y": 4.25
+                    }
+                  }
+                ],
+                "Y": 4.25,
+                "OldActive": true,
+                "Revealed": [
+                  [
+                    7,
+                    7
+                  ]
+                ],
+                "Selected": {
+                  "Side": 7,
+                  "Start": 7,
+                  "End": 7
+                },
+                "HasSelection": true,
+                "ExpandUnchanged": true
+              },
+              "MarkdownX": 4.25,
+              "MarkdownY": 4.25,
+              "TOCOpen": true,
+              "TOCFilter": "draft-未提交",
+              "DiagramModes": {
+                "draft-未提交": "draft-未提交"
+              },
+              "SearchX": 4.25,
+              "SearchY": 4.25,
+              "SearchSplit": 4.25,
+              "MatchSelected": [
+                7
+              ],
+              "MatchRow": 7,
+              "MatchTarget": {
+                "Path": "draft-未提交",
+                "Line": 7
+              },
+              "MatchSelectedTargets": [
+                {
+                  "Path": "draft-未提交",
+                  "Line": 7
+                }
+              ],
+              "Zoom": 4.25
+            },
+            "PageID": "draft-未提交",
+            "ArtifactKind": "draft-未提交",
+            "SearchSubset": [
+              {
+                "Path": "draft-未提交",
+                "Line": 7
+              }
+            ],
+            "SearchRegexp": true,
+            "DiffContext": "draft-未提交",
+            "Notice": "draft-未提交",
+            "SearchKind": "draft-未提交",
+            "SearchText": "draft-未提交",
+            "Selected": [
+              "draft-未提交"
+            ],
+            "OpenDirs": [
+              "draft-未提交"
+            ],
+            "TopCommit": "draft-未提交",
+            "Path": "draft-未提交",
+            "Title": "draft-未提交",
+            "Kind": "draft-未提交",
+            "Query": {
+              "Filters": [
+                {
+                  "Path": "draft-未提交",
+                  "Since": "draft-未提交",
+                  "Until": "draft-未提交"
+                }
+              ],
+              "Order": "draft-未提交",
+              "Tips": [
+                "draft-未提交"
+              ],
+              "Exact": [
+                "draft-未提交"
+              ],
+              "Skip": 7,
+              "Limit": 7,
+              "Text": "draft-未提交",
+              "Kind": "draft-未提交",
+              "Path": "draft-未提交",
+              "Since": "draft-未提交",
+              "Until": "draft-未提交",
+              "Follow": true,
+              "Regexp": true
+            },
+            "Commit": "draft-未提交",
+            "Comparison": {
+              "Old": "draft-未提交",
+              "New": "draft-未提交",
+              "Scope": "draft-未提交",
+              "IgnoreSpace": true
+            },
+            "CurrentPath": "draft-未提交",
+            "SourceRev": "draft-未提交",
+            "Scope": "draft-未提交",
+            "FileFilter": "draft-未提交",
+            "Mode": 7,
+            "Preview": 7,
+            "Side": 7,
+            "Parent": 7,
+            "StashPart": 7,
+            "BlameRow": 7,
+            "OnlyFile": true,
+            "FullContext": true,
+            "InfoOpen": true,
+            "WholeTree": true,
+            "FlatFiles": true,
+            "FilesHidden": true,
+            "DetailsHidden": true,
+            "TreeCollapsed": true,
+            "Folds": {
+              "draft-未提交": true
+            }
+          },
+          "Index": 7
+        }
+      ],
+      "GroupSort": {
+        "draft-未提交": {
+          "Order": "draft-未提交",
+          "FoldersFirst": true,
+          "StarredFirst": true
+        }
+      },
+      "Collapsed": {
+        "draft-未提交": true
+      },
+      "Pages": [
+        {
+          "FailedQuery": {
+            "kind": "draft-未提交",
+            "query": {
+              "Filters": [
+                {
+                  "Path": "draft-未提交",
+                  "Since": "draft-未提交",
+                  "Until": "draft-未提交"
+                }
+              ],
+              "Order": "draft-未提交",
+              "Tips": [
+                "draft-未提交"
+              ],
+              "Exact": [
+                "draft-未提交"
+              ],
+              "Skip": 7,
+              "Limit": 7,
+              "Text": "draft-未提交",
+              "Kind": "draft-未提交",
+              "Path": "draft-未提交",
+              "Since": "draft-未提交",
+              "Until": "draft-未提交",
+              "Follow": true,
+              "Regexp": true
+            },
+            "revision": "draft-未提交",
+            "all": true,
+            "error": "draft-未提交"
+          },
+          "BlameLine": 7,
+          "DetailFocus": true,
+          "SearchApplied": true,
+          "LoadedCount": 7,
+          "AppliedSearch": "draft-未提交",
+          "AppliedSearchRegexp": true,
+          "Inputs": {
+            "Text": "draft-未提交",
+            "Kind": "draft-未提交",
+            "Path": "draft-未提交",
+            "Since": "draft-未提交",
+            "Until": "draft-未提交",
+            "FileFilter": "draft-未提交",
+            "Regexp": true,
+            "Follow": true,
+            "Filters": [
+              {
+                "Path": "draft-未提交",
+                "Since": "draft-未提交",
+                "Until": "draft-未提交"
+              }
+            ],
+            "FilterDraft": {
+              "Path": "draft-未提交",
+              "Since": "draft-未提交",
+              "Until": "draft-未提交"
+            },
+            "FiltersOpen": true,
+            "CompareA": "draft-未提交",
+            "CompareB": "draft-未提交",
+            "SearchRecordsOpen": true,
+            "SearchRecordsFilter": "draft-未提交"
+          },
+          "Reading": {
+            "TagX": 4.25,
+            "TagY": 4.25,
+            "MatchesAnchor": {
+              "Path": "draft-未提交",
+              "Line": 7
+            },
+            "MatchesColumnVersion": 7,
+            "BlameColumnVersion": 7,
+            "FilesColumnVersion": 7,
+            "FilesAnchor": "draft-未提交",
+            "HistoryColumnVersion": 7,
+            "ImageX": 4.25,
+            "ImageY": 4.25,
+            "InfoX": 4.25,
+            "InfoY": 4.25,
+            "ConditionX": 4.25,
+            "ConditionY": 4.25,
+            "History": {
+              "Row": 7,
+              "Offset": 4.25,
+              "Following": true
+            },
+            "Files": {
+              "Row": 7,
+              "Offset": 4.25,
+              "Following": true
+            },
+            "Blame": {
+              "Row": 7,
+              "Offset": 4.25,
+              "Following": true
+            },
+            "Matches": {
+              "Row": 7,
+              "Offset": 4.25,
+              "Following": true
+            },
+            "Columns": {
+              "Order": [
+                "draft-未提交"
+              ],
+              "Widths": {
+                "draft-未提交": 4.25
+              }
+            },
+            "FilesColumns": {
+              "Order": [
+                "draft-未提交"
+              ],
+              "Widths": {
+                "draft-未提交": 4.25
+              }
+            },
+            "BlameColumns": {
+              "Order": [
+                "draft-未提交"
+              ],
+              "Widths": {
+                "draft-未提交": 4.25
+              }
+            },
+            "MatchesColumns": {
+              "Order": [
+                "draft-未提交"
+              ],
+              "Widths": {
+                "draft-未提交": 4.25
+              }
+            },
+            "GraphX": 4.25,
+            "HistoryCursor": "draft-未提交",
+            "Code": {
+              "Selections": [
+                {
+                  "Anchor": 7,
+                  "Head": 7
+                }
+              ],
+              "FindScope": [
+                {
+                  "Anchor": 7,
+                  "Head": 7
+                }
+              ],
+              "X": 4.25,
+              "Y": 4.25,
+              "AnchorLine": 7,
+              "AnchorOffset": 4.25,
+              "Folds": [
+                [
+                  7,
+                  7
+                ]
+              ],
+              "FindOpen": true,
+              "ReplaceOpen": true,
+              "CaseSensitive": true,
+              "WholeWord": true,
+              "Regex": true,
+              "InSelection": true,
+              "Find": "draft-未提交",
+              "Replace": "draft-未提交",
+              "GoToOpen": true,
+              "GoToText": "draft-未提交",
+              "GoToOrigin": {
+                "X": 4.25,
+                "Y": 4.25
+              }
+            },
+            "Diff": {
+              "Sides": [
+                {
+                  "Selections": [
+                    {
+                      "Anchor": 7,
+                      "Head": 7
+                    }
+                  ],
+                  "FindScope": [
+                    {
+                      "Anchor": 7,
+                      "Head": 7
+                    }
+                  ],
+                  "X": 4.25,
+                  "Y": 4.25,
+                  "AnchorLine": 7,
+                  "AnchorOffset": 4.25,
+                  "Folds": [
+                    [
+                      7,
+                      7
+                    ]
+                  ],
+                  "FindOpen": true,
+                  "ReplaceOpen": true,
+                  "CaseSensitive": true,
+                  "WholeWord": true,
+                  "Regex": true,
+                  "InSelection": true,
+                  "Find": "draft-未提交",
+                  "Replace": "draft-未提交",
+                  "GoToOpen": true,
+                  "GoToText": "draft-未提交",
+                  "GoToOrigin": {
+                    "X": 4.25,
+                    "Y": 4.25
+                  }
+                },
+                {
+                  "Selections": [
+                    {
+                      "Anchor": 7,
+                      "Head": 7
+                    }
+                  ],
+                  "FindScope": [
+                    {
+                      "Anchor": 7,
+                      "Head": 7
+                    }
+                  ],
+                  "X": 4.25,
+                  "Y": 4.25,
+                  "AnchorLine": 7,
+                  "AnchorOffset": 4.25,
+                  "Folds": [
+                    [
+                      7,
+                      7
+                    ]
+                  ],
+                  "FindOpen": true,
+                  "ReplaceOpen": true,
+                  "CaseSensitive": true,
+                  "WholeWord": true,
+                  "Regex": true,
+                  "InSelection": true,
+                  "Find": "draft-未提交",
+                  "Replace": "draft-未提交",
+                  "GoToOpen": true,
+                  "GoToText": "draft-未提交",
+                  "GoToOrigin": {
+                    "X": 4.25,
+                    "Y": 4.25
+                  }
+                }
+              ],
+              "Y": 4.25,
+              "OldActive": true,
+              "Revealed": [
+                [
+                  7,
+                  7
+                ]
+              ],
+              "Selected": {
+                "Side": 7,
+                "Start": 7,
+                "End": 7
+              },
+              "HasSelection": true,
+              "ExpandUnchanged": true
+            },
+            "MarkdownX": 4.25,
+            "MarkdownY": 4.25,
+            "TOCOpen": true,
+            "TOCFilter": "draft-未提交",
+            "DiagramModes": {
+              "draft-未提交": "draft-未提交"
+            },
+            "SearchX": 4.25,
+            "SearchY": 4.25,
+            "SearchSplit": 4.25,
+            "MatchSelected": [
+              7
+            ],
+            "MatchRow": 7,
+            "MatchTarget": {
+              "Path": "draft-未提交",
+              "Line": 7
+            },
+            "MatchSelectedTargets": [
+              {
+                "Path": "draft-未提交",
+                "Line": 7
+              }
+            ],
+            "Zoom": 4.25
+          },
+          "PageID": "draft-未提交",
+          "ArtifactKind": "draft-未提交",
+          "SearchSubset": [
+            {
+              "Path": "draft-未提交",
+              "Line": 7
+            }
+          ],
+          "SearchRegexp": true,
+          "DiffContext": "draft-未提交",
+          "Notice": "draft-未提交",
+          "SearchKind": "draft-未提交",
+          "SearchText": "draft-未提交",
+          "Selected": [
+            "draft-未提交"
+          ],
+          "OpenDirs": [
+            "draft-未提交"
+          ],
+          "TopCommit": "draft-未提交",
+          "Path": "draft-未提交",
+          "Title": "draft-未提交",
+          "Kind": "draft-未提交",
+          "Query": {
+            "Filters": [
+              {
+                "Path": "draft-未提交",
+                "Since": "draft-未提交",
+                "Until": "draft-未提交"
+              }
+            ],
+            "Order": "draft-未提交",
+            "Tips": [
+              "draft-未提交"
+            ],
+            "Exact": [
+              "draft-未提交"
+            ],
+            "Skip": 7,
+            "Limit": 7,
+            "Text": "draft-未提交",
+            "Kind": "draft-未提交",
+            "Path": "draft-未提交",
+            "Since": "draft-未提交",
+            "Until": "draft-未提交",
+            "Follow": true,
+            "Regexp": true
+          },
+          "Commit": "draft-未提交",
+          "Comparison": {
+            "Old": "draft-未提交",
+            "New": "draft-未提交",
+            "Scope": "draft-未提交",
+            "IgnoreSpace": true
+          },
+          "CurrentPath": "draft-未提交",
+          "SourceRev": "draft-未提交",
+          "Scope": "draft-未提交",
+          "FileFilter": "draft-未提交",
+          "Mode": 7,
+          "Preview": 7,
+          "Side": 7,
+          "Parent": 7,
+          "StashPart": 7,
+          "BlameRow": 7,
+          "OnlyFile": true,
+          "FullContext": true,
+          "InfoOpen": true,
+          "WholeTree": true,
+          "FlatFiles": true,
+          "FilesHidden": true,
+          "DetailsHidden": true,
+          "TreeCollapsed": true,
+          "Folds": {
+            "draft-未提交": true
+          }
+        }
+      ],
+      "WorkPages": [
+        {
+          "FailedQuery": {
+            "kind": "draft-未提交",
+            "query": {
+              "Filters": [
+                {
+                  "Path": "draft-未提交",
+                  "Since": "draft-未提交",
+                  "Until": "draft-未提交"
+                }
+              ],
+              "Order": "draft-未提交",
+              "Tips": [
+                "draft-未提交"
+              ],
+              "Exact": [
+                "draft-未提交"
+              ],
+              "Skip": 7,
+              "Limit": 7,
+              "Text": "draft-未提交",
+              "Kind": "draft-未提交",
+              "Path": "draft-未提交",
+              "Since": "draft-未提交",
+              "Until": "draft-未提交",
+              "Follow": true,
+              "Regexp": true
+            },
+            "revision": "draft-未提交",
+            "all": true,
+            "error": "draft-未提交"
+          },
+          "BlameLine": 7,
+          "DetailFocus": true,
+          "SearchApplied": true,
+          "LoadedCount": 7,
+          "AppliedSearch": "draft-未提交",
+          "AppliedSearchRegexp": true,
+          "Inputs": {
+            "Text": "draft-未提交",
+            "Kind": "draft-未提交",
+            "Path": "draft-未提交",
+            "Since": "draft-未提交",
+            "Until": "draft-未提交",
+            "FileFilter": "draft-未提交",
+            "Regexp": true,
+            "Follow": true,
+            "Filters": [
+              {
+                "Path": "draft-未提交",
+                "Since": "draft-未提交",
+                "Until": "draft-未提交"
+              }
+            ],
+            "FilterDraft": {
+              "Path": "draft-未提交",
+              "Since": "draft-未提交",
+              "Until": "draft-未提交"
+            },
+            "FiltersOpen": true,
+            "CompareA": "draft-未提交",
+            "CompareB": "draft-未提交",
+            "SearchRecordsOpen": true,
+            "SearchRecordsFilter": "draft-未提交"
+          },
+          "Reading": {
+            "TagX": 4.25,
+            "TagY": 4.25,
+            "MatchesAnchor": {
+              "Path": "draft-未提交",
+              "Line": 7
+            },
+            "MatchesColumnVersion": 7,
+            "BlameColumnVersion": 7,
+            "FilesColumnVersion": 7,
+            "FilesAnchor": "draft-未提交",
+            "HistoryColumnVersion": 7,
+            "ImageX": 4.25,
+            "ImageY": 4.25,
+            "InfoX": 4.25,
+            "InfoY": 4.25,
+            "ConditionX": 4.25,
+            "ConditionY": 4.25,
+            "History": {
+              "Row": 7,
+              "Offset": 4.25,
+              "Following": true
+            },
+            "Files": {
+              "Row": 7,
+              "Offset": 4.25,
+              "Following": true
+            },
+            "Blame": {
+              "Row": 7,
+              "Offset": 4.25,
+              "Following": true
+            },
+            "Matches": {
+              "Row": 7,
+              "Offset": 4.25,
+              "Following": true
+            },
+            "Columns": {
+              "Order": [
+                "draft-未提交"
+              ],
+              "Widths": {
+                "draft-未提交": 4.25
+              }
+            },
+            "FilesColumns": {
+              "Order": [
+                "draft-未提交"
+              ],
+              "Widths": {
+                "draft-未提交": 4.25
+              }
+            },
+            "BlameColumns": {
+              "Order": [
+                "draft-未提交"
+              ],
+              "Widths": {
+                "draft-未提交": 4.25
+              }
+            },
+            "MatchesColumns": {
+              "Order": [
+                "draft-未提交"
+              ],
+              "Widths": {
+                "draft-未提交": 4.25
+              }
+            },
+            "GraphX": 4.25,
+            "HistoryCursor": "draft-未提交",
+            "Code": {
+              "Selections": [
+                {
+                  "Anchor": 7,
+                  "Head": 7
+                }
+              ],
+              "FindScope": [
+                {
+                  "Anchor": 7,
+                  "Head": 7
+                }
+              ],
+              "X": 4.25,
+              "Y": 4.25,
+              "AnchorLine": 7,
+              "AnchorOffset": 4.25,
+              "Folds": [
+                [
+                  7,
+                  7
+                ]
+              ],
+              "FindOpen": true,
+              "ReplaceOpen": true,
+              "CaseSensitive": true,
+              "WholeWord": true,
+              "Regex": true,
+              "InSelection": true,
+              "Find": "draft-未提交",
+              "Replace": "draft-未提交",
+              "GoToOpen": true,
+              "GoToText": "draft-未提交",
+              "GoToOrigin": {
+                "X": 4.25,
+                "Y": 4.25
+              }
+            },
+            "Diff": {
+              "Sides": [
+                {
+                  "Selections": [
+                    {
+                      "Anchor": 7,
+                      "Head": 7
+                    }
+                  ],
+                  "FindScope": [
+                    {
+                      "Anchor": 7,
+                      "Head": 7
+                    }
+                  ],
+                  "X": 4.25,
+                  "Y": 4.25,
+                  "AnchorLine": 7,
+                  "AnchorOffset": 4.25,
+                  "Folds": [
+                    [
+                      7,
+                      7
+                    ]
+                  ],
+                  "FindOpen": true,
+                  "ReplaceOpen": true,
+                  "CaseSensitive": true,
+                  "WholeWord": true,
+                  "Regex": true,
+                  "InSelection": true,
+                  "Find": "draft-未提交",
+                  "Replace": "draft-未提交",
+                  "GoToOpen": true,
+                  "GoToText": "draft-未提交",
+                  "GoToOrigin": {
+                    "X": 4.25,
+                    "Y": 4.25
+                  }
+                },
+                {
+                  "Selections": [
+                    {
+                      "Anchor": 7,
+                      "Head": 7
+                    }
+                  ],
+                  "FindScope": [
+                    {
+                      "Anchor": 7,
+                      "Head": 7
+                    }
+                  ],
+                  "X": 4.25,
+                  "Y": 4.25,
+                  "AnchorLine": 7,
+                  "AnchorOffset": 4.25,
+                  "Folds": [
+                    [
+                      7,
+                      7
+                    ]
+                  ],
+                  "FindOpen": true,
+                  "ReplaceOpen": true,
+                  "CaseSensitive": true,
+                  "WholeWord": true,
+                  "Regex": true,
+                  "InSelection": true,
+                  "Find": "draft-未提交",
+                  "Replace": "draft-未提交",
+                  "GoToOpen": true,
+                  "GoToText": "draft-未提交",
+                  "GoToOrigin": {
+                    "X": 4.25,
+                    "Y": 4.25
+                  }
+                }
+              ],
+              "Y": 4.25,
+              "OldActive": true,
+              "Revealed": [
+                [
+                  7,
+                  7
+                ]
+              ],
+              "Selected": {
+                "Side": 7,
+                "Start": 7,
+                "End": 7
+              },
+              "HasSelection": true,
+              "ExpandUnchanged": true
+            },
+            "MarkdownX": 4.25,
+            "MarkdownY": 4.25,
+            "TOCOpen": true,
+            "TOCFilter": "draft-未提交",
+            "DiagramModes": {
+              "draft-未提交": "draft-未提交"
+            },
+            "SearchX": 4.25,
+            "SearchY": 4.25,
+            "SearchSplit": 4.25,
+            "MatchSelected": [
+              7
+            ],
+            "MatchRow": 7,
+            "MatchTarget": {
+              "Path": "draft-未提交",
+              "Line": 7
+            },
+            "MatchSelectedTargets": [
+              {
+                "Path": "draft-未提交",
+                "Line": 7
+              }
+            ],
+            "Zoom": 4.25
+          },
+          "PageID": "draft-未提交",
+          "ArtifactKind": "draft-未提交",
+          "SearchSubset": [
+            {
+              "Path": "draft-未提交",
+              "Line": 7
+            }
+          ],
+          "SearchRegexp": true,
+          "DiffContext": "draft-未提交",
+          "Notice": "draft-未提交",
+          "SearchKind": "draft-未提交",
+          "SearchText": "draft-未提交",
+          "Selected": [
+            "draft-未提交"
+          ],
+          "OpenDirs": [
+            "draft-未提交"
+          ],
+          "TopCommit": "draft-未提交",
+          "Path": "draft-未提交",
+          "Title": "draft-未提交",
+          "Kind": "draft-未提交",
+          "Query": {
+            "Filters": [
+              {
+                "Path": "draft-未提交",
+                "Since": "draft-未提交",
+                "Until": "draft-未提交"
+              }
+            ],
+            "Order": "draft-未提交",
+            "Tips": [
+              "draft-未提交"
+            ],
+            "Exact": [
+              "draft-未提交"
+            ],
+            "Skip": 7,
+            "Limit": 7,
+            "Text": "draft-未提交",
+            "Kind": "draft-未提交",
+            "Path": "draft-未提交",
+            "Since": "draft-未提交",
+            "Until": "draft-未提交",
+            "Follow": true,
+            "Regexp": true
+          },
+          "Commit": "draft-未提交",
+          "Comparison": {
+            "Old": "draft-未提交",
+            "New": "draft-未提交",
+            "Scope": "draft-未提交",
+            "IgnoreSpace": true
+          },
+          "CurrentPath": "draft-未提交",
+          "SourceRev": "draft-未提交",
+          "Scope": "draft-未提交",
+          "FileFilter": "draft-未提交",
+          "Mode": 7,
+          "Preview": 7,
+          "Side": 7,
+          "Parent": 7,
+          "StashPart": 7,
+          "BlameRow": 7,
+          "OnlyFile": true,
+          "FullContext": true,
+          "InfoOpen": true,
+          "WholeTree": true,
+          "FlatFiles": true,
+          "FilesHidden": true,
+          "DetailsHidden": true,
+          "TreeCollapsed": true,
+          "Folds": {
+            "draft-未提交": true
+          }
+        }
+      ],
+      "Active": 7,
+      "RefsOnly": true,
+      "SideMode": "draft-未提交",
+      "Path": "draft-未提交",
+      "Included": {
+        "draft-未提交": true
+      },
+      "Hidden": {
+        "draft-未提交": true
+      },
+      "Text": "draft-未提交",
+      "Kind": "draft-未提交",
+      "QueryPath": "draft-未提交",
+      "Since": "draft-未提交",
+      "Until": "draft-未提交",
+      "SideFilter": "draft-未提交",
+      "SideSort": "draft-未提交",
+      "Folds": {
+        "draft-未提交": true
+      }
+    }
+  },
+  "Version": 2,
+  "Sessions": [
+    {
+      "EntryID": "draft-未提交",
+      "SourceID": "draft-未提交",
+      "SideCursorKey": "draft-未提交",
+      "SidePosition": {
+        "Row": 7,
+        "Offset": 4.25,
+        "Following": true
+      },
+      "FilterCollapsed": {
+        "draft-未提交": true
+      },
+      "Temporary": "draft-未提交",
+      "Trail": {
+        "Visits": [
+          {
+            "FailedQuery": {
+              "kind": "draft-未提交",
+              "query": {
+                "Filters": [
+                  {
+                    "Path": "draft-未提交",
+                    "Since": "draft-未提交",
+                    "Until": "draft-未提交"
+                  }
+                ],
+                "Order": "draft-未提交",
+                "Tips": [
+                  "draft-未提交"
+                ],
+                "Exact": [
+                  "draft-未提交"
+                ],
+                "Skip": 7,
+                "Limit": 7,
+                "Text": "draft-未提交",
+                "Kind": "draft-未提交",
+                "Path": "draft-未提交",
+                "Since": "draft-未提交",
+                "Until": "draft-未提交",
+                "Follow": true,
+                "Regexp": true
+              },
+              "revision": "draft-未提交",
+              "all": true,
+              "error": "draft-未提交"
+            },
+            "BlameLine": 7,
+            "DetailFocus": true,
+            "SearchApplied": true,
+            "LoadedCount": 7,
+            "AppliedSearch": "draft-未提交",
+            "AppliedSearchRegexp": true,
+            "Inputs": {
+              "Text": "draft-未提交",
+              "Kind": "draft-未提交",
+              "Path": "draft-未提交",
+              "Since": "draft-未提交",
+              "Until": "draft-未提交",
+              "FileFilter": "draft-未提交",
+              "Regexp": true,
+              "Follow": true,
+              "Filters": [
+                {
+                  "Path": "draft-未提交",
+                  "Since": "draft-未提交",
+                  "Until": "draft-未提交"
+                }
+              ],
+              "FilterDraft": {
+                "Path": "draft-未提交",
+                "Since": "draft-未提交",
+                "Until": "draft-未提交"
+              },
+              "FiltersOpen": true,
+              "CompareA": "draft-未提交",
+              "CompareB": "draft-未提交",
+              "SearchRecordsOpen": true,
+              "SearchRecordsFilter": "draft-未提交"
+            },
+            "Reading": {
+              "TagX": 4.25,
+              "TagY": 4.25,
+              "MatchesAnchor": {
+                "Path": "draft-未提交",
+                "Line": 7
+              },
+              "MatchesColumnVersion": 7,
+              "BlameColumnVersion": 7,
+              "FilesColumnVersion": 7,
+              "FilesAnchor": "draft-未提交",
+              "HistoryColumnVersion": 7,
+              "ImageX": 4.25,
+              "ImageY": 4.25,
+              "InfoX": 4.25,
+              "InfoY": 4.25,
+              "ConditionX": 4.25,
+              "ConditionY": 4.25,
+              "History": {
+                "Row": 7,
+                "Offset": 4.25,
+                "Following": true
+              },
+              "Files": {
+                "Row": 7,
+                "Offset": 4.25,
+                "Following": true
+              },
+              "Blame": {
+                "Row": 7,
+                "Offset": 4.25,
+                "Following": true
+              },
+              "Matches": {
+                "Row": 7,
+                "Offset": 4.25,
+                "Following": true
+              },
+              "Columns": {
+                "Order": [
+                  "draft-未提交"
+                ],
+                "Widths": {
+                  "draft-未提交": 4.25
+                }
+              },
+              "FilesColumns": {
+                "Order": [
+                  "draft-未提交"
+                ],
+                "Widths": {
+                  "draft-未提交": 4.25
+                }
+              },
+              "BlameColumns": {
+                "Order": [
+                  "draft-未提交"
+                ],
+                "Widths": {
+                  "draft-未提交": 4.25
+                }
+              },
+              "MatchesColumns": {
+                "Order": [
+                  "draft-未提交"
+                ],
+                "Widths": {
+                  "draft-未提交": 4.25
+                }
+              },
+              "GraphX": 4.25,
+              "HistoryCursor": "draft-未提交",
+              "Code": {
+                "Selections": [
+                  {
+                    "Anchor": 7,
+                    "Head": 7
+                  }
+                ],
+                "FindScope": [
+                  {
+                    "Anchor": 7,
+                    "Head": 7
+                  }
+                ],
+                "X": 4.25,
+                "Y": 4.25,
+                "AnchorLine": 7,
+                "AnchorOffset": 4.25,
+                "Folds": [
+                  [
+                    7,
+                    7
+                  ]
+                ],
+                "FindOpen": true,
+                "ReplaceOpen": true,
+                "CaseSensitive": true,
+                "WholeWord": true,
+                "Regex": true,
+                "InSelection": true,
+                "Find": "draft-未提交",
+                "Replace": "draft-未提交",
+                "GoToOpen": true,
+                "GoToText": "draft-未提交",
+                "GoToOrigin": {
+                  "X": 4.25,
+                  "Y": 4.25
+                }
+              },
+              "Diff": {
+                "Sides": [
+                  {
+                    "Selections": [
+                      {
+                        "Anchor": 7,
+                        "Head": 7
+                      }
+                    ],
+                    "FindScope": [
+                      {
+                        "Anchor": 7,
+                        "Head": 7
+                      }
+                    ],
+                    "X": 4.25,
+                    "Y": 4.25,
+                    "AnchorLine": 7,
+                    "AnchorOffset": 4.25,
+                    "Folds": [
+                      [
+                        7,
+                        7
+                      ]
+                    ],
+                    "FindOpen": true,
+                    "ReplaceOpen": true,
+                    "CaseSensitive": true,
+                    "WholeWord": true,
+                    "Regex": true,
+                    "InSelection": true,
+                    "Find": "draft-未提交",
+                    "Replace": "draft-未提交",
+                    "GoToOpen": true,
+                    "GoToText": "draft-未提交",
+                    "GoToOrigin": {
+                      "X": 4.25,
+                      "Y": 4.25
+                    }
+                  },
+                  {
+                    "Selections": [
+                      {
+                        "Anchor": 7,
+                        "Head": 7
+                      }
+                    ],
+                    "FindScope": [
+                      {
+                        "Anchor": 7,
+                        "Head": 7
+                      }
+                    ],
+                    "X": 4.25,
+                    "Y": 4.25,
+                    "AnchorLine": 7,
+                    "AnchorOffset": 4.25,
+                    "Folds": [
+                      [
+                        7,
+                        7
+                      ]
+                    ],
+                    "FindOpen": true,
+                    "ReplaceOpen": true,
+                    "CaseSensitive": true,
+                    "WholeWord": true,
+                    "Regex": true,
+                    "InSelection": true,
+                    "Find": "draft-未提交",
+                    "Replace": "draft-未提交",
+                    "GoToOpen": true,
+                    "GoToText": "draft-未提交",
+                    "GoToOrigin": {
+                      "X": 4.25,
+                      "Y": 4.25
+                    }
+                  }
+                ],
+                "Y": 4.25,
+                "OldActive": true,
+                "Revealed": [
+                  [
+                    7,
+                    7
+                  ]
+                ],
+                "Selected": {
+                  "Side": 7,
+                  "Start": 7,
+                  "End": 7
+                },
+                "HasSelection": true,
+                "ExpandUnchanged": true
+              },
+              "MarkdownX": 4.25,
+              "MarkdownY": 4.25,
+              "TOCOpen": true,
+              "TOCFilter": "draft-未提交",
+              "DiagramModes": {
+                "draft-未提交": "draft-未提交"
+              },
+              "SearchX": 4.25,
+              "SearchY": 4.25,
+              "SearchSplit": 4.25,
+              "MatchSelected": [
+                7
+              ],
+              "MatchRow": 7,
+              "MatchTarget": {
+                "Path": "draft-未提交",
+                "Line": 7
+              },
+              "MatchSelectedTargets": [
+                {
+                  "Path": "draft-未提交",
+                  "Line": 7
+                }
+              ],
+              "Zoom": 4.25
+            },
+            "PageID": "draft-未提交",
+            "ArtifactKind": "draft-未提交",
+            "SearchSubset": [
+              {
+                "Path": "draft-未提交",
+                "Line": 7
+              }
+            ],
+            "SearchRegexp": true,
+            "DiffContext": "draft-未提交",
+            "Notice": "draft-未提交",
+            "SearchKind": "draft-未提交",
+            "SearchText": "draft-未提交",
+            "Selected": [
+              "draft-未提交"
+            ],
+            "OpenDirs": [
+              "draft-未提交"
+            ],
+            "TopCommit": "draft-未提交",
+            "Path": "draft-未提交",
+            "Title": "draft-未提交",
+            "Kind": "draft-未提交",
+            "Query": {
+              "Filters": [
+                {
+                  "Path": "draft-未提交",
+                  "Since": "draft-未提交",
+                  "Until": "draft-未提交"
+                }
+              ],
+              "Order": "draft-未提交",
+              "Tips": [
+                "draft-未提交"
+              ],
+              "Exact": [
+                "draft-未提交"
+              ],
+              "Skip": 7,
+              "Limit": 7,
+              "Text": "draft-未提交",
+              "Kind": "draft-未提交",
+              "Path": "draft-未提交",
+              "Since": "draft-未提交",
+              "Until": "draft-未提交",
+              "Follow": true,
+              "Regexp": true
+            },
+            "Commit": "draft-未提交",
+            "Comparison": {
+              "Old": "draft-未提交",
+              "New": "draft-未提交",
+              "Scope": "draft-未提交",
+              "IgnoreSpace": true
+            },
+            "CurrentPath": "draft-未提交",
+            "SourceRev": "draft-未提交",
+            "Scope": "draft-未提交",
+            "FileFilter": "draft-未提交",
+            "Mode": 7,
+            "Preview": 7,
+            "Side": 7,
+            "Parent": 7,
+            "StashPart": 7,
+            "BlameRow": 7,
+            "OnlyFile": true,
+            "FullContext": true,
+            "InfoOpen": true,
+            "WholeTree": true,
+            "FlatFiles": true,
+            "FilesHidden": true,
+            "DetailsHidden": true,
+            "TreeCollapsed": true,
+            "Folds": {
+              "draft-未提交": true
+            }
+          }
+        ],
+        "Index": 7
+      },
+      "Undo": [
+        {
+          "Group": {
+            "root": "draft-未提交",
+            "definition": "draft-未提交",
+            "revision": 7,
+            "name": "draft-未提交",
+            "count": 7
+          },
+          "ID": "draft-未提交",
+          "Origin": {
+            "version": 7,
+            "operationId": "draft-未提交",
+            "executionId": "draft-未提交",
+            "commandId": "draft-未提交",
+            "sequence": 7,
+            "effect": "draft-未提交",
+            "committedToken": {
+              "run": "draft-未提交",
+              "revision": 7
+            },
+            "payloadKey": "draft-未提交"
+          },
+          "Latest": {
+            "version": 7,
+            "operationId": "draft-未提交",
+            "executionId": "draft-未提交",
+            "commandId": "draft-未提交",
+            "sequence": 7,
+            "effect": "draft-未提交",
+            "committedToken": {
+              "run": "draft-未提交",
+              "revision": 7
+            },
+            "payloadKey": "draft-未提交"
+          },
+          "Kind": "draft-未提交",
+          "PageID": "draft-未提交",
+          "Worktree": "draft-未提交",
+          "Before": {
+            "Context": [
+              "draft-未提交"
+            ],
+            "Query": {
+              "Filters": [
+                {
+                  "Path": "draft-未提交",
+                  "Since": "draft-未提交",
+                  "Until": "draft-未提交"
+                }
+              ],
+              "Order": "draft-未提交",
+              "Tips": [
+                "draft-未提交"
+              ],
+              "Exact": [
+                "draft-未提交"
+              ],
+              "Skip": 7,
+              "Limit": 7,
+              "Text": "draft-未提交",
+              "Kind": "draft-未提交",
+              "Path": "draft-未提交",
+              "Since": "draft-未提交",
+              "Until": "draft-未提交",
+              "Follow": true,
+              "Regexp": true
+            },
+            "Included": {
+              "draft-未提交": true
+            },
+            "Hidden": {
+              "draft-未提交": true
+            }
+          },
+          "After": {
+            "Context": [
+              "draft-未提交"
+            ],
+            "Query": {
+              "Filters": [
+                {
+                  "Path": "draft-未提交",
+                  "Since": "draft-未提交",
+                  "Until": "draft-未提交"
+                }
+              ],
+              "Order": "draft-未提交",
+              "Tips": [
+                "draft-未提交"
+              ],
+              "Exact": [
+                "draft-未提交"
+              ],
+              "Skip": 7,
+              "Limit": 7,
+              "Text": "draft-未提交",
+              "Kind": "draft-未提交",
+              "Path": "draft-未提交",
+              "Since": "draft-未提交",
+              "Until": "draft-未提交",
+              "Follow": true,
+              "Regexp": true
+            },
+            "Included": {
+              "draft-未提交": true
+            },
+            "Hidden": {
+              "draft-未提交": true
+            }
+          },
+          "Bookmark": {
+            "Kind": "draft-未提交",
+            "Target": "draft-未提交",
+            "Label": "draft-未提交",
+            "Path": "draft-未提交"
+          },
+          "WasStarred": true,
+          "StarIndex": 7,
+          "Closed": {
+            "FailedQuery": {
+              "kind": "draft-未提交",
+              "query": {
+                "Filters": [
+                  {
+                    "Path": "draft-未提交",
+                    "Since": "draft-未提交",
+                    "Until": "draft-未提交"
+                  }
+                ],
+                "Order": "draft-未提交",
+                "Tips": [
+                  "draft-未提交"
+                ],
+                "Exact": [
+                  "draft-未提交"
+                ],
+                "Skip": 7,
+                "Limit": 7,
+                "Text": "draft-未提交",
+                "Kind": "draft-未提交",
+                "Path": "draft-未提交",
+                "Since": "draft-未提交",
+                "Until": "draft-未提交",
+                "Follow": true,
+                "Regexp": true
+              },
+              "revision": "draft-未提交",
+              "all": true,
+              "error": "draft-未提交"
+            },
+            "BlameLine": 7,
+            "DetailFocus": true,
+            "SearchApplied": true,
+            "LoadedCount": 7,
+            "AppliedSearch": "draft-未提交",
+            "AppliedSearchRegexp": true,
+            "Inputs": {
+              "Text": "draft-未提交",
+              "Kind": "draft-未提交",
+              "Path": "draft-未提交",
+              "Since": "draft-未提交",
+              "Until": "draft-未提交",
+              "FileFilter": "draft-未提交",
+              "Regexp": true,
+              "Follow": true,
+              "Filters": [
+                {
+                  "Path": "draft-未提交",
+                  "Since": "draft-未提交",
+                  "Until": "draft-未提交"
+                }
+              ],
+              "FilterDraft": {
+                "Path": "draft-未提交",
+                "Since": "draft-未提交",
+                "Until": "draft-未提交"
+              },
+              "FiltersOpen": true,
+              "CompareA": "draft-未提交",
+              "CompareB": "draft-未提交",
+              "SearchRecordsOpen": true,
+              "SearchRecordsFilter": "draft-未提交"
+            },
+            "Reading": {
+              "TagX": 4.25,
+              "TagY": 4.25,
+              "MatchesAnchor": {
+                "Path": "draft-未提交",
+                "Line": 7
+              },
+              "MatchesColumnVersion": 7,
+              "BlameColumnVersion": 7,
+              "FilesColumnVersion": 7,
+              "FilesAnchor": "draft-未提交",
+              "HistoryColumnVersion": 7,
+              "ImageX": 4.25,
+              "ImageY": 4.25,
+              "InfoX": 4.25,
+              "InfoY": 4.25,
+              "ConditionX": 4.25,
+              "ConditionY": 4.25,
+              "History": {
+                "Row": 7,
+                "Offset": 4.25,
+                "Following": true
+              },
+              "Files": {
+                "Row": 7,
+                "Offset": 4.25,
+                "Following": true
+              },
+              "Blame": {
+                "Row": 7,
+                "Offset": 4.25,
+                "Following": true
+              },
+              "Matches": {
+                "Row": 7,
+                "Offset": 4.25,
+                "Following": true
+              },
+              "Columns": {
+                "Order": [
+                  "draft-未提交"
+                ],
+                "Widths": {
+                  "draft-未提交": 4.25
+                }
+              },
+              "FilesColumns": {
+                "Order": [
+                  "draft-未提交"
+                ],
+                "Widths": {
+                  "draft-未提交": 4.25
+                }
+              },
+              "BlameColumns": {
+                "Order": [
+                  "draft-未提交"
+                ],
+                "Widths": {
+                  "draft-未提交": 4.25
+                }
+              },
+              "MatchesColumns": {
+                "Order": [
+                  "draft-未提交"
+                ],
+                "Widths": {
+                  "draft-未提交": 4.25
+                }
+              },
+              "GraphX": 4.25,
+              "HistoryCursor": "draft-未提交",
+              "Code": {
+                "Selections": [
+                  {
+                    "Anchor": 7,
+                    "Head": 7
+                  }
+                ],
+                "FindScope": [
+                  {
+                    "Anchor": 7,
+                    "Head": 7
+                  }
+                ],
+                "X": 4.25,
+                "Y": 4.25,
+                "AnchorLine": 7,
+                "AnchorOffset": 4.25,
+                "Folds": [
+                  [
+                    7,
+                    7
+                  ]
+                ],
+                "FindOpen": true,
+                "ReplaceOpen": true,
+                "CaseSensitive": true,
+                "WholeWord": true,
+                "Regex": true,
+                "InSelection": true,
+                "Find": "draft-未提交",
+                "Replace": "draft-未提交",
+                "GoToOpen": true,
+                "GoToText": "draft-未提交",
+                "GoToOrigin": {
+                  "X": 4.25,
+                  "Y": 4.25
+                }
+              },
+              "Diff": {
+                "Sides": [
+                  {
+                    "Selections": [
+                      {
+                        "Anchor": 7,
+                        "Head": 7
+                      }
+                    ],
+                    "FindScope": [
+                      {
+                        "Anchor": 7,
+                        "Head": 7
+                      }
+                    ],
+                    "X": 4.25,
+                    "Y": 4.25,
+                    "AnchorLine": 7,
+                    "AnchorOffset": 4.25,
+                    "Folds": [
+                      [
+                        7,
+                        7
+                      ]
+                    ],
+                    "FindOpen": true,
+                    "ReplaceOpen": true,
+                    "CaseSensitive": true,
+                    "WholeWord": true,
+                    "Regex": true,
+                    "InSelection": true,
+                    "Find": "draft-未提交",
+                    "Replace": "draft-未提交",
+                    "GoToOpen": true,
+                    "GoToText": "draft-未提交",
+                    "GoToOrigin": {
+                      "X": 4.25,
+                      "Y": 4.25
+                    }
+                  },
+                  {
+                    "Selections": [
+                      {
+                        "Anchor": 7,
+                        "Head": 7
+                      }
+                    ],
+                    "FindScope": [
+                      {
+                        "Anchor": 7,
+                        "Head": 7
+                      }
+                    ],
+                    "X": 4.25,
+                    "Y": 4.25,
+                    "AnchorLine": 7,
+                    "AnchorOffset": 4.25,
+                    "Folds": [
+                      [
+                        7,
+                        7
+                      ]
+                    ],
+                    "FindOpen": true,
+                    "ReplaceOpen": true,
+                    "CaseSensitive": true,
+                    "WholeWord": true,
+                    "Regex": true,
+                    "InSelection": true,
+                    "Find": "draft-未提交",
+                    "Replace": "draft-未提交",
+                    "GoToOpen": true,
+                    "GoToText": "draft-未提交",
+                    "GoToOrigin": {
+                      "X": 4.25,
+                      "Y": 4.25
+                    }
+                  }
+                ],
+                "Y": 4.25,
+                "OldActive": true,
+                "Revealed": [
+                  [
+                    7,
+                    7
+                  ]
+                ],
+                "Selected": {
+                  "Side": 7,
+                  "Start": 7,
+                  "End": 7
+                },
+                "HasSelection": true,
+                "ExpandUnchanged": true
+              },
+              "MarkdownX": 4.25,
+              "MarkdownY": 4.25,
+              "TOCOpen": true,
+              "TOCFilter": "draft-未提交",
+              "DiagramModes": {
+                "draft-未提交": "draft-未提交"
+              },
+              "SearchX": 4.25,
+              "SearchY": 4.25,
+              "SearchSplit": 4.25,
+              "MatchSelected": [
+                7
+              ],
+              "MatchRow": 7,
+              "MatchTarget": {
+                "Path": "draft-未提交",
+                "Line": 7
+              },
+              "MatchSelectedTargets": [
+                {
+                  "Path": "draft-未提交",
+                  "Line": 7
+                }
+              ],
+              "Zoom": 4.25
+            },
+            "PageID": "draft-未提交",
+            "ArtifactKind": "draft-未提交",
+            "SearchSubset": [
+              {
+                "Path": "draft-未提交",
+                "Line": 7
+              }
+            ],
+            "SearchRegexp": true,
+            "DiffContext": "draft-未提交",
+            "Notice": "draft-未提交",
+            "SearchKind": "draft-未提交",
+            "SearchText": "draft-未提交",
+            "Selected": [
+              "draft-未提交"
+            ],
+            "OpenDirs": [
+              "draft-未提交"
+            ],
+            "TopCommit": "draft-未提交",
+            "Path": "draft-未提交",
+            "Title": "draft-未提交",
+            "Kind": "draft-未提交",
+            "Query": {
+              "Filters": [
+                {
+                  "Path": "draft-未提交",
+                  "Since": "draft-未提交",
+                  "Until": "draft-未提交"
+                }
+              ],
+              "Order": "draft-未提交",
+              "Tips": [
+                "draft-未提交"
+              ],
+              "Exact": [
+                "draft-未提交"
+              ],
+              "Skip": 7,
+              "Limit": 7,
+              "Text": "draft-未提交",
+              "Kind": "draft-未提交",
+              "Path": "draft-未提交",
+              "Since": "draft-未提交",
+              "Until": "draft-未提交",
+              "Follow": true,
+              "Regexp": true
+            },
+            "Commit": "draft-未提交",
+            "Comparison": {
+              "Old": "draft-未提交",
+              "New": "draft-未提交",
+              "Scope": "draft-未提交",
+              "IgnoreSpace": true
+            },
+            "CurrentPath": "draft-未提交",
+            "SourceRev": "draft-未提交",
+            "Scope": "draft-未提交",
+            "FileFilter": "draft-未提交",
+            "Mode": 7,
+            "Preview": 7,
+            "Side": 7,
+            "Parent": 7,
+            "StashPart": 7,
+            "BlameRow": 7,
+            "OnlyFile": true,
+            "FullContext": true,
+            "InfoOpen": true,
+            "WholeTree": true,
+            "FlatFiles": true,
+            "FilesHidden": true,
+            "DetailsHidden": true,
+            "TreeCollapsed": true,
+            "Folds": {
+              "draft-未提交": true
+            }
+          },
+          "Index": 7
+        }
+      ],
+      "Redo": [
+        {
+          "Group": {
+            "root": "draft-未提交",
+            "definition": "draft-未提交",
+            "revision": 7,
+            "name": "draft-未提交",
+            "count": 7
+          },
+          "ID": "draft-未提交",
+          "Origin": {
+            "version": 7,
+            "operationId": "draft-未提交",
+            "executionId": "draft-未提交",
+            "commandId": "draft-未提交",
+            "sequence": 7,
+            "effect": "draft-未提交",
+            "committedToken": {
+              "run": "draft-未提交",
+              "revision": 7
+            },
+            "payloadKey": "draft-未提交"
+          },
+          "Latest": {
+            "version": 7,
+            "operationId": "draft-未提交",
+            "executionId": "draft-未提交",
+            "commandId": "draft-未提交",
+            "sequence": 7,
+            "effect": "draft-未提交",
+            "committedToken": {
+              "run": "draft-未提交",
+              "revision": 7
+            },
+            "payloadKey": "draft-未提交"
+          },
+          "Kind": "draft-未提交",
+          "PageID": "draft-未提交",
+          "Worktree": "draft-未提交",
+          "Before": {
+            "Context": [
+              "draft-未提交"
+            ],
+            "Query": {
+              "Filters": [
+                {
+                  "Path": "draft-未提交",
+                  "Since": "draft-未提交",
+                  "Until": "draft-未提交"
+                }
+              ],
+              "Order": "draft-未提交",
+              "Tips": [
+                "draft-未提交"
+              ],
+              "Exact": [
+                "draft-未提交"
+              ],
+              "Skip": 7,
+              "Limit": 7,
+              "Text": "draft-未提交",
+              "Kind": "draft-未提交",
+              "Path": "draft-未提交",
+              "Since": "draft-未提交",
+              "Until": "draft-未提交",
+              "Follow": true,
+              "Regexp": true
+            },
+            "Included": {
+              "draft-未提交": true
+            },
+            "Hidden": {
+              "draft-未提交": true
+            }
+          },
+          "After": {
+            "Context": [
+              "draft-未提交"
+            ],
+            "Query": {
+              "Filters": [
+                {
+                  "Path": "draft-未提交",
+                  "Since": "draft-未提交",
+                  "Until": "draft-未提交"
+                }
+              ],
+              "Order": "draft-未提交",
+              "Tips": [
+                "draft-未提交"
+              ],
+              "Exact": [
+                "draft-未提交"
+              ],
+              "Skip": 7,
+              "Limit": 7,
+              "Text": "draft-未提交",
+              "Kind": "draft-未提交",
+              "Path": "draft-未提交",
+              "Since": "draft-未提交",
+              "Until": "draft-未提交",
+              "Follow": true,
+              "Regexp": true
+            },
+            "Included": {
+              "draft-未提交": true
+            },
+            "Hidden": {
+              "draft-未提交": true
+            }
+          },
+          "Bookmark": {
+            "Kind": "draft-未提交",
+            "Target": "draft-未提交",
+            "Label": "draft-未提交",
+            "Path": "draft-未提交"
+          },
+          "WasStarred": true,
+          "StarIndex": 7,
+          "Closed": {
+            "FailedQuery": {
+              "kind": "draft-未提交",
+              "query": {
+                "Filters": [
+                  {
+                    "Path": "draft-未提交",
+                    "Since": "draft-未提交",
+                    "Until": "draft-未提交"
+                  }
+                ],
+                "Order": "draft-未提交",
+                "Tips": [
+                  "draft-未提交"
+                ],
+                "Exact": [
+                  "draft-未提交"
+                ],
+                "Skip": 7,
+                "Limit": 7,
+                "Text": "draft-未提交",
+                "Kind": "draft-未提交",
+                "Path": "draft-未提交",
+                "Since": "draft-未提交",
+                "Until": "draft-未提交",
+                "Follow": true,
+                "Regexp": true
+              },
+              "revision": "draft-未提交",
+              "all": true,
+              "error": "draft-未提交"
+            },
+            "BlameLine": 7,
+            "DetailFocus": true,
+            "SearchApplied": true,
+            "LoadedCount": 7,
+            "AppliedSearch": "draft-未提交",
+            "AppliedSearchRegexp": true,
+            "Inputs": {
+              "Text": "draft-未提交",
+              "Kind": "draft-未提交",
+              "Path": "draft-未提交",
+              "Since": "draft-未提交",
+              "Until": "draft-未提交",
+              "FileFilter": "draft-未提交",
+              "Regexp": true,
+              "Follow": true,
+              "Filters": [
+                {
+                  "Path": "draft-未提交",
+                  "Since": "draft-未提交",
+                  "Until": "draft-未提交"
+                }
+              ],
+              "FilterDraft": {
+                "Path": "draft-未提交",
+                "Since": "draft-未提交",
+                "Until": "draft-未提交"
+              },
+              "FiltersOpen": true,
+              "CompareA": "draft-未提交",
+              "CompareB": "draft-未提交",
+              "SearchRecordsOpen": true,
+              "SearchRecordsFilter": "draft-未提交"
+            },
+            "Reading": {
+              "TagX": 4.25,
+              "TagY": 4.25,
+              "MatchesAnchor": {
+                "Path": "draft-未提交",
+                "Line": 7
+              },
+              "MatchesColumnVersion": 7,
+              "BlameColumnVersion": 7,
+              "FilesColumnVersion": 7,
+              "FilesAnchor": "draft-未提交",
+              "HistoryColumnVersion": 7,
+              "ImageX": 4.25,
+              "ImageY": 4.25,
+              "InfoX": 4.25,
+              "InfoY": 4.25,
+              "ConditionX": 4.25,
+              "ConditionY": 4.25,
+              "History": {
+                "Row": 7,
+                "Offset": 4.25,
+                "Following": true
+              },
+              "Files": {
+                "Row": 7,
+                "Offset": 4.25,
+                "Following": true
+              },
+              "Blame": {
+                "Row": 7,
+                "Offset": 4.25,
+                "Following": true
+              },
+              "Matches": {
+                "Row": 7,
+                "Offset": 4.25,
+                "Following": true
+              },
+              "Columns": {
+                "Order": [
+                  "draft-未提交"
+                ],
+                "Widths": {
+                  "draft-未提交": 4.25
+                }
+              },
+              "FilesColumns": {
+                "Order": [
+                  "draft-未提交"
+                ],
+                "Widths": {
+                  "draft-未提交": 4.25
+                }
+              },
+              "BlameColumns": {
+                "Order": [
+                  "draft-未提交"
+                ],
+                "Widths": {
+                  "draft-未提交": 4.25
+                }
+              },
+              "MatchesColumns": {
+                "Order": [
+                  "draft-未提交"
+                ],
+                "Widths": {
+                  "draft-未提交": 4.25
+                }
+              },
+              "GraphX": 4.25,
+              "HistoryCursor": "draft-未提交",
+              "Code": {
+                "Selections": [
+                  {
+                    "Anchor": 7,
+                    "Head": 7
+                  }
+                ],
+                "FindScope": [
+                  {
+                    "Anchor": 7,
+                    "Head": 7
+                  }
+                ],
+                "X": 4.25,
+                "Y": 4.25,
+                "AnchorLine": 7,
+                "AnchorOffset": 4.25,
+                "Folds": [
+                  [
+                    7,
+                    7
+                  ]
+                ],
+                "FindOpen": true,
+                "ReplaceOpen": true,
+                "CaseSensitive": true,
+                "WholeWord": true,
+                "Regex": true,
+                "InSelection": true,
+                "Find": "draft-未提交",
+                "Replace": "draft-未提交",
+                "GoToOpen": true,
+                "GoToText": "draft-未提交",
+                "GoToOrigin": {
+                  "X": 4.25,
+                  "Y": 4.25
+                }
+              },
+              "Diff": {
+                "Sides": [
+                  {
+                    "Selections": [
+                      {
+                        "Anchor": 7,
+                        "Head": 7
+                      }
+                    ],
+                    "FindScope": [
+                      {
+                        "Anchor": 7,
+                        "Head": 7
+                      }
+                    ],
+                    "X": 4.25,
+                    "Y": 4.25,
+                    "AnchorLine": 7,
+                    "AnchorOffset": 4.25,
+                    "Folds": [
+                      [
+                        7,
+                        7
+                      ]
+                    ],
+                    "FindOpen": true,
+                    "ReplaceOpen": true,
+                    "CaseSensitive": true,
+                    "WholeWord": true,
+                    "Regex": true,
+                    "InSelection": true,
+                    "Find": "draft-未提交",
+                    "Replace": "draft-未提交",
+                    "GoToOpen": true,
+                    "GoToText": "draft-未提交",
+                    "GoToOrigin": {
+                      "X": 4.25,
+                      "Y": 4.25
+                    }
+                  },
+                  {
+                    "Selections": [
+                      {
+                        "Anchor": 7,
+                        "Head": 7
+                      }
+                    ],
+                    "FindScope": [
+                      {
+                        "Anchor": 7,
+                        "Head": 7
+                      }
+                    ],
+                    "X": 4.25,
+                    "Y": 4.25,
+                    "AnchorLine": 7,
+                    "AnchorOffset": 4.25,
+                    "Folds": [
+                      [
+                        7,
+                        7
+                      ]
+                    ],
+                    "FindOpen": true,
+                    "ReplaceOpen": true,
+                    "CaseSensitive": true,
+                    "WholeWord": true,
+                    "Regex": true,
+                    "InSelection": true,
+                    "Find": "draft-未提交",
+                    "Replace": "draft-未提交",
+                    "GoToOpen": true,
+                    "GoToText": "draft-未提交",
+                    "GoToOrigin": {
+                      "X": 4.25,
+                      "Y": 4.25
+                    }
+                  }
+                ],
+                "Y": 4.25,
+                "OldActive": true,
+                "Revealed": [
+                  [
+                    7,
+                    7
+                  ]
+                ],
+                "Selected": {
+                  "Side": 7,
+                  "Start": 7,
+                  "End": 7
+                },
+                "HasSelection": true,
+                "ExpandUnchanged": true
+              },
+              "MarkdownX": 4.25,
+              "MarkdownY": 4.25,
+              "TOCOpen": true,
+              "TOCFilter": "draft-未提交",
+              "DiagramModes": {
+                "draft-未提交": "draft-未提交"
+              },
+              "SearchX": 4.25,
+              "SearchY": 4.25,
+              "SearchSplit": 4.25,
+              "MatchSelected": [
+                7
+              ],
+              "MatchRow": 7,
+              "MatchTarget": {
+                "Path": "draft-未提交",
+                "Line": 7
+              },
+              "MatchSelectedTargets": [
+                {
+                  "Path": "draft-未提交",
+                  "Line": 7
+                }
+              ],
+              "Zoom": 4.25
+            },
+            "PageID": "draft-未提交",
+            "ArtifactKind": "draft-未提交",
+            "SearchSubset": [
+              {
+                "Path": "draft-未提交",
+                "Line": 7
+              }
+            ],
+            "SearchRegexp": true,
+            "DiffContext": "draft-未提交",
+            "Notice": "draft-未提交",
+            "SearchKind": "draft-未提交",
+            "SearchText": "draft-未提交",
+            "Selected": [
+              "draft-未提交"
+            ],
+            "OpenDirs": [
+              "draft-未提交"
+            ],
+            "TopCommit": "draft-未提交",
+            "Path": "draft-未提交",
+            "Title": "draft-未提交",
+            "Kind": "draft-未提交",
+            "Query": {
+              "Filters": [
+                {
+                  "Path": "draft-未提交",
+                  "Since": "draft-未提交",
+                  "Until": "draft-未提交"
+                }
+              ],
+              "Order": "draft-未提交",
+              "Tips": [
+                "draft-未提交"
+              ],
+              "Exact": [
+                "draft-未提交"
+              ],
+              "Skip": 7,
+              "Limit": 7,
+              "Text": "draft-未提交",
+              "Kind": "draft-未提交",
+              "Path": "draft-未提交",
+              "Since": "draft-未提交",
+              "Until": "draft-未提交",
+              "Follow": true,
+              "Regexp": true
+            },
+            "Commit": "draft-未提交",
+            "Comparison": {
+              "Old": "draft-未提交",
+              "New": "draft-未提交",
+              "Scope": "draft-未提交",
+              "IgnoreSpace": true
+            },
+            "CurrentPath": "draft-未提交",
+            "SourceRev": "draft-未提交",
+            "Scope": "draft-未提交",
+            "FileFilter": "draft-未提交",
+            "Mode": 7,
+            "Preview": 7,
+            "Side": 7,
+            "Parent": 7,
+            "StashPart": 7,
+            "BlameRow": 7,
+            "OnlyFile": true,
+            "FullContext": true,
+            "InfoOpen": true,
+            "WholeTree": true,
+            "FlatFiles": true,
+            "FilesHidden": true,
+            "DetailsHidden": true,
+            "TreeCollapsed": true,
+            "Folds": {
+              "draft-未提交": true
+            }
+          },
+          "Index": 7
+        }
+      ],
+      "GroupSort": {
+        "draft-未提交": {
+          "Order": "draft-未提交",
+          "FoldersFirst": true,
+          "StarredFirst": true
+        }
+      },
+      "Collapsed": {
+        "draft-未提交": true
+      },
+      "Pages": [
+        {
+          "FailedQuery": {
+            "kind": "draft-未提交",
+            "query": {
+              "Filters": [
+                {
+                  "Path": "draft-未提交",
+                  "Since": "draft-未提交",
+                  "Until": "draft-未提交"
+                }
+              ],
+              "Order": "draft-未提交",
+              "Tips": [
+                "draft-未提交"
+              ],
+              "Exact": [
+                "draft-未提交"
+              ],
+              "Skip": 7,
+              "Limit": 7,
+              "Text": "draft-未提交",
+              "Kind": "draft-未提交",
+              "Path": "draft-未提交",
+              "Since": "draft-未提交",
+              "Until": "draft-未提交",
+              "Follow": true,
+              "Regexp": true
+            },
+            "revision": "draft-未提交",
+            "all": true,
+            "error": "draft-未提交"
+          },
+          "BlameLine": 7,
+          "DetailFocus": true,
+          "SearchApplied": true,
+          "LoadedCount": 7,
+          "AppliedSearch": "draft-未提交",
+          "AppliedSearchRegexp": true,
+          "Inputs": {
+            "Text": "draft-未提交",
+            "Kind": "draft-未提交",
+            "Path": "draft-未提交",
+            "Since": "draft-未提交",
+            "Until": "draft-未提交",
+            "FileFilter": "draft-未提交",
+            "Regexp": true,
+            "Follow": true,
+            "Filters": [
+              {
+                "Path": "draft-未提交",
+                "Since": "draft-未提交",
+                "Until": "draft-未提交"
+              }
+            ],
+            "FilterDraft": {
+              "Path": "draft-未提交",
+              "Since": "draft-未提交",
+              "Until": "draft-未提交"
+            },
+            "FiltersOpen": true,
+            "CompareA": "draft-未提交",
+            "CompareB": "draft-未提交",
+            "SearchRecordsOpen": true,
+            "SearchRecordsFilter": "draft-未提交"
+          },
+          "Reading": {
+            "TagX": 4.25,
+            "TagY": 4.25,
+            "MatchesAnchor": {
+              "Path": "draft-未提交",
+              "Line": 7
+            },
+            "MatchesColumnVersion": 7,
+            "BlameColumnVersion": 7,
+            "FilesColumnVersion": 7,
+            "FilesAnchor": "draft-未提交",
+            "HistoryColumnVersion": 7,
+            "ImageX": 4.25,
+            "ImageY": 4.25,
+            "InfoX": 4.25,
+            "InfoY": 4.25,
+            "ConditionX": 4.25,
+            "ConditionY": 4.25,
+            "History": {
+              "Row": 7,
+              "Offset": 4.25,
+              "Following": true
+            },
+            "Files": {
+              "Row": 7,
+              "Offset": 4.25,
+              "Following": true
+            },
+            "Blame": {
+              "Row": 7,
+              "Offset": 4.25,
+              "Following": true
+            },
+            "Matches": {
+              "Row": 7,
+              "Offset": 4.25,
+              "Following": true
+            },
+            "Columns": {
+              "Order": [
+                "draft-未提交"
+              ],
+              "Widths": {
+                "draft-未提交": 4.25
+              }
+            },
+            "FilesColumns": {
+              "Order": [
+                "draft-未提交"
+              ],
+              "Widths": {
+                "draft-未提交": 4.25
+              }
+            },
+            "BlameColumns": {
+              "Order": [
+                "draft-未提交"
+              ],
+              "Widths": {
+                "draft-未提交": 4.25
+              }
+            },
+            "MatchesColumns": {
+              "Order": [
+                "draft-未提交"
+              ],
+              "Widths": {
+                "draft-未提交": 4.25
+              }
+            },
+            "GraphX": 4.25,
+            "HistoryCursor": "draft-未提交",
+            "Code": {
+              "Selections": [
+                {
+                  "Anchor": 7,
+                  "Head": 7
+                }
+              ],
+              "FindScope": [
+                {
+                  "Anchor": 7,
+                  "Head": 7
+                }
+              ],
+              "X": 4.25,
+              "Y": 4.25,
+              "AnchorLine": 7,
+              "AnchorOffset": 4.25,
+              "Folds": [
+                [
+                  7,
+                  7
+                ]
+              ],
+              "FindOpen": true,
+              "ReplaceOpen": true,
+              "CaseSensitive": true,
+              "WholeWord": true,
+              "Regex": true,
+              "InSelection": true,
+              "Find": "draft-未提交",
+              "Replace": "draft-未提交",
+              "GoToOpen": true,
+              "GoToText": "draft-未提交",
+              "GoToOrigin": {
+                "X": 4.25,
+                "Y": 4.25
+              }
+            },
+            "Diff": {
+              "Sides": [
+                {
+                  "Selections": [
+                    {
+                      "Anchor": 7,
+                      "Head": 7
+                    }
+                  ],
+                  "FindScope": [
+                    {
+                      "Anchor": 7,
+                      "Head": 7
+                    }
+                  ],
+                  "X": 4.25,
+                  "Y": 4.25,
+                  "AnchorLine": 7,
+                  "AnchorOffset": 4.25,
+                  "Folds": [
+                    [
+                      7,
+                      7
+                    ]
+                  ],
+                  "FindOpen": true,
+                  "ReplaceOpen": true,
+                  "CaseSensitive": true,
+                  "WholeWord": true,
+                  "Regex": true,
+                  "InSelection": true,
+                  "Find": "draft-未提交",
+                  "Replace": "draft-未提交",
+                  "GoToOpen": true,
+                  "GoToText": "draft-未提交",
+                  "GoToOrigin": {
+                    "X": 4.25,
+                    "Y": 4.25
+                  }
+                },
+                {
+                  "Selections": [
+                    {
+                      "Anchor": 7,
+                      "Head": 7
+                    }
+                  ],
+                  "FindScope": [
+                    {
+                      "Anchor": 7,
+                      "Head": 7
+                    }
+                  ],
+                  "X": 4.25,
+                  "Y": 4.25,
+                  "AnchorLine": 7,
+                  "AnchorOffset": 4.25,
+                  "Folds": [
+                    [
+                      7,
+                      7
+                    ]
+                  ],
+                  "FindOpen": true,
+                  "ReplaceOpen": true,
+                  "CaseSensitive": true,
+                  "WholeWord": true,
+                  "Regex": true,
+                  "InSelection": true,
+                  "Find": "draft-未提交",
+                  "Replace": "draft-未提交",
+                  "GoToOpen": true,
+                  "GoToText": "draft-未提交",
+                  "GoToOrigin": {
+                    "X": 4.25,
+                    "Y": 4.25
+                  }
+                }
+              ],
+              "Y": 4.25,
+              "OldActive": true,
+              "Revealed": [
+                [
+                  7,
+                  7
+                ]
+              ],
+              "Selected": {
+                "Side": 7,
+                "Start": 7,
+                "End": 7
+              },
+              "HasSelection": true,
+              "ExpandUnchanged": true
+            },
+            "MarkdownX": 4.25,
+            "MarkdownY": 4.25,
+            "TOCOpen": true,
+            "TOCFilter": "draft-未提交",
+            "DiagramModes": {
+              "draft-未提交": "draft-未提交"
+            },
+            "SearchX": 4.25,
+            "SearchY": 4.25,
+            "SearchSplit": 4.25,
+            "MatchSelected": [
+              7
+            ],
+            "MatchRow": 7,
+            "MatchTarget": {
+              "Path": "draft-未提交",
+              "Line": 7
+            },
+            "MatchSelectedTargets": [
+              {
+                "Path": "draft-未提交",
+                "Line": 7
+              }
+            ],
+            "Zoom": 4.25
+          },
+          "PageID": "draft-未提交",
+          "ArtifactKind": "draft-未提交",
+          "SearchSubset": [
+            {
+              "Path": "draft-未提交",
+              "Line": 7
+            }
+          ],
+          "SearchRegexp": true,
+          "DiffContext": "draft-未提交",
+          "Notice": "draft-未提交",
+          "SearchKind": "draft-未提交",
+          "SearchText": "draft-未提交",
+          "Selected": [
+            "draft-未提交"
+          ],
+          "OpenDirs": [
+            "draft-未提交"
+          ],
+          "TopCommit": "draft-未提交",
+          "Path": "draft-未提交",
+          "Title": "draft-未提交",
+          "Kind": "draft-未提交",
+          "Query": {
+            "Filters": [
+              {
+                "Path": "draft-未提交",
+                "Since": "draft-未提交",
+                "Until": "draft-未提交"
+              }
+            ],
+            "Order": "draft-未提交",
+            "Tips": [
+              "draft-未提交"
+            ],
+            "Exact": [
+              "draft-未提交"
+            ],
+            "Skip": 7,
+            "Limit": 7,
+            "Text": "draft-未提交",
+            "Kind": "draft-未提交",
+            "Path": "draft-未提交",
+            "Since": "draft-未提交",
+            "Until": "draft-未提交",
+            "Follow": true,
+            "Regexp": true
+          },
+          "Commit": "draft-未提交",
+          "Comparison": {
+            "Old": "draft-未提交",
+            "New": "draft-未提交",
+            "Scope": "draft-未提交",
+            "IgnoreSpace": true
+          },
+          "CurrentPath": "draft-未提交",
+          "SourceRev": "draft-未提交",
+          "Scope": "draft-未提交",
+          "FileFilter": "draft-未提交",
+          "Mode": 7,
+          "Preview": 7,
+          "Side": 7,
+          "Parent": 7,
+          "StashPart": 7,
+          "BlameRow": 7,
+          "OnlyFile": true,
+          "FullContext": true,
+          "InfoOpen": true,
+          "WholeTree": true,
+          "FlatFiles": true,
+          "FilesHidden": true,
+          "DetailsHidden": true,
+          "TreeCollapsed": true,
+          "Folds": {
+            "draft-未提交": true
+          }
+        }
+      ],
+      "WorkPages": [
+        {
+          "FailedQuery": {
+            "kind": "draft-未提交",
+            "query": {
+              "Filters": [
+                {
+                  "Path": "draft-未提交",
+                  "Since": "draft-未提交",
+                  "Until": "draft-未提交"
+                }
+              ],
+              "Order": "draft-未提交",
+              "Tips": [
+                "draft-未提交"
+              ],
+              "Exact": [
+                "draft-未提交"
+              ],
+              "Skip": 7,
+              "Limit": 7,
+              "Text": "draft-未提交",
+              "Kind": "draft-未提交",
+              "Path": "draft-未提交",
+              "Since": "draft-未提交",
+              "Until": "draft-未提交",
+              "Follow": true,
+              "Regexp": true
+            },
+            "revision": "draft-未提交",
+            "all": true,
+            "error": "draft-未提交"
+          },
+          "BlameLine": 7,
+          "DetailFocus": true,
+          "SearchApplied": true,
+          "LoadedCount": 7,
+          "AppliedSearch": "draft-未提交",
+          "AppliedSearchRegexp": true,
+          "Inputs": {
+            "Text": "draft-未提交",
+            "Kind": "draft-未提交",
+            "Path": "draft-未提交",
+            "Since": "draft-未提交",
+            "Until": "draft-未提交",
+            "FileFilter": "draft-未提交",
+            "Regexp": true,
+            "Follow": true,
+            "Filters": [
+              {
+                "Path": "draft-未提交",
+                "Since": "draft-未提交",
+                "Until": "draft-未提交"
+              }
+            ],
+            "FilterDraft": {
+              "Path": "draft-未提交",
+              "Since": "draft-未提交",
+              "Until": "draft-未提交"
+            },
+            "FiltersOpen": true,
+            "CompareA": "draft-未提交",
+            "CompareB": "draft-未提交",
+            "SearchRecordsOpen": true,
+            "SearchRecordsFilter": "draft-未提交"
+          },
+          "Reading": {
+            "TagX": 4.25,
+            "TagY": 4.25,
+            "MatchesAnchor": {
+              "Path": "draft-未提交",
+              "Line": 7
+            },
+            "MatchesColumnVersion": 7,
+            "BlameColumnVersion": 7,
+            "FilesColumnVersion": 7,
+            "FilesAnchor": "draft-未提交",
+            "HistoryColumnVersion": 7,
+            "ImageX": 4.25,
+            "ImageY": 4.25,
+            "InfoX": 4.25,
+            "InfoY": 4.25,
+            "ConditionX": 4.25,
+            "ConditionY": 4.25,
+            "History": {
+              "Row": 7,
+              "Offset": 4.25,
+              "Following": true
+            },
+            "Files": {
+              "Row": 7,
+              "Offset": 4.25,
+              "Following": true
+            },
+            "Blame": {
+              "Row": 7,
+              "Offset": 4.25,
+              "Following": true
+            },
+            "Matches": {
+              "Row": 7,
+              "Offset": 4.25,
+              "Following": true
+            },
+            "Columns": {
+              "Order": [
+                "draft-未提交"
+              ],
+              "Widths": {
+                "draft-未提交": 4.25
+              }
+            },
+            "FilesColumns": {
+              "Order": [
+                "draft-未提交"
+              ],
+              "Widths": {
+                "draft-未提交": 4.25
+              }
+            },
+            "BlameColumns": {
+              "Order": [
+                "draft-未提交"
+              ],
+              "Widths": {
+                "draft-未提交": 4.25
+              }
+            },
+            "MatchesColumns": {
+              "Order": [
+                "draft-未提交"
+              ],
+              "Widths": {
+                "draft-未提交": 4.25
+              }
+            },
+            "GraphX": 4.25,
+            "HistoryCursor": "draft-未提交",
+            "Code": {
+              "Selections": [
+                {
+                  "Anchor": 7,
+                  "Head": 7
+                }
+              ],
+              "FindScope": [
+                {
+                  "Anchor": 7,
+                  "Head": 7
+                }
+              ],
+              "X": 4.25,
+              "Y": 4.25,
+              "AnchorLine": 7,
+              "AnchorOffset": 4.25,
+              "Folds": [
+                [
+                  7,
+                  7
+                ]
+              ],
+              "FindOpen": true,
+              "ReplaceOpen": true,
+              "CaseSensitive": true,
+              "WholeWord": true,
+              "Regex": true,
+              "InSelection": true,
+              "Find": "draft-未提交",
+              "Replace": "draft-未提交",
+              "GoToOpen": true,
+              "GoToText": "draft-未提交",
+              "GoToOrigin": {
+                "X": 4.25,
+                "Y": 4.25
+              }
+            },
+            "Diff": {
+              "Sides": [
+                {
+                  "Selections": [
+                    {
+                      "Anchor": 7,
+                      "Head": 7
+                    }
+                  ],
+                  "FindScope": [
+                    {
+                      "Anchor": 7,
+                      "Head": 7
+                    }
+                  ],
+                  "X": 4.25,
+                  "Y": 4.25,
+                  "AnchorLine": 7,
+                  "AnchorOffset": 4.25,
+                  "Folds": [
+                    [
+                      7,
+                      7
+                    ]
+                  ],
+                  "FindOpen": true,
+                  "ReplaceOpen": true,
+                  "CaseSensitive": true,
+                  "WholeWord": true,
+                  "Regex": true,
+                  "InSelection": true,
+                  "Find": "draft-未提交",
+                  "Replace": "draft-未提交",
+                  "GoToOpen": true,
+                  "GoToText": "draft-未提交",
+                  "GoToOrigin": {
+                    "X": 4.25,
+                    "Y": 4.25
+                  }
+                },
+                {
+                  "Selections": [
+                    {
+                      "Anchor": 7,
+                      "Head": 7
+                    }
+                  ],
+                  "FindScope": [
+                    {
+                      "Anchor": 7,
+                      "Head": 7
+                    }
+                  ],
+                  "X": 4.25,
+                  "Y": 4.25,
+                  "AnchorLine": 7,
+                  "AnchorOffset": 4.25,
+                  "Folds": [
+                    [
+                      7,
+                      7
+                    ]
+                  ],
+                  "FindOpen": true,
+                  "ReplaceOpen": true,
+                  "CaseSensitive": true,
+                  "WholeWord": true,
+                  "Regex": true,
+                  "InSelection": true,
+                  "Find": "draft-未提交",
+                  "Replace": "draft-未提交",
+                  "GoToOpen": true,
+                  "GoToText": "draft-未提交",
+                  "GoToOrigin": {
+                    "X": 4.25,
+                    "Y": 4.25
+                  }
+                }
+              ],
+              "Y": 4.25,
+              "OldActive": true,
+              "Revealed": [
+                [
+                  7,
+                  7
+                ]
+              ],
+              "Selected": {
+                "Side": 7,
+                "Start": 7,
+                "End": 7
+              },
+              "HasSelection": true,
+              "ExpandUnchanged": true
+            },
+            "MarkdownX": 4.25,
+            "MarkdownY": 4.25,
+            "TOCOpen": true,
+            "TOCFilter": "draft-未提交",
+            "DiagramModes": {
+              "draft-未提交": "draft-未提交"
+            },
+            "SearchX": 4.25,
+            "SearchY": 4.25,
+            "SearchSplit": 4.25,
+            "MatchSelected": [
+              7
+            ],
+            "MatchRow": 7,
+            "MatchTarget": {
+              "Path": "draft-未提交",
+              "Line": 7
+            },
+            "MatchSelectedTargets": [
+              {
+                "Path": "draft-未提交",
+                "Line": 7
+              }
+            ],
+            "Zoom": 4.25
+          },
+          "PageID": "draft-未提交",
+          "ArtifactKind": "draft-未提交",
+          "SearchSubset": [
+            {
+              "Path": "draft-未提交",
+              "Line": 7
+            }
+          ],
+          "SearchRegexp": true,
+          "DiffContext": "draft-未提交",
+          "Notice": "draft-未提交",
+          "SearchKind": "draft-未提交",
+          "SearchText": "draft-未提交",
+          "Selected": [
+            "draft-未提交"
+          ],
+          "OpenDirs": [
+            "draft-未提交"
+          ],
+          "TopCommit": "draft-未提交",
+          "Path": "draft-未提交",
+          "Title": "draft-未提交",
+          "Kind": "draft-未提交",
+          "Query": {
+            "Filters": [
+              {
+                "Path": "draft-未提交",
+                "Since": "draft-未提交",
+                "Until": "draft-未提交"
+              }
+            ],
+            "Order": "draft-未提交",
+            "Tips": [
+              "draft-未提交"
+            ],
+            "Exact": [
+              "draft-未提交"
+            ],
+            "Skip": 7,
+            "Limit": 7,
+            "Text": "draft-未提交",
+            "Kind": "draft-未提交",
+            "Path": "draft-未提交",
+            "Since": "draft-未提交",
+            "Until": "draft-未提交",
+            "Follow": true,
+            "Regexp": true
+          },
+          "Commit": "draft-未提交",
+          "Comparison": {
+            "Old": "draft-未提交",
+            "New": "draft-未提交",
+            "Scope": "draft-未提交",
+            "IgnoreSpace": true
+          },
+          "CurrentPath": "draft-未提交",
+          "SourceRev": "draft-未提交",
+          "Scope": "draft-未提交",
+          "FileFilter": "draft-未提交",
+          "Mode": 7,
+          "Preview": 7,
+          "Side": 7,
+          "Parent": 7,
+          "StashPart": 7,
+          "BlameRow": 7,
+          "OnlyFile": true,
+          "FullContext": true,
+          "InfoOpen": true,
+          "WholeTree": true,
+          "FlatFiles": true,
+          "FilesHidden": true,
+          "DetailsHidden": true,
+          "TreeCollapsed": true,
+          "Folds": {
+            "draft-未提交": true
+          }
+        }
+      ],
+      "Active": 7,
+      "RefsOnly": true,
+      "SideMode": "draft-未提交",
+      "Path": "draft-未提交",
+      "Included": {
+        "draft-未提交": true
+      },
+      "Hidden": {
+        "draft-未提交": true
+      },
+      "Text": "draft-未提交",
+      "Kind": "draft-未提交",
+      "QueryPath": "draft-未提交",
+      "Since": "draft-未提交",
+      "Until": "draft-未提交",
+      "SideFilter": "draft-未提交",
+      "SideSort": "draft-未提交",
+      "Folds": {
+        "draft-未提交": true
+      }
+    }
+  ],
+  "ActiveRepo": "draft-未提交",
+  "Panels": {
+    "CommandDefinitions": {
+      "Editing": "draft-未提交",
+      "Drafts": {
+        "draft-未提交": {
+          "id": "draft-未提交",
+          "name": "draft-未提交",
+          "kind": "draft-未提交",
+          "baseKey": "draft-未提交",
+          "selectedStep": "draft-未提交",
+          "baseRevision": 7,
+          "inputs": [
+            {
+              "id": "draft-未提交",
+              "name": "draft-未提交",
+              "type": "draft-未提交",
+              "options": "draft-未提交",
+              "required": true
+            }
+          ],
+          "steps": [
+            {
+              "raw": true,
+              "id": "draft-未提交",
+              "command": "draft-未提交",
+              "version": "draft-未提交",
+              "arguments": "draft-未提交",
+              "bindings": [
+                {
+                  "id": "draft-未提交",
+                  "argument": "draft-未提交",
+                  "source": "draft-未提交",
+                  "input": "draft-未提交",
+                  "step": "draft-未提交",
+                  "field": "draft-未提交"
+                }
+              ]
+            }
+          ],
+          "source": "draft-未提交",
+          "reading": {
+            "Selections": [
+              {
+                "Anchor": 7,
+                "Head": 7
+              }
+            ],
+            "FindScope": [
+              {
+                "Anchor": 7,
+                "Head": 7
+              }
+            ],
+            "X": 4.25,
+            "Y": 4.25,
+            "AnchorLine": 7,
+            "AnchorOffset": 4.25,
+            "Folds": [
+              [
+                7,
+                7
+              ]
+            ],
+            "FindOpen": true,
+            "ReplaceOpen": true,
+            "CaseSensitive": true,
+            "WholeWord": true,
+            "Regex": true,
+            "InSelection": true,
+            "Find": "draft-未提交",
+            "Replace": "draft-未提交",
+            "GoToOpen": true,
+            "GoToText": "draft-未提交",
+            "GoToOrigin": {
+              "X": 4.25,
+              "Y": 4.25
+            }
+          }
+        }
+      }
+    },
+    "CommandSequences": [
+      {
+        "mode": "draft-未提交",
+        "detailsOmitted": true,
+        "requestId": "draft-未提交",
+        "definitionId": "draft-未提交",
+        "name": "draft-未提交",
+        "revision": 7,
+        "status": "draft-未提交",
+        "cause": "draft-未提交",
+        "actionId": "draft-未提交",
+        "started": "2026-11-12T01:02:03Z",
+        "finished": "2026-11-12T01:02:03Z",
+        "historical": true,
+        "hasEffects": true,
+        "completed": 7,
+        "total": 7,
+        "error": {
+          "code": "draft-未提交",
+          "message": "draft-未提交"
+        },
+        "definitions": {
+          "draft-未提交": 7
+        },
+        "steps": [
+          {
+            "requestId": "draft-未提交",
+            "parentRequestId": "draft-未提交",
+            "stepId": "draft-未提交",
+            "commandId": "draft-未提交",
+            "status": "draft-未提交",
+            "revision": 7,
+            "effect": true,
+            "error": {
+              "code": "draft-未提交",
+              "message": "draft-未提交"
+            },
+            "outputs": {
+              "draft-未提交": "draft-未提交"
+            }
+          }
+        ]
+      }
+    ],
+    "CommandLibrary": {
+      "Open": true,
+      "Query": "draft-未提交",
+      "Kind": "draft-未提交",
+      "Selected": "draft-未提交",
+      "Source": "draft-未提交",
+      "ListY": 4.25,
+      "DetailsY": 4.25
+    },
+    "Activity": true,
+    "VersionFiles": {
+      "Present": true,
+      "Open": true,
+      "Position": {
+        "Row": 7,
+        "Offset": 4.25,
+        "Following": true
+      },
+      "Common": "draft-未提交",
+      "Worktree": "draft-未提交",
+      "Source": "draft-未提交",
+      "RevisionDraft": "draft-未提交",
+      "Query": "draft-未提交",
+      "Kind": "draft-未提交",
+      "Selected": "draft-未提交",
+      "Revision": "draft-未提交"
+    },
+    "Catalog": {
+      "Section": "draft-未提交",
+      "ProfileSelected": "draft-未提交",
+      "Open": true,
+      "Query": "draft-未提交",
+      "Mode": "draft-未提交",
+      "Selected": "draft-未提交",
+      "ProfileDrafts": {
+        "draft-未提交": {
+          "Name": "draft-未提交",
+          "Backend": "draft-未提交",
+          "Host": "draft-未提交",
+          "User": "draft-未提交",
+          "Port": "draft-未提交",
+          "Git": "draft-未提交",
+          "Python": "draft-未提交",
+          "Adapter": "draft-未提交",
+          "Connection": "draft-未提交"
+        }
+      },
+      "Drafts": {
+        "draft-未提交": {
+          "Baseline": "draft-未提交",
+          "Connection": "draft-未提交",
+          "Execution": "draft-未提交",
+          "Kind": "draft-未提交",
+          "Path": "draft-未提交",
+          "Name": "draft-未提交",
+          "Group": "draft-未提交",
+          "Host": "draft-未提交",
+          "User": "draft-未提交",
+          "Port": "draft-未提交",
+          "Git": "draft-未提交",
+          "Python": "draft-未提交",
+          "Adapter": "draft-未提交",
+          "Favorite": true
+        }
+      },
+      "Position": {
+        "Row": 7,
+        "Offset": 4.25,
+        "Following": true
+      },
+      "ScrollX": 4.25,
+      "ScrollY": 4.25
+    },
+    "ThemeEditor": {
+      "query": "draft-未提交",
+      "modifiedOnly": true,
+      "returnSettings": true,
+      "open": true,
+      "preview": true,
+      "draft": {
+        "version": 7,
+        "id": "draft-未提交",
+        "name": "draft-未提交",
+        "base": "draft-未提交",
+        "colors": {
+          "draft-未提交": "draft-未提交"
+        }
+      },
+      "role": "draft-未提交",
+      "hex": "draft-未提交",
+      "group": "draft-未提交",
+      "error": "draft-未提交"
+    },
+    "ThemeEditorX": 4.25,
+    "ThemeEditorY": 4.25,
+    "SSH": {
+      "Open": true,
+      "Host": "draft-未提交",
+      "User": "draft-未提交",
+      "Port": "draft-未提交",
+      "Path": "draft-未提交",
+      "Git": "draft-未提交",
+      "Python": "draft-未提交",
+      "Adapter": "draft-未提交"
+    },
+    "Commands": {
+      "OutputExpanded": true,
+      "Open": true,
+      "ID": "draft-未提交",
+      "Values": {
+        "draft-未提交": "draft-未提交"
+      },
+      "Reading": {
+        "Selections": [
+          {
+            "Anchor": 7,
+            "Head": 7
+          }
+        ],
+        "FindScope": [
+          {
+            "Anchor": 7,
+            "Head": 7
+          }
+        ],
+        "X": 4.25,
+        "Y": 4.25,
+        "AnchorLine": 7,
+        "AnchorOffset": 4.25,
+        "Folds": [
+          [
+            7,
+            7
+          ]
+        ],
+        "FindOpen": true,
+        "ReplaceOpen": true,
+        "CaseSensitive": true,
+        "WholeWord": true,
+        "Regex": true,
+        "InSelection": true,
+        "Find": "draft-未提交",
+        "Replace": "draft-未提交",
+        "GoToOpen": true,
+        "GoToText": "draft-未提交",
+        "GoToOrigin": {
+          "X": 4.25,
+          "Y": 4.25
+        }
+      },
+      "ScrollY": 4.25
+    },
+    "Logs": {
+      "Present": true,
+      "Query": "draft-未提交",
+      "TaskRun": "draft-未提交",
+      "Level": "draft-未提交",
+      "TaskID": 7,
+      "FromOperations": true,
+      "Position": {
+        "Row": 7,
+        "Offset": 4.25,
+        "Following": true
+      },
+      "Anchor": "draft-未提交",
+      "Follow": true,
+      "DetailOpen": true,
+      "DetailRun": "draft-未提交",
+      "DetailID": 7,
+      "Section": "draft-未提交",
+      "Wrap": true,
+      "Reading": {
+        "draft-未提交": {
+          "Selections": [
+            {
+              "Anchor": 7,
+              "Head": 7
+            }
+          ],
+          "FindScope": [
+            {
+              "Anchor": 7,
+              "Head": 7
+            }
+          ],
+          "X": 4.25,
+          "Y": 4.25,
+          "AnchorLine": 7,
+          "AnchorOffset": 4.25,
+          "Folds": [
+            [
+              7,
+              7
+            ]
+          ],
+          "FindOpen": true,
+          "ReplaceOpen": true,
+          "CaseSensitive": true,
+          "WholeWord": true,
+          "Regex": true,
+          "InSelection": true,
+          "Find": "draft-未提交",
+          "Replace": "draft-未提交",
+          "GoToOpen": true,
+          "GoToText": "draft-未提交",
+          "GoToOrigin": {
+            "X": 4.25,
+            "Y": 4.25
+          }
+        }
+      }
+    },
+    "Updates": true,
+    "Numbers": {
+      "draft-未提交": {
+        "Valid": true,
+        "Draft": "draft-未提交",
+        "Initialized": true,
+        "Anchor": 7,
+        "Caret": 7,
+        "Focused": true
+      }
+    },
+    "SettingsX": 4.25,
+    "SettingsY": 4.25,
+    "MessageX": 4.25,
+    "MessageY": 4.25,
+    "DiagnosticX": 4.25,
+    "DiagnosticY": 4.25,
+    "ActionsList": {
+      "Row": 7,
+      "Offset": 4.25,
+      "Following": true
+    },
+    "PathInput": "draft-未提交",
+    "NavigatorQuery": "draft-未提交",
+    "NavigatorCategory": "draft-未提交",
+    "NavigatorSelection": "draft-未提交",
+    "Palette": true,
+    "Settings": true,
+    "Operations": true,
+    "Diagnostics": true,
+    "Message": true,
+    "SettingsDraft": {
+      "AutomationEnabled": true,
+      "AutomationContentRead": true,
+      "ActivityMotion": true,
+      "ToolbarSlots": 7,
+      "GitExecutable": "draft-未提交",
+      "RecordOperations": true,
+      "Diagnostics": {
+        "Level": "draft-未提交",
+        "Save": true,
+        "CaptureGit": true,
+        "FileMiB": 7,
+        "Files": 7,
+        "Days": 7,
+        "OutputKiB": 7
+      },
+      "Font": "draft-未提交",
+      "FontSize": 4.25,
+      "TabSize": 7,
+      "DiffContext": "draft-未提交",
+      "ShowWhitespace": true,
+      "Wrap": true,
+      "Layout": 7,
+      "Theme": "draft-未提交",
+      "HoverModifier": "draft-未提交",
+      "HashLength": 7,
+      "Language": "draft-未提交",
+      "HistoryBatch": 7,
+      "AutoHistoryLimit": 7
+    },
+    "AutoLimitText": "draft-未提交",
+    "ActionResult": "draft-未提交",
+    "ActionFilter": "draft-未提交",
+    "ActionExpanded": "draft-未提交",
+    "ActionRepoOnly": true,
+    "DiagnosticFilter": "draft-未提交",
+    "DiagnosticSource": "draft-未提交",
+    "DiagnosticRepository": "draft-未提交",
+    "DiagnosticKind": "draft-未提交",
+    "DiagnosticOperation": "draft-未提交",
+    "DiagnosticAction": "draft-未提交",
+    "MessageCommit": {
+      "Shallow": true,
+      "OID": "draft-未提交",
+      "Parents": [
+        "draft-未提交"
+      ],
+      "Author": "draft-未提交",
+      "Email": "draft-未提交",
+      "Committer": "draft-未提交",
+      "CommitterEmail": "draft-未提交",
+      "Message": "draft-未提交",
+      "Time": 7,
+      "CommitTime": 7
+    }
+  },
+  "Inputs": {
+    "draft-未提交": {
+      "Anchor": 7,
+      "Caret": 7,
+      "Focused": true
+    }
+  },
+  "Focus": "draft-未提交",
+  "ResumeToken": "draft-未提交"
+}

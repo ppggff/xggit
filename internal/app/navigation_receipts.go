@@ -1,0 +1,294 @@
+package app
+
+import (
+	"encoding/json"
+	"slices"
+)
+
+// Runtime consumer cursor. Saved MRU/trails are snapshots, never rebuilt by
+// feeding stored receipts back through this observer on startup.
+type navigationProjection struct {
+	through    uint64
+	owner      *session
+	origin     visit
+	originUsed bool
+	recent     map[string]bool
+}
+
+func (a *App) prepareNavigationProjection(e *uiCommandExecution) {
+	if !catalogClosureCommand(e.result.CommandID) && e.selection == nil && e.locate == nil && e.lifecycle == nil && e.workspace == nil && e.tag == nil && e.file == nil {
+		return
+	}
+	n := &navigationProjection{owner: a.current(), recent: map[string]bool{}}
+	if n.owner != nil && n.owner.current() != nil {
+		n.origin = navigationSnapshot(n.owner.current())
+	}
+	e.navigation = n
+	terminal := e.kernel.onTerminal
+	e.kernel.onTerminal = func() {
+		e.navigation = nil
+		if terminal != nil {
+			terminal()
+		}
+	}
+}
+
+// All user-command MRU/trail writes enter here after an actual guarded swap.
+// It is independent of operation recording, persistence budgets and UI paint.
+func (a *App) consumeNavigationReceipt(e *uiCommandExecution, r commandKernelReceipt) {
+	n := e.navigation
+	if n == nil || r.ExecutionID != e.result.RequestID || r.Sequence == 0 || r.Sequence <= n.through {
+		return
+	}
+	n.through = r.Sequence
+	for _, f := range r.Effects {
+		s, p := a.navigationEffectPage(f.After)
+		if (f.Kind == "repository.installed" || f.Kind == "repository.reconfigured") && f.After.Lifecycle != nil {
+			location := f.After.Lifecycle.Location
+			if location != "" && a.navigationReadVisible(e) {
+				a.projectRecentRepo(n, location)
+			}
+		}
+		if !a.foregroundPage(s, p) || s.undo.busy || !a.navigationReadVisible(e) {
+			continue
+		}
+		switch f.Kind {
+		case "history.selection.applied":
+			a.projectTrail(n, s, p)
+			if len(f.After.ObjectIDs) == 1 && p.commit.OID == f.After.ObjectIDs[0] && p.selected.Len() == 1 && p.selected.Has(p.commit.OID) {
+				co := p.commit
+				v := navCandidate{Kind: "commit", Target: co.OID, Title: co.Subject(), Owner: s, Common: p.repo.Identity(), Worktree: p.repo.Path}
+				if e.locate != nil && e.locate.refKind != "" {
+					v.Kind = e.locate.refKind
+					v.Target = e.locate.reference
+					v.Title = refLabel(v.Target)
+				}
+				a.projectRecent(n, v)
+				a.installRecent(s, Bookmark{Kind: "commit", Target: co.OID, Label: co.Subject()})
+				if p.kind == "revision" {
+					a.projectRecentPage(n, s, p)
+				}
+			}
+		case "history.detail.ready":
+			a.reconcileNavigationPage(p)
+			if e.selection != nil && len(e.selection.chosen) == 2 {
+				a.projectComparison(n, s, p)
+			}
+		case "page.created", "page.rebuilt", "page.activated", "tag.page.created", "tag.page.activated", "tag.page.reused":
+			a.projectTrail(n, s, p)
+			if f.Kind == "page.rebuilt" && e.lifecycle != nil && e.lifecycle.fixedFile != nil && len(f.After.ObjectIDs) == 1 && p.kind == "file" && p.commit.OID == f.After.ObjectIDs[0] {
+				co := p.commit
+				a.projectRecent(n, navCandidate{Kind: "commit", Target: co.OID, Title: co.Subject(), Owner: s, Common: p.repo.Identity(), Worktree: p.repo.Path})
+				a.installRecent(s, Bookmark{Kind: "commit", Target: co.OID, Label: co.Subject()})
+			}
+			if f.Kind == "page.rebuilt" || f.Kind == "page.activated" || p.tag != nil {
+				a.projectReadingRecent(n, s, p)
+			}
+			// Search-result/selected-result pages can be fully prepared before creation.
+			if f.Kind == "page.created" && (p.raw != nil || p.hasDiff() || p.kind == "revision" && len(p.commits) > 0) {
+				a.projectRecentPage(n, s, p)
+			}
+		case "repository.activated", "repository.installed", "repository.reconfigured":
+			a.projectTrail(n, s, p)
+			if f.Kind == "repository.activated" {
+				a.projectRecent(n, navCandidate{Kind: "repo", Target: s.repo.Location(), Title: repoName(s), Owner: s, Common: s.repo.Identity(), Worktree: s.repo.Path})
+			}
+		case "repository.worktree.applied":
+			a.projectTrail(n, s, p)
+			a.projectRecent(n, navCandidate{Kind: "worktree", Target: s.repo.Path, Title: s.repo.Path, Owner: s, Common: s.repo.Identity(), Worktree: s.repo.Path})
+		case "navigation.applied":
+			// Back/forward changes the cursor itself; consuming it cannot append a new
+			// visit, trim forward history or reorder MRU.
+			a.reconcileNavigationPage(p)
+		case "tag.loaded":
+			a.reconcileNavigationPage(p)
+			a.projectRecentPage(n, s, p)
+		case "page.body.ready":
+			if navigationRebuildOnly(e.result.CommandID) || e.lifecycle != nil && e.lifecycle.catalogSource != nil && !e.lifecycle.catalogSource.navigation {
+				a.reconcileNavigationPage(p, true)
+				continue
+			}
+			a.projectTrail(n, s, p)
+			if f.After.Body != nil {
+				body := f.After.Body
+				if (body.Kind == "history" && (p.kind == "file" || p.kind == "revision")) || body.Kind == "blame" || body.Kind == "search" {
+					a.projectRecentPage(n, s, p)
+					if p.kind == "file" || p.kind == "blame" {
+						revision := p.sourceRev
+						if p.kind == "file" && len(p.query.Tips) > 0 {
+							revision = p.query.Tips[0]
+						}
+						a.installRecent(s, Bookmark{Kind: p.kind, Target: revision, Path: p.queryPath, Label: p.kind + " · " + p.queryPath})
+					}
+				}
+				if body.Kind == "history" && fixedFileRevision(p.commit.OID) {
+					a.installRecent(s, Bookmark{Kind: "commit", Target: p.commit.OID, Label: p.commit.Subject()})
+				}
+				if body.Kind == "detail" && (e.result.CommandID == "comparison.configure" || e.result.CommandID == "comparison.swap") {
+					a.projectComparison(n, s, p)
+				}
+			}
+		default:
+			if f.Kind == "page.restored" && hasHistory(p) {
+				continue
+			}
+			// Reading/filter/graph facts can refresh an existing view snapshot without
+			// being another navigation destination.
+			a.reconcileNavigationPage(p)
+		}
+	}
+}
+
+// An asynchronous range result can update its page after navigation. Its
+// appearance in the current tab does not turn that result into a new visit.
+func (a *App) navigationReadVisible(e *uiCommandExecution) bool {
+	if v := e.locate; v != nil {
+		return v.activate && v.focus == a.navigationFocus()
+	}
+	if v := e.lifecycle; v != nil {
+		switch v.id {
+		case "repo.open", "repo.ssh.open", "worktree.activate":
+			return v.startFocus == a.navigationFocus() && (v.id != "worktree.activate" || v.activate)
+		}
+		if c := v.catalogActivation; c != nil {
+			return !c.focusCanceled && c.focus == a.navigationFocus()
+		}
+	}
+	if v := e.lifecycle; v != nil && (v.referenceScope != nil || v.id == "page.refresh") {
+		return v.activate && v.startFocus == a.navigationFocus()
+	}
+	return true
+}
+
+func navigationRebuildOnly(id string) bool {
+	switch id {
+	case "catalog.edit", "page.refresh", "page.query.retry", "navigation.back", "navigation.forward", "history.load", "file.history.configure", "file.load", "detail.mode", "file.side":
+		return true
+	}
+	return readingPresentationCommand(id)
+}
+func (a *App) navigationEffectPage(t commandKernelTarget) (*session, *page) {
+	repository, source, worktree, pageID := t.Owner.RepoIdentity, t.Owner.SourceID, t.Owner.Worktree, t.Owner.PageID
+	if t.DestinationPageID != "" {
+		pageID = t.DestinationPageID
+	}
+	if v := t.Lifecycle; v != nil {
+		repository, source, worktree, pageID = v.Repository, v.SourceID, v.Worktree, v.PageID
+	}
+	if v := t.Workspace; v != nil {
+		repository, source, pageID = v.ActiveRepository, v.ActiveSourceID, v.ActivePage
+		worktree = ""
+	}
+	if repository == "" || pageID == "" {
+		return nil, nil
+	}
+	for _, s := range a.sessions.All() {
+		if s.unavailable != nil {
+			continue
+		}
+		for _, p := range s.pages.All() {
+			if p.id != pageID || p.repo.Identity() != repository || worktree != "" && p.repo.Path != worktree {
+				continue
+			}
+			if source != "" {
+				ref, ok := a.catalogLookup(p.repo.Location())
+				if !ok || ref.SourceID != source {
+					continue
+				}
+			}
+			return s, p
+		}
+	}
+	return nil, nil
+}
+func (a *App) projectTrail(n *navigationProjection, s *session, p *page) {
+	if !n.originUsed {
+		n.originUsed = true
+		if len(s.navigation.visits) == 0 && n.owner == s && n.origin.page != nil && s.pages.Contains(n.origin.page) {
+			s.navigation.push(n.origin)
+		}
+	}
+	s.navigation.push(navigationSnapshot(p))
+}
+
+// A cold saved page is already an applied tab destination. Preserve its saved
+// target while loading instead of inventing an empty commit stop.
+func navigationSnapshot(p *page) visit {
+	v := currentVisit(p)
+	saved := p.restore
+	if saved == nil {
+		saved = p.restoreIdentity
+	}
+	if saved == nil {
+		return v
+	}
+	copy := *saved
+	v.saved = &copy
+	v.commit.OID = saved.Commit
+	v.comparison, v.parent, v.query, v.start = saved.Comparison, saved.Parent, saved.Query, saved.Query.Skip
+	v.selected = slices.Clone(saved.Selected)
+	v.cursor = saved.Commit
+	if saved.Reading != nil && saved.Reading.HistoryCursor != "" {
+		v.cursor = saved.Reading.HistoryCursor
+	}
+	return v
+}
+func (a *App) reconcileNavigationPage(p *page, windowChanged ...bool) {
+	s := a.sessionForPage(p)
+	if !a.foregroundPage(s, p) || p.restore != nil || p.restoreIdentity != nil {
+		return
+	}
+	n := &s.navigation
+	if len(n.visits) == 0 {
+		return
+	} // No successful navigation to infer from a read.
+	if n.index < 0 || n.index >= len(n.visits) {
+		return
+	}
+	old := n.visits[n.index]
+	sameDestination := old.commit.OID == p.commit.OID && old.comparison == p.comparison
+	refreshedWindow := len(windowChanged) > 0 && windowChanged[0] && sameDestination
+	if old.page == p && (sameVisit(old, currentVisit(p)) || old.commit.OID == "" || refreshedWindow) {
+		n.visits[n.index] = currentVisit(p).freeze()
+	}
+}
+func (a *App) projectRecent(n *navigationProjection, v navCandidate) {
+	b, ok := a.navigatorVisit(v)
+	if !ok {
+		return
+	}
+	data, _ := json.Marshal(b)
+	key := "navigator:" + string(data)
+	if n.recent[key] {
+		return
+	}
+	n.recent[key] = true
+	a.installNavigatorVisit(b)
+}
+func (a *App) projectRecentRepo(n *navigationProjection, path string) {
+	key := "repository:" + path
+	if n.recent[key] {
+		return
+	}
+	n.recent[key] = true
+	a.installRecentRepo(path)
+}
+func (a *App) projectRecentPage(n *navigationProjection, s *session, p *page) {
+	a.projectRecent(n, navCandidate{Kind: "page", Owner: s, Page: p, Common: p.repo.Identity(), Worktree: p.repo.Path, Title: p.title})
+}
+func (a *App) projectReadingRecent(n *navigationProjection, s *session, p *page) {
+	if p.kind == "history" {
+		if fixedFileRevision(p.commit.OID) {
+			a.projectRecent(n, navCandidate{Kind: "commit", Target: p.commit.OID, Title: p.commit.Subject(), Owner: s, Common: p.repo.Identity(), Worktree: p.repo.Path})
+		}
+	} else {
+		a.projectRecentPage(n, s, p)
+	}
+}
+func (a *App) projectComparison(n *navigationProjection, s *session, p *page) {
+	if !fixedFileRevision(p.comparison.Old) || !fixedFileRevision(p.comparison.New) {
+		return
+	}
+	q := &page{kind: "compare", repo: p.repo, comparison: p.comparison, title: a.short(p.comparison.Old) + " ↔ " + a.short(p.comparison.New)}
+	a.projectRecentPage(n, s, q)
+}

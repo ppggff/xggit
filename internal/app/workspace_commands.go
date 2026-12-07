@@ -1,0 +1,190 @@
+package app
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+)
+
+type workspaceIntent struct {
+	owner *session
+	page  *page
+	guard commandKernelGuard
+	id    string
+}
+
+func workspaceCommand(id string) bool {
+	return id == "repo.activate" || id == "repo.close" || id == "page.activate" || id == "page.close"
+}
+
+func (a *App) repositoryCommandKey(s *session) string {
+	if ref, ok := a.catalogRefForSession(s); ok {
+		return ref.SourceID
+	}
+	return s.repo.Identity()
+}
+
+func (a *App) resolveWorkspace(id string, args uiCommandArgs) (*workspaceIntent, error) {
+	if a.closing {
+		return nil, fmt.Errorf("应用正在关闭")
+	}
+	var s *session
+	var p *page
+	if id == "repo.activate" || id == "repo.close" {
+		if args.Repository == "" {
+			s = a.current()
+		} else {
+			for _, candidate := range a.sessions.All() {
+				if a.catalogSessionMatches(candidate, args.Repository) {
+					if s != nil {
+						return nil, fmt.Errorf("仓库目标不唯一，请指定来源")
+					}
+					s = candidate
+				}
+			}
+		}
+		if s != nil {
+			p = s.current()
+		}
+	} else {
+		var err error
+		s, p, err = a.commandOwnerPage(args, func(p *page) bool { return p != nil })
+		if err != nil {
+			return nil, err
+		}
+	}
+	if s == nil || p == nil {
+		return nil, fmt.Errorf("目标仓库或页面已关闭，请重新选择")
+	}
+	if !s.pages.Contains(p) {
+		return nil, fmt.Errorf("目标页面已关闭，请重新选择")
+	}
+	if id == "page.close" && s.pages.At(0) == p {
+		return nil, fmt.Errorf("主历史页面不能关闭")
+	}
+	if (id == "page.activate" || id == "repo.activate") && s.unavailable == nil && p.restore != nil && a.win == nil && a.uiPost == nil {
+		return nil, fmt.Errorf("此命令需要应用窗口")
+	}
+	current := a.current()
+	detach := false
+	if current != nil {
+		switch id {
+		case "repo.activate":
+			detach = current != s
+		case "page.activate":
+			detach = current != s || current.current() != p
+		case "repo.close":
+			detach = current == s
+		case "page.close":
+			detach = current == s && current.current() == p
+		}
+	}
+	if detach {
+		if err := a.handoffCollaborationInput(current, current.current()); err != nil {
+			return nil, err
+		}
+	}
+	return &workspaceIntent{owner: s, page: p, guard: a.historyOwnerGuard(s, p), id: id}, nil
+}
+
+func (a *App) newWorkspaceExecution(result UICommandResult, v *workspaceIntent) (*uiCommandExecution, error) {
+	if !a.sessions.Contains(v.owner) || !v.owner.pages.Contains(v.page) {
+		return nil, fmt.Errorf("目标仓库或页面已关闭，请重新选择")
+	}
+	current := a.workspaceTabs(v.owner)
+	target := commandKernelTarget{Owner: v.guard.Owner, DestinationPageID: v.page.id, Workspace: current.after(v).value(a, v.owner, v.page)}
+	k, err := startCommandKernel(context.Background(), commandKernelStart{ExecutionID: result.RequestID, CommandID: result.CommandID, Guard: v.guard, Target: target})
+	if err != nil {
+		return nil, err
+	}
+	e := &uiCommandExecution{result: result, kernel: k, workspace: v}
+	k.onTerminal = func() { v.owner = nil; v.page = nil }
+	return e, nil
+}
+
+func (a *App) applyWorkspace(e *uiCommandExecution) error {
+	v := e.workspace
+	s, p := v.owner, v.page
+	live := a.liveHistoryGuard(&historySelectionIntent{owner: s, page: p})
+	if !v.guard.matches(live) || !a.sessions.Contains(s) || !s.pages.Contains(p) || v.id == "repo.activate" && s.current() != p {
+		return fmt.Errorf("目标仓库或页面已关闭，请重新选择")
+	}
+	before := e.kernel.result.Target.clone()
+	current := a.workspaceTabs(s)
+	next := current.after(v)
+	before.Workspace = current.value(a, s, p)
+	after := before.clone()
+	after.Workspace = next.value(a, s, p)
+	kinds := map[string]string{"repo.activate": "repository.activated", "repo.close": "repository.closed", "page.activate": "page.activated", "page.close": "page.closed"}
+	var undo *undoCommand
+	if v.id == "page.close" && !s.undo.busy {
+		if e.undoProjection == nil {
+			return fmt.Errorf("缺少原关闭页面撤销发布合同")
+		}
+		if a.foregroundPage(s, p) {
+			a.captureSidebarComponentReading(s)
+		}
+		undo = prepareClosedPageUndo(s, p)
+	}
+	err := e.kernel.commit(live, []commandKernelEffect{{Kind: kinds[v.id], Before: before, After: after}}, func() UIStateToken {
+		switch v.id {
+		case "repo.activate", "page.activate":
+			cancelResultOpen(a.current())
+			if v.id == "page.activate" {
+				cancelResultOpen(s)
+				s.workJob.stop()
+				stopLegacyLocation(s)
+			}
+		case "page.close":
+			a.retirePage(s, p)
+			if undo != nil {
+				e.stageUndo(s, *undo)
+			}
+		case "repo.close":
+			a.retireRepository(s)
+		}
+		next.install(a)
+		return a.uiStateToken()
+	})
+	if err != nil {
+		return err
+	}
+	if v.id == "repo.close" {
+		a.captureSessions()
+		a.save()
+		return nil
+	}
+	if v.id == "repo.activate" || v.id == "page.activate" {
+		a.bindCommandRepository(s)
+		if p.restore != nil && s.unavailable == nil {
+			// Selection is applied. Read-only recovery is not another execution
+			// of this navigation command, nor a replay of saved actions.
+			a.readRestoredPage(s, p)
+		} else if v.id == "page.activate" {
+			if p.kind == "history" {
+				a.rememberLoadedReadingPage(p)
+			} else {
+				// Activation records the stable page target, not a claim that its
+				// payload is loaded. Preserve existing palette/recent semantics.
+				a.rememberNavigator(navCandidate{Kind: "page", Owner: s, Page: p, Common: p.repo.Identity(), Worktree: p.repo.Path, Title: p.title})
+			}
+		}
+	}
+	return nil
+}
+
+func prepareClosedPageUndo(s *session, p *page) *undoCommand {
+	index := s.pages.IndexOf(p)
+	if index <= 0 {
+		return nil
+	}
+	data, err := json.Marshal(pageSnapshot(p))
+	if err != nil || len(data) > 256<<10 {
+		return nil
+	}
+	var copied savedPage
+	if json.Unmarshal(data, &copied) != nil {
+		return nil
+	}
+	return &undoCommand{kind: "close-page", pageID: p.id, closed: &copied, index: index}
+}

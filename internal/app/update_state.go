@@ -1,0 +1,52 @@
+package app
+
+import (
+	"xggit/internal/buildinfo"
+	"xggit/internal/selfupdate"
+)
+
+// Runtime summaries only: no feed trust keys, package bodies, backup paths or
+// callbacks. Only the panel visibility is saved in the workspace session.
+type UIUpdateState struct {
+	SwapOnExit        bool   `json:"swapOnExit"`
+	HealthChecking    bool   `json:"healthChecking"`
+	HealthError       string `json:"healthError,omitempty"`
+	RecoveryError     string `json:"recoveryError,omitempty"`
+	RecoveryRevealing bool   `json:"recoveryRevealing"`
+	CancelToken       string `json:"cancelToken,omitempty"`
+	CancelRequested   bool   `json:"cancelRequested"`
+	Token             string `json:"token"`
+	Configured        bool   `json:"configured"`
+	Unavailable       string `json:"unavailable,omitempty"`
+	Phase             string `json:"phase,omitempty"`
+	TransactionID     string `json:"transactionId,omitempty"`
+	From              string `json:"from,omitempty"`
+	Version           string `json:"version,omitempty"`
+	Candidate         string `json:"candidate,omitempty"`
+	Pending           bool   `json:"pending"`
+	FromBuild         string `json:"fromBuild,omitempty"`
+	Build             string `json:"build,omitempty"`
+	RecoveryAvailable bool   `json:"recoveryAvailable"`
+	Checking          bool   `json:"checking"`
+	Installing        bool   `json:"installing"`
+	Downloaded        int64  `json:"downloaded"`
+	Total             int64  `json:"total"`
+	Error             string `json:"error,omitempty"`
+}
+
+func (a *App) updateUIState() UIUpdateState {
+	u := &a.updates
+	t := u.transaction
+	done, total := a.updateProgressValues()
+	v := UIUpdateState{SwapOnExit: u.swapArmed(), HealthChecking: u.health != nil, HealthError: u.healthError, RecoveryError: u.revealJob.err, RecoveryRevealing: u.revealJob.busy, Token: a.updateProjectionToken(), CancelToken: a.updateCancelToken(), CancelRequested: a.updateCancellationPending(), Configured: buildinfo.Feed != "" && buildinfo.PublicKey != "", Unavailable: u.unavailable, Phase: t.Phase, TransactionID: t.ID, From: t.From, Version: t.Version, FromBuild: t.FromBuild, Build: t.Build, Pending: selfupdate.Pending(t.Phase) || t.CanConfirm(buildinfo.Version), RecoveryAvailable: u.manager != nil && selfupdate.RecoveryAvailable(t), Checking: u.job.busy && !u.installing, Installing: u.job.busy && u.installing, Downloaded: done, Total: total, Error: u.job.err}
+	if u.manager == nil && v.Unavailable == "" {
+		v.Unavailable = a.tr("更新存储暂不可用")
+	}
+	if v.Error == "" {
+		v.Error = t.Error
+	}
+	if u.candidate != nil {
+		v.Candidate = u.candidate.Version
+	}
+	return v
+}

@@ -1,0 +1,299 @@
+package app
+
+import (
+	"encoding/json"
+	"os"
+	"path/filepath"
+	"reflect"
+	"testing"
+
+	"xggit/internal/selfupdate"
+)
+
+func openTestPanel(t *testing.T, a *App, id string, args uiCommandArgs) UICommandResult {
+	t.Helper()
+	r := a.invokeCommand(id, "test", args)
+	if r.Status != "completed" {
+		t.Fatal("panel open failed", r)
+	}
+	return r
+}
+
+// A pre-existing visible log is fixture state, without an additional user root
+// in tests whose subject is the exact retained record collection.
+func installOperationsViewFixture(a *App) {
+	a.actionView.open = true
+	a.refreshOperationEntries()
+}
+
+// Draft/widget tests start from an installed edit session, without toolbar-use
+// persistence or the dismissals of an explicit user opener. TestPanelSettings*
+// separately verifies the real opener and its session/default contract.
+func installSettingsViewFixture(a *App) {
+	a.settingsDraft = settingsDraftFor(a.prefs)
+	a.numberDrafts = a.prepareSettingsNumbers(a.settingsDraft, nil, false)
+	a.settings = true
+	a.settingsSession++
+}
+
+func TestPanelOpenActualDraftsEffectsAndNoUnrelatedCancellation(t *testing.T) {
+	for _, id := range []string{"settings.open", "repo.ssh.dialog", "operations.open", "app.updates"} {
+		t.Run(id, func(t *testing.T) {
+			a, s, p := operationFixture(t)
+			a.commands.panel.open, a.activity.open = true, true
+			a.ssh.Port, a.ssh.Path = "invalid draft", "/unfinished path"
+			canceled := 0
+			s.undo.cancel = func() { canceled++ }
+			p.fileJob = job{busy: true, seq: 9}
+			r := openTestPanel(t, a, id, uiCommandArgs{})
+			facts := presentationFacts(r, "panel.opened")
+			if len(facts) != 1 || r.Target == nil || !r.Target.Auxiliary.Visible || a.commands.panel.open || canceled != 0 || !p.fileJob.busy || p.fileJob.seq != 9 || len(r.Tasks) != 0 {
+				t.Fatal("opener did not publish its actual application effect", r)
+			}
+			closed := presentationFacts(r, "panel.closed")
+			want := 1
+			if id == "app.updates" {
+				want++
+			}
+			if len(closed) != want {
+				t.Fatal("missing original-root dismissal", r)
+			}
+			for _, receipt := range r.Receipts {
+				if receipt.ExecutionID != r.RequestID {
+					t.Fatal("unrelated coordination root", r)
+				}
+			}
+			if id == "repo.ssh.dialog" && (a.ssh.Port != "invalid draft" || a.ssh.Path != "/unfinished path" || a.ssh.Git != "git" || a.ssh.Python != "python3" || a.ssh.Adapter != "" || a.sshDialogSession != 1) {
+				t.Fatal("opener lost raw draft or wrong defaults", a.ssh)
+			}
+			if id == "settings.open" && (a.settingsSession != 1 || a.settingsDraft.Font != a.prefs.Font || a.settingsDraft.AutomationEnabled == nil) {
+				t.Fatal("missing owned settings draft")
+			}
+			facts[0].After.Auxiliary.Visible = false
+			retained, _ := a.UICommandResult(r.RequestID)
+			if !presentationFacts(retained, "panel.opened")[0].After.Auxiliary.Visible {
+				t.Fatal("shared effect payload")
+			}
+		})
+	}
+}
+
+func TestPanelSettingsKeepsOpenDraftAndReopenResetsSession(t *testing.T) {
+	a, _, _ := operationFixture(t)
+	openTestPanel(t, a, "settings.open", uiCommandArgs{})
+	a.settingsDraft.Font = "unfinished"
+	openTestPanel(t, a, "settings.open", uiCommandArgs{})
+	if a.settingsDraft.Font != "unfinished" || a.settingsSession != 1 {
+		t.Fatal("reselecting the open settings lost the current edit session")
+	}
+	openTestPanel(t, a, "panel.close", uiCommandArgs{Panel: "settings"})
+	openTestPanel(t, a, "settings.open", uiCommandArgs{})
+	if a.settingsDraft.Font != a.prefs.Font || a.settingsSession != 3 {
+		t.Fatal("opening settings after close did not initialize a new edit session")
+	}
+	a.commands.panel.open = true
+	a.git.mode = "settings"
+	a.git.job = job{busy: true, seq: 11}
+	before := a.settingsFormState()
+	draft := cloneReadingPrefs(a.settingsDraft)
+	r := a.invokeCommand("settings.open", "test", uiCommandArgs{})
+	if r.Status != "rejected" || len(r.Receipts) != 0 || !reflect.DeepEqual(before, a.settingsFormState()) || !reflect.DeepEqual(draft, a.settingsDraft) || !a.commands.panel.open || !a.git.job.busy {
+		t.Fatal("busy opener changed draft or dismissed origin", r)
+	}
+}
+
+func TestPanelOpenCommandFormAtomicPreparationAndOwnedTaskRelease(t *testing.T) {
+	a, _, _ := operationFixture(t)
+	a.catalog.panel.Open = true
+	a.commands.library.open = true
+	a.catalog.fromPanel = true
+	canceled := 0
+	a.catalog.job = job{busy: true, seq: 7, cancel: func() { canceled++ }}
+	r := a.invokeCommand("commands.open", "test", uiCommandArgs{Target: "history.search", Fields: []commandFormField{{Name: "missing", Value: "no"}}})
+	if r.Status != "rejected" || !a.catalog.panel.Open || !a.commands.library.open || canceled != 0 {
+		t.Fatal("invalid prefill dismissed panels or task", r)
+	}
+	r = openTestPanel(t, a, "commands.open", uiCommandArgs{Target: "history.search", Fields: []commandFormField{{Name: "query", Value: "unsubmitted"}}})
+	if a.catalog.panel.Open || a.commands.library.open || canceled != 1 || a.commands.panel.values["query"] != "unsubmitted" || len(presentationFacts(r, "command.form.applied")) != 1 || len(presentationFacts(r, "panel.closed")) != 2 {
+		t.Fatal("prepared form or original task ownership lost", r)
+	}
+	openTestPanel(t, a, "commands.open", uiCommandArgs{})
+	if a.commands.panel.values["query"] != "unsubmitted" || canceled != 1 {
+		t.Fatal("implicit reopen discarded draft or canceled twice")
+	}
+	// Observing ui.state does not execute a second command root.
+	before := len(a.commands.executions)
+	openTestPanel(t, a, "commands.open", uiCommandArgs{Target: "ui.state"})
+	if len(a.commands.executions) != before+1 || a.commands.panel.result.RequestID != "" || a.commands.panel.result.CommandID != "ui.state" {
+		t.Fatal("opener submitted nested query")
+	}
+}
+
+func TestPanelPreparedOpenRejectsChangedDraftSourceCancelAndShutdown(t *testing.T) {
+	for _, scenario := range []string{"draft", "source", "cancel", "shutdown"} {
+		a, s, _ := operationFixture(t)
+		a.commands.panel.open = true
+		id := "settings.open"
+		if scenario == "source" {
+			id = "commands.open"
+		}
+		v, err := a.resolveAuxiliary(id, uiCommandArgs{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		e, err := a.newAuxiliaryExecution(UICommandResult{RequestID: newCommandRequestID(), CommandID: id}, v)
+		if err != nil {
+			t.Fatal(err)
+		}
+		a.commands.active = e
+		switch scenario {
+		case "draft":
+			a.settingsDraft.Font = "later draft"
+		case "source":
+			s.commandEpoch++
+		case "cancel":
+			e.kernel.cancel("canceled", "test")
+		case "shutdown":
+			a.closing = true
+		}
+		if err := a.applyAuxiliary(e); err == nil || len(e.kernel.snapshot().Receipts) != 0 || a.settings {
+			t.Fatal("invalidated opener published", scenario, err)
+		}
+	}
+}
+
+func TestPanelUpdateTransactionReadFailureAndLiveOwnership(t *testing.T) {
+	a, _, _ := operationFixture(t)
+	root := t.TempDir()
+	m, err := selfupdate.Open(filepath.Join(root, "fixture.app"), root, "test.panel", "1", "darwin-arm64")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(m.Close)
+	a.updates.manager = m
+	path := filepath.Join(root, "updates", "transaction.json")
+	if err := os.WriteFile(path, []byte("invalid JSON"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	a.commands.panel.open, a.activity.open = true, true
+	r := a.invokeCommand("app.updates", "test", uiCommandArgs{})
+	if r.Status != "failed" || len(r.Receipts) != 0 || a.updates.open || !a.commands.panel.open || !a.activity.open {
+		t.Fatal("failed disk read published or hid source", r)
+	}
+	a.updates.transaction = selfupdate.Transaction{ID: "live", Phase: "installing"}
+	a.updates.job = job{busy: true, seq: 8}
+	a.updates.installing = true
+	r = openTestPanel(t, a, "app.updates", uiCommandArgs{})
+	if a.updates.transaction.ID != "live" || a.updates.transaction.Phase != "installing" || !a.updates.job.busy || len(r.Tasks) != 0 {
+		t.Fatal("opener resumed or replaced live transaction", r)
+	}
+	// Loading an owned on-disk transaction is observation, without update work.
+	a.updates.job.busy = false
+	a.updates.installing = false
+	stored := selfupdate.Transaction{Schema: 1, ID: "00112233445566778899aabbccddeeff", Target: m.Target, Identity: m.Identity, Phase: "failed"}
+	data, _ := json.Marshal(stored)
+	if err := os.WriteFile(path, data, 0600); err != nil {
+		t.Fatal(err)
+	}
+	r = openTestPanel(t, a, "app.updates", uiCommandArgs{})
+	if a.updates.transaction != stored || len(presentationFacts(r, "panel.refreshed")) != 1 || a.updates.job.busy {
+		t.Fatal("transaction observation missing actual effect", r)
+	}
+}
+
+func TestPanelDiagnosticTransitionsKeepRootAndCancelOwnedReads(t *testing.T) {
+	for _, id := range []string{"diagnostics.settings", "diagnostics.operations"} {
+		a, _, _ := operationFixture(t)
+		a.diagnostic.open, a.diagnostic.detailOpen, a.diagnostic.fromOperations = true, true, true
+		canceled := 0
+		a.diagnostic.job = job{busy: true, seq: 3, cancel: func() { canceled++ }}
+		a.diagnostic.liveJob = job{busy: true, seq: 4, cancel: func() { canceled++ }}
+		a.exportJob = job{busy: true, seq: 5}
+		r := openTestPanel(t, a, id, uiCommandArgs{})
+		if a.diagnostic.open || a.diagnostic.detailOpen || canceled != 2 || a.diagnostic.job.seq != 4 || a.diagnostic.liveJob.seq != 5 || !a.exportJob.busy || len(presentationFacts(r, "panel.closed")) != 1 || len(presentationFacts(r, "panel.task.cancel.requested")) != 2 {
+			t.Fatal("diagnostic transition lost original effects or canceled unrelated export", r)
+		}
+		aux := a.commands.executions[r.RequestID].auxiliary
+		if aux.panelOpen != nil || aux.before.Auxiliary != nil || aux.after.Auxiliary != nil {
+			t.Fatal("terminal kept prepared owners and drafts")
+		}
+		late := 0
+		a.completeTask(&a.diagnostic.job, 3, func() { late++ }, nil, discardCanceledRead)
+		a.completeTask(&a.diagnostic.liveJob, 4, func() { late++ }, nil, discardCanceledRead)
+		if late != 0 {
+			t.Fatal("dismissed diagnostic generation accepted late result")
+		}
+	}
+	a, _, _ := operationFixture(t)
+	if r := a.invokeCommand("diagnostics.settings", "test", uiCommandArgs{}); r.Status != "rejected" || a.settings {
+		t.Fatal("closed origin accepted", r)
+	}
+	a.diagnostic.open = true
+	if r := a.invokeCommand("diagnostics.operations", "test", uiCommandArgs{}); r.Status != "rejected" || a.actionView.open {
+		t.Fatal("wrong origin accepted", r)
+	}
+}
+
+func TestPanelCancellationDoesNotReachReplacementGeneration(t *testing.T) {
+	a, _, _ := operationFixture(t)
+	a.catalog.panel.Open, a.catalog.fromPanel = true, true
+	oldCanceled, newCanceled := 0, 0
+	a.catalog.job = job{busy: true, seq: 7, cancel: func() { oldCanceled++ }}
+	v, err := a.resolveAuxiliary("commands.open", uiCommandArgs{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	e, err := a.newAuxiliaryExecution(UICommandResult{RequestID: newCommandRequestID(), CommandID: "commands.open"}, v)
+	if err != nil {
+		t.Fatal(err)
+	}
+	a.commands.active = e
+	// Publication observers may mount another generation before cancellation is
+	// consumed. The old request must not cancel that replacement job.
+	e.kernel.afterCommit = func() { a.catalog.job = job{busy: true, seq: 8, cancel: func() { newCanceled++ }} }
+	if err := a.applyAuxiliary(e); err != nil {
+		t.Fatal(err)
+	}
+	if oldCanceled != 0 || newCanceled != 0 || a.catalog.job.seq != 8 || !a.catalog.job.busy {
+		t.Fatal("cancellation reached replacement task")
+	}
+	facts := e.kernel.snapshot().Receipts[0].Effects
+	found := false
+	for _, f := range facts {
+		if f.Kind == "panel.task.cancel.requested" {
+			found = f.After.Auxiliary.TaskGeneration == 7 && f.After.Auxiliary.TaskCancellationRequested
+		}
+	}
+	if !found {
+		t.Fatal("missing fixed cancellation request")
+	}
+	e.kernel.finishBody(nil)
+}
+
+func TestPanelSnapshotInstallationPreservesDraftsWithoutOpeningCommands(t *testing.T) {
+	a, _, _ := operationFixture(t)
+	installSettingsViewFixture(a)
+	a.settingsDraft.Font = "restored unfinished font"
+	a.settingsDraft.autoLimitText = "invalid limit"
+	a.ssh = sshOpenState{Open: true, Host: "unfinished host", Port: "invalid port", Git: "custom git"}
+	a.commands.panel.open = true
+	a.selectPanelCommand("updates.install")
+	panels := savedPanels{Settings: true, SettingsDraft: cloneReadingPrefs(a.settingsDraft), AutoLimitText: a.settingsDraft.autoLimitText, SSH: a.ssh, Operations: true, ActionFilter: "kept filter", ActionRepoOnly: true, Updates: true, Commands: a.snapshotCommandPanel()}
+	b, _, _ := operationFixture(t)
+	b.resume = &workspaceRuntime{panels: &panels}
+	// A transaction read here would fail. Installation must not load or execute it.
+	root := t.TempDir()
+	m, err := selfupdate.Open(filepath.Join(root, "fixture.app"), root, "test.restore", "1", "darwin-arm64")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(m.Close)
+	if err := os.WriteFile(filepath.Join(root, "updates", "transaction.json"), []byte("invalid"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	b.updates.manager = m
+	b.restorePanels()
+	if !b.settings || b.settingsDraft.Font != a.settingsDraft.Font || b.settingsDraft.autoLimitText != "invalid limit" || b.ssh != a.ssh || !b.actionView.open || b.actionView.filter != "kept filter" || !b.actionView.repoOnly || !b.updates.open || b.updates.job.busy || b.openJob.busy || b.git.job.busy || b.sshProbe.busy || len(b.commands.executions) != 0 || b.settingsSession != 0 || b.sshDialogSession != 0 || b.commands.panel.id != "updates.install" || b.commands.panel.result.RequestID != "" || b.keyboard.pending != "" || (b.actions != nil && len(b.actions.Snapshot()) != 0) {
+		t.Fatal("snapshot replayed an opener, submitted a draft, or lost owned state")
+	}
+}

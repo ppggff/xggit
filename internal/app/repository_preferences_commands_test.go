@@ -1,0 +1,325 @@
+package app
+
+import (
+	"encoding/json"
+	"fmt"
+	"os"
+	"path/filepath"
+	"reflect"
+	"slices"
+	"testing"
+
+	"github.com/egoist/mygo/ui"
+	"xggit/internal/gitread"
+	"xggit/internal/workspacenav"
+)
+
+func preferenceRun(t *testing.T, a *App, id string, args uiCommandArgs) UICommandResult {
+	t.Helper()
+	if id == "sidebar.configure" && args.Page == "" {
+		args.Page = a.current().current().id
+	}
+	if id == "favorite.set" || id == "favorite.move" {
+		ensureUndoStorage(t, a)
+	}
+	r := a.ExecuteUICommand(a.pageCommandRequest(id, string(commandArguments(args))))
+	if r.Status != "completed" {
+		t.Fatalf("%s: %s %+v", id, r.Status, r.Error)
+	}
+	return r
+}
+func TestRepositoryPreferenceFavoritePreservesUndoAndRestores(t *testing.T) {
+	a, p, _ := readingFixture(t)
+	ensureUndoStorage(t, a)
+	s := a.current()
+	before := viewerFingerprint(t, p.repo.Path)
+	args := uiCommandArgs{Kind: "commit", Target: p.commit.OID, Name: "Original commit name", Enabled: uiBool(true)}
+	r := preferenceRun(t, a, "favorite.set", args)
+	firstRequest := r.RequestID
+	facts := presentationFacts(r, "favorite.applied")
+	if len(facts) != 1 || facts[0].Before.Favorite.Present || !facts[0].After.Favorite.Present || len(s.undo.past) != 1 || a.UIState().Repositories[0].Favorites.Count != 1 {
+		t.Fatal("favorite model/fact/undo", r)
+	}
+	n := len(s.undo.past)
+	oldToken := a.UIState().Token
+	args.Name = "Do not overwrite label on reselect"
+	r = preferenceRun(t, a, "favorite.set", args)
+	if len(r.Receipts) != 0 || len(s.undo.past) != n || a.UIState().Token != oldToken || a.prefs.Stars[s.repo.Identity()][0].Label != "Original commit name" {
+		t.Fatal("idempotent set changed state")
+	}
+	args.Enabled = uiBool(false)
+	preferenceRun(t, a, "favorite.set", args)
+	preferenceRun(t, a, "history.undo", uiCommandArgs{})
+	if len(a.prefs.Stars[s.repo.Identity()]) != 1 || a.prefs.Stars[s.repo.Identity()][0].Label != "Original commit name" {
+		t.Fatal("undo lost bookmark identity")
+	}
+	preferenceRun(t, a, "history.redo", uiCommandArgs{})
+	if len(a.prefs.Stars[s.repo.Identity()]) != 0 {
+		t.Fatal("redo did not remove bookmark")
+	}
+	for _, path := range []string{"a.txt", "b.txt"} {
+		preferenceRun(t, a, "favorite.set", uiCommandArgs{Kind: "file", Target: p.commit.OID, Path: path, Enabled: uiBool(true)})
+	}
+	b := &App{}
+	b.load()
+	if len(b.prefs.Stars[s.repo.Identity()]) != 2 || b.prefs.Stars[s.repo.Identity()][0].Path == b.prefs.Stars[s.repo.Identity()][1].Path {
+		t.Fatal("file bookmarks collided or not saved")
+	}
+	if !reflect.DeepEqual(before, viewerFingerprint(t, p.repo.Path)) {
+		t.Fatal("favorite wrote repository")
+	}
+	facts[0].After.Favorite.Target = "mutated"
+	stored, _ := a.UICommandResult(firstRequest)
+	if presentationFacts(stored, "favorite.applied")[0].After.Favorite.Target != args.Target {
+		t.Fatal("favorite fact aliases")
+	}
+}
+
+func TestRepositoryPreferenceMoveVisibleSubsetAndFailureAtomicity(t *testing.T) {
+	a, _, _ := readingFixture(t)
+	s := a.current()
+	key := s.repo.Identity()
+	xs := []Bookmark{{Kind: "commit", Target: "1", Label: "keep A"}, {Kind: "commit", Target: "hidden", Label: "hidden"}, {Kind: "commit", Target: "2", Label: "keep B"}, {Kind: "commit", Target: "3", Label: "keep C"}}
+	a.prefs.Stars[key] = xs
+	preferenceRun(t, a, "sidebar.configure", uiCommandArgs{Query: uiText("keep")})
+	r := preferenceRun(t, a, "favorite.move", uiCommandArgs{Kind: "commit", Target: "3", Direction: "first"})
+	got := a.prefs.Stars[key]
+	if got[0].Target != "3" || got[1].Target != "hidden" || got[2].Target != "1" || got[3].Target != "2" || groupOrder(s, "收藏").Order != "自定义顺序" || len(presentationFacts(r, "favorite.applied")) != 1 {
+		t.Fatal("visible move", got, r)
+	}
+	r = preferenceRun(t, a, "favorite.move", uiCommandArgs{Kind: "commit", Target: "3", Direction: "up"})
+	if len(r.Receipts) != 0 {
+		t.Fatal("boundary move emitted fact")
+	}
+	before := a.UIState().Token
+	r = a.ExecuteUICommand(a.pageCommandRequest("favorite.move", `{"kind":"commit","target":"hidden","direction":"first"}`))
+	if r.Status != "rejected" || a.UIState().Token != before {
+		t.Fatal("hidden favorite moved", r)
+	}
+	blocked := filepath.Join(t.TempDir(), "not-a-directory")
+	os.WriteFile(blocked, []byte("keep"), 0600)
+	t.Setenv("XGGIT_STATE_DIR", blocked)
+	undoCount := len(s.undo.past)
+	r = a.ExecuteUICommand(a.pageCommandRequest("favorite.set", `{"kind":"commit","target":"new","enabled":true}`))
+	if r.Status != "failed" || len(r.Receipts) != 0 || len(s.undo.past) != undoCount || len(a.prefs.Stars[key]) != 4 {
+		t.Fatal("failed write changed model/undo", r)
+	}
+}
+
+func TestRepositoryPreferenceSearchRecordsManageWithoutReplay(t *testing.T) {
+	a, p, _ := readingFixture(t)
+	s := a.current()
+	key := recordKey(p.repo)
+	for _, text := range []string{"one", "two", "three"} {
+		a.rememberSearch(p.repo, searchRecord{Mode: "history", Worktree: p.repo.Path, Query: gitread.Query{Text: text, Kind: "提交信息", Tips: []string{p.commit.OID}}})
+	}
+	id := a.prefs.Searches[key][1].ID
+	beforeQuery, beforeGeneration, draft := cloneUIQuery(p.query), p.historyJob.seq, p.queryText
+	r := preferenceRun(t, a, "search.record.manage", uiCommandArgs{Mode: "star", Target: id})
+	facts := presentationFacts(r, "search.record.applied")
+	if len(facts) != 1 || facts[0].Before.SearchRecord.Starred || !facts[0].After.SearchRecord.Starred {
+		t.Fatal("record facts", r)
+	}
+	facts[0].After.SearchRecord.ID = "changed"
+	again, _ := a.UICommandResult(r.RequestID)
+	if presentationFacts(again, "search.record.applied")[0].After.SearchRecord.ID != id {
+		t.Fatal("record fact aliases")
+	}
+	preferenceRun(t, a, "search.record.manage", uiCommandArgs{Mode: "clear-recent"})
+	if len(a.prefs.Searches[key]) != 1 || a.prefs.Searches[key][0].ID != id || !a.prefs.Searches[key][0].Starred {
+		t.Fatal("clear removed favorite")
+	}
+	preferenceRun(t, a, "layout.panel", uiCommandArgs{Panel: "search-records", Visible: uiBool(true)})
+	preferenceRun(t, a, "search.input", uiCommandArgs{Target: "search-records", Query: uiText("unsubmitted record filter")})
+	fresh := restorePresentationPage(t, p)
+	if !fresh.searchRecords.open || fresh.searchRecords.filter != "unsubmitted record filter" {
+		t.Fatal("record panel not restored")
+	}
+	preferenceRun(t, a, "search.record.manage", uiCommandArgs{Mode: "unstar", Target: id})
+	preferenceRun(t, a, "search.record.manage", uiCommandArgs{Mode: "delete", Target: id})
+	if len(a.prefs.Searches[key]) != 0 || !reflect.DeepEqual(p.query, beforeQuery) || p.historyJob.seq != beforeGeneration || p.queryText != draft {
+		t.Fatal("record management replayed search")
+	}
+	before := a.UIState().Token
+	r = a.ExecuteUICommand(a.pageCommandRequest("search.record.manage", string(commandArguments(uiCommandArgs{Mode: "delete", Target: id}))))
+	if r.Status != "rejected" || a.UIState().Token != before {
+		t.Fatal("missing record mutated")
+	}
+	_ = s
+}
+
+func TestRepositoryPreferenceSidebarOwnerSessionAndFormRestore(t *testing.T) {
+	a, p, _ := readingFixture(t)
+	s := a.current()
+	before := cloneUIQuery(p.query)
+	preferenceRun(t, a, "sidebar.configure", uiCommandArgs{Sort: "folders-recent", Mode: "hidden", Query: uiText("draft sidebar")})
+	preferenceRun(t, a, "sidebar.configure", uiCommandArgs{Group: "branches", Sort: "name", FoldersFirst: uiBool(true), StarredFirst: uiBool(true)})
+	r := preferenceRun(t, a, "sidebar.configure", uiCommandArgs{Group: "favorites", Sort: "type"})
+	if len(presentationFacts(r, "sidebar.preferences.applied")) != 1 || !reflect.DeepEqual(p.query, before) || len(s.current().included) != 0 || len(s.current().hidden) != 0 {
+		t.Fatal("presentation changed query/scope")
+	}
+	state := a.UIState().Repositories[0].SidebarPreferences
+	if state.Sort != "folders-recent" || state.Mode != "hidden" || len(state.Groups) < 6 {
+		t.Fatal(state)
+	}
+	a.captureSessions()
+	saved := a.prefs.OpenSessions[0]
+	b := &App{prefs: defaults(), restore: []savedSession{saved}}
+	other := &session{repo: p.repo, pages: workspacenav.Of(newPage(p.repo, "history", "history"))}
+	b.sessions = workspacenav.Of(other)
+	b.restoreSession(other)
+	if other.current().sideFilter != s.current().sideFilter || other.current().sideSort != s.current().sideSort || sidebarMode(other) != sidebarMode(s) || !reflect.DeepEqual(other.current().groupSort, s.current().groupSort) || len(b.commands.executions) != 0 {
+		t.Fatal("sidebar session not restored")
+	}
+	front := newPage(p.repo, "foreground", "tag")
+	s.pages.Append(front)
+	s.pages.SelectAt(1)
+	preferenceRun(t, a, "sidebar.configure", uiCommandArgs{Repository: a.repositoryCommandKey(s), Group: "branches", Reset: uiBool(true)})
+	if s.current() != front {
+		t.Fatal("sidebar configuration moved focus")
+	}
+	if _, ok := s.current().groupSort["BRANCHES"]; ok {
+		t.Fatal("reset did not inherit default")
+	}
+	for _, args := range []uiCommandArgs{{Group: "branches", Reset: uiBool(true), Sort: "name"}, {Mode: "invalid"}, {Group: "tags", FoldersFirst: uiBool(true)}, {Group: "favorites", Sort: "current"}} {
+		before := a.UIState().Token
+		args.Page = a.current().current().id
+		r := a.ExecuteUICommand(a.pageCommandRequest("sidebar.configure", string(commandArguments(args))))
+		if r.Status != "rejected" || a.UIState().Token != before {
+			t.Fatal("invalid sidebar changed state", args, r)
+		}
+	}
+	a.selectPanelCommand("sidebar.configure")
+	a.commands.panel.values["group"] = "branches"
+	a.commands.panel.values["reset"] = "true"
+	a.commands.panel.values["query"] = "hidden draft"
+	d, _ := findCommand("sidebar.configure")
+	var fields map[string]any
+	json.Unmarshal(a.panelCommandArguments(d.UICommandSpec), &fields)
+	if fields["sort"] != nil || fields["query"] != nil || fields["foldersFirst"] != nil || fields["reset"] != true {
+		t.Fatal("reset submitted hidden drafts", fields)
+	}
+	c := &App{prefs: defaults()}
+	c.restoreCommandPanel(a.snapshotCommandPanel())
+	if c.commands.panel.values["query"] != "hidden draft" || c.commands.panel.values["reset"] != "true" || len(c.commands.executions) != 0 {
+		t.Fatal("form replayed")
+	}
+}
+
+func TestRepositoryPreferenceUIAndBoundedQuery(t *testing.T) {
+	a, p, _ := readingFixture(t)
+	s := a.current()
+	tt := ui.NewTester(func(c *ui.Context) { c.SetTheme(a.theme); a.sidebar(c, s) }, 400, 700)
+	if err := tt.Click("侧边栏过滤"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Type("filtered")
+	if s.current().sideFilter != "filtered" {
+		t.Fatal("filter candidate not applied")
+	}
+	if err := tt.Click("清除侧栏过滤"); err != nil {
+		t.Fatal(err)
+	}
+	if s.current().sideFilter != "" {
+		t.Fatal("clear bypassed command")
+	}
+	if a.commands.executions[a.commands.order[len(a.commands.order)-1]].result.CommandID != "sidebar.configure" {
+		t.Fatal("filter clear not command")
+	}
+	a.rememberSearch(p.repo, searchRecord{Mode: "history", Worktree: p.repo.Path, Query: gitread.Query{Text: "record", Kind: "提交信息"}})
+	panel := ui.NewTester(func(c *ui.Context) { c.SetTheme(a.theme); a.historyView(c, s, p) }, 440, 550)
+	if err := panel.Click("搜索记录与收藏"); err != nil {
+		t.Fatal(err)
+	}
+	if err := panel.Click("收藏搜索"); err != nil {
+		t.Fatal(err)
+	}
+	if a.commands.executions[a.commands.order[len(a.commands.order)-1]].result.CommandID != "search.record.manage" {
+		t.Fatal("record star not command")
+	}
+	for i := 0; i < 300; i++ {
+		a.prefs.Stars[s.repo.Identity()] = append(a.prefs.Stars[s.repo.Identity()], Bookmark{Kind: "commit", Target: fmt.Sprint(i)})
+	}
+	v := a.UIState().Repositories[0].Favorites
+	if len(v.Items) != 128 || v.Omitted != 172 {
+		t.Fatal("unbounded favorites", v.Count, v.Omitted)
+	}
+}
+
+func TestRepositoryPreferenceBackgroundOwnerCandidatesAndGuards(t *testing.T) {
+	a, p, _ := readingFixture(t)
+	s := a.current()
+	preferenceRun(t, a, "favorite.set", uiCommandArgs{Kind: "commit", Target: "owner-commit", Enabled: uiBool(true)})
+	a.rememberSearch(p.repo, searchRecord{Mode: "history", Worktree: p.repo.Path, Query: gitread.Query{Text: "owner search"}})
+	ownerRecord := a.prefs.Searches[recordKey(p.repo)][0].ID
+	s.refs = append(s.refs, gitread.Ref{Kind: "remote", Name: "refs/remotes/owner/main"})
+	r := &gitread.Repo{Path: "/other-repository", Common: "/other-repository/.git"}
+	front := &session{repo: r, pages: workspacenav.Of(newPage(r, "front", "history")), refs: []gitread.Ref{{Kind: "remote", Name: "refs/remotes/front/main"}}}
+	a.sessions.Append(front)
+	a.sessions.SelectAt(1)
+	a.prefs.Stars[r.Identity()] = []Bookmark{{Kind: "commit", Target: "front-commit"}}
+	a.rememberSearch(r, searchRecord{Mode: "history", Worktree: r.Path, Query: gitread.Query{Text: "front search"}})
+	for _, id := range []string{"favorite.set", "favorite.move", "search.record.manage", "sidebar.configure"} {
+		a.selectPanelCommand(id)
+		a.commands.panel.values["repository"] = a.repositoryCommandKey(s)
+		a.commands.panel.values["kind"] = "commit"
+		field, want, unwanted := "target", "owner-commit", "front-commit"
+		if id == "search.record.manage" {
+			want, unwanted = ownerRecord, a.prefs.Searches[recordKey(r)][0].ID
+		}
+		if id == "sidebar.configure" {
+			field, want, unwanted = "group", "remote:owner", "remote:front"
+			a.commands.panel.values["page"] = p.id
+		}
+		a.commands.panel.values[field] = ""
+		got := a.commandSuggestions(id, field)
+		if !slices.Contains(got, want) || slices.Contains(got, unwanted) {
+			t.Fatal("form ignored owner", id, got)
+		}
+		a.commands.panel.values["repository"] = "closed-repository"
+		if got := a.commandSuggestions(id, field); len(got) != 0 {
+			t.Fatal("invalid owner fell back to foreground", id, got)
+		}
+	}
+	preferenceRun(t, a, "favorite.set", uiCommandArgs{Repository: a.repositoryCommandKey(s), Kind: "commit", Target: "background-added", Enabled: uiBool(true)})
+	if a.current() != front || len(a.prefs.Stars[r.Identity()]) != 1 || len(a.prefs.Stars[s.repo.Identity()]) != 2 {
+		t.Fatal("background command used foreground")
+	}
+	v, err := a.resolveRepositoryPreference("favorite.set", uiCommandArgs{Repository: a.repositoryCommandKey(s), Kind: "commit", Target: "stale", Enabled: uiBool(true)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	e, err := a.newRepositoryPreferenceExecution(UICommandResult{RequestID: "preference-stale", CommandID: v.id}, v)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer e.kernel.cancelCtx()
+	s.commandEpoch++
+	if a.applyRepositoryPreference(e) == nil || len(a.prefs.Stars[s.repo.Identity()]) != 2 {
+		t.Fatal("stale source accepted")
+	}
+}
+
+func TestRepositoryPreferenceAbsentResetAndSearchSaveFailure(t *testing.T) {
+	a, p, _ := readingFixture(t)
+	s := a.current()
+	if s.current().groupSort != nil {
+		t.Fatal("fixture unexpectedly configured")
+	}
+	before := a.UIState().Token
+	r := preferenceRun(t, a, "sidebar.configure", uiCommandArgs{Group: "branches", Reset: uiBool(true)})
+	if len(r.Receipts) != 0 || s.current().groupSort != nil || a.UIState().Token != before {
+		t.Fatal("reset published nil-to-empty change", r)
+	}
+	a.rememberSearch(p.repo, searchRecord{Mode: "history", Worktree: p.repo.Path, Query: gitread.Query{Text: "keep unchanged"}})
+	key := recordKey(p.repo)
+	old := slices.Clone(a.prefs.Searches[key])
+	id := old[0].ID
+	blocked := filepath.Join(t.TempDir(), "not-a-directory")
+	os.WriteFile(blocked, []byte("keep"), 0600)
+	t.Setenv("XGGIT_STATE_DIR", blocked)
+	r = a.ExecuteUICommand(a.pageCommandRequest("search.record.manage", string(commandArguments(uiCommandArgs{Mode: "star", Target: id}))))
+	if r.Status != "failed" || len(r.Receipts) != 0 || !reflect.DeepEqual(old, a.prefs.Searches[key]) {
+		t.Fatal("failed search save changed collection", r)
+	}
+}

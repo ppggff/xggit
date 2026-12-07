@@ -1,0 +1,98 @@
+package app
+
+import (
+	"encoding/json"
+	"testing"
+
+	"xggit/internal/workspacenav"
+)
+
+func TestPageIsolationExplicitTargetRejectsCachedAmbiguousAndWrongSource(t *testing.T) {
+	a, p, _ := readingFixture(t)
+	s := a.current()
+	accepts := func(p *page) bool { return p != nil }
+	cached := newPage(p.repo, "cached worktree", "history")
+	if s.workPages == nil {
+		s.workPages = map[string]*page{}
+	}
+	s.workPages["cached"] = cached
+	if _, _, err := a.commandOwnerPage(uiCommandArgs{Page: cached.id}, accepts); err == nil {
+		t.Fatal("cached page accepted as live target")
+	}
+	other := newPage(p.repo, "duplicate", "history")
+	other.id = p.id
+	s.pages.Append(other)
+	if _, _, err := a.commandOwnerPage(uiCommandArgs{Page: p.id}, accepts); err == nil {
+		t.Fatal("ambiguous logical id accepted")
+	}
+	s.pages = workspacenav.Restore(s.pages.Snapshot()[:1], 0)
+	if _, _, err := a.commandOwnerPage(uiCommandArgs{Page: p.id, Repository: "unrelated source"}, accepts); err == nil {
+		t.Fatal("wrong source silently ignored")
+	}
+	if owner, target, err := a.commandOwnerPage(uiCommandArgs{Page: p.id, Repository: p.repo.Identity()}, accepts); err != nil || owner != s || target != p {
+		t.Fatal("valid explicit target rejected", err)
+	}
+}
+
+func TestPageIsolationNewContractsRejectMissingPage(t *testing.T) {
+	a, p, _, main, _ := referenceFixture(t)
+	for _, tc := range []struct {
+		id   string
+		args uiCommandArgs
+	}{
+		{"history.scope", uiCommandArgs{Mode: "only", Target: main}},
+		{"sidebar.configure", uiCommandArgs{Query: uiText("must not install")}},
+		{"editor.configure", uiCommandArgs{Scope: "page", Wrap: uiBool(true)}},
+	} {
+		before := a.UIState().Token
+		seq := p.historyJob.seq
+		result := a.ExecuteUICommand(commandRequest(tc.id, string(commandArguments(tc.args))))
+		if result.Status != "rejected" || before != a.UIState().Token || p.historyJob.seq != seq {
+			t.Fatal("missing page borrowed foreground", tc.id, result.Status)
+		}
+	}
+}
+
+func TestPageIsolationSequenceConditionalCommandsKeepCapturedPage(t *testing.T) {
+	a, p, _ := readingFixture(t)
+	s := a.current()
+	q := newPage(p.repo, "foreground", "history")
+	s.pages.Append(q)
+	s.pages.SelectAt(1)
+	run := &commandSequenceRun{owner: s, page: p, sources: map[*session]*sequenceSource{s: {owner: s, page: p, epoch: s.commandEpoch}}, pages: map[*page]uint64{p: p.commandInstance, q: q.commandInstance}}
+	for _, id := range []string{"editor.configure", "reader.control", "clipboard.copy"} {
+		def, ok := findCommand(id)
+		if !ok {
+			t.Fatal(id)
+		}
+		values := map[string]json.RawMessage{"scope": json.RawMessage(`"page"`)}
+		owner, target, err := a.sequenceLeafOwner(run, def, values)
+		if err != nil || owner != s || target != p || string(values["page"]) != `"`+p.id+`"` {
+			t.Fatalf("%s lost captured target: %v", id, err)
+		}
+	}
+}
+
+func TestPageIsolationCommandFormRetainsTargetUntilExplicitEdit(t *testing.T) {
+	a, p, _ := readingFixture(t)
+	s := a.current()
+	q := newPage(p.repo, "other", "history")
+	s.pages.Append(q)
+	openTestPanel(t, a, "commands.open", uiCommandArgs{Target: "sidebar.configure"})
+	captured := a.commands.panel.pageTarget
+	s.pages.SelectAt(1)
+	if a.panelOwnerContext().current() != p || a.commands.panel.pageTarget != captured {
+		t.Fatal("form borrowed foreground")
+	}
+	replacement := newPage(p.repo, "replacement", "history")
+	replacement.id = p.id
+	s.pages.Replace(0, replacement)
+	a.executePanelRequest(commandRequest("sidebar.configure", string(commandArguments(uiCommandArgs{Page: p.id, Query: uiText("must reject")}))))
+	if a.commands.panel.result.Status != "rejected" || replacement.sideFilter != "" {
+		t.Fatal("stale form targeted recreated page")
+	}
+	auxiliaryRun(t, a, "commands.form", uiCommandArgs{Mode: "edit", Fields: []commandFormField{{Name: "page", Value: q.id}}})
+	if a.commands.panel.pageTarget != q.commandInstance || a.panelOwnerContext().current() != q {
+		t.Fatal("explicit form target edit did not rebind")
+	}
+}
