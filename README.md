@@ -18,7 +18,9 @@ Download the Apple Silicon ZIP from [GitHub Releases](https://github.com/ppggff/
 - **Pick up where you left off.** Each repository remembers its tabs, selections, and reading positions. Common layouts carry across repositories by tab type, and column widths and split panes can be adjusted while you work.
 - **Discuss the line that matters.** Start a thread on a diff line and turn a code location or discussion into a to-do. Return to that source from the to-do later. xggit reads Git repositories and stores discussions, drafts, and workspace state separately.
 
-![The Comments panel in xggit showing a sample review note on the PostgreSQL commit](assets/readme/postgresql-commit-comments.webp)
+![A commit-level discussion on the PostgreSQL change](assets/readme/postgresql-commit-comments.webp)
+
+![An inline discussion attached to line 631 in the PostgreSQL diff](assets/readme/postgresql-inline-comments.webp)
 
 ## Work with the CLI
 
@@ -26,7 +28,7 @@ Download the Apple Silicon ZIP from [GitHub Releases](https://github.com/ppggff/
 
 ![A line in the PostgreSQL diff opened and marked through xggitctl](assets/readme/postgresql-cli-review.webp)
 
-Run `xggitctl --help` to explore the commands. [CLI quick start](docs/cli.md)
+Run `xggitctl --help` to explore the commands. [CLI quick start](docs/cli.md) · [中文快速入门](docs/cli.zh-CN.md)
 
 ## Build from source
 
