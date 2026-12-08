@@ -27,6 +27,7 @@ type updateCheckIntent struct {
 	beforeKey       string
 	generation      uint64
 	cancelRequested bool
+	automatic       bool
 	started         bool
 	result          updateCheckResult
 }
@@ -78,7 +79,7 @@ func (a *App) resolveUpdateCheck(args uiCommandArgs) (*auxiliaryIntent, error) {
 	if u.backend == nil || u.backend.checker == nil || u.backend.checker.Target() != scope.Metadata().Target {
 		return nil, fmt.Errorf("缺少原应用的更新执行器")
 	}
-	v := &updateCheckIntent{manager: u.manager, scope: scope, backend: u.backend, beforeKey: a.updateProjectionToken(), generation: u.job.seq + 1}
+	v := &updateCheckIntent{manager: u.manager, scope: scope, backend: u.backend, beforeKey: a.updateProjectionToken(), generation: u.job.seq + 1, automatic: args.automaticUpdate}
 	fact := a.updateExecutionFact(scope.Metadata())
 	return &auxiliaryIntent{updateCheck: v, before: commandKernelTarget{Update: &fact}, after: commandKernelTarget{Update: &fact}}, nil
 }
@@ -112,29 +113,10 @@ func (a *App) applyUpdateCheck(e *uiCommandExecution, v *updateCheckIntent) erro
 		return fmt.Errorf("缺少有效的正式更新检查合同")
 	}
 	u := &a.updates
-	before := a.updateExecutionFact(v.scope.Metadata())
-	after := before
-	after.Version = ""
-	after.Available = false
-	after.Checked = false
-	after.OfferVersion++
-	start := func() UIStateToken {
-		v.started = true
-		u.currentCheck = v
-		u.installing = false
-		u.checked = false
-		u.candidate = nil
-		u.offerVersion = after.OfferVersion
-		e.result.Data = v.result
-		return a.uiStateToken()
-	}
-	if before.Available {
-		if err := e.kernel.commitGuard(commandKernelGuard{}, commandKernelGuard{}, []commandKernelEffect{{Kind: "update.offer.retired", Before: commandKernelTarget{Update: &before}, After: commandKernelTarget{Update: &after}}}, start); err != nil {
-			return err
-		}
-	} else {
-		start()
-	}
+	v.started = true
+	u.currentCheck = v
+	u.installing = false
+	e.result.Data = v.result
 	scope, checker := v.scope, v.backend.checker
 	a.fileTask(&u.job, "check-update", func(ctx context.Context) (func(), error) {
 		ctx, release, err := scope.Bind(ctx)
@@ -169,6 +151,9 @@ func (a *App) publishUpdateCheck(e *uiCommandExecution, v *updateCheckIntent, of
 		return
 	}
 	if readErr != nil {
+		if v.automatic {
+			a.updates.job.err = ""
+		}
 		e.fail("update_check_failed", readErr.Error())
 		return
 	}
@@ -176,6 +161,8 @@ func (a *App) publishUpdateCheck(e *uiCommandExecution, v *updateCheckIntent, of
 	after := before
 	after.Checked = true
 	after.Available = offered != nil
+	after.Version = ""
+	after.OfferVersion++
 	if offered != nil {
 		after.Version = offered.Version
 		offered.version = after.OfferVersion
@@ -183,6 +170,8 @@ func (a *App) publishUpdateCheck(e *uiCommandExecution, v *updateCheckIntent, of
 	if err := task.kernel.commit(a.updateCheckTaskGuard(v, task.slot, task.generation), []commandKernelEffect{{Kind: "update.checked", Before: commandKernelTarget{Update: &before}, After: commandKernelTarget{Update: &after}}}, func() UIStateToken {
 		a.updates.checked = true
 		a.updates.candidate = offered
+		a.updates.offerVersion = after.OfferVersion
+		a.recordUpdateCheck(time.Now(), after.Version, !v.automatic || !a.prefs.AutoUpdateChecksDisabled)
 		v.result = updateCheckResult{Checked: true, Available: offered != nil, Version: after.Version}
 		e.result.Data = v.result
 		return a.uiStateToken()

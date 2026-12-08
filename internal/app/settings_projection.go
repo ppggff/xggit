@@ -98,6 +98,11 @@ func (a *App) settingsProjection(c *ui.Context) settingsFrame {
 	toggle("automationEnabled", "本机 CLI 连接", "启用 xggitctl", enabled)
 	toggle("automationContentRead", "正文读取", "允许读取已加载正文", content)
 	toggle("activityMotion", "活动光点动画", "启用动画", motion)
+	autoUpdateChecks := !a.prefs.AutoUpdateChecksDisabled
+	if d.AutoUpdateChecks != nil {
+		autoUpdateChecks = *d.AutoUpdateChecks
+	}
+	toggle("autoUpdateChecks", "", "自动检查更新", autoUpdateChecks)
 	options := []settingsview.Choice{}
 	for n := 0; n <= 5; n++ {
 		options = append(options, choice(fmt.Sprint(n), fmt.Sprint(n)))

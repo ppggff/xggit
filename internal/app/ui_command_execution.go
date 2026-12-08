@@ -86,6 +86,7 @@ func (a *App) executeUICommand(req UICommandRequest) UICommandResult {
 	if err != nil {
 		return reject("invalid_arguments", err.Error())
 	}
+	args.automaticUpdate = req.automaticUpdate
 	if commandNeedsPage(d, args) {
 		if args.Page == "" {
 			return reject("invalid_arguments", "请明确指定页面 ID")

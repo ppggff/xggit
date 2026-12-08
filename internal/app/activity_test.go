@@ -1,6 +1,7 @@
 package app
 
 import (
+	"bytes"
 	"encoding/json"
 	"math"
 	"os"
@@ -12,6 +13,7 @@ import (
 	"github.com/egoist/mygo/ui"
 	"xggit/internal/buildinfo"
 	"xggit/internal/gitread"
+	"xggit/internal/selfupdate"
 	"xggit/internal/updateexec"
 	"xggit/internal/workspacenav"
 )
@@ -429,6 +431,71 @@ func TestActivityCompactGeometryAndPopover(t *testing.T) {
 					t.Fatal("panel did not close")
 				}
 			}
+		}
+	}
+}
+
+func TestActivityUpdateBadgeLeavesTitleBarGeometryAndParticlesInPlace(t *testing.T) {
+	for _, width := range []int{360, 480, 1100} {
+		a := navFixture()
+		a.refreshTheme()
+		tt := ui.NewTester(func(c *ui.Context) { c.SetTheme(a.theme); a.titleBarView(c, float32(width)) }, width, 240)
+		tt.SetTitleBar(ui.TitleBar{Left: 69, Height: 32})
+		tt.SetPreferences(ui.Preferences{ReduceMotion: true})
+		settleKeyboard(tt)
+		label := "活动与最近浏览"
+		button, shown := tt.Find(label)
+		if !shown {
+			t.Fatal("activity button missing", width)
+		}
+		name, named := tt.Find("xggit")
+		toggle, hasToggle := tt.Find("收起侧栏")
+		before := a.activity.view.Metrics()
+		base := tt.Image()
+		checkGeometry := func() {
+			t.Helper()
+			gotButton, gotShown := tt.Find(label)
+			gotName, gotNamed := tt.Find("xggit")
+			gotToggle, gotHasToggle := tt.Find("收起侧栏")
+			if !gotShown || gotButton != button || gotName != name || gotNamed != named ||
+				gotToggle != toggle || gotHasToggle != hasToggle || a.activity.view.Metrics() != before {
+				t.Fatal("update state moved the title bar geometry", width, before, a.activity.view.Metrics())
+			}
+		}
+
+		a.updates.candidate = &updateOffer{Summary: updateexec.Summary{Version: "9.1.0"}}
+		tt.Frame()
+		checkGeometry()
+		available := tt.Image()
+		if bytes.Equal(base.Pix, available.Pix) {
+			t.Fatal("available update did not draw", width)
+		}
+
+		a.updates.transaction = selfupdate.Transaction{Phase: "installed", Version: "9.1.0"}
+		tt.Frame()
+		checkGeometry()
+		restart := tt.Image()
+		if width == 1100 && bytes.Equal(available.Pix, restart.Pix) {
+			t.Fatal("ready-to-restart did not change the badge glyph")
+		}
+		for y := range base.Bounds().Dy() {
+			for x := range base.Bounds().Dx() {
+				if float32(x) >= button.X && float32(x) < button.X+button.W &&
+					float32(y) >= button.Y && float32(y) < button.Y+button.H {
+					continue
+				}
+				if base.RGBAAt(x, y) != available.RGBAAt(x, y) || base.RGBAAt(x, y) != restart.RGBAAt(x, y) {
+					t.Fatal("update badge or particles painted outside their original button", width, x, y)
+				}
+			}
+		}
+
+		a.updates.candidate = nil
+		a.updates.transaction = selfupdate.Transaction{}
+		tt.Frame()
+		checkGeometry()
+		if !bytes.Equal(base.Pix, tt.Image().Pix) {
+			t.Fatal("the update badge remained after the offer cleared", width)
 		}
 	}
 }

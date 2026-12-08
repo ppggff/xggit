@@ -73,7 +73,9 @@ func (a *App) updatesProjection(c *ui.Context) updatesFrame {
 			v.Notes = strings.ToValidUTF8(v.Notes[:64<<10], "�")
 			v.NotesNotice = t("更新说明过长，已截断")
 		}
-	} else if u.checked && !state.Pending && !ready {
+	} else if state.AvailableVersion != "" && !ready {
+		add(updatesview.Status, fmt.Sprintf(t("上次发现可用版本 %s，请检查更新"), state.AvailableVersion), false, false, true)
+	} else if u.checked && !state.Pending && !ready && !state.Checking && u.job.err == "" {
 		add(updatesview.Status, t("当前已是最新版本"), false, false, false)
 	}
 	if u.job.busy {

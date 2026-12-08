@@ -76,7 +76,7 @@ func TestUpdateCheckPublishesOriginalApplicationAndOfferWithoutGit(t *testing.T)
 	}
 }
 
-func TestUpdateCheckFailureRetiresOnlyOldOfferAndDoesNotReportSuccess(t *testing.T) {
+func TestUpdateCheckReplacesOldOfferOnlyAfterSuccess(t *testing.T) {
 	for _, mode := range []string{"failure", "no-update", "invalid"} {
 		t.Run(mode, func(t *testing.T) {
 			a, _, q, client := updateCommandFixture(t)
@@ -93,22 +93,22 @@ func TestUpdateCheckFailureRetiresOnlyOldOfferAndDoesNotReportSuccess(t *testing
 				return nil, nil
 			}
 			r := a.ExecuteUICommand(a.pageCommandRequest("updates.check", `{}`))
-			if len(presentationFacts(r, "update.offer.retired")) != 1 {
-				t.Fatal("old offer was not actually retired", r.Status, r.Error)
+			if a.updates.candidate == nil || a.updates.offerVersion != 3 {
+				t.Fatal("starting a recheck retired the existing offer", r.Status, r.Error)
 			}
 			awaitDiagnosticOwner(t, q)()
 			got := mustUICommandResult(t, a, r.RequestID)
 			if mode == "no-update" {
-				if got.Status != "completed" || !a.updates.checked || len(presentationFacts(got, "update.checked")) != 1 {
+				if got.Status != "completed" || !a.updates.checked || a.updates.candidate != nil ||
+					a.updates.offerVersion != 4 || len(presentationFacts(got, "update.checked")) != 1 {
 					t.Fatal(got.Status, got.Error)
 				}
 			} else {
-				if got.Status != "failed" || got.Error.Code != "update_check_failed" || a.updates.checked || len(presentationFacts(got, "update.checked")) != 0 {
+				if got.Status != "failed" || got.Error.Code != "update_check_failed" || !a.updates.checked ||
+					a.updates.candidate == nil || a.updates.candidate.Version != "1.0.9" ||
+					a.updates.offerVersion != 3 || len(presentationFacts(got, "update.checked")) != 0 {
 					t.Fatal("failed read became business success", got.Status, got.Error)
 				}
-			}
-			if a.updates.candidate != nil {
-				t.Fatal("failed/no-update read resurrected old offer")
 			}
 		})
 	}

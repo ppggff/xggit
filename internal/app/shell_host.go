@@ -65,16 +65,30 @@ func (a *App) projectShellStatus(c *ui.Context) shellStatusFrame {
 		f.requests[key] = UICommandRequest{Version: UICommandSchema, ID: "clipboard.copy", Arguments: commandArguments(uiCommandArgs{Kind: "notification", Target: entry.ID}), Source: "button"}
 		return shellview.Control{Key: key, Label: label, Tooltip: label, Color: paletteIcon(c, "copy", a)}
 	}
+	updateAction := func(entry notificationRecord) shellview.Control {
+		if entry.Kind != updateNoticeKind {
+			return shellview.Control{}
+		}
+		key, label := "update:"+entry.ID, tr(c, "查看更新")
+		f.requests[key] = UICommandRequest{Version: UICommandSchema, ID: "app.updates", Source: "button"}
+		return shellview.Control{Key: key, Label: label}
+	}
 	for _, entry := range a.notices.history {
+		if entry.Unread && entry.Kind == updateNoticeKind {
+			v.Unread = true
+			if !v.UnreadError {
+				v.Summary = tr(c, "通知：有未读消息")
+			}
+		}
 		summary := ""
 		if entry.Message == "无效历史组件阅读位置" || entry.Message == "无效侧栏阅读位置" {
 			summary = tr(c, "阅读位置校验提示")
 		}
-		v.History = append(v.History, shellview.Notice{ID: entry.ID, Message: noticeMessage(entry, c.Locale()), Summary: summary, Date: entry.At.Local().Format("01-02 15:04"), Copy: copyNotice(entry, "copy:"+entry.ID)})
+		v.History = append(v.History, shellview.Notice{ID: entry.ID, Message: noticeMessage(entry, c.Locale()), Summary: summary, Date: entry.At.Local().Format("01-02 15:04"), Copy: copyNotice(entry, "copy:"+entry.ID), Action: updateAction(entry)})
 	}
 	if active.ID != "" {
-		failure := active.Kind != "copied" && active.Kind != "exported"
-		v.Active = shellview.Notice{ID: active.ID, Message: noticeMessage(active, c.Locale()), Failure: failure}
+		failure := active.isError()
+		v.Active = shellview.Notice{ID: active.ID, Message: noticeMessage(active, c.Locale()), Failure: failure, Action: updateAction(active)}
 		if active.Kind != "copied" {
 			v.Active.Copy = copyNotice(active, "copy-active")
 		}

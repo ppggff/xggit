@@ -1,13 +1,17 @@
 package app
 
 import (
+	"time"
+
 	"xggit/internal/buildinfo"
 	"xggit/internal/selfupdate"
 )
 
-// Runtime summaries only: no feed trust keys, package bodies, backup paths or
-// callbacks. Only the panel visibility is saved in the workspace session.
+// Detached display values for the settings, panel and installed update state.
 type UIUpdateState struct {
+	AutomaticChecks   bool   `json:"automaticChecks"`
+	LastCheckedAt     string `json:"lastCheckedAt,omitempty"`
+	AvailableVersion  string `json:"availableVersion,omitempty"`
 	SwapOnExit        bool   `json:"swapOnExit"`
 	HealthChecking    bool   `json:"healthChecking"`
 	HealthError       string `json:"healthError,omitempty"`
@@ -47,6 +51,11 @@ func (a *App) updateUIState() UIUpdateState {
 	}
 	if u.candidate != nil {
 		v.Candidate = u.candidate.Version
+	}
+	v.AutomaticChecks = !a.prefs.AutoUpdateChecksDisabled
+	v.AvailableVersion = a.updateAvailableVersion()
+	if last := u.checks.saved.LastSuccess; !last.IsZero() {
+		v.LastCheckedAt = last.UTC().Format(time.RFC3339Nano)
 	}
 	return v
 }

@@ -36,6 +36,8 @@ type UICommandRequest struct {
 	Source    string          `json:"source,omitempty"`
 	candidate *navCandidate
 	sequence  *sequenceInvocation
+
+	automaticUpdate bool
 }
 type UICommandError struct {
 	Code    string `json:"code"`
@@ -155,6 +157,7 @@ type uiCommandRuntime struct {
 }
 type uiCommandArgs struct {
 	domainRaw       json.RawMessage
+	automaticUpdate bool
 	TreeChanges     []directoryChange       `json:"treeChanges,omitempty"`
 	ColumnOrder     []string                `json:"columnOrder,omitempty"`
 	ColumnWidths    []historyColumnWidth    `json:"columnWidths,omitempty"`

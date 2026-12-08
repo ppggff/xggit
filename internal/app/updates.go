@@ -16,6 +16,7 @@ import (
 )
 
 type updateState struct {
+	checks                 automaticUpdateChecks
 	currentRecovery        *updateRecoveryIntent
 	revealJob              job
 	backend                *updateBackend
@@ -69,6 +70,7 @@ func (a *App) initUpdates() {
 		return
 	}
 	a.updates.transaction = t
+	a.loadUpdateChecks(m.Metadata().StateDir)
 }
 func (a *App) updateCommandDisabled(id string) string {
 	u := &a.updates

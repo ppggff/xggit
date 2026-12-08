@@ -74,7 +74,7 @@ func (r *Runtime) Button(c *ui.Context, frame activityview.Snapshot, width float
 	const nameInset = 4
 	nameWidth, _ := c.MeasureText(0, ui.Span{Text: "xggit", Size: 11, Weight: 700})
 	nameWidth = float32(math.Ceil(float64(nameWidth))) + 1
-	// The overlay only needs the name and its padding; particles share the box.
+	// Name visibility and the particle canvas use the original button width.
 	showName := keepName || width >= nameWidth+2*nameInset
 	r.nameVisible, r.width = showName, width
 	jobs := r.frame.Jobs()
@@ -83,10 +83,16 @@ func (r *Runtime) Button(c *ui.Context, frame activityview.Snapshot, width float
 	if active {
 		status = r.frame.Text("后台任务")
 	}
+	mark, description := "", ""
 	if gold {
-		status += " · " + r.frame.Text("有可用更新")
+		mark, description = "update-arrow", r.frame.Text("有可用更新")
+		if r.frame.Values().Update.RestartReady {
+			mark, description = "refresh", r.frame.Text("待重启")
+		}
+		status += " · " + description
 	}
-	b := ui.ButtonBase(c).Role(ui.RoleButton).Label(r.frame.Text("活动与最近浏览")).Width(width).MinWidth(0).Shrink(0).Height(24).Radius(4).Clip().Tooltip(status)
+	badge := r.frame.Icon(mark)
+	b := ui.ButtonBase(c).Role(ui.RoleButton).Label(r.frame.Text("活动与最近浏览")).Description(description).Width(width).MinWidth(0).Shrink(0).Height(24).Radius(4).Clip().Tooltip(status)
 	if b.Hovered() || b.FocusVisible() || r.frame.Values().Open {
 		b.Background(c.Theme().SurfaceHover)
 	}
@@ -99,6 +105,7 @@ func (r *Runtime) Button(c *ui.Context, frame activityview.Snapshot, width float
 	if c.Theme().Background.R < 128 {
 		task, update = ui.Hex("#8bd7cb"), ui.Hex("#efc56f")
 	}
+	badgeSurface := c.Theme().Surface.Mix(update, .16)
 	if showName {
 		b.Children(func() {
 			ui.Row(c).Fill().MinWidth(0).Padding(0, nameInset).AlignItems(ui.Center).Children(func() { ui.Text(c, "xggit").Width(nameWidth).FontSize(11).Bold().SingleLine().Shrink(0) })
@@ -109,6 +116,9 @@ func (r *Runtime) Button(c *ui.Context, frame activityview.Snapshot, width float
 			return
 		}
 		r.paint(p, bounds, active, gold, motion, neutral, task, update)
+		if gold && badge.Image != nil {
+			paintUpdateBadge(p, bounds, showName, nameInset+nameWidth, badge, badgeSurface, update)
+		}
 	})
 	open := r.frame.Values().Open
 	ui.Popover(c, b, &open, func() { r.panel(c, jobs) }).Label(r.frame.Text("活动与最近浏览"))
@@ -117,6 +127,24 @@ func (r *Runtime) Button(c *ui.Context, frame activityview.Snapshot, width float
 	}
 	return r.drain()
 }
+
+// Draw after the full particle field. The badge is part of the existing
+// activity button's paint, with no separate layout box or hit target.
+func paintUpdateBadge(p *ui.Painter, bounds ui.Rect, showName bool, nameEnd float32, icon activityview.Icon, surface, ink ui.Color) {
+	const size = 14
+	x := bounds.X + (bounds.W-size)/2
+	if showName {
+		x = bounds.X + nameEnd + 4
+		if x+size+1 > bounds.X+bounds.W {
+			p.Fill(ui.Rect{X: bounds.X + bounds.W - 4, Y: bounds.Y + 1, W: 3, H: 3}, ink, 1.5)
+			return
+		}
+	}
+	y := bounds.Y + (bounds.H-size)/2
+	p.Fill(ui.Rect{X: x, Y: y, W: size, H: size}, surface, 3)
+	p.Icon(icon.Image, ui.Rect{X: x + 1, Y: y + 1, W: size - 2, H: size - 2}, ink)
+}
+
 func (r *Runtime) panel(c *ui.Context, jobs []activityview.Job) {
 	w, h := c.Size()
 	ui.Column(c).Width(min(float32(348), max(float32(200), w-24))).MaxHeight(max(float32(120), h-64)).Padding(8).Gap(6).Children(func() {

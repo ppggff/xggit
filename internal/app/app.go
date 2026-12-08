@@ -136,6 +136,8 @@ type prefs struct {
 	NavigatorRecent         []navVisit
 	Stars                   map[string][]Bookmark
 	Recent                  map[string][]Bookmark
+
+	AutoUpdateChecksDisabled bool `json:",omitempty"`
 }
 type App struct {
 	tabLayouts                                       map[string]tabLayout
@@ -960,6 +962,7 @@ func Run(paths []string) error {
 		a.renderer = previewrender.New(a.win)
 		a.restorePanels() // Install application state before exposing automation or accepting input.
 		a.reconcileAutomation()
+		a.startAutomaticUpdateChecks()
 		a.win.OnClose(func(e *mygo.CloseEvent) {
 			if len(a.collaboration.pending) > 0 {
 				a.error = "讨论草稿尚未保存，请重试保存或明确丢弃后再关闭"
@@ -1000,6 +1003,7 @@ func Run(paths []string) error {
 			a.updates.job.stop()
 			a.updates.revealJob.stop()
 			a.stopUpdateHealth()
+			a.stopAutomaticUpdateChecks()
 			a.git.job.stop()
 			a.sshProbe.stop()
 			a.catalog.job.stop()

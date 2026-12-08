@@ -282,9 +282,9 @@
       "reason": "统一管理对话框：Dismisses both open sections through existing formal close commands and stops on failure."
     },
     "internal/app/app.go:Run": {
-      "digest": "ba148e268a2147525977f152206d5580c7677ee594e560750164ffa634efba37",
+      "digest": "0d1b9b2942f7476f9dd799a15d6d78435598f52294f4ff643d0826f627341500",
       "kind": "lifecycle",
-      "reason": "Todo/comment phase A: Open/close isolated collaboration store with application lifetime; prevent normal close while failed-save draft candidates remain. 按导航顺序只读枚举仓库和页面，任务仍归原实例。 应用退出时取消页面所属的行数统计。"
+      "reason": "Todo/comment phase A: Open/close isolated collaboration store with application lifetime; prevent normal close while failed-save draft candidates remain. 按导航顺序只读枚举仓库和页面，任务仍归原实例。 应用退出时取消页面所属的行数统计。 窗口启动后启动独立的自动检查定时器，关闭窗口时停止旧计时器。恢复面板仍只安装保存状态。"
     },
     "internal/app/auxiliary_commands.go:*App.coordinatePanelClose": {
       "digest": "623ea91aeb4dfb2b3c59e9166f23d762a88c54ca99c9db0f5370f2f6bdc8c604",
@@ -477,9 +477,9 @@
       "reason": "Rendering/theme/geometry or component-local cache/input/list binding; parameterized callbacks are supplied by reviewed callers. This is not proof of arbitrary future helper reachability."
     },
     "internal/app/ui_command_execution.go:*App.executeUICommand": {
-      "digest": "e465640441f275c0cc25b337f5695d5d88881c279c6b090c2d063e14a7aadb5c",
+      "digest": "493a4915d053870ec727719c9df94b56104552b05dbfd05abdc6954ac3ac7f85",
       "kind": "execution",
-      "reason": "正式路由准备原执行。无窗口下文件或历史选择在命令根结束后投递已登记任务，返回最终状态令牌。"
+      "reason": "正式路由准备原执行。无窗口下文件或历史选择在命令根结束后投递已登记任务，返回最终状态令牌。 传递调度器内部来源位到同一个命令准备流程。来源位不从 JSON 解码，保留原准入、任务与事实发布。"
     },
     "internal/app/ui_command_execution.go:*App.trackUICommandTask": {
       "digest": "f7153d417b9a6c43c6bd4270955f01c5359181d1ed1f2cbea4b9b7553b88d35b",
@@ -837,9 +837,9 @@
       "reason": "B3: explicit seven-ID domain route; no unknown command fallback or generic legacy wrapper."
     },
     "internal/app/reading.go:settingsDraftFor": {
-      "digest": "fe8972dc6343f66b551a218c7ec50234212687928f2b2d2568d26d813f573bb9",
+      "digest": "13f7c7ca7ab2f717479b3b5e9196174b8bf962ab0e5bf59a44450ad92701b502",
       "kind": "command-entry",
-      "reason": "D4: 只从已应用配置生成独立草稿字段，槽数纯域归一化；不读usage成动作，不提交草稿或重计。 以已应用的增删标记位置初始化表单。 折行偏好进入设置草稿，独立源码值以不可变可选值传递。 复制应用分支间距到设置草稿，旧设置缺省为 24 点。"
+      "reason": "D4: 只从已应用配置生成独立草稿字段，槽数纯域归一化；不读usage成动作，不提交草稿或重计。 以已应用的增删标记位置初始化表单。 折行偏好进入设置草稿，独立源码值以不可变可选值传递。 复制应用分支间距到设置草稿，旧设置缺省为 24 点。 自动检查草稿从应用级生效偏好复制，缺省开启，生成草稿不调度检查。"
     },
     "internal/app/workspace_state.go:*App.restorePanels": {
       "digest": "c9e45698fee90db0f77cbaa827b8bc371b5b2ada53b23b60b80c756111a9cdf8",
@@ -2732,9 +2732,9 @@
       "reason": "第四阶段：仅恢复应用偏好；缺失固定顺序时从旧Rank可见前缀构造完整脱离顺序，数量含0不变。此处不写盘、不重放命令；后续正常偏好保存持久化。 UI第二批逐项复核：system 为合法应用主题设置；加载直接安装，不重放选择。 读取到缺省或未知的增删标记位置时，在内存中恢复为固定栏。 读取应用偏好时规范化分支间距，旧文件沿用 24 点。"
     },
     "internal/app/reading.go:readingSettings": {
-      "digest": "ff242cfc50ac148aff8ff197fcba86f6676d71e5a1aa13a5211d5da279b22290",
+      "digest": "3c61e2fa7305c83fac8da8656991c5c1ade111cb1c037277c7a12c303709688f",
       "kind": "execution",
-      "reason": "D4: settings.apply与直接配置复用titlebar.Configure/withTitlebarConfiguration；可空草稿仍保持原已应用字段，旧越界草稿维持原clamp，不借恢复执行命令。 仅当草稿含有标记位置时更新该应用偏好，旧草稿保留已有设置。 应用设置时复制六项折行偏好，旧 Wrap 继续用于 Diff 并兼容源码。 应用草稿中的已校验分支间距，旧草稿缺省时沿用已应用偏好。"
+      "reason": "D4: settings.apply与直接配置复用titlebar.Configure/withTitlebarConfiguration；可空草稿仍保持原已应用字段，旧越界草稿维持原clamp，不借恢复执行命令。 仅当草稿含有标记位置时更新该应用偏好，旧草稿保留已有设置。 应用设置时复制六项折行偏好，旧 Wrap 继续用于 Diff 并兼容源码。 应用草稿中的已校验分支间距，旧草稿缺省时沿用已应用偏好。 自动检查草稿只复制进候选设置。旧草稿缺项继承当前偏好，保存与发布沿 settings.apply。"
     },
     "internal/app/titlebar_commands.go:*App.applyTitlebarSettings": {
       "digest": "517b26de6839931bd5999e235e579b22774d4671d9dac2f2e82b68e45ec83706",
@@ -2982,19 +2982,19 @@
       "reason": "D5基础: ctx和原候选/预期target/本进程真实target再次校验才执行框架安装；进度回调属于执行层，尚未接公开业务处理器。"
     },
     "internal/app/update_commands.go:*App.applyUpdateCheck": {
-      "digest": "ac816e4cf6146319c47e69d3140a979e3c01fa745cd93e3dc84af48a94647de7",
+      "digest": "e634b5cdea9b422e05936c842f5ad1caf1d53d764efbc6d067bb593f93e2add2",
       "kind": "command-entry",
-      "reason": "D5检查: owner先真实撤销旧候选；原scope/backend worker只检查不读App/Git，20秒内层期限结束后优先ctx错误，实际结果沿原根发布。 2026-11-12：逐项核对：此发布/协调入口只把a.UIState().Token换成等价a.uiStateToken()；原目标、guard、实际效果、失败和任务归属均保持。"
+      "reason": "D5检查: owner先真实撤销旧候选；原scope/backend worker只检查不读App/Git，20秒内层期限结束后优先ctx错误，实际结果沿原根发布。 2026-11-12：逐项核对：此发布/协调入口只把a.UIState().Token换成等价a.uiStateToken()；原目标、guard、实际效果、失败和任务归属均保持。 手动和定时启动同一个检查任务。启动不清除上一份候选，不发起下载，原工作作用域与 20 秒期限仍适用。"
     },
     "internal/app/update_commands.go:*App.publishUpdateCheck": {
-      "digest": "a5f9e293b53ff5d8465b08f8744597f38ecba563a643fed73b90cfead4c33ee7",
+      "digest": "58685b5f62c43a2fc6386fd590cc58c98ff1d556c9816c8edbaa90a6ae8fabe3",
       "kind": "command-entry",
-      "reason": "D5检查: 核对原execution/task/slot/scope/backend代次才安装摘要/能力；失败不checked，无更新也是实际检查完成，深复制收据无能力引用。 2026-11-12：逐项核对：此发布/协调入口只把a.UIState().Token换成等价a.uiStateToken()；原目标、guard、实际效果、失败和任务归属均保持。"
+      "reason": "D5检查: 核对原execution/task/slot/scope/backend代次才安装摘要/能力；失败不checked，无更新也是实际检查完成，深复制收据无能力引用。 2026-11-12：逐项核对：此发布/协调入口只把a.UIState().Token换成等价a.uiStateToken()；原目标、guard、实际效果、失败和任务归属均保持。 只在原执行成功结算时发布候选与新修订，记录检查时间和版本提醒。后台失败保留上一候选，命令仍结算为失败。"
     },
     "internal/app/update_commands.go:*App.resolveUpdateCheck": {
-      "digest": "d64f2702f80451a4741f7a0a9e212a208150a455dc2815cd9734ba76415a345a",
+      "digest": "415d7285a6a569a4d661118879facd96275c782f674ea74ba6182c0a3acc79df",
       "kind": "command-entry",
-      "reason": "D5检查: 纯可用性/原manager Capture及原target执行器校验，可选旧token拒绝，应用任务不捕获仓库。"
+      "reason": "D5检查: 纯可用性/原manager Capture及原target执行器校验，可选旧token拒绝，应用任务不捕获仓库。 只携带内部调度来源的布尔值，执行仍绑定原 manager、scope、backend、令牌和任务代次。"
     },
     "internal/app/update_commands.go:*App.updateCheckTaskGuard": {
       "digest": "58debd8c78c36b832af5874d0bd7e22806199971ced5077ccd62d235bf51a763",
@@ -3022,14 +3022,14 @@
       "reason": "D5检查: 唯一正式检查ID，安装/取消/揭示仍未迁移，不通过改分类提前销项。"
     },
     "internal/app/update_state.go:*App.updateUIState": {
-      "digest": "f8524b1e740a74c1d919c5d419a9ef49a579b1bdc291843fbb390559682284e9",
+      "digest": "83ec8aa9e429f7c1570ffb3213f56f8e78fb09b56090acd8a50bf69b42243a63",
       "kind": "command-entry",
-      "reason": "只读投影当前更新事务的原构建与目标构建，同时保留远程交接和恢复可用性。"
+      "reason": "只读投影当前更新事务的原构建与目标构建，同时保留远程交接和恢复可用性。 查询新增只读开关、最后成功检查时间和可用版本摘要。candidate 仍对应本进程候选。"
     },
     "internal/app/updates.go:*App.initUpdates": {
-      "digest": "59cb64a87acc3d74be32f0c0d7f5d487821cd2e0a741938f71617fde0af9d80f",
+      "digest": "de1b9dfec35e86b64d86fadc6bf00bbbd30f33a8a1fd0f2fedd310f2e8fe3286",
       "kind": "command-entry",
-      "reason": "D5定位：启动执行所有者创建原目标Native并提供check/reveal两个受限能力，UI仅用查询和稳定命令；读取原交易不自动定位或重放更新。"
+      "reason": "D5定位：启动执行所有者创建原目标Native并提供check/reveal两个受限能力，UI仅用查询和稳定命令；读取原交易不自动定位或重放更新。 在已取得原更新锁并加载事务后读取该渠道及更新源的检查记录。仅恢复值，窗口生命周期独立调度。"
     },
     "internal/app/updates.go:*App.updateCommandDisabled": {
       "digest": "058609f1987d9813d310b7bed3ba850211b37c018a456a26de161ed25fd23c80",
@@ -4252,9 +4252,9 @@
       "reason": " H2逐项复核：新增整文件门禁：只转入明确requireOpen的字段准备，不以UI输入回调执行业务。 2026-11-12：领域请求解析器补显式closing检查，原草稿token和字段校验不变。"
     },
     "internal/app/settings_draft_commands.go:*App.resolveSettingsFields": {
-      "digest": "75ee85d656926bc1d11a7fd58e2f47ff70d3b2aadd33057f2d82bb4abf372529",
+      "digest": "f52a76fa57b528657654fe88ac9e9429dc8471b4633a0c3d1debed25e974a49c",
       "kind": "execution",
-      "reason": "2026-11-13 UI第三阶段：分类为互斥category请求，校验允许值/原表单token，正式auxiliary计划只发布应用会话分类和滚动版本；不重建草稿、不改偏好/探测。 Dispatches bounded navigation after session, busy and projection-token validation, separate from draft updates. 标记位置只接受 fixed、native，未知值与同批其他修改一并拒绝。 六项设置独立校验及编辑；旧 wrap 与两项新字段的冲突会被原子拒绝。 兼容旧 wrap 名，呈现字段只列六个可见开关。 主题字段继续按共享目录校验 ID，语言只影响目录显示名。 分支间距沿原数字输入合同编辑，越界文本不替换草稿有效值。"
+      "reason": "2026-11-13 UI第三阶段：分类为互斥category请求，校验允许值/原表单token，正式auxiliary计划只发布应用会话分类和滚动版本；不重建草稿、不改偏好/探测。 Dispatches bounded navigation after session, busy and projection-token validation, separate from draft updates. 标记位置只接受 fixed、native，未知值与同批其他修改一并拒绝。 六项设置独立校验及编辑；旧 wrap 与两项新字段的冲突会被原子拒绝。 兼容旧 wrap 名，呈现字段只列六个可见开关。 主题字段继续按共享目录校验 ID，语言只影响目录显示名。 分支间距沿原数字输入合同编辑，越界文本不替换草稿有效值。 自动检查复用 settings.edit 的布尔草稿校验。只编辑草稿，生效须明确保存。"
     },
     "internal/app/settings_draft_commands.go:*App.settingsDraftKey": {
       "digest": "10b8079a83c8d4008a85c725c8743aa0969c8a37b99d859f27cf9a88e757d65b",
@@ -4287,9 +4287,9 @@
       "reason": " H2逐项复核：所有map/指针值逐项复制且nil保留nil，workspace不能共享可写数字状态；内部仍可持有指针，UI只收到scalar值。"
     },
     "internal/app/settings_draft_commands.go:cloneReadingPrefs": {
-      "digest": "a7e7cfefd1775af9049f331ed95114ff9c57395ca3f8b471bbd810ef912946b4",
+      "digest": "f1c68e82d6d039b7fe2d709e7085fbecc21f371d5cf8490d39d0480737995be0",
       "kind": "execution",
-      "reason": " H2逐项复核：新增整文件门禁：原automation/content/motion/toolbar嵌套可选值逐项复制，设置草稿不会借副本改prefs；本批逻辑未改。 复制独立的源码折行草稿，避免未保存编辑改动原偏好。"
+      "reason": " H2逐项复核：新增整文件门禁：原automation/content/motion/toolbar嵌套可选值逐项复制，设置草稿不会借副本改prefs；本批逻辑未改。 复制独立的源码折行草稿，避免未保存编辑改动原偏好。 自动检查草稿的布尔指针按值复制，设置查询和工作区快照不共享可写引用。"
     },
     "internal/app/settings_numbers.go:*App.installSettingsNumberReading": {
       "digest": "d435dd35c271b29bc9f65c65dbec51aecc37d34cd3c5f2d16ac186355bfe0ba5",
@@ -4817,14 +4817,14 @@
       "reason": "H4：返回嵌套全为值的owner/source/reading/labels；UI无法取得业务对象或可写容器。"
     },
     "internal/activityui/particles.go:*Runtime.advanceParticles": {
-      "digest": "1941c5ebffa7fb97a00cf317717bf68745ca40e88ab889eb34ab194e88f4eee8",
+      "digest": "9e97246c0f52315a5c22139cb885bf005fa3e413d0a95b74942649577e82a8a2",
       "kind": "execution",
-      "reason": "H5：原算法完整迁入组件；粒子位置/密度/时钟/混合仅当前绘制状态，窗口resize不重分布，无App业务字段或IO。"
+      "reason": "H5：原算法完整迁入组件；粒子位置/密度/时钟/混合仅当前绘制状态，窗口resize不重分布，无App业务字段或IO。 恢复已有新版时首次绘制直接安装金色，之后的候选变化仍在组件内做过渡。只写粒子绘制状态。"
     },
     "internal/activityui/particles.go:*Runtime.paint": {
-      "digest": "47233211298257c9708cb10964f36f29142ca9be62b966bb0b652e1ef955d06f",
+      "digest": "fcc06d0ce14b9d1ee4896ce09bb2c343aac34dd9ca30a0a2f72f546e72ab910f",
       "kind": "execution",
-      "reason": "标题栏只在进行中或颜色过渡时安排下一帧。相位与颜色是组件值，稳定空闲和减少动态效果不排定绘制。"
+      "reason": "标题栏只在进行中或颜色过渡时安排下一帧。相位与颜色是组件值，稳定空闲和减少动态效果不排定绘制。 首次绘制已有新版标记不启动过渡时钟。实时更新过渡和后台工作动效仍尊重活动动画设置与系统 Reduce Motion。"
     },
     "internal/activityui/particles.go:approach": {
       "digest": "b5f7773a58e569c4470ca132200bea2783edd07701dc44b76a97a81761e4ec7b",
@@ -4836,10 +4836,15 @@
       "kind": "execution",
       "reason": "H5：仅颜色混合布尔转换，无命令执行或业务写入。"
     },
-    "internal/activityui/view.go:*Runtime.Button": {
-      "digest": "76cca5008d6dd050641fdd15b51e8ecb8c83cc047f25d9161a2433f313ce096d",
+    "internal/activityui/view.go:paintUpdateBadge": {
       "kind": "execution",
-      "reason": "H5：完整活动条绘制只接Snapshot/宽度/名称优先值；open只是值，点击/弹层关闭输出有限事件；原生scene绑定run/来源/面板代次，动画只改组件字段。"
+      "digest": "c525905056f1e0996e3c29af9845b5793a7534c12e4d5df7d655e57a73def0d7",
+      "reason": "按原按钮边界绘制固定角标。窄宽度回退为角点，函数无布局节点、独立输入目标或业务写入。"
+    },
+    "internal/activityui/view.go:*Runtime.Button": {
+      "digest": "de7052b1ff079af030d97edfbb242d2026877919062c2bebb44cc6db30c4d57c",
+      "kind": "execution",
+      "reason": "H5：完整活动条绘制只接Snapshot/宽度/名称优先值；open只是值，点击/弹层关闭输出有限事件；原生scene绑定run/来源/面板代次，动画只改组件字段。 活动按钮沿用原标签、锚点、热区和全幅粒子 bounds。更新状态仅增加本地化说明与绘制叠加，点击仍报告原 PanelVisibility。"
     },
     "internal/activityui/view.go:*Runtime.Metrics": {
       "digest": "a4120b7e646c7235051a0420b5d943a5e171919246ca87f0834241adb684c5b9",
@@ -4912,9 +4917,9 @@
       "reason": "H5：返回全标量可见/动画/更新行值，不泄漏容器/业务写对象。"
     },
     "internal/app/activity.go:*App.activityHasUpdate": {
-      "digest": "081de35d9fd0cc60c16351a06b80398147368a4e2ebb0861f8df038ec0731f8e",
+      "digest": "1e1c8e00772195fdf424615959b74f4e9e1a13f6ad03522d8cd247432fb2c904",
       "kind": "execution",
-      "reason": "活动面板只读取本进程交给 MyGo 的事务或现有安装结果，提示对应候选版本。"
+      "reason": "活动面板只读取本进程交给 MyGo 的事务或现有安装结果，提示对应候选版本。 更新标记只观察当前候选、事务和已保存版本摘要。恢复摘要没有执行能力。"
     },
     "internal/app/activity.go:*App.activityJobs": {
       "digest": "ea773fc38c5f9ed81e5d53f471233fc0ea2b8ed0c93b906aab4d0471f5d0c235",
@@ -4967,14 +4972,14 @@
       "reason": "H5：受限host支持捕获原任务DTO但只交脱离显示投影；UI输出不含正式请求，原取消目标不随前台页改变。"
     },
     "internal/app/activity_host.go:*App.activityProjection": {
-      "digest": "eabd0074a37391b856418244192476e0aa39c344ed535cd810aff24d4371f952",
+      "digest": "114de2241bddfcd5a992b9dc6f81bbf8c8ec4ac24d27579531ca36ff8d5be7d9",
       "kind": "execution",
-      "reason": "H5：将Core任务请求/最近candidate/更新参数留私有host帧；UI容器/标签深复制，仅原生只读SVG例外；所有布局/绘制已离App。"
+      "reason": "H5：将Core任务请求/最近candidate/更新参数留私有host帧；UI容器/标签深复制，仅原生只读SVG例外；所有布局/绘制已离App。 活动组件仅取得不可变角标图标和双语提示。原活动按钮、动作投影和发布归属保持。"
     },
     "internal/app/activity_host.go:*App.activityUpdateProjection": {
-      "digest": "f8217931e09ffc83e599c41f56f45fe48b03e72bfabcbd75734c155ad2a6fde4",
+      "digest": "1987b34f02a0e3ae75e0f403422d387cfd99389b57974d0bc2a099fd367f0ca4",
       "kind": "execution",
-      "reason": "待退出换包时投影 app.restart 和原事务令牌，按钮继续经正式命令提交。"
+      "reason": "待退出换包时投影 app.restart 和原事务令牌，按钮继续经正式命令提交。 活动区从同一更新投影取可用版本。恢复摘要只打开面板，当前可执行候选才能绑定更新令牌到 updates.install。 待重启图形依据本次真实投影的 app.restart 路径，不扩展可执行权限，下载与重启仍归原命令。"
     },
     "internal/app/activity_host.go:*App.consumeActivityActions": {
       "digest": "8960582472b0740e0b067a19ce925c47ce273dafd825e6f00a461bb19a354f06",
@@ -4992,9 +4997,9 @@
       "reason": "H6：整窗受限装配只创建组件、准备脱离投影、渲染和消费有限报告；无widgets/App闭包传UI，技术readingScene不承载业务。"
     },
     "internal/app/settings_projection.go:*App.settingsProjection": {
-      "digest": "d94f3b5a39a2fe839027e3258a829d96b1f468767f5fd108e96633388ad069b4",
+      "digest": "02c53a04a4b7ea8b2238ce94b414db4bd3f6b646a81312c9a0f3d5fa07fd50af",
       "kind": "execution",
-      "reason": "2026-11-13 UI第三阶段：投影仍包括全部设置和数字草稿，category只筛显示；保存校验覆盖隐藏分类，输出全局错误说明。 UI第二批逐项复核：设置主题选择增加 system，原草稿和设置命令路径保持。 F1 2026-11-14: Label display settings as new-page defaults; existing settings.edit route unchanged. Projects dialog-session navigation alongside the original detached field catalog and unmodified draft. 本机连接开关沿用已有设置草稿与默认关闭，附只读实例和随包 CLI 路径，恢复不发布操作。 阅读分类按同一 settings.edit 字段和草稿值投影两个互斥的位置选项。 六个可搜索的设置控件仍只编辑 settings.edit 草稿。 主题选项和选中名称取自共享目录，选择仍沿原设置草稿命令。 在阅读设置中投影分支间距数字控件，编辑沿原设置草稿命令。"
+      "reason": "2026-11-13 UI第三阶段：投影仍包括全部设置和数字草稿，category只筛显示；保存校验覆盖隐藏分类，输出全局错误说明。 UI第二批逐项复核：设置主题选择增加 system，原草稿和设置命令路径保持。 F1 2026-11-14: Label display settings as new-page defaults; existing settings.edit route unchanged. Projects dialog-session navigation alongside the original detached field catalog and unmodified draft. 本机连接开关沿用已有设置草稿与默认关闭，附只读实例和随包 CLI 路径，恢复不发布操作。 阅读分类按同一 settings.edit 字段和草稿值投影两个互斥的位置选项。 六个可搜索的设置控件仍只编辑 settings.edit 草稿。 主题选项和选中名称取自共享目录，选择仍沿原设置草稿命令。 在阅读设置中投影分支间距数字控件，编辑沿原设置草稿命令。 自动检查只投影本地化的开关值，仍通过设置语义事件提交草稿字段。"
     },
     "internal/app/settings_projection.go:*App.settingsReadingValue": {
       "digest": "b6d783e99cc412ab3d450db101e38c0ce7bfe357618da5e3d86fe5f2b97bac45",
@@ -5787,9 +5792,9 @@
       "reason": "更新宿主投影和接收原面板有限事件，更新动作反馈留在原面板。"
     },
     "internal/app/updates_projection.go:*App.updatesProjection": {
-      "digest": "1e953e879b3426846327153138c9dbc3e9b955d4dbc73f1f34adcf4415be8fb4",
+      "digest": "718693d2dedc6b7eecf6e307da510cf884ea47ec2f662a6374360066d79d74a9",
       "kind": "execution",
-      "reason": "面板显示保留旧包的版本及可选构建号，检查、重启和定位恢复工具继续经正式命令提交。 更新说明按原候选修订投影，截断提示与正文分离。切换候选重新建立阅读位置，命令及恢复继续使用原事务合同。 说明框标签按窗口语言生成，候选和原命令的有效范围沿用原快照。"
+      "reason": "面板显示保留旧包的版本及可选构建号，检查、重启和定位恢复工具继续经正式命令提交。 更新说明按原候选修订投影，截断提示与正文分离。切换候选重新建立阅读位置，命令及恢复继续使用原事务合同。 说明框标签按窗口语言生成，候选和原命令的有效范围沿用原快照。 恢复的版本摘要显示需重新检查的提示。安装仍由当前有效候选与正式命令检查。"
     },
     "internal/app/updates_projection.go:*App.updatesScene": {
       "digest": "438562359ea4d7f57f1feaf13a00c414a30f29a6d49fd491835d32279b3a270b",
@@ -9862,9 +9867,9 @@
       "reason": "迟到按键不能作用于替换通知。通知令牌依据运行、活动记录和历史修订。进度单独按任务身份及代次核对，避免忙态变更干扰通知。"
     },
     "internal/app/shell_host.go:*App.projectShellStatus": {
-      "digest": "0ee6e9d33e077e98ae825f8d75d0256a55f0676631ab3d6b423d8a4b0c3136c6",
+      "digest": "fa97113e3472038127c811b48d45d6a4093a01e5ac1daaf7e9b2270351bad79a",
       "kind": "execution",
-      "reason": "关闭命令冻结原通知身份。 2026-11-13：铃铛、当前源错误和历史摘要仅脱离投影；原始记录不改写，关闭仍冻结通知身份。 同行详情：同行详情只增加固定文案和既有左右/下箭头脱离图标，原冻结通知关闭命令及当前错误语义不变。 Projects detached notices and binds read, clear, and copy to stable parameterized commands. 将通知和进度投影为脱离值。选择已到显示时间的任务并冻结取消请求，计时和显示均不执行原任务。"
+      "reason": "关闭命令冻结原通知身份。 2026-11-13：铃铛、当前源错误和历史摘要仅脱离投影；原始记录不改写，关闭仍冻结通知身份。 同行详情：同行详情只增加固定文案和既有左右/下箭头脱离图标，原冻结通知关闭命令及当前错误语义不变。 Projects detached notices and binds read, clear, and copy to stable parameterized commands. 将通知和进度投影为脱离值。选择已到显示时间的任务并冻结取消请求，计时和显示均不执行原任务。 新版消息以当前通知帧动作键绑定 app.updates。标题和版本按界面语言投影，更新消息不计入错误提醒。"
     },
     "internal/app/shell_host.go:*App.consumeShellStatus": {
       "digest": "376223923d3988dbce7d326b134139d6025d7785ed2288e61026da8e515cf87d",
@@ -9947,9 +9952,9 @@
       "reason": "仓库标签栏调用共享控件但不订阅双击，保留原切换意图。"
     },
     "internal/shellui/runtime.go:RenderStatus": {
-      "digest": "5d70b6144daad6758a129a7bca2e6f6c64b014a8e241b667de7b9d8a869325c8",
+      "digest": "e51e8946d5888851bd79b6c25fd30295dd67a22ce5bc10038d72a82e83c975b7",
       "kind": "component",
-      "reason": "当前通知与历史共用一个面板，折叠及滚动仅属组件运行态。手动收起仅留历史计数，不修改当前通知、保存字段或报告命令。展开时按原通知ID去重，单条关闭继续用原报告键；独立任务进度继续报告原取消意图。 2026-11-13：原位置铃铛与当前错误标记，历史无未读数；详情/折叠仅组件运行态，关闭仍原报告键，不修改历史或源故障。 同行详情：摘要与详情按钮同行，保留可访问查看/收起标签；仅切换按通知ID持有的组件局部展开态，原宽度/右下定位和持久历史不变。 Renders selectable notification text and bounded intents for copied and acknowledged notice targets; the bell uses unread error rather than source lifetime. 2026-11-17: A pointer press outside the notification and bell subtree folds only component-local history, letting the intended pointer target receive the same press. Notice data, read/copy/clear commands, event targets and automatic toast policy are unchanged. 进度和铃铛同一行，通知历史在上方。取消只发脱离值中的原键，不接受任务对象或执行回调。"
+      "reason": "当前通知与历史共用一个面板，折叠及滚动仅属组件运行态。手动收起仅留历史计数，不修改当前通知、保存字段或报告命令。展开时按原通知ID去重，单条关闭继续用原报告键；独立任务进度继续报告原取消意图。 2026-11-13：原位置铃铛与当前错误标记，历史无未读数；详情/折叠仅组件运行态，关闭仍原报告键，不修改历史或源故障。 同行详情：摘要与详情按钮同行，保留可访问查看/收起标签；仅切换按通知ID持有的组件局部展开态，原宽度/右下定位和持久历史不变。 Renders selectable notification text and bounded intents for copied and acknowledged notice targets; the bell uses unread error rather than source lifetime. 2026-11-17: A pointer press outside the notification and bell subtree folds only component-local history, letting the intended pointer target receive the same press. Notice data, read/copy/clear commands, event targets and automatic toast policy are unchanged. 进度和铃铛同一行，通知历史在上方。取消只发脱离值中的原键，不接受任务对象或执行回调。 当前及历史更新消息使用同一只读动作控件，点击仅报告已投影键。新消息允许显示一次，收起是组件局部状态。"
     },
     "internal/shellview/snapshot.go:NewHeader": {
       "digest": "128f32387aac6f658e70848e43575a679569ae8d1542f7bbe98aff91cf6af1b0",
@@ -13035,7 +13040,7 @@
     },
     "app.updates": {
       "route": "dedicated",
-      "reason": "B3 formal panel visibility/transaction observation; read failure leaves origin intact, live update ownership preserved; no network/install/resume. G2b1逐项核对：app.updates显式关联auxiliary，与迁移前实际正式分支一致；完整状态/效果/任务合同共置仍待后续，不据此销项。 G2b2a逐项核对：app.updates准入为resolved-target，逆向策略none，均与改动前实际分支/载荷合同一致；完整状态/效果/任务及菜单提示集中继续。 H6逐项复核：设置跳转成功打开后沿同一根关闭原设置会话，无旧closeAuxiliary另建根；失败保留设置。 H11逐项复核：完整主面板仅独立UI值投影，正式打开空闲才读原journal，运行事务原owner保持；原显隐保存不变，关闭重开/恢复失效旧组件。 G2b2b逐项核对：app.updates直接绑定auxiliary正式路线；可用base、主要状态update-restart、实际结果update-restart，原执行附带合同单列；对应源码/生成合同清单及整域实际状态验证，不以此当成功或兼容销项。",
+      "reason": "B3 formal panel visibility/transaction observation; read failure leaves origin intact, live update ownership preserved; no network/install/resume. G2b1逐项核对：app.updates显式关联auxiliary，与迁移前实际正式分支一致；完整状态/效果/任务合同共置仍待后续，不据此销项。 G2b2a逐项核对：app.updates准入为resolved-target，逆向策略none，均与改动前实际分支/载荷合同一致；完整状态/效果/任务及菜单提示集中继续。 H6逐项复核：设置跳转成功打开后沿同一根关闭原设置会话，无旧closeAuxiliary另建根；失败保留设置。 H11逐项复核：完整主面板仅独立UI值投影，正式打开空闲才读原journal，运行事务原owner保持；原显隐保存不变，关闭重开/恢复失效旧组件。 G2b2b逐项核对：app.updates直接绑定auxiliary正式路线；可用base、主要状态update-restart、实际结果update-restart，原执行附带合同单列；对应源码/生成合同清单及整域实际状态验证，不以此当成功或兼容销项。 新版通知的查看按钮复用该入口，只打开面板并观察当前事务，不触发检查、下载或历史版本动作。",
       "handler": "auxiliary",
       "admission": "resolved-target",
       "undo": "none",
@@ -14635,7 +14640,7 @@
     },
     "settings.apply": {
       "route": "dedicated",
-      "reason": "D1正式settings会话/原文校验，必要探测与真实保存，settings.applied/closed同root；失败保留草稿和完成前缀。 G2b1逐项核对：settings.apply显式关联execution-configuration，与迁移前实际正式分支一致；完整状态/效果/任务合同共置仍待后续，不据此销项。 G2b2a逐项核对：settings.apply准入为foreground，逆向策略none，均与改动前实际分支/载荷合同一致；完整状态/效果/任务及菜单提示集中继续。 H2逐项复核：数字valid来自领域解析/恢复校验，仍原保存成功后应用，失败保留旧有效设置与实际前缀。 H6逐项复核：独立UI保存按钮固定formtoken，handler仍唯一验证/探测/保存/实际发布；保存失败保留草稿与应用值，原settings格式/默认保持。 G2b2b逐项核对：settings.apply直接绑定execution-configuration正式路线；可用execution-configuration、主要状态execution-configuration、实际结果execution-configuration，原执行附带合同单列；对应源码/生成合同清单及整域实际状态验证，不以此当成功或兼容销项。",
+      "reason": "D1正式settings会话/原文校验，必要探测与真实保存，settings.applied/closed同root；失败保留草稿和完成前缀。 G2b1逐项核对：settings.apply显式关联execution-configuration，与迁移前实际正式分支一致；完整状态/效果/任务合同共置仍待后续，不据此销项。 G2b2a逐项核对：settings.apply准入为foreground，逆向策略none，均与改动前实际分支/载荷合同一致；完整状态/效果/任务及菜单提示集中继续。 H2逐项复核：数字valid来自领域解析/恢复校验，仍原保存成功后应用，失败保留旧有效设置与实际前缀。 H6逐项复核：独立UI保存按钮固定formtoken，handler仍唯一验证/探测/保存/实际发布；保存失败保留草稿与应用值，原settings格式/默认保持。 G2b2b逐项核对：settings.apply直接绑定execution-configuration正式路线；可用execution-configuration、主要状态execution-configuration、实际结果execution-configuration，原执行附带合同单列；对应源码/生成合同清单及整域实际状态验证，不以此当成功或兼容销项。 自动检查偏好默认开启；保存后才按生效值调整窗口的未来调度，恢复草稿不执行检查。",
       "handler": "execution-configuration",
       "admission": "foreground",
       "undo": "none",
@@ -14645,7 +14650,7 @@
     },
     "settings.edit": {
       "route": "dedicated",
-      "reason": "Dedicated intent/publication dispatch; see existing feature-state contracts. Does not imply universal Undo or composability. G2b1逐项核对：settings.edit显式关联auxiliary，与迁移前实际正式分支一致；完整状态/效果/任务合同共置仍待后续，不据此销项。 G2b2a逐项核对：settings.edit准入为resolved-target，逆向策略none，均与改动前实际分支/载荷合同一致；完整状态/效果/任务及菜单提示集中继续。 H1逐项复核：所有设置单行文本明确key/value，无字段指针反查，原草稿/default/save/restore合同不变。 H2逐项复核：数字候选纯值，仍唯一draft发布；无效原文/有效值分离，读取几何不能编辑草稿。 H6逐项复核：所有真实控件统一原命令及formtoken；迟到菜单/按钮按native key失效，自己报告的实际成功前缀才推进expected，保存仍分离。 G2b2b逐项核对：settings.edit直接绑定auxiliary正式路线；可用base、主要状态settings-draft、实际结果auxiliary，原执行附带合同单列；对应源码/生成合同清单及整域实际状态验证，不以此当成功或兼容销项。 2026-11-12：同ID/参数/状态合同移入领域typed请求工厂，继续原auxiliary执行与发布，无恢复重放。 分支间距通过既有数字草稿字段编辑，生效仍走 settings.apply。",
+      "reason": "Dedicated intent/publication dispatch; see existing feature-state contracts. Does not imply universal Undo or composability. G2b1逐项核对：settings.edit显式关联auxiliary，与迁移前实际正式分支一致；完整状态/效果/任务合同共置仍待后续，不据此销项。 G2b2a逐项核对：settings.edit准入为resolved-target，逆向策略none，均与改动前实际分支/载荷合同一致；完整状态/效果/任务及菜单提示集中继续。 H1逐项复核：所有设置单行文本明确key/value，无字段指针反查，原草稿/default/save/restore合同不变。 H2逐项复核：数字候选纯值，仍唯一draft发布；无效原文/有效值分离，读取几何不能编辑草稿。 H6逐项复核：所有真实控件统一原命令及formtoken；迟到菜单/按钮按native key失效，自己报告的实际成功前缀才推进expected，保存仍分离。 G2b2b逐项核对：settings.edit直接绑定auxiliary正式路线；可用base、主要状态settings-draft、实际结果auxiliary，原执行附带合同单列；对应源码/生成合同清单及整域实际状态验证，不以此当成功或兼容销项。 2026-11-12：同ID/参数/状态合同移入领域typed请求工厂，继续原auxiliary执行与发布，无恢复重放。 分支间距通过既有数字草稿字段编辑，生效仍走 settings.apply。 autoUpdateChecks 是应用级布尔设置草稿，旧快照缺项继承当前值；提交保存前没有定时器副作用。",
       "handler": "settings-draft",
       "admission": "resolved-target",
       "undo": "none",
@@ -14965,7 +14970,7 @@
     },
     "updates.check": {
       "route": "dedicated",
-      "reason": "D5检查: 原manager/scope/backend/任务代次正式准备执行发布；原checkUpdates和旧switch已删，实际检查/撤销候选事实与失败取消明确。安装/取消/揭示/restart继续兼容待迁移。 G2b1逐项核对：updates.check显式关联auxiliary，与迁移前实际正式分支一致；完整状态/效果/任务合同共置仍待后续，不据此销项。 G2b2a逐项核对：updates.check准入为resolved-target，逆向策略none，均与改动前实际分支/载荷合同一致；完整状态/效果/任务及菜单提示集中继续。 H11逐项复核：主UI与其它入口共用原正式检查handler，UI冻结projectionToken及原buttonkey；绘制/只读查询不调用checker，失败无update.checked成功事实。 G2b2b逐项核对：updates.check直接绑定auxiliary正式路线；可用updates、主要状态update-restart、实际结果update-restart，原执行附带合同单列；对应源码/生成合同清单及整域实际状态验证，不以此当成功或兼容销项。",
+      "reason": "D5检查: 原manager/scope/backend/任务代次正式准备执行发布；原checkUpdates和旧switch已删，实际检查/撤销候选事实与失败取消明确。安装/取消/揭示/restart继续兼容待迁移。 G2b1逐项核对：updates.check显式关联auxiliary，与迁移前实际正式分支一致；完整状态/效果/任务合同共置仍待后续，不据此销项。 G2b2a逐项核对：updates.check准入为resolved-target，逆向策略none，均与改动前实际分支/载荷合同一致；完整状态/效果/任务及菜单提示集中继续。 H11逐项复核：主UI与其它入口共用原正式检查handler，UI冻结projectionToken及原buttonkey；绘制/只读查询不调用checker，失败无update.checked成功事实。 G2b2b逐项核对：updates.check直接绑定auxiliary正式路线；可用updates、主要状态update-restart、实际结果update-restart，原执行附带合同单列；对应源码/生成合同清单及整域实际状态验证，不以此当成功或兼容销项。 定时入口复用正式检查，所有成功结果由原任务发布并更新检查摘要；失败保留原候选。按渠道和源持久去重消息，下载另经明确安装命令。",
       "handler": "auxiliary",
       "admission": "resolved-target",
       "undo": "none",

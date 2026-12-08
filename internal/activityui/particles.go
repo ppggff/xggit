@@ -19,7 +19,8 @@ func approach(value, target, dt float64) float64 {
 }
 func (v *Runtime) advanceParticles(now time.Time, r ui.Rect, active, gold, motion bool) {
 	dt := 0.0
-	if motion && !v.last.IsZero() {
+	first := v.last.IsZero()
+	if motion && !first {
 		dt = max(0, min(.15, now.Sub(v.last).Seconds()))
 	}
 	v.last = now
@@ -33,6 +34,9 @@ func (v *Runtime) advanceParticles(now time.Time, r ui.Rect, active, gold, motio
 	if motion {
 		v.workBlend = approach(v.workBlend, workTarget, dt)
 		v.goldBlend = approach(v.goldBlend, goldTarget, dt)
+		if first {
+			v.goldBlend = goldTarget
+		}
 	} else {
 		v.workBlend = workTarget
 		v.goldBlend = goldTarget
@@ -83,7 +87,7 @@ func (v *Runtime) advanceParticles(now time.Time, r ui.Rect, active, gold, motio
 }
 
 func (v *Runtime) paint(p *ui.Painter, r ui.Rect, active, gold, motion bool, neutral, task, update ui.Color) {
-	animating := motion && (active || v.workBlend > .01 || math.Abs(v.goldBlend-boolFloat(gold)) > .01)
+	animating := motion && (active || v.workBlend > .01 || (!v.last.IsZero() && math.Abs(v.goldBlend-boolFloat(gold)) > .01))
 	v.advanceParticles(p.Now(), r, active, gold, animating)
 	if animating {
 		p.After(45 * time.Millisecond)

@@ -288,9 +288,22 @@ func RenderStatus(c *ui.Context, v shellview.Status) Report {
 	root := ui.Column(c.Key("notifications")).FillWidth().MinWidth(0).AlignItems(ui.End).Gap(6)
 	const automatic, expanded, collapsed = "automatic", "expanded", "collapsed"
 	display := ui.Local(root, "display", func() string { return automatic })
+	lastUpdate := ui.Local(root, "last-update", func() string { return "" })
 	root.Children(func() {
 		if *display == expanded && root.PressedOutside() {
 			*display = collapsed
+		}
+		if v.Active.Action.Key != "" && v.Active.ID != *lastUpdate {
+			*lastUpdate = v.Active.ID
+			if *display == collapsed {
+				*display = automatic
+			}
+		}
+		action := func(control shellview.Control) {
+			if control.Key != "" && ui.Button(c.Key(control.Key), control.Label).Shrink(0).Height(23).Clicked() {
+				emit(&report, control.Key, "button")
+				*display = collapsed
+			}
 		}
 		showActive := *display != collapsed && v.Active.ID != ""
 		showHistory := *display == expanded
@@ -318,6 +331,7 @@ func RenderStatus(c *ui.Context, v shellview.Status) Report {
 							color = c.Theme().Danger
 						}
 						ui.Text(c, v.Active.Message).Selectable().Grow(1).MinWidth(0).SingleLine().Ellipsis("…").TextColor(color).Tooltip(v.Active.Message)
+						action(v.Active.Action)
 						if v.Active.Copy.Key != "" && button(c, v.Active.Copy, v.CopyIcon, v.Token).Clicked() {
 							emit(&report, v.Active.Copy.Key, "button")
 						}
@@ -369,6 +383,7 @@ func RenderStatus(c *ui.Context, v shellview.Status) Report {
 											})
 										}
 									})
+									action(entry.Action)
 									if entry.Copy.Key != "" && button(c, entry.Copy, v.CopyIcon, v.Token).Clicked() {
 										emit(&report, entry.Copy.Key, "button")
 									}
@@ -400,6 +415,8 @@ func RenderStatus(c *ui.Context, v shellview.Status) Report {
 				ui.Icon(c, v.BellIcon).Size(18, 18).TextColor(c.Theme().Text)
 				if v.UnreadError {
 					ui.Text(c, "!").FontSize(10).Bold().TextColor(c.Theme().AccentText).Background(c.Theme().Danger).Radius(6).Size(12, 12).Absolute().Right(0).Top(0)
+				} else if v.Unread {
+					ui.Box(c).Background(c.Theme().Accent).Radius(4).Size(7, 7).Absolute().Right(1).Top(1)
 				}
 			})
 			if bell.Clicked() {

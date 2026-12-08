@@ -82,13 +82,13 @@ func (h Header) Text(key string) string {
 
 type Notice struct {
 	ID, Message, Date, Summary string
-	Copy                       Control
+	Copy, Action               Control
 	Failure                    bool
 }
 
 type Status struct {
 	Scene, Token, ProgressLabel, Title, Summary, Collapse                 string
-	UnreadError                                                           bool
+	Unread, UnreadError                                                   bool
 	HistoryLabel, EmptyLabel, DetailsLabel, HideDetailsLabel, DetailsText string
 	ReadHistory, ClearRead, Cancel, Close                                 Control
 	CloseIcon, BellIcon, DetailsClosedIcon, DetailsOpenIcon, CopyIcon     *ui.SVG

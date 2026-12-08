@@ -50,14 +50,18 @@ func (a *App) activityUpdateProjection(locale string) (activityview.Update, stri
 		text = t("更新已安装，重启后使用") + " · " + u.Version
 		id, label = "app.restart", "重启并使用新版本"
 	} else if a.activityHasUpdate() {
-		text = u.Candidate + " · " + t("可用版本")
-		id, label = "updates.install", "下载并安装"
+		text = u.AvailableVersion + " · " + t("可用版本")
+		if u.Candidate != "" {
+			id, label = "updates.install", "下载并安装"
+		} else {
+			label = "查看更新"
+		}
 	}
 	if u.CancelRequested {
 		text = t("已请求取消，请等待更新事务结算")
 	}
 	d, _ := findCommand(id)
-	v := activityview.Update{Text: text, Label: t(label), Disabled: a.commandDisabled(d), Error: u.Error, Busy: a.updates.job.busy, ShowProgress: u.Installing && u.Total > 0}
+	v := activityview.Update{Text: text, Label: t(label), Disabled: a.commandDisabled(d), Error: u.Error, Busy: a.updates.job.busy, ShowProgress: u.Installing && u.Total > 0, RestartReady: id == "app.restart"}
 	if v.ShowProgress {
 		v.Progress = min(1, float64(u.Downloaded)/float64(u.Total))
 	}
@@ -90,7 +94,7 @@ func (a *App) activityProjection(c *ui.Context, jobs []UIActivityJob) activityFr
 	rows := []activityview.Job{}
 	recentRows := []activityview.Recent{}
 	icons := []activityview.Icon{}
-	names := map[string]bool{"code": true, "close": true, "check": true, "recent": true, "stop": true, "update": true}
+	names := map[string]bool{"code": true, "close": true, "check": true, "recent": true, "stop": true, "update": true, "update-arrow": true, "refresh": true}
 	for _, j := range jobs {
 		key := j.Identity
 		rows = append(rows, activityview.Job{Key: key, Icon: j.Icon, Title: j.Title, Context: j.Context, Cancel: j.Cancel != nil})
@@ -120,7 +124,7 @@ func (a *App) activityProjection(c *ui.Context, jobs []UIActivityJob) activityFr
 		icons = append(icons, activityview.Icon{Name: "button:" + name, Image: image, Color: buttonColor})
 	}
 	labels := map[string]string{}
-	for _, key := range []string{"后台空闲", "后台任务", "有可用更新", "活动与最近浏览", "当前事项", "诊断控制台", "关闭活动面板", "关闭", "另有 %d 项任务", "任务图标", "取消", "最近浏览", "暂无最近浏览", "浏览类型图标", "应用更新"} {
+	for _, key := range []string{"后台空闲", "后台任务", "有可用更新", "待重启", "活动与最近浏览", "当前事项", "诊断控制台", "关闭活动面板", "关闭", "另有 %d 项任务", "任务图标", "取消", "最近浏览", "暂无最近浏览", "浏览类型图标", "应用更新"} {
 		labels[key] = localize(c.Locale(), key)
 	}
 	f.model = activityview.New(v, rows, recentRows, icons, labels)

@@ -22,6 +22,7 @@ ROOT = Path(__file__).resolve().parents[1]
 PROJECT = "ppggff/xggit"
 TAP = "ppggff/homebrew-tap"
 CASK = Path("Casks/xggit.rb")
+CASK_PUSH_ATTEMPTS = 3
 TARGET = "darwin-arm64"
 MANIFEST = f"update-{TARGET}.json"
 FEED = f"https://github.com/{PROJECT}/releases/latest/download/{MANIFEST}"
@@ -397,26 +398,66 @@ def verify_cask(tap, version, checksum, work):
         raise ValueError("Homebrew CLI link did not run")
 
 
+def push_cask(tap):
+    ref = "refs/heads/master"
+    refspec = f"{ref}:{ref}"
+    try:
+        output = run("git", "push", "--porcelain", "origin", refspec, cwd=tap,
+                     env={**os.environ, "LC_ALL": "C"}, capture=True)
+    except subprocess.CalledProcessError as exc:
+        if exc.stdout:
+            print(exc.stdout, end="", file=sys.stderr, flush=True)
+        if exc.stderr:
+            print(exc.stderr, end="", file=sys.stderr, flush=True)
+        statuses = (exc.stdout or "").splitlines()
+        reasons = (
+            "[rejected] (fetch first)",
+            "[rejected] (non-fast-forward)",
+            "[remote rejected] (failed to update ref)",
+            "[remote rejected] (incorrect old value provided)",
+        )
+        if not any(f"!\t{refspec}\t{reason}" in statuses for reason in reasons):
+            raise
+        remote_tip = git("ls-remote", "--exit-code", "--refs", "origin", ref, cwd=tap).split("\t")[0]
+        if remote_tip == git("rev-parse", "HEAD^", cwd=tap):
+            raise
+        return False
+    print(output, flush=True)
+    return True
+
+
 def publish_cask(profile, sums, work):
     version = profile["version"]
     checksum = sums[package_names(version)[0]]
-    tap = work / "tap"
-    run("git", "clone", "--quiet", "--single-branch", "--branch", "master", f"https://github.com/{TAP}.git", tap)
-    if update_cask(tap, version, checksum):
-        verify_cask(tap, version, checksum, work)
-        check_remote(TAP, cwd=tap)
-        git("add", "--", CASK, cwd=tap)
-        if git("diff", "--cached", "--name-only", cwd=tap) != str(CASK):
-            raise ValueError("unexpected changes in the Homebrew tap")
-        run("git", "-c", "user.name=ppggff", "-c", f"user.email={PUBLIC_AUTHOR}",
-            "commit", "-m", f"Update xggit to {version}", cwd=tap)
-        if git("log", "-1", "--format=%ae %ce", cwd=tap) != f"{PUBLIC_AUTHOR} {PUBLIC_AUTHOR}":
-            raise ValueError("cask commit does not use the public identity")
-        run("git", "log", "-1", "--format=fuller", "-p", cwd=tap)
-        run("git", "push", "origin", "refs/heads/master:refs/heads/master", cwd=tap)
+    for attempt in range(1, CASK_PUSH_ATTEMPTS + 1):
+        with tempfile.TemporaryDirectory(prefix="cask-", dir=work) as name:
+            attempt_dir = Path(name)
+            tap = attempt_dir / "tap"
+            run("git", "clone", "--quiet", "--single-branch", "--branch", "master", f"https://github.com/{TAP}.git", tap)
+            if update_cask(tap, version, checksum):
+                verify_cask(tap, version, checksum, attempt_dir)
+                check_remote(TAP, cwd=tap)
+                git("add", "--", CASK, cwd=tap)
+                if git("diff", "--cached", "--name-only", cwd=tap) != str(CASK):
+                    raise ValueError("unexpected changes in the Homebrew tap")
+                run("git", "-c", "user.name=ppggff", "-c", f"user.email={PUBLIC_AUTHOR}",
+                    "commit", "-m", f"Update xggit to {version}", cwd=tap)
+                if git("log", "-1", "--format=%ae %ce", cwd=tap) != f"{PUBLIC_AUTHOR} {PUBLIC_AUTHOR}":
+                    raise ValueError("cask commit does not use the public identity")
+                run("git", "log", "-1", "--format=fuller", "-p", cwd=tap)
+                if not push_cask(tap):
+                    if attempt < CASK_PUSH_ATTEMPTS:
+                        print(f"Homebrew tap master moved. Retrying with a fresh clone ({attempt + 1}/{CASK_PUSH_ATTEMPTS}).",
+                              flush=True)
+                    continue
+            expected = (tap / CASK).read_text(encoding="utf-8").strip()
+            break
+    else:
+        raise ValueError(f"Homebrew tap master moved during all {CASK_PUSH_ATTEMPTS} attempts. "
+                         "Rerun --publish with the same prepared release to finish the cask update.")
     public = run("gh", "api", "-H", "Accept: application/vnd.github.raw+json",
                  f"repos/{TAP}/contents/{CASK}?ref=master", capture=True)
-    if public != (tap / CASK).read_text(encoding="utf-8").strip():
+    if public != expected:
         raise ValueError("public cask does not match the requested version and checksum")
     print(f"Homebrew cask verified for {version}", flush=True)
 

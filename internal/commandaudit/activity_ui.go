@@ -72,7 +72,7 @@ func activityUISource(r *Report, rel string, file *ast.File) {
 						shapes := map[string]map[string]string{
 							"Job":      {"Key": "string", "Icon": "string", "Title": "string", "Context": "string", "Cancel": "bool"},
 							"Recent":   {"ID": "string", "Icon": "string", "PageKind": "string", "Summary": "string", "Title": "string", "Detail": "string", "Disabled": "string"},
-							"Update":   {"Key": "string", "Text": "string", "Label": "string", "Disabled": "string", "Error": "string", "Progress": "float64", "ShowProgress": "bool", "Busy": "bool"},
+							"Update":   {"Key": "string", "Text": "string", "Label": "string", "Disabled": "string", "Error": "string", "Progress": "float64", "ShowProgress": "bool", "Busy": "bool", "RestartReady": "bool"},
 							"Values":   {"Identity": "string", "Open": "bool", "Active": "bool", "HasUpdate": "bool", "Motion": "bool", "Update": "Update"},
 							"Icon":     {"Name": "string", "Image": "*ui.SVG", "Color": "ui.Color"},
 							"Snapshot": {"values": "Values", "jobs": "[]Job", "recents": "[]Recent", "icons": "[]Icon", "labels": "map[string]string"},

@@ -97,7 +97,8 @@ func (a *App) activityHasUpdate() bool {
 	if u.transaction.Phase == "installed" || u.swapArmed() {
 		return u.transaction.Version != buildinfo.Version
 	}
-	return u.candidate != nil && u.candidate.Version != buildinfo.Version
+	version := a.updateAvailableVersion()
+	return version != "" && version != buildinfo.Version
 }
 
 type activityRecent struct {

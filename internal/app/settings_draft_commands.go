@@ -28,7 +28,7 @@ func settingsDraftRoute() commandRoute {
 		func(*auxiliaryIntent, settingsEditRequest) commandInvocation { return commandInvocation{} })
 }
 
-var settingsDraftFields = []string{"automationContentRead", "automationEnabled", "font", "fontSize", "tabWidth", "hashLength", "graphLaneSpacing", "historyBatch", "autoHistoryLimit", "diffContext", "diffMarkerPosition", "columns", "diffWrap", "sourceWrap", "blameWrap", "searchContextWrap", "markdownCodeWrap", "commandOutputWrap", "showWhitespace", "theme", "language", "hoverModifier", "activityMotion", "toolbarSlots", "gitExecutable", "recordOperations", "logLevel", "logSave", "logCaptureGit", "logFileMiB", "logFiles", "logDays", "logOutputKiB"}
+var settingsDraftFields = []string{"automationContentRead", "automationEnabled", "autoUpdateChecks", "font", "fontSize", "tabWidth", "hashLength", "graphLaneSpacing", "historyBatch", "autoHistoryLimit", "diffContext", "diffMarkerPosition", "columns", "diffWrap", "sourceWrap", "blameWrap", "searchContextWrap", "markdownCodeWrap", "commandOutputWrap", "showWhitespace", "theme", "language", "hoverModifier", "activityMotion", "toolbarSlots", "gitExecutable", "recordOperations", "logLevel", "logSave", "logCaptureGit", "logFileMiB", "logFiles", "logDays", "logOutputKiB"}
 
 // Keep the shared wrap field callable by older commands. The form displays the separate fields.
 var settingsEditNames = append(slices.Clone(settingsDraftFields), "wrap")
@@ -71,6 +71,10 @@ func cloneReadingPrefs(d readingPrefs) readingPrefs {
 	if d.ActivityMotion != nil {
 		x := *d.ActivityMotion
 		d.ActivityMotion = &x
+	}
+	if d.AutoUpdateChecks != nil {
+		x := *d.AutoUpdateChecks
+		d.AutoUpdateChecks = &x
 	}
 	if d.ToolbarSlots != nil {
 		x := *d.ToolbarSlots
@@ -270,6 +274,9 @@ func (a *App) resolveSettingsFields(args settingsEditRequest, requireOpen bool) 
 		case "activityMotion":
 			invalid = be
 			d.ActivityMotion = &b
+		case "autoUpdateChecks":
+			invalid = be
+			d.AutoUpdateChecks = &b
 		case "toolbarSlots":
 			invalid = ne != nil || n < 0 || n > 5
 			d.ToolbarSlots = &n

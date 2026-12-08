@@ -18,6 +18,7 @@ type readingPrefs struct {
 	AutomationEnabled     *bool
 	AutomationContentRead *bool
 	ActivityMotion        *bool
+	AutoUpdateChecks      *bool `json:",omitempty"`
 	ToolbarSlots          *int
 	GitExecutable         string
 	RecordOperations      bool
@@ -52,13 +53,18 @@ func settingsDraftFor(p prefs) readingPrefs {
 	}
 	slots := titlebar.SlotCount(p.ToolbarSlots)
 	motion := !p.ActivityMotionDisabled
+	autoUpdateChecks := !p.AutoUpdateChecksDisabled
 	automationEnabled := p.AutomationEnabled
 	contentRead := p.AutomationContentRead
 	draft := readingPrefs{AutomationEnabled: &automationEnabled, AutomationContentRead: &contentRead, ActivityMotion: &motion, ToolbarSlots: &slots, GitExecutable: p.GitExecutable, DiffContext: defaultDiffContext(p.DiffContext), DiffMarkerPosition: normalizedDiffMarkerPosition(p.DiffMarkerPosition), ShowWhitespace: p.ShowWhitespace, RecordOperations: !p.OperationsDisabled, Diagnostics: cfg, Font: p.Font, FontSize: p.FontSize, TabSize: p.TabSize, Wrap: p.Wrap, SourceWrap: p.SourceWrap, BlameWrap: p.BlameWrap, SearchContextWrap: p.SearchContextWrap, MarkdownCodeWrap: p.MarkdownCodeWrap, CommandOutputWrap: p.CommandOutputWrap, Layout: p.Layout, Theme: p.Theme, HoverModifier: p.HoverModifier, HashLength: p.HashLength, GraphLaneSpacing: historyview.NormalizeGraphLaneSpacing(p.GraphLaneSpacing), Language: language(p.Language), HistoryBatch: historyBatch(p.HistoryBatch), AutoHistoryLimit: autoHistoryLimit(p.AutoHistoryLimit)}
 	draft.autoLimitText = autoLimitText(draft.AutoHistoryLimit, p.Language)
+	draft.AutoUpdateChecks = &autoUpdateChecks
 	return draft
 }
 func readingSettings(base prefs, d readingPrefs) prefs {
+	if d.AutoUpdateChecks != nil {
+		base.AutoUpdateChecksDisabled = !*d.AutoUpdateChecks
+	}
 	if d.AutomationContentRead != nil {
 		base.AutomationContentRead = *d.AutomationContentRead
 	}
@@ -108,6 +114,7 @@ func readingSettings(base prefs, d readingPrefs) prefs {
 }
 func (a *App) syncReadingSettings() {
 	a.reconcileAutomation()
+	a.reconcileAutomaticUpdateChecks()
 	if a.actions != nil {
 		a.actions.SetEnabled(!a.prefs.OperationsDisabled)
 	}

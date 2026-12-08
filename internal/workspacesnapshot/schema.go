@@ -346,6 +346,7 @@ type AppReadingPrefs struct {
 	AutomationEnabled     *bool
 	AutomationContentRead *bool
 	ActivityMotion        *bool
+	AutoUpdateChecks      *bool `json:",omitempty"`
 	ToolbarSlots          *int
 	GitExecutable         string
 	RecordOperations      bool

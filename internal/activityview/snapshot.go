@@ -17,6 +17,7 @@ type Update struct {
 	Key, Text, Label, Disabled, Error string
 	Progress                          float64
 	ShowProgress, Busy                bool
+	RestartReady                      bool
 }
 type Values struct {
 	Identity                        string

@@ -22,6 +22,8 @@ python3 scripts/upgrade-local-macos.py --candidate "$candidate_dir/xggit.app"
 
 ## 远程更新
 
+配置更新源的应用默认在启动稍后检查，并在运行期间按 24 小时间隔检查。可在「设置 → 通用与外观」关闭「自动检查更新」。新版只在应用内提醒一次，可从消息进入更新面板，也可在左上角活动入口查看版本并手动升级。
+
 发布构建通过 `XGGIT_RELEASE_CONFIG` 指定渠道、版本、包标识、固定清单 URL 和 Ed25519 公钥。`stable` 和 `beta` 构建必须配置该渠道和架构的 HTTPS 清单地址及公钥，后续版本沿用对应的信任配置。默认开发包缺少更新源和公钥，首次转入有更新能力的发布渠道需要手动安装配置好的应用。[发布配置示例](release-profile.example.json)
 
 发布工具 `cmd/releasectl` 的 `keygen` 生成签名密钥。`pack` 先检查应用的嵌套签名，确认 `xggit` 和 `xggitctl` 均可执行且包含清单对应的架构，再生成首次安装 ZIP、更新用的应用归档、按架构区分的 JSON 清单和校验和。更新归档的 SHA-256 摘要使用 Ed25519 签名。私钥由发布者保管。发布新版本时先上传对应架构的应用归档，确认下载可用，再更新固定清单。源码归档用于自行构建。[发布工具](../cmd/releasectl/main.go)
@@ -37,6 +39,8 @@ python3 scripts/release-macos.py --profile /path/to/stable-arm64.json \
 ```
 
 默认完成测试、签名、验包与准备记录。发布前用 `--review` 查看将公开的每个提交和计划创建的标签，按开发约定检查历史、二进制文件及标签内容。通过后在同一命令加 `--publish --reviewed-range BASE..COMMIT`，范围使用 `--review` 打印的完整对象 ID。脚本先推送检查过的 `main` 与标签，再上传 GitHub Release 草稿的四个文件，核对远端摘要后发布。公开更新源下载回检通过后，才更新 Homebrew cask。脚本在独立 Homebrew 前缀中安装新 cask，并检查应用签名和 `xggitctl` 后推送 tap。[推送前检查](development.md#公开主线与推送前检查)
+
+如果 tap 推送因远端 `master` 前进而被拒绝，脚本会重新克隆最新的 `master`，只修改 `Casks/xggit.rb` 的版本和 SHA-256，重新验证安装后再普通推送。初次尝试加上两次重试共最多三次。若最新分支已包含相同版本和校验值，核对公开 cask 后结束。权限或钩子拒绝会直接报错。达到尝试上限后可用原发布参数重跑。
 
 重试时沿用相同的输出目录、构建号、配置、说明和源码提交。若当前 `HEAD` 已移动，用 `--commit` 指定原提交。准备记录绑定源版本和四个文件的摘要。成功上传的同摘要文件会复用，处于 GitHub `starter` 状态的草稿附件会重新上传。同一台 Mac 的稳定版发布使用同一个持有锁；将草稿切换为最新版本前再次核对现有稳定版。
 

@@ -8,6 +8,7 @@ import (
 
 const noticeHistoryLimit = 50
 const noticeDuration = 4 * time.Second
+const updateNoticeKind = "update"
 
 type UINotificationState struct {
 	HasCurrentError bool   `json:"hasCurrentError"`
@@ -69,7 +70,7 @@ func (n *notificationRuntime) unread() (count int, hasError bool) {
 	for _, entry := range n.history {
 		if entry.Unread {
 			count++
-			hasError = hasError || entry.Kind != "copied" && entry.Kind != "exported"
+			hasError = hasError || entry.isError()
 		}
 	}
 	return
@@ -218,9 +219,15 @@ func noticeMessage(record notificationRecord, locale string) string {
 		return localize(locale, "已复制")
 	case "exported":
 		return fmt.Sprintf(localize(locale, "已导出：%s"), record.Message)
+	case updateNoticeKind:
+		return fmt.Sprintf(localize(locale, "xggit %s 可用"), record.Message)
 	default:
 		return record.Message
 	}
+}
+
+func (r notificationRecord) isError() bool {
+	return r.Kind != "copied" && r.Kind != "exported" && r.Kind != updateNoticeKind
 }
 
 func (a *App) applicationError() string {

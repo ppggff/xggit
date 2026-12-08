@@ -21,6 +21,12 @@
 
 发布说明属于当前运行的更新候选。`updates.check` 收到候选后，更新面板默认以只读 Markdown 显示说明。`ui.state.updates.candidate` 可查询对应版本。切换仓库或文件保留该候选，重新打开面板或收到新候选时从说明顶部开始。说明和滚动位置不保存到设置或工作区，应用重启后由新的检查取得。下载、取消和重启沿用原命令，恢复时不重放检查。
 
+自动检查是应用设置，默认开启，旧设置缺少字段时也开启。用 `settings.edit` 的 `autoUpdateChecks` 字段修改草稿，再由 `settings.apply` 保存。`ui.state.updates.automaticChecks` 返回生效值。关闭后取消后续调度，已经开始的检查可以完成，结果不再发自动提醒。手动检查始终沿用 `updates.check`。切换仓库、标签或文件时沿用同一安装的设置与候选。
+
+当前安装的更新检查记录按渠道和更新源保存，包含最后一次成功检查时间、已观察到的新版和已提醒版本。`ui.state.updates.lastCheckedAt` 与 `availableVersion` 返回显示值，`candidate` 仍表示本次运行持有的可执行候选。重启可以恢复左上角的标记和消息历史，旧消息与已读状态走原工作区恢复。消息和动画不会重放，下载能力须经新一次检查取得。同一新版只发一次消息，读过或清除消息后仍可从活动入口找到新版。消息通过 `app.updates` 打开更新面板，活动入口沿用 `updates.install` 和 `app.restart`。成功检查可替换或清除候选，失败保留上一份结果。检查从未发起下载。
+
+左上角更新标记是应用级更新状态的派生显示，无新版时隐藏。`ui.state.activity.updateAvailable` 提供显示依据，`ui.state.updates.phase` 和 `swapOnExit` 可区分待重启。切换仓库、页面和文件共用同一状态，重启从已观察版本及实际更新事务重新投影。标记不另存设置，关闭动画仍可见，点击沿用 `activity.panel`。
+
 本地开发升级属于安装和状态目录。维护命令 `python3 scripts/upgrade-local-macos.py` 在旧应用正常退出后执行。事务中的 `FromBuild` 和 `Build` 记录旧包和候选的构建号，旧日志缺省时沿用版本校验。工作区、页面及文件随会话恢复。新版首次启动校验自身和目标包后，通过 `ui.state.updates.phase` 报告健康，`fromBuild` 和 `build` 可区分同一版本的两次构建。升级命令本身不写入会话。
 
 版本文件面板的版本草稿、查询、跳转方式、选中路径和阅读位置属于当前工作区的选择器，默认关闭，方式为文件历史。候选表只在显式执行 `navigation.files.load` 后生成。切换仓库或工作区按原来源校验并收起面板，同一上下文重开可复用已加载的版本。重启直接恢复草稿和选中锚点，重新加载后以当前查询核对锚点，零匹配时清除选中路径。控件和命令共用 `navigation.files.filter`、`navigation.files.select` 和 `navigation.files.activate`。`ui.state.versionFiles` 的 `loaded`、`pathCount`、`matchedCount`、`candidates` 和 `selectedPath` 分别表示是否已加载、版本文件总数、完整命中数、可见候选和当前选中项。截断提示和空态从这些值派生，不新增设置。
