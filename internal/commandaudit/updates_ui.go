@@ -23,7 +23,10 @@ func updatesUISource(r *Report, rel string, file *ast.File) {
 		aliases[name] = path
 		allowed := []string{"maps", "slices", "github.com/egoist/mygo/ui"}
 		if view {
-			allowed = []string{"time", "github.com/egoist/mygo/ui", "xggit/internal/updatesview"}
+			allowed = []string{"strings", "time", "github.com/egoist/mygo/ui", "xggit/internal/updatesview"}
+			if rel == "internal/updatesui/view.go" && imp.Name == nil {
+				allowed = append(allowed, "github.com/egoist/mygo/ui/markdown")
+			}
 		}
 		if !host && (!slices.Contains(allowed, path) || name == "." || name == "_") {
 			issue("UI imports authority")
@@ -76,8 +79,16 @@ func updatesUISource(r *Report, rel string, file *ast.File) {
 				issue("API permits hidden authority")
 			}
 		}
+		markdownCalls := map[*ast.SelectorExpr]bool{}
 		ast.Inspect(decl, func(n ast.Node) bool {
 			switch x := n.(type) {
+			case *ast.CallExpr:
+				if selector, ok := x.Fun.(*ast.SelectorExpr); ok && nodePublicationText(selector) == "markdown.View" {
+					markdownCalls[selector] = true
+					if len(x.Args) != 3 || strings.Join(strings.Fields(nodePublicationText(x.Args[2])), "") != "&markdown.Options{WrapCode:true,OnLink:func(string){}}" {
+						issue("release notes renderer has interactive options")
+					}
+				}
 			case *ast.InterfaceType, *ast.ChanType:
 				issue("UI hides authority carrier")
 			case *ast.GoStmt:
@@ -123,6 +134,9 @@ func updatesUISource(r *Report, rel string, file *ast.File) {
 					}
 				}
 			case *ast.SelectorExpr:
+				if pkg, ok := x.X.(*ast.Ident); ok && aliases[pkg.Name] == "github.com/egoist/mygo/ui/markdown" && x.Sel.Name != "Options" && !markdownCalls[x] {
+					issue("renderer uses unreviewed Markdown entry")
+				}
 				if pkg, ok := x.X.(*ast.Ident); ok && aliases[pkg.Name] == "github.com/egoist/mygo/ui" {
 					allowed := []string{"Color"}
 					if view {

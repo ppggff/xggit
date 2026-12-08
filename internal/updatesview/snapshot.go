@@ -38,12 +38,13 @@ type Button struct {
 	Primary            bool
 }
 type Values struct {
-	Scene, Token, Version, Feed, Notes, ProgressText             string
-	Open, Busy, ShowProgress                                     bool
-	Progress                                                     float64
-	Cancel, Reveal, Check, Primary                               Button
-	PrimaryDecorated                                             bool
-	PrimaryBackground, PrimaryHover, PrimaryPressed, PrimaryText ui.Color
+	Scene, Token, Version, Feed, Notes, NotesNotice, ProgressText string
+	NotesRevision                                                 uint64
+	Open, Busy, ShowProgress                                      bool
+	Progress                                                      float64
+	Cancel, Reveal, Check, Primary                                Button
+	PrimaryDecorated                                              bool
+	PrimaryBackground, PrimaryHover, PrimaryPressed, PrimaryText  ui.Color
 }
 type Snapshot struct {
 	values Values

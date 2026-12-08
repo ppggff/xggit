@@ -41,13 +41,15 @@ func main() {
 }
 func run(args []string) error {
 	if len(args) == 0 {
-		return fmt.Errorf("usage: releasectl keygen|pack [flags]")
+		return fmt.Errorf("usage: releasectl keygen|pack|verify [flags]")
 	}
 	switch args[0] {
 	case "keygen":
 		return keygen(args[1:])
 	case "pack":
 		return pack(args[1:])
+	case "verify":
+		return verify(args[1:])
 	default:
 		return fmt.Errorf("unknown release command")
 	}

@@ -6,6 +6,7 @@ import os
 from pathlib import Path
 import plistlib
 import re
+import shlex
 import subprocess
 from urllib.parse import urlsplit
 import importlib.util
@@ -35,9 +36,14 @@ def profile():
 
 def main():
     data=profile()
+    state = os.environ.get('XGGIT_TEST_STATE_DIR')
+    if state and (data['channel'] != 'test' or not Path(state).is_absolute()):
+        raise ValueError('An isolated state directory requires an absolute path and the test channel')
     bundle=ROOT/'build/xggit.app/Contents'
     (bundle/'MacOS').mkdir(parents=True,exist_ok=True)
     info={'CFBundleName':'xggit','CFBundleDisplayName':'xggit','CFBundleIdentifier':data['identifier'],'CFBundleExecutable':'xggit','CFBundleIconFile':'xggit.icns','CFBundlePackageType':'APPL','CFBundleShortVersionString':data['version'].split('-')[0],'NSHighResolutionCapable':True,'XGGitVersion':data['version'],'XGGitChannel':data['channel'],'XGGitUpdateFeed':data['feed'],'XGGitUpdateKey':data['publicKey']}
+    if state:
+        info['XGGitStateDirectory'] = state
     with (bundle/'Info.plist').open('wb') as f:plistlib.dump(info,f)
     spec=importlib.util.spec_from_file_location('xggit_finalize',ROOT/'scripts/finalize-macos-bundle.py')
     finalizer=importlib.util.module_from_spec(spec)
@@ -48,9 +54,11 @@ def main():
     info['XGGitTarget']='darwin-'+target
     with (bundle/'Info.plist').open('wb') as f:plistlib.dump(info,f)
     values={'Version':data['version'],'Build':info['CFBundleVersion'],'Channel':data['channel'],'Identifier':data['identifier'],'Feed':data['feed'],'PublicKey':data['publicKey']}
+    if state:
+        values['FixedStateDirectory'] = state
     flags=['-X=xggit/internal/buildinfo.'+key+'='+value for key,value in values.items()]
     flags+=['-X=github.com/egoist/mygo.production=1','-X=github.com/egoist/mygo.packageUpdateAllowHTTP='+('true' if data['channel']=='test' else 'false'),'-X=github.com/egoist/mygo.packageUpdateFeed='+data['feed'],'-X=github.com/egoist/mygo.packageUpdateKey='+data['publicKey']]
-    subprocess.run([str(ROOT/'scripts/go.sh'),'build','-trimpath','-tags','mygo_noinspector','-ldflags',' '.join(flags),'-o',str(bundle/'MacOS/xggit'),'.'],cwd=ROOT,check=True)
-    subprocess.run([str(ROOT/'scripts/go.sh'),'build','-trimpath','-tags','mygo_noinspector','-ldflags',' '.join(flags),'-o',str(bundle/'MacOS/xggitctl'),'./cmd/xggitctl'],cwd=ROOT,check=True)
+    subprocess.run([str(ROOT/'scripts/go.sh'),'build','-trimpath','-tags','mygo_noinspector','-ldflags',shlex.join(flags),'-o',str(bundle/'MacOS/xggit'),'.'],cwd=ROOT,check=True)
+    subprocess.run([str(ROOT/'scripts/go.sh'),'build','-trimpath','-tags','mygo_noinspector','-ldflags',shlex.join(flags),'-o',str(bundle/'MacOS/xggitctl'),'./cmd/xggitctl'],cwd=ROOT,check=True)
 
 if __name__=='__main__':main()

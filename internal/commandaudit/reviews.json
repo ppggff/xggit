@@ -5787,9 +5787,9 @@
       "reason": "更新宿主投影和接收原面板有限事件，更新动作反馈留在原面板。"
     },
     "internal/app/updates_projection.go:*App.updatesProjection": {
-      "digest": "558a471f1d86d9024c8eb22617fdfb97bbf0fd6e15f8219ebf319a6abf1f2f13",
+      "digest": "1e953e879b3426846327153138c9dbc3e9b955d4dbc73f1f34adcf4415be8fb4",
       "kind": "execution",
-      "reason": "面板显示保留旧包的版本及可选构建号，检查、重启和定位恢复工具继续经正式命令提交。"
+      "reason": "面板显示保留旧包的版本及可选构建号，检查、重启和定位恢复工具继续经正式命令提交。 更新说明按原候选修订投影，截断提示与正文分离。切换候选重新建立阅读位置，命令及恢复继续使用原事务合同。 说明框标签按窗口语言生成，候选和原命令的有效范围沿用原快照。"
     },
     "internal/app/updates_projection.go:*App.updatesScene": {
       "digest": "438562359ea4d7f57f1feaf13a00c414a30f29a6d49fd491835d32279b3a270b",
@@ -5797,9 +5797,9 @@
       "reason": "H11：纯应用运行+面板session技术身份，不捕获backend；业务按钮另以既有强执行token守原目标，关闭无需更新事务权限。"
     },
     "internal/updatesui/view.go:*Runtime.Render": {
-      "digest": "4f2e6c2e1ffa660dac147e34df5f15c61dca30ea77ee9f95ee2b1338ee26c64a",
+      "digest": "c5035406353e4716971104f02cdaa96c76993cda7d892feb656838288ec3e5c4",
       "kind": "execution",
-      "reason": "H11：完整版本/更新主模态迁独立UI，原布局/说明滚动/进度/错误/恢复/主次按钮保持；只接Snapshot。Busy定时重绘是派生组件行为，关闭只报告语义意图，不持可写updateState或服务。"
+      "reason": "H11：完整版本/更新主模态迁独立UI，原布局/说明滚动/进度/错误/恢复/主次按钮保持；只接Snapshot。Busy定时重绘是派生组件行为，关闭只报告语义意图，不持可写updateState或服务。 使用只读原生 Markdown 绘制候选说明，固定在原面板和候选修订。图片、HTML 和链接没有装载或执行回调，安装、取消和恢复沿原命令发布。 新增带边框的有界说明滚动区，滚动属于该候选控件，操作按钮仍在原面板且使用原报告。"
     },
     "internal/updatesui/view.go:*Runtime.button": {
       "digest": "e74ee087800dc0dc3acb311bc5842ac6ec0c34b593498349868f742b59487055",

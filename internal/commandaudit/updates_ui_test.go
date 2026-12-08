@@ -18,6 +18,8 @@ func TestUpdatesBoundaryRejectsBusinessOwnersAndNativeBypasses(t *testing.T) {
 		{"internal/updatesui/helper.go", `type Report struct{Owner *ui.Theme}`, "projection or report leaks authority field"},
 		{"internal/updatesui/helper.go", `func helper(c *Context){_=c.Services().OpenURL}`, "executes outside semantic port"},
 		{"internal/updatesui/helper.go", `import u "github.com/egoist/mygo/ui";func helper(){_=u.ReadBitmapFile}`, "unreviewed SDK entry"},
+		{"internal/updatesui/view.go", `import "github.com/egoist/mygo/ui/markdown";func notes(){markdown.View(c,text,&markdown.Options{LoadImage: loader})}`, "release notes renderer has interactive options"},
+		{"internal/updatesui/view.go", `import "github.com/egoist/mygo/ui/markdown";func notes(){render:=markdown.View;render(c,text,nil)}`, "unreviewed Markdown entry"},
 		{"internal/updatesui/helper.go", `func helper(){go helper()}`, "starts unowned async"},
 		{"internal/updatesui/view.go", `func(r *Runtime)button(c *Context){ui.Button(c,label)}`, "fixed native identity missing"},
 		{"internal/updatesui/view.go", `func(r *Runtime)Render(c *Context){ui.Modal(c,&state.Open,build)}`, "fixed native identity missing"},

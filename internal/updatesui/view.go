@@ -3,8 +3,11 @@
 package updatesui
 
 import (
-	"github.com/egoist/mygo/ui"
+	"strings"
 	"time"
+
+	"github.com/egoist/mygo/ui"
+	"github.com/egoist/mygo/ui/markdown"
 	"xggit/internal/updatesview"
 )
 
@@ -89,8 +92,17 @@ func (r *Runtime) Render(c *ui.Context, frame updatesview.Snapshot) []Action {
 				ui.Text(c, v.Feed).FillWidth().SingleLine().Ellipsis("…").FontSize(11).TextColor(c.Theme().TextMuted)
 			}
 			r.lines(c, updatesview.Status)
-			if v.Notes != "" {
-				ui.Scroll(c).FillWidth().MaxHeight(220).Children(func() { ui.Text(c, v.Notes).FillWidth().Selectable() })
+			if strings.TrimSpace(v.Notes) != "" || v.NotesNotice != "" {
+				ui.Scroll(c.Key(v.NotesRevision)).Label(frame.Text("更新说明")).FillWidth().
+					MaxHeight(min(float32(220), max(float32(80), h/3))).KeepScrollbars(true).
+					Border(1, c.Theme().Border).Radius(c.Theme().Radius).Padding(10, 14, 10, 12).Children(func() {
+					// Notes are read-only feed data. Use the native renderer without
+					// loading images, executing HTML, or launching link destinations.
+					markdown.View(c, v.Notes, &markdown.Options{WrapCode: true, OnLink: func(string) {}}).FillWidth()
+					if v.NotesNotice != "" {
+						ui.Text(c, v.NotesNotice).FillWidth().FontSize(11).TextColor(c.Theme().TextMuted)
+					}
+				})
 			}
 			if v.ProgressText != "" {
 				ui.Text(c, v.ProgressText).FillWidth()

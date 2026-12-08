@@ -67,9 +67,11 @@ func (a *App) updatesProjection(c *ui.Context) updatesFrame {
 	}
 	if u.candidate != nil && !ready {
 		add(updatesview.Status, t("可用版本")+" · "+state.Candidate, false, false, true)
+		v.NotesRevision = u.candidate.version
 		v.Notes = u.candidate.Notes
 		if len(v.Notes) > 64<<10 {
-			v.Notes = strings.ToValidUTF8(v.Notes[:64<<10], "�") + "\n" + t("更新说明过长，已截断")
+			v.Notes = strings.ToValidUTF8(v.Notes[:64<<10], "�")
+			v.NotesNotice = t("更新说明过长，已截断")
 		}
 	} else if u.checked && !state.Pending && !ready {
 		add(updatesview.Status, t("当前已是最新版本"), false, false, false)
@@ -122,7 +124,7 @@ func (a *App) updatesProjection(c *ui.Context) updatesFrame {
 	v.PrimaryDecorated = widgetDecorated(c, "primary", a)
 	v.PrimaryBackground, v.PrimaryHover, v.PrimaryPressed, v.PrimaryText = paletteWidget(c, "primary.background", a), paletteWidget(c, "primary.hover", a), paletteWidget(c, "primary.pressed", a), paletteWidget(c, "primary.text", a)
 	labels := map[string]string{}
-	for _, key := range []string{"版本与更新", "关闭", "需要回退时，先退出应用，再运行恢复工具；当前会话会另行保留。"} {
+	for _, key := range []string{"版本与更新", "更新说明", "关闭", "需要回退时，先退出应用，再运行恢复工具；当前会话会另行保留。"} {
 		labels[key] = t(key)
 	}
 	f.model = updatesview.New(v, lines, labels)

@@ -26,6 +26,24 @@ python3 scripts/upgrade-local-macos.py --candidate "$candidate_dir/xggit.app"
 
 发布工具 `cmd/releasectl` 的 `keygen` 生成签名密钥。`pack` 先检查应用的嵌套签名，确认 `xggit` 和 `xggitctl` 均可执行且包含清单对应的架构，再生成首次安装 ZIP、更新用的应用归档、按架构区分的 JSON 清单和校验和。更新归档的 SHA-256 摘要使用 Ed25519 签名。私钥由发布者保管。发布新版本时先上传对应架构的应用归档，确认下载可用，再更新固定清单。源码归档用于自行构建。[发布工具](../cmd/releasectl/main.go)
 
+### 准备和发布稳定版
+
+`scripts/release-macos.py` 使用指定 Git 提交的干净检出构建 Apple Silicon 发行包。先在 `main` 提交待发布版本的 `VERSION`，使用同版本的 stable 配置和 Markdown 发布说明，并指定大于上一发行版的构建号。密钥使用本机既有 Ed25519 私钥，输出放在 `.cache` 或仓库外。
+
+```sh
+python3 scripts/release-macos.py --profile /path/to/stable-arm64.json \
+  --notes /path/to/release-notes.md --key /path/to/stable.key \
+  --build 3 --out .cache/releases/0.1.2
+```
+
+默认完成测试、签名、验包与准备记录。发布前用 `--review` 查看将公开的每个提交和计划创建的标签，按开发约定检查历史、二进制文件及标签内容。通过后在同一命令加 `--publish --reviewed-range BASE..COMMIT`，范围使用 `--review` 打印的完整对象 ID。脚本先推送检查过的 `main` 与标签，再上传 GitHub Release 草稿的四个文件，核对远端摘要后发布。公开更新源下载回检通过后，才更新 Homebrew cask。脚本在独立 Homebrew 前缀中安装新 cask，并检查应用签名和 `xggitctl` 后推送 tap。[推送前检查](development.md#公开主线与推送前检查)
+
+重试时沿用相同的输出目录、构建号、配置、说明和源码提交。若当前 `HEAD` 已移动，用 `--commit` 指定原提交。准备记录绑定源版本和四个文件的摘要。成功上传的同摘要文件会复用，处于 GitHub `starter` 状态的草稿附件会重新上传。同一台 Mac 的稳定版发布使用同一个持有锁；将草稿切换为最新版本前再次核对现有稳定版。
+
+### 本机发布演练
+
+使用 `test` 渠道、专用 `dev.xggit.qa.*` 包标识、临时签名密钥和回环清单地址。用 `--test-state` 指向独立状态目录，下次启动仍使用这个目录。脚本输出位于 `--out` 下的 `prepared/artifacts`。可以用 `scripts/serve-update-test.py` 经本机回环提供这些文件，再在测试应用的「版本与更新」中检查 Markdown、下载和重启。`test` 配置拒绝 `--publish`。
+
 ### 退出换包与恢复
 
 在“版本与更新”中选择“下载并安装”。xggit 备份旧包和现场，写入 `staging` 后调用标准 MyGo 下载并验证更新归档。MyGo 接收更新后，xggit 记为 `staged`，面板显示“更新已准备，退出后安装”。旧进程此时仍可使用。选择“重启并使用新版本”会保存当前工作区，等待应用正常关闭，由 MyGo 替换原安装路径的包并打开新版。直接退出也会换包，下次手动打开时继续确认。[安装事务](../internal/selfupdate/manager.go) · [重启命令](../internal/app/restart_commands.go)

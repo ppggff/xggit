@@ -1042,6 +1042,7 @@
   "新版本尚未通过健康确认": "The new version has not passed its startup check",
   "正在确认新版本可用": "Confirming the new version is usable",
   "更新版本格式无效": "Invalid update version",
+  "更新说明": "Release notes",
   "更新说明过长，已截断": "Release notes were truncated",
   "此应用构建未启用更新": "Updates are not enabled in this application build",
   "时间": "Time",

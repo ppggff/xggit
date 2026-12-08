@@ -107,7 +107,7 @@ func TestUpdatesUICheckUsesActualOfferAndFailureWithoutQueryExecution(t *testing
 				if failure {
 					return nil, errors.New("owned UI check failure")
 				}
-				return &updateCheckFixtureCandidate{info: updateexec.Summary{Version: "1.1.0", Notes: "owned UI release notes"}}, nil
+				return &updateCheckFixtureCandidate{info: updateexec.Summary{Version: "1.1.0", Notes: "## owned UI release notes\n\n- Rendered changelog entry\n\n[Release page](https://example.test/release)"}}, nil
 			}
 			openTestPanel(t, a, "app.updates", uiCommandArgs{})
 			roots := len(a.commands.order)
@@ -135,8 +135,13 @@ func TestUpdatesUICheckUsesActualOfferAndFailureWithoutQueryExecution(t *testing
 				if result.Status != "failed" || !tt.HasText("owned UI check failure") || len(presentationFacts(result, "update.checked")) != 0 {
 					t.Fatal("failure became success", result.Status, result.Error)
 				}
-			} else if result.Status != "completed" || !tt.HasText("owned UI release notes") || a.updates.candidate.capability == nil || len(presentationFacts(result, "update.checked")) != 1 {
-				t.Fatal("not actual offer", result.Status, result.Error)
+			} else {
+				if result.Status != "completed" || !tt.HasText("owned UI release notes") || !tt.HasText("Rendered changelog entry") || tt.HasText("## owned UI release notes") || a.updates.candidate.capability == nil || len(presentationFacts(result, "update.checked")) != 1 {
+					t.Fatal("Markdown missing from the actual offer", result.Status, result.Error, tt.Texts())
+				}
+				if err := tt.Click("Release page"); err != nil || len(a.commands.order) != roots+1 {
+					t.Fatal("release notes link submitted a command", err)
+				}
 			}
 		})
 	}
