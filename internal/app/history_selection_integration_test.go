@@ -1,7 +1,9 @@
 package app
 
 import (
+	"bytes"
 	"encoding/json"
+	"image"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -9,10 +11,74 @@ import (
 	"testing"
 	"time"
 
+	"github.com/egoist/mygo/ui"
 	"xggit/internal/gitread"
 	"xggit/internal/graph"
 	"xggit/internal/workspacenav"
 )
+
+func TestHistorySelectionPaintsConsistentFileListAndDiff(t *testing.T) {
+	a, p, queue := historyReadFixture(t)
+	root, head := p.commits[1].OID, p.commits[0].OID
+	first := selectHistory(t, a, p, uiCommandArgs{Mode: "replace", Commits: []string{root}})
+	if done := finishHistorySelection(t, a, queue, first); done.Status != "completed" {
+		t.Fatal(done)
+	}
+	s := a.current()
+	type detailPaint struct{ rows, document, cursor string }
+	var paints []detailPaint
+	tt := ui.NewTester(func(c *ui.Context) {
+		c.SetTheme(a.theme)
+		a.detailView(c, s, p)
+		c.Root().DrawOver(func(*ui.Painter, ui.Rect) {
+			files, _ := a.fileTreeUI.Reading(a.fileTreeScene(s, p))
+			body, _ := a.fileBodyUI.Reading(a.fileBodyScene(s, p))
+			paints = append(paints, detailPaint{files.Rows, body.DocumentID, files.Cursor})
+		})
+	}, 1000, 480)
+	separator, ok := tt.Find("文件工具栏分隔线")
+	if !ok || !p.hasDiff() {
+		t.Fatal("fixture has no populated diff")
+	}
+	capture := func() []byte {
+		img := tt.Image()
+		pane := image.Rect(0, int(separator.Y+separator.H), img.Bounds().Max.X, img.Bounds().Max.Y)
+		return bytes.Clone(img.Pix[img.PixOffset(pane.Min.X, pane.Min.Y):])
+	}
+	pixels := capture()
+	old := detailPaint{fileTreeRowsToken(p), a.fileBodyDocumentIdentity(p), p.currentPath}
+	assertPaints := func(wanted detailPaint) {
+		t.Helper()
+		if len(paints) == 0 {
+			t.Fatal("detail skipped paint")
+		}
+		for _, got := range paints {
+			if got != wanted {
+				t.Fatalf("painted mixed or uninstalled detail: %+v; want %+v", got, wanted)
+			}
+		}
+	}
+	paints = nil
+	next := selectHistory(t, a, p, uiCommandArgs{Mode: "replace", Commits: []string{head}})
+	if next.Status != "accepted" || !detailTargetPending(p) {
+		t.Fatal("fixture did not pause history read")
+	}
+	tt.Frame()
+	assertPaints(old)
+	if !bytes.Equal(pixels, capture()) {
+		t.Fatal("file rows or diff pixels changed before the requested commit was ready")
+	}
+	paints = nil
+	if done := finishHistorySelection(t, a, queue, next); done.Status != "completed" {
+		t.Fatal(done)
+	}
+	tt.Frame()
+	want := detailPaint{fileTreeRowsToken(p), a.fileBodyDocumentIdentity(p), p.currentPath}
+	assertPaints(want)
+	if want.rows == old.rows || want.document == old.document || bytes.Equal(pixels, capture()) {
+		t.Fatal("resolved selection did not replace both file rows and diff")
+	}
+}
 
 func historyReadFixture(t *testing.T) (*App, *page, chan func()) {
 	t.Helper()

@@ -15,6 +15,7 @@ type FilesRequest struct {
 	Scope, FilterPath, RestorePath string
 	OnlyFile, Follow               bool
 	WithoutStatistics              bool
+	ExactPath                      bool
 	Tips                           []string
 }
 type FilesResult struct {
@@ -95,7 +96,9 @@ func Files(ctx context.Context, repo *gitread.Repo, request FilesRequest) (Files
 	}
 	result.Files = files
 	if len(files) > 0 {
-		result.Chosen = files[0]
+		if !request.ExactPath || request.RestorePath == "" {
+			result.Chosen = files[0]
+		}
 		for _, file := range files {
 			if file.Path == request.RestorePath {
 				result.Chosen = file

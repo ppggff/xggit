@@ -7,8 +7,51 @@ import (
 
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/editor"
+	"xggit/internal/collaborationview"
 	"xggit/internal/filebodyview"
 )
+
+func TestFrozenDiffKeepsInlineGeometryUntilReplacement(t *testing.T) {
+	patch := editor.FilePatch{Hunks: []editor.PatchHunk{{OldStart: 1, NewStart: 1, OldLines: 3, NewLines: 3,
+		Lines: []string{" context", "-old", "+new", " end"},
+	}}}
+	document := filebodyview.NewDocument(filebodyview.DocumentValues{HasPatch: true}, patch, nil)
+	r := New()
+	values := filebodyview.Values{Scene: "page", DocumentID: "first", Token: "first", Kind: "diff"}
+	options := filebodyview.Options{FontSize: 13, DiffSplitPercent: 65}
+	frame := filebodyview.New(values, options, filebodyview.Reading{}, document).WithReviews([]filebodyview.Review{
+		{Side: "new", Line: 2, Key: "first-comment", Model: collaborationview.Model{Scene: "inline", Error: "An inline discussion"}},
+	})
+	var report Report
+	tt := ui.NewTester(func(c *ui.Context) { report = r.RenderText(c, frame) }, 680, 280)
+	tt.SetLocale("en")
+	tt.Frame()
+	discussion, ok := tt.Find("An inline discussion")
+	if !ok {
+		t.Fatal("fixture has no discussion")
+	}
+	diff := r.readers["page"].diff
+	body, ok := tt.Find("New text")
+	if !ok {
+		t.Fatal("fixture has no diff")
+	}
+	mount := report.Mount
+	values.Disabled, values.Token = true, "frozen"
+	frame = filebodyview.New(values, options, filebodyview.Reading{}, document).WithSurface(filebodyview.Surface{Loading: true})
+	tt.Frame()
+	got, visible := tt.Find("An inline discussion")
+	gotBody, _ := tt.Find("New text")
+	if !visible || got != discussion || gotBody != body || r.readers["page"].diff != diff || len(report.Comments) != 0 || len(report.Actions) != 0 {
+		t.Fatal("frozen display changed reader geometry or published an action", got, gotBody, report)
+	}
+	values.Disabled, values.DocumentID, values.Token = false, "second", "second"
+	frame = filebodyview.New(values, options, filebodyview.Reading{}, document)
+	tt.Frame()
+	gotBody, _ = tt.Find("New text")
+	if tt.HasText("An inline discussion") || gotBody != body || report.Mount != mount || r.readers["page"].diff == diff {
+		t.Fatal("replacement did not install its own document inside the same reader", gotBody, report)
+	}
+}
 
 func TestDiffMarkStripeContinuesThroughLineNumbers(t *testing.T) {
 	patch := editor.FilePatch{Hunks: []editor.PatchHunk{{OldStart: 1, NewStart: 1, OldLines: 3, NewLines: 3,

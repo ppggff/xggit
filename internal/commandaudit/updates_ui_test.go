@@ -20,6 +20,8 @@ func TestUpdatesBoundaryRejectsBusinessOwnersAndNativeBypasses(t *testing.T) {
 		{"internal/updatesui/helper.go", `import u "github.com/egoist/mygo/ui";func helper(){_=u.ReadBitmapFile}`, "unreviewed SDK entry"},
 		{"internal/updatesui/view.go", `import "github.com/egoist/mygo/ui/markdown";func notes(){markdown.View(c,text,&markdown.Options{LoadImage: loader})}`, "release notes renderer has interactive options"},
 		{"internal/updatesui/view.go", `import "github.com/egoist/mygo/ui/markdown";func notes(){render:=markdown.View;render(c,text,nil)}`, "unreviewed Markdown entry"},
+		{"internal/updatesui/view.go", `import "github.com/egoist/mygo/ui";func open(){ui.Link(c, "Releases", destination)}`, "link widget bypasses the semantic port"},
+		{"internal/updatesui/view.go", `import u "github.com/egoist/mygo/ui";func open(){link:=u.Link;link(c, "Releases", destination)}`, "link widget bypasses the semantic port"},
 		{"internal/updatesui/helper.go", `func helper(){go helper()}`, "starts unowned async"},
 		{"internal/updatesui/view.go", `func(r *Runtime)button(c *Context){ui.Button(c,label)}`, "fixed native identity missing"},
 		{"internal/updatesui/view.go", `func(r *Runtime)Render(c *Context){ui.Modal(c,&state.Open,build)}`, "fixed native identity missing"},
@@ -30,6 +32,8 @@ func TestUpdatesBoundaryRejectsBusinessOwnersAndNativeBypasses(t *testing.T) {
 		{"internal/app/updates_host.go", `func(a *App)updatesView(c *Context){helper(a)}`, "assembly executes unbounded helper"},
 		{"internal/app/updates_host.go", `func(a *App)updatesView(c *Context){a.updates.open=false}`, "assembly writes business state"},
 		{"internal/app/updates_host.go", `func(a *App)updatesView(c *Context){ui.Button(c,"x").OnClick(func(){a.invokeCommand(id,source,args)})}`, "assembly captures business closure"},
+		{"internal/app/about_host.go", `func(a *App)aboutView(c *Context){a.about.open=false}`, "assembly writes business state"},
+		{"internal/app/about_host.go", `func(a *App)consumeAboutActions(){a.ExecuteUICommand(request)}`, "About menu or original action guard missing"},
 		{"internal/app/old.go", `func canCheckUpdate(c *Context,value *string){}`, "retired business text binding"},
 	} {
 		root := t.TempDir()

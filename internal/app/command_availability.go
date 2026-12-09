@@ -32,6 +32,7 @@ const (
 	availableDiagnosticOpen commandAvailability = "diagnostic-open"
 	availableContent        commandAvailability = "content"
 	availableUpdates        commandAvailability = "updates"
+	availableAboutLink      commandAvailability = "about-link"
 	availableCatalogClosure commandAvailability = "catalog-closure"
 	availableSharedProfile  commandAvailability = "shared-profile"
 	availableCatalogPanel   commandAvailability = "catalog-panel"
@@ -158,6 +159,12 @@ func buildCommandAvailabilityProfiles() map[commandAvailability]availabilityProf
 		availableDiagnosticOpen: {rules: []availabilityRule{closing, availabilityCheck(availableDiagnosticWindow), owner, window}},
 		availableContent:        {rules: []availabilityRule{closing, availabilityCheck(func(a availabilityContext, _ commandDefinition) string { return a.contentCommandDisabled() }), owner, window}},
 		availableUpdates:        {rules: []availabilityRule{closing, availabilityCheck(func(a availabilityContext, d commandDefinition) string { return a.updateCommandDisabled(d.ID) }), owner, window}},
+		availableAboutLink: base(availabilityCheck(func(a availabilityContext, _ commandDefinition) string {
+			if !a.about.open {
+				return "请先打开关于 xggit"
+			}
+			return ""
+		})),
 		availableCatalogClosure: terminal(func(a availabilityContext, _ commandDefinition) string { return a.catalogClosureDisabled() }),
 		availableSharedProfile:  terminal(func(a availabilityContext, _ commandDefinition) string { return a.sharedProfileDisabled() }),
 		availableCatalogPanel:   terminal(func(a availabilityContext, d commandDefinition) string { return a.catalogPanelDisabled(d.ID) }),
@@ -192,8 +199,11 @@ func buildCommandAvailabilityProfiles() map[commandAvailability]availabilityProf
 			return ""
 		})),
 		availablePageClose: base(availabilityCheck(func(a availabilityContext, _ commandDefinition) string {
-			if a.owner.pages.Len() == 0 || a.owner.pages.At(0) == a.page {
-				return "主历史页面不能关闭"
+			if len(closingPageTargets(a.owner, a.page, a.args.Mode)) == 0 {
+				if a.args.Mode == "" {
+					return "主历史页面不能关闭"
+				}
+				return "没有可关闭的页面"
 			}
 			return ""
 		})),

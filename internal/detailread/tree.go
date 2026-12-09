@@ -18,6 +18,7 @@ type TreeRequest struct {
 	Dirs              map[string][]gitread.File
 	Full              []gitread.File
 	FullLoaded, Whole bool
+	ExactPath         bool
 }
 type TreeResult struct {
 	Changes         map[string]gitread.File
@@ -76,7 +77,7 @@ func Tree(ctx context.Context, repo *gitread.Repo, request TreeRequest) (TreeRes
 			}
 		}
 	}
-	if result.Chosen.Path == "" {
+	if result.Chosen.Path == "" && (!request.ExactPath || request.Path == "") {
 		for _, file := range root {
 			if file.Mode != "040000" {
 				result.Chosen = file

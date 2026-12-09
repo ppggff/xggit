@@ -75,11 +75,11 @@ func (r *Runtime) workingToolbar(c *ui.Context, frame detailview.Snapshot, width
 		if compact {
 			icon = frame.Icon("discussion")
 		}
-		if button(c, v.Comments, icon, v.Token).Clicked() {
+		if button(c, v.Comments, icon, v.Token, v.ReadingVersion).Clicked() {
 			emit(report, v.Comments.Key, "button")
 		}
 	}
-	if v.OID != "" && v.Info.Key != "" && button(c, v.Info, frame.Icon(v.Info.Icon), v.Token).Clicked() {
+	if v.OID != "" && v.Info.Key != "" && button(c, v.Info, frame.Icon(v.Info.Icon), v.Token, v.ReadingVersion).Clicked() {
 		emit(report, v.Info.Key, "button")
 	}
 	name := "commit"
@@ -95,7 +95,7 @@ func (r *Runtime) workingToolbar(c *ui.Context, frame detailview.Snapshot, width
 	} else {
 		ui.MenuButton(c.Key("working-menu"), frame.Text("commit"), func(m *ui.Menu) { r.menu(c, m, frame, name, report) }).Shrink(0)
 	}
-	if v.Expand.Key != "" && button(c, v.Expand, frame.Icon(v.Expand.Icon), v.Token).Clicked() {
+	if v.Expand.Key != "" && button(c, v.Expand, frame.Icon(v.Expand.Icon), v.Token, v.ReadingVersion).Clicked() {
 		emit(report, v.Expand.Key, "button")
 	}
 }

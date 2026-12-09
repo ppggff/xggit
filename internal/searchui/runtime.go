@@ -9,6 +9,7 @@ import (
 	"slices"
 	"xggit/internal/searchcommand"
 	"xggit/internal/searchview"
+	"xggit/internal/viewui"
 )
 
 type Action struct {
@@ -372,14 +373,19 @@ func (r *Runtime) Render(c *ui.Context, frame searchview.Snapshot, commands sear
 		if v.FileError != "" {
 			ui.Text(c, v.FileError).TextColor(c.Theme().Danger).SingleLine().Ellipsis("…").Padding(5)
 		}
-		split := ui.SplitVerticalPercent(c, &p.split, func() { p.table(c) }, func() { p.context(c) }).Grow(1).FillWidth().Label("layout-resize/search-results")
-		if split.Changed() {
-			p.splitPending = true
-		}
-		if !stdwidgets.PointerHeld(c) && p.splitPending {
-			p.report.HasSplit = true
-			p.report.Split = min(float32(90), max(float32(10), p.split))
+		if v.DetailsHidden {
+			ui.Column(c.Key("search-list-only")).Grow(1).FillWidth().MinHeight(0).Children(func() { p.table(c) })
 			p.splitPending = false
+		} else {
+			split := ui.SplitVerticalPercent(c, &p.split, func() { p.table(c) }, func() { p.context(c) }).Grow(1).FillWidth().Label("layout-resize/search-results")
+			if split.Changed() {
+				p.splitPending = true
+			}
+			if !stdwidgets.PointerHeld(c) && p.splitPending {
+				p.report.HasSplit = true
+				p.report.Split = min(float32(90), max(float32(10), p.split))
+				p.splitPending = false
+			}
 		}
 		ui.Row(c).Padding(5).Gap(10).Children(func() {
 			ui.Text(c, fmt.Sprintf(frame.Text("counts"), v.Files, frame.Document().Len()))
@@ -430,22 +436,26 @@ func (p *native) table(c *ui.Context) {
 	p.list.Key = func(index int) any { return index }
 	p.list.CellMenu = func(m *ui.Menu, row, col int) { p.menu(m) }
 	columns := []ui.TableColumn{{ID: "path", Title: frame.Text("file"), Width: 350}, {ID: "line", Title: frame.Text("line"), Width: 60}, {ID: "text", Title: frame.Text("text")}}
-	table := ui.Table(c, &p.list, columns, document.Len(), func(index, column int) {
-		row, _ := document.Row(index)
-		switch column {
-		case 0:
-			ui.Text(c, row.Path).SingleLine()
-		case 1:
-			ui.Text(c, fmt.Sprint(row.Line))
-		case 2:
-			ui.RichText(c, spans(row.Text, row.Ranges, style)...).SingleLine().Font("monospace")
-		}
-	}).Fill().Label(frame.Text("results")).DrawOver(func(_ *ui.Painter, _ ui.Rect) {
-		if p.document == document.Values().ID && p.readingVersion == frame.Reading().Version && p.deliveryPending == v.Delivery.Version && v.Delivery.Version != 0 {
-			p.deliveryConsumed = p.deliveryPending
-			p.deliveryPending = 0
-		}
+	var table ui.Element
+	viewui.ListHover(c, v.NoRowHover).Fill().Children(func() {
+		table = ui.Table(c, &p.list, columns, document.Len(), func(index, column int) {
+			row, _ := document.Row(index)
+			switch column {
+			case 0:
+				ui.Text(c, row.Path).SingleLine()
+			case 1:
+				ui.Text(c, fmt.Sprint(row.Line))
+			case 2:
+				ui.RichText(c, spans(row.Text, row.Ranges, style)...).SingleLine().Font("monospace")
+			}
+		}).Fill().Label(frame.Text("results")).DrawOver(func(_ *ui.Painter, _ ui.Rect) {
+			if p.document == document.Values().ID && p.readingVersion == frame.Reading().Version && p.deliveryPending == v.Delivery.Version && v.Delivery.Version != 0 {
+				p.deliveryConsumed = p.deliveryPending
+				p.deliveryPending = 0
+			}
+		})
 	})
+
 	if v.Disabled || v.Loading && !v.Ready {
 		table.Disabled(true)
 	}

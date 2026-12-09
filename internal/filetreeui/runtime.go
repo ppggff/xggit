@@ -29,7 +29,7 @@ type pane struct {
 	revealCurrent                                   bool
 	showColumns, showStats                          bool
 	columnResize                                    stdwidgets.ColumnResize
-	scene, selection, view, menuToken               string
+	scene, target, selection, view, menuToken       string
 	frame                                           filetreeview.Snapshot
 	values                                          filetreeview.Values
 	tree                                            ui.OutlineState[string]
@@ -39,6 +39,8 @@ type pane struct {
 	report                                          Report
 	opening                                         []filetreeview.MenuItem
 	openingToken, openingPath                       string
+	pressTarget                                     string
+	pressCanceled, released                         bool
 }
 type Runtime struct{ panes map[string]*pane }
 
@@ -82,21 +84,54 @@ func (p *pane) mount(frame filetreeview.Snapshot) {
 		p.columnsVersion = v.Reading.ColumnsVersion
 		p.columnsPending = false
 	}
-	if p.resetOpen || p.view != v.Reading.Rows {
+	rowsChanged := p.view != v.Reading.Rows
+	targetChanged := p.target != v.TargetKey
+	if targetChanged || v.Loading {
+		p.pressCanceled = true
+	}
+	if p.resetOpen || rowsChanged {
 		p.tree.Open.Clear()
 		for _, key := range v.Expanded {
 			p.tree.Open.Add(key)
 		}
 		p.resetOpen = false
 		p.view = v.Reading.Rows
+		p.tree.Generation++
 	}
-	if fresh || p.selection != v.SelectionToken {
-		p.cursor = -1
+	if fresh || targetChanged || p.selection != v.SelectionToken {
+		alreadySelected := !targetChanged && !rowsChanged && p.cursor >= 0 && p.cursor < p.tree.Rows() && p.tree.Item(p.cursor) == v.CurrentPath
+		p.revealCurrent = !alreadySelected && (!v.Reading.Installed || !installReading && p.selection != v.SelectionToken)
+		if !alreadySelected {
+			p.tree.List.Choose(-1)
+		}
 		p.selection = v.SelectionToken
-		p.revealCurrent = !v.Reading.Installed || !installReading
 	}
+	p.target = v.TargetKey
 	p.tree.Indent = 10
 	p.tree.List.Selected = &p.cursor
+}
+
+// The outline flattens its rows inside the SDK. Resolve a newly installed
+// selection or anchor beforehand so its first layout already has both.
+func (p *pane) visibleRow(roots []string, path string) int {
+	row := 0
+	var scan func([]string) bool
+	scan = func(keys []string) bool {
+		for _, key := range keys {
+			if key == path {
+				return true
+			}
+			row++
+			if p.tree.Open.Has(key) && scan(p.frame.Children(key)) {
+				return true
+			}
+		}
+		return false
+	}
+	if scan(roots) {
+		return row
+	}
+	return -1
 }
 func (p *pane) reading() filetreeview.Reading {
 	v := p.values.Reading

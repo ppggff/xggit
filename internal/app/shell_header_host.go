@@ -24,10 +24,14 @@ func (a *App) shellRoster() string {
 }
 func (a *App) shellHeaderToken(themes []themeSummary) string {
 	active := ""
+	detailsAvailable, detailsHidden := false, false
 	if s := a.current(); s != nil {
 		active = fmt.Sprintf("%p:%d:%d", s, s.commandEpoch, s.pages.Selection())
+		if p := s.current(); p != nil {
+			detailsAvailable, detailsHidden = s.unavailable == nil && detailsPanelAvailable(p), p.detailsHidden
+		}
 	}
-	return preferenceKey([]any{a.shellScene(), a.shellRoster(), a.sessions.Selection(), active, a.prefs.Sidebar, a.prefs.SidebarHidden, a.prefs.ToolbarSlots, a.prefs.ToolbarOrder, a.prefs.ToolbarUsage, a.workspacePanelOpen(), a.prefs.Theme, a.themeEditor.Open, a.prefs.Language, themes})
+	return preferenceKey([]any{a.shellScene(), a.shellRoster(), a.sessions.Selection(), active, detailsAvailable, detailsHidden, a.prefs.Sidebar, a.prefs.SidebarHidden, a.prefs.ToolbarSlots, a.prefs.ToolbarOrder, a.prefs.ToolbarUsage, a.workspacePanelOpen(), a.prefs.Theme, a.themeEditor.Open, a.prefs.Language, themes})
 }
 func (a *App) projectShellHeader(c *ui.Context, width float32) shellHeaderFrame {
 	themes := a.themeSummaries(c.Locale())
@@ -68,6 +72,17 @@ func (a *App) projectShellHeader(c *ui.Context, width float32) shellHeaderFrame 
 	v.Open.Tooltip = tr(c, "打开仓库 · ⌘O")
 	v.Navigate = control("快速跳转", "search", "navigation.open", uiCommandArgs{}, false)
 	v.Navigate.Tooltip = tr(c, "快速跳转 · ⌘K")
+	detailLabel, detailArgs, detailEnabled := "收起详情", uiCommandArgs{Panel: "details"}, false
+	if f.owner != nil && f.owner.current() != nil {
+		p := f.owner.current()
+		detailEnabled = f.owner.unavailable == nil && detailsPanelAvailable(p)
+		detailArgs.Repository, detailArgs.Page = a.repositoryCommandKey(f.owner), p.id
+		detailArgs.Visible = uiBool(p.detailsHidden)
+		if p.detailsHidden {
+			detailLabel = "显示详情"
+		}
+	}
+	v.Details = control(detailLabel, "detail", "layout.panel", detailArgs, !detailEnabled)
 	v.Menu = shellview.Control{Key: "app-menu", Label: tr(c, "应用菜单"), Tooltip: tr(c, "应用菜单"), Icon: "more", Color: paletteIcon(c, "more", a)}
 	if widgetDecorated(c, "icon", a) {
 		v.Menu.Color = paletteWidget(c, "icon", a)
@@ -123,7 +138,7 @@ func (a *App) projectShellHeader(c *ui.Context, width float32) shellHeaderFrame 
 		menu = append(menu, shellview.MenuItem{Control: control(entry.label, "", entry.id, args, (entry.id == "repo.close" || entry.id == "todo.open") && f.owner == nil)})
 	}
 	icons := []shellview.Icon{}
-	for _, name := range []string{"panel", "close", "plus", "search", "more", "folder", "code", "settings", "recent", "toc", "remote", "export"} {
+	for _, name := range []string{"panel", "close", "plus", "search", "more", "folder", "code", "settings", "recent", "toc", "remote", "export", "detail"} {
 		icons = append(icons, shellview.Icon{Name: name, SVG: appIcons[name]})
 	}
 	labels := []shellview.Label{}

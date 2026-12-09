@@ -35,7 +35,7 @@ func (a *App) catalogReadingValue() connectionview.Reading {
 func (a *App) connectionProjection(c *ui.Context, origin string) connectionFrame {
 	t := func(key string) string { return localize(c.Locale(), key) }
 	f := connectionFrame{origin: origin, run: a.commandRun(), store: a.catalog.store, savedSSH: map[string][]commandFormField{}, jobs: map[string]UICommandRequest{}, rows: map[string]bool{}, references: map[string]bool{}}
-	v := connectionview.Values{Style: a.connectionStyle(c), Available: a.catalog.store != nil, PanelToken: a.catalogPanelToken()}
+	v := connectionview.Values{NoRowHover: a.prefs.noListHover("repositories"), Style: a.connectionStyle(c), Available: a.catalog.store != nil, PanelToken: a.catalogPanelToken()}
 	var fields []connectionview.Field
 	var rows []connectionview.Row
 	var buttons []connectionview.Button

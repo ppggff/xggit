@@ -99,8 +99,11 @@ func emit(report *Report, key, source string) {
 		report.Actions = append(report.Actions, Action{Scene: report.Scene, Token: report.Token, Key: key, Source: source})
 	}
 }
-func button(c *ui.Context, control detailview.Control, icon *ui.SVG, scope string) ui.Element {
-	key := struct{ Scope, Key string }{scope, control.Key}
+func button(c *ui.Context, control detailview.Control, icon *ui.SVG, scope string, readingVersion uint64) ui.Element {
+	key := struct {
+		Scope, Key     string
+		ReadingVersion uint64
+	}{scope, control.Key, readingVersion}
 	if icon == nil {
 		return ui.Button(c.Key(key), control.Label).Tooltip(control.Tooltip).Disabled(control.Disabled).Selected(control.Selected)
 	}
@@ -183,6 +186,7 @@ func RenderWorkspace(c *ui.Context, v detailview.Workspace) (Slots, Report) {
 	})
 	return s, report
 }
+
 func (r *Runtime) menu(c *ui.Context, m *ui.Menu, frame detailview.Snapshot, name string, report *Report) {
 	chosen := -1
 	for i, item := range frame.Menu(name) {
@@ -227,17 +231,47 @@ func choices(c *ui.Context, frame detailview.Snapshot, group string, segmented b
 		}
 	}
 	v := frame.Values()
-	key := struct{ Scene, Token, Group string }{v.Scene, v.Token, group}
+	key := struct {
+		Scene, Document, Group string
+		ReadingVersion         uint64
+	}{v.Scene, v.DocumentID, group, v.ReadingVersion}
 	var e ui.Element
 	if segmented {
 		e = ui.Segmented(c.Key(key), &selected, names...)
 	} else {
 		e = ui.Tabs(c.Key(key), &selected, names...)
 	}
-	if e.Changed() && selected >= 0 && selected < len(items) && !items[selected].Disabled {
+	if !v.Disabled && e.Changed() && selected >= 0 && selected < len(items) && !items[selected].Disabled {
 		emit(report, items[selected].Key, "button")
 	}
 }
+
+func comparisonSwapButton(c *ui.Context, v detailview.Values, report *Report) {
+	// This control belongs to the ordered pair of commits. File reads and
+	// metadata updates only change whether a gesture may publish a command.
+	key := struct{ Action, Old, New string }{v.Swap.Key, v.Compared[0].OID, v.Compared[1].OID}
+	button := ui.Button(c.Key(key), v.Swap.Label).Label(v.Swap.Tooltip).Tooltip(v.Swap.Tooltip).AccessDisabled(v.Swap.Disabled)
+	type gesture struct{ held, blocked, releasedBlocked bool }
+	press := ui.Local(button, "swap-press", func() gesture { return gesture{} })
+	press.blocked = press.blocked || press.held && v.Swap.Disabled
+	button.ObserveInput(func(event ui.InputEvent) {
+		if event.Button != 0 {
+			return
+		}
+		switch event.Kind {
+		case ui.InputPointerDown:
+			*press = gesture{held: true, blocked: v.Swap.Disabled}
+		case ui.InputPointerUp:
+			press.releasedBlocked = press.held && (press.blocked || event.Canceled)
+			press.held = false
+		}
+	})
+	if button.Clicked() && !v.Swap.Disabled && !press.releasedBlocked {
+		emit(report, v.Swap.Key, "button")
+	}
+	press.releasedBlocked = false
+}
+
 func (r *Runtime) RenderDetail(c *ui.Context, frame detailview.Snapshot) (Slots, Report) {
 	v := frame.Values()
 	s := Slots{}
@@ -255,10 +289,7 @@ func (r *Runtime) RenderDetail(c *ui.Context, frame detailview.Snapshot) (Slots,
 		return s, report
 	}
 	p.ready = true
-	area := ui.Column(c.Key(struct {
-		Scene, Document string
-		Version         uint64
-	}{v.Scene, v.DocumentID, v.ReadingVersion})).Fill().Background(v.Background)
+	area := ui.Column(c.Key(v.Scene)).Fill().Background(v.Background)
 	measuredWidth := area.Bounds().W
 	if v.Working {
 		area.Draw(func(_ *ui.Painter, rect ui.Rect) {
@@ -268,7 +299,7 @@ func (r *Runtime) RenderDetail(c *ui.Context, frame detailview.Snapshot) (Slots,
 		})
 	}
 	area.Children(func() {
-		ui.Row(c.Key(v.Token)).Disabled(v.Disabled).Padding(3, 6).Gap(5).AlignItems(ui.Center).Children(func() {
+		ui.Row(c.Key("detail-toolbar")).Padding(3, 6).Gap(5).AlignItems(ui.Center).Children(func() {
 			if v.Working {
 				r.workingToolbar(c, frame, area.Bounds().W, &report)
 				return
@@ -281,38 +312,53 @@ func (r *Runtime) RenderDetail(c *ui.Context, frame detailview.Snapshot) (Slots,
 				if label == "" {
 					label = frame.Text("commit")
 				}
+				if v.Swap.Key != "" {
+					for i, row := range v.Compared {
+						if i == 1 {
+							comparisonSwapButton(c, v, &report)
+						}
+						ui.Text(c, row.Hash).Label(row.Side + " " + row.Hash).Font("monospace").FontSize(11).SingleLine().Ellipsis("…").MaxWidth(102).Tooltip(row.Side + " · " + row.Subject + "\n" + row.OID)
+					}
+					label = ""
+				}
 				ui.ButtonBase(c.Key("commit-menu")).Label(frame.Text("commit")).Tooltip(v.ComparisonTooltip).Padding(3, 5).Shrink(0).Menu(func(m *ui.Menu) { r.menu(c, m, frame, "commit", &report) }).Children(func() {
 					ui.Text(c, label+" ▾").Font("monospace").FontSize(11).SingleLine().MaxWidth(210).Ellipsis("…")
 				})
 				choices(c, frame, "stash", false, &report)
 				if v.ParentMenu.Key != "" {
-					b := ui.MenuButton(c.Key(struct{ Scene, Token, Name string }{v.Scene, v.Token, "parent"}), v.ParentMenu.Label, func(m *ui.Menu) { r.menu(c, m, frame, "parent", &report) }).Height(24).Padding(2, 7).Gap(4).AlignItems(ui.Center)
+					b := ui.MenuButton(c.Key(struct{ Scene, Name string }{v.Scene, "parent"}), v.ParentMenu.Label, func(m *ui.Menu) { r.menu(c, m, frame, "parent", &report) }).Height(24).Padding(2, 7).Gap(4).AlignItems(ui.Center)
 					if v.MenuDecorated {
 						b.Border(1, v.MenuBorder)
 					}
 				}
 			}
-			if v.OID != "" {
-				ui.Text(c.Key(v.Scene+":"+v.OID+":subject"), v.Subject).Selectable().Bold().SingleLine().Ellipsis("…").MinWidth(0).Shrink(1).Grow(1).Tooltip(v.Message)
+			if v.OID != "" && v.Swap.Key == "" {
+				ui.Text(c.Key("subject"), v.Subject).Selectable().Bold().SingleLine().Ellipsis("…").MinWidth(0).Shrink(1).Grow(1).Tooltip(v.Message)
 				if area.Bounds().W >= 850 {
-					ui.Text(c.Key(v.Scene+":"+v.OID+":author-compact"), v.Author).Selectable().ContextMenu(func(m *ui.Menu) { m.EditItems(); m.Separator(); r.menu(c, m, frame, "author", &report) }).SingleLine().MaxWidth(100).FontSize(10).TextColor(c.Theme().TextMuted).Tooltip(v.AuthorTooltip)
+					ui.Text(c.Key("author-compact"), v.Author).Selectable().ContextMenu(func(m *ui.Menu) { m.EditItems(); m.Separator(); r.menu(c, m, frame, "author", &report) }).SingleLine().MaxWidth(100).FontSize(10).TextColor(c.Theme().TextMuted).Tooltip(v.AuthorTooltip)
 				}
 				if area.Bounds().W >= 620 {
-					ui.Text(c.Key(v.Scene+":"+v.OID+":date"), v.Date).Selectable().FontSize(10).TextColor(c.Theme().TextMuted).Tooltip(v.DateTooltip)
+					ui.Text(c.Key("date"), v.Date).Selectable().FontSize(10).TextColor(c.Theme().TextMuted).Tooltip(v.DateTooltip)
 				}
 			} else {
 				ui.Box(c).Grow(1)
 			}
 			for _, control := range []detailview.Control{v.Comments, v.Info} {
-				if control.Key != "" && button(c, control, frame.Icon(control.Icon), v.Token).Clicked() {
-					emit(&report, control.Key, "button")
+				if control.Key != "" {
+					control.Disabled = control.Disabled && !v.Frozen
+					if button(c, control, frame.Icon(control.Icon), v.DocumentID, v.ReadingVersion).Clicked() {
+						emit(&report, control.Key, "button")
+					}
 				}
 			}
 			if v.Working {
 				ui.MenuButton(c.Key("working-menu"), frame.Text("commit"), func(m *ui.Menu) { r.menu(c, m, frame, "commit", &report) })
 			}
-			if v.Expand.Key != "" && button(c, v.Expand, frame.Icon(v.Expand.Icon), v.Token).Clicked() {
-				emit(&report, v.Expand.Key, "button")
+			if expand := v.Expand; expand.Key != "" {
+				expand.Disabled = expand.Disabled && !v.Frozen
+				if button(c, expand, frame.Icon(expand.Icon), v.DocumentID, v.ReadingVersion).Clicked() {
+					emit(&report, expand.Key, "button")
+				}
 			}
 		})
 		if v.CommentsOpen {
@@ -321,6 +367,10 @@ func (r *Runtime) RenderDetail(c *ui.Context, frame detailview.Snapshot) (Slots,
 		body := func() {
 			if v.Error != "" {
 				ui.Text(c, v.Error).SingleLine().Ellipsis("…").FillWidth().TextColor(c.Theme().Danger).Padding(5).Tooltip(v.Error)
+			}
+			if v.ListOnly {
+				s.Files = ui.Column(c.Key("files-only")).Fill()
+				return
 			}
 			if v.FilesHidden {
 				s.Body = ui.Column(c).Fill()
@@ -341,17 +391,25 @@ func (r *Runtime) RenderDetail(c *ui.Context, frame detailview.Snapshot) (Slots,
 		if height == 0 {
 			height = min(float32(220), max(float32(100), area.Bounds().H*.35))
 		}
-		var infoSlot, bodySlot ui.Element
-		if v.Disabled {
-			height = min(height, max(0, area.Bounds().H-100))
-			infoSlot = ui.Column(c).FillWidth().Height(height).Shrink(0)
-			ui.Box(c).FillWidth().Height(1).Shrink(0).Background(c.Theme().Border)
-			bodySlot = ui.Column(c).Grow(1).FillWidth().MinHeight(0)
-		} else {
-			infoSlot, bodySlot = split(c, "commit-info", v.Scene, v.Token, height, v.CommitInfoHeight, true, &report)
-		}
+		infoSlot, bodySlot := split(c, "commit-info", v.Scene, v.Token, height, v.CommitInfoHeight, true, &report)
 		infoSlot.Children(func() {
-			ui.Scroll(c).Label(frame.Text("info-body")).TrackScroll(&p.scroll).Fill().MinHeight(0).Padding(5, 8).Selectable().Children(func() {
+			ui.Scroll(c.Key(v.DocumentID)).Label(frame.Text("info-body")).TrackScroll(&p.scroll).Fill().MinHeight(0).Padding(5, 8).Selectable().Children(func() {
+				if v.Swap.Key != "" {
+					for i, item := range v.ComparedInfo {
+						if i > 0 {
+							ui.Box(c).FillWidth().Height(1).Margin(8, 0).Background(c.Theme().Border)
+						}
+						ui.Text(c, item.Title).Bold().FillWidth()
+						for _, line := range [][]ui.Span{item.Info.OID, item.Info.Author, item.Info.Committer} {
+							ui.RichText(c, line...).Font(item.Info.Font).FontSize(item.Info.FontSize).FillWidth()
+						}
+						for _, parent := range item.Parents {
+							ui.Text(c, frame.Text("parent-prefix")+parent).Font(item.Info.Font).FontSize(item.Info.FontSize).FillWidth()
+						}
+						ui.RichText(c, item.Info.Message...).Font(item.Info.Font).FontSize(item.Info.FontSize).Margin(5, 0, 0, 0).FillWidth()
+					}
+					return
+				}
 				info := v.CommitInfo
 				ui.RichText(c, info.OID...).Font(info.Font).FontSize(info.FontSize).TextColor(c.Theme().TextMuted).FillWidth()
 				ui.RichText(c.Key(struct{ Token, Role string }{v.Token, "author"}), info.Author...).Font(info.Font).FontSize(info.FontSize).FillWidth().ContextMenu(func(m *ui.Menu) { r.menu(c, m, frame, "author", &report) })
@@ -377,6 +435,10 @@ func (r *Runtime) RenderDetail(c *ui.Context, frame detailview.Snapshot) (Slots,
 	})
 	if v.BodyPlaceholder != "" {
 		s.Body.Children(func() { ui.Text(c, v.BodyPlaceholder).TextColor(c.Theme().TextMuted).Padding(12) })
+	}
+
+	if v.Disabled {
+		report.Actions = nil
 	}
 
 	return s, report

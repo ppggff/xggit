@@ -89,7 +89,7 @@ func (a *App) activityProjection(c *ui.Context, jobs []UIActivityJob) activityFr
 		Source string
 		Epoch  uint64
 	}{f.panel, f.open, f.sourceKey, f.epoch})
-	v := activityview.Values{Identity: identity, Open: a.activity.open, Active: len(jobs) > 0 || a.updates.job.busy, HasUpdate: a.activityHasUpdate(), Motion: !a.prefs.ActivityMotionDisabled}
+	v := activityview.Values{NoRecentHover: a.prefs.noListHover("recent"), Identity: identity, Open: a.activity.open, Active: len(jobs) > 0 || a.updates.job.busy, HasUpdate: a.activityHasUpdate(), Motion: !a.prefs.ActivityMotionDisabled}
 	v.Update, f.updateID, f.updateArgs = a.activityUpdateProjection(c.Locale())
 	rows := []activityview.Job{}
 	recentRows := []activityview.Recent{}

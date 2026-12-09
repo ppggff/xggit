@@ -72,6 +72,7 @@ type native struct {
 	readerFocusConsumed    uint64
 	focusWithin            bool
 	viewport               ui.Handle
+	diffViewportScale      float32
 	motionPending          bool
 	motionReady            bool
 	forceRestore           bool
@@ -137,6 +138,7 @@ func (n *native) failureReport(frame filebodyview.Snapshot, message string) Repo
 }
 
 func (n *native) mount(frame filebodyview.Snapshot) string {
+	frame = frame.RetainReaderPresentation(n.frame)
 	values, options, document := frame.Values(), frame.Options(), frame.Document()
 	if values.Scene == "" || values.DocumentID == "" {
 		return "文件正文缺少阅读目标身份"
@@ -204,7 +206,8 @@ func (n *native) mount(frame filebodyview.Snapshot) string {
 		n.document = ""
 		return n.mount(frame)
 	}
-	if n.diff != nil && (fresh || n.forceRestore || values.Disabled || n.kind != values.Kind || n.frame.Options().Layout != options.Layout || n.frame.Options().DiffSplitPercent != options.DiffSplitPercent) {
+	wasFrozen, frozen := n.frame.Surface().Loading, frame.Surface().Loading
+	if n.diff != nil && (fresh || n.forceRestore || !frozen && (values.Disabled || wasFrozen) || n.kind != values.Kind || n.frame.Options().Layout != options.Layout || n.frame.Options().DiffSplitPercent != options.DiffSplitPercent) {
 		n.diff.SetSplitWidthPercent(options.DiffSplitPercent)
 	}
 	n.frame, n.kind = frame, values.Kind

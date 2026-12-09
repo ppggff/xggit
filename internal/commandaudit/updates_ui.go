@@ -9,7 +9,8 @@ import (
 
 func updatesUISource(r *Report, rel string, file *ast.File) {
 	view, model, host := strings.HasPrefix(rel, "internal/updatesui/"), strings.HasPrefix(rel, "internal/updatesview/"), rel == "internal/app/updates_host.go"
-	if !view && !model && !host {
+	aboutHost := rel == "internal/app/about_host.go"
+	if !view && !model && !host && !aboutHost {
 		return
 	}
 	issue := func(reason string) { r.Violations = append(r.Violations, "updates "+reason+": "+rel) }
@@ -28,12 +29,26 @@ func updatesUISource(r *Report, rel string, file *ast.File) {
 				allowed = append(allowed, "github.com/egoist/mygo/ui/markdown")
 			}
 		}
-		if !host && (!slices.Contains(allowed, path) || name == "." || name == "_") {
+		if !host && !aboutHost && (!slices.Contains(allowed, path) || name == "." || name == "_") {
 			issue("UI imports authority")
 		}
 	}
 	for _, decl := range file.Decls {
 		fn, _ := decl.(*ast.FuncDecl)
+		if aboutHost && fn != nil {
+			required := map[string][]string{
+				"aboutAppMenu": {"a.invokeCommand(\"app.about\", \"menu\", uiCommandArgs{})"},
+				"consumeAboutActions": {"v.Token != a.aboutToken()", "action.Scene != v.Scene", "action.Token != v.Token",
+					"action.Key == v.Project.Key", "action.Key == v.Releases.Key", "a.ExecuteUICommand(request)"},
+				"resolveAboutLink": {"args.ProjectionToken != token", "url = aboutRepositoryURL", "url = aboutRepositoryURL + \"/releases\""},
+				"applyAboutLink":   {"v.token != a.aboutToken()", "a.about.openExternal(v.url)", "e.kernel.commitGuard("},
+			}
+			for _, text := range required[fn.Name.Name] {
+				if !strings.Contains(nodePublicationText(fn.Body), text) {
+					issue("About menu or original action guard missing")
+				}
+			}
+		}
 		if host && fn != nil && fn.Name.Name == "consumeUpdatesActions" {
 			for _, text := range []string{"a.commandRun() != f.run", "a.updates.panelSession != f.session", "a.updatesScene() != v.Scene", "a.updateProjectionToken() != v.Token", "action.Key != f.keys[action.Kind]", "f.requests[action.Kind]", "a.ExecuteUICommand(request)"} {
 				if !strings.Contains(nodePublicationText(fn.Body), text) {
@@ -41,8 +56,16 @@ func updatesUISource(r *Report, rel string, file *ast.File) {
 				}
 			}
 		}
-		if host {
-			if fn == nil || fn.Name.Name != "updatesView" {
+		if host || aboutHost {
+			viewName := "updatesView"
+			allowedCalls := []string{"updatesui.New", "a.updatesProjection", "a.updatesUI.Render", "frame.model.Values", "a.consumeUpdatesActions", "err.Error"}
+			allowedWrites := []string{"a.updatesUI", "a.error"}
+			if aboutHost {
+				viewName = "aboutView"
+				allowedCalls = []string{"updatesui.New", "a.aboutProjection", "a.about.renderer.Render", "a.consumeAboutActions"}
+				allowedWrites = []string{"a.about.renderer"}
+			}
+			if fn == nil || fn.Name.Name != viewName {
 				continue
 			}
 			ast.Inspect(fn.Body, func(n ast.Node) bool {
@@ -50,13 +73,13 @@ func updatesUISource(r *Report, rel string, file *ast.File) {
 				case *ast.FuncLit:
 					issue("assembly captures business closure")
 				case *ast.CallExpr:
-					if !slices.Contains([]string{"updatesui.New", "a.updatesProjection", "a.updatesUI.Render", "frame.model.Values", "a.consumeUpdatesActions", "err.Error"}, nodePublicationText(x.Fun)) {
+					if !slices.Contains(allowedCalls, nodePublicationText(x.Fun)) {
 						issue("assembly executes unbounded helper")
 					}
 				case *ast.AssignStmt:
 					if x.Tok != token.DEFINE {
 						for _, lhs := range x.Lhs {
-							if !slices.Contains([]string{"a.updatesUI", "a.error"}, nodePublicationText(lhs)) {
+							if !slices.Contains(allowedWrites, nodePublicationText(lhs)) {
 								issue("assembly writes business state")
 							}
 						}
@@ -80,6 +103,7 @@ func updatesUISource(r *Report, rel string, file *ast.File) {
 			}
 		}
 		markdownCalls := map[*ast.SelectorExpr]bool{}
+		linkCalls := map[*ast.SelectorExpr]bool{}
 		ast.Inspect(decl, func(n ast.Node) bool {
 			switch x := n.(type) {
 			case *ast.CallExpr:
@@ -87,6 +111,12 @@ func updatesUISource(r *Report, rel string, file *ast.File) {
 					markdownCalls[selector] = true
 					if len(x.Args) != 3 || strings.Join(strings.Fields(nodePublicationText(x.Args[2])), "") != "&markdown.Options{WrapCode:true,OnLink:func(string){}}" {
 						issue("release notes renderer has interactive options")
+					}
+				}
+				if selector, ok := x.Fun.(*ast.SelectorExpr); ok && nodePublicationText(selector) == "ui.Link" {
+					linkCalls[selector] = true
+					if len(x.Args) != 3 || nodePublicationText(x.Args[2]) != "\"\"" {
+						issue("link widget bypasses the semantic port")
 					}
 				}
 			case *ast.InterfaceType, *ast.ChanType:
@@ -117,7 +147,7 @@ func updatesUISource(r *Report, rel string, file *ast.File) {
 						text := settingsType(field.Type, aliases)
 						allowed := slices.Contains([]string{"string", "bool", "uint8", "uint64", "float32", "float64", "ui.Color"}, text)
 						if model {
-							allowed = allowed || slices.Contains([]string{"Section", "ActionKind", "Button"}, text)
+							allowed = allowed || slices.Contains([]string{"Section", "ActionKind", "Button", "Link"}, text)
 							for _, name := range field.Names {
 								allowed = allowed || x.Name.Name == "Snapshot" && !name.IsExported() && map[string]string{"values": "Values", "lines": "[]Line", "labels": "map[string]string"}[name.Name] == text
 							}
@@ -140,10 +170,13 @@ func updatesUISource(r *Report, rel string, file *ast.File) {
 				if pkg, ok := x.X.(*ast.Ident); ok && aliases[pkg.Name] == "github.com/egoist/mygo/ui" {
 					allowed := []string{"Color"}
 					if view {
-						allowed = []string{"Button", "Center", "Column", "Context", "Element", "End", "Modal", "PrimaryButton", "Progress", "Row", "Scroll", "Text"}
+						allowed = []string{"Button", "Center", "Column", "Context", "Element", "End", "Link", "Modal", "PrimaryButton", "Progress", "Row", "Scroll", "Text"}
 					}
 					if !slices.Contains(allowed, x.Sel.Name) {
 						issue("renderer uses unreviewed SDK entry")
+					}
+					if x.Sel.Name == "Link" && !linkCalls[x] {
+						issue("link widget bypasses the semantic port")
 					}
 				}
 				if view && slices.Contains([]string{"Window", "Application", "Services", "WriteClipboard", "OpenURL", "FileDialog", "Exec", "Run", "ReadFile", "WriteFile", "Use", "Provide"}, x.Sel.Name) {
@@ -157,7 +190,7 @@ func updatesUISource(r *Report, rel string, file *ast.File) {
 			if model {
 				required = map[string][]string{"New": {"lines: slices.Clone(lines)", "labels: maps.Clone(labels)"}, "Lines": {"return slices.Clone(s.lines)"}}
 			} else {
-				required = map[string][]string{"button": {"c.Key(button.Key)"}, "Render": {"c.Key(v.Scene)", "c.Key(v.Scene+\":close\")"}}
+				required = map[string][]string{"button": {"c.Key(button.Key)"}, "link": {"c.Key(link.Key)"}, "Render": {"c.Key(v.Scene)", "c.Key(v.Scene+\":close\")"}}
 			}
 			body := nodePublicationText(fn.Body)
 			for _, text := range required[fn.Name.Name] {

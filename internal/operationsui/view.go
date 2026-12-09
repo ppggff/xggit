@@ -134,7 +134,7 @@ func (r *Runtime) listView(c *ui.Context) {
 			if button.Clicked() {
 				r.emit(operationsview.Select, "", "", row.ID, "", "", !row.Expanded)
 			}
-			if button.Hovered() || row.Expanded {
+			if row.Expanded || !v.NoRowHover && button.Hovered() {
 				button.Background(c.Theme().SurfaceHover)
 			}
 			button.Children(func() {

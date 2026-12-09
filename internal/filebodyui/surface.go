@@ -9,7 +9,8 @@ func (n *native) control(c *ui.Context, control filebodyview.Control) {
 	if control.Key == "" {
 		return
 	}
-	b := ui.ButtonBase(c.Key(control.Key)).Role(ui.RoleButton).Label(control.Label).Tooltip(control.Tooltip).Disabled(control.Disabled).Padding(3, 5).Radius(3).Shrink(0)
+	key := struct{ Key, Document string }{control.Key, n.frame.Values().DocumentID}
+	b := ui.ButtonBase(c.Key(key)).Role(ui.RoleButton).Label(control.Label).Tooltip(control.Tooltip).Disabled(control.Disabled).Padding(3, 5).Radius(3).Shrink(0)
 	if control.Selected {
 		b.Background(c.Theme().Accent)
 	} else if b.Hovered() || b.FocusVisible() {
@@ -58,7 +59,8 @@ func (n *native) menuButton(c *ui.Context, icon, label string, items []filebodyv
 		return
 	}
 	values := n.frame.Values()
-	b := ui.ButtonBase(c).Role(ui.RoleButton).Label(label).Tooltip(label).Padding(3, 5).Radius(3).Shrink(0).Menu(func(m *ui.Menu) {
+	key := struct{ Icon, Label, Document, Token string }{icon, label, values.DocumentID, values.Token}
+	b := ui.ButtonBase(c.Key(key)).Role(ui.RoleButton).Label(label).Tooltip(label).Padding(3, 5).Radius(3).Shrink(0).Menu(func(m *ui.Menu) {
 		n.menu(m, items, values)
 		if icon == "file" && n.kind == "diff" && n.diff != nil {
 			line, ok := n.diff.SelectedLines()
@@ -120,14 +122,14 @@ func (r *Runtime) Render(c *ui.Context, frame filebodyview.Snapshot) Report {
 		return n.failureReport(frame, failure)
 	}
 	n.commentInput.Clear()
-	c = c.Key(struct{ Scene, Document string }{values.Scene, values.DocumentID})
+	c = c.Key(values.Scene)
 	surface := frame.Surface()
 	var toolbar, content ui.Element
 	var textReport Report
 	area := ui.Column(c).Fill().MinWidth(0)
 	compact := area.Bounds().W > 0 && area.Bounds().W < 580
 	area.Children(func() {
-		ui.Row(c).Disabled(surface.Loading).FillWidth().MinWidth(0).Padding(3, 5).Gap(4).AlignItems(ui.Center).Children(func() {
+		ui.Row(c.Key("file-toolbar")).FillWidth().MinWidth(0).Padding(3, 5).Gap(4).AlignItems(ui.Center).Children(func() {
 			n.control(c, surface.Panel)
 			label := surface.Path
 			if compact {

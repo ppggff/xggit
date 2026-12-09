@@ -32,7 +32,14 @@ func (tabs workspaceTabs) after(v *workspaceIntent) workspaceTabs {
 	case "repo.close":
 		return tabs.closeRepositories([]*session{v.owner})
 	case "page.close":
-		return tabs.closePage(v.page)
+		original := tabs.pages.Current()
+		for _, target := range slices.Backward(v.close) {
+			tabs = tabs.closePage(target)
+		}
+		if slices.Contains(v.close, original) && tabs.pages.Contains(v.page) {
+			tabs.pages.Select(v.page)
+		}
+		return tabs
 	}
 	return tabs
 }

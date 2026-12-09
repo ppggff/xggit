@@ -20,6 +20,7 @@ type Update struct {
 	RestartReady                      bool
 }
 type Values struct {
+	NoRecentHover                   bool
 	Identity                        string
 	Open, Active, HasUpdate, Motion bool
 	Update                          Update

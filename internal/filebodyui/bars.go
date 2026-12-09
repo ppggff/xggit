@@ -190,7 +190,7 @@ func (n *native) gotoPanel(c *ui.Context, bar ui.Element, g *stdreader.GoToLineB
 func (n *native) dockFind(c *ui.Context, anchor ui.Element, bar *stdreader.FindBar, host ui.Element, values filebodyview.Values, target string) {
 	anchor.Size(0, 0).PassThrough()
 	host.Children(func() {
-		panel := ui.Column(c.Key(fmt.Sprintf("find:%s:%d", target, anchor.ID()))).FillWidth().MinWidth(0).Role(ui.RoleToolbar)
+		panel := ui.Column(c.Key(fmt.Sprintf("%s:find:%s:%d", values.DocumentID, target, anchor.ID()))).FillWidth().MinWidth(0).Role(ui.RoleToolbar)
 		n.findPanel(c, panel, bar, values, target)
 		n.overlays = append(n.overlays, Input{Key: target, Element: panel})
 	})
@@ -198,7 +198,7 @@ func (n *native) dockFind(c *ui.Context, anchor ui.Element, bar *stdreader.FindB
 func (n *native) dockGoTo(c *ui.Context, anchor ui.Element, bar *stdreader.GoToLineBar, host ui.Element, values filebodyview.Values, target string) {
 	anchor.Size(0, 0).PassThrough()
 	host.Children(func() {
-		panel := ui.Column(c.Key(fmt.Sprintf("goto:%s:%d", target, anchor.ID()))).FillWidth().MinWidth(0).Role(ui.RoleDialog)
+		panel := ui.Column(c.Key(fmt.Sprintf("%s:goto:%s:%d", values.DocumentID, target, anchor.ID()))).FillWidth().MinWidth(0).Role(ui.RoleDialog)
 		n.gotoPanel(c, panel, bar, values, target)
 		n.overlays = append(n.overlays, Input{Key: target, Element: panel})
 	})
@@ -219,7 +219,7 @@ func (n *native) codeView(c *ui.Context, values filebodyview.Values) ui.Element 
 			mods, code := key.Mods, key.Key
 			root.OnShortcut(mods, code, func() { n.shortcut(values, "source", ui.InputEvent{Kind: ui.InputKeyDown, Mods: mods, Key: code}) })
 		}
-		stdreader.View(c.Key("reader"), n.code).Bind(&n.viewport).Grow(1).FillWidth().MinHeight(0).DrawOver(func(p *ui.Painter, rect ui.Rect) {
+		stdreader.View(c.Key(values.DocumentID), n.code).Bind(&n.viewport).Grow(1).FillWidth().MinHeight(0).DrawOver(func(p *ui.Painter, rect ui.Rect) {
 			n.paintMarks(p, rect, c.Theme().Accent)
 			if n.document == values.DocumentID && n.readingVersion == values.ReadingVersion && values.Delivery.Kind == "reveal" && values.Delivery.Version == values.ReadingVersion {
 				n.deliveryConsumed = values.Delivery.Version
@@ -233,6 +233,21 @@ func (n *native) diffView(c *ui.Context, values filebodyview.Values) ui.Element 
 	paintedOptions := n.frame.Options()
 	root := ui.Column(c.Key("diff")).MinWidth(0).MinHeight(0).Grow(1).FillWidth()
 	root.Children(func() {
+		if paintedOptions.DiffSources[0].Label != "" {
+			percent := n.diff.SplitWidthPercent()
+			if n.diff.Layout != editor.DiffSplit || percent <= 0 || percent >= 100 {
+				percent = 50
+			}
+			ui.Row(c.Key("diff-sources")).FillWidth().MinWidth(0).Shrink(0).Padding(2, 0, 2, n.diff.IndicatorWidth()).AlignItems(ui.Center).Children(func() {
+				for i, source := range paintedOptions.DiffSources {
+					if i == 1 && n.diff.Layout != editor.DiffSplit {
+						ui.Text(c, "→").FontSize(11).TextColor(c.Theme().TextMuted)
+					}
+					ui.Text(c, source.Label).Tooltip(source.Tooltip).FontSize(11).SingleLine().Ellipsis("…").Basis(0).
+						Grow([2]float32{percent, 100 - percent}[i]).MinWidth(0).Shrink(1).Padding(0, 6)
+				}
+			})
+		}
 		dock := ui.Row(c).FillWidth().MinWidth(0).Shrink(0).AlignItems(ui.Start).Padding(0, 0, 0, n.diff.IndicatorWidth())
 		var hosts [2]ui.Element
 		dock.Children(func() {
@@ -259,20 +274,37 @@ func (n *native) diffView(c *ui.Context, values filebodyview.Values) ui.Element 
 		n.diff.RenderSeparator = func(c *ui.Context, box ui.Element, sep *stdreader.DiffSeparator) { n.separator(c, box, sep, values) }
 		n.diffShortcuts(c, root, values)
 		n.commentAnnotations(c, root, values)
-		stdreader.DiffView(c.Key("reader"), n.diff).Bind(&n.viewport).Grow(1).FillWidth().MinHeight(0).DrawOver(func(p *ui.Painter, rect ui.Rect) {
-			n.diff.ApplyAnchor(c)
-			n.paintMarks(p, rect, c.Theme().Accent)
-			if n.document == values.DocumentID && n.readingVersion == values.ReadingVersion && n.kind == "diff" {
-				n.stagedExpansionVersion = 0
-				n.diffPaintedDocument = values.DocumentID
-				n.diffPaintedVersion = values.ReadingVersion
-				n.diffPaintedOptions = paintedOptions
-				if values.Delivery.Version == values.ReadingVersion {
-					if values.Delivery.Kind == "expand" || values.Delivery.Kind == "reveal" && !n.motionPending {
-						n.deliveryConsumed = values.Delivery.Version
+		// The viewport and its chrome are scene-owned. The inner editor owns
+		// document-specific selection, focus and in-progress gestures.
+		viewport := ui.Column(c.Key("diff-viewport")).Grow(1).FillWidth().MinWidth(0).MinHeight(0)
+		bounds := viewport.Bounds()
+		hasViewport := bounds.W > n.diff.IndicatorWidth() && bounds.H > 0
+		viewport.Draw(func(p *ui.Painter, r ui.Rect) {
+			n.diffViewportScale = p.Scale()
+			if !hasViewport && r.W > n.diff.IndicatorWidth() && r.H > 0 {
+				c.Invalidate()
+			}
+		})
+		if !hasViewport {
+			return
+		}
+		n.diff.Viewport, n.diff.ViewportScale = bounds, n.diffViewportScale
+		viewport.Children(func() {
+			stdreader.DiffView(c.Key(values.DocumentID), n.diff).Bind(&n.viewport).Grow(1).FillWidth().MinHeight(0).DrawOver(func(p *ui.Painter, rect ui.Rect) {
+				n.diff.ApplyAnchor(c)
+				n.paintMarks(p, rect, c.Theme().Accent)
+				if n.document == values.DocumentID && n.readingVersion == values.ReadingVersion && n.kind == "diff" {
+					n.stagedExpansionVersion = 0
+					n.diffPaintedDocument = values.DocumentID
+					n.diffPaintedVersion = values.ReadingVersion
+					n.diffPaintedOptions = paintedOptions
+					if values.Delivery.Version == values.ReadingVersion {
+						if values.Delivery.Kind == "expand" || values.Delivery.Kind == "reveal" && !n.motionPending {
+							n.deliveryConsumed = values.Delivery.Version
+						}
 					}
 				}
-			}
+			})
 		})
 	})
 	return root

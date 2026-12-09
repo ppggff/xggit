@@ -115,7 +115,8 @@ func collaborationDraft(state collaboration.State, space, pageID, editing string
 func (a *App) collaborationModel(s *session, p *page, compact bool, override *collaboration.Anchor, locales ...string) collaborationui.Model {
 	t := localeText(locales)
 	todo := p.todoListValue()
-	m := collaborationui.Model{Scroll: todo.Scroll, ListScroll: todo.ListScroll, Scene: p.id + "/collaboration", Repository: a.repositoryCommandKey(s), Page: p.id, Compact: compact, Collapsed: cloneFlags(p.collaboration.Collapsed), Selected: todo.Selected, Thread: p.collaboration.Thread, Query: todo.Query, Filter: todo.Filter, Editing: commentEditorTarget(p.collaboration.Editing), Error: t(a.collaboration.err)}
+	m := collaborationui.Model{NoRowHover: a.prefs.noListHover("todo"), Scroll: todo.Scroll, ListScroll: todo.ListScroll, Scene: p.id + "/collaboration", Repository: a.repositoryCommandKey(s), Page: p.id, Compact: compact, Collapsed: cloneFlags(p.collaboration.Collapsed), Selected: todo.Selected, Thread: p.collaboration.Thread, Query: todo.Query, Filter: todo.Filter, Editing: commentEditorTarget(p.collaboration.Editing), Error: t(a.collaboration.err)}
+	m.DetailsHidden = !compact && p.kind == "todo" && p.detailsHidden
 	if len(locales) > 0 && language(locales[0]) == "en" {
 		m.Labels = englishCollaborationLabels
 	}

@@ -37,6 +37,9 @@ func historyUISource(r *Report, rel string, file *ast.File) {
 		}
 	}
 	for _, decl := range file.Decls {
+		if fn, ok := decl.(*ast.FuncDecl); rowModel && ok && fn.Name.Name == "NewCommitRows" && !strings.Contains(nodePublicationText(fn.Body), "style.Shared = maps.Clone(style.Shared)") {
+			issue("comparison styling shares mutable row state")
+		}
 		fn, _ := decl.(*ast.FuncDecl)
 		if gen, ok := decl.(*ast.GenDecl); ok && gen.Tok == token.VAR {
 			issue("UI retains global authority")
@@ -126,7 +129,7 @@ func historyUISource(r *Report, rel string, file *ast.File) {
 							allowed = allowed || slices.Contains([]string{"IntentKind", "Control", "Field", "Reading", "ColumnLayout", "stdwidgets.ListPosition", "[]string", "[]Choice", "[]Control", "[]MenuItem", "[]Condition", "[]Record", "[]TextRange", "[]Edge", "[]Badge", "[]Range", "[]ColumnWidth", "[]NamedControl"}, typ)
 							for _, name := range field.Names {
 								allowed = allowed || x.Name.Name == "GraphFocus" && name.Name == "Edges" && typ == "[]bool" || x.Name.Name == "Icon" && name.Name == "Image" && typ == "*ui.SVG" || x.Name.Name == "MenuSnapshot" && !name.IsExported() && map[string]string{"scope": "string", "failure": "string", "items": "[]MenuItem"}[name.Name] == typ || x.Name.Name == "Snapshot" && !name.IsExported() && map[string]string{"doc": "historyrow.Document", "commitStyle": "CommitStyle", "badges": "map[string][]Badge", "rowByOID": "map[string]int", "firstFocusedChild": "[]int", "parentLinks": "[]parentLink", "commitFocus": "[]uint8", "focus": "[]GraphFocus", "find": "FindMatcher", "values": "Values", "rows": "[]Row", "style": "Style", "icons": "[]Icon", "labels": "map[string]string"}[name.Name] == typ
-								allowed = allowed || rowModel && x.Name.Name == "CommitStyle" && map[string]string{"Text": "historyrow.Format", "Now": "time.Time", "Palette": "[5]ui.Color"}[name.Name] == typ
+								allowed = allowed || rowModel && x.Name.Name == "CommitStyle" && map[string]string{"Text": "historyrow.Format", "Now": "time.Time", "Palette": "[5]ui.Color", "Shared": "map[string]bool"}[name.Name] == typ
 								allowed = allowed || findModel && x.Name.Name == "FindMatcher" && name.Name == "pattern" && typ == "*regexp.Regexp"
 							}
 						} else {

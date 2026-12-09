@@ -28,7 +28,7 @@ func settingsDraftRoute() commandRoute {
 		func(*auxiliaryIntent, settingsEditRequest) commandInvocation { return commandInvocation{} })
 }
 
-var settingsDraftFields = []string{"automationContentRead", "automationEnabled", "autoUpdateChecks", "font", "fontSize", "tabWidth", "hashLength", "graphLaneSpacing", "historyBatch", "autoHistoryLimit", "diffContext", "diffMarkerPosition", "columns", "diffWrap", "sourceWrap", "blameWrap", "searchContextWrap", "markdownCodeWrap", "commandOutputWrap", "showWhitespace", "theme", "language", "hoverModifier", "activityMotion", "toolbarSlots", "gitExecutable", "recordOperations", "logLevel", "logSave", "logCaptureGit", "logFileMiB", "logFiles", "logDays", "logOutputKiB"}
+var settingsDraftFields = append([]string{"automationContentRead", "automationEnabled", "autoUpdateChecks", "font", "fontSize", "tabWidth", "hashLength", "graphLaneSpacing", "historyBatch", "autoHistoryLimit", "diffContext", "diffMarkerPosition", "columns", "diffWrap", "sourceWrap", "blameWrap", "searchContextWrap", "markdownCodeWrap", "commandOutputWrap", "showWhitespace", "theme", "language", "hoverModifier", "activityMotion", "toolbarSlots", "gitExecutable", "recordOperations", "logLevel", "logSave", "logCaptureGit", "logFileMiB", "logFiles", "logDays", "logOutputKiB"}, listHoverFields()...)
 
 // Keep the shared wrap field callable by older commands. The form displays the separate fields.
 var settingsEditNames = append(slices.Clone(settingsDraftFields), "wrap")
@@ -59,6 +59,7 @@ type UISettingsNumberState struct {
 }
 
 func cloneReadingPrefs(d readingPrefs) readingPrefs {
+	d.ListHoverDisabled = slices.Clone(d.ListHoverDisabled)
 	d.SourceWrap = sourceWrapOverride(d.Wrap, sourceWrapValue(d.Wrap, d.SourceWrap))
 	if d.AutomationContentRead != nil {
 		x := *d.AutomationContentRead
@@ -205,6 +206,13 @@ func (a *App) resolveSettingsFields(args settingsEditRequest, requireOpen bool) 
 		be := f.Value != "true" && f.Value != "false"
 		n, ne := strconv.Atoi(f.Value)
 		invalid := false
+		if list := listHoverList(f.Name); list != "" {
+			if be {
+				return nil, fmt.Errorf("设置草稿选项无效：%s", f.Name)
+			}
+			d.ListHoverDisabled = setListHover(d.ListHoverDisabled, list, b)
+			continue
+		}
 		switch f.Name {
 		case "font":
 			d.Font = f.Value
@@ -404,5 +412,5 @@ func settingsDraftDefinition() commandDefinition {
 	def := func(id string, handler commandHandler, admission commandAdmission, undo commandUndo, contract commandContract, title, action string, repo, page, async bool, args ...UIParameter) commandDefinition {
 		return commandDefinition{handler: handler, contract: contract, admission: admission, undo: undo, UICommandSpec: UICommandSpec{ID: id, Title: title, Parameters: args}, repository: repo, page: page, async: async, action: action}
 	}
-	return def("settings.edit", handleSettingsDraft, admitResolved, undoNone, contract(availableBase, stateSettingsDraft, resultAuxiliary), "编辑设置草稿", "settings-draft", false, false, false, UIParameter{Name: "fields", Title: "设置草稿", Type: "object[]", Fields: []UIParameter{choice("name", "设置字段", settingsEditNames...), str("value", "草稿值", true)}}, str("projectionToken", "设置草稿版本", false), UIParameter{Name: "category", Title: "设置分类", Type: "string", Enum: []string{"general", "reading", "repository", "connection", "diagnostics"}}, str("query", "搜索设置项", false), UIParameter{Name: "reveal", Title: "定位设置项", Type: "string", Enum: settingsEditNames})
+	return def("settings.edit", handleSettingsDraft, admitResolved, undoNone, contract(availableBase, stateSettingsDraft, resultAuxiliary), "编辑设置草稿", "settings-draft", false, false, false, UIParameter{Name: "fields", Title: "设置草稿", Type: "object[]", Fields: []UIParameter{choice("name", "设置字段", settingsEditNames...), str("value", "草稿值", true)}}, str("projectionToken", "设置草稿版本", false), UIParameter{Name: "category", Title: "设置分类", Type: "string", Enum: []string{"general", "reading", "list-hover", "repository", "connection", "diagnostics"}}, str("query", "搜索设置项", false), UIParameter{Name: "reveal", Title: "定位设置项", Type: "string", Enum: settingsEditNames})
 }

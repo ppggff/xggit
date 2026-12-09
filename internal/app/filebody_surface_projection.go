@@ -90,6 +90,9 @@ func (a *App) projectFileBodySurface(c *ui.Context, s *session, p *page) (fileBo
 		v.Ignore = f.control(text("忽略空白"), "", "", "comparison.configure", uiCommandArgs{IgnoreSpace: uiBool(false)}, false, false)
 	}
 	if p.preview == 0 && p.hasDiff() {
+		if p.kind == "compare" && p.explicitCommitComparison() {
+			v.FileMenu = append(v.FileMenu, f.item(text("查看修改此文件的提交"), "layout.panel", uiCommandArgs{Panel: "comparison-file-history", Visible: uiBool(true)}, false, false))
+		}
 		label, tip, icon, columns := text("双栏 Diff"), text("当前双栏 · 点击切换为单栏"), "diff-double", "1"
 		if a.effectiveReadingOptions(p).Layout == 1 {
 			label, tip, icon, columns = text("单栏 Diff"), text("当前单栏 · 点击切换为双栏"), "diff-single", "2"

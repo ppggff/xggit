@@ -12,6 +12,20 @@ from urllib.parse import urlsplit
 import importlib.util
 
 ROOT=Path(__file__).resolve().parent.parent
+RELEASE_NOTES_RESOURCE = "ReleaseNotes.md"
+
+def bundle_release_notes(contents, source):
+    target = contents / "Resources" / RELEASE_NOTES_RESOURCE
+    if not source:
+        target.unlink(missing_ok=True)
+        return
+    with Path(source).open("rb") as stream:
+        notes = stream.read((64 << 10) + 1)
+    if not notes.strip() or len(notes) > 64 << 10:
+        raise ValueError("release notes must contain up to 64 KiB of UTF-8 Markdown")
+    notes.decode("utf-8")
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_bytes(notes)
 
 def profile():
     data={}
@@ -41,6 +55,7 @@ def main():
         raise ValueError('An isolated state directory requires an absolute path and the test channel')
     bundle=ROOT/'build/xggit.app/Contents'
     (bundle/'MacOS').mkdir(parents=True,exist_ok=True)
+    bundle_release_notes(bundle, os.environ.get("XGGIT_RELEASE_NOTES"))
     info={'CFBundleName':'xggit','CFBundleDisplayName':'xggit','CFBundleIdentifier':data['identifier'],'CFBundleExecutable':'xggit','CFBundleIconFile':'xggit.icns','CFBundlePackageType':'APPL','CFBundleShortVersionString':data['version'].split('-')[0],'NSHighResolutionCapable':True,'XGGitVersion':data['version'],'XGGitChannel':data['channel'],'XGGitUpdateFeed':data['feed'],'XGGitUpdateKey':data['publicKey']}
     if state:
         info['XGGitStateDirectory'] = state

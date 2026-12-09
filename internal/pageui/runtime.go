@@ -30,6 +30,8 @@ type Runtime struct {
 	tags          map[string]*nativeReading
 	headerOpening pageview.Header
 	marksOpening  pageview.Header
+	tabMenuToken  string
+	tabMenuID     string
 }
 
 func New() *Runtime { return &Runtime{tags: map[string]*nativeReading{}} }
@@ -101,7 +103,21 @@ func (r *Runtime) compactPageTabs(c *ui.Context, frame pageview.Header, tabs []p
 	if v.MenuDecorated {
 		menu.Border(1, v.MenuBorder)
 	}
+	menu.ContextMenu(func(m *ui.Menu) { r.pageTabMenu(m, v.Token, tabs[active], report) })
 	ui.Box(c).Grow(1).MinWidth(0)
+}
+
+func (r *Runtime) pageTabMenu(m *ui.Menu, token string, tab pageview.Tab, report *Report) {
+	for _, item := range tab.CloseMenu {
+		if item.Key != "" && m.Item(item.Label).Disabled(item.Disabled).Chosen() {
+			if !item.Disabled && token == r.tabMenuToken && tab.ID == r.tabMenuID {
+				emit(report, item.Key, "menu")
+			}
+			r.tabMenuToken, r.tabMenuID = "", ""
+			return
+		}
+	}
+	r.tabMenuToken, r.tabMenuID = token, tab.ID
 }
 
 func (r *Runtime) markMenu(c *ui.Context, frame pageview.Header, report *Report) {
@@ -170,7 +186,9 @@ func (r *Runtime) RenderHeader(c *ui.Context, frame pageview.Header) Report {
 				r.compactPageTabs(c, frame, tabs, active, &report)
 			} else if len(tabs) > 0 {
 				slot := ui.Column(c.Key("page-tabs-scroll")).Grow(1).Basis(0).MinWidth(0).Shrink(1)
-				control, candidate, doubleClick := viewui.ScrollingTabs(c, slot, v.TabsIdentity, active, names, true)
+				control, candidate, doubleClick := viewui.ScrollingTabs(c, slot, v.TabsIdentity, active, names, true, func(tab ui.Element, i int) {
+					tab.ContextMenu(func(m *ui.Menu) { r.pageTabMenu(m, v.Token, tabs[i], &report) })
+				})
 				if doubleClick == active {
 					emit(&report, tabs[active].TopKey, "button")
 				}
@@ -184,7 +202,7 @@ func (r *Runtime) RenderHeader(c *ui.Context, frame pageview.Header) Report {
 					emit(&report, control.Key, "button")
 				}
 			}
-			for _, control := range []pageview.Control{v.Close, v.Details, v.Task} {
+			for _, control := range []pageview.Control{v.Close, v.Task} {
 				if control.Key != "" && button(c, control, frame.Icon(control.Icon)).Clicked() {
 					emit(&report, control.Key, "button")
 				}

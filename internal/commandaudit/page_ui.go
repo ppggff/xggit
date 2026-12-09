@@ -43,7 +43,7 @@ func pageUISource(r *Report, rel string, file *ast.File) {
 	fields := map[string]map[string]string{}
 	if view {
 		fields = map[string]map[string]string{
-			"Icon": {"SVG": "*ui.SVG"}, "Header": {"values": "HeaderValues", "tabs": "[]Tab", "icons": "[]Icon", "markMenu": "[]MarkMenu"}, "MarkMenu": {"Clear": "Control", "Descriptions": "[]string", "Saves": "[]MarkSaveMenu"}, "MarkSaveMenu": {"Choices": "[]Control"}, "HeaderValues": {"Back": "Control", "Forward": "Control", "Close": "Control", "Details": "Control", "Task": "Control"},
+			"Icon": {"SVG": "*ui.SVG"}, "Header": {"values": "HeaderValues", "tabs": "[]Tab", "icons": "[]Icon", "markMenu": "[]MarkMenu"}, "MarkMenu": {"Clear": "Control", "Descriptions": "[]string", "Saves": "[]MarkSaveMenu"}, "MarkSaveMenu": {"Choices": "[]Control"}, "HeaderValues": {"Back": "Control", "Forward": "Control", "Close": "Control", "Task": "Control"}, "Tab": {"CloseMenu": "[3]Control"},
 			"Message": {"values": "MessageValues", "labels": "[]Label", "icons": "[]Icon"}, "MessageValues": {"Reading": "Reading", "CopyHash": "Control", "CopyMessage": "Control", "Close": "Control"},
 			"Tag": {"values": "TagValues", "labels": "[]Label", "icons": "[]Icon"}, "TagValues": {"Info": "TagInfo", "Reading": "Reading", "CopyObject": "Control", "CopyTarget": "Control", "Locate": "Control"},
 		}
@@ -69,9 +69,10 @@ func pageUISource(r *Report, rel string, file *ast.File) {
 			}
 			if renderer {
 				nativeGuards := map[string][]string{
-					"RenderHeader":    {"viewui.ScrollingTabs(c, slot, v.TabsIdentity, active, names, true)", "doubleClick == active", "emit(&report, tabs[active].TopKey, \"button\")", "emit(&report, tabs[candidate].ActivateKey, \"button\")", "r.compactPageTabs(c, frame, tabs, active, &report)"},
+					"RenderHeader":    {"viewui.ScrollingTabs(c, slot, v.TabsIdentity, active, names, true,", "r.pageTabMenu(m, v.Token, tabs[i], &report)", "doubleClick == active", "emit(&report, tabs[active].TopKey, \"button\")", "emit(&report, tabs[candidate].ActivateKey, \"button\")", "r.compactPageTabs(c, frame, tabs, active, &report)"},
 					"markMenu":        {"r.marksOpening = frame", "opening.Values().Token == report.Token", "emit(report, row.Clear.Key, \"menu\")", "emit(report, choice.Key, \"menu\")"},
-					"compactPageTabs": {"r.headerOpening = frame", "scope.Token", "original[chosen].ActivateKey"},
+					"compactPageTabs": {"r.headerOpening = frame", "scope.Token", "original[chosen].ActivateKey", "r.pageTabMenu(m, v.Token, tabs[active], report)"},
+					"pageTabMenu":     {"token == r.tabMenuToken", "tab.ID == r.tabMenuID", "emit(report, item.Key, \"menu\")"},
 					"RenderMessage":   {"p.scene != v.Scene", "p.document != v.Token", "open := v.Open", "&open"},
 					"RenderTag":       {"p.version != v.ReadingVersion", "p.version = v.ReadingVersion", "TrackScroll(&p.scroll)"},
 					"TagReading":      {"Version: p.version"},

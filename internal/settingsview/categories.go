@@ -2,7 +2,7 @@ package settingsview
 
 // Categories organize one shared draft; they never own preference values.
 func Categories() []Choice {
-	return []Choice{{Value: "general", Label: "通用与外观"}, {Value: "reading", Label: "阅读与 Diff"}, {Value: "repository", Label: "仓库与加载"}, {Value: "connection", Label: "连接与自动化"}, {Value: "diagnostics", Label: "诊断"}}
+	return []Choice{{Value: "general", Label: "通用与外观"}, {Value: "reading", Label: "阅读与 Diff"}, {Value: "list-hover", Label: "列表悬停"}, {Value: "repository", Label: "仓库与加载"}, {Value: "connection", Label: "连接与自动化"}, {Value: "diagnostics", Label: "诊断"}}
 }
 func NormalizeCategory(value string) string {
 	for _, category := range Categories() {
@@ -14,6 +14,8 @@ func NormalizeCategory(value string) string {
 }
 func FieldCategory(name string) string {
 	switch name {
+	case "historyRowHover", "filesRowHover", "sidebarRowHover", "searchRowHover", "blameRowHover", "todoRowHover", "navigatorRowHover", "versionFilesRowHover", "repositoriesRowHover", "operationsRowHover", "diagnosticsRowHover", "searchRecordsRowHover", "recentRowHover", "commandLibraryRowHover", "draftsRowHover", "settingsResultsRowHover":
+		return "list-hover"
 	case "font", "fontSize", "tabWidth", "hashLength", "graphLaneSpacing", "diffContext", "diffMarkerPosition", "columns", "wrap", "diffWrap", "sourceWrap", "blameWrap", "searchContextWrap", "markdownCodeWrap", "commandOutputWrap", "showWhitespace", "hoverModifier":
 		return "reading"
 	case "historyBatch", "autoHistoryLimit", "gitExecutable":

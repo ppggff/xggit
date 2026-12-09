@@ -6,9 +6,78 @@ import (
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/editor"
 	"math"
+	"slices"
+	"strings"
 	"testing"
 	"xggit/internal/filebodyview"
 )
+
+func TestDiffFoldControlsPaintOnFirstFrameAfterProjection(t *testing.T) {
+	patch := editor.FilePatch{Hunks: []editor.PatchHunk{{OldStart: 1, OldLines: 90, NewStart: 1, NewLines: 90}}}
+	for line := 1; line <= 90; line++ {
+		text := " " + strings.Repeat("context ", 16)
+		if line == 30 || line == 70 {
+			patch.Hunks[0].Lines = append(patch.Hunks[0].Lines, "-old", "+new")
+		} else {
+			patch.Hunks[0].Lines = append(patch.Hunks[0].Lines, text)
+		}
+	}
+	headers := []editor.PatchHunk{{OldStart: 30, OldLines: 1, NewStart: 30, NewLines: 1}, {OldStart: 70, OldLines: 1, NewStart: 70, NewLines: 1}}
+	for _, layout := range []editor.DiffLayout{editor.DiffSplit, editor.DiffUnified} {
+		for _, wrap := range []bool{false, true} {
+			const width, height = 850, 385
+			makeReader := func() *stdreader.DiffState {
+				d := &stdreader.DiffState{
+					DynamicHunks: true, FixedIndicators: true, Viewport: ui.Rect{W: width, H: height}, ViewportScale: 2,
+					DiffState: editor.DiffState{Layout: layout, Wrap: wrap, ContextLines: 3, ExpansionLines: 4, Font: ui.Font{Family: "monospace", Size: 12}},
+				}
+				if !d.SetFullPatch(patch) {
+					t.Fatal("invalid fixture")
+				}
+				d.SetFullPatchHeaders(headers)
+				return d
+			}
+			d := makeReader()
+			var paints [][]ui.Rect
+			tt := ui.NewTester(func(c *ui.Context) {
+				var foldRects []ui.Rect
+				d.RenderSeparator = func(_ *ui.Context, row ui.Element, sep *stdreader.DiffSeparator) {
+					if sep.Hunk != nil && (sep.Hunk.Before != nil || sep.Hunk.After != nil) {
+						row.Draw(func(_ *ui.Painter, bounds ui.Rect) { foldRects = append(foldRects, bounds) })
+					}
+				}
+				stdreader.DiffView(c, d).Fill()
+				c.Root().DrawOver(func(*ui.Painter, ui.Rect) { paints = append(paints, foldRects) })
+			}, width, height)
+			tt.SetScale(2)
+			tt.SetLocale("en")
+			tt.SetLocale("zh-Hans")
+			// A different document starts with a new native DiffState.
+			d = makeReader()
+			paints = nil
+			tt.Frame()
+			check := func(phase string) {
+				t.Helper()
+				if len(paints) == 0 || len(paints[0]) == 0 {
+					t.Fatalf("%s layout=%v wrap=%v: fold row positions by paint: %v", phase, layout, wrap, paints)
+				}
+				for _, paint := range paints[1:] {
+					if !slices.Equal(paints[0], paint) {
+						t.Fatalf("%s layout=%v wrap=%v: fold row positions by paint: %v", phase, layout, wrap, paints)
+					}
+				}
+			}
+			check("replaced document")
+			paints = nil
+			region := d.VisibleHunks()[0].After
+			if region == nil || !d.ExpandRegionAt(region.Start, "down", "below") {
+				t.Fatal("fixture has no lower gap to expand")
+			}
+			tt.Frame()
+			check("expanded hunk")
+		}
+	}
+}
 
 func TestPublishedExpansionPreservesNativeAdjacentCodeGeometry(t *testing.T) {
 	document := motionDocument()

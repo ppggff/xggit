@@ -13,6 +13,7 @@ func taskOwnershipSource(r *Report, rel string, file *ast.File) {
 	calls := map[*ast.SelectorExpr]*ast.CallExpr{}
 	fileTaskCalls := map[*ast.CallExpr]bool{}
 	independentDirectoryCalls := map[*ast.CallExpr]bool{}
+	independentComparisonCalls := map[*ast.CallExpr]bool{}
 	independentReferenceCalls := map[*ast.CallExpr]bool{}
 	independentSnapshotCalls := map[*ast.CallExpr]bool{}
 	bodyReadCalls := map[*ast.CallExpr]bool{}
@@ -29,6 +30,20 @@ func taskOwnershipSource(r *Report, rel string, file *ast.File) {
 			ast.Inspect(fn.Body, func(n ast.Node) bool {
 				if call, ok := n.(*ast.CallExpr); ok {
 					independentDirectoryCalls[call] = true
+				}
+				return true
+			})
+		}
+		if fn, ok := decl.(*ast.FuncDecl); ok && rel == "internal/app/comparison_history.go" && fn.Name.Name == "maintainComparisonHistoryRead" {
+			body := nodePublicationText(fn.Body)
+			for _, required := range []string{"a.navigationFocus() == focus", "a.foregroundPage(owner, p)", "p.repo == repo", "comparisonHistoryVisible(p)", "a.comparisonHistoryQuery(p) == query"} {
+				if !strings.Contains(body, required) {
+					r.Violations = append(r.Violations, "comparison history publisher loses page or query guard: "+required)
+				}
+			}
+			ast.Inspect(fn.Body, func(n ast.Node) bool {
+				if call, ok := n.(*ast.CallExpr); ok {
+					independentComparisonCalls[call] = true
 				}
 				return true
 			})
@@ -122,6 +137,9 @@ func taskOwnershipSource(r *Report, rel string, file *ast.File) {
 
 		if independentDirectoryCalls[call] && s.Sel.Name == "runTask" && call != nil && len(call.Args) == 8 && !call.Ellipsis.IsValid() {
 			valid = nodePublicationText(call.Args[0]) == "nil" && nodePublicationText(call.Args[1]) == "nil" && nodePublicationText(call.Args[2]) == "&p.treeJob" && nodePublicationText(call.Args[4]) == `"rebuild-directory"` && nodePublicationText(call.Args[5]) == "resources" && nodePublicationText(call.Args[6]) == "discardCanceledRead"
+		}
+		if independentComparisonCalls[call] && s.Sel.Name == "runTask" && call != nil && len(call.Args) == 8 && !call.Ellipsis.IsValid() {
+			valid = nodePublicationText(call.Args[0]) == "nil" && nodePublicationText(call.Args[1]) == "nil" && nodePublicationText(call.Args[2]) == "&active.job" && nodePublicationText(call.Args[3]) == "repo.Location()" && nodePublicationText(call.Args[4]) == `"comparison-history"` && nodePublicationText(call.Args[5]) == "resources" && nodePublicationText(call.Args[6]) == "discardCanceledRead"
 		}
 
 		if !valid {

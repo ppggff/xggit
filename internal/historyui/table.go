@@ -5,6 +5,7 @@ import (
 	"github.com/egoist/mygo/ui"
 	"xggit/internal/historycommand"
 	"xggit/internal/historyview"
+	"xggit/internal/viewui"
 )
 
 func (p *pane) selection(mode string) {
@@ -91,54 +92,65 @@ func (p *pane) table(c *ui.Context, v historyview.Values, width float32) {
 
 	lastIndex := -1
 	var row historyview.Row
-	table := ui.Table(c.Key(v.TargetKey), &p.list, columns, frame.Count(), func(index, col int) {
-		if col == 0 {
-			p.anchor.TableRow(c, index)
-		}
-		if lastIndex != index {
-			row = frame.Row(index)
-			lastIndex = index
-		}
-		switch keys[col] {
-		case "graph":
-			p.graphCell(c, v, row, index)
-		case "subject":
-			line := ui.Row(c).Height(18).FillWidth().Gap(5).AlignItems(ui.Center)
-			cellWidth := line.Bounds().W
-			if cellWidth <= 0 {
-				cellWidth = max(100, width-350)
+	var table ui.Element
+	viewui.ListHover(c, v.NoRowHover).Fill().Children(func() {
+		table = ui.Table(c.Key(v.TargetKey), &p.list, columns, frame.Count(), func(index, col int) {
+			if col == 0 {
+				p.anchor.TableRow(c, index)
 			}
-			line.Children(func() {
-				if row.OID == v.FindTarget {
-					ui.Box(c.Key("current-match")).Width(3).Height(14).Shrink(0).Radius(1).Background(c.Theme().Focus).PassThrough()
+			if lastIndex != index {
+				row = frame.Row(index)
+				lastIndex = index
+			}
+			opacity := float32(1)
+			if row.Dimmed {
+				opacity = .48
+			}
+			switch keys[col] {
+			case "graph":
+				p.graphCell(c, v, row, index)
+			case "subject":
+				line := ui.Row(c).Opacity(opacity).Height(18).FillWidth().Gap(5).AlignItems(ui.Center)
+				cellWidth := line.Bounds().W
+				if cellWidth <= 0 {
+					cellWidth = max(100, width-350)
 				}
-				title, matches := row.Subject, row.SubjectMatches
-				if row.FindPreview != "" {
-					title, matches = row.FindPreview, row.FindPreviewMatches
-				}
-				anchor := ui.RichText(c, historySpans(title, matches, frame.Style().HighlightBackground, frame.Style().Highlight)...).SingleLine().Ellipsis("…").MinWidth(0).Shrink(1).Description(row.MessageTooltip + "\n" + row.Author + " · " + row.OID)
-				anchor.PassThrough()
-				p.hover(c, anchor, row, nil)
-				p.badges(c, row, cellWidth)
-				ui.Box(c).Grow(1)
-			})
-		case "author":
-			ui.RichText(c, historySpans(row.Author, row.AuthorMatches, frame.Style().HighlightBackground, frame.Style().Highlight)...).SingleLine().Tooltip(row.AuthorTooltip)
-		case "date":
-			ui.Text(c, row.Date).FontSize(11).Tooltip(row.DateTooltip)
-		case "id":
-			ui.RichText(c, historySpans(row.Hash, row.HashMatches, frame.Style().HighlightBackground, frame.Style().Highlight)...).Font("monospace").FontSize(11).SingleLine().Ellipsis("…").Tooltip(row.OID)
+				line.Children(func() {
+					if row.OID == v.FindTarget {
+						ui.Box(c.Key("current-match")).Width(3).Height(14).Shrink(0).Radius(1).Background(c.Theme().Focus).PassThrough()
+					}
+					title, matches := row.Subject, row.SubjectMatches
+					if row.FindPreview != "" {
+						title, matches = row.FindPreview, row.FindPreviewMatches
+					}
+					anchor := ui.RichText(c, historySpans(title, matches, frame.Style().HighlightBackground, frame.Style().Highlight)...).SingleLine().Ellipsis("…").MinWidth(0).Shrink(1).Description(row.MessageTooltip + "\n" + row.Author + " · " + row.OID)
+					anchor.PassThrough()
+					p.hover(c, anchor, row, nil)
+					p.badges(c, row, cellWidth)
+					ui.Box(c).Grow(1)
+				})
+			case "author":
+				ui.RichText(c, historySpans(row.Author, row.AuthorMatches, frame.Style().HighlightBackground, frame.Style().Highlight)...).Opacity(opacity).SingleLine().Tooltip(row.AuthorTooltip)
+			case "date":
+				ui.Text(c, row.Date).Opacity(opacity).FontSize(11).Tooltip(row.DateTooltip)
+			case "id":
+				ui.RichText(c, historySpans(row.Hash, row.HashMatches, frame.Style().HighlightBackground, frame.Style().Highlight)...).Opacity(opacity).Font("monospace").FontSize(11).SingleLine().Ellipsis("…").Tooltip(row.OID)
+			}
+		}).Grow(1).FillWidth().Label(frame.Text("历史列表"))
+		if !p.showColumns {
+			table.Margin(-(c.Theme().Space(8) + 1), 0, 0, 0)
 		}
-	}).Grow(1).FillWidth().Label(frame.Text("历史列表"))
-	if !p.showColumns {
-		table.Margin(-(c.Theme().Space(8) + 1), 0, 0, 0)
-	}
+	})
+
 	p.anchor.TrackTable(c, &p.list, table)
 	table = p.focus.Bind(c, table, "table", true)
 	table.PointerPosition()
 	table.HandleInput(func(event ui.InputEvent) bool {
 		if event.Kind != ui.InputCommand || event.Text != "selectAll" {
 			return false
+		}
+		if v.ComparisonView != "" {
+			return true
 		}
 		p.selected.Clear()
 		for i := 0; i < frame.Count(); i++ {
@@ -150,16 +162,16 @@ func (p *pane) table(c *ui.Context, v historyview.Values, width float32) {
 		return true
 	})
 	table.OnShortcut(0, ui.KeyLeft, func() {
-		if p.selectedRow >= 0 && p.selectedRow < frame.Count() {
+		if v.ComparisonView == "" && p.selectedRow >= 0 && p.selectedRow < frame.Count() {
 			p.action(v, historyview.Fold, "", "", "", frame.OID(p.selectedRow), "shortcut", true)
 		}
 	})
 	table.OnShortcut(0, ui.KeyRight, func() {
-		if p.selectedRow >= 0 && p.selectedRow < frame.Count() {
+		if v.ComparisonView == "" && p.selectedRow >= 0 && p.selectedRow < frame.Count() {
 			p.action(v, historyview.Fold, "", "", "", frame.OID(p.selectedRow), "shortcut", false)
 		}
 	})
-	if table.Changed() && !p.report.SelectionSubmitted && p.nativeSelectionChanged() {
+	if !v.FixedComparison && table.Changed() && !p.report.SelectionSubmitted && p.nativeSelectionChanged() {
 		p.submitSelection()
 	}
 	if table.Submitted() && p.selectedRow >= 0 && p.selectedRow < frame.Count() {
@@ -232,6 +244,10 @@ func (p *pane) graphCell(c *ui.Context, v historyview.Values, row historyview.Ro
 	cell.Children(func() {
 		b := ui.ButtonBase(c.Key(row.Key+":select")).Absolute().Left(xpoint-7).Top(5).Size(14, 14).Label(p.frame.Text("提交") + " · " + row.Hash).Tooltip(row.GraphTooltip)
 		if b.Clicked() {
+			if v.FixedComparison {
+				p.action(v, historyview.Button, "history-submit", "", "", row.OID, "button", false)
+				return
+			}
 			p.selectedRow = index
 			p.selected.Clear()
 			p.selected.Add(row.OID)
@@ -309,7 +325,7 @@ func renderHistoryMenu(menu *ui.Menu, items []historyview.MenuItem, showColumns 
 }
 
 func (p *pane) nativeMenu(menu *ui.Menu, request historycommand.MenuRequest, selectRow bool) {
-	if selectRow && !p.report.SelectionSubmitted && p.nativeSelectionChanged() {
+	if !p.values.FixedComparison && selectRow && !p.report.SelectionSubmitted && p.nativeSelectionChanged() {
 		p.submitSelection()
 	}
 	fresh := p.commands.Menu(request)

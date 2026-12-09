@@ -16,6 +16,7 @@ func TestDetailUIPackagesRejectAuthoritySharedValuesAndSlotEscapes(t *testing.T)
 		{"internal/detailui/helper.go", `func helper(c *ui.Context){_=c.Services}`, "executes outside semantic report"},
 		{"internal/detailui/helper.go", `type Source=App`, "aliases authority"},
 		{"internal/detailview/helper.go", `type Snapshot struct{Owner *App}`, "projection or report leaks authority"},
+		{"internal/detailview/helper.go", `type ComparisonHistoryRow struct{Edges []func()}`, "projection or report leaks authority"},
 		{"internal/detailview/helper.go", `func(s Snapshot)Parents()[]Parent{return s.parents}`, "native scope or detached value guard missing"},
 		{"internal/app/helper.go", `type App struct{infoScroll ui.ScrollState}`, "Core owns native info scroll"},
 		{"internal/app/helper.go", `type App struct{saved detailui.Slots}`, "Core retains frame slots"},
@@ -29,6 +30,8 @@ func TestDetailUIPackagesRejectAuthoritySharedValuesAndSlotEscapes(t *testing.T)
 		{"internal/detailui/helper.go", `func helper(c *ui.Context){ui.Text(c,"parent").OnClick(func(){})}`, "executes outside semantic report"},
 		{"internal/app/detail_host.go", `func(a *App)consumeDetailReport(f detailFrame,r detailui.Report)error{return nil}`, "source or lifecycle guard missing"},
 		{"internal/app/detail_component_reading.go", `func(p *page)archiveDisplayedInfoPose(d *page){d.infoY=p.infoY}`, "source or lifecycle guard missing"},
+		{"internal/app/comparison_history.go", `func(a *App)maintainComparisonHistoryRead(){a.runTask(a.commands.active,nil,&active.job,repo.Location(),"comparison-history",resources,discardCanceledRead,work)}`, "task scheduler omits explicit owner"},
+		{"internal/app/comparison_history.go", `func(a *App)maintainComparisonHistoryRead(){a.runTask(nil,nil,&active.job,repo.Location(),"comparison-history",resources,discardCanceledRead,work)}`, "comparison history publisher loses page or query guard"},
 	} {
 		root := t.TempDir()
 		writeSource(t, root, "base.go", fixture)

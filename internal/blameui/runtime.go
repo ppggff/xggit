@@ -275,6 +275,9 @@ func (r *Runtime) Render(c *ui.Context, frame blameview.Snapshot) Report {
 		compact.Spacing = lineHeight / 8
 		cellHeight := lineHeight - compact.Space(3)
 		compact.FontSize = min(float32(11), cellHeight/1.2)
+		if values.NoRowHover {
+			compact.SurfaceHover = ui.Transparent
+		}
 		c.SetTheme(&compact)
 		table := ui.Table(c, &p.list, columns, document.Len(), func(index, column int) {
 			if column == 0 {

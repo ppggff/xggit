@@ -2,6 +2,7 @@ package app
 
 import (
 	"encoding/json"
+	"slices"
 	"sort"
 	"strings"
 	"xggit/internal/diagnostic"
@@ -27,7 +28,8 @@ type readingPrefs struct {
 	FontSize              float32
 	TabSize               int
 	DiffContext           string
-	DiffMarkerPosition    string `json:",omitempty"`
+	DiffMarkerPosition    string   `json:",omitempty"`
+	ListHoverDisabled     []string `json:",omitempty"`
 	ShowWhitespace        bool
 	Wrap                  bool
 	SourceWrap            *bool `json:",omitempty"`
@@ -59,6 +61,7 @@ func settingsDraftFor(p prefs) readingPrefs {
 	draft := readingPrefs{AutomationEnabled: &automationEnabled, AutomationContentRead: &contentRead, ActivityMotion: &motion, ToolbarSlots: &slots, GitExecutable: p.GitExecutable, DiffContext: defaultDiffContext(p.DiffContext), DiffMarkerPosition: normalizedDiffMarkerPosition(p.DiffMarkerPosition), ShowWhitespace: p.ShowWhitespace, RecordOperations: !p.OperationsDisabled, Diagnostics: cfg, Font: p.Font, FontSize: p.FontSize, TabSize: p.TabSize, Wrap: p.Wrap, SourceWrap: p.SourceWrap, BlameWrap: p.BlameWrap, SearchContextWrap: p.SearchContextWrap, MarkdownCodeWrap: p.MarkdownCodeWrap, CommandOutputWrap: p.CommandOutputWrap, Layout: p.Layout, Theme: p.Theme, HoverModifier: p.HoverModifier, HashLength: p.HashLength, GraphLaneSpacing: historyview.NormalizeGraphLaneSpacing(p.GraphLaneSpacing), Language: language(p.Language), HistoryBatch: historyBatch(p.HistoryBatch), AutoHistoryLimit: autoHistoryLimit(p.AutoHistoryLimit)}
 	draft.autoLimitText = autoLimitText(draft.AutoHistoryLimit, p.Language)
 	draft.AutoUpdateChecks = &autoUpdateChecks
+	draft.ListHoverDisabled = append([]string{}, p.ListHoverDisabled...)
 	return draft
 }
 func readingSettings(base prefs, d readingPrefs) prefs {
@@ -92,6 +95,9 @@ func readingSettings(base prefs, d readingPrefs) prefs {
 	base.DiffContext = defaultDiffContext(d.DiffContext)
 	if d.DiffMarkerPosition != "" {
 		base.DiffMarkerPosition = normalizedDiffMarkerPosition(d.DiffMarkerPosition)
+	}
+	if d.ListHoverDisabled != nil {
+		base.ListHoverDisabled = slices.Clone(d.ListHoverDisabled)
 	}
 	base.ShowWhitespace = d.ShowWhitespace
 	base.Wrap = d.Wrap
@@ -131,6 +137,9 @@ func (a *App) syncReadingSettings() {
 	a.navigator.dirty = true
 	if a.win != nil {
 		mygo.App.SetLocale(a.prefs.Language)
+		if item := a.about.menuItem; item != nil {
+			item.SetLabel(a.tr("关于 xggit"))
+		}
 		a.win.SetTitle(a.tr("xggit — 只读 Git 浏览器"))
 	}
 }

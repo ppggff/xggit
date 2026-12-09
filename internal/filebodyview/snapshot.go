@@ -25,10 +25,12 @@ type Values struct {
 }
 type ReaderLabels struct{ FindText, GoToText, CloseFind, CloseGoTo, CaseSensitive, WholeWord, Regexp, InSelection, Previous, Next string }
 type DiffLabels struct{ Up, Down, AllAbove, AllBelow, All, Omitted, CommentSelection string }
+type DiffSource struct{ Label, Tooltip string }
 type Options struct {
 	DiffSplitPercent                               float32
 	CodeLabel                                      string
 	DiffLabels                                     DiffLabels
+	DiffSources                                    [2]DiffSource
 	ReaderLabels                                   ReaderLabels
 	UpIcon, DownIcon, CloseIcon                    *ui.SVG
 	FontFamily                                     string
@@ -94,6 +96,19 @@ func (s Snapshot) Values() Values     { return s.values }
 func (s Snapshot) Options() Options   { return s.options }
 func (s Snapshot) Reading() Reading   { return cloneReading(s.reading) }
 func (s Snapshot) Document() Document { return s.document }
+
+// A frozen reader keeps the visual details of the last rendered document.
+// Its new frame still owns the token and determines which events may publish.
+func (s Snapshot) RetainReaderPresentation(previous Snapshot) Snapshot {
+	if !s.surface.Loading || s.values.Scene != previous.values.Scene || s.values.DocumentID != previous.values.DocumentID || s.values.Kind != previous.values.Kind {
+		return s
+	}
+	s.reviews, s.marks = previous.reviews, previous.marks
+	s.values.SourceFindKey, s.values.SourceGoToKey = previous.values.SourceFindKey, previous.values.SourceGoToKey
+	s.values.OldFindKey, s.values.OldGoToKey = previous.values.OldFindKey, previous.values.OldGoToKey
+	s.values.NewFindKey, s.values.NewGoToKey = previous.values.NewFindKey, previous.values.NewGoToKey
+	return s
+}
 
 func (s Snapshot) WithReviews(v []Review) Snapshot {
 	s.reviews = make([]Review, len(v))

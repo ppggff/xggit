@@ -7,7 +7,7 @@ const WideTabBarMinWidth = 800
 // ScrollingTabs fits the existing SDK tabs into a horizontal viewport. Changes
 // to the active tab, roster or viewport size may reveal the current tab.
 // Scrolling by itself never changes the selection.
-func ScrollingTabs(c *ui.Context, slot ui.Element, roster string, active int, names []string, reportDoubleClick bool) (ui.Element, int, int) {
+func ScrollingTabs(c *ui.Context, slot ui.Element, roster string, active int, names []string, reportDoubleClick bool, decorate ...func(ui.Element, int)) (ui.Element, int, int) {
 	type tabState struct {
 		scroll ui.ScrollState
 		width  float32
@@ -58,6 +58,9 @@ func ScrollingTabs(c *ui.Context, slot ui.Element, roster string, active int, na
 			tabs.Children(func() {
 				for i, name := range names {
 					tab := parts.Tab(i).Padding(t.Space(2), t.Space(3)).TextColor(t.TextMuted)
+					if len(decorate) != 0 {
+						decorate[0](tab, i)
+					}
 					if i == active {
 						if !tabs.Changed() && tab.DoubleClicked() {
 							doubleClick = i

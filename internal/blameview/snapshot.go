@@ -14,6 +14,7 @@ type Delivery struct {
 	Row     int
 }
 type Values struct {
+	NoRowHover                                    bool
 	Scene, Token, ProjectionToken, SelectionToken string
 	Selected                                      int
 	Disabled, Ready                               bool

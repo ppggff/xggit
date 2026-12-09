@@ -33,7 +33,9 @@ func (r *Runtime) Render(c *ui.Context, frame historyview.Snapshot, commands his
 		width = min(width, window)
 	}
 	area.Children(func() {
-		p.toolbar(c, v, width)
+		if !v.FixedComparison {
+			p.toolbar(c, v, width)
+		}
 		if len(v.Conditions) > 0 {
 			p.conditions(c, v, width)
 		}
@@ -260,7 +262,7 @@ func (p *pane) records(c *ui.Context, v historyview.Values) {
 				for _, record := range v.RecordsList {
 					ui.Row(c.Key(record.Key)).FillWidth().MinWidth(0).Gap(4).AlignItems(ui.Center).Children(func() {
 						b := ui.ButtonBase(c.Key(record.Replay.Key)).Role(ui.RoleButton).Label(record.Replay.Label).Disabled(record.Disabled).Grow(1).MinWidth(0).Shrink(1).Padding(5, 6).Radius(3).Tooltip(record.Tooltip)
-						if b.Hovered() || b.FocusVisible() {
+						if b.FocusVisible() || !v.NoRecordHover && b.Hovered() {
 							b.Background(c.Theme().SurfaceHover)
 						}
 						b.Children(func() {

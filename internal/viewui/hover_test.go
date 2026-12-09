@@ -61,3 +61,44 @@ func TestRichPreviewModifiersRemainCompatible(t *testing.T) {
 		}
 	}
 }
+
+func TestListHoverKeepsSelectionAndScopesRowFeedback(t *testing.T) {
+	var normal, quiet ui.ListState
+	normalRow, quietRow := 1, 1
+	normal.Selected, quiet.Selected = &normalRow, &quietRow
+	tt := ui.NewTester(func(c *ui.Context) {
+		ui.Row(c).Fill().Children(func() {
+			for i, state := range []*ui.ListState{&normal, &quiet} {
+				ListHover(c, i == 1).Grow(1).FillHeight().Children(func() {
+					ui.Table(c, state, []ui.TableColumn{{Title: "Files", Width: 200}}, 2, func(row, _ int) {
+						labels := [2][2]string{{"Normal first", "Normal second"}, {"Quiet first", "Quiet second"}}
+						ui.Text(c, labels[i][row])
+					}).Fill()
+				})
+			}
+		})
+	}, 500, 180)
+	check := func(label string, wantHover bool) {
+		t.Helper()
+		r, ok := tt.Find(label)
+		if !ok {
+			t.Fatalf("could not find %s", label)
+		}
+		x, y := r.X+120, r.Y+r.H/2
+		tt.Move(10, 160)
+		before := tt.Image().RGBAAt(int(x), int(y))
+		tt.Move(x, y)
+		if after := tt.Image().RGBAAt(int(x), int(y)); (after != before) != wantHover {
+			t.Fatalf("%s: mouse hover = %v, want %v", label, after != before, wantHover)
+		}
+		if err := tt.Click(label); err != nil {
+			t.Fatal(err)
+		}
+		tt.Move(10, 160)
+		if selected := tt.Image().RGBAAt(int(x), int(y)); selected == before {
+			t.Fatalf("%s: click did not keep the selected row background", label)
+		}
+	}
+	check("Normal first", true)
+	check("Quiet first", false)
+}

@@ -20,6 +20,20 @@ spec.loader.exec_module(release)
 
 
 class ReleaseTests(unittest.TestCase):
+    def test_installer_notes_must_match_release_markdown(self):
+        with tempfile.TemporaryDirectory() as name:
+            installer = Path(name) / "xggit.zip"
+            notes = "# Changes\n\n- 本版本的说明\n"
+            with zipfile.ZipFile(installer, "w") as output:
+                output.writestr(release.BUNDLED_NOTES, notes.encode("utf-8"))
+            release.verify_bundled_notes(installer, notes)
+            with self.assertRaisesRegex(ValueError, "Markdown does not match"):
+                release.verify_bundled_notes(installer, notes.replace("Changes", "Release"))
+            with zipfile.ZipFile(installer, "w"):
+                pass
+            with self.assertRaisesRegex(ValueError, "missing bundled release notes"):
+                release.verify_bundled_notes(installer, notes)
+
     def test_installer_must_match_authenticated_archive(self):
         with tempfile.TemporaryDirectory() as name:
             directory = Path(name)
@@ -41,7 +55,10 @@ class ReleaseTests(unittest.TestCase):
         def fake_run(*args, **kwargs):
             if args[:2] == ("git", "clone"):
                 args[-1].mkdir()
+            if args == ("./scripts/build-macos.sh",):
+                self.assertEqual(Path(kwargs["env"]["XGGIT_RELEASE_NOTES"]).read_bytes(), b"notes")
             if "./cmd/releasectl" in args and "pack" in args:
+                self.assertEqual(args[args.index("--notes") + 1].read_bytes(), b"notes")
                 args[args.index("--out") + 1].mkdir()
 
         with tempfile.TemporaryDirectory() as name:

@@ -191,51 +191,55 @@ func (r *Runtime) Navigator(c *ui.Context, frame navigationview.Snapshot) Report
 			selectedRow := n.Selected
 			p.list.Selected = &selectedRow
 			p.list.Key = func(i int) any { return n.Scene + ":" + n.Rows[i].ID }
-			list := ui.List(c, &p.list, len(n.Rows), func(i int) {
-				p.anchor.Row(c, i)
-				candidate := n.Rows[i]
-				height := float32(29)
-				if candidate.Subtitle != "" {
-					height = 41
-				}
-				row := ui.Column(c.Key(candidate.Key)).FillWidth().MinWidth(0).Height(height).Padding(3, 9).Gap(1).Label(candidate.Title + " · " + candidate.KindLabel).Tooltip(candidate.Description)
-				row.OnClick(func() { p.action(base, navigationview.Activate, "", "", candidate.ID, "", "palette", false) })
-				row.HandleInput(func(event ui.InputEvent) bool {
-					if event.Kind == ui.InputPointerMove && !candidate.Disabled {
-						p.action(base, navigationview.Select, "", "", candidate.ID, "", "internal", false)
-						return true
+			var list ui.Element
+			viewui.ListHover(c, n.NoRowHover).FillWidth().Children(func() {
+				list = ui.List(c, &p.list, len(n.Rows), func(i int) {
+					p.anchor.Row(c, i)
+					candidate := n.Rows[i]
+					height := float32(29)
+					if candidate.Subtitle != "" {
+						height = 41
 					}
-					return false
-				})
-				if len(candidate.Menu) > 0 {
-					row.ContextMenu(func(menu *ui.Menu) { p.report.Actions = append(p.report.Actions, Menu(menu, candidate.Menu, base)...) })
-				}
-				selected := i == n.Selected
-				fg, secondary, highlight := c.Theme().Text, c.Theme().TextMuted, v.Style.Highlight
-				if selected {
-					row.Background(c.Theme().Accent)
-					fg, secondary, highlight = c.Theme().AccentText, c.Theme().AccentText, v.Style.SelectedHighlight
-				}
-				if candidate.Disabled {
-					fg, highlight = c.Theme().TextMuted, c.Theme().TextMuted
-				}
-				row.Children(func() {
-					ui.Row(c).FillWidth().MinWidth(0).Gap(7).Children(func() {
-						p.icon(c, candidate.Icon).TextColor(secondary)
-						ui.RichText(c, navigationSpans(candidate.Title, candidate.Highlight, fg, highlight)...).FontSize(12).SingleLine().Ellipsis("…").MinWidth(0).Shrink(1).Grow(1)
-						ui.Text(c, candidate.Mark).FontSize(10).TextColor(secondary).Shrink(0)
-						if candidate.Recent {
-							p.icon(c, "recent").TextColor(secondary).Tooltip(frame.Text("最近"))
+					row := ui.Column(c.Key(candidate.Key)).FillWidth().MinWidth(0).Height(height).Padding(3, 9).Gap(1).Label(candidate.Title + " · " + candidate.KindLabel).Tooltip(candidate.Description)
+					row.OnClick(func() { p.action(base, navigationview.Activate, "", "", candidate.ID, "", "palette", false) })
+					row.HandleInput(func(event ui.InputEvent) bool {
+						if !n.NoRowHover && event.Kind == ui.InputPointerMove && !candidate.Disabled {
+							p.action(base, navigationview.Select, "", "", candidate.ID, "", "internal", false)
+							return true
 						}
-						if candidate.ShowKind {
-							ui.Text(c, candidate.KindLabel).FontSize(10).TextColor(secondary).Shrink(0)
+						return false
+					})
+					if len(candidate.Menu) > 0 {
+						row.ContextMenu(func(menu *ui.Menu) { p.report.Actions = append(p.report.Actions, Menu(menu, candidate.Menu, base)...) })
+					}
+					selected := i == n.Selected
+					fg, secondary, highlight := c.Theme().Text, c.Theme().TextMuted, v.Style.Highlight
+					if selected {
+						row.Background(c.Theme().Accent)
+						fg, secondary, highlight = c.Theme().AccentText, c.Theme().AccentText, v.Style.SelectedHighlight
+					}
+					if candidate.Disabled {
+						fg, highlight = c.Theme().TextMuted, c.Theme().TextMuted
+					}
+					row.Children(func() {
+						ui.Row(c).FillWidth().MinWidth(0).Gap(7).Children(func() {
+							p.icon(c, candidate.Icon).TextColor(secondary)
+							ui.RichText(c, navigationSpans(candidate.Title, candidate.Highlight, fg, highlight)...).FontSize(12).SingleLine().Ellipsis("…").MinWidth(0).Shrink(1).Grow(1)
+							ui.Text(c, candidate.Mark).FontSize(10).TextColor(secondary).Shrink(0)
+							if candidate.Recent {
+								p.icon(c, "recent").TextColor(secondary).Tooltip(frame.Text("最近"))
+							}
+							if candidate.ShowKind {
+								ui.Text(c, candidate.KindLabel).FontSize(10).TextColor(secondary).Shrink(0)
+							}
+						})
+						if candidate.Subtitle != "" {
+							ui.Text(c, candidate.Subtitle).FontSize(10).TextColor(secondary).SingleLine().Ellipsis("…").MinWidth(0).FillWidth()
 						}
 					})
-					if candidate.Subtitle != "" {
-						ui.Text(c, candidate.Subtitle).FontSize(10).TextColor(secondary).SingleLine().Ellipsis("…").MinWidth(0).FillWidth()
-					}
-				})
-			}).Height(min(listHeight, 336, max(29, height-164))).FillWidth().Label(frame.Text("跳转候选"))
+				}).Height(min(listHeight, 336, max(29, height-164))).FillWidth().Label(frame.Text("跳转候选"))
+			})
+
 			p.anchor.Track(c, &p.list, list)
 			if list.Changed() && selectedRow >= 0 && selectedRow < len(n.Rows) {
 				p.action(base, navigationview.Select, "", "", n.Rows[selectedRow].ID, "", "shortcut", false)

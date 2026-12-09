@@ -108,6 +108,7 @@ type UIPageState struct {
 	More                   bool                     `json:"hasMoreHistory"`
 	LoadedFiles            int                      `json:"loadedFileCount"`
 	DetailsVisible         bool                     `json:"detailsVisible"`
+	DetailsAvailable       bool                     `json:"detailsAvailable"`
 	FilesVisible           bool                     `json:"filesVisible"`
 	TreeCollapsed          bool                     `json:"treeCollapsed"`
 }
@@ -227,6 +228,7 @@ type UILayoutState struct {
 	FilesWidth           float32              `json:"filesWidth"`
 	Theme                string               `json:"theme"`
 	Language             string               `json:"language"`
+	ListHoverDisabled    []string             `json:"listHoverDisabled,omitempty"`
 	DiffMarkerPosition   string               `json:"diffMarkerPosition"`
 	DiffColumns          int                  `json:"diffColumns"`
 	Wrap                 bool                 `json:"wrap"`
@@ -251,6 +253,7 @@ type UIPanelState struct {
 	Diagnostics    bool `json:"diagnostics"`
 	Updates        bool `json:"updates"`
 	CommitMessage  bool `json:"commitMessage"`
+	About          bool `json:"about"`
 }
 type UIAppDrafts struct {
 	ThemeEditor              *themeEditorUI    `json:"themeEditor,omitempty"`
@@ -304,6 +307,7 @@ type UIStateSnapshot struct {
 	VersionFiles         UIVersionFiles                   `json:"versionFiles"`
 	Diagnostics          UIDiagnosticState                `json:"diagnostics"`
 	Updates              UIUpdateState                    `json:"updates"`
+	About                UIAboutState                     `json:"about"`
 	FilePayloadCache     UIFilePayloadCache               `json:"filePayloadCache"`
 	Catalog              UICatalogState                   `json:"catalog"`
 	CommandOutput        UICommandOutputState             `json:"commandOutput"`
@@ -379,9 +383,10 @@ func (a *App) observeUIState(full bool) UIStateSnapshot {
 		columns = 1
 	}
 	v := UIStateSnapshot{Collaboration: a.collaborationUIState(), Restart: a.restartUIState(), UserShortcuts: a.userShortcutState(), CommandSequences: a.sequenceState(), CommandForm: a.commandFormState(), ExportNotice: a.exportNotice, Notifications: a.notificationUIState(), SettingsSession: a.settingsSession, CommandOutput: UICommandOutputState{ProjectionToken: a.commandOutputToken(), Bytes: len(runtime.panel.resultJSON), PreviewLimit: commandPreviewBytes, Limited: runtime.panel.outputLimited, Expanded: runtime.panel.outputExpanded}, Focus: a.keyboardSnapshot(), Themes: a.themeSummaries(a.prefs.Language), ThemePreview: a.themeEditor.Open && a.themeEditor.Preview, SSHProbe: SSHProbeState{a.sshProbeFor, a.sshProbeInfo, a.sshProbe.busy, a.sshProbe.err}, SSHConnections: a.sshConnections(), Git: a.gitUIState(), AppVersion: buildinfo.Version, Build: buildinfo.Build, Channel: buildinfo.Channel, Version: UICommandSchema, Repositories: []UIRepositoryState{}, Jobs: []UIJobState{}, Commands: commands, Error: a.applicationError(),
-		Layout:         UILayoutState{TitlebarToken: a.titlebarSettingsToken(), ToolbarSlots: titlebar.SlotCount(a.prefs.ToolbarSlots), ToolbarActions: a.toolbarActionStates(), ToolbarFixedActions: toolbarStates(a.fixedToolbarActions()), ToolbarRecentActions: toolbarStates(a.recentToolbarActions()), Font: a.prefs.Font, FontSize: a.prefs.FontSize, TabSize: a.prefs.TabSize, SidebarVisible: !a.prefs.SidebarHidden, SidebarWidth: a.prefs.Sidebar, HistoryHeight: a.prefs.History, GraphLaneSpacing: historyview.NormalizeGraphLaneSpacing(a.prefs.GraphLaneSpacing), FilesWidth: a.prefs.Files, Theme: a.prefs.Theme, Language: language(a.prefs.Language), DiffMarkerPosition: normalizedDiffMarkerPosition(a.prefs.DiffMarkerPosition), DiffColumns: columns, Wrap: a.prefs.Wrap, DiffWrap: a.prefs.Wrap, SourceWrap: sourceWrapValue(a.prefs.Wrap, a.prefs.SourceWrap), BlameWrap: a.prefs.BlameWrap, SearchContextWrap: a.prefs.SearchContextWrap, MarkdownCodeWrap: a.prefs.MarkdownCodeWrap, CommandOutputWrap: a.prefs.CommandOutputWrap, ShowWhitespace: a.prefs.ShowWhitespace, DiffContext: defaultDiffContext(a.prefs.DiffContext)},
+		Layout:         UILayoutState{TitlebarToken: a.titlebarSettingsToken(), ToolbarSlots: titlebar.SlotCount(a.prefs.ToolbarSlots), ToolbarActions: a.toolbarActionStates(), ToolbarFixedActions: toolbarStates(a.fixedToolbarActions()), ToolbarRecentActions: toolbarStates(a.recentToolbarActions()), Font: a.prefs.Font, FontSize: a.prefs.FontSize, TabSize: a.prefs.TabSize, SidebarVisible: !a.prefs.SidebarHidden, SidebarWidth: a.prefs.Sidebar, HistoryHeight: a.prefs.History, GraphLaneSpacing: historyview.NormalizeGraphLaneSpacing(a.prefs.GraphLaneSpacing), FilesWidth: a.prefs.Files, Theme: a.prefs.Theme, Language: language(a.prefs.Language), ListHoverDisabled: slices.Clone(a.prefs.ListHoverDisabled), DiffMarkerPosition: normalizedDiffMarkerPosition(a.prefs.DiffMarkerPosition), DiffColumns: columns, Wrap: a.prefs.Wrap, DiffWrap: a.prefs.Wrap, SourceWrap: sourceWrapValue(a.prefs.Wrap, a.prefs.SourceWrap), BlameWrap: a.prefs.BlameWrap, SearchContextWrap: a.prefs.SearchContextWrap, MarkdownCodeWrap: a.prefs.MarkdownCodeWrap, CommandOutputWrap: a.prefs.CommandOutputWrap, ShowWhitespace: a.prefs.ShowWhitespace, DiffContext: defaultDiffContext(a.prefs.DiffContext)},
 		CommandLibrary: a.commandLibraryStateFrom(commands), CommandDefinitions: a.definitionState(),
-		Panels: UIPanelState{a.commands.library.open, a.catalog.panel.Open, a.themeEditor.Open, a.ssh.Open, runtime.panel.open, a.settings, a.palette, a.actionView.open, a.diagnostic.open, a.updates.open, a.messageOpen},
+		Panels: UIPanelState{a.commands.library.open, a.catalog.panel.Open, a.themeEditor.Open, a.ssh.Open, runtime.panel.open, a.settings, a.palette, a.actionView.open, a.diagnostic.open, a.updates.open, a.messageOpen, a.about.open},
+		About:  a.aboutUIState(),
 		Drafts: UIAppDrafts{RepositoryPath: a.pathInput, NavigatorQuery: a.navigator.query, OperationFilter: a.actionView.filter, DiagnosticQuery: a.diagnostic.query, DiagnosticLevel: a.diagnostic.level, CommandID: runtime.panel.id, CommandArguments: runtime.panel.values}}
 	v.Automation = a.automationState()
 	v.Readers = a.readerStates()
@@ -534,7 +539,7 @@ func (a *App) observeUIState(full bool) UIStateSnapshot {
 				}
 			}
 			reading := readingValue(p)
-			page := UIPageState{Collaboration: p.collaborationValue(), RefreshPending: p.refreshPending, ExternalDirty: p.externalDirty, RelatedOrigin: p.relatedOrigin, RequestedQuery: cloneQueryFailure(p.requestedQuery), EffectiveOptions: a.effectiveReadingOptions(p), Sidebar: a.pageSidebarState(s, p), ReferenceScope: pageReferenceScopeState(p), PreviewResourceRead: p.previewResources.ID(), PreviewResourceError: p.previewResourceError, PrimaryReady: primaryPageReady(p), Graph: historyGraphState(p), HistoryColumns: a.historyColumnsState(p), FilesColumns: a.filesColumnsState(p), HistoryWindow: historyWindow(p), InfoOpen: p.infoOpen, OnlyFile: p.onlyFile, Follow: p.follow, ImageZoom: p.zoom, Markdown: markdownUIState(p), Reading: &reading, AvailableFileSides: availableFileSides(p), PendingDetailMode: pendingMode, AppliedCodeQuery: appliedCodeQueryState(p), FailedQuery: queryFailureState(p), Content: a.contentUIState(p), SearchColumns: a.searchColumnsState(p), BlameColumns: a.blameColumnsState(p), BlameNavigation: blameNavigationState(p), ResultNavigation: resultNavigationState(p), AvailableFileViews: availableReadingViews(p), Diff: a.diffUIState(p), ExpandedDirectories: directories, DetailFocused: p.detailFocus, DetailMode: detailMode, ContentMessage: p.message, ID: p.id, Kind: p.kind, Title: p.title, Worktree: p.repo.Path, Active: p == s.current(), Commit: p.commit.OID, Comparison: p.comparison, File: p.currentPath, FileMode: fileMode, Scope: p.scope, Draft: captureInputs(p), HistoryState: loadState(p.historyJob, p.commits != nil || p.blame != nil || p.matches != nil || p.kind == "search" && p.searchReading.index != nil || tagPayloadReady(p), pending), DetailState: loadState(p.detailJob, p.files != nil, pending), FileState: loadState(p.fileJob, p.hasSource() || p.hasDiff() || p.hasImage() || p.md != nil || p.raw != nil, pending), TreeState: loadState(p.treeJob, p.directory != nil || p.files != nil, pending), LoadedCommits: len(p.commits), More: p.more, LoadedFiles: len(p.files), DetailsVisible: !p.detailsHidden, FilesVisible: !p.filesHidden, TreeCollapsed: p.treeCollapsed}
+			page := UIPageState{Collaboration: p.collaborationValue(), RefreshPending: p.refreshPending, ExternalDirty: p.externalDirty, RelatedOrigin: p.relatedOrigin, RequestedQuery: cloneQueryFailure(p.requestedQuery), EffectiveOptions: a.effectiveReadingOptions(p), Sidebar: a.pageSidebarState(s, p), ReferenceScope: pageReferenceScopeState(p), PreviewResourceRead: p.previewResources.ID(), PreviewResourceError: p.previewResourceError, PrimaryReady: primaryPageReady(p), Graph: historyGraphState(p), HistoryColumns: a.historyColumnsState(p), FilesColumns: a.filesColumnsState(p), HistoryWindow: historyWindow(p), InfoOpen: p.infoOpen, OnlyFile: p.onlyFile, Follow: p.follow, ImageZoom: p.zoom, Markdown: markdownUIState(p), Reading: &reading, AvailableFileSides: availableFileSides(p), PendingDetailMode: pendingMode, AppliedCodeQuery: appliedCodeQueryState(p), FailedQuery: queryFailureState(p), Content: a.contentUIState(p), SearchColumns: a.searchColumnsState(p), BlameColumns: a.blameColumnsState(p), BlameNavigation: blameNavigationState(p), ResultNavigation: resultNavigationState(p), AvailableFileViews: availableReadingViews(p), Diff: a.diffUIState(p), ExpandedDirectories: directories, DetailFocused: p.detailFocus, DetailMode: detailMode, ContentMessage: p.message, ID: p.id, Kind: p.kind, Title: p.title, Worktree: p.repo.Path, Active: p == s.current(), Commit: p.commit.OID, Comparison: p.comparison, File: p.currentPath, FileMode: fileMode, Scope: p.scope, Draft: captureInputs(p), HistoryState: loadState(p.historyJob, p.commits != nil || p.blame != nil || p.matches != nil || p.kind == "search" && p.searchReading.index != nil || tagPayloadReady(p), pending), DetailState: loadState(p.detailJob, p.files != nil, pending), FileState: loadState(p.fileJob, p.hasSource() || p.hasDiff() || p.hasImage() || p.md != nil || p.raw != nil, pending), TreeState: loadState(p.treeJob, p.directory != nil || p.files != nil, pending), LoadedCommits: len(p.commits), More: p.more, LoadedFiles: len(p.files), DetailsVisible: !p.detailsHidden, DetailsAvailable: s.unavailable == nil && detailsPanelAvailable(p), FilesVisible: !p.filesHidden, TreeCollapsed: p.treeCollapsed}
 			if p.largeFile && !p.fileJob.busy && p.fileJob.err == "" {
 				page.FileState = "deferred"
 			}

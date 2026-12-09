@@ -70,7 +70,7 @@ func (r *Runtime) Library(c *ui.Context, frame commandview.Snapshot) Report {
 							}
 							if library.Selected == row.ID {
 								b.Background(c.Theme().Selection)
-							} else if b.Hovered() {
+							} else if !library.NoRowHover && b.Hovered() {
 								b.Background(c.Theme().SurfaceHover)
 							}
 							b.Children(func() {

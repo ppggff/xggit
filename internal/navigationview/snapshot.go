@@ -55,6 +55,7 @@ type Reading struct {
 	Version  uint64
 }
 type Sidebar struct {
+	NoRowHover                                                                      bool
 	Scene, Token, RepositoryLabel, RepositoryTip, Filter, FilterKey, FilterLifetime string
 	Sort, Mode, ScopeLabel, ScopeTip, Empty                                         string
 	Sorts, Modes                                                                    []Choice
@@ -67,6 +68,7 @@ type Sidebar struct {
 	RevealSerial                                                                    uint64
 }
 type Navigator struct {
+	NoRowHover                                                                      bool
 	Scene, Token, Query, QueryLifetime, Category, Context, ContextTip, Error, Count string
 	Open                                                                            bool
 	Categories                                                                      []Choice
@@ -81,6 +83,7 @@ type FileRow struct {
 	HeadMatches, TailMatches []int
 }
 type FilePicker struct {
+	NoRowHover                                                                                                            bool
 	Scene, Token, TargetKey, RevisionDraft, RevisionLifetime, Query, QueryLifetime, Kind, Status, ResolvedRevision, Error string
 	Open, Loaded, Loading, CommandsOpen, FocusQuery, FocusRevision                                                        bool
 	Selected, Matched, PathCount                                                                                          int

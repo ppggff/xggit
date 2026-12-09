@@ -32,11 +32,11 @@ type Icon struct {
 }
 type Label struct{ Key, Text string }
 type HeaderValues struct {
-	Scene, Token, Roster, Active                string
-	Width, Sidebar                              float32
-	HasRepository, SidebarHidden, MenuDecorated bool
-	Background, SidebarBackground, MenuBorder   ui.Color
-	Toggle, Close, Open, Navigate, Menu         Control
+	Scene, Token, Roster, Active                 string
+	Width, Sidebar                               float32
+	HasRepository, SidebarHidden, MenuDecorated  bool
+	Background, SidebarBackground, MenuBorder    ui.Color
+	Toggle, Close, Open, Navigate, Menu, Details Control
 }
 type Header struct {
 	values       HeaderValues

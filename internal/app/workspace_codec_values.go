@@ -3,6 +3,8 @@ package app
 
 import "xggit/internal/stdreader"
 
+import "slices"
+
 import "xggit/internal/stdwidgets"
 
 import "xggit/internal/workspacesnapshot"
@@ -363,6 +365,9 @@ func encodeAppSavedPage(v savedPage) workspacesnapshot.AppSavedPage {
 	out.SearchText = v.SearchText
 	out.Selected = snapshotSlice(v.Selected, func(v0 string) string { return v0 })
 	out.OpenDirs = snapshotSlice(v.OpenDirs, func(v0 string) string { return v0 })
+	out.OtherFilesMode = cloneFilesModeReading(v.OtherFilesMode)
+	out.ComparisonOnly = v.ComparisonOnly
+	out.ComparisonHistoryOpen, out.ComparisonCommon, out.ComparisonFileHistory = v.ComparisonHistoryOpen, v.ComparisonCommon, v.ComparisonFileHistory
 	out.TopCommit = v.TopCommit
 	out.Path = v.Path
 	out.Title = v.Title
@@ -421,6 +426,9 @@ func decodeAppSavedPage(v workspacesnapshot.AppSavedPage) savedPage {
 	out.SearchText = v.SearchText
 	out.Selected = snapshotSlice(v.Selected, func(v0 string) string { return v0 })
 	out.OpenDirs = snapshotSlice(v.OpenDirs, func(v0 string) string { return v0 })
+	out.OtherFilesMode = cloneFilesModeReading(v.OtherFilesMode)
+	out.ComparisonOnly = v.ComparisonOnly
+	out.ComparisonHistoryOpen, out.ComparisonCommon, out.ComparisonFileHistory = v.ComparisonHistoryOpen, v.ComparisonCommon, v.ComparisonFileHistory
 	out.TopCommit = v.TopCommit
 	out.Path = v.Path
 	out.Title = v.Title
@@ -744,6 +752,10 @@ func encodeAppReadingPrefs(v readingPrefs) workspacesnapshot.AppReadingPrefs {
 	out.Theme = v.Theme
 	out.HoverModifier = v.HoverModifier
 	out.DiffMarkerPosition = v.DiffMarkerPosition
+	if v.ListHoverDisabled != nil {
+		disabled := slices.Clone(v.ListHoverDisabled)
+		out.ListHoverDisabled = &disabled
+	}
 	out.HashLength = v.HashLength
 	out.Language = v.Language
 	out.HistoryBatch = v.HistoryBatch
@@ -776,6 +788,9 @@ func decodeAppReadingPrefs(v workspacesnapshot.AppReadingPrefs) readingPrefs {
 	out.Theme = v.Theme
 	out.HoverModifier = v.HoverModifier
 	out.DiffMarkerPosition = v.DiffMarkerPosition
+	if v.ListHoverDisabled != nil {
+		out.ListHoverDisabled = slices.Clone(*v.ListHoverDisabled)
+	}
 	out.HashLength = v.HashLength
 	out.Language = v.Language
 	out.HistoryBatch = v.HistoryBatch

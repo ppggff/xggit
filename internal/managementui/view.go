@@ -30,6 +30,7 @@ type GrantRow struct {
 }
 type RepositoryRow struct{ ID, Name, Location string }
 type Model struct {
+	NoDraftHover                                          bool
 	Section, Location, OwnerKey, Message, Secret, Problem string
 	RepoFilter, SelectedClient                            string
 	RestoreBusy                                           bool
@@ -172,7 +173,7 @@ func listButton(c *ui.Context, title, subtitle string, selected bool) bool {
 func draftRow(c *ui.Context, m Model, d DraftRow, r *Report) {
 	confirm := ui.Local(c.Root(), "management-discard/"+m.OwnerKey+"/"+d.ID+"/"+d.Version, func() bool { return false })
 	row := ui.Row(c).FillWidth().Gap(8).Padding(6, 6).Radius(4).AlignItems(ui.Center)
-	if row.Hovered() || row.FocusWithin() {
+	if row.FocusWithin() || !m.NoDraftHover && row.Hovered() {
 		row.Background(c.Theme().Surface)
 	}
 	row.Children(func() {

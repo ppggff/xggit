@@ -22,7 +22,9 @@ func (n *native) commentRange(values filebodyview.Values, line editor.DiffLineRa
 			return
 		}
 	}
-	n.actions = append(n.actions, ReaderAction{Scene: values.Scene, Token: values.Token, DocumentID: values.DocumentID, Mode: "comment.new", Target: side, Line: fmt.Sprint(mapping[line.Start]), Direction: fmt.Sprint(mapping[line.End]), Source: "button"})
+	action := n.intent(values, side, "comment.new", "button")
+	action.Line, action.Direction = fmt.Sprint(mapping[line.Start]), fmt.Sprint(mapping[line.End])
+	n.send(values, action)
 }
 
 // Use native annotation slots: their clipping, scrolling and side allocation

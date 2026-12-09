@@ -225,6 +225,21 @@ type AppSavedPage struct {
 	DetailsHidden       bool
 	TreeCollapsed       bool
 	Folds               map[string]bool
+
+	OtherFilesMode        *AppFilesModeReading `json:",omitempty"`
+	ComparisonOnly        bool                 `json:",omitempty"`
+	ComparisonHistoryOpen bool                 `json:",omitempty"`
+	ComparisonCommon      bool                 `json:",omitempty"`
+	ComparisonFileHistory bool                 `json:",omitempty"`
+}
+
+type AppFilesModeReading struct {
+	Mode      int
+	Path      string
+	Anchor    string
+	Position  UiListPosition
+	OpenDirs  []string
+	Collapsed bool
 }
 
 type AppSavedDefinitionDrafts struct {
@@ -355,7 +370,8 @@ type AppReadingPrefs struct {
 	FontSize              float32
 	TabSize               int
 	DiffContext           string
-	DiffMarkerPosition    string `json:",omitempty"`
+	DiffMarkerPosition    string    `json:",omitempty"`
+	ListHoverDisabled     *[]string `json:",omitempty"`
 	ShowWhitespace        bool
 	Wrap                  bool
 	SourceWrap            *bool `json:",omitempty"`

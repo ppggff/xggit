@@ -40,7 +40,7 @@ func (a *App) operationsProjection(c *ui.Context) operationsFrame {
 	}
 	state := a.operationsUIState()
 	t := func(key string) string { return localize(c.Locale(), key) }
-	v := operationsview.Values{Scene: a.operationsScene(), Token: state.Token, Query: state.Query, QueryLifetime: a.textLifetime("operations/filter"), Result: state.Result, ResultLabel: t(operationResultLabel(state.Result)), Open: state.Open, RepoOnly: state.Scope == "repository", Recording: state.Recording, SaveFailure: state.Failure != "", Reading: a.operationsReadingValue()}
+	v := operationsview.Values{NoRowHover: a.prefs.noListHover("operations"), Scene: a.operationsScene(), Token: state.Token, Query: state.Query, QueryLifetime: a.textLifetime("operations/filter"), Result: state.Result, ResultLabel: t(operationResultLabel(state.Result)), Open: state.Open, RepoOnly: state.Scope == "repository", Recording: state.Recording, SaveFailure: state.Failure != "", Reading: a.operationsReadingValue()}
 	v.MenuDecorated, v.MenuBorder = widgetDecorated(c, "action.border", a), paletteWidget(c, "action.border", a)
 	v.InputDecorated, v.InputBorder = widgetDecorated(c, "input.border", a), paletteWidget(c, "input.border", a)
 	for _, redo := range []bool{false, true} {

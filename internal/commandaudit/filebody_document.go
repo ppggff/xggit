@@ -41,6 +41,9 @@ func fileBodyDocumentSource(r *Report, rel string, file *ast.File) {
 				if fn.Recv != nil && nodePublicationText(fn.Recv.List[0].Type) == "Snapshot" && fn.Name.Name == "Values" {
 					contracts["Values"] = [2][]string{{}, {"Values"}}
 				}
+				if rel == "internal/filebodyview/snapshot.go" && fn.Recv != nil && nodePublicationText(fn.Recv.List[0].Type) == "Snapshot" {
+					contracts["RetainReaderPresentation"] = [2][]string{{"Snapshot"}, {"Snapshot"}}
+				}
 				contract, ok := contracts[fn.Name.Name]
 				if !ok || !closedRendererAPI(fn, aliases, contract) {
 					issue("API hides authority")
@@ -75,6 +78,7 @@ func fileBodyDocumentSource(r *Report, rel string, file *ast.File) {
 							allowed := x.Name.Name == "Review" && name.Name == "Model" && typ == "collaborationview.Model" || x.Name.Name == "Snapshot" && name.Name == "reviews" && typ == "[]Review" || slices.Contains([]string{"string", "bool", "uint64", "float32", "int"}, typ) || x.Name.Name == "Reading" && (name.Name == "Code" && typ == "stdreader.ReadingState" || name.Name == "Diff" && typ == "stdreader.DiffReadingState") || x.Name.Name == "Options" && (name.Name == "Theme" && typ == "editor.Theme" || name.Name == "ReaderLabels" && typ == "ReaderLabels" || name.Name == "DiffLabels" && typ == "DiffLabels" || slices.Contains([]string{"UpIcon", "DownIcon", "CloseIcon"}, name.Name) && typ == "*ui.SVG") || x.Name.Name == "Snapshot" && !name.IsExported() && map[string]string{"values": "Values", "options": "Options", "reading": "Reading", "document": "Document", "surface": "Surface"}[name.Name] == typ || x.Name.Name == "Document" && !name.IsExported() && (name.Name == "patch" && typ == "editor.FilePatch" || name.Name == "headers" && typ == "[]editor.PatchHunk")
 							allowed = allowed || x.Name.Name == "Snapshot" && name.Name == "marks" && typ == "[]Mark"
 							allowed = allowed || x.Name.Name == "Values" && name.Name == "Delivery" && typ == "Delivery"
+							allowed = allowed || x.Name.Name == "Options" && name.Name == "DiffSources" && typ == "[2]DiffSource"
 							allowed = allowed || x.Name.Name == "Surface" && (slices.Contains([]string{"Columns", "Panel", "Ignore", "Full", "Collapse", "Previous", "Next", "Load", "ZoomIn", "ZoomOut", "CopyRecorded", "CopyHead", "OpenModule"}, name.Name) && typ == "Control" || slices.Contains([]string{"Views", "Sides"}, name.Name) && typ == "[]Choice" || slices.Contains([]string{"FileMenu", "Options", "PathMenu"}, name.Name) && typ == "[]MenuItem" || name.Name == "Icons" && typ == "[]Icon") || x.Name.Name == "Icon" && (name.Name == "Image" && typ == "*ui.SVG" || name.Name == "Color" && typ == "ui.Color") || x.Name.Name == "MenuItem" && name.Name == "Children" && typ == "[]MenuItem"
 							if !allowed {
 								issue("projection leaks mutable state")

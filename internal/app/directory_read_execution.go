@@ -273,6 +273,9 @@ func applyFileDirectoryExpansion(p *page, paths []string, expanded bool) {
 	if p.filterTreeActive {
 		p.filterTreeOpen = slices.Collect(base.All())
 	}
+	if detailMatchesSnapshot(p) {
+		rememberDetail(p)
+	}
 }
 
 func pendingDirectory(p *page) string {

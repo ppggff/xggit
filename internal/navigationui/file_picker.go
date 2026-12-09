@@ -141,7 +141,7 @@ func (r *Runtime) FilePicker(c *ui.Context, frame navigationview.Snapshot) Repor
 				if selected {
 					row.Background(c.Theme().Accent)
 					fg = c.Theme().AccentText
-				} else if row.Hovered() {
+				} else if !f.NoRowHover && row.Hovered() {
 					row.Background(c.Theme().SurfaceHover)
 				}
 				row.Children(func() {

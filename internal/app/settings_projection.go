@@ -3,6 +3,7 @@ package app
 import (
 	"fmt"
 	"github.com/egoist/mygo/ui"
+	"slices"
 	"strconv"
 	"strings"
 	"xggit/internal/gitread"
@@ -28,7 +29,7 @@ func (a *App) settingsReadingValue() settingsview.Reading {
 func (a *App) settingsProjection(c *ui.Context) settingsFrame {
 	d := a.settingsDraft
 	t := func(key string) string { return localize(c.Locale(), key) }
-	v := settingsview.Values{Category: settingsview.NormalizeCategory(a.settingsCategory), Scene: a.settingsScene(), FormToken: a.settingsFormState().Token, Session: a.settingsSession, Open: a.settings, SampleFont: d.Font, SampleSize: d.FontSize, Reading: a.settingsReadingValue(), NumbersValid: true}
+	v := settingsview.Values{NoResultHover: a.prefs.noListHover("settings-results"), Category: settingsview.NormalizeCategory(a.settingsCategory), Scene: a.settingsScene(), FormToken: a.settingsFormState().Token, Session: a.settingsSession, Open: a.settings, SampleFont: d.Font, SampleSize: d.FontSize, Reading: a.settingsReadingValue(), NumbersValid: true}
 	v.CLIInstance, _ = a.cliInstance()
 	v.CLIPath = cliPath()
 	navigation := a.activeSettingsNavigation()
@@ -103,6 +104,9 @@ func (a *App) settingsProjection(c *ui.Context) settingsFrame {
 		autoUpdateChecks = *d.AutoUpdateChecks
 	}
 	toggle("autoUpdateChecks", "", "自动检查更新", autoUpdateChecks)
+	for _, option := range listHoverOptions {
+		toggle(option.field, option.label, "鼠标经过时高亮当前行", !slices.Contains(d.ListHoverDisabled, option.list))
+	}
 	options := []settingsview.Choice{}
 	for n := 0; n <= 5; n++ {
 		options = append(options, choice(fmt.Sprint(n), fmt.Sprint(n)))

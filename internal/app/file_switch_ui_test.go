@@ -8,6 +8,7 @@ import (
 
 	"github.com/egoist/mygo/ui"
 	"xggit/internal/gitread"
+	"xggit/internal/stdwidgets"
 )
 
 // Same-scope file reads keep the actual live reader and outline mounted. The
@@ -57,6 +58,74 @@ func TestFileSwitchPendingKeepsLiveDetailPixels(t *testing.T) {
 				t.Fatal("new file not applied atomically or filter changed")
 			}
 		})
+	}
+}
+
+func TestVisibleFileClickKeepsFileTreeViewport(t *testing.T) {
+	for _, mode := range []string{"changes", "tree"} {
+		t.Run(mode, func(t *testing.T) {
+			a, p, wait := readingFixture(t)
+			if mode == "tree" {
+				readRun(t, a, wait, "detail.mode", uiCommandArgs{Mode: mode})
+			}
+			// Insert enough fixture rows to expose unwanted centering. Both files
+			// participating in the click and the read come from the real Git fixture.
+			rows := make([]gitread.File, 150)
+			for i := range rows {
+				rows[i] = gitread.File{Path: fmtFileTreePath(i), Status: "M", Mode: "100644"}
+			}
+			rows[50].Path, rows[51].Path = p.currentPath, "other.txt"
+			if mode == "tree" {
+				directory := p.directory.copy()
+				directory.dirs[""] = rows
+				p.publishDirectory(directory)
+			} else {
+				p.files = rows
+				p.buildTree()
+			}
+			rememberDetail(p)
+			p.restoreFilesPosition(stdwidgets.ListPosition{Row: 50}, p.currentPath)
+			tt := ui.NewTester(func(c *ui.Context) { c.SetTheme(a.theme); a.detailView(c, a.current(), p) }, 900, 400)
+			settleKeyboard(tt)
+			before, top := p.fileTreeViewport()
+			projection, directory := p.treeProjection, p.directory
+			order := len(a.commands.order)
+			if err := tt.Click("other.txt"); err != nil {
+				t.Fatal(err)
+			}
+			settleKeyboard(tt)
+			if pos, path := p.fileTreeViewport(); pos != before || path != top || len(a.commands.order) != order+1 || !p.fileJob.busy {
+				t.Fatal("click moved the list or failed to start the file read", before, top, pos, path)
+			}
+			command, _ := a.UICommandResult(a.commands.order[order])
+			if result := wait(command); result.Status != "completed" {
+				t.Fatal(result)
+			}
+			settleKeyboard(tt)
+			if pos, path := p.fileTreeViewport(); pos != before || path != top || p.treeProjection != projection || p.directory != directory || p.currentPath != "other.txt" {
+				t.Fatal("file publication moved or rebuilt the outline", pos, path, p.currentPath)
+			}
+		})
+	}
+}
+
+func TestDetailModeKeepsIndependentFileTreeReading(t *testing.T) {
+	a, p, wait := readingFixture(t)
+	p.restoreFilesPosition(stdwidgets.ListPosition{Row: 1}, "other.txt")
+	readRun(t, a, wait, "detail.mode", uiCommandArgs{Mode: "tree"})
+	readRun(t, a, wait, "tree.expand", uiCommandArgs{Tree: "files", Target: "deep", Expanded: uiBool(true)})
+	p.restoreFilesPosition(stdwidgets.ListPosition{Row: 1}, "deep")
+	readRun(t, a, wait, "detail.mode", uiCommandArgs{Mode: "changes"})
+	if _, path := p.fileTreeViewport(); path != "other.txt" || p.openDirs.Has("deep") {
+		t.Fatal("changes adopted file tree reading state", path)
+	}
+	restored := restorePresentationPage(t, p)
+	if other := restored.savedOtherFilesMode(1); other == nil || other.Anchor != "deep" || len(other.OpenDirs) != 1 || other.OpenDirs[0] != "deep" {
+		t.Fatal("inactive mode reading was not restored", other)
+	}
+	readRun(t, a, wait, "detail.mode", uiCommandArgs{Mode: "tree"})
+	if _, path := p.fileTreeViewport(); path != "deep" || !p.openDirs.Has("deep") {
+		t.Fatal("file tree reading was lost after round trip", path)
 	}
 }
 

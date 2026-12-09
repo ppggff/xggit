@@ -136,7 +136,8 @@ func uiValueSource(r *Report, rel string, file *ast.File) {
 				scrollingTabsPrimitive := rel == "internal/viewui/scrolling_tabs.go" && slices.Contains([]string{"ScrollHorizontal", "ScrollState", "Span", "Tabs", "TabsBase", "Text"}, sel.Sel.Name)
 				highlightSpan := rel == "internal/viewui/highlight.go" && sel.Sel.Name == "Span"
 				linkColor := rel == "internal/viewui/commit_link.go" && sel.Sel.Name == "Hex"
-				if id, ok := sel.X.(*ast.Ident); ok && aliases[id.Name] && !middleTextPrimitive && !panelHeadingPrimitive && !scrollingTabsPrimitive && !highlightSpan && !linkColor && !slices.Contains([]string{"Alt", "Box", "Color", "Context", "Element", "FocusedValue", "Local", "Modifiers", "NumberInputState", "NumberInputWithState", "Painter", "Rect", "Shift", "Button", "Center", "Row", "KeyUp", "KeyDown", "TextInput", "Theme"}, sel.Sel.Name) {
+				hoverTheme := rel == "internal/viewui/theme.go" && slices.Contains([]string{"Themed", "Transparent"}, sel.Sel.Name)
+				if id, ok := sel.X.(*ast.Ident); ok && aliases[id.Name] && !middleTextPrimitive && !panelHeadingPrimitive && !scrollingTabsPrimitive && !highlightSpan && !linkColor && !hoverTheme && !slices.Contains([]string{"Alt", "Box", "Color", "Context", "Element", "FocusedValue", "Local", "Modifiers", "NumberInputState", "NumberInputWithState", "Painter", "Rect", "Shift", "Button", "Center", "Row", "KeyUp", "KeyDown", "TextInput", "Theme"}, sel.Sel.Name) {
 					r.Violations = append(r.Violations, "UI component reaches unreviewed native capability: "+rel+":"+sel.Sel.Name)
 				}
 			}
@@ -149,7 +150,7 @@ func uiValueSource(r *Report, rel string, file *ast.File) {
 			case *ast.InterfaceType:
 				r.Violations = append(r.Violations, "UI component hides business interface: "+rel)
 			case *ast.StarExpr:
-				allowed := componentReceivers[x]
+				allowed := componentReceivers[x] || rel == "internal/viewui/theme.go" && nodePublicationText(x.X) == "c.Theme()"
 				if (rel == "internal/viewui/outline.go" || rel == "internal/viewui/scrolling_tabs.go") && nodePublicationText(x.X) == "ui.Painter" {
 					allowed = true
 				}

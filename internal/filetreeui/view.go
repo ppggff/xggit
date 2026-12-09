@@ -27,10 +27,10 @@ func (r *Runtime) Render(c *ui.Context, frame filetreeview.Snapshot, menus filet
 		c.After(0)
 	}
 	area.Children(func() {
-		ui.Row(c).Disabled(v.Loading).FillWidth().MinWidth(0).Gap(3).Children(func() {
+		ui.Row(c).FillWidth().MinWidth(0).Gap(3).Children(func() {
 			style := frame.Style()
 			edit := viewui.TextInput(c, v.Input.Key, v.Input.Lifetime, v.Input.Value, viewui.TextDecoration{Decorated: style.InputDecorated, Border: style.InputBorder})
-			input := edit.Element.MinWidth(0).Shrink(1).Grow(1).Label(v.Input.Label).Placeholder(v.Input.Placeholder).Tooltip(v.Input.Tooltip)
+			input := edit.Element.ReadOnly(v.Loading).MinWidth(0).Shrink(1).Grow(1).Label(v.Input.Label).Placeholder(v.Input.Placeholder).Tooltip(v.Input.Tooltip)
 			p.report.Inputs = append(p.report.Inputs, Input{v.Input.Key, input})
 			input.OnSubmit(func() {
 				if !p.composing && v.Directory {
@@ -137,6 +137,31 @@ func (p *pane) button(c *ui.Context, control filetreeview.Control) {
 }
 func (p *pane) outline(c *ui.Context, showStats bool, menus filetreecommand.Client) {
 	frame, v := p.frame, p.values
+	roots := frame.Roots()
+	syncCursor := func() {
+		row := -1
+		if v.CurrentPath != "" {
+			row = p.visibleRow(roots, v.CurrentPath)
+		}
+		p.tree.List.Choose(row)
+	}
+	if !v.Loading && p.cursor < 0 {
+		syncCursor()
+		if p.revealCurrent && p.cursor >= 0 {
+			p.tree.List.ScrollIntoView(p.cursor)
+			p.revealCurrent = false
+		}
+	}
+	if p.revealSerial != v.Reading.RevealSerial {
+		if v.Reading.Anchor == "" {
+			p.revealSerial = v.Reading.RevealSerial
+		} else if row := p.visibleRow(roots, v.Reading.Anchor); row >= 0 {
+			position := v.Reading.Position
+			position.Row = row
+			stdwidgets.RestorePosition(&p.tree.List, position)
+			p.revealSerial = v.Reading.RevealSerial
+		}
+	}
 	statusWidth, _ := c.MeasureText(0, ui.Span{Text: frame.Text("状态"), Size: c.Theme().FontSize, Weight: 600})
 	// With an automatic layout, the compact row uses all the available width.
 	columns := []ui.TableColumn{{ID: "name", Title: "", Fixed: !showStats}}
@@ -154,96 +179,96 @@ func (p *pane) outline(c *ui.Context, showStats bool, menus filetreecommand.Clie
 		header, _ := c.MeasureText(0, ui.Span{Text: frame.Text("行数"), Size: c.Theme().FontSize, Weight: 600})
 		columns = append(columns, ui.TableColumn{ID: "stats", Title: frame.Text("行数"), Width: max(numbers+5, binary, header) + 12, Align: ui.End, Fixed: true})
 	}
-	tree := ui.OutlineTable(c.Key(v.TargetKey), &p.tree, columns, frame.Roots(), func(key string) []string { return frame.Children(key) }, func(key string, column int) {
-		node, ok := frame.Node(key)
-		if !ok {
-			return
-		}
-		selected := p.cursor >= 0 && p.cursor < p.tree.Rows() && p.tree.Item(p.cursor) == key
-		if column == 2 {
-			if !node.Folder && (node.ShowStats || node.Status != "" || node.Stats.Known) {
-				p.stats(c, node, selected)
+	var tree ui.Element
+	viewui.ListHover(c, v.NoRowHover).Grow(1).FillWidth().Children(func() {
+		tree = ui.OutlineTable(c.Key("file-outline"), &p.tree, columns, roots, func(key string) []string { return frame.Children(key) }, func(key string, column int) {
+			node, ok := frame.Node(key)
+			if !ok {
+				return
 			}
-			return
-		}
-		if column == 1 {
-			if !node.Folder {
-				color := node.StatusColor
-				if selected {
-					color = node.SelectedStatusColor
+			selected := p.cursor >= 0 && p.cursor < p.tree.Rows() && p.tree.Item(p.cursor) == key
+			if column == 2 {
+				if !node.Folder && (node.ShowStats || node.Status != "" || node.Stats.Known) {
+					p.stats(c, node, selected)
 				}
-				tip := node.StatusTooltip
-				if !showStats && node.Stats.Known {
-					if node.Stats.Binary {
-						tip += "\n" + frame.Text("二进制文件不统计文本行数")
-					} else {
-						tip += fmt.Sprintf("\n+%d −%d", node.Stats.Added, node.Stats.Deleted)
+				return
+			}
+			if column == 1 {
+				if !node.Folder {
+					color := node.StatusColor
+					if selected {
+						color = node.SelectedStatusColor
 					}
+					tip := node.StatusTooltip
+					if !showStats && node.Stats.Known {
+						if node.Stats.Binary {
+							tip += "\n" + frame.Text("二进制文件不统计文本行数")
+						} else {
+							tip += fmt.Sprintf("\n+%d −%d", node.Stats.Added, node.Stats.Deleted)
+						}
+					}
+					ui.Text(c, node.Status).Font("monospace").FontSize(10.5).FontWeight(500).TextColor(color).Tooltip(tip)
 				}
-				ui.Text(c, node.Status).Font("monospace").FontSize(10.5).FontWeight(500).TextColor(color).Tooltip(tip)
+				return
 			}
+			row := ui.Row(c).FillWidth().MinWidth(0).Height(16).AlignItems(ui.Center).Gap(4).ContextMenu(func(menu *ui.Menu) {
+				if !v.Loading {
+					p.menu(menu, key, menus.Menu(key))
+					p.columnEditorMenu(menu, "拖动调整列宽")
+				}
+			})
+			row.Children(func() {
+				if !showStats && !node.Folder && node.Status != "" {
+					color := node.StatusColor
+					if selected {
+						color = node.SelectedStatusColor
+					}
+					ui.Text(c, node.Status).Font("monospace").FontSize(10.5).TextColor(color).Tooltip(node.StatusTooltip)
+				} else {
+					p.icon(c, node.Icon, selected)
+				}
+				ui.Text(c, compactDirectoryLabel(node, showStats)).SingleLine().Ellipsis("…").MinWidth(0).Shrink(1).Grow(1).FontSize(11).FontWeight(400).Tooltip(node.Tooltip)
+				if !showStats && !node.Folder && (node.ShowStats || node.Status != "" || node.Stats.Known) {
+					p.inlineStats(c, node, selected, row.Bounds().W)
+				}
+			})
+		}).Grow(1).FillWidth().Label(frame.Text("文件列表"))
+	})
+
+	// Keep the native table mounted across result changes. A press still
+	// belongs to the original comparison, even if both lists have that path.
+	tree.ObserveInput(func(event ui.InputEvent) {
+		if event.Button != 0 {
 			return
 		}
-		row := ui.Row(c).FillWidth().MinWidth(0).Height(16).AlignItems(ui.Center).Gap(4).ContextMenu(func(menu *ui.Menu) {
-			if !v.Loading {
-				p.menu(menu, key, menus.Menu(key))
-				p.columnEditorMenu(menu, "拖动调整列宽")
-			}
-		})
-		row.Children(func() {
-			if !showStats && !node.Folder && node.Status != "" {
-				color := node.StatusColor
-				if selected {
-					color = node.SelectedStatusColor
-				}
-				ui.Text(c, node.Status).Font("monospace").FontSize(10.5).TextColor(color).Tooltip(node.StatusTooltip)
-			} else {
-				p.icon(c, node.Icon, selected)
-			}
-			ui.Text(c, compactDirectoryLabel(node, showStats)).SingleLine().Ellipsis("…").MinWidth(0).Shrink(1).Grow(1).FontSize(11).FontWeight(400).Tooltip(node.Tooltip)
-			if !showStats && !node.Folder && (node.ShowStats || node.Status != "" || node.Stats.Known) {
-				p.inlineStats(c, node, selected, row.Bounds().W)
-			}
-		})
-	}).Grow(1).FillWidth().Label(frame.Text("文件列表"))
+		switch event.Kind {
+		case ui.InputPointerDown:
+			p.pressTarget, p.pressCanceled, p.released = v.TargetKey, v.Loading, false
+		case ui.InputPointerUp:
+			p.released = true
+			p.pressCanceled = p.pressCanceled || event.Canceled
+		}
+	})
 	if !p.showColumns {
 		tree.Margin(-(c.Theme().Space(8) + 1), 0, 0, 0)
 	}
-	if !v.Loading && p.cursor < 0 && v.CurrentPath != "" {
-		for i := 0; i < p.tree.Rows(); i++ {
-			if p.tree.Item(i) == v.CurrentPath {
-				p.cursor = i
-				if p.revealCurrent {
-					p.tree.List.ScrollTo(i, ui.Center)
-					p.revealCurrent = false
-				}
-				c.After(0)
-				break
-			}
-		}
-	}
-	if p.revealSerial != v.Reading.RevealSerial {
-		if v.Reading.Anchor != "" {
-			for i := 0; i < p.tree.Rows(); i++ {
-				if p.tree.Item(i) == v.Reading.Anchor {
-					position := v.Reading.Position
-					position.Row = i
-					stdwidgets.RestorePosition(&p.tree.List, position)
-					p.revealSerial = v.Reading.RevealSerial
-					break
-				}
-			}
-		} else {
-			p.revealSerial = v.Reading.RevealSerial
-		}
-	}
 	changed := tree.Changed()
 	changes := p.expansionChanges()
-	if len(changes) > 0 && !v.Loading {
+	blocked := v.Loading || p.released && (p.pressCanceled || p.pressTarget != v.TargetKey)
+	p.released = false
+	if blocked {
+		if len(changes) > 0 || changed {
+			p.resetOpen = true
+			syncCursor()
+			c.Invalidate()
+		}
+		return
+	}
+	if len(changes) > 0 {
 		p.action(filetreeview.Expand, "", "", "", "button")
 		p.report.Actions[len(p.report.Actions)-1].Changes = changes
 	}
-	if changed && !v.Loading && p.cursor >= 0 && p.cursor < p.tree.Rows() {
+	if changed && p.cursor >= 0 && p.cursor < p.tree.Rows() {
 		key := p.tree.Item(p.cursor)
 		node, ok := frame.Node(key)
 		if ok && !node.Folder && key != v.CurrentPath {

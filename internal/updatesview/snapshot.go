@@ -17,6 +17,8 @@ const (
 	Cancel
 	Reveal
 	Restart
+	OpenProject
+	OpenReleases
 )
 
 type Section uint8
@@ -37,12 +39,19 @@ type Button struct {
 	Key, Label, Reason string
 	Primary            bool
 }
+type Link struct {
+	Kind       ActionKind
+	Key, Label string
+}
 type Values struct {
 	Scene, Token, Version, Feed, Notes, NotesNotice, ProgressText string
+	Title, NotesTitle                                             string
 	NotesRevision                                                 uint64
 	Open, Busy, ShowProgress                                      bool
+	Width                                                         float32
 	Progress                                                      float64
 	Cancel, Reveal, Check, Primary                                Button
+	Project, Releases                                             Link
 	PrimaryDecorated                                              bool
 	PrimaryBackground, PrimaryHover, PrimaryPressed, PrimaryText  ui.Color
 }

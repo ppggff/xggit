@@ -821,6 +821,9 @@ func (a *App) applyCollaboration(e *uiCommandExecution) error {
 		}
 		if v.view != nil {
 			v.page.installCollaborationView(*v.view)
+			if v.page.kind == "todo" && v.id == "collaboration.view" && (v.request.Kind == "new" || v.request.Kind == "edit" || v.request.Kind == "resume") && v.view.Editing != "" {
+				v.page.detailsHidden = false
+			}
 			a.todoFindSerial = max(a.todoFindSerial, v.view.FindReveal)
 			if v.id == "collaboration.view" && v.request.Kind == "split" {
 				layout := a.tabLayouts[v.page.kind]

@@ -169,10 +169,14 @@ func (a *App) consumeHistoryReport(frame historyFrame, bridge *historyCommandBri
 			args.Visible = uiBool(action.Enabled)
 		case historyview.Button, historyview.Check, historyview.MenuAction:
 			if action.Key == "history-submit" {
-				if _, ok := frame.model.Index(action.Target); !ok || historyGraphCursor(frame.page) != action.Target {
+				if _, ok := frame.model.Index(action.Target); !ok || !meta.FixedComparison && historyGraphCursor(frame.page) != action.Target {
 					return fmt.Errorf("原历史提交已变化")
 				}
-				id = "search.open"
+				if meta.FixedComparison {
+					id, args.Target, args.Worktree = "history.locate", action.Target, frame.page.repo.Path
+				} else {
+					id = "search.open"
+				}
 			} else {
 				request, ok := frame.plan.requests[action.Key]
 				if !ok {

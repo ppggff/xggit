@@ -129,7 +129,7 @@ func fileTreeUISource(r *Report, rel string, file *ast.File) {
 				if pkg, ok := x.X.(*ast.Ident); ok && aliases[pkg.Name] == "github.com/egoist/mygo/ui" {
 					allowed := []string{"Color", "SVG", "ListPosition"}
 					if view {
-						allowed = []string{"Context", "Menu", "Element", "OutlineState", "TableLayout", "Column", "Row", "Text", "ButtonBase", "Icon", "MenuButton", "OutlineTable", "TableColumn", "Span", "Center", "End", "RoleButton", "InputEvent", "InputKeyDown", "KeyEnter", "KeyEscape", "KeyUp", "KeyDown"}
+						allowed = []string{"Context", "Menu", "Element", "OutlineState", "TableLayout", "Column", "Row", "Text", "ButtonBase", "Icon", "MenuButton", "OutlineTable", "TableColumn", "Span", "Center", "End", "RoleButton", "InputEvent", "InputKeyDown", "InputPointerDown", "InputPointerUp", "KeyEnter", "KeyEscape", "KeyUp", "KeyDown"}
 					}
 					if !slices.Contains(allowed, x.Sel.Name) {
 						issue("UI uses unreviewed SDK entry")

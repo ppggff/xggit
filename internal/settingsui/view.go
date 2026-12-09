@@ -129,7 +129,11 @@ func (r *Runtime) field(c *ui.Context, field settingsview.Field) {
 		edit.Element.FillWidth().Label(field.Caption)
 	case settingsview.Toggle:
 		value := field.Value == "true"
-		if ui.Checkbox(c.Key(field.Value), &value, field.Caption).Disabled(field.Disabled).Tooltip(field.Tooltip).Changed() {
+		box := ui.Checkbox(c.Key(field.Value), &value, field.Caption).Disabled(field.Disabled).Tooltip(field.Tooltip)
+		if settingsview.FieldCategory(field.Name) == "list-hover" {
+			box.Label(field.Label + " · " + field.Caption)
+		}
+		if box.Changed() {
 			r.emit(Edit, field.Name, strconv.FormatBool(value), "button")
 		}
 	case settingsview.Segmented:

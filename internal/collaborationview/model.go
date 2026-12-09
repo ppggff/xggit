@@ -19,6 +19,7 @@ type TodoSearchMatch struct {
 }
 
 type Model struct {
+	NoRowHover                                     bool
 	Labels                                         map[string]string `json:",omitempty"`
 	LocateMode                                     bool
 	LocateQuery, LocateTarget                      string
@@ -52,7 +53,7 @@ type Model struct {
 	NewTarget, EditorLabel                                                                   string
 	Unsaved, Conflict, LocationUnavailable                                                   bool
 	Scene, Repository, Page, Error, Selected, Thread, Query, Filter, Editing, Label, Publish string
-	Compact                                                                                  bool
+	Compact, DetailsHidden                                                                   bool
 	TodoTitles                                                                               map[string]string
 	Todos                                                                                    []collaboration.Todo
 	Threads                                                                                  []collaboration.Thread

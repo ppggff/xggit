@@ -210,7 +210,7 @@ func (r *Runtime) RenderHeader(c *ui.Context, frame shellview.Header) (Slots, Re
 		available := v.Width - left - 1
 		padding, gap, actionWidth, menuPadding := float32(8), float32(4), float32(26), float32(7)
 		if len(frame.Repositories()) > 1 && available-bar.Right < 200 {
-			// Keep the active repository readable alongside the four fixed actions.
+			// Keep the active repository readable alongside the fixed actions.
 			padding, gap, actionWidth, menuPadding = 3, 2, 20, 2
 		}
 		ui.Row(c).Grow(1).Basis(0).MinWidth(0).FillHeight().Padding(0, bar.Right+padding, 0, padding).Gap(gap).AlignItems(ui.Center).Children(func() {
@@ -233,8 +233,8 @@ func (r *Runtime) RenderHeader(c *ui.Context, frame shellview.Header) (Slots, Re
 				}
 				var tabs ui.Element
 				key := struct{ Scene, Roster string }{v.Scene, v.Roster}
-				if available < viewui.WideTabBarMinWidth && compact(c, repos, available-extra-30, ui.TitleBar{Right: bar.Right}) {
-					tabs = ui.MenuButton(c.Key(key), names[selected], func(m *ui.Menu) { r.menu(m, frame, "repos", &report) }).Label(names[selected]).Height(24).Padding(2, menuPadding).Gap(gap).AlignItems(ui.Center).MaxWidth(min(float32(200), max(float32(50), available-extra-bar.Right-2*padding-4*actionWidth-5*gap))).MinWidth(0).Shrink(1).Clip()
+				if available < viewui.WideTabBarMinWidth && compact(c, repos, available-extra-60, ui.TitleBar{Right: bar.Right}) {
+					tabs = ui.MenuButton(c.Key(key), names[selected], func(m *ui.Menu) { r.menu(m, frame, "repos", &report) }).Label(names[selected]).Height(24).Padding(2, menuPadding).Gap(gap).AlignItems(ui.Center).MaxWidth(min(float32(200), max(float32(40), available-extra-bar.Right-2*padding-5*actionWidth-6*gap))).MinWidth(0).Shrink(1).Clip()
 					if v.MenuDecorated {
 						tabs.Border(1, v.MenuBorder)
 					}
@@ -277,6 +277,9 @@ func (r *Runtime) RenderHeader(c *ui.Context, frame shellview.Header) (Slots, Re
 			}
 			if button(c, v.Navigate, frame.Icon(v.Navigate.Icon), v.Token).Width(actionWidth).Clicked() {
 				emit(&report, v.Navigate.Key, "button")
+			}
+			if v.Details.Key != "" && button(c, v.Details, frame.Icon(v.Details.Icon), v.Token).Width(actionWidth).Clicked() {
+				emit(&report, v.Details.Key, "button")
 			}
 			button(c, v.Menu, frame.Icon(v.Menu.Icon), v.Token).Width(actionWidth).Menu(func(m *ui.Menu) { r.menu(m, frame, "app", &report) })
 		})

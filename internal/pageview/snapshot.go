@@ -19,13 +19,14 @@ type Icon struct {
 type Tab struct {
 	Incarnation                            uint64
 	ID, Title, Notice, ActivateKey, TopKey string
+	CloseMenu                              [3]Control
 }
 type HeaderValues struct {
 	MarksLabel                                                                        string
 	MenuDecorated                                                                     bool
 	MenuBorder                                                                        ui.Color
 	Scene, Token, TabsIdentity, TabsScene, ActiveID, Notice, LocateError, RecentError string
-	Back, Forward, Close, Details, Task                                               Control
+	Back, Forward, Close, Task                                                        Control
 }
 type MarkMenu struct {
 	Clear        Control

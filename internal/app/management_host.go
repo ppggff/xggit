@@ -64,7 +64,7 @@ func (a *App) managementView(c *ui.Context) {
 	if section == "" {
 		return
 	}
-	m := managementui.Model{Section: section, Problem: a.managementError, RestoreBusy: a.managementRestore != nil, Labels: managementui.Labels{
+	m := managementui.Model{NoDraftHover: a.prefs.noListHover("drafts"), Section: section, Problem: a.managementError, RestoreBusy: a.managementRestore != nil, Labels: managementui.Labels{
 		Close: a.tr("关闭"), Settings: a.tr("设置"), Catalog: a.tr("仓库管理"),
 		Drafts: a.tr("草稿"), Grants: a.tr("AI 授权"), Restore: a.tr("恢复草稿"), NoDrafts: a.tr("暂无草稿"),
 		Client: a.tr("客户端名称"), Create: a.tr("创建授权"), Active: a.tr("有效"),

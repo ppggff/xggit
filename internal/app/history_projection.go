@@ -53,7 +53,7 @@ func (a *App) historyFrameToken(s *session, p *page) string {
 	return a.historyFrameTokenForMenu(s, p, a.navigationMenuToken(s))
 }
 func (a *App) historyFrameTokenForMenu(s *session, p *page, menuToken string) string {
-	return preferenceKey([]any{a.historyScene(s, p), menuToken, historyProjectionToken(p), historySelectionToken(p), captureInputs(p), p.failedQuery, p.historyJob.seq, p.historyJob.busy, p.historyJob.err, a.exportJob.seq, a.exportJob.busy, a.prefs.HashLength, a.prefs.GraphLaneSpacing, a.prefs.Searches[recordKey(p.repo)], p.searchRecords, p.onlyFile, p.follow, p.historyReadingVersion, p.historyGraphReadingVersion, p.historyConditionReadingVersion, a.tabLayouts[p.kind].revision})
+	return preferenceKey([]any{a.historyScene(s, p), menuToken, historyProjectionToken(p), historySelectionToken(p), captureInputs(p), p.failedQuery, p.historyJob.seq, p.historyJob.busy, p.historyJob.err, a.exportJob.seq, a.exportJob.busy, a.prefs.HashLength, a.prefs.GraphLaneSpacing, a.prefs.Searches[recordKey(p.repo)], p.searchRecords, p.onlyFile, p.follow, p.historyReadingVersion, p.historyGraphReadingVersion, p.historyConditionReadingVersion, a.tabLayouts[p.kind].revision, p.comparison, p.comparisonOnly, p.comparisonHistoryObservation()})
 }
 func historyMenuValues(items []navigationview.MenuItem) []historyview.MenuItem {
 	out := make([]historyview.MenuItem, len(items))
@@ -166,7 +166,7 @@ func (a *App) projectHistory(c *ui.Context, s *session, p *page) historyFrame {
 		key := pageFocusKey(p, name)
 		return historyview.Field{Key: key, Lifetime: a.textLifetime(key), Value: value, Label: f.tr(label), Placeholder: f.tr(placeholder)}
 	}
-	v := historyview.Values{ColumnsToken: a.historyColumnsState(p).Token, Scene: f.scene, Token: f.token, TargetKey: f.scene, Projection: projection, SelectionToken: selection, Cursor: historyGraphCursor(p), Kind: commandSearchKindID(p.queryKind), Regexp: p.searchRegexp, OnlyFile: p.onlyFile, Follow: p.follow, FileHistory: p.kind == "file", FiltersOpen: p.filtersOpen, RecordsOpen: p.searchRecords.open, Shallow: p.repo.Shallow, ShowRegexp: p.queryKind != "提交 ID / 引用", Count: historyCount(p, c.Locale()), CountTooltip: historyCountDetail(p, c.Locale()), Scope: historySearchScope(s, p, c.Locale()), Lanes: p.graph.Lanes, GraphLaneSpacing: historyview.NormalizeGraphLaneSpacing(a.prefs.GraphLaneSpacing), HashWidth: float32(min(180, max(80, hashLength(a.prefs.HashLength)*7))), FocusField: p.conditionFocus, FocusSerial: p.historyFocusSerial, HoverAllowed: viewui.HoverAllowed(c)}
+	v := historyview.Values{NoRowHover: a.prefs.noListHover("history"), NoRecordHover: a.prefs.noListHover("search-records"), ColumnsToken: a.historyColumnsState(p).Token, Scene: f.scene, Token: f.token, TargetKey: f.scene, Projection: projection, SelectionToken: selection, Cursor: historyGraphCursor(p), Kind: commandSearchKindID(p.queryKind), Regexp: p.searchRegexp, OnlyFile: p.onlyFile, Follow: p.follow, FileHistory: p.kind == "file", FiltersOpen: p.filtersOpen, RecordsOpen: p.searchRecords.open, Shallow: p.repo.Shallow, ShowRegexp: p.queryKind != "提交 ID / 引用", Count: historyCount(p, c.Locale()), CountTooltip: historyCountDetail(p, c.Locale()), Scope: historySearchScope(s, p, c.Locale()), Lanes: p.graph.Lanes, GraphLaneSpacing: historyview.NormalizeGraphLaneSpacing(a.prefs.GraphLaneSpacing), HashWidth: float32(min(180, max(80, hashLength(a.prefs.HashLength)*7))), FocusField: p.conditionFocus, FocusSerial: p.historyFocusSerial, HoverAllowed: viewui.HoverAllowed(c)}
 	if v.FocusField == "text" {
 		v.FocusField = "query"
 	}
@@ -247,6 +247,9 @@ func (a *App) projectHistory(c *ui.Context, s *session, p *page) historyFrame {
 	}
 	if p.selected.Len() == 2 {
 		v.Compare = f.control(f.tr("固定比较"), "", "comparison.pin", uiCommandArgs{}, false, false)
+		if p.explicitCommitComparison() {
+			v.LoadControls = append(v.LoadControls, f.control(f.tr("仅显示比较项"), "", "layout.panel", uiCommandArgs{Panel: "comparison-items", Visible: uiBool(true)}, false, false))
+		}
 	} else if p.selected.Len() > 2 {
 		v.SelectionWarning = f.tr("请选择恰好两个提交进行比较")
 	}
@@ -262,9 +265,17 @@ func (a *App) projectHistory(c *ui.Context, s *session, p *page) historyFrame {
 	}
 	palette := a.historyLaneColors(c)
 	a.historyDetails(&f, c, &v, palette)
+	layout, shared := comparisonHistoryRows(&f, &v)
+	comparing := v.ComparisonView != ""
+	if comparing {
+		v.Reading.Rows = preferenceKey([]any{v.Reading.Rows, v.ComparisonView, p.comparison, len(layout.Rows)})
+		if v.FixedComparison {
+			v.Lanes = layout.Lanes
+		}
+	}
 	now := time.Now()
-	rowKey := preferenceKey([]any{historyReadingRowsToken(p), s.repo.Location(), p.repo.Location(), s.repo.Head, p.query.Kind, p.query.Text, p.query.Regexp, s.navigationReferencesToken(), s.repo.Branch, a.prefs.HashLength, a.displayTheme(), c.Theme().Dark, c.Locale(), now.Format("2006-01-02 15:04")})
-	owner := historyRowsOwner{epoch: f.epoch, instance: f.instance}
+	rowKey := preferenceKey([]any{v.Reading.Rows, s.repo.Location(), p.repo.Location(), s.repo.Head, p.query.Kind, p.query.Text, p.query.Regexp, s.navigationReferencesToken(), s.repo.Branch, a.prefs.HashLength, a.displayTheme(), c.Theme().Dark, c.Locale(), now.Format("2006-01-02 15:04")})
+	owner := historyRowsOwner{epoch: f.epoch, instance: f.instance, comparison: comparing}
 	cached := a.historyRows.slot(owner)
 	rebuildRows := cached.key != rowKey || !p.historyJob.busy && cached.generation != p.historyJob.seq
 	if rebuildRows {
@@ -272,10 +283,17 @@ func (a *App) projectHistory(c *ui.Context, s *session, p *page) historyFrame {
 		for id, refs := range commitBadges(s) {
 			badges[id] = a.historyBadgeValues(c, refs)
 		}
-		doc := historyrow.Freeze(p.graph.Rows, p.canFold, p.folds, p.historyFieldMatcher("subject"), p.historyFieldMatcher("author"))
-		style := historyview.CommitStyle{Projection: projection, Head: s.repo.Head, Short: hashLength(a.prefs.HashLength), Palette: palette, Text: historyTextFormat(c.Locale()), Now: now}
-		*cached = historyRowsProjection{lineage: newHistoryLineage(p.commits), owner: owner, key: rowKey, model: historyview.NewCommitRows(doc, style, badges), commits: &doc}
-		if len(p.graph.Rows) > historyRowsCacheRows && len(p.commits) <= parkedHistoryCommits &&
+		foldable, folded := p.canFold, p.folds
+		if comparing {
+			foldable, folded = nil, nil
+		}
+		doc := historyrow.Freeze(layout.Rows, foldable, folded, p.historyFieldMatcher("subject"), p.historyFieldMatcher("author"))
+		style := historyview.CommitStyle{Projection: projection, Head: s.repo.Head, Short: hashLength(a.prefs.HashLength), Palette: palette, Text: historyTextFormat(c.Locale()), Now: now, Shared: shared}
+		*cached = historyRowsProjection{owner: owner, key: rowKey, model: historyview.NewCommitRows(doc, style, badges), commits: &doc}
+		if !comparing {
+			cached.lineage = newHistoryLineage(p.commits)
+		}
+		if !comparing && len(p.graph.Rows) > historyRowsCacheRows && len(p.commits) <= parkedHistoryCommits &&
 			cap(cached.lineage.parents.vertices) <= parkedHistoryParents && len(s.refs) <= parkedHistoryRefs {
 			cached.parkedProjection = p.historyProjection.projection
 		}
@@ -283,7 +301,7 @@ func (a *App) projectHistory(c *ui.Context, s *session, p *page) historyFrame {
 	if rebuildRows || cached.cursor != v.Cursor {
 		flags := cached.lineage.related(v.Cursor)
 		// Build preserves commit order and only drops rows hidden by folding.
-		if len(flags) > 0 && len(p.graph.Rows) != len(p.commits) {
+		if !comparing && len(flags) > 0 && len(p.graph.Rows) != len(p.commits) {
 			visible := make([]uint8, len(p.graph.Rows))
 			for i := range p.graph.Rows {
 				visible[i] = flags[cached.lineage.by[p.graph.Rows[i].Commit.OID]]
@@ -295,7 +313,9 @@ func (a *App) projectHistory(c *ui.Context, s *session, p *page) historyFrame {
 	}
 	cached.generation = p.historyJob.seq
 	f.rows = cached.commits
-	v.TableMenu = []historyview.MenuItem{f.item(f.tr("全部折叠（当前已加载区域）"), "history.fold", uiCommandArgs{Mode: "collapse-all", ProjectionToken: projection}, false, false), f.item(f.tr("全部展开"), "history.fold", uiCommandArgs{Mode: "expand-all", ProjectionToken: projection}, false, false)}
+	if !comparing {
+		v.TableMenu = []historyview.MenuItem{f.item(f.tr("全部折叠（当前已加载区域）"), "history.fold", uiCommandArgs{Mode: "collapse-all", ProjectionToken: projection}, false, false), f.item(f.tr("全部展开"), "history.fold", uiCommandArgs{Mode: "expand-all", ProjectionToken: projection}, false, false)}
+	}
 	highlightBG, highlightFG := searchThemeColors(c.Theme().Dark)
 	style := historyview.Style{GraphFocus: paletteIcon(c, "branch", a), GraphFocusText: c.Theme().AccentText, GraphFocusBackground: c.Theme().Accent, HighlightBackground: a.themeColor("search.match.background", highlightBG), GraphBackground: c.Theme().Background, Highlight: a.themeColor("search.match.text", highlightFG), InputDecorated: widgetDecorated(c, "input.border", a), InputBorder: paletteWidget(c, "input.border", a), MenuDecorated: widgetDecorated(c, "action.border", a), MenuBorder: paletteWidget(c, "action.border", a)}
 	icons := []historyview.Icon{}

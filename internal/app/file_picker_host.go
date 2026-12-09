@@ -53,7 +53,7 @@ func (a *App) filePickerProjection(c *ui.Context) filePickerFrame {
 			frame.instance = frame.page.commandInstance
 		}
 	}
-	f := navigationview.FilePicker{Scene: frame.scene, Token: frame.token, TargetKey: a.filePickerTargetKey(), RevisionDraft: v.RevisionDraft, RevisionLifetime: a.textLifetime("version-files/revision"), Query: v.Query, QueryLifetime: a.textLifetime("version-files/query"), Kind: v.Kind, Open: v.Open, Loaded: v.Loaded, Selected: v.Row, Matched: v.Total, PathCount: v.CandidateCount(), ResolvedRevision: v.Revision, CommandsOpen: a.commands.panel.open, FocusQuery: v.focusQuery, FocusRevision: v.focusRevision, FocusSerial: v.focusSerial, Reading: navigationview.Reading{Position: v.position, Version: v.readingVersion}, RevealIndex: v.revealIndex, RevealSerial: v.revealSerial}
+	f := navigationview.FilePicker{NoRowHover: a.prefs.noListHover("version-files"), Scene: frame.scene, Token: frame.token, TargetKey: a.filePickerTargetKey(), RevisionDraft: v.RevisionDraft, RevisionLifetime: a.textLifetime("version-files/revision"), Query: v.Query, QueryLifetime: a.textLifetime("version-files/query"), Kind: v.Kind, Open: v.Open, Loaded: v.Loaded, Selected: v.Row, Matched: v.Total, PathCount: v.CandidateCount(), ResolvedRevision: v.Revision, CommandsOpen: a.commands.panel.open, FocusQuery: v.focusQuery, FocusRevision: v.focusRevision, FocusSerial: v.focusSerial, Reading: navigationview.Reading{Position: v.position, Version: v.readingVersion}, RevealIndex: v.revealIndex, RevealSerial: v.revealSerial}
 	f.Status = localize(c.Locale(), "点加载读取指定版本的文件路径")
 	if v.Loaded {
 		f.Status = fmt.Sprintf(localize(c.Locale(), "匹配 %d 项，共 %d 个文件"), f.Matched, f.PathCount) + " · " + repoName(v.owner) + " · " + a.short(v.Revision)

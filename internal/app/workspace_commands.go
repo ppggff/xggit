@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"slices"
 )
 
 type workspaceIntent struct {
@@ -11,6 +12,25 @@ type workspaceIntent struct {
 	page  *page
 	guard commandKernelGuard
 	id    string
+	mode  string
+	close []*page
+}
+
+func closingPageTargets(s *session, p *page, mode string) []*page {
+	index := s.pages.IndexOf(p)
+	if index < 0 {
+		return nil
+	}
+	var targets []*page
+	for i, tab := range s.pages.All() {
+		if i == 0 {
+			continue
+		}
+		if mode == "" && i == index || mode == "others" && i != index || mode == "left" && i < index || mode == "right" && i > index {
+			targets = append(targets, tab)
+		}
+	}
+	return targets
 }
 
 func workspaceCommand(id string) bool {
@@ -59,8 +79,15 @@ func (a *App) resolveWorkspace(id string, args uiCommandArgs) (*workspaceIntent,
 	if !s.pages.Contains(p) {
 		return nil, fmt.Errorf("目标页面已关闭，请重新选择")
 	}
-	if id == "page.close" && s.pages.At(0) == p {
-		return nil, fmt.Errorf("主历史页面不能关闭")
+	var closeTargets []*page
+	if id == "page.close" {
+		closeTargets = closingPageTargets(s, p, args.Mode)
+		if len(closeTargets) == 0 {
+			if args.Mode == "" {
+				return nil, fmt.Errorf("主历史页面不能关闭")
+			}
+			return nil, fmt.Errorf("没有可关闭的页面")
+		}
 	}
 	if (id == "page.activate" || id == "repo.activate") && s.unavailable == nil && p.restore != nil && a.win == nil && a.uiPost == nil {
 		return nil, fmt.Errorf("此命令需要应用窗口")
@@ -76,7 +103,7 @@ func (a *App) resolveWorkspace(id string, args uiCommandArgs) (*workspaceIntent,
 		case "repo.close":
 			detach = current == s
 		case "page.close":
-			detach = current == s && current.current() == p
+			detach = current == s && slices.Contains(closeTargets, current.current())
 		}
 	}
 	if detach {
@@ -84,7 +111,7 @@ func (a *App) resolveWorkspace(id string, args uiCommandArgs) (*workspaceIntent,
 			return nil, err
 		}
 	}
-	return &workspaceIntent{owner: s, page: p, guard: a.historyOwnerGuard(s, p), id: id}, nil
+	return &workspaceIntent{owner: s, page: p, guard: a.historyOwnerGuard(s, p), id: id, mode: args.Mode, close: closeTargets}, nil
 }
 
 func (a *App) newWorkspaceExecution(result UICommandResult, v *workspaceIntent) (*uiCommandExecution, error) {
@@ -98,7 +125,7 @@ func (a *App) newWorkspaceExecution(result UICommandResult, v *workspaceIntent) 
 		return nil, err
 	}
 	e := &uiCommandExecution{result: result, kernel: k, workspace: v}
-	k.onTerminal = func() { v.owner = nil; v.page = nil }
+	k.onTerminal = func() { v.owner = nil; v.page = nil; v.close = nil }
 	return e, nil
 }
 
@@ -109,6 +136,9 @@ func (a *App) applyWorkspace(e *uiCommandExecution) error {
 	if !v.guard.matches(live) || !a.sessions.Contains(s) || !s.pages.Contains(p) || v.id == "repo.activate" && s.current() != p {
 		return fmt.Errorf("目标仓库或页面已关闭，请重新选择")
 	}
+	if v.id == "page.close" && !slices.Equal(v.close, closingPageTargets(s, p, v.mode)) {
+		return fmt.Errorf("原关闭范围已变化")
+	}
 	before := e.kernel.result.Target.clone()
 	current := a.workspaceTabs(s)
 	next := current.after(v)
@@ -116,17 +146,31 @@ func (a *App) applyWorkspace(e *uiCommandExecution) error {
 	after := before.clone()
 	after.Workspace = next.value(a, s, p)
 	kinds := map[string]string{"repo.activate": "repository.activated", "repo.close": "repository.closed", "page.activate": "page.activated", "page.close": "page.closed"}
-	var undo *undoCommand
+	effects := []commandKernelEffect{{Kind: kinds[v.id], Before: before, After: after}}
+	var undo []undoCommand
 	if v.id == "page.close" && !s.undo.busy {
 		if e.undoProjection == nil {
 			return fmt.Errorf("缺少原关闭页面撤销发布合同")
 		}
-		if a.foregroundPage(s, p) {
+		if a.current() == s && slices.Contains(v.close, s.current()) {
 			a.captureSidebarComponentReading(s)
 		}
-		undo = prepareClosedPageUndo(s, p)
+		for _, target := range slices.Backward(v.close) {
+			if saved := prepareClosedPageUndo(s, target); saved != nil {
+				undo = append(undo, *saved)
+			}
+		}
 	}
-	err := e.kernel.commit(live, []commandKernelEffect{{Kind: kinds[v.id], Before: before, After: after}}, func() UIStateToken {
+	if v.id == "page.close" {
+		effects = effects[:0]
+		for _, target := range v.close {
+			from, to := before.clone(), after.clone()
+			from.DestinationPageID, to.DestinationPageID = target.id, target.id
+			from.Workspace, to.Workspace = current.value(a, s, target), next.value(a, s, target)
+			effects = append(effects, commandKernelEffect{Kind: kinds[v.id], Before: from, After: to})
+		}
+	}
+	err := e.kernel.commit(live, effects, func() UIStateToken {
 		switch v.id {
 		case "repo.activate", "page.activate":
 			cancelResultOpen(a.current())
@@ -136,9 +180,11 @@ func (a *App) applyWorkspace(e *uiCommandExecution) error {
 				stopLegacyLocation(s)
 			}
 		case "page.close":
-			a.retirePage(s, p)
-			if undo != nil {
-				e.stageUndo(s, *undo)
+			for _, target := range v.close {
+				a.retirePage(s, target)
+			}
+			for _, saved := range undo {
+				e.stageUndo(s, saved)
 			}
 		case "repo.close":
 			a.retireRepository(s)

@@ -196,6 +196,7 @@ func (a *App) applyPageCreation(v *readLifecycleIntent) error {
 	case "comparison.pin":
 		q := newPage(p.repo, "比较", "compare")
 		q.comparison, q.commit = p.comparison, p.commit
+		q.comparisonEndpoints = p.comparisonEndpoints
 		if a.addPage(s, q) {
 			a.readCommandDetail(a.commands.active, q)
 		}

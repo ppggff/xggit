@@ -77,7 +77,7 @@ func (p *native) records(c *ui.Context) {
 				for _, record := range records {
 					ui.Row(c.Key(record.Key)).FillWidth().MinWidth(0).Gap(4).AlignItems(ui.Center).Children(func() {
 						b := ui.ButtonBase(c.Key(record.Replay.Key)).Role(ui.RoleButton).Label(record.Replay.Label).Disabled(record.Replay.Disabled || v.Disabled).Grow(1).MinWidth(0).Shrink(1).Padding(5, 6).Radius(3).Tooltip(record.Tooltip)
-						if b.Hovered() || b.FocusVisible() {
+						if b.FocusVisible() || !v.NoRecordHover && b.Hovered() {
 							b.Background(c.Theme().SurfaceHover)
 						}
 						b.Children(func() {

@@ -237,30 +237,34 @@ func (r *Runtime) catalogList(c *ui.Context) {
 	}
 	r.list.Selected = &selected
 	r.list.Key = func(i int) any { return v.RowsToken + ":" + rows[i].ID }
-	list := ui.List(c, &r.list, len(rows), func(i int) {
-		row := rows[i]
-		ui.Column(c).FillWidth().MinWidth(0).Padding(5, 9).Gap(2).Children(func() {
-			if v.Section == "connections" || v.Section == "executions" {
-				ui.Text(c, row.Name).Bold().SingleLine().Ellipsis("…").FillWidth().Tooltip(row.Name)
-			} else {
-				ui.Row(c).FillWidth().MinWidth(0).Gap(5).AlignItems(ui.Center).Children(func() {
-					marker := ""
-					if row.Favorite {
-						marker = "★"
-					}
-					ui.Text(c, marker).Width(14).TextColor(c.Theme().Focus)
-					ui.Text(c, row.Name).Bold().SingleLine().Ellipsis("…").MinWidth(0).Grow(1).Tooltip(row.Name)
-					if row.Group != "" {
-						ui.Text(c, row.Group).SingleLine().TextColor(c.Theme().TextMuted).FontSize(11)
-					}
-				})
-			}
-			detail := viewui.MiddleText(c.Key("location"), row.Detail, 11).TextColor(c.Theme().TextMuted)
-			if v.Section != "connections" && v.Section != "executions" {
-				detail.Padding(0, 0, 0, 19)
-			}
-		})
-	}).Fill().Disabled(v.Busy)
+	var list ui.Element
+	viewui.ListHover(c, v.NoRowHover).Fill().Children(func() {
+		list = ui.List(c, &r.list, len(rows), func(i int) {
+			row := rows[i]
+			ui.Column(c).FillWidth().MinWidth(0).Padding(5, 9).Gap(2).Children(func() {
+				if v.Section == "connections" || v.Section == "executions" {
+					ui.Text(c, row.Name).Bold().SingleLine().Ellipsis("…").FillWidth().Tooltip(row.Name)
+				} else {
+					ui.Row(c).FillWidth().MinWidth(0).Gap(5).AlignItems(ui.Center).Children(func() {
+						marker := ""
+						if row.Favorite {
+							marker = "★"
+						}
+						ui.Text(c, marker).Width(14).TextColor(c.Theme().Focus)
+						ui.Text(c, row.Name).Bold().SingleLine().Ellipsis("…").MinWidth(0).Grow(1).Tooltip(row.Name)
+						if row.Group != "" {
+							ui.Text(c, row.Group).SingleLine().TextColor(c.Theme().TextMuted).FontSize(11)
+						}
+					})
+				}
+				detail := viewui.MiddleText(c.Key("location"), row.Detail, 11).TextColor(c.Theme().TextMuted)
+				if v.Section != "connections" && v.Section != "executions" {
+					detail.Padding(0, 0, 0, 19)
+				}
+			})
+		}).Fill().Disabled(v.Busy)
+	})
+
 	label := "仓库目录列表"
 	if v.Section == "connections" || v.Section == "executions" {
 		label = "共享配置列表"

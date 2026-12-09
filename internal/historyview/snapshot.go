@@ -85,6 +85,7 @@ type Badge struct {
 	Menu                []MenuItem
 }
 type Row struct {
+	Dimmed                                                                                       bool
 	OID, Key, Subject, MessageTooltip, Author, Committer, AuthorTooltip, Date, DateTooltip, Hash string
 	SubjectMatches, AuthorMatches                                                                []TextRange
 	HashMatches                                                                                  []TextRange
@@ -136,6 +137,9 @@ type Reading struct {
 	RevealAlign                                             uint8
 }
 type Values struct {
+	NoRecordHover, NoRowHover                                                                                             bool
+	ComparisonView                                                                                                        string
+	FixedComparison                                                                                                       bool
 	LocateMode                                                                                                            bool
 	SearchMode                                                                                                            []MenuItem
 	FindStatus, FindTarget, FindScope                                                                                     string

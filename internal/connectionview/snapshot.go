@@ -99,6 +99,7 @@ type Icon struct {
 	Color ui.Color
 }
 type Values struct {
+	NoRowHover                                                                                                          bool
 	Scene, PanelToken, DraftToken, Target, ProfileKind, Section, Query, Mode, Order, Selected, QueryLifetime, RowsToken string
 	Open, Available, Busy, EditorDisabled                                                                               bool
 	Error, InteractionError, CheckVersion, Validation, ProbeVersion                                                     string

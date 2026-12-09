@@ -48,6 +48,7 @@ type Git struct {
 	ProbeDisabled, Busy, SettingsBusy                                                               bool
 }
 type Values struct {
+	NoResultHover                                    bool
 	Category, ValidationMessage                      string
 	SearchQuery, RevealedField                       string
 	Scene, FormToken, SampleFont                     string

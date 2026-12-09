@@ -446,6 +446,21 @@ func (r *Repo) Commit(ctx context.Context, rev string) (Commit, error) {
 	}
 	return cs[0], nil
 }
+
+// CommitObjects reads metadata for already resolved commit IDs in a single batch.
+func (r *Repo) CommitObjects(ctx context.Context, ids []string) ([]Commit, error) {
+	for _, id := range ids {
+		if !validOID(id) {
+			return nil, errors.New("提交 ID 格式错误")
+		}
+	}
+	commits, err := readHistoryObjects(r.Context(ctx), r.Path, ids)
+	for i := range commits {
+		commits[i].Shallow = r.shallowIDs[commits[i].OID]
+	}
+	return commits, err
+}
+
 func validOID(s string) bool {
 	if len(s) != 40 && len(s) != 64 {
 		return false

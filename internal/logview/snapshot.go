@@ -61,6 +61,7 @@ type Style struct {
 	MenuBorder, InputBorder       ui.Color
 }
 type Values struct {
+	NoRowHover                                                    bool
 	Scene, Token, Query, QueryLifetime, Status, Association       string
 	Open, FromOperations, Follow, Following, ReadBusy, ExportBusy bool
 	ConsoleVersion, FollowEpoch                                   uint64

@@ -18,6 +18,7 @@ type CommitStyle struct {
 	Palette          [5]ui.Color
 	Text             historyrow.Format
 	Now              time.Time
+	Shared           map[string]bool
 }
 
 func (s CommitStyle) Color(key string) ui.Color {
@@ -26,6 +27,7 @@ func (s CommitStyle) Color(key string) ui.Color {
 	return s.Palette[h.Sum32()%uint32(len(s.Palette))]
 }
 func NewCommitRows(doc historyrow.Document, style CommitStyle, badges map[string][]Badge) Snapshot {
+	style.Shared = maps.Clone(style.Shared)
 	badges = maps.Clone(badges)
 	for id, v := range badges {
 		badges[id] = cloneRow(Row{Badges: v}).Badges
@@ -45,6 +47,10 @@ func (s Snapshot) commitRow(i int) Row {
 		Hash: id[:min(len(id), style.Short)], Lane: lane, Hidden: hidden, Color: style.Color(key),
 		Boundary: boundary, CanFold: can, Folded: folded, Head: id == style.Head, Badges: slices.Clone(s.badges[id]),
 	}
+	if style.Shared[id] {
+		row.Dimmed = true
+		row.Color.A = 100
+	}
 	row.GraphTooltip = row.Hash + " · " + row.Subject
 	for j := range row.Badges {
 		row.Badges[j].Menu = cloneMenu(row.Badges[j].Menu)
@@ -56,6 +62,9 @@ func (s Snapshot) commitRow(i int) Row {
 	for j := 0; j < d.EdgeCount(i); j++ {
 		edge := d.Edge(i, j)
 		row.Edges = append(row.Edges, Edge{From: edge.From, To: edge.To, Start: edge.Start, End: edge.End, Color: style.Color(edge.Key), Source: edge.Source, Target: edge.Target})
+		if style.Shared[edge.Source] && style.Shared[edge.Target] {
+			row.Edges[len(row.Edges)-1].Color.A = 100
+		}
 	}
 	row.SubjectMatches = nonemptyRanges(d.Matches(row.Subject, true))
 	row.AuthorMatches = nonemptyRanges(d.Matches(row.Author, false))

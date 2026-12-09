@@ -40,7 +40,7 @@ func (a *App) projectBlame(c *ui.Context, s *session, p *page) blameFrame {
 		}
 		p.blameDocument = blameview.NewDocument(blameview.DocumentValues{ID: document, Path: p.currentPath, Revision: p.sourceRev}, rows)
 	}
-	values := blameview.Values{Scene: f.scene, Token: f.token, ProjectionToken: document, SelectionToken: resultSelectionToken(p), Selected: p.blameRow, Disabled: p.loadingSnapshot || p.historyJob.busy || p.restoreIdentity != nil, Ready: primaryPageReady(p), PreviousDisabled: p.blameRow < 0 || blameGroupRow(p, -1) == p.blameRow, NextDisabled: len(p.blame) == 0 || blameGroupRow(p, 1) == p.blameRow, OpenDisabled: p.blameRow < 0 || p.blameRow >= len(p.blame)}
+	values := blameview.Values{NoRowHover: a.prefs.noListHover("blame"), Scene: f.scene, Token: f.token, ProjectionToken: document, SelectionToken: resultSelectionToken(p), Selected: p.blameRow, Disabled: p.loadingSnapshot || p.historyJob.busy || p.restoreIdentity != nil, Ready: primaryPageReady(p), PreviousDisabled: p.blameRow < 0 || blameGroupRow(p, -1) == p.blameRow, NextDisabled: len(p.blame) == 0 || blameGroupRow(p, 1) == p.blameRow, OpenDisabled: p.blameRow < 0 || p.blameRow >= len(p.blame)}
 	if !values.OpenDisabled {
 		values.OpenDisabled = !navigableBlameOID(p.blame[p.blameRow].OID)
 	}

@@ -119,6 +119,7 @@ type prefs struct {
 	TabSize                 int
 	ShowWhitespace          bool
 	DiffMarkerPosition      string
+	ListHoverDisabled       []string `json:",omitempty"`
 	DiffContext             string
 	HashLength              int
 	GraphLaneSpacing        int `json:",omitempty"`
@@ -140,6 +141,7 @@ type prefs struct {
 	AutoUpdateChecksDisabled bool `json:",omitempty"`
 }
 type App struct {
+	comparisonHistoryRead                            comparisonHistoryRun
 	tabLayouts                                       map[string]tabLayout
 	visibleMarkdown                                  *markdownui.Runtime
 	diagramBudget                                    markdownui.DiagramBudget
@@ -175,6 +177,7 @@ type App struct {
 	commandUI                                        *commandui.Runtime
 	operationsUI                                     *operationsui.Runtime
 	updatesUI                                        *updatesui.Runtime
+	about                                            aboutState
 	logUI                                            *logui.Runtime
 	connectionUI                                     *connectionui.Runtime
 	automation                                       automationRuntime
@@ -361,6 +364,14 @@ type page struct {
 	filesPosition                            stdwidgets.ListPosition
 	filesAnchor                              string
 	filesPositionKnown                       bool
+	otherFilesMode                           *otherFilesModeReading
+	comparisonEndpoints                      [2]gitread.Commit
+	detailDisplayOwner                       *page
+	comparisonOnly                           bool
+	comparisonHistoryOpen                    bool
+	comparisonCommon                         bool
+	comparisonFileHistory                    bool
+	comparisonHistory                        *comparisonHistoryResult
 	filesReadingVersion, filesRevealSerial   uint64
 	historySource                            historyui.ReadingSource
 	historySourceOwner                       *page
@@ -869,6 +880,8 @@ func Run(paths []string) error {
 		return err
 	}
 	a := &App{commands: uiCommandRuntime{run: operation.Token()}}
+	a.about.notes = buildinfo.BundledReleaseNotes()
+	a.about.openExternal = mygo.Shell.OpenExternal
 	a.load()
 	a.loadWorkspace()
 	a.loadCatalog()
@@ -931,7 +944,7 @@ func Run(paths []string) error {
 				a.error = "应用图标加载失败：" + err.Error()
 			}
 		}
-		mygo.App.SetMenu(mygo.NewMenu([]*mygo.MenuItem{{Role: mygo.RoleAppMenu}, {Label: a.tr("文件"), Submenu: []*mygo.MenuItem{{Label: a.tr("打开 SSH 仓库…"), Click: func(_ *mygo.MenuItem, _ *mygo.Window) {
+		mygo.App.SetMenu(mygo.NewMenu([]*mygo.MenuItem{a.aboutAppMenu(), {Label: a.tr("文件"), Submenu: []*mygo.MenuItem{{Label: a.tr("打开 SSH 仓库…"), Click: func(_ *mygo.MenuItem, _ *mygo.Window) {
 			a.win.Update(func() { a.invokeCommand("repo.ssh.dialog", "menu", uiCommandArgs{}) })
 		}}, {Label: a.tr("命令与状态"), Click: func(_ *mygo.MenuItem, _ *mygo.Window) {
 			a.win.Update(func() { a.invokeCommand("commands.open", "menu", uiCommandArgs{}) })
@@ -998,6 +1011,7 @@ func Run(paths []string) error {
 			a.openJob.stop()
 			a.chooseJob.stop()
 			a.exportJob.stop()
+			a.comparisonHistoryRead.job.stop()
 			a.diagnostic.job.stop()
 			a.diagnostic.liveJob.stop()
 			a.updates.job.stop()

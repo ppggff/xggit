@@ -21,6 +21,7 @@ type fileSelectionIntent struct {
 	scope           string
 	full            bool
 	selection       uint64
+	expansion       uint64
 	path            string
 	ready           bool
 }
@@ -104,7 +105,7 @@ func (a *App) resolveFileSelection(args uiCommandArgs) (*fileSelectionIntent, er
 			return nil, err
 		}
 	}
-	return &fileSelectionIntent{repo: p.repo, documentVersion: p.bodyDocumentVersion, owner: s, page: p, guard: a.historyOwnerGuard(s, p), comparison: p.comparison, mode: p.mode, side: p.side, scope: p.scope, full: p.fullContext, selection: p.selected.revision, path: args.Path, ready: args.Path == p.currentPath && !p.fileJob.busy && p.fileJob.err == "" && p.fileJob.result != "input_blocked"}, nil
+	return &fileSelectionIntent{repo: p.repo, documentVersion: p.bodyDocumentVersion, owner: s, page: p, guard: a.historyOwnerGuard(s, p), comparison: p.comparison, mode: p.mode, side: p.side, scope: p.scope, full: p.fullContext, selection: p.selected.revision, expansion: p.openDirs.revision, path: args.Path, ready: args.Path == p.currentPath && !p.fileJob.busy && p.fileJob.err == "" && p.fileJob.result != "input_blocked"}, nil
 }
 
 func (v *fileSelectionIntent) matches(p *page) bool {
@@ -233,17 +234,29 @@ func (a *App) commitFileSelection(e *uiCommandExecution, result *selectedFileRes
 	facts := []commandKernelEffect{{Kind: "file.selected", Before: before, After: e.kernel.result.Target.clone()}}
 	swap := func() UIStateToken {
 		if result != nil {
-			if result.selection.Dirs != nil {
-				merged := p.directory.copy()
-				for dir, entries := range result.selection.Dirs {
-					if _, ok := merged.dirs[dir]; !ok {
-						merged.dirs[dir] = entries
-					}
-					delete(merged.failed, dir)
+			var merged *directoryTree
+			for dir, entries := range result.selection.Dirs {
+				_, loaded := p.directory.dirs[dir]
+				if loaded && p.directory.failed[dir] == "" {
+					continue
 				}
+				if merged == nil {
+					merged = p.directory.copy()
+				}
+				if !loaded {
+					merged.dirs[dir] = entries
+				}
+				delete(merged.failed, dir)
+			}
+			if merged != nil {
 				p.publishDirectory(merged)
 			}
-			setFileIdentity(p, result.selection.File)
+			if v.expansion == p.openDirs.revision {
+				setFileIdentity(p, result.selection.File)
+			} else {
+				p.captureFilesComponentPose()
+				installFileIdentity(p, result.selection.File)
+			}
 			result.content.install(a, p)
 			rememberDetail(p)
 		}

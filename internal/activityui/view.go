@@ -195,7 +195,7 @@ func (r *Runtime) panel(c *ui.Context, jobs []activityview.Job) {
 				}
 				for _, recent := range recents {
 					b := ui.ButtonBase(c.Key(recent.ID)).Role(ui.RoleButton).Label(recent.Title).FillWidth().MinWidth(0).Padding(5, 6).Radius(4).Disabled(recent.Disabled != "").Tooltip(recent.Detail + "\n" + recent.Disabled)
-					if b.Hovered() || b.FocusVisible() {
+					if b.FocusVisible() || !r.frame.Values().NoRecentHover && b.Hovered() {
 						b.Background(c.Theme().SurfaceHover)
 					}
 					b.Children(func() {

@@ -87,6 +87,7 @@ type Panel struct {
 	Commands                                               []Choice
 }
 type Library struct {
+	NoRowHover                                                   bool
 	Metadata                                                     string
 	ArchiveDisabled                                              bool
 	Kinds, Sources                                               []Choice

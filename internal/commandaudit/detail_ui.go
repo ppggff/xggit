@@ -46,9 +46,10 @@ func detailUISource(r *Report, rel string, file *ast.File) {
 			"New": {{"Values", "[]Choice", "[]MenuItem", "[]Parent", "[]Icon", "[]Label"}, {"Snapshot"}}, "Values": {{}, {"Values"}}, "Choices": {{"string"}, {"[]Control"}}, "Menu": {{"string"}, {"[]MenuItem"}}, "Parents": {{}, {"[]Parent"}}, "Icon": {{"string"}, {"*ui.SVG"}}, "Text": {{"string"}, {"string"}},
 		}
 		fields = map[string]map[string]string{
-			"Icon": {"SVG": "*ui.SVG"}, "Choice": {"Control": "Control"}, "MenuItem": {"Control": "Control"}, "Workspace": {"MarkLayers": "[]int"}, "Values": {"CommitInfo": "CommitInfo", "Reading": "Reading", "ParentMenu": "Control", "Info": "Control", "Comments": "Control", "CopyHash": "Control", "CopyMessage": "Control", "Expand": "Control"},
-			"CommitInfo": {"OID": "[]ui.Span", "Author": "[]ui.Span", "Committer": "[]ui.Span", "Message": "[]ui.Span"},
-			"Snapshot":   {"values": "Values", "choices": "[]Choice", "menus": "[]MenuItem", "parents": "[]Parent", "icons": "[]Icon", "labels": "[]Label"},
+			"Icon": {"SVG": "*ui.SVG"}, "Choice": {"Control": "Control"}, "MenuItem": {"Control": "Control"}, "Workspace": {"MarkLayers": "[]int"}, "Values": {"CommitInfo": "CommitInfo", "Reading": "Reading", "ParentMenu": "Control", "Info": "Control", "Comments": "Control", "CopyHash": "Control", "CopyMessage": "Control", "Expand": "Control", "Swap": "Control", "Compared": "[2]ComparisonRow", "ComparedInfo": "[2]ComparisonInfo"},
+			"ComparisonInfo": {"Parents": "[]string", "Info": "CommitInfo"},
+			"CommitInfo":     {"OID": "[]ui.Span", "Author": "[]ui.Span", "Committer": "[]ui.Span", "Message": "[]ui.Span"},
+			"Snapshot":       {"values": "Values", "choices": "[]Choice", "menus": "[]MenuItem", "parents": "[]Parent", "icons": "[]Icon", "labels": "[]Label"},
 		}
 	}
 	for _, decl := range file.Decls {
@@ -62,9 +63,9 @@ func detailUISource(r *Report, rel string, file *ast.File) {
 			}
 			guards := map[string][]string{}
 			if renderer {
-				guards = map[string][]string{"RenderDetail": {"p.version != v.ReadingVersion", "TrackScroll(&p.scroll)", "v.ReadingVersion"}, "Reading": {"Version: p.version"}, "menu": {"r.opening[key] = frame", "original.Menu(name)", "Token: scope.Token"}, "split": {"draft.token != token", "!stdwidgets.PointerHeld(c) && draft.pending", "Panel: panel"}}
+				guards = map[string][]string{"RenderDetail": {"p.version != v.ReadingVersion", "TrackScroll(&p.scroll)", "v.ReadingVersion", "if v.Disabled {\n\t\treport.Actions = nil"}, "Reading": {"Version: p.version"}, "menu": {"r.opening[key] = frame", "original.Menu(name)", "Token: scope.Token"}, "split": {"draft.token != token", "!stdwidgets.PointerHeld(c) && draft.pending", "Panel: panel"}}
 			} else {
-				guards = map[string][]string{"Values": {"v.CommitInfo = v.CommitInfo.clone()"}, "clone": {"slices.Clone(v.OID)", "slices.Clone(v.Author)", "slices.Clone(v.Committer)", "slices.Clone(v.Message)"}, "New": {"values.CommitInfo = values.CommitInfo.clone()", "slices.Clone(choices)", "slices.Clone(menus)", "slices.Clone(parents)", "slices.Clone(icons)", "slices.Clone(labels)"}, "Choices": {"out := []Control{}", "out = append(out, item.Control)"}, "Menu": {"out := []MenuItem{}", "out = append(out, item)"}, "Parents": {"slices.Clone(s.parents)"}}
+				guards = map[string][]string{"Values": {"cloneValues(s.values)"}, "cloneValues": {"v.CommitInfo = v.CommitInfo.clone()", "item.Info.clone()", "slices.Clone(item.Parents)"}, "clone": {"slices.Clone(v.OID)", "slices.Clone(v.Author)", "slices.Clone(v.Committer)", "slices.Clone(v.Message)"}, "New": {"cloneValues(values)", "slices.Clone(choices)", "slices.Clone(menus)", "slices.Clone(parents)", "slices.Clone(icons)", "slices.Clone(labels)"}, "Choices": {"out := []Control{}", "out = append(out, item.Control)"}, "Menu": {"out := []MenuItem{}", "out = append(out, item)"}, "Parents": {"slices.Clone(s.parents)"}}
 			}
 			for _, guard := range guards[fn.Name.Name] {
 				if !strings.Contains(nodePublicationText(fn.Body), guard) {

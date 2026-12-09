@@ -160,7 +160,7 @@ func (r *Runtime) listView(c *ui.Context) {
 	ui.List(c, &r.list, len(rows), func(i int) {
 		row := rows[i]
 		b := ui.ButtonBase(c.Key(v.Scene+":"+row.Key)).Role(ui.RoleButton).Label(row.Label).FillWidth().MinWidth(0).Padding(4, 6)
-		if b.Hovered() {
+		if !v.NoRowHover && b.Hovered() {
 			b.Background(c.Theme().SurfaceHover)
 		}
 		b.Children(func() {

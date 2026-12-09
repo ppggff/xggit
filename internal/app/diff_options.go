@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"slices"
 	"strconv"
+	"strings"
 	"xggit/internal/diffreading"
 	"xggit/internal/filebodyview"
 	"xggit/internal/filereading"
@@ -84,6 +85,29 @@ type UIDiffEOF struct {
 	Side string `json:"side"`
 	Line int    `json:"line"` // display-buffer line, from 1; full patches use source coordinates
 }
+type UIDiffSource struct {
+	Side     string `json:"side"`
+	Revision string `json:"revision"`
+	Path     string `json:"path,omitempty"`
+}
+
+func (p *page) diffSources() []UIDiffSource {
+	if p.repo == nil || p.scope != "" || !fixedFileRevision(p.comparison.Old) || !fixedFileRevision(p.comparison.New) || p.currentPath == "" {
+		return nil
+	}
+	old, next := p.file.OldPath, p.currentPath
+	if old == "" {
+		old = next
+	}
+	if strings.HasPrefix(p.file.Status, "A") || p.comparison.Old == p.repo.EmptyTree {
+		old = ""
+	}
+	if strings.HasPrefix(p.file.Status, "D") {
+		next = ""
+	}
+	return []UIDiffSource{{Side: "old", Revision: p.comparison.Old, Path: old}, {Side: "new", Revision: p.comparison.New, Path: next}}
+}
+
 type UIDiffState struct {
 	ProjectionToken string                 `json:"projectionToken"`
 	CurrentHunk     int                    `json:"currentHunk"`
@@ -99,6 +123,7 @@ type UIDiffState struct {
 	Revealed        [][2]int               `json:"revealed"`
 	Regions         []stdreader.DiffRegion `json:"regions"`
 	HunkHeaders     []string               `json:"hunkHeaders"`
+	Sources         []UIDiffSource         `json:"sources,omitempty"`
 }
 
 func (a *App) diffUIState(p *page) *UIDiffState {
@@ -111,6 +136,7 @@ func (a *App) diffUIState(p *page) *UIDiffState {
 		return nil
 	}
 	state := &UIDiffState{ProjectionToken: a.diffReadingToken(p), CurrentHunk: derived.Current + 1, InsideHunk: derived.Inside, Context: a.pageDiffContext(p), Expanded: reading.ExpandUnchanged, ExpansionLines: 20, Revealed: reading.Revealed, Regions: derived.Regions, HunkHeaders: derived.Headers}
+	state.Sources = p.diffSources()
 	for _, marker := range filebodyview.Markers(p.bodyDocumentValuePatch()) {
 		side := "new"
 		if marker.Old {

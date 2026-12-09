@@ -70,6 +70,11 @@ func (r *Runtime) button(c *ui.Context, button updatesview.Button) {
 		r.emit(button.Kind, button.Key, "button")
 	}
 }
+func (r *Runtime) link(c *ui.Context, link updatesview.Link) {
+	if link.Key != "" && ui.Link(c.Key(link.Key), link.Label, "").Underline().Clicked() {
+		r.emit(link.Kind, link.Key, "link")
+	}
+}
 func (r *Runtime) Render(c *ui.Context, frame updatesview.Snapshot) []Action {
 	r.frame = frame
 	v := frame.Values()
@@ -80,19 +85,32 @@ func (r *Runtime) Render(c *ui.Context, frame updatesview.Snapshot) []Action {
 	open := v.Open
 	ui.Modal(c, &open, func() {
 		w, h := c.Size()
-		ui.Column(c).Width(min(float32(670), max(float32(260), w-40))).MaxHeight(max(float32(200), h-40)).Gap(12).Children(func() {
+		width, title := v.Width, v.Title
+		if width == 0 {
+			width = 670
+		}
+		if title == "" {
+			title = frame.Text("版本与更新")
+		}
+		ui.Column(c).Width(min(width, max(float32(260), w-40))).MaxHeight(max(float32(200), h-40)).Gap(12).Children(func() {
 			ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(8).Children(func() {
-				ui.Text(c, frame.Text("版本与更新")).Bold().Grow(1)
+				ui.Text(c, title).Bold().Grow(1)
 				if ui.Button(c.Key(v.Scene+":close"), frame.Text("关闭")).Clicked() {
 					r.emit(updatesview.Close, "", "button")
 				}
 			})
 			ui.Text(c, v.Version).FontSize(13)
+			if v.Project.Key != "" || v.Releases.Key != "" {
+				ui.Row(c).FillWidth().Gap(16).Wrap().Children(func() { r.link(c, v.Project); r.link(c, v.Releases) })
+			}
 			if v.Feed != "" {
 				ui.Text(c, v.Feed).FillWidth().SingleLine().Ellipsis("…").FontSize(11).TextColor(c.Theme().TextMuted)
 			}
 			r.lines(c, updatesview.Status)
 			if strings.TrimSpace(v.Notes) != "" || v.NotesNotice != "" {
+				if v.NotesTitle != "" {
+					ui.Text(c, v.NotesTitle).Bold()
+				}
 				ui.Scroll(c.Key(v.NotesRevision)).Label(frame.Text("更新说明")).FillWidth().
 					MaxHeight(min(float32(220), max(float32(80), h/3))).KeepScrollbars(true).
 					Border(1, c.Theme().Border).Radius(c.Theme().Radius).Padding(10, 14, 10, 12).Children(func() {
@@ -117,7 +135,9 @@ func (r *Runtime) Render(c *ui.Context, frame updatesview.Snapshot) []Action {
 			if v.Reveal.Key != "" {
 				ui.Text(c, frame.Text("需要回退时，先退出应用，再运行恢复工具；当前会话会另行保留。")).FontSize(11).FillWidth().TextColor(c.Theme().TextMuted)
 			}
-			ui.Row(c).FillWidth().Gap(8).Justify(ui.End).Children(func() { r.button(c, v.Check); r.button(c, v.Primary) })
+			if v.Check.Key != "" || v.Primary.Key != "" {
+				ui.Row(c).FillWidth().Gap(8).Justify(ui.End).Children(func() { r.button(c, v.Check); r.button(c, v.Primary) })
+			}
 		})
 	})
 	if v.Open && !open {

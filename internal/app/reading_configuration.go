@@ -22,11 +22,20 @@ func readingConfiguration(p *page) commandKernelReadingConfiguration {
 }
 
 type UIComparisonOptions struct {
-	SwapAvailable bool     `json:"swapAvailable"`
-	Parent        int      `json:"parent"` // one based, zero when inapplicable
-	ParentCount   int      `json:"parentCount"`
-	Part          string   `json:"part,omitempty"`
-	Parts         []string `json:"parts,omitempty"`
+	SwapAvailable bool                   `json:"swapAvailable"`
+	Parent        int                    `json:"parent"` // one based, zero when inapplicable
+	ParentCount   int                    `json:"parentCount"`
+	Part          string                 `json:"part,omitempty"`
+	Parts         []string               `json:"parts,omitempty"`
+	Endpoints     []UIComparisonEndpoint `json:"endpoints,omitempty"`
+	OnlyItems     bool                   `json:"onlyItems,omitempty"`
+	History       *UIComparisonHistory   `json:"history,omitempty"`
+}
+
+type UIComparisonEndpoint struct {
+	Side    string `json:"side"`
+	OID     string `json:"oid"`
+	Subject string `json:"subject,omitempty"`
 }
 
 func comparisonOptions(p *page) *UIComparisonOptions {
@@ -34,6 +43,12 @@ func comparisonOptions(p *page) *UIComparisonOptions {
 		return nil
 	}
 	v := &UIComparisonOptions{SwapAvailable: comparisonSwapDisabled(p) == ""}
+	if p.explicitCommitComparison() {
+		commits := p.comparisonCommitPair()
+		v.Endpoints = []UIComparisonEndpoint{{Side: "old", OID: p.comparison.Old, Subject: commits[0].Subject()}, {Side: "new", OID: p.comparison.New, Subject: commits[1].Subject()}}
+		v.OnlyItems = p.comparisonOnly
+		v.History = p.comparisonHistoryObservation()
+	}
 	if len(p.stashParts) > 0 {
 		v.Parts = append([]string(nil), stashPartNames[:min(len(stashPartNames), len(p.stashParts))]...)
 		if p.stashPart >= 0 && p.stashPart < len(v.Parts) {
@@ -146,6 +161,9 @@ func (a *App) applyReadingConfiguration(v *readLifecycleIntent) error {
 				removeHistoryCondition(s, p, args.Target)
 			}
 		case "comparison.configure", "comparison.swap":
+			if v.id == "comparison.swap" && p.explicitCommitComparison() || p.kind == "working" && old.Scope != next.Scope {
+				p.selectionPending = true
+			}
 			p.scope, p.comparison, p.stashPart, p.parent = next.Scope, next.Comparison, next.Part, next.Parent-1
 			p.pendingDetailMode = nil
 			p.restoreFile, p.restoreReading = p.currentPath, nil

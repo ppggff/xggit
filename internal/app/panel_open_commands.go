@@ -30,7 +30,7 @@ type panelOpenIntent struct {
 
 func panelOpenCommand(id string) bool {
 	switch id {
-	case "commands.open", "repo.ssh.dialog", "settings.open", "operations.open", "app.updates", "diagnostics.settings", "diagnostics.operations":
+	case "commands.open", "repo.ssh.dialog", "settings.open", "operations.open", "app.updates", "app.about", "diagnostics.settings", "diagnostics.operations":
 		return true
 	}
 	return false
@@ -159,6 +159,8 @@ func (a *App) resolvePanelOpen(id string, args uiCommandArgs) (*auxiliaryIntent,
 		v.manager, v.transaction = a.updates.manager, a.updates.transaction
 		// A live download/installation owns its transaction. Opening only observes it.
 		v.loadTransaction = v.manager != nil && !a.updates.job.busy && !a.updates.installing
+	case "app.about":
+		v.panel, v.close = "about", nil
 	default:
 		return nil, fmt.Errorf("未知面板命令")
 	}
@@ -178,7 +180,7 @@ func (a *App) resolvePanelOpen(id string, args uiCommandArgs) (*auxiliaryIntent,
 		v.after.SettingsSession++
 		v.after.Key = a.settingsDraftKey(*v.settings, v.numbers)
 	}
-	if (v.panel == "operations" || v.panel == "updates" || v.panel == "commands") && !v.before.Visible {
+	if (v.panel == "operations" || v.panel == "updates" || v.panel == "about" || v.panel == "commands") && !v.before.Visible {
 		v.after.Session++
 	}
 	if v.panel == "ssh" {
@@ -343,6 +345,9 @@ func (a *App) applyPanelOpen(e *uiCommandExecution, v *panelOpenIntent) error {
 			case "updates":
 				a.updates.open, a.updates.transaction = true, v.transaction
 				a.updates.panelSession = v.after.Session
+			case "about":
+				a.about.open, a.about.session = true, v.after.Session
+				a.about.actionError = ""
 			}
 			return a.uiStateToken()
 		}); err != nil {

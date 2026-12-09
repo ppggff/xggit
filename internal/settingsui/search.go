@@ -66,7 +66,7 @@ func (r *Runtime) searchResults(c *ui.Context, query string) {
 
 func matchesSettingsSearch(field settingsview.Field, words []string) bool {
 	text := strings.ToLower(field.Name + " " + field.Label + " " + field.Header)
-	if field.Label == "" || field.Kind == settingsview.Text {
+	if field.Label == "" || field.Kind == settingsview.Text || settingsview.FieldCategory(field.Name) == "list-hover" {
 		text += " " + strings.ToLower(field.Caption)
 	}
 	switch field.Name {
@@ -94,7 +94,7 @@ func (r *Runtime) searchResult(c *ui.Context, field settingsview.Field, category
 	}
 	button := ui.ButtonBase(c).Role(ui.RoleButton).Label(label+" · "+category).Tooltip(label).
 		FillWidth().MinWidth(0).MinHeight(28).Padding(4, 8).Radius(4).Disabled(disabled)
-	if button.Hovered() || button.FocusVisible() {
+	if button.FocusVisible() || !r.frame.Values().NoResultHover && button.Hovered() {
 		button.Background(c.Theme().SurfaceHover)
 	}
 	button.Children(func() {

@@ -33,6 +33,14 @@ type Workspace struct {
 	Restoring, HasHistory, DetailsHidden, DetailFocus bool
 	History                                           float32
 }
+type ComparisonRow struct {
+	Side, Hash, OID, Subject string
+}
+type ComparisonInfo struct {
+	Title   string
+	Parents []string
+	Info    CommitInfo
+}
 type CommitInfo struct {
 	Font                            string
 	FontSize                        float32
@@ -49,6 +57,9 @@ func (v CommitInfo) clone() CommitInfo {
 
 type Values struct {
 	CommitInfo                                                                                            CommitInfo
+	ComparedInfo                                                                                          [2]ComparisonInfo
+	Compared                                                                                              [2]ComparisonRow
+	Swap                                                                                                  Control
 	BodyPlaceholder                                                                                       string
 	Scene, Token, DocumentID                                                                              string
 	ReadingVersion                                                                                        uint64
@@ -56,7 +67,7 @@ type Values struct {
 	Background, MenuBorder                                                                                ui.Color
 	MenuDecorated                                                                                         bool
 	CommentsOpen                                                                                          bool
-	HasHistory, Empty, Disabled, Working, FilesHidden, InfoOpen                                           bool
+	HasHistory, Empty, Disabled, Frozen, Working, FilesHidden, InfoOpen, ListOnly                         bool
 	Files, CommitInfoHeight                                                                               float32
 	Comparison, ComparisonTooltip, Subject, Message, OID, Author, AuthorTooltip, Date, DateTooltip, Error string
 	ParentMenu, Info, Comments, CopyHash, CopyMessage, Expand                                             Control
@@ -71,12 +82,17 @@ type Snapshot struct {
 }
 
 func New(values Values, choices []Choice, menus []MenuItem, parents []Parent, icons []Icon, labels []Label) Snapshot {
-	values.CommitInfo = values.CommitInfo.clone()
-	return Snapshot{values: values, choices: slices.Clone(choices), menus: slices.Clone(menus), parents: slices.Clone(parents), icons: slices.Clone(icons), labels: slices.Clone(labels)}
+	return Snapshot{values: cloneValues(values), choices: slices.Clone(choices), menus: slices.Clone(menus), parents: slices.Clone(parents), icons: slices.Clone(icons), labels: slices.Clone(labels)}
 }
 func (s Snapshot) Values() Values {
-	v := s.values
+	return cloneValues(s.values)
+}
+func cloneValues(v Values) Values {
 	v.CommitInfo = v.CommitInfo.clone()
+	for i, item := range v.ComparedInfo {
+		v.ComparedInfo[i].Info = item.Info.clone()
+		v.ComparedInfo[i].Parents = slices.Clone(item.Parents)
+	}
 	return v
 }
 func (s Snapshot) Choices(group string) []Control {

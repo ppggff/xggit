@@ -5,10 +5,58 @@ import "xggit/internal/stdwidgets"
 import (
 	"fmt"
 	"github.com/egoist/mygo/ui"
+	"slices"
 	"xggit/internal/filetreecommand"
 	"xggit/internal/filetreeui"
 	"xggit/internal/filetreeview"
+	"xggit/internal/gitread"
+	"xggit/internal/workspacesnapshot"
 )
+
+type otherFilesModeReading struct {
+	comparison gitread.Comparison
+	value      workspacesnapshot.AppFilesModeReading
+}
+
+func cloneFilesModeReading(v *workspacesnapshot.AppFilesModeReading) *workspacesnapshot.AppFilesModeReading {
+	if v == nil {
+		return nil
+	}
+	next := *v
+	next.OpenDirs = slices.Clone(v.OpenDirs)
+	return &next
+}
+
+func (p *page) savedOtherFilesMode(mode int) *workspacesnapshot.AppFilesModeReading {
+	if v := p.otherFilesMode; v != nil && v.value.Mode == mode && v.comparison == p.comparison {
+		return cloneFilesModeReading(&v.value)
+	}
+	return nil
+}
+
+func (p *page) changeFilesMode(mode int) *workspacesnapshot.AppFilesModeReading {
+	restore := p.savedOtherFilesMode(mode)
+	position, anchor := p.fileTreeViewport()
+	dirs := slices.Collect(p.openDirs.All())
+	if p.filterTreeActive {
+		dirs = slices.Clone(p.filterTreeOpen)
+	}
+	slices.Sort(dirs)
+	p.otherFilesMode = &otherFilesModeReading{comparison: p.comparison, value: workspacesnapshot.AppFilesModeReading{
+		Mode: p.mode, Path: p.currentPath, Anchor: anchor, Position: encodeUiListPosition(position), OpenDirs: dirs, Collapsed: p.treeCollapsed,
+	}}
+	p.openDirs.Clear()
+	p.filterTreeOpen, p.filterTreeActive = nil, false
+	p.treeCollapsed = false
+	if restore != nil {
+		for _, dir := range restore.OpenDirs {
+			p.openDirs.Add(dir)
+		}
+		p.treeCollapsed = restore.Collapsed
+	}
+	p.resetFilesReading()
+	return restore
+}
 
 func fileTreeRowsToken(p *page) string {
 	var roots *string
@@ -67,7 +115,7 @@ func (a *App) filesView(c *ui.Context, p *page) {
 		a.fileTreeUI = filetreeui.New()
 	}
 	frame := a.projectFileTree(c, s, p)
-	if a.fileTreeMounted != p {
+	if a.fileTreeMounted != p || p.filesSourceScene != frame.scene {
 		a.fileTreeMounted.captureFilesComponentPose()
 	}
 	a.fileTreeUI.ReleaseScenes([]string{frame.scene})

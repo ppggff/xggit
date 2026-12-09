@@ -19,7 +19,9 @@
 
 远程更新事务属于当前安装和状态目录，切换仓库、页面或文件沿用同一记录。默认没有待安装事务。事务阶段保存在更新日志中，当前进程的 MyGo 换包助手仅在内存中记录。`updates.check`、`updates.install` 和 `app.restart` 是面板和活动入口共用的命令。`ui.state.updates` 提供 `phase`、`swapOnExit`、`recoveryAvailable`、`healthChecking` 和 `healthError`。重启后恢复工作区，仅新版可在实际校验后确认原事务。重启结果的 `updateRelaunchRequested` 表示已请求框架重开，后续取消命令跟踪也会保留这项事实。
 
-发布说明属于当前运行的更新候选。`updates.check` 收到候选后，更新面板默认以只读 Markdown 显示说明。`ui.state.updates.candidate` 可查询对应版本。切换仓库或文件保留该候选，重新打开面板或收到新候选时从说明顶部开始。说明和滚动位置不保存到设置或工作区，应用重启后由新的检查取得。下载、取消和重启沿用原命令，恢复时不重放检查。
+更新面板的发布说明属于当前运行的更新候选。`updates.check` 收到候选后，更新面板默认以只读 Markdown 显示说明。`ui.state.updates.candidate` 可查询对应版本。切换仓库或文件保留该候选，重新打开面板或收到新候选时从说明顶部开始。说明和滚动位置不保存到设置或工作区，应用重启后由新的检查取得。下载、取消和重启沿用原命令，恢复时不重放检查。
+
+「关于 xggit」属于当前应用运行，默认关闭。打开后覆盖主窗口，可继续保留原面板和草稿，切换仓库、页面或文件共用同一份安装信息。关闭后重开从说明顶部开始，重启后面板关闭，应用直接读取当前包内说明。面板与滚动位置不写入设置或工作区。菜单使用 `app.about`，关闭使用 `panel.close`（`panel=about`），链接使用 `about.link`（`target=repository` 或 `releases`）。`ui.state.panels.about` 和 `ui.state.about` 返回开关、随包说明可用性及打开时的动作令牌，版本字段沿用 `appVersion`、`build` 和 `channel`。关闭或重启后旧令牌失效，恢复时不打开浏览器。
 
 自动检查是应用设置，默认开启，旧设置缺少字段时也开启。用 `settings.edit` 的 `autoUpdateChecks` 字段修改草稿，再由 `settings.apply` 保存。`ui.state.updates.automaticChecks` 返回生效值。关闭后取消后续调度，已经开始的检查可以完成，结果不再发自动提醒。手动检查始终沿用 `updates.check`。切换仓库、标签或文件时沿用同一安装的设置与候选。
 
@@ -51,11 +53,35 @@ Mermaid 块的图形或源码模式属于当前文件的 Markdown 阅读状态�
 
 历史页用 `history.select` 切换提交。等待期间可显示本页上一次成功读取的详情快照，暂停其中的文件和正文操作。新文件列表与首个 Diff 一起发布后恢复可用。已有的失败和取消反馈继续沿原命令处理。`ui.state.repositories[].pages[]` 用 `selectedTarget` 表示新选择、`displayedTarget` 表示仍显示的旧详情，`readingPending` 表示正在读取。CLI 的 `selected`、`displayed` 和 `readiness` 可查询相同的区分。快照只属于本页，切页按各自的详情状态显示，重启按已保存的选中目标读取，等待中的旧文件与阅读位置不写给新目标。本功能默认启用，无额外设置。
 
+同页替换结果时，文件表格和正文外层由页面持有，选中项、展开目录和阅读位置在新结果首次布局前安装。等待中的行内讨论和标记沿用已显示文档。指针手势、旧菜单和临时挂载身份只在运行时存在，换页或重启由已保存的阅读状态重建。相关命令和查询字段继续沿用 `history.select`、`file.select`、`tree.expand`、`selectedTarget`、`displayedTarget`、`readingPending` 和 `reading`。
+
+Diff 折叠控件的预布局属于当前文件的原生视口，随文件、展开范围和已应用的阅读位置重建。展开继续用 `diff.expand`，已有的 `diff` 观察字段和阅读位置沿原合同，临时几何不写入工作区。切页或重启时从恢复的阅读快照构建首帧，恢复过程直接安装范围。
+
+文件栏阅读位置与展开目录属于当前标签和比较目标。「变更」与「文件树」由 `detail.mode` 切换，各自保存顶部路径和目录展开。当前模式继续沿用工作区阅读字段，另一模式随同一比较的标签状态保存，旧工作区缺省时从默认位置开始。切换文件继续走 `file.select`；普通点击可见行保留视口，外部定位只滚到可见范围。当前模式与待切换模式从 `detailMode` 和 `pendingDetailMode` 查询，当前视口与目录从 `reading` 和 `expandedDirectories` 查询。失败或取消保留已应用状态，恢复直接安装位置与展开。
+
+对比的两个端点属于当前标签。`comparison.pin` 固定为独立标签，`comparison.swap` 交换方向，`layout.panel` 的 `commit-info` 显示两份信息。普通历史用 `layout.panel` 的 `comparison-items` 切换「仅显示比较项」，默认关闭，只替换历史表格的行，退出时保留原查询和阅读位置。固定比较默认在同一个历史表格显示两端，用 `comparison-history` 切换到差距、`comparison-common` 淡显共同提交、`comparison-file-history` 按当前文件的端点路径筛选。这三项默认关闭。显示模式随工作区恢复，切文件重新读取相关差距，切页可复用本页已完成结果。点击图节点或双击提交行沿用 `history.locate`。`ui.state.repositories[].pages[].comparisonOptions` 报告 `endpoints`、`onlyItems` 和 `history` 的范围、状态、数量与限制，`diff.sources` 报告已安装补丁的两侧版本及路径。空路径表示该侧没有文件。
+
+交换按钮的挂载随本页的有序提交对。切换文件期间保留外观，命令可用性及辅助功能状态随当前读取更新。引用 `comparison.swap` 的命令目录仍报告可用性，`comparisonOptions.endpoints` 提供已显示目标。按钮手势随本次交互结束，切页或重启后从当前目标重新投影，默认沿既有命令准入，无新增设置或恢复动作。
+
 Diff 两种标记位置的 `+` 和 `−` 共用应用主题中的 `editor.Added` 与 `editor.Deleted`。默认使用当前代码主题的增删色。主题编辑器「代码与 Diff」分组支持实时预览，`theme.edit` 修改草稿，`theme.save` 保存并应用，`theme.cancel` 放弃修改。切换仓库、页面或文件沿用当前主题，重启恢复已保存的配色。`ui.state.inputDrafts.themeEditor` 提供当前编辑草稿，`ui.state.themePreview` 提供预览状态。
 
 Diff 行级现场标记的细线覆盖正文与行号槽，颜色随窗口主题的焦点色。双栏只在标记所属侧绘制。`ui mark set` 提交标记，`ui mark get` 查询可见性。标记的运行代次、页面归属和恢复规则沿用原合同，颜色随已保存的窗口主题恢复。
 
 「设置 → 阅读与 Diff → Diff 增删标记位置」属于应用偏好，默认「固定栏」（`fixed`），可选「原生行首」（`native`）。保存后当前和其他标签、仓库的 Diff 使用同一位置，保留当前文档和阅读状态。打开设置用 `settings.open`，修改用 `settings.edit` 的 `{"fields":[{"name":"diffMarkerPosition","value":"native"}]}`，保存用 `settings.apply`。取消丢弃改动。`ui.state.layout.diffMarkerPosition` 返回生效值，设置打开时 `ui.state.inputDrafts.settings.DiffMarkerPosition` 返回草稿。重启直接恢复设置和未提交的草稿。旧版设置文件缺少该字段时使用固定栏，旧设置草稿缺少该字段时继承已保存的偏好。
+
+## 工作区标签、详情和列表悬停
+
+工作区文件目录、选中项及滚动锚点属于当前标签的文件阅读状态。返回同一标签时从本页安装，默认目录折起，工作区恢复沿用已保存的展开与阅读位置。暂存范围切换沿用 `comparison.configure`，目录用 `tree.expand`，文件用 `file.select`，由 `ui.state.repositories[].pages[]` 的 `comparison`、`expandedDirectories` 和 `reading` 查询。
+
+标题栏详情开关沿用 `layout.panel`，传入当前页、`panel: "details"` 和布尔值 `visible`。`ui.state.repositories[].pages[]` 的 `detailsAvailable` 表示当前是否有可切换的区域，`detailsVisible` 保存该页的显示选择，默认显示。切换文件沿用当前页选择，跨页切换或重启直接安装对应页面状态。Todo 开始或恢复草稿时打开阅读区，编辑期间关闭操作不可用。工作区和储藏的列表单独显示时保留原分栏中的文件栏设置。
+
+`page.close` 可传目标 `page` 和可选 `mode`。默认关闭目标标签，`others`、`left` 与 `right` 相对右键标签批量关闭，所有范围保留主历史。在后台标签上执行且当前页被关时，选中仍打开的右键目标。关闭后的顺序和选中页由 `ui.state.repositories[].pages` 与 `activePage` 查询，重启按保存的工作区恢复。`history.undo` 逐个重新打开有撤销快照的已关闭标签。标签菜单本身不持久化。
+
+「设置 → 列表悬停」属于应用设置，所有类型默认启用。切文件、页面、仓库或重启时使用已保存的开关，旧版缺少字段时全部启用。使用 `settings.edit` 切换到 `list-hover` 分类，字段值为字符串 `"true"` 或 `"false"`，通过 `settings.apply` 保存。以下字段分别控制提交历史、文件列表、仓库侧栏、搜索结果、Blame、Todo、快速跳转、版本文件、仓库管理、操作历史、诊断日志、搜索记录与收藏、最近浏览、命令库、草稿和设置搜索结果。
+
+`historyRowHover`、`filesRowHover`、`sidebarRowHover`、`searchRowHover`、`blameRowHover`、`todoRowHover`、`navigatorRowHover`、`versionFilesRowHover`、`repositoriesRowHover`、`operationsRowHover`、`diagnosticsRowHover`、`searchRecordsRowHover`、`recentRowHover`、`commandLibraryRowHover`、`draftsRowHover`、`settingsResultsRowHover`。
+
+`ui.state.layout.listHoverDisabled` 列出关闭悬停的类型，依次对应 `history`、`files`、`sidebar`、`search`、`blame`、`todo`、`navigator`、`version-files`、`repositories`、`operations`、`diagnostics`、`search-records`、`recent`、`command-library`、`drafts`、`settings-results`。设置草稿可从 `ui.state.inputDrafts.settings.ListHoverDisabled` 查询。没有关闭的类型时省略对应字段。点击和键盘的选择状态沿用各列表原有合同。
 
 ## 应用主题
 

@@ -8,8 +8,10 @@
 
 | ID | 正式处理器 | 目标准入 | 逆向 | 可用策略 | 主要状态 | 实际结果 |
 | --- | --- | --- | --- | --- | --- | --- |
+| about.link | auxiliary | resolved-target | none | about-link | about | external-output |
 | activity.configure | auxiliary | resolved-target | none | base | settings | auxiliary |
 | activity.panel | activity-panel | resolved-target | none | base | settings | auxiliary |
+| app.about | auxiliary | resolved-target | none | base | about | auxiliary |
 | app.restart | auxiliary | resolved-target | none | restart | update-restart | update-restart |
 | app.updates | auxiliary | resolved-target | none | base | update-restart | update-restart |
 | artifact.export | export | resolved-target | none | base | external-output | external-output |
@@ -257,6 +259,7 @@
 
 | 合同 | 归属 | 查询字段 | 默认 | 保存 | 保存失败 | 恢复 |
 | --- | --- | --- | --- | --- | --- | --- |
+| about | current-run | panels.about, about, appVersion, build, channel | 面板关闭；版本、构建、渠道和发布说明来自运行中的应用包 | 面板与滚动位置不保存；浏览器交接只记录真实收据 | 无法读取发布说明时仍显示版本与链接；浏览器交接失败报告实际错误 | 每次启动读取当前包内说明；重新打开从顶部阅读，不重放链接 |
 | catalog | application-settings, repository, current-run | catalog, repositories, draftForms, sshConnections | 原repocatalog默认/来源身份及空独立草稿；活动Binding只当前运行 | 原catalog存储及workspace面板草稿；验证成功后正式提交 | 原条目/有效文件保持，保实际前缀/草稿；原执行失败 | 直接安装catalog与草稿；不探测/连接/提交来源，不借旧Binding续任务 |
 | cli-marks | current-run, page | automation | 每位作者在本页初始没有标记 | 仅保留本次运行中的页与内容版本 | 保留原标记版本 | 重启不安装标记，切页后旧标记失效 |
 | collaboration | repository, page | collaboration | empty; AI grants disabled | atomic collaboration shard index and page view workspace | previous data and draft retained | install saved data; never replay commands |
@@ -296,7 +299,7 @@
 | collaboration | collaboration.*, panel.closed, panel.focus.deferred, settings.closed, titlebar.usage.saved, task.cancel.requested, panel.task.cancel.requested | read | atomic local store; cancellable anchor navigation and derived Git branch reads | durable revision and explicit target |
 | command-definitions | definition.*, command.*, commands.*, sequence.*, panel.closed, panel.focus.deferred, settings.closed, titlebar.usage.saved, task.cancel.requested, panel.task.cancel.requested |  | Source编辑同步；执行仅原编译计划/子根/任务，恢复不执行 | 实际Source接受/保存/组合前缀及终态；原生InputVersion只组件确认 |
 | execution-configuration | git.*, ssh.*, settings.*, catalog.execution.synced, panel.closed, panel.focus.deferred, settings.closed, titlebar.usage.saved, task.cancel.requested, panel.task.cancel.requested | read | 原执行配置意图/设置scene与冻结探测资源；成功后同步真实catalog默认项 | git/ssh实际探测、settings已保存和catalog同步分步事实；失败保真实前缀 |
-| external-output | clipboard.*, file.exported, export.*, artifact.export.*, panel.closed, panel.focus.deferred, settings.closed, titlebar.usage.saved, task.cancel.requested, panel.task.cancel.requested | read | 原冻结载荷/目标/Binding及受限handoff；取消/失败结算原资源 | 以实际外部交接完成为准；部分/失败不冒充成功，不要求Undo |
+| external-output | clipboard.*, file.exported, export.*, artifact.export.*, about.link.opened, panel.closed, panel.focus.deferred, settings.closed, titlebar.usage.saved, task.cancel.requested, panel.task.cancel.requested | read | 原冻结载荷/目标/Binding及受限handoff；取消/失败结算原资源 | 以实际外部交接完成为准；部分/失败不冒充成功，不要求Undo |
 | log-console | panel.opened, panel.refreshed, log.*, task.*, reader.*, panel.closed, panel.focus.deferred, settings.closed, titlebar.usage.saved, task.cancel.requested, panel.task.cancel.requested | read | 原store/run/console intent与任务；恢复独立，迟到拒绝 | 只实际console结果与外部交接；失败/取消/PID释放归原任务 |
 | observation |  |  | none:observation | 独立只读Data/查询错误；不生成业务成功收据 |
 | preferences | favorite.*, sidebar.*, search.records.*, search.record.*, search-records.*, panel.closed, panel.focus.deferred, settings.closed, titlebar.usage.saved, task.cancel.requested, panel.task.cancel.requested |  | 同步准备/保存/实际发布；不自动启动Git读取 | 保存失败与实际应用前缀按原根通知；无变化不伪造变化 |

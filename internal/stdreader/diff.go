@@ -22,6 +22,8 @@ type DiffState struct {
 	RenderSeparator         func(*ui.Context, ui.Element, *DiffSeparator)
 	DynamicHunks            bool
 	FixedIndicators         bool
+	Viewport                ui.Rect
+	ViewportScale           float32
 	markerOld, markerNew    *editor.Buffer
 	markerHunks             []editor.DiffHunk
 	pose                    DiffReadingState
@@ -499,15 +501,6 @@ func DiffView(c *ui.Context, d *DiffState) ui.Element {
 			}
 		}
 	}
-	if d.RenderSeparator != nil {
-		s.RenderSeparator = func(c *ui.Context, e ui.Element, sep *editor.DiffSeparator) {
-			x := DiffSeparator{DiffSeparator: sep}
-			if r, ok := d.ranges[sep.Header]; ok {
-				x.Hunk = &r
-			}
-			d.RenderSeparator(c, e, &x)
-		}
-	}
 	if d.restore {
 		p := d.pose
 		r := p.Selected
@@ -520,6 +513,24 @@ func DiffView(c *ui.Context, d *DiffState) ui.Element {
 		d.restoreScrollOnPaint = p.Y > 0 && s.ViewportHeight() == 0
 		s.SetScrollY(p.Y)
 		d.restore = false
+	}
+	var prepared []viewportSeparator
+	if d.RenderSeparator != nil && s.ViewportHeight() == 0 && d.Viewport.W > d.IndicatorWidth() && d.Viewport.H > 0 {
+		prepared = d.prepareViewport(c, s)
+	}
+	if d.RenderSeparator != nil {
+		s.RenderSeparator = func(c *ui.Context, e ui.Element, sep *editor.DiffSeparator) {
+			if prepared != nil {
+				i := slices.IndexFunc(prepared, func(row viewportSeparator) bool { return row.separator.Header == sep.Header })
+				if i < 0 {
+					e.Hidden(true)
+					return
+				}
+				e.Top(prepared[i].bounds.Y)
+				prepared[i].mounted = true
+			}
+			d.renderNativeSeparator(c, e, sep)
+		}
 	}
 	if d.focus {
 		s.Focus()
@@ -545,6 +556,19 @@ func DiffView(c *ui.Context, d *DiffState) ui.Element {
 		v = editor.DiffView(c, s)
 		outer = v
 	}
+	if prepared != nil {
+		v.Children(func() {
+			for _, row := range prepared {
+				if row.mounted {
+					continue
+				}
+				bounds := row.bounds
+				box := ui.Box(c.Key("first-paint:"+row.separator.Header)).Absolute().Left(bounds.X).Top(bounds.Y).
+					Size(bounds.W, bounds.H).Role(ui.RoleGroup).KeepFocus()
+				d.renderNativeSeparator(c, box, row.separator)
+			}
+		})
+	}
 	if active := s.ActiveSide(); active != d.lastNativeSide {
 		d.lastNativeSide = active
 		d.pose.OldActive = d.Layout == editor.DiffSplit && active == editor.DiffOld
@@ -561,6 +585,67 @@ func DiffView(c *ui.Context, d *DiffState) ui.Element {
 	d.focused = v.FocusWithin()
 	d.bounds = v.Bounds()
 	return outer.DrawOver(func(_ *ui.Painter, _ ui.Rect) { d.ApplyAnchor(c) })
+}
+
+func (d *DiffState) renderNativeSeparator(c *ui.Context, box ui.Element, sep *editor.DiffSeparator) {
+	x := DiffSeparator{DiffSeparator: sep}
+	if r, ok := d.ranges[sep.Header]; ok {
+		x.Hunk = &r
+	}
+	d.RenderSeparator(c, box, &x)
+}
+
+type viewportSeparator struct {
+	separator *editor.DiffSeparator
+	bounds    ui.Rect
+	mounted   bool
+}
+
+// MyGo builds header widgets from its previous paint's layout. Prime the
+// native editor for a new patch shape at the established viewport before the
+// window builds any of its headers. Carry their bounds into the first live
+// paint, where rebinding the text system can invalidate cached wrap metrics.
+func (d *DiffState) prepareViewport(c *ui.Context, s *editor.DiffState) []viewportSeparator {
+	separator, annotation := s.RenderSeparator, s.RenderAnnotation
+	s.RenderAnnotation = nil
+	scale := d.ViewportScale
+	if scale <= 0 {
+		scale = 1
+	}
+	width, height := d.Viewport.W-d.IndicatorWidth(), d.Viewport.H
+	theme := c.Theme()
+	var rows []viewportSeparator
+	record := ui.NewRecorder(func(preflight *ui.Context) {
+		preflight.SetTheme(theme)
+		rows = make([]viewportSeparator, 0)
+		s.RenderSeparator = func(_ *ui.Context, box ui.Element, sep *editor.DiffSeparator) {
+			i := len(rows)
+			rows = append(rows, viewportSeparator{separator: sep})
+			box.Draw(func(_ *ui.Painter, bounds ui.Rect) {
+				rows[i].bounds = bounds
+			})
+		}
+		editor.DiffView(preflight, s).Size(width, height).DrawOver(func(*ui.Painter, ui.Rect) {
+			d.ApplyAnchor(preflight)
+		})
+	}, ui.RecorderOptions{
+		Width:       int(math.Ceil(float64(width * scale))),
+		Height:      int(math.Ceil(float64(height * scale))),
+		Scale:       scale,
+		Dark:        theme.Dark,
+		Preferences: c.Preferences(),
+		Locale:      c.Locale(),
+		Direction:   c.Direction(),
+	})
+	record.Frame(0)
+	if s.Wrap {
+		// The pane can measure wrapped rows during its paint and request an
+		// animation frame. Consume that pass before building native headers.
+		record.Frame(0)
+	}
+	record.Close()
+	s.RenderSeparator, s.RenderAnnotation = separator, annotation
+	return slices.DeleteFunc(rows, func(row viewportSeparator) bool { return row.bounds.W <= 0 || row.bounds.H <= 0 })
 }
 
 // Match the editor's per-role fallback for a missing or partial Diff theme.

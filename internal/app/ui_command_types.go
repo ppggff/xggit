@@ -279,7 +279,7 @@ func (a *App) invokeRawCommand(id, source string, args json.RawMessage) UIComman
 }
 func commandSource(s string) string {
 	switch s {
-	case "button", "menu", "shortcut", "palette", "console", "test", "composite":
+	case "button", "link", "menu", "shortcut", "palette", "console", "test", "composite":
 		return s
 	}
 	return "internal"

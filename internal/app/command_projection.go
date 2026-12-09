@@ -177,7 +177,7 @@ func (a *App) projectCommandLibrary(c *ui.Context, f *commandFrame, values *comm
 	p, r := &a.commands.library, &a.commands.definitions
 	t := func(key string) string { return localize(c.Locale(), key) }
 	state := a.commandLibraryState()
-	lib := commandview.Library{Scene: a.commandLibraryScene(), Token: state.Token, Open: p.open, Query: p.query, QueryLifetime: a.textLifetime("command-library/query"), Kind: state.Kind, Source: state.Source, Selected: state.Selected, Missing: state.SelectedMissing, List: commandview.Reading{X: p.list.X, Y: p.list.Y, Version: p.listVersion}, Details: commandview.Reading{X: p.details.X, Y: p.details.Y, Version: p.detailsVersion}}
+	lib := commandview.Library{NoRowHover: a.prefs.noListHover("command-library"), Scene: a.commandLibraryScene(), Token: state.Token, Open: p.open, Query: p.query, QueryLifetime: a.textLifetime("command-library/query"), Kind: state.Kind, Source: state.Source, Selected: state.Selected, Missing: state.SelectedMissing, List: commandview.Reading{X: p.list.X, Y: p.list.Y, Version: p.listVersion}, Details: commandview.Reading{X: p.details.X, Y: p.details.Y, Version: p.detailsVersion}}
 	for _, kind := range []string{"all", "action", "query", "preset", "composite"} {
 		lib.Kinds = append(lib.Kinds, commandview.Choice{ID: kind, Label: t(commandKindLabel(kind))})
 	}

@@ -59,6 +59,7 @@ type Expansion struct {
 	Expanded, Recursive bool
 }
 type Values struct {
+	NoRowHover                                                           bool
 	Scene, Token, TargetKey, SelectionToken, CurrentPath                 string
 	Input                                                                Field
 	Loading, Directory, TreeMode, Whole, Flat, Collapsed, PendingRestore bool

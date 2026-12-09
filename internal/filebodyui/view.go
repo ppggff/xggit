@@ -9,13 +9,13 @@ import (
 
 // RenderText owns the source and Diff editors within the complete file surface.
 func (r *Runtime) RenderText(c *ui.Context, frame filebodyview.Snapshot) Report {
-	values := frame.Values()
 	n := r.mountedReader(frame)
 	if failure := n.mount(frame); failure != "" {
 		return n.failureReport(frame, failure)
 	}
+	values := n.frame.Values()
 	n.commentInput.Clear()
-	c = c.Key(struct{ Scene, Document string }{values.Scene, values.DocumentID})
+	c = c.Key(values.Scene)
 	// A changed reading must first be laid out with its published revealed
 	// ranges. On the next frame only native viewport geometry is consumed.
 	if n.motionPending && n.motionReady && n.viewport.Bounds(c).H > 0 {
@@ -55,6 +55,9 @@ func (r *Runtime) RenderText(c *ui.Context, frame filebodyview.Snapshot) Report 
 	report.Actions = n.actions
 	report.Inputs, report.Overlays = n.inputs, n.overlays
 	report.ReaderFocusConsumed = n.readerFocusConsumed
+	if frame.Surface().Loading {
+		report.Comments, report.Actions, report.Inputs, report.Overlays = nil, nil, nil, nil
+	}
 	n.inputs, n.overlays = nil, nil
 	n.readerFocusConsumed = 0
 	n.actions = nil

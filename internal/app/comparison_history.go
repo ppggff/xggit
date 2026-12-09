@@ -1,0 +1,153 @@
+package app
+
+import (
+	"context"
+	"fmt"
+
+	"xggit/internal/gitread"
+	"xggit/internal/graph"
+)
+
+type comparisonHistoryQuery struct {
+	old, next, path, oldPath string
+	configuration            string
+}
+
+type comparisonHistoryResult struct {
+	query             comparisonHistoryQuery
+	history           gitread.ComparisonHistory
+	exclusive, common graph.Layout
+	shared            map[string]bool
+	err               string
+}
+
+type comparisonHistoryRun struct {
+	page  *page
+	query comparisonHistoryQuery
+	job   job
+}
+
+func (a *App) comparisonHistoryQuery(p *page) comparisonHistoryQuery {
+	executor, err := a.configuredExecutionForLocation(p.repo.Location())
+	query := comparisonHistoryQuery{old: p.comparison.Old, next: p.comparison.New,
+		configuration: preferenceKey([]any{p.repo.Location(), executor, fmt.Sprint(err)})}
+	if p.comparisonFileHistory {
+		query.path, query.oldPath = p.currentPath, p.file.OldPath
+	}
+	return query
+}
+
+func comparisonHistoryVisible(p *page) bool {
+	return p != nil && p.kind == "compare" && p.comparisonHistoryOpen && p.explicitCommitComparison() && p.restore == nil && p.restoreIdentity == nil && p.restoreDetail == nil && !detailTargetPending(p)
+}
+
+// The timeline is read-only data derived from a visible, applied panel choice.
+func (a *App) maintainComparisonHistoryRead() {
+	active := &a.comparisonHistoryRead
+	owner := a.current()
+	var p *page
+	if owner != nil {
+		p = owner.current()
+	}
+	var query comparisonHistoryQuery
+	if !a.closing && comparisonHistoryVisible(p) && (!p.comparisonFileHistory || p.currentPath != "") {
+		query = a.comparisonHistoryQuery(p)
+	} else {
+		p = nil
+	}
+	if active.page != p || active.query != query {
+		active.job.stop()
+		active.page, active.query = p, query
+	}
+	if p == nil || active.job.busy || p.comparisonHistory != nil && p.comparisonHistory.query == query || a.win == nil && a.uiPost == nil {
+		return
+	}
+	paths := []string{}
+	if query.path != "" {
+		paths = append(paths, query.path)
+		if query.oldPath != "" && query.oldPath != query.path {
+			paths = append(paths, query.oldPath)
+		}
+	}
+	repo := p.repo
+	focus := a.navigationFocus()
+	resources := a.snapshotReadResources(repo.Location())
+	resourceErr := resources.err
+	resources.err = nil
+	a.runTask(nil, nil, &active.job, repo.Location(), "comparison-history", resources, discardCanceledRead, func(ctx context.Context) (func(), error) {
+		result := &comparisonHistoryResult{query: query}
+		err := resourceErr
+		if err == nil {
+			result.history, err = repo.ReadComparisonHistory(ctx, query.old, query.next, paths)
+		}
+		if err != nil {
+			result.err = err.Error()
+		} else {
+			result.buildGraph()
+		}
+		return func() {
+			if !a.closing && a.navigationFocus() == focus && a.foregroundPage(owner, p) && p.repo == repo && comparisonHistoryVisible(p) && a.comparisonHistoryQuery(p) == query {
+				p.comparisonHistory = result
+			}
+		}, err
+	})
+}
+
+func (v *comparisonHistoryResult) buildGraph() {
+	commits := make([]gitread.Commit, 0, len(v.history.Rows))
+	exclusive := make([]gitread.Commit, 0, len(v.history.Rows))
+	v.shared = make(map[string]bool, len(v.history.Rows))
+	for _, row := range v.history.Rows {
+		commits = append(commits, row.Commit)
+		if row.Side != "common" || row.Commit.OID == v.query.old || row.Commit.OID == v.query.next {
+			exclusive = append(exclusive, row.Commit)
+		} else {
+			v.shared[row.Commit.OID] = true
+		}
+	}
+	v.exclusive = graph.Build(exclusive, nil)
+	v.common = v.exclusive
+	if len(commits) != len(exclusive) {
+		v.common = graph.Build(commits, nil)
+	}
+}
+
+type UIComparisonHistory struct {
+	Open       bool   `json:"open"`
+	ShowCommon bool   `json:"showCommon"`
+	FilterFile bool   `json:"filterFile"`
+	Path       string `json:"path,omitempty"`
+	Status     string `json:"status"`
+	OldCount   int    `json:"oldCount"`
+	NewCount   int    `json:"newCount"`
+	Limited    bool   `json:"limited"`
+	Shallow    bool   `json:"shallow"`
+	Error      string `json:"error,omitempty"`
+}
+
+func (p *page) comparisonHistoryObservation() *UIComparisonHistory {
+	if p.kind != "compare" || !p.explicitCommitComparison() {
+		return nil
+	}
+	v := &UIComparisonHistory{Open: p.comparisonHistoryOpen, ShowCommon: p.comparisonCommon, FilterFile: p.comparisonFileHistory, Status: "closed"}
+	if !v.Open {
+		return v
+	}
+	if v.FilterFile {
+		v.Path = p.currentPath
+		if v.Path == "" {
+			v.Status = "no-file"
+			return v
+		}
+	}
+	v.Status = "loading"
+	if result := p.comparisonHistory; result != nil && result.query.old == p.comparison.Old && result.query.next == p.comparison.New && result.query.path == v.Path {
+		v.Status = "ready"
+		v.OldCount, v.NewCount, v.Shallow = result.history.OldCount, result.history.NewCount, result.history.Shallow
+		v.Limited = v.OldCount+v.NewCount > gitread.ComparisonHistoryLimit
+		if result.err != "" {
+			v.Status, v.Error = "failed", result.err
+		}
+	}
+	return v
+}

@@ -35,7 +35,7 @@ func historyColumnID(id string) bool {
 }
 func (a *App) historyColumnsState(p *page) *UIHistoryColumns {
 	h := p.historyState()
-	if h == nil {
+	if h == nil && (p == nil || p.kind != "compare") {
 		return nil
 	}
 	v := historyColumnValues(a.tabLayouts[p.kind].Primary)
@@ -47,7 +47,7 @@ func (a *App) historyColumnsState(p *page) *UIHistoryColumns {
 }
 func (a *App) prepareHistoryColumns(p *page, args uiCommandArgs) (ui.TableLayout, error) {
 	h := p.historyState()
-	if h == nil {
+	if h == nil && (p == nil || p.kind != "compare") {
 		return ui.TableLayout{}, fmt.Errorf("当前页面不支持历史列布局")
 	}
 	if args.ProjectionToken != "" && args.ProjectionToken != a.historyColumnsState(p).Token {

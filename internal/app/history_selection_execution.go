@@ -114,8 +114,12 @@ func (a *App) applyHistorySelection(e *uiCommandExecution, intent *historySelect
 			p.mode = 0
 			p.scope = ""
 			p.comparison = gitread.Comparison{Old: intent.chosen[1].OID, New: intent.chosen[0].OID}
+			p.comparisonEndpoints = [2]gitread.Commit{intent.chosen[1], intent.chosen[0]}
 		default:
 			p.clearCommitDetailsState("请选择一个或两个提交")
+		}
+		if len(intent.chosen) != 2 {
+			p.comparisonOnly = false
 		}
 		p.selectionPending = len(intent.chosen) > 0 && !intent.ready
 		return a.uiStateToken()

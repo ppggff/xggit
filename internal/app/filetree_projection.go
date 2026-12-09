@@ -27,7 +27,7 @@ type fileTreeRowsProjection struct {
 }
 
 func (a *App) fileTreeScene(s *session, p *page) string {
-	return a.pageMountScene("files", s, p)
+	return a.pageMountScene("files", s, detailMountPage(p))
 }
 func (a *App) fileTreeFrameToken(s *session, p *page) string {
 	return preferenceKey([]any{a.fileTreeScene(s, p), a.navigationMenuToken(s), fileTreeToken(p), p.comparison, p.mode, p.side, p.scope, p.currentPath, p.fileFilter, p.wholeTree, p.flatFiles, p.loadingSnapshot, p.detailJob.seq, p.detailJob.busy, p.fileJob.seq, p.fileJob.busy, p.treeJob.seq, p.treeJob.busy, p.treeJob.err, p.directoryLoading, p.directoryReadPaused, a.tabLayouts[p.kind].revision, p.filesReadingVersion})
@@ -57,7 +57,7 @@ func (a *App) projectFileTree(c *ui.Context, s *session, p *page) fileTreeFrame 
 	if pending := a.fileRequestState(s, p); pending != nil && pending.Status == "accepted" {
 		path = pending.Path
 	}
-	v := filetreeview.Values{Scene: f.scene, Token: f.token, TargetKey: preferenceKey([]any{f.scene, p.repo.Location(), p.comparison, p.mode, p.side, p.scope, p.loadingSnapshot}), SelectionToken: preferenceKey([]any{path, p.fileJob.seq, p.fileJob.busy}), CurrentPath: path, Loading: p.loadingSnapshot, Directory: p.directory != nil, TreeMode: p.mode == 1, Whole: p.wholeTree, Flat: p.flatFiles, Collapsed: p.treeCollapsed, PendingRestore: p.restore != nil || p.restoreIdentity != nil || p.restoreDetail != nil || p.restoreReading != nil, Expanded: slices.Collect(p.openDirs.All())}
+	v := filetreeview.Values{NoRowHover: a.prefs.noListHover("files"), Scene: f.scene, Token: f.token, TargetKey: preferenceKey([]any{f.scene, p.repo.Location(), p.comparison, p.mode, p.side, p.scope}), SelectionToken: path, CurrentPath: path, Loading: p.loadingSnapshot, Directory: p.directory != nil, TreeMode: p.mode == 1, Whole: p.wholeTree, Flat: p.flatFiles, Collapsed: p.treeCollapsed, PendingRestore: p.restore != nil || p.restoreIdentity != nil || p.restoreDetail != nil || p.restoreReading != nil, Expanded: slices.Collect(p.openDirs.All())}
 	slices.Sort(v.Expanded)
 	placeholder := fmt.Sprintf(text("过滤 %d 个文件"), len(p.files))
 	if p.fileListPartial {

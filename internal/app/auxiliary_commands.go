@@ -69,6 +69,7 @@ type commandKernelAuxiliary struct {
 	FocusRequested            bool   `json:"focusRequested,omitempty"`
 }
 type auxiliaryIntent struct {
+	aboutLink      *aboutLinkIntent
 	restart        *restartIntent
 	updateRecovery *updateRecoveryIntent
 	updateInstall  *updateInstallIntent
@@ -92,7 +93,7 @@ type auxiliaryIntent struct {
 }
 
 func auxiliaryCommand(id string) bool {
-	if id == "notification.history" || id == "ui.mark.set" || id == "ui.mark.clear" {
+	if id == "notification.history" || id == "ui.mark.set" || id == "ui.mark.clear" || id == "about.link" {
 		return true
 	}
 	return id == "app.restart" || id == "updates.recovery.reveal" || id == "updates.install" || updateReadCommand(id) || titlebarSettingsCommand(id) || id == "diagnostics.clean" || diagnosticReadCommand(id) || diagnosticConsoleCommand(id) || catalogClosureCommand(id) || catalogPanelCommand(id) || versionFilesStateCommand(id) || themeEditCommand(id) || panelOpenCommand(id) || id == "commands.output" || id == "automation.configure" || id == "commands.sequence.cancel" || id == "message.open" || id == "commands.form" || id == "panel.close" || definitionCommand(id) || commandLibraryCommand(id) || navigatorInputCommand(id) || draftCommand(id) || operationControlCommand(id)
@@ -152,6 +153,8 @@ func (a *App) panelAux(panel string) (*commandKernelAuxiliary, error) {
 	case "updates":
 		v.Visible, v.Session = a.updates.open, a.updates.panelSession
 		v.Key = preferenceKey(a.updates.transaction)
+	case "about":
+		v.Visible, v.Session = a.about.open, a.about.session
 	case "navigator":
 		v.Visible = a.palette
 	case "notification":
@@ -172,6 +175,9 @@ func (a *App) resolveAuxiliary(id string, args uiCommandArgs) (*auxiliaryIntent,
 	}
 	if a.closing {
 		return nil, fmt.Errorf("应用正在关闭")
+	}
+	if id == "about.link" {
+		return a.resolveAboutLink(args)
 	}
 	if id == "app.restart" {
 		return a.resolveRestart(args)
@@ -278,6 +284,9 @@ func (a *App) resolveAuxiliary(id string, args uiCommandArgs) (*auxiliaryIntent,
 		if args.Panel == "notification" && (!before.Visible || args.ProjectionToken == "" || args.ProjectionToken != before.Key) {
 			return nil, fmt.Errorf("原通知已变化")
 		}
+		if args.Panel == "about" && args.ProjectionToken != "" && args.ProjectionToken != a.aboutToken() {
+			return nil, fmt.Errorf("%s", a.tr("原关于面板已变化"))
+		}
 		if args.Panel == "export-notice" && args.ProjectionToken != "" {
 			if active := a.notices.active(time.Now()); active.Kind != "exported" || active.ID != args.ProjectionToken {
 				return nil, fmt.Errorf("原通知已变化")
@@ -288,7 +297,7 @@ func (a *App) resolveAuxiliary(id string, args uiCommandArgs) (*auxiliaryIntent,
 		if args.Panel == "notification" {
 			after.Key = ""
 		}
-		if (args.Panel == "activity" || args.Panel == "operations" || args.Panel == "updates" || args.Panel == "commands" || args.Panel == "command-library" || args.Panel == "message") && before.Visible {
+		if (args.Panel == "activity" || args.Panel == "operations" || args.Panel == "updates" || args.Panel == "about" || args.Panel == "commands" || args.Panel == "command-library" || args.Panel == "message") && before.Visible {
 			after.Session++
 		}
 		if args.Panel == "export-notice" {
@@ -343,6 +352,9 @@ func (a *App) resolveAuxiliary(id string, args uiCommandArgs) (*auxiliaryIntent,
 			case "updates":
 				a.updates.open = false
 				a.updates.panelSession = after.Session
+			case "about":
+				a.about.open, a.about.session = false, after.Session
+				a.about.actionError = ""
 			case "navigator":
 				a.palette = false
 				a.navigator.revision++
@@ -546,6 +558,9 @@ func (a *App) applyAuxiliary(e *uiCommandExecution) error {
 	}
 	if !e.kernel.running() {
 		return fmt.Errorf("命令已结束")
+	}
+	if e.result.CommandID == "about.link" {
+		return a.applyAboutLink(e, e.auxiliary.aboutLink)
 	}
 	if v := e.auxiliary.restart; v != nil {
 		return a.applyRestart(e, v)

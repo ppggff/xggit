@@ -80,7 +80,7 @@ func (r *Runtime) Sidebar(c *ui.Context, frame navigationview.Snapshot, commands
 				if s.Cursor == i && p.list.FocusWithin(c) {
 					row.Border(1, c.Theme().Focus).Radius(3)
 				}
-				if row.Hovered() {
+				if !s.NoRowHover && row.Hovered() {
 					row.Background(c.Theme().SurfaceHover).Radius(3)
 				}
 				row.ContextMenu(func(menu *ui.Menu) { p.sidebarMenu(menu, commands, target, base) })

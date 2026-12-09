@@ -42,20 +42,31 @@ func rememberDetail(p *page) {
 	snapshot.fileJob = job{}
 	snapshot.treeJob = job{}
 	snapshot.loadingSnapshot = true
+	snapshot.detailDisplayOwner = p
 	p.detailSnapshot = &snapshot
 }
 func setFileIdentity(p *page, f gitread.File) {
 	p.captureFilesComponentPose()
-	stopPreviewResources(p)
-	p.previewResourceError = ""
-	p.file = f
 	// Rebuilding the saved file is not a new selection. Keep a parent the user
 	// deliberately closed, even while the file's content remains on screen.
 	saved := p.restoreReading
 	restoring := saved != nil && saved.Comparison == p.comparison && saved.CurrentPath == f.Path && saved.Mode == p.mode && saved.Side == p.side && saved.Scope == p.scope
-	for dir := filepath.Dir(f.Path); !restoring && !p.treeCollapsed && dir != "." && dir != ""; dir = filepath.Dir(dir) {
+	if !restoring {
+		p.revealFileParents(f.Path)
+	}
+	installFileIdentity(p, f)
+}
+
+func (p *page) revealFileParents(path string) {
+	for dir := filepath.Dir(path); !p.treeCollapsed && dir != "." && dir != ""; dir = filepath.Dir(dir) {
 		p.openDirs.Add(filepath.ToSlash(dir))
 	}
+}
+
+func installFileIdentity(p *page, f gitread.File) {
+	stopPreviewResources(p)
+	p.previewResourceError = ""
+	p.file = f
 	p.currentPath = f.Path
 	p.preview = 0
 	p.sourceRev = ""

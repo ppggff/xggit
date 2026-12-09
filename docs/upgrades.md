@@ -32,6 +32,8 @@ python3 scripts/upgrade-local-macos.py --candidate "$candidate_dir/xggit.app"
 
 `scripts/release-macos.py` 使用指定 Git 提交的干净检出构建 Apple Silicon 发行包。先在 `main` 提交待发布版本的 `VERSION`，使用同版本的 stable 配置和 Markdown 发布说明，并指定大于上一发行版的构建号。密钥使用本机既有 Ed25519 私钥，输出放在 `.cache` 或仓库外。
 
+脚本将 `--notes` 的 Markdown 统一为 LF，签名前装入 `Contents/Resources/ReleaseNotes.md`。安装 ZIP、更新归档、更新清单和 GitHub Release 使用同一份说明。准备与重试会校验随包资源的内容。更新或回退换包后，「关于 xggit」随启动中的包显示对应版本的说明。
+
 ```sh
 python3 scripts/release-macos.py --profile /path/to/stable-arm64.json \
   --notes /path/to/release-notes.md --key /path/to/stable.key \

@@ -15,7 +15,7 @@ func pageRestoreSource(r *Report, rel string, file *ast.File) {
 		"maintainPageRestores":           {"internal/app/workspace_state.go:beginWorkspaceFrame"},
 		"readRestoredPage":               {"internal/app/workspace_commands.go:applyWorkspace", "internal/app/read_lifecycle.go:activateLifecyclePage", owner + ":maintainPageRestores"},
 		"restoreCommandPage":             {"internal/app/catalog_activation_commands.go:applyCatalogActivation", "internal/app/catalog_activation_commands.go:installCatalogActivation", "internal/app/catalog_reload_commands.go:beginCatalogReloadReading", "internal/app/undo_commands.go:applyUndoReplay", "internal/app/fixed_file_commands.go:beginCachedFixedFileRestore", "internal/app/navigation.go:applyVisit", "internal/app/app.go:switchWorktree", "internal/app/pages.go:refreshPage"},
-		"snapshotReadResources":          {"internal/app/external_observation.go:maintainExternalReads", "internal/app/external_observation.go:readExternalPage", "internal/app/directory_derived_read.go:maintainDirectoryReads", owner + ":readRestoredPage", owner + ":restoreCommandPage", "internal/app/repository_snapshot_read.go:readRepositorySnapshot"},
+		"snapshotReadResources":          {"internal/app/external_observation.go:maintainExternalReads", "internal/app/external_observation.go:readExternalPage", "internal/app/directory_derived_read.go:maintainDirectoryReads", "internal/app/comparison_history.go:maintainComparisonHistoryRead", owner + ":readRestoredPage", owner + ":restoreCommandPage", "internal/app/repository_snapshot_read.go:readRepositorySnapshot"},
 		"beginPageRestore":               {owner + ":readRestoredPage", owner + ":restoreCommandPage"},
 		"pageRestoreReadCurrent":         {owner + ":publishSnapshotPageRead", owner + ":publishCommandPageRestore"},
 		"pageRestoreContextCurrent":      {owner + ":pageRestoreReadCurrent", owner + ":pageRestoreContinuationCurrent"},
@@ -26,7 +26,7 @@ func pageRestoreSource(r *Report, rel string, file *ast.File) {
 		"publishSnapshotPageRead":        {owner + ":beginPageRestore"},
 		"publishCommandPageRestore":      {owner + ":beginPageRestore"},
 		"continueRestoredPageRead":       {owner + ":beginPageRestore"},
-		"configuredExecutionForLocation": {"internal/app/collaboration_index.go:collaborationIndexKeyForProjection", "internal/app/collaboration_index.go:maintainCollaborationIndex", "internal/app/directory_derived_read.go:directoryConfiguration", owner + ":snapshotReadResources", "internal/app/navigation_menus.go:navigationMenuToken", "internal/app/sidebar_reference_read.go:sidebarReferenceKey", "internal/app/file_picker_host.go:filePickerExecutionKey"},
+		"configuredExecutionForLocation": {"internal/app/collaboration_index.go:collaborationIndexKeyForProjection", "internal/app/collaboration_index.go:maintainCollaborationIndex", "internal/app/directory_derived_read.go:directoryConfiguration", "internal/app/comparison_history.go:comparisonHistoryQuery", owner + ":snapshotReadResources", "internal/app/navigation_menus.go:navigationMenuToken", "internal/app/sidebar_reference_read.go:sidebarReferenceKey", "internal/app/file_picker_host.go:filePickerExecutionKey"},
 		"newExecutionBinding":            {owner + ":snapshotReadResources", "internal/app/execution_binding.go:bindingForTask", "internal/app/sidebar_reference_read.go:maintainSidebarReferenceReads", "internal/app/cli_source.go:queryCLISource", "internal/app/cli_ui_show.go:prepareShowIntent", "internal/app/cli_composite.go:queryCLICompositeExcerpt"},
 	}
 	helperCalls := map[string][]string{

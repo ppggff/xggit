@@ -51,3 +51,22 @@ func TestCommitFocusDetachesFlagsAndKeepsPassingEdges(t *testing.T) {
 		}
 	}
 }
+
+func TestCommitRowsDimSharedHistoryWithoutDimmingExclusiveConnections(t *testing.T) {
+	commits := []gitread.Commit{{OID: "tip", Parents: []string{"shared"}}, {OID: "shared", Parents: []string{"root"}}, {OID: "root"}}
+	rows := graph.Build(commits, nil).Rows
+	shared := map[string]bool{"root": true, "shared": true}
+	color := ui.Color{A: 255}
+	view := NewCommitRows(historyrow.Freeze(rows, nil, nil, nil, nil), CommitStyle{Shared: shared, Palette: [5]ui.Color{color, color, color, color, color}}, nil)
+	clear(shared)
+	if view.Row(0).Dimmed || !view.Row(1).Dimmed || !view.Row(2).Dimmed {
+		t.Fatal("shared styling did not remain local to the shared rows")
+	}
+	for i := range rows {
+		for _, edge := range view.Row(i).Edges {
+			if edge.Target == "root" && edge.Source == "shared" && edge.Color.A >= color.A || edge.Source == "tip" && edge.Color.A != color.A {
+				t.Fatal("inconsistent dimming of graph connection", edge)
+			}
+		}
+	}
+}

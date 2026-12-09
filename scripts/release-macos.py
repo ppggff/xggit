@@ -25,6 +25,7 @@ CASK = Path("Casks/xggit.rb")
 CASK_PUSH_ATTEMPTS = 3
 TARGET = "darwin-arm64"
 MANIFEST = f"update-{TARGET}.json"
+BUNDLED_NOTES = "xggit.app/Contents/Resources/ReleaseNotes.md"
 FEED = f"https://github.com/{PROJECT}/releases/latest/download/{MANIFEST}"
 PUBLIC_ID = "dev.xggit.desktop"
 PUBLIC_AUTHOR = "2892417+ppggff@users.noreply.github.com"
@@ -107,7 +108,20 @@ def verify_artifacts(directory, profile, notes, base):
     if manifest["url"] != base + "/" + names[1] or manifest.get("notes", "") != notes:
         raise ValueError("manifest URL or Markdown does not match release inputs")
     compare_bundles(directory / names[0], directory / names[1])
+    verify_bundled_notes(directory / names[0], notes)
     return {name: digest(directory / name) for name in names}
+
+
+def verify_bundled_notes(installer, notes):
+    expected = notes.encode("utf-8")
+    with zipfile.ZipFile(installer) as bundle:
+        try:
+            entry = bundle.getinfo(BUNDLED_NOTES)
+        except KeyError as exc:
+            raise ValueError("installer is missing bundled release notes") from exc
+        if (stat.S_ISLNK(entry.external_attr >> 16) or entry.file_size != len(expected)
+            or bundle.read(entry) != expected):
+            raise ValueError("installer Markdown does not match release inputs")
 
 
 def compare_bundles(installer, archive):
@@ -151,9 +165,9 @@ def test_source(source, env, channel):
         run("./scripts/go.sh", "vet", "./...", cwd=source, env=env)
     else:
         run("./scripts/go.sh", "test", "./cmd/releasectl", "./internal/commandaudit",
-            "./internal/updatesui", "./internal/updatesview", "./internal/updateexec", "./internal/selfupdate", cwd=source, env=env)
+            "./internal/buildinfo", "./internal/updatesui", "./internal/updatesview", "./internal/updateexec", "./internal/selfupdate", cwd=source, env=env)
     run("./scripts/go.sh", "test", "./internal/app", "-run",
-        "Test(ReviewedCommandRoutes|NavigatorKindsHaveStableCommandMappings|UpdatesUICheckUsesActualOfferAndFailureWithoutQueryExecution)$",
+        "Test(ReviewedCommandRoutes|NavigatorKindsHaveStableCommandMappings|UpdatesUICheckUsesActualOfferAndFailureWithoutQueryExecution|About.*)$",
         cwd=source, env=env)
     run("./scripts/go.sh", "run", "./scripts/command-contracts", cwd=source, env=env)
     run(sys.executable, "scripts/test-release-profile.py", cwd=source, env=env)
@@ -188,7 +202,8 @@ def prepare(args, profile, notes, base, inputs):
         (work / "notes.md").write_text(notes, encoding="utf-8", newline="")
         (source / ".cache").mkdir()
         (source / ".cache/macos-build-number").write_text(f"{args.build - 1}\n")
-        env = {**os.environ, "XGGIT_RELEASE_CONFIG": str(work / "profile.json"), "XGGIT_REGISTER_APP": "0",
+        env = {**os.environ, "XGGIT_RELEASE_CONFIG": str(work / "profile.json"),
+               "XGGIT_RELEASE_NOTES": str(work / "notes.md"), "XGGIT_REGISTER_APP": "0",
                "GOCACHE": os.environ.get("GOCACHE", str(ROOT / ".cache/go-build"))}
         env.pop("XGGIT_TEST_STATE_DIR", None)
         if args.test_state:

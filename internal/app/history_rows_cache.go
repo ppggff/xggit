@@ -19,6 +19,7 @@ const parkedHistoryRefs = 2_048
 
 type historyRowsOwner struct {
 	epoch, instance uint64
+	comparison      bool
 }
 
 type historyRowsProjection struct {

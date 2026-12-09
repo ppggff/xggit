@@ -91,8 +91,8 @@ func buildFormalCommandRoutes() map[commandHandler]commandRoute {
 		handleSettingsDraft: settingsDraftRoute(),
 		handleGraphSpacing:  argumentCommandRoute(commandIDs("history.graph.spacing"), []commandResultContract{resultAuxiliary}, (*App).resolveGraphSpacing, (*App).newAuxiliaryExecution, (*App).applyGraphSpacing, applicationInvocation[auxiliaryIntent]),
 		handleActivityPanel: activityPanelRoute(),
-		handleAuxiliary: typedCommandRoute(auxiliaryCommand, []commandResultContract{resultAuxiliary, resultCatalog, resultTheme, resultDefinitions, resultUpdate, resultLog, resultReading}, (*App).resolveAuxiliary, (*App).newAuxiliaryExecution, (*App).applyAuxiliary, func(v *auxiliaryIntent, _ uiCommandArgs) commandInvocation {
-			return commandInvocation{applicationControl: v.restart != nil || v.catalogClosure != nil || v.logConsole != nil || v.logRead != nil}
+		handleAuxiliary: typedCommandRoute(auxiliaryCommand, []commandResultContract{resultAuxiliary, resultCatalog, resultTheme, resultDefinitions, resultUpdate, resultLog, resultReading, resultExternal}, (*App).resolveAuxiliary, (*App).newAuxiliaryExecution, (*App).applyAuxiliary, func(v *auxiliaryIntent, _ uiCommandArgs) commandInvocation {
+			return commandInvocation{applicationControl: v.restart != nil || v.catalogClosure != nil || v.logConsole != nil || v.logRead != nil || v.aboutLink != nil}
 		}),
 		handleUndo: typedCommandRoute(commandIDs("history.undo", "history.redo"), []commandResultContract{resultUndo}, (*App).resolveUndoReplay, (*App).newUndoReplayExecution, (*App).applyUndoReplay, func(v *undoReplayIntent, _ uiCommandArgs) commandInvocation {
 			return commandInvocation{owner: v.owner, applicationControl: true}

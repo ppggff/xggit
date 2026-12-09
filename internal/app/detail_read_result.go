@@ -38,7 +38,7 @@ type detailReadPlan struct {
 	comparison               gitread.Comparison
 	mode, side, preview      int
 	scope                    string
-	full, preserve           bool
+	full, preserve, pair     bool
 	files                    detailread.FilesRequest
 	treeRequest              detailread.TreeRequest
 	mergeCache               *gitread.MergeChanges
@@ -46,6 +46,7 @@ type detailReadPlan struct {
 	treeKey                  string
 	whole                    bool
 	file                     gitread.File
+	endpoints                [2]gitread.Commit
 }
 type detailReadResult struct {
 	firstOnly             bool
@@ -55,6 +56,7 @@ type detailReadResult struct {
 	chosen                gitread.File
 	content               *fileContent
 	failure, contentError error
+	endpoints             [2]gitread.Commit
 }
 
 func (a *App) prepareDetailRead(p *page, e *uiCommandExecution) (*detailReadPlan, error) {
@@ -76,7 +78,17 @@ func (a *App) prepareDetailRead(p *page, e *uiCommandExecution) (*detailReadPlan
 	p.expandAllPending = false
 	p.directoryLoading = ""
 	plan := &detailReadPlan{owner: s, page: p, repo: p.repo, guard: guard, execution: e, job: &p.detailJob, kind: detailChanges, sourceKey: fileBodyPoseKey(p), selection: p.selected.revision, pendingMode: p.pendingDetailMode, pendingSide: p.pendingFileSide, comparison: p.comparison, mode: requestedDetailMode(p), side: p.side, preview: p.preview, scope: p.scope, full: p.fullContext, preserve: p.pendingDetailMode != nil}
-	plan.files = detailread.FilesRequest{Comparison: plan.comparison, Mode: plan.mode, Scope: plan.scope, FilterPath: p.queryPath, RestorePath: p.restoreFile, OnlyFile: p.kind == "file" && p.onlyFile, Follow: p.follow, Tips: append([]string(nil), p.query.Tips...)}
+	plan.pair = p.explicitCommitComparison()
+	if plan.pair {
+		plan.endpoints = p.comparisonCommitPair()
+	}
+	path := p.restoreFile
+	if plan.preserve && path == "" {
+		if other := p.savedOtherFilesMode(plan.mode); other != nil {
+			path = other.Path
+		}
+	}
+	plan.files = detailread.FilesRequest{Comparison: plan.comparison, Mode: plan.mode, Scope: plan.scope, FilterPath: p.queryPath, RestorePath: path, OnlyFile: p.kind == "file" && p.onlyFile, Follow: p.follow, Tips: append([]string(nil), p.query.Tips...), ExactPath: plan.preserve}
 	if missingShallowParent(p) {
 		plan.kind = detailShallow
 		return plan, nil
@@ -89,12 +101,12 @@ func (a *App) prepareDetailRead(p *page, e *uiCommandExecution) (*detailReadPlan
 			model = newDirectoryTree(plan.treeKey)
 		}
 		model = model.copy()
-		chosen := p.restoreFile
+		chosen := path
 		if chosen == "" {
 			chosen = p.currentPath
 		}
 		plan.whole = p.wholeTree || p.flatFiles
-		plan.treeRequest = detailread.TreeRequest{Revision: plan.comparison.New, Path: chosen, Dirs: model.dirs, Full: model.full, FullLoaded: model.fullLoaded, Whole: plan.whole}
+		plan.treeRequest = detailread.TreeRequest{Revision: plan.comparison.New, Path: chosen, Dirs: model.dirs, Full: model.full, FullLoaded: model.fullLoaded, Whole: plan.whole, ExactPath: plan.preserve}
 		if plan.comparison.Old != "" || plan.comparison.Scope != "" {
 			comparison := plan.comparison
 			plan.treeRequest.Comparison = &comparison
@@ -242,6 +254,9 @@ func (a *App) beginDetailRead(plan *detailReadPlan, parent *uiCommandTask) {
 		}
 		data := read.selection
 		result := detailReadResult{firstOnly: pending.NeedsPaths(), failure: read.failure, contentError: read.contentError, content: read.content, files: data.Files, chosen: data.File, statisticsError: data.StatisticsError}
+		if plan.pair && read.failure == nil {
+			result.endpoints = readComparisonCommitPair(ctx, repo, plan.comparison, plan.endpoints)
+		}
 		if tree := data.Tree; tree != nil {
 			result.directory = &directoryTree{key: key, comparison: file.Comparison, changes: tree.Changes, statisticsError: tree.StatisticsError, dirs: tree.Dirs, failed: map[string]string{}, full: tree.Full, fullLoaded: tree.FullLoaded}
 		}
@@ -504,6 +519,18 @@ func (a *App) installDetailResult(plan *detailReadPlan, result detailReadResult)
 	if plan.kind != detailSide {
 		p.fileListPartial = result.firstOnly
 	}
+	if result.endpoints[0].OID != "" || result.endpoints[1].OID != "" {
+		p.comparisonEndpoints = result.endpoints
+	}
+	installIdentity := setFileIdentity
+	if plan.preserve {
+		if saved := p.changeFilesMode(plan.mode); saved != nil {
+			installIdentity = func(p *page, f gitread.File) {
+				p.restoreFilesPosition(decodeUiListPosition(saved.Position), saved.Anchor)
+				installFileIdentity(p, f)
+			}
+		}
+	}
 	switch plan.kind {
 	case detailShallow:
 		p.mode, p.pendingDetailMode = plan.mode, nil
@@ -518,7 +545,7 @@ func (a *App) installDetailResult(plan *detailReadPlan, result detailReadResult)
 		p.resetFilesReading()
 		p.buildTree()
 		p.restoreFile, p.fileJob.err = "", ""
-		setFileIdentity(p, result.chosen)
+		installIdentity(p, result.chosen)
 		if result.content != nil {
 			result.content.install(a, p)
 		}
@@ -527,15 +554,20 @@ func (a *App) installDetailResult(plan *detailReadPlan, result detailReadResult)
 		}
 		if len(result.files) == 0 {
 			p.message = "此范围没有文件改动"
+		} else if result.chosen.Path == "" {
+			p.message = "当前文件在此视图中不可见"
 		}
 	case detailTree:
 		p.mode, p.pendingDetailMode, p.side, p.wholeTree = 1, nil, plan.side, plan.whole
 		p.publishDirectory(result.directory)
 		p.restoreFile = ""
-		setFileIdentity(p, result.chosen)
+		installIdentity(p, result.chosen)
 		if result.chosen.Path == "" {
 			p.preview = 1
 			p.message = "选择文件查看内容"
+			if plan.preserve && plan.treeRequest.Path != "" {
+				p.message = "当前文件在此视图中不可见"
+			}
 		}
 		p.fileJob.err = ""
 		if result.content != nil {

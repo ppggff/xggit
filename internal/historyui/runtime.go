@@ -56,7 +56,7 @@ type pane struct {
 	submitKey                                                                 string
 	composing                                                                 map[string]bool
 	queryObservation                                                          stdwidgets.Observation
-	scene, projection, selectionToken                                         string
+	scene, projection, selectionToken, comparisonView, rows                   string
 	frame                                                                     historyview.Snapshot
 	values                                                                    historyview.Values
 	list                                                                      ui.ListState
@@ -108,7 +108,9 @@ func (p *pane) mount(frame historyview.Snapshot) {
 		p.menu = historyview.MenuSnapshot{}
 		p.composing = map[string]bool{}
 	}
-	if fresh || p.readingVersion != v.Reading.Version {
+	viewChanged := p.comparisonView != v.ComparisonView
+	rowsChanged := v.ComparisonView != "" && p.rows != v.Reading.Rows
+	if fresh || viewChanged || p.readingVersion != v.Reading.Version {
 		p.anchor.Restore(&p.list, v.Reading.Position)
 
 		p.readingVersion = v.Reading.Version
@@ -122,7 +124,7 @@ func (p *pane) mount(frame historyview.Snapshot) {
 		p.columnsVersion = v.Reading.ColumnsVersion
 		p.columnsPending, p.resetColumns = false, false
 	}
-	if fresh || p.graphVersion != v.Reading.GraphVersion {
+	if fresh || viewChanged || p.graphVersion != v.Reading.GraphVersion {
 		p.graphScroll.X = v.Reading.GraphX
 		p.graphVersion = v.Reading.GraphVersion
 	}
@@ -130,7 +132,7 @@ func (p *pane) mount(frame historyview.Snapshot) {
 		p.conditionScroll.X, p.conditionScroll.Y = v.Reading.ConditionX, v.Reading.ConditionY
 		p.conditionVersion = v.Reading.ConditionVersion
 	}
-	if p.resetSelection || p.projection != v.Projection || p.selectionToken != v.SelectionToken {
+	if p.resetSelection || viewChanged || rowsChanged || p.projection != v.Projection || p.selectionToken != v.SelectionToken {
 		p.selected.Clear()
 		for _, id := range v.Selected {
 			p.selected.Add(id)
@@ -142,6 +144,7 @@ func (p *pane) mount(frame historyview.Snapshot) {
 		p.boundRow = p.selectedRow
 		p.projection, p.selectionToken, p.resetSelection = v.Projection, v.SelectionToken, false
 	}
+	p.comparisonView, p.rows = v.ComparisonView, v.Reading.Rows
 	p.list.Selection, p.list.Selected = &p.selected, &p.selectedRow
 	if p.revealSerial != v.Reading.RevealSerial {
 		if v.Reading.RevealIndex >= 0 {

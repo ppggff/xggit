@@ -77,6 +77,11 @@ func (a *App) projectPageHeader(c *ui.Context, s *session) pageHeaderFrame {
 		key := "activate:" + tab.id
 		f.requests[key] = UICommandRequest{Version: UICommandSchema, ID: "page.activate", Arguments: commandArguments(uiCommandArgs{Page: tab.id}), Source: "button"}
 		item := pageview.Tab{Incarnation: tab.commandInstance, ID: tab.id, Title: a.pageTitle(tab), Notice: tr(c, tab.notice), ActivateKey: key}
+		for i, entry := range [...]struct{ label, mode string }{
+			{"关闭其他标签", "others"}, {"关闭右侧所有标签", "right"}, {"关闭左侧所有标签", "left"},
+		} {
+			item.CloseMenu[i] = control(entry.label, "", "page.close", uiCommandArgs{Page: tab.id, Mode: entry.mode}, len(closingPageTargets(s, tab, entry.mode)) == 0, false)
+		}
 		if tab.pageListTopDisabled() == "" {
 			item.TopKey = "top:" + tab.id
 			f.requests[item.TopKey] = UICommandRequest{Version: UICommandSchema, ID: "page.top", Arguments: commandArguments(uiCommandArgs{Page: tab.id}), Source: "button"}
@@ -92,19 +97,10 @@ func (a *App) projectPageHeader(c *ui.Context, s *session) pageHeaderFrame {
 	v.Back.Tooltip = tr(c, "后退：页面与提交")
 	v.Forward = control("前进", "forward", "navigation.forward", uiCommandArgs{}, !s.navigation.can(1), false)
 	v.Forward.Tooltip = tr(c, "前进：页面与提交")
-	if s.pages.Index() > 0 {
-		v.Close = control("关闭当前页面", "close", "page.close", uiCommandArgs{Page: p.id}, false, false)
-	}
-	if hasHistory(p) {
-		label := "收起详情"
-		if p.detailsHidden {
-			label = "显示详情"
-		}
-		v.Details = control(label, "detail", "layout.panel", uiCommandArgs{Panel: "details", Visible: uiBool(p.detailsHidden)}, false, !p.detailsHidden)
-	}
+	v.Close = control("关闭当前页面", "close", "page.close", uiCommandArgs{Page: p.id}, s.pages.Index() <= 0, false)
 	v.Task = control("刷新", "refresh", "page.refresh", uiCommandArgs{}, pageHeaderRefreshBusy(s, p), false)
 	icons := []pageview.Icon{}
-	for _, name := range []string{"back", "forward", "close", "detail", "refresh"} {
+	for _, name := range []string{"back", "forward", "close", "refresh"} {
 		icons = append(icons, pageview.Icon{Name: name, SVG: appIcons[name]})
 	}
 	marks := []pageview.MarkMenu{}

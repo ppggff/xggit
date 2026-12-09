@@ -40,6 +40,10 @@ type commandKernelPresentation struct {
 	HeadingCount   int     `json:"headingCount,omitempty"`
 	Target         int     `json:"target"`
 	Size           float32 `json:"size,omitempty"`
+
+	ComparisonHistory bool `json:"comparisonHistory,omitempty"`
+	ComparisonCommon  bool `json:"comparisonCommon,omitempty"`
+	ComparisonFile    bool `json:"comparisonFile,omitempty"`
 }
 
 func readingPresentationCommand(id string) bool {
@@ -302,6 +306,9 @@ func (a *App) readingPresentationPlan(id string, args uiCommandArgs, p *page) (b
 		before = commandKernelPresentation{Kind: "panel", Field: args.Panel, DetailsVisible: !p.detailsHidden, FilesVisible: !p.filesHidden, Focused: p.detailFocus}
 		switch args.Panel {
 		case "details":
+			if !detailsPanelAvailable(p) {
+				return fail("当前页面没有可切换的列表和详情")
+			}
 			before.Visible = !p.detailsHidden
 		case "files":
 			before.Visible = !p.filesHidden
@@ -316,10 +323,21 @@ func (a *App) readingPresentationPlan(id string, args uiCommandArgs, p *page) (b
 			}
 			before.Visible = p.searchRecords.open
 		case "commit-info":
-			if !readingPage(p) || p.commit.OID == "" {
+			if !readingPage(p) || p.commit.OID == "" && !p.explicitCommitComparison() {
 				return fail("请先选择提交")
 			}
 			before.Visible = p.infoOpen
+		case "comparison-items":
+			if !hasHistory(p) || *args.Visible && !p.explicitCommitComparison() {
+				return fail("请选择恰好两个提交进行比较")
+			}
+			before.Visible = p.comparisonOnly
+		case "comparison-history", "comparison-common", "comparison-file-history":
+			if p.kind != "compare" || !p.explicitCommitComparison() || args.Panel == "comparison-file-history" && *args.Visible && p.currentPath == "" {
+				return fail("当前页面没有可读取的比较历史")
+			}
+			before.ComparisonHistory, before.ComparisonCommon, before.ComparisonFile = p.comparisonHistoryOpen, p.comparisonCommon, p.comparisonFileHistory
+			before.Visible = map[string]bool{"comparison-history": p.comparisonHistoryOpen, "comparison-common": p.comparisonCommon, "comparison-file-history": p.comparisonFileHistory}[args.Panel]
 		default:
 			return fail("当前页面不支持此面板")
 		}
@@ -331,6 +349,15 @@ func (a *App) readingPresentationPlan(id string, args uiCommandArgs, p *page) (b
 		}
 		if args.Panel == "files" {
 			after.FilesVisible = *args.Visible
+		}
+		switch args.Panel {
+		case "comparison-history":
+			after.ComparisonHistory = *args.Visible
+		case "comparison-common":
+			after.ComparisonCommon = *args.Visible
+		case "comparison-file-history":
+			after.ComparisonFile = *args.Visible
+			after.ComparisonHistory = true
 		}
 		swap = func() {
 			switch args.Panel {
@@ -358,6 +385,13 @@ func (a *App) readingPresentationPlan(id string, args uiCommandArgs, p *page) (b
 				}
 			case "commit-info":
 				p.infoOpen = *args.Visible
+			case "comparison-items":
+				p.comparisonOnly = *args.Visible
+			case "comparison-history", "comparison-common", "comparison-file-history":
+				p.comparisonHistoryOpen, p.comparisonCommon, p.comparisonFileHistory = after.ComparisonHistory, after.ComparisonCommon, after.ComparisonFile
+				if p.comparisonHistory != nil && p.comparisonHistory.err != "" {
+					p.comparisonHistory = nil
+				}
 			}
 		}
 	case "layout.detail", "file.view":

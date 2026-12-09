@@ -42,6 +42,7 @@ type Row struct {
 	Tasks                                                                              []Task
 }
 type Values struct {
+	NoRowHover                                                             bool
 	Scene, Token, Query, QueryLifetime, Result, ResultLabel, Notice, Count string
 	Open, RepoOnly, Recording, SaveFailure, Running                        bool
 	Reading                                                                Reading

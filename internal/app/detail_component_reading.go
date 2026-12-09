@@ -2,7 +2,17 @@ package app
 
 import "xggit/internal/detailview"
 
+func detailMountPage(display *page) *page {
+	if live := display.detailDisplayOwner; display.loadingSnapshot && live != nil && live.detailSnapshot == display {
+		return live
+	}
+	return display
+}
+
 func infoDocumentIdentity(p *page) string {
+	if p.explicitCommitComparison() {
+		return preferenceKey(p.comparisonCommitPair()) + comparisonIdentity(p)
+	}
 	return preferenceKey(p.commit)
 }
 func (p *page) infoReadingValue() detailview.Reading {

@@ -369,6 +369,9 @@ func (a *App) restorePanels() {
 			position = a.prefs.DiffMarkerPosition
 		}
 		a.settingsDraft.DiffMarkerPosition = normalizedDiffMarkerPosition(position)
+		if a.settingsDraft.ListHoverDisabled == nil {
+			a.settingsDraft.ListHoverDisabled = append([]string{}, a.prefs.ListHoverDisabled...)
+		}
 		spacing := a.settingsDraft.GraphLaneSpacing
 		if spacing == 0 {
 			spacing = a.prefs.GraphLaneSpacing
@@ -485,6 +488,7 @@ func (a *App) beginWorkspaceFrame() {
 	a.releaseAbsentNavigationComponents()
 	a.maintainSidebarReferenceReads()
 	a.maintainDirectoryReads()
+	a.maintainComparisonHistoryRead()
 	a.maintainPageRestores()
 	if a.win != nil {
 		a.maintainExternalReads()

@@ -261,7 +261,7 @@ func Render(c *ui.Context, m Model, inputs ...*InputRuntime) []Action {
 		if !*pending {
 			*draft = height
 		}
-		split := ui.SplitVertical(c, draft, func() {
+		renderList := func() {
 			selected := -1
 			matchRow := -1
 			for i, e := range rows {
@@ -291,41 +291,45 @@ func Render(c *ui.Context, m Model, inputs ...*InputRuntime) []Action {
 			list.Key = func(i int) any { return rows[i].ID }
 			ui.Column(c).Fill().MinHeight(0).Clip().Children(func() {
 				// Clip MyGo's built-in header and its divider above the list viewport.
-				table := ui.Table(c.Key("todos"), list, todoColumns(), len(rows), func(i, col int) {
-					e := rows[i]
-					match := m.SearchMatches[e.ID]
-					switch col {
-					case 0:
-						done := e.Status == "done"
-						// Center in the space through the start of the title text, including the table's title-cell inset.
-						checkbox := ui.Checkbox(c.Key(e.ID), &done, "").MarginStart(c.Theme().Space(2.5)).
-							Label(fmt.Sprintf(m.Text("完成：%s"), e.Title)).Disabled(e.Archived)
-						if checkbox.Changed() {
-							actions = append(actions, statusAction(e, done))
+				var table ui.Element
+				viewui.ListHover(c, m.NoRowHover).Grow(1).FillWidth().Children(func() {
+					table = ui.Table(c.Key("todos"), list, todoColumns(), len(rows), func(i, col int) {
+						e := rows[i]
+						match := m.SearchMatches[e.ID]
+						switch col {
+						case 0:
+							done := e.Status == "done"
+							// Center in the space through the start of the title text, including the table's title-cell inset.
+							checkbox := ui.Checkbox(c.Key(e.ID), &done, "").MarginStart(c.Theme().Space(2.5)).
+								Label(fmt.Sprintf(m.Text("完成：%s"), e.Title)).Disabled(e.Archived)
+							if checkbox.Changed() {
+								actions = append(actions, statusAction(e, done))
+							}
+						case 1:
+							ui.Row(c).Height(18).FillWidth().Gap(4).AlignItems(ui.Center).Children(func() {
+								if e.ID == m.LocateTarget {
+									ui.Box(c.Key("current-match")).Width(3).Height(14).Shrink(0).Radius(1).Background(c.Theme().Focus).PassThrough()
+								}
+								if copy, clicked := entryNumber(c, m, e, todoNumberHighlight(m, e, match)...); clicked {
+									actions = append(actions, copy)
+								}
+								title, ranges := e.Title, match.Title
+								if match.Snippet != "" {
+									title, ranges = match.Snippet, match.Excerpt
+								}
+								ui.RichText(c, viewui.HighlightedSpans(title, ranges, m.MatchBackground, m.MatchText)...).
+									SingleLine().Ellipsis("…").Shrink(1).MinWidth(0).Tooltip(title).PassThrough()
+							})
+						default:
+							if col == 2 && m.Text(e.Tag) == e.Tag && len(match.Tag) > 0 {
+								todoMetadataCell(c, m, e, col, viewui.HighlightedSpans(e.Tag, match.Tag, m.MatchBackground, m.MatchText)...)
+							} else {
+								todoMetadataCell(c, m, e, col)
+							}
 						}
-					case 1:
-						ui.Row(c).Height(18).FillWidth().Gap(4).AlignItems(ui.Center).Children(func() {
-							if e.ID == m.LocateTarget {
-								ui.Box(c.Key("current-match")).Width(3).Height(14).Shrink(0).Radius(1).Background(c.Theme().Focus).PassThrough()
-							}
-							if copy, clicked := entryNumber(c, m, e, todoNumberHighlight(m, e, match)...); clicked {
-								actions = append(actions, copy)
-							}
-							title, ranges := e.Title, match.Title
-							if match.Snippet != "" {
-								title, ranges = match.Snippet, match.Excerpt
-							}
-							ui.RichText(c, viewui.HighlightedSpans(title, ranges, m.MatchBackground, m.MatchText)...).
-								SingleLine().Ellipsis("…").Shrink(1).MinWidth(0).Tooltip(title).PassThrough()
-						})
-					default:
-						if col == 2 && m.Text(e.Tag) == e.Tag && len(match.Tag) > 0 {
-							todoMetadataCell(c, m, e, col, viewui.HighlightedSpans(e.Tag, match.Tag, m.MatchBackground, m.MatchText)...)
-						} else {
-							todoMetadataCell(c, m, e, col)
-						}
-					}
-				}).FillWidth().Grow(1).Margin(-(headerHeight + 1), 0, 0, 0).Label(m.Text("Todo 列表"))
+					}).FillWidth().Grow(1).Margin(-(headerHeight + 1), 0, 0, 0).Label(m.Text("Todo 列表"))
+				})
+
 				if table.Changed() && selected >= 0 && selected < len(rows) && rows[selected].ID != m.Selected {
 					view("select", rows[selected].ID)
 				}
@@ -333,7 +337,13 @@ func Render(c *ui.Context, m Model, inputs ...*InputRuntime) []Action {
 			pos := stdwidgets.SnapshotPosition(list)
 			listY = float32(pos.Row)*rowHeight + float32(pos.Offset)
 			state.reported = listY
-		}, renderDetail).Fill().Label("layout-resize/todo")
+		}
+		if m.DetailsHidden {
+			ui.Column(c.Key("todo-list-only")).Fill().MinHeight(0).Children(renderList)
+			*pending = false
+			return
+		}
+		split := ui.SplitVertical(c, draft, renderList, renderDetail).Fill().Label("layout-resize/todo")
 		if split.Changed() {
 			*pending = true
 		}

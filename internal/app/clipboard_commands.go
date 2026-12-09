@@ -113,6 +113,9 @@ func (a *App) resolveClipboard(args uiCommandArgs) (*clipboardIntent, error) {
 							break
 						}
 					}
+					if co.OID == "" {
+						co = p.comparisonCommit(target)
+					}
 				}
 				if p.kind == "blame" && target != "" {
 					co = gitread.Commit{}

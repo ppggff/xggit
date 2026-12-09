@@ -10,6 +10,16 @@ The screenshots follow [a real PostgreSQL change](https://github.com/postgres/po
 
 The current release supports **Apple Silicon** and requires **macOS 13 Ventura or later**.
 
+### Homebrew
+
+```sh
+brew install --cask ppggff/tap/xggit
+```
+
+The cask installs `xggit.app` and links the bundled `xggitctl` command on your PATH. If Homebrew asks you to trust the cask, review its definition and run `brew trust --cask ppggff/tap/xggit` before retrying. [Cask source](https://github.com/ppggff/homebrew-tap/blob/master/Casks/xggit.rb)
+
+### ZIP download
+
 Download the Apple Silicon ZIP from [GitHub Releases](https://github.com/ppggff/xggit/releases/latest), then move `xggit.app` to Applications. The app uses ad-hoc macOS signing, so macOS may ask you to approve the first launch in Privacy & Security. Use **Version & Updates** in xggit to check for signed updates.
 
 ## What makes xggit different
