@@ -33,9 +33,7 @@ func (r *Runtime) Render(c *ui.Context, frame historyview.Snapshot, commands his
 		width = min(width, window)
 	}
 	area.Children(func() {
-		if !v.FixedComparison {
-			p.toolbar(c, v, width)
-		}
+		p.toolbar(c, v, width)
 		if len(v.Conditions) > 0 {
 			p.conditions(c, v, width)
 		}
@@ -134,7 +132,7 @@ func (p *pane) toolbar(c *ui.Context, v historyview.Values, width float32) {
 		style := p.frame.Style()
 		group := viewui.SearchFieldGroup(c.Key("search-group"), viewui.TextDecoration{Decorated: style.InputDecorated, Border: style.InputBorder})
 		group.Children(func() {
-			if !v.LocateMode && v.Kind != "" && v.Kind != "commit" {
+			if !v.LocateMode && !v.LocalSearch && v.Kind != "" && v.Kind != "commit" {
 				label := v.Kind
 				for _, kind := range v.Kinds {
 					if kind.ID == v.Kind {
@@ -146,26 +144,26 @@ func (p *pane) toolbar(c *ui.Context, v historyview.Values, width float32) {
 				}
 			}
 			scope := v.Scope
-			if v.LocateMode {
+			if v.LocateMode || v.LocalSearch {
 				scope = v.FindScope
 			}
 			input := p.textField(c, v, "query", v.Query).Description(scope).Grow(1).Shrink(1).Border(0, c.Theme().Border).Radius(0)
 			if input.FocusVisible() {
 				group.Border(1, c.Theme().Focus)
 			}
-			if !v.LocateMode {
+			if !v.LocateMode && !v.LocalSearch {
 				p.searchKinds(c, v)
 			}
 			if v.Query.Value != "" {
 				p.control(c, v, v.ClearQuery)
 			}
-			if !v.LocateMode && v.ShowRegexp {
+			if !v.LocateMode && !v.LocalSearch && v.ShowRegexp {
 				p.control(c, v, v.RegexpControl)
 			}
-			if !v.LocateMode && v.CodeRevision != "" {
+			if !v.LocateMode && !v.LocalSearch && v.CodeRevision != "" {
 				ui.Text(c, v.CodeRevision).Font("monospace").FontSize(10)
 			}
-			if v.LocateMode {
+			if v.LocateMode || v.LocalSearch {
 				ui.Text(c, v.FindStatus).FontSize(10).TextColor(c.Theme().TextMuted).SingleLine().Tooltip(v.FindScope)
 				for _, control := range v.Navigation {
 					p.control(c, v, control)
@@ -178,25 +176,29 @@ func (p *pane) toolbar(c *ui.Context, v historyview.Values, width float32) {
 		})
 	}
 	secondary := func() {
-		for _, control := range v.ResultControls {
-			p.control(c, v, control)
-		}
-		if len(v.ResultMenu) > 0 {
-			p.menuButton(c, v, v.TargetKey+":results", p.frame.Text("结果"), v.ResultMenu).Label(p.frame.Text("结果操作")).Border(0, c.Theme().Border)
-		}
-		if !v.LocateMode {
-			for _, control := range v.Navigation {
+		if !v.LocalSearch {
+			for _, control := range v.ResultControls {
 				p.control(c, v, control)
 			}
-		}
-		if len(v.FilterMenu) > 0 {
-			p.menuButton(c, v, v.Filters.Key, v.Filters.Label, v.FilterMenu)
-		} else {
-			p.control(c, v, v.Filters)
+			if len(v.ResultMenu) > 0 {
+				p.menuButton(c, v, v.TargetKey+":results", p.frame.Text("结果"), v.ResultMenu).Label(p.frame.Text("结果操作")).Border(0, c.Theme().Border)
+			}
+			if !v.LocateMode {
+				for _, control := range v.Navigation {
+					p.control(c, v, control)
+				}
+			}
+			if len(v.FilterMenu) > 0 {
+				p.menuButton(c, v, v.Filters.Key, v.Filters.Label, v.FilterMenu)
+			} else {
+				p.control(c, v, v.Filters)
+			}
 		}
 		ui.ButtonBase(c.Key(v.TargetKey+":more")).Menu(func(menu *ui.Menu) {
-			p.menuItems(menu, v, v.More)
-			menu.Separator()
+			if !v.LocalSearch {
+				p.menuItems(menu, v, v.More)
+				menu.Separator()
+			}
 			if menu.Item(p.frame.Text("调整列布局")).Checked(p.showColumns).Chosen() {
 				p.showColumns = !p.showColumns
 			}

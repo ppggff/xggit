@@ -217,3 +217,49 @@ func TestHistoryFindTypingMatchesFreshScan(t *testing.T) {
 	install("中文新行", "中文")
 	check("中文新")
 }
+
+func TestComparisonListSearchSharesToolbarAndKeepsOriginalRange(t *testing.T) {
+	for _, fixed := range []bool{false, true} {
+		t.Run(fmt.Sprintf("fixed=%v", fixed), func(t *testing.T) {
+			a, p, wait := readingFixture(t)
+			readRun(t, a, wait, "history.search", uiCommandArgs{Query: uiText("")})
+			old, next := p.commits[1].OID, p.commits[0].OID
+			wait(selectHistory(t, a, p, uiCommandArgs{Mode: "replace", Commits: []string{old, next}}))
+			if fixed {
+				readRun(t, a, wait, "comparison.pin", uiCommandArgs{})
+				p = a.current().current()
+			} else {
+				readRun(t, a, wait, "layout.panel", uiCommandArgs{Panel: "comparison-items", Visible: uiBool(true)})
+			}
+			before, job := p.comparison, p.historyJob.seq
+			s := a.current()
+			tt := ui.NewTester(func(c *ui.Context) { a.historyView(c, s, p) }, 1100, 670)
+			if err := tt.Click("搜索当前比较列表"); err != nil {
+				t.Fatal(err)
+			}
+			tt.Type("First")
+			if !tt.HasText("First") || tt.HasText("Second") || p.comparisonFind.Query != "First" || p.historyFind.Query != "" {
+				t.Fatal("comparison search did not filter actual rows independently", p.comparisonFind, a.error)
+			}
+			readRun(t, a, wait, "history.find", uiCommandArgs{Mode: "locate"})
+			tt.Frame()
+			if !tt.HasText("First") || !tt.HasText("Second") {
+				t.Fatal("locate should retain the comparison rows")
+			}
+			readRun(t, a, wait, "history.find", uiCommandArgs{Direction: "next"})
+			if p.comparisonFind.Current != old || p.comparison != before || p.historyJob.seq != job {
+				t.Fatal("search moved the comparison while locating the matching row", p.comparisonFind)
+			}
+			tt.Frame()
+			if p.historyFindReveal != 0 || p.historyRevealIndex != -1 {
+				t.Fatal("compare list did not consume its reveal")
+			}
+			saved := roundTripFindPage(t, capturePage(p))
+			restored := newPage(p.repo, p.title, p.kind)
+			applyPageInputs(restored, saved)
+			if restored.comparisonFind != p.comparisonFind || restored.historyFind != p.historyFind {
+				t.Fatal("workspace did not retain independent list searches")
+			}
+		})
+	}
+}

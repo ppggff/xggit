@@ -10,22 +10,57 @@ import (
 	"xggit/internal/stdwidgets"
 )
 
-func comparisonHistoryRows(f *historyFrame, v *historyview.Values) (graph.Layout, map[string]bool) {
-	p := f.page
-	fixed := p.kind == "compare" && p.explicitCommitComparison()
-	if !fixed && (!p.comparisonOnly || !p.explicitCommitComparison()) {
-		return p.graph, nil
+// historyListProjection defines the same row scope for search, rendering and
+// navigation. It never changes the repository query or selected comparison.
+type historyListProjection struct {
+	layout graph.Layout
+	shared map[string]bool
+	key    string
+	mode   string
+	fixed  bool
+}
+
+func (p *page) hasComparisonTable() bool {
+	return (p.kind == "compare" || p.comparisonOnly) && (p.comparisonInspection != nil || p.explicitCommitComparison())
+}
+
+func (p *page) hasCommitTable() bool {
+	return p != nil && (hasHistory(p) || p.hasComparisonTable())
+}
+
+func (p *page) historyListProjection() historyListProjection {
+	base := historyProjectionToken(p)
+	if !p.hasComparisonTable() {
+		return historyListProjection{layout: p.graph, key: base}
 	}
-	commits := p.comparisonCommitPair()
-	ids := [2]string{p.comparison.Old, p.comparison.New}
+	pair, commits, _ := p.comparisonListPair()
+	out := historyListProjection{fixed: p.kind == "compare", mode: "endpoints"}
+	if out.fixed && p.comparisonHistoryOpen {
+		status := p.comparisonHistoryObservation()
+		out.mode = "difference:" + status.Path
+		if status.ShowCommon && !status.FilterFile {
+			out.mode += ":shared"
+		}
+		out.key = fmt.Sprintf("%s:%s:%s:%s:%t:%t:%p", out.mode, status.Status, pair.Old, pair.New, p.comparisonCommon, status.FilterFile, p.comparisonHistory)
+		out.layout = graph.Layout{Lanes: 1}
+		if status.Status == "ready" {
+			out.layout = p.comparisonHistory.exclusive
+			if status.ShowCommon && !status.FilterFile {
+				out.layout, out.shared = p.comparisonHistory.common, p.comparisonHistory.shared
+			}
+		}
+		return out
+	}
+	out.key = fmt.Sprintf("endpoints:%s:%s:%s", base, pair.Old, pair.New)
+	ids := [2]string{pair.Old, pair.New}
 	for i := range commits {
 		if commits[i].OID == "" {
-			commits[i].OID, commits[i].Message = ids[i], f.tr("提交信息暂不可用")
+			commits[i].OID = ids[i]
 		}
 	}
 	// Keep the original history order in the temporary two-row view.
 	rows := make([]gitread.Commit, 0, 2)
-	if !fixed {
+	if !out.fixed {
 		index := historyProjection(p).index
 		old, oldVisible := index[ids[0]]
 		next, nextVisible := index[ids[1]]
@@ -39,18 +74,42 @@ func comparisonHistoryRows(f *historyFrame, v *historyview.Values) (graph.Layout
 			rows = append(rows, commits[0])
 		}
 	}
-	layout := graph.Build(rows, nil)
-	v.ComparisonView = "endpoints"
-	v.FixedComparison = fixed
-	v.Reading.Position, v.Reading.RevealIndex = stdwidgets.ListPosition{}, -1
-	if !fixed {
-		v.LoadControls = []historyview.Control{f.control(f.tr("显示全部历史"), "", "layout.panel", uiCommandArgs{Panel: "comparison-items", Visible: uiBool(false)}, false, false)}
-		v.Count = fmt.Sprintf(f.tr("%d 条"), len(rows))
-		return layout, nil
+	out.layout = graph.Build(rows, nil)
+	return out
+}
+
+func comparisonHistoryControls(f *historyFrame, v *historyview.Values, rows historyListProjection) {
+	p := f.page
+	if rows.mode == "" {
+		return
+	}
+	pair, _, _ := p.comparisonListPair()
+	ids := [2]string{pair.Old, pair.New}
+	v.ComparisonView = rows.mode
+	v.Reading.Position = stdwidgets.ListPosition{}
+	if p.historyFindReveal == 0 || p.historyFindReveal != p.historyRevealSerial {
+		v.Reading.RevealIndex = -1
+	}
+	var back historyview.Control
+	if p.comparisonInspection != nil {
+		back = f.control(f.tr("返回比较"), "", "comparison.inspect", uiCommandArgs{}, false, false)
+	}
+	if !rows.fixed {
+		if p.comparisonInspection != nil {
+			v.LoadControls = []historyview.Control{back}
+		} else {
+			v.LoadControls = []historyview.Control{f.control(f.tr("显示全部历史"), "", "layout.panel", uiCommandArgs{Panel: "comparison-items", Visible: uiBool(false)}, false, false)}
+		}
+		v.Count = fmt.Sprintf(f.tr("%d 条"), len(rows.layout.Rows))
+		return
 	}
 
 	v.Selected, v.Cursor = ids[:], ""
 	v.LoadControls = nil
+	if p.comparisonInspection != nil {
+		v.Selected, v.Cursor = []string{p.commit.OID}, p.commit.OID
+		v.LoadControls = []historyview.Control{back}
+	}
 	v.Empty, v.Count, v.SelectionWarning = "", "", ""
 	label := "提交差距"
 	if p.comparisonHistoryOpen {
@@ -58,15 +117,15 @@ func comparisonHistoryRows(f *historyFrame, v *historyview.Values) (graph.Layout
 	}
 	v.Compare = f.control(f.tr(label), "", "layout.panel", uiCommandArgs{Panel: "comparison-history", Visible: uiBool(!p.comparisonHistoryOpen)}, false, false)
 	if !p.comparisonHistoryOpen {
-		return layout, nil
+		return
 	}
 
 	status := p.comparisonHistoryObservation()
-	v.ComparisonView = "difference"
-	v.LoadControls = []historyview.Control{
+	path, _ := p.comparisonListFile()
+	v.LoadControls = append(v.LoadControls,
 		f.control(f.tr("显示共同提交"), "", "layout.panel", uiCommandArgs{Panel: "comparison-common", Visible: uiBool(!p.comparisonCommon)}, p.comparisonFileHistory || status.Limited, p.comparisonCommon && !p.comparisonFileHistory && !status.Limited),
-		f.control(f.tr("只看当前文件"), "", "layout.panel", uiCommandArgs{Panel: "comparison-file-history", Visible: uiBool(!p.comparisonFileHistory)}, p.currentPath == "" && !p.comparisonFileHistory, p.comparisonFileHistory),
-	}
+		f.control(f.tr("只看当前文件"), "", "layout.panel", uiCommandArgs{Panel: "comparison-file-history", Visible: uiBool(!p.comparisonFileHistory)}, path == "" && !p.comparisonFileHistory, p.comparisonFileHistory),
+	)
 	switch status.Status {
 	case "no-file":
 		v.Empty = f.tr("选择文件以筛选比较历史")
@@ -75,11 +134,6 @@ func comparisonHistoryRows(f *historyFrame, v *historyview.Values) (graph.Layout
 	case "loading":
 		v.Empty = f.tr("正在读取比较历史…")
 	case "ready":
-		result := p.comparisonHistory
-		if result == nil {
-			return layout, nil
-		}
-		v.ComparisonView += ":" + result.query.path
 		v.SelectionWarning = fmt.Sprintf(f.tr("旧侧独有 %d · 新侧独有 %d"), status.OldCount, status.NewCount)
 		if status.Path != "" {
 			v.SelectionWarning += " · " + status.Path
@@ -94,11 +148,5 @@ func comparisonHistoryRows(f *historyFrame, v *historyview.Values) (graph.Layout
 		if len(notices) > 0 {
 			v.SelectionWarning += " · " + strings.Join(notices, " · ")
 		}
-		if p.comparisonCommon && !p.comparisonFileHistory {
-			v.ComparisonView += ":shared"
-			return result.common, result.shared
-		}
-		return result.exclusive, nil
 	}
-	return graph.Layout{Lanes: 1}, nil
 }

@@ -22,14 +22,15 @@ func readingConfiguration(p *page) commandKernelReadingConfiguration {
 }
 
 type UIComparisonOptions struct {
-	SwapAvailable bool                   `json:"swapAvailable"`
-	Parent        int                    `json:"parent"` // one based, zero when inapplicable
-	ParentCount   int                    `json:"parentCount"`
-	Part          string                 `json:"part,omitempty"`
-	Parts         []string               `json:"parts,omitempty"`
-	Endpoints     []UIComparisonEndpoint `json:"endpoints,omitempty"`
-	OnlyItems     bool                   `json:"onlyItems,omitempty"`
-	History       *UIComparisonHistory   `json:"history,omitempty"`
+	InspectedCommit string                 `json:"inspectedCommit,omitempty"`
+	SwapAvailable   bool                   `json:"swapAvailable"`
+	Parent          int                    `json:"parent"` // one based, zero when inapplicable
+	ParentCount     int                    `json:"parentCount"`
+	Part            string                 `json:"part,omitempty"`
+	Parts           []string               `json:"parts,omitempty"`
+	Endpoints       []UIComparisonEndpoint `json:"endpoints,omitempty"`
+	OnlyItems       bool                   `json:"onlyItems,omitempty"`
+	History         *UIComparisonHistory   `json:"history,omitempty"`
 }
 
 type UIComparisonEndpoint struct {
@@ -43,9 +44,12 @@ func comparisonOptions(p *page) *UIComparisonOptions {
 		return nil
 	}
 	v := &UIComparisonOptions{SwapAvailable: comparisonSwapDisabled(p) == ""}
-	if p.explicitCommitComparison() {
-		commits := p.comparisonCommitPair()
-		v.Endpoints = []UIComparisonEndpoint{{Side: "old", OID: p.comparison.Old, Subject: commits[0].Subject()}, {Side: "new", OID: p.comparison.New, Subject: commits[1].Subject()}}
+	if pair, commits, paired := p.comparisonListPair(); paired {
+		v.Endpoints = []UIComparisonEndpoint{{Side: "old", OID: pair.Old, Subject: commits[0].Subject()}, {Side: "new", OID: pair.New, Subject: commits[1].Subject()}}
+		if p.comparisonInspection != nil {
+			v.InspectedCommit = p.commit.OID
+			v.SwapAvailable = false
+		}
 		v.OnlyItems = p.comparisonOnly
 		v.History = p.comparisonHistoryObservation()
 	}
@@ -54,7 +58,7 @@ func comparisonOptions(p *page) *UIComparisonOptions {
 		if p.stashPart >= 0 && p.stashPart < len(v.Parts) {
 			v.Part = v.Parts[p.stashPart]
 		}
-	} else if len(p.commit.Parents) > 1 && p.selected.Len() != 2 && p.kind != "compare" {
+	} else if len(p.commit.Parents) > 1 && p.selected.Len() != 2 && (p.kind != "compare" || p.comparisonInspection != nil) {
 		v.Parent, v.ParentCount = p.parent+1, len(p.commit.Parents)
 	}
 	return v
@@ -99,7 +103,7 @@ func validateReadingConfiguration(id string, args uiCommandArgs, s *session, p *
 		}
 		if args.Parent != "" {
 			n, err := strconv.Atoi(args.Parent)
-			if err != nil || n < 1 || n > len(p.commit.Parents) || len(p.commit.Parents) < 2 || p.kind == "compare" || p.kind == "stash" || p.selected.Len() == 2 {
+			if err != nil || n < 1 || n > len(p.commit.Parents) || len(p.commit.Parents) < 2 || p.kind == "compare" && p.comparisonInspection == nil || p.kind == "stash" || p.selected.Len() == 2 {
 				return fmt.Errorf("请选择有效的父版本序号")
 			}
 		}
@@ -180,6 +184,9 @@ func (a *App) applyReadingConfiguration(v *readLifecycleIntent) error {
 }
 
 func comparisonSwapDisabled(p *page) string {
+	if p.comparisonInspection != nil {
+		return "请先返回比较"
+	}
 	if reason := readingPageDisabled(p, "comparison.swap"); reason != "" {
 		return reason
 	}

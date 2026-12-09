@@ -97,6 +97,7 @@ func buildCommandDefinitions() []commandDefinition {
 		def("history.scope", handleReadLifecycle, admitExplicitOwner, undoScope, contract(availableHistoryScope, stateHistory, resultReading), "设置历史引用范围", "scope", true, false, true, choice("mode", "引用范围操作", "only", "include", "hide", "restore", "all"), str("target", "完整引用名称", false), UIParameter{Name: "enabled", Title: "包含或隐藏", Type: "boolean"}, str("repository", "仓库身份", false), str("page", "页面 ID", true)),
 		def("history.order", handleReadLifecycle, admitExplicitOwner, undoFilter, contract(availableBase, stateHistory, resultReading), "设置历史排序", "filter", true, true, true, choice("sort", "历史顺序", "date", "topo"), str("repository", "仓库身份", false), str("page", "页面 ID", false)),
 		def("history.load", handleReadLifecycle, admitExplicitOwner, undoNone, contract(availableHistoryLoad, stateHistory, resultReading), "加载历史", "load-history", true, true, true, choice("mode", "加载方式", "next", "all"), str("repository", "仓库身份", false), str("page", "页面 ID", false)),
+		def("comparison.inspect", handleReadLifecycle, admitForeground, undoNone, contract(availableBase, stateFileReading, resultReading), "查看比较中的提交", "select-commit", false, false, false, str("target", "提交 ID", false), str("repository", "仓库身份", false), str("page", "页面 ID", false)),
 		def("comparison.swap", handleReadLifecycle, admitExplicitOwner, undoNone, contract(availableComparisonSwap, stateFileReading, resultReading), "交换比较方向", "compare-commits", true, true, true, str("repository", "仓库身份", false), str("page", "页面 ID", false)),
 		def("history.condition.remove", handleReadLifecycle, admitExplicitOwner, undoCondition, contract(availableBase, stateHistory, resultReading), "移除历史条件", "filter", true, true, true, str("target", "条件键或 all", true), str("repository", "仓库身份", false), str("page", "页面 ID", false)),
 		def("comparison.configure", handleReadLifecycle, admitExplicitOwner, undoNone, contract(availableBase, stateFileReading, resultReading), "设置比较范围", "compare-commits", true, true, true, UIParameter{Name: "scope", Title: "工作区范围", Type: "string", Enum: []string{"staged", "unstaged", "untracked", "conflicts", "all"}}, UIParameter{Name: "part", Title: "Stash 分段", Type: "string", Enum: []string{"all", "staged", "unstaged", "untracked"}}, str("parent", "父版本序号", false), UIParameter{Name: "ignoreSpace", Title: "忽略空白", Type: "boolean"}, str("repository", "仓库身份", false), str("page", "页面 ID", false)),
@@ -365,7 +366,7 @@ func commandNeedsForm(d commandDefinition) bool {
 	return false
 }
 
-func commandFileSource(p *page, args uiCommandArgs) (rev, file string) {
+func commandFileSource(id string, p *page, args uiCommandArgs) (rev, file string) {
 	if args.Revision != "" {
 		file = args.Path
 		if file == "" {
@@ -373,7 +374,11 @@ func commandFileSource(p *page, args uiCommandArgs) (rev, file string) {
 		}
 		return args.Revision, file
 	}
-	rev, file = fileSource(p.repo, p.comparison, p.file, p.scope, p.side)
+	source := fileSource
+	if id == "file.history" {
+		source = historyFileSource
+	}
+	rev, file = source(p.repo, p.comparison, p.file, p.scope, fileNavigationSide(p))
 	if rev == "" {
 		rev = p.sourceRev
 	}

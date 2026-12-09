@@ -40,6 +40,8 @@ type UIPageState struct {
 	EffectiveOptions       pageReadingOptions       `json:"effectiveOptions"`
 	Sidebar                *UIPageSidebarState      `json:"sidebar"`
 	ReferenceScope         *UIReferenceScopeState   `json:"referenceScope,omitempty"`
+	FileHistoryStart       string                   `json:"fileHistoryStart,omitempty"`
+	BlameRevision          string                   `json:"blameRevision,omitempty"`
 	CopyTargets            []UICopyTarget           `json:"copyTargets"`
 	FilesColumns           *UIHistoryColumns        `json:"filesColumns,omitempty"`
 	HistoryColumns         *UIHistoryColumns        `json:"historyColumns,omitempty"`
@@ -545,6 +547,12 @@ func (a *App) observeUIState(full bool) UIStateSnapshot {
 			}
 			page.FileRequest = a.fileRequestState(s, p)
 			page.FilesView = a.filesViewState(p)
+			if p.kind == "file" && len(p.query.Tips) == 1 {
+				page.FileHistoryStart = p.query.Tips[0]
+			}
+			if p.kind == "blame" {
+				page.BlameRevision = p.sourceRev
+			}
 			page.ComparisonOptions = comparisonOptions(p)
 			page.DirectoryRead = directoryReadState(p)
 			page.Tag = tagUIState(p)

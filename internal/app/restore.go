@@ -62,6 +62,16 @@ type savedPage struct {
 }
 
 func capturePage(p *page) savedPage {
+	if inspection := p.comparisonInspection; inspection != nil {
+		v := inspection.saved
+		if v.Inputs != nil {
+			inputs := *v.Inputs
+			inputs.ComparisonFind = p.comparisonFind
+			v.Inputs = &inputs
+		}
+		v.ComparisonHistoryOpen, v.ComparisonCommon, v.ComparisonFileHistory = p.comparisonHistoryOpen, p.comparisonCommon, p.comparisonFileHistory
+		return v
+	}
 	q := p.query
 	q.Filters = slices.Clone(p.query.Filters)
 	q.Exact = slices.Clone(p.query.Exact)
@@ -103,6 +113,7 @@ func capturePage(p *page) savedPage {
 	return v
 }
 func applyPageInputs(p *page, v savedPage) {
+	p.comparisonInspection = nil
 	p.restoreCollaborationView(v.Collaboration)
 	p.readingOptions = decodePageReadingOptions(v.ReadingOptions)
 	restorePageSidebar(p, v.Sidebar)

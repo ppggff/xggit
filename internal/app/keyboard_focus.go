@@ -94,7 +94,7 @@ func (a *App) workspaceFocusKey(target string) (string, error) {
 		}
 		return pageFocusKey(p, "search-context"), nil
 	case "history", "history-search":
-		if !hasHistory(p) {
+		if !p.hasCommitTable() {
 			return "", fmt.Errorf("当前页面没有历史列表")
 		}
 		name := "history-list"

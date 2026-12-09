@@ -72,7 +72,7 @@ func (a *App) commandFormDefaults(id string) map[string]string {
 			p.values["path"] = page.currentPath
 			p.values["revision"] = codeSearchRevision(s, page)
 			if id == "file.history" || id == "file.blame" {
-				rev, file := commandFileSource(page, uiCommandArgs{})
+				rev, file := commandFileSource(id, page, uiCommandArgs{})
 				p.values["revision"], p.values["path"] = rev, file
 			}
 		}

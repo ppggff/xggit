@@ -3,6 +3,7 @@ package app
 import (
 	"bytes"
 	"github.com/egoist/mygo/ui/editor"
+	"strings"
 	"unicode/utf8"
 	"xggit/internal/detailread"
 	"xggit/internal/gitread"
@@ -10,6 +11,26 @@ import (
 
 func fileSource(r *gitread.Repo, c gitread.Comparison, f gitread.File, scope string, side int) (string, string) {
 	return detailread.FileSource(r, c, f, scope, side)
+}
+
+// A deleted file still has history at the deleting commit. Blame reads
+// an existing blob and can fall back to the old side of the same change.
+func historyFileSource(r *gitread.Repo, c gitread.Comparison, f gitread.File, scope string, side int) (string, string) {
+	if side == 0 && scope == "" && fixedFileRevision(c.New) && strings.HasPrefix(f.Status, "D") {
+		return c.New, f.Path
+	}
+	return fileSource(r, c, f, scope, side)
+}
+
+func fileNavigationSide(p *page) int {
+	if p.preview == 0 && p.hasDiff() && p.scope != "conflicts" {
+		return 0
+	}
+	return p.side
+}
+
+func fileNavigationTarget(r *gitread.Repo, revision, path string) bool {
+	return fixedFileRevision(revision) && revision != r.EmptyTree && path != ""
 }
 
 func readableText(b []byte) bool { return utf8.Valid(b) && !bytes.ContainsRune(b, 0) }

@@ -45,7 +45,7 @@ func detailsPanelAvailable(p *page) bool {
 	case "todo":
 		return p.collaboration.Editing == "" || p.detailsHidden
 	case "compare":
-		return p.explicitCommitComparison()
+		return p.comparisonInspection != nil || p.explicitCommitComparison()
 	case "history", "file", "revision":
 		return renderedDetailPage(p).commit.OID != ""
 	}
@@ -78,7 +78,7 @@ func (a *App) projectDetail(c *ui.Context, s *session, p *page, includeCommitInf
 		}
 		return detailview.Control{Key: key, Label: tr(c, label), Tooltip: tr(c, label), Icon: icon, IconColor: color, Disabled: disabled}
 	}
-	w := detailview.Workspace{Scene: f.scene, Token: f.token, HasHistory: hasHistory(p) || p.explicitCommitComparison() && p.kind == "compare", DetailsHidden: p.detailsHidden, DetailFocus: p.detailFocus, History: a.prefs.History}
+	w := detailview.Workspace{Scene: f.scene, Token: f.token, HasHistory: hasHistory(p) || p.kind == "compare" && (p.comparisonInspection != nil || p.explicitCommitComparison()), DetailsHidden: p.detailsHidden, DetailFocus: p.detailFocus, History: a.prefs.History}
 	if p.kind == "todo" {
 		w.MarkLayers = a.cliTodoMarkLayers(s, p)
 	}
@@ -98,7 +98,7 @@ func (a *App) projectDetail(c *ui.Context, s *session, p *page, includeCommitInf
 	if v.ListOnly {
 		v.InfoOpen = false
 	}
-	if d.selected.Len() == 2 || d.kind == "compare" {
+	if d.selected.Len() == 2 || d.kind == "compare" && d.comparisonInspection == nil {
 		v.Subject = tr(c, "版本比较")
 	}
 	if d.explicitCommitComparison() {
@@ -155,7 +155,7 @@ func (a *App) projectDetail(c *ui.Context, s *session, p *page, includeCommitInf
 			menus = append(menus, detailview.MenuItem{Menu: "working-overflow", Separator: true})
 		}
 	}
-	if !v.Working && len(d.stashParts) == 0 && len(d.commit.Parents) > 1 && d.selected.Len() != 2 && d.kind != "compare" {
+	if !v.Working && len(d.stashParts) == 0 && len(d.commit.Parents) > 1 && d.selected.Len() != 2 && (d.kind != "compare" || d.comparisonInspection != nil) {
 		v.ParentMenu = detailview.Control{Key: "parents", Label: fmt.Sprintf(tr(c, "父版本 %d"), d.parent+1)}
 		for i, id := range d.commit.Parents {
 			addMenu("parent", fmt.Sprintf(tr(c, "父 %d · %s"), i+1, a.short(id)), "comparison.configure", uiCommandArgs{Parent: strconv.Itoa(i + 1)}, false)
@@ -246,8 +246,8 @@ func (a *App) projectCommitInfo(c *ui.Context, p *page, commit gitread.Commit, i
 	foreground := a.themeColor("search.match.text", highlightFG)
 	query := p.query
 	var locate *regexp.Regexp
-	if p.historyFind.Enabled {
-		locate = displaySearchMatcher(strings.TrimSpace(p.historyFind.Query), false)
+	if find := p.activeHistoryFind(); find.Enabled {
+		locate = displaySearchMatcher(strings.TrimSpace(find.Query), false)
 	}
 	filter := displaySearchMatcher(query.Text, query.Regexp)
 	spans := func(text string, applied bool) []ui.Span {

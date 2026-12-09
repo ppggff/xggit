@@ -7,7 +7,7 @@ import (
 )
 
 func (p *page) explicitCommitComparison() bool {
-	return p.repo != nil && (p.kind == "compare" || p.selected.Len() == 2) && p.comparison.Scope == "" &&
+	return p.comparisonInspection == nil && p.repo != nil && (p.kind == "compare" || p.selected.Len() == 2) && p.comparison.Scope == "" &&
 		fixedFileRevision(p.comparison.Old) && fixedFileRevision(p.comparison.New) &&
 		p.comparison.Old != p.repo.EmptyTree && p.comparison.New != p.repo.EmptyTree
 }
@@ -28,18 +28,32 @@ func (p *page) comparisonCommitPair() (pair [2]gitread.Commit) {
 }
 
 func (p *page) comparisonCommit(oid string) gitread.Commit {
-	if p.explicitCommitComparison() {
-		for _, commit := range p.comparisonCommitPair() {
-			if commit.OID == oid {
-				return commit
-			}
-		}
-		if state := p.comparisonHistoryObservation(); state != nil && state.Status == "ready" {
-			for _, row := range p.comparisonHistory.history.Rows {
-				if row.Commit.OID == oid {
-					return row.Commit
+	if oid != "" {
+		_, pair, paired := p.comparisonListPair()
+		if paired {
+			for _, commit := range pair {
+				if commit.OID == oid {
+					return commit
 				}
 			}
+		}
+	}
+	return p.comparisonListCommit(oid)
+}
+
+func (p *page) comparisonListCommit(oid string) gitread.Commit {
+	if oid == "" {
+		return gitread.Commit{}
+	}
+	list := p.historyListProjection()
+	if list.mode == "" {
+		return gitread.Commit{}
+	}
+	find := p.comparisonFind
+	list = p.filteredHistoryList(list, find, p.findInHistoryList(list, find))
+	for _, row := range list.layout.Rows {
+		if row.Commit.OID == oid {
+			return row.Commit
 		}
 	}
 	return gitread.Commit{}

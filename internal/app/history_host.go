@@ -17,7 +17,8 @@ func (a *App) installHistoryComponentReading(frame historyFrame, report historyu
 	p := frame.page
 	model := frame.model.Values()
 	reading := report.Reading
-	if historyProjectionToken(p) != model.Projection || reading.Rows != model.Reading.Rows || reading.Rows != historyReadingRowsToken(p) {
+	if historyProjectionToken(p) != model.Projection || reading.Rows != model.Reading.Rows ||
+		model.ComparisonView == "" && reading.Rows != historyReadingRowsToken(p) {
 		return nil
 	}
 	if frame.model.Count() == 0 && (p.restore != nil || p.restoreIdentity != nil || p.restoreDetail != nil) {
@@ -27,7 +28,7 @@ func (a *App) installHistoryComponentReading(frame historyFrame, report historyu
 	// lays out and re-anchors. Keep the last valid position until that happens.
 	// Primitive reading never gates an otherwise valid semantic intent.
 	position := reading.Position
-	if reading.Version == model.Reading.Version && reading.Version == p.historyReadingVersion &&
+	if model.ComparisonView == "" && reading.Version == model.Reading.Version && reading.Version == p.historyReadingVersion &&
 		position.Row >= 0 && position.Row < max(1, frame.model.Count()) && validHistoryCoordinate(position.Offset) {
 		p.historyPosition = position
 	}
@@ -35,6 +36,9 @@ func (a *App) installHistoryComponentReading(frame historyFrame, report historyu
 		reading.RevealSerial == p.historyRevealSerial {
 		p.historyRevealIndex = -1
 		p.historyFindReveal = 0
+	}
+	if model.ComparisonView != "" {
+		return nil
 	}
 	if reading.GraphVersion == model.Reading.GraphVersion && reading.GraphVersion == p.historyGraphReadingVersion {
 		if validHistoryCoordinate(float64(reading.GraphX)) {
@@ -130,7 +134,7 @@ func (a *App) consumeHistoryReport(frame historyFrame, bridge *historyCommandBri
 			continued = true
 			switch action.Name {
 			case "query":
-				if meta.LocateMode {
+				if meta.LocateMode || meta.LocalSearch {
 					id = "history.find"
 				}
 				args.Query = uiText(action.Value)
@@ -169,11 +173,11 @@ func (a *App) consumeHistoryReport(frame historyFrame, bridge *historyCommandBri
 			args.Visible = uiBool(action.Enabled)
 		case historyview.Button, historyview.Check, historyview.MenuAction:
 			if action.Key == "history-submit" {
-				if _, ok := frame.model.Index(action.Target); !ok || !meta.FixedComparison && historyGraphCursor(frame.page) != action.Target {
+				if _, ok := frame.model.Index(action.Target); !ok || meta.ComparisonView == "" && historyGraphCursor(frame.page) != action.Target {
 					return fmt.Errorf("原历史提交已变化")
 				}
-				if meta.FixedComparison {
-					id, args.Target, args.Worktree = "history.locate", action.Target, frame.page.repo.Path
+				if meta.ComparisonView != "" {
+					id, args.Target = "comparison.inspect", action.Target
 				} else {
 					id = "search.open"
 				}

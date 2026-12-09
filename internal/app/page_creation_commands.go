@@ -63,8 +63,11 @@ func (a *App) preparePageCreation(id string, args uiCommandArgs, s *session, p *
 			return args, nil, fmt.Errorf("请选择真实提交的完整 ID")
 		}
 	case "file.history", "file.blame":
-		args.Revision, args.Path = commandFileSource(p, args)
-		if !fixedFileRevision(args.Revision) || args.Path == "" {
+		if args.Revision == "" && detailTargetPending(p) {
+			return args, nil, fmt.Errorf("请等待读取完成")
+		}
+		args.Revision, args.Path = commandFileSource(id, p, args)
+		if !fileNavigationTarget(p.repo, args.Revision, args.Path) {
 			return args, nil, fmt.Errorf("请选择已提交的文件版本")
 		}
 		if err := validateReadingPath(args.Path); err != nil {

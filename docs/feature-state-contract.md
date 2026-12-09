@@ -59,7 +59,11 @@ Diff 折叠控件的预布局属于当前文件的原生视口，随文件、展
 
 文件栏阅读位置与展开目录属于当前标签和比较目标。「变更」与「文件树」由 `detail.mode` 切换，各自保存顶部路径和目录展开。当前模式继续沿用工作区阅读字段，另一模式随同一比较的标签状态保存，旧工作区缺省时从默认位置开始。切换文件继续走 `file.select`；普通点击可见行保留视口，外部定位只滚到可见范围。当前模式与待切换模式从 `detailMode` 和 `pendingDetailMode` 查询，当前视口与目录从 `reading` 和 `expandedDirectories` 查询。失败或取消保留已应用状态，恢复直接安装位置与展开。
 
-对比的两个端点属于当前标签。`comparison.pin` 固定为独立标签，`comparison.swap` 交换方向，`layout.panel` 的 `commit-info` 显示两份信息。普通历史用 `layout.panel` 的 `comparison-items` 切换「仅显示比较项」，默认关闭，只替换历史表格的行，退出时保留原查询和阅读位置。固定比较默认在同一个历史表格显示两端，用 `comparison-history` 切换到差距、`comparison-common` 淡显共同提交、`comparison-file-history` 按当前文件的端点路径筛选。这三项默认关闭。显示模式随工作区恢复，切文件重新读取相关差距，切页可复用本页已完成结果。点击图节点或双击提交行沿用 `history.locate`。`ui.state.repositories[].pages[].comparisonOptions` 报告 `endpoints`、`onlyItems` 和 `history` 的范围、状态、数量与限制，`diff.sources` 报告已安装补丁的两侧版本及路径。空路径表示该侧没有文件。
+对比的两个端点属于当前标签。`comparison.pin` 固定为独立标签，`comparison.swap` 交换方向，`layout.panel` 的 `commit-info` 显示两份信息。普通历史用 `layout.panel` 的 `comparison-items` 切换「仅显示比较项」，默认关闭，只替换历史表格的行，退出时保留原查询和阅读位置。固定比较默认在同一个历史表格显示两端，用 `comparison-history` 切换到差距、`comparison-common` 淡显共同提交、`comparison-file-history` 按当前文件的端点路径筛选。这三项默认关闭。显示模式随工作区恢复，切文件重新读取相关差距，切页可复用本页已完成结果。单击比较列表行或图节点，在原标签用 `comparison.inspect` 的 `target` 查看该提交，省略参数可返回原比较。只有当前比较列表中的提交可作为目标。查看状态属于当前标签，切页后可继续查看，重启默认恢复保存的原比较，临时查看的提交不写入设置或工作区。查看时，原比较的文件过滤继续使用比较时的端点路径。`ui.state.repositories[].pages[].comparisonOptions` 报告 `endpoints`、`onlyItems`、临时查看的 `inspectedCommit` 和 `history` 的范围、状态、数量与限制，`diff.sources` 报告已安装补丁的两侧版本及路径。空路径表示该侧没有文件。
+
+提交表格搜索共用 `history.find`。普通历史定位在当前已加载且可见的提交中生效。仅显示比较项、固定比较和提交差距复用同一搜索栏和行投影，默认过滤，允许切换为定位。通过 `history.find` 的 `mode: "filter"` 或 `"locate"` 选模式，`query` 编辑文本，`direction` 移动到上一或下一个命中。比较列表按当前显示的端点或差距匹配提交内容、人员或 ID，过滤保留原比较范围。比较搜索与普通历史搜索分别属于当前标签，字段为 `inputDrafts.ComparisonFind` 和 `inputDrafts.Find`。跨页和重启恢复模式、文本及逻辑命中，按键和一次性滚动不重放。旧工作区默认比较过滤词为空。
+
+`file.history` 与 `file.blame` 的 `revision` 和 `path` 指定实际版本与路径。普通 Diff 的默认入口使用当前提交，新旧侧入口分别使用对应版本和重命名前后的路径。删除文件的默认历史包含删除提交，默认 Blame 使用旧侧仍存在的文件。文件历史标签通过 `fileHistoryStart` 查询固定起点，切换下方提交、分页、搜索和重启均沿用该起点。Blame 标签通过 `blameRevision` 查询文件版本，表格中的归因提交另由 `blameNavigation.commit` 提供。两类标签无新增应用设置。
 
 交换按钮的挂载随本页的有序提交对。切换文件期间保留外观，命令可用性及辅助功能状态随当前读取更新。引用 `comparison.swap` 的命令目录仍报告可用性，`comparisonOptions.endpoints` 提供已显示目标。按钮手势随本次交互结束，切页或重启后从当前目标重新投影，默认沿既有命令准入，无新增设置或恢复动作。
 

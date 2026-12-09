@@ -328,12 +328,17 @@ func (a *App) readingPresentationPlan(id string, args uiCommandArgs, p *page) (b
 			}
 			before.Visible = p.infoOpen
 		case "comparison-items":
+			if p.comparisonInspection != nil {
+				return fail("请先返回比较")
+			}
 			if !hasHistory(p) || *args.Visible && !p.explicitCommitComparison() {
 				return fail("请选择恰好两个提交进行比较")
 			}
 			before.Visible = p.comparisonOnly
 		case "comparison-history", "comparison-common", "comparison-file-history":
-			if p.kind != "compare" || !p.explicitCommitComparison() || args.Panel == "comparison-file-history" && *args.Visible && p.currentPath == "" {
+			_, _, paired := p.comparisonListPair()
+			path, _ := p.comparisonListFile()
+			if p.kind != "compare" || !paired || args.Panel == "comparison-file-history" && *args.Visible && path == "" {
 				return fail("当前页面没有可读取的比较历史")
 			}
 			before.ComparisonHistory, before.ComparisonCommon, before.ComparisonFile = p.comparisonHistoryOpen, p.comparisonCommon, p.comparisonFileHistory
@@ -802,7 +807,7 @@ func (a *App) readingPresentationAvailability(id string, p *page) string {
 	case "page.top":
 		return p.pageListTopDisabled()
 	case "history.find":
-		if !hasHistory(p) {
+		if !p.hasCommitTable() {
 			return "当前页面没有历史列表"
 		}
 	case "file.history.configure":

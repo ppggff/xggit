@@ -139,8 +139,7 @@ type Reading struct {
 type Values struct {
 	NoRecordHover, NoRowHover                                                                                             bool
 	ComparisonView                                                                                                        string
-	FixedComparison                                                                                                       bool
-	LocateMode                                                                                                            bool
+	LocateMode, LocalSearch                                                                                               bool
 	SearchMode                                                                                                            []MenuItem
 	FindStatus, FindTarget, FindScope                                                                                     string
 	ColumnsToken, Scene, Token, TargetKey, Projection, SelectionToken, Cursor, FocusField                                 string

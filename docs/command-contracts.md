@@ -70,6 +70,7 @@
 | comment.restore | collaboration | resolved-target | none | base | collaboration | collaboration |
 | comment.retract | collaboration | resolved-target | none | base | collaboration | collaboration |
 | comparison.configure | read-lifecycle | explicit-or-foreground | none | base | file-reading | reading |
+| comparison.inspect | read-lifecycle | foreground | none | base | file-reading | reading |
 | comparison.pin | read-lifecycle | explicit-or-foreground | none | page-creation | workspace | repository |
 | comparison.swap | read-lifecycle | explicit-or-foreground | none | comparison-swap | file-reading | reading |
 | connection.configure | profile | foreground | none | shared-profile | catalog | catalog |

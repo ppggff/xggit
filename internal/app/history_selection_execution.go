@@ -94,6 +94,7 @@ func (a *App) applyHistorySelection(e *uiCommandExecution, intent *historySelect
 	}
 	facts := []commandKernelEffect{{Kind: "history.selection.applied", Before: before, After: after}}
 	swap := func() UIStateToken {
+		p.comparisonInspection = nil
 		p.selected.replace(intent.ids)
 		p.row = intent.row
 		p.hiddenGraphCursor = intent.hiddenCursor

@@ -272,3 +272,39 @@ func TestReadingMissingBlobPreservesPreviousFileAndRejectsRestorePending(t *test
 	}
 	p.historyJob.busy = false
 }
+
+func TestFileHistoryAndBlameUseDisplayedRevision(t *testing.T) {
+	a, source, wait := readingFixture(t)
+	s := a.current()
+	const name = "README.md"
+	base := source.repo.Head
+	creationGit(t, source.repo.Path, "rm", "--", name)
+	creationGit(t, source.repo.Path, "commit", "-m", "Remove readme")
+	cmd := exec.Command("git", "-C", source.repo.Path, "rev-parse", "HEAD")
+	raw, err := cmd.Output()
+	if err != nil {
+		t.Fatal(err)
+	}
+	deletion := strings.TrimSpace(string(raw))
+	creationGit(t, source.repo.Path, "commit", "--allow-empty", "-m", "Later commit")
+	source.file = gitread.File{Path: name, Status: "D"}
+	source.currentPath = name
+	source.comparison = gitread.Comparison{Old: base, New: deletion}
+	readRun(t, a, wait, "file.history", uiCommandArgs{})
+	history := s.current()
+	if len(history.query.Tips) != 1 || history.query.Tips[0] != deletion || len(history.commits) < 2 || history.commits[0].OID != deletion {
+		t.Fatal("file history skipped the deleting commit", history.query.Tips, history.commits)
+	}
+	// Updating the selected file revision must not move the history anchor.
+	readRun(t, a, wait, "history.select", uiCommandArgs{Page: history.id, Mode: "replace", Commits: []string{base}})
+	readRun(t, a, wait, "page.refresh", uiCommandArgs{})
+	if len(history.query.Tips) != 1 || history.query.Tips[0] != deletion || len(history.commits) == 0 || history.commits[0].OID != deletion {
+		t.Fatal("selection or refresh moved file history's starting commit", history.query.Tips)
+	}
+	readRun(t, a, wait, "page.activate", uiCommandArgs{Page: source.id})
+	readRun(t, a, wait, "file.blame", uiCommandArgs{})
+	blame := s.current()
+	if blame.sourceRev != base || len(blame.blame) == 0 {
+		t.Fatal("Blame did not use the last version containing the deleted file", blame.sourceRev, blame.blame)
+	}
+}

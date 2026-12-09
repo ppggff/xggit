@@ -78,11 +78,14 @@ func (a *App) projectFileBodySurface(c *ui.Context, s *session, p *page) (fileBo
 		}
 	}
 	actions := func(side int) []filebodyview.MenuItem {
-		revision, path := fileSource(p.repo, p.comparison, p.file, p.scope, side)
-		valid := len(revision) >= 40 && path != ""
-		return []filebodyview.MenuItem{f.item(text("文件历史"), "file.history", uiCommandArgs{Path: path, Revision: revision}, !valid, false), f.item("Blame", "file.blame", uiCommandArgs{Path: path, Revision: revision}, !valid || p.file.Mode == "160000" || p.file.Status == "submodule" || p.module != nil, false)}
+		historyRev, historyPath := historyFileSource(p.repo, p.comparison, p.file, p.scope, side)
+		blameRev, blamePath := fileSource(p.repo, p.comparison, p.file, p.scope, side)
+		return []filebodyview.MenuItem{
+			f.item(text("文件历史"), "file.history", uiCommandArgs{Path: historyPath, Revision: historyRev}, !fileNavigationTarget(p.repo, historyRev, historyPath), false),
+			f.item("Blame", "file.blame", uiCommandArgs{Path: blamePath, Revision: blameRev}, !fileNavigationTarget(p.repo, blameRev, blamePath) || p.file.Mode == "160000" || p.file.Status == "submodule" || p.module != nil, false),
+		}
 	}
-	v.FileMenu = actions(p.side)
+	v.FileMenu = actions(fileNavigationSide(p))
 	if p.scope != "conflicts" {
 		v.FileMenu = append(v.FileMenu, filebodyview.MenuItem{Label: text("新版本"), Children: actions(0)}, filebodyview.MenuItem{Label: text("旧版本"), Children: actions(1)})
 	}

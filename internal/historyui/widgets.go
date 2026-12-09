@@ -77,7 +77,7 @@ func (p *pane) textField(c *ui.Context, v historyview.Values, name string, field
 	p.composing[name] = input.Composing()
 	start, end := input.TextSelection()
 	input.HandleInput(func(event ui.InputEvent) bool {
-		if name == "query" && !v.LocateMode && !p.composing[name] && (event.Kind == ui.InputText && event.Text == "/" || event.Kind == ui.InputKeyDown && event.Key == ui.KeySlash && event.Mods == 0) {
+		if name == "query" && !v.LocateMode && !v.LocalSearch && !p.composing[name] && (event.Kind == ui.InputText && event.Text == "/" || event.Kind == ui.InputKeyDown && event.Key == ui.KeySlash && event.Mods == 0) {
 			if start == 0 && end == 0 {
 				p.openSearchKinds()
 				return true
@@ -87,7 +87,7 @@ func (p *pane) textField(c *ui.Context, v historyview.Values, name string, field
 	})
 
 	if input.Changed() {
-		if name == "query" && !v.LocateMode && !input.Composing() && field.Value == "" && edit.Value == "/" {
+		if name == "query" && !v.LocateMode && !v.LocalSearch && !input.Composing() && field.Value == "" && edit.Value == "/" {
 			p.openSearchKinds()
 		} else {
 			p.action(v, historyview.Edit, "", name, edit.Value, "", "button", false)

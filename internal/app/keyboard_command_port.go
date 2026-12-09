@@ -22,8 +22,8 @@ type shortcutFrame struct {
 }
 
 func (a *App) shortcutSearchRows(p *page) string {
-	if p != nil && hasHistory(p) && p.historyFind.Enabled {
-		return preferenceKey([]any{historyReadingRowsToken(p), p.historyFind.Query})
+	if p != nil && p.hasCommitTable() && (p.hasComparisonTable() || p.historyFind.Enabled) {
+		return preferenceKey([]any{p.historyListProjection().key, *p.activeHistoryFind()})
 	}
 	if p == nil || p.kind != "search" {
 		return ""
@@ -105,7 +105,7 @@ func (a *App) projectShortcuts() shortcutFrame {
 			add(spec.mods, spec.key, "ui.focus", uiCommandArgs{Target: target}, target, "", "")
 		}
 		searchCommand := "search.navigate"
-		if f.page != nil && hasHistory(f.page) && f.page.historyFind.Enabled {
+		if f.page != nil && f.page.hasCommitTable() && (f.page.hasComparisonTable() || f.page.historyFind.Enabled) {
 			searchCommand = "history.find"
 		}
 		definition, _ := findCommand(searchCommand)

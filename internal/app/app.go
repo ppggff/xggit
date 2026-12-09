@@ -368,6 +368,7 @@ type page struct {
 	comparisonEndpoints                      [2]gitread.Commit
 	detailDisplayOwner                       *page
 	comparisonOnly                           bool
+	comparisonInspection                     *comparisonInspection
 	comparisonHistoryOpen                    bool
 	comparisonCommon                         bool
 	comparisonFileHistory                    bool

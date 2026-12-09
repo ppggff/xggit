@@ -22,6 +22,7 @@ type pageQueryState struct {
 // may replace the selection while the live page is still serving input.
 type historyPageState struct {
 	historyFind         workspacesnapshot.AppListFind
+	comparisonFind      workspacesnapshot.AppListFind
 	historyFindCache    historyFindCache
 	historyFindReveal   uint64
 	historyFindRevision uint64

@@ -135,7 +135,7 @@ func lifecycleCommentHandoffPage(v *readLifecycleIntent) *page {
 		return nil
 	}
 	switch v.route {
-	case "todo.open", "workspace.open", "file.history", "file.blame", "history.related.open", "code.search", "stash.open", "submodule.open", "comparison.pin", "artifact.open", "results.open", "search.replay":
+	case "todo.open", "workspace.open", "file.history", "file.blame", "history.related.open", "code.search", "stash.open", "submodule.open", "comparison.pin", "comparison.inspect", "artifact.open", "results.open", "search.replay":
 		return v.origin
 	case "identity.search":
 		if v.args.Mode == "new" {

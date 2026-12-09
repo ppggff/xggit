@@ -449,6 +449,7 @@ type AppQueryFailure struct {
 
 type AppPageInputs struct {
 	Find                AppListFind `json:",omitzero"`
+	ComparisonFind      AppListFind `json:",omitzero"`
 	Text                string
 	Kind                string
 	Path                string

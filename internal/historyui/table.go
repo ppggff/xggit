@@ -171,10 +171,10 @@ func (p *pane) table(c *ui.Context, v historyview.Values, width float32) {
 			p.action(v, historyview.Fold, "", "", "", frame.OID(p.selectedRow), "shortcut", false)
 		}
 	})
-	if !v.FixedComparison && table.Changed() && !p.report.SelectionSubmitted && p.nativeSelectionChanged() {
+	if v.ComparisonView == "" && table.Changed() && !p.report.SelectionSubmitted && p.nativeSelectionChanged() {
 		p.submitSelection()
 	}
-	if table.Submitted() && p.selectedRow >= 0 && p.selectedRow < frame.Count() {
+	if (table.Submitted() || v.ComparisonView != "" && table.Changed()) && p.selectedRow >= 0 && p.selectedRow < frame.Count() {
 		p.action(v, historyview.Button, "history-submit", "", "", frame.OID(p.selectedRow), "button", false)
 	}
 }
@@ -244,7 +244,7 @@ func (p *pane) graphCell(c *ui.Context, v historyview.Values, row historyview.Ro
 	cell.Children(func() {
 		b := ui.ButtonBase(c.Key(row.Key+":select")).Absolute().Left(xpoint-7).Top(5).Size(14, 14).Label(p.frame.Text("提交") + " · " + row.Hash).Tooltip(row.GraphTooltip)
 		if b.Clicked() {
-			if v.FixedComparison {
+			if v.ComparisonView != "" {
 				p.action(v, historyview.Button, "history-submit", "", "", row.OID, "button", false)
 				return
 			}
@@ -325,7 +325,7 @@ func renderHistoryMenu(menu *ui.Menu, items []historyview.MenuItem, showColumns 
 }
 
 func (p *pane) nativeMenu(menu *ui.Menu, request historycommand.MenuRequest, selectRow bool) {
-	if !p.values.FixedComparison && selectRow && !p.report.SelectionSubmitted && p.nativeSelectionChanged() {
+	if p.values.ComparisonView == "" && selectRow && !p.report.SelectionSubmitted && p.nativeSelectionChanged() {
 		p.submitSelection()
 	}
 	fresh := p.commands.Menu(request)

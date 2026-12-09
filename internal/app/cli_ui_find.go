@@ -23,9 +23,9 @@ func (a *App) cliUIFindAvailability(s *session, p *page, g collaboration.Grant, 
 		return "collaboration_access_required"
 	case !a.foregroundPage(s, p):
 		return "view_not_foreground"
-	case p.todo == nil && !hasHistory(p):
+	case p.todo == nil && !p.hasCommitTable():
 		return "unsupported_page"
-	case hasHistory(p) && !a.prefs.AutomationContentRead:
+	case p.hasCommitTable() && !a.prefs.AutomationContentRead:
 		return "content_read_disabled"
 	case s.unavailable != nil || p.historyJob.busy || p.restore != nil || p.restoreIdentity != nil ||
 		p.loadingSnapshot || a.workspaceModalOpen() || a.commands.panel.open:
@@ -48,8 +48,8 @@ func (a *App) cliUIFindView(instance string, s *session, p *page, g collaboratio
 	v.Mode, v.Page = "filter", p.id
 	base := a.cliViewToken(s, p)
 	if p.todo == nil {
-		find := p.historyFind
-		v.ViewToken = preferenceKey([]any{base, a.automation.ui.findRevision, historyReadingRowsToken(p), p.historyRevealSerial, p.historyFindRevision, find})
+		find := *p.activeHistoryFind()
+		v.ViewToken = preferenceKey([]any{base, a.automation.ui.findRevision, p.historyListProjection().key, p.historyRevealSerial, p.historyFindRevision, find})
 		if find.Enabled {
 			v.Mode = "locate"
 			v.Index, v.Count = listFindCount(p.historyFindResults().hits, find.Current)

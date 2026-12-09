@@ -196,9 +196,12 @@ func (a *App) fileTreeRowMenu(f fileTreeFrame, target string) ([]filetreeview.Me
 	text := localeText([]string{f.locale})
 	f.requests = map[string]UICommandRequest{}
 	actions := func(side int) []filetreeview.MenuItem {
-		revision, path := fileSource(p.repo, p.comparison, file, p.scope, side)
-		valid := len(revision) >= 40 && path != ""
-		return []filetreeview.MenuItem{f.item(text("文件历史"), "file.history", uiCommandArgs{Path: path, Revision: revision}, !valid, false), f.item("Blame", "file.blame", uiCommandArgs{Path: path, Revision: revision}, !valid || file.Mode == "160000" || file.Status == "submodule" || p.module != nil && file.Path == p.currentPath, false)}
+		historyRev, historyPath := historyFileSource(p.repo, p.comparison, file, p.scope, side)
+		blameRev, blamePath := fileSource(p.repo, p.comparison, file, p.scope, side)
+		return []filetreeview.MenuItem{
+			f.item(text("文件历史"), "file.history", uiCommandArgs{Path: historyPath, Revision: historyRev}, !fileNavigationTarget(p.repo, historyRev, historyPath), false),
+			f.item("Blame", "file.blame", uiCommandArgs{Path: blamePath, Revision: blameRev}, !fileNavigationTarget(p.repo, blameRev, blamePath) || file.Mode == "160000" || file.Status == "submodule" || p.module != nil && file.Path == p.currentPath, false),
+		}
 	}
 	var items []filetreeview.MenuItem
 	for _, value := range copyPathValues(p, target) {
@@ -208,7 +211,7 @@ func (a *App) fileTreeRowMenu(f fileTreeFrame, target string) ([]filetreeview.Me
 		return items, f.requests
 	}
 	items = append(items, filetreeview.MenuItem{Separator: true})
-	items = append(items, actions(p.side)...)
+	items = append(items, actions(fileNavigationSide(p))...)
 	if p.scope != "conflicts" {
 		items = append(items, filetreeview.MenuItem{Label: text("新版本"), Children: actions(0)}, filetreeview.MenuItem{Label: text("旧版本"), Children: actions(1)})
 	}

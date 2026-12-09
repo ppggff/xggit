@@ -197,7 +197,7 @@ func historyScope(s *session, locale ...string) (string, string) {
 			label = t("固定起点")
 		}
 		target := p.sourceRev
-		if target == "" && len(p.query.Tips) == 1 {
+		if (p.kind == "file" || target == "") && len(p.query.Tips) == 1 {
 			target = p.query.Tips[0]
 		}
 		if target == "" {

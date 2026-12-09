@@ -29,16 +29,17 @@ type comparisonHistoryRun struct {
 
 func (a *App) comparisonHistoryQuery(p *page) comparisonHistoryQuery {
 	executor, err := a.configuredExecutionForLocation(p.repo.Location())
-	query := comparisonHistoryQuery{old: p.comparison.Old, next: p.comparison.New,
+	pair, _, _ := p.comparisonListPair()
+	query := comparisonHistoryQuery{old: pair.Old, next: pair.New,
 		configuration: preferenceKey([]any{p.repo.Location(), executor, fmt.Sprint(err)})}
 	if p.comparisonFileHistory {
-		query.path, query.oldPath = p.currentPath, p.file.OldPath
+		query.path, query.oldPath = p.comparisonListFile()
 	}
 	return query
 }
 
 func comparisonHistoryVisible(p *page) bool {
-	return p != nil && p.kind == "compare" && p.comparisonHistoryOpen && p.explicitCommitComparison() && p.restore == nil && p.restoreIdentity == nil && p.restoreDetail == nil && !detailTargetPending(p)
+	return p != nil && p.kind == "compare" && p.comparisonHistoryOpen && (p.comparisonInspection != nil || p.explicitCommitComparison() && !detailTargetPending(p)) && p.restore == nil && p.restoreIdentity == nil && p.restoreDetail == nil
 }
 
 // The timeline is read-only data derived from a visible, applied panel choice.
@@ -50,8 +51,11 @@ func (a *App) maintainComparisonHistoryRead() {
 		p = owner.current()
 	}
 	var query comparisonHistoryQuery
-	if !a.closing && comparisonHistoryVisible(p) && (!p.comparisonFileHistory || p.currentPath != "") {
+	if !a.closing && comparisonHistoryVisible(p) {
 		query = a.comparisonHistoryQuery(p)
+		if p.comparisonFileHistory && query.path == "" {
+			p = nil
+		}
 	} else {
 		p = nil
 	}
@@ -126,7 +130,8 @@ type UIComparisonHistory struct {
 }
 
 func (p *page) comparisonHistoryObservation() *UIComparisonHistory {
-	if p.kind != "compare" || !p.explicitCommitComparison() {
+	pair, _, paired := p.comparisonListPair()
+	if p.kind != "compare" || !paired {
 		return nil
 	}
 	v := &UIComparisonHistory{Open: p.comparisonHistoryOpen, ShowCommon: p.comparisonCommon, FilterFile: p.comparisonFileHistory, Status: "closed"}
@@ -134,14 +139,14 @@ func (p *page) comparisonHistoryObservation() *UIComparisonHistory {
 		return v
 	}
 	if v.FilterFile {
-		v.Path = p.currentPath
+		v.Path, _ = p.comparisonListFile()
 		if v.Path == "" {
 			v.Status = "no-file"
 			return v
 		}
 	}
 	v.Status = "loading"
-	if result := p.comparisonHistory; result != nil && result.query.old == p.comparison.Old && result.query.next == p.comparison.New && result.query.path == v.Path {
+	if result := p.comparisonHistory; result != nil && result.query.old == pair.Old && result.query.next == pair.New && result.query.path == v.Path {
 		v.Status = "ready"
 		v.OldCount, v.NewCount, v.Shallow = result.history.OldCount, result.history.NewCount, result.history.Shallow
 		v.Limited = v.OldCount+v.NewCount > gitread.ComparisonHistoryLimit

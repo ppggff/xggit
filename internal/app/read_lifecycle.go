@@ -39,6 +39,7 @@ type readLifecycleIntent struct {
 	load                                *historyLoadIntent
 	fold                                *historyFoldIntent
 	swap                                *commandKernelReadingConfiguration
+	inspected                           gitread.Commit
 	activate                            bool
 	focusSelection                      uint64
 	focusMatchRow                       int
@@ -85,7 +86,7 @@ func readLifecycleCommand(id string) bool {
 		return true
 	}
 	switch id {
-	case "repo.open", "repo.ssh.open", "catalog.activate", "page.refresh", "page.query.retry", "navigation.recent.open", "navigation.files.activate", "navigation.files.load", "worktree.activate", "history.main", "navigation.back", "navigation.forward", "history.order", "history.condition.remove", "comparison.configure", "comparison.swap", "history.load", "history.filter.add", "history.filters.clear", "search.select", "search.navigate", "history.scope", "detail.mode", "file.side", "blame.select", "blame.move", "file.history.configure", "file.load":
+	case "repo.open", "repo.ssh.open", "catalog.activate", "page.refresh", "page.query.retry", "navigation.recent.open", "navigation.files.activate", "navigation.files.load", "worktree.activate", "history.main", "navigation.back", "navigation.forward", "history.order", "history.condition.remove", "comparison.configure", "comparison.swap", "comparison.inspect", "history.load", "history.filter.add", "history.filters.clear", "search.select", "search.navigate", "history.scope", "detail.mode", "file.side", "blame.select", "blame.move", "file.history.configure", "file.load":
 		return true
 	}
 	return false
@@ -170,6 +171,15 @@ func (a *App) resolveReadLifecycle(id string, args uiCommandArgs) (*readLifecycl
 			}
 		}
 		v.owner, v.origin, v.location = s, p, p.repo.Location()
+		if id == "comparison.inspect" {
+			if !a.foregroundPage(s, p) || a.workspaceModalOpen() {
+				return nil, fmt.Errorf("比较需要在当前页面查看")
+			}
+			v.inspected, err = prepareComparisonInspection(p, args.Target)
+			if err != nil {
+				return nil, err
+			}
+		}
 		if id == "worktree.activate" {
 			if err := validateWorktreeActivation(s, p, args); err != nil {
 				return nil, err
@@ -506,6 +516,8 @@ func (a *App) applyReadLifecycle(e *uiCommandExecution) error {
 			return err
 		}
 		a.openConfigured(e, location, &cfg)
+	case "comparison.inspect":
+		return a.applyComparisonInspection(e)
 	case "history.order", "history.condition.remove", "comparison.configure", "comparison.swap":
 		return a.applyReadingConfiguration(v)
 	case "history.load":

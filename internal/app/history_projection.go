@@ -171,7 +171,9 @@ func (a *App) projectHistory(c *ui.Context, s *session, p *page) historyFrame {
 		v.FocusField = "query"
 	}
 	v.Query = field("query", p.queryText, "历史搜索", "搜索提交、作者、日期、ID、分支…")
-	v.LocateMode = p.historyFind.Enabled
+	list := p.historyListProjection()
+	findState := *p.activeHistoryFind()
+	v.LocateMode, v.LocalSearch = findState.Enabled, list.mode != ""
 	v.SearchMode = []historyview.MenuItem{
 		f.item(f.tr("过滤"), "history.find", uiCommandArgs{Mode: "filter"}, false, !v.LocateMode),
 		f.item(f.tr("定位"), "history.find", uiCommandArgs{Mode: "locate"}, false, v.LocateMode),
@@ -209,22 +211,31 @@ func (a *App) projectHistory(c *ui.Context, s *session, p *page) historyFrame {
 	v.FollowControl = f.control(f.tr("跟随重命名"), "", "file.history.configure", uiCommandArgs{Follow: uiBool(!p.follow)}, false, p.follow)
 	v.More = []historyview.MenuItem{f.item(f.tr("日期优先（保持父子顺序）"), "history.order", uiCommandArgs{Sort: "date"}, false, p.query.Order != "topo"), f.item(f.tr("拓扑分组（连续展示支线）"), "history.order", uiCommandArgs{Sort: "topo"}, false, p.query.Order == "topo"), {Separator: true}, f.item(f.tr("清除历史条件"), "history.filters.clear", uiCommandArgs{}, false, false)}
 	v.ResultMenu = a.historyResultMenu(&f)
-	find := p.historyFindResults()
-	if v.LocateMode {
+	find := p.findInHistoryList(list, findState)
+	display := p.filteredHistoryList(list, findState, find)
+	if v.LocateMode || v.LocalSearch {
 		v.FindScope = f.tr("在已加载且展开的提交中定位")
-		v.Query = field("query", p.historyFind.Query, "定位历史匹配项", "在已加载提交中定位…")
+		v.Query = field("query", findState.Query, "定位历史匹配项", "在已加载提交中定位…")
 		v.Query.Lifetime += "/locate"
-		index, count := listFindCount(find.hits, p.historyFind.Current)
+		if v.LocalSearch {
+			v.FindScope = f.tr("搜索当前比较列表")
+			v.Query = field("query", findState.Query, "搜索当前比较列表", "搜索当前列表中的提交、作者或 ID…")
+			v.Query.Lifetime += "/comparison-list"
+		}
+		index, count := listFindCount(find.hits, findState.Current)
 		if index > 0 {
-			v.FindTarget = p.historyFind.Current
+			v.FindTarget = findState.Current
 		}
 		if p.historyFindReveal != 0 && p.historyFindReveal == p.historyRevealSerial {
 			v.Reading.RevealIndex = -1
 			if index > 0 {
 				v.Reading.RevealIndex = find.hits[index-1].row
+				if v.LocalSearch && !v.LocateMode {
+					v.Reading.RevealIndex = index - 1
+				}
 			}
 		}
-		if strings.TrimSpace(p.historyFind.Query) != "" {
+		if strings.TrimSpace(findState.Query) != "" {
 			v.FindStatus = fmt.Sprintf("%d / %d", index, count)
 			if index == 0 {
 				v.FindStatus = fmt.Sprintf(f.tr("%d 处"), count)
@@ -265,12 +276,14 @@ func (a *App) projectHistory(c *ui.Context, s *session, p *page) historyFrame {
 	}
 	palette := a.historyLaneColors(c)
 	a.historyDetails(&f, c, &v, palette)
-	layout, shared := comparisonHistoryRows(&f, &v)
+	comparisonHistoryControls(&f, &v, display)
 	comparing := v.ComparisonView != ""
+	layout, shared := display.layout, display.shared
 	if comparing {
-		v.Reading.Rows = preferenceKey([]any{v.Reading.Rows, v.ComparisonView, p.comparison, len(layout.Rows)})
-		if v.FixedComparison {
-			v.Lanes = layout.Lanes
+		v.Reading.Rows = display.key
+		v.Lanes = layout.Lanes
+		if v.JobError == "" && v.Empty == "" && len(layout.Rows) == 0 && find.query != "" && !v.LocateMode {
+			v.Empty = f.tr("无匹配")
 		}
 	}
 	now := time.Now()

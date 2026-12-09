@@ -190,7 +190,7 @@ func TestCommandFileSourcePreservesRenameOldSideAndExplicitTargets(t *testing.T)
 	p.currentPath = "new.go"
 	p.side = 1
 	p.comparison = gitread.Comparison{Old: strings.Repeat("a", 40), New: strings.Repeat("b", 40)}
-	rev, file := commandFileSource(p, uiCommandArgs{})
+	rev, file := commandFileSource("file.history", p, uiCommandArgs{})
 	if rev != p.comparison.Old || file != "old.go" {
 		t.Fatal(rev, file)
 	}
