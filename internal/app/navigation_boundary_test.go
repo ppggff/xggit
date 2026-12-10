@@ -172,11 +172,16 @@ func TestNavigationMissingSelectionQueriesMatchDerivedUIWithoutInstalling(t *tes
 	a.navigator.selectedID = "missing-saved-candidate"
 	a.prepareNavigatorPresentation()
 	var nav, side navigationFrame
-	_ = ui.NewTester(func(c *ui.Context) { nav = a.navigatorProjection(c); side = a.sidebarProjection(c, s) }, 600, 500)
+	runtime := navigationui.New()
+	tt := ui.NewTester(func(c *ui.Context) {
+		nav = a.navigatorProjection(c)
+		side = a.sidebarProjection(c, s)
+		runtime.Sidebar(c, side.model, a.bindSidebarCommands(side))
+	}, 600, 500)
 	roots := len(a.commands.order)
 	state := a.UIState()
 	nv, sv := nav.model.Values().Navigator, side.model.Values().Sidebar
-	if nv.Selected < 0 || sv.Cursor < 0 {
+	if nv.Selected < 0 || sv.Cursor < 0 || !sv.CursorIsFallback {
 		t.Fatal("fixture missing derived fallback")
 	}
 	if state.Navigator.Selected != nv.Rows[nv.Selected].ID || state.Navigator.RequestedSelection != "missing-saved-candidate" || state.Repositories[0].SidebarCursorKey != sv.Rows[sv.Cursor].Key || state.Repositories[0].SidebarRequestedCursorKey != "missing-saved-row" {
@@ -184,6 +189,18 @@ func TestNavigationMissingSelectionQueriesMatchDerivedUIWithoutInstalling(t *tes
 	}
 	if a.navigator.selectedID != "missing-saved-candidate" || s.current().sideCursorKey != "missing-saved-row" || len(a.commands.order) != roots || !reflect.DeepEqual(a.UIState(), state) {
 		t.Fatal("query installed selection or changed token")
+	}
+	row := sv.Rows[sv.Cursor]
+	bounds, ok := tt.Find(row.Label)
+	if !ok {
+		t.Fatal("missing fallback row")
+	}
+	y := int(bounds.Y + bounds.H/2)
+	plain := tt.Image().At(4, y)
+	s.current().sideCursorKey = row.Key
+	tt.Frame()
+	if side.model.Values().Sidebar.CursorIsFallback || tt.Image().At(4, y) == plain {
+		t.Fatal("fallback row should gain an outline only when actually selected")
 	}
 }
 

@@ -91,7 +91,7 @@ Diff 行级现场标记的细线覆盖正文与行号槽，颜色随窗口主题
 
 侧栏固定操作列属于当前侧栏的呈现。悬停和快捷按钮焦点由控件持有，重启或换页后按新现场派生，默认只显示已有标记。工作区对勾来自已打开的工作区，`ui.state.repositories[].worktree` 返回其路径，快捷按钮沿用 `history.locate` 定位工作区 HEAD。引用的对勾和隐藏标记来自当前页的历史范围，经 `history.scope` 更新，可查询 `includedRefs`、`hiddenRefs` 和 `referenceScope`。收藏星标来自仓库收藏，经 `favorite.set` 更新，可查询 `ui.state.repositories[].favorites`。切换文件继续使用当前页，换页和重启沿用原有工作区、页面范围和收藏恢复。固定列和悬停状态没有设置项，恢复时直接呈现现有数据。
 
-侧栏条目选中框由页面保存的行键派生，默认无选中框。切换文件继续使用当前页的行键，换页和重启从对应页面恢复。侧栏导航使用 `sidebar.navigate`，已保存的行键可查询 `ui.state.repositories[].sidebarRequestedCursorKey`。快捷操作与焦点变化保留行键。若当前视图过滤掉该行，暂不绘制选中框，行重新可见时恢复显示。
+侧栏条目选中框由页面保存的行键派生，默认无选中框。切换文件继续使用当前页的行键，换页和重启从对应页面恢复。侧栏导航使用 `sidebar.navigate`，已保存的行键可查询 `ui.state.repositories[].sidebarRequestedCursorKey`，`sidebarCursorKey` 返回键盘导航的有效起点。快捷操作与焦点变化保留已保存的行键。若当前视图过滤掉该行，键盘导航仍可从首行开始，选中框在原行重新可见时恢复显示。
 
 ## 应用主题
 

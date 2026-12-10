@@ -75,6 +75,7 @@ type Sidebar struct {
 	Rows                                                                            []SidebarRow
 	Errors                                                                          []string
 	Cursor                                                                          int
+	CursorIsFallback                                                                bool
 	AllClosed                                                                       bool
 	Reading                                                                         Reading
 	RevealIndex                                                                     int

@@ -134,8 +134,11 @@ func (a *App) sidebarProjection(c *ui.Context, owner *session) navigationFrame {
 			v.Cursor = i
 		}
 	}
-	// If the selected row is filtered out, keep its saved key without drawing
-	// its outline on a different row. Formal navigation still owns remapping.
+	// Preserve the effective navigation cursor when the saved row is absent.
+	// The renderer only outlines the row that matches the saved key.
+	if v.Cursor < 0 && owner.current().sideCursorKey != "" && len(v.Rows) > 0 {
+		v.Cursor, v.CursorIsFallback = 0, true
+	}
 	a.navigationPresentation(c, &f, navigationview.Values{Sidebar: v})
 	return f
 }

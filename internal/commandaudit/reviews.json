@@ -6488,8 +6488,8 @@
     },
     "internal/app/navigation_projection.go:*App.sidebarProjection": {
       "kind": "execution",
-      "digest": "7996e5acbf6e817258ceb5b03e21b4fc99688472a62acf401f67404e7c2afcd9",
-      "reason": "从工作区、页面引用范围和仓库收藏派生只读标记，已隐藏引用显示划线眼睛。选中框只匹配已保存的行键，每行仍持有原作用域标识。"
+      "digest": "52f09f0b87085ed8a07df4c1b38282d587c018d48dc65e8dfef77e9e943fc41e",
+      "reason": "从工作区、页面引用范围和仓库收藏派生只读标记。原选中行不可见时保留键盘导航的有效起点，以独立布尔值约束选中框。每行仍持有原作用域标识。"
     },
     "internal/app/navigation_projection.go:*App.sidebarScene": {
       "digest": "1c5de9ce9d4d40d380176929de604cd4942e018acf9c598cea545893e0138b68",
@@ -6688,8 +6688,8 @@
     },
     "internal/navigationui/sidebar.go:*Runtime.Sidebar": {
       "kind": "component",
-      "digest": "61549a2ef9581f6be6a52d6c672bbcdfa1a36984ee99a3e16cfa7732feccc592",
-      "reason": "按原行冻结目标，仅在悬停或键盘焦点时取得快捷操作描述，三列在同一紧凑布局内绘制。选中框由投影行索引决定，所有行使用相同边框尺寸。组展开、键盘导航和行菜单继续沿原报告。"
+      "digest": "3ea5ec0db40c2175b804080cd8cee6d99f71547e2e3fc5fe7153c61063b60fb4",
+      "reason": "按原行冻结目标，仅在悬停或键盘焦点时取得快捷操作描述。选中框由投影行索引及起点是否为回退决定，所有行使用相同边框尺寸。组展开、键盘导航和行菜单继续沿原报告。"
     },
     "internal/navigationui/sidebar.go:*nativePane.sidebarActions": {
       "digest": "dce518fca6a04e324f43b854d144573c6ee206471fc379fca8579c71a3fbba07",
