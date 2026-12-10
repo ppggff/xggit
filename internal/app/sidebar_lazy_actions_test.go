@@ -119,28 +119,89 @@ func TestSidebarLazyMenuRejectsOldNativeChoiceAfterContextChanges(t *testing.T) 
 func TestSidebarLazyQuickActionUsesOriginalPageAndReference(t *testing.T) {
 	a, p, wait := readingFixture(t)
 	s := a.current()
-	p.collapsed = map[string]bool{}
+	p.collapsed = map[string]bool{"收藏": true}
 	name := "lazy-scope"
 	cmd := exec.Command("git", "-C", p.repo.Path, "branch", name)
 	if out, err := cmd.CombinedOutput(); err != nil {
 		t.Fatal(err, string(out))
 	}
 	readRun(t, a, wait, "page.refresh", uiCommandArgs{})
-	tt := ui.NewTester(func(c *ui.Context) { a.sidebar(c, s) }, 320, 650)
-	row, ok := tt.Find(name)
-	if !ok {
-		t.Fatal("missing branch", tt.Texts())
+	ensureUndoStorage(t, a)
+	for _, row := range a.sideRows(s) {
+		if row.Kind == "worktree" && row.Path == s.repo.Path {
+			p.sideCursorKey = sidebarRowKey(row)
+			break
+		}
 	}
-	tt.Move(row.X+4, row.Y+row.H/2)
+	selectedKey := p.sideCursorKey
+	if selectedKey == "" {
+		t.Fatal("missing selected worktree")
+	}
+	tt := ui.NewTester(func(c *ui.Context) { a.sidebar(c, s) }, 320, 650)
+	pixel := func(label string) [4]uint32 {
+		t.Helper()
+		rect, ok := tt.Find(label)
+		if !ok {
+			t.Fatal("missing row", label)
+		}
+		r, g, b, alpha := tt.Image().At(4, int(rect.Y+rect.H/2)).RGBA()
+		return [4]uint32{r, g, b, alpha}
+	}
+	outline := pixel("当前工作区")
+	if outline == pixel(name) {
+		t.Fatal("selected worktree outline is not visible outside keyboard focus")
+	}
+	target := "refs/heads/" + name
+	for _, action := range []struct {
+		label, command string
+		applied        func() bool
+	}{
+		{"＋", "history.scope", func() bool { return p.included[target] }},
+		{"☆", "favorite.set", func() bool { return a.isStarred(s, sideRow{Kind: "branch", Target: target}) }},
+		{"隐藏此引用", "history.scope", func() bool { return p.hidden[target] }},
+	} {
+		row, ok := tt.Find(name)
+		if !ok {
+			t.Fatal("missing branch", tt.Texts())
+		}
+		tt.Move(row.X+4, row.Y+row.H/2)
+		n := len(a.commands.order)
+		if err := tt.Click(action.label); err != nil {
+			t.Fatal(err)
+		}
+		if len(a.commands.order) != n+1 {
+			t.Fatal("quick action did not submit its command", a.error)
+		}
+		result := wait(mustUICommandResult(t, a, a.commands.order[n]))
+		if result.CommandID != action.command || result.Status != "completed" || !action.applied() || a.current().current() != p {
+			t.Fatal("quick action lost its page or reference", result.Status, result.Error)
+		}
+		tt.Move(315, 645)
+		tt.Frame()
+		if p.sideCursorKey != selectedKey || pixel("当前工作区") != outline {
+			t.Fatal("quick action moved or removed the selected worktree outline", action.label)
+		}
+	}
+	readRun(t, a, wait, "sidebar.configure", uiCommandArgs{Mode: "hidden"})
+	tt.Frame()
+	marker, ok := tt.Find("已隐藏")
+	if !ok || markerInkColors(tt, marker) < 2 {
+		t.Fatal("hidden ref is missing its visibility marker")
+	}
+	tt.Move(marker.X-3, marker.Y+marker.H/2)
+	restore, ok := tt.Find("恢复此引用")
+	if !ok || restore != marker {
+		t.Fatal("restore action moved away from the hidden marker", marker, restore)
+	}
 	n := len(a.commands.order)
-	if err := tt.Click("＋"); err != nil {
+	if err := tt.Click("恢复此引用"); err != nil {
 		t.Fatal(err)
 	}
 	if len(a.commands.order) != n+1 {
-		t.Fatal("quick action did not submit its command", a.error)
+		t.Fatal("restore did not submit its command", a.error)
 	}
-	r := wait(mustUICommandResult(t, a, a.commands.order[n]))
-	if r.CommandID != "history.scope" || r.Status != "completed" || !p.included["refs/heads/"+name] || a.current().current() != p {
-		t.Fatal("quick action lost its page or reference", r.Status, r.Error, p.included)
+	result := wait(mustUICommandResult(t, a, a.commands.order[n]))
+	if result.CommandID != "history.scope" || result.Status != "completed" || p.hidden[target] {
+		t.Fatal("restore did not restore the original reference", result.Status, result.Error)
 	}
 }

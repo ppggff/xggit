@@ -87,6 +87,11 @@ func (a *App) sidebarProjection(c *ui.Context, owner *session) navigationFrame {
 		v.Empty = localize(c.Locale(), "没有手动隐藏的引用")
 	}
 	ownerKey := a.sidebarOwnerIdentity(owner)
+	bookmarks := a.prefs.Stars[owner.repo.Identity()]
+	favorites := make(map[bookmarkKey]bool, len(bookmarks))
+	for _, bookmark := range bookmarks {
+		favorites[bookmarkIdentity(bookmark)] = true
+	}
 	for i, row := range rows {
 		key := sidebarRowKey(row)
 		label := sideDisplayLabel(row, c.Locale())
@@ -107,33 +112,30 @@ func (a *App) sidebarProjection(c *ui.Context, owner *session) navigationFrame {
 				value.CustomOrder = slices.Contains(groupOrders(row.Target), order.Order)
 			}
 		}
-		marker := sidebarContextMarker(owner, row)
-		if marker != "当前" {
-			value.ContextMarker = marker
+		value.ContextMarker = sidebarContextMarker(owner, row)
+		if value.ContextMarker == "当前" {
+			value.ContextMarker = ""
+			value.Markers[navigationview.SidebarSelection] = navigationview.SidebarMarker{
+				Text: "✓", Label: localize(c.Locale(), "当前工作区"), Tooltip: localize(c.Locale(), "当前打开的工作区；与历史范围勾选无关"),
+			}
+		} else if isReference(row) {
+			if owner.current().included[row.Target] {
+				value.Markers[navigationview.SidebarSelection] = navigationview.SidebarMarker{Text: "✓", Label: localize(c.Locale(), "历史范围标记")}
+			}
+			if owner.current().hidden[row.Target] {
+				value.Markers[navigationview.SidebarVisibility] = navigationview.SidebarMarker{Text: "eye-off", Label: localize(c.Locale(), "已隐藏")}
+			}
 		}
-		value.Current = marker == "当前"
-		if value.Current {
-			value.StatusMarker = "✓"
-			value.StatusLabel = localize(c.Locale(), "当前工作区")
-			value.StatusTip = localize(c.Locale(), "当前打开的工作区；与历史范围勾选无关")
-		} else if owner.current().hidden[row.Target] {
-			value.StatusMarker = "−"
-		} else if owner.current().included[row.Target] {
-			value.StatusMarker = "✓"
-		}
-		if !value.Current && (owner.current().hidden[row.Target] || owner.current().included[row.Target]) {
-			value.StatusLabel = localize(c.Locale(), "历史范围标记")
+		if favorites[bookmarkKey{row.Kind, row.Target, row.Path}] {
+			value.Markers[navigationview.SidebarFavorite] = navigationview.SidebarMarker{Text: "★", Label: localize(c.Locale(), "已收藏")}
 		}
 		v.Rows = append(v.Rows, value)
 		if key == owner.current().sideCursorKey {
 			v.Cursor = i
 		}
 	}
-	// A missing saved cursor has a derived default highlight only. No selection
-	// is installed from rendering; the next formal navigation owns its change.
-	if v.Cursor < 0 && owner.current().sideCursorKey != "" && len(v.Rows) > 0 {
-		v.Cursor = 0
-	}
+	// If the selected row is filtered out, keep its saved key without drawing
+	// its outline on a different row. Formal navigation still owns remapping.
 	a.navigationPresentation(c, &f, navigationview.Values{Sidebar: v})
 	return f
 }

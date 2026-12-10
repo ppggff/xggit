@@ -55,6 +55,39 @@ func TestSettingsSearchNativeRevealPreservesDraftAndReading(t *testing.T) {
 	}
 }
 
+func TestSettingsListHoverUsesOneDescriptionAndSearchesIt(t *testing.T) {
+	a, _, _ := operationFixture(t)
+	auxiliaryRun(t, a, "settings.open", uiCommandArgs{})
+	auxiliaryRun(t, a, "settings.edit", uiCommandArgs{Category: "list-hover"})
+	tt := ui.NewTester(a.managementView, 680, 480)
+	click := func(label string) {
+		t.Helper()
+		if err := tt.Click(label); err != nil {
+			t.Fatal(err)
+		}
+		tt.Frame()
+	}
+	const description = "鼠标经过时高亮当前行"
+	if count := strings.Count(strings.Join(tt.Texts(), "\n"), description); count != 1 {
+		t.Fatalf("list-hover description appears %d times", count)
+	}
+	click("提交历史")
+	disabled := []string{"history"}
+	if !reflect.DeepEqual(a.settingsDraft.ListHoverDisabled, disabled) || a.prefs.noListHover("history") {
+		t.Fatal("checkbox did not update only its draft")
+	}
+	click("搜索设置项")
+	tt.Type("鼠标经过 文件列表")
+	tt.Frame()
+	click("文件列表 · 列表悬停")
+	if state := a.settingsFormState(); state.Category != "list-hover" || state.RevealedField != "filesRowHover" {
+		t.Fatal("search did not reveal the list-hover field", state)
+	}
+	if !reflect.DeepEqual(a.settingsDraft.ListHoverDisabled, disabled) {
+		t.Fatal("search changed the hover draft")
+	}
+}
+
 func TestSettingsSearchCommandBindsResultsToCurrentQueryAndDialog(t *testing.T) {
 	a, _, _ := operationFixture(t)
 	auxiliaryRun(t, a, "settings.open", uiCommandArgs{})

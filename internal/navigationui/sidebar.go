@@ -7,6 +7,53 @@ import (
 	"xggit/internal/viewui"
 )
 
+const sidebarActionSize = 16
+
+func (p *nativePane) sidebarActions(c *ui.Context, item navigationview.SidebarRow, target navigationcommand.Target, base Action, visible []navigationview.QuickAction) {
+	var actions [navigationview.SidebarSlotCount]navigationview.QuickAction
+	for _, action := range visible {
+		actions[action.Slot] = action
+	}
+	drawGlyph := func(text string) {
+		if text == "eye" || text == "eye-off" {
+			p.icon(c, text).Size(sidebarActionSize, sidebarActionSize).TextColor(c.Theme().TextMuted)
+			return
+		}
+		ui.Text(c, text).FontSize(10).FontWeight(400).TextColor(c.Theme().TextMuted)
+	}
+	focused := false
+	for slot, action := range actions {
+		if action.Key == "" {
+			marker := item.Markers[slot]
+			cell := ui.Row(c).Size(sidebarActionSize, sidebarActionSize).Shrink(0).AlignItems(ui.Center).Justify(ui.Center)
+			if marker.Text != "" {
+				cell.Role(ui.RoleImage).Label(marker.Label).Tooltip(marker.Tooltip).Children(func() {
+					drawGlyph(marker.Text)
+				})
+			}
+			continue
+		}
+		b := ui.ButtonBase(c.Key(item.NativeKey+":"+action.Key)).Role(ui.RoleButton).Label(action.Label).Tooltip(action.Label).
+			Size(sidebarActionSize, sidebarActionSize).Shrink(0).Padding(0).AlignItems(ui.Center).Justify(ui.Center).Radius(3)
+		b = p.focus.Bind(c, b, "action:"+item.Key+":"+action.Label, true)
+		focused = focused || b.FocusVisible()
+		if b.Hovered() || b.FocusVisible() {
+			b.Background(c.Theme().SurfaceHover)
+		}
+		b.Children(func() { drawGlyph(action.Text) })
+		if b.Clicked() {
+			choice := base
+			choice.Kind, choice.Target, choice.Source, choice.SidebarTarget = navigationview.SidebarQuick, action.Key, "button", target
+			p.report.Actions = append(p.report.Actions, choice)
+		}
+	}
+	if focused {
+		p.actionFocus = item.Key
+	} else if p.actionFocus == item.Key {
+		p.actionFocus = ""
+	}
+}
+
 func (r *Runtime) Sidebar(c *ui.Context, frame navigationview.Snapshot, commands navigationcommand.Sidebar) Report {
 	p := &r.sidebar
 	p.frame = frame
@@ -18,7 +65,6 @@ func (r *Runtime) Sidebar(c *ui.Context, frame navigationview.Snapshot, commands
 	base := Action{Scene: s.Scene, Token: s.Token}
 	c = c.Key(s.Scene)
 	area := ui.Column(c).Fill().Padding(4).Gap(2).Background(v.Style.SidebarBackground)
-	wide := area.Bounds().W >= 220
 	area.ContextMenu(func(menu *ui.Menu) { p.sidebarMenu(menu, commands, navigationcommand.Target{Area: "layout"}, base) })
 	area.Children(func() {
 		for _, err := range s.Errors {
@@ -76,12 +122,15 @@ func (r *Runtime) Sidebar(c *ui.Context, frame navigationview.Snapshot, commands
 				height = 30
 			}
 			ui.Column(c.Key(item.Key)).FillWidth().Height(height).Justify(ui.End).Children(func() {
-				row := ui.Row(c.Key(item.NativeKey+":context")).FillWidth().MinWidth(0).Height(22).Padding(1, 14, 1, 2).Gap(3).AlignItems(ui.Center)
-				if s.Cursor == i && p.list.FocusWithin(c) {
-					row.Border(1, c.Theme().Focus).Radius(3)
+				var outline ui.Color
+				if s.Cursor == i {
+					outline = c.Theme().Focus
 				}
+				// The one-point border is part of the fixed 12-point scrollbar gutter.
+				row := ui.Row(c.Key(item.NativeKey+":context")).FillWidth().MinWidth(0).Height(22).
+					Border(1, outline).Radius(3).Padding(0, 11, 0, 1).Gap(3).AlignItems(ui.Center)
 				if !s.NoRowHover && row.Hovered() {
-					row.Background(c.Theme().SurfaceHover).Radius(3)
+					row.Background(c.Theme().SurfaceHover)
 				}
 				row.ContextMenu(func(menu *ui.Menu) { p.sidebarMenu(menu, commands, target, base) })
 				row.Children(func() {
@@ -124,41 +173,15 @@ func (r *Runtime) Sidebar(c *ui.Context, frame navigationview.Snapshot, commands
 					if !item.Header && !item.Folder {
 						show := row.Hovered() || button.FocusVisible() || (row.FocusWithin() && p.actionFocus == item.Key)
 						if item.ContextMarker != "" {
-							ui.Text(c, item.ContextMarker).FontSize(10).FontWeight(500).Shrink(0).TextColor(c.Theme().Text).Description(frame.Text("当前工作区或其实际 HEAD 分支；与历史范围勾选无关"))
+							ui.Text(c, item.ContextMarker).FontSize(10).FontWeight(400).Shrink(0).TextColor(c.Theme().TextMuted).Description(frame.Text("当前工作区或其实际 HEAD 分支；与历史范围勾选无关"))
 						}
+						var actions []navigationview.QuickAction
 						if show {
-							focused := false
-							for _, action := range commands.QuickActions(target) {
-								if action.WideOnly && !wide {
-									continue
-								}
-								b := ui.ButtonBase(c.Key(item.NativeKey+":"+action.Key)).Role(ui.RoleButton).Label(action.Text).Tooltip(action.Label).Size(18, 18).Padding(0)
-								b = p.focus.Bind(c, b, "action:"+item.Key+":"+action.Label, true)
-								focused = focused || b.FocusVisible()
-								if b.Hovered() || b.FocusVisible() {
-									b.Background(c.Theme().SurfaceHover)
-								}
-								b.Children(func() { ui.Text(c, action.Text) })
-								if b.Clicked() {
-									choice := base
-									choice.Kind, choice.Target, choice.Source, choice.SidebarTarget = navigationview.SidebarQuick, action.Key, "button", target
-									p.report.Actions = append(p.report.Actions, choice)
-								}
-							}
-							if focused {
-								p.actionFocus = item.Key
-							} else if p.actionFocus == item.Key {
-								p.actionFocus = ""
-							}
+							actions = commands.QuickActions(target)
 						}
-						marker := item.StatusMarker
-						if show {
-							marker = ""
-						}
-						e := ui.Text(c, marker).Width(10).Shrink(0).TextAlign(ui.Center).FontSize(10).TextColor(c.Theme().TextMuted)
-						if item.StatusLabel != "" {
-							e.Label(item.StatusLabel).Tooltip(item.StatusTip)
-						}
+						ui.Row(c).Shrink(0).Gap(2).AlignItems(ui.Center).Children(func() {
+							p.sidebarActions(c, item, target, base, actions)
+						})
 					}
 				})
 			})

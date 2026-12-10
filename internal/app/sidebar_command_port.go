@@ -127,28 +127,33 @@ type sidebarQuickAction struct {
 func (a *App) sidebarQuickActions(s *session, row sideRow) []sidebarQuickAction {
 	owner := a.repositoryCommandKey(s)
 	var actions []sidebarQuickAction
-	add := func(text, label, id string, args uiCommandArgs, wide bool) {
+	add := func(slot navigationview.SidebarSlot, text, label, id string, args uiCommandArgs) {
 		key := id + ":" + args.Mode + ":" + text
-		actions = append(actions, sidebarQuickAction{navigationview.QuickAction{Key: key, Text: text, Label: a.tr(label), WideOnly: wide}, id, args})
+		actions = append(actions, sidebarQuickAction{navigationview.QuickAction{Key: key, Text: text, Label: a.tr(label), Slot: slot}, id, args})
 	}
 	if s.current().dynamicReferences() && isReference(row) && referenceHasHistory(s, row.Target) {
 		mark := "＋"
 		if s.current().included[row.Target] {
 			mark = "✓"
 		}
-		add(mark, "加入/移出历史范围", "history.scope", uiCommandArgs{Repository: owner, Mode: "include", Target: row.Target, Enabled: uiBool(!s.current().included[row.Target])}, true)
-		mark = "⊘"
-		if s.current().hidden[row.Target] {
-			mark = "↶"
+		add(navigationview.SidebarSelection, mark, "加入/移出历史范围", "history.scope", uiCommandArgs{Repository: owner, Mode: "include", Target: row.Target, Enabled: uiBool(!s.current().included[row.Target])})
+		hidden := s.current().hidden[row.Target]
+		mark, label := "eye", "隐藏此引用"
+		if hidden {
+			mark, label = "eye-off", "恢复此引用"
 		}
-		add(mark, "隐藏/恢复此引用入口", "history.scope", uiCommandArgs{Repository: owner, Mode: "hide", Target: row.Target, Enabled: uiBool(!s.current().hidden[row.Target])}, true)
+		add(navigationview.SidebarVisibility, mark, label, "history.scope", uiCommandArgs{Repository: owner, Mode: "hide", Target: row.Target, Enabled: uiBool(!hidden)})
 	}
 	if row.Kind == "worktree" {
 		args := uiCommandArgs{Repository: owner, Target: row.Target, Worktree: s.repo.Path}
 		if s.pages.Len() > 0 {
 			args.Page = s.pages.At(0).id
 		}
-		add("◎", "定位此工作区的 HEAD，不切换工作区", "history.locate", args, false)
+		mark := "＋"
+		if sidebarContextMarker(s, row) == "当前" {
+			mark = "✓"
+		}
+		add(navigationview.SidebarSelection, mark, "定位此工作区的 HEAD，不切换工作区", "history.locate", args)
 	} else if row.Target != "" && row.Kind != "submodule" {
 		mark := "☆"
 		starred := a.isStarred(s, row)
@@ -159,7 +164,7 @@ func (a *App) sidebarQuickActions(s *session, row sideRow) []sidebarQuickAction 
 		if isReference(row) {
 			label = refLabel(row.Target)
 		}
-		add(mark, "收藏 / 取消收藏", "favorite.set", uiCommandArgs{Repository: owner, Kind: row.Kind, Target: row.Target, Path: row.Path, Name: label, Enabled: uiBool(!starred)}, false)
+		add(navigationview.SidebarFavorite, mark, "收藏 / 取消收藏", "favorite.set", uiCommandArgs{Repository: owner, Kind: row.Kind, Target: row.Target, Path: row.Path, Name: label, Enabled: uiBool(!starred)})
 	}
 	return actions
 }

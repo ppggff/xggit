@@ -105,7 +105,8 @@ func (a *App) settingsProjection(c *ui.Context) settingsFrame {
 	}
 	toggle("autoUpdateChecks", "", "自动检查更新", autoUpdateChecks)
 	for _, option := range listHoverOptions {
-		toggle(option.field, option.label, "鼠标经过时高亮当前行", !slices.Contains(d.ListHoverDisabled, option.list))
+		i := toggle(option.field, "", option.label, !slices.Contains(d.ListHoverDisabled, option.list))
+		fields[i].Standalone = true
 	}
 	options := []settingsview.Choice{}
 	for n := 0; n <= 5; n++ {
@@ -250,6 +251,9 @@ func (a *App) settingsProjection(c *ui.Context) settingsFrame {
 	labels := map[string]string{}
 	for _, category := range settingsview.Categories() {
 		labels[category.Label] = t(category.Label)
+		if category.Tooltip != "" {
+			labels[category.Tooltip] = t(category.Tooltip)
+		}
 	}
 
 	for _, key := range []string{"切换分类不会保存或丢弃修改", "设置分类", "设置", "版本与更新", "连接配置", "复制给 AI", "实例 ID", "编辑主题", "加载上限预设", "探测版本", "读取中…", "取消", "诊断控制台", "保存", "阅读设置选项", "搜索设置项", "清除设置搜索", "没有匹配的设置项", "设置搜索结果", "请完成数字输入，并保持在允许范围内", "上限可填写 1–1000000000，或选择关闭/无限", "关闭保存不会立即删除旧日志；可在控制台清空。详细内容默认关闭，导出前请检查。", "func 示例() { return 42 }"} {

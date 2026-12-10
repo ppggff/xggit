@@ -83,9 +83,15 @@ Diff 行级现场标记的细线覆盖正文与行号槽，颜色随窗口主题
 
 「设置 → 列表悬停」属于应用设置，所有类型默认启用。切文件、页面、仓库或重启时使用已保存的开关，旧版缺少字段时全部启用。使用 `settings.edit` 切换到 `list-hover` 分类，字段值为字符串 `"true"` 或 `"false"`，通过 `settings.apply` 保存。以下字段分别控制提交历史、文件列表、仓库侧栏、搜索结果、Blame、Todo、快速跳转、版本文件、仓库管理、操作历史、诊断日志、搜索记录与收藏、最近浏览、命令库、草稿和设置搜索结果。
 
+分类顶部集中说明悬停高亮。每个复选框使用列表名称，设置搜索可以同时用这条说明和列表名称定位开关。
+
 `historyRowHover`、`filesRowHover`、`sidebarRowHover`、`searchRowHover`、`blameRowHover`、`todoRowHover`、`navigatorRowHover`、`versionFilesRowHover`、`repositoriesRowHover`、`operationsRowHover`、`diagnosticsRowHover`、`searchRecordsRowHover`、`recentRowHover`、`commandLibraryRowHover`、`draftsRowHover`、`settingsResultsRowHover`。
 
 `ui.state.layout.listHoverDisabled` 列出关闭悬停的类型，依次对应 `history`、`files`、`sidebar`、`search`、`blame`、`todo`、`navigator`、`version-files`、`repositories`、`operations`、`diagnostics`、`search-records`、`recent`、`command-library`、`drafts`、`settings-results`。设置草稿可从 `ui.state.inputDrafts.settings.ListHoverDisabled` 查询。没有关闭的类型时省略对应字段。点击和键盘的选择状态沿用各列表原有合同。
+
+侧栏固定操作列属于当前侧栏的呈现。悬停和快捷按钮焦点由控件持有，重启或换页后按新现场派生，默认只显示已有标记。工作区对勾来自已打开的工作区，`ui.state.repositories[].worktree` 返回其路径，快捷按钮沿用 `history.locate` 定位工作区 HEAD。引用的对勾和隐藏标记来自当前页的历史范围，经 `history.scope` 更新，可查询 `includedRefs`、`hiddenRefs` 和 `referenceScope`。收藏星标来自仓库收藏，经 `favorite.set` 更新，可查询 `ui.state.repositories[].favorites`。切换文件继续使用当前页，换页和重启沿用原有工作区、页面范围和收藏恢复。固定列和悬停状态没有设置项，恢复时直接呈现现有数据。
+
+侧栏条目选中框由页面保存的行键派生，默认无选中框。切换文件继续使用当前页的行键，换页和重启从对应页面恢复。侧栏导航使用 `sidebar.navigate`，已保存的行键可查询 `ui.state.repositories[].sidebarRequestedCursorKey`。快捷操作与焦点变化保留行键。若当前视图过滤掉该行，暂不绘制选中框，行重新可见时恢复显示。
 
 ## 应用主题
 

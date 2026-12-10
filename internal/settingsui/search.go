@@ -49,8 +49,9 @@ func (r *Runtime) searchResults(c *ui.Context, query string) {
 			found := false
 			for _, category := range settingsview.Categories() {
 				categoryLabel := r.frame.Text(category.Label)
+				categoryDescription := strings.ToLower(r.frame.Text(category.Tooltip))
 				for _, field := range fields {
-					if settingsview.FieldCategory(field.Name) != category.Value || !matchesSettingsSearch(field, words) {
+					if settingsview.FieldCategory(field.Name) != category.Value || !matchesSettingsSearch(field, words, categoryDescription) {
 						continue
 					}
 					found = true
@@ -64,9 +65,9 @@ func (r *Runtime) searchResults(c *ui.Context, query string) {
 	})
 }
 
-func matchesSettingsSearch(field settingsview.Field, words []string) bool {
-	text := strings.ToLower(field.Name + " " + field.Label + " " + field.Header)
-	if field.Label == "" || field.Kind == settingsview.Text || settingsview.FieldCategory(field.Name) == "list-hover" {
+func matchesSettingsSearch(field settingsview.Field, words []string, categoryDescription string) bool {
+	text := strings.ToLower(field.Name+" "+field.Label+" "+field.Header) + " " + categoryDescription
+	if field.Label == "" || field.Kind == settingsview.Text {
 		text += " " + strings.ToLower(field.Caption)
 	}
 	switch field.Name {

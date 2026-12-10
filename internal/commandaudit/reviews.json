@@ -77,9 +77,9 @@
       "reason": "重新核对打开范围与可用菜单项或当前行快捷意图。组装稳定命令提交值，执行留在侧栏报告消费。"
     },
     "internal/app/sidebar_command_port.go:*App.sidebarQuickActions": {
-      "digest": "ce2b8be8a78466488412c2c1af485347a4338cf167f5cee0dc383eb60fda94a6",
+      "digest": "831faadcce6de32da08490ff8d502817182acea1b7fd5518dccebc3dfeb2d479",
       "kind": "execution",
-      "reason": "按有效行生成已定义的历史范围、定位和收藏意图。只在按钮出现或提交时使用，展示阶段不编码请求。主槽只用于填入已描述的历史定位命令目标。"
+      "reason": "按有效行描述历史范围、定位和收藏意图及固定列。睁眼或划线眼睛来自原引用的隐藏状态，提示描述实际切换，仍提交 history.scope。仅在按钮可用或重新核验提交时调用。"
     },
     "internal/app/sidebar_command_port.go:enabledSidebarMenuItem": {
       "digest": "ff2fa7ee614e4184a502575c78778236edcf6f990ae41692fe9f84ebf28c8c8d",
@@ -123,13 +123,13 @@
     },
     "internal/settingsui/search.go:matchesSettingsSearch": {
       "kind": "component",
-      "digest": "197ca88d55e6c3bc518d578900697b6f0eb5e68893250c7202b405c23b05bdc5",
-      "reason": "允许按悬停说明的文本查找相应的设置项，返回值继续只用于过滤草稿字段。"
+      "digest": "d92adb8e9585bac7cc17823562aba29df760f8b1b54c7dcd2e5e7704bfdbc548",
+      "reason": "搜索词可匹配分类共用说明和字段名称，返回值仅用于筛选已投影的设置项。"
     },
     "internal/settingsui/search.go:*Runtime.searchResults": {
-      "digest": "ff732dd839fc9114d7d3ceaff58f314c4e3c9536e9655f38558af231b527e9e4",
+      "digest": "2e1a060716a7575b90724a0d1c1ec03766206cec94983e60b515b965a8f63aeb",
       "kind": "component",
-      "reason": "Filters detached field data across all categories and uses a separate search viewport."
+      "reason": "独立搜索区按分类说明和字段的脱离模型值筛选，结果使用原草稿令牌与字段身份。"
     },
     "internal/settingsui/search.go:*Runtime.searchResult": {
       "kind": "component",
@@ -222,9 +222,9 @@
       "reason": "跨仓库协作管理：Checks local actor, catalog and client revisions or exact draft version and pending input before preparing detached writes. 按既有作用域枚举已打开的页面和草稿宿主。 客户端创建默认共读与空仓库范围；现行 scope 命令原子保存 CLI 档位及已核对的仓库选择。旧凭据只有显式启用后才接入 CLI。重启只载入已保存授权。"
     },
     "internal/settingsui/view.go:*Runtime.render": {
-      "digest": "e12e1c53f2013d70b4de47cb12ac373e8d6bb9ec1cb807f879707fa2680074db",
+      "digest": "81a4ed8afcde86ec041751e93181f343ba50b4526ff85688b4a39f65919cbdc0",
       "kind": "component",
-      "reason": "统一管理对话框：Switches settings categories by stable horizontal tab IDs and same report/validation path; preserves field token and numeric input observation. Embedded tabs supply their own category label, so their scroll content omits the duplicate heading. Uses shared heading and flex-sized scroll viewport; preserves settings row keys, drafts and report events. The embedded tab strip changes only divider placement and the vertical inset; the category event and field inputs are preserved. Restores title divider, keeps search reading independent and emits search after pending form edits. 连接分类显示实例与路径并提出复制语义意图，保留设置草稿和原生命周期。"
+      "reason": "统一管理对话框：Switches settings categories by stable horizontal tab IDs and same report/validation path; preserves field token and numeric input observation. Embedded tabs supply their own category label, so their scroll content omits the duplicate heading. Uses shared heading and flex-sized scroll viewport; preserves settings row keys, drafts and report events. The embedded tab strip changes only divider placement and the vertical inset; the category event and field inputs are preserved. Restores title divider, keeps search reading independent and emits search after pending form edits. 连接分类显示实例与路径并提出复制语义意图，保留设置草稿和原生命周期。分类说明只在对应表单的滚动区顶部绘制一次。"
     },
     "internal/settingsui/view.go:*Runtime.Content": {
       "digest": "a28bc1098285426a7807c959598503ae3e65f233106cd1412c9d272fdcb1f706",
@@ -5018,8 +5018,8 @@
     },
     "internal/app/settings_projection.go:*App.settingsProjection": {
       "kind": "execution",
-      "digest": "d85fd75215312b56108e026ee5181c24b74ee2466a63aac15d63ed1179186bc0",
-      "reason": "设置列表读取已应用的搜索结果悬停偏好，各类开关仍通过原令牌编辑草稿并由应用保存。"
+      "digest": "8b1bd76888f54687754b3b2b22919713b497e2b34ab05a267fd8753b4fc82388",
+      "reason": "设置列表读取已应用的搜索结果悬停偏好，独立复选框以列表名称为标题，分类说明集中翻译。开关继续通过原令牌编辑草稿并由应用保存。"
     },
     "internal/app/settings_projection.go:*App.settingsReadingValue": {
       "digest": "b6d783e99cc412ab3d450db101e38c0ce7bfe357618da5e3d86fe5f2b97bac45",
@@ -5048,8 +5048,8 @@
     },
     "internal/settingsui/view.go:*Runtime.field": {
       "kind": "execution",
-      "digest": "92955b82d79a5767b0ee175e6a592f365f929c804da1850f5d2d78eb29669ec1",
-      "reason": "悬停开关的读屏标签包含列表名称，点击仍以稳定字段身份编辑原设置草稿。"
+      "digest": "6512482265a429a723818738e00e00f8385b56e857816a31a3fc4c1a0b563b4d",
+      "reason": "复选框共用原生标题作为读屏标签，悬停开关使用列表名称，点击仍以原字段身份编辑设置草稿。"
     },
     "internal/settingsui/view.go:*Runtime.git": {
       "digest": "2436a8bea6a3d2d596306102d6fe8067ab7a7439addbf38f3dac461ad21e2921",
@@ -6488,8 +6488,8 @@
     },
     "internal/app/navigation_projection.go:*App.sidebarProjection": {
       "kind": "execution",
-      "digest": "e36909baa69c6e822df5023be92b46442dc32dd0a3c291d01c058e81ca6630e1",
-      "reason": "读取侧栏自身的行悬停偏好，仓库范围和目录事件沿用受限行标识。"
+      "digest": "7996e5acbf6e817258ceb5b03e21b4fc99688472a62acf401f67404e7c2afcd9",
+      "reason": "从工作区、页面引用范围和仓库收藏派生只读标记，已隐藏引用显示划线眼睛。选中框只匹配已保存的行键，每行仍持有原作用域标识。"
     },
     "internal/app/navigation_projection.go:*App.sidebarScene": {
       "digest": "1c5de9ce9d4d40d380176929de604cd4942e018acf9c598cea545893e0138b68",
@@ -6688,8 +6688,13 @@
     },
     "internal/navigationui/sidebar.go:*Runtime.Sidebar": {
       "kind": "component",
-      "digest": "e166b9069ead1deae3092e45c5f7d3ff533c0418c568e0b96baddba48c759093",
-      "reason": "只关闭侧栏行的指针背景，焦点提示、组展开和原行菜单继续生效。"
+      "digest": "61549a2ef9581f6be6a52d6c672bbcdfa1a36984ee99a3e16cfa7732feccc592",
+      "reason": "按原行冻结目标，仅在悬停或键盘焦点时取得快捷操作描述，三列在同一紧凑布局内绘制。选中框由投影行索引决定，所有行使用相同边框尺寸。组展开、键盘导航和行菜单继续沿原报告。"
+    },
+    "internal/navigationui/sidebar.go:*nativePane.sidebarActions": {
+      "digest": "dce518fca6a04e324f43b854d144573c6ee206471fc379fca8579c71a3fbba07",
+      "kind": "component",
+      "reason": "在同尺寸操作格中绘制符号、睁眼或划线眼睛，根据投影绘制只读标记或按钮。点击报告原场景、原行和已有快捷操作键，由核心校验并提交稳定命令。"
     },
     "internal/navigationview/snapshot.go:New": {
       "digest": "d32226e73dab9478b9689e7c7c25fc6e559c1a8e778f86cf11bbc4b7fa51389b",
@@ -11093,8 +11098,8 @@
     },
     "internal/settingsview/categories.go:Categories": {
       "kind": "component",
-      "digest": "1ec64ae9b2b35fbe159076882e9b35928fb016cb4da76baa970f6915404cfb49",
-      "reason": "列表悬停分类只是共享应用设置草稿的导航选项。"
+      "digest": "288b3faf1b0573abcccb2b3b253054c8e06f616c5d6b7c53fc17a7fed1d0397c",
+      "reason": "列表悬停分类只提供共享草稿的导航和值标签，分类说明供表单和搜索共用。"
     },
     "internal/settingsview/categories.go:FieldCategory": {
       "kind": "component",

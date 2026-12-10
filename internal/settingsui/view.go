@@ -130,9 +130,6 @@ func (r *Runtime) field(c *ui.Context, field settingsview.Field) {
 	case settingsview.Toggle:
 		value := field.Value == "true"
 		box := ui.Checkbox(c.Key(field.Value), &value, field.Caption).Disabled(field.Disabled).Tooltip(field.Tooltip)
-		if settingsview.FieldCategory(field.Name) == "list-hover" {
-			box.Label(field.Label + " · " + field.Caption)
-		}
 		if box.Changed() {
 			r.emit(Edit, field.Name, strconv.FormatBool(value), "button")
 		}
@@ -292,12 +289,17 @@ func (r *Runtime) render(c *ui.Context, frame settingsview.Snapshot, embedded bo
 					}
 					scroll.Children(func() {
 						ui.Column(c).FillWidth().Gap(12).Children(func() {
-							if !embedded {
-								for _, category := range settingsview.Categories() {
-									if category.Value == settingsview.NormalizeCategory(v.Category) {
-										ui.Text(c, frame.Text(category.Label)).Bold().FontSize(15)
-									}
+							for _, category := range settingsview.Categories() {
+								if category.Value != settingsview.NormalizeCategory(v.Category) {
+									continue
 								}
+								if !embedded {
+									ui.Text(c, frame.Text(category.Label)).Bold().FontSize(15)
+								}
+								if category.Tooltip != "" {
+									ui.Text(c, frame.Text(category.Tooltip)).FontSize(12).TextColor(c.Theme().TextMuted).FillWidth()
+								}
+								break
 							}
 							for _, field := range frame.Fields() {
 								if v.Category != "" && settingsview.FieldCategory(field.Name) != v.Category {

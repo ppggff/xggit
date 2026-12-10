@@ -41,7 +41,7 @@ func TestSidebarColumnsAndHoverActions(t *testing.T) {
 		t.Fatal("idle actions visible")
 	}
 	tt.Move(leaf.X+4, leaf.Y+leaf.H/2)
-	if _, ok := tt.Find("⊘"); !ok {
+	if hide, ok := tt.Find("隐藏此引用"); !ok || markerInkColors(tt, hide) < 2 {
 		t.Fatal("hover actions unavailable")
 	}
 	checks := 0
@@ -50,19 +50,18 @@ func TestSidebarColumnsAndHoverActions(t *testing.T) {
 			checks++
 		}
 	}
-	// The button registers its accessible label and its drawn glyph.
-	if checks != 2 {
+	if checks != 1 {
 		t.Fatalf("hover renders %d scope checks", checks)
 	}
-	if more, ok := tt.Find("☆"); !ok || more.X+more.W > 282 {
-		t.Fatalf("actions intrude into scrollbar gutter: %v", more)
+	if selection, ok := tt.Find("加入/移出历史范围"); !ok || selection.X+selection.W != 284 {
+		t.Fatalf("rightmost button should meet the scrollbar gutter: %v", selection)
 	}
 	hovered, _ := tt.Find("a")
 	if hovered.X != leaf.X {
 		t.Fatal("hover shifted name")
 	}
 	tt.Move(295, 490)
-	if _, ok := tt.Find("⊘"); ok {
+	if _, ok := tt.Find("隐藏此引用"); ok {
 		t.Fatal("actions remained after mouse left")
 	}
 	s.current().included = map[string]bool{}
@@ -214,7 +213,7 @@ func TestMouseActionFocusDoesNotPinSidebarButtons(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt.Move(298, 398)
-	if _, ok := tt.Find("⊘"); ok {
+	if _, ok := tt.Find("隐藏此引用"); ok {
 		t.Fatal("mouse action focus pinned buttons after pointer left")
 	}
 	if _, ok := tt.Find("⋯"); ok {
@@ -261,51 +260,65 @@ func TestSidebarDisplayModesAndLegacyRestore(t *testing.T) {
 	}
 }
 
-func TestCurrentWorktreeCheckAlignsAndHidesOnHover(t *testing.T) {
+func TestSidebarSelectionAndFavoriteStayInTheirColumns(t *testing.T) {
 	for _, width := range []int{180, 235, 300} {
 		a := &App{prefs: defaults()}
-		s := &session{repo: &gitread.Repo{Path: "/repo", Common: "test", Branch: "main"}, refs: []gitread.Ref{{Name: "refs/heads/main", Kind: "branch"}}, worktrees: []gitread.Worktree{{Path: "/repo", Head: "abc", Branch: "refs/heads/main"}}}
-		if s.current() == nil {
-			s.pages = workspacenav.Of(newPage(s.repo, "history", "history"))
+		s := &session{
+			repo: &gitread.Repo{Path: "/repo", Common: "test", Branch: "main"},
+			refs: []gitread.Ref{{Name: "refs/heads/main", Kind: "branch"}, {Name: "refs/heads/topic", Kind: "branch"}},
+			worktrees: []gitread.Worktree{
+				{Path: "/repo", Head: "abc", Branch: "refs/heads/main"},
+				{Path: "/other", Head: "def", Branch: "refs/heads/topic"},
+			},
 		}
-		if s.current() == nil {
-			s.pages = workspacenav.Of(newPage(s.repo, "history", "history"))
-		}
-		s.current().collapsed = map[string]bool{}
-		if s.current() == nil {
-			s.pages = workspacenav.Of(newPage(s.repo, "history", "history"))
-		}
-		s.current().included = map[string]bool{"refs/heads/main": true}
-		s.current().hidden = map[string]bool{}
-		s.current().referenceMode = "selected"
+		p := newPage(s.repo, "history", "history")
+		s.pages = workspacenav.Of(p)
+		p.collapsed = map[string]bool{"收藏": true}
+		p.included = map[string]bool{"refs/heads/main": true}
+		p.referenceMode = "selected"
+		a.prefs.Stars[s.repo.Identity()] = []Bookmark{{Kind: "branch", Target: "refs/heads/main", Label: "main"}}
 		a.sessions = workspacenav.Of(s)
 		tt := ui.NewTester(func(c *ui.Context) { a.sidebar(c, s) }, width, 500)
-		idle, ok := tt.Find("当前工作区")
-		if !ok {
-			t.Fatal("missing current marker")
+		find := func(label string) ui.Rect {
+			t.Helper()
+			rect, ok := tt.Find(label)
+			if !ok {
+				t.Fatalf("width %d: missing %q", width, label)
+			}
+			return rect
 		}
-		branch, ok := tt.Find("历史范围标记")
-		if !ok || branch.X != idle.X || branch.W != idle.W {
-			t.Fatal("checks not aligned", width, idle, branch, ok)
+		hover := func(rect ui.Rect) { tt.Move(rect.X+2, rect.Y+rect.H/2) }
+		sameColumn := func(a, b ui.Rect) bool { return a.X == b.X && a.W == b.W && a.H == b.H }
+		current, selected, starred := find("当前工作区"), find("历史范围标记"), find("已收藏")
+		if !sameColumn(current, selected) || markerInkColors(tt, current) < 2 || markerInkColors(tt, starred) < 2 {
+			t.Fatal("idle markers missing or misaligned", width, current, selected, starred)
 		}
-		if markerInkColors(tt, idle) < 2 {
-			t.Fatal("current check is not visible")
+		hover(current)
+		if b := find("定位此工作区的 HEAD，不切换工作区"); b != current || markerInkColors(tt, b) < 2 {
+			t.Fatal("current worktree check moved or disappeared on hover", width, b, current)
 		}
-		tt.Move(float32(width)/2, idle.Y+idle.H/2)
-		if _, ok := tt.Find("◎"); !ok {
-			t.Fatalf("width %d: hover action did not appear", width)
+		hover(find("other · topic"))
+		if b := find("定位此工作区的 HEAD，不切换工作区"); !sameColumn(b, current) || !tt.HasText("＋") {
+			t.Fatal("unselected worktree plus is missing or misaligned", width, b, current)
 		}
-		if colors := markerInkColors(tt, idle); colors != 1 {
-			t.Fatal("current check not hidden on hover", colors)
+		hover(find("main"))
+		include, hide, favorite := find("加入/移出历史范围"), find("隐藏此引用"), find("收藏 / 取消收藏")
+		if include != selected || favorite != starred {
+			t.Fatal("hovered branch buttons moved from the idle markers", width, include, selected, favorite, starred)
 		}
-		hovered, _ := tt.Find("当前工作区")
-		if idle != hovered {
-			t.Fatalf("width %d: marker shifted on hover: %v -> %v", width, idle, hovered)
+		if include.W != 16 || include.H != 16 || hide.W != include.W || hide.H != include.H ||
+			favorite.W != include.W || favorite.H != include.H ||
+			hide.X-(favorite.X+favorite.W) != 2 || include.X-(hide.X+hide.W) != 2 ||
+			include.X+include.W != float32(width)-16 {
+			t.Fatal("branch buttons have inconsistent dimensions or gaps", width, include, hide, favorite)
+		}
+		hover(find("topic"))
+		if !sameColumn(find("加入/移出历史范围"), selected) || !sameColumn(find("收藏 / 取消收藏"), starred) {
+			t.Fatal("unselected branch actions do not align", width)
 		}
 		tt.Move(float32(width-2), 490)
-		restored, _ := tt.Find("当前工作区")
-		if restored != idle {
-			t.Fatal("marker shifted after hover", idle, restored)
+		if find("当前工作区") != current || find("历史范围标记") != selected || find("已收藏") != starred {
+			t.Fatal("idle markers moved after pointer left", width)
 		}
 	}
 }

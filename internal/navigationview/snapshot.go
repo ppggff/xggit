@@ -35,14 +35,27 @@ type MenuItem struct {
 	Disabled, Checked, Separator bool
 	Children                     []MenuItem
 }
+type SidebarSlot int
+
+const (
+	SidebarFavorite SidebarSlot = iota
+	SidebarVisibility
+	SidebarSelection
+	SidebarSlotCount
+)
+
 type QuickAction struct {
 	Key, Text, Label string
-	WideOnly         bool
+	Slot             SidebarSlot
+}
+type SidebarMarker struct {
+	Text, Label, Tooltip string
 }
 type SidebarRow struct {
-	Key, NativeKey, Label, LabelHead, LabelTail, Tooltip, Icon, ContextMarker, StatusMarker, StatusLabel, StatusTip string
-	Depth                                                                                                           int
-	Header, Folder, Reference, Closed, CustomOrder, Current                                                         bool
+	Key, NativeKey, Label, LabelHead, LabelTail, Tooltip, Icon, ContextMarker string
+	Depth                                                                     int
+	Header, Folder, Reference, Closed, CustomOrder                            bool
+	Markers                                                                   [SidebarSlotCount]SidebarMarker
 }
 type Candidate struct {
 	ID, Key, Title, Subtitle, Description, KindLabel, Icon, Mark string

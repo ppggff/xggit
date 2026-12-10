@@ -245,6 +245,9 @@ func navigationUISource(r *Report, rel string, file *ast.File) {
 				if _, ok := x.Type.(*ast.FuncType); ok {
 					issue("UI aliases callback")
 				}
+				if model && x.Name.Name == "SidebarSlot" && nodePublicationText(x.Type) != "int" {
+					issue("projection or report leaks authority field")
+				}
 				if fields, ok := x.Type.(*ast.StructType); ok {
 					for _, field := range fields.Fields.List {
 						text := settingsType(field.Type, aliases)
@@ -253,6 +256,11 @@ func navigationUISource(r *Report, rel string, file *ast.File) {
 							allowed = allowed || slices.Contains([]string{"ActionKind", "Sidebar", "Navigator", "FilePicker", "Style", "Reading", "stdwidgets.ListPosition", "[]MenuItem", "[]Choice", "[]SidebarRow", "[]Candidate", "[]FileRow", "[]string", "[]int"}, text)
 							for _, name := range field.Names {
 								allowed = allowed || x.Name.Name == "Icon" && name.Name == "Image" && text == "*ui.SVG" || x.Name.Name == "Snapshot" && !name.IsExported() && map[string]string{"values": "Values", "icons": "[]Icon", "labels": "map[string]string"}[name.Name] == text
+								allowed = allowed || x.Name.Name == "QuickAction" && name.Name == "Slot" && text == "SidebarSlot" ||
+									x.Name.Name == "SidebarRow" && name.Name == "Markers" && text == "[SidebarSlotCount]SidebarMarker"
+							}
+							if x.Name.Name == "SidebarMarker" {
+								allowed = text == "string"
 							}
 						} else {
 							allowed = allowed || slices.Contains([]string{"navigationview.ActionKind", "navigationview.Reading", "[]Action", "[]Input"}, text)
