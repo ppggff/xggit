@@ -26,19 +26,21 @@ type UIBlameNavigation struct {
 	NextGroupLine     int    `json:"nextGroupLine"`
 }
 type UIResultNavigation struct {
-	ProjectionToken string `json:"projectionToken,omitempty"`
-	SelectionToken  string `json:"selectionToken,omitempty"`
-	SelectionKey    string `json:"selectionKey,omitempty"`
-	SelectedCount   int    `json:"selectedCount"`
-	Kind            string `json:"kind"`
-	Count           int    `json:"count"`
-	Index           int    `json:"index"`
-	Path            string `json:"path,omitempty"`
-	Line            int    `json:"line,omitempty"`
-	Revision        string `json:"revision,omitempty"`
-	CanPrevious     bool   `json:"canPrevious"`
-	CanNext         bool   `json:"canNext"`
-	ContextState    string `json:"contextState,omitempty"`
+	ProjectionToken      string `json:"projectionToken,omitempty"`
+	SelectionToken       string `json:"selectionToken,omitempty"`
+	SelectionKey         string `json:"selectionKey,omitempty"`
+	SelectedCount        int    `json:"selectedCount"`
+	Kind                 string `json:"kind"`
+	Count                int    `json:"count"`
+	Index                int    `json:"index"`
+	Path                 string `json:"path,omitempty"`
+	Line                 int    `json:"line,omitempty"`
+	Revision             string `json:"revision,omitempty"`
+	CanPrevious          bool   `json:"canPrevious"`
+	CanNext              bool   `json:"canNext"`
+	ContextState         string `json:"contextState,omitempty"`
+	DisplayedContextPath string `json:"displayedContextPath,omitempty"`
+	DisplayedContextLine int    `json:"displayedContextLine,omitempty"`
 }
 
 func navigableBlameOID(id string) bool {
@@ -242,6 +244,8 @@ func blameNavigationState(p *page) *UIBlameNavigation {
 func resultNavigationState(p *page) *UIResultNavigation {
 	if p.kind == "search" {
 		v := &UIResultNavigation{ProjectionToken: resultProjectionToken(p), SelectionToken: resultSelectionToken(p), SelectionKey: resultProjection(p).value.SelectionKey, SelectedCount: p.matchSelected.Len(), Kind: "code", Count: len(p.matches), Revision: p.sourceRev, ContextState: loadState(p.searchReading.job, searchContextReady(p), false)}
+		display := displayedSearchContext(p)
+		v.DisplayedContextPath, v.DisplayedContextLine = display.hit.Path, display.hit.Line
 		if row := p.matchRow; row >= 0 && row < len(p.matches) {
 			v.Index = row + 1
 			v.Path = p.matches[row].Path

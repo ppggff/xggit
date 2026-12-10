@@ -75,7 +75,7 @@ Diff 行级现场标记的细线覆盖正文与行号槽，颜色随窗口主题
 
 ## 工作区标签、详情和列表悬停
 
-工作区文件目录、选中项及滚动锚点属于当前标签的文件阅读状态。返回同一标签时从本页安装，默认目录折起，工作区恢复沿用已保存的展开与阅读位置。暂存范围切换沿用 `comparison.configure`，目录用 `tree.expand`，文件用 `file.select`，由 `ui.state.repositories[].pages[]` 的 `comparison`、`expandedDirectories` 和 `reading` 查询。
+工作区文件目录、选中项及滚动锚点属于当前标签的文件阅读状态。默认目录折起。返回同一标签或重启时直接安装该页保存的展开与阅读位置，首次和后续后台工作区检查沿用当前目录状态。暂存范围切换沿用 `comparison.configure`，目录用 `tree.expand`，文件用 `file.select`，由 `ui.state.repositories[].pages[]` 的 `comparison`、`expandedDirectories` 和 `reading` 查询。
 
 标题栏详情开关沿用 `layout.panel`，传入当前页、`panel: "details"` 和布尔值 `visible`。`ui.state.repositories[].pages[]` 的 `detailsAvailable` 表示当前是否有可切换的区域，`detailsVisible` 保存该页的显示选择，默认显示。切换文件沿用当前页选择，跨页切换或重启直接安装对应页面状态。Todo 开始或恢复草稿时打开阅读区，编辑期间关闭操作不可用。工作区和储藏的列表单独显示时保留原分栏中的文件栏设置。
 
@@ -142,6 +142,12 @@ Diff 行级现场标记的细线覆盖正文与行号槽，颜色随窗口主题
 历史行的 `HEAD` 标签从仓库的 HEAD、分支和引用派生。同一行已有当前本地分支标签时省略重复名称。标签随仓库刷新、切页和重启重新生成，采用同一默认规则，无额外设置。`ui.state.repositories[].head` 和 `.branch` 查询对应仓库状态，标签菜单沿用 `clipboard.copy`、`worktree.activate` 和 `history.locate`。
 
 `history.scope` 取消最后一个包含的分支，或 `history.condition.remove` 移除最后一个分支条件后，范围回到 `all`，其余排除、路径和搜索条件继续生效。选择「清除以上条件」还会移除其余已应用条件。每页的 `referenceScope.input` 与 `referenceScope.applied` 分别反映请求和已安装范围，`historyWindow` 提供加载数量。关闭再重开直接恢复该页已保存范围，其他标签继续使用各自的选择。固定修订和显式提交选集保留它们的来源范围。
+
+历史重载的阅读状态属于原页。更新历史窗口期间，`selectedTarget` 和 `displayedTarget` 描述已打开的提交和文件。新窗口中的有效选择复用已有文件与阅读位置。选中提交变更后，`selectedTarget` 描述新目标，`displayedTarget` 继续描述原画面，直到原命令完成新详情交付。`history.search`、`history.order`、`history.filter.add`、`history.filters.clear`、`history.scope`、`page.refresh` 和历史撤销、重做沿用各自的命令。提交搜索时重置分支图的横向偏移。排序、刷新和仅调整引用范围时沿用已生效的搜索条件，保留搜索框草稿。重启和切标签按已保存的页面阅读状态恢复，无新增设置。
+
+代码搜索上下文属于当前搜索标签。`search.select` 和 `search.navigate` 提交选中位置。`resultNavigation.path` 与 `line` 返回当前结果，`displayedContextPath` 与 `displayedContextLine` 返回实际显示的上下文，尚未交付任何上下文时省略。`contextState` 描述当前请求。上下文等待时沿用上一份可读内容，失败时在阅读区显示错误。切换标签保留各自已完成的上下文，重启仅按工作区保存的查询、结果位置及阅读位置恢复。等待中的旧画面和手势属于运行时，无新增偏好。
+
+文件统计沿用文件阅读的原任务和 `filesView.statisticsLoading`。提示随任务显示，文件列表视口与锚点归当前标签。固定工具栏的焦点和按下状态属于当前原生控件；换页或重启重新安装控件，历史手势不保存和重放。
 
 Diff 的纵向偏移使用窗口逻辑点。相同布局恢复保存的偏移；当窗口变高使保存值越过内容底部时，恢复到新的合法底部。Mermaid 图形/源码模式继续属于文件；渲染预算、离屏取消信号及编码结果缓存属于运行中的窗口，切页时不会启动后台页的图表渲染。
 

@@ -207,7 +207,7 @@ func short(oid string, length int) string {
 }
 func (p *native) toolbar(c *ui.Context, frame blameview.Snapshot) {
 	values, document, options := frame.Values(), frame.Document(), frame.Options()
-	ui.Row(c.Key(values.Token)).FillWidth().MinWidth(0).Gap(5).Padding(4, 6).Children(func() {
+	ui.Row(c.Key("blame-toolbar")).FillWidth().MinWidth(0).Gap(5).Padding(4, 6).Children(func() {
 		ui.Text(c, "Blame · "+frame.Text("basename")+" @ "+short(document.Values().Revision, options.HashLength)).Bold().SingleLine().Ellipsis("…").MinWidth(0).Shrink(1).Grow(1).Tooltip(document.Values().Path + " @ " + document.Values().Revision)
 		for _, button := range []struct {
 			kind, label string
@@ -217,13 +217,16 @@ func (p *native) toolbar(c *ui.Context, frame blameview.Snapshot) {
 			{"previous-commit", "previous", options.UpIcon, values.PreviousDisabled},
 			{"next-commit", "next", options.DownIcon, values.NextDisabled},
 		} {
-			b := ui.ButtonBase(c).Role(ui.RoleButton).Label(frame.Text(button.label)).Tooltip(frame.Text(button.label+"-tip")).Disabled(values.Disabled || button.disabled).Size(24, 24)
+			enabled := !values.Disabled && !button.disabled
+			b := ui.ButtonBase(c.Key(button.kind)).Role(ui.RoleButton).Label(frame.Text(button.label)).Tooltip(frame.Text(button.label+"-tip")).Disabled(!enabled).Size(24, 24)
 			b.Children(func() { ui.Icon(c, button.icon).Size(14, 14) })
-			if b.Clicked() {
+			if stdwidgets.GuardedClick(b, values.Token, enabled) {
 				p.send(candidate(frame, button.kind, "button", -1))
 			}
 		}
-		if ui.Button(c, frame.Text("open")).Tooltip(frame.Text("open-tip")).Disabled(values.Disabled || values.OpenDisabled).Clicked() {
+		enabled := !values.Disabled && !values.OpenDisabled
+		open := ui.Button(c.Key("open"), frame.Text("open")).Tooltip(frame.Text("open-tip")).Disabled(!enabled)
+		if stdwidgets.GuardedClick(open, values.Token, enabled) {
 			p.send(candidate(frame, "open", "button", values.Selected))
 		}
 	})
@@ -242,11 +245,12 @@ func (r *Runtime) Render(c *ui.Context, frame blameview.Snapshot) Report {
 	if err := p.mount(frame); err != "" {
 		return Report{Error: err}
 	}
-	c = c.Key(struct{ Scene, Document string }{values.Scene, p.document})
+	c = c.Key(values.Scene)
 	options, document := frame.Options(), frame.Document()
 	area := ui.Column(c).Fill()
 	area.Children(func() {
 		p.toolbar(c, frame)
+		c := c.Key(p.document)
 		columns := []ui.TableColumn{{ID: "commit", Title: frame.Text("commit"), Width: float32(min(180, max(88, options.HashLength*7)))}}
 		keys := []string{"commit"}
 		if area.Bounds().W == 0 || area.Bounds().W >= 700 {

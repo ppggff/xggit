@@ -8,6 +8,7 @@ import (
 	"github.com/egoist/mygo/ui/editor"
 	"unicode/utf8"
 	"xggit/internal/filebodyview"
+	"xggit/internal/stdwidgets"
 	"xggit/internal/viewui"
 )
 
@@ -105,7 +106,7 @@ func (n *native) field(c *ui.Context, input ui.Element, values filebodyview.Valu
 		n.send(values, action)
 	}
 }
-func (n *native) barButton(c *ui.Context, values filebodyview.Values, icon, label string) ui.Element {
+func (n *native) barButton(c *ui.Context, values filebodyview.Values, icon, label string) bool {
 	options := n.frame.Options()
 	image := options.CloseIcon
 	if icon == "up" {
@@ -113,12 +114,12 @@ func (n *native) barButton(c *ui.Context, values filebodyview.Values, icon, labe
 	} else if icon == "down" {
 		image = options.DownIcon
 	}
-	b := ui.ButtonBase(c.Key(values.Token+":"+icon+":"+label)).Size(20, 20).Shrink(0).Radius(3).KeepFocus().Disabled(values.Disabled).Role(ui.RoleButton).Label(label).Tooltip(label)
+	b := ui.ButtonBase(c.Key(icon)).Size(20, 20).Shrink(0).Radius(3).KeepFocus().AccessDisabled(values.Disabled).Role(ui.RoleButton).Label(label).Tooltip(label)
 	if b.Hovered() {
 		b.Background(c.Theme().SurfaceHover)
 	}
 	b.Children(func() { ui.Icon(c, image).Size(12, 12).TextColor(c.Theme().Text) })
-	return b
+	return stdwidgets.GuardedClick(b, values.Token, !values.Disabled)
 }
 func (n *native) findPanel(c *ui.Context, bar ui.Element, f *stdreader.FindBar, values filebodyview.Values, target string) {
 	labels, t := n.frame.Options().ReaderLabels, c.Theme()
@@ -129,7 +130,7 @@ func (n *native) findPanel(c *ui.Context, bar ui.Element, f *stdreader.FindBar, 
 			edit := viewui.TextInput(c, key, values.DocumentID+":"+target+":find", *f.Query(), viewui.TextDecoration{})
 			input := edit.Element.Grow(1).MinWidth(0).Padding(3, 4).Background(t.Background).Border(1, t.Border).Radius(3).FontSize(t.FontSize - 1).Disabled(values.Disabled).Placeholder(labels.FindText).Label(labels.FindText)
 			n.field(c, input, values, target, "find", edit.Value)
-			if n.barButton(c, values, "close", labels.CloseFind).Clicked() {
+			if n.barButton(c, values, "close", labels.CloseFind) {
 				n.send(values, n.intent(values, target, "find.close", "button"))
 			}
 		})
@@ -140,14 +141,14 @@ func (n *native) findPanel(c *ui.Context, bar ui.Element, f *stdreader.FindBar, 
 					name, text, label string
 				}{{*f.CaseSensitive(), "caseSensitive", "Aa", labels.CaseSensitive}, {*f.WholeWord(), "wholeWord", "ab", labels.WholeWord}, {*f.Regexp(), "regexp", ".*", labels.Regexp}, {*f.InSelection(), "inSelection", "[ ]", labels.InSelection}} {
 					on := option.on
-					button := ui.ToggleBase(c.Key(fmt.Sprintf("%s:%s:%t", target, option.name, option.on)), &on).Size(20, 20).Shrink(0).Radius(3).KeepFocus().Disabled(values.Disabled).Label(option.label).Tooltip(option.label)
+					button := ui.ToggleBase(c.Key(option.name), &on).Size(20, 20).Shrink(0).Radius(3).KeepFocus().AccessDisabled(values.Disabled).Label(option.label).Tooltip(option.label)
 					if on {
 						button.Background(t.Accent.Alpha(.2)).TextColor(t.Accent)
 					} else if button.Hovered() {
 						button.Background(t.SurfaceHover)
 					}
 					button.Children(func() { ui.Text(c, option.text).FontSize(10) })
-					if button.Changed() {
+					if stdwidgets.GuardedClick(button, values.Token, !values.Disabled) && button.Changed() {
 						action := n.intent(values, target, "find.edit", "button")
 						action.Option, action.Enabled = option.name, on
 						n.send(values, action)
@@ -156,12 +157,12 @@ func (n *native) findPanel(c *ui.Context, bar ui.Element, f *stdreader.FindBar, 
 			})
 			ui.Row(c).Gap(2).Shrink(1).MinWidth(0).AlignItems(ui.Center).Children(func() {
 				ui.Text(c, f.Status()).Role(ui.RoleStatus).FontSize(10).TextColor(t.TextMuted).SingleLine().MinWidth(0).MaxWidth(70).Clip()
-				if n.barButton(c, values, "up", labels.Previous).Clicked() {
+				if n.barButton(c, values, "up", labels.Previous) {
 					action := n.intent(values, target, "find.move", "button")
 					action.Direction = "previous"
 					n.send(values, action)
 				}
-				if n.barButton(c, values, "down", labels.Next).Clicked() {
+				if n.barButton(c, values, "down", labels.Next) {
 					action := n.intent(values, target, "find.move", "button")
 					action.Direction = "next"
 					n.send(values, action)
@@ -179,7 +180,7 @@ func (n *native) gotoPanel(c *ui.Context, bar ui.Element, g *stdreader.GoToLineB
 			edit := viewui.TextInput(c, key, values.DocumentID+":"+target+":goto", *g.Text(), viewui.TextDecoration{})
 			input := edit.Element.Grow(1).MinWidth(0).Padding(3, 4).Background(t.Background).Border(1, t.Border).Radius(3).FontSize(t.FontSize - 1).Disabled(values.Disabled).Label(labels.GoToText).Placeholder(fmt.Sprintf("1–%d", g.LineCount()))
 			n.field(c, input, values, target, "goto", edit.Value)
-			if n.barButton(c, values, "close", labels.CloseGoTo).Clicked() {
+			if n.barButton(c, values, "close", labels.CloseGoTo) {
 				n.send(values, n.intent(values, target, "goto.close", "button"))
 			}
 		})

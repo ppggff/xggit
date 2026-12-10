@@ -24,7 +24,7 @@ func contentCommandDefinitions() []commandDefinition {
 }
 
 func contentAvailable(p *page) bool {
-	return readingPage(p) && !detailTargetPending(p) && p.currentPath != "" && !p.detailsHidden && p.restore == nil && p.restoreIdentity == nil && p.restoreDetail == nil && p.restoreReading == nil && !p.loadingSnapshot && p.fileJob.err == "" && !p.fileJob.busy && !p.detailJob.busy && !p.historyJob.busy && p.module == nil && !p.largeFile && (p.preview == 1 && p.hasSource() || p.preview == 0 && p.hasDiff())
+	return readingPage(p) && !detailTargetPending(p) && p.currentPath != "" && !p.detailsHidden && p.restore == nil && p.restoreIdentity == nil && p.restoreDetail == nil && p.restoreReading == nil && !p.loadingSnapshot && p.fileJob.err == "" && !p.fileJob.busy && !p.detailJob.busy && !historyReadReplacesDetail(p) && p.module == nil && !p.largeFile && (p.preview == 1 && p.hasSource() || p.preview == 0 && p.hasDiff())
 }
 func (a *App) contentCommandDisabled() string {
 	if a.workspaceModalOpen() {

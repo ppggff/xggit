@@ -130,6 +130,9 @@ func fileTreeUISource(r *Report, rel string, file *ast.File) {
 					allowed := []string{"Color", "SVG", "ListPosition"}
 					if view {
 						allowed = []string{"Context", "Menu", "Element", "OutlineState", "TableLayout", "Column", "Row", "Text", "ButtonBase", "Icon", "MenuButton", "OutlineTable", "TableColumn", "Span", "Center", "End", "RoleButton", "InputEvent", "InputKeyDown", "InputPointerDown", "InputPointerUp", "KeyEnter", "KeyEscape", "KeyUp", "KeyDown"}
+						if rel == "internal/filetreeui/view.go" && fn != nil && fn.Name.Name == "Render" {
+							allowed = append(allowed, "RoleStatus")
+						}
 					}
 					if !slices.Contains(allowed, x.Sel.Name) {
 						issue("UI uses unreviewed SDK entry")

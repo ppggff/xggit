@@ -324,9 +324,6 @@ func (p *native) context(c *ui.Context) {
 		p.contextElement = scroll
 		style := p.frame.Style()
 		scroll.Children(func() {
-			if !v.ContextReady {
-				return
-			}
 			lines := ui.Column(c).Padding(4, 8)
 			if style.WrapContext {
 				lines.FillWidth().MinWidth(0)
@@ -361,13 +358,14 @@ func (r *Runtime) Render(c *ui.Context, frame searchview.Snapshot, commands sear
 	if failure := p.mount(frame, commands); failure != "" {
 		return Report{Error: failure}
 	}
-	c = c.Key(struct{ Scene, Document string }{v.Scene, p.document})
+	c = c.Key(v.Scene)
 	ui.Column(c).Fill().Children(func() {
 		p.toolbar(c)
+		c := c.Key(p.document)
 		if v.Error != "" {
 			ui.Row(c).Padding(3, 7).Gap(5).Children(func() {
 				ui.Text(c, v.Error).TextColor(c.Theme().Danger).SingleLine().Ellipsis("…").Grow(1)
-				p.control(c, v.Retry)
+				p.control(c, "retry", v.Retry)
 			})
 		}
 		if v.FileError != "" {

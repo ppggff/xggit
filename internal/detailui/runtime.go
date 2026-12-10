@@ -251,25 +251,9 @@ func comparisonSwapButton(c *ui.Context, v detailview.Values, report *Report) {
 	// metadata updates only change whether a gesture may publish a command.
 	key := struct{ Action, Old, New string }{v.Swap.Key, v.Compared[0].OID, v.Compared[1].OID}
 	button := ui.Button(c.Key(key), v.Swap.Label).Label(v.Swap.Tooltip).Tooltip(v.Swap.Tooltip).AccessDisabled(v.Swap.Disabled)
-	type gesture struct{ held, blocked, releasedBlocked bool }
-	press := ui.Local(button, "swap-press", func() gesture { return gesture{} })
-	press.blocked = press.blocked || press.held && v.Swap.Disabled
-	button.ObserveInput(func(event ui.InputEvent) {
-		if event.Button != 0 {
-			return
-		}
-		switch event.Kind {
-		case ui.InputPointerDown:
-			*press = gesture{held: true, blocked: v.Swap.Disabled}
-		case ui.InputPointerUp:
-			press.releasedBlocked = press.held && (press.blocked || event.Canceled)
-			press.held = false
-		}
-	})
-	if button.Clicked() && !v.Swap.Disabled && !press.releasedBlocked {
+	if stdwidgets.GuardedClick(button, v.Swap.Key, !v.Swap.Disabled) {
 		emit(report, v.Swap.Key, "button")
 	}
-	press.releasedBlocked = false
 }
 
 func (r *Runtime) RenderDetail(c *ui.Context, frame detailview.Snapshot) (Slots, Report) {

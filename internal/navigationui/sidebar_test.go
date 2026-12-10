@@ -83,6 +83,41 @@ func TestNativePaneReadingVersionsAndSceneReset(t *testing.T) {
 	}
 }
 
+func TestSidebarRetainsQuickSlotAndRejectsPressFromOldProjection(t *testing.T) {
+	r := New()
+	v := navigationview.Values{Sidebar: navigationview.Sidebar{Scene: "scene", Token: "first", FilterKey: "filter", FilterLifetime: "native", Rows: []navigationview.SidebarRow{{Key: "ref", NativeKey: "ref", Label: "branch"}}}}
+	action := navigationview.QuickAction{Slot: navigationview.SidebarSelection, Key: "include", Text: "＋", Label: "Change scope"}
+	commands := navigationcommand.BindSidebar(nil, func(navigationcommand.Target) []navigationview.QuickAction {
+		return []navigationview.QuickAction{action}
+	})
+	var actions []Action
+	tt := ui.NewTester(func(c *ui.Context) {
+		report := r.Sidebar(c, navigationview.New(v, nil, nil), commands)
+		actions = append(actions, report.Actions...)
+	}, 320, 280)
+	row, _ := tt.Find("branch")
+	tt.Move(row.X+2, row.Y+row.H/2)
+	button, ok := tt.Find(action.Label)
+	if !ok {
+		t.Fatal("missing quick action")
+	}
+	x, y := button.X+button.W/2, button.Y+button.H/2
+	tt.Press(x, y)
+	v.Sidebar.Token, action.Key, action.Text = "second", "exclude", "✓"
+	tt.Frame()
+	if current, ok := tt.Find(action.Label); !ok || current != button {
+		t.Fatal("quick action moved or disappeared", current, button)
+	}
+	tt.Release(x, y)
+	if len(actions) != 0 {
+		t.Fatal("old press escaped the new command fence", actions)
+	}
+	tt.ClickAt(x, y)
+	if len(actions) != 1 || actions[0].Target != "exclude" || actions[0].Token != "second" {
+		t.Fatal("new click did not publish from its own projection", actions)
+	}
+}
+
 func TestCompactSidebarKeepsIndependentRangeAndDisplayIntents(t *testing.T) {
 	for _, width := range []float32{180, 239, 350} {
 		r := New()

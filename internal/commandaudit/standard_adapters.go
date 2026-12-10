@@ -30,12 +30,14 @@ func adapterMembers(pkg, adapter string) string {
 			return "Observation TextField"
 		case "collaborationui":
 			return "ListAnchor ContainVerticalScroll Observation TextField ListPosition SnapshotPosition RestorePosition PointerHeld"
-		case "shellui", "detailui", "filebodyui":
-			return "PointerHeld"
+		case "shellui", "filebodyui", "detailui":
+			return "PointerHeld GuardedClick"
 		case "historyui", "filetreeui":
 			return "ListAnchor ListPosition SnapshotPosition RestorePosition PointerHeld Observation ColumnResize"
-		case "logui", "blameui", "operationsui", "connectionui", "searchui", "navigationui":
+		case "logui", "operationsui", "connectionui":
 			return "ListAnchor ListPosition SnapshotPosition RestorePosition PointerHeld Observation"
+		case "blameui", "searchui", "navigationui":
+			return "ListAnchor ListPosition SnapshotPosition RestorePosition PointerHeld Observation GuardedClick"
 		}
 	}
 	return ""
@@ -46,6 +48,7 @@ func permittedAdapterPackage(rel, dep string) bool {
 }
 
 func standardAdapterSource(r *Report, rel string, file *ast.File) {
+	fixedToolbarKeys(r, rel, file)
 	pkg := path.Base(path.Dir(rel))
 	own := pkg == "stdreader" || pkg == "stdwidgets"
 	adapters := map[string]string{}
@@ -80,4 +83,52 @@ func standardAdapterSource(r *Report, rel string, file *ast.File) {
 		}
 		return true
 	})
+}
+
+// Fixed controls may use page, document and slot identities. Projection
+// versions and availability belong to the gesture guard.
+func fixedToolbarKeys(r *Report, rel string, file *ast.File) {
+	fixed := map[string][]string{
+		"internal/shellui/runtime.go":      {"RenderHeader", "button", "headerClick"},
+		"internal/blameui/runtime.go":      {"toolbar"},
+		"internal/searchui/widgets.go":     {"toolbar", "records", "control"},
+		"internal/filebodyui/bars.go":      {"barButton", "findPanel", "gotoPanel"},
+		"internal/detailui/runtime.go":     {"comparisonSwapButton"},
+		"internal/navigationui/sidebar.go": {"Sidebar", "sidebarActions"},
+	}[rel]
+	if len(fixed) == 0 {
+		return
+	}
+	for _, decl := range file.Decls {
+		fn, ok := decl.(*ast.FuncDecl)
+		if !ok || !slices.Contains(fixed, fn.Name.Name) {
+			continue
+		}
+		ast.Inspect(fn.Body, func(n ast.Node) bool {
+			call, ok := n.(*ast.CallExpr)
+			if !ok || len(call.Args) != 1 {
+				return true
+			}
+			method, ok := call.Fun.(*ast.SelectorExpr)
+			if !ok || method.Sel.Name != "Key" {
+				return true
+			}
+			key := call.Args[0]
+			// Resolve a local key variable written with := in this lexical scope.
+			if id, ok := key.(*ast.Ident); ok && id.Obj != nil {
+				if assignment, ok := id.Obj.Decl.(*ast.AssignStmt); ok && len(assignment.Rhs) == 1 {
+					key = assignment.Rhs[0]
+				}
+			}
+			ast.Inspect(key, func(n ast.Node) bool {
+				field, ok := n.(*ast.SelectorExpr)
+				if ok && (strings.HasSuffix(field.Sel.Name, "Token") || slices.Contains([]string{"Disabled", "Enabled", "Selected", "Generation"}, field.Sel.Name)) {
+					r.Violations = append(r.Violations, "fixed toolbar key depends on command state: "+rel+":"+fn.Name.Name)
+					return false
+				}
+				return true
+			})
+			return true
+		})
+	}
 }

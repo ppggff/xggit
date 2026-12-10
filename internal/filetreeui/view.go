@@ -59,9 +59,6 @@ func (r *Runtime) Render(c *ui.Context, frame filetreeview.Snapshot, menus filet
 			}
 			arrange.Children(func() { ui.Text(c, frame.Text("排列")+" ▾").SingleLine().FontSize(11).TextColor(c.Theme().Text) })
 		})
-		if v.StatisticsHint != "" {
-			ui.Text(c, v.StatisticsHint).SingleLine().TextColor(c.Theme().TextMuted)
-		}
 		if v.Error != "" {
 			ui.Text(c, v.Error).SingleLine().Ellipsis("…").FillWidth().TextColor(c.Theme().Danger).Tooltip(v.Error)
 		}
@@ -78,6 +75,11 @@ func (r *Runtime) Render(c *ui.Context, frame filetreeview.Snapshot, menus filet
 			}
 			p.outline(c, showStats, menus)
 			p.columnResize.Render(c, viewport, &p.tree.List.Columns, "name", frame.Text("调整文件名列宽"), v.Token, !changed && !v.Loading && p.tree.Rows() > 0)
+			if v.StatisticsHint != "" {
+				ui.Text(c.Key("statistics-status"), v.StatisticsHint).Role(ui.RoleStatus).Absolute().Bottom(3).Right(14).
+					MaxWidth(max(0, width-24)).PassThrough().Padding(3, 6).Radius(3).Background(c.Theme().Surface).
+					SingleLine().Ellipsis("…").TextColor(c.Theme().TextMuted)
+			}
 		})
 	})
 	if p.submitted {

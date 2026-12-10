@@ -50,8 +50,10 @@ func (a *App) search(p *page, remember ...bool) {
 	plan.recordValue = makeSearchRecord(&session{}, p, gitread.Query{}, true)
 	if !record {
 		plan.query.Text, plan.query.Regexp = p.searchReading.text, p.searchReading.regexp
+	}
+	if !record || p.searchReading.index != nil && plan.query.Text == p.searchReading.text && plan.query.Regexp == p.searchReading.regexp {
 		plan.saved = &savedPage{Reading: captureReading(p)}
-		if p.restoreSearch != nil {
+		if !record && p.restoreSearch != nil {
 			plan.saved, plan.restoring = p.restoreSearch, true
 			plan.query.Text, plan.query.Regexp = savedSearchQuery(plan.saved)
 		}
@@ -128,10 +130,14 @@ func discardSearchRead(plan *searchReadPlan) {
 func installSearchResult(plan *searchReadPlan, result searchReadResult) {
 	p := plan.page
 	p.captureSearchComponentPose()
+	previous := displayedSearchContext(p)
 	p.restoreSearch = nil
 	plan.installed = true
 	p.resetSearchResultState(result.data.Hits, result.data.Index, plan.query.Text, plan.query.Regexp)
 	restoreResultSelection(p, plan.saved)
+	if p.matchRow >= 0 && previous.id != "" && !plan.restoring {
+		p.searchReading.previous = previous
+	}
 	p.searchDocument = searchview.Document{}
 	p.searchReadingVersion++
 	p.searchDelivery = searchview.Delivery{}

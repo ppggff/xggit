@@ -2,11 +2,36 @@ package commandaudit
 
 import (
 	"encoding/json"
+	"go/parser"
+	"go/token"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 )
+
+func TestFixedToolbarKeysIgnoreCommandState(t *testing.T) {
+	for _, tc := range []struct {
+		key     string
+		blocked bool
+	}{
+		{`"open"`, false},
+		{`v.Token+":open"`, true},
+		{`struct{ Token, Slot string }{v.Token, "open"}`, true},
+		{`struct{ Scene, Slot string }{v.Scene, "open"}`, false},
+		{`fmt.Sprintf("%s:%t", slot, v.Disabled)`, true},
+	} {
+		f, err := parser.ParseFile(token.NewFileSet(), "runtime.go", "package blameui\nfunc toolbar(){ key := "+tc.key+"; c.Key(key) }", 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var r Report
+		fixedToolbarKeys(&r, "internal/blameui/runtime.go", f)
+		if (len(r.Violations) > 0) != tc.blocked {
+			t.Fatal(tc.key, r.Violations)
+		}
+	}
+}
 
 const fixture = `package app
 import u "github.com/egoist/mygo/ui"

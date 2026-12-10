@@ -20,6 +20,15 @@ type searchReading struct {
 	lines          []string
 	hits           map[int]gitread.Match
 	index          map[string]map[int]gitread.Match
+	previous       searchContextDisplay
+}
+
+type searchContextDisplay struct {
+	id    string
+	hit   gitread.Match
+	lines []string
+	hits  map[int]gitread.Match
+	x, y  float32
 }
 
 func (p *page) resetSearchResults(hits []gitread.Match, index map[string]map[int]gitread.Match, text string, regexp bool) {

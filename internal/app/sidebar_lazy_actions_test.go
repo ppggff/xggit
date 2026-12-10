@@ -1,9 +1,12 @@
 package app
 
 import (
+	"bytes"
+	"image"
 	"os/exec"
 	"path/filepath"
 	"testing"
+	"time"
 
 	"github.com/egoist/mygo/ui"
 )
@@ -57,6 +60,117 @@ func TestSidebarLazyMenusTargetWorktreePathInRealGit(t *testing.T) {
 		if r := choose(entry.name, "切换到此工作区"); r.CommandID != "worktree.activate" || r.Status != "completed" || s.repo.Path != entry.path || s.current().repo.Path != entry.path {
 			t.Fatal("menu activated the wrong worktree", r.Status, r.Error, s.repo.Path)
 		}
+	}
+}
+
+func TestSidebarScopePublishesHistoryWithoutFlashingInstalledDetail(t *testing.T) {
+	a, p, wait, main, topic := referenceFixture(t)
+	readRun(t, a, wait, "history.search", uiCommandArgs{Query: uiText("")})
+	runScope(t, a, wait, "only", main, nil)
+	readRun(t, a, wait, "file.select", uiCommandArgs{Path: "other.txt"})
+	p.fileFilter = "other"
+	tt := ui.NewTester(a.view, 1200, 720)
+	settleKeyboard(tt)
+	old, file, version := p.commit.OID, p.currentPath, p.bodyDocumentVersion
+	caseFrame := func() (ui.Rect, []byte) {
+		t.Helper()
+		pane, ok := tt.Find("New text")
+		if !ok || pane.W <= 8 || pane.H <= 8 {
+			t.Fatal("the installed Diff disappeared", pane)
+		}
+		var pixels []byte
+		im := tt.Image()
+		area := image.Rect(int(pane.X)+4, int(pane.Y)+4, int(pane.X+pane.W)-4, int(pane.Y+pane.H)-4).Intersect(im.Bounds())
+		for y := area.Min.Y; y < area.Max.Y; y++ {
+			start := im.PixOffset(area.Min.X, y)
+			pixels = append(pixels, im.Pix[start:start+4*area.Dx()]...)
+		}
+		return pane, pixels
+	}
+	oldPane, oldPixels := caseFrame()
+	queue := make(chan func(), 40)
+	a.uiPost = func(fn func()) { queue <- fn }
+	next := func() {
+		t.Helper()
+		select {
+		case fn := <-queue:
+			fn()
+			tt.Frame()
+		case <-time.After(8 * time.Second):
+			t.Fatal("missing async Git publication")
+		}
+	}
+	assertOldDiff := func() {
+		t.Helper()
+		bounds, pixels := caseFrame()
+		if bounds != oldPane || !bytes.Equal(pixels, oldPixels) {
+			t.Fatal("the same Diff repainted or moved before the new target was ready", oldPane, bounds)
+		}
+		if filter, _ := tt.Find("文件过滤"); filter.W == 0 {
+			t.Fatal("the installed file toolbar disappeared")
+		}
+		var state UIPageState
+		populateHistoryReadingState(&state, p)
+		if state.DisplayedTarget == nil || state.DisplayedTarget.Commit != old || state.DisplayedTarget.File != file {
+			t.Fatal("the command state query lost the frame still visible on screen", state.DisplayedTarget)
+		}
+	}
+	click := func(rowLabel, actionLabel string) string {
+		t.Helper()
+		row, ok := tt.Find(rowLabel)
+		if !ok {
+			t.Fatal("missing sidebar row", rowLabel)
+		}
+		tt.Move(row.X+2, row.Y+row.H/2)
+		order := len(a.commands.order)
+		if err := tt.Click(actionLabel); err != nil {
+			t.Fatal(err)
+		}
+		if len(a.commands.order) != order+1 || !p.historyJob.busy {
+			t.Fatal("scope click did not start exactly one history read", actionLabel, a.error)
+		}
+		return a.commands.order[order]
+	}
+	for _, label := range []string{"加入/移出历史范围", "隐藏此引用"} {
+		id := click(refLabel(topic), label)
+		assertOldDiff()
+		for p.historyJob.busy {
+			next()
+			assertOldDiff()
+		}
+		result := mustUICommandResult(t, a, id)
+		if result.Status != "completed" || p.detailJob.busy || p.commit.OID != old || p.currentPath != file || p.bodyDocumentVersion != version || p.fileFilter != "other" {
+			t.Fatal("scope edit restarted the current reading", label, result.Status, p.commit.OID, p.currentPath)
+		}
+	}
+	// Restore the topic and arrange for hiding main to leave only the older
+	// commit. Observe the published history before its new Diff can publish.
+	start := a.ExecuteUICommand(a.pageExportRequest("history.scope", uiCommandArgs{Page: p.id, Mode: "restore", Target: topic}))
+	for p.historyJob.busy {
+		next()
+	}
+	if got := mustUICommandResult(t, a, start.RequestID); got.Status != "completed" {
+		t.Fatal(got)
+	}
+	id := click(refLabel(main), "隐藏此引用")
+	for p.historyJob.busy {
+		assertOldDiff()
+		next()
+	}
+	if p.commit.OID == old || !p.detailJob.busy || renderedDetailPage(p).commit.OID != old {
+		t.Fatal("new history did not retain the previous displayed detail while reading the replacement")
+	}
+	assertOldDiff()
+	var pending UIPageState
+	populateHistoryReadingState(&pending, p)
+	if !pending.ReadingPending || pending.SelectedTarget == nil || pending.SelectedTarget.Commit != p.commit.OID || pending.SelectedTarget.File != "" {
+		t.Fatal("the command state query confused the requested and the displayed details", pending.SelectedTarget)
+	}
+	for p.detailJob.busy {
+		next()
+	}
+	if result := mustUICommandResult(t, a, id); result.Status != "completed" || renderedDetailPage(p) != p || p.bodyDocumentVersion == version {
+		t.Fatal("new detail did not install on its original command", result.Status)
 	}
 }
 

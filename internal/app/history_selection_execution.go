@@ -151,13 +151,17 @@ func (a *App) applyHistorySelection(e *uiCommandExecution, intent *historySelect
 	return nil
 }
 
+func historyReadReplacesDetail(p *page) bool {
+	return p.historyJob.busy && (p.historyState() == nil || p.restoreDetail != nil)
+}
+
 func displayedDetailPage(p *page) *page {
 	// A same-target read must not remount a live composer under a snapshot's
 	// identity. The old immutable body remains installed until publication.
 	if p.collaboration.Editing != "" && detailMatchesSnapshot(p) && p.currentPath == p.detailSnapshot.currentPath && !p.loadingSnapshot {
 		return p
 	}
-	pending := (p.selectionPending || p.detailJob.busy || p.historyJob.busy || p.fileJob.busy && !detailMatchesSnapshot(p)) && p.detailSnapshot != nil
+	pending := (p.selectionPending || p.detailJob.busy || historyReadReplacesDetail(p) || p.fileJob.busy && !detailMatchesSnapshot(p)) && p.detailSnapshot != nil
 	if pending && detailMatchesSnapshot(p) && p.currentPath == p.detailSnapshot.currentPath && p.pendingDetailMode == nil {
 		return p.detailSnapshot
 	}

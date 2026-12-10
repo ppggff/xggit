@@ -94,3 +94,31 @@ func PointerHeld(c *ui.Context) bool {
 	})
 	return *pressed
 }
+
+// GuardedClick keeps the visual key independent of the current intent. A
+// primary press that crosses an intent change or a disabled frame is stale.
+// Keyboard and accessibility activations use the current intent.
+func GuardedClick(button ui.Element, token string, enabled bool) bool {
+	type gesture struct {
+		token           string
+		held, blocked   bool
+		releasedBlocked bool
+	}
+	press := ui.Local(button, "guarded-press", func() gesture { return gesture{} })
+	press.blocked = press.blocked || press.held && (!enabled || press.token != token)
+	button.ObserveInput(func(event ui.InputEvent) {
+		if event.Button != 0 {
+			return
+		}
+		switch event.Kind {
+		case ui.InputPointerDown:
+			*press = gesture{held: true, blocked: !enabled, token: token}
+		case ui.InputPointerUp:
+			press.releasedBlocked = press.held && (press.blocked || press.token != token || event.Canceled)
+			press.held = false
+		}
+	})
+	clicked := button.Clicked() && enabled && !press.releasedBlocked
+	press.releasedBlocked = false
+	return clicked
+}

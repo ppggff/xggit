@@ -38,7 +38,9 @@ type detailReadPlan struct {
 	comparison               gitread.Comparison
 	mode, side, preview      int
 	scope                    string
-	full, preserve, pair     bool
+	full                     bool
+	preserveOnFileError      bool
+	pair                     bool
 	files                    detailread.FilesRequest
 	treeRequest              detailread.TreeRequest
 	mergeCache               *gitread.MergeChanges
@@ -77,18 +79,19 @@ func (a *App) prepareDetailRead(p *page, e *uiCommandExecution) (*detailReadPlan
 	p.treeJob.stop()
 	p.expandAllPending = false
 	p.directoryLoading = ""
-	plan := &detailReadPlan{owner: s, page: p, repo: p.repo, guard: guard, execution: e, job: &p.detailJob, kind: detailChanges, sourceKey: fileBodyPoseKey(p), selection: p.selected.revision, pendingMode: p.pendingDetailMode, pendingSide: p.pendingFileSide, comparison: p.comparison, mode: requestedDetailMode(p), side: p.side, preview: p.preview, scope: p.scope, full: p.fullContext, preserve: p.pendingDetailMode != nil}
+	modeChange := p.pendingDetailMode != nil
+	plan := &detailReadPlan{owner: s, page: p, repo: p.repo, guard: guard, execution: e, job: &p.detailJob, kind: detailChanges, sourceKey: fileBodyPoseKey(p), selection: p.selected.revision, pendingMode: p.pendingDetailMode, pendingSide: p.pendingFileSide, comparison: p.comparison, mode: requestedDetailMode(p), side: p.side, preview: p.preview, scope: p.scope, full: p.fullContext, preserveOnFileError: modeChange}
 	plan.pair = p.explicitCommitComparison()
 	if plan.pair {
 		plan.endpoints = p.comparisonCommitPair()
 	}
 	path := p.restoreFile
-	if plan.preserve && path == "" {
+	if modeChange && path == "" {
 		if other := p.savedOtherFilesMode(plan.mode); other != nil {
 			path = other.Path
 		}
 	}
-	plan.files = detailread.FilesRequest{Comparison: plan.comparison, Mode: plan.mode, Scope: plan.scope, FilterPath: p.queryPath, RestorePath: path, OnlyFile: p.kind == "file" && p.onlyFile, Follow: p.follow, Tips: append([]string(nil), p.query.Tips...), ExactPath: plan.preserve}
+	plan.files = detailread.FilesRequest{Comparison: plan.comparison, Mode: plan.mode, Scope: plan.scope, FilterPath: p.queryPath, RestorePath: path, OnlyFile: p.kind == "file" && p.onlyFile, Follow: p.follow, Tips: append([]string(nil), p.query.Tips...), ExactPath: modeChange}
 	if missingShallowParent(p) {
 		plan.kind = detailShallow
 		return plan, nil
@@ -106,7 +109,7 @@ func (a *App) prepareDetailRead(p *page, e *uiCommandExecution) (*detailReadPlan
 			chosen = p.currentPath
 		}
 		plan.whole = p.wholeTree || p.flatFiles
-		plan.treeRequest = detailread.TreeRequest{Revision: plan.comparison.New, Path: chosen, Dirs: model.dirs, Full: model.full, FullLoaded: model.fullLoaded, Whole: plan.whole, ExactPath: plan.preserve}
+		plan.treeRequest = detailread.TreeRequest{Revision: plan.comparison.New, Path: chosen, Dirs: model.dirs, Full: model.full, FullLoaded: model.fullLoaded, Whole: plan.whole, ExactPath: modeChange}
 		if plan.comparison.Old != "" || plan.comparison.Scope != "" {
 			comparison := plan.comparison
 			plan.treeRequest.Comparison = &comparison
@@ -177,7 +180,7 @@ func (a *App) readFileSide(e *uiCommandExecution, p *page, v *readingTransitionI
 		e.fail("missing_detail_contract", err.Error())
 		return
 	}
-	plan.kind, plan.job, plan.mode, plan.side, plan.file, plan.preserve = detailSide, &p.fileJob, v.mode, v.nextSide, p.file, true
+	plan.kind, plan.job, plan.mode, plan.side, plan.file, plan.preserveOnFileError = detailSide, &p.fileJob, v.mode, v.nextSide, p.file, true
 	if plan.file.Path == "" {
 		e.fail("missing_detail_contract", "文件版本缺少实际文件目标")
 		return
@@ -238,7 +241,7 @@ func (a *App) beginDetailRead(plan *detailReadPlan, parent *uiCommandTask) {
 	}
 	reader, repo := a.fileReader(), plan.repo
 	file := detailread.FileRequest{Comparison: plan.comparison, Mode: plan.mode, Side: plan.side, Scope: plan.scope, Limit: gitread.MaxBlob, Strict: plan.kind == detailSide}
-	preserve, key := plan.preserve, plan.treeKey
+	preserveOnFileError, key := plan.preserveOnFileError, plan.treeKey
 	a.runTask(plan.execution, parent, plan.job, plan.repo.Location(), operation, plan.resources, discardCanceledRead, func(ctx context.Context) (func(), error) {
 		var read selectedFileResult
 		var pending *gitread.PendingMerge
@@ -260,7 +263,7 @@ func (a *App) beginDetailRead(plan *detailReadPlan, parent *uiCommandTask) {
 		if tree := data.Tree; tree != nil {
 			result.directory = &directoryTree{key: key, comparison: file.Comparison, changes: tree.Changes, statisticsError: tree.StatisticsError, dirs: tree.Dirs, failed: map[string]string{}, full: tree.Full, fullLoaded: tree.FullLoaded}
 		}
-		if preserve && result.contentError != nil {
+		if preserveOnFileError && result.contentError != nil {
 			result.failure = result.contentError
 		}
 		if err := ctx.Err(); err != nil {
@@ -523,7 +526,7 @@ func (a *App) installDetailResult(plan *detailReadPlan, result detailReadResult)
 		p.comparisonEndpoints = result.endpoints
 	}
 	installIdentity := setFileIdentity
-	if plan.preserve {
+	if plan.pendingMode != nil {
 		if saved := p.changeFilesMode(plan.mode); saved != nil {
 			installIdentity = func(p *page, f gitread.File) {
 				p.restoreFilesPosition(decodeUiListPosition(saved.Position), saved.Anchor)
@@ -565,7 +568,7 @@ func (a *App) installDetailResult(plan *detailReadPlan, result detailReadResult)
 		if result.chosen.Path == "" {
 			p.preview = 1
 			p.message = "选择文件查看内容"
-			if plan.preserve && plan.treeRequest.Path != "" {
+			if plan.pendingMode != nil && plan.treeRequest.Path != "" {
 				p.message = "当前文件在此视图中不可见"
 			}
 		}

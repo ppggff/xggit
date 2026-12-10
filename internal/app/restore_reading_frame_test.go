@@ -170,6 +170,85 @@ func TestRestoredCodeReadingThroughWorkspaceStartup(t *testing.T) {
 	}
 }
 
+func TestRestoredWorkingDirectoryExpansionThroughWorkspaceStartup(t *testing.T) {
+	a, history, wait := readingFixture(t)
+	const folder = "deep/nested"
+	const selected = folder + "/example-020.txt"
+	for i := 1; i <= 30; i++ {
+		path := filepath.Join(history.repo.Path, fmt.Sprintf("%s/example-%03d.txt", folder, i))
+		if err := os.WriteFile(path, []byte("original\n"), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	creationGit(t, history.repo.Path, "add", folder)
+	creationGit(t, history.repo.Path, "commit", "-m", "Add files in one directory")
+	for i := 1; i <= 30; i++ {
+		path := filepath.Join(history.repo.Path, fmt.Sprintf("%s/example-%03d.txt", folder, i))
+		if err := os.WriteFile(path, []byte("original\nworking change\n"), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	readRun(t, a, wait, "workspace.open", uiCommandArgs{})
+	readRun(t, a, wait, "file.select", uiCommandArgs{Path: selected})
+	readRun(t, a, wait, "tree.expand", uiCommandArgs{Tree: "files", Target: folder, Expanded: uiBool(false)})
+	readRun(t, a, wait, "tree.expand", uiCommandArgs{Tree: "files", Target: folder, Expanded: uiBool(true)})
+	a.loadWorkspace()
+	if err := a.checkpoint(true); err != nil {
+		t.Fatal(err)
+	}
+	a.resume.store.Close()
+
+	b := &App{}
+	b.load()
+	catalogLoadForTest(t, b)
+	b.refreshTheme()
+	queue := fileSelectionQueue(b)
+	b.restore, b.restoreActive = b.prefs.OpenSessions, b.prefs.ActiveRepo
+	b.pendingRestores = map[string]savedSession{}
+	for _, saved := range b.restore {
+		b.openQueue = append(b.openQueue, saved.Path)
+		b.pendingRestores[saved.Path] = saved
+	}
+	b.nextOpen()
+	t.Cleanup(func() {
+		for _, s := range b.sessions.All() {
+			s.stop()
+		}
+		if b.bindingFactory != nil {
+			b.bindingFactory.Close()
+		}
+	})
+	view := ui.NewTester(b.view, 1380, 920)
+	for b.openJob.busy || len(b.openQueue) > 0 || b.current() != nil && (b.current().current().historyJob.busy || b.current().current().detailJob.busy || b.current().current().fileJob.busy || b.current().current().statsJob.busy) {
+		fileSelectionApply(t, queue)
+		view.Frame()
+	}
+	if b.current() == nil {
+		t.Fatal("workspace failed to open", b.error)
+	}
+	work := b.current().current()
+	view.Frame()
+	if work.kind != "working" || work.currentPath != selected || !work.hasDiff() || !work.openDirs.Has(folder) {
+		t.Fatalf("working page did not restore file and directory: kind=%s path=%s open=%v error=%s", work.kind, work.currentPath, capturePage(work).OpenDirs, b.error)
+	}
+	position, anchor := work.fileTreeViewport()
+	b.maintainExternalReads()
+	externalDrain(t, b, work, queue)
+	if !work.externalDirty {
+		t.Fatal("initial observation did not schedule worktree revalidation")
+	}
+	b.maintainExternalReads()
+	externalDrain(t, b, work, queue)
+	view.Frame()
+	gotPosition, gotAnchor := work.fileTreeViewport()
+	if work.externalDirty || work.currentPath != selected || !work.hasDiff() || !work.openDirs.Has(folder) || gotPosition != position || gotAnchor != anchor {
+		t.Fatalf("initial worktree revalidation changed file-tree reading: path=%s open=%v position=%+v anchor=%q, want %+v %q", work.currentPath, capturePage(work).OpenDirs, gotPosition, gotAnchor, position, anchor)
+	}
+	if len(b.commands.order) != 0 {
+		t.Fatal("workspace startup replayed user commands")
+	}
+}
+
 func TestPendingRestoredReadingSnapshotIsDetachedAndTargetBound(t *testing.T) {
 	_, _, p := operationFixture(t)
 	saved := savedPage{CurrentPath: "fixture.txt", SourceRev: "selected", Comparison: gitread.Comparison{Old: "parent", New: "selected"}, Preview: 1,

@@ -4,6 +4,7 @@ import (
 	"github.com/egoist/mygo/ui"
 	"xggit/internal/navigationcommand"
 	"xggit/internal/navigationview"
+	"xggit/internal/stdwidgets"
 	"xggit/internal/viewui"
 )
 
@@ -22,10 +23,14 @@ func (p *nativePane) sidebarActions(c *ui.Context, item navigationview.SidebarRo
 		ui.Text(c, text).FontSize(10).FontWeight(400).TextColor(c.Theme().TextMuted)
 	}
 	focused := false
+	slots := [navigationview.SidebarSlotCount]string{
+		navigationview.SidebarFavorite: "favorite", navigationview.SidebarVisibility: "visibility", navigationview.SidebarSelection: "selection",
+	}
 	for slot, action := range actions {
+		key := item.NativeKey + ":action:" + slots[slot]
 		if action.Key == "" {
 			marker := item.Markers[slot]
-			cell := ui.Row(c).Size(sidebarActionSize, sidebarActionSize).Shrink(0).AlignItems(ui.Center).Justify(ui.Center)
+			cell := ui.Row(c.Key(key)).Size(sidebarActionSize, sidebarActionSize).Shrink(0).AlignItems(ui.Center).Justify(ui.Center)
 			if marker.Text != "" {
 				cell.Role(ui.RoleImage).Label(marker.Label).Tooltip(marker.Tooltip).Children(func() {
 					drawGlyph(marker.Text)
@@ -33,15 +38,15 @@ func (p *nativePane) sidebarActions(c *ui.Context, item navigationview.SidebarRo
 			}
 			continue
 		}
-		b := ui.ButtonBase(c.Key(item.NativeKey+":"+action.Key)).Role(ui.RoleButton).Label(action.Label).Tooltip(action.Label).
+		b := ui.ButtonBase(c.Key(key)).Role(ui.RoleButton).Label(action.Label).Tooltip(action.Label).
 			Size(sidebarActionSize, sidebarActionSize).Shrink(0).Padding(0).AlignItems(ui.Center).Justify(ui.Center).Radius(3)
-		b = p.focus.Bind(c, b, "action:"+item.Key+":"+action.Label, true)
+		b = p.focus.Bind(c, b, key, true)
 		focused = focused || b.FocusVisible()
 		if b.Hovered() || b.FocusVisible() {
 			b.Background(c.Theme().SurfaceHover)
 		}
 		b.Children(func() { drawGlyph(action.Text) })
-		if b.Clicked() {
+		if stdwidgets.GuardedClick(b, base.Token+":"+action.Key, true) {
 			choice := base
 			choice.Kind, choice.Target, choice.Source, choice.SidebarTarget = navigationview.SidebarQuick, action.Key, "button", target
 			p.report.Actions = append(p.report.Actions, choice)
@@ -88,7 +93,7 @@ func (r *Runtime) Sidebar(c *ui.Context, frame navigationview.Snapshot, commands
 				if input.Changed() {
 					p.action(base, navigationview.Preference, "query", edit.Value, "", "", "button", false)
 				}
-				if s.Filter != "" && p.button(c, s.Token+":clear", "close", frame.Text("清除侧栏过滤")).Size(22, 24).Clicked() {
+				if s.Filter != "" && stdwidgets.GuardedClick(p.button(c, "clear", "close", frame.Text("清除侧栏过滤")).Size(22, 24), s.Token, true) {
 					p.action(base, navigationview.Preference, "query", "", "", "", "button", false)
 				}
 			})
@@ -97,13 +102,13 @@ func (r *Runtime) Sidebar(c *ui.Context, frame navigationview.Snapshot, commands
 			if s.AllClosed {
 				icon, label, tip = "expand", "展开侧栏分组", "展开全部分组和目录"
 			}
-			if p.button(c, s.Token+":expand", icon, frame.Text(label)).Tooltip(frame.Text(tip)).Clicked() {
+			if stdwidgets.GuardedClick(p.button(c, "expand", icon, frame.Text(label)).Tooltip(frame.Text(tip)), s.Token, true) {
 				p.action(base, navigationview.Expand, "", "", "", "", "button", s.AllClosed)
 			}
 		})
 		ui.Row(c).FillWidth().MinWidth(0).Gap(4).AlignItems(ui.Center).Children(func() {
-			p.scopeMenu(c, s.Token+":scope", s.ScopeLabel, commands, base).Label(frame.Text("历史范围")).Tooltip(s.ScopeTip).Grow(1).MinWidth(0).Shrink(1)
-			ui.ButtonBase(c.Key(s.Token+":options")).Menu(func(menu *ui.Menu) {
+			p.scopeMenu(c, "scope", s.ScopeLabel, commands, base).Label(frame.Text("历史范围")).Tooltip(s.ScopeTip).Grow(1).MinWidth(0).Shrink(1)
+			ui.ButtonBase(c.Key("options")).Menu(func(menu *ui.Menu) {
 				p.sidebarMenu(menu, commands, navigationcommand.Target{Area: "options"}, base)
 			}).Label(frame.Text("侧栏选项")).Tooltip(frame.Text("侧栏排序与显示；不改变历史范围")).Size(26, 24).Shrink(0).Children(func() { p.icon(c, "settings").Size(14, 14) })
 		})
@@ -167,7 +172,7 @@ func (r *Runtime) Sidebar(c *ui.Context, frame navigationview.Snapshot, commands
 							}
 						})
 					})
-					if button.Clicked() {
+					if stdwidgets.GuardedClick(button, base.Token, true) {
 						p.action(base, navigationview.Navigate, "", "", item.Key, "activate", "button", false)
 					}
 					if !item.Header && !item.Folder {

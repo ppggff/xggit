@@ -53,6 +53,11 @@ func (a *App) prepareSearchContext(p *page, e *uiCommandExecution) (*searchConte
 func installSearchContextTarget(plan *searchContextRead) {
 	p := plan.page
 	v := &p.searchReading
+	if plan.hit.Line == 0 || plan.cached {
+		v.previous = searchContextDisplay{}
+	} else if current := installedSearchContext(p); current.id != "" {
+		v.previous = current
+	}
 	v.job.stop()
 	v.job.err = ""
 	v.row = plan.row
@@ -162,6 +167,7 @@ func installSearchContextResult(plan *searchContextRead, result searchContextRes
 	}
 	p := plan.page
 	p.searchReading.path, p.searchReading.lines, p.searchReading.hits = plan.hit.Path, result.lines, plan.hits
+	p.searchReading.previous = searchContextDisplay{}
 }
 func (a *App) publishCommandSearchContext(plan *searchContextRead, result searchContextResult) bool {
 	if !a.searchContextReadCurrent(plan) || plan.execution == nil || plan.task == nil {

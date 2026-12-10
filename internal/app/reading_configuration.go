@@ -177,6 +177,13 @@ func (a *App) applyReadingConfiguration(v *readLifecycleIntent) error {
 	}
 	if v.id == "comparison.configure" || v.id == "comparison.swap" {
 		a.readCommandDetail(a.commands.active, p)
+	} else if v.id == "history.order" {
+		q := cloneUIQuery(p.query)
+		q.Skip, q.Limit = 0, a.historyBatchSize()
+		if p.dynamicReferences() {
+			q.Tips = s.tips(p)
+		}
+		a.historyMode(s, p, false, a.prefs.HistoryBatch == 0, q)
 	} else {
 		a.history(s, p, false)
 	}

@@ -86,7 +86,8 @@ func (a *App) projectSearch(c *ui.Context, s *session, p *page) searchFrame {
 		p.searchDocument = searchview.NewDocument(searchview.DocumentValues{ID: document, Revision: p.sourceRev, Query: p.searchReading.text, Regexp: p.searchReading.regexp, Subset: len(p.searchSubset) > 0}, rows)
 	}
 	text := func(key string) string { return tr(c, key) }
-	v := searchview.Values{NoRowHover: a.prefs.noListHover("search"), NoRecordHover: a.prefs.noListHover("search-records"), Scene: f.scene, Token: f.token, SelectionToken: resultSelectionToken(p), SelectedRow: p.matchRow, Files: p.searchReading.files, Disabled: p.loadingSnapshot || p.restoreIdentity != nil, Loading: p.historyJob.busy, Ready: p.searchReading.index != nil, Stale: p.queryText != p.searchReading.text || p.searchRegexp != p.searchReading.regexp, RecordsOpen: p.searchRecords.open, Delivery: p.searchDelivery, Error: jobErrorFor(c, &p.historyJob), ContextID: searchContextIdentity(p), ContextReady: searchContextReady(p), ContextError: jobErrorFor(c, &p.searchReading.job), FileError: jobErrorFor(c, &p.fileJob)}
+	displayed := displayedSearchContext(p)
+	v := searchview.Values{NoRowHover: a.prefs.noListHover("search"), NoRecordHover: a.prefs.noListHover("search-records"), Scene: f.scene, Token: f.token, SelectionToken: resultSelectionToken(p), SelectedRow: p.matchRow, Files: p.searchReading.files, Disabled: p.loadingSnapshot || p.restoreIdentity != nil, Loading: p.historyJob.busy, Ready: p.searchReading.index != nil, Stale: p.queryText != p.searchReading.text || p.searchRegexp != p.searchReading.regexp, RecordsOpen: p.searchRecords.open, Delivery: p.searchDelivery, Error: jobErrorFor(c, &p.historyJob), ContextID: displayed.id, ContextReady: searchContextReady(p), ContextError: jobErrorFor(c, &p.searchReading.job), FileError: jobErrorFor(c, &p.fileJob)}
 	v.DetailsHidden = p.detailsHidden
 	key := pageFocusKey(p, "query")
 	v.Query = searchview.Field{Key: key, Lifetime: a.textLifetime(key), Value: p.queryText, Label: text("代码搜索输入")}
@@ -111,20 +112,21 @@ func (a *App) projectSearch(c *ui.Context, s *session, p *page) searchFrame {
 		v.Retry = f.control(text("重试"), "", "page.query.retry", uiCommandArgs{}, p.historyJob.busy, false)
 	}
 	context := []searchview.Row{}
-	if row := p.matchRow; row >= 0 && row < len(p.matches) {
+	if displayed.id != "" {
+		hit := displayed.hit
+		v.ContextTitle = fmt.Sprintf("%s:%d", hit.Path, hit.Line)
+		for i := max(0, hit.Line-4); i < min(len(displayed.lines), hit.Line+3); i++ {
+			line := searchview.Row{Line: i + 1, Text: displayed.lines[i]}
+			if match, ok := displayed.hits[i+1]; ok && match.Text == line.Text {
+				for _, r := range match.Ranges {
+					line.Ranges = append(line.Ranges, searchview.TextRange{Start: r.Start, End: r.End})
+				}
+			}
+			context = append(context, line)
+		}
+	} else if row := p.matchRow; row >= 0 && row < len(p.matches) {
 		hit := p.matches[row]
 		v.ContextTitle = fmt.Sprintf("%s:%d", hit.Path, hit.Line)
-		if v.ContextReady {
-			for i := max(0, hit.Line-4); i < min(len(p.searchReading.lines), hit.Line+3); i++ {
-				line := searchview.Row{Line: i + 1, Text: p.searchReading.lines[i]}
-				if match, ok := p.searchReading.hits[i+1]; ok && match.Text == line.Text {
-					for _, r := range match.Ranges {
-						line.Ranges = append(line.Ranges, searchview.TextRange{Start: r.Start, End: r.End})
-					}
-				}
-				context = append(context, line)
-			}
-		}
 	}
 	records := []searchview.Record{}
 	for _, starred := range []bool{true, false} {
@@ -151,6 +153,9 @@ func (a *App) projectSearch(c *ui.Context, s *session, p *page) searchFrame {
 	bg, fg := searchThemeColors(c.Theme().Dark)
 	style := searchview.Style{WrapContext: a.prefs.SearchContextWrap, HashLength: hashLength(a.prefs.HashLength), ContextFont: a.prefs.Font, ContextFontSize: a.prefs.FontSize, InputDecorated: widgetDecorated(c, "input.border", a), InputBorder: paletteWidget(c, "input.border", a), MatchBackground: a.themeColor("search.match.background", bg), MatchText: a.themeColor("search.match.text", fg)}
 	reading := searchview.Reading{Version: p.searchReadingVersion, LayoutVersion: a.tabLayouts[p.kind].revision, Position: p.searchPosition, ContextX: p.searchContextX, ContextY: p.searchContextY, Split: a.layoutSize("search-results", p)}
+	if displayed.id != "" {
+		reading.ContextX, reading.ContextY = displayed.x, displayed.y
+	}
 	columns := historyColumnValues(a.tabLayouts[p.kind].Primary)
 	reading.Order = columns.Order
 	for _, w := range columns.Widths {

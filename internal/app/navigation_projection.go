@@ -86,7 +86,6 @@ func (a *App) sidebarProjection(c *ui.Context, owner *session) navigationFrame {
 	if sidebarMode(owner) == "隐藏的" {
 		v.Empty = localize(c.Locale(), "没有手动隐藏的引用")
 	}
-	ownerKey := a.sidebarOwnerIdentity(owner)
 	bookmarks := a.prefs.Stars[owner.repo.Identity()]
 	favorites := make(map[bookmarkKey]bool, len(bookmarks))
 	for _, bookmark := range bookmarks {
@@ -103,7 +102,7 @@ func (a *App) sidebarProjection(c *ui.Context, owner *session) navigationFrame {
 			tip = localize(c.Locale(), "展开/收起分组 · ") + row.Path
 		}
 		closed := view.closed(row.Target)
-		value := navigationview.SidebarRow{Key: key, NativeKey: preferenceKey([]any{ownerKey, row, closed}), Label: label, Tooltip: tip, Icon: sidebarIcon(row), Depth: row.Depth, Header: row.Header, Folder: row.Folder, Reference: isReference(row), Closed: closed}
+		value := navigationview.SidebarRow{Key: key, NativeKey: f.scene + ":" + key, Label: label, Tooltip: tip, Icon: sidebarIcon(row), Depth: row.Depth, Header: row.Header, Folder: row.Folder, Reference: isReference(row), Closed: closed}
 		if value.Reference {
 			value.LabelHead, value.LabelTail = branchNameParts(label)
 		}
@@ -232,16 +231,4 @@ func (a *App) navigatorCandidateIdentity(candidate navCandidate) string {
 		}
 	}
 	return preferenceKey([]any{operation, a.commandRun(), a.navigator.query, a.navigator.category, source(a.current()), source(candidate.Owner), pageKey, refs, candidate.ID, candidate.Kind, candidate.Target, candidate.Path, candidate.Command, candidate.Disabled, a.commands.definitions.key})
-}
-
-// Cursor movement does not change a row's target. Native activation/focus must
-// survive it, while a changed repository/page/ref/filter/preference does not.
-// The shared part of each native row identity includes the original owner and
-// reference state. Encode it once per projection, then bind each row to it.
-func (a *App) sidebarOwnerIdentity(owner *session) string {
-	current := ""
-	if p := owner.current(); p != nil {
-		current = fmt.Sprintf("%p:%d", p, p.commandInstance)
-	}
-	return preferenceKey([]any{a.sidebarScene(owner), current, owner.navigationReferencesToken(), owner.current().sideFilter, owner.current().sideSort, owner.current().sideMode, owner.current().groupSort, owner.current().included, owner.current().hidden, a.prefs.Stars[owner.repo.Identity()]})
 }

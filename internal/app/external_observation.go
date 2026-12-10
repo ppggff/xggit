@@ -349,7 +349,7 @@ func (a *App) readExternalPage(s *session, p *page) {
 			s.external.failed(p.repo, err)
 			return
 		}
-		plan.snapshot, plan.preserve, plan.resources = true, true, resources
+		plan.snapshot, plan.preserveOnFileError, plan.resources = true, true, resources
 		if p.kind == "compare" && p.comparison.New == "WORKTREE" {
 			plan.kind = detailSide
 			plan.file = p.file

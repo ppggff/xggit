@@ -62,9 +62,8 @@ func emit(report *Report, key, source string) {
 		report.Actions = append(report.Actions, Action{Scene: report.Scene, Token: report.Token, Key: key, Source: source})
 	}
 }
-func button(c *ui.Context, control shellview.Control, icon *ui.SVG, token string) ui.Element {
-	key := struct{ Token, Key string }{token, control.Key}
-	b := ui.ButtonBase(c.Key(key)).Role(ui.RoleButton).Label(control.Label).Tooltip(control.Tooltip).Disabled(control.Disabled).Size(26, 24).Shrink(0).Radius(3)
+func button(c *ui.Context, control shellview.Control, icon *ui.SVG, slot string) ui.Element {
+	b := ui.ButtonBase(c.Key(slot)).Role(ui.RoleButton).Label(control.Label).Tooltip(control.Tooltip).Disabled(control.Disabled).Size(26, 24).Shrink(0).Radius(3)
 	if b.Hovered() || b.FocusVisible() {
 		b.Background(c.Theme().SurfaceHover)
 	}
@@ -74,6 +73,10 @@ func button(c *ui.Context, control shellview.Control, icon *ui.SVG, token string
 		b.Children(func() { ui.Text(c, control.Label) })
 	}
 	return b
+}
+func headerClick(c *ui.Context, frame shellview.Header, control shellview.Control, slot string, width float32) bool {
+	b := button(c, control, frame.Icon(control.Icon), slot).Width(width)
+	return stdwidgets.GuardedClick(b, frame.Values().Token+":"+control.Key, !control.Disabled)
 }
 func compact(c *ui.Context, repos []shellview.Repository, width float32, bar ui.TitleBar) bool {
 	if len(repos) < 2 || width <= 0 {
@@ -200,7 +203,7 @@ func (r *Runtime) RenderHeader(c *ui.Context, frame shellview.Header) (Slots, Re
 				slots.Activity = ui.Row(c).Width(space).Height(24).Shrink(0).AlignItems(ui.Center)
 				slots.ActivityWidth, slots.KeepActivityName = space, !sidebar
 			}
-			if toggle && button(c, v.Toggle, frame.Icon(v.Toggle.Icon), v.Token).Width(toggleWidth(left, bar.Left)).Clicked() {
+			if toggle && headerClick(c, frame, v.Toggle, "sidebar", toggleWidth(left, bar.Left)) {
 				emit(&report, v.Toggle.Key, "button")
 			}
 		})
@@ -250,10 +253,10 @@ func (r *Runtime) RenderHeader(c *ui.Context, frame shellview.Header) (Slots, Re
 				tabs.Tooltip(locations)
 				tabs.ContextMenu(func(m *ui.Menu) { r.menu(m, frame, "close", &report) })
 			}
-			if v.HasRepository && button(c, v.Close, frame.Icon(v.Close.Icon), v.Token).Width(actionWidth).Clicked() {
+			if v.HasRepository && headerClick(c, frame, v.Close, "close", actionWidth) {
 				emit(&report, v.Close.Key, "button")
 			}
-			if button(c, v.Open, frame.Icon(v.Open.Icon), v.Token).Width(actionWidth).Clicked() {
+			if headerClick(c, frame, v.Open, "open", actionWidth) {
 				emit(&report, v.Open.Key, "button")
 			}
 			if !v.HasRepository {
@@ -271,17 +274,17 @@ func (r *Runtime) RenderHeader(c *ui.Context, frame shellview.Header) (Slots, Re
 					continue
 				}
 
-				if button(c, control, frame.Icon(control.Icon), v.Token).Clicked() {
+				if headerClick(c, frame, control, item.ID, 26) {
 					emit(&report, control.Key, "button")
 				}
 			}
-			if button(c, v.Navigate, frame.Icon(v.Navigate.Icon), v.Token).Width(actionWidth).Clicked() {
+			if headerClick(c, frame, v.Navigate, "navigate", actionWidth) {
 				emit(&report, v.Navigate.Key, "button")
 			}
-			if v.Details.Key != "" && button(c, v.Details, frame.Icon(v.Details.Icon), v.Token).Width(actionWidth).Clicked() {
+			if v.Details.Key != "" && headerClick(c, frame, v.Details, "details", actionWidth) {
 				emit(&report, v.Details.Key, "button")
 			}
-			button(c, v.Menu, frame.Icon(v.Menu.Icon), v.Token).Width(actionWidth).Menu(func(m *ui.Menu) { r.menu(m, frame, "app", &report) })
+			button(c, v.Menu, frame.Icon(v.Menu.Icon), "menu").Width(actionWidth).Menu(func(m *ui.Menu) { r.menu(m, frame, "app", &report) })
 		})
 	})
 	return slots, report
@@ -335,10 +338,10 @@ func RenderStatus(c *ui.Context, v shellview.Status) Report {
 						}
 						ui.Text(c, v.Active.Message).Selectable().Grow(1).MinWidth(0).SingleLine().Ellipsis("…").TextColor(color).Tooltip(v.Active.Message)
 						action(v.Active.Action)
-						if v.Active.Copy.Key != "" && button(c, v.Active.Copy, v.CopyIcon, v.Token).Clicked() {
+						if v.Active.Copy.Key != "" && button(c, v.Active.Copy, v.CopyIcon, v.Token+":"+v.Active.Copy.Key).Clicked() {
 							emit(&report, v.Active.Copy.Key, "button")
 						}
-						if button(c, v.Close, v.CloseIcon, v.Token).Clicked() {
+						if button(c, v.Close, v.CloseIcon, v.Token+":"+v.Close.Key).Clicked() {
 							emit(&report, v.Close.Key, "button")
 						}
 					})
@@ -387,7 +390,7 @@ func RenderStatus(c *ui.Context, v shellview.Status) Report {
 										}
 									})
 									action(entry.Action)
-									if entry.Copy.Key != "" && button(c, entry.Copy, v.CopyIcon, v.Token).Clicked() {
+									if entry.Copy.Key != "" && button(c, entry.Copy, v.CopyIcon, v.Token+":"+entry.Copy.Key).Clicked() {
 										emit(&report, entry.Copy.Key, "button")
 									}
 								})

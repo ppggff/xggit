@@ -3,16 +3,17 @@ package searchui
 import (
 	"github.com/egoist/mygo/ui"
 	"xggit/internal/searchview"
+	"xggit/internal/stdwidgets"
 	"xggit/internal/viewui"
 )
 
-type controlIdentity struct{ Key, Scope string }
-
-func (p *native) control(c *ui.Context, control searchview.Control) ui.Element {
+func (p *native) control(c *ui.Context, slot string, control searchview.Control) ui.Element {
 	if control.Key == "" {
 		return ui.Element{}
 	}
-	b := ui.ButtonBase(c.Key(controlIdentity{Key: control.Key, Scope: control.Scope})).Role(ui.RoleButton).Label(control.Label).Tooltip(control.Tooltip).Disabled(control.Disabled || p.frame.Values().Disabled).Selected(control.Selected)
+	v := p.frame.Values()
+	enabled := !control.Disabled && !v.Disabled
+	b := ui.ButtonBase(c.Key(slot)).Role(ui.RoleButton).Label(control.Label).Tooltip(control.Tooltip).Disabled(!enabled).Selected(control.Selected)
 	if control.Icon != "" {
 		b.Size(24, 24).Children(func() { ui.Icon(c, p.frame.Icon(control.Icon)).Size(14, 14) })
 	} else {
@@ -24,7 +25,7 @@ func (p *native) control(c *ui.Context, control searchview.Control) ui.Element {
 			ui.Text(c, caption).SingleLine()
 		})
 	}
-	if b.Clicked() {
+	if stdwidgets.GuardedClick(b, v.Token+":"+control.Key+":"+control.Scope, enabled) {
 		p.action("control", control.Key, "", "", "button", false)
 	}
 	return b
@@ -55,7 +56,7 @@ func (p *native) textField(c *ui.Context, name string, field searchview.Field) v
 }
 func (p *native) records(c *ui.Context) {
 	v := p.frame.Values()
-	button := p.control(c, v.Records)
+	button := p.control(c, "records", v.Records)
 	open := v.RecordsOpen
 	ui.Popover(c, button, &open, func() {
 		ui.Column(c).Width(min(float32(440), max(float32(240), c.Root().Bounds().W-32))).Padding(7).Gap(5).Children(func() {
@@ -63,8 +64,8 @@ func (p *native) records(c *ui.Context) {
 				edit := p.textField(c, "search-records", v.RecordFilter)
 				edit.Element.Grow(1).Shrink(1)
 				if v.RecordFilter.Value != "" {
-					b := ui.Button(c.Key(v.RecordFilter.Value), p.frame.Text("clear-record-filter")).Height(24)
-					if b.Clicked() {
+					b := ui.Button(c.Key("clear-record-filter"), p.frame.Text("clear-record-filter")).Height(24)
+					if stdwidgets.GuardedClick(b, v.Token, !v.Disabled) {
 						p.action("edit", "", "search-records", "", "button", false)
 					}
 				}
@@ -89,12 +90,12 @@ func (p *native) records(c *ui.Context) {
 						if b.Clicked() {
 							p.action("control", record.Replay.Key, "", "", "button", false)
 						}
-						p.control(c, record.Star)
-						p.control(c, record.Delete)
+						p.control(c, record.Key+":star", record.Star)
+						p.control(c, record.Key+":delete", record.Delete)
 					})
 				}
 			})
-			p.control(c, v.ClearRecords)
+			p.control(c, "clear-records", v.ClearRecords)
 		})
 	}).Label(p.frame.Text("records"))
 	if open != v.RecordsOpen {
@@ -113,19 +114,20 @@ func (p *native) toolbar(c *ui.Context) {
 			edit := p.textField(c, "query", v.Query)
 			edit.Element.Grow(1).Shrink(1)
 			if v.Query.Value != "" {
-				p.control(c, v.ClearQuery)
+				p.control(c, "clear-query", v.ClearQuery)
 			}
-			p.control(c, v.RegexpControl)
-			b := ui.Button(c.Key(v.Search.Key), v.Search.Label).Tooltip(v.Search.Tooltip).Disabled(v.Search.Disabled || v.Disabled)
-			if b.Clicked() {
+			p.control(c, "regexp", v.RegexpControl)
+			enabled := !v.Search.Disabled && !v.Disabled
+			b := ui.Button(c.Key("submit"), v.Search.Label).Tooltip(v.Search.Tooltip).Disabled(!enabled)
+			if stdwidgets.GuardedClick(b, v.Token, enabled) {
 				p.action("submit", "", "query", edit.Value, "button", false)
 			}
 		}
 		p.records(c)
-		p.control(c, v.Previous)
-		p.control(c, v.Next)
-		p.control(c, v.OpenResults)
-		b := ui.MenuButton(c.Key(v.Token), frame.Text("actions"), func(m *ui.Menu) { p.menu(m) }).Label(frame.Text("actions")).Height(24)
+		p.control(c, "previous", v.Previous)
+		p.control(c, "next", v.Next)
+		p.control(c, "open-results", v.OpenResults)
+		b := ui.MenuButton(c.Key("result-actions"), frame.Text("actions"), func(m *ui.Menu) { p.menu(m) }).Label(frame.Text("actions")).Height(24)
 		if icon := frame.Icon("toc"); icon != nil {
 			b.Children(func() { ui.Icon(c, icon).Size(14, 14) })
 		}

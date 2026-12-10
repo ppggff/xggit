@@ -24,6 +24,21 @@ func requestSearchReveal(p *page, row int) {
 func searchContextIdentity(p *page) string {
 	return preferenceKey([]any{resultProjectionToken(p), p.sourceRev, p.searchReading.row, p.searchReading.path, p.searchReading.job.seq, p.searchReading.lines != nil})
 }
+
+func installedSearchContext(p *page) searchContextDisplay {
+	v := &p.searchReading
+	if v.row < 0 || v.row >= len(p.matches) || v.lines == nil || p.matches[v.row].Path != v.path {
+		return searchContextDisplay{}
+	}
+	return searchContextDisplay{searchContextIdentity(p), p.matches[v.row], v.lines, v.hits, p.searchContextX, p.searchContextY}
+}
+
+func displayedSearchContext(p *page) searchContextDisplay {
+	if current := installedSearchContext(p); current.id != "" {
+		return current
+	}
+	return p.searchReading.previous
+}
 func (p *page) searchComponentPose() (searchui.Report, bool) {
 	if p == nil || p.searchSourceOwner != p {
 		return searchui.Report{}, false
