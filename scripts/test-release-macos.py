@@ -7,12 +7,16 @@ import importlib.util
 import io
 import os
 from pathlib import Path
+import shutil
 import subprocess
+import sys
 import tarfile
 import tempfile
 import unittest
 from unittest.mock import patch
 import zipfile
+
+import public_review
 
 spec = importlib.util.spec_from_file_location("release_macos", Path(__file__).with_name("release-macos.py"))
 release = importlib.util.module_from_spec(spec)
@@ -115,13 +119,163 @@ class ReleaseTests(unittest.TestCase):
         args = Namespace(build=3, commit="abc", reviewed_range="base..abc", out=Path("example"))
         draft = {"draft": True, "prerelease": False, "body": "notes",
                  "assets": [{"name": "sample.zip", "state": "uploaded", "digest": "sha256:one"}]}
-        with (patch.object(release, "verify_previous_release"), patch.object(release, "push_source"),
+        with (patch.object(release, "check_remote"), patch.object(release, "release_review"),
+              patch.object(public_review, "require_release", return_value="base"),
+              patch.object(release, "reviewed_assets"),
+              patch.object(release, "verify_previous_release"), patch.object(release, "push_source"),
               patch.object(release, "release_by_tag", return_value=draft),
               patch.object(release, "github_json", return_value={"tag_name": "v0.1.3"}),
               patch.object(release, "run") as command):
             with self.assertRaisesRegex(ValueError, "advanced before release promotion"):
                 release.publish_release(args, {"version": "0.1.2"}, "notes", {"sample.zip": "one"}, "base", Path("example"))
             command.assert_not_called()
+
+
+class PublicReviewTests(unittest.TestCase):
+    def setUp(self):
+        self.root = Path(self.enterContext(tempfile.TemporaryDirectory())).resolve()
+        self.repo = self.root / "repo"
+        self.remote = self.root / "remote.git"
+        self.repo.mkdir()
+        self.enterContext(patch.dict(os.environ, {"GIT_ALLOW_PROTOCOL": "file", "GIT_CONFIG_GLOBAL": os.devnull,
+                                                "GIT_CONFIG_NOSYSTEM": "1"}))
+        self.enterContext(patch.object(public_review, "ROOT", self.repo))
+        self.git("init", "--quiet", "--bare", "--initial-branch=main", self.remote)
+        self.git("init", "--quiet", "--initial-branch=main")
+        self.git("config", "user.name", "ppggff")
+        self.git("config", "user.email", public_review.PUBLIC_AUTHOR)
+        self.git("remote", "add", "origin", self.remote)
+        self.write(".gitignore", ".cache/\n__pycache__/\n")
+        self.base = self.commit("Seed public main")
+        self.git("push", "origin", "main")
+        for file in ("scripts/public_review.py", ".githooks/pre-push"):
+            (self.repo / file).parent.mkdir(exist_ok=True)
+            shutil.copy2(release.ROOT / file, self.repo / file)
+        self.target = self.commit("Add public review")
+        self.git("config", "core.hooksPath", ".githooks")
+        self.origin = str(self.remote)
+
+    def git(self, *args, error=None, cwd=None):
+        proc = subprocess.run(("git", *args), cwd=cwd or self.repo, text=True, capture_output=True)
+        if error:
+            self.assertNotEqual(proc.returncode, 0)
+            self.assertIn(error, proc.stderr)
+        else:
+            self.assertEqual(proc.returncode, 0, proc.stderr)
+        return proc.stdout.strip()
+
+    def write(self, name, text):
+        (self.repo / name).write_text(text)
+
+    def commit(self, message):
+        self.git("add", ".")
+        self.git("commit", "--quiet", "-m", message)
+        return self.git("rev-parse", "HEAD")
+
+    def inspect(self, metadata=None, artifacts=None, record=False):
+        with redirect_stdout(io.StringIO()):
+            review = public_review.inspect(self.origin, self.target, metadata, artifacts)
+            if record:
+                public_review.record(self.origin, review, public_review.review_id(review))
+            return review
+
+    def test_push_gate_uses_actual_refs_and_requires_fresh_review(self):
+        self.git("push", "origin", "main", error="Missing public review")
+        self.inspect(record=True)
+        self.git("push", "origin", "HEAD:refs/heads/extra", error="Only reviewed")
+        self.git("tag", "-m", "xggit 9.0.0", "v9.0.0")
+        self.git("push", "--atomic", "origin", "main", "refs/tags/v9.0.0", error="Missing public review")
+        self.write("example.txt", "This commit arrived after review.\n")
+        self.commit("Add an unreviewed file")
+        self.git("push", "origin", "main", error="Missing public review")
+        self.git("push", "origin", f"{self.target}:refs/heads/main")
+        self.assertEqual(self.git("ls-remote", "origin", public_review.MAIN).split()[0], self.target)
+
+    def test_scan_checks_intermediate_commits_and_omits_token_values(self):
+        simulated = "gh" + "p_" + "Q" * 34
+        self.write("discarded.txt", simulated)
+        self.commit("Introduce a temporary fixture")
+        (self.repo / "discarded.txt").unlink()
+        self.target = self.commit("Remove the temporary fixture")
+        with self.assertRaisesRegex(ValueError, "provider token") as failure:
+            self.inspect()
+        self.assertIn("discarded.txt", str(failure.exception))
+        self.assertNotIn(simulated, str(failure.exception))
+
+    def test_hook_rejects_changed_remote_base_even_on_fast_forward(self):
+        intermediate = self.target
+        self.write("extra.txt", "Public example.\n")
+        self.target = self.commit("Advance the fixture")
+        self.inspect(record=True)
+        self.git("-c", "core.hooksPath=/dev/null", "push", "origin", f"{intermediate}:refs/heads/main")
+        self.git("push", "origin", "main", error="Remote main differs from the reviewed base")
+
+    def assets(self, entry="xggit.app/Contents/MacOS/xggit"):
+        directory = self.root / "artifacts"
+        directory.mkdir(exist_ok=True)
+        names = release.package_names("9.0.0")
+        with zipfile.ZipFile(directory / names[0], "w") as archive:
+            archive.writestr(entry, "fixture")
+        with tarfile.open(directory / names[1], "w:gz") as archive:
+            member = tarfile.TarInfo(entry)
+            member.size = 7
+            archive.addfile(member, io.BytesIO(b"fixture"))
+        for name in names[2:]:
+            (directory / name).write_text("fixture")
+        return directory, {name: release.digest(directory / name) for name in names}
+
+    def test_both_archives_reject_private_state(self):
+        directory, sums = self.assets("xggit.app/Contents/settings.json")
+        issues = []
+        with redirect_stdout(io.StringIO()):
+            public_review.check_artifacts(directory, sums, issues)
+        self.assertEqual(len(issues), 2)
+        self.assertTrue(all("private data" in issue for issue in issues))
+        self.assertTrue(any(".zip:" in issue for issue in issues))
+        self.assertTrue(any(".tar.gz:" in issue for issue in issues))
+        directory, sums = self.assets("xggit.app/../outside")
+        issues = []
+        with redirect_stdout(io.StringIO()):
+            public_review.check_artifacts(directory, sums, issues)
+        self.assertEqual(sum("unsafe" in issue for issue in issues), 2)
+
+    def test_release_gates_before_writes_and_reuses_the_same_review_on_resume(self):
+        artifacts, sums = self.assets()
+        args = Namespace(commit=self.target, build=42, reviewed_range=None,
+                         out=self.root / "candidate")
+        source = args.out / "prepared/artifacts"
+        source.parent.mkdir(parents=True)
+        shutil.copytree(artifacts, source)
+        profile = {"version": "9.0.0", "channel": "stable", "identifier": release.PUBLIC_ID,
+                   "feed": release.FEED, "publicKey": "fixture"}
+        metadata = release.release_review(args, profile, "notes", sums)
+        with patch.object(release, "check_remote", return_value=self.origin), patch.object(release, "run") as command:
+            with self.assertRaisesRegex(ValueError, "Missing public review"):
+                release.publish_release(args, profile, "notes", sums, "base", self.root)
+            command.assert_not_called()
+        self.inspect(metadata, artifacts, record=True)
+        for key, value in (("build", 43), ("profile_sha256", "changed"), ("notes_sha256", "changed"),
+                           ("sha256", {**sums, release.MANIFEST: "changed"})):
+            with self.assertRaisesRegex(ValueError, "differ from the public review"):
+                public_review.require_release(self.origin, self.target, {**metadata, key: value})
+        self.git("tag", "-m", "Changed tag message", "v9.0.0")
+        self.git("push", "--atomic", "origin", "main", "refs/tags/v9.0.0", error="tag metadata does not match")
+        self.git("tag", "-d", "v9.0.0")
+        (source / release.MANIFEST).write_text("changed bytes")
+        with patch.object(release, "check_remote", return_value=self.origin), patch.object(release, "run") as command:
+            with self.assertRaisesRegex(ValueError, "asset changed after review"):
+                release.publish_release(args, profile, "notes", sums, "base", self.root)
+            command.assert_not_called()
+        runner = release.run
+        def run_in_fixture(*args, cwd=None, **kwargs):
+            self.assertIn(cwd, (None, release.ROOT))
+            return runner(*args, cwd=self.repo, **kwargs)
+
+        with patch.object(release, "run", side_effect=run_in_fixture):
+            release.push_source(self.origin, self.target, "v9.0.0", self.base)
+            self.assertEqual(public_review.require_release(self.origin, self.target, metadata), self.base)
+            release.push_source(self.origin, self.target, "v9.0.0", self.base)
+        self.assertEqual(self.git("rev-parse", "refs/tags/v9.0.0^{commit}"), self.target)
 
 
 class CaskPublicationTests(unittest.TestCase):

@@ -31,6 +31,17 @@ python3 scripts/test-release-profile.py
 2. 核对各提交的文件名、文件内容和提交元数据，以及标签说明和标签实际指向的对象。检查凭据、个人路径、私有主机或仓库地址、内部样本、日志和构建产物；包含二进制或嵌套归档时也核对其公开用途与内容。扫描结合人工复核，覆盖中间版本中后来删除或替换的内容。
 3. 发现不应公开的内容就暂停推送。按需修改尚未推送的提交，并更新仍指向旧对象的待推标签。清理后重新检查最终分支和标签的完整待推范围，再推送已核对的引用。若涉及已公开历史，先与维护者确认受影响的远端分支、标签及协作者，再执行远端历史替换。
 
+在维护者的检出中，先用 `git config --show-origin --get core.hooksPath` 核对已有配置及默认 Git 钩子。没有其他钩子时，用 `git config --local core.hooksPath .githooks` 启用仓库的 `pre-push`。
+
+```sh
+python3 scripts/public_review.py
+# 审阅命令列出的提交、截图和文档，再记录同一个 Review ID。
+python3 scripts/public_review.py --record-reviewed REVIEW_ID
+git push origin HEAD:refs/heads/main
+```
+
+扫描会逐个读取待公开的提交，报告疑点的位置与类型。截图、文档和其它需要上下文的内容由审阅人核对。记录保存在 Git 忽略的 `.cache/public-review/`，绑定实际远端、基线和提交。远端或提交变化后重新检查。钩子允许已审查的 `main` 快进和相应稳定版的新标签，发布标签还需要绑定产物的审查记录。
+
 ## 版本文件快照与检索
 
 版本文件加载时复制一次候选表，`internal/versionfiles` 在包内持有只读路径，命令计划只复制可变的可见行和高亮。筛选统计全部匹配，按分数和稳定 ID 保存前 50 行。`internal/fuzzymatch` 为只计分和需要高亮的调用方提供同一匹配规则。普通代码搜索、工作区恢复与最近搜索页重建由 `internal/searchread` 生成命中和索引，宿主保留异步结果的归属检查。

@@ -18,8 +18,10 @@ import tempfile
 from urllib.parse import urlsplit
 import zipfile
 
+import public_review
+
 ROOT = Path(__file__).resolve().parents[1]
-PROJECT = "ppggff/xggit"
+PROJECT = public_review.PROJECT
 TAP = "ppggff/homebrew-tap"
 CASK = Path("Casks/xggit.rb")
 CASK_PUSH_ATTEMPTS = 3
@@ -28,8 +30,8 @@ MANIFEST = f"update-{TARGET}.json"
 BUNDLED_NOTES = "xggit.app/Contents/Resources/ReleaseNotes.md"
 FEED = f"https://github.com/{PROJECT}/releases/latest/download/{MANIFEST}"
 PUBLIC_ID = "dev.xggit.desktop"
-PUBLIC_AUTHOR = "2892417+ppggff@users.noreply.github.com"
-VERSION_PATTERN = r"(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)"
+PUBLIC_AUTHOR = public_review.PUBLIC_AUTHOR
+VERSION_PATTERN = public_review.VERSION_PATTERN
 
 
 def run(*args, cwd=ROOT, env=None, capture=False):
@@ -258,56 +260,68 @@ def verify_previous_release(profile, build, work):
 
 
 def check_remote(repo, cwd=ROOT):
-    if git("remote", "get-url", "--push", "origin", cwd=cwd) not in (
+    origin = git("remote", "get-url", "--push", "origin", cwd=cwd)
+    if origin not in (
         f"https://github.com/{repo}.git", f"git@github.com:{repo}.git",
     ):
         raise ValueError(f"origin does not match {repo}")
+    return origin
 
 
-def source_range(commit):
-    check_remote(PROJECT)
-    run("git", "fetch", "--no-tags", "origin", "refs/heads/main")
-    base = git("rev-parse", "FETCH_HEAD")
-    run("git", "merge-base", "--is-ancestor", base, commit)
-    return f"{base}..{commit}"
-
-
-def push_source(commit, tag, reviewed_range):
-    check_remote(PROJECT)
+def push_source(origin, commit, tag, reviewed_base):
     ref = "refs/tags/" + tag
     remote = {name: sha for sha, name in (
-        line.split() for line in git("ls-remote", "origin", "refs/heads/main", ref, ref + "^{}").splitlines()
+        line.split() for line in git("ls-remote", origin, public_review.MAIN, ref, ref + "^{}").splitlines()
     )}
-    tag_commit = remote.get(ref + "^{}", remote.get(ref))
-    if tag_commit:
-        if tag_commit != commit:
-            raise ValueError("public tag already points to a different commit")
-        return
-    if git("symbolic-ref", "HEAD") != "refs/heads/main" or git("rev-parse", "refs/heads/main") != commit:
-        raise ValueError("initial publication must use the current local main")
-    outgoing = source_range(commit)
-    if outgoing != f"{remote['refs/heads/main']}..{commit}":
+    current = remote.get(public_review.MAIN)
+    if current not in {reviewed_base, commit}:
         raise ValueError("remote main moved, review the new range before retrying")
-    if reviewed_range != outgoing:
-        raise ValueError("review the outgoing history with --review and pass its exact --reviewed-range")
-    run("git", "diff", "--check", outgoing)
-    if git("tag", "--list", tag):
-        if (git("rev-parse", ref + "^{commit}") != commit
-            or git("for-each-ref", "--format=%(contents)", ref) != f"xggit {tag[1:]}"):
-            raise ValueError("local tag content differs from the planned release tag")
-    else:
-        run("git", "-c", "user.name=ppggff", "-c", f"user.email={PUBLIC_AUTHOR}",
+    if ref in remote:
+        if current != commit or remote.get(ref + "^{}") != commit:
+            raise ValueError("public main and the annotated tag do not match the reviewed release")
+        return
+    # Releases can be retried with --commit even if the local main has since advanced.
+    run("git", "merge-base", "--is-ancestor", commit, public_review.MAIN)
+    run("git", "merge-base", "--is-ancestor", current, commit)
+    run("git", "diff", "--check", f"{reviewed_base}..{commit}")
+    if not git("tag", "--list", tag):
+        run("git", "-c", "user.name=ppggff", "-c", f"user.email={PUBLIC_AUTHOR}", "-c", "tag.gpgSign=false",
             "tag", "-a", tag, commit, "-m", f"xggit {tag[1:]}")
-    if git("for-each-ref", "--format=%(taggeremail:trim)", ref) != PUBLIC_AUTHOR:
-        raise ValueError("release tag does not use the public identity")
-    run("git", "push", "--atomic", "origin", f"{commit}:refs/heads/main", f"{ref}:{ref}")
+    public_review.validate_tag(git("rev-parse", ref), tag[1:], commit)
+    run("git", "-c", "push.followTags=false", "push", "--atomic",
+        f"--force-with-lease={public_review.MAIN}:{current}", "origin",
+        f"{commit}:{public_review.MAIN}", f"{ref}:{ref}")
+
+
+def release_review(args, profile, notes, sums):
+    fields = {key: profile[key] for key in ("version", "identifier", "channel", "feed", "publicKey")}
+    return {"version": profile["version"], "build": args.build, "target": TARGET,
+            "profile_sha256": public_review.review_id(fields),
+            "notes_sha256": public_review.digest(notes.encode()), "sha256": sums}
+
+
+def reviewed_assets(source, sums, work):
+    # Use the verified copies for the uploads, even if the preparation directory changes later.
+    copies = work / "reviewed-assets"
+    copies.mkdir()
+    for name, expected in sums.items():
+        target = copies / name
+        shutil.copyfile(source / name, target)
+        if digest(target) != expected:
+            raise ValueError(f"prepared asset changed after review: {name}")
+    return copies
 
 
 def publish_release(args, profile, notes, sums, base, work):
     version = profile["version"]
     tag = "v" + version
+    origin = check_remote(PROJECT)
+    reviewed_base = public_review.require_release(origin, args.commit, release_review(args, profile, notes, sums))
+    if args.reviewed_range and args.reviewed_range != f"{reviewed_base}..{args.commit}":
+        raise ValueError("--reviewed-range does not match the recorded public review")
+    artifacts = reviewed_assets(args.out / "prepared/artifacts", sums, work)
     verify_previous_release(profile, args.build, work)
-    push_source(args.commit, tag, args.reviewed_range)
+    push_source(origin, args.commit, tag, reviewed_base)
     release = release_by_tag(tag)
     if release is None:
         notes_path = work / "notes.md"
@@ -320,7 +334,7 @@ def publish_release(args, profile, notes, sums, base, work):
     assets = {item["name"]: item for item in release["assets"]}
     if assets.keys() - sums.keys():
         raise ValueError("GitHub release already contains unexpected assets")
-    upload_missing_assets(tag, release, assets, sums, args.out / "prepared/artifacts")
+    upload_missing_assets(tag, release, assets, sums, artifacts)
     release = release_by_tag(tag)
     if release is None or {item["name"]: item.get("digest") for item in release["assets"]} != {
         name: "sha256:" + value for name, value in sums.items()
@@ -488,8 +502,9 @@ def main():
     parser.add_argument("--test-state", type=Path, help="isolated state path for a test-channel app")
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--publish", action="store_true", help="publish a prepared stable release and update the tap")
-    mode.add_argument("--review", action="store_true", help="show the outgoing Git history for public review")
-    parser.add_argument("--reviewed-range", help="exact base..commit range inspected with --review")
+    mode.add_argument("--review", action="store_true", help="scan outgoing commits and any prepared release assets")
+    mode.add_argument("--record-reviewed", metavar="REVIEW_ID", help="record the completed public content review")
+    parser.add_argument("--reviewed-range", help="optional exact base..commit bound to the recorded public review")
     args = parser.parse_args()
     args.out = args.out.resolve()
     args.key = args.key.resolve() if args.key else None
@@ -502,16 +517,17 @@ def main():
     profile = json.loads(args.profile.read_text())
     version_tuple(profile["version"])
     base = profile_base(profile)
-    if (args.publish and profile["channel"] != "stable") or (args.test_state and profile["channel"] != "test"):
-        raise ValueError("--publish is for stable profiles and --test-state is for test profiles")
+    public_mode = args.publish or args.review or args.record_reviewed
+    if (public_mode and profile["channel"] != "stable") or (args.test_state and profile["channel"] != "test"):
+        raise ValueError("public review and publishing require a stable profile; --test-state requires a test profile")
     if profile["channel"] == "test" and args.test_state is None:
         raise ValueError("test releases require an isolated --test-state directory")
-    if args.review:
-        if profile["channel"] != "stable":
-            raise ValueError("source publication review requires the stable profile")
-        outgoing = source_range(args.commit)
-        run("git", "log", "--full-history", "--reverse", "--diff-merges=separate", "--format=fuller", "--binary", "-p", outgoing)
-        print(f"Review range: {outgoing}\nPlanned tag: v{profile['version']} (xggit {profile['version']})")
+    prepared = (args.out / "prepared/receipt.json").is_file()
+    if (args.publish or args.record_reviewed) and not prepared:
+        raise ValueError("prepare and review the release before recording or publishing")
+    if args.review and not prepared:
+        public_review.inspect(check_remote(PROJECT), args.commit)
+        print(f"Planned tag: v{profile['version']} (xggit {profile['version']})")
         return
     raw_notes = args.notes.read_bytes()
     if not raw_notes.strip() or len(raw_notes) > 64 << 10:
@@ -533,10 +549,17 @@ def main():
                     work = Path(name)
                     publish_release(args, profile, notes, sums, base, work)
                     publish_cask(profile, sums, work)
+        elif profile["channel"] == "stable":
+            origin = check_remote(PROJECT)
+            details = public_review.inspect(
+                origin, args.commit, release_review(args, profile, notes, sums), args.out / "prepared/artifacts")
+            print(f"Planned tag: v{profile['version']} (xggit {profile['version']})")
+            if args.record_reviewed:
+                public_review.record(origin, details, args.record_reviewed)
 
 
 if __name__ == "__main__":
     try:
         main()
-    except (KeyError, ValueError, OSError, subprocess.CalledProcessError) as exc:
+    except (KeyError, ValueError, OSError, RuntimeError, tarfile.TarError, zipfile.BadZipFile, subprocess.CalledProcessError) as exc:
         sys.exit(f"Release failed: {exc}")
