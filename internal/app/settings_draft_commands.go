@@ -28,7 +28,7 @@ func settingsDraftRoute() commandRoute {
 		func(*auxiliaryIntent, settingsEditRequest) commandInvocation { return commandInvocation{} })
 }
 
-var settingsDraftFields = append([]string{"automationContentRead", "automationEnabled", "autoUpdateChecks", "font", "fontSize", "tabWidth", "hashLength", "graphLaneSpacing", "historyBatch", "autoHistoryLimit", "diffContext", "diffMarkerPosition", "columns", "diffWrap", "sourceWrap", "blameWrap", "searchContextWrap", "markdownCodeWrap", "commandOutputWrap", "showWhitespace", "theme", "language", "hoverModifier", "activityMotion", "toolbarSlots", "gitExecutable", "recordOperations", "logLevel", "logSave", "logCaptureGit", "logFileMiB", "logFiles", "logDays", "logOutputKiB"}, listHoverFields()...)
+var settingsDraftFields = append([]string{"automationContentRead", "automationEnabled", "autoUpdateChecks", "autoUpdateCheckIntervalHours", "font", "fontSize", "tabWidth", "hashLength", "graphLaneSpacing", "historyBatch", "autoHistoryLimit", "diffContext", "diffMarkerPosition", "columns", "diffWrap", "sourceWrap", "blameWrap", "searchContextWrap", "markdownCodeWrap", "commandOutputWrap", "showWhitespace", "theme", "language", "hoverModifier", "activityMotion", "toolbarSlots", "gitExecutable", "recordOperations", "logLevel", "logSave", "logCaptureGit", "logFileMiB", "logFiles", "logDays", "logOutputKiB"}, listHoverFields()...)
 
 // Keep the shared wrap field callable by older commands. The form displays the separate fields.
 var settingsEditNames = append(slices.Clone(settingsDraftFields), "wrap")
@@ -285,6 +285,9 @@ func (a *App) resolveSettingsFields(args settingsEditRequest, requireOpen bool) 
 		case "autoUpdateChecks":
 			invalid = be
 			d.AutoUpdateChecks = &b
+		case "autoUpdateCheckIntervalHours":
+			invalid = ne != nil || !slices.Contains(updateCheckIntervals, n)
+			d.AutoUpdateCheckIntervalHours = n
 		case "toolbarSlots":
 			invalid = ne != nil || n < 0 || n > 5
 			d.ToolbarSlots = &n

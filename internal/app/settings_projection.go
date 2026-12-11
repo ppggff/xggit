@@ -11,9 +11,28 @@ import (
 )
 
 type settingsFrame struct {
-	model       settingsview.Snapshot
-	gitCancel   *UICommandRequest
-	gitIdentity string
+	model            settingsview.Snapshot
+	gitCancel        *UICommandRequest
+	gitIdentity      string
+	updateCheckToken string
+}
+
+func updateCheckDescription(last updateCheckSummary, t func(string) string) string {
+	if last.At.IsZero() {
+		return t("尚未检查更新")
+	}
+	var result string
+	switch last.Outcome {
+	case updateCheckUpToDate:
+		result = t("当前已是最新版本")
+	case updateCheckAvailable:
+		result = fmt.Sprintf(t("发现新版本 %s"), last.Version)
+	case updateCheckFailed:
+		result = t("检查失败")
+	default:
+		return t("尚未检查更新")
+	}
+	return t("最近检查") + " · " + last.At.Local().Format("2006-01-02 15:04") + " · " + result
 }
 
 func (a *App) settingsScene() string {
@@ -104,6 +123,32 @@ func (a *App) settingsProjection(c *ui.Context) settingsFrame {
 		autoUpdateChecks = *d.AutoUpdateChecks
 	}
 	toggle("autoUpdateChecks", "", "自动检查更新", autoUpdateChecks)
+	interval := d.AutoUpdateCheckIntervalHours
+	if interval == 0 {
+		interval = a.prefs.AutoUpdateCheckIntervalHours
+	}
+	interval = updateCheckIntervalHours(interval)
+	intervalLabel := func(hours int) string {
+		if hours == 1 {
+			return t("1 小时")
+		}
+		if hours == 168 {
+			return t("7 天")
+		}
+		return fmt.Sprintf(t("%d 小时"), hours)
+	}
+	intervals := make([]settingsview.Choice, 0, len(updateCheckIntervals))
+	for _, hours := range updateCheckIntervals {
+		intervals = append(intervals, choice(strconv.Itoa(hours), intervalLabel(hours)))
+	}
+	menu("autoUpdateCheckIntervalHours", "自动检查更新间隔", strconv.Itoa(interval), intervalLabel(interval), intervals, false)
+	checkCommand, _ := findCommand("updates.check")
+	v.UpdateResult = updateCheckDescription(a.updates.checks.saved.latestCheck(), t)
+	v.UpdateCheckLabel = t("立即检查")
+	v.UpdateCheckReason = a.commandDisabled(checkCommand)
+	if a.updates.job.busy && !a.updates.installing {
+		v.UpdateCheckLabel = t("正在检查更新…")
+	}
 	for _, option := range listHoverOptions {
 		i := toggle(option.field, "", option.label, !slices.Contains(d.ListHoverDisabled, option.list))
 		fields[i].Standalone = true
@@ -231,7 +276,7 @@ func (a *App) settingsProjection(c *ui.Context) settingsFrame {
 		v.Git.FailureDetail = a.git.job.err
 	}
 	v.Git.JobError, v.Git.JobErrorDetail = jobErrorFor(c, &a.git.job), a.git.job.err
-	f := settingsFrame{}
+	f := settingsFrame{updateCheckToken: a.updateProjectionToken()}
 	for _, task := range a.activityJobs() {
 		if task.Name == "git-configuration" {
 			f.gitCancel, f.gitIdentity = task.Cancel, task.Identity

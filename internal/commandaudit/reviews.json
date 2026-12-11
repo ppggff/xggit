@@ -222,9 +222,9 @@
       "reason": "跨仓库协作管理：Checks local actor, catalog and client revisions or exact draft version and pending input before preparing detached writes. 按既有作用域枚举已打开的页面和草稿宿主。 客户端创建默认共读与空仓库范围；现行 scope 命令原子保存 CLI 档位及已核对的仓库选择。旧凭据只有显式启用后才接入 CLI。重启只载入已保存授权。"
     },
     "internal/settingsui/view.go:*Runtime.render": {
-      "digest": "81a4ed8afcde86ec041751e93181f343ba50b4526ff85688b4a39f65919cbdc0",
+      "digest": "c9dbca9dee1359ec4ab315c793374a05b4324aaea3484f1ec69ca2d8cdde04b3",
       "kind": "component",
-      "reason": "统一管理对话框：Switches settings categories by stable horizontal tab IDs and same report/validation path; preserves field token and numeric input observation. Embedded tabs supply their own category label, so their scroll content omits the duplicate heading. Uses shared heading and flex-sized scroll viewport; preserves settings row keys, drafts and report events. The embedded tab strip changes only divider placement and the vertical inset; the category event and field inputs are preserved. Restores title divider, keeps search reading independent and emits search after pending form edits. 连接分类显示实例与路径并提出复制语义意图，保留设置草稿和原生命周期。分类说明只在对应表单的滚动区顶部绘制一次。"
+      "reason": "统一管理对话框：Switches settings categories by stable horizontal tab IDs and same report/validation path; preserves field token and numeric input observation. Embedded tabs supply their own category label, so their scroll content omits the duplicate heading. Uses shared heading and flex-sized scroll viewport; preserves settings row keys, drafts and report events. The embedded tab strip changes only divider placement and the vertical inset; the category event and field inputs are preserved. Restores title divider, keeps search reading independent and emits search after pending form edits. 连接分类显示实例与路径并提出复制语义意图，保留设置草稿和原生命周期。分类说明只在对应表单的滚动区顶部绘制一次。 检查结果与按钮共用固定的设置行。按钮只报告立即检查语义事件，使用宿主提供的禁用原因。"
     },
     "internal/settingsui/view.go:*Runtime.Content": {
       "digest": "a28bc1098285426a7807c959598503ae3e65f233106cd1412c9d272fdcb1f706",
@@ -858,8 +858,8 @@
     },
     "internal/app/reading.go:settingsDraftFor": {
       "kind": "command-entry",
-      "digest": "f525d397dcb929f941c150a34ddcd7cf7898e2497c4d470c636b1cfe489666f8",
-      "reason": "为打开设置创建独立的悬停类型草稿，空列表表示全部启用，不共享设置切片。"
+      "digest": "5b7574a4324e8606069361f41cd47213435c7ed34e69f65c25226685a1f998b3",
+      "reason": "为打开设置创建独立的悬停类型草稿，空列表表示全部启用，不共享设置切片。 从已生效的自动检查间隔创建草稿，未保存过间隔时沿用 24 小时默认值。"
     },
     "internal/app/workspace_state.go:*App.restorePanels": {
       "kind": "command-entry",
@@ -2753,8 +2753,8 @@
     },
     "internal/app/reading.go:readingSettings": {
       "kind": "execution",
-      "digest": "102de2516897233e9d7234dc934e81ef27bd1ff073b24e51c2f353e200539800",
-      "reason": "沿用应用设置保存合同，克隆已校验的关闭悬停类型并与当前设置副本合并。"
+      "digest": "cb165b651441eed7ab25e32733362ccd36a4358bd8295869951c4e516f3dd111",
+      "reason": "沿用应用设置保存合同，克隆已校验的关闭悬停类型并与当前设置副本合并。 应用已校验的自动检查间隔，旧草稿缺少间隔时保留当前设置。"
     },
     "internal/app/titlebar_commands.go:*App.applyTitlebarSettings": {
       "digest": "517b26de6839931bd5999e235e579b22774d4671d9dac2f2e82b68e45ec83706",
@@ -3007,9 +3007,9 @@
       "reason": "D5检查: owner先真实撤销旧候选；原scope/backend worker只检查不读App/Git，20秒内层期限结束后优先ctx错误，实际结果沿原根发布。 2026-11-12：逐项核对：此发布/协调入口只把a.UIState().Token换成等价a.uiStateToken()；原目标、guard、实际效果、失败和任务归属均保持。 手动和定时启动同一个检查任务。启动不清除上一份候选，不发起下载，原工作作用域与 20 秒期限仍适用。"
     },
     "internal/app/update_commands.go:*App.publishUpdateCheck": {
-      "digest": "58685b5f62c43a2fc6386fd590cc58c98ff1d556c9816c8edbaa90a6ae8fabe3",
+      "digest": "5b30518c96b1f896e7c9dd7a5602bba23390b713fab20971ca9be9829b132daf",
       "kind": "command-entry",
-      "reason": "D5检查: 核对原execution/task/slot/scope/backend代次才安装摘要/能力；失败不checked，无更新也是实际检查完成，深复制收据无能力引用。 2026-11-12：逐项核对：此发布/协调入口只把a.UIState().Token换成等价a.uiStateToken()；原目标、guard、实际效果、失败和任务归属均保持。 只在原执行成功结算时发布候选与新修订，记录检查时间和版本提醒。后台失败保留上一候选，命令仍结算为失败。"
+      "reason": "核对原指令执行、任务槽和更新作用域。成功经原任务守卫发布并保存检查摘要、候选和提醒。失败仅更新最近检查摘要，保留上次成功记录与候选并报告失败。取消和过期任务沿原任务约定丢弃。"
     },
     "internal/app/update_commands.go:*App.resolveUpdateCheck": {
       "digest": "415d7285a6a569a4d661118879facd96275c782f674ea74ba6182c0a3acc79df",
@@ -3042,9 +3042,9 @@
       "reason": "D5检查: 唯一正式检查ID，安装/取消/揭示仍未迁移，不通过改分类提前销项。"
     },
     "internal/app/update_state.go:*App.updateUIState": {
-      "digest": "83ec8aa9e429f7c1570ffb3213f56f8e78fb09b56090acd8a50bf69b42243a63",
+      "digest": "fbba95733702e225649e0af1e23adf1e78729e1fe5b2c4d3156d8193577f63bd",
       "kind": "command-entry",
-      "reason": "只读投影当前更新事务的原构建与目标构建，同时保留远程交接和恢复可用性。 查询新增只读开关、最后成功检查时间和可用版本摘要。candidate 仍对应本进程候选。"
+      "reason": "只读投影更新事务、恢复能力、检查间隔及最新完成的结果。保留最后成功时间和已知新版字段的原含义，candidate 仍为本进程候选。"
     },
     "internal/app/updates.go:*App.initUpdates": {
       "digest": "de1b9dfec35e86b64d86fadc6bf00bbbd30f33a8a1fd0f2fedd310f2e8fe3286",
@@ -4273,8 +4273,8 @@
     },
     "internal/app/settings_draft_commands.go:*App.resolveSettingsFields": {
       "kind": "execution",
-      "digest": "d688f1877f046c07dfdb20a9c6001b3592f961efe52f1e9a626b1a7e0f0bd4ff",
-      "reason": "严格校验每种行悬停开关的布尔字符串并更新设置副本，非法字段值拒绝整个草稿请求。"
+      "digest": "e3c1537ead2635281e9ca36ee6796bceb779fcf03ccd50240b42bcc66c3d9b28",
+      "reason": "严格校验每种行悬停开关的布尔字符串并更新设置副本，非法字段值拒绝整个草稿请求。 自动检查间隔仅接受与设置菜单共用的值集合，编辑仍只变更草稿。"
     },
     "internal/app/settings_draft_commands.go:*App.settingsDraftKey": {
       "digest": "10b8079a83c8d4008a85c725c8743aa0969c8a37b99d859f27cf9a88e757d65b",
@@ -4993,23 +4993,23 @@
     },
     "internal/app/activity_host.go:*App.activityProjection": {
       "kind": "execution",
-      "digest": "bfffcac7eee1c02306330b49930766e75fa1b83559d189837d2390de50c887b0",
-      "reason": "向最近浏览投影应用行悬停偏好，继续校验活动入口、原工作区目标和请求身份。"
+      "digest": "40375b8f49de84bff0d648ca11fec232148d0c99f2d2a53ee034dca644c94035",
+      "reason": "向最近浏览投影应用行悬停偏好，继续校验活动入口、原工作区目标和请求身份。 更新行只接收显示值，活动帧不再保存安装、取消或重启参数。"
     },
     "internal/app/activity_host.go:*App.activityUpdateProjection": {
-      "digest": "1987b34f02a0e3ae75e0f403422d387cfd99389b57974d0bc2a099fd367f0ca4",
+      "digest": "fdd57df63efd4e978174131c40d06c4cea0059a629db4752e1fd75086dba3ea3",
       "kind": "execution",
-      "reason": "待退出换包时投影 app.restart 和原事务令牌，按钮继续经正式命令提交。 活动区从同一更新投影取可用版本。恢复摘要只打开面板，当前可执行候选才能绑定更新令牌到 updates.install。 待重启图形依据本次真实投影的 app.restart 路径，不扩展可执行权限，下载与重启仍归原命令。"
+      "reason": "从统一的只读更新状态显示可用版本、下载进度和待重启标记，入口固定为 app.updates，各实际操作留在更新面板。"
     },
     "internal/app/activity_host.go:*App.consumeActivityActions": {
-      "digest": "8960582472b0740e0b067a19ce925c47ce273dafd825e6f00a461bb19a354f06",
+      "digest": "ea30a4f7dc5859821acacb97ffd0e75fb3e393d4dc8089179a2f6a05cc5c2887",
       "kind": "execution",
-      "reason": "H5：有限事件统一原activity.panel/diagnostics/task.cancel/真实navigator命令及更新命令；原帧和实际job Identity再次校验，未知/失效明确失败，附带关闭沿原根。 2026-11-12：活动开关经submitActivityPanel构造领域参数并提交原稳定命令，UI不写业务。"
+      "reason": "H5：有限事件统一原activity.panel/diagnostics/task.cancel/真实navigator命令及更新命令；原帧和实际job Identity再次校验，未知/失效明确失败，附带关闭沿原根。 2026-11-12：活动开关经submitActivityPanel构造领域参数并提交原稳定命令，UI不写业务。 更新按钮独立于候选和事务状态，沿原活动帧校验后只提交 app.updates。"
     },
     "internal/app/settings_host.go:*App.consumeSettingsReport": {
-      "digest": "e862fe11c4bec2a829d481d576df96477fe25e62327adfe8441dd1597c57acf2",
+      "digest": "6f2e77613c9780b995de09b12d64869e46d721ba4e0d52ec77e42f7804c53198",
       "kind": "execution",
-      "reason": "2026-11-13 UI第三阶段：Category沿submitSettingsEdit正式入口，先安装原数字阅读再执行，分类不替换业务草稿；原scene/token守卫保持。 Registers the search input and routes search and reveal reports through settings.edit with the acknowledged draft prefix. 连接复制使用检查原设置会话的 clipboard.copy，不保存或应用设置草稿；连接概要沿用 automation.status。"
+      "reason": "2026-11-13 UI第三阶段：Category沿submitSettingsEdit正式入口，先安装原数字阅读再执行，分类不替换业务草稿；原scene/token守卫保持。 Registers the search input and routes search and reveal reports through settings.edit with the acknowledged draft prefix. 连接复制使用检查原设置会话的 clipboard.copy，不保存或应用设置草稿；连接概要沿用 automation.status。 设置里的立即检查只接受按钮事件，使用原设置会话和原更新投影令牌提交 updates.check。保留草稿及设置页。"
     },
     "internal/app/settings_host.go:*App.settingsView": {
       "digest": "804a1b9be396fc01e18810ed3eca8d8acb6ba6b5be061401c59632f5fd876365",
@@ -5018,8 +5018,13 @@
     },
     "internal/app/settings_projection.go:*App.settingsProjection": {
       "kind": "execution",
-      "digest": "8b1bd76888f54687754b3b2b22919713b497e2b34ab05a267fd8753b4fc82388",
-      "reason": "设置列表读取已应用的搜索结果悬停偏好，独立复选框以列表名称为标题，分类说明集中翻译。开关继续通过原令牌编辑草稿并由应用保存。"
+      "digest": "3ff34989c5727663bfbde4bfed760bf8ad6561e24db69b6ebed9a2ac99d19ec4",
+      "reason": "设置列表读取已应用的搜索结果悬停偏好，独立复选框以列表名称为标题，分类说明集中翻译。开关继续通过原令牌编辑草稿并由应用保存。 检查间隔按同一设置草稿投影，最近检查结果为只读显示，沿用设置的原场景和令牌。 最近检查行投影只读结果和原命令的可用性，宿主保留原更新投影令牌。检查中只更新按钮文案。"
+    },
+    "internal/app/settings_projection.go:updateCheckDescription": {
+      "kind": "execution",
+      "digest": "41b586523e6fa1462ee20aa13b1a527e01b0a0df122011346e4b2033074650f8",
+      "reason": "只格式化保存的检查时间、结果与版本，无操作或状态写入。"
     },
     "internal/app/settings_projection.go:*App.settingsReadingValue": {
       "digest": "b6d783e99cc412ab3d450db101e38c0ce7bfe357618da5e3d86fe5f2b97bac45",

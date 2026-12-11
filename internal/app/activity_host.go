@@ -13,30 +13,26 @@ import (
 // The frame's executable targets stay in the host. Its component model contains
 // display values and opaque row identifiers only, never these requests/owners.
 type activityFrame struct {
-	model      activityview.Snapshot
-	run        string
-	panel      uint64
-	open       bool
-	source     *session
-	epoch      uint64
-	sourceKey  string
-	jobs       map[string]UICommandRequest
-	recents    map[string]activityRecent
-	updateID   string
-	updateArgs uiCommandArgs
+	model     activityview.Snapshot
+	run       string
+	panel     uint64
+	open      bool
+	source    *session
+	epoch     uint64
+	sourceKey string
+	jobs      map[string]UICommandRequest
+	recents   map[string]activityRecent
 }
 
-func (a *App) activityUpdateProjection(locale string) (activityview.Update, string, uiCommandArgs) {
+func (a *App) activityUpdateProjection(locale string) activityview.Update {
 	t := func(key string) string { return localize(locale, key) }
 	u := a.updateUIState()
 	text := t("当前版本") + " · " + buildinfo.Version
-	id, label := "app.updates", "版本与更新"
+	restartReady := u.SwapOnExit || u.Phase == "installed" && u.Version != buildinfo.Version
 	if u.Checking {
 		text = t("正在检查更新…")
-		id, label = "updates.cancel", "取消"
 	} else if u.Installing {
 		text = t("正在备份与下载更新…")
-		id, label = "updates.cancel", "取消下载"
 		if u.Total > 0 {
 			text = fmt.Sprintf(t("已下载 %.1f / %.1f MiB"), float64(u.Downloaded)/(1<<20), float64(u.Total)/(1<<20))
 		}
@@ -45,37 +41,20 @@ func (a *App) activityUpdateProjection(locale string) (activityview.Update, stri
 		}
 	} else if u.SwapOnExit {
 		text = t("更新已准备，退出后安装") + " · " + u.Version
-		id, label = "app.restart", "重启并使用新版本"
-	} else if u.Phase == "installed" && u.Version != buildinfo.Version {
+	} else if restartReady {
 		text = t("更新已安装，重启后使用") + " · " + u.Version
-		id, label = "app.restart", "重启并使用新版本"
 	} else if a.activityHasUpdate() {
 		text = u.AvailableVersion + " · " + t("可用版本")
-		if u.Candidate != "" {
-			id, label = "updates.install", "下载并安装"
-		} else {
-			label = "查看更新"
-		}
 	}
 	if u.CancelRequested {
 		text = t("已请求取消，请等待更新事务结算")
 	}
-	d, _ := findCommand(id)
-	v := activityview.Update{Text: text, Label: t(label), Disabled: a.commandDisabled(d), Error: u.Error, Busy: a.updates.job.busy, ShowProgress: u.Installing && u.Total > 0, RestartReady: id == "app.restart"}
+	d, _ := findCommand("app.updates")
+	v := activityview.Update{Key: "app.updates", Text: text, Label: t("版本与更新"), Disabled: a.commandDisabled(d), Error: u.Error, Busy: a.updates.job.busy, ShowProgress: u.Installing && u.Total > 0, RestartReady: restartReady}
 	if v.ShowProgress {
 		v.Progress = min(1, float64(u.Downloaded)/float64(u.Total))
 	}
-	args := uiCommandArgs{}
-	switch id {
-	case "updates.cancel":
-		args.TaskToken, args.ProjectionToken = u.CancelToken, u.Token
-	case "updates.install":
-		args.ProjectionToken = u.Token
-	case "app.restart":
-		args.ProjectionToken = a.restartProjectionToken()
-	}
-	v.Key = id + ":" + preferenceKey(args)
-	return v, id, args
+	return v
 }
 func (a *App) activityProjection(c *ui.Context, jobs []UIActivityJob) activityFrame {
 	f := activityFrame{run: a.commandRun(), panel: a.activity.panelRevision, open: a.activity.open, source: a.current(), jobs: map[string]UICommandRequest{}, recents: map[string]activityRecent{}}
@@ -90,7 +69,7 @@ func (a *App) activityProjection(c *ui.Context, jobs []UIActivityJob) activityFr
 		Epoch  uint64
 	}{f.panel, f.open, f.sourceKey, f.epoch})
 	v := activityview.Values{NoRecentHover: a.prefs.noListHover("recent"), Identity: identity, Open: a.activity.open, Active: len(jobs) > 0 || a.updates.job.busy, HasUpdate: a.activityHasUpdate(), Motion: !a.prefs.ActivityMotionDisabled}
-	v.Update, f.updateID, f.updateArgs = a.activityUpdateProjection(c.Locale())
+	v.Update = a.activityUpdateProjection(c.Locale())
 	rows := []activityview.Job{}
 	recentRows := []activityview.Recent{}
 	icons := []activityview.Icon{}
@@ -173,7 +152,7 @@ func (a *App) consumeActivityActions(f activityFrame, actions []activityui.Actio
 				return fmt.Errorf("%s", result.Error.Message)
 			}
 		case activityui.ActivateUpdate:
-			a.invokeCommand(f.updateID, "button", f.updateArgs)
+			a.invokeCommand("app.updates", "button", uiCommandArgs{})
 		default:
 			return fmt.Errorf("未知活动面板语义事件")
 		}

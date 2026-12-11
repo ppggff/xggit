@@ -15,17 +15,48 @@ import (
 )
 
 const (
-	updateStartupWait = 10 * time.Second
-	updateCheckPeriod = 24 * time.Hour
-	updateRetryWait   = time.Hour
-	updateBusyWait    = time.Minute
+	updateStartupWait       = 10 * time.Second
+	defaultUpdateCheckHours = 24
+	updateRetryWait         = time.Hour
+	updateBusyWait          = time.Minute
 )
 
+var updateCheckIntervals = []int{1, 6, 12, defaultUpdateCheckHours, 48, 168}
+
+func updateCheckIntervalHours(hours int) int {
+	if slices.Contains(updateCheckIntervals, hours) {
+		return hours
+	}
+	return defaultUpdateCheckHours
+}
+
+type updateCheckSummary struct {
+	At      time.Time `json:"at"`
+	Outcome string    `json:"outcome"`
+	Version string    `json:"version,omitempty"`
+}
+
 type savedUpdateCheck struct {
-	LastSuccess      time.Time `json:"lastSuccess"`
-	RunningVersion   string    `json:"runningVersion"`
-	AvailableVersion string    `json:"availableVersion,omitempty"`
-	Announced        []string  `json:"announced,omitempty"`
+	LastSuccess      time.Time          `json:"lastSuccess"`
+	RunningVersion   string             `json:"runningVersion"`
+	AvailableVersion string             `json:"availableVersion,omitempty"`
+	Announced        []string           `json:"announced,omitempty"`
+	LastCheck        updateCheckSummary `json:"lastCheck,omitzero"`
+}
+
+func (s savedUpdateCheck) latestCheck() updateCheckSummary {
+	if !s.LastCheck.At.IsZero() || s.LastSuccess.IsZero() {
+		return s.LastCheck
+	}
+	return successfulUpdateCheck(s.LastSuccess, s.AvailableVersion)
+}
+
+func successfulUpdateCheck(now time.Time, version string) updateCheckSummary {
+	outcome := updateCheckUpToDate
+	if version != "" {
+		outcome = updateCheckAvailable
+	}
+	return updateCheckSummary{At: now.UTC(), Outcome: outcome, Version: version}
 }
 
 type automaticUpdateChecks struct {
@@ -33,6 +64,7 @@ type automaticUpdateChecks struct {
 	path       string
 	started    bool
 	timer      *time.Timer
+	timerHours int
 	generation uint64
 	startAfter time.Time
 	retryAfter time.Time
@@ -64,33 +96,47 @@ func (a *App) updateAvailableVersion() string {
 	return ""
 }
 
-// Only a real successful command updates the stored summary. Download
-// authority belongs to the process-local offer returned by the checker.
+// Download authority belongs to the process-local offer returned by the checker.
 func (a *App) recordUpdateCheck(now time.Time, version string, allowNotice bool) {
 	state := &a.updates.checks
 	next := state.saved
 	next.LastSuccess, next.RunningVersion, next.AvailableVersion = now, buildinfo.Version, version
+	next.LastCheck = successfulUpdateCheck(now, version)
 	announce := version != "" && allowNotice && state.path != "" && !slices.Contains(next.Announced, version)
 	if announce {
 		next.Announced = append(slices.Clone(next.Announced), version)
 	}
 	state.retryAfter = time.Time{}
-	if state.path != "" {
-		data, err := json.Marshal(next)
-		if err == nil {
-			err = durablefile.Write(state.path, "", data)
-		}
-		if err != nil {
-			// Keep the successful result in this session. Retry recording the
-			// announcement on a later check before showing it to the user.
-			next.Announced = state.saved.Announced
-			announce = false
-		}
+	if err := state.write(next); err != nil {
+		// Retry recording the announcement on a later check before showing it.
+		next.Announced = state.saved.Announced
+		announce = false
 	}
 	state.saved = next
+	if state.timer != nil {
+		a.stopAutomaticUpdateChecks()
+		a.reconcileAutomaticUpdateChecks()
+	}
 	if announce {
 		a.notices.feedback = a.notices.record(updateNoticeKind, version, now)
 	}
+}
+
+func (a *App) recordUpdateCheckFailure(now time.Time) {
+	state := &a.updates.checks
+	state.saved.LastCheck = updateCheckSummary{At: now.UTC(), Outcome: updateCheckFailed}
+	_ = state.write(state.saved)
+}
+
+func (state *automaticUpdateChecks) write(saved savedUpdateCheck) error {
+	if state.path == "" {
+		return nil
+	}
+	data, err := json.Marshal(saved)
+	if err != nil {
+		return err
+	}
+	return durablefile.Write(state.path, "", data)
 }
 
 func (a *App) startAutomaticUpdateChecks() {
@@ -120,7 +166,8 @@ func (a *App) automaticUpdateDelay(now time.Time) time.Duration {
 	state := &a.updates.checks
 	delay := max(state.startAfter.Sub(now), state.retryAfter.Sub(now), 0)
 	if last := state.saved.LastSuccess; state.saved.RunningVersion == buildinfo.Version && !last.After(now) {
-		delay = max(delay, last.Add(updateCheckPeriod).Sub(now))
+		interval := time.Duration(updateCheckIntervalHours(a.prefs.AutoUpdateCheckIntervalHours)) * time.Hour
+		delay = max(delay, last.Add(interval).Sub(now))
 	}
 	return delay
 }
@@ -131,8 +178,12 @@ func (a *App) reconcileAutomaticUpdateChecks() {
 		return
 	}
 	state := &a.updates.checks
+	hours := updateCheckIntervalHours(a.prefs.AutoUpdateCheckIntervalHours)
 	if state.timer != nil {
-		return
+		if state.timerHours == hours {
+			return
+		}
+		a.stopAutomaticUpdateChecks()
 	}
 	post := a.uiPost
 	if post == nil {
@@ -140,6 +191,7 @@ func (a *App) reconcileAutomaticUpdateChecks() {
 	}
 	state.generation++
 	generation := state.generation
+	state.timerHours = hours
 	state.timer = time.AfterFunc(a.automaticUpdateDelay(time.Now()), func() {
 		post(func() {
 			if a.updates.checks.generation != generation || !a.automaticUpdateChecksEnabled() {

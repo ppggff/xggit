@@ -138,7 +138,8 @@ type prefs struct {
 	Stars                   map[string][]Bookmark
 	Recent                  map[string][]Bookmark
 
-	AutoUpdateChecksDisabled bool `json:",omitempty"`
+	AutoUpdateChecksDisabled     bool `json:",omitempty"`
+	AutoUpdateCheckIntervalHours int  `json:",omitempty"`
 }
 type App struct {
 	comparisonHistoryRead                            comparisonHistoryRun

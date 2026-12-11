@@ -387,6 +387,8 @@ type AppReadingPrefs struct {
 	HistoryBatch          int
 	AutoHistoryLimit      int
 	GraphLaneSpacing      int `json:",omitempty"`
+
+	AutoUpdateCheckIntervalHours int `json:",omitempty"`
 }
 
 type GitreadCommit struct {

@@ -733,6 +733,7 @@ func encodeAppReadingPrefs(v readingPrefs) workspacesnapshot.AppReadingPrefs {
 	out.AutomationContentRead = snapshotPointer(v.AutomationContentRead, func(v0 bool) bool { return v0 })
 	out.ActivityMotion = snapshotPointer(v.ActivityMotion, func(v0 bool) bool { return v0 })
 	out.AutoUpdateChecks = snapshotPointer(v.AutoUpdateChecks, func(v bool) bool { return v })
+	out.AutoUpdateCheckIntervalHours = v.AutoUpdateCheckIntervalHours
 	out.ToolbarSlots = snapshotPointer(v.ToolbarSlots, func(v0 int) int { return v0 })
 	out.GitExecutable = v.GitExecutable
 	out.RecordOperations = v.RecordOperations
@@ -769,6 +770,7 @@ func decodeAppReadingPrefs(v workspacesnapshot.AppReadingPrefs) readingPrefs {
 	out.AutomationContentRead = snapshotPointer(v.AutomationContentRead, func(v0 bool) bool { return v0 })
 	out.ActivityMotion = snapshotPointer(v.ActivityMotion, func(v0 bool) bool { return v0 })
 	out.AutoUpdateChecks = snapshotPointer(v.AutoUpdateChecks, func(v bool) bool { return v })
+	out.AutoUpdateCheckIntervalHours = v.AutoUpdateCheckIntervalHours
 	out.ToolbarSlots = snapshotPointer(v.ToolbarSlots, func(v0 int) int { return v0 })
 	out.GitExecutable = v.GitExecutable
 	out.RecordOperations = v.RecordOperations

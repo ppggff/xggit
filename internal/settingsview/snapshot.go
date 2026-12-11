@@ -48,17 +48,18 @@ type Git struct {
 	ProbeDisabled, Busy, SettingsBusy                                                               bool
 }
 type Values struct {
-	NoResultHover                                    bool
-	Category, ValidationMessage                      string
-	SearchQuery, RevealedField                       string
-	Scene, FormToken, SampleFont                     string
-	CLIInstance, CLIPath                             string
-	SampleSize                                       float32
-	Session, RevealVersion                           uint64
-	Open, AutoLimitValid, NumbersValid, SaveDisabled bool
-	Reading                                          Reading
-	Git                                              Git
-	Style                                            Style
+	NoResultHover                                     bool
+	Category, ValidationMessage                       string
+	SearchQuery, RevealedField                        string
+	Scene, FormToken, SampleFont                      string
+	CLIInstance, CLIPath                              string
+	UpdateResult, UpdateCheckLabel, UpdateCheckReason string
+	SampleSize                                        float32
+	Session, RevealVersion                            uint64
+	Open, AutoLimitValid, NumbersValid, SaveDisabled  bool
+	Reading                                           Reading
+	Git                                               Git
+	Style                                             Style
 }
 type Snapshot struct {
 	values Values

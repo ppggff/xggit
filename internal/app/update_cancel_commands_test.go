@@ -96,7 +96,8 @@ func TestUpdateCancelCheckingDropsLateOfferAndCannotUseGenericSlot(t *testing.T)
 	}
 	finish()
 	awaitDiagnosticOwner(t, q)()
-	if a.updates.candidate != nil || a.updates.checked || len(presentationFacts(mustUICommandResult(t, a, original.RequestID), "update.checked")) != 0 {
+	if a.updates.candidate != nil || a.updates.checked || a.updateUIState().LatestCheckAt != "" ||
+		len(presentationFacts(mustUICommandResult(t, a, original.RequestID), "update.checked")) != 0 {
 		t.Fatal("late canceled check published")
 	}
 }

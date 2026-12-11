@@ -46,6 +46,8 @@ type readingPrefs struct {
 	HistoryBatch          int
 	AutoHistoryLimit      int
 	autoLimitText         string
+
+	AutoUpdateCheckIntervalHours int `json:",omitempty"`
 }
 
 func settingsDraftFor(p prefs) readingPrefs {
@@ -61,12 +63,16 @@ func settingsDraftFor(p prefs) readingPrefs {
 	draft := readingPrefs{AutomationEnabled: &automationEnabled, AutomationContentRead: &contentRead, ActivityMotion: &motion, ToolbarSlots: &slots, GitExecutable: p.GitExecutable, DiffContext: defaultDiffContext(p.DiffContext), DiffMarkerPosition: normalizedDiffMarkerPosition(p.DiffMarkerPosition), ShowWhitespace: p.ShowWhitespace, RecordOperations: !p.OperationsDisabled, Diagnostics: cfg, Font: p.Font, FontSize: p.FontSize, TabSize: p.TabSize, Wrap: p.Wrap, SourceWrap: p.SourceWrap, BlameWrap: p.BlameWrap, SearchContextWrap: p.SearchContextWrap, MarkdownCodeWrap: p.MarkdownCodeWrap, CommandOutputWrap: p.CommandOutputWrap, Layout: p.Layout, Theme: p.Theme, HoverModifier: p.HoverModifier, HashLength: p.HashLength, GraphLaneSpacing: historyview.NormalizeGraphLaneSpacing(p.GraphLaneSpacing), Language: language(p.Language), HistoryBatch: historyBatch(p.HistoryBatch), AutoHistoryLimit: autoHistoryLimit(p.AutoHistoryLimit)}
 	draft.autoLimitText = autoLimitText(draft.AutoHistoryLimit, p.Language)
 	draft.AutoUpdateChecks = &autoUpdateChecks
+	draft.AutoUpdateCheckIntervalHours = updateCheckIntervalHours(p.AutoUpdateCheckIntervalHours)
 	draft.ListHoverDisabled = append([]string{}, p.ListHoverDisabled...)
 	return draft
 }
 func readingSettings(base prefs, d readingPrefs) prefs {
 	if d.AutoUpdateChecks != nil {
 		base.AutoUpdateChecksDisabled = !*d.AutoUpdateChecks
+	}
+	if d.AutoUpdateCheckIntervalHours != 0 {
+		base.AutoUpdateCheckIntervalHours = updateCheckIntervalHours(d.AutoUpdateCheckIntervalHours)
 	}
 	if d.AutomationContentRead != nil {
 		base.AutomationContentRead = *d.AutomationContentRead

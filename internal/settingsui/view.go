@@ -19,6 +19,7 @@ const (
 	Apply
 	Close
 	Updates
+	CheckUpdates
 	Diagnostics
 	EditTheme
 	Automation
@@ -325,6 +326,14 @@ func (r *Runtime) render(c *ui.Context, frame settingsview.Snapshot, embedded bo
 									})
 								}
 								r.highlight(c, row, field.Name, v)
+								if field.Name == "autoUpdateCheckIntervalHours" {
+									ui.Row(c.Key("update-check")).FillWidth().Gap(8).AlignItems(ui.Center).Children(func() {
+										ui.Text(c, v.UpdateResult).FontSize(12).TextColor(c.Theme().TextMuted).MinWidth(0).Grow(1)
+										if ui.Button(c.Key("check-now"), v.UpdateCheckLabel).Shrink(0).Tooltip(v.UpdateCheckReason).Disabled(v.UpdateCheckReason != "").Clicked() {
+											r.emit(CheckUpdates, "", "", "button")
+										}
+									})
+								}
 								if field.Name == "automationEnabled" && v.CLIInstance != "" {
 									ui.Text(c, frame.Text("实例 ID")+"  "+v.CLIInstance).FontSize(11).Selectable().FillWidth()
 									ui.Text(c, v.CLIPath).FontSize(11).Selectable().FillWidth()

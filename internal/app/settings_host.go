@@ -61,6 +61,12 @@ func (a *App) consumeSettingsReport(frame settingsFrame, report settingsui.Repor
 			args.Panel = "settings"
 		case settingsui.Updates:
 			id = "app.updates"
+		case settingsui.CheckUpdates:
+			if action.Source != "button" || frame.updateCheckToken == "" || v.UpdateCheckReason != "" {
+				return fmt.Errorf("更新状态已变化，请重新查询")
+			}
+			id = "updates.check"
+			args.ProjectionToken = frame.updateCheckToken
 		case settingsui.Diagnostics:
 			id = "diagnostics.open"
 		case settingsui.EditTheme:

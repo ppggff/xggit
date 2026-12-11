@@ -154,6 +154,7 @@ func (a *App) publishUpdateCheck(e *uiCommandExecution, v *updateCheckIntent, of
 		if v.automatic {
 			a.updates.job.err = ""
 		}
+		a.recordUpdateCheckFailure(time.Now())
 		e.fail("update_check_failed", readErr.Error())
 		return
 	}

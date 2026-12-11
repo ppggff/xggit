@@ -23,9 +23,11 @@
 
 「关于 xggit」属于当前应用运行，默认关闭。打开后覆盖主窗口，可继续保留原面板和草稿，切换仓库、页面或文件共用同一份安装信息。关闭后重开从说明顶部开始，重启后面板关闭，应用直接读取当前包内说明。面板与滚动位置不写入设置或工作区。菜单使用 `app.about`，关闭使用 `panel.close`（`panel=about`），链接使用 `about.link`（`target=repository` 或 `releases`）。`ui.state.panels.about` 和 `ui.state.about` 返回开关、随包说明可用性及打开时的动作令牌，版本字段沿用 `appVersion`、`build` 和 `channel`。关闭或重启后旧令牌失效，恢复时不打开浏览器。
 
-自动检查是应用设置，默认开启，旧设置缺少字段时也开启。用 `settings.edit` 的 `autoUpdateChecks` 字段修改草稿，再由 `settings.apply` 保存。`ui.state.updates.automaticChecks` 返回生效值。关闭后取消后续调度，已经开始的检查可以完成，结果不再发自动提醒。手动检查始终沿用 `updates.check`。切换仓库、标签或文件时沿用同一安装的设置与候选。
+自动检查和检查间隔属于应用设置，缺少字段时默认开启，每 24 小时检查一次。可选 1、6、12、24、48 小时或 7 天。`settings.edit` 使用 `autoUpdateChecks` 或 `autoUpdateCheckIntervalHours` 修改共用草稿，`settings.apply` 保存并更新调度。重启恢复已保存的设置和原有草稿。`ui.state.updates.automaticChecks` 和 `checkIntervalHours` 返回生效值。关闭后取消后续调度，已开始的检查允许完成并记录结果，自动提醒保持关闭。手动检查沿用 `updates.check`。切换仓库、标签或文件时沿用同一安装的设置与候选。
 
-当前安装的更新检查记录按渠道和更新源保存，包含最后一次成功检查时间、已观察到的新版和已提醒版本。`ui.state.updates.lastCheckedAt` 与 `availableVersion` 返回显示值，`candidate` 仍表示本次运行持有的可执行候选。重启可以恢复左上角的标记和消息历史，旧消息与已读状态走原工作区恢复。消息和动画不会重放，下载能力须经新一次检查取得。同一新版只发一次消息，读过或清除消息后仍可从活动入口找到新版。消息通过 `app.updates` 打开更新面板，活动入口沿用 `updates.install` 和 `app.restart`。成功检查可替换或清除候选，失败保留上一份结果。检查从未发起下载。
+设置的「立即检查」执行应用级 `updates.check`，关闭自动检查时仍可手动提交。检查中、更新占用或未配置更新源时按钮禁用。进度沿用 `ui.state.updates.checking`，完成后原地显示最近结果。设置窗口和未保存的草稿保留，关闭或切换设置页后检查仍可完成。重启恢复已完成的结果，按钮操作不保存或重放。
+
+检查记录属于当前安装的渠道和更新源，独立于设置和工作区保存。设置显示最近一次完成的手动或自动检查，重启恢复结果。取消保留最近一次完成的结果。旧记录从最后一次成功检查恢复显示。`ui.state.updates` 返回 `latestCheckAt`、`latestCheckOutcome`（`up_to_date`、`update_available` 或 `failed`）及发现的 `latestCheckVersion`。`lastCheckedAt` 仍表示最后一次成功检查，`availableVersion` 保留已观察到的新版，`candidate` 表示本次运行持有的可执行候选。失败保留上一次成功检查和候选。重启恢复左上角标记和消息历史，消息、动画及检查操作均不重放。同一新版只提醒一次。消息和活动菜单的「版本与更新」使用 `app.updates`，面板内沿用检查、下载、取消和重启命令。
 
 左上角更新标记是应用级更新状态的派生显示，无新版时隐藏。`ui.state.activity.updateAvailable` 提供显示依据，`ui.state.updates.phase` 和 `swapOnExit` 可区分待重启。切换仓库、页面和文件共用同一状态，重启从已观察版本及实际更新事务重新投影。标记不另存设置，关闭动画仍可见，点击沿用 `activity.panel`。
 

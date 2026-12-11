@@ -7,11 +7,22 @@ import (
 	"xggit/internal/selfupdate"
 )
 
+const (
+	updateCheckUpToDate  = "up_to_date"
+	updateCheckAvailable = "update_available"
+	updateCheckFailed    = "failed"
+)
+
 // Detached display values for the settings, panel and installed update state.
 type UIUpdateState struct {
-	AutomaticChecks   bool   `json:"automaticChecks"`
-	LastCheckedAt     string `json:"lastCheckedAt,omitempty"`
-	AvailableVersion  string `json:"availableVersion,omitempty"`
+	AutomaticChecks    bool   `json:"automaticChecks"`
+	CheckIntervalHours int    `json:"checkIntervalHours"`
+	LatestCheckAt      string `json:"latestCheckAt,omitempty"`
+	LatestCheckOutcome string `json:"latestCheckOutcome,omitempty"`
+	LatestCheckVersion string `json:"latestCheckVersion,omitempty"`
+	LastCheckedAt      string `json:"lastCheckedAt,omitempty"`
+	AvailableVersion   string `json:"availableVersion,omitempty"`
+
 	SwapOnExit        bool   `json:"swapOnExit"`
 	HealthChecking    bool   `json:"healthChecking"`
 	HealthError       string `json:"healthError,omitempty"`
@@ -53,6 +64,11 @@ func (a *App) updateUIState() UIUpdateState {
 		v.Candidate = u.candidate.Version
 	}
 	v.AutomaticChecks = !a.prefs.AutoUpdateChecksDisabled
+	v.CheckIntervalHours = updateCheckIntervalHours(a.prefs.AutoUpdateCheckIntervalHours)
+	if latest := u.checks.saved.latestCheck(); !latest.At.IsZero() {
+		v.LatestCheckAt = latest.At.Format(time.RFC3339Nano)
+		v.LatestCheckOutcome, v.LatestCheckVersion = latest.Outcome, latest.Version
+	}
 	v.AvailableVersion = a.updateAvailableVersion()
 	if last := u.checks.saved.LastSuccess; !last.IsZero() {
 		v.LastCheckedAt = last.UTC().Format(time.RFC3339Nano)
