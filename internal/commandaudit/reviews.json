@@ -10013,8 +10013,8 @@
     },
     "internal/app/shell_header_host.go:*App.projectShellHeader": {
       "kind": "execution",
-      "digest": "9561ff15e2724287577cb41440375c41f38472d128e671952e2467a529916c31",
-      "reason": "固定生成详情按钮，从当前页发布 layout.panel 请求，不可用时保留无请求的按钮。 标题栏向仓库标签投影可选字体、字号，原动作、预测宽度和令牌来源保持。 加号首项沿原 repo.open，每个登记项绑定已保存的默认来源并使用 catalog.activate。"
+      "digest": "beef20127a35c445af680f46f061b8655d180b5236e06c64afa421c6d78c7f29",
+      "reason": "固定生成详情按钮，从当前页发布 layout.panel 请求，不可用时保留无请求的按钮。 标题栏向仓库标签投影可选字体、字号，原动作、预测宽度和令牌来源保持。 加号首项沿原 repo.open，每个登记项绑定已保存的默认来源并使用 catalog.activate。 保留原标题栏打开控件的可访问名称和焦点身份。"
     },
     "internal/app/shell_header_host.go:*App.consumeShellHeader": {
       "digest": "7d7e2666cd8a7861b560c6d0826ddcab6e1a77a9cd152aa7694eda28e76db5f2",

@@ -19,7 +19,7 @@ func TestShellOpenMenuUsesCurrentRegisteredRepositories(t *testing.T) {
 	settleKeyboard(tt)
 	openMenu := func() []string {
 		t.Helper()
-		if err := tt.Click("打开仓库"); err != nil {
+		if err := tt.Click("打开"); err != nil {
 			t.Fatal(err)
 		}
 		return tt.Menu()

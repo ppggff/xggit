@@ -74,7 +74,7 @@ func (a *App) projectShellHeader(c *ui.Context, width float32) shellHeaderFrame 
 		closeArgs.Repository = a.repositoryCommandKey(f.owner)
 	}
 	v.Close = control("关闭当前仓库", "close", "repo.close", closeArgs, f.owner == nil)
-	v.Open = control("打开仓库", "plus", "repo.open", uiCommandArgs{}, false)
+	v.Open = control("打开", "plus", "repo.open", uiCommandArgs{}, false)
 	v.Open.Tooltip = tr(c, "打开仓库 · ⌘O")
 	newRepository := v.Open
 	newRepository.Label = tr(c, "新增…")
