@@ -45,13 +45,14 @@ type Header struct {
 	repositories []Repository
 	order        []Order
 	toolbar      []Toolbar
+	openMenu     []MenuItem
 	menu         []MenuItem
 	icons        []Icon
 	labels       []Label
 }
 
-func NewHeader(values HeaderValues, repositories []Repository, order []Order, toolbar []Toolbar, menu []MenuItem, icons []Icon, labels []Label) Header {
-	return Header{values: values, repositories: slices.Clone(repositories), order: slices.Clone(order), toolbar: slices.Clone(toolbar), menu: slices.Clone(menu), icons: slices.Clone(icons), labels: slices.Clone(labels)}
+func NewHeader(values HeaderValues, repositories []Repository, order []Order, toolbar []Toolbar, openMenu, menu []MenuItem, icons []Icon, labels []Label) Header {
+	return Header{values: values, repositories: slices.Clone(repositories), order: slices.Clone(order), toolbar: slices.Clone(toolbar), openMenu: slices.Clone(openMenu), menu: slices.Clone(menu), icons: slices.Clone(icons), labels: slices.Clone(labels)}
 }
 func (h Header) Values() HeaderValues       { return h.values }
 func (h Header) Repositories() []Repository { return slices.Clone(h.repositories) }
@@ -64,7 +65,8 @@ func (h Header) Toolbar(id string) Control {
 	}
 	return Control{Disabled: true}
 }
-func (h Header) Menu() []MenuItem { return slices.Clone(h.menu) }
+func (h Header) OpenMenu() []MenuItem { return slices.Clone(h.openMenu) }
+func (h Header) Menu() []MenuItem     { return slices.Clone(h.menu) }
 func (h Header) Icon(name string) *ui.SVG {
 	for _, item := range h.icons {
 		if item.Name == name {

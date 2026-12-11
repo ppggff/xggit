@@ -43,6 +43,10 @@ const (
 	OpenLocal
 	OpenCatalog
 	OpenRecentLocal
+	OpenSSHHelp
+	BrowseFolder
+	OpenBrowsedRepository
+	BrowseCatalogPath
 )
 
 type FieldKind uint8
@@ -60,7 +64,7 @@ type Choice struct {
 type Field struct {
 	Name, Label, Value, Caption, Accessible, Placeholder, InputKey, Lifetime, Tooltip string
 	Kind                                                                              FieldKind
-	Fill, Standalone, Disabled                                                        bool
+	Fill, Standalone, Disabled, Browse                                                bool
 	Choices                                                                           []Choice
 }
 type Button struct {
@@ -78,6 +82,7 @@ type Menu struct {
 }
 type Row struct {
 	ID, Name, Detail, Group string
+	Kind, Modified          string
 	Favorite, Archived      bool
 }
 type Job struct {
@@ -104,6 +109,8 @@ type Values struct {
 	Open, Available, Busy, EditorDisabled                                                                               bool
 	Error, InteractionError, CheckVersion, Validation, ProbeVersion                                                     string
 	ProbeDisabled, OpenDisabled                                                                                         bool
+	BrowserPicking                                                                                                      bool
+	BrowserShowHidden                                                                                                   bool
 	Reading                                                                                                             Reading
 	Style                                                                                                               Style
 	ProbeJob, OpenJob, Job                                                                                              Job

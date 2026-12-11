@@ -287,6 +287,7 @@ type UICommandOutputState struct {
 	Expanded        bool   `json:"expanded"`
 }
 type UIStateSnapshot struct {
+	RepositoryBrowser    UIRepositoryBrowser              `json:"repositoryBrowser"`
 	Collaboration        map[string]any                   `json:"collaboration"`
 	Restart              UIRestartState                   `json:"restart"`
 	Readers              []UIReaderState                  `json:"readers"`
@@ -405,6 +406,7 @@ func (a *App) observeUIState(full bool) UIStateSnapshot {
 		v.ManagementClient = a.managementClientID
 	}
 	v.DraftForms = a.draftFormStates()
+	v.RepositoryBrowser = a.repositoryBrowserState()
 	v.Operations = a.operationsUIState()
 	v.CommitMessage = a.commitMessageState()
 	if a.settings {

@@ -6,6 +6,11 @@ import (
 )
 
 func (a *App) validateRepositoryOpen(id string, args uiCommandArgs) error {
+	if args.ProjectionToken != "" {
+		if err := a.validateRepositoryBrowserOpen(id, args); err != nil {
+			return err
+		}
+	}
 	switch id {
 	case "repo.ssh.open":
 		if args.Path == "" {
@@ -17,7 +22,7 @@ func (a *App) validateRepositoryOpen(id string, args uiCommandArgs) error {
 		if ref, ok := a.catalogLookup(args.Path); ok && a.catalog.store.Snapshot().Entries[ref.EntryID].Archived {
 			return fmt.Errorf("请先恢复已归档条目")
 		}
-		if args.Path == "" && a.win == nil {
+		if args.Path == "" && a.win == nil && a.uiPost == nil {
 			return fmt.Errorf("此命令需要应用窗口")
 		}
 		return nil

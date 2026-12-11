@@ -4,10 +4,71 @@ import (
 	"github.com/egoist/mygo/ui"
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 	"xggit/internal/gitread"
+	"xggit/internal/repocatalog"
 	"xggit/internal/workspacenav"
 )
+
+func TestShellOpenMenuUsesCurrentRegisteredRepositories(t *testing.T) {
+	a, _, ref, _ := catalogActivationFixture(t)
+	catalogRun(t, a, "catalog.close", map[string]any{"repository": ref.SourceID})
+	q := fileSelectionQueue(a)
+	tt := ui.NewTester(func(c *ui.Context) { a.titleBarView(c, 1100) }, 1100, 100)
+	settleKeyboard(tt)
+	openMenu := func() []string {
+		t.Helper()
+		if err := tt.Click("打开仓库"); err != nil {
+			t.Fatal(err)
+		}
+		return tt.Menu()
+	}
+	name := catalogName(a.catalog.store.Snapshot().Entries[ref.EntryID])
+	if menu := openMenu(); !slices.Equal(menu, []string{"新增…", name}) {
+		t.Fatal(menu)
+	}
+	newName := "Renamed repository"
+	if err := a.catalogUpdate(func(c *repocatalog.Catalog) error {
+		_, err := c.Manage(ref.SourceID, &newName, nil, nil, "", nil)
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	roots := len(a.commands.order)
+	if err := tt.ChooseMenuItem(name); err != nil {
+		t.Fatal(err)
+	}
+	if len(a.commands.order) != roots || a.sessions.Len() != 0 {
+		t.Fatal("stale menu opened a repository")
+	}
+	if menu := openMenu(); !slices.Equal(menu, []string{"新增…", newName}) {
+		t.Fatal(menu)
+	}
+	if err := tt.ChooseMenuItem(newName); err != nil {
+		t.Fatal(err)
+	}
+	if len(a.commands.order) != roots+1 {
+		t.Fatal("menu did not submit exactly one command")
+	}
+	id := a.commands.order[len(a.commands.order)-1]
+	initial, _ := a.UICommandResult(id)
+	result := waitReadLifecycle(t, a, q, initial)
+	if result.CommandID != "catalog.activate" || result.Status != "completed" || a.sessions.Len() != 1 || !primaryPageReady(a.current().current()) {
+		t.Fatal("registered repository did not open through the catalog", result)
+	}
+	settleKeyboard(tt)
+	if menu := openMenu(); !slices.Equal(menu, []string{"新增…", newName}) {
+		t.Fatal(menu)
+	}
+	if err := tt.ChooseMenuItem("新增…"); err != nil {
+		t.Fatal(err)
+	}
+	if !a.repositoryBrowserState().Open {
+		t.Fatal("new did not open the repository browser")
+	}
+}
 
 func TestShellSidebarNativeSaveFailureKeepsPreferenceAndFinalWindowFit(t *testing.T) {
 	a, _, _ := operationFixture(t)

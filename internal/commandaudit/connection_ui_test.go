@@ -17,6 +17,8 @@ func TestConnectionBoundaryRejectsWritableAuthorityAndStaleNativeIdentity(t *tes
 		{"internal/connectionui/helper.go", `type Hidden struct{Owner chan func()}`, "hides authority carrier"},
 		{"internal/connectionui/helper.go", `func helper(c *Context){_=c.Services().WriteClipboard}`, "executes outside semantic port"},
 		{"internal/connectionui/helper.go", `import u "github.com/egoist/mygo/ui";func helper(){_=u.ReadBitmapFile}`, "unreviewed SDK entry"},
+		{"internal/connectionui/helper.go", `import u "github.com/egoist/mygo/ui";func helper(c *u.Context){u.Link(c,"guide","https://example.org")}`, "link widget bypasses the semantic port"},
+		{"internal/connectionui/helper.go", `import u "github.com/egoist/mygo/ui";func helper(){_=u.Link}`, "unreviewed SDK entry"},
 		{"internal/connectionui/helper.go", `func helper(){go helper()}`, "starts unowned async"},
 		{"internal/connectionui/view.go", `func(r *Runtime)catalogList(c *Context){r.list.Key=func(i int)any{return helper(i)}}`, "identity callback carries authority"},
 		{"internal/connectionui/view.go", `func(r *Runtime)Welcome(c *Context){ui.Button(c.Key(row.ID),row.Name)}`, "lacks fixed target identity"},

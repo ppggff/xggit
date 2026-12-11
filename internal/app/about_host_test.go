@@ -21,7 +21,7 @@ func TestAboutPanelUsesInstalledNotesAndStableLinkCommands(t *testing.T) {
 			a.prefs.Language = locale.code
 			a.about.notes = "# First installed change\n\n" + strings.Repeat("- An installed change.\n", 40) + "\nLast installed change"
 			var opened []string
-			a.about.openExternal = func(url string) error { opened = append(opened, url); return nil }
+			a.openExternal = func(url string) error { opened = append(opened, url); return nil }
 			if state := a.UIState(); state.Panels.About || !state.About.HasReleaseNotes || state.About.Token != "" {
 				t.Fatal("unexpected startup About state", state.About)
 			}
@@ -111,7 +111,7 @@ func TestAboutShowsVersionAndLinksWithoutBundledNotes(t *testing.T) {
 	if a.UIState().About.HasReleaseNotes || !tt.HasText("This build has no bundled release notes.") || !tt.HasText("All releases") {
 		t.Fatal("missing notes made About unavailable", tt.Texts())
 	}
-	a.about.openExternal = func(string) error { return errors.New("desktop handoff failed") }
+	a.openExternal = func(string) error { return errors.New("desktop handoff failed") }
 	if err := tt.Click("All releases"); err != nil {
 		t.Fatal(err)
 	}

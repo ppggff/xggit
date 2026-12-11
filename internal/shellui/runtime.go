@@ -116,8 +116,8 @@ func (r *Runtime) menu(m *ui.Menu, frame shellview.Header, name string, report *
 		if m.Item(v.Close.Label).Disabled(v.Close.Disabled).Chosen() {
 			chosen = 0
 		}
-	case "app":
-		items := frame.Menu()
+	case "app", "open":
+		items := headerMenuItems(frame, name)
 		for i := 0; i < len(items); {
 			item := items[i]
 			if item.Submenu != "" {
@@ -165,8 +165,8 @@ func (r *Runtime) menu(m *ui.Menu, frame shellview.Header, name string, report *
 		if !scope.Close.Disabled {
 			key = scope.Close.Key
 		}
-	case "app":
-		items := original.Menu()
+	case "app", "open":
+		items := headerMenuItems(original, name)
 		if chosen < len(items) && !items[chosen].Control.Disabled {
 			key = items[chosen].Control.Key
 		}
@@ -175,6 +175,14 @@ func (r *Runtime) menu(m *ui.Menu, frame shellview.Header, name string, report *
 		report.Actions = append(report.Actions, Action{Scene: scope.Scene, Token: scope.Token, Key: key, Source: "menu"})
 	}
 }
+
+func headerMenuItems(frame shellview.Header, name string) []shellview.MenuItem {
+	if name == "open" {
+		return frame.OpenMenu()
+	}
+	return frame.Menu()
+}
+
 func (r *Runtime) RenderHeader(c *ui.Context, frame shellview.Header) (Slots, Report) {
 	v := frame.Values()
 	report := Report{Scene: v.Scene, Token: v.Token}
@@ -257,9 +265,7 @@ func (r *Runtime) RenderHeader(c *ui.Context, frame shellview.Header) (Slots, Re
 			if v.HasRepository && headerClick(c, frame, v.Close, "close", actionWidth) {
 				emit(&report, v.Close.Key, "button")
 			}
-			if headerClick(c, frame, v.Open, "open", actionWidth) {
-				emit(&report, v.Open.Key, "button")
-			}
+			button(c, v.Open, frame.Icon(v.Open.Icon), "open").Width(actionWidth).Menu(func(m *ui.Menu) { r.menu(m, frame, "open", &report) })
 			if !v.HasRepository {
 				ui.Box(c).Grow(1).MinWidth(0)
 			}

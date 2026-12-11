@@ -181,12 +181,14 @@
 | panel.close | auxiliary | resolved-target | none | base | command-panel | auxiliary |
 | reader.control | reader | foreground | none | base | reader | reader |
 | repo.activate | workspace | resolved-target | none | base | workspace | repository |
+| repo.browse | auxiliary | resolved-target | none | repository-browse | repository-browser | auxiliary |
 | repo.close | workspace | resolved-target | none | repository-close | workspace | repository |
 | repo.draft | auxiliary | resolved-target | none | base | settings-draft | auxiliary |
 | repo.open | read-lifecycle | explicit-or-foreground | none | repository-open | workspace | repository |
 | repo.source.configure | read-lifecycle | explicit-or-foreground | none | shared-profile | catalog | catalog |
 | repo.source.select | read-lifecycle | explicit-or-foreground | none | shared-profile | catalog | catalog |
 | repo.ssh.dialog | auxiliary | resolved-target | none | base | settings-draft | auxiliary |
+| repo.ssh.help | auxiliary | resolved-target | none | ssh-help | external-output | external-output |
 | repo.ssh.open | read-lifecycle | explicit-or-foreground | none | ssh-open | workspace | repository |
 | repo.ssh.probe | execution-configuration | foreground | none | execution-configuration | execution-configuration | execution-configuration |
 | results.export | export | resolved-target | none | base | external-output | external-output |
@@ -278,6 +280,7 @@
 | original-execution-companions | application-settings, current-run | panels, navigator, layout, catalog, repositories, jobs | 默认无待消费附带意图；沿原prefs最近/工具栏统计和受限面板姿态 | 只消费实际原执行事实；最近/工具栏usage按原settings保存，面板/阅读按workspace v2 | 保主业务真实前缀及旧有效快照，原根报告附带失败；不创建新根或自动重试 | 直接安装已有最近/usage/面板姿态；不增统计、不重放关闭/激活/焦点 |
 | page-list-reading | page | repositories.pages.reading, repositories.pages.collaboration | 新页面列表默认从顶部阅读 | 在工作区保存现有的列表阅读位置 | 保留上一份有效工作区快照和本次已发布位置 | 直接安装所在页的阅读位置，不重放双击或选择 |
 | reader | page, file, current-run | readers, repositories.pages.reading, diagnostics, commandOutput, commandDefinitions | 各所属文档唯一Reading默认；原生组件私有IME/光标/Undo | 原页面/文件或所属面板的Reading；原生姿态仅受限回收 | 保旧有效快照和实际Reading前缀；失败不改变其它文档 | 直接安装原文档Reading，不执行查找/跳行/折叠命令 |
+| repository-browser | application-settings, current-run | repositoryBrowser, catalog | 关闭；直接打开时从本地开始，管理选择沿原草稿来源；名称升序、无过滤、隐藏点目录，默认无历史 | 成功读取的目录按来源保存；确认管理选择只填写原草稿，草稿沿管理面板保存 | 读取失败保留同一来源上次目录；历史保存失败保留当前目录与原历史；过期草稿不提交 | 重启加载历史及原管理草稿，浏览面板默认关闭，不重放目录读取或选择 |
 | repository-preferences | repository, application-settings | repositories, layout | defaults()/新仓库空收藏、原排序与侧栏偏好 | 原settings按仓库身份键及workspace v2；收藏增删/排序与真实逆向以既有Version1配对快照保存，实际发布后同步checkpoint | 准备/设置失败保原模型与栈；发布后会话失败保真实前缀/配对候选并明确失败 | 按实际settings hash直接安装偏好/排序/真实栈，未发布origin/latest不虚构；不重放收藏、移动、筛选或组合 |
 | settings | application-settings, current-run | settingsForm, activity, layout, git, automation, updates.automaticChecks | defaults()的已应用设置；自动检查默认开启；参数省略保现值 | 应用settings；规范化候选保存成功后发布，探测仅当前运行 | 旧有效磁盘及已应用设置保持，保原草稿/实际前缀，原执行失败 | 直接安装settings与独立草稿；不提交、不探测、不续任务 |
 | settings-draft | application-settings, current-run | settingsForm, settingsNumbers, inputDrafts, panels, sshProbe | settingsDraftFor/defaults()；打开时从已应用值准备独立草稿；category缺省general，切分类保留整份草稿 | 原workspace inputs/面板姿态及SettingsCategory；分类仅保存会话，不写settings；仅明确apply/configure保存应用settings | 草稿保留，旧已应用设置和有效文件保持 | 直接装草稿/原生阅读，不提交/探测/焦点或连接 |
@@ -295,13 +298,13 @@
 
 | 合同 | 实际效果 | 允许任务策略 | 任务归属与取消 | 结果通知 |
 | --- | --- | --- | --- | --- |
-| auxiliary | panel.*, command.*, commands.*, operations.*, settings.*, activity.*, toolbar.*, titlebar.*, automation.*, repository.draft.*, repository.inputs.*, repo.draft.*, ssh.draft.*, message.*, navigation.*, navigator.*, version-files.*, log.*, panel.closed, panel.focus.deferred, settings.closed, titlebar.usage.saved, task.cancel.requested, panel.task.cancel.requested | read | 原执行的明确文件/领域读取；快照与派生读取另属所属生命周期 | 实际receipt和原根终态；失败/取消/已完成前缀分开 |
+| auxiliary | panel.*, command.*, commands.*, operations.*, settings.*, activity.*, toolbar.*, titlebar.*, automation.*, repository.draft.*, repository.inputs.*, repository.browse.*, catalog.draft.applied, repo.draft.*, ssh.draft.*, message.*, navigation.*, navigator.*, version-files.*, log.*, panel.closed, panel.focus.deferred, settings.closed, titlebar.usage.saved, task.cancel.requested, panel.task.cancel.requested | read | 原执行的明确文件/领域读取；快照与派生读取另属所属生命周期 | 实际receipt和原根终态；失败/取消/已完成前缀分开 |
 | cancel | task.*, panel.task.*, update.*, log.*, panel.closed, panel.focus.deferred, settings.closed, titlebar.usage.saved, task.cancel.requested, panel.task.cancel.requested |  | 只取消原任务/代次；读取封闭，事务等待实际结果；不创建无关任务 | 取消请求与被取消原根终态分开，保真实已完成前缀 |
 | catalog | panel.opened, panel.refreshed, catalog.*, profile.*, connection.*, execution.*, repository.*, worktree.*, page.*, history.*, file.*, reading.*, directory.*, sidebar.*, version-files.*, ssh.*, search.context.target.applied, panel.closed, panel.focus.deferred, settings.closed, titlebar.usage.saved, task.cancel.requested, panel.task.cancel.requested | read | 原Store/来源/目标与冻结Binding；只原必需任务或明确事务结算 | 实际保存、读取、取消/部分完成与终态逐步归原根 |
 | collaboration | collaboration.*, panel.closed, panel.focus.deferred, settings.closed, titlebar.usage.saved, task.cancel.requested, panel.task.cancel.requested | read | atomic local store; cancellable anchor navigation and derived Git branch reads | durable revision and explicit target |
 | command-definitions | definition.*, command.*, commands.*, sequence.*, panel.closed, panel.focus.deferred, settings.closed, titlebar.usage.saved, task.cancel.requested, panel.task.cancel.requested |  | Source编辑同步；执行仅原编译计划/子根/任务，恢复不执行 | 实际Source接受/保存/组合前缀及终态；原生InputVersion只组件确认 |
 | execution-configuration | git.*, ssh.*, settings.*, catalog.execution.synced, panel.closed, panel.focus.deferred, settings.closed, titlebar.usage.saved, task.cancel.requested, panel.task.cancel.requested | read | 原执行配置意图/设置scene与冻结探测资源；成功后同步真实catalog默认项 | git/ssh实际探测、settings已保存和catalog同步分步事实；失败保真实前缀 |
-| external-output | clipboard.*, file.exported, export.*, artifact.export.*, about.link.opened, panel.closed, panel.focus.deferred, settings.closed, titlebar.usage.saved, task.cancel.requested, panel.task.cancel.requested | read | 原冻结载荷/目标/Binding及受限handoff；取消/失败结算原资源 | 以实际外部交接完成为准；部分/失败不冒充成功，不要求Undo |
+| external-output | clipboard.*, file.exported, export.*, artifact.export.*, about.link.opened, ssh.help.opened, panel.closed, panel.focus.deferred, settings.closed, titlebar.usage.saved, task.cancel.requested, panel.task.cancel.requested | read | 原冻结载荷/目标/Binding及受限handoff；取消/失败结算原资源 | 以实际外部交接完成为准；部分/失败不冒充成功，不要求Undo |
 | log-console | panel.opened, panel.refreshed, log.*, task.*, reader.*, panel.closed, panel.focus.deferred, settings.closed, titlebar.usage.saved, task.cancel.requested, panel.task.cancel.requested | read | 原store/run/console intent与任务；恢复独立，迟到拒绝 | 只实际console结果与外部交接；失败/取消/PID释放归原任务 |
 | observation |  |  | none:observation | 独立只读Data/查询错误；不生成业务成功收据 |
 | preferences | favorite.*, sidebar.*, search.records.*, search.record.*, search-records.*, panel.closed, panel.focus.deferred, settings.closed, titlebar.usage.saved, task.cancel.requested, panel.task.cancel.requested |  | 同步准备/保存/实际发布；不自动启动Git读取 | 保存失败与实际应用前缀按原根通知；无变化不伪造变化 |

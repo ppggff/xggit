@@ -104,6 +104,12 @@ func (s *Store) Snapshot() Catalog {
 	return s.value.Clone()
 }
 
+func (s *Store) Revision() uint64 {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.value.Revision
+}
+
 // Update commits the migration receipt and aliases together. Legacy backup bytes
 // are written once before the first migration commit; source state is untouched.
 // A callback must not perform external effects or retain the candidate pointer.

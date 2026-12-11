@@ -1,6 +1,7 @@
 package app
 
 import (
+	"errors"
 	"fmt"
 	"github.com/egoist/mygo/ui"
 	"path/filepath"
@@ -60,6 +61,14 @@ func TestConnectionSSHActualProbeButton(t *testing.T) {
 	auxiliaryRun(t, a, "repo.draft", uiCommandArgs{Target: "ssh", Fields: []commandFormField{{"host", "host-a"}}})
 	tt := ui.NewTester(a.sshOpenView, 700, 600)
 	roots := len(a.commands.order)
+	tt.SetLocale("en")
+	if !tt.HasText("xggit uses your OpenSSH configuration. Set up public key login before testing the connection.") {
+		t.Fatal("English SSH setup guidance is missing")
+	}
+	tt.SetLocale("zh-Hans")
+	if !tt.HasText("xggit 使用系统 SSH 配置。请先配置公钥登录，再测试连接。") {
+		t.Fatal("Chinese SSH setup guidance is missing")
+	}
 	if err := tt.Click(a.tr("测试连接")); err != nil {
 		t.Fatal(err)
 	}
@@ -69,6 +78,40 @@ func TestConnectionSSHActualProbeButton(t *testing.T) {
 	result := wait(a.commands.order[len(a.commands.order)-1])
 	if result.Status != "completed" || a.sshProbeInfo == nil || result.CommandID != "repo.ssh.probe" {
 		t.Fatal("probe button failed", result.Status, result.Error)
+	}
+}
+func TestConnectionSSHSetupGuideLink(t *testing.T) {
+	a, _, _ := appSSHFixture(t)
+	var opened []string
+	a.openExternal = func(url string) error {
+		opened = append(opened, url)
+		return nil
+	}
+	if r := a.ExecuteUICommand(commandRequest("repo.ssh.help", `{}`)); r.Status == "completed" || len(opened) != 0 {
+		t.Fatal("guide opened without its SSH dialog", r.Status, opened)
+	}
+	openTestPanel(t, a, "repo.ssh.dialog", uiCommandArgs{})
+	auxiliaryRun(t, a, "repo.draft", uiCommandArgs{Target: "ssh", Fields: []commandFormField{{"host", "host-a"}}})
+	draft := a.ssh
+	tt := ui.NewTester(a.sshOpenView, 700, 600)
+	tt.SetLocale("en")
+	if _, ok := tt.AccessByRole(ui.RoleLink, "SSH setup guide"); !ok {
+		t.Fatal("setup guide is missing its accessible link role")
+	}
+	if err := tt.Click("SSH setup guide"); err != nil {
+		t.Fatal(err)
+	}
+	result := mustUICommandResult(t, a, a.commands.order[len(a.commands.order)-1])
+	if result.CommandID != "repo.ssh.help" || result.Status != "completed" || len(presentationFacts(result, "ssh.help.opened")) != 1 {
+		t.Fatal("setup guide did not record a browser handoff", result.Status, result.Error)
+	}
+	if len(opened) != 1 || opened[0] != "https://github.com/ppggff/xggit/blob/main/README.md#open-a-repository-over-ssh" || a.ssh != draft {
+		t.Fatal("setup guide used the wrong target or altered the SSH draft", opened, a.ssh)
+	}
+	a.openExternal = func(string) error { return errors.New("desktop handoff failed") }
+	r := a.ExecuteUICommand(commandRequest("repo.ssh.help", `{}`))
+	if r.Status == "completed" || len(presentationFacts(r, "ssh.help.opened")) != 0 || a.ssh != draft {
+		t.Fatal("failed browser handoff was reported as successful or altered the draft", r.Status, r.Error)
 	}
 }
 func TestConnectionWelcomeInputSubmitOpensItsPublishedPath(t *testing.T) {

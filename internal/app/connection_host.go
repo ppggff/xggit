@@ -140,6 +140,11 @@ func (a *App) consumeConnectionReport(f connectionFrame, report connectionui.Rep
 			}
 			id = "panel.close"
 			args["panel"] = "ssh"
+		case connectionview.OpenSSHHelp:
+			if f.origin != "ssh" || source != "button" {
+				return fmt.Errorf("SSH 入口无效")
+			}
+			id = "repo.ssh.help"
 		case connectionview.ProbeSSH, connectionview.OpenSSH:
 			if f.origin != "ssh" {
 				return fmt.Errorf("SSH 入口无效")
@@ -201,6 +206,12 @@ func (a *App) consumeConnectionReport(f connectionFrame, report connectionui.Rep
 			}
 			args["projectionToken"] = expectedPanel
 			switch action.Kind {
+			case connectionview.BrowseCatalogPath:
+				if v.ProfileKind != "" || v.Target == "" {
+					return fmt.Errorf("仓库草稿目标无效")
+				}
+				id = "repo.browse"
+				args["mode"], args["repository"] = "catalog", v.Target
 			case connectionview.CloseCatalog:
 				id = "catalog.open"
 				args["visible"] = false

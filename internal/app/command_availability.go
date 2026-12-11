@@ -53,6 +53,7 @@ const (
 	availableHistoryInput   commandAvailability = "history-input"
 	availableSettingsOpen   commandAvailability = "settings-open"
 	availableSSHOpen        commandAvailability = "ssh-open"
+	availableSSHHelp        commandAvailability = "ssh-help"
 	availableHistoryFold    commandAvailability = "history-fold"
 	availableHistoryLoad    commandAvailability = "history-load"
 	availableComparisonSwap commandAvailability = "comparison-swap"
@@ -68,6 +69,7 @@ const (
 	availableUndo           commandAvailability = "undo"
 	availableRedo           commandAvailability = "redo"
 	availableRepositoryOpen commandAvailability = "repository-open"
+	availableRepoBrowse     commandAvailability = "repository-browse"
 	availableRestart        commandAvailability = "restart"
 )
 
@@ -146,7 +148,13 @@ func buildCommandAvailabilityProfiles() map[commandAvailability]availabilityProf
 	profiles := map[commandAvailability]availabilityProfile{
 		availableUserSequence: terminal(func(a availabilityContext, d commandDefinition) string { return a.sequenceDisabled(d.ID) }),
 		availableBase:         base(),
-		availableObservation:  {rules: []availabilityRule{availabilityFinish(func(availabilityContext, commandDefinition) string { return "" })}},
+		availableSSHHelp: base(availabilityCheck(func(a availabilityContext, _ commandDefinition) string {
+			if !a.ssh.Open {
+				return "请先打开 SSH 仓库窗口"
+			}
+			return ""
+		})),
+		availableObservation: {rules: []availabilityRule{availabilityFinish(func(availabilityContext, commandDefinition) string { return "" })}},
 		availableOutput: {rules: []availabilityRule{availabilityCheck(func(a availabilityContext, _ commandDefinition) string {
 			if !a.commands.panel.outputLimited {
 				return "当前结果无需展开"
@@ -313,6 +321,12 @@ func buildCommandAvailabilityProfiles() map[commandAvailability]availabilityProf
 		availableRepositoryOpen: base(availabilityCheck(func(a availabilityContext, _ commandDefinition) string {
 			if a.chooseJob.busy || a.exportJob.busy {
 				return "请等待文件对话框结束"
+			}
+			return ""
+		})),
+		availableRepoBrowse: base(availabilityCheck(func(a availabilityContext, _ commandDefinition) string {
+			if !a.repoBrowser.open && !a.catalogBrowserAvailable() {
+				return "请先打开仓库浏览窗口"
 			}
 			return ""
 		})),

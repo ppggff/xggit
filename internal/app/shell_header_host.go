@@ -2,6 +2,7 @@ package app
 
 import (
 	"fmt"
+
 	"github.com/egoist/mygo/ui"
 	"xggit/internal/shellui"
 	"xggit/internal/shellview"
@@ -31,7 +32,11 @@ func (a *App) shellHeaderToken(themes []themeSummary) string {
 			detailsAvailable, detailsHidden = s.unavailable == nil && detailsPanelAvailable(p), p.detailsHidden
 		}
 	}
-	return preferenceKey([]any{a.shellScene(), a.shellRoster(), a.sessions.Selection(), active, detailsAvailable, detailsHidden, a.prefs.Sidebar, a.prefs.SidebarHidden, a.prefs.ToolbarSlots, a.prefs.ToolbarOrder, a.prefs.ToolbarUsage, a.workspacePanelOpen(), a.prefs.Theme, a.themeEditor.Open, a.prefs.Language, themes})
+	var catalogRevision uint64
+	if a.catalog.store != nil {
+		catalogRevision = a.catalog.store.Revision()
+	}
+	return preferenceKey([]any{a.shellScene(), a.shellRoster(), a.sessions.Selection(), active, detailsAvailable, detailsHidden, a.prefs.Sidebar, a.prefs.SidebarHidden, a.prefs.ToolbarSlots, a.prefs.ToolbarOrder, a.prefs.ToolbarUsage, a.workspacePanelOpen(), a.prefs.Theme, a.themeEditor.Open, a.prefs.Language, themes, fmt.Sprintf("%p", a.catalog.store), catalogRevision, a.sharedProfileDisabled()})
 }
 func (a *App) projectShellHeader(c *ui.Context, width float32) shellHeaderFrame {
 	themes := a.themeSummaries(c.Locale())
@@ -69,8 +74,28 @@ func (a *App) projectShellHeader(c *ui.Context, width float32) shellHeaderFrame 
 		closeArgs.Repository = a.repositoryCommandKey(f.owner)
 	}
 	v.Close = control("关闭当前仓库", "close", "repo.close", closeArgs, f.owner == nil)
-	v.Open = control("打开", "plus", "repo.open", uiCommandArgs{}, false)
+	v.Open = control("打开仓库", "plus", "repo.open", uiCommandArgs{}, false)
 	v.Open.Tooltip = tr(c, "打开仓库 · ⌘O")
+	newRepository := v.Open
+	newRepository.Label = tr(c, "新增…")
+	openMenu := []shellview.MenuItem{{Control: newRepository}}
+	if a.catalog.store != nil {
+		catalog := a.catalog.store.Snapshot()
+		entries := catalogEntriesFor(catalog, "", "normal")
+		names := make(map[string]int, len(entries))
+		for _, entry := range entries {
+			names[catalogName(entry)]++
+		}
+		disabled := a.sharedProfileDisabled() != ""
+		for _, entry := range entries {
+			item := control("", "", "catalog.activate", uiCommandArgs{Repository: entry.DefaultSourceID}, disabled)
+			item.Label = catalogName(entry)
+			if names[item.Label] > 1 {
+				item.Label += " · " + catalogSourceDisplay(catalog, entry.Sources[entry.DefaultSourceID])
+			}
+			openMenu = append(openMenu, shellview.MenuItem{Control: item})
+		}
+	}
 	v.Navigate = control("快速跳转", "search", "navigation.open", uiCommandArgs{}, false)
 	v.Navigate.Tooltip = tr(c, "快速跳转 · ⌘K")
 	detailLabel, detailArgs, detailEnabled := "收起详情", uiCommandArgs{Panel: "details"}, false
@@ -146,7 +171,7 @@ func (a *App) projectShellHeader(c *ui.Context, width float32) shellHeaderFrame 
 	for _, entry := range []struct{ key, text string }{{"title", "仓库与应用工具栏"}, {"seam", "侧栏标题分隔线"}, {"recent", "最近使用"}} {
 		labels = append(labels, shellview.Label{Key: entry.key, Text: tr(c, entry.text)})
 	}
-	f.model = shellview.NewHeader(v, repos, order, toolbar, menu, icons, labels)
+	f.model = shellview.NewHeader(v, repos, order, toolbar, openMenu, menu, icons, labels)
 	return f
 }
 func (a *App) consumeShellHeader(f shellHeaderFrame, report shellui.Report) error {

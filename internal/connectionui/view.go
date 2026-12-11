@@ -108,7 +108,15 @@ func (r *Runtime) field(c *ui.Context, field connectionview.Field) {
 	c = c.Key(field.Name)
 	switch field.Kind {
 	case connectionview.TextField:
-		r.input(c, field).FillWidth().MinWidth(0).Grow(1)
+		input := r.input(c, field).MinWidth(0).Grow(1)
+		if field.Browse {
+			v := r.frame.Values()
+			if r.quiet(c.Key(v.DraftToken+":browse"), r.frame.Text("浏览…")).Shrink(0).Clicked() {
+				r.emit(connectionview.BrowseCatalogPath, "", "")
+			}
+		} else {
+			input.FillWidth()
+		}
 	case connectionview.MenuField:
 		b := r.menu(c, field.Name, field.Caption, connectionview.EditField, field.Name, field.Choices, field.Value).Disabled(field.Disabled)
 		if field.Accessible != "" {
@@ -164,6 +172,12 @@ func (r *Runtime) SSH(c *ui.Context, frame connectionview.Snapshot) Report {
 	ui.Modal(c, &open, func() {
 		ui.Column(c).Width(540).MaxWidth(max(float32(280), windowWidth-48)).Gap(12).Children(func() {
 			ui.Text(c, frame.Text("打开 SSH 仓库")).FontSize(20).Bold()
+			ui.Column(c).FillWidth().Gap(4).Children(func() {
+				ui.Text(c, frame.Text("xggit 使用系统 SSH 配置。请先配置公钥登录，再测试连接。")).FontSize(12).FillWidth().TextColor(c.Theme().TextMuted)
+				if ui.Link(c.Key("ssh-setup"), frame.Text("SSH 配置说明"), "").Underline().Clicked() {
+					r.emit(connectionview.OpenSSHHelp, "", "")
+				}
+			})
 			ui.Column(c).FillWidth().Gap(10).Disabled(v.OpenJob.Busy).Children(func() { r.fields(c); r.menus(c, "", true) })
 			r.job(c, v.ProbeJob)
 			if v.ProbeVersion != "" {

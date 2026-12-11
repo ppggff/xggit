@@ -279,6 +279,7 @@ func (a *App) connectionProjection(c *ui.Context, origin string) connectionFrame
 			choose("kind", "来源", d.Kind, label, []connectionview.Choice{{Value: "local-git", Label: t("本地 Git")}, {Value: "ssh-git", Label: t("SSH")}})
 			fields[len(fields)-1].Accessible = t("仓库来源")
 			text("path", "仓库路径", d.Path, "catalog/"+key+"/path", "已有仓库的路径")
+				fields[len(fields)-1].Browse = true
 			if d.Kind == "ssh-git" {
 				chooseConnectionField(d.Connection, "连接配置")
 				if d.Connection == "" {
@@ -351,7 +352,13 @@ func (a *App) connectionProjection(c *ui.Context, origin string) connectionFrame
 		icons = append(icons, connectionview.Icon{Name: name, Image: appIcons[name], Color: color})
 	}
 	labels := map[string]string{}
-	for _, key := range []string{"浏览代码的来路", "本地 Git 仓库路径", "打开 SSH 仓库", "取消", "读取中…", "测试连接", "打开", "仓库管理", "登记仓库", "新增配置", "关闭管理窗口", "仓库", "连接配置", "执行配置", "搜索仓库", "搜索名称、分组或位置", "清除仓库搜索", "收藏", "已归档", "全部", "条目范围", "最近打开", "名称", "自定义顺序", "仓库排序", "仓库管理操作失败：", "仓库目录列表", "共享配置列表", "没有匹配的仓库", "关闭"} {
+	for _, key := range []string{
+		"浏览代码的来路", "本地 Git 仓库路径", "打开 SSH 仓库", "取消", "读取中…", "测试连接", "打开",
+		"xggit 使用系统 SSH 配置。请先配置公钥登录，再测试连接。", "SSH 配置说明",
+		"浏览…",
+		"仓库管理", "登记仓库", "新增配置", "关闭管理窗口", "仓库", "连接配置", "执行配置", "搜索仓库", "搜索名称、分组或位置",
+		"清除仓库搜索", "收藏", "已归档", "全部", "条目范围", "最近打开", "名称", "自定义顺序", "仓库排序", "仓库管理操作失败：", "仓库目录列表", "共享配置列表", "没有匹配的仓库", "关闭",
+	} {
 		labels[key] = t(key)
 	}
 	f.model = connectionview.New(v, fields, rows, buttons, menus, labels, icons)

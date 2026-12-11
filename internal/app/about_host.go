@@ -14,13 +14,12 @@ import (
 const aboutRepositoryURL = "https://github.com/ppggff/xggit"
 
 type aboutState struct {
-	menuItem     *mygo.MenuItem
-	renderer     *updatesui.Runtime
-	openExternal func(string) error
-	notes        string
-	actionError  string
-	session      uint64
-	open         bool
+	menuItem    *mygo.MenuItem
+	renderer    *updatesui.Runtime
+	notes       string
+	actionError string
+	session     uint64
+	open        bool
 }
 
 type UIAboutState struct {
@@ -161,10 +160,10 @@ func (a *App) applyAboutLink(e *uiCommandExecution, v *aboutLinkIntent) error {
 	if err := e.kernel.requireEffects(effect); err != nil {
 		return err
 	}
-	if a.about.openExternal == nil {
+	if a.openExternal == nil {
 		return fmt.Errorf("%s", a.tr("无法打开浏览器"))
 	}
-	if err := a.about.openExternal(v.url); err != nil {
+	if err := a.openExternal(v.url); err != nil {
 		return fmt.Errorf("%s: %w", a.tr("无法打开浏览器"), err)
 	}
 	return e.kernel.commitGuard(commandKernelGuard{}, commandKernelGuard{}, []commandKernelEffect{{Kind: effect, After: e.auxiliary.after}}, a.uiStateToken)

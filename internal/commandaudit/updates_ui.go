@@ -41,7 +41,7 @@ func updatesUISource(r *Report, rel string, file *ast.File) {
 				"consumeAboutActions": {"v.Token != a.aboutToken()", "action.Scene != v.Scene", "action.Token != v.Token",
 					"action.Key == v.Project.Key", "action.Key == v.Releases.Key", "a.ExecuteUICommand(request)"},
 				"resolveAboutLink": {"args.ProjectionToken != token", "url = aboutRepositoryURL", "url = aboutRepositoryURL + \"/releases\""},
-				"applyAboutLink":   {"v.token != a.aboutToken()", "a.about.openExternal(v.url)", "e.kernel.commitGuard("},
+				"applyAboutLink":   {"v.token != a.aboutToken()", "a.openExternal(v.url)", "e.kernel.commitGuard("},
 			}
 			for _, text := range required[fn.Name.Name] {
 				if !strings.Contains(nodePublicationText(fn.Body), text) {

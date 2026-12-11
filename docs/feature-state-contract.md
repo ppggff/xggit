@@ -11,7 +11,23 @@
 
 每项改动需要记录对应的稳定命令、可查询字段以及失败时的结果。验证应覆盖命令入口、切换和重启。新增事件 API 或 UI 包时，也要扩展命令边界检查。[命令注册与状态清单](command-contracts.md)
 
+SSH 公钥配置提示是打开 SSH 仓库时按当前界面语言显示的静态说明。切换页或文件、重开面板或重启后都按同一规则生成，无新增设置或恢复状态。窗口沿用 `repo.ssh.dialog`，测试与打开沿用 `repo.ssh.probe` 和 `repo.ssh.open`。窗口开关、连接草稿与探测结果沿用 `ui.state.panels.ssh`、`ui.state.inputDrafts.ssh` 和 `ui.state.sshProbe`。
+
+「SSH 配置说明」属于打开中的 SSH 面板。只在面板可见时执行 `repo.ssh.help`，使用发起时的面板会话，接收固定的 README 章节地址。浏览器接收请求后返回 `ssh.help.opened` 效果，交接失败时返回命令错误。可用性可从 `ui.commands` 和 `ui.state.panels.ssh` 查询。草稿照常保存和恢复，链接没有默认设置或独立持久化，换页、换文件、重开面板或重启均不重放浏览器打开动作。
+
+仓库浏览属于当前打开的应用面板。无路径的 `repo.open` 打开窗口，默认本地、过滤为空、隐藏点目录。从当前本地仓库的上一级开始，其他情况从本地主目录开始。切换到已保存的 SSH 连接从该账号的主目录开始。`repo.browse` 的 `source`、`address`、`go`、`home`、`up`、`refresh`、`enter`、`select`、`filter`、`hidden` 和 `close` 更新面板。过滤不区分大小写，只作用于当前目录。成功换目录时清空过滤和选择，隐藏开关保留到关窗。读取失败保留同一来源已显示的目录。`ui.state.repositoryBrowser` 返回来源、地址、目录、可见项、选择、过滤、加载状态和会话令牌。选择的来源随正式 `repo.open` 或 `repo.ssh.open` 使用，令牌防止把过期选择带到新窗口。切换页面或文件不写浏览状态。关闭和重启都释放浏览状态和任务，不恢复面板、不重放读取；已打开仓库沿用原工作区恢复。
+
+排序用 `repo.browse` 的 `sort` 模式，`target` 取 `name-asc`、`name-desc`、`modified-asc` 或 `modified-desc`。默认名称升序，在当前窗口换目录或来源时保留。未知修改时间排在已有时间之后。`repositoryBrowser.sort` 和 `entries` 返回当前排序和可见条目的名称、时间及符号链接状态。排序和显示隐藏文件夹只改变当前列表，不提交目录读取。
+
+路径历史属于应用设置，默认空。以本地或 SSH 端点身份分组，只保存成功访问的目录，去重后最近访问在前。`repositoryBrowser.history` 返回当前来源的历史路径，`repo.browse` 的 `history` 模式选择其中一条并沿原任务读取。保存失败保留已显示目录和上次历史。重启直接加载历史，切换页面或文件不改变历史，也不重放访问动作。
+
+列表的 `..` 在有上级时固定为首行，不参与过滤、排序或目录元数据列表。单击选择后可双击或回车进入，稳定操作为 `repo.browse` 的 `enter`，`target` 为 `..`。路径框内的历史和隐藏图标沿用原命令与归属。
+
+仓库管理的「浏览…」用 `repo.browse` 的 `catalog` 模式绑定当前管理面板、来源草稿和连接，从已有仓库路径或该来源的主目录开始。`repositoryBrowser.catalogDraft` 返回目标草稿。`choose` 确认时沿原草稿合同填写所选位置和连接，仍由管理面板的保存命令登记或修改仓库。取消或草稿被替换时不提交浏览结果。重启只恢复已保存的管理草稿和路径历史，选择窗口默认关闭。
+
 窄窗标题栏按当前宽度分配仓库菜单和操作按钮的空间。切换仓库沿用 `repo.activate`，当前仓库可从 `ui.state.activeRepository` 查询。重新启动时从工作区恢复已选仓库。
+
+主界面的「+」菜单是临时控件，默认收起，菜单展开和光标不保存。切换仓库、页面或文件后按当前标题栏投影构建菜单，重启直接读取已保存的目录登记数据。首项「新增…」与 `⌘O` 共用无路径的 `repo.open`，窗口状态见 `ui.state.repositoryBrowser`。已登记项来自 `ui.state.catalog.data.entries`，按 `ui.state.catalog.data.sort` 排序、排除归档项，每项按 `defaultSourceId` 调用 `catalog.activate` 的 `repository` 参数。已打开仓库继续沿原工作区恢复，恢复时不重放菜单动作。
 
 整窗缩放属于应用设置，默认 100%，支持 75% 至 200% 的预设级别。视图菜单与原生快捷键调用 `interface.zoom`，`direction` 为 `in`、`out` 或 `reset`。`ui.state.layout.interfaceZoom` 返回百分比。保存成功后应用新倍率，重启直接载入保存值。切换仓库、页面或文件继续使用同一倍率，现有字体和字号继续作为渲染基准。
 

@@ -10,7 +10,7 @@ import (
 func connectionUISource(r *Report, rel string, file *ast.File) {
 	view := strings.HasPrefix(rel, "internal/connectionui/")
 	model := strings.HasPrefix(rel, "internal/connectionview/")
-	host := rel == "internal/app/connection_host.go"
+	host := rel == "internal/app/connection_host.go" || rel == "internal/app/repository_browser_host.go"
 	if !view && !model && !host {
 		return
 	}
@@ -37,7 +37,7 @@ func connectionUISource(r *Report, rel string, file *ast.File) {
 	for _, decl := range file.Decls {
 		fn, _ := decl.(*ast.FuncDecl)
 		if host {
-			if fn == nil || !slices.Contains([]string{"welcome", "sshOpenView", "catalogView"}, fn.Name.Name) {
+			if fn == nil || !slices.Contains([]string{"welcome", "sshOpenView", "catalogView", "repositoryBrowserView"}, fn.Name.Name) {
 				continue
 			}
 			ast.Inspect(fn.Body, func(n ast.Node) bool {
@@ -45,13 +45,13 @@ func connectionUISource(r *Report, rel string, file *ast.File) {
 				case *ast.FuncLit:
 					issue("assembly captures business closure")
 				case *ast.CallExpr:
-					if !slices.Contains([]string{"connectionui.New", "a.connectionProjection", "a.connectionUI.SSH", "a.connectionUI.Catalog", "a.connectionUI.Welcome", "frame.model.Values", "a.consumeConnectionReport", "err.Error"}, nodePublicationText(x.Fun)) {
+					if !slices.Contains([]string{"connectionui.New", "a.connectionProjection", "a.connectionUI.SSH", "a.connectionUI.Catalog", "a.connectionUI.Welcome", "frame.model.Values", "a.consumeConnectionReport", "a.repositoryBrowserProjection", "a.repoBrowserUI.Browser", "a.consumeRepositoryBrowser", "err.Error"}, nodePublicationText(x.Fun)) {
 						issue("assembly executes unbounded helper")
 					}
 				case *ast.AssignStmt:
 					if x.Tok != token.DEFINE {
 						for _, lhs := range x.Lhs {
-							if !slices.Contains([]string{"a.connectionUI", "a.catalog.readingScene", "a.error"}, nodePublicationText(lhs)) {
+							if !slices.Contains([]string{"a.connectionUI", "a.repoBrowserUI", "a.catalog.readingScene", "a.error"}, nodePublicationText(lhs)) {
 								issue("assembly writes business state")
 							}
 						}
@@ -68,6 +68,9 @@ func connectionUISource(r *Report, rel string, file *ast.File) {
 			contracts := map[string][2][]string{"New": {{"Values", "[]Field", "[]Row", "[]Button", "[]Menu", "map[string]string", "[]Icon"}, {"Snapshot"}}, "Values": {{}, {"Values"}}, "Fields": {{}, {"[]Field"}}, "Rows": {{}, {"[]Row"}}, "Buttons": {{}, {"[]Button"}}, "Menus": {{}, {"[]Menu"}}, "Text": {{"string"}, {"string"}}, "Icon": {{"string"}, {"Icon"}}}
 			if view {
 				contracts = map[string][2][]string{"New": {{}, {"*Runtime"}}, "SSH": {{"*ui.Context", "connectionview.Snapshot"}, {"Report"}}, "Catalog": {{"*ui.Context", "connectionview.Snapshot"}, {"Report"}}, "Welcome": {{"*ui.Context", "connectionview.Snapshot"}, {"Report"}}, "CatalogReading": {{}, {"string", "connectionview.Reading", "bool"}}, "CatalogContent": {{"*ui.Context", "connectionview.Snapshot", "float32", "float32"}, {"Report"}}}
+			}
+			if view {
+				contracts["Browser"] = [2][]string{{"*ui.Context", "connectionview.Snapshot"}, {"Report"}}
 			}
 			contract, known := contracts[fn.Name.Name]
 			if !known || !closedRendererAPI(fn, aliases, contract) {
@@ -93,6 +96,7 @@ func connectionUISource(r *Report, rel string, file *ast.File) {
 			}
 			return true
 		})
+		linkCalls := map[*ast.SelectorExpr]bool{}
 		ast.Inspect(decl, func(n ast.Node) bool {
 			switch x := n.(type) {
 			case *ast.InterfaceType, *ast.ChanType:
@@ -140,7 +144,7 @@ func connectionUISource(r *Report, rel string, file *ast.File) {
 					if view {
 						allowed = []string{"Button", "ButtonBase", "Box", "Center", "Checkbox", "Column", "Context", "Element", "End", "Icon", "List", "ListState", "Menu", "MenuButton", "Modal", "PrimaryButton", "RoleButton", "Row", "Scroll", "ScrollState", "Stretch", "Tabs", "Text", "Start"}
 					}
-					if !slices.Contains(allowed, x.Sel.Name) {
+					if !slices.Contains(allowed, x.Sel.Name) && !linkCalls[x] {
 						issue("renderer uses unreviewed SDK entry")
 					}
 				}
@@ -149,8 +153,16 @@ func connectionUISource(r *Report, rel string, file *ast.File) {
 				}
 			case *ast.CallExpr:
 				if view {
-					if sel, ok := x.Fun.(*ast.SelectorExpr); ok && sel.Sel.Name == "Value" {
-						issue("UI executes outside semantic port")
+					if sel, ok := x.Fun.(*ast.SelectorExpr); ok {
+						if sel.Sel.Name == "Value" {
+							issue("UI executes outside semantic port")
+						}
+						if pkg, ok := sel.X.(*ast.Ident); ok && aliases[pkg.Name] == "github.com/egoist/mygo/ui" && sel.Sel.Name == "Link" {
+							linkCalls[sel] = true
+							if len(x.Args) != 3 || nodePublicationText(x.Args[2]) != "\"\"" {
+								issue("link widget bypasses the semantic port")
+							}
+						}
 					}
 				}
 			}

@@ -97,47 +97,48 @@ func (j *job) stop() {
 
 type Bookmark struct{ Kind, Target, Label, Path string }
 type prefs struct {
-	AutomationEnabled       bool
-	AutomationContentRead   bool
-	ActivityMotionDisabled  bool
-	ToolbarOrder            []string `json:",omitempty"`
-	ToolbarSlots            int
-	ToolbarUsage            map[string]toolbarUse
-	SSHProfiles             map[string]gitread.SSHConfig
-	GitExecutable           string
-	OperationsDisabled      bool
-	Diagnostics             *diagnostic.Config
-	Searches                map[string][]searchRecord
-	OpenSessions            []savedSession
-	ActiveRepo              string
-	Font                    string
-	CustomThemes            map[string]customTheme
-	Theme                   string
-	SidebarHidden           bool
-	HoverModifier           string
-	Language                string
-	FontSize                float32
-	TabSize                 int
-	ShowWhitespace          bool
-	DiffMarkerPosition      string
-	ListHoverDisabled       []string `json:",omitempty"`
-	DiffContext             string
-	HashLength              int
-	GraphLaneSpacing        int `json:",omitempty"`
-	HistoryBatch            int
-	AutoHistoryLimit        int
-	Wrap                    bool
-	SourceWrap              *bool `json:",omitempty"`
-	BlameWrap               bool  `json:",omitempty"`
-	SearchContextWrap       bool  `json:",omitempty"`
-	MarkdownCodeWrap        bool  `json:",omitempty"`
-	CommandOutputWrap       bool  `json:",omitempty"`
-	Layout                  int
-	Sidebar, History, Files float32
-	RecentRepos             []string
-	NavigatorRecent         []navVisit
-	Stars                   map[string][]Bookmark
-	Recent                  map[string][]Bookmark
+	AutomationEnabled        bool
+	AutomationContentRead    bool
+	ActivityMotionDisabled   bool
+	ToolbarOrder             []string `json:",omitempty"`
+	ToolbarSlots             int
+	ToolbarUsage             map[string]toolbarUse
+	SSHProfiles              map[string]gitread.SSHConfig
+	GitExecutable            string
+	OperationsDisabled       bool
+	Diagnostics              *diagnostic.Config
+	Searches                 map[string][]searchRecord
+	OpenSessions             []savedSession
+	ActiveRepo               string
+	Font                     string
+	CustomThemes             map[string]customTheme
+	Theme                    string
+	SidebarHidden            bool
+	HoverModifier            string
+	Language                 string
+	FontSize                 float32
+	TabSize                  int
+	ShowWhitespace           bool
+	DiffMarkerPosition       string
+	ListHoverDisabled        []string `json:",omitempty"`
+	DiffContext              string
+	HashLength               int
+	GraphLaneSpacing         int `json:",omitempty"`
+	HistoryBatch             int
+	AutoHistoryLimit         int
+	Wrap                     bool
+	SourceWrap               *bool `json:",omitempty"`
+	BlameWrap                bool  `json:",omitempty"`
+	SearchContextWrap        bool  `json:",omitempty"`
+	MarkdownCodeWrap         bool  `json:",omitempty"`
+	CommandOutputWrap        bool  `json:",omitempty"`
+	Layout                   int
+	Sidebar, History, Files  float32
+	RecentRepos              []string
+	RepositoryBrowserHistory []repositoryBrowserVisit `json:",omitempty"`
+	NavigatorRecent          []navVisit
+	Stars                    map[string][]Bookmark
+	Recent                   map[string][]Bookmark
 
 	AutoUpdateChecksDisabled     bool `json:",omitempty"`
 	AutoUpdateCheckIntervalHours int  `json:",omitempty"`
@@ -183,8 +184,10 @@ type App struct {
 	operationsUI                                     *operationsui.Runtime
 	updatesUI                                        *updatesui.Runtime
 	about                                            aboutState
+	openExternal                                     func(string) error
 	logUI                                            *logui.Runtime
 	connectionUI                                     *connectionui.Runtime
+	repoBrowserUI                                    *connectionui.Runtime
 	automation                                       automationRuntime
 	activity                                         activityRuntime
 	shellUI                                          *shellui.Runtime
@@ -248,6 +251,7 @@ type App struct {
 	readerFocus                                      readerFocusRequest
 	openJob                                          job
 	chooseJob                                        job
+	repoBrowser                                      repositoryBrowser
 	exportJob                                        job
 	exportNotice                                     string
 	notices                                          notificationRuntime
@@ -888,7 +892,7 @@ func Run(paths []string) error {
 	}
 	a := &App{commands: uiCommandRuntime{run: operation.Token()}}
 	a.about.notes = buildinfo.BundledReleaseNotes()
-	a.about.openExternal = mygo.Shell.OpenExternal
+	a.openExternal = mygo.Shell.OpenExternal
 	a.load()
 	a.loadWorkspace()
 	a.loadCatalog()
@@ -1081,33 +1085,19 @@ func (a *App) choose(e *uiCommandExecution) {
 		}
 		return
 	}
-	if a.chooseJob.busy || a.exportJob.busy || a.closing {
+	if a.repoBrowser.open || a.chooseJob.busy || a.exportJob.busy || a.closing {
 		return
 	}
-	// Dialog.Open blocks its caller. Calling it from a render/shortcut callback
-	// nests the native event loop inside a UI frame; let that frame finish first.
-	opts := mygo.OpenDialogOptions{Parent: a.win, Directory: true, Title: a.tr("打开本地 Git 仓库")}
+	next := repositoryBrowser{open: true, session: a.repoBrowser.session + 1, source: "local"}
+	start := ""
 	if s := a.current(); s != nil && s.repo.Endpoint.Host == "" {
-		opts.DefaultPath = filepath.Dir(s.repo.Path)
+		start = filepath.Dir(s.repo.Path)
 	}
-	a.fileTask(&a.chooseJob, "choose-repository", func(ctx context.Context) (func(), error) {
-		paths, err := mygo.Dialog.Open(opts)
-		if ctx.Err() != nil {
-			return nil, ctx.Err()
-		}
-		if err == nil && len(paths) == 0 {
-			return nil, context.Canceled
-		}
-		return func() {
-			if err != nil {
-				a.error = err.Error()
-				return
-			}
-			if len(paths) > 0 {
-				a.openConfigured(e, paths[0], nil)
-			}
-		}, err
-	})
+	if err := a.publishRepositoryBrowser(e, "repository.browse.opened", next); err != nil {
+		e.fail("repository_browser_publication", err.Error())
+		return
+	}
+	a.loadRepositoryBrowser(e, start)
 }
 
 func (a *App) openConfigured(e *uiCommandExecution, path string, endpoint *gitread.SSHConfig) {

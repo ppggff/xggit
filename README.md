@@ -32,6 +32,50 @@ Download the Apple Silicon ZIP from [GitHub Releases](https://github.com/ppggff/
 
 ![An inline discussion attached to line 631 in the PostgreSQL diff](assets/readme/postgresql-inline-comments.webp)
 
+## Browse repositories
+
+Use **+ → New…** or `⌘O` to browse local folders or switch to a saved SSH connection. Double-click a folder to enter it or use `..` to go up a level. Filter by name, toggle hidden folders, or sort by name or modification time. The clock inside the path field opens recently visited folders for the selected connection. In **Repository Manager**, **Browse…** fills in the draft's path and source. Open a registered repository directly from the **+** menu, or press `⌘K`, type its name, and press Return.
+
+## Open a repository over SSH
+
+xggit uses the OpenSSH configuration on your Mac and connects without prompts. If you already have a working public key login, use the same host or SSH alias in **Open SSH repository**.
+
+1. On the Mac running xggit, use an existing SSH key or create a dedicated Ed25519 key with a passphrase. For a new key, choose a filename you have not used before.
+
+   ```sh
+   ssh-keygen -t ed25519 -f ~/.ssh/id_ed25519_xggit
+   ```
+
+2. Have the server account authorize the `.pub` file. If the server accepts a login you can already use, run the following, substituting your login and host. If the account is managed, ask its administrator to install the public key. For an SSH server on the same Mac, use `localhost` and make sure Remote Login is enabled for your account. Verify the server's host key at the first connection.
+
+   ```sh
+   ssh-copy-id -i ~/.ssh/id_ed25519_xggit.pub user@host
+   ```
+
+   For a non-default port, pass `-p` to `ssh-copy-id` and set `Port` to the same value in the SSH configuration below.
+
+3. To remember the private key passphrase on macOS, load the key with Apple's `ssh-add` and enable Keychain lookup for this host in `~/.ssh/config`. Use the matching key path if you reused an existing key.
+
+   ```sh
+   /usr/bin/ssh-add --apple-use-keychain ~/.ssh/id_ed25519_xggit
+   ```
+
+   ```sshconfig
+   Host xggit-repo
+       HostName host
+       User user
+       IdentityFile ~/.ssh/id_ed25519_xggit
+       IdentitiesOnly yes
+       AddKeysToAgent yes
+       UseKeychain yes
+   ```
+
+4. Check a fresh connection in batch mode. A successful exit confirms the terminal can connect without prompts. Back in xggit, enter `xggit-repo` as the host, leave the user and port blank to use the SSH configuration, and enter the absolute repository path on the server. Use **Test connection** before opening the repository.
+
+   ```sh
+   ssh -o BatchMode=yes -o ControlPath=none -o StrictHostKeyChecking=yes xggit-repo true
+   ```
+
 ## Work with the CLI
 
 `xggitctl` connects to the running desktop app. You choose which repositories each local client can access and whether it can read code or collaborate. Authorized clients can read Git data and inspect discussions. They can also open the exact revision, file, and line in the desktop app and mark it for review.
