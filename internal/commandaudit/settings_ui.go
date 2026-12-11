@@ -25,7 +25,7 @@ func settingsUISource(r *Report, rel string, file *ast.File) {
 			name = imp.Name.Name
 		}
 		aliases[name] = path
-		allowed := []string{"maps", "slices", "github.com/egoist/mygo/ui", "xggit/internal/viewstate"}
+		allowed := []string{"maps", "slices", "strings", "github.com/egoist/mygo/ui", "xggit/internal/viewstate"}
 		if view {
 			allowed = []string{"strconv", "strings", "time", "github.com/egoist/mygo/ui", "xggit/internal/settingsview", "xggit/internal/viewstate", "xggit/internal/viewui"}
 		}

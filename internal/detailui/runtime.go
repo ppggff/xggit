@@ -301,12 +301,12 @@ func (r *Runtime) RenderDetail(c *ui.Context, frame detailview.Snapshot) (Slots,
 						if i == 1 {
 							comparisonSwapButton(c, v, &report)
 						}
-						ui.Text(c, row.Hash).Label(row.Side + " " + row.Hash).Font("monospace").FontSize(11).SingleLine().Ellipsis("…").MaxWidth(102).Tooltip(row.Side + " · " + row.Subject + "\n" + row.OID)
+						viewui.Typeface(ui.Text(c, row.Hash).Label(row.Side+" "+row.Hash).Font("monospace").FontSize(11), v.Font, v.FontSize).SingleLine().Ellipsis("…").MaxWidth(102).Tooltip(row.Side + " · " + row.Subject + "\n" + row.OID)
 					}
 					label = ""
 				}
 				ui.ButtonBase(c.Key("commit-menu")).Label(frame.Text("commit")).Tooltip(v.ComparisonTooltip).Padding(3, 5).Shrink(0).Menu(func(m *ui.Menu) { r.menu(c, m, frame, "commit", &report) }).Children(func() {
-					ui.Text(c, label+" ▾").Font("monospace").FontSize(11).SingleLine().MaxWidth(210).Ellipsis("…")
+					viewui.Typeface(ui.Text(c, label+" ▾").Font("monospace").FontSize(11), v.Font, v.FontSize).SingleLine().MaxWidth(210).Ellipsis("…")
 				})
 				choices(c, frame, "stash", false, &report)
 				if v.ParentMenu.Key != "" {
@@ -317,12 +317,12 @@ func (r *Runtime) RenderDetail(c *ui.Context, frame detailview.Snapshot) (Slots,
 				}
 			}
 			if v.OID != "" && v.Swap.Key == "" {
-				ui.Text(c.Key("subject"), v.Subject).Selectable().Bold().SingleLine().Ellipsis("…").MinWidth(0).Shrink(1).Grow(1).Tooltip(v.Message)
+				viewui.Typeface(ui.Text(c.Key("subject"), v.Subject).Selectable().Bold(), v.Font, v.FontSize).SingleLine().Ellipsis("…").MinWidth(0).Shrink(1).Grow(1).Tooltip(v.Message)
 				if area.Bounds().W >= 850 {
-					ui.Text(c.Key("author-compact"), v.Author).Selectable().ContextMenu(func(m *ui.Menu) { m.EditItems(); m.Separator(); r.menu(c, m, frame, "author", &report) }).SingleLine().MaxWidth(100).FontSize(10).TextColor(c.Theme().TextMuted).Tooltip(v.AuthorTooltip)
+					viewui.Typeface(ui.Text(c.Key("author-compact"), v.Author).FontSize(10), v.Font, v.FontSize).Selectable().ContextMenu(func(m *ui.Menu) { m.EditItems(); m.Separator(); r.menu(c, m, frame, "author", &report) }).SingleLine().MaxWidth(100).TextColor(c.Theme().TextMuted).Tooltip(v.AuthorTooltip)
 				}
 				if area.Bounds().W >= 620 {
-					ui.Text(c.Key("date"), v.Date).Selectable().FontSize(10).TextColor(c.Theme().TextMuted).Tooltip(v.DateTooltip)
+					viewui.Typeface(ui.Text(c.Key("date"), v.Date).Selectable().FontSize(10), v.Font, v.FontSize).TextColor(c.Theme().TextMuted).Tooltip(v.DateTooltip)
 				}
 			} else {
 				ui.Box(c).Grow(1)

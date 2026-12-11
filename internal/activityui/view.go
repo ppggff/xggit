@@ -72,7 +72,14 @@ func (r *Runtime) Button(c *ui.Context, frame activityview.Snapshot, width float
 	r.frame = frame
 	c = c.Key(struct{ Identity, Part string }{frame.Values().Identity, "strip"})
 	const nameInset = 4
-	nameWidth, _ := c.MeasureText(0, ui.Span{Text: "xggit", Size: 11, Weight: 700})
+	font, size := frame.Values().Font, frame.Values().FontSize
+	if font == "" {
+		font = c.Theme().Font
+	}
+	if size == 0 {
+		size = 11
+	}
+	nameWidth, _ := c.MeasureText(0, ui.Span{Text: "xggit", Font: font, Size: size, Weight: 700})
 	nameWidth = float32(math.Ceil(float64(nameWidth))) + 1
 	// Name visibility and the particle canvas use the original button width.
 	showName := keepName || width >= nameWidth+2*nameInset
@@ -92,7 +99,7 @@ func (r *Runtime) Button(c *ui.Context, frame activityview.Snapshot, width float
 		status += " · " + description
 	}
 	badge := r.frame.Icon(mark)
-	b := ui.ButtonBase(c).Role(ui.RoleButton).Label(r.frame.Text("活动与最近浏览")).Description(description).Width(width).MinWidth(0).Shrink(0).Height(24).Radius(4).Clip().Tooltip(status)
+	b := ui.ButtonBase(c).Role(ui.RoleButton).Label(r.frame.Text("活动与最近浏览")).Description(description).Width(width).MinWidth(0).Shrink(0).Height(max(24, size+8)).Radius(4).Clip().Tooltip(status)
 	if b.Hovered() || b.FocusVisible() || r.frame.Values().Open {
 		b.Background(c.Theme().SurfaceHover)
 	}
@@ -108,7 +115,7 @@ func (r *Runtime) Button(c *ui.Context, frame activityview.Snapshot, width float
 	badgeSurface := c.Theme().Surface.Mix(update, .16)
 	if showName {
 		b.Children(func() {
-			ui.Row(c).Fill().MinWidth(0).Padding(0, nameInset).AlignItems(ui.Center).Children(func() { ui.Text(c, "xggit").Width(nameWidth).FontSize(11).Bold().SingleLine().Shrink(0) })
+			ui.Row(c).Fill().MinWidth(0).Padding(0, nameInset).AlignItems(ui.Center).Children(func() { ui.Text(c, "xggit").Width(nameWidth).Font(font).FontSize(size).Bold().SingleLine().Shrink(0) })
 		})
 	}
 	b.Draw(func(p *ui.Painter, bounds ui.Rect) {

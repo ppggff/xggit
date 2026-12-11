@@ -7,10 +7,12 @@ import (
 	"math"
 	"slices"
 	"strconv"
+	"strings"
 
 	"xggit/internal/historyview"
 	"xggit/internal/settingsview"
 	"xggit/internal/viewstate"
+	"xggit/internal/workspacesnapshot"
 )
 
 type settingsEditRequest struct {
@@ -28,18 +30,19 @@ func settingsDraftRoute() commandRoute {
 		func(*auxiliaryIntent, settingsEditRequest) commandInvocation { return commandInvocation{} })
 }
 
-var settingsDraftFields = append([]string{"automationContentRead", "automationEnabled", "autoUpdateChecks", "autoUpdateCheckIntervalHours", "font", "fontSize", "tabWidth", "hashLength", "graphLaneSpacing", "historyBatch", "autoHistoryLimit", "diffContext", "diffMarkerPosition", "columns", "diffWrap", "sourceWrap", "blameWrap", "searchContextWrap", "markdownCodeWrap", "commandOutputWrap", "showWhitespace", "theme", "language", "hoverModifier", "activityMotion", "toolbarSlots", "gitExecutable", "recordOperations", "logLevel", "logSave", "logCaptureGit", "logFileMiB", "logFiles", "logDays", "logOutputKiB"}, listHoverFields()...)
+var settingsDraftFields = slices.Concat([]string{"automationContentRead", "automationEnabled", "autoUpdateChecks", "autoUpdateCheckIntervalHours", "font", "fontSize", "tabWidth", "hashLength", "graphLaneSpacing", "historyBatch", "autoHistoryLimit", "diffContext", "diffMarkerPosition", "columns", "diffWrap", "sourceWrap", "blameWrap", "searchContextWrap", "markdownCodeWrap", "commandOutputWrap", "showWhitespace", "theme", "language", "hoverModifier", "activityMotion", "toolbarSlots", "gitExecutable", "recordOperations", "logLevel", "logSave", "logCaptureGit", "logFileMiB", "logFiles", "logDays", "logOutputKiB"}, listHoverFields(), interfaceFontFields())
 
 // Keep the shared wrap field callable by older commands. The form displays the separate fields.
 var settingsEditNames = append(slices.Clone(settingsDraftFields), "wrap")
 
 type UISettingsFormState struct {
-	Category      string   `json:"category"`
-	Token         string   `json:"token"`
-	Key           string   `json:"key"`
-	Fields        []string `json:"fields"`
-	SearchQuery   string   `json:"searchQuery,omitempty"`
-	RevealedField string   `json:"revealedField,omitempty"`
+	Typefaces     map[string]workspacesnapshot.AppTypeface `json:"typefaces,omitempty"`
+	Category      string                                   `json:"category"`
+	Token         string                                   `json:"token"`
+	Key           string                                   `json:"key"`
+	Fields        []string                                 `json:"fields"`
+	SearchQuery   string                                   `json:"searchQuery,omitempty"`
+	RevealedField string                                   `json:"revealedField,omitempty"`
 }
 type settingsNavigation struct {
 	session, revision, revealVersion uint64
@@ -59,6 +62,7 @@ type UISettingsNumberState struct {
 }
 
 func cloneReadingPrefs(d readingPrefs) readingPrefs {
+	d.Typefaces = cloneInterfaceFonts(d.Typefaces)
 	d.ListHoverDisabled = slices.Clone(d.ListHoverDisabled)
 	d.SourceWrap = sourceWrapOverride(d.Wrap, sourceWrapValue(d.Wrap, d.SourceWrap))
 	if d.AutomationContentRead != nil {
@@ -113,7 +117,7 @@ func (a *App) settingsFormState() UISettingsFormState {
 	category := settingsview.NormalizeCategory(a.settingsCategory)
 	navigation := a.activeSettingsNavigation()
 	return UISettingsFormState{Category: category, Token: fmt.Sprintf("settings:%s:%d:%s:%s:%d", a.commandRun(), a.settingsSession, category, key, navigation.revision), Key: key, Fields: slices.Clone(settingsDraftFields),
-		SearchQuery: navigation.query, RevealedField: navigation.reveal}
+		SearchQuery: navigation.query, RevealedField: navigation.reveal, Typefaces: cloneInterfaceFonts(a.settingsDraft.Typefaces)}
 }
 func (a *App) settingsDraftKey(d readingPrefs, numbers map[string]*viewstate.NumberInput) string {
 	return preferenceKey(struct {
@@ -174,6 +178,12 @@ func (a *App) resolveSettingsFields(args settingsEditRequest, requireOpen bool) 
 			return nil, fmt.Errorf("未知或重复的设置草稿：%s", f.Name)
 		}
 		seen[f.Name] = true
+		if strings.HasPrefix(f.Name, "typeface.") {
+			if !editInterfaceFont(&d, f) {
+				return nil, fmt.Errorf("设置草稿选项无效：%s", f.Name)
+			}
+			continue
+		}
 		if key, _, lo, hi, ok := a.settingsNumberSpec(f.Name, d); ok {
 			n := numbers[key]
 			if n == nil {
@@ -415,5 +425,5 @@ func settingsDraftDefinition() commandDefinition {
 	def := func(id string, handler commandHandler, admission commandAdmission, undo commandUndo, contract commandContract, title, action string, repo, page, async bool, args ...UIParameter) commandDefinition {
 		return commandDefinition{handler: handler, contract: contract, admission: admission, undo: undo, UICommandSpec: UICommandSpec{ID: id, Title: title, Parameters: args}, repository: repo, page: page, async: async, action: action}
 	}
-	return def("settings.edit", handleSettingsDraft, admitResolved, undoNone, contract(availableBase, stateSettingsDraft, resultAuxiliary), "编辑设置草稿", "settings-draft", false, false, false, UIParameter{Name: "fields", Title: "设置草稿", Type: "object[]", Fields: []UIParameter{choice("name", "设置字段", settingsEditNames...), str("value", "草稿值", true)}}, str("projectionToken", "设置草稿版本", false), UIParameter{Name: "category", Title: "设置分类", Type: "string", Enum: []string{"general", "reading", "list-hover", "repository", "connection", "diagnostics"}}, str("query", "搜索设置项", false), UIParameter{Name: "reveal", Title: "定位设置项", Type: "string", Enum: settingsEditNames})
+	return def("settings.edit", handleSettingsDraft, admitResolved, undoNone, contract(availableBase, stateSettingsDraft, resultAuxiliary), "编辑设置草稿", "settings-draft", false, false, false, UIParameter{Name: "fields", Title: "设置草稿", Type: "object[]", Fields: []UIParameter{choice("name", "设置字段", settingsEditNames...), str("value", "草稿值", true)}}, str("projectionToken", "设置草稿版本", false), UIParameter{Name: "category", Title: "设置分类", Type: "string", Enum: []string{"general", "reading", "typefaces", "list-hover", "repository", "connection", "diagnostics"}}, str("query", "搜索设置项", false), UIParameter{Name: "reveal", Title: "定位设置项", Type: "string", Enum: settingsEditNames})
 }

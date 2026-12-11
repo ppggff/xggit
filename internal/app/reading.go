@@ -9,6 +9,7 @@ import (
 	"xggit/internal/gitread"
 	"xggit/internal/historyview"
 	"xggit/internal/titlebar"
+	"xggit/internal/workspacesnapshot"
 
 	"github.com/egoist/mygo"
 )
@@ -47,7 +48,8 @@ type readingPrefs struct {
 	AutoHistoryLimit      int
 	autoLimitText         string
 
-	AutoUpdateCheckIntervalHours int `json:",omitempty"`
+	AutoUpdateCheckIntervalHours int                                      `json:",omitempty"`
+	Typefaces                    map[string]workspacesnapshot.AppTypeface `json:",omitzero"`
 }
 
 func settingsDraftFor(p prefs) readingPrefs {
@@ -64,6 +66,7 @@ func settingsDraftFor(p prefs) readingPrefs {
 	draft.autoLimitText = autoLimitText(draft.AutoHistoryLimit, p.Language)
 	draft.AutoUpdateChecks = &autoUpdateChecks
 	draft.AutoUpdateCheckIntervalHours = updateCheckIntervalHours(p.AutoUpdateCheckIntervalHours)
+	draft.Typefaces = normalizeInterfaceFonts(p.Typefaces)
 	draft.ListHoverDisabled = append([]string{}, p.ListHoverDisabled...)
 	return draft
 }
@@ -73,6 +76,9 @@ func readingSettings(base prefs, d readingPrefs) prefs {
 	}
 	if d.AutoUpdateCheckIntervalHours != 0 {
 		base.AutoUpdateCheckIntervalHours = updateCheckIntervalHours(d.AutoUpdateCheckIntervalHours)
+	}
+	if d.Typefaces != nil {
+		base.Typefaces = normalizeInterfaceFonts(d.Typefaces)
 	}
 	if d.AutomationContentRead != nil {
 		base.AutomationContentRead = *d.AutomationContentRead

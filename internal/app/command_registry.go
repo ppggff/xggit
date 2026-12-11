@@ -71,6 +71,7 @@ const (
 	handleAuxiliary                       commandHandler = "auxiliary"
 	handleSettingsDraft                   commandHandler = "settings-draft"
 	handleGraphSpacing                    commandHandler = "graph-spacing"
+	handleInterfaceZoom                   commandHandler = "interface-zoom"
 	handleActivityPanel                   commandHandler = "activity-panel"
 	handleCancel                          commandHandler = "cancel"
 	handleClipboard                       commandHandler = "clipboard"

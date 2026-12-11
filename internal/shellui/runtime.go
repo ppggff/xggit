@@ -78,13 +78,13 @@ func headerClick(c *ui.Context, frame shellview.Header, control shellview.Contro
 	b := button(c, control, frame.Icon(control.Icon), slot).Width(width)
 	return stdwidgets.GuardedClick(b, frame.Values().Token+":"+control.Key, !control.Disabled)
 }
-func compact(c *ui.Context, repos []shellview.Repository, width float32, bar ui.TitleBar) bool {
+func compact(c *ui.Context, repos []shellview.Repository, width float32, bar ui.TitleBar, font string, size float32) bool {
 	if len(repos) < 2 || width <= 0 {
 		return false
 	}
 	needed := bar.Left + bar.Right + 112
 	for _, repo := range repos {
-		w, _ := c.MeasureText(0, ui.Span{Text: repo.Title, Weight: 600})
+		w, _ := c.MeasureText(0, ui.Span{Text: repo.Title, Weight: 600, Font: font, Size: size})
 		needed += w + 2*c.Theme().Space(3) + c.Theme().Space(1)
 	}
 	return needed > width
@@ -191,7 +191,7 @@ func (r *Runtime) RenderHeader(c *ui.Context, frame shellview.Header) (Slots, Re
 	if !sidebar {
 		left = bar.Left + 94
 	}
-	title := ui.Row(c.Key(v.Scene)).FillWidth().MinWidth(0).Height(TitleHeight(bar)).Shrink(0).Background(v.Background).DragWindow().Label(frame.Text("title"))
+	title := ui.Row(c.Key(v.Scene)).FillWidth().MinWidth(0).Height(max(TitleHeight(bar), v.FontSize+16)).Shrink(0).Background(v.Background).DragWindow().Label(frame.Text("title"))
 	title.Children(func() {
 		leading := ui.Row(c).Width(left).Shrink(0).FillHeight().MinWidth(0).Padding(0, 8, 0, bar.Left+14).Gap(5).AlignItems(ui.Center)
 		if sidebar {
@@ -200,7 +200,7 @@ func (r *Runtime) RenderHeader(c *ui.Context, frame shellview.Header) (Slots, Re
 		leading.Children(func() {
 			toggle := v.HasRepository && activityWidth(left, bar.Left, true) >= 16
 			if space := activityWidth(left, bar.Left, toggle); space >= 16 {
-				slots.Activity = ui.Row(c).Width(space).Height(24).Shrink(0).AlignItems(ui.Center)
+				slots.Activity = ui.Row(c).Width(space).Height(max(24, v.FontSize+8)).Shrink(0).AlignItems(ui.Center)
 				slots.ActivityWidth, slots.KeepActivityName = space, !sidebar
 			}
 			if toggle && headerClick(c, frame, v.Toggle, "sidebar", toggleWidth(left, bar.Left)) {
@@ -236,14 +236,15 @@ func (r *Runtime) RenderHeader(c *ui.Context, frame shellview.Header) (Slots, Re
 				}
 				var tabs ui.Element
 				key := struct{ Scene, Roster string }{v.Scene, v.Roster}
-				if available < viewui.WideTabBarMinWidth && compact(c, repos, available-extra-60, ui.TitleBar{Right: bar.Right}) {
-					tabs = ui.MenuButton(c.Key(key), names[selected], func(m *ui.Menu) { r.menu(m, frame, "repos", &report) }).Label(names[selected]).Height(24).Padding(2, menuPadding).Gap(gap).AlignItems(ui.Center).MaxWidth(min(float32(200), max(float32(40), available-extra-bar.Right-2*padding-5*actionWidth-6*gap))).MinWidth(0).Shrink(1).Clip()
+				if available < viewui.WideTabBarMinWidth && compact(c, repos, available-extra-60, ui.TitleBar{Right: bar.Right}, v.Font, v.FontSize) {
+					tabs = ui.MenuButton(c.Key(key), names[selected], func(m *ui.Menu) { r.menu(m, frame, "repos", &report) }).Label(names[selected]).Height(max(24, v.FontSize+10)).Padding(2, menuPadding).Gap(gap).AlignItems(ui.Center).MaxWidth(min(float32(200), max(float32(40), available-extra-bar.Right-2*padding-5*actionWidth-6*gap))).MinWidth(0).Shrink(1).Clip()
+					viewui.Typeface(tabs, v.Font, v.FontSize)
 					if v.MenuDecorated {
 						tabs.Border(1, v.MenuBorder)
 					}
 					ui.Box(c).Grow(1).MinWidth(0)
 				} else {
-					slot := ui.Column(c.Key("repo-tabs-scroll")).Grow(1).Basis(0).FillHeight().MinWidth(0).Shrink(1)
+					slot := viewui.TypefaceColumn(c.Key("repo-tabs-scroll"), v.Font, v.FontSize).Grow(1).Basis(0).FillHeight().MinWidth(0).Shrink(1)
 					control, candidate, _ := viewui.ScrollingTabs(c, slot, v.Roster, selected, names, false)
 					tabs = control.FillHeight().MinHeight(0)
 					if tabs.Changed() && candidate >= 0 && candidate < len(repos) {

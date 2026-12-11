@@ -143,6 +143,7 @@
 | history.undo | undo | foreground | none | undo | undo | undo |
 | identity.search | read-lifecycle | explicit-or-foreground | filter | base | workspace | repository |
 | image.zoom | read-lifecycle | resolved-target | none | reading-presentation | file-reading | reading |
+| interface.zoom | interface-zoom | resolved-target | none | base | settings | auxiliary |
 | layout.detail | read-lifecycle | resolved-target | none | reading | file-reading | reading |
 | layout.panel | read-lifecycle | resolved-target | none | base | workspace | reading |
 | layout.reset | read-lifecycle | explicit-or-foreground | none | base | tab-layout | reading |

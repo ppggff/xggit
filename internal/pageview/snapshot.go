@@ -22,6 +22,8 @@ type Tab struct {
 	CloseMenu                              [3]Control
 }
 type HeaderValues struct {
+	Font                                                                              string
+	FontSize                                                                          float32
 	MarksLabel                                                                        string
 	MenuDecorated                                                                     bool
 	MenuBorder                                                                        ui.Color

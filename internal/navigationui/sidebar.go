@@ -77,15 +77,15 @@ func (r *Runtime) Sidebar(c *ui.Context, frame navigationview.Snapshot, commands
 				ui.Text(c, err).SingleLine().Ellipsis("…").FillWidth().TextColor(c.Theme().Danger).Padding(5).Tooltip(err)
 			}
 		}
-		ui.Text(c, s.RepositoryLabel).FontSize(11).SingleLine().Tooltip(s.RepositoryTip).Padding(3, 2)
+		viewui.Typeface(ui.Text(c, s.RepositoryLabel).FontSize(11), s.Font, s.FontSize).SingleLine().Tooltip(s.RepositoryTip).Padding(3, 2)
 		ui.Row(c).FillWidth().Gap(4).Children(func() {
-			field := ui.Row(c).MinWidth(0).Grow(1).Height(24).AlignItems(ui.Center).Radius(c.Theme().Radius).Background(c.Theme().Surface).Border(1, c.Theme().Border)
+			field := ui.Row(c).MinWidth(0).Grow(1).Height(max(24, s.FontSize+8)).AlignItems(ui.Center).Radius(c.Theme().Radius).Background(c.Theme().Surface).Border(1, c.Theme().Border)
 			if v.Style.InputDecorated {
 				field.Border(1, v.Style.InputBorder)
 			}
 			field.Children(func() {
 				edit := viewui.TextInput(c, s.FilterKey, s.FilterLifetime, s.Filter, viewui.TextDecoration{})
-				input := edit.Element.Height(22).Radius(0).Border(0, c.Theme().Border).MinWidth(0).Grow(1).Placeholder(frame.Text("过滤侧栏名称…")).Label(frame.Text("侧边栏过滤"))
+				input := viewui.Typeface(edit.Element, s.Font, s.FontSize).Height(max(22, s.FontSize+6)).Radius(0).Border(0, c.Theme().Border).MinWidth(0).Grow(1).Placeholder(frame.Text("过滤侧栏名称…")).Label(frame.Text("侧边栏过滤"))
 				if input.FocusVisible() {
 					field.Border(1, c.Theme().Focus)
 				}
@@ -114,7 +114,7 @@ func (r *Runtime) Sidebar(c *ui.Context, frame navigationview.Snapshot, commands
 		})
 		ui.Box(c).Height(8).Shrink(0)
 		if len(s.Rows) == 0 {
-			ui.Text(c, s.Empty).FontSize(11).TextColor(c.Theme().TextMuted).Padding(6, 4)
+			viewui.Typeface(ui.Text(c, s.Empty).FontSize(11), s.Font, s.FontSize).TextColor(c.Theme().TextMuted).Padding(6, 4)
 		}
 		p.list.Selected = nil
 		p.list.Key = func(i int) any { return s.Scene + ":" + s.Rows[i].Key }
@@ -122,9 +122,10 @@ func (r *Runtime) Sidebar(c *ui.Context, frame navigationview.Snapshot, commands
 			p.anchor.Row(c, i)
 			item := s.Rows[i]
 			target := navigationcommand.Target{Area: "row", Index: i, Row: item.Key}
-			height := float32(22)
+			rowHeight := max(float32(22), s.FontSize+8)
+			height := rowHeight
 			if item.Header && i > 0 {
-				height = 30
+				height += 8
 			}
 			ui.Column(c.Key(item.Key)).FillWidth().Height(height).Justify(ui.End).Children(func() {
 				var outline ui.Color
@@ -132,7 +133,7 @@ func (r *Runtime) Sidebar(c *ui.Context, frame navigationview.Snapshot, commands
 					outline = c.Theme().Focus
 				}
 				// The one-point border is part of the fixed 12-point scrollbar gutter.
-				row := ui.Row(c.Key(item.NativeKey+":context")).FillWidth().MinWidth(0).Height(22).
+				row := ui.Row(c.Key(item.NativeKey+":context")).FillWidth().MinWidth(0).Height(rowHeight).
 					Border(1, outline).Radius(3).Padding(0, 11, 0, 1).Gap(3).AlignItems(ui.Center)
 				if !s.NoRowHover && row.Hovered() {
 					row.Background(c.Theme().SurfaceHover)
@@ -156,13 +157,13 @@ func (r *Runtime) Sidebar(c *ui.Context, frame navigationview.Snapshot, commands
 							p.icon(c, item.Icon)
 							if item.Reference {
 								ui.Row(c).MinWidth(0).Shrink(1).Grow(1).Gap(0).Clip().Children(func() {
-									ui.Text(c, item.LabelHead).FontSize(11).FontWeight(400).SingleLine().Ellipsis("…").MinWidth(0).Shrink(1)
+									viewui.Typeface(ui.Text(c, item.LabelHead).FontSize(11), s.Font, s.FontSize).FontWeight(400).SingleLine().Ellipsis("…").MinWidth(0).Shrink(1)
 									if item.LabelTail != "" {
-										ui.Text(c, item.LabelTail).FontSize(11).FontWeight(400).SingleLine().Shrink(0)
+										viewui.Typeface(ui.Text(c, item.LabelTail).FontSize(11), s.Font, s.FontSize).FontWeight(400).SingleLine().Shrink(0)
 									}
 								})
 							} else {
-								text := ui.Text(c, item.Label).FontSize(11).FontWeight(400).SingleLine().Ellipsis("…").MinWidth(0).Shrink(1).Grow(1)
+								text := viewui.Typeface(ui.Text(c, item.Label).FontSize(11), s.Font, s.FontSize).FontWeight(400).SingleLine().Ellipsis("…").MinWidth(0).Shrink(1).Grow(1)
 								if item.Header {
 									text.FontWeight(500).TextColor(c.Theme().TextMuted)
 								}
@@ -178,7 +179,7 @@ func (r *Runtime) Sidebar(c *ui.Context, frame navigationview.Snapshot, commands
 					if !item.Header && !item.Folder {
 						show := row.Hovered() || button.FocusVisible() || (row.FocusWithin() && p.actionFocus == item.Key)
 						if item.ContextMarker != "" {
-							ui.Text(c, item.ContextMarker).FontSize(10).FontWeight(400).Shrink(0).TextColor(c.Theme().TextMuted).Description(frame.Text("当前工作区或其实际 HEAD 分支；与历史范围勾选无关"))
+							viewui.Typeface(ui.Text(c, item.ContextMarker).FontSize(10), s.Font, s.FontSize).FontWeight(400).Shrink(0).TextColor(c.Theme().TextMuted).Description(frame.Text("当前工作区或其实际 HEAD 分支；与历史范围勾选无关"))
 						}
 						var actions []navigationview.QuickAction
 						if show {

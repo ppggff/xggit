@@ -69,6 +69,7 @@ func (a *App) activityProjection(c *ui.Context, jobs []UIActivityJob) activityFr
 		Epoch  uint64
 	}{f.panel, f.open, f.sourceKey, f.epoch})
 	v := activityview.Values{NoRecentHover: a.prefs.noListHover("recent"), Identity: identity, Open: a.activity.open, Active: len(jobs) > 0 || a.updates.job.busy, HasUpdate: a.activityHasUpdate(), Motion: !a.prefs.ActivityMotionDisabled}
+	v.Font, v.FontSize = a.prefs.regionFont("chrome", "", 0)
 	v.Update = a.activityUpdateProjection(c.Locale())
 	rows := []activityview.Job{}
 	recentRows := []activityview.Recent{}

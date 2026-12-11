@@ -30,7 +30,7 @@ func (r *Runtime) Render(c *ui.Context, frame filetreeview.Snapshot, menus filet
 		ui.Row(c).FillWidth().MinWidth(0).Gap(3).Children(func() {
 			style := frame.Style()
 			edit := viewui.TextInput(c, v.Input.Key, v.Input.Lifetime, v.Input.Value, viewui.TextDecoration{Decorated: style.InputDecorated, Border: style.InputBorder})
-			input := edit.Element.ReadOnly(v.Loading).MinWidth(0).Shrink(1).Grow(1).Label(v.Input.Label).Placeholder(v.Input.Placeholder).Tooltip(v.Input.Tooltip)
+			input := viewui.Typeface(edit.Element, style.Font, style.FontSize).ReadOnly(v.Loading).MinWidth(0).Shrink(1).Grow(1).Label(v.Input.Label).Placeholder(v.Input.Placeholder).Tooltip(v.Input.Tooltip)
 			p.report.Inputs = append(p.report.Inputs, Input{v.Input.Key, input})
 			input.OnSubmit(func() {
 				if !p.composing && v.Directory {
@@ -57,7 +57,9 @@ func (r *Runtime) Render(c *ui.Context, frame filetreeview.Snapshot, menus filet
 			if arrange.Hovered() || arrange.FocusVisible() {
 				arrange.Background(c.Theme().SurfaceHover)
 			}
-			arrange.Children(func() { ui.Text(c, frame.Text("排列")+" ▾").SingleLine().FontSize(11).TextColor(c.Theme().Text) })
+			arrange.Children(func() {
+				viewui.Typeface(ui.Text(c, frame.Text("排列")+" ▾").SingleLine().FontSize(11), style.Font, style.FontSize).TextColor(c.Theme().Text)
+			})
 		})
 		if v.Error != "" {
 			ui.Text(c, v.Error).SingleLine().Ellipsis("…").FillWidth().TextColor(c.Theme().Danger).Tooltip(v.Error)
@@ -182,7 +184,7 @@ func (p *pane) outline(c *ui.Context, showStats bool, menus filetreecommand.Clie
 		columns = append(columns, ui.TableColumn{ID: "stats", Title: frame.Text("行数"), Width: max(numbers+5, binary, header) + 12, Align: ui.End, Fixed: true})
 	}
 	var tree ui.Element
-	viewui.ListHover(c, v.NoRowHover).Grow(1).FillWidth().Children(func() {
+	viewui.ListTypeface(c, v.NoRowHover, frame.Style().Font, frame.Style().FontSize).Grow(1).FillWidth().Children(func() {
 		tree = ui.OutlineTable(c.Key("file-outline"), &p.tree, columns, roots, func(key string) []string { return frame.Children(key) }, func(key string, column int) {
 			node, ok := frame.Node(key)
 			if !ok {
@@ -213,7 +215,7 @@ func (p *pane) outline(c *ui.Context, showStats bool, menus filetreecommand.Clie
 				}
 				return
 			}
-			row := ui.Row(c).FillWidth().MinWidth(0).Height(16).AlignItems(ui.Center).Gap(4).ContextMenu(func(menu *ui.Menu) {
+			row := ui.Row(c).FillWidth().MinWidth(0).Height(max(16, frame.Style().FontSize+4)).AlignItems(ui.Center).Gap(4).ContextMenu(func(menu *ui.Menu) {
 				if !v.Loading {
 					p.menu(menu, key, menus.Menu(key))
 					p.columnEditorMenu(menu, "拖动调整列宽")
@@ -229,7 +231,7 @@ func (p *pane) outline(c *ui.Context, showStats bool, menus filetreecommand.Clie
 				} else {
 					p.icon(c, node.Icon, selected)
 				}
-				ui.Text(c, compactDirectoryLabel(node, showStats)).SingleLine().Ellipsis("…").MinWidth(0).Shrink(1).Grow(1).FontSize(11).FontWeight(400).Tooltip(node.Tooltip)
+				viewui.Typeface(ui.Text(c, compactDirectoryLabel(node, showStats)).SingleLine().Ellipsis("…").MinWidth(0).Shrink(1).Grow(1).FontSize(11), frame.Style().Font, frame.Style().FontSize).FontWeight(400).Tooltip(node.Tooltip)
 				if !showStats && !node.Folder && (node.ShowStats || node.Status != "" || node.Stats.Known) {
 					p.inlineStats(c, node, selected, row.Bounds().W)
 				}

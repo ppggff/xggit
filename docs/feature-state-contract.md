@@ -13,6 +13,10 @@
 
 窄窗标题栏按当前宽度分配仓库菜单和操作按钮的空间。切换仓库沿用 `repo.activate`，当前仓库可从 `ui.state.activeRepository` 查询。重新启动时从工作区恢复已选仓库。
 
+整窗缩放属于应用设置，默认 100%，支持 75% 至 200% 的预设级别。视图菜单与原生快捷键调用 `interface.zoom`，`direction` 为 `in`、`out` 或 `reset`。`ui.state.layout.interfaceZoom` 返回百分比。保存成功后应用新倍率，重启直接载入保存值。切换仓库、页面或文件继续使用同一倍率，现有字体和字号继续作为渲染基准。
+
+分区字体覆盖属于应用设置，缺省时分别沿用区域已有的字体和字号。开着的设置草稿随工作区恢复。`settings.edit` 的字段名为 `typeface.<区域>.family` 或 `typeface.<区域>.size`，区域为 `chrome`、`sidebar`、`history`、`files`、`detail`、`diff`、`source` 和 `blame`。空字体或字号 `0` 表示继承，支持 9–30 点。由 `settings.apply` 保存。查询使用 `ui.state.layout.typefaces` 和 `ui.state.settingsForm.typefaces`。草稿恢复只安装数据，应用设置后不重放页面操作。
+
 快速跳转属于当前工作区，默认关闭。新打开时绑定当前仓库与页面，采用空查询和「全部」。候选缓存只属于这次打开，查询普通文本或改选「提交」时同步纳入已载入的提交，关闭后释放。重启按工作区恢复面板、查询、分类与请求选择，再按恢复后的来源重建候选。切换仓库或页面后沿用原目标和投影校验，不新增设置。快捷键和按钮共用 `navigation.open`，编辑与选择沿用 `navigation.input` 和 `navigation.select`。`ui.state.navigator` 的 `token`、`selected`、`count`、`total` 和 `candidates` 继续描述当前查询。
 
 类型弹层的打开、筛选和光标属于当前面板控件，关闭、切换或重启后按关闭状态安装。点击输入框内的 `/` 或在输入起点按 `/` 打开弹层。确认类型或点击框内类型标记恢复「全部」，都经 `navigation.input` 更新 `ui.state.navigator.category` 并保留查询草稿。类型标记随已保存的分类派生，默认「全部」时省略。过期视图和动作直接丢弃，业务失败使用原命令错误。哈希查询在「全部」或「提交」分类可派生版本文件候选，继续保留原首选定位项。候选的 `activation` 使用 `navigation.files.open`，传入可选 `revision` 及原 `repository`、`worktree`，打开后在 `ui.state.versionFiles.revisionDraft` 可查询。版本改变会使旧文件清单和读取代次失效。版本草稿随选择器恢复，文件清单由 `navigation.files.load` 显式读取。

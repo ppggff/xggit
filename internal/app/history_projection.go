@@ -331,6 +331,7 @@ func (a *App) projectHistory(c *ui.Context, s *session, p *page) historyFrame {
 	}
 	highlightBG, highlightFG := searchThemeColors(c.Theme().Dark)
 	style := historyview.Style{GraphFocus: paletteIcon(c, "branch", a), GraphFocusText: c.Theme().AccentText, GraphFocusBackground: c.Theme().Accent, HighlightBackground: a.themeColor("search.match.background", highlightBG), GraphBackground: c.Theme().Background, Highlight: a.themeColor("search.match.text", highlightFG), InputDecorated: widgetDecorated(c, "input.border", a), InputBorder: paletteWidget(c, "input.border", a), MenuDecorated: widgetDecorated(c, "action.border", a), MenuBorder: paletteWidget(c, "action.border", a)}
+	style.Font, style.FontSize = a.prefs.regionFont("history", "", 0)
 	icons := []historyview.Icon{}
 	for name, image := range appIcons {
 		icons = append(icons, historyview.Icon{Name: name, Image: image, Color: paletteIcon(c, name, a)})

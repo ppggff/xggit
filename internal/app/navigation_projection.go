@@ -69,6 +69,7 @@ func (a *App) sidebarProjection(c *ui.Context, owner *session) navigationFrame {
 		scopeLabel = localize(c.Locale(), "本页：") + scope
 	}
 	v := navigationview.Sidebar{NoRowHover: a.prefs.noListHover("sidebar"), Scene: f.scene, Token: f.token, RepositoryLabel: filepath.Base(f.page.repo.Path) + " · " + refLabel(f.page.repo.Branch), RepositoryTip: f.page.repo.Path + "\n" + f.page.repo.Head, Filter: owner.current().sideFilter, FilterKey: pageFocusKey(owner.current(), "sidebar"), Sort: sidebarSortID(normalizedSidebarSort(owner.current().sideSort)), Mode: map[string]string{"全部": "all", "仅引用": "references", "选定引用": "selected", "隐藏的": "hidden"}[sidebarMode(owner)], ScopeLabel: scopeLabel, ScopeTip: scope + "\n" + explanation, Cursor: -1, AllClosed: sidebarAllCollapsed(rows, view), Reading: navigationview.Reading{Position: owner.current().sidePosition, Version: owner.current().sideReadingVersion}}
+	v.Font, v.FontSize = a.prefs.regionFont("sidebar", "", 0)
 	v.FilterLifetime = a.textLifetime(v.FilterKey)
 	v.RevealSerial, v.RevealIndex = owner.current().sideRevealSerial, owner.current().sideRevealIndex
 	for _, j := range []*job{&owner.workJob, &owner.moduleJob, &owner.current().referenceJob} {

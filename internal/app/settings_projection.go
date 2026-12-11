@@ -191,6 +191,24 @@ func (a *App) settingsProjection(c *ui.Context) settingsFrame {
 	}
 	text("font", "代码字体", "settings/font", d.Font, "代码字体")
 	number("fontSize", "字号")
+	fontSizes := []settingsview.Choice{choice("0", t("默认字号"))}
+	for size := 9; size <= 30; size++ {
+		fontSizes = append(fontSizes, choice(strconv.Itoa(size), fmt.Sprintf(t("%d 点"), size)))
+	}
+	for _, region := range interfaceFontRegions {
+		key := "typeface." + region.key
+		label, value := t(region.label), d.Typefaces[region.key]
+		familyKey := key + ".family"
+		at := text(familyKey, fmt.Sprintf(t("%s字体"), label), "settings/"+familyKey, value.Family, fmt.Sprintf(t("%s字体"), label))
+		fields[at].Placeholder = t("默认字体")
+		sizeLabel := t("默认字号")
+		if value.Size != 0 {
+			sizeLabel = fmt.Sprintf(t("%d 点"), value.Size)
+		}
+		sizeFieldLabel := fmt.Sprintf(t("%s字号"), label)
+		at = menu(key+".size", sizeFieldLabel, strconv.Itoa(value.Size), sizeLabel, fontSizes, false)
+		fields[at].AccessibleLabel = sizeFieldLabel + " · " + sizeLabel
+	}
 	number("tabWidth", "Tab 宽度")
 	options = nil
 	for _, value := range diffContextChoices {

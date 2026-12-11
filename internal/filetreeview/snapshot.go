@@ -70,6 +70,8 @@ type Values struct {
 	Error, FilterHint, StatsWidest, StatisticsHint                       string
 }
 type Style struct {
+	Font                                  string
+	FontSize                              float32
 	InputDecorated, MenuDecorated         bool
 	InputBorder, MenuBorder, SelectedIcon ui.Color
 }

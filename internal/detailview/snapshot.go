@@ -56,6 +56,8 @@ func (v CommitInfo) clone() CommitInfo {
 }
 
 type Values struct {
+	Font                                                                                                  string
+	FontSize                                                                                              float32
 	CommitInfo                                                                                            CommitInfo
 	ComparedInfo                                                                                          [2]ComparisonInfo
 	Compared                                                                                              [2]ComparisonRow

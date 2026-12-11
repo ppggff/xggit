@@ -48,6 +48,7 @@ func (a *App) projectShellHeader(c *ui.Context, width float32) shellHeaderFrame 
 		return shellview.Control{Key: key, Label: tr(c, label), Tooltip: tr(c, label), Icon: icon, Color: color, Disabled: disabled}
 	}
 	v := shellview.HeaderValues{Scene: f.scene, Token: f.token, Roster: a.shellRoster(), Width: width, Sidebar: a.prefs.Sidebar, SidebarHidden: a.prefs.SidebarHidden, HasRepository: a.sessions.Len() > 0, Background: a.customThemeRegion(c.Theme(), "toolbar"), SidebarBackground: a.customThemeRegion(c.Theme(), "sidebar"), MenuDecorated: widgetDecorated(c, "action.border", a), MenuBorder: paletteWidget(c, "action.border", a)}
+	v.Font, v.FontSize = a.prefs.regionFont("chrome", "", 0)
 	repos := []shellview.Repository{}
 	repoLabels := repositoryLabels(a.sessions)
 	for _, s := range a.sessions.All() {

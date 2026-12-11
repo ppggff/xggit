@@ -138,6 +138,7 @@ func (a *App) projectFileTree(c *ui.Context, s *session, p *page) fileTreeFrame 
 		labels[key] = text(key)
 	}
 	style := filetreeview.Style{InputDecorated: widgetDecorated(c, "input.border", a), InputBorder: paletteWidget(c, "input.border", a), MenuDecorated: widgetDecorated(c, "action.border", a), MenuBorder: paletteWidget(c, "action.border", a), SelectedIcon: a.themeColor("icon.selected", c.Theme().AccentText)}
+	style.Font, style.FontSize = a.prefs.regionFont("files", "", 0)
 	f.model = cached.model.Reframe(v, style, icons, labels)
 	return f
 }

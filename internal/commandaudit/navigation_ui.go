@@ -257,7 +257,8 @@ func navigationUISource(r *Report, rel string, file *ast.File) {
 							for _, name := range field.Names {
 								allowed = allowed || x.Name.Name == "Icon" && name.Name == "Image" && text == "*ui.SVG" || x.Name.Name == "Snapshot" && !name.IsExported() && map[string]string{"values": "Values", "icons": "[]Icon", "labels": "map[string]string"}[name.Name] == text
 								allowed = allowed || x.Name.Name == "QuickAction" && name.Name == "Slot" && text == "SidebarSlot" ||
-									x.Name.Name == "SidebarRow" && name.Name == "Markers" && text == "[SidebarSlotCount]SidebarMarker"
+									x.Name.Name == "SidebarRow" && name.Name == "Markers" && text == "[SidebarSlotCount]SidebarMarker" ||
+									x.Name.Name == "Sidebar" && name.Name == "FontSize" && text == "float32"
 							}
 							if x.Name.Name == "SidebarMarker" {
 								allowed = text == "string"

@@ -357,6 +357,11 @@ type ViewstateNumberInput struct {
 	ViewstateInputReading
 }
 
+type AppTypeface struct {
+	Family string `json:"family,omitempty"`
+	Size   int    `json:"size,omitempty"`
+}
+
 type AppReadingPrefs struct {
 	AutomationEnabled     *bool
 	AutomationContentRead *bool
@@ -388,7 +393,8 @@ type AppReadingPrefs struct {
 	AutoHistoryLimit      int
 	GraphLaneSpacing      int `json:",omitempty"`
 
-	AutoUpdateCheckIntervalHours int `json:",omitempty"`
+	AutoUpdateCheckIntervalHours int                    `json:",omitempty"`
+	Typefaces                    map[string]AppTypeface `json:",omitzero"`
 }
 
 type GitreadCommit struct {

@@ -12,6 +12,7 @@ import (
 )
 
 func (a *App) view(c *ui.Context) {
+	c.SetZoom(float32(interfaceZoom(a.prefs.InterfaceZoom)) / 100)
 	a.bindDiagnosticServices(c)
 	a.beginWorkspaceFrame()
 	defer a.endWorkspaceFrame(c)

@@ -20,7 +20,7 @@ func (a *App) blameScene(s *session, p *page) string {
 	return a.pageMountScene("blame", s, p)
 }
 func (a *App) blameFrameToken(s *session, p *page) string {
-	return preferenceKey([]any{a.blameScene(s, p), resultProjectionToken(p), resultSelectionToken(p), p.blameReadingVersion, a.tabLayouts[p.kind].revision, p.historyJob.busy, p.historyJob.err, p.loadingSnapshot, a.navigationMenuToken(s), a.prefs.Font, a.prefs.FontSize, a.prefs.TabSize, a.prefs.HashLength, a.effectiveReadingOptions(p).ShowWhitespace, a.prefs.BlameWrap})
+	return preferenceKey([]any{a.blameScene(s, p), resultProjectionToken(p), resultSelectionToken(p), p.blameReadingVersion, a.tabLayouts[p.kind].revision, p.historyJob.busy, p.historyJob.err, p.loadingSnapshot, a.navigationMenuToken(s), a.prefs.Font, a.prefs.FontSize, a.prefs.Typefaces["blame"], a.prefs.TabSize, a.prefs.HashLength, a.effectiveReadingOptions(p).ShowWhitespace, a.prefs.BlameWrap})
 }
 func (a *App) blameFrameValid(f blameFrame) bool {
 	return !a.closing && f.owner != nil && f.page != nil && a.current() == f.owner && f.owner.current() == f.page && f.guard.matches(a.liveOpenPageGuard(f.owner, f.page)) && f.document == resultProjectionToken(f.page) && f.token == a.blameFrameToken(f.owner, f.page)
@@ -47,7 +47,8 @@ func (a *App) projectBlame(c *ui.Context, s *session, p *page) blameFrame {
 	if p.blameDelivery.Version == p.blameReadingVersion {
 		values.Delivery = p.blameDelivery
 	}
-	options := blameview.Options{Wrap: a.prefs.BlameWrap, Font: a.prefs.Font, FontSize: a.prefs.FontSize, TabSize: a.prefs.TabSize, HashLength: hashLength(a.prefs.HashLength), ShowWhitespace: a.effectiveReadingOptions(p).ShowWhitespace, Theme: *a.customCodeTheme(c), UpIcon: appIcons["up"], DownIcon: appIcons["down"]}
+	font, size := a.prefs.regionFont("blame", a.prefs.Font, a.prefs.FontSize)
+	options := blameview.Options{Wrap: a.prefs.BlameWrap, Font: font, FontSize: size, TabSize: a.prefs.TabSize, HashLength: hashLength(a.prefs.HashLength), ShowWhitespace: a.effectiveReadingOptions(p).ShowWhitespace, Theme: *a.customCodeTheme(c), UpIcon: appIcons["up"], DownIcon: appIcons["down"]}
 	columns := historyColumnValues(a.tabLayouts[p.kind].Primary)
 	reading := blameview.Reading{Version: p.blameReadingVersion, LayoutVersion: a.tabLayouts[p.kind].revision, Position: p.blamePosition, Order: columns.Order}
 	for _, w := range columns.Widths {

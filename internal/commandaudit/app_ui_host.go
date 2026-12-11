@@ -135,7 +135,8 @@ func appUIHostSource(r *Report, rel string, file *ast.File) {
 				issue("stores, aliases or contains native Context outside direct host parameter")
 			}
 			clockRead := rel == "internal/app/shell_host.go" && slices.Contains([]string{"projectShellStatus", "shellView"}, name) && sel.Sel.Name == "Now"
-			if id, ok := sel.X.(*ast.Ident); ok && contexts[id.Name] && !clockRead && !slices.Contains([]string{"Locale", "Theme", "After", "Services", "SetTheme"}, sel.Sel.Name) {
+			windowZoom := rel == "internal/app/view.go" && name == "view" && sel.Sel.Name == "SetZoom"
+			if id, ok := sel.X.(*ast.Ident); ok && contexts[id.Name] && !clockRead && !windowZoom && !slices.Contains([]string{"Locale", "Theme", "After", "Services", "SetTheme"}, sel.Sel.Name) {
 				issue("widens native Context contract " + sel.Sel.Name)
 			}
 			scalarDrop := rel == "internal/app/log_projection.go" && nodePublicationText(sel) == "status.Dropped" || rel == "internal/app/log_soak_native.go" && nodePublicationText(sel) == "v.Storage.Dropped"

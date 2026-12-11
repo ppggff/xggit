@@ -90,6 +90,7 @@ func (a *App) projectDetail(c *ui.Context, s *session, p *page, includeCommitInf
 	}
 	disabled := detailTargetPending(p) || d.loadingSnapshot || p.restoreDetail != nil || p.restoreIdentity != nil || p.restore != nil
 	v := detailview.Values{Scene: f.scene, Token: f.token, DocumentID: infoDocumentIdentity(d), ReadingVersion: d.infoReadingVersion, Reading: d.infoReadingValue(), HasHistory: w.HasHistory, Empty: hasHistory(d) && d.commit.OID == "", Disabled: disabled, Working: d.kind == "working", FilesHidden: p.filesHidden, InfoOpen: p.infoOpen, Files: a.prefs.Files, CommitInfoHeight: a.layoutSize("commit-info", p), Background: a.customThemeRegion(c.Theme(), "detail"), MenuBorder: paletteWidget(c, "action.border", a), MenuDecorated: widgetDecorated(c, "action.border", a), Comparison: comparisonLabel(a, d), ComparisonTooltip: comparisonIdentity(d), OID: d.commit.OID, Subject: d.commit.Subject(), Message: d.commit.Message, Author: d.commit.Author, AuthorTooltip: personTooltip(d.commit, c.Locale()), Date: time.Unix(d.commit.Time, 0).Format("2006-01-02"), DateTooltip: dateTooltip(d.commit, time.Now(), c.Locale()), Error: jobErrorFor(c, &p.detailJob)}
+	v.Font, v.FontSize = a.prefs.regionFont("detail", "", 0)
 	if detailTargetPending(p) && d == p && !p.detailJob.busy {
 		v.BodyPlaceholder = tr(c, "当前目标尚未载入")
 	}
@@ -238,8 +239,9 @@ func (a *App) projectDetail(c *ui.Context, s *session, p *page, includeCommitInf
 	return f
 }
 func (a *App) projectCommitInfo(c *ui.Context, p *page, commit gitread.Commit, id string) detailview.CommitInfo {
+	font, size := a.prefs.regionFont("detail", a.prefs.Font, a.prefs.FontSize)
 	if commit.OID == "" {
-		return detailview.CommitInfo{Font: a.prefs.Font, FontSize: a.prefs.FontSize, OID: []ui.Span{{Text: id}}}
+		return detailview.CommitInfo{Font: font, FontSize: size, OID: []ui.Span{{Text: id}}}
 	}
 	highlightBG, highlightFG := searchThemeColors(c.Theme().Dark)
 	background := a.themeColor("search.match.background", highlightBG)
@@ -282,7 +284,7 @@ func (a *App) projectCommitInfo(c *ui.Context, p *page, commit gitread.Commit, i
 	}
 	combined := query.Kind == "提交"
 	return detailview.CommitInfo{
-		Font: a.prefs.Font, FontSize: a.prefs.FontSize,
+		Font: font, FontSize: size,
 		OID:       spans(commit.OID, combined),
 		Author:    identity("作者", commit.Author, commit.Email, commit.Time, combined || query.Kind == "作者"),
 		Committer: identity("提交者", commit.Committer, commit.CommitterEmail, commit.CommitTime, combined || query.Kind == "提交者"),

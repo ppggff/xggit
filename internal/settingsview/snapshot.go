@@ -27,6 +27,7 @@ type Choice struct {
 	Disabled              bool
 }
 type Field struct {
+	AccessibleLabel                                                                         string
 	Name, Label, Caption, Value, Selected, InputKey, Lifetime, Placeholder, Tooltip, Header string
 	Kind                                                                                    Kind
 	Standalone, Invalid, Disabled, Fill                                                     bool

@@ -20,6 +20,8 @@ type Update struct {
 	RestartReady                      bool
 }
 type Values struct {
+	Font                            string
+	FontSize                        float32
 	NoRecentHover                   bool
 	Identity                        string
 	Open, Active, HasUpdate, Motion bool

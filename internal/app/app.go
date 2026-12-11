@@ -41,6 +41,7 @@ import (
 	"xggit/internal/titlebar"
 	"xggit/internal/updatesui"
 	"xggit/internal/workspacenav"
+	"xggit/internal/workspacesnapshot"
 
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
@@ -140,6 +141,9 @@ type prefs struct {
 
 	AutoUpdateChecksDisabled     bool `json:",omitempty"`
 	AutoUpdateCheckIntervalHours int  `json:",omitempty"`
+	InterfaceZoom                int  `json:",omitempty"`
+
+	Typefaces map[string]workspacesnapshot.AppTypeface `json:",omitempty"`
 }
 type App struct {
 	comparisonHistoryRead                            comparisonHistoryRun
@@ -572,6 +576,7 @@ func (a *App) load() {
 		}
 	}
 	a.prefs.FontSize = max(9, min(30, a.prefs.FontSize))
+	a.prefs.Typefaces = normalizeInterfaceFonts(a.prefs.Typefaces)
 	a.prefs.TabSize = max(1, min(16, a.prefs.TabSize))
 	a.prefs.ToolbarSlots = titlebar.SlotCount(a.prefs.ToolbarSlots)
 	a.prefs.ToolbarUsage = titlebar.Normalize(toolbarCommandIDs(), a.prefs.ToolbarUsage)
@@ -956,7 +961,7 @@ func Run(paths []string) error {
 			a.win.Update(func() { a.invokeCommand("app.updates", "menu", uiCommandArgs{}) })
 		}}, {Label: a.tr("重启应用"), Click: func(_ *mygo.MenuItem, _ *mygo.Window) {
 			a.win.Update(func() { a.invokeCommand("app.restart", "menu", uiCommandArgs{}) })
-		}}}}, {Role: mygo.RoleEditMenu}, {Role: mygo.RoleWindowMenu}}))
+		}}}}, {Role: mygo.RoleEditMenu}, a.interfaceViewMenu(), {Role: mygo.RoleWindowMenu}}))
 		if !a.resume.blocked {
 			mygo.App.SetWindowStateStore(workspaceWindowStore{filepath.Join(workspacePath(), "window.json")})
 		}

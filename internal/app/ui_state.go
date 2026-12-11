@@ -14,6 +14,7 @@ import (
 	"xggit/internal/gitread"
 	"xggit/internal/historyview"
 	"xggit/internal/operation"
+	"xggit/internal/workspacesnapshot"
 )
 
 type UIJobState struct {
@@ -215,33 +216,35 @@ func undoState(s *session) UIUndoState {
 }
 
 type UILayoutState struct {
-	TitlebarToken        string               `json:"titlebarToken"`
-	ToolbarFixedActions  []toolbarActionState `json:"toolbarFixedActions"`
-	ToolbarRecentActions []toolbarActionState `json:"toolbarRecentActions"`
-	ToolbarSlots         int                  `json:"toolbarSlots"`
-	ToolbarActions       []toolbarActionState `json:"toolbarCandidates"`
-	Font                 string               `json:"font"`
-	FontSize             float32              `json:"fontSize"`
-	TabSize              int                  `json:"tabSize"`
-	SidebarVisible       bool                 `json:"sidebarVisible"`
-	SidebarWidth         float32              `json:"sidebarWidth"`
-	HistoryHeight        float32              `json:"historyHeight"`
-	GraphLaneSpacing     int                  `json:"graphLaneSpacing"`
-	FilesWidth           float32              `json:"filesWidth"`
-	Theme                string               `json:"theme"`
-	Language             string               `json:"language"`
-	ListHoverDisabled    []string             `json:"listHoverDisabled,omitempty"`
-	DiffMarkerPosition   string               `json:"diffMarkerPosition"`
-	DiffColumns          int                  `json:"diffColumns"`
-	Wrap                 bool                 `json:"wrap"`
-	DiffWrap             bool                 `json:"diffWrap"`
-	SourceWrap           bool                 `json:"sourceWrap"`
-	BlameWrap            bool                 `json:"blameWrap"`
-	SearchContextWrap    bool                 `json:"searchContextWrap"`
-	MarkdownCodeWrap     bool                 `json:"markdownCodeWrap"`
-	CommandOutputWrap    bool                 `json:"commandOutputWrap"`
-	ShowWhitespace       bool                 `json:"showWhitespace"`
-	DiffContext          string               `json:"defaultDiffContext"`
+	InterfaceZoom        int                                      `json:"interfaceZoom"`
+	Typefaces            map[string]workspacesnapshot.AppTypeface `json:"typefaces,omitempty"`
+	TitlebarToken        string                                   `json:"titlebarToken"`
+	ToolbarFixedActions  []toolbarActionState                     `json:"toolbarFixedActions"`
+	ToolbarRecentActions []toolbarActionState                     `json:"toolbarRecentActions"`
+	ToolbarSlots         int                                      `json:"toolbarSlots"`
+	ToolbarActions       []toolbarActionState                     `json:"toolbarCandidates"`
+	Font                 string                                   `json:"font"`
+	FontSize             float32                                  `json:"fontSize"`
+	TabSize              int                                      `json:"tabSize"`
+	SidebarVisible       bool                                     `json:"sidebarVisible"`
+	SidebarWidth         float32                                  `json:"sidebarWidth"`
+	HistoryHeight        float32                                  `json:"historyHeight"`
+	GraphLaneSpacing     int                                      `json:"graphLaneSpacing"`
+	FilesWidth           float32                                  `json:"filesWidth"`
+	Theme                string                                   `json:"theme"`
+	Language             string                                   `json:"language"`
+	ListHoverDisabled    []string                                 `json:"listHoverDisabled,omitempty"`
+	DiffMarkerPosition   string                                   `json:"diffMarkerPosition"`
+	DiffColumns          int                                      `json:"diffColumns"`
+	Wrap                 bool                                     `json:"wrap"`
+	DiffWrap             bool                                     `json:"diffWrap"`
+	SourceWrap           bool                                     `json:"sourceWrap"`
+	BlameWrap            bool                                     `json:"blameWrap"`
+	SearchContextWrap    bool                                     `json:"searchContextWrap"`
+	MarkdownCodeWrap     bool                                     `json:"markdownCodeWrap"`
+	CommandOutputWrap    bool                                     `json:"commandOutputWrap"`
+	ShowWhitespace       bool                                     `json:"showWhitespace"`
+	DiffContext          string                                   `json:"defaultDiffContext"`
 }
 type UIPanelState struct {
 	CommandLibrary bool `json:"commandLibrary"`
@@ -385,7 +388,7 @@ func (a *App) observeUIState(full bool) UIStateSnapshot {
 		columns = 1
 	}
 	v := UIStateSnapshot{Collaboration: a.collaborationUIState(), Restart: a.restartUIState(), UserShortcuts: a.userShortcutState(), CommandSequences: a.sequenceState(), CommandForm: a.commandFormState(), ExportNotice: a.exportNotice, Notifications: a.notificationUIState(), SettingsSession: a.settingsSession, CommandOutput: UICommandOutputState{ProjectionToken: a.commandOutputToken(), Bytes: len(runtime.panel.resultJSON), PreviewLimit: commandPreviewBytes, Limited: runtime.panel.outputLimited, Expanded: runtime.panel.outputExpanded}, Focus: a.keyboardSnapshot(), Themes: a.themeSummaries(a.prefs.Language), ThemePreview: a.themeEditor.Open && a.themeEditor.Preview, SSHProbe: SSHProbeState{a.sshProbeFor, a.sshProbeInfo, a.sshProbe.busy, a.sshProbe.err}, SSHConnections: a.sshConnections(), Git: a.gitUIState(), AppVersion: buildinfo.Version, Build: buildinfo.Build, Channel: buildinfo.Channel, Version: UICommandSchema, Repositories: []UIRepositoryState{}, Jobs: []UIJobState{}, Commands: commands, Error: a.applicationError(),
-		Layout:         UILayoutState{TitlebarToken: a.titlebarSettingsToken(), ToolbarSlots: titlebar.SlotCount(a.prefs.ToolbarSlots), ToolbarActions: a.toolbarActionStates(), ToolbarFixedActions: toolbarStates(a.fixedToolbarActions()), ToolbarRecentActions: toolbarStates(a.recentToolbarActions()), Font: a.prefs.Font, FontSize: a.prefs.FontSize, TabSize: a.prefs.TabSize, SidebarVisible: !a.prefs.SidebarHidden, SidebarWidth: a.prefs.Sidebar, HistoryHeight: a.prefs.History, GraphLaneSpacing: historyview.NormalizeGraphLaneSpacing(a.prefs.GraphLaneSpacing), FilesWidth: a.prefs.Files, Theme: a.prefs.Theme, Language: language(a.prefs.Language), ListHoverDisabled: slices.Clone(a.prefs.ListHoverDisabled), DiffMarkerPosition: normalizedDiffMarkerPosition(a.prefs.DiffMarkerPosition), DiffColumns: columns, Wrap: a.prefs.Wrap, DiffWrap: a.prefs.Wrap, SourceWrap: sourceWrapValue(a.prefs.Wrap, a.prefs.SourceWrap), BlameWrap: a.prefs.BlameWrap, SearchContextWrap: a.prefs.SearchContextWrap, MarkdownCodeWrap: a.prefs.MarkdownCodeWrap, CommandOutputWrap: a.prefs.CommandOutputWrap, ShowWhitespace: a.prefs.ShowWhitespace, DiffContext: defaultDiffContext(a.prefs.DiffContext)},
+		Layout:         UILayoutState{InterfaceZoom: interfaceZoom(a.prefs.InterfaceZoom), Typefaces: cloneInterfaceFonts(a.prefs.Typefaces), TitlebarToken: a.titlebarSettingsToken(), ToolbarSlots: titlebar.SlotCount(a.prefs.ToolbarSlots), ToolbarActions: a.toolbarActionStates(), ToolbarFixedActions: toolbarStates(a.fixedToolbarActions()), ToolbarRecentActions: toolbarStates(a.recentToolbarActions()), Font: a.prefs.Font, FontSize: a.prefs.FontSize, TabSize: a.prefs.TabSize, SidebarVisible: !a.prefs.SidebarHidden, SidebarWidth: a.prefs.Sidebar, HistoryHeight: a.prefs.History, GraphLaneSpacing: historyview.NormalizeGraphLaneSpacing(a.prefs.GraphLaneSpacing), FilesWidth: a.prefs.Files, Theme: a.prefs.Theme, Language: language(a.prefs.Language), ListHoverDisabled: slices.Clone(a.prefs.ListHoverDisabled), DiffMarkerPosition: normalizedDiffMarkerPosition(a.prefs.DiffMarkerPosition), DiffColumns: columns, Wrap: a.prefs.Wrap, DiffWrap: a.prefs.Wrap, SourceWrap: sourceWrapValue(a.prefs.Wrap, a.prefs.SourceWrap), BlameWrap: a.prefs.BlameWrap, SearchContextWrap: a.prefs.SearchContextWrap, MarkdownCodeWrap: a.prefs.MarkdownCodeWrap, CommandOutputWrap: a.prefs.CommandOutputWrap, ShowWhitespace: a.prefs.ShowWhitespace, DiffContext: defaultDiffContext(a.prefs.DiffContext)},
 		CommandLibrary: a.commandLibraryStateFrom(commands), CommandDefinitions: a.definitionState(),
 		Panels: UIPanelState{a.commands.library.open, a.catalog.panel.Open, a.themeEditor.Open, a.ssh.Open, runtime.panel.open, a.settings, a.palette, a.actionView.open, a.diagnostic.open, a.updates.open, a.messageOpen, a.about.open},
 		About:  a.aboutUIState(),

@@ -165,6 +165,8 @@ type Values struct {
 	Lanes, GraphLaneSpacing                                                                                               int
 }
 type Style struct {
+	Font                                                                                  string
+	FontSize                                                                              float32
 	GraphFocusText, GraphFocusBackground                                                  ui.Color
 	GraphFocus                                                                            ui.Color
 	GraphBackground, Highlight, HighlightBackground, SelectedHighlight, SidebarBackground ui.Color

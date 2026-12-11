@@ -98,8 +98,9 @@ func (r *Runtime) compactPageTabs(c *ui.Context, frame pageview.Header, tabs []p
 			return
 		}
 		report.Actions = append(report.Actions, Action{Scene: scope.Scene, Token: scope.Token, Key: original[chosen].ActivateKey, Source: "menu"})
-	}).Height(24).Padding(2, 7).Gap(4).AlignItems(ui.Center).MaxWidth(200).MinWidth(0).Shrink(1).Clip().
+	}).Height(max(24, v.FontSize+10)).Padding(2, 7).Gap(4).AlignItems(ui.Center).MaxWidth(200).MinWidth(0).Shrink(1).Clip().
 		Tooltip(tabs[active].Title + "\n" + v.Notice)
+	viewui.Typeface(menu, v.Font, v.FontSize)
 	if v.MenuDecorated {
 		menu.Border(1, v.MenuBorder)
 	}
@@ -185,7 +186,7 @@ func (r *Runtime) RenderHeader(c *ui.Context, frame pageview.Header) Report {
 			if narrow {
 				r.compactPageTabs(c, frame, tabs, active, &report)
 			} else if len(tabs) > 0 {
-				slot := ui.Column(c.Key("page-tabs-scroll")).Grow(1).Basis(0).MinWidth(0).Shrink(1)
+				slot := viewui.TypefaceColumn(c.Key("page-tabs-scroll"), v.Font, v.FontSize).Grow(1).Basis(0).MinWidth(0).Shrink(1)
 				control, candidate, doubleClick := viewui.ScrollingTabs(c, slot, v.TabsIdentity, active, names, true, func(tab ui.Element, i int) {
 					tab.ContextMenu(func(m *ui.Menu) { r.pageTabMenu(m, v.Token, tabs[i], &report) })
 				})

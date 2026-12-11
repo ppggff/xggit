@@ -105,7 +105,7 @@ func detailUISource(r *Report, rel string, file *ast.File) {
 			case *ast.SelectorExpr:
 				if id, ok := x.X.(*ast.Ident); renderer && ok && imports[id.Name] == "xggit/internal/viewui" {
 					fn, _ := decl.(*ast.FuncDecl)
-					if fn == nil || !(fn.Name.Name == "RenderWorkspace" && x.Sel.Name == "PaintOutline" || fn.Name.Name == "RenderDetail" && x.Sel.Name == "CommitLinkColor") {
+					if fn == nil || !(fn.Name.Name == "RenderWorkspace" && x.Sel.Name == "PaintOutline" || fn.Name.Name == "RenderDetail" && slices.Contains([]string{"CommitLinkColor", "Typeface"}, x.Sel.Name)) {
 						issue("unreviewed passive renderer capability")
 					}
 				}

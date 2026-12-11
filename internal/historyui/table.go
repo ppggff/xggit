@@ -93,7 +93,7 @@ func (p *pane) table(c *ui.Context, v historyview.Values, width float32) {
 	lastIndex := -1
 	var row historyview.Row
 	var table ui.Element
-	viewui.ListHover(c, v.NoRowHover).Fill().Children(func() {
+	viewui.ListTypeface(c, v.NoRowHover, frame.Style().Font, frame.Style().FontSize).Fill().Children(func() {
 		table = ui.Table(c.Key(v.TargetKey), &p.list, columns, frame.Count(), func(index, col int) {
 			if col == 0 {
 				p.anchor.TableRow(c, index)
@@ -110,7 +110,7 @@ func (p *pane) table(c *ui.Context, v historyview.Values, width float32) {
 			case "graph":
 				p.graphCell(c, v, row, index)
 			case "subject":
-				line := ui.Row(c).Opacity(opacity).Height(18).FillWidth().Gap(5).AlignItems(ui.Center)
+				line := ui.Row(c).Opacity(opacity).Height(max(18, frame.Style().FontSize+4)).FillWidth().Gap(5).AlignItems(ui.Center)
 				cellWidth := line.Bounds().W
 				if cellWidth <= 0 {
 					cellWidth = max(100, width-350)
@@ -132,9 +132,9 @@ func (p *pane) table(c *ui.Context, v historyview.Values, width float32) {
 			case "author":
 				ui.RichText(c, historySpans(row.Author, row.AuthorMatches, frame.Style().HighlightBackground, frame.Style().Highlight)...).Opacity(opacity).SingleLine().Tooltip(row.AuthorTooltip)
 			case "date":
-				ui.Text(c, row.Date).Opacity(opacity).FontSize(11).Tooltip(row.DateTooltip)
+				viewui.Typeface(ui.Text(c, row.Date).Opacity(opacity).FontSize(11), frame.Style().Font, frame.Style().FontSize).Tooltip(row.DateTooltip)
 			case "id":
-				ui.RichText(c, historySpans(row.Hash, row.HashMatches, frame.Style().HighlightBackground, frame.Style().Highlight)...).Opacity(opacity).Font("monospace").FontSize(11).SingleLine().Ellipsis("…").Tooltip(row.OID)
+				viewui.Typeface(ui.RichText(c, historySpans(row.Hash, row.HashMatches, frame.Style().HighlightBackground, frame.Style().Highlight)...).Opacity(opacity).Font("monospace").FontSize(11), frame.Style().Font, frame.Style().FontSize).SingleLine().Ellipsis("…").Tooltip(row.OID)
 			}
 		}).Grow(1).FillWidth().Label(frame.Text("历史列表"))
 		if !p.showColumns {
@@ -179,7 +179,7 @@ func (p *pane) table(c *ui.Context, v historyview.Values, width float32) {
 	}
 }
 func (p *pane) graphCell(c *ui.Context, v historyview.Values, row historyview.Row, index int) {
-	cell := ui.Box(c.Key(row.Key + ":graph")).Height(24).MarginY(-3).FillWidth().Clip()
+	cell := ui.Box(c.Key(row.Key + ":graph")).Height(max(24, p.frame.Style().FontSize+10)).MarginY(-3).FillWidth().Clip()
 	if cell.Bounds().W > 0 {
 		p.graphViewport = cell.Bounds().W
 		p.graphWindowX = cell.Bounds().X

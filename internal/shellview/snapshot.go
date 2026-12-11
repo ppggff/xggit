@@ -32,6 +32,8 @@ type Icon struct {
 }
 type Label struct{ Key, Text string }
 type HeaderValues struct {
+	Font                                         string
+	FontSize                                     float32
 	Scene, Token, Roster, Active                 string
 	Width, Sidebar                               float32
 	HasRepository, SidebarHidden, MenuDecorated  bool

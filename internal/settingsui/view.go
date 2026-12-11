@@ -147,7 +147,7 @@ func (r *Runtime) field(c *ui.Context, field settingsview.Field) {
 			r.emit(Edit, field.Name, field.Options[selected].Value, "button")
 		}
 	case settingsview.Menu:
-		b := r.menu(c, field, field.Caption, "").Tooltip(field.Tooltip)
+		b := r.menu(c, field, field.Caption, field.AccessibleLabel).Tooltip(field.Tooltip)
 		if field.Fill {
 			b.FillWidth()
 		}

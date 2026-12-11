@@ -93,6 +93,7 @@ func (a *App) projectPageHeader(c *ui.Context, s *session) pageHeaderFrame {
 		identities = append(identities, []any{tab.ID, tab.Title, tab.Incarnation})
 	}
 	v := pageview.HeaderValues{MenuDecorated: widgetDecorated(c, "action.border", a), MenuBorder: paletteWidget(c, "action.border", a), Scene: f.scene, Token: f.token, TabsIdentity: preferenceKey(identities), TabsScene: fmt.Sprintf("%s:tabs:%p:%d:%d", a.commandRun(), s, s.commandEpoch, a.sessions.Selection()), ActiveID: p.id, Notice: tr(c, p.notice), LocateError: jobErrorFor(c, &p.locationJob), RecentError: jobErrorFor(c, &s.recentJob)}
+	v.Font, v.FontSize = a.prefs.regionFont("chrome", "", 0)
 	v.Back = control("后退", "back", "navigation.back", uiCommandArgs{}, !s.navigation.can(-1), false)
 	v.Back.Tooltip = tr(c, "后退：页面与提交")
 	v.Forward = control("前进", "forward", "navigation.forward", uiCommandArgs{}, !s.navigation.can(1), false)

@@ -68,6 +68,8 @@ type Reading struct {
 	Version  uint64
 }
 type Sidebar struct {
+	Font                                                                            string
+	FontSize                                                                        float32
 	NoRowHover                                                                      bool
 	Scene, Token, RepositoryLabel, RepositoryTip, Filter, FilterKey, FilterLifetime string
 	Sort, Mode, ScopeLabel, ScopeTip, Empty                                         string

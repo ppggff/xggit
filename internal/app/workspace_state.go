@@ -378,6 +378,11 @@ func (a *App) restorePanels() {
 			spacing = a.prefs.GraphLaneSpacing
 		}
 		a.settingsDraft.GraphLaneSpacing = historyview.NormalizeGraphLaneSpacing(spacing)
+		if a.settingsDraft.Typefaces == nil {
+			a.settingsDraft.Typefaces = normalizeInterfaceFonts(a.prefs.Typefaces)
+		} else {
+			a.settingsDraft.Typefaces = normalizeInterfaceFonts(a.settingsDraft.Typefaces)
+		}
 	}
 	a.settingsDraft.autoLimitText = v.AutoLimitText
 	if v.Settings || v.Numbers != nil {

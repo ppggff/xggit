@@ -100,7 +100,7 @@ func shellUISource(r *Report, rel string, file *ast.File) {
 					}
 				}
 				if pkg, ok := x.X.(*ast.Ident); renderer && ok && pkg.Name == "viewui" &&
-					!slices.Contains([]string{"ScrollingTabs", "WideTabBarMinWidth"}, x.Sel.Name) {
+					!slices.Contains([]string{"ScrollingTabs", "WideTabBarMinWidth", "Typeface", "TypefaceColumn"}, x.Sel.Name) {
 					issue("unreviewed shared UI entry " + x.Sel.Name)
 				}
 				if renderer && x.Sel.Name == "PointerPosition" {

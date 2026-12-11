@@ -90,6 +90,7 @@ func buildFormalCommandRoutes() map[commandHandler]commandRoute {
 		}},
 		handleSettingsDraft: settingsDraftRoute(),
 		handleGraphSpacing:  argumentCommandRoute(commandIDs("history.graph.spacing"), []commandResultContract{resultAuxiliary}, (*App).resolveGraphSpacing, (*App).newAuxiliaryExecution, (*App).applyGraphSpacing, applicationInvocation[auxiliaryIntent]),
+		handleInterfaceZoom: argumentCommandRoute(commandIDs("interface.zoom"), []commandResultContract{resultAuxiliary}, (*App).resolveInterfaceZoom, (*App).newAuxiliaryExecution, (*App).applyInterfaceZoom, applicationInvocation[auxiliaryIntent]),
 		handleActivityPanel: activityPanelRoute(),
 		handleAuxiliary: typedCommandRoute(auxiliaryCommand, []commandResultContract{resultAuxiliary, resultCatalog, resultTheme, resultDefinitions, resultUpdate, resultLog, resultReading, resultExternal}, (*App).resolveAuxiliary, (*App).newAuxiliaryExecution, (*App).applyAuxiliary, func(v *auxiliaryIntent, _ uiCommandArgs) commandInvocation {
 			return commandInvocation{applicationControl: v.restart != nil || v.catalogClosure != nil || v.logConsole != nil || v.logRead != nil || v.aboutLink != nil}
