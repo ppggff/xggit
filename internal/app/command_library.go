@@ -2,7 +2,6 @@ package app
 
 import (
 	"fmt"
-	"maps"
 	"math"
 	"reflect"
 	"slices"
@@ -82,7 +81,6 @@ func (p *commandLibraryPanel) restore(v savedCommandLibrary) {
 	p.listVersion++
 	p.detailsVersion++
 }
-func (a *App) librarySpecs() []UICommandSpec { return a.librarySpecsFrom(a.UICommands()) }
 func (a *App) libraryCommandsByID(specs []UICommandSpec) map[string]UICommandSpec {
 	byID := make(map[string]UICommandSpec, len(specs)+len(a.commands.definitions.drafts))
 	for _, s := range specs {
@@ -99,15 +97,6 @@ func (a *App) libraryCommandsByID(specs []UICommandSpec) map[string]UICommandSpe
 		byID[id] = UICommandSpec{ID: id, Title: name + " · " + a.tr("草稿"), Definition: UICommandDefinitionInfo{Version: 1, Origin: "draft", Kind: d.Kind, Undo: UICommandUndoPolicy{Mode: "none"}}, Disabled: a.tr("请先保存定义后再运行")}
 	}
 	return byID
-}
-func (a *App) librarySpecsFrom(specs []UICommandSpec) []UICommandSpec {
-	byID := a.libraryCommandsByID(specs)
-	ids := slices.Sorted(maps.Keys(byID))
-	out := make([]UICommandSpec, 0, len(ids))
-	for _, id := range ids {
-		out = append(out, byID[id])
-	}
-	return out
 }
 func (a *App) libraryKnows(id string) bool {
 	return builtinCommandExists(id) || a.commands.definitions.entry(id) != nil || a.commands.definitions.drafts[id] != nil
@@ -136,6 +125,13 @@ func (a *App) commandLibraryState() UICommandLibraryState {
 	return a.commandLibraryStateFrom(a.commandObservationSpecs())
 }
 func (a *App) commandLibraryStateFrom(specs commandObservation) UICommandLibraryState {
+	state, _ := a.matchCommandLibrary(specs, false)
+	return state
+}
+
+// The visible list requests titles with the same draft precedence and
+// filtering as its state token. A state-only query never builds the title map.
+func (a *App) matchCommandLibrary(specs commandObservation, withTitles bool) (UICommandLibraryState, map[string]string) {
 	p := &a.commands.library
 	v := UICommandLibraryState{ListY: p.list.Y, DetailsY: p.details.Y, Open: p.open, Query: p.query, Kind: commandLibraryKind(p.kind), Source: commandLibrarySource(p.source), Selected: p.snapshot().Selected, Token: a.commandLibraryToken()}
 	// Only user entries and drafts can override an existing ID. Keep the
@@ -149,6 +145,10 @@ func (a *App) commandLibraryStateFrom(specs commandObservation) UICommandLibrary
 		capacity += len(specs.builtins)
 	}
 	v.Matching = make([]string, 0, capacity)
+	var titles map[string]string
+	if withTitles {
+		titles = make(map[string]string, capacity)
+	}
 	words := strings.Fields(strings.ToLower(p.query))
 	add := func(id, title, kind, origin string, archived bool) {
 		v.Total++
@@ -160,6 +160,9 @@ func (a *App) commandLibraryStateFrom(specs commandObservation) UICommandLibrary
 		}
 		if len(words) == 0 || libraryMatches(id, title+" "+a.tr(title), words) {
 			v.Matching = append(v.Matching, id)
+			if withTitles {
+				titles[id] = title
+			}
 		}
 	}
 	for _, b := range specs.builtins {
@@ -173,7 +176,7 @@ func (a *App) commandLibraryStateFrom(specs commandObservation) UICommandLibrary
 	}
 	sort.Strings(v.Matching)
 	v.SelectedMissing = !a.libraryKnows(v.Selected)
-	return v
+	return v, titles
 }
 func libraryAux(v savedCommandLibrary) *commandKernelAuxiliary {
 	return &commandKernelAuxiliary{Panel: "command-library", Visible: v.Open, Key: preferenceKey(struct{ Query, Kind, Source string }{v.Query, v.Kind, v.Source}), Category: v.Kind, Selected: v.Selected}

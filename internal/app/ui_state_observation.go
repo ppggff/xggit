@@ -80,6 +80,19 @@ type commandObservation struct {
 	users    []UICommandSpec
 }
 
+func (o commandObservation) count() int { return len(o.builtins) + len(o.users) }
+
+// The panel and navigator need labels and live availability, without a copy
+// of every command's parameter tree and result contracts.
+func (o commandObservation) choice(i int) (id, title, disabled string) {
+	if i < len(o.builtins) {
+		row := o.builtins[i]
+		return row[0], row[1], row[3]
+	}
+	user := &o.users[i-len(o.builtins)]
+	return user.ID, user.Title, user.Disabled
+}
+
 func (a *App) commandObservationSpecs() commandObservation {
 	n := commandObservationCount()
 	builtins := make([][4]string, n)

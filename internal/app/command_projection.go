@@ -123,12 +123,15 @@ func (a *App) projectCommandPanel(c *ui.Context, f *commandFrame, values *comman
 			v.Scope += " · " + a.pageTitle(page)
 		}
 	}
-	for _, spec := range a.UICommands() {
-		label := spec.Title + " · " + spec.ID
-		if spec.Disabled != "" {
-			label += " · " + spec.Disabled
+	choices := a.commandObservationSpecs()
+	v.Commands = make([]commandview.Choice, 0, choices.count())
+	for i := range choices.count() {
+		id, title, disabled := choices.choice(i)
+		label := title + " · " + id
+		if disabled != "" {
+			label += " · " + disabled
 		}
-		v.Commands = append(v.Commands, commandview.Choice{ID: spec.ID, Label: label})
+		v.Commands = append(v.Commands, commandview.Choice{ID: id, Label: label})
 	}
 	d, ok := a.formDefinition(p.id)
 	if !ok {
@@ -176,7 +179,7 @@ func (a *App) projectCommandPanel(c *ui.Context, f *commandFrame, values *comman
 func (a *App) projectCommandLibrary(c *ui.Context, f *commandFrame, values *commandview.Values) {
 	p, r := &a.commands.library, &a.commands.definitions
 	t := func(key string) string { return localize(c.Locale(), key) }
-	state := a.commandLibraryState()
+	state, titles := a.matchCommandLibrary(a.commandObservationSpecs(), true)
 	lib := commandview.Library{RevealSerial: p.revealSerial, NoRowHover: a.prefs.noListHover("command-library"), Scene: a.commandLibraryScene(), Token: state.Token, Open: p.open, Query: p.query, QueryLifetime: a.textLifetime("command-library/query"), Kind: state.Kind, Source: state.Source, Selected: state.Selected, Missing: state.SelectedMissing, List: commandview.Reading{X: p.list.X, Y: p.list.Y, Version: p.listVersion}, Details: commandview.Reading{X: p.details.X, Y: p.details.Y, Version: p.detailsVersion}}
 	for _, kind := range []string{"all", "action", "query", "preset", "composite"} {
 		lib.Kinds = append(lib.Kinds, commandview.Choice{ID: kind, Label: t(commandKindLabel(kind))})
@@ -184,13 +187,12 @@ func (a *App) projectCommandLibrary(c *ui.Context, f *commandFrame, values *comm
 	for _, source := range []struct{ ID, Label string }{{"all", "全部来源"}, {"builtin", "内置"}, {"user", "用户"}, {"archived", "归档"}} {
 		lib.Sources = append(lib.Sources, commandview.Choice{ID: source.ID, Label: t(source.Label)})
 	}
-	specs := map[string]UICommandSpec{}
-	for _, spec := range a.librarySpecs() {
-		specs[spec.ID] = spec
+	if len(state.Matching) > 0 {
+		lib.Rows = make([]commandview.Row, 0, len(state.Matching))
 	}
 	for _, id := range state.Matching {
-		spec := specs[id]
-		lib.Rows = append(lib.Rows, commandview.Row{ID: id, Title: spec.Title, Label: spec.Title + " · " + id})
+		title := titles[id]
+		lib.Rows = append(lib.Rows, commandview.Row{ID: id, Title: title, Label: title + " · " + id})
 	}
 	f.draft = r.drafts[r.editing]
 	if f.draft != nil {
@@ -263,7 +265,10 @@ func (a *App) projectCommandLibrary(c *ui.Context, f *commandFrame, values *comm
 			lib.Disabled = a.sequenceDisabled(p.selected)
 			lib.CanOpen = lib.Disabled == ""
 		} else {
-			spec := specs[p.selected]
+			var spec UICommandSpec
+			if d, ok := findCommand(p.selected); ok {
+				spec = a.builtinCommandSpec(d)
+			}
 			lib.Title, lib.Subtitle = spec.Title, spec.ID
 			lib.Metadata = t("内置") + " · " + t(commandKindLabel(spec.Definition.Kind)) + fmt.Sprintf(" · v%d", spec.Definition.Version)
 			lib.CanInsert = f.draft != nil

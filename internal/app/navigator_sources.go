@@ -38,7 +38,13 @@ func (a *App) collectNavigatorSources(includeAllCommits bool) []navCandidate {
 		for _, p := range s.pages.All() {
 			capacity = max(capacity, len(p.commits))
 		}
-		capacity += len(s.refs) + len(s.worktrees) + len(commandDefinitions())
+	}
+	capacity += commandObservationCount() + len(a.commands.definitions.entries) + a.sessions.Len()
+	for _, owner := range a.sessions.All() {
+		capacity += owner.pages.Len()
+	}
+	if s != nil {
+		capacity += len(s.refs) + len(s.worktrees)
 	}
 	out := make([]navCandidate, 0, capacity)
 	indices := make(map[string]int, capacity)
@@ -218,31 +224,38 @@ func (a *App) collectNavigatorSources(includeAllCommits bool) []navCandidate {
 		}
 	}
 
-	for _, spec := range a.UICommands() {
-		if strings.HasPrefix(spec.ID, "navigation.files.") && spec.ID != "navigation.files.open" && !a.versionFiles.Open {
+	legacy := map[string]string{"repo.open": "open", "settings.open": "settings", "app.restart": "restart", "app.updates": "updates", "diagnostics.open": "diagnostics", "operations.open": "operations", "history.undo": "undo", "history.redo": "redo", "workspace.open": "working", "history.main": "history", "page.refresh": "refresh", "navigation.back": "back", "navigation.forward": "forward"}
+	choices := a.commandObservationSpecs()
+	for i := range choices.count() {
+		id, title, disabled := choices.choice(i)
+		if strings.HasPrefix(id, "navigation.files.") && id != "navigation.files.open" && !a.versionFiles.Open {
 			continue
 		}
-		if strings.HasPrefix(spec.ID, "diagnostics.") && spec.ID != "diagnostics.open" && !a.diagnostic.open && !a.diagnostic.detailOpen {
+		if strings.HasPrefix(id, "diagnostics.") && id != "diagnostics.open" && !a.diagnostic.open && !a.diagnostic.detailOpen {
 			continue
 		}
-		if spec.ID == "ui.commands" || spec.ID == "ui.result" {
+		if id == "ui.commands" || id == "ui.result" {
 			continue
 		}
-		d, _ := findCommand(spec.ID)
+		var d commandDefinition
+		if i < len(choices.builtins) {
+			d = commandObservationDefinition(i)
+		} else {
+			d, _ = findCommand(id)
+		}
 		owner := s
 		if !d.repository {
 			owner = nil
 		}
-		legacy := map[string]string{"repo.open": "open", "settings.open": "settings", "app.restart": "restart", "app.updates": "updates", "diagnostics.open": "diagnostics", "operations.open": "operations", "history.undo": "undo", "history.redo": "redo", "workspace.open": "working", "history.main": "history", "page.refresh": "refresh", "navigation.back": "back", "navigation.forward": "forward"}
-		command := spec.ID
-		if old := legacy[spec.ID]; old != "" {
+		command := id
+		if old := legacy[id]; old != "" {
 			command = old
 		}
-		detail := spec.ID
+		detail := id
 		if owner != nil {
 			detail += " · " + repoName(owner)
 		}
-		add(navCandidate{Kind: "command", Title: spec.Title, Keywords: spec.ID + " " + d.Title + " " + localize("en", d.Title), Detail: detail, Command: command, Owner: owner, Default: true, Rank: 10, Disabled: spec.Disabled})
+		add(navCandidate{Kind: "command", Title: title, Keywords: id + " " + d.Title + " " + localize("en", d.Title), Detail: detail, Command: command, Owner: owner, Default: true, Rank: 10, Disabled: disabled})
 	}
 
 	return out

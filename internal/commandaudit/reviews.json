@@ -6391,11 +6391,6 @@
       "kind": "execution",
       "reason": "H12：只检查注册定义/已保存/草稿是否存在，不通过未知ID回落。 只检查内置 ID 是否存在，再读取用户目录和草稿的既有项，不向选择状态借出规范或执行权限。"
     },
-    "internal/app/command_library.go:*App.librarySpecs": {
-      "digest": "b17f6f385733ff344c6b038f77e82027f4134ef09800b7de5ecc403574bde9c3",
-      "kind": "execution",
-      "reason": "H12：纯合并正式注册与未保存草稿描述，保留无效/归档原因；草稿不会因列出而执行。 2026-11-12：委托既有目录构造辅助，公开路径仍获取完整UICommands。"
-    },
     "internal/app/command_library.go:*App.resolveCommandLibrary": {
       "digest": "03992f545b32a0d69b2f5dc4b359441f2d8fd03faee2c13393476c4cb6241d11",
       "kind": "execution",
@@ -6463,13 +6458,13 @@
     },
     "internal/app/command_projection.go:*App.projectCommandLibrary": {
       "kind": "execution",
-      "digest": "90299e0b310e19fed2d383bc87c2f0fea283fbe1ae54afb69aecacacbe94bd32",
-      "reason": "仅在已存在插入目标时投影原草稿名称，实际插入仍需定义令牌与已选内置命令。"
+      "digest": "cf419c2f8f8a45fcd3fb77961e2c0c0e7051e8a6401e08fc22a0e4ff303b5e14",
+      "reason": "仅在已存在插入目标时投影原草稿名称，实际插入仍需定义令牌与已选内置命令。 在同一次匹配中读取展示标题。当前选中的内置项单独按 ID 取得隔离的完整说明，保留草稿、快捷键、归档、禁用及原命令报告路径。"
     },
     "internal/app/command_projection.go:*App.projectCommandPanel": {
-      "digest": "728c2ccc8731d02b456e3206cb1d66a923c3d451a7c49da3f8d727ae49f816f9",
+      "digest": "56825f679a7196c8d5c2c2d1a617e6befec5e4377f505a7be6339128006624b6",
       "kind": "execution",
-      "reason": "G2b2b：表单投影读取纯schema值，参数和执行请求仍有限DTO；真实执行经唯一注册路线，不把缺合同假definition送UI。 2026-11-12：逐项核对：此发布/协调入口只把a.UIState().Token换成等价a.uiStateToken()；原目标、guard、实际效果、失败和任务归属均保持。"
+      "reason": "G2b2b：表单投影读取纯schema值，参数和执行请求仍有限DTO；真实执行经唯一注册路线，不把缺合同假definition送UI。 2026-11-12：逐项核对：此发布/协调入口只把a.UIState().Token换成等价a.uiStateToken()；原目标、guard、实际效果、失败和任务归属均保持。 表单选择器只用注册顺序下的 ID、本地化名称和当前禁用原因，完整字段、执行请求及按下时的上下文仍来自原表单目标。"
     },
     "internal/app/command_projection.go:commandParameterInformation": {
       "digest": "297b3d2f144e46cbfa88b49bbbe7641562eea6228eff00859a1c9ebe82c735b2",
@@ -11258,13 +11253,8 @@
     },
     "internal/app/command_library.go:*App.commandLibraryStateFrom": {
       "kind": "execution",
-      "digest": "d4f8d379073b4a85d9f3392c5966ecd60ade751f1d5acc05dba0af1268049723",
-      "reason": "2026-11-12：复用一次目录投影计算匹配数量，原token及筛选语义保持。 仅有内置项时从同一组命令定义投影匹配 ID；自定义和草稿的覆盖、排序及准入沿用原路径。 内置项只取紧凑字段，用户定义与草稿按原 ID 覆盖规则处理。总数、来源、归档、类型、查询和选中项仍由一次观测给出，最终按 ID 排序。"
-    },
-    "internal/app/command_library.go:*App.librarySpecsFrom": {
-      "kind": "execution",
-      "digest": "906d26228f4146c9689bcc7754749ba0243e308e5a052ebb4576e71bc3f46ef0",
-      "reason": "2026-11-12：输入目录仅用于查询合并和排序，用户草稿规则保持，无业务写入。 委托同一未保存草稿合并逻辑，展示目录保留全部元数据和原排序，临时映射仅在本次查询内读取。"
+      "digest": "38d3435bb0bbe8aeb00b2409f9a5e5c26820f96ba34e01165f0f0e8d94ee88ad",
+      "reason": "2026-11-12：复用一次目录投影计算匹配数量，原token及筛选语义保持。 仅有内置项时从同一组命令定义投影匹配 ID；自定义和草稿的覆盖、排序及准入沿用原路径。 内置项只取紧凑字段，用户定义与草稿按原 ID 覆盖规则处理。总数、来源、归档、类型、查询和选中项仍由一次观测给出，最终按 ID 排序。 状态查询与界面用同一个筛选器，查询关闭标题收集，只返回已排序的匹配 ID、令牌与原选中信息。"
     },
     "internal/app/command_registry.go:commandDefinition.usesDomainArguments": {
       "kind": "execution",
@@ -13648,8 +13638,33 @@
     },
     "internal/app/ui_commands.go:*App.UICommands": {
       "kind": "execution",
-      "reason": "按内置和用户目录大小预留独立的公开列表。每一项均读取隔离参数，按当前语言和可用性生成说明，维持原合同、撤销提示、次序与禁用原因。",
-      "digest": "9e9f20d26fb92550e6d4d6af9a5209f523729511ca941ed59f3880f16f6bb14e"
+      "reason": "按内置和用户目录大小预留独立的公开列表。每一项均读取隔离参数，按当前语言和可用性生成说明，维持原合同、撤销提示、次序与禁用原因。 逐项把已隔离的注册定义交给与单项说明共用的本地化入口，继续输出所有内置及用户规范。",
+      "digest": "bf3b605c325d9441cb8fa85c8a361fbadca1bb7f3d5b49fc325920f7b89fd007"
+    },
+    "internal/app/command_library.go:*App.matchCommandLibrary": {
+      "kind": "execution",
+      "reason": "按本次命令观测和草稿覆盖表判断来源、归档、种类与各个关键词。新建的标题表只包含命中项，保留选中项独立于过滤条件的身份和原查询令牌。",
+      "digest": "9ec0ad3989530a0170e0a5a894807856a7d158abc48e7559cc4faff19acd247b"
+    },
+    "internal/app/navigator_sources.go:*App.collectNavigatorSources": {
+      "kind": "execution",
+      "reason": "按仓库、页面、引用和命令数量预留候选位置。命令标题和禁用原因由本次观测提供，原始关键词和仓库归属来自对应注册描述，保留同 ID 合并、旧命令映射、过滤及目标身份。",
+      "digest": "0fe0da1a0c6f379d2006fa375eaf214f924018456ab720a883b9ca576290d982"
+    },
+    "internal/app/ui_commands.go:*App.builtinCommandSpec": {
+      "kind": "execution",
+      "reason": "从已深复制的内置定义构造公开说明。取当前标题、禁用原因、参数、正式合同和撤销规则，不读取业务输入或执行命令。",
+      "digest": "692fe3fc13604c69efad000e5213477120f0996ce4ee6e37da5e4e8b7db6e180"
+    },
+    "internal/app/ui_state_observation.go:commandObservation.count": {
+      "kind": "execution",
+      "reason": "只返回本次观测中内置项与用户项总数，不把草稿加入可执行列表。",
+      "digest": "37896bd415e6b8df02b14d3fafdc76affb80ac66543cf2354399627e3167ce26"
+    },
+    "internal/app/ui_state_observation.go:commandObservation.choice": {
+      "kind": "execution",
+      "reason": "按原注册和用户顺序只取 ID、标题和禁用原因三个字符串，不返回路由、字段集合或可写状态。",
+      "digest": "182da171acac2f97dabf393447259f836832b82d324e7974de9d982ecec6253d"
     }
   },
   "commands": {
