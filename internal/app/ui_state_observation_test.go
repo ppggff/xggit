@@ -1,9 +1,29 @@
 package app
 
 import (
+	"crypto/sha256"
+	"encoding/json"
+	"math"
 	"reflect"
+	"strings"
 	"testing"
 )
+
+func TestUIStateFingerprintMatchesBufferedJSON(t *testing.T) {
+	a := stateScaleFixture("exact", 2500)
+	state := a.UIState()
+	state.Drafts.RepositoryPath = "未提交 <&>\u2028"
+	for _, v := range []any{
+		state, a.observeUIState(false),
+		map[string]any{"b": []string{}, "a": []string(nil)},
+		[]any{strings.Repeat("long", 64<<10), math.NaN()},
+	} {
+		data, _ := json.Marshal(v)
+		if got := uiStateFingerprint(v); got != sha256.Sum256(data) {
+			t.Fatalf("state fingerprint changed for %T", v)
+		}
+	}
+}
 
 func TestCommandObservationMatchesFullStateAndDetectsBackgroundTail(t *testing.T) {
 	a := stateScaleFixture("exact", 10000)

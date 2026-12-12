@@ -1,10 +1,12 @@
 package operation
 
 import (
+	"bufio"
 	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"os"
 	"path/filepath"
@@ -20,10 +22,40 @@ type document struct {
 
 const documentVersion = 2
 
+// data is immutable once published. Pending and in-flight snapshots may
+// still reference it after a later change, eviction, or Clear.
+type encodedRecord struct {
+	size int
+	data []byte
+}
+
+func (s *Store) indexRecordLocked(r Record) {
+	entry := encodedRecord{}
+	if s.sink != nil && !s.sink.blocked {
+		// Preserve literal arguments, including raw JSON near its size limit.
+		// A failed encoding leaves a missing record, rejected by writeHistory.
+		var b bytes.Buffer
+		enc := json.NewEncoder(&b)
+		enc.SetEscapeHTML(false)
+		if err := enc.Encode(r); err == nil {
+			entry.data = bytes.TrimSuffix(b.Bytes(), []byte("\n"))
+		}
+	}
+	// Retain the original HTML-escaped eviction budget. Only a record
+	// containing literal HTML characters can differ from json.Marshal.
+	entry.size = len(entry.data)
+	if entry.data == nil || bytes.ContainsAny(entry.data, "<>&") {
+		data, _ := json.Marshal(r)
+		entry.size = len(data)
+	}
+	s.bytes += entry.size - s.encoded[r.ID].size
+	s.encoded[r.ID] = entry
+}
+
 type persistence struct {
 	dir        string
 	lock       *os.File
-	queue      chan []Record
+	queue      chan [][]byte
 	stop, done chan struct{}
 	blocked    bool
 }
@@ -52,7 +84,7 @@ func Open(dir string) *Store {
 		s.failure = "storage-in-use"
 		return s
 	}
-	p := &persistence{dir: dir, lock: lock, queue: make(chan []Record, 1), stop: make(chan struct{}), done: make(chan struct{})}
+	p := &persistence{dir: dir, lock: lock, queue: make(chan [][]byte, 1), stop: make(chan struct{}), done: make(chan struct{})}
 	if entries, e := os.ReadDir(dir); e == nil {
 		for _, entry := range entries {
 			if strings.HasPrefix(entry.Name(), ".history-") && entry.Type().IsRegular() {
@@ -77,9 +109,7 @@ func Open(dir string) *Store {
 				}
 			}
 			s.entries = append(s.entries, r)
-			data, _ := json.Marshal(r)
-			s.sizes[r.ID] = len(data)
-			s.bytes += len(data)
+			s.indexRecordLocked(r)
 		}
 	}
 	go s.writeLoop(p)
@@ -160,9 +190,9 @@ func (s *Store) persistLocked() {
 	if s.sink == nil || s.sink.blocked {
 		return
 	}
-	entries := make([]Record, len(s.entries))
-	for i, r := range s.entries {
-		entries[i] = clone(r)
+	entries := make([][]byte, len(s.entries))
+	for i := range s.entries {
+		entries[i] = s.encoded[s.entries[i].ID].data
 	}
 	select {
 	case s.sink.queue <- entries:
@@ -177,18 +207,9 @@ func (s *Store) persistLocked() {
 func (s *Store) writeLoop(p *persistence) {
 	defer close(p.done)
 	defer p.lock.Close()
-	write := func(records []Record) {
-		var buffer bytes.Buffer
-		encoder := json.NewEncoder(&buffer)
-		encoder.SetEscapeHTML(false)
-		err := encoder.Encode(document{Version: documentVersion, Records: records})
-		data := bytes.TrimSuffix(buffer.Bytes(), []byte("\n"))
-		if err == nil && len(data) > MaxBytes {
-			err = errors.New("operation history exceeds limit")
-		}
-		if err == nil {
-			err = atomicWrite(p.dir, data)
-		}
+	buffer := bufio.NewWriterSize(io.Discard, 64<<10)
+	write := func(records [][]byte) {
+		err := atomicWrite(p.dir, records, buffer)
 		s.mu.Lock()
 		if err != nil {
 			s.failure = "write-failed"
@@ -213,7 +234,35 @@ func (s *Store) writeLoop(p *persistence) {
 		}
 	}
 }
-func atomicWrite(dir string, data []byte) error {
+
+// Stream the same compact v2 document without building a second full copy.
+func writeHistory(w *bufio.Writer, records [][]byte) error {
+	header := fmt.Sprintf(`{"Version":%d,"Records":[`, documentVersion)
+	const end = "]}"
+
+	size := len(header) + len(end) + max(0, len(records)-1)
+	for _, record := range records {
+		if len(record) == 0 {
+			return errors.New("invalid encoded operation record")
+		}
+		size += len(record)
+		if size > MaxBytes {
+			return errors.New("operation history exceeds limit")
+		}
+	}
+	// bufio.Writer retains the first write error and reports it on Flush.
+	w.WriteString(header)
+	for i, record := range records {
+		if i > 0 {
+			w.WriteByte(',')
+		}
+		w.Write(record)
+	}
+	w.WriteString(end)
+	return w.Flush()
+}
+
+func atomicWrite(dir string, records [][]byte, buffer *bufio.Writer) error {
 	path := filepath.Join(dir, "history.json")
 	if !regular(path) {
 		return errors.New("invalid history file")
@@ -224,7 +273,8 @@ func atomicWrite(dir string, data []byte) error {
 	}
 	name := temp.Name()
 	defer os.Remove(name)
-	_, err = temp.Write(data)
+	buffer.Reset(temp)
+	err = writeHistory(buffer, records)
 	if err == nil {
 		err = temp.Sync()
 	}

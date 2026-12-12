@@ -1,6 +1,8 @@
 package operation
 
 import (
+	"bufio"
+	"bytes"
 	"context"
 	"encoding/json"
 	"os"
@@ -19,6 +21,120 @@ func closeStore(t *testing.T, s *Store) {
 		t.Fatal("flush timeout")
 	}
 }
+
+// Measure the producer with a full pending queue, independent of disk latency.
+func BenchmarkHistoryUpdateQueued(b *testing.B) {
+	s := Open(b.TempDir())
+	defer s.Close(context.Background())
+	if s.Status() != "" {
+		b.Fatal(s.Status())
+	}
+	before := []byte(`{"text":"` + strings.Repeat("x", 4096) + `"}`)
+	var id string
+	for range 150 {
+		id = s.Begin("search", "query", "repo", "/repo", before)
+		s.Finish(id, "succeeded", before, true)
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	b.ReportAllocs()
+	for b.Loop() {
+		s.changedLocked(id)
+	}
+}
+
+func TestQueuedHistoryKeepsOriginalBytesAcrossUpdatesAndClear(t *testing.T) {
+	// Hold successive queue entries as if the writer was still using them.
+	s := New()
+	s.sink = &persistence{queue: make(chan [][]byte, 1)}
+	id := s.Begin("edit", "路径 <&>\u2028", "", "", []byte(`{"text":"<&>"}`))
+	s.Command(id, "edit", "ui", "req", []byte(`{"literal":"<>&","escaped":"\u003c"}`), 1)
+	task := s.Task(id, "apply", "run", 7)
+	other := s.Begin("view", "another", "", "", nil)
+	take := func() func() {
+		t.Helper()
+		records := <-s.sink.queue
+		var want bytes.Buffer
+		enc := json.NewEncoder(&want)
+		enc.SetEscapeHTML(false)
+		if err := enc.Encode(document{Version: documentVersion, Records: append([]Record{}, s.entries...)}); err != nil {
+			t.Fatal(err)
+		}
+		var size int
+		for _, r := range s.entries {
+			data, err := json.Marshal(r)
+			if err != nil {
+				t.Fatal(err)
+			}
+			size += len(data)
+		}
+		if size != s.bytes || len(s.encoded) != len(s.entries) {
+			t.Fatal("history budget or index diverged", size, s.bytes, len(s.encoded))
+		}
+		return func() {
+			t.Helper()
+			var got bytes.Buffer
+			if err := writeHistory(bufio.NewWriter(&got), records); err != nil {
+				t.Fatal(err)
+			}
+			if !bytes.Equal(got.Bytes(), bytes.TrimSuffix(want.Bytes(), []byte("\n"))) {
+				t.Fatal("queued history changed or no longer matches the v2 document")
+			}
+		}
+	}
+	first := take()
+	unchanged := s.encoded[other].data
+	s.TaskResult(id, task, "ok")
+	s.Finish(id, "succeeded", []byte(`{"ok":true}`), true)
+	if &s.encoded[other].data[0] != &unchanged[0] {
+		t.Fatal("unchanged record was re-encoded")
+	}
+	second := take()
+	s.Clear()
+	empty := take()
+	first()
+	second()
+	empty()
+}
+
+func TestHistoryInvalidEncodedRecordPreservesLastGood(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "history.json")
+	if err := os.WriteFile(path, []byte("last good"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	for _, bad := range [][][]byte{{nil}, {make([]byte, MaxBytes)}} {
+		if err := atomicWrite(dir, bad, bufio.NewWriter(nil)); err == nil {
+			t.Fatal("accepted missing or oversized record")
+		}
+		if data, err := os.ReadFile(path); err != nil || string(data) != "last good" {
+			t.Fatal("invalid batch overwrote history", err)
+		}
+	}
+}
+
+func TestHistoryEvictionReleasesEncodedRecords(t *testing.T) {
+	s := New()
+	id := s.Begin("edit", "memory only", "", "", nil)
+	if entry := s.encoded[id]; entry.data != nil || entry.size == 0 {
+		t.Fatal("memory-only history should retain only the size")
+	}
+	s.Clear()
+	s.sink = &persistence{queue: make(chan [][]byte, 1)}
+	before := []byte(`{"text":"` + strings.Repeat("<", 30<<10) + `"}`)
+	first := s.Begin("edit", "first", "", "", before)
+	for range 30 {
+		s.Begin("edit", "later", "", "", before)
+	}
+	if _, ok := s.encoded[first]; ok || len(s.encoded) != len(s.entries) || s.bytes > MaxBytes-1024 {
+		t.Fatal("evicted record retained in the index or budget exceeded")
+	}
+	s.Finish(first, "succeeded", nil, false)
+	if queued := <-s.sink.queue; len(queued) != len(s.entries) || bytes.Contains(queued[0], []byte(first)) {
+		t.Fatal("late completion resurrected an evicted record")
+	}
+}
+
 func TestRestartIndependentHistoryAndInterruptedTasks(t *testing.T) {
 	dir := t.TempDir()
 	s := Open(dir)

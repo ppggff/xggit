@@ -38,6 +38,30 @@ func TestCheckpointOrderingRestartAndSingleWriter(t *testing.T) {
 		t.Fatal(fi.Mode())
 	}
 }
+func TestCheckpointQueueOwnershipAndCoalescing(t *testing.T) {
+	// Hold the worker back so queue ownership can be checked deterministically.
+	s := &Store{queue: make(chan request, 1)}
+	original := []byte("initial")
+	if err := s.Submit(original, nil); err != nil {
+		t.Fatal(err)
+	}
+	original[0] = '!'
+	if got := <-s.queue; string(got.data) != "initial" {
+		t.Fatal("Submit retained caller storage")
+	}
+	if err := s.Submit([]byte("superseded"), nil); err != nil {
+		t.Fatal(err)
+	}
+	owned := []byte("final")
+	start := &owned[0]
+	if err := s.SubmitOwned(owned, nil); err != nil {
+		t.Fatal(err)
+	}
+	if got := <-s.queue; got.seq != 3 || &got.data[0] != start || string(got.data) != "final" {
+		t.Fatal("owned snapshot was copied or lost")
+	}
+}
+
 func TestFailedCheckpointPreservesLastGood(t *testing.T) {
 	dir := t.TempDir()
 	s, _, _ := Open(dir)

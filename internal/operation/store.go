@@ -7,6 +7,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"slices"
 	"sync"
 	"time"
 )
@@ -50,7 +51,7 @@ type Store struct {
 	next     uint64
 	revision uint64
 	entries  []Record
-	sizes    map[string]int
+	encoded  map[string]encodedRecord
 	bytes    int
 	enabled  bool
 	sink     *persistence
@@ -64,11 +65,13 @@ func Token() string {
 	}
 	return hex.EncodeToString(data[:])
 }
-func New() *Store                        { return &Store{run: Token(), sizes: make(map[string]int), enabled: true} }
+func New() *Store {
+	return &Store{run: Token(), encoded: make(map[string]encodedRecord), enabled: true}
+}
 func (s *Store) SetEnabled(enabled bool) { s.mu.Lock(); s.enabled = enabled; s.mu.Unlock() }
 func (s *Store) Enabled() bool           { s.mu.Lock(); defer s.mu.Unlock(); return s.enabled }
-func clone(r Record) Record {
-	r.Receipts = cloneReceipts(r.Receipts)
+func (s *Store) snapshotRecordLocked(r Record) Record {
+	r.Receipts = s.receiptProjectionLocked(r)
 	if r.Command != nil {
 		cmd := *r.Command
 		cmd.Arguments = append(json.RawMessage(nil), cmd.Arguments...)
@@ -177,17 +180,14 @@ func (s *Store) changedLocked(ids ...string) {
 	}
 	for _, r := range s.entries {
 		if changed[r.ID] {
-			data, _ := json.Marshal(r)
-			s.bytes += len(data) - s.sizes[r.ID]
-			s.sizes[r.ID] = len(data)
+			s.indexRecordLocked(r)
 		}
 	}
 	for len(s.entries) > Capacity || s.bytes > MaxBytes-1024 {
 		r := s.entries[0]
-		s.bytes -= s.sizes[r.ID]
-		delete(s.sizes, r.ID)
-		copy(s.entries, s.entries[1:])
-		s.entries = s.entries[:len(s.entries)-1]
+		s.bytes -= s.encoded[r.ID].size
+		delete(s.encoded, r.ID)
+		s.entries = slices.Delete(s.entries, 0, 1)
 	}
 	s.persistLocked()
 }
@@ -196,8 +196,7 @@ func (s *Store) Snapshot() []Record {
 	defer s.mu.Unlock()
 	out := make([]Record, len(s.entries))
 	for i, r := range s.entries {
-		out[i] = clone(r)
-		out[i].Receipts = s.receiptProjectionLocked(r)
+		out[i] = s.snapshotRecordLocked(r)
 	}
 	return out
 }
@@ -206,7 +205,7 @@ func (s *Store) Clear() {
 	defer s.mu.Unlock()
 	s.revision++
 	s.entries = nil
-	s.sizes = make(map[string]int)
+	clear(s.encoded)
 	s.bytes = 0
 	if s.sink != nil {
 		s.failure = ""

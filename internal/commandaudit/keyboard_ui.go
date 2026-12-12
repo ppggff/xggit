@@ -162,7 +162,7 @@ func keyboardHostSource(r *Report, rel string, file *ast.File) {
 			if typ.Name.Name == "keyboardRuntime" {
 				allowed = map[string]string{"serial": "uint64", "pendingTarget": "string", "pendingIdentity": "string", "pending": "string", "err": "string"}
 			} else {
-				allowed = map[string]string{"navigatorSession": "*uint64", "versionFiles": "*pendingVersionFilesRestore", "legacySchema": "[]byte", "persisted": "bool", "store": "*sessionstate.Store", "checkpointTimer": "*time.Timer", "inputs": "map[string]inputPosition", "restoreInputs": "map[string]inputPosition", "focus": "string", "restoreFocus": "string", "panels": "*savedPanels", "resumeToken": "string", "blocked": "bool"}
+				allowed = map[string]string{"navigatorSession": "*uint64", "versionFiles": "*pendingVersionFilesRestore", "legacySchema": "[]byte", "persisted": "bool", "store": "*sessionstate.Store", "checkpointTimer": "*time.Timer", "snapshotBytes": "int", "inputs": "map[string]inputPosition", "restoreInputs": "map[string]inputPosition", "focus": "string", "restoreFocus": "string", "panels": "*savedPanels", "resumeToken": "string", "blocked": "bool"}
 			}
 			ast.Inspect(typ.Type, func(n ast.Node) bool {
 				if field, ok := n.(*ast.Field); ok {

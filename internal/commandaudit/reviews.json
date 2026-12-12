@@ -897,9 +897,9 @@
       "reason": "H17: Content focus targets are fenced by canonical document identity and accepted view, so replaced file models cannot consume an old focus request."
     },
     "internal/app/workspace_state.go:*App.workspaceSnapshot": {
-      "digest": "ef732ed4a0420d1b0299c0a4080da3ba42c412e61bb93524c1c2da6345852390",
+      "digest": "d4051417f84af35500548d61c9d8c2b8750463a9a40a84bbdd858495c008883e",
       "kind": "lifecycle",
-      "reason": "2026-11-13 UI第三阶段：workspace面板快照添加可选SettingsCategory，草稿/数字/页面/范围原字段保持；不是应用偏好。 附带工作区内按标签类型唯一保存的布局，避免逐页复制已提交的列宽或比例。 保存副本移除未激活或关闭仓库页面中的旧列宽和分隔字段，保持阅读快照、还原输入与逆向记录原样。 直接调用原工作区 v2 编码器，避免再次复制和扫描。捕获及恢复的字段和字节保持一致，不触发用户命令。"
+      "reason": "2026-11-13 UI第三阶段：workspace面板快照添加可选SettingsCategory，草稿/数字/页面/范围原字段保持；不是应用偏好。 附带工作区内按标签类型唯一保存的布局，避免逐页复制已提交的列宽或比例。 保存副本移除未激活或关闭仓库页面中的旧列宽和分隔字段，保持阅读快照、还原输入与逆向记录原样。 直接调用原工作区 v2 编码器，避免再次复制和扫描。捕获及恢复的字段和字节保持一致，不触发用户命令。 只在当前工作区运行时记录上次成功编码的字节数，用于预分配。仍从同一 v2 数据结构独立编码，不保存缓冲区或重放操作。"
     },
     "internal/app/auxiliary_commands.go:*App.newAuxiliaryExecution": {
       "digest": "b159d5a56a207cc29141f5b8a8f1a0a061350cef42cc0280eabb61214799bf83",
@@ -3672,9 +3672,9 @@
       "reason": "F：只比较独立组值身份，不从日志或原组合定义推导逆向载荷。"
     },
     "internal/app/workspace_state.go:*App.checkpoint": {
-      "digest": "ef62353833a9fc04f948e883ad6f00ff5ec21a9ba195c8a9d0dedab6d154111f",
+      "digest": "821442068c4a0a452f9612945cde9caf29c375f8bc7b613136df26f119bae791",
       "kind": "execution",
-      "reason": "检查点异步发布仍验证原workspace及关闭状态。只在失败或有待清除的故障时返回主线程，成功清除展示但保留历史。"
+      "reason": "检查点异步发布仍验证原workspace及关闭状态。只在失败或有待清除的故障时返回主线程，成功清除展示但保留历史。 异步保存只移交此次新编码的独立字节，之后不复用。同步保存返回前完成写入。保留备份、配对恢复、故障通知与关闭检查。"
     },
     "internal/app/workspace_state.go:*App.loadWorkspace": {
       "digest": "f46eed65e5511b906d4c507da7fee3842bb8d165f3626d41c6ee0444ba8f3187",
@@ -4372,14 +4372,14 @@
       "reason": "G2c2：新增纳入现有load coverage一致性/重复/容量校验，保留document v2唯一raw身份约束。"
     },
     "internal/operation/store.go:*Store.Snapshot": {
-      "digest": "9d02a15c494a0b0d73b7e751d3040e12b4ad1ead1bd7ea6a68abc9d21c754519",
+      "digest": "df87a5de274cb3b72c0eac20d3650da49157d2c02e1379d60c5d7f80e0f3e93e",
       "kind": "execution",
-      "reason": "G2c2：查询对raw记录深拷贝并附有界子谱系收据投影；persistLocked继续只写raw entries，恢复不重放操作。"
+      "reason": "G2c2：查询对raw记录深拷贝并附有界子谱系收据投影；persistLocked继续只写raw entries，恢复不重放操作。 读取时一次性复制命令、状态、任务及独立的子级收据投影，持久化仍只读取原始记录。"
     },
     "internal/operation/store.go:*Store.changedLocked": {
-      "digest": "09b3edca805b21f92a8ca34fc9270b0669d2b1389c37e2ba3698b101c70ff92a",
+      "digest": "7c488ef33603fbcdb99c1bbd0ecdbceb8ff9c37af015663d0429ebd6852a3367",
       "kind": "execution",
-      "reason": "G2c2：支持一次多个record变化统一更新bytes/revision和持久队列，子receipt与祖先已应用快照不再分开入队。"
+      "reason": "G2c2：支持一次多个record变化统一更新bytes/revision和持久队列，子receipt与祖先已应用快照不再分开入队。 同一锁内刷新本次变动的全部原始记录编码，沿用原字节预算，逐出时一并释放索引。一次更新仍只增加一次修订并入队一个完整版本。"
     },
     "internal/app/history_location_execution.go:*App.applyHistoryLocation": {
       "digest": "87a3d8db2bb506373224bca4263cac9ec775426b8521a1577347122f8db3b038",
@@ -11208,8 +11208,8 @@
     },
     "internal/app/ui_state.go:*App.observeUIState": {
       "kind": "execution",
-      "digest": "d35e4a1f5ddd32013b2117d8f9f45de02863eae67663110f0a69278bf92df460",
-      "reason": "查询返回文件历史独立起点和 Blame 的文件版本，同时原选择的归因提交继续可观测。 发布脱离状态所有者的倍率与字体覆盖，查询不会改动布局或设置。 只读投影浏览会话，不启动读取或恢复动作。只读报告独立提交信息任务状态，沿用原页面观察范围。 同次观察以同一份任务表生成活动和作业列表。保留安装专属取消、诊断轮询排除、文件统计独立字段及原有版本计算。"
+      "digest": "98d321b17f03413392ebd2045da3d1ccaed244f43d681208386c87f4d5696ed8",
+      "reason": "查询返回文件历史独立起点和 Blame 的文件版本，同时原选择的归因提交继续可观测。 发布脱离状态所有者的倍率与字体覆盖，查询不会改动布局或设置。 只读投影浏览会话，不启动读取或恢复动作。只读报告独立提交信息任务状态，沿用原页面观察范围。 同次观察以同一份任务表生成活动和作业列表。保留安装专属取消、诊断轮询排除、文件统计独立字段及原有版本计算。 按实际页数预分配，只有完整查询收集二次填充所需的页面及所属仓库。状态版本沿用全部后台页、命令定义与既有排除字段。"
     },
     "internal/app/ui_state.go:cloneUIQuery": {
       "kind": "execution",
@@ -13405,6 +13405,11 @@
       "kind": "execution",
       "digest": "c95ded032782c728cb202b118f0268386203fc04dd0836fecae74bc5a833af84",
       "reason": "固定映射十种页级读取到实际任务、仓库和页面。仅在当前调用中使用，CLI 和进度分别选择可见项。"
+    },
+    "internal/app/ui_state.go:uiStateFingerprint": {
+      "kind": "execution",
+      "digest": "fbcfe50fb8d31fbdb4321bc72341c86dbd88a8861167cc770531b6d09914abcb",
+      "reason": "将同一只读状态按原 JSON 选项直接写入 SHA-256。编码失败时舍弃部分结果，与原来对空字节计算摘要一致。不执行命令或改变状态。"
     }
   },
   "commands": {

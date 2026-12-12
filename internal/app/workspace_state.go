@@ -128,6 +128,7 @@ type workspaceRuntime struct {
 	persisted           bool
 	store               *sessionstate.Store
 	checkpointTimer     *time.Timer
+	snapshotBytes       int
 	inputs              map[string]inputPosition
 	restoreInputs       map[string]inputPosition
 	focus, restoreFocus string
@@ -232,9 +233,11 @@ func (a *App) workspaceSnapshot() ([]byte, error) {
 	if a.restoreActive != "" {
 		v.ActiveRepo = a.restoreActive
 	}
-	// MarshalJSON already encodes the v2 DTO with json.Marshal. Wrapping
-	// it again scans and copies the entire workspace on the UI thread.
-	return v.MarshalJSON()
+	data, err := v.marshalSnapshot(a.resume.snapshotBytes)
+	if err == nil {
+		a.resume.snapshotBytes = len(data)
+	}
+	return data, err
 }
 func (a *App) checkpoint(sync bool) error {
 	w := a.resume
@@ -266,7 +269,7 @@ func (a *App) checkpoint(sync bool) error {
 		return err
 	}
 	notifyRecovery := a.notices.workspaceError != ""
-	return w.store.Submit(data, func(err error) {
+	return w.store.SubmitOwned(data, func(err error) {
 		if err == nil && !notifyRecovery {
 			return
 		}

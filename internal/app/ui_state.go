@@ -3,6 +3,7 @@ package app
 import (
 	"crypto/sha256"
 	"encoding/json"
+	jsonv2 "encoding/json/v2"
 	"fmt"
 	"maps"
 	"slices"
@@ -372,6 +373,18 @@ func loadState(j job, loaded, pending bool) string {
 // editor buffers, preferences secrets, or transient tooltip/menu windows.
 func (a *App) UIState() UIStateSnapshot { return a.observeUIState(true) }
 
+// Hash the same deterministic JSON as json.Marshal without materializing a
+// second copy of every page and command. Discard partial output on errors.
+func uiStateFingerprint(v any) [sha256.Size]byte {
+	h := sha256.New()
+	if err := jsonv2.MarshalWrite(h, v, json.DefaultOptionsV1()); err != nil {
+		return sha256.Sum256(nil)
+	}
+	var sum [sha256.Size]byte
+	h.Sum(sum[:0])
+	return sum
+}
+
 // Only full public queries detach the large semantic collections. Internal
 // command fences use their content fingerprints and never return this projection.
 func (a *App) observeUIState(full bool) UIStateSnapshot {
@@ -484,7 +497,7 @@ func (a *App) observeUIState(full bool) UIStateSnapshot {
 		if s.repo == nil {
 			continue
 		}
-		repo := UIRepositoryState{DisplayLabel: displayLabels[s], Freshness: a.repositoryFreshness(s), Favorites: a.favoritesState(s), Endpoint: s.repo.Endpoint, Location: s.repo.Location(), Navigation: navState(s), Undo: a.undoState(s), Head: s.repo.Head, Branch: s.repo.Branch, ID: s.repo.Identity(), Name: repoName(s), Worktree: s.repo.Path, Active: s == a.current(), Available: s.unavailable == nil, Error: s.unavailableError, LoadedRefs: len(s.refs), Pages: []UIPageState{}}
+		repo := UIRepositoryState{DisplayLabel: displayLabels[s], Freshness: a.repositoryFreshness(s), Favorites: a.favoritesState(s), Endpoint: s.repo.Endpoint, Location: s.repo.Location(), Navigation: navState(s), Undo: a.undoState(s), Head: s.repo.Head, Branch: s.repo.Branch, ID: s.repo.Identity(), Name: repoName(s), Worktree: s.repo.Path, Active: s == a.current(), Available: s.unavailable == nil, Error: s.unavailableError, LoadedRefs: len(s.refs), Pages: make([]UIPageState, 0, s.pages.Len())}
 		sidebar := a.cachedSidebarRows(s)
 		if p := s.current(); p != nil {
 			repo.SidebarPreferences = sidebarPreferencesState(s)
@@ -570,7 +583,6 @@ func (a *App) observeUIState(full bool) UIStateSnapshot {
 			}
 			queryKey, selectionKey := p.observation.fingerprints(p)
 			collections = append(collections, pageCollections{queryKey, selectionKey})
-			pages = append(pages, p)
 			if hasHistory(p) {
 				populateHistoryReadingState(&page, p)
 			}
@@ -584,6 +596,7 @@ func (a *App) observeUIState(full bool) UIStateSnapshot {
 				}
 			}
 			if full {
+				pages = append(pages, p)
 				pageOwners = append(pageOwners, s)
 			}
 			page.WorkingComments = a.workingCommentsUIState(s, p, false)
@@ -636,7 +649,7 @@ func (a *App) observeUIState(full bool) UIStateSnapshot {
 		builtins = append(builtins, [4]string{spec.ID, spec.Title, spec.Definition.Kind, spec.Disabled})
 	}
 	v.Commands = commands[len(builtins):]
-	data, _ := json.Marshal(struct {
+	hash := uiStateFingerprint(struct {
 		State       UIStateSnapshot
 		Collections []pageCollections
 		Builtins    [][4]string
@@ -648,7 +661,6 @@ func (a *App) observeUIState(full bool) UIStateSnapshot {
 	v.CommandOutput.ProjectionToken = outputToken
 	v.Operations = operations
 	v.Readers = readers
-	hash := sha256.Sum256(data)
 	if !runtime.initialized || hash != runtime.fingerprint {
 		runtime.revision++
 		runtime.fingerprint = hash

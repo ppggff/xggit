@@ -4,9 +4,11 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"math"
 	"os"
 	"path/filepath"
 	"reflect"
+	"strings"
 	"testing"
 	"time"
 
@@ -100,6 +102,10 @@ func TestWorkspaceCodecPreservesV2WireAndDetachedValues(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
+		streamed, err := original.marshalSnapshot(64 << 10)
+		if err != nil || !bytes.Equal(streamed, encoded) {
+			t.Fatal("streamed snapshot changed workspace bytes", err)
+		}
 		equalJSON(t, legacy, encoded)
 		decoded := decodeState(wire)
 		got, err := json.Marshal(legacyWorkspaceShape(decoded))
@@ -115,6 +121,28 @@ func TestWorkspaceCodecPreservesV2WireAndDetachedValues(t *testing.T) {
 			unchanged, _ := json.Marshal(legacyWorkspaceShape(original))
 			equalJSON(t, legacy, unchanged)
 		}
+	}
+}
+
+func TestWorkspaceSnapshotGrowthAndEncodingFailure(t *testing.T) {
+	v := workspaceState{Version: workspaceVersion}
+	v.Panels.PathInput = strings.Repeat("<路径&>\u2028", 20000)
+	want, err := json.Marshal(encodeState(v))
+	if err != nil {
+		t.Fatal(err)
+	}
+	first, err := v.marshalSnapshot(64 << 10)
+	if err != nil || !bytes.Equal(first, want) {
+		t.Fatal("an underestimated snapshot was truncated or changed", err)
+	}
+	v.Panels.PathInput = "short"
+	second, err := v.marshalSnapshot(len(first))
+	if err != nil || len(second) >= len(first) || !bytes.Equal(first, want) {
+		t.Fatal("a later snapshot changed an earlier buffer", err)
+	}
+	v.TabLayouts = map[string]tabLayout{"history": {DiffSplit: float32(math.NaN())}}
+	if data, err := v.marshalSnapshot(64 << 10); err == nil || data != nil {
+		t.Fatal("failed snapshot published partial data")
 	}
 }
 

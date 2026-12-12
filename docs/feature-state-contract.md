@@ -11,6 +11,8 @@
 
 每项改动需要记录对应的稳定命令、可查询字段以及失败时的结果。验证应覆盖命令入口、切换和重启。新增事件 API 或 UI 包时，也要扩展命令边界检查。[命令注册与状态清单](command-contracts.md)
 
+操作历史属于应用。切换仓库、页面或文件时保留，重启时读取已保存的记录，将未完成的操作标记为中断。沿用 `operations.open`、`operations.clear`、`operations.receipts` 与 `ui.state.operations`。清空记录不清空工作区，迟到的任务结果不能恢复已删除的记录。编码后的记录副本与上次工作区快照大小只用于运行时分配，不新增设置、命令或查询字段。工作区继续按原页面和文件恢复。
+
 SSH 公钥配置提示是打开 SSH 仓库时按当前界面语言显示的静态说明。切换页或文件、重开面板或重启后都按同一规则生成，无新增设置或恢复状态。窗口沿用 `repo.ssh.dialog`，测试与打开沿用 `repo.ssh.probe` 和 `repo.ssh.open`。窗口开关、连接草稿与探测结果沿用 `ui.state.panels.ssh`、`ui.state.inputDrafts.ssh` 和 `ui.state.sshProbe`。
 
 「SSH 配置说明」属于打开中的 SSH 面板。只在面板可见时执行 `repo.ssh.help`，使用发起时的面板会话，接收固定的 README 章节地址。浏览器接收请求后返回 `ssh.help.opened` 效果，交接失败时返回命令错误。可用性可从 `ui.commands` 和 `ui.state.panels.ssh` 查询。草稿照常保存和恢复，链接没有默认设置或独立持久化，换页、换文件、重开面板或重启均不重放浏览器打开动作。

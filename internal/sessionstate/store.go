@@ -79,16 +79,31 @@ func (s *Store) next(data []byte) (request, error) {
 		return request{}, errors.New("session store closed")
 	}
 	s.seq++
-	return request{seq: s.seq, data: append([]byte(nil), data...)}, nil
+	return request{seq: s.seq, data: data}, nil
 }
 
-// Submit coalesces pending snapshots. onResult observes a queued write on
+// Submit copies the snapshot before returning. onResult observes a queued write on
 // the store worker and must return without waiting for the caller.
 func (s *Store) Submit(data []byte, onResult func(error)) error {
 	req, err := s.next(data)
 	if err != nil {
 		return err
 	}
+	req.data = append([]byte(nil), data...)
+	return s.enqueue(req, onResult)
+}
+
+// SubmitOwned is like Submit but takes ownership of a freshly encoded
+// snapshot. The caller must not modify or reuse its backing array.
+func (s *Store) SubmitOwned(data []byte, onResult func(error)) error {
+	req, err := s.next(data)
+	if err != nil {
+		return err
+	}
+	return s.enqueue(req, onResult)
+}
+
+func (s *Store) enqueue(req request, onResult func(error)) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.closed {
@@ -105,6 +120,8 @@ func (s *Store) Submit(data []byte, onResult func(error)) error {
 	s.queue <- req
 	return nil
 }
+
+// Save borrows data only until the synchronous write returns.
 func (s *Store) Save(data []byte) error {
 	req, err := s.next(data)
 	if err != nil {
