@@ -222,15 +222,17 @@ func (a *App) commandDisabled(d commandDefinition) string {
 }
 
 func (a *App) UICommands() []UICommandSpec {
-	out := []UICommandSpec{}
-	for _, d := range commandDefinitions() {
+	n := commandObservationCount()
+	out := make([]UICommandSpec, 0, n+len(a.commands.definitions.entries))
+	for i := range n {
+		d := commandDefinitionAt(i)
 		spec := d.UICommandSpec
 		spec.Definition = commandDefinitionInfo(d)
 		spec.Definition.Undo.Condition = a.tr(spec.Definition.Undo.Condition)
 		spec.Undoable = spec.Definition.Undo.Mode == "state"
 		spec.Title = a.tr(spec.Title)
 		spec.Disabled = a.commandDisabled(d)
-		spec.Parameters = a.commandParameters(spec.Parameters)
+		a.localizeCommandParameters(spec.Parameters)
 		out = append(out, spec)
 	}
 	return append(out, a.userCommandSpecs()...)

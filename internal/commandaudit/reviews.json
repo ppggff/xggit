@@ -4192,9 +4192,9 @@
       "reason": "G2b1：递归复制Parameters/Fields/Enum，单项和全目录均使用，保留nil与空值语义。"
     },
     "internal/app/command_registry.go:commandDefinitions": {
-      "digest": "077aae0d31b87bd01d32000e959c2ed22ce693b38fa37cc6a71715444caad9f0",
+      "digest": "88664d54783deb40befc1a6f1072d5de8460ca21aecca10cc673ad7f60bae1db",
       "kind": "execution",
-      "reason": "G2b1：只返回已验证缓存的脱离定义列表；不构造App/执行器、不保存或执行命令，完整UI结构仍待H。"
+      "reason": "G2b1：只返回已验证缓存的脱离定义列表；不构造App/执行器、不保存或执行命令，完整UI结构仍待H。 目录枚举逐项调用同一复制入口，保留注册顺序与私有元数据边界。"
     },
     "internal/app/command_registry.go:commandHandler.query": {
       "digest": "2e616d47d2ff9ca1a6b28af8c9c20442e1f25b168c8b77a73414913a88ee4479",
@@ -4207,9 +4207,9 @@
       "reason": "G2b2b：必须有ID接纳、有限结果家族且prepare/query恰一；只有元数据枚举不能注册。"
     },
     "internal/app/command_registry.go:findCommand": {
-      "digest": "e03389eb9449671ef4f26ad58105730169a2cc4694b01484db3bc577ac553640",
+      "digest": "9c3b7cfca76f3a6cdf520020e66fb0b0cc146bcb829b3acacdd840d9f32df100",
       "kind": "execution",
-      "reason": "G2b1：私有已验证ID索引查询并深拷贝单项schema，未知返回不存在；不在查询时重建表/隐式执行。"
+      "reason": "G2b1：私有已验证ID索引查询并深拷贝单项schema，未知返回不存在；不在查询时重建表/隐式执行。 按 ID 找到的序号沿用同一深复制路径，未知 ID 仍返回零值与未命中。"
     },
     "internal/app/command_registry.go:mustRegisterCommands": {
       "digest": "04e8195295125da67b697e51182797d55b4029901850034d8cf10aa28d8cd739",
@@ -6387,9 +6387,9 @@
       "reason": "H12：绑定run、Store、panelSession、目录修订及每个draft业务token，替换与同内容代次不能借旧menu。"
     },
     "internal/app/command_library.go:*App.libraryKnows": {
-      "digest": "a9c004dd87bfdd98461101dc8712986c92de8597c9e20aa4ef2c48f6443f5aef",
+      "digest": "e4dfd4ed936af3dcb7420c3e853adfe18aa711ffcf577dbee429dea49a124f1e",
       "kind": "execution",
-      "reason": "H12：只检查注册定义/已保存/草稿是否存在，不通过未知ID回落。"
+      "reason": "H12：只检查注册定义/已保存/草稿是否存在，不通过未知ID回落。 只检查内置 ID 是否存在，再读取用户目录和草稿的既有项，不向选择状态借出规范或执行权限。"
     },
     "internal/app/command_library.go:*App.librarySpecs": {
       "digest": "b17f6f385733ff344c6b038f77e82027f4134ef09800b7de5ecc403574bde9c3",
@@ -13615,6 +13615,41 @@
       "kind": "execution",
       "reason": "在新建目录中按 ID 合并传入定义与可展示的草稿，跳过已归档或未改动的草稿。只读原记录，不调用执行、保存或恢复入口。",
       "digest": "a08b1223e8f0476d86ab06764844c30911221444b6f51864525ff51749de3fc3"
+    },
+    "internal/app/command_definition_model.go:definitionCommandSchema": {
+      "kind": "execution",
+      "reason": "整份命令定义校验也走既有的单项参数与版本查询。内置规范按 ID 复制，用户定义从候选目录读取，归档和未知引用继续拒绝。",
+      "digest": "b4b3bf6cca16b1cff2d2701d13e37552afc9324e2f6bb0bef1e2273ae3521fb5"
+    },
+    "internal/app/command_definition_model.go:validateDefinition": {
+      "kind": "execution",
+      "reason": "各步按当前不可变的内置注册目录和候选用户定义查询参数与版本。重复调用共享本次校验内至多 32 种隔离参数表，实参和绑定逐步检查，依赖遍历只读内置成员判断，保留归档、绑定、循环、深度及展开步数校验。",
+      "digest": "280d100d09c3197c903067bc8203af99af6f1c3a6f92a2de28b939b2ff9f7512"
+    },
+    "internal/app/command_metadata.go:*App.localizeCommandParameters": {
+      "kind": "execution",
+      "reason": "只在公开命令已经深复制的参数上递归翻译标题，按原规则输出空枚举，不修改注册目录。",
+      "digest": "f5b5187c5f3cc65000e25c1671c08f00bfe3c059bc98de0fc0cb9fc3570d5c1b"
+    },
+    "internal/app/command_registry.go:builtinCommandExists": {
+      "kind": "execution",
+      "reason": "仅按原 ID 读取私有索引并返回成员布尔值，不返回定义、路由或容器。",
+      "digest": "c0c1042b7cb78b53ea09243b7d5d65d0ee5fc38f62505b904e8b054ff4c0c9c0"
+    },
+    "internal/app/command_registry.go:commandDefinitionAt": {
+      "kind": "execution",
+      "reason": "按注册序号通过既有深复制路径读取单项，参数、嵌套枚举、撤销种类和合同均不借出注册表中的可变集合。",
+      "digest": "6ca1a5a7867ea72c79c87c58888f8f002a432f38ee0593ae8d95bedee93c97af"
+    },
+    "internal/app/ui_command_panel.go:*App.commandSuggestions": {
+      "kind": "execution",
+      "reason": "命令目标选项只按注册顺序读取内置 ID，返回独立的等长字符串数组，不借出参数或改变其他提示来源。",
+      "digest": "47e5a30d28fbdc4c5c0cda30fc90d756f7c14083e81ba0addf6ece36c214b951"
+    },
+    "internal/app/ui_commands.go:*App.UICommands": {
+      "kind": "execution",
+      "reason": "按内置和用户目录大小预留独立的公开列表。每一项均读取隔离参数，按当前语言和可用性生成说明，维持原合同、撤销提示、次序与禁用原因。",
+      "digest": "9e9f20d26fb92550e6d4d6af9a5209f523729511ca941ed59f3880f16f6bb14e"
     }
   },
   "commands": {

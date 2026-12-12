@@ -1924,6 +1924,8 @@ func TestRegistryMetadataCannotAcquireBusinessAuthorityOrEscape(t *testing.T) {
 		`import "os";func registerCommands(){os.WriteFile(path,value,0600)}`,
 		`func registerCommands(a *App){a.ExecuteUICommand(request)}`,
 		`func registerCommands(){hiddenExecution()}`,
+		`func commandDefinitionAt(i int) commandDefinition { return readAndRun(i) }`,
+		`func builtinCommandExists(id string) bool { return a.ExecuteUICommand(id) }`,
 		`func newHelper(){execute()}`,
 		`var root=*owner`,
 	} {

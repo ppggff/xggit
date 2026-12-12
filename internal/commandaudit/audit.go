@@ -99,6 +99,7 @@ func FindRoot(start string) (string, error) {
 // to dispatch/registration must not silently invalidate a reviewed route list.
 var executionAnchors = map[string]bool{
 	"*App.pageMountScene": true, "*App.commandOwnerPageByID": true, "commandArguments": true,
+	"commandDefinitionAt": true, "builtinCommandExists": true, "localizeCommandParameters": true, "UICommands": true, "commandSuggestions": true, "validateDefinition": true, "definitionCommandSchema": true,
 	"*App.executeCLIUI": true, "*App.cliUIState": true, "*App.cliUIFind": true, "*App.cliUIFindView": true,
 	"*App.cliShowAvailability": true, "*App.cliMarkSetAvailability": true, "*App.cliShow": true, "*App.cliMark": true,
 	"*App.cliUIFindAvailability": true, "*App.cliListSearchInputPending": true, "*page.historyFindPlan": true, "*App.prepareTodoFind": true,

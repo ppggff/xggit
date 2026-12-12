@@ -110,8 +110,7 @@ func (a *App) librarySpecsFrom(specs []UICommandSpec) []UICommandSpec {
 	return out
 }
 func (a *App) libraryKnows(id string) bool {
-	_, ok := findCommand(id)
-	return ok || a.commands.definitions.entry(id) != nil || a.commands.definitions.drafts[id] != nil
+	return builtinCommandExists(id) || a.commands.definitions.entry(id) != nil || a.commands.definitions.drafts[id] != nil
 }
 func (a *App) commandLibraryToken() string {
 	p := &a.commands.library

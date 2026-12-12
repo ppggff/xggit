@@ -507,9 +507,9 @@ func catalogWriteFormField(id, name string, values map[string]string) bool {
 }
 func (a *App) commandSuggestions(id, name string) []string {
 	if (id == "commands.form" || id == "commands.open") && name == "target" {
-		out := []string{}
-		for _, d := range commandDefinitions() {
-			out = append(out, d.ID)
+		out := make([]string, commandObservationCount())
+		for i := range out {
+			out[i] = commandObservationDefinition(i).ID
 		}
 		return out
 	}
