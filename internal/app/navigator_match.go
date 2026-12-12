@@ -1,14 +1,43 @@
 package app
 
 import (
+	"slices"
 	"sort"
 	"strings"
+
 	"xggit/internal/fuzzymatch"
 )
+
+// A ranking borrows the input only until the visible rows are copied.
+type navigatorRank struct {
+	item  *navCandidate
+	score int
+}
+
+func navigatorRankBefore(a, b navigatorRank) bool {
+	if a.score != b.score {
+		return a.score > b.score
+	}
+	return a.item.ID < b.item.ID
+}
+
+// Keep only the best cap(rows) entries, leaving equal keys in input order.
+func keepNavigatorRank(rows []navigatorRank, row navigatorRank) []navigatorRank {
+	if len(rows) == cap(rows) {
+		last := len(rows) - 1
+		if !navigatorRankBefore(row, rows[last]) {
+			return rows
+		}
+		rows = rows[:last]
+	}
+	at := sort.Search(len(rows), func(i int) bool { return navigatorRankBefore(row, rows[i]) })
+	return slices.Insert(rows, at, row)
+}
 
 func rankNavigator(source []navCandidate, query, category string) ([]navMatch, int) {
 	return rankCandidates(source, query, category, true)
 }
+
 func rankCandidates(source []navCandidate, query, category string, commandPrefix bool) ([]navMatch, int) {
 	query = strings.TrimSpace(query)
 	if commandPrefix && strings.HasPrefix(query, ">") {
@@ -16,8 +45,12 @@ func rankCandidates(source []navCandidate, query, category string, commandPrefix
 		query = strings.TrimSpace(strings.TrimPrefix(query, ">"))
 	}
 	terms := strings.Fields(query)
-	out := make([]navMatch, 0, len(source))
-	for _, v := range source {
+	discovery := query == "" && category == "全部"
+	top := make([]navigatorRank, 0, 50)
+	recent, stars := make([]navigatorRank, 0, 5), make([]navigatorRank, 0, 5)
+	total := 0
+	for i := range source {
+		v := &source[i]
 		if category != "全部" && category != "" {
 			if category == "收藏" {
 				if !v.Star {
@@ -31,85 +64,77 @@ func rankCandidates(source []navCandidate, query, category string, commandPrefix
 				continue
 			}
 		}
-		if len(terms) == 0 && category == "全部" && !v.Default && !v.Star && !v.Recent {
+		if discovery && !v.Default && !v.Star && !v.Recent {
 			continue
 		}
-		score := 0
-		high := map[int]bool{}
-		matched := true
-		for _, term := range terms {
-			primary, pos, ok := fuzzymatch.Field(v.Title, term)
-			// An auxiliary exact match must not beat a good primary name match.
-			if ok {
-				score += primary + 10000
-				for _, i := range pos {
-					high[i] = true
-				}
-			} else {
-				secondary, _, aux := fuzzymatch.Field(v.Detail+" "+v.Keywords, term)
-				if !aux {
-					matched = false
-					break
-				}
-				score += min(3000, secondary)
-			}
-		}
-		if !matched {
+		score, ok := navigatorScore(v, terms)
+		if !ok {
 			continue
 		}
-		if len(terms) == 0 {
-			score = v.Rank
-		} else {
-			score *= 100
+		candidate := navigatorRank{v, score}
+		if discovery && !v.Default {
+			// In the default view the recent quota takes precedence for
+			// an entry that is also starred. Count only eligible rows.
 			if v.Recent {
-				score += 20
+				recent = keepNavigatorRank(recent, candidate)
+			} else if v.Star {
+				stars = keepNavigatorRank(stars, candidate)
 			}
-			if v.Star {
-				score += 10
+			continue
+		}
+		top = keepNavigatorRank(top, candidate)
+		total++
+	}
+	for _, group := range [][]navigatorRank{recent, stars} {
+		total += len(group)
+		for _, candidate := range group {
+			top = keepNavigatorRank(top, candidate)
+		}
+	}
+	rows := make([]navMatch, len(top))
+	for i, v := range top {
+		positions := []int{}
+		for _, word := range terms {
+			_, hits, _ := fuzzymatch.Field(v.item.Title, word)
+			if len(positions) == 0 && len(hits) > 0 {
+				positions = hits
+			} else {
+				positions = append(positions, hits...)
 			}
 		}
-		if v.Disabled != "" {
-			score -= 100000000
-		}
-		positions := make([]int, 0, len(high))
-		for i := range high {
-			positions = append(positions, i)
-		}
-		sort.Ints(positions)
-		out = append(out, navMatch{v, score, positions})
+		slices.Sort(positions)
+		rows[i] = navMatch{*v.item, v.score, slices.Compact(positions)}
 	}
-	sort.Slice(out, func(i, j int) bool {
-		if out[i].Score != out[j].Score {
-			return out[i].Score > out[j].Score
+	return rows, total
+}
+
+func navigatorScore(v *navCandidate, terms []string) (int, bool) {
+	score := 0
+	for _, word := range terms {
+		if primary, ok := fuzzymatch.Score(v.Title, word); ok {
+			score += primary + 10000
+			continue
 		}
-		return out[i].Item.ID < out[j].Item.ID
-	})
-	if query == "" && category == "全部" {
-		// Keep discovery targets visible instead of filling all fifty slots
-		// with the existing commit MRU.
-		filtered := out[:0]
-		recent, stars := 0, 0
-		for _, v := range out {
-			if !v.Item.Default {
-				if v.Item.Recent {
-					recent++
-					if recent > 5 {
-						continue
-					}
-				} else if v.Item.Star {
-					stars++
-					if stars > 5 {
-						continue
-					}
-				}
-			}
-			filtered = append(filtered, v)
+		// An auxiliary exact match must not outrank a good primary name.
+		secondary, ok := fuzzymatch.Score(v.Detail+" "+v.Keywords, word)
+		if !ok {
+			return 0, false
 		}
-		out = filtered
+		score += min(3000, secondary)
 	}
-	total := len(out)
-	if len(out) > 50 {
-		out = out[:50]
+	if len(terms) == 0 {
+		score = v.Rank
+	} else {
+		score *= 100
+		if v.Recent {
+			score += 20
+		}
+		if v.Star {
+			score += 10
+		}
 	}
-	return out, total
+	if v.Disabled != "" {
+		score -= 100000000
+	}
+	return score, true
 }
