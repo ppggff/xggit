@@ -28,6 +28,9 @@ func historyRowSource(r *Report, rel string, file *ast.File) {
 		"Commit":            {{"int"}, {"gitread.Commit"}},
 		"Lane":              {{"int"}, {"string", "int", "int", "bool", "bool", "bool"}},
 		"ParentLink":        {{"int"}, {"int", "int", "bool"}},
+		"HasChildIndex":     {{}, {"bool"}},
+		"FirstRelatedChild": {{"int", "[]uint8"}, {"int"}},
+		"EdgeWithTarget":    {{"int", "int"}, {"graph.Edge", "int"}},
 		"EdgeCount":         {{"int"}, {"int"}},
 		"Edge":              {{"int", "int"}, {"graph.Edge"}},
 		"Matches":           {{"string", "bool"}, {"[][]int"}},
@@ -46,6 +49,10 @@ func historyRowSource(r *Report, rel string, file *ast.File) {
 				issue()
 			}
 			if f.Name.Name == "Commit" && !strings.Contains(nodePublicationText(f.Body), "slices.Clone(c.Parents)") {
+				issue()
+			}
+			// Focus flags are borrowed only by this scalar layout query.
+			if f.Name.Name == "FirstRelatedChild" && strings.Join(strings.Fields(nodePublicationText(f.Body)), " ") != "{ return d.layout.FirstRelatedChild(parent, flags) }" {
 				issue()
 			}
 		}

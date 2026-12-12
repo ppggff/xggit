@@ -278,25 +278,29 @@ func (s Snapshot) Row(index int) Row {
 	if s.values.LocateMode {
 		row = s.find.decorate(row)
 	}
-	if index < len(s.firstFocusedChild) {
+	if index < len(s.focus) || index < len(s.commitFocus) {
 		focus := s.focusAt(index)
 		row.FocusActive, row.Focused = focus.Active, focus.Node
-		for i := range row.Edges {
-			edge := &row.Edges[i]
-			if i < len(focus.Edges) {
-				edge.Focused = focus.Edges[i]
-				continue
-			}
-			target, ok := s.Index(edge.Target)
-			if !ok || target >= len(s.firstFocusedChild) {
-				continue
-			}
-			if edge.Start == 0 {
-				start := s.firstFocusedChild[target]
-				edge.Focused = start != 0 && start <= index
-			} else {
-				parent := s.focusAt(target)
-				edge.Focused = focus.Ancestor && parent.Ancestor || focus.Badges && parent.Badges
+		// Virtual rows with a child index already applied focus when
+		// expanding their edges. All other rows use the forward scan.
+		if s.firstFocusedChild != nil {
+			for i := range row.Edges {
+				edge := &row.Edges[i]
+				if i < len(focus.Edges) {
+					edge.Focused = focus.Edges[i]
+					continue
+				}
+				target, ok := s.Index(edge.Target)
+				if !ok || target >= len(s.firstFocusedChild) {
+					continue
+				}
+				if edge.Start == 0 {
+					start := s.firstFocusedChild[target]
+					edge.Focused = start != 0 && start <= index
+				} else {
+					parent := s.focusAt(target)
+					edge.Focused = focus.Ancestor && parent.Ancestor || focus.Badges && parent.Badges
+				}
 			}
 		}
 		if focus.Active && !focus.Badges && !row.Head {
@@ -308,6 +312,7 @@ func (s Snapshot) Row(index int) Row {
 	}
 	return row
 }
+
 func (s Snapshot) WithFind(matcher FindMatcher) Snapshot {
 	s.find = matcher
 	return s
@@ -325,6 +330,12 @@ func (s Snapshot) WithGraphFocus(focus []GraphFocus) Snapshot {
 // descendants. The table owns the copy and expands it only for rows it displays.
 func (s Snapshot) WithCommitFocus(flags []uint8) Snapshot {
 	s.focus, s.commitFocus = nil, slices.Clone(flags)
+	// Virtual rows can resolve the start of each passing highlight as
+	// they draw. Raw rows and unindexed layouts still scan once.
+	if s.rows == nil && s.doc.HasChildIndex() {
+		s.firstFocusedChild = nil
+		return s
+	}
 	return s.focusParents(len(flags))
 }
 

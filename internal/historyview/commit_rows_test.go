@@ -60,6 +60,13 @@ func TestCommitFocusDetachesFlagsAndKeepsPassingEdges(t *testing.T) {
 	}
 }
 
+func (s Snapshot) firstRelatedChild(parent int) int {
+	if s.firstFocusedChild != nil {
+		return s.firstFocusedChild[parent]
+	}
+	return s.doc.FirstRelatedChild(parent, s.commitFocus)
+}
+
 func TestVisibleParentLinksMatchRawFocus(t *testing.T) {
 	// The raw snapshot resolves targets by OID. The virtual snapshot must
 	// produce the same first highlighted child and the same passing edges.
@@ -99,10 +106,13 @@ func TestVisibleParentLinksMatchRawFocus(t *testing.T) {
 				focus[i] = GraphFocus{Active: true, Node: flags[i] != 0, Ancestor: flags[i]&1 != 0, Badges: flags[i]&2 != 0}
 			}
 			want, got := raw.WithGraphFocus(focus), virtual.WithCommitFocus(flags)
-			if !slices.Equal(want.firstFocusedChild, got.firstFocusedChild) || !slices.Equal(want.firstFocusedChild, virtual.WithGraphFocus(focus).firstFocusedChild) {
+			if !slices.Equal(want.firstFocusedChild, virtual.WithGraphFocus(focus).firstFocusedChild) {
 				t.Fatalf("sample %d, focus length %d: first child changed", sample, n)
 			}
 			for i := range rows {
+				if i < n && want.firstFocusedChild[i] != got.firstRelatedChild(i) {
+					t.Fatalf("sample %d row %d: first highlighted child changed", sample, i)
+				}
 				a, b := want.Row(i), got.Row(i)
 				if a.Focused != b.Focused || !slices.Equal(a.Edges, b.Edges) {
 					t.Fatalf("sample %d row %d, focus length %d: changed highlights", sample, i, n)
@@ -127,7 +137,7 @@ func BenchmarkCommitFocusRemount(b *testing.B) {
 	b.ReportAllocs()
 	for b.Loop() {
 		rows := NewCommitRows(doc, CommitStyle{}, nil).WithCommitFocus(flags)
-		if rows.firstFocusedChild[len(cs)-1] != len(cs)-1 {
+		if rows.firstRelatedChild(len(cs)-1) != len(cs)-1 {
 			b.Fatal("missing last link")
 		}
 	}

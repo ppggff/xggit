@@ -61,9 +61,18 @@ func (s Snapshot) commitRow(i int) Row {
 	if edges := d.EdgeCount(i); edges > 0 {
 		row.Edges = make([]Edge, edges)
 	}
+	indexedFocus := s.firstFocusedChild == nil && i < len(s.commitFocus)
 	for j := range row.Edges {
-		edge := d.Edge(i, j)
+		edge, target := d.EdgeWithTarget(i, j)
 		row.Edges[j] = Edge{From: edge.From, To: edge.To, Start: edge.Start, End: edge.End, Color: style.Color(edge.Key), Source: edge.Source, Target: edge.Target}
+		if indexedFocus && target < len(s.commitFocus) {
+			if edge.Start == 0 {
+				start := d.FirstRelatedChild(target, s.commitFocus)
+				row.Edges[j].Focused = start != 0 && start <= i
+			} else {
+				row.Edges[j].Focused = s.commitFocus[i]&s.commitFocus[target]&3 != 0
+			}
+		}
 		if style.Shared[edge.Source] && style.Shared[edge.Target] {
 			row.Edges[j].Color.A = 100
 		}

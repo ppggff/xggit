@@ -31,24 +31,85 @@ type graphPaths[T uint32 | int] struct {
 }
 
 type Row struct {
-	ColorKey string
-	Commit   *gitread.Commit // Read-only for the life of this layout.
-	Lane     int
-	Boundary bool
-	straight bool // a single outgoing path continues this lane
-	Hidden   int
-	incoming int // number of lanes before this row
-	first    int // start of this row's outgoing paths
+	ColorKey      string
+	Commit        *gitread.Commit // Read-only for the life of this layout.
+	Lane          int
+	Boundary      bool
+	straight      bool // a single outgoing path continues this lane
+	extraChildren uint16
+	child         int32 // one-based child, or negative one-based link
+	Hidden        int
+	incoming      int // number of lanes before this row
+	first         int // start of this row's outgoing paths
 }
 
 type Layout struct {
 	Rows  []Row
 	Lanes int
 	graphPaths[uint32]
-	wide      *graphPaths[int]
-	segments  int
-	lastWidth int  // outgoing frontier after the final visible row
-	ordered   bool // all commits visible, unique, and before their loaded parents
+	wide          *graphPaths[int]
+	otherChildren []childLink
+	childIndex    bool
+	segments      int
+	lastWidth     int  // outgoing frontier after the final visible row
+	ordered       bool // all commits visible, unique, and before their loaded parents
+}
+
+// Child positions fit in the spare space between the flags and Hidden.
+// The first child fits in the row. Only parents with several children need
+// additional links, in reverse order of insertion.
+type childLink struct {
+	child int32
+	prev  int32
+}
+
+// Limit the work for any one visible edge and give up the reverse
+// index when a dense graph would need more than about four bytes/row.
+const maxExtraChildren = 64
+
+// HasChildIndex reports whether queries can use the bounded reverse links.
+// Dense or unusually wide layouts use the forward scan instead.
+func (l *Layout) HasChildIndex() bool { return l.childIndex }
+
+func (l *Layout) addExtraChild(r *Row, child int) {
+	if r.extraChildren == maxExtraChildren || len(l.otherChildren) >= max(32, len(l.Rows)/2) {
+		l.childIndex = false
+		l.otherChildren = nil
+		return
+	}
+	l.otherChildren = append(l.otherChildren, childLink{int32(child + 1), r.child})
+	r.child = -int32(len(l.otherChildren))
+	r.extraChildren++
+}
+
+// FirstRelatedChild returns the one-based first visible child sharing
+// an ancestry bit with the parent, or zero. Call only with a child index.
+func (l *Layout) FirstRelatedChild(parent int, flags []uint8) int {
+	if !l.childIndex || uint(parent) >= uint(len(l.Rows)) || parent >= len(flags) {
+		return 0
+	}
+	bits := flags[parent] & 3
+	if bits == 0 {
+		return 0
+	}
+	pos := l.Rows[parent].child
+	if pos == 0 {
+		return 0
+	}
+	first := 0
+	// Newest links are visited first. Earlier matches replace later ones.
+	for pos < 0 {
+		link := l.otherChildren[-pos-1]
+		child := int(link.child)
+		if child <= len(flags) && flags[child-1]&bits != 0 {
+			first = child
+		}
+		pos = link.prev
+	}
+	if int(pos) <= len(flags) && flags[pos-1]&bits != 0 {
+		return int(pos)
+	}
+	return first
 }
 
 func (l *Layout) pathCount() int {
@@ -116,6 +177,12 @@ func (l *Layout) arriving(row, lane int) edgePath[int] {
 
 // Edges are derived from immutable rows without a shared mutable cursor.
 func (l *Layout) Edge(row, i int) Edge {
+	edge, _ := l.EdgeWithTarget(row, i)
+	return edge
+}
+
+// EdgeWithTarget returns the row already resolved in this immutable layout.
+func (l *Layout) EdgeWithTarget(row, i int) (Edge, int) {
 	r := &l.Rows[row]
 	var path edgePath[int]
 	e := Edge{From: i, To: i, End: 1}
@@ -133,7 +200,7 @@ func (l *Layout) Edge(row, i int) Edge {
 	e.Key = l.Rows[path.target].ColorKey
 	e.Source = l.Rows[path.source].Commit.OID
 	e.Target = l.Rows[path.target].Commit.OID
-	return e
+	return e, path.target
 }
 
 func (l *Layout) EdgeCount(row int) int {
@@ -229,6 +296,7 @@ func BuildPublished(cs []gitread.Commit, folds map[string]bool) Layout {
 }
 
 func (p *graphPaths[T]) build(out *Layout, index *CommitIndex, parentCount int) {
+	out.childIndex = len(out.Rows) <= math.MaxInt32
 	p.paths = make([]edgePath[T], 0, parentCount)
 	p.checkpoints = make([][]T, 0, (len(out.Rows)+checkpointRows-1)/checkpointRows)
 	var room []T
@@ -313,7 +381,16 @@ func (p *graphPaths[T]) build(out *Layout, index *CommitIndex, parentCount int) 
 		row.incoming, row.first = width, len(p.paths)
 		row.straight = len(parentIDs) == 1 && len(insert) == 1
 		out.segments += width + len(parentIDs)
+		out.Rows[i] = row
 		for _, k := range parentIDs {
+			if out.childIndex {
+				target := &out.Rows[k]
+				if target.child == 0 {
+					target.child = int32(i + 1)
+				} else {
+					out.addExtraChild(target, i)
+				}
+			}
 			if k <= i {
 				out.ordered = false
 			}
@@ -324,7 +401,6 @@ func (p *graphPaths[T]) build(out *Layout, index *CommitIndex, parentCount int) 
 			}
 		}
 		out.Lanes = max(out.Lanes, pos+1, len(lanes))
-		out.Rows[i] = row
 	}
 	out.lastWidth = len(lanes)
 }

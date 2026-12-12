@@ -70,6 +70,13 @@ func (d Document) Lane(i int) (string, int, int, bool, bool, bool) {
 }
 func (d Document) EdgeCount(i int) int      { return d.layout.EdgeCount(i) }
 func (d Document) Edge(i, j int) graph.Edge { return d.layout.Edge(i, j) }
+func (d *Document) EdgeWithTarget(i, j int) (graph.Edge, int) {
+	return d.layout.EdgeWithTarget(i, j)
+}
+func (d Document) HasChildIndex() bool { return d.layout.HasChildIndex() }
+func (d *Document) FirstRelatedChild(parent int, flags []uint8) int {
+	return d.layout.FirstRelatedChild(parent, flags)
+}
 func (d Document) ParentLink(i int) (int, int, bool) {
 	return d.layout.ParentLink(i)
 }

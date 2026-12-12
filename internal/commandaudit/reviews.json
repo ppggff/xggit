@@ -7487,9 +7487,9 @@
       "reason": "H15：只返回原行OID字符串，native key不泄写对象。 按已发布顺序返回不可变的提交字符串。"
     },
     "internal/historyview/snapshot.go:Snapshot.Row": {
-      "digest": "ea13014342f668cf0cc290d5f21cf594cf1c93a4896b8660b24922e509879e37",
+      "digest": "e1cf80134c5656c2dee69b523240f4715b09ea9d072c7e6571db9a36db230892",
       "kind": "component",
-      "reason": "仅调整图关系弱化时的引用前景和背景透明度，底层快照和其余图线不变。"
+      "reason": "仅调整图关系弱化时的引用前景和背景透明度，底层快照和其余图线不变。 索引可用的虚拟行直接读取已算出的边高亮，节点、徽标亮度和查找装饰保留。普通行、显式边标记及未建索引的图继续沿用原始优先级和目标查询。"
     },
     "internal/historyview/snapshot.go:Snapshot.Style": {
       "digest": "9baed6a2b736fdcfb029849e7970bc9903aa0af7253b081d8a0425c354abbbe5",
@@ -13263,8 +13263,8 @@
     },
     "internal/historyview/commit_rows.go:Snapshot.commitRow": {
       "kind": "component",
-      "reason": "按行读取独立提交值，生成日期、提示、高亮和图边，不访问应用。 在虚拟历史行内淡化共同提交及共同节点之间的线段，不生成另一种行控件。 虚拟行从只读提交值投影提交者名称，未增加详情读取、命令或业务状态写入。 每行按图中实际边数一次分配独立的边列表，按原始顺序设置颜色与高亮，空行保持原值。 使用共享图的边和只读提交身份。只有标题和作者都没命中时，按当前已加载正文返回首个匹配片段。",
-      "digest": "05b49650dc3bb4a8a2a046cf441e1b7c461c40e81805d82770ce2bef2232ebeb"
+      "reason": "按行读取独立提交值，生成日期、提示、高亮和图边，不访问应用。 在虚拟历史行内淡化共同提交及共同节点之间的线段，不生成另一种行控件。 虚拟行从只读提交值投影提交者名称，未增加详情读取、命令或业务状态写入。 每行按图中实际边数一次分配独立的边列表，按原始顺序设置颜色与高亮，空行保持原值。 使用共享图的边和只读提交身份。只有标题和作者都没命中时，按当前已加载正文返回首个匹配片段。 展开虚拟行时使用同一份只读图中的目标行号。仅对当前选中标记覆盖的目标计算通过线起点或核对子父关系，仍逐项复制徽标菜单和行内容。",
+      "digest": "3675af2e9b1303d1d84ae693e15fd49cd0d41ea62b9b95680aad8c28167620b5"
     },
     "internal/historyview/commit_rows.go:nonemptyRanges": {
       "kind": "component",
@@ -13293,8 +13293,8 @@
     },
     "internal/historyview/snapshot.go:Snapshot.WithCommitFocus": {
       "kind": "component",
-      "reason": "复制与本次可见行对应的祖先及后代标志。返回新快照，发布或存储权限留在宿主。",
-      "digest": "c0218870087e2dd3e924a457320bcc6d861bcd2647acef1b90e7183745a9810f"
+      "reason": "复制与本次可见行对应的祖先及后代标志。返回新快照，发布或存储权限留在宿主。 仍复制调用方提供的祖先与后代标记。只读布局可提供有界子节点索引时不再新建整列高亮起点，将旧起点表清空，其他布局仍按原顺序完整扫描。",
+      "digest": "e78aac83925fc48c1d808b6bc687fe8f40574e2ca9176af3023b53a7ac0ba40b"
     },
     "internal/historyview/snapshot.go:Snapshot.focusAt": {
       "kind": "component",
