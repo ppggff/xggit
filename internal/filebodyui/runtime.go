@@ -26,22 +26,22 @@ type CommentReport struct {
 	Actions []collaborationui.Action
 }
 type Report struct {
-	Kind                     string
-	MarkVisibility           []filebodyview.MarkStatus
-	Comments                 []CommentReport
-	Inputs, Overlays         []Input
-	ToolbarSlot, ContentSlot ui.Element
-	ReaderFocusConsumed      uint64
-	Scene, DocumentID, Token string
-	Mount                    uint64
-	ReadingVersion           uint64
-	DeliveryConsumed         uint64
-	Reading                  filebodyview.Reading
-	ImageX, ImageY           float32
-	DiffSplitPercent         float32
-	Actions                  []ReaderAction
-	Focused                  bool
-	Error                    string
+	Kind                       string
+	MarkVisibility             []filebodyview.MarkStatus
+	Comments                   []CommentReport
+	Inputs, Overlays           []Input
+	ToolbarSlot, ContentSlot   ui.Element
+	ReaderFocusConsumed        uint64
+	Scene, DocumentID, Token   string
+	Mount                      uint64
+	ReadingVersion             uint64
+	DeliveryConsumed           uint64
+	Reading                    filebodyview.Reading
+	ImageX, ImageY, FittedZoom float32
+	DiffSplitPercent           float32
+	Actions                    []ReaderAction
+	Focused                    bool
+	Error                      string
 }
 type preparedBody struct {
 	image  *ui.Bitmap
@@ -51,33 +51,34 @@ type preparedBody struct {
 	eof    []filebodyview.EOFMarker
 }
 type native struct {
-	prepared               *preparedBody
-	markVisibility         []filebodyview.MarkStatus
-	mountID                uint64
-	commentHeights         map[string]float32
-	commentInput           collaborationui.InputRuntime
-	commentActions         []CommentReport
-	scene, document, kind  string
-	frame                  filebodyview.Snapshot
-	code                   *stdreader.State
-	diff                   *stdreader.DiffState
-	readingVersion         uint64
-	deliveryConsumed       uint64
-	diffPaintedVersion     uint64
-	diffPaintedOptions     filebodyview.Options
-	stagedExpansionVersion uint64
-	diffPaintedDocument    string
-	actions                []ReaderAction
-	inputs, overlays       []Input
-	readerFocusConsumed    uint64
-	focusWithin            bool
-	viewport               ui.Handle
-	diffViewportScale      float32
-	motionPending          bool
-	motionReady            bool
-	forceRestore           bool
-	bitmap                 *ui.Bitmap
-	imageScroll            ui.ScrollState
+	prepared                *preparedBody
+	markVisibility          []filebodyview.MarkStatus
+	mountID                 uint64
+	commentHeights          map[string]float32
+	commentInput            collaborationui.InputRuntime
+	commentActions          []CommentReport
+	scene, document, kind   string
+	frame                   filebodyview.Snapshot
+	code                    *stdreader.State
+	diff                    *stdreader.DiffState
+	readingVersion          uint64
+	deliveryConsumed        uint64
+	diffPaintedVersion      uint64
+	diffPaintedOptions      filebodyview.Options
+	stagedExpansionVersion  uint64
+	diffPaintedDocument     string
+	actions                 []ReaderAction
+	inputs, overlays        []Input
+	readerFocusConsumed     uint64
+	focusWithin             bool
+	viewport                ui.Handle
+	diffViewportScale       float32
+	motionPending           bool
+	motionReady             bool
+	forceRestore            bool
+	bitmap                  *ui.Bitmap
+	imageScroll             ui.ScrollState
+	imageWidth, imageHeight float32
 }
 type Runtime struct {
 	recent    [2]*preparedBody
@@ -214,6 +215,7 @@ func (n *native) mount(frame filebodyview.Snapshot) string {
 	if fresh || n.forceRestore || n.readingVersion != values.ReadingVersion {
 		surface := frame.Surface()
 		n.imageScroll.X, n.imageScroll.Y = surface.ImageX, surface.ImageY
+		n.imageWidth, n.imageHeight = 0, 0
 		reveal := values.Delivery.Kind == "reveal" && values.Delivery.Version == values.ReadingVersion && !n.forceRestore
 		n.forceRestore = false
 		reading := frame.Reading()
@@ -281,7 +283,11 @@ func (r *Runtime) Reading(scene string) (Report, bool) {
 	if n == nil {
 		return Report{}, false
 	}
-	return Report{Kind: n.kind, MarkVisibility: slices.Clone(n.markVisibility), Mount: n.mountID, Token: n.frame.Values().Token, Scene: n.scene, DocumentID: n.document, ReadingVersion: n.readingVersion, DeliveryConsumed: n.deliveryConsumed, Reading: n.reading(), ImageX: n.imageScroll.X, ImageY: n.imageScroll.Y, Focused: n.kind == "source" && n.code != nil && n.code.Focused() || n.kind == "diff" && n.diff != nil && n.diff.Focused()}, true
+	var fitted float32
+	if n.bitmap != nil && n.kind == "preview" && n.frame.Surface().ImageFit {
+		fitted = n.imageWidth / 600
+	}
+	return Report{FittedZoom: fitted, Kind: n.kind, MarkVisibility: slices.Clone(n.markVisibility), Mount: n.mountID, Token: n.frame.Values().Token, Scene: n.scene, DocumentID: n.document, ReadingVersion: n.readingVersion, DeliveryConsumed: n.deliveryConsumed, Reading: n.reading(), ImageX: n.imageScroll.X, ImageY: n.imageScroll.Y, Focused: n.kind == "source" && n.code != nil && n.code.Focused() || n.kind == "diff" && n.diff != nil && n.diff.Focused()}, true
 }
 func (r *Runtime) Focus(scene string) bool {
 	n := r.readers[scene]

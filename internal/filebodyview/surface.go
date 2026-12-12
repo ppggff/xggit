@@ -24,6 +24,10 @@ type Icon struct {
 	Color ui.Color
 }
 type Surface struct {
+	ArtifactSummary, RecordedLabel, HeadLabel, RecordedShort, HeadShort                                                                       string
+	PreviewLabel, ResetLabel                                                                                                                  string
+	ImageFit                                                                                                                                  bool
+	Fit                                                                                                                                       Control
 	CopyHeaderLabel, CopySectionLabel                                                                                                         string
 	PathMenu                                                                                                                                  []MenuItem
 	FileStats                                                                                                                                 string

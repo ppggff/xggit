@@ -188,18 +188,28 @@ func (a *App) projectFileBodySurface(c *ui.Context, s *session, p *page) (fileBo
 		a.projectFileBodyModule(c, &f, &v)
 	}
 	if p.largeFile {
-		v.LargeNotice = fmt.Sprintf(text("文件最大 %.1f MiB · 尚未加载"), float64(max(p.fileSize, p.diffSize))/(1<<20))
+		v.LargeNotice = fmt.Sprintf(text("所选版本 · %s"), previewSize(c, p.fileSize))
 		label := text("加载此文件")
-		if p.diffSize > gitread.MaxOutput && p.fileSize <= gitread.MaxOutput {
-			v.SelectedSize = fmt.Sprintf(text("所选版本 %.1f MiB"), float64(p.fileSize)/(1<<20))
-			label = text("加载所选源码")
+		if p.diffSize > p.fileSize {
+			v.SelectedSize = fmt.Sprintf(text("比较涉及的最大文件 · %s"), previewSize(c, p.diffSize))
 		}
-		v.Load = f.control(label, label, "", "file.load", uiCommandArgs{}, p.fileSize > gitread.MaxOutput || p.loadingSnapshot, false)
-		if p.fileSize > gitread.MaxOutput {
-			v.LimitNotice = text("此查看器最多加载 32 MiB")
+		if max(p.diffSize, p.fileSize) > gitread.MaxOutput {
+			if p.fileSize > gitread.MaxOutput {
+				v.LimitNotice = text("所选文件超过 32 MiB，无法在此查看器中加载")
+			} else {
+				label = text("加载所选源码")
+				v.LimitNotice = text("比较超过 32 MiB，仍可单独查看所选版本")
+			}
+		}
+		if p.fileSize <= gitread.MaxOutput {
+			v.Load = f.control(label, label, "", "file.load", uiCommandArgs{}, p.loadingSnapshot || p.fileJob.busy, false)
 		}
 	}
 	if v.HasImage {
+		v.PreviewLabel = text("预览")
+		v.ResetLabel = text("重置")
+		v.ImageFit = p.imageFit
+		v.Fit = f.control(text("适合窗口"), text("适合窗口"), "", "image.zoom", uiCommandArgs{Direction: "fit"}, false, p.imageFit)
 		v.ZoomReset = f.control(fmt.Sprintf("%.0f%%", p.zoom*100), text("重置预览比例"), "", "image.zoom", uiCommandArgs{Direction: "reset"}, false, false)
 		v.ZoomIn = f.control(text("放大"), "", "", "image.zoom", uiCommandArgs{Direction: "in"}, false, false)
 		v.ZoomOut = f.control(text("缩小"), "", "", "image.zoom", uiCommandArgs{Direction: "out"}, false, false)
@@ -226,12 +236,17 @@ func (a *App) projectFileBodyModule(c *ui.Context, f *fileBodyFrame, v *filebody
 		}
 		return tr(c, key)
 	}
-	v.ModuleTitle, v.ModulePath, v.Recorded = text("子模块"), info.Path, text("记录的提交：")+info.Recorded
+	v.ModuleTitle, v.ModulePath = text("子模块"), info.Path
+	v.RecordedLabel, v.Recorded, v.RecordedShort = strings.TrimSuffix(text("记录的提交："), "："), info.Recorded, a.short(info.Recorded)
 	v.CopyRecorded = f.control(text("复制记录的提交"), text("复制完整 hash"), "copy", "clipboard.copy", uiCommandArgs{Kind: "submodule-recorded"}, false, false)
 	if !info.Initialized {
 		v.ModuleState = text("本地未初始化")
 	} else {
-		v.Head = text("本地 HEAD：") + info.LocalHead
+		v.HeadLabel, v.Head, v.HeadShort = strings.TrimSuffix(text("本地 HEAD："), "："), info.LocalHead, a.short(info.LocalHead)
+		if info.Recorded != info.LocalHead && v.HeadShort == v.RecordedShort {
+			pair := []string{info.Recorded, info.LocalHead}
+			v.RecordedShort, v.HeadShort = a.parentShort(info.Recorded, pair), a.parentShort(info.LocalHead, pair)
+		}
 		v.CopyHead = f.control(text("复制本地 HEAD"), text("复制完整 hash"), "copy", "clipboard.copy", uiCommandArgs{Kind: "submodule-head"}, false, false)
 		v.ModuleState = text("与记录版本一致")
 		if info.LocalHead != info.Recorded {
@@ -243,7 +258,7 @@ func (a *App) projectFileBodyModule(c *ui.Context, f *fileBodyFrame, v *filebody
 		if !info.HasRecorded {
 			v.ModuleMissing = text("记录的提交在本地不可用")
 		}
-		v.OpenModule = f.control(text("打开本地子模块"), "", "", "repo.open", uiCommandArgs{Path: info.LocalPath}, p.loadingSnapshot, false)
+		v.OpenModule = f.control(text("打开本地子模块"), info.Path, "", "repo.open", uiCommandArgs{Path: info.LocalPath}, p.loadingSnapshot, false)
 	}
 	v.ModuleError = info.LocalError
 }
@@ -258,6 +273,12 @@ func (a *App) projectArtifactSurface(c *ui.Context, f fileBodyFrame) fileBodyFra
 	}
 	title := label + " · " + a.short(p.comparison.Old) + " → " + a.short(p.comparison.New)
 	v := filebodyview.Surface{Path: title, BasePath: title, Loading: p.loadingSnapshot, HideContent: !p.hasSource()}
+	if p.artifactKind == "mail-patch" && p.commit.OID != "" && p.commit.OID == p.comparison.New {
+		v.ArtifactSummary = strings.TrimSpace(p.commit.Subject())
+		if name := strings.TrimSpace(p.commit.Author); name != "" && v.ArtifactSummary != "" {
+			v.ArtifactSummary = name + " · " + v.ArtifactSummary
+		}
+	}
 	v.Previous = f.control(tr(c, "复制全部"), tr(c, "复制全部"), "copy", "clipboard.copy", uiCommandArgs{Kind: "artifact"}, p.fileJob.busy || !p.hasSource(), false)
 	v.Next = f.control(tr(c, "导出文件"), tr(c, "导出文件"), "export", "artifact.export", uiCommandArgs{Revision: clipboardKey(string(p.raw))}, a.exportJob.busy || p.fileJob.busy || !p.hasSource() && p.raw == nil, false)
 	if p.fileJob.err != "" {
@@ -271,4 +292,17 @@ func (a *App) projectArtifactSurface(c *ui.Context, f fileBodyFrame) fileBodyFra
 	}
 	f.model = f.model.WithSurface(v)
 	return f
+}
+
+func previewSize(c *ui.Context, n int64) string {
+	switch {
+	case n < 0:
+		return tr(c, "大小未知")
+	case n < 1024:
+		return fmt.Sprintf(tr(c, "%d 字节"), n)
+	case n < 1<<20:
+		return fmt.Sprintf("%.1f KiB", float64(n)/1024)
+	default:
+		return fmt.Sprintf("%.1f MiB", float64(n)/(1<<20))
+	}
 }

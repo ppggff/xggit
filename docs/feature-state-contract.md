@@ -288,3 +288,16 @@ Diff 的纵向偏移使用窗口逻辑点。相同布局恢复保存的偏移；
 | 身份和父提交 | layout.panel、identity.search、clipboard.copy，对应 commit、comparisonOptions 和命令回执 | 只读提示不保存，复制父提交沿用 kind=hash 和完整目标。无关或失效目标沿原准入拒绝。 |
 | 工作区范围和重名页签 | workspace.open、page.activate、comparison.configure，对应 id、title、scope、workingCounts | 新页默认未暂存，范围随页面恢复。修饰标题不覆盖原始标题。workingCounts 是只读快照，键为 staged、unstaged、untracked、conflicts、all。默认未知，不持久化，重新读取清单后可用，缺失键不代表零。查看全部仅由用户主动选择。 |
 | 冲突文件 | file.side，对应 availableFileSides、reading.side、reading.sourceRevision | 文件默认工作区版本，切换沿用已有阅读恢复规则。缺失的版本显示原缺失提示，选择不解决冲突。 |
+
+## 预览与操作反馈
+
+下表的页面字段位于 ui.state.repositories[].pages[]。没有新增全局设置。恢复直接安装状态，不重放读取意图、键盘、导航、复制、取消或导出动作。
+
+| 范围 | 命令与可观察状态 | 默认与恢复 |
+| --- | --- | --- |
+| 图片 | image.zoom 增加 direction=fit，原有 reset、set、in、out 退出适配。页面 imageFit、imageZoom 和 reading.presentation.applied 说明所选模式和手动倍率。 | 按页默认未适配、预览 100%。切文件沿用本页选择，切页及重启恢复适配标志、手动倍率和既有图片位置。适配几何不入盘。 |
+| 子模块与大文件 | clipboard.copy 的 submodule-recorded 和 submodule-head、repo.open、file.load，沿用 file、fileState、content 与对应效果。 | 文件状态随目标重新读取，提示区滚动仅在当前挂载内生效。超限时不提供无效加载按钮。 |
+| 活动与铃铛 | activity.panel、task.cancel、notification.history、panel.close，沿用 ui.state.activity.jobs、ui.state.notifications。 | 任务说明派生于页面和当前请求，活动面板沿原开关恢复。任务和短反馈不因重启重建，铃铛几何不持久化。 |
+| 主题 | theme.filter、theme.role.move、theme.role.select、theme.draft，沿用 ui.state.inputDrafts.themeEditor 的 query、role、visibleRoles、valid 等。 | 默认无筛选。搜索跨组且不自动换角色，清空后按原组查看。恢复草稿和滚动位置，不重放移动。错误位置、对比度样本和比值随界面计算。 |
+| Markdown | markdown.toc、markdown.diagram、clipboard.copy，页面 markdown.filter、open、pendingTarget、diagrams 和复制回执。 | 当前文档保留原目录和图表选择。查询改变或重新打开时键盘候选从首项开始。输入法组合时不提交标题。跳转标记、图表错误详情与复制反馈不保存，失败回退不改用户模式。 |
+| 提交 Patch | artifact.open、clipboard.copy、artifact.export，沿用 commit、comparison、fileState 和 file.exported。 | 页内摘要来自原提交，缺少匹配元数据时省略。切换和重启按原产物恢复，不把摘要拼入原文。 |

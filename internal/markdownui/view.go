@@ -103,6 +103,12 @@ func (b *DiagramBudget) usage() (pending, used int) {
 // Runtime is exclusively component state: native scrolling, SDK caches, render
 // results and the current detached frame. It never contains a business owner.
 type Runtime struct {
+	outlineIndex          int
+	outlineFilter         string
+	outlineOpen           bool
+	jumpAt                int
+	jumpUntil             time.Time
+	failureDetail         string
 	style                 Style
 	copied                map[string]time.Time
 	checkIcon             *ui.SVG
@@ -163,6 +169,9 @@ func (r *Runtime) Outline(c *ui.Context, frame markdownview.Snapshot, style Styl
 		r.report.Actions = append(r.report.Actions, Action{Kind: OutlineVisible, Visible: !v.Open})
 	}
 	open := v.Open
+	if !open {
+		r.outlineOpen = false
+	}
 	ui.Popover(c, button, &open, func() {
 		width := min(float32(300), max(float32(146), c.Root().Bounds().W*.33))
 		ui.Column(c).Width(width).MaxWidth(400).Padding(6).Gap(4).Children(func() {
@@ -171,20 +180,49 @@ func (r *Runtime) Outline(c *ui.Context, frame markdownview.Snapshot, style Styl
 			if edit.Element.FillWidth().Label(v.Labels.Filter).Placeholder(v.Labels.FilterPlaceholder).Changed() {
 				r.report.Actions = append(r.report.Actions, Action{Kind: OutlineFilter, Value: edit.Value})
 			}
-			ui.Scroll(c).FillWidth().MaxHeight(320).Children(func() {
-				found := false
-				for index := 0; index < frame.HeadingCount(); index++ {
-					heading, _ := frame.Heading(index)
-					if !strings.Contains(strings.ToLower(heading.Title), strings.ToLower(v.Filter)) {
-						continue
-					}
-					found = true
+			matches := []markdownview.Heading{}
+			query := strings.ToLower(v.Filter)
+			for index := 0; index < frame.HeadingCount(); index++ {
+				heading, _ := frame.Heading(index)
+				if strings.Contains(strings.ToLower(heading.Title), query) {
+					matches = append(matches, heading)
+				}
+			}
+			reveal := !r.outlineOpen || v.Filter != r.outlineFilter
+			if reveal {
+				r.outlineIndex = 0
+			}
+			r.outlineOpen, r.outlineFilter = true, v.Filter
+			r.outlineIndex = max(0, min(r.outlineIndex, len(matches)-1))
+			composing := edit.Element.Composing()
+			edit.Element.HandleInput(func(ev ui.InputEvent) bool {
+				return composing && ev.Kind == ui.InputKeyDown && (ev.Key == ui.KeyEnter || ev.Key == ui.KeyUp || ev.Key == ui.KeyDown || ev.Key == ui.KeyEscape)
+			})
+			if !v.ReadOnly && !composing && !edit.Element.Changed() && len(matches) > 0 {
+				if edit.Element.Shortcut(0, ui.KeyDown) {
+					r.outlineIndex = min(r.outlineIndex+1, len(matches)-1)
+					reveal = true
+				}
+				if edit.Element.Shortcut(0, ui.KeyUp) {
+					r.outlineIndex = max(0, r.outlineIndex-1)
+					reveal = true
+				}
+				if edit.Element.Submitted() {
+					r.report.Actions = append(r.report.Actions, Action{Kind: OutlineHeading, Index: matches[r.outlineIndex].Position})
+				}
+			}
+			_, height := c.Size()
+			ui.Scroll(c).FillWidth().MaxHeight(min(float32(320), max(float32(60), height-112))).Children(func() {
+				for index, heading := range matches {
 					ui.Column(c.Key(heading.Position)).FillWidth().Children(func() {
 						b := ui.ButtonBase(c).Role(ui.RoleButton).Label(v.Labels.Heading+heading.Title).FillWidth().MinWidth(0).Padding(5, 6).Radius(3)
-						if b.FocusVisible() {
+						current := index == r.outlineIndex && edit.Element.Focused()
+						if b.FocusVisible() || reveal && index == r.outlineIndex {
 							b.ScrollIntoView()
 						}
-						if b.Hovered() || b.FocusVisible() {
+						if current {
+							b.Background(c.Theme().Selection)
+						} else if b.Hovered() || b.FocusVisible() {
 							b.Background(c.Theme().SurfaceHover)
 						}
 						b.Children(func() {
@@ -198,8 +236,14 @@ func (r *Runtime) Outline(c *ui.Context, frame markdownview.Snapshot, style Styl
 						}
 					})
 				}
-				if !found {
-					ui.Text(c, v.Labels.NoHeadings).FontSize(11).TextColor(c.Theme().TextMuted).Padding(5)
+				if len(matches) == 0 {
+					ui.Column(c).FillWidth().Gap(3).Padding(4).Children(func() {
+						ui.Text(c, v.Labels.NoHeadings).FontSize(11).TextColor(c.Theme().TextMuted)
+						if ui.Button(c, v.Labels.Clear).Disabled(v.ReadOnly).Clicked() {
+							r.report.Actions = append(r.report.Actions, Action{Kind: OutlineFilter, Value: ""})
+							edit.Element.Focus()
+						}
+					})
 				}
 			})
 		})
@@ -243,7 +287,14 @@ func (r *Runtime) block(c *ui.Context, d *parser.Document, index int) bool {
 	if r.target == d.Block(index).Start && marker.Bounds().W > 0 {
 		r.scroll.Y = max(float32(0), r.scroll.Y+marker.Bounds().Y-r.viewportTop-15)
 		r.report.ConsumedTarget, r.report.Target = true, r.target
+		r.jumpAt, r.jumpUntil = r.target, c.Now().Add(1200*time.Millisecond)
 		r.target = -1
+	}
+	if r.jumpAt == d.Block(index).Start && c.Now().Before(r.jumpUntil) {
+		marker.Children(func() {
+			ui.Box(c).Absolute().Left(-9).Top(3).Size(3, 18).Radius(1).Background(c.Theme().Accent).PassThrough()
+		})
+		c.After(r.jumpUntil.Sub(c.Now()))
 	}
 	return false
 }
@@ -256,33 +307,82 @@ func (r *Runtime) mermaid(c *ui.Context, b *markdown.CodeBlockView) {
 	v := r.frame.Values()
 	block := ui.Column(c).FillWidth().MinWidth(0).Gap(4)
 	near := block.InViewMargin(100)
+	key := diagramKey{b.Code(), c.Theme().Dark}
+	state := r.states[key]
+	failure := ""
+	if state != nil && diagram.Mode != "source" {
+		state.mu.Lock()
+		failure = state.failure
+		state.mu.Unlock()
+	}
 	block.Children(func() {
 		sourceBody := func() {
 			ui.Column(c).FillWidth().MinWidth(0).Background(c.Theme().Surface).Border(1, c.Theme().Border).Radius(c.Theme().Radius).Clip().Children(func() { b.Body(c) })
 		}
 		ui.Row(c).FillWidth().Gap(4).AlignItems(ui.Center).Children(func() {
 			ui.Text(c, "Mermaid").FontSize(11).TextColor(c.Theme().TextMuted).Grow(1)
-			mode := 0
-			if diagram.Mode == "source" {
-				mode = 1
-			}
-			if ui.Segmented(c, &mode, v.Labels.Graph, v.Labels.Source).Disabled(v.ReadOnly).Changed() {
-				value := "graph"
-				if mode == 1 {
-					value = "source"
+			if failure != "" {
+				// The source is a fallback. Persist source mode only on explicit choice.
+				button := ui.ButtonBase(c).Role(ui.RoleButton).Label(v.Labels.Source).Padding(3, 7).Background(c.Theme().Selection).Radius(3).Disabled(v.ReadOnly)
+				button.Children(func() { ui.Text(c, v.Labels.Source).FontSize(11) })
+				if button.Clicked() {
+					r.report.Actions = append(r.report.Actions, Action{Kind: DiagramMode, Index: b.Index, Key: diagram.Key, Value: "source"})
 				}
-				r.report.Actions = append(r.report.Actions, Action{Kind: DiagramMode, Index: b.Index, Key: diagram.Key, Value: value})
+			} else {
+				mode := 0
+				if diagram.Mode == "source" {
+					mode = 1
+				}
+				if ui.Segmented(c, &mode, v.Labels.Graph, v.Labels.Source).Disabled(v.ReadOnly).Changed() {
+					value := "graph"
+					if mode == 1 {
+						value = "source"
+					}
+					r.report.Actions = append(r.report.Actions, Action{Kind: DiagramMode, Index: b.Index, Key: diagram.Key, Value: value})
+				}
 			}
-			if iconButton(c, r.copyIcon, v.Labels.Copy, r.style.Copy).Disabled(v.ReadOnly).Clicked() {
+			copyButton := ui.ButtonBase(c).Role(ui.RoleButton).Label(v.Labels.Copy).Tooltip(v.Labels.Copy).Gap(4).Padding(3, 5).Radius(3).Disabled(v.ReadOnly)
+			if copyButton.Hovered() || copyButton.FocusVisible() {
+				copyButton.Background(c.Theme().SurfaceHover)
+			}
+			copyButton.Children(func() {
+				icon, label := r.copyIcon, v.Labels.CopyLabel
+				if until := r.copied[diagram.Key].Add(2 * time.Second); c.Now().Before(until) {
+					icon, label = r.checkIcon, v.Labels.Copied
+					c.After(until.Sub(c.Now()))
+				}
+				ui.Icon(c, icon).Size(13, 13).TextColor(c.Theme().TextMuted)
+				ui.Text(c, label).FontSize(11).TextColor(c.Theme().TextMuted)
+			})
+			if copyButton.Clicked() {
 				r.report.Actions = append(r.report.Actions, Action{Kind: CopyDiagram, Index: b.Index, Key: diagram.Key})
 			}
 		})
+		if failure != "" {
+			ui.Row(c).FillWidth().Gap(8).AlignItems(ui.Center).Children(func() {
+				ui.Text(c, v.Labels.Failed).MinWidth(0).Shrink(1).FontSize(11).TextColor(c.Theme().Warning).Tooltip(failure)
+				label := v.Labels.Details
+				if r.failureDetail == diagram.Key {
+					label = v.Labels.HideDetails
+				}
+				if label != "" && ui.Button(c, label).Clicked() {
+					if r.failureDetail == diagram.Key {
+						r.failureDetail = ""
+					} else {
+						r.failureDetail = diagram.Key
+					}
+				}
+			})
+			if r.failureDetail == diagram.Key {
+				ui.Text(c, failure).FillWidth().FontSize(11).TextColor(c.Theme().TextMuted)
+			}
+			sourceBody()
+			return
+		}
 		if diagram.Mode == "source" {
 			sourceBody()
 			return
 		}
-		key := diagramKey{b.Code(), c.Theme().Dark}
-		state := r.states[key]
 		if near {
 			if state == nil {
 				state = &diagramPreview{}
@@ -295,13 +395,8 @@ func (r *Runtime) mermaid(c *ui.Context, b *markdown.CodeBlockView) {
 		}
 		if state != nil {
 			state.mu.Lock()
-			bitmap, failure := state.bitmap, state.failure
+			bitmap := state.bitmap
 			state.mu.Unlock()
-			if failure != "" {
-				ui.Text(c, v.Labels.Failed).FontSize(11).TextColor(c.Theme().Warning).Tooltip(failure)
-				sourceBody()
-				return
-			}
 			if bitmap != nil && near {
 				w, h := bitmap.Size()
 				ui.Image(c, bitmap).Width(float32(w) / 2).MaxWidthPercent(100).AspectRatio(float32(w) / float32(h)).Label(v.Labels.Image)

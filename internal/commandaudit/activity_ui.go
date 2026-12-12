@@ -24,7 +24,7 @@ func activityUISource(r *Report, rel string, file *ast.File) {
 		aliases[name] = path
 		allowed := []string{"maps", "slices", "github.com/egoist/mygo/ui"}
 		if view {
-			allowed = []string{"fmt", "math", "time", "github.com/egoist/mygo/ui", "xggit/internal/activityview"}
+			allowed = []string{"fmt", "math", "time", "github.com/egoist/mygo/ui", "xggit/internal/activityview", "xggit/internal/viewui"}
 		}
 		if !host && (!slices.Contains(allowed, path) || name == "." || name == "_") {
 			r.Violations = append(r.Violations, "activity UI imports authority: "+rel+":"+path)

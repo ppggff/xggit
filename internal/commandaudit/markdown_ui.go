@@ -192,7 +192,7 @@ func markdownUISource(r *Report, rel string, file *ast.File) {
 					}
 				case *ast.SelectorExpr:
 					if view {
-						if pkg, ok := x.X.(*ast.Ident); ok && aliases[pkg.Name] == "github.com/egoist/mygo/ui" && !slices.Contains([]string{"Bitmap", "Box", "ButtonBase", "Center", "Color", "Column", "Context", "Element", "Icon", "Image", "LeftToRight", "MustParseSVG", "Popover", "RoleButton", "RoleGroup", "Row", "SVG", "Scroll", "ScrollState", "Segmented", "Spacer", "Stretch", "Text"}, x.Sel.Name) {
+						if pkg, ok := x.X.(*ast.Ident); ok && aliases[pkg.Name] == "github.com/egoist/mygo/ui" && !slices.Contains([]string{"Bitmap", "Box", "Button", "InputEvent", "InputKeyDown", "KeyEnter", "KeyUp", "KeyDown", "KeyEscape", "ButtonBase", "Center", "Color", "Column", "Context", "Element", "Icon", "Image", "LeftToRight", "MustParseSVG", "Popover", "RoleButton", "RoleGroup", "Row", "SVG", "Scroll", "ScrollState", "Segmented", "Spacer", "Stretch", "Text"}, x.Sel.Name) {
 							r.Violations = append(r.Violations, "Markdown renderer uses unreviewed SDK entry: "+key)
 						}
 					}

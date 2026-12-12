@@ -47,7 +47,7 @@ func Begin(c *ui.Context) Slots {
 		s.Header = ui.Column(c).FillWidth().Shrink(0)
 		ui.Box(c).FillWidth().Height(1).Shrink(0).Background(c.Theme().Border)
 		s.Content = ui.Column(c).Grow(1).FillWidth().MinWidth(0).MinHeight(0)
-		s.Status = ui.Column(c).Absolute().Right(12).Bottom(12).Width(min(360, max(180, width-24))).AlignItems(ui.End)
+		s.Status = ui.Column(c).Absolute().Right(12).Bottom(12).MaxWidth(min(360, max(180, width-24))).AlignItems(ui.End)
 	})
 	return s
 }
@@ -299,7 +299,7 @@ func (r *Runtime) RenderHeader(c *ui.Context, frame shellview.Header) (Slots, Re
 }
 func RenderStatus(c *ui.Context, v shellview.Status) Report {
 	report := Report{Scene: v.Scene, Token: v.Token}
-	root := ui.Column(c.Key("notifications")).FillWidth().MinWidth(0).AlignItems(ui.End).Gap(6)
+	root := ui.Column(c.Key("notifications")).MinWidth(0).AlignItems(ui.End).Gap(6)
 	const automatic, expanded, collapsed = "automatic", "expanded", "collapsed"
 	display := ui.Local(root, "display", func() string { return automatic })
 	lastUpdate := ui.Local(root, "last-update", func() string { return "" })
@@ -321,6 +321,17 @@ func RenderStatus(c *ui.Context, v shellview.Status) Report {
 		}
 		showActive := *display != collapsed && v.Active.ID != ""
 		showHistory := *display == expanded
+		// Keep the idle corner hit area as small as the bell. A copy acknowledgement
+		// doesn't need to cover the same width as an expanded notification history.
+		width, _ := c.Size()
+		switch {
+		case showHistory || v.ProgressLabel != "" || showActive && (v.Active.Failure || v.Active.Copy.Key != "" || v.Active.Action.Key != ""):
+			root.Width(min(360, max(180, width-24)))
+		case showActive:
+			root.Width(128)
+		default:
+			root.Width(28)
+		}
 		if showActive && v.Seconds > 0 {
 			c.After(time.Duration(float64(v.Seconds) * float64(time.Second)))
 		}

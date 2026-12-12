@@ -28,6 +28,10 @@ func TestMermaidNativeUIOnlyReturnsFiniteSemanticActions(t *testing.T) {
 	for _, failed := range []bool{false, true} {
 		source := "```mermaid\ngraph LR\n A --> B\n```\n"
 		frame := diagramFixture(source)
+		v := frame.Values()
+		v.Labels.Details, v.Labels.HideDetails, v.Labels.Copied = "详情", "收起详情", "已复制"
+		block, _ := frame.CodeBlock(1)
+		frame = markdownview.New(v, nil, []markdownview.CodeBlock{block})
 		r := New("body", previewresource.Client{}, &DiagramBudget{})
 		d := parser.New(parser.Default)
 		d.Set(source)
@@ -60,6 +64,22 @@ func TestMermaidNativeUIOnlyReturnsFiniteSemanticActions(t *testing.T) {
 		}
 		if len(actions) != 1 || actions[0].Kind != CopyDiagram || actions[0].Index != 1 || actions[0].Key != "fixed-domain-key" {
 			t.Fatal("copy lost frozen block", actions)
+		}
+		r.CopyCompleted(1, block.Key)
+		tt.Frame()
+		if !tt.HasText("已复制") {
+			t.Fatal("missing copy feedback", tt.Texts())
+		}
+		if failed {
+			if tt.HasText("图形") {
+				t.Fatal("graph appears selected in fallback")
+			}
+			if err := tt.Click("详情"); err != nil || !tt.HasText("fixture error") {
+				t.Fatal(err, tt.Texts())
+			}
+			if len(actions) != 1 {
+				t.Fatal("detail toggle changed document", actions)
+			}
 		}
 		if err := tt.Click("源码"); err != nil {
 			t.Fatal(err)

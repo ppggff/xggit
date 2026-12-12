@@ -73,6 +73,7 @@ type pageReading struct {
 	MatchTarget                                          *searchread.Target
 	MatchSelectedTargets                                 []searchread.Target
 	Zoom                                                 float32
+	ImageFit                                             bool
 }
 type inputPosition struct {
 	Anchor, Caret int
@@ -631,7 +632,7 @@ func captureReading(p *page) *pageReading {
 	p.captureTagComponentPose()
 	p.captureInfoComponentPose()
 	p.captureSearchComponentPose()
-	v := &pageReading{TagX: p.tagX, TagY: p.tagY, ImageX: p.imageX, ImageY: p.imageY, InfoX: p.infoX, InfoY: p.infoY, ConditionX: p.historyConditionX, ConditionY: p.historyConditionY, History: p.historyPosition, Files: p.filesPosition, FilesAnchor: p.filesAnchor, Blame: p.blameViewport(), Matches: p.searchViewport(), GraphX: p.graphX, SearchX: p.searchContextX, SearchY: p.searchContextY, MatchRow: p.matchRow, Zoom: p.zoom}
+	v := &pageReading{TagX: p.tagX, TagY: p.tagY, ImageX: p.imageX, ImageY: p.imageY, InfoX: p.infoX, InfoY: p.infoY, ConditionX: p.historyConditionX, ConditionY: p.historyConditionY, History: p.historyPosition, Files: p.filesPosition, FilesAnchor: p.filesAnchor, Blame: p.blameViewport(), Matches: p.searchViewport(), GraphX: p.graphX, SearchX: p.searchContextX, SearchY: p.searchContextY, MatchRow: p.matchRow, Zoom: p.zoom, ImageFit: p.imageFit}
 	if p.kind == "search" && v.Matches.Row >= 0 && v.Matches.Row < len(p.matches) {
 		hit := p.matches[v.Matches.Row]
 		v.MatchesAnchor = &searchread.Target{Path: hit.Path, Line: hit.Line}
@@ -742,7 +743,7 @@ func restorePageReading(p *page, v *pageReading) {
 	p.restoreBlamePosition(v.Blame)
 	p.restoreSearchPosition(v.Matches)
 	p.searchContextX, p.searchContextY = v.SearchX, v.SearchY
-	p.zoom = v.Zoom
+	p.zoom, p.imageFit = v.Zoom, v.ImageFit
 }
 
 // Window geometry uses the same per-instance state directory, including QA.

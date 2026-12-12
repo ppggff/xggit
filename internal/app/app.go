@@ -442,6 +442,7 @@ type page struct {
 	diffContext                              string
 	infoOpen                                 bool
 	zoom                                     float32
+	imageFit                                 bool
 	repo                                     *gitread.Repo
 	title, kind                              string
 	historyJob, detailJob, statsJob, fileJob job

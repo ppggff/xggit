@@ -526,6 +526,7 @@ type AppPageReading struct {
 	MatchTarget          *SearchreadTarget
 	MatchSelectedTargets []SearchreadTarget
 	Zoom                 float32
+	ImageFit             bool `json:",omitempty"`
 }
 
 type SearchreadTarget struct {

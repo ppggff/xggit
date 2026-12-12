@@ -1023,6 +1023,7 @@ func encodeAppPageReading(v pageReading) workspacesnapshot.AppPageReading {
 	out.MatchTarget = snapshotPointer(v.MatchTarget, func(v0 searchread.Target) workspacesnapshot.SearchreadTarget { return encodeSearchreadTarget(v0) })
 	out.MatchSelectedTargets = snapshotSlice(v.MatchSelectedTargets, func(v0 searchread.Target) workspacesnapshot.SearchreadTarget { return encodeSearchreadTarget(v0) })
 	out.Zoom = v.Zoom
+	out.ImageFit = v.ImageFit
 	return out
 }
 func decodeAppPageReading(v workspacesnapshot.AppPageReading) pageReading {
@@ -1072,6 +1073,7 @@ func decodeAppPageReading(v workspacesnapshot.AppPageReading) pageReading {
 	out.MatchTarget = snapshotPointer(v.MatchTarget, func(v0 workspacesnapshot.SearchreadTarget) searchread.Target { return decodeSearchreadTarget(v0) })
 	out.MatchSelectedTargets = snapshotSlice(v.MatchSelectedTargets, func(v0 workspacesnapshot.SearchreadTarget) searchread.Target { return decodeSearchreadTarget(v0) })
 	out.Zoom = v.Zoom
+	out.ImageFit = v.ImageFit
 	return out
 }
 func encodeSearchreadTarget(v searchread.Target) workspacesnapshot.SearchreadTarget {

@@ -22,6 +22,7 @@ type Reading struct {
 	Version uint64
 }
 type Labels struct {
+	Clear, Details, HideDetails                             string
 	Outline, Filter, FilterPlaceholder, Heading, NoHeadings string
 	Graph, Source, Copy, Failed, Loading, Waiting, Image    string
 	CodeCopy, CopyLabel, Copied                             string

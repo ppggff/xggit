@@ -39,7 +39,7 @@ func rememberDetail(p *page) {
 		bodyImageData: p.bodyImageData, sourcePath: p.sourcePath, sourceRev: p.sourceRev, raw: p.raw,
 		diffHeaders: p.diffHeaders, fullContext: p.fullContext, diffContext: p.diffContext, diffSize: p.diffSize,
 		module: p.module, largeFile: p.largeFile, fileSize: p.fileSize, message: p.message,
-		preview: p.preview, zoom: p.zoom, imageX: p.imageX, imageY: p.imageY,
+		preview: p.preview, zoom: p.zoom, imageFit: p.imageFit, imageX: p.imageX, imageY: p.imageY,
 		markdownInstance: p.markdownInstance, md: p.md, diagramModes: maps.Clone(p.diagramModes),
 		artifactKind: p.artifactKind, artifactName: p.artifactName,
 	}

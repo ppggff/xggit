@@ -52,6 +52,7 @@ type Palette struct {
 }
 
 type Values struct {
+	SampleText, SampleBackground                                             ui.Color
 	Scene, Token, Name, Query, Hex, NameLifetime, QueryLifetime, HexLifetime string
 	Role, RoleLabel, GroupLabel, BaseLabel, Error, Warning, DraftID          string
 	Open, Preview, ModifiedOnly, Busy, TransferBusy, CanSave                 bool
