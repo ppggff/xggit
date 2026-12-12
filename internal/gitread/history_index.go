@@ -14,20 +14,43 @@ import (
 // make subsequent pages independent of changing refs and of previous requests.
 // No process, pipe or mutable cursor is retained between page reads.
 type HistoryIndex struct {
-	binding     *Binding
-	endpoint    SSHConfig
-	path        string
-	query       Query
-	ids         []string
-	shallow     map[string]bool
-	prefixOnly  bool
-	prefixStamp string
+	binding      *Binding
+	endpoint     SSHConfig
+	path         string
+	common       string
+	probePath    string
+	probeVersion string
+	query        Query
+	ids          []string
+	shallow      map[string]bool
+	prefixOnly   bool
+	prefixStamp  string
 	// Transport hint for the next progressive window, never a read cursor.
 	summaryBatch int
 }
 
 func (h *HistoryIndex) SameLocation(r *Repo) bool {
 	return h != nil && r != nil && h.endpoint.ID() == r.Endpoint.ID() && h.path == r.Path
+}
+
+// CanReuseSummaries admits data only. The new traversal and its tasks always
+// use the incoming binding. At startup, opening the repository and verifying
+// the configured Git run concurrently. The latter can fill in the previously
+// empty path and version without changing the executable used by the former.
+func (h *HistoryIndex) CanReuseSummaries(r *Repo, next *Binding) bool {
+	if next == nil || !h.SameLocation(r) || h.common != r.Common || h.binding == nil {
+		return false
+	}
+	if h.binding.info.ConfigurationID == next.info.ConfigurationID {
+		return true
+	}
+	prior := h.binding.executor
+	if h.probePath == "" || h.probeVersion == "" || h.probePath != r.Capabilities.localProbePath ||
+		h.probeVersion != r.Capabilities.GitVersion {
+		return false
+	}
+	prior.Path, prior.Version = h.probePath, h.probeVersion
+	return prior == next.executor
 }
 
 func (h *HistoryIndex) Matches(r *Repo, q Query) bool {
@@ -60,7 +83,12 @@ func (h *HistoryIndex) Len() int               { return len(h.ids) }
 func (h *HistoryIndex) Position(id string) int { return slices.Index(h.ids, id) }
 
 func (r *Repo) newHistoryIndex(ctx context.Context, q Query) *HistoryIndex {
-	h := &HistoryIndex{binding: BindingFromContext(ctx), endpoint: endpointConfiguration(ExecutorFromContext(ctx).SSH), path: r.Path, query: q, shallow: r.shallowIDs}
+	h := &HistoryIndex{binding: BindingFromContext(ctx), endpoint: endpointConfiguration(ExecutorFromContext(ctx).SSH), path: r.Path, common: r.Common, query: q, shallow: r.shallowIDs}
+	// A background refresh can replace the repo descriptor without changing
+	// its identity. Keep the original probe only for the binding that ran it.
+	if e := h.binding.executor; h.binding == r.binding && e.SSH.Host == "" && e.Path == "" && e.Version == "" {
+		h.probePath, h.probeVersion = r.Capabilities.localProbePath, r.Capabilities.GitVersion
+	}
 	h.query.Tips = slices.Clone(q.Tips)
 	h.query.Filters = slices.Clone(q.Filters)
 	h.query.Exact = slices.Clone(q.Exact)

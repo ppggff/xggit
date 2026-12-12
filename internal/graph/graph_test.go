@@ -34,7 +34,8 @@ func TestLanes(t *testing.T) {
 		t.Fatalf("layout %+v", l)
 	}
 	for _, r := range l.Rows {
-		for _, e := range r.edges {
+		for j := range r.EdgeCount() {
+			e := r.Edge(j)
 			if e.From < 0 || e.To < 0 || e.From >= l.Lanes || e.To >= l.Lanes {
 				t.Fatal("bad edge")
 			}
@@ -67,7 +68,8 @@ func TestNodesOccupyBothLanesAndColorsFollowPaths(t *testing.T) {
 	}
 	// Every entering/outgoing graph segment must stay inside the allocated lanes.
 	for _, row := range l.Rows {
-		for _, edge := range row.edges {
+		for j := range row.EdgeCount() {
+			edge := row.Edge(j)
 			if edge.Key == "" || edge.From >= l.Lanes || edge.To >= l.Lanes {
 				t.Fatal("invalid colored edge")
 			}

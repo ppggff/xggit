@@ -34,7 +34,7 @@ func TestBranchWindowsValidateSourceAndKeepNewExecutionBinding(t *testing.T) {
 	if err != nil || len(first.Commits) != 1 {
 		t.Fatal(err)
 	}
-	stamp := repo.BranchHistoryStamp(ctx)
+	stamp := repo.MessageHistoryStamp(ctx)
 	newBinding := gitread.NewBinding(gitread.Executor{})
 	next := gitread.WithBinding(ctx, newBinding)
 	second, ok := memo.lookup(next, repo, stamp, req)
@@ -62,14 +62,19 @@ func TestBranchWindowsValidateSourceAndKeepNewExecutionBinding(t *testing.T) {
 	if err != nil || len(full.Commits) != 2 || full.More {
 		t.Fatal("wrong full traversal", err)
 	}
+	git("config", "i18n.logOutputEncoding", "ISO-8859-1")
+	if _, ok := memo.lookup(ctx, repo, repo.MessageHistoryStamp(ctx), req); ok {
+		t.Fatal("changed Git encoding retained cached window")
+	}
+	git("config", "--unset", "i18n.logOutputEncoding")
 	git("branch", "new-ref", "HEAD~1")
-	if _, ok := memo.lookup(ctx, repo, repo.BranchHistoryStamp(ctx), req); ok {
+	if _, ok := memo.lookup(ctx, repo, repo.MessageHistoryStamp(ctx), req); ok {
 		t.Fatal("changed refs retained cached window")
 	}
 	if err := os.WriteFile(filepath.Join(repo.Common, "info", "grafts"), nil, 0600); err != nil {
 		t.Fatal(err)
 	}
-	if repo.BranchHistoryStamp(ctx) != "" {
+	if repo.MessageHistoryStamp(ctx) != "" {
 		t.Fatal("legacy grafts should bypass the cache")
 	}
 	canceled, cancel := context.WithCancel(ctx)

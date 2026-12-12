@@ -45,7 +45,12 @@ func (r processGitRunner) makeCommand(ctx context.Context, q gitQuery) *readComm
 func (r processGitRunner) Run(parent context.Context, q gitQuery) gitResult {
 	ctx, cancel := queryContext(WithExecutor(parent, r.executor), q)
 	defer cancel()
-	return executeBuffered(ctx, q, r.makeCommand(ctx, q), commandFailure)
+	cmd := r.makeCommand(ctx, q)
+	result := executeBuffered(ctx, q, cmd, commandFailure)
+	if q.Probe && result.Err == nil && r.executor.SSH.Host == "" {
+		result.localProbePath = cmd.Path
+	}
+	return result
 }
 func normalizedExit(err error) error {
 	var exit *exec.ExitError

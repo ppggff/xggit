@@ -97,14 +97,19 @@ func (r *Repo) Observe(ctx context.Context, working bool, selectedPath string) (
 	return RepositoryObservation{fmt.Sprintf("%x", refHash.Sum(nil)), fmt.Sprintf("%x", workHash.Sum(nil))}, ctx.Err()
 }
 
+func plainLocalHistory(common string) bool {
+	if common == "" || os.Getenv("GIT_GRAFT_FILE") != "" || os.Getenv("GIT_SHALLOW_FILE") != "" {
+		return false
+	}
+	_, err := os.Lstat(filepath.Join(common, "info", "grafts"))
+	return os.IsNotExist(err)
+}
+
 // BranchHistoryStamp validates local ref storage, HEAD and shallow boundaries
 // via Git. Histories with legacy or environment-selected grafts take the normal
 // uncached path. Cache misses and explicit refreshes always perform a full read.
 func (r *Repo) BranchHistoryStamp(ctx context.Context) string {
-	if r.Endpoint.Host != "" || r.Shallow || os.Getenv("GIT_GRAFT_FILE") != "" || os.Getenv("GIT_SHALLOW_FILE") != "" {
-		return ""
-	}
-	if _, err := os.Lstat(filepath.Join(r.Common, "info", "grafts")); !os.IsNotExist(err) {
+	if r.Endpoint.Host != "" || r.Shallow || !plainLocalHistory(r.Common) {
 		return ""
 	}
 	ctx = r.Context(ctx)

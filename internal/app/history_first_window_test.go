@@ -4,8 +4,12 @@ import (
 	"bytes"
 	"fmt"
 	"os/exec"
+	"slices"
+	"strings"
 	"testing"
 	"time"
+
+	"xggit/internal/diagnostic"
 )
 
 func TestProgressiveBranchHistoryRetainsLiveSelectionAndReading(t *testing.T) {
@@ -29,6 +33,23 @@ func TestProgressiveBranchHistoryRetainsLiveSelectionAndReading(t *testing.T) {
 		fmt.Fprintf(&records, "reset refs/heads/topic-%03d\nfrom :2090\n\n", i)
 	}
 	git(records.String(), "fast-import", "--quiet")
+	store := diagnostic.Default
+	diagnostic.Default = diagnostic.New()
+	t.Cleanup(func() { diagnostic.Default = store })
+	diagnostic.Default.Configure(diagnostic.Config{Level: "debug", CaptureGit: true})
+	summaryInput := func() int64 {
+		var total int64
+		for _, e := range diagnostic.Default.Snapshot() {
+			if e.Operation == "log" && e.Detail != nil && slices.Contains(e.Detail.Args, "--stdin") {
+				for _, arg := range e.Detail.Args {
+					if strings.HasSuffix(arg, "%x00%s") {
+						total += e.Detail.InputBytes
+					}
+				}
+			}
+		}
+		return total
+	}
 	readRun(t, a, wait, "repo.open", uiCommandArgs{Path: dir})
 	s := a.current()
 	p := s.current()
@@ -49,6 +70,19 @@ func TestProgressiveBranchHistoryRetainsLiveSelectionAndReading(t *testing.T) {
 	scope := func(name string) UICommandResult {
 		return a.ExecuteUICommand(a.pageExportRequest("history.scope", uiCommandArgs{Page: p.id, Mode: "only", Target: "refs/heads/" + name}))
 	}
+	// In the native startup path the first open can finish with the default
+	// executor before its independent version probe is installed.
+	a.verifyStartupGit()
+	for a.git.job.busy {
+		next()
+	}
+	if a.git.active == nil || p.historyIndex.Binding().Executor() == *a.git.active {
+		t.Fatal("startup verification did not complete the executor descriptor")
+	}
+	loaded := summaryInput()
+	if loaded == 0 {
+		t.Fatal("initial summary read missing from trace")
+	}
 	initial := scope("topic-001")
 	for p.historyJob.busy || p.detailJob.busy {
 		next()
@@ -56,6 +90,9 @@ func TestProgressiveBranchHistoryRetainsLiveSelectionAndReading(t *testing.T) {
 	if len(p.commits) != 2090 {
 		st, _ := a.UICommandResult(initial.RequestID)
 		t.Fatalf("uninterrupted %d %+v err=%v", len(p.commits), st.Tasks, st.Error)
+	}
+	if extra := summaryInput() - loaded; extra != 0 {
+		t.Fatalf("branch subset reread known summaries, %d input bytes", extra)
 	}
 	r := scope("topic-000")
 	next()
@@ -108,6 +145,7 @@ func TestProgressiveBranchHistoryRetainsLiveSelectionAndReading(t *testing.T) {
 		t.Fatal(got.Error)
 	}
 	priorUndo := len(s.undo.past)
+	beforeDeep := summaryInput()
 	deepScope := scope("main")
 	next()
 	if p.historyStart == 0 || len(p.commits) != 200 || p.commit.OID != deep {
@@ -118,6 +156,9 @@ func TestProgressiveBranchHistoryRetainsLiveSelectionAndReading(t *testing.T) {
 	}
 	if done, _ := a.UICommandResult(deepScope.RequestID); done.Status != "completed" || p.historyStart != 0 || p.commit.OID != deep || len(s.undo.past) != priorUndo+1 {
 		t.Fatal("full window lost deep cursor or wrote duplicate undo", done.Error)
+	}
+	if extra := summaryInput() - beforeDeep; extra != int64(10*(len(deep)+1)) {
+		t.Fatalf("expected only ten missing IDs on stdin, got %d bytes", extra)
 	}
 	undo := a.ExecuteUICommand(a.pageExportRequest("history.undo", uiCommandArgs{}))
 	for p.historyJob.busy || p.detailJob.busy {

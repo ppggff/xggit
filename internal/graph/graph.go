@@ -9,18 +9,42 @@ type Edge struct {
 	Key            string
 	Source, Target string
 }
+
+// A child-to-parent path can pass through thousands of rows. Its immutable
+// identity is shared, while each segment stores only its destination lane.
+type edgePath struct {
+	key, source, target string
+}
+
+type segment struct {
+	path *edgePath
+	to   int
+}
+
 type Row struct {
 	ColorKey string
 	Commit   gitread.Commit
 	Lane     int
-	edges    []Edge
+	edges    []segment
+	incoming int
 	Boundary bool
 	Hidden   int
 }
 
 // Edges are immutable once Build publishes a row. Readers can share its
 // geometry across snapshots and only receive individual edges by value.
-func (r Row) Edge(i int) Edge   { return r.edges[i] }
+func (r Row) Edge(i int) Edge {
+	s := r.edges[i]
+	e := Edge{From: i, To: s.to, End: 1, Key: s.path.key, Source: s.path.source, Target: s.path.target}
+	// Incoming lanes are dense and in column order. Only the node's lane
+	// ends at mid-row. Outgoing paths follow and all start at the node.
+	if i >= r.incoming {
+		e.From, e.Start = r.Lane, .5
+	} else if i == r.Lane {
+		e.End = .5
+	}
+	return e
+}
 func (r Row) EdgeCount() int    { return len(r.edges) }
 func (r Row) EdgeCapacity() int { return cap(r.edges) }
 
@@ -59,11 +83,13 @@ func Build(cs []gitread.Commit, folds map[string]bool) Layout {
 		}
 	}
 	type vertex struct {
-		color, origin string
-		column        int // one-based, zero when absent from the frontier
+		color  string
+		path   *edgePath
+		column int // one-based, zero when absent from the frontier
 	}
 	vertices := make([]vertex, len(cs))
 	var lanes, scratch, parentIDs []int
+	var paths []edgePath
 	out := Layout{Lanes: 1}
 	if len(cs) > 0 {
 		out.Rows = make([]Row, 0, len(cs)-len(hidden))
@@ -120,30 +146,41 @@ func Build(cs []gitread.Commit, folds map[string]bool) Layout {
 		for i, k := range after {
 			vertices[k].column = i + 1
 		}
-		row.edges = make([]Edge, 0, len(after)+len(parentIDs))
-		for i, k := range before {
-			v := &vertices[k]
-			if k == id {
-				if exists {
-					row.edges = append(row.edges, Edge{i, pos, 0, .5, v.color, v.origin, c.OID})
-				}
-				continue
-			}
-			row.edges = append(row.edges, Edge{i, v.column - 1, 0, 1, v.color, v.origin, cs[k].OID})
+		// A new tip sits just beyond the previous frontier and has no
+		// incoming segment. The remaining lanes retain their original order.
+		row.incoming = len(before)
+		if !exists {
+			row.incoming--
 		}
+		row.edges = make([]segment, 0, row.incoming+len(parentIDs))
+		for i, k := range before[:row.incoming] {
+			v := &vertices[k]
+			to := v.column - 1
+			if k == id {
+				to = i
+			}
+			row.edges = append(row.edges, segment{v.path, to})
+		}
+		node.path = nil
 		for _, k := range parentIDs {
 			v := &vertices[k]
-			row.edges = append(row.edges, Edge{pos, v.column - 1, .5, 1, v.color, c.OID, cs[k].OID})
-			if v.origin == "" {
-				v.origin = c.OID
+			// Allocate stable identities in small blocks. No row keeps the
+			// whole input or the transient vertex table alive.
+			if len(paths) == 0 {
+				paths = make([]edgePath, min(256, len(cs)))
 			}
-		}
-		if len(row.edges) == 0 {
-			row.edges = nil
+			path := &paths[0]
+			paths = paths[1:]
+			*path = edgePath{v.color, c.OID, cs[k].OID}
+			row.edges = append(row.edges, segment{path, v.column - 1})
+			// A later child may join this lane without replacing the first
+			// child's identity on subsequent passing segments.
+			if v.path == nil {
+				v.path = path
+			}
 		}
 		out.Lanes = max(out.Lanes, max(len(before), len(after)))
 		out.Rows = append(out.Rows, row)
-		node.origin = ""
 		lanes, scratch = after, before
 	}
 	return out

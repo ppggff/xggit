@@ -11,6 +11,7 @@ import (
 var ErrGitUnavailable = errors.New("Git unavailable or required read-only options unsupported")
 
 type Capabilities struct {
+	localProbePath    string // runtime-only evidence from the actual --version process
 	GitVersion        string
 	ObjectFormat      string
 	PartialClone      bool
@@ -31,6 +32,7 @@ func probeGit(parent context.Context, path string) (info Capabilities, err error
 		return info, fmt.Errorf("%w: %w", ErrGitUnavailable, result.Err)
 	}
 	info.GitVersion = strings.TrimSpace(string(result.Output))
+	info.localProbePath = result.localProbePath
 	return info, nil
 }
 

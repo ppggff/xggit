@@ -18,6 +18,7 @@ type gitQuery struct {
 	Probe, AcceptExitOne           bool
 }
 type gitResult struct {
+	localProbePath string
 	Output, Stderr []byte
 	ExitCode       int // -1 when no normal child exit is available
 	Err            error

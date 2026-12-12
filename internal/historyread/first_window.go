@@ -35,7 +35,7 @@ func (b *BranchWindows) First(ctx context.Context, repo *gitread.Repo, req Windo
 	}
 	var next PendingWindow
 	if b != nil {
-		next.stamp = windowStamp(ctx, repo, req.Query)
+		next.stamp = repo.MessageHistoryStamp(ctx)
 		if next.stamp != "" {
 			next.cache = b
 			if hit, ok := b.lookup(ctx, repo, next.stamp, req); ok {
@@ -78,6 +78,9 @@ func (b *BranchWindows) First(ctx context.Context, repo *gitread.Repo, req Windo
 	if next.cached != nil {
 		commits = cloneBranchWindow(WindowResult{Commits: next.cached.Commits[start : start+count]}).Commits
 	} else if req.Compact {
+		if next.stamp == "" {
+			req.Previous = nil
+		}
 		var err error
 		commits, err = next.index.ReadSummaries(ctx, start, count, req.Previous)
 		if err != nil {
@@ -126,9 +129,13 @@ func (n *PendingWindow) Complete(ctx context.Context, repo *gitread.Repo, req Wi
 	}
 	req.Index = n.index
 	req.All = true
+	if n.stamp == "" {
+		// No trustworthy local source (e.g. shallow history or grafts).
+		req.Previous = nil
+	}
 	w, err := ReadWindow(ctx, repo, req)
 	if err == nil && n.cache != nil {
-		n.cache.remember(ctx, repo, n.stamp, req.Query, w)
+		n.cache.remember(ctx, repo, n.stamp, w)
 	}
 	return w, err
 }

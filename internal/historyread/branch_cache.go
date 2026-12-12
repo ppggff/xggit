@@ -103,7 +103,8 @@ func (b *BranchWindows) Read(ctx context.Context, repo *gitread.Repo, req Window
 	if repo == nil || ctx.Err() != nil || repo.Endpoint.Host != "" || !q.BranchTraversal() || len(req.Folds)+len(req.Anchors)+len(req.Prefix) != 0 || q.Skip != 0 || req.RestoreCount != 0 {
 		return ReadWindow(ctx, repo, req)
 	}
-	stamp := repo.BranchHistoryStamp(ctx)
+	// Even an unfiltered traversal contains Git-formatted subjects.
+	stamp := repo.MessageHistoryStamp(ctx)
 	if stamp != "" {
 		if w, ok := b.lookup(ctx, repo, stamp, req); ok {
 			w = cloneBranchWindow(w)
@@ -117,10 +118,10 @@ func (b *BranchWindows) Read(ctx context.Context, repo *gitread.Repo, req Window
 	if err != nil || stamp == "" {
 		return w, err
 	}
-	b.remember(ctx, repo, stamp, q, w)
+	b.remember(ctx, repo, stamp, w)
 	return w, ctx.Err()
 }
-func (b *BranchWindows) remember(ctx context.Context, repo *gitread.Repo, stamp string, query gitread.Query, w WindowResult) {
+func (b *BranchWindows) remember(ctx context.Context, repo *gitread.Repo, stamp string, w WindowResult) {
 	saved := w
 	size := windowSize(saved)
 	if size > cachedLayoutBytes {
@@ -129,7 +130,7 @@ func (b *BranchWindows) remember(ctx context.Context, repo *gitread.Repo, stamp 
 		saved.Graph = graph.Layout{}
 		size = windowSize(saved)
 	}
-	if size > branchWindowBytes || windowStamp(ctx, repo, query) != stamp {
+	if size > branchWindowBytes || repo.MessageHistoryStamp(ctx) != stamp {
 		return
 	}
 	saved = cloneBranchWindow(saved)

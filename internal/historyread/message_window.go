@@ -7,12 +7,6 @@ import (
 	"xggit/internal/gitread"
 )
 
-func windowStamp(ctx context.Context, repo *gitread.Repo, q gitread.Query) string {
-	if q.MessageTraversal() {
-		return repo.MessageHistoryStamp(ctx)
-	}
-	return repo.BranchHistoryStamp(ctx)
-}
 func (n *PendingWindow) firstMessage(ctx context.Context, repo *gitread.Repo, req WindowRequest, cursor string) (WindowResult, *PendingWindow, error) {
 	if n.stamp == "" {
 		w, err := ReadWindow(ctx, repo, req)
@@ -39,7 +33,7 @@ func (n *PendingWindow) firstMessage(ctx context.Context, repo *gitread.Repo, re
 	}
 	if index.TotalKnown() {
 		if n.cache != nil {
-			n.cache.remember(ctx, repo, n.stamp, req.Query, w)
+			n.cache.remember(ctx, repo, n.stamp, w)
 		}
 		return w, nil, nil
 	}
@@ -59,7 +53,7 @@ func (n *PendingWindow) fullMessage(ctx context.Context, repo *gitread.Repo, req
 	}
 	w, err := layoutWindow(ctx, WindowResult{Commits: commits, Index: index, More: len(commits) < index.Len()}, nil)
 	if err == nil && n.cache != nil {
-		n.cache.remember(ctx, repo, n.stamp, req.Query, w)
+		n.cache.remember(ctx, repo, n.stamp, w)
 	}
 	return w, err
 }

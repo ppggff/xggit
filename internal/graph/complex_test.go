@@ -8,6 +8,24 @@ import (
 	"xggit/internal/gitread"
 )
 
+func BenchmarkWideHistoryLayout(b *testing.B) {
+	const lanes = 24
+	cs := make([]gitread.Commit, 16384)
+	for i := range cs {
+		cs[i].OID = fmt.Sprintf("%040x", i+1)
+		if i+lanes < len(cs) {
+			cs[i].Parents = []string{fmt.Sprintf("%040x", i+lanes+1)}
+		}
+	}
+	b.ReportAllocs()
+	for b.Loop() {
+		layout := Build(cs, nil)
+		if layout.Lanes != lanes || len(layout.Rows) != len(cs) {
+			b.Fatal("unexpected layout")
+		}
+	}
+}
+
 func TestWideNestedLayoutsMatchReference(t *testing.T) {
 	random := rand.New(rand.NewSource(731))
 	for sample := 0; sample < 80; sample++ {
@@ -35,7 +53,7 @@ func TestWideNestedLayoutsMatchReference(t *testing.T) {
 				}
 			}
 			for _, choice := range []map[string]bool{nil, folds} {
-				got, want := Build(window, choice), referenceLayout(window, choice)
+				got, want := expandedLayout(Build(window, choice)), referenceLayout(window, choice)
 				if !reflect.DeepEqual(got, want) {
 					t.Fatalf("geometry changed sample=%d end=%d folded=%v", sample, end, len(choice) > 0)
 				}

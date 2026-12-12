@@ -10633,8 +10633,8 @@
     },
     "internal/app/history_read_result.go:*App.beginHistoryRead": {
       "kind": "execution",
-      "digest": "2b29ee5dcbbf2be5a2ffc69cee7e8794df0eac901813e86fc290ebed372ac483",
-      "reason": "正式读取以重新准入的绑定校验同页未过滤索引。未命中沿原读取，补全与分页保持原代次及取消。 显式刷新保留原失败查询，不登记新的用户搜索尝试；同一原任务继续校验并发布读取结果。在原绑定和仓库范围内复用相同对象，首批与递增窗口依次沿原读取任务发布。"
+      "digest": "7a912f53d10abf90aed8d864db4845b5cb4db5f43e986c248ba0da87f6b99ac0",
+      "reason": "本地分支补全可沿用首批已准入的同页摘要。启动验证补齐路径和版本时须匹配原仓库实例的执行绑定、实际 Git 路径、版本和配置。仅复用数据，查询、执行、任务代次、撤销与选择发布检查不变，远端续读不保留旧窗口。"
     },
     "internal/app/history_read_result.go:*App.continueCommandHistoryResult": {
       "digest": "90bd7591337cf6b03122372b491a776b2aad25b22eb21e344cfa6f632dddc074",
@@ -13093,8 +13093,8 @@
     },
     "internal/historyread/branch_cache.go:*BranchWindows.Read": {
       "kind": "execution",
-      "reason": "在原读取上下文核对 Git 指纹、范围和加载策略；限制每仓库会话的保留大小。 只允许无路径、日期、正文和精确选集的引用遍历进入复用路径。 入缓存与返回命中均分离可变数组和折叠映射。 与首屏续读共用缓存准入和容量规则，命中仍返回隔离副本。 将原分支查询交给缓存来源校验，窗口命中条件保持逐项比较。",
-      "digest": "8471505e62fef4cafaf5fff00fe51c76ba0f2cd4a31e2c3d942bf172981c855b"
+      "reason": "读取本地分支缓存时同时核对引用、HEAD 和有效 Git 配置。保留原范围、绑定、分页及隔离复制条件。",
+      "digest": "c5d98323529c2c3aa2604a4531b4e1b41c21dc772a0fdb2a8df46479156faf6c"
     },
     "internal/historyread/branch_cache.go:*BranchWindows.lookup": {
       "kind": "execution",
@@ -13138,18 +13138,18 @@
     },
     "internal/historyread/branch_cache.go:*BranchWindows.remember": {
       "kind": "execution",
-      "reason": "只保留校验指纹一致且符合内存预算的不可变结果。 保存前用该查询对应的 Git 指纹核对来源，并遵守原容量预算。",
-      "digest": "762d0f63e0b3c960e560fa210973b6fc7ddc6acb08adc819c361e97ff627c9eb"
+      "reason": "所有缓存项入库前统一复查含有效配置的来源指纹，保留原容量上限和独立副本。",
+      "digest": "3e00d38d9edbd10f1517ca09f9f133266eb310ea90e03e42a6e86a02da4617af"
     },
     "internal/historyread/first_window.go:*BranchWindows.First": {
       "kind": "execution",
-      "reason": "用精确 Git 索引或经校验的缓存发布有界首批，覆盖当前提交；未达到自动全量条件时保持分页。 本地简单提交信息搜索先取 Git 的有界前缀，已验证的小型命中可以直接返回。无锚点远端读取先返回可用的有界窗口，本地大分支按请求读取摘要并保留原索引。",
-      "digest": "845090848e26221a4db0541b0fe0945d7ed5672317743b0eff341e669dcbd3c5"
+      "reason": "首批本地窗口采用包含 Git 配置的指纹。无法验证来源时丢弃旧摘要，由本次索引决定范围、顺序和锚点。",
+      "digest": "53e59418d02fa208c9333fe33f452244f132b61800710a67af4e567a3235b0e9"
     },
     "internal/historyread/first_window.go:*PendingWindow.Complete": {
       "kind": "execution",
-      "reason": "仅用原仓库、查询及绑定补齐固定索引；由调用方按原任务代次发布。 从原查询和绑定补全搜索；重新核对前缀顺序与来源。远端完成路径依次校验原绑定并推进同一索引，本地缓存和消息补全路径保持隔离。",
-      "digest": "01140a6a63654e4b088804a541bfbd42e564b9facc9f152f23493c1000493b4b"
+      "reason": "本地补全按原绑定和查询读取固定索引，未取得可靠指纹时忽略上一窗口。摘要检查与缺失项读取由 Git 层执行，结果仍交原任务发布。",
+      "digest": "0c1b67c7fe7f4ced2605f8705237cb76ba9c4b409cc80b571ea496c5939e4a3b"
     },
     "internal/historyread/first_window.go:WindowRequest.CanStage": {
       "kind": "execution",
@@ -13203,18 +13203,13 @@
     },
     "internal/historyread/message_window.go:*PendingWindow.firstMessage": {
       "kind": "execution",
-      "reason": "保留 Git 实际匹配顺序；若原光标可能在首批之外则先解析其完整范围。",
-      "digest": "c2962a7a7c130c3234099a9d16bb430815a92cad857e3b16fdf2fd1cef64ea5e"
+      "reason": "首批即读完的搜索沿用原查询和锚点判断，缓存写入改用统一的 Git 来源与配置校验。",
+      "digest": "a547617280d465fd27ab9d3e3de9b4da58f9b067963a51d8aad4db538ca9a06d"
     },
     "internal/historyread/message_window.go:*PendingWindow.fullMessage": {
       "kind": "execution",
-      "reason": "同一查询从 Git 取得准确总数和记录，校验前缀后按原分页策略安装。",
-      "digest": "618c5e54ee0d28f6845cc38564017d28fd2001aa3ae106b6de9e18b3acd1c17d"
-    },
-    "internal/historyread/message_window.go:windowStamp": {
-      "kind": "execution",
-      "reason": "提交信息查询额外验证生效的 Git 配置，其余分支沿用原有来源校验。",
-      "digest": "99b132038a8fc0bdded11fe0a4a88f959c6d3d5bfde319623ca4abdea3e8d215"
+      "reason": "保留完整索引、前缀和配置核对，按原分页上限构图并通过统一的缓存准入检查。",
+      "digest": "bfdccbd21fe99c93f1176217fc4f6077dfa347a9dee3f4283a73ddeb620b60da"
     },
     "internal/historyview/snapshot.go:Snapshot.WithCommitFocus": {
       "kind": "component",

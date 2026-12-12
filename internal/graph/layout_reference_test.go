@@ -2,8 +2,34 @@ package graph
 
 import "xggit/internal/gitread"
 
+type referenceRow struct {
+	ColorKey string
+	Commit   gitread.Commit
+	Lane     int
+	edges    []Edge
+	Boundary bool
+	Hidden   int
+}
+
+type referenceGraph struct {
+	Rows  []referenceRow
+	Lanes int
+}
+
+func expandedLayout(layout Layout) referenceGraph {
+	out := referenceGraph{Lanes: layout.Lanes}
+	for _, row := range layout.Rows {
+		r := referenceRow{ColorKey: row.ColorKey, Commit: row.Commit, Lane: row.Lane, Boundary: row.Boundary, Hidden: row.Hidden}
+		for j := range row.EdgeCount() {
+			r.edges = append(r.edges, row.Edge(j))
+		}
+		out.Rows = append(out.Rows, r)
+	}
+	return out
+}
+
 // Frozen pre-optimization layout for exact geometry and ancestry comparisons.
-func referenceLayout(cs []gitread.Commit, folds map[string]bool) Layout {
+func referenceLayout(cs []gitread.Commit, folds map[string]bool) referenceGraph {
 	hidden := map[string]bool{}
 	counts := map[string]int{}
 	var foldIndex *FoldIndex
@@ -27,7 +53,7 @@ func referenceLayout(cs []gitread.Commit, folds map[string]bool) Layout {
 	colors := map[string]string{}
 	origins := map[string]string{}
 	var lanes []string
-	out := Layout{Lanes: 1}
+	out := referenceGraph{Lanes: 1}
 	index := func(xs []string, k string) int {
 		for i, v := range xs {
 			if v == k {
@@ -49,7 +75,7 @@ func referenceLayout(cs []gitread.Commit, folds map[string]bool) Layout {
 		if colors[c.OID] == "" {
 			colors[c.OID] = c.OID
 		}
-		row := Row{ColorKey: colors[c.OID], Commit: c, Lane: pos, Hidden: counts[c.OID]}
+		row := referenceRow{ColorKey: colors[c.OID], Commit: c, Lane: pos, Hidden: counts[c.OID]}
 		before := append([]string(nil), lanes...)
 		after := append([]string(nil), lanes[:pos]...)
 		after = append(after, lanes[pos+1:]...)

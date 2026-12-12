@@ -261,8 +261,7 @@ func (a *App) beginHistoryRead(plan *historyReadPlan, parent *uiCommandTask) {
 	opening := plan.snapshot && !p.primaryReady || plan.execution != nil && plan.execution.result.CommandID == "repo.open"
 	fresh := !plan.more && !plan.advance && plan.external == nil && plan.saved == nil
 	plan.read.Compact = plan.repo.Endpoint.Host != "" || large
-	if plan.read.Compact && plan.expansion == nil && p.historyIndex != nil && plan.resources.binding != nil && p.historyIndex.Binding() != nil &&
-		p.historyIndex.Binding().Info().ConfigurationID == plan.resources.binding.Info().ConfigurationID && p.historyIndex.SameLocation(plan.repo) {
+	if plan.read.Compact && plan.expansion == nil && p.historyIndex.CanReuseSummaries(plan.repo, plan.resources.binding) {
 		plan.read.Previous = p.commits
 	}
 	remoteFirst := !plan.more && !plan.advance && plan.external == nil && plan.read.CanStartRemote(plan.repo)
@@ -319,7 +318,12 @@ func (a *App) beginHistoryRead(plan *historyReadPlan, parent *uiCommandTask) {
 				fill := *plan
 				fill.installed, fill.more, fill.continuing, fill.replaceWindow = false, true, true, true
 				fill.record, fill.recordPage, fill.recordUndo = false, false, false
-				fill.read.Previous = nil
+				// A staged local scope can reuse the same immutable summaries
+				// after the first page replaces p.commits. Git still determines
+				// membership and order, and probes replacements on every read.
+				if windows == nil || plan.repo.Endpoint.Host != "" || !plan.read.Query.BranchTraversal() {
+					fill.read.Previous = nil
+				}
 				fill.saved = nil
 				fill.queryAttempt, fill.expansion = nil, next
 				fill.selectedID, fill.expansionSelection = p.commit.OID, p.selected.revision

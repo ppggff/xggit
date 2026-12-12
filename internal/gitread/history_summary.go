@@ -158,6 +158,22 @@ func (h *HistoryIndex) NextSummaries(ctx context.Context, start, count int) ([]C
 	return rows, &next, nil
 }
 
+// Check both when collecting and when reusing a summary. A temporary graft
+// can change parents without changing an OID, even after the graft is gone.
+func (h *HistoryIndex) reusableSummaries(ctx context.Context) bool {
+	if h.endpoint.Host == "" {
+		if h.shallow != nil || !plainLocalHistory(h.common) {
+			return false
+		}
+		// Git can recode subjects and author names using repository settings.
+		// Only an explicit "no matches" authorizes reuse.
+		if _, err := run(ctx, h.path, 4096, "config", "--includes", "--get-regexp", "^i18n\\."); !isExitStatus(err, 1) {
+			return false
+		}
+	}
+	return originalHistoryObjects(ctx, h.path)
+}
+
 func (h *HistoryIndex) readSummaries(ctx context.Context, start, count int, previous []Commit, hint *int) ([]Commit, error) {
 	if !h.TotalKnown() || start < 0 || start > h.Len() || count < 0 || count > h.Len()-start {
 		return nil, errors.New("历史结果与原请求不匹配")
@@ -166,7 +182,7 @@ func (h *HistoryIndex) readSummaries(ctx context.Context, start, count int, prev
 		return nil, err
 	}
 	ctx = withEndpointBinding(ctx, h.endpoint, h.binding)
-	original := count > 0 && originalHistoryObjects(ctx, h.path)
+	original := count > 0 && h.reusableSummaries(ctx)
 	var known map[string]int
 	if original && len(previous) > 0 {
 		known = make(map[string]int, len(previous))

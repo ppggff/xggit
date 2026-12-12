@@ -5,6 +5,8 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -72,6 +74,109 @@ func TestSummaryReuseRequiresTwoCleanProbes(t *testing.T) {
 		}
 		previous = rows
 	}
+}
+
+func TestSummaryStartupVerificationRequiresSameExecutable(t *testing.T) {
+	dir, git := fixture(t)
+	git("commit", "--allow-empty", "-qm", "base")
+	ctx := WithBinding(t.Context(), NewBinding(Executor{}))
+	r, err := Open(ctx, dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	h, err := r.HistoryIndex(ctx, Query{Tips: []string{r.Head}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	verified, err := ProbeExecutable(ctx, "")
+	if err != nil || !h.CanReuseSummaries(r, NewBinding(verified)) {
+		t.Fatal("same executable rejected", err)
+	}
+	if h.Binding().Executor() != (Executor{}) || h.WithLocalBinding(WithExecutor(ctx, verified), r) != nil {
+		t.Fatal("summary eligibility changed the admitted index or execution binding")
+	}
+	for _, edit := range []func(*Executor){
+		func(e *Executor) { e.Executable = e.Path },
+		func(e *Executor) { e.Path += ".other" },
+		func(e *Executor) { e.Version += "-changed" },
+		func(e *Executor) { e.SSH.Host = "elsewhere" },
+	} {
+		other := verified
+		edit(&other)
+		if h.CanReuseSummaries(r, NewBinding(other)) {
+			t.Fatal("different Git executor reused startup summaries", other)
+		}
+	}
+	fresh, err := Open(WithExecutor(ctx, verified), dir)
+	if err != nil || !h.CanReuseSummaries(fresh, NewBinding(verified)) {
+		t.Fatal("metadata refresh discarded the original executable probe", err)
+	}
+	unprobed := r.newHistoryIndex(WithBinding(ctx, NewBinding(Executor{})), Query{})
+	if unprobed.CanReuseSummaries(fresh, NewBinding(verified)) {
+		t.Fatal("borrowed a probe from a different binding")
+	}
+	other := *fresh
+	other.Capabilities.localProbePath += ".other"
+	if h.CanReuseSummaries(&other, NewBinding(verified)) {
+		t.Fatal("refreshed repo reports another executable")
+	}
+	other = *fresh
+	other.Common += "/other"
+	if h.CanReuseSummaries(&other, NewBinding(verified)) {
+		t.Fatal("different repository reused summaries")
+	}
+	other = *r
+	other.Path += "/other"
+	if h.CanReuseSummaries(&other, h.Binding()) {
+		t.Fatal("different worktree reused summaries")
+	}
+}
+
+func TestLocalSummaryReuseTracksParentsAndEncoding(t *testing.T) {
+	dir, git := fixture(t)
+	git("commit", "--allow-empty", "-qm", "base")
+	parent := git("rev-parse", "HEAD")
+	git("commit", "--allow-empty", "-qm", "café")
+	ctx := t.Context()
+	r, err := Open(ctx, dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var previous []Commit
+	read := func(wantParents []string, subject string, reusable bool) {
+		t.Helper()
+		index, err := r.HistoryIndex(ctx, Query{Tips: []string{r.Head}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		rows, err := index.ReadSummaries(ctx, 0, 1, previous)
+		if err != nil || len(rows) != 1 || !slices.Equal(rows[0].Parents, wantParents) || rows[0].Message != subject || rows[0].originalSummary != reusable {
+			t.Fatalf("unexpected summary or provenance: %+v, %v", rows, err)
+		}
+		previous = rows
+	}
+	parents := []string{parent}
+	read(parents, "café", true)
+	git("config", "i18n.logOutputEncoding", "ISO-8859-1")
+	read(parents, "caf\xe9", false)
+	git("config", "--unset", "i18n.logOutputEncoding")
+	read(parents, "café", true)
+	grafts := filepath.Join(r.Common, "info", "grafts")
+	if err := os.MkdirAll(filepath.Dir(grafts), 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(grafts, []byte(r.Head+"\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	read(nil, "café", false)
+	if err := os.Remove(grafts); err != nil {
+		t.Fatal(err)
+	}
+	read(parents, "café", true)
+	git("replace", r.Head, parent)
+	read(nil, "base", false)
+	git("replace", "-d", r.Head)
+	read(parents, "café", true)
 }
 
 func TestSummaryReadsRetryOnlyMissingObjectsAndRejectIncompleteStreams(t *testing.T) {
