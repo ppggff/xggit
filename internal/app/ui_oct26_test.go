@@ -218,31 +218,46 @@ func TestThemeDraftAndDiffIndicators(t *testing.T) {
 }
 
 func TestCompactPageSelectionAndCloseCancelWorktreeSwitch(t *testing.T) {
-	a := &App{prefs: defaults()}
-	r := &gitread.Repo{}
-	p := newPage(r, "历史", "blame")
-	q := newPage(r, "Blame", "blame")
-	canceled := 0
-	s := &session{repo: r, pages: workspacenav.Of(p, q), workJob: job{busy: true, cancel: func() { canceled++ }}}
-	a.sessions = workspacenav.Of(s)
-	tt := ui.NewTester(func(c *ui.Context) { a.workspace(c, s) }, 500, 600)
-	tt.Frame()
-	if err := tt.Click("历史"); err != nil {
-		t.Fatal(err)
-	}
-	if err := tt.ChooseMenuItem("Blame"); err != nil {
-		t.Fatal(err)
-	}
-	if s.pages.Index() != 1 || s.workJob.busy || canceled != 1 {
-		t.Fatal("compact page choice did not invalidate pending switch")
-	}
-	s.workJob.busy = true
-	tt.Frame()
-	if err := tt.Click("关闭当前页面"); err != nil {
-		t.Fatal(err)
-	}
-	if s.pages.Len() != 1 || s.workJob.busy || canceled != 2 {
-		t.Fatal("page close did not invalidate pending switch")
+	for _, tc := range []struct {
+		name  string
+		width int
+		menu  bool
+	}{{"fitting-tabs", 500, false}, {"compact-menu", 185, true}} {
+		t.Run(tc.name, func(t *testing.T) {
+			a := &App{prefs: defaults()}
+			r := &gitread.Repo{}
+			p := newPage(r, "历史", "blame")
+			q := newPage(r, "Blame", "blame")
+			canceled := 0
+			s := &session{repo: r, pages: workspacenav.Of(p, q), workJob: job{busy: true, cancel: func() { canceled++ }}}
+			a.sessions = workspacenav.Of(s)
+			tt := ui.NewTester(func(c *ui.Context) { a.workspace(c, s) }, tc.width, 600)
+			tt.Frame()
+			if tc.menu {
+				if err := tt.Click("历史"); err != nil {
+					t.Fatal(err)
+				}
+				if !s.workJob.busy || canceled != 0 {
+					t.Fatal("opening a menu canceled work before a tab was chosen")
+				}
+				if err := tt.ChooseMenuItem("Blame"); err != nil {
+					t.Fatal(err)
+				}
+			} else if err := tt.Click("Blame"); err != nil {
+				t.Fatal(err)
+			}
+			if s.current() != q || s.workJob.busy || canceled != 1 {
+				t.Fatal("tab activation must cancel exactly one worktree switch")
+			}
+			s.workJob.busy = true
+			tt.Frame()
+			if err := tt.Click("关闭当前页面"); err != nil {
+				t.Fatal(err)
+			}
+			if s.pages.Len() != 1 || s.current() != p || s.workJob.busy || canceled != 2 {
+				t.Fatal("page close must cancel the new switch and restore the other tab")
+			}
+		})
 	}
 }
 

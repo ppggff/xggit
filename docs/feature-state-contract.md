@@ -67,7 +67,7 @@ Mermaid 块的图形或源码模式属于当前文件的 Markdown 阅读状态�
 
 ## 命令目标、正文与预览
 
-Diff 分段的函数名和行号按当前文件的原始 Git 版本计算。换页、切文件与重启后按已有选择和上下文重建，沿用 `diff.context`、`diff.expand` 和 `clipboard.copy`，通过 `ui.state.repositories[].pages[].diff.visibleHunks` 与 `hunkHeaders` 核对，无新增设置或命令。
+Diff 分段的函数名和行号按页内当前文件的原始 Git 版本计算。`diff.navigate` 按当前光标定位，`diff.context`、`diff.expand` 和 `clipboard.copy` 沿用原范围。换页、切文件与重启后从已有选择和上下文重建，不重放导航。派生范围缓存初始为空，不写入设置。通过 `ui.state.repositories[].pages[].diff` 的 `currentHunk`、`insideHunk`、`visibleHunks`、`regions` 与 `hunkHeaders` 核对。
 
 | 交互 | 归属、恢复与查询 |
 | --- | --- |

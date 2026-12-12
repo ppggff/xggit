@@ -187,11 +187,27 @@ func (d *DiffState) gaps() ([]DiffRegion, []DiffHunkRange) {
 	if d.full == nil {
 		return nil, nil
 	}
-	changes := d.Hunks()
+	h := d.full.Hunks[0]
+	opts := DiffRangeOptions{ContextLines: d.ContextLines, DynamicHunks: d.DynamicHunks, ExpandUnchanged: d.ExpandUnchanged, Revealed: d.pose.Revealed}
+	return opts.Ranges(d.Hunks(), h.OldLines, h.NewLines)
+}
+
+// DiffRangeOptions contains exactly the inputs that change which original
+// lines are visible. Both the UI and the reading model use this calculation.
+type DiffRangeOptions struct {
+	ContextLines                  int
+	DynamicHunks, ExpandUnchanged bool
+	Revealed                      [][2]int
+}
+
+func (o DiffRangeOptions) Ranges(changes []editor.DiffHunk, oldLines, newLines int) ([]DiffRegion, []DiffHunkRange) {
 	if len(changes) == 0 {
 		return nil, nil
 	}
-	ctx := d.ContextLines
+	if o.ExpandUnchanged {
+		return nil, []DiffHunkRange{{Anchor: changes[0].OldStart, OldEnd: oldLines, NewEnd: newLines}}
+	}
+	ctx := o.ContextLines
 	if ctx == 0 {
 		ctx = 3
 	}
@@ -201,7 +217,7 @@ func (d *DiffState) gaps() ([]DiffRegion, []DiffHunkRange) {
 	var regions []DiffHunkRange
 	current := DiffHunkRange{Anchor: changes[0].OldStart}
 	for i := 0; i <= len(changes); i++ {
-		oa, nb := d.full.Hunks[0].OldLines, d.full.Hunks[0].NewLines
+		oa, nb := oldLines, newLines
 		if i < len(changes) {
 			oa, nb = changes[i].OldStart, changes[i].NewStart
 		}
@@ -213,7 +229,7 @@ func (d *DiffState) gaps() ([]DiffRegion, []DiffHunkRange) {
 		if i < len(changes) {
 			z -= ctx
 		}
-		for _, r := range d.pose.Revealed {
+		for _, r := range o.Revealed {
 			if r[0] <= a && r[1] >= a {
 				a = r[1] + 1
 			}
@@ -221,16 +237,14 @@ func (d *DiffState) gaps() ([]DiffRegion, []DiffHunkRange) {
 				z = r[0]
 			}
 		}
-		if !d.ExpandUnchanged && z > a && (d.DynamicHunks || z-a > 1) {
-			g := DiffRegion{pa, a, z - a, i == 0, i == len(changes)}
-			gaps = append(gaps, g)
+		if z > a && (o.DynamicHunks || z-a > 1) {
+			gaps = append(gaps, DiffRegion{pa, a, z - a, i == 0, i == len(changes)})
 			if i > 0 {
 				current.OldEnd, current.NewEnd = a, pb+a-pa
-				current.After = &g
 				regions = append(regions, current)
 			}
 			if i < len(changes) {
-				current = DiffHunkRange{Anchor: changes[i].OldStart, OldStart: z, NewStart: pb + z - pa, Before: &g}
+				current = DiffHunkRange{Anchor: changes[i].OldStart, OldStart: z, NewStart: pb + z - pa}
 			}
 		} else if i == len(changes) {
 			current.OldEnd, current.NewEnd = oa, nb
@@ -238,6 +252,20 @@ func (d *DiffState) gaps() ([]DiffRegion, []DiffHunkRange) {
 		}
 		if i < len(changes) {
 			pa, pb = changes[i].OldEnd, changes[i].NewEnd
+		}
+	}
+	// Each interior gap ends one span and starts the next. Link the spans
+	// after appending, so all boundaries live in one stable allocation.
+	links := slices.Clone(gaps)
+	span := 0
+	for i := range links {
+		g := &links[i]
+		if !g.First {
+			regions[span].After = g
+			span++
+		}
+		if !g.Last {
+			regions[span].Before = g
 		}
 	}
 	return gaps, regions
@@ -477,22 +505,6 @@ func (d *DiffState) ActiveSide() editor.DiffSide {
 		return editor.DiffOld
 	}
 	return editor.DiffNew
-}
-func (d *DiffState) GoToHunk(i int) {
-	h := d.Hunks()
-	if i < 0 || i >= len(h) {
-		return
-	}
-	s := editor.DiffNew
-	l := h[i].NewStart
-	b := d.New
-	if d.pose.OldActive {
-		s = editor.DiffOld
-		l = h[i].OldStart
-		b = d.Old
-	}
-	o := b.Offset(editor.Pos{Line: l})
-	d.pose.Sides[s].Selections = []editor.Selection{{Anchor: o, Head: o}}
 }
 func (d *DiffState) ApplyAnchor(c *ui.Context) {
 	if !d.restoreScrollOnPaint && d.anchor == nil {

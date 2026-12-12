@@ -838,8 +838,8 @@
     },
     "internal/app/reading_presentation.go:*App.readingPresentationPlan": {
       "kind": "execution",
-      "digest": "03b269fe0c36d95fa75104c2cccc69e361b8466c60df538deae1e3eb295200e7",
-      "reason": "在原面板发布计划中验证历史页并切换 conditionsHidden，独立于 filtersOpen，不触发查询或切换文件。 image.zoom 的 fit 标志随页面发布，退出适配时只读同一挂载的有效倍率，保留手动倍率范围和原目标校验。"
+      "digest": "381e0bb3fe0055f861899dd02bc78d4a56dec030415514f756b59226bbb73b31",
+      "reason": "在原面板发布计划中验证历史页并切换 conditionsHidden，独立于 filtersOpen，不触发查询或切换文件。 image.zoom 的 fit 标志随页面发布，退出适配时只读同一挂载的有效倍率，保留手动倍率范围和原目标校验。 diff.navigate 只读同一份姿态的当前变更与下一位置，仍保留就绪检查、目标身份及原命令发布与恢复路径。"
     },
     "internal/app/receipt_persistence.go:*App.captureExecutionReceipts": {
       "digest": "c7e6b921b1fbf1167764ca625048759c6ed08ed76e6c0c2753b3234f4ac0822e",
@@ -8712,14 +8712,14 @@
       "reason": "Select/copy final 2026-11-13: Deep clones finite PathMenu; hunk projection contains only localized label strings, no callbacks or mutable owner."
     },
     "internal/filereading/model.go:*Model.Clone": {
-      "digest": "fc103cb96cb2fe11df0bb60a4b04a5447462962eb07148faea232f375ca73584",
+      "digest": "3051ef2e764f16fd66f5ea86fee42179ed69632afe9f4f338a1e400a7eef7897",
       "kind": "execution",
-      "reason": "H17: Copies semantic Reading, hunk slices and derived metadata while sharing only private frozen text indexes and immutable Document; no native State is retained."
+      "reason": "H17: Copies semantic Reading, hunk slices and derived metadata while sharing only private frozen text indexes and immutable Document; no native State is retained. 复制派生范围的已展开区间、段落边界和标题，页面快照不能改写另一份查询的缓存。"
     },
     "internal/filereading/model.go:*Model.DiffView": {
-      "digest": "45fb857ccb19a9e98923fa3d888660f0c3394c639c16f8858bfaa77762d79bd2",
+      "digest": "c2a42fbea12728788e37286103b5ad18b3cd6ea5cf2f8a5a0a4c22db928ea899",
       "kind": "execution",
-      "reason": "H17: Calculates/caches only detached original-patch region/header metadata and recomputes actual current hunk from supplied posture; queries do not change semantic Reading."
+      "reason": "H17: Calculates/caches only detached original-patch region/header metadata and recomputes actual current hunk from supplied posture; queries do not change semantic Reading. 按上下文、动态模式、全部展开和已展开区间值更新单份范围缓存，逐次重新定位光标并复制全部结果。"
     },
     "internal/filereading/model.go:*Model.Document": {
       "digest": "320ed380e84c96e34c627271c8f4c718c0edb139d834a83d607d60b4299fa93f",
@@ -8752,9 +8752,9 @@
       "reason": "H17: Queries only the immutable explicit source/old/new text length for posture validation."
     },
     "internal/filereading/model.go:*Model.PlanHunk": {
-      "digest": "6858d4eedc02cd57f7d51b25c7673042f0fad3b2aaa40136e8486d8aca759109",
+      "digest": "0b348c6b85716cf66cb48e67cbddab59643a9234903def55bf680ac595231666",
       "kind": "execution",
-      "reason": "H17: Computes a requested hunk Reading on a transient original-patch SDK calculation state and returns detached values without installing them."
+      "reason": "H17: 只在输入姿态的深副本上改变目标侧选区，位置取当前文档的原始变更和只读文本索引，越界保持原值。"
     },
     "internal/filereading/model.go:*Model.PlanReader": {
       "digest": "02dabd6c1a7e2411acae39ddc4cb42355aaf320d5c7462ed54fe48c80e01add1",
@@ -8772,9 +8772,9 @@
       "reason": "H17: Returns a deep clone of the sole canonical semantic Reading value."
     },
     "internal/filereading/model.go:*Model.Stats": {
-      "digest": "36ee67e490ffdd99bfe104042767d6c4874dbe75ee1c664f0bc494e0f2039d89",
+      "digest": "1383d02d7d1a6b7d6d5c61eab5a384ba18a1145000014f24605dfd552e7fe041",
       "kind": "execution",
-      "reason": "H17: Returns immutable original Git addition/deletion counts only."
+      "reason": "H17: Returns immutable original Git addition/deletion counts only. 从当前文档初始化时计算的元数据返回新增与删除行数两个整数，不涉及姿态或缓存更新。"
     },
     "internal/filereading/model.go:*Model.Text": {
       "digest": "0581274d575556763f70774764cd2573e7786644e2b864feedf3818f4843ba72",
@@ -8786,25 +8786,15 @@
       "kind": "execution",
       "reason": "H17: Private side resolver for frozen indexes; unknown/missing sides fail, and no exported API returns the writable Buffer."
     },
-    "internal/filereading/model.go:*Model.currentHunk": {
-      "digest": "e91d31eb2e51f765b45cdf58e645f45a274da1ac01990cdadd39e088844e478f",
-      "kind": "execution",
-      "reason": "H17: Calculates actual original change membership from supplied side/cursor, including empty-side and past-end deletion coordinates."
-    },
-    "internal/filereading/model.go:*Model.diff": {
-      "digest": "a04cfcf407e3320aafbc1470300d79140da40c710cd0a4eb2a743941c7cb9a80",
-      "kind": "execution",
-      "reason": "H17: Builds a short-lived SDK calculation engine exclusively from the original full/compact patch; missing required Git headers fail instead of recomputing an ambient diff. 基于不可变 Git 来源及阅读值计算，标准渲染器不会写入业务页。 同次准备只取一次深复制的原始标题，仍校验完整补丁和非空标题，不引入页面状态或选择变化。"
-    },
     "internal/filereading/model.go:New": {
-      "digest": "6313ae7fdad1ff42869a8e69299e803e56db9a0bd365061425d4d24c11417536",
+      "digest": "2eef168aff89688a8b295fc617c04f2c2e2396827df8ead06cecad5362f24312",
       "kind": "execution",
-      "reason": "H17: Constructs canonical business Reading with private frozen text indexes and immutable original change/stats metadata; it retains no SDK State, DiffState, Bitmap or UI handle."
+      "reason": "H17: Constructs canonical business Reading with private frozen text indexes and immutable original change/stats metadata; it retains no SDK State, DiffState, Bitmap or UI handle. 在新模型上集中初始化只读 Git 索引，完整补丁和标题缺失仍报告错误。"
     },
     "internal/filereading/model.go:cloneDiffView": {
-      "digest": "ac708b903dd63bc3d53c07b0bac243a60ddc0b6631299a8501bc4d78d4c533a5",
+      "digest": "875d59e81905eec17cfa68e9e4315bb600e17ed3fad88e7dfdd9c9ad56b5d245",
       "kind": "execution",
-      "reason": "H17: Copies all derived slices and nested visible-range before/after pointers, closing cache-reference leaks."
+      "reason": "H17: Copies all derived slices and nested visible-range before/after pointers, closing cache-reference leaks. 每个前后边界分配独立槽位，即使同一折叠段的两侧也不可互改。"
     },
     "internal/filereading/model.go:copyReading": {
       "digest": "71803676c5e3fe9090d71fa9eb1d5f0346ccae6f09e6cd6429fadf29965a1b4f",
@@ -12656,11 +12646,6 @@
       "kind": "component",
       "reason": "选择现行布局的内部阅读器或查询焦点，控件句柄不进入业务快照。"
     },
-    "internal/stdreader/diff.go:*DiffState.GoToHunk": {
-      "digest": "2252f90ffa3ad3b7e6c0d1ea505e1e0d27bf27773e237249d56a3f383c060c2a",
-      "kind": "component",
-      "reason": "显式阅读动作的控件定位，恢复快照不会重新提交命令。"
-    },
     "internal/stdreader/diff.go:*DiffState.HunkHeaders": {
       "digest": "2eb0865ff5bae3c803979c904f32ca69632d1a1f88535f39ca940cb385f8a0ac",
       "kind": "component",
@@ -12722,9 +12707,9 @@
       "reason": "根据原始 Git 变更、上下文和展开范围生成标题与行段。"
     },
     "internal/stdreader/diff.go:*DiffState.gaps": {
-      "digest": "291cab93060b640f246ead45b15cbc659fd229d22e73810598b6ed9e6d253b75",
+      "digest": "e8ae0a94303203890e09706eeef09714676b0db7be08556c8742ef8a1783aded",
       "kind": "component",
-      "reason": "根据原始 Git 变更、上下文和展开范围生成标题与行段。"
+      "reason": "根据原始 Git 变更、上下文和展开范围生成标题与行段。 用完整补丁的 Git 行数和当前显示选项调用无状态范围计算，紧凑补丁仍无派生范围。"
     },
     "internal/stdreader/diff.go:*DiffState.global": {
       "digest": "95948cefce099675440894d20f28fcaaedacb19f65b7601ad45d6167e237a1c3",
@@ -13565,6 +13550,21 @@
       "kind": "component",
       "reason": "从给定补丁恢复两侧文本并核对 Apply 结果，用于不满足普通单段条件的输入，不读取仓库或页面。",
       "digest": "c1aa7668d5307e51a2fe1af2743cb036dbba2d9ffef4b05db8700378398cbae3"
+    },
+    "internal/filereading/model.go:*Model.CurrentHunk": {
+      "kind": "execution",
+      "reason": "在只读 Git 变更区间里按传入布局、活动侧和末个光标二分查找，只返回序号与命中标志，保留空侧与末行规则。",
+      "digest": "9d3f2c28be8111ecbc754a3da12338b9b6cc8e6daf82724f593dadef20cc8782"
+    },
+    "internal/filereading/model.go:*Model.initDiff": {
+      "kind": "execution",
+      "reason": "仅在新建阅读模型时核对补丁。临时组件给出只读文本索引、原始变更和标题，不保存原生控件、回调或操作。",
+      "digest": "a0c91c6c610396db576035f20f1763ba28deb9571f31c8504a0728f577437fdb"
+    },
+    "internal/stdreader/diff.go:DiffRangeOptions.Ranges": {
+      "kind": "component",
+      "reason": "用给定的原始变更、Git 行数和已展开区间生成折叠区与可见范围，不访问仓库、窗口、光标或命令。",
+      "digest": "da7a49972d7732a59e81befb05c7931402771c25e8f0ea093ce52713816003c1"
     }
   },
   "commands": {
