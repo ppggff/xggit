@@ -11,9 +11,12 @@ import (
 const (
 	largeLiveHeap = 64 << 20
 	smallLiveHeap = 48 << 20
+	highLiveHeap  = 128 << 20
+	midLiveHeap   = 112 << 20
 	reclaimHeap   = 128 << 20
 	closeGrace    = 2 * time.Second
 	largeHeapGC   = 75
+	highHeapGC    = 45
 	defaultGC     = 100
 )
 
@@ -22,7 +25,7 @@ const (
 // Separate thresholds avoid changing the pacer on every tab switch.
 type desktopHeap struct {
 	enabled      bool
-	compact      bool
+	growth       int // zero while using the runtime default
 	reclaimAfter time.Time
 }
 
@@ -50,10 +53,22 @@ func (h *desktopHeap) plan(now time.Time, open, busy bool, live, heap uint64) (p
 		h.reclaimAfter = time.Time{}
 		reclaim = heap >= reclaimHeap
 	}
-	if !h.compact && open && live >= largeLiveHeap {
-		h.compact, percent = true, largeHeapGC
-	} else if h.compact && (!open || live <= smallLiveHeap) {
-		h.compact, percent = false, defaultGC
+	// A large live set already gives the allocator substantial headroom.
+	// Tighten growth only in the upper band. Each band has a lower exit
+	// threshold, including when a single sample crosses both boundaries.
+	var next int
+	switch {
+	case !open || live <= smallLiveHeap:
+	case live >= highLiveHeap || h.growth == highHeapGC && live > midLiveHeap:
+		next = highHeapGC
+	case live >= largeLiveHeap || h.growth != 0:
+		next = largeHeapGC
+	}
+	if h.growth != next {
+		h.growth, percent = next, next
+		if next == 0 {
+			percent = defaultGC
+		}
 	}
 	return
 }
@@ -63,7 +78,7 @@ func (h *desktopHeap) plan(now time.Time, open, busy bool, live, heap uint64) (p
 func (a *App) maintainDesktopHeap() {
 	h := &a.heap
 	open := a.sessions.Len() != 0
-	if a.closing || !h.enabled || !open && !h.compact && h.reclaimAfter.IsZero() {
+	if a.closing || !h.enabled || !open && h.growth == 0 && h.reclaimAfter.IsZero() {
 		return
 	}
 	samples := [...]metrics.Sample{
@@ -85,7 +100,7 @@ func (a *App) maintainDesktopHeap() {
 }
 
 func (h *desktopHeap) stop() {
-	if h.compact {
+	if h.growth != 0 {
 		debug.SetGCPercent(defaultGC)
 	}
 	*h = desktopHeap{}

@@ -399,7 +399,7 @@ func restoreHistoryWindow(p *page, v visit) {
 	foldIndex := graph.NewFoldIndex(p.commits)
 	for _, co := range p.commits {
 		if len(co.Parents) == 2 {
-			p.canFold[co.OID] = len(foldIndex.Foldable(co.OID)) > 0
+			p.canFold[co.OID] = foldIndex.CanFold(co.OID)
 		}
 	}
 }

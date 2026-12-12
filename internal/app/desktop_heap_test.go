@@ -16,7 +16,7 @@ func TestDesktopHeapRespectsExplicitRuntimeSettings(t *testing.T) {
 			if h.enabled || !h.reclaimAfter.IsZero() {
 				t.Fatal("explicit environment must disable automatic tuning and reclamation")
 			}
-			if percent, release := h.plan(time.Now(), true, false, largeLiveHeap, reclaimHeap); percent != 0 || release {
+			if percent, release := h.plan(time.Now(), true, false, highLiveHeap, reclaimHeap); percent != 0 || release {
 				t.Fatal("overrode runtime settings")
 			}
 		})
@@ -29,17 +29,23 @@ func TestDesktopHeapTracksLiveWorkingSet(t *testing.T) {
 		live uint64
 		want int
 	}{
-		{largeLiveHeap - 1, 0}, {largeLiveHeap, largeHeapGC}, {2 * largeLiveHeap, 0},
+		{largeLiveHeap - 1, 0}, {largeLiveHeap, largeHeapGC}, {highLiveHeap - 1, 0},
+		{highLiveHeap, highHeapGC}, {highLiveHeap + 1, 0}, {midLiveHeap + 1, 0},
+		{midLiveHeap, largeHeapGC}, {midLiveHeap + 1, 0},
 		{smallLiveHeap + 1, 0}, {smallLiveHeap, defaultGC}, {smallLiveHeap - 1, 0},
-		{largeLiveHeap - 1, 0}, {largeLiveHeap, largeHeapGC},
+		{highLiveHeap, highHeapGC}, {smallLiveHeap, defaultGC},
+		{largeLiveHeap - 1, 0}, {highLiveHeap, highHeapGC},
 	} {
 		if percent, release := h.plan(time.Now(), true, false, tc.live, 4*reclaimHeap); percent != tc.want || release {
 			t.Fatalf("live %d: change %d, reclaim %t, want change %d only", tc.live, percent, release, tc.want)
 		}
 	}
 	// An empty window without a close request must never force a collection.
-	if percent, release := h.plan(time.Now(), false, false, largeLiveHeap, reclaimHeap); percent != defaultGC || release {
+	if percent, release := h.plan(time.Now(), false, false, highLiveHeap, reclaimHeap); percent != defaultGC || release {
 		t.Fatal("empty window did not return to normal pacing")
+	}
+	if percent, release := h.plan(time.Now(), false, false, highLiveHeap, reclaimHeap); percent != 0 || release {
+		t.Fatal("empty workspace repeatedly changed the heap policy")
 	}
 }
 

@@ -110,7 +110,7 @@ func layoutWindow(ctx context.Context, result WindowResult, folded map[string]bo
 			return WindowResult{}, err
 		}
 		if len(commit.Parents) == 2 {
-			result.Foldable[commit.OID] = len(folds.Foldable(commit.OID)) > 0
+			result.Foldable[commit.OID] = folds.CanFold(commit.OID)
 		}
 	}
 	return result, nil

@@ -86,7 +86,7 @@ func readRecentHistoryPage(ctx context.Context, r *gitread.Repo, query gitread.Q
 			return nil, err
 		}
 		if len(co.Parents) == 2 {
-			can[co.OID] = len(folds.Foldable(co.OID)) > 0
+			can[co.OID] = folds.CanFold(co.OID)
 		}
 	}
 	return func(p *page) {

@@ -295,7 +295,7 @@ func (a *App) applyHistoryLocation(e *uiCommandExecution) error {
 				idx := graph.NewFoldIndex(cs)
 				for _, c := range cs {
 					if len(c.Parents) == 2 {
-						prepared.canFold[c.OID] = len(idx.Foldable(c.OID)) > 0
+						prepared.canFold[c.OID] = idx.CanFold(c.OID)
 					}
 				}
 			}

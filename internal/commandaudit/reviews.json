@@ -1432,9 +1432,9 @@
       "reason": "依据同一得分器的获胜起点重建独立 rune 高亮，保持并列结果的顺序。"
     },
     "internal/historyread/fixed_file.go:FixedFile": {
-      "digest": "45a252bb5eb0ff06f7f0ea6922576e1c4881ed497a57cbc840cc8093138f460c",
+      "digest": "2d713d96deca6cfe5fd339b5e0a66f719b24ec751bec49f4da9dece3e76e9c1a",
       "kind": "execution",
-      "reason": "执行层领域读取固定完整OID/path，使用ctx冻结Binding并校验repo身份，完整history/blame准备不携UI/发布回调，取消/失败无半成品页面。"
+      "reason": "执行层领域读取固定完整OID/path，使用ctx冻结Binding并校验repo身份，完整history/blame准备不携UI/发布回调，取消/失败无半成品页面。 固定文件历史只读取合并能否折叠，仍用本次记录建立索引，轮询取消并保持路径与顺序。"
     },
     "internal/historyread/fixed_file.go:FixedRevision": {
       "digest": "66f8a16b29a9de8aa64d0d538fb645e93d008935942160ca848fa19a709df11f",
@@ -4382,9 +4382,9 @@
       "reason": "G2c2：支持一次多个record变化统一更新bytes/revision和持久队列，子receipt与祖先已应用快照不再分开入队。 同一锁内刷新本次变动的全部原始记录编码，沿用原字节预算，逐出时一并释放索引。一次更新仍只增加一次修订并入队一个完整版本。"
     },
     "internal/app/history_location_execution.go:*App.applyHistoryLocation": {
-      "digest": "87a3d8db2bb506373224bca4263cac9ec775426b8521a1577347122f8db3b038",
+      "digest": "5cad0fc6312b9a311312eced462a28743d5cee271150526d1b168b6569216f63",
       "kind": "execution",
-      "reason": "H27：位置命令复用显式intent的正式选择实现，原目的task/Binding/真实选择和跟读保持；索引直接复用historyread.Indexed领域计算。 2026-11-12：逐项核对：此发布/协调入口只把a.UIState().Token换成等价a.uiStateToken()；原目标、guard、实际效果、失败和任务归属均保持。 F1 2026-11-14: Read explicit source page repository/range and page location task; unrelated page locations are not canceled. 2026-11-16：异步定位发布失败仅在原执行尚无错误时设置location_failed，保留输入交接的input_blocked及原任务终态。 5a：开始定位时捕获两级前台选择代次，用于结果页的激活资格。 5b：使用共享两级选择标识记录发起历史定位时的前台。"
+      "reason": "H27：位置命令复用显式intent的正式选择实现，原目的task/Binding/真实选择和跟读保持；索引直接复用historyread.Indexed领域计算。 2026-11-12：逐项核对：此发布/协调入口只把a.UIState().Token换成等价a.uiStateToken()；原目标、guard、实际效果、失败和任务归属均保持。 F1 2026-11-14: Read explicit source page repository/range and page location task; unrelated page locations are not canceled. 2026-11-16：异步定位发布失败仅在原执行尚无错误时设置location_failed，保留输入交接的input_blocked及原任务终态。 5a：开始定位时捕获两级前台选择代次，用于结果页的激活资格。 5b：使用共享两级选择标识记录发起历史定位时的前台。 按原定位结果和同一提交窗口计算合并的可折叠标志，直接查询 CanFold，沿用原任务、窗口和位置发布。"
     },
     "internal/app/identity_search.go:*App.applyIdentitySearch": {
       "digest": "490ef2f174df0e099b099ec740b19ad90396170e2b9399cafffa2a52ca363c68",
@@ -13163,8 +13163,8 @@
     },
     "internal/historyread/window.go:layoutWindow": {
       "kind": "execution",
-      "reason": "只对传入的提交计算图与折叠标记，在调用者的上下文检查取消。 图行引用本次已确定顺序的提交，仍按原父关系和折叠集合计算可见行。没有引入新的 Git 调用或执行权限。",
-      "digest": "6f6ac4581ee2e291ade5e2ec877205a4811480ff948afb04d2e6c58ba80380f0"
+      "reason": "只对传入的提交计算图与折叠标记，在调用者的上下文检查取消。 图行引用本次已确定顺序的提交，仍按原父关系和折叠集合计算可见行。没有引入新的 Git 调用或执行权限。 对双亲合并直接查询可折叠性，不另建隐藏提交集合。保留原窗口、布局、取消检查与页面折叠选择。",
+      "digest": "d775530b3b93a446740ca44b65543d8ae78c36771062176991b6673e83c8ea92"
     },
     "internal/historyview/commit_rows.go:CommitStyle.Color": {
       "kind": "component",

@@ -43,7 +43,7 @@ func prepareHistoryLocation(ctx context.Context, r *gitread.Repo, target string,
 		foldIndex := graph.NewFoldIndex(cs)
 		for _, co := range cs {
 			if len(co.Parents) == 2 {
-				can[co.OID] = len(foldIndex.Foldable(co.OID)) > 0
+				can[co.OID] = foldIndex.CanFold(co.OID)
 			}
 		}
 	}

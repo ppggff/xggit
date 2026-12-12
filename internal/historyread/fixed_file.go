@@ -80,7 +80,7 @@ func FixedFile(ctx context.Context, req FixedFileRequest) (FixedFileResult, erro
 					return FixedFileResult{}, err
 				}
 				if len(co.Parents) == 2 {
-					out.CanFold[co.OID] = len(folds.Foldable(co.OID)) > 0
+					out.CanFold[co.OID] = folds.CanFold(co.OID)
 				}
 			}
 		}

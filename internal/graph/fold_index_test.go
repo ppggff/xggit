@@ -5,6 +5,7 @@ import (
 	"maps"
 	"math/rand"
 	"testing"
+
 	"xggit/internal/gitread"
 )
 
@@ -81,9 +82,76 @@ func TestFoldIndexMatchesSetReferenceAcrossDAGs(t *testing.T) {
 		index := NewFoldIndex(cs)
 		for repeat := 0; repeat < 2; repeat++ {
 			for _, co := range cs {
-				if got, want := index.Foldable(co.OID), referenceFold(cs, co.OID); !maps.Equal(got, want) {
+				want := referenceFold(cs, co.OID)
+				if index.CanFold(co.OID) != (len(want) != 0) {
+					t.Fatalf("sample %d commit %s eligibility differs from reference", sample, co.OID)
+				}
+				if got := index.Foldable(co.OID); !maps.Equal(got, want) {
 					t.Fatalf("sample %d commit %s: %v != %v", sample, co.OID, got, want)
 				}
+			}
+		}
+	}
+}
+
+func TestFoldIndexKeepsOrderAndWindowBoundaries(t *testing.T) {
+	// Repeated rows contribute their edges in encounter order, even when
+	// another row separates them. The first parent must never be hidden.
+	cs := []gitread.Commit{c("merge", "main"), c("side", "root"), c("merge", "side"), c("main", "root")}
+	for i := range 64 {
+		cs = append(cs, c(fmt.Sprint(i), fmt.Sprintf("outside-%d", i)))
+	}
+	idx := NewFoldIndex(cs)
+	if got := idx.Foldable("merge"); !maps.Equal(got, map[string]bool{"side": true}) {
+		t.Fatal("incorrect merge side at a common boundary", got)
+	}
+	if idx.Foldable("root") != nil || idx.Foldable("outside-63") != nil {
+		t.Fatal("window boundary treated as a known merge")
+	}
+	// An additional child makes this side shared. The old index is immutable
+	// with respect to the source slice and the result of a previous query.
+	cs = append(cs, c("other", "side"))
+	if got := NewFoldIndex(cs).Foldable("merge"); len(got) != 0 {
+		t.Fatal("shared side is collapsible", got)
+	}
+	idx.generation = ^uint32(0) - 1
+	if !idx.CanFold("merge") {
+		t.Fatal("scratch marks survived generation rollover")
+	}
+	delete(idx.Foldable("merge"), "side")
+	if !idx.Foldable("merge")["side"] {
+		t.Fatal("a new window or the caller changed the previous index")
+	}
+}
+
+func TestFoldIndexWithoutTwoParentCommits(t *testing.T) {
+	for _, cs := range [][]gitread.Commit{nil, {c("only")}, {c("tip", "a", "b", "c"), c("a", "base"), c("base")}} {
+		idx := NewFoldIndex(cs)
+		if idx.Foldable("tip") != nil || len(idx.marks) != 0 || len(idx.frontier.rank) != 0 {
+			t.Fatal("window without a two-parent merge kept traversal scratch")
+		}
+	}
+}
+
+func BenchmarkFoldIndex(b *testing.B) {
+	const rows = 65536
+	cs := make([]gitread.Commit, rows)
+	for i := range cs {
+		cs[i].OID = fmt.Sprintf("%040x", i+1)
+	}
+	for i := 0; i < rows-1; i++ {
+		if i%128 == 0 {
+			cs[i].Parents = []string{cs[i+2].OID, cs[i+1].OID}
+		} else {
+			cs[i].Parents = []string{cs[i+1].OID}
+		}
+	}
+	b.ReportAllocs()
+	for b.Loop() {
+		idx := NewFoldIndex(cs)
+		for i := 0; i < len(cs); i += 128 {
+			if !idx.CanFold(cs[i].OID) {
+				b.Fatal("lost merge side", i)
 			}
 		}
 	}
