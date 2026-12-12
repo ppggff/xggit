@@ -34,7 +34,89 @@ func (r *Repo) LoadedHistoryStamp(ctx context.Context) string {
 	return fmt.Sprintf("%s:%x", refs, sha256.Sum256(config))
 }
 
-func loadedLiteral(query string) *regexp.Regexp {
+// Compile once per search. The local Git process uses the C locale, so
+// printable ASCII queries need only fold A-Z. Preserve the existing
+// regexp and fallback rules for non-ASCII queries and malformed bytes.
+func loadedLiteral(query string) func(string) bool {
+	if query == "" {
+		return nil
+	}
+	fold := false
+	for i := range len(query) {
+		c := query[i]
+		switch {
+		case c >= utf8.RuneSelf:
+			expr := loadedLiteralPattern(query)
+			if expr == nil {
+				return nil
+			}
+			return expr.MatchString
+		case c < 0x20 || c == 0x7f:
+			return nil
+		case 'A' <= c && c <= 'Z' || 'a' <= c && c <= 'z':
+			fold = true
+		}
+	}
+	if !fold {
+		return func(s string) bool { return strings.Contains(s, query) }
+	}
+	return asciiHistoryMatcher(query)
+}
+
+// The query contains at least one ASCII letter. Use the KMP prefix table
+// to match overlapping runs without backtracking through the message or
+// allocating a lowercase copy of it.
+func asciiHistoryMatcher(query string) func(string) bool {
+	var lower [256]byte
+	for i := range lower {
+		lower[i] = byte(i)
+		if i >= 'A' && i <= 'Z' {
+			lower[i] += 'a' - 'A'
+		}
+	}
+	needle := []byte(query)
+	for i, c := range needle {
+		needle[i] = lower[c]
+	}
+	if len(needle) == 1 {
+		lo, hi := needle[0], needle[0]-('a'-'A')
+		return func(s string) bool { return strings.IndexByte(s, lo) >= 0 || strings.IndexByte(s, hi) >= 0 }
+	}
+	prefix := make([]int, len(needle))
+	for i, j := 1, 0; i < len(needle); i++ {
+		for j > 0 && needle[i] != needle[j] {
+			j = prefix[j-1]
+		}
+		if needle[i] == needle[j] {
+			j++
+		}
+		prefix[i] = j
+	}
+	return func(s string) bool {
+		if len(s) < len(needle) {
+			return false
+		}
+		j := 0
+		for i := range len(s) {
+			c := lower[s[i]]
+			if j == 0 && c != needle[0] {
+				continue
+			}
+			for j > 0 && c != needle[j] {
+				j = prefix[j-1]
+			}
+			if c == needle[j] {
+				j++
+				if j == len(needle) {
+					return true
+				}
+			}
+		}
+		return false
+	}
+}
+
+func loadedLiteralPattern(query string) *regexp.Regexp {
 	if query == "" || !utf8.ValidString(query) {
 		return nil
 	}
@@ -94,7 +176,7 @@ func (r *Repo) FilterLoadedHistory(ctx context.Context, q Query, source *History
 		if commit.OID != index.ids[i] {
 			return nil, nil, nil
 		}
-		if message.MatchString(commit.Message) {
+		if message(commit.Message) {
 			wanted[commit.OID] = true
 		} else if q.Kind == "提交" {
 			remaining = append(remaining, commit.OID)
