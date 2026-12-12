@@ -4,11 +4,14 @@ package gitread
 import (
 	"bytes"
 	"context"
+	"crypto/sha1"
+	"crypto/sha256"
 	"errors"
 	"fmt"
 	"path"
 	"strconv"
 	"strings"
+	"sync"
 )
 
 const MaxOutput = 32 << 20
@@ -126,17 +129,17 @@ func Open(ctx context.Context, dir string) (*Repo, error) {
 	if err != nil {
 		return nil, err
 	}
-	b, err := run(ctx, abs, 4096, "rev-parse", "--path-format=absolute", "--is-bare-repository", "--is-shallow-repository", "--git-common-dir")
+	b, err := run(ctx, abs, 4096, "rev-parse", "--path-format=absolute", "--is-bare-repository", "--is-shallow-repository", "--show-object-format", "--git-common-dir")
 	if err != nil {
 		return nil, err
 	}
-	// Boolean fields come first. The final path may itself contain whitespace
+	// Fixed fields come first. The final path may itself contain whitespace
 	// or newlines, so remove only the record terminator supplied by Git.
-	fields := strings.SplitN(strings.TrimSuffix(string(b), "\n"), "\n", 3)
-	if len(fields) != 3 || fields[2] == "" || (fields[0] != "true" && fields[0] != "false") || (fields[1] != "true" && fields[1] != "false") {
+	fields := strings.SplitN(strings.TrimSuffix(string(b), "\n"), "\n", 4)
+	if len(fields) != 4 || fields[2] == "" || fields[3] == "" || (fields[0] != "true" && fields[0] != "false") || (fields[1] != "true" && fields[1] != "false") {
 		return nil, errors.New("无法识别仓库")
 	}
-	r := &Repo{binding: BindingFromContext(ctx), Endpoint: endpointConfiguration(endpoint), Path: abs, Common: fields[2], Bare: fields[0] == "true", Shallow: fields[1] == "true", Capabilities: capabilities}
+	r := &Repo{binding: BindingFromContext(ctx), Endpoint: endpointConfiguration(endpoint), Path: abs, Common: fields[3], Bare: fields[0] == "true", Shallow: fields[1] == "true", Capabilities: capabilities}
 	if !r.Bare {
 		b, err = run(ctx, abs, 4096, "rev-parse", "--show-toplevel")
 		if err != nil {
@@ -170,17 +173,21 @@ func Open(ctx context.Context, dir string) (*Repo, error) {
 		return nil, err
 	}
 	r.Branch = strings.TrimSpace(string(b))
-	// hash-object without -w calculates the empty tree without writing it.
-	b, err = run(ctx, r.Path, 4096, "hash-object", "-t", "tree", "--stdin")
-	if err != nil {
-		return nil, err
+	r.Capabilities.ObjectFormat = fields[2]
+	// Git hashes the canonical header and empty payload. Avoid a separate
+	// round trip for known formats, retaining Git's answer for future ones.
+	switch fields[2] {
+	case "sha1":
+		r.EmptyTree = fmt.Sprintf("%x", sha1.Sum([]byte("tree 0\x00")))
+	case "sha256":
+		r.EmptyTree = fmt.Sprintf("%x", sha256.Sum256([]byte("tree 0\x00")))
+	default:
+		b, err = run(ctx, r.Path, 4096, "hash-object", "-t", "tree", "--stdin")
+		if err != nil {
+			return nil, err
+		}
+		r.EmptyTree = strings.TrimSpace(string(b))
 	}
-	r.EmptyTree = strings.TrimSpace(string(b))
-	b, err = run(ctx, r.Path, 4096, "rev-parse", "--show-object-format")
-	if err != nil {
-		return nil, err
-	}
-	r.Capabilities.ObjectFormat = strings.TrimSpace(string(b))
 	b, err = run(ctx, r.Path, 4096, "config", "--includes", "--get-regexp", `^(extensions\.partialclone|remote\..*\.promisor)$`)
 	if ctx.Err() != nil {
 		return nil, ctx.Err()
@@ -201,6 +208,42 @@ func (r *Repo) Resolve(ctx context.Context, rev string) (string, error) {
 	b, e := run(ctx, r.Path, 4096, "rev-parse", "--verify", "--end-of-options", rev+"^{commit}")
 	return strings.TrimSpace(string(b)), e
 }
+
+// ReadMetadata overlaps the three independent SSH channels only after Open
+// has established the binding. Never expose a partially successful snapshot.
+func (r *Repo) ReadMetadata(ctx context.Context) (refs []Ref, worktrees []Worktree, stashes []Ref, err error) {
+	if r.Endpoint.Host != "" {
+		var group sync.WaitGroup
+		var worktreeErr, stashErr error
+		group.Go(func() { worktrees, worktreeErr = r.Worktrees(ctx) })
+		group.Go(func() { stashes, stashErr = r.Stashes(ctx) })
+		refs, err = r.Refs(ctx)
+		group.Wait()
+		if ctx.Err() != nil {
+			return nil, nil, nil, ctx.Err()
+		}
+		for _, failure := range []error{err, worktreeErr, stashErr} {
+			if failure != nil && !errors.Is(failure, ErrSSH) {
+				return nil, nil, nil, failure
+			}
+		}
+		if err == nil && worktreeErr == nil && stashErr == nil {
+			return refs, worktrees, stashes, nil
+		}
+		// Some hosts allow only a single channel. Retry once serially.
+	}
+	if refs, err = r.Refs(ctx); err != nil {
+		return nil, nil, nil, err
+	}
+	if worktrees, err = r.Worktrees(ctx); err != nil {
+		return nil, nil, nil, err
+	}
+	if stashes, err = r.Stashes(ctx); err != nil {
+		return nil, nil, nil, err
+	}
+	return refs, worktrees, stashes, nil
+}
+
 func (r *Repo) Refs(ctx context.Context) ([]Ref, error) {
 	ctx = r.Context(ctx)
 	b, e := run(ctx, r.Path, MaxOutput, "for-each-ref", "--format=%(refname)%00%(objectname)%00%(*objectname)%00%(objecttype)%00%(*objecttype)%00%(creatordate:unix)%00%(upstream)", "refs/heads", "refs/remotes", "refs/tags")
@@ -593,8 +636,8 @@ func (r *Repo) diffArgs(c Comparison) ([]string, error) {
 	return args, nil
 }
 func (r *Repo) Changes(ctx context.Context, c Comparison) ([]File, error) {
-	// Immutable local endpoints can share Git's rename detection and diff walk.
-	if r.Endpoint.Host == "" && c.Scope == "" {
+	// Fixed endpoints share Git's rename detection and diff walk across transports.
+	if c.Scope == "" {
 		args, err := r.diffArgs(c)
 		if err != nil {
 			return nil, err

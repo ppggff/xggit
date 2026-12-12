@@ -122,6 +122,37 @@ func TestHistoryLoadCommandKeepsInflightDetail(t *testing.T) {
 	}
 }
 
+func TestHistoryLoadAfterChangedDisplayedRevision(t *testing.T) {
+	a, p, wait := readingFixture(t)
+	cmd := exec.Command("git", "-C", p.repo.Path, "-c", "core.hooksPath=/dev/null", "-c", "commit.gpgsign=false", "commit", "--allow-empty", "-qm", "Third")
+	if out, err := cmd.CombinedOutput(); err != nil {
+		t.Fatal(err, string(out))
+	}
+	a.prefs.HistoryBatch, a.prefs.AutoHistoryLimit = 2, 0
+	refreshHistoryLoadFixture(t, a, p)
+	readRun(t, a, wait, "history.search", uiCommandArgs{Kind: "message", Query: uiText("")})
+	if !p.more || len(p.commits) != 2 {
+		t.Fatal("missing first page")
+	}
+	readRun(t, a, wait, "history.select", uiCommandArgs{Mode: "replace", Commits: []string{p.commits[0].OID}})
+	queue := fileSelectionQueue(a)
+	selected := selectHistory(t, a, p, uiCommandArgs{Mode: "replace", Commits: []string{p.commits[1].OID}})
+	detail := receiveProfileCallback(t, queue)
+	original := p.sourceRev
+	load := a.ExecuteUICommand(a.pageCommandRequest("history.load", `{"mode":"next"}`))
+	publish := receiveProfileCallback(t, queue)
+	detail()
+	if r, _ := a.UICommandResult(selected.RequestID); r.Status != "completed" || p.sourceRev == original || p.currentPath == "" {
+		t.Fatal("did not change the displayed revision", r.Status, r.Error)
+	}
+	shown := p.sourceRev
+	publish()
+	result, _ := a.UICommandResult(load.RequestID)
+	if result.Status != "completed" || len(p.commits) != 3 || p.sourceRev != shown || p.more {
+		t.Fatal("history delivery conflicted with the displayed file", result.Status, len(p.commits))
+	}
+}
+
 func TestHistoryLoadCommandReconcilesFoldChangedDuringRead(t *testing.T) {
 	a, p, wait := historyLoadFixture(t)
 	git := func(args ...string) {

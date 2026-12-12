@@ -665,7 +665,14 @@ func (a *App) readLifecycleGuard(e *uiCommandExecution, j *job, generation uint6
 			}
 		}
 		if ref.page != nil {
-			g.Requests = append(g.Requests, commandKernelRequestFence{Lane: "page-target:" + p.kind + ":" + p.sourceRev})
+			// A staged history window owns its query, not the revision of the
+			// displayed file. The first detail can arrive before the next batch.
+			// Keep the source revision fence for restores, search, blame and tags.
+			target := "page-target:" + p.kind + ":" + p.sourceRev
+			if ref.name == "history" && j.operation == "load-history" && hasHistory(p) {
+				target = "history-target:" + p.kind + ":" + p.queryPath
+			}
+			g.Requests = append(g.Requests, commandKernelRequestFence{Lane: target})
 			if ref.name != "history" {
 				g.Requests = append(g.Requests, commandKernelRequestFence{Lane: fmt.Sprint("content:", p.currentPath, p.comparison, p.mode, p.side, p.parent)})
 			}

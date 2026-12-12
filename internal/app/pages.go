@@ -2,10 +2,10 @@ package app
 
 import (
 	"context"
-	"fmt"
 	"path/filepath"
 
 	"xggit/internal/gitread"
+	"xggit/internal/historyread"
 )
 
 func (a *App) refreshPage(e *uiCommandExecution, s *session, p *page) {
@@ -44,25 +44,11 @@ func (a *App) refreshPage(e *uiCommandExecution, s *session, p *page) {
 	}
 	r := p.repo
 	a.taskNamed(&p.sourceJob, r.Location(), "refresh-repository", func(ctx context.Context) (func(), error) {
-		fresh, e := gitread.Open(ctx, r.Location())
-		if e != nil {
-			return nil, e
+		prepared, err := historyread.Discover(ctx, r.Location(), r.Identity())
+		if err != nil {
+			return nil, err
 		}
-		if fresh.Identity() != r.Identity() {
-			return nil, fmt.Errorf("仓库身份已变化，原页面保持")
-		}
-		refs, e := fresh.Refs(ctx)
-		if e != nil {
-			return nil, e
-		}
-		ws, e := fresh.Worktrees(ctx)
-		if e != nil {
-			return nil, e
-		}
-		st, e := fresh.Stashes(ctx)
-		if e != nil {
-			return nil, e
-		}
+		fresh, refs, ws, st := prepared.Repo, prepared.Refs, prepared.Worktrees, prepared.Stashes
 		return func() {
 			if !a.allowCommentPublication(s, p) {
 				return

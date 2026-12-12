@@ -63,6 +63,7 @@ type job struct {
 	// onResult is consumed on the UI thread at completion or cancellation.
 	onResult  func(error)
 	sourceID  string
+	operation string
 	location  string
 	binding   *gitread.Binding
 	executor  gitread.Executor
@@ -741,7 +742,7 @@ func (a *App) runTask(execution *uiCommandExecution, parentTask *uiCommandTask, 
 		return
 	}
 	j.stop()
-	j.location, j.err = path, ""
+	j.location, j.operation, j.err = path, operation, ""
 	j.started = time.Now()
 	j.busy, j.completed, j.result = true, false, "running"
 	id := j.seq

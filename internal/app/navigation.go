@@ -91,10 +91,13 @@ func (n *navigation) push(v visit) {
 			n.visits[n.index] = v
 			return
 		}
+		// Forward visits may retain entire history windows through the backing array.
+		clear(n.visits[n.index+1:])
 		n.visits = n.visits[:n.index+1]
 	}
 	n.visits = append(n.visits, v)
 	if len(n.visits) > 100 {
+		n.visits[0] = visit{}
 		n.visits = n.visits[1:]
 	}
 	n.index = len(n.visits) - 1

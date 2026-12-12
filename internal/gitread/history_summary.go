@@ -140,6 +140,25 @@ func (r *Repo) pagedHistoryIDs(ctx context.Context, q Query) ([]string, error) {
 // ReadSummaries reuses records only by exact object ID. Ordering, membership
 // and shallow boundaries always come from the newly resolved traversal.
 func (h *HistoryIndex) ReadSummaries(ctx context.Context, start, count int, previous []Commit) ([]Commit, error) {
+	return h.readSummaries(ctx, start, count, previous, nil)
+}
+
+// NextSummaries carries the learned SSH batch size across successive windows
+// of this traversal. Refreshes and independent reads start with a fresh budget.
+// Copy the descriptor, sharing only immutable IDs, query and binding.
+func (h *HistoryIndex) NextSummaries(ctx context.Context, start, count int) ([]Commit, *HistoryIndex, error) {
+	if !h.TotalKnown() {
+		return nil, nil, errors.New("历史结果与原请求不匹配")
+	}
+	next := *h
+	rows, err := h.readSummaries(ctx, start, count, nil, &next.summaryBatch)
+	if err != nil {
+		return nil, nil, err
+	}
+	return rows, &next, nil
+}
+
+func (h *HistoryIndex) readSummaries(ctx context.Context, start, count int, previous []Commit, hint *int) ([]Commit, error) {
 	if !h.TotalKnown() || start < 0 || start > h.Len() || count < 0 || count > h.Len()-start {
 		return nil, errors.New("历史结果与原请求不匹配")
 	}
@@ -169,6 +188,8 @@ func (h *HistoryIndex) ReadSummaries(ctx context.Context, start, count int, prev
 	batch := 1000
 	if h.endpoint.Host == "" {
 		batch = len(missing)
+	} else if hint != nil && *hint > 0 {
+		batch = *hint
 	}
 	args := []string{"log", "--no-walk=unsorted", "--no-show-signature", "-z", "--format=" + summaryFormat, "--stdin", "--"}
 	for len(missing) > 0 {
@@ -200,11 +221,14 @@ func (h *HistoryIndex) ReadSummaries(ctx context.Context, start, count int, prev
 			rows[i] = part[j]
 		}
 		missing = missing[len(positions):]
-		if elapsed := time.Since(began); elapsed < 2*time.Second {
+		if elapsed := time.Since(began); elapsed < 2*time.Second && len(positions) == batch {
 			batch = min(5000, batch*2)
 		} else if elapsed > 5*time.Second {
 			batch = max(50, batch/2)
 		}
+	}
+	if hint != nil {
+		*hint = batch
 	}
 	for i := range rows {
 		rows[i].originalSummary = original

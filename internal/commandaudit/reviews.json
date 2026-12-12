@@ -43,8 +43,8 @@
     },
     "internal/historyread/summary.go:*PendingWindow.Advance": {
       "kind": "execution",
-      "digest": "fb9f4078699fed2fb4131d07e29b6641d8a856d126c4db13d4964df2b53298b7",
-      "reason": "校验仓库、查询、绑定与首批前缀，按自动上限递增构建新窗口，不修改已发布的行。"
+      "digest": "9b355b71594b10541a9e3a8d294ab7be7923b098e60fd4a5624aca053c62b0d0",
+      "reason": "校验仓库、查询、绑定与首批前缀，按自动上限递增构建新窗口，不修改已发布的行。 在同一索引的不可变副本中携带下一批建议条数。仓库、绑定、查询、顺序和窗口上限照常核对，失败或取消不发布进度。"
     },
     "internal/historyread/summary.go:WindowRequest.CanStartRemote": {
       "kind": "execution",
@@ -897,9 +897,9 @@
       "reason": "H17: Content focus targets are fenced by canonical document identity and accepted view, so replaced file models cannot consume an old focus request."
     },
     "internal/app/workspace_state.go:*App.workspaceSnapshot": {
-      "digest": "e828312dc1d3855919debc54b2e7c8f48df3686f4595125cad362546ae895517",
+      "digest": "ef732ed4a0420d1b0299c0a4080da3ba42c412e61bb93524c1c2da6345852390",
       "kind": "lifecycle",
-      "reason": "2026-11-13 UI第三阶段：workspace面板快照添加可选SettingsCategory，草稿/数字/页面/范围原字段保持；不是应用偏好。 附带工作区内按标签类型唯一保存的布局，避免逐页复制已提交的列宽或比例。 保存副本移除未激活或关闭仓库页面中的旧列宽和分隔字段，保持阅读快照、还原输入与逆向记录原样。"
+      "reason": "2026-11-13 UI第三阶段：workspace面板快照添加可选SettingsCategory，草稿/数字/页面/范围原字段保持；不是应用偏好。 附带工作区内按标签类型唯一保存的布局，避免逐页复制已提交的列宽或比例。 保存副本移除未激活或关闭仓库页面中的旧列宽和分隔字段，保持阅读快照、还原输入与逆向记录原样。 直接调用原工作区 v2 编码器，避免再次复制和扫描。捕获及恢复的字段和字节保持一致，不触发用户命令。"
     },
     "internal/app/auxiliary_commands.go:*App.newAuxiliaryExecution": {
       "digest": "b159d5a56a207cc29141f5b8a8f1a0a061350cef42cc0280eabb61214799bf83",
@@ -1102,9 +1102,9 @@
       "reason": "H27：正式历史选择及locate的跟读直接冻结原kernel Binding/SourceID；删除选择发布者临时改ambient executor的重复接线，lifecycle/undo合同保持。"
     },
     "internal/app/app.go:*App.runTask": {
-      "digest": "65d5bc0f9b2f7b730109c384f24526b57dd5db85bf87f0c281736de95d4a6c84",
+      "digest": "556f1d8b838e9886a9298e9ce9479d28895c3b5a124db959e9b9ab390a81c62e",
       "kind": "execution",
-      "reason": "任务绑定原执行、父任务和 Binding。有窗口时异步投递，无窗口读取在原执行登记代次后经同一 completeTask 发布。 在原任务准入完成后记录新代次启动时间，供进度显示使用。保留原任务绑定、调度和结算。"
+      "reason": "任务绑定原执行、父任务和 Binding。有窗口时异步投递，无窗口读取在原执行登记代次后经同一 completeTask 发布。 在原任务准入完成后记录新代次启动时间，供进度显示使用。保留原任务绑定、调度和结算。 在登记任务前记录本代操作名，供复用同一任务槽的各类读取区分目标。取消、执行归属与绑定不变。"
     },
     "internal/app/app.go:*App.taskWithOptions": {
       "digest": "7eecbe7d1da5f4d179676e971e9095ae82bf3688df8e72905aebb055c8d75a16",
@@ -1287,9 +1287,9 @@
       "reason": "将已准入的 comparison.inspect 分派到专用的同页详情协调，复用阅读生命周期。 原打开执行核对浏览选择后同根关窗及 Git 发现。从搜索命令打开消息时沿原执行补齐提交，复用相同面板守卫。"
     },
     "internal/app/read_lifecycle.go:*App.readLifecycleGuard": {
-      "digest": "61271e3238885dd2c8d41c23fe07003473cf06b1a29033ca9afabd561f67d347",
+      "digest": "7c92699db52661dbbd113090287bc552cb35f967043bdf6de8aed06682b40daf",
       "kind": "execution",
-      "reason": "D2b3: 安装前固定原来源验证槽及原集合围栏，安装后只允许已安装目标明确阅读槽/页/选择/查询/代次；晚结果不落替换后现场。 5b：最近重建的主读取交付需持续处于原前台，覆盖成功与失败。已导航后的页面读取按原页实例校验。 5b 显示：最近访问使用同一准入前台代次，保持对过期读取的取消。"
+      "reason": "D2b3: 安装前固定原来源验证槽及原集合围栏，安装后只允许已安装目标明确阅读槽/页/选择/查询/代次；晚结果不落替换后现场。 5b：最近重建的主读取交付需持续处于原前台，覆盖成功与失败。已导航后的页面读取按原页实例校验。 5b 显示：最近访问使用同一准入前台代次，保持对过期读取的取消。 仅历史页族的 load-history 按页面类型和查询路径守卫，显示文件的版本变化不撤销列表补读。保留代次、来源、页面实例、执行绑定、查询与索引复核。其他读取仍校验正文版本。"
     },
     "internal/app/reading_commands.go:validateReadingPath": {
       "digest": "46b88010bf11cdc89c9c9921d61d15371085464fabf39dc635703103aadbf85c",
@@ -2037,9 +2037,9 @@
       "reason": "G2c2：正文失败只标正式原execution/task错误，删除scope.failed平行标志。 2026-11-16：保留已由输入交接结算的input_blocked错误及task状态，不再用通用content-error覆盖；其他正文错误处理不变。 2026-11-16：跳过通用错误覆盖只限本任务同代slot.input_blocked；其他并行任务的内容失败仍正常结算，不因root已有输入错误而假报成功。"
     },
     "internal/historyread/discover.go:Discover": {
-      "digest": "c8a321ef952b3370e370f48a82d71c30b954851c51e299affc6be07124eefc85",
+      "digest": "fbb7deacf31d524be4b125735e6e1e0550b10b3287f8dfe4aadeca3e976be108",
       "kind": "execution",
-      "reason": "H3b3b1：metadata结果增加原请求Location标量，供具体快照发布校验；空目标在IO前失败，失败/取消仍零结果，正式处理器共用原Git领域读取。"
+      "reason": "H3b3b1：metadata结果增加原请求Location标量，供具体快照发布校验；空目标在IO前失败，失败/取消仍零结果，正式处理器共用原Git领域读取。 仓库身份通过后由 Git 层统一读取引用、工作树和储藏。只有完整、未取消的结果返回原任务，读取域不持有通道或发布权限。"
     },
     "internal/app/catalog_model.go:*App.catalogInteractionError": {
       "digest": "1625bb184758bada35524aaa7c995cf789d4d9eecfbd3349c5a1737ce7cb0c6b",
@@ -4172,9 +4172,9 @@
       "reason": "G2c1：删除文件历史/blame helper自行建根，保留正式原owner建页、实际路径/固定版本和原root正文读取；未知正式目标仍由resolver拒绝。 F1 2026-11-14: Use explicit source repository for fixed file/blame creation."
     },
     "internal/app/pages.go:*App.refreshPage": {
-      "digest": "c2c3902810225ea83a72862d13255bacb6e7a72b494d18972c84ab9eaeb8b0ad",
+      "digest": "0ec6ca491cafd23652b6f09950cfae31433c3493775402ced1f5d326b7853de2",
       "kind": "execution",
-      "reason": "P2 A: existing page.refresh execution increments runtime-only Todo filter epoch before clearing derived result; other refresh routes unchanged. Busy old result cannot republish; no saved page fields changed. 2026-11-16：复核刷新在异步仓库结果发布及已有restore安装前交接当前可见评论输入，失败按原执行结算、不修改旧正文/恢复标记；后台页不拦截无关输入。遍历本仓库原有页面执行既有刷新或停止流程。 显式刷新放弃之前保留的合并统计快照。"
+      "reason": "P2 A: existing page.refresh execution increments runtime-only Todo filter epoch before clearing derived result; other refresh routes unchanged. Busy old result cannot republish; no saved page fields changed. 2026-11-16：复核刷新在异步仓库结果发布及已有restore安装前交接当前可见评论输入，失败按原执行结算、不修改旧正文/恢复标记；后台页不拦截无关输入。遍历本仓库原有页面执行既有刷新或停止流程。 显式刷新放弃之前保留的合并统计快照。 刷新复用 Discover 并传入原仓库身份。完整元数据仍在 page.refresh 的原任务和发布检查内安装，失败保留页面。"
     },
     "internal/app/pages.go:*App.stashPage": {
       "digest": "4d3277135656450754f33cef10fd6c1ab5ddf107813cf8d456439d3a96985167",
@@ -12047,9 +12047,9 @@
       "reason": "依据显式比较、侧别、作用域和文件解析真实版本与路径，包括重命名和冲突阶段。"
     },
     "internal/detailread/payload.go:ReadFile": {
-      "digest": "db94e6b9cac06e6d982021ab0795b900851cc39379ddb4bf77ced5207919e982",
+      "digest": "d8f47d93e76801694ec8eebaef821bdf156b15967a99e949778ccff220ef1eb3",
       "kind": "execution",
-      "reason": "在给定 Git 目标和执行绑定下核对两侧大小，保留大文件、子模块和严格错误语义。固定本地普通修改可并行读取两种 Git 补丁，完整补丁决定错误与大小上限。所选正文须通过 Git 对象 ID 和大小校验或直接读取 blob。返回前收回并发读取，发布仍归原选择命令。"
+      "reason": "在给定 Git 目标和执行绑定下核对两侧大小，保留大文件、子模块和严格错误语义。固定本地普通修改可并行读取两种 Git 补丁，完整补丁决定错误与大小上限。所选正文须通过 Git 对象 ID 和大小校验或直接读取 blob。返回前收回并发读取，发布仍归原选择命令。 固定 SSH 比较也可合并元数据、并读补丁并逐字节校验正文对应的 Git 对象。传输失败收回两个读取后只串行重试一次。工作区、索引、来源绑定、正文上限及取消合同保持。"
     },
     "internal/detailread/selection.go:Select": {
       "digest": "8cffd6fcdf2aefdb1d70554d35b7254f5e290d786d2112838c31958a5d14646e",

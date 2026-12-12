@@ -47,7 +47,7 @@ func ReadFile(ctx context.Context, r *gitread.Repo, request FileRequest) (Payloa
 	rev, path := FileSource(r, comp, f, scope, side)
 	out := Payload{File: f, Revision: rev, Path: path}
 	wantPatch := mode == 0 && scope != "untracked" && scope != "conflicts" && f.Status != "?"
-	localDiff := wantPatch && scope == "" && r.FixedLocalComparison(comp)
+	fixedDiff := wantPatch && scope == "" && comp.Fixed()
 	otherRev, otherPath := FileSource(r, comp, f, scope, 1)
 	if otherRev == rev && otherPath == path {
 		otherRev, otherPath = FileSource(r, comp, f, scope, 0)
@@ -56,7 +56,7 @@ func ReadFile(ctx context.Context, r *gitread.Repo, request FileRequest) (Payloa
 	var entrySize, otherSize int64
 	var entrySizeKnown, pairKnown bool
 	var patchBlobOID string
-	if localDiff && distinctSide && f.Mode == "" && f.Status != "submodule" {
+	if fixedDiff && distinctSide && f.Mode == "" && f.Status != "submodule" {
 		entry, n, ok := request.Blobs.Sizes(ctx, r, comp, f, rev)
 		if !ok {
 			entry, n, ok = r.DiffBlobSizes(ctx, rev, path, otherRev, otherPath)
@@ -126,7 +126,7 @@ func ReadFile(ctx context.Context, r *gitread.Repo, request FileRequest) (Payloa
 	readBlob := func(readCtx context.Context) ([]byte, error) {
 		return r.BlobWithSizeHint(readCtx, rev, path, limit, hint)
 	}
-	readPatches := func() error {
+	readPatches := func(parallel bool) error {
 		if !wantPatch {
 			return nil
 		}
@@ -134,7 +134,7 @@ func ReadFile(ctx context.Context, r *gitread.Repo, request FileRequest) (Payloa
 			out.PatchLimited = true
 			return nil
 		}
-		// On a bounded fixed local diff the two context sizes are independent.
+		// On a bounded fixed diff the two context sizes are independent.
 		// Start both Git reads together; the full patch decides whether the
 		// compact result (or its error) is relevant.
 		type compactResult struct {
@@ -143,7 +143,7 @@ func ReadFile(ctx context.Context, r *gitread.Repo, request FileRequest) (Payloa
 		}
 		var compact chan compactResult
 		var stopCompact context.CancelFunc
-		if patchBlobOID != "" {
+		if parallel {
 			var compactCtx context.Context
 			compactCtx, stopCompact = context.WithCancel(ctx)
 			defer stopCompact()
@@ -173,7 +173,7 @@ func ReadFile(ctx context.Context, r *gitread.Repo, request FileRequest) (Payloa
 		out.HeaderPatch, err = r.Patch(ctx, comp, f)
 		return err
 	}
-	if patchBlobOID == "" && localDiff && out.DiffSize <= gitread.MaxOutput && selectedErr == nil {
+	if patchBlobOID == "" && fixedDiff && r.Endpoint.Host == "" && out.DiffSize <= gitread.MaxOutput && selectedErr == nil {
 		// Both sizes have passed the admission checks. The fixed local blob
 		// and patches are independent; only publish after both reads finish.
 		blobCtx, stopBlob := context.WithCancel(ctx)
@@ -185,7 +185,7 @@ func ReadFile(ctx context.Context, r *gitread.Repo, request FileRequest) (Payloa
 			raw, blobErr = readBlob(blobCtx)
 			close(done)
 		}()
-		err := readPatches()
+		err := readPatches(false)
 		if err != nil {
 			stopBlob()
 		}
@@ -195,7 +195,14 @@ func ReadFile(ctx context.Context, r *gitread.Repo, request FileRequest) (Payloa
 		}
 		out.Raw, out.BlobError = raw, blobErr
 	} else {
-		if err := readPatches(); err != nil {
+		err := readPatches(patchBlobOID != "")
+		if patchBlobOID != "" && ctx.Err() == nil && errors.Is(err, gitread.ErrSSH) {
+			// A server may refuse the second channel. Both readers have
+			// stopped, so retry the pair once in ordinary serial order.
+			out.HeaderPatch = nil
+			err = readPatches(false)
+		}
+		if err != nil {
 			return out, err
 		}
 		if patchBlobOID != "" {

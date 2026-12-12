@@ -49,6 +49,32 @@ func TestNavigationLoadingAndLimit(t *testing.T) {
 	}
 }
 
+func TestNavigationReleasesDiscardedWindows(t *testing.T) {
+	n := navigation{visits: make([]visit, 0, 101)}
+	add := func() {
+		n.push(visit{page: &page{}, saved: &savedPage{}, commits: []gitread.Commit{{OID: "window"}}})
+	}
+	for range 100 {
+		add()
+	}
+	discarded := &n.visits[0]
+	add()
+	if discarded.page != nil || discarded.commits != nil || discarded.saved != nil {
+		t.Fatal("evicted visit still holds its history window")
+	}
+	n.index = 2
+	forward := n.visits[4:]
+	add()
+	if len(n.visits) != 4 || n.can(1) {
+		t.Fatal("unexpected navigation branch")
+	}
+	for _, v := range forward {
+		if v.page != nil || v.commits != nil || v.saved != nil {
+			t.Fatal("truncated visit still holds its history window")
+		}
+	}
+}
+
 func TestNavigationComparisonAndClosedForwardPage(t *testing.T) {
 	p, other := &page{}, &page{}
 	n := navigation{}

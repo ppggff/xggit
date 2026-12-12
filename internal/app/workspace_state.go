@@ -232,7 +232,9 @@ func (a *App) workspaceSnapshot() ([]byte, error) {
 	if a.restoreActive != "" {
 		v.ActiveRepo = a.restoreActive
 	}
-	return json.Marshal(v)
+	// MarshalJSON already encodes the v2 DTO with json.Marshal. Wrapping
+	// it again scans and copies the entire workspace on the UI thread.
+	return v.MarshalJSON()
 }
 func (a *App) checkpoint(sync bool) error {
 	w := a.resume

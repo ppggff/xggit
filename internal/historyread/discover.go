@@ -33,13 +33,8 @@ func Discover(ctx context.Context, location, expectedIdentity string) (Repositor
 		return out, fmt.Errorf("仓库身份已变化，请重新登记来源；原页面保持")
 	}
 	out.Repo = r
-	if out.Refs, err = r.Refs(ctx); err != nil {
-		return Repository{}, err
-	}
-	if out.Worktrees, err = r.Worktrees(ctx); err != nil {
-		return Repository{}, err
-	}
-	if out.Stashes, err = r.Stashes(ctx); err != nil {
+	out.Refs, out.Worktrees, out.Stashes, err = r.ReadMetadata(ctx)
+	if err != nil {
 		return Repository{}, err
 	}
 	if err = ctx.Err(); err != nil {

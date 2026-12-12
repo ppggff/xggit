@@ -110,6 +110,9 @@ func TestCapabilitiesAndMissingGit(t *testing.T) {
 	if err != nil || r.Capabilities.ObjectFormat != "sha1" || !strings.HasPrefix(r.Capabilities.GitVersion, "git version ") || r.Capabilities.PartialClone {
 		t.Fatal(r, err)
 	}
+	if r.EmptyTree != g("hash-object", "-t", "tree", "--stdin") {
+		t.Fatal("incorrect SHA-1 empty tree", r.EmptyTree)
+	}
 	g("config", "remote.origin.promisor", "true")
 	r, err = Open(context.Background(), d)
 	if err != nil || !r.Capabilities.PartialClone {
@@ -129,7 +132,8 @@ func TestSHA256Capabilities(t *testing.T) {
 		t.Skip(fmt.Sprint(err, string(b)))
 	}
 	r, err := Open(context.Background(), d)
-	if err != nil || r.Capabilities.ObjectFormat != "sha256" || len(r.EmptyTree) != 64 {
+	empty, hashErr := exec.Command("git", "-C", d, "hash-object", "-t", "tree", "--stdin").Output()
+	if hashErr != nil || err != nil || r.Capabilities.ObjectFormat != "sha256" || r.EmptyTree != strings.TrimSpace(string(empty)) {
 		t.Fatal(r, err)
 	}
 }

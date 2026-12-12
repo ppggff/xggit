@@ -22,6 +22,8 @@ type HistoryIndex struct {
 	shallow     map[string]bool
 	prefixOnly  bool
 	prefixStamp string
+	// Transport hint for the next progressive window, never a read cursor.
+	summaryBatch int
 }
 
 func (h *HistoryIndex) SameLocation(r *Repo) bool {

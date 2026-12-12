@@ -51,7 +51,7 @@ func (n *PendingWindow) Advance(ctx context.Context, repo *gitread.Repo, req Win
 	if req.All || req.AutoLimit == -1 || index.Len() <= req.AutoLimit {
 		end = min(index.Len(), max(2000, end*2))
 	}
-	rest, err := index.ReadSummaries(ctx, len(n.remote), end-len(n.remote), nil)
+	rest, index, err := index.NextSummaries(ctx, len(n.remote), end-len(n.remote))
 	if err != nil {
 		return WindowResult{}, nil, err
 	}

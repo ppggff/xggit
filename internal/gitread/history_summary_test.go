@@ -131,6 +131,48 @@ func TestSummaryReadsRetryOnlyMissingObjectsAndRejectIncompleteStreams(t *testin
 	}
 }
 
+func TestSSHProgressiveSummariesCarryOnlySuccessfulBatchHints(t *testing.T) {
+	cfg := SSHConfig{Host: "summary.test"}
+	b := NewBinding(Executor{SSH: cfg})
+	ctx := WithBinding(t.Context(), b)
+	h := &HistoryIndex{endpoint: cfg, binding: b}
+	for i := range 7000 {
+		h.ids = append(h.ids, fmt.Sprintf("%040x", i+1))
+	}
+	var calls []int
+	b.runner = fakeGitRunner{run: noSummaryReplacements, stream: func(_ context.Context, q gitQuery, parse func(io.Reader) error) gitResult {
+		input, err := io.ReadAll(q.Input)
+		if err != nil {
+			t.Fatal(err)
+		}
+		ids := strings.Fields(string(input))
+		calls = append(calls, len(ids))
+		if len(calls) == 4 {
+			return gitResult{Err: context.DeadlineExceeded}
+		}
+		var response strings.Builder
+		for _, id := range ids {
+			fmt.Fprintf(&response, "%s\x00\x00A\x001700000000\x00title\x00", id)
+		}
+		return gitResult{Err: parse(strings.NewReader(response.String()))}
+	}}
+	first, next, err := h.NextSummaries(ctx, 200, 1800)
+	if err != nil || len(first) != 1800 || next.summaryBatch != 2000 || h.summaryBatch != 0 {
+		t.Fatal("short tail trained the next window or mutated the original index", calls, err)
+	}
+	_, last, err := next.NextSummaries(ctx, 2000, 2000)
+	if err != nil || next.summaryBatch != 2000 || last.summaryBatch != 4000 {
+		t.Fatal("lost progressive batch", calls, err)
+	}
+	rows, _, err := last.NextSummaries(ctx, 4000, 3000)
+	if err != nil || !slices.Equal(calls, []int{1000, 800, 2000, 3000, 1500, 1500}) || len(rows) != 3000 || rows[0].OID != h.ids[4000] {
+		t.Fatal("retry changed the requested range", calls, err)
+	}
+	if _, err := last.ReadSummaries(ctx, 0, 1200, nil); err != nil || !slices.Equal(calls[6:], []int{1000, 200}) {
+		t.Fatal("independent read inherited a batch hint", calls, err)
+	}
+}
+
 func TestSSHIndexTimeoutFallsBackToPinnedPages(t *testing.T) {
 	cfg := SSHConfig{Host: "summary.test"}
 	b := NewBinding(Executor{SSH: cfg})

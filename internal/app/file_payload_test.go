@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"errors"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -56,6 +57,130 @@ func TestFilePayloadQueriesAndSideIdentity(t *testing.T) {
 			}
 		}
 	}
+}
+
+func TestSSHFixedDiffPayloadMatchesGit(t *testing.T) {
+	_, repo, _ := appSSHFixture(t)
+	run := func(args ...string) string {
+		t.Helper()
+		cmd := exec.Command("git", append([]string{"-C", repo, "-c", "core.hooksPath=/dev/null", "-c", "commit.gpgsign=false"}, args...)...)
+		out, err := cmd.CombinedOutput()
+		if err != nil {
+			t.Fatal(err, string(out))
+		}
+		return strings.TrimSpace(string(out))
+	}
+	write := func(path, data string) {
+		t.Helper()
+		if err := os.WriteFile(filepath.Join(repo, path), []byte(data), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write("before\tname", "rename\n")
+	write("binary", "\x00old")
+	write("no newline", "old")
+	run("add", ".")
+	run("commit", "-qm", "old")
+	old := run("rev-parse", "HEAD")
+	run("mv", "--", "before\tname", "after\nname")
+	write("binary", "\x00new")
+	write("no newline", "new")
+	write("notes.txt", "new text\n")
+	run("commit", "-qam", "new")
+	comp := gitread.Comparison{Old: old, New: run("rev-parse", "HEAD")}
+	ctx := t.Context()
+	local, err := gitread.Open(ctx, repo)
+	if err != nil {
+		t.Fatal(err)
+	}
+	paths, err := local.ChangedPaths(ctx, comp)
+	if err != nil || len(paths) != 4 {
+		t.Fatal(paths, err)
+	}
+	stats, err := local.ChangeLineStats(ctx, comp)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i, f := range paths {
+		paths[i].Stats = stats[f.Path]
+	}
+	store := diagnostic.Default
+	diagnostic.Default = diagnostic.New()
+	t.Cleanup(func() { diagnostic.Default = store })
+	for _, adapter := range []string{"ssh-helper", "ssh-native"} {
+		t.Run(adapter, func(t *testing.T) {
+			cfg := gitread.SSHConfig{Host: "fixture", Adapter: adapter}
+			r, err := gitread.Open(gitread.WithSSH(ctx, cfg), cfg.Location(repo))
+			if err != nil {
+				t.Fatal(err)
+			}
+			clearDiagnosticStoreFixture(t)
+			got, err := r.Changes(ctx, comp)
+			if err != nil || !reflect.DeepEqual(got, paths) || len(diagnostic.Default.Snapshot()) != 1 {
+				t.Fatal("combined diff changed Git results or repeated the traversal", err, got, paths)
+			}
+			_, _, batch := local.DiffBlobSizes(ctx, comp.New, "notes.txt", comp.Old, "notes.txt")
+			for _, f := range got {
+				for _, side := range []int{0, 1} {
+					req := detailread.FileRequest{Comparison: comp, File: f, Side: side, Limit: gitread.MaxBlob, Strict: true}
+					rev, path := detailread.FileSource(local, comp, f, "", side)
+					want, err := local.Blob(ctx, rev, path, req.Limit)
+					if err != nil {
+						t.Fatal(err)
+					}
+					clearDiagnosticStoreFixture(t)
+					data, err := detailread.ReadFile(ctx, r, req)
+					if err != nil || string(data.Raw) != string(want) || data.Path != path || data.Revision != rev || len(data.Patch) == 0 {
+						t.Fatal(f.Path, side, err, data.Path, data.Raw)
+					}
+					if batch && f.Path == "notes.txt" && len(diagnostic.Default.Snapshot()) != 3 {
+						t.Fatal("expected one metadata query and two patch reads", diagnostic.Default.Snapshot())
+					}
+				}
+			}
+			small, err := detailread.ReadFile(ctx, r, detailread.FileRequest{Comparison: comp, File: gitread.File{Path: "notes.txt", Status: "M"}, Limit: 10})
+			if err != nil || !small.Large || len(small.Raw)+len(small.Patch) != 0 {
+				t.Fatal("larger opposite side exceeded admission", small, err)
+			}
+		})
+	}
+	t.Run("fallback", func(t *testing.T) {
+		_, _, batch := local.DiffBlobSizes(ctx, comp.New, "notes.txt", comp.Old, "notes.txt")
+		for _, tc := range []struct {
+			name, pattern  string
+			exit, attempts int
+		}{
+			{"unsupported-batch", "cat-file -Z", 129, 1},
+			{"channel-rejected", "--unified=3 ", 255, 2},
+			{"git-error", "--unified=3 ", 1, 1},
+		} {
+			if !batch && tc.exit == 255 {
+				continue // The per-entry fallback already reads patches serially.
+			}
+			program := filepath.Join(t.TempDir(), "git-fixture")
+			script := fmt.Sprintf(`#!/bin/sh
+case "$* " in
+  *"%s"*)
+    echo call >> "$0.calls"
+    if [ ! -f "$0.failed" ]; then touch "$0.failed"; exit %d; fi ;;
+esac
+exec git "$@"
+`, tc.pattern, tc.exit)
+			if err := os.WriteFile(program, []byte(script), 0700); err != nil {
+				t.Fatal(err)
+			}
+			r := &gitread.Repo{Path: repo, Endpoint: gitread.SSHConfig{Host: "fixture", Git: program}}
+			req := detailread.FileRequest{Comparison: comp, File: gitread.File{Path: "notes.txt", Status: "M"}, Limit: gitread.MaxBlob, Strict: true}
+			data, err := detailread.ReadFile(ctx, r, req)
+			calls, readErr := os.ReadFile(program + ".calls")
+			if readErr != nil || strings.Count(string(calls), "call") != tc.attempts || (err != nil) != (tc.exit == 1) {
+				t.Fatal(tc.name, string(calls), readErr, err)
+			}
+			if err == nil && (string(data.Raw) != "new text\n" || len(data.HeaderPatch) == 0) {
+				t.Fatal(tc.name, "incomplete fallback", data)
+			}
+		}
+	})
 }
 
 func TestFilePayloadMutableSourcesAndCanceledRead(t *testing.T) {

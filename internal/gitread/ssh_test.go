@@ -8,8 +8,10 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"testing/iotest"
+	"time"
 )
 
 // This fixture exercises the exact SSH command framing/helper, but executes it
@@ -31,6 +33,54 @@ func fakeSSH(t *testing.T, host string) SSHConfig {
 	}
 	return SSHConfig{Host: host, Git: git, Python: python, client: client}
 }
+func TestSSHMetadataJoinsReadsAndRetriesOnlyTransportErrors(t *testing.T) {
+	cfg := SSHConfig{Host: "metadata.test"}
+	b := NewBinding(Executor{SSH: cfg})
+	r := &Repo{Endpoint: cfg, Path: "/repo", binding: b}
+	for _, failure := range []error{ErrSSH, ErrLimit, context.Canceled} {
+		t.Run(failure.Error(), func(t *testing.T) {
+			ctx, cancel := context.WithCancel(WithBinding(t.Context(), b))
+			defer cancel()
+			var started, finished atomic.Int32
+			together := make(chan struct{})
+			b.runner = fakeGitRunner{run: func(ctx context.Context, q gitQuery) gitResult {
+				defer finished.Add(1)
+				n := started.Add(1)
+				if n == 3 {
+					close(together)
+				}
+				select {
+				case <-together:
+				case <-time.After(3 * time.Second):
+					return gitResult{Err: errors.New("independent metadata reads ran serially")}
+				}
+				if n <= 3 && q.Operation == "stash" {
+					if failure == context.Canceled {
+						cancel()
+						return gitResult{Err: ErrSSH}
+					}
+					return gitResult{Err: failure}
+				}
+				if q.Operation == "worktree" {
+					return gitResult{Output: []byte("worktree /repo\x00HEAD abc\x00\x00")}
+				}
+				return gitResult{}
+			}}
+			refs, ws, st, err := r.ReadMetadata(ctx)
+			if started.Load() != finished.Load() {
+				t.Fatal("unjoined reader")
+			}
+			if failure == ErrSSH {
+				if err != nil || len(ws) != 1 || started.Load() != 6 {
+					t.Fatal("serial fallback", err, ws, started.Load())
+				}
+			} else if !errors.Is(err, failure) || refs != nil || ws != nil || st != nil || started.Load() != 3 {
+				t.Fatal("partial metadata, lost error or unexpected retry", err, started.Load())
+			}
+		})
+	}
+}
+
 func TestSSHLocationValidationAndEndpointIdentity(t *testing.T) {
 	cfg := SSHConfig{Host: "host-alias", User: "person", Port: 2222}
 	loc := cfg.Location("/repo with 'quotes/#[]")

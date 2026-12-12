@@ -84,6 +84,9 @@ func loadUndo(xs []savedUndo) []undoCommand {
 }
 func captureTrail(s *session) savedTrail {
 	out := savedTrail{Index: s.navigation.index}
+	if count := len(s.navigation.visits); count > 0 {
+		out.Visits = make([]savedPage, 0, count)
+	}
 	for _, v := range s.navigation.visits {
 		var saved savedPage
 		if v.saved != nil {

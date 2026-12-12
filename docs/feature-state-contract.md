@@ -73,6 +73,8 @@ Mermaid 块的图形或源码模式属于当前文件的 Markdown 阅读状态�
 | Mermaid | 沿用文件级 `markdown.diagram` 和块的已存显示模式。靠近视口时请求图形，离屏收回像素，保持阅读位置的占位尺寸。释放后回看重新生成，失败可读源码，预算不足可滚动或切到源码。像素预算为组件常量，重启时缓存为空。 |
 | AI 客户端 | `xggitctl ui state --include actions` 根据本次授权、作者、活动页和面板返回操作状态。可查询授权范围内后台页的阅读状态。前台页签发视图令牌。授权范围和写入准入仍在 `ui show`、`ui mark set`、`ui find` 执行时核对。可用原因、令牌和恢复中的状态均为运行时值。 |
 
+分批历史属于对应仓库中的当前标签。`repo.ssh.open`、`history.scope`、`history.load` 和 `page.refresh` 继续按已设上限加载。首批可见后，`history.select` 和 `file.select` 的详情交付不会取消该页的列表补读，补读也不能抢回选择。新查询、来源变化或取消使旧结果失效。切页保留原页已完成的窗口，重启按保存的查询、选择和阅读位置重新读取，沿用既有设置和默认值。传输批量仅在同一次读取内有效，不持久化。通过 `ui.state.repositories[].pages[].historyWindow` 的 `loaded`、`totalKnown`、`hasMore` 以及同页的 `selectedTarget`、`displayedTarget` 和 `readingPending` 核对列表与详情。
+
 历史页用 `history.select` 切换提交。等待期间可显示本页上一次成功读取的详情快照，暂停其中的文件和正文操作。新文件列表与首个 Diff 一起发布后恢复可用。已有的失败和取消反馈继续沿原命令处理。`ui.state.repositories[].pages[]` 用 `selectedTarget` 表示新选择、`displayedTarget` 表示仍显示的旧详情，`readingPending` 表示正在读取。CLI 的 `selected`、`displayed` 和 `readiness` 可查询相同的区分。快照只属于本页，切页按各自的详情状态显示，重启按已保存的选中目标读取，等待中的旧文件与阅读位置不写给新目标。本功能默认启用，无额外设置。
 
 同页替换结果时，文件表格和正文外层由页面持有，选中项、展开目录和阅读位置在新结果首次布局前安装。等待中的行内讨论和标记沿用已显示文档。指针手势、旧菜单和临时挂载身份只在运行时存在，换页或重启由已保存的阅读状态重建。相关命令和查询字段继续沿用 `history.select`、`file.select`、`tree.expand`、`selectedTarget`、`displayedTarget`、`readingPending` 和 `reading`。

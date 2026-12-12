@@ -7,12 +7,17 @@ import (
 	"os"
 	"strconv"
 	"strings"
+	"unicode/utf8"
 )
 
-// FixedLocalComparison identifies immutable commit endpoints on the local
-// backend. Worktree, index and SSH reads retain their own observation order.
+// Fixed identifies two object IDs, excluding worktree and index comparisons.
+func (c Comparison) Fixed() bool {
+	return c.Scope == "" && validOID(c.Old) && validOID(c.New)
+}
+
+// Speculative original-object reads are only supported on the local backend.
 func (r *Repo) FixedLocalComparison(c Comparison) bool {
-	return r.Endpoint.Host == "" && c.Scope == "" && validOID(c.Old) && validOID(c.New)
+	return r.Endpoint.Host == "" && c.Fixed()
 }
 
 const diffBlobInfoFormat = "--batch-check=%(objectmode) %(objecttype) %(objectsize) %(objectname)"
@@ -21,7 +26,11 @@ const diffBlobInfoFormat = "--batch-check=%(objectmode) %(objecttype) %(objectsi
 // Missing selected blobs, gitlinks and Git versions without the requested
 // batch format fall back to the ordinary per-entry inspection.
 func (r *Repo) DiffBlobSizes(ctx context.Context, rev, path, otherRev, otherPath string) (entry File, otherSize int64, ok bool) {
-	if r.Endpoint.Host != "" || !validOID(rev) || !validOID(otherRev) || validPath(path) != nil || validPath(otherPath) != nil {
+	if !validOID(rev) || !validOID(otherRev) || validPath(path) != nil || validPath(otherPath) != nil {
+		return File{}, 0, false
+	}
+	// Framed stdin must enforce the same SSH path encoding as argv.
+	if r.Endpoint.Host != "" && (!utf8.ValidString(path) || !utf8.ValidString(otherPath)) {
 		return File{}, 0, false
 	}
 	first, other := rev+":"+path, otherRev+":"+otherPath

@@ -3,6 +3,7 @@ package app
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -81,6 +82,15 @@ func TestWorkspaceCodecPreservesV2WireAndDetachedValues(t *testing.T) {
 			populatedWorkspaceValue(reflect.ValueOf(&original).Elem())
 		}
 		original.Version = workspaceVersion
+		original.Panels.PathInput = "路径 <&>\n\u2028"
+		wrapped, err := json.Marshal(original)
+		if err != nil {
+			t.Fatal(err)
+		}
+		direct, err := original.MarshalJSON()
+		if err != nil || !bytes.Equal(wrapped, direct) {
+			t.Fatal("direct snapshot encoding changed workspace bytes", err)
+		}
 		legacy, err := json.Marshal(legacyWorkspaceShape(original))
 		if err != nil {
 			t.Fatal(err)
@@ -104,6 +114,32 @@ func TestWorkspaceCodecPreservesV2WireAndDetachedValues(t *testing.T) {
 			equalJSON(t, encoded, again)
 			unchanged, _ := json.Marshal(legacyWorkspaceShape(original))
 			equalJSON(t, legacy, unchanged)
+		}
+	}
+}
+
+func BenchmarkWorkspaceSnapshotLargeTrail(b *testing.B) {
+	a := &App{prefs: defaults(), resume: &workspaceRuntime{}}
+	r := &gitread.Repo{Path: "/fixture", Common: "/fixture/.git"}
+	p := newPage(r, "历史", "history")
+	s := &session{repo: r, pages: workspacenav.Of(p)}
+	a.sessions = workspacenav.Of(s)
+	for i := range 1500 {
+		p.query.Tips = append(p.query.Tips, fmt.Sprintf("%040x", i))
+	}
+	for i := range 75 {
+		p.commit.OID = fmt.Sprintf("%040x", i)
+		s.navigation.push(currentVisit(p))
+	}
+	data, err := a.workspaceSnapshot()
+	if err != nil {
+		b.Fatal(err)
+	}
+	b.SetBytes(int64(len(data)))
+	b.ReportAllocs()
+	for b.Loop() {
+		if _, err := a.workspaceSnapshot(); err != nil {
+			b.Fatal(err)
 		}
 	}
 }
