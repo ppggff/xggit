@@ -331,17 +331,17 @@ func (s Snapshot) focusAt(row int) GraphFocus {
 	return GraphFocus{Active: true, Node: bits != 0, Ancestor: bits&1 != 0, Badges: bits&2 != 0}
 }
 
-// Resolve only visible outgoing edges, once per immutable document. A folded
-// merge and a boundary can expose fewer edges than the Git commit has parents.
+// Only raw rows lack layout links. Resolve their outgoing edges once,
+// retaining the caller's explicit edge order.
 func (s Snapshot) indexParents() Snapshot {
-	s.parentLinks = make([]parentLink, 0, s.Count())
-	for child := 0; child < s.Count(); child++ {
-		for j := s.edgeCount(child) - 1; j >= 0; j-- {
-			start, target := s.edgeTarget(child, j)
-			if start == 0 {
+	s.parentLinks = make([]parentLink, 0, len(s.rows))
+	for child := range s.rows {
+		edges := s.rows[child].Edges
+		for j := len(edges) - 1; j >= 0; j-- {
+			if edges[j].Start == 0 {
 				break
 			}
-			if parent, ok := s.Index(target); ok {
+			if parent, ok := s.rowByOID[edges[j].Target]; ok {
 				s.parentLinks = append(s.parentLinks, parentLink{child, parent})
 			}
 		}
@@ -351,13 +351,40 @@ func (s Snapshot) indexParents() Snapshot {
 
 func (s Snapshot) focusParents(count int) Snapshot {
 	s.firstFocusedChild = make([]int, count)
-	for _, link := range s.parentLinks {
-		if link.child >= count || link.parent >= count || s.firstFocusedChild[link.parent] != 0 {
+	// Link order is ascending by child. The earliest related child starts
+	// the highlight on every passing segment leading to this parent.
+	if count == 0 {
+		return s
+	}
+	for i := 0; ; i++ {
+		var child, parent int
+		if s.rows == nil {
+			var ok bool
+			child, parent, ok = s.doc.ParentLink(i)
+			if !ok {
+				break
+			}
+		} else {
+			if i == len(s.parentLinks) {
+				break
+			}
+			child, parent = s.parentLinks[i].child, s.parentLinks[i].parent
+		}
+		if child >= count {
+			break
+		}
+		if parent >= count || s.firstFocusedChild[parent] != 0 {
 			continue
 		}
-		child, parent := s.focusAt(link.child), s.focusAt(link.parent)
-		if child.Ancestor && parent.Ancestor || child.Badges && parent.Badges {
-			s.firstFocusedChild[link.parent] = link.child + 1
+		if s.commitFocus != nil {
+			if s.commitFocus[child]&s.commitFocus[parent]&3 != 0 {
+				s.firstFocusedChild[parent] = child + 1
+			}
+		} else {
+			c, p := s.focus[child], s.focus[parent]
+			if c.Ancestor && p.Ancestor || c.Badges && p.Badges {
+				s.firstFocusedChild[parent] = child + 1
+			}
 		}
 	}
 	return s
@@ -390,22 +417,6 @@ func (s Snapshot) Index(id string) (int, bool) {
 		return i, ok
 	}
 	return s.doc.Index(id)
-}
-func (s Snapshot) edgeCount(i int) int {
-	if s.rows != nil {
-		return len(s.rows[i].Edges)
-	}
-	return s.doc.EdgeCount(i)
-}
-func (s Snapshot) edgeTarget(i, j int) (float32, string) {
-	if s.rows != nil {
-		e := s.rows[i].Edges[j]
-		return e.Start, e.Target
-	}
-	if target, ok := s.doc.OutgoingTarget(i, j); ok {
-		return .5, target
-	}
-	return 0, ""
 }
 
 // MenuSnapshot is a detached, sealed description from the original menu owner.

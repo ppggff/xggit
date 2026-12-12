@@ -2,7 +2,9 @@ package app
 
 import (
 	"fmt"
+	"math/rand"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -135,7 +137,7 @@ func TestHistoryRowsCacheKeepsOldGenerationAfterReplacement(t *testing.T) {
 func TestHistoryLineageUsesCompleteCommitOrder(t *testing.T) {
 	commits := []gitread.Commit{{OID: "tip", Parents: []string{"middle"}}, {OID: "middle", Parents: []string{"root"}}, {OID: "root"}}
 	canonical := graph.IndexRows(graph.BuildPublished(commits, nil).Rows)
-	complete := newHistoryLineage(commits, canonical)
+	complete := newHistoryLineage(commits, canonical, graph.Layout{})
 	if complete.by != canonical {
 		t.Fatal("full index was duplicated")
 	}
@@ -145,11 +147,63 @@ func TestHistoryLineageUsesCompleteCommitOrder(t *testing.T) {
 		{{OID: "other"}, commits[1], commits[2]},
 	} {
 		visible := graph.IndexRows(graph.BuildPublished(rows, nil).Rows)
-		got := newHistoryLineage(commits, visible)
+		got := newHistoryLineage(commits, visible, graph.Layout{})
 		if got.by == visible || !got.by.MatchesOrder(commits) || !reflect.DeepEqual(got.related("middle"), complete.related("middle")) {
 			t.Fatal("folded or unrelated index changed ancestry", visible)
 		}
 	}
+}
+
+func TestHistoryLineageMatchesBothWalksAcrossWindows(t *testing.T) {
+	rng := rand.New(rand.NewSource(587))
+	for sample := range 48 {
+		cs := make([]gitread.Commit, 12+rng.Intn(82))
+		for i := range cs {
+			cs[i].OID = fmt.Sprint(i)
+			for range rng.Intn(4) {
+				// Include repeated parents and missing parents beyond the window.
+				cs[i].Parents = append(cs[i].Parents, fmt.Sprint(i+1+rng.Intn(len(cs)-i)))
+			}
+		}
+		if sample%2 != 0 {
+			rng.Shuffle(len(cs), func(i, j int) { cs[i], cs[j] = cs[j], cs[i] })
+		}
+		layout := graph.BuildPublished(cs, nil)
+		lineage := newHistoryLineage(cs, graph.IndexRows(layout.Rows), layout)
+		if sample%2 == 0 && (lineage.ordered == nil || lineage.parents.vertices != nil || lineage.children.vertices != nil) {
+			t.Fatal("copied the adjacency lists of an ordered graph", sample)
+		}
+		reference := newHistoryLineage(cs, nil, graph.Layout{})
+		for i := range cs {
+			id := cs[i].OID
+			if got, want := lineage.related(id), reference.related(id); !slices.Equal(got, want) {
+				t.Fatalf("sample %d cursor %d: %v != %v", sample, i, got, want)
+			}
+		}
+		if lineage.related("missing") != nil {
+			t.Fatal("unknown cursor produced a highlight")
+		}
+	}
+}
+
+func TestHistoryLineageRejectsStaleOrIncompleteLinks(t *testing.T) {
+	cs := []gitread.Commit{{OID: "merge", Parents: []string{"main", "side"}}, {OID: "main", Parents: []string{"base"}}, {OID: "side", Parents: []string{"base"}}, {OID: "base"}}
+	assertFallback := func(layout graph.Layout, commits []gitread.Commit, want []uint8) {
+		t.Helper()
+		lineage := newHistoryLineage(commits, graph.IndexRows(layout.Rows), layout)
+		if got := lineage.related("merge"); lineage.ordered != nil || !slices.Equal(got, want) {
+			t.Fatalf("accepted incompatible links or lost parents: %v, want %v", got, want)
+		}
+	}
+	layout := graph.BuildPublished(cs, nil)
+	replaced := slices.Clone(cs)
+	replaced[0].Parents = []string{"main"}
+	assertFallback(layout, replaced, []uint8{3, 1, 0, 1})
+	assertFallback(graph.BuildPublished(cs, map[string]bool{"merge": true}), cs, []uint8{3, 1, 1, 1})
+	shuffled := []gitread.Commit{cs[3], cs[1], cs[0], cs[2]}
+	assertFallback(graph.BuildPublished(shuffled, nil), shuffled, []uint8{1, 1, 3, 1})
+	repeated := append(slices.Clone(cs), cs[3])
+	assertFallback(graph.BuildPublished(repeated, nil), repeated, []uint8{3, 1, 1, 0, 1})
 }
 
 func TestHistoryRowsCacheLimitsAndPrunesOwners(t *testing.T) {

@@ -187,7 +187,7 @@ func (n *native) mount(frame filebodyview.Snapshot) string {
 				if err != nil {
 					return err.Error()
 				}
-				ready.patch, ready.eof = template, filebodyview.Markers(patch)
+				ready.patch, ready.eof = template, document.EOFMarkers()
 			}
 			n.diff = ready.patch.Mount()
 			for _, marker := range ready.eof {

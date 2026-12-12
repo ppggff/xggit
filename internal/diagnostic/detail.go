@@ -44,14 +44,22 @@ func detailSize(d *Detail) int {
 }
 func (s *Store) trimDetailsLocked() {
 	size := 0
-	seen := map[uint64]bool{}
-	for _, e := range s.entries {
-		size += detailSize(e.Detail)
-		seen[e.ID] = true
+	// The ring and active spans overlap. A conservative first pass avoids
+	// constructing an ID set for every Git operation, even without details.
+	for i := range s.entries {
+		size += detailSize(s.entries[i].Detail)
 	}
-	for id, e := range s.active {
-		if !seen[id] {
-			size += detailSize(e.Detail)
+	for _, e := range s.active {
+		size += detailSize(e.Detail)
+	}
+	if size <= DetailBudget {
+		return
+	}
+	// Each ID has at most one ring slot. Only active spans outside the
+	// ring count separately, including spans that have aged out of it.
+	for i := range s.entries {
+		if active, ok := s.active[s.entries[i].ID]; ok {
+			size -= detailSize(active.Detail)
 		}
 	}
 	for i := range s.entries {

@@ -40,6 +40,7 @@ type Layout struct {
 	paths       []edgePath
 	checkpoints [][]int // path indexes for the complete frontier at each checkpoint
 	segments    int
+	ordered     bool // all commits visible, unique, and before their loaded parents
 }
 
 func (l Layout) outgoing(i int) []edgePath {
@@ -102,6 +103,15 @@ func (l Layout) EdgeCount(row int) int {
 	return l.Rows[row].incoming + len(l.outgoing(row))
 }
 
+// ParentLink enumerates visible child-parent pairs once, in child row
+// order. Passing lane segments do not introduce additional links.
+func (l Layout) ParentLink(i int) (child, parent int, ok bool) {
+	if i < 0 || i >= len(l.paths) {
+		return 0, 0, false
+	}
+	return l.paths[i].source, l.paths[i].target, true
+}
+
 // OutgoingTarget skips passing paths when indexing visible parents.
 func (l Layout) OutgoingTarget(row, edge int) (string, bool) {
 	r := &l.Rows[row]
@@ -158,6 +168,7 @@ func BuildPublished(cs []gitread.Commit, folds map[string]bool) Layout {
 	}
 
 	index := IndexRows(out.Rows)
+	out.ordered = len(hidden) == 0 && index.unique == len(cs)
 	out.paths = make([]edgePath, 0, parentCount)
 	out.checkpoints = make([][]int, 0, (len(out.Rows)+checkpointRows-1)/checkpointRows)
 	type vertex struct {
@@ -237,6 +248,9 @@ func BuildPublished(cs []gitread.Commit, folds map[string]bool) Layout {
 		}
 		node.path = 0
 		for _, k := range parentIDs {
+			if k <= i {
+				out.ordered = false
+			}
 			v := &vertices[k]
 			out.paths = append(out.paths, edgePath{source: i, target: k, firstTo: v.column - 1})
 			if v.path == 0 {

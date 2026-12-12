@@ -1,6 +1,9 @@
 package historyview
 
 import (
+	"fmt"
+	"math/rand"
+	"slices"
 	"testing"
 	"time"
 
@@ -52,6 +55,79 @@ func TestCommitFocusDetachesFlagsAndKeepsPassingEdges(t *testing.T) {
 			if edge.Target == "base" && edge.Focused != (i >= 1 && (i > 1 || edge.Start != 0)) {
 				t.Fatalf("incorrect entering or passing edge at %d: %+v", i, edge)
 			}
+		}
+	}
+}
+
+func TestVisibleParentLinksMatchRawFocus(t *testing.T) {
+	// The raw snapshot resolves targets by OID. The virtual snapshot must
+	// produce the same first highlighted child and the same passing edges.
+	rng := rand.New(rand.NewSource(717))
+	for sample := range 36 {
+		cs := make([]gitread.Commit, 40)
+		folds := map[string]bool{}
+		for i := range cs {
+			cs[i].OID = fmt.Sprint(i)
+			cs[i].Shallow = rng.Intn(8) == 0
+			for range rng.Intn(4) {
+				cs[i].Parents = append(cs[i].Parents, fmt.Sprint(i+1+rng.Intn(len(cs)-i)))
+			}
+			if len(cs[i].Parents) == 2 {
+				folds[cs[i].OID] = true
+			}
+		}
+		if sample%2 == 1 {
+			rng.Shuffle(len(cs), func(i, j int) { cs[i], cs[j] = cs[j], cs[i] })
+		}
+		layout := graph.BuildPublished(cs, folds)
+		doc := historyrow.FromPublished(layout, graph.IndexRows(layout.Rows), nil, nil, nil, nil)
+		virtual := NewCommitRows(doc, CommitStyle{}, nil)
+		rows := make([]Row, virtual.Count())
+		for i := range rows {
+			rows[i] = virtual.Row(i)
+		}
+		raw := New(Values{}, rows, Style{}, nil, nil)
+		if virtual.parentLinks != nil {
+			t.Fatal("virtual history duplicated layout links")
+		}
+		for _, n := range []int{0, len(rows) / 2, len(rows)} {
+			flags := make([]uint8, n)
+			focus := make([]GraphFocus, n)
+			for i := range flags {
+				flags[i] = uint8(rng.Intn(4))
+				focus[i] = GraphFocus{Active: true, Node: flags[i] != 0, Ancestor: flags[i]&1 != 0, Badges: flags[i]&2 != 0}
+			}
+			want, got := raw.WithGraphFocus(focus), virtual.WithCommitFocus(flags)
+			if !slices.Equal(want.firstFocusedChild, got.firstFocusedChild) || !slices.Equal(want.firstFocusedChild, virtual.WithGraphFocus(focus).firstFocusedChild) {
+				t.Fatalf("sample %d, focus length %d: first child changed", sample, n)
+			}
+			for i := range rows {
+				a, b := want.Row(i), got.Row(i)
+				if a.Focused != b.Focused || !slices.Equal(a.Edges, b.Edges) {
+					t.Fatalf("sample %d row %d, focus length %d: changed highlights", sample, i, n)
+				}
+			}
+		}
+	}
+}
+
+func BenchmarkCommitFocusRemount(b *testing.B) {
+	cs := make([]gitread.Commit, 55512)
+	flags := make([]uint8, len(cs))
+	for i := range cs {
+		cs[i].OID = fmt.Sprintf("%040x", i)
+		if i > 0 {
+			cs[i-1].Parents = []string{cs[i].OID}
+		}
+		flags[i] = 1
+	}
+	layout := graph.BuildPublished(cs, nil)
+	doc := historyrow.FromPublished(layout, graph.IndexRows(layout.Rows), nil, nil, nil, nil)
+	b.ReportAllocs()
+	for b.Loop() {
+		rows := NewCommitRows(doc, CommitStyle{}, nil).WithCommitFocus(flags)
+		if rows.firstFocusedChild[len(cs)-1] != len(cs)-1 {
+			b.Fatal("missing last link")
 		}
 	}
 }

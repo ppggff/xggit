@@ -8,7 +8,6 @@ import (
 	"strconv"
 	"strings"
 	"xggit/internal/diffreading"
-	"xggit/internal/filebodyview"
 	"xggit/internal/filereading"
 
 	"github.com/egoist/mygo/ui"
@@ -130,14 +129,15 @@ func (a *App) diffUIState(p *page) *UIDiffState {
 	if detailTargetPending(p) || !p.hasDiff() {
 		return nil
 	}
-	reading := p.fileBodyReadingValue().Diff
-	derived, err := p.body.DiffView(p.fileBodyReadingValue(), a.fileBodyDiffOptions(p))
+	pose := p.fileBodyReadingValue()
+	reading := pose.Diff
+	derived, err := p.body.DiffView(pose, a.fileBodyDiffOptions(p))
 	if err != nil {
 		return nil
 	}
 	state := &UIDiffState{ProjectionToken: a.diffReadingToken(p), CurrentHunk: derived.Current + 1, InsideHunk: derived.Inside, Context: a.pageDiffContext(p), Expanded: reading.ExpandUnchanged, ExpansionLines: 20, Revealed: reading.Revealed, Regions: derived.Regions, HunkHeaders: derived.Headers}
 	state.Sources = p.diffSources()
-	for _, marker := range filebodyview.Markers(p.bodyDocumentValuePatch()) {
+	for _, marker := range p.bodyDocumentValue().EOFMarkers() {
 		side := "new"
 		if marker.Old {
 			side = "old"
@@ -185,9 +185,4 @@ func samePatchChanges(a, b editor.FilePatch) bool {
 		return out
 	}
 	return a.OldName == b.OldName && a.NewName == b.NewName && a.Binary == b.Binary && slices.Equal(changes(a), changes(b))
-}
-
-func (p *page) bodyDocumentValuePatch() editor.FilePatch {
-	patch, _ := p.bodyDocumentValue().Patch()
-	return patch
 }

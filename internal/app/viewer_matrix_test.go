@@ -185,8 +185,9 @@ func TestViewerRealGitByteAndLineMatrix(t *testing.T) {
 					wantMarkers++
 				}
 			}
-			if len(filebodyview.Markers(p.bodyDocumentValuePatch())) != wantMarkers {
-				t.Fatalf("EOF metadata missing: got %d markers, want %d", len(filebodyview.Markers(p.bodyDocumentValuePatch())), wantMarkers)
+			filePatch, _ := p.bodyDocumentValue().Patch()
+			if got := p.bodyDocumentValue().EOFMarkers(); len(got) != wantMarkers || !reflect.DeepEqual(got, filebodyview.Markers(filePatch)) {
+				t.Fatalf("wrong EOF metadata: got %v, want %d markers", got, wantMarkers)
 			}
 			markers := a.diffUIState(p).NoNewline
 			if len(markers) != wantMarkers {
@@ -246,7 +247,7 @@ func TestViewerRealGitByteAndLineMatrix(t *testing.T) {
 					}
 					setFileIdentity(q, f)
 					apply.install(a, q)
-					if !bytes.Equal(q.raw, p.raw) || q.sourceRev != p.sourceRev || !reflect.DeepEqual(bodyDiffViewForTest(t, a, q).Visible, bodyDiffViewForTest(t, a, p).Visible) || len(filebodyview.Markers(q.bodyDocumentValuePatch())) != wantMarkers {
+					if !bytes.Equal(q.raw, p.raw) || q.sourceRev != p.sourceRev || !reflect.DeepEqual(bodyDiffViewForTest(t, a, q).Visible, bodyDiffViewForTest(t, a, p).Visible) || len(q.bodyDocumentValue().EOFMarkers()) != wantMarkers {
 						t.Fatal("restore lost bytes, ranges, identity or EOF metadata")
 					}
 				})

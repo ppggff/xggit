@@ -315,10 +315,10 @@ func (a *App) projectHistory(c *ui.Context, s *session, p *page) historyFrame {
 		style := historyview.CommitStyle{Projection: projection, Head: s.repo.Head, Short: hashLength(a.prefs.HashLength), Palette: palette, Text: historyTextFormat(c.Locale()), Now: now, Shared: shared}
 		*cached = historyRowsProjection{owner: owner, key: rowKey, model: historyview.NewCommitRows(doc, style, badges), commits: &doc}
 		if !comparing {
-			cached.lineage = newHistoryLineage(p.commits, p.historyProjection.index)
+			cached.lineage = newHistoryLineage(p.commits, p.historyProjection.index, p.graph)
 		}
 		if !comparing && len(p.graph.Rows) > historyRowsCacheRows && len(p.commits) <= parkedHistoryCommits &&
-			cap(cached.lineage.parents.vertices) <= parkedHistoryParents && len(s.refs) <= parkedHistoryRefs {
+			cached.lineage.parentCount <= parkedHistoryParents && len(s.refs) <= parkedHistoryRefs {
 			cached.parkedProjection = p.historyProjection.projection
 		}
 	}

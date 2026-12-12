@@ -70,8 +70,8 @@ func (d Document) Lane(i int) (string, int, int, bool, bool, bool) {
 }
 func (d Document) EdgeCount(i int) int      { return d.layout.EdgeCount(i) }
 func (d Document) Edge(i, j int) graph.Edge { return d.layout.Edge(i, j) }
-func (d Document) OutgoingTarget(i, j int) (string, bool) {
-	return d.layout.OutgoingTarget(i, j)
+func (d Document) ParentLink(i int) (int, int, bool) {
+	return d.layout.ParentLink(i)
 }
 func (d Document) Matches(text string, subject bool) [][]int {
 	r := d.author

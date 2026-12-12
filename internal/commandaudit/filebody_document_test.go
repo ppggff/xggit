@@ -14,6 +14,7 @@ func TestFileBodyDocumentRejectsOwnersNativeStatesAndSharedPatchValues(t *testin
 		{`type Document struct{Read func()}`, "stores callback"},
 		{`func(d Document)Patch()(editor.FilePatch,bool){return d.patch,true}`, "clone missing"},
 		{`func(d Document)Headers()[]editor.PatchHunk{return d.headers}`, "clone missing"},
+		{`func(d Document)EOFMarkers()[]EOFMarker{return d.eof}`, "clone missing"},
 		{`import "github.com/egoist/mygo/ui/editor";func f(){_=editor.NewBuffer("hidden")}`, "uses native state authority"},
 	} {
 		t.Run(tc.want, func(t *testing.T) {

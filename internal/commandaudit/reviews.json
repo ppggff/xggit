@@ -7128,8 +7128,8 @@
     },
     "internal/app/history_projection.go:*App.projectHistory": {
       "kind": "execution",
-      "digest": "f89044e9cf2e23414f62a23d1b3ec09fb1980ccb440f7cdef810fdcedc144c54",
-      "reason": "历史表格先按共同投影确定基础行，再统一绑定过滤、定位及点击字段。比较搜索与仓库历史查询独立。 提交表格投影独立字体标量，普通、筛选和比较继续共用原行模型。 普通列表使用同一代只读图行和按提交 ID 建立的索引。折叠与匹配状态各自复制，比较视图单独冻结，祖先高亮仅在行序完全一致时复用索引。原菜单、选择与命令门禁不变。 只读表格使用本次发布的行号索引。折叠后按完整提交 ID 核对祖先高亮，旧表格、选择和命令不迁移。 按同一代完整布局生成历史文档。普通页只共享已发布的数据，比较页仍复制行、父列表和折叠状态。可见连线只读计算，不改变命令、光标或阅读锚点。"
+      "digest": "f243d6b62a5fb45e3f38b09e40299a0159c622297f482141b492e2e1ffb97475",
+      "reason": "历史表格先按共同投影确定基础行，再统一绑定过滤、定位及点击字段。比较搜索与仓库历史查询独立。 提交表格投影独立字体标量，普通、筛选和比较继续共用原行模型。 普通列表使用同一代只读图行和按提交 ID 建立的索引。折叠与匹配状态各自复制，比较视图单独冻结，祖先高亮仅在行序完全一致时复用索引。原菜单、选择与命令门禁不变。 只读表格使用本次发布的行号索引。折叠后按完整提交 ID 核对祖先高亮，旧表格、选择和命令不迁移。 按同一代完整布局生成历史文档。普通页只共享已发布的数据，比较页仍复制行、父列表和折叠状态。可见连线只读计算，不改变命令、光标或阅读锚点。 只向当前普通历史投影提供同一代不可变图。可见行与完整提交相符且有序时沿现有边高亮，折叠或不符时按完整父关系列表计算。保留原缓存上限、命令令牌和比较分支。"
     },
     "internal/app/history_projection_details.go:*App.historyDetails": {
       "digest": "3a24989f238b574a50c0d1edca3836b637dca496122b73373e08e6d1a0b97360",
@@ -8027,9 +8027,9 @@
       "reason": "纯引用范围读取期间，内容命令仍针对当前已发布的文件。目标、文件任务、详情任务和恢复等准入继续复核。"
     },
     "internal/app/diff_options.go:*App.diffUIState": {
-      "digest": "15f90780968e1b16b06d29d9c733352586c9ee25adaeab7fe280b75ba005a915",
+      "digest": "262bcf7bc8117c12d42d729dc6110952dfbc431cc8b87bd08a224f5e5e3da14c",
       "kind": "execution",
-      "reason": "H17: Projects detached original Git headers, ranges, EOF markers and actual cursor hunk from Model; queries neither expand nor schedule work. F1 2026-11-14: Hide stale diff query fields while another target is pending. 只查询已安装补丁的两侧完整版本和路径。待读目标仍无法借用旧 Diff 状态。"
+      "reason": "H17: Projects detached original Git headers, ranges, EOF markers and actual cursor hunk from Model; queries neither expand nor schedule work. F1 2026-11-14: Hide stale diff query fields while another target is pending. 只查询已安装补丁的两侧完整版本和路径。待读目标仍无法借用旧 Diff 状态。 同一次查询使用一份阅读状态，文件末尾标记来自已安装文档的独立值。保留原侧别、行号和挂起目标检查。"
     },
     "internal/app/diff_options.go:*App.fileBodyDiffOptions": {
       "digest": "144cae8729fbf313963e289c46bb3f02bb89690fa2f033161bfb0470f757ed6a",
@@ -8040,11 +8040,6 @@
       "digest": "6962c278f1b6f44a9a64d586c19c432109170d96a50bba0a2157ae5906e65215",
       "kind": "execution",
       "reason": "H17: Reads page override/full or application default and normalizes the known context choices; no state mutation. F1 2026-11-14: Fallback to captured page context, retaining explicit per-file full/context overrides."
-    },
-    "internal/app/diff_options.go:*page.bodyDocumentValuePatch": {
-      "digest": "0b3800c04915855063af9c382d95ded7bee3e520cb20ab94469969a4125740e6",
-      "kind": "execution",
-      "reason": "H17: Returns the Document patch clone for pure EOF/query use; no writable native buffer is exposed."
     },
     "internal/app/diff_options.go:defaultDiffContext": {
       "digest": "b008438d1d0b6fc3ef4f67749ce56f9a94a6ee67ca6ff618a4ce4c27b2ee08af",
@@ -8438,8 +8433,8 @@
     },
     "internal/filebodyui/runtime.go:*native.mount": {
       "kind": "component",
-      "digest": "e943a48e33e207664ce8d380d67921b49f3556139de0659c685071b9f6a6a5e1",
-      "reason": "在同文档冻结帧中保留已投影的行内呈现。新文档重新安装阅读器和已应用的分隔比例。解冻时恢复正式比例，冻结期间的预览无法通过正式报告。"
+      "digest": "f2aa41fd9971a01394d9c4ab949988952dc525c06f5b8d8c327cbd6b5a2fccc2",
+      "reason": "在同文档冻结帧中保留已投影的行内呈现。新文档重新安装阅读器和已应用的分隔比例。解冻时恢复正式比例，冻结期间的预览无法通过正式报告。 原生 Diff 挂载复用文档发布时得到的末尾坐标副本。标注仅属于本次阅读器，文档身份、挂载和恢复条件不变。"
     },
     "internal/filebodyui/runtime.go:*native.reading": {
       "digest": "937cbebbfe48948e6bda3432ec43bc3d25eca382883bbae7a3a021e253424336",
@@ -8517,9 +8512,9 @@
       "reason": "H17: Returns only immutable source/path strings and patch flags."
     },
     "internal/filebodyview/document.go:NewDocument": {
-      "digest": "df1553ad0869eba70e08682b06b7cb4a7676abe5e6bad90a662def7b5b7262e4",
+      "digest": "d0a167cffc3a6b3e83cb7d14e1318833cec14134242e3fed146be47952f6fcb6",
       "kind": "component",
-      "reason": "H17: Clones full patch and compact headers into private fields; no native reader, owner or executor is accepted."
+      "reason": "H17: Clones full patch and compact headers into private fields; no native reader, owner or executor is accepted. 创建文档时按相同的 Git 补丁计算两侧文件末尾坐标。原始补丁与标题仍独立复制，不保留调用方切片。"
     },
     "internal/filebodyview/document.go:cloneHunks": {
       "digest": "1fca9bc8f7f8b7c3a638a22f356a4992ab635a6b26f57e4d36eeab4f391ac19a",
@@ -13173,13 +13168,13 @@
     },
     "internal/historyview/commit_rows.go:NewCommitRows": {
       "kind": "component",
-      "reason": "只接收封装的只读文档，复制徽标容器和菜单后建立表格。 从封装文档一次解析可见父边的整数行号，不保存仓库或执行对象。 复制共同提交归属映射，行样式快照不借用可变业务数据。",
-      "digest": "b2fdab389d83156872dd779b7dbe7ea51c9df16fc5da88ce5852f8467e93c5c8"
+      "reason": "只接收封装的只读文档，复制徽标容器和菜单后建立表格。 从封装文档一次解析可见父边的整数行号，不保存仓库或执行对象。 复制共同提交归属映射，行样式快照不借用可变业务数据。 虚拟列表复用只读文档中的父子行号。继续复制徽章和样式映射，不获取页面或回调。",
+      "digest": "bd3a2d031c5534d119eb105fdd7913d39b6abcef6a4a223406a443dddb4c337e"
     },
     "internal/historyview/commit_rows.go:Snapshot.commitRow": {
       "kind": "component",
-      "reason": "按行读取独立提交值，生成日期、提示、高亮和图边，不访问应用。 在虚拟历史行内淡化共同提交及共同节点之间的线段，不生成另一种行控件。 虚拟行从只读提交值投影提交者名称，未增加详情读取、命令或业务状态写入。",
-      "digest": "286197213b7c1a9841c7eb488d22deac030a727c4789caf2defa8fde0a38dc7b"
+      "reason": "按行读取独立提交值，生成日期、提示、高亮和图边，不访问应用。 在虚拟历史行内淡化共同提交及共同节点之间的线段，不生成另一种行控件。 虚拟行从只读提交值投影提交者名称，未增加详情读取、命令或业务状态写入。 每行按图中实际边数一次分配独立的边列表，按原始顺序设置颜色与高亮，空行保持原值。",
+      "digest": "448a2e59271ec8d73be9e0aa94802cf6af3041d5f501fc620f7681c74b322b3b"
     },
     "internal/historyview/commit_rows.go:nonemptyRanges": {
       "kind": "component",
@@ -13190,16 +13185,6 @@
       "kind": "component",
       "reason": "向控件提供已发布快照内的 OID 位置，保持菜单与选择归属。",
       "digest": "901239a48cadceae8a878ee6f93cdb9c58ad935418729ddfd3e06ddb859a8bef"
-    },
-    "internal/historyview/snapshot.go:Snapshot.edgeCount": {
-      "kind": "component",
-      "reason": "返回对应快照行的边数，不暴露可写边数组。",
-      "digest": "b1821708364d92005f492957b7cb1b6913534901a7e4d4f38cc7b94bc3f13514"
-    },
-    "internal/historyview/snapshot.go:Snapshot.edgeTarget": {
-      "kind": "component",
-      "reason": "只读取父边起点和提交键供高亮计算。 虚拟表格构建父行索引只查可见出线的目标提交，不为不可见行恢复经过的车道。原始行仍使用独立快照，不含命令或仓库访问。",
-      "digest": "fdbe9821576772c7e80cd49ba5f5ebfe9ca0752672a31edfa2855ebb0b1057d6"
     },
     "internal/app/file_content.go:fileContentReader.readMergeSelection": {
       "kind": "execution",
@@ -13228,13 +13213,13 @@
     },
     "internal/historyview/snapshot.go:Snapshot.focusParents": {
       "kind": "component",
-      "reason": "从冻结的子父行号生成当前选择的首个高亮子行，结果数组仅归还给新快照。",
-      "digest": "56c5017935bde8fbbbbd68c30c1b947c0b69bc5307ba838b57e0887e9d814432"
+      "reason": "从冻结的子父行号生成当前选择的首个高亮子行，结果数组仅归还给新快照。 虚拟表格按文档的可见父子行号计算首个高亮子行，原始快照用独立索引。高亮仅写入新切片，未覆盖的行不参与。",
+      "digest": "ef08bb18ffe3a20755c40239a03a1e155655638afe0a797a21bde333e7f45b3b"
     },
     "internal/historyview/snapshot.go:Snapshot.indexParents": {
       "kind": "component",
-      "reason": "只读取快照里实际显示的出边，构建独立整数索引，保留折叠、汇合和边界几何。",
-      "digest": "04f41e87ea63201c8fcd23a1c6a45afc70a65eeee9b357642cf2560afc0d0c57"
+      "reason": "只读取快照里实际显示的出边，构建独立整数索引，保留折叠、汇合和边界几何。 仅为已分离的原始行解析父提交位置。跳过经过的线段，保留原行序与按完整 ID 的末次匹配。",
+      "digest": "8019c137c74f98f9537c76187d8027ac4c4c1bae2ef6be037ee56f70f33551af"
     },
     "internal/app/tree_directory_commands.go:sidebarRowsProjection.directoryStates": {
       "kind": "execution",
@@ -13435,6 +13420,11 @@
       "kind": "execution",
       "reason": "只对明确声明只读的请求共用提交和图行。折叠映射始终分开，可写请求继续复制记录和父列表。",
       "digest": "27fda34b5a24c662fae9c21d5f248ff889bd4d2cd9aab5959770a9bf25c2bd90"
+    },
+    "internal/filebodyview/document.go:Document.EOFMarkers": {
+      "kind": "component",
+      "reason": "只返回不可变文档中文件末尾标记的副本，不泄露补丁行、编辑器或执行能力。",
+      "digest": "21be491989f68baf2a35fabd7d6812d85f515d2d4abae04de03c41b6e5be1e02"
     }
   },
   "commands": {

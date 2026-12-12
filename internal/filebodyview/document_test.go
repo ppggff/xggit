@@ -1,10 +1,11 @@
 package filebodyview
 
-import "xggit/internal/stdreader"
-
 import (
-	"github.com/egoist/mygo/ui/editor"
+	"slices"
 	"testing"
+
+	"github.com/egoist/mygo/ui/editor"
+	"xggit/internal/stdreader"
 )
 
 func TestDocumentRetainsOriginalGitChangesWithoutSharedHunks(t *testing.T) {
@@ -27,6 +28,26 @@ func TestDocumentRetainsOriginalGitChangesWithoutSharedHunks(t *testing.T) {
 	again, _ := document.Patch()
 	if again.Hunks[0].Lines[0] != "-original" || document.Headers()[0].Section != "original Git section" || document.Headers()[0].Lines[0] != "original" || document.Values() != values {
 		t.Fatal("getter leaked writable Git model")
+	}
+}
+
+func TestDocumentEOFMarkersFollowOriginalPatch(t *testing.T) {
+	patch := editor.FilePatch{Hunks: []editor.PatchHunk{
+		{Lines: []string{" kept", "-old", EOFText, "+new", EOFText}},
+		{Lines: []string{" shared", EOFText}},
+	}}
+	doc := NewDocument(DocumentValues{HasPatch: true}, patch, nil)
+	clear(patch.Hunks[0].Lines)
+	want := []EOFMarker{{Old: true, Line: 1}, {Line: 1}, {Old: true, Line: 2}, {Line: 2}}
+	for range 2 {
+		got := doc.EOFMarkers()
+		if !slices.Equal(got, want) {
+			t.Fatalf("file ending changed: %v", got)
+		}
+		clear(got)
+	}
+	if len(NewDocument(DocumentValues{}, editor.FilePatch{}, nil).EOFMarkers()) != 0 {
+		t.Fatal("a new document retained markers")
 	}
 }
 func TestSnapshotClonesReadingAndPreservesImmutableDocument(t *testing.T) {

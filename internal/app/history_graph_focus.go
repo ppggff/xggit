@@ -1,8 +1,6 @@
 package app
 
 import (
-	"slices"
-
 	"xggit/internal/gitread"
 	"xggit/internal/graph"
 )
@@ -11,6 +9,8 @@ import (
 // then visit integer adjacency lists without rebuilding maps of Git IDs.
 type historyLineage struct {
 	by                *graph.CommitIndex
+	ordered           *graph.OrderedLineage
+	parentCount       int
 	parents, children lineageEdges
 }
 
@@ -24,17 +24,18 @@ func (e lineageEdges) at(i int) []int {
 	return e.vertices[e.offsets[i]:e.offsets[i+1]]
 }
 
-func newHistoryLineage(commits []gitread.Commit, visible *graph.CommitIndex) historyLineage {
+func newHistoryLineage(commits []gitread.Commit, visible *graph.CommitIndex, layout graph.Layout) historyLineage {
 	n := len(commits)
 	g := historyLineage{by: visible}
+	for i := range commits {
+		g.parentCount += len(commits[i].Parents)
+	}
 	if !visible.MatchesOrder(commits) {
 		g.by = graph.IndexCommits(commits)
+	} else if g.ordered = layout.OrderedLineage(commits); g.ordered != nil {
+		return g
 	}
-	parentCount := 0
-	for i := range commits {
-		parentCount += len(commits[i].Parents)
-	}
-	g.parents = lineageEdges{offsets: make([]int, n+1), vertices: make([]int, 0, parentCount)}
+	g.parents = lineageEdges{offsets: make([]int, n+1), vertices: make([]int, 0, g.parentCount)}
 	g.children.offsets = make([]int, n+1)
 	for i := range commits {
 		for _, id := range commits[i].Parents {
@@ -45,15 +46,18 @@ func newHistoryLineage(commits []gitread.Commit, visible *graph.CommitIndex) his
 		}
 		g.parents.offsets[i+1] = len(g.parents.vertices)
 	}
-	for i := range n {
-		g.children.offsets[i+1] += g.children.offsets[i]
+	// The next offset starts at this parent's first child. Filling the
+	// range advances it into the end offset without a separate cursor array.
+	total := 0
+	for i, count := range g.children.offsets[1:] {
+		g.children.offsets[i+1] = total
+		total += count
 	}
-	g.children.vertices = make([]int, len(g.parents.vertices))
-	next := slices.Clone(g.children.offsets[:n])
+	g.children.vertices = make([]int, total)
 	for child := range n {
 		for _, parent := range g.parents.at(child) {
-			g.children.vertices[next[parent]] = child
-			next[parent]++
+			g.children.vertices[g.children.offsets[parent+1]] = child
+			g.children.offsets[parent+1]++
 		}
 	}
 	return g
@@ -62,6 +66,9 @@ func (g historyLineage) related(cursor string) []uint8 {
 	start, ok := g.by.Lookup(cursor)
 	if !ok {
 		return nil
+	}
+	if g.ordered != nil {
+		return g.ordered.Related(start)
 	}
 	flags := make([]uint8, len(g.parents.offsets)-1)
 	walk := func(edges lineageEdges, bit uint8) {

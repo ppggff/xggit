@@ -17,6 +17,7 @@ type Document struct {
 	source, sourcePath, oldLanguagePath, newLanguagePath string
 	patch                                                editor.FilePatch
 	headers                                              []editor.PatchHunk
+	eof                                                  []EOFMarker
 	hasPatch, fullPatch                                  bool
 }
 type DocumentValues struct {
@@ -36,13 +37,17 @@ func clonePatch(patch editor.FilePatch) editor.FilePatch {
 	return patch
 }
 func NewDocument(values DocumentValues, patch editor.FilePatch, headers []editor.PatchHunk) Document {
-	return Document{source: values.Source, sourcePath: values.SourcePath, oldLanguagePath: values.OldLanguagePath, newLanguagePath: values.NewLanguagePath, patch: clonePatch(patch), headers: cloneHunks(headers), hasPatch: values.HasPatch, fullPatch: values.FullPatch}
+	return Document{source: values.Source, sourcePath: values.SourcePath, oldLanguagePath: values.OldLanguagePath, newLanguagePath: values.NewLanguagePath, patch: clonePatch(patch), headers: cloneHunks(headers), eof: Markers(patch), hasPatch: values.HasPatch, fullPatch: values.FullPatch}
 }
 func (d Document) Values() DocumentValues {
 	return DocumentValues{Source: d.source, SourcePath: d.sourcePath, OldLanguagePath: d.oldLanguagePath, NewLanguagePath: d.newLanguagePath, HasPatch: d.hasPatch, FullPatch: d.fullPatch}
 }
 func (d Document) Patch() (editor.FilePatch, bool) { return clonePatch(d.patch), d.hasPatch }
 func (d Document) Headers() []editor.PatchHunk     { return cloneHunks(d.headers) }
+
+// EOFMarkers returns only the display coordinates derived at publication.
+// A state query or a remount need not copy and scan all patch lines.
+func (d Document) EOFMarkers() []EOFMarker { return slices.Clone(d.eof) }
 
 // WithMutableReading records the content already fetched for a mutable source
 // or patch. The immutable document retains only the digests, shared by all frames.

@@ -12,7 +12,7 @@ import (
 )
 
 func historyGraphFocus(commits []gitread.Commit, cursor string) map[string]bool {
-	flags := newHistoryLineage(commits, nil).related(cursor)
+	flags := newHistoryLineage(commits, nil, graph.Layout{}).related(cursor)
 	out := map[string]bool{}
 	for i, f := range flags {
 		if f != 0 {
@@ -122,10 +122,21 @@ func BenchmarkGraphFocus55k(b *testing.B) {
 			cs[i].Parents = []string{fmt.Sprintf("%040x", i+2)}
 		}
 	}
-	lineage := newHistoryLineage(cs, nil)
-	b.ResetTimer()
-	for i := 0; i < b.N; i++ {
-		lineage.related(cs[23+i%10].OID)
+	layout := graph.BuildPublished(cs, nil)
+	index := graph.IndexRows(layout.Rows)
+	for _, tc := range []struct {
+		name   string
+		layout graph.Layout
+	}{{"Adjacency", graph.Layout{}}, {"Published", layout}} {
+		b.Run(tc.name, func(b *testing.B) {
+			lineage := newHistoryLineage(cs, index, tc.layout)
+			b.ReportAllocs()
+			for b.Loop() {
+				if flags := lineage.related(cs[23].OID); flags[0] != 2 || flags[len(cs)-1] != 1 {
+					b.Fatal("broken lineage")
+				}
+			}
+		})
 	}
 }
 

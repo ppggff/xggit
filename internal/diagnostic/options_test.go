@@ -105,6 +105,23 @@ func TestAgeCleanupFileCountAndCrashTemporaryRecovery(t *testing.T) {
 		t.Fatal("expired record remained on disk")
 	}
 }
+func TestDetailBudgetCountsOverlappingAndAgedOutSpansOnce(t *testing.T) {
+	s := New()
+	// The active copies alone would put the upper bound over budget.
+	shared := &Detail{Stdout: make([]byte, DetailBudget/2)}
+	s.entries = []Entry{{ID: 2, Detail: shared}, {ID: 3, Detail: &Detail{}}}
+	s.active[2] = s.entries[0]
+	s.trimDetailsLocked()
+	if s.entries[0].Detail == nil || s.active[2].Detail == nil {
+		t.Fatal("evicted an active entry counted twice")
+	}
+	s.active[1] = Entry{ID: 1, Detail: &Detail{Stdout: make([]byte, DetailBudget/2)}}
+	s.trimDetailsLocked()
+	if s.entries[0].Detail != nil || s.active[2].Detail != nil || s.entries[1].Detail == nil || s.active[1].Detail == nil {
+		t.Fatal("aged-out span was ignored or eviction order changed")
+	}
+}
+
 func TestDetailedRetentionBudgetAndQueueByteBound(t *testing.T) {
 	s := New()
 	cfg := Defaults()

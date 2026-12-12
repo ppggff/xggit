@@ -32,8 +32,7 @@ func NewCommitRows(doc historyrow.Document, style CommitStyle, badges map[string
 	for id, v := range badges {
 		badges[id] = cloneRow(Row{Badges: v}).Badges
 	}
-	s := Snapshot{doc: doc, commitStyle: style, badges: badges}
-	return s.indexParents()
+	return Snapshot{doc: doc, commitStyle: style, badges: badges}
 }
 func (s Snapshot) commitRow(i int) Row {
 	d, style := s.doc, s.commitStyle
@@ -59,11 +58,14 @@ func (s Snapshot) commitRow(i int) Row {
 	if len(co.Parents) > 0 {
 		row.GraphTooltip += "\n" + strings.Join(co.Parents, "\n")
 	}
-	for j := 0; j < d.EdgeCount(i); j++ {
+	if edges := d.EdgeCount(i); edges > 0 {
+		row.Edges = make([]Edge, edges)
+	}
+	for j := range row.Edges {
 		edge := d.Edge(i, j)
-		row.Edges = append(row.Edges, Edge{From: edge.From, To: edge.To, Start: edge.Start, End: edge.End, Color: style.Color(edge.Key), Source: edge.Source, Target: edge.Target})
+		row.Edges[j] = Edge{From: edge.From, To: edge.To, Start: edge.Start, End: edge.End, Color: style.Color(edge.Key), Source: edge.Source, Target: edge.Target}
 		if style.Shared[edge.Source] && style.Shared[edge.Target] {
-			row.Edges[len(row.Edges)-1].Color.A = 100
+			row.Edges[j].Color.A = 100
 		}
 	}
 	row.SubjectMatches = nonemptyRanges(d.Matches(row.Subject, true))
