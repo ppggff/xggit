@@ -181,7 +181,7 @@
 | panel.close | auxiliary | resolved-target | none | base | command-panel | auxiliary |
 | reader.control | reader | foreground | none | base | reader | reader |
 | repo.activate | workspace | resolved-target | none | base | workspace | repository |
-| repo.browse | auxiliary | resolved-target | none | repository-browse | repository-browser | auxiliary |
+| repo.browse | repository-browse | resolved-target | none | repository-browse | repository-browser | auxiliary |
 | repo.close | workspace | resolved-target | none | repository-close | workspace | repository |
 | repo.draft | auxiliary | resolved-target | none | base | settings-draft | auxiliary |
 | repo.open | read-lifecycle | explicit-or-foreground | none | repository-open | workspace | repository |

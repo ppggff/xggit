@@ -1038,6 +1038,8 @@
   "部分读取任务未逐项保留": "Some read tasks were not retained individually",
   "加载提交历史": "Load commit history",
   "读取提交详情": "Reading commit details",
+  "读取完整提交信息": "Reading full commit message",
+  "提交父关系已变化，请刷新历史": "Commit parents changed. Refresh the history.",
   "读取标签": "Reading tag",
   "读取页面来源": "Reading page source",
   "补全改动文件信息": "Completing changed file details",

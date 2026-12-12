@@ -172,7 +172,23 @@ func sidebarGroupName(id string) string {
 	return map[string]string{"favorites": "收藏", "recent": "最近", "worktrees": "WORKTREES", "branches": "BRANCHES", "tags": "TAGS", "submodules": "SUBMODULES · 工作区 HEAD"}[id]
 }
 func sidebarOrderID(order string) string {
-	return map[string]string{"自定义顺序": "custom", "默认顺序": "default", "名称": "name", "类型": "type", "最近访问": "recent", "最近提交": "recent", "最近更新": "recent", "路径": "path", "当前工作区优先": "current"}[order]
+	switch order {
+	case "自定义顺序":
+		return "custom"
+	case "默认顺序":
+		return "default"
+	case "名称":
+		return "name"
+	case "类型":
+		return "type"
+	case "最近访问", "最近提交", "最近更新":
+		return "recent"
+	case "路径":
+		return "path"
+	case "当前工作区优先":
+		return "current"
+	}
+	return ""
 }
 func sidebarSummary(s *session, group string) *commandKernelSidebar {
 	v := &commandKernelSidebar{Sort: sidebarSortID(s.current().sideSort), Mode: sidebarModeID(s), FilterBytes: len(s.current().sideFilter), FilterKey: preferenceKey(s.current().sideFilter), Group: sidebarGroupID(group)}

@@ -1,10 +1,11 @@
 package app
 
 import (
+	"maps"
 	"path/filepath"
-	"xggit/internal/detailui"
+	"slices"
+
 	"xggit/internal/filebodyview"
-	"xggit/internal/filetreeui"
 	"xggit/internal/gitread"
 )
 
@@ -13,38 +14,52 @@ import (
 func rememberDetail(p *page) {
 	p.selectionPending = false
 	p.captureInfoComponentPose()
-	snapshot := *p
-	snapshot.infoSource = detailui.Source{}
-	snapshot.infoSourceOwner, snapshot.infoSourceScene, snapshot.infoSourceDocument = nil, "", ""
-	snapshot.body = p.body.Clone()
+	// Use the same display adapter as a live page, but capture only the
+	// inputs to the three detail surfaces. A future page field must opt in.
+	// The published tree rows and document buffers retain their identities
+	// until the next publication. Keep live tasks, history and input mounts out.
+	snapshot := &page{
+		id: p.id, commandInstance: p.commandInstance, repo: p.repo, kind: p.kind, title: p.title,
+		loadingSnapshot: true, detailDisplayOwner: p,
+		pageQueryState: pageQueryState{queryPath: p.queryPath, follow: p.follow, query: gitread.Query{Tips: slices.Clone(p.query.Tips)}},
+		commit:         p.commit, comparison: p.comparison, parent: p.parent, scope: p.scope,
+		comparisonEndpoints: p.comparisonEndpoints, comparisonInspection: p.comparisonInspection,
+		stashParts: p.stashParts, stashPart: p.stashPart, onlyFile: p.onlyFile,
+		infoX: p.infoX, infoY: p.infoY, infoReadingVersion: p.infoReadingVersion, infoOpen: p.infoOpen,
+
+		mode: p.mode, side: p.side, files: p.files, file: p.file, currentPath: p.currentPath,
+		filesHidden: p.filesHidden, detailsHidden: p.detailsHidden, flatFiles: p.flatFiles,
+		treeCollapsed: p.treeCollapsed, wholeTree: p.wholeTree, openDirs: p.openDirs.clone(),
+		fileFilter: p.fileFilter, directory: p.directory, fileListPartial: p.fileListPartial,
+		roots: p.roots, children: p.children, fileMap: p.fileMap, treeLabels: p.treeLabels,
+		treeProjection: p.treeProjection, fileStatsProjection: p.fileStatsProjection, fileStatisticsError: p.fileStatisticsError,
+		filesReadingVersion: p.filesReadingVersion, filesRevealSerial: p.filesRevealSerial, filesPositionKnown: p.filesPositionKnown,
+
+		body: p.body.Clone(), bodyDocumentVersion: p.bodyDocumentVersion, bodyReadingVersion: p.bodyReadingVersion,
+		bodyImageData: p.bodyImageData, sourcePath: p.sourcePath, sourceRev: p.sourceRev, raw: p.raw,
+		diffHeaders: p.diffHeaders, fullContext: p.fullContext, diffContext: p.diffContext, diffSize: p.diffSize,
+		module: p.module, largeFile: p.largeFile, fileSize: p.fileSize, message: p.message,
+		preview: p.preview, zoom: p.zoom, imageX: p.imageX, imageY: p.imageY,
+		markdownInstance: p.markdownInstance, md: p.md, diagramModes: maps.Clone(p.diagramModes),
+		artifactKind: p.artifactKind, artifactName: p.artifactName,
+	}
+	snapshot.commit.Parents = slices.Clone(p.commit.Parents)
+	if p.readingOptions != nil {
+		options := *p.readingOptions
+		snapshot.readingOptions = &options
+	}
+	if p.toc != nil {
+		toc := *p.toc
+		snapshot.toc = &toc
+	}
 	if snapshot.body != nil {
 		snapshot.body.Install(p.fileBodyReadingValue())
 	}
-	snapshot.detailSnapshot = nil
-	snapshot.pendingDetailMode = nil
-	snapshot.pendingFileSide = nil
-	snapshot.selected = historySelected{}
 	for id := range p.selected.All() {
 		snapshot.selected.Add(id)
 	}
-	// Native state remains exclusively in filetreeui; only its final primitive
-	// position is copied into the disabled, immutable detail snapshot.
 	snapshot.filesPosition, snapshot.filesAnchor = p.fileTreeViewport()
-	snapshot.filesSource = filetreeui.ReadingSource{}
-	snapshot.filesSourceOwner, snapshot.filesSourceScene = nil, ""
-	snapshot.openDirs = p.openDirs.clone()
-	snapshot.sourceJob = job{}
-	snapshot.locationJob = job{}
-	snapshot.referenceJob = job{}
-	snapshot.metadataJob = job{}
-	snapshot.historyJob = job{}
-	snapshot.detailJob = job{}
-	snapshot.statsJob = job{}
-	snapshot.fileJob = job{}
-	snapshot.treeJob = job{}
-	snapshot.loadingSnapshot = true
-	snapshot.detailDisplayOwner = p
-	p.detailSnapshot = &snapshot
+	p.detailSnapshot = snapshot
 }
 func setFileIdentity(p *page, f gitread.File) {
 	p.captureFilesComponentPose()

@@ -700,22 +700,29 @@ func (a *App) installHistoryReading(p *page, next historyInstallation, refresh b
 	sameTarget := chosen.OID == p.commit.OID && chosen.Shallow == p.commit.Shallow && slices.Equal(chosen.Parents, p.commit.Parents)
 	ready := detailMatchesSnapshot(p) && !p.selectionPending && !p.fileListPartial &&
 		(p.kind != "file" || !p.follow || slices.Equal(p.query.Tips, p.detailSnapshot.query.Tips))
-	if sameTarget && p.selected.Has(chosen.OID) && p.selected.Len() <= 2 && selectedInWindow == p.selected.Len() {
-		if !chosen.SummaryOnly || p.commit.SummaryOnly {
-			p.commit = chosen
-		}
+	pair := refresh && chosen.OID == p.commit.OID && p.selected.Len() == 2 && p.explicitCommitComparison()
+	if (sameTarget || pair) && p.selected.Has(chosen.OID) && p.selected.Len() <= 2 && selectedInWindow == p.selected.Len() {
 		remapHistoryGraphCursor(p, next.cursor)
 		if historyGraphCursor(p) == "" {
 			remapHistoryGraphCursor(p, chosen.OID)
 		}
 		restoreHistoryReadingAnchor(p, next)
-		if !refresh && (ready || p.detailJob.busy || p.fileJob.busy || p.statsJob.busy) {
-			return historyFollowup{}
-		}
-		if p.detailSnapshot != nil && detailFileBelongsToSelection(p) && !p.selectionPending {
+		keepDetail := !refresh && (ready || p.detailJob.busy || p.fileJob.busy || p.statsJob.busy)
+		if !keepDetail && p.detailSnapshot != nil && detailFileBelongsToSelection(p) && !p.selectionPending {
 			saved := capturePage(p)
 			rememberDetail(p)
 			p.restoreFile, p.restoreReading = saved.CurrentPath, &saved
+		}
+		// Freeze the last complete metadata before handing a summary to the
+		// next read. A refresh must also reload same-OID, body-only changes.
+		if refresh || !chosen.SummaryOnly || p.commit.SummaryOnly {
+			p.commit = chosen
+		}
+		if keepDetail {
+			return historyFollowup{}
+		}
+		if pair {
+			p.comparisonEndpoints = [2]gitread.Commit{}
 		}
 		return historyFollowup{needsFiles: true}
 	}

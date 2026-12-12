@@ -38,15 +38,17 @@ func (a *App) shellProgress(now time.Time) (shellProgressTask, time.Duration) {
 			case p.kind == "tag":
 				history = "读取标签"
 			}
+			slots := p.jobRefs(s)
 			tasks = append(tasks,
-				shellProgressTask{commandJobRef{&p.sourceJob, s, p, "page-source"}, "读取页面来源"},
-				shellProgressTask{commandJobRef{&p.locationJob, s, p, "page-location"}, "定位提交"},
-				shellProgressTask{commandJobRef{&p.detailJob, s, p, "detail"}, "读取提交详情"},
-				shellProgressTask{commandJobRef{&p.fileJob, s, p, "file"}, "读取文件"},
-				shellProgressTask{commandJobRef{&p.historyJob, s, p, "history"}, history},
-				shellProgressTask{commandJobRef{&p.treeJob, s, p, "tree"}, "读取目录"},
-				shellProgressTask{commandJobRef{&p.searchReading.job, s, p, "search-context"}, "读取搜索结果"},
-				shellProgressTask{commandJobRef{&p.statsJob, s, p, "file-statistics"}, "补全改动文件信息"},
+				shellProgressTask{slots[pageSourceSlot], "读取页面来源"},
+				shellProgressTask{slots[pageLocationSlot], "定位提交"},
+				shellProgressTask{slots[pageDetailSlot], "读取提交详情"},
+				shellProgressTask{slots[pageFileSlot], "读取文件"},
+				shellProgressTask{slots[pageMetadataSlot], "读取完整提交信息"},
+				shellProgressTask{slots[pageHistorySlot], history},
+				shellProgressTask{slots[pageTreeSlot], "读取目录"},
+				shellProgressTask{slots[pageSearchSlot], "读取搜索结果"},
+				shellProgressTask{slots[pageStatisticsSlot], "补全改动文件信息"},
 			)
 			if jobBelongsToPage(&s.recentJob, p) {
 				tasks = append(tasks, shellProgressTask{commandJobRef{&s.recentJob, s, nil, "recent-page"}, "重新打开最近页面"})

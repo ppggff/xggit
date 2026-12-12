@@ -32,7 +32,7 @@ func (a *App) catalogBrowserCurrent(target *catalogBrowserTarget) bool {
 	return key == target.key && a.draftFormState("catalog", key).Token == target.draftToken
 }
 
-func (a *App) resolveCatalogBrowser(args uiCommandArgs) (*auxiliaryIntent, error) {
+func (a *App) resolveCatalogBrowser(args repositoryBrowseRequest) (*auxiliaryIntent, error) {
 	if a.repoBrowser.open || a.chooseJob.busy || a.exportJob.busy || !a.catalogBrowserAvailable() {
 		return nil, fmt.Errorf("仓库配置当前不可编辑")
 	}

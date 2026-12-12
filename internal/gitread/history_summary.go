@@ -81,11 +81,13 @@ func (r *Repo) FirstSummaries(ctx context.Context, q Query) ([]Commit, *HistoryI
 		h.prefixOnly = true
 		commits = commits[:len(commits)-1]
 	}
+	original := originalHistoryObjects(ctx, r.Path)
 	for i := range commits {
+		commits[i].originalSummary = original
 		commits[i].Shallow = h.shallow[commits[i].OID]
 		h.ids = append(h.ids, commits[i].OID)
 	}
-	return commits, h, nil
+	return commits, h, ctx.Err()
 }
 
 func streamSummaries(ctx context.Context, path string, args []string, input io.Reader) ([]Commit, error) {
@@ -145,10 +147,14 @@ func (h *HistoryIndex) ReadSummaries(ctx context.Context, start, count int, prev
 		return nil, err
 	}
 	ctx = withEndpointBinding(ctx, h.endpoint, h.binding)
-	known := make(map[string]int, len(previous))
-	for i, commit := range previous {
-		if commit.SummaryOnly {
-			known[commit.OID] = i
+	original := count > 0 && originalHistoryObjects(ctx, h.path)
+	var known map[string]int
+	if original && len(previous) > 0 {
+		known = make(map[string]int, len(previous))
+		for i, commit := range previous {
+			if commit.SummaryOnly && commit.originalSummary {
+				known[commit.OID] = i
+			}
 		}
 	}
 	rows := make([]Commit, count)
@@ -201,6 +207,7 @@ func (h *HistoryIndex) ReadSummaries(ctx context.Context, start, count int, prev
 		}
 	}
 	for i := range rows {
+		rows[i].originalSummary = original
 		rows[i].Shallow = h.shallow[rows[i].OID]
 	}
 	return rows, ctx.Err()
@@ -219,12 +226,19 @@ func (r *Repo) CompleteCommit(ctx context.Context, row Commit) (Commit, error) {
 		return row, ctx.Err()
 	}
 	cache := r.details
+	if cache != nil && (!row.originalSummary || !originalHistoryObjects(r.Context(ctx), r.Path)) {
+		cache = nil
+	}
+	if err := ctx.Err(); err != nil {
+		return Commit{}, err
+	}
 	if cache != nil {
 		cache.mu.Lock()
 		for _, saved := range cache.rows {
 			if saved.OID == row.OID {
 				cache.mu.Unlock()
 				saved.Parents = slices.Clone(saved.Parents)
+				saved.Shallow = r.shallowIDs[row.OID]
 				return saved, ctx.Err()
 			}
 		}

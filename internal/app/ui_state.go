@@ -413,7 +413,8 @@ func (a *App) observeUIState(full bool) UIStateSnapshot {
 		v.SettingsNumbers = a.settingsNumbers()
 	}
 	v.Navigator = a.navigatorUIState()
-	v.Activity = a.activityUIState()
+	refs := a.commandJobRefs()
+	v.Activity = a.activityUIStateFor(refs)
 	v.Updates = a.updateUIState()
 	v.Catalog = a.catalogUIState()
 	v.Diagnostics = a.diagnosticUIState()
@@ -438,15 +439,18 @@ func (a *App) observeUIState(full bool) UIStateSnapshot {
 		v.Drafts.Settings = &draft
 		v.Drafts.SettingsHistoryLimitText = draft.autoLimitText
 	}
-	cancelRefs := map[*job]commandJobRef{}
-	for _, ref := range a.commandJobRefs() {
-		if ref.job.busy {
-			cancelRefs[ref.job] = ref
+	// The state projection and the activity list share one ordered set of
+	// owners and generations. Never retain these references across observations.
+	v.Jobs = make([]UIJobState, 0, len(refs))
+	addJob := func(ref commandJobRef) {
+		j := ref.job
+		state := UIJobState{SourceID: j.sourceID, Executor: j.executor, Name: ref.name, Generation: j.seq, Loading: j.busy, Error: j.err}
+		if ref.page != nil {
+			state.Owner = ref.page.id
+		} else if ref.owner != nil {
+			state.Owner = ref.owner.repo.Identity()
 		}
-	}
-	addJob := func(name, owner string, j *job) {
-		state := UIJobState{SourceID: j.sourceID, Executor: j.executor, Name: name, Owner: owner, Generation: j.seq, Loading: j.busy, Error: j.err}
-		if ref, ok := cancelRefs[j]; ok {
+		if j != &a.updates.job && j.busy {
 			state.Cancel = a.taskCancelRequest(ref)
 		}
 		if j.command != nil {
@@ -463,14 +467,18 @@ func (a *App) observeUIState(full bool) UIStateSnapshot {
 		}
 		v.Jobs = append(v.Jobs, state)
 	}
-	addJob("open-repository", "", &a.openJob)
-	addJob("choose-repository", "", &a.chooseJob)
-	addJob("export", "", &a.exportJob)
-	addJob("git-configuration", "", &a.git.job)
-	addJob("ssh-probe", "", &a.sshProbe)
-	addJob("catalog-management", "", &a.catalog.job)
-	addJob("diagnostics", "", &a.diagnostic.job)
-	addJob("updates", "", &a.updates.job)
+	for len(refs) > 0 && refs[0].owner == nil {
+		if refs[0].job != &a.diagnostic.liveJob {
+			addJob(refs[0])
+		}
+		refs = refs[1:]
+	}
+	addJob(commandJobRef{job: &a.updates.job, name: "updates"})
+	for _, ref := range refs {
+		if ref.name != "file-statistics" { // Exposed via filesView.statisticsLoading.
+			addJob(ref)
+		}
+	}
 	displayLabels := repositoryLabels(a.sessions)
 	for _, s := range a.sessions.All() {
 		if s.repo == nil {
@@ -509,15 +517,7 @@ func (a *App) observeUIState(full bool) UIStateSnapshot {
 		if repo.Active {
 			v.ActiveRepository = repo.ID
 		}
-		addJob("switch-worktree", repo.ID, &s.workJob)
-		addJob("locate", repo.ID, &s.locateJob)
-		addJob("recent-page", repo.ID, &s.recentJob)
-		addJob("version-files", repo.ID, &s.versionFilesJob)
-		addJob("submodules", repo.ID, &s.moduleJob)
 		for _, p := range s.pages.All() {
-			addJob("page-source", p.id, &p.sourceJob)
-			addJob("page-location", p.id, &p.locationJob)
-			addJob("references", p.id, &p.referenceJob)
 			pending := p.restore != nil || p.restoreIdentity != nil
 			fileMode := "diff"
 			if p.mode == 1 {
@@ -601,12 +601,6 @@ func (a *App) observeUIState(full bool) UIStateSnapshot {
 				v.ActivePage = p.id
 			}
 			repo.Pages = append(repo.Pages, page)
-			addJob("history", p.id, &p.historyJob)
-			addJob("detail", p.id, &p.detailJob)
-			addJob("commit-info", p.id, &p.metadataJob)
-			addJob("file", p.id, &p.fileJob)
-			addJob("tree", p.id, &p.treeJob)
-			addJob("search-context", p.id, &p.searchReading.job)
 		}
 		repo.SidebarDirectories = sidebar.directoryStates()
 		repo.SidebarToken = a.sidebarTokenForRows(s, sidebar.key)

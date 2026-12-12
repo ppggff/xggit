@@ -50,45 +50,69 @@ type UIActivityState struct {
 }
 
 func (a *App) activityJobs() []UIActivityJob {
+	return a.activityJobsFor(a.commandJobRefs())
+}
+
+func (a *App) activityJobsFor(refs []commandJobRef) []UIActivityJob {
 	out := []UIActivityJob{}
-	refs := map[*job]commandJobRef{}
-	for _, ref := range a.commandJobRefs() {
-		refs[ref.job] = ref
-	}
-	add := func(j *job, name, owner, context, title string) {
-		if j.busy {
-			out = append(out, UIActivityJob{Identity: a.activityJobIdentity(refs[j]), Icon: activityJobIcon(name), Name: name, Owner: owner, Title: a.tr(title), Generation: j.seq, Context: context, Cancel: a.taskCancelRequest(refs[j])})
-		}
-	}
-	add(&a.openJob, "open-repository", "", "", "读取仓库")
-	add(&a.chooseJob, "choose-repository", "", "", "打开仓库…")
-	add(&a.exportJob, "export", "", "", "正在导出…")
-	add(&a.git.job, "git-configuration", "", "", "探测本地 Git")
-	add(&a.sshProbe, "ssh-probe", "", "", "测试 SSH 连接")
-	add(&a.catalog.job, "catalog-management", "", "", "仓库管理")
-	// Update work is presented once, in its dedicated row with real progress.
-	// Diagnostic polling/archival maintenance is deliberately not user work:
-	// opening the activity panel must not keep its own indicator permanently busy.
-	for _, s := range a.sessions.All() {
-		if s.repo == nil {
+	for _, ref := range refs {
+		if !ref.job.busy {
 			continue
 		}
-		owner, context := s.repo.Identity(), repoName(s)
-		add(&s.workJob, "switch-worktree", owner, context, "切换工作区")
-		add(&s.locateJob, "locate", owner, context, "定位引用或提交")
-		add(&s.recentJob, "recent-page", owner, context, "重新打开最近页面")
-		add(&s.versionFilesJob, "version-files", owner, context, "读取版本文件")
-		add(&s.moduleJob, "submodules", owner, context, "读取子模块")
-		for _, p := range s.pages.All() {
-			add(&p.locationJob, "page-location", p.id, context+" · "+p.title, "定位提交")
-			add(&p.sourceJob, "page-source", p.id, context+" · "+p.title, "读取页面来源")
-			add(&p.referenceJob, "references", p.id, context+" · "+p.title, "读取引用")
-			add(&p.historyJob, "history", p.id, context+" · "+p.title, "读取历史")
-			add(&p.detailJob, "detail", p.id, context+" · "+p.title, "读取提交详情")
-			add(&p.fileJob, "file", p.id, context+" · "+p.title, "读取文件")
-			add(&p.treeJob, "tree", p.id, context+" · "+p.title, "读取目录")
-			add(&p.searchReading.job, "search-result", p.id, context+" · "+p.title, "读取搜索结果")
+		name, title := ref.name, ""
+		switch ref.name {
+		case "open-repository":
+			title = "读取仓库"
+		case "choose-repository":
+			title = "打开仓库…"
+		case "export":
+			title = "正在导出…"
+		case "git-configuration":
+			title = "探测本地 Git"
+		case "ssh-probe":
+			title = "测试 SSH 连接"
+		case "catalog-management":
+			title = "仓库管理"
+		case "switch-worktree":
+			title = "切换工作区"
+		case "locate":
+			title = "定位引用或提交"
+		case "recent-page":
+			title = "重新打开最近页面"
+		case "version-files":
+			title = "读取版本文件"
+		case "submodules":
+			title = "读取子模块"
+		case "page-location":
+			title = "定位提交"
+		case "page-source":
+			title = "读取页面来源"
+		case "references":
+			title = "读取引用"
+		case "history":
+			title = "读取历史"
+		case "detail":
+			title = "读取提交详情"
+		case "commit-info":
+			title = "读取完整提交信息"
+		case "file":
+			title = "读取文件"
+		case "tree":
+			title = "读取目录"
+		case "search-context":
+			name, title = "search-result", "读取搜索结果"
+		default:
+			// Diagnostics and background statistics have dedicated views.
+			continue
 		}
+		var owner, context string
+		if ref.owner != nil {
+			owner, context = ref.owner.repo.Identity(), repoName(ref.owner)
+		}
+		if ref.page != nil {
+			owner, context = ref.page.id, context+" · "+ref.page.title
+		}
+		out = append(out, UIActivityJob{Identity: a.activityJobIdentity(ref), Icon: activityJobIcon(name), Name: name, Owner: owner, Title: a.tr(title), Generation: ref.job.seq, Context: context, Cancel: a.taskCancelRequest(ref)})
 	}
 	return out
 }
@@ -174,7 +198,11 @@ func (a *App) activityRecents() []activityRecent {
 	return out
 }
 func (a *App) activityUIState() UIActivityState {
-	v := UIActivityState{Open: a.activity.open, AnimationEnabled: !a.prefs.ActivityMotionDisabled, Mode: "idle", UpdateAvailable: a.activityHasUpdate(), Jobs: a.activityJobs(), Recent: []UIActivityRecent{}}
+	return a.activityUIStateFor(a.commandJobRefs())
+}
+
+func (a *App) activityUIStateFor(refs []commandJobRef) UIActivityState {
+	v := UIActivityState{Open: a.activity.open, AnimationEnabled: !a.prefs.ActivityMotionDisabled, Mode: "idle", UpdateAvailable: a.activityHasUpdate(), Jobs: a.activityJobsFor(refs), Recent: []UIActivityRecent{}}
 	metrics := a.activity.view.Metrics()
 	v.NameVisible, v.Width = metrics.NameVisible, metrics.Width
 	if len(v.Jobs) > 0 || a.updates.job.busy {
@@ -190,7 +218,7 @@ func activityJobIcon(name string) string {
 	switch name {
 	case "history", "references":
 		return "branch"
-	case "detail", "locate":
+	case "detail", "locate", "commit-info":
 		return "commit"
 	case "tree", "version-files", "open-repository", "choose-repository", "catalog-management":
 		return "folder"

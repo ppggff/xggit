@@ -270,7 +270,20 @@ func (a *App) publishRepositoryBrowser(e *uiCommandExecution, kind string, next 
 	})
 }
 
-func (a *App) resolveRepositoryBrowse(args uiCommandArgs) (*auxiliaryIntent, error) {
+type repositoryBrowseRequest struct {
+	Mode            string `json:"mode"`
+	Repository      string `json:"repository,omitempty"`
+	Target          string `json:"target,omitempty"`
+	Path            string `json:"path,omitempty"`
+	Value           string `json:"value,omitempty"`
+	Enabled         *bool  `json:"enabled,omitempty"`
+	ProjectionToken string `json:"projectionToken,omitempty"`
+}
+
+func (a *App) resolveRepositoryBrowse(_ string, args repositoryBrowseRequest) (*auxiliaryIntent, error) {
+	if a.closing {
+		return nil, fmt.Errorf("应用正在关闭")
+	}
 	if args.Mode == "catalog" {
 		return a.resolveCatalogBrowser(args)
 	}

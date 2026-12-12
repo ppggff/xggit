@@ -150,12 +150,11 @@ func (a *App) cliUIState(req automation.Request, r automation.UIRequest, g colla
 			v.HistoryWindow = historyWindow(p)
 			v.HistoryResult = p.historyJob.result
 		}
-		for _, item := range []struct {
-			name string
-			busy bool
-		}{{"history", p.historyJob.busy}, {"detail", p.detailJob.busy}, {"commit-info", p.metadataJob.busy}, {"file", p.fileJob.busy}} {
-			if item.busy {
-				v.Jobs = append(v.Jobs, item.name)
+		// Only these four jobs may cross the CLI grant boundary.
+		slots := p.jobRefs(s)
+		for _, i := range [...]int{pageHistorySlot, pageDetailSlot, pageMetadataSlot, pageFileSlot} {
+			if slots[i].job.busy {
+				v.Jobs = append(v.Jobs, slots[i].name)
 			}
 		}
 	}

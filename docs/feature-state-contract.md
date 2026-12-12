@@ -181,6 +181,10 @@ Diff 的纵向偏移使用窗口逻辑点。相同布局恢复保存的偏移；
 
 原页面的 `historyWindow` 公开 `start`、`loaded`、`totalKnown`、`total` 和 `hasMore`。任务列表中 `history` 为历史读取，`detail` 为选择详情，`commit-info` 为独立提交信息读取。获授权的 `xggitctl ui state --include jobs` 同时返回窗口及可用的 `historyResult`，不额外返回提交内容。
 
+`message.open`、`clipboard.copy` 和 `identity.search` 补读未选中行时，`commit-info` 属于请求页面。活动面板从 `ui.state.activity.jobs` 即时展示，前台页面的任务满 250 毫秒后可由 `ui.state.activity.progress` 展示。两处使用相同的 `task.cancel` 和原任务代次。取消只结束这次补读，迟到结果不再打开信息、写入剪贴板或发起搜索。切换文件不改变原目标，切页后进度随前台页，关闭原页会取消任务。无新设置，默认无任务，重启不恢复进行中的补读。
+
+`page.refresh` 按当前 Git 读取重新确定选中提交的父关系和完整信息，单提交以更新后的父版本或空树为比较起点，仍在结果中的显式比较沿用两端 OID。沿用 `ui.state.repositories[].pages[]` 的 `comparison`、`selectedTarget`、`displayedTarget`、`readingPending` 和 `detailState`。补读时遇到父关系再次变化则提示刷新，避免把不匹配的正文与文件一起交付。标题按 Git 首段生成。替换引用检查结果、标题展示与等待画面不单独保存，重启按原页面查询、选择和文件阅读位置重新读取。
+
 ### 大仓库历史首屏
 
 `repo.open`、`history.scope` 与 `history.condition.remove` 沿用当前历史页的范围。简单本地查询满足原自动加载条件时，可以先安装一批可选择的提交。`historyWindow.start`、`loaded`、`total` 和 `hasMore` 返回当时实际安装的窗口。后台继续读取同一 Git 索引，完整历史安装后按当时的光标、顶行提交和行内偏移恢复。用户在此期间切换范围或关闭页面会使旧结果失效。首批与补全共用原执行，撤销只记录一次范围变化。

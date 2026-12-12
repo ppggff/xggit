@@ -31,26 +31,66 @@ type taskCancelTarget struct {
 	generation uint64
 }
 
-// Named UI slots are stable; pointers and generations are runtime only. Update
-// installation uses its own stage-aware cancellation and is intentionally absent.
+// The slot order is the historical ui.state order. Each consumer chooses its
+// own visible subset and priority without defining its own name/owner binding.
+const (
+	pageSourceSlot = iota
+	pageLocationSlot
+	pageReferencesSlot
+	pageHistorySlot
+	pageDetailSlot
+	pageMetadataSlot
+	pageFileSlot
+	pageTreeSlot
+	pageSearchSlot
+	pageStatisticsSlot
+	pageJobCount
+)
+
+func (p *page) jobRefs(s *session) [pageJobCount]commandJobRef {
+	return [pageJobCount]commandJobRef{
+		pageSourceSlot:     {&p.sourceJob, s, p, "page-source"},
+		pageLocationSlot:   {&p.locationJob, s, p, "page-location"},
+		pageReferencesSlot: {&p.referenceJob, s, p, "references"},
+		pageHistorySlot:    {&p.historyJob, s, p, "history"},
+		pageDetailSlot:     {&p.detailJob, s, p, "detail"},
+		pageMetadataSlot:   {&p.metadataJob, s, p, "commit-info"},
+		pageFileSlot:       {&p.fileJob, s, p, "file"},
+		pageTreeSlot:       {&p.treeJob, s, p, "tree"},
+		pageSearchSlot:     {&p.searchReading.job, s, p, "search-context"},
+		pageStatisticsSlot: {&p.statsJob, s, p, "file-statistics"},
+	}
+}
+
+// Installation uses its own stage-aware cancellation and is intentionally absent.
 func (a *App) commandJobRefs() []commandJobRef {
-	out := []commandJobRef{
+	appJobs := [...]commandJobRef{
 		{job: &a.openJob, name: "open-repository"}, {job: &a.chooseJob, name: "choose-repository"},
 		{job: &a.exportJob, name: "export"}, {job: &a.git.job, name: "git-configuration"},
 		{job: &a.sshProbe, name: "ssh-probe"}, {job: &a.catalog.job, name: "catalog-management"},
 		{job: &a.diagnostic.job, name: "diagnostics"}, {job: &a.diagnostic.liveJob, name: "diagnostics-live"},
 	}
+	count := len(appJobs)
+	for _, s := range a.sessions.All() {
+		if s.repo != nil {
+			count += 5 + pageJobCount*s.pages.Len()
+		}
+	}
+	out := make([]commandJobRef, 0, count)
+	out = append(out, appJobs[:]...)
 	for _, s := range a.sessions.All() {
 		if s.repo == nil {
 			continue
 		}
-		for name, j := range map[string]*job{"switch-worktree": &s.workJob, "locate": &s.locateJob, "recent-page": &s.recentJob, "version-files": &s.versionFilesJob, "submodules": &s.moduleJob} {
-			out = append(out, commandJobRef{job: j, owner: s, name: name})
-		}
+		out = append(out,
+			commandJobRef{&s.workJob, s, nil, "switch-worktree"},
+			commandJobRef{&s.locateJob, s, nil, "locate"},
+			commandJobRef{&s.recentJob, s, nil, "recent-page"},
+			commandJobRef{&s.versionFilesJob, s, nil, "version-files"},
+			commandJobRef{&s.moduleJob, s, nil, "submodules"})
 		for _, p := range s.pages.All() {
-			for name, j := range map[string]*job{"commit-info": &p.metadataJob, "page-source": &p.sourceJob, "page-location": &p.locationJob, "references": &p.referenceJob, "history": &p.historyJob, "detail": &p.detailJob, "file-statistics": &p.statsJob, "file": &p.fileJob, "tree": &p.treeJob, "search-context": &p.searchReading.job} {
-				out = append(out, commandJobRef{job: j, owner: s, page: p, name: name})
-			}
+			slots := p.jobRefs(s)
+			out = append(out, slots[:]...)
 		}
 	}
 	return out

@@ -894,7 +894,7 @@ func Scan(root string) (Report, error) {
 			if strings.HasPrefix(rel, "internal/detailread/") {
 				boundary = "execution"
 			}
-			if commandDeclarationUse {
+			if commandDeclarationUse || rel == "internal/app/task_cancel_commands.go" && name == "*page.jobRefs" || rel == "internal/app/shell_progress.go" {
 				boundary = "execution"
 			}
 			valueContract := rel == "internal/app/command_kernel_values.go" && (name == "commandKernelTarget.clone" || name == "commandKernelTarget.equal")

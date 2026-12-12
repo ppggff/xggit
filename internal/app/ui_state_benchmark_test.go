@@ -88,6 +88,31 @@ func benchmarkState(b *testing.B, a *App) {
 		}
 	})
 }
+
+// The command fence includes background tabs even when their state is unchanged.
+// Hold history size constant to isolate the cost of observing additional pages.
+func BenchmarkUIStateTokenPages(b *testing.B) {
+	for _, count := range []int{1, 8, 32, 64} {
+		b.Run(fmt.Sprintf("pages=%d", count), func(b *testing.B) {
+			a := stateScaleFixture("history", 1)
+			s := a.current()
+			commits := s.current().commits
+			for i := 1; i < count; i++ {
+				p := newPage(s.repo, fmt.Sprintf("Tab %d", i), "history")
+				p.commits = commits
+				s.pages.Append(p)
+			}
+			want := a.uiStateToken()
+			b.ReportAllocs()
+			for b.Loop() {
+				if got := a.uiStateToken(); got != want {
+					b.Fatal("observation changed a stable token")
+				}
+			}
+		})
+	}
+}
+
 func BenchmarkUIStateScale(b *testing.B) {
 	for _, item := range []struct {
 		kind string

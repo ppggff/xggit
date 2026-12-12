@@ -56,6 +56,8 @@ type Worktree struct {
 	Bare               bool
 }
 type Commit struct {
+	// Runtime provenance only. Restored summaries cannot authorize cache reuse.
+	originalSummary                                   bool
 	SummaryOnly                                       bool `json:",omitempty"`
 	Shallow                                           bool
 	OID                                               string
@@ -64,7 +66,37 @@ type Commit struct {
 	Time, CommitTime                                  int64
 }
 
-func (c Commit) Subject() string { s, _, _ := strings.Cut(c.Message, "\n"); return s }
+// Match git log %s for full %B messages without changing their original bytes.
+// Most subjects occupy a single line and need no extra storage.
+func (c Commit) Subject() string {
+	if c.SummaryOnly {
+		return c.Message
+	}
+	var first string
+	var joined strings.Builder
+	for line := range strings.SplitSeq(c.Message, "\n") {
+		line = strings.TrimRight(line, " \t\r")
+		if line == "" {
+			if first != "" {
+				break
+			}
+			continue
+		}
+		if first == "" {
+			first = line
+			continue
+		}
+		if joined.Len() == 0 {
+			joined.WriteString(first)
+		}
+		joined.WriteByte(' ')
+		joined.WriteString(line)
+	}
+	if joined.Len() != 0 {
+		return joined.String()
+	}
+	return first
+}
 func Short(s string) string {
 	if len(s) > 9 {
 		return s[:9]

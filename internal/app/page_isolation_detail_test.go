@@ -4,7 +4,40 @@ import (
 	"testing"
 
 	"github.com/egoist/mygo/ui"
+	"xggit/internal/gitread"
 )
+
+func TestDetailSnapshotRetainsOnlyDisplayState(t *testing.T) {
+	_, p, _ := historyReadFixture(t)
+	p.query.Tips = []string{"tip"}
+	p.query.Exact = []string{"other"}
+	p.openDirs.Add("dir")
+	p.readingOptions = &pageReadingOptions{Wrap: true}
+	p.diagramModes = map[string]string{"diagram": "source"}
+	p.matches = []gitread.Match{{Text: "background"}}
+	p.searchReading.job.busy, p.metadataJob.busy = true, true
+	p.restoreDetail = &savedPage{}
+	rememberDetail(p)
+	d := p.detailSnapshot
+	if d.detailDisplayOwner != p || !d.loadingSnapshot || d.currentPath != p.currentPath || d.body == p.body || d.commit.OID != p.commit.OID {
+		t.Fatal("lost displayed document")
+	}
+	if len(d.commits) != 0 || len(d.graph.Rows) != 0 || d.historyIndex != nil || d.query.Exact != nil || d.restoreDetail != nil || d.matches != nil || d.bodySourceOwner != nil || d.detailSnapshot != nil {
+		t.Fatal("snapshot captured unrelated page or mount data")
+	}
+	for _, ref := range d.jobRefs(nil) {
+		if ref.job.busy || ref.job.command != nil || ref.job.cancel != nil || ref.job.seq != 0 {
+			t.Fatal("captured live task", ref.name)
+		}
+	}
+	p.query.Tips[0] = "changed"
+	p.openDirs.Clear()
+	p.readingOptions.Wrap = false
+	delete(p.diagramModes, "diagram")
+	if !d.openDirs.Has("dir") || !d.readingOptions.Wrap || d.diagramModes["diagram"] != "source" || d.query.Tips[0] != "tip" {
+		t.Fatal("live changes leaked into displayed state")
+	}
+}
 
 func TestPageIsolationDetailTargetDuringReadAndRecovery(t *testing.T) {
 	a, p, queue := historyReadFixture(t)

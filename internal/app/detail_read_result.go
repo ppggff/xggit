@@ -250,6 +250,12 @@ func (a *App) beginDetailRead(plan *detailReadPlan, parent *uiCommandTask) {
 		if selected.SummaryOnly && !plan.pair {
 			var err error
 			full, err = repo.CompleteCommit(ctx, selected)
+			if err == nil && (!slices.Equal(full.Parents, selected.Parents) || full.Shallow != selected.Shallow) {
+				// The comparison was admitted against these exact parents. Never
+				// publish a new commit next to a diff prepared for the old graph.
+				err = fmt.Errorf("提交父关系已变化，请刷新历史")
+				full = gitread.Commit{}
+			}
 			if err != nil {
 				read.failure = err
 			}

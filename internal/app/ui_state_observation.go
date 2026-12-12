@@ -77,9 +77,10 @@ func (a *App) uiStateToken() UIStateToken { return a.observeUIState(false).Token
 // state. Observe their dynamic availability without cloning those schemas.
 // Public ui.commands and ui.state continue to return the complete catalog.
 func (a *App) commandObservationSpecs() []UICommandSpec {
-	definitions := commandObservationDefinitions()
-	out := make([]UICommandSpec, 0, len(definitions))
-	for _, d := range definitions {
+	n := commandObservationCount()
+	out := make([]UICommandSpec, 0, n)
+	for i := range n {
+		d := commandObservationDefinition(i)
 		kind := "action"
 		if d.handler.query() {
 			kind = "query"

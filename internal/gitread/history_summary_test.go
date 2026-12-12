@@ -10,6 +10,70 @@ import (
 	"testing"
 )
 
+func noSummaryReplacements(_ context.Context, q gitQuery) gitResult {
+	if q.Operation != "for-each-ref" || !slices.Contains(q.Args, "refs/replace/") {
+		return gitResult{Err: errors.New("unexpected summary probe")}
+	}
+	return gitResult{}
+}
+
+func TestSummarySubjectMatchesFirstParagraph(t *testing.T) {
+	for raw, want := range map[string]string{
+		"first\nsecond\n\nbody":                  "first second",
+		"\n\r\n  first  \r\n  second\t\n \nbody": "  first   second",
+		"one line\n":                             "one line",
+		"\n \n":                                  "",
+	} {
+		c := Commit{Message: raw}
+		if got := c.Subject(); got != want || c.Message != raw {
+			t.Errorf("subject of %q = %q, want %q", raw, got, want)
+		}
+	}
+}
+
+func TestSummaryReuseRequiresTwoCleanProbes(t *testing.T) {
+	cfg := SSHConfig{Host: "history.test"}
+	b := NewBinding(Executor{SSH: cfg})
+	ctx := WithBinding(t.Context(), b)
+	id := strings.Repeat("a", 40)
+	index := &HistoryIndex{binding: b, endpoint: cfg, path: "/repo", ids: []string{id}}
+	repo := &Repo{binding: b, Endpoint: cfg, Path: index.path, details: &commitDetails{}}
+	var probe gitResult
+	var message string
+	b.runner = fakeGitRunner{
+		run: func(context.Context, gitQuery) gitResult { return probe },
+		stream: func(_ context.Context, q gitQuery, parse func(io.Reader) error) gitResult {
+			fields := []string{id, "", "Author", "1700000000"}
+			if slices.Contains(q.Args, "--format="+historyRecordFormat) {
+				fields = []string{id, "", "Author", "a@example.test", "1700000000", "C", "1700000001", "c@example.test"}
+			}
+			return gitResult{Err: parse(strings.NewReader(strings.Join(append(fields, message, ""), "\x00")))}
+		},
+	}
+	var previous []Commit
+	for _, step := range []struct {
+		probe gitResult
+		text  string
+	}{
+		{gitResult{}, "original"},
+		{gitResult{Output: []byte(id + "\n")}, "redirected"},
+		{gitResult{}, "original"},
+		{gitResult{Err: io.ErrUnexpectedEOF}, "unknown"},
+		{gitResult{}, "original"},
+	} {
+		probe, message = step.probe, step.text
+		rows, err := index.ReadSummaries(ctx, 0, 1, previous)
+		if err != nil || len(rows) != 1 || rows[0].Message != message {
+			t.Fatal("stale summary", rows, err)
+		}
+		full, err := repo.CompleteCommit(ctx, rows[0])
+		if err != nil || full.Message != message {
+			t.Fatal("stale detail", full, err)
+		}
+		previous = rows
+	}
+}
+
 func TestSummaryReadsRetryOnlyMissingObjectsAndRejectIncompleteStreams(t *testing.T) {
 	cfg := SSHConfig{Host: "summary.test"}
 	b := NewBinding(Executor{SSH: cfg})
@@ -20,7 +84,7 @@ func TestSummaryReadsRetryOnlyMissingObjectsAndRejectIncompleteStreams(t *testin
 	ctx := WithBinding(t.Context(), b)
 	var calls []int
 	fail := true
-	b.runner = fakeGitRunner{stream: func(ctx context.Context, q gitQuery, parse func(io.Reader) error) gitResult {
+	b.runner = fakeGitRunner{run: noSummaryReplacements, stream: func(ctx context.Context, q gitQuery, parse func(io.Reader) error) gitResult {
 		raw, err := io.ReadAll(q.Input)
 		if err != nil {
 			t.Fatal(err)
@@ -58,7 +122,7 @@ func TestSummaryReadsRetryOnlyMissingObjectsAndRejectIncompleteStreams(t *testin
 		t.Fatal(err)
 	}
 	for _, out := range []string{"", h.ids[0] + "\x00\x00A\x001\x00truncated", h.ids[1] + "\x00\x00A\x001\x00wrong-order\x00"} {
-		b.runner = fakeGitRunner{stream: func(_ context.Context, _ gitQuery, parse func(io.Reader) error) gitResult {
+		b.runner = fakeGitRunner{run: noSummaryReplacements, stream: func(_ context.Context, _ gitQuery, parse func(io.Reader) error) gitResult {
 			return gitResult{Err: parse(strings.NewReader(out))}
 		}}
 		if _, err = h.ReadSummaries(ctx, 0, 1, nil); err == nil {
@@ -112,9 +176,9 @@ func TestSummaryCachesOnlyCompleteDetachedDetails(t *testing.T) {
 	ctx := WithBinding(t.Context(), b)
 	r := &Repo{Endpoint: cfg, binding: b, details: &commitDetails{}}
 	id, parent := strings.Repeat("a", 40), strings.Repeat("b", 40)
-	row := Commit{SummaryOnly: true, OID: id, Message: "title"}
+	row := Commit{SummaryOnly: true, originalSummary: true, OID: id, Message: "title"}
 	calls := 0
-	b.runner = fakeGitRunner{stream: func(_ context.Context, q gitQuery, parse func(io.Reader) error) gitResult {
+	b.runner = fakeGitRunner{run: noSummaryReplacements, stream: func(_ context.Context, q gitQuery, parse func(io.Reader) error) gitResult {
 		calls++
 		if calls == 1 {
 			return gitResult{Err: io.ErrUnexpectedEOF}
@@ -143,7 +207,7 @@ func TestSummaryPrefixRejectsDifferentOrder(t *testing.T) {
 	repo := &Repo{Endpoint: cfg, binding: b}
 	id, other := strings.Repeat("a", 40), strings.Repeat("b", 40)
 	q := Query{Tips: []string{id}, Limit: 1}
-	b.runner = fakeGitRunner{stream: func(_ context.Context, query gitQuery, parse func(io.Reader) error) gitResult {
+	b.runner = fakeGitRunner{run: noSummaryReplacements, stream: func(_ context.Context, query gitQuery, parse func(io.Reader) error) gitResult {
 		if slices.Contains(query.Args, "--max-count=2") {
 			return gitResult{Err: parse(strings.NewReader(id + "\x00\x00A\x001\x00one\x00" + other + "\x00\x00A\x001\x00two\x00"))}
 		}

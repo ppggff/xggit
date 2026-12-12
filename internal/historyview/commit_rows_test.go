@@ -22,7 +22,7 @@ func TestVirtualCommitRowsDetachInputsAndMatchOffscreenRows(t *testing.T) {
 	fold["child"] = false
 	badges["child"][0].Menu[0].Label = "mut"
 	row := view.Row(0)
-	if row.Subject != "subject" || row.Edges[0].Target != "parent" || !row.Folded || row.Badges[0].Menu[0].Label != "open" || view.Row(1).Subject != "second" {
+	if row.Subject != "subject body" || row.MessageTooltip != "subject\nbody" || row.Edges[0].Target != "parent" || !row.Folded || row.Badges[0].Menu[0].Label != "open" || view.Row(1).Subject != "second" {
 		t.Fatal("virtual snapshot aliases mutable sources", row)
 	}
 	row.Edges[0].Target = "changed"

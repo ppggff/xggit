@@ -9,9 +9,19 @@ import (
 // Git environment. A fixed object ID alone does not promise stable reads when
 // refs/replace redirects its object; consumers must not cache such content.
 func (r *Repo) HasReplacements(ctx context.Context) (bool, error) {
-	ctx = r.Context(ctx)
-	data, err := run(ctx, r.Path, 4096, "for-each-ref", "--count=1", "--format=%(objectname)", "refs/replace/")
+	return hasReplacements(r.Context(ctx), r.Path)
+}
+
+func hasReplacements(ctx context.Context, path string) (bool, error) {
+	data, err := run(ctx, path, 4096, "for-each-ref", "--count=1", "--format=%(objectname)", "refs/replace/")
 	return strings.TrimSpace(string(data)) != "", err
+}
+
+// A failed optional probe must only disable reuse. Git still supplies the
+// authoritative records through the normal log command.
+func originalHistoryObjects(ctx context.Context, path string) bool {
+	replaced, err := hasReplacements(ctx, path)
+	return err == nil && !replaced
 }
 
 type originalObjectsKey struct{}

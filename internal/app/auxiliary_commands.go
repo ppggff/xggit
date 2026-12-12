@@ -94,7 +94,7 @@ type auxiliaryIntent struct {
 }
 
 func auxiliaryCommand(id string) bool {
-	if id == "notification.history" || id == "ui.mark.set" || id == "ui.mark.clear" || id == "about.link" || id == "repo.ssh.help" || id == "repo.browse" {
+	if id == "notification.history" || id == "ui.mark.set" || id == "ui.mark.clear" || id == "about.link" || id == "repo.ssh.help" {
 		return true
 	}
 	return id == "app.restart" || id == "updates.recovery.reveal" || id == "updates.install" || updateReadCommand(id) || titlebarSettingsCommand(id) || id == "diagnostics.clean" || diagnosticReadCommand(id) || diagnosticConsoleCommand(id) || catalogClosureCommand(id) || catalogPanelCommand(id) || versionFilesStateCommand(id) || themeEditCommand(id) || panelOpenCommand(id) || id == "commands.output" || id == "automation.configure" || id == "commands.sequence.cancel" || id == "message.open" || id == "commands.form" || id == "panel.close" || definitionCommand(id) || commandLibraryCommand(id) || navigatorInputCommand(id) || draftCommand(id) || operationControlCommand(id)
@@ -182,9 +182,6 @@ func (a *App) resolveAuxiliary(id string, args uiCommandArgs) (*auxiliaryIntent,
 	}
 	if id == "repo.ssh.help" {
 		return a.resolveSSHHelp()
-	}
-	if id == "repo.browse" {
-		return a.resolveRepositoryBrowse(args)
 	}
 	if id == "app.restart" {
 		return a.resolveRestart(args)

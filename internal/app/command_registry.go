@@ -73,6 +73,7 @@ const (
 	handleGraphSpacing                    commandHandler = "graph-spacing"
 	handleInterfaceZoom                   commandHandler = "interface-zoom"
 	handleActivityPanel                   commandHandler = "activity-panel"
+	handleRepositoryBrowse                commandHandler = "repository-browse"
 	handleCancel                          commandHandler = "cancel"
 	handleClipboard                       commandHandler = "clipboard"
 	handleExecutionConfiguration          commandHandler = "execution-configuration"
@@ -310,10 +311,9 @@ func (d commandDefinition) usesDomainArguments() bool { return d.formalRoute.arg
 
 // Dynamic observation needs scalar contracts and availability only. No route,
 // mutable parameter schema or writable registry object leaves this owner.
-func commandObservationDefinitions() []commandDefinition {
-	out := make([]commandDefinition, 0, len(builtinCommandRegistry.definitions))
-	for _, d := range builtinCommandRegistry.definitions {
-		out = append(out, commandDefinition{handler: d.handler, contract: d.contract, admission: d.admission, undo: d.undo, UICommandSpec: UICommandSpec{ID: d.ID, Title: d.Title}, repository: d.repository, page: d.page, async: d.async, action: d.action})
-	}
-	return out
+func commandObservationCount() int { return len(builtinCommandRegistry.definitions) }
+
+func commandObservationDefinition(i int) commandDefinition {
+	d := &builtinCommandRegistry.definitions[i]
+	return commandDefinition{handler: d.handler, contract: d.contract, admission: d.admission, undo: d.undo, UICommandSpec: UICommandSpec{ID: d.ID, Title: d.Title}, repository: d.repository, page: d.page, async: d.async, action: d.action}
 }

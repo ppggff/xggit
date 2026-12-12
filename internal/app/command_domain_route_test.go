@@ -54,6 +54,8 @@ func TestDomainRequestPreservesInvalidArgumentsCode(t *testing.T) {
 	a, _, _ := operationFixture(t)
 	for _, tc := range []struct{ id, raw string }{
 		{"activity.panel", `{"visible":"wrong"}`},
+		{"repo.browse", `{"mode":"hidden","enabled":"wrong"}`},
+		{"repo.browse", `{"mode":"select","unexpected":"value"}`},
 		{"settings.edit", `{"fields":[{"name":"font"}]}`},
 	} {
 		before := len(a.commands.order)
