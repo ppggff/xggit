@@ -245,11 +245,11 @@ func previewResourceSource(r *Report, rel string, file *ast.File) {
 				}
 				if field, ok := n.(*ast.SelectorExpr); ok && field.Sel.Name == "previewResources" {
 					valid := slices.Contains([]string{"internal/app/markdown_preview.go:installMarkdownRead", "internal/app/markdown_preview.go:stopPreviewResources", "internal/app/markdown_preview.go:startPreviewResources", "internal/app/markdown_preview.go:stopAllPreviewResources"}, key)
-					if key == "internal/app/ui_state.go:observeUIState" {
+					if key == "internal/app/ui_state.go:observeState" {
 						getter, ok := parents[field].(*ast.SelectorExpr)
 						if ok && getter.Sel.Name == "ID" {
 							call, ok := parents[getter].(*ast.CallExpr)
-							valid = ok && call.Fun == getter
+							valid = ok && call.Fun == getter && len(call.Args) == 0
 						}
 					}
 					if !valid {

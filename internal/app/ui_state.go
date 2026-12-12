@@ -389,10 +389,32 @@ func uiStateFingerprint(v any) [sha256.Size]byte {
 	return sum
 }
 
-// Only full public queries detach the large semantic collections. Internal
-// command fences use their content fingerprints and never return this projection.
+type uiObservationMode uint8
+
+const (
+	observeTokenOnly uiObservationMode = iota
+	observeForPanel
+	observePublicState
+)
+
+type pageCollections struct{ Query, Selected string }
+
+// Keep the normalized state and large collection fingerprints together.
+// The public query replaces summaries with independently owned values.
+type uiStateObservation struct {
+	State       UIStateSnapshot
+	Collections []pageCollections
+	Builtins    [][4]string
+}
+
 func (a *App) observeUIState(full bool) UIStateSnapshot {
-	type pageCollections struct{ Query, Selected string }
+	if full {
+		return a.observeState(observePublicState).State
+	}
+	return a.observeState(observeTokenOnly).State
+}
+
+func (a *App) observeState(mode uiObservationMode) uiStateObservation {
 	var collections []pageCollections
 	var pages []*page
 	var pageOwners []*session
@@ -599,7 +621,7 @@ func (a *App) observeUIState(full bool) UIStateSnapshot {
 					}
 				}
 			}
-			if full {
+			if mode != observeTokenOnly {
 				pages = append(pages, p)
 				pageOwners = append(pageOwners, s)
 			}
@@ -643,12 +665,7 @@ func (a *App) observeUIState(full bool) UIStateSnapshot {
 	}
 	// The state portion encodes just user commands (including an empty
 	// array). Builtins have their own fixed-width entry in the fingerprint.
-	hash := uiStateFingerprint(struct {
-		State       UIStateSnapshot
-		Collections []pageCollections
-		Builtins    [][4]string
-	}{v, collections, commands.builtins})
-	v.Commands = nil // Only a public query returns a catalog.
+	hash := uiStateFingerprint(uiStateObservation{v, collections, commands.builtins})
 	for i := range v.Repositories {
 		v.Repositories[i].Freshness = freshness[i]
 	}
@@ -661,9 +678,15 @@ func (a *App) observeUIState(full bool) UIStateSnapshot {
 		runtime.initialized = true
 	}
 	v.Token = UIStateToken{runtime.run, runtime.revision}
-	if full {
+	if mode == observeTokenOnly {
+		v.Commands = nil
+	} else {
+		// A pending Execute gesture also depends on discovery, progress,
+		// freshness and comment details, even for background pages.
 		v.Activity.Progress = a.shellProgressUIState(time.Now())
-		v.Commands = a.UICommands()
+		if mode == observePublicState {
+			v.Commands = a.UICommands()
+		}
 		index := 0
 		for ri := range v.Repositories {
 			for pi := range v.Repositories[ri].Pages {
@@ -673,12 +696,14 @@ func (a *App) observeUIState(full bool) UIStateSnapshot {
 				if p.kind == "working" {
 					v.Repositories[ri].Pages[pi].WorkingComments = a.workingCommentsUIState(pageOwners[index-1], p, true)
 				}
-				v.Repositories[ri].Pages[pi].Applied = cloneUIQuery(p.query)
-				v.Repositories[ri].Pages[pi].Selected = slices.Clone(p.observation.selected)
+				if mode == observePublicState {
+					v.Repositories[ri].Pages[pi].Applied = cloneUIQuery(p.query)
+					v.Repositories[ri].Pages[pi].Selected = slices.Clone(p.observation.selected)
+				}
 			}
 		}
 	}
-	return v
+	return uiStateObservation{v, collections, commands.builtins}
 }
 
 // Clone at the ownership boundary instead of decoding the complete snapshot

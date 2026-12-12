@@ -1,0 +1,153 @@
+package app
+
+import (
+	"os"
+	"path/filepath"
+	"reflect"
+	"testing"
+
+	"github.com/egoist/mygo/ui"
+	"xggit/internal/collaboration"
+	"xggit/internal/gitread"
+)
+
+func TestCommandExecutionObservationIncludesPublicTargetInputs(t *testing.T) {
+	t.Setenv("XGGIT_STATE_DIR", t.TempDir())
+	for _, kind := range []string{"history", "exact", "search", "diff"} {
+		a := stateScaleFixture(kind, 5)
+		a.commands.definitions = commandObservationFixture().commands.definitions
+		a.commands.panel.id = "commands.open"
+		a.commands.panel.open = true
+		s := a.current()
+		background := newPage(s.repo, "other", "history")
+		background.query.Tips = []string{"main"}
+		background.query.Exact = []string{}
+		s.pages.Append(background)
+		for _, language := range []string{"en", "zh-Hans"} {
+			a.prefs.Language = language
+			full := a.UIState()
+			got := a.observeState(observeForPanel)
+			if len(full.Commands) == 0 || len(got.Builtins) != commandObservationCount() {
+				t.Fatal("empty builtin catalog")
+			}
+			for i, cmd := range full.Commands[:len(got.Builtins)] {
+				if got.Builtins[i] != [4]string{cmd.ID, cmd.Title, cmd.Definition.Kind, cmd.Disabled} {
+					t.Fatal("lost dynamic command fields", i)
+				}
+			}
+			full.Commands = full.Commands[len(got.Builtins):]
+			var keys []pageCollections
+			for ri := range full.Repositories {
+				for pi := range full.Repositories[ri].Pages {
+					p := &full.Repositories[ri].Pages[pi]
+					keys = append(keys, pageCollections{preferenceKey(p.Applied), preferenceKey(p.Selected)})
+					p.Applied = gitread.Query{}
+					p.Selected = nil
+				}
+			}
+			if !reflect.DeepEqual(keys, got.Collections) || !reflect.DeepEqual(full, got.State) || full.Token != a.uiStateToken() {
+				t.Fatal("target inputs differ from public state", kind, language)
+			}
+		}
+	}
+}
+
+func TestCommandExecutionContextTracksUnfocusedPagesAndSelection(t *testing.T) {
+	t.Setenv("XGGIT_STATE_DIR", t.TempDir())
+	a := stateScaleFixture("exact", 300)
+	p := a.current().current()
+	other := newPage(p.repo, "background", "history")
+	other.query.Exact = []string{"one", "two"}
+	a.current().pages.Append(other)
+	key := a.commandPanelProjectionToken()
+	assertChanged := func(name string) {
+		t.Helper()
+		next := a.commandPanelProjectionToken()
+		if key == next || next != a.commandPanelProjectionToken() {
+			t.Fatal("missed target change or unstable context", name)
+		}
+		key = next
+	}
+	other.query.Exact[1] = "different"
+	assertChanged("background query tail")
+	p.query.Exact[299] = "new"
+	assertChanged("active query tail")
+	p.selected.Remove(p.commits[7].OID)
+	p.selected.Add("replacement")
+	assertChanged("same-sized selection")
+	other.query.Exact = nil
+	assertChanged("nil query")
+	other.query.Exact = []string{}
+	assertChanged("empty query")
+	a.prefs.Language = "en"
+	assertChanged("language")
+	a.commands.panel.resultJSON = "output only"
+	if before := a.commandPanelProjectionToken(); before != key {
+		t.Fatal("panel output retargeted execute")
+	}
+}
+
+func TestCommandExecutionGestureRejectsPageChanges(t *testing.T) {
+	for _, change := range []string{"stable", "background", "activate"} {
+		t.Run(change, func(t *testing.T) {
+			a, p, wait := readingFixture(t)
+			s := a.current()
+			other := newPage(p.repo, "other", "history")
+			other.commits = p.commits
+			other.query.Exact = []string{"one", "two"}
+			s.pages.Append(other)
+			s.pages.Select(p)
+			auxiliaryRun(t, a, "commands.open", uiCommandArgs{Target: "commands.library.open"})
+			tt := ui.NewTester(a.commandPanelView, 1000, 700)
+			bounds, ok := tt.Find("执行命令")
+			if !ok || a.commands.library.open {
+				t.Fatal("execution fixture")
+			}
+			tt.Press(bounds.X+bounds.W/2, bounds.Y+bounds.H/2)
+			switch change {
+			case "background":
+				other.query.Exact[1] = "changed"
+			case "activate":
+				readRun(t, a, wait, "page.activate", uiCommandArgs{Page: other.id})
+			}
+			roots := len(a.commands.order)
+			tt.Release(bounds.X+bounds.W/2, bounds.Y+bounds.H/2)
+			settleKeyboard(tt)
+			if change == "stable" {
+				if !a.commands.library.open || len(a.commands.order) != roots+1 {
+					t.Fatal("stable execute lost", len(a.commands.order)-roots, a.error)
+				}
+			} else if a.commands.library.open || len(a.commands.order) != roots {
+				t.Fatal("stale gesture retargeted", change)
+			}
+		})
+	}
+}
+
+func TestCommandExecutionObservationIncludesWorkingDetails(t *testing.T) {
+	a, p, wait := collaborationFixture(t)
+	if err := os.WriteFile(filepath.Join(p.repo.Path, "other.txt"), []byte("line\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	readRun(t, a, wait, "workspace.open", uiCommandArgs{})
+	w := a.current().current()
+	if result := wait(collabRun(t, a, w, "collaboration.view", collaboration.Request{Kind: "toggle"})); result.Status != "completed" {
+		t.Fatal(result.Error)
+	}
+	readRun(t, a, wait, "file.select", uiCommandArgs{Path: "other.txt"})
+	full := a.UIState()
+	got := a.observeState(observeForPanel).State
+	for ri, repo := range full.Repositories {
+		for pi, page := range repo.Pages {
+			if page.ID != w.id {
+				continue
+			}
+			observed := got.Repositories[ri].Pages[pi]
+			if len(page.CopyTargets) == 0 || page.WorkingComments == nil || page.WorkingComments.Locations == nil || !reflect.DeepEqual(page.CopyTargets, observed.CopyTargets) || !reflect.DeepEqual(page.WorkingComments, observed.WorkingComments) || !reflect.DeepEqual(repo.Freshness, got.Repositories[ri].Freshness) {
+				t.Fatal("pending execute lost working details", len(page.CopyTargets), page.WorkingComments)
+			}
+			return
+		}
+	}
+	t.Fatal("working page missing")
+}

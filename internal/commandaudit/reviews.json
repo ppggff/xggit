@@ -6426,20 +6426,15 @@
       "kind": "execution",
       "reason": "H12：Core共享本域open/filter参数校验，拒绝未知选项/超限query，仅写准备副本。"
     },
-    "internal/app/command_projection.go:*App.commandExecutionContextKey": {
-      "digest": "77a6a3f7b31f467ec60bd8d3a67fe1696f048caa4b5608f56d613775286e9d00",
-      "kind": "execution",
-      "reason": "H12：绑定任意命令的完整语义上下文；仅去native焦点、展示错误、输出自身和描述性操作观察，防旧Execute刷新Expected转向。"
-    },
     "internal/app/command_projection.go:*App.commandLibraryScene": {
       "digest": "b14eabe9734f9705480ac0cc35e81a8a08f02d4622f14808233d379b2ba4639d",
       "kind": "execution",
       "reason": "H12：run+session+Store技术场景，关闭重开及同修订新Store都换身份。"
     },
     "internal/app/command_projection.go:*App.commandPanelProjectionToken": {
-      "digest": "5056b353297f400fdcf0a802263ac55ebfe326eee8b703d7fb5b56d46327151f",
+      "digest": "88b57e38d6a5230a1bc4ef5a5120e2e4cccd8cb96da001b52ceea2b9a27884d7",
       "kind": "execution",
-      "reason": "H12：form/result/语义context/session及原session/page指针+incarnation防pending执行目标ABA。"
+      "reason": "H12：form/result/语义context/session及原session/page指针+incarnation防pending执行目标ABA。 按原入口重新观测当前上下文并只取令牌。旧事件不得用此校验值替换按下时冻结的令牌。"
     },
     "internal/app/command_projection.go:*App.commandPanelScene": {
       "digest": "44f394d872349bec5bc7716ad786c30516fe36bdb5aca97f32e790c205bfab86",
@@ -6462,9 +6457,9 @@
       "reason": "仅在已存在插入目标时投影原草稿名称，实际插入仍需定义令牌与已选内置命令。 在同一次匹配中读取展示标题。当前选中的内置项单独按 ID 取得隔离的完整说明，保留草稿、快捷键、归档、禁用及原命令报告路径。"
     },
     "internal/app/command_projection.go:*App.projectCommandPanel": {
-      "digest": "56825f679a7196c8d5c2c2d1a617e6befec5e4377f505a7be6339128006624b6",
+      "digest": "373c29599276c74c895ddd7ab33a95d43f1707d5707eb1f0415d0c10f7e9f4e3",
       "kind": "execution",
-      "reason": "G2b2b：表单投影读取纯schema值，参数和执行请求仍有限DTO；真实执行经唯一注册路线，不把缺合同假definition送UI。 2026-11-12：逐项核对：此发布/协调入口只把a.UIState().Token换成等价a.uiStateToken()；原目标、guard、实际效果、失败和任务归属均保持。 表单选择器只用注册顺序下的 ID、本地化名称和当前禁用原因，完整字段、执行请求及按下时的上下文仍来自原表单目标。"
+      "reason": "G2b2b：表单投影读取纯schema值，参数和执行请求仍有限DTO；真实执行经唯一注册路线，不把缺合同假definition送UI。 2026-11-12：逐项核对：此发布/协调入口只把a.UIState().Token换成等价a.uiStateToken()；原目标、guard、实际效果、失败和任务归属均保持。 表单选择器只用注册顺序下的 ID、本地化名称和当前禁用原因，完整字段、执行请求及按下时的上下文仍来自原表单目标。 命令选项与按下时的上下文来自同一次观测，仍只用 ID、标题和禁用原因组成列表。原表单字段和执行请求继续由既有目标构造。"
     },
     "internal/app/command_projection.go:commandParameterInformation": {
       "digest": "297b3d2f144e46cbfa88b49bbbe7641562eea6228eff00859a1c9ebe82c735b2",
@@ -11303,8 +11298,8 @@
     },
     "internal/app/ui_state.go:*App.observeUIState": {
       "kind": "execution",
-      "digest": "613549057748ff35d1f5b6bd143baf8c9f64b4cc7813b26d53f12d0671d77415",
-      "reason": "ui.state 在一次只读观察中分别给出侧栏当前显示状态与长期偏好，页面最大化沿用 detailFocused。 只克隆可用的工作区计数，不在查询时触发 Git 或改写页面。 imageFit 是页面标量的只读观察，不读取位图或触发重新布局。 摘要继续按原顺序编码完整用户命令和内置四元组。内部观测不导出残缺命令目录，公开查询仍单独取得完整的隔离定义。"
+      "digest": "d7ef122fac1d335423dad5e0a1f5a9ce519eba41d1c8e9b634bdd747f723ba57",
+      "reason": "状态查询。 仅在原布尔入口选择公开查询或内部校验，公开字段、目录与令牌不变。面板的中间观测不可通过此入口返回。"
     },
     "internal/app/ui_state.go:cloneUIQuery": {
       "kind": "execution",
@@ -13665,6 +13660,21 @@
       "kind": "execution",
       "reason": "按原注册和用户顺序只取 ID、标题和禁用原因三个字符串，不返回路由、字段集合或可写状态。",
       "digest": "182da171acac2f97dabf393447259f836832b82d324e7974de9d982ecec6253d"
+    },
+    "internal/app/command_projection.go:*App.commandExecutionContext": {
+      "kind": "execution",
+      "reason": "面板执行保持原目标语义，完整检查页面、复制目标、工作区评论、进度、新鲜度、用户定义及内置命令可用性。查询和选集改用同一内容指纹，继续排除焦点、展示错误、面板输出及描述性操作记录。仅返回临时校验键和本次命令描述。",
+      "digest": "3a897fd33a194f38f0ae68fac31255dd049f93c016501ff2713739bb33602a95"
+    },
+    "internal/app/command_projection.go:*App.commandPanelObservation": {
+      "kind": "execution",
+      "reason": "在同一面板会话下结合命令运行身份、已保存表单、结果、仓库和页面实例与目标上下文计算令牌，短期选项只供同一帧绘制。",
+      "digest": "95da4f85333e98f311cf83f643d85bb4a14a00a99f72d7ef6a688af1ee17e539"
+    },
+    "internal/app/ui_state.go:*App.observeState": {
+      "kind": "execution",
+      "reason": "统一按值观测页面与作业，仅直接读取预览资源 ID。三条路径使用相同状态摘要。面板保留工作树评论详情、新鲜度、复制目标和进度。只有公开查询复制完整命令、查询及选择集合，不发起读取或发布业务状态。",
+      "digest": "084e2311f8a791b00be05dfa8584288bdd7a8e6af1b89bbdf6daf85fde0574cb"
     }
   },
   "commands": {

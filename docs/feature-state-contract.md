@@ -129,6 +129,8 @@ Diff 行级现场标记的细线覆盖正文与行号槽，颜色随窗口主题
 
 命令面板的备选项、命令库中的匹配标题和快速跳转的命令行均由本次观测派生，无独立偏好或默认值。切仓库、页面、文件或语言后重新判断可用性，恢复只安装原面板的选择与筛选值，不重放命令。沿用 `commands.open`、`commands.library.select`、`navigation.select`，状态仍查 `ui.state.commandForm`、`commandLibrary.matching` 和 `commands`。
 
+面板中正在按下的“执行”属于当前运行和面板会话。切换仓库、页面、文件或在后台更换目标会使原手势失效，重启不恢复手势或重放请求。没有新增配置。沿用 `commands.open`、`commands.form` 和目标命令自身，公开的 `ui.state.token`、`commandForm`、`repositories[].pages[].appliedQuery`、`selectedCommits`、`copyTargets` 和 `workingComments` 保持原语义。
+
 ## 应用主题
 
 主题属于应用偏好，默认使用内置「深色」（空 ID）。切换仓库、页面或文件沿用当前主题，重启从设置恢复。右上角「⋯ → 主题」和「设置 → 通用与外观」共用 `ui.state.themes` 的选项和顺序。标题栏勾选 `ui.state.layout.theme` 对应的生效主题，选择时通过 `theme.select` 立即保存。设置通过 `settings.edit` 和 `settings.apply` 编辑和保存。快捷切换保留已编辑的主题和其他设置草稿，设置中未编辑的主题字段同步更新。
