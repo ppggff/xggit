@@ -143,7 +143,7 @@ func (n *native) findPanel(c *ui.Context, bar ui.Element, f *stdreader.FindBar, 
 					on := option.on
 					button := ui.ToggleBase(c.Key(option.name), &on).Size(20, 20).Shrink(0).Radius(3).KeepFocus().AccessDisabled(values.Disabled).Label(option.label).Tooltip(option.label)
 					if on {
-						button.Background(t.Accent.Alpha(.2)).TextColor(t.Accent)
+						button.Background(t.Selection).TextColor(t.Text).Border(1, t.Focus)
 					} else if button.Hovered() {
 						button.Background(t.SurfaceHover)
 					}
@@ -184,8 +184,12 @@ func (n *native) gotoPanel(c *ui.Context, bar ui.Element, g *stdreader.GoToLineB
 				n.send(values, n.intent(values, target, "goto.close", "button"))
 			}
 		})
-		pos := g.Cursor()
-		ui.Text(c, fmt.Sprintf("%d / %d · %d", pos.Line+1, g.LineCount(), pos.Col+1)).FontSize(10).TextColor(t.TextMuted).SingleLine().FillWidth().Clip()
+		status, valid := g.Status(labels.Position, labels.InvalidPosition)
+		color := t.TextMuted
+		if !valid {
+			color = t.Danger
+		}
+		ui.Text(c, status).FontSize(11).TextColor(color).SingleLine().Ellipsis("…").FillWidth().Tooltip(status)
 	})
 }
 func (n *native) dockFind(c *ui.Context, anchor ui.Element, bar *stdreader.FindBar, host ui.Element, values filebodyview.Values, target string) {
@@ -234,21 +238,6 @@ func (n *native) diffView(c *ui.Context, values filebodyview.Values) ui.Element 
 	paintedOptions := n.frame.Options()
 	root := ui.Column(c.Key("diff")).MinWidth(0).MinHeight(0).Grow(1).FillWidth()
 	root.Children(func() {
-		if paintedOptions.DiffSources[0].Label != "" {
-			percent := n.diff.SplitWidthPercent()
-			if n.diff.Layout != editor.DiffSplit || percent <= 0 || percent >= 100 {
-				percent = 50
-			}
-			ui.Row(c.Key("diff-sources")).FillWidth().MinWidth(0).Shrink(0).Padding(2, 0, 2, n.diff.IndicatorWidth()).AlignItems(ui.Center).Children(func() {
-				for i, source := range paintedOptions.DiffSources {
-					if i == 1 && n.diff.Layout != editor.DiffSplit {
-						ui.Text(c, "→").FontSize(11).TextColor(c.Theme().TextMuted)
-					}
-					ui.Text(c, source.Label).Tooltip(source.Tooltip).FontSize(11).SingleLine().Ellipsis("…").Basis(0).
-						Grow([2]float32{percent, 100 - percent}[i]).MinWidth(0).Shrink(1).Padding(0, 6)
-				}
-			})
-		}
 		dock := ui.Row(c).FillWidth().MinWidth(0).Shrink(0).AlignItems(ui.Start).Padding(0, 0, 0, n.diff.IndicatorWidth())
 		var hosts [2]ui.Element
 		dock.Children(func() {

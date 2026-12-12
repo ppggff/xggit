@@ -36,6 +36,7 @@ type commandKernelPresentation struct {
 	Whitespace     bool    `json:"whitespace"`
 	Columns        int     `json:"columns,omitempty"`
 	TabWidth       int     `json:"tabWidth,omitempty"`
+	ImageFit       bool    `json:"imageFit,omitempty"`
 	Zoom           float32 `json:"zoom,omitempty"`
 	HeadingCount   int     `json:"headingCount,omitempty"`
 	Target         int     `json:"target"`
@@ -312,6 +313,11 @@ func (a *App) readingPresentationPlan(id string, args uiCommandArgs, p *page) (b
 			before.Visible = !p.detailsHidden
 		case "files":
 			before.Visible = !p.filesHidden
+		case "conditions":
+			if !hasHistory(p) {
+				return fail("当前页面不支持历史筛选")
+			}
+			before.Visible = !p.conditionsHidden
 		case "filters":
 			if !hasHistory(p) {
 				return fail("当前页面不支持历史筛选")
@@ -372,6 +378,8 @@ func (a *App) readingPresentationPlan(id string, args uiCommandArgs, p *page) (b
 			case "files":
 				p.filesHidden = !*args.Visible
 				rememberDetail(p)
+			case "conditions":
+				p.conditionsHidden = !*args.Visible
 			case "filters":
 				p.filtersOpen = *args.Visible
 				if !*args.Visible {
@@ -442,13 +450,32 @@ func (a *App) readingPresentationPlan(id string, args uiCommandArgs, p *page) (b
 		if !p.hasImage() || p.preview != 2 || p.fileJob.busy || p.detailJob.busy || p.historyJob.busy {
 			return fail("请先打开图片预览")
 		}
-		before = commandKernelPresentation{Kind: "image", Path: p.currentPath, Revision: p.sourceRev, Zoom: p.zoom}
+		before = commandKernelPresentation{Kind: "image", Path: p.currentPath, Revision: p.sourceRev, Zoom: p.zoom, ImageFit: p.imageFit}
 		after = before
+		after.ImageFit = false
+		// When leaving fit mode, step from the actual mounted image rather
+		// than the last manual zoom, which may be much larger or smaller.
+		scale := p.zoom
+		if p.imageFit && (args.Direction == "in" || args.Direction == "out") {
+			if pose, ok := p.fileBodyComponentPose(); ok && pose.FittedZoom > 0 && validHistoryCoordinate(float64(pose.FittedZoom)) {
+				scale = pose.FittedZoom
+			}
+		}
 		switch args.Direction {
+		case "fit":
+			after.ImageFit = true
 		case "in":
-			after.Zoom = min(4, p.zoom*1.25)
+			if scale >= 4 {
+				after = before
+			} else {
+				after.Zoom = max(.25, min(4, scale*1.25))
+			}
 		case "out":
-			after.Zoom = max(.25, p.zoom/1.25)
+			if scale <= .25 {
+				after = before
+			} else {
+				after.Zoom = min(4, max(.25, scale/1.25))
+			}
 		case "reset":
 			after.Zoom = 1
 		case "set":
@@ -461,7 +488,7 @@ func (a *App) readingPresentationPlan(id string, args uiCommandArgs, p *page) (b
 		if args.Direction != "set" && args.Value != "" {
 			return fail("仅设置缩放时接受数值")
 		}
-		swap = func() { p.zoom = after.Zoom }
+		swap = func() { p.zoom, p.imageFit = after.Zoom, after.ImageFit }
 	case "markdown.toc":
 		if p.preview != 2 || p.toc == nil || p.md == nil || !strings.EqualFold(filepath.Ext(p.currentPath), ".md") || p.fileJob.busy || p.detailJob.busy || p.historyJob.busy {
 			return fail("请先打开 Markdown 预览")

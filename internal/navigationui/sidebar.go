@@ -112,7 +112,7 @@ func (r *Runtime) Sidebar(c *ui.Context, frame navigationview.Snapshot, commands
 				p.sidebarMenu(menu, commands, navigationcommand.Target{Area: "options"}, base)
 			}).Label(frame.Text("侧栏选项")).Tooltip(frame.Text("侧栏排序与显示；不改变历史范围")).Size(26, 24).Shrink(0).Children(func() { p.icon(c, "settings").Size(14, 14) })
 		})
-		ui.Box(c).Height(8).Shrink(0)
+		indicator := ui.Box(c).FillWidth().Height(2).Margin(3, 0).Shrink(0)
 		if len(s.Rows) == 0 {
 			viewui.Typeface(ui.Text(c, s.Empty).FontSize(11), s.Font, s.FontSize).TextColor(c.Theme().TextMuted).Padding(6, 4)
 		}
@@ -131,6 +131,9 @@ func (r *Runtime) Sidebar(c *ui.Context, frame navigationview.Snapshot, commands
 				var outline ui.Color
 				if s.Cursor == i && !s.CursorIsFallback {
 					outline = c.Theme().Focus
+					if !p.list.FocusWithin(c) {
+						outline = c.Theme().Background.Mix(outline, .52)
+					}
 				}
 				// The one-point border is part of the fixed 12-point scrollbar gutter.
 				row := ui.Row(c.Key(item.NativeKey+":context")).FillWidth().MinWidth(0).Height(rowHeight).
@@ -156,7 +159,13 @@ func (r *Runtime) Sidebar(c *ui.Context, frame navigationview.Snapshot, commands
 							}
 							p.icon(c, item.Icon)
 							if item.Reference {
-								ui.Row(c).MinWidth(0).Shrink(1).Grow(1).Gap(0).Clip().Children(func() {
+								name := ui.Row(c).MinWidth(0).Shrink(1).Grow(1).Gap(0).Clip()
+								name.Children(func() {
+									if item.LabelFocus > 0 {
+										shown := viewui.ReferenceFit(c, item.Label, item.LabelFocus, s.Filter, name.Bounds().W, s.Font, s.FontSize)
+										viewui.Typeface(ui.Text(c, shown).FontSize(11), s.Font, s.FontSize).SingleLine().MinWidth(0).Shrink(1)
+										return
+									}
 									viewui.Typeface(ui.Text(c, item.LabelHead).FontSize(11), s.Font, s.FontSize).FontWeight(400).SingleLine().Ellipsis("…").MinWidth(0).Shrink(1)
 									if item.LabelTail != "" {
 										viewui.Typeface(ui.Text(c, item.LabelTail).FontSize(11), s.Font, s.FontSize).FontWeight(400).SingleLine().Shrink(0)
@@ -203,6 +212,9 @@ func (r *Runtime) Sidebar(c *ui.Context, frame navigationview.Snapshot, commands
 			list.OnShortcut(0, ui.KeyEnter, func() { p.action(base, navigationview.Navigate, "", "", "", "activate", "shortcut", false) })
 		}
 		p.focused, p.focusWithin = p.list.Focused(c), p.list.FocusWithin(c)
+		if p.focused && (s.Cursor < 0 || s.CursorIsFallback) {
+			indicator.Background(c.Theme().Focus)
+		}
 	})
 	p.report.Scene = s.Scene
 	p.report.Reading = navigationview.Reading{Position: p.anchor.Position(), Version: p.version}

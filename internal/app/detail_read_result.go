@@ -51,6 +51,7 @@ type detailReadPlan struct {
 	endpoints                [2]gitread.Commit
 }
 type detailReadResult struct {
+	workingCounts         map[string]int
 	complete              gitread.Commit
 	firstOnly             bool
 	statisticsError       string
@@ -274,6 +275,11 @@ func (a *App) beginDetailRead(plan *detailReadPlan, parent *uiCommandTask) {
 		}
 		data := read.selection
 		result := detailReadResult{complete: full, firstOnly: pending.NeedsPaths(), failure: read.failure, contentError: read.contentError, content: read.content, files: data.Files, chosen: data.File, statisticsError: data.StatisticsError}
+		if plan.kind == detailChanges && plan.comparison.Scope != "" && plan.scope != "" && read.failure == nil {
+			countsFor := plan.comparison
+			countsFor.Scope = plan.scope
+			result.workingCounts = detailread.WorkingCounts(ctx, repo, countsFor, data.Files)
+		}
 		if plan.pair && read.failure == nil {
 			result.endpoints = readComparisonCommitPair(ctx, repo, plan.comparison, plan.endpoints)
 		}
@@ -571,6 +577,7 @@ func (a *App) installDetailResult(plan *detailReadPlan, result detailReadResult)
 	case detailChanges:
 		p.mode, p.pendingDetailMode, p.directory = plan.mode, nil, nil
 		p.files = result.files
+		p.workingCounts = result.workingCounts
 		p.fileStatisticsError = result.statisticsError
 		p.resetFilesReading()
 		p.buildTree()

@@ -470,6 +470,7 @@ type AppPageInputs struct {
 	Filters             []GitreadHistoryFilter
 	FilterDraft         GitreadHistoryFilter
 	FiltersOpen         bool
+	ConditionsHidden    bool `json:",omitempty"`
 	CompareA            string
 	CompareB            string
 	SearchRecordsOpen   bool
@@ -525,6 +526,7 @@ type AppPageReading struct {
 	MatchTarget          *SearchreadTarget
 	MatchSelectedTargets []SearchreadTarget
 	Zoom                 float32
+	ImageFit             bool `json:",omitempty"`
 }
 
 type SearchreadTarget struct {

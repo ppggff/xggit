@@ -7,6 +7,7 @@ import (
 	"math"
 	"time"
 	"xggit/internal/activityview"
+	"xggit/internal/viewui"
 )
 
 type ActionKind uint8
@@ -155,17 +156,17 @@ func paintUpdateBadge(p *ui.Painter, bounds ui.Rect, showName bool, nameEnd floa
 func (r *Runtime) panel(c *ui.Context, jobs []activityview.Job) {
 	w, h := c.Size()
 	ui.Column(c).Width(min(float32(348), max(float32(200), w-24))).MaxHeight(max(float32(120), h-64)).Padding(8).Gap(6).Children(func() {
+		ui.Row(c).FillWidth().AlignItems(ui.Center).Children(func() {
+			ui.Text(c, r.frame.Text("当前事项")).FontSize(11).TextColor(c.Theme().TextMuted).Grow(1)
+			if r.iconButton(c, "code", r.frame.Text("诊断控制台"), r.frame.Text("诊断控制台")).Clicked() {
+				r.actions = append(r.actions, Action{Kind: OpenDiagnostics})
+			}
+			if r.iconButton(c, "close", r.frame.Text("关闭活动面板"), r.frame.Text("关闭")).Clicked() {
+				r.actions = append(r.actions, Action{Kind: PanelVisibility, Visible: false})
+			}
+		})
 		ui.Scroll(c).FillWidth().MaxHeight(max(float32(100), h-120)).Children(func() {
 			ui.Column(c).FillWidth().Gap(6).Children(func() {
-				ui.Row(c).FillWidth().AlignItems(ui.Center).Children(func() {
-					ui.Text(c, r.frame.Text("当前事项")).FontSize(11).TextColor(c.Theme().TextMuted).Grow(1)
-					if r.iconButton(c, "code", r.frame.Text("诊断控制台"), r.frame.Text("诊断控制台")).Clicked() {
-						r.actions = append(r.actions, Action{Kind: OpenDiagnostics})
-					}
-					if r.iconButton(c, "close", r.frame.Text("关闭活动面板"), r.frame.Text("关闭")).Clicked() {
-						r.actions = append(r.actions, Action{Kind: PanelVisibility, Visible: false})
-					}
-				})
 				if len(jobs) == 0 && !r.frame.Values().Update.Busy {
 					ui.Row(c).FillWidth().Padding(3, 6).Gap(8).AlignItems(ui.Center).Children(func() {
 						r.icon(c, "check").TextColor(c.Theme().TextMuted)
@@ -182,19 +183,23 @@ func (r *Runtime) panel(c *ui.Context, jobs []activityview.Job) {
 						ui.Column(c).Grow(1).MinWidth(0).Children(func() {
 							ui.Text(c, j.Title).FontSize(12).FillWidth().SingleLine().Ellipsis("…")
 							if j.Context != "" {
-								ui.Text(c, j.Context).FontSize(11).TextColor(c.Theme().TextMuted).FillWidth().SingleLine().Ellipsis("…")
+								slot := ui.Row(c).FillWidth().MinWidth(0)
+								slot.Children(func() {
+									ui.Text(c, viewui.MiddleFit(c, j.Context, slot.Bounds().W, 11)).FontSize(11).TextColor(c.Theme().TextMuted).FillWidth().SingleLine().Ellipsis("…").Tooltip(j.Context)
+								})
 							}
 						})
-						if j.Cancel && r.iconButton(c, "stop", r.frame.Text("取消")+" · "+j.Title, r.frame.Text("取消")+" · "+j.Title).Clicked() {
+						if j.Cancel && r.iconButton(c, "stop", r.frame.Text("取消")+" · "+j.Title, r.frame.Text("取消")+" · "+j.Title+"\n"+j.Context).Clicked() {
 							r.actions = append(r.actions, Action{Kind: CancelJob, Key: j.Key})
 						}
 					})
 				}
 				r.updateRow(c)
 				ui.Box(c).FillWidth().Height(1).Background(c.Theme().Border)
-				ui.Text(c, r.frame.Text("最近浏览")).FontSize(11).TextColor(c.Theme().TextMuted)
 				recents := r.frame.Recents()
-				if len(recents) == 0 {
+				if len(recents) > 0 {
+					ui.Text(c, r.frame.Text("最近浏览")).FontSize(11).TextColor(c.Theme().TextMuted)
+				} else {
 					ui.Row(c).FillWidth().Padding(3, 6).Gap(8).AlignItems(ui.Center).Children(func() {
 						r.icon(c, "recent").TextColor(c.Theme().TextMuted)
 						ui.Text(c, r.frame.Text("暂无最近浏览")).FontSize(12).TextColor(c.Theme().TextMuted)

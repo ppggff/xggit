@@ -4,6 +4,7 @@ package shellui
 import (
 	"github.com/egoist/mygo/ui"
 	"runtime"
+	"strings"
 	"time"
 	"xggit/internal/shellview"
 	"xggit/internal/stdwidgets"
@@ -46,7 +47,7 @@ func Begin(c *ui.Context) Slots {
 		s.Header = ui.Column(c).FillWidth().Shrink(0)
 		ui.Box(c).FillWidth().Height(1).Shrink(0).Background(c.Theme().Border)
 		s.Content = ui.Column(c).Grow(1).FillWidth().MinWidth(0).MinHeight(0)
-		s.Status = ui.Column(c).Absolute().Right(12).Bottom(12).Width(min(360, max(180, width-24))).AlignItems(ui.End)
+		s.Status = ui.Column(c).Absolute().Right(12).Bottom(12).MaxWidth(min(360, max(180, width-24))).AlignItems(ui.End)
 	})
 	return s
 }
@@ -298,7 +299,7 @@ func (r *Runtime) RenderHeader(c *ui.Context, frame shellview.Header) (Slots, Re
 }
 func RenderStatus(c *ui.Context, v shellview.Status) Report {
 	report := Report{Scene: v.Scene, Token: v.Token}
-	root := ui.Column(c.Key("notifications")).FillWidth().MinWidth(0).AlignItems(ui.End).Gap(6)
+	root := ui.Column(c.Key("notifications")).MinWidth(0).AlignItems(ui.End).Gap(6)
 	const automatic, expanded, collapsed = "automatic", "expanded", "collapsed"
 	display := ui.Local(root, "display", func() string { return automatic })
 	lastUpdate := ui.Local(root, "last-update", func() string { return "" })
@@ -320,6 +321,17 @@ func RenderStatus(c *ui.Context, v shellview.Status) Report {
 		}
 		showActive := *display != collapsed && v.Active.ID != ""
 		showHistory := *display == expanded
+		// Keep the idle corner hit area as small as the bell. A copy acknowledgement
+		// doesn't need to cover the same width as an expanded notification history.
+		width, _ := c.Size()
+		switch {
+		case showHistory || v.ProgressLabel != "" || showActive && (v.Active.Failure || v.Active.Copy.Key != "" || v.Active.Action.Key != ""):
+			root.Width(min(360, max(180, width-24)))
+		case showActive:
+			root.Width(128)
+		default:
+			root.Width(28)
+		}
 		if showActive && v.Seconds > 0 {
 			c.After(time.Duration(float64(v.Seconds) * float64(time.Second)))
 		}
@@ -332,7 +344,7 @@ func RenderStatus(c *ui.Context, v shellview.Status) Report {
 							emit(&report, v.ClearRead.Key, "button")
 						}
 					})
-					ui.Text(c, v.HistoryLabel).FontSize(10).TextColor(c.Theme().TextMuted)
+
 					if len(v.History) == 0 {
 						ui.Text(c, v.EmptyLabel).TextColor(c.Theme().TextMuted)
 					}
@@ -343,7 +355,7 @@ func RenderStatus(c *ui.Context, v shellview.Status) Report {
 						if v.Active.Failure {
 							color = c.Theme().Danger
 						}
-						ui.Text(c, v.Active.Message).Selectable().Grow(1).MinWidth(0).SingleLine().Ellipsis("…").TextColor(color).Tooltip(v.Active.Message)
+						ui.Text(c, v.Active.Message).Selectable().Grow(1).MinWidth(0).MaxHeight(44).Clip().TextColor(color).Tooltip(v.Active.Message)
 						action(v.Active.Action)
 						if v.Active.Copy.Key != "" && button(c, v.Active.Copy, v.CopyIcon, v.Token+":"+v.Active.Copy.Key).Clicked() {
 							emit(&report, v.Active.Copy.Key, "button")
@@ -354,20 +366,29 @@ func RenderStatus(c *ui.Context, v shellview.Status) Report {
 					})
 				}
 				if showHistory && len(v.History) > 0 {
+					if showActive && (len(v.History) > 1 || v.History[0].ID != v.Active.ID) {
+						ui.Text(c, v.HistoryLabel).FontSize(10).TextColor(c.Theme().TextMuted)
+					}
 					_, height := c.Size()
-					ui.Scroll(c.Key("notification-history")).Label(v.Title).FillWidth().MaxHeight(min(240, max(64, height/2))).Children(func() {
+					ui.Scroll(c.Key("notification-history")).Label(v.HistoryLabel).FillWidth().MaxHeight(min(240, max(64, height/2))).Children(func() {
 						ui.Column(c).FillWidth().Gap(8).Children(func() {
 							for i := len(v.History) - 1; i >= 0; i-- {
 								entry := v.History[i]
 								if showActive && entry.ID == v.Active.ID {
 									continue
 								}
-								ui.Row(c.Key(entry.ID)).FillWidth().MinWidth(0).Gap(8).Children(func() {
-									ui.Text(c, entry.Date).FontSize(10).TextColor(c.Theme().TextMuted).Shrink(0)
-									details := ui.Column(c).Grow(1).MinWidth(0)
+								ui.Row(c.Key(entry.ID)).FillWidth().MinWidth(0).Gap(8).AlignItems(ui.Start).Children(func() {
+									ui.Text(c, entry.Date).Padding(4, 0, 0, 0).FontSize(10).TextColor(c.Theme().TextMuted).Shrink(0)
+									details := ui.Column(c).Grow(1).MinWidth(0).Padding(3, 0, 0, 0)
 									details.Children(func() {
 										if entry.Summary == "" {
-											ui.Text(c, entry.Message).Selectable()
+											body, path, hasPath := strings.Cut(entry.Message, "\n")
+											if hasPath && !strings.Contains(path, "\n") && strings.Contains(path, "/") && !strings.Contains(path, "://") {
+												ui.Text(c, body).FillWidth().Selectable()
+												viewui.MiddleText(c, path, 11).TextColor(c.Theme().TextMuted).Tooltip(entry.Message)
+											} else {
+												ui.Text(c, entry.Message).FillWidth().Selectable()
+											}
 											return
 										}
 										open := ui.Local(details, "details", func() bool { return false })
@@ -449,11 +470,14 @@ func (r *Runtime) RenderLayout(c *ui.Context, v shellview.Layout) (Slots, Report
 	if v.Unavailable {
 		ui.Column(c.Key(v.Scene)).Fill().Padding(16).Gap(10).Children(func() {
 			ui.Text(c, v.UnavailableTitle).Bold().FontSize(18)
-			ui.Text(c, v.Path)
-			ui.Text(c, v.Error).TextColor(c.Theme().Danger)
-			if ui.Button(c.Key(struct{ Token, Key string }{v.Token, v.Retry.Key}), v.Retry.Label).Disabled(v.Retry.Disabled).Clicked() {
-				emit(&report, v.Retry.Key, "button")
-			}
+			ui.Text(c, v.Hint).FillWidth()
+			ui.Text(c, v.Path).FontSize(11).FillWidth().TextColor(c.Theme().TextMuted).Tooltip(v.Path)
+			ui.Text(c, v.Error).TextColor(c.Theme().Danger).FillWidth().Selectable()
+			ui.Row(c).FillWidth().Children(func() {
+				if ui.Button(c.Key(struct{ Token, Key string }{v.Token, v.Retry.Key}), v.Retry.Label).Disabled(v.Retry.Disabled).Clicked() {
+					emit(&report, v.Retry.Key, "button")
+				}
+			})
 		})
 		return s, report
 	}

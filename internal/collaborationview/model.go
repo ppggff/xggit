@@ -19,6 +19,7 @@ type TodoSearchMatch struct {
 }
 
 type Model struct {
+	TodayMillis                                    int64
 	NoRowHover                                     bool
 	Labels                                         map[string]string `json:",omitempty"`
 	LocateMode                                     bool
@@ -61,6 +62,12 @@ type Model struct {
 	Drafts                                                                                   []collaboration.Draft
 	MentionAuthors                                                                           []MentionAuthor
 	Draft                                                                                    collaboration.Request
+}
+
+// HeaderOnly is for the whole-page discussion, not inline annotations.
+func (m Model) HeaderOnly() bool {
+	return m.Compact && m.Error == "" && m.Publish == "" && !m.Recovered && !m.HistoryOpen &&
+		len(m.Threads) == 0 && len(m.Comments) == 0 && len(m.TodoReferences) == 0 && m.SelectedEntry == nil
 }
 
 func (m Model) Text(key string) string {

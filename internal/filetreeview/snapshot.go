@@ -29,13 +29,13 @@ type MenuItem struct {
 	Disabled, Checked, Separator bool
 	Children                     []MenuItem
 }
-type Field struct{ Key, Lifetime, Value, Label, Placeholder, Tooltip string }
+type Field struct{ Key, Lifetime, Value, Label, Placeholder, Short, Minimal, Tooltip string }
 type Stats struct {
 	Known, Binary  bool
 	Added, Deleted int
 }
 type Node struct {
-	Key, Label, Tooltip, Icon                                                                            string
+	Key, Label, Tooltip, Icon, PathHint                                                                  string
 	Folder, ShowStats                                                                                    bool
 	Children                                                                                             []string
 	Status, StatusTooltip                                                                                string

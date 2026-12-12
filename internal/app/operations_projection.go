@@ -83,6 +83,7 @@ func (a *App) operationsProjection(c *ui.Context) operationsFrame {
 		v.Notice = t(notice)
 	}
 	rows := []operationsview.Row{}
+	var inspections []operationsview.Row
 	for _, record := range a.visibleOperations() {
 		r := operationsview.Row{ID: record.ID, Label: actionLabel(record.Kind, c.Locale()) + " · " + actionStatus(record.Status, c.Locale()), Started: record.Started.Local().Format("01-02 15:04:05"), Kind: actionLabel(record.Kind, c.Locale()), Target: record.Target, DetailTarget: record.Target, Repository: record.Repository, Status: actionStatus(record.Status, c.Locale()), Expanded: state.Expanded == record.ID, Color: c.Theme().TextMuted}
 		if r.Target == "" && record.After != nil {
@@ -113,6 +114,14 @@ func (a *App) operationsProjection(c *ui.Context) operationsFrame {
 			r.TaskOverflow, r.StateOmitted = record.TaskOverflow, record.StateOmitted
 			if command := record.Command; command != nil {
 				r.HasCommand = true
+				if command.ID == "favorite.set" {
+					var args struct {
+						Name string `json:"name"`
+					}
+					if json.Unmarshal(command.Arguments, &args) == nil && args.Name != "" {
+						r.DetailTarget = args.Name
+					}
+				}
 				r.Command = command.ID + " · " + command.Source
 				r.Arguments = string(command.Arguments)
 			}
@@ -131,8 +140,15 @@ func (a *App) operationsProjection(c *ui.Context) operationsFrame {
 				r.Tasks = append(r.Tasks, operationsview.Task{Key: operationTaskKey(task), Label: fmt.Sprintf("#%d %s · %s", task.ID, actionTaskLabel(task.Kind, c.Locale()), actionTaskResult(task.Result, c.Locale()))})
 			}
 		}
-		rows = append(rows, r)
+		// Reading the log appends an audit entry. Keep these observations
+		// after the actions they inspect so opening a row doesn't move it.
+		if record.Command != nil && record.Command.ID == "operations.select" && record.Status == "succeeded" && state.Query == "" {
+			inspections = append(inspections, r)
+		} else {
+			rows = append(rows, r)
+		}
 	}
+	rows = append(rows, inspections...)
 	v.Count = fmt.Sprintf(t("%d 条操作"), len(rows))
 	icons := []operationsview.Icon{}
 	for _, name := range []string{"close", "copy"} {

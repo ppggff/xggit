@@ -119,6 +119,13 @@ func Visible(s State, palette Palette) []Role {
 		text := strings.ToLower(role.ID + " " + role.Label + " " + role.Group + " " + palette.Search[role.ID])
 		match := true
 		for _, word := range words {
+			hex := "#" + strings.TrimPrefix(word, "#")
+			if (len(hex) == 7 || len(hex) == 9) && ValidateColor(hex) == nil {
+				value := s.Draft.Colors[role.ID]
+				if strings.EqualFold(value, hex) || ValidateColor(value) == nil && !ColorsDiffer(value, hex) {
+					continue
+				}
+			}
 			if !strings.Contains(text, word) {
 				match = false
 				break

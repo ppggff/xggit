@@ -132,7 +132,7 @@ func fileBodyUISource(r *Report, rel string, file *ast.File) {
 					allowed := []string{}
 					switch aliases[id.Name] {
 					case "github.com/egoist/mygo/ui":
-						allowed = []string{"Context", "Element", "Font", "Column", "InputEvent", "InputKeyDown", "Cmd", "Shift", "Ctrl", "Alt", "KeyF", "KeyG", "KeyH", "KeyE", "KeyL", "KeyEscape", "KeyEnter", "Local", "ButtonBase", "Row", "Box", "Icon", "Text", "ToggleBase", "Center", "Start", "RoleButton", "RoleStatus", "RoleToolbar", "RoleDialog", "Handle", "Bitmap", "ScrollState", "DecodeBitmap", "ShapeText", "Menu", "Segmented", "Stretch", "CursorPointer", "Scroll", "Image", "Contain", "Painter", "Rect", "Color"}
+						allowed = []string{"Context", "Element", "Font", "Column", "InputEvent", "InputKeyDown", "Cmd", "Shift", "Ctrl", "Alt", "KeyF", "KeyG", "KeyH", "KeyE", "KeyL", "KeyEscape", "KeyEnter", "Local", "ButtonBase", "Row", "Box", "Icon", "Text", "ToggleBase", "Center", "Start", "RoleButton", "RoleStatus", "RoleToolbar", "RoleDialog", "Handle", "Bitmap", "ScrollState", "DecodeBitmap", "ShapeText", "Menu", "Segmented", "Stretch", "CursorPointer", "Scroll", "ScrollBoth", "Image", "Contain", "Painter", "Rect", "Color"}
 					case "github.com/egoist/mygo/ui/editor":
 						allowed = []string{"FindBar", "GoToLineBar", "DiffSplit", "DiffSide", "Binding", "NoCommand", "DiffOld", "State", "DiffState", "Buffer", "NewBuffer", "LanguageFor", "DiffClassic", "WhitespaceNone", "WhitespaceAll", "DiffLayout", "View", "DiffView", "ScrollCursorCenter", "DiffSeparator", "DiffAnnotation", "DiffNew", "DiffLineRange", "LineOutline"}
 					default:

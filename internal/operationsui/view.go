@@ -75,6 +75,13 @@ func (r *Runtime) details(c *ui.Context, row operationsview.Row) {
 			r.emit(operationsview.Copy, "", "", row.ID, "", "", false)
 		}
 	})
+	ui.Row(c).FillWidth().MinWidth(0).Gap(8).Children(func() {
+		ui.Column(c).MinWidth(0).MaxWidth(230).Grow(1).Gap(4).Children(func() {
+			ui.Text(c, r.frame.Text("操作前")).Bold().FontSize(11)
+			ui.Text(c, row.Before).FillWidth().FontSize(11)
+		})
+		ui.Column(c).MinWidth(0).Grow(1).Gap(4).Children(func() { ui.Text(c, row.AfterLabel).Bold().FontSize(11); ui.Text(c, row.After).FillWidth().FontSize(11) })
+	})
 	if row.HasCommand {
 		ui.Row(c).FillWidth().Gap(6).Children(func() {
 			ui.Text(c, row.Command).Font("monospace").FontSize(11).MinWidth(0).Grow(1).SingleLine().Ellipsis("…")
@@ -101,13 +108,6 @@ func (r *Runtime) details(c *ui.Context, row operationsview.Row) {
 	} else {
 		ui.Text(c, r.frame.Text("无收据数据")).FontSize(11).TextColor(c.Theme().TextMuted)
 	}
-	ui.Row(c).FillWidth().MinWidth(0).Gap(14).Children(func() {
-		ui.Column(c).MinWidth(0).Grow(1).Gap(4).Children(func() {
-			ui.Text(c, r.frame.Text("操作前")).Bold().FontSize(11)
-			ui.Text(c, row.Before).FillWidth().FontSize(11)
-		})
-		ui.Column(c).MinWidth(0).Grow(1).Gap(4).Children(func() { ui.Text(c, row.AfterLabel).Bold().FontSize(11); ui.Text(c, row.After).FillWidth().FontSize(11) })
-	})
 	if row.TaskOverflow {
 		ui.Text(c, r.frame.Text("部分读取任务未逐项保留")).FontSize(11).TextColor(c.Theme().Warning)
 	}
@@ -176,7 +176,7 @@ func (r *Runtime) Render(c *ui.Context, frame operationsview.Snapshot) Report {
 		w, h := c.Size()
 		ui.Column(c).Width(min(float32(1050), max(float32(240), w-40))).Height(min(float32(690), max(float32(220), h-40))).Gap(8).Children(func() {
 			ui.Row(c).FillWidth().Gap(6).AlignItems(ui.Center).Children(func() {
-				ui.Text(c, frame.Text("操作历史")).Bold().Shrink(0)
+				ui.Text(c, frame.Text("操作历史")).FontSize(15).Bold().Shrink(0)
 				edit := viewui.TextInput(c, "operations/filter", v.QueryLifetime, v.Query, viewui.TextDecoration{Decorated: v.InputDecorated, Border: v.InputBorder})
 				input := edit.Element.MinWidth(0).Grow(1).Placeholder(frame.Text("搜索操作、仓库或目标…")).Label(frame.Text("搜索操作历史"))
 				r.report.Inputs = append(r.report.Inputs, Input{"operations/filter", input})
@@ -194,14 +194,11 @@ func (r *Runtime) Render(c *ui.Context, frame operationsview.Snapshot) Report {
 					}
 					r.emit(operationsview.Filter, "scope", scope, "", "", "", false)
 				}
-				if ui.Button(c.Key(v.Token+":clear"), frame.Text("清空操作记录")).Clicked() {
-					r.emit(operationsview.Clear, "", "", "", "", "", false)
-				}
-				if ui.Button(c.Key(v.Token+":close"), frame.Text("关闭操作历史")).Clicked() {
+				if r.iconButton(c, "close", frame.Text("关闭操作历史"), "panel").Clicked() {
 					r.emit(operationsview.Close, "", "", "", "", "", false)
 				}
 			})
-			ui.Row(c).FillWidth().Gap(8).AlignItems(ui.Center).Children(func() {
+			ui.Row(c).FillWidth().Gap(8).Wrap().AlignItems(ui.Center).Children(func() {
 				for _, item := range []struct {
 					Kind  operationsview.ActionKind
 					Value operationsview.Inverse
@@ -211,6 +208,9 @@ func (r *Runtime) Render(c *ui.Context, frame operationsview.Snapshot) Report {
 					}
 				}
 				ui.Spacer(c).Grow(1)
+				if ui.Button(c.Key(v.Token+":clear"), frame.Text("清空操作记录")).Clicked() {
+					r.emit(operationsview.Clear, "", "", "", "", "", false)
+				}
 				r.resultMenu(c)
 			})
 			if v.Notice != "" {

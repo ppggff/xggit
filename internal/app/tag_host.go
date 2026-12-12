@@ -43,13 +43,13 @@ func (a *App) projectTag(c *ui.Context, s *session, p *page) tagFrame {
 		v.Info = pageview.TagInfo{Name: strings.TrimPrefix(info.Name, "refs/tags/"), OID: info.OID, Target: info.Target, TargetType: info.TargetType, Tagger: taggerLabel(info.Tagger), Message: info.Message, Annotated: info.Annotated}
 		v.CopyObject = control("复制标签对象", "hash", "clipboard.copy", uiCommandArgs{Kind: "tag-object", Target: info.Name})
 		v.CopyTarget = control("复制目标对象", "hash", "clipboard.copy", uiCommandArgs{Kind: "tag-target", Target: info.Name})
-		v.CopyObject.Tooltip, v.CopyTarget.Tooltip = tr(c, "复制完整 hash"), tr(c, "复制完整 hash")
+		v.CopyObject.Tooltip, v.CopyTarget.Tooltip = v.CopyObject.Label, v.CopyTarget.Label
 		if info.TargetType == "commit" {
 			v.Locate = control("定位到提交", "", "history.locate", uiCommandArgs{Target: info.Target})
 		}
 	}
 	labels := []pageview.Label{}
-	for _, entry := range []struct{ key, text string }{{"lightweight", "轻量标签"}, {"annotated", "附注标签"}, {"target", "目标："}, {"not-commit", "此标签不指向提交"}} {
+	for _, entry := range []struct{ key, text string }{{"lightweight", "轻量标签"}, {"annotated", "附注标签"}, {"object", "标签对象："}, {"target", "目标："}, {"not-commit", "此标签不指向提交"}} {
 		labels = append(labels, pageview.Label{Key: entry.key, Text: tr(c, entry.text)})
 	}
 	f.model = pageview.NewTag(v, labels, []pageview.Icon{{Name: "hash", SVG: appIcons["hash"]}})

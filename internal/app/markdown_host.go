@@ -22,7 +22,7 @@ func (a *App) markdownProjection(p *page) markdownview.Snapshot {
 	}
 	v.InputKey = pageFocusKey(p, "toc")
 	v.InputLifetime = a.textLifetime(v.InputKey)
-	v.Labels = markdownview.Labels{Outline: a.tr("文档目录"), Filter: a.tr("筛选标题"), FilterPlaceholder: a.tr("筛选标题…"), Heading: a.tr("目录："), NoHeadings: a.tr("没有匹配的标题"), Graph: a.tr("图形"), Source: a.tr("源码"), Copy: a.tr("复制图表源码"), Failed: a.tr("图表无法渲染，已显示源码"), Loading: a.tr("正在绘制图表…"), Waiting: a.tr("图形内存已满，可滚动后查看或切换到源码"), Image: a.tr("Mermaid 图表"), CodeCopy: a.tr("复制代码"), CopyLabel: a.tr("复制"), Copied: a.tr("已复制")}
+	v.Labels = markdownview.Labels{Clear: a.tr("清除筛选"), Details: a.tr("详情"), HideDetails: a.tr("收起详情"), Outline: a.tr("文档目录"), Filter: a.tr("筛选标题"), FilterPlaceholder: a.tr("筛选标题…"), Heading: a.tr("目录："), NoHeadings: a.tr("没有匹配的标题"), Graph: a.tr("图形"), Source: a.tr("源码"), Copy: a.tr("复制图表源码"), Failed: a.tr("图表无法渲染，已显示源码"), Loading: a.tr("正在绘制图表…"), Waiting: a.tr("图形内存已满，可滚动后查看或切换到源码"), Image: a.tr("Mermaid 图表"), CodeCopy: a.tr("复制代码"), CopyLabel: a.tr("复制"), Copied: a.tr("已复制")}
 	headings := []markdownview.Heading{}
 	blocks := []markdownview.CodeBlock{}
 	if toc := p.toc; toc != nil {
@@ -107,7 +107,7 @@ func (a *App) consumeMarkdownReport(p *page, frame markdownview.Snapshot, report
 			args.Kind, args.Target, args.Revision = "diagram", strconv.Itoa(action.Index), action.Key
 		}
 		r := a.invokeCommand(id, "button", args)
-		if action.Kind == markdownui.CopyCode && r.Status == "completed" {
+		if (action.Kind == markdownui.CopyCode || action.Kind == markdownui.CopyDiagram) && r.Status == "completed" {
 			p.md.CopyCompleted(action.Index, action.Key)
 		}
 		if r.Status == "rejected" || r.Status == "failed" {

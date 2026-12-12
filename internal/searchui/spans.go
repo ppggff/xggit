@@ -49,3 +49,34 @@ func spans(text string, ranges []searchview.TextRange, style searchview.Style) [
 	}
 	return out
 }
+
+// Shorten the painted prefix only. Keep all original byte offsets, later
+// matches and the full source used by result actions intact.
+func resultSpans(row searchview.Row, style searchview.Style, width float32) []ui.Span {
+	parts := spans(row.Text, row.Ranges, style)
+	if width <= 0 || len(parts) < 2 || parts[0].Weight != 0 {
+		return parts
+	}
+	prefix := parts[0].Text
+	// Reserve room for the hit, even for wide glyphs and tab indentation.
+	budget := max(0, int(width/8)-utf8.RuneCountInString(parts[1].Text)-3)
+	start := len(prefix)
+	for start > 0 && budget > 0 {
+		r, n := utf8.DecodeLastRuneInString(prefix[:start])
+		cost := 1
+		if r == '\t' {
+			cost = 8
+		} else if r > 127 {
+			cost = 2
+		}
+		if cost > budget {
+			break
+		}
+		start -= n
+		budget -= cost
+	}
+	if start > 0 {
+		parts[0].Text = "…" + prefix[start:]
+	}
+	return parts
+}

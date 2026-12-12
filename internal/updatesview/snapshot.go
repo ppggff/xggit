@@ -44,6 +44,8 @@ type Link struct {
 	Key, Label string
 }
 type Values struct {
+	LinkText                                                      ui.Color
+	BuildLabel                                                    string
 	Scene, Token, Version, Feed, Notes, NotesNotice, ProgressText string
 	Title, NotesTitle                                             string
 	NotesRevision                                                 uint64

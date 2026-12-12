@@ -364,7 +364,7 @@ func TestCatalogWriteNativeSubmitOwnsNormalizedLocalDraft(t *testing.T) {
 	}
 	q := fileSelectionQueue(a)
 	tt := ui.NewTester(a.catalogView, 1100, 800)
-	if err := tt.Click(a.tr("保存并打开")); err != nil {
+	if err := tt.Click(a.tr("添加并打开")); err != nil {
 		t.Fatal(err)
 	}
 	id := a.catalog.panel.interactionRequest

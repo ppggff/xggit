@@ -97,6 +97,7 @@ var themeRoleWords = map[string]string{
 	"stash":             "储藏",
 	"recent":            "最近",
 	"star":              "收藏",
+	"trash":             "删除",
 	"settings":          "设置",
 	"select":            "下拉框",
 	"action":            "操作按钮",

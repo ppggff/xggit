@@ -36,12 +36,12 @@ func TestTodoMetadataAndSelectionSourceBar(t *testing.T) {
 			t.Fatalf("unexpected visible table heading %q", label)
 		}
 	}
-	for _, label := range []string{"Creator", "Reply author"} {
-		find(label)
-	}
-	for _, stamp := range []int64{ordinary.Created, ordinary.LastActivity} {
-		label, _ := todoDate(stamp)
-		find(label)
+	find("↩ Reply author")
+	updated, _ := todoDate(ordinary.LastActivity, m.TodayMillis)
+	find(updated)
+	created, _ := todoDate(ordinary.Created, m.TodayMillis)
+	if created != updated && tt.HasText(created) {
+		t.Fatal("duplicate metadata column")
 	}
 	ordinaryBody := find(ordinary.Body)
 	if _, ok := tt.Find("跳转原位置"); ok {

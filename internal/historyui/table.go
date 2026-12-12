@@ -123,6 +123,10 @@ func (p *pane) table(c *ui.Context, v historyview.Values, width float32) {
 			if row.Dimmed {
 				opacity = .48
 			}
+			meta := c.Theme().TextMuted
+			if p.selected.Has(row.OID) && p.list.Focused(c) {
+				meta = c.Theme().AccentText
+			}
 			switch keys[col] {
 			case "graph":
 				p.graphCell(c, v, row, index)
@@ -133,25 +137,39 @@ func (p *pane) table(c *ui.Context, v historyview.Values, width float32) {
 					cellWidth = max(100, width-350)
 				}
 				line.Children(func() {
+					side := ""
+					if row.OID != "" && row.OID == v.ComparisonOld {
+						side = v.OldLabel
+					} else if row.OID != "" && row.OID == v.ComparisonNew {
+						side = v.NewLabel
+					}
+					if side != "" {
+						ui.Text(c, side).Bold().FontSize(10).Padding(1, 4).Radius(3).Border(1, c.Theme().Border).Shrink(0).PassThrough()
+						cellWidth -= 26
+					}
 					if row.OID == v.FindTarget {
 						ui.Box(c.Key("current-match")).Width(3).Height(14).Shrink(0).Radius(1).Background(c.Theme().Focus).PassThrough()
 					}
 					title, matches := row.Subject, row.SubjectMatches
+					if row.BodyMatch {
+						ui.Text(c, frame.Text("正文命中")).FontSize(10).TextColor(c.Theme().TextMuted).SingleLine().Shrink(0).PassThrough()
+						cellWidth -= 58
+					}
 					if row.FindPreview != "" {
 						title, matches = row.FindPreview, row.FindPreviewMatches
 					}
 					anchor := ui.RichText(c, historySpans(title, matches, frame.Style().HighlightBackground, frame.Style().Highlight)...).SingleLine().Ellipsis("…").MinWidth(0).Shrink(1).Description(row.MessageTooltip + "\n" + row.Author + " · " + row.OID)
 					anchor.PassThrough()
 					p.hover(c, anchor, row, nil)
-					p.badges(c, row, cellWidth)
+					p.badges(c, row, title, cellWidth)
 					ui.Box(c).Grow(1)
 				})
 			case "author":
-				ui.RichText(c, historySpans(row.Author, row.AuthorMatches, frame.Style().HighlightBackground, frame.Style().Highlight)...).Opacity(opacity).SingleLine().Tooltip(row.AuthorTooltip)
+				ui.RichText(c, historySpans(row.Author, row.AuthorMatches, frame.Style().HighlightBackground, frame.Style().Highlight)...).Opacity(opacity).TextColor(meta).SingleLine().Tooltip(row.AuthorTooltip)
 			case "date":
-				viewui.Typeface(ui.Text(c, row.Date).Opacity(opacity).FontSize(11), frame.Style().Font, frame.Style().FontSize).Tooltip(row.DateTooltip)
+				viewui.Typeface(ui.Text(c, row.Date).TextColor(meta).Opacity(opacity).FontSize(11), frame.Style().Font, frame.Style().FontSize).Tooltip(row.DateTooltip)
 			case "id":
-				viewui.Typeface(ui.RichText(c, historySpans(row.Hash, row.HashMatches, frame.Style().HighlightBackground, frame.Style().Highlight)...).Opacity(opacity).Font("monospace").FontSize(11), frame.Style().Font, frame.Style().FontSize).SingleLine().Ellipsis("…").Tooltip(row.OID)
+				viewui.Typeface(ui.RichText(c, historySpans(row.Hash, row.HashMatches, frame.Style().HighlightBackground, frame.Style().Highlight)...).TextColor(meta).Opacity(opacity).Font("monospace").FontSize(11), frame.Style().Font, frame.Style().FontSize).SingleLine().Ellipsis("…").Tooltip(row.OID)
 			}
 		}).Grow(1).FillWidth().Label(frame.Text("历史列表"))
 		if !p.showColumns {

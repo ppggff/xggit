@@ -101,7 +101,7 @@ type Status struct {
 	Seconds                                                               float32
 }
 type Layout struct {
-	UnavailableTitle, Path, Error             string
+	UnavailableTitle, Hint, Path, Error       string
 	Retry                                     Control
 	Scene, Token                              string
 	Sidebar                                   float32

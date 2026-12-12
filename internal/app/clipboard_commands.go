@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"github.com/egoist/mygo/ui/markdown/parser"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -117,6 +118,9 @@ func (a *App) resolveClipboard(args uiCommandArgs) (*clipboardIntent, error) {
 					}
 					if co.OID == "" {
 						co = p.comparisonCommit(target)
+					}
+					if co.OID == "" && kind == "hash" && slices.Contains(p.commit.Parents, target) {
+						co.OID = target
 					}
 				}
 				if p.kind == "blame" && target != "" {

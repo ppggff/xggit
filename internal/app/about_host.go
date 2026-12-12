@@ -59,8 +59,7 @@ func (a *App) aboutAppMenu() *mygo.MenuItem {
 	}}
 }
 
-func (a *App) aboutProjection() updatesview.Snapshot {
-	token := a.aboutToken()
+func (a *App) buildLabel() string {
 	channel := buildinfo.Channel
 	switch channel {
 	case "stable":
@@ -72,10 +71,15 @@ func (a *App) aboutProjection() updatesview.Snapshot {
 	case "development":
 		channel = a.tr("开发版")
 	}
+	return fmt.Sprintf("%s %s · %s", a.tr("构建"), buildinfo.Build, channel)
+}
+
+func (a *App) aboutProjection() updatesview.Snapshot {
+	token := a.aboutToken()
 	values := updatesview.Values{
 		Open: a.about.open, Scene: token, Token: token, Width: 550,
 		Title: a.tr("关于 xggit"), NotesTitle: a.tr("本版本更新说明"),
-		Version:  fmt.Sprintf("xggit %s · %s %s · %s", buildinfo.Version, a.tr("构建"), buildinfo.Build, channel),
+		Version: "xggit " + buildinfo.Version, BuildLabel: a.buildLabel(), LinkText: dialogLinkColor(a.theme),
 		Notes:    a.about.notes,
 		Project:  updatesview.Link{Kind: updatesview.OpenProject, Key: "repository", Label: "github.com/ppggff/xggit"},
 		Releases: updatesview.Link{Kind: updatesview.OpenReleases, Key: "releases", Label: a.tr("全部发布记录")},

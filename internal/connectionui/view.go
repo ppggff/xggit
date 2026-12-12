@@ -42,12 +42,12 @@ func (r *Runtime) emit(kind connectionview.ActionKind, name, value string) {
 }
 func (r *Runtime) drain() Report { report := r.report; r.report = Report{}; return report }
 func (r *Runtime) quiet(c *ui.Context, label string) ui.Element {
-	b := ui.ButtonBase(c).Role(ui.RoleButton).Label(label).Padding(3, 5).Radius(3)
+	b := ui.ButtonBase(c).Role(ui.RoleButton).Label(label).Padding(3, 5).Radius(3).TextColor(c.Theme().TextMuted)
 	if b.Hovered() || b.FocusVisible() {
 		b.Background(c.Theme().SurfaceHover)
 	}
 	return b.Children(func() {
-		ui.Text(c, label).SingleLine().Ellipsis("…").MinWidth(0).Shrink(1).FontSize(11).TextColor(c.Theme().TextMuted)
+		ui.Text(c, label).SingleLine().Ellipsis("…").MinWidth(0).Shrink(1).FontSize(11)
 	})
 }
 func (r *Runtime) primary(c *ui.Context, label string) ui.Element {
@@ -174,7 +174,7 @@ func (r *Runtime) SSH(c *ui.Context, frame connectionview.Snapshot) Report {
 			ui.Text(c, frame.Text("打开 SSH 仓库")).FontSize(20).Bold()
 			ui.Column(c).FillWidth().Gap(4).Children(func() {
 				ui.Text(c, frame.Text("xggit 使用系统 SSH 配置。请先配置公钥登录，再测试连接。")).FontSize(12).FillWidth().TextColor(c.Theme().TextMuted)
-				if ui.Link(c.Key("ssh-setup"), frame.Text("SSH 配置说明"), "").Underline().Clicked() {
+				if ui.Link(c.Key("ssh-setup"), frame.Text("SSH 配置说明"), "").TextColor(v.Style.LinkText).Underline().Clicked() {
 					r.emit(connectionview.OpenSSHHelp, "", "")
 				}
 			})
@@ -186,6 +186,12 @@ func (r *Runtime) SSH(c *ui.Context, frame connectionview.Snapshot) Report {
 			r.job(c, v.OpenJob)
 			if v.Validation != "" {
 				ui.Text(c, v.Validation).TextColor(c.Theme().Danger).FillWidth()
+			} else if !v.ProbeJob.Busy && !v.OpenJob.Busy && v.OpenDisabled {
+				hint := frame.Text("填写远程绝对路径后可打开仓库")
+				if v.ProbeDisabled {
+					hint = frame.Text("输入主机后可测试连接")
+				}
+				ui.Text(c, hint).FontSize(11).TextColor(c.Theme().TextMuted).FillWidth()
 			}
 			ui.Row(c).FillWidth().Gap(8).Justify(ui.End).Children(func() {
 				if ui.Button(c, frame.Text("取消")).Clicked() {
@@ -210,12 +216,14 @@ func (r *Runtime) Welcome(c *ui.Context, frame connectionview.Snapshot) Report {
 	r.frame = frame
 	v := frame.Values()
 	c = c.Key(v.Scene)
+	w, h := c.Size()
+	width := min(float32(500), max(240, w-48))
 	ui.Column(c).Fill().Center().Gap(14).Children(func() {
 		ui.Text(c, frame.Text("浏览代码的来路")).FontSize(28).Bold()
-		ui.Row(c).Gap(8).Children(func() {
+		ui.Row(c).Width(width).Gap(8).Children(func() {
 			fields := frame.Fields()
 			if len(fields) > 0 {
-				input := r.input(c, fields[0]).Width(450)
+				input := r.input(c, fields[0]).Grow(1).MinWidth(0)
 				if input.Submitted() {
 					r.emit(connectionview.OpenLocal, "", "")
 				}
@@ -227,14 +235,36 @@ func (r *Runtime) Welcome(c *ui.Context, frame connectionview.Snapshot) Report {
 		if r.quiet(c, frame.Text("仓库管理")).Clicked() {
 			r.emit(connectionview.OpenCatalog, "", "")
 		}
-		for _, row := range frame.Rows() {
-			if ui.Button(c.Key(v.RowsToken+":"+row.ID), row.Name).Tooltip(row.Detail).Clicked() {
-				kind := connectionview.ActivateRow
-				if !v.Available {
-					kind = connectionview.OpenRecentLocal
-				}
-				r.emit(kind, "", row.ID)
-			}
+		rows := frame.Rows()
+		if len(rows) > 0 {
+			ui.Column(c).Width(width).Gap(5).Children(func() {
+				ui.Text(c, frame.Text("我的仓库")).FontSize(11).TextColor(c.Theme().TextMuted)
+				ui.Scroll(c).FillWidth().MaxHeight(max(68, h*.45)).Children(func() {
+					ui.Column(c).FillWidth().Gap(3).Children(func() {
+						for _, row := range rows {
+							button := ui.ButtonBase(c.Key(v.RowsToken+":"+row.ID)).Role(ui.RoleButton).Label(row.Name).Tooltip(row.Detail).FillWidth().Padding(6, 8).Radius(4)
+							if button.Hovered() || button.FocusVisible() {
+								button.Background(c.Theme().SurfaceHover)
+							}
+							button.Children(func() {
+								ui.Column(c).FillWidth().MinWidth(0).Gap(2).Children(func() {
+									ui.Text(c, row.Name).Bold().FillWidth().SingleLine().Ellipsis("…")
+									if row.Detail != "" && row.Detail != row.Name {
+										ui.Text(c, row.Detail).TextColor(c.Theme().TextMuted).SingleLine().Ellipsis("…").FillWidth().FontSize(11)
+									}
+								})
+							})
+							if button.Clicked() {
+								kind := connectionview.ActivateRow
+								if !v.Available {
+									kind = connectionview.OpenRecentLocal
+								}
+								r.emit(kind, "", row.ID)
+							}
+						}
+					})
+				})
+			})
 		}
 	})
 	return r.drain()
@@ -248,6 +278,10 @@ func (r *Runtime) catalogList(c *ui.Context) {
 		if row.ID == v.Selected {
 			selected = i
 		}
+	}
+	if len(rows) == 0 && v.ProfileKind != "" && v.Query != "" {
+		ui.Text(c, r.frame.Text("没有匹配的配置")).TextColor(c.Theme().TextMuted).FontSize(12).Padding(6, 8)
+		return
 	}
 	r.list.Selected = &selected
 	r.list.Key = func(i int) any { return v.RowsToken + ":" + rows[i].ID }
@@ -300,37 +334,80 @@ func (r *Runtime) catalogList(c *ui.Context) {
 }
 func (r *Runtime) catalogEditor(c *ui.Context) {
 	v := r.frame.Values()
-	ui.Scroll(c).TrackScroll(&r.scroll).Fill().Justify(ui.Start).Children(func() {
-		ui.Column(c).FillWidth().Gap(8).Disabled(v.EditorDisabled).Children(func() {
-			r.menus(c, "", false)
-			r.fields(c)
-			r.menus(c, "", true)
-			buttons := r.frame.Buttons()
-			for start := 0; start < len(buttons); {
-				end := start + 1
-				for end < len(buttons) && buttons[end].Group == buttons[start].Group {
-					end++
-				}
-				ui.Row(c).FillWidth().Gap(6).Children(func() {
-					for _, button := range buttons[start:end] {
-						key := v.PanelToken + ":" + v.DraftToken + ":" + button.Key
-						var b ui.Element
-						if button.Primary {
-							b = r.primary(c.Key(key), button.Label)
-						} else {
-							b = r.quiet(c.Key(key), button.Label)
-						}
-						if button.Accessible != "" {
-							b.Label(button.Accessible)
-						}
-						if b.Disabled(button.Disabled).Clicked() {
-							r.emit(button.Kind, "", button.Value)
-						}
-					}
-				})
-				start = end
+	outside := v.ProfileKind != "" && v.Target != "new" && v.Query != ""
+	if outside {
+		for _, row := range r.frame.Rows() {
+			if row.ID == v.Selected {
+				outside = false
+				break
 			}
+		}
+	}
+	// Group zero remains visible while repository-specific actions scroll.
+	buttons := r.frame.Buttons()
+	actions := func(footer bool) {
+		for start := 0; start < len(buttons); {
+			end := start + 1
+			for end < len(buttons) && buttons[end].Group == buttons[start].Group {
+				end++
+			}
+			if (buttons[start].Group == 0) != footer {
+				start = end
+				continue
+			}
+			ui.Row(c).FillWidth().MinWidth(0).Gap(6).Wrap().AlignItems(ui.Center).Children(func() {
+				if footer && buttons[start].Kind != connectionview.RemoveProfile {
+					ui.Box(c).Grow(1)
+				}
+				for _, button := range buttons[start:end] {
+					key := v.PanelToken + ":" + v.DraftToken + ":" + button.Key
+					var b ui.Element
+					if button.Primary {
+						b = r.primary(c.Key(key), button.Label).MinWidth(56).Height(24)
+					} else {
+						b = r.quiet(c.Key(key), button.Label)
+					}
+					if button.Kind == connectionview.RemoveProfile {
+						if !button.Disabled {
+							b.TextColor(c.Theme().Danger)
+						}
+						ui.Box(c).Grow(1)
+					}
+					if button.Accessible != "" {
+						b.Label(button.Accessible)
+					}
+					if b.Disabled(button.Disabled).Clicked() {
+						r.emit(button.Kind, "", button.Value)
+					}
+				}
+			})
+			start = end
+		}
+	}
+	ui.Column(c).Fill().MinHeight(0).Gap(8).Disabled(v.EditorDisabled).Children(func() {
+		if v.EditorTitle != "" {
+			ui.Row(c).FillWidth().MinWidth(0).Gap(6).AlignItems(ui.Center).Children(func() {
+				ui.Text(c, v.EditorTitle).Bold().SingleLine().Ellipsis("…").Grow(1).MinWidth(0).Tooltip(v.EditorTitle)
+				if outside {
+					ui.Text(c, r.frame.Text("筛选外")).FontSize(11).TextColor(c.Theme().Warning).Shrink(0)
+					if ui.Button(c.Key(v.PanelToken+":show-profile"), r.frame.Text("显示此项")).Shrink(0).Clicked() {
+						r.emit(connectionview.FilterQuery, "", "")
+					}
+				}
+			})
+		}
+		ui.Scroll(c).TrackScroll(&r.scroll).Grow(1).MinHeight(0).FillWidth().Justify(ui.Start).Children(func() {
+			ui.Column(c).FillWidth().Gap(8).Children(func() {
+				r.menus(c, "", false)
+				r.fields(c)
+				r.menus(c, "", true)
+				actions(false)
+			})
 		})
+		if len(buttons) > 0 && buttons[0].Group == 0 {
+			ui.Box(c).FillWidth().Height(1).Background(c.Theme().Border)
+			actions(true)
+		}
 	})
 }
 func (r *Runtime) Catalog(c *ui.Context, frame connectionview.Snapshot) Report {
@@ -391,11 +468,20 @@ func (r *Runtime) catalog(c *ui.Context, frame connectionview.Snapshot, width, h
 			} else if v.Section == "executions" {
 				section = 2
 			}
-			if ui.Tabs(c, &section, frame.Text("仓库"), frame.Text("连接配置"), frame.Text("执行配置")).Changed() {
+			connections, executions := frame.Text("连接配置"), frame.Text("执行配置")
+			if w < 420 && c.Locale() == "en" {
+				connections, executions = frame.Text("连接"), frame.Text("执行环境")
+			}
+			if ui.Tabs(c, &section, frame.Text("仓库"), connections, executions).Changed() {
 				r.emit(connectionview.ChangeSection, "", []string{"repositories", "connections", "executions"}[section])
 			}
 			ui.Row(c).FillWidth().Gap(6).Children(func() {
 				field := connectionview.Field{Name: "query", InputKey: "catalog/query", Lifetime: v.QueryLifetime, Value: v.Query, Caption: frame.Text("搜索仓库"), Placeholder: frame.Text("搜索名称、分组或位置")}
+				if v.ProfileKind == "connection" {
+					field.Placeholder = frame.Text("搜索名称或主机")
+				} else if v.ProfileKind == "execution" {
+					field.Placeholder = frame.Text("搜索配置名称")
+				}
 				// Query is a panel intention, distinct from the selected editor draft.
 				style := v.Style
 				edit := viewui.TextInput(c, field.InputKey, field.Lifetime, field.Value, viewui.TextDecoration{Decorated: style.InputDecorated, Border: style.InputBorder})
@@ -406,9 +492,10 @@ func (r *Runtime) catalog(c *ui.Context, frame connectionview.Snapshot, width, h
 				}
 				if v.Query != "" && r.iconButton(c, "close", frame.Text("清除仓库搜索")).Clicked() {
 					r.emit(connectionview.FilterQuery, "", "")
+					edit.Element.Focus()
 				}
 				if v.Section != "connections" && v.Section != "executions" {
-					modes := []connectionview.Choice{{Value: "normal", Label: frame.Text("仓库")}, {Value: "favorites", Label: frame.Text("收藏")}, {Value: "archived", Label: frame.Text("已归档")}, {Value: "all", Label: frame.Text("全部")}}
+					modes := []connectionview.Choice{{Value: "normal", Label: frame.Text("未归档")}, {Value: "favorites", Label: frame.Text("收藏")}, {Value: "archived", Label: frame.Text("已归档")}, {Value: "all", Label: frame.Text("全部")}}
 					label := modes[0].Label
 					for _, choice := range modes {
 						if choice.Value == v.Mode {
@@ -434,7 +521,11 @@ func (r *Runtime) catalog(c *ui.Context, frame connectionview.Snapshot, width, h
 			}
 			if w < 720 {
 				ui.Column(c).Grow(1).FillWidth().Gap(8).Children(func() {
-					ui.Column(c).Height(min(float32(128), max(float32(80), (h-210)/4))).FillWidth().Children(func() { r.catalogList(c) })
+					listHeight := min(float32(128), max(float32(80), (h-210)/4))
+					if v.ProfileKind != "" && len(frame.Rows()) <= 1 {
+						listHeight = 44
+					}
+					ui.Column(c).Height(listHeight).FillWidth().Children(func() { r.catalogList(c) })
 					ui.Box(c).Height(1).FillWidth().Background(c.Theme().Border)
 					ui.Column(c).Grow(1).FillWidth().Justify(ui.Start).Children(func() { r.catalogEditor(c) })
 				})

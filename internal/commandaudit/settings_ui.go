@@ -124,7 +124,10 @@ func settingsUISource(r *Report, rel string, file *ast.File) {
 				if pkg, ok := x.X.(*ast.Ident); ok && aliases[pkg.Name] == "github.com/egoist/mygo/ui" {
 					allowed := []string{"Color"}
 					if view {
-						allowed = []string{"Button", "ButtonBase", "Start", "Center", "Checkbox", "Column", "Context", "Element", "End", "Menu", "MenuButton", "Modal", "PrimaryButton", "RoleButton", "Row", "Scroll", "ScrollState", "Segmented", "Stretch", "Tabs", "Text"}
+						allowed = []string{"Button", "ButtonBase", "Start", "Center", "Checkbox", "Column", "Context", "Element", "End", "Menu", "MenuButton", "Modal", "PrimaryButton", "RoleButton", "Row", "Scroll", "ScrollState", "Segmented", "Stretch", "Tabs", "Span", "Text"}
+					}
+					if rel == "internal/settingsui/search.go" && fn != nil && fn.Name.Name == "searchBar" {
+						allowed = append(allowed, "KeyDown", "KeyUp", "KeyEnter", "KeyEscape", "InputEvent", "InputKeyDown")
 					}
 					if !slices.Contains(allowed, x.Sel.Name) {
 						issue("renderer uses unreviewed SDK entry")
@@ -158,7 +161,7 @@ func settingsUISource(r *Report, rel string, file *ast.File) {
 			}
 		}
 		if view && fn != nil {
-			required := map[string][]string{"menu": {"c.Key(values.FormToken+\":\"+field.Name+\":menu\")"}, "render": {"c.Key(v.Scene)", `c.Key(v.FormToken+":settings-tabs")`, "c.Key(v.FormToken+\":apply\")"}, "git": {"c.Key(v.FormToken+\":probe\")"}}
+			required := map[string][]string{"searchBar": {"r.pendingSearchToken = v.FormToken", "r.pendingSearchToken == v.FormToken", "edit.Element.Composing()"}, "menu": {"c.Key(values.FormToken+\":\"+field.Name+\":menu\")"}, "render": {"c.Key(v.Scene)", `c.Key(v.FormToken+":settings-tabs")`, "c.Key(v.FormToken+\":apply\")"}, "git": {"c.Key(v.FormToken+\":probe\")"}}
 			for _, text := range required[fn.Name.Name] {
 				if !strings.Contains(nodePublicationText(fn.Body), text) {
 					issue("native control lacks fixed form identity")

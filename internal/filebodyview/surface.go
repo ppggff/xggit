@@ -24,20 +24,24 @@ type Icon struct {
 	Color ui.Color
 }
 type Surface struct {
-	CopyHeaderLabel, CopySectionLabel                                                                                 string
-	PathMenu                                                                                                          []MenuItem
-	FileStats                                                                                                         string
-	ImageData                                                                                                         string
-	Path, BasePath, FileMenuLabel, OptionsLabel, SidesLabel, SeparatorLabel                                           string
-	Error, ErrorTip, Message, EmptyText                                                                               string
-	HideContent, Loading, Markdown, TOC, HasImage                                                                     bool
-	LargeNotice, SelectedSize, LimitNotice                                                                            string
-	ModuleTitle, ModulePath, Recorded, Head, ModuleState, ModuleMissing, ModuleError                                  string
-	Zoom, ImageX, ImageY                                                                                              float32
-	Columns, Panel, Ignore, Full, Collapse, Previous, Next, Load, ZoomIn, ZoomOut, CopyRecorded, CopyHead, OpenModule Control
-	Views, Sides                                                                                                      []Choice
-	FileMenu, Options                                                                                                 []MenuItem
-	Icons                                                                                                             []Icon
+	ArtifactSummary, RecordedLabel, HeadLabel, RecordedShort, HeadShort                                                                       string
+	PreviewLabel, ResetLabel                                                                                                                  string
+	ImageFit                                                                                                                                  bool
+	Fit                                                                                                                                       Control
+	CopyHeaderLabel, CopySectionLabel                                                                                                         string
+	PathMenu                                                                                                                                  []MenuItem
+	FileStats                                                                                                                                 string
+	ImageData                                                                                                                                 string
+	Path, BasePath, PathHint, FileMenuLabel, OptionsLabel, SidesLabel, SeparatorLabel                                                         string
+	Error, ErrorTip, Message, EmptyText, EmptyTitle                                                                                           string
+	HideContent, Loading, Markdown, TOC, HasImage                                                                                             bool
+	LargeNotice, SelectedSize, LimitNotice                                                                                                    string
+	ModuleTitle, ModulePath, Recorded, Head, ModuleState, ModuleMissing, ModuleError                                                          string
+	Zoom, ImageX, ImageY                                                                                                                      float32
+	EmptyAction, Columns, Panel, Ignore, Full, Collapse, Previous, Next, Load, ZoomIn, ZoomOut, ZoomReset, CopyRecorded, CopyHead, OpenModule Control
+	Views, Sides                                                                                                                              []Choice
+	FileMenu, Options                                                                                                                         []MenuItem
+	Icons                                                                                                                                     []Icon
 }
 
 func cloneMenu(items []MenuItem) []MenuItem {

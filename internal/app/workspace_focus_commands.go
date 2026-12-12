@@ -52,13 +52,13 @@ func (a *App) prepareWorkspaceFocus(v *readLifecycleIntent) (*workspaceFocusInte
 		return nil, err
 	}
 	p := v.origin
-	before := commandKernelPresentation{Kind: "focus-request", Field: a.keyboard.pending, Value: a.keyboard.pendingTarget, Serial: a.keyboard.serial, Visible: !a.prefs.SidebarHidden, DetailsVisible: !p.detailsHidden, FilesVisible: !p.filesHidden, Focused: p.detailFocus}
+	before := commandKernelPresentation{Kind: "focus-request", Field: a.keyboard.pending, Value: a.keyboard.pendingTarget, Serial: a.keyboard.serial, Visible: !a.sidebarHidden(), DetailsVisible: !p.detailsHidden, FilesVisible: !p.filesHidden, Focused: p.detailFocus}
 	after := before
 	after.Field, after.Value, after.Serial = key, v.args.Target, before.Serial+1
 	plan := &workspaceFocusIntent{before: before, key: key, identity: a.workspaceFocusIdentity(v.args.Target, key)}
 	switch v.args.Target {
 	case "sidebar", "sidebar-filter":
-		after.Visible = true
+		after.Visible, after.Focused = true, false
 		if a.prefs.SidebarHidden {
 			candidate := a.prefs
 			candidate.SidebarHidden = false
@@ -66,6 +66,7 @@ func (a *App) prepareWorkspaceFocus(v *readLifecycleIntent) (*workspaceFocusInte
 		}
 	case "history", "history-search":
 		after.Focused = false
+		after.Visible = !a.prefs.SidebarHidden
 	case "files", "file-filter", "content":
 		after.DetailsVisible = true
 		if v.args.Target != "content" {

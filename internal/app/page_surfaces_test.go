@@ -69,7 +69,7 @@ func TestPageHeaderTabsAndNarrowMenuUseStablePages(t *testing.T) {
 		name   string
 		width  int
 		narrow bool
-	}{{"wide", 1100, false}, {"narrow", 500, true}} {
+	}{{"wide", 1100, false}, {"two-fitting-tabs", 500, false}, {"narrow", 185, true}} {
 		t.Run(tc.name, func(t *testing.T) {
 			a, _, wait := readingFixture(t)
 			readRun(t, a, wait, "code.search", uiCommandArgs{Query: uiText("e")})

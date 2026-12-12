@@ -193,7 +193,7 @@ func logUISource(r *Report, rel string, file *ast.File) {
 					if path == "github.com/egoist/mygo/ui" {
 						allowed := []string{"Color", "SVG", "ListPosition"}
 						if view {
-							allowed = []string{"Button", "ButtonBase", "Color", "ListPosition", "Center", "Checkbox", "Column", "Context", "Element", "End", "Font", "Icon", "InputEvent", "InputKeyDown", "List", "ListState", "Local", "Menu", "MenuButton", "Modal", "Modifiers", "Radio", "RGBA", "RoleButton", "RoleDialog", "RoleStatus", "RoleToolbar", "Row", "Spacer", "Text", "ToggleBase", "Stretch", "Start", "Cmd", "Ctrl", "Shift", "Alt", "Key", "KeyEscape", "KeyEnter", "KeyF", "KeyG", "KeyE", "KeyH", "KeyL", "KeyK"}
+							allowed = []string{"Button", "ButtonBase", "Color", "ListPosition", "Center", "Checkbox", "Column", "Context", "Element", "End", "Font", "Icon", "InputEvent", "InputKeyDown", "List", "ListState", "Local", "Menu", "MenuButton", "Modal", "Modifiers", "Tabs", "RGBA", "RoleButton", "RoleDialog", "RoleStatus", "RoleToolbar", "Row", "Spacer", "Text", "ToggleBase", "Stretch", "Start", "Cmd", "Ctrl", "Shift", "Alt", "Key", "KeyEscape", "KeyEnter", "KeyF", "KeyG", "KeyE", "KeyH", "KeyL", "KeyK"}
 						}
 						if !slices.Contains(allowed, x.Sel.Name) {
 							issue("renderer uses unreviewed SDK entry " + x.Sel.Name)
@@ -221,7 +221,7 @@ func logUISource(r *Report, rel string, file *ast.File) {
 			if model {
 				required = map[string][]string{"cloneReading": {"slices.Clone(value.Selections)", "slices.Clone(value.FindScope)", "slices.Clone(value.Folds)", "origin := *value.GoToOrigin", "value.GoToOrigin = &origin"}, "cloneFilters": {"filters = slices.Clone(filters)", "filters[i].Choices = slices.Clone(filters[i].Choices)"}, "New": {"body.Reading = cloneReading(body.Reading)", "rows: slices.Clone(rows)", "filters: cloneFilters(filters)", "icons: slices.Clone(icons)", "labels: maps.Clone(labels)"}, "Body": {"value.Reading = cloneReading(value.Reading)"}, "Rows": {"return slices.Clone(s.rows)"}, "Filters": {"return cloneFilters(s.filters)"}}
 			} else {
-				required = map[string][]string{"button": {"c.Key(v.Token+\":\"+d.ReaderToken+\":\"+name)"}, "menu": {"c.Key(v.Token+\":\"+d.Token+\":\"+key)"}, "Console": {"c.Key(v.Scene)", "c.Key(v.Token+\":follow\")"}, "Detail": {"c.Key(d.Scene)", "c.Key(d.Token+\":\"+section)"}, "bodyView": {"buffer := editor.NewBuffer(body.Text)", "ed.RestoreReading(body.Reading)", "r.readerVersion[key] != d.ReaderVersion", "ed.Bindings = []editor.Binding", "Key: ui.KeyE, Command: editor.NoCommand", "Key: ui.KeyL, Command: editor.NoCommand", "Key: ui.KeyH, Command: editor.NoCommand"}}
+				required = map[string][]string{"button": {"c.Key(v.Token+\":\"+d.ReaderToken+\":\"+name)"}, "menu": {"c.Key(v.Token+\":\"+d.Token+\":\"+key)"}, "Console": {"c.Key(v.Scene)", "c.Key(v.Token+\":follow\")"}, "Detail": {"c.Key(d.Scene)", `c.Key(d.Token+":"+d.ReaderToken+":sections")`, `c.Key(d.Token+":"+d.ReaderToken+":copy-record")`, `c.Key(d.Token+":"+d.ReaderToken+":copy-section")`}, "bodyView": {"buffer := editor.NewBuffer(body.Text)", "ed.RestoreReading(body.Reading)", "r.readerVersion[key] != d.ReaderVersion", "ed.Bindings = []editor.Binding", "Key: ui.KeyE, Command: editor.NoCommand", "Key: ui.KeyL, Command: editor.NoCommand", "Key: ui.KeyH, Command: editor.NoCommand"}}
 			}
 			for _, text := range required[fn.Name.Name] {
 				if !strings.Contains(body, text) {

@@ -110,7 +110,22 @@ func (a *App) activityJobsFor(refs []commandJobRef) []UIActivityJob {
 			owner, context = ref.owner.repo.Identity(), repoName(ref.owner)
 		}
 		if ref.page != nil {
-			owner, context = ref.page.id, context+" · "+ref.page.title
+			p := ref.page
+			owner = p.id
+			titlePart := p.title
+			if p.kind == "working" {
+				titlePart = a.tr(worktreeCommentScopeLabel(p.scope))
+			}
+			if name == "file" && ref.owner != nil {
+				path := p.currentPath
+				if request := a.fileRequestState(ref.owner, p); request != nil && request.Status == "accepted" {
+					path = request.Path
+				}
+				if path != "" && !strings.Contains(titlePart, path) {
+					titlePart += " · " + path
+				}
+			}
+			context = strings.TrimPrefix(context+" · "+titlePart, " · ")
 		}
 		out = append(out, UIActivityJob{Identity: a.activityJobIdentity(ref), Icon: activityJobIcon(name), Name: name, Owner: owner, Title: a.tr(title), Generation: ref.job.seq, Context: context, Cancel: a.taskCancelRequest(ref)})
 	}

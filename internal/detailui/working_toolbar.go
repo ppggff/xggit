@@ -10,18 +10,23 @@ func (r *Runtime) workingToolbar(c *ui.Context, frame detailview.Snapshot, width
 	v := frame.Values()
 	items := frame.Choices("working")
 	theme := c.Theme()
-	natural := float32(0)
+	natural, countsWidth := float32(0), float32(0)
 	for _, item := range items {
 		w, _ := c.MeasureText(0, ui.Span{Text: item.Label, Size: theme.FontSize, Weight: 600})
+		if item.Count != "" {
+			nw, _ := c.MeasureText(0, ui.Span{Text: item.Count, Font: "monospace", Size: 11})
+			countsWidth += nw + 5
+		}
 		natural += w + 2*theme.Space(3) + theme.Space(1)
 	}
 	commentWidth, _ := c.MeasureText(0, ui.Span{Text: v.Comments.Label, Size: theme.FontSize})
 	menuWidth, _ := c.MeasureText(0, ui.Span{Text: frame.Text("commit"), Size: theme.FontSize})
 	compact := width > 0 && width < natural+commentWidth+menuWidth+100
+	showCounts := countsWidth > 0 && width >= natural+countsWidth+commentWidth+menuWidth+100
 	overflow := compact && width < 240
 	scopes := ui.ScrollHorizontal(c.Key(v.Scene + ":working-scopes")).Grow(1).Basis(0).MinWidth(0).Shrink(1).Label("working-scopes")
 	scopes.Children(func() {
-		if !compact {
+		if !compact && !showCounts {
 			choices(c, frame, "working", false, report)
 			return
 		}
@@ -37,7 +42,11 @@ func (r *Runtime) workingToolbar(c *ui.Context, frame detailview.Snapshot, width
 		tabs.List.Children(func() {
 			for i, item := range items {
 				on := selected == i
-				tab := tabs.Tab(i).Padding(theme.Space(2), 4).FocusRing(false).Disabled(item.Disabled).Tooltip(item.Label).Shrink(0)
+				padding := float32(4)
+				if showCounts {
+					padding = theme.Space(3)
+				}
+				tab := tabs.Tab(i).Padding(theme.Space(2), padding).FocusRing(false).Disabled(item.Disabled).Tooltip(item.Label).Shrink(0)
 				tab.TextColor(theme.TextMuted)
 				if on {
 					tab.TextColor(theme.Text).FontWeight(600)
@@ -54,7 +63,12 @@ func (r *Runtime) workingToolbar(c *ui.Context, frame detailview.Snapshot, width
 						p.FocusRing(r, [4]float32{theme.Radius, theme.Radius, theme.Radius, theme.Radius})
 					}
 				})
-				tab.Children(func() { ui.Text(c, item.Label).SingleLine() })
+				tab.Children(func() {
+					ui.Text(c, item.Label).SingleLine()
+					if showCounts && item.Count != "" {
+						ui.Text(c, item.Count).Font("monospace").FontSize(11).Margin(0, 0, 0, 4).TextColor(theme.TextMuted)
+					}
+				})
 				// Reveal on selection or viewport resize, not on every frame: manual
 				// horizontal scrolling must remain possible while the choice is unchanged.
 				seen := ui.Local(tab, "reveal", func() [2]float32 { return [2]float32{-1, -1} })

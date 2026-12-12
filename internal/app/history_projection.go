@@ -172,7 +172,7 @@ func (a *App) projectHistory(c *ui.Context, s *session, p *page) historyFrame {
 		key := pageFocusKey(p, name)
 		return historyview.Field{Key: key, Lifetime: a.textLifetime(key), Value: value, Label: f.tr(label), Placeholder: f.tr(placeholder)}
 	}
-	v := historyview.Values{NoRowHover: a.prefs.noListHover("history"), NoRecordHover: a.prefs.noListHover("search-records"), ColumnsToken: a.historyColumnsState(p).Token, Scene: f.scene, Token: f.token, TargetKey: f.scene, Projection: projection, SelectionToken: selection, Cursor: historyGraphCursor(p), Kind: commandSearchKindID(p.queryKind), Regexp: p.searchRegexp, OnlyFile: p.onlyFile, Follow: p.follow, FileHistory: p.kind == "file", FiltersOpen: p.filtersOpen, RecordsOpen: p.searchRecords.open, Shallow: p.repo.Shallow, ShowRegexp: p.queryKind != "提交 ID / 引用", Count: historyCount(p, c.Locale()), CountTooltip: historyCountDetail(p, c.Locale()), Scope: historySearchScope(s, p, c.Locale()), Lanes: p.graph.Lanes, GraphLaneSpacing: historyview.NormalizeGraphLaneSpacing(a.prefs.GraphLaneSpacing), HashWidth: float32(min(180, max(80, hashLength(a.prefs.HashLength)*7))), FocusField: p.conditionFocus, FocusSerial: p.historyFocusSerial, HoverAllowed: viewui.HoverAllowed(c)}
+	v := historyview.Values{NoRowHover: a.prefs.noListHover("history"), NoRecordHover: a.prefs.noListHover("search-records"), ColumnsToken: a.historyColumnsState(p).Token, Scene: f.scene, Token: f.token, TargetKey: f.scene, Projection: projection, SelectionToken: selection, Cursor: historyGraphCursor(p), Kind: commandSearchKindID(p.queryKind), Regexp: p.searchRegexp, OnlyFile: p.onlyFile, Follow: p.follow, FileHistory: p.kind == "file", FiltersOpen: p.filtersOpen, ConditionsHidden: p.conditionsHidden, RecordsOpen: p.searchRecords.open, Shallow: p.repo.Shallow, ShowRegexp: p.queryKind != "提交 ID / 引用", Count: historyCount(p, c.Locale()), CountTooltip: historyCountDetail(p, c.Locale()), Scope: historySearchScope(s, p, c.Locale()), Lanes: p.graph.Lanes, GraphLaneSpacing: historyview.NormalizeGraphLaneSpacing(a.prefs.GraphLaneSpacing), HashWidth: float32(min(180, max(80, hashLength(a.prefs.HashLength)*7))), FocusField: p.conditionFocus, FocusSerial: p.historyFocusSerial, HoverAllowed: viewui.HoverAllowed(c)}
 	if v.FocusField == "text" {
 		v.FocusField = "query"
 	}
@@ -213,8 +213,8 @@ func (a *App) projectHistory(c *ui.Context, s *session, p *page) historyFrame {
 	v.Filters = f.control(f.tr("筛选"), "", "layout.panel", uiCommandArgs{Panel: "filters", Visible: uiBool(!p.filtersOpen)}, false, false)
 	v.AddFilter = f.control(f.tr("添加筛选"), "", "history.filter.add", uiCommandArgs{Path: p.filterDraft.Path, Since: p.filterDraft.Since, Until: p.filterDraft.Until}, p.filterDraft == (gitread.HistoryFilter{}), false)
 	v.CloseFilters = f.control(f.tr("关闭筛选条"), "close", "layout.panel", uiCommandArgs{Panel: "filters", Visible: uiBool(false)}, false, false)
-	v.OnlyFileControl = f.control(f.tr("仅此文件"), "", "file.history.configure", uiCommandArgs{OnlyFile: uiBool(!p.onlyFile)}, false, p.onlyFile)
-	v.FollowControl = f.control(f.tr("跟随重命名"), "", "file.history.configure", uiCommandArgs{Follow: uiBool(!p.follow)}, false, p.follow)
+	v.OnlyFileControl = f.control(f.tr("详情仅看此文件"), "", "file.history.configure", uiCommandArgs{OnlyFile: uiBool(!p.onlyFile)}, false, p.onlyFile)
+	v.FollowControl = f.control(f.tr("追溯改名前的历史"), "", "file.history.configure", uiCommandArgs{Follow: uiBool(!p.follow)}, false, p.follow)
 	v.More = []historyview.MenuItem{f.item(f.tr("日期优先（保持父子顺序）"), "history.order", uiCommandArgs{Sort: "date"}, false, p.query.Order != "topo"), f.item(f.tr("拓扑分组（连续展示支线）"), "history.order", uiCommandArgs{Sort: "topo"}, false, p.query.Order == "topo"), {Separator: true}, f.item(f.tr("清除历史条件"), "history.filters.clear", uiCommandArgs{}, false, false)}
 	v.ResultMenu = a.historyResultMenu(&f)
 	find := p.findInHistoryList(list, findState)
@@ -268,7 +268,7 @@ func (a *App) projectHistory(c *ui.Context, s *session, p *page) historyFrame {
 			v.LoadControls = append(v.LoadControls, f.control(f.tr("仅显示比较项"), "", "layout.panel", uiCommandArgs{Panel: "comparison-items", Visible: uiBool(true)}, false, false))
 		}
 	} else if p.selected.Len() > 2 {
-		v.SelectionWarning = f.tr("请选择恰好两个提交进行比较")
+		v.SelectionWarning = fmt.Sprintf(f.tr("已选 %d 个提交 · 选 1 个查看详情，选 2 个比较"), p.selected.Len())
 	}
 	if len(p.commits) == 0 && !p.historyJob.busy && p.historyJob.err == "" {
 		v.Empty = f.tr("没有匹配的提交 · 调整搜索或筛选条件")
@@ -350,10 +350,10 @@ func (a *App) projectHistory(c *ui.Context, s *session, p *page) historyFrame {
 		icons = append(icons, historyview.Icon{Name: name, Image: image, Color: paletteIcon(c, name, a)})
 	}
 	labels := map[string]string{}
-	for _, label := range []string{"过滤", "定位", "搜索模式", "分支图", "自定义间距", "间距（点）", "请输入 16–48 点的整数", "取消", "应用"} {
+	for _, label := range []string{"正文命中", "过滤", "定位", "搜索模式", "分支图", "自定义间距", "间距（点）", "请输入 16–48 点的整数", "取消", "应用"} {
 		labels[label] = f.tr(label)
 	}
-	for _, label := range []string{"恢复综合搜索", "移除类型，保留搜索草稿", "选择搜索类型", "/ 选择类型；默认综合搜索", "筛选搜索类型", "输入类型名称…", "综合：提交、作者、日期、ID、分支", "没有匹配的搜索类型", "调整列布局", "提交", "作者", "日期", "历史列表", "分支图横向滚动", "横向滚动查看分支图", "调整分支图列宽", "点击折叠支线", "已折叠 %d 条 · 点击展开", "仅此文件", "跟随重命名", "浅克隆", "仅显示本地已有历史；更早提交未包含在此克隆中", "结果", "结果操作", "更多", "没有搜索记录", "搜索记录与收藏", "当前筛选条件", "或", "完整提交信息", "提交信息浮层", "提交信息正文", "复制完整 hash", "复制完整 message", "查看此提交的全部引用", "引用详情浮层", "此提交的引用", "引用列表", "⇄ 本地分支与上游指向同一提交，已合并显示"} {
+	for _, label := range []string{"恢复综合搜索", "移除类型，保留搜索草稿", "选择搜索类型", "/ 选择类型；默认综合搜索", "筛选搜索类型", "输入类型名称…", "综合：提交、作者、日期、ID、分支", "没有匹配的搜索类型", "调整列布局", "提交", "作者", "日期", "历史列表", "分支图横向滚动", "横向滚动查看分支图", "调整分支图列宽", "点击折叠支线", "已折叠 %d 条 · 点击展开", "仅此文件", "跟随重命名", "浅克隆", "仅显示本地已有历史；更早提交未包含在此克隆中", "结果", "结果操作", "更多", "没有搜索记录", "搜索记录与收藏", "当前筛选条件", "起", "止", "复制提交号", "复制提交信息", "或", "完整提交信息", "提交信息浮层", "提交信息正文", "复制完整 hash", "复制完整 message", "查看此提交的全部引用", "引用详情浮层", "此提交的引用", "引用列表", "⇄ 本地分支与上游指向同一提交，已合并显示"} {
 		labels[label] = f.tr(label)
 	}
 	f.model = cached.focused.Reframe(v, style, icons, labels).WithFind(find.matcher)

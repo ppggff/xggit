@@ -69,6 +69,7 @@ func init() {
 		"working":           `<path d="M5 3h10l4 4v14H5zM14 3v5h5m-11 8h8m-4-4v8"/>`,
 		"stash":             `<path d="M3 5h18v5H3zm2 5v11h14V10m-10 5h6"/>`,
 		"recent":            `<circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 2"/>`,
+		"trash":             `<path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7"/>`,
 		"star":              `<path d="m12 2 3 6 7 1-5 5 1 7-6-3-6 3 1-7-5-5 7-1z"/>`,
 		"current":           `<circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2" fill="currentColor"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3"/>`,
 		"copy":              `<rect x="8" y="8" width="12" height="13" rx="1"/><path d="M16 8V3H3v13h5"/>`,
@@ -195,4 +196,67 @@ func branchNameParts(label string) (string, string) {
 		start--
 	}
 	return string(runes[:start]), string(runes[start:])
+}
+
+// Compute display anchors once per set of filtered rows. Equal suffixes can
+// consume most of a narrow sidebar, hiding the only meaningful difference.
+func branchLabelFocus(rows []sideRow, filter string) map[int]int {
+	type group struct{ kind, parent, tail string }
+	type prefix struct {
+		first  string
+		common int
+		count  int
+	}
+	groups := make(map[group]prefix)
+	result := map[int]int{}
+	needle := strings.ToLower(strings.TrimSpace(filter))
+	groupFor := func(row sideRow) group {
+		_, tail := branchNameParts(row.Label)
+		return group{row.Kind, filepath.Dir(row.Target), tail}
+	}
+	for i, row := range rows {
+		if !isReference(row) || row.Folder || row.Header {
+			continue
+		}
+		if needle != "" {
+			lower := strings.ToLower(row.Label)
+			if at := strings.Index(lower, needle); at >= 0 {
+				result[i] = len([]rune(lower[:at])) + 1
+				continue
+			}
+		}
+		if len(row.Label) <= 18 {
+			continue
+		}
+		g := groupFor(row)
+		if g.tail == "" {
+			continue
+		}
+		p := groups[g]
+		if p.count == 0 {
+			p.first = row.Label
+			p.common = len([]rune(row.Label))
+		} else {
+			a, b := []rune(p.first), []rune(row.Label)
+			j := 0
+			for j < min(p.common, len(b)) && a[j] == b[j] {
+				j++
+			}
+			p.common = j
+		}
+		p.count++
+		groups[g] = p
+	}
+	if len(groups) != 0 {
+		for i, row := range rows {
+			if !isReference(row) || row.Folder || row.Header || result[i] > 0 || len(row.Label) <= 18 {
+				continue
+			}
+			p := groups[groupFor(row)]
+			if p.count > 1 && p.common < len([]rune(row.Label)) {
+				result[i] = p.common + 1
+			}
+		}
+	}
+	return result
 }

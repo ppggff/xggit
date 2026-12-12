@@ -57,8 +57,8 @@ func TestAboutPanelUsesInstalledNotesAndStableLinkCommands(t *testing.T) {
 			if after, found := tt.Find(locale.releases); !found || after != link {
 				t.Fatal("scrolling moved the GitHub controls")
 			}
-			if !strings.Contains(old.Version, a.UIState().AppVersion) || !strings.Contains(old.Version, a.UIState().Build) {
-				t.Fatal("About projected a different build", old.Version)
+			if !strings.Contains(old.Version, a.UIState().AppVersion) || !strings.Contains(old.BuildLabel, a.UIState().Build) || !tt.HasText(old.BuildLabel) {
+				t.Fatal("About projected a different build", old.Version, old.BuildLabel)
 			}
 			for _, label := range []string{"github.com/ppggff/xggit", locale.releases} {
 				if _, ok := tt.AccessByRole(ui.RoleLink, label); !ok {

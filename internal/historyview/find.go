@@ -73,11 +73,15 @@ func (f FindMatcher) decorate(row Row) Row {
 	}
 	for _, field := range []string{row.Subject, row.MessageTooltip, row.Author, row.Committer, row.OID} {
 		if match := f.pattern.FindStringIndex(field); match != nil {
-			excerpt, span := viewui.MatchExcerpt(field, viewui.TextRange{Start: match[0], End: match[1]})
-			row.FindPreview = excerpt + " · " + row.Subject
-			row.FindPreviewMatches = []TextRange{TextRange(span)}
-			break
+			return row.withMatch(field, match[0], match[1])
 		}
 	}
+	return row
+}
+
+func (row Row) withMatch(field string, start, end int) Row {
+	excerpt, span := viewui.MatchExcerpt(field, viewui.TextRange{Start: start, End: end})
+	row.FindPreview = excerpt + " · " + row.Subject
+	row.FindPreviewMatches = []TextRange{TextRange(span)}
 	return row
 }

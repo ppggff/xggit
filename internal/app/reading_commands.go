@@ -20,14 +20,10 @@ func readingPageDisabled(p *page, id string) string {
 	if !readingPage(p) || p.restore != nil || p.restoreIdentity != nil || p.restoreDetail != nil {
 		return "当前页面不支持此阅读操作"
 	}
-	if hasHistory(p) && p.commit.OID == "" {
+	if hasHistory(p) && p.commit.OID == "" && !(id == "layout.detail" && p.detailFocus) {
 		return "请先选择提交"
 	}
 	switch id {
-	case "layout.detail":
-		if !hasHistory(p) {
-			return "当前页面没有可放大的历史详情"
-		}
 	case "detail.mode":
 		if p.kind == "working" {
 			return "工作区使用暂存范围切换"

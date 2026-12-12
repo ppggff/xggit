@@ -39,9 +39,10 @@ func (a *App) sidebarRowsSnapshot(s *session) ([]sideRow, sidebarRowsView) {
 }
 
 type sidebarRowsProjection struct {
-	key  string
-	rows []sideRow
-	view sidebarRowsView
+	labelFocus map[int]int
+	key        string
+	rows       []sideRow
+	view       sidebarRowsView
 }
 
 func (a *App) cachedSidebarRows(s *session) sidebarRowsProjection {
@@ -62,7 +63,7 @@ func (a *App) cachedSidebarRows(s *session) sidebarRowsProjection {
 	view := detachedSidebarContext(s)
 	view.current().collapsed, view.current().filterCollapsed = maps.Clone(s.current().collapsed), maps.Clone(s.current().filterCollapsed)
 	rows := a.buildSidebarRows(&view, a.sortedRefs(s))
-	s.current().sidebarRowsProjection = sidebarRowsProjection{key: key, rows: rows, view: sidebarRowsView{collapsed: view.current().collapsed, filterCollapsed: view.current().filterCollapsed, filtered: s.current().sideFilter != ""}}
+	s.current().sidebarRowsProjection = sidebarRowsProjection{key: key, rows: rows, labelFocus: branchLabelFocus(rows, s.current().sideFilter), view: sidebarRowsView{collapsed: view.current().collapsed, filterCollapsed: view.current().filterCollapsed, filtered: s.current().sideFilter != ""}}
 	return s.current().sidebarRowsProjection
 }
 func (a *App) sidebarContainerRows(s *session, rows []sideRow, view sidebarRowsView) []sidebarstate.Row {

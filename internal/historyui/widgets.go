@@ -20,7 +20,13 @@ func (p *pane) control(c *ui.Context, v historyview.Values, control historyview.
 		b.Background(c.Theme().SurfaceHover)
 	}
 	b.Children(func() {
-		if control.Icon != "" {
+		if control.Key != "" && control.Key == v.Compare.Key {
+			arrow := "▸ "
+			if v.ComparisonOpen {
+				arrow = "▾ "
+			}
+			ui.Text(c, arrow+control.Label).SingleLine()
+		} else if control.Icon != "" {
 			p.icon(c, control.Icon).Size(14, 14)
 		} else {
 			ui.Text(c, control.Label).SingleLine().Ellipsis("…")

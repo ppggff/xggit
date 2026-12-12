@@ -11,11 +11,19 @@ func InstallTheme(c *ui.Context, value ui.Theme) {
 // ListHover scopes the native row hover color to a single list. MyGo uses
 // separate colors for selected and pressed rows.
 func ListHover(c *ui.Context, disabled bool) ui.Element {
-	return ListTypeface(c, disabled, "", 0)
+	return scopedList(c, disabled, "", 0, false)
 }
 
 func ListTypeface(c *ui.Context, disabled bool, family string, size float32) ui.Element {
+	return scopedList(c, disabled, family, size, true)
+}
+
+func scopedList(c *ui.Context, disabled bool, family string, size float32, reading bool) ui.Element {
 	theme := *c.Theme()
+	if reading {
+		// MyGo uses SurfacePressed for an unfocused table selection.
+		theme.SurfacePressed = theme.Background.Mix(theme.Accent, .52)
+	}
 	if disabled {
 		theme.SurfaceHover = ui.Transparent
 	}

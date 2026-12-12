@@ -6,6 +6,7 @@ import (
 	"slices"
 	"sort"
 	"strings"
+	"time"
 	"xggit/internal/collaboration"
 	"xggit/internal/collaborationui"
 	"xggit/internal/collaborationview"
@@ -434,6 +435,10 @@ func (a *App) collaborationView(c *ui.Context, s *session, p *page, compact bool
 	if !compact && m.Error == "" {
 		a.projectTodoFind(c, s, p, &m)
 	}
+	a.renderCollaborationModel(c, s, p, m)
+}
+func (a *App) renderCollaborationModel(c *ui.Context, s *session, p *page, m collaborationui.Model) {
+	m.TodayMillis = localDayMillis()
 	mount := a.bindCollaborationMount(s, p, &m, false)
 	a.collaborationInputMount = mount
 	a.collaborationInputRendered = true
@@ -502,4 +507,11 @@ func collaborationEditorMatches(s collaboration.State, editing, oid string) bool
 	}
 	t, ok := s.Threads[id]
 	return ok && t.Anchor.Kind == "commit" && t.Anchor.OID == oid
+}
+
+// Day precision keeps detached rendering stable between frames.
+func localDayMillis() int64 {
+	now := time.Now()
+	y, m, d := now.Date()
+	return time.Date(y, m, d, 0, 0, 0, 0, now.Location()).UnixMilli()
 }

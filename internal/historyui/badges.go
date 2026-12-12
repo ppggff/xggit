@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"github.com/egoist/mygo/ui"
 	"strings"
+
 	"time"
 	"xggit/internal/historycommand"
 	"xggit/internal/historyview"
@@ -76,7 +77,7 @@ func (p *pane) hover(c *ui.Context, anchor ui.Element, row historyview.Row, badg
 	} else {
 		_, body := c.MeasureText(width-28, ui.Span{Text: row.MessageTooltip, Size: 12})
 		_, person := c.MeasureText(width-28, ui.Span{Text: row.AuthorTooltip, Size: 11})
-		height = min(height, max(float32(150), body+min(float32(60), person)+86))
+		height = min(height, max(float32(118), body+min(float32(60), person)+87))
 	}
 	height = min(height, max(float32(100), h-24))
 	x := max(float32(12), min(state.x+12, w-width-12))
@@ -90,19 +91,27 @@ func (p *pane) hover(c *ui.Context, anchor ui.Element, row historyview.Row, badg
 		keyboard := false
 		panel.Children(func() {
 			if message {
+				copyButton := func(kind, icon, label string) {
+					button := ui.ButtonBase(c.Key(kind)).Role(ui.RoleButton).Label(p.frame.Text(label)).Size(26, 24).Shrink(0).Radius(3).Tooltip(p.frame.Text(label))
+					if button.Hovered() || button.FocusVisible() {
+						button.Background(c.Theme().SurfaceHover)
+					}
+					button.Children(func() { p.icon(c, icon).Size(14, 14) })
+					if button.Clicked() {
+						p.action(p.values, historyview.Copy, "", kind, "", row.OID, "button", false)
+					}
+					keyboard = keyboard || button.FocusVisible()
+				}
+				panel.Gap(4)
 				ui.Row(c).FillWidth().MinWidth(0).Gap(6).AlignItems(ui.Center).Children(func() {
 					ui.Text(c, p.frame.Text("完整提交信息")).Bold().MinWidth(0).Shrink(1).Grow(1)
-					for _, copy := range []struct{ kind, icon, label string }{{"hash", "hash", "复制完整 hash"}, {"message", "copy", "复制完整 message"}} {
-						button := ui.ButtonBase(c.Key(copy.kind)).Role(ui.RoleButton).Label(p.frame.Text(copy.label)).Padding(3, 5).Tooltip(p.frame.Text(copy.label))
-						button.Children(func() { p.icon(c, copy.icon) })
-						if button.Clicked() {
-							p.action(p.values, historyview.Copy, "", copy.kind, "", row.OID, "button", false)
-						}
-						keyboard = keyboard || button.FocusVisible()
-					}
+					copyButton("message", "copy", "复制提交信息")
 				})
-				ui.Text(c, row.OID).Font("monospace").FontSize(11).SingleLine().Ellipsis("…").Tooltip(row.OID)
-				ui.Text(c, row.AuthorTooltip).FontSize(11).FillWidth().MaxHeight(60).Clip()
+				ui.Row(c).FillWidth().MinWidth(0).Gap(6).AlignItems(ui.Center).Children(func() {
+					ui.Text(c, row.OID).Font("monospace").FontSize(11).SingleLine().Ellipsis("…").Tooltip(row.OID).Grow(1).Shrink(1).MinWidth(0)
+					copyButton("hash", "hash", "复制提交号")
+				})
+				ui.Text(c, row.AuthorTooltip).FontSize(11).FillWidth().MaxHeight(60).Clip().TextColor(c.Theme().TextMuted)
 				ui.Scroll(c).Grow(1).MinHeight(0).FillWidth().Selectable().Label(p.frame.Text("提交信息正文")).Children(func() { ui.Text(c, row.MessageTooltip).FillWidth().FontSize(12) })
 			} else {
 				ui.Text(c, p.frame.Text("此提交的引用")).Bold()
@@ -144,17 +153,43 @@ func (p *pane) hover(c *ui.Context, anchor ui.Element, row historyview.Row, badg
 		}
 	})
 }
-func (p *pane) badges(c *ui.Context, row historyview.Row, width float32) {
+func (p *pane) badges(c *ui.Context, row historyview.Row, title string, width float32) {
 	if len(row.Badges) == 0 {
 		return
 	}
-	budget := max(float32(0), width-min(float32(180), width*.35))
+	subject, _ := c.MeasureText(0, ui.Span{Text: title, Size: c.Theme().FontSize})
+	budget := max(float32(0), width-min(subject+12, width*.63))
 	used := float32(0)
 	shown := []int{}
 	widths := map[int]float32{}
-	for i, badge := range row.Badges {
-		w, _ := c.MeasureText(0, ui.Span{Text: badge.Label, Size: 10})
+	// Keep HEAD and the first branch in place. Give tags a turn before
+	// spending the remaining width on additional branch aliases.
+	order := make([]int, 0, len(row.Badges))
+	branch := -1
+	for i, b := range row.Badges {
+		if strings.HasPrefix(b.Label, "HEAD") || b.Icon == "tag" {
+			order = append(order, i)
+		} else if branch < 0 {
+			branch = i
+			order = append(order, i)
+		}
+	}
+	for i, b := range row.Badges {
+		if i != branch && b.Icon != "tag" && !strings.HasPrefix(b.Label, "HEAD") {
+			order = append(order, i)
+		}
+	}
+	for _, i := range order {
+		badge := row.Badges[i]
+		label := badge.Label
+		if badge.Icon == "tag" {
+			label = strings.TrimPrefix(label, "tag: ")
+		}
+		w, _ := c.MeasureText(0, ui.Span{Text: label, Size: 10})
 		w += 10
+		if badge.Icon != "" {
+			w += 14
+		}
 		gap := float32(0)
 		if len(shown) > 0 {
 			gap = 5
@@ -176,7 +211,17 @@ func (p *pane) badges(c *ui.Context, row historyview.Row, width float32) {
 	}
 	for _, index := range shown {
 		badge := row.Badges[index]
-		anchor := ui.Text(c.Key(row.Key+":"+badge.Key), badge.Label).FontSize(10).SingleLine().MaxWidth(widths[index]).Ellipsis("…").Shrink(0).Padding(1, 4).Radius(2).Background(badge.Background).Border(1, badge.Background).TextColor(badge.Color).Description(badge.Tooltip).Menu(func(m *ui.Menu) { p.referenceMenu(m, row.OID, badge.Key) })
+		anchor := ui.Row(c.Key(row.Key+":"+badge.Key)).Label(badge.Label).Width(widths[index]).Shrink(0).Padding(1, 4).Gap(3).AlignItems(ui.Center).Radius(2).Background(badge.Background).Border(1, badge.Background).Description(badge.Tooltip).Menu(func(m *ui.Menu) { p.referenceMenu(m, row.OID, badge.Key) })
+		anchor.Children(func() {
+			label := badge.Label
+			if badge.Icon != "" {
+				p.icon(c, badge.Icon).Size(11, 11).TextColor(badge.Color).PassThrough()
+				if badge.Icon == "tag" {
+					label = strings.TrimPrefix(label, "tag: ")
+				}
+			}
+			ui.Text(c, label).FontSize(10).SingleLine().MinWidth(0).Shrink(1).Ellipsis("…").TextColor(badge.Color).PassThrough()
+		})
 		p.hover(c, anchor, row, []historyview.Badge{badge})
 	}
 	if hidden := len(row.Badges) - len(shown); hidden > 0 {

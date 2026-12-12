@@ -35,7 +35,11 @@ func (a *App) themeProjection(c *ui.Context) themeFrame {
 		safe = appTheme("macos-light")
 	}
 	_, colorErr := parseThemeColor(e.Hex)
-	v := themeview.Values{Scene: fmt.Sprintf("%s:theme:%d", f.run, f.inputSession), Token: a.draftFormState("theme", "").Token, Name: e.Draft.Name, Query: e.Query, Hex: e.Hex, NameLifetime: a.textLifetime("theme/name"), QueryLifetime: a.textLifetime("theme/query"), HexLifetime: a.textLifetime("theme/hex"), Role: e.Role, RoleLabel: a.localizedThemeRole(e.Role), GroupLabel: t(e.Group), BaseLabel: t(themeLabel(e.Draft.Base)), Error: t(e.Error), Warning: t(themeWarnings(e.Draft)), DraftID: e.Draft.ID, Open: e.Open, Preview: e.Preview, ModifiedOnly: e.ModifiedOnly, Busy: a.chooseJob.busy, TransferBusy: a.chooseJob.busy || a.exportJob.busy, CanSave: validateCustomTheme(e.Draft) == nil && colorErr == nil, FocusHex: a.themeFocusHex, Reading: a.themeReadingValue(), Safe: themeview.Palette{Dark: safe.Dark, Background: safe.Background, Surface: safe.Surface, SurfaceHover: safe.SurfaceHover, SurfacePressed: safe.SurfacePressed, Border: safe.Border, Text: safe.Text, TextMuted: safe.TextMuted, Accent: safe.Accent, AccentHover: safe.AccentHover, AccentPressed: safe.AccentPressed, AccentText: safe.AccentText, Focus: safe.Focus, Selection: safe.Selection, Radius: safe.Radius, Spacing: safe.Spacing, FontSize: safe.FontSize}}
+	v := themeview.Values{Scene: fmt.Sprintf("%s:theme:%d", f.run, f.inputSession), Token: a.draftFormState("theme", "").Token, Name: e.Draft.Name, Query: e.Query, Hex: e.Hex, NameLifetime: a.textLifetime("theme/name"), QueryLifetime: a.textLifetime("theme/query"), HexLifetime: a.textLifetime("theme/hex"), Role: e.Role, RoleLabel: a.localizedThemeRole(e.Role), GroupLabel: t(e.Group), BaseLabel: t(themeLabel(e.Draft.Base)), Error: t(e.Error), DraftID: e.Draft.ID, Open: e.Open, Preview: e.Preview, ModifiedOnly: e.ModifiedOnly, Busy: a.chooseJob.busy, TransferBusy: a.chooseJob.busy || a.exportJob.busy, CanSave: validateCustomTheme(e.Draft) == nil && colorErr == nil, FocusHex: a.themeFocusHex, Reading: a.themeReadingValue(), Safe: themeview.Palette{Dark: safe.Dark, Background: safe.Background, Surface: safe.Surface, SurfaceHover: safe.SurfaceHover, SurfacePressed: safe.SurfacePressed, Border: safe.Border, Text: safe.Text, TextMuted: safe.TextMuted, Accent: safe.Accent, AccentHover: safe.AccentHover, AccentPressed: safe.AccentPressed, AccentText: safe.AccentText, Focus: safe.Focus, Selection: safe.Selection, Radius: safe.Radius, Spacing: safe.Spacing, FontSize: safe.FontSize}}
+	v.Warning, v.SampleText, v.SampleBackground = themeContrastPreview(e.Draft, t)
+	if strings.TrimSpace(e.Query) != "" {
+		v.GroupLabel = t("所有分组")
+	}
 	if a.themeNotice != "" && a.themeNoticeToken == v.Token {
 		v.Error = a.themeNotice
 	}
@@ -65,10 +69,10 @@ func (a *App) themeProjection(c *ui.Context) themeFrame {
 	}
 	groups := []themeview.Choice{}
 	for _, group := range themeGroups {
-		groups = append(groups, themeview.Choice{ID: group.id, Label: t(group.label), Selected: e.Group == group.label})
+		groups = append(groups, themeview.Choice{ID: group.id, Label: t(group.label), Selected: strings.TrimSpace(e.Query) == "" && e.Group == group.label})
 	}
 	labels := map[string]string{}
-	for _, key := range []string{"主题编辑器", "主题", "更多", "复制主题", "导入", "导出", "删除主题", "主题名称", "基于", "实时预览", "颜色分组", "搜索颜色", "清除", "仅已修改", "相对基础主题已修改", "没有匹配的颜色", "颜色值", "还原颜色", "全部还原", "取消", "保存并应用"} {
+	for _, key := range []string{"筛选外", "显示此项", "显示当前颜色", "主题编辑器", "主题", "更多", "复制主题", "导入", "导出", "删除主题", "主题名称", "基于", "实时预览", "颜色分组", "搜索颜色", "清除", "仅已修改", "相对基础主题已修改", "没有匹配的颜色", "颜色值", "还原颜色", "全部还原", "取消", "保存并应用"} {
 		labels[key] = t(key)
 	}
 	f.model = themeview.New(v, rows, themes, groups, labels)

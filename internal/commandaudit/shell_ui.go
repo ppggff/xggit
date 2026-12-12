@@ -24,7 +24,7 @@ func shellUISource(r *Report, rel string, file *ast.File) {
 		if view {
 			allowed = append(allowed, "slices")
 		} else {
-			allowed = append(allowed, "runtime", "time", "xggit/internal/shellview", "xggit/internal/viewui")
+			allowed = append(allowed, "runtime", "time", "strings", "xggit/internal/shellview", "xggit/internal/viewui")
 		}
 		if imp.Name != nil || !slices.Contains(allowed, path) {
 			issue("imports writable owner or executor")
@@ -93,14 +93,14 @@ func shellUISource(r *Report, rel string, file *ast.File) {
 				if pkg, ok := x.X.(*ast.Ident); ok && pkg.Name == "ui" {
 					allowed := []string{"SVG", "Color"}
 					if renderer {
-						allowed = append(allowed, "Context", "Element", "TitleBar", "Column", "Row", "Box", "Text", "ButtonBase", "Button", "Icon", "Menu", "MenuButton", "Split", "Local", "RoleButton", "Center", "End", "Scroll", "Span")
+						allowed = append(allowed, "Context", "Element", "TitleBar", "Column", "Row", "Box", "Text", "ButtonBase", "Button", "Icon", "Menu", "MenuButton", "Split", "Local", "RoleButton", "Center", "End", "Start", "Scroll", "Span")
 					}
 					if !slices.Contains(allowed, x.Sel.Name) {
 						issue("unreviewed SDK entry " + x.Sel.Name)
 					}
 				}
 				if pkg, ok := x.X.(*ast.Ident); renderer && ok && pkg.Name == "viewui" &&
-					!slices.Contains([]string{"ScrollingTabs", "WideTabBarMinWidth", "Typeface", "TypefaceColumn"}, x.Sel.Name) {
+					!slices.Contains([]string{"ScrollingTabs", "WideTabBarMinWidth", "Typeface", "TypefaceColumn", "MiddleText"}, x.Sel.Name) {
 					issue("unreviewed shared UI entry " + x.Sel.Name)
 				}
 				if renderer && x.Sel.Name == "PointerPosition" {

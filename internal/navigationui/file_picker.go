@@ -12,6 +12,7 @@ func (r *Runtime) FilePicker(c *ui.Context, frame navigationview.Snapshot) Repor
 	v := frame.Values()
 	f := v.FilePicker
 	p.mount(f.Scene, f.Reading, f.RevealSerial, f.RevealIndex)
+	revisionFocus := false
 	wasComposing := p.revisionComposing || p.queryComposing
 	p.focus.Begin(c, f.Scene)
 	defer p.focus.End()
@@ -28,10 +29,10 @@ func (r *Runtime) FilePicker(c *ui.Context, frame navigationview.Snapshot) Repor
 	}
 	ui.DialogBase(c, &open, func(back, panel ui.Element) {
 		back.Background(ui.RGBA(0, 0, 0, .35)).Padding(64, 16, 16).Justify(ui.Start).AlignItems(ui.Center)
-		panel.Width(min(float32(760), max(float32(260), w-40))).Height(min(float32(560), max(float32(160), h-80), float32(160+min(14, max(1, len(f.Rows)))*26))).Background(c.Theme().Background).Border(1, c.Theme().Border).Radius(7).Shadow(0, 8, 24, 0, ui.RGBA(0, 0, 0, .3)).Label(frame.Text("版本文件"))
-		ui.Column(c).Fill().Gap(7).Children(func() {
+		panel.Width(min(float32(760), max(float32(260), w-40))).Height(min(float32(560), max(float32(160), h-80), float32(176+min(14, max(1, len(f.Rows)))*26))).Background(c.Theme().Background).Border(1, c.Theme().Border).Radius(7).Shadow(0, 8, 24, 0, ui.RGBA(0, 0, 0, .3)).Label(frame.Text("版本文件"))
+		ui.Column(c).Fill().Padding(8, 12).Gap(7).Children(func() {
 			ui.Row(c).FillWidth().Gap(6).AlignItems(ui.Center).Children(func() {
-				ui.Text(c, frame.Text("版本文件")).Bold().Grow(1)
+				ui.Text(c, frame.Text("版本文件")).FontSize(15).Bold().Grow(1)
 				if p.button(c, f.TargetKey+":commands", "code", frame.Text("命令与状态")).Clicked() {
 					p.action(base, navigationview.Commands, "", "", "", "", "button", false)
 				}
@@ -68,7 +69,18 @@ func (r *Runtime) FilePicker(c *ui.Context, frame navigationview.Snapshot) Repor
 					p.focusSerial = f.FocusSerial
 					p.report.FocusConsumed = f.FocusSerial
 				}
-				if p.button(c, f.Token+":load", "refresh", frame.Text("加载版本文件候选")).Clicked() {
+				revisionFocus = input.FocusWithin()
+				loadText := frame.Text("加载文件")
+				if f.Loaded {
+					loadText = frame.Text("刷新")
+				}
+				var load ui.Element
+				if f.Loaded {
+					load = ui.Button(c.Key(f.Token+":load"), loadText)
+				} else {
+					load = ui.PrimaryButton(c.Key(f.Token+":load"), loadText)
+				}
+				if load.Label(frame.Text("加载版本文件候选")).Tooltip(frame.Text("加载版本文件候选")).Shrink(0).Clicked() {
 					p.action(base, navigationview.Load, "", "", "", "", "button", false)
 				}
 				if f.Loading && p.button(c, f.Token+":cancel", "close", frame.Text("取消版本文件查询")).Clicked() {
@@ -173,12 +185,21 @@ func (r *Runtime) FilePicker(c *ui.Context, frame navigationview.Snapshot) Repor
 				}
 			})
 			c.OnShortcut(ui.Cmd|ui.Shift, ui.KeyK, func() { p.action(base, navigationview.Commands, "", "", "", "", "shortcut", false) })
-			ui.Row(c).FillWidth().MinWidth(0).Gap(6).Children(func() {
-				ui.Text(c, frame.Text("↑↓ 选择 · ↵ 打开 · Esc 关闭")).FontSize(10).TextColor(c.Theme().TextMuted).MinWidth(0).Grow(1)
+			ui.Row(c).FillWidth().MinWidth(0).Gap(6).AlignItems(ui.Center).Children(func() {
+				hint := frame.Text("↑↓ 选择 · ↵ 打开文件历史 · Esc 关闭")
+				if f.Kind == "blame" {
+					hint = frame.Text("↑↓ 选择 · ↵ 打开 Blame · Esc 关闭")
+				}
+				if revisionFocus {
+					hint = frame.Text("↵ 加载文件 · Esc 关闭")
+				} else if !f.Loaded || f.Selected < 0 {
+					hint = frame.Text("Esc 关闭")
+				}
+				ui.Text(c, hint).SingleLine().Ellipsis("…").FontSize(10).TextColor(c.Theme().TextMuted).MinWidth(0).Grow(1)
 				if f.Matched > len(f.Rows) {
 					ui.Text(c, frame.Text("仅显示前 50 项")).FontSize(10).TextColor(c.Theme().TextMuted)
 				}
-				if ui.ButtonBase(c.Key(f.Token+":open")).Role(ui.RoleButton).Label(frame.Text("打开")).Padding(4, 8).Disabled(!f.Loaded || f.Selected < 0).Children(func() { ui.Text(c, frame.Text("打开")) }).Clicked() {
+				if ui.PrimaryButton(c.Key(f.Token+":open"), frame.Text("打开")).MinWidth(56).Shrink(0).Disabled(!f.Loaded || f.Selected < 0).Clicked() {
 					p.action(base, navigationview.Activate, "", "", "", "", "button", false)
 				}
 			})

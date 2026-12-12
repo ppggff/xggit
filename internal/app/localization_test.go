@@ -199,13 +199,13 @@ func TestEnglishCommitAndInlineComments(t *testing.T) {
 	commit.SetLocale("en")
 	diff.SetLocale("en")
 	assertLabels(commit, "Commit comments · Threads: 1", "Resolved", "Comment retracted", "Restore comment", actor.Name)
-	assertLabels(diff, "Diff line comments · New L1 · Threads: 1", "Comment list", "You", userText)
+	assertLabels(diff, "New L1 · Threads: 1", "Comment list", "You", userText)
 
 	a.prefs.Language = "zh-Hans"
 	commit.SetLocale("zh-Hans")
 	diff.SetLocale("zh-Hans")
 	assertLabels(commit, "提交评论 · 1 个话题", "已解决", "评论已撤回", "恢复评论", actor.Name)
-	assertLabels(diff, "Diff 行评论 · 新版本 L1 · 1 个话题", "评论列表", "你", userText)
+	assertLabels(diff, "新 L1 · 1 个话题", "评论列表", "你", userText)
 	if after := a.collaboration.store.Snapshot(); !reflect.DeepEqual(after, before) || !p.collaboration.Open || !p.collaboration.Expanded[panel] {
 		t.Fatal("changing the locale changed comments or panel visibility")
 	}

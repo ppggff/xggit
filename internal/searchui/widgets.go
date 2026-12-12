@@ -1,6 +1,7 @@
 package searchui
 
 import (
+	"fmt"
 	"github.com/egoist/mygo/ui"
 	"xggit/internal/searchview"
 	"xggit/internal/stdwidgets"
@@ -95,6 +96,7 @@ func (p *native) records(c *ui.Context) {
 					})
 				}
 			})
+			ui.Box(c).FillWidth().Height(1).Background(c.Theme().Border)
 			p.control(c, "clear-records", v.ClearRecords)
 		})
 	}).Label(p.frame.Text("records"))
@@ -102,12 +104,21 @@ func (p *native) records(c *ui.Context) {
 		p.action("records", "", "", "", "button", open)
 	}
 }
-func (p *native) toolbar(c *ui.Context) {
+func (p *native) toolbar(c *ui.Context, width float32) {
 	frame := p.frame
 	v := frame.Values()
 	document := frame.Document().Values()
-	ui.Row(c).Padding(6).Gap(6).Children(func() {
-		ui.Text(c, frame.Text("revision")+document.Revision[:min(len(document.Revision), max(1, frame.Style().HashLength))])
+	ui.Row(c).Padding(6).Gap(4).AlignItems(ui.Center).Children(func() {
+		rev := document.Revision[:min(len(document.Revision), max(1, frame.Style().HashLength))]
+		actionLabel := frame.Text("actions")
+		if width > 0 && width < 680 {
+			ui.Text(c, rev).Font("monospace").FontSize(11).MaxWidth(80).SingleLine().Tooltip(frame.Text("revision") + document.Revision)
+			if frame.Icon("toc") != nil {
+				actionLabel = ""
+			}
+		} else {
+			ui.Text(c, frame.Text("revision")+rev).Tooltip(document.Revision)
+		}
 		if document.Subset {
 			ui.Text(c, v.Query.Value).SingleLine().Ellipsis("…").MinWidth(0).Grow(1)
 		} else {
@@ -124,10 +135,13 @@ func (p *native) toolbar(c *ui.Context) {
 			}
 		}
 		p.records(c)
+		if width >= 820 {
+			ui.Text(c, fmt.Sprintf(frame.Text("counts"), v.Files, frame.Document().Len())).FontSize(11).TextColor(c.Theme().TextMuted).Shrink(0).Margin(0, 4)
+		}
 		p.control(c, "previous", v.Previous)
 		p.control(c, "next", v.Next)
 		p.control(c, "open-results", v.OpenResults)
-		b := ui.MenuButton(c.Key("result-actions"), frame.Text("actions"), func(m *ui.Menu) { p.menu(m) }).Label(frame.Text("actions")).Height(24)
+		b := ui.MenuButton(c.Key("result-actions"), actionLabel, func(m *ui.Menu) { p.menu(m) }).Label(frame.Text("actions")).Tooltip(frame.Text("actions")).Height(24)
 		if icon := frame.Icon("toc"); icon != nil {
 			b.Children(func() { ui.Icon(c, icon).Size(14, 14) })
 		}

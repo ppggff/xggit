@@ -60,14 +60,24 @@ func (p *nativePane) navigatorCategories(c *ui.Context, n navigationview.Navigat
 				}
 				return true
 			})
-			for i, choice := range choices {
-				item := ui.Button(c.Key(choice.ID), choice.Label).Label(choice.Label).FillWidth().Justify(ui.Start).Height(24)
-				if i == p.categoryRow {
-					item.Background(c.Theme().SurfaceHover)
-				}
-				if item.Clicked() {
-					choose(i, "button")
-				}
+			if len(choices) > 0 {
+				list, reveal := viewui.ChoiceList(c, button, p.categoryFilter, p.categoryRow, len(choices), 24, 2)
+				list.Children(func() {
+					ui.Column(c).FillWidth().Gap(2).Children(func() {
+						for i, choice := range choices {
+							item := ui.Button(c.Key(choice.ID), choice.Label).Label(choice.Label).FillWidth().Justify(ui.Start).Height(24)
+							if i == p.categoryRow {
+								item.Background(c.Theme().Selection)
+								if reveal {
+									item.ScrollIntoView()
+								}
+							}
+							if item.Clicked() {
+								choose(i, "button")
+							}
+						}
+					})
+				})
 			}
 			if len(choices) == 0 {
 				ui.Text(c, p.frame.Text("没有匹配的跳转类型")).Padding(5)
@@ -200,7 +210,7 @@ func (r *Runtime) Navigator(c *ui.Context, frame navigationview.Snapshot) Report
 					if candidate.Subtitle != "" {
 						height = 41
 					}
-					row := ui.Column(c.Key(candidate.Key)).FillWidth().MinWidth(0).Height(height).Padding(3, 9).Gap(1).Label(candidate.Title + " · " + candidate.KindLabel).Tooltip(candidate.Description)
+					row := ui.Column(c.Key(candidate.Key)).FillWidth().MinWidth(0).Height(height).Padding(3, 9).Gap(1).Label(candidate.Title + " · " + candidate.KindLabel).Description(candidate.Description)
 					row.OnClick(func() { p.action(base, navigationview.Activate, "", "", candidate.ID, "", "palette", false) })
 					row.HandleInput(func(event ui.InputEvent) bool {
 						if !n.NoRowHover && event.Kind == ui.InputPointerMove && !candidate.Disabled {
@@ -234,13 +244,23 @@ func (r *Runtime) Navigator(c *ui.Context, frame navigationview.Snapshot) Report
 							}
 						})
 						if candidate.Subtitle != "" {
-							ui.Text(c, candidate.Subtitle).FontSize(10).TextColor(secondary).SingleLine().Ellipsis("…").MinWidth(0).FillWidth()
+							ui.Text(c, candidate.Subtitle).Padding(0, 0, 0, 19).FontSize(10).TextColor(secondary).SingleLine().Ellipsis("…").MinWidth(0).FillWidth()
 						}
 					})
-				}).Height(min(listHeight, 336, max(29, height-164))).FillWidth().Label(frame.Text("跳转候选"))
+				}).Height(min(listHeight, 336, max(29, height-200))).FillWidth().Label(frame.Text("跳转候选"))
 			})
 
 			p.anchor.Track(c, &p.list, list)
+			var current navigationview.Candidate
+			if n.Selected >= 0 && n.Selected < len(n.Rows) {
+				current = n.Rows[n.Selected]
+			}
+			// Keep the two description lines separate from the keyboard footer.
+			ui.Box(c).Height(1).FillWidth().Background(c.Theme().Border)
+			ui.Column(c.Key("selected-description")).FillWidth().MinWidth(0).Height(36).Shrink(0).Padding(3, 9).Gap(2).Clip().Tooltip(current.Description).Children(func() {
+				ui.Text(c, viewui.MiddleFit(c, current.Summary, min(float32(544), width-32)-20, 11)).FontSize(11).FillWidth().SingleLine().Ellipsis("…").Description(current.Description)
+				ui.Text(c, current.ActionHint).SingleLine().Ellipsis("…").FontSize(11).FillWidth().MinWidth(0).TextColor(c.Theme().TextMuted)
+			})
 			if list.Changed() && selectedRow >= 0 && selectedRow < len(n.Rows) {
 				p.action(base, navigationview.Select, "", "", n.Rows[selectedRow].ID, "", "shortcut", false)
 			}

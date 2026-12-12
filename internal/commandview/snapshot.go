@@ -48,6 +48,7 @@ type Field struct {
 	Choices, Suggestions                      []Choice
 }
 type Line struct {
+	Parameter, Options   string
 	Size                 float32
 	Text, Font           string
 	Depth                int
@@ -87,6 +88,8 @@ type Panel struct {
 	Commands                                               []Choice
 }
 type Library struct {
+	InsertTarget                                                 string
+	RevealSerial                                                 uint64
 	NoRowHover                                                   bool
 	Metadata                                                     string
 	ArchiveDisabled                                              bool

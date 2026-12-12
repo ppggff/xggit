@@ -52,12 +52,14 @@ type SidebarMarker struct {
 	Text, Label, Tooltip string
 }
 type SidebarRow struct {
+	LabelFocus                                                                int
 	Key, NativeKey, Label, LabelHead, LabelTail, Tooltip, Icon, ContextMarker string
 	Depth                                                                     int
 	Header, Folder, Reference, Closed, CustomOrder                            bool
 	Markers                                                                   [SidebarSlotCount]SidebarMarker
 }
 type Candidate struct {
+	Summary, ActionHint                                          string
 	ID, Key, Title, Subtitle, Description, KindLabel, Icon, Mark string
 	Disabled, Recent, ShowKind                                   bool
 	Highlight                                                    []int

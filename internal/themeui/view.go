@@ -30,6 +30,8 @@ type Runtime struct {
 	scene             string
 	version, focusHex uint64
 	mounted           bool
+	lastRole          string
+	lastHeight        float32
 }
 
 func New() *Runtime { return &Runtime{} }
@@ -91,6 +93,7 @@ func (r *Runtime) Render(c *ui.Context, frame themeview.Snapshot) Report {
 	v := frame.Values()
 	if !r.mounted || r.scene != v.Scene {
 		r.focusHex = 0
+		r.lastRole = ""
 	}
 	if !r.mounted || r.scene != v.Scene || r.version != v.Reading.Version {
 		r.scroll.X, r.scroll.Y = v.Reading.X, v.Reading.Y
@@ -123,7 +126,9 @@ func (r *Runtime) Render(c *ui.Context, frame themeview.Snapshot) Report {
 	open := v.Open
 	ui.Modal(c, &open, func() {
 		w, h := c.Size()
-		height := min(float32(720), max(float32(220), h-80))
+		height := min(float32(720), max(float32(220), h-64))
+		reveal := r.lastRole != "" && (v.Role != r.lastRole || r.lastHeight != height)
+		r.lastRole, r.lastHeight = v.Role, height
 		ui.Column(c).Width(min(float32(680), max(float32(240), w-64))).MaxHeight(height).Gap(8).Background(safe.Background).TextColor(safe.Text).Children(func() {
 			ui.Row(c).FillWidth().Gap(8).AlignItems(ui.Center).Children(func() {
 				ui.Text(c, frame.Text("主题编辑器")).Bold().FontSize(18).Grow(1)
@@ -143,11 +148,11 @@ func (r *Runtime) Render(c *ui.Context, frame themeview.Snapshot) Report {
 					r.emit(themeview.Preview, "", "", "", "button", on)
 				}
 			})
-			r.menu(c, "groups", v.GroupLabel, themeview.Group, frame.Groups()).Label(frame.Text("颜色分组"))
 			var search ui.Element
 			ui.Row(c).FillWidth().Gap(8).AlignItems(ui.Center).Children(func() {
+				r.menu(c, "groups", v.GroupLabel, themeview.Group, frame.Groups()).Label(frame.Text("颜色分组")).Shrink(0)
 				searchEdit := viewui.TextInput(c, "theme/query", v.QueryLifetime, v.Query, viewui.TextDecoration{Decorated: v.InputDecorated, Border: v.InputBorder})
-				search = searchEdit.Element.FillWidth().MinWidth(0).Placeholder(frame.Text("搜索颜色")).Label(frame.Text("搜索颜色"))
+				search = searchEdit.Element.Grow(1).Basis(0).Shrink(1).MinWidth(0).Placeholder(frame.Text("搜索颜色")).Label(frame.Text("搜索颜色"))
 				r.report.Inputs = append(r.report.Inputs, Input{"theme/query", search})
 				if search.Changed() {
 					r.emit(themeview.Filter, "query", searchEdit.Value, "", "button", false)
@@ -169,6 +174,7 @@ func (r *Runtime) Render(c *ui.Context, frame themeview.Snapshot) Report {
 				}
 				if v.Query != "" && r.quiet(c, "×", "clear").Label(frame.Text("清除")).Clicked() {
 					r.emit(themeview.Filter, "query", "", "", "button", false)
+					search.Focus()
 				}
 				only := v.ModifiedOnly
 				if ui.Checkbox(c.Key(v.Token+":modified"), &only, frame.Text("仅已修改")).Tooltip(frame.Text("相对基础主题已修改")).Changed() {
@@ -176,21 +182,30 @@ func (r *Runtime) Render(c *ui.Context, frame themeview.Snapshot) Report {
 				}
 			})
 			c.OnShortcut(ui.Cmd, ui.KeyF, func() { search.Focus() })
-			ui.Scroll(c).TrackScroll(&r.scroll).Height(max(float32(36), height-280)).FillWidth().Children(func() {
-				ui.Column(c).FillWidth().Gap(2).Children(func() {
+			listHeight := height - 255
+			if v.Job.Busy || v.Job.Error != "" {
+				listHeight -= 32
+			}
+			ui.Scroll(c).TrackScroll(&r.scroll).Height(max(float32(40), listHeight)).FillWidth().Children(func() {
+				ui.Column(c).FillWidth().Padding(0, 12, 0, 0).Gap(2).Children(func() {
 					rows := frame.Rows()
 					if len(rows) == 0 {
 						ui.Text(c, frame.Text("没有匹配的颜色")).TextColor(safe.TextMuted)
 					}
 					for _, row := range rows {
-						ui.Row(c.Key(row.ID)).FillWidth().Gap(6).AlignItems(ui.Center).Children(func() {
+						entry := ui.Row(c.Key(row.ID)).FillWidth().Gap(6).AlignItems(ui.Center)
+						if row.Selected && reveal {
+							entry.ScrollIntoView()
+						}
+						entry.Children(func() {
 							mark := " "
 							if row.Modified {
 								mark = "•"
 							}
 							ui.Text(c, mark).Width(8).TextColor(safe.Accent).Tooltip(frame.Text("相对基础主题已修改"))
 							col := row.Color
-							if ui.ColorWell(c.Key(v.Scene+":"+row.ID+":color"), &col).Size(18, 18).Label(row.ID + " color").Disabled(v.Busy).Changed() {
+							// ColorWell sizes its fixed swatch plus the theme padding and border.
+							if ui.ColorWell(c.Key(v.Scene+":"+row.ID+":color"), &col).Label(row.ID + " color").Disabled(v.Busy).Changed() {
 								hex := fmt.Sprintf("#%02x%02x%02x%02x", col.R, col.G, col.B, col.A)
 								if col.A == 255 {
 									hex = hex[:7]
@@ -206,7 +221,23 @@ func (r *Runtime) Render(c *ui.Context, frame themeview.Snapshot) Report {
 				})
 			})
 			ui.Row(c).FillWidth().Gap(6).AlignItems(ui.Center).Children(func() {
+				visible := false
+				for _, row := range frame.Rows() {
+					if row.Selected {
+						visible = true
+						break
+					}
+				}
+				if !visible && v.Role != "" {
+					ui.Text(c, frame.Text("筛选外")).TextColor(safe.Warning).FontSize(11).Shrink(0)
+				}
 				ui.Text(c, v.RoleLabel).Grow(1).MinWidth(0).SingleLine().Ellipsis("…").Tooltip(v.Role)
+				if !visible && v.Role != "" && r.quiet(c, frame.Text("显示此项"), "show-role").Tooltip(frame.Text("显示当前颜色")).Clicked() {
+					r.emit(themeview.Filter, "current", v.Role, "", "button", false)
+				}
+				if v.Error == "" && v.Warning != "" && w > 520 {
+					ui.Text(c, "Aa").FontSize(12).Padding(3, 7).Radius(3).TextColor(v.SampleText).Background(v.SampleBackground).Border(1, safe.Border).Tooltip(v.Warning).Shrink(0)
+				}
 				hexEdit := viewui.TextInput(c, "theme/hex", v.HexLifetime, v.Hex, viewui.TextDecoration{Decorated: v.InputDecorated, Border: v.InputBorder})
 				hex := hexEdit.Element.Width(112).MinWidth(0).Label(frame.Text("颜色值")).Disabled(v.Busy)
 				r.report.Inputs = append(r.report.Inputs, Input{"theme/hex", hex})
@@ -221,12 +252,13 @@ func (r *Runtime) Render(c *ui.Context, frame themeview.Snapshot) Report {
 					r.emit(themeview.Reset, "", "", v.Role, "button", false)
 				}
 			})
-			if v.Error != "" {
-				ui.Text(c, v.Error).TextColor(safe.Danger).SingleLine()
-			}
-			if v.Warning != "" {
-				ui.Text(c, v.Warning).FontSize(11).TextColor(safe.Warning)
-			}
+			ui.Row(c).Height(17).Shrink(0).FillWidth().MinWidth(0).AlignItems(ui.Center).Children(func() {
+				if v.Error != "" {
+					ui.Text(c, v.Error).FontSize(11).TextColor(safe.Danger).SingleLine().Ellipsis("…").MinWidth(0).Shrink(1).Tooltip(v.Error)
+				} else if v.Warning != "" {
+					ui.Text(c, v.Warning).FontSize(11).TextColor(safe.Warning).SingleLine().Ellipsis("…").MinWidth(0).Shrink(1).Tooltip(v.Warning)
+				}
+			})
 			if v.Job.Busy {
 				ui.Row(c).Padding(3, 7).Gap(8).Children(func() {
 					ui.Text(c, v.Job.Label).TextColor(safe.TextMuted)
@@ -239,10 +271,10 @@ func (r *Runtime) Render(c *ui.Context, frame themeview.Snapshot) Report {
 				ui.Text(c, v.Job.Error).SingleLine().Ellipsis("…").FillWidth().TextColor(safe.Danger).Padding(5).Tooltip(v.Job.Detail)
 			}
 			ui.Row(c).FillWidth().Gap(8).Children(func() {
-				ui.Box(c).Grow(1)
 				if r.quiet(c, frame.Text("全部还原"), "reset-all").Clicked() {
 					r.emit(themeview.Reset, "", "", "", "button", false)
 				}
+				ui.Box(c).Grow(1)
 				if r.quiet(c, frame.Text("取消"), "cancel").Clicked() {
 					r.emit(themeview.Cancel, "", "", "", "button", false)
 				}

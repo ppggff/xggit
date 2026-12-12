@@ -60,7 +60,10 @@ func (a *App) consumeThemeReport(f themeFrame, report themeui.Report) error {
 			continued = true
 		case themeview.Filter:
 			id = "theme.filter"
-			if action.Name == "query" {
+			if action.Name == "current" && action.Value == v.Role && v.Role != "" {
+				args["query"] = v.Role
+				args["modifiedOnly"] = false
+			} else if action.Name == "query" {
 				args["query"] = action.Value
 			} else if action.Name == "modifiedOnly" {
 				args["modifiedOnly"] = action.Enabled

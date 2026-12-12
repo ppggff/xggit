@@ -80,11 +80,13 @@ type Edge struct {
 	Focused        bool
 }
 type Badge struct {
+	Icon                string
 	Key, Label, Tooltip string
 	Color, Background   ui.Color
 	Menu                []MenuItem
 }
 type Row struct {
+	BodyMatch                                                                                    bool
 	Dimmed                                                                                       bool
 	OID, Key, Subject, MessageTooltip, Author, Committer, AuthorTooltip, Date, DateTooltip, Hash string
 	SubjectMatches, AuthorMatches                                                                []TextRange
@@ -105,6 +107,7 @@ type NamedControl struct {
 	Control Control
 }
 type Condition struct {
+	IsPath              bool
 	LaneColor           ui.Color
 	Accessible, Icon    string
 	Remove              Control
@@ -138,6 +141,8 @@ type Reading struct {
 }
 type Values struct {
 	NoRecordHover, NoRowHover                                                                                             bool
+	ComparisonOld, ComparisonNew, OldLabel, NewLabel                                                                      string
+	ComparisonOpen                                                                                                        bool
 	ComparisonView                                                                                                        string
 	LocateMode, LocalSearch                                                                                               bool
 	SearchMode                                                                                                            []MenuItem
@@ -147,7 +152,7 @@ type Values struct {
 	Query, Path, Since, Until, RecordFilter                                                                               Field
 	Kind                                                                                                                  string
 	Kinds                                                                                                                 []Choice
-	Regexp, OnlyFile, Follow, FileHistory, FiltersOpen, RecordsOpen                                                       bool
+	Regexp, OnlyFile, Follow, FileHistory, FiltersOpen, ConditionsHidden, RecordsOpen                                     bool
 	Shallow, ShowRegexp                                                                                                   bool
 	Empty, CodeRevision, Count, CountTooltip, Scope, JobError, SelectionWarning                                           string
 	Search, ClearQuery, RegexpControl, Records, Filters, AddFilter, CloseFilters, OnlyFileControl, FollowControl, Compare Control
@@ -296,8 +301,8 @@ func (s Snapshot) Row(index int) Row {
 		}
 		if focus.Active && !focus.Badges && !row.Head {
 			for i := range row.Badges {
-				row.Badges[i].Color.A = 110
-				row.Badges[i].Background.A = 55
+				row.Badges[i].Color.A = 200
+				row.Badges[i].Background.A = 64
 			}
 		}
 	}

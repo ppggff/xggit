@@ -136,7 +136,7 @@ func TestReferenceOnlyFilterUsesToolbarMenu(t *testing.T) {
 		a.bindDiagnosticServices(c)
 		ui.Column(c).Fill().Children(func() { a.historyView(c, s, p) })
 	}, 500, 300)
-	if err := tt.Click("筛选 · 2"); err != nil {
+	if err := tt.Click("条件 · 2"); err != nil {
 		t.Fatal(err)
 	}
 	if err := tt.ChooseMenuItem("路径与日期…"); err != nil {

@@ -30,7 +30,7 @@ func pageHeaderRefreshBusy(s *session, p *page) bool {
 func (a *App) pageHeaderToken(s *session, p *page) string {
 	tabs := []any{}
 	for _, tab := range s.pages.All() {
-		tabs = append(tabs, []any{tab.id, tab.commandInstance, tab.title, tab.notice})
+		tabs = append(tabs, []any{tab.id, tab.commandInstance, tab.title, tab.scope, tab.notice})
 	}
 	trail := []any{}
 	for _, visit := range s.navigation.visits {
@@ -74,10 +74,24 @@ func (a *App) projectPageHeader(c *ui.Context, s *session) pageHeaderFrame {
 		return pageview.Control{IconColor: color, Key: key, Label: tr(c, label), Tooltip: tr(c, label), Icon: icon, Disabled: disabled, Selected: selected}
 	}
 	tabs := []pageview.Tab{}
+	counts := map[string]int{}
+	for _, tab := range s.pages.All() {
+		if tab.kind == "working" {
+			counts[tab.title]++
+		}
+	}
+	occurrence := map[string]int{}
 	for _, tab := range s.pages.All() {
 		key := "activate:" + tab.id
 		f.requests[key] = UICommandRequest{Version: UICommandSchema, ID: "page.activate", Arguments: commandArguments(uiCommandArgs{Page: tab.id}), Source: "button"}
 		item := pageview.Tab{Incarnation: tab.commandInstance, ID: tab.id, Title: a.pageTitle(tab), Notice: tr(c, tab.notice), ActivateKey: key}
+		if tab.kind == "working" && counts[tab.title] > 1 {
+			item.Title += " · " + tr(c, worktreeCommentScopeLabel(tab.scope))
+			occurrence[item.Title]++
+			if n := occurrence[item.Title]; n > 1 {
+				item.Title += fmt.Sprintf(" (%d)", n)
+			}
+		}
 		for i, entry := range [...]struct{ label, mode string }{
 			{"关闭其他标签", "others"}, {"关闭右侧所有标签", "right"}, {"关闭左侧所有标签", "left"},
 		} {

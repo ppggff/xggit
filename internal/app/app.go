@@ -430,6 +430,8 @@ type page struct {
 	filterTreeActive                         bool
 	filterTreeOpen                           []string
 	treeLabels                               map[string]string
+	pathHints                                map[string]string
+	workingCounts                            map[string]int
 	restoreIdentity                          *savedPage
 	restore, restoreDetail                   *savedPage
 	restoreFile                              string
@@ -442,6 +444,7 @@ type page struct {
 	diffContext                              string
 	infoOpen                                 bool
 	zoom                                     float32
+	imageFit                                 bool
 	repo                                     *gitread.Repo
 	title, kind                              string
 	historyJob, detailJob, statsJob, fileJob job
@@ -1495,6 +1498,10 @@ func (p *page) buildTree() {
 	p.filesRevealSerial++
 	p.treeProjection++
 	p.beginTreeFilter()
+	p.pathHints = nil
+	if p.mode == 0 || p.flatFiles {
+		p.pathHints = distinguishingPaths(p.files)
+	}
 	if p.mode == 1 && p.directory != nil && !p.wholeTree && !p.flatFiles {
 		p.buildDirectoryTree()
 		p.revealTreeFilter()

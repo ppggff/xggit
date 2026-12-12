@@ -59,6 +59,15 @@ func Render(c *ui.Context, m Model, inputs ...*InputRuntime) []Action {
 				Created: t.Created, CreatedBy: t.Actor.Name, LastActivity: max(t.Created, t.Updated)})
 		}
 	}
+	outside := m.SelectedEntry != nil
+	if outside {
+		for _, row := range rows {
+			if row.ID == m.SelectedEntry.ID {
+				outside = false
+				break
+			}
+		}
+	}
 	listY := m.ListScroll
 	var reveal uint64
 	reading := m.DiscussionReading
@@ -94,6 +103,9 @@ func Render(c *ui.Context, m Model, inputs ...*InputRuntime) []Action {
 						}
 						ui.RichText(c, viewui.HighlightedSpans(heading, ranges, m.MatchBackground, m.MatchText)...).
 							Bold().SingleLine().Ellipsis("…").Grow(1).MinWidth(0).Tooltip(heading)
+						if outside {
+							ui.Text(c, m.Text("筛选外")).FontSize(10).TextColor(c.Theme().Warning).Shrink(0)
+						}
 						if todoSourceLink(c, m, entry.Anchor) {
 							emit("comment.locate", Input{Target: entry.ID})
 						}
@@ -174,6 +186,13 @@ func Render(c *ui.Context, m Model, inputs ...*InputRuntime) []Action {
 	root.Children(func() {
 		if m.Error != "" {
 			ui.Text(c, m.Error).TextColor(c.Theme().Danger)
+			return
+		}
+		if m.HeaderOnly() {
+			r := commentRenderer{model: m, inputRuntime: inputRuntime}
+			root.Padding(5, 10)
+			r.header(c)
+			actions = append(actions, r.actions...)
 			return
 		}
 		if m.Compact {
@@ -290,9 +309,22 @@ func Render(c *ui.Context, m Model, inputs ...*InputRuntime) []Action {
 			list.Selected = &selected
 			list.Key = func(i int) any { return rows[i].ID }
 			ui.Column(c).Fill().MinHeight(0).Clip().Children(func() {
+				if len(rows) == 0 {
+					ui.Row(c).FillWidth().Padding(8, 10).Gap(8).AlignItems(ui.Center).Children(func() {
+						filtered := hasTag || m.Filter != "" || m.Branch != "" || m.Query != ""
+						text := m.Text("暂无待处理事项，点 + 新建")
+						if filtered {
+							text = m.Text("没有符合当前筛选的 Todo")
+						}
+						ui.Text(c, text).TextColor(c.Theme().TextMuted).FontSize(12).SingleLine().Ellipsis("…").MinWidth(0).Shrink(1)
+						if filtered && !hasTag && m.Branch == "" && ui.Button(c.Key("clear-empty-filter"), m.Text("清除条件")).Tooltip(m.Text("清除搜索和状态筛选")).Clicked() {
+							emit("collaboration.view", Input{Kind: "filter"})
+						}
+					})
+				}
 				// Clip MyGo's built-in header and its divider above the list viewport.
 				var table ui.Element
-				viewui.ListHover(c, m.NoRowHover).Grow(1).FillWidth().Children(func() {
+				viewui.ListHover(c, m.NoRowHover).Grow(1).FillWidth().Clip().Children(func() {
 					table = ui.Table(c.Key("todos"), list, todoColumns(), len(rows), func(i, col int) {
 						e := rows[i]
 						match := m.SearchMatches[e.ID]
@@ -462,6 +494,9 @@ func renderComposer(c *ui.Context, m Model, inputRuntime *InputRuntime) []Action
 			in := viewui.TextInput(c, "title", m.Scene+"/"+d.DraftID, d.Title, viewui.TextDecoration{})
 			in.Element.Label(m.Text("Todo 标题")).Placeholder(m.Text("事项标题"))
 			if inlineTodo {
+				if m.Publish == "todo.create" {
+					ui.Text(c, m.Text("新建中")).FontSize(10).TextColor(c.Theme().TextMuted).Shrink(0)
+				}
 				in.Element.Grow(1).MinWidth(0).Height(18).Padding(0).
 					Border(0, c.Theme().Border).Background(c.Theme().Surface).FontWeight(600)
 			} else {
@@ -487,7 +522,16 @@ func renderComposer(c *ui.Context, m Model, inputRuntime *InputRuntime) []Action
 			} else if noteEditor {
 				in.Label(m.Text("引用说明")).Placeholder(m.Text("填写引用说明…")).Height(72).Padding(2, 4)
 			} else {
-				in.Label(m.Text("讨论草稿")).Placeholder(m.Text("输入内容…")).Height(52).Padding(2, 4)
+				height := float32(52)
+				if m.Compact {
+					// Match the wrapped body without changing the native input or its scroll state.
+					height = 64
+					if w := in.Bounds().W - 10; w > 0 && value != "" {
+						_, measured := c.MeasureText(w, ui.Span{Text: value, Size: c.Theme().FontSize})
+						height = min(136, max(height, measured+12))
+					}
+				}
+				in.Label(m.Text("讨论草稿")).Placeholder(m.Text("输入内容…")).Height(height).Padding(2, 4)
 			}
 			if inputRuntime != nil {
 				inputRuntime.body = observation

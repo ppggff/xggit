@@ -20,20 +20,21 @@ func historyRowSource(r *Report, rel string, file *ast.File) {
 		}
 	}
 	api := map[string][2][]string{
-		"FromPublished": {{"graph.Layout", "*graph.CommitIndex", "map[string]bool", "map[string]bool", "*regexp.Regexp", "*regexp.Regexp"}, {"Document"}},
-		"Freeze":        {{"graph.Layout", "map[string]bool", "map[string]bool", "*regexp.Regexp", "*regexp.Regexp"}, {"Document"}},
-		"Count":         {{}, {"int"}},
-		"Index":         {{"string"}, {"int", "bool"}},
-		"OID":           {{"int"}, {"string"}},
-		"Commit":        {{"int"}, {"gitread.Commit"}},
-		"Lane":          {{"int"}, {"string", "int", "int", "bool", "bool", "bool"}},
-		"ParentLink":    {{"int"}, {"int", "int", "bool"}},
-		"EdgeCount":     {{"int"}, {"int"}},
-		"Edge":          {{"int", "int"}, {"graph.Edge"}},
-		"Matches":       {{"string", "bool"}, {"[][]int"}},
-		"RelativeTime":  {{"int64", "time.Time"}, {"string"}},
-		"Date":          {{"gitread.Commit", "time.Time"}, {"string"}},
-		"Person":        {{"gitread.Commit"}, {"string"}},
+		"FromPublished":     {{"graph.Layout", "*graph.CommitIndex", "map[string]bool", "map[string]bool", "*regexp.Regexp", "*regexp.Regexp"}, {"Document"}},
+		"Freeze":            {{"graph.Layout", "map[string]bool", "map[string]bool", "*regexp.Regexp", "*regexp.Regexp"}, {"Document"}},
+		"Count":             {{}, {"int"}},
+		"Index":             {{"string"}, {"int", "bool"}},
+		"OID":               {{"int"}, {"string"}},
+		"Commit":            {{"int"}, {"gitread.Commit"}},
+		"Lane":              {{"int"}, {"string", "int", "int", "bool", "bool", "bool"}},
+		"ParentLink":        {{"int"}, {"int", "int", "bool"}},
+		"EdgeCount":         {{"int"}, {"int"}},
+		"Edge":              {{"int", "int"}, {"graph.Edge"}},
+		"Matches":           {{"string", "bool"}, {"[][]int"}},
+		"RelativeTime":      {{"int64", "time.Time"}, {"string"}},
+		"Date":              {{"gitread.Commit", "time.Time"}, {"string"}},
+		"Person":            {{"gitread.Commit"}, {"string"}},
+		"FirstMessageMatch": {{"string"}, {"int", "int"}},
 	}
 	for _, decl := range file.Decls {
 		if g, ok := decl.(*ast.GenDecl); ok && g.Tok == token.VAR {

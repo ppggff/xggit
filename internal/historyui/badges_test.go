@@ -15,7 +15,7 @@ func testBadges() []historyview.Badge {
 func testRefBadges(c *ui.Context, badges []historyview.Badge, width float32) {
 	p := pane{values: historyview.Values{HoverAllowed: true}}
 	p.frame = historyview.New(p.values, nil, historyview.Style{}, nil, nil)
-	p.badges(c, historyview.Row{OID: "a", Badges: badges}, width)
+	p.badges(c, historyview.Row{OID: "a", Badges: badges}, "", width)
 }
 func testReferenceTooltip(c *ui.Context, anchor ui.Element, badges []historyview.Badge) {
 	p := pane{values: historyview.Values{HoverAllowed: true}}

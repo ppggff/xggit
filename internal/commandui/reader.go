@@ -141,7 +141,7 @@ func (r *pane) findPanel(c *ui.Context, bar ui.Element, f *stdreader.FindBar, fr
 					on := option.On
 					b := ui.ToggleBase(c, &on).Size(20, 20).Shrink(0).Radius(3).KeepFocus().Label(r.frame.Text(option.Label)).Tooltip(r.frame.Text(option.Label))
 					if on {
-						b.Background(t.Accent.Alpha(.2)).TextColor(t.Accent)
+						b.Background(t.Selection).TextColor(t.Text).Border(1, t.Focus)
 					} else if b.Hovered() {
 						b.Background(t.SurfaceHover)
 					}
@@ -178,7 +178,11 @@ func (r *pane) goToPanel(c *ui.Context, bar ui.Element, g *stdreader.GoToLineBar
 				r.readerEvent(frame, ReaderIntent{Mode: "goto.close"}, "button")
 			}
 		})
-		pos := g.Cursor()
-		ui.Text(c, fmt.Sprintf("%d / %d · %d", pos.Line+1, g.LineCount(), pos.Col+1)).FontSize(10).TextColor(t.TextMuted).SingleLine().FillWidth().Clip()
+		status, valid := g.Status(r.frame.Text("当前 %d 行 · %d 列   共 %d 行"), r.frame.Text("请输入有效位置（1–%d 行）"))
+		color := t.TextMuted
+		if !valid {
+			color = t.Danger
+		}
+		ui.Text(c, status).FontSize(11).TextColor(color).SingleLine().Ellipsis("…").FillWidth().Tooltip(status)
 	})
 }

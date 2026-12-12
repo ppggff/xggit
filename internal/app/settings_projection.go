@@ -90,10 +90,15 @@ func (a *App) settingsProjection(c *ui.Context) settingsFrame {
 		i := add(name, label, "", label, settingsview.Number)
 		fields[i].InputKey = "settings/" + name
 		fields[i].Lifetime = a.textLifetime(fields[i].InputKey)
+		fields[i].Invalid = state.Initialized && !state.Valid
+		if fields[i].Invalid {
+			fields[i].Tooltip = fmt.Sprintf(t("请输入 %g 到 %g 之间的数字"), lo, hi)
+		}
 		fields[i].NumberKey = key
 		fields[i].NumberValue, fields[i].Low, fields[i].High, fields[i].NumberState = value, lo, hi, state
 	}
 	i := add("language", "语言 / Language", d.Language, "", settingsview.Segmented)
+	fields[i].Header = t("界面外观")
 	fields[i].Options = []settingsview.Choice{choice("zh-Hans", "简体中文"), choice("en", "English")}
 	i = add("theme", "主题", d.Theme, themeLabel(d.Theme), settingsview.Theme)
 	for _, theme := range a.themeSummaries(c.Locale()) {
@@ -118,11 +123,17 @@ func (a *App) settingsProjection(c *ui.Context) settingsFrame {
 	toggle("automationEnabled", "本机 CLI 连接", "启用 xggitctl", enabled)
 	toggle("automationContentRead", "正文读取", "允许读取已加载正文", content)
 	toggle("activityMotion", "活动光点动画", "启用动画", motion)
+	options := []settingsview.Choice{}
+	for n := 0; n <= 5; n++ {
+		options = append(options, choice(fmt.Sprint(n), fmt.Sprint(n)))
+	}
+	menu("toolbarSlots", "标题栏快捷入口数", fmt.Sprint(slots), fmt.Sprint(slots), options, false)
 	autoUpdateChecks := !a.prefs.AutoUpdateChecksDisabled
 	if d.AutoUpdateChecks != nil {
 		autoUpdateChecks = *d.AutoUpdateChecks
 	}
-	toggle("autoUpdateChecks", "", "自动检查更新", autoUpdateChecks)
+	i = toggle("autoUpdateChecks", "检查方式", "自动检查更新", autoUpdateChecks)
+	fields[i].Header = t("更新检查")
 	interval := d.AutoUpdateCheckIntervalHours
 	if interval == 0 {
 		interval = a.prefs.AutoUpdateCheckIntervalHours
@@ -153,11 +164,6 @@ func (a *App) settingsProjection(c *ui.Context) settingsFrame {
 		i := toggle(option.field, "", option.label, !slices.Contains(d.ListHoverDisabled, option.list))
 		fields[i].Standalone = true
 	}
-	options := []settingsview.Choice{}
-	for n := 0; n <= 5; n++ {
-		options = append(options, choice(fmt.Sprint(n), fmt.Sprint(n)))
-	}
-	menu("toolbarSlots", "标题栏快捷入口数", fmt.Sprint(slots), fmt.Sprint(slots), options, false)
 	hover := normalizeHoverModifier(d.HoverModifier)
 	options = []settingsview.Choice{choice("always", t("直接显示")), choice("shift", t("按住 Shift")), choice("alt", t("按住 Option / Alt"))}
 	label := ""
@@ -166,8 +172,11 @@ func (a *App) settingsProjection(c *ui.Context) settingsFrame {
 			label = o.Label
 		}
 	}
-	menu("hoverModifier", "提交悬停预览", hover, label, options, false)
+	i = menu("hoverModifier", "提交悬停预览", hover, label, options, false)
+	fields[i].Header = t("提交与分支")
 	fields[len(fields)-1].Tooltip = t("普通按钮和完整文本提示直接显示；此设置仅控制提交与引用的丰富预览")
+	number("hashLength", "短 hash 长度")
+	number("graphLaneSpacing", "分支图横向间距")
 	options = nil
 	label = fmt.Sprint(d.HistoryBatch)
 	for _, n := range []int{100, 200, 500, 1000, 0} {
@@ -189,7 +198,8 @@ func (a *App) settingsProjection(c *ui.Context) settingsFrame {
 	for _, n := range []int{0, 10000, 50000, 100000, 500000, -1} {
 		fields[i].Options = append(fields[i].Options, choice(autoLimitText(n, c.Locale()), autoLimitText(n, c.Locale())))
 	}
-	text("font", "代码字体", "settings/font", d.Font, "代码字体")
+	i = text("font", "代码字体", "settings/font", d.Font, "代码字体")
+	fields[i].Header = t("字体与排版")
 	number("fontSize", "字号")
 	fontSizes := []settingsview.Choice{choice("0", t("默认字号"))}
 	for size := 9; size <= 30; size++ {
@@ -201,6 +211,7 @@ func (a *App) settingsProjection(c *ui.Context) settingsFrame {
 		familyKey := key + ".family"
 		at := text(familyKey, fmt.Sprintf(t("%s字体"), label), "settings/"+familyKey, value.Family, fmt.Sprintf(t("%s字体"), label))
 		fields[at].Placeholder = t("默认字体")
+		fields[at].Region = label
 		sizeLabel := t("默认字号")
 		if value.Size != 0 {
 			sizeLabel = fmt.Sprintf(t("%d 点"), value.Size)
@@ -215,15 +226,15 @@ func (a *App) settingsProjection(c *ui.Context) settingsFrame {
 		options = append(options, choice(value, diffContextLabel(c, value)))
 	}
 	context := defaultDiffContext(d.DiffContext)
-	menu("diffContext", "新页 Diff 上下文", context, diffContextLabel(c, context), options, false)
-	toggle("showWhitespace", "", "新页显示不可见字符", d.ShowWhitespace)
-	number("hashLength", "短 hash 长度")
-	number("graphLaneSpacing", "分支图横向间距")
+	i = menu("diffContext", "新页 Diff 上下文", context, diffContextLabel(c, context), options, false)
+	fields[i].Header = t("差异显示")
+	toggle("showWhitespace", "不可见字符", "新页显示", d.ShowWhitespace)
 	i = add("columns", "新页 Diff", fmt.Sprint(2-d.Layout), "", settingsview.Segmented)
 	fields[i].Options = []settingsview.Choice{choice("2", t("双栏")), choice("1", t("单栏"))}
 	i = add("diffMarkerPosition", "Diff 增删标记位置", normalizedDiffMarkerPosition(d.DiffMarkerPosition), "", settingsview.Segmented)
 	fields[i].Options = []settingsview.Choice{choice(diffMarkerFixed, t("固定栏")), choice(diffMarkerNative, t("原生行首"))}
-	toggle("diffWrap", "", "新页 Diff 自动换行", d.Wrap)
+	i = toggle("diffWrap", "", "新页 Diff 自动换行", d.Wrap)
+	fields[i].Header = t("自动换行")
 	toggle("sourceWrap", "", "新页源码自动换行", sourceWrapValue(d.Wrap, d.SourceWrap))
 	toggle("blameWrap", "", "Blame 自动换行", d.BlameWrap)
 	toggle("searchContextWrap", "", "搜索上下文自动换行", d.SearchContextWrap)
@@ -305,11 +316,31 @@ func (a *App) settingsProjection(c *ui.Context) settingsFrame {
 		v.Git.CancelKey = f.gitIdentity
 	}
 	v.SaveDisabled = !v.AutoLimitValid || !v.NumbersValid || a.git.job.busy || pathError != nil
-	if !v.NumbersValid {
-		v.ValidationMessage = t("阅读与 Diff 或诊断中有未完成的数字输入")
+	invalidCount := 0
+	for i, field := range fields {
+		if field.Name == "gitExecutable" && pathError != nil {
+			fields[i].Invalid = true
+		}
+		if !fields[i].Invalid {
+			continue
+		}
+		invalidCount++
+		if v.InvalidField != "" {
+			continue
+		}
+		v.InvalidField = field.Name
+		for _, category := range settingsview.Categories() {
+			if settingsview.FieldCategory(field.Name) == category.Value {
+				v.ValidationMessage = t(category.Label) + " › " + field.Label
+				break
+			}
+		}
 	}
-	if !v.AutoLimitValid || pathError != nil {
-		v.ValidationMessage = t("仓库与加载中有无效设置，请检查后保存")
+	if invalidCount > 0 {
+		v.ValidationMessage = t("请检查") + "  " + v.ValidationMessage
+		if invalidCount > 1 {
+			v.ValidationMessage += fmt.Sprintf(t("（共 %d 项）"), invalidCount)
+		}
 	}
 	labels := map[string]string{}
 	for _, category := range settingsview.Categories() {
@@ -319,7 +350,7 @@ func (a *App) settingsProjection(c *ui.Context) settingsFrame {
 		}
 	}
 
-	for _, key := range []string{"切换分类不会保存或丢弃修改", "设置分类", "设置", "版本与更新", "连接配置", "复制给 AI", "实例 ID", "编辑主题", "加载上限预设", "探测版本", "读取中…", "取消", "诊断控制台", "保存", "阅读设置选项", "搜索设置项", "清除设置搜索", "没有匹配的设置项", "设置搜索结果", "请完成数字输入，并保持在允许范围内", "上限可填写 1–1000000000，或选择关闭/无限", "关闭保存不会立即删除旧日志；可在控制台清空。详细内容默认关闭，导出前请检查。", "func 示例() { return 42 }"} {
+	for _, key := range []string{"全部分类", "阅读列表", "导航与查找", "管理面板", "关闭", "代码预览", "切换分类不会保存或丢弃修改", "设置分类", "设置", "版本与更新", "连接配置", "复制给 AI", "实例 ID", "编辑主题", "加载上限预设", "探测版本", "读取中…", "取消", "诊断控制台", "保存", "阅读设置选项", "搜索设置项", "清除设置搜索", "没有匹配的设置项", "设置搜索结果", "请完成数字输入，并保持在允许范围内", "上限可填写 1–1000000000，或选择关闭/无限", "关闭保存不会立即删除旧日志；可在控制台清空。详细内容默认关闭，导出前请检查。", "func 示例() { return 42 }"} {
 		labels[key] = t(key)
 	}
 	f.model = settingsview.New(v, fields, labels)

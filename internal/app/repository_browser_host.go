@@ -82,7 +82,7 @@ func (a *App) repositoryBrowserProjection(c *ui.Context) connectionview.Snapshot
 		}},
 	)
 	labels := map[string]string{}
-	for _, key := range []string{"打开仓库", "选择仓库目录", "位置", "前往", "刷新", "正在读取目录…", "取消", "打开", "选择", "没有匹配的文件夹", "文件夹", "显示隐藏文件夹", "隐藏文件夹"} {
+	for _, key := range []string{"当前目录", "↵ 进入目录", "打开仓库", "选择仓库目录", "位置", "前往", "刷新", "正在读取目录…", "取消", "打开", "选择", "没有匹配的文件夹", "文件夹", "显示隐藏文件夹", "隐藏文件夹"} {
 		labels[key] = t(key)
 	}
 	var icons []connectionview.Icon

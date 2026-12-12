@@ -35,7 +35,7 @@ func TestCommitTooltipWideAndBounded(t *testing.T) {
 	if !ok || body.W < 600 || body.W > 680 || body.H > 380 {
 		t.Fatalf("tooltip bounds %v found %v", body, ok)
 	}
-	if !tt.HasText("复制完整 message") || !tt.HasText("复制完整 hash") {
+	if !tt.HasText("复制提交信息") || !tt.HasText("复制提交号") {
 		t.Fatal("missing interactive actions")
 	}
 }
@@ -72,13 +72,13 @@ func TestCommitHoverCardCanEnterScrollCopyAndDismiss(t *testing.T) {
 	if bytes.Equal(before, tt.Image().Pix) {
 		t.Fatal("scrolling did not change rendered body")
 	}
-	if err := tt.Click("复制完整 hash"); err != nil {
+	if err := tt.Click("复制提交号"); err != nil {
 		t.Fatal(err)
 	}
 	if lastHoverCopy.Kind != historyview.Copy || lastHoverCopy.Target != co.OID || lastHoverCopy.Name != "hash" {
 		t.Fatal("hash not copied")
 	}
-	if err := tt.Click("复制完整 message"); err != nil {
+	if err := tt.Click("复制提交信息"); err != nil {
 		t.Fatal(err)
 	}
 	if lastHoverCopy.Kind != historyview.Copy || lastHoverCopy.Target != co.OID || lastHoverCopy.Name != "message" {

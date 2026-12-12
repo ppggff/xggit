@@ -95,8 +95,8 @@ type Reading struct {
 	Version  uint64
 }
 type Style struct {
-	MenuDecorated, InputDecorated, PrimaryDecorated                             bool
-	MenuBorder, InputBorder, Primary, PrimaryHover, PrimaryPressed, PrimaryText ui.Color
+	MenuDecorated, InputDecorated, PrimaryDecorated                                       bool
+	MenuBorder, InputBorder, Primary, PrimaryHover, PrimaryPressed, PrimaryText, LinkText ui.Color
 }
 type Icon struct {
 	Name  string
@@ -107,7 +107,7 @@ type Values struct {
 	NoRowHover                                                                                                          bool
 	Scene, PanelToken, DraftToken, Target, ProfileKind, Section, Query, Mode, Order, Selected, QueryLifetime, RowsToken string
 	Open, Available, Busy, EditorDisabled                                                                               bool
-	Error, InteractionError, CheckVersion, Validation, ProbeVersion                                                     string
+	EditorTitle, Error, InteractionError, CheckVersion, Validation, ProbeVersion                                        string
 	ProbeDisabled, OpenDisabled                                                                                         bool
 	BrowserPicking                                                                                                      bool
 	BrowserShowHidden                                                                                                   bool

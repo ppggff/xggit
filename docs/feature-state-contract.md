@@ -228,3 +228,88 @@ Diff 的纵向偏移使用窗口逻辑点。相同布局恢复保存的偏移；
 `history.search` 可从本页完整的同范围载入历史重建普通文本结果。内存基线和匹配跨度属于运行时，默认没有缓存，换范围按已安装结果更新，重启按原查询独立读取，沿用 `appliedQuery` 与 `historyWindow`。展开信息沿用 `layout.panel` 的 `commit-info` 与页面的 `commitInfoOpen`，正文使用应用代码字体和大小。高亮由已应用的搜索条件与 `history.find` 的定位词派生，切页、切换提交或重启后按恢复的页面重新计算。父链接继续提交 `history.locate`。
 
 双击可见标签与 `page.top` 共用页面阅读操作。历史及文件历史回到当前已载入列表的第一行，代码搜索和 Blame 回到各自结果顶部，Todo 回到条目列表顶部，工作区和固定比较回到文件列表顶部。标签详情将正文纵向偏移归零。回顶保留选择、筛选与文件正文，默认阅读位置为顶部。列表位置从 `ui.state.repositories[].pages[].reading` 查询，Todo 沿用该页的 `collaboration.ListScroll`。工作区直接保存和恢复阅读位置。
+
+## 详情最大化与阅读界面
+
+- 最大化由当前标签持有。默认关闭，复用工作区 DetailFocus 和 `layout.detail` 的 `expanded` 参数。详情按钮和最大化时的标题栏还原按钮使用原页目标，`ui.state.repositories[].pages[].detailFocused` 返回该值。切文件、切换 Diff 或源码保留。切到别的标签只显示该标签自己的状态，重启直接安装已保存值。旧版放大状态同样适用。详情被关闭时退出最大化。明确发出 `ui.focus` 到历史、历史搜索、侧栏或侧栏过滤时，原焦点命令同时退出最大化。
+- 侧栏偏好仍属于应用，默认显示，`layout.panel` 的 `sidebar` 保存偏好。最大化只临时遮住侧栏，`ui.state.layout.sidebarVisible` 返回有效可见性，`sidebarPreferredVisible` 返回偏好。还原读取当下偏好，不强制显示，不覆盖分隔尺寸。显式聚焦被偏好隐藏的侧栏仍会按原命令保存显示偏好。文件列表开关仍用 `layout.panel` 的 `files`，`filesVisible`、`effectiveOptions`、`diffSplitPercent` 和 `diff.sources` 继续描述当前页。调整窗口和最大化不发布 `editor.configure`，不改增删标记设置。
+- 页签可见布局、引用明度、表格选中色、文件名省略、工具栏分隔与空态高度均由当前投影派生，不保存独立状态。切页与回顶仍用 `page.activate`、`page.top`，侧栏和文件选择沿用 `sidebar.navigate`、`file.select`，工作区范围沿用 `comparison.configure` 与页面 `scope`。文件名提示随已显示文档更新。重启只恢复原页面选择、范围和阅读位置。
+- 历史筛选以当前页的 `appliedQuery` 和 `inputDrafts` 为准。仅文字、类型和正则均相同时合并单一文本条件，定位和比较搜索除外。保留 `history.search`、`search.input`、`history.condition.remove` 和 `clipboard.copy`。正文命中摘录只体现已加载信息。快速跳转以 `navigation.select` 的当前选择呈现说明，可查询 `ui.state.navigator.selected`。两种展示均不改变查询和选择的原有恢复方式，不新增偏好。
+- 设置继续由 `settings.open`、`settings.edit`、`settings.apply` 和 `panel.close` 管理。预览仅使用应用设置草稿的代码字体和字号，读取 `ui.state.inputDrafts.settings`。分组和预览无额外保存项，切分类保留原草稿，重启沿用工作区的设置恢复。嵌入设置的关闭按钮沿用管理窗口原关闭流程。
+- 空评论标题的 `composer.start` 意图经原挂载提交 `collaboration.view` 的 `edit` 操作，沿用页面 `collaboration` 状态。是否紧凑由当前讨论目标、错误、历史、话题、编辑器与恢复状态派生，切换文件或重启均按原锚点及草稿重算，不重放新建或发布。
+
+## 阅读细节、空结果与面板定位
+
+本轮没有新增设置项或持久化字段。默认由当前内容、焦点、窗口宽度及本地日期派生显示。切换文件、页面、仓库或重启时按下表的所有者重新投影。恢复只安装数据，不触发查询、复制、连接、保存、授权或再次执行命令。以下查询相对于 `ui.state`，页面字段位于 `repositories[].pages[]`。
+
+| 界面 | 状态归属、默认和恢复 | 稳定命令与查询 |
+| --- | --- | --- |
+| 代码搜索、Blame | 默认宽度只在没有手调列宽时生效，显式列布局按标签类型恢复。预览、分段线与短文本跟随页面文档和阅读位置，换文件后重算 | `search.select`、`search.columns`、`blame.select`、`blame.columns`。页面 `searchColumns`、`blameColumns`、`resultNavigation`、`blameNavigation` |
+| 比较与文件历史 | 方向和历史选项属于页面，切文件保留，重启由页面状态恢复。合并完全相同的作者和提交者只影响比较信息的绘制 | `comparison.swap`、`file.history.configure`、`layout.panel`。页面 `comparison`、`onlyFile`、`followRenames`、`comparisonOptions` |
+| 搜索记录与版本文件 | 记录属于仓库，数量按当前记录计算。版本文件面板默认关闭，回车提示仅依赖本次焦点，重启不自动加载 | `search.record.manage`、`navigation.files.load`、`navigation.files.activate`。仓库 `searchRecords` 和工作区 `versionFiles` |
+| Todo 和评论 | 选择、搜索及状态条件属于 Todo 页。无结果时保留原选择和草稿。没有类型及分支条件时可一次清除查询和状态，回到默认未完成列表。时间和筛选外标记不保存，复制无恢复动作 | `collaboration.view` 的 `filter`、`clipboard.copy` 的 `comment-number`。页面 `collaboration` 与仓库讨论投影 |
+| 命令库及表单 | 目标、筛选、阅读位置属于应用面板。仅显式指定目标的打开及选择产生一次显露请求，默认无请求。换页或文件不改变目标，重启安装原列表位置，恢复不滚动到目标 | `commands.library.open`、`commands.library.select`、`commands.library.filter`、`commands.form`。查看 `commandLibrary.selected`、`matching`、`listY`、`detailsY` 和 `commandForm` |
+| 欢迎、仓库和 SSH | 按应用目录与面板草稿投影，默认新增仓库。切换或恢复按已有来源与草稿身份显示提示，不改变连接范围 | `repo.open`、`catalog.activate`、`catalog.add`、`catalog.edit`、`repo.source.configure`、`repo.ssh.probe`、`repo.ssh.open`。查看 `catalog`、`draftForms`、`sshProbe` |
+| 草稿、授权、操作和诊断 | 草稿按原仓库与来源恢复，客户端权限来自实际授权。操作列表和诊断属于应用，显示优先级、说明和警告随筛选及快照重算 | `collaboration.management`、`collaboration.draft.discard`、`collaboration.client`、`operations.select`、`diagnostics.filter`。查看 `managementSection`、`managementClient`、`collaboration`、`operations`、`diagnostics` |
+
+## 子页面布局与紧凑控件
+
+下列入口复用原命令和状态。没有新增设置项或持久化字段。菜单默认收起，布局、截短、筛选外标记与错误提示随当前投影计算。换页、换文件或重启时只安装原有状态，菜单不自动展开，不重放定位、保存、丢弃、授权、复制或重试。表中字段相对 `ui.state`，页面字段位于 `repositories[].pages[]`。
+
+| 界面 | 状态、默认和恢复 | 命令与查询 |
+| --- | --- | --- |
+| 设置 | 分类、查找与无效原文属于应用的设置草稿。切分类和显露字段不提交，默认无定位请求。切文件不改变草稿，重启由原有偏好及草稿恢复 | `settings.edit` 的 `category` 或 `reveal`，`settings.apply`。查 `settingsForm.category`、`settingsForm.revealedField`、`settingsNumbers`、`inputDrafts.settings` |
+| 管理、草稿和授权 | 分区和筛选属于管理面板，草稿与其仓库绑定，授权沿用客户端实际范围。切换选择不修改权限，丢弃确认默认关闭，恢复时按原身份核对目标 | `panel.close`、`collaboration.management`、`collaboration.draft.discard`、`collaboration.client`。查 `managementSection`、`managementRepository`、`managementClient`、`collaboration` |
+| 配置、主题和目录 | 目标与查询属于各面板，切换文件不改变表单。显示当前配置清除列表查询，显示当前颜色使用角色 ID 搜索并取消仅已修改。原有目录历史与表单按来源恢复，筛选不选中其他对象 | `catalog.filter`、`catalog.profile.select`、`catalog.profile.draft`、`theme.filter`、`repo.browse`。查 `catalog`、`draftForms`、`inputDrafts.themeEditor`、`repositoryBrowser` |
+| 储藏与预览 | 范围、最大化和图片比例归页面，默认未最大化，重置为预览基准 100%。切文件沿用页面阅读选项，目录与跳行依当前文档。换页和重启按对应页面阅读状态恢复 | `comparison.configure`、`layout.detail`、`image.zoom` 的 `reset`、`markdown.toc`、`content.goto`、`content.goto.apply`。查页面 `comparisonOptions.part`、`detailFocused`、`imageZoom`、`markdown`、`reading` |
+| 命令、阅读与诊断 | 命令草稿和诊断面板属于应用，切文件不改编辑目标。分区依当前记录，查找和跳行依所属阅读器恢复。通知和复制按钮的布局不保存 | `commands.definition.new`、`commands.definition.editor`、`commands.definition.save`、`commands.definition.discard`、`reader.control`、`diagnostics.section`、`diagnostics.copy`、`clipboard.copy`、`history.locate`。查 `commandDefinitions`、`readers`、`diagnostics`、`commitMessage`、`notifications` |
+
+## 视觉一致性与操作位置
+
+本轮复用已有命令和状态，未新增设置或更改默认值。间距、折行、按钮位置、短标签和链接颜色按当前窗口、主题与投影重算，换页、换文件及重启均不持久化这些几何信息。恢复只安装原有偏好、草稿、选择及阅读位置，不自动打开链接、执行命令、清空、保存或触发远端连接。以下字段相对 `ui.state`。
+
+| 范围 | 归属与恢复 | 稳定命令和查询 |
+| --- | --- | --- |
+| 跳转和版本文件 | 应用面板，默认关闭。完整候选身份、版本草稿和回车作用域不变。缩短只影响显示，恢复不会发起新查询 | `navigation.open`、`navigation.select`、`navigation.files.load`、`navigation.files.activate`。查看 `navigator`、`versionFiles` |
+| 设置、草稿和仓库配置 | 设置与配置沿用应用表单，草稿筛选属于管理面板。存盘仍需显式操作，删除和添加并打开保持原有约束 | `settings.edit`、`settings.apply`、`collaboration.management`、`catalog.section`、`catalog.add`、`catalog.edit`、`connection.configure`、`execution.configure`、`connection.probe`、`connection.remove`、`execution.remove`。查看 `settingsForm`、`managementRepository`、`catalog`、`draftForms` |
+| 工具窗口 | 面板状态属于应用。关闭与清空分别执行，关闭保留记录。命令库按原目标和滚动位置恢复，查看参数不运行命令 | `commands.library.select`、`commands.form`、`panel.close`、`operations.clear`、`diagnostics.close`、`diagnostics.detail.close`。查看 `panels`、`commandForm`、`commandLibrary`、`operations`、`diagnostics` |
+| 关于、更新和帮助 | 应用的构建身份与主题设置决定显示，默认不打开外部链接。活动面板无记录时只显示空态 | `app.about`、`app.updates`、`about.link`、`repo.ssh.help`。查看 `about`、`updates`、`appVersion`、`build`、`channel`、`activity` |
+| 历史、代码搜索和文件阅读 | 计数跟随页面结果，分组随文件工具栏重绘。切页或重启使用各页现有条件与选择，不自动切换分栏或隐藏侧栏 | `history.search`、`history.condition.remove`、`code.search`、`search.navigate`。查看 `repositories[].pages[]` 的 `inputDrafts`、`resultNavigation`、`reading` |
+
+## 键盘操作与紧凑窗口
+
+历史条件列表的显隐属于单个历史页面，默认展开。执行 `layout.panel`，参数为 `{"panel":"conditions","visible":false}`，设为 true 可展开。菜单和外部请求走相同的页面所有者与阅读发布计划。查询 `ui.state.repositories[].pages[].inputDrafts.ConditionsHidden`，为 true 时收起，缺省为 false。随页面工作区保存，换文件保留，切换页面各自独立，重启由页面输入快照直接恢复。原有 filters 控制路径日期编辑条，两个开关互不替代。显隐不重查历史、不清除条件、不覆盖未应用输入。
+
+以下其余改动不新增设置项。按键光标、临时高亮、滚动显露请求和缩略文字由当前界面派生，恢复不模拟按键、插入、发布、复制或清空。字段相对 `ui.state`。
+
+| 界面 | 状态与恢复 | 命令与观察 |
+| --- | --- | --- |
+| 设置查找 | 查询及定位属于设置会话，默认无查询。关闭后重开重置。方向键只移动临时选中行，回车和点击沿用定位，搜索框 Esc 清除查询。切换文件不改草稿 | `settings.edit` 的 query 或 reveal，`panel.close`。查看 `settingsForm.searchQuery`、`settingsForm.revealedField`、`settingsForm.category` |
+| 类型菜单、侧栏与空列表 | 类型筛选和光标只存在于弹层，默认关闭。已确认查询按跳转面板或历史页恢复。侧栏名称展示依赖页面过滤与原引用，焦点提示跟随实际列表 | `navigation.input`、`search.input`、`ui.focus`。查看 `navigator`、`focus.region` 及页面 `sidebar`、`inputDrafts` |
+| 模板、页签和图间距 | 模板目标及列表位置沿用应用命令库。重启直接安装阅读位置，布局变化不更换命令。页面选择沿用仓库标签。间距属于应用偏好，默认 24 点，错误输入只留在本次弹窗 | `commands.library.select`、`commands.definition.editor`、`page.activate`、`history.graph.spacing`。查看 `commandLibrary`、`commandDefinitions`、`activePage`、`layout.graphLaneSpacing` |
+| 行内草稿、通知、提交浮层 | 草稿仍由仓库、页面和原文件行锚点恢复，输入高度根据可用宽度重算。通知记录按应用恢复，提交浮层默认关闭，无恢复复制操作 | `collaboration.draft`、`collaboration.view`、`notification.history`、`clipboard.copy`。查看 `collaboration`、`notifications` 和页面 `commit` |
+
+## 变更与工作区辨识
+
+本轮不增加设置或稳定命令。以下字段属于 ui.state.repositories[].pages[]。重启、切页、切文件沿用页面及文件既有恢复合同，直接安装已保存的目标，不重放选择、导航、复制或清除操作。
+
+| 对象 | 命令与状态 | 默认和恢复 |
+| --- | --- | --- |
+| 文件名、统计与变更说明 | files.layout、file.select、files.filter、clipboard.copy，对应 filesView.layout、filesView.filter、file、contentMessage | 后缀与提示由当前清单和所读文件派生，默认过滤为空，清除过滤显式提交空查询。 |
+| 选择、引用及比较 | history.select、comparison.swap、comparison.configure、history.locate，对应 selectionState.count、selectedCommits、comparison、comparisonOptions.parent | 数量、折叠引用和当前基准随已有选择和父序号重建。菜单切换基准，链接定位历史，两者各自生效。 |
+| 身份和父提交 | layout.panel、identity.search、clipboard.copy，对应 commit、comparisonOptions 和命令回执 | 只读提示不保存，复制父提交沿用 kind=hash 和完整目标。无关或失效目标沿原准入拒绝。 |
+| 工作区范围和重名页签 | workspace.open、page.activate、comparison.configure，对应 id、title、scope、workingCounts | 新页默认未暂存，范围随页面恢复。修饰标题不覆盖原始标题。workingCounts 是只读快照，键为 staged、unstaged、untracked、conflicts、all。默认未知，不持久化，重新读取清单后可用，缺失键不代表零。查看全部仅由用户主动选择。 |
+| 冲突文件 | file.side，对应 availableFileSides、reading.side、reading.sourceRevision | 文件默认工作区版本，切换沿用已有阅读恢复规则。缺失的版本显示原缺失提示，选择不解决冲突。 |
+
+## 预览与操作反馈
+
+下表的页面字段位于 ui.state.repositories[].pages[]。没有新增全局设置。恢复直接安装状态，不重放读取意图、键盘、导航、复制、取消或导出动作。
+
+| 范围 | 命令与可观察状态 | 默认与恢复 |
+| --- | --- | --- |
+| 图片 | image.zoom 增加 direction=fit，原有 reset、set、in、out 退出适配。页面 imageFit、imageZoom 和 reading.presentation.applied 说明所选模式和手动倍率。 | 按页默认未适配、预览 100%。切文件沿用本页选择，切页及重启恢复适配标志、手动倍率和既有图片位置。适配几何不入盘。 |
+| 子模块与大文件 | clipboard.copy 的 submodule-recorded 和 submodule-head、repo.open、file.load，沿用 file、fileState、content 与对应效果。 | 文件状态随目标重新读取，提示区滚动仅在当前挂载内生效。超限时不提供无效加载按钮。 |
+| 活动与铃铛 | activity.panel、task.cancel、notification.history、panel.close，沿用 ui.state.activity.jobs、ui.state.notifications。 | 任务说明派生于页面和当前请求，活动面板沿原开关恢复。任务和短反馈不因重启重建，铃铛几何不持久化。 |
+| 主题 | theme.filter、theme.role.move、theme.role.select、theme.draft，沿用 ui.state.inputDrafts.themeEditor 的 query、role、visibleRoles、valid 等。 | 默认无筛选。搜索跨组且不自动换角色，清空后按原组查看。恢复草稿和滚动位置，不重放移动。错误位置、对比度样本和比值随界面计算。 |
+| Markdown | markdown.toc、markdown.diagram、clipboard.copy，页面 markdown.filter、open、pendingTarget、diagrams 和复制回执。 | 当前文档保留原目录和图表选择。查询改变或重新打开时键盘候选从首项开始。输入法组合时不提交标题。跳转标记、图表错误详情与复制反馈不保存，失败回退不改用户模式。 |
+| 提交 Patch | artifact.open、clipboard.copy、artifact.export，沿用 commit、comparison、fileState 和 file.exported。 | 页内摘要来自原提交，缺少匹配元数据时省略。切换和重启按原产物恢复，不把摘要拼入原文。 |

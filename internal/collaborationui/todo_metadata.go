@@ -14,28 +14,29 @@ func todoColumns() []ui.TableColumn {
 		{ID: "done", Width: 50, Align: ui.Center, Fixed: true},
 		{ID: "title", MinWidth: 134, Fixed: true},
 		{ID: "tag", Width: 94, Fixed: true},
-		{ID: "created", Width: 120, Fixed: true},
-		{ID: "updated", Width: 120, Fixed: true},
+		{ID: "updated", Width: 105, Fixed: true},
 		{ID: "creator", Width: 84, Fixed: true},
-		{ID: "reply", Width: 92, Fixed: true},
 	}
 }
 
 func todoMetadataCell(c *ui.Context, m Model, e collaboration.Entry, column int, highlighted ...ui.Span) {
-	var field, label, tooltip string
+	var label, tooltip string
 	switch column {
 	case 2:
 		label = m.Text(e.Tag)
 	case 3:
-		field = "创建时间"
-		label, tooltip = todoDate(e.Created)
+		var updated string
+		label, updated = todoDate(e.LastActivity, m.TodayMillis)
+		_, created := todoDate(e.Created, m.TodayMillis)
+
+		tooltip = m.Text("创建时间") + " · " + created + "\n" + m.Text("最近更新") + " · " + updated
 	case 4:
-		field = "最近更新"
-		label, tooltip = todoDate(e.LastActivity)
-	case 5:
-		field, label = "创建者", e.CreatedBy
-	case 6:
-		field, label = "最后回复者", e.LastReplyBy
+		label = e.CreatedBy
+		tooltip = m.Text("创建者") + " · " + e.CreatedBy
+		if e.LastReplyBy != "" {
+			label = "↩ " + e.LastReplyBy
+			tooltip += "\n" + m.Text("最后回复者") + " · " + e.LastReplyBy
+		}
 	}
 	if label == "" {
 		label = "—"
@@ -43,9 +44,7 @@ func todoMetadataCell(c *ui.Context, m Model, e collaboration.Entry, column int,
 	if tooltip == "" {
 		tooltip = label
 	}
-	if field != "" {
-		tooltip = m.Text(field) + " · " + tooltip
-	}
+
 	if len(highlighted) == 0 {
 		highlighted = []ui.Span{{Text: label}}
 	}
@@ -53,12 +52,20 @@ func todoMetadataCell(c *ui.Context, m Model, e collaboration.Entry, column int,
 		SingleLine().Ellipsis("…").MinWidth(0).Tooltip(tooltip).PassThrough()
 }
 
-func todoDate(unixMillis int64) (string, string) {
+func todoDate(unixMillis, todayMillis int64) (string, string) {
 	if unixMillis == 0 {
 		return "", ""
 	}
 	stamp := time.UnixMilli(unixMillis)
-	return stamp.Format("2006-01-02 15:04"), stamp.Format("2006-01-02 15:04:05 -07:00")
+	now := time.UnixMilli(todayMillis)
+	format := "2006-01-02"
+	if stamp.Year() == now.Year() {
+		format = "01-02 15:04"
+		if stamp.YearDay() == now.YearDay() {
+			format = "15:04"
+		}
+	}
+	return stamp.Format(format), stamp.Format("2006-01-02 15:04:05 -07:00")
 }
 
 func entryNumber(c *ui.Context, m Model, e collaboration.Entry, highlighted ...ui.Span) (Action, bool) {
@@ -74,9 +81,7 @@ func numberButton(c *ui.Context, m Model, number uint64, label, kind, id string,
 	}
 	value := fmt.Sprintf("#%d", number)
 	title := fmt.Sprintf(m.Text("复制%s编号 %s"), m.Text(label), value)
-	if kind == "comment-number" {
-		title = fmt.Sprintf(m.Text("复制评论编号 %s"), value)
-	}
+
 	if showKind {
 		value = m.Text(label) + " " + value
 	}

@@ -66,10 +66,10 @@ func TestHistoryNativeCheckboxPendingGestureCannotReplaceNewAppliedValue(t *test
 			p.onlyFile = false
 			p.follow = false
 			tt := ui.NewTester(func(c *ui.Context) { a.historyView(c, s, p) }, 1100, 700)
-			label := "仅此文件"
+			label := "详情仅看此文件"
 			args := uiCommandArgs{OnlyFile: uiBool(true)}
 			if field == "follow" {
-				label = "跟随重命名"
+				label = "追溯改名前的历史"
 				args = uiCommandArgs{Follow: uiBool(true)}
 			}
 			rect, ok := tt.Find(label)

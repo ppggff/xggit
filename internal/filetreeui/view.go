@@ -30,7 +30,17 @@ func (r *Runtime) Render(c *ui.Context, frame filetreeview.Snapshot, menus filet
 		ui.Row(c).FillWidth().MinWidth(0).Gap(3).Children(func() {
 			style := frame.Style()
 			edit := viewui.TextInput(c, v.Input.Key, v.Input.Lifetime, v.Input.Value, viewui.TextDecoration{Decorated: style.InputDecorated, Border: style.InputBorder})
-			input := viewui.Typeface(edit.Element, style.Font, style.FontSize).ReadOnly(v.Loading).MinWidth(0).Shrink(1).Grow(1).Label(v.Input.Label).Placeholder(v.Input.Placeholder).Tooltip(v.Input.Tooltip)
+			placeholder := v.Input.Placeholder
+			if space := edit.Element.Bounds().W; space > 0 {
+				for _, shorter := range []string{v.Input.Short, v.Input.Minimal, ""} {
+					need, _ := c.MeasureText(0, ui.Span{Text: placeholder, Font: style.Font, Size: max(c.Theme().FontSize, style.FontSize)})
+					if need+14 <= space {
+						break
+					}
+					placeholder = shorter
+				}
+			}
+			input := viewui.Typeface(edit.Element, style.Font, style.FontSize).ReadOnly(v.Loading).MinWidth(0).Shrink(1).Grow(1).Label(v.Input.Label).Placeholder(placeholder).Tooltip(v.Input.Tooltip)
 			p.report.Inputs = append(p.report.Inputs, Input{v.Input.Key, input})
 			input.OnSubmit(func() {
 				if !p.composing && v.Directory {
@@ -231,7 +241,22 @@ func (p *pane) outline(c *ui.Context, showStats bool, menus filetreecommand.Clie
 				} else {
 					p.icon(c, node.Icon, selected)
 				}
-				viewui.Typeface(ui.Text(c, compactDirectoryLabel(node, showStats)).SingleLine().Ellipsis("…").MinWidth(0).Shrink(1).Grow(1).FontSize(11), frame.Style().Font, frame.Style().FontSize).FontWeight(400).Tooltip(node.Tooltip)
+				name := ui.Row(c).Grow(1).Basis(0).MinWidth(0).Clip()
+				name.Children(func() {
+					label := compactDirectoryLabel(node, showStats)
+					style := frame.Style()
+					size := max(float32(11), style.FontSize)
+					if v.Flat && !node.Folder {
+						label = viewui.FileLabel(c, label, node.PathHint, name.Bounds().W, size, style.Font)
+					} else if node.Folder && strings.Contains(label, "/") {
+						label = viewui.MiddleFit(c, node.Label, name.Bounds().W, size)
+					}
+					spans := []ui.Span{{Text: label}}
+					if pos := strings.LastIndexByte(label, '/'); v.Flat && !node.Folder && pos >= 0 && !selected {
+						spans = []ui.Span{{Text: label[:pos+1], Color: c.Theme().TextMuted}, {Text: label[pos+1:]}}
+					}
+					viewui.Typeface(ui.RichText(c, spans...).SingleLine().Ellipsis("…").MinWidth(0).Shrink(1).Grow(1).FontSize(11), style.Font, style.FontSize).FontWeight(400).Tooltip(node.Tooltip)
+				})
 				if !showStats && !node.Folder && (node.ShowStats || node.Status != "" || node.Stats.Known) {
 					p.inlineStats(c, node, selected, row.Bounds().W)
 				}
@@ -468,12 +493,23 @@ func (p *pane) inlineStats(c *ui.Context, node filetreeview.Node, selected bool,
 		}
 		text := strings.Join(parts, " ")
 		measured, _ := c.MeasureText(0, ui.Span{Text: text, Font: "monospace", Size: 10.5})
-		if measured > max(float32(16), width-90) {
+		reserve := float32(90)
+		if len(parts) == 1 {
+			reserve = 56
+		}
+		if measured > max(float32(16), width-reserve) {
+			sign := "±"
+			if len(parts) == 1 {
+				sign = "+"
+				if node.Stats.Deleted != 0 {
+					sign = "−"
+				}
+			}
 			color := c.Theme().TextMuted
 			if selected {
 				color = c.Theme().AccentText
 			}
-			ui.Text(c, "±").Shrink(0).Font("monospace").FontSize(10.5).TextColor(color).Tooltip(text)
+			ui.Text(c, sign).Shrink(0).Font("monospace").FontSize(10.5).TextColor(color).Tooltip(text)
 			return
 		}
 	}

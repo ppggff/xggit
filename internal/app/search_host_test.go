@@ -143,13 +143,21 @@ func TestSearchNativeColumnPreviewAndSplitPublishOnlyAtRelease(t *testing.T) {
 	if !ok {
 		t.Fatal("missing actual line header")
 	}
-	x, y := line.X-12, line.Y+line.H/2
-	for trial := line.X - 20; trial < line.X; trial++ {
-		tt.Move(trial, y)
+	file, ok := tt.Find("文件")
+	if !ok {
+		t.Fatal("missing actual file header")
+	}
+	// The line title is right aligned. Find the resize handle between
+	// the two titles without assuming a fixed gap from the line text.
+	x, y := line.X, line.Y+line.H/2
+	for ; x > file.X+file.W; x-- {
+		tt.Move(x, y)
 		if tt.Cursor() == ui.CursorResizeEW {
-			x = trial
 			break
 		}
+	}
+	if x <= file.X+file.W {
+		t.Fatal("no resize handle between file and line headers", file, line)
 	}
 	roots := len(a.commands.order)
 	tt.Press(x, y)

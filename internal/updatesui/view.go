@@ -71,7 +71,7 @@ func (r *Runtime) button(c *ui.Context, button updatesview.Button) {
 	}
 }
 func (r *Runtime) link(c *ui.Context, link updatesview.Link) {
-	if link.Key != "" && ui.Link(c.Key(link.Key), link.Label, "").Underline().Clicked() {
+	if link.Key != "" && ui.Link(c.Key(link.Key), link.Label, "").TextColor(r.frame.Values().LinkText).Underline().Clicked() {
 		r.emit(link.Kind, link.Key, "link")
 	}
 }
@@ -94,12 +94,17 @@ func (r *Runtime) Render(c *ui.Context, frame updatesview.Snapshot) []Action {
 		}
 		ui.Column(c).Width(min(width, max(float32(260), w-40))).MaxHeight(max(float32(200), h-40)).Gap(12).Children(func() {
 			ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(8).Children(func() {
-				ui.Text(c, title).Bold().Grow(1)
-				if ui.Button(c.Key(v.Scene+":close"), frame.Text("关闭")).Clicked() {
+				ui.Text(c, title).FontSize(18).Bold().Grow(1)
+				if ui.Button(c.Key(v.Scene+":close"), "×").Size(26, 24).Label(frame.Text("关闭")).Tooltip(frame.Text("关闭")).Clicked() {
 					r.emit(updatesview.Close, "", "button")
 				}
 			})
-			ui.Text(c, v.Version).FontSize(13)
+			ui.Row(c).FillWidth().Gap(10).AlignItems(ui.Center).Wrap().Children(func() {
+				ui.Text(c, v.Version).FontSize(14).Bold()
+				if v.BuildLabel != "" {
+					ui.Text(c, v.BuildLabel).FontSize(12).TextColor(c.Theme().TextMuted)
+				}
+			})
 			if v.Project.Key != "" || v.Releases.Key != "" {
 				ui.Row(c).FillWidth().Gap(16).Wrap().Children(func() { r.link(c, v.Project); r.link(c, v.Releases) })
 			}

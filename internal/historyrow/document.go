@@ -83,3 +83,13 @@ func (d Document) Matches(text string, subject bool) [][]int {
 	}
 	return r.FindAllStringIndex(text, -1)
 }
+
+// FirstMessageMatch avoids building all match ranges for a long commit body.
+func (d Document) FirstMessageMatch(message string) (start, end int) {
+	if d.subject != nil {
+		if loc := d.subject.FindStringIndex(message); loc != nil {
+			return loc[0], loc[1]
+		}
+	}
+	return 0, 0
+}

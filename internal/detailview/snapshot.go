@@ -8,6 +8,7 @@ import (
 
 type Reading struct{ X, Y float32 }
 type Control struct {
+	Count                     string
 	Key, Label, Tooltip, Icon string
 	IconColor                 ui.Color
 	Disabled, Selected        bool
@@ -21,7 +22,7 @@ type MenuItem struct {
 	Control   Control
 	Separator bool
 }
-type Parent struct{ Label, Tooltip, Key string }
+type Parent struct{ Label, Display, Tooltip, Key, MenuKey, Current string }
 type Icon struct {
 	Name string
 	SVG  *ui.SVG
@@ -41,7 +42,10 @@ type ComparisonInfo struct {
 	Parents []string
 	Info    CommitInfo
 }
+type IdentityLine struct{ Role, Name, Date, Full string }
 type CommitInfo struct {
+	Compact                         [2]IdentityLine
+	Combined                        bool
 	Font                            string
 	FontSize                        float32
 	OID, Author, Committer, Message []ui.Span
@@ -68,7 +72,7 @@ type Values struct {
 	Reading                                                                                               Reading
 	Background, MenuBorder                                                                                ui.Color
 	MenuDecorated                                                                                         bool
-	CommentsOpen                                                                                          bool
+	CommentsHeaderOnly, CommentsOpen                                                                      bool
 	HasHistory, Empty, Disabled, Frozen, Working, FilesHidden, InfoOpen, ListOnly                         bool
 	Files, CommitInfoHeight                                                                               float32
 	Comparison, ComparisonTooltip, Subject, Message, OID, Author, AuthorTooltip, Date, DateTooltip, Error string

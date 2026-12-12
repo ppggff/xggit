@@ -32,6 +32,7 @@ type historyPageState struct {
 	historyFilters      []gitread.HistoryFilter
 	filterDraft         gitread.HistoryFilter
 	filtersOpen         bool
+	conditionsHidden    bool
 	conditionFocus      string
 
 	commits           []gitread.Commit

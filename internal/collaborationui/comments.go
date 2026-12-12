@@ -94,7 +94,7 @@ func renderComments(c *ui.Context, m Model, inputRuntime *InputRuntime) ([]Actio
 			r.actions = append(r.actions, renderComposer(c, m, inputRuntime)...)
 			r.composerPlaced = true
 		}
-		if len(m.Threads) == 0 {
+		if len(m.Threads) == 0 && !(m.Compact && r.composerPlaced) {
 			ui.Text(c, m.Text("暂无评论")).FontSize(11).TextColor(c.Theme().TextMuted)
 		}
 	})
@@ -161,6 +161,10 @@ func (r *commentRenderer) header(c *ui.Context) {
 		if m.Compact && m.Label != "" {
 			title = m.Label
 		}
+		if m.Compact && m.Expanded && m.Publish != "" && len(m.Threads) == 0 {
+			ui.Text(c, title+" · "+m.Text("草稿")).FontSize(11).TextColor(c.Theme().TextMuted).SingleLine().Ellipsis("…").MinWidth(0).Shrink(1)
+			return
+		}
 		ui.Text(c, fmt.Sprintf(m.Text("%s · %d 个话题"), title, len(m.Threads))).FontSize(11).TextColor(c.Theme().TextMuted)
 		if m.NewTarget != "" && iconButton(c, "new-topic", m.Text("新建话题"), "plus", true).Clicked() {
 			r.emit("composer.start", Input{})
@@ -202,18 +206,13 @@ func (r *commentRenderer) comment(c *ui.Context, th collaboration.Thread, co col
 	row := ui.Column(c.Key("comment")).FillWidth().MinWidth(0).Gap(0)
 	hover := row.Hovered() || row.FocusWithin()
 	row.Children(func() {
-		ui.Row(c).FillWidth().MinWidth(0).Gap(4).Children(func() {
+		ui.Row(c).FillWidth().MinWidth(0).Gap(2).AlignItems(ui.Center).Children(func() {
 			icon, label := "down", m.Text("折叠评论")
 			if folded {
 				icon, label = "right", m.Text("展开评论")
 			}
 			if iconButton(c, "fold", label, icon, true).Clicked() {
 				r.emit("collaboration.view", Input{Kind: "collapse", Target: id, Status: fmt.Sprint(!folded)})
-			}
-			if r.model.Compact && id == th.Root {
-				if copy, clicked := numberButton(c, m, th.PublicNumber, "话题", "thread-number", th.ID, true); clicked {
-					r.actions = append(r.actions, copy)
-				}
 			}
 			if th.Resolved && id == th.Root {
 				ui.Text(c, m.Text("已解决")).FontSize(10).TextColor(c.Theme().TextMuted).Padding(1, 5).Radius(3).Background(c.Theme().SurfaceHover).Border(1, c.Theme().Border)
@@ -225,13 +224,36 @@ func (r *commentRenderer) comment(c *ui.Context, th collaboration.Thread, co col
 					name += fmt.Sprintf(" #%d", number)
 				}
 			}
-			ui.Text(c, name).FontSize(11).TextColor(c.Theme().TextMuted).SingleLine().Ellipsis("…").MinWidth(0).Shrink(1).Tooltip(name)
-			if copy, clicked := numberButton(c, m, co.PublicNumber, "评论", "comment-number", id, false); clicked {
-				r.actions = append(r.actions, copy)
+			ui.Text(c, name).FontSize(11).Bold().TextColor(c.Theme().TextMuted).SingleLine().Ellipsis("…").MinWidth(16).Shrink(1).Tooltip(name)
+
+			date, full := todoDate(co.Created, m.TodayMillis)
+			if m.Compact && len(date) > 5 {
+				date = full[5:10]
 			}
-			if date, full := todoDate(co.Created); date != "" {
-				ui.Text(c, date).FontSize(10).TextColor(c.Theme().TextMuted).SingleLine().Ellipsis("…").MinWidth(0).Shrink(1).Tooltip(full)
+			if co.PublicNumber != 0 {
+				title := fmt.Sprintf(m.Text("复制评论编号 %s"), fmt.Sprintf("#%d", co.PublicNumber))
+				if date == "" {
+					date = fmt.Sprintf("#%d", co.PublicNumber)
+				}
+				copyButton := ui.ButtonBase(c.Key("comment-number/"+id)).Role(ui.RoleButton).Label(title).Tooltip(strings.TrimSpace(title+"\n"+full)).Height(18).Padding(0, 2).AlignItems(ui.Center).Shrink(0)
+				copyButton.Children(func() {
+					stamp := ui.Text(c, date).FontSize(10).TextColor(c.Theme().TextMuted).SingleLine().PassThrough()
+					if copyButton.FocusVisible() || copyButton.Hovered() {
+						stamp.Underline().TextColor(c.Theme().Focus)
+					}
+				})
+				if copyButton.Clicked() {
+					r.emit("clipboard.copy", Input{Kind: "comment-number", Target: id})
+				}
+			} else if date != "" {
+				ui.Text(c, date).FontSize(10).TextColor(c.Theme().TextMuted).SingleLine().Shrink(0).Tooltip(full)
 			}
+			if r.model.Compact && id == th.Root {
+				if copy, clicked := numberButton(c, m, th.PublicNumber, "话题", "thread-number", th.ID, true); clicked {
+					r.actions = append(r.actions, copy)
+				}
+			}
+
 			if folded {
 				summary := co.Body
 				if co.Retracted {

@@ -69,7 +69,10 @@ func (a *App) projectFileTree(c *ui.Context, s *session, p *page) fileTreeFrame 
 		}
 	}
 	key := pageFocusKey(p, "file-filter")
-	v.Input = filetreeview.Field{Key: key, Lifetime: a.textLifetime(key), Value: p.fileFilter, Label: text("文件过滤"), Placeholder: placeholder, Tooltip: text("输入只过滤当前路径范围；回车或搜索图标查找整个提交的文件路径，不搜索代码内容")}
+	v.Input = filetreeview.Field{Key: key, Lifetime: a.textLifetime(key), Value: p.fileFilter, Label: text("文件过滤"), Placeholder: placeholder, Short: fmt.Sprintf(text("过滤 %d"), len(p.files)), Minimal: text("过滤"), Tooltip: text("输入只过滤当前路径范围；回车或搜索图标查找整个提交的文件路径，不搜索代码内容")}
+	if p.directory != nil || p.fileListPartial {
+		v.Input.Short = v.Input.Minimal
+	}
 	if p.fileListPartial && p.statsJob.busy {
 		v.StatisticsHint = text("正在读取完整改动文件清单…")
 	} else if p.fileListPartial && !p.loadingSnapshot {
@@ -148,7 +151,7 @@ func (a *App) projectFileTreeRows(c *ui.Context, p *page) (filetreeview.Snapshot
 	nodes := make([]filetreeview.Node, 0, len(p.fileMap)+len(p.children))
 	for _, path := range fileTreeNodeKeys(p) {
 		children, folder := p.children[path]
-		node := filetreeview.Node{Key: path, Label: p.treeLabels[path], Tooltip: path, Folder: folder, Children: children, Icon: "folder"}
+		node := filetreeview.Node{Key: path, Label: p.treeLabels[path], PathHint: p.pathHints[path], Tooltip: path, Folder: folder, Children: children, Icon: "folder"}
 		if file, ok := p.fileMap[path]; ok {
 			// Decorate directory rows without changing the source-file identity
 			// used by reads, version navigation and copy menus.

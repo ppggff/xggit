@@ -38,6 +38,7 @@ type pageInputs struct {
 	Filters                                    []gitread.HistoryFilter
 	FilterDraft                                gitread.HistoryFilter
 	FiltersOpen                                bool
+	ConditionsHidden                           bool `json:",omitempty"`
 	CompareA, CompareB                         string
 	SearchRecordsOpen                          bool
 	SearchRecordsFilter                        string
@@ -72,6 +73,7 @@ type pageReading struct {
 	MatchTarget                                          *searchread.Target
 	MatchSelectedTargets                                 []searchread.Target
 	Zoom                                                 float32
+	ImageFit                                             bool `json:",omitempty"`
 }
 type inputPosition struct {
 	Anchor, Caret int
@@ -605,7 +607,7 @@ func (w *workspaceRuntime) stopCheckpoint() {
 	}
 }
 func captureInputs(p *page) *pageInputs {
-	return &pageInputs{Find: p.historyFind, ComparisonFind: p.comparisonFind, FileFilter: p.fileFilter, Text: p.queryText, Kind: p.queryKind, Path: p.queryPath, Since: p.since, Until: p.until, Regexp: p.searchRegexp, Follow: p.follow, Filters: slices.Clone(p.historyFilters), FilterDraft: p.filterDraft, FiltersOpen: p.filtersOpen, CompareA: p.compareA, CompareB: p.compareB, SearchRecordsOpen: p.searchRecords.open, SearchRecordsFilter: p.searchRecords.filter}
+	return &pageInputs{Find: p.historyFind, ComparisonFind: p.comparisonFind, FileFilter: p.fileFilter, Text: p.queryText, Kind: p.queryKind, Path: p.queryPath, Since: p.since, Until: p.until, Regexp: p.searchRegexp, Follow: p.follow, Filters: slices.Clone(p.historyFilters), FilterDraft: p.filterDraft, FiltersOpen: p.filtersOpen, ConditionsHidden: p.conditionsHidden, CompareA: p.compareA, CompareB: p.compareB, SearchRecordsOpen: p.searchRecords.open, SearchRecordsFilter: p.searchRecords.filter}
 }
 func applyInputs(p *page, v *pageInputs) {
 	if v == nil {
@@ -618,6 +620,7 @@ func applyInputs(p *page, v *pageInputs) {
 	p.historyFilters = slices.Clone(v.Filters)
 	p.filterDraft = v.FilterDraft
 	p.filtersOpen = v.FiltersOpen
+	p.conditionsHidden = v.ConditionsHidden
 	p.compareA, p.compareB = v.CompareA, v.CompareB
 	revision, inputSession := p.searchRecords.revision, p.searchRecords.inputSession
 	if p.searchRecords.open != v.SearchRecordsOpen || p.searchRecords.filter != v.SearchRecordsFilter {
@@ -630,7 +633,7 @@ func captureReading(p *page) *pageReading {
 	p.captureTagComponentPose()
 	p.captureInfoComponentPose()
 	p.captureSearchComponentPose()
-	v := &pageReading{TagX: p.tagX, TagY: p.tagY, ImageX: p.imageX, ImageY: p.imageY, InfoX: p.infoX, InfoY: p.infoY, ConditionX: p.historyConditionX, ConditionY: p.historyConditionY, History: p.historyPosition, Files: p.filesPosition, FilesAnchor: p.filesAnchor, Blame: p.blameViewport(), Matches: p.searchViewport(), GraphX: p.graphX, SearchX: p.searchContextX, SearchY: p.searchContextY, MatchRow: p.matchRow, Zoom: p.zoom}
+	v := &pageReading{TagX: p.tagX, TagY: p.tagY, ImageX: p.imageX, ImageY: p.imageY, InfoX: p.infoX, InfoY: p.infoY, ConditionX: p.historyConditionX, ConditionY: p.historyConditionY, History: p.historyPosition, Files: p.filesPosition, FilesAnchor: p.filesAnchor, Blame: p.blameViewport(), Matches: p.searchViewport(), GraphX: p.graphX, SearchX: p.searchContextX, SearchY: p.searchContextY, MatchRow: p.matchRow, Zoom: p.zoom, ImageFit: p.imageFit}
 	if p.kind == "search" && v.Matches.Row >= 0 && v.Matches.Row < len(p.matches) {
 		hit := p.matches[v.Matches.Row]
 		v.MatchesAnchor = &searchread.Target{Path: hit.Path, Line: hit.Line}
@@ -741,7 +744,7 @@ func restorePageReading(p *page, v *pageReading) {
 	p.restoreBlamePosition(v.Blame)
 	p.restoreSearchPosition(v.Matches)
 	p.searchContextX, p.searchContextY = v.SearchX, v.SearchY
-	p.zoom = v.Zoom
+	p.zoom, p.imageFit = v.Zoom, v.ImageFit
 }
 
 // Window geometry uses the same per-instance state directory, including QA.

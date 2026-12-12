@@ -47,7 +47,7 @@ func cloneRows(rows []Row) []Row {
 type Values struct {
 	NoRecordHover, NoRowHover                                                                    bool
 	Scene, Token, SelectionToken                                                                 string
-	SelectedRow, Files                                                                           int
+	ContextLine, SelectedRow, Files                                                              int
 	Disabled, Loading, Ready, Stale, RecordsOpen, CanClearRecords                                bool
 	Delivery                                                                                     Delivery
 	Query, RecordFilter                                                                          Field
