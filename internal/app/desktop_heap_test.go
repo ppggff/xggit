@@ -1,0 +1,102 @@
+package app
+
+import (
+	"testing"
+	"time"
+
+	"xggit/internal/workspacenav"
+)
+
+func TestDesktopHeapRespectsExplicitRuntimeSettings(t *testing.T) {
+	for _, key := range []string{"GOGC", "GOMEMLIMIT"} {
+		t.Run(key, func(t *testing.T) {
+			t.Setenv(key, map[string]string{"GOGC": "off", "GOMEMLIMIT": "220MiB"}[key])
+			h := newDesktopHeap()
+			h.lastRepositoryClosed()
+			if h.enabled || !h.reclaimAfter.IsZero() {
+				t.Fatal("explicit environment must disable automatic tuning and reclamation")
+			}
+			if percent, release := h.plan(time.Now(), true, false, largeLiveHeap, reclaimHeap); percent != 0 || release {
+				t.Fatal("overrode runtime settings")
+			}
+		})
+	}
+}
+
+func TestDesktopHeapTracksLiveWorkingSet(t *testing.T) {
+	h := desktopHeap{enabled: true}
+	for _, tc := range []struct {
+		live uint64
+		want int
+	}{
+		{largeLiveHeap - 1, 0}, {largeLiveHeap, largeHeapGC}, {2 * largeLiveHeap, 0},
+		{smallLiveHeap + 1, 0}, {smallLiveHeap, defaultGC}, {smallLiveHeap - 1, 0},
+		{largeLiveHeap - 1, 0}, {largeLiveHeap, largeHeapGC},
+	} {
+		if percent, release := h.plan(time.Now(), true, false, tc.live, 4*reclaimHeap); percent != tc.want || release {
+			t.Fatalf("live %d: change %d, reclaim %t, want change %d only", tc.live, percent, release, tc.want)
+		}
+	}
+	// An empty window without a close request must never force a collection.
+	if percent, release := h.plan(time.Now(), false, false, largeLiveHeap, reclaimHeap); percent != defaultGC || release {
+		t.Fatal("empty window did not return to normal pacing")
+	}
+}
+
+func TestDesktopHeapOnlyReclaimsOnceAfterLargeClose(t *testing.T) {
+	h := desktopHeap{enabled: true}
+	h.lastRepositoryClosed()
+	due := h.reclaimAfter
+	if _, release := h.plan(due.Add(-time.Nanosecond), false, false, 0, reclaimHeap); release {
+		t.Fatal("reclaimed during the reopen grace period")
+	}
+	if _, release := h.plan(due, false, true, 0, reclaimHeap); release || h.reclaimAfter.IsZero() {
+		t.Fatal("busy workspace must defer reclamation")
+	}
+	if _, release := h.plan(due.Add(time.Second), false, false, 0, reclaimHeap); !release {
+		t.Fatal("missed eligible close")
+	}
+	if _, release := h.plan(due.Add(time.Minute), false, false, 0, reclaimHeap); release {
+		t.Fatal("same close triggered multiple collections")
+	}
+	h.lastRepositoryClosed()
+	if _, release := h.plan(h.reclaimAfter, false, false, 0, reclaimHeap-1); release || !h.reclaimAfter.IsZero() {
+		t.Fatal("small close should consume the request without a collection")
+	}
+	h.lastRepositoryClosed()
+	if _, release := h.plan(h.reclaimAfter, true, true, 0, reclaimHeap); release || !h.reclaimAfter.IsZero() {
+		t.Fatal("reopen retained an obsolete close")
+	}
+	h.lastRepositoryClosed()
+	h.stop()
+	if h != (desktopHeap{}) {
+		t.Fatal("shutdown retained a pending collection")
+	}
+}
+
+func TestDesktopHeapOnlyFinalRepositoryCloseArmsReclamation(t *testing.T) {
+	a, first, wait := readingFixture(t)
+	a.heap.enabled = true
+	other := *first.repo
+	other.Path = t.TempDir()
+	other.Common = other.Path + "/.git"
+	p := newPage(&other, "second", "history")
+	a.sessions.Append(&session{repo: &other, pages: workspacenav.Of(p), workPages: map[string]*page{other.Path: p}})
+	readRun(t, a, wait, "repo.close", uiCommandArgs{Repository: other.Identity()})
+	if !a.heap.reclaimAfter.IsZero() {
+		t.Fatal("closing a background repository armed reclamation")
+	}
+	before := time.Now()
+	readRun(t, a, wait, "repo.close", uiCommandArgs{Repository: first.repo.Identity()})
+	if a.sessions.Len() != 0 || a.heap.reclaimAfter.Before(before.Add(closeGrace)) {
+		t.Fatal("last repository close did not schedule reclamation")
+	}
+	// The window can be in the middle of opening a replacement before
+	// that session appears in the roster. The request must wait.
+	a.heap.reclaimAfter = before
+	a.openJob.busy = true
+	a.maintainDesktopHeap()
+	if a.heap.reclaimAfter.IsZero() {
+		t.Fatal("an in-flight open was ignored")
+	}
+}

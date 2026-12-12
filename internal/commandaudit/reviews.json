@@ -11412,9 +11412,9 @@
       "reason": "Read-only diagnostic projection reports local/SSH support, paused state and next retry time; fields remain outside durable state and UI token hash. 按导航顺序观察原仓库及页面的新鲜度。"
     },
     "internal/app/external_observation.go:*App.startExternalMonitor": {
-      "digest": "75609e2d6419c803b21f6b1e73f81faf18aaa5caa861268c964b7229b3aeba61",
+      "digest": "cc31abe735ca43dd2d4b7fa319d1b92377dd50a5ab4aab271284a260c6d850c8",
       "kind": "lifecycle",
-      "reason": "System lifecycle focus/blur/minimize events only gate observation and cancel observer jobs. Resume coalesces a current-owner check; timer never executes user operations or persists settings. 按导航顺序观察原仓库及页面的新鲜度。"
+      "reason": "System lifecycle focus/blur/minimize events only gate observation and cancel observer jobs. Resume coalesces a current-owner check; timer never executes user operations or persists settings. 按导航顺序观察原仓库及页面的新鲜度。 复用原窗口维护时钟读取 Go 堆指标，仅调整进程回收参数或在空工作区执行一次后台回收。外部读取的焦点与取消规则不变，窗口关闭清除策略，后台回收不捕获 App 或仓库。"
     },
     "internal/app/external_observation.go:externalHistoryBoundary": {
       "digest": "c18bb48b523d47bbae954add6c498a06369c3e5d03b6f87a5eb01499b60b9c75",
@@ -12202,9 +12202,9 @@
       "reason": "合并不可用仓库时把后来仍在阅读的主页和活动实例放回对应槽，保留旧库仍在使用的阅读。"
     },
     "internal/app/workspace_tab_transition.go:workspaceTabs.install": {
-      "digest": "a0156b8c5adbd05a0ef141cdd4083de3cbf13be2a4c279d5315f2460c906dd27",
+      "digest": "505661f58240f9b247d6f2b624add7a444404df961483f0c12fa0b43c96cdcd5",
       "kind": "execution",
-      "reason": "统一安装页面和仓库有序集合；仅在实际前台实例变化时撤去待交接的键盘焦点。 关闭仓库时按实际安装后的实例列表释放已移除的监测对象，不等待前台轮询。页面切换、焦点、命令收据和恢复顺序不变。"
+      "reason": "统一安装页面和仓库有序集合；仅在实际前台实例变化时撤去待交接的键盘焦点。 关闭仓库时按实际安装后的实例列表释放已移除的监测对象，不等待前台轮询。页面切换、焦点、命令收据和恢复顺序不变。 在原工作区提交点，只有从已打开仓库变为零仓库时记录内存回收的最早时刻，不保存状态或触发新命令。普通切页、关闭部分仓库与拒绝的请求均不安排回收。"
     },
     "internal/app/filetree_host.go:mountedFileTreeCommands.Choose": {
       "digest": "ac381aabff383903293edbfc60efdcb727ccf44eb15977afcc4a6ba17d941d72",

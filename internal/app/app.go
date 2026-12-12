@@ -245,6 +245,7 @@ type App struct {
 	pendingRestores                                  map[string]savedSession
 	restoreActive                                    string
 	startupNavigated                                 bool
+	heap                                             desktopHeap
 	externalMonitor                                  *externalMonitor
 	externalOwner                                    *session
 	observedDisplay                                  externalDisplay

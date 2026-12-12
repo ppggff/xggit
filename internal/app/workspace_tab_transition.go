@@ -70,6 +70,9 @@ func (tabs workspaceTabs) install(a *App) {
 	}
 	a.sessions = tabs.repositories
 	a.releaseRemovedExternalOwner()
+	if current != nil && a.sessions.Len() == 0 {
+		a.heap.lastRepositoryClosed()
+	}
 	if tabs.owner != nil {
 		tabs.owner.pages = tabs.pages
 	}

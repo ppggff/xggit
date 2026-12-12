@@ -146,10 +146,12 @@ func (a *App) repositoryFreshness(s *session) UIRepositoryFreshness {
 }
 
 func (a *App) startExternalMonitor() {
+	a.heap = newDesktopHeap()
 	a.externalMonitor = &externalMonitor{foreground: a.win.IsFocused() && !a.win.IsMinimized()}
 	done := make(chan struct{})
 	a.win.OnClosed(func() {
 		close(done)
+		a.heap.stop()
 		for _, s := range a.sessions.All() {
 			if s.external != nil {
 				s.external.job.stop()
@@ -173,7 +175,10 @@ func (a *App) startExternalMonitor() {
 			case <-done:
 				return
 			case <-ticker.C:
-				a.win.Update(func() { a.maintainExternalReads() })
+				a.win.Update(func() {
+					a.maintainDesktopHeap()
+					a.maintainExternalReads()
+				})
 			}
 		}
 	}()
