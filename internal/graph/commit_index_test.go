@@ -15,7 +15,7 @@ func TestCommitIndexMatchesLastPosition(t *testing.T) {
 	for i := range commits {
 		rows[i].Commit = &commits[i]
 	}
-	for _, index := range []*CommitIndex{IndexCommits(commits), IndexRows(rows)} {
+	for _, index := range []*CommitIndex{IndexCommits(commits), IndexRows(rows), (&CommitIndex{commits: commits}).buildWide(len(commits)), (&CommitIndex{rows: rows}).buildWide(len(rows))} {
 		for id, pos := range want {
 			if got, ok := index.Lookup(id); !ok || got != pos {
 				t.Fatalf("lookup %q: got %d, %t, want %d", id, got, ok, pos)
@@ -34,7 +34,7 @@ func TestCommitIndexMatchesLastPosition(t *testing.T) {
 
 func TestCommitIndexCollisionWrapsAndChecksFullID(t *testing.T) {
 	const width = 8
-	x := &CommitIndex{seed: maphash.MakeSeed(), slots: make([]int, width)}
+	x := &CommitIndex{seed: maphash.MakeSeed(), slots: make([]uint32, width)}
 	// Place three keys and one miss at the same initial slot at the end
 	// of the table. The second key must wrap, the miss must probe past it.
 	for i := 0; len(x.commits) < 4; i++ {
@@ -45,7 +45,7 @@ func TestCommitIndexCollisionWrapsAndChecksFullID(t *testing.T) {
 	}
 	for i := range 3 {
 		slot, prefix := x.slot(x.oid(i))
-		x.slots[slot] = prefix | (i + 1)
+		x.slots[slot] = prefix | uint32(i+1)
 	}
 	for i := range 4 {
 		got, found := x.Lookup(x.oid(i))

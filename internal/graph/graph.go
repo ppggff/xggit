@@ -28,9 +28,9 @@ type Row struct {
 	Commit   *gitread.Commit // Read-only for the life of this layout.
 	Lane     int
 	Boundary bool
+	straight bool // a single outgoing path continues this lane
 	Hidden   int
 	incoming int // number of lanes before this row
-	shift    int // parents inserted at Lane minus the removed node
 	first    int // start of this row's outgoing paths
 }
 
@@ -40,6 +40,7 @@ type Layout struct {
 	paths       []edgePath
 	checkpoints [][]int // path indexes for the complete frontier at each checkpoint
 	segments    int
+	lastWidth   int  // outgoing frontier after the final visible row
 	ordered     bool // all commits visible, unique, and before their loaded parents
 }
 
@@ -51,6 +52,17 @@ func (l Layout) outgoing(i int) []edgePath {
 	return l.paths[l.Rows[i].first:end]
 }
 
+// The next row records this row's outgoing width. A tip with no
+// incoming edge adds its own lane just beyond the previous frontier.
+func (l Layout) shift(i int) int {
+	after := l.lastWidth
+	if i+1 < len(l.Rows) {
+		after = l.Rows[i+1].incoming
+	}
+	r := &l.Rows[i]
+	return after - max(r.incoming, r.Lane+1)
+}
+
 // Walk one incoming lane backwards until we find its first child or the
 // nearest checkpoint. Only the node's position changes the frontier: paths
 // to its left stay in place, and paths on the right shift as a group.
@@ -58,11 +70,18 @@ func (l Layout) arriving(row, lane int) edgePath {
 	start := row - row%checkpointRows
 	for i := row - 1; i >= start; i-- {
 		r := &l.Rows[i]
+		if r.straight {
+			if lane == r.Lane {
+				return l.paths[r.first]
+			}
+			continue
+		}
 		if lane < r.Lane {
 			continue
 		}
-		if lane > r.Lane+r.shift {
-			lane -= r.shift
+		shift := l.shift(i)
+		if lane > r.Lane+shift {
+			lane -= shift
 			continue
 		}
 		// This lane was inserted here. Parents already on the frontier
@@ -89,8 +108,8 @@ func (l Layout) Edge(row, i int) Edge {
 		path = l.arriving(row, i)
 		if i == r.Lane {
 			e.End = .5
-		} else if i > r.Lane {
-			e.To += r.shift
+		} else if i > r.Lane && !r.straight {
+			e.To += l.shift(row)
 		}
 	}
 	e.Key = l.Rows[path.target].ColorKey
@@ -172,12 +191,11 @@ func BuildPublished(cs []gitread.Commit, folds map[string]bool) Layout {
 	out.paths = make([]edgePath, 0, parentCount)
 	out.checkpoints = make([][]int, 0, (len(out.Rows)+checkpointRows-1)/checkpointRows)
 	type vertex struct {
-		color  string
 		path   int // one-based first child path, zero when unknown
 		column int // one-based, zero when absent from the frontier
 	}
 	vertices := make([]vertex, len(out.Rows))
-	var lanes, scratch, parentIDs []int
+	var lanes, insert, parentIDs []int
 	for i, row := range out.Rows {
 		c := row.Commit
 		id := i
@@ -185,26 +203,33 @@ func BuildPublished(cs []gitread.Commit, folds map[string]bool) Layout {
 			id, _ = index.Lookup(c.OID)
 		}
 		node := &vertices[id]
+		// Save the frontier before replacing this node with its parents.
+		// A new tip is just beyond the last incoming lane.
+		width := len(lanes)
 		pos := node.column - 1
-		exists := pos >= 0
-		if !exists {
-			pos = len(lanes)
-			lanes = append(lanes, id)
+		if pos < 0 {
+			pos = width
 		}
-		if node.color == "" {
-			node.color = c.OID
+		if i%checkpointRows == 0 {
+			checkpoint := make([]int, width)
+			for j, k := range lanes {
+				checkpoint[j] = vertices[k].path - 1
+			}
+			out.checkpoints = append(out.checkpoints, checkpoint)
 		}
-		row.ColorKey, row.Lane = node.color, pos
-		before := lanes
-		after := append(scratch[:0], lanes[:pos]...)
-		after = append(after, lanes[pos+1:]...)
-		node.column = 0
+		// Seed the future row directly. The last occurrence owns the
+		// shared color for duplicate IDs until that row is published.
+		if out.Rows[id].ColorKey == "" {
+			out.Rows[id].ColorKey = c.OID
+		}
+		row.ColorKey, row.Lane = out.Rows[id].ColorKey, pos
+		node.column, node.path = 0, 0
 		parents := c.Parents
 		if row.Hidden > 0 {
 			parents = parents[:1]
 		}
 		parentIDs = parentIDs[:0]
-		insertion := pos
+		insert = insert[:0]
 		for pi, oid := range parents {
 			parentID, ok := index.Lookup(oid)
 			if !ok {
@@ -213,40 +238,31 @@ func BuildPublished(cs []gitread.Commit, folds map[string]bool) Layout {
 			}
 			parentIDs = append(parentIDs, parentID)
 			parent := &vertices[parentID]
-			if parent.color == "" {
-				parent.color = oid
+			if parentID > i && out.Rows[parentID].ColorKey == "" {
+				key := oid
 				if pi == 0 {
-					parent.color = row.ColorKey
+					key = row.ColorKey
 				}
+				out.Rows[parentID].ColorKey = key
 			}
 			if parent.column == 0 {
-				i := min(insertion, len(after))
-				after = append(after, 0)
-				copy(after[i+1:], after[i:])
-				after[i] = parentID
-				parent.column = i + 1
-				insertion++
+				insert = append(insert, parentID)
+				parent.column = pos + len(insert)
 			}
 		}
-		for i, k := range after {
-			vertices[k].column = i + 1
+		// Most commits simply hand their lane to the first parent.
+		// Move the suffix once only if the frontier changes width.
+		if len(insert) == 1 && pos < width {
+			lanes[pos] = insert[0]
+		} else {
+			lanes = slices.Replace(lanes, pos, min(pos+1, width), insert...)
+			for j := pos + len(insert); j < len(lanes); j++ {
+				vertices[lanes[j]].column = j + 1
+			}
 		}
-		// A new tip sits just beyond the previous frontier and has no
-		// incoming segment. The remaining lanes retain their original order.
-		width := len(before)
-		if !exists {
-			width--
-		}
-		row.incoming, row.first, row.shift = width, len(out.paths), len(after)-len(before)
+		row.incoming, row.first = width, len(out.paths)
+		row.straight = len(parentIDs) == 1 && len(insert) == 1
 		out.segments += width + len(parentIDs)
-		if i%checkpointRows == 0 {
-			checkpoint := make([]int, width)
-			for j, k := range before[:width] {
-				checkpoint[j] = vertices[k].path - 1
-			}
-			out.checkpoints = append(out.checkpoints, checkpoint)
-		}
-		node.path = 0
 		for _, k := range parentIDs {
 			if k <= i {
 				out.ordered = false
@@ -257,9 +273,9 @@ func BuildPublished(cs []gitread.Commit, folds map[string]bool) Layout {
 				v.path = len(out.paths)
 			}
 		}
-		out.Lanes = max(out.Lanes, max(len(before), len(after)))
+		out.Lanes = max(out.Lanes, pos+1, len(lanes))
 		out.Rows[i] = row
-		lanes, scratch = after, before
 	}
+	out.lastWidth = len(lanes)
 	return out
 }
