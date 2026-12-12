@@ -470,6 +470,7 @@ type AppPageInputs struct {
 	Filters             []GitreadHistoryFilter
 	FilterDraft         GitreadHistoryFilter
 	FiltersOpen         bool
+	ConditionsHidden    bool `json:",omitempty"`
 	CompareA            string
 	CompareB            string
 	SearchRecordsOpen   bool

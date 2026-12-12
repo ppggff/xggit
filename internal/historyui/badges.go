@@ -76,7 +76,7 @@ func (p *pane) hover(c *ui.Context, anchor ui.Element, row historyview.Row, badg
 	} else {
 		_, body := c.MeasureText(width-28, ui.Span{Text: row.MessageTooltip, Size: 12})
 		_, person := c.MeasureText(width-28, ui.Span{Text: row.AuthorTooltip, Size: 11})
-		height = min(height, max(float32(150), body+min(float32(60), person)+86))
+		height = min(height, max(float32(118), body+min(float32(60), person)+87))
 	}
 	height = min(height, max(float32(100), h-24))
 	x := max(float32(12), min(state.x+12, w-width-12))
@@ -90,19 +90,27 @@ func (p *pane) hover(c *ui.Context, anchor ui.Element, row historyview.Row, badg
 		keyboard := false
 		panel.Children(func() {
 			if message {
+				copyButton := func(kind, icon, label string) {
+					button := ui.ButtonBase(c.Key(kind)).Role(ui.RoleButton).Label(p.frame.Text(label)).Size(26, 24).Shrink(0).Radius(3).Tooltip(p.frame.Text(label))
+					if button.Hovered() || button.FocusVisible() {
+						button.Background(c.Theme().SurfaceHover)
+					}
+					button.Children(func() { p.icon(c, icon).Size(14, 14) })
+					if button.Clicked() {
+						p.action(p.values, historyview.Copy, "", kind, "", row.OID, "button", false)
+					}
+					keyboard = keyboard || button.FocusVisible()
+				}
+				panel.Gap(4)
 				ui.Row(c).FillWidth().MinWidth(0).Gap(6).AlignItems(ui.Center).Children(func() {
 					ui.Text(c, p.frame.Text("完整提交信息")).Bold().MinWidth(0).Shrink(1).Grow(1)
-					for _, copy := range []struct{ kind, icon, label string }{{"hash", "hash", "复制完整 hash"}, {"message", "copy", "复制完整 message"}} {
-						button := ui.ButtonBase(c.Key(copy.kind)).Role(ui.RoleButton).Label(p.frame.Text(copy.label)).Padding(3, 5).Tooltip(p.frame.Text(copy.label))
-						button.Children(func() { p.icon(c, copy.icon) })
-						if button.Clicked() {
-							p.action(p.values, historyview.Copy, "", copy.kind, "", row.OID, "button", false)
-						}
-						keyboard = keyboard || button.FocusVisible()
-					}
+					copyButton("message", "copy", "复制提交信息")
 				})
-				ui.Text(c, row.OID).Font("monospace").FontSize(11).SingleLine().Ellipsis("…").Tooltip(row.OID)
-				ui.Text(c, row.AuthorTooltip).FontSize(11).FillWidth().MaxHeight(60).Clip()
+				ui.Row(c).FillWidth().MinWidth(0).Gap(6).AlignItems(ui.Center).Children(func() {
+					ui.Text(c, row.OID).Font("monospace").FontSize(11).SingleLine().Ellipsis("…").Tooltip(row.OID).Grow(1).Shrink(1).MinWidth(0)
+					copyButton("hash", "hash", "复制提交号")
+				})
+				ui.Text(c, row.AuthorTooltip).FontSize(11).FillWidth().MaxHeight(60).Clip().TextColor(c.Theme().TextMuted)
 				ui.Scroll(c).Grow(1).MinHeight(0).FillWidth().Selectable().Label(p.frame.Text("提交信息正文")).Children(func() { ui.Text(c, row.MessageTooltip).FillWidth().FontSize(12) })
 			} else {
 				ui.Text(c, p.frame.Text("此提交的引用")).Bold()

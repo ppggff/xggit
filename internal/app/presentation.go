@@ -197,3 +197,66 @@ func branchNameParts(label string) (string, string) {
 	}
 	return string(runes[:start]), string(runes[start:])
 }
+
+// Compute display anchors once per set of filtered rows. Equal suffixes can
+// consume most of a narrow sidebar, hiding the only meaningful difference.
+func branchLabelFocus(rows []sideRow, filter string) map[int]int {
+	type group struct{ kind, parent, tail string }
+	type prefix struct {
+		first  string
+		common int
+		count  int
+	}
+	groups := make(map[group]prefix)
+	result := map[int]int{}
+	needle := strings.ToLower(strings.TrimSpace(filter))
+	groupFor := func(row sideRow) group {
+		_, tail := branchNameParts(row.Label)
+		return group{row.Kind, filepath.Dir(row.Target), tail}
+	}
+	for i, row := range rows {
+		if !isReference(row) || row.Folder || row.Header {
+			continue
+		}
+		if needle != "" {
+			lower := strings.ToLower(row.Label)
+			if at := strings.Index(lower, needle); at >= 0 {
+				result[i] = len([]rune(lower[:at])) + 1
+				continue
+			}
+		}
+		if len(row.Label) <= 18 {
+			continue
+		}
+		g := groupFor(row)
+		if g.tail == "" {
+			continue
+		}
+		p := groups[g]
+		if p.count == 0 {
+			p.first = row.Label
+			p.common = len([]rune(row.Label))
+		} else {
+			a, b := []rune(p.first), []rune(row.Label)
+			j := 0
+			for j < min(p.common, len(b)) && a[j] == b[j] {
+				j++
+			}
+			p.common = j
+		}
+		p.count++
+		groups[g] = p
+	}
+	if len(groups) != 0 {
+		for i, row := range rows {
+			if !isReference(row) || row.Folder || row.Header || result[i] > 0 || len(row.Label) <= 18 {
+				continue
+			}
+			p := groups[groupFor(row)]
+			if p.count > 1 && p.common < len([]rune(row.Label)) {
+				result[i] = p.common + 1
+			}
+		}
+	}
+	return result
+}

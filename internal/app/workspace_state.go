@@ -38,6 +38,7 @@ type pageInputs struct {
 	Filters                                    []gitread.HistoryFilter
 	FilterDraft                                gitread.HistoryFilter
 	FiltersOpen                                bool
+	ConditionsHidden                           bool `json:",omitempty"`
 	CompareA, CompareB                         string
 	SearchRecordsOpen                          bool
 	SearchRecordsFilter                        string
@@ -604,7 +605,7 @@ func (w *workspaceRuntime) stopCheckpoint() {
 	}
 }
 func captureInputs(p *page) *pageInputs {
-	return &pageInputs{Find: p.historyFind, ComparisonFind: p.comparisonFind, FileFilter: p.fileFilter, Text: p.queryText, Kind: p.queryKind, Path: p.queryPath, Since: p.since, Until: p.until, Regexp: p.searchRegexp, Follow: p.follow, Filters: slices.Clone(p.historyFilters), FilterDraft: p.filterDraft, FiltersOpen: p.filtersOpen, CompareA: p.compareA, CompareB: p.compareB, SearchRecordsOpen: p.searchRecords.open, SearchRecordsFilter: p.searchRecords.filter}
+	return &pageInputs{Find: p.historyFind, ComparisonFind: p.comparisonFind, FileFilter: p.fileFilter, Text: p.queryText, Kind: p.queryKind, Path: p.queryPath, Since: p.since, Until: p.until, Regexp: p.searchRegexp, Follow: p.follow, Filters: slices.Clone(p.historyFilters), FilterDraft: p.filterDraft, FiltersOpen: p.filtersOpen, ConditionsHidden: p.conditionsHidden, CompareA: p.compareA, CompareB: p.compareB, SearchRecordsOpen: p.searchRecords.open, SearchRecordsFilter: p.searchRecords.filter}
 }
 func applyInputs(p *page, v *pageInputs) {
 	if v == nil {
@@ -617,6 +618,7 @@ func applyInputs(p *page, v *pageInputs) {
 	p.historyFilters = slices.Clone(v.Filters)
 	p.filterDraft = v.FilterDraft
 	p.filtersOpen = v.FiltersOpen
+	p.conditionsHidden = v.ConditionsHidden
 	p.compareA, p.compareB = v.CompareA, v.CompareB
 	revision, inputSession := p.searchRecords.revision, p.searchRecords.inputSession
 	if p.searchRecords.open != v.SearchRecordsOpen || p.searchRecords.filter != v.SearchRecordsFilter {

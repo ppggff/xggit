@@ -263,3 +263,16 @@ Diff 的纵向偏移使用窗口逻辑点。相同布局恢复保存的偏移；
 | 工具窗口 | 面板状态属于应用。关闭与清空分别执行，关闭保留记录。命令库按原目标和滚动位置恢复，查看参数不运行命令 | `commands.library.select`、`commands.form`、`panel.close`、`operations.clear`、`diagnostics.close`、`diagnostics.detail.close`。查看 `panels`、`commandForm`、`commandLibrary`、`operations`、`diagnostics` |
 | 关于、更新和帮助 | 应用的构建身份与主题设置决定显示，默认不打开外部链接。活动面板无记录时只显示空态 | `app.about`、`app.updates`、`about.link`、`repo.ssh.help`。查看 `about`、`updates`、`appVersion`、`build`、`channel`、`activity` |
 | 历史、代码搜索和文件阅读 | 计数跟随页面结果，分组随文件工具栏重绘。切页或重启使用各页现有条件与选择，不自动切换分栏或隐藏侧栏 | `history.search`、`history.condition.remove`、`code.search`、`search.navigate`。查看 `repositories[].pages[]` 的 `inputDrafts`、`resultNavigation`、`reading` |
+
+## 键盘操作与紧凑窗口
+
+历史条件列表的显隐属于单个历史页面，默认展开。执行 `layout.panel`，参数为 `{"panel":"conditions","visible":false}`，设为 true 可展开。菜单和外部请求走相同的页面所有者与阅读发布计划。查询 `ui.state.repositories[].pages[].inputDrafts.ConditionsHidden`，为 true 时收起，缺省为 false。随页面工作区保存，换文件保留，切换页面各自独立，重启由页面输入快照直接恢复。原有 filters 控制路径日期编辑条，两个开关互不替代。显隐不重查历史、不清除条件、不覆盖未应用输入。
+
+以下其余改动不新增设置项。按键光标、临时高亮、滚动显露请求和缩略文字由当前界面派生，恢复不模拟按键、插入、发布、复制或清空。字段相对 `ui.state`。
+
+| 界面 | 状态与恢复 | 命令与观察 |
+| --- | --- | --- |
+| 设置查找 | 查询及定位属于设置会话，默认无查询。关闭后重开重置。方向键只移动临时选中行，回车和点击沿用定位，搜索框 Esc 清除查询。切换文件不改草稿 | `settings.edit` 的 query 或 reveal，`panel.close`。查看 `settingsForm.searchQuery`、`settingsForm.revealedField`、`settingsForm.category` |
+| 类型菜单、侧栏与空列表 | 类型筛选和光标只存在于弹层，默认关闭。已确认查询按跳转面板或历史页恢复。侧栏名称展示依赖页面过滤与原引用，焦点提示跟随实际列表 | `navigation.input`、`search.input`、`ui.focus`。查看 `navigator`、`focus.region` 及页面 `sidebar`、`inputDrafts` |
+| 模板、页签和图间距 | 模板目标及列表位置沿用应用命令库。重启直接安装阅读位置，布局变化不更换命令。页面选择沿用仓库标签。间距属于应用偏好，默认 24 点，错误输入只留在本次弹窗 | `commands.library.select`、`commands.definition.editor`、`page.activate`、`history.graph.spacing`。查看 `commandLibrary`、`commandDefinitions`、`activePage`、`layout.graphLaneSpacing` |
+| 行内草稿、通知、提交浮层 | 草稿仍由仓库、页面和原文件行锚点恢复，输入高度根据可用宽度重算。通知记录按应用恢复，提交浮层默认关闭，无恢复复制操作 | `collaboration.draft`、`collaboration.view`、`notification.history`、`clipboard.copy`。查看 `collaboration`、`notifications` 和页面 `commit` |

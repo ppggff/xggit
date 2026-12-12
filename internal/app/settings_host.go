@@ -103,7 +103,7 @@ func (a *App) consumeSettingsReport(frame settingsFrame, report settingsui.Repor
 			return fmt.Errorf("未知设置语义事件")
 		}
 		source := action.Source
-		if source != "button" && source != "menu" && source != "internal" {
+		if source != "button" && source != "menu" && source != "internal" && !(source == "shortcut" && action.Kind == settingsui.Reveal) {
 			return fmt.Errorf("未知设置事件来源")
 		}
 		var result UICommandResult

@@ -94,7 +94,7 @@ func renderComments(c *ui.Context, m Model, inputRuntime *InputRuntime) ([]Actio
 			r.actions = append(r.actions, renderComposer(c, m, inputRuntime)...)
 			r.composerPlaced = true
 		}
-		if len(m.Threads) == 0 {
+		if len(m.Threads) == 0 && !(m.Compact && r.composerPlaced) {
 			ui.Text(c, m.Text("暂无评论")).FontSize(11).TextColor(c.Theme().TextMuted)
 		}
 	})
@@ -160,6 +160,10 @@ func (r *commentRenderer) header(c *ui.Context) {
 		}
 		if m.Compact && m.Label != "" {
 			title = m.Label
+		}
+		if m.Compact && m.Expanded && m.Publish != "" && len(m.Threads) == 0 {
+			ui.Text(c, title+" · "+m.Text("草稿")).FontSize(11).TextColor(c.Theme().TextMuted).SingleLine().Ellipsis("…").MinWidth(0).Shrink(1)
+			return
 		}
 		ui.Text(c, fmt.Sprintf(m.Text("%s · %d 个话题"), title, len(m.Threads))).FontSize(11).TextColor(c.Theme().TextMuted)
 		if m.NewTarget != "" && iconButton(c, "new-topic", m.Text("新建话题"), "plus", true).Clicked() {

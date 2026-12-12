@@ -133,12 +133,14 @@ func uiValueSource(r *Report, rel string, file *ast.File) {
 				// callback, persistence or execution capabilities.
 				middleTextPrimitive := rel == "internal/viewui/middle_text.go" && slices.Contains([]string{"Row", "Span", "Text"}, sel.Sel.Name)
 				panelHeadingPrimitive := rel == "internal/viewui/panel_heading.go" && slices.Contains([]string{"Center", "Row", "Text"}, sel.Sel.Name)
-				scrollingTabsPrimitive := rel == "internal/viewui/scrolling_tabs.go" && slices.Contains([]string{"ScrollHorizontal", "ScrollState", "Span", "Tabs", "TabsBase", "Text"}, sel.Sel.Name)
+				choicePrimitive := rel == "internal/viewui/choice_list.go" && sel.Sel.Name == "Scroll"
+				referencePrimitive := rel == "internal/viewui/reference_text.go" && sel.Sel.Name == "Span"
+				scrollingTabsPrimitive := rel == "internal/viewui/scrolling_tabs.go" && slices.Contains([]string{"ScrollHorizontal", "ScrollState", "Span", "Tabs", "TabsBase", "Text", "LinearGradient"}, sel.Sel.Name)
 				highlightSpan := rel == "internal/viewui/highlight.go" && sel.Sel.Name == "Span"
 				linkColor := rel == "internal/viewui/commit_link.go" && sel.Sel.Name == "Hex"
 				hoverTheme := rel == "internal/viewui/theme.go" && slices.Contains([]string{"Themed", "Transparent"}, sel.Sel.Name)
 				fontTheme := rel == "internal/viewui/typeface.go" && slices.Contains([]string{"Column", "Themed", "Transparent"}, sel.Sel.Name)
-				if id, ok := sel.X.(*ast.Ident); ok && aliases[id.Name] && !middleTextPrimitive && !panelHeadingPrimitive && !scrollingTabsPrimitive && !highlightSpan && !linkColor && !hoverTheme && !fontTheme && !slices.Contains([]string{"Alt", "Box", "Color", "Context", "Element", "FocusedValue", "Local", "Modifiers", "NumberInputState", "NumberInputWithState", "Painter", "Rect", "Shift", "Button", "Center", "Row", "KeyUp", "KeyDown", "TextInput", "Theme"}, sel.Sel.Name) {
+				if id, ok := sel.X.(*ast.Ident); ok && aliases[id.Name] && !choicePrimitive && !referencePrimitive && !middleTextPrimitive && !panelHeadingPrimitive && !scrollingTabsPrimitive && !highlightSpan && !linkColor && !hoverTheme && !fontTheme && !slices.Contains([]string{"Alt", "Box", "Color", "Context", "Element", "FocusedValue", "Local", "Modifiers", "NumberInputState", "NumberInputWithState", "Painter", "Rect", "Shift", "Button", "Center", "Row", "KeyUp", "KeyDown", "TextInput", "Theme"}, sel.Sel.Name) {
 					r.Violations = append(r.Violations, "UI component reaches unreviewed native capability: "+rel+":"+sel.Sel.Name)
 				}
 			}

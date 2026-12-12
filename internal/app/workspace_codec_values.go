@@ -946,6 +946,7 @@ func encodeAppPageInputs(v pageInputs) workspacesnapshot.AppPageInputs {
 	})
 	out.FilterDraft = encodeGitreadHistoryFilter(v.FilterDraft)
 	out.FiltersOpen = v.FiltersOpen
+	out.ConditionsHidden = v.ConditionsHidden
 	out.CompareA = v.CompareA
 	out.CompareB = v.CompareB
 	out.SearchRecordsOpen = v.SearchRecordsOpen
@@ -968,6 +969,7 @@ func decodeAppPageInputs(v workspacesnapshot.AppPageInputs) pageInputs {
 	})
 	out.FilterDraft = decodeGitreadHistoryFilter(v.FilterDraft)
 	out.FiltersOpen = v.FiltersOpen
+	out.ConditionsHidden = v.ConditionsHidden
 	out.CompareA = v.CompareA
 	out.CompareB = v.CompareB
 	out.SearchRecordsOpen = v.SearchRecordsOpen

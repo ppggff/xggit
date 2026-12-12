@@ -24,6 +24,8 @@ func (r *Runtime) Library(c *ui.Context, frame commandview.Snapshot) Report {
 		p.detailVersion = library.Details.Version
 	}
 	if p.scene != library.Scene {
+		p.visibleSelection = ""
+		p.keepSelection = ""
 		p.revealed = 0
 	}
 	p.scene = library.Scene
@@ -35,7 +37,12 @@ func (r *Runtime) Library(c *ui.Context, frame commandview.Snapshot) Report {
 		width := min(float32(1000), max(float32(240), w-40))
 		ui.Column(c).Width(width).Height(min(float32(680), max(float32(240), h-40))).Gap(8).Children(func() {
 			ui.Row(c).FillWidth().Gap(8).AlignItems(ui.Center).Children(func() {
-				ui.Text(c, frame.Text("命令库")).FontSize(15).Bold().Grow(1)
+				ui.Text(c, frame.Text("命令库")).FontSize(15).Bold().Shrink(0)
+				if library.CanInsert {
+					ui.Text(c, frame.Text("插入模板")+" → "+library.InsertTarget).FontSize(12).SingleLine().Ellipsis("…").MinWidth(0).Grow(1).TextColor(c.Theme().TextMuted).Tooltip(library.InsertTarget)
+				} else {
+					ui.Spacer(c).Grow(1)
+				}
 				if ui.Button(c.Key(library.Token+":new"), "＋ "+frame.Text("新建")).Label(frame.Text("新建用户命令")).Tooltip(frame.Text("新建用户命令")).Clicked() {
 					p.action(base, commandview.NewDefinition, "", "", "", "preset", "button", false)
 				}
@@ -59,8 +66,20 @@ func (r *Runtime) Library(c *ui.Context, frame commandview.Snapshot) Report {
 				choice.Name = "source"
 				p.menu(c, library.Token+":source", choiceLabel(library.Sources, library.Source), frame.Text("命令来源"), library.Source, library.Sources, choice).Width(86)
 			})
+			// A layout change may shorten the list. Only preserve a selection
+			// that was actually in view, never undo an intentional scroll.
+			wide := width >= 600
+			if wide != p.wide && library.Selected == p.visibleSelection {
+				p.keepSelection = library.Selected
+			}
+			p.wide = wide
+			p.visibleSelection = ""
+			if p.keepSelection != library.Selected {
+				p.keepSelection = ""
+			}
 			list := func() {
-				ui.Scroll(c).TrackScroll(&p.list).Fill().Children(func() {
+				viewport := ui.Scroll(c).TrackScroll(&p.list).Fill()
+				viewport.Children(func() {
 					ui.Column(c).FillWidth().MinWidth(0).Gap(1).Children(func() {
 						if len(library.Rows) == 0 {
 							ui.Text(c, frame.Text("没有匹配的命令")).TextColor(c.Theme().TextMuted).Padding(12)
@@ -73,7 +92,12 @@ func (r *Runtime) Library(c *ui.Context, frame commandview.Snapshot) Report {
 							}
 							if library.Selected == row.ID {
 								b.Background(c.Theme().Selection)
-								if library.RevealSerial != 0 && p.revealed != library.RevealSerial && b.Bounds().H > 0 {
+								rowBox, visible := b.Bounds(), viewport.Bounds()
+								if rowBox.H > 0 && rowBox.Y < visible.Y+visible.H && rowBox.Y+rowBox.H > visible.Y {
+									p.visibleSelection = row.ID
+								}
+								if ((library.RevealSerial != 0 && p.revealed != library.RevealSerial) || p.keepSelection == row.ID) && rowBox.H > 0 {
+									p.keepSelection = ""
 									b.ScrollIntoView()
 									p.revealed = library.RevealSerial
 								}
@@ -97,7 +121,7 @@ func (r *Runtime) Library(c *ui.Context, frame commandview.Snapshot) Report {
 					p.libraryDetail(c, v, base)
 				}
 			}
-			if width >= 600 {
+			if wide {
 				ui.Row(c).FillWidth().Grow(1).MinHeight(0).Gap(10).Children(func() {
 					ui.Box(c).Width(min(float32(330), width*.38)).FillHeight().MinWidth(0).Children(list)
 					ui.Box(c).Width(1).FillHeight().Background(c.Theme().Border)
@@ -147,9 +171,9 @@ func (p *pane) libraryDetail(c *ui.Context, v commandview.Values, base Action) {
 		}
 		if !lib.User {
 			ui.Row(c).FillWidth().Gap(6).Children(func() {
-				ui.Text(c, lib.Metadata).FontSize(11).TextColor(c.Theme().TextMuted)
+				ui.Text(c, lib.Metadata).FontSize(11).TextColor(c.Theme().TextMuted).SingleLine().Ellipsis("…").MinWidth(0).Shrink(1)
 				ui.Spacer(c).Grow(1)
-				if lib.CanInsert && p.iconButton(c, lib.Token+":"+v.Definition.Token+":insert", "plus", p.frame.Text("插入到当前定义")).Clicked() {
+				if lib.CanInsert && p.primary(c, lib.Token+":"+v.Definition.Token+":insert", p.frame.Text("插入"), v.Style).Label(p.frame.Text("插入到当前定义")).Tooltip(p.frame.Text("插入到当前定义")).Clicked() {
 					p.action(base, commandview.EditorAction, "", "", lib.Selected, "insert", "button", false)
 				}
 				if p.iconButton(c, lib.Token+":copy", "copy", p.frame.Text("复制为用户预设")).Clicked() {

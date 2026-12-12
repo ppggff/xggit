@@ -182,7 +182,7 @@ func historyUISource(r *Report, rel string, file *ast.File) {
 					if view {
 						allowed = []string{"Button", "TextInput", "InputText", "InputScroll", "Shift", "KeySlash", "Align", "Context", "Element", "ListState", "ScrollState", "Selection", "TableLayout", "Box", "Center", "InputCommand", "InputEvent", "KeyLeft", "KeyRight", "Menu", "Painter", "Path", "Rect", "RichText", "Row", "Table", "TableColumn", "Text", "ButtonBase", "Checkbox", "Column", "KeyEscape", "MenuButton", "Popover", "RoleButton", "Scroll", "ScrollHorizontal", "Color", "Icon", "InputKeyDown", "KeyDown", "KeyEnter", "KeyUp", "Span", "TextObservation", "Local", "Overlay", "RolePopup", "RGBA", "Start"}
 					}
-					spacingPrimitive := rel == "internal/historyui/spacing_dialog.go" && (x.Sel.Name == "Modal" || x.Sel.Name == "End")
+					spacingPrimitive := rel == "internal/historyui/spacing_dialog.go" && (x.Sel.Name == "Modal" || x.Sel.Name == "End" || x.Sel.Name == "PrimaryButton")
 					if !slices.Contains(allowed, x.Sel.Name) && !spacingPrimitive {
 						issue("UI uses unreviewed SDK entry")
 					}

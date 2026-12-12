@@ -60,14 +60,24 @@ func (p *nativePane) navigatorCategories(c *ui.Context, n navigationview.Navigat
 				}
 				return true
 			})
-			for i, choice := range choices {
-				item := ui.Button(c.Key(choice.ID), choice.Label).Label(choice.Label).FillWidth().Justify(ui.Start).Height(24)
-				if i == p.categoryRow {
-					item.Background(c.Theme().SurfaceHover)
-				}
-				if item.Clicked() {
-					choose(i, "button")
-				}
+			if len(choices) > 0 {
+				list, reveal := viewui.ChoiceList(c, button, p.categoryFilter, p.categoryRow, len(choices), 24, 2)
+				list.Children(func() {
+					ui.Column(c).FillWidth().Gap(2).Children(func() {
+						for i, choice := range choices {
+							item := ui.Button(c.Key(choice.ID), choice.Label).Label(choice.Label).FillWidth().Justify(ui.Start).Height(24)
+							if i == p.categoryRow {
+								item.Background(c.Theme().Selection)
+								if reveal {
+									item.ScrollIntoView()
+								}
+							}
+							if item.Clicked() {
+								choose(i, "button")
+							}
+						}
+					})
+				})
 			}
 			if len(choices) == 0 {
 				ui.Text(c, p.frame.Text("没有匹配的跳转类型")).Padding(5)

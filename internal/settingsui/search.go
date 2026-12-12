@@ -9,7 +9,8 @@ import (
 	"xggit/internal/viewui"
 )
 
-func (r *Runtime) searchBar(c *ui.Context) string {
+func (r *Runtime) searchBar(c *ui.Context) (string, string) {
+	key := ""
 	v := r.frame.Values()
 	query := v.SearchQuery
 	c = c.Key("search-settings")
@@ -23,6 +24,32 @@ func (r *Runtime) searchBar(c *ui.Context) string {
 			query = edit.Value
 		}
 		if v.SearchQuery != "" {
+			composing := edit.Element.Composing()
+			if !v.Git.SettingsBusy && !edit.Element.Changed() && !composing {
+				if edit.Element.Shortcut(0, ui.KeyEscape) {
+					query = ""
+				}
+				edit.Element.HandleInput(func(event ui.InputEvent) bool {
+					if event.Kind != ui.InputKeyDown || event.Mods != 0 {
+						return false
+					}
+					switch event.Key {
+					case ui.KeyDown:
+						r.pendingSearchKey = "next"
+					case ui.KeyUp:
+						r.pendingSearchKey = "previous"
+					case ui.KeyEnter:
+						r.pendingSearchKey = "activate"
+					default:
+						return false
+					}
+					r.pendingSearchToken = v.FormToken
+					return true
+				})
+				if r.pendingSearchToken == v.FormToken {
+					key = r.pendingSearchKey
+				}
+			}
 			clear := r.frame.Text("清除设置搜索")
 			button := ui.ButtonBase(c.Key("clear")).Role(ui.RoleButton).Label(clear).Tooltip(clear).
 				Size(26, 24).Shrink(0).Radius(3).Disabled(v.Git.SettingsBusy)
@@ -36,29 +63,48 @@ func (r *Runtime) searchBar(c *ui.Context) string {
 			}
 		}
 	})
-	return query
+	r.pendingSearchToken, r.pendingSearchKey = "", ""
+	return query, key
 }
 
-func (r *Runtime) searchResults(c *ui.Context, query string) {
-	words := strings.Fields(strings.ToLower(query))
+func (r *Runtime) searchResults(c *ui.Context, query, key string) {
 	v := r.frame.Values()
+	words := strings.Fields(strings.ToLower(query))
 	fields := r.frame.Fields()
-	ui.Scroll(c.Key("settings-search-results")).FillWidth().Grow(1).MinHeight(0).
-		Label(r.frame.Text("设置搜索结果")).Children(func() {
-		ui.Column(c).FillWidth().Gap(2).Children(func() {
-			found := false
-			for _, category := range settingsview.Categories() {
-				categoryLabel := r.frame.Text(category.Label)
-				categoryDescription := strings.ToLower(r.frame.Text(category.Tooltip))
-				for _, field := range fields {
-					if settingsview.FieldCategory(field.Name) != category.Value || !matchesSettingsSearch(field, words, categoryDescription) {
-						continue
-					}
-					found = true
-					r.searchResult(c.Key(v.FormToken+":"+field.Name), field, categoryLabel, v.Git.SettingsBusy)
-				}
+	type result struct {
+		field    settingsview.Field
+		category string
+	}
+	var results []result
+	for _, cat := range settingsview.Categories() {
+		desc := strings.ToLower(r.frame.Text(cat.Tooltip))
+		for _, field := range fields {
+			if settingsview.FieldCategory(field.Name) == cat.Value && matchesSettingsSearch(field, words, desc) {
+				results = append(results, result{field, r.frame.Text(cat.Label)})
 			}
-			if !found {
+		}
+	}
+	fresh := r.searchScene != v.Scene || r.searchQuery != query
+	if fresh {
+		r.searchScene, r.searchQuery, r.searchIndex = v.Scene, query, 0
+	}
+	if n := len(results); n > 0 {
+		r.searchIndex = min(n-1, r.searchIndex)
+		switch key {
+		case "next":
+			r.searchIndex = (r.searchIndex + 1) % n
+		case "previous":
+			r.searchIndex = (r.searchIndex + n - 1) % n
+		case "activate":
+			r.emit(Reveal, "", results[r.searchIndex].field.Name, "shortcut")
+		}
+	}
+	ui.Scroll(c.Key("settings-search-results")).FillWidth().Grow(1).MinHeight(0).Label(r.frame.Text("设置搜索结果")).Children(func() {
+		ui.Column(c).FillWidth().Gap(2).Children(func() {
+			for i, res := range results {
+				r.searchResult(c.Key(v.FormToken+":"+res.field.Name), res.field, res.category, v.Git.SettingsBusy, i == r.searchIndex, fresh || key != "")
+			}
+			if len(results) == 0 {
 				ui.Text(c, r.frame.Text("没有匹配的设置项")).TextColor(c.Theme().TextMuted).Padding(6)
 			}
 		})
@@ -67,7 +113,7 @@ func (r *Runtime) searchResults(c *ui.Context, query string) {
 
 func matchesSettingsSearch(field settingsview.Field, words []string, categoryDescription string) bool {
 	text := strings.ToLower(field.Name+" "+field.Label+" "+field.Header) + " " + categoryDescription
-	if field.Label == "" || field.Kind == settingsview.Text {
+	if field.Label == "" || field.Kind == settingsview.Text || field.Kind == settingsview.Toggle {
 		text += " " + strings.ToLower(field.Caption)
 	}
 	switch field.Name {
@@ -76,7 +122,7 @@ func matchesSettingsSearch(field settingsview.Field, words []string, categoryDes
 	case "columns":
 		text += " 单栏 双栏 column"
 	case "showWhitespace":
-		text += " 空白 不可见字符 diff whitespace"
+		text += " 空白 新页显示不可见字符 diff whitespace show whitespace in new pages"
 	case "diffWrap", "sourceWrap", "blameWrap", "searchContextWrap", "markdownCodeWrap", "commandOutputWrap":
 		text += " 自动换行 折行 soft wrap"
 	}
@@ -88,19 +134,30 @@ func matchesSettingsSearch(field settingsview.Field, words []string, categoryDes
 	return true
 }
 
-func (r *Runtime) searchResult(c *ui.Context, field settingsview.Field, category string, disabled bool) {
+func (r *Runtime) searchResult(c *ui.Context, field settingsview.Field, category string, disabled, selected, reveal bool) {
 	label := field.Label
-	if label == "" {
+	if label == "" || field.Kind == settingsview.Toggle && field.Caption != "" && strings.Contains(strings.ToLower(field.Caption), strings.ToLower(r.frame.Values().SearchQuery)) {
 		label = field.Caption
+	}
+	if field.Name == "showWhitespace" {
+		label = field.Label + " · " + field.Caption
 	}
 	button := ui.ButtonBase(c).Role(ui.RoleButton).Label(label+" · "+category).Tooltip(label).
 		FillWidth().MinWidth(0).MinHeight(28).Padding(4, 8).Radius(4).Disabled(disabled)
-	if button.FocusVisible() || !r.frame.Values().NoResultHover && button.Hovered() {
+	if selected {
+		button.Background(c.Theme().Selection)
+		if reveal {
+			button.ScrollIntoView()
+		}
+	} else if button.FocusVisible() || !r.frame.Values().NoResultHover && button.Hovered() {
 		button.Background(c.Theme().SurfaceHover)
 	}
 	button.Children(func() {
 		ui.Row(c).FillWidth().Gap(8).AlignItems(ui.Center).Children(func() {
 			ui.Text(c, label).Grow(1).MinWidth(0).SingleLine().Ellipsis("…")
+			if selected {
+				ui.Text(c, "↵").TextColor(c.Theme().TextMuted).Shrink(0)
+			}
 			ui.Text(c, category).TextColor(c.Theme().TextMuted).FontSize(11).SingleLine().Shrink(0)
 		})
 	})

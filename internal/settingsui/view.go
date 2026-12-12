@@ -52,14 +52,17 @@ type Report struct {
 	X, Y            float32
 }
 type Runtime struct {
-	frame         settingsview.Snapshot
-	report        Report
-	scroll        ui.ScrollState
-	mounted       bool
-	scene         string
-	version       uint64
-	revealVersion uint64
-	revealUntil   time.Time
+	pendingSearchKey, pendingSearchToken string
+	frame                                settingsview.Snapshot
+	report                               Report
+	scroll                               ui.ScrollState
+	mounted                              bool
+	scene                                string
+	version                              uint64
+	revealVersion                        uint64
+	revealUntil                          time.Time
+	searchScene, searchQuery             string
+	searchIndex                          int
 }
 
 func New() *Runtime { return &Runtime{} }
@@ -370,12 +373,15 @@ func (r *Runtime) render(c *ui.Context, frame settingsview.Snapshot, embedded bo
 						}).Label(frame.Text("全部分类")).Tooltip(frame.Text("全部分类")).Height(24).Shrink(0)
 					}
 				})
-				search = r.searchBar(c)
+				var key string
+				search, key = r.searchBar(c)
+				if searching {
+					r.searchResults(c, v.SearchQuery, key)
+				}
 			}
 
-			if searching {
-				r.searchResults(c, v.SearchQuery)
-			} else {
+			if !searching {
+				r.searchQuery = ""
 				body := ui.Row(c).FillWidth().MinHeight(0).AlignItems(ui.Start).Gap(18)
 				if embedded {
 					body.Grow(1).AlignItems(ui.Stretch)

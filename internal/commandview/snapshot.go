@@ -88,6 +88,7 @@ type Panel struct {
 	Commands                                               []Choice
 }
 type Library struct {
+	InsertTarget                                                 string
 	RevealSerial                                                 uint64
 	NoRowHover                                                   bool
 	Metadata                                                     string

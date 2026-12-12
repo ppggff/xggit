@@ -34,7 +34,7 @@ func (r *Runtime) Render(c *ui.Context, frame historyview.Snapshot, commands his
 	}
 	area.Children(func() {
 		p.toolbar(c, v, width)
-		if len(v.Conditions) > 0 && !(len(v.Conditions) == 1 && v.Conditions[0].Applied) {
+		if !v.ConditionsHidden && len(v.Conditions) > 0 && !(len(v.Conditions) == 1 && v.Conditions[0].Applied) {
 			p.conditions(c, v, width)
 		}
 		if v.FiltersOpen {
@@ -61,12 +61,19 @@ func (r *Runtime) Render(c *ui.Context, frame historyview.Snapshot, commands his
 				}
 			})
 		}
+		var empty ui.Element
 		if frame.Count() == 0 && v.Empty != "" {
-			ui.Text(c, v.Empty).TextColor(c.Theme().TextMuted).Padding(8)
+			empty = ui.Text(c, v.Empty).TextColor(c.Theme().TextMuted).Padding(8).FillWidth()
 		}
 		viewport := ui.Column(c.Key("history-viewport")).Grow(1).FillWidth().MinHeight(0).Clip()
 		viewport.Children(func() {
 			p.table(c, v, width)
+			if empty.Valid() && p.list.Focused(c) {
+				ink := c.Theme().Focus
+				empty.DrawOver(func(painter *ui.Painter, rect ui.Rect) {
+					painter.Fill(ui.Rect{X: rect.X, Y: rect.Y, W: rect.W, H: 2}, ink, 0)
+				})
+			}
 			p.columnResize.Render(c, viewport, &p.list.Columns, "graph", frame.Text("调整分支图列宽"), v.Token, frame.Count() > 0 && p.spacingScope == "")
 			graphWidth := p.graphViewport
 			if graphWidth <= 0 {
@@ -226,8 +233,10 @@ func (p *pane) toolbar(c *ui.Context, v historyview.Values, width float32) {
 }
 func (p *pane) filters(c *ui.Context, v historyview.Values, width float32) {
 	dates := func() {
+		ui.Text(c, p.frame.Text("起")).FontSize(11).TextColor(c.Theme().TextMuted).Shrink(0)
 		p.textField(c, v, "since", v.Since).Width(95)
 		p.clearField(c, v, "since")
+		ui.Text(c, p.frame.Text("止")).FontSize(11).TextColor(c.Theme().TextMuted).Shrink(0)
 		p.textField(c, v, "until", v.Until).Width(95)
 		p.clearField(c, v, "until")
 	}
@@ -249,10 +258,11 @@ func (p *pane) filters(c *ui.Context, v historyview.Values, width float32) {
 				dates()
 			}
 			p.control(c, v, v.AddFilter)
+			ui.Box(c).Width(1).Height(14).Margin(0, 4).Background(c.Theme().Border)
 			p.control(c.Key("close-filters"), v, v.CloseFilters)
 		})
 		if width < 700 {
-			ui.Row(c).FillWidth().Padding(2, 5).Gap(4).Children(dates)
+			ui.Row(c).FillWidth().Padding(2, 5).Gap(4).AlignItems(ui.Center).Children(dates)
 		}
 	})
 }
@@ -326,7 +336,11 @@ func (p *pane) conditions(c *ui.Context, v historyview.Values, width float32) {
 						if condition.LaneColor.A != 0 {
 							icon.TextColor(condition.LaneColor)
 						}
-						ui.Text(c, condition.Label).FontSize(11).SingleLine().Ellipsis("…").MinWidth(0).Shrink(1)
+						label := condition.Label
+						if condition.IsPath {
+							label = viewui.MiddleFit(c, label, max(50, width-86), 11)
+						}
+						ui.Text(c, label).FontSize(11).SingleLine().Ellipsis("…").MinWidth(0).Shrink(1)
 					})
 					if b.Clicked() {
 						p.action(v, historyview.Button, condition.Key, "", "", "", "button", false)

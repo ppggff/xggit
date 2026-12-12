@@ -20,6 +20,7 @@ func TestSettingsBoundaryRejectsOwnersExecutorsCallbacksAndSharedContainers(t *t
 		{"internal/settingsui/helper.go", `import u "github.com/egoist/mygo/ui";func helper(){_=u.ReadBitmapFile}`, "unreviewed SDK entry"},
 		{"internal/settingsui/helper.go", `func helper(c *Context){_=c.Value(key)}`, "executes outside semantic port"},
 		{"internal/settingsui/helper.go", `func helper(){go helper()}`, "starts unowned async"},
+		{"internal/settingsui/search.go", `func(r *Runtime)searchBar(c *Context){r.pendingSearchKey="activate"}`, "lacks fixed form identity"},
 		{"internal/settingsui/view.go", `func(r *Runtime)menu(c *Context){ui.MenuButton(c,name,build)}`, "lacks fixed form identity"},
 		{"internal/settingsview/helper.go", `type Field struct{Hidden []string}`, "projection leaks authority"},
 		{"internal/settingsview/helper.go", `type Hidden struct{Owner *App}`, "projection leaks authority"},

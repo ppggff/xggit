@@ -61,18 +61,28 @@ func (p *pane) searchKinds(c *ui.Context, v historyview.Values) {
 				}
 				return false
 			})
-			for i, kind := range choices {
-				label := kind.Label
-				if kind.ID == "commit" {
-					label = p.frame.Text("综合：提交、作者、日期、ID、分支")
-				}
-				item := ui.Button(c.Key(kind.ID), label).Label(kind.Label).FillWidth().Justify(ui.Start).Height(26)
-				if i == p.kindCursor {
-					item.Background(c.Theme().SurfaceHover)
-				}
-				if item.Clicked() {
-					choose(i)
-				}
+			if len(choices) > 0 {
+				list, reveal := viewui.ChoiceList(c, button, p.kindFilter, p.kindCursor, len(choices), 26, 3)
+				list.Children(func() {
+					ui.Column(c).FillWidth().Gap(3).Children(func() {
+						for i, kind := range choices {
+							label := kind.Label
+							if kind.ID == "commit" {
+								label = p.frame.Text("综合：提交、作者、日期、ID、分支")
+							}
+							item := ui.Button(c.Key(kind.ID), label).Label(kind.Label).FillWidth().Justify(ui.Start).Height(26)
+							if i == p.kindCursor {
+								item.Background(c.Theme().Selection)
+								if reveal {
+									item.ScrollIntoView()
+								}
+							}
+							if item.Clicked() {
+								choose(i)
+							}
+						}
+					})
+				})
 			}
 			if len(choices) == 0 {
 				ui.Text(c, p.frame.Text("没有匹配的搜索类型")).Padding(5)

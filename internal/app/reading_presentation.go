@@ -312,6 +312,11 @@ func (a *App) readingPresentationPlan(id string, args uiCommandArgs, p *page) (b
 			before.Visible = !p.detailsHidden
 		case "files":
 			before.Visible = !p.filesHidden
+		case "conditions":
+			if !hasHistory(p) {
+				return fail("当前页面不支持历史筛选")
+			}
+			before.Visible = !p.conditionsHidden
 		case "filters":
 			if !hasHistory(p) {
 				return fail("当前页面不支持历史筛选")
@@ -372,6 +377,8 @@ func (a *App) readingPresentationPlan(id string, args uiCommandArgs, p *page) (b
 			case "files":
 				p.filesHidden = !*args.Visible
 				rememberDetail(p)
+			case "conditions":
+				p.conditionsHidden = !*args.Visible
 			case "filters":
 				p.filtersOpen = *args.Visible
 				if !*args.Visible {

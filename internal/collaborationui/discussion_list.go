@@ -139,7 +139,7 @@ func (plan *discussionRows) update(m Model) bool {
 		if !composer && m.Publish != "" {
 			add(discussionRow{kind: discussionComposer, key: "composer/" + m.Draft.DraftID, top: 3})
 		}
-		if len(m.Threads) == 0 {
+		if len(m.Threads) == 0 && !(m.Compact && m.Publish != "") {
 			add(discussionRow{kind: discussionEmpty, key: "empty"})
 		}
 	}

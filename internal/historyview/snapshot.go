@@ -107,6 +107,7 @@ type NamedControl struct {
 	Control Control
 }
 type Condition struct {
+	IsPath              bool
 	LaneColor           ui.Color
 	Accessible, Icon    string
 	Remove              Control
@@ -151,7 +152,7 @@ type Values struct {
 	Query, Path, Since, Until, RecordFilter                                                                               Field
 	Kind                                                                                                                  string
 	Kinds                                                                                                                 []Choice
-	Regexp, OnlyFile, Follow, FileHistory, FiltersOpen, RecordsOpen                                                       bool
+	Regexp, OnlyFile, Follow, FileHistory, FiltersOpen, ConditionsHidden, RecordsOpen                                     bool
 	Shallow, ShowRegexp                                                                                                   bool
 	Empty, CodeRevision, Count, CountTooltip, Scope, JobError, SelectionWarning                                           string
 	Search, ClearQuery, RegexpControl, Records, Filters, AddFilter, CloseFilters, OnlyFileControl, FollowControl, Compare Control

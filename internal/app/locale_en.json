@@ -1,4 +1,11 @@
 {
+  "起": "From",
+  "止": "To",
+  "收起已应用条件": "Hide applied conditions",
+  "展开已应用条件": "Show applied conditions",
+  "复制提交号": "Copy commit hash",
+  "复制提交信息": "Copy commit message",
+  "插入": "Insert",
   "连接": "Connections",
   "执行环境": "Execution",
   "检查方式": "Check mode",

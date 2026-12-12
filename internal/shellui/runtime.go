@@ -4,6 +4,7 @@ package shellui
 import (
 	"github.com/egoist/mygo/ui"
 	"runtime"
+	"strings"
 	"time"
 	"xggit/internal/shellview"
 	"xggit/internal/stdwidgets"
@@ -332,7 +333,7 @@ func RenderStatus(c *ui.Context, v shellview.Status) Report {
 							emit(&report, v.ClearRead.Key, "button")
 						}
 					})
-					ui.Text(c, v.HistoryLabel).FontSize(10).TextColor(c.Theme().TextMuted)
+
 					if len(v.History) == 0 {
 						ui.Text(c, v.EmptyLabel).TextColor(c.Theme().TextMuted)
 					}
@@ -354,20 +355,29 @@ func RenderStatus(c *ui.Context, v shellview.Status) Report {
 					})
 				}
 				if showHistory && len(v.History) > 0 {
+					if showActive && (len(v.History) > 1 || v.History[0].ID != v.Active.ID) {
+						ui.Text(c, v.HistoryLabel).FontSize(10).TextColor(c.Theme().TextMuted)
+					}
 					_, height := c.Size()
-					ui.Scroll(c.Key("notification-history")).Label(v.Title).FillWidth().MaxHeight(min(240, max(64, height/2))).Children(func() {
+					ui.Scroll(c.Key("notification-history")).Label(v.HistoryLabel).FillWidth().MaxHeight(min(240, max(64, height/2))).Children(func() {
 						ui.Column(c).FillWidth().Gap(8).Children(func() {
 							for i := len(v.History) - 1; i >= 0; i-- {
 								entry := v.History[i]
 								if showActive && entry.ID == v.Active.ID {
 									continue
 								}
-								ui.Row(c.Key(entry.ID)).FillWidth().MinWidth(0).Gap(8).Children(func() {
-									ui.Text(c, entry.Date).FontSize(10).TextColor(c.Theme().TextMuted).Shrink(0)
-									details := ui.Column(c).Grow(1).MinWidth(0)
+								ui.Row(c.Key(entry.ID)).FillWidth().MinWidth(0).Gap(8).AlignItems(ui.Start).Children(func() {
+									ui.Text(c, entry.Date).Padding(4, 0, 0, 0).FontSize(10).TextColor(c.Theme().TextMuted).Shrink(0)
+									details := ui.Column(c).Grow(1).MinWidth(0).Padding(3, 0, 0, 0)
 									details.Children(func() {
 										if entry.Summary == "" {
-											ui.Text(c, entry.Message).Selectable()
+											body, path, hasPath := strings.Cut(entry.Message, "\n")
+											if hasPath && !strings.Contains(path, "\n") && strings.Contains(path, "/") && !strings.Contains(path, "://") {
+												ui.Text(c, body).FillWidth().Selectable()
+												viewui.MiddleText(c, path, 11).TextColor(c.Theme().TextMuted).Tooltip(entry.Message)
+											} else {
+												ui.Text(c, entry.Message).FillWidth().Selectable()
+											}
 											return
 										}
 										open := ui.Local(details, "details", func() bool { return false })

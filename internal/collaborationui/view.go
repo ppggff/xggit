@@ -522,7 +522,16 @@ func renderComposer(c *ui.Context, m Model, inputRuntime *InputRuntime) []Action
 			} else if noteEditor {
 				in.Label(m.Text("引用说明")).Placeholder(m.Text("填写引用说明…")).Height(72).Padding(2, 4)
 			} else {
-				in.Label(m.Text("讨论草稿")).Placeholder(m.Text("输入内容…")).Height(52).Padding(2, 4)
+				height := float32(52)
+				if m.Compact {
+					// Match the wrapped body without changing the native input or its scroll state.
+					height = 64
+					if w := in.Bounds().W - 10; w > 0 && value != "" {
+						_, measured := c.MeasureText(w, ui.Span{Text: value, Size: c.Theme().FontSize})
+						height = min(136, max(height, measured+12))
+					}
+				}
+				in.Label(m.Text("讨论草稿")).Placeholder(m.Text("输入内容…")).Height(height).Padding(2, 4)
 			}
 			if inputRuntime != nil {
 				inputRuntime.body = observation

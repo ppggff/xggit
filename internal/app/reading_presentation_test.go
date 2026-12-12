@@ -71,6 +71,7 @@ func TestReadingPresentationPagePanelsInputsAndExplicitOwner(t *testing.T) {
 	readRun(t, a, wait, "search.input", uiCommandArgs{Query: uiText("unsubmitted"), Kind: "author", Regexp: uiBool(true)})
 	readRun(t, a, wait, "search.input", uiCommandArgs{Target: "path", Query: uiText("draft/path")})
 	readRun(t, a, wait, "layout.panel", uiCommandArgs{Panel: "filters", Visible: uiBool(true)})
+	readRun(t, a, wait, "layout.panel", uiCommandArgs{Panel: "conditions", Visible: uiBool(false)})
 	readRun(t, a, wait, "layout.panel", uiCommandArgs{Panel: "commit-info", Visible: uiBool(true)})
 	if !p.infoOpen || !p.filtersOpen || p.filterDraft.Path != "draft/path" || !reflect.DeepEqual(p.query, applied) || p.historyJob.busy {
 		t.Fatal("light controls executed a query")
@@ -78,14 +79,14 @@ func TestReadingPresentationPagePanelsInputsAndExplicitOwner(t *testing.T) {
 	saved := capturePage(p)
 	fresh := newPage(p.repo, p.title, p.kind)
 	applyPageInputs(fresh, saved)
-	if !fresh.infoOpen || !fresh.filtersOpen || fresh.queryText != "unsubmitted" || fresh.filterDraft.Path != "draft/path" || !fresh.searchRegexp {
+	if !fresh.infoOpen || !fresh.filtersOpen || !fresh.conditionsHidden || fresh.queryText != "unsubmitted" || fresh.filterDraft.Path != "draft/path" || !fresh.searchRegexp {
 		t.Fatal("page controls not restored")
 	}
 	other := newPage(p.repo, "foreground", "tag")
 	s.pages.Append(other)
 	s.pages.SelectAt(1)
 	r := a.ExecuteUICommand(a.pageCommandRequest("layout.panel", string(commandArguments(uiCommandArgs{Panel: "filters", Visible: uiBool(false), Page: p.id}))))
-	if r.Status != "completed" || p.filtersOpen || s.current() != other {
+	if r.Status != "completed" || p.filtersOpen || !p.conditionsHidden || other.conditionsHidden || s.current() != other {
 		t.Fatal("background panel stole focus", r)
 	}
 	before := a.UIState().Token
