@@ -167,20 +167,23 @@ func (r *Repo) FilterLoadedHistory(ctx context.Context, q Query, source *History
 	}
 
 	ctx = r.Context(ctx)
-	wanted := make(map[string]bool)
-	var remaining []string
-	for i, commit := range commits {
+	var hits loadedMatches
+	for i := range commits {
 		if err := ctx.Err(); err != nil {
 			return nil, nil, err
 		}
+		commit := &commits[i]
 		if commit.OID != index.ids[i] {
 			return nil, nil, nil
 		}
 		if message(commit.Message) {
-			wanted[commit.OID] = true
-		} else if q.Kind == "提交" {
-			remaining = append(remaining, commit.OID)
+			hits.add(i, len(commits))
 		}
+	}
+	wanted := hits.membership(index.ids)
+	var remaining []string
+	if q.Kind == "提交" {
+		remaining = hits.remaining(index.ids)
 	}
 	if len(remaining) != 0 {
 		// Git still owns identity matching, mailmaps and date metadata. These
@@ -212,12 +215,23 @@ func (r *Repo) FilterLoadedHistory(ctx context.Context, q Query, source *History
 			}
 		}
 	}
+	if len(wanted) > 0 {
+		for i, id := range index.ids {
+			if !hits.has(i) && wanted[id] {
+				hits.add(i, len(commits))
+			}
+		}
+	}
 	filtered := r.newHistoryIndex(ctx, q)
-	var matches []Commit
-	for _, commit := range commits {
-		if wanted[commit.OID] {
-			filtered.ids = append(filtered.ids, commit.OID)
-			matches = append(matches, commit)
+	if hits.count == 0 {
+		return nil, filtered, ctx.Err()
+	}
+	filtered.ids = make([]string, 0, hits.count)
+	matches := make([]Commit, 0, hits.count)
+	for i := range commits {
+		if hits.has(i) {
+			filtered.ids = append(filtered.ids, commits[i].OID)
+			matches = append(matches, commits[i])
 		}
 	}
 	return matches, filtered, ctx.Err()
