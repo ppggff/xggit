@@ -13,6 +13,7 @@ func TestHistoryBoundaryRejectsWritableProjectionCallbacksAndReceiptBypass(t *te
 		{"internal/historyrow/escape.go", `type Document struct{Rows []graph.Row}`, "row document escapes detached values"},
 		{"internal/historyrow/escape.go", `type Document struct{Index *graph.CommitIndex}`, "row document escapes detached values"},
 		{"internal/historyrow/escape.go", `type Document struct{owner *graph.Layout}`, "row document escapes detached values"},
+		{"internal/historyrow/escape.go", `type Document struct{Layout graph.Layout}`, "row document escapes detached values"},
 		{"internal/historyrow/escape.go", `func unexpected(){_ = graph.IndexCommits(nil)}`, "row document escapes detached values"},
 		{"internal/historyrow/escape.go", `func FromPublished(rows []graph.Row, owner *App) Document{return Document{}}`, "row document escapes detached values"},
 		{"internal/historyview/commit_rows.go", `func NewCommitRows(d historyrow.Document, f func()) Snapshot{return Snapshot{}}`, "API permits hidden authority"},

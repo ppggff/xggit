@@ -7128,8 +7128,8 @@
     },
     "internal/app/history_projection.go:*App.projectHistory": {
       "kind": "execution",
-      "digest": "ca613706b580a790efae0c97ed2d53797d165093a387224d95583d173d34f642",
-      "reason": "历史表格先按共同投影确定基础行，再统一绑定过滤、定位及点击字段。比较搜索与仓库历史查询独立。 提交表格投影独立字体标量，普通、筛选和比较继续共用原行模型。 普通列表使用同一代只读图行和按提交 ID 建立的索引。折叠与匹配状态各自复制，比较视图单独冻结，祖先高亮仅在行序完全一致时复用索引。原菜单、选择与命令门禁不变。 只读表格使用本次发布的行号索引。折叠后按完整提交 ID 核对祖先高亮，旧表格、选择和命令不迁移。"
+      "digest": "f89044e9cf2e23414f62a23d1b3ec09fb1980ccb440f7cdef810fdcedc144c54",
+      "reason": "历史表格先按共同投影确定基础行，再统一绑定过滤、定位及点击字段。比较搜索与仓库历史查询独立。 提交表格投影独立字体标量，普通、筛选和比较继续共用原行模型。 普通列表使用同一代只读图行和按提交 ID 建立的索引。折叠与匹配状态各自复制，比较视图单独冻结，祖先高亮仅在行序完全一致时复用索引。原菜单、选择与命令门禁不变。 只读表格使用本次发布的行号索引。折叠后按完整提交 ID 核对祖先高亮，旧表格、选择和命令不迁移。 按同一代完整布局生成历史文档。普通页只共享已发布的数据，比较页仍复制行、父列表和折叠状态。可见连线只读计算，不改变命令、光标或阅读锚点。"
     },
     "internal/app/history_projection_details.go:*App.historyDetails": {
       "digest": "3a24989f238b574a50c0d1edca3836b637dca496122b73373e08e6d1a0b97360",
@@ -13108,8 +13108,8 @@
     },
     "internal/historyread/branch_cache.go:windowSize": {
       "kind": "execution",
-      "reason": "保守估计索引、提交正文和布局数组占用，供缓存准入。 从只读行取得图线容量估算缓存大小，沿用原容量约束。 图行新增独立的出线切片与终点引用，按每行 256 字节估计。共享车道仍逐行计费，缓存上限、来源与绑定校验不变。",
-      "digest": "3f555bad3c53f8d62e10f6252328e43592551b237a8dcfee7a8aab3fd8ae5dea"
+      "reason": "保守估计索引、提交正文和布局数组占用，供缓存准入。 从只读行取得图线容量估算缓存大小，沿用原容量约束。 图行新增独立的出线切片与终点引用，按每行 256 字节估计。共享车道仍逐行计费，缓存上限、来源与绑定校验不变。 稀疏布局仍按原展开后的入线与出线总数估算缓存成本，不调整会话归属、总预算与来源验证。",
+      "digest": "149687e9711d92c7cc9350d2f9275ea6ac94a3e7fda69d37a3f66926045f12de"
     },
     "internal/markdownui/view.go:*DiagramBudget.usage": {
       "kind": "component",
@@ -13198,8 +13198,8 @@
     },
     "internal/historyview/snapshot.go:Snapshot.edgeTarget": {
       "kind": "component",
-      "reason": "只读取父边起点和提交键供高亮计算。",
-      "digest": "927221606f43408b3ba9dfccac2a527599eeb37b5b3f83a47d4ec7212cadff09"
+      "reason": "只读取父边起点和提交键供高亮计算。 虚拟表格构建父行索引只查可见出线的目标提交，不为不可见行恢复经过的车道。原始行仍使用独立快照，不含命令或仓库访问。",
+      "digest": "fdbe9821576772c7e80cd49ba5f5ebfe9ca0752672a31edfa2855ebb0b1057d6"
     },
     "internal/app/file_content.go:fileContentReader.readMergeSelection": {
       "kind": "execution",

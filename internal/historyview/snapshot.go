@@ -402,8 +402,10 @@ func (s Snapshot) edgeTarget(i, j int) (float32, string) {
 		e := s.rows[i].Edges[j]
 		return e.Start, e.Target
 	}
-	e := s.doc.Edge(i, j)
-	return e.Start, e.Target
+	if target, ok := s.doc.OutgoingTarget(i, j); ok {
+		return .5, target
+	}
+	return 0, ""
 }
 
 // MenuSnapshot is a detached, sealed description from the original menu owner.

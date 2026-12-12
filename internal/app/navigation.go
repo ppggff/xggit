@@ -75,11 +75,45 @@ func (v visit) freeze() visit {
 	return v
 }
 
+const largeVisitCommits = 2_000
+
+// A different query already goes through the saved-page restore path in
+// applyVisit. Keep its anchors and explicit selection, not the old traversal.
+// Leave same-context visits warm and never require a new SSH read to go back.
+func (n *navigation) releaseSupersededWindows(p *page) {
+	if p.repo == nil || p.repo.Endpoint.Host != "" || !hasHistory(p) || p.restore != nil || p.restoreIdentity != nil || p.comparisonInspection != nil {
+		return
+	}
+	for i := range n.visits {
+		stop := &n.visits[i]
+		if stop.page != p || stop.saved == nil || len(stop.commits) < largeVisitCommits || stop.saved.LoadedCount != len(stop.commits) {
+			continue
+		}
+		if len(p.commits) != 0 && &stop.commits[0] == &p.commits[0] {
+			continue
+		}
+		if stop.saved.PageID != p.id || stop.saved.Path != p.repo.Location() || stop.saved.Commit != stop.commit.OID || stop.saved.Comparison != stop.comparison {
+			continue
+		}
+		if !navigationContextChanged(p, *stop) {
+			continue
+		}
+		stop.commits = nil
+		stop.commit = gitread.Commit{OID: stop.commit.OID}
+		stop.needsRestore = true
+	}
+}
+
 // Published commit slices are immutable. When revisiting a scope, let old
 // stops share the newly installed window while retaining their own reading
 // positions and selections. Skip incompatible ranges and summary formats
 // before doing at most one full comparison on the owner thread.
 func (n *navigation) shareWindow(v visit) {
+	// An asynchronous command can still supply the origin captured before
+	// the new query. Only the installed window may retire older ones.
+	if len(v.commits) == len(v.page.commits) && (len(v.commits) == 0 || &v.commits[0] == &v.page.commits[0]) {
+		n.releaseSupersededWindows(v.page)
+	}
 	if len(v.commits) == 0 || len(v.commits) > parkedHistoryCommits {
 		return
 	}

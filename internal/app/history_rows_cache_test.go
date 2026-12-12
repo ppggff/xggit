@@ -225,6 +225,19 @@ func TestParkedHistoryRowsRequireSameLiveGraph(t *testing.T) {
 	s.refs = nil
 	tester.Frame()
 	checkParked(true)
+	// A background repository keeps its reading and command indexes but
+	// must not retain the parked table of the formerly visible history.
+	projection, rows := historyProjectionToken(p), historyReadingRowsToken(p)
+	other := &session{commandEpoch: s.commandEpoch + 1}
+	a.sessions.Append(other)
+	a.sessions.Select(other)
+	checkParked(false)
+	if historyProjectionToken(p) != projection || historyReadingRowsToken(p) != rows {
+		t.Fatal("releasing the table invalidated the background page")
+	}
+	a.sessions.Select(s)
+	tester.Frame()
+	checkParked(true)
 	s.pages = workspacenav.Tabs[*page]{}
 	checkParked(false)
 }

@@ -18,17 +18,17 @@ type referenceGraph struct {
 
 func expandedLayout(layout Layout) referenceGraph {
 	out := referenceGraph{Lanes: layout.Lanes}
-	for _, row := range layout.Rows {
+	for i, row := range layout.Rows {
 		r := referenceRow{ColorKey: row.ColorKey, Commit: *row.Commit, Lane: row.Lane, Boundary: row.Boundary, Hidden: row.Hidden}
-		for j := range row.EdgeCount() {
-			r.edges = append(r.edges, row.Edge(j))
+		for j := range layout.EdgeCount(i) {
+			r.edges = append(r.edges, layout.Edge(i, j))
 		}
 		out.Rows = append(out.Rows, r)
 	}
 	return out
 }
 
-// Frozen pre-optimization layout for exact geometry and ancestry comparisons.
+// Independent lane-list layout for exact geometry and ancestry comparisons.
 func referenceLayout(cs []gitread.Commit, folds map[string]bool) referenceGraph {
 	hidden := map[string]bool{}
 	counts := map[string]int{}
@@ -75,7 +75,7 @@ func referenceLayout(cs []gitread.Commit, folds map[string]bool) referenceGraph 
 		if colors[c.OID] == "" {
 			colors[c.OID] = c.OID
 		}
-		row := referenceRow{ColorKey: colors[c.OID], Commit: c, Lane: pos, Hidden: counts[c.OID]}
+		row := referenceRow{ColorKey: colors[c.OID], Commit: c, Lane: pos, Hidden: counts[c.OID], Boundary: c.Shallow}
 		before := append([]string(nil), lanes...)
 		after := append([]string(nil), lanes[:pos]...)
 		after = append(after, lanes[pos+1:]...)

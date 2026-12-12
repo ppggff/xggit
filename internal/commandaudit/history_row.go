@@ -20,19 +20,20 @@ func historyRowSource(r *Report, rel string, file *ast.File) {
 		}
 	}
 	api := map[string][2][]string{
-		"FromPublished": {{"[]graph.Row", "*graph.CommitIndex", "map[string]bool", "map[string]bool", "*regexp.Regexp", "*regexp.Regexp"}, {"Document"}},
-		"Freeze":        {{"[]graph.Row", "map[string]bool", "map[string]bool", "*regexp.Regexp", "*regexp.Regexp"}, {"Document"}},
-		"Count":         {{}, {"int"}},
-		"Index":         {{"string"}, {"int", "bool"}},
-		"OID":           {{"int"}, {"string"}},
-		"Commit":        {{"int"}, {"gitread.Commit"}},
-		"Lane":          {{"int"}, {"string", "int", "int", "bool", "bool", "bool"}},
-		"EdgeCount":     {{"int"}, {"int"}},
-		"Edge":          {{"int", "int"}, {"graph.Edge"}},
-		"Matches":       {{"string", "bool"}, {"[][]int"}},
-		"RelativeTime":  {{"int64", "time.Time"}, {"string"}},
-		"Date":          {{"gitread.Commit", "time.Time"}, {"string"}},
-		"Person":        {{"gitread.Commit"}, {"string"}},
+		"FromPublished":  {{"graph.Layout", "*graph.CommitIndex", "map[string]bool", "map[string]bool", "*regexp.Regexp", "*regexp.Regexp"}, {"Document"}},
+		"Freeze":         {{"graph.Layout", "map[string]bool", "map[string]bool", "*regexp.Regexp", "*regexp.Regexp"}, {"Document"}},
+		"Count":          {{}, {"int"}},
+		"Index":          {{"string"}, {"int", "bool"}},
+		"OID":            {{"int"}, {"string"}},
+		"Commit":         {{"int"}, {"gitread.Commit"}},
+		"Lane":           {{"int"}, {"string", "int", "int", "bool", "bool", "bool"}},
+		"OutgoingTarget": {{"int", "int"}, {"string", "bool"}},
+		"EdgeCount":      {{"int"}, {"int"}},
+		"Edge":           {{"int", "int"}, {"graph.Edge"}},
+		"Matches":        {{"string", "bool"}, {"[][]int"}},
+		"RelativeTime":   {{"int64", "time.Time"}, {"string"}},
+		"Date":           {{"gitread.Commit", "time.Time"}, {"string"}},
+		"Person":         {{"gitread.Commit"}, {"string"}},
 	}
 	for _, decl := range file.Decls {
 		if g, ok := decl.(*ast.GenDecl); ok && g.Tok == token.VAR {
@@ -57,7 +58,7 @@ func historyRowSource(r *Report, rel string, file *ast.File) {
 							issue()
 						}
 					case "graph":
-						if !slices.Contains([]string{"Row", "Edge", "CommitIndex", "IndexRows"}, x.Sel.Name) {
+						if !slices.Contains([]string{"Layout", "Edge", "CommitIndex", "IndexRows"}, x.Sel.Name) {
 							issue()
 						}
 					case "time":
@@ -85,7 +86,7 @@ func historyRowSource(r *Report, rel string, file *ast.File) {
 				issue()
 			case *ast.StructType:
 				for _, field := range x.Fields.List {
-					if !slices.Contains([]string{"bool", "string", "int64", "[]graph.Row", "*graph.CommitIndex", "map[string]bool", "*regexp.Regexp"}, nodePublicationText(field.Type)) {
+					if !slices.Contains([]string{"bool", "string", "int64", "graph.Layout", "*graph.CommitIndex", "map[string]bool", "*regexp.Regexp"}, nodePublicationText(field.Type)) {
 						issue()
 					}
 				}

@@ -68,6 +68,8 @@ func (cache *historyRowsCache) trim() {
 }
 
 func (a *App) pruneHistoryRows() {
+	active := a.current()
+	// Never park a large table projection for a background repository.
 	a.historyRows.entries = slices.DeleteFunc(a.historyRows.entries, func(entry historyRowsProjection) bool {
 		for _, session := range a.sessions.All() {
 			if session.commandEpoch == entry.owner.epoch {
@@ -78,7 +80,7 @@ func (a *App) pruneHistoryRows() {
 					if entry.model.Count() <= historyRowsCacheRows || a.historyMounted == p {
 						return false
 					}
-					return entry.parkedProjection == 0 || entry.parkedProjection != p.historyProjection.projection ||
+					return session != active || entry.parkedProjection == 0 || entry.parkedProjection != p.historyProjection.projection ||
 						len(p.graph.Rows) != entry.model.Count() || p.historyProjection.rows != &p.graph.Rows[0] ||
 						len(session.refs) > parkedHistoryRefs
 				}

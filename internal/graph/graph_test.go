@@ -50,9 +50,9 @@ func TestLanes(t *testing.T) {
 	if len(l.Rows) != 4 || l.Lanes != 2 {
 		t.Fatalf("layout %+v", l)
 	}
-	for _, r := range l.Rows {
-		for j := range r.EdgeCount() {
-			e := r.Edge(j)
+	for i := range l.Rows {
+		for j := range l.EdgeCount(i) {
+			e := l.Edge(i, j)
 			if e.From < 0 || e.To < 0 || e.From >= l.Lanes || e.To >= l.Lanes {
 				t.Fatal("bad edge")
 			}
@@ -84,9 +84,9 @@ func TestNodesOccupyBothLanesAndColorsFollowPaths(t *testing.T) {
 		t.Fatal("side-path color changed")
 	}
 	// Every entering/outgoing graph segment must stay inside the allocated lanes.
-	for _, row := range l.Rows {
-		for j := range row.EdgeCount() {
-			edge := row.Edge(j)
+	for i := range l.Rows {
+		for j := range l.EdgeCount(i) {
+			edge := l.Edge(i, j)
 			if edge.Key == "" || edge.From >= l.Lanes || edge.To >= l.Lanes {
 				t.Fatal("invalid colored edge")
 			}

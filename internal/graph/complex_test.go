@@ -94,15 +94,83 @@ func TestPassingLanesSurviveChangesOnSameLane(t *testing.T) {
 	layout := Build(cs, nil)
 	// Rows a, b and c have the same neighbors, with fresh incoming and
 	// outgoing identities at the middle lane. c also joins the right lane.
-	a, b, branch := layout.Rows[3], layout.Rows[4], layout.Rows[5]
-	if len(a.incoming) != 3 || &a.incoming[0] != &b.incoming[0] || &a.incoming[0] != &branch.incoming[0] {
-		t.Fatal("unchanged lanes were copied")
-	}
-	if a.Edge(1).Source != "tip" || b.Edge(1).Source != "a" || branch.Edge(1).Source != "b" {
+	if layout.Edge(3, 1).Source != "tip" || layout.Edge(4, 1).Source != "a" || layout.Edge(5, 1).Source != "b" {
 		t.Fatal("shared slots retained a previous node's incoming edge")
 	}
 	if !reflect.DeepEqual(expandedLayout(layout), referenceLayout(cs, nil)) {
 		t.Fatal("changes to the active lane affected other paths")
+	}
+}
+
+func TestCheckpointRandomAccessPreservesPassedAndJoiningPaths(t *testing.T) {
+	// The two outer paths span several checkpoints. At the boundary the
+	// middle lane both introduces a new parent and joins an existing one.
+	cs := []gitread.Commit{c("left", "base"), c("middle", "0"), c("right", "end")}
+	first := len(cs)
+	for i := range checkpointRows * 4 {
+		parents := []string{fmt.Sprint(i + 1)}
+		if (i+first)%checkpointRows == 0 {
+			parents = []string{"base", fmt.Sprint(i + 1), "end"}
+		}
+		cs = append(cs, c(fmt.Sprint(i), parents...))
+	}
+	cs = append(cs, c(fmt.Sprint(checkpointRows*4), "base"), c("base", "end"), c("end"))
+	layout := BuildPublished(cs, nil)
+	want := referenceLayout(cs, nil)
+	total := 0
+	for i := len(cs) - 1; i >= 0; i-- {
+		edges := want.Rows[i].edges
+		if len(edges) != layout.EdgeCount(i) {
+			t.Fatalf("row %d edge count", i)
+		}
+		total += len(edges)
+		for j := len(edges) - 1; j >= 0; j-- {
+			if got := layout.Edge(i, j); got != edges[j] {
+				t.Fatalf("row %d edge %d: %+v, want %+v", i, j, got, edges[j])
+			}
+			target, ok := layout.OutgoingTarget(i, j)
+			if ok != (edges[j].Start != 0) || ok && target != edges[j].Target {
+				t.Fatalf("wrong parent at row %d edge %d", i, j)
+			}
+		}
+	}
+	if len(layout.checkpoints) != (len(cs)+checkpointRows-1)/checkpointRows || layout.EdgeCapacity() != total {
+		t.Fatal("unexpected checkpoint count or cache charge")
+	}
+}
+
+func TestCheckpointShuffledHistoryAndShallowBoundaries(t *testing.T) {
+	random := rand.New(rand.NewSource(7582))
+	for sample := range 250 {
+		n := 1 + random.Intn(168)
+		rows := make([]gitread.Commit, n)
+		for i := range rows {
+			rows[i].OID = fmt.Sprint(i)
+			count := random.Intn(11)
+			if count > 6 {
+				count = 1
+			}
+			for range count {
+				// Include duplicate parents and parents outside the window.
+				id := i + 1 + random.Intn(n-i)
+				rows[i].Parents = append(rows[i].Parents, fmt.Sprint(id))
+			}
+			rows[i].Shallow = random.Intn(9) == 0
+		}
+		if sample%2 == 1 {
+			random.Shuffle(n, func(i, j int) { rows[i], rows[j] = rows[j], rows[i] })
+		}
+		layout, want := BuildPublished(rows, nil), referenceLayout(rows, nil)
+		for _, i := range random.Perm(n) {
+			if layout.Rows[i].Boundary != want.Rows[i].Boundary || layout.EdgeCount(i) != len(want.Rows[i].edges) {
+				t.Fatalf("sample %d row %d: changed boundary or edge count", sample, i)
+			}
+			for j, edge := range want.Rows[i].edges {
+				if layout.Edge(i, j) != edge {
+					t.Fatalf("sample %d row %d edge %d: geometry changed", sample, i, j)
+				}
+			}
+		}
 	}
 }
 

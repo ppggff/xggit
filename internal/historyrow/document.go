@@ -13,15 +13,16 @@ import (
 // Document has no repository handle or callbacks. Individual edge and commit
 // reads return independent values. It never exposes its backing rows or index.
 type Document struct {
-	rows             []graph.Row
+	layout           graph.Layout
 	byOID            *graph.CommitIndex
 	foldable, folded map[string]bool
 	subject, author  *regexp.Regexp
 }
 
 // Freeze detaches mutable inputs, including the parents of each commit.
-func Freeze(rows []graph.Row, foldable, folded map[string]bool, subject, author *regexp.Regexp) Document {
-	rows = slices.Clone(rows)
+func Freeze(layout graph.Layout, foldable, folded map[string]bool, subject, author *regexp.Regexp) Document {
+	rows := slices.Clone(layout.Rows)
+	layout.Rows = rows
 	parents := 0
 	for i := range rows {
 		parents += len(rows[i].Commit.Parents)
@@ -38,14 +39,14 @@ func Freeze(rows []graph.Row, foldable, folded map[string]bool, subject, author 
 		}
 		parentArena = parentArena[n:]
 	}
-	return FromPublished(rows, graph.IndexRows(rows), foldable, folded, subject, author)
+	return FromPublished(layout, graph.IndexRows(rows), foldable, folded, subject, author)
 }
 
 // FromPublished shares one immutable graph generation. The producer must
 // replace rows, parent slices and the matching index together, never edit
 // them in place. Fold choices and matchers remain independent of the graph.
-func FromPublished(rows []graph.Row, byOID *graph.CommitIndex, foldable, folded map[string]bool, subject, author *regexp.Regexp) Document {
-	d := Document{rows: rows, byOID: byOID, foldable: maps.Clone(foldable), folded: maps.Clone(folded)}
+func FromPublished(layout graph.Layout, byOID *graph.CommitIndex, foldable, folded map[string]bool, subject, author *regexp.Regexp) Document {
+	d := Document{layout: layout, byOID: byOID, foldable: maps.Clone(foldable), folded: maps.Clone(folded)}
 	if subject != nil {
 		d.subject = subject.Copy()
 	}
@@ -55,20 +56,23 @@ func FromPublished(rows []graph.Row, byOID *graph.CommitIndex, foldable, folded 
 	return d
 }
 
-func (d Document) Count() int                   { return len(d.rows) }
+func (d Document) Count() int                   { return len(d.layout.Rows) }
 func (d Document) Index(oid string) (int, bool) { return d.byOID.Lookup(oid) }
-func (d Document) OID(i int) string             { return d.rows[i].Commit.OID }
+func (d Document) OID(i int) string             { return d.layout.Rows[i].Commit.OID }
 func (d Document) Commit(i int) gitread.Commit {
-	c := *d.rows[i].Commit
+	c := *d.layout.Rows[i].Commit
 	c.Parents = slices.Clone(c.Parents)
 	return c
 }
 func (d Document) Lane(i int) (string, int, int, bool, bool, bool) {
-	r := &d.rows[i]
+	r := &d.layout.Rows[i]
 	return r.ColorKey, r.Lane, r.Hidden, r.Boundary, d.foldable[r.Commit.OID], d.folded[r.Commit.OID]
 }
-func (d Document) EdgeCount(i int) int      { return d.rows[i].EdgeCount() }
-func (d Document) Edge(i, j int) graph.Edge { return d.rows[i].Edge(j) }
+func (d Document) EdgeCount(i int) int      { return d.layout.EdgeCount(i) }
+func (d Document) Edge(i, j int) graph.Edge { return d.layout.Edge(i, j) }
+func (d Document) OutgoingTarget(i, j int) (string, bool) {
+	return d.layout.OutgoingTarget(i, j)
+}
 func (d Document) Matches(text string, subject bool) [][]int {
 	r := d.author
 	if subject {
