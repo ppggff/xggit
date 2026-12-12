@@ -110,15 +110,31 @@ func (req WindowRequest) buildGraph(commits []gitread.Commit, folds map[string]b
 
 func (req WindowRequest) layoutWindow(ctx context.Context, result WindowResult, folded map[string]bool) (WindowResult, error) {
 	result.Graph = req.buildGraph(result.Commits, folded)
-	result.Foldable = map[string]bool{}
-	folds := graph.NewFoldIndex(result.Commits)
-	for _, commit := range result.Commits {
-		if err := ctx.Err(); err != nil {
-			return WindowResult{}, err
-		}
-		if len(commit.Parents) == 2 {
-			result.Foldable[commit.OID] = folds.CanFold(commit.OID)
-		}
+	choices, err := foldEligibility(ctx, result.Graph, result.Commits)
+	if err != nil {
+		return WindowResult{}, err
 	}
+	result.Foldable = choices
 	return result, nil
+}
+
+// Only two-parent merges can expose a fold control. Most file and partial
+// windows need no extra ancestry tables.
+func foldEligibility(ctx context.Context, layout graph.Layout, commits []gitread.Commit) (map[string]bool, error) {
+	choices := map[string]bool{}
+	var folds *graph.FoldIndex
+	for i := range commits {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
+		co := &commits[i]
+		if len(co.Parents) != 2 {
+			continue
+		}
+		if folds == nil {
+			folds = layout.FoldIndex(commits)
+		}
+		choices[co.OID] = folds.CanFold(co.OID)
+	}
+	return choices, ctx.Err()
 }

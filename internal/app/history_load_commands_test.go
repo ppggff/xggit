@@ -185,8 +185,25 @@ func TestHistoryLoadCommandReconcilesFoldChangedDuringRead(t *testing.T) {
 	a.fold(p, merge, true)
 	pending()
 	r, _ = a.UICommandResult(r.RequestID)
-	if r.Status != "completed" || !p.folds[merge] || !reflect.DeepEqual(p.graph, graph.Build(p.commits, p.folds)) {
+	want := graph.Build(p.commits, p.folds)
+	// Compare all layout data independently of the per-build hash seed.
+	if r.Status != "completed" || !p.folds[merge] || !reflect.DeepEqual(p.graph.CloneRows(), want) {
 		t.Fatal("published stale fold projection", r.Status)
+	}
+	if len(want.Rows) >= len(p.commits) {
+		t.Fatal("no commits hidden")
+	}
+	positions := historyProjection(p).index
+	wantPositions := make(map[string]int, len(want.Rows))
+	for i, row := range want.Rows {
+		wantPositions[row.Commit.OID] = i
+	}
+	for _, co := range p.commits {
+		i, ok := positions.Lookup(co.OID)
+		expected, visible := wantPositions[co.OID]
+		if i != expected || ok != visible {
+			t.Fatal("published positions disagree with current folds", i, expected, ok, visible)
+		}
 	}
 }
 

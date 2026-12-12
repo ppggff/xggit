@@ -1557,9 +1557,9 @@
       "reason": "依据同一得分器的获胜起点重建独立 rune 高亮，保持并列结果的顺序。"
     },
     "internal/historyread/fixed_file.go:FixedFile": {
-      "digest": "2d713d96deca6cfe5fd339b5e0a66f719b24ec751bec49f4da9dece3e76e9c1a",
+      "digest": "c73289fccc4c4698e4bb26561d47c8daf893522c2dc69a522e4fee8d1efb05cb",
       "kind": "execution",
-      "reason": "执行层领域读取固定完整OID/path，使用ctx冻结Binding并校验repo身份，完整history/blame准备不携UI/发布回调，取消/失败无半成品页面。 固定文件历史只读取合并能否折叠，仍用本次记录建立索引，轮询取消并保持路径与顺序。"
+      "reason": "执行层领域读取固定完整OID/path，使用ctx冻结Binding并校验repo身份，完整history/blame准备不携UI/发布回调，取消/失败无半成品页面。 固定文件历史只读取合并能否折叠，仍用本次记录建立索引，轮询取消并保持路径与顺序。 固定文件历史在原读取成功后用公共折叠查询计算可折叠项，保留取消、仓库身份、固定版本及 Blame 空映射的原有语义。"
     },
     "internal/historyread/fixed_file.go:FixedRevision": {
       "digest": "66f8a16b29a9de8aa64d0d538fb645e93d008935942160ca848fa19a709df11f",
@@ -13683,8 +13683,8 @@
     },
     "internal/app/navigation.go:restoreHistoryWindow": {
       "kind": "execution",
-      "reason": "在导航准备的隔离窗口中安装原记录的提交、查询和折叠信息，重建的可见行与索引属于同一份数据，不重放用户操作。",
-      "digest": "3dfc217a003a7f8b9aba58f0b39960ab787db15cef77a9554acd6fff5fb82697"
+      "reason": "在导航准备的隔离窗口中安装原记录的提交、查询和折叠信息，重建的可见行与索引属于同一份数据，不重放用户操作。 导航准备中的只读窗口可用构图时的完整父子关系核对折叠资格。隐藏行或不匹配的原始顺序仍单独构建全部祖先关系。",
+      "digest": "09d77992d81f9c67d75017fa12a498bf36de8f70d32552fa3433d869f36196f2"
     },
     "internal/historyread/window.go:WindowRequest.buildGraph": {
       "kind": "execution",
@@ -13693,8 +13693,13 @@
     },
     "internal/historyread/window.go:WindowRequest.layoutWindow": {
       "kind": "execution",
-      "reason": "对结果窗口按当前折叠值准备布局，逐个双父合并检查折叠资格与取消，不保留页面、任务或命令权限。",
-      "digest": "dbb26da0cd3bb31d662e181fa260596d00697b66cc91523d90face4cb4fb7b49"
+      "reason": "对结果窗口按当前折叠值准备布局，逐个双父合并检查折叠资格与取消，不保留页面、任务或命令权限。 交付的可见布局和完整提交共同参与折叠判断，错误或取消时不交付半份结果。",
+      "digest": "5a48639b881e52bb03ce4493cc5096fa5cdb7035db474e2154bde1023a73fe9f"
+    },
+    "internal/historyread/window.go:foldEligibility": {
+      "kind": "execution",
+      "reason": "逐行检查取消，仅在遇到双父提交时创建本次查询独占的遍历状态，不向界面返回索引或借出提交集合。",
+      "digest": "80108b3f23e32752c585797c3ef1ef212964cf5d62a88e157f34f654adcbf9db"
     }
   },
   "commands": {
