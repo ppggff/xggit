@@ -205,10 +205,14 @@ func short(oid string, length int) string {
 	}
 	return oid[:min(length, len(oid))]
 }
-func (p *native) toolbar(c *ui.Context, frame blameview.Snapshot) {
+func (p *native) toolbar(c *ui.Context, frame blameview.Snapshot, width float32) {
 	values, document, options := frame.Values(), frame.Document(), frame.Options()
 	ui.Row(c.Key("blame-toolbar")).FillWidth().MinWidth(0).Gap(5).Padding(4, 6).Children(func() {
-		ui.Text(c, "Blame · "+frame.Text("basename")+" @ "+short(document.Values().Revision, options.HashLength)).Bold().SingleLine().Ellipsis("…").MinWidth(0).Shrink(1).Grow(1).Tooltip(document.Values().Path + " @ " + document.Values().Revision)
+		title := "Blame · " + frame.Text("basename")
+		if row, ok := document.Row(values.Selected); ok && width > 0 && width < 700 && row.Author != "" {
+			title = row.Author + " · " + short(row.OID, options.HashLength)
+		}
+		ui.Text(c, title+" @ "+short(document.Values().Revision, options.HashLength)).Bold().SingleLine().Ellipsis("…").MinWidth(0).Shrink(1).Grow(1).Tooltip(document.Values().Path + " @ " + document.Values().Revision)
 		for _, button := range []struct {
 			kind, label string
 			icon        *ui.SVG
@@ -249,7 +253,7 @@ func (r *Runtime) Render(c *ui.Context, frame blameview.Snapshot) Report {
 	options, document := frame.Options(), frame.Document()
 	area := ui.Column(c).Fill()
 	area.Children(func() {
-		p.toolbar(c, frame)
+		p.toolbar(c, frame, area.Bounds().W)
 		c := c.Key(p.document)
 		columns := []ui.TableColumn{{ID: "commit", Title: frame.Text("commit"), Width: float32(min(180, max(88, options.HashLength*7)))}}
 		keys := []string{"commit"}
@@ -283,6 +287,7 @@ func (r *Runtime) Render(c *ui.Context, frame blameview.Snapshot) Report {
 			compact.SurfaceHover = ui.Transparent
 		}
 		c.SetTheme(&compact)
+		first, _ := p.list.Visible()
 		table := ui.Table(c, &p.list, columns, document.Len(), func(index, column int) {
 			if column == 0 {
 				p.anchor.TableRow(c, index)
@@ -297,12 +302,17 @@ func (r *Runtime) Render(c *ui.Context, frame blameview.Snapshot) Report {
 			} else {
 				cell.Height(cellHeight)
 			}
+			continued := index > first && values.Selected != index && row.Continued
 			cell.Children(func() {
 				switch keys[column] {
 				case "commit":
 					if row.Navigable {
-						link := ui.ButtonBase(c).Role(ui.RoleLink).Label(short(row.OID, options.HashLength)).FillWidth().MinWidth(0).Shrink(1).FillHeight().Justify(ui.Start).Cursor(ui.CursorPointer).Tooltip(frame.Text("open-commit") + row.OID)
+						link := ui.ButtonBase(c).Role(ui.RoleLink).Label(short(row.OID, options.HashLength)).FillWidth().MinWidth(0).Shrink(1).FillHeight().Justify(ui.Start).Cursor(ui.CursorPointer).Tooltip(row.Author + " · " + frame.Text("open-commit") + row.OID)
 						link.Children(func() {
+							if continued && !link.Hovered() && !link.FocusVisible() {
+								ui.Box(c).MarginStart(5).Width(1).FillHeight().Background(c.Theme().Border).PassThrough()
+								return
+							}
 							text := ui.Text(c, short(row.OID, options.HashLength)).Font("monospace").FontSize(min(float32(11), options.FontSize)).TextColor(viewui.CommitLinkColor(c.Theme().Dark, values.Selected == index)).SingleLine().Ellipsis("…").MinWidth(0).Shrink(1)
 							if link.Hovered() || link.FocusVisible() {
 								text.Underline()
@@ -315,9 +325,13 @@ func (r *Runtime) Render(c *ui.Context, frame blameview.Snapshot) Report {
 						ui.Text(c, frame.Text("uncommitted"))
 					}
 				case "author":
+					if continued && !cell.Hovered() {
+						cell.Tooltip(personTip(frame, row))
+						return
+					}
 					ui.Text(c, row.Author).FontSize(min(float32(12), options.FontSize)).SingleLine().Tooltip(personTip(frame, row))
 				case "line":
-					ui.Text(c, fmt.Sprint(row.Line)).Font("monospace").FontSize(options.FontSize).TextColor(c.Theme().TextMuted)
+					ui.Text(c, fmt.Sprint(row.Line)).FillWidth().TextAlign(ui.End).Font("monospace").FontSize(options.FontSize).TextColor(c.Theme().TextMuted)
 				case "text":
 					code := ui.RichText(c, displaySpans(row.Text, row.Tokens, options.Theme, options.TabSize, options.ShowWhitespace)...).Font(options.Font).FontSize(options.FontSize).FixedLineHeight(cellHeight)
 					if options.Wrap {

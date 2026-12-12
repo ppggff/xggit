@@ -52,6 +52,7 @@ type nativeReader struct {
 	composing                                bool
 }
 type pane struct {
+	revealed                                  uint64
 	scrollVersion, listVersion, detailVersion uint64
 	frame                                     commandview.Snapshot
 	report                                    Report

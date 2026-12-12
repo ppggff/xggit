@@ -11,7 +11,7 @@ type Row struct {
 	Line                                                int
 	OID, Author, Email, Committer, CommitterEmail, Text string
 	AuthorMenu, CommitterMenu                           string
-	Navigable                                           bool
+	Continued, Navigable                                bool
 	Tokens                                              []editor.Token
 }
 type DocumentValues struct{ ID, Path, Revision string }
@@ -34,6 +34,11 @@ func (d Document) Row(index int) (Row, bool) {
 		return Row{}, false
 	}
 	row := d.rows[index]
+	row.Continued = false
+	if index > 0 && row.Navigable && row.OID != "" {
+		prev := d.rows[index-1]
+		row.Continued = prev.Navigable && prev.OID == row.OID && prev.Author == row.Author && row.Line == prev.Line+1
+	}
 	row.Tokens = slices.Clone(row.Tokens)
 	return row, true
 }

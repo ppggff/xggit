@@ -99,7 +99,7 @@ func (a *App) commandProjection(c *ui.Context, library bool) commandFrame {
 		icons = append(icons, commandview.Icon{Name: name, Image: appIcons[name], Color: color})
 	}
 	labels := map[string]string{}
-	for _, key := range []string{"命令与状态", "命令库", "查询 UI 状态", "复制命令结果", "关闭", "选择命令", "选择", "执行命令", "取消组合运行", "显示完整结果", "收起结果", "新建用户命令", "关闭命令库", "搜索命令名称或 ID…", "搜索命令", "清除命令搜索", "命令类型", "命令来源", "没有匹配的命令", "所选命令已不可用", "插入到当前定义", "复制为用户预设", "恢复定义", "编辑", "复制定义", "归档定义", "打开参数表单", "在定义中查找", "格式化 JSON", "折叠定义", "展开定义", "插入命令模板", "保存定义", "丢弃草稿", "运行已保存定义", "查找文本", "关闭文件内查找", "区分大小写", "全词匹配", "正则表达式", "仅选中范围", "上一个匹配", "下一个匹配", "跳转到行", "关闭文件跳行"} {
+	for _, key := range []string{"当前命令不在筛选结果中", "命令与状态", "命令库", "查询 UI 状态", "复制命令结果", "关闭", "选择命令", "选择", "执行命令", "取消组合运行", "显示完整结果", "收起结果", "新建用户命令", "关闭命令库", "搜索命令名称或 ID…", "搜索命令", "清除命令搜索", "命令类型", "命令来源", "没有匹配的命令", "所选命令已不可用", "插入到当前定义", "复制为用户预设", "恢复定义", "编辑", "复制定义", "归档定义", "打开参数表单", "在定义中查找", "格式化 JSON", "折叠定义", "展开定义", "插入命令模板", "保存定义", "丢弃草稿", "运行已保存定义", "查找文本", "关闭文件内查找", "区分大小写", "全词匹配", "正则表达式", "仅选中范围", "上一个匹配", "下一个匹配", "跳转到行", "关闭文件跳行"} {
 		labels[key] = t(key)
 	}
 	f.model = commandview.New(values, icons, labels)
@@ -177,7 +177,7 @@ func (a *App) projectCommandLibrary(c *ui.Context, f *commandFrame, values *comm
 	p, r := &a.commands.library, &a.commands.definitions
 	t := func(key string) string { return localize(c.Locale(), key) }
 	state := a.commandLibraryState()
-	lib := commandview.Library{NoRowHover: a.prefs.noListHover("command-library"), Scene: a.commandLibraryScene(), Token: state.Token, Open: p.open, Query: p.query, QueryLifetime: a.textLifetime("command-library/query"), Kind: state.Kind, Source: state.Source, Selected: state.Selected, Missing: state.SelectedMissing, List: commandview.Reading{X: p.list.X, Y: p.list.Y, Version: p.listVersion}, Details: commandview.Reading{X: p.details.X, Y: p.details.Y, Version: p.detailsVersion}}
+	lib := commandview.Library{RevealSerial: p.revealSerial, NoRowHover: a.prefs.noListHover("command-library"), Scene: a.commandLibraryScene(), Token: state.Token, Open: p.open, Query: p.query, QueryLifetime: a.textLifetime("command-library/query"), Kind: state.Kind, Source: state.Source, Selected: state.Selected, Missing: state.SelectedMissing, List: commandview.Reading{X: p.list.X, Y: p.list.Y, Version: p.listVersion}, Details: commandview.Reading{X: p.details.X, Y: p.details.Y, Version: p.detailsVersion}}
 	for _, kind := range []string{"all", "action", "query", "preset", "composite"} {
 		lib.Kinds = append(lib.Kinds, commandview.Choice{ID: kind, Label: t(commandKindLabel(kind))})
 	}
@@ -304,7 +304,7 @@ func commandParameterInformation(parameters []UIParameter, depth int) []commandv
 			name += " *"
 		}
 		indent := depth * (depth + 1) / 2
-		lines = append(lines, commandview.Line{Text: name, Font: "monospace", Depth: indent}, commandview.Line{Text: parameter.Title, Muted: true, Depth: indent})
+		lines = append(lines, commandview.Line{Text: parameter.Title, Bold: parameter.Required, Depth: indent}, commandview.Line{Text: name, Font: "monospace", Muted: true, Depth: indent})
 		if len(parameter.Enum) > 0 {
 			lines = append(lines, commandview.Line{Text: strings.Join(parameter.Enum, " · "), Font: "monospace", Size: 10, Depth: indent})
 		}

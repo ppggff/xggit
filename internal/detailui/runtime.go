@@ -299,10 +299,11 @@ func (r *Runtime) RenderDetail(c *ui.Context, frame detailview.Snapshot) (Slots,
 				if v.Swap.Key != "" {
 					for i, row := range v.Compared {
 						if i == 1 {
-							comparisonSwapButton(c, v, &report)
+							ui.Text(c, "→").TextColor(c.Theme().TextMuted).Shrink(0)
 						}
-						viewui.Typeface(ui.Text(c, row.Hash).Label(row.Side+" "+row.Hash).Font("monospace").FontSize(11), v.Font, v.FontSize).SingleLine().Ellipsis("…").MaxWidth(102).Tooltip(row.Side + " · " + row.Subject + "\n" + row.OID)
+						viewui.Typeface(ui.Text(c, row.Side+" "+row.Hash).Label(row.Side+" "+row.Hash).Font("monospace").FontSize(11), v.Font, v.FontSize).SingleLine().Ellipsis("…").MaxWidth(102).Tooltip(row.Side + " · " + row.Subject + "\n" + row.OID)
 					}
+					comparisonSwapButton(c, v, &report)
 					label = ""
 				}
 				ui.ButtonBase(c.Key("commit-menu")).Label(frame.Text("commit")).Tooltip(v.ComparisonTooltip).Padding(3, 5).Shrink(0).Menu(func(m *ui.Menu) { r.menu(c, m, frame, "commit", &report) }).Children(func() {
@@ -389,6 +390,9 @@ func (r *Runtime) RenderDetail(c *ui.Context, frame detailview.Snapshot) (Slots,
 						}
 						ui.Text(c, item.Title).Bold().FillWidth()
 						for _, line := range [][]ui.Span{item.Info.OID, item.Info.Author, item.Info.Committer} {
+							if len(line) == 0 {
+								continue
+							}
 							ui.RichText(c, line...).Font(item.Info.Font).FontSize(item.Info.FontSize).FillWidth()
 						}
 						for _, parent := range item.Parents {

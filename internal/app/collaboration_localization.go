@@ -4,7 +4,7 @@ package app
 var englishCollaborationLabels = func() map[string]string {
 	labels := map[string]string{}
 	for _, key := range []string{
-		"选择 Todo 或评论", "最新正文", "筛选",
+		"选择 Todo 或评论", "筛选外", "没有符合当前筛选的 Todo", "清除条件", "新建中", "暂无待处理事项，点 + 新建", "清除搜索和状态筛选", "全部结果", "全部任务", "最新正文", "筛选",
 		"类型标签", "完成状态", "分支 / Tag",
 		"全部引用", "新建 Todo", "Todo 管理",
 		"新建组合 Todo", "草稿", "AI 授权",

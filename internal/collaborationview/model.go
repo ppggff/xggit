@@ -19,6 +19,7 @@ type TodoSearchMatch struct {
 }
 
 type Model struct {
+	TodayMillis                                    int64
 	NoRowHover                                     bool
 	Labels                                         map[string]string `json:",omitempty"`
 	LocateMode                                     bool

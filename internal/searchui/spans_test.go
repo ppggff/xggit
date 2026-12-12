@@ -57,3 +57,19 @@ func TestSpansPreserveUnicodeMergeByteRangesAndUseProjectedStyle(t *testing.T) {
 		t.Fatal("projected custom colors ignored")
 	}
 }
+
+func TestNarrowResultRetainsCompleteHitAndOffsets(t *testing.T) {
+	prefix := "前面的文本很长\t\t\t缓存查找："
+	row := searchview.Row{Text: prefix + "Lookup() + Lookup()", Ranges: []searchview.TextRange{{Start: len(prefix), End: len(prefix) + 6}, {Start: len(prefix) + 11, End: len(prefix) + 17}}}
+	parts := resultSpans(row, searchview.Style{}, 120)
+	if len(parts) < 4 || !utf8.ValidString(parts[0].Text) || parts[0].Text[:3] != "…" || parts[1].Text != "Lookup" || parts[3].Text != "Lookup" || row.Ranges[0].Start != len(prefix) {
+		t.Fatal(parts, row)
+	}
+	if wide := resultSpans(row, searchview.Style{}, 1200); wide[0].Text != prefix {
+		t.Fatal(wide)
+	}
+	path, line := resultWidths(520)
+	if path+line > 270 {
+		t.Fatal(path, line)
+	}
+}

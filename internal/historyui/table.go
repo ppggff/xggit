@@ -137,6 +137,16 @@ func (p *pane) table(c *ui.Context, v historyview.Values, width float32) {
 					cellWidth = max(100, width-350)
 				}
 				line.Children(func() {
+					side := ""
+					if row.OID != "" && row.OID == v.ComparisonOld {
+						side = v.OldLabel
+					} else if row.OID != "" && row.OID == v.ComparisonNew {
+						side = v.NewLabel
+					}
+					if side != "" {
+						ui.Text(c, side).Bold().FontSize(10).Padding(1, 4).Radius(3).Border(1, c.Theme().Border).Shrink(0).PassThrough()
+						cellWidth -= 26
+					}
 					if row.OID == v.FindTarget {
 						ui.Box(c.Key("current-match")).Width(3).Height(14).Shrink(0).Radius(1).Background(c.Theme().Focus).PassThrough()
 					}

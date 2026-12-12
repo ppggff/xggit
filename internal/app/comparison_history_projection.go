@@ -80,12 +80,19 @@ func (p *page) historyListProjection() historyListProjection {
 
 func comparisonHistoryControls(f *historyFrame, v *historyview.Values, rows historyListProjection) {
 	p := f.page
+	if p.explicitCommitComparison() {
+		v.ComparisonOld, v.ComparisonNew = p.comparison.Old, p.comparison.New
+		v.OldLabel, v.NewLabel = f.tr("旧"), f.tr("新")
+	}
 	if rows.mode == "" {
 		return
 	}
 	pair, _, _ := p.comparisonListPair()
 	ids := [2]string{pair.Old, pair.New}
 	v.ComparisonView = rows.mode
+	v.ComparisonOld, v.ComparisonNew = pair.Old, pair.New
+	v.OldLabel, v.NewLabel = f.tr("旧"), f.tr("新")
+	v.ComparisonOpen = p.comparisonHistoryOpen
 	v.Reading.Position = stdwidgets.ListPosition{}
 	if p.historyFindReveal == 0 || p.historyFindReveal != p.historyRevealSerial {
 		v.Reading.RevealIndex = -1

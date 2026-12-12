@@ -116,7 +116,15 @@ func (a *App) projectDetail(c *ui.Context, s *session, p *page, includeCommitInf
 			}
 			v.Compared[i] = row
 			if includeCommitInfo && v.InfoOpen {
-				v.ComparedInfo[i] = detailview.ComparisonInfo{Title: side + " · " + row.Subject, Parents: commit.Parents, Info: a.projectCommitInfo(c, p, commit, id)}
+				info := a.projectCommitInfo(c, p, commit, id)
+				if commit.OID != "" && commit.Author == commit.Committer && commit.Email == commit.CommitterEmail && commit.Time == commit.CommitTime && len(info.Author) > 0 {
+					if p.query.Kind == "提交者" {
+						info.Author = info.Committer
+					}
+					info.Author[0].Text = tr(c, "作者及提交者") + "  "
+					info.Committer = nil
+				}
+				v.ComparedInfo[i] = detailview.ComparisonInfo{Title: side + " · " + row.Subject, Parents: commit.Parents, Info: info}
 			}
 		}
 		v.Swap = control("交换比较方向", "", "comparison.swap", uiCommandArgs{}, disabled || comparisonSwapDisabled(p) != "")

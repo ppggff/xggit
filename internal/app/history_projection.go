@@ -212,8 +212,8 @@ func (a *App) projectHistory(c *ui.Context, s *session, p *page) historyFrame {
 	v.Filters = f.control(f.tr("筛选"), "", "layout.panel", uiCommandArgs{Panel: "filters", Visible: uiBool(!p.filtersOpen)}, false, false)
 	v.AddFilter = f.control(f.tr("添加筛选"), "", "history.filter.add", uiCommandArgs{Path: p.filterDraft.Path, Since: p.filterDraft.Since, Until: p.filterDraft.Until}, p.filterDraft == (gitread.HistoryFilter{}), false)
 	v.CloseFilters = f.control(f.tr("关闭筛选条"), "close", "layout.panel", uiCommandArgs{Panel: "filters", Visible: uiBool(false)}, false, false)
-	v.OnlyFileControl = f.control(f.tr("仅此文件"), "", "file.history.configure", uiCommandArgs{OnlyFile: uiBool(!p.onlyFile)}, false, p.onlyFile)
-	v.FollowControl = f.control(f.tr("跟随重命名"), "", "file.history.configure", uiCommandArgs{Follow: uiBool(!p.follow)}, false, p.follow)
+	v.OnlyFileControl = f.control(f.tr("详情仅看此文件"), "", "file.history.configure", uiCommandArgs{OnlyFile: uiBool(!p.onlyFile)}, false, p.onlyFile)
+	v.FollowControl = f.control(f.tr("追溯改名前的历史"), "", "file.history.configure", uiCommandArgs{Follow: uiBool(!p.follow)}, false, p.follow)
 	v.More = []historyview.MenuItem{f.item(f.tr("日期优先（保持父子顺序）"), "history.order", uiCommandArgs{Sort: "date"}, false, p.query.Order != "topo"), f.item(f.tr("拓扑分组（连续展示支线）"), "history.order", uiCommandArgs{Sort: "topo"}, false, p.query.Order == "topo"), {Separator: true}, f.item(f.tr("清除历史条件"), "history.filters.clear", uiCommandArgs{}, false, false)}
 	v.ResultMenu = a.historyResultMenu(&f)
 	find := p.findInHistoryList(list, findState)

@@ -90,7 +90,7 @@ func (a *App) logProjection(c *ui.Context) logFrame {
 		operation = t("全部任务")
 	}
 	add("operation", d.operation, operation, "日志任务", 170, false, ops)
-	results := choices([]string{"all", "abnormal", "running"}, []string{"全部", "仅异常", "正在运行"})
+	results := choices([]string{"all", "abnormal", "running"}, []string{"全部结果", "仅异常", "正在运行"})
 	label = results[0].Label
 	for _, choice := range results {
 		if choice.Value == state.Result {
@@ -116,9 +116,9 @@ func (a *App) logProjection(c *ui.Context) logFrame {
 	if !cfg.Save {
 		v.Status += " · " + t("未保存到磁盘")
 	} else if status.Failure == "storage-in-use" {
-		v.Status += " · " + t("日志目录由其他实例使用；本实例仅保留内存记录")
+		v.Warning = t("日志目录由其他实例使用；本实例仅保留内存记录")
 	} else if !status.Enabled {
-		v.Status += " · " + t("日志写盘不可用，保留内存记录")
+		v.Warning = t("日志写盘不可用，保留内存记录")
 	}
 	if status.Dropped > 0 {
 		v.Status += fmt.Sprintf(t(" · 繁忙丢弃 %d 条记录"), status.Dropped)
@@ -134,12 +134,19 @@ func (a *App) logProjection(c *ui.Context) logFrame {
 			title = actionTaskLabel(e.Operation, c.Locale())
 		}
 		title = strings.Repeat("  ", row.depth) + title
-		rows = append(rows, logview.Row{Key: diagnosticKey(e), Label: fmt.Sprintf("#%d %s · %s", e.ID, e.Operation, diagnosticStatus(e, c.Locale())), Time: e.Started.Local().Format("15:04:05.000"), Level: diagnostic.Level(e), ID: fmt.Sprintf("#%d", e.ID), Title: title, Repository: diagnosticRepoKey(e), Duration: diagnosticDuration(e, d.captured), Status: diagnosticStatus(e, c.Locale()), Task: e.Kind == "app", Color: diagnosticColor(c, e)})
+		tip := ""
+		if e.Result == "interrupted" {
+			tip = t("未观察到任务完成，最终结果未知")
+		}
+		rows = append(rows, logview.Row{StatusTip: tip, Key: diagnosticKey(e), Label: fmt.Sprintf("#%d %s · %s", e.ID, e.Operation, diagnosticStatus(e, c.Locale())), Time: e.Started.Local().Format("15:04:05.000"), Level: diagnostic.Level(e), ID: fmt.Sprintf("#%d", e.ID), Title: title, Repository: diagnosticRepoKey(e), Duration: diagnosticDuration(e, d.captured), Status: diagnosticStatus(e, c.Locale()), Task: e.Kind == "app", Color: diagnosticColor(c, e)})
 	}
 	detail := logview.Detail{Scene: fmt.Sprintf("%s:detail:%d:%s", v.Scene, d.detailEpoch, diagnosticKey(d.detail)), Token: v.Token, Key: diagnosticKey(d.detail), Section: diagnosticSectionID(d.detailSection), Open: d.detailOpen, Loaded: d.detailLoaded, HasOutput: d.detail.Detail != nil, Wrap: d.detailWrap, ExportBusy: a.exportJob.busy, Level: diagnostic.Level(d.detail), Color: diagnosticColor(c, d.detail), ReaderVersion: d.readerVersion, BodyFocusSerial: d.bodyFocusSerial, Reveal: d.readerReveal}
 	e := d.detail
 	detail.Summary = fmt.Sprintf("#%d @%s · %s · %s · %s", e.ID, shortRun(e.Run), e.Operation, diagnosticDuration(e, time.Now()), diagnosticStatus(e, c.Locale()))
 	detail.Note = a.diagnosticNote(c.Locale())
+	if e.Result == "interrupted" {
+		detail.Summary += " · " + t("未观察到任务完成，最终结果未知")
+	}
 	if !d.detailLoaded && e.Detail == nil {
 		detail.Note = t("记录尚未加载或已不再保留")
 	}
@@ -178,7 +185,7 @@ func (a *App) logProjection(c *ui.Context) logFrame {
 		icons = append(icons, logview.Icon{Name: name, Image: appIcons[name], Color: color})
 	}
 	labels := map[string]string{}
-	for _, key := range []string{"诊断控制台", "命令与状态", "更新诊断快照", "复制诊断", "导出", "当前筛选快照", "完整诊断包", "清理", "清理过期日志", "清空所有日志", "关闭", "日志设置", "搜索任务、仓库或结果…", "搜索诊断日志", "清除日志搜索", "跟随最新", "返回操作历史", "暂无匹配日志", "详细记录可能包含路径、参数和正文；导出前请检查。interrupted 仅表示未观察到完成。", "时间", "级别", "任务 / Git 调用", "仓库", "耗时", "结果", "日志表头分隔线", "Git 读取日志", "Git 命令与输出", "复制整条记录", "导出此记录 JSON", "导出当前分区原始内容", "关闭命令详情", "命令", "自动换行", "搜索输出", "复制当前分区", "命令输出内容", "查找文本", "关闭文件内查找", "区分大小写", "全词匹配", "正则表达式", "仅选中范围", "上一个匹配", "下一个匹配", "跳转到行", "关闭文件跳行"} {
+	for _, key := range []string{"诊断控制台", "命令与状态", "更新诊断快照", "复制诊断", "导出", "当前筛选快照", "完整诊断包", "清理", "清理过期日志", "清空所有日志", "关闭", "日志设置", "搜索任务、仓库或结果…", "搜索诊断日志", "清除日志搜索", "跟随最新", "返回操作历史", "暂无匹配日志", "导出前请检查记录中的路径、参数和正文。", "时间", "级别", "任务 / Git 调用", "仓库", "耗时", "结果", "日志表头分隔线", "Git 读取日志", "Git 命令与输出", "复制整条记录", "导出此记录 JSON", "导出当前分区原始内容", "关闭命令详情", "命令", "自动换行", "搜索输出", "复制当前分区", "命令输出内容", "查找文本", "关闭文件内查找", "区分大小写", "全词匹配", "正则表达式", "仅选中范围", "上一个匹配", "下一个匹配", "跳转到行", "关闭文件跳行"} {
 		labels[key] = t(key)
 	}
 	f.model = logview.New(v, detail, body, rows, filters, icons, labels)

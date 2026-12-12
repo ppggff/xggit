@@ -114,6 +114,7 @@ func (a *App) projectSearch(c *ui.Context, s *session, p *page) searchFrame {
 	context := []searchview.Row{}
 	if displayed.id != "" {
 		hit := displayed.hit
+		v.ContextLine = hit.Line
 		v.ContextTitle = fmt.Sprintf("%s:%d", hit.Path, hit.Line)
 		for i := max(0, hit.Line-4); i < min(len(displayed.lines), hit.Line+3); i++ {
 			line := searchview.Row{Line: i + 1, Text: displayed.lines[i]}
@@ -129,9 +130,11 @@ func (a *App) projectSearch(c *ui.Context, s *session, p *page) searchFrame {
 		v.ContextTitle = fmt.Sprintf("%s:%d", hit.Path, hit.Line)
 	}
 	records := []searchview.Record{}
+	recent := 0
 	for _, starred := range []bool{true, false} {
 		for _, record := range a.prefs.Searches[recordKey(p.repo)] {
-			if !record.Starred {
+			if !starred && !record.Starred {
+				recent++
 				v.CanClearRecords = true
 			}
 			if record.Starred != starred || !strings.Contains(strings.ToLower(text(record.Query.Kind)+" "+record.Query.Kind+" "+record.Query.Text+" "+recordScope(record, c.Locale())), strings.ToLower(p.searchRecords.filter)) {
@@ -144,11 +147,11 @@ func (a *App) projectSearch(c *ui.Context, s *session, p *page) searchFrame {
 				mode, label = "unstar", "取消收藏搜索"
 			}
 			entry.Star = f.control(text(label), "star", "search.record.manage", uiCommandArgs{Target: record.ID, Mode: mode}, false, record.Starred)
-			entry.Delete = f.control(text("删除搜索记录"), "close", "search.record.manage", uiCommandArgs{Target: record.ID, Mode: "delete"}, false, false)
+			entry.Delete = f.control(text("删除搜索记录"), "trash", "search.record.manage", uiCommandArgs{Target: record.ID, Mode: "delete"}, false, false)
 			records = append(records, entry)
 		}
 	}
-	v.ClearRecords = f.control(text("清除未收藏记录"), "", "search.record.manage", uiCommandArgs{Mode: "clear-recent"}, !v.CanClearRecords, false)
+	v.ClearRecords = f.control(fmt.Sprintf("%s (%d)", text("清除未收藏记录"), recent), "", "search.record.manage", uiCommandArgs{Mode: "clear-recent"}, !v.CanClearRecords, false)
 	v.ClearRecords.Scope = preferenceKey(a.prefs.Searches[recordKey(p.repo)])
 	bg, fg := searchThemeColors(c.Theme().Dark)
 	style := searchview.Style{WrapContext: a.prefs.SearchContextWrap, HashLength: hashLength(a.prefs.HashLength), ContextFont: a.prefs.Font, ContextFontSize: a.prefs.FontSize, InputDecorated: widgetDecorated(c, "input.border", a), InputBorder: paletteWidget(c, "input.border", a), MatchBackground: a.themeColor("search.match.background", bg), MatchText: a.themeColor("search.match.text", fg)}
@@ -166,7 +169,7 @@ func (a *App) projectSearch(c *ui.Context, s *session, p *page) searchFrame {
 		labels = append(labels, searchview.Label{Key: label.key, Text: text(label.text)})
 	}
 	icons := []searchview.Icon{}
-	for _, name := range []string{"close", "clock", "up", "down", "new-tab", "toc", "star"} {
+	for _, name := range []string{"close", "clock", "up", "down", "new-tab", "toc", "star", "trash"} {
 		icons = append(icons, searchview.Icon{Name: name, SVG: appIcons[name]})
 	}
 	f.model = searchview.New(v, style, p.searchDocument, reading, selectedResultRows(p), context, records, a.searchResultMenu(&f, text), labels, icons)

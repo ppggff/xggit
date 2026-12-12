@@ -68,7 +68,7 @@ func (a *App) managementView(c *ui.Context) {
 		Close: a.tr("关闭"), Settings: a.tr("设置"), Catalog: a.tr("仓库管理"),
 		Drafts: a.tr("草稿"), Grants: a.tr("AI 授权"), Restore: a.tr("恢复草稿"), NoDrafts: a.tr("暂无草稿"),
 		Client: a.tr("客户端名称"), Create: a.tr("创建授权"), Active: a.tr("有效"),
-		NoGrants: a.tr("暂无客户端"), Credential: a.tr("新授权凭据"),
+		NoGrants: a.tr("暂无客户端"), GrantHint: a.tr("新客户端默认不关联仓库，CLI 权限为共读。创建后可调整范围和权限。"), Credential: a.tr("新授权凭据"),
 		AllRepos: a.tr("全部仓库"), Discard: a.tr("丢弃"), Cancel: a.tr("取消"), ConfirmDiscard: a.tr("确认丢弃草稿"), DraftPrompt: a.tr("丢弃这份未发布草稿？"),
 		SelectedScope: a.tr("仅所选仓库"), AllScope: a.tr("所有仓库"), Future: a.tr("包含未来打开的仓库。取消勾选可单独排除。"),
 		SaveScope: a.tr("保存范围"), ConfirmScope: a.tr("确认按勾选的仓库更新访问范围？"), ConfirmAll: a.tr("确认授权所有仓库，包括未来打开的仓库？未勾选的仓库除外。"),
@@ -316,7 +316,7 @@ func (a *App) managementDraftRows(drafts map[string]collaboration.Draft, catalog
 			target = a.tr(collaborationui.DraftLabel(d))
 		}
 		rows = append(rows, managementui.DraftRow{ID: d.ID, Target: target, Origin: origin, RepoName: repo, RepoLocation: location,
-			Preview: strings.TrimSpace(d.Title + " " + d.Body), Updated: time.UnixMilli(d.Updated).Format("01-02 15:04"), Version: strconv.FormatInt(d.Updated, 10)})
+			Title: strings.TrimSpace(d.Title), Body: strings.TrimSpace(d.Body), Preview: strings.TrimSpace(d.Title + " " + d.Body), Updated: time.UnixMilli(d.Updated).Format("01-02 15:04"), Version: strconv.FormatInt(d.Updated, 10)})
 	}
 	return rows
 }

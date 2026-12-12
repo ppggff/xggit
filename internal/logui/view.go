@@ -171,7 +171,7 @@ func (r *Runtime) listView(c *ui.Context) {
 				ui.Text(c, row.Title).SingleLine().Ellipsis("…").MinWidth(0).Grow(1).FontSize(12)
 				ui.Text(c, row.Repository).Width(100).SingleLine().Ellipsis("…").FontSize(11)
 				ui.Text(c, row.Duration).Width(84).TextAlign(ui.End).Font("monospace").FontSize(11).TextColor(row.Color)
-				ui.Text(c, row.Status).Width(92).FontSize(11).TextColor(row.Color)
+				ui.Text(c, row.Status).Tooltip(row.StatusTip).Width(92).FontSize(11).TextColor(row.Color)
 			})
 		})
 		if b.Clicked() {
@@ -266,12 +266,15 @@ func (r *Runtime) Console(c *ui.Context, frame logview.Snapshot) Report {
 					r.emit(logview.OpenOperations, "", "", "button", false)
 				}
 			})
+			if v.Warning != "" {
+				ui.Text(c, v.Warning).FontSize(11).TextColor(c.Theme().Warning).FillWidth()
+			}
 			ui.Text(c, v.Status).FontSize(11).TextColor(c.Theme().TextMuted).FillWidth()
 			if len(frame.Rows()) == 0 {
 				ui.Text(c, frame.Text("暂无匹配日志")).FontSize(12).TextColor(c.Theme().TextMuted)
 			}
 			r.listView(c)
-			ui.Text(c, frame.Text("详细记录可能包含路径、参数和正文；导出前请检查。interrupted 仅表示未观察到完成。")).FontSize(11).FillWidth()
+			ui.Text(c, frame.Text("导出前请检查记录中的路径、参数和正文。")).FontSize(11).FillWidth()
 		})
 	})
 	if v.Open && !open {

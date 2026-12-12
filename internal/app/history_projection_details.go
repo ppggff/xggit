@@ -73,10 +73,16 @@ func (a *App) historyDetails(f *historyFrame, c *ui.Context, v *historyview.Valu
 			if record.Starred {
 				mode, label = "unstar", "取消收藏搜索"
 			}
-			v.RecordsList = append(v.RecordsList, historyview.Record{Key: record.ID, Title: f.tr(record.Query.Kind) + " · " + record.Query.Text, Detail: detail, Tooltip: detail, Replay: f.control(f.tr("执行搜索：")+record.Query.Text, "", "search.replay", uiCommandArgs{Target: record.ID}, false, false), Star: f.control(f.tr(label), "star", "search.record.manage", uiCommandArgs{Target: record.ID, Mode: mode}, false, record.Starred), Delete: f.control(f.tr("删除搜索记录"), "close", "search.record.manage", uiCommandArgs{Target: record.ID, Mode: "delete"}, false, false)})
+			v.RecordsList = append(v.RecordsList, historyview.Record{Key: record.ID, Title: f.tr(record.Query.Kind) + " · " + record.Query.Text, Detail: detail, Tooltip: detail, Replay: f.control(f.tr("执行搜索：")+record.Query.Text, "", "search.replay", uiCommandArgs{Target: record.ID}, false, false), Star: f.control(f.tr(label), "star", "search.record.manage", uiCommandArgs{Target: record.ID, Mode: mode}, false, record.Starred), Delete: f.control(f.tr("删除搜索记录"), "trash", "search.record.manage", uiCommandArgs{Target: record.ID, Mode: "delete"}, false, false)})
 		}
 	}
-	v.RecordsClear = f.control(f.tr("清除未收藏记录"), "", "search.record.manage", uiCommandArgs{Mode: "clear-recent"}, !slices.ContainsFunc(records, func(record searchRecord) bool { return !record.Starred }), false)
+	count := 0
+	for _, record := range records {
+		if !record.Starred {
+			count++
+		}
+	}
+	v.RecordsClear = f.control(fmt.Sprintf("%s (%d)", f.tr("清除未收藏记录"), count), "", "search.record.manage", uiCommandArgs{Mode: "clear-recent"}, count == 0, false)
 }
 func (a *App) historyBadgeValues(c *ui.Context, values []refBadge) []historyview.Badge {
 	out := make([]historyview.Badge, 0, len(values))

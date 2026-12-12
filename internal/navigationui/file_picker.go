@@ -12,6 +12,7 @@ func (r *Runtime) FilePicker(c *ui.Context, frame navigationview.Snapshot) Repor
 	v := frame.Values()
 	f := v.FilePicker
 	p.mount(f.Scene, f.Reading, f.RevealSerial, f.RevealIndex)
+	revisionFocus := false
 	wasComposing := p.revisionComposing || p.queryComposing
 	p.focus.Begin(c, f.Scene)
 	defer p.focus.End()
@@ -68,7 +69,12 @@ func (r *Runtime) FilePicker(c *ui.Context, frame navigationview.Snapshot) Repor
 					p.focusSerial = f.FocusSerial
 					p.report.FocusConsumed = f.FocusSerial
 				}
-				if p.button(c, f.Token+":load", "refresh", frame.Text("加载版本文件候选")).Clicked() {
+				revisionFocus = input.FocusWithin()
+				loadText := frame.Text("加载文件")
+				if f.Loaded {
+					loadText = frame.Text("刷新")
+				}
+				if ui.ButtonBase(c.Key(f.Token+":load")).Role(ui.RoleButton).Padding(4, 8).Children(func() { ui.Text(c, loadText).TextColor(c.Theme().Focus) }).Label(frame.Text("加载版本文件候选")).Tooltip(frame.Text("加载版本文件候选")).Shrink(0).Clicked() {
 					p.action(base, navigationview.Load, "", "", "", "", "button", false)
 				}
 				if f.Loading && p.button(c, f.Token+":cancel", "close", frame.Text("取消版本文件查询")).Clicked() {
@@ -174,7 +180,16 @@ func (r *Runtime) FilePicker(c *ui.Context, frame navigationview.Snapshot) Repor
 			})
 			c.OnShortcut(ui.Cmd|ui.Shift, ui.KeyK, func() { p.action(base, navigationview.Commands, "", "", "", "", "shortcut", false) })
 			ui.Row(c).FillWidth().MinWidth(0).Gap(6).Children(func() {
-				ui.Text(c, frame.Text("↑↓ 选择 · ↵ 打开 · Esc 关闭")).FontSize(10).TextColor(c.Theme().TextMuted).MinWidth(0).Grow(1)
+				hint := frame.Text("↑↓ 选择 · ↵ 打开文件历史 · Esc 关闭")
+				if f.Kind == "blame" {
+					hint = frame.Text("↑↓ 选择 · ↵ 打开 Blame · Esc 关闭")
+				}
+				if revisionFocus {
+					hint = frame.Text("↵ 加载文件 · Esc 关闭")
+				} else if !f.Loaded || f.Selected < 0 {
+					hint = frame.Text("Esc 关闭")
+				}
+				ui.Text(c, hint).SingleLine().Ellipsis("…").FontSize(10).TextColor(c.Theme().TextMuted).MinWidth(0).Grow(1)
 				if f.Matched > len(f.Rows) {
 					ui.Text(c, frame.Text("仅显示前 50 项")).FontSize(10).TextColor(c.Theme().TextMuted)
 				}

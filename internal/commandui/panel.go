@@ -82,14 +82,15 @@ func (r *Runtime) Panel(c *ui.Context, frame commandview.Snapshot) Report {
 				})
 			}
 			ui.Row(c).FillWidth().Gap(8).AlignItems(ui.Center).Children(func() {
-				ui.Text(c, panel.Scope).FontSize(11).SingleLine().Ellipsis("…").MinWidth(0).Grow(1)
+				ui.Text(c, panel.Scope).Tooltip(panel.Scope).FontSize(11).SingleLine().Ellipsis("…").MinWidth(0).Grow(1)
+				if panel.Disabled != "" {
+					ui.Text(c, panel.Disabled).TextColor(c.Theme().TextMuted).FontSize(11).SingleLine().Ellipsis("…").MinWidth(0).Shrink(1).Tooltip(panel.Disabled)
+				}
 				if p.primary(c, panel.Token+":execute", frame.Text("执行命令"), v.Style).Disabled(panel.Disabled != "" || panel.Running).Clicked() {
 					p.action(base, commandview.Execute, "", "", panel.CommandID, "", "button", false)
 				}
 			})
-			if panel.Disabled != "" {
-				ui.Text(c, panel.Disabled).FillWidth().TextColor(c.Theme().TextMuted).FontSize(11)
-			}
+
 			if panel.Caption != "" {
 				ui.Text(c, panel.Caption).SingleLine().Ellipsis("…").FontSize(11).TextColor(c.Theme().TextMuted)
 			}

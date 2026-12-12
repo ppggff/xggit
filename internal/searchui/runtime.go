@@ -335,7 +335,11 @@ func (p *native) context(c *ui.Context) {
 						line.FillWidth().MinWidth(0).AlignItems(ui.Start)
 					}
 					line.Children(func() {
-						ui.Text(c, fmt.Sprint(row.Line)).Width(54).TextColor(c.Theme().TextMuted).Font("monospace")
+						number := ui.Text(c, fmt.Sprint(row.Line)).Width(42).TextAlign(ui.End).TextColor(c.Theme().TextMuted).Font("monospace")
+						if row.Line == v.ContextLine {
+							number.Bold().TextColor(c.Theme().Text)
+							line.Background(c.Theme().SurfaceHover)
+						}
 						code := ui.RichText(c, spans(row.Text, row.Ranges, style)...).Font(style.ContextFont).FontSize(style.ContextFontSize)
 						if style.WrapContext {
 							code.Grow(1).Shrink(1).MinWidth(0)
@@ -359,8 +363,9 @@ func (r *Runtime) Render(c *ui.Context, frame searchview.Snapshot, commands sear
 		return Report{Error: failure}
 	}
 	c = c.Key(v.Scene)
-	ui.Column(c).Fill().Children(func() {
-		p.toolbar(c)
+	area := ui.Column(c).Fill()
+	area.Children(func() {
+		p.toolbar(c, area.Bounds().W)
 		c := c.Key(p.document)
 		if v.Error != "" {
 			ui.Row(c).Padding(3, 7).Gap(5).Children(func() {
@@ -433,18 +438,25 @@ func (p *native) table(c *ui.Context) {
 	style := frame.Style()
 	p.list.Key = func(index int) any { return index }
 	p.list.CellMenu = func(m *ui.Menu, row, col int) { p.menu(m) }
-	columns := []ui.TableColumn{{ID: "path", Title: frame.Text("file"), Width: 350}, {ID: "line", Title: frame.Text("line"), Width: 60}, {ID: "text", Title: frame.Text("text")}}
+	area := viewui.ListHover(c, v.NoRowHover).Fill()
+	width := area.Bounds().W
+	pathWidth, lineWidth := resultWidths(width)
+	columns := []ui.TableColumn{{ID: "path", Title: frame.Text("file"), Width: pathWidth}, {ID: "line", Title: frame.Text("line"), Width: lineWidth, Align: ui.End}, {ID: "text", Title: frame.Text("text")}}
 	var table ui.Element
-	viewui.ListHover(c, v.NoRowHover).Fill().Children(func() {
+	area.Children(func() {
 		table = ui.Table(c, &p.list, columns, document.Len(), func(index, column int) {
 			row, _ := document.Row(index)
 			switch column {
 			case 0:
-				ui.Text(c, row.Path).SingleLine()
+				viewui.MiddleText(c, row.Path, c.Theme().FontSize).PassThrough()
 			case 1:
 				ui.Text(c, fmt.Sprint(row.Line))
 			case 2:
-				ui.RichText(c, spans(row.Text, row.Ranges, style)...).SingleLine().Font("monospace")
+				cell := ui.Row(c).FillWidth().MinWidth(0).Clip().PassThrough()
+				cell.Children(func() {
+					parts := resultSpans(row, style, cell.Bounds().W)
+					ui.RichText(c, parts...).SingleLine().Ellipsis("…").MinWidth(0).FillWidth().Font("monospace").Description(row.Text).Tooltip(row.Text).PassThrough()
+				})
 			}
 		}).Fill().Label(frame.Text("results")).DrawOver(func(_ *ui.Painter, _ ui.Rect) {
 			if p.document == document.Values().ID && p.readingVersion == frame.Reading().Version && p.deliveryPending == v.Delivery.Version && v.Delivery.Version != 0 {
@@ -470,4 +482,12 @@ func (p *native) table(c *ui.Context) {
 	} else if table.Changed() && !p.selectionSubmitted && p.selectionDirty() {
 		p.submitSelection("", "button")
 	}
+}
+
+// Only defaults change with the viewport. TableLayout retains explicit widths.
+func resultWidths(width float32) (float32, float32) {
+	if width <= 0 || width >= 820 {
+		return 350, 60
+	}
+	return max(90, width*.42), 48
 }

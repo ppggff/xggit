@@ -16,14 +16,14 @@ import (
 type Labels struct {
 	Close, Settings, Catalog, Drafts, Grants                             string
 	Restore, NoDrafts, Client, Create                                    string
-	Active, NoGrants, Credential                                         string
+	Active, NoGrants, GrantHint, Credential                              string
 	AllRepos, Discard, Cancel, ConfirmDiscard, DraftPrompt               string
 	SelectedScope, AllScope, Future, SaveScope, ConfirmScope, ConfirmAll string
 	Enable, Disable, Disabled, Delete, DeletePrompt, ConfirmDelete       string
 	CLINone, CLIRead, CLICollaborate                                     string
 }
 
-type DraftRow struct{ ID, Target, Origin, Preview, Updated, Version, RepoName, RepoLocation string }
+type DraftRow struct{ ID, Target, Origin, Title, Body, Preview, Updated, Version, RepoName, RepoLocation string }
 type GrantRow struct {
 	ID, Name, Mode, CLIAccess, Repositories, Version string
 	Disabled                                         bool
@@ -188,14 +188,21 @@ func draftRow(c *ui.Context, m Model, d DraftRow, r *Report) {
 			if preview == "" {
 				preview = d.Target
 			}
-			ui.Text(c, preview).FillWidth().SingleLine().Ellipsis("…").Tooltip(preview)
+			if d.Title != "" {
+				ui.Text(c, d.Title).Bold().FillWidth().SingleLine().Ellipsis("…").Tooltip(d.Title)
+				if d.Body != "" {
+					ui.Text(c, d.Body).FillWidth().SingleLine().Ellipsis("…").Tooltip(d.Body).FontSize(11).TextColor(c.Theme().TextMuted)
+				}
+			} else {
+				ui.Text(c, preview).FillWidth().SingleLine().Ellipsis("…").Tooltip(preview)
+			}
 			ui.Row(c).FillWidth().Gap(6).Children(func() {
 				ui.Text(c, d.Origin).Shrink(0).FontSize(11).TextColor(c.Theme().TextMuted)
 				ui.Text(c, d.RepoName+" · "+d.Target+" · "+d.Updated).Grow(1).MinWidth(0).SingleLine().Ellipsis("…").
 					Tooltip(d.RepoLocation + " · " + d.Target + " · " + d.Updated).FontSize(11).TextColor(c.Theme().TextMuted)
 			})
 		})
-		if ui.Button(c.Key("restore"), m.Labels.Restore).Shrink(0).Disabled(m.RestoreBusy).Clicked() {
+		if ui.PrimaryButton(c.Key("restore"), m.Labels.Restore).Shrink(0).Disabled(m.RestoreBusy).Clicked() {
 			r.Draft = d.ID
 		}
 		if ui.Button(c.Key("discard"), m.Labels.Discard).Shrink(0).Disabled(m.RestoreBusy).Clicked() {
@@ -225,7 +232,8 @@ type scopeDraft struct {
 
 func grants(c *ui.Context, m Model, r *Report) {
 	if len(m.Grants) == 0 {
-		ui.Text(c, m.Labels.NoGrants).TextColor(c.Theme().TextMuted)
+		ui.Text(c, m.Labels.NoGrants).Bold()
+		ui.Text(c, m.Labels.GrantHint).FillWidth().FontSize(12).TextColor(c.Theme().TextMuted)
 	} else {
 		grantList(c, m, r)
 	}

@@ -225,3 +225,17 @@ Diff 的纵向偏移使用窗口逻辑点。相同布局恢复保存的偏移；
 - 历史筛选以当前页的 `appliedQuery` 和 `inputDrafts` 为准。仅文字、类型和正则均相同时合并单一文本条件，定位和比较搜索除外。保留 `history.search`、`search.input`、`history.condition.remove` 和 `clipboard.copy`。正文命中摘录只体现已加载信息。快速跳转以 `navigation.select` 的当前选择呈现说明，可查询 `ui.state.navigator.selected`。两种展示均不改变查询和选择的原有恢复方式，不新增偏好。
 - 设置继续由 `settings.open`、`settings.edit`、`settings.apply` 和 `panel.close` 管理。预览仅使用应用设置草稿的代码字体和字号，读取 `ui.state.inputDrafts.settings`。分组和预览无额外保存项，切分类保留原草稿，重启沿用工作区的设置恢复。嵌入设置的关闭按钮沿用管理窗口原关闭流程。
 - 空评论标题的 `composer.start` 意图经原挂载提交 `collaboration.view` 的 `edit` 操作，沿用页面 `collaboration` 状态。是否紧凑由当前讨论目标、错误、历史、话题、编辑器与恢复状态派生，切换文件或重启均按原锚点及草稿重算，不重放新建或发布。
+
+## 阅读细节、空结果与面板定位
+
+本轮没有新增设置项或持久化字段。默认由当前内容、焦点、窗口宽度及本地日期派生显示。切换文件、页面、仓库或重启时按下表的所有者重新投影。恢复只安装数据，不触发查询、复制、连接、保存、授权或再次执行命令。以下查询相对于 `ui.state`，页面字段位于 `repositories[].pages[]`。
+
+| 界面 | 状态归属、默认和恢复 | 稳定命令与查询 |
+| --- | --- | --- |
+| 代码搜索、Blame | 默认宽度只在没有手调列宽时生效，显式列布局按标签类型恢复。预览、分段线与短文本跟随页面文档和阅读位置，换文件后重算 | `search.select`、`search.columns`、`blame.select`、`blame.columns`。页面 `searchColumns`、`blameColumns`、`resultNavigation`、`blameNavigation` |
+| 比较与文件历史 | 方向和历史选项属于页面，切文件保留，重启由页面状态恢复。合并完全相同的作者和提交者只影响比较信息的绘制 | `comparison.swap`、`file.history.configure`、`layout.panel`。页面 `comparison`、`onlyFile`、`followRenames`、`comparisonOptions` |
+| 搜索记录与版本文件 | 记录属于仓库，数量按当前记录计算。版本文件面板默认关闭，回车提示仅依赖本次焦点，重启不自动加载 | `search.record.manage`、`navigation.files.load`、`navigation.files.activate`。仓库 `searchRecords` 和工作区 `versionFiles` |
+| Todo 和评论 | 选择、搜索及状态条件属于 Todo 页。无结果时保留原选择和草稿。没有类型及分支条件时可一次清除查询和状态，回到默认未完成列表。时间和筛选外标记不保存，复制无恢复动作 | `collaboration.view` 的 `filter`、`clipboard.copy` 的 `comment-number`。页面 `collaboration` 与仓库讨论投影 |
+| 命令库及表单 | 目标、筛选、阅读位置属于应用面板。仅显式指定目标的打开及选择产生一次显露请求，默认无请求。换页或文件不改变目标，重启安装原列表位置，恢复不滚动到目标 | `commands.library.open`、`commands.library.select`、`commands.library.filter`、`commands.form`。查看 `commandLibrary.selected`、`matching`、`listY`、`detailsY` 和 `commandForm` |
+| 欢迎、仓库和 SSH | 按应用目录与面板草稿投影，默认新增仓库。切换或恢复按已有来源与草稿身份显示提示，不改变连接范围 | `repo.open`、`catalog.activate`、`catalog.add`、`catalog.edit`、`repo.source.configure`、`repo.ssh.probe`、`repo.ssh.open`。查看 `catalog`、`draftForms`、`sshProbe` |
+| 草稿、授权、操作和诊断 | 草稿按原仓库与来源恢复，客户端权限来自实际授权。操作列表和诊断属于应用，显示优先级、说明和警告随筛选及快照重算 | `collaboration.management`、`collaboration.draft.discard`、`collaboration.client`、`operations.select`、`diagnostics.filter`。查看 `managementSection`、`managementClient`、`collaboration`、`operations`、`diagnostics` |

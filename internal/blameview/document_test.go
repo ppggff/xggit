@@ -32,3 +32,16 @@ func TestDocumentAndSnapshotDoNotShareWritableContainers(t *testing.T) {
 		t.Fatal("snapshot leaks reading/menu containers")
 	}
 }
+
+func TestBlameCommitRunsRequireAdjacentNavigableLines(t *testing.T) {
+	d := NewDocument(DocumentValues{}, []Row{
+		{Line: 1, OID: "A", Navigable: true}, {Line: 2, OID: "A", Navigable: true}, {Line: 3, OID: "B", Navigable: true},
+		{Line: 4, OID: "A", Navigable: true}, {Line: 6, OID: "A", Navigable: true}, {Line: 7, OID: "A"},
+	})
+	for i := 0; i < d.Len(); i++ {
+		row, ok := d.Row(i)
+		if !ok || row.Continued != (i == 1) {
+			t.Fatal(i, row)
+		}
+	}
+}

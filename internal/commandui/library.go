@@ -23,6 +23,9 @@ func (r *Runtime) Library(c *ui.Context, frame commandview.Snapshot) Report {
 		p.details.X, p.details.Y = library.Details.X, library.Details.Y
 		p.detailVersion = library.Details.Version
 	}
+	if p.scene != library.Scene {
+		p.revealed = 0
+	}
 	p.scene = library.Scene
 	c = c.Key(library.Scene)
 	base := Action{Scene: library.Scene, Token: library.Token, DraftToken: v.Definition.Token}
@@ -70,6 +73,10 @@ func (r *Runtime) Library(c *ui.Context, frame commandview.Snapshot) Report {
 							}
 							if library.Selected == row.ID {
 								b.Background(c.Theme().Selection)
+								if library.RevealSerial != 0 && p.revealed != library.RevealSerial && b.Bounds().H > 0 {
+									b.ScrollIntoView()
+									p.revealed = library.RevealSerial
+								}
 							} else if !library.NoRowHover && b.Hovered() {
 								b.Background(c.Theme().SurfaceHover)
 							}
@@ -121,6 +128,16 @@ func (p *pane) libraryDetail(c *ui.Context, v commandview.Values, base Action) {
 			return
 		}
 		ui.Text(c, lib.Title).Bold().FillWidth()
+		visible := false
+		for _, item := range lib.Rows {
+			if item.ID == lib.Selected {
+				visible = true
+				break
+			}
+		}
+		if lib.Selected != "" && !visible {
+			ui.Text(c, p.frame.Text("当前命令不在筛选结果中")).FontSize(11).TextColor(c.Theme().Warning)
+		}
 		subtitle := ui.Text(c, lib.Subtitle).FontSize(11).TextColor(c.Theme().TextMuted).FillWidth()
 		if !lib.User {
 			subtitle.Font("monospace")

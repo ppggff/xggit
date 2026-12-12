@@ -14,11 +14,11 @@ import (
 const commandLibraryQueryLimit = 2048
 
 type commandLibraryPanel struct {
-	panelSession, listVersion, detailsVersion uint64
-	open                                      bool
-	query, kind, selected, source             string
-	revision                                  uint64
-	list, details                             commandview.Reading
+	panelSession, listVersion, detailsVersion, revealSerial uint64
+	open                                                    bool
+	query, kind, selected, source                           string
+	revision                                                uint64
+	list, details                                           commandview.Reading
 }
 type savedCommandLibrary struct {
 	Open                          bool
@@ -76,6 +76,7 @@ func (p *commandLibraryPanel) restore(v savedCommandLibrary) {
 		return y
 	}
 	p.list.Y, p.details.Y = valid(v.ListY), valid(v.DetailsY)
+	p.revealSerial = 0
 	p.revision++
 	p.panelSession++
 	p.listVersion++
@@ -188,6 +189,9 @@ func (a *App) resolveCommandLibrary(id string, args uiCommandArgs) (*auxiliaryIn
 				return nil, fmt.Errorf("未知命令")
 			}
 			after.Selected = args.Target
+			if before.Selected != after.Selected {
+				after.DetailsY = 0
+			}
 		}
 		effect = "panel.opened"
 	case "commands.library.filter":
@@ -221,6 +225,9 @@ func (a *App) resolveCommandLibrary(id string, args uiCommandArgs) (*auxiliaryIn
 		}
 		if before.Selected != after.Selected {
 			p.detailsVersion++
+		}
+		if (id == "commands.library.open" && args.Target != "") || id == "commands.library.select" {
+			p.revealSerial++
 		}
 		p.panelSession = afterFact.Session
 		p.open, p.query, p.kind, p.selected, p.source = after.Open, after.Query, after.Kind, after.Selected, after.Source

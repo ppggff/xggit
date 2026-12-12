@@ -47,9 +47,9 @@ type FilterField struct {
 	Choices                        []Choice
 }
 type Row struct {
-	Key, Label, Time, Level, ID, Title, Repository, Duration, Status string
-	Task                                                             bool
-	Color                                                            ui.Color
+	Key, Label, Time, Level, ID, Title, Repository, Duration, Status, StatusTip string
+	Task                                                                        bool
+	Color                                                                       ui.Color
 }
 type Icon struct {
 	Name  string
@@ -61,14 +61,14 @@ type Style struct {
 	MenuBorder, InputBorder       ui.Color
 }
 type Values struct {
-	NoRowHover                                                    bool
-	Scene, Token, Query, QueryLifetime, Status, Association       string
-	Open, FromOperations, Follow, Following, ReadBusy, ExportBusy bool
-	ConsoleVersion, FollowEpoch                                   uint64
-	ListPosition                                                  stdwidgets.ListPosition
-	ListAnchor                                                    string
-	RestorePending                                                bool
-	Style                                                         Style
+	NoRowHover                                                       bool
+	Scene, Token, Query, QueryLifetime, Status, Warning, Association string
+	Open, FromOperations, Follow, Following, ReadBusy, ExportBusy    bool
+	ConsoleVersion, FollowEpoch                                      uint64
+	ListPosition                                                     stdwidgets.ListPosition
+	ListAnchor                                                       string
+	RestorePending                                                   bool
+	Style                                                            Style
 }
 type Detail struct {
 	Scene, Token, Key, Section, Note, Summary, Level, ReaderToken, ReaderSource, FocusKind, FindKey, GoToKey string

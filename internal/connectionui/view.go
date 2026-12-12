@@ -186,6 +186,12 @@ func (r *Runtime) SSH(c *ui.Context, frame connectionview.Snapshot) Report {
 			r.job(c, v.OpenJob)
 			if v.Validation != "" {
 				ui.Text(c, v.Validation).TextColor(c.Theme().Danger).FillWidth()
+			} else if !v.ProbeJob.Busy && !v.OpenJob.Busy && v.OpenDisabled {
+				hint := frame.Text("填写远程绝对路径后可打开仓库")
+				if v.ProbeDisabled {
+					hint = frame.Text("输入主机后可测试连接")
+				}
+				ui.Text(c, hint).FontSize(11).TextColor(c.Theme().TextMuted).FillWidth()
 			}
 			ui.Row(c).FillWidth().Gap(8).Justify(ui.End).Children(func() {
 				if ui.Button(c, frame.Text("取消")).Clicked() {
@@ -210,12 +216,14 @@ func (r *Runtime) Welcome(c *ui.Context, frame connectionview.Snapshot) Report {
 	r.frame = frame
 	v := frame.Values()
 	c = c.Key(v.Scene)
+	w, h := c.Size()
+	width := min(float32(500), max(240, w-48))
 	ui.Column(c).Fill().Center().Gap(14).Children(func() {
 		ui.Text(c, frame.Text("浏览代码的来路")).FontSize(28).Bold()
-		ui.Row(c).Gap(8).Children(func() {
+		ui.Row(c).Width(width).Gap(8).Children(func() {
 			fields := frame.Fields()
 			if len(fields) > 0 {
-				input := r.input(c, fields[0]).Width(450)
+				input := r.input(c, fields[0]).Grow(1).MinWidth(0)
 				if input.Submitted() {
 					r.emit(connectionview.OpenLocal, "", "")
 				}
@@ -227,14 +235,36 @@ func (r *Runtime) Welcome(c *ui.Context, frame connectionview.Snapshot) Report {
 		if r.quiet(c, frame.Text("仓库管理")).Clicked() {
 			r.emit(connectionview.OpenCatalog, "", "")
 		}
-		for _, row := range frame.Rows() {
-			if ui.Button(c.Key(v.RowsToken+":"+row.ID), row.Name).Tooltip(row.Detail).Clicked() {
-				kind := connectionview.ActivateRow
-				if !v.Available {
-					kind = connectionview.OpenRecentLocal
-				}
-				r.emit(kind, "", row.ID)
-			}
+		rows := frame.Rows()
+		if len(rows) > 0 {
+			ui.Column(c).Width(width).Gap(5).Children(func() {
+				ui.Text(c, frame.Text("我的仓库")).FontSize(11).TextColor(c.Theme().TextMuted)
+				ui.Scroll(c).FillWidth().MaxHeight(max(68, h*.45)).Children(func() {
+					ui.Column(c).FillWidth().Gap(3).Children(func() {
+						for _, row := range rows {
+							button := ui.ButtonBase(c.Key(v.RowsToken+":"+row.ID)).Role(ui.RoleButton).Label(row.Name).Tooltip(row.Detail).FillWidth().Padding(6, 8).Radius(4)
+							if button.Hovered() || button.FocusVisible() {
+								button.Background(c.Theme().SurfaceHover)
+							}
+							button.Children(func() {
+								ui.Column(c).FillWidth().MinWidth(0).Gap(2).Children(func() {
+									ui.Text(c, row.Name).Bold().FillWidth().SingleLine().Ellipsis("…")
+									if row.Detail != "" && row.Detail != row.Name {
+										ui.Text(c, row.Detail).TextColor(c.Theme().TextMuted).SingleLine().Ellipsis("…").FillWidth().FontSize(11)
+									}
+								})
+							})
+							if button.Clicked() {
+								kind := connectionview.ActivateRow
+								if !v.Available {
+									kind = connectionview.OpenRecentLocal
+								}
+								r.emit(kind, "", row.ID)
+							}
+						}
+					})
+				})
+			})
 		}
 	})
 	return r.drain()
@@ -302,6 +332,9 @@ func (r *Runtime) catalogEditor(c *ui.Context) {
 	v := r.frame.Values()
 	ui.Scroll(c).TrackScroll(&r.scroll).Fill().Justify(ui.Start).Children(func() {
 		ui.Column(c).FillWidth().Gap(8).Disabled(v.EditorDisabled).Children(func() {
+			if v.EditorTitle != "" {
+				ui.Text(c, v.EditorTitle).Bold().SingleLine().Ellipsis("…").FillWidth().Tooltip(v.EditorTitle)
+			}
 			r.menus(c, "", false)
 			r.fields(c)
 			r.menus(c, "", true)
@@ -408,7 +441,7 @@ func (r *Runtime) catalog(c *ui.Context, frame connectionview.Snapshot, width, h
 					r.emit(connectionview.FilterQuery, "", "")
 				}
 				if v.Section != "connections" && v.Section != "executions" {
-					modes := []connectionview.Choice{{Value: "normal", Label: frame.Text("仓库")}, {Value: "favorites", Label: frame.Text("收藏")}, {Value: "archived", Label: frame.Text("已归档")}, {Value: "all", Label: frame.Text("全部")}}
+					modes := []connectionview.Choice{{Value: "normal", Label: frame.Text("未归档")}, {Value: "favorites", Label: frame.Text("收藏")}, {Value: "archived", Label: frame.Text("已归档")}, {Value: "all", Label: frame.Text("全部")}}
 					label := modes[0].Label
 					for _, choice := range modes {
 						if choice.Value == v.Mode {

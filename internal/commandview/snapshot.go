@@ -87,6 +87,7 @@ type Panel struct {
 	Commands                                               []Choice
 }
 type Library struct {
+	RevealSerial                                                 uint64
 	NoRowHover                                                   bool
 	Metadata                                                     string
 	ArchiveDisabled                                              bool

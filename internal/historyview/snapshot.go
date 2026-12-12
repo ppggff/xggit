@@ -140,6 +140,8 @@ type Reading struct {
 }
 type Values struct {
 	NoRecordHover, NoRowHover                                                                                             bool
+	ComparisonOld, ComparisonNew, OldLabel, NewLabel                                                                      string
+	ComparisonOpen                                                                                                        bool
 	ComparisonView                                                                                                        string
 	LocateMode, LocalSearch                                                                                               bool
 	SearchMode                                                                                                            []MenuItem

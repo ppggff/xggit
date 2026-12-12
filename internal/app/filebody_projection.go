@@ -181,6 +181,7 @@ func (a *App) projectFileBodyText(c *ui.Context, owner *session, p *page) (fileB
 			anchor := anchors[key]
 			m := a.collaborationModel(owner, p, true, &anchor, c.Locale())
 			m.Scene += "/" + key
+			m.TodayMillis = localDayMillis()
 			mount := a.bindCollaborationMount(owner, p, &m, true)
 			if frame.comments == nil {
 				frame.comments = map[string]collaborationMount{}
@@ -189,11 +190,11 @@ func (a *App) projectFileBodyText(c *ui.Context, owner *session, p *page) (fileB
 			if row, ok := locations[key]; ok {
 				anchor.Line, anchor.EndLine = row.Line, row.End
 			}
-			sideLabel := tr(c, "新版本")
+			sideLabel := tr(c, "新")
 			if anchor.Side == "old" {
-				sideLabel = tr(c, "旧版本")
+				sideLabel = tr(c, "旧")
 			}
-			m.Label = fmt.Sprintf("%s · %s L%d", tr(c, collaboration.AnchorTag(anchor.Kind)), sideLabel, anchor.Line)
+			m.Label = fmt.Sprintf("%s L%d", sideLabel, anchor.Line)
 			if anchor.EndLine > anchor.Line {
 				m.Label += fmt.Sprintf("–L%d", anchor.EndLine)
 			}

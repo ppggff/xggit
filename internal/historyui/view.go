@@ -41,12 +41,12 @@ func (r *Runtime) Render(c *ui.Context, frame historyview.Snapshot, commands his
 			p.filters(c, v, width)
 		}
 		if v.FileHistory {
-			ui.Row(c).FillWidth().Padding(2, 5).Gap(4).Children(func() {
+			ui.Row(c).FillWidth().Padding(2, 5).Gap(12).Children(func() {
 				only, follow := v.OnlyFile, v.Follow
-				if ui.Checkbox(c.Key(v.OnlyFileControl.Key), &only, frame.Text("仅此文件")).Changed() {
+				if ui.Checkbox(c.Key(v.OnlyFileControl.Key), &only, v.OnlyFileControl.Label).Changed() {
 					p.action(v, historyview.Check, v.OnlyFileControl.Key, "only-file", "", "", "button", only)
 				}
-				if ui.Checkbox(c.Key(v.FollowControl.Key), &follow, frame.Text("跟随重命名")).Changed() {
+				if ui.Checkbox(c.Key(v.FollowControl.Key), &follow, v.FollowControl.Label).Changed() {
 					p.action(v, historyview.Check, v.FollowControl.Key, "follow", "", "", "button", follow)
 				}
 			})
@@ -216,7 +216,7 @@ func (p *pane) toolbar(c *ui.Context, v historyview.Values, width float32) {
 			ui.Text(c, v.Count).FontSize(11).TextColor(c.Theme().TextMuted).Tooltip(v.CountTooltip)
 		}
 	}
-	if width < 760 {
+	if width < 760 && !v.LocalSearch {
 		ui.Row(c.Key("primary")).FillWidth().MinWidth(0).Padding(3, 5).Gap(4).AlignItems(ui.Center).Children(primary)
 		ui.Row(c.Key("secondary")).FillWidth().MinWidth(0).Padding(3, 5).Gap(4).AlignItems(ui.Center).Children(secondary)
 	} else {
@@ -289,6 +289,7 @@ func (p *pane) records(c *ui.Context, v historyview.Values) {
 					})
 				}
 			})
+			ui.Box(c).FillWidth().Height(1).Background(c.Theme().Border)
 			p.control(c, v, v.RecordsClear)
 		})
 	}).Label(p.frame.Text("搜索记录与收藏"))

@@ -69,6 +69,7 @@ func init() {
 		"working":           `<path d="M5 3h10l4 4v14H5zM14 3v5h5m-11 8h8m-4-4v8"/>`,
 		"stash":             `<path d="M3 5h18v5H3zm2 5v11h14V10m-10 5h6"/>`,
 		"recent":            `<circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 2"/>`,
+		"trash":             `<path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7"/>`,
 		"star":              `<path d="m12 2 3 6 7 1-5 5 1 7-6-3-6 3 1-7-5-5 7-1z"/>`,
 		"current":           `<circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2" fill="currentColor"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3"/>`,
 		"copy":              `<rect x="8" y="8" width="12" height="13" rx="1"/><path d="M16 8V3H3v13h5"/>`,

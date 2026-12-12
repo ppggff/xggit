@@ -133,7 +133,7 @@ func (a *App) connectionProjection(c *ui.Context, origin string) connectionFrame
 		v.DraftToken = a.draftFormState("ssh", "").Token
 		d := a.ssh
 		text("host", "SSH 主机", d.Host, "ssh/host", "host-alias")
-		text("path", "仓库路径", d.Path, "ssh/path", "/absolute/repository")
+		text("path", "远程绝对路径", d.Path, "ssh/path", "/absolute/repository")
 		fields[len(fields)-1].Caption = t("远程仓库路径")
 		text("user", "用户", d.User, "ssh/user", "使用 SSH 配置")
 		fields[len(fields)-1].Caption = t("SSH 用户")
@@ -260,9 +260,11 @@ func (a *App) connectionProjection(c *ui.Context, origin string) connectionFrame
 				f.rows[entry.ID] = true
 			}
 			adding := key == "new"
+			v.EditorTitle = t("新增仓库")
 			var entry repocatalog.Entry
 			if !adding {
 				_, entry, _, _ = catalog.Lookup(key)
+				v.EditorTitle = t("编辑仓库") + " · " + catalogName(entry)
 			}
 			if !adding && len(entry.Sources) > 1 {
 				menu := connectionview.Menu{Kind: connectionview.SelectSource, Key: "sources", Label: t("访问来源")}
@@ -279,7 +281,7 @@ func (a *App) connectionProjection(c *ui.Context, origin string) connectionFrame
 			choose("kind", "来源", d.Kind, label, []connectionview.Choice{{Value: "local-git", Label: t("本地 Git")}, {Value: "ssh-git", Label: t("SSH")}})
 			fields[len(fields)-1].Accessible = t("仓库来源")
 			text("path", "仓库路径", d.Path, "catalog/"+key+"/path", "已有仓库的路径")
-				fields[len(fields)-1].Browse = true
+			fields[len(fields)-1].Browse = true
 			if d.Kind == "ssh-git" {
 				chooseConnectionField(d.Connection, "连接配置")
 				if d.Connection == "" {
@@ -317,10 +319,13 @@ func (a *App) connectionProjection(c *ui.Context, origin string) connectionFrame
 					}
 				}
 			}
-			button(connectionview.SaveRepository, "保存", "", true, false, 0)
 			if adding {
-				button(connectionview.SaveAndOpenRepository, "保存并打开", "", false, false, 0)
-			} else if !entry.Archived {
+				button(connectionview.SaveRepository, "添加", "", true, false, 0)
+				button(connectionview.SaveAndOpenRepository, "添加并打开", "", false, false, 0)
+			} else {
+				button(connectionview.SaveRepository, "保存", "", true, false, 0)
+			}
+			if !adding && !entry.Archived {
 				button(connectionview.ActivateRepository, "打开", "", false, false, 0)
 			}
 			if !adding {
@@ -353,7 +358,7 @@ func (a *App) connectionProjection(c *ui.Context, origin string) connectionFrame
 	}
 	labels := map[string]string{}
 	for _, key := range []string{
-		"浏览代码的来路", "本地 Git 仓库路径", "打开 SSH 仓库", "取消", "读取中…", "测试连接", "打开",
+		"我的仓库", "未归档", "输入主机后可测试连接", "填写远程绝对路径后可打开仓库", "浏览代码的来路", "本地 Git 仓库路径", "打开 SSH 仓库", "取消", "读取中…", "测试连接", "打开",
 		"xggit 使用系统 SSH 配置。请先配置公钥登录，再测试连接。", "SSH 配置说明",
 		"浏览…",
 		"仓库管理", "登记仓库", "新增配置", "关闭管理窗口", "仓库", "连接配置", "执行配置", "搜索仓库", "搜索名称、分组或位置",
