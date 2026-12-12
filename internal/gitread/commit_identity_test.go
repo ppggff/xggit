@@ -4,7 +4,9 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
+	"math"
 	"reflect"
 	"strings"
 	"testing"
@@ -35,6 +37,98 @@ func TestCompactCommitRetainsWireFormatAndDetachedIdentity(t *testing.T) {
 	copy := full
 	if err := json.Unmarshal([]byte(`{"Parents":["other"]}`), &copy); err != nil || copy.Parents[0] != "other" || full.Parents[0] != "parent" || copy.Identity() != id {
 		t.Fatal("a partial update overwrote shared parents or lost identity", err)
+	}
+}
+
+func TestCommitIdentityTimeRangeAndReplacement(t *testing.T) {
+	if reflect.TypeFor[int]().Size() == 8 && reflect.TypeFor[Commit]().Size() > 96 {
+		t.Fatal("summary rows grew when adding full identity reuse")
+	}
+	for _, stamp := range []int64{math.MinInt64, -1, 0, 1, 2147483648, math.MaxUint32, math.MaxUint32 + 1, math.MaxInt64} {
+		for _, id := range []CommitIdentity{
+			{CommitTime: stamp},
+			{Email: "a@test", Committer: "C", CommitterEmail: "c@test", CommitTime: stamp},
+		} {
+			c := Commit{OID: strings.Repeat("a", 40), Time: stamp}.WithIdentity(id)
+			c.Time = 77
+			if c.Identity() != id {
+				t.Fatal("changed committer timestamp", stamp, c.Identity())
+			}
+			data, err := json.Marshal(c)
+			if err != nil {
+				t.Fatal(err)
+			}
+			var copy Commit
+			if err = json.Unmarshal(data, &copy); err != nil || copy.Identity() != id || !reflect.DeepEqual(copy, c) {
+				t.Fatal("lost identity on round trip", stamp, err)
+			}
+			updated := c.WithIdentity(CommitIdentity{Committer: "other"})
+			if c.Identity() != id || updated.Identity() != (CommitIdentity{Committer: "other"}) || updated.WithIdentity(CommitIdentity{}).Identity() != (CommitIdentity{}) {
+				t.Fatal("replacement inherited a timestamp or changed a prior record", stamp)
+			}
+		}
+	}
+}
+
+func TestHistoryIdentityReuseChecksFullNamesAndTimes(t *testing.T) {
+	var data strings.Builder
+	first := CommitIdentity{Email: "author@test", Committer: "A", CommitterEmail: "person@test", CommitTime: 1}
+	ids := []CommitIdentity{first, first, first, first, first, first, first, first}
+	ids[1].CommitTime = 500
+	ids[2].Committer = "B"
+	ids[3].CommitterEmail = "different@test"
+	ids[4].CommitTime = -1
+	ids[5].CommitTime = math.MaxUint32 + 1
+	ids[6].Email = "different@test"
+	ids[7].CommitTime = math.MaxUint32
+	for i, id := range ids {
+		fmt.Fprintf(&data, "%040x\x00\x00Author\x00%s\x00123\x00%s\x00%d\x00%s\x00message\x00", i+1, id.Email, id.Committer, id.CommitTime, id.CommitterEmail)
+	}
+	got, err := parseHistoryStream(strings.NewReader(data.String()))
+	if err != nil || len(got) != len(ids) {
+		t.Fatal(len(got), err)
+	}
+	for i, c := range got {
+		if c.Identity() != ids[i] {
+			t.Fatal(i, c.Identity(), ids[i])
+		}
+	}
+	if got[0].identity == nil || got[0].identity != got[1].identity || got[0].identity == got[2].identity || got[0].identity == got[3].identity {
+		t.Fatal("shared incomplete or mismatching identities")
+	}
+	changed := got[1].WithIdentity(ids[2])
+	if changed.Identity() != ids[2] || got[0].Identity() != first || got[1].Identity() != ids[1] {
+		t.Fatal("replaced shared identity")
+	}
+}
+
+func TestHistoryIdentityPoolIsBounded(t *testing.T) {
+	pool := make(historyIdentityPool)
+	for i := range 1500 {
+		id := CommitIdentity{Email: fmt.Sprint(i), CommitTime: int64(i + 1)}
+		var c Commit
+		c.setIdentity(id, pool)
+		if c.Identity() != id {
+			t.Fatal(i)
+		}
+	}
+	if len(pool) != 1024 {
+		t.Fatal("pool size", len(pool))
+	}
+	other := make(historyIdentityPool)
+	for _, id := range []CommitIdentity{
+		{Email: strings.Repeat("x", 513)},
+		{Email: "author", CommitTime: -1},
+		{Email: "author", CommitTime: math.MaxUint32 + 1},
+	} {
+		var c Commit
+		c.setIdentity(id, other)
+		if c.Identity() != id {
+			t.Fatal("uncached value changed")
+		}
+	}
+	if len(other) != 0 {
+		t.Fatal("retained a large or exceptional record")
 	}
 }
 

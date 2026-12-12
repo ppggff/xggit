@@ -410,6 +410,7 @@ func scanHistoryCommits(r io.Reader, yield func(Commit)) error {
 	scanner.Buffer(make([]byte, 64<<10), MaxOutput+1)
 	var record historyFields
 	names := make(historyIdentities)
+	pool := make(historyIdentityPool)
 	fields, size := 0, 0
 	for scanner.Scan() {
 		raw := scanner.Bytes()
@@ -420,7 +421,7 @@ func scanHistoryCommits(r io.Reader, yield func(Commit)) error {
 		record.read(fields, raw, names)
 		fields++
 		if fields == historyFieldCount {
-			c, err := record.finish()
+			c, err := record.finish(pool)
 			if err != nil {
 				return err
 			}

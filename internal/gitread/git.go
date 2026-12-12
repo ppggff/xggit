@@ -63,6 +63,7 @@ type Commit struct {
 	originalSummary bool
 	SummaryOnly     bool
 	Shallow         bool
+	commitTime      uint32 // Inline committer seconds when representable.
 	OID             string
 	Parents         []string
 	Author, Message string

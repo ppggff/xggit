@@ -41,11 +41,12 @@ func (f *historyFields) read(i int, raw []byte, names historyIdentities) {
 	}
 }
 
-func (f *historyFields) finish() (Commit, error) {
+func (f *historyFields) finish(pool historyIdentityPool) (Commit, error) {
 	if !validOID(f.row.OID) {
 		return Commit{}, errors.New("提交 ID 格式错误")
 	}
-	return f.row.WithIdentity(f.identity), nil
+	f.row.setIdentity(f.identity, pool)
+	return f.row, nil
 }
 
 func parseCommits(b []byte) ([]Commit, error) {
@@ -70,7 +71,7 @@ func parseCommits(b []byte) ([]Commit, error) {
 			raw, b, _ = bytes.Cut(b, []byte{0})
 			f.read(i, raw, names)
 		}
-		c, err := f.finish()
+		c, err := f.finish(nil)
 		if err != nil {
 			return nil, err
 		}
