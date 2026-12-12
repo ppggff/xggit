@@ -632,9 +632,9 @@
       "reason": "H3a：先校验原执行/内核身份和终态，再验证、保存及唯一kernel commit；删除无执行swap兜底，缺kind/swap明确失败。专属日志/目录仍显式透传原根。 2026-11-12：仅将原commitGuard中的token计算替换为轻量观察，原swap/guard/效果保持。"
     },
     "internal/app/auxiliary_commands.go:*App.resolveAuxiliary": {
-      "digest": "26e1716ef5a7f29868015526c1aa9425c4d517fb5e0cef7ca607a966e9ce4aa0",
+      "digest": "f191fdb1cea1334eb09f07555ad3334b119ef9f138735ce895c09ff9dcdb3d18",
       "kind": "execution",
-      "reason": "通知关闭必须带原身份。沿现有面板关闭的准备及实际收据提交，只隐藏对应消息。历史、故障和任务均保留。旧导出关闭目标保持。 2026-11-12：删除设置草稿及活动面板旧分支，其余解析、目标校验和发布保持。 F1 2026-11-14: Bind command-form page incarnation only after explicit form selection or target edit; existing formal form publication remains owner. Resolves history intent as application-owned, and records an exported notice as read on its targeted dismissal. 第 5 步：AI 标记仅从已鉴权的运行时计划设置，本地清除解析原页、组和修订。沿用 auxiliary 发布，不恢复临时组。 关于关闭沿原面板发布并更新代次，有令牌时校验当前打开实例；固定外部链接转入专用准备。 SSH 说明在现有关闭检查后捕获打开中的 SSH 面板实例，不读取连接凭据。 将浏览交给专用准备器，捕获原会话和目标。 移出 repo.browse 的参数分派，原有辅助面板和命令的验证与提交保持原路径。"
+      "reason": "通知关闭必须带原身份。沿现有面板关闭的准备及实际收据提交，只隐藏对应消息。历史、故障和任务均保留。旧导出关闭目标保持。 2026-11-12：删除设置草稿及活动面板旧分支，其余解析、目标校验和发布保持。 F1 2026-11-14: Bind command-form page incarnation only after explicit form selection or target edit; existing formal form publication remains owner. Resolves history intent as application-owned, and records an exported notice as read on its targeted dismissal. 第 5 步：AI 标记仅从已鉴权的运行时计划设置，本地清除解析原页、组和修订。沿用 auxiliary 发布，不恢复临时组。 关于关闭沿原面板发布并更新代次，有令牌时校验当前打开实例；固定外部链接转入专用准备。 SSH 说明在现有关闭检查后捕获打开中的 SSH 面板实例，不读取连接凭据。 将浏览交给专用准备器，捕获原会话和目标。 移出 repo.browse 的参数分派，原有辅助面板和命令的验证与提交保持原路径。 快速跳转只在原 panel.close 提交成功时解绑仓库。候选激活仍随原执行协调关闭，已有查询和选择保留。"
     },
     "internal/app/command_kernel_execution.go:*commandKernelExecution.commitGuard": {
       "digest": "6885a1341aa8fc869fc1783b6cb90c2bf0b0fb9349f6cdecfbbb0a71627ab24f",
@@ -943,8 +943,8 @@
     },
     "internal/app/workspace_state.go:*App.restorePanels": {
       "kind": "command-entry",
-      "digest": "293f5d62d8322f214b70cc3e4ba17f2a6b5ce36ee64f8b37668dbce460998248",
-      "reason": "旧设置草稿缺少列表字段时采用已保存偏好，新草稿保留明确的空列表，恢复不触发编辑命令。 恢复独立的字体设置草稿，旧快照继承应用设置，显式清空保留为独立空草稿。"
+      "digest": "b5c87aff1a795c267803104ba671656e46eec92d753adc9537d3afe52f1cd20f",
+      "reason": "旧设置草稿缺少列表字段时采用已保存偏好，新草稿保留明确的空列表，恢复不触发编辑命令。 恢复独立的字体设置草稿，旧快照继承应用设置，显式清空保留为独立空草稿。 仅打开的快速跳转在恢复时绑定当前仓库，继续等待原工作区恢复后校验目标。关闭时只恢复保存值，不保留仓库引用或执行跳转。"
     },
     "internal/app/command_kernel_values.go:commandKernelTarget.clone": {
       "digest": "7f1646487936c54b6b078ac7aad271934aa835f68509d8f078f231ce92bbcdd4",
@@ -12162,9 +12162,9 @@
       "reason": "从 v2 页序列和隐藏主页构建首槽，保留已有主页优先级、活动索引、访问站和 Undo，没有用户命令。"
     },
     "internal/app/source_navigation.go:*App.installRepositoryOrder": {
-      "digest": "e4845b26e7ab378fc951cb034460c6b61c7e45e55899f9509bb79932acbac6a4",
+      "digest": "8d9b9264a70471239460389a590dec82b3ca6314d01c35fdfd57d4246a3e9d68",
       "kind": "execution",
-      "reason": "一次安装有序来源会话与经解析的活动实例；相同选中实例保留前台代次。"
+      "reason": "一次安装有序来源会话与经解析的活动实例；相同选中实例保留前台代次。 重新安装仓库顺序后，只有旧监测对象已不在列表时才清空其引用、显示代次和路径。保留相同实例的监测状态和退避时间。"
     },
     "internal/app/source_navigation.go:*App.installSessionState": {
       "digest": "ec0307a044cef1c1df4e0b6c2d11cd1459da621127d2c6be5eb117db4c28ebd9",
@@ -12202,9 +12202,9 @@
       "reason": "合并不可用仓库时把后来仍在阅读的主页和活动实例放回对应槽，保留旧库仍在使用的阅读。"
     },
     "internal/app/workspace_tab_transition.go:workspaceTabs.install": {
-      "digest": "8cc17945055d7782021a31f1eeaa907935d3fd42e715a535d1a39b683cb9fd2e",
+      "digest": "a0156b8c5adbd05a0ef141cdd4083de3cbf13be2a4c279d5315f2460c906dd27",
       "kind": "execution",
-      "reason": "统一安装页面和仓库有序集合；仅在实际前台实例变化时撤去待交接的键盘焦点。"
+      "reason": "统一安装页面和仓库有序集合；仅在实际前台实例变化时撤去待交接的键盘焦点。 关闭仓库时按实际安装后的实例列表释放已移除的监测对象，不等待前台轮询。页面切换、焦点、命令收据和恢复顺序不变。"
     },
     "internal/app/filetree_host.go:mountedFileTreeCommands.Choose": {
       "digest": "ac381aabff383903293edbfc60efdcb727ccf44eb15977afcc4a6ba17d941d72",

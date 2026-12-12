@@ -65,6 +65,7 @@ func (a *App) selectRepository(s *session) {
 
 func (a *App) installRepositoryOrder(order []*session, active *session) {
 	a.sessions.Install(order, slices.Index(order, active))
+	a.releaseRemovedExternalOwner()
 }
 
 // Recovered placeholders retain their order. A live duplicate contributes

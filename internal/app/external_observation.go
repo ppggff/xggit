@@ -53,6 +53,20 @@ func (a *App) externalForeground() bool {
 	return a.externalMonitor == nil || a.externalMonitor.foreground
 }
 
+// A suspended monitor, or one with no active repository, may never reach
+// the next poll. Drop the obsolete owner when the workspace is installed.
+func (a *App) releaseRemovedExternalOwner() {
+	if a.externalOwner == nil || a.sessions.Contains(a.externalOwner) {
+		return
+	}
+	if state := a.externalOwner.external; state != nil && state.job.busy {
+		state.job.stop()
+	}
+	a.externalOwner = nil
+	a.observedDisplay = externalDisplay{}
+	a.externalPath = ""
+}
+
 func (a *App) setExternalForeground(active bool) {
 	if a.externalMonitor == nil {
 		a.externalMonitor = &externalMonitor{}

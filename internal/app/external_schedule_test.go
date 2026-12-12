@@ -8,6 +8,31 @@ import (
 	"xggit/internal/gitread"
 )
 
+func TestExternalScheduleReleasesRemovedSession(t *testing.T) {
+	for _, route := range []string{"close", "replacement"} {
+		t.Run(route, func(t *testing.T) {
+			a, s, p := selectionFixture(t, 1, 40)
+			a.setExternalForeground(false)
+			a.externalOwner, a.observedDisplay, a.externalPath = s, a.externalDisplay(), "file"
+			stopped := false
+			s.external = &externalRepository{job: job{busy: true, cancel: func() { stopped = true }}}
+			a.workspaceTabs(s).install(a)
+			if a.externalOwner != s || a.externalPath != "file" || stopped {
+				t.Fatal("live observer was discarded")
+			}
+			if route == "close" {
+				a.workspaceTabs(s).closeRepositories([]*session{s}).install(a)
+			} else {
+				replacement := &session{repo: p.repo}
+				a.installRepositoryOrder([]*session{replacement}, replacement)
+			}
+			if !stopped || a.externalOwner != nil || a.observedDisplay != (externalDisplay{}) || a.externalPath != "" {
+				t.Fatal("retired repository retained by the suspended external observer")
+			}
+		})
+	}
+}
+
 func TestExternalScheduleForegroundAndActivation(t *testing.T) {
 	a, p, q := historyReadFixture(t)
 	s := a.current()

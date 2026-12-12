@@ -361,6 +361,7 @@ func (a *App) resolveAuxiliary(id string, args uiCommandArgs) (*auxiliaryIntent,
 				a.about.actionError = ""
 			case "navigator":
 				a.palette = false
+				a.navigator.context = nil
 				a.navigator.revision++
 			case "notification":
 				a.notices.dismiss(before.Key)

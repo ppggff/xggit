@@ -246,10 +246,17 @@ func (a *App) reconcileNavigationPage(p *page, windowChanged ...bool) {
 		return
 	}
 	old := n.visits[n.index]
+	if old.page != p {
+		return
+	}
 	sameDestination := old.commit.OID == p.commit.OID && old.comparison == p.comparison
 	refreshedWindow := len(windowChanged) > 0 && windowChanged[0] && sameDestination
-	if old.page == p && (sameVisit(old, currentVisit(p)) || old.commit.OID == "" || refreshedWindow) {
-		n.visits[n.index] = currentVisit(p).freeze()
+	current := currentVisit(p)
+	if sameVisit(old, current) || old.commit.OID == "" || refreshedWindow {
+		// Progressive loads replace the first screen without pushing a
+		// new stop. Also share the completed window on this path.
+		n.shareWindow(current)
+		n.visits[n.index] = current.freeze()
 	}
 }
 func (a *App) projectRecent(n *navigationProjection, v navCandidate) {

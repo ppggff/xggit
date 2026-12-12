@@ -273,13 +273,31 @@ func TestNavigatorActivationClosesWithinOriginalCommand(t *testing.T) {
 	opened := auxiliaryRun(t, a, "navigation.open", uiCommandArgs{})
 	before := len(a.commands.order)
 	a.executeNavigator(navCandidate{Kind: "command", Command: "settings", Title: "Settings"})
-	if a.palette || !a.settings || len(a.commands.order) != before+1 {
+	if a.palette || a.navigator.context != nil || !a.settings || len(a.commands.order) != before+1 {
 		t.Fatal("activation changed original intent", a.error, a.commands.order)
 	}
 	r, _ := a.UICommandResult(a.commands.order[before])
 	fs := presentationFacts(r, "panel.closed")
 	if r.CommandID != "settings.open" || r.ActionID == opened.ActionID || len(fs) != 1 || fs[0].After.Auxiliary.Panel != "navigator" || len(a.operationStore().Snapshot()) != 2 {
 		t.Fatal("closure detached from parent", r)
+	}
+}
+
+func TestClosedNavigatorReleasesRepositoryContext(t *testing.T) {
+	a, s, _ := operationFixture(t)
+	auxiliaryRun(t, a, "navigation.open", uiCommandArgs{})
+	if a.navigator.context != s {
+		t.Fatal("missing navigator owner")
+	}
+	auxiliaryRun(t, a, "panel.close", uiCommandArgs{Panel: "navigator"})
+	a.prepareNavigatorPresentation()
+	if n := &a.navigator; n.context != nil || n.source != nil || n.results != nil || n.sourceHead != nil {
+		t.Fatal("closed navigator retained its repository or candidates")
+	}
+	a.resume = &workspaceRuntime{panels: &savedPanels{NavigatorQuery: "kept"}}
+	a.restorePanels()
+	if a.navigator.context != nil || a.navigator.query != "kept" {
+		t.Fatal("restored closed navigator retained its repository or lost its query")
 	}
 }
 

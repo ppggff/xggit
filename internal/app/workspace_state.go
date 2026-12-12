@@ -351,10 +351,11 @@ func (a *App) restorePanels() {
 	a.navigator.selectedID = v.NavigatorSelection
 	a.navigator.lastQuery, a.navigator.lastCategory = a.navigator.query, a.navigator.category
 	a.navigator.revision++
-	a.navigator.context = a.current()
+	a.navigator.context = nil
 	a.navigator.dirty = true
 	a.palette = v.Palette
 	if v.Palette {
+		a.navigator.context = a.current()
 		session := a.navigator.inputSession
 		w.navigatorSession = &session
 	}

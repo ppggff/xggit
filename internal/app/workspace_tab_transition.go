@@ -69,6 +69,7 @@ func (tabs workspaceTabs) install(a *App) {
 		a.cancelKeyboardTransfer()
 	}
 	a.sessions = tabs.repositories
+	a.releaseRemovedExternalOwner()
 	if tabs.owner != nil {
 		tabs.owner.pages = tabs.pages
 	}

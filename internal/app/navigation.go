@@ -77,7 +77,8 @@ func (v visit) freeze() visit {
 
 // Published commit slices are immutable. When revisiting a scope, let old
 // stops share the newly installed window while retaining their own reading
-// positions and selections. Bound owner-thread work to one candidate.
+// positions and selections. Skip incompatible ranges and summary formats
+// before doing at most one full comparison on the owner thread.
 func (n *navigation) shareWindow(v visit) {
 	if len(v.commits) == 0 || len(v.commits) > parkedHistoryCommits {
 		return
@@ -88,7 +89,17 @@ func (n *navigation) shareWindow(v visit) {
 			continue
 		}
 		old := &previous.commits[0]
-		if old == &v.commits[0] || !gitread.EqualCommitWindows(previous.commits, v.commits) {
+		if old == &v.commits[0] {
+			return
+		}
+		// Clearing a search and selecting all branches can alternate
+		// full and summary windows for the very same set of IDs.
+		last := len(v.commits) - 1
+		if old.SummaryOnly != v.commits[0].SummaryOnly || old.OID != v.commits[0].OID ||
+			previous.commits[last].OID != v.commits[last].OID {
+			continue
+		}
+		if !gitread.EqualCommitWindows(previous.commits, v.commits) {
 			return
 		}
 		for j := range n.visits {

@@ -35,7 +35,7 @@ SSH 公钥配置提示是打开 SSH 仓库时按当前界面语言显示的静�
 
 分区字体覆盖属于应用设置，缺省时分别沿用区域已有的字体和字号。开着的设置草稿随工作区恢复。`settings.edit` 的字段名为 `typeface.<区域>.family` 或 `typeface.<区域>.size`，区域为 `chrome`、`sidebar`、`history`、`files`、`detail`、`diff`、`source` 和 `blame`。空字体或字号 `0` 表示继承，支持 9–30 点。由 `settings.apply` 保存。查询使用 `ui.state.layout.typefaces` 和 `ui.state.settingsForm.typefaces`。草稿恢复只安装数据，应用设置后不重放页面操作。
 
-快速跳转属于当前工作区，默认关闭。新打开时绑定当前仓库与页面，采用空查询和「全部」。候选缓存只属于这次打开，查询普通文本或改选「提交」时同步纳入已载入的提交，关闭后释放。重启按工作区恢复面板、查询、分类与请求选择，再按恢复后的来源重建候选。切换仓库或页面后沿用原目标和投影校验，不新增设置。快捷键和按钮共用 `navigation.open`，编辑与选择沿用 `navigation.input` 和 `navigation.select`。`ui.state.navigator` 的 `token`、`selected`、`count`、`total` 和 `candidates` 继续描述当前查询。
+快速跳转属于当前工作区，默认关闭。新打开时绑定当前仓库与页面，采用空查询和「全部」。候选缓存和仓库引用只属于这次打开，查询普通文本或改选「提交」时同步纳入已载入的提交。直接通过 `panel.close` 关闭或在候选激活后协调关闭时解绑仓库。恢复关闭状态不绑定仓库。重启按工作区恢复面板、查询、分类与请求选择，再按恢复后的来源重建候选。切换仓库或页面后沿用原目标和投影校验，不新增设置。快捷键和按钮共用 `navigation.open`，编辑与选择沿用 `navigation.input` 和 `navigation.select`。`ui.state.navigator` 的 `token`、`selected`、`count`、`total` 和 `candidates` 继续描述当前查询。
 
 类型弹层的打开、筛选和光标属于当前面板控件，关闭、切换或重启后按关闭状态安装。点击输入框内的 `/` 或在输入起点按 `/` 打开弹层。确认类型或点击框内类型标记恢复「全部」，都经 `navigation.input` 更新 `ui.state.navigator.category` 并保留查询草稿。类型标记随已保存的分类派生，默认「全部」时省略。过期视图和动作直接丢弃，业务失败使用原命令错误。哈希查询在「全部」或「提交」分类可派生版本文件候选，继续保留原首选定位项。候选的 `activation` 使用 `navigation.files.open`，传入可选 `revision` 及原 `repository`、`worktree`，打开后在 `ui.state.versionFiles.revisionDraft` 可查询。版本改变会使旧文件清单和读取代次失效。版本草稿随选择器恢复，文件清单由 `navigation.files.load` 显式读取。
 
@@ -190,6 +190,8 @@ Diff 的纵向偏移使用窗口逻辑点。相同布局恢复保存的偏移；
 `page.refresh` 按当前 Git 读取重新确定选中提交的父关系和完整信息，单提交以更新后的父版本或空树为比较起点，仍在结果中的显式比较沿用两端 OID。沿用 `ui.state.repositories[].pages[]` 的 `comparison`、`selectedTarget`、`displayedTarget`、`readingPending` 和 `detailState`。补读时遇到父关系再次变化则提示刷新，避免把不匹配的正文与文件一起交付。标题按 Git 首段生成。替换引用检查结果、标题展示与等待画面不单独保存，重启按原页面查询、选择和文件阅读位置重新读取。
 
 ### 大仓库历史首屏
+
+`repo.close` 和来源替换移除仓库实例后，立即解绑该实例的外部变化监测，后台窗口也一样。其他仓库的检查状态仍通过 `ui.state.repositories[].freshness` 查询。访问记录按仓库保留，分批加载完成和反复切换分支、搜索条件都可共用同一页内容完全相同的提交数组。完整记录与摘要分开保留。此复用只在运行时生效，切页、切文件和重启时仍按原记录恢复，无新增设置或命令。
 
 分支图的共用车道、行数组和提交位置索引只属于本次历史加载。刷新或折叠整份替换，旧列表保留原代的只读数据，不能操作新列表。比较列表独立排序，折叠隐藏的提交仍参与祖先与后代计算。摘要读取中的作者名复用只在一条 Git 输出流内生效。均无新增设置、命令或查询字段，切换文件、页面与重启沿用原规则。
 

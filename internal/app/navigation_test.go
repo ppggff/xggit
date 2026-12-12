@@ -77,6 +77,23 @@ func TestNavigationSharesOnlyIdenticalWindowsWithinPage(t *testing.T) {
 	}
 }
 
+func TestNavigationSharesAlternatingSummaryAndFullHistory(t *testing.T) {
+	p := &page{}
+	n := navigation{}
+	for i := range 150 {
+		rows := []gitread.Commit{{OID: "a", SummaryOnly: i%2 == 0}, {OID: "b", SummaryOnly: i%2 == 0}}
+		n.push(visit{page: p, commits: rows, commit: rows[i%2]})
+	}
+	if len(n.visits) != 100 || n.index != 99 {
+		t.Fatal("unexpected trail length or cursor")
+	}
+	for i, v := range n.visits {
+		if v.commits[0].SummaryOnly != (i%2 == 0) || &v.commits[0] != &n.visits[i%2].commits[0] {
+			t.Fatal("lost sharing or merged distinct metadata sources", i)
+		}
+	}
+}
+
 func TestNavigationReleasesDiscardedWindows(t *testing.T) {
 	n := navigation{visits: make([]visit, 0, 101)}
 	add := func() {
@@ -100,6 +117,40 @@ func TestNavigationReleasesDiscardedWindows(t *testing.T) {
 		if v.page != nil || v.commits != nil || v.saved != nil {
 			t.Fatal("truncated visit still holds its history window")
 		}
+	}
+}
+
+func TestNavigationReconcileSharesCompletedWindows(t *testing.T) {
+	a, s, p := selectionFixture(t, 3, 40)
+	p.row = 0
+	p.commit = p.commits[0]
+	p.currentPath = "original.txt"
+	n := &s.navigation
+	n.push(currentVisit(p))
+	first := n.visits[0].saved
+	data := append([]gitread.Commit(nil), p.commits...)
+	// Publish a distinct visit using a partial window, then complete it
+	// without pushing another navigation stop.
+	p.query.Text = "alternate"
+	p.commits = p.commits[:1:1]
+	p.currentPath = "new.txt"
+	n.push(currentVisit(p))
+	p.commits = data
+	a.reconcileNavigationPage(p, true)
+	if len(n.visits) != 2 || n.index != 1 || n.visits[0].saved != first || first.CurrentPath != "original.txt" || n.visits[1].saved.CurrentPath != "new.txt" {
+		t.Fatal("window completion lost a visit or its reading")
+	}
+	for _, stop := range n.visits {
+		if &stop.commits[0] != &data[0] {
+			t.Fatal("completed window retained an equivalent old array")
+		}
+	}
+	changed := append([]gitread.Commit(nil), data...)
+	changed[2].Message = "replacement"
+	p.commits = changed
+	a.reconcileNavigationPage(p, true)
+	if n.visits[0].commits[2].Message == changed[2].Message || &n.visits[1].commits[0] != &changed[0] {
+		t.Fatal("window completion rewrote an earlier different snapshot")
 	}
 }
 
