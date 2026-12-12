@@ -81,6 +81,16 @@ CTX=local
 
 也可用 `--version head|index|worktree --path PATH` 读取指定版本，用 `--scope all|staged|unstaged|untracked|conflicts` 查看工作区变更。指定正文行号用 `--lines N-M`，每次最多 200 行。
 
+## 查看历史加载进度
+
+在已授权的历史页面上运行以下命令。
+
+```sh
+"$CLI" --context "$CTX" ui state --include jobs --json
+```
+
+`historyWindow.loaded` 是已显示的提交数，`totalKnown` 为真时才读取 `total`。`jobs` 中的 `history` 表示正在加载，`commit-info` 表示正在单独读取提交信息。任务停止后可检查 `historyResult`。若 `hasMore` 仍为真，可能已达到自动加载上限，可在应用中继续加载。
+
 ## 把目标打开到前台
 
 运行 `ui state`。确认顶层 `repository` 等于 `REPO_ID`、`readiness` 为 `ready`、`actions["ui.show"]` 为 `available`；如果窗口当前在另一个仓库，请操作者切到目标仓库，再查询状态。取这次返回的顶层 `viewToken` 作为 `VIEW_TOKEN`。要打开 Todo 时用该 Todo 的 `ref`，要跳到代码时用上面取得的 `FILE_REF`，均作为 `TARGET_REF`。

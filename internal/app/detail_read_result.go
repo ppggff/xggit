@@ -51,6 +51,7 @@ type detailReadPlan struct {
 	endpoints                [2]gitread.Commit
 }
 type detailReadResult struct {
+	complete              gitread.Commit
 	firstOnly             bool
 	statisticsError       string
 	files                 []gitread.File
@@ -208,7 +209,8 @@ func (a *App) beginDetailRead(plan *detailReadPlan, parent *uiCommandTask) {
 			p.directoryReadPaused = false
 		}
 	}
-	if plan.kind == detailShallow {
+	selected := p.commit
+	if plan.kind == detailShallow && !selected.SummaryOnly {
 		plan.generation, plan.task = p.detailJob.seq, parent
 		result := detailReadResult{}
 		if plan.snapshot {
@@ -243,9 +245,18 @@ func (a *App) beginDetailRead(plan *detailReadPlan, parent *uiCommandTask) {
 	file := detailread.FileRequest{Comparison: plan.comparison, Mode: plan.mode, Side: plan.side, Scope: plan.scope, Limit: gitread.MaxBlob, Strict: plan.kind == detailSide}
 	preserveOnFileError, key := plan.preserveOnFileError, plan.treeKey
 	a.runTask(plan.execution, parent, plan.job, plan.repo.Location(), operation, plan.resources, discardCanceledRead, func(ctx context.Context) (func(), error) {
+		var full gitread.Commit
 		var read selectedFileResult
+		if selected.SummaryOnly && !plan.pair {
+			var err error
+			full, err = repo.CompleteCommit(ctx, selected)
+			if err != nil {
+				read.failure = err
+			}
+		}
 		var pending *gitread.PendingMerge
 		switch {
+		case read.failure != nil || plan.kind == detailShallow:
 		case plan.mergeStats.NeedsPaths():
 			read.selection.Files, pending, read.failure = plan.mergeStats.Expand(ctx, repo, file.Comparison)
 		case plan.mergeStats != nil:
@@ -256,7 +267,7 @@ func (a *App) beginDetailRead(plan *detailReadPlan, parent *uiCommandTask) {
 			read = reader.readSelection(ctx, repo, selection, file)
 		}
 		data := read.selection
-		result := detailReadResult{firstOnly: pending.NeedsPaths(), failure: read.failure, contentError: read.contentError, content: read.content, files: data.Files, chosen: data.File, statisticsError: data.StatisticsError}
+		result := detailReadResult{complete: full, firstOnly: pending.NeedsPaths(), failure: read.failure, contentError: read.contentError, content: read.content, files: data.Files, chosen: data.File, statisticsError: data.StatisticsError}
 		if plan.pair && read.failure == nil {
 			result.endpoints = readComparisonCommitPair(ctx, repo, plan.comparison, plan.endpoints)
 		}
@@ -461,6 +472,16 @@ func (a *App) installSnapshotDetailResult(plan *detailReadPlan, result detailRea
 func (a *App) installDetailResult(plan *detailReadPlan, result detailReadResult) {
 	plan.installed = true
 	p := plan.page
+	if p.commit.SummaryOnly {
+		if result.complete.OID == p.commit.OID {
+			p.commit = result.complete
+		}
+		for _, co := range result.endpoints {
+			if co.OID == p.commit.OID && !co.SummaryOnly {
+				p.commit = co
+			}
+		}
+	}
 	if plan.mergeStats != nil {
 		if result.failure != nil {
 			p.fileStatisticsError = result.failure.Error()

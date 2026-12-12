@@ -24,6 +24,10 @@ type HistoryIndex struct {
 	prefixStamp string
 }
 
+func (h *HistoryIndex) SameLocation(r *Repo) bool {
+	return h != nil && r != nil && h.endpoint.ID() == r.Endpoint.ID() && h.path == r.Path
+}
+
 func (h *HistoryIndex) Matches(r *Repo, q Query) bool {
 	return h != nil && h.endpoint.ID() == r.Endpoint.ID() && h.path == r.Path && h.query.Order == q.Order && slices.Equal(h.query.Tips, q.Tips) && slices.Equal(h.query.Exact, q.Exact) && h.query.Text == q.Text && h.query.Kind == q.Kind && h.query.Path == q.Path && h.query.Since == q.Since && h.query.Until == q.Until && h.query.Regexp == q.Regexp && h.query.Follow == q.Follow && slices.Equal(h.query.Filters, q.Filters)
 }
@@ -165,6 +169,9 @@ func (r *Repo) HistoryIndex(ctx context.Context, q Query) (*HistoryIndex, error)
 		h.ids, parseErr = parseHistoryIDs(out)
 		return parseErr
 	})
+	if r.Endpoint.Host != "" && q.BranchTraversal() && ctx.Err() == nil && errors.Is(err, context.DeadlineExceeded) {
+		h.ids, err = r.pagedHistoryIDs(ctx, q)
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -206,7 +213,7 @@ func splitHistoryField(data []byte, atEOF bool) (int, []byte, error) {
 func readHistoryObjects(ctx context.Context, path string, ids []string) ([]Commit, error) {
 	batch := len(ids)
 	if ExecutorFromContext(ctx).SSH.Host != "" {
-		batch = 100000
+		batch = 1000
 	}
 	return readHistoryBatches(ctx, path, ids, batch)
 }

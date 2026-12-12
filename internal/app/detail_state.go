@@ -36,6 +36,7 @@ func rememberDetail(p *page) {
 	snapshot.sourceJob = job{}
 	snapshot.locationJob = job{}
 	snapshot.referenceJob = job{}
+	snapshot.metadataJob = job{}
 	snapshot.historyJob = job{}
 	snapshot.detailJob = job{}
 	snapshot.statsJob = job{}

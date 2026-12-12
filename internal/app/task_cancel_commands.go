@@ -48,7 +48,7 @@ func (a *App) commandJobRefs() []commandJobRef {
 			out = append(out, commandJobRef{job: j, owner: s, name: name})
 		}
 		for _, p := range s.pages.All() {
-			for name, j := range map[string]*job{"page-source": &p.sourceJob, "page-location": &p.locationJob, "references": &p.referenceJob, "history": &p.historyJob, "detail": &p.detailJob, "file-statistics": &p.statsJob, "file": &p.fileJob, "tree": &p.treeJob, "search-context": &p.searchReading.job} {
+			for name, j := range map[string]*job{"commit-info": &p.metadataJob, "page-source": &p.sourceJob, "page-location": &p.locationJob, "references": &p.referenceJob, "history": &p.historyJob, "detail": &p.detailJob, "file-statistics": &p.statsJob, "file": &p.fileJob, "tree": &p.treeJob, "search-context": &p.searchReading.job} {
 				out = append(out, commandJobRef{job: j, owner: s, page: p, name: name})
 			}
 		}

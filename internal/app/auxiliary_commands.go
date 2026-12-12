@@ -69,6 +69,7 @@ type commandKernelAuxiliary struct {
 	FocusRequested            bool   `json:"focusRequested,omitempty"`
 }
 type auxiliaryIntent struct {
+	messageRead    *historyMetadataRequest
 	aboutLink      *aboutLinkIntent
 	restart        *restartIntent
 	updateRecovery *updateRecoveryIntent
@@ -454,6 +455,7 @@ func (a *App) newAuxiliaryExecution(result UICommandResult, v *auxiliaryIntent) 
 			e.result.AfterToken = a.uiStateToken()
 		}
 		v.swap = nil
+		v.messageRead = nil
 		v.validate = nil
 		v.afterApply = nil
 		v.persist = nil
@@ -616,6 +618,9 @@ func (a *App) applyAuxiliary(e *uiCommandExecution) error {
 		_, n, _, failure := a.operationStore().Metadata()
 		e.auxiliary.before.Auxiliary.Count = n
 		e.auxiliary.changed = n > 0 || a.actionView.expanded != "" || failure != ""
+	}
+	if e.auxiliary.messageRead != nil {
+		return a.loadMessageIntent(e, e.auxiliary)
 	}
 	if err := a.publishAuxiliary(e, e.auxiliary); err != nil {
 		return err

@@ -24,7 +24,7 @@ func pageCreationDefinitions() []commandDefinition {
 		def("comparison.pin", handleReadLifecycle, admitExplicitOwner, undoNone, contract(availablePageCreation, stateWorkspace, resultRepository), "固定比较", "compare-commits"),
 		def("artifact.open", handleReadLifecycle, admitExplicitOwner, undoNone, contract(availablePageCreation, stateWorkspace, resultRepository), "生成 Diff 或 Patch", "open-file", UIParameter{Name: "kind", Title: "产物类型", Type: "string", Required: true, Enum: []string{"diff", "patch"}}, str("target", "已加载的提交 ID", false)),
 		def("results.open", handleReadLifecycle, admitExplicitOwner, undoNone, contract(availablePageCreation, stateWorkspace, resultRepository), "所选结果在新标签页打开", "new-search-tab"),
-		def("identity.search", handleReadLifecycle, admitExplicitOwner, undoFilter, contract(availableBase, stateWorkspace, resultRepository), "搜索提交身份", "search", UIParameter{Name: "kind", Title: "身份类型", Type: "string", Required: true, Enum: []string{"author", "committer"}}, str("query", "身份搜索内容", true), str("name", "显示姓名", false), UIParameter{Name: "mode", Title: "搜索位置", Type: "string", Enum: []string{"current", "new"}}),
+		def("identity.search", handleReadLifecycle, admitExplicitOwner, undoFilter, contract(availableBase, stateWorkspace, resultRepository), "搜索提交身份", "search", UIParameter{Name: "kind", Title: "身份类型", Type: "string", Required: true, Enum: []string{"author", "committer"}}, str("query", "身份搜索内容", false), str("target", "提交 ID", false), str("name", "显示姓名", false), UIParameter{Name: "mode", Title: "搜索位置", Type: "string", Enum: []string{"current", "new"}}),
 		def("search.replay", handleReadLifecycle, admitExplicitOwner, undoNone, contract(availableBase, stateWorkspace, resultRepository), "执行已保存搜索", "replay-search", str("target", "搜索记录 ID", true)),
 	}
 }
@@ -132,7 +132,11 @@ func (a *App) preparePageCreation(id string, args uiCommandArgs, s *session, p *
 			return args, nil, fmt.Errorf("请先选择搜索结果")
 		}
 	case "identity.search":
-		if args.Query == nil || strings.TrimSpace(*args.Query) == "" {
+		if args.Target != "" {
+			if args.Query != nil || !fixedFileRevision(args.Target) || historyRowForMetadata(p, args.Target).OID == "" {
+				return args, nil, fmt.Errorf("提交尚未读取或已不在该页面")
+			}
+		} else if args.Query == nil || strings.TrimSpace(*args.Query) == "" {
 			return args, nil, fmt.Errorf("请输入搜索内容")
 		}
 		if args.Mode == "" {
@@ -215,6 +219,21 @@ func (a *App) applyPageCreation(v *readLifecycleIntent) error {
 			a.selectedHistoryTab(s, p)
 		}
 	case "identity.search":
+		if args.Target != "" {
+			row := historyRowForMetadata(p, args.Target)
+			return a.readHistoryMetadata(a.commands.active, historyMetadataRequest{owner: s, page: p, row: row}, func(co gitread.Commit) error {
+				name, email := co.Author, co.Email
+				if args.Kind == "committer" {
+					name, email = co.Committer, co.CommitterEmail
+				}
+				if strings.TrimSpace(name+email) == "" {
+					return fmt.Errorf("请输入搜索内容")
+				}
+				args.Name, args.Query = name, uiText(identityQuery(name, email))
+				a.applyIdentitySearch(s, p, args)
+				return nil
+			})
+		}
 		a.applyIdentitySearch(s, p, args)
 	case "search.replay":
 		a.replaySearch(s, p, *v.record)

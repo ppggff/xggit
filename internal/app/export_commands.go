@@ -155,6 +155,13 @@ func (a *App) resolveFileExport(id string, args uiCommandArgs) (*fileExportInten
 						return nil, err
 					}
 				}
+				if slices.ContainsFunc(cs, func(c gitread.Commit) bool { return c.SummaryOnly }) {
+					var err error
+					cs, err = originalRepo.CommitObjects(ctx, commitIDs(cs))
+					if err != nil {
+						return nil, err
+					}
+				}
 				return historyExport(repo, q, cs, args.Format)
 			}
 		} else {

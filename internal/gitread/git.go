@@ -36,6 +36,7 @@ func (b *capped) Bytes() []byte  { return b.buffer.Bytes() }
 func (b *capped) String() string { return b.buffer.String() }
 
 type Repo struct {
+	details                               *commitDetails
 	binding                               *Binding
 	Endpoint                              SSHConfig `json:"endpoint,omitempty"`
 	Path, Common, Head, Branch, EmptyTree string
@@ -55,6 +56,7 @@ type Worktree struct {
 	Bare               bool
 }
 type Commit struct {
+	SummaryOnly                                       bool `json:",omitempty"`
 	Shallow                                           bool
 	OID                                               string
 	Parents                                           []string
@@ -156,6 +158,7 @@ func Open(ctx context.Context, dir string) (*Repo, error) {
 	}
 	// Optional metadata cannot prevent opening an otherwise readable repository.
 	// A size limit or unusual config is shown as unknown, with the failed probe in diagnostics.
+	r.details = &commitDetails{}
 	return r, nil
 }
 func (r *Repo) Resolve(ctx context.Context, rev string) (string, error) {

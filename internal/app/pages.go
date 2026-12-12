@@ -219,6 +219,7 @@ func (s *session) stop() {
 		seen[p] = true
 		p.sourceJob.stop()
 		p.locationJob.stop()
+		p.metadataJob.stop()
 		p.referenceJob.stop()
 		stopPreviewResources(p)
 		p.historyJob.stop()

@@ -83,11 +83,16 @@ func (a *App) historyIdentityMenu(f *historyFrame, co gitread.Commit, role strin
 	if role == "committer" {
 		name, email, prefix = co.Committer, co.CommitterEmail, "committer"
 	}
-	missing := strings.TrimSpace(name+email) == ""
+	missing := !co.SummaryOnly && strings.TrimSpace(name+email) == ""
+	target := ""
+	query := uiText(identityQuery(name, email))
+	if co.SummaryOnly {
+		target, query = co.OID, nil
+	}
 	return []historyview.MenuItem{
-		f.item(f.tr("在当前页筛选此身份"), "identity.search", uiCommandArgs{Kind: role, Query: uiText(identityQuery(name, email)), Name: name, Mode: "current"}, missing || !hasHistory(f.page), false),
-		f.item(f.tr("在新标签页搜索此身份"), "identity.search", uiCommandArgs{Kind: role, Query: uiText(identityQuery(name, email)), Name: name, Mode: "new"}, missing, false),
-		{Separator: true}, f.item(f.tr("复制姓名"), "clipboard.copy", uiCommandArgs{Kind: prefix + "-name", Target: co.OID}, name == "", false), f.item(f.tr("复制邮箱"), "clipboard.copy", uiCommandArgs{Kind: prefix + "-email", Target: co.OID}, email == "", false),
+		f.item(f.tr("在当前页筛选此身份"), "identity.search", uiCommandArgs{Kind: role, Target: target, Query: query, Name: name, Mode: "current"}, missing || !hasHistory(f.page), false),
+		f.item(f.tr("在新标签页搜索此身份"), "identity.search", uiCommandArgs{Kind: role, Target: target, Query: query, Name: name, Mode: "new"}, missing, false),
+		{Separator: true}, f.item(f.tr("复制姓名"), "clipboard.copy", uiCommandArgs{Kind: prefix + "-name", Target: co.OID}, !co.SummaryOnly && name == "", false), f.item(f.tr("复制邮箱"), "clipboard.copy", uiCommandArgs{Kind: prefix + "-email", Target: co.OID}, !co.SummaryOnly && email == "", false),
 	}
 }
 func (a *App) historyResultMenu(f *historyFrame) []historyview.MenuItem {

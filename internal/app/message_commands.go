@@ -34,19 +34,18 @@ func (a *App) resolveMessageOpen(args uiCommandArgs) (*auxiliaryIntent, error) {
 	if s.unavailable != nil || p.restore != nil || p.restoreIdentity != nil || !fixedFileRevision(args.Target) {
 		return nil, fmt.Errorf("提交尚未读取或已不在该页面")
 	}
-	co := p.commit
-	if co.OID != args.Target {
-		co = gitread.Commit{}
-		for _, candidate := range p.commits {
-			if candidate.OID == args.Target {
-				co = candidate
-				break
-			}
-		}
-	}
+	co := historyRowForMetadata(p, args.Target)
 	if co.OID == "" {
 		return nil, fmt.Errorf("提交尚未读取或已不在该页面")
 	}
+	v := a.messageIntent(s, p, co)
+	if co.SummaryOnly {
+		v.messageRead = &historyMetadataRequest{owner: s, page: p, row: co}
+	}
+	return v, nil
+}
+
+func (a *App) messageIntent(s *session, p *page, co gitread.Commit) *auxiliaryIntent {
 	co.Parents = slices.Clone(co.Parents)
 	a.captureMessageComponentPose()
 	before, _ := a.panelAux("message")
@@ -72,5 +71,25 @@ func (a *App) resolveMessageOpen(args uiCommandArgs) (*auxiliaryIntent, error) {
 			}
 			a.messageCommit, a.messageOpen, a.messageSession = co, true, after.Session
 		},
-	}, nil
+	}
+}
+
+func (a *App) loadMessageIntent(e *uiCommandExecution, v *auxiliaryIntent) error {
+	request := *v.messageRead
+	session := a.messageSession
+	return a.readHistoryMetadata(e, request, func(co gitread.Commit) error {
+		if a.messageSession != session || a.commitMessageState().Key != v.before.Auxiliary.Key {
+			return fmt.Errorf("页面目标已变化，请重新选择")
+		}
+		if err := a.publishAuxiliary(e, a.messageIntent(request.owner, request.page, co)); err != nil {
+			return err
+		}
+		if err := a.coordinatePanelClose(e, "commands"); err != nil {
+			return err
+		}
+		if e.result.CommandID == "message.open" {
+			return a.coordinatePanelClose(e, "command-library")
+		}
+		return nil
+	})
 }

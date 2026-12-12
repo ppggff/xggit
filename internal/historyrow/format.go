@@ -82,6 +82,9 @@ func (f Format) Person(co gitread.Commit) string {
 		}
 		return name
 	}
+	if co.SummaryOnly {
+		return f.Author + identity(co.Author, "")
+	}
 	return f.Author + identity(co.Author, co.Email) + f.Committer + identity(co.Committer, co.CommitterEmail)
 }
 func (f Format) Date(co gitread.Commit, now time.Time) string {
@@ -91,6 +94,9 @@ func (f Format) Date(co gitread.Commit, now time.Time) string {
 			return f.Missing
 		}
 		return time.Unix(stamp, 0).Format("2006-01-02 15:04:05 -07:00") + " · " + f.RelativeTime(stamp, now)
+	}
+	if co.SummaryOnly {
+		return f.AuthorTime + date(co.Time)
 	}
 	return f.AuthorTime + date(co.Time) + f.CommitTime + date(co.CommitTime) + f.OrderHint
 }

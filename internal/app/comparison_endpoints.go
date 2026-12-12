@@ -63,7 +63,7 @@ func readComparisonCommitPair(ctx context.Context, repo *gitread.Repo, compariso
 	ids := [2]string{comparison.Old, comparison.New}
 	var missing []string
 	for i, id := range ids {
-		if pair[i].OID == "" && (i == 0 || id != ids[0]) {
+		if (pair[i].OID == "" || pair[i].SummaryOnly) && (i == 0 || id != ids[0]) {
 			missing = append(missing, id)
 		}
 	}

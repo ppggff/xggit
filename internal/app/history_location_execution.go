@@ -94,6 +94,11 @@ func (a *App) typedTaskGuard(e *uiCommandExecution, j *job, generation uint64) c
 		}
 		return commandKernelGuard{Requests: []commandKernelRequestFence{{Lane: "auxiliary-job", Generation: generation}}}
 	}
+	if v := e.clipboard; v != nil {
+		guard := a.liveOpenPageGuard(v.owner, v.page)
+		guard.Requests = []commandKernelRequestFence{{Lane: "commit-info", Generation: generation}}
+		return guard
+	}
 	if e.export != nil {
 		return a.fileExportGuard(e.export)
 	}

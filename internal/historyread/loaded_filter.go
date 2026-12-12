@@ -16,6 +16,9 @@ type LoadedFilter struct {
 }
 
 func RememberLoadedFilter(ctx context.Context, repo *gitread.Repo, stamp string, req WindowRequest, w WindowResult) *LoadedFilter {
+	if len(w.Commits) > 0 && w.Commits[0].SummaryOnly {
+		return nil
+	}
 	if stamp == "" || !req.Query.BranchTraversal() || req.Query.Follow || w.Start != 0 || !w.Index.TotalKnown() || repo.LoadedHistoryStamp(ctx) != stamp {
 		return nil
 	}

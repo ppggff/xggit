@@ -20,11 +20,13 @@ type commandKernelClipboard struct {
 	Key    string `json:"key"`
 }
 type clipboardIntent struct {
-	owner  *session
-	page   *page
-	guard  commandKernelGuard
-	target commandKernelTarget
-	text   string
+	summary  gitread.Commit
+	expected string
+	owner    *session
+	page     *page
+	guard    commandKernelGuard
+	target   commandKernelTarget
+	text     string
 }
 
 func clipboardCommand(id string) bool { return id == "clipboard.copy" || id == "diagnostics.copy" }
@@ -133,7 +135,13 @@ func (a *App) resolveClipboard(args uiCommandArgs) (*clipboardIntent, error) {
 					return nil, fmt.Errorf("提交尚未读取或已不在该页面")
 				}
 				target = co.OID
-				text = map[string]string{"hash": co.OID, "short-hash": a.short(co.OID), "message": co.Message, "author-name": co.Author, "author-email": co.Email, "committer-name": co.Committer, "committer-email": co.CommitterEmail}[kind]
+				if co.SummaryOnly && kind != "hash" && kind != "short-hash" && kind != "author-name" {
+					v.summary, v.expected = co, args.Revision
+					v.target.Revision = co.OID
+					v.target.Clipboard = &commandKernelClipboard{Kind: kind, Target: co.OID}
+					return v, nil
+				}
+				text = a.commitClipboardText(co, kind)
 				v.target.Revision = co.OID
 			case "diagram", "markdown-code":
 				if p.toc == nil || p.md == nil {
@@ -228,6 +236,10 @@ func (a *App) resolveClipboard(args uiCommandArgs) (*clipboardIntent, error) {
 	return v, nil
 }
 
+func (a *App) commitClipboardText(co gitread.Commit, kind string) string {
+	return map[string]string{"hash": co.OID, "short-hash": a.short(co.OID), "message": co.Message, "author-name": co.Author, "author-email": co.Email, "committer-name": co.Committer, "committer-email": co.CommitterEmail}[kind]
+}
+
 func clipboardKey(text string) string { return preferenceKey(text) }
 func (a *App) newClipboardExecution(result UICommandResult, v *clipboardIntent) (*uiCommandExecution, error) {
 	k, err := startCommandKernel(context.Background(), commandKernelStart{ExecutionID: result.RequestID, CommandID: result.CommandID, Guard: v.guard, Target: v.target})
@@ -235,10 +247,42 @@ func (a *App) newClipboardExecution(result UICommandResult, v *clipboardIntent) 
 		return nil, err
 	}
 	e := &uiCommandExecution{result: result, kernel: k, clipboard: v}
-	k.onTerminal = func() { v.text = ""; v.owner = nil; v.page = nil; v.target = commandKernelTarget{} }
+	k.onTerminal = func() {
+		v.text = ""
+		v.summary = gitread.Commit{}
+		v.owner = nil
+		v.page = nil
+		v.target = commandKernelTarget{}
+	}
 	return e, nil
 }
 func (a *App) applyClipboard(e *uiCommandExecution) error {
+	v := e.clipboard
+	a.clipboardGeneration++
+	generation := a.clipboardGeneration
+	if v.summary.SummaryOnly {
+		return a.readHistoryMetadata(e, historyMetadataRequest{owner: v.owner, page: v.page, row: v.summary}, func(co gitread.Commit) error {
+			if generation != a.clipboardGeneration {
+				e.kernel.cancel("superseded", "已有新的复制操作")
+				return nil
+			}
+			kind := v.target.Clipboard.Kind
+			text := a.commitClipboardText(co, kind)
+			key := clipboardKey(text)
+			if text == "" && kind != "message" {
+				return fmt.Errorf("复制内容为空")
+			}
+			if v.expected != "" && key != v.expected {
+				return fmt.Errorf("复制内容已变化，请重新查询")
+			}
+			v.text = text
+			v.target.Clipboard = &commandKernelClipboard{Kind: kind, Target: co.OID, Bytes: len(text), Key: key}
+			return a.writeClipboardIntent(e)
+		})
+	}
+	return a.writeClipboardIntent(e)
+}
+func (a *App) writeClipboardIntent(e *uiCommandExecution) error {
 	v := e.clipboard
 	live := commandKernelGuard{}
 	if v.owner != nil {
@@ -247,7 +291,7 @@ func (a *App) applyClipboard(e *uiCommandExecution) error {
 	before := commandKernelTarget{Owner: v.guard.Owner}
 	// MyGo exposes a void, UI-thread write. The receipt means submitted to that
 	// window service, not an independent OS readback or an undoable clipboard.
-	return e.kernel.commit(live, []commandKernelEffect{{Kind: "clipboard.written", Before: before, After: v.target}}, func() UIStateToken {
+	return e.kernel.commitGuard(v.guard, live, []commandKernelEffect{{Kind: "clipboard.written", Before: before, After: v.target}}, func() UIStateToken {
 		a.diagnostic.services.WriteClipboard(v.text)
 		a.notices.feedback = a.notices.record("copied", "", time.Now())
 		return a.uiStateToken()

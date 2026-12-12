@@ -173,6 +173,14 @@ Diff 行级现场标记的细线覆盖正文与行号槽，颜色随窗口主题
 
 Diff 的纵向偏移使用窗口逻辑点。相同布局恢复保存的偏移；当窗口变高使保存值越过内容底部时，恢复到新的合法底部。Mermaid 图形/源码模式继续属于文件；渲染预算、离屏取消信号及编码结果缓存属于运行中的窗口，切页时不会启动后台页的图表渲染。
 
+### SSH 历史加载与完整提交
+
+`repo.ssh.open` 的历史窗口、选择、定位和滚动位置归属原页面。后台补齐按提交 ID 保留阅读位置，切回页面观察现有结果。重启按原查询、窗口和锚点恢复，摘要标志随已有快照保存。分批进度、单提交缓存和在途任务只在运行时有效，恢复不重放用户动作。沿用应用设置 `HistoryBatch`（默认 200）和 `AutoHistoryLimit`（默认 100,000，0 关闭自动全量，-1 不限），无新增设置。`history.load` 的 `next` 和 `all` 可继续读取，`page.refresh` 重新确定范围，`task.cancel` 取消在途任务。
+
+`history.select` 补齐选中项。未选中行的 `message.open`、`clipboard.copy` 与 `identity.search` 用固定提交 ID 补读，关闭页面时取消。身份搜索接受 `query` 或已载入的 `target`，两者互斥。`history.find` 定位只查当前列表已有字段，摘要行包含标题、作者和提交 ID。用 `history.search` 按提交信息过滤可命中正文。
+
+原页面的 `historyWindow` 公开 `start`、`loaded`、`totalKnown`、`total` 和 `hasMore`。任务列表中 `history` 为历史读取，`detail` 为选择详情，`commit-info` 为独立提交信息读取。获授权的 `xggitctl ui state --include jobs` 同时返回窗口及可用的 `historyResult`，不额外返回提交内容。
+
 ### 大仓库历史首屏
 
 `repo.open`、`history.scope` 与 `history.condition.remove` 沿用当前历史页的范围。简单本地查询满足原自动加载条件时，可以先安装一批可选择的提交。`historyWindow.start`、`loaded`、`total` 和 `hasMore` 返回当时实际安装的窗口。后台继续读取同一 Git 索引，完整历史安装后按当时的光标、顶行提交和行内偏移恢复。用户在此期间切换范围或关闭页面会使旧结果失效。首批与补全共用原执行，撤销只记录一次范围变化。

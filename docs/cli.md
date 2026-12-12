@@ -77,6 +77,16 @@ Use the full commit OID and a repository-relative path. Omit `--path` to list ch
 
 Use `--version head|index|worktree --path PATH` to read a stored or working file. Use `--scope all|staged|unstaged|untracked|conflicts` to inspect working tree changes.
 
+## Check history loading progress
+
+On an authorized history page, run the following command.
+
+```sh
+"$CLI" --context "$CTX" ui state --include jobs --json
+```
+
+Read `historyWindow.loaded` for the number of commits shown. Use `total` only when `totalKnown` is true. The `jobs` array includes `history` during loading and `commit-info` during a separate metadata read. Check `historyResult` after loading stops. If `hasMore` remains true, the automatic loading limit may have been reached. You can load more in the app.
+
 ## Open a location in the desktop window
 
 Run `ui state` and check that `repository` matches `REPO_ID`, `readiness` is `ready`, and `actions["ui.show"]` is `available`. Switch to the target repository in xggit if needed, then read the state again. Use the returned `viewToken` as `VIEW_TOKEN` and a Todo, discussion, or source reference as `TARGET_REF`.

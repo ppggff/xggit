@@ -260,7 +260,13 @@ func (a *App) beginHistoryRead(plan *historyReadPlan, parent *uiCommandTask) {
 	}
 	opening := plan.snapshot && !p.primaryReady || plan.execution != nil && plan.execution.result.CommandID == "repo.open"
 	fresh := !plan.more && !plan.advance && plan.external == nil && plan.saved == nil
-	first := large && fresh && (windows != nil || opening) && plan.read.CanStage(plan.repo)
+	plan.read.Compact = plan.repo.Endpoint.Host != "" || large
+	if plan.read.Compact && plan.expansion == nil && p.historyIndex != nil && plan.resources.binding != nil && p.historyIndex.Binding() != nil &&
+		p.historyIndex.Binding().Info().ConfigurationID == plan.resources.binding.Info().ConfigurationID && p.historyIndex.SameLocation(plan.repo) {
+		plan.read.Previous = p.commits
+	}
+	remoteFirst := !plan.more && !plan.advance && plan.external == nil && plan.read.CanStartRemote(plan.repo)
+	first := remoteFirst || fresh && large && (windows != nil || opening) && plan.read.CanStage(plan.repo)
 	var loaded *historyread.LoadedFilter
 	if fresh && !p.externalDirty && plan.execution != nil && plan.execution.result.CommandID == "history.search" {
 		loaded = p.loadedFilter
@@ -279,11 +285,11 @@ func (a *App) beginHistoryRead(plan *historyReadPlan, parent *uiCommandTask) {
 		if cached, ok := loaded.Read(ctx, plan.repo, plan.read); ok {
 			data, remembered = cached, loaded
 		} else {
-			if rememberLoaded {
+			if rememberLoaded && !plan.read.Compact {
 				stamp = plan.repo.LoadedHistoryStamp(ctx)
 			}
 			if plan.expansion != nil {
-				data, err = plan.expansion.Complete(ctx, plan.repo, plan.read)
+				data, next, err = plan.expansion.Advance(ctx, plan.repo, plan.read)
 			} else if first {
 				data, next, err = windows.First(ctx, plan.repo, plan.read, plan.selectedID)
 			} else if windows != nil {
@@ -313,6 +319,8 @@ func (a *App) beginHistoryRead(plan *historyReadPlan, parent *uiCommandTask) {
 				fill := *plan
 				fill.installed, fill.more, fill.continuing, fill.replaceWindow = false, true, true, true
 				fill.record, fill.recordPage, fill.recordUndo = false, false, false
+				fill.read.Previous = nil
+				fill.saved = nil
 				fill.queryAttempt, fill.expansion = nil, next
 				fill.selectedID, fill.expansionSelection = p.commit.OID, p.selected.revision
 				a.beginHistoryRead(&fill, plan.task)
@@ -546,7 +554,9 @@ func (a *App) installHistoryResult(plan *historyReadPlan, next historyInstallati
 		for i, row := range p.graph.Rows {
 			if row.Commit.OID == plan.saved.Commit {
 				p.row = i
-				p.commit = row.Commit
+				if !row.Commit.SummaryOnly || p.commit.SummaryOnly || p.commit.OID != row.Commit.OID {
+					p.commit = row.Commit
+				}
 				break
 			}
 		}
@@ -671,7 +681,7 @@ func (a *App) installHistoryResult(plan *historyReadPlan, next historyInstallati
 			}
 		}
 		a.applySelectedCommitState(p, chosen)
-		follow.chosenRecent, follow.needsFiles = &chosen, next.result.next == nil
+		follow.chosenRecent, follow.needsFiles = &chosen, next.result.next == nil || chosen.SummaryOnly
 	}
 	return
 }
@@ -691,7 +701,9 @@ func (a *App) installHistoryReading(p *page, next historyInstallation, refresh b
 	ready := detailMatchesSnapshot(p) && !p.selectionPending && !p.fileListPartial &&
 		(p.kind != "file" || !p.follow || slices.Equal(p.query.Tips, p.detailSnapshot.query.Tips))
 	if sameTarget && p.selected.Has(chosen.OID) && p.selected.Len() <= 2 && selectedInWindow == p.selected.Len() {
-		p.commit = chosen
+		if !chosen.SummaryOnly || p.commit.SummaryOnly {
+			p.commit = chosen
+		}
 		remapHistoryGraphCursor(p, next.cursor)
 		if historyGraphCursor(p) == "" {
 			remapHistoryGraphCursor(p, chosen.OID)
@@ -722,7 +734,7 @@ func (a *App) installHistoryReading(p *page, next historyInstallation, refresh b
 	}
 	a.applySelectedCommitState(p, chosen)
 	p.selectionPending = true
-	return historyFollowup{chosenRecent: &chosen, needsFiles: next.result.next == nil}
+	return historyFollowup{chosenRecent: &chosen, needsFiles: next.result.next == nil || chosen.SummaryOnly}
 }
 
 func restoreHistoryReadingAnchor(p *page, next historyInstallation) {

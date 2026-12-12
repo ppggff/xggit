@@ -199,7 +199,7 @@ func sshChannelCommandOptions(ctx context.Context, s SSHConfig, remote string, s
 	if fresh {
 		args = append(args, "-o", "ControlMaster=no", "-o", "ControlPath=none", "-o", "LogLevel=ERROR")
 	} else if s.control != "" {
-		args = append(args, "-o", "ControlMaster=auto", "-o", "ControlPersist=30", "-o", "ControlPath="+s.control)
+		args = append(args, "-o", "Compression=yes", "-o", "ControlMaster=auto", "-o", "ControlPersist=30", "-o", "ControlPath="+s.control)
 	}
 	if s.User != "" {
 		args = append(args, "-l", s.User)
@@ -239,7 +239,10 @@ func commandFailure(ctx context.Context, operation string, err error, stderr str
 	if endpoint := ExecutorFromContext(ctx).SSH; endpoint.transport != nil && endpoint.transport.closed.Load() {
 		return context.Canceled
 	}
-	if ExecutorFromContext(ctx).SSH.Host != "" {
+	if cfg := ExecutorFromContext(ctx).SSH; cfg.Host != "" {
+		if cfg.Adapter == "ssh-native" && operation == "log" && isExitStatus(err, 124) {
+			return context.DeadlineExceeded
+		}
 		if code, ok := exitStatus(err); ok && (code == 255 || code == 127 || strings.HasPrefix(stderr, "xggit-helper:") || strings.HasPrefix(stderr, "xggit-direct:")) {
 			return fmt.Errorf("%w: %s: %w", ErrSSH, strings.TrimSpace(stderr), err)
 		}

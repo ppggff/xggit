@@ -27,6 +27,8 @@ type cliUIViewTarget struct {
 }
 
 type cliUIView struct {
+	HistoryWindow *UIHistoryWindow  `json:"historyWindow,omitempty"`
+	HistoryResult string            `json:"historyResult,omitempty"`
 	SchemaVersion int               `json:"schemaVersion"`
 	Instance      string            `json:"instanceId"`
 	Run           string            `json:"runId"`
@@ -144,10 +146,14 @@ func (a *App) cliUIState(req automation.Request, r automation.UIRequest, g colla
 		v.Focus = a.cliUIFocus(s, p)
 	}
 	if slices.Contains(r.Include, "jobs") {
+		if hasHistory(p) {
+			v.HistoryWindow = historyWindow(p)
+			v.HistoryResult = p.historyJob.result
+		}
 		for _, item := range []struct {
 			name string
 			busy bool
-		}{{"history", p.historyJob.busy}, {"detail", p.detailJob.busy}, {"file", p.fileJob.busy}} {
+		}{{"history", p.historyJob.busy}, {"detail", p.detailJob.busy}, {"commit-info", p.metadataJob.busy}, {"file", p.fileJob.busy}} {
 			if item.busy {
 				v.Jobs = append(v.Jobs, item.name)
 			}

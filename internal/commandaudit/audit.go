@@ -107,6 +107,7 @@ var executionAnchors = map[string]bool{
 	"beginWorkspaceFrame": true, "formDefinition": true, "commandFormDisabled": true, "commandValuesFor": true, "revealGraphLane": true, "sidebarEffectiveCursor": true,
 	"applyWorkspace": true, "applyPageInputs": true, "applyRestoredPageInputs": true, "restoreBlameSelection": true, "restoreResultSelection": true,
 	"startSequencePlan": true, "resolveMessageOpen": true,
+	"messageIntent": true, "loadMessageIntent": true, "readHistoryMetadata": true, "historyRowForMetadata": true, "preparePageCreation": true, "readComparisonCommitPair": true,
 	"fileSelectionGuard": true, "restoreSession": true, "isWorktreeMain": true, "installWorktreeMain": true, "installSourcePages": true, "worktreeMain": true, "updateWorktreeRepository": true, "installRepositoryOrder": true, "installSessionState": true, "preserveMergedReading": true, "selectRepository": true, "applyVisit": true, "navigationReadVisible": true, "panelNavigationReady": true,
 	"preparePageOpen": true, "pageOpenPlan.install": true, "resolveTagIntent": true, "applyTagOpen": true, "publishHistoryLocation": true,
 	"addPage": true, "activateLifecyclePage": true, "rebuildRecentTypedPage": true,
@@ -167,7 +168,7 @@ var executionAnchors = map[string]bool{
 	"resolveRepositoryBrowse": true, "loadRepositoryBrowser": true, "publishRepositoryBrowser": true,
 	"repositoryBrowserOpenRequest": true, "validateRepositoryBrowserOpen": true, "finishRepositoryBrowserSelection": true,
 	"recordRepositoryBrowserVisit": true,
-	"resolveCatalogBrowser": true, "resolveCatalogBrowserSelection": true, "catalogBrowserCurrent": true, "catalogBrowserAvailable": true, "repositoryBrowserSelection": true,
+	"resolveCatalogBrowser":        true, "resolveCatalogBrowserSelection": true, "catalogBrowserCurrent": true, "catalogBrowserAvailable": true, "repositoryBrowserSelection": true,
 	"captureReading": true, "restorePageReading": true, "restoreReadingPreview": true, "setFileIdentity": true, "validDiagramModes": true,
 	"applyInputs": true,
 	"capturePage": true, "restoreHistoryReading": true,
@@ -688,7 +689,8 @@ func Scan(root string) (Report, error) {
 							if id, ok := p.Type.(*ast.Ident); ok && id.Name == "error" {
 								continue
 							}
-							pendingWindow := (rel == "internal/historyread/first_window.go" && fn.Name.Name == "First" || rel == "internal/historyread/message_window.go" && fn.Name.Name == "firstMessage") && nodePublicationText(p.Type) == "*PendingWindow"
+							pendingWindow := (rel == "internal/historyread/first_window.go" && fn.Name.Name == "First" || rel == "internal/historyread/message_window.go" && fn.Name.Name == "firstMessage" ||
+								rel == "internal/historyread/summary.go" && (fn.Name.Name == "firstRemote" || fn.Name.Name == "Advance")) && nodePublicationText(p.Type) == "*PendingWindow"
 							loadedFilter := rel == "internal/historyread/loaded_filter.go" && fn.Name.Name == "RememberLoadedFilter" && nodePublicationText(p.Type) == "*LoadedFilter"
 							if !repositoryReadType(p.Type, false) && !pendingWindow && !loadedFilter {
 								r.Violations = append(r.Violations, "repository reader returns unsupported authority: "+rel)
@@ -700,7 +702,7 @@ func Scan(root string) (Report, error) {
 			ast.Inspect(file, func(n ast.Node) bool {
 				if spec, ok := n.(*ast.TypeSpec); ok && (!repositoryReadType(spec.Type, false) || spec.TypeParams != nil) {
 					if rel == "internal/historyread/first_window.go" && spec.Name.Name == "PendingWindow" && spec.TypeParams == nil {
-						if body, ok := spec.Type.(*ast.StructType); ok && len(body.Fields.List) == 4 && nodePublicationText(body.Fields.List[0].Type) == "*gitread.HistoryIndex" && nodePublicationText(body.Fields.List[1].Type) == "*WindowResult" && nodePublicationText(body.Fields.List[2].Type) == "*BranchWindows" && nodePublicationText(body.Fields.List[3].Type) == "string" {
+						if body, ok := spec.Type.(*ast.StructType); ok && len(body.Fields.List) == 5 && nodePublicationText(body.Fields.List[0].Type) == "[]gitread.Commit" && nodePublicationText(body.Fields.List[1].Type) == "*gitread.HistoryIndex" && nodePublicationText(body.Fields.List[2].Type) == "*WindowResult" && nodePublicationText(body.Fields.List[3].Type) == "*BranchWindows" && nodePublicationText(body.Fields.List[4].Type) == "string" {
 							return true
 						}
 					}

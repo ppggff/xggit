@@ -17,6 +17,8 @@ type WindowRequest struct {
 	AutoLimit, RestoreCount int
 	Anchors                 []string
 	Prefix                  []gitread.Commit
+	Previous                []gitread.Commit
+	Compact                 bool
 	Folds                   map[string]bool
 }
 
@@ -37,7 +39,7 @@ func ReadWindow(ctx context.Context, repo *gitread.Repo, request WindowRequest) 
 	if repo == nil {
 		return result, fmt.Errorf("历史读取缺少仓库")
 	}
-	commits, more, index, err := Indexed(ctx, repo, request.Query, request.All || request.WithinAutoLimit, request.Index, request.AutoLimit)
+	commits, more, index, err := request.list(ctx, repo)
 	if err == nil && request.WithinAutoLimit && !request.All && request.AutoLimit >= 0 && index.Len() > request.AutoLimit {
 		limit := request.Query.Limit
 		if limit <= 0 || limit > 1000 {
@@ -47,7 +49,14 @@ func ReadWindow(ctx context.Context, repo *gitread.Repo, request WindowRequest) 
 		more = len(commits) < index.Len()
 	}
 	if err == nil && request.RestoreCount > len(commits) && index != nil {
-		commits, more, err = index.Read(ctx, request.Query.Skip, request.RestoreCount)
+		if request.Compact && (repo.Endpoint.Host != "" || request.Query.BranchTraversal()) {
+			start := min(index.Len(), max(0, request.Query.Skip))
+			count := min(index.Len()-start, request.RestoreCount)
+			commits, err = index.ReadSummaries(ctx, start, count, commits)
+			more = start+count < index.Len()
+		} else {
+			commits, more, err = index.Read(ctx, request.Query.Skip, request.RestoreCount)
+		}
 	}
 	if err != nil {
 		return result, err
@@ -65,7 +74,12 @@ func ReadWindow(ctx context.Context, repo *gitread.Repo, request WindowRequest) 
 			}
 		}
 		if start != request.Query.Skip || end != request.Query.Skip+len(commits) {
-			commits, more, err = index.Read(ctx, start, end-start)
+			if request.Compact && (repo.Endpoint.Host != "" || request.Query.BranchTraversal()) {
+				commits, err = index.ReadSummaries(ctx, start, end-start, commits)
+				more = end < index.Len()
+			} else {
+				commits, more, err = index.Read(ctx, start, end-start)
+			}
 			if err != nil {
 				return result, err
 			}

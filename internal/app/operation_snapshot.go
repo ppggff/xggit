@@ -188,6 +188,7 @@ func (a *App) retirePage(s *session, p *page) {
 	stopPreviewResources(p)
 	p.sourceJob.stop()
 	p.locationJob.stop()
+	p.metadataJob.stop()
 	p.referenceJob.stop()
 	p.historyJob.stop()
 	p.searchReading.job.stop()

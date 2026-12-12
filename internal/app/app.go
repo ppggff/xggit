@@ -225,6 +225,7 @@ type App struct {
 	settingsUI                                       *settingsui.Runtime
 	settingsReadingScene                             string
 	messageX, messageY                               float32
+	clipboardGeneration                              uint64
 	messageSession                                   uint64
 	pageUI                                           *pageui.Runtime
 	tagMounted                                       *page
@@ -441,6 +442,7 @@ type page struct {
 	repo                                     *gitread.Repo
 	title, kind                              string
 	historyJob, detailJob, statsJob, fileJob job
+	metadataJob                              job
 	commit                                   gitread.Commit
 	comparison                               gitread.Comparison
 	parent                                   int

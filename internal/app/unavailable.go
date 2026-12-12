@@ -42,6 +42,7 @@ func (a *App) retireMergedSessionJobs(s *session, restoring bool) {
 			old.locateJob.stop()
 			old.workJob.stop()
 			for _, p := range old.pages.All() {
+				p.metadataJob.stop()
 				p.referenceJob.stop()
 			}
 			old.moduleJob.stop()

@@ -804,6 +804,7 @@ func decodeAppReadingPrefs(v workspacesnapshot.AppReadingPrefs) readingPrefs {
 }
 func encodeGitreadCommit(v gitread.Commit) workspacesnapshot.GitreadCommit {
 	var out workspacesnapshot.GitreadCommit
+	out.SummaryOnly = v.SummaryOnly
 	out.Shallow = v.Shallow
 	out.OID = v.OID
 	out.Parents = snapshotSlice(v.Parents, func(v0 string) string { return v0 })
@@ -818,6 +819,7 @@ func encodeGitreadCommit(v gitread.Commit) workspacesnapshot.GitreadCommit {
 }
 func decodeGitreadCommit(v workspacesnapshot.GitreadCommit) gitread.Commit {
 	var out gitread.Commit
+	out.SummaryOnly = v.SummaryOnly
 	out.Shallow = v.Shallow
 	out.OID = v.OID
 	out.Parents = snapshotSlice(v.Parents, func(v0 string) string { return v0 })

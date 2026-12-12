@@ -603,6 +603,7 @@ func (a *App) observeUIState(full bool) UIStateSnapshot {
 			repo.Pages = append(repo.Pages, page)
 			addJob("history", p.id, &p.historyJob)
 			addJob("detail", p.id, &p.detailJob)
+			addJob("commit-info", p.id, &p.metadataJob)
 			addJob("file", p.id, &p.fileJob)
 			addJob("tree", p.id, &p.treeJob)
 			addJob("search-context", p.id, &p.searchReading.job)

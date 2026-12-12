@@ -147,7 +147,7 @@ func (r processGitRunner) Stream(parent context.Context, q gitQuery, parse func(
 		result.Err = ErrLimit
 	case waitErr != nil:
 		failure := commandFailure(ctx, q.Operation, waitErr, stderr.String())
-		if errors.Is(failure, ErrObjectUnavailable) || readErr == nil {
+		if errors.Is(failure, ErrObjectUnavailable) || errors.Is(failure, context.DeadlineExceeded) || readErr == nil {
 			result.Err = failure
 		} else {
 			result.Err = readErr

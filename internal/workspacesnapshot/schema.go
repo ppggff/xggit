@@ -398,6 +398,7 @@ type AppReadingPrefs struct {
 }
 
 type GitreadCommit struct {
+	SummaryOnly    bool `json:",omitempty"`
 	Shallow        bool
 	OID            string
 	Parents        []string

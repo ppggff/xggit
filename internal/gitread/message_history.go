@@ -27,7 +27,7 @@ func (h *HistoryIndex) Resolve(ctx context.Context, r *Repo, q Query) (*HistoryI
 	if err != nil {
 		return nil, err
 	}
-	if h != nil && h.prefixOnly && h.Matches(r, q) && (!full.ExtendsPrefix(h) || r.MessageHistoryStamp(ctx) != h.prefixStamp) {
+	if h != nil && h.prefixOnly && h.Matches(r, q) && (!full.ExtendsPrefix(h) || h.query.MessageTraversal() && r.MessageHistoryStamp(ctx) != h.prefixStamp) {
 		return nil, errors.New("提交搜索来源已变化，请重新搜索")
 	}
 	return full, nil

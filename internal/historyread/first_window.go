@@ -11,6 +11,7 @@ import (
 // A PendingWindow continues precisely the indexed traversal that supplied the
 // first screen. It owns no running job and makes no changes to the first view.
 type PendingWindow struct {
+	remote []gitread.Commit
 	index  *gitread.HistoryIndex
 	cached *WindowResult
 	cache  *BranchWindows
@@ -25,6 +26,9 @@ func (req WindowRequest) CanStage(repo *gitread.Repo) bool {
 		(req.All || req.AutoLimit == -1 || req.AutoLimit >= 2000)
 }
 func (b *BranchWindows) First(ctx context.Context, repo *gitread.Repo, req WindowRequest, cursor string) (WindowResult, *PendingWindow, error) {
+	if req.CanStartRemote(repo) {
+		return firstRemote(ctx, repo, req)
+	}
 	if !req.CanStage(repo) {
 		w, err := ReadWindow(ctx, repo, req)
 		return w, nil, err
@@ -73,6 +77,12 @@ func (b *BranchWindows) First(ctx context.Context, repo *gitread.Repo, req Windo
 	var commits []gitread.Commit
 	if next.cached != nil {
 		commits = cloneBranchWindow(WindowResult{Commits: next.cached.Commits[start : start+count]}).Commits
+	} else if req.Compact {
+		var err error
+		commits, err = next.index.ReadSummaries(ctx, start, count, req.Previous)
+		if err != nil {
+			return WindowResult{}, nil, err
+		}
 	} else {
 		var err error
 		commits, _, err = next.index.Read(ctx, start, count)
@@ -92,6 +102,17 @@ func (n *PendingWindow) Complete(ctx context.Context, repo *gitread.Repo, req Wi
 	}
 	if n == nil || repo == nil || !n.index.Matches(repo, req.Query) || n.index.Binding() != gitread.BindingFromContext(repo.Context(ctx)) {
 		return WindowResult{}, fmt.Errorf("历史补全与原读取不匹配")
+	}
+	if n.remote != nil {
+		var data WindowResult
+		for n != nil {
+			var err error
+			data, n, err = n.Advance(ctx, repo, req)
+			if err != nil {
+				return WindowResult{}, err
+			}
+		}
+		return data, nil
 	}
 	if n.cached != nil {
 		w := cloneBranchWindow(*n.cached)

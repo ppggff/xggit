@@ -19,6 +19,9 @@ func historyCount(p *page, locale ...string) string {
 	if len(p.graph.Rows) < len(p.commits) {
 		count = groupedNumber(len(p.graph.Rows)) + " / " + count
 	}
+	if p.repo != nil && p.repo.Endpoint.Host != "" && p.more && p.historyStart == 0 && p.historyIndex.TotalKnown() && len(p.graph.Rows) == len(p.commits) {
+		return count + " / " + groupedNumber(p.historyIndex.Len()) + t(" 条")
+	}
 	if p.more || p.historyStart > 0 {
 		count += "+"
 	}

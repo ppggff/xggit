@@ -486,6 +486,9 @@ func (a *App) applyReadLifecycle(e *uiCommandExecution) error {
 		if v.route != "search.open" || v.origin == nil || v.origin.kind == "search" {
 			return fmt.Errorf("消息准备目标无效")
 		}
+		if v.message.messageRead != nil {
+			return a.loadMessageIntent(e, v.message)
+		}
 		if err := a.publishAuxiliary(e, v.message); err != nil {
 			return err
 		}
