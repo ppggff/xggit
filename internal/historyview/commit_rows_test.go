@@ -1,6 +1,7 @@
 package historyview
 
 import (
+	"regexp"
 	"testing"
 	"time"
 
@@ -68,5 +69,19 @@ func TestCommitRowsDimSharedHistoryWithoutDimmingExclusiveConnections(t *testing
 				t.Fatal("inconsistent dimming of graph connection", edge)
 			}
 		}
+	}
+}
+
+func TestBodyExcerptUsesAppliedMatchAndLeavesTitleIntact(t *testing.T) {
+	commits := []gitread.Commit{{OID: "a", Message: "First\n\n正文 xggitctl"}, {OID: "b", Message: "xggit\n\n正文 xggitctl"}}
+	doc := historyrow.Freeze(graph.Build(commits, nil).Rows, nil, nil, regexp.MustCompile("xggit"), nil)
+	model := NewCommitRows(doc, CommitStyle{}, nil)
+	r := model.Row(0)
+	if !r.BodyMatch || r.Subject != "First" || len(r.FindPreviewMatches) != 1 || model.Row(1).BodyMatch {
+		t.Fatal(r)
+	}
+	span := r.FindPreviewMatches[0]
+	if r.FindPreview[span.Start:span.End] != "xggit" {
+		t.Fatal(r.FindPreview)
 	}
 }

@@ -346,7 +346,11 @@ func (r *Runtime) RenderDetail(c *ui.Context, frame detailview.Snapshot) (Slots,
 			}
 		})
 		if v.CommentsOpen {
-			s.Comments = ui.Column(c).FillWidth().Height(min(float32(300), max(float32(170), area.Bounds().H*.45))).Shrink(0)
+			height := min(float32(300), max(float32(170), area.Bounds().H*.45))
+			if v.CommentsHeaderOnly {
+				height = 36
+			}
+			s.Comments = ui.Column(c).FillWidth().Height(height).Shrink(0)
 		}
 		body := func() {
 			if v.Error != "" {

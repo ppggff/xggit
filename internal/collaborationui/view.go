@@ -176,6 +176,13 @@ func Render(c *ui.Context, m Model, inputs ...*InputRuntime) []Action {
 			ui.Text(c, m.Error).TextColor(c.Theme().Danger)
 			return
 		}
+		if m.HeaderOnly() {
+			r := commentRenderer{model: m, inputRuntime: inputRuntime}
+			root.Padding(5, 10)
+			r.header(c)
+			actions = append(actions, r.actions...)
+			return
+		}
 		if m.Compact {
 			renderDetail()
 			return

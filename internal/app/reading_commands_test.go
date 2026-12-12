@@ -104,6 +104,9 @@ func readRun(t *testing.T, a *App, wait func(UICommandResult) UICommandResult, i
 func TestReadingCommandsRealGitModesStrictPathsAndFailure(t *testing.T) {
 	a, p, wait := readingFixture(t)
 	readRun(t, a, wait, "layout.detail", uiCommandArgs{Expanded: uiBool(true)})
+	if layout := a.UIState().Layout; layout.SidebarVisible || !layout.SidebarPreferredVisible || a.prefs.SidebarHidden {
+		t.Fatal("maximizing must only mask the global sidebar", layout)
+	}
 	if !p.detailFocus || p.detailsHidden {
 		t.Fatal("zoom")
 	}
@@ -123,6 +126,9 @@ func TestReadingCommandsRealGitModesStrictPathsAndFailure(t *testing.T) {
 	}
 	readRun(t, a, wait, "file.select", uiCommandArgs{Path: "other.txt"})
 	readRun(t, a, wait, "file.view", uiCommandArgs{Mode: "source"})
+	if !p.detailFocus || a.UIState().Layout.SidebarVisible {
+		t.Fatal("switching files lost the maximized layout")
+	}
 	if p.currentPath != "other.txt" || string(p.raw) != "new\n" || p.preview != 1 {
 		t.Fatal("file selection/source")
 	}

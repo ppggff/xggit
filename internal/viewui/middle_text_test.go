@@ -35,7 +35,7 @@ func TestMiddleFitWidthAndUTF8(t *testing.T) {
 	for _, width := range []float32{15, 30, 80, 120, 500} {
 		ui.NewTester(func(c *ui.Context) {
 			value := "ssh://用户@主机/项目/服务-api"
-			shown := middleFit(c, value, width, 11)
+			shown := MiddleFit(c, value, width, 11)
 			measured, _ := c.MeasureText(0, ui.Span{Text: shown, Size: 11})
 			if !utf8.ValidString(shown) || measured > width {
 				t.Fatal("invalid width/encoding", width, shown)

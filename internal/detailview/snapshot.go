@@ -68,7 +68,7 @@ type Values struct {
 	Reading                                                                                               Reading
 	Background, MenuBorder                                                                                ui.Color
 	MenuDecorated                                                                                         bool
-	CommentsOpen                                                                                          bool
+	CommentsHeaderOnly, CommentsOpen                                                                      bool
 	HasHistory, Empty, Disabled, Frozen, Working, FilesHidden, InfoOpen, ListOnly                         bool
 	Files, CommitInfoHeight                                                                               float32
 	Comparison, ComparisonTooltip, Subject, Message, OID, Author, AuthorTooltip, Date, DateTooltip, Error string

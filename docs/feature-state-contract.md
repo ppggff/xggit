@@ -216,3 +216,12 @@ Diff 的纵向偏移使用窗口逻辑点。相同布局恢复保存的偏移；
 `history.search` 可从本页完整的同范围载入历史重建普通文本结果。内存基线和匹配跨度属于运行时，默认没有缓存，换范围按已安装结果更新，重启按原查询独立读取，沿用 `appliedQuery` 与 `historyWindow`。展开信息沿用 `layout.panel` 的 `commit-info` 与页面的 `commitInfoOpen`，正文使用应用代码字体和大小。高亮由已应用的搜索条件与 `history.find` 的定位词派生，切页、切换提交或重启后按恢复的页面重新计算。父链接继续提交 `history.locate`。
 
 双击可见标签与 `page.top` 共用页面阅读操作。历史及文件历史回到当前已载入列表的第一行，代码搜索和 Blame 回到各自结果顶部，Todo 回到条目列表顶部，工作区和固定比较回到文件列表顶部。标签详情将正文纵向偏移归零。回顶保留选择、筛选与文件正文，默认阅读位置为顶部。列表位置从 `ui.state.repositories[].pages[].reading` 查询，Todo 沿用该页的 `collaboration.ListScroll`。工作区直接保存和恢复阅读位置。
+
+## 详情最大化与阅读界面
+
+- 最大化由当前标签持有。默认关闭，复用工作区 DetailFocus 和 `layout.detail` 的 `expanded` 参数。详情按钮和最大化时的标题栏还原按钮使用原页目标，`ui.state.repositories[].pages[].detailFocused` 返回该值。切文件、切换 Diff 或源码保留。切到别的标签只显示该标签自己的状态，重启直接安装已保存值。旧版放大状态同样适用。详情被关闭时退出最大化。明确发出 `ui.focus` 到历史、历史搜索、侧栏或侧栏过滤时，原焦点命令同时退出最大化。
+- 侧栏偏好仍属于应用，默认显示，`layout.panel` 的 `sidebar` 保存偏好。最大化只临时遮住侧栏，`ui.state.layout.sidebarVisible` 返回有效可见性，`sidebarPreferredVisible` 返回偏好。还原读取当下偏好，不强制显示，不覆盖分隔尺寸。显式聚焦被偏好隐藏的侧栏仍会按原命令保存显示偏好。文件列表开关仍用 `layout.panel` 的 `files`，`filesVisible`、`effectiveOptions`、`diffSplitPercent` 和 `diff.sources` 继续描述当前页。调整窗口和最大化不发布 `editor.configure`，不改增删标记设置。
+- 页签可见布局、引用明度、表格选中色、文件名省略、工具栏分隔与空态高度均由当前投影派生，不保存独立状态。切页与回顶仍用 `page.activate`、`page.top`，侧栏和文件选择沿用 `sidebar.navigate`、`file.select`，工作区范围沿用 `comparison.configure` 与页面 `scope`。文件名提示随已显示文档更新。重启只恢复原页面选择、范围和阅读位置。
+- 历史筛选以当前页的 `appliedQuery` 和 `inputDrafts` 为准。仅文字、类型和正则均相同时合并单一文本条件，定位和比较搜索除外。保留 `history.search`、`search.input`、`history.condition.remove` 和 `clipboard.copy`。正文命中摘录只体现已加载信息。快速跳转以 `navigation.select` 的当前选择呈现说明，可查询 `ui.state.navigator.selected`。两种展示均不改变查询和选择的原有恢复方式，不新增偏好。
+- 设置继续由 `settings.open`、`settings.edit`、`settings.apply` 和 `panel.close` 管理。预览仅使用应用设置草稿的代码字体和字号，读取 `ui.state.inputDrafts.settings`。分组和预览无额外保存项，切分类保留原草稿，重启沿用工作区的设置恢复。嵌入设置的关闭按钮沿用管理窗口原关闭流程。
+- 空评论标题的 `composer.start` 意图经原挂载提交 `collaboration.view` 的 `edit` 操作，沿用页面 `collaboration` 状态。是否紧凑由当前讨论目标、错误、历史、话题、编辑器与恢复状态派生，切换文件或重启均按原锚点及草稿重算，不重放新建或发布。

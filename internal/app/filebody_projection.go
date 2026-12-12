@@ -94,7 +94,7 @@ func (a *App) projectFileBodyText(c *ui.Context, owner *session, p *page) (fileB
 			if title := commits[i].Subject(); title != "" {
 				tip = title + "\n" + tip
 			}
-			options.DiffSources[i] = filebodyview.DiffSource{Label: role + " " + version + " · " + path, Tooltip: tip}
+			options.DiffSources[i] = filebodyview.DiffSource{Label: role + " " + version, Tooltip: tip}
 		}
 	}
 	if context := a.pageDiffContext(p); context == "full" {

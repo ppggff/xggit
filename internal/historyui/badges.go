@@ -153,8 +153,15 @@ func (p *pane) badges(c *ui.Context, row historyview.Row, width float32) {
 	shown := []int{}
 	widths := map[int]float32{}
 	for i, badge := range row.Badges {
-		w, _ := c.MeasureText(0, ui.Span{Text: badge.Label, Size: 10})
+		label := badge.Label
+		if badge.Icon == "tag" {
+			label = strings.TrimPrefix(label, "tag: ")
+		}
+		w, _ := c.MeasureText(0, ui.Span{Text: label, Size: 10})
 		w += 10
+		if badge.Icon != "" {
+			w += 14
+		}
 		gap := float32(0)
 		if len(shown) > 0 {
 			gap = 5
@@ -176,7 +183,17 @@ func (p *pane) badges(c *ui.Context, row historyview.Row, width float32) {
 	}
 	for _, index := range shown {
 		badge := row.Badges[index]
-		anchor := ui.Text(c.Key(row.Key+":"+badge.Key), badge.Label).FontSize(10).SingleLine().MaxWidth(widths[index]).Ellipsis("…").Shrink(0).Padding(1, 4).Radius(2).Background(badge.Background).Border(1, badge.Background).TextColor(badge.Color).Description(badge.Tooltip).Menu(func(m *ui.Menu) { p.referenceMenu(m, row.OID, badge.Key) })
+		anchor := ui.Row(c.Key(row.Key+":"+badge.Key)).Label(badge.Label).Width(widths[index]).Shrink(0).Padding(1, 4).Gap(3).AlignItems(ui.Center).Radius(2).Background(badge.Background).Border(1, badge.Background).Description(badge.Tooltip).Menu(func(m *ui.Menu) { p.referenceMenu(m, row.OID, badge.Key) })
+		anchor.Children(func() {
+			label := badge.Label
+			if badge.Icon != "" {
+				p.icon(c, badge.Icon).Size(11, 11).TextColor(badge.Color).PassThrough()
+				if badge.Icon == "tag" {
+					label = strings.TrimPrefix(label, "tag: ")
+				}
+			}
+			ui.Text(c, label).FontSize(10).SingleLine().MinWidth(0).Shrink(1).Ellipsis("…").TextColor(badge.Color).PassThrough()
+		})
 		p.hover(c, anchor, row, []historyview.Badge{badge})
 	}
 	if hidden := len(row.Badges) - len(shown); hidden > 0 {

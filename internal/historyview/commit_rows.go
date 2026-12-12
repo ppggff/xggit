@@ -68,6 +68,12 @@ func (s Snapshot) commitRow(i int) Row {
 	}
 	row.SubjectMatches = nonemptyRanges(d.Matches(row.Subject, true))
 	row.AuthorMatches = nonemptyRanges(d.Matches(row.Author, false))
+	if !s.values.LocateMode && !s.values.LocalSearch && len(row.SubjectMatches) == 0 && len(row.AuthorMatches) == 0 && row.MessageTooltip != row.Subject {
+		if start, end := d.FirstMessageMatch(row.MessageTooltip); end > start {
+			row.BodyMatch = true
+			return row.withMatch(row.MessageTooltip, start, end)
+		}
+	}
 	return row
 }
 func nonemptyRanges(pairs [][]int) []TextRange {

@@ -160,13 +160,43 @@ func (r *Runtime) markMenu(c *ui.Context, frame pageview.Header, report *Report)
 	})
 }
 
+// Keep native tabs (and their context menus) whenever there is space for
+// the titles or for a useful scrolling viewport. Reserve the fixed actions.
+func needsPageMenu(c *ui.Context, width float32, frame pageview.Header, tabs []pageview.Tab) bool {
+	if len(tabs) < 2 || width <= 0 || width >= viewui.WideTabBarMinWidth {
+		return false
+	}
+	v := frame.Values()
+	available := width - 10
+	for _, control := range []pageview.Control{v.Back, v.Forward, v.Close, v.Task} {
+		if control.Key != "" {
+			available -= 30
+		}
+	}
+	if len(frame.MarkMenu()) != 0 {
+		available -= 36
+	}
+	if available >= 260 {
+		return false
+	}
+	needed := -c.Theme().Space(1)
+	for _, t := range tabs {
+		w, _ := c.MeasureText(0, ui.Span{Text: t.Title, Font: v.Font, Size: v.FontSize, Weight: 600})
+		needed += w + 2*c.Theme().Space(3) + c.Theme().Space(1)
+		if needed > available {
+			return true
+		}
+	}
+	return false
+}
+
 func (r *Runtime) RenderHeader(c *ui.Context, frame pageview.Header) Report {
 	v := frame.Values()
 	report := Report{Scene: v.Scene, Token: v.Token}
 	tabs := frame.Tabs()
 	header := ui.Column(c.Key(v.TabsScene)).FillWidth()
 	width := header.Bounds().W
-	narrow := len(tabs) > 1 && width > 0 && width < viewui.WideTabBarMinWidth
+	narrow := needsPageMenu(c, width, frame, tabs)
 	header.Draw(func(_ *ui.Painter, rect ui.Rect) {
 		if width != rect.W {
 			c.Invalidate()

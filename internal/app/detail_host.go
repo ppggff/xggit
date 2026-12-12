@@ -12,6 +12,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"xggit/internal/collaboration"
+	"xggit/internal/collaborationview"
 	"xggit/internal/detailui"
 	"xggit/internal/detailview"
 	"xggit/internal/gitread"
@@ -20,6 +21,7 @@ import (
 )
 
 type detailFrame struct {
+	comments      collaborationview.Model
 	owner         *session
 	page, display *page
 	guard         commandKernelGuard
@@ -179,6 +181,10 @@ func (a *App) projectDetail(c *ui.Context, s *session, p *page, includeCommitInf
 		}
 		v.Comments = detailview.Control{Key: "collaboration-toggle", Label: tr(c, "评论"), Tooltip: tr(c, tip), IconColor: paletteIcon(c, "discussion", a), Selected: p.collaboration.Open}
 		v.CommentsOpen = p.collaboration.Open && !v.ListOnly
+		if v.CommentsOpen && includeCommitInfo {
+			f.comments = a.collaborationModel(s, p, true, nil, c.Locale())
+			v.CommentsHeaderOnly = f.comments.HeaderOnly()
+		}
 	}
 	v.Info.Tooltip = tr(c, "展开/收起完整 commit message、作者、提交者和父版本")
 	if d.commit.OID != "" {
@@ -200,13 +206,13 @@ func (a *App) projectDetail(c *ui.Context, s *session, p *page, includeCommitInf
 	b := Bookmark{Kind: "commit", Target: d.commit.OID, Label: a.short(d.commit.OID) + " " + d.commit.Subject()}
 	addMenu("commit", "收藏 / 取消收藏", "favorite.set", uiCommandArgs{Kind: b.Kind, Target: b.Target, Name: b.Label, Enabled: uiBool(bookmarkIndex(a.prefs.Stars[s.repo.Identity()], b) < 0)}, d.commit.OID == "")
 	addMenu("commit", "交换比较方向", "comparison.swap", uiCommandArgs{}, comparisonSwapDisabled(d) != "")
-	if v.HasHistory {
-		label, icon := "放大", "expand"
+	if readingPage(p) && !v.ListOnly {
+		label, icon := "最大化详情", "expand"
 		if p.detailFocus {
-			label, icon = "返回历史", "restore-detail"
+			label, icon = "还原布局", "restore-detail"
 		}
 		v.Expand = control(label, icon, "layout.detail", uiCommandArgs{Expanded: uiBool(!p.detailFocus)}, disabled)
-		v.Expand.Tooltip = tr(c, "放大详情或返回历史与详情分栏")
+		v.Expand.Tooltip = tr(c, label)
 	}
 	for _, role := range []string{"author", "committer"} {
 		name, email := d.commit.Author, d.commit.Email
@@ -401,7 +407,7 @@ func (a *App) detailView(c *ui.Context, s *session, p *page) {
 	f.display.infoSourceOwner, f.display.infoSourceScene, f.display.infoSourceDocument = f.display, v.Scene, v.DocumentID
 	slots, report := a.detailUI.RenderDetail(c, f.model)
 	if v.CommentsOpen {
-		slots.Comments.Children(func() { a.collaborationView(c, s, p, true) })
+		slots.Comments.Children(func() { a.renderCollaborationModel(c, s, p, f.comments) })
 	}
 	if !detailTargetPending(p) || f.display.loadingSnapshot {
 		slots.Files.Children(func() { a.filesView(c, f.display) })

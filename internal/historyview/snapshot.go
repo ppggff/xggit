@@ -80,11 +80,13 @@ type Edge struct {
 	Focused        bool
 }
 type Badge struct {
+	Icon                string
 	Key, Label, Tooltip string
 	Color, Background   ui.Color
 	Menu                []MenuItem
 }
 type Row struct {
+	BodyMatch                                                                                    bool
 	Dimmed                                                                                       bool
 	OID, Key, Subject, MessageTooltip, Author, Committer, AuthorTooltip, Date, DateTooltip, Hash string
 	SubjectMatches, AuthorMatches                                                                []TextRange
@@ -296,8 +298,8 @@ func (s Snapshot) Row(index int) Row {
 		}
 		if focus.Active && !focus.Badges && !row.Head {
 			for i := range row.Badges {
-				row.Badges[i].Color.A = 110
-				row.Badges[i].Background.A = 55
+				row.Badges[i].Color.A = 200
+				row.Badges[i].Background.A = 64
 			}
 		}
 	}

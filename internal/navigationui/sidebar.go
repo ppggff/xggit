@@ -131,6 +131,9 @@ func (r *Runtime) Sidebar(c *ui.Context, frame navigationview.Snapshot, commands
 				var outline ui.Color
 				if s.Cursor == i && !s.CursorIsFallback {
 					outline = c.Theme().Focus
+					if !p.list.FocusWithin(c) {
+						outline = c.Theme().Background.Mix(outline, .52)
+					}
 				}
 				// The one-point border is part of the fixed 12-point scrollbar gutter.
 				row := ui.Row(c.Key(item.NativeKey+":context")).FillWidth().MinWidth(0).Height(rowHeight).

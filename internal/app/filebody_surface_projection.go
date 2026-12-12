@@ -48,6 +48,9 @@ func (a *App) projectFileBodySurface(c *ui.Context, s *session, p *page) (fileBo
 	}
 	text := func(key string) string { return tr(c, key) }
 	v := filebodyview.Surface{Path: p.currentPath, BasePath: filepath.Base(p.currentPath), Loading: p.loadingSnapshot, FileMenuLabel: text("文件操作"), OptionsLabel: text("本页查看选项"), SeparatorLabel: text("文件工具栏分隔线"), Zoom: p.zoom, ImageX: p.imageX, ImageY: p.imageY, Markdown: p.preview == 2 && p.md != nil && strings.EqualFold(filepath.Ext(p.currentPath), ".md"), TOC: p.preview == 2 && p.md != nil && strings.EqualFold(filepath.Ext(p.currentPath), ".md"), HasImage: p.preview == 2 && p.hasImage()}
+	if v.Path == "" {
+		v.BasePath = ""
+	}
 	if file := p.file; file.Path == p.currentPath && file.Stats != nil {
 		if file.Stats.Binary {
 			v.FileStats = text("二进制")
@@ -100,13 +103,13 @@ func (a *App) projectFileBodySurface(c *ui.Context, s *session, p *page) (fileBo
 		if a.effectiveReadingOptions(p).Layout == 1 {
 			label, tip, icon, columns = text("单栏 Diff"), text("当前单栏 · 点击切换为双栏"), "diff-single", "2"
 		}
-		v.Columns = f.control(label, tip, icon, "editor.configure", uiCommandArgs{Columns: columns}, false, false)
+		v.Columns = f.control(label, tip, icon, "editor.configure", uiCommandArgs{Columns: columns}, false, columns == "1")
 		full := a.pageDiffContext(p) == "full"
 		direction, label, icon := "all", text("全文"), "diff-full"
 		if full {
 			direction, label, icon = "collapse", text("收起全文"), "diff-collapse"
 		}
-		v.Full = f.control(label, label, icon, "diff.expand", uiCommandArgs{Direction: direction, ProjectionToken: a.diffReadingToken(p)}, false, false)
+		v.Full = f.control(label, label, icon, "diff.expand", uiCommandArgs{Direction: direction, ProjectionToken: a.diffReadingToken(p)}, false, full)
 		if !full && len(p.fileBodyReadingValue().Diff.Revealed) > 0 {
 			v.Collapse = f.control(text("收起展开的上下文"), text("收起展开的上下文"), "diff-collapse", "diff.expand", uiCommandArgs{Direction: "collapse", ProjectionToken: a.diffReadingToken(p)}, false, false)
 		}
@@ -142,6 +145,9 @@ func (a *App) projectFileBodySurface(c *ui.Context, s *session, p *page) (fileBo
 	}
 	if p.message != "" {
 		v.Message = text(p.message)
+		if p.kind == "working" && p.message == "此范围没有文件改动" {
+			v.Message = fmt.Sprintf(text("%s范围内没有文件改动"), text(worktreeCommentScopeLabel(p.scope)))
+		}
 	}
 	v.HideContent = p.fileJob.busy && !hasDisplayedFile(p) || p.fileJob.err != "" && !p.hasDiff() && !p.hasSource() && p.module == nil && !p.hasImage() || len(p.files) == 0
 	if p.module != nil {

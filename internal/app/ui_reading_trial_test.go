@@ -1,0 +1,149 @@
+package app
+
+import (
+	"github.com/egoist/mygo/ui"
+	"testing"
+)
+
+func TestMaximizeReadingKeepsManualLayoutAndFocus(t *testing.T) {
+	a, s, p, tt := keyboardFixture(t)
+	for _, hidden := range []bool{false, true} {
+		a.prefs.SidebarHidden = hidden
+		settleKeyboard(tt)
+		before := a.effectiveReadingOptions(p)
+		count := len(a.commands.order)
+		if err := tt.Click("最大化详情"); err != nil {
+			t.Fatal(err, tt.Texts())
+		}
+		settleKeyboard(tt)
+		if !p.detailFocus || len(a.commands.order) != count+1 || mustUICommandResult(t, a, a.commands.order[count]).CommandID != "layout.detail" {
+			t.Fatal("maximize did not use layout.detail", a.error)
+		}
+		for _, label := range []string{"历史列表", "侧栏列表"} {
+			if _, ok := tt.Find(label); ok {
+				t.Fatal("still mounted", label)
+			}
+		}
+		if _, ok := tt.Find("文件列表"); !ok {
+			t.Fatal("file list must remain available")
+		}
+		if err := tt.Click("还原布局"); err != nil {
+			t.Fatal(err)
+		}
+		settleKeyboard(tt)
+		if p.detailFocus || a.prefs.SidebarHidden != hidden || a.UIState().Layout.SidebarVisible == hidden {
+			t.Fatal("restore changed sidebar preference")
+		}
+		if _, ok := tt.Find("历史列表"); !ok {
+			t.Fatal("missing history")
+		}
+		if _, ok := tt.Find("侧栏列表"); ok == hidden {
+			t.Fatal("wrong sidebar visibility")
+		}
+		narrow := ui.NewTester(a.view, 680, 580)
+		settleKeyboard(narrow)
+		if a.effectiveReadingOptions(p) != before || a.prefs.SidebarHidden != hidden || p.filesHidden || p.detailFocus {
+			t.Fatal("window resize changed a manual choice")
+		}
+	}
+	themeRun(t, a, "layout.detail", uiCommandArgs{Page: p.id, Expanded: uiBool(true)})
+	settleKeyboard(tt)
+	themeRun(t, a, "ui.focus", uiCommandArgs{Page: p.id, Target: "sidebar"})
+	settleKeyboard(tt)
+	if s.current() != p || p.detailFocus || a.UIState().Focus.Region != "sidebar" {
+		t.Fatal("explicit sidebar focus failed", a.UIState().Focus)
+	}
+}
+
+func TestUITrialDetailIsLocalToPage(t *testing.T) {
+	a, p, wait := readingFixture(t)
+	readRun(t, a, wait, "layout.detail", uiCommandArgs{Expanded: uiBool(true)})
+	readRun(t, a, wait, "code.search", uiCommandArgs{Query: uiText("e")})
+	if !a.UIState().Layout.SidebarVisible || !p.detailFocus {
+		t.Fatal("new search page inherited the hidden sidebar")
+	}
+	readRun(t, a, wait, "page.activate", uiCommandArgs{Page: p.id})
+	if !p.detailFocus || a.UIState().Layout.SidebarVisible {
+		t.Fatal("maximized history was not restored")
+	}
+	readRun(t, a, wait, "layout.detail", uiCommandArgs{Expanded: uiBool(false)})
+	if !a.UIState().Layout.SidebarVisible {
+		t.Fatal("restore did not reveal the sidebar")
+	}
+}
+
+func TestUITrialHistorySearchOnlyCombinesMatchingDraft(t *testing.T) {
+	a, p, _ := readingFixture(t)
+	var merged bool
+	tt := ui.NewTester(func(c *ui.Context) {
+		v := a.projectHistory(c, a.current(), p).model.Values()
+		merged = len(v.Conditions) == 1 && v.Conditions[0].Applied && len(v.FilterMenu) > 0
+	}, 950, 500)
+	tt.Frame()
+	if !merged {
+		t.Fatal("matching search and condition should share a row", p.query, p.queryKind, p.queryText)
+	}
+	p.queryText = "draft"
+	tt.Frame()
+	if merged {
+		t.Fatal("an unsubmitted draft obscured the applied condition")
+	}
+}
+
+func TestUITrialEmptyDiscussionPreservesComposer(t *testing.T) {
+	a, p, _ := collaborationFixture(t)
+	s := a.current()
+	p.collaboration.Open = true
+	tt := ui.NewTester(func(c *ui.Context) { a.detailView(c, s, p) }, 1000, 620)
+	settleKeyboard(tt)
+	if !a.collaborationModel(s, p, true, nil).HeaderOnly() {
+		t.Fatal("empty discussion should use one row")
+	}
+	if err := tt.Click("新建话题"); err != nil {
+		t.Fatal(err, tt.Texts())
+	}
+	settleKeyboard(tt)
+	m := a.collaborationModel(s, p, true, nil)
+	if m.HeaderOnly() || m.Publish != "thread.create" {
+		t.Fatal("composer lost after opening from header", m.Publish, a.error)
+	}
+}
+
+func TestUITrialSettingsGroupFitsDefaultDialog(t *testing.T) {
+	a, _, _ := collaborationFixture(t)
+	auxiliaryRun(t, a, "settings.open", uiCommandArgs{})
+	a.submitSettingsEdit("test", settingsEditRequest{Category: "reading"})
+	tt := ui.NewTester(a.managementView, 1000, 700)
+	settleKeyboard(tt)
+	footer, ok := tt.Find("保存")
+	if !ok {
+		t.Fatal("missing save")
+	}
+	for _, label := range []string{"固定栏", "命令结果自动换行", "代码预览"} {
+		r, ok := tt.Find(label)
+		if !ok || r.H <= 0 || r.Y+r.H > footer.Y-5 {
+			t.Fatal("setting clipped by footer", label, r, footer)
+		}
+	}
+}
+
+func TestMaximizeLeavesSingleColumnAndHiddenFilesAlone(t *testing.T) {
+	a, p, wait := readingFixture(t)
+	readRun(t, a, wait, "editor.configure", uiCommandArgs{Scope: "page", Columns: "1", WrapEditor: "diff", Wrap: uiBool(true)})
+	readRun(t, a, wait, "layout.panel", uiCommandArgs{Panel: "files", Visible: uiBool(false)})
+	opts := a.effectiveReadingOptions(p)
+	if opts.Layout != 1 || !opts.Wrap || !p.filesHidden {
+		t.Fatal("missing explicit single-column layout", opts)
+	}
+	for _, expanded := range []bool{true, false} {
+		readRun(t, a, wait, "layout.detail", uiCommandArgs{Expanded: uiBool(expanded)})
+		for _, width := range []int{740, 1340} {
+			tt := ui.NewTester(a.view, width, 720)
+			settleKeyboard(tt)
+			_, files := tt.Find("文件列表")
+			if files || !p.filesHidden || a.effectiveReadingOptions(p) != opts || p.detailFocus != expanded {
+				t.Fatalf("manual file layout changed at width %d", width)
+			}
+		}
+	}
+}

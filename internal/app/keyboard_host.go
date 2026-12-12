@@ -81,14 +81,14 @@ func (a *App) prepareNativeKeyboardComponents() {
 	if s == nil || s.repo == nil || a.workspaceModalOpen() || a.commands.panel.open {
 		return
 	}
-	if !a.prefs.SidebarHidden && s.unavailable == nil {
+	if !a.sidebarHidden() && s.unavailable == nil {
 		a.registerNativeKeyboard("repo/"+s.repo.Identity()+"/list", "sidebar", a.sidebarScene(s), "", "", 0)
 	}
 	p := s.current()
 	if p == nil {
 		return
 	}
-	if hasHistory(p) {
+	if hasHistory(p) && !p.detailFocus {
 		a.registerNativeKeyboard(pageFocusKey(p, "history-list"), "history", a.historyScene(s, p), "", "", 0)
 	}
 	a.registerNativeKeyboard(pageFocusKey(p, "file-list"), "files", a.fileTreeScene(s, p), "", "", 0)

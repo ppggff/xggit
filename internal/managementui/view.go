@@ -61,6 +61,11 @@ func Render(c *ui.Context, m Model, settings *settingsui.Runtime, connections *c
 		h = 700
 	}
 	width, height := min(float32(940), max(260, w-48)), min(float32(500), max(180, h-62))
+	// Keep the reading groups above the fixed footer, without changing
+	// dialog height when switching settings categories.
+	if m.Section == "settings" && w >= 910 {
+		height = min(float32(580), max(float32(180), h-62))
+	}
 	sideWidth := min(float32(142), width*0.32)
 	open := true
 	ui.Modal(c, &open, func() {
@@ -79,7 +84,7 @@ func Render(c *ui.Context, m Model, settings *settingsui.Runtime, connections *c
 						}
 					}
 					ui.Box(c).Grow(1)
-					if ui.Button(c.Key("close-management"), m.Labels.Close).FillWidth().Clicked() {
+					if m.Section != "settings" && ui.Button(c.Key("close-management"), m.Labels.Close).FillWidth().Clicked() {
 						r.Close = true
 					}
 				})
@@ -88,6 +93,7 @@ func Render(c *ui.Context, m Model, settings *settingsui.Runtime, connections *c
 					switch m.Section {
 					case "settings":
 						r.Settings = settings.Content(c, m.Settings, height)
+						r.Close = r.Settings.CloseManagement
 					case "catalog":
 						r.Catalog = connections.CatalogContent(c, m.Catalog, width-sideWidth-21, height)
 					case "drafts", "grants":

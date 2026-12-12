@@ -67,7 +67,7 @@ func ScrollingTabs(c *ui.Context, slot ui.Element, roster string, active int, na
 						}
 						tab.TextColor(t.Text).FontWeight(600).DrawOver(func(p *ui.Painter, r ui.Rect) {
 							inset, height := t.Space(1.5), t.Space(0.5)
-							p.Fill(ui.Rect{X: r.X + inset, Y: r.Y + r.H - height, W: r.W - 2*inset, H: height}, t.Accent, height/2)
+							p.Fill(ui.Rect{X: r.X + inset, Y: r.Y + r.H - height, W: r.W - 2*inset, H: height}, t.Focus, height/2)
 						})
 					} else if tab.Hovered() {
 						tab.TextColor(t.Text)

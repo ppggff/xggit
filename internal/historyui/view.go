@@ -34,7 +34,7 @@ func (r *Runtime) Render(c *ui.Context, frame historyview.Snapshot, commands his
 	}
 	area.Children(func() {
 		p.toolbar(c, v, width)
-		if len(v.Conditions) > 0 {
+		if len(v.Conditions) > 0 && !(len(v.Conditions) == 1 && v.Conditions[0].Applied) {
 			p.conditions(c, v, width)
 		}
 		if v.FiltersOpen {
@@ -147,12 +147,18 @@ func (p *pane) toolbar(c *ui.Context, v historyview.Values, width float32) {
 			if v.LocateMode || v.LocalSearch {
 				scope = v.FindScope
 			}
+			if len(v.Conditions) == 1 && v.Conditions[0].Applied && (v.Kind == "" || v.Kind == "commit") {
+				ui.Text(c, p.frame.Text("提交")).FontSize(11).TextColor(c.Theme().TextMuted).Shrink(0).Tooltip(v.Conditions[0].Tooltip).ContextMenu(func(m *ui.Menu) { p.menuItems(m, v, v.Conditions[0].Menu) })
+			}
 			input := p.textField(c, v, "query", v.Query).Description(scope).Grow(1).Shrink(1).Border(0, c.Theme().Border).Radius(0)
 			if input.FocusVisible() {
 				group.Border(1, c.Theme().Focus)
 			}
 			if !v.LocateMode && !v.LocalSearch {
 				p.searchKinds(c, v)
+			}
+			if width >= 760 && !v.LocalSearch && !v.LocateMode {
+				ui.Text(c, v.Count).FontSize(11).TextColor(c.Theme().TextMuted).Shrink(0).Tooltip(v.CountTooltip)
 			}
 			if v.Query.Value != "" {
 				p.control(c, v, v.ClearQuery)
@@ -206,7 +212,9 @@ func (p *pane) toolbar(c *ui.Context, v historyview.Values, width float32) {
 		if v.Shallow {
 			ui.Text(c, p.frame.Text("浅克隆")).FontSize(10).TextColor(c.Theme().Warning).Tooltip(p.frame.Text("仅显示本地已有历史；更早提交未包含在此克隆中"))
 		}
-		ui.Text(c, v.Count).FontSize(10).TextColor(c.Theme().TextMuted).Tooltip(v.CountTooltip)
+		if width < 760 || v.LocalSearch || v.LocateMode {
+			ui.Text(c, v.Count).FontSize(11).TextColor(c.Theme().TextMuted).Tooltip(v.CountTooltip)
+		}
 	}
 	if width < 760 {
 		ui.Row(c.Key("primary")).FillWidth().MinWidth(0).Padding(3, 5).Gap(4).AlignItems(ui.Center).Children(primary)

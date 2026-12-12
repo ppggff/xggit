@@ -44,11 +44,12 @@ type NumberReading struct {
 	Reading viewstate.InputReading
 }
 type Report struct {
-	Actions    []Action
-	Inputs     []Input
-	Numbers    []NumberReading
-	HasReading bool
-	X, Y       float32
+	CloseManagement bool
+	Actions         []Action
+	Inputs          []Input
+	Numbers         []NumberReading
+	HasReading      bool
+	X, Y            float32
 }
 type Runtime struct {
 	frame         settingsview.Snapshot
@@ -197,6 +198,64 @@ func (r *Runtime) job(c *ui.Context) {
 		ui.Text(c, v.Git.JobError).SingleLine().Ellipsis("…").FillWidth().TextColor(c.Theme().Danger).Padding(5).Tooltip(v.Git.JobErrorDetail)
 	}
 }
+
+// Both layouts mount each field once, using the same draft and reveal keys.
+func (r *Runtime) readingFields(c *ui.Context, frame settingsview.Snapshot, wide bool) {
+	v := frame.Values()
+	fields := frame.Fields()
+	column := func(wrap bool) {
+		gap := float32(6)
+		if wrap {
+			gap = 10
+		}
+		ui.Column(c).MinWidth(0).Gap(gap).Children(func() {
+			preview := func() {
+				ui.Text(c, frame.Text("代码预览")).Bold().Padding(5, 0, 0, 0)
+				ui.Column(c.Key("sample")).FillWidth().MinWidth(0).Clip().Padding(10).Gap(6).Radius(5).Background(c.Theme().Surface).Children(func() {
+					for _, line := range []string{"−  return 41", "+  return 42"} {
+						color := c.Theme().Success
+						if strings.HasPrefix(line, "−") {
+							color = c.Theme().Danger
+						}
+						ui.Text(c, line).Font(v.SampleFont).FontSize(v.SampleSize).TextColor(color).SingleLine().FillWidth().Clip()
+					}
+					ui.Text(c, frame.Text("func 示例() { return 42 }")).Font(v.SampleFont).FontSize(v.SampleSize).SingleLine().FillWidth().Clip()
+				})
+			}
+			if wrap && wide {
+				preview()
+			}
+			for _, f := range fields {
+				if settingsview.FieldCategory(f.Name) != "reading" || strings.HasSuffix(f.Name, "Wrap") != wrap {
+					continue
+				}
+				if f.Header != "" {
+					ui.Text(c, f.Header).Bold().Padding(5, 0, 0, 0)
+				}
+				var row ui.Element
+				if wrap || f.Label == "" {
+					row = ui.Column(c.Key(f.Name + ":row")).FillWidth().Children(func() { r.field(c, f) })
+				} else {
+					row = r.row(c.Key(f.Name+":row"), f.Label, func() { r.field(c, f) })
+				}
+				r.highlight(c, row, f.Name, v)
+			}
+			if wrap && !wide {
+				preview()
+			}
+		}).FillWidth()
+	}
+	if wide {
+		ui.Row(c).FillWidth().MinWidth(0).Gap(22).AlignItems(ui.Start).Children(func() {
+			ui.Column(c.Key("reading-controls")).Grow(1).Basis(0).MinWidth(0).Children(func() { column(false) })
+			ui.Column(c.Key("reading-preview")).Width(254).Shrink(0).Children(func() { column(true) })
+		})
+	} else {
+		column(false)
+		column(true)
+	}
+}
+
 func (r *Runtime) Render(c *ui.Context, frame settingsview.Snapshot) Report {
 	return r.render(c, frame, false, 0)
 }
@@ -286,7 +345,11 @@ func (r *Runtime) render(c *ui.Context, frame settingsview.Snapshot, embedded bo
 					if embedded {
 						scroll.FillHeight()
 					} else {
-						scroll.Height(min(float32(430), max(float32(80), height-225)))
+						limit := float32(430)
+						if v.Category == "reading" {
+							limit = 600
+						}
+						scroll.Height(min(limit, max(float32(80), height-225)))
 					}
 					scroll.Children(func() {
 						ui.Column(c).FillWidth().Gap(12).Children(func() {
@@ -301,6 +364,10 @@ func (r *Runtime) render(c *ui.Context, frame settingsview.Snapshot, embedded bo
 									ui.Text(c, frame.Text(category.Tooltip)).FontSize(12).TextColor(c.Theme().TextMuted).FillWidth()
 								}
 								break
+							}
+							if v.Category == "reading" {
+								r.readingFields(c, frame, embedded && width >= 910)
+								return
 							}
 							for _, field := range frame.Fields() {
 								if v.Category != "" && settingsview.FieldCategory(field.Name) != v.Category {
@@ -328,7 +395,7 @@ func (r *Runtime) render(c *ui.Context, frame settingsview.Snapshot, embedded bo
 								r.highlight(c, row, field.Name, v)
 								if field.Name == "autoUpdateCheckIntervalHours" {
 									ui.Row(c.Key("update-check")).FillWidth().Gap(8).AlignItems(ui.Center).Children(func() {
-										ui.Text(c, v.UpdateResult).FontSize(12).TextColor(c.Theme().TextMuted).MinWidth(0).Grow(1)
+										ui.Text(c, v.UpdateResult).FontSize(12).TextColor(c.Theme().TextMuted).MinWidth(0).Shrink(1)
 										if ui.Button(c.Key("check-now"), v.UpdateCheckLabel).Shrink(0).Tooltip(v.UpdateCheckReason).Disabled(v.UpdateCheckReason != "").Clicked() {
 											r.emit(CheckUpdates, "", "", "button")
 										}
@@ -348,9 +415,6 @@ func (r *Runtime) render(c *ui.Context, frame settingsview.Snapshot, embedded bo
 									r.emit(Diagnostics, "", "", "button")
 								}
 							}
-							if v.Category == "reading" {
-								ui.Text(c, frame.Text("func 示例() { return 42 }")).Font(v.SampleFont).FontSize(v.SampleSize).SingleLine().Clip()
-							}
 						})
 					})
 				})
@@ -364,6 +428,9 @@ func (r *Runtime) render(c *ui.Context, frame settingsview.Snapshot, embedded bo
 			}
 			ui.Row(c).FillWidth().Shrink(0).Gap(8).Justify(ui.End).Children(func() {
 				ui.Text(c, frame.Text("切换分类不会保存或丢弃修改")).FontSize(11).TextColor(c.Theme().TextMuted).SingleLine().Ellipsis("…").MinWidth(0).Grow(1)
+				if embedded && ui.Button(c.Key("close-management"), frame.Text("关闭")).Clicked() {
+					r.report.CloseManagement = true
+				}
 				if !embedded && ui.Button(c, frame.Text("取消")).Clicked() {
 					r.emit(Close, "", "", "button")
 				}

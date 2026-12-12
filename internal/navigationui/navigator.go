@@ -200,7 +200,7 @@ func (r *Runtime) Navigator(c *ui.Context, frame navigationview.Snapshot) Report
 					if candidate.Subtitle != "" {
 						height = 41
 					}
-					row := ui.Column(c.Key(candidate.Key)).FillWidth().MinWidth(0).Height(height).Padding(3, 9).Gap(1).Label(candidate.Title + " · " + candidate.KindLabel).Tooltip(candidate.Description)
+					row := ui.Column(c.Key(candidate.Key)).FillWidth().MinWidth(0).Height(height).Padding(3, 9).Gap(1).Label(candidate.Title + " · " + candidate.KindLabel).Description(candidate.Description)
 					row.OnClick(func() { p.action(base, navigationview.Activate, "", "", candidate.ID, "", "palette", false) })
 					row.HandleInput(func(event ui.InputEvent) bool {
 						if !n.NoRowHover && event.Kind == ui.InputPointerMove && !candidate.Disabled {
@@ -237,10 +237,19 @@ func (r *Runtime) Navigator(c *ui.Context, frame navigationview.Snapshot) Report
 							ui.Text(c, candidate.Subtitle).FontSize(10).TextColor(secondary).SingleLine().Ellipsis("…").MinWidth(0).FillWidth()
 						}
 					})
-				}).Height(min(listHeight, 336, max(29, height-164))).FillWidth().Label(frame.Text("跳转候选"))
+				}).Height(min(listHeight, 336, max(29, height-193))).FillWidth().Label(frame.Text("跳转候选"))
 			})
 
 			p.anchor.Track(c, &p.list, list)
+			description := ""
+			if n.Selected >= 0 && n.Selected < len(n.Rows) {
+				description = n.Rows[n.Selected].Description
+			}
+			// Fixed height keeps the selected row under the pointer while moving.
+			ui.Box(c).Height(1).FillWidth().Background(c.Theme().Border)
+			ui.Text(c.Key("selected-description"), strings.ReplaceAll(description, "\n", "  ·  ")).
+				FontSize(11).TextColor(c.Theme().TextMuted).FillWidth().Padding(3, 9).
+				Height(29).Clip().Tooltip(description)
 			if list.Changed() && selectedRow >= 0 && selectedRow < len(n.Rows) {
 				p.action(base, navigationview.Select, "", "", n.Rows[selectedRow].ID, "", "shortcut", false)
 			}

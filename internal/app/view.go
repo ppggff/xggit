@@ -184,7 +184,7 @@ func historyScope(s *session, locale ...string) (string, string) {
 		case p.kind == "todo":
 			label = t("Todo · 不按历史范围筛选")
 		case p.kind == "working":
-			label = t("未提交") + " · " + p.scope
+			label = t("未提交") + " · " + t(worktreeCommentScopeLabel(p.scope))
 		case p.kind == "search":
 			label = t("代码搜索结果")
 		case p.kind == "blame":

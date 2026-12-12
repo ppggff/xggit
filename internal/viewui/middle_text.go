@@ -9,13 +9,14 @@ func MiddleText(c *ui.Context, value string, size float32) ui.Element {
 	box := ui.Row(c).FillWidth().MinWidth(0).Clip().Tooltip(value)
 	width := box.Bounds().W
 	box.Children(func() {
-		shown := middleFit(c, value, width, size)
+		shown := MiddleFit(c, value, width, size)
 		ui.Text(c, shown).FontSize(size).SingleLine().Ellipsis("…").FillWidth().MinWidth(0).Description(value)
 	})
 	return box
 }
 
-func middleFit(c *ui.Context, value string, width, size float32) string {
+// MiddleFit clips the center of a path using the current font metrics.
+func MiddleFit(c *ui.Context, value string, width, size float32) string {
 	measure := func(s string) float32 {
 		w, _ := c.MeasureText(0, ui.Span{Text: s, Size: size})
 		return w

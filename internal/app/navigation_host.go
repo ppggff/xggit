@@ -290,7 +290,7 @@ func (a *App) releaseAbsentNavigationComponents() {
 		return
 	}
 	owner := a.current()
-	if owner == nil || owner.unavailable != nil || a.prefs.SidebarHidden || a.sidebarScene(owner) != a.navigationSidebarScene {
+	if owner == nil || owner.unavailable != nil || a.sidebarHidden() || a.sidebarScene(owner) != a.navigationSidebarScene {
 		for _, prior := range a.sessions.All() {
 			a.captureSidebarComponentReading(prior)
 		}

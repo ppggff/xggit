@@ -50,7 +50,7 @@ func (a *App) historyDetails(f *historyFrame, c *ui.Context, v *historyview.Valu
 		click := f.control(condition.label, icon, clickID, args, false, false)
 		remove := f.control(f.tr("移除筛选条件：")+condition.label, "close", "history.condition.remove", uiCommandArgs{Target: condition.key}, false, false)
 		menus = append(menus, historyview.MenuItem{Separator: true}, f.item(f.tr("复制条件"), "clipboard.copy", uiCommandArgs{Kind: "condition", Target: condition.key}, false, false), f.item(f.tr("移除此条件"), "history.condition.remove", uiCommandArgs{Target: condition.key}, false, false))
-		v.Conditions = append(v.Conditions, historyview.Condition{Key: click.Key, Label: label, Accessible: condition.label, Tooltip: tip, Icon: icon, LaneColor: laneColor, Remove: remove, Alternative: strings.HasPrefix(condition.key, "filter:"), Menu: menus})
+		v.Conditions = append(v.Conditions, historyview.Condition{Key: click.Key, Label: label, Accessible: condition.label, Tooltip: tip, Icon: icon, LaneColor: laneColor, Remove: remove, Alternative: strings.HasPrefix(condition.key, "filter:"), Applied: condition.key == "text" && !v.LocateMode && !v.LocalSearch && p.query.Kind == p.queryKind && p.query.Text == v.Query.Value && p.query.Regexp == p.searchRegexp, Menu: menus})
 		v.FilterMenu = append(v.FilterMenu, f.item(f.tr("移除 · ")+condition.label, "history.condition.remove", uiCommandArgs{Target: condition.key}, false, false))
 	}
 	if len(v.Conditions) > 0 {
@@ -89,7 +89,7 @@ func (a *App) historyBadgeValues(c *ui.Context, values []refBadge) []historyview
 		if !c.Theme().Dark {
 			bg, fg = lightBadgeColors(kind)
 		}
-		out = append(out, historyview.Badge{Key: badge.historyKey(), Label: badgeLabel(badge), Tooltip: badgeDescription(badge, c.Locale()), Background: a.themeColor("ref."+kind+".background", bg), Color: a.themeColor("ref."+kind+".text", fg)})
+		out = append(out, historyview.Badge{Key: badge.historyKey(), Label: badgeLabel(badge), Icon: map[string]string{"tag": "tag", "branch": "branch", "remote": "remote"}[kind], Tooltip: badgeDescription(badge, c.Locale()), Background: a.themeColor("ref."+kind+".background", bg), Color: a.themeColor("ref."+kind+".text", fg)})
 	}
 	return out
 }

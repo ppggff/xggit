@@ -209,7 +209,7 @@ func detailHostSource(r *Report, rel string, file *ast.File) {
 										}
 									}
 									if inner, ok := n.(*ast.CallExpr); ok {
-										allowed := []string{"a.pageHeaderView", "a.renderPageHeader", "a.historyView", "a.tagView", "a.blameView", "a.artifactView", "a.matchesView", "a.detailView", "a.collaborationView", "a.filesView", "a.fileView", "detailui.RenderWorkspace", "body.History.Children", "body.Detail.Children", "a.consumeDetailReport", "err.Error", "len"}
+										allowed := []string{"a.pageHeaderView", "a.renderPageHeader", "a.historyView", "a.tagView", "a.blameView", "a.artifactView", "a.matchesView", "a.detailView", "a.collaborationView", "a.renderCollaborationModel", "a.filesView", "a.fileView", "detailui.RenderWorkspace", "body.History.Children", "body.Detail.Children", "a.consumeDetailReport", "err.Error", "len"}
 										if !slices.Contains(allowed, callName(inner.Fun)) {
 											issue("slot closure executes business helper")
 										}

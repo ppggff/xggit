@@ -434,6 +434,9 @@ func (a *App) collaborationView(c *ui.Context, s *session, p *page, compact bool
 	if !compact && m.Error == "" {
 		a.projectTodoFind(c, s, p, &m)
 	}
+	a.renderCollaborationModel(c, s, p, m)
+}
+func (a *App) renderCollaborationModel(c *ui.Context, s *session, p *page, m collaborationui.Model) {
 	mount := a.bindCollaborationMount(s, p, &m, false)
 	a.collaborationInputMount = mount
 	a.collaborationInputRendered = true

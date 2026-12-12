@@ -135,16 +135,30 @@ type shellLayoutFrame struct {
 	requests     map[string]UICommandRequest
 }
 
+// Maximizing a detail is a page-local override, never a sidebar preference.
+func (a *App) maximizedDetail() *page {
+	if s := a.current(); s != nil && s.unavailable == nil {
+		if p := s.current(); p != nil && p.detailFocus && !p.detailsHidden && readingPage(p) {
+			return p
+		}
+	}
+	return nil
+}
+
+func (a *App) sidebarHidden() bool {
+	return a.prefs.SidebarHidden || a.maximizedDetail() != nil
+}
+
 func (a *App) shellLayoutToken() string {
 	owner := ""
 	if s := a.current(); s != nil {
 		owner = fmt.Sprintf("%p:%d:%t:%s", s, s.commandEpoch, s.unavailable != nil, s.unavailableError)
 	}
-	return preferenceKey([]any{a.shellScene(), owner, a.prefs.Sidebar, a.prefs.SidebarHidden, a.openJob.seq, a.openJob.busy})
+	return preferenceKey([]any{a.shellScene(), owner, a.prefs.Sidebar, a.sidebarHidden(), a.openJob.seq, a.openJob.busy})
 }
 func (a *App) projectShellLayout(c *ui.Context) shellLayoutFrame {
 	f := shellLayoutFrame{owner: a.current(), scene: a.shellScene(), token: a.shellLayoutToken(), requests: map[string]UICommandRequest{}}
-	v := shellview.Layout{Scene: f.scene, Token: f.token, HasRepository: f.owner != nil, Sidebar: a.prefs.Sidebar, SidebarHidden: a.prefs.SidebarHidden}
+	v := shellview.Layout{Scene: f.scene, Token: f.token, HasRepository: f.owner != nil, Sidebar: a.prefs.Sidebar, SidebarHidden: a.sidebarHidden()}
 	if s := f.owner; s != nil && s.unavailable != nil {
 		v.Unavailable = true
 		v.UnavailableTitle = tr(c, "仓库暂不可用")

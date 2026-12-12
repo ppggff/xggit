@@ -36,7 +36,7 @@ func (a *App) shellHeaderToken(themes []themeSummary) string {
 	if a.catalog.store != nil {
 		catalogRevision = a.catalog.store.Revision()
 	}
-	return preferenceKey([]any{a.shellScene(), a.shellRoster(), a.sessions.Selection(), active, detailsAvailable, detailsHidden, a.prefs.Sidebar, a.prefs.SidebarHidden, a.prefs.ToolbarSlots, a.prefs.ToolbarOrder, a.prefs.ToolbarUsage, a.workspacePanelOpen(), a.prefs.Theme, a.themeEditor.Open, a.prefs.Language, themes, fmt.Sprintf("%p", a.catalog.store), catalogRevision, a.sharedProfileDisabled()})
+	return preferenceKey([]any{a.shellScene(), a.shellRoster(), a.sessions.Selection(), active, detailsAvailable, detailsHidden, a.prefs.Sidebar, a.prefs.SidebarHidden, a.maximizedDetail() != nil, a.prefs.ToolbarSlots, a.prefs.ToolbarOrder, a.prefs.ToolbarUsage, a.workspacePanelOpen(), a.prefs.Theme, a.themeEditor.Open, a.prefs.Language, themes, fmt.Sprintf("%p", a.catalog.store), catalogRevision, a.sharedProfileDisabled()})
 }
 func (a *App) projectShellHeader(c *ui.Context, width float32) shellHeaderFrame {
 	themes := a.themeSummaries(c.Locale())
@@ -52,7 +52,7 @@ func (a *App) projectShellHeader(c *ui.Context, width float32) shellHeaderFrame 
 		}
 		return shellview.Control{Key: key, Label: tr(c, label), Tooltip: tr(c, label), Icon: icon, Color: color, Disabled: disabled}
 	}
-	v := shellview.HeaderValues{Scene: f.scene, Token: f.token, Roster: a.shellRoster(), Width: width, Sidebar: a.prefs.Sidebar, SidebarHidden: a.prefs.SidebarHidden, HasRepository: a.sessions.Len() > 0, Background: a.customThemeRegion(c.Theme(), "toolbar"), SidebarBackground: a.customThemeRegion(c.Theme(), "sidebar"), MenuDecorated: widgetDecorated(c, "action.border", a), MenuBorder: paletteWidget(c, "action.border", a)}
+	v := shellview.HeaderValues{Scene: f.scene, Token: f.token, Roster: a.shellRoster(), Width: width, Sidebar: a.prefs.Sidebar, SidebarHidden: a.sidebarHidden(), HasRepository: a.sessions.Len() > 0, Background: a.customThemeRegion(c.Theme(), "toolbar"), SidebarBackground: a.customThemeRegion(c.Theme(), "sidebar"), MenuDecorated: widgetDecorated(c, "action.border", a), MenuBorder: paletteWidget(c, "action.border", a)}
 	v.Font, v.FontSize = a.prefs.regionFont("chrome", "", 0)
 	repos := []shellview.Repository{}
 	repoLabels := repositoryLabels(a.sessions)
@@ -64,11 +64,15 @@ func (a *App) projectShellHeader(c *ui.Context, width float32) shellHeaderFrame 
 			v.Active = key
 		}
 	}
-	label := "收起侧栏"
-	if a.prefs.SidebarHidden {
-		label = "显示侧栏"
+	if p := a.maximizedDetail(); p != nil {
+		v.Toggle = control("还原布局", "restore-detail", "layout.detail", uiCommandArgs{Repository: a.repositoryCommandKey(f.owner), Page: p.id, Expanded: uiBool(false)}, false)
+	} else {
+		label := "收起侧栏"
+		if a.prefs.SidebarHidden {
+			label = "显示侧栏"
+		}
+		v.Toggle = control(label, "panel", "layout.panel", uiCommandArgs{Panel: "sidebar", Visible: uiBool(a.prefs.SidebarHidden)}, false)
 	}
-	v.Toggle = control(label, "panel", "layout.panel", uiCommandArgs{Panel: "sidebar", Visible: uiBool(a.prefs.SidebarHidden)}, false)
 	closeArgs := uiCommandArgs{}
 	if f.owner != nil {
 		closeArgs.Repository = a.repositoryCommandKey(f.owner)
@@ -164,7 +168,7 @@ func (a *App) projectShellHeader(c *ui.Context, width float32) shellHeaderFrame 
 		menu = append(menu, shellview.MenuItem{Control: control(entry.label, "", entry.id, args, (entry.id == "repo.close" || entry.id == "todo.open") && f.owner == nil)})
 	}
 	icons := []shellview.Icon{}
-	for _, name := range []string{"panel", "close", "plus", "search", "more", "folder", "code", "settings", "recent", "toc", "remote", "export", "detail"} {
+	for _, name := range []string{"panel", "restore-detail", "close", "plus", "search", "more", "folder", "code", "settings", "recent", "toc", "remote", "export", "detail"} {
 		icons = append(icons, shellview.Icon{Name: name, SVG: appIcons[name]})
 	}
 	labels := []shellview.Label{}

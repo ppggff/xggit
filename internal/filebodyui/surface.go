@@ -2,7 +2,9 @@ package filebodyui
 
 import (
 	"github.com/egoist/mygo/ui"
+	"strings"
 	"xggit/internal/filebodyview"
+	"xggit/internal/viewui"
 )
 
 func (n *native) control(c *ui.Context, control filebodyview.Control) {
@@ -111,6 +113,23 @@ func (n *native) choices(c *ui.Context, choices []filebodyview.Choice, compact b
 	}
 }
 
+func filePathHint(s filebodyview.Surface, sources [2]filebodyview.DiffSource) string {
+	lines := []string{s.Path}
+	if s.FileStats != "" {
+		lines = append(lines, s.FileStats)
+	}
+	for _, source := range sources {
+		if source.Label != "" {
+			lines = append(lines, source.Label, source.Tooltip)
+		}
+	}
+	return strings.Join(lines, "\n")
+}
+
+func toolbarDivider(c *ui.Context) {
+	ui.Box(c).Width(1).Height(14).Shrink(0).Background(c.Theme().Border)
+}
+
 // Render owns the complete file surface. The two slots are same-frame native
 // containers for the separately isolated Markdown component, never callbacks.
 func (r *Runtime) Render(c *ui.Context, frame filebodyview.Snapshot) Report {
@@ -131,15 +150,23 @@ func (r *Runtime) Render(c *ui.Context, frame filebodyview.Snapshot) Report {
 	area.Children(func() {
 		ui.Row(c.Key("file-toolbar")).FillWidth().MinWidth(0).Padding(3, 5).Gap(4).AlignItems(ui.Center).Children(func() {
 			n.control(c, surface.Panel)
+			if surface.Path == "" && surface.HideContent && surface.Error == "" {
+				return
+			}
+			tip := filePathHint(surface, frame.Options().DiffSources)
+			width := area.Bounds().W
 			label := surface.Path
-			if compact {
-				label = surface.BasePath
+			if width > 0 {
+				width = max(float32(24), width-395)
+				if compact {
+					label = surface.BasePath
+					width = max(float32(24), area.Bounds().W-290)
+				}
+				label = viewui.MiddleFit(c, label, width, 11)
+			} else {
+				width = 100000
 			}
-			width := float32(100000)
-			if compact {
-				width = max(float32(24), area.Bounds().W-304)
-			}
-			path := ui.Text(c.Key(values.DocumentID+":path:"+label), label).Selectable().MaxWidth(width).SingleLine().Ellipsis("…").MinWidth(0).Shrink(1).Grow(1).FontSize(11).Tooltip(surface.Path + "\n" + surface.FileStats)
+			path := ui.Text(c.Key(values.DocumentID+":path:"+label), label).Selectable().MaxWidth(width).SingleLine().Ellipsis("…").MinWidth(0).Shrink(1).Grow(1).FontSize(11).Tooltip(tip)
 			path.ContextMenu(func(m *ui.Menu) {
 				m.EditItems()
 				m.Separator()
@@ -162,9 +189,15 @@ func (r *Runtime) Render(c *ui.Context, frame filebodyview.Snapshot) Report {
 					options = append(options, item)
 				}
 			}
+			if !compact && surface.Columns.Key != "" {
+				toolbarDivider(c)
+			}
 			n.control(c, surface.Columns)
 			n.menuButton(c, "settings", surface.OptionsLabel, options)
 			n.choices(c, surface.Sides, true, surface.SidesLabel)
+			if !compact && surface.Previous.Key != "" {
+				toolbarDivider(c)
+			}
 			n.control(c, surface.Previous)
 			n.control(c, surface.Next)
 		})
