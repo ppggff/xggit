@@ -405,7 +405,7 @@ func (a *App) observeUIState(full bool) UIStateSnapshot {
 	if a.prefs.Layout == 1 {
 		columns = 1
 	}
-	v := UIStateSnapshot{Collaboration: a.collaborationUIState(), Restart: a.restartUIState(), UserShortcuts: a.userShortcutState(), CommandSequences: a.sequenceState(), CommandForm: a.commandFormState(), ExportNotice: a.exportNotice, Notifications: a.notificationUIState(), SettingsSession: a.settingsSession, CommandOutput: UICommandOutputState{ProjectionToken: a.commandOutputToken(), Bytes: len(runtime.panel.resultJSON), PreviewLimit: commandPreviewBytes, Limited: runtime.panel.outputLimited, Expanded: runtime.panel.outputExpanded}, Focus: a.keyboardSnapshot(), Themes: a.themeSummaries(a.prefs.Language), ThemePreview: a.themeEditor.Open && a.themeEditor.Preview, SSHProbe: SSHProbeState{a.sshProbeFor, a.sshProbeInfo, a.sshProbe.busy, a.sshProbe.err}, SSHConnections: a.sshConnections(), Git: a.gitUIState(), AppVersion: buildinfo.Version, Build: buildinfo.Build, Channel: buildinfo.Channel, Version: UICommandSchema, Repositories: []UIRepositoryState{}, Jobs: []UIJobState{}, Commands: commands, Error: a.applicationError(),
+	v := UIStateSnapshot{Collaboration: a.collaborationUIState(), Restart: a.restartUIState(), UserShortcuts: a.userShortcutState(), CommandSequences: a.sequenceState(), CommandForm: a.commandFormState(), ExportNotice: a.exportNotice, Notifications: a.notificationUIState(), SettingsSession: a.settingsSession, CommandOutput: UICommandOutputState{ProjectionToken: a.commandOutputToken(), Bytes: len(runtime.panel.resultJSON), PreviewLimit: commandPreviewBytes, Limited: runtime.panel.outputLimited, Expanded: runtime.panel.outputExpanded}, Focus: a.keyboardSnapshot(), Themes: a.themeSummaries(a.prefs.Language), ThemePreview: a.themeEditor.Open && a.themeEditor.Preview, SSHProbe: SSHProbeState{a.sshProbeFor, a.sshProbeInfo, a.sshProbe.busy, a.sshProbe.err}, SSHConnections: a.sshConnections(), Git: a.gitUIState(), AppVersion: buildinfo.Version, Build: buildinfo.Build, Channel: buildinfo.Channel, Version: UICommandSchema, Repositories: []UIRepositoryState{}, Jobs: []UIJobState{}, Commands: commands.users, Error: a.applicationError(),
 		Layout:         UILayoutState{InterfaceZoom: interfaceZoom(a.prefs.InterfaceZoom), Typefaces: cloneInterfaceFonts(a.prefs.Typefaces), TitlebarToken: a.titlebarSettingsToken(), ToolbarSlots: titlebar.SlotCount(a.prefs.ToolbarSlots), ToolbarActions: a.toolbarActionStates(), ToolbarFixedActions: toolbarStates(a.fixedToolbarActions()), ToolbarRecentActions: toolbarStates(a.recentToolbarActions()), Font: a.prefs.Font, FontSize: a.prefs.FontSize, TabSize: a.prefs.TabSize, SidebarVisible: !a.sidebarHidden(), SidebarPreferredVisible: !a.prefs.SidebarHidden, SidebarWidth: a.prefs.Sidebar, HistoryHeight: a.prefs.History, GraphLaneSpacing: historyview.NormalizeGraphLaneSpacing(a.prefs.GraphLaneSpacing), FilesWidth: a.prefs.Files, Theme: a.prefs.Theme, Language: language(a.prefs.Language), ListHoverDisabled: slices.Clone(a.prefs.ListHoverDisabled), DiffMarkerPosition: normalizedDiffMarkerPosition(a.prefs.DiffMarkerPosition), DiffColumns: columns, Wrap: a.prefs.Wrap, DiffWrap: a.prefs.Wrap, SourceWrap: sourceWrapValue(a.prefs.Wrap, a.prefs.SourceWrap), BlameWrap: a.prefs.BlameWrap, SearchContextWrap: a.prefs.SearchContextWrap, MarkdownCodeWrap: a.prefs.MarkdownCodeWrap, CommandOutputWrap: a.prefs.CommandOutputWrap, ShowWhitespace: a.prefs.ShowWhitespace, DiffContext: defaultDiffContext(a.prefs.DiffContext)},
 		CommandLibrary: a.commandLibraryStateFrom(commands), CommandDefinitions: a.definitionState(),
 		Panels: UIPanelState{a.commands.library.open, a.catalog.panel.Open, a.themeEditor.Open, a.ssh.Open, runtime.panel.open, a.settings, a.palette, a.actionView.open, a.diagnostic.open, a.updates.open, a.messageOpen, a.about.open},
@@ -641,24 +641,14 @@ func (a *App) observeUIState(full bool) UIStateSnapshot {
 		freshness[i] = v.Repositories[i].Freshness
 		v.Repositories[i].Freshness = UIRepositoryFreshness{}
 	}
-	// Builtin observation specs contain four varying scalar fields. Encode
-	// those directly instead of serializing the empty nested schema for every
-	// command on every state fence. User definitions retain the full encoding.
-	builtins := make([][4]string, 0, len(commands))
-	for i := range commands {
-		spec := &commands[i]
-		if spec.Definition.Origin != "builtin" {
-			break
-		}
-		builtins = append(builtins, [4]string{spec.ID, spec.Title, spec.Definition.Kind, spec.Disabled})
-	}
-	v.Commands = commands[len(builtins):]
+	// The state portion encodes just user commands (including an empty
+	// array). Builtins have their own fixed-width entry in the fingerprint.
 	hash := uiStateFingerprint(struct {
 		State       UIStateSnapshot
 		Collections []pageCollections
 		Builtins    [][4]string
-	}{v, collections, builtins})
-	v.Commands = commands
+	}{v, collections, commands.builtins})
+	v.Commands = nil // Only a public query returns a catalog.
 	for i := range v.Repositories {
 		v.Repositories[i].Freshness = freshness[i]
 	}

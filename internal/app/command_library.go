@@ -83,8 +83,8 @@ func (p *commandLibraryPanel) restore(v savedCommandLibrary) {
 	p.detailsVersion++
 }
 func (a *App) librarySpecs() []UICommandSpec { return a.librarySpecsFrom(a.UICommands()) }
-func (a *App) librarySpecsFrom(specs []UICommandSpec) []UICommandSpec {
-	byID := map[string]UICommandSpec{}
+func (a *App) libraryCommandsByID(specs []UICommandSpec) map[string]UICommandSpec {
+	byID := make(map[string]UICommandSpec, len(specs)+len(a.commands.definitions.drafts))
 	for _, s := range specs {
 		byID[s.ID] = s
 	}
@@ -98,6 +98,10 @@ func (a *App) librarySpecsFrom(specs []UICommandSpec) []UICommandSpec {
 		}
 		byID[id] = UICommandSpec{ID: id, Title: name + " · " + a.tr("草稿"), Definition: UICommandDefinitionInfo{Version: 1, Origin: "draft", Kind: d.Kind, Undo: UICommandUndoPolicy{Mode: "none"}}, Disabled: a.tr("请先保存定义后再运行")}
 	}
+	return byID
+}
+func (a *App) librarySpecsFrom(specs []UICommandSpec) []UICommandSpec {
+	byID := a.libraryCommandsByID(specs)
 	ids := slices.Sorted(maps.Keys(byID))
 	out := make([]UICommandSpec, 0, len(ids))
 	for _, id := range ids {
@@ -120,9 +124,9 @@ func (a *App) commandLibraryToken() string {
 		Query, Kind, Selected, Source string
 	}{p.open, p.query, commandLibraryKind(p.kind), p.selected, commandLibrarySource(p.source)}))
 }
-func libraryMatches(id, title, query string) bool {
+func libraryMatches(id, title string, words []string) bool {
 	haystack := strings.ToLower(id + " " + title)
-	for _, word := range strings.Fields(strings.ToLower(query)) {
+	for _, word := range words {
 		if !strings.Contains(haystack, word) {
 			return false
 		}
@@ -132,28 +136,41 @@ func libraryMatches(id, title, query string) bool {
 func (a *App) commandLibraryState() UICommandLibraryState {
 	return a.commandLibraryStateFrom(a.commandObservationSpecs())
 }
-func (a *App) commandLibraryStateFrom(specs []UICommandSpec) UICommandLibraryState {
+func (a *App) commandLibraryStateFrom(specs commandObservation) UICommandLibraryState {
 	p := &a.commands.library
-	v := UICommandLibraryState{ListY: p.list.Y, DetailsY: p.details.Y, Open: p.open, Query: p.query, Kind: commandLibraryKind(p.kind), Source: commandLibrarySource(p.source), Selected: p.snapshot().Selected, Token: a.commandLibraryToken(), Matching: []string{}}
-	defs := specs
-	if len(a.commands.definitions.entries) != 0 || len(a.commands.definitions.drafts) != 0 {
-		defs = a.librarySpecsFrom(specs)
+	v := UICommandLibraryState{ListY: p.list.Y, DetailsY: p.details.Y, Open: p.open, Query: p.query, Kind: commandLibraryKind(p.kind), Source: commandLibrarySource(p.source), Selected: p.snapshot().Selected, Token: a.commandLibraryToken()}
+	// Only user entries and drafts can override an existing ID. Keep the
+	// registry in its compact form even when editing a command.
+	var overrides map[string]UICommandSpec
+	if len(specs.users) != 0 || len(a.commands.definitions.drafts) != 0 {
+		overrides = a.libraryCommandsByID(specs.users)
 	}
-	v.Total = len(defs)
-	for _, d := range defs {
-		archived := false
-		if e := a.commands.definitions.entry(d.ID); e != nil && e.record != nil {
-			archived = e.record.Archived
+	capacity := len(overrides)
+	if v.Source != "user" && v.Source != "archived" {
+		capacity += len(specs.builtins)
+	}
+	v.Matching = make([]string, 0, capacity)
+	words := strings.Fields(strings.ToLower(p.query))
+	add := func(id, title, kind, origin string, archived bool) {
+		v.Total++
+		if (v.Source == "archived") != archived || v.Source == "builtin" && origin != "builtin" || v.Source == "user" && origin == "builtin" {
+			return
 		}
-		if v.Source == "archived" && !archived || v.Source != "archived" && archived || v.Source == "builtin" && d.Definition.Origin != "builtin" || v.Source == "user" && d.Definition.Origin == "builtin" {
-			continue
+		if v.Kind != "all" && v.Kind != kind {
+			return
 		}
-		if v.Kind != "all" && v.Kind != d.Definition.Kind {
-			continue
+		if len(words) == 0 || libraryMatches(id, title+" "+a.tr(title), words) {
+			v.Matching = append(v.Matching, id)
 		}
-		if p.query == "" || libraryMatches(d.ID, d.Title+" "+a.tr(d.Title), p.query) {
-			v.Matching = append(v.Matching, d.ID)
+	}
+	for _, b := range specs.builtins {
+		if _, shadowed := overrides[b[0]]; !shadowed {
+			add(b[0], b[1], b[2], "builtin", false)
 		}
+	}
+	for id, spec := range overrides {
+		e := a.commands.definitions.entry(id)
+		add(id, spec.Title, spec.Definition.Kind, spec.Definition.Origin, e != nil && e.record != nil && e.record.Archived)
 	}
 	sort.Strings(v.Matching)
 	v.SelectedMissing = !a.libraryKnows(v.Selected)

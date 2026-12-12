@@ -375,7 +375,7 @@ func (r *definitionRuntime) restoreDrafts(v savedDefinitionDrafts) {
 }
 func (a *App) userCommandSpecs() []UICommandSpec {
 	r := &a.commands.definitions
-	out := []UICommandSpec{}
+	out := make([]UICommandSpec, 0, len(r.entries))
 	for _, e := range r.entries {
 		spec := UICommandSpec{ID: e.id, Title: e.name, Definition: UICommandDefinitionInfo{Contract: contract(availableUserSequence, stateDefinitions, resultSequence).info(), Version: 1, Kind: e.kind, Origin: "user", Undo: UICommandUndoPolicy{Mode: "none"}}, Disabled: a.sequenceDisabled(e.id)}
 		if len(e.issues) > 0 {

@@ -123,6 +123,8 @@ Diff 行级现场标记的细线覆盖正文与行号槽，颜色随窗口主题
 
 侧栏过滤、模式、排序、各组折叠和请求光标继续归当前页面。切文件保持原页取值，切页或重启直接恢复该页原值，不重放操作。未设置的远程组默认折起，过滤时沿用独立的折叠集合。排序副本、匹配数和有效光标均为运行时派生值，不增加设置。继续用 `sidebar.configure`、`sidebar.navigate`、`tree.expand` 和 `favorite.set`，从 `ui.state.repositories[].pages[].sidebar` 查询 `preferences`、`collapsed`、`filteredCollapsed`、`requestedCursor`、`cursor` 与 `token`。
 
+命令库的来源、类别、搜索、所选命令与草稿仍沿用原工作区状态和默认值，切仓库、页面或文件不丢失未保存草稿。恢复时只安装已有状态，不执行定义。内置命令摘要和按 ID 合并的临时目录仅在本次查询有效，不新增设置。沿用 `commands.library.open`、`commands.library.filter`、`commands.library.select`、`ui.commands` 以及 `ui.state` 的 `commandLibrary`、`commandDefinitions` 与 `commands`。
+
 ## 应用主题
 
 主题属于应用偏好，默认使用内置「深色」（空 ID）。切换仓库、页面或文件沿用当前主题，重启从设置恢复。右上角「⋯ → 主题」和「设置 → 通用与外观」共用 `ui.state.themes` 的选项和顺序。标题栏勾选 `ui.state.layout.theme` 对应的生效主题，选择时通过 `theme.select` 立即保存。设置通过 `settings.edit` 和 `settings.apply` 编辑和保存。快捷切换保留已编辑的主题和其他设置草稿，设置中未编辑的主题字段同步更新。

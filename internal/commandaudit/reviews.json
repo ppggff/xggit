@@ -6272,9 +6272,9 @@
       "reason": "H12：启动Core加载当前commands目录Store及原始记录；存储不可用保留错误，不重放步骤。"
     },
     "internal/app/command_definition_drafts.go:*App.userCommandSpecs": {
-      "digest": "f52274e32871b2473763adc3cd05c8930839d8f1331e6f2aba88ac07d9e84697",
+      "digest": "8585246bb781f2d58795f1898b8ff5d7f7ec83f3ebd012f36e13a538c98aa377",
       "kind": "execution",
-      "reason": "G2b2b：preset/composite公开原编译计划状态/屏障合同，元数据脱离；不执行定义、提交草稿或改变禁用原因。"
+      "reason": "G2b2b：preset/composite公开原编译计划状态/屏障合同，元数据脱离；不执行定义、提交草稿或改变禁用原因。 按当前定义条数预留独立结果，保留空数组、发布顺序、归档原因、参数和撤销模式。"
     },
     "internal/app/command_definition_drafts.go:*definitionDraft.compile": {
       "digest": "dee3837e775010ebc1430f4fb4f5c51a6ca27c9dc1e79c01199e9e362f8ab8bf",
@@ -6422,9 +6422,9 @@
       "reason": "H12：纯构造库filter/selected/visible事实，session由具体准备计划填入。"
     },
     "internal/app/command_library.go:libraryMatches": {
-      "digest": "ddec723e5f07dca79fdf7795813a77ad9f6cb0e38d5896761de01853a33342bc",
+      "digest": "f85864f2ac75809f5becf17cdfe6c077fcdc94ec92dd9a9f421520bddc64cafb",
       "kind": "execution",
-      "reason": "H12：纯大小写/分词筛选，不暗中执行业务查询。 只对非空搜索词检索标题和 ID，命令类型继续由调用方筛选。"
+      "reason": "H12：纯大小写/分词筛选，不暗中执行业务查询。 只对非空搜索词检索标题和 ID，命令类型继续由调用方筛选。 按本次查询预先转为小写的词列表，逐一检查 ID 及标题的连续子串，不缓存语言或过滤状态。"
     },
     "internal/app/command_library.go:prepareCommandLibraryFilter": {
       "digest": "0c4188128d2b3ee253ac810ec3c9b209604763eaba75ff4f838ad68344411087",
@@ -11258,13 +11258,13 @@
     },
     "internal/app/command_library.go:*App.commandLibraryStateFrom": {
       "kind": "execution",
-      "digest": "394a34805625b8d48c984ce4fced23de09972cdaac0ffe4f326dc655606d7e82",
-      "reason": "2026-11-12：复用一次目录投影计算匹配数量，原token及筛选语义保持。 仅有内置项时从同一组命令定义投影匹配 ID；自定义和草稿的覆盖、排序及准入沿用原路径。"
+      "digest": "d4f8d379073b4a85d9f3392c5966ecd60ade751f1d5acc05dba0af1268049723",
+      "reason": "2026-11-12：复用一次目录投影计算匹配数量，原token及筛选语义保持。 仅有内置项时从同一组命令定义投影匹配 ID；自定义和草稿的覆盖、排序及准入沿用原路径。 内置项只取紧凑字段，用户定义与草稿按原 ID 覆盖规则处理。总数、来源、归档、类型、查询和选中项仍由一次观测给出，最终按 ID 排序。"
     },
     "internal/app/command_library.go:*App.librarySpecsFrom": {
       "kind": "execution",
-      "digest": "2a9d2f4d3e20070c038c52014da647e67a23b909756c6879f17e2473be4e8dc7",
-      "reason": "2026-11-12：输入目录仅用于查询合并和排序，用户草稿规则保持，无业务写入。"
+      "digest": "906d26228f4146c9689bcc7754749ba0243e308e5a052ebb4576e71bc3f46ef0",
+      "reason": "2026-11-12：输入目录仅用于查询合并和排序，用户草稿规则保持，无业务写入。 委托同一未保存草稿合并逻辑，展示目录保留全部元数据和原排序，临时映射仅在本次查询内读取。"
     },
     "internal/app/command_registry.go:commandDefinition.usesDomainArguments": {
       "kind": "execution",
@@ -11313,8 +11313,8 @@
     },
     "internal/app/ui_state.go:*App.observeUIState": {
       "kind": "execution",
-      "digest": "9a8cd621f679a09d6b56ca9334d2b3869b5d6805344ce82b2c12b8339cc4eec6",
-      "reason": "ui.state 在一次只读观察中分别给出侧栏当前显示状态与长期偏好，页面最大化沿用 detailFocused。 只克隆可用的工作区计数，不在查询时触发 Git 或改写页面。 imageFit 是页面标量的只读观察，不读取位图或触发重新布局。"
+      "digest": "613549057748ff35d1f5b6bd143baf8c9f64b4cc7813b26d53f12d0671d77415",
+      "reason": "ui.state 在一次只读观察中分别给出侧栏当前显示状态与长期偏好，页面最大化沿用 detailFocused。 只克隆可用的工作区计数，不在查询时触发 Git 或改写页面。 imageFit 是页面标量的只读观察，不读取位图或触发重新布局。 摘要继续按原顺序编码完整用户命令和内置四元组。内部观测不导出残缺命令目录，公开查询仍单独取得完整的隔离定义。"
     },
     "internal/app/ui_state.go:cloneUIQuery": {
       "kind": "execution",
@@ -11338,8 +11338,8 @@
     },
     "internal/app/ui_state_observation.go:*App.commandObservationSpecs": {
       "kind": "execution",
-      "digest": "75c7b1023503f78bd12c5a663cf4b69957cf36df9a2796106a62065945977931",
-      "reason": "每次按原注册顺序获取单条只读元数据，当场计算标题与当前可用性。公开命令完整定义和用户命令保持独立。"
+      "digest": "c9f1abc69600b9c8d7fb29669c855b71ebf230da38b723351ac2501859cd072a",
+      "reason": "每次按原注册顺序获取单条只读元数据，当场计算标题与当前可用性。公开命令完整定义和用户命令保持独立。 直接填充注册顺序下的 ID、本地化标题、种类和当前禁用原因四元组。用户定义仍取完整动态规范，空用户集合继续编码为空数组。"
     },
     "internal/app/ui_state_observation.go:*App.uiStateToken": {
       "kind": "execution",
@@ -13610,6 +13610,11 @@
       "kind": "execution",
       "reason": "仅对指定的完整提交 ID 收集新徽标值，使用与表格相同的排序及上游逻辑，不创建菜单或持有操作权限。",
       "digest": "059e2fc23cc86f4b0f39c57f227d698877e27de40f4c8b9821d75ef05131ae90"
+    },
+    "internal/app/command_library.go:*App.libraryCommandsByID": {
+      "kind": "execution",
+      "reason": "在新建目录中按 ID 合并传入定义与可展示的草稿，跳过已归档或未改动的草稿。只读原记录，不调用执行、保存或恢复入口。",
+      "digest": "a08b1223e8f0476d86ab06764844c30911221444b6f51864525ff51749de3fc3"
     }
   },
   "commands": {

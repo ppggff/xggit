@@ -73,19 +73,23 @@ func (c *pageObservationCache) fingerprints(p *page) (string, string) {
 
 func (a *App) uiStateToken() UIStateToken { return a.observeUIState(false).Token }
 
-// Builtin schemas/contracts are immutable after registration, not live model
-// state. Observe their dynamic availability without cloning those schemas.
-// Public ui.commands and ui.state continue to return the complete catalog.
-func (a *App) commandObservationSpecs() []UICommandSpec {
+// Builtins contribute only these four fields, in registry order, to the
+// state fingerprint. User definitions retain their full dynamic schema.
+type commandObservation struct {
+	builtins [][4]string // ID, localized title, kind, disabled reason
+	users    []UICommandSpec
+}
+
+func (a *App) commandObservationSpecs() commandObservation {
 	n := commandObservationCount()
-	out := make([]UICommandSpec, 0, n)
+	builtins := make([][4]string, n)
 	for i := range n {
 		d := commandObservationDefinition(i)
 		kind := "action"
 		if d.handler.query() {
 			kind = "query"
 		}
-		out = append(out, UICommandSpec{ID: d.ID, Title: a.tr(d.Title), Disabled: a.commandDisabled(d), Definition: UICommandDefinitionInfo{Origin: "builtin", Kind: kind}})
+		builtins[i] = [4]string{d.ID, a.tr(d.Title), kind, a.commandDisabled(d)}
 	}
-	return append(out, a.userCommandSpecs()...)
+	return commandObservation{builtins: builtins, users: a.userCommandSpecs()}
 }
