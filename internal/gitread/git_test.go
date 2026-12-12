@@ -366,7 +366,7 @@ func TestAuthorAndCommitterIdentityInHistoryAndBlame(t *testing.T) {
 		t.Fatal(err)
 	}
 	co, err := r.Commit(context.Background(), r.Head)
-	if err != nil || co.Email != "alice@example.test" || co.CommitterEmail != "test@example.test" || co.Committer != "Test" || co.Message != "Identity\n\nBody" {
+	if err != nil || co.Identity().Email != "alice@example.test" || co.Identity().CommitterEmail != "test@example.test" || co.Identity().Committer != "Test" || co.Message != "Identity\n\nBody" {
 		t.Fatalf("%+v %v", co, err)
 	}
 	lines, err := r.Blame(context.Background(), r.Head, "identity.txt")
@@ -374,7 +374,7 @@ func TestAuthorAndCommitterIdentityInHistoryAndBlame(t *testing.T) {
 		t.Fatal(lines, err)
 	}
 	for _, l := range lines {
-		if l.Email != co.Email || l.CommitterEmail != co.CommitterEmail || l.Committer != co.Committer || l.Time != co.Time || l.CommitTime != co.CommitTime {
+		if l.Email != co.Identity().Email || l.CommitterEmail != co.Identity().CommitterEmail || l.Committer != co.Identity().Committer || l.Time != co.Time || l.CommitTime != co.Identity().CommitTime {
 			t.Fatalf("%+v vs %+v", l, co)
 		}
 	}

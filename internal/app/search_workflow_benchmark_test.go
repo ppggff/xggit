@@ -43,7 +43,7 @@ func TestRealRepositorySearchWorkflow(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, q := range []gitread.Query{{Tips: s.tips(s.current()), Text: "fix", Kind: "提交信息"}, {Tips: s.tips(s.current()), Text: identityQuery(co.Author, co.Email), Kind: "作者"}} {
+	for _, q := range []gitread.Query{{Tips: s.tips(s.current()), Text: "fix", Kind: "提交信息"}, {Tips: s.tips(s.current()), Text: identityQuery(co.Author, co.Identity().Email), Kind: "作者"}} {
 		start = time.Now()
 		index, e := r.HistoryIndex(ctx, q)
 		if e != nil {

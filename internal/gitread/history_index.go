@@ -19,9 +19,8 @@ func EqualCommitWindows(a, b []Commit) bool {
 	for i := range a {
 		x, y := &a[i], &b[i]
 		if x.OID != y.OID || x.originalSummary != y.originalSummary || x.SummaryOnly != y.SummaryOnly ||
-			x.Shallow != y.Shallow || x.Time != y.Time || x.CommitTime != y.CommitTime ||
-			x.Author != y.Author || x.Email != y.Email || x.Committer != y.Committer ||
-			x.CommitterEmail != y.CommitterEmail || x.Message != y.Message ||
+			x.Shallow != y.Shallow || x.Time != y.Time || x.Identity() != y.Identity() ||
+			x.Author != y.Author || x.Message != y.Message ||
 			(x.Parents == nil) != (y.Parents == nil) || !slices.Equal(x.Parents, y.Parents) {
 			return false
 		}
@@ -270,7 +269,7 @@ func readHistoryBatches(ctx context.Context, path string, ids []string, batch in
 	if len(ids) <= max(1, batch) {
 		return readHistoryObjectBatch(ctx, path, ids)
 	}
-	var all []Commit
+	all := make([]Commit, 0, len(ids))
 	for len(ids) > 0 {
 		n := min(len(ids), max(1, batch))
 		cs, err := readHistoryObjectBatch(ctx, path, ids[:n])
@@ -289,24 +288,18 @@ func readHistoryObjectBatch(ctx context.Context, path string, ids []string) ([]C
 	if len(ids) == 0 {
 		return nil, nil
 	}
-	var cs []Commit
+	cs := make([]Commit, 0, len(ids))
 	args := []string{"log", "--no-walk=unsorted", "--no-show-signature", "-z", "--format=" + historyRecordFormat, "--stdin", "--"}
 	err := streamHistoryCommand(ctx, path, args, strings.NewReader(strings.Join(ids, "\n")+"\n"), func(out io.Reader) error {
-		var parseErr error
-		cs, parseErr = parseHistoryStream(out)
-		return parseErr
+		return scanHistoryCommits(out, func(c Commit) { cs = append(cs, c) })
 	})
 	if err != nil {
 		return nil, err
 	}
-	// Git must return every requested object in precisely the snapshot's order.
-	if len(cs) != len(ids) {
-		return nil, errors.New("提交数据不完整")
-	}
-	for i := range cs {
-		if cs[i].OID != ids[i] {
-			return nil, errors.New("提交顺序与历史索引不一致")
-		}
+	// A failed Git process can also produce an empty or short stream.
+	// Preserve its diagnostic before enforcing the snapshot contract.
+	if err := linkHistoryIDs(cs, ids); err != nil {
+		return nil, err
 	}
 	return cs, nil
 }
@@ -334,20 +327,68 @@ func parseHistoryStream(r io.Reader) ([]Commit, error) {
 	if err != nil {
 		return nil, err
 	}
-	return result, nil
+	return result, linkHistoryIDs(result, nil)
 }
+
+// Only link equal IDs in unpublished rows. Git determines the parent list
+// even when the first parent happens to be the next result.
+func linkHistoryIDs(result []Commit, ids []string) error {
+	if ids != nil && len(result) != len(ids) {
+		return errors.New("提交数据不完整")
+	}
+	for i := range result {
+		if ids != nil {
+			if result[i].OID != ids[i] {
+				return errors.New("提交顺序与历史索引不一致")
+			}
+			result[i].OID = ids[i]
+		}
+		if i > 0 {
+			parents := result[i-1].Parents
+			if len(parents) > 0 && parents[0] == result[i].OID {
+				parents[0] = result[i].OID
+			}
+		}
+	}
+	return nil
+}
+
+// Pool only short, repeated names and email addresses within this Git stream.
+// Never retain a scanner buffer or normalize identity bytes.
+type historyIdentities map[string]string
+
+func (names historyIdentities) intern(raw []byte) string {
+	if len(raw) > 256 {
+		return string(raw)
+	}
+	if s, ok := names[string(raw)]; ok {
+		return s
+	}
+	s := string(raw)
+	if len(names) < 512 {
+		names[s] = s
+	}
+	return s
+}
+
 func scanHistoryCommits(r io.Reader, yield func(Commit)) error {
 	scanner := bufio.NewScanner(r)
 	scanner.Split(splitHistoryField)
 	scanner.Buffer(make([]byte, 64<<10), MaxOutput+1)
 	var record [9]string
+	names := make(historyIdentities)
 	fields, size := 0, 0
 	for scanner.Scan() {
 		size += len(scanner.Bytes()) + 1
 		if size > MaxOutput {
 			return ErrLimit
 		}
-		record[fields] = scanner.Text()
+		switch fields {
+		case 2, 3, 5, 7:
+			record[fields] = names.intern(scanner.Bytes())
+		default:
+			record[fields] = scanner.Text()
+		}
 		fields++
 		if fields == len(record) {
 			c, err := commitFields(record)

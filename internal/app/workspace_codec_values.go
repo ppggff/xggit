@@ -804,33 +804,35 @@ func decodeAppReadingPrefs(v workspacesnapshot.AppReadingPrefs) readingPrefs {
 }
 func encodeGitreadCommit(v gitread.Commit) workspacesnapshot.GitreadCommit {
 	var out workspacesnapshot.GitreadCommit
+	id := v.Identity()
 	out.SummaryOnly = v.SummaryOnly
 	out.Shallow = v.Shallow
 	out.OID = v.OID
 	out.Parents = snapshotSlice(v.Parents, func(v0 string) string { return v0 })
 	out.Author = v.Author
-	out.Email = v.Email
-	out.Committer = v.Committer
-	out.CommitterEmail = v.CommitterEmail
+	out.Email = id.Email
+	out.Committer = id.Committer
+	out.CommitterEmail = id.CommitterEmail
 	out.Message = v.Message
 	out.Time = v.Time
-	out.CommitTime = v.CommitTime
+	out.CommitTime = id.CommitTime
 	return out
 }
 func decodeGitreadCommit(v workspacesnapshot.GitreadCommit) gitread.Commit {
 	var out gitread.Commit
+	var id gitread.CommitIdentity
 	out.SummaryOnly = v.SummaryOnly
 	out.Shallow = v.Shallow
 	out.OID = v.OID
 	out.Parents = snapshotSlice(v.Parents, func(v0 string) string { return v0 })
 	out.Author = v.Author
-	out.Email = v.Email
-	out.Committer = v.Committer
-	out.CommitterEmail = v.CommitterEmail
+	id.Email = v.Email
+	id.Committer = v.Committer
+	id.CommitterEmail = v.CommitterEmail
 	out.Message = v.Message
 	out.Time = v.Time
-	out.CommitTime = v.CommitTime
-	return out
+	id.CommitTime = v.CommitTime
+	return out.WithIdentity(id)
 }
 func encodeAppUndoGroup(v undoGroup) workspacesnapshot.AppUndoGroup {
 	var out workspacesnapshot.AppUndoGroup

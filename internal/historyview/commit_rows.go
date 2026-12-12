@@ -42,7 +42,7 @@ func (s Snapshot) commitRow(i int) Row {
 	key, lane, hidden, boundary, can, folded := d.Lane(i)
 	row := Row{
 		OID: id, Key: style.Projection + ":" + id, Subject: co.Subject(), MessageTooltip: co.Message,
-		Author: co.Author, Committer: co.Committer, AuthorTooltip: style.Text.Person(co),
+		Author: co.Author, Committer: co.Identity().Committer, AuthorTooltip: style.Text.Person(co),
 		Date: time.Unix(co.Time, 0).Format("2006-01-02"), DateTooltip: style.Text.Date(co, style.Now),
 		Hash: id[:min(len(id), style.Short)], Lane: lane, Hidden: hidden, Color: style.Color(key),
 		Boundary: boundary, CanFold: can, Folded: folded, Head: id == style.Head, Badges: slices.Clone(s.badges[id]),

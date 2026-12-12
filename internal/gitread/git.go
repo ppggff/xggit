@@ -60,13 +60,14 @@ type Worktree struct {
 }
 type Commit struct {
 	// Runtime provenance only. Restored summaries cannot authorize cache reuse.
-	originalSummary                                   bool
-	SummaryOnly                                       bool `json:",omitempty"`
-	Shallow                                           bool
-	OID                                               string
-	Parents                                           []string
-	Author, Email, Committer, CommitterEmail, Message string
-	Time, CommitTime                                  int64
+	originalSummary bool
+	SummaryOnly     bool
+	Shallow         bool
+	OID             string
+	Parents         []string
+	Author, Message string
+	Time            int64
+	identity        *CommitIdentity
 }
 
 // Match git log %s for full %B messages without changing their original bytes.
@@ -503,11 +504,11 @@ func parseCommits(b []byte) ([]Commit, error) {
 func commitFields(f [9]string) (Commit, error) {
 	t, _ := strconv.ParseInt(f[4], 10, 64)
 	ct, _ := strconv.ParseInt(f[6], 10, 64)
-	c := Commit{OID: strings.TrimSpace(f[0]), Parents: strings.Fields(f[1]), Author: f[2], Email: f[3], Time: t, Committer: f[5], CommitTime: ct, CommitterEmail: f[7], Message: strings.TrimRight(f[8], "\n")}
+	c := Commit{OID: strings.TrimSpace(f[0]), Parents: strings.Fields(f[1]), Author: f[2], Time: t, Message: strings.TrimRight(f[8], "\n")}
 	if !validOID(c.OID) {
 		return Commit{}, errors.New("提交 ID 格式错误")
 	}
-	return c, nil
+	return c.WithIdentity(CommitIdentity{Email: f[3], Committer: f[5], CommitTime: ct, CommitterEmail: f[7]}), nil
 }
 func (r *Repo) Commit(ctx context.Context, rev string) (Commit, error) {
 	ctx = r.Context(ctx)

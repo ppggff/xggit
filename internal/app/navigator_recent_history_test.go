@@ -219,7 +219,7 @@ func TestRecentHistoryOrdinaryEntriesRecordOnlySuccess(t *testing.T) {
 					t.Fatal("formal result tab failed", result.Status, result.Error)
 				}
 			case "identity":
-				a.invokePageCommand("identity.search", "menu", s, origin, uiCommandArgs{Kind: "author", Query: uiText(identityQuery(origin.commit.Author, origin.commit.Email)), Name: origin.commit.Author, Mode: "new"})
+				a.invokePageCommand("identity.search", "menu", s, origin, uiCommandArgs{Kind: "author", Query: uiText(identityQuery(origin.commit.Author, origin.commit.Identity().Email)), Name: origin.commit.Author, Mode: "new"})
 			case "outside-filter":
 				a.invokeCommand("history.locate", "button", uiCommandArgs{Repository: s.repo.Identity(), Page: s.pages.At(0).id, Worktree: s.repo.Path, Target: origin.commit.Parents[0]})
 			}

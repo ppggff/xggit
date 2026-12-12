@@ -31,7 +31,7 @@ func TestClipboardCommandFrozenOwnerMetadataAndNoPayloadRetention(t *testing.T) 
 	p.commit.Message = "Subject\n\n" + strings.Repeat("你好\tfull message\n", 3000)
 	before := viewerFingerprint(t, p.repo.Path)
 	co := p.commit
-	for kind, want := range map[string]string{"hash": co.OID, "short-hash": a.short(co.OID), "message": co.Message, "author-name": co.Author, "author-email": co.Email, "committer-name": co.Committer, "committer-email": co.CommitterEmail} {
+	for kind, want := range map[string]string{"hash": co.OID, "short-hash": a.short(co.OID), "message": co.Message, "author-name": co.Author, "author-email": co.Identity().Email, "committer-name": co.Identity().Committer, "committer-email": co.Identity().CommitterEmail} {
 		r := copyRun(t, a, uiCommandArgs{Kind: kind, Target: co.OID, Repository: a.repositoryCommandKey(s), Page: p.id})
 		if tt.Clipboard() != want {
 			t.Fatal(kind, "clipboard differs")

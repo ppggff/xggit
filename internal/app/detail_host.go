@@ -209,10 +209,11 @@ func (a *App) projectDetail(c *ui.Context, s *session, p *page, includeCommitInf
 		v.Expand = control(label, icon, "layout.detail", uiCommandArgs{Expanded: uiBool(!p.detailFocus)}, disabled)
 		v.Expand.Tooltip = tr(c, "放大详情或返回历史与详情分栏")
 	}
+	metadata := d.commit.Identity()
 	for _, role := range []string{"author", "committer"} {
-		name, email := d.commit.Author, d.commit.Email
+		name, email := d.commit.Author, metadata.Email
 		if role == "committer" {
-			name, email = d.commit.Committer, d.commit.CommitterEmail
+			name, email = metadata.Committer, metadata.CommitterEmail
 		}
 		missing := strings.TrimSpace(name+email) == ""
 		for i, mode := range []string{"current", "new"} {
@@ -284,11 +285,12 @@ func (a *App) projectCommitInfo(c *ui.Context, p *page, commit gitread.Commit, i
 		return append(values, spans(time.Unix(unix, 0).Format(time.RFC3339), query.Kind == "提交")...)
 	}
 	combined := query.Kind == "提交"
+	metadata := commit.Identity()
 	return detailview.CommitInfo{
 		Font: font, FontSize: size,
 		OID:       spans(commit.OID, combined),
-		Author:    identity("作者", commit.Author, commit.Email, commit.Time, combined || query.Kind == "作者"),
-		Committer: identity("提交者", commit.Committer, commit.CommitterEmail, commit.CommitTime, combined || query.Kind == "提交者"),
+		Author:    identity("作者", commit.Author, metadata.Email, commit.Time, combined || query.Kind == "作者"),
+		Committer: identity("提交者", metadata.Committer, metadata.CommitterEmail, metadata.CommitTime, combined || query.Kind == "提交者"),
 		Message:   spans(commit.Message, combined || query.Kind == "提交信息"),
 	}
 }

@@ -151,7 +151,7 @@ func TestMeasureHistoryLocateTyping(t *testing.T) {
 		matches := 0
 		for i := range p.graph.Rows {
 			c := p.graph.Rows[i].Commit
-			if result.matcher.Matches(c.Message, c.Author, c.Committer, c.OID) {
+			if result.matcher.Matches(c.Message, c.Author, c.Identity().Committer, c.OID) {
 				if matches >= len(result.hits) || result.hits[matches] != (listFindHit{id: c.OID, row: i}) {
 					t.Fatalf("wrong hit for %q at row %d", word, i)
 				}

@@ -140,7 +140,7 @@ func TestMetadataTooltipTimes(t *testing.T) {
 			t.Fatal(got)
 		}
 	}
-	co := gitread.Commit{Author: "Alice", Email: "a@test", Committer: "Bob", CommitterEmail: "b@test", Time: now.Unix() - 3600, CommitTime: now.Unix() - 60}
+	co := gitread.Commit{Author: "Alice", Time: now.Unix() - 3600}.WithIdentity(gitread.CommitIdentity{Email: "a@test", Committer: "Bob", CommitterEmail: "b@test", CommitTime: now.Unix() - 60})
 	if got := personTooltip(co); !strings.Contains(got, "Alice <a@test>") || !strings.Contains(got, "Bob <b@test>") {
 		t.Fatal(got)
 	}

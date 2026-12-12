@@ -418,7 +418,7 @@ func TestDetailNativeIdentityStashAndWorkingControlsShareSemanticImplementations
 	if err := tt.ChooseMenuItem("复制邮箱"); err != nil {
 		t.Fatal(err)
 	}
-	if tt.Clipboard() != p.commit.Email {
+	if tt.Clipboard() != p.commit.Identity().Email {
 		t.Fatal("identity copy used wrong accepted role", a.error)
 	}
 	if err := tt.RightClick(p.commit.Author); err != nil {
@@ -429,7 +429,7 @@ func TestDetailNativeIdentityStashAndWorkingControlsShareSemanticImplementations
 	}
 	r := wait(mustUICommandResult(t, a, a.commands.order[len(a.commands.order)-1]))
 	identity := s.current()
-	if r.CommandID != "identity.search" || r.Status != "completed" || identity == p || identity.query.Kind != "作者" || identity.query.Text != identityQuery(p.commit.Author, p.commit.Email) {
+	if r.CommandID != "identity.search" || r.Status != "completed" || identity == p || identity.query.Kind != "作者" || identity.query.Text != identityQuery(p.commit.Author, p.commit.Identity().Email) {
 		t.Fatal("identity menu did not apply original role/query", r.Status, r.Error, a.error)
 	}
 	readRun(t, a, wait, "page.activate", uiCommandArgs{Page: p.id})

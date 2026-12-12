@@ -115,10 +115,10 @@ func TestEnglishNavigationAndRepositoryData(t *testing.T) {
 	if !found {
 		t.Fatal("missing ref")
 	}
-	if got := dateTooltip(gitread.Commit{Author: "作者", Time: 100, CommitTime: 100}, time.Unix(3700, 0), "en"); !strings.Contains(got, "1 hour ago") {
+	if got := dateTooltip(gitread.Commit{Author: "作者", Time: 100}.WithIdentity(gitread.CommitIdentity{CommitTime: 100}), time.Unix(3700, 0), "en"); !strings.Contains(got, "1 hour ago") {
 		t.Fatal(got)
 	}
-	if got := personTooltip(gitread.Commit{Author: "作者", Email: "a@b"}, "en"); !strings.Contains(got, "Author: 作者 <a@b>") {
+	if got := personTooltip(gitread.Commit{Author: "作者"}.WithIdentity(gitread.CommitIdentity{Email: "a@b"}), "en"); !strings.Contains(got, "Author: 作者 <a@b>") {
 		t.Fatal(got)
 	}
 	for _, theme := range []string{"", "gitweb"} {

@@ -123,7 +123,7 @@ func (a *App) resolveClipboard(args uiCommandArgs) (*clipboardIntent, error) {
 					co = gitread.Commit{}
 					for _, line := range p.blame {
 						if line.OID == target {
-							co = gitread.Commit{OID: line.OID, Author: line.Author, Email: line.Email, Committer: line.Committer, CommitterEmail: line.CommitterEmail}
+							co = gitread.Commit{OID: line.OID, Author: line.Author}.WithIdentity(gitread.CommitIdentity{Email: line.Email, Committer: line.Committer, CommitterEmail: line.CommitterEmail})
 							break
 						}
 					}
@@ -237,7 +237,8 @@ func (a *App) resolveClipboard(args uiCommandArgs) (*clipboardIntent, error) {
 }
 
 func (a *App) commitClipboardText(co gitread.Commit, kind string) string {
-	return map[string]string{"hash": co.OID, "short-hash": a.short(co.OID), "message": co.Message, "author-name": co.Author, "author-email": co.Email, "committer-name": co.Committer, "committer-email": co.CommitterEmail}[kind]
+	id := co.Identity()
+	return map[string]string{"hash": co.OID, "short-hash": a.short(co.OID), "message": co.Message, "author-name": co.Author, "author-email": id.Email, "committer-name": id.Committer, "committer-email": id.CommitterEmail}[kind]
 }
 
 func clipboardKey(text string) string { return preferenceKey(text) }

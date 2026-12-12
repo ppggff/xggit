@@ -85,7 +85,8 @@ func (f Format) Person(co gitread.Commit) string {
 	if co.SummaryOnly {
 		return f.Author + identity(co.Author, "")
 	}
-	return f.Author + identity(co.Author, co.Email) + f.Committer + identity(co.Committer, co.CommitterEmail)
+	id := co.Identity()
+	return f.Author + identity(co.Author, id.Email) + f.Committer + identity(id.Committer, id.CommitterEmail)
 }
 func (f Format) Date(co gitread.Commit, now time.Time) string {
 
@@ -98,5 +99,5 @@ func (f Format) Date(co gitread.Commit, now time.Time) string {
 	if co.SummaryOnly {
 		return f.AuthorTime + date(co.Time)
 	}
-	return f.AuthorTime + date(co.Time) + f.CommitTime + date(co.CommitTime) + f.OrderHint
+	return f.AuthorTime + date(co.Time) + f.CommitTime + date(co.Identity().CommitTime) + f.OrderHint
 }

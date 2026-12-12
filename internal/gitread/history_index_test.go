@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"os"
 	"os/exec"
@@ -13,6 +14,26 @@ import (
 	"testing"
 	"time"
 )
+
+func BenchmarkFullHistoryStream(b *testing.B) {
+	const count = 10000
+	var raw strings.Builder
+	for i := range count {
+		person := i % 100
+		fmt.Fprintf(&raw, "%040x\x00%040x\x00", i+1, i+2)
+		fmt.Fprintf(&raw, "Author %d\x00a%d@example.test\x00%d\x00", person, person, 1700000000)
+		fmt.Fprintf(&raw, "Committer %d\x00%d\x00c%d@example.test\x00title\n\nbody\n\x00", person, 1700000001, person)
+	}
+	data := raw.String()
+	b.ReportAllocs()
+	b.SetBytes(int64(len(data)))
+	for b.Loop() {
+		cs, err := parseHistoryStream(strings.NewReader(data))
+		if err != nil || len(cs) != count {
+			b.Fatal(len(cs), err)
+		}
+	}
+}
 
 func TestEqualCommitWindowsChecksEveryField(t *testing.T) {
 	window := func() []Commit {
@@ -35,6 +56,30 @@ func TestEqualCommitWindowsChecksEveryField(t *testing.T) {
 		switch {
 		case field.Name == "originalSummary":
 			b[1].originalSummary = true
+		case field.Name == "identity":
+			identity := reflect.TypeFor[CommitIdentity]()
+			for k := range identity.NumField() {
+				var extra CommitIdentity
+				f := reflect.ValueOf(&extra).Elem().Field(k)
+				switch f.Kind() {
+				case reflect.String:
+					f.SetString("changed")
+				case reflect.Int64:
+					f.SetInt(1)
+				default:
+					t.Fatal("uncovered identity field", identity.Field(k).Name)
+				}
+				b[1] = b[1].WithIdentity(extra)
+				if EqualCommitWindows(a, b) {
+					t.Fatal("ignored change to", identity.Field(k).Name)
+				}
+				other := window()
+				other[1] = other[1].WithIdentity(extra)
+				if !EqualCommitWindows(other, b) {
+					t.Fatal("compared identity addresses instead of values")
+				}
+			}
+			continue
 		case field.Name == "Parents":
 			b[1].Parents = []string{}
 		case v.Kind() == reflect.Bool:

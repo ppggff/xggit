@@ -107,7 +107,8 @@ func (a *App) readAutomationContext(req automation.Request) automation.Response 
 		if start > total {
 			return automationError("line_out_of_range")
 		}
-		descriptor["commitInfo"] = map[string]any{"oid": p.commit.OID, "author": contextLabel(p.commit.Author), "email": contextLabel(p.commit.Email), "committer": contextLabel(p.commit.Committer), "committerEmail": contextLabel(p.commit.CommitterEmail), "authorTime": p.commit.Time, "commitTime": p.commit.CommitTime}
+		id := p.commit.Identity()
+		descriptor["commitInfo"] = map[string]any{"oid": p.commit.OID, "author": contextLabel(p.commit.Author), "email": contextLabel(id.Email), "committer": contextLabel(id.Committer), "committerEmail": contextLabel(id.CommitterEmail), "authorTime": p.commit.Time, "commitTime": id.CommitTime}
 		descriptor["text"], descriptor["totalLines"], descriptor["startLine"], descriptor["endLine"], descriptor["truncated"] = text, total, start, last, limited
 		descriptor["hasMore"] = last < total || limited
 		return automationResponse(descriptor, true)

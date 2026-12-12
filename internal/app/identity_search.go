@@ -11,9 +11,10 @@ func identityQuery(name, email string) string {
 	return name
 }
 func prepareIdentitySearch(s *session, source *page, co gitread.Commit, kind string, newTab bool) *page {
-	name, email := co.Author, co.Email
+	id := co.Identity()
+	name, email := co.Author, id.Email
 	if kind == "提交者" {
-		name, email = co.Committer, co.CommitterEmail
+		name, email = id.Committer, id.CommitterEmail
 	}
 	p := source
 	if newTab {
@@ -49,7 +50,7 @@ func (a *App) applyIdentitySearch(s *session, source *page, args uiCommandArgs) 
 	if args.Kind == "committer" {
 		kind = "提交者"
 	}
-	co := gitread.Commit{Author: args.Name, Committer: args.Name}
+	co := gitread.Commit{Author: args.Name}.WithIdentity(gitread.CommitIdentity{Committer: args.Name})
 	var p *page
 	if args.Mode != "current" {
 		p = prepareIdentitySearch(s, source, co, kind, true)

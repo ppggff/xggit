@@ -82,6 +82,10 @@ func (req WindowRequest) list(ctx context.Context, repo *gitread.Repo) ([]gitrea
 		count = min(count, limit)
 	}
 	count = min(index.Len()-start, max(count, req.RestoreCount))
+	if req.ShareCommits && repo.Endpoint.Host == "" && start == 0 && count == index.Len() && len(req.Previous) > 0 {
+		rows, sharedIndex, err := index.PublishedSummaries(ctx, req.Previous)
+		return rows, false, sharedIndex, err
+	}
 	rows, err := index.ReadSummaries(ctx, start, count, req.Previous)
 	return rows, start+count < index.Len(), index, err
 }

@@ -211,12 +211,12 @@ func TestRemoteSummaryWindowAndFullActions(t *testing.T) {
 	if fmt.Sprint(windows) != "[200 2000 2101]" {
 		t.Fatal("staged windows", windows)
 	}
-	if p.commit.SummaryOnly || !p.commits[1].SummaryOnly || p.commits[1].Email != "" || strings.Contains(p.commits[1].Message, "only-in-body") {
+	if p.commit.SummaryOnly || !p.commits[1].SummaryOnly || p.commits[1].Identity().Email != "" || strings.Contains(p.commits[1].Message, "only-in-body") {
 		t.Fatal("summary leaked details or initial selection was not hydrated")
 	}
 	target := p.commits[2]
 	run("message.open", uiCommandArgs{Target: target.OID})
-	if !strings.Contains(a.messageCommit.Message, "only-in-body") || a.messageCommit.Email != "person@example.test" || p.commit.OID == target.OID {
+	if !strings.Contains(a.messageCommit.Message, "only-in-body") || a.messageCommit.Identity().Email != "person@example.test" || p.commit.OID == target.OID {
 		t.Fatal("unselected message did not resolve")
 	}
 	run("panel.close", uiCommandArgs{Panel: "message"})
@@ -231,7 +231,7 @@ func TestRemoteSummaryWindowAndFullActions(t *testing.T) {
 		t.Fatal("unselected committer email missing")
 	}
 	run("history.select", uiCommandArgs{Mode: "replace", Commits: []string{target.OID}})
-	if p.commit.SummaryOnly || p.commit.OID != target.OID || !strings.Contains(p.commit.Message, "only-in-body") || p.commit.Email != "person@example.test" {
+	if p.commit.SummaryOnly || p.commit.OID != target.OID || !strings.Contains(p.commit.Message, "only-in-body") || p.commit.Identity().Email != "person@example.test" {
 		t.Fatal("selected commit metadata missing")
 	}
 	run("page.refresh", uiCommandArgs{})

@@ -222,9 +222,10 @@ func (a *App) applyPageCreation(v *readLifecycleIntent) error {
 		if args.Target != "" {
 			row := historyRowForMetadata(p, args.Target)
 			return a.readHistoryMetadata(a.commands.active, historyMetadataRequest{owner: s, page: p, row: row}, func(co gitread.Commit) error {
-				name, email := co.Author, co.Email
+				id := co.Identity()
+				name, email := co.Author, id.Email
 				if args.Kind == "committer" {
-					name, email = co.Committer, co.CommitterEmail
+					name, email = id.Committer, id.CommitterEmail
 				}
 				if strings.TrimSpace(name+email) == "" {
 					return fmt.Errorf("请输入搜索内容")

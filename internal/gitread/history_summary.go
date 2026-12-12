@@ -15,55 +15,76 @@ import (
 // The list needs Git's subject and graph edges, not a copy of every message.
 const summaryFormat = "%H%x00%P%x00%an%x00%at%x00%s"
 
-func scanSummaries(r io.Reader, yield func(Commit) error) error {
+// For an indexed batch, positions lists the slots that are missing in Git
+// order. Compare scanner bytes before allocating duplicate ID strings. The
+// initial SSH prefix has no index yet and must validate each ID on its own.
+func scanSummaries(r io.Reader, ids []string, positions []int, yield func(int, Commit) error) error {
 	scanner := bufio.NewScanner(r)
 	scanner.Split(splitHistoryField)
 	scanner.Buffer(make([]byte, 64<<10), MaxOutput+1)
-	var fields [5]string
-	// Share repeated names within this stream only. Bound both the number
-	// and size of cached names even for repositories with unusual metadata.
-	authors := make(map[string]string)
-	n, size := 0, 0
+	authors := make(historyIdentities)
+	var c Commit
+	field, size, row, slot := 0, 0, 0, 0
 	for scanner.Scan() {
-		size += len(scanner.Bytes()) + 1
+		raw := scanner.Bytes()
+		size += len(raw) + 1
 		if size > MaxOutput {
 			return ErrLimit
 		}
-		if n == 2 && len(scanner.Bytes()) <= 256 {
-			name, ok := authors[string(scanner.Bytes())]
-			if !ok {
-				name = scanner.Text()
-				if len(authors) < 512 {
-					authors[name] = name
+		switch field {
+		case 0:
+			slot = row
+			if positions == nil {
+				c.OID = scanner.Text()
+				if !validOID(c.OID) {
+					return errors.New("提交数据不完整")
+				}
+			} else {
+				if row >= len(positions) {
+					return errors.New("提交数据不完整")
+				}
+				slot = positions[row]
+				c.OID = ids[slot]
+				if string(raw) != c.OID {
+					return errors.New("提交顺序与历史索引不一致")
 				}
 			}
-			fields[n] = name
-		} else {
-			fields[n] = scanner.Text()
-		}
-		n++
-		if n != len(fields) {
+		case 1:
+			// Adjacent rows are often related. Git's actual parent field
+			// decides, including for merges and partial batches.
+			if slot+1 < len(ids) && string(raw) == ids[slot+1] {
+				c.Parents = []string{ids[slot+1]}
+			} else {
+				c.Parents = strings.Fields(scanner.Text())
+				for _, id := range c.Parents {
+					if !validOID(id) {
+						return errors.New("提交 ID 格式错误")
+					}
+				}
+			}
+		case 2:
+			c.Author = authors.intern(raw)
+		case 3:
+			stamp, err := strconv.ParseInt(string(raw), 10, 64)
+			if err != nil {
+				return errors.New("提交数据不完整")
+			}
+			c.Time = stamp
+		case 4:
+			c.Message, c.SummaryOnly = scanner.Text(), true
+			if err := yield(slot, c); err != nil {
+				return err
+			}
+			row++
+			field, size = 0, 0
 			continue
 		}
-		stamp, err := strconv.ParseInt(fields[3], 10, 64)
-		if err != nil || !validOID(fields[0]) {
-			return errors.New("提交数据不完整")
-		}
-		parents := strings.Fields(fields[1])
-		for _, id := range parents {
-			if !validOID(id) {
-				return errors.New("提交 ID 格式错误")
-			}
-		}
-		if err := yield(Commit{OID: fields[0], Parents: parents, Author: fields[2], Time: stamp, Message: fields[4], SummaryOnly: true}); err != nil {
-			return err
-		}
-		n, size = 0, 0
+		field++
 	}
 	if err := scanner.Err(); err != nil {
 		return err
 	}
-	if n != 0 {
+	if field != 0 {
 		return io.ErrUnexpectedEOF
 	}
 	return nil
@@ -87,7 +108,7 @@ func (r *Repo) FirstSummaries(ctx context.Context, q Query) ([]Commit, *HistoryI
 	}
 	var commits []Commit
 	err = streamHistoryCommand(ctx, r.Path, args, nil, func(out io.Reader) error {
-		return scanSummaries(out, func(c Commit) error {
+		return scanSummaries(out, nil, nil, func(_ int, c Commit) error {
 			if h.prefixOnly {
 				return errors.New("提交数据不完整")
 			}
@@ -153,7 +174,44 @@ func (r *Repo) pagedHistoryIDs(ctx context.Context, q Query) ([]string, error) {
 // ReadSummaries reuses records only by exact object ID. Ordering, membership
 // and shallow boundaries always come from the newly resolved traversal.
 func (h *HistoryIndex) ReadSummaries(ctx context.Context, start, count int, previous []Commit) ([]Commit, error) {
-	return h.readSummaries(ctx, start, count, previous, nil)
+	return h.readSummaries(ctx, start, count, previous, nil, false)
+}
+
+// PublishedSummaries is for a complete, read-only window. Reuse the previous
+// array only in the exact new Git order. Keep the new execution binding and
+// index, including when Git gave two different scopes the same sequence.
+func (h *HistoryIndex) PublishedSummaries(ctx context.Context, previous []Commit) ([]Commit, *HistoryIndex, error) {
+	if !h.TotalKnown() || h.endpoint.Host != "" || !h.query.BranchTraversal() {
+		return nil, nil, errors.New("历史结果与原请求不匹配")
+	}
+	rows, err := h.readSummaries(ctx, 0, h.Len(), previous, nil, true)
+	if err != nil {
+		return nil, nil, err
+	}
+	// The index already published with the first screen must stay immutable.
+	// The final index can use the validated strings in the chosen records.
+	if len(previous) == 0 || len(rows) == 0 || !rows[0].originalSummary {
+		return rows, h, nil
+	}
+	next := *h
+	next.ids = make([]string, len(rows))
+	for i := range rows {
+		next.ids[i] = rows[i].OID
+	}
+	return rows, &next, ctx.Err()
+}
+
+func (h *HistoryIndex) matchesSummaries(previous []Commit) bool {
+	if len(previous) != len(h.ids) || cap(previous) != len(previous) {
+		return false
+	}
+	for i := range previous {
+		c := &previous[i]
+		if !c.SummaryOnly || !c.originalSummary || c.OID != h.ids[i] || c.Shallow != h.shallow[c.OID] {
+			return false
+		}
+	}
+	return true
 }
 
 // NextSummaries carries the learned SSH batch size across successive windows
@@ -164,7 +222,7 @@ func (h *HistoryIndex) NextSummaries(ctx context.Context, start, count int) ([]C
 		return nil, nil, errors.New("历史结果与原请求不匹配")
 	}
 	next := *h
-	rows, err := h.readSummaries(ctx, start, count, nil, &next.summaryBatch)
+	rows, err := h.readSummaries(ctx, start, count, nil, &next.summaryBatch, false)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -187,7 +245,7 @@ func (h *HistoryIndex) reusableSummaries(ctx context.Context) bool {
 	return originalHistoryObjects(ctx, h.path)
 }
 
-func (h *HistoryIndex) readSummaries(ctx context.Context, start, count int, previous []Commit, hint *int) ([]Commit, error) {
+func (h *HistoryIndex) readSummaries(ctx context.Context, start, count int, previous []Commit, hint *int, published bool) ([]Commit, error) {
 	if !h.TotalKnown() || start < 0 || start > h.Len() || count < 0 || count > h.Len()-start {
 		return nil, errors.New("历史结果与原请求不匹配")
 	}
@@ -196,11 +254,28 @@ func (h *HistoryIndex) readSummaries(ctx context.Context, start, count int, prev
 	}
 	ctx = withEndpointBinding(ctx, h.endpoint, h.binding)
 	original := count > 0 && h.reusableSummaries(ctx)
+	if published && original && start == 0 && count == h.Len() && h.matchesSummaries(previous) {
+		return previous, ctx.Err()
+	}
 	var known map[string]int
 	if original && len(previous) > 0 {
-		known = make(map[string]int, len(previous))
-		for i, commit := range previous {
+		// A first screen can be much smaller than the previous traversal.
+		// Only keep matches for its own IDs in that case.
+		small := count < len(previous)
+		known = make(map[string]int, min(count, len(previous)))
+		if small {
+			for _, id := range h.ids[start : start+count] {
+				known[id] = -1
+			}
+		}
+		for i := range previous {
+			commit := &previous[i]
 			if commit.SummaryOnly && commit.originalSummary {
+				if small {
+					if _, wanted := known[commit.OID]; !wanted {
+						continue
+					}
+				}
 				known[commit.OID] = i
 			}
 		}
@@ -211,8 +286,11 @@ func (h *HistoryIndex) readSummaries(ctx context.Context, start, count int, prev
 		missing = make([]int, 0, count)
 	}
 	for i, id := range h.ids[start : start+count] {
-		if j, ok := known[id]; ok {
+		if j, ok := known[id]; ok && j >= 0 {
 			rows[i] = previous[j]
+			if !published {
+				rows[i].Parents = slices.Clone(rows[i].Parents)
+			}
 		} else {
 			missing = append(missing, i)
 		}
@@ -240,20 +318,7 @@ func (h *HistoryIndex) readSummaries(ctx context.Context, start, count int, prev
 		// the same position and must replace every partially decoded row.
 		received := 0
 		err := streamHistoryCommand(ctx, h.path, args, strings.NewReader(input.String()), func(out io.Reader) error {
-			return scanSummaries(out, func(c Commit) error {
-				if received >= len(positions) {
-					return errors.New("提交数据不完整")
-				}
-				i := positions[received]
-				if c.OID != h.ids[start+i] {
-					return errors.New("提交顺序与历史索引不一致")
-				}
-				// Reuse validated index strings, including the common
-				// first-parent case. Do not infer ancestry from position.
-				c.OID = h.ids[start+i]
-				if len(c.Parents) > 0 && start+i+1 < len(h.ids) && c.Parents[0] == h.ids[start+i+1] {
-					c.Parents[0] = h.ids[start+i+1]
-				}
+			return scanSummaries(out, h.ids[start:], positions, func(i int, c Commit) error {
 				rows[i] = c
 				received++
 				return nil
@@ -266,6 +331,7 @@ func (h *HistoryIndex) readSummaries(ctx context.Context, start, count int, prev
 			}
 			return nil, err
 		}
+		// Check completeness after the command so a partial timeout can retry.
 		if received != len(positions) {
 			return nil, errors.New("提交数据不完整")
 		}

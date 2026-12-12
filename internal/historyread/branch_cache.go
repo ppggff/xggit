@@ -61,7 +61,8 @@ func windowSize(w WindowResult) int {
 	n := cap(w.Commits)*160 + cap(w.Graph.Rows)*256 + w.Index.Len()*80 + len(w.Foldable)*80
 	for i := range w.Commits {
 		c := &w.Commits[i]
-		n += len(c.Message) + len(c.Author) + len(c.Committer) + len(c.Email) + len(c.CommitterEmail) + len(c.OID) + cap(c.Parents)*80
+		id := c.Identity()
+		n += len(c.Message) + len(c.Author) + len(id.Committer) + len(id.Email) + len(id.CommitterEmail) + len(c.OID) + cap(c.Parents)*80
 	}
 	n += w.Graph.EdgeCapacity() * 80
 	return n

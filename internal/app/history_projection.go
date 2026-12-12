@@ -79,9 +79,10 @@ func (f *historyFrame) control(label, icon, id string, args uiCommandArgs, disab
 	return historyview.Control{Key: item.Key, Label: label, Tooltip: label, Icon: icon, Disabled: disabled, Selected: selected}
 }
 func (a *App) historyIdentityMenu(f *historyFrame, co gitread.Commit, role string) []historyview.MenuItem {
-	name, email, prefix := co.Author, co.Email, "author"
+	id := co.Identity()
+	name, email, prefix := co.Author, id.Email, "author"
 	if role == "committer" {
-		name, email, prefix = co.Committer, co.CommitterEmail, "committer"
+		name, email, prefix = id.Committer, id.CommitterEmail, "committer"
 	}
 	missing := !co.SummaryOnly && strings.TrimSpace(name+email) == ""
 	target := ""

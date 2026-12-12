@@ -200,6 +200,32 @@ func TestFullBranchTraversalMatchesIndexedMergeOrder(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	t.Run("PublishedSummaryScopes", func(t *testing.T) {
+		req := WindowRequest{Query: gitread.Query{Tips: []string{r.Head}}, Compact: true, All: true, ShareCommits: true}
+		first, err := ReadWindow(ctx, r, req)
+		if err != nil || len(first.Commits) != 4 || len(first.Commits[0].Parents) != 2 {
+			t.Fatal("missing merge", err)
+		}
+		req.Previous = first.Commits
+		base := first.Commits[3].OID
+		req.Query.Tips = []string{r.Head, base}
+		binding := gitread.NewBinding(gitread.Executor{})
+		second, err := ReadWindow(gitread.WithBinding(ctx, binding), r, req)
+		if err != nil || len(second.Commits) != 4 || &second.Commits[0] != &first.Commits[0] ||
+			second.Index.Binding() != binding || !second.Index.Matches(r, req.Query) || first.Index.Matches(r, req.Query) {
+			t.Fatal("matching scopes must share records and retain separate traversal bindings", err)
+		}
+		req.ShareCommits = false
+		writable, err := ReadWindow(ctx, r, req)
+		if err != nil || len(writable.Commits) != 4 {
+			t.Fatal(err)
+		}
+		writable.Commits[0].Parents[0] = "changed"
+		writable.Commits[0].Message = "changed"
+		if first.Commits[0].Parents[0] == "changed" || first.Commits[0].Message != "merge" {
+			t.Fatal("writable window changed a published commit")
+		}
+	})
 	for _, order := range []string{"date", "topo"} {
 		q := gitread.Query{Order: order, Tips: []string{r.Head}, Limit: 1}
 		ix, err := r.HistoryIndex(ctx, q)

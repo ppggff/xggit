@@ -20,6 +20,26 @@ import (
 // This is the pre-boundary encoding: no workspaceState marshal methods.
 type legacyWorkspaceShape workspaceState
 
+func TestWorkspaceCodecAndHistoryExportKeepCommitIdentity(t *testing.T) {
+	id := gitread.CommitIdentity{Email: "a@test", Committer: "C", CommitterEmail: "c@test", CommitTime: 22}
+	c := gitread.Commit{OID: "id", Parents: []string{"parent"}, Author: "A", Time: 11, Message: "message"}.WithIdentity(id)
+	wire := encodeGitreadCommit(c)
+	restored := decodeGitreadCommit(wire)
+	wire.Parents[0] = "changed"
+	if !reflect.DeepEqual(c, restored) || restored.Parents[0] != "parent" {
+		t.Fatal("workspace commit lost data or shared mutable storage")
+	}
+	csv, err := historyExport("repo", gitread.Query{}, []gitread.Commit{restored}, "csv")
+	if err != nil || !bytes.HasSuffix(csv, []byte("\nrepo,id,A,a@test,11,C,c@test,22,message\n")) {
+		t.Fatal("changed history CSV", string(csv), err)
+	}
+	data, err := historyExport("repo", gitread.Query{}, []gitread.Commit{restored}, "json")
+	var result struct{ Commits []gitread.Commit }
+	if err != nil || json.Unmarshal(data, &result) != nil || !reflect.DeepEqual(result.Commits, []gitread.Commit{c}) {
+		t.Fatal("changed history JSON", string(data), err)
+	}
+}
+
 func populatedWorkspaceValue(v reflect.Value) {
 	if v.Type() == reflect.TypeFor[time.Time]() {
 		v.Set(reflect.ValueOf(time.Date(2026, 11, 12, 1, 2, 3, 0, time.UTC)))

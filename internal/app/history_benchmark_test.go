@@ -162,7 +162,7 @@ func benchmarkHistoryFindProjection(b *testing.B, first, second string) {
 	p.graph.Rows = make([]graph.Row, 78000)
 	p.commits = make([]gitread.Commit, len(p.graph.Rows))
 	for i := range p.graph.Rows {
-		commit := gitread.Commit{OID: fmt.Sprintf("%040x", i+1), Message: "Improve support for issue tracking\n\nResolves workspace annotations drift after refresh.", Author: "Example Author", Committer: "Example Committer"}
+		commit := gitread.Commit{OID: fmt.Sprintf("%040x", i+1), Message: "Improve support for issue tracking\n\nResolves workspace annotations drift after refresh.", Author: "Example Author"}.WithIdentity(gitread.CommitIdentity{Committer: "Example Committer"})
 		p.commits[i] = commit
 		p.graph.Rows[i].Commit = &p.commits[i]
 	}

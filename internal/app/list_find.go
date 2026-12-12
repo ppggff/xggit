@@ -69,7 +69,7 @@ func (p *page) findInHistoryList(list historyListProjection, find workspacesnaps
 	cache := historyFindCache{key: key, query: query, matcher: historyview.NewFindMatcher(query)}
 	check := func(i int) {
 		commit := list.layout.Rows[i].Commit
-		if cache.matcher.Matches(commit.Message, commit.Author, commit.Committer, commit.OID) {
+		if cache.matcher.Matches(commit.Message, commit.Author, commit.Identity().Committer, commit.OID) {
 			cache.hits = append(cache.hits, listFindHit{id: commit.OID, row: i})
 		}
 	}

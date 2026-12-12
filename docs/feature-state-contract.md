@@ -201,11 +201,11 @@ Diff 的纵向偏移使用窗口逻辑点。相同布局恢复保存的偏移；
 
 历史行、路径和每 32 行的车道记录只属于本次加载。显示连线按行计算，后台仓库可以释放大表格的显示缓存。切页、切仓库和切文件保留原来的选择、折叠与阅读锚点。大仓库旧查询的导航记录仍归原仓库，可释放本地提交数组，回访用对应的已保存快照恢复。沿用 `repo.activate`、`page.activate`、`navigation.back`、`navigation.forward`、`history.select` 和 `history.fold`，通过 `ui.state.repositories[].navigation`、对应页面的 `historyWindow`、`selectionState` 和 `reading` 核对。重启按工作区快照恢复，不持久化索引或缓存，不重放访问。无新增设置、命令或查询字段。
 
-刷新或折叠时整份替换布局和位置索引，旧列表保留原代的只读数据，不能操作新列表。比较列表独立排序，折叠隐藏的提交仍参与祖先与后代计算。摘要读取中的作者名复用只在一条 Git 输出流内生效。均无新增设置、命令或查询字段，切换文件、页面与重启沿用原规则。
+刷新或折叠时整份替换布局和位置索引，旧列表保留原代的只读数据，不能操作新列表。比较列表独立排序，折叠隐藏的提交仍参与祖先与后代计算。姓名和邮箱按字节去重只在一条 Git 输出流内生效。均无新增设置、命令或查询字段，切换文件、页面与重启沿用原规则。
 
 原生历史列表的行键与命令只属于该次挂载。切页先保存阅读位置，再释放表格；切文件保留当前页的选择，过期回调不得操作替换后的列表。访问记录属于仓库，同页内容一致时可以共用只读提交数据。每次访问的查询、选择、文件和滚动锚点仍独立保存。内存共享默认自动处理，无设置项，重启按原工作区恢复，不重放动作。使用 `page.activate`、`navigation.back`、`navigation.forward`、`history.select` 和 `history.fold`，通过 `ui.state.repositories[].navigation` 的 `count`、`index`、`back`、`forward` 及同仓库页面的 `selectionState`、`historyWindow` 和 `reading` 核对。
 
-本地分支切换时，摘要复用只影响同一页面的本次读取。启动校验补全相同 Git 的路径和版本后可继续复用原始摘要，变更配置或无法核对时重新读取。分支图的共享连线属于当前运行的布局与显示快照，按原页面重建。两者均默认自动处理，不写设置或工作区。切换文件不更改历史范围，换页和重启仍按原页保存的范围、折叠、选择和锚点恢复。沿用 `history.scope`、`history.fold`、`history.select`、`page.activate` 与 `ui.state.repositories[].pages[]` 中的 `referenceScope`、`historyWindow`、`selectedTarget`、`displayedTarget`。恢复不重放命令。
+本地分支切换时，摘要复用只影响同一页面的本次读取。相同顺序的完整只读窗口可共享提交数组，各页选择、折叠与阅读锚点独立。完整身份信息沿用原工作区字段，摘要的复用权限只在运行时有效。启动校验补全相同 Git 的路径和版本后可继续复用原始摘要，变更配置或无法核对时重新读取。分支图的共享连线属于当前运行的布局与显示快照，按原页面重建。两者均默认自动处理，不写设置或工作区。切换文件不更改历史范围，换页和重启仍按原页保存的范围、折叠、选择和锚点恢复。沿用 `history.scope`、`history.fold`、`history.select`、`page.activate` 与 `ui.state.repositories[].pages[]` 中的 `referenceScope`、`historyWindow`、`selectedTarget`、`displayedTarget`。恢复不重放命令。
 
 `repo.open`、`history.scope` 与 `history.condition.remove` 沿用当前历史页的范围。简单本地查询满足原自动加载条件时，可以先安装一批可选择的提交。`historyWindow.start`、`loaded`、`total` 和 `hasMore` 返回当时实际安装的窗口。后台继续读取同一 Git 索引，完整历史安装后按当时的光标、顶行提交和行内偏移恢复。用户在此期间切换范围或关闭页面会使旧结果失效。首批与补全共用原执行，撤销只记录一次范围变化。
 

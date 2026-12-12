@@ -14,7 +14,7 @@ func TestIdentitySearchKeepsAppliedScopeAndUsesLiteralEmail(t *testing.T) {
 	s := navFixture().current()
 	p := s.current()
 	p.query = gitread.Query{Tips: []string{strings.Repeat("a", 40)}, Exact: []string{strings.Repeat("b", 40)}, Kind: "提交信息", Text: "old", Path: "src", Since: "2026-01-01", Filters: []gitread.HistoryFilter{{Path: "docs"}}, Regexp: true}
-	co := gitread.Commit{Author: "Same", Email: "a+b@example.test", Committer: "Builder", CommitterEmail: "build@example.test"}
+	co := gitread.Commit{Author: "Same"}.WithIdentity(gitread.CommitIdentity{Email: "a+b@example.test", Committer: "Builder", CommitterEmail: "build@example.test"})
 	q := prepareIdentitySearch(s, p, co, "作者", true)
 	if q == p || q.queryText != "<a+b@example.test>" || q.searchRegexp || q.queryPath != "src" || q.since != "2026-01-01" || !reflect.DeepEqual(q.query.Exact, p.query.Exact) || len(q.historyFilters) != 1 {
 		t.Fatal(q)
@@ -45,7 +45,7 @@ func TestIdentityMenuIntentPublishesActualQueryAndKeepsSource(t *testing.T) {
 		if newTab {
 			mode = "new"
 		}
-		a.invokePageCommand("identity.search", "menu", s, p, uiCommandArgs{Kind: "author", Query: uiText(identityQuery(p.commit.Author, p.commit.Email)), Name: p.commit.Author, Mode: mode})
+		a.invokePageCommand("identity.search", "menu", s, p, uiCommandArgs{Kind: "author", Query: uiText(identityQuery(p.commit.Author, p.commit.Identity().Email)), Name: p.commit.Author, Mode: mode})
 		if len(a.commands.order) != before+1 {
 			t.Fatal("identity menu did not admit one formal intent")
 		}

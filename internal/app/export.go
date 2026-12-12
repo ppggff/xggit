@@ -45,7 +45,8 @@ func historyExport(repo string, q gitread.Query, commits []gitread.Commit, forma
 	}
 	var rows [][]string
 	for _, co := range commits {
-		rows = append(rows, []string{repo, co.OID, co.Author, co.Email, strconv.FormatInt(co.Time, 10), co.Committer, co.CommitterEmail, strconv.FormatInt(co.CommitTime, 10), co.Message})
+		id := co.Identity()
+		rows = append(rows, []string{repo, co.OID, co.Author, id.Email, strconv.FormatInt(co.Time, 10), id.Committer, id.CommitterEmail, strconv.FormatInt(id.CommitTime, 10), co.Message})
 	}
 	return csvBytes([]string{"repo", "hash", "author", "author_email", "author_time", "committer", "committer_email", "commit_time", "message"}, rows)
 }
