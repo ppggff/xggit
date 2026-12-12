@@ -12,6 +12,8 @@ import (
 const historyFieldCount = 9
 
 type historyFields struct {
+	ids      []string // Optional fixed order for --no-walk reads.
+	slot     int
 	recent   [64]string // Bounded candidates from earlier parent fields.
 	row      Commit
 	identity CommitIdentity
@@ -27,6 +29,12 @@ func (f *historyFields) read(i int, raw []byte, names historyIdentities) {
 	switch i {
 	case 0:
 		id := bytes.TrimSpace(raw)
+		// Decode mismatches normally. Git's failure takes precedence over
+		// the final order and length checks after the stream finishes.
+		if f.slot < len(f.ids) && string(id) == f.ids[f.slot] {
+			f.row.OID = f.ids[f.slot]
+			break
+		}
 		if len(id) == 40 || len(id) == 64 {
 			if prev := f.recent[f.parentSlot(id[0], id[1])]; string(id) == prev {
 				f.row.OID = prev
@@ -35,6 +43,18 @@ func (f *historyFields) read(i int, raw []byte, names historyIdentities) {
 		}
 		f.row.OID = string(id)
 	case 1:
+		if f.slot+1 < len(f.ids) {
+			if string(raw) == f.ids[f.slot+1] {
+				f.row.Parents = []string{f.ids[f.slot+1]}
+				break
+			}
+			// An arbitrary selection may have no local parent edges.
+			const ahead = 4
+			if p := findIndexedParent(raw, f.ids[:min(len(f.ids), f.slot+1+ahead)], f.slot); p != "" {
+				f.row.Parents = []string{p}
+				break
+			}
+		}
 		f.row.Parents = strings.Fields(string(raw))
 		// A retained row must not pin a very wide merge through its ID.
 		if len(raw) <= 2*64+1 {

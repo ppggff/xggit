@@ -59,7 +59,7 @@ func (r *Repo) MessageHistory(ctx context.Context, q Query, prefixStamp string, 
 	}
 	var records []Commit
 	err = streamHistoryCommand(ctx, r.Path, args, nil, func(out io.Reader) error {
-		return scanHistoryCommits(out, func(c Commit) {
+		return scanHistoryCommits(out, nil, func(c Commit) {
 			c.Shallow = h.shallow[c.OID]
 			h.ids = append(h.ids, c.OID)
 			if prefix {

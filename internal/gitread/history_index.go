@@ -291,7 +291,7 @@ func readHistoryObjectBatch(ctx context.Context, path string, ids []string) ([]C
 	cs := make([]Commit, 0, len(ids))
 	args := []string{"log", "--no-walk=unsorted", "--no-show-signature", "-z", "--format=" + historyRecordFormat, "--stdin", "--"}
 	err := streamHistoryCommand(ctx, path, args, &historyIDReader{ids: ids}, func(out io.Reader) error {
-		return scanHistoryCommits(out, func(c Commit) { cs = append(cs, c) })
+		return scanHistoryCommits(out, ids, func(c Commit) { cs = append(cs, c) })
 	})
 	if err != nil {
 		return nil, err
@@ -306,6 +306,24 @@ func readHistoryObjectBatch(ctx context.Context, path string, ids []string) ([]C
 
 // Each packed ID occupies its hex width plus one separator.
 const historyIDBlockBytes = 2048
+
+// A date-order walk often interleaves several branches. For a possible
+// parent, try the rest of this logical group of packed IDs. This limits
+// the search and keeps sparse selections from retaining distant blocks.
+// Page boundaries may shift the packing, so always compare the full ID.
+func findIndexedParent(raw []byte, ids []string, slot int) string {
+	if slot+1 >= len(ids) || len(raw) != 40 && len(raw) != 64 {
+		return ""
+	}
+	width := historyIDBlockBytes / (len(raw) + 1)
+	end := min(len(ids), slot+width-slot%width)
+	for i := slot + 1; i < end; i++ {
+		if len(ids[i]) == len(raw) && ids[i][0] == raw[0] && string(raw) == ids[i] {
+			return ids[i]
+		}
+	}
+	return ""
+}
 
 func parseHistoryIDs(r io.Reader) ([]string, error) {
 	// Separate pipe buffering from the per-field limit. Git can send a
@@ -360,7 +378,7 @@ func parseHistoryStream(r io.Reader) ([]Commit, error) {
 	const blockRows = 512
 	var blocks [][]Commit
 	var result []Commit
-	err := scanHistoryCommits(r, func(c Commit) {
+	err := scanHistoryCommits(r, nil, func(c Commit) {
 		if len(result) == blockRows {
 			blocks = append(blocks, result)
 			result = make([]Commit, 0, blockRows)
@@ -421,11 +439,11 @@ func (names historyIdentities) intern(raw []byte) string {
 	return s
 }
 
-func scanHistoryCommits(r io.Reader, yield func(Commit)) error {
+func scanHistoryCommits(r io.Reader, ids []string, yield func(Commit)) error {
 	scanner := bufio.NewScanner(r)
 	scanner.Split(splitHistoryField)
 	scanner.Buffer(make([]byte, 64<<10), MaxOutput+1)
-	var record historyFields
+	record := historyFields{ids: ids}
 	names := make(historyIdentities)
 	pool := make(historyIdentityPool)
 	fields, size := 0, 0
@@ -443,6 +461,7 @@ func scanHistoryCommits(r io.Reader, yield func(Commit)) error {
 				return err
 			}
 			yield(c)
+			record.slot++
 			fields, size = 0, 0
 		}
 	}

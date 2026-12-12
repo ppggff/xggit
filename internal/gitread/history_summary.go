@@ -16,20 +16,9 @@ import (
 // The list needs Git's subject and graph edges, not a copy of every message.
 const summaryFormat = "%H%x00%P%x00%an%x00%at%x00%s"
 
-// A date-order walk often interleaves several branches. For a validated
-// parent, try the rest of this logical group of packed IDs. This limits
-// the search and keeps sparse selections from retaining distant blocks.
-// Page boundaries may shift the packing, so always compare the full ID.
 func summaryParentID(raw []byte, ids []string, slot int) string {
-	if slot+1 >= len(ids) {
-		return string(raw)
-	}
-	width := historyIDBlockBytes / (len(raw) + 1)
-	end := min(len(ids), slot+width-slot%width)
-	for i := slot + 1; i < end; i++ {
-		if len(ids[i]) == len(raw) && ids[i][0] == raw[0] && string(raw) == ids[i] {
-			return ids[i]
-		}
+	if parent := findIndexedParent(raw, ids, slot); parent != "" {
+		return parent
 	}
 	return string(raw)
 }
