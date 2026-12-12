@@ -1552,9 +1552,9 @@
       "reason": "精确六项同步语义，load/activate在正式读取类中，未知前缀不被包装接收。"
     },
     "internal/fuzzymatch/match.go:Field": {
-      "digest": "9cf9ea9c7b5062ed4949335da7e432e57be671ac83d654d32f618dc2d0e3f3ab",
+      "digest": "4b966bf4aa0b7e002ce45aee53b64fc95491a53c5c3386be23ed15dc5b723733",
       "kind": "execution",
-      "reason": "依据同一得分器的获胜起点重建独立 rune 高亮，保持并列结果的顺序。"
+      "reason": "依据同一得分器的获胜起点重建独立 rune 高亮，保持并列结果的顺序。 显式启用同一匹配器的坐标输出，位置列表独立于本次字符缓冲区。"
     },
     "internal/historyread/fixed_file.go:FixedFile": {
       "digest": "c73289fccc4c4698e4bb26561d47c8daf893522c2dc69a522e4fee8d1efb05cb",
@@ -13047,9 +13047,9 @@
       "reason": "仅供已持有离线状态写锁的维护命令，按大小限制读取实际存在的界面文件，并单独保留协作导出。"
     },
     "internal/fuzzymatch/match.go:Score": {
-      "digest": "1e0a99abac48bd1b097fcd7c6a85c903312110197bce4567d9a64565f3819b9d",
+      "digest": "6cbdd580f904479949fa167a9fdaa9bc9f2ba6c5476d15f3fef2f97c469e123d",
       "kind": "execution",
-      "reason": "只返回与高亮共用的得分和匹配标志，查询阶段不保存匹配位置。"
+      "reason": "只返回与高亮共用的得分和匹配标志，查询阶段不保存匹配位置。 选择不生成坐标的分支，继续使用与 Field 一致的字符规范化与空查询语义。"
     },
     "internal/fuzzymatch/match.go:bestMatch": {
       "digest": "e94e1f9e430a3ab34b1da97340b574c3636c94c066fa4d1518ba979e56dde9e9",
@@ -13700,6 +13700,16 @@
       "kind": "execution",
       "reason": "逐行检查取消，仅在遇到双父提交时创建本次查询独占的遍历状态，不向界面返回索引或借出提交集合。",
       "digest": "80108b3f23e32752c585797c3ef1ef212964cf5d62a88e157f34f654adcbf9db"
+    },
+    "internal/fuzzymatch/match.go:lowerRunes": {
+      "kind": "execution",
+      "reason": "仅转换交入的文本，写入当前匹配私有的字符切片，ASCII 与其他字符遵循原小写规则。不读页面或设置。",
+      "digest": "7669795103ccc733e65c04c04c496bc2cd6f0a36760b45f69bda2212fde3e480"
+    },
+    "internal/fuzzymatch/match.go:match": {
+      "kind": "execution",
+      "reason": "只接收两个字符串和是否需要高亮的标志。局部缓冲区不跨调用持有。按原始贪心顺序计算得分，仅在命中且调用方请求时交付独立的位置切片。",
+      "digest": "d94336e8f3f2838e0dbc8296e98ca2c19d0ea42baa5c3e070e87857189013973"
     }
   },
   "commands": {

@@ -1,22 +1,53 @@
 // Package fuzzymatch computes scores and rune positions from text values.
 package fuzzymatch
 
-import (
-	"strings"
-	"unicode"
-)
+import "unicode"
+
+// Normalize a query and a field into short-lived rune storage. The
+// scoring and highlighted positions both use these same coordinates.
+func lowerRunes(dst []rune, s string) []rune {
+	// The byte length is a cheap upper bound. Count only when the stack
+	// buffer might be too small, so long UTF-8 fields use one allocation.
+	if len(s) > cap(dst) {
+		n := 0
+		for range s {
+			n++
+		}
+		if n > cap(dst) {
+			dst = make([]rune, 0, n)
+		}
+	}
+	for _, r := range s {
+		if r >= 'A' && r <= 'Z' {
+			r += 'a' - 'A'
+		} else if r > unicode.MaxASCII {
+			r = unicode.ToLower(r)
+		}
+		dst = append(dst, r)
+	}
+	return dst
+}
 
 // Score uses the same ranking as Field without allocating highlights.
 func Score(text, term string) (int, bool) {
-	score, _ := bestMatch([]rune(strings.ToLower(text)), []rune(strings.ToLower(term)))
-	return score, score >= 0
+	score, _, ok := match(text, term, false)
+	return score, ok
 }
 
 // Field returns the earliest winning greedy subsequence in rune coordinates.
 func Field(text, term string) (int, []int, bool) {
-	rs, q := []rune(strings.ToLower(text)), []rune(strings.ToLower(term))
+	return match(text, term, true)
+}
+
+func match(text, term string, highlight bool) (int, []int, bool) {
+	if term == "" {
+		return 0, nil, true
+	}
+	var field [192]rune
+	var termBuf [32]rune
+	rs, q := lowerRunes(field[:0], text), lowerRunes(termBuf[:0], term)
 	score, start := bestMatch(rs, q)
-	if score < 0 || len(q) == 0 {
+	if score < 0 || !highlight {
 		return score, nil, score >= 0
 	}
 	positions := make([]int, 0, len(q))
