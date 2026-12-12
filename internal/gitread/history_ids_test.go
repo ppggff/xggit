@@ -109,7 +109,7 @@ func TestValidOIDOnlyAcceptsLowercaseHexBytes(t *testing.T) {
 			for x := range 256 {
 				raw[i] = byte(x)
 				want := strings.IndexByte("0123456789abcdef", byte(x)) >= 0
-				if validOID(string(raw)) != want {
+				if validOID(string(raw)) != want || validOID(raw) != want {
 					t.Fatalf("width %d byte %d at %d", size, x, i)
 				}
 			}

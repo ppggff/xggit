@@ -304,6 +304,9 @@ func readHistoryObjectBatch(ctx context.Context, path string, ids []string) ([]C
 	return cs, nil
 }
 
+// Each packed ID occupies its hex width plus one separator.
+const historyIDBlockBytes = 2048
+
 func parseHistoryIDs(r io.Reader) ([]string, error) {
 	// Separate pipe buffering from the per-field limit. Git can send a
 	// single ID or many in one write. Keep the same storage in both cases.
@@ -314,7 +317,6 @@ func parseHistoryIDs(r io.Reader) ([]string, error) {
 	// Pack validated names into small immutable strings. An individual
 	// selected ID must not pin the entire traversal. Count as we go so
 	// the final index needs just one array of string headers.
-	const blockSize = 2048
 	var blocks []string
 	var block strings.Builder
 	count := 0
@@ -325,7 +327,7 @@ func parseHistoryIDs(r io.Reader) ([]string, error) {
 				blocks = append(blocks, block.String())
 				block.Reset()
 			}
-			block.Grow(blockSize)
+			block.Grow(historyIDBlockBytes)
 		}
 		start := block.Len()
 		block.Write(id)

@@ -540,7 +540,7 @@ func (r *Repo) CommitObjects(ctx context.Context, ids []string) ([]Commit, error
 	return commits, err
 }
 
-func validOID(s string) bool {
+func validOID[T string | []byte](s T) bool {
 	if len(s) != 40 && len(s) != 64 {
 		return false
 	}

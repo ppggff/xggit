@@ -2,6 +2,7 @@ package gitread
 
 import (
 	"bufio"
+	"bytes"
 	"context"
 	"errors"
 	"io"
@@ -14,6 +15,44 @@ import (
 
 // The list needs Git's subject and graph edges, not a copy of every message.
 const summaryFormat = "%H%x00%P%x00%an%x00%at%x00%s"
+
+// A date-order walk often interleaves several branches. For a validated
+// parent, try the rest of this logical group of packed IDs. This limits
+// the search and keeps sparse selections from retaining distant blocks.
+// Page boundaries may shift the packing, so always compare the full ID.
+func summaryParentID(raw []byte, ids []string, slot int) string {
+	if slot+1 >= len(ids) {
+		return string(raw)
+	}
+	width := historyIDBlockBytes / (len(raw) + 1)
+	end := min(len(ids), slot+width-slot%width)
+	for i := slot + 1; i < end; i++ {
+		if len(ids[i]) == len(raw) && ids[i][0] == raw[0] && string(raw) == ids[i] {
+			return ids[i]
+		}
+	}
+	return string(raw)
+}
+
+// Parent lists must remain independently writable. Handle the two
+// common cases without first copying the whole field from the scanner.
+func summaryParents(raw []byte, ids []string, slot int) ([]string, error) {
+	if validOID(raw) {
+		return []string{summaryParentID(raw, ids, slot)}, nil
+	}
+	if a, b, ok := bytes.Cut(raw, []byte{' '}); ok && validOID(a) && validOID(b) {
+		return []string{summaryParentID(a, ids, slot), summaryParentID(b, ids, slot)}, nil
+	}
+	// Keep the general field grammar for roots, octopus merges and
+	// noncanonical whitespace. Even a wide merge needs only one copy.
+	parents := strings.Fields(string(raw))
+	for _, id := range parents {
+		if !validOID(id) {
+			return nil, errors.New("提交 ID 格式错误")
+		}
+	}
+	return parents, nil
+}
 
 // For an indexed batch, positions lists the slots that are missing in Git
 // order. Compare scanner bytes before allocating duplicate ID strings. The
@@ -50,18 +89,16 @@ func scanSummaries(r io.Reader, ids []string, positions []int, yield func(int, C
 				}
 			}
 		case 1:
-			// Adjacent rows are often related. Git's actual parent field
-			// decides, including for merges and partial batches.
+			// Keep the single adjacent parent cheap even at a block boundary.
 			if slot+1 < len(ids) && string(raw) == ids[slot+1] {
 				c.Parents = []string{ids[slot+1]}
-			} else {
-				c.Parents = strings.Fields(scanner.Text())
-				for _, id := range c.Parents {
-					if !validOID(id) {
-						return errors.New("提交 ID 格式错误")
-					}
-				}
+				break
 			}
+			parents, err := summaryParents(raw, ids, slot)
+			if err != nil {
+				return err
+			}
+			c.Parents = parents
 		case 2:
 			c.Author = authors.intern(raw)
 		case 3:
@@ -281,6 +318,7 @@ func (h *HistoryIndex) readSummaries(ctx context.Context, start, count int, prev
 		}
 	}
 	rows := make([]Commit, count)
+	// Keep absolute slots across partial reads, gaps and retries.
 	var missing []int
 	if len(known) == 0 {
 		missing = make([]int, 0, count)
@@ -292,7 +330,7 @@ func (h *HistoryIndex) readSummaries(ctx context.Context, start, count int, prev
 				rows[i].Parents = slices.Clone(rows[i].Parents)
 			}
 		} else {
-			missing = append(missing, i)
+			missing = append(missing, start+i)
 		}
 	}
 	batch := 1000
@@ -308,9 +346,9 @@ func (h *HistoryIndex) readSummaries(ctx context.Context, start, count int, prev
 		}
 		positions := missing[:min(batch, len(missing))]
 		var input strings.Builder
-		input.Grow(len(positions) * (len(h.ids[start+positions[0]]) + 1))
+		input.Grow(len(positions) * (len(h.ids[positions[0]]) + 1))
 		for _, i := range positions {
-			input.WriteString(h.ids[start+i])
+			input.WriteString(h.ids[i])
 			input.WriteByte('\n')
 		}
 		began := time.Now()
@@ -318,8 +356,8 @@ func (h *HistoryIndex) readSummaries(ctx context.Context, start, count int, prev
 		// the same position and must replace every partially decoded row.
 		received := 0
 		err := streamHistoryCommand(ctx, h.path, args, strings.NewReader(input.String()), func(out io.Reader) error {
-			return scanSummaries(out, h.ids[start:], positions, func(i int, c Commit) error {
-				rows[i] = c
+			return scanSummaries(out, h.ids, positions, func(i int, c Commit) error {
+				rows[i-start] = c
 				received++
 				return nil
 			})
