@@ -12738,8 +12738,8 @@
     },
     "internal/stdreader/diff.go:*DiffState.prepareViewport": {
       "kind": "component",
-      "digest": "8e7cf31888e942100b9acadba162812d3d52f981b639debf26c6bf0ac3ac2816",
-      "reason": "使用独立绘制记录器测量同一原生补丁的折叠几何，预布局回调仅取矩形，评论与折叠命令不在此阶段创建。离屏实例当次关闭，结果只用于本次原生布局。"
+      "digest": "a5bcf40a3eb27bd49d408bde475c25ba4fdec8d0b66f207c2a625857418bbb0a",
+      "reason": "使用独立绘制记录器测量同一原生补丁的折叠几何，预布局回调仅取矩形，评论与折叠命令不在此阶段创建。离屏实例当次关闭，结果只用于本次原生布局。 只在离屏测量时限制无折行单栏和等宽双栏的绘制范围，保留真实宽高、当前主题、锚点、滚动和标题坐标。实际窗口的分隔器、正文绘制和输入路径不变。"
     },
     "internal/stdreader/diff.go:*DiffState.renderNativeSeparator": {
       "kind": "component",

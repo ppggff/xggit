@@ -706,7 +706,20 @@ func (d *DiffState) prepareViewport(c *ui.Context, s *editor.DiffState) []viewpo
 				rows[i].bounds = bounds
 			})
 		}
-		editor.DiffView(preflight, s).Size(width, height).DrawOver(func(*ui.Painter, ui.Rect) {
+		pane := editor.DiffView(preflight, s).Size(width, height)
+		// Unwrapped rows need full layout, but no text or hatched spacer
+		// pixels. Paint a one-point strip through the headers at the left
+		// gutter or center divider. A custom split can move as the panes
+		// measure their minimum widths, so leave its full paint intact.
+		if !s.Wrap && !s.NoLineNumbers && !s.FitContent && width > 2 &&
+			(s.Layout == editor.DiffUnified || s.SplitPercent == 0 || s.SplitPercent == 50) {
+			var left float32
+			if s.Layout == editor.DiffSplit {
+				left = width / 2
+			}
+			pane.ClipInset(0, width-left-1, 0, left, 0)
+		}
+		pane.DrawOver(func(*ui.Painter, ui.Rect) {
 			d.ApplyAnchor(preflight)
 		})
 	}, ui.RecorderOptions{
