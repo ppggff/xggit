@@ -60,7 +60,7 @@ func TestHistoryMetadataStreamMatchesFields(t *testing.T) {
 		for _, id := range tc.want {
 			want[id] = true
 		}
-		err := (&Repo{}).matchHistoryMetadata(ctx, Query{}, Query{Text: tc.text, Regexp: tc.regex}, got)
+		err := (&Repo{}).matchHistoryMetadata(ctx, &Query{}, Query{Text: tc.text, Regexp: tc.regex}, got, []string{a, b})
 		if err != nil || !maps.Equal(got, want) {
 			t.Fatal(tc.text, got, err)
 		}
@@ -68,20 +68,20 @@ func TestHistoryMetadataStreamMatchesFields(t *testing.T) {
 }
 
 func TestHistoryMetadataValidatesEvenOnEarlierMatch(t *testing.T) {
-	id := strings.Repeat("a", 40)
+	id := strings.Repeat("a", 38) + "00"
 	for _, raw := range []string{
 		id + "\tx\ty\t1", id + "\tx\ty\t1\t2\t3", id + "\tx\ty\t1\tbad", id + "\tx\ty\tx\t3",
 		id + "\tx\ty\t1\t9223372036854775808", strings.ToUpper(id) + "\tx\ty\t1\t2",
 	} {
 		got := map[string]bool{}
 		ctx := WithBinding(t.Context(), metadataRunner(raw+"\x00", true))
-		if err := (&Repo{}).matchHistoryMetadata(ctx, Query{}, Query{Text: "a"}, got); err == nil || len(got) != 0 {
+		if err := (&Repo{}).matchHistoryMetadata(ctx, &Query{}, Query{Text: "00"}, got, []string{id}); err == nil || len(got) != 0 {
 			t.Fatal("malformed row", raw, err, got)
 		}
 	}
 	ctx, cancel := context.WithCancel(WithBinding(t.Context(), metadataRunner(id+"\tx\ty\t1\t2\x00", true)))
 	cancel()
-	if err := (&Repo{}).matchHistoryMetadata(ctx, Query{}, Query{Text: "a"}, map[string]bool{}); !errors.Is(err, context.Canceled) {
+	if err := (&Repo{}).matchHistoryMetadata(ctx, &Query{}, Query{Text: "00"}, map[string]bool{}, []string{id}); !errors.Is(err, context.Canceled) {
 		t.Fatal("cancel", err)
 	}
 }
@@ -98,7 +98,8 @@ func BenchmarkHistoryMetadataStream(b *testing.B) {
 		rx         bool
 		want       int
 	}{
-		{"absent", "fix", false, 0},
+		// Force a scan even for a word that cannot occur in an ID or date.
+		{"absent", "fix", true, 0},
 		{"dates", "2025-06-07", false, count},
 		{"short", "^.{9}$", true, count},
 		{"rare", "^1[0-9a-f]{39}$", true, -1},
@@ -110,10 +111,77 @@ func BenchmarkHistoryMetadataStream(b *testing.B) {
 			b.ReportAllocs()
 			for b.Loop() {
 				got := map[string]bool{}
-				if err := r.matchHistoryMetadata(ctx, Query{}, q, got); err != nil || tc.want >= 0 && len(got) != tc.want {
+				if err := r.matchHistoryMetadata(ctx, &Query{}, q, got, nil); err != nil || tc.want >= 0 && len(got) != tc.want {
 					b.Fatal(len(got), err)
 				}
 			}
 		})
+	}
+}
+
+func TestHistoryMetadataLiteralScopeAndFallback(t *testing.T) {
+	id := strings.Repeat("a", 31) + "c0decaf01"
+	other := strings.Repeat("b", 64)
+	r := &Repo{Head: other}
+	for _, tc := range []struct {
+		text       string
+		regex, log bool
+		want       string
+	}{
+		{"Fix", false, false, ""},
+		{"a-b", false, false, ""},
+		{"修复", false, false, ""},
+		{"C0DECAF", false, false, id},
+		{"HEAD", false, false, other},
+		{"release", false, false, other},
+		{"bbb", false, false, ""},
+		{"2001", false, true, id},
+		{"01-", false, true, id},
+		{"^a{9}$", true, true, id},
+		{"^nothing", true, true, ""},
+	} {
+		for _, base := range []*Query{nil, {}} {
+			refs, logs := 0, 0
+			b := NewBinding(Executor{})
+			b.runner = fakeGitRunner{run: func(_ context.Context, q gitQuery) gitResult {
+				refs++
+				if q.Operation != "for-each-ref" {
+					t.Fatal(q.Operation)
+				}
+				return gitResult{Output: []byte("refs/heads/release\x00" + other + "\x00\x00commit\x00\x001\x00\n")}
+			}, stream: func(_ context.Context, q gitQuery, parse func(io.Reader) error) gitResult {
+				logs++
+				if (base == nil) != (q.Input != nil) {
+					t.Fatal("wrong history traversal", tc)
+				}
+				if q.Input != nil {
+					body, err := io.ReadAll(q.Input)
+					if err != nil || string(body) != id+"\n" {
+						t.Fatal("unexpected IDs", tc, err)
+					}
+				}
+				return gitResult{Err: parse(strings.NewReader(id + "\t2001-01-02\t2002-04-05\t1\t2\x00"))}
+			}}
+			got := map[string]bool{}
+			query := Query{Text: tc.text, Regexp: tc.regex}
+			err := r.matchHistoryMetadata(WithBinding(t.Context(), b), base, query, got, []string{id})
+			if err != nil || refs != 1 || logs > 1 || (logs == 1) != tc.log {
+				t.Fatal(tc, refs, logs, err)
+			}
+			want := map[string]bool{}
+			if tc.want != "" {
+				want[tc.want] = true
+			}
+			if !maps.Equal(got, want) {
+				t.Fatal(tc, got)
+			}
+		}
+	}
+	ctx, cancel := context.WithCancel(WithBinding(t.Context(), metadataRunner("", false)))
+	cancel()
+	for _, term := range []string{"C0DE", "absent"} {
+		if err := r.matchHistoryMetadata(ctx, nil, Query{Text: term}, map[string]bool{}, []string{id}); !errors.Is(err, context.Canceled) {
+			t.Fatal(term, err)
+		}
 	}
 }

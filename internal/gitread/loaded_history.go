@@ -116,7 +116,7 @@ func (r *Repo) FilterLoadedHistory(ctx context.Context, q Query, source *History
 				}
 			})
 		}
-		metadataErr := r.matchHistoryMetadata(workers, base, q, wanted, remaining)
+		metadataErr := r.matchHistoryMetadata(workers, nil, q, wanted, remaining)
 		if metadataErr != nil {
 			cancel()
 		}

@@ -100,7 +100,7 @@ func (r *Repo) combinedHistoryIndex(ctx context.Context, q Query, result *Histor
 			wanted[id] = true
 		}
 	}
-	if err := r.matchHistoryMetadata(ctx, base, q, wanted); err != nil {
+	if err := r.matchHistoryMetadata(ctx, &base, q, wanted, common.ids); err != nil {
 		return nil, err
 	}
 	for _, id := range common.ids {
@@ -114,7 +114,9 @@ func (r *Repo) combinedHistoryIndex(ctx context.Context, q Query, result *Histor
 // Metadata extends the existing OR search; the caller intersects it with the
 // immutable scoped traversal, retaining topology, path/date filters and paging.
 // References match the row they decorate, never every ancestor of a branch.
-func (r *Repo) matchHistoryMetadata(ctx context.Context, base, query Query, wanted map[string]bool, restricted ...[]string) error {
+// ids is the caller's verified scope. A nil base asks for object reads
+// only, as used by searches over already loaded commit bodies.
+func (r *Repo) matchHistoryMetadata(ctx context.Context, base *Query, query Query, wanted map[string]bool, ids []string) error {
 	expression := "(?i)" + regexp.QuoteMeta(query.Text)
 	if query.Regexp {
 		tree, err := syntax.Parse(query.Text, syntax.POSIX|syntax.FoldCase)
@@ -146,18 +148,36 @@ func (r *Repo) matchHistoryMetadata(ctx context.Context, base, query Query, want
 			wanted[ref.OID] = true
 		}
 	}
-	base.Filters = nil // common.ids already owns the OR filter intersection.
+	// Git's short dates and the two local dates contain only digits and
+	// hyphens. Once refs are checked, a literal outside that alphabet
+	// can only match a hex ID. A short ID is a prefix of the full ID.
+	if !query.Regexp && strings.Trim(query.Text, "0123456789-") != "" {
+		if strings.Trim(query.Text, "0123456789abcdefABCDEF") == "" {
+			needle := strings.ToLower(query.Text)
+			for _, id := range ids {
+				if err := ctx.Err(); err != nil {
+					return err
+				}
+				if strings.Contains(id, needle) {
+					wanted[id] = true
+				}
+			}
+		}
+		return ctx.Err()
+	}
 	const format = "%H%x09%as%x09%cs%x09%at%x09%ct"
 	var args []string
 	var input io.Reader
-	if len(restricted) != 0 {
-		if len(restricted[0]) == 0 {
-			return nil
+	if base == nil {
+		if len(ids) == 0 {
+			return ctx.Err()
 		}
 		args = []string{"log", "--no-walk=unsorted", "--no-show-signature", "-z", "--format=" + format, "--stdin", "--"}
-		input = &historyIDReader{ids: restricted[0]}
+		input = &historyIDReader{ids: ids}
 	} else {
-		args, err = historyArgs(base, format, false)
+		walk := *base
+		walk.Filters = nil // common.ids already owns the OR filter intersection.
+		args, err = historyArgs(walk, format, false)
 		if err != nil {
 			return err
 		}
