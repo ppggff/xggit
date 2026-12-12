@@ -305,16 +305,47 @@ func readHistoryObjectBatch(ctx context.Context, path string, ids []string) ([]C
 }
 
 func parseHistoryIDs(r io.Reader) ([]string, error) {
-	scanner := bufio.NewScanner(r)
+	// Separate pipe buffering from the per-field limit. Git can send a
+	// single ID or many in one write. Keep the same storage in both cases.
+	scanner := bufio.NewScanner(bufio.NewReaderSize(r, 4096))
 	scanner.Split(splitHistoryField)
-	scanner.Buffer(make([]byte, 128), 256)
-	var ids []string
+	scanner.Buffer(make([]byte, 256), 256)
+
+	// Pack validated names into small immutable strings. An individual
+	// selected ID must not pin the entire traversal. Count as we go so
+	// the final index needs just one array of string headers.
+	const blockSize = 2048
+	var blocks []string
+	var block strings.Builder
+	count := 0
 	for scanner.Scan() {
-		id := strings.TrimSpace(scanner.Text())
-		if !validOID(id) {
+		id := bytes.TrimSpace(scanner.Bytes())
+		if block.Cap()-block.Len() < len(id)+1 {
+			if block.Len() > 0 {
+				blocks = append(blocks, block.String())
+				block.Reset()
+			}
+			block.Grow(blockSize)
+		}
+		start := block.Len()
+		block.Write(id)
+		if !validOID(block.String()[start:]) {
 			return nil, errors.New("提交 ID 格式错误")
 		}
-		ids = append(ids, id)
+		block.WriteByte(0)
+		count++
+	}
+	if count == 0 {
+		return nil, scanner.Err()
+	}
+	blocks = append(blocks, block.String())
+	ids := make([]string, 0, count)
+	for _, text := range blocks {
+		for len(text) > 0 {
+			id, tail, _ := strings.Cut(text, "\x00")
+			ids = append(ids, id)
+			text = tail
+		}
 	}
 	return ids, scanner.Err()
 }
