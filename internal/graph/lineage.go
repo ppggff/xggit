@@ -6,7 +6,8 @@ import "xggit/internal/gitread"
 // The two walks need every child to precede its parents. A folded layout
 // or reordered history needs the caller's full adjacency lists instead.
 type OrderedLineage struct {
-	paths []edgePath
+	paths []edgePath[uint32]
+	wide  []edgePath[int]
 	rows  []Row
 }
 
@@ -20,7 +21,11 @@ func (l Layout) OrderedLineage(commits []gitread.Commit) *OrderedLineage {
 			return nil
 		}
 	}
-	return &OrderedLineage{paths: l.paths, rows: l.Rows}
+	g := &OrderedLineage{paths: l.paths, rows: l.Rows}
+	if l.wide != nil {
+		g.wide = l.wide.paths
+	}
+	return g
 }
 
 // Related marks ancestors (bit 1) and descendants (bit 2), including the
@@ -32,15 +37,23 @@ func (g *OrderedLineage) Related(row int) []uint8 {
 	}
 	flags := make([]uint8, len(g.rows))
 	flags[row] = 3
-	// Only links starting at or below the cursor can reach ancestors.
-	// The earlier links cover all possible descendants in reverse order.
 	split := g.rows[row].first
-	for _, link := range g.paths[split:] {
+	if g.wide != nil {
+		markRelated(flags, g.wide, split)
+	} else {
+		markRelated(flags, g.paths, split)
+	}
+	return flags
+}
+
+// Only links starting at or below the cursor can reach ancestors.
+// The earlier links cover all possible descendants in reverse order.
+func markRelated[T uint32 | int](flags []uint8, paths []edgePath[T], split int) {
+	for _, link := range paths[split:] {
 		flags[link.target] |= flags[link.source] & 1
 	}
 	for i := split - 1; i >= 0; i-- {
-		link := g.paths[i]
+		link := paths[i]
 		flags[link.source] |= flags[link.target] & 2
 	}
-	return flags
 }

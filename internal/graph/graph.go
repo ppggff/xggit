@@ -2,6 +2,7 @@
 package graph
 
 import (
+	"math"
 	"slices"
 
 	"xggit/internal/gitread"
@@ -18,9 +19,15 @@ type Edge struct {
 // arriving paths every 32 rows and the lane changes between snapshots.
 const checkpointRows = 32
 
-type edgePath struct {
-	source, target int // visible row numbers
-	firstTo        int
+// Path and checkpoint entries are positions in this layout, never Git
+// IDs or pointers. Choose their width before building the frontier.
+type edgePath[T uint32 | int] struct {
+	source, target T
+	firstTo        T
+}
+type graphPaths[T uint32 | int] struct {
+	paths       []edgePath[T]
+	checkpoints [][]T
 }
 
 type Row struct {
@@ -35,26 +42,33 @@ type Row struct {
 }
 
 type Layout struct {
-	Rows        []Row
-	Lanes       int
-	paths       []edgePath
-	checkpoints [][]int // path indexes for the complete frontier at each checkpoint
-	segments    int
-	lastWidth   int  // outgoing frontier after the final visible row
-	ordered     bool // all commits visible, unique, and before their loaded parents
+	Rows  []Row
+	Lanes int
+	graphPaths[uint32]
+	wide      *graphPaths[int]
+	segments  int
+	lastWidth int  // outgoing frontier after the final visible row
+	ordered   bool // all commits visible, unique, and before their loaded parents
 }
 
-func (l Layout) outgoing(i int) []edgePath {
-	end := len(l.paths)
-	if i+1 < len(l.Rows) {
-		end = l.Rows[i+1].first
+func (l *Layout) pathCount() int {
+	if l.wide != nil {
+		return len(l.wide.paths)
 	}
-	return l.paths[l.Rows[i].first:end]
+	return len(l.paths)
+}
+
+func (l *Layout) pathAt(i int) edgePath[int] {
+	if l.wide != nil {
+		return l.wide.paths[i]
+	}
+	p := l.paths[i]
+	return edgePath[int]{source: int(p.source), target: int(p.target), firstTo: int(p.firstTo)}
 }
 
 // The next row records this row's outgoing width. A tip with no
 // incoming edge adds its own lane just beyond the previous frontier.
-func (l Layout) shift(i int) int {
+func (l *Layout) shift(i int) int {
 	after := l.lastWidth
 	if i+1 < len(l.Rows) {
 		after = l.Rows[i+1].incoming
@@ -66,13 +80,13 @@ func (l Layout) shift(i int) int {
 // Walk one incoming lane backwards until we find its first child or the
 // nearest checkpoint. Only the node's position changes the frontier: paths
 // to its left stay in place, and paths on the right shift as a group.
-func (l Layout) arriving(row, lane int) edgePath {
+func (l *Layout) arriving(row, lane int) edgePath[int] {
 	start := row - row%checkpointRows
 	for i := row - 1; i >= start; i-- {
 		r := &l.Rows[i]
 		if r.straight {
 			if lane == r.Lane {
-				return l.paths[r.first]
+				return l.pathAt(r.first)
 			}
 			continue
 		}
@@ -86,23 +100,27 @@ func (l Layout) arriving(row, lane int) edgePath {
 		}
 		// This lane was inserted here. Parents already on the frontier
 		// can appear anywhere in the outgoing list, so use their columns.
-		for _, path := range l.outgoing(i) {
+		for j := r.first; j < l.Rows[i+1].first; j++ {
+			path := l.pathAt(j)
 			if path.firstTo == lane {
 				return path
 			}
 		}
 		panic("graph: inserted lane has no outgoing path")
 	}
-	return l.paths[l.checkpoints[start/checkpointRows][lane]]
+	if l.wide != nil {
+		return l.wide.paths[l.wide.checkpoints[start/checkpointRows][lane]]
+	}
+	return l.pathAt(int(l.checkpoints[start/checkpointRows][lane]))
 }
 
 // Edges are derived from immutable rows without a shared mutable cursor.
-func (l Layout) Edge(row, i int) Edge {
+func (l *Layout) Edge(row, i int) Edge {
 	r := &l.Rows[row]
-	var path edgePath
+	var path edgePath[int]
 	e := Edge{From: i, To: i, End: 1}
 	if i >= r.incoming {
-		path = l.paths[r.first+i-r.incoming]
+		path = l.pathAt(r.first + i - r.incoming)
 		e.From, e.To, e.Start = r.Lane, path.firstTo, .5
 	} else {
 		path = l.arriving(row, i)
@@ -118,26 +136,37 @@ func (l Layout) Edge(row, i int) Edge {
 	return e
 }
 
-func (l Layout) EdgeCount(row int) int {
-	return l.Rows[row].incoming + len(l.outgoing(row))
+func (l *Layout) EdgeCount(row int) int {
+	end := l.pathCount()
+	if row+1 < len(l.Rows) {
+		end = l.Rows[row+1].first
+	}
+	return l.Rows[row].incoming + (end - l.Rows[row].first)
 }
 
 // ParentLink enumerates visible child-parent pairs once, in child row
-// order. Passing lane segments do not introduce additional links.
-func (l Layout) ParentLink(i int) (child, parent int, ok bool) {
-	if i < 0 || i >= len(l.paths) {
-		return 0, 0, false
+// order. Passing lane segments do not introduce additional links. Read
+// only the endpoints on this path through the full history, not the lane.
+func (l *Layout) ParentLink(i int) (child, parent int, ok bool) {
+	if uint(i) < uint(len(l.paths)) {
+		p := &l.paths[i]
+		return int(p.source), int(p.target), true
 	}
-	return l.paths[i].source, l.paths[i].target, true
+	if l.wide != nil && uint(i) < uint(len(l.wide.paths)) {
+		p := &l.wide.paths[i]
+		return p.source, p.target, true
+	}
+	return 0, 0, false
 }
 
 // OutgoingTarget skips passing paths when indexing visible parents.
-func (l Layout) OutgoingTarget(row, edge int) (string, bool) {
+func (l *Layout) OutgoingTarget(row, edge int) (string, bool) {
 	r := &l.Rows[row]
 	if edge < r.incoming {
 		return "", false
 	}
-	return l.Rows[l.paths[r.first+edge-r.incoming].target].Commit.OID, true
+	p := l.pathAt(r.first + edge - r.incoming)
+	return l.Rows[p.target].Commit.OID, true
 }
 
 // Keep charging the full expanded segment count to the branch cache.
@@ -188,8 +217,21 @@ func BuildPublished(cs []gitread.Commit, folds map[string]bool) Layout {
 
 	index := IndexRows(out.Rows)
 	out.ordered = len(hidden) == 0 && index.unique == len(cs)
-	out.paths = make([]edgePath, 0, parentCount)
-	out.checkpoints = make([][]int, 0, (len(out.Rows)+checkpointRows-1)/checkpointRows)
+	// Each lane belongs to a visible row. The parent count bounds every
+	// path index, including the ones saved in the checkpoints.
+	if uint64(len(out.Rows)) > math.MaxUint32 || uint64(parentCount) > math.MaxUint32 {
+		out.wide = &graphPaths[int]{}
+		out.wide.build(&out, index, parentCount)
+	} else {
+		out.graphPaths.build(&out, index, parentCount)
+	}
+	return out
+}
+
+func (p *graphPaths[T]) build(out *Layout, index *CommitIndex, parentCount int) {
+	p.paths = make([]edgePath[T], 0, parentCount)
+	p.checkpoints = make([][]T, 0, (len(out.Rows)+checkpointRows-1)/checkpointRows)
+	var room []T
 	type vertex struct {
 		path   int // one-based first child path, zero when unknown
 		column int // one-based, zero when absent from the frontier
@@ -211,11 +253,19 @@ func BuildPublished(cs []gitread.Commit, folds map[string]bool) Layout {
 			pos = width
 		}
 		if i%checkpointRows == 0 {
-			checkpoint := make([]int, width)
-			for j, k := range lanes {
-				checkpoint[j] = vertices[k].path - 1
+			// Neighboring checkpoints share storage, never capacity. Reserve
+			// whole frontiers with at most 1,024 positions of lookahead.
+			if len(room) < width {
+				remaining := cap(p.checkpoints) - len(p.checkpoints)
+				n := max(1, min(remaining, 1024/width))
+				room = make([]T, n*width)
 			}
-			out.checkpoints = append(out.checkpoints, checkpoint)
+			checkpoint := room[:width:width]
+			room = room[width:]
+			for j, k := range lanes {
+				checkpoint[j] = T(vertices[k].path - 1)
+			}
+			p.checkpoints = append(p.checkpoints, checkpoint)
 		}
 		// Seed the future row directly. The last occurrence owns the
 		// shared color for duplicate IDs until that row is published.
@@ -260,7 +310,7 @@ func BuildPublished(cs []gitread.Commit, folds map[string]bool) Layout {
 				vertices[lanes[j]].column = j + 1
 			}
 		}
-		row.incoming, row.first = width, len(out.paths)
+		row.incoming, row.first = width, len(p.paths)
 		row.straight = len(parentIDs) == 1 && len(insert) == 1
 		out.segments += width + len(parentIDs)
 		for _, k := range parentIDs {
@@ -268,14 +318,13 @@ func BuildPublished(cs []gitread.Commit, folds map[string]bool) Layout {
 				out.ordered = false
 			}
 			v := &vertices[k]
-			out.paths = append(out.paths, edgePath{source: i, target: k, firstTo: v.column - 1})
+			p.paths = append(p.paths, edgePath[T]{source: T(i), target: T(k), firstTo: T(v.column - 1)})
 			if v.path == 0 {
-				v.path = len(out.paths)
+				v.path = len(p.paths)
 			}
 		}
 		out.Lanes = max(out.Lanes, pos+1, len(lanes))
 		out.Rows[i] = row
 	}
 	out.lastWidth = len(lanes)
-	return out
 }
