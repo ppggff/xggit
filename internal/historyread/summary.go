@@ -26,7 +26,7 @@ func firstRemote(ctx context.Context, repo *gitread.Repo, req WindowRequest) (Wi
 	if err != nil {
 		return WindowResult{}, nil, err
 	}
-	w, err := layoutWindow(ctx, WindowResult{Commits: rows, Index: index, More: !index.TotalKnown()}, req.Folds)
+	w, err := req.layoutWindow(ctx, WindowResult{Commits: rows, Index: index, More: !index.TotalKnown()}, req.Folds)
 	if err != nil || index.TotalKnown() {
 		return w, nil, err
 	}
@@ -56,7 +56,7 @@ func (n *PendingWindow) Advance(ctx context.Context, repo *gitread.Repo, req Win
 		return WindowResult{}, nil, err
 	}
 	rows := append(slices.Clip(n.remote), rest...)
-	data, err := layoutWindow(ctx, WindowResult{Commits: rows, Index: index, More: end < index.Len()}, req.Folds)
+	data, err := req.layoutWindow(ctx, WindowResult{Commits: rows, Index: index, More: end < index.Len()}, req.Folds)
 	if err != nil || !data.More || len(rest) == 0 {
 		return data, nil, err
 	}

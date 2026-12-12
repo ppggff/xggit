@@ -192,7 +192,7 @@ func (a *App) applyHistoryFold(v *readLifecycleIntent) error {
 		return nil
 	}
 	before := historyGraphSummary(p)
-	layout := graph.BuildPublished(p.commits, folds)
+	layout := graph.BuildIndexed(p.commits, folds)
 	// Preserve the top commit; if hidden, keep the nearest preceding visible
 	// row (or following row) and the original fractional scroll offset.
 	position := p.historyViewportPosition()

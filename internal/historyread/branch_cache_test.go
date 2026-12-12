@@ -200,6 +200,35 @@ func TestFullBranchTraversalMatchesIndexedMergeOrder(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	t.Run("CachedPositions", func(t *testing.T) {
+		req := WindowRequest{Query: gitread.Query{Tips: []string{r.Head}}, Compact: true, All: true, ShareCommits: true}
+		var cache BranchWindows
+		first, err := cache.Read(ctx, r, req)
+		if err != nil || len(first.Graph.Rows) != 4 {
+			t.Fatal("missing initial rows", err)
+		}
+		next, err := cache.Read(ctx, r, req)
+		if err != nil || len(next.Graph.Rows) != 4 || &first.Graph.Rows[0] != &next.Graph.Rows[0] {
+			t.Fatal("expected immutable cache hit", err)
+		}
+		before := first.Graph.RowIndex()
+		req.ShareCommits = false
+		writable, err := cache.Read(ctx, r, req)
+		if err != nil || len(writable.Graph.Rows) != 4 || &writable.Graph.Rows[0] == &first.Graph.Rows[0] {
+			t.Fatal("expected detached cache hit", err)
+		}
+		writable.Commits[0].OID = "changed"
+		if i, ok := writable.Graph.RowIndex().Lookup("changed"); !ok || i != 0 {
+			t.Fatal("copy retained the original position table")
+		}
+		if i, ok := next.Graph.RowIndex().Lookup(r.Head); !ok || i != 0 {
+			t.Fatal("writable cache hit changed published positions")
+		}
+		cache.Close()
+		if i, ok := before.Lookup(r.Head); !ok || i != 0 {
+			t.Fatal("retiring the cache invalidated an outstanding publication")
+		}
+	})
 	t.Run("PublishedSummaryScopes", func(t *testing.T) {
 		req := WindowRequest{Query: gitread.Query{Tips: []string{r.Head}}, Compact: true, All: true, ShareCommits: true}
 		first, err := ReadWindow(ctx, r, req)

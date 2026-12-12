@@ -5,7 +5,6 @@ import (
 	"fmt"
 
 	"xggit/internal/gitread"
-	"xggit/internal/graph"
 )
 
 // A PendingWindow continues precisely the indexed traversal that supplied the
@@ -93,7 +92,7 @@ func (b *BranchWindows) First(ctx context.Context, repo *gitread.Repo, req Windo
 			return WindowResult{}, nil, err
 		}
 	}
-	first, err := layoutWindow(ctx, WindowResult{Index: next.index, Commits: commits, Start: start, More: start+count < next.index.Len()}, nil)
+	first, err := req.layoutWindow(ctx, WindowResult{Index: next.index, Commits: commits, Start: start, More: start+count < next.index.Len()}, nil)
 	if err != nil {
 		return WindowResult{}, nil, err
 	}
@@ -120,7 +119,7 @@ func (n *PendingWindow) Complete(ctx context.Context, repo *gitread.Repo, req Wi
 	if n.cached != nil {
 		w := copyBranchWindow(*n.cached, req.ShareCommits)
 		if w.Graph.Lanes == 0 {
-			w.Graph = graph.BuildPublished(w.Commits, nil)
+			w.Graph = req.buildGraph(w.Commits, nil)
 		}
 		return w, ctx.Err()
 	}

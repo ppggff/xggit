@@ -227,6 +227,8 @@ Diff 的纵向偏移使用窗口逻辑点。相同布局恢复保存的偏移；
 
 分支图中的高亮起点由已发布布局和当前选择推算，属于本次页面显示。切文件保持所在页面的历史选择，切标签和重启安装原先保存的选择与折叠值，不保存子行索引或重放选择操作。沿用 `history.select`、`history.fold` 及 `ui.state.repositories[].pages[]` 的 `selectionState`、`selectedCommits` 和 `commit`，无新增默认值。
 
+构图时的提交位置只属于对应的只读历史窗口。相同页面切换文件不改变位置表。切标签可复用原窗口，恢复、换查询或折叠时按新布局重算，不把位置或哈希种子写入设置。原先的选择按提交 ID 恢复，不回放操作。沿用 `history.select`、`history.fold`、`history.locate` 与 `ui.state.repositories[].pages[].selectionState`，没有新增默认值。
+
 ### 提交信息搜索与大合并统计
 
 `history.search` 的简单本地提交信息查询属于当前历史页。首批不足以确定总量时，`historyWindow.totalKnown` 为 `false`，`loaded` 是已安装数量，`hasMore` 表示仍有命中；得到完整 Git 索引后才报告实际总数。现有自动加载上限继续决定最终显示条数。原选中提交若也可能命中、且在首批之外，先取得完整索引，再按原加载上限恢复窗口内的光标。切换范围、取消、撤销和重启沿用原页约定。查询结果的内存缓存随会话释放。

@@ -54,7 +54,7 @@ func (b *LoadedFilter) Read(ctx context.Context, repo *gitread.Repo, req WindowR
 		}
 		commits = commits[:min(count, batch)]
 	}
-	w, err := layoutWindow(ctx, WindowResult{Commits: commits, Index: index, More: len(commits) < count}, req.Folds)
+	w, err := req.layoutWindow(ctx, WindowResult{Commits: commits, Index: index, More: len(commits) < count}, req.Folds)
 	return w, err == nil
 }
 

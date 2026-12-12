@@ -101,7 +101,7 @@ func cloneBranchWindow(w WindowResult) WindowResult {
 			arena = arena[n:]
 		}
 	}
-	w.Graph.Rows = slices.Clone(w.Graph.Rows)
+	w.Graph = w.Graph.CloneRows()
 	// Only unfolded branch traversals enter this cache. Rebind every
 	// row to the detached copy rather than retaining the original window.
 	for i := range w.Graph.Rows {
@@ -152,7 +152,7 @@ func (b *BranchWindows) Read(ctx context.Context, repo *gitread.Repo, req Window
 		if w, ok := b.lookup(ctx, repo, stamp, req); ok {
 			w = copyBranchWindow(w, req.ShareCommits)
 			if w.Graph.Lanes == 0 {
-				w.Graph = graph.BuildPublished(w.Commits, nil)
+				w.Graph = req.buildGraph(w.Commits, nil)
 			}
 			return w, ctx.Err()
 		}

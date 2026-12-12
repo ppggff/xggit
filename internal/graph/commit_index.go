@@ -19,6 +19,17 @@ type CommitIndex struct {
 	unique  int
 }
 
+// RowIndex only shares the immutable slots of this exact row generation.
+// A copied, sliced, or independently assembled layout gets a fresh table.
+func (l Layout) RowIndex() *CommitIndex {
+	if index := l.positions; index != nil && len(index.rows) == len(l.Rows) &&
+		len(l.Rows) > 0 && &index.rows[0] == &l.Rows[0] {
+		view := *index
+		return &view
+	}
+	return IndexRows(l.Rows)
+}
+
 func IndexRows(rows []Row) *CommitIndex {
 	return (&CommitIndex{rows: rows}).build(len(rows))
 }

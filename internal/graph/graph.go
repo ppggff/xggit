@@ -50,6 +50,7 @@ type Layout struct {
 	wide          *graphPaths[int]
 	otherChildren []childLink
 	childIndex    bool
+	positions     *CommitIndex // only on immutable windows published with their index
 	segments      int
 	lastWidth     int  // outgoing frontier after the final visible row
 	ordered       bool // all commits visible, unique, and before their loaded parents
@@ -254,6 +255,24 @@ func Build(cs []gitread.Commit, folds map[string]bool) Layout {
 // BuildPublished shares the immutable commit window already retained by the
 // page. A new traversal replaces the window and its layout as a unit.
 func BuildPublished(cs []gitread.Commit, folds map[string]bool) Layout {
+	return buildLayout(cs, folds, false)
+}
+
+// BuildIndexed publishes the row positions already computed during layout.
+// Only use this for an immutable window that also needs row lookup.
+func BuildIndexed(cs []gitread.Commit, folds map[string]bool) Layout {
+	return buildLayout(cs, folds, true)
+}
+
+// CloneRows starts a separate row generation. Callers that also need
+// writable commits must rebind the Commit pointers on their copy.
+func (l Layout) CloneRows() Layout {
+	l.Rows = slices.Clone(l.Rows)
+	l.positions = nil
+	return l
+}
+
+func buildLayout(cs []gitread.Commit, folds map[string]bool, indexed bool) Layout {
 	hidden := map[string]bool{}
 	counts := map[string]int{}
 	if len(folds) > 0 {
@@ -283,6 +302,9 @@ func BuildPublished(cs []gitread.Commit, folds map[string]bool) Layout {
 	}
 
 	index := IndexRows(out.Rows)
+	if indexed {
+		out.positions = index
+	}
 	out.ordered = len(hidden) == 0 && index.unique == len(cs)
 	// Each lane belongs to a visible row. The parent count bounds every
 	// path index, including the ones saved in the checkpoints.

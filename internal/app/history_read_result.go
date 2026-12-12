@@ -392,7 +392,7 @@ func (a *App) historyReadCurrent(plan *historyReadPlan) bool {
 func (a *App) prepareHistoryInstallation(plan *historyReadPlan, result historyReadResult) historyInstallation {
 	p := plan.page
 	if result.failure == nil && !maps.Equal(p.folds, plan.read.Folds) {
-		result.data.Graph = graph.BuildPublished(result.data.Commits, p.folds)
+		result.data.Graph = graph.BuildIndexed(result.data.Commits, p.folds)
 	}
 	next := historyInstallation{result: result, position: p.historyViewportPosition(), cursor: plan.selectedID, window: UIHistoryWindow{Start: p.historyStart, Loaded: len(result.data.Commits), HasMore: result.data.More, TotalKnown: result.data.Index.TotalKnown()}}
 	if plan.more || plan.saved == nil {

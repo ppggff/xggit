@@ -21,8 +21,8 @@ type Document struct {
 
 // Freeze detaches mutable inputs, including the parents of each commit.
 func Freeze(layout graph.Layout, foldable, folded map[string]bool, subject, author *regexp.Regexp) Document {
-	rows := slices.Clone(layout.Rows)
-	layout.Rows = rows
+	layout = layout.CloneRows()
+	rows := layout.Rows
 	parents := 0
 	for i := range rows {
 		parents += len(rows[i].Commit.Parents)

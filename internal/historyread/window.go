@@ -98,11 +98,18 @@ func ReadWindow(ctx context.Context, repo *gitread.Repo, request WindowRequest) 
 		copy(result.Commits[len(request.Prefix):], commits)
 	}
 	result.More, result.Index = more, index
-	return layoutWindow(ctx, result, request.Folds)
+	return request.layoutWindow(ctx, result, request.Folds)
 }
 
-func layoutWindow(ctx context.Context, result WindowResult, folded map[string]bool) (WindowResult, error) {
-	result.Graph = graph.BuildPublished(result.Commits, folded)
+func (req WindowRequest) buildGraph(commits []gitread.Commit, folds map[string]bool) graph.Layout {
+	if req.ShareCommits {
+		return graph.BuildIndexed(commits, folds)
+	}
+	return graph.BuildPublished(commits, folds)
+}
+
+func (req WindowRequest) layoutWindow(ctx context.Context, result WindowResult, folded map[string]bool) (WindowResult, error) {
+	result.Graph = req.buildGraph(result.Commits, folded)
 	result.Foldable = map[string]bool{}
 	folds := graph.NewFoldIndex(result.Commits)
 	for _, commit := range result.Commits {
