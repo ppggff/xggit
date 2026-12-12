@@ -124,7 +124,7 @@ func settingsUISource(r *Report, rel string, file *ast.File) {
 				if pkg, ok := x.X.(*ast.Ident); ok && aliases[pkg.Name] == "github.com/egoist/mygo/ui" {
 					allowed := []string{"Color"}
 					if view {
-						allowed = []string{"Button", "ButtonBase", "Start", "Center", "Checkbox", "Column", "Context", "Element", "End", "Menu", "MenuButton", "Modal", "PrimaryButton", "RoleButton", "Row", "Scroll", "ScrollState", "Segmented", "Stretch", "Tabs", "Text"}
+						allowed = []string{"Button", "ButtonBase", "Start", "Center", "Checkbox", "Column", "Context", "Element", "End", "Menu", "MenuButton", "Modal", "PrimaryButton", "RoleButton", "Row", "Scroll", "ScrollState", "Segmented", "Stretch", "Tabs", "Span", "Text"}
 					}
 					if !slices.Contains(allowed, x.Sel.Name) {
 						issue("renderer uses unreviewed SDK entry")

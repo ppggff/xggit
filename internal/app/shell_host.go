@@ -162,6 +162,7 @@ func (a *App) projectShellLayout(c *ui.Context) shellLayoutFrame {
 	if s := f.owner; s != nil && s.unavailable != nil {
 		v.Unavailable = true
 		v.UnavailableTitle = tr(c, "仓库暂不可用")
+		v.Hint = tr(c, "检查仓库是否仍在原位置，以及当前连接是否可用。")
 		v.Path = s.repo.Path
 		v.Error = s.unavailableError
 		v.Retry = shellview.Control{Key: "retry", Label: tr(c, "重试"), Disabled: a.openJob.busy}

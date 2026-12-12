@@ -140,7 +140,7 @@ func (r *Runtime) findPanel(c *ui.Context, bar ui.Element, f *stdreader.FindBar,
 					on := option.On
 					b := ui.ToggleBase(c, &on).Size(20, 20).Shrink(0).Radius(3).KeepFocus().Label(r.frame.Text(option.Label)).Tooltip(r.frame.Text(option.Label))
 					if on {
-						b.Background(t.Accent.Alpha(.2)).TextColor(t.Accent)
+						b.Background(t.Selection).TextColor(t.Text).Border(1, t.Focus)
 					} else if b.Hovered() {
 						b.Background(t.SurfaceHover)
 					}
@@ -177,8 +177,12 @@ func (r *Runtime) goToPanel(c *ui.Context, bar ui.Element, g *stdreader.GoToLine
 				r.readerEvent(frame, ReaderIntent{Mode: "goto.close"}, "button")
 			}
 		})
-		pos := g.Cursor()
-		ui.Text(c, fmt.Sprintf("%d / %d · %d", pos.Line+1, g.LineCount(), pos.Col+1)).FontSize(10).TextColor(t.TextMuted).SingleLine().FillWidth().Clip()
+		status, valid := g.Status(r.frame.Text("当前 %d 行 · %d 列   共 %d 行"), r.frame.Text("请输入有效位置（1–%d 行）"))
+		color := t.TextMuted
+		if !valid {
+			color = t.Danger
+		}
+		ui.Text(c, status).FontSize(11).TextColor(color).SingleLine().Ellipsis("…").FillWidth().Tooltip(status)
 	})
 }
 func (r *Runtime) bodyView(c *ui.Context, frame logview.Snapshot) ui.Element {
@@ -265,7 +269,13 @@ func (r *Runtime) Detail(c *ui.Context, frame logview.Snapshot) Report {
 				if r.button(c, "code", frame.Text("命令与状态")).Tooltip(frame.Text("命令与状态") + " · ⌘⇧K").Clicked() {
 					r.emit(logview.OpenCommands, "", "", "button", false)
 				}
-				if r.button(c, "copy", frame.Text("复制整条记录")).Clicked() {
+				copyRecord := func() bool {
+					if w < 590 {
+						return r.button(c, "copy", frame.Text("复制整条记录")).Clicked()
+					}
+					return ui.Button(c.Key(d.Token+":"+d.ReaderToken+":copy-record"), frame.Text("复制记录")).Label(frame.Text("复制整条记录")).Clicked()
+				}
+				if copyRecord() {
 					r.emit(logview.Copy, "", "record", "button", false)
 				}
 				r.menu(c, "detail-export", frame.Text("导出"), logview.Export, "", []logview.Choice{{Value: "record", Label: frame.Text("导出此记录 JSON"), Disabled: d.ExportBusy}, {Value: "section", Label: frame.Text("导出当前分区原始内容"), Disabled: d.ExportBusy || !d.HasOutput}}, "")
@@ -278,15 +288,16 @@ func (r *Runtime) Detail(c *ui.Context, frame logview.Snapshot) Report {
 				ui.Text(c, d.Summary).FontSize(11).FillWidth().TextColor(d.Color)
 			})
 			ui.Row(c).FillWidth().Gap(6).AlignItems(ui.Center).Children(func() {
-				for _, section := range []string{"command", "stdin", "stdout", "stderr"} {
-					label := section
-					if section == "command" {
-						label = frame.Text("命令")
+				sections := []string{"command", "stdin", "stdout", "stderr"}
+				names := []string{frame.Text("命令"), "stdin", "stdout", "stderr"}
+				index := 0
+				for i, key := range sections {
+					if key == d.Section {
+						index = i
 					}
-					selected := d.Section
-					if ui.Radio(c.Key(d.Token+":"+section), &selected, section, label).Changed() {
-						r.emit(logview.Section, "", selected, "button", false)
-					}
+				}
+				if ui.Tabs(c.Key(d.Token+":"+d.ReaderToken+":sections"), &index, names...).Changed() && index >= 0 && index < len(sections) {
+					r.emit(logview.Section, "", sections[index], "button", false)
 				}
 				ui.Spacer(c).Grow(1)
 				wrap := d.Wrap
@@ -296,7 +307,13 @@ func (r *Runtime) Detail(c *ui.Context, frame logview.Snapshot) Report {
 				if r.button(c, "search", frame.Text("搜索输出")).Disabled(!d.Loaded).Clicked() {
 					r.readerEvent(readerFrame{v, d}, ReaderIntent{Mode: "find", Query: "", HasQuery: true}, "button")
 				}
-				if r.button(c, "copy", frame.Text("复制当前分区")).Clicked() {
+				copySection := func() bool {
+					if w < 590 {
+						return r.button(c, "copy", frame.Text("复制当前分区")).Clicked()
+					}
+					return ui.Button(c.Key(d.Token+":"+d.ReaderToken+":copy-section"), frame.Text("复制分区")+" · "+names[index]).Label(frame.Text("复制当前分区")).Clicked()
+				}
+				if copySection() {
 					r.emit(logview.Copy, "", "section", "button", false)
 				}
 			})

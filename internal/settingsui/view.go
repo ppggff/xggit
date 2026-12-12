@@ -78,7 +78,7 @@ func (r *Runtime) quiet(c *ui.Context, label string) ui.Element {
 }
 func (r *Runtime) row(c *ui.Context, label string, body func()) ui.Element {
 	return ui.Row(c).FillWidth().MinWidth(0).Gap(10).AlignItems(ui.Center).Children(func() {
-		ui.Text(c, label).Width(min(float32(155), max(float32(75), (c.Root().Bounds().W-230)*0.38))).Shrink(0).FontSize(12)
+		ui.Text(c, label).Width(widthForLabel(c)).Shrink(0).FontSize(12)
 		ui.Row(c).MinWidth(0).Grow(1).Gap(6).AlignItems(ui.Center).Children(body)
 	})
 }
@@ -128,7 +128,10 @@ func (r *Runtime) field(c *ui.Context, field settingsview.Field) {
 			r.emit(Edit, field.Name, edit.State.Draft, "button")
 		}
 		r.report.Numbers = append(r.report.Numbers, NumberReading{field.NumberKey, edit.State.InputReading})
-		edit.Element.FillWidth().Label(field.Caption)
+		edit.Element.Label(field.Caption)
+		if field.Invalid {
+			edit.Element.Border(1, c.Theme().Danger).Radius(3).Tooltip(field.Tooltip)
+		}
 	case settingsview.Toggle:
 		value := field.Value == "true"
 		box := ui.Checkbox(c.Key(field.Value), &value, field.Caption).Disabled(field.Disabled).Tooltip(field.Tooltip)
@@ -150,7 +153,7 @@ func (r *Runtime) field(c *ui.Context, field settingsview.Field) {
 	case settingsview.Menu:
 		b := r.menu(c, field, field.Caption, field.AccessibleLabel).Tooltip(field.Tooltip)
 		if field.Fill {
-			b.FillWidth()
+			b.Width(144).MinWidth(0).Shrink(1)
 		}
 	case settingsview.Theme:
 		r.menu(c, field, field.Caption, "")
@@ -239,6 +242,9 @@ func (r *Runtime) readingFields(c *ui.Context, frame settingsview.Snapshot, wide
 					row = r.row(c.Key(f.Name+":row"), f.Label, func() { r.field(c, f) })
 				}
 				r.highlight(c, row, f.Name, v)
+				if f.Kind == settingsview.Number && f.Invalid {
+					ui.Text(c, f.Tooltip).FontSize(11).TextColor(c.Theme().Danger).FillWidth().Padding(0, 0, 0, widthForLabel(c)+10)
+				}
 			}
 			if wrap && !wide {
 				preview()
@@ -297,7 +303,11 @@ func (r *Runtime) render(c *ui.Context, frame settingsview.Snapshot, embedded bo
 		column.Children(func() {
 			viewui.PanelHeading(c).Children(func() {
 				viewui.PanelTitle(c, frame.Text("设置"))
-				if ui.Button(c, frame.Text("版本与更新")).Clicked() {
+				if v.Category == "diagnostics" {
+					if ui.Button(c, frame.Text("诊断控制台")).Clicked() {
+						r.emit(Diagnostics, "", "", "button")
+					}
+				} else if ui.Button(c, frame.Text("版本与更新")).Clicked() {
 					r.emit(Updates, "", "", "button")
 				}
 			})
@@ -313,9 +323,53 @@ func (r *Runtime) render(c *ui.Context, frame settingsview.Snapshot, embedded bo
 						selected = i
 					}
 				}
-				if ui.Tabs(c.Key(v.FormToken+":settings-tabs"), &selected, labels...).Disabled(v.Git.SettingsBusy).Changed() {
-					r.emit(Category, "", categories[selected].Value, "button")
-				}
+				// Preserve the selected tab on resize without changing its category.
+				ui.Row(c.Key("category-bar")).FillWidth().MinWidth(0).Height(26).Gap(4).AlignItems(ui.Center).Disabled(v.Git.SettingsBusy).Children(func() {
+					slot := ui.Column(c.Key("category-viewport")).Grow(1).Basis(0).MinWidth(0).Height(26)
+					natural := float32(0)
+					widths := make([]float32, len(labels))
+					for i, label := range labels {
+						span := ui.Span{Text: label}
+						if i == selected {
+							span.Weight = 600
+						}
+						w, _ := c.MeasureText(0, span)
+						widths[i] = w + c.Theme().Space(7)
+						natural += widths[i]
+					}
+					// Snap the free edge to a whole label when the active tab is revealed.
+					room := column.Bounds().W
+					overflow := room < natural+4
+					if overflow && room > 50 {
+						available := room - 44
+						visible := widths[selected]
+						start := selected
+						for start > 0 && visible+widths[start-1] <= available {
+							start--
+							visible += widths[start]
+						}
+						if start == 0 {
+							for i := selected + 1; i < len(labels) && visible+widths[i] <= available; i++ {
+								visible += widths[i]
+							}
+						}
+						slot.Grow(0).Basis(min(visible, available)).Width(min(visible, available))
+					}
+					tabs, next, _ := viewui.ScrollingTabs(c.Key(v.FormToken+":settings-tabs"), slot, strings.Join(labels, "/"), selected, labels, false)
+					if tabs.Changed() && next >= 0 && next < len(categories) {
+						r.emit(Category, "", categories[next].Value, "button")
+					}
+					if overflow {
+						ui.Column(c).Grow(1)
+						ui.MenuButton(c.Key(v.FormToken+":all-categories"), "…", func(menu *ui.Menu) {
+							for i, cat := range categories {
+								if menu.Item(labels[i]).Checked(i == selected).Chosen() {
+									r.report.Actions = append(r.report.Actions, Action{Kind: Category, Scene: v.Scene, Token: v.FormToken, Value: cat.Value, Source: "menu"})
+								}
+							}
+						}).Label(frame.Text("全部分类")).Tooltip(frame.Text("全部分类")).Height(24).Shrink(0)
+					}
+				})
 				search = r.searchBar(c)
 			}
 
@@ -369,6 +423,14 @@ func (r *Runtime) render(c *ui.Context, frame settingsview.Snapshot, embedded bo
 								r.readingFields(c, frame, embedded && width >= 910)
 								return
 							}
+							if v.Category == "typefaces" && width >= 630 {
+								r.typefaces(c, frame)
+								return
+							}
+							if v.Category == "list-hover" {
+								r.hoverGroups(c, frame, width >= 735)
+								return
+							}
 							for _, field := range frame.Fields() {
 								if v.Category != "" && settingsview.FieldCategory(field.Name) != v.Category {
 									continue
@@ -393,6 +455,9 @@ func (r *Runtime) render(c *ui.Context, frame settingsview.Snapshot, embedded bo
 									})
 								}
 								r.highlight(c, row, field.Name, v)
+								if field.Kind == settingsview.Number && field.Invalid {
+									ui.Text(c, field.Tooltip).FontSize(11).TextColor(c.Theme().Danger).FillWidth().Padding(0, 0, 0, widthForLabel(c)+10)
+								}
 								if field.Name == "autoUpdateCheckIntervalHours" {
 									ui.Row(c.Key("update-check")).FillWidth().Gap(8).AlignItems(ui.Center).Children(func() {
 										ui.Text(c, v.UpdateResult).FontSize(12).TextColor(c.Theme().TextMuted).MinWidth(0).Shrink(1)
@@ -411,16 +476,20 @@ func (r *Runtime) render(c *ui.Context, frame settingsview.Snapshot, embedded bo
 							}
 							if v.Category == "diagnostics" {
 								ui.Text(c, frame.Text("关闭保存不会立即删除旧日志；可在控制台清空。详细内容默认关闭，导出前请检查。")).FontSize(11).FillWidth()
-								if ui.Button(c, frame.Text("诊断控制台")).Clicked() {
-									r.emit(Diagnostics, "", "", "button")
-								}
+
 							}
 						})
 					})
 				})
 			}
 			if v.ValidationMessage != "" {
-				ui.Text(c, v.ValidationMessage).FillWidth().FontSize(11).TextColor(c.Theme().Danger)
+				link := ui.ButtonBase(c.Key(v.FormToken+":invalid:"+v.InvalidField)).Role(ui.RoleButton).Label(v.ValidationMessage).Tooltip(v.ValidationMessage).Disabled(v.Git.SettingsBusy).FillWidth().Justify(ui.Start).Padding(2, 0)
+				link.Children(func() {
+					ui.Text(c, v.ValidationMessage+"  ›").FontSize(11).TextColor(c.Theme().Danger).SingleLine().Ellipsis("…").MinWidth(0)
+				})
+				if link.Clicked() && v.InvalidField != "" {
+					r.emit(Reveal, "", v.InvalidField, "button")
+				}
 			}
 
 			if v.Git.SettingsBusy {
@@ -428,9 +497,7 @@ func (r *Runtime) render(c *ui.Context, frame settingsview.Snapshot, embedded bo
 			}
 			ui.Row(c).FillWidth().Shrink(0).Gap(8).Justify(ui.End).Children(func() {
 				ui.Text(c, frame.Text("切换分类不会保存或丢弃修改")).FontSize(11).TextColor(c.Theme().TextMuted).SingleLine().Ellipsis("…").MinWidth(0).Grow(1)
-				if embedded && ui.Button(c.Key("close-management"), frame.Text("关闭")).Clicked() {
-					r.report.CloseManagement = true
-				}
+
 				if !embedded && ui.Button(c, frame.Text("取消")).Clicked() {
 					r.emit(Close, "", "", "button")
 				}
@@ -477,4 +544,61 @@ func (r *Runtime) Reading() (string, settingsview.Reading, bool) {
 		return "", settingsview.Reading{}, false
 	}
 	return r.scene, settingsview.Reading{X: r.scroll.X, Y: r.scroll.Y, Version: r.version}, true
+}
+
+func (r *Runtime) typefaces(c *ui.Context, frame settingsview.Snapshot) {
+	fields := frame.Fields()
+	for i, field := range fields {
+		if field.Region == "" || i+1 >= len(fields) {
+			continue
+		}
+		size := fields[i+1]
+		row := r.row(c.Key(field.Name+":row"), field.Region, func() { r.field(c, field); r.field(c, size) })
+		v := frame.Values()
+		if v.RevealedField == size.Name {
+			r.highlight(c, row, size.Name, v)
+		} else {
+			r.highlight(c, row, field.Name, v)
+		}
+	}
+}
+
+func (r *Runtime) hoverGroups(c *ui.Context, frame settingsview.Snapshot, wide bool) {
+	groups := [3][]settingsview.Field{}
+	for _, field := range frame.Fields() {
+		if settingsview.FieldCategory(field.Name) != "list-hover" {
+			continue
+		}
+		i := 0
+		switch field.Name {
+		case "sidebarRowHover", "navigatorRowHover", "versionFilesRowHover", "searchRecordsRowHover", "recentRowHover":
+			i = 1
+		case "repositoriesRowHover", "operationsRowHover", "diagnosticsRowHover", "commandLibraryRowHover", "draftsRowHover", "settingsResultsRowHover":
+			i = 2
+		}
+		groups[i] = append(groups[i], field)
+	}
+	section := func(i int) {
+		ui.Column(c.Key("hover-group" + strconv.Itoa(i))).FillWidth().Gap(9).Children(func() {
+			ui.Text(c, frame.Text([3]string{"阅读列表", "导航与查找", "管理面板"}[i])).Bold()
+			for _, field := range groups[i] {
+				row := ui.Row(c.Key(field.Name + ":row")).FillWidth().Children(func() { r.field(c, field) })
+				r.highlight(c, row, field.Name, frame.Values())
+			}
+		})
+	}
+	if !wide {
+		section(0)
+		section(1)
+		section(2)
+		return
+	}
+	ui.Row(c).FillWidth().Gap(20).AlignItems(ui.Start).Children(func() {
+		ui.Column(c).Basis(0).Grow(1).MinWidth(0).Gap(16).Children(func() { section(0); section(1) })
+		ui.Column(c).Basis(0).Grow(1).MinWidth(0).Children(func() { section(2) })
+	})
+}
+
+func widthForLabel(c *ui.Context) float32 {
+	return min(float32(155), max(float32(75), (c.Root().Bounds().W-230)*0.38))
 }

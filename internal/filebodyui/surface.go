@@ -148,29 +148,34 @@ func (r *Runtime) Render(c *ui.Context, frame filebodyview.Snapshot) Report {
 	area := ui.Column(c).Fill().MinWidth(0)
 	compact := area.Bounds().W > 0 && area.Bounds().W < 580
 	area.Children(func() {
-		ui.Row(c.Key("file-toolbar")).FillWidth().MinWidth(0).Padding(3, 5).Gap(4).AlignItems(ui.Center).Children(func() {
+		bar := ui.Row(c.Key("file-toolbar")).FillWidth().MinWidth(0).Padding(3, 5).Gap(4).AlignItems(ui.Center)
+		tight := compact && area.Bounds().W < 310 && len(surface.Views) > 0
+		if tight {
+			bar.Wrap()
+		}
+		bar.Children(func() {
 			n.control(c, surface.Panel)
 			if surface.Path == "" && surface.HideContent && surface.Error == "" {
 				return
 			}
 			tip := filePathHint(surface, frame.Options().DiffSources)
-			width := area.Bounds().W
-			label := surface.Path
-			if width > 0 {
-				width = max(float32(24), width-395)
+			// Let the visible actions determine the space available for the path.
+			slot := ui.Row(c.Key("file-location")).Grow(1).Basis(0).MinWidth(0).Clip()
+			if tight {
+				slot.Basis(max(52, area.Bounds().W-50))
+			}
+			slot.Children(func() {
+				label := surface.Path
 				if compact {
 					label = surface.BasePath
-					width = max(float32(24), area.Bounds().W-290)
 				}
-				label = viewui.MiddleFit(c, label, width, 11)
-			} else {
-				width = 100000
-			}
-			path := ui.Text(c.Key(values.DocumentID+":path:"+label), label).Selectable().MaxWidth(width).SingleLine().Ellipsis("…").MinWidth(0).Shrink(1).Grow(1).FontSize(11).Tooltip(tip)
-			path.ContextMenu(func(m *ui.Menu) {
-				m.EditItems()
-				m.Separator()
-				n.menu(m, surface.PathMenu, values)
+				label = viewui.MiddleFit(c, label, slot.Bounds().W, 11)
+				path := ui.Text(c.Key(values.DocumentID+":path:"+label), label).Selectable().SingleLine().Ellipsis("…").MinWidth(0).Shrink(1).Grow(1).FontSize(11).Tooltip(tip)
+				path.ContextMenu(func(m *ui.Menu) {
+					m.EditItems()
+					m.Separator()
+					n.menu(m, surface.PathMenu, values)
+				})
 			})
 			if !compact && surface.FileStats != "" {
 				ui.Text(c, surface.FileStats).Margin(0, 8, 0, 0).Shrink(0).Font("monospace").FontSize(10).TextColor(c.Theme().TextMuted).Tooltip(surface.Path)
@@ -254,7 +259,7 @@ func (r *Runtime) Render(c *ui.Context, frame filebodyview.Snapshot) Report {
 			return
 		}
 		if surface.HasImage {
-			ui.Row(c).Gap(5).Children(func() { n.control(c, surface.ZoomOut); n.control(c, surface.ZoomIn) })
+			ui.Row(c).Gap(5).Children(func() { n.control(c, surface.ZoomOut); n.control(c, surface.ZoomReset); n.control(c, surface.ZoomIn) })
 			if n.bitmap == nil {
 				textReport.Error = "文件图片缺少独立像素文档"
 				return

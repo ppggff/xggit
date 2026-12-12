@@ -13,7 +13,7 @@ func (r *Runtime) Browser(c *ui.Context, frame connectionview.Snapshot) Report {
 	open := v.Open
 	width, height := c.Size()
 	fields := frame.Fields()
-	showType := width >= 465
+	showType := width >= 640
 	heading, confirm := frame.Text("打开仓库"), frame.Text("打开")
 	if v.BrowserPicking {
 		heading, confirm = frame.Text("选择仓库目录"), frame.Text("选择")
@@ -29,7 +29,7 @@ func (r *Runtime) Browser(c *ui.Context, frame connectionview.Snapshot) Report {
 				var submitted bool
 				group := viewui.SearchFieldGroup(c.Key("path-group"), viewui.TextDecoration{Decorated: v.Style.InputDecorated, Border: v.Style.InputBorder})
 				group.Children(func() {
-					address := r.input(c.Key("address"), fields[1]).MinWidth(0).Grow(1).Border(0, c.Theme().Border).Radius(0)
+					address := r.input(c.Key("address"), fields[1]).Tooltip(fields[1].Value).MinWidth(0).Grow(1).Border(0, c.Theme().Border).Radius(0)
 					submitted = address.Submitted()
 					r.browserMenu(c, "clock", fields[3])
 				})
@@ -53,7 +53,17 @@ func (r *Runtime) Browser(c *ui.Context, frame connectionview.Snapshot) Report {
 			}
 			r.browserList(c.Key(v.RowsToken), showType)
 			ui.Row(c).FillWidth().Gap(8).Justify(ui.End).Children(func() {
-				if ui.Button(c.Key("cancel"), frame.Text("取消")).Clicked() {
+				if !v.OpenDisabled {
+					target := v.Selected
+					if target == "" {
+						target = frame.Text("当前目录") + " · " + fields[1].Value
+					}
+					if width > 515 && v.Selected != "" {
+						ui.Text(c, frame.Text("↵ 进入目录")).FontSize(11).TextColor(c.Theme().TextMuted).Shrink(0)
+					}
+					ui.Row(c).Grow(1).MinWidth(0).Children(func() { viewui.MiddleText(c, target, 11).TextColor(c.Theme().TextMuted) })
+				}
+				if ui.Button(c.Key("cancel"), frame.Text("取消")).Shrink(0).Clicked() {
 					r.emit(connectionview.BrowseFolder, "close", "")
 				}
 				if r.primary(c.Key(v.DraftToken+":browse-open"), confirm).Disabled(v.OpenDisabled).Clicked() {
@@ -103,7 +113,10 @@ func (r *Runtime) browserColumns(c *ui.Context, row connectionview.Row, showType
 			}
 			icon := r.frame.Icon(name)
 			ui.Icon(c, icon.Image).Size(15, 15).Shrink(0).TextColor(icon.Color)
-			ui.Text(c, row.Name).SingleLine().Ellipsis("…").MinWidth(0).Shrink(1).FontSize(12).Tooltip(row.Name)
+			if !showType && row.Kind != "" && row.Kind != r.frame.Text("文件夹") {
+				ui.Text(c, "↗").Tooltip(row.Kind).Shrink(0)
+			}
+			viewui.MiddleText(c, row.Name, 12).Label(row.Name).PassThrough()
 		})
 		if showType {
 			ui.Text(c, row.Kind).SingleLine().Ellipsis("…").Width(86).Shrink(0).FontSize(11).TextColor(c.Theme().TextMuted).Tooltip(row.Kind)

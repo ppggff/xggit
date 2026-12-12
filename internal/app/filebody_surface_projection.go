@@ -166,6 +166,7 @@ func (a *App) projectFileBodySurface(c *ui.Context, s *session, p *page) (fileBo
 		}
 	}
 	if v.HasImage {
+		v.ZoomReset = f.control(fmt.Sprintf("%.0f%%", p.zoom*100), text("重置预览比例"), "", "image.zoom", uiCommandArgs{Direction: "reset"}, false, false)
 		v.ZoomIn = f.control(text("放大"), "", "", "image.zoom", uiCommandArgs{Direction: "in"}, false, false)
 		v.ZoomOut = f.control(text("缩小"), "", "", "image.zoom", uiCommandArgs{Direction: "out"}, false, false)
 	}

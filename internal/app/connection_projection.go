@@ -180,6 +180,20 @@ func (a *App) connectionProjection(c *ui.Context, origin string) connectionFrame
 			kind, target := a.activeProfileDraft()
 			d := a.profileDraftValue(kind, target)
 			v.ProfileKind, v.Target = kind, target
+			v.EditorTitle = t("新增执行配置")
+			if kind == "connection" {
+				v.EditorTitle = t("新增连接配置")
+			}
+			if target != "new" {
+				name := catalog.Executions[target].Name
+				if kind == "connection" {
+					name = catalog.Connections[target].Name
+				}
+				if name == "" {
+					name = target
+				}
+				v.EditorTitle = t("编辑配置") + " · " + name
+			}
 			v.DraftToken = a.draftFormState("profile", profileKey(kind, target)).Token
 			v.Selected = target
 			ids := sortedProfileIDs(catalog.Executions)
@@ -188,6 +202,11 @@ func (a *App) connectionProjection(c *ui.Context, origin string) connectionFrame
 			}
 			for _, id := range ids {
 				name, detail, search := catalog.Executions[id].Name, string(catalog.Executions[id].Backend), catalog.Executions[id].Name
+				if detail == "local-git" {
+					detail = t("本地 Git")
+				} else if detail == "ssh-git" {
+					detail = t("SSH")
+				}
 				if kind == "connection" {
 					cp := catalog.Connections[id]
 					name, detail, search = cp.Name, cp.Endpoint(), cp.Name+" "+cp.Host
@@ -358,7 +377,7 @@ func (a *App) connectionProjection(c *ui.Context, origin string) connectionFrame
 	}
 	labels := map[string]string{}
 	for _, key := range []string{
-		"我的仓库", "未归档", "输入主机后可测试连接", "填写远程绝对路径后可打开仓库", "浏览代码的来路", "本地 Git 仓库路径", "打开 SSH 仓库", "取消", "读取中…", "测试连接", "打开",
+		"没有匹配的配置", "筛选外", "显示此项", "搜索名称或主机", "搜索配置名称", "我的仓库", "未归档", "输入主机后可测试连接", "填写远程绝对路径后可打开仓库", "浏览代码的来路", "本地 Git 仓库路径", "打开 SSH 仓库", "取消", "读取中…", "测试连接", "打开",
 		"xggit 使用系统 SSH 配置。请先配置公钥登录，再测试连接。", "SSH 配置说明",
 		"浏览…",
 		"仓库管理", "登记仓库", "新增配置", "关闭管理窗口", "仓库", "连接配置", "执行配置", "搜索仓库", "搜索名称、分组或位置",

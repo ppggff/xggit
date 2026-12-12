@@ -23,7 +23,7 @@ type Values struct {
 	ReadingVersion                                                               uint64
 	TextAvailable                                                                bool
 }
-type ReaderLabels struct{ FindText, GoToText, CloseFind, CloseGoTo, CaseSensitive, WholeWord, Regexp, InSelection, Previous, Next string }
+type ReaderLabels struct{ Position, InvalidPosition, FindText, GoToText, CloseFind, CloseGoTo, CaseSensitive, WholeWord, Regexp, InSelection, Previous, Next string }
 type DiffLabels struct{ Up, Down, AllAbove, AllBelow, All, Omitted, CommentSelection string }
 type DiffSource struct{ Label, Tooltip string }
 type Options struct {

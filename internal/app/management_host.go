@@ -65,7 +65,7 @@ func (a *App) managementView(c *ui.Context) {
 		return
 	}
 	m := managementui.Model{NoDraftHover: a.prefs.noListHover("drafts"), Section: section, Problem: a.managementError, RestoreBusy: a.managementRestore != nil, Labels: managementui.Labels{
-		Close: a.tr("关闭"), Settings: a.tr("设置"), Catalog: a.tr("仓库管理"),
+		Excluded: a.tr("已排除"), Access: a.tr("CLI 权限"), Scope: a.tr("仓库范围"), Close: a.tr("关闭"), Settings: a.tr("设置"), Catalog: a.tr("仓库管理"),
 		Drafts: a.tr("草稿"), Grants: a.tr("AI 授权"), Restore: a.tr("恢复草稿"), NoDrafts: a.tr("暂无草稿"),
 		Client: a.tr("客户端名称"), Create: a.tr("创建授权"), Active: a.tr("有效"),
 		NoGrants: a.tr("暂无客户端"), GrantHint: a.tr("新客户端默认不关联仓库，CLI 权限为共读。创建后可调整范围和权限。"), Credential: a.tr("新授权凭据"),
@@ -262,6 +262,8 @@ func (a *App) projectManagementCollaboration(m *managementui.Model) collaboratio
 			m.Secret = a.collaboration.secret
 		}
 	}
+	// Native menus are rebuilt when chosen. Bind the visible order and current target.
+	m.MenuToken = preferenceKey([]any{m.OwnerKey, m.Section, m.RepoFilter, m.Repositories, m.SelectedClient, m.Grants})
 	return state
 }
 

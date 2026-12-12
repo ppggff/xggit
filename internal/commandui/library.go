@@ -36,7 +36,7 @@ func (r *Runtime) Library(c *ui.Context, frame commandview.Snapshot) Report {
 		ui.Column(c).Width(width).Height(min(float32(680), max(float32(240), h-40))).Gap(8).Children(func() {
 			ui.Row(c).FillWidth().Gap(8).AlignItems(ui.Center).Children(func() {
 				ui.Text(c, frame.Text("命令库")).Bold().Grow(1)
-				if p.iconButton(c, library.Token+":new", "plus", frame.Text("新建用户命令")).Clicked() {
+				if ui.Button(c.Key(library.Token+":new"), "＋ "+frame.Text("新建")).Label(frame.Text("新建用户命令")).Tooltip(frame.Text("新建用户命令")).Clicked() {
 					p.action(base, commandview.NewDefinition, "", "", "", "preset", "button", false)
 				}
 				if p.iconButton(c, library.Scene+":close", "close", frame.Text("关闭命令库")).Clicked() {
@@ -204,7 +204,7 @@ func (p *pane) definition(c *ui.Context, v commandview.Values, base Action) {
 			if p.iconButton(c, d.Token+":fold", icon, p.frame.Text(label)).Clicked() {
 				p.action(base, commandview.EditorAction, "", "", d.ID, mode, "button", false)
 			}
-			if p.iconButton(c, d.Token+":templates", "plus", p.frame.Text("插入命令模板")).Clicked() {
+			if ui.Button(c.Key(d.Token+":templates"), p.frame.Text("插入模板")+" ▾").Label(p.frame.Text("插入命令模板")).Tooltip(p.frame.Text("插入命令模板")).Clicked() {
 				p.action(base, commandview.OpenTemplates, "", "", d.ID, "", "button", false)
 			}
 		})
@@ -215,23 +215,24 @@ func (p *pane) definition(c *ui.Context, v commandview.Values, base Action) {
 				p.action(base, commandview.EditorAction, "line", strconv.Itoa(d.IssueLine), d.ID, "reveal", "button", false)
 			}
 			b.Children(func() {
-				ui.Text(c, d.Issue).FontSize(11).TextColor(c.Theme().Warning).FillWidth().SingleLine().Ellipsis("…")
+				ui.Text(c, p.frame.Text("定位")+" › "+d.Issue).Tooltip(d.Issue).FontSize(11).TextColor(c.Theme().Warning).FillWidth().SingleLine().Ellipsis("…")
 			})
 		}
 		if d.RunDisabled != "" && d.Issue == "" {
 			ui.Text(c, d.RunDisabled).FillWidth().SingleLine().Ellipsis("…").FontSize(11).TextColor(c.Theme().Warning)
 		}
 		ui.Row(c).FillWidth().MinWidth(0).Gap(5).AlignItems(ui.Center).Children(func() {
-			if ui.Button(c.Key(d.Token+":save"), p.frame.Text("保存定义")).Disabled(!d.CanSave).Clicked() {
+			if p.primary(c, d.Token+":save", p.frame.Text("保存定义"), v.Style).Disabled(!d.CanSave).Clicked() {
 				p.action(base, commandview.SaveDefinition, "", "", d.ID, "", "button", false)
 			}
-			if ui.Button(c.Key(d.Token+":discard"), p.frame.Text("丢弃草稿")).Clicked() {
-				p.action(base, commandview.DiscardDefinition, "", "", d.ID, "", "button", false)
-			}
+
 			if p.iconButton(c, d.Token+":run", "run", p.frame.Text("运行已保存定义")).Disabled(d.RunDisabled != "").Clicked() {
 				p.action(base, commandview.OpenForm, "", "", d.ID, "", "button", false)
 			}
 			ui.Spacer(c).Grow(1)
+			if ui.Button(c.Key(d.Token+":discard"), p.frame.Text("丢弃草稿")).Clicked() {
+				p.action(base, commandview.DiscardDefinition, "", "", d.ID, "", "button", false)
+			}
 			if p.iconButton(c, d.Token+":copy", "copy", p.frame.Text("复制定义")).Clicked() {
 				p.action(base, commandview.EditDefinition, "", "", d.ID, "copy", "button", false)
 			}

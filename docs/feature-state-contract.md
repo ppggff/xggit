@@ -239,3 +239,15 @@ Diff 的纵向偏移使用窗口逻辑点。相同布局恢复保存的偏移；
 | 命令库及表单 | 目标、筛选、阅读位置属于应用面板。仅显式指定目标的打开及选择产生一次显露请求，默认无请求。换页或文件不改变目标，重启安装原列表位置，恢复不滚动到目标 | `commands.library.open`、`commands.library.select`、`commands.library.filter`、`commands.form`。查看 `commandLibrary.selected`、`matching`、`listY`、`detailsY` 和 `commandForm` |
 | 欢迎、仓库和 SSH | 按应用目录与面板草稿投影，默认新增仓库。切换或恢复按已有来源与草稿身份显示提示，不改变连接范围 | `repo.open`、`catalog.activate`、`catalog.add`、`catalog.edit`、`repo.source.configure`、`repo.ssh.probe`、`repo.ssh.open`。查看 `catalog`、`draftForms`、`sshProbe` |
 | 草稿、授权、操作和诊断 | 草稿按原仓库与来源恢复，客户端权限来自实际授权。操作列表和诊断属于应用，显示优先级、说明和警告随筛选及快照重算 | `collaboration.management`、`collaboration.draft.discard`、`collaboration.client`、`operations.select`、`diagnostics.filter`。查看 `managementSection`、`managementClient`、`collaboration`、`operations`、`diagnostics` |
+
+## 子页面布局与紧凑控件
+
+下列入口复用原命令和状态。没有新增设置项或持久化字段。菜单默认收起，布局、截短、筛选外标记与错误提示随当前投影计算。换页、换文件或重启时只安装原有状态，菜单不自动展开，不重放定位、保存、丢弃、授权、复制或重试。表中字段相对 `ui.state`，页面字段位于 `repositories[].pages[]`。
+
+| 界面 | 状态、默认和恢复 | 命令与查询 |
+| --- | --- | --- |
+| 设置 | 分类、查找与无效原文属于应用的设置草稿。切分类和显露字段不提交，默认无定位请求。切文件不改变草稿，重启由原有偏好及草稿恢复 | `settings.edit` 的 `category` 或 `reveal`，`settings.apply`。查 `settingsForm.category`、`settingsForm.revealedField`、`settingsNumbers`、`inputDrafts.settings` |
+| 管理、草稿和授权 | 分区和筛选属于管理面板，草稿与其仓库绑定，授权沿用客户端实际范围。切换选择不修改权限，丢弃确认默认关闭，恢复时按原身份核对目标 | `panel.close`、`collaboration.management`、`collaboration.draft.discard`、`collaboration.client`。查 `managementSection`、`managementRepository`、`managementClient`、`collaboration` |
+| 配置、主题和目录 | 目标与查询属于各面板，切换文件不改变表单。显示当前配置清除列表查询，显示当前颜色使用角色 ID 搜索并取消仅已修改。原有目录历史与表单按来源恢复，筛选不选中其他对象 | `catalog.filter`、`catalog.profile.select`、`catalog.profile.draft`、`theme.filter`、`repo.browse`。查 `catalog`、`draftForms`、`inputDrafts.themeEditor`、`repositoryBrowser` |
+| 储藏与预览 | 范围、最大化和图片比例归页面，默认未最大化，重置为预览基准 100%。切文件沿用页面阅读选项，目录与跳行依当前文档。换页和重启按对应页面阅读状态恢复 | `comparison.configure`、`layout.detail`、`image.zoom` 的 `reset`、`markdown.toc`、`content.goto`、`content.goto.apply`。查页面 `comparisonOptions.part`、`detailFocused`、`imageZoom`、`markdown`、`reading` |
+| 命令、阅读与诊断 | 命令草稿和诊断面板属于应用，切文件不改编辑目标。分区依当前记录，查找和跳行依所属阅读器恢复。通知和复制按钮的布局不保存 | `commands.definition.new`、`commands.definition.editor`、`commands.definition.save`、`commands.definition.discard`、`reader.control`、`diagnostics.section`、`diagnostics.copy`、`clipboard.copy`、`history.locate`。查 `commandDefinitions`、`readers`、`diagnostics`、`commitMessage`、`notifications` |

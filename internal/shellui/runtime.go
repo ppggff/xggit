@@ -343,7 +343,7 @@ func RenderStatus(c *ui.Context, v shellview.Status) Report {
 						if v.Active.Failure {
 							color = c.Theme().Danger
 						}
-						ui.Text(c, v.Active.Message).Selectable().Grow(1).MinWidth(0).SingleLine().Ellipsis("…").TextColor(color).Tooltip(v.Active.Message)
+						ui.Text(c, v.Active.Message).Selectable().Grow(1).MinWidth(0).MaxHeight(44).Clip().TextColor(color).Tooltip(v.Active.Message)
 						action(v.Active.Action)
 						if v.Active.Copy.Key != "" && button(c, v.Active.Copy, v.CopyIcon, v.Token+":"+v.Active.Copy.Key).Clicked() {
 							emit(&report, v.Active.Copy.Key, "button")
@@ -449,11 +449,14 @@ func (r *Runtime) RenderLayout(c *ui.Context, v shellview.Layout) (Slots, Report
 	if v.Unavailable {
 		ui.Column(c.Key(v.Scene)).Fill().Padding(16).Gap(10).Children(func() {
 			ui.Text(c, v.UnavailableTitle).Bold().FontSize(18)
-			ui.Text(c, v.Path)
-			ui.Text(c, v.Error).TextColor(c.Theme().Danger)
-			if ui.Button(c.Key(struct{ Token, Key string }{v.Token, v.Retry.Key}), v.Retry.Label).Disabled(v.Retry.Disabled).Clicked() {
-				emit(&report, v.Retry.Key, "button")
-			}
+			ui.Text(c, v.Hint).FillWidth()
+			ui.Text(c, v.Path).FontSize(11).FillWidth().TextColor(c.Theme().TextMuted).Tooltip(v.Path)
+			ui.Text(c, v.Error).TextColor(c.Theme().Danger).FillWidth().Selectable()
+			ui.Row(c).FillWidth().Children(func() {
+				if ui.Button(c.Key(struct{ Token, Key string }{v.Token, v.Retry.Key}), v.Retry.Label).Disabled(v.Retry.Disabled).Clicked() {
+					emit(&report, v.Retry.Key, "button")
+				}
+			})
 		})
 		return s, report
 	}

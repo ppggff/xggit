@@ -20,6 +20,7 @@ func TestLogBoundaryRejectsWritableBusinessAndComponentBackdoors(t *testing.T) {
 		{"internal/logui/helper.go", `func helper(){go helper()}`, "starts unowned async"},
 		{"internal/logui/view.go", `func(r *Runtime)listView(c *Context){r.list.Key=func(i int)any{return helper(i)}}`, "list identity callback carries"},
 		{"internal/logui/view.go", `func(r *Runtime)button(c *Context){ui.ButtonBase(c)}`, "fixed native identity missing"},
+		{"internal/logui/detail.go", `func(r *Runtime)Detail(c *Context){ui.Tabs(c.Key("sections"),&index,names...)}`, "fixed native identity missing"},
 		{"internal/logui/detail.go", `func(r *Runtime)bodyView(c *Context){ed.Run(Find)}`, "executes outside semantic port"},
 		{"internal/logui/helper.go", `type Report struct{Hidden *editor.State}`, "component report leaks native authority"},
 		{"internal/logview/helper.go", `type Body struct{Owner *Store}`, "projection leaks authority field"},

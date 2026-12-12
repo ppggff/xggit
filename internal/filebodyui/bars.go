@@ -143,7 +143,7 @@ func (n *native) findPanel(c *ui.Context, bar ui.Element, f *stdreader.FindBar, 
 					on := option.on
 					button := ui.ToggleBase(c.Key(option.name), &on).Size(20, 20).Shrink(0).Radius(3).KeepFocus().AccessDisabled(values.Disabled).Label(option.label).Tooltip(option.label)
 					if on {
-						button.Background(t.Accent.Alpha(.2)).TextColor(t.Accent)
+						button.Background(t.Selection).TextColor(t.Text).Border(1, t.Focus)
 					} else if button.Hovered() {
 						button.Background(t.SurfaceHover)
 					}
@@ -184,8 +184,12 @@ func (n *native) gotoPanel(c *ui.Context, bar ui.Element, g *stdreader.GoToLineB
 				n.send(values, n.intent(values, target, "goto.close", "button"))
 			}
 		})
-		pos := g.Cursor()
-		ui.Text(c, fmt.Sprintf("%d / %d · %d", pos.Line+1, g.LineCount(), pos.Col+1)).FontSize(10).TextColor(t.TextMuted).SingleLine().FillWidth().Clip()
+		status, valid := g.Status(labels.Position, labels.InvalidPosition)
+		color := t.TextMuted
+		if !valid {
+			color = t.Danger
+		}
+		ui.Text(c, status).FontSize(11).TextColor(color).SingleLine().Ellipsis("…").FillWidth().Tooltip(status)
 	})
 }
 func (n *native) dockFind(c *ui.Context, anchor ui.Element, bar *stdreader.FindBar, host ui.Element, values filebodyview.Values, target string) {

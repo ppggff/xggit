@@ -68,7 +68,7 @@ func (a *App) themeProjection(c *ui.Context) themeFrame {
 		groups = append(groups, themeview.Choice{ID: group.id, Label: t(group.label), Selected: e.Group == group.label})
 	}
 	labels := map[string]string{}
-	for _, key := range []string{"主题编辑器", "主题", "更多", "复制主题", "导入", "导出", "删除主题", "主题名称", "基于", "实时预览", "颜色分组", "搜索颜色", "清除", "仅已修改", "相对基础主题已修改", "没有匹配的颜色", "颜色值", "还原颜色", "全部还原", "取消", "保存并应用"} {
+	for _, key := range []string{"筛选外", "显示此项", "显示当前颜色", "主题编辑器", "主题", "更多", "复制主题", "导入", "导出", "删除主题", "主题名称", "基于", "实时预览", "颜色分组", "搜索颜色", "清除", "仅已修改", "相对基础主题已修改", "没有匹配的颜色", "颜色值", "还原颜色", "全部还原", "取消", "保存并应用"} {
 		labels[key] = t(key)
 	}
 	f.model = themeview.New(v, rows, themes, groups, labels)

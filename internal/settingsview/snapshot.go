@@ -27,14 +27,14 @@ type Choice struct {
 	Disabled              bool
 }
 type Field struct {
-	AccessibleLabel                                                                         string
-	Name, Label, Caption, Value, Selected, InputKey, Lifetime, Placeholder, Tooltip, Header string
-	Kind                                                                                    Kind
-	Standalone, Invalid, Disabled, Fill                                                     bool
-	NumberValue, Low, High                                                                  float64
-	NumberKey                                                                               string
-	NumberState                                                                             viewstate.NumberInput
-	Options                                                                                 []Choice
+	AccessibleLabel                                                                                 string
+	Region, Name, Label, Caption, Value, Selected, InputKey, Lifetime, Placeholder, Tooltip, Header string
+	Kind                                                                                            Kind
+	Standalone, Invalid, Disabled, Fill                                                             bool
+	NumberValue, Low, High                                                                          float64
+	NumberKey                                                                                       string
+	NumberState                                                                                     viewstate.NumberInput
+	Options                                                                                         []Choice
 }
 type Reading struct {
 	X, Y    float32
@@ -50,7 +50,7 @@ type Git struct {
 }
 type Values struct {
 	NoResultHover                                     bool
-	Category, ValidationMessage                       string
+	InvalidField, Category, ValidationMessage         string
 	SearchQuery, RevealedField                        string
 	Scene, FormToken, SampleFont                      string
 	CLIInstance, CLIPath                              string

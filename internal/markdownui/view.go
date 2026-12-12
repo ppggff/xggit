@@ -164,7 +164,8 @@ func (r *Runtime) Outline(c *ui.Context, frame markdownview.Snapshot, style Styl
 	}
 	open := v.Open
 	ui.Popover(c, button, &open, func() {
-		ui.Column(c).Width(300).MaxWidth(400).Padding(6).Gap(4).Children(func() {
+		width := min(float32(300), max(float32(146), c.Root().Bounds().W*.33))
+		ui.Column(c).Width(width).MaxWidth(400).Padding(6).Gap(4).Children(func() {
 			edit := viewui.TextInput(c, v.InputKey, v.InputLifetime, v.Filter, viewui.TextDecoration{Border: style.InputBorder, Decorated: style.Decorated})
 			r.report.Input = edit.Element
 			if edit.Element.FillWidth().Label(v.Labels.Filter).Placeholder(v.Labels.FilterPlaceholder).Changed() {
@@ -180,13 +181,16 @@ func (r *Runtime) Outline(c *ui.Context, frame markdownview.Snapshot, style Styl
 					found = true
 					ui.Column(c.Key(heading.Position)).FillWidth().Children(func() {
 						b := ui.ButtonBase(c).Role(ui.RoleButton).Label(v.Labels.Heading+heading.Title).FillWidth().MinWidth(0).Padding(5, 6).Radius(3)
+						if b.FocusVisible() {
+							b.ScrollIntoView()
+						}
 						if b.Hovered() || b.FocusVisible() {
 							b.Background(c.Theme().SurfaceHover)
 						}
 						b.Children(func() {
 							ui.Row(c).FillWidth().MinWidth(0).Gap(4).Children(func() {
 								ui.Box(c).Width(float32(heading.Level-1) * 10).Shrink(0)
-								ui.Text(c, heading.Title).FontSize(11).SingleLine().Ellipsis("…").MinWidth(0).Shrink(1)
+								ui.Text(c, heading.Title).Tooltip(heading.Title).FontSize(11).SingleLine().Ellipsis("…").MinWidth(0).Shrink(1)
 							})
 						})
 						if b.Clicked() {

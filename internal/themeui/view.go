@@ -169,6 +169,7 @@ func (r *Runtime) Render(c *ui.Context, frame themeview.Snapshot) Report {
 				}
 				if v.Query != "" && r.quiet(c, "×", "clear").Label(frame.Text("清除")).Clicked() {
 					r.emit(themeview.Filter, "query", "", "", "button", false)
+					search.Focus()
 				}
 				only := v.ModifiedOnly
 				if ui.Checkbox(c.Key(v.Token+":modified"), &only, frame.Text("仅已修改")).Tooltip(frame.Text("相对基础主题已修改")).Changed() {
@@ -206,7 +207,20 @@ func (r *Runtime) Render(c *ui.Context, frame themeview.Snapshot) Report {
 				})
 			})
 			ui.Row(c).FillWidth().Gap(6).AlignItems(ui.Center).Children(func() {
+				visible := false
+				for _, row := range frame.Rows() {
+					if row.Selected {
+						visible = true
+						break
+					}
+				}
+				if !visible && v.Role != "" {
+					ui.Text(c, frame.Text("筛选外")).TextColor(safe.Warning).FontSize(11).Shrink(0)
+				}
 				ui.Text(c, v.RoleLabel).Grow(1).MinWidth(0).SingleLine().Ellipsis("…").Tooltip(v.Role)
+				if !visible && v.Role != "" && r.quiet(c, frame.Text("显示此项"), "show-role").Tooltip(frame.Text("显示当前颜色")).Clicked() {
+					r.emit(themeview.Filter, "current", v.Role, "", "button", false)
+				}
 				hexEdit := viewui.TextInput(c, "theme/hex", v.HexLifetime, v.Hex, viewui.TextDecoration{Decorated: v.InputDecorated, Border: v.InputBorder})
 				hex := hexEdit.Element.Width(112).MinWidth(0).Label(frame.Text("颜色值")).Disabled(v.Busy)
 				r.report.Inputs = append(r.report.Inputs, Input{"theme/hex", hex})
@@ -239,10 +253,10 @@ func (r *Runtime) Render(c *ui.Context, frame themeview.Snapshot) Report {
 				ui.Text(c, v.Job.Error).SingleLine().Ellipsis("…").FillWidth().TextColor(safe.Danger).Padding(5).Tooltip(v.Job.Detail)
 			}
 			ui.Row(c).FillWidth().Gap(8).Children(func() {
-				ui.Box(c).Grow(1)
 				if r.quiet(c, frame.Text("全部还原"), "reset-all").Clicked() {
 					r.emit(themeview.Reset, "", "", "", "button", false)
 				}
+				ui.Box(c).Grow(1)
 				if r.quiet(c, frame.Text("取消"), "cancel").Clicked() {
 					r.emit(themeview.Cancel, "", "", "", "button", false)
 				}

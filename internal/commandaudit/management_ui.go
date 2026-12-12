@@ -22,7 +22,7 @@ func managementUISource(r *Report, rel string, file *ast.File) {
 			name = imp.Name.Name
 		}
 		aliases[name] = path
-		if name == "." || name == "_" || !slices.Contains([]string{"strings", "slices", "github.com/egoist/mygo/ui", "xggit/internal/settingsui", "xggit/internal/settingsview", "xggit/internal/connectionui", "xggit/internal/connectionview", "xggit/internal/viewui"}, path) {
+		if name == "." || name == "_" || !slices.Contains([]string{"strings", "strconv", "slices", "github.com/egoist/mygo/ui", "xggit/internal/settingsui", "xggit/internal/settingsview", "xggit/internal/connectionui", "xggit/internal/connectionview", "xggit/internal/viewui"}, path) {
 			issue("UI imports authority")
 		}
 	}
@@ -59,7 +59,7 @@ func managementUISource(r *Report, rel string, file *ast.File) {
 				}
 			case *ast.SelectorExpr:
 				if pkg, ok := x.X.(*ast.Ident); ok && aliases[pkg.Name] == "github.com/egoist/mygo/ui" &&
-					!slices.Contains([]string{"Context", "Modal", "Column", "Row", "Box", "Text", "Button", "PrimaryButton", "ButtonBase", "RoleButton", "Start", "End", "Stretch", "Center", "Checkbox", "Segmented", "Scroll", "Local", "TextInput"}, x.Sel.Name) {
+					!slices.Contains([]string{"Context", "Modal", "Column", "Row", "Box", "Text", "Button", "PrimaryButton", "ButtonBase", "RoleButton", "Start", "End", "Stretch", "Center", "Checkbox", "Segmented", "Menu", "MenuButton", "Scroll", "Local", "TextInput"}, x.Sel.Name) {
 					issue("unreviewed SDK entry")
 				}
 				if slices.Contains([]string{"Window", "Application", "Services", "Use", "Provide", "Exec", "Run", "ReadFile", "WriteFile"}, x.Sel.Name) {

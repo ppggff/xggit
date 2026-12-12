@@ -279,6 +279,10 @@ func (r *Runtime) catalogList(c *ui.Context) {
 			selected = i
 		}
 	}
+	if len(rows) == 0 && v.ProfileKind != "" && v.Query != "" {
+		ui.Text(c, r.frame.Text("没有匹配的配置")).TextColor(c.Theme().TextMuted).FontSize(12).Padding(6, 8)
+		return
+	}
 	r.list.Selected = &selected
 	r.list.Key = func(i int) any { return v.RowsToken + ":" + rows[i].ID }
 	var list ui.Element
@@ -330,40 +334,71 @@ func (r *Runtime) catalogList(c *ui.Context) {
 }
 func (r *Runtime) catalogEditor(c *ui.Context) {
 	v := r.frame.Values()
-	ui.Scroll(c).TrackScroll(&r.scroll).Fill().Justify(ui.Start).Children(func() {
-		ui.Column(c).FillWidth().Gap(8).Disabled(v.EditorDisabled).Children(func() {
-			if v.EditorTitle != "" {
-				ui.Text(c, v.EditorTitle).Bold().SingleLine().Ellipsis("…").FillWidth().Tooltip(v.EditorTitle)
+	outside := v.ProfileKind != "" && v.Target != "new" && v.Query != ""
+	if outside {
+		for _, row := range r.frame.Rows() {
+			if row.ID == v.Selected {
+				outside = false
+				break
 			}
-			r.menus(c, "", false)
-			r.fields(c)
-			r.menus(c, "", true)
-			buttons := r.frame.Buttons()
-			for start := 0; start < len(buttons); {
-				end := start + 1
-				for end < len(buttons) && buttons[end].Group == buttons[start].Group {
-					end++
-				}
-				ui.Row(c).FillWidth().Gap(6).Children(func() {
-					for _, button := range buttons[start:end] {
-						key := v.PanelToken + ":" + v.DraftToken + ":" + button.Key
-						var b ui.Element
-						if button.Primary {
-							b = r.primary(c.Key(key), button.Label)
-						} else {
-							b = r.quiet(c.Key(key), button.Label)
-						}
-						if button.Accessible != "" {
-							b.Label(button.Accessible)
-						}
-						if b.Disabled(button.Disabled).Clicked() {
-							r.emit(button.Kind, "", button.Value)
-						}
+		}
+	}
+	actions := func() {
+		buttons := r.frame.Buttons()
+		for start := 0; start < len(buttons); {
+			end := start + 1
+			for end < len(buttons) && buttons[end].Group == buttons[start].Group {
+				end++
+			}
+			ui.Row(c).FillWidth().MinWidth(0).Gap(6).Wrap().AlignItems(ui.Center).Children(func() {
+				for _, button := range buttons[start:end] {
+					key := v.PanelToken + ":" + v.DraftToken + ":" + button.Key
+					if button.Kind == connectionview.RemoveProfile {
+						ui.Box(c).Grow(1)
 					}
-				})
-				start = end
-			}
+					var b ui.Element
+					if button.Primary {
+						b = r.primary(c.Key(key), button.Label)
+					} else {
+						b = r.quiet(c.Key(key), button.Label)
+					}
+					if button.Accessible != "" {
+						b.Label(button.Accessible)
+					}
+					if b.Disabled(button.Disabled).Clicked() {
+						r.emit(button.Kind, "", button.Value)
+					}
+				}
+			})
+			start = end
+		}
+	}
+	ui.Column(c).Fill().MinHeight(0).Gap(8).Disabled(v.EditorDisabled).Children(func() {
+		if v.EditorTitle != "" {
+			ui.Row(c).FillWidth().MinWidth(0).Gap(6).AlignItems(ui.Center).Children(func() {
+				ui.Text(c, v.EditorTitle).Bold().SingleLine().Ellipsis("…").Grow(1).MinWidth(0).Tooltip(v.EditorTitle)
+				if outside {
+					ui.Text(c, r.frame.Text("筛选外")).FontSize(11).TextColor(c.Theme().Warning).Shrink(0)
+					if ui.Button(c.Key(v.PanelToken+":show-profile"), r.frame.Text("显示此项")).Shrink(0).Clicked() {
+						r.emit(connectionview.FilterQuery, "", "")
+					}
+				}
+			})
+		}
+		ui.Scroll(c).TrackScroll(&r.scroll).Grow(1).MinHeight(0).FillWidth().Justify(ui.Start).Children(func() {
+			ui.Column(c).FillWidth().Gap(8).Children(func() {
+				r.menus(c, "", false)
+				r.fields(c)
+				r.menus(c, "", true)
+				if v.ProfileKind == "" {
+					actions()
+				}
+			})
 		})
+		if v.ProfileKind != "" {
+			ui.Box(c).FillWidth().Height(1).Background(c.Theme().Border)
+			actions()
+		}
 	})
 }
 func (r *Runtime) Catalog(c *ui.Context, frame connectionview.Snapshot) Report {
@@ -429,6 +464,11 @@ func (r *Runtime) catalog(c *ui.Context, frame connectionview.Snapshot, width, h
 			}
 			ui.Row(c).FillWidth().Gap(6).Children(func() {
 				field := connectionview.Field{Name: "query", InputKey: "catalog/query", Lifetime: v.QueryLifetime, Value: v.Query, Caption: frame.Text("搜索仓库"), Placeholder: frame.Text("搜索名称、分组或位置")}
+				if v.ProfileKind == "connection" {
+					field.Placeholder = frame.Text("搜索名称或主机")
+				} else if v.ProfileKind == "execution" {
+					field.Placeholder = frame.Text("搜索配置名称")
+				}
 				// Query is a panel intention, distinct from the selected editor draft.
 				style := v.Style
 				edit := viewui.TextInput(c, field.InputKey, field.Lifetime, field.Value, viewui.TextDecoration{Decorated: style.InputDecorated, Border: style.InputBorder})
@@ -439,6 +479,7 @@ func (r *Runtime) catalog(c *ui.Context, frame connectionview.Snapshot, width, h
 				}
 				if v.Query != "" && r.iconButton(c, "close", frame.Text("清除仓库搜索")).Clicked() {
 					r.emit(connectionview.FilterQuery, "", "")
+					edit.Element.Focus()
 				}
 				if v.Section != "connections" && v.Section != "executions" {
 					modes := []connectionview.Choice{{Value: "normal", Label: frame.Text("未归档")}, {Value: "favorites", Label: frame.Text("收藏")}, {Value: "archived", Label: frame.Text("已归档")}, {Value: "all", Label: frame.Text("全部")}}

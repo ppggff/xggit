@@ -275,7 +275,7 @@ func (r *Runtime) RenderDetail(c *ui.Context, frame detailview.Snapshot) (Slots,
 	p.ready = true
 	area := ui.Column(c.Key(v.Scene)).Fill().Background(v.Background)
 	measuredWidth := area.Bounds().W
-	if v.Working {
+	if v.Working || len(frame.Choices("stash")) > 0 {
 		area.Draw(func(_ *ui.Painter, rect ui.Rect) {
 			if rect.W != measuredWidth {
 				c.Invalidate()
@@ -288,12 +288,12 @@ func (r *Runtime) RenderDetail(c *ui.Context, frame detailview.Snapshot) (Slots,
 				r.workingToolbar(c, frame, area.Bounds().W, &report)
 				return
 			}
-			if v.Working {
-				choices(c, frame, "working", false, &report)
-			} else {
+			stash := frame.Choices("stash")
+			compactStash := len(stash) > 0 && measuredWidth > 0 && measuredWidth < 620
+			leading := func() {
 				choices(c, frame, "mode", true, &report)
 				label := v.Comparison
-				if label == "" {
+				if label == "" || compactStash {
 					label = frame.Text("commit")
 				}
 				if v.Swap.Key != "" {
@@ -309,7 +309,23 @@ func (r *Runtime) RenderDetail(c *ui.Context, frame detailview.Snapshot) (Slots,
 				ui.ButtonBase(c.Key("commit-menu")).Label(frame.Text("commit")).Tooltip(v.ComparisonTooltip).Padding(3, 5).Shrink(0).Menu(func(m *ui.Menu) { r.menu(c, m, frame, "commit", &report) }).Children(func() {
 					viewui.Typeface(ui.Text(c, label+" ▾").Font("monospace").FontSize(11), v.Font, v.FontSize).SingleLine().MaxWidth(210).Ellipsis("…")
 				})
-				choices(c, frame, "stash", false, &report)
+				if compactStash {
+					current := stash[0].Label
+					for _, item := range stash {
+						if item.Selected {
+							current = item.Label
+						}
+					}
+					ui.MenuButton(c.Key("stash-scope:"+v.Token), current, func(m *ui.Menu) {
+						for _, item := range stash {
+							if m.Item(item.Label).Checked(item.Selected).Disabled(item.Disabled || v.Disabled).Chosen() && !item.Disabled && !v.Disabled && !item.Selected {
+								report.Actions = append(report.Actions, Action{Scene: v.Scene, Token: v.Token, Key: item.Key, Source: "menu"})
+							}
+						}
+					}).Height(24).Shrink(0).Label(current)
+				} else {
+					choices(c, frame, "stash", false, &report)
+				}
 				if v.ParentMenu.Key != "" {
 					b := ui.MenuButton(c.Key(struct{ Scene, Name string }{v.Scene, "parent"}), v.ParentMenu.Label, func(m *ui.Menu) { r.menu(c, m, frame, "parent", &report) }).Height(24).Padding(2, 7).Gap(4).AlignItems(ui.Center)
 					if v.MenuDecorated {
@@ -317,7 +333,14 @@ func (r *Runtime) RenderDetail(c *ui.Context, frame detailview.Snapshot) (Slots,
 					}
 				}
 			}
-			if v.OID != "" && v.Swap.Key == "" {
+			if compactStash && measuredWidth < 385 {
+				ui.ScrollHorizontal(c.Key("stash-actions")).Grow(1).MinWidth(0).Height(24).Children(func() {
+					ui.Row(c).Gap(5).AlignItems(ui.Center).Children(leading)
+				})
+			} else {
+				leading()
+			}
+			if v.OID != "" && v.Swap.Key == "" && !(compactStash && measuredWidth < 385) {
 				viewui.Typeface(ui.Text(c.Key("subject"), v.Subject).Selectable().Bold(), v.Font, v.FontSize).SingleLine().Ellipsis("…").MinWidth(0).Shrink(1).Grow(1).Tooltip(v.Message)
 				if area.Bounds().W >= 850 {
 					viewui.Typeface(ui.Text(c.Key("author-compact"), v.Author).FontSize(10), v.Font, v.FontSize).Selectable().ContextMenu(func(m *ui.Menu) { m.EditItems(); m.Separator(); r.menu(c, m, frame, "author", &report) }).SingleLine().MaxWidth(100).TextColor(c.Theme().TextMuted).Tooltip(v.AuthorTooltip)
@@ -325,20 +348,22 @@ func (r *Runtime) RenderDetail(c *ui.Context, frame detailview.Snapshot) (Slots,
 				if area.Bounds().W >= 620 {
 					viewui.Typeface(ui.Text(c.Key("date"), v.Date).Selectable().FontSize(10), v.Font, v.FontSize).TextColor(c.Theme().TextMuted).Tooltip(v.DateTooltip)
 				}
-			} else {
+			} else if !compactStash {
 				ui.Box(c).Grow(1)
 			}
 			for _, control := range []detailview.Control{v.Comments, v.Info} {
 				if control.Key != "" {
 					control.Disabled = control.Disabled && !v.Frozen
-					if button(c, control, frame.Icon(control.Icon), v.DocumentID, v.ReadingVersion).Clicked() {
+					icon := frame.Icon(control.Icon)
+					if compactStash && control.Key == v.Comments.Key {
+						icon = frame.Icon("discussion")
+					}
+					if button(c, control, icon, v.DocumentID, v.ReadingVersion).Clicked() {
 						emit(&report, control.Key, "button")
 					}
 				}
 			}
-			if v.Working {
-				ui.MenuButton(c.Key("working-menu"), frame.Text("commit"), func(m *ui.Menu) { r.menu(c, m, frame, "commit", &report) })
-			}
+
 			if expand := v.Expand; expand.Key != "" {
 				expand.Disabled = expand.Disabled && !v.Frozen
 				if button(c, expand, frame.Icon(expand.Icon), v.DocumentID, v.ReadingVersion).Clicked() {

@@ -90,6 +90,10 @@ func (a *App) settingsProjection(c *ui.Context) settingsFrame {
 		i := add(name, label, "", label, settingsview.Number)
 		fields[i].InputKey = "settings/" + name
 		fields[i].Lifetime = a.textLifetime(fields[i].InputKey)
+		fields[i].Invalid = state.Initialized && !state.Valid
+		if fields[i].Invalid {
+			fields[i].Tooltip = fmt.Sprintf(t("请输入 %g 到 %g 之间的数字"), lo, hi)
+		}
 		fields[i].NumberKey = key
 		fields[i].NumberValue, fields[i].Low, fields[i].High, fields[i].NumberState = value, lo, hi, state
 	}
@@ -207,6 +211,7 @@ func (a *App) settingsProjection(c *ui.Context) settingsFrame {
 		familyKey := key + ".family"
 		at := text(familyKey, fmt.Sprintf(t("%s字体"), label), "settings/"+familyKey, value.Family, fmt.Sprintf(t("%s字体"), label))
 		fields[at].Placeholder = t("默认字体")
+		fields[at].Region = label
 		sizeLabel := t("默认字号")
 		if value.Size != 0 {
 			sizeLabel = fmt.Sprintf(t("%d 点"), value.Size)
@@ -311,11 +316,31 @@ func (a *App) settingsProjection(c *ui.Context) settingsFrame {
 		v.Git.CancelKey = f.gitIdentity
 	}
 	v.SaveDisabled = !v.AutoLimitValid || !v.NumbersValid || a.git.job.busy || pathError != nil
-	if !v.NumbersValid {
-		v.ValidationMessage = t("阅读与 Diff 或诊断中有未完成的数字输入")
+	invalidCount := 0
+	for i, field := range fields {
+		if field.Name == "gitExecutable" && pathError != nil {
+			fields[i].Invalid = true
+		}
+		if !fields[i].Invalid {
+			continue
+		}
+		invalidCount++
+		if v.InvalidField != "" {
+			continue
+		}
+		v.InvalidField = field.Name
+		for _, category := range settingsview.Categories() {
+			if settingsview.FieldCategory(field.Name) == category.Value {
+				v.ValidationMessage = t(category.Label) + " › " + field.Label
+				break
+			}
+		}
 	}
-	if !v.AutoLimitValid || pathError != nil {
-		v.ValidationMessage = t("仓库与加载中有无效设置，请检查后保存")
+	if invalidCount > 0 {
+		v.ValidationMessage = t("请检查") + "  " + v.ValidationMessage
+		if invalidCount > 1 {
+			v.ValidationMessage += fmt.Sprintf(t("（共 %d 项）"), invalidCount)
+		}
 	}
 	labels := map[string]string{}
 	for _, category := range settingsview.Categories() {
@@ -325,7 +350,7 @@ func (a *App) settingsProjection(c *ui.Context) settingsFrame {
 		}
 	}
 
-	for _, key := range []string{"关闭", "代码预览", "切换分类不会保存或丢弃修改", "设置分类", "设置", "版本与更新", "连接配置", "复制给 AI", "实例 ID", "编辑主题", "加载上限预设", "探测版本", "读取中…", "取消", "诊断控制台", "保存", "阅读设置选项", "搜索设置项", "清除设置搜索", "没有匹配的设置项", "设置搜索结果", "请完成数字输入，并保持在允许范围内", "上限可填写 1–1000000000，或选择关闭/无限", "关闭保存不会立即删除旧日志；可在控制台清空。详细内容默认关闭，导出前请检查。", "func 示例() { return 42 }"} {
+	for _, key := range []string{"全部分类", "阅读列表", "导航与查找", "管理面板", "关闭", "代码预览", "切换分类不会保存或丢弃修改", "设置分类", "设置", "版本与更新", "连接配置", "复制给 AI", "实例 ID", "编辑主题", "加载上限预设", "探测版本", "读取中…", "取消", "诊断控制台", "保存", "阅读设置选项", "搜索设置项", "清除设置搜索", "没有匹配的设置项", "设置搜索结果", "请完成数字输入，并保持在允许范围内", "上限可填写 1–1000000000，或选择关闭/无限", "关闭保存不会立即删除旧日志；可在控制台清空。详细内容默认关闭，导出前请检查。", "func 示例() { return 42 }"} {
 		labels[key] = t(key)
 	}
 	f.model = settingsview.New(v, fields, labels)
