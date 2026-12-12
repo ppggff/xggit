@@ -16,21 +16,7 @@ func (n *native) separator(c *ui.Context, box ui.Element, sep *stdreader.DiffSep
 	labels := n.frame.Options().DiffLabels
 	header := sep.Header
 	if h := sep.Hunk; h != nil {
-		section := ""
-		for _, original := range n.frame.Document().Headers() {
-			old, next := original.OldStart, original.NewStart
-			if original.OldLines > 0 {
-				old--
-			}
-			if original.NewLines > 0 {
-				next--
-			}
-			if h.OldStart == old && h.OldEnd == old+original.OldLines && h.NewStart == next && h.NewEnd == next+original.NewLines {
-				section = original.Section
-				break
-			}
-		}
-		header = h.Header(section)
+		header = h.Header(sep.Section)
 	}
 	box.Padding(4)
 	if sep.Hunk != nil || sep.Lines == 0 {

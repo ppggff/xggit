@@ -8572,9 +8572,9 @@
       "reason": "H17: Creates an empty private native-reader map and accepts no owner, executor, callback or shared container."
     },
     "internal/filebodyui/separator.go:*native.separator": {
-      "digest": "e982be28f94a898ae97bb13f4ddd1d0da7e6bf6633db07a578a920152edc3c35",
+      "digest": "3d03d8c27e0ca475c5ed14f04860dc1224e7b16b05be072eac31154f9f62c024",
       "kind": "component",
-      "reason": "Select/copy final 2026-11-13: Owns versioned selection scope below unchanged SDK wheel forwarding; text EditItems remain native. Lazy menu sends finite copy.hunk intent; no clipboard service access or global shortcuts; buttons remain control-owned. 原生分隔布局只发 diff.expand 或 copy.hunk 的有限意图，并核对原文件范围。"
+      "reason": "Select/copy final 2026-11-13: Owns versioned selection scope below unchanged SDK wheel forwarding; text EditItems remain native. Lazy menu sends finite copy.hunk intent; no clipboard service access or global shortcuts; buttons remain control-owned. 原生分隔布局只发 diff.expand 或 copy.hunk 的有限意图，并核对原文件范围。 使用已按四个 Git 坐标核对的本段标题，省去逐段复制整个补丁。原有展开、复制意图和当前文档身份不变。"
     },
     "internal/filebodyui/source.go:*Runtime.Source": {
       "digest": "ffc4af89e7e5f30d3af787dbb733d3dad15cccce66024f1a99c4aa250feb704f",
@@ -8792,9 +8792,9 @@
       "reason": "H17: Calculates actual original change membership from supplied side/cursor, including empty-side and past-end deletion coordinates."
     },
     "internal/filereading/model.go:*Model.diff": {
-      "digest": "cc6d24f8e44d72191f2ea828d75550a70932105acb599d6139ff17381b88d2dd",
+      "digest": "a04cfcf407e3320aafbc1470300d79140da40c710cd0a4eb2a743941c7cb9a80",
       "kind": "execution",
-      "reason": "H17: Builds a short-lived SDK calculation engine exclusively from the original full/compact patch; missing required Git headers fail instead of recomputing an ambient diff. 基于不可变 Git 来源及阅读值计算，标准渲染器不会写入业务页。"
+      "reason": "H17: Builds a short-lived SDK calculation engine exclusively from the original full/compact patch; missing required Git headers fail instead of recomputing an ambient diff. 基于不可变 Git 来源及阅读值计算，标准渲染器不会写入业务页。 同次准备只取一次深复制的原始标题，仍校验完整补丁和非空标题，不引入页面状态或选择变化。"
     },
     "internal/filereading/model.go:New": {
       "digest": "6313ae7fdad1ff42869a8e69299e803e56db9a0bd365061425d4d24c11417536",
@@ -11877,9 +11877,9 @@
       "reason": "行内评论的原侧和连续行号仍在组件解析。候选沿原正文报告入口发布，先核对冻结、场景、文档和令牌。"
     },
     "internal/filebodyview/lines.go:CommentLines": {
-      "digest": "7075f917b26159781575109573c7f142a34c64e04d8266f94e32f8c979e8db00",
+      "digest": "57f7f5106b3638cf7b3f66925a9c42cf3e87bccdd50ffecacec5712ba66f4aa9",
       "kind": "component",
-      "reason": "Unified Todo comment index 2026-11-14: Pure line mapping and deeply cloned comment projection values; no native callback or business owner crosses document boundary."
+      "reason": "Unified Todo comment index 2026-11-14: Pure line mapping and deeply cloned comment projection values; no native callback or business owner crosses document boundary. 直接读取不可变文档自己的补丁行，仅返回新建的整数行号列表，不暴露原补丁或可写行。"
     },
     "internal/filebodyview/snapshot.go:Snapshot.Reviews": {
       "digest": "be15a89b210530881a411b6a4de1866c75f544474c759c307bb7d61e85394937",
@@ -12687,14 +12687,14 @@
       "reason": "按版本侧安装和采集脱离的阅读状态，保留原文件行定位。"
     },
     "internal/stdreader/diff.go:*DiffState.SetFullPatch": {
-      "digest": "c1a705542e273d6452dbd4af567d7c50998573bfc90f96e584fc5067263a42d0",
+      "digest": "0c6e831eda18e0f9e47b9148edf938fd682d743cee5d5c48c775c78ab93b23da",
       "kind": "component",
-      "reason": "用原 Git 补丁构建公开组件与双向行号映射，保持来源版本独立。"
+      "reason": "用原 Git 补丁构建公开组件与双向行号映射，保持来源版本独立。 完整单段逐项核对起始位置、两侧行数和行格式，特殊输入保留原 Apply 校验。通过后才交给同一 SDK 构造只读缓冲。"
     },
     "internal/stdreader/diff.go:*DiffState.SetFullPatchHeaders": {
-      "digest": "d5d541644d527cef7675c060ae61e65ff47d2a6a82cf2eeb8c12aedd33c4312a",
+      "digest": "90a0b37022392335873ff5516c1149ac9170140cc9617a715efaadc0238e5e6c",
       "kind": "component",
-      "reason": "用原 Git 补丁构建公开组件与双向行号映射，保持来源版本独立。"
+      "reason": "用原 Git 补丁构建公开组件与双向行号映射，保持来源版本独立。 安装新 Git 标题时清除派生行布局键，下次渲染重建匹配，不发布阅读命令。"
     },
     "internal/stdreader/diff.go:*DiffState.SetPatch": {
       "digest": "b6458d9fe79b630149afe0c5ba3e683c6c43de7eeaa26a5092beeb2586449729",
@@ -12737,9 +12737,9 @@
       "reason": "用原 Git 补丁构建公开组件与双向行号映射，保持来源版本独立。"
     },
     "internal/stdreader/diff.go:*DiffState.project": {
-      "digest": "0a0bf8a5f31a9753af94672dd728fc1a9458e76680a582df6c622e6261b60b21",
+      "digest": "9b204728cf0324506cebb9d5df395c21895d5acb684247040cc89de577fdd96b",
       "kind": "component",
-      "reason": "用原 Git 补丁构建公开组件与双向行号映射，保持来源版本独立。"
+      "reason": "用原 Git 补丁构建公开组件与双向行号映射，保持来源版本独立。 按当前可见范围借用不可变原始行的限容片段，并保存同一范围的标题。保持 EOF、旧新侧行号、展开和折叠语义。"
     },
     "internal/stdreader/diff.go:*DiffState.revealContext": {
       "digest": "5c6e04afb76f35e688f090b583ecc9038d47555a983e74f76c4d6ce4aa4fe671",
@@ -12758,8 +12758,8 @@
     },
     "internal/stdreader/diff.go:*DiffState.renderNativeSeparator": {
       "kind": "component",
-      "digest": "8c8b24dfbf09cd800b08a8ce58f5dbf9ce7bc968fbd08f8a6c69b3b04372180b",
-      "reason": "把 SDK 分隔行与已投影的补丁片段映射，继续交给原组件渲染有限控制项。只接受本次分隔行数据与原生元素。"
+      "digest": "7b16150ff665986e7006eac17ac57d7790a8ffe648b939f432c19d5dc5521b52",
+      "reason": "把 SDK 分隔行与已投影的补丁片段映射，继续交给原组件渲染有限控制项。只接受本次分隔行数据与原生元素。 只把已核对范围的段落标题与该分隔器一起交给组件，不引入命令或业务对象。"
     },
     "internal/stdreader/diff.go:DiffView": {
       "kind": "component",
@@ -13550,6 +13550,21 @@
       "kind": "component",
       "reason": "只返回不可变文档中文件末尾标记的副本，不泄露补丁行、编辑器或执行能力。",
       "digest": "21be491989f68baf2a35fabd7d6812d85f515d2d4abae04de03c41b6e5be1e02"
+    },
+    "internal/stdreader/diff.go:completeTextHunk": {
+      "kind": "component",
+      "reason": "纯值检查单段普通文本补丁的行首、起始位置和行数，不接受嵌入换行、EOF 标记或特殊行。",
+      "digest": "29ed6430b15ebdffc548e56fff8ebf4557715c5cf85e8d600f7a94a0d64d0ace"
+    },
+    "internal/stdreader/diff.go:indexSections": {
+      "kind": "component",
+      "reason": "只查给定 Git 标题四个坐标完全相等的首个匹配。函数只捕获补丁元数据，本次投影结束即释放。",
+      "digest": "2ba3ebef11647e910162ffd90d93ccc0472d20605105155e7519a4d57657e651"
+    },
+    "internal/stdreader/diff.go:matchesReconstructedPatch": {
+      "kind": "component",
+      "reason": "从给定补丁恢复两侧文本并核对 Apply 结果，用于不满足普通单段条件的输入，不读取仓库或页面。",
+      "digest": "c1aa7668d5307e51a2fe1af2743cb036dbba2d9ffef4b05db8700378398cbae3"
     }
   },
   "commands": {

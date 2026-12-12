@@ -12,8 +12,14 @@ import (
 
 type DiffSeparator struct {
 	*editor.DiffSeparator
-	Hunk  *DiffHunkRange
-	Start int
+	Hunk    *DiffHunkRange
+	Section string
+	Start   int
+}
+
+type projectedHunk struct {
+	span    DiffHunkRange
+	section string
 }
 type DiffState struct {
 	editor.DiffState
@@ -31,7 +37,7 @@ type DiffState struct {
 	headers                 []editor.PatchHunk
 	visible                 editor.DiffState
 	lines                   [2][]int
-	ranges                  map[string]DiffHunkRange
+	ranges                  map[string]projectedHunk
 	shape                   string
 	bounds                  ui.Rect
 	focused, focus, restore bool
@@ -81,9 +87,48 @@ func (d *DiffState) SetPatch(p editor.FilePatch) {
 	d.DiffState.SetPatch(p)
 }
 func (d *DiffState) SetFullPatch(p editor.FilePatch) bool {
-	if len(p.Hunks) != 1 || p.Hunks[0].OldStart > 1 || p.Hunks[0].NewStart > 1 {
+	if p.Binary || len(p.Hunks) != 1 || p.Hunks[0].OldStart > 1 || p.Hunks[0].NewStart > 1 {
 		return false
 	}
+	if !completeTextHunk(p.Hunks[0]) && !matchesReconstructedPatch(p) {
+		return false
+	}
+	// SetPatch preserves Git's line numbering without an artificial row
+	// after a final newline.
+	d.DiffState.SetPatch(p)
+	d.full = &p
+	d.shape = ""
+	return true
+}
+
+// For a single hunk spanning both files, the old text consists exactly of
+// context and deletion lines. Applying it consumes each of those lines in
+// order and emits exactly the context and additions. Verify that invariant
+// before the editor builds the two buffers, without building them twice.
+// Unusual records and EOF markers still use the original Apply check.
+func completeTextHunk(h editor.PatchHunk) bool {
+	old, next := 0, 0
+	for _, line := range h.Lines {
+		if line == "" || strings.ContainsRune(line, '\n') {
+			return false
+		}
+		switch line[0] {
+		case ' ':
+			old++
+			next++
+		case '-':
+			old++
+		case '+':
+			next++
+		default:
+			return false
+		}
+	}
+	return old == h.OldLines && next == h.NewLines &&
+		h.OldStart == min(1, old) && h.NewStart == min(1, next)
+}
+
+func matchesReconstructedPatch(p editor.FilePatch) bool {
 	var old, next strings.Builder
 	prev := byte(0)
 	oldNL, newNL := true, true
@@ -117,17 +162,13 @@ func (d *DiffState) SetFullPatch(p editor.FilePatch) bool {
 	if !newNL {
 		b = strings.TrimSuffix(b, "\n")
 	}
-	if applied, err := p.Apply(a); err != nil || applied != b {
-		return false
-	}
-	// The full patch is also the canonical line index. SetPatch preserves Git's
-	// line numbering without an artificial row after a final newline.
-	d.DiffState.SetPatch(p)
-	d.full = &p
-	d.shape = ""
-	return true
+	applied, err := p.Apply(a)
+	return err == nil && applied == b
 }
-func (d *DiffState) SetFullPatchHeaders(h []editor.PatchHunk) { d.headers = h }
+func (d *DiffState) SetFullPatchHeaders(h []editor.PatchHunk) {
+	d.headers = h
+	d.shape = ""
+}
 func header(h editor.PatchHunk) string {
 	s := fmt.Sprintf("@@ -%d,%d +%d,%d @@", h.OldStart, h.OldLines, h.NewStart, h.NewLines)
 	if h.Section != "" {
@@ -250,6 +291,28 @@ func (d *DiffState) ExpandRegionAt(start int, dir, edge string) bool {
 	}
 	return false
 }
+
+// Exact Git ranges alone carry a section. For many ranges, avoid scanning
+// every header for every projected hunk. Preserve the first matching header.
+func indexSections(headers []editor.PatchHunk, count int) func(editor.PatchHunk) string {
+	key := func(h editor.PatchHunk) [4]int { return [4]int{h.OldStart, h.OldLines, h.NewStart, h.NewLines} }
+	if count <= 1 || len(headers) <= 8 {
+		return func(h editor.PatchHunk) string {
+			for _, original := range headers {
+				if key(original) == key(h) {
+					return original.Section
+				}
+			}
+			return ""
+		}
+	}
+	sections := make(map[[4]int]string, len(headers))
+	for i := len(headers) - 1; i >= 0; i-- {
+		sections[key(headers[i])] = headers[i].Section
+	}
+	return func(h editor.PatchHunk) string { return sections[key(h)] }
+}
+
 func (d *DiffState) project() {
 	key := fmt.Sprint(d.ContextLines, "/", d.DynamicHunks, "/", d.ExpandUnchanged, "/", d.pose.Revealed)
 	if d.shape == key {
@@ -257,11 +320,20 @@ func (d *DiffState) project() {
 	}
 	d.shape = key
 	p := *d.full
-	p.Hunks = nil
-	d.lines = [2][]int{}
-	d.ranges = map[string]DiffHunkRange{}
 	spans := d.VisibleHunks()
+	p.Hunks = make([]editor.PatchHunk, 0, len(spans))
+	d.ranges = make(map[string]projectedHunk, len(spans))
 	orig := d.full.Hunks[0]
+	// The ranges come from the full patch. Cap reservations at the input
+	// length even for inconsistent external hunk counts.
+	var oldLines, newLines int
+	for _, r := range spans {
+		oldLines += r.OldEnd - r.OldStart
+		newLines += r.NewEnd - r.NewStart
+	}
+	d.lines[0] = make([]int, 0, min(len(orig.Lines), max(0, oldLines)))
+	d.lines[1] = make([]int, 0, min(len(orig.Lines), max(0, newLines)))
+	sections := indexSections(d.headers, len(spans))
 	pos := [2]int{}
 	at := 0
 	for _, r := range spans {
@@ -272,13 +344,8 @@ func (d *DiffState) project() {
 		if h.NewLines == 0 {
 			h.NewStart--
 		}
-		for _, meta := range d.headers {
-			if meta.OldStart == h.OldStart && meta.NewStart == h.NewStart && meta.OldLines == h.OldLines && meta.NewLines == h.NewLines {
-				h.Section = meta.Section
-				break
-			}
-		}
-		prevIncluded := false
+		h.Section = sections(h)
+		first := -1
 		for at < len(orig.Lines) {
 			l := orig.Lines[at]
 			if l == "" {
@@ -286,9 +353,7 @@ func (d *DiffState) project() {
 				continue
 			}
 			if l[0] == '\\' {
-				if prevIncluded {
-					h.Lines = append(h.Lines, l)
-				}
+				// Include the EOF marker together with the preceding line.
 				at++
 				continue
 			}
@@ -296,9 +361,8 @@ func (d *DiffState) project() {
 				break
 			}
 			include := pos[0] >= r.OldStart && pos[1] >= r.NewStart
-			prevIncluded = include
-			if include {
-				h.Lines = append(h.Lines, l)
+			if include && first < 0 {
+				first = at
 			}
 			if l[0] != '+' {
 				if include {
@@ -314,8 +378,13 @@ func (d *DiffState) project() {
 			}
 			at++
 		}
+		if first >= 0 {
+			// Both positions advance monotonically. Every line from first
+			// to at belongs to this span, including trailing EOF markers.
+			h.Lines = orig.Lines[first:at:at]
+		}
 		p.Hunks = append(p.Hunks, h)
-		d.ranges[header(h)] = r
+		d.ranges[header(h)] = projectedHunk{span: r, section: h.Section}
 	}
 	d.visible = editor.DiffState{SplitPercent: d.visible.SplitPercent}
 	d.visible.SetPatch(p)
@@ -590,7 +659,7 @@ func DiffView(c *ui.Context, d *DiffState) ui.Element {
 func (d *DiffState) renderNativeSeparator(c *ui.Context, box ui.Element, sep *editor.DiffSeparator) {
 	x := DiffSeparator{DiffSeparator: sep}
 	if r, ok := d.ranges[sep.Header]; ok {
-		x.Hunk = &r
+		x.Hunk, x.Section = &r.span, r.section
 	}
 	d.RenderSeparator(c, box, &x)
 }

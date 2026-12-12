@@ -67,6 +67,8 @@ Mermaid 块的图形或源码模式属于当前文件的 Markdown 阅读状态�
 
 ## 命令目标、正文与预览
 
+Diff 分段的函数名和行号按当前文件的原始 Git 版本计算。换页、切文件与重启后按已有选择和上下文重建，沿用 `diff.context`、`diff.expand` 和 `clipboard.copy`，通过 `ui.state.repositories[].pages[].diff.visibleHunks` 与 `hunkHeaders` 核对，无新增设置或命令。
+
 | 交互 | 归属、恢复与查询 |
 | --- | --- |
 | 命令表单 | 可用原因属于当前工作区的命令表单，随所选命令、目标页及参数重新计算。指定页关闭或重建后须重新选目标。可通过 `ui.commands` 查询前台命令目录。提交 `comparison.pin` 等命令时使用绑定页的实例与参数，恢复表单只安装草稿。 |

@@ -3,12 +3,11 @@ package filebodyview
 // CommentLines maps compact patch-buffer indices to one-based file lines.
 // Full-patch buffers use the same mapping, including inserted/deleted lines.
 func CommentLines(d Document, old bool) []int {
-	p, ok := d.Patch()
-	if !ok {
+	if !d.hasPatch {
 		return nil
 	}
 	out := []int{}
-	for _, h := range p.Hunks {
+	for _, h := range d.patch.Hunks {
 		n := h.NewStart
 		if old {
 			n = h.OldStart

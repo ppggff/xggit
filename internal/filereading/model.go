@@ -187,10 +187,11 @@ func (m *Model) diff(options DiffOptions) (*stdreader.DiffState, error) {
 	d := &stdreader.DiffState{DiffState: editor.DiffState{Layout: editor.DiffLayout(options.Layout), ContextLines: options.ContextLines, ExpansionLines: options.ExpansionLines}}
 	d.DynamicHunks = options.Dynamic
 	if m.document.Values().FullPatch {
-		if len(m.document.Headers()) == 0 || !d.SetFullPatch(patch) {
+		headers := m.document.Headers()
+		if len(headers) == 0 || !d.SetFullPatch(patch) {
 			return nil, fmt.Errorf("缺少完整 Git patch 合同")
 		}
-		d.SetFullPatchHeaders(m.document.Headers())
+		d.SetFullPatchHeaders(headers)
 	} else {
 		d.SetPatch(patch)
 	}
