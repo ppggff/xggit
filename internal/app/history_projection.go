@@ -301,15 +301,20 @@ func (a *App) projectHistory(c *ui.Context, s *session, p *page) historyFrame {
 		for id, refs := range commitBadges(s) {
 			badges[id] = a.historyBadgeValues(c, refs)
 		}
-		foldable, folded := p.canFold, p.folds
+		subject, author := p.historyFieldMatcher("subject"), p.historyFieldMatcher("author")
+		var doc historyrow.Document
 		if comparing {
-			foldable, folded = nil, nil
+			// Comparison filters can have their own order and row set.
+			doc = historyrow.Freeze(layout.Rows, nil, nil, subject, author)
+		} else {
+			// History installations and folds replace the entire graph.
+			// Share only the immutable rows and index of this generation.
+			doc = historyrow.FromPublished(p.graph.Rows, historyProjection(p).index, p.canFold, p.folds, subject, author)
 		}
-		doc := historyrow.Freeze(layout.Rows, foldable, folded, p.historyFieldMatcher("subject"), p.historyFieldMatcher("author"))
 		style := historyview.CommitStyle{Projection: projection, Head: s.repo.Head, Short: hashLength(a.prefs.HashLength), Palette: palette, Text: historyTextFormat(c.Locale()), Now: now, Shared: shared}
 		*cached = historyRowsProjection{owner: owner, key: rowKey, model: historyview.NewCommitRows(doc, style, badges), commits: &doc}
 		if !comparing {
-			cached.lineage = newHistoryLineage(p.commits)
+			cached.lineage = newHistoryLineage(p.commits, p.historyProjection.index)
 		}
 		if !comparing && len(p.graph.Rows) > historyRowsCacheRows && len(p.commits) <= parkedHistoryCommits &&
 			cap(cached.lineage.parents.vertices) <= parkedHistoryParents && len(s.refs) <= parkedHistoryRefs {

@@ -26,6 +26,29 @@ func BenchmarkWideHistoryLayout(b *testing.B) {
 	}
 }
 
+// Many short-lived tips can remain visible next to a long first-parent run.
+func BenchmarkLongParallelHistoryLayout(b *testing.B) {
+	const lanes = 48
+	cs := make([]gitread.Commit, 16384)
+	for i := range cs {
+		cs[i].OID = fmt.Sprintf("%040x", i+1)
+		parent := i + 1
+		if i < lanes-1 {
+			parent = len(cs) - 1 - i
+		}
+		if parent < len(cs) {
+			cs[i].Parents = []string{fmt.Sprintf("%040x", parent+1)}
+		}
+	}
+	b.ReportAllocs()
+	for b.Loop() {
+		layout := Build(cs, nil)
+		if layout.Lanes < lanes-1 || len(layout.Rows) != len(cs) {
+			b.Fatal("unexpected layout")
+		}
+	}
+}
+
 func TestWideNestedLayoutsMatchReference(t *testing.T) {
 	random := rand.New(rand.NewSource(731))
 	for sample := 0; sample < 80; sample++ {
@@ -59,6 +82,43 @@ func TestWideNestedLayoutsMatchReference(t *testing.T) {
 				}
 			}
 		}
+	}
+}
+
+func TestPassingLanesSurviveChangesOnSameLane(t *testing.T) {
+	cs := []gitread.Commit{
+		c("left", "base"), c("tip", "a"), c("right", "end"),
+		c("a", "b"), c("b", "c"), c("c", "d", "end"), c("d", "base"),
+		c("base", "end"), c("end"),
+	}
+	layout := Build(cs, nil)
+	// Rows a, b and c have the same neighbors, with fresh incoming and
+	// outgoing identities at the middle lane. c also joins the right lane.
+	a, b, branch := layout.Rows[3], layout.Rows[4], layout.Rows[5]
+	if len(a.incoming) != 3 || &a.incoming[0] != &b.incoming[0] || &a.incoming[0] != &branch.incoming[0] {
+		t.Fatal("unchanged lanes were copied")
+	}
+	if a.Edge(1).Source != "tip" || b.Edge(1).Source != "a" || branch.Edge(1).Source != "b" {
+		t.Fatal("shared slots retained a previous node's incoming edge")
+	}
+	if !reflect.DeepEqual(expandedLayout(layout), referenceLayout(cs, nil)) {
+		t.Fatal("changes to the active lane affected other paths")
+	}
+}
+
+func TestOctopusCrossesPathBlock(t *testing.T) {
+	ids := make([]string, 300)
+	for i := range ids {
+		ids[i] = fmt.Sprint(i)
+	}
+	cs := []gitread.Commit{c("tip", "merge"), c("merge", ids...)}
+	for _, id := range ids {
+		cs = append(cs, c(id, "base"))
+	}
+	cs = append(cs, c("base"))
+	got := Build(cs, nil)
+	if !reflect.DeepEqual(expandedLayout(got), referenceLayout(cs, nil)) {
+		t.Fatal("octopus exceeded path block or overwrote another row")
 	}
 }
 

@@ -100,6 +100,57 @@ func TestHistoryRowsCacheReusesValuesAcrossNativeUnmount(t *testing.T) {
 	}
 }
 
+func TestHistoryRowsCacheKeepsOldGenerationAfterReplacement(t *testing.T) {
+	a, s, p := selectionFixture(t, 3, 40)
+	p.commits[0].Parents = []string{p.commits[1].OID}
+	p.graph = graph.Build(p.commits, nil)
+	p.row = 0
+	var frame historyFrame
+	tester := ui.NewTester(func(c *ui.Context) {
+		frame = a.projectHistory(c, s, p)
+	}, 1100, 500)
+	first := frame.rows
+	old := first.Commit(0)
+	id := old.OID
+	old.Parents[0] = "external"
+	if first.Commit(0).Parents[0] == "external" || p.graph.Rows[0].Commit.Parents[0] == "external" {
+		t.Fatal("caller can mutate published ancestry")
+	}
+	p.commits = []gitread.Commit{{OID: "replacement", Message: "new"}}
+	p.graph = graph.Build(p.commits, nil)
+	p.row = 0
+	p.historyJob.seq++
+	tester.Frame()
+	if first.OID(0) != id || frame.rows.OID(0) != "replacement" {
+		t.Fatal("native snapshot changed across graph replacement")
+	}
+	if i, ok := first.Index(id); !ok || i != 0 {
+		t.Fatal("original index did not survive refresh")
+	}
+	if _, ok := frame.rows.Index(id); ok {
+		t.Fatal("new graph retained old index")
+	}
+}
+
+func TestHistoryLineageUsesCompleteCommitOrder(t *testing.T) {
+	commits := []gitread.Commit{{OID: "tip", Parents: []string{"middle"}}, {OID: "middle", Parents: []string{"root"}}, {OID: "root"}}
+	canonical := map[string]int{"tip": 0, "middle": 1, "root": 2}
+	complete := newHistoryLineage(commits, canonical)
+	if reflect.ValueOf(complete.by).Pointer() != reflect.ValueOf(canonical).Pointer() {
+		t.Fatal("full index was duplicated")
+	}
+	for _, visible := range []map[string]int{
+		{"tip": 0, "root": 1},
+		{"root": 0, "middle": 1, "tip": 2},
+		{"other": 0, "middle": 1, "root": 2},
+	} {
+		got := newHistoryLineage(commits, visible)
+		if !reflect.DeepEqual(got.by, canonical) || !reflect.DeepEqual(got.related("middle"), complete.related("middle")) {
+			t.Fatal("folded or unrelated index changed ancestry", visible)
+		}
+	}
+}
+
 func TestHistoryRowsCacheLimitsAndPrunesOwners(t *testing.T) {
 	var a App
 	appendEntry := func(owner historyRowsOwner, rows int) {

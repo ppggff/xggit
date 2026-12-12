@@ -7128,8 +7128,8 @@
     },
     "internal/app/history_projection.go:*App.projectHistory": {
       "kind": "execution",
-      "digest": "758973349bb9554ad6689a81edb28e930714abd167e6a029a85413bbdf9c8f73",
-      "reason": "历史表格先按共同投影确定基础行，再统一绑定过滤、定位及点击字段。比较搜索与仓库历史查询独立。 提交表格投影独立字体标量，普通、筛选和比较继续共用原行模型。"
+      "digest": "d3de858531d5243a0050f3fa2b3feb979f3b87cddce99f75398c2c3257a7179e",
+      "reason": "历史表格先按共同投影确定基础行，再统一绑定过滤、定位及点击字段。比较搜索与仓库历史查询独立。 提交表格投影独立字体标量，普通、筛选和比较继续共用原行模型。 普通列表使用同一代只读图行和按提交 ID 建立的索引。折叠与匹配状态各自复制，比较视图单独冻结，祖先高亮仅在行序完全一致时复用索引。原菜单、选择与命令门禁不变。"
     },
     "internal/app/history_projection_details.go:*App.historyDetails": {
       "digest": "c5c5d90e02057e4b407023acd184db138c2a6ca5c3692399da26ac2361c5b492",
@@ -13108,8 +13108,8 @@
     },
     "internal/historyread/branch_cache.go:windowSize": {
       "kind": "execution",
-      "reason": "保守估计索引、提交正文和布局数组占用，供缓存准入。 从只读行取得图线容量估算缓存大小，沿用原容量约束。",
-      "digest": "b3fa2ee123c1653111b4c6ed799765814cc36162a46b8eb5b262cfe15d919ea6"
+      "reason": "保守估计索引、提交正文和布局数组占用，供缓存准入。 从只读行取得图线容量估算缓存大小，沿用原容量约束。 图行新增独立的出线切片与终点引用，按每行 256 字节估计。共享车道仍逐行计费，缓存上限、来源与绑定校验不变。",
+      "digest": "3f555bad3c53f8d62e10f6252328e43592551b237a8dcfee7a8aab3fd8ae5dea"
     },
     "internal/markdownui/view.go:*DiagramBudget.usage": {
       "kind": "component",

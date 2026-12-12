@@ -15,43 +15,58 @@ import (
 // The list needs Git's subject and graph edges, not a copy of every message.
 const summaryFormat = "%H%x00%P%x00%an%x00%at%x00%s"
 
-func scanSummaries(r io.Reader) ([]Commit, error) {
+func scanSummaries(r io.Reader, yield func(Commit) error) error {
 	scanner := bufio.NewScanner(r)
 	scanner.Split(splitHistoryField)
 	scanner.Buffer(make([]byte, 64<<10), MaxOutput+1)
 	var fields [5]string
-	var commits []Commit
+	// Share repeated names within this stream only. Bound both the number
+	// and size of cached names even for repositories with unusual metadata.
+	authors := make(map[string]string)
 	n, size := 0, 0
 	for scanner.Scan() {
 		size += len(scanner.Bytes()) + 1
 		if size > MaxOutput {
-			return nil, ErrLimit
+			return ErrLimit
 		}
-		fields[n] = scanner.Text()
+		if n == 2 && len(scanner.Bytes()) <= 256 {
+			name, ok := authors[string(scanner.Bytes())]
+			if !ok {
+				name = scanner.Text()
+				if len(authors) < 512 {
+					authors[name] = name
+				}
+			}
+			fields[n] = name
+		} else {
+			fields[n] = scanner.Text()
+		}
 		n++
 		if n != len(fields) {
 			continue
 		}
 		stamp, err := strconv.ParseInt(fields[3], 10, 64)
 		if err != nil || !validOID(fields[0]) {
-			return nil, errors.New("提交数据不完整")
+			return errors.New("提交数据不完整")
 		}
 		parents := strings.Fields(fields[1])
 		for _, id := range parents {
 			if !validOID(id) {
-				return nil, errors.New("提交 ID 格式错误")
+				return errors.New("提交 ID 格式错误")
 			}
 		}
-		commits = append(commits, Commit{OID: fields[0], Parents: parents, Author: fields[2], Time: stamp, Message: fields[4], SummaryOnly: true})
+		if err := yield(Commit{OID: fields[0], Parents: parents, Author: fields[2], Time: stamp, Message: fields[4], SummaryOnly: true}); err != nil {
+			return err
+		}
 		n, size = 0, 0
 	}
 	if err := scanner.Err(); err != nil {
-		return nil, err
+		return err
 	}
 	if n != 0 {
-		return nil, io.ErrUnexpectedEOF
+		return io.ErrUnexpectedEOF
 	}
-	return commits, nil
+	return nil
 }
 
 // FirstSummaries uses the same pinned tips and order as HistoryIndex. One
@@ -70,16 +85,24 @@ func (r *Repo) FirstSummaries(ctx context.Context, q Query) ([]Commit, *HistoryI
 	if err != nil {
 		return nil, nil, err
 	}
-	commits, err := streamSummaries(ctx, r.Path, args, nil)
+	var commits []Commit
+	err = streamHistoryCommand(ctx, r.Path, args, nil, func(out io.Reader) error {
+		return scanSummaries(out, func(c Commit) error {
+			if h.prefixOnly {
+				return errors.New("提交数据不完整")
+			}
+			if len(commits) == q.Limit-1 {
+				// The lookahead proves there are more rows. Do not retain
+				// its payload in the backing array of the visible prefix.
+				h.prefixOnly = true
+				return nil
+			}
+			commits = append(commits, c)
+			return nil
+		})
+	})
 	if err != nil {
 		return nil, nil, err
-	}
-	if len(commits) > q.Limit {
-		return nil, nil, errors.New("提交数据不完整")
-	}
-	if len(commits) == q.Limit {
-		h.prefixOnly = true
-		commits = commits[:len(commits)-1]
 	}
 	original := originalHistoryObjects(ctx, r.Path)
 	for i := range commits {
@@ -88,16 +111,6 @@ func (r *Repo) FirstSummaries(ctx context.Context, q Query) ([]Commit, *HistoryI
 		h.ids = append(h.ids, commits[i].OID)
 	}
 	return commits, h, ctx.Err()
-}
-
-func streamSummaries(ctx context.Context, path string, args []string, input io.Reader) ([]Commit, error) {
-	var rows []Commit
-	err := streamHistoryCommand(ctx, path, args, input, func(out io.Reader) error {
-		var err error
-		rows, err = scanSummaries(out)
-		return err
-	})
-	return rows, err
 }
 
 // Slow links can hit the process deadline on the ID walk alone. Retry it
@@ -194,6 +207,9 @@ func (h *HistoryIndex) readSummaries(ctx context.Context, start, count int, prev
 	}
 	rows := make([]Commit, count)
 	var missing []int
+	if len(known) == 0 {
+		missing = make([]int, 0, count)
+	}
 	for i, id := range h.ids[start : start+count] {
 		if j, ok := known[id]; ok {
 			rows[i] = previous[j]
@@ -214,12 +230,35 @@ func (h *HistoryIndex) readSummaries(ctx context.Context, start, count int, prev
 		}
 		positions := missing[:min(batch, len(missing))]
 		var input strings.Builder
+		input.Grow(len(positions) * (len(h.ids[start+positions[0]]) + 1))
 		for _, i := range positions {
 			input.WriteString(h.ids[start+i])
 			input.WriteByte('\n')
 		}
 		began := time.Now()
-		part, err := streamSummaries(ctx, h.path, args, strings.NewReader(input.String()))
+		// Fill the unpublished result directly. Retried batches start at
+		// the same position and must replace every partially decoded row.
+		received := 0
+		err := streamHistoryCommand(ctx, h.path, args, strings.NewReader(input.String()), func(out io.Reader) error {
+			return scanSummaries(out, func(c Commit) error {
+				if received >= len(positions) {
+					return errors.New("提交数据不完整")
+				}
+				i := positions[received]
+				if c.OID != h.ids[start+i] {
+					return errors.New("提交顺序与历史索引不一致")
+				}
+				// Reuse validated index strings, including the common
+				// first-parent case. Do not infer ancestry from position.
+				c.OID = h.ids[start+i]
+				if len(c.Parents) > 0 && start+i+1 < len(h.ids) && c.Parents[0] == h.ids[start+i+1] {
+					c.Parents[0] = h.ids[start+i+1]
+				}
+				rows[i] = c
+				received++
+				return nil
+			})
+		})
 		if err != nil {
 			if ctx.Err() == nil && h.endpoint.Host != "" && len(positions) > 50 && errors.Is(err, context.DeadlineExceeded) {
 				batch = max(50, len(positions)/2)
@@ -227,14 +266,8 @@ func (h *HistoryIndex) readSummaries(ctx context.Context, start, count int, prev
 			}
 			return nil, err
 		}
-		if len(part) != len(positions) {
+		if received != len(positions) {
 			return nil, errors.New("提交数据不完整")
-		}
-		for j, i := range positions {
-			if part[j].OID != h.ids[start+i] {
-				return nil, errors.New("提交顺序与历史索引不一致")
-			}
-			rows[i] = part[j]
 		}
 		missing = missing[len(positions):]
 		if elapsed := time.Since(began); elapsed < 2*time.Second && len(positions) == batch {

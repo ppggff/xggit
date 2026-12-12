@@ -12,7 +12,7 @@ import (
 )
 
 func historyGraphFocus(commits []gitread.Commit, cursor string) map[string]bool {
-	flags := newHistoryLineage(commits).related(cursor)
+	flags := newHistoryLineage(commits, nil).related(cursor)
 	out := map[string]bool{}
 	for i, f := range flags {
 		if f != 0 {
@@ -122,7 +122,7 @@ func BenchmarkGraphFocus55k(b *testing.B) {
 			cs[i].Parents = []string{fmt.Sprintf("%040x", i+2)}
 		}
 	}
-	lineage := newHistoryLineage(cs)
+	lineage := newHistoryLineage(cs, nil)
 	b.ResetTimer()
 	for i := 0; i < b.N; i++ {
 		lineage.related(cs[23+i%10].OID)

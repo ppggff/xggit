@@ -10,8 +10,8 @@ import (
 	"xggit/internal/graph"
 )
 
-// Document has no repository handle or callbacks. All mutable input containers
-// are detached once. Individual edge and commit reads return independent values.
+// Document has no repository handle or callbacks. Individual edge and commit
+// reads return independent values. It never exposes its backing rows or index.
 type Document struct {
 	rows             []graph.Row
 	byOID            map[string]int
@@ -19,30 +19,41 @@ type Document struct {
 	subject, author  *regexp.Regexp
 }
 
+// Freeze detaches mutable inputs, including the parents of each commit.
 func Freeze(rows []graph.Row, foldable, folded map[string]bool, subject, author *regexp.Regexp) Document {
-	d := Document{rows: slices.Clone(rows), byOID: make(map[string]int, len(rows)), foldable: maps.Clone(foldable), folded: maps.Clone(folded)}
-	if subject != nil {
-		d.subject = subject.Copy()
-	}
-	if author != nil {
-		d.author = author.Copy()
-	}
+	rows = slices.Clone(rows)
+	byOID := make(map[string]int, len(rows))
 	parents := 0
 	for i := range rows {
 		parents += len(rows[i].Commit.Parents)
 	}
 	parentArena := make([]string, parents)
-	for i := range d.rows {
-		row := &d.rows[i]
-		d.byOID[row.Commit.OID] = i
+	for i := range rows {
+		row := &rows[i]
+		byOID[row.Commit.OID] = i
 		n := copy(parentArena, row.Commit.Parents)
 		if row.Commit.Parents != nil {
 			row.Commit.Parents = parentArena[:n:n]
 		}
 		parentArena = parentArena[n:]
 	}
+	return FromPublished(rows, byOID, foldable, folded, subject, author)
+}
+
+// FromPublished shares one immutable graph generation. The producer must
+// replace rows, parent slices and the matching index together, never edit
+// them in place. Fold choices and matchers remain independent of the graph.
+func FromPublished(rows []graph.Row, byOID map[string]int, foldable, folded map[string]bool, subject, author *regexp.Regexp) Document {
+	d := Document{rows: rows, byOID: byOID, foldable: maps.Clone(foldable), folded: maps.Clone(folded)}
+	if subject != nil {
+		d.subject = subject.Copy()
+	}
+	if author != nil {
+		d.author = author.Copy()
+	}
 	return d
 }
+
 func (d Document) Count() int                   { return len(d.rows) }
 func (d Document) Index(oid string) (int, bool) { i, ok := d.byOID[oid]; return i, ok }
 func (d Document) OID(i int) string             { return d.rows[i].Commit.OID }

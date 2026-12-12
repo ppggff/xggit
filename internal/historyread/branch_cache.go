@@ -28,7 +28,7 @@ const cachedLayoutBytes = 24 << 20
 
 func windowSize(w WindowResult) int {
 	// Charge backing-array capacities and string payloads conservatively.
-	n := cap(w.Commits)*160 + cap(w.Graph.Rows)*224 + w.Index.Len()*80 + len(w.Foldable)*80
+	n := cap(w.Commits)*160 + cap(w.Graph.Rows)*256 + w.Index.Len()*80 + len(w.Foldable)*80
 	for i := range w.Commits {
 		c := &w.Commits[i]
 		n += len(c.Message) + len(c.Author) + len(c.Committer) + len(c.Email) + len(c.CommitterEmail) + len(c.OID) + cap(c.Parents)*80

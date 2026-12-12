@@ -20,18 +20,19 @@ func historyRowSource(r *Report, rel string, file *ast.File) {
 		}
 	}
 	api := map[string][2][]string{
-		"Freeze":       {{"[]graph.Row", "map[string]bool", "map[string]bool", "*regexp.Regexp", "*regexp.Regexp"}, {"Document"}},
-		"Count":        {{}, {"int"}},
-		"Index":        {{"string"}, {"int", "bool"}},
-		"OID":          {{"int"}, {"string"}},
-		"Commit":       {{"int"}, {"gitread.Commit"}},
-		"Lane":         {{"int"}, {"string", "int", "int", "bool", "bool", "bool"}},
-		"EdgeCount":    {{"int"}, {"int"}},
-		"Edge":         {{"int", "int"}, {"graph.Edge"}},
-		"Matches":      {{"string", "bool"}, {"[][]int"}},
-		"RelativeTime": {{"int64", "time.Time"}, {"string"}},
-		"Date":         {{"gitread.Commit", "time.Time"}, {"string"}},
-		"Person":       {{"gitread.Commit"}, {"string"}},
+		"FromPublished": {{"[]graph.Row", "map[string]int", "map[string]bool", "map[string]bool", "*regexp.Regexp", "*regexp.Regexp"}, {"Document"}},
+		"Freeze":        {{"[]graph.Row", "map[string]bool", "map[string]bool", "*regexp.Regexp", "*regexp.Regexp"}, {"Document"}},
+		"Count":         {{}, {"int"}},
+		"Index":         {{"string"}, {"int", "bool"}},
+		"OID":           {{"int"}, {"string"}},
+		"Commit":        {{"int"}, {"gitread.Commit"}},
+		"Lane":          {{"int"}, {"string", "int", "int", "bool", "bool", "bool"}},
+		"EdgeCount":     {{"int"}, {"int"}},
+		"Edge":          {{"int", "int"}, {"graph.Edge"}},
+		"Matches":       {{"string", "bool"}, {"[][]int"}},
+		"RelativeTime":  {{"int64", "time.Time"}, {"string"}},
+		"Date":          {{"gitread.Commit", "time.Time"}, {"string"}},
+		"Person":        {{"gitread.Commit"}, {"string"}},
 	}
 	for _, decl := range file.Decls {
 		if g, ok := decl.(*ast.GenDecl); ok && g.Tok == token.VAR {

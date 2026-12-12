@@ -198,6 +198,15 @@ func TestSummaryReadsRetryOnlyMissingObjectsAndRejectIncompleteStreams(t *testin
 		calls = append(calls, len(ids))
 		if fail {
 			fail = false
+			// A remote read may time out after publishing a prefix to
+			// the parser. The smaller retries must replace all of it.
+			var prefix strings.Builder
+			for _, id := range ids[:600] {
+				fmt.Fprintf(&prefix, "%s\x00\x00A\x001700000000\x00stale\x00", id)
+			}
+			if err := parse(strings.NewReader(prefix.String())); err != nil {
+				return gitResult{Err: err}
+			}
 			return gitResult{Err: context.DeadlineExceeded}
 		}
 		var response strings.Builder
@@ -226,13 +235,33 @@ func TestSummaryReadsRetryOnlyMissingObjectsAndRejectIncompleteStreams(t *testin
 	if _, err = h.ReadSummaries(canceled, 0, h.Len(), next); !errors.Is(err, context.Canceled) {
 		t.Fatal(err)
 	}
-	for _, out := range []string{"", h.ids[0] + "\x00\x00A\x001\x00truncated", h.ids[1] + "\x00\x00A\x001\x00wrong-order\x00"} {
+	for _, out := range []string{"", h.ids[0] + "\x00\x00A\x001\x00truncated", h.ids[1] + "\x00\x00A\x001\x00wrong-order\x00", strings.Repeat(h.ids[0]+"\x00\x00A\x001\x00extra\x00", 2)} {
 		b.runner = fakeGitRunner{run: noSummaryReplacements, stream: func(_ context.Context, _ gitQuery, parse func(io.Reader) error) gitResult {
 			return gitResult{Err: parse(strings.NewReader(out))}
 		}}
-		if _, err = h.ReadSummaries(ctx, 0, 1, nil); err == nil {
-			t.Fatal("incomplete or reordered records accepted")
+		if rows, err := h.ReadSummaries(ctx, 0, 1, nil); err == nil || rows != nil {
+			t.Fatal("invalid stream returned partial rows")
 		}
+	}
+}
+
+func TestSummaryAuthorCachePreservesExactValues(t *testing.T) {
+	var raw strings.Builder
+	names := []string{"", "A", "A", "作者", strings.Repeat("a", 257), "作者", "A\xff"}
+	for i := range 600 {
+		names = append(names, fmt.Sprint(i))
+	}
+	names = append(names, "作者", "599")
+	for i, name := range names {
+		fmt.Fprintf(&raw, "%040x\x00\x00%s\x001\x00title\x00", i, name)
+	}
+	var got []string
+	err := scanSummaries(strings.NewReader(raw.String()), func(c Commit) error {
+		got = append(got, c.Author)
+		return nil
+	})
+	if err != nil || !slices.Equal(got, names) {
+		t.Fatal("author changed while scanning repeated or uncached values", err)
 	}
 }
 
@@ -364,7 +393,18 @@ func TestSummaryPrefixRejectsDifferentOrder(t *testing.T) {
 	if err != nil || prefix.TotalKnown() || len(rows) != 1 || rows[0].OID != id {
 		t.Fatal(err, rows)
 	}
+	for _, spare := range rows[len(rows):cap(rows)] {
+		if spare.OID != "" || spare.Message != "" {
+			t.Fatal("prefix retained lookahead payload")
+		}
+	}
 	if _, err = prefix.Resolve(ctx, repo, q); err == nil {
 		t.Fatal("mismatched prefix accepted")
+	}
+	b.runner = fakeGitRunner{run: noSummaryReplacements, stream: func(_ context.Context, _ gitQuery, parse func(io.Reader) error) gitResult {
+		return gitResult{Err: parse(strings.NewReader(strings.Repeat(id+"\x00\x00A\x001\x00title\x00", 3)))}
+	}}
+	if rows, _, err := repo.FirstSummaries(ctx, q); err == nil || rows != nil {
+		t.Fatal("accepted more than one lookahead row")
 	}
 }

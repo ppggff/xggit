@@ -191,6 +191,8 @@ Diff 的纵向偏移使用窗口逻辑点。相同布局恢复保存的偏移；
 
 ### 大仓库历史首屏
 
+分支图的共用车道、行数组和提交位置索引只属于本次历史加载。刷新或折叠整份替换，旧列表保留原代的只读数据，不能操作新列表。比较列表独立排序，折叠隐藏的提交仍参与祖先与后代计算。摘要读取中的作者名复用只在一条 Git 输出流内生效。均无新增设置、命令或查询字段，切换文件、页面与重启沿用原规则。
+
 原生历史列表的行键与命令只属于该次挂载。切页先保存阅读位置，再释放表格；切文件保留当前页的选择，过期回调不得操作替换后的列表。访问记录属于仓库，同页内容一致时可以共用只读提交数据。每次访问的查询、选择、文件和滚动锚点仍独立保存。内存共享默认自动处理，无设置项，重启按原工作区恢复，不重放动作。使用 `page.activate`、`navigation.back`、`navigation.forward`、`history.select` 和 `history.fold`，通过 `ui.state.repositories[].navigation` 的 `count`、`index`、`back`、`forward` 及同仓库页面的 `selectionState`、`historyWindow` 和 `reading` 核对。
 
 本地分支切换时，摘要复用只影响同一页面的本次读取。启动校验补全相同 Git 的路径和版本后可继续复用原始摘要，变更配置或无法核对时重新读取。分支图的共享连线属于当前运行的布局与显示快照，按原页面重建。两者均默认自动处理，不写设置或工作区。切换文件不更改历史范围，换页和重启仍按原页保存的范围、折叠、选择和锚点恢复。沿用 `history.scope`、`history.fold`、`history.select`、`page.activate` 与 `ui.state.repositories[].pages[]` 中的 `referenceScope`、`historyWindow`、`selectedTarget`、`displayedTarget`。恢复不重放命令。

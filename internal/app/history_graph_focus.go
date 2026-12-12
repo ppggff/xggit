@@ -23,13 +23,25 @@ func (e lineageEdges) at(i int) []int {
 	return e.vertices[e.offsets[i]:e.offsets[i+1]]
 }
 
-func newHistoryLineage(commits []gitread.Commit) historyLineage {
+func newHistoryLineage(commits []gitread.Commit, visible map[string]int) historyLineage {
 	n := len(commits)
-	g := historyLineage{by: make(map[string]int, n)}
+	// A folded layout omits vertices. Reuse the immutable visible index
+	// only if every commit has its original position in the full graph.
+	matches := len(visible) == n
 	parentCount := 0
 	for i := range commits {
-		g.by[commits[i].OID] = i
+		if matches {
+			pos, ok := visible[commits[i].OID]
+			matches = ok && pos == i
+		}
 		parentCount += len(commits[i].Parents)
+	}
+	g := historyLineage{by: visible}
+	if !matches {
+		g.by = make(map[string]int, n)
+		for i := range commits {
+			g.by[commits[i].OID] = i
+		}
 	}
 	g.parents = lineageEdges{offsets: make([]int, n+1), vertices: make([]int, 0, parentCount)}
 	g.children.offsets = make([]int, n+1)
