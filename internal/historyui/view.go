@@ -157,9 +157,6 @@ func (p *pane) toolbar(c *ui.Context, v historyview.Values, width float32) {
 			if !v.LocateMode && !v.LocalSearch {
 				p.searchKinds(c, v)
 			}
-			if width >= 760 && !v.LocalSearch && !v.LocateMode {
-				ui.Text(c, v.Count).FontSize(11).TextColor(c.Theme().TextMuted).Shrink(0).Tooltip(v.CountTooltip)
-			}
 			if v.Query.Value != "" {
 				p.control(c, v, v.ClearQuery)
 			}
@@ -190,6 +187,9 @@ func (p *pane) toolbar(c *ui.Context, v historyview.Values, width float32) {
 				p.menuButton(c, v, v.TargetKey+":results", p.frame.Text("结果"), v.ResultMenu).Label(p.frame.Text("结果操作")).Border(0, c.Theme().Border)
 			}
 			if !v.LocateMode {
+				if width >= 760 {
+					ui.Text(c, v.Count).FontSize(11).TextColor(c.Theme().TextMuted).SingleLine().Ellipsis("…").MaxWidth(145).Tooltip(v.CountTooltip)
+				}
 				for _, control := range v.Navigation {
 					p.control(c, v, control)
 				}

@@ -31,3 +31,21 @@ func themeContrast(a, b ui.Color) float64 {
 	}
 	return (x + .05) / (y + .05)
 }
+
+// Dialog links are text on the background, never accent-filled selections.
+func dialogLinkColor(theme *ui.Theme) ui.Color {
+	if theme == nil {
+		theme = appTheme("")
+	}
+	bg := theme.Background
+	link := linkForeground(theme.Dark, false)
+	if themeContrast(link, bg) >= 4.5 {
+		return link
+	}
+	for _, candidate := range []ui.Color{linkForeground(!theme.Dark, false), theme.Text, ui.Hex("#000000")} {
+		if themeContrast(candidate, bg) >= 4.5 {
+			return candidate
+		}
+	}
+	return ui.Hex("#ffffff")
+}

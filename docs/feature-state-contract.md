@@ -251,3 +251,15 @@ Diff 的纵向偏移使用窗口逻辑点。相同布局恢复保存的偏移；
 | 配置、主题和目录 | 目标与查询属于各面板，切换文件不改变表单。显示当前配置清除列表查询，显示当前颜色使用角色 ID 搜索并取消仅已修改。原有目录历史与表单按来源恢复，筛选不选中其他对象 | `catalog.filter`、`catalog.profile.select`、`catalog.profile.draft`、`theme.filter`、`repo.browse`。查 `catalog`、`draftForms`、`inputDrafts.themeEditor`、`repositoryBrowser` |
 | 储藏与预览 | 范围、最大化和图片比例归页面，默认未最大化，重置为预览基准 100%。切文件沿用页面阅读选项，目录与跳行依当前文档。换页和重启按对应页面阅读状态恢复 | `comparison.configure`、`layout.detail`、`image.zoom` 的 `reset`、`markdown.toc`、`content.goto`、`content.goto.apply`。查页面 `comparisonOptions.part`、`detailFocused`、`imageZoom`、`markdown`、`reading` |
 | 命令、阅读与诊断 | 命令草稿和诊断面板属于应用，切文件不改编辑目标。分区依当前记录，查找和跳行依所属阅读器恢复。通知和复制按钮的布局不保存 | `commands.definition.new`、`commands.definition.editor`、`commands.definition.save`、`commands.definition.discard`、`reader.control`、`diagnostics.section`、`diagnostics.copy`、`clipboard.copy`、`history.locate`。查 `commandDefinitions`、`readers`、`diagnostics`、`commitMessage`、`notifications` |
+
+## 视觉一致性与操作位置
+
+本轮复用已有命令和状态，未新增设置或更改默认值。间距、折行、按钮位置、短标签和链接颜色按当前窗口、主题与投影重算，换页、换文件及重启均不持久化这些几何信息。恢复只安装原有偏好、草稿、选择及阅读位置，不自动打开链接、执行命令、清空、保存或触发远端连接。以下字段相对 `ui.state`。
+
+| 范围 | 归属与恢复 | 稳定命令和查询 |
+| --- | --- | --- |
+| 跳转和版本文件 | 应用面板，默认关闭。完整候选身份、版本草稿和回车作用域不变。缩短只影响显示，恢复不会发起新查询 | `navigation.open`、`navigation.select`、`navigation.files.load`、`navigation.files.activate`。查看 `navigator`、`versionFiles` |
+| 设置、草稿和仓库配置 | 设置与配置沿用应用表单，草稿筛选属于管理面板。存盘仍需显式操作，删除和添加并打开保持原有约束 | `settings.edit`、`settings.apply`、`collaboration.management`、`catalog.section`、`catalog.add`、`catalog.edit`、`connection.configure`、`execution.configure`、`connection.probe`、`connection.remove`、`execution.remove`。查看 `settingsForm`、`managementRepository`、`catalog`、`draftForms` |
+| 工具窗口 | 面板状态属于应用。关闭与清空分别执行，关闭保留记录。命令库按原目标和滚动位置恢复，查看参数不运行命令 | `commands.library.select`、`commands.form`、`panel.close`、`operations.clear`、`diagnostics.close`、`diagnostics.detail.close`。查看 `panels`、`commandForm`、`commandLibrary`、`operations`、`diagnostics` |
+| 关于、更新和帮助 | 应用的构建身份与主题设置决定显示，默认不打开外部链接。活动面板无记录时只显示空态 | `app.about`、`app.updates`、`about.link`、`repo.ssh.help`。查看 `about`、`updates`、`appVersion`、`build`、`channel`、`activity` |
+| 历史、代码搜索和文件阅读 | 计数跟随页面结果，分组随文件工具栏重绘。切页或重启使用各页现有条件与选择，不自动切换分栏或隐藏侧栏 | `history.search`、`history.condition.remove`、`code.search`、`search.navigate`。查看 `repositories[].pages[]` 的 `inputDrafts`、`resultNavigation`、`reading` |

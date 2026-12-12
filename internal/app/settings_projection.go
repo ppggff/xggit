@@ -132,7 +132,7 @@ func (a *App) settingsProjection(c *ui.Context) settingsFrame {
 	if d.AutoUpdateChecks != nil {
 		autoUpdateChecks = *d.AutoUpdateChecks
 	}
-	i = toggle("autoUpdateChecks", "", "自动检查更新", autoUpdateChecks)
+	i = toggle("autoUpdateChecks", "检查方式", "自动检查更新", autoUpdateChecks)
 	fields[i].Header = t("更新检查")
 	interval := d.AutoUpdateCheckIntervalHours
 	if interval == 0 {
@@ -228,7 +228,7 @@ func (a *App) settingsProjection(c *ui.Context) settingsFrame {
 	context := defaultDiffContext(d.DiffContext)
 	i = menu("diffContext", "新页 Diff 上下文", context, diffContextLabel(c, context), options, false)
 	fields[i].Header = t("差异显示")
-	toggle("showWhitespace", "", "新页显示不可见字符", d.ShowWhitespace)
+	toggle("showWhitespace", "不可见字符", "新页显示", d.ShowWhitespace)
 	i = add("columns", "新页 Diff", fmt.Sprint(2-d.Layout), "", settingsview.Segmented)
 	fields[i].Options = []settingsview.Choice{choice("2", t("双栏")), choice("1", t("单栏"))}
 	i = add("diffMarkerPosition", "Diff 增删标记位置", normalizedDiffMarkerPosition(d.DiffMarkerPosition), "", settingsview.Segmented)

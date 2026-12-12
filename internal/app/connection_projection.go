@@ -23,7 +23,7 @@ type connectionFrame struct {
 }
 
 func (a *App) connectionStyle(c *ui.Context) connectionview.Style {
-	return connectionview.Style{MenuDecorated: widgetDecorated(c, "action.border", a), InputDecorated: widgetDecorated(c, "input.border", a), PrimaryDecorated: widgetDecorated(c, "primary", a), MenuBorder: paletteWidget(c, "action.border", a), InputBorder: paletteWidget(c, "input.border", a), Primary: paletteWidget(c, "primary.background", a), PrimaryHover: paletteWidget(c, "primary.hover", a), PrimaryPressed: paletteWidget(c, "primary.pressed", a), PrimaryText: paletteWidget(c, "primary.text", a)}
+	return connectionview.Style{LinkText: dialogLinkColor(c.Theme()), MenuDecorated: widgetDecorated(c, "action.border", a), InputDecorated: widgetDecorated(c, "input.border", a), PrimaryDecorated: widgetDecorated(c, "primary", a), MenuBorder: paletteWidget(c, "action.border", a), InputBorder: paletteWidget(c, "input.border", a), Primary: paletteWidget(c, "primary.background", a), PrimaryHover: paletteWidget(c, "primary.hover", a), PrimaryPressed: paletteWidget(c, "primary.pressed", a), PrimaryText: paletteWidget(c, "primary.text", a)}
 }
 func (a *App) catalogReadingValue() connectionview.Reading {
 	value := connectionview.Reading{Position: a.catalog.panel.Position, X: a.catalog.panel.ScrollX, Y: a.catalog.panel.ScrollY, Version: a.catalog.readingVersion}
@@ -254,14 +254,14 @@ func (a *App) connectionProjection(c *ui.Context, origin string) connectionFrame
 				}
 				menus = append(menus, menu)
 			}
-			button(connectionview.ConfigureProfile, "保存", "", true, false, 0)
-			if kind == "connection" {
-				button(connectionview.ProbeProfile, "测试连接", "", false, false, 0)
-			}
 			if target != "new" {
 				readonly := kind == "connection" && catalog.ReservedConnection(target) || kind == "execution" && catalog.ReservedExecution(target)
 				button(connectionview.RemoveProfile, "删除配置", "", false, len(refs) > 0 || readonly, 0)
 			}
+			if kind == "connection" {
+				button(connectionview.ProbeProfile, "测试连接", "", false, false, 0)
+			}
+			button(connectionview.ConfigureProfile, "保存", "", true, false, 0)
 			if check := a.catalog.check; check != nil && check.Kind == kind && check.Target == target && p.ProfileSelected == profileKey(kind, target) {
 				v.CheckVersion = check.Version
 			}
@@ -339,13 +339,13 @@ func (a *App) connectionProjection(c *ui.Context, origin string) connectionFrame
 				}
 			}
 			if adding {
-				button(connectionview.SaveRepository, "添加", "", true, false, 0)
 				button(connectionview.SaveAndOpenRepository, "添加并打开", "", false, false, 0)
+				button(connectionview.SaveRepository, "添加", "", true, false, 0)
 			} else {
+				if !entry.Archived {
+					button(connectionview.ActivateRepository, "打开", "", false, false, 0)
+				}
 				button(connectionview.SaveRepository, "保存", "", true, false, 0)
-			}
-			if !adding && !entry.Archived {
-				button(connectionview.ActivateRepository, "打开", "", false, false, 0)
 			}
 			if !adding {
 				if ref, ok := catalog.Resolve(key); ok && ref.SourceID != entry.DefaultSourceID {
@@ -380,7 +380,7 @@ func (a *App) connectionProjection(c *ui.Context, origin string) connectionFrame
 		"没有匹配的配置", "筛选外", "显示此项", "搜索名称或主机", "搜索配置名称", "我的仓库", "未归档", "输入主机后可测试连接", "填写远程绝对路径后可打开仓库", "浏览代码的来路", "本地 Git 仓库路径", "打开 SSH 仓库", "取消", "读取中…", "测试连接", "打开",
 		"xggit 使用系统 SSH 配置。请先配置公钥登录，再测试连接。", "SSH 配置说明",
 		"浏览…",
-		"仓库管理", "登记仓库", "新增配置", "关闭管理窗口", "仓库", "连接配置", "执行配置", "搜索仓库", "搜索名称、分组或位置",
+		"仓库管理", "登记仓库", "新增配置", "关闭管理窗口", "仓库", "连接配置", "执行配置", "连接", "执行环境", "搜索仓库", "搜索名称、分组或位置",
 		"清除仓库搜索", "收藏", "已归档", "全部", "条目范围", "最近打开", "名称", "自定义顺序", "仓库排序", "仓库管理操作失败：", "仓库目录列表", "共享配置列表", "没有匹配的仓库", "关闭",
 	} {
 		labels[key] = t(key)

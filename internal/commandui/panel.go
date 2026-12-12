@@ -30,7 +30,7 @@ func (r *Runtime) Panel(c *ui.Context, frame commandview.Snapshot) Report {
 		w, h := c.Size()
 		ui.Column(c).Width(min(float32(1080), max(float32(240), w-40))).Height(min(float32(740), max(float32(220), h-40))).Gap(8).Children(func() {
 			ui.Row(c).FillWidth().Gap(6).AlignItems(ui.Center).Children(func() {
-				ui.Text(c, frame.Text("命令与状态")).Bold().Grow(1)
+				ui.Text(c, frame.Text("命令与状态")).FontSize(15).Bold().Grow(1)
 				if p.iconButton(c, panel.Token+":library", "toc", frame.Text("命令库")).Clicked() {
 					p.action(base, commandview.OpenLibrary, "", "", panel.CommandID, "", "button", false)
 				}
@@ -40,13 +40,13 @@ func (r *Runtime) Panel(c *ui.Context, frame commandview.Snapshot) Report {
 				if p.iconButton(c, panel.Token+":copy", "copy", frame.Text("复制命令结果")).Disabled(!panel.HasResult).Clicked() {
 					p.action(base, commandview.CopyResult, "", "", "", "", "button", false)
 				}
-				if ui.Button(c.Key(panel.Scene+":close"), frame.Text("关闭")).Clicked() {
+				if p.iconButton(c, panel.Scene+":close", "close", frame.Text("关闭")).Clicked() {
 					p.action(base, commandview.ClosePanel, "", "", "", "", "button", false)
 				}
 			})
 			selection := base
 			selection.Kind = commandview.SelectCommand
-			p.menu(c, panel.Token+":command", panel.CommandLabel, frame.Text("选择命令"), panel.CommandID, panel.Commands, selection).FillWidth()
+			p.menu(c, panel.Token+":command", panel.CommandLabel, frame.Text("选择命令"), panel.CommandID, panel.Commands, selection).FillWidth().Justify(ui.Start)
 			if len(panel.Fields) > 0 {
 				ui.Scroll(c).TrackScroll(&p.scroll).FillWidth().MaxHeight(240).Children(func() {
 					ui.Column(c).FillWidth().Gap(5).Children(func() {
@@ -63,7 +63,12 @@ func (r *Runtime) Panel(c *ui.Context, frame commandview.Snapshot) Report {
 										p.action(editBase, commandview.EditField, field.Name, strconv.FormatBool(on), panel.CommandID, "", "button", false)
 									}
 								} else if len(field.Choices) > 0 {
-									p.menu(c, panel.Token+":"+field.Name, choiceLabel(field.Choices, field.Value), field.Label, field.Value, field.Choices, editBase).Grow(1).MinWidth(0)
+									menuWidth := float32(92)
+									for _, option := range field.Choices {
+										measured, _ := c.MeasureText(0, ui.Span{Text: option.Label, Size: c.Theme().FontSize})
+										menuWidth = max(menuWidth, measured+40)
+									}
+									p.menu(c, panel.Token+":"+field.Name, choiceLabel(field.Choices, field.Value), field.Label, field.Value, field.Choices, editBase).Width(menuWidth).Shrink(1).MinWidth(0)
 								} else {
 									key := "commands/argument/" + field.Name
 									edit := viewui.TextInput(c, key, field.Lifetime, field.Value, viewui.TextDecoration{Decorated: v.Style.InputDecorated, Border: v.Style.InputBorder})

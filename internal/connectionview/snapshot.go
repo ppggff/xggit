@@ -95,8 +95,8 @@ type Reading struct {
 	Version  uint64
 }
 type Style struct {
-	MenuDecorated, InputDecorated, PrimaryDecorated                             bool
-	MenuBorder, InputBorder, Primary, PrimaryHover, PrimaryPressed, PrimaryText ui.Color
+	MenuDecorated, InputDecorated, PrimaryDecorated                                       bool
+	MenuBorder, InputBorder, Primary, PrimaryHover, PrimaryPressed, PrimaryText, LinkText ui.Color
 }
 type Icon struct {
 	Name  string

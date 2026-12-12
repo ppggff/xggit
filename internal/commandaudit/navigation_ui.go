@@ -288,6 +288,9 @@ func navigationUISource(r *Report, rel string, file *ast.File) {
 					allowed := []string{"Color", "SVG", "ListPosition"}
 					if view {
 						allowed = []string{"Box", "ButtonBase", "Center", "Color", "Column", "Context", "DialogBase", "Element", "End", "Icon", "InputEvent", "InputKeyDown", "InputPointerMove", "InputPointerDown", "Cmd", "Shift", "KeyK", "Key", "KeyDown", "KeyEnter", "KeyEscape", "KeyLeft", "KeyRight", "KeyUp", "List", "ListState", "Menu", "MenuButton", "RGBA", "RichText", "RoleButton", "RoleImage", "Row", "Span", "Start", "Text"}
+						if rel == "internal/navigationui/file_picker.go" && fn != nil && fn.Name.Name == "FilePicker" {
+							allowed = append(allowed, "Button", "PrimaryButton")
+						}
 						if rel == "internal/navigationui/navigator.go" && fn != nil {
 							switch fn.Name.Name {
 							case "Navigator":

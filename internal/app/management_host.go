@@ -235,6 +235,9 @@ func (a *App) projectManagementCollaboration(m *managementui.Model) collaboratio
 			state.Drafts[id] = d
 		}
 		m.RepoFilter = a.managementRepoFilter()
+		if m.RepoFilter != "" {
+			m.Labels.NoDrafts = a.tr("当前仓库暂无草稿")
+		}
 		m.Drafts = a.managementDraftRows(state.Drafts, catalog, m.RepoFilter)
 	} else {
 		m.SelectedClient = a.visibleManagementClient(state)

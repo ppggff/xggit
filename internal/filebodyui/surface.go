@@ -127,7 +127,7 @@ func filePathHint(s filebodyview.Surface, sources [2]filebodyview.DiffSource) st
 }
 
 func toolbarDivider(c *ui.Context) {
-	ui.Box(c).Width(1).Height(14).Shrink(0).Background(c.Theme().Border)
+	ui.Box(c).Width(1).Height(14).Shrink(0).Margin(0, 2).Background(c.Theme().Border)
 }
 
 // Render owns the complete file surface. The two slots are same-frame native

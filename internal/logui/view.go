@@ -215,7 +215,7 @@ func (r *Runtime) Console(c *ui.Context, frame logview.Snapshot) Report {
 		w, h := c.Size()
 		ui.Column(c).Width(min(float32(1080), max(float32(240), w-40))).Height(min(float32(650), max(float32(200), h-40))).Gap(8).Children(func() {
 			ui.Row(c).FillWidth().MinWidth(0).Gap(6).AlignItems(ui.Center).Children(func() {
-				ui.Text(c, frame.Text("诊断控制台")).Bold().MinWidth(0).Shrink(1).Grow(1)
+				ui.Text(c, frame.Text("诊断控制台")).FontSize(15).Bold().MinWidth(0).Shrink(1).Grow(1)
 				if r.button(c, "code", frame.Text("命令与状态")).Tooltip(frame.Text("命令与状态") + " · ⌘⇧K").Clicked() {
 					r.emit(logview.OpenCommands, "", "", "button", false)
 				}
@@ -228,7 +228,7 @@ func (r *Runtime) Console(c *ui.Context, frame logview.Snapshot) Report {
 				}
 				r.menu(c, "export", frame.Text("导出"), logview.Export, "", []logview.Choice{{Value: "filtered", Label: frame.Text("当前筛选快照"), Disabled: v.ExportBusy}, {Value: "bundle", Label: frame.Text("完整诊断包"), Disabled: v.ExportBusy}}, "")
 				r.menu(c, "clean", frame.Text("清理"), logview.Clean, "", []logview.Choice{{Value: "expired", Label: frame.Text("清理过期日志"), Disabled: v.ReadBusy}, {Value: "all", Label: frame.Text("清空所有日志")}}, "")
-				if ui.Button(c.Key(v.Token+":close"), frame.Text("关闭")).Clicked() {
+				if r.button(c.Key(v.Token+":close"), "close", frame.Text("关闭")).Clicked() {
 					r.emit(logview.Close, "", "", "button", false)
 				}
 			})

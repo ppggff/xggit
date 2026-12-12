@@ -1,4 +1,10 @@
 {
+  "连接": "Connections",
+  "执行环境": "Execution",
+  "检查方式": "Check mode",
+  "新页显示": "Show in new pages",
+  "当前仓库暂无草稿": "No drafts in this repository",
+  "条件 · %d": "Conditions · %d",
   "已排除": "Excluded",
   "新建": "New",
   "插入模板": "Insert template",

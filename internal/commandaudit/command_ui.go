@@ -169,7 +169,7 @@ func commandUISource(r *Report, rel string, file *ast.File) {
 					if path == "github.com/egoist/mygo/ui" {
 						allowed := []string{"Color", "SVG"}
 						if view {
-							allowed = []string{"Button", "ButtonBase", "PrimaryButton", "Box", "Color", "Center", "Checkbox", "Column", "Context", "Element", "Font", "Icon", "InputEvent", "InputKeyDown", "InputCompose", "InputText", "Local", "Menu", "MenuButton", "Modal", "Modifiers", "RoleButton", "RoleDialog", "RoleStatus", "RoleToolbar", "Row", "Scroll", "ScrollState", "Spacer", "Text", "ToggleBase", "Cmd", "Ctrl", "Shift", "Alt", "Key", "KeyEscape", "KeyEnter", "KeyF", "KeyG", "KeyE", "KeyH", "KeyL", "KeyK", "KeyS"}
+							allowed = []string{"Button", "ButtonBase", "PrimaryButton", "Box", "Start", "Span", "Color", "Center", "Checkbox", "Column", "Context", "Element", "Font", "Icon", "InputEvent", "InputKeyDown", "InputCompose", "InputText", "Local", "Menu", "MenuButton", "Modal", "Modifiers", "RoleButton", "RoleDialog", "RoleStatus", "RoleToolbar", "Row", "Scroll", "ScrollState", "Spacer", "Text", "ToggleBase", "Cmd", "Ctrl", "Shift", "Alt", "Key", "KeyEscape", "KeyEnter", "KeyF", "KeyG", "KeyE", "KeyH", "KeyL", "KeyK", "KeyS"}
 						}
 						if !slices.Contains(allowed, x.Sel.Name) {
 							issue("renderer uses unreviewed SDK entry " + x.Sel.Name)

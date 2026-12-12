@@ -213,7 +213,7 @@ func (r *Runtime) readingFields(c *ui.Context, frame settingsview.Snapshot, wide
 		}
 		ui.Column(c).MinWidth(0).Gap(gap).Children(func() {
 			preview := func() {
-				ui.Text(c, frame.Text("代码预览")).Bold().Padding(5, 0, 0, 0)
+				ui.Text(c, frame.Text("代码预览")).Bold().Padding(8, 0, 0, 0)
 				ui.Column(c.Key("sample")).FillWidth().MinWidth(0).Clip().Padding(10).Gap(6).Radius(5).Background(c.Theme().Surface).Children(func() {
 					for _, line := range []string{"−  return 41", "+  return 42"} {
 						color := c.Theme().Success
@@ -233,7 +233,7 @@ func (r *Runtime) readingFields(c *ui.Context, frame settingsview.Snapshot, wide
 					continue
 				}
 				if f.Header != "" {
-					ui.Text(c, f.Header).Bold().Padding(5, 0, 0, 0)
+					ui.Text(c, f.Header).Bold().Padding(8, 0, 0, 0)
 				}
 				var row ui.Element
 				if wrap || f.Label == "" {
@@ -459,8 +459,8 @@ func (r *Runtime) render(c *ui.Context, frame settingsview.Snapshot, embedded bo
 									ui.Text(c, field.Tooltip).FontSize(11).TextColor(c.Theme().Danger).FillWidth().Padding(0, 0, 0, widthForLabel(c)+10)
 								}
 								if field.Name == "autoUpdateCheckIntervalHours" {
-									ui.Row(c.Key("update-check")).FillWidth().Gap(8).AlignItems(ui.Center).Children(func() {
-										ui.Text(c, v.UpdateResult).FontSize(12).TextColor(c.Theme().TextMuted).MinWidth(0).Shrink(1)
+									ui.Row(c.Key("update-check")).FillWidth().Gap(10).AlignItems(ui.Center).Children(func() {
+										ui.Text(c, v.UpdateResult).FontSize(12).TextColor(c.Theme().TextMuted).Width(widthForLabel(c)).SingleLine().Ellipsis("…").Tooltip(v.UpdateResult).Shrink(0)
 										if ui.Button(c.Key("check-now"), v.UpdateCheckLabel).Shrink(0).Tooltip(v.UpdateCheckReason).Disabled(v.UpdateCheckReason != "").Clicked() {
 											r.emit(CheckUpdates, "", "", "button")
 										}
@@ -495,13 +495,13 @@ func (r *Runtime) render(c *ui.Context, frame settingsview.Snapshot, embedded bo
 			if v.Git.SettingsBusy {
 				r.job(c)
 			}
-			ui.Row(c).FillWidth().Shrink(0).Gap(8).Justify(ui.End).Children(func() {
+			ui.Row(c).FillWidth().Shrink(0).Gap(8).AlignItems(ui.Center).Justify(ui.End).Children(func() {
 				ui.Text(c, frame.Text("切换分类不会保存或丢弃修改")).FontSize(11).TextColor(c.Theme().TextMuted).SingleLine().Ellipsis("…").MinWidth(0).Grow(1)
 
 				if !embedded && ui.Button(c, frame.Text("取消")).Clicked() {
 					r.emit(Close, "", "", "button")
 				}
-				save := ui.PrimaryButton(c.Key(v.FormToken+":apply"), frame.Text("保存")).Disabled(v.SaveDisabled)
+				save := ui.PrimaryButton(c.Key(v.FormToken+":apply"), frame.Text("保存")).MinWidth(56).Height(24).Disabled(v.SaveDisabled)
 				if v.Style.PrimaryDecorated {
 					color := v.Style.Primary
 					if save.Hovered() {

@@ -304,10 +304,7 @@ func commandParameterInformation(parameters []UIParameter, depth int) []commandv
 			name += " *"
 		}
 		indent := depth * (depth + 1) / 2
-		lines = append(lines, commandview.Line{Text: parameter.Title, Bold: parameter.Required, Depth: indent}, commandview.Line{Text: name, Font: "monospace", Muted: true, Depth: indent})
-		if len(parameter.Enum) > 0 {
-			lines = append(lines, commandview.Line{Text: strings.Join(parameter.Enum, " · "), Font: "monospace", Size: 10, Depth: indent})
-		}
+		lines = append(lines, commandview.Line{Text: parameter.Title, Bold: parameter.Required, Depth: indent, Parameter: name, Options: strings.Join(parameter.Enum, " · ")})
 		lines = append(lines, commandParameterInformation(parameter.Fields, depth+1)...)
 	}
 	return lines

@@ -265,7 +265,7 @@ func (r *Runtime) Detail(c *ui.Context, frame logview.Snapshot) Report {
 		w, h := c.Size()
 		ui.Column(c).Width(min(float32(1080), max(float32(240), w-40))).Height(min(float32(700), max(float32(200), h-40))).Gap(8).Children(func() {
 			ui.Row(c).FillWidth().Gap(6).AlignItems(ui.Center).Children(func() {
-				ui.Text(c, frame.Text("Git 命令与输出")).Bold().MinWidth(0).Grow(1)
+				ui.Text(c, frame.Text("Git 命令与输出")).FontSize(15).Bold().MinWidth(0).Grow(1)
 				if r.button(c, "code", frame.Text("命令与状态")).Tooltip(frame.Text("命令与状态") + " · ⌘⇧K").Clicked() {
 					r.emit(logview.OpenCommands, "", "", "button", false)
 				}
@@ -279,7 +279,7 @@ func (r *Runtime) Detail(c *ui.Context, frame logview.Snapshot) Report {
 					r.emit(logview.Copy, "", "record", "button", false)
 				}
 				r.menu(c, "detail-export", frame.Text("导出"), logview.Export, "", []logview.Choice{{Value: "record", Label: frame.Text("导出此记录 JSON"), Disabled: d.ExportBusy}, {Value: "section", Label: frame.Text("导出当前分区原始内容"), Disabled: d.ExportBusy || !d.HasOutput}}, "")
-				if ui.Button(c.Key(v.Token+":detail.close"), frame.Text("关闭命令详情")).Clicked() {
+				if r.button(c.Key(v.Token+":detail.close"), "close", frame.Text("关闭命令详情")).Clicked() {
 					r.emit(logview.CloseDetail, "", "", "button", false)
 				}
 			})

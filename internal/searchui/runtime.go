@@ -390,12 +390,16 @@ func (r *Runtime) Render(c *ui.Context, frame searchview.Snapshot, commands sear
 				p.splitPending = false
 			}
 		}
-		ui.Row(c).Padding(5).Gap(10).Children(func() {
-			ui.Text(c, fmt.Sprintf(frame.Text("counts"), v.Files, frame.Document().Len()))
-			if v.Stale {
-				ui.Text(c, frame.Text("stale")).TextColor(c.Theme().TextMuted)
-			}
-		})
+		if area.Bounds().W < 820 || v.Stale {
+			ui.Row(c).Padding(5).Gap(10).Children(func() {
+				if area.Bounds().W < 820 {
+					ui.Text(c, fmt.Sprintf(frame.Text("counts"), v.Files, frame.Document().Len())).FontSize(11).TextColor(c.Theme().TextMuted)
+				}
+				if v.Stale {
+					ui.Text(c, frame.Text("stale")).TextColor(c.Theme().TextMuted)
+				}
+			})
+		}
 	})
 	if p.submitPending {
 		p.action("submit", "", "query", p.submitKey, "button", false)

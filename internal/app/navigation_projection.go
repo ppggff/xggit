@@ -173,7 +173,14 @@ func (a *App) navigatorProjection(c *ui.Context) navigationFrame {
 	}
 	for _, match := range n.results {
 		candidate := match.Item
-		row := navigationview.Candidate{ID: candidate.ID, Key: a.navigatorCandidateIdentity(candidate), Title: candidate.Title, Subtitle: a.navigatorSubtitle(candidate, n.context), Description: candidate.Detail + "\n" + navAction(candidate, c.Locale()), KindLabel: localize(c.Locale(), navKinds[candidate.Kind]), Icon: navIcon(candidate.Kind), Disabled: candidate.Disabled != "", Recent: candidate.Recent && n.category != "最近", ShowKind: navShowsKind(n.category, n.query), Highlight: slices.Clone(match.Highlight)}
+		row := navigationview.Candidate{ID: candidate.ID, Key: a.navigatorCandidateIdentity(candidate), Title: candidate.Title, Subtitle: a.navigatorSubtitle(candidate, n.context), KindLabel: localize(c.Locale(), navKinds[candidate.Kind]), Icon: navIcon(candidate.Kind), Disabled: candidate.Disabled != "", Recent: candidate.Recent && n.category != "最近", ShowKind: navShowsKind(n.category, n.query), Highlight: slices.Clone(match.Highlight)}
+		// Keep the full candidate searchable and accessible. Only the fixed footer is compact.
+		row.Summary = strings.ReplaceAll(candidate.Detail, "\n", " · ")
+		if candidate.Kind == "commit" && len(candidate.Target) >= 40 {
+			row.Summary = strings.Replace(row.Summary, " · "+candidate.Target+" · ", " · "+a.short(candidate.Target)+" · ", 1)
+		}
+		row.ActionHint = navAction(candidate, c.Locale())
+		row.Description = candidate.Detail + "\n" + row.ActionHint
 		if candidate.Star {
 			row.Mark += "★ "
 		}

@@ -192,9 +192,10 @@ func (r *Runtime) panel(c *ui.Context, jobs []activityview.Job) {
 				}
 				r.updateRow(c)
 				ui.Box(c).FillWidth().Height(1).Background(c.Theme().Border)
-				ui.Text(c, r.frame.Text("最近浏览")).FontSize(11).TextColor(c.Theme().TextMuted)
 				recents := r.frame.Recents()
-				if len(recents) == 0 {
+				if len(recents) > 0 {
+					ui.Text(c, r.frame.Text("最近浏览")).FontSize(11).TextColor(c.Theme().TextMuted)
+				} else {
 					ui.Row(c).FillWidth().Padding(3, 6).Gap(8).AlignItems(ui.Center).Children(func() {
 						r.icon(c, "recent").TextColor(c.Theme().TextMuted)
 						ui.Text(c, r.frame.Text("暂无最近浏览")).FontSize(12).TextColor(c.Theme().TextMuted)

@@ -1,6 +1,7 @@
 package searchui
 
 import (
+	"fmt"
 	"github.com/egoist/mygo/ui"
 	"xggit/internal/searchview"
 	"xggit/internal/stdwidgets"
@@ -107,7 +108,7 @@ func (p *native) toolbar(c *ui.Context, width float32) {
 	frame := p.frame
 	v := frame.Values()
 	document := frame.Document().Values()
-	ui.Row(c).Padding(6).Gap(6).Children(func() {
+	ui.Row(c).Padding(6).Gap(4).AlignItems(ui.Center).Children(func() {
 		rev := document.Revision[:min(len(document.Revision), max(1, frame.Style().HashLength))]
 		actionLabel := frame.Text("actions")
 		if width > 0 && width < 680 {
@@ -134,6 +135,9 @@ func (p *native) toolbar(c *ui.Context, width float32) {
 			}
 		}
 		p.records(c)
+		if width >= 820 {
+			ui.Text(c, fmt.Sprintf(frame.Text("counts"), v.Files, frame.Document().Len())).FontSize(11).TextColor(c.Theme().TextMuted).Shrink(0).Margin(0, 4)
+		}
 		p.control(c, "previous", v.Previous)
 		p.control(c, "next", v.Next)
 		p.control(c, "open-results", v.OpenResults)

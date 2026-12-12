@@ -42,12 +42,12 @@ func (r *Runtime) emit(kind connectionview.ActionKind, name, value string) {
 }
 func (r *Runtime) drain() Report { report := r.report; r.report = Report{}; return report }
 func (r *Runtime) quiet(c *ui.Context, label string) ui.Element {
-	b := ui.ButtonBase(c).Role(ui.RoleButton).Label(label).Padding(3, 5).Radius(3)
+	b := ui.ButtonBase(c).Role(ui.RoleButton).Label(label).Padding(3, 5).Radius(3).TextColor(c.Theme().TextMuted)
 	if b.Hovered() || b.FocusVisible() {
 		b.Background(c.Theme().SurfaceHover)
 	}
 	return b.Children(func() {
-		ui.Text(c, label).SingleLine().Ellipsis("…").MinWidth(0).Shrink(1).FontSize(11).TextColor(c.Theme().TextMuted)
+		ui.Text(c, label).SingleLine().Ellipsis("…").MinWidth(0).Shrink(1).FontSize(11)
 	})
 }
 func (r *Runtime) primary(c *ui.Context, label string) ui.Element {
@@ -174,7 +174,7 @@ func (r *Runtime) SSH(c *ui.Context, frame connectionview.Snapshot) Report {
 			ui.Text(c, frame.Text("打开 SSH 仓库")).FontSize(20).Bold()
 			ui.Column(c).FillWidth().Gap(4).Children(func() {
 				ui.Text(c, frame.Text("xggit 使用系统 SSH 配置。请先配置公钥登录，再测试连接。")).FontSize(12).FillWidth().TextColor(c.Theme().TextMuted)
-				if ui.Link(c.Key("ssh-setup"), frame.Text("SSH 配置说明"), "").Underline().Clicked() {
+				if ui.Link(c.Key("ssh-setup"), frame.Text("SSH 配置说明"), "").TextColor(v.Style.LinkText).Underline().Clicked() {
 					r.emit(connectionview.OpenSSHHelp, "", "")
 				}
 			})
@@ -343,24 +343,35 @@ func (r *Runtime) catalogEditor(c *ui.Context) {
 			}
 		}
 	}
-	actions := func() {
-		buttons := r.frame.Buttons()
+	// Group zero remains visible while repository-specific actions scroll.
+	buttons := r.frame.Buttons()
+	actions := func(footer bool) {
 		for start := 0; start < len(buttons); {
 			end := start + 1
 			for end < len(buttons) && buttons[end].Group == buttons[start].Group {
 				end++
 			}
+			if (buttons[start].Group == 0) != footer {
+				start = end
+				continue
+			}
 			ui.Row(c).FillWidth().MinWidth(0).Gap(6).Wrap().AlignItems(ui.Center).Children(func() {
+				if footer && buttons[start].Kind != connectionview.RemoveProfile {
+					ui.Box(c).Grow(1)
+				}
 				for _, button := range buttons[start:end] {
 					key := v.PanelToken + ":" + v.DraftToken + ":" + button.Key
-					if button.Kind == connectionview.RemoveProfile {
-						ui.Box(c).Grow(1)
-					}
 					var b ui.Element
 					if button.Primary {
-						b = r.primary(c.Key(key), button.Label)
+						b = r.primary(c.Key(key), button.Label).MinWidth(56).Height(24)
 					} else {
 						b = r.quiet(c.Key(key), button.Label)
+					}
+					if button.Kind == connectionview.RemoveProfile {
+						if !button.Disabled {
+							b.TextColor(c.Theme().Danger)
+						}
+						ui.Box(c).Grow(1)
 					}
 					if button.Accessible != "" {
 						b.Label(button.Accessible)
@@ -390,14 +401,12 @@ func (r *Runtime) catalogEditor(c *ui.Context) {
 				r.menus(c, "", false)
 				r.fields(c)
 				r.menus(c, "", true)
-				if v.ProfileKind == "" {
-					actions()
-				}
+				actions(false)
 			})
 		})
-		if v.ProfileKind != "" {
+		if len(buttons) > 0 && buttons[0].Group == 0 {
 			ui.Box(c).FillWidth().Height(1).Background(c.Theme().Border)
-			actions()
+			actions(true)
 		}
 	})
 }
@@ -459,7 +468,11 @@ func (r *Runtime) catalog(c *ui.Context, frame connectionview.Snapshot, width, h
 			} else if v.Section == "executions" {
 				section = 2
 			}
-			if ui.Tabs(c, &section, frame.Text("仓库"), frame.Text("连接配置"), frame.Text("执行配置")).Changed() {
+			connections, executions := frame.Text("连接配置"), frame.Text("执行配置")
+			if w < 420 && c.Locale() == "en" {
+				connections, executions = frame.Text("连接"), frame.Text("执行环境")
+			}
+			if ui.Tabs(c, &section, frame.Text("仓库"), connections, executions).Changed() {
 				r.emit(connectionview.ChangeSection, "", []string{"repositories", "connections", "executions"}[section])
 			}
 			ui.Row(c).FillWidth().Gap(6).Children(func() {
@@ -508,7 +521,11 @@ func (r *Runtime) catalog(c *ui.Context, frame connectionview.Snapshot, width, h
 			}
 			if w < 720 {
 				ui.Column(c).Grow(1).FillWidth().Gap(8).Children(func() {
-					ui.Column(c).Height(min(float32(128), max(float32(80), (h-210)/4))).FillWidth().Children(func() { r.catalogList(c) })
+					listHeight := min(float32(128), max(float32(80), (h-210)/4))
+					if v.ProfileKind != "" && len(frame.Rows()) <= 1 {
+						listHeight = 44
+					}
+					ui.Column(c).Height(listHeight).FillWidth().Children(func() { r.catalogList(c) })
 					ui.Box(c).Height(1).FillWidth().Background(c.Theme().Border)
 					ui.Column(c).Grow(1).FillWidth().Justify(ui.Start).Children(func() { r.catalogEditor(c) })
 				})

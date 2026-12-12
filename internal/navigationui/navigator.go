@@ -234,22 +234,23 @@ func (r *Runtime) Navigator(c *ui.Context, frame navigationview.Snapshot) Report
 							}
 						})
 						if candidate.Subtitle != "" {
-							ui.Text(c, candidate.Subtitle).FontSize(10).TextColor(secondary).SingleLine().Ellipsis("…").MinWidth(0).FillWidth()
+							ui.Text(c, candidate.Subtitle).Padding(0, 0, 0, 19).FontSize(10).TextColor(secondary).SingleLine().Ellipsis("…").MinWidth(0).FillWidth()
 						}
 					})
-				}).Height(min(listHeight, 336, max(29, height-193))).FillWidth().Label(frame.Text("跳转候选"))
+				}).Height(min(listHeight, 336, max(29, height-200))).FillWidth().Label(frame.Text("跳转候选"))
 			})
 
 			p.anchor.Track(c, &p.list, list)
-			description := ""
+			var current navigationview.Candidate
 			if n.Selected >= 0 && n.Selected < len(n.Rows) {
-				description = n.Rows[n.Selected].Description
+				current = n.Rows[n.Selected]
 			}
-			// Fixed height keeps the selected row under the pointer while moving.
+			// Keep the two description lines separate from the keyboard footer.
 			ui.Box(c).Height(1).FillWidth().Background(c.Theme().Border)
-			ui.Text(c.Key("selected-description"), strings.ReplaceAll(description, "\n", "  ·  ")).
-				FontSize(11).TextColor(c.Theme().TextMuted).FillWidth().Padding(3, 9).
-				Height(29).Clip().Tooltip(description)
+			ui.Column(c.Key("selected-description")).FillWidth().MinWidth(0).Height(36).Shrink(0).Padding(3, 9).Gap(2).Clip().Tooltip(current.Description).Children(func() {
+				ui.Text(c, viewui.MiddleFit(c, current.Summary, min(float32(544), width-32)-20, 11)).FontSize(11).FillWidth().SingleLine().Ellipsis("…").Description(current.Description)
+				ui.Text(c, current.ActionHint).SingleLine().Ellipsis("…").FontSize(11).FillWidth().MinWidth(0).TextColor(c.Theme().TextMuted)
+			})
 			if list.Changed() && selectedRow >= 0 && selectedRow < len(n.Rows) {
 				p.action(base, navigationview.Select, "", "", n.Rows[selectedRow].ID, "", "shortcut", false)
 			}

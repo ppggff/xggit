@@ -58,6 +58,7 @@ type SidebarRow struct {
 	Markers                                                                   [SidebarSlotCount]SidebarMarker
 }
 type Candidate struct {
+	Summary, ActionHint                                          string
 	ID, Key, Title, Subtitle, Description, KindLabel, Icon, Mark string
 	Disabled, Recent, ShowKind                                   bool
 	Highlight                                                    []int

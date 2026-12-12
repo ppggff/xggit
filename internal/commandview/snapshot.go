@@ -48,6 +48,7 @@ type Field struct {
 	Choices, Suggestions                      []Choice
 }
 type Line struct {
+	Parameter, Options   string
 	Size                 float32
 	Text, Font           string
 	Depth                int

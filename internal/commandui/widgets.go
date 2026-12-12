@@ -55,7 +55,33 @@ func choiceLabel(choices []commandview.Choice, value string) string {
 	return value
 }
 func (r *pane) information(c *ui.Context, lines []commandview.Line) {
+	width, _ := c.Size()
 	for _, line := range lines {
+		if line.Parameter != "" {
+			indent := float32(line.Depth) * 10
+			attrs := func() {
+				ui.Text(c, line.Parameter).Font("monospace").FontSize(11).TextColor(c.Theme().TextMuted).FillWidth()
+				if line.Options != "" {
+					ui.Text(c, line.Options).Font("monospace").FontSize(11).FillWidth()
+				}
+			}
+			title := func() ui.Element {
+				e := ui.Text(c, line.Text).FontSize(12)
+				if line.Bold {
+					e.Bold()
+				}
+				return e
+			}
+			if width >= 760+indent {
+				ui.Row(c).FillWidth().MinWidth(0).AlignItems(ui.Start).Gap(10).Padding(3, 0, 3, indent).Children(func() {
+					title().Width(138).Shrink(0)
+					ui.Column(c).Grow(1).MinWidth(0).Gap(4).Children(attrs)
+				})
+			} else {
+				ui.Column(c).FillWidth().MinWidth(0).Gap(3).Padding(2, 0, 2, indent).Children(func() { title().FillWidth(); attrs() })
+			}
+			continue
+		}
 		if line.Text == "" {
 			continue
 		}

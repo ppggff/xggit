@@ -35,7 +35,7 @@ func (r *Runtime) Library(c *ui.Context, frame commandview.Snapshot) Report {
 		width := min(float32(1000), max(float32(240), w-40))
 		ui.Column(c).Width(width).Height(min(float32(680), max(float32(240), h-40))).Gap(8).Children(func() {
 			ui.Row(c).FillWidth().Gap(8).AlignItems(ui.Center).Children(func() {
-				ui.Text(c, frame.Text("命令库")).Bold().Grow(1)
+				ui.Text(c, frame.Text("命令库")).FontSize(15).Bold().Grow(1)
 				if ui.Button(c.Key(library.Token+":new"), "＋ "+frame.Text("新建")).Label(frame.Text("新建用户命令")).Tooltip(frame.Text("新建用户命令")).Clicked() {
 					p.action(base, commandview.NewDefinition, "", "", "", "preset", "button", false)
 				}
@@ -127,7 +127,7 @@ func (p *pane) libraryDetail(c *ui.Context, v commandview.Values, base Action) {
 			ui.Text(c, p.frame.Text("所选命令已不可用")).TextColor(c.Theme().Warning).FillWidth()
 			return
 		}
-		ui.Text(c, lib.Title).Bold().FillWidth()
+		ui.Text(c, lib.Title).FontSize(14).Bold().FillWidth()
 		visible := false
 		for _, item := range lib.Rows {
 			if item.ID == lib.Selected {
@@ -178,9 +178,12 @@ func (p *pane) libraryDetail(c *ui.Context, v commandview.Values, base Action) {
 				}
 			})
 		}
-		if ui.Button(c.Key(lib.Token+":form"), p.frame.Text("打开参数表单")).Disabled(!lib.CanOpen).FillWidth().Clicked() {
-			p.action(base, commandview.OpenForm, "", "", lib.Selected, "", "button", false)
-		}
+		ui.Row(c).FillWidth().Children(func() {
+			ui.Spacer(c).Grow(1)
+			if ui.Button(c.Key(lib.Token+":form"), p.frame.Text("打开参数表单")).Disabled(!lib.CanOpen).Clicked() {
+				p.action(base, commandview.OpenForm, "", "", lib.Selected, "", "button", false)
+			}
+		})
 	})
 }
 func (p *pane) definition(c *ui.Context, v commandview.Values, base Action) {

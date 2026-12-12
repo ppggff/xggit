@@ -54,7 +54,7 @@ func (a *App) historyDetails(f *historyFrame, c *ui.Context, v *historyview.Valu
 		v.FilterMenu = append(v.FilterMenu, f.item(f.tr("移除 · ")+condition.label, "history.condition.remove", uiCommandArgs{Target: condition.key}, false, false))
 	}
 	if len(v.Conditions) > 0 {
-		v.Filters.Label = fmt.Sprintf(f.tr("筛选 · %d"), len(v.Conditions))
+		v.Filters.Label = fmt.Sprintf(f.tr("条件 · %d"), len(v.Conditions))
 		v.FilterMenu = append(v.FilterMenu, historyview.MenuItem{Separator: true}, f.item(f.tr("清除以上条件"), "history.condition.remove", uiCommandArgs{Target: "all"}, false, false), historyview.MenuItem{Separator: true}, f.item(f.tr("路径与日期…"), "layout.panel", uiCommandArgs{Panel: "filters", Visible: uiBool(!p.filtersOpen)}, false, false))
 	}
 	for _, field := range []struct{ name, value, label string }{{"path", p.filterDraft.Path, "清除路径过滤"}, {"since", p.filterDraft.Since, "清除起始日期"}, {"until", p.filterDraft.Until, "清除结束日期"}, {"search-records", p.searchRecords.filter, "清除搜索记录过滤"}} {
