@@ -327,7 +327,9 @@ func (a *App) projectHistory(c *ui.Context, s *session, p *page) historyFrame {
 		if !comparing && len(flags) > 0 && len(p.graph.Rows) != len(p.commits) {
 			visible := make([]uint8, len(p.graph.Rows))
 			for i := range p.graph.Rows {
-				visible[i] = flags[cached.lineage.by[p.graph.Rows[i].Commit.OID]]
+				if pos, ok := cached.lineage.by.Lookup(p.graph.Rows[i].Commit.OID); ok {
+					visible[i] = flags[pos]
+				}
 			}
 			flags = visible
 		}

@@ -37,7 +37,7 @@ func (a *App) historyDetails(f *historyFrame, c *ui.Context, v *historyview.Valu
 				kind = ref.Kind
 				if strings.HasPrefix(target, "refs/heads/") || strings.HasPrefix(target, "refs/remotes/") {
 					key := ref.OID
-					if row, ok := historyProjection(p).index[ref.OID]; ok {
+					if row, ok := historyProjection(p).index.Lookup(ref.OID); ok {
 						key = p.graph.Rows[row].ColorKey
 					}
 					laneColor = palette.color(key)

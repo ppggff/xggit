@@ -68,9 +68,10 @@ func (a *App) projectDetail(c *ui.Context, s *session, p *page, includeCommitInf
 				args.Page = p.id
 			}
 		}
-		key := id + ":" + preferenceKey(args)
+		data, argumentKey := controlArguments(args)
+		key := id + ":" + argumentKey
 		if !disabled {
-			f.requests[key] = UICommandRequest{Version: UICommandSchema, ID: id, Arguments: commandArguments(args), Source: "button"}
+			f.requests[key] = UICommandRequest{Version: UICommandSchema, ID: id, Arguments: data, Source: "button"}
 		}
 		color := paletteIcon(c, icon, a)
 		if widgetDecorated(c, "icon", a) {

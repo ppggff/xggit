@@ -4,12 +4,13 @@ import (
 	"slices"
 
 	"xggit/internal/gitread"
+	"xggit/internal/graph"
 )
 
 // Vertex numbers are stable for one published commit slice. Cursor changes
 // then visit integer adjacency lists without rebuilding maps of Git IDs.
 type historyLineage struct {
-	by                map[string]int
+	by                *graph.CommitIndex
 	parents, children lineageEdges
 }
 
@@ -23,31 +24,21 @@ func (e lineageEdges) at(i int) []int {
 	return e.vertices[e.offsets[i]:e.offsets[i+1]]
 }
 
-func newHistoryLineage(commits []gitread.Commit, visible map[string]int) historyLineage {
+func newHistoryLineage(commits []gitread.Commit, visible *graph.CommitIndex) historyLineage {
 	n := len(commits)
-	// A folded layout omits vertices. Reuse the immutable visible index
-	// only if every commit has its original position in the full graph.
-	matches := len(visible) == n
+	g := historyLineage{by: visible}
+	if !visible.MatchesOrder(commits) {
+		g.by = graph.IndexCommits(commits)
+	}
 	parentCount := 0
 	for i := range commits {
-		if matches {
-			pos, ok := visible[commits[i].OID]
-			matches = ok && pos == i
-		}
 		parentCount += len(commits[i].Parents)
-	}
-	g := historyLineage{by: visible}
-	if !matches {
-		g.by = make(map[string]int, n)
-		for i := range commits {
-			g.by[commits[i].OID] = i
-		}
 	}
 	g.parents = lineageEdges{offsets: make([]int, n+1), vertices: make([]int, 0, parentCount)}
 	g.children.offsets = make([]int, n+1)
 	for i := range commits {
 		for _, id := range commits[i].Parents {
-			if j, ok := g.by[id]; ok {
+			if j, ok := g.by.Lookup(id); ok {
 				g.parents.vertices = append(g.parents.vertices, j)
 				g.children.offsets[j+1]++
 			}
@@ -68,7 +59,7 @@ func newHistoryLineage(commits []gitread.Commit, visible map[string]int) history
 	return g
 }
 func (g historyLineage) related(cursor string) []uint8 {
-	start, ok := g.by[cursor]
+	start, ok := g.by.Lookup(cursor)
 	if !ok {
 		return nil
 	}

@@ -62,8 +62,8 @@ func (p *page) historyListProjection() historyListProjection {
 	rows := make([]gitread.Commit, 0, 2)
 	if !out.fixed {
 		index := historyProjection(p).index
-		old, oldVisible := index[ids[0]]
-		next, nextVisible := index[ids[1]]
+		old, oldVisible := index.Lookup(ids[0])
+		next, nextVisible := index.Lookup(ids[1])
 		if oldVisible && nextVisible && old != next {
 			rows = append(rows, *p.graph.Rows[min(old, next)].Commit, *p.graph.Rows[max(old, next)].Commit)
 		}

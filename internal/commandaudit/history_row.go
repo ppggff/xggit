@@ -20,7 +20,7 @@ func historyRowSource(r *Report, rel string, file *ast.File) {
 		}
 	}
 	api := map[string][2][]string{
-		"FromPublished": {{"[]graph.Row", "map[string]int", "map[string]bool", "map[string]bool", "*regexp.Regexp", "*regexp.Regexp"}, {"Document"}},
+		"FromPublished": {{"[]graph.Row", "*graph.CommitIndex", "map[string]bool", "map[string]bool", "*regexp.Regexp", "*regexp.Regexp"}, {"Document"}},
 		"Freeze":        {{"[]graph.Row", "map[string]bool", "map[string]bool", "*regexp.Regexp", "*regexp.Regexp"}, {"Document"}},
 		"Count":         {{}, {"int"}},
 		"Index":         {{"string"}, {"int", "bool"}},
@@ -57,7 +57,7 @@ func historyRowSource(r *Report, rel string, file *ast.File) {
 							issue()
 						}
 					case "graph":
-						if x.Sel.Name != "Row" && x.Sel.Name != "Edge" {
+						if !slices.Contains([]string{"Row", "Edge", "CommitIndex", "IndexRows"}, x.Sel.Name) {
 							issue()
 						}
 					case "time":
@@ -85,7 +85,7 @@ func historyRowSource(r *Report, rel string, file *ast.File) {
 				issue()
 			case *ast.StructType:
 				for _, field := range x.Fields.List {
-					if !slices.Contains([]string{"bool", "string", "int64", "[]graph.Row", "map[string]int", "map[string]bool", "*regexp.Regexp"}, nodePublicationText(field.Type)) {
+					if !slices.Contains([]string{"bool", "string", "int64", "[]graph.Row", "*graph.CommitIndex", "map[string]bool", "*regexp.Regexp"}, nodePublicationText(field.Type)) {
 						issue()
 					}
 				}

@@ -36,19 +36,20 @@ func (a *App) catalogLookup(location string) (repocatalog.Reference, bool) {
 	if a.catalog.store == nil {
 		return repocatalog.Reference{}, false
 	}
-	c := a.catalog.store.Snapshot()
-	if ref, ok := c.Resolve(location); ok {
+	if ref, ok := a.catalog.store.ResolveFirst(location); ok {
 		return ref, true
 	}
+	// A direct mapping takes priority even if one was installed while
+	// finding the session for an unregistered worktree or page.
 	for _, s := range a.sessions.All() {
 		for _, w := range s.worktrees {
 			if s.repo.At(w.Path) == location {
-				return c.Resolve(s.repo.Identity())
+				return a.catalog.store.ResolveFirst(location, s.repo.Identity())
 			}
 		}
 		for _, p := range s.pages.All() {
 			if p.repo.Location() == location {
-				return c.Resolve(s.repo.Identity())
+				return a.catalog.store.ResolveFirst(location, s.repo.Identity())
 			}
 		}
 	}

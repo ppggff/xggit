@@ -191,6 +191,8 @@ Diff 的纵向偏移使用窗口逻辑点。相同布局恢复保存的偏移；
 
 ### 大仓库历史首屏
 
+控件标识和命令参数只属于本次界面投影，历史行索引只属于本次列表。切换文件或标签后重新核对当前目标，原生列表仍按完整提交 ID 选择。重启时按已有工作区恢复仓库、页、选择和阅读位置，重新生成索引与控件标识，不保存派生数据或重放动作。沿用 `repo.activate`、`page.activate`、`history.select`、`history.fold` 和 `file.select`，通过 `ui.state.activeRepository` 和对应页面的 `selectionState`、`historyWindow`、`reading` 核对，无新增设置、默认值或命令。
+
 本地分支与提交信息搜索的缓存默认在应用内共用容量，结果按仓库会话隔离。`repo.activate`、`page.activate` 和切换文件保留原页已装入的历史、选择和阅读位置。缓存淘汰只影响下一次查询，`repo.close` 释放该会话的缓存，重启从工作区恢复各页，不保存缓存或重放操作。沿用 `history.scope`、`history.search` 和 `history.fold`，通过 `ui.state.activeRepository` 与 `ui.state.repositories[].pages[]` 中的 `historyWindow`、`selectionState` 和 `reading` 核对。无新增设置、命令或查询字段。
 
 `repo.close` 和来源替换移除仓库实例后，立即解绑该实例的外部变化监测，后台窗口也一样。其他仓库的检查状态仍通过 `ui.state.repositories[].freshness` 查询。访问记录按仓库保留，分批加载完成和反复切换分支、搜索条件都可共用同一页内容完全相同的提交数组。完整记录与摘要分开保留。此复用只在运行时生效，切页、切文件和重启时仍按原记录恢复，无新增设置或命令。

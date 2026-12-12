@@ -11,6 +11,9 @@ func TestHistoryBoundaryRejectsWritableProjectionCallbacksAndReceiptBypass(t *te
 	for _, tc := range []struct{ file, source, want string }{
 		{"internal/historyrow/escape.go", `import "xggit/internal/gitread";func load(){_,_=gitread.Open(nil, "x")}`, "row document escapes detached values"},
 		{"internal/historyrow/escape.go", `type Document struct{Rows []graph.Row}`, "row document escapes detached values"},
+		{"internal/historyrow/escape.go", `type Document struct{Index *graph.CommitIndex}`, "row document escapes detached values"},
+		{"internal/historyrow/escape.go", `type Document struct{owner *graph.Layout}`, "row document escapes detached values"},
+		{"internal/historyrow/escape.go", `func unexpected(){_ = graph.IndexCommits(nil)}`, "row document escapes detached values"},
 		{"internal/historyrow/escape.go", `func FromPublished(rows []graph.Row, owner *App) Document{return Document{}}`, "row document escapes detached values"},
 		{"internal/historyview/commit_rows.go", `func NewCommitRows(d historyrow.Document, f func()) Snapshot{return Snapshot{}}`, "API permits hidden authority"},
 		{"internal/historyui/nested/helper.go", `import a "xggit/internal/app";var owner *a.App`, "imports authority"},

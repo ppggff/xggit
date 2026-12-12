@@ -14,7 +14,7 @@ import (
 // reads return independent values. It never exposes its backing rows or index.
 type Document struct {
 	rows             []graph.Row
-	byOID            map[string]int
+	byOID            *graph.CommitIndex
 	foldable, folded map[string]bool
 	subject, author  *regexp.Regexp
 }
@@ -22,7 +22,6 @@ type Document struct {
 // Freeze detaches mutable inputs, including the parents of each commit.
 func Freeze(rows []graph.Row, foldable, folded map[string]bool, subject, author *regexp.Regexp) Document {
 	rows = slices.Clone(rows)
-	byOID := make(map[string]int, len(rows))
 	parents := 0
 	for i := range rows {
 		parents += len(rows[i].Commit.Parents)
@@ -33,20 +32,19 @@ func Freeze(rows []graph.Row, foldable, folded map[string]bool, subject, author 
 		row := &rows[i]
 		commits[i] = *row.Commit
 		row.Commit = &commits[i]
-		byOID[row.Commit.OID] = i
 		n := copy(parentArena, row.Commit.Parents)
 		if row.Commit.Parents != nil {
 			row.Commit.Parents = parentArena[:n:n]
 		}
 		parentArena = parentArena[n:]
 	}
-	return FromPublished(rows, byOID, foldable, folded, subject, author)
+	return FromPublished(rows, graph.IndexRows(rows), foldable, folded, subject, author)
 }
 
 // FromPublished shares one immutable graph generation. The producer must
 // replace rows, parent slices and the matching index together, never edit
 // them in place. Fold choices and matchers remain independent of the graph.
-func FromPublished(rows []graph.Row, byOID map[string]int, foldable, folded map[string]bool, subject, author *regexp.Regexp) Document {
+func FromPublished(rows []graph.Row, byOID *graph.CommitIndex, foldable, folded map[string]bool, subject, author *regexp.Regexp) Document {
 	d := Document{rows: rows, byOID: byOID, foldable: maps.Clone(foldable), folded: maps.Clone(folded)}
 	if subject != nil {
 		d.subject = subject.Copy()
@@ -58,7 +56,7 @@ func FromPublished(rows []graph.Row, byOID map[string]int, foldable, folded map[
 }
 
 func (d Document) Count() int                   { return len(d.rows) }
-func (d Document) Index(oid string) (int, bool) { i, ok := d.byOID[oid]; return i, ok }
+func (d Document) Index(oid string) (int, bool) { return d.byOID.Lookup(oid) }
 func (d Document) OID(i int) string             { return d.rows[i].Commit.OID }
 func (d Document) Commit(i int) gitread.Commit {
 	c := *d.rows[i].Commit

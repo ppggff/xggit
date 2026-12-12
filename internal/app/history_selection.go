@@ -71,7 +71,7 @@ type historyProjectionState struct {
 	count                   int
 	historyGeneration       uint64
 	projection              uint64
-	index                   map[string]int
+	index                   *graph.CommitIndex
 }
 
 func historyProjection(p *page) *historyProjectionState {
@@ -90,10 +90,7 @@ func historyProjection(p *page) *historyProjectionState {
 	}
 	if rowsChanged {
 		r.rows, r.count = first, len(p.graph.Rows)
-		r.index = make(map[string]int, r.count)
-		for i, row := range p.graph.Rows {
-			r.index[row.Commit.OID] = i
-		}
+		r.index = graph.IndexRows(p.graph.Rows)
 	}
 	return r
 }
@@ -180,7 +177,7 @@ func smallHistorySelection(p *page, selected *ui.Selection[string]) ([]gitread.C
 	var indices [2]int
 	n := 0
 	for id := range selected.All() {
-		i, ok := projection.index[id]
+		i, ok := projection.index.Lookup(id)
 		if !ok || p.commits[i].OID != id {
 			return nil, false
 		}
@@ -239,7 +236,7 @@ func (a *App) resolveHistorySelection(args uiCommandArgs) (*historySelectionInte
 		return nil, fmt.Errorf("增减选择需要选集版本")
 	}
 	check := func(id string) (int, error) {
-		row, ok := projection.index[id]
+		row, ok := projection.index.Lookup(id)
 		if !ok || !fixedFileRevision(id) {
 			return 0, fmt.Errorf("提交不在当前可选择历史中：%s", id)
 		}
@@ -336,7 +333,7 @@ func (a *App) resolveHistorySelection(args uiCommandArgs) (*historySelectionInte
 		if selected.Has(historyGraphCursor(p)) && (args.Mode == "toggle" || args.Mode == "range" && args.Operation != "replace" || args.Mode == "ranges") {
 			cursor = historyGraphCursor(p)
 		}
-		if row, visible := projection.index[cursor]; visible {
+		if row, visible := projection.index.Lookup(cursor); visible {
 			intent.row = row
 		} else {
 			intent.row, intent.hiddenCursor = -1, cursor

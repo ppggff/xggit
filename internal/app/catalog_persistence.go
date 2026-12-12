@@ -150,16 +150,14 @@ func (a *App) catalogRefForSession(s *session) (repocatalog.Reference, bool) {
 	if a.catalog.store == nil {
 		return repocatalog.Reference{}, false
 	}
-	c := a.catalog.store.Snapshot()
+	keys := make([]string, 0, 3)
 	if s.unavailable != nil && s.unavailable.SourceID != "" {
-		if ref, ok := c.Resolve(s.unavailable.SourceID); ok {
-			return ref, true
-		}
+		keys = append(keys, s.unavailable.SourceID)
 	}
-	if ref, ok := c.Resolve(s.repo.Identity()); ok {
-		return ref, true
+	if s.repo != nil {
+		keys = append(keys, s.repo.Identity(), s.repo.Location())
 	}
-	return c.Resolve(s.repo.Location())
+	return a.catalog.store.ResolveFirst(keys...)
 }
 
 // Install saved panel data independently of user intent. Alias/input-key

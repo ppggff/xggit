@@ -93,12 +93,7 @@ func BuildPublished(cs []gitread.Commit, folds map[string]bool) Layout {
 
 	// Resolve Git identities at the boundary. Passing lanes use integer slots
 	// for the rest of the layout, including their color and first child.
-	visible := make(map[string]int, len(cs)-len(hidden))
-	for i := range cs {
-		if !hidden[cs[i].OID] {
-			visible[cs[i].OID] = i
-		}
-	}
+	index := IndexCommits(cs)
 	type vertex struct {
 		color  string
 		path   *edgePath
@@ -113,10 +108,10 @@ func BuildPublished(cs []gitread.Commit, folds map[string]bool) Layout {
 	}
 	for i := range cs {
 		c := &cs[i]
-		id, visibleRow := visible[c.OID]
-		if !visibleRow {
+		if hidden[c.OID] {
 			continue
 		}
+		id, _ := index.Lookup(c.OID)
 		node := &vertices[id]
 		pos := node.column - 1
 		exists := pos >= 0
@@ -139,8 +134,8 @@ func BuildPublished(cs []gitread.Commit, folds map[string]bool) Layout {
 		parentIDs = parentIDs[:0]
 		insertion := pos
 		for pi, oid := range parents {
-			parentID, ok := visible[oid]
-			if !ok {
+			parentID, ok := index.Lookup(oid)
+			if !ok || hidden[oid] {
 				row.Boundary = true
 				continue
 			}

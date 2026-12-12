@@ -2,8 +2,7 @@ package app
 
 import (
 	"context"
-	"crypto/sha256"
-	"encoding/json"
+	"encoding/hex"
 	"fmt"
 	"maps"
 	"reflect"
@@ -66,8 +65,8 @@ func repositoryPreferenceCommand(id string) bool {
 	return id == "favorite.set" || id == "favorite.move" || id == "search.record.manage" || id == "sidebar.configure"
 }
 func preferenceKey(v any) string {
-	b, _ := json.Marshal(v)
-	return fmt.Sprintf("%x", sha256.Sum256(b))
+	sum := uiStateFingerprint(v)
+	return hex.EncodeToString(sum[:])
 }
 func (a *App) repositoryPreferenceGuard(s *session) commandKernelGuard {
 	if s.commandEpoch == 0 {

@@ -127,9 +127,9 @@
       "reason": "显式文件与历史读取必须提供唯一的已打开页 ID，校验页面能力及所给仓库来源后返回原实例。"
     },
     "internal/app/ui_command_types.go:commandArguments": {
-      "digest": "35e63e19a3fa65e63a8f248475d32ee27c08e901632a234ef362177a20d53bc2",
+      "digest": "d108eea3031d35b804854a066fa1a78aff5a0d364ea6c4dc4a44074c4a387b0c",
       "kind": "execution",
-      "reason": "稳定命令从类型化宿主参数编码；行号编辑可显式发送空字符串，其他未给定行号按原协议省略。"
+      "reason": "稳定命令从类型化宿主参数编码；行号编辑可显式发送空字符串，其他未给定行号按原协议省略。 编码传入的局部参数副本，保留显式清空行号的独立 JSON 表示。调用方仅接收独立字节，不保留参数地址。"
     },
     "internal/app/workspace_navigation.go:*App.pageMountScene": {
       "digest": "f94b4a1964ca8124b1269afa40d7b01b8bc1e0761a2a8f6ea59c18c97f4f8fac",
@@ -7128,13 +7128,13 @@
     },
     "internal/app/history_projection.go:*App.projectHistory": {
       "kind": "execution",
-      "digest": "d3de858531d5243a0050f3fa2b3feb979f3b87cddce99f75398c2c3257a7179e",
-      "reason": "历史表格先按共同投影确定基础行，再统一绑定过滤、定位及点击字段。比较搜索与仓库历史查询独立。 提交表格投影独立字体标量，普通、筛选和比较继续共用原行模型。 普通列表使用同一代只读图行和按提交 ID 建立的索引。折叠与匹配状态各自复制，比较视图单独冻结，祖先高亮仅在行序完全一致时复用索引。原菜单、选择与命令门禁不变。"
+      "digest": "ca613706b580a790efae0c97ed2d53797d165093a387224d95583d173d34f642",
+      "reason": "历史表格先按共同投影确定基础行，再统一绑定过滤、定位及点击字段。比较搜索与仓库历史查询独立。 提交表格投影独立字体标量，普通、筛选和比较继续共用原行模型。 普通列表使用同一代只读图行和按提交 ID 建立的索引。折叠与匹配状态各自复制，比较视图单独冻结，祖先高亮仅在行序完全一致时复用索引。原菜单、选择与命令门禁不变。 只读表格使用本次发布的行号索引。折叠后按完整提交 ID 核对祖先高亮，旧表格、选择和命令不迁移。"
     },
     "internal/app/history_projection_details.go:*App.historyDetails": {
-      "digest": "c5c5d90e02057e4b407023acd184db138c2a6ca5c3692399da26ac2361c5b492",
+      "digest": "3a24989f238b574a50c0d1edca3836b637dca496122b73373e08e6d1a0b97360",
       "kind": "execution",
-      "reason": "H15：Core生成原条件/删除/引用菜单、独立草稿清除及搜索记录；无UI写对象或通用执行器。 第五阶段：引用条件的可见标签与可访问标签共用显示/隐藏语义，完整引用提示及原菜单/定位/移除命令保持。 本地与远端分支条件读取当前尖端节点的图线颜色，菜单和移除动作仍绑定原引用。 按已验的引用名称索引读取尖端，多个条件不重复扫描全部引用。 同一组条件只校验一次引用快照。 历史页内移除通用读取和取消控件。条件、搜索记录和阅读命令继续绑定原历史框架。"
+      "reason": "H15：Core生成原条件/删除/引用菜单、独立草稿清除及搜索记录；无UI写对象或通用执行器。 第五阶段：引用条件的可见标签与可访问标签共用显示/隐藏语义，完整引用提示及原菜单/定位/移除命令保持。 本地与远端分支条件读取当前尖端节点的图线颜色，菜单和移除动作仍绑定原引用。 按已验的引用名称索引读取尖端，多个条件不重复扫描全部引用。 同一组条件只校验一次引用快照。 历史页内移除通用读取和取消控件。条件、搜索记录和阅读命令继续绑定原历史框架。 分支条件颜色通过当前布局的只读行号索引查找，仅命中完整提交 ID 时读取对应车道。移除与定位仍走原命令。"
     },
     "internal/app/history_projection_details.go:*App.historyBadgeValues": {
       "digest": "aa55c29c64a51273ebcf231eb9acd28270b0a5c8744b36b82f8d7d46c1c8e801",
@@ -9648,8 +9648,8 @@
     },
     "internal/app/page_header_host.go:*App.projectPageHeader": {
       "kind": "execution",
-      "digest": "4358f4943a0a61813fe1f8c835f85af928c97f8d69c9d802c45d69cc661886c5",
-      "reason": "只为当前标签栏的原始目标生成三个关闭范围请求，禁用空范围，保留主历史的固定关闭位与原事件校验。 页签样式投影本区的可选字体，原签标识和标签动作继续沿原命令根。"
+      "digest": "211976cdfacfe9329f38e5467fd35161107321b8e46f204c7b0a85329ce5c714",
+      "reason": "只为当前标签栏的原始目标生成三个关闭范围请求，禁用空范围，保留主历史的固定关闭位与原事件校验。 页签样式投影本区的可选字体，原签标识和标签动作继续沿原命令根。 标签栏操作一次编码得到按钮身份与命令参数，保留页面实例和工具栏令牌检查，禁用项仍无请求。"
     },
     "internal/app/page_header_host.go:*App.consumePageHeaderReport": {
       "digest": "337fdc0e5f689ad3254cc5719e9b34d529f850f5b5dbf4a0ad8dfbff8be64630",
@@ -9928,8 +9928,8 @@
     },
     "internal/app/detail_host.go:*App.projectDetail": {
       "kind": "execution",
-      "digest": "97b595a7caaf58395361306ecf1f99824ad76520fd3946097c53bf235032be89",
-      "reason": "查看比较行时保留历史与详情分栏，按实际显示的目标投影单提交信息或比较端点；旧快照继续冻结操作。 向提交详情标题和元数据投影本区域的可选显示覆盖，原比较端点、操作及正文插槽保持。"
+      "digest": "7c5ca631a173cb43e6c55e7b7db57b377dd6b30f3f12824610e091c9e4b10672",
+      "reason": "查看比较行时保留历史与详情分栏，按实际显示的目标投影单提交信息或比较端点；旧快照继续冻结操作。 向提交详情标题和元数据投影本区域的可选显示覆盖，原比较端点、操作及正文插槽保持。 详情区仍核对页面与仓库目标，同一次编码生成控件键和独立命令参数。禁用项不注册请求。"
     },
     "internal/app/detail_host.go:*App.detailFrameValid": {
       "digest": "af9148bb35e84d4d7fa5450d68345702a5ed21bcf220de31323bace594cc8cb3",
@@ -10078,8 +10078,8 @@
     },
     "internal/app/shell_header_host.go:*App.projectShellHeader": {
       "kind": "execution",
-      "digest": "beef20127a35c445af680f46f061b8655d180b5236e06c64afa421c6d78c7f29",
-      "reason": "固定生成详情按钮，从当前页发布 layout.panel 请求，不可用时保留无请求的按钮。 标题栏向仓库标签投影可选字体、字号，原动作、预测宽度和令牌来源保持。 加号首项沿原 repo.open，每个登记项绑定已保存的默认来源并使用 catalog.activate。 保留原标题栏打开控件的可访问名称和焦点身份。"
+      "digest": "66ad6b14349d541965a8ff24730a3b25c8d2e7551796814af91759b71fd55628",
+      "reason": "固定生成详情按钮，从当前页发布 layout.panel 请求，不可用时保留无请求的按钮。 标题栏向仓库标签投影可选字体、字号，原动作、预测宽度和令牌来源保持。 加号首项沿原 repo.open，每个登记项绑定已保存的默认来源并使用 catalog.activate。 保留原标题栏打开控件的可访问名称和焦点身份。 标题栏使用同一次参数编码生成控件身份和请求，保留所属仓库及原场景检查，不注册禁用项。"
     },
     "internal/app/shell_header_host.go:*App.consumeShellHeader": {
       "digest": "7d7e2666cd8a7861b560c6d0826ddcab6e1a77a9cd152aa7694eda28e76db5f2",
@@ -10293,8 +10293,8 @@
     },
     "internal/app/keyboard_command_port.go:*App.projectShortcuts": {
       "kind": "execution",
-      "digest": "2cca65ff1bf04da322601fbf00dff2a4389b9c1aa1cebd848b830fd9f37f15ee",
-      "reason": "比较提交表格沿用历史焦点与命中导航命令，现有正文与面板焦点门禁继续生效。"
+      "digest": "ab4140a4c77e56fed4dd5aba4b1fc6663a150be9e992c5ece982c54b2069a455",
+      "reason": "比较提交表格沿用历史焦点与命中导航命令，现有正文与面板焦点门禁继续生效。 快捷键绑定复用已编码的命令参数生成原有身份，仍绑定原页面、焦点及结果范围。调用路径与过期校验不变。"
     },
     "internal/app/keyboard_command_port.go:*App.consumeShortcut": {
       "digest": "6b4b3e8d882ebe3c23c340ee238475c3506797448e7fa15c9a010ab0111ecabd",
@@ -11047,9 +11047,9 @@
       "reason": " F1b逐项复核：只从实际书签列表投影成员/顺序/数量/hash标量，不含可执行逆向或共享业务容器。"
     },
     "internal/app/repository_preferences_commands.go:preferenceKey": {
-      "digest": "1de2a0db487013a96325eff9e6f7d65c2cdfc8c225cae7efc9a10515db5bc10b",
+      "digest": "2a4884dae7cfdeedda704ae8150805f0a65845a295805fd1b789d4a7c9f62e2b",
       "kind": "execution",
-      "reason": " F1b逐项复核：已知值JSON的确定性摘要仅比较/载荷身份；不从文字生成业务成功/逆向。"
+      "reason": " F1b逐项复核：已知值JSON的确定性摘要仅比较/载荷身份；不从文字生成业务成功/逆向。 流式计算原有 V1 JSON 字节的 SHA-256 十六进制摘要，错误仍取空输入摘要。无状态缓存，保留原校验与失效规则。"
     },
     "internal/app/repository_preferences_commands.go:searchRecordSummary": {
       "digest": "8ae6d4a252667ea079a36de49cd3157ac7a11688c8598845f1829dd753740fad",

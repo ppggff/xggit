@@ -55,8 +55,9 @@ func (a *App) projectShortcuts() shortcutFrame {
 				}
 			}
 		}
-		bindingKey := fmt.Sprintf("%d:%d:%s:%s", mods, key, id, preferenceKey(args))
-		entry := shortcutBinding{request: UICommandRequest{Version: UICommandSchema, ID: id, Arguments: commandArguments(args), Source: "shortcut"}, focus: focus, searchRows: rows, definitions: definitions}
+		data, argumentKey := controlArguments(args)
+		bindingKey := fmt.Sprintf("%d:%d:%s:%s", mods, key, id, argumentKey)
+		entry := shortcutBinding{request: UICommandRequest{Version: UICommandSchema, ID: id, Arguments: data, Source: "shortcut"}, focus: focus, searchRows: rows, definitions: definitions}
 		if focus != "" {
 			if target, err := a.workspaceFocusKey(focus); err == nil {
 				entry.identity = a.workspaceFocusIdentity(focus, target)

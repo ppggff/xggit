@@ -386,7 +386,7 @@ func TestRemoveLastBranchChipRestoresEntireGitHistoryAndLaneColor(t *testing.T) 
 					oid = ref.OID
 				}
 			}
-			i, ok := historyProjection(p).index[oid]
+			i, ok := historyProjection(p).index.Lookup(oid)
 			if !ok || chip.LaneColor.A == 0 || f.model.Row(i).Color != chip.LaneColor {
 				t.Fatal("chip lost graph color")
 			}

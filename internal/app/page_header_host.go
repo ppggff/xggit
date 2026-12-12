@@ -62,9 +62,10 @@ func (a *App) projectPageHeader(c *ui.Context, s *session) pageHeaderFrame {
 				args.Page = p.id
 			}
 		}
-		key := id + ":" + preferenceKey(args) + ":" + f.token
+		data, argumentKey := controlArguments(args)
+		key := id + ":" + argumentKey + ":" + f.token
 		if !disabled {
-			f.requests[key] = UICommandRequest{Version: UICommandSchema, ID: id, Arguments: commandArguments(args), Source: "button"}
+			f.requests[key] = UICommandRequest{Version: UICommandSchema, ID: id, Arguments: data, Source: "button"}
 		}
 		color := paletteIcon(c, icon, a)
 		if widgetDecorated(c, "icon", a) {

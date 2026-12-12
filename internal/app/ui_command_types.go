@@ -1,6 +1,8 @@
 package app
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"xggit/internal/gitread"
 	"xggit/internal/operation"
@@ -264,8 +266,19 @@ func commandArguments(v uiCommandArgs) json.RawMessage {
 		}{uiCommandArgs: v})
 		return data
 	}
-	data, _ := json.Marshal(v)
+	data, _ := json.Marshal(&v)
 	return data
+}
+
+// Control keys hash the same JSON as preferenceKey(v). A cleared line is
+// the one case where the command wire format includes an extra field.
+func controlArguments(v uiCommandArgs) (json.RawMessage, string) {
+	data := commandArguments(v)
+	if v.Line == "" && v.present["line"] {
+		return data, preferenceKey(v)
+	}
+	sum := sha256.Sum256(data)
+	return data, hex.EncodeToString(sum[:])
 }
 func (a *App) invokeCommand(id, source string, args uiCommandArgs) UICommandResult {
 	return a.invokeRawCommand(id, source, commandArguments(args))

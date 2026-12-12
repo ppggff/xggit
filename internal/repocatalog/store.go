@@ -104,6 +104,20 @@ func (s *Store) Snapshot() Catalog {
 	return s.value.Clone()
 }
 
+// ResolveFirst tries the keys in order against a single catalog revision.
+// Only the two IDs leave the lock. Callers that need entries or profiles
+// together with their references must still use a detached Snapshot.
+func (s *Store) ResolveFirst(keys ...string) (Reference, bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for _, key := range keys {
+		if ref, ok := s.value.Resolve(key); ok {
+			return ref, true
+		}
+	}
+	return Reference{}, false
+}
+
 func (s *Store) Revision() uint64 {
 	s.mu.Lock()
 	defer s.mu.Unlock()

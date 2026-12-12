@@ -42,9 +42,10 @@ func (a *App) projectShellHeader(c *ui.Context, width float32) shellHeaderFrame 
 	themes := a.themeSummaries(c.Locale())
 	f := shellHeaderFrame{scene: a.shellScene(), token: a.shellHeaderToken(themes), locale: c.Locale(), owner: a.current(), requests: map[string]UICommandRequest{}}
 	control := func(label, icon, id string, args uiCommandArgs, disabled bool) shellview.Control {
-		key := id + ":" + preferenceKey(args)
+		data, argumentKey := controlArguments(args)
+		key := id + ":" + argumentKey
 		if !disabled {
-			f.requests[key] = UICommandRequest{Version: UICommandSchema, ID: id, Arguments: commandArguments(args), Source: "button"}
+			f.requests[key] = UICommandRequest{Version: UICommandSchema, ID: id, Arguments: data, Source: "button"}
 		}
 		color := paletteIcon(c, icon, a)
 		if widgetDecorated(c, "icon", a) {

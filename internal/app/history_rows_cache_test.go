@@ -134,18 +134,19 @@ func TestHistoryRowsCacheKeepsOldGenerationAfterReplacement(t *testing.T) {
 
 func TestHistoryLineageUsesCompleteCommitOrder(t *testing.T) {
 	commits := []gitread.Commit{{OID: "tip", Parents: []string{"middle"}}, {OID: "middle", Parents: []string{"root"}}, {OID: "root"}}
-	canonical := map[string]int{"tip": 0, "middle": 1, "root": 2}
+	canonical := graph.IndexRows(graph.BuildPublished(commits, nil).Rows)
 	complete := newHistoryLineage(commits, canonical)
-	if reflect.ValueOf(complete.by).Pointer() != reflect.ValueOf(canonical).Pointer() {
+	if complete.by != canonical {
 		t.Fatal("full index was duplicated")
 	}
-	for _, visible := range []map[string]int{
-		{"tip": 0, "root": 1},
-		{"root": 0, "middle": 1, "tip": 2},
-		{"other": 0, "middle": 1, "root": 2},
+	for _, rows := range [][]gitread.Commit{
+		{commits[0], commits[2]},
+		{commits[2], commits[1], commits[0]},
+		{{OID: "other"}, commits[1], commits[2]},
 	} {
+		visible := graph.IndexRows(graph.BuildPublished(rows, nil).Rows)
 		got := newHistoryLineage(commits, visible)
-		if !reflect.DeepEqual(got.by, canonical) || !reflect.DeepEqual(got.related("middle"), complete.related("middle")) {
+		if got.by == visible || !got.by.MatchesOrder(commits) || !reflect.DeepEqual(got.related("middle"), complete.related("middle")) {
 			t.Fatal("folded or unrelated index changed ancestry", visible)
 		}
 	}
