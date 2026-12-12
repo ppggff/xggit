@@ -13338,8 +13338,8 @@
     },
     "internal/historyread/loaded_filter.go:*LoadedFilter.Read": {
       "kind": "execution",
-      "digest": "36b881532535b9afd30059f79f0d2527558f0d0046a1fca7e0f7c046135f7ebf",
-      "reason": "按仓库、引用和执行绑定复用完整列表，保留原拓扑及分页。Git 核对综合搜索尚未判定的元数据。 从核实可复用的提交筛选出本次结果后，只为筛选后的显示窗口构图，位置不沿用筛选前的序号。"
+      "digest": "327aed908327230f0d70efb50f3965c32cfe2136888cc5dada5ef00a0884dc68",
+      "reason": "按仓库、引用和执行绑定复用完整列表，保留原拓扑及分页。Git 核对综合搜索尚未判定的元数据。 从核实可复用的提交筛选出本次结果后，只为筛选后的显示窗口构图，位置不沿用筛选前的序号。 把当前请求的全部读取标志与自动上限传给筛选器，按完整索引判断是否还有结果。来源戳校验和取消仍归原读取任务，未增加交互入口。"
     },
     "internal/historyread/loaded_filter.go:*LoadedFilter.PaginationStamp": {
       "kind": "execution",

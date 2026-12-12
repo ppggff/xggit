@@ -57,6 +57,19 @@ func TestLoadedFilterMatchesGitAndKeepsPagination(t *testing.T) {
 			q.Kind, q.Text = tc.kind, tc.text
 			request := WindowRequest{All: all, Query: q}
 			got, ok := base.Read(ctx, repo, request)
+			if ok && got.More {
+				if cap(got.Commits) != len(got.Commits) {
+					t.Fatal("filtered prefix has unused capacity", tc)
+				}
+				rest, more, err := got.Index.Read(ctx, len(got.Commits), 0)
+				if err != nil || more || len(got.Commits)+len(rest) != got.Index.Len() {
+					t.Fatal("cannot continue a filtered prefix", tc, err)
+				}
+				complete, ok := base.Read(ctx, repo, WindowRequest{All: true, Query: q})
+				if !ok || !gitread.EqualCommitWindows(append(got.Commits, rest...), complete.Commits) {
+					t.Fatal("pagination changed the complete filtered order", tc)
+				}
+			}
 			want, err := ReadWindow(ctx, repo, request)
 			if err != nil || !ok || got.More != want.More || got.Index.Len() != want.Index.Len() || !reflect.DeepEqual(got.Commits, want.Commits) {
 				t.Fatalf("%+v all=%v: want %+v (%v) got %+v (%v) err=%v", tc, all, want.Commits, want.More, got.Commits, got.More, err)

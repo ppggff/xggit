@@ -42,19 +42,15 @@ func (b *LoadedFilter) Read(ctx context.Context, repo *gitread.Repo, req WindowR
 	if b == nil || repo != b.repo || len(b.commits) != b.index.Len() || req.RestoreCount != 0 || len(req.Anchors)+len(req.Prefix) != 0 || !CanFilterLoaded(req.Query) || repo.LoadedHistoryStamp(ctx) != b.stamp {
 		return WindowResult{}, false
 	}
-	commits, index, err := repo.FilterLoadedHistory(ctx, req.Query, b.index, b.commits)
+	limit := req.AutoLimit
+	if req.All {
+		limit = -1
+	}
+	commits, index, err := repo.FilterLoadedHistory(ctx, req.Query, b.index, b.commits, limit)
 	if err != nil || index == nil || req.Query.Kind == "提交" && req.Query.Text != "" && repo.LoadedHistoryStamp(ctx) != b.stamp {
 		return WindowResult{}, false
 	}
-	count := len(commits)
-	if !req.All && req.AutoLimit != -1 && (req.AutoLimit <= 0 || count > req.AutoLimit) {
-		batch := req.Query.Limit
-		if batch <= 0 || batch > 1000 {
-			batch = 200
-		}
-		commits = commits[:min(count, batch)]
-	}
-	w, err := req.layoutWindow(ctx, WindowResult{Commits: commits, Index: index, More: len(commits) < count}, req.Folds)
+	w, err := req.layoutWindow(ctx, WindowResult{Commits: commits, Index: index, More: len(commits) < index.Len()}, req.Folds)
 	return w, err == nil
 }
 

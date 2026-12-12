@@ -235,6 +235,8 @@ Diff 的纵向偏移使用窗口逻辑点。相同布局恢复保存的偏移；
 
 历史读取的标准输入游标只归当前请求，取消、重试、切页或重启时不保存。读取顺序来自同一次遍历，切文件不影响原窗口。继续使用 `history.load`、`history.search` 和 `ui.state.repositories[].pages[].historyWindow`，无新增设置或恢复动作。
 
+正文筛选的完整索引和已显示数量归当前历史页。切文件不改变已加载范围，切页与重启仍按已有的范围和阅读位置恢复。保留自动上限与批量的原设置和默认值，不保存临时筛选标记。继续使用 `history.search`、`history.load`、`history.locate` 与 `ui.state.repositories[].pages[].historyWindow` 的 `loaded`、`totalKnown`、`hasMore` 字段。
+
 ### 提交信息搜索与大合并统计
 
 `history.search` 的简单本地提交信息查询属于当前历史页。首批不足以确定总量时，`historyWindow.totalKnown` 为 `false`，`loaded` 是已安装数量，`hasMore` 表示仍有命中；得到完整 Git 索引后才报告实际总数。现有自动加载上限继续决定最终显示条数。原选中提交若也可能命中、且在首批之外，先取得完整索引，再按原加载上限恢复窗口内的光标。切换范围、取消、撤销和重启沿用原页约定。查询结果的内存缓存随会话释放。

@@ -80,7 +80,7 @@ func TestLoadedMessageLiteralMatchesGit(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		got, h, err := repo.FilterLoadedHistory(ctx, q, idx, rows)
+		got, h, err := repo.FilterLoadedHistory(ctx, q, idx, rows, -1)
 		if err != nil || h == nil || !slices.Equal(h.ids, want.ids) || len(got) != want.Len() {
 			t.Fatal("different results", word, err)
 		}
@@ -124,7 +124,7 @@ func BenchmarkLoadedMessageFilter(b *testing.B) {
 			q := Query{Kind: "提交信息", Text: tc.query}
 			b.ReportAllocs()
 			for b.Loop() {
-				result, index, err := r.FilterLoadedHistory(ctx, q, h, rows)
+				result, index, err := r.FilterLoadedHistory(ctx, q, h, rows, -1)
 				if err != nil || index == nil || index.Len() != tc.n || len(result) != tc.n {
 					b.Fatal(len(result), err)
 				}

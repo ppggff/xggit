@@ -140,7 +140,9 @@ func loadedLiteralPattern(query string) *regexp.Regexp {
 	return expression
 }
 
-func (r *Repo) FilterLoadedHistory(ctx context.Context, q Query, source *HistoryIndex, commits []Commit) ([]Commit, *HistoryIndex, error) {
+// FilterLoadedHistory always indexes the complete result, but copies
+// only the requested prefix of records. -1 allows all matching bodies.
+func (r *Repo) FilterLoadedHistory(ctx context.Context, q Query, source *HistoryIndex, commits []Commit, autoLimit int) ([]Commit, *HistoryIndex, error) {
 	base := q
 	base.Kind, base.Text, base.Regexp = source.query.Kind, "", source.query.Regexp
 	index := source.WithLocalBinding(ctx, r)
@@ -154,7 +156,8 @@ func (r *Repo) FilterLoadedHistory(ctx context.Context, q Query, source *History
 				copy.query.Kind, copy.query.Regexp = q.Kind, q.Regexp
 				index = &copy
 			}
-			return commits, index, nil
+			n := loadedWindowCount(len(commits), q.Limit, autoLimit)
+			return commits[:n:n], index, nil
 		}
 		return nil, nil, nil
 	}
@@ -227,14 +230,27 @@ func (r *Repo) FilterLoadedHistory(ctx context.Context, q Query, source *History
 		return nil, filtered, ctx.Err()
 	}
 	filtered.ids = make([]string, 0, hits.count)
-	matches := make([]Commit, 0, hits.count)
+	count := loadedWindowCount(hits.count, q.Limit, autoLimit)
+	matches := make([]Commit, 0, count)
 	for i := range commits {
 		if hits.has(i) {
 			filtered.ids = append(filtered.ids, commits[i].OID)
-			matches = append(matches, commits[i])
+			if len(matches) < count {
+				matches = append(matches, commits[i])
+			}
 		}
 	}
 	return matches, filtered, ctx.Err()
+}
+
+func loadedWindowCount(total, batch, autoLimit int) int {
+	if autoLimit == -1 || autoLimit > 0 && total <= autoLimit {
+		return total
+	}
+	if batch <= 0 || batch > 1000 {
+		batch = 200
+	}
+	return min(total, batch)
 }
 
 func (r *Repo) loadedIdentityMatches(ctx context.Context, q Query, kind string, ids []string) ([]string, error) {
