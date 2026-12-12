@@ -477,37 +477,6 @@ func historyArgs(q Query, format string, paged bool) ([]string, error) {
 	}
 	return args, nil
 }
-func parseCommits(b []byte) ([]Commit, error) {
-	f := bytes.Split(b, []byte{0})
-	if len(f) > 0 && len(f[len(f)-1]) == 0 {
-		f = f[:len(f)-1]
-	}
-	if len(f)%9 != 0 {
-		return nil, errors.New("提交数据格式错误")
-	}
-	var out []Commit
-	for i := 0; i < len(f); i += 9 {
-		var fields [9]string
-		for j := range fields {
-			fields[j] = string(f[i+j])
-		}
-		c, err := commitFields(fields)
-		if err != nil {
-			return nil, err
-		}
-		out = append(out, c)
-	}
-	return out, nil
-}
-func commitFields(f [9]string) (Commit, error) {
-	t, _ := strconv.ParseInt(f[4], 10, 64)
-	ct, _ := strconv.ParseInt(f[6], 10, 64)
-	c := Commit{OID: strings.TrimSpace(f[0]), Parents: strings.Fields(f[1]), Author: f[2], Time: t, Message: strings.TrimRight(f[8], "\n")}
-	if !validOID(c.OID) {
-		return Commit{}, errors.New("提交 ID 格式错误")
-	}
-	return c.WithIdentity(CommitIdentity{Email: f[3], Committer: f[5], CommitTime: ct, CommitterEmail: f[7]}), nil
-}
 func (r *Repo) Commit(ctx context.Context, rev string) (Commit, error) {
 	ctx = r.Context(ctx)
 	id, e := r.Resolve(ctx, rev)

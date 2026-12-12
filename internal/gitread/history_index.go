@@ -408,23 +408,19 @@ func scanHistoryCommits(r io.Reader, yield func(Commit)) error {
 	scanner := bufio.NewScanner(r)
 	scanner.Split(splitHistoryField)
 	scanner.Buffer(make([]byte, 64<<10), MaxOutput+1)
-	var record [9]string
+	var record historyFields
 	names := make(historyIdentities)
 	fields, size := 0, 0
 	for scanner.Scan() {
-		size += len(scanner.Bytes()) + 1
+		raw := scanner.Bytes()
+		size += len(raw) + 1
 		if size > MaxOutput {
 			return ErrLimit
 		}
-		switch fields {
-		case 2, 3, 5, 7:
-			record[fields] = names.intern(scanner.Bytes())
-		default:
-			record[fields] = scanner.Text()
-		}
+		record.read(fields, raw, names)
 		fields++
-		if fields == len(record) {
-			c, err := commitFields(record)
+		if fields == historyFieldCount {
+			c, err := record.finish()
 			if err != nil {
 				return err
 			}
