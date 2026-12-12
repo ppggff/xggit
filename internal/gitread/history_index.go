@@ -355,10 +355,27 @@ func parseHistoryIDs(r io.Reader) ([]string, error) {
 // A record remains capped at MaxOutput, while total output can exceed it.
 // Parsing is incremental: a complete full-history byte buffer is never held.
 func parseHistoryStream(r io.Reader) ([]Commit, error) {
+	// The count is unknown until EOF. Keep short walks in a single slice,
+	// then collect full blocks without repeatedly moving all earlier rows.
+	const blockRows = 512
+	var blocks [][]Commit
 	var result []Commit
-	err := scanHistoryCommits(r, func(c Commit) { result = append(result, c) })
+	err := scanHistoryCommits(r, func(c Commit) {
+		if len(result) == blockRows {
+			blocks = append(blocks, result)
+			result = make([]Commit, 0, blockRows)
+		}
+		result = append(result, c)
+	})
 	if err != nil {
 		return nil, err
+	}
+	if len(blocks) > 0 {
+		joined := make([]Commit, 0, len(blocks)*blockRows+len(result))
+		for _, part := range blocks {
+			joined = append(joined, part...)
+		}
+		result = append(joined, result...)
 	}
 	return result, linkHistoryIDs(result, nil)
 }

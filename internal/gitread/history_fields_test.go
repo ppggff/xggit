@@ -52,6 +52,71 @@ func TestHistoryFieldsSharedPageAndStream(t *testing.T) {
 	}
 }
 
+func TestFullHistoryBlocksRespectOrderAndStreamErrors(t *testing.T) {
+	// Repeated leading bytes force collisions. Some parent IDs also cross
+	// block boundaries, alternate hash widths, or point beyond this walk.
+	id := func(i int) string {
+		width := 40
+		if i%4 == 3 {
+			width = 64
+		}
+		return fmt.Sprintf("%0*x", width, i+1)
+	}
+	for _, n := range []int{0, 1, 511, 512, 513, 1024, 1025, 4113} {
+		var input strings.Builder
+		for i := range n {
+			parents := id(i + 1)
+			if i%7 == 0 {
+				parents = id(i+2) + " " + id(i+1)
+			}
+			if i%9 == 0 {
+				parents = ""
+			}
+			fmt.Fprintf(&input, "%s\x00%s\x00A%d\x00a@test\x00%d\x00C\x00%d\x00c@test\x00title %d\n\x00", id(i), parents, i%3, i, i+1234, i)
+		}
+		data := []byte(input.String())
+		want, err := parseCommits(data)
+		if err != nil {
+			t.Fatal(n, err)
+		}
+		got, err := parseHistoryStream(iotest.HalfReader(bytes.NewReader(data)))
+		clear(data)
+		if err != nil || !EqualCommitWindows(got, want) || len(got) != n || n > 512 && cap(got) != n {
+			t.Fatal("blocked read", n, len(got), cap(got), err)
+		}
+		for i, c := range got {
+			if c.OID != id(i) || c.Time != int64(i) || c.Identity().CommitTime != int64(i+1234) {
+				t.Fatal("reused an unequal ID or metadata", i)
+			}
+		}
+		if n > 512 {
+			failure := errors.New("broken pipe")
+			bad := io.MultiReader(strings.NewReader(input.String()), iotest.ErrReader(failure))
+			if rows, err := parseHistoryStream(bad); !errors.Is(err, failure) || rows != nil {
+				t.Fatal("partial block escaped", n, err)
+			}
+		}
+	}
+}
+
+func TestFullHistoryParentCandidatesRequireExactID(t *testing.T) {
+	id := func(c string) string { return "ff" + strings.Repeat(c, 38) }
+	a, b, c := id("a"), id("b"), id("c")
+	var data strings.Builder
+	for i, oid := range []string{a, b, c} {
+		parents := []string{c + " " + a, c, strings.Repeat(" ", 4096) + a}[i]
+		fmt.Fprintf(&data, "%s\x00%s\x00A\x00e\x001\x00C\x002\x00f\x00x\x00", oid, parents)
+	}
+	rows, err := parseHistoryStream(strings.NewReader(data.String()))
+	if err != nil || len(rows) != 3 || rows[1].OID != b || rows[2].OID != c || !slices.Equal(rows[0].Parents, []string{c, a}) || !slices.Equal(rows[2].Parents, []string{a}) {
+		t.Fatal("bad parent lookup", err)
+	}
+	rows[1].Parents[0] = "changed"
+	if rows[2].OID != c || rows[0].Parents[0] != c {
+		t.Fatal("writable parent array alias")
+	}
+}
+
 func TestHistoryFieldsPreserveShapeAndErrorPriority(t *testing.T) {
 	id := strings.Repeat("c", 40)
 	line := strings.Join([]string{id, "", "author", "email", "1", "committer", "2", "c@test", "message", ""}, "\x00")

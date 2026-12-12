@@ -12,16 +12,38 @@ import (
 const historyFieldCount = 9
 
 type historyFields struct {
+	recent   [64]string // Bounded candidates from earlier parent fields.
 	row      Commit
 	identity CommitIdentity
+}
+
+// A date-order walk often interleaves short runs from different branches.
+// Use two prefix bytes only to find a candidate. A collision costs a copy.
+func (f *historyFields) parentSlot(a, b byte) int {
+	return (int(a)*31 + int(b)) % len(f.recent)
 }
 
 func (f *historyFields) read(i int, raw []byte, names historyIdentities) {
 	switch i {
 	case 0:
-		f.row.OID = string(bytes.TrimSpace(raw))
+		id := bytes.TrimSpace(raw)
+		if len(id) == 40 || len(id) == 64 {
+			if prev := f.recent[f.parentSlot(id[0], id[1])]; string(id) == prev {
+				f.row.OID = prev
+				break
+			}
+		}
+		f.row.OID = string(id)
 	case 1:
 		f.row.Parents = strings.Fields(string(raw))
+		// A retained row must not pin a very wide merge through its ID.
+		if len(raw) <= 2*64+1 {
+			for _, id := range f.row.Parents {
+				if len(id) == 40 || len(id) == 64 {
+					f.recent[f.parentSlot(id[0], id[1])] = id
+				}
+			}
+		}
 	case 2:
 		f.row.Author = names.intern(raw)
 	case 3:
