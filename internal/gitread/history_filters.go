@@ -2,6 +2,7 @@ package gitread
 
 import (
 	"bufio"
+	"bytes"
 	"context"
 	"fmt"
 	"io"
@@ -162,32 +163,55 @@ func (r *Repo) matchHistoryMetadata(ctx context.Context, base, query Query, want
 		}
 	}
 	return streamHistoryCommand(ctx, r.Path, args, input, func(out io.Reader) error {
-		scanner := bufio.NewScanner(out)
-		scanner.Split(splitHistoryField)
-		scanner.Buffer(make([]byte, 256), 1024)
-		for scanner.Scan() {
-			if err := ctx.Err(); err != nil {
-				return err
-			}
-			fields := strings.Split(strings.TrimSpace(scanner.Text()), "\t")
-			if len(fields) != 5 || !validOID(fields[0]) {
+		return scanHistoryMetadata(ctx, out, match, wanted)
+	})
+}
+
+// Use the scanner bytes only until Scan advances. Copy each matching ID
+// into the result and reuse date storage for the two local calendar days.
+func scanHistoryMetadata(ctx context.Context, out io.Reader, match *regexp.Regexp, wanted map[string]bool) error {
+	scanner := bufio.NewScanner(out)
+	scanner.Split(splitHistoryField)
+	scanner.Buffer(make([]byte, 256), 1024)
+	var date [32]byte
+	for scanner.Scan() {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		raw := bytes.TrimSpace(scanner.Bytes())
+		var fields [5][]byte
+		for i := range 4 {
+			var ok bool
+			fields[i], raw, ok = bytes.Cut(raw, []byte{'\t'})
+			if !ok {
 				return fmt.Errorf("历史元数据格式错误")
 			}
-			values := []string{fields[0], Short(fields[0]), fields[1], fields[2]}
-			for _, stamp := range fields[3:] {
-				unix, err := strconv.ParseInt(stamp, 10, 64)
-				if err != nil {
-					return err
-				}
-				values = append(values, time.Unix(unix, 0).Local().Format("2006-01-02"))
-			}
-			for _, value := range values {
-				if match.MatchString(value) {
-					wanted[fields[0]] = true
-					break
-				}
-			}
 		}
-		return scanner.Err()
-	})
+		fields[4] = raw
+		id := fields[0]
+		if !validOID(id) || bytes.IndexByte(raw, '\t') >= 0 {
+			return fmt.Errorf("历史元数据格式错误")
+		}
+		// Validate both timestamps even when the ID already matches.
+		var stamps [2]int64
+		for i, field := range fields[3:] {
+			stamp, err := strconv.ParseInt(string(field), 10, 64)
+			if err != nil {
+				return err
+			}
+			stamps[i] = stamp
+		}
+		found := match.Match(id) || match.Match(shortOID(id)) || match.Match(fields[1]) || match.Match(fields[2])
+		for _, stamp := range stamps {
+			if found {
+				break
+			}
+			day := time.Unix(stamp, 0).Local().AppendFormat(date[:0], time.DateOnly)
+			found = match.Match(day)
+		}
+		if found {
+			wanted[string(id)] = true
+		}
+	}
+	return scanner.Err()
 }

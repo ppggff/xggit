@@ -101,12 +101,10 @@ func (c Commit) Subject() string {
 	}
 	return first
 }
-func Short(s string) string {
-	if len(s) > 9 {
-		return s[:9]
-	}
-	return s
-}
+func Short(s string) string { return shortOID(s) }
+
+func shortOID[T string | []byte](s T) T { return s[:min(len(s), 9)] }
+
 func Open(ctx context.Context, dir string) (*Repo, error) {
 	endpoint, remotePath, err := ParseLocation(dir)
 	if err != nil {
