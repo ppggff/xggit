@@ -290,7 +290,7 @@ func readHistoryObjectBatch(ctx context.Context, path string, ids []string) ([]C
 	}
 	cs := make([]Commit, 0, len(ids))
 	args := []string{"log", "--no-walk=unsorted", "--no-show-signature", "-z", "--format=" + historyRecordFormat, "--stdin", "--"}
-	err := streamHistoryCommand(ctx, path, args, strings.NewReader(strings.Join(ids, "\n")+"\n"), func(out io.Reader) error {
+	err := streamHistoryCommand(ctx, path, args, &historyIDReader{ids: ids}, func(out io.Reader) error {
 		return scanHistoryCommits(out, func(c Commit) { cs = append(cs, c) })
 	})
 	if err != nil {

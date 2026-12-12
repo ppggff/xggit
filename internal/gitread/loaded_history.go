@@ -148,7 +148,7 @@ func (r *Repo) loadedIdentityMatches(ctx context.Context, q Query, kind string, 
 		return nil, err
 	}
 	args = append([]string{"log", "--no-walk=unsorted", "--stdin"}, args[2:]...)
-	input := strings.NewReader(strings.Join(ids, "\n") + "\n")
+	input := &historyIDReader{ids: ids}
 	var matches []string
 	err = streamHistoryCommand(ctx, r.Path, args, input, func(out io.Reader) error {
 		var err error

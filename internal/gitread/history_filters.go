@@ -154,7 +154,7 @@ func (r *Repo) matchHistoryMetadata(ctx context.Context, base, query Query, want
 			return nil
 		}
 		args = []string{"log", "--no-walk=unsorted", "--no-show-signature", "-z", "--format=" + format, "--stdin", "--"}
-		input = strings.NewReader(strings.Join(restricted[0], "\n") + "\n")
+		input = &historyIDReader{ids: restricted[0]}
 	} else {
 		args, err = historyArgs(base, format, false)
 		if err != nil {

@@ -345,17 +345,12 @@ func (h *HistoryIndex) readSummaries(ctx context.Context, start, count int, prev
 			return nil, err
 		}
 		positions := missing[:min(batch, len(missing))]
-		var input strings.Builder
-		input.Grow(len(positions) * (len(h.ids[positions[0]]) + 1))
-		for _, i := range positions {
-			input.WriteString(h.ids[i])
-			input.WriteByte('\n')
-		}
+		input := &historyIDReader{ids: h.ids, positions: positions}
 		began := time.Now()
 		// Fill the unpublished result directly. Retried batches start at
 		// the same position and must replace every partially decoded row.
 		received := 0
-		err := streamHistoryCommand(ctx, h.path, args, strings.NewReader(input.String()), func(out io.Reader) error {
+		err := streamHistoryCommand(ctx, h.path, args, input, func(out io.Reader) error {
 			return scanSummaries(out, h.ids, positions, func(i int, c Commit) error {
 				rows[i-start] = c
 				received++
