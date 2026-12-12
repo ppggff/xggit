@@ -104,7 +104,7 @@ var executionAnchors = map[string]bool{
 	"*App.cliUIFindAvailability": true, "*App.cliListSearchInputPending": true, "*page.historyFindPlan": true, "*App.prepareTodoFind": true,
 	"startExternalMonitor": true, "maintainExternalReads": true, "installExternalObservation": true, "externalCommandPending": true, "readExternalPage": true, "externalPageKey": true, "externalWorkingPage": true, "externalHistoryBoundary": true, "repositoryFreshness": true, "repositoryLabels": true,
 	"stageUndo": true, "installedFilterState": true, "prepareClosedPageUndo": true,
-	"beginWorkspaceFrame": true, "formDefinition": true, "commandFormDisabled": true, "commandValuesFor": true, "revealGraphLane": true, "sidebarEffectiveCursor": true,
+	"beginWorkspaceFrame": true, "formDefinition": true, "commandFormDisabled": true, "commandValuesFor": true, "revealGraphLane": true, "sidebarEffectiveCursor": true, "pageSidebarState": true, "sidebarRowKey": true, "sidebarCursorIndex": true, "sidebarKeyMatches": true,
 	"applyWorkspace": true, "applyPageInputs": true, "applyRestoredPageInputs": true, "restoreBlameSelection": true, "restoreResultSelection": true,
 	"startSequencePlan": true, "resolveMessageOpen": true,
 	"messageIntent": true, "loadMessageIntent": true, "readHistoryMetadata": true, "historyRowForMetadata": true, "preparePageCreation": true, "readComparisonCommitPair": true,

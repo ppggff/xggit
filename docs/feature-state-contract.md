@@ -121,6 +121,8 @@ Diff 行级现场标记的细线覆盖正文与行号槽，颜色随窗口主题
 
 侧栏条目选中框由页面保存的行键派生，默认无选中框。切换文件继续使用当前页的行键，换页和重启从对应页面恢复。侧栏导航使用 `sidebar.navigate`，已保存的行键可查询 `ui.state.repositories[].sidebarRequestedCursorKey`，`sidebarCursorKey` 返回键盘导航的有效起点。快捷操作与焦点变化保留已保存的行键。若当前视图过滤掉该行，键盘导航仍可从首行开始，选中框在原行重新可见时恢复显示。
 
+侧栏过滤、模式、排序、各组折叠和请求光标继续归当前页面。切文件保持原页取值，切页或重启直接恢复该页原值，不重放操作。未设置的远程组默认折起，过滤时沿用独立的折叠集合。排序副本、匹配数和有效光标均为运行时派生值，不增加设置。继续用 `sidebar.configure`、`sidebar.navigate`、`tree.expand` 和 `favorite.set`，从 `ui.state.repositories[].pages[].sidebar` 查询 `preferences`、`collapsed`、`filteredCollapsed`、`requestedCursor`、`cursor` 与 `token`。
+
 ## 应用主题
 
 主题属于应用偏好，默认使用内置「深色」（空 ID）。切换仓库、页面或文件沿用当前主题，重启从设置恢复。右上角「⋯ → 主题」和「设置 → 通用与外观」共用 `ui.state.themes` 的选项和顺序。标题栏勾选 `ui.state.layout.theme` 对应的生效主题，选择时通过 `theme.select` 立即保存。设置通过 `settings.edit` 和 `settings.apply` 编辑和保存。快捷切换保留已编辑的主题和其他设置草稿，设置中未编辑的主题字段同步更新。

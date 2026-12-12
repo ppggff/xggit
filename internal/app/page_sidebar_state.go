@@ -64,7 +64,13 @@ type UIPageSidebarState struct {
 
 func (a *App) pageSidebarState(s *session, p *page) *UIPageSidebarState {
 	view := sidebarContext(s, p)
-	return &UIPageSidebarState{Token: a.sidebarPageToken(s, p), Filter: p.sideFilter, Preferences: sidebarPreferencesState(&view), Collapsed: mapKeys(p.collapsed), FilteredCollapsed: mapKeys(p.filterCollapsed), RequestedCursor: p.sideCursorKey, Cursor: a.sidebarEffectiveCursor(&view)}
+	projection := a.cachedSidebarRows(&view)
+	return &UIPageSidebarState{
+		Token: a.sidebarPageTokenForRows(s, p, projection.key), Filter: p.sideFilter,
+		Preferences: sidebarPreferencesState(&view),
+		Collapsed:   mapKeys(p.collapsed), FilteredCollapsed: mapKeys(p.filterCollapsed),
+		RequestedCursor: p.sideCursorKey, Cursor: sidebarEffectiveCursor(projection.rows, p.sideCursorKey),
+	}
 }
 
 func sameSidebarIntent(a, b *savedSidebar) bool {

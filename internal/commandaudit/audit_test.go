@@ -1712,6 +1712,8 @@ func TestSidebarStateCannotLeakThroughUIHelpersRestoreOrOldDispatch(t *testing.T
 		`func helper(){f:=a.buildSidebarRows;f(s)}`,
 		`func helper(){refs:=a.sortedRefs(s); refs[0]=replacement}`,
 		`func helper(){_ = s.sidebarRefOrder}`,
+		`func helper(){_ = s.referenceLookup().sidebarRefOrder}`,
+		`func sidebarEffectiveCursor(rows []sideRow, requested string)string{rows[0]=replacement;return ""}`,
 	} {
 		root := t.TempDir()
 		writeSource(t, root, "sidebar_commands.go", fixture+"\n"+body)
@@ -1721,6 +1723,25 @@ func TestSidebarStateCannotLeakThroughUIHelpersRestoreOrOldDispatch(t *testing.T
 		}
 		if len(Check(report, reviewed(report))) == 0 {
 			t.Fatal("sidebar state boundary bypass approved", body)
+		}
+	}
+}
+
+func TestSidebarPageAndCursorQueriesCannotPublishState(t *testing.T) {
+	for _, tt := range []struct{ file, body string }{
+		{"page_sidebar_state.go", `func (a *App) pageSidebarState(s *session,p *page){p.sideCursorKey="x"}`},
+		{"keyboard_focus.go", `func sidebarCursorIndex(rows []sideRow,key string){rows[0]=replacement}`},
+		{"keyboard_focus.go", `func sidebarRowKey(r sideRow){a.save()}`},
+		{"keyboard_focus.go", `func sidebarKeyMatches(r sideRow,key string){s.sideCursor++}`},
+	} {
+		root := t.TempDir()
+		writeSource(t, root, tt.file, fixture+"\n"+tt.body)
+		report, err := Scan(root)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(Check(report, reviewed(report))) == 0 {
+			t.Fatal("sidebar query allowed to write or publish", tt.body)
 		}
 	}
 }

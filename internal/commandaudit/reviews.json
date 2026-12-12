@@ -3877,9 +3877,9 @@
       "reason": "标识绑定运行、仓库路径及HEAD、页面实例、当前行模型输入和业务游标。 F1 2026-11-14: Delegate token to real owner plus explicit page identity; detached sessions cannot become command owners."
     },
     "internal/app/sidebar_order.go:*App.sortedRefs": {
-      "digest": "629493e89c89d9880e715bc873662b1941d25625cfdf1478da20e81c17cade78",
+      "digest": "8911acd0fa44242531cc01bc7426ff31720b631e4b998df090ad7a76883fe115",
       "kind": "execution",
-      "reason": "只在会话本地安装派生引用排序缓存，比较引用值、有效分组规则及相关收藏。结果只给Core行构建，无持久写入或执行。 F1 2026-11-14: Cache derived sort on page whose preferences formed key."
+      "reason": "只在会话本地安装派生引用排序缓存，比较引用值、有效分组规则及相关收藏。结果只给Core行构建，无持久写入或执行。 F1 2026-11-14: Cache derived sort on page whose preferences formed key. 引用快照和排序结果仅供构造侧栏行。共享前逐一核对引用、分组规则和影响排序的收藏集合，收藏校验输入按页更新，排序只写新副本。"
     },
     "internal/app/sidebar_order.go:*sidebarRefOrder.matches": {
       "digest": "bdbdee8a1547c888913efc301f70a94ec03fed44765d0f866e70b66362c1e289",
@@ -3937,9 +3937,9 @@
       "reason": "后台来源错误仅创建或更新占位，只有请求激活时选中。 启动失败保留原来源快照，复用占位或经统一入口安装，较晚的前台优先。 返回本次创建或复用的来源占位，供打开任务按实例确认前台显示。"
     },
     "internal/app/view.go:*App.buildSidebarRows": {
-      "digest": "54d45d10482453b5d200e8dc96b0c5fc49450114ac31d55868a89306bd8dc352",
+      "digest": "ae08aab82a103da0513c36547d74a35f81cd561ddfd42dc86e3e832672403dd2",
       "kind": "execution",
-      "reason": "从已排序的内部引用和脱离会话构建可见行；只修改临时折叠图层，不修改或泄漏原引用。 F1 2026-11-14: Build labels and expansion projection from page range/filter, retaining detached projection ownership."
+      "reason": "从已排序的内部引用和脱离会话构建可见行；只修改临时折叠图层，不修改或泄漏原引用。 F1 2026-11-14: Build labels and expansion projection from page range/filter, retaining detached projection ownership. 按已排序的引用分组，折起项仍经过可见性及过滤检查再计数。远程组默认值只写隔离的页面，从未改动传入的引用。"
     },
     "internal/app/repository_browser.go:*App.finishRepositoryBrowserSelection": {
       "digest": "dabaef47023606c862f827b6b57ef59fe5d5141621df51910ac4d708130ede6e",
@@ -7035,11 +7035,6 @@
       "digest": "7d191e55d6226c4bb8db1b4c872ddf3bba5d506282898851fd689815686da1f6",
       "kind": "lifecycle",
       "reason": "清除当前帧的组件展示标记，保留上个文档供帧末释放。 工作区帧在页面装配前协调前台固定比较的派生读取；原操作由正式 layout.panel 安装。"
-    },
-    "internal/app/sidebar_commands.go:*App.sidebarEffectiveCursor": {
-      "digest": "801a1cc0889467b0bb796d29ded6262ccfa1c58f8fdfd01660e5ac1e34193d78",
-      "kind": "execution",
-      "reason": "H13：纯rows+sidebarCursorIndex返回有效高亮，与requested cursor分离；查询不安装或执行。 F1 2026-11-14: Read requested cursor from projection page, no global cursor fallback."
     },
     "internal/app/file_picker_host.go:*App.captureFilePickerReading": {
       "digest": "ea587f3a7bf781ae44682d5bd24bb89615cfa23fb984504a00d2ac626ec572ed",
@@ -13565,6 +13560,31 @@
       "kind": "component",
       "reason": "用给定的原始变更、Git 行数和已展开区间生成折叠区与可见范围，不访问仓库、窗口、光标或命令。",
       "digest": "da7a49972d7732a59e81befb05c7931402771c25e8f0ea093ce52713816003c1"
+    },
+    "internal/app/keyboard_focus.go:sidebarCursorIndex": {
+      "kind": "execution",
+      "reason": "只读可见侧栏行，依次核对原有完整行键。空键无光标，找不到的旧键仍回落到首行。",
+      "digest": "4f917c74f55f75e720cb17cb19f376cbda8a305d0c6d03fd3e6df410d1b16a61"
+    },
+    "internal/app/keyboard_focus.go:sidebarKeyMatches": {
+      "kind": "execution",
+      "reason": "按四个字段的实际字节长度核对分隔符和全部内容，允许名称与路径内含冒号，不分配临时行键。",
+      "digest": "56745d42e784bb06c3fc757841ca8e2ed832a6473c3881c6dfaa1353def5ba23"
+    },
+    "internal/app/keyboard_focus.go:sidebarRowKey": {
+      "kind": "execution",
+      "reason": "只把分组、类型、目标与路径按原顺序用冒号连接，保留已保存的光标协议。",
+      "digest": "6700fff7cce4518f0936ad597ee9579af5d956cab3030a92f9f1632960962d0e"
+    },
+    "internal/app/page_sidebar_state.go:*App.pageSidebarState": {
+      "kind": "execution",
+      "reason": "一次读取指定页的侧栏投影，用同一份行和值键生成令牌与有效光标。偏好、折叠键及请求光标取自对应页面，查询不发布操作或改写选择。",
+      "digest": "1f60272ae65f65cb1b5790b711c3e5ffb01951885189d6e9af367cc70f8376f3"
+    },
+    "internal/app/sidebar_commands.go:sidebarEffectiveCursor": {
+      "kind": "execution",
+      "reason": "从给定的只读行和已请求的行键派生有效光标。只返回字符串，不向调用者暴露投影、页面或仓库。",
+      "digest": "076c5a8bb3a40c20fa57fb5ec2f46bba7d902c59d81c8517b90448f1aaa05803"
     }
   },
   "commands": {

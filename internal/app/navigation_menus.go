@@ -41,11 +41,13 @@ func (a *App) newNavigationMenuPlan(owner *session) *navigationMenuPlan {
 // copies detect replacements and in-place updates without encoding every ref
 // on pointer-driven frames.
 type navigationReferences struct {
-	byName       map[string]int
-	remoteGroups []string
-	refs         []gitread.Ref
-	worktrees    []gitread.Worktree
-	token        string
+	// One recent reference order for pages using the same snapshot.
+	sidebarRefOrder *sidebarRefOrder
+	byName          map[string]int
+	remoteGroups    []string
+	refs            []gitread.Ref
+	worktrees       []gitread.Worktree
+	token           string
 }
 
 func (s *session) referenceLookup() *navigationReferences {

@@ -1,0 +1,115 @@
+package app
+
+import (
+	"fmt"
+	"reflect"
+	"slices"
+	"strings"
+	"testing"
+)
+
+func TestSidebarOrderSharesOnlyMatchingSnapshots(t *testing.T) {
+	a, s := sidebarScaleFixture(4)
+	first, second, third, fourth := s.pages.At(0), s.pages.At(1), s.pages.At(2), s.pages.At(3)
+	s.pages.Select(first)
+	src := slices.Clone(s.refs)
+	a.cachedSidebarRows(s)
+	for _, p := range []*page{second, third, fourth} {
+		p.sideFilter = "a"
+	}
+	third.sideSort = "最近提交"
+	fourth.groupSort = map[string]sidebarOrder{"BRANCHES": {Order: "名称", StarredFirst: true}}
+	key := s.repo.Identity()
+	favorite := Bookmark{Kind: "branch", Target: "refs/heads/dev-0399"}
+	a.prefs.Stars[key] = []Bookmark{favorite}
+	for _, p := range []*page{second, third, fourth} {
+		before := capturePageSidebar(p)
+		state := a.pageSidebarState(s, p)
+		if state.Token != a.sidebarPageToken(s, p) || !reflect.DeepEqual(before, capturePageSidebar(p)) || s.current() != first {
+			t.Fatal("query changed page or token")
+		}
+	}
+	one, two := first.sidebarRefOrder, second.sidebarRefOrder
+	if one == nil || two == nil || one == two || &one.source[0] != &two.source[0] || &one.sorted[0] != &two.sorted[0] || &two.source[0] == &s.refs[0] {
+		t.Fatal("expected detached shared input and sorted references, but private validation state")
+	}
+	if !slices.Equal(s.refs, src) || &third.sidebarRefOrder.sorted[0] == &one.sorted[0] || third.sidebarRefOrder.sorted[0].Time != 399 || fourth.sidebarRefOrder.sorted[0].Name != favorite.Target {
+		t.Fatal("page-specific sorting lost or live references modified")
+	}
+	a.prefs.Stars[key] = nil
+	a.pageSidebarState(s, fourth)
+	if fourth.sidebarRefOrder.sorted[0].Name == favorite.Target {
+		t.Fatal("stale favorite order")
+	}
+	s.refs[0].OID = "changed"
+	a.cachedSidebarRows(s)
+	a.pageSidebarState(s, second)
+	if first.sidebarRefOrder.sorted[0].OID != "changed" || second.sidebarRefOrder.sorted[0].OID != "changed" || one.sorted[0].OID == "changed" || two.sorted[0].OID == "changed" {
+		t.Fatal("in-place refresh did not isolate old and new inputs")
+	}
+}
+
+func TestSidebarRowKeyExactFieldsAndEffectiveCursor(t *testing.T) {
+	input := []sideRow{
+		{},
+		{Group: "REMOTE / origin", Kind: "remote", Target: "a:b", Path: "file:line:3"},
+		{Group: "🧰", Kind: "工作区", Target: "a\x00b", Path: "/dir:name"},
+		{Group: "A", Kind: "B", Target: strings.Repeat("a", 1024), Path: "end"},
+	}
+	for i, row := range input {
+		key := fmt.Sprintf("%s:%s:%s:%s", row.Group, row.Kind, row.Target, row.Path)
+		if sidebarRowKey(row) != key || !sidebarKeyMatches(row, key) || sidebarCursorIndex(input, key) != i || sidebarEffectiveCursor(input, key) != key {
+			t.Fatal("row key changed", i)
+		}
+		for _, other := range []string{"", key + "x", "x" + key[1:], key[1:]} {
+			if sidebarKeyMatches(row, other) {
+				t.Fatal("partial match", i, other)
+			}
+		}
+	}
+	if sidebarEffectiveCursor(input, "") != "" || sidebarEffectiveCursor(input, "unknown") != sidebarRowKey(input[0]) || sidebarEffectiveCursor(nil, "missing") != "" {
+		t.Fatal("changed empty or stale cursor fallback")
+	}
+}
+
+func TestSidebarClosedGroupsCountMatchesWithoutInstallingDefaults(t *testing.T) {
+	a, s := sidebarScaleFixture(1)
+	p := s.current()
+	p.collapsed = nil
+	p.filterCollapsed = map[string]bool{"最近": true, "TAGS": true, "REMOTE / origin": true, "BRANCHES": true}
+	p.sideFilter = "Dev"
+	for i := range 16 {
+		a.prefs.Recent[s.repo.Identity()] = append(a.prefs.Recent[s.repo.Identity()], Bookmark{Label: fmt.Sprintf("DeV%d", i), Kind: "branch", Target: fmt.Sprint(i)})
+	}
+	rows, view := a.sidebarRowsSnapshot(s)
+	var headers []string
+	for _, r := range rows {
+		if !r.Header {
+			t.Fatal("closed group exposed child", r)
+		}
+		headers = append(headers, r.Label)
+	}
+	if !slices.Equal(headers, []string{"▸ 最近  8", "▸ BRANCHES  400", "▸ REMOTE / origin  400"}) || p.collapsed != nil || !view.closed("BRANCHES") {
+		t.Fatal(headers, p.collapsed, view)
+	}
+	rows[0].Label = "mutated"
+	view.filterCollapsed["BRANCHES"] = false
+	next, fresh := a.sidebarRowsSnapshot(s)
+	if next[0].Label == "mutated" || !fresh.closed("BRANCHES") {
+		t.Fatal("public rows share writable data")
+	}
+	p.sideFilter = "missing-xyz"
+	none, empty := a.sidebarRowsSnapshot(s)
+	if len(none) != 0 || p.collapsed != nil || !empty.collapsed["REMOTE / origin"] {
+		t.Fatal("empty group or detached default changed", none, empty)
+	}
+	p.sideFilter = ""
+	p.collapsed = map[string]bool{"BRANCHES": false, "TAGS": false, "REMOTE / origin": false}
+	p.sideMode = "仅引用"
+	p.scopeRefs = map[string]bool{s.refs[0].Name: true}
+	p.hidden = map[string]bool{s.refs[0].Name: true}
+	p.included = map[string]bool{s.refs[0].Name: true}
+	if len(a.sideRows(s)) != 0 {
+		t.Fatal("hidden references must stay hidden in scoped rows")
+	}
+}

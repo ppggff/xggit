@@ -304,9 +304,8 @@ func (a *App) applySidebarInteraction(e *uiCommandExecution) error {
 	return nil
 }
 
-func (a *App) sidebarEffectiveCursor(owner *session) string {
-	rows, _ := a.sidebarRowsSnapshot(owner)
-	if index := sidebarCursorIndex(rows, owner.current().sideCursorKey); index >= 0 {
+func sidebarEffectiveCursor(rows []sideRow, requested string) string {
+	if index := sidebarCursorIndex(rows, requested); index >= 0 {
 		return sidebarRowKey(rows[index])
 	}
 	return ""
