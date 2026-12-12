@@ -1,11 +1,13 @@
 package app
 
 import (
+	"cmp"
 	"path/filepath"
-	"sort"
+	"slices"
 
 	"github.com/egoist/mygo/ui"
 	"xggit/internal/gitread"
+	"xggit/internal/historyrow"
 )
 
 type refBadge struct {
@@ -23,40 +25,98 @@ func (b refBadge) historyKey() string {
 	return b.target
 }
 
-// Build once per history frame, rather than scanning every ref for every row.
-func commitBadges(s *session) map[string][]refBadge {
-	out := map[string][]refBadge{}
-	refs := map[string]gitread.Ref{}
-	folded := map[string]bool{}
-	for _, r := range s.refs {
-		refs[r.Name] = r
-	}
-	for _, r := range s.refs {
-		if up, ok := refs[r.Upstream]; r.Kind == "branch" && ok && up.Kind == "remote" && r.OID != "" && up.OID == r.OID {
-			folded[up.Name] = true
+type trackingRole uint8
+
+// Resolve upstream pairs once per complete reference snapshot. A local
+// branch and its remote share a badge only when their tips agree.
+const (
+	trackingBranch trackingRole = iota + 1
+	trackedRemote
+)
+
+func (refs *navigationReferences) trackingUpstreams() []trackingRole {
+	var tracking []trackingRole
+	for i, r := range refs.refs {
+		if r.Kind != "branch" || r.OID == "" {
+			continue
 		}
+		j, ok := refs.byName[r.Upstream]
+		if !ok || refs.refs[j].Kind != "remote" || refs.refs[j].OID != r.OID {
+			continue
+		}
+		if tracking == nil {
+			tracking = make([]trackingRole, len(refs.refs))
+		}
+		tracking[i], tracking[j] = trackingBranch, trackedRemote
 	}
-	for _, r := range s.refs {
-		if r.Kind == "remote" && folded[r.Name] {
+	return tracking
+}
+
+func sortCommitBadges(rows []refBadge) {
+	if len(rows) < 2 {
+		return
+	}
+	slices.SortStableFunc(rows, func(a, b refBadge) int {
+		if a.priority != b.priority {
+			return cmp.Compare(a.priority, b.priority)
+		}
+		return cmp.Compare(a.label, b.label)
+	})
+}
+
+func visibleCommitBadges(s *session, doc historyrow.Document) map[string][]refBadge {
+	if doc.Count() == 0 {
+		return nil
+	}
+	out := make(map[string][]refBadge, min(doc.Count(), len(s.refs)))
+	visitCommitBadges(s, func(id string) bool {
+		_, ok := doc.Index(id)
+		return ok
+	}, func(b refBadge) { out[b.oid] = append(out[b.oid], b) })
+	for _, badges := range out {
+		sortCommitBadges(badges)
+	}
+	return out
+}
+
+func commitRowBadges(s *session, oid string) []refBadge {
+	var out []refBadge
+	visitCommitBadges(s, func(id string) bool { return id == oid }, func(b refBadge) { out = append(out, b) })
+	sortCommitBadges(out)
+	return out
+}
+
+func visitCommitBadges(s *session, include func(string) bool, add func(refBadge)) {
+	source := s.referenceLookup()
+	tracking := source.tracking
+	branch := "refs/heads/" + s.repo.Branch
+	for i, r := range source.refs {
+		if !include(r.OID) {
+			continue
+		}
+		// Resolve by name as in the tracking lookup, including duplicate names.
+		if tracking != nil && r.Kind == "remote" && tracking[source.byName[r.Name]] == trackedRemote {
 			continue
 		}
 		priority := 2
-		if r.Kind == "remote" {
+		switch {
+		case r.Name == branch:
+			priority = 1
+		case r.Kind == "remote":
 			priority = 3
-		}
-		if r.Kind == "tag" {
+		case r.Kind == "tag":
 			priority = 4
 		}
-		if r.Name == "refs/heads/"+s.repo.Branch {
-			priority = 1
-		}
 		b := refBadge{label: refLabel(r.Name), kind: r.Kind, target: r.Name, priority: priority, oid: r.OID}
-		if r.Kind == "branch" && folded[r.Upstream] && refs[r.Upstream].OID == r.OID {
+		if tracking != nil && tracking[i] == trackingBranch {
 			b.upstream = r.Upstream
 		}
-		out[r.OID] = append(out[r.OID], b)
+		add(b)
 	}
-	currentBranch := refs["refs/heads/"+s.repo.Branch]
+	var currentBranch gitread.Ref
+	if i, ok := source.byName[branch]; ok {
+		currentBranch = source.refs[i]
+	}
 	headBadge := func(oid string) refBadge {
 		badge := refBadge{label: "HEAD", kind: "worktree", target: oid, path: s.repo.Path, branch: s.repo.Branch, oid: oid}
 		if badge.branch != "" && (currentBranch.Kind != "branch" || currentBranch.OID != oid) {
@@ -65,28 +125,22 @@ func commitBadges(s *session) map[string][]refBadge {
 		return badge
 	}
 	hasHead := false
-	for _, w := range s.worktrees {
-		badge := refBadge{label: "WT: " + filepath.Base(w.Path), kind: "worktree", target: w.Head, path: w.Path, priority: 5, oid: w.Head}
-		if w.Path == s.repo.Path {
-			badge = headBadge(w.Head)
-			hasHead = hasHead || w.Head == s.repo.Head
+	for _, w := range source.worktrees {
+		if !include(w.Head) {
+			continue
 		}
-		out[w.Head] = append(out[w.Head], badge)
+		if w.Path == s.repo.Path {
+			add(headBadge(w.Head))
+			hasHead = hasHead || w.Head == s.repo.Head
+		} else {
+			add(refBadge{label: "WT: " + filepath.Base(w.Path), kind: "worktree", target: w.Head, path: w.Path, priority: 5, oid: w.Head})
+		}
 	}
-	if !hasHead && s.repo.Head != "" {
-		out[s.repo.Head] = append(out[s.repo.Head], headBadge(s.repo.Head))
+	if !hasHead && s.repo.Head != "" && include(s.repo.Head) {
+		add(headBadge(s.repo.Head))
 	}
-	for id := range out {
-		sort.SliceStable(out[id], func(i, j int) bool {
-			a, b := out[id][i], out[id][j]
-			if a.priority != b.priority {
-				return a.priority < b.priority
-			}
-			return a.label < b.label
-		})
-	}
-	return out
 }
+
 func badgeColors(kind string) (ui.Color, ui.Color) {
 	switch kind {
 	case "tracking":

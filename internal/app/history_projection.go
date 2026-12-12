@@ -298,10 +298,6 @@ func (a *App) projectHistory(c *ui.Context, s *session, p *page) historyFrame {
 	cached := a.historyRows.slot(owner)
 	rebuildRows := cached.key != rowKey || !p.historyJob.busy && cached.generation != p.historyJob.seq
 	if rebuildRows {
-		badges := map[string][]historyview.Badge{}
-		for id, refs := range commitBadges(s) {
-			badges[id] = a.historyBadgeValues(c, refs)
-		}
 		subject, author := p.historyFieldMatcher("subject"), p.historyFieldMatcher("author")
 		var doc historyrow.Document
 		if comparing {
@@ -311,6 +307,11 @@ func (a *App) projectHistory(c *ui.Context, s *session, p *page) historyFrame {
 			// History installations and folds replace the entire graph.
 			// Share only the immutable rows and index of this generation.
 			doc = historyrow.FromPublished(p.graph, historyProjection(p).index, p.canFold, p.folds, subject, author)
+		}
+		groups := visibleCommitBadges(s, doc)
+		badges := make(map[string][]historyview.Badge, len(groups))
+		for id, refs := range groups {
+			badges[id] = a.historyBadgeValues(c, refs)
 		}
 		style := historyview.CommitStyle{Projection: projection, Head: s.repo.Head, Short: hashLength(a.prefs.HashLength), Palette: palette, Text: historyTextFormat(c.Locale()), Now: now, Shared: shared}
 		*cached = historyRowsProjection{owner: owner, key: rowKey, model: historyview.NewCommitRows(doc, style, badges), commits: &doc}

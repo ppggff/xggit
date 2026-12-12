@@ -130,7 +130,7 @@ func (b *historyCommandBridge) describeMenu(request historycommand.MenuRequest) 
 	if request.Column != "reference" && request.Column != "graph" && request.Column != "subject" && request.Column != "author" && request.Column != "date" && request.Column != "id" {
 		return historyview.NewMenu("", nil, "未知历史列")
 	}
-	badges := commitBadges(b.frame.owner)[co.OID]
+	badges := commitRowBadges(b.frame.owner, co.OID)
 	var items []historyview.MenuItem
 	if request.Column == "reference" {
 		items = nil

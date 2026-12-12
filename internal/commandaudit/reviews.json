@@ -7167,9 +7167,9 @@
       "reason": "H15：压缩原候选/投影/base/序列/来源校验；先安装组件pose再发唯一history.select，只按实际selection.applied收据确认接受。 第三批边界补审：节点replace目标转换单元素Commits后仍经原history.select正式执行；保留原帧准入、序列、选择token与receipt确认。 合同见docs/ui-polish-batch3-2026-11-13.md。"
     },
     "internal/app/history_command_port.go:*historyCommandBridge.describeMenu": {
-      "digest": "5bb04b8aa5e5666e3e8ec88e56be5095e8c3d402be75873f85eb910b9dcd49b1",
+      "digest": "3ae3c6c3dc01a583aa41c2becac1a65ea2ce13106934f45648cbc5176b62ffb7",
       "kind": "execution",
-      "reason": "仅原生打开后按提交与列描述菜单；引用菜单用原行及投影共用的引用键匹配，工作区键取路径。原scope、原选择与可执行键仍封存。 菜单按原快照的提交索引读取独立副本，保留原页面、选择及引用目标校验。 只向图列的原历史菜单加间距子菜单，绝对值与逐点按钮沿原 scope、视图和选集校验提交既有请求。 保留原提交与菜单作用域。自定义间距按原键授权有限数值，列头开关只作为原生组件操作，不入可执行键集。"
+      "reason": "仅原生打开后按提交与列描述菜单；引用菜单用原行及投影共用的引用键匹配，工作区键取路径。原scope、原选择与可执行键仍封存。 菜单按原快照的提交索引读取独立副本，保留原页面、选择及引用目标校验。 只向图列的原历史菜单加间距子菜单，绝对值与逐点按钮沿原 scope、视图和选集校验提交既有请求。 保留原提交与菜单作用域。自定义间距按原键授权有限数值，列头开关只作为原生组件操作，不入可执行键集。 有效帧中按原行键查明提交后只收集该提交的徽标，继续核对引用键、路径和原菜单的冻结请求。"
     },
     "internal/app/history_command_port.go:*historyCommandBridge.chooseMenu": {
       "digest": "1316d734411ef46b90a031a25c40722deb781fd9729a00977c102e6fcf44b321",
@@ -7248,8 +7248,8 @@
     },
     "internal/app/history_projection.go:*App.projectHistory": {
       "kind": "execution",
-      "digest": "3247b66007d55f5181054856cf3e985dcafcaf6061af5617e724220db9f228c3",
-      "reason": "历史表格先按共同投影确定基础行，再统一绑定过滤、定位及点击字段。比较搜索与仓库历史查询独立。 提交表格投影独立字体标量，普通、筛选和比较继续共用原行模型。 普通列表使用同一代只读图行和按提交 ID 建立的索引。折叠与匹配状态各自复制，比较视图单独冻结，祖先高亮仅在行序完全一致时复用索引。原菜单、选择与命令门禁不变。 只读表格使用本次发布的行号索引。折叠后按完整提交 ID 核对祖先高亮，旧表格、选择和命令不迁移。 按同一代完整布局生成历史文档。普通页只共享已发布的数据，比较页仍复制行、父列表和折叠状态。可见连线只读计算，不改变命令、光标或阅读锚点。 只向当前普通历史投影提供同一代不可变图。可见行与完整提交相符且有序时沿现有边高亮，折叠或不符时按完整父关系列表计算。保留原缓存上限、命令令牌和比较分支。 共享已发布的图与索引，保留条件显隐、文件历史选项和多选计数。正文提示不请求额外读取。"
+      "digest": "e03510ee0423d3c5492c91b70a4117d6eaa56473dd19f01d5ae5806465038f18",
+      "reason": "历史表格先按共同投影确定基础行，再统一绑定过滤、定位及点击字段。比较搜索与仓库历史查询独立。 提交表格投影独立字体标量，普通、筛选和比较继续共用原行模型。 普通列表使用同一代只读图行和按提交 ID 建立的索引。折叠与匹配状态各自复制，比较视图单独冻结，祖先高亮仅在行序完全一致时复用索引。原菜单、选择与命令门禁不变。 只读表格使用本次发布的行号索引。折叠后按完整提交 ID 核对祖先高亮，旧表格、选择和命令不迁移。 按同一代完整布局生成历史文档。普通页只共享已发布的数据，比较页仍复制行、父列表和折叠状态。可见连线只读计算，不改变命令、光标或阅读锚点。 只向当前普通历史投影提供同一代不可变图。可见行与完整提交相符且有序时沿现有边高亮，折叠或不符时按完整父关系列表计算。保留原缓存上限、命令令牌和比较分支。 共享已发布的图与索引，保留条件显隐、文件历史选项和多选计数。正文提示不请求额外读取。 确定普通历史或比较文档后只为其索引中的提交生成徽标。未见的提交不创建样式和提示，完整引用与工作树仍参与配对和令牌校验。"
     },
     "internal/app/history_projection_details.go:*App.historyDetails": {
       "digest": "efcde83c26b77c2e667c91bbae610bee1b70c050aa14f839b5d94be54988974e",
@@ -13223,8 +13223,8 @@
     },
     "internal/app/navigation_menus.go:*session.referenceLookup": {
       "kind": "execution",
-      "reason": "为同一份引用和工作区快照保存名称和远端分组索引，输入发生就地修改时重建。",
-      "digest": "6a10120f8f3c48dfe526ad3b3d1526053393f3be71f1a1f7ef7928ce9aa22439"
+      "reason": "为同一份引用和工作区快照保存名称和远端分组索引，输入发生就地修改时重建。 用完整名称索引生成与引用位置一一对应的上游配对标记，持有它的仍是同一份按值核对的只读快照。",
+      "digest": "7c88ed4028be1c78dc7620b2fac9a0ae13e0643503c82280bd326824ee21f0bd"
     },
     "internal/app/ui_state_observation.go:*page.navigationQueryToken": {
       "kind": "execution",
@@ -13585,6 +13585,31 @@
       "kind": "execution",
       "reason": "从给定的只读行和已请求的行键派生有效光标。只返回字符串，不向调用者暴露投影、页面或仓库。",
       "digest": "076c5a8bb3a40c20fa57fb5ec2f46bba7d902c59d81c8517b90448f1aaa05803"
+    },
+    "internal/app/refs.go:*navigationReferences.trackingUpstreams": {
+      "kind": "execution",
+      "reason": "仅在快照的完整名称索引内核对远端类型和非空、相同的提交 ID。多个本地分支可共用同一个远端，未配对时不分配标记。",
+      "digest": "a3ac440e3c2f816b1e261a674e66f380327d0aa14fab08b2af368686a311baad"
+    },
+    "internal/app/refs.go:sortCommitBadges": {
+      "kind": "execution",
+      "reason": "只对刚收集的徽标按原优先级及标签稳定排序，同名工作树的相对顺序不变。",
+      "digest": "e6bc9a20f204cc4cd9dd2b8db384cad80246fa76d7dc0a1d43033529bf7b293d"
+    },
+    "internal/app/refs.go:visitCommitBadges": {
+      "kind": "execution",
+      "reason": "同步读取已校验的引用、工作树与当前 HEAD。对命中的提交构造值，局部筛选和收集函数只在本次调用内执行，不保留回调或发送命令。",
+      "digest": "4f642bb85ea3f8ebe928e92e953f5b563add58af84da0aa36409cbd22e2ba647"
+    },
+    "internal/app/refs.go:visibleCommitBadges": {
+      "kind": "execution",
+      "reason": "按当前不可变历史文档的完整提交索引筛选，普通、折叠和比较窗口分别得到独立的徽标组，不改写来源。",
+      "digest": "4b2350753db3351dafd50a67f12239aafbfe9bed02bfa524922c0d4bacc06b1a"
+    },
+    "internal/app/refs.go:commitRowBadges": {
+      "kind": "execution",
+      "reason": "仅对指定的完整提交 ID 收集新徽标值，使用与表格相同的排序及上游逻辑，不创建菜单或持有操作权限。",
+      "digest": "059e2fc23cc86f4b0f39c57f227d698877e27de40f4c8b9821d75ef05131ae90"
     }
   },
   "commands": {

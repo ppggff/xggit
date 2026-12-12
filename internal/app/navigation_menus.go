@@ -44,6 +44,7 @@ type navigationReferences struct {
 	// One recent reference order for pages using the same snapshot.
 	sidebarRefOrder *sidebarRefOrder
 	byName          map[string]int
+	tracking        []trackingRole
 	remoteGroups    []string
 	refs            []gitread.Ref
 	worktrees       []gitread.Worktree
@@ -64,6 +65,7 @@ func (s *session) referenceLookup() *navigationReferences {
 		for id := range groups {
 			next.remoteGroups = append(next.remoteGroups, id)
 		}
+		next.tracking = next.trackingUpstreams()
 		*cached = next
 	}
 	return cached
