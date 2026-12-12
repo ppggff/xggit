@@ -47,19 +47,19 @@ func (a *App) projectFileBodySurface(c *ui.Context, s *session, p *page) (fileBo
 		return a.projectArtifactSurface(c, f), nil
 	}
 	text := func(key string) string { return tr(c, key) }
-	v := filebodyview.Surface{Path: p.currentPath, BasePath: filepath.Base(p.currentPath), Loading: p.loadingSnapshot, FileMenuLabel: text("文件操作"), OptionsLabel: text("本页查看选项"), SeparatorLabel: text("文件工具栏分隔线"), Zoom: p.zoom, ImageX: p.imageX, ImageY: p.imageY, Markdown: p.preview == 2 && p.md != nil && strings.EqualFold(filepath.Ext(p.currentPath), ".md"), TOC: p.preview == 2 && p.md != nil && strings.EqualFold(filepath.Ext(p.currentPath), ".md"), HasImage: p.preview == 2 && p.hasImage()}
+	v := filebodyview.Surface{Path: p.currentPath, PathHint: p.pathHints[p.currentPath], BasePath: filepath.Base(p.currentPath), Loading: p.loadingSnapshot, FileMenuLabel: text("文件操作"), OptionsLabel: text("本页查看选项"), SeparatorLabel: text("文件工具栏分隔线"), Zoom: p.zoom, ImageX: p.imageX, ImageY: p.imageY, Markdown: p.preview == 2 && p.md != nil && strings.EqualFold(filepath.Ext(p.currentPath), ".md"), TOC: p.preview == 2 && p.md != nil && strings.EqualFold(filepath.Ext(p.currentPath), ".md"), HasImage: p.preview == 2 && p.hasImage()}
 	if v.Path == "" {
 		v.BasePath = ""
 	}
 	if file := p.file; file.Path == p.currentPath && file.Stats != nil {
 		if file.Stats.Binary {
 			v.FileStats = text("二进制")
-		} else {
+		} else if file.Stats.Added != 0 || file.Stats.Deleted != 0 {
 			v.FileStats = fmt.Sprintf("+%d −%d", file.Stats.Added, file.Stats.Deleted)
 		}
 	}
 	v.ImageData = p.bodyImageData
-	v.Panel = f.control(text("文件"), text("显示/收起文件栏"), "panel", "layout.panel", uiCommandArgs{Panel: "files", Visible: uiBool(p.filesHidden)}, false, false)
+	v.Panel = f.control(text("文件"), text("显示/收起文件栏"), "panel", "layout.panel", uiCommandArgs{Panel: "files", Visible: uiBool(p.filesHidden)}, false, p.filesHidden)
 	path := f.item(text("复制文件路径"), "clipboard.copy", uiCommandArgs{Kind: "path", Target: p.currentPath}, p.currentPath == "", false)
 	if request, ok := f.requests[path.Key]; ok {
 		delete(f.requests, path.Key)
@@ -133,6 +133,7 @@ func (a *App) projectFileBodySurface(c *ui.Context, s *session, p *page) (fileBo
 	if p.preview != 0 && (p.comparison.Old != "" || p.scope == "conflicts") {
 		labels := []string{text("新版本"), text("旧版本")}
 		if p.scope == "conflicts" {
+			v.SidesLabel = text("版本")
 			labels = []string{text("工作区"), text("共同基准"), text("我方"), text("对方")}
 		}
 		for i, side := range availableFileSides(p) {
@@ -145,11 +146,44 @@ func (a *App) projectFileBodySurface(c *ui.Context, s *session, p *page) (fileBo
 	}
 	if p.message != "" {
 		v.Message = text(p.message)
-		if p.kind == "working" && p.message == "此范围没有文件改动" {
-			v.Message = fmt.Sprintf(text("%s范围内没有文件改动"), text(worktreeCommentScopeLabel(p.scope)))
+		if modes, ok := strings.CutPrefix(p.message, "文件模式 · "); ok {
+			v.Message = text("文件模式") + " · " + modes
+		}
+		if p.message == "文件重命名" || p.message == "文件重命名 · 内容未变" {
+			v.Message = p.file.OldPath + " → " + p.file.Path + " · " + text(p.message)
+		}
+		if p.message == "二进制文件 · 无文本差异预览" {
+			v.FileStats = ""
+		}
+		if p.kind == "working" && !p.detailJob.busy && p.detailJob.err == "" && p.message == "此范围没有文件改动" {
+			v.EmptyTitle = fmt.Sprintf(text("%s范围内没有文件改动"), text(worktreeCommentScopeLabel(p.scope)))
+			v.Message = ""
+			counts := p.visibleWorkingCounts()
+			if len(counts) == 5 && counts["staged"] == 0 && counts["unstaged"] == 0 && counts["untracked"] == 0 && counts["conflicts"] == 0 && counts["all"] == 0 {
+				v.EmptyTitle = text("工作区干净")
+				v.Message = text("没有待提交的文件")
+			} else if counts["all"] > 0 && p.scope != "all" {
+				if p.scope == "conflicts" {
+					v.EmptyTitle = text("没有冲突")
+				}
+				label := fmt.Sprintf(text("查看全部 %d 个文件"), counts["all"])
+				v.EmptyAction = f.control(label, label, "", "comparison.configure", uiCommandArgs{Scope: "all"}, false, false)
+			}
 		}
 	}
 	v.HideContent = p.fileJob.busy && !hasDisplayedFile(p) || p.fileJob.err != "" && !p.hasDiff() && !p.hasSource() && p.module == nil && !p.hasImage() || len(p.files) == 0
+	if p.message == "新增空文件 · 0 字节" || p.message == "删除空文件 · 0 字节" || p.message == "二进制文件 · 无文本差异预览" {
+		v.HideContent = true
+		v.Views = nil
+		v.Markdown = false
+		v.TOC = false
+	}
+	if p.kind == "working" && p.fileFilter != "" && len(p.roots) == 0 && len(p.files) > 0 && !p.loadingSnapshot && v.Error == "" && !p.detailJob.busy && !p.fileJob.busy {
+		v.EmptyTitle = text("没有匹配的文件")
+		v.EmptyAction = f.control(text("清除文件过滤"), text("清除文件过滤"), "", "files.filter", uiCommandArgs{Query: uiText("")}, false, false)
+		v.HideContent = true
+		v.Message = ""
+	}
 	if p.module != nil {
 		a.projectFileBodyModule(c, &f, &v)
 	}

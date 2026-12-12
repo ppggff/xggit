@@ -161,7 +161,7 @@ func (p *pane) table(c *ui.Context, v historyview.Values, width float32) {
 					anchor := ui.RichText(c, historySpans(title, matches, frame.Style().HighlightBackground, frame.Style().Highlight)...).SingleLine().Ellipsis("…").MinWidth(0).Shrink(1).Description(row.MessageTooltip + "\n" + row.Author + " · " + row.OID)
 					anchor.PassThrough()
 					p.hover(c, anchor, row, nil)
-					p.badges(c, row, cellWidth)
+					p.badges(c, row, title, cellWidth)
 					ui.Box(c).Grow(1)
 				})
 			case "author":

@@ -267,7 +267,7 @@ func (a *App) projectHistory(c *ui.Context, s *session, p *page) historyFrame {
 			v.LoadControls = append(v.LoadControls, f.control(f.tr("仅显示比较项"), "", "layout.panel", uiCommandArgs{Panel: "comparison-items", Visible: uiBool(true)}, false, false))
 		}
 	} else if p.selected.Len() > 2 {
-		v.SelectionWarning = f.tr("请选择恰好两个提交进行比较")
+		v.SelectionWarning = fmt.Sprintf(f.tr("已选 %d 个提交 · 选 1 个查看详情，选 2 个比较"), p.selected.Len())
 	}
 	if len(p.commits) == 0 && !p.historyJob.busy && p.historyJob.err == "" {
 		v.Empty = f.tr("没有匹配的提交 · 调整搜索或筛选条件")

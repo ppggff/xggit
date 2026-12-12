@@ -276,3 +276,15 @@ Diff 的纵向偏移使用窗口逻辑点。相同布局恢复保存的偏移；
 | 类型菜单、侧栏与空列表 | 类型筛选和光标只存在于弹层，默认关闭。已确认查询按跳转面板或历史页恢复。侧栏名称展示依赖页面过滤与原引用，焦点提示跟随实际列表 | `navigation.input`、`search.input`、`ui.focus`。查看 `navigator`、`focus.region` 及页面 `sidebar`、`inputDrafts` |
 | 模板、页签和图间距 | 模板目标及列表位置沿用应用命令库。重启直接安装阅读位置，布局变化不更换命令。页面选择沿用仓库标签。间距属于应用偏好，默认 24 点，错误输入只留在本次弹窗 | `commands.library.select`、`commands.definition.editor`、`page.activate`、`history.graph.spacing`。查看 `commandLibrary`、`commandDefinitions`、`activePage`、`layout.graphLaneSpacing` |
 | 行内草稿、通知、提交浮层 | 草稿仍由仓库、页面和原文件行锚点恢复，输入高度根据可用宽度重算。通知记录按应用恢复，提交浮层默认关闭，无恢复复制操作 | `collaboration.draft`、`collaboration.view`、`notification.history`、`clipboard.copy`。查看 `collaboration`、`notifications` 和页面 `commit` |
+
+## 变更与工作区辨识
+
+本轮不增加设置或稳定命令。以下字段属于 ui.state.repositories[].pages[]。重启、切页、切文件沿用页面及文件既有恢复合同，直接安装已保存的目标，不重放选择、导航、复制或清除操作。
+
+| 对象 | 命令与状态 | 默认和恢复 |
+| --- | --- | --- |
+| 文件名、统计与变更说明 | files.layout、file.select、files.filter、clipboard.copy，对应 filesView.layout、filesView.filter、file、contentMessage | 后缀与提示由当前清单和所读文件派生，默认过滤为空，清除过滤显式提交空查询。 |
+| 选择、引用及比较 | history.select、comparison.swap、comparison.configure、history.locate，对应 selectionState.count、selectedCommits、comparison、comparisonOptions.parent | 数量、折叠引用和当前基准随已有选择和父序号重建。菜单切换基准，链接定位历史，两者各自生效。 |
+| 身份和父提交 | layout.panel、identity.search、clipboard.copy，对应 commit、comparisonOptions 和命令回执 | 只读提示不保存，复制父提交沿用 kind=hash 和完整目标。无关或失效目标沿原准入拒绝。 |
+| 工作区范围和重名页签 | workspace.open、page.activate、comparison.configure，对应 id、title、scope、workingCounts | 新页默认未暂存，范围随页面恢复。修饰标题不覆盖原始标题。workingCounts 是只读快照，键为 staged、unstaged、untracked、conflicts、all。默认未知，不持久化，重新读取清单后可用，缺失键不代表零。查看全部仅由用户主动选择。 |
+| 冲突文件 | file.side，对应 availableFileSides、reading.side、reading.sourceRevision | 文件默认工作区版本，切换沿用已有阅读恢复规则。缺失的版本显示原缺失提示，选择不解决冲突。 |

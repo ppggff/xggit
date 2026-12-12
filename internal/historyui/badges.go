@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"github.com/egoist/mygo/ui"
 	"strings"
+
 	"time"
 	"xggit/internal/historycommand"
 	"xggit/internal/historyview"
@@ -152,15 +153,34 @@ func (p *pane) hover(c *ui.Context, anchor ui.Element, row historyview.Row, badg
 		}
 	})
 }
-func (p *pane) badges(c *ui.Context, row historyview.Row, width float32) {
+func (p *pane) badges(c *ui.Context, row historyview.Row, title string, width float32) {
 	if len(row.Badges) == 0 {
 		return
 	}
-	budget := max(float32(0), width-min(float32(180), width*.35))
+	subject, _ := c.MeasureText(0, ui.Span{Text: title, Size: c.Theme().FontSize})
+	budget := max(float32(0), width-min(subject+12, width*.63))
 	used := float32(0)
 	shown := []int{}
 	widths := map[int]float32{}
-	for i, badge := range row.Badges {
+	// Keep HEAD and the first branch in place. Give tags a turn before
+	// spending the remaining width on additional branch aliases.
+	order := make([]int, 0, len(row.Badges))
+	branch := -1
+	for i, b := range row.Badges {
+		if strings.HasPrefix(b.Label, "HEAD") || b.Icon == "tag" {
+			order = append(order, i)
+		} else if branch < 0 {
+			branch = i
+			order = append(order, i)
+		}
+	}
+	for i, b := range row.Badges {
+		if i != branch && b.Icon != "tag" && !strings.HasPrefix(b.Label, "HEAD") {
+			order = append(order, i)
+		}
+	}
+	for _, i := range order {
+		badge := row.Badges[i]
 		label := badge.Label
 		if badge.Icon == "tag" {
 			label = strings.TrimPrefix(label, "tag: ")

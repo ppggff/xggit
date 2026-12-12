@@ -57,6 +57,26 @@ func (a *App) detailFrameToken(s *session, p *page) string {
 	d := renderedDetailPage(p)
 	return preferenceKey([]any{a.detailScene(s, p), p.selected.revision, p.commit.OID, p.comparison, p.comparisonOnly, p.comparisonHistoryObservation(), p.scope, p.parent, p.stashPart, requestedDetailMode(p), p.currentPath, p.infoOpen, p.collaboration.Open, p.filesHidden, p.detailsHidden, p.detailFocus, p.infoReadingVersion, p.restore != nil, p.restoreIdentity != nil, p.restoreDetail != nil, p.selectionPending, p.detailJob.seq, p.detailJob.busy, p.fileJob.seq, p.fileJob.busy, p.historyJob.seq, p.historyJob.busy, infoDocumentIdentity(d), d.loadingSnapshot, a.prefs.History, a.prefs.Files, a.layoutSize("commit-info", p), a.prefs.HashLength, bookmarkIndex(a.prefs.Stars[s.repo.Identity()], Bookmark{Kind: "commit", Target: d.commit.OID})})
 }
+func (a *App) parentShort(id string, parents []string) string {
+	n := len(a.short(id))
+	for _, other := range parents {
+		if other == id {
+			continue
+		}
+		for n < len(id) && strings.HasPrefix(other, id[:n]) {
+			n++
+		}
+	}
+	return id[:n]
+}
+
+func (p *page) visibleWorkingCounts() map[string]int {
+	if p.kind != "working" || p.loadingSnapshot || p.detailJob.busy || p.detailJob.err != "" || p.externalDirty || p.refreshPending {
+		return nil
+	}
+	return p.workingCounts
+}
+
 func (a *App) projectDetail(c *ui.Context, s *session, p *page, includeCommitInfo bool) detailFrame {
 	d := renderedDetailPage(p)
 	f := detailFrame{owner: s, page: p, display: d, guard: a.historyOwnerGuard(s, p), scene: a.detailScene(s, p), token: a.detailFrameToken(s, p), requests: map[string]UICommandRequest{}}
@@ -141,8 +161,11 @@ func (a *App) projectDetail(c *ui.Context, s *session, p *page, includeCommitInf
 		choices = append(choices, detailview.Choice{Group: group, Control: item})
 	}
 	if v.Working {
-		for i, scope := range []string{"staged", "unstaged", "untracked", "conflicts", "all"} {
-			addChoice("working", []string{"已暂存", "未暂存", "未跟踪", "冲突", "整体"}[i], "comparison.configure", uiCommandArgs{Scope: scope}, d.scope == scope)
+		for _, scope := range []string{"staged", "unstaged", "untracked", "conflicts", "all"} {
+			addChoice("working", worktreeCommentScopeLabel(scope), "comparison.configure", uiCommandArgs{Scope: scope}, d.scope == scope)
+			if n, ok := d.visibleWorkingCounts()[scope]; ok {
+				choices[len(choices)-1].Control.Count = strconv.Itoa(n)
+			}
 		}
 	} else {
 		for i, mode := range []string{"changes", "tree"} {
@@ -169,7 +192,7 @@ func (a *App) projectDetail(c *ui.Context, s *session, p *page, includeCommitInf
 	if !v.Working && len(d.stashParts) == 0 && len(d.commit.Parents) > 1 && d.selected.Len() != 2 && (d.kind != "compare" || d.comparisonInspection != nil) {
 		v.ParentMenu = detailview.Control{Key: "parents", Label: fmt.Sprintf(tr(c, "父版本 %d"), d.parent+1)}
 		for i, id := range d.commit.Parents {
-			addMenu("parent", fmt.Sprintf(tr(c, "父 %d · %s"), i+1, a.short(id)), "comparison.configure", uiCommandArgs{Parent: strconv.Itoa(i + 1)}, false)
+			addMenu("parent", fmt.Sprintf(tr(c, "父 %d · %s"), i+1, a.parentShort(id, d.commit.Parents)), "comparison.configure", uiCommandArgs{Parent: strconv.Itoa(i + 1)}, false)
 			menus[len(menus)-1].Control.Selected = d.parent == i
 		}
 	}
@@ -236,17 +259,26 @@ func (a *App) projectDetail(c *ui.Context, s *session, p *page, includeCommitInf
 		addMenu(role, "复制邮箱", "clipboard.copy", uiCommandArgs{Kind: role + "-email", Target: d.commit.OID}, email == "")
 	}
 	parents := []detailview.Parent{}
-	for _, id := range d.commit.Parents {
+	for i, id := range d.commit.Parents {
 		// Parent links keep the existing main-history destination, fixed here.
 		item := control("", "", "history.locate", uiCommandArgs{Page: s.pages.At(0).id, Worktree: s.repo.Path, Target: id}, disabled)
-		parents = append(parents, detailview.Parent{Label: tr(c, "父提交 ") + id, Tooltip: tr(c, "点击定位父提交"), Key: item.Key})
+		parent := detailview.Parent{Label: tr(c, "父提交 ") + id, Display: fmt.Sprintf(tr(c, "父 %d · %s"), i+1, a.parentShort(id, d.commit.Parents)), Tooltip: id + "\n" + tr(c, "点击定位父提交"), Key: item.Key, MenuKey: "parent-copy:" + id}
+		if i == d.parent && v.ParentMenu.Key != "" {
+			parent.Current = tr(c, "当前基准")
+		}
+		addMenu(parent.MenuKey, "复制完整 hash", "clipboard.copy", uiCommandArgs{Kind: "hash", Target: id}, false)
+		parents = append(parents, parent)
 	}
 	icons := []detailview.Icon{}
 	for _, name := range []string{"info", "hash", "copy", "expand", "restore-detail", "more", "discussion"} {
 		icons = append(icons, detailview.Icon{Name: name, SVG: appIcons[name]})
 	}
+	empty := "选择一个或两个提交查看详情"
+	if d.selected.Len() > 2 {
+		empty = ""
+	}
 	labels := []detailview.Label{}
-	for _, entry := range []struct{ key, text string }{{"empty", "选择一个或两个提交查看详情"}, {"commit", "提交"}, {"info-body", "完整提交信息正文"}, {"separator", "提交信息分隔线"}, {"parent-prefix", "父提交 "}} {
+	for _, entry := range []struct{ key, text string }{{"empty", empty}, {"commit", "提交"}, {"info-body", "完整提交信息正文"}, {"separator", "提交信息分隔线"}, {"parent-prefix", "父提交 "}} {
 		labels = append(labels, detailview.Label{Key: entry.key, Text: tr(c, entry.text)})
 	}
 	f.model = detailview.New(v, choices, menus, parents, icons, labels)
@@ -297,7 +329,23 @@ func (a *App) projectCommitInfo(c *ui.Context, p *page, commit gitread.Commit, i
 		return append(values, spans(time.Unix(unix, 0).Format(time.RFC3339), query.Kind == "提交")...)
 	}
 	combined := query.Kind == "提交"
+	var compact [2]detailview.IdentityLine
+	// Keep the original selectable spans during search so even email and
+	// precise timestamp matches stay visible.
+	if locate == nil && (filter == nil || query.Kind == "提交信息") {
+		line := func(role, name, email string, unix int64) detailview.IdentityLine {
+			stamp := time.Unix(unix, 0)
+			full := fmt.Sprintf("%s <%s> · %s", name, email, stamp.Format(time.RFC3339))
+			if name == "" {
+				name = email
+			}
+			return detailview.IdentityLine{Role: tr(c, role), Name: name, Date: stamp.Format("2006-01-02 15:04"), Full: full}
+		}
+		compact[0] = line("作者", commit.Author, commit.Email, commit.Time)
+		compact[1] = line("提交者", commit.Committer, commit.CommitterEmail, commit.CommitTime)
+	}
 	return detailview.CommitInfo{
+		Compact: compact, Combined: commit.Author == commit.Committer && commit.Email == commit.CommitterEmail && commit.Time == commit.CommitTime,
 		Font: font, FontSize: size,
 		OID:       spans(commit.OID, combined),
 		Author:    identity("作者", commit.Author, commit.Email, commit.Time, combined || query.Kind == "作者"),

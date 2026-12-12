@@ -1,6 +1,26 @@
 {
   "version": 1,
   "functions": {
+    "internal/viewui/path_text.go:FileLabel": {
+      "kind": "component",
+      "digest": "3d293eb5abf1f07d5c1c7363a9813fa527e0d947be78bb6df0f7cda6ee0abfff",
+      "reason": "仅测量给定路径并裁剪，不保留控件、操作或原始页面。"
+    },
+    "internal/detailread/working_counts.go:WorkingCounts": {
+      "kind": "execution",
+      "digest": "253402294d4151efca3b026c94f2eee99c172bd9756914d80d0899178fe953d4",
+      "reason": "在原详情任务上下文内限时只读路径并去重，不持有页面或回调，读取失败省略该项。"
+    },
+    "internal/app/detail_host.go:*page.visibleWorkingCounts": {
+      "kind": "component",
+      "digest": "9d7a5fda1b5c8ad492fd25d3c5a28731bde2503072966e75aab3b0e6fa0fe570",
+      "reason": "只读取当前工作页的有效统计，加载、待刷新和失败时不发布旧值。"
+    },
+    "internal/app/detail_host.go:*App.parentShort": {
+      "kind": "component",
+      "digest": "d104565c1a6fd55ea90a1e3e7f3e5acc6087b966509f3db3557941fef40f37df",
+      "reason": "只延长有共同前缀的父提交缩写以区分同一组端点。"
+    },
     "internal/viewui/reference_text.go:ReferenceFit": {
       "kind": "component",
       "digest": "79c1a86846cbbe090784a7b061d06f108ddfbc3966f3b07977cc4dc8aa9108a5",
@@ -3652,9 +3672,9 @@
       "reason": "G2c2：实际父子重启结果关闭唯一formal task，不再计数或独立finish记录；原workspace-release/健康合同保持。"
     },
     "internal/app/detail_state.go:rememberDetail": {
-      "digest": "20f39fefa5715911c95f94a0f535645d87a7e36f2a32644e1f2e4822c8835aec",
+      "digest": "246057e7b0512a01d2452cda0216011011371fd7f6108a34877c2cf38e5f135a",
       "kind": "lifecycle",
-      "reason": "显式组装原页面的只读显示内容、选择与阅读位置，排除运行任务和历史索引。原生姿态仅从原文档取回，等待时不提交用户动作。"
+      "reason": "显式组装原页面的只读显示内容、选择与阅读位置，排除运行任务和历史索引。原生姿态仅从原文档取回，等待时不提交用户动作。 加载期间沿用原只读路径提示，不保留可用的计数操作。"
     },
     "internal/app/session.go:pageSnapshot": {
       "digest": "03c4fcb33e12ba49e0ea6075010ed1b85cf82646c4b6f923d214ad9b9bcb40b4",
@@ -4992,9 +5012,9 @@
       "reason": "H4：新增整族覆盖；原guard/target及真实文本载荷由正式kernel持有，终态清理文本及owner，不接受UI执行闭包。终态清理暂存的提交和值，避免保留页面或正文。"
     },
     "internal/app/clipboard_commands.go:*App.resolveClipboard": {
-      "digest": "d16122fca907617926dcb74f3454a928688990cb598136b096433424cdf422d9",
+      "digest": "7b8a44465cc2aa31851a9816272ede7794947fc85145f385ba1c6d8e0a16c968",
       "kind": "execution",
-      "reason": "Select/copy final 2026-11-13: Explicit finite metadata copy targets retain owner/content checks; receipts identify requested file path, no unrelated file/revision on refs or worktrees. Resolves raw notice text against its exact current ID, bypassing page requirements for application-scoped records. 公开编号复制按原页面仓库、对象类型和内部 ID 读取已发布映射，拒绝跨仓库、删除或未编号对象，延续剪贴板实际回执。没有设置或恢复动作。 CLI 连接复制通过正式输出，读取当前实例和有编号的所选条目。剪贴板内容包括可执行路径、绑定 UUID 的命令和可用引用，凭据仍在私有上下文。恢复不执行复制。 现有复制命令在当前已安装的固定比较端点或差距范围解析提交元数据，仍验证原页和内容版本。固定原行提交 ID 和可选校验键，缺少的正文与身份字段延迟到执行阶段读取。"
+      "reason": "Select/copy final 2026-11-13: Explicit finite metadata copy targets retain owner/content checks; receipts identify requested file path, no unrelated file/revision on refs or worktrees. Resolves raw notice text against its exact current ID, bypassing page requirements for application-scoped records. 公开编号复制按原页面仓库、对象类型和内部 ID 读取已发布映射，拒绝跨仓库、删除或未编号对象，延续剪贴板实际回执。没有设置或恢复动作。 CLI 连接复制通过正式输出，读取当前实例和有编号的所选条目。剪贴板内容包括可执行路径、绑定 UUID 的命令和可用引用，凭据仍在私有上下文。恢复不执行复制。 现有复制命令在当前已安装的固定比较端点或差距范围解析提交元数据，仍验证原页和内容版本。固定原行提交 ID 和可选校验键，缺少的正文与身份字段延迟到执行阶段读取。 仅 hash 复制可额外解析已加载当前提交的直接父 ID，未开放任意文本或其他父对象字段。"
     },
     "internal/app/clipboard_commands.go:clipboardFormField": {
       "digest": "c5b2af732c31278d491ed38335f45daf798dad981895ccc14ad7c59b5d6a92ad",
@@ -7223,8 +7243,8 @@
     },
     "internal/app/history_projection.go:*App.projectHistory": {
       "kind": "execution",
-      "digest": "1e519029f4ceccb6cd4205d44efc3572ceb7de077c15088f6349fb35e7d43c60",
-      "reason": "从当前页输入状态派生条件可见性，传入日期与复制动作标签，不发起历史读取。"
+      "digest": "60c6d3df909bd5b84ee69edb84e3698a1456cf53ce4f401944d57948d0781706",
+      "reason": "从当前页输入状态派生条件可见性，传入日期与复制动作标签，不发起历史读取。 多选行只读当前选择总数，未改变选择或比较命令。"
     },
     "internal/app/history_projection_details.go:*App.historyDetails": {
       "digest": "9ee7e8d36567ee4bffadaed15777cbbc577b245318e0faf6c7e89c97295f8972",
@@ -7262,9 +7282,9 @@
       "reason": "H15：只接受issued scope/key和有限pose，缺合同明确拒绝，不暴露状态或执行器。"
     },
     "internal/historyui/badges.go:*pane.badges": {
-      "digest": "ca8ac10b3e279421cd9011a412121e20fe57b0a814a619e12ca3758d7ab6e82b",
+      "digest": "e9e944c341c8896b9cb170f8b9afda590fdcaff98e88c394670c88e0e12e1d4e",
       "kind": "component",
-      "reason": "按实际图标宽度和标签文字分配预算，子元素透传到同一引用菜单，溢出仍可访问全部引用。"
+      "reason": "按实际图标宽度和标签文字分配预算，子元素透传到同一引用菜单，溢出仍可访问全部引用。 实测标题宽度后优先首分支和标签，溢出入口仍绑定完整引用。"
     },
     "internal/historyui/badges.go:*pane.hover": {
       "digest": "4040c343a95813da98e596ad770232501bc3624c1382532d1b4eb6e75083cc7d",
@@ -7343,8 +7363,8 @@
     },
     "internal/historyui/table.go:*pane.table": {
       "kind": "component",
-      "digest": "bc2b6eec0500e4032eede916d5a614f8e8074bd964b434214007bbc4e3c8c3b8",
-      "reason": "按真实 OID 标记两个比较端点，标记穿透点击，不依赖表格排序或修改选择。"
+      "digest": "e0eb6a31cb4fb880846e17c22e28ac58e07d0c345bcd802f4123b51e3d686117",
+      "reason": "按真实 OID 标记两个比较端点，标记穿透点击，不依赖表格排序或修改选择。 仅将实际标题或命中预览传给引用布局，不改变行目标。"
     },
     "internal/historyui/table.go:*pane.graphCell": {
       "kind": "component",
@@ -7378,8 +7398,8 @@
     },
     "internal/historyui/view.go:*Runtime.Render": {
       "kind": "component",
-      "digest": "8906686488757c6a3820190f7e5e51a669e43efafe1bb93b0eb082a88703f52c",
-      "reason": "按页面投影控制条件行，空历史焦点线跟随已挂载的原生列表，不改选择或列布局。"
+      "digest": "9af134ee19cfe3c2e93e8405278d68d63914f90157b4b66459e9608280708397",
+      "reason": "按页面投影控制条件行，空历史焦点线跟随已挂载的原生列表，不改选择或列布局。 多选解释使用中性文字和溢出提示，未增加选择动作。"
     },
     "internal/historyui/view.go:*pane.toolbar": {
       "kind": "component",
@@ -7547,9 +7567,9 @@
       "reason": " H15：scene缺席前仅捕获通过原self/Rows/各版本的最终position/graph/condition；禁止选择、列preview、草稿或执行helper，不产生用户根。"
     },
     "internal/app/app.go:*page.buildTree": {
-      "digest": "d58393efe223a0bac5511aece8c71533527e8ae8438cf555b7c1e89619da2356",
+      "digest": "9a73c2a06d264f9a142e917b586ef39271e52cd3cd8610f9d64496a0fec82bff",
       "kind": "execution",
-      "reason": "H16：重建前捕获原最终primitive，推进阅读/anchor版本和数据投影；只生成领域树，不执行Git或新命令。"
+      "reason": "H16：重建前捕获原最终primitive，推进阅读/anchor版本和数据投影；只生成领域树，不执行Git或新命令。 同名文件后缀只随文件清单计算，选择、过滤和菜单仍以完整路径为键。"
     },
     "internal/app/directory_derived_read.go:*App.directoryConfiguration": {
       "digest": "c09499b3f358e4a1d617057f404faacb366f3eed665d3c5f1cc8eeb3437c963f",
@@ -7728,8 +7748,8 @@
     },
     "internal/app/filetree_projection.go:*App.projectFileTree": {
       "kind": "execution",
-      "digest": "93858b7faadde14dc2b29ae28c2d30f89b2860a8d16fdf8e74adb58da259f924",
-      "reason": "仅增加文件树悬停样式偏好，行目标、展开和选择请求继续使用原文件树报告。 文件列表投影独立的字体标量，树、目录展开、阅读位置及选择仍由原宿主持有。"
+      "digest": "07badefa6ffa42c7f799439af4476d75134a8995a1269dd3f1f06b3209daaa75",
+      "reason": "仅增加文件树悬停样式偏好，行目标、展开和选择请求继续使用原文件树报告。 文件列表投影独立的字体标量，树、目录展开、阅读位置及选择仍由原宿主持有。 长短占位符均取当前路径清单，目录查询继续采用原输入语义。"
     },
     "internal/app/filetree_projection.go:*fileTreeFrame.control": {
       "digest": "6b2168dccfac4607948aaa9bfb7bd3368d8ec44ba97d97958142866e23f1d783",
@@ -7933,8 +7953,8 @@
     },
     "internal/filetreeui/view.go:*Runtime.Render": {
       "kind": "component",
-      "digest": "79da37e39173039fed580034eba7fafc6782a8150df1242670cfac9d20766f1d",
-      "reason": "Uses explicit column-edit mode rather than viewport width for separate columns; ordinary rows render inline statistics, with original input and semantic reports unchanged. 列表从标准控件读取可见行，在原场景按版本安装已存锚点。原操作仍经组件报告和既有命令，列宽只在释放后提交。 仅渲染快照中的统计提示，不接触任务或执行器。 目录查询按钮固定，任务中仍按投影禁用。清单、统计及失败文字保持同处。 排列菜单与文件行右键共用临时列头开关，改宽仍使用原 files.columns 意图。 Option 临时分列及文件名列边缘只影响原生表格预览，松手使用既有文件列宽报告，平时维持紧凑行。 冻结文件栏保留原外观和层级，过滤输入只读；原组件报告与宿主的冻结准入继续生效。 统计提示为不可拦截输入的状态叠层，不参与文件列表高度计算；保留原目录和表格报告。 文件筛选和列菜单使用文件区字体，输入与选择仍由正式设置或文件命令处理。"
+      "digest": "8128bb3aee6d22d3fe5a722a143ac41ed4e602debf56499f7ac46c10c49201f9",
+      "reason": "Uses explicit column-edit mode rather than viewport width for separate columns; ordinary rows render inline statistics, with original input and semantic reports unchanged. 列表从标准控件读取可见行，在原场景按版本安装已存锚点。原操作仍经组件报告和既有命令，列宽只在释放后提交。 仅渲染快照中的统计提示，不接触任务或执行器。 目录查询按钮固定，任务中仍按投影禁用。清单、统计及失败文字保持同处。 排列菜单与文件行右键共用临时列头开关，改宽仍使用原 files.columns 意图。 Option 临时分列及文件名列边缘只影响原生表格预览，松手使用既有文件列宽报告，平时维持紧凑行。 冻结文件栏保留原外观和层级，过滤输入只读；原组件报告与宿主的冻结准入继续生效。 统计提示为不可拦截输入的状态叠层，不参与文件列表高度计算；保留原目录和表格报告。 文件筛选和列菜单使用文件区字体，输入与选择仍由正式设置或文件命令处理。 过滤提示按输入框实宽选择，不写输入值和焦点。"
     },
     "internal/filetreeui/view.go:*pane.button": {
       "digest": "4664545692435c3424f8c540be3b375bd843723bc3c3bd4d16cc2559528fc1c2",
@@ -7963,8 +7983,8 @@
     },
     "internal/filetreeui/view.go:*pane.outline": {
       "kind": "component",
-      "digest": "d0ca9e895ec0c8969cf9c579f028127d8ca56cff8bbec1d4913e767c2287491f",
-      "reason": "用文件栏自己的行悬停偏好包裹原生树表，保留挪动锚点、打开目录和选中文件报告。 在原树和列表范围应用字体与足够的行高，保持高亮、选中和树目录的原组件身份。"
+      "digest": "aa99e7b69d95c82e2a9279fd9cdd7ab2617283fdb98f9edf5e8aba8bc769774c",
+      "reason": "用文件栏自己的行悬停偏好包裹原生树表，保留挪动锚点、打开目录和选中文件报告。 在原树和列表范围应用字体与足够的行高，保持高亮、选中和树目录的原组件身份。 目录与文件以静态富文本区分，仅布局层裁剪，同一行仍绑定原路径。"
     },
     "internal/filetreeui/view.go:*pane.stats": {
       "digest": "bcb8442f5e7d5dbb5cf6642ac701cde6d65c9068f587655dfbe5f98bf1cbe34f",
@@ -8353,8 +8373,8 @@
     },
     "internal/app/filebody_surface_projection.go:*App.projectFileBodySurface": {
       "kind": "execution",
-      "digest": "3004e9e6b2fc45b14eaee7f2ed3e19f82a016845beb4a67420989df310f48a6d",
-      "reason": "预览比例按钮沿用 fileBodyFrame 的冻结目标，点击只请求 image.zoom reset。"
+      "digest": "7232749d474fbbece5893a51087f0802f13cbf5b3dc0df3fc45f58b245a623ad",
+      "reason": "预览比例按钮沿用 fileBodyFrame 的冻结目标，点击只请求 image.zoom reset。 空范围与过滤无结果只提供原页 comparison.configure、files.filter 请求，冲突版本继续 file.side。"
     },
     "internal/app/filebody_surface_projection.go:*fileBodyFrame.control": {
       "digest": "58342ee729c29b541b3b0c83df39a4e4ae789dcc8428ed6994a68b76781de961",
@@ -8562,14 +8582,14 @@
       "reason": "释放或重建后的旧句柄无法再次获取阅读姿态。"
     },
     "internal/filebodyui/surface.go:*Runtime.Render": {
-      "digest": "c7140e76e8cc3b4d073b702c0d4d007f16d332f2a7adbb0107d0a6e953e55f0d",
+      "digest": "59ce2a642b41e597d187703907afe938df56fb83cdfaf2748429172636b0849e",
       "kind": "component",
-      "reason": "路径按工具栏剩余宽度绘制，窄栏允许折行。图片缩放复用投影控件键，不修改源文档。"
+      "reason": "路径按工具栏剩余宽度绘制，窄栏允许折行。图片缩放复用投影控件键，不修改源文档。 空状态操作和冲突侧选择沿原文档令牌报告，路径压缩不影响上下文菜单。"
     },
     "internal/filebodyui/surface.go:*native.choices": {
-      "digest": "80641e62ee0ce2893b74b6f48810648765be652bc49aae918e6fde67a6a389db",
+      "digest": "bb8badf70267849256f525a616d4a1696a21e9fcb05dedf2d1271ee23642c9f8",
       "kind": "component",
-      "reason": "H17: Draws projected segmented choices and reports the original frozen command key; selection remains business-owned."
+      "reason": "H17: Draws projected segmented choices and reports the original frozen command key; selection remains business-owned. 窄冲突选择器加版本前缀，保留原选项键与勾选。"
     },
     "internal/filebodyui/surface.go:*native.control": {
       "digest": "301329c665b28434a9eb70425217e550e0cf3f6098f153f5ef578e341545ce34",
@@ -9737,14 +9757,14 @@
       "reason": "仅查询原先会替换刷新按钮的读取任务。与页头令牌、刷新按钮共用，保留原页及最近页面归属。"
     },
     "internal/app/page_header_host.go:*App.pageHeaderToken": {
-      "digest": "f7b4d1045b82d2e0cfd839486b27bba04b77f9c35d9ba31aa2cb7dfee27562f6",
+      "digest": "2c5207a1f2968e8cb332af78573f27bd92db753d9c11bdf3d28c62f9ea08b856",
       "kind": "execution",
-      "reason": "H20：原页/实例/列表、nav现有selectionRevision/historyGeneration冻结语义；不序列化大选集，不增nav同步counter。从导航顺序及活动项投影标签和可用动作。 5b：后退及前进按钮绑定两级连续选择，旧按压在切页往返后松开时作废。 第 5 步：页头键加入已授权的运行期标记组与修订，使原生菜单的迟到清除不会作用于后来的组。 第 6 步：原生标记菜单的现场令牌包含可保存目标及原修订。 页头令牌包含刷新准入和显示的错误。进度及取消由主窗口另按原任务代次核对。"
+      "reason": "H20：原页/实例/列表、nav现有selectionRevision/historyGeneration冻结语义；不序列化大选集，不增nav同步counter。从导航顺序及活动项投影标签和可用动作。 5b：后退及前进按钮绑定两级连续选择，旧按压在切页往返后松开时作废。 第 5 步：页头键加入已授权的运行期标记组与修订，使原生菜单的迟到清除不会作用于后来的组。 第 6 步：原生标记菜单的现场令牌包含可保存目标及原修订。 页头令牌包含刷新准入和显示的错误。进度及取消由主窗口另按原任务代次核对。 工作范围纳入页签令牌，拒绝旧范围上的迟到点击。"
     },
     "internal/app/page_header_host.go:*App.projectPageHeader": {
       "kind": "execution",
-      "digest": "4358f4943a0a61813fe1f8c835f85af928c97f8d69c9d802c45d69cc661886c5",
-      "reason": "只为当前标签栏的原始目标生成三个关闭范围请求，禁用空范围，保留主历史的固定关闭位与原事件校验。 页签样式投影本区的可选字体，原签标识和标签动作继续沿原命令根。"
+      "digest": "33aaa1a236738803de2b018390ebb24a62e3eca039402546c79abf7ed52d125b",
+      "reason": "只为当前标签栏的原始目标生成三个关闭范围请求，禁用空范围，保留主历史的固定关闭位与原事件校验。 页签样式投影本区的可选字体，原签标识和标签动作继续沿原命令根。 只修饰重名工作页签的显示标题，命令仍捕获页 ID。"
     },
     "internal/app/page_header_host.go:*App.consumePageHeaderReport": {
       "digest": "337fdc0e5f689ad3254cc5719e9b34d529f850f5b5dbf4a0ad8dfbff8be64630",
@@ -10023,8 +10043,8 @@
     },
     "internal/app/detail_host.go:*App.projectDetail": {
       "kind": "execution",
-      "digest": "8a91c92da8ec926af7939faf4d663179eb878a8b106bd6b1a46e8b91a88fb632",
-      "reason": "比较双方仅在作者、邮箱、时间均相同时合并角色，保留匹配高亮与原端点命令。"
+      "digest": "4153086cb3b3a7876154b0b30da89af7de5baa822f9494b837a882fa465e70f3",
+      "reason": "比较双方仅在作者、邮箱、时间均相同时合并角色，保留匹配高亮与原端点命令。 父链接冻结完整 ID 以定位或复制，范围数绑定现有 comparison.configure 选项，多选取消重复提示。"
     },
     "internal/app/detail_host.go:*App.detailFrameValid": {
       "digest": "af9148bb35e84d4d7fa5450d68345702a5ed21bcf220de31323bace594cc8cb3",
@@ -10118,8 +10138,8 @@
     },
     "internal/detailui/runtime.go:*Runtime.RenderDetail": {
       "kind": "component",
-      "digest": "2fd023e7afb1caec8e2e3d47a80b4a3f64ef239a5956423f9726ba7369d61474",
-      "reason": "窄 Stash 工具栏保留最大化，范围菜单按原会话令牌和冻结选项提交 comparison.configure。布局不写栏数或侧栏设置。"
+      "digest": "0ab82444c429efe79ebe295bf64099561e1676952bc7f05824c523b242aea2ff",
+      "reason": "窄 Stash 工具栏保留最大化，范围菜单按原会话令牌和冻结选项提交 comparison.configure。布局不写栏数或侧栏设置。 父链接定位及复制、身份角色菜单均回传原快照动作键，不持有仓库和剪贴板。"
     },
     "internal/detailview/snapshot.go:New": {
       "kind": "execution",
@@ -10672,9 +10692,9 @@
       "reason": "H26：主题值参数在UI安装私有副本，Context.Theme可写能力不能回到Core theme/themeBase或prefs，无持久状态/回调。"
     },
     "internal/app/detail_read_result.go:*App.beginDetailRead": {
-      "digest": "8d9c60e1a3c6a6280773d55d2cadbd0cfac4b751d45e2144f8702b8dbc42780b",
+      "digest": "903d7d6beaba29c9e8a8195f49c645b7b088dfb9f475fc6b7f9568de4a37603b",
       "kind": "execution",
-      "reason": "同一选择执行发布首项后，用原页面、比较、绑定和任务代次依次补齐清单和统计。只有正式选择提供内核上下文，提前的 Git 读取随该选择取消。快照恢复只能读取已验证的缓存。沿原已绑定的详情任务补齐比较端点。读取错误保留已交付内容的条件独立于列表模式切换。选择目标在启动前冻结，缺少的元数据由原详情任务读取，浅克隆边界仍跳过文件差异。 单提交补读完整信息后先核对父关系与浅边界，不匹配沿原详情任务报错。显式比较仍按两个固定端点读取。"
+      "reason": "同一选择执行发布首项后，用原页面、比较、绑定和任务代次依次补齐清单和统计。只有正式选择提供内核上下文，提前的 Git 读取随该选择取消。快照恢复只能读取已验证的缓存。沿原已绑定的详情任务补齐比较端点。读取错误保留已交付内容的条件独立于列表模式切换。选择目标在启动前冻结，缺少的元数据由原详情任务读取，浅克隆边界仍跳过文件差异。 单提交补读完整信息后先核对父关系与浅边界，不匹配沿原详情任务报错。显式比较仍按两个固定端点读取。 范围数在原变更读取任务内按已捕获的范围做限时路径查询，保留原结果守卫。"
     },
     "internal/app/detail_read_result.go:*App.detailReadCurrent": {
       "digest": "201ad898ac9f93d13a48b72bd2cf9123f02ee0083535596d26f6f97c7e97f995",
@@ -10687,9 +10707,9 @@
       "reason": "H27：具体tree key、原文件、revision/path/repo/binding逐项比对，notice同样携带原目标；错误payload不能安装。"
     },
     "internal/app/detail_read_result.go:*App.installDetailResult": {
-      "digest": "b9e843db5ac526e1890049e4ea8647de6ed702c1f947cbf90a2b62a1d083d991",
+      "digest": "9c4fc187a1443f67a46d4d2a16f1dd91ed76601aba1a499aeb401c8591c9feed",
       "kind": "execution",
-      "reason": "原详情发布安装首项正文与已读端点，清单补齐保留阅读，统计只填入原清单。仅成功交付已接纳的 detail.mode 请求时交换两种列表模式的目录和视口。同模式的工作区重验沿用当前展开。已获准的详情结果仅补齐同 ID 的摘要，比较端点仍沿原比较发布。"
+      "reason": "原详情发布安装首项正文与已读端点，清单补齐保留阅读，统计只填入原清单。仅成功交付已接纳的 detail.mode 请求时交换两种列表模式的目录和视口。同模式的工作区重验沿用当前展开。已获准的详情结果仅补齐同 ID 的摘要，比较端点仍沿原比较发布。 范围数与已核验的变更清单一起替换，切换文件侧不覆盖。"
     },
     "internal/app/detail_read_result.go:*App.installSnapshotDetailResult": {
       "digest": "c347e92994e2a615bdadeb51ed776e21a359839cc2d312666f339df87f056f0e",
@@ -11202,9 +11222,9 @@
       "reason": "从原文件树行分别绑定文件历史及 Blame 的版本路径，仍通过原快照令牌核对菜单项。"
     },
     "internal/app/filetree_projection.go:*App.projectFileTreeRows": {
-      "digest": "4684cb5785e217076ad064d9682c0ff525dac2a8a7b7dabb6e09651b3e38f7aa",
+      "digest": "3fd7b8328ae1ed14e7bb9288a88d62c13193c98b2855821c53c125c46858e937",
       "kind": "component",
-      "reason": "Decorates detached rows only with comparison-matching directory stats, or supplied only-file stats. Source fileMap identities are untouched; unavailable optional stats show unknown."
+      "reason": "Decorates detached rows only with comparison-matching directory stats, or supplied only-file stats. Source fileMap identities are untouched; unavailable optional stats show unknown. 同名后缀只进入渲染值，节点、复制和选择目标保持完整。"
     },
     "internal/app/history_projection.go:*App.historyFrameTokenForMenu": {
       "digest": "d196ff107b136e3053210c2bcce19a0d83085db3e429d176f9f2d705e63a9613",
@@ -11303,8 +11323,8 @@
     },
     "internal/app/ui_state.go:*App.observeUIState": {
       "kind": "execution",
-      "digest": "fa5956ef3b77fd4af6d6fd4fc2d42de011703622d3229d6f92560e5437205b4d",
-      "reason": "ui.state 在一次只读观察中分别给出侧栏当前显示状态与长期偏好，页面最大化沿用 detailFocused。"
+      "digest": "8392ce6f02b86ef8fd33f9a526d031e46422c13b3fe8ff1a231b0eac45f94b04",
+      "reason": "ui.state 在一次只读观察中分别给出侧栏当前显示状态与长期偏好，页面最大化沿用 detailFocused。 只克隆可用的工作区计数，不在查询时触发 Git 或改写页面。"
     },
     "internal/app/ui_state.go:cloneUIQuery": {
       "kind": "execution",
@@ -11538,8 +11558,8 @@
     },
     "internal/filetreeui/view.go:*pane.inlineStats": {
       "kind": "component",
-      "digest": "73f85ecdc6eb63b9467d91977a196c187e311f5d238efbf33467e3c615bd7fb9",
-      "reason": "Pure responsive presentation uses a compact ± tooltip only when exact counts would consume filename space. No new interaction state or command."
+      "digest": "0682a92e453e967de4018180df14c7720bb9775a42c36b07d0bda349316c8574",
+      "reason": "Pure responsive presentation uses a compact ± tooltip only when exact counts would consume filename space. No new interaction state or command. 纯新增和删除保持方向，宽度不足时精确值仍在提示。"
     },
     "internal/app/navigation_host.go:*App.renderSidebar": {
       "digest": "2271d66b94bce4c9d96c65ac1a920b15e587d900a93e84b2b785d44f1349c956",
@@ -11892,9 +11912,9 @@
       "reason": "Supplies the guarded thread and draft context for historical state selection and deletion; queries keep their existing bounded paths. 定位模式、文字和移动意图共享原轻量只读上下文。移动的列表范围在命令准备中从发布投影核对。"
     },
     "internal/detailui/working_toolbar.go:*Runtime.workingToolbar": {
-      "digest": "49ed5d61e74194b694791e070a87ca238946b4f7f4d38837c371ffbd914228b3",
+      "digest": "0e9f26547f56b6d4100acc01a1796d154b8c80a3767da0a987a42b692b4e151d",
       "kind": "component",
-      "reason": "窄窗：仅测量、布局、滚动显露选中标签；范围按钮输出原 action key，菜单沿 opening 快照和 token，运行态宽度不写设置或业务状态。 保留原始菜单快照与范围键盘操作。移除工具栏内通用忙态指示，紧凑布局按其余控件计算。工作区范围与菜单继续发原有限动作。 工作区工具栏沿用原令牌和已安装阅读版本，验证按钮动作。"
+      "reason": "窄窗：仅测量、布局、滚动显露选中标签；范围按钮输出原 action key，菜单沿 opening 快照和 token，运行态宽度不写设置或业务状态。 保留原始菜单快照与范围键盘操作。移除工具栏内通用忙态指示，紧凑布局按其余控件计算。工作区范围与菜单继续发原有限动作。 工作区工具栏沿用原令牌和已安装阅读版本，验证按钮动作。 宽度足够时显示只读计数，选中仍仅报告原范围按钮键。"
     },
     "internal/app/collaboration_index.go:*App.collaborationIndexKeyForProjection": {
       "digest": "ee735ca548bf2bae5bcec3465e11c4711b2b3e4f28b612a0dd6004292aaa5217",
@@ -12127,9 +12147,9 @@
       "reason": "将有界内容缓存与预览渲染器交给读取器，工作线程无需取得 App 或导航状态。"
     },
     "internal/app/file_content.go:fileContentReader.read": {
-      "digest": "3fb9e725a188e2f238c3e936133e8c28b355e628360da9ce56358f7b368610cb",
+      "digest": "847e3b1afa97f7a54ed4908f2f5fd005a608fc9406a5199d58ba4d2ca842a15f",
       "kind": "execution",
-      "reason": "在实际读取的可变源码和补丁上生成独立摘要。读取器继续按请求绑定准备文档。"
+      "reason": "在实际读取的可变源码和补丁上生成独立摘要。读取器继续按请求绑定准备文档。 按补丁模式、状态和实际字节生成空文件、改名和二进制说明，保留读取错误优先级。"
     },
     "internal/app/file_content.go:fileContentReader.readSelection": {
       "digest": "fd78ad07f579f09c076fafc60f27c532592448cddc1faa29b7f1f1a067687bbc",
@@ -13338,8 +13358,8 @@
     },
     "internal/app/detail_host.go:*App.projectCommitInfo": {
       "kind": "component",
-      "digest": "f916e54345545087949972593163984a8042e082fad44732f77c9f8c4055c1a9",
-      "reason": "展开的提交信息读取本表格的定位词，渲染词不进入提交数据或历史 Git 查询。 展开提交详情与比较详情按同一详情字体投影，原代码字体和字号继续作为默认值。"
+      "digest": "b6039825135eb050dd3a66233488e9a0dd314ccf2d53c6446d1e9143f0b32bc1",
+      "reason": "展开的提交信息读取本表格的定位词，渲染词不进入提交数据或历史 Git 查询。 展开提交详情与比较详情按同一详情字体投影，原代码字体和字号继续作为默认值。 提供紧凑身份的纯文本和完整时间，身份搜索保留原高亮文本。"
     },
     "internal/viewui/commit_link.go:CommitLinkColor": {
       "kind": "execution",

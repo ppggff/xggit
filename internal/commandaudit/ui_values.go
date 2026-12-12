@@ -131,7 +131,8 @@ func uiValueSource(r *Report, rel string, file *ast.File) {
 			if sel, ok := n.(*ast.SelectorExpr); ok && view {
 				// MiddleText only adds layout/text measurement primitives, never
 				// callback, persistence or execution capabilities.
-				middleTextPrimitive := rel == "internal/viewui/middle_text.go" && slices.Contains([]string{"Row", "Span", "Text"}, sel.Sel.Name)
+				pathSpan := rel == "internal/viewui/path_text.go" && sel.Sel.Name == "Span"
+				middleTextPrimitive := pathSpan || rel == "internal/viewui/middle_text.go" && slices.Contains([]string{"Row", "Span", "Text"}, sel.Sel.Name)
 				panelHeadingPrimitive := rel == "internal/viewui/panel_heading.go" && slices.Contains([]string{"Center", "Row", "Text"}, sel.Sel.Name)
 				choicePrimitive := rel == "internal/viewui/choice_list.go" && sel.Sel.Name == "Scroll"
 				referencePrimitive := rel == "internal/viewui/reference_text.go" && sel.Sel.Name == "Span"

@@ -92,7 +92,10 @@ func (n *native) choices(c *ui.Context, choices []filebodyview.Choice, compact b
 		for _, choice := range choices {
 			items = append(items, filebodyview.MenuItem{Key: choice.Key, Label: choice.Label, Checked: choice.Selected})
 			if choice.Selected {
-				label = choice.Label
+				if label != "" {
+					label += " · "
+				}
+				label += choice.Label
 			}
 		}
 		n.menuButton(c, "", label, items)
@@ -148,6 +151,23 @@ func (r *Runtime) Render(c *ui.Context, frame filebodyview.Snapshot) Report {
 	area := ui.Column(c).Fill().MinWidth(0)
 	compact := area.Bounds().W > 0 && area.Bounds().W < 580
 	area.Children(func() {
+		if surface.EmptyTitle != "" && surface.Error == "" && !surface.Loading {
+			ui.Column(c).FillWidth().Padding(16, 18).Gap(6).Children(func() {
+				ui.Row(c).AlignItems(ui.Center).Gap(4).Children(func() {
+					if surface.Panel.Selected {
+						n.control(c, surface.Panel)
+					}
+					ui.Text(c, surface.EmptyTitle).Bold().MinWidth(0).Shrink(1)
+				})
+				if surface.Message != "" {
+					ui.Text(c, surface.Message).TextColor(c.Theme().TextMuted).FillWidth()
+				}
+				if surface.EmptyAction.Key != "" {
+					ui.Row(c).AlignSelf(ui.Start).Radius(4).Border(1, c.Theme().Border).Children(func() { n.control(c, surface.EmptyAction) })
+				}
+			})
+			return
+		}
 		bar := ui.Row(c.Key("file-toolbar")).FillWidth().MinWidth(0).Padding(3, 5).Gap(4).AlignItems(ui.Center)
 		tight := compact && area.Bounds().W < 310 && len(surface.Views) > 0
 		if tight {
@@ -166,10 +186,14 @@ func (r *Runtime) Render(c *ui.Context, frame filebodyview.Snapshot) Report {
 			}
 			slot.Children(func() {
 				label := surface.Path
-				if compact {
-					label = surface.BasePath
+				if surface.PathHint != "" {
+					label = viewui.FileLabel(c, label, surface.PathHint, slot.Bounds().W, 11, "")
+				} else {
+					if compact {
+						label = surface.BasePath
+					}
+					label = viewui.MiddleFit(c, label, slot.Bounds().W, 11)
 				}
-				label = viewui.MiddleFit(c, label, slot.Bounds().W, 11)
 				path := ui.Text(c.Key(values.DocumentID+":path:"+label), label).Selectable().SingleLine().Ellipsis("…").MinWidth(0).Shrink(1).Grow(1).FontSize(11).Tooltip(tip)
 				path.ContextMenu(func(m *ui.Menu) {
 					m.EditItems()
@@ -177,6 +201,9 @@ func (r *Runtime) Render(c *ui.Context, frame filebodyview.Snapshot) Report {
 					n.menu(m, surface.PathMenu, values)
 				})
 			})
+			if len(surface.Sides) == 4 {
+				n.choices(c, surface.Sides, compact, surface.SidesLabel)
+			}
 			if !compact && surface.FileStats != "" {
 				ui.Text(c, surface.FileStats).Margin(0, 8, 0, 0).Shrink(0).Font("monospace").FontSize(10).TextColor(c.Theme().TextMuted).Tooltip(surface.Path)
 			}
@@ -199,7 +226,9 @@ func (r *Runtime) Render(c *ui.Context, frame filebodyview.Snapshot) Report {
 			}
 			n.control(c, surface.Columns)
 			n.menuButton(c, "settings", surface.OptionsLabel, options)
-			n.choices(c, surface.Sides, true, surface.SidesLabel)
+			if len(surface.Sides) != 4 {
+				n.choices(c, surface.Sides, true, surface.SidesLabel)
+			}
 			if !compact && surface.Previous.Key != "" {
 				toolbarDivider(c)
 			}

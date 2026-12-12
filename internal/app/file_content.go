@@ -180,6 +180,7 @@ func (reader fileContentReader) read(ctx context.Context, r *gitread.Repo, reque
 	var diffHeaders *diffHeaderMetadata
 	var stats *fileChangeStats
 	diffNotice := ""
+	var metadata editor.FilePatch
 	if len(patch) > 0 {
 		fs, err := editor.ParsePatch(string(patch))
 		if err != nil {
@@ -187,6 +188,9 @@ func (reader fileContentReader) read(ctx context.Context, r *gitread.Repo, reque
 		}
 		if len(fs) > 0 {
 			stats = statsForPatch(fs[0])
+			if len(fs) == 1 {
+				metadata = fs[0]
+			}
 		}
 		if len(fs) > 0 && !fs[0].Binary && len(fs[0].Hunks) > 0 && !readableText(patch) {
 			diffNotice = "Diff 包含非 UTF-8 或 NUL 字节，已显示所选版本"
@@ -236,10 +240,29 @@ func (reader fileContentReader) read(ctx context.Context, r *gitread.Repo, reque
 		}
 		if !hasSource && imageData == "" {
 			msg = "二进制或不支持的文件类型"
+			if metadata.Binary || stats != nil && stats.Binary {
+				msg = "二进制文件 · 无文本差异预览"
+			}
 		}
 	}
-	if !hasDiff && len(patch) > 0 && msg == "" {
-		msg = "仅有文件属性或二进制变化"
+	if !hasDiff && msg == "" && mode == 0 && scope != "conflicts" && imageData == "" {
+		switch {
+		case len(raw) == 0 && (f.Status == "A" || f.Status == "?") && request.Side == 0:
+			msg = "新增空文件 · 0 字节"
+		case len(raw) == 0 && f.Status == "D":
+			msg = "删除空文件 · 0 字节"
+		case metadata.Binary:
+			msg = "没有可显示的文本差异"
+		case metadata.OldMode != "" && metadata.NewMode != "" && metadata.OldMode != metadata.NewMode:
+			msg = "文件模式 · " + metadata.OldMode + " → " + metadata.NewMode
+		case strings.HasPrefix(f.Status, "R") && f.Path != f.OldPath && f.OldPath != "":
+			msg = "文件重命名"
+			if f.Status == "R100" {
+				msg = "文件重命名 · 内容未变"
+			}
+		case len(patch) > 0 || request.Comparison.IgnoreSpace && f.Status == "M":
+			msg = "没有可显示的文本差异"
+		}
 	}
 	// Resource reads stay bound to this selected version and source path.
 	var toc *markdownTOC

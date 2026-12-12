@@ -107,7 +107,7 @@ func (r *Runtime) Render(c *ui.Context, frame historyview.Snapshot, commands his
 					p.control(c, v, v.Compare)
 				}
 				if v.SelectionWarning != "" {
-					ui.Text(c, v.SelectionWarning).TextColor(c.Theme().Warning)
+					ui.Text(c, v.SelectionWarning).TextColor(c.Theme().TextMuted).SingleLine().Ellipsis("…").MinWidth(0).Shrink(1).Tooltip(v.SelectionWarning)
 				}
 			})
 		}
