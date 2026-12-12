@@ -148,6 +148,7 @@ type prefs struct {
 	Typefaces map[string]workspacesnapshot.AppTypeface `json:",omitempty"`
 }
 type App struct {
+	branchBudget                                     *historyread.BranchBudget
 	comparisonHistoryRead                            comparisonHistoryRun
 	tabLayouts                                       map[string]tabLayout
 	visibleMarkdown                                  *markdownui.Runtime

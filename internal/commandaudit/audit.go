@@ -325,6 +325,44 @@ func repositoryReadType(t ast.Expr, contextParameter bool) bool {
 	return false
 }
 
+// The branch cache shares storage across repository sessions, never page
+// owners, callbacks or execution state. Keep the pointer exceptions local.
+func branchCacheType(spec *ast.TypeSpec) bool {
+	if spec.TypeParams != nil || spec.Assign.IsValid() {
+		return false
+	}
+	var fields []string
+	switch spec.Name.Name {
+	case "BranchBudget":
+		fields = []string{"mu sync.Mutex", "entries []branchWindow"}
+	case "BranchWindows":
+		fields = []string{"shared *BranchBudget", "local BranchBudget", "closed bool"}
+	case "branchWindow":
+		fields = []string{"owner *BranchWindows", "repo *gitread.Repo", "stamp string", "result WindowResult", "bytes int"}
+	default:
+		return false
+	}
+	body, ok := spec.Type.(*ast.StructType)
+	if !ok || len(body.Fields.List) != len(fields) {
+		return false
+	}
+	for i, field := range body.Fields.List {
+		if len(field.Names) != 1 || field.Names[0].Name+" "+nodePublicationText(field.Type) != fields[i] {
+			return false
+		}
+	}
+	return true
+}
+
+func branchCacheResult(fn *ast.FuncDecl, result ast.Expr) bool {
+	if fn.Recv.NumFields() != 1 || fn.Type.Params.NumFields() != 0 || fn.Type.Results.NumFields() != 1 {
+		return false
+	}
+	receiver := nodePublicationText(fn.Recv.List[0].Type)
+	return receiver == "*BranchBudget" && fn.Name.Name == "NewSession" && nodePublicationText(result) == "*BranchWindows" ||
+		receiver == "*BranchWindows" && fn.Name.Name == "budget" && nodePublicationText(result) == "*BranchBudget"
+}
+
 // Scan is syntax based, not a type checker or a proof of runtime reachability.
 // All UI Context/Menu/InputEvent functions (including nested callbacks) and
 // recognized event producers are reviewed, even if they only render content.
@@ -692,7 +730,7 @@ func Scan(root string) (Report, error) {
 							pendingWindow := (rel == "internal/historyread/first_window.go" && fn.Name.Name == "First" || rel == "internal/historyread/message_window.go" && fn.Name.Name == "firstMessage" ||
 								rel == "internal/historyread/summary.go" && (fn.Name.Name == "firstRemote" || fn.Name.Name == "Advance")) && nodePublicationText(p.Type) == "*PendingWindow"
 							loadedFilter := rel == "internal/historyread/loaded_filter.go" && fn.Name.Name == "RememberLoadedFilter" && nodePublicationText(p.Type) == "*LoadedFilter"
-							if !repositoryReadType(p.Type, false) && !pendingWindow && !loadedFilter {
+							if !repositoryReadType(p.Type, false) && !pendingWindow && !loadedFilter && !(branchCache && branchCacheResult(fn, p.Type)) {
 								r.Violations = append(r.Violations, "repository reader returns unsupported authority: "+rel)
 							}
 						}
@@ -706,10 +744,8 @@ func Scan(root string) (Report, error) {
 							return true
 						}
 					}
-					if branchCache && spec.Name.Name == "BranchWindows" && spec.TypeParams == nil {
-						if body, ok := spec.Type.(*ast.StructType); ok && len(body.Fields.List) == 2 && nodePublicationText(body.Fields.List[0].Type) == "sync.Mutex" && nodePublicationText(body.Fields.List[1].Type) == "[]branchWindow" {
-							return true
-						}
+					if branchCache && branchCacheType(spec) {
+						return true
 					}
 					r.Violations = append(r.Violations, "repository reader type hides authority: "+rel)
 				}

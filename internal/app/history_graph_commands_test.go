@@ -334,7 +334,7 @@ func BenchmarkHistoryGraphStateLarge(b *testing.B) {
 			p.commits[i].Parents = []string{"parent-a", "parent-b"}
 			p.folds[id], p.canFold[id] = true, true
 		}
-		p.graph.Rows = append(p.graph.Rows, graph.Row{Commit: p.commits[i]})
+		p.graph.Rows = append(p.graph.Rows, graph.Row{Commit: &p.commits[i]})
 	}
 	historyGraphState(p) // Build the derived projection index before measurement.
 	b.ReportAllocs()

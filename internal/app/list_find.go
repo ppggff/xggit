@@ -68,7 +68,7 @@ func (p *page) findInHistoryList(list historyListProjection, find workspacesnaps
 	}
 	cache := historyFindCache{key: key, query: query, matcher: historyview.NewFindMatcher(query)}
 	check := func(i int) {
-		commit := &list.layout.Rows[i].Commit
+		commit := list.layout.Rows[i].Commit
 		if cache.matcher.Matches(commit.Message, commit.Author, commit.Committer, commit.OID) {
 			cache.hits = append(cache.hits, listFindHit{id: commit.OID, row: i})
 		}
@@ -95,7 +95,7 @@ func (p *page) filteredHistoryList(list historyListProjection, find workspacesna
 	}
 	rows := make([]gitread.Commit, 0, len(results.hits))
 	for _, hit := range results.hits {
-		rows = append(rows, list.layout.Rows[hit.row].Commit)
+		rows = append(rows, *list.layout.Rows[hit.row].Commit)
 	}
 	list.layout = graph.Build(rows, nil)
 	list.key = preferenceKey([]string{list.key, results.query})

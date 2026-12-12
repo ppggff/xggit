@@ -6,10 +6,65 @@ import (
 	"os/exec"
 	"path/filepath"
 	"reflect"
+	"sync"
 	"testing"
 
 	"xggit/internal/gitread"
 )
+
+func TestBranchBudgetBoundsAllSessionsAndRetiresOwners(t *testing.T) {
+	var budget BranchBudget
+	a, b, c := budget.NewSession(), budget.NewSession(), budget.NewSession()
+	const quarter = branchWindowBytes / 4
+	check := func(want ...string) {
+		t.Helper()
+		var got []string
+		total := 0
+		for _, entry := range budget.entries {
+			got = append(got, entry.stamp)
+			total += entry.bytes
+		}
+		if !reflect.DeepEqual(got, want) || total > branchWindowBytes {
+			t.Fatalf("entries %v (%d bytes), want %v", got, total, want)
+		}
+	}
+	b.store(branchWindow{stamp: "b", bytes: quarter})
+	a.store(branchWindow{stamp: "a1", bytes: quarter})
+	a.store(branchWindow{stamp: "a2", bytes: quarter})
+	a.store(branchWindow{stamp: "a3", bytes: quarter})
+	check("b", "a2", "a3")
+	c.store(branchWindow{stamp: "c", bytes: quarter * 3})
+	check("a3", "c")
+	a.store(branchWindow{stamp: "too large", bytes: branchWindowBytes + 1})
+	check("a3", "c")
+	c.Close()
+	c.store(branchWindow{stamp: "late", bytes: quarter})
+	c.Close()
+	check("a3")
+	a.Close()
+	check()
+}
+
+func TestBranchBudgetConcurrentCloseRejectsLateResults(t *testing.T) {
+	var budget BranchBudget
+	s := budget.NewSession()
+	peer := budget.NewSession()
+	peer.store(branchWindow{stamp: "peer", bytes: 1})
+	var wg sync.WaitGroup
+	for range 4 {
+		wg.Go(func() {
+			for range 100 {
+				s.store(branchWindow{stamp: "old", bytes: 1})
+				s.lookup(t.Context(), nil, "other", WindowRequest{})
+			}
+		})
+	}
+	s.Close()
+	wg.Wait()
+	if len(budget.entries) != 1 || budget.entries[0].owner != peer {
+		t.Fatal("late write resurrected a closed session or removed its peer")
+	}
+}
 
 func TestBranchWindowsValidateSourceAndKeepNewExecutionBinding(t *testing.T) {
 	dir := t.TempDir()
@@ -29,17 +84,26 @@ func TestBranchWindowsValidateSourceAndKeepNewExecutionBinding(t *testing.T) {
 		t.Fatal(err)
 	}
 	req := WindowRequest{Query: gitread.Query{Tips: []string{repo.Head}, Limit: 1}}
-	var memo BranchWindows
+	var budget BranchBudget
+	memo := budget.NewSession()
 	first, err := memo.Read(ctx, repo, req)
 	if err != nil || len(first.Commits) != 1 {
 		t.Fatal(err)
 	}
 	stamp := repo.MessageHistoryStamp(ctx)
+	other := budget.NewSession()
+	if _, ok := other.lookup(ctx, repo, stamp, req); ok {
+		t.Fatal("a different session borrowed a cached traversal")
+	}
+	other.store(branchWindow{stamp: "older", bytes: 1})
 	newBinding := gitread.NewBinding(gitread.Executor{})
 	next := gitread.WithBinding(ctx, newBinding)
 	second, ok := memo.lookup(next, repo, stamp, req)
 	if !ok || second.Index.Binding() != newBinding || first.Index.Binding() == newBinding || !reflect.DeepEqual(first.Graph, second.Graph) {
 		t.Fatal("binding or graph reuse failed")
+	}
+	if budget.entries[len(budget.entries)-1].owner != memo {
+		t.Fatal("validated hit did not update global recency")
 	}
 	hit, err := memo.Read(next, repo, req)
 	if err != nil {
@@ -48,6 +112,9 @@ func TestBranchWindowsValidateSourceAndKeepNewExecutionBinding(t *testing.T) {
 	hit.Commits[0].Message = "changed hit"
 	first.Commits[0].Parents[0] = "changed original"
 	if len(hit.Graph.Rows) > 0 {
+		if hit.Graph.Rows[0].Commit != &hit.Commits[0] || hit.Graph.Rows[0].Commit == second.Graph.Rows[0].Commit {
+			t.Fatal("cached row still refers to an earlier window")
+		}
 		hit.Graph.Rows[0].ColorKey = "changed graph"
 	}
 	again, err := memo.Read(ctx, repo, req)
@@ -61,6 +128,34 @@ func TestBranchWindowsValidateSourceAndKeepNewExecutionBinding(t *testing.T) {
 	full, err := memo.Read(next, repo, req)
 	if err != nil || len(full.Commits) != 2 || full.More {
 		t.Fatal("wrong full traversal", err)
+	}
+	// Sharing is opt-in on both the write and read sides. A hit must
+	// preserve the current execution binding, never a previous caller's.
+	shared := budget.NewSession()
+	immutable := req
+	immutable.ShareCommits = true
+	published, err := shared.Read(ctx, repo, immutable)
+	if err != nil || len(published.Graph.Rows) != 2 {
+		t.Fatal("missing published window", err)
+	}
+	published.Foldable["local"] = true
+	againShared, err := shared.Read(next, repo, immutable)
+	if err != nil || againShared.Index.Binding() != newBinding || &againShared.Commits[0] != &published.Commits[0] ||
+		&againShared.Graph.Rows[0] != &published.Graph.Rows[0] || againShared.Foldable["local"] {
+		t.Fatal("shared window lost binding, duplicated records or shared mutable choices", err)
+	}
+	writable, err := shared.Read(ctx, repo, req)
+	if err != nil || len(writable.Graph.Rows) != 2 {
+		t.Fatal(err)
+	}
+	writable.Graph.Rows[0].Commit.Message = "write"
+	writable.Commits[0].Parents[0] = "parent"
+	shared.Close()
+	if againShared.Commits[0].Subject() != "second" || againShared.Commits[0].Parents[0] == "parent" {
+		t.Fatal("a writable hit or cache retirement changed a published page")
+	}
+	if _, ok := shared.lookup(ctx, repo, stamp, immutable); ok {
+		t.Fatal("closed handle still hits")
 	}
 	git("config", "i18n.logOutputEncoding", "ISO-8859-1")
 	if _, ok := memo.lookup(ctx, repo, repo.MessageHistoryStamp(ctx), req); ok {

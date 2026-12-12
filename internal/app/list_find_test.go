@@ -195,7 +195,7 @@ func TestHistoryFindTypingMatchesFreshScan(t *testing.T) {
 	install := func(texts ...string) {
 		var rows []graph.Row
 		for i, message := range texts {
-			rows = append(rows, graph.Row{Commit: gitread.Commit{OID: fmt.Sprint(i), Message: message}})
+			rows = append(rows, graph.Row{Commit: &gitread.Commit{OID: fmt.Sprint(i), Message: message}})
 		}
 		p.graph.Rows = rows
 	}

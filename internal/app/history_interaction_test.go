@@ -27,7 +27,7 @@ func TestHistoryRowMenuUsesClickedCommitAndAllRefs(t *testing.T) {
 	}
 	for i := range p.commits {
 		p.commits[i].Shallow = true
-		p.graph.Rows = append(p.graph.Rows, graph.Row{Commit: p.commits[i]})
+		p.graph.Rows = append(p.graph.Rows, graph.Row{Commit: &p.commits[i]})
 	}
 	p.row = 0
 	tt := ui.NewTester(func(c *ui.Context) { a.historyView(c, s, p) }, 1100, 600)

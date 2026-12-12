@@ -252,15 +252,20 @@ func (a *App) beginHistoryRead(plan *historyReadPlan, parent *uiCommandTask) {
 	messageSearch := plan.execution != nil && plan.execution.result.CommandID == "history.search" && plan.read.Query.MessageTraversal()
 	if e := plan.execution; e != nil && e.lifecycle != nil && (e.lifecycle.referenceScope != nil || messageSearch) && plan.saved == nil && plan.external == nil && !p.externalDirty && large {
 		if plan.owner.branchWindows == nil {
-			plan.owner.branchWindows = &historyread.BranchWindows{}
+			if a.branchBudget == nil {
+				a.branchBudget = &historyread.BranchBudget{}
+			}
+			plan.owner.branchWindows = a.branchBudget.NewSession()
 		}
 		windows = plan.owner.branchWindows
 	} else if !plan.more {
-		plan.owner.branchWindows = nil
+		plan.owner.releaseBranchWindows()
 	}
 	opening := plan.snapshot && !p.primaryReady || plan.execution != nil && plan.execution.result.CommandID == "repo.open"
 	fresh := !plan.more && !plan.advance && plan.external == nil && plan.saved == nil
 	plan.read.Compact = plan.repo.Endpoint.Host != "" || large
+	// Published history, including the navigation trail, is replaced as a unit.
+	plan.read.ShareCommits = true
 	if plan.read.Compact && plan.expansion == nil && p.historyIndex.CanReuseSummaries(plan.repo, plan.resources.binding) {
 		plan.read.Previous = p.commits
 	}
@@ -387,7 +392,7 @@ func (a *App) historyReadCurrent(plan *historyReadPlan) bool {
 func (a *App) prepareHistoryInstallation(plan *historyReadPlan, result historyReadResult) historyInstallation {
 	p := plan.page
 	if result.failure == nil && !maps.Equal(p.folds, plan.read.Folds) {
-		result.data.Graph = graph.Build(result.data.Commits, p.folds)
+		result.data.Graph = graph.BuildPublished(result.data.Commits, p.folds)
 	}
 	next := historyInstallation{result: result, position: p.historyViewportPosition(), cursor: plan.selectedID, window: UIHistoryWindow{Start: p.historyStart, Loaded: len(result.data.Commits), HasMore: result.data.More, TotalKnown: result.data.Index.TotalKnown()}}
 	if plan.more || plan.saved == nil {
@@ -559,7 +564,7 @@ func (a *App) installHistoryResult(plan *historyReadPlan, next historyInstallati
 			if row.Commit.OID == plan.saved.Commit {
 				p.row = i
 				if !row.Commit.SummaryOnly || p.commit.SummaryOnly || p.commit.OID != row.Commit.OID {
-					p.commit = row.Commit
+					p.commit = *row.Commit
 				}
 				break
 			}
@@ -647,7 +652,7 @@ func (a *App) installHistoryResult(plan *historyReadPlan, next historyInstallati
 			}
 			for i, row := range p.graph.Rows {
 				if row.Commit.OID == saved.Commit {
-					p.commit = row.Commit
+					p.commit = *row.Commit
 					p.row = i
 					p.revealHistoryRow(i, ui.Center)
 					break

@@ -4667,9 +4667,9 @@
       "reason": "H27：原正式文件阅读选项发布后由具体详情端口跟读，原文件/页面保存合同不变。"
     },
     "internal/app/history_graph_commands.go:*App.applyHistoryFold": {
-      "digest": "8dd7135a10dc041a6492dabc5f82c055da713ee14c8a7bbba9f248aa6787bf69",
+      "digest": "193817fc5d2c678fe7935740c732feac1cecd3823ca8c2ff0e5bb35f7b5ee795",
       "kind": "execution",
-      "reason": "H15：实际fold发布仍保留隐藏选择/详情任务；锚点恢复改页面纯值及版本，候选绑定链删除。 H15最终阅读围栏：fold前用最终原行viewport定位锚点，实际新graph安装后版本重映射；不取布局前scalar旧行。 The temporary geometry model has independent history values including its fold candidate and cursor."
+      "reason": "H15：实际fold发布仍保留隐藏选择/详情任务；锚点恢复改页面纯值及版本，候选绑定链删除。 H15最终阅读围栏：fold前用最终原行viewport定位锚点，实际新graph安装后版本重映射；不取布局前scalar旧行。 The temporary geometry model has independent history values including its fold candidate and cursor. 原折叠命令按同一批只读提交重建图行，仍在原提交点更新折叠、光标及滚动锚点。"
     },
     "internal/app/read_lifecycle.go:*App.publishReadLifecycle": {
       "digest": "0399982c3b5ceed56940ac46dbca72fd2d0d3bc69ade7ed96e8ca1254c6e6465",
@@ -4737,9 +4737,9 @@
       "reason": "H3b3b2：仅固定文件替换/正文清空/页关闭/仓库停止端点可调用；关闭后置空当前资源句柄，不另建命令根。"
     },
     "internal/app/pages.go:*session.stop": {
-      "digest": "0ca1182e881b2a27a90334a3b53760deb844ba34cf36cfde0e08a8fbf1b726a9",
+      "digest": "238064b16e51a283adfe368204463a0af5e317f17dd3e196f4ed40ffab6d51f1",
       "kind": "execution",
-      "reason": "Session lifetime cleanup also cancels owned external observation; existing page/command cleanup retained. F1 2026-11-14: Stop all new per-page task slots when session closes. 遍历本仓库原有页面执行既有刷新或停止流程。 释放仓库会话时同时停止其页面统计。会话退出时释放各页提交信息任务，恢复不重放读取动作。"
+      "reason": "Session lifetime cleanup also cancels owned external observation; existing page/command cleanup retained. F1 2026-11-14: Stop all new per-page task slots when session closes. 遍历本仓库原有页面执行既有刷新或停止流程。 释放仓库会话时同时停止其页面统计。会话退出时释放各页提交信息任务，恢复不重放读取动作。 释放本会话的分支缓存句柄，删除所属条目，迟到的读取不能重新入库。其他活跃仓库保持独立。"
     },
     "internal/previewexec/image.go:DecodeImage": {
       "digest": "f9974d248253bd39dbeb3b654bfeab5efa982e438333a47c126615bdedcc958a",
@@ -10638,8 +10638,8 @@
     },
     "internal/app/history_read_result.go:*App.beginHistoryRead": {
       "kind": "execution",
-      "digest": "7a912f53d10abf90aed8d864db4845b5cb4db5f43e986c248ba0da87f6b99ac0",
-      "reason": "本地分支补全可沿用首批已准入的同页摘要。启动验证补齐路径和版本时须匹配原仓库实例的执行绑定、实际 Git 路径、版本和配置。仅复用数据，查询、执行、任务代次、撤销与选择发布检查不变，远端续读不保留旧窗口。"
+      "digest": "99a4df0b3b6e8f5e7c0e385bb08c26c92bab4d4ed56617acf36b9589088c6f14",
+      "reason": "本地分支补全可沿用首批已准入的同页摘要。启动验证补齐路径和版本时须匹配原仓库实例的执行绑定、实际 Git 路径、版本和配置。仅复用数据，查询、执行、任务代次、撤销与选择发布检查不变，远端续读不保留旧窗口。 大仓库分支与消息查询各自绑定当前会话的缓存句柄。应用显式声明只读提交窗口，普通重读关闭原句柄。任务代次、查询准入和发布检查不变。"
     },
     "internal/app/history_read_result.go:*App.continueCommandHistoryResult": {
       "digest": "90bd7591337cf6b03122372b491a776b2aad25b22eb21e344cfa6f632dddc074",
@@ -10683,8 +10683,8 @@
     },
     "internal/app/history_read_result.go:*App.installHistoryResult": {
       "kind": "execution",
-      "digest": "fe15f4a0fe64ab1d20bde58ed261f43693399f477eb9903c51588fa960c70e5d",
-      "reason": "沿原任务的原子发布安装历史窗口和筛选基线。无还原快照的普通重载共用详情交付规则，主动搜索按原规则重置分支图横向位置。分页、空结果和冷恢复沿用原分支及撤销合同。恢复时保留相同提交的完整身份与正文，首批选中摘要可立即交付详情任务。"
+      "digest": "b1e066dd6061155bdebb2c3a0291f11709e77679fb1e2c255dffb5e088ad1438",
+      "reason": "沿原任务的原子发布安装历史窗口和筛选基线。无还原快照的普通重载共用详情交付规则，主动搜索按原规则重置分支图横向位置。分页、空结果和冷恢复沿用原分支及撤销合同。恢复时保留相同提交的完整身份与正文，首批选中摘要可立即交付详情任务。 从只读图行按值取得选中的提交，仍按原目标与摘要来源决定是否替换完整详情。"
     },
     "internal/app/history_read_result.go:*App.installSnapshotHistoryResult": {
       "digest": "c05ad167eeadccb49555119d52a4bf9fff78b7231a5d7abcb025f717a2ccaf18",
@@ -10693,8 +10693,8 @@
     },
     "internal/app/history_read_result.go:*App.prepareHistoryInstallation": {
       "kind": "execution",
-      "digest": "6115e2b0d88cec0ec9c8a56f712312b8a47dc017c7a5589853acd072687f7784",
-      "reason": "按当前折叠和视口校准新窗口。纯引用范围首批也捕获现有顶行和光标，以身份恢复阅读位置。完整索引才报告总数。 所有实时窗口替换均捕获原顶行和光标，保留原图与窗口的身份校验。"
+      "digest": "84b13cbaadc383036243af704760b040cc6621148fa1d118eae0ddbeb0b04ec4",
+      "reason": "按当前折叠和视口校准新窗口。纯引用范围首批也捕获现有顶行和光标，以身份恢复阅读位置。完整索引才报告总数。 所有实时窗口替换均捕获原顶行和光标，保留原图与窗口的身份校验。 对待发布窗口按现有折叠重建布局，只引用本次结果中的提交记录，不修改旧窗口。"
     },
     "internal/app/history_read_result.go:*App.prepareHistoryRead": {
       "kind": "execution",
@@ -13098,13 +13098,13 @@
     },
     "internal/historyread/branch_cache.go:*BranchWindows.Read": {
       "kind": "execution",
-      "reason": "读取本地分支缓存时同时核对引用、HEAD 和有效 Git 配置。保留原范围、绑定、分页及隔离复制条件。",
-      "digest": "c5d98323529c2c3aa2604a4531b4e1b41c21dc772a0fdb2a8df46479156faf6c"
+      "reason": "本地读取继续校验引用、HEAD、配置、查询和绑定。可写请求获得独立记录，只读请求可以复用已验证的提交。缺少的图只按命中结果重建。",
+      "digest": "c9e64c12ddc06c95e2d3e02e77201cd151740600d08d6801d15d871acb915f0c"
     },
     "internal/historyread/branch_cache.go:*BranchWindows.lookup": {
       "kind": "execution",
-      "reason": "只接受相同仓库、Git 指纹、等价本地绑定和精确查询窗口；命中时续读使用本次绑定。",
-      "digest": "fffe7876f2c5e862d8941e943cc9651dcc04f6d42527ceb4cc08b3072278ae2a"
+      "reason": "先核对会话身份、仓库实例与来源指纹，再校验本地绑定、查询与长度。只有有效命中会调整全局访问顺序，后续使用当前执行的绑定。",
+      "digest": "5f126206be9595797ade99de007fb29d9424d3b1ccce4ebbd723850caa2e0dd2"
     },
     "internal/historyread/branch_cache.go:windowSize": {
       "kind": "execution",
@@ -13138,13 +13138,13 @@
     },
     "internal/historyread/branch_cache.go:cloneBranchWindow": {
       "kind": "execution",
-      "reason": "复制提交及父节点数组、图边及可折叠映射，让标签页和缓存仅共享不可变字符串与固定索引。 复制行、提交的父切片和折叠映射。图线由 graph.Row 私有保存，只能按值读取。",
-      "digest": "f759aed436036d0c960cfc3dc6e26404ead66174900e3b565e0d895977252867"
+      "reason": "为可写调用方复制提交、父列表和图行。未折叠缓存按顺序将行重新绑定到本次副本，独立折叠表由 copyBranchWindow 处理。",
+      "digest": "4e214e2b46556ebd3c2a6b71bf1bbd1872ce3790632e3761a132a7f8860b828c"
     },
     "internal/historyread/branch_cache.go:*BranchWindows.remember": {
       "kind": "execution",
-      "reason": "所有缓存项入库前统一复查含有效配置的来源指纹，保留原容量上限和独立副本。",
-      "digest": "3e00d38d9edbd10f1517ca09f9f133266eb310ea90e03e42a6e86a02da4617af"
+      "reason": "按原来源指纹复查缓存资格，保守估算窗口和布局大小。大图只保留重建数据，显式只读请求可共用提交，折叠表独立复制。",
+      "digest": "91a721ac2e69d34a16c129e73fbc421c3907c5cd2049c516e52071e14d2ac76d"
     },
     "internal/historyread/first_window.go:*BranchWindows.First": {
       "kind": "execution",
@@ -13153,8 +13153,8 @@
     },
     "internal/historyread/first_window.go:*PendingWindow.Complete": {
       "kind": "execution",
-      "reason": "本地补全按原绑定和查询读取固定索引，未取得可靠指纹时忽略上一窗口。摘要检查与缺失项读取由 Git 层执行，结果仍交原任务发布。",
-      "digest": "0c1b67c7fe7f4ced2605f8705237cb76ba9c4b409cc80b571ea496c5939e4a3b"
+      "reason": "本地补全按原绑定和查询读取固定索引，未取得可靠指纹时忽略上一窗口。摘要检查与缺失项读取由 Git 层执行，结果仍交原任务发布。 补全先核对同一索引、任务绑定与查询，沿用本次只读约定。按命中窗口重建缺失布局，保留首屏与完整发布顺序。",
+      "digest": "febd17b1fa5c7fd79497c06f9cb5b85ae9e1b36e9bb81d9adac7e1e81c1866ed"
     },
     "internal/historyread/first_window.go:WindowRequest.CanStage": {
       "kind": "execution",
@@ -13163,8 +13163,8 @@
     },
     "internal/historyread/window.go:layoutWindow": {
       "kind": "execution",
-      "reason": "只对传入的提交计算图与折叠标记，在调用者的上下文检查取消。",
-      "digest": "fee27e457bea29797248f2acf6b0a2c2565f41623ffb0fb2dfe8c98e2588c90f"
+      "reason": "只对传入的提交计算图与折叠标记，在调用者的上下文检查取消。 图行引用本次已确定顺序的提交，仍按原父关系和折叠集合计算可见行。没有引入新的 Git 调用或执行权限。",
+      "digest": "6f6ac4581ee2e291ade5e2ec877205a4811480ff948afb04d2e6c58ba80380f0"
     },
     "internal/historyview/commit_rows.go:CommitStyle.Color": {
       "kind": "component",
@@ -13208,13 +13208,13 @@
     },
     "internal/historyread/message_window.go:*PendingWindow.firstMessage": {
       "kind": "execution",
-      "reason": "首批即读完的搜索沿用原查询和锚点判断，缓存写入改用统一的 Git 来源与配置校验。",
-      "digest": "a547617280d465fd27ab9d3e3de9b4da58f9b067963a51d8aad4db538ca9a06d"
+      "reason": "首批即读完的搜索沿用原查询和锚点判断，缓存写入改用统一的 Git 来源与配置校验。 消息首屏已经覆盖全部结果时，按请求的只读约定加入原仓库缓存。游标补读和来源核验不变。",
+      "digest": "a350ee4ea65eaa2ef7e45fbded921dc08a51beff0bd03d22f60073f4dbfbe496"
     },
     "internal/historyread/message_window.go:*PendingWindow.fullMessage": {
       "kind": "execution",
-      "reason": "保留完整索引、前缀和配置核对，按原分页上限构图并通过统一的缓存准入检查。",
-      "digest": "bfdccbd21fe99c93f1176217fc4f6077dfa347a9dee3f4283a73ddeb620b60da"
+      "reason": "保留完整索引、前缀和配置核对，按原分页上限构图并通过统一的缓存准入检查。 只有同一来源且包含原前缀的完整消息查询才可按原请求约定缓存，失败不发布。",
+      "digest": "9bd9f72bfdb5a27d01662844a9244360ecfe44a4d1774592ce5cdd89b3627901"
     },
     "internal/historyview/snapshot.go:Snapshot.WithCommitFocus": {
       "kind": "component",
@@ -13410,6 +13410,31 @@
       "kind": "execution",
       "digest": "fbcfe50fb8d31fbdb4321bc72341c86dbd88a8861167cc770531b6d09914abcb",
       "reason": "将同一只读状态按原 JSON 选项直接写入 SHA-256。编码失败时舍弃部分结果，与原来对空字节计算摘要一致。不执行命令或改变状态。"
+    },
+    "internal/historyread/branch_cache.go:*BranchBudget.NewSession": {
+      "kind": "execution",
+      "reason": "每次创建独立的仓库缓存身份。共享预算只持有缓存及其归属，不接收应用、页面、回调或执行句柄。",
+      "digest": "1918907e3a8a3ece7870cd320e75924dc64dd19952d926a7ad6db02611185339"
+    },
+    "internal/historyread/branch_cache.go:*BranchWindows.Close": {
+      "kind": "execution",
+      "reason": "按句柄身份在预算锁内清理所属窗口，永久拒绝旧句柄的迟到写入，不取消其他仓库操作。",
+      "digest": "2a982c4d27ffd105e3ca8a5cb0cec0f94148727b558514f070312bcdfb4713c6"
+    },
+    "internal/historyread/branch_cache.go:*BranchWindows.budget": {
+      "kind": "execution",
+      "reason": "只选择当前句柄创建时固定的共享或独立预算，未引入包级状态。",
+      "digest": "ad16380a0cb01c92b8c01bb58532f8e0d62b4ca3af4811302d64f5a510d03646"
+    },
+    "internal/historyread/branch_cache.go:*BranchWindows.store": {
+      "kind": "execution",
+      "reason": "只在预算锁内移除本会话超出的旧窗口，再按全局最近使用顺序限制估算总量。已关闭的句柄不能加入新条目。",
+      "digest": "fa8851858ac207ad9b3723332d0a1d97013e0afbe3ce9b5ba715274aa832c1cf"
+    },
+    "internal/historyread/branch_cache.go:copyBranchWindow": {
+      "kind": "execution",
+      "reason": "只对明确声明只读的请求共用提交和图行。折叠映射始终分开，可写请求继续复制记录和父列表。",
+      "digest": "27fda34b5a24c662fae9c21d5f248ff889bd4d2cd9aab5959770a9bf25c2bd90"
     }
   },
   "commands": {

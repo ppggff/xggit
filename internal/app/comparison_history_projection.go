@@ -65,7 +65,7 @@ func (p *page) historyListProjection() historyListProjection {
 		old, oldVisible := index[ids[0]]
 		next, nextVisible := index[ids[1]]
 		if oldVisible && nextVisible && old != next {
-			rows = append(rows, p.graph.Rows[min(old, next)].Commit, p.graph.Rows[max(old, next)].Commit)
+			rows = append(rows, *p.graph.Rows[min(old, next)].Commit, *p.graph.Rows[max(old, next)].Commit)
 		}
 	}
 	if len(rows) != 2 {

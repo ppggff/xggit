@@ -9,14 +9,44 @@ import (
 	"xggit/internal/graph"
 )
 
-// BranchWindows retains the last two immutable layouts of a repository session.
-// Mutable slices and fold maps are detached on entry and on return.
-// No execution, cursor or undo data is cached.
-type BranchWindows struct {
+// BranchBudget bounds cached branch traversals across the application. The
+// oldest entry comes first. A hit changes recency only after validation.
+type BranchBudget struct {
 	mu      sync.Mutex
 	entries []branchWindow
 }
+
+// BranchWindows is a repository session's handle. A zero value uses a private
+// budget. Sharing commit storage requires an explicit read-only request.
+type BranchWindows struct {
+	shared *BranchBudget
+	local  BranchBudget
+	closed bool // guarded by the chosen budget's mutex
+}
+
+func (pool *BranchBudget) NewSession() *BranchWindows {
+	return &BranchWindows{shared: pool}
+}
+
+func (b *BranchWindows) budget() *BranchBudget {
+	if b.shared != nil {
+		return b.shared
+	}
+	return &b.local
+}
+
+// Close removes just this session. A worker may still finish its private
+// copy, but it cannot repopulate the budget once the session has retired.
+func (b *BranchWindows) Close() {
+	pool := b.budget()
+	pool.mu.Lock()
+	defer pool.mu.Unlock()
+	b.closed = true
+	pool.entries = slices.DeleteFunc(pool.entries, func(e branchWindow) bool { return e.owner == b })
+}
+
 type branchWindow struct {
+	owner  *BranchWindows
 	repo   *gitread.Repo
 	stamp  string
 	result WindowResult
@@ -39,6 +69,22 @@ func windowSize(w WindowResult) int {
 	return n
 }
 
+// Read-only pages and the cache can hold the same immutable commit window.
+// A writable caller always gets detached records. Fold choices stay private.
+func copyBranchWindow(w WindowResult, shareCommits bool) WindowResult {
+	if !shareCommits {
+		w = cloneBranchWindow(w)
+	}
+	if w.Foldable != nil {
+		m := make(map[string]bool, len(w.Foldable))
+		for k, v := range w.Foldable {
+			m[k] = v
+		}
+		w.Foldable = m
+	}
+	return w
+}
+
 func cloneBranchWindow(w WindowResult) WindowResult {
 	w.Commits = slices.Clone(w.Commits)
 	parents := 0
@@ -57,26 +103,24 @@ func cloneBranchWindow(w WindowResult) WindowResult {
 		}
 	}
 	w.Graph.Rows = slices.Clone(w.Graph.Rows)
+	// Only unfolded branch traversals enter this cache. Rebind every
+	// row to the detached copy rather than retaining the original window.
 	for i := range w.Graph.Rows {
-		row := &w.Graph.Rows[i]
-		row.Commit.Parents = slices.Clone(row.Commit.Parents)
-	}
-	if w.Foldable != nil {
-		m := make(map[string]bool, len(w.Foldable))
-		for k, v := range w.Foldable {
-			m[k] = v
-		}
-		w.Foldable = m
+		w.Graph.Rows[i].Commit = &w.Commits[i]
 	}
 	return w
 }
 
 func (b *BranchWindows) lookup(ctx context.Context, repo *gitread.Repo, stamp string, req WindowRequest) (WindowResult, bool) {
-	b.mu.Lock()
-	defer b.mu.Unlock()
-	for i, e := range b.entries {
+	pool := b.budget()
+	pool.mu.Lock()
+	defer pool.mu.Unlock()
+	for i, e := range pool.entries {
+		if e.owner != b || e.repo != repo || e.stamp != stamp {
+			continue
+		}
 		idx := e.result.Index.WithLocalBinding(ctx, repo)
-		if e.repo != repo || e.stamp != stamp || !idx.Matches(repo, req.Query) {
+		if !idx.Matches(repo, req.Query) {
 			continue
 		}
 		count := req.Query.Limit
@@ -89,8 +133,8 @@ func (b *BranchWindows) lookup(ctx context.Context, repo *gitread.Repo, stamp st
 		if len(e.result.Commits) != min(count, idx.Len()) {
 			continue
 		}
-		copy(b.entries[i:], b.entries[i+1:])
-		b.entries[len(b.entries)-1] = e
+		copy(pool.entries[i:], pool.entries[i+1:])
+		pool.entries[len(pool.entries)-1] = e
 		w := e.result
 		w.Index = idx
 		return w, true
@@ -107,9 +151,9 @@ func (b *BranchWindows) Read(ctx context.Context, repo *gitread.Repo, req Window
 	stamp := repo.MessageHistoryStamp(ctx)
 	if stamp != "" {
 		if w, ok := b.lookup(ctx, repo, stamp, req); ok {
-			w = cloneBranchWindow(w)
+			w = copyBranchWindow(w, req.ShareCommits)
 			if w.Graph.Lanes == 0 {
-				w.Graph = graph.Build(w.Commits, nil)
+				w.Graph = graph.BuildPublished(w.Commits, nil)
 			}
 			return w, ctx.Err()
 		}
@@ -118,10 +162,10 @@ func (b *BranchWindows) Read(ctx context.Context, repo *gitread.Repo, req Window
 	if err != nil || stamp == "" {
 		return w, err
 	}
-	b.remember(ctx, repo, stamp, w)
+	b.remember(ctx, repo, stamp, w, req.ShareCommits)
 	return w, ctx.Err()
 }
-func (b *BranchWindows) remember(ctx context.Context, repo *gitread.Repo, stamp string, w WindowResult) {
+func (b *BranchWindows) remember(ctx context.Context, repo *gitread.Repo, stamp string, w WindowResult, shareCommits bool) {
 	saved := w
 	size := windowSize(saved)
 	if size > cachedLayoutBytes {
@@ -133,11 +177,39 @@ func (b *BranchWindows) remember(ctx context.Context, repo *gitread.Repo, stamp 
 	if size > branchWindowBytes || repo.MessageHistoryStamp(ctx) != stamp {
 		return
 	}
-	saved = cloneBranchWindow(saved)
-	b.mu.Lock()
-	defer b.mu.Unlock()
-	for len(b.entries) > 0 && (len(b.entries) >= 2 || b.entries[0].bytes+size > branchWindowBytes) {
-		b.entries = slices.Delete(b.entries, 0, 1)
+	// Clone outside the shared lock. Readers never wait for Git or copying.
+	b.store(branchWindow{repo: repo, stamp: stamp, result: copyBranchWindow(saved, shareCommits), bytes: size})
+}
+
+func (b *BranchWindows) store(next branchWindow) {
+	pool := b.budget()
+	pool.mu.Lock()
+	defer pool.mu.Unlock()
+	if b.closed || next.bytes > branchWindowBytes {
+		return
 	}
-	b.entries = append(b.entries, branchWindow{repo, stamp, saved, size})
+
+	// Enforce the session limit first. Replacing its own oldest entry
+	// may be sufficient without evicting another session's cache.
+	total, count, oldest := next.bytes, 0, -1
+	for i, e := range pool.entries {
+		total += e.bytes
+		if e.owner == b {
+			if count == 0 {
+				oldest = i
+			}
+			count++
+		}
+	}
+	if count >= 2 {
+		total -= pool.entries[oldest].bytes
+		pool.entries = slices.Delete(pool.entries, oldest, oldest+1)
+	}
+	drop := 0
+	for total > branchWindowBytes {
+		total -= pool.entries[drop].bytes
+		drop++
+	}
+	next.owner = b
+	pool.entries = append(slices.Delete(pool.entries, 0, drop), next)
 }

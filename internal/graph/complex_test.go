@@ -19,7 +19,7 @@ func BenchmarkWideHistoryLayout(b *testing.B) {
 	}
 	b.ReportAllocs()
 	for b.Loop() {
-		layout := Build(cs, nil)
+		layout := BuildPublished(cs, nil)
 		if layout.Lanes != lanes || len(layout.Rows) != len(cs) {
 			b.Fatal("unexpected layout")
 		}
@@ -42,7 +42,7 @@ func BenchmarkLongParallelHistoryLayout(b *testing.B) {
 	}
 	b.ReportAllocs()
 	for b.Loop() {
-		layout := Build(cs, nil)
+		layout := BuildPublished(cs, nil)
 		if layout.Lanes < lanes-1 || len(layout.Rows) != len(cs) {
 			b.Fatal("unexpected layout")
 		}
@@ -76,7 +76,7 @@ func TestWideNestedLayoutsMatchReference(t *testing.T) {
 				}
 			}
 			for _, choice := range []map[string]bool{nil, folds} {
-				got, want := expandedLayout(Build(window, choice)), referenceLayout(window, choice)
+				got, want := expandedLayout(BuildPublished(window, choice)), referenceLayout(window, choice)
 				if !reflect.DeepEqual(got, want) {
 					t.Fatalf("geometry changed sample=%d end=%d folded=%v", sample, end, len(choice) > 0)
 				}

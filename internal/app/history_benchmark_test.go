@@ -163,7 +163,8 @@ func benchmarkHistoryFindProjection(b *testing.B, first, second string) {
 	p.commits = make([]gitread.Commit, len(p.graph.Rows))
 	for i := range p.graph.Rows {
 		commit := gitread.Commit{OID: fmt.Sprintf("%040x", i+1), Message: "Improve support for issue tracking\n\nResolves workspace annotations drift after refresh.", Author: "Example Author", Committer: "Example Committer"}
-		p.commits[i], p.graph.Rows[i].Commit = commit, commit
+		p.commits[i] = commit
+		p.graph.Rows[i].Commit = &p.commits[i]
 	}
 	p.historyFind.Enabled, p.historyFind.Query = true, first
 	tt := ui.NewTester(func(c *ui.Context) { a.projectHistory(c, s, p) }, 1100, 760)

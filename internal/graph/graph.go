@@ -1,7 +1,11 @@
 // Package graph lays out the visible commit DAG without changing ancestry.
 package graph
 
-import "xggit/internal/gitread"
+import (
+	"slices"
+
+	"xggit/internal/gitread"
+)
 
 type Edge struct {
 	From, To       int
@@ -19,7 +23,7 @@ type edgePath struct {
 
 type Row struct {
 	ColorKey string
-	Commit   gitread.Commit
+	Commit   *gitread.Commit // Read-only for the life of this layout.
 	Lane     int
 	incoming []*edgePath // Unchanged passing lanes. The node's own lane is a placeholder.
 	ending   *edgePath
@@ -64,7 +68,15 @@ func Foldable(cs []gitread.Commit, id string) map[string]bool {
 	return NewFoldIndex(cs).Foldable(id)
 }
 
+// Build snapshots the commit records of a caller-owned slice. Parent lists
+// are read-only, as in the input.
 func Build(cs []gitread.Commit, folds map[string]bool) Layout {
+	return BuildPublished(slices.Clone(cs), folds)
+}
+
+// BuildPublished shares the immutable commit window already retained by the
+// page. A new traversal replaces the window and its layout as a unit.
+func BuildPublished(cs []gitread.Commit, folds map[string]bool) Layout {
 	hidden := map[string]bool{}
 	counts := map[string]int{}
 	if len(folds) > 0 {
@@ -99,7 +111,8 @@ func Build(cs []gitread.Commit, folds map[string]bool) Layout {
 	if len(cs) > 0 {
 		out.Rows = make([]Row, 0, len(cs)-len(hidden))
 	}
-	for _, c := range cs {
+	for i := range cs {
+		c := &cs[i]
 		id, visibleRow := visible[c.OID]
 		if !visibleRow {
 			continue

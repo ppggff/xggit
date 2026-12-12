@@ -43,7 +43,7 @@ func revealCommit(p *page, id string) bool {
 			delete(p.folds, merge)
 		}
 	}
-	p.graph = graph.Build(p.commits, p.folds)
+	p.graph = graph.BuildPublished(p.commits, p.folds)
 	for i, row := range p.graph.Rows {
 		if row.Commit.OID == id {
 			return selectRow(i)

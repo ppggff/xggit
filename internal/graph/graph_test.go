@@ -6,6 +6,23 @@ import (
 )
 
 func c(id string, p ...string) gitread.Commit { return gitread.Commit{OID: id, Parents: p} }
+func TestPublishedLayoutSharesOnlyItsOwnVisibleRecords(t *testing.T) {
+	cs := []gitread.Commit{c("m", "a", "b"), c("a", "r"), c("b", "r"), c("r")}
+	normal := Build(cs, nil)
+	folded := BuildPublished(cs, map[string]bool{"m": true})
+	if len(folded.Rows) != 3 {
+		t.Fatal("unexpected fold")
+	}
+	for i, j := range []int{0, 1, 3} {
+		if folded.Rows[i].Commit != &cs[j] {
+			t.Fatalf("row %d points at the wrong source commit", i)
+		}
+	}
+	if normal.Rows[0].Commit == &cs[0] {
+		t.Fatal("ordinary Build retained caller-owned records")
+	}
+}
+
 func TestFoldAndSharedHistory(t *testing.T) {
 	cs := []gitread.Commit{c("m", "a", "b"), c("a", "r"), c("b", "r"), c("r")}
 	l := Build(cs, map[string]bool{"m": true})

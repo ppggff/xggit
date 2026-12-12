@@ -1747,6 +1747,28 @@ func TestRetiredCommandDispatchCannotReturnThroughHelpersOrCaptures(t *testing.T
 	}
 }
 
+func TestBranchBudgetCannotExposeOtherOwnersOrHandles(t *testing.T) {
+	for _, source := range []string{
+		`type BranchBudget struct{mu sync.Mutex; entries []branchWindow; callback func()}`,
+		`type BranchWindows struct{shared *App; local BranchBudget; closed bool}`,
+		`type branchWindow struct{owner *session; repo *gitread.Repo; stamp string; result WindowResult; bytes int}`,
+		`func NewSession() *BranchWindows {return nil}`,
+		`func (b *BranchBudget) NewSession() *App {return nil}`,
+		`func (b *BranchWindows) Expose() *BranchBudget {return nil}`,
+	} {
+		root := t.TempDir()
+		writeSource(t, root, "view.go", fixture)
+		writeSource(t, root, "../historyread/branch_cache.go", "package historyread\n"+source)
+		r, err := Scan(root)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !strings.Contains(strings.Join(Check(r, reviewed(r)), "\n"), "repository reader") {
+			t.Fatal("unexpected branch cache authority", source)
+		}
+	}
+}
+
 func TestHistoryInputPreparationAndPublisherCannotHideExecution(t *testing.T) {
 	for _, source := range []string{
 		`func helper(){ next:=a.applyHistoryInputs; next(e) }`,

@@ -53,7 +53,7 @@ func (p *page) comparisonListCommit(oid string) gitread.Commit {
 	list = p.filteredHistoryList(list, find, p.findInHistoryList(list, find))
 	for _, row := range list.layout.Rows {
 		if row.Commit.OID == oid {
-			return row.Commit
+			return *row.Commit
 		}
 	}
 	return gitread.Commit{}

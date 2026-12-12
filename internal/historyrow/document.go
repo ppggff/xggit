@@ -27,9 +27,12 @@ func Freeze(rows []graph.Row, foldable, folded map[string]bool, subject, author 
 	for i := range rows {
 		parents += len(rows[i].Commit.Parents)
 	}
+	commits := make([]gitread.Commit, len(rows))
 	parentArena := make([]string, parents)
 	for i := range rows {
 		row := &rows[i]
+		commits[i] = *row.Commit
+		row.Commit = &commits[i]
 		byOID[row.Commit.OID] = i
 		n := copy(parentArena, row.Commit.Parents)
 		if row.Commit.Parents != nil {
@@ -58,7 +61,7 @@ func (d Document) Count() int                   { return len(d.rows) }
 func (d Document) Index(oid string) (int, bool) { i, ok := d.byOID[oid]; return i, ok }
 func (d Document) OID(i int) string             { return d.rows[i].Commit.OID }
 func (d Document) Commit(i int) gitread.Commit {
-	c := d.rows[i].Commit
+	c := *d.rows[i].Commit
 	c.Parents = slices.Clone(c.Parents)
 	return c
 }

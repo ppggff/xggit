@@ -118,9 +118,9 @@ func (n *PendingWindow) Complete(ctx context.Context, repo *gitread.Repo, req Wi
 		return data, nil
 	}
 	if n.cached != nil {
-		w := cloneBranchWindow(*n.cached)
+		w := copyBranchWindow(*n.cached, req.ShareCommits)
 		if w.Graph.Lanes == 0 {
-			w.Graph = graph.Build(w.Commits, nil)
+			w.Graph = graph.BuildPublished(w.Commits, nil)
 		}
 		return w, ctx.Err()
 	}
@@ -135,7 +135,7 @@ func (n *PendingWindow) Complete(ctx context.Context, repo *gitread.Repo, req Wi
 	}
 	w, err := ReadWindow(ctx, repo, req)
 	if err == nil && n.cache != nil {
-		n.cache.remember(ctx, repo, n.stamp, w)
+		n.cache.remember(ctx, repo, n.stamp, w, req.ShareCommits)
 	}
 	return w, err
 }

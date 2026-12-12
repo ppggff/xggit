@@ -360,7 +360,7 @@ func restoreHistoryWindow(p *page, v visit) {
 	p.queryPath, p.since, p.until = v.query.Path, v.query.Since, v.query.Until
 	p.historyStart = v.start
 	p.more = v.more
-	p.graph = graph.Build(p.commits, p.folds)
+	p.graph = graph.BuildPublished(p.commits, p.folds)
 	p.canFold = map[string]bool{}
 	foldIndex := graph.NewFoldIndex(p.commits)
 	for _, co := range p.commits {

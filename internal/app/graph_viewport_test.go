@@ -10,7 +10,7 @@ import (
 func TestGraphViewportRevealPublishesOnlyScalarRequest(t *testing.T) {
 	p := newPage(&gitread.Repo{}, "history", "history")
 	p.graph.Lanes = 103
-	p.graph.Rows = []graph.Row{{Commit: gitread.Commit{OID: "a"}, Lane: 90}}
+	p.graph.Rows = []graph.Row{{Commit: &gitread.Commit{OID: "a"}, Lane: 90}}
 	p.row = 0
 	p.graphViewport = 140
 	a := &App{prefs: defaults()}

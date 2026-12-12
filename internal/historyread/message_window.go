@@ -33,7 +33,7 @@ func (n *PendingWindow) firstMessage(ctx context.Context, repo *gitread.Repo, re
 	}
 	if index.TotalKnown() {
 		if n.cache != nil {
-			n.cache.remember(ctx, repo, n.stamp, w)
+			n.cache.remember(ctx, repo, n.stamp, w, req.ShareCommits)
 		}
 		return w, nil, nil
 	}
@@ -53,7 +53,7 @@ func (n *PendingWindow) fullMessage(ctx context.Context, repo *gitread.Repo, req
 	}
 	w, err := layoutWindow(ctx, WindowResult{Commits: commits, Index: index, More: len(commits) < index.Len()}, nil)
 	if err == nil && n.cache != nil {
-		n.cache.remember(ctx, repo, n.stamp, w)
+		n.cache.remember(ctx, repo, n.stamp, w, req.ShareCommits)
 	}
 	return w, err
 }

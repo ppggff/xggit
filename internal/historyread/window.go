@@ -19,7 +19,10 @@ type WindowRequest struct {
 	Prefix                  []gitread.Commit
 	Previous                []gitread.Commit
 	Compact                 bool
-	Folds                   map[string]bool
+	// ShareCommits opts into immutable results, including parent slices and graph rows.
+	// The caller must also keep Previous and its parent lists immutable.
+	ShareCommits bool
+	Folds        map[string]bool
 }
 
 type WindowResult struct {
@@ -99,7 +102,7 @@ func ReadWindow(ctx context.Context, repo *gitread.Repo, request WindowRequest) 
 }
 
 func layoutWindow(ctx context.Context, result WindowResult, folded map[string]bool) (WindowResult, error) {
-	result.Graph = graph.Build(result.Commits, folded)
+	result.Graph = graph.BuildPublished(result.Commits, folded)
 	result.Foldable = map[string]bool{}
 	folds := graph.NewFoldIndex(result.Commits)
 	for _, commit := range result.Commits {

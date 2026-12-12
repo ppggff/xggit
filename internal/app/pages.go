@@ -188,7 +188,15 @@ func (a *App) loadModules(s *session) {
 		return func() { s.modules = modules }, nil
 	})
 }
+func (s *session) releaseBranchWindows() {
+	if s.branchWindows != nil {
+		s.branchWindows.Close()
+		s.branchWindows = nil
+	}
+}
+
 func (s *session) stop() {
+	s.releaseBranchWindows()
 	if s.external != nil {
 		s.external.job.stop()
 	}

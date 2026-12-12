@@ -12,12 +12,16 @@ import (
 
 func TestVirtualCommitRowsDetachInputsAndMatchOffscreenRows(t *testing.T) {
 	cs := []gitread.Commit{{OID: "child", Parents: []string{"parent"}, Author: "A", Time: 10, Message: "subject\nbody"}, {OID: "parent", Author: "B", Time: 9, Message: "second"}}
-	layout := graph.Build(cs, nil)
+	layout := graph.BuildPublished(cs, nil)
 	fold := map[string]bool{"child": true}
 	doc := historyrow.Freeze(layout.Rows, nil, fold, nil, nil)
 	badges := map[string][]Badge{"child": {{Label: "branch", Menu: []MenuItem{{Label: "open"}}}}}
 	view := NewCommitRows(doc, CommitStyle{Short: 4, Projection: "v1", Now: time.Unix(60, 0), Palette: [5]ui.Color{{A: 255}}}, badges)
 	cs[0].Parents[0] = "mut"
+	cs[0].Message = "replaced"
+	if doc.Commit(0).Parents[0] != "parent" {
+		t.Fatal("frozen document retained a mutable parent list")
+	}
 	layout.Rows[0] = graph.Build([]gitread.Commit{{OID: "new", Parents: []string{"mut"}}, {OID: "mut"}}, nil).Rows[0]
 	fold["child"] = false
 	badges["child"][0].Menu[0].Label = "mut"
