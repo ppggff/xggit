@@ -252,9 +252,9 @@
       "reason": "显式文件与历史读取必须提供唯一的已打开页 ID，校验页面能力及所给仓库来源后返回原实例。"
     },
     "internal/app/ui_command_types.go:commandArguments": {
-      "digest": "d108eea3031d35b804854a066fa1a78aff5a0d364ea6c4dc4a44074c4a387b0c",
+      "digest": "0a3f01a7c2536642fc2cbc9d46d0428fc3da80c90e3250656e6598918ffbea6d",
       "kind": "execution",
-      "reason": "稳定命令从类型化宿主参数编码；行号编辑可显式发送空字符串，其他未给定行号按原协议省略。 编码传入的局部参数副本，保留显式清空行号的独立 JSON 表示。调用方仅接收独立字节，不保留参数地址。"
+      "reason": "稳定命令从类型化宿主参数编码；行号编辑可显式发送空字符串，其他未给定行号按原协议省略。 编码传入的局部参数副本，保留显式清空行号的独立 JSON 表示。调用方仅接收独立字节，不保留参数地址。 与控件键共用 encodeCommandArguments。每次独占一份临时结构，编码后清零再放回。只交付独立的 JSON 字节。显式空行号继续从控件指纹中省略。"
     },
     "internal/app/workspace_navigation.go:*App.pageMountScene": {
       "digest": "f94b4a1964ca8124b1269afa40d7b01b8bc1e0761a2a8f6ea59c18c97f4f8fac",
