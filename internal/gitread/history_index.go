@@ -10,6 +10,25 @@ import (
 	"strings"
 )
 
+// EqualCommitWindows compares the complete published data, including runtime
+// provenance. An identical OID list can carry different parents or messages.
+func EqualCommitWindows(a, b []Commit) bool {
+	if len(a) != len(b) {
+		return false
+	}
+	for i := range a {
+		x, y := &a[i], &b[i]
+		if x.OID != y.OID || x.originalSummary != y.originalSummary || x.SummaryOnly != y.SummaryOnly ||
+			x.Shallow != y.Shallow || x.Time != y.Time || x.CommitTime != y.CommitTime ||
+			x.Author != y.Author || x.Email != y.Email || x.Committer != y.Committer ||
+			x.CommitterEmail != y.CommitterEmail || x.Message != y.Message ||
+			(x.Parents == nil) != (y.Parents == nil) || !slices.Equal(x.Parents, y.Parents) {
+			return false
+		}
+	}
+	return true
+}
+
 // HistoryIndex is an immutable snapshot of one filtered traversal. Fixed OIDs
 // make subsequent pages independent of changing refs and of previous requests.
 // No process, pipe or mutable cursor is retained between page reads.

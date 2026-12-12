@@ -85,8 +85,21 @@ func (r *Runtime) QueryPending(scene string) bool {
 }
 
 func (r *Runtime) ReleaseScenes(live []string) {
-	for scene := range r.panes {
+	for scene, p := range r.panes {
 		if !slices.Contains(live, scene) {
+			// Native callbacks can outlive their scene. The host has already
+			// captured its reading position. Drop the rows, list callbacks and
+			// command clients even if the toolkit still holds this pane.
+			p.scene = ""
+			p.frame = historyview.Snapshot{}
+			p.values = historyview.Values{}
+			p.list = ui.ListState{}
+			p.anchor = stdwidgets.ListAnchor{}
+			p.selected = ui.Selection[string]{}
+			p.commands = historycommand.Client{}
+			p.menuCommands = historycommand.Client{}
+			p.spacingCommands = historycommand.Client{}
+			p.menu = historyview.MenuSnapshot{}
 			delete(r.panes, scene)
 		}
 	}

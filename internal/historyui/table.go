@@ -63,9 +63,23 @@ func (p *pane) selection(mode string) {
 	}
 	p.report.Selection, p.report.HasSelection = selected, true
 }
-func (p *pane) table(c *ui.Context, v historyview.Values, width float32) {
-	frame := p.frame
+
+// Row identity is fixed for this list binding. ReleaseScenes clears the list
+// (including this closure) along with the pane's other references.
+func (p *pane) bindRowKeys(frame historyview.Snapshot) {
 	p.list.Key = func(i int) any { return frame.OID(i) }
+}
+
+func (p *pane) table(c *ui.Context, v historyview.Values, width float32) {
+	p.bindRowKeys(p.frame)
+	// Deferred table callbacks borrow the mounted snapshot. Check the
+	// captured target before consulting it so a retired event cannot pick
+	// the same row number from a different list.
+	frame := &p.frame
+	current := func() bool {
+		return p.scene == v.Scene && p.values.Token == v.Token && p.projection == v.Projection &&
+			p.rows == v.Reading.Rows && p.comparisonView == v.ComparisonView
+	}
 	p.list.HeaderCell = func(header ui.Element, column int) {
 		if column == 0 {
 			p.columnResize.Measure(header)
@@ -84,7 +98,7 @@ func (p *pane) table(c *ui.Context, v historyview.Values, width float32) {
 		keys = append(keys, "id")
 	}
 	p.list.CellMenu = func(menu *ui.Menu, row, col int) {
-		if row < 0 || row >= frame.Count() || col < 0 || col >= len(keys) {
+		if !current() || row < 0 || row >= frame.Count() || col < 0 || col >= len(keys) {
 			return
 		}
 		p.nativeMenu(menu, historycommand.MenuRequest{Row: frame.OID(row), Column: keys[col]}, true)
@@ -95,6 +109,9 @@ func (p *pane) table(c *ui.Context, v historyview.Values, width float32) {
 	var table ui.Element
 	viewui.ListTypeface(c, v.NoRowHover, frame.Style().Font, frame.Style().FontSize).Fill().Children(func() {
 		table = ui.Table(c.Key(v.TargetKey), &p.list, columns, frame.Count(), func(index, col int) {
+			if !current() || index < 0 || index >= frame.Count() {
+				return
+			}
 			if col == 0 {
 				p.anchor.TableRow(c, index)
 			}
@@ -146,7 +163,7 @@ func (p *pane) table(c *ui.Context, v historyview.Values, width float32) {
 	table = p.focus.Bind(c, table, "table", true)
 	table.PointerPosition()
 	table.HandleInput(func(event ui.InputEvent) bool {
-		if event.Kind != ui.InputCommand || event.Text != "selectAll" {
+		if event.Kind != ui.InputCommand || event.Text != "selectAll" || !current() {
 			return false
 		}
 		if v.ComparisonView != "" {
@@ -162,12 +179,12 @@ func (p *pane) table(c *ui.Context, v historyview.Values, width float32) {
 		return true
 	})
 	table.OnShortcut(0, ui.KeyLeft, func() {
-		if v.ComparisonView == "" && p.selectedRow >= 0 && p.selectedRow < frame.Count() {
+		if current() && v.ComparisonView == "" && p.selectedRow >= 0 && p.selectedRow < frame.Count() {
 			p.action(v, historyview.Fold, "", "", "", frame.OID(p.selectedRow), "shortcut", true)
 		}
 	})
 	table.OnShortcut(0, ui.KeyRight, func() {
-		if v.ComparisonView == "" && p.selectedRow >= 0 && p.selectedRow < frame.Count() {
+		if current() && v.ComparisonView == "" && p.selectedRow >= 0 && p.selectedRow < frame.Count() {
 			p.action(v, historyview.Fold, "", "", "", frame.OID(p.selectedRow), "shortcut", false)
 		}
 	})

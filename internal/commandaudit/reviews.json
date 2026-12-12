@@ -7187,9 +7187,9 @@
       "reason": "H15：私有native pane集合，构造不接App/回调。"
     },
     "internal/historyui/runtime.go:*Runtime.ReleaseScenes": {
-      "digest": "4bc92ba4a878619f2c0b935cb5306a7f06dbd470c5d6e578c9c8b79043b19bf9",
+      "digest": "12d2f337c23a28ce0fceb227bb98d0d3ed86dd17c417926ee0e5326b4754d2cb",
       "kind": "component",
-      "reason": "H15：缺席原scene释放组件寿命，不触碰业务页面。"
+      "reason": "宿主已捕获阅读位置，组件仅清空离场面板的列表、锚点、本地选择、显示快照与命令客户端。没有业务状态写入或命令重放。"
     },
     "internal/historyui/runtime.go:*pane.action": {
       "digest": "a6b192a1f62850dc554a8631391550892f5691683a35d439929d80d3586830c6",
@@ -7241,10 +7241,15 @@
       "kind": "component",
       "reason": "H15：私有native选择转原投影/base及压缩range/toggle/all，保留隐藏业务选择，不直接改Core集合。"
     },
+    "internal/historyui/table.go:*pane.bindRowKeys": {
+      "kind": "component",
+      "digest": "ab96cea62ae2d4be953409d5152888697e4604c8ac113a17d6002f20fb86bf1a",
+      "reason": "原生列表以本次绑定的只读快照按行取 OID，键函数随列表释放。无命令、状态写入或跨帧重定向。"
+    },
     "internal/historyui/table.go:*pane.table": {
       "kind": "component",
-      "digest": "7838c16fe813557f5a1f65bba5ed717538a2ce313aa1042985212b314eab4340",
-      "reason": "比较表格的普通选择和提交报告具体行；非比较的多选继续使用原历史选择协议。 提交列表的局部样式和行高跟随本区域字号，列表阅读、排序和选择仍沿原端口。"
+      "digest": "355ac779d67e0a7632b1d3a7611dfe6222ebd85916ff20ec550abf7acd68b1d9",
+      "reason": "表格回调只在同一场景、令牌、投影、行集合与比较视图中读取挂载快照。过期菜单、全选和折叠快捷键不处理。原生选择仍经历史选择端口，菜单和按钮沿原命令合同。"
     },
     "internal/historyui/table.go:*pane.graphCell": {
       "kind": "component",

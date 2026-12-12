@@ -10,23 +10,20 @@ type Edge struct {
 	Source, Target string
 }
 
-// A child-to-parent path can pass through thousands of rows. Its immutable
-// identity is shared, while each segment stores only its destination lane.
+// A child-to-parent path can pass through thousands of rows. Store its
+// identity and initial destination once. Passing rows need only a pointer.
 type edgePath struct {
 	key, source, target string
-}
-
-type segment struct {
-	path *edgePath
-	to   int
+	firstTo             int
 }
 
 type Row struct {
 	ColorKey string
 	Commit   gitread.Commit
 	Lane     int
-	edges    []segment
+	edges    []*edgePath
 	incoming int
+	shift    int
 	Boundary bool
 	Hidden   int
 }
@@ -34,14 +31,18 @@ type Row struct {
 // Edges are immutable once Build publishes a row. Readers can share its
 // geometry across snapshots and only receive individual edges by value.
 func (r Row) Edge(i int) Edge {
-	s := r.edges[i]
-	e := Edge{From: i, To: s.to, End: 1, Key: s.path.key, Source: s.path.source, Target: s.path.target}
+	path := r.edges[i]
+	e := Edge{From: i, To: i, End: 1, Key: path.key, Source: path.source, Target: path.target}
 	// Incoming lanes are dense and in column order. Only the node's lane
 	// ends at mid-row. Outgoing paths follow and all start at the node.
 	if i >= r.incoming {
-		e.From, e.Start = r.Lane, .5
+		e.From, e.To, e.Start = r.Lane, path.firstTo, .5
 	} else if i == r.Lane {
 		e.End = .5
+	} else if i > r.Lane {
+		// Removing the node and inserting its new parents moves every
+		// lane to its right by the same amount. Lanes to its left stay put.
+		e.To += r.shift
 	}
 	return e
 }
@@ -152,14 +153,10 @@ func Build(cs []gitread.Commit, folds map[string]bool) Layout {
 		if !exists {
 			row.incoming--
 		}
-		row.edges = make([]segment, 0, row.incoming+len(parentIDs))
-		for i, k := range before[:row.incoming] {
-			v := &vertices[k]
-			to := v.column - 1
-			if k == id {
-				to = i
-			}
-			row.edges = append(row.edges, segment{v.path, to})
+		row.shift = len(after) - len(before)
+		row.edges = make([]*edgePath, 0, row.incoming+len(parentIDs))
+		for _, k := range before[:row.incoming] {
+			row.edges = append(row.edges, vertices[k].path)
 		}
 		node.path = nil
 		for _, k := range parentIDs {
@@ -171,8 +168,8 @@ func Build(cs []gitread.Commit, folds map[string]bool) Layout {
 			}
 			path := &paths[0]
 			paths = paths[1:]
-			*path = edgePath{v.color, c.OID, cs[k].OID}
-			row.edges = append(row.edges, segment{path, v.column - 1})
+			*path = edgePath{v.color, c.OID, cs[k].OID, v.column - 1}
+			row.edges = append(row.edges, path)
 			// A later child may join this lane without replacing the first
 			// child's identity on subsequent passing segments.
 			if v.path == nil {

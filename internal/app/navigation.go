@@ -74,6 +74,33 @@ func (v visit) freeze() visit {
 	}
 	return v
 }
+
+// Published commit slices are immutable. When revisiting a scope, let old
+// stops share the newly installed window while retaining their own reading
+// positions and selections. Bound owner-thread work to one candidate.
+func (n *navigation) shareWindow(v visit) {
+	if len(v.commits) == 0 || len(v.commits) > parkedHistoryCommits {
+		return
+	}
+	for i := n.index; i >= 0; i-- {
+		previous := &n.visits[i]
+		if previous.page != v.page || len(previous.commits) != len(v.commits) {
+			continue
+		}
+		old := &previous.commits[0]
+		if old == &v.commits[0] || !gitread.EqualCommitWindows(previous.commits, v.commits) {
+			return
+		}
+		for j := range n.visits {
+			stop := &n.visits[j]
+			if stop.page == v.page && len(stop.commits) == len(v.commits) && &stop.commits[0] == old {
+				stop.commits = v.commits
+			}
+		}
+		return
+	}
+}
+
 func (n *navigation) push(v visit) {
 	if v.page == nil {
 		return
@@ -81,6 +108,7 @@ func (n *navigation) push(v visit) {
 	v = v.freeze()
 	v.needsRestore = v.commits == nil && v.saved != nil
 	if len(n.visits) > 0 {
+		n.shareWindow(v)
 		old := n.visits[n.index]
 		if sameVisit(old, v) {
 			n.visits[n.index] = v

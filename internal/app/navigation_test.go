@@ -49,6 +49,34 @@ func TestNavigationLoadingAndLimit(t *testing.T) {
 	}
 }
 
+func TestNavigationSharesOnlyIdenticalWindowsWithinPage(t *testing.T) {
+	p, other := &page{}, &page{}
+	window := func() []gitread.Commit {
+		return []gitread.Commit{{OID: "a", Parents: []string{"b"}}, {OID: "b"}}
+	}
+	old, current := window(), window()
+	first := &savedPage{CurrentPath: "first.txt"}
+	n := navigation{}
+	n.push(visit{page: p, commits: old, commit: old[0], cursor: "a", saved: first})
+	n.push(visit{page: p, commits: old, commit: old[1], cursor: "b"})
+	n.push(visit{page: other, commits: old, commit: old[0]})
+	n.push(visit{page: p, commits: current, commit: current[0]})
+	for _, i := range []int{0, 1, 3} {
+		if &n.visits[i].commits[0] != &current[0] || n.visits[i].needsRestore {
+			t.Fatal("identical window was duplicated or evicted", i)
+		}
+	}
+	if &n.visits[2].commits[0] != &old[0] || n.visits[0].saved != first || n.visits[1].cursor != "b" || n.index != 3 {
+		t.Fatal("another page or visit was changed")
+	}
+	replaced := window()
+	replaced[1].Message = "replaced under the same ID"
+	n.push(visit{page: p, commits: replaced, commit: replaced[1]})
+	if n.visits[3].commits[1].Message != "" || n.visits[4].commits[1].Message == "" {
+		t.Fatal("distinct snapshots were merged")
+	}
+}
+
 func TestNavigationReleasesDiscardedWindows(t *testing.T) {
 	n := navigation{visits: make([]visit, 0, 101)}
 	add := func() {

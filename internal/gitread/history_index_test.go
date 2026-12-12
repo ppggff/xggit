@@ -14,6 +14,44 @@ import (
 	"time"
 )
 
+func TestEqualCommitWindowsChecksEveryField(t *testing.T) {
+	window := func() []Commit {
+		return []Commit{{OID: "tip", Parents: []string{"base"}}, {OID: "base"}}
+	}
+	a, b := window(), window()
+	if !EqualCommitWindows(a, b) || EqualCommitWindows(a, b[:1]) || EqualCommitWindows(a, []Commit{b[1], b[0]}) {
+		t.Fatal("window length or order")
+	}
+	b[0].Parents[0] = "different"
+	if EqualCommitWindows(a, b) {
+		t.Fatal("ignored parent identity")
+	}
+	// Keep the comparison exhaustive as the Git record evolves.
+	typ := reflect.TypeFor[Commit]()
+	for i := range typ.NumField() {
+		b = window()
+		field := typ.Field(i)
+		v := reflect.ValueOf(&b[1]).Elem().Field(i)
+		switch {
+		case field.Name == "originalSummary":
+			b[1].originalSummary = true
+		case field.Name == "Parents":
+			b[1].Parents = []string{}
+		case v.Kind() == reflect.Bool:
+			v.SetBool(true)
+		case v.Kind() == reflect.Int64:
+			v.SetInt(1)
+		case v.Kind() == reflect.String:
+			v.SetString("changed")
+		default:
+			t.Fatal("uncovered field", field.Name)
+		}
+		if EqualCommitWindows(a, b) {
+			t.Fatal("ignored change to", field.Name)
+		}
+	}
+}
+
 func TestIndexedHistoryMatchesFilteredTraversalAndPaging(t *testing.T) {
 	d, g := fixture(t)
 	write(t, d, "old.txt", "one\n")
