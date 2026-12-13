@@ -7358,13 +7358,13 @@
     },
     "internal/historyui/table.go:*pane.table": {
       "kind": "component",
-      "digest": "e0eb6a31cb4fb880846e17c22e28ac58e07d0c345bcd802f4123b51e3d686117",
-      "reason": "按真实 OID 标记两个比较端点，标记穿透点击，不依赖表格排序或修改选择。 仅将实际标题或命中预览传给引用布局，不改变行目标。"
+      "digest": "946c0e3f863fa15c6e1c35e1aadd8fa7a862dad12bea519d5388bf253414af5a",
+      "reason": "表格回调沿用原场景、令牌、行集、投影与比较范围校验。只向图单元传行值、序号、车道数和间距。比较端点仍按真实 OID 投影，点击及菜单继续使用原行和原选择端口。"
     },
     "internal/historyui/table.go:*pane.graphCell": {
       "kind": "component",
-      "digest": "d68d2942c4ba598a76c610df96f58ce6efec01bff4826449d0cd1df0532d1980",
-      "reason": "比较节点提交当前冻结行的报告，其他节点继续通过历史选择端口。 分支图单元按提交列表字号扩展高度，原行挂载、命中和图绘制继续共用表格。"
+      "digest": "01d26c0febc771fe56bdd533cd3853629ccfebee3608a4722f5e8c9d8b8f30c0",
+      "reason": "绘制闭包只保留行的边、几何及样式值，复用路径限一次绘制，跳过列留白外的不可见连线。按钮点击沿用已核实的挂载场景、令牌与完整提交 ID。比较节点提交原报告，其余经历史选择端口，折叠逻辑及命中区域不变。"
     },
     "internal/historyui/table.go:*pane.nativeSelectionChanged": {
       "digest": "851a66bdc4f1ab9126a9a042e01621931af46242b4c205bba03f97c1a5442634",
