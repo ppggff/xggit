@@ -291,11 +291,11 @@ func TestNestedFoldAndPaginationBoundary(t *testing.T) {
 		t.Fatal("closed nested side not foldable", got)
 	}
 	both := Build(cs, map[string]bool{"outer": true, "inner": true})
-	if len(both.Rows) != 3 || both.Rows[0].Hidden != 3 {
+	if len(both.Rows) != 3 || both.HiddenCount(0) != 3 {
 		t.Fatal("nested folds double-counted hidden commits", both)
 	}
 	inner := Build(cs, map[string]bool{"inner": true})
-	if len(inner.Rows) != 5 || inner.Rows[1].Hidden != 1 {
+	if len(inner.Rows) != 5 || inner.HiddenCount(1) != 1 {
 		t.Fatal("inner fold did not preserve outer branch", inner)
 	}
 	// A second visible tip reuses the inner side; neither enclosing fold may hide it.

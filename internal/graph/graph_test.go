@@ -26,7 +26,7 @@ func TestPublishedLayoutSharesOnlyItsOwnVisibleRecords(t *testing.T) {
 func TestFoldAndSharedHistory(t *testing.T) {
 	cs := []gitread.Commit{c("m", "a", "b"), c("a", "r"), c("b", "r"), c("r")}
 	l := Build(cs, map[string]bool{"m": true})
-	if len(l.Rows) != 3 || l.Rows[0].Hidden != 1 {
+	if len(l.Rows) != 3 || l.HiddenCount(0) != 1 {
 		t.Fatalf("fold %+v", l)
 	}
 	shared := append([]gitread.Commit{c("x", "b")}, cs...)
@@ -98,7 +98,7 @@ func TestSavedFoldCannotHideNewSharedHistory(t *testing.T) {
 	cs := []gitread.Commit{c("m", "a", "b"), c("b", "d"), c("d", "r"), c("a", "r"), c("r")}
 	folds := map[string]bool{"m": true}
 	folded := Build(cs, folds)
-	if len(folded.Rows) != 3 || folded.Rows[0].Hidden != 2 {
+	if len(folded.Rows) != 3 || folded.HiddenCount(0) != 2 {
 		t.Fatal("expected two side commits folded")
 	}
 	shared := append([]gitread.Commit{c("x", "b")}, cs...)
@@ -106,8 +106,8 @@ func TestSavedFoldCannotHideNewSharedHistory(t *testing.T) {
 	if len(layout.Rows) != len(shared) {
 		t.Fatal("stale fold hid newly shared history")
 	}
-	for _, row := range layout.Rows {
-		if row.Hidden != 0 {
+	for i := range layout.Rows {
+		if layout.HiddenCount(i) != 0 {
 			t.Fatal("shared merge marked folded")
 		}
 	}

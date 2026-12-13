@@ -76,7 +76,7 @@ func (l Layout) FoldIndex(cs []gitread.Commit) *FoldIndex {
 	hasMerge := false
 	edges := 0
 	for i := range cs {
-		if l.Rows[i].Commit != &cs[i] || l.Rows[i].Hidden != 0 {
+		if l.Rows[i].Commit != &cs[i] || l.HiddenCount(i) != 0 {
 			return NewFoldIndex(cs)
 		}
 		hasMerge = hasMerge || len(cs[i].Parents) == 2
@@ -239,6 +239,13 @@ func (f *FoldIndex) CanFold(id string) bool {
 	return len(f.foldSide(id)) != 0
 }
 
+func (f *FoldIndex) oid(i int) string {
+	if f.positions != nil {
+		return f.positions.oid(i)
+	}
+	return f.ids[i]
+}
+
 func (f *FoldIndex) Foldable(id string) map[string]bool {
 	side := f.foldSide(id)
 	if len(side) == 0 {
@@ -246,11 +253,7 @@ func (f *FoldIndex) Foldable(id string) map[string]bool {
 	}
 	result := make(map[string]bool, len(side))
 	for _, i := range side {
-		if f.positions != nil {
-			result[f.positions.oid(i)] = true
-		} else {
-			result[f.ids[i]] = true
-		}
+		result[f.oid(i)] = true
 	}
 	return result
 }

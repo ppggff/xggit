@@ -55,7 +55,6 @@ type Row struct {
 	extraChildren uint8
 	paletteSlot   uint8 // one-based, zero when no index has been computed
 	child         int32 // one-based child, or negative one-based link
-	Hidden        int
 }
 
 // ColorIndex assigns the stable five-way lane palette slot. The actual
@@ -95,6 +94,7 @@ func (c *laneChanges) record(row, first, width, insertions int) {
 }
 
 type Layout struct {
+	hidden  *hiddenRows
 	changes []laneChanges
 	Rows    []Row
 	Lanes   int
@@ -108,7 +108,6 @@ type Layout struct {
 	ordered       bool // all commits visible, unique, and before their loaded parents
 }
 
-// Child positions fit in the spare space between the flags and Hidden.
 // The first child fits in the row. Only parents with several children need
 // additional links, in reverse order of insertion.
 type childLink struct {
@@ -321,6 +320,41 @@ func (l *Layout) OutgoingTarget(row, edge int) (string, bool) {
 	return l.Rows[p.target].Commit.OID, true
 }
 
+// Folded layouts keep counts by visible row. A few collapsed merges
+// use sparse positions. For many folds a dense array bounds the cost
+// to the original single integer per visible row.
+type hiddenRows struct {
+	sparse map[int]int
+	dense  []int
+}
+
+func newHiddenRows(visible, folds int) *hiddenRows {
+	if folds <= visible/8 {
+		return &hiddenRows{sparse: make(map[int]int, folds)}
+	}
+	return &hiddenRows{dense: make([]int, visible)}
+}
+
+func (h *hiddenRows) set(row, count int) {
+	if h.dense != nil {
+		h.dense[row] = count
+	} else {
+		h.sparse[row] = count
+	}
+}
+
+// HiddenCount gives the number of commits represented by a collapsed
+// merge. Ordinary graphs have no per-row count storage.
+func (l *Layout) HiddenCount(i int) int {
+	if l.hidden == nil {
+		return 0
+	}
+	if l.hidden.dense != nil {
+		return l.hidden.dense[i]
+	}
+	return l.hidden.sparse[i]
+}
+
 // Keep charging the full expanded segment count to the branch cache.
 func (l Layout) EdgeCapacity() int { return l.segments }
 
@@ -369,9 +403,15 @@ func buildLayout(cs []gitread.Commit, folds map[string]bool, indexed bool) Layou
 		foldIndex := NewFoldIndex(cs)
 		for _, c := range cs {
 			if folds[c.OID] {
-				for k := range foldIndex.Foldable(c.OID) {
-					hidden[k] = true
-					counts[c.OID]++
+				// Consume the distinct side positions before the next
+				// traversal reuses them. Nested folds still count their
+				// entire side, even for previously hidden commits.
+				side := foldIndex.foldSide(c.OID)
+				if len(side) > 0 {
+					counts[c.OID] += len(side)
+					for _, k := range side {
+						hidden[foldIndex.oid(k)] = true
+					}
 				}
 			}
 		}
@@ -382,12 +422,20 @@ func buildLayout(cs []gitread.Commit, folds map[string]bool, indexed bool) Layou
 		return out
 	}
 	out.Rows = make([]Row, 0, len(cs)-len(hidden))
+	if len(hidden) != 0 {
+		out.hidden = newHiddenRows(cap(out.Rows), len(counts))
+	}
 	parentCount := 0
 	for i := range cs {
 		c := &cs[i]
 		if !hidden[c.OID] {
 			parentCount += len(c.Parents)
-			out.Rows = append(out.Rows, Row{Commit: c, Boundary: c.Shallow, Hidden: counts[c.OID]})
+			out.Rows = append(out.Rows, Row{Commit: c, Boundary: c.Shallow})
+			if out.hidden != nil {
+				if n := counts[c.OID]; n != 0 {
+					out.hidden.set(len(out.Rows)-1, n)
+				}
+			}
 		}
 	}
 
@@ -458,7 +506,7 @@ func (p *graphPaths[T]) build(out *Layout, index *CommitIndex, parentCount int) 
 		row.ColorKey, row.paletteSlot, row.Lane = out.Rows[id].ColorKey, out.Rows[id].paletteSlot, pos
 		node.column, node.path = 0, 0
 		parents := c.Parents
-		if row.Hidden > 0 {
+		if len(parents) > 1 && out.HiddenCount(i) > 0 {
 			parents = parents[:1]
 		}
 		parentIDs = parentIDs[:0]

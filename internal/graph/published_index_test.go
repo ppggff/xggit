@@ -106,7 +106,7 @@ func TestColorSlotsOnlyFollowOriginalPublishedRows(t *testing.T) {
 	}
 	for _, folds := range []map[string]bool{nil, {"merge": true}} {
 		l := BuildIndexed(cs, folds)
-		if folds != nil && l.Rows[0].Hidden != 1 {
+		if folds != nil && l.HiddenCount(0) != 1 {
 			t.Fatal("expected a folded side branch")
 		}
 		if l.Rows[0].paletteSlot == 0 {
