@@ -3937,9 +3937,9 @@
       "reason": "后台来源错误仅创建或更新占位，只有请求激活时选中。 启动失败保留原来源快照，复用占位或经统一入口安装，较晚的前台优先。 返回本次创建或复用的来源占位，供打开任务按实例确认前台显示。"
     },
     "internal/app/view.go:*App.buildSidebarRows": {
-      "digest": "ae08aab82a103da0513c36547d74a35f81cd561ddfd42dc86e3e832672403dd2",
+      "digest": "19499bb18b60c1c2daf575190a8366fe3ec15c03213e7cb2ce54eecb36bf5a5c",
       "kind": "execution",
-      "reason": "从已排序的内部引用和脱离会话构建可见行；只修改临时折叠图层，不修改或泄漏原引用。 F1 2026-11-14: Build labels and expansion projection from page range/filter, retaining detached projection ownership. 按已排序的引用分组，折起项仍经过可见性及过滤检查再计数。远程组默认值只写隔离的页面，从未改动传入的引用。"
+      "reason": "对只读有序引用按实际连续组处理，仅在全部且无过滤的折起组直接计数，其余逐项核对页面可见性。远端默认折叠仍只写分离的上下文，行树仅接收本次临时行。既不改变引用、页级设置和业务状态，也不持有临时节点或提交命令。"
     },
     "internal/app/repository_browser.go:*App.finishRepositoryBrowserSelection": {
       "digest": "dabaef47023606c862f827b6b57ef59fe5d5141621df51910ac4d708130ede6e",

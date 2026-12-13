@@ -3,6 +3,7 @@ package app
 import (
 	"fmt"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"xggit/internal/viewui"
@@ -111,38 +112,50 @@ func (a *App) buildSidebarRows(s *session, refs []gitread.Ref) []sideRow {
 		add(prefix+filepath.Base(w.Path)+" · "+refLabel(w.Branch), "worktree", w.Head, w.Path)
 	}
 
-	// sortedRefs already groups branches, remotes by name, and tags.
-	var kind, remote, remotePrefix string
-	for _, r := range refs {
-		switch r.Kind {
-		case "remote":
-			name, _, _ := strings.Cut(strings.TrimPrefix(r.Name, "refs/remotes/"), "/")
-			if kind != "remote" || remote != name {
-				header("REMOTE / " + name)
-				remote, remotePrefix = name, name+"/"
-			}
-		case "branch", "tag":
-			if kind != r.Kind {
-				header(refGroup(r))
-			}
-		default:
+	// Sorted refs are contiguous by branch, remote name and tag group.
+	// Count a whole closed unfiltered group without allocating its leaves.
+	all := filter == "" && sidebarMode(s) == "全部"
+	for len(refs) > 0 {
+		first := refs[0]
+		group := refGroup(first)
+		if group == "" {
+			refs = refs[1:]
 			continue
 		}
-		kind = r.Kind
-		if closed && filter == "" {
-			add("", r.Kind, r.Name, "")
-			continue
+		header(group)
+		remote, remotePrefix := "", ""
+		if first.Kind == "remote" {
+			remote = strings.TrimPrefix(group, "REMOTE / ")
+			remotePrefix = remote + "/"
 		}
-		label := refLabel(r.Name)
-		if r.Kind == "remote" {
-			label = strings.TrimPrefix(label, remotePrefix)
+		end := 1
+		for end < len(refs) && refs[end].Kind == first.Kind {
+			if first.Kind == "remote" {
+				name, _, _ := strings.Cut(strings.TrimPrefix(refs[end].Name, "refs/remotes/"), "/")
+				if name != remote {
+					break
+				}
+			}
+			end++
 		}
-		if p.hidden[r.Name] {
-			label = "隐藏 · " + label
-		} else if p.included[r.Name] {
-			label = "✓ " + label
+		items := refs[:end]
+		refs = refs[end:]
+		if all {
+			if closed {
+				count = len(items)
+				continue
+			}
+			// In this mode every item is visible. Include room for the next heading.
+			rows = slices.Grow(rows, len(items)+1)
 		}
-		add(label, r.Kind, r.Name, "")
+		for _, r := range items {
+			if closed && filter == "" {
+				add("", r.Kind, r.Name, "")
+				continue
+			}
+			label := strings.TrimPrefix(refLabel(r.Name), remotePrefix)
+			add(sidebarRefLabel(p, r.Name, label), r.Kind, r.Name, "")
+		}
 	}
 	header("STASHES")
 	for _, st := range s.stashes {
