@@ -55,7 +55,7 @@ SSH 公钥配置提示是打开 SSH 仓库时按当前界面语言显示的静�
 
 本地开发升级属于安装和状态目录。维护命令 `python3 scripts/upgrade-local-macos.py` 在旧应用正常退出后执行。事务中的 `FromBuild` 和 `Build` 记录旧包和候选的构建号，旧日志缺省时沿用版本校验。工作区、页面及文件随会话恢复。新版首次启动校验自身和目标包后，通过 `ui.state.updates.phase` 报告健康，`fromBuild` 和 `build` 可区分同一版本的两次构建。升级命令本身不写入会话。
 
-版本文件面板的版本草稿、查询、跳转方式、选中路径和阅读位置属于当前工作区的选择器，默认关闭，方式为文件历史。候选表只在显式执行 `navigation.files.load` 后生成。切换仓库或工作区按原来源校验并收起面板，同一上下文重开可复用已加载的版本。重启直接恢复草稿和选中锚点，重新加载后以当前查询核对锚点，零匹配时清除选中路径。控件和命令共用 `navigation.files.filter`、`navigation.files.select` 和 `navigation.files.activate`。`ui.state.versionFiles` 的 `loaded`、`pathCount`、`matchedCount`、`candidates` 和 `selectedPath` 分别表示是否已加载、版本文件总数、完整命中数、可见候选和当前选中项。截断提示和空态从这些值派生，不新增设置。
+版本文件面板的版本草稿、查询、跳转方式、选中路径和阅读位置属于当前工作区的选择器，默认关闭，方式为文件历史。候选表只在显式执行 `navigation.files.load` 后生成。切换仓库或工作区按原来源校验并收起面板，同一上下文重开可复用已加载的版本。重启直接恢复草稿和选中锚点，重新加载后以当前查询核对锚点，零匹配时清除选中路径。控件和命令共用 `navigation.files.filter`、`navigation.files.select` 和 `navigation.files.activate`。`ui.state.versionFiles` 的 `loaded`、`pathCount`、`matchedCount`、`candidates` 和 `selectedPath` 分别表示是否已加载、版本文件总数、完整命中数、可见候选和当前选中项。截断提示和空态从这些值派生。排名只显示前 50 项，保留完整命中数。中间下标与评分只用于当前查询，切页与恢复不保存这些值，不新增设置。
 
 Mermaid 块的图形或源码模式属于当前文件的 Markdown 阅读状态，默认显示图形。`markdown.diagram` 负责切换，`ui.state.repositories[].pages[].markdown.diagrams[]` 提供块的 `index`、`key` 和 `mode`。切页或重启时直接安装保存的模式，源码模式直接呈现代码。位图只在图形模式请求，渲染失败显示源码和错误提示，位图与后台任务不写入工作区。
 

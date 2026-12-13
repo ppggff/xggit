@@ -1592,9 +1592,9 @@
       "reason": "复制候选结构slice；字符串值不可写，改变输出path不修改原快照。"
     },
     "internal/versionfiles/candidates.go:Rank": {
-      "digest": "160e7087a1df845c0ecf8f467d0f3733c9bde5557130b0c800b7598bd52e8b22",
+      "digest": "46c27d0ab4a4c9b9d2ba2f20d629cb7c0889481e866885533eea21ebb92416d2",
       "kind": "execution",
-      "reason": "计算所有命中的总数，按稳定分数和 ID 保留前五十行，仅给最终可见行生成独立高亮。"
+      "reason": "计算所有命中的总数，按稳定分数和 ID 保留前五十行，仅给最终可见行生成独立高亮。 把原路径评分和稳定比较并入同一纯函数。先准备查询词，逐路径复用本次字符缓冲。预筛只拒绝不含必要子序列的路径，找到 50 项后继续完整评分。排序只借用下标，同分时按原 ID 排列，结果复制候选和高亮，不保留临时空间。"
     },
     "internal/versionfiles/state.go:CandidateFor": {
       "digest": "3bb4f56a9fb63e5b184bbff90008349cca50fd89519817d846f26fd6c20c1627",
@@ -13055,16 +13055,6 @@
       "digest": "74b4548c05847ef33079ce06875ad4a0dbf36144f63a32ccc5a58a70f0132d8b",
       "kind": "execution",
       "reason": "局部游标单向推进，按原连续、词首与长度规则计分，只返回首个最高分的起点。 将本次计算私有的游标数组扩到 64，超长词仍按实际长度分配，比较规则和评分不变。"
-    },
-    "internal/versionfiles/candidates.go:compareMatch": {
-      "digest": "2ba3a39c356af5bafe41845bd4917ddcc0f906aecd5d217984f59eb95024ddd5",
-      "kind": "execution",
-      "reason": "按分数降序、稳定 ID 升序比较，供有界排序使用。"
-    },
-    "internal/versionfiles/candidates.go:pathScore": {
-      "digest": "ede9c41c3c3308b17cb66b785b4b55f832c4ef40544aa17cddfc470e21b6d259",
-      "kind": "execution",
-      "reason": "每个查询词须在路径名称中命中，复用公共得分，无状态写入或 Git 读取。"
     },
     "internal/versionfiles/state.go:State.CandidateCount": {
       "digest": "f1c189ae588347e001e281fcb995b5d3523d4d8fa0e68e65ea328347891d0b92",
