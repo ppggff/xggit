@@ -33,6 +33,49 @@ func TestSummarySubjectMatchesFirstParagraph(t *testing.T) {
 	}
 }
 
+// A prefix can outlive a canceled continuation. It must be complete for
+// display, but must never stand in for validated records or cached bodies.
+func TestPreviewSummariesAreNeverReused(t *testing.T) {
+	dir, git := fixture(t)
+	git("commit", "--allow-empty", "-qm", "base")
+	git("commit", "--allow-empty", "-qm", "tip", "-m", "body")
+	ctx := t.Context()
+	repo, err := Open(ctx, dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	index, err := repo.HistoryIndex(ctx, Query{Tips: []string{repo.Head}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	last := uint64(0)
+	for _, e := range Diagnostics() {
+		last = max(last, e.ID)
+	}
+	rows, err := index.ReadPreviewSummaries(ctx, 0, 1)
+	if err != nil || len(rows) != 1 || rows[0].originalSummary || !rows[0].SummaryOnly || rows[0].OID != repo.Head || rows[0].Message != "tip" {
+		t.Fatal("unexpected preview", rows, err)
+	}
+	var ops []string
+	for _, e := range Diagnostics() {
+		if e.ID > last && e.Repository == DiagnosticRepository(index.path) {
+			ops = append(ops, e.Operation)
+		}
+	}
+	if !slices.Equal(ops, []string{"log"}) {
+		t.Fatal("extra preview probes", ops)
+	}
+	full, err := repo.CompleteCommit(ctx, rows[0])
+	if err != nil || full.Message != "tip\n\nbody" || full.SummaryOnly {
+		t.Fatal(full, err)
+	}
+	rows[0].Message = "changed"
+	final, err := index.ReadSummaries(ctx, 0, index.Len(), rows)
+	if err != nil || len(final) != 2 || final[0].Message != "tip" || !final[0].originalSummary {
+		t.Fatal("preview replaced validated record", final, err)
+	}
+}
+
 func TestSummaryReuseRequiresTwoCleanProbes(t *testing.T) {
 	cfg := SSHConfig{Host: "history.test"}
 	b := NewBinding(Executor{SSH: cfg})

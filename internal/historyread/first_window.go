@@ -77,11 +77,12 @@ func (b *BranchWindows) First(ctx context.Context, repo *gitread.Repo, req Windo
 	if next.cached != nil {
 		commits = cloneBranchWindow(WindowResult{Commits: next.cached.Commits[start : start+count]}).Commits
 	} else if req.Compact || req.compactBySize(repo) {
-		if next.stamp == "" {
-			req.Previous = PreviousWindow{}
-		}
 		var err error
-		commits, err = next.index.ReadIndexedSummaries(ctx, start, count, req.Previous.Commits, &req.Previous.Positions)
+		if next.stamp == "" || len(req.Previous.Commits) == 0 {
+			commits, err = next.index.ReadPreviewSummaries(ctx, start, count)
+		} else {
+			commits, err = next.index.ReadIndexedSummaries(ctx, start, count, req.Previous.Commits, &req.Previous.Positions)
+		}
 		if err != nil {
 			return WindowResult{}, nil, err
 		}

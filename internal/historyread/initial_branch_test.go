@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"os/exec"
+	"slices"
 	"strings"
 	"testing"
 
@@ -49,8 +50,16 @@ func TestInitialBranchSizePreservesTraversalAndAnchors(t *testing.T) {
 		t.Fatal("cross-binding continuation accepted")
 	}
 	all, err := next.Complete(ctx, repo, req)
-	if err != nil || all.More || len(all.Commits) != total || all.Index != first.Index || !gitread.EqualCommitWindows(first.Commits, all.Commits[:120]) {
+	if err != nil || all.More || len(all.Commits) != total || all.Index != first.Index {
 		t.Fatal("did not extend the first screen in the same traversal", err)
+	}
+	// The temporary prefix and the validated result have different
+	// reuse permissions, but all record fields must agree.
+	for i, c := range first.Commits {
+		f := &all.Commits[i]
+		if !c.SummaryOnly || !f.SummaryOnly || c.OID != f.OID || !slices.Equal(c.Parents, f.Parents) || c.Author != f.Author || c.Time != f.Time || c.Message != f.Message || c.Identity() != f.Identity() || c.Shallow != f.Shallow {
+			t.Fatal("prefix did not match the final window", i)
+		}
 	}
 	req.Anchors = []string{all.Commits[1634].OID}
 	req.RestoreCount = 309

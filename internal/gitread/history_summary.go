@@ -272,15 +272,30 @@ type SummaryPositions interface {
 	Lookup(string) (int, bool)
 }
 
+type summaryReadMode uint8
+
+const (
+	summaryDetached summaryReadMode = iota
+	summaryPublished
+	summaryPreview
+)
+
+// ReadPreviewSummaries is for a temporary first screen that will be
+// replaced by a full read. Ask Git for every requested row, without
+// accepting previous records or authorizing reuse of this result.
+func (h *HistoryIndex) ReadPreviewSummaries(ctx context.Context, start, count int) ([]Commit, error) {
+	return h.readSummaries(ctx, start, count, nil, nil, nil, summaryPreview)
+}
+
 // ReadSummaries reuses records only by exact object ID. Ordering, membership
 // and shallow boundaries always come from the newly resolved traversal.
 func (h *HistoryIndex) ReadSummaries(ctx context.Context, start, count int, previous []Commit) ([]Commit, error) {
-	return h.readSummaries(ctx, start, count, previous, nil, nil, false)
+	return h.readSummaries(ctx, start, count, previous, nil, nil, summaryDetached)
 }
 
 // ReadIndexedSummaries can borrow an existing index for the previous window.
 func (h *HistoryIndex) ReadIndexedSummaries(ctx context.Context, start, count int, previous []Commit, positions SummaryPositions) ([]Commit, error) {
-	return h.readSummaries(ctx, start, count, previous, positions, nil, false)
+	return h.readSummaries(ctx, start, count, previous, positions, nil, summaryDetached)
 }
 
 // PublishedSummaries is for a complete, read-only window. Reuse the previous
@@ -290,7 +305,7 @@ func (h *HistoryIndex) PublishedSummaries(ctx context.Context, previous []Commit
 	if !h.TotalKnown() || h.endpoint.Host != "" || !h.query.BranchTraversal() {
 		return nil, nil, errors.New("历史结果与原请求不匹配")
 	}
-	rows, err := h.readSummaries(ctx, 0, h.Len(), previous, positions, nil, true)
+	rows, err := h.readSummaries(ctx, 0, h.Len(), previous, positions, nil, summaryPublished)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -328,7 +343,7 @@ func (h *HistoryIndex) NextSummaries(ctx context.Context, start, count int) ([]C
 		return nil, nil, errors.New("历史结果与原请求不匹配")
 	}
 	next := *h
-	rows, err := h.readSummaries(ctx, start, count, nil, nil, &next.summaryBatch, false)
+	rows, err := h.readSummaries(ctx, start, count, nil, nil, &next.summaryBatch, summaryDetached)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -429,7 +444,7 @@ func (h *HistoryIndex) fillSummaries(rows []Commit, start int, previous []Commit
 	return missing
 }
 
-func (h *HistoryIndex) readSummaries(ctx context.Context, start, count int, previous []Commit, priorPositions SummaryPositions, hint *int, published bool) ([]Commit, error) {
+func (h *HistoryIndex) readSummaries(ctx context.Context, start, count int, previous []Commit, priorPositions SummaryPositions, hint *int, mode summaryReadMode) ([]Commit, error) {
 	if !h.TotalKnown() || start < 0 || start > h.Len() || count < 0 || count > h.Len()-start {
 		return nil, errors.New("历史结果与原请求不匹配")
 	}
@@ -437,7 +452,8 @@ func (h *HistoryIndex) readSummaries(ctx context.Context, start, count int, prev
 		return nil, err
 	}
 	ctx = withEndpointBinding(ctx, h.endpoint, h.binding)
-	original := count > 0 && h.reusableSummaries(ctx)
+	published := mode == summaryPublished
+	original := mode != summaryPreview && count > 0 && h.reusableSummaries(ctx)
 	if published && original && start == 0 && count == h.Len() && h.matchesSummaries(previous) {
 		return previous, ctx.Err()
 	}

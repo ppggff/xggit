@@ -92,10 +92,19 @@ func TestLoadedFilterMatchesGitAndKeepsPagination(t *testing.T) {
 	if _, ok := base.Read(ctx, repo, WindowRequest{All: true, Query: gitread.Query{Tips: req.Query.Tips, Kind: "提交信息", Text: "cache"}}); !ok {
 		t.Fatal("message search missed the loaded window")
 	}
-	if slices.ContainsFunc(gitread.Diagnostics(), func(entry gitread.Diagnostic) bool {
-		return entry.Repository == gitread.DiagnosticRepository(dir) && entry.ID > last && entry.Operation == "log"
-	}) {
-		t.Fatal("message search read history again")
+	id := gitread.DiagnosticRepository(repo.Path)
+	observed := false
+	for _, entry := range gitread.Diagnostics() {
+		if entry.Repository != id || entry.ID <= last {
+			continue
+		}
+		observed = true
+		if entry.Operation == "log" {
+			t.Fatal("message search read history again")
+		}
+	}
+	if id == "" || !observed {
+		t.Fatal("missing diagnostics for the loaded history source")
 	}
 	q := req.Query
 	q.Kind, q.Text, q.Regexp = "提交信息", "cache", true

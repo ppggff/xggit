@@ -13218,8 +13218,8 @@
     },
     "internal/historyread/first_window.go:*BranchWindows.First": {
       "kind": "execution",
-      "reason": "只由固定 Git 索引决定本地首批范围、顺序和光标。满足条数门槛的首次分支遍历可直接读取摘要，缺少来源校验时不复用旧数据。续读仍由原执行安装。",
-      "digest": "870a2148b53b3ab0f5efab092ad35cc8ad26151a15fe736731f99ea37f6e1bfe"
+      "reason": "首批范围与光标仍由固定索引决定。没有可信来源或没有旧窗口时直接从 Git 读临时摘要，不准入旧数据，也不授予后续复用权限。命中可信缓存和有可用旧摘要的路径保留原校验，补全仍属原执行。",
+      "digest": "d20b8cf9536e043e7d9b099be161a5cdfbbd047de140678eb182cce17e74ca48"
     },
     "internal/historyread/first_window.go:*PendingWindow.Complete": {
       "kind": "execution",
