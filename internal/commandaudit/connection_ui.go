@@ -144,7 +144,8 @@ func connectionUISource(r *Report, rel string, file *ast.File) {
 					if view {
 						allowed = []string{"Button", "ButtonBase", "Box", "Center", "Checkbox", "Column", "Context", "Element", "End", "Icon", "List", "ListState", "Menu", "MenuButton", "Modal", "PrimaryButton", "RoleButton", "Row", "Scroll", "ScrollState", "Stretch", "Tabs", "Text", "Start"}
 					}
-					if !slices.Contains(allowed, x.Sel.Name) && !linkCalls[x] {
+					browserCursor := rel == "internal/connectionui/browser.go" && slices.Contains([]string{"KeyDown", "KeyUp"}, x.Sel.Name)
+					if !slices.Contains(allowed, x.Sel.Name) && !linkCalls[x] && !browserCursor {
 						issue("renderer uses unreviewed SDK entry")
 					}
 				}

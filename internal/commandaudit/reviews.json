@@ -1,6 +1,11 @@
 {
   "version": 1,
   "functions": {
+    "internal/app/connection_projection.go:executionSummary": {
+      "kind": "execution",
+      "digest": "5acd2d36300f6adb019e3bc2319e04c406bd0195a76165d4f33e9fd505a7930c",
+      "reason": "从执行配置的值生成本地化后端与工具路径摘要，不解析或执行程序。"
+    },
     "internal/viewui/highlight.go:MatchedText": {
       "kind": "component",
       "digest": "44a5f2e2c9b6ac6f81284bff8538fe5aecd468b0fc0922a4e941a60a8b49aacc",
@@ -497,9 +502,9 @@
       "reason": "左侧关闭键与内容区主按钮对齐，仅报告原关闭或分区意图，继续挂载同一份面板草稿。"
     },
     "internal/connectionui/view.go:*Runtime.catalog": {
-      "digest": "15b78f89e2ef0e7dc859e427eb83c4d9195ffab00a0182ce557f4391f7abbe51",
+      "digest": "f77ae9b3b605f32b395fbacd2255809e3ddbee4ef37b28a088f912b71c7036e9",
       "kind": "component",
-      "reason": "窄窗缩短英文标签并按单条配置收紧列表，分区仍按原位置映射发送 ChangeSection。"
+      "reason": "共享配置的占位符按连接与执行类型说明实际检索字段，检索仍经原表单。"
     },
     "internal/connectionui/view.go:*Runtime.CatalogContent": {
       "digest": "410ce704967aa1d5d18c44c46a85127aa7acbbb91cfd76d5921186e745ec3238",
@@ -523,8 +528,8 @@
     },
     "internal/app/management_host.go:*App.managementView": {
       "kind": "mixed",
-      "digest": "a47196091e88a18cb67b027e510aa2a1d2899d41c81c8ea432fba647ea66263f",
-      "reason": "提供权限分区和排除数量标签；面板操作仍由原管理与子表单报告消费。"
+      "digest": "53c81a2590c934c255725ec6394fe24dd3285cdfb98f469d2550d9732723dce3",
+      "reason": "仓库请求仍经连接报告和管理命令处理。只对已在内容区呈现的相同错误消除重复提示，保留其他管理错误。"
     },
     "internal/app/management_host.go:*App.managementDraftRows": {
       "digest": "711a3af64449da9df0520c4cd02f2778e6f2c49fb5efb7f327cfd1f7331d5092",
@@ -3987,9 +3992,9 @@
       "reason": "只有核对路径与连接的原仓库打开执行可以关闭对应浏览面板。"
     },
     "internal/app/repository_browser.go:*App.repositoryBrowserSelection": {
-      "digest": "276ed60a578d65bfbfe0edfd6e014a9e3ce3eda9592f730bb1639b48fdee2e81",
+      "digest": "89abeeada379b638891e2bbcd55a385a95e88e417c2ceb50797d5b787a48c284",
       "kind": "execution",
-      "reason": "确认选择拒绝上一级导航行。"
+      "reason": "选择丢失或过滤没有明确目标时拒绝回退到父目录，保留忙碌、地址与上级目录检查。"
     },
     "internal/app/repository_browser_catalog.go:*App.catalogBrowserAvailable": {
       "digest": "762113a88ed8b4b1c5c1836b9e4d575cc9d26f1c197d0dd1b56b0de9f483eedc",
@@ -4012,9 +4017,9 @@
       "reason": "在原命令执行中应用标准管理草稿变更并关闭选择器，保存仍由独立命令处理。"
     },
     "internal/app/repository_browser.go:*App.loadRepositoryBrowser": {
-      "digest": "faa59921b295b9a16b90c028d572cb2317ce5e5444bf40de0b0c9301d95f2097",
+      "digest": "ae6f9b2b9879ee407dbe9bb2a4c55d115ae2c999a30ee0ebd54b3f705ce5a957",
       "kind": "execution",
-      "reason": "用冻结绑定读取一级目录，结果受任务代次及浏览会话校验。 原会话读取成功后按窗口排序发布元数据，再沿原执行登记历史。"
+      "reason": "经原读取任务和会话来源检查安装目录，同路径按名称保留仍可见的选择。保护读取后新编辑的地址，原历史写入合同不变。"
     },
     "internal/app/repository_browser.go:*App.publishRepositoryBrowser": {
       "digest": "f988080e9069e6e03a035cf363b20cb3111568e0edb80375105a6781e0af791e",
@@ -4027,9 +4032,9 @@
       "reason": "只读附带已显示目录或子项和原连接令牌，生成原打开命令。 父目录导航行不构成可打开的仓库。"
     },
     "internal/app/repository_browser.go:*App.resolveRepositoryBrowse": {
-      "digest": "5051e1cd46905e5b0bbb0be7ab8e63995b105d43c795926f5d900e5c8b38edb7",
+      "digest": "de80d695453c638ca3151451b83f4218d6b4ef1880e659e2f9cdd3f88583051a",
       "kind": "execution",
-      "reason": "只解析当前面板允许的已有来源与目录，过滤内存结果，提交后才启动读取。 排序复制目录元数据并只更新当前会话。历史选择须属于当前来源，读取仍使用原代次。 承接管理草稿选择及确认，并在切换来源时保留草稿目标。 专用浏览参数校验关闭状态、窗口令牌、来源及可用目录。仅在原执行发布后开始目录读取，排序和过滤保持在面板内。"
+      "reason": "键盘和鼠标共享 repo.browse 准备与发布，按唯一子目录设置候选。清除旧地址错误不触发读取或打开仓库。"
     },
     "internal/app/repository_browser.go:*App.validateRepositoryBrowserOpen": {
       "digest": "33a5c6c108317bf1f4149bbca355831cf13584dde6952c522490b48fc246a7e9",
@@ -4037,14 +4042,14 @@
       "reason": "令牌、路径及全部连接参数须对应当前可打开目标。"
     },
     "internal/app/repository_browser_host.go:*App.consumeRepositoryBrowser": {
-      "digest": "6a10120fe84315fdca9dcc93857436d669ecee4ae8b83c6ced4e966319340b01",
+      "digest": "fbbbdc44d429eef3763b793d1391622c3c8bb7859bca356c8bd9f442ac68eabd",
       "kind": "execution",
-      "reason": "核对原窗口及目录代次，只注册已知输入并提交稳定命令。 管理模式的确认提交 repo.browse choose，常规打开维持原命令。"
+      "reason": "提交打开或选择前重新确认原目录及选中行，保持浏览器会话令牌和原始草稿校验。"
     },
     "internal/app/repository_browser_host.go:*App.repositoryBrowserProjection": {
-      "digest": "86d1531385b1abd29306a63ab59efbd2889e19400db04c27ef2b716b804d77fd",
+      "digest": "2ceb578a2ae0ca3fb0d235b33bc42a67660e901293d4fd4073fe6e11e7b96b48",
       "kind": "execution",
-      "reason": "补充进入目录与当前目录文案。选择、打开和路径草稿的权限及目标不变。"
+      "reason": "只投影目录计数、草稿与实际路径差异、目标可用性、错误摘要及排序文案。"
     },
     "internal/app/repository_browser_host.go:*App.repositoryBrowserView": {
       "digest": "db6659196c87548aff45d835feb01b428359308d205ac6529ed2a1ce4a85b936",
@@ -4067,19 +4072,19 @@
       "reason": "切换组件只编辑本帧布尔值，并将隐藏状态意图交宿主正式命令。 使用同尺寸居中图标按钮沿原隐藏语义事件回传。"
     },
     "internal/connectionui/browser.go:*Runtime.browserMenu": {
-      "digest": "f5be0dd0bab3cd157e2470d18dd8680dc13d713a9af105569e88da0b82ff7b0d",
+      "digest": "b9f4a6216ac88a76e4cc056d36196fdfcaea18ee4a5220b246591d4b729379de",
       "kind": "component",
-      "reason": "历史和排序选项冻结原菜单投影令牌，选择只回传当前菜单的值。"
+      "reason": "显示当前目录排序提示，保留原窗口令牌及菜单选项值。"
     },
     "internal/connectionui/browser.go:*Runtime.Browser": {
-      "digest": "739eb63a7c011becab7f68c37c73c07449567df5490a8aeec8bbd83d7f282ba9",
+      "digest": "5d4d2043bdf7cdb02fba1c447ec3b7b186843df78050032fd03ac89d6ff60f4e",
       "kind": "component",
-      "reason": "以投影中的选中文件夹说明操作范围。进入目录与打开仓库仍分别报告原语义意图。"
+      "reason": "仅由已安装且未组字的过滤框报告方向键选择和回车进入操作，打开和选取仍沿独立的原目标按钮。"
     },
     "internal/connectionui/browser.go:*Runtime.browserList": {
-      "digest": "f711cde7462c3a0b67ba129492831535c50738b7ef29cc3f3310bbf623b8a543",
+      "digest": "6b895d14046364311970fbc5eddf1ca774cee5319507efd04954d4cd981e283e",
       "kind": "component",
-      "reason": "虚拟列表键区分目录代次和名称，只传选择与进入意图。 多列渲染仍使用原目录代次和虚拟行键，选择与进入沿原语义动作。 首行上一级目录沿既有选择和进入动作，并保留独立名称。"
+      "reason": "区分无匹配与空目录，返回和清除只报告目录语义事件。选择或排序变化时仅调整列表可见位置。"
     },
     "internal/app/app.go:*App.choose": {
       "digest": "0b4aada09caa737406ef131abfcfe28b0d6535f797ba57dd0bbf7814041ab38f",
@@ -5467,9 +5472,9 @@
       "reason": "H7：整个目录模态/列表/编辑器/picker迁独立UI；host仅创建组件、准备脱离值、调用Catalog、登记技术scene和消费有限报告，禁止任意UI helper或业务闭包。"
     },
     "internal/app/connection_host.go:*App.consumeConnectionReport": {
-      "digest": "a1652aed9e08f90058d7bc737a185cbe0c22f625a9fb74298f1a692d730744e1",
+      "digest": "db0fea18c088fb04b473096eb5e61c6603959c369c66f351a4fb8514d6e7905d",
       "kind": "execution",
-      "reason": "H23：原welcome/ssh/catalog字段与scene/token校验保持，全部input Element只立即注册UI，Core草稿/保存业务仍原命令。 SSH 说明点击通过原场景和草稿验证，只提交无地址参数的 repo.ssh.help。 浏览路径提交 repo.browse catalog，携带来源及原目录面板令牌。"
+      "reason": "定位筛选外条目只提交 catalog.filter。归档和删除只接收原面板、原草稿、可见目标的确认菜单报告，仍由正式命令复核。"
     },
     "internal/app/connection_host.go:*App.sshOpenView": {
       "digest": "6564e1a95fe685e6da27278c6230ad4ba0ad8a9f234e36a2f8a76cef2dc03f84",
@@ -5488,8 +5493,8 @@
     },
     "internal/app/connection_projection.go:*App.connectionProjection": {
       "kind": "execution",
-      "digest": "e0bdf876386bad0afeb79d433e66536c53feb0212c5015b4564934a0d122281c",
-      "reason": "投影仅调整按钮顺序及紧凑页签文字，删除仍校验内置及被引用限制，保存与打开保持各自意图。"
+      "digest": "0097cc093fb6dae6cba9c5674cb140da89f9e68e0b3d8e069b04e5a9781e6b03",
+      "reason": "按已保存的来源和配置生成展示、检索、草稿差异与确认说明，只传递打开数量及可用性，不向界面传递会话。"
     },
     "internal/app/connection_projection.go:*App.connectionStyle": {
       "digest": "64d00b6933f195bcdf377ede5c0cfa6c365fbf7d9b0b3956c6bf8b61e50f3a5a",
@@ -5507,9 +5512,9 @@
       "reason": "H7：仅返回mounted/scene和标量ListPosition/XY/version；不泄漏ListState/回调/共享容器或选中业务值。 列表从标准控件读取可见行，在原场景按版本安装已存锚点。原操作仍经组件报告和既有命令，列宽只在释放后提交。"
     },
     "internal/connectionui/view.go:*Runtime.SSH": {
-      "digest": "0202639eaafa3a1ff2e90b526c01931dd5fdb7443f33d4a07c347ebf988412f3",
+      "digest": "e0d0be5e41d77c92b1111fde414a732e104833fb60afe317097d023381891ed7",
       "kind": "execution",
-      "reason": "帮助链接沿用无 URL 的原生 Link 与 OpenSSHHelp 报告，读取已投影的前景色。"
+      "reason": "标题和底部动作固定，表单滚动。连接测试、打开、帮助与取消仍报告原窗口和草稿令牌。"
     },
     "internal/connectionui/view.go:*Runtime.Welcome": {
       "digest": "c32546a91e3ac6a429f7d26f7ee46c215cdcb04a8f575490e0338c62293f3336",
@@ -5517,14 +5522,14 @@
       "reason": "仓库名与位置共用同一按钮，沿用目录行身份及旧本地记录分派，路径提交与回车共用 OpenLocal。"
     },
     "internal/connectionui/view.go:*Runtime.catalogEditor": {
-      "digest": "fdd40f67e31e7627cd8741ac3c2dddf32a38cb10fa5517453ddcf8427458c27f",
+      "digest": "9826592923c306ddd17ed6c50aee97e52a61862f0a7d4f8f6124973455fee1a4",
       "kind": "execution",
-      "reason": "主操作固定在滚动区外，删除与保存分列。各个按钮的面板、草稿和目标键不变，不引入额外写操作。"
+      "reason": "归档和删除菜单绑定原场景、面板、草稿与确认目标，组件只回报已确认的语义动作。显示此项只请求调整筛选。"
     },
     "internal/connectionui/view.go:*Runtime.catalogList": {
       "kind": "execution",
-      "digest": "16905e39efb14cc20c06ec3e3c0397f66f3a87d38d03e35de805b0ec5e00a2ac",
-      "reason": "无匹配时只展示空态，不提交选择；原键盘选择和激活仍按每行的实际来源。"
+      "digest": "d6c1443f39d66ba58a083a8b7abbb4309bf974ef1033c653e99c91fe960151ae",
+      "reason": "按行展示已打开、归档与匹配片段。回到筛选外条目只调整滚动，选中和激活仍以行 ID 报告。"
     },
     "internal/connectionui/view.go:*Runtime.drain": {
       "digest": "2c2bdecdc224e4481d9fc520e8e5e2c510f3ae20fc345720e86c349a5db5da86",
@@ -5537,9 +5542,9 @@
       "reason": "H7：仅将当前scene/panel/draft token与有限语义/名称/值/来源写组件报告，无正式请求/业务指针或执行。"
     },
     "internal/connectionui/view.go:*Runtime.field": {
-      "digest": "13f0ca55daca3d98588c223eaf34ce18e967d09a8cddb70bbcb3d5277f519c60",
+      "digest": "f5ae135f318d7b8789b07f492dc8f09fbae5881c1c4692fd28483d4b5470d4af",
       "kind": "execution",
-      "reason": "H7：文本/菜单/checkbox用局部副本，变化出EditField；所有值/选项已脱离，保留可访问名称，不写业务字段。 路径字段的浏览动作只发出当前投影下的语义意图。"
+      "reason": "聚焦新字段时滚入可见区，端口校验使用投影状态，输入及浏览保持原语义动作。"
     },
     "internal/connectionui/view.go:*Runtime.fields": {
       "digest": "0a7aebed8c78be5cba2be0604905086462609a2d47a7b8690c5590f22df3a0fd",

@@ -13,16 +13,17 @@ import (
 )
 
 type repositoryBrowser struct {
-	open, hidden bool
-	session      uint64
-	source       string
-	cfg          gitread.SSHConfig
-	directory    gitread.RepositoryDirectories
-	address      string
-	query        string
-	selected     string
-	order        string
-	catalog      *catalogBrowserTarget
+	open, hidden     bool
+	missingSelection bool
+	session          uint64
+	source           string
+	cfg              gitread.SSHConfig
+	directory        gitread.RepositoryDirectories
+	address          string
+	query            string
+	selected         string
+	order            string
+	catalog          *catalogBrowserTarget
 }
 
 type repositoryBrowserVisit struct {
@@ -36,6 +37,10 @@ type browserSource struct {
 }
 
 type UIRepositoryBrowser struct {
+	Ready            bool   `json:"ready"`
+	MissingSelection bool   `json:"missingSelection,omitempty"`
+	Target           string `json:"target,omitempty"`
+
 	Catalog    string                        `json:"catalogDraft,omitempty"`
 	Open       bool                          `json:"open"`
 	Busy       bool                          `json:"busy"`
@@ -167,7 +172,11 @@ func (a *App) repositoryBrowserState() UIRepositoryBrowser {
 	if b.catalog != nil {
 		catalog = b.catalog.key
 	}
-	return UIRepositoryBrowser{Open: true, Busy: a.chooseJob.busy, Source: b.source, Path: b.directory.Path, Address: b.address, Query: b.query, Catalog: catalog,
+	target, ready := a.repositoryBrowserSelection()
+	if b.catalog != nil && !a.catalogBrowserCurrent(b.catalog) {
+		target, ready = "", false
+	}
+	return UIRepositoryBrowser{Open: true, Ready: ready, Target: target, MissingSelection: b.missingSelection, Busy: a.chooseJob.busy, Source: b.source, Path: b.directory.Path, Address: b.address, Query: b.query, Catalog: catalog,
 		Selected: b.selected, ShowHidden: b.hidden, Sort: b.sortOrder(), History: a.repositoryBrowserHistory(b), Entries: entries, Names: names, Error: a.chooseJob.err, Token: a.repositoryBrowserToken()}
 }
 
@@ -190,9 +199,15 @@ func (a *App) loadRepositoryBrowser(e *uiCommandExecution, directory string) {
 			}
 			next := before
 			sortRepositoryBrowserEntries(result.Entries, next.sortOrder())
-			next.directory, next.address, next.selected = result, result.Path, ""
-			if next.directory.Path != before.directory.Path {
-				next.query = ""
+			next.directory = result
+			if before.address == active.address {
+				next.address = result.Path
+			}
+			if result.Path != before.directory.Path {
+				next.query, next.selected, next.missingSelection = "", "", false
+			} else if next.selected != "" && !next.contains(next.selected) {
+				// Do not let a removed child silently become an open of its parent.
+				next.selected, next.missingSelection = "", true
 			}
 			if err := a.publishRepositoryBrowser(e, "repository.browse.loaded", next); err != nil {
 				e.fail("repository_browser_publication", err.Error())
@@ -362,12 +377,23 @@ func (a *App) resolveRepositoryBrowse(_ string, args repositoryBrowseRequest) (*
 		if a.chooseJob.busy || args.Target != "" && !before.contains(args.Target) {
 			return nil, fmt.Errorf("目录选项已变化")
 		}
-		next.selected = args.Target
+		next.selected, next.missingSelection = args.Target, false
 	default:
 		return nil, fmt.Errorf("未知仓库浏览操作")
 	}
 	if next.selected != "" && !next.contains(next.selected) {
 		next.selected = ""
+		next.missingSelection = true
+	}
+	if args.Mode == "filter" || args.Mode == "hidden" {
+		if strings.TrimSpace(next.query) != "" {
+			if matches := next.visibleEntries(); len(matches) == 1 {
+				next.selected, next.missingSelection = matches[0].Name, false
+			}
+		} else if args.Mode == "filter" && strings.TrimSpace(before.query) != "" && next.selected == "" {
+			// Explicitly clearing the filter returns to the displayed directory.
+			next.missingSelection = false
+		}
 	}
 	intent := &auxiliaryIntent{before: before.target(), after: next.target(), kind: "repository.browse.changed", changed: true}
 	intent.validate = func() error {
@@ -376,7 +402,12 @@ func (a *App) resolveRepositoryBrowse(_ string, args repositoryBrowseRequest) (*
 		}
 		return nil
 	}
-	intent.swap = func() { a.repoBrowser = next }
+	intent.swap = func() {
+		a.repoBrowser = next
+		if args.Mode == "address" && next.address != before.address && !a.chooseJob.busy {
+			a.chooseJob.err = ""
+		}
+	}
 	if stop {
 		intent.afterApply = func() { a.chooseJob.stop() }
 	}
@@ -388,7 +419,7 @@ func (a *App) resolveRepositoryBrowse(_ string, args repositoryBrowseRequest) (*
 
 func (a *App) repositoryBrowserSelection() (string, bool) {
 	b := a.repoBrowser
-	if !b.open || a.chooseJob.busy || b.directory.Path == "" || b.address != b.directory.Path || b.selected == ".." {
+	if !b.open || a.chooseJob.busy || b.directory.Path == "" || b.address != b.directory.Path || b.selected == ".." || b.missingSelection || (b.selected == "" && strings.TrimSpace(b.query) != "") {
 		return "", false
 	}
 	directory := b.directory.Path

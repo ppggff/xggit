@@ -215,6 +215,15 @@ func (a *App) consumeConnectionReport(f connectionFrame, report connectionui.Rep
 			case connectionview.CloseCatalog:
 				id = "catalog.open"
 				args["visible"] = false
+			case connectionview.RevealSelection:
+				if !v.Outside {
+					return fmt.Errorf("当前条目已显示")
+				}
+				id = "catalog.filter"
+				args["query"] = ""
+				if v.RevealAll {
+					args["mode"] = "all"
+				}
 			case connectionview.ChangeSection:
 				id = "catalog.section"
 				args["mode"] = action.Value
@@ -292,6 +301,9 @@ func (a *App) consumeConnectionReport(f connectionFrame, report connectionui.Rep
 				id = "catalog.close"
 				args["repository"] = v.Target
 			case connectionview.ArchiveRepository:
+				if v.Outside || source != "menu" || expectedPanel != v.PanelToken || expectedDraft != v.DraftToken {
+					return fmt.Errorf("请重新确认归档目标")
+				}
 				id = "catalog.remove"
 				args["repository"] = v.Target
 			case connectionview.RestoreRepository:
@@ -303,6 +315,9 @@ func (a *App) consumeConnectionReport(f connectionFrame, report connectionui.Rep
 					return fmt.Errorf("共享配置目标无效")
 				}
 				if action.Kind == connectionview.RemoveProfile {
+					if v.Outside || source != "menu" || expectedPanel != v.PanelToken || expectedDraft != v.DraftToken {
+						return fmt.Errorf("请重新确认删除目标")
+					}
 					id = kind + ".remove"
 					args["target"] = target
 				} else {

@@ -147,13 +147,23 @@ func (a *App) connectionProjection(c *ui.Context, origin string) connectionFrame
 		savedMenu("", true)
 		args := a.sshDraftArgs()
 		_, _, err := sshArguments(args)
-		v.ProbeDisabled = err != nil || a.sshProbe.busy || a.openJob.busy
+
 		v.OpenDisabled = err != nil || d.Path == "" || a.openJob.busy
 		if err != nil && (d.Host != "" || d.Port != "" || d.Path != "") {
 			v.Validation = t(err.Error())
 		}
 		args.Path = ""
-		candidate, _, _ := sshArguments(args)
+		candidate, _, probeErr := sshArguments(args)
+		v.ProbeDisabled = probeErr != nil || a.sshProbe.busy || a.openJob.busy
+		if err != nil && err.Error() == "SSH 端口无效" {
+			v.Validation = t("SSH 端口无效，请输入 1–65535")
+			for i := range fields {
+				if fields[i].Name == "port" {
+					fields[i].Invalid = true
+					fields[i].Tooltip = v.Validation
+				}
+			}
+		}
 		v.ProbeJob = job("ssh-probe", &a.sshProbe)
 		v.OpenJob = job("open-repository", &a.openJob)
 		if candidate != a.sshProbeFor && !a.sshProbe.busy {
@@ -193,6 +203,7 @@ func (a *App) connectionProjection(c *ui.Context, origin string) connectionFrame
 					name = target
 				}
 				v.EditorTitle = t("编辑配置") + " · " + name
+				v.Dirty = d != a.initialProfileDraft(kind, target)
 			}
 			v.DraftToken = a.draftFormState("profile", profileKey(kind, target)).Token
 			v.Selected = target
@@ -201,15 +212,12 @@ func (a *App) connectionProjection(c *ui.Context, origin string) connectionFrame
 				ids = sortedProfileIDs(catalog.Connections)
 			}
 			for _, id := range ids {
-				name, detail, search := catalog.Executions[id].Name, string(catalog.Executions[id].Backend), catalog.Executions[id].Name
-				if detail == "local-git" {
-					detail = t("本地 Git")
-				} else if detail == "ssh-git" {
-					detail = t("SSH")
-				}
+				ep := catalog.Executions[id]
+				name, detail := ep.Name, executionSummary(ep, t)
+				search := name + " " + detail + " " + string(ep.Backend) + " " + ep.Adapter + " " + ep.Git + " " + ep.Python
 				if kind == "connection" {
 					cp := catalog.Connections[id]
-					name, detail, search = cp.Name, cp.Endpoint(), cp.Name+" "+cp.Host
+					name, detail, search = cp.Name, cp.Endpoint(), cp.Name+" "+cp.Endpoint()+" "+cp.Host+" "+cp.User
 				}
 				if !strings.Contains(strings.ToLower(search+" "+id), strings.ToLower(p.Query)) {
 					continue
@@ -220,6 +228,7 @@ func (a *App) connectionProjection(c *ui.Context, origin string) connectionFrame
 				rows = append(rows, connectionview.Row{ID: id, Name: name, Detail: detail})
 				f.rows[id] = true
 			}
+			v.Outside = target != "new" && !f.rows[target]
 			prefix := "profile/" + profileKey(kind, target) + "/"
 			text("name", "显示名称", d.Name, prefix+"name", "")
 			if kind == "connection" {
@@ -256,7 +265,23 @@ func (a *App) connectionProjection(c *ui.Context, origin string) connectionFrame
 			}
 			if target != "new" {
 				readonly := kind == "connection" && catalog.ReservedConnection(target) || kind == "execution" && catalog.ReservedExecution(target)
-				button(connectionview.RemoveProfile, "删除配置", "", false, len(refs) > 0 || readonly, 0)
+				button(connectionview.RemoveProfile, "删除配置", "", false, len(refs) > 0 || readonly || v.Outside, 0)
+				b := &buttons[len(buttons)-1]
+				b.Confirm = t("确认删除此配置")
+				b.Description = v.EditorTitle + " · " + executionSummary(catalog.Executions[target], t)
+				if kind == "connection" {
+					b.Description = v.EditorTitle + " · " + catalog.Connections[target].Endpoint()
+				}
+				if readonly {
+					b.Reason = t("内置配置不能删除")
+				} else if len(refs) > 0 {
+					b.Reason = fmt.Sprintf(t("仍有 %d 个来源引用此配置"), len(refs))
+				} else if v.Outside {
+					b.Reason = t("请先显示此项")
+				}
+				if v.Dirty {
+					b.Description += " · " + t("包含未保存的修改")
+				}
 			}
 			if kind == "connection" {
 				button(connectionview.ProbeProfile, "测试连接", "", false, false, 0)
@@ -274,15 +299,46 @@ func (a *App) connectionProjection(c *ui.Context, origin string) connectionFrame
 				selected = ref.EntryID
 			}
 			v.Selected = selected
+			opened := map[string]int{}
+			activeSources := map[string]bool{}
+			for _, session := range a.sessions.All() {
+				if ref, ok := a.catalogRefForSession(session); ok {
+					opened[ref.EntryID]++
+					activeSources[ref.SourceID] = true
+				}
+			}
 			for _, entry := range a.catalogEntries() {
-				rows = append(rows, connectionview.Row{ID: entry.ID, Name: catalogName(entry), Detail: catalogSourceDisplay(catalog, entry.Sources[entry.DefaultSourceID]), Group: entry.Group, Favorite: entry.Favorite, Archived: entry.Archived})
+				rows = append(rows, connectionview.Row{ID: entry.ID, Name: catalogName(entry), Detail: catalogSourceDisplay(catalog, entry.Sources[entry.DefaultSourceID]), Group: entry.Group, Favorite: entry.Favorite, Archived: entry.Archived, Active: opened[entry.ID] > 0})
 				f.rows[entry.ID] = true
 			}
 			adding := key == "new"
 			v.EditorTitle = t("新增仓库")
 			var entry repocatalog.Entry
 			if !adding {
-				_, entry, _, _ = catalog.Lookup(key)
+				var saved repocatalog.Source
+				_, entry, saved, _ = catalog.Lookup(key)
+				v.Outside = !f.rows[selected]
+				initial := a.initialCatalogDraft(key)
+				v.Dirty = !sameCatalogDraft(d, initial)
+				v.SavedSource = catalogSourceDisplay(catalog, saved)
+				if d.Path != "" && d.Path != initial.Path {
+					v.DraftPath = d.Path
+				}
+				// A name search alone should not discard the existing scope.
+				switch p.Mode {
+				case "all":
+				case "archived":
+					v.RevealAll = !entry.Archived
+				case "favorites":
+					v.RevealAll = entry.Archived || !entry.Favorite
+				default:
+					v.RevealAll = entry.Archived
+				}
+				if entry.Archived {
+					v.EditorStatus = t("已归档")
+				} else if opened[entry.ID] > 0 {
+					v.EditorStatus = t("已打开")
+				}
 				v.EditorTitle = t("编辑仓库") + " · " + catalogName(entry)
 			}
 			if !adding && len(entry.Sources) > 1 {
@@ -343,26 +399,61 @@ func (a *App) connectionProjection(c *ui.Context, origin string) connectionFrame
 				button(connectionview.SaveRepository, "添加", "", true, false, 0)
 			} else {
 				if !entry.Archived {
-					button(connectionview.ActivateRepository, "打开", "", false, false, 0)
+					label := "打开"
+					if v.Dirty {
+						label = "打开已保存版本"
+					}
+					button(connectionview.ActivateRepository, label, "", false, v.Outside, 0)
 				}
-				button(connectionview.SaveRepository, "保存", "", true, false, 0)
+				if entry.Archived {
+					button(connectionview.RestoreRepository, "恢复条目", "", true, v.Outside, 0)
+				}
+				button(connectionview.SaveRepository, "保存", "", !entry.Archived, false, 0)
 			}
 			if !adding {
 				if ref, ok := catalog.Resolve(key); ok && ref.SourceID != entry.DefaultSourceID {
 					button(connectionview.UseSource, "使用此来源", ref.SourceID, false, false, 1)
 					f.references[ref.SourceID] = true
 				}
-				if catalog.Sort == "custom" {
-					button(connectionview.MoveRepository, "↑", "up", false, false, 2)
+				if catalog.Sort == "custom" && !v.Outside {
+					canUp, canDown, passed := false, false, false
+					for _, row := range rows {
+						if row.ID == entry.ID {
+							passed = true
+							continue
+						}
+						if row.Group != entry.Group {
+							continue
+						}
+						if passed {
+							canDown = true
+						} else {
+							canUp = true
+						}
+					}
+					button(connectionview.MoveRepository, "↑", "up", false, !canUp, 2)
 					buttons[len(buttons)-1].Accessible = t("上移仓库")
-					button(connectionview.MoveRepository, "↓", "down", false, false, 2)
+					button(connectionview.MoveRepository, "↓", "down", false, !canDown, 2)
 					buttons[len(buttons)-1].Accessible = t("下移仓库")
+					v.MoveHint = t("组内排序")
+					if !canUp && !canDown {
+						v.MoveHint = t("组内没有其他可见条目")
+					}
 				}
-				button(connectionview.CloseRepository, "关闭仓库", "", false, false, 3)
-				if entry.Archived {
-					button(connectionview.RestoreRepository, "恢复条目", "", false, false, 3)
-				} else {
-					button(connectionview.ArchiveRepository, "归档条目", "", false, false, 3)
+				if activeSources[key] {
+					button(connectionview.CloseRepository, "关闭仓库", "", false, v.Outside, 3)
+				}
+				if !entry.Archived {
+					button(connectionview.ArchiveRepository, "归档条目", "", false, v.Outside, 3)
+					b := &buttons[len(buttons)-1]
+					b.Description = catalogName(entry) + " · " + v.SavedSource
+					b.Confirm = t("确认归档此仓库")
+					if count := opened[entry.ID]; count > 0 {
+						b.Confirm = fmt.Sprintf(t("归档并关闭 %d 个已打开的来源"), count)
+					}
+					if v.Outside {
+						b.Reason = t("请先显示此项")
+					}
 				}
 			}
 		}
@@ -377,7 +468,7 @@ func (a *App) connectionProjection(c *ui.Context, origin string) connectionFrame
 	}
 	labels := map[string]string{}
 	for _, key := range []string{
-		"没有匹配的配置", "筛选外", "显示此项", "搜索名称或主机", "搜索配置名称", "我的仓库", "未归档", "输入主机后可测试连接", "填写远程绝对路径后可打开仓库", "浏览代码的来路", "本地 Git 仓库路径", "打开 SSH 仓库", "取消", "读取中…", "测试连接", "打开",
+		"已打开", "未保存", "已保存来源", "编辑中", "搜索名称、用户、主机或端口", "搜索名称、后端或程序路径", "没有匹配的配置", "筛选外", "显示此项", "搜索名称或主机", "搜索配置名称", "我的仓库", "未归档", "输入主机后可测试连接", "填写远程绝对路径后可打开仓库", "浏览代码的来路", "本地 Git 仓库路径", "打开 SSH 仓库", "取消", "读取中…", "测试连接", "打开",
 		"xggit 使用系统 SSH 配置。请先配置公钥登录，再测试连接。", "SSH 配置说明",
 		"浏览…",
 		"仓库管理", "登记仓库", "新增配置", "关闭管理窗口", "仓库", "连接配置", "执行配置", "连接", "执行环境", "搜索仓库", "搜索名称、分组或位置",
@@ -387,4 +478,22 @@ func (a *App) connectionProjection(c *ui.Context, origin string) connectionFrame
 	}
 	f.model = connectionview.New(v, fields, rows, buttons, menus, labels, icons)
 	return f
+}
+
+// Identify saved tools without using any unsubmitted form fields.
+func executionSummary(p repocatalog.ExecutionProfile, t func(string) string) string {
+	backend := t("本地 Git")
+	if p.Backend == repocatalog.SSHGit {
+		backend = "SSH + SFTP"
+		if p.Adapter == "ssh-helper" {
+			backend = "Python helper"
+		}
+	}
+	if p.Git != "" {
+		backend += " · " + p.Git
+	}
+	if p.Python != "" && p.Adapter == "ssh-helper" {
+		backend += " · " + p.Python
+	}
+	return backend
 }

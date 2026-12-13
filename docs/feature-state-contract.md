@@ -1,5 +1,13 @@
 # 功能状态与命令约定
 
+## 第十一轮目录选择与仓库管理
+
+本轮不增加设置或存档字段。以下面板属于应用，切换仓库页面或文件不另存一份。重启按已有工作区和草稿规则恢复，不重放目录读取、打开、探测、移动、归档或删除。
+
+- 目录窗口默认关闭。打开时默认无选择、空过滤、名称升序，关闭或重启释放本次选择、待前往地址和错误。只沿用原有按来源保存的访问历史。用 `repo.browse` 的 `address`、`go`、`filter`、`select`、`enter`、`sort`、`refresh` 等模式浏览。查 `ui.state.repositoryBrowser` 的 `address`、`path`、`names`、`query`、`selected`、`sort`、`showHidden` 和新增的 `ready`、`missingSelection`、`target`。进入目录后还需 `repo.open`、`repo.ssh.open` 或浏览器 `choose` 才会打开仓库或填写管理草稿。
+- 管理面板按原规则恢复筛选、选中项、阅读位置和草稿。查 `ui.state.catalog.panel`、`data`、`token`、`interactionError`。显示筛选外条目用 `catalog.filter` 清空查询，必要时范围改为全部。已保存的共享配置按 `catalog.section`、`catalog.filter` 和 `catalog.profile.select` 查找，编辑用 `catalog.profile.draft`。仓库选择和编辑用 `catalog.select`、`catalog.draft`，打开已保存来源用 `catalog.activate`。保存或组内移动沿用 `repo.source.configure`、`catalog.edit`。关闭、归档、恢复及删除沿用 `catalog.close`、`catalog.remove`、`catalog.restore`、`connection.remove`、`execution.remove`。确认菜单默认关闭，确认状态与交互错误不持久化。
+- SSH 表单沿用 `repo.ssh.dialog`、`repo.draft`、`repo.ssh.probe`、`repo.ssh.open`，查 `ui.state.panels.ssh`、`ui.state.inputDrafts.ssh`、`ui.state.sshProbe`。端口和路径提示从草稿计算，滚动与焦点只在当前表单生效。
+
 ## 第十轮操作历史、组合 Todo 和诊断
 
 本轮不增加设置项或存档字段。切换页面、仓库、文件及重启沿用原工作区恢复，恢复只安装已有值，不执行筛选按钮、清空、逆向或发布动作。

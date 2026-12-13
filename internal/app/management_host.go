@@ -108,7 +108,10 @@ func (a *App) managementView(c *ui.Context) {
 	if err == nil {
 		err = a.consumeManagementReport(section, collaborationState, report)
 	}
-	if err != nil {
+	if section == "catalog" && len(report.Catalog.Actions) > 0 && (err == nil || err.Error() == a.catalogInteractionError()) {
+		// Catalog failures already have one target-bound message above the list.
+		a.managementError = ""
+	} else if err != nil {
 		a.managementError = err.Error()
 	} else if report.Close || report.Escape || report.Section != "" || report.Draft != "" || report.CreateGrant != "" || report.SelectRepository || report.Discard != "" || report.Client != "" || report.ClientAction != "" {
 		a.managementError = ""

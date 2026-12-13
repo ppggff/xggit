@@ -23,6 +23,7 @@ const (
 	FilterQuery
 	FilterMode
 	FilterOrder
+	RevealSelection
 	SelectRow
 	ActivateRow
 	NewEntry
@@ -62,6 +63,7 @@ type Choice struct {
 	Disabled     bool
 }
 type Field struct {
+	Invalid                                                                           bool
 	Name, Label, Value, Caption, Accessible, Placeholder, InputKey, Lifetime, Tooltip string
 	Kind                                                                              FieldKind
 	Fill, Standalone, Disabled, Browse                                                bool
@@ -70,6 +72,7 @@ type Field struct {
 type Button struct {
 	Kind                          ActionKind
 	Value, Label, Accessible, Key string
+	Confirm, Description, Reason  string
 	Primary, Disabled             bool
 	Group                         uint8
 }
@@ -81,9 +84,9 @@ type Menu struct {
 	Choices     []Choice
 }
 type Row struct {
-	ID, Name, Detail, Group string
-	Kind, Modified          string
-	Favorite, Archived      bool
+	ID, Name, Detail, Group    string
+	Kind, Modified             string
+	Favorite, Archived, Active bool
 }
 type Job struct {
 	Identity, Error, ErrorDetail string
@@ -104,6 +107,13 @@ type Icon struct {
 	Color ui.Color
 }
 type Values struct {
+	DraftPath, BrowserErrorDetail                                       string
+	RevealAll, AddressInvalid                                           bool
+	BrowserPath, BrowserHint, BrowserCount, BrowserTarget, BrowserOrder string
+	AddressPending, SelectionLost, FilterActive                         bool
+	Outside, Dirty                                                      bool
+	SavedSource, EditorStatus, MoveHint                                 string
+
 	NoRowHover                                                                                                          bool
 	Scene, PanelToken, DraftToken, Target, ProfileKind, Section, Query, Mode, Order, Selected, QueryLifetime, RowsToken string
 	Open, Available, Busy, EditorDisabled                                                                               bool
