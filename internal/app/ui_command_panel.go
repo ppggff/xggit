@@ -14,7 +14,6 @@ import (
 	"time"
 
 	"xggit/internal/commandview"
-	"xggit/internal/fuzzymatch"
 )
 
 type uiCommandPanel struct {
@@ -559,29 +558,29 @@ func (a *App) commandSuggestions(id, name string) []string {
 	if strings.HasPrefix(id, "diagnostics.") {
 		return a.diagnosticSuggestions(id, name)
 	}
-	out := []string{}
+	out := commandSuggestionList{needle: a.commands.panel.values[name]}
 	switch name {
 	case "adapter":
-		out = append(out, "ssh-native", "ssh-helper", "local")
+		out.add("ssh-native", "ssh-helper", "local")
 	case "repository":
 		for _, s := range a.sessions.All() {
 			key := s.repo.Identity()
 			if workspaceCommand(id) || id == "task.cancel" {
 				key = a.repositoryCommandKey(s)
 			}
-			out = append(out, key)
+			out.add(key)
 		}
 	case "page":
 		for _, s := range a.sessions.All() {
 			for _, p := range s.pages.All() {
-				out = append(out, p.id)
+				out.add(p.id)
 			}
 		}
 	case "group":
 		if id == "sidebar.configure" {
 			if s := a.preferencePanelOwner(); s != nil {
 				for _, g := range sidebarPreferencesState(s).Groups {
-					out = append(out, g.ID)
+					out.add(g.ID)
 				}
 			}
 		}
@@ -589,15 +588,15 @@ func (a *App) commandSuggestions(id, name string) []string {
 		if id == "sidebar.configure" {
 			if group := sidebarGroupName(a.commands.panel.values["group"]); group != "" {
 				for _, choice := range groupOrders(group) {
-					out = append(out, sidebarOrderID(choice))
+					out.add(sidebarOrderID(choice))
 				}
 			} else {
-				out = append(out, "name", "recent", "folders-name", "folders-recent")
+				out.add("name", "recent", "folders-name", "folders-recent")
 			}
 		}
 	case "mode":
 		if id == "sidebar.configure" {
-			out = append(out, "all", "references", "hidden")
+			out.add("all", "references", "hidden")
 		}
 	case "target":
 		if id == "favorite.set" || id == "favorite.move" {
@@ -605,13 +604,13 @@ func (a *App) commandSuggestions(id, name string) []string {
 				kind := a.commands.panel.values["kind"]
 				for _, b := range a.prefs.Stars[s.repo.Identity()] {
 					if b.Kind == kind {
-						out = append(out, b.Target)
+						out.add(b.Target)
 					}
 				}
 				if id == "favorite.set" {
 					for _, r := range s.refs {
 						if r.Kind == kind {
-							out = append(out, r.Name)
+							out.add(r.Name)
 						}
 					}
 					if p := s.current(); p != nil && kind == "commit" {
@@ -619,7 +618,7 @@ func (a *App) commandSuggestions(id, name string) []string {
 							if i == 100 {
 								break
 							}
-							out = append(out, c.OID)
+							out.add(c.OID)
 						}
 					}
 				}
@@ -630,7 +629,7 @@ func (a *App) commandSuggestions(id, name string) []string {
 			if _, p, err := a.commandOwnerPage(uiCommandArgs{Repository: a.commands.panel.values["repository"], Page: a.commands.panel.values["page"]}, func(p *page) bool { return p != nil && hasHistory(p) }); err == nil {
 				for _, co := range p.commits {
 					if p.canFold[co.OID] || p.folds[co.OID] {
-						out = append(out, co.OID)
+						out.add(co.OID)
 					}
 				}
 			}
@@ -640,25 +639,30 @@ func (a *App) commandSuggestions(id, name string) []string {
 			if s, p, err := a.commandOwnerPage(uiCommandArgs{Repository: a.commands.panel.values["repository"], Page: a.commands.panel.values["page"]}, func(p *page) bool { return p != nil }); err == nil {
 				for _, ref := range s.refs {
 					if ref.IsCommit() && isReference(sideRow{Kind: ref.Kind}) {
-						out = append(out, ref.Name)
+						out.add(ref.Name)
 					}
 				}
-				out = append(out, mapKeys(p.included)...)
-				out = append(out, mapKeys(p.hidden)...)
+				for _, refs := range []map[string]bool{p.included, p.hidden} {
+					for key, on := range refs {
+						if on {
+							out.add(key)
+						}
+					}
+				}
 			}
 			break
 		}
 		if id == "search.replay" || id == "search.record.manage" {
 			if s := a.preferencePanelOwner(); s != nil {
 				for _, v := range a.prefs.Searches[recordKey(s.repo)] {
-					out = append(out, v.ID)
+					out.add(v.ID)
 				}
 			}
 			break
 		}
 		if s := a.panelOwnerContext(); s != nil && id == "stash.open" {
 			for _, v := range s.stashes {
-				out = append(out, v.Name, v.OID)
+				out.add(v.Name, v.OID)
 			}
 			break
 		}
@@ -668,12 +672,12 @@ func (a *App) commandSuggestions(id, name string) []string {
 					rows, _ := a.sidebarRowsSnapshot(s)
 					for _, row := range rows {
 						if row.Header || row.Folder {
-							out = append(out, sidebarRowKey(row))
+							out.add(sidebarRowKey(row))
 						}
 					}
 				} else if p := s.current(); p != nil {
 					for k := range p.children {
-						out = append(out, k)
+						out.add(k)
 					}
 				}
 			}
@@ -684,14 +688,14 @@ func (a *App) commandSuggestions(id, name string) []string {
 				if id == "tag.open" && ref.Kind != "tag" {
 					continue
 				}
-				out = append(out, ref.Name)
+				out.add(ref.Name)
 			}
 			if p := s.current(); p != nil && id != "tag.open" {
 				for i, c := range p.commits {
 					if i == 100 {
 						break
 					}
-					out = append(out, c.OID)
+					out.add(c.OID)
 				}
 			}
 		}
@@ -700,22 +704,22 @@ func (a *App) commandSuggestions(id, name string) []string {
 			if s := a.preferencePanelOwner(); s != nil {
 				for _, b := range a.prefs.Stars[s.repo.Identity()] {
 					if b.Kind == a.commands.panel.values["kind"] && b.Target == a.commands.panel.values["target"] {
-						out = append(out, b.Path)
+						out.add(b.Path)
 					}
 				}
 			}
 			break
 		}
 		if id == "repo.open" {
-			out = append(out, a.prefs.RecentRepos...)
+			out.add(a.prefs.RecentRepos...)
 		} else if s := a.panelOwnerContext(); s != nil {
 			if id == "worktree.activate" {
 				for _, w := range s.worktrees {
-					out = append(out, w.Path)
+					out.add(w.Path)
 				}
 			} else if p := s.current(); p != nil {
 				for _, file := range p.files {
-					out = append(out, file.Path)
+					out.add(file.Path)
 				}
 			}
 		}
@@ -724,56 +728,20 @@ func (a *App) commandSuggestions(id, name string) []string {
 			for _, r := range s.refs {
 				if id == "tag.open" {
 					if r.Kind == "tag" {
-						out = append(out, r.ObjectOID)
+						out.add(r.ObjectOID)
 					}
 				} else {
-					out = append(out, r.OID)
+					out.add(r.OID)
 				}
 			}
 			if p := s.current(); p != nil && id != "tag.open" {
-				out = append(out, p.commit.OID, p.comparison.Old, p.comparison.New)
+				out.add(p.commit.OID, p.comparison.Old, p.comparison.New)
 			}
 		}
 	case "requestId":
-		out = append(out, a.commands.order...)
+		out.add(a.commands.order...)
 	}
-	sort.Strings(out)
-	unique := []string{}
-	for _, value := range out {
-		if value != "" && (len(unique) == 0 || unique[len(unique)-1] != value) {
-			unique = append(unique, value)
-		}
-	}
-	needle := a.commands.panel.values[name]
-	exact := false
-	for _, value := range unique {
-		if value == needle {
-			exact = true
-			break
-		}
-	}
-	if needle != "" && !exact {
-		type match struct {
-			value string
-			score int
-		}
-		matches := []match{}
-		for _, value := range unique {
-			score, _, ok := fuzzymatch.Field(value, needle)
-			if ok {
-				matches = append(matches, match{value, score})
-			}
-		}
-		sort.SliceStable(matches, func(i, j int) bool { return matches[i].score > matches[j].score })
-		unique = nil
-		for _, m := range matches {
-			unique = append(unique, m.value)
-		}
-	}
-	if len(unique) > 200 {
-		unique = unique[:200]
-	}
-	return unique
+	return out.values()
 }
 
 func (a *App) commandSuggestionLabel(id, value string) string {

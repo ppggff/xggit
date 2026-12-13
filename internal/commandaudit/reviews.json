@@ -13613,8 +13613,8 @@
     },
     "internal/app/ui_command_panel.go:*App.commandSuggestions": {
       "kind": "execution",
-      "reason": "命令目标选项只按注册顺序读取内置 ID，返回独立的等长字符串数组，不借出参数或改变其他提示来源。",
-      "digest": "47e5a30d28fbdc4c5c0cda30fc90d756f7c14083e81ba0addf6ece36c214b951"
+      "reason": "通用参数候选只读取原页面与仓库快照，在本次调用内去重、按原评分及字典序保留前 200 项。精确输入恢复未过滤列表。命令 ID 仍完整按注册顺序返回，剪贴板、导航和任务等专用来源保留各自边界。不保存表单或执行建议。",
+      "digest": "2050e24a62d96491478983e9c0518e661735c4f8acd2d09742a49b08ac30bc68"
     },
     "internal/app/ui_commands.go:*App.UICommands": {
       "kind": "execution",
