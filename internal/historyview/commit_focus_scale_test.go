@@ -10,6 +10,14 @@ import (
 )
 
 func BenchmarkCommitFocusWindow(b *testing.B) {
+	benchmarkCommitFocusWindow(b, false)
+}
+
+func BenchmarkIndexedCommitFocusWindow(b *testing.B) {
+	benchmarkCommitFocusWindow(b, true)
+}
+
+func benchmarkCommitFocusWindow(b *testing.B, indexed bool) {
 	for _, lanes := range []int{1, 24, 96} {
 		cs := make([]gitread.Commit, 16384)
 		flags := make([]uint8, len(cs))
@@ -24,8 +32,13 @@ func BenchmarkCommitFocusWindow(b *testing.B) {
 				cs[i].Parents = append(cs[i].Parents, cs[i+lanes+1].OID)
 			}
 		}
-		layout := graph.BuildPublished(cs, nil)
-		doc := historyrow.FromPublished(layout, graph.IndexRows(layout.Rows), nil, nil, nil, nil)
+		var layout graph.Layout
+		if indexed {
+			layout = graph.BuildIndexed(cs, nil)
+		} else {
+			layout = graph.BuildPublished(cs, nil)
+		}
+		doc := historyrow.FromPublished(layout, layout.RowIndex(), nil, nil, nil, nil)
 		base := NewCommitRows(doc, CommitStyle{Short: 8}, nil)
 		for _, mount := range []bool{false, true} {
 			b.Run(fmt.Sprintf("lanes=%d/mount=%t", lanes, mount), func(b *testing.B) {

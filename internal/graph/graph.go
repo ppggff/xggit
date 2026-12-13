@@ -2,6 +2,7 @@
 package graph
 
 import (
+	"hash/fnv"
 	"math"
 	"math/bits"
 	"slices"
@@ -51,9 +52,28 @@ type Row struct {
 	Lane          int
 	Boundary      bool
 	delta         int8 // directLane, the signed width change, or largeShift
-	extraChildren uint16
+	extraChildren uint8
+	paletteSlot   uint8 // one-based, zero when no index has been computed
 	child         int32 // one-based child, or negative one-based link
 	Hidden        int
+}
+
+// ColorIndex assigns the stable five-way lane palette slot. The actual
+// colors belong to the current UI theme, never to a graph generation.
+func ColorIndex(key string) int {
+	h := fnv.New32a()
+	h.Write([]byte(key))
+	return int(h.Sum32() % 5)
+}
+
+// Rows assembled independently, or detached for writing, do not carry
+// a trusted index. A published layout's keys never change in place.
+func (l *Layout) ColorSlot(i int) int {
+	r := &l.Rows[i]
+	if r.paletteSlot != 0 && l.publishedPositions() != nil {
+		return int(r.paletteSlot) - 1
+	}
+	return ColorIndex(r.ColorKey)
 }
 
 // Each bit represents one row since the checkpoint. Lanes sharing a
@@ -332,7 +352,13 @@ func BuildIndexed(cs []gitread.Commit, folds map[string]bool) Layout {
 // writable commits must rebind the Commit pointers on their copy.
 func (l Layout) CloneRows() Layout {
 	l.Rows = slices.Clone(l.Rows)
-	l.positions = nil
+	if l.positions != nil {
+		// A writable copy is no longer the same published generation.
+		l.positions = nil
+		for i := range l.Rows {
+			l.Rows[i].paletteSlot = 0
+		}
+	}
 	return l
 }
 
@@ -427,8 +453,9 @@ func (p *graphPaths[T]) build(out *Layout, index *CommitIndex, parentCount int) 
 		// shared color for duplicate IDs until that row is published.
 		if out.Rows[id].ColorKey == "" {
 			out.Rows[id].ColorKey = c.OID
+			out.Rows[id].paletteSlot = 0
 		}
-		row.ColorKey, row.Lane = out.Rows[id].ColorKey, pos
+		row.ColorKey, row.paletteSlot, row.Lane = out.Rows[id].ColorKey, out.Rows[id].paletteSlot, pos
 		node.column, node.path = 0, 0
 		parents := c.Parents
 		if row.Hidden > 0 {
@@ -445,11 +472,19 @@ func (p *graphPaths[T]) build(out *Layout, index *CommitIndex, parentCount int) 
 			parentIDs = append(parentIDs, parentID)
 			parent := &vertices[parentID]
 			if parentID > i && out.Rows[parentID].ColorKey == "" {
-				key := oid
 				if pi == 0 {
-					key = row.ColorKey
+					// Carry a slot with the first-parent key. Only start hashing
+					// when a line crosses other rows where it will be drawn again.
+					if row.paletteSlot == 0 && parentID > i+1 && out.positions != nil {
+						row.paletteSlot = uint8(ColorIndex(row.ColorKey) + 1)
+					}
+					out.Rows[parentID].ColorKey, out.Rows[parentID].paletteSlot = row.ColorKey, row.paletteSlot
+				} else {
+					out.Rows[parentID].ColorKey = oid
+					if parentID > i+1 && out.positions != nil {
+						out.Rows[parentID].paletteSlot = uint8(ColorIndex(oid) + 1)
+					}
 				}
-				out.Rows[parentID].ColorKey = key
 			}
 			if parent.column == 0 {
 				insert = append(insert, parentID)

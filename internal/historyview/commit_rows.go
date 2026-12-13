@@ -1,7 +1,6 @@
 package historyview
 
 import (
-	"hash/fnv"
 	"maps"
 	"slices"
 	"strings"
@@ -22,9 +21,7 @@ type CommitStyle struct {
 }
 
 func (s CommitStyle) Color(key string) ui.Color {
-	h := fnv.New32a()
-	h.Write([]byte(key))
-	return s.Palette[h.Sum32()%uint32(len(s.Palette))]
+	return s.Palette[historyrow.ColorIndex(key)]
 }
 func NewCommitRows(doc historyrow.Document, style CommitStyle, badges map[string][]Badge) Snapshot {
 	style.Shared = maps.Clone(style.Shared)
@@ -38,12 +35,12 @@ func (s Snapshot) commitRow(i int) Row {
 	d, style := s.doc, s.commitStyle
 	co := d.Commit(i)
 	id := co.OID
-	key, lane, hidden, boundary, can, folded := d.Lane(i)
+	_, lane, hidden, boundary, can, folded := d.Lane(i)
 	row := Row{
 		OID: id, Key: style.Projection + ":" + id, Subject: co.Subject(), MessageTooltip: co.Message,
 		Author: co.Author, Committer: co.Identity().Committer, AuthorTooltip: style.Text.Person(co),
 		Date: time.Unix(co.Time, 0).Format("2006-01-02"), DateTooltip: style.Text.Date(co, style.Now),
-		Hash: id[:min(len(id), style.Short)], Lane: lane, Hidden: hidden, Color: style.Color(key),
+		Hash: id[:min(len(id), style.Short)], Lane: lane, Hidden: hidden, Color: style.Palette[d.ColorSlot(i)],
 		Boundary: boundary, CanFold: can, Folded: folded, Head: id == style.Head, Badges: slices.Clone(s.badges[id]),
 	}
 	if style.Shared[id] {
@@ -64,7 +61,7 @@ func (s Snapshot) commitRow(i int) Row {
 	indexedFocus := s.firstFocusedChild == nil && i < len(s.commitFocus)
 	for j := range row.Edges {
 		edge, target := d.EdgeWithTarget(i, j)
-		row.Edges[j] = Edge{From: edge.From, To: edge.To, Start: edge.Start, End: edge.End, Color: style.Color(edge.Key), Source: edge.Source, Target: edge.Target}
+		row.Edges[j] = Edge{From: edge.From, To: edge.To, Start: edge.Start, End: edge.End, Color: style.Palette[d.ColorSlot(target)], Source: edge.Source, Target: edge.Target}
 		if indexedFocus && target < len(s.commitFocus) {
 			if edge.Start == 0 {
 				start := d.FirstRelatedChild(target, s.commitFocus)

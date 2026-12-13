@@ -31,7 +31,7 @@ func historyUISource(r *Report, rel string, file *ast.File) {
 			allowed = []string{"fmt", "slices", "strings", "time", "unicode/utf8", "xggit/internal/historycommand", "github.com/egoist/mygo/ui", "xggit/internal/historyview", "xggit/internal/viewui"}
 		}
 		pureFindImport := findModel && slices.Contains([]string{"regexp", "strings", "unicode", "unicode/utf8", "xggit/internal/viewui"}, path)
-		rowImport := rowModel && slices.Contains([]string{"hash/fnv", "strings", "time"}, path) || (rowModel || rel == "internal/historyview/snapshot.go") && path == "xggit/internal/historyrow"
+		rowImport := rowModel && slices.Contains([]string{"strings", "time"}, path) || (rowModel || rel == "internal/historyview/snapshot.go") && path == "xggit/internal/historyrow"
 		if !slices.Contains(allowed, path) && !pureFindImport && !rowImport || name == "." || name == "_" {
 			issue("UI imports authority")
 		}

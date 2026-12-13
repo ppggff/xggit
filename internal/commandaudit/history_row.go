@@ -30,6 +30,8 @@ func historyRowSource(r *Report, rel string, file *ast.File) {
 		"ParentLink":        {{"int"}, {"int", "int", "bool"}},
 		"HasChildIndex":     {{}, {"bool"}},
 		"FirstRelatedChild": {{"int", "[]uint8"}, {"int"}},
+		"ColorIndex":        {{"string"}, {"int"}},
+		"ColorSlot":         {{"int"}, {"int"}},
 		"EdgeWithTarget":    {{"int", "int"}, {"graph.Edge", "int"}},
 		"EdgeCount":         {{"int"}, {"int"}},
 		"Edge":              {{"int", "int"}, {"graph.Edge"}},
@@ -51,6 +53,12 @@ func historyRowSource(r *Report, rel string, file *ast.File) {
 			if f.Name.Name == "Commit" && !strings.Contains(nodePublicationText(f.Body), "slices.Clone(c.Parents)") {
 				issue()
 			}
+			if f.Name.Name == "ColorIndex" && strings.Join(strings.Fields(nodePublicationText(f.Body)), " ") != "{ return graph.ColorIndex(key) }" {
+				issue()
+			}
+			if f.Name.Name == "ColorSlot" && strings.Join(strings.Fields(nodePublicationText(f.Body)), " ") != "{ return d.layout.ColorSlot(i) }" {
+				issue()
+			}
 			// Focus flags are borrowed only by this scalar layout query.
 			if f.Name.Name == "FirstRelatedChild" && strings.Join(strings.Fields(nodePublicationText(f.Body)), " ") != "{ return d.layout.FirstRelatedChild(parent, flags) }" {
 				issue()
@@ -66,7 +74,7 @@ func historyRowSource(r *Report, rel string, file *ast.File) {
 							issue()
 						}
 					case "graph":
-						if !slices.Contains([]string{"Layout", "Edge", "CommitIndex", "IndexRows"}, x.Sel.Name) {
+						if !slices.Contains([]string{"Layout", "Edge", "CommitIndex", "IndexRows", "ColorIndex"}, x.Sel.Name) {
 							issue()
 						}
 					case "time":

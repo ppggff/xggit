@@ -11,6 +11,8 @@ func TestHistoryBoundaryRejectsWritableProjectionCallbacksAndReceiptBypass(t *te
 	for _, tc := range []struct{ file, source, want string }{
 		{"internal/historyrow/escape.go", `import "xggit/internal/gitread";func load(){_,_=gitread.Open(nil, "x")}`, "row document escapes detached values"},
 		{"internal/historyrow/escape.go", `type Document struct{Rows []graph.Row}`, "row document escapes detached values"},
+		{"internal/historyrow/escape.go", `func(d Document)ColorSlot(i int)int{d.layout.Rows[i].Lane=2;return 2}`, "row document escapes detached values"},
+		{"internal/historyrow/escape.go", `func ColorIndex(key string)int{publish(key);return 1}`, "row document escapes detached values"},
 		{"internal/historyrow/escape.go", `func(d Document)ParentLink(i int) []int{return nil}`, "row document escapes detached values"},
 		{"internal/historyrow/escape.go", `func(d Document)FirstRelatedChild(parent int, flags []uint8)int{flags[0]=1;return 0}`, "row document escapes detached values"},
 		{"internal/historyrow/escape.go", `func(d Document)HasChildIndex() []int{return nil}`, "row document escapes detached values"},
