@@ -3802,9 +3802,9 @@
       "reason": "检查点异步发布仍验证原workspace及关闭状态。只在失败或有待清除的故障时返回主线程，成功清除展示但保留历史。 异步保存只移交此次新编码的独立字节，之后不复用。同步保存返回前完成写入。保留备份、配对恢复、故障通知与关闭检查。"
     },
     "internal/app/workspace_state.go:*App.loadWorkspace": {
-      "digest": "f46eed65e5511b906d4c507da7fee3842bb8d165f3626d41c6ee0444ba8f3187",
+      "digest": "1de36603e5454743df28150fc85fded6c7982229539218101a286306b32b34d9",
       "kind": "lifecycle",
-      "reason": "启动发现配对记录时先同步设置目录，再按工作区与设置摘要选择原有恢复值。持久安装完成后清理，不提交命令或重放用户操作。 读取工作区顶层共享布局；旧版优先从已选标签迁移，不执行命令。"
+      "reason": "启动时先核对配对恢复记录和工作区版本，按原规则安装、备份旧版、恢复共享布局。只有验证并安装当前版本时才记录本次输入长度，供首次保存预估缓冲区。不复用原数据或重放命令。"
     },
     "internal/sessionstate/paired_snapshot.go:*Store.ClearPairedSnapshot": {
       "digest": "cc115f9415073dc8181c2b2d052e768e01b9260ac557f3c9f5d5a6bd5bb25866",

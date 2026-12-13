@@ -187,6 +187,10 @@ func (a *App) loadWorkspace() {
 	}
 	if v.Version == 1 {
 		a.resume.legacySchema = append([]byte(nil), data...)
+	} else {
+		// A validated v2 checkpoint is also a size hint for the first
+		// streamed save after restart. Do not retain the original buffer.
+		a.resume.snapshotBytes = len(data)
 	}
 	a.catalog.readings = v.SourceReadings
 	a.notices.installHistory(v.Notifications)

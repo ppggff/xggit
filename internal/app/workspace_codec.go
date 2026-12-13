@@ -31,10 +31,43 @@ func (v workspaceState) marshalSnapshot(previous int) ([]byte, error) {
 	}
 	// Leave room for small changes, such as adding a visit to a long trail.
 	out := make(snapshotOutput, 0, min(previous+previous/16, sessionstate.MaxBytes))
-	if err := jsonv2.MarshalWrite(&out, encodeState(v), json.DefaultOptionsV1()); err != nil {
+	if err := jsonv2.MarshalWrite(&out, encodeStateWithSessions(v, encodeCheckpointSession), json.DefaultOptionsV1()); err != nil {
 		return nil, err
 	}
 	return out, nil
+}
+
+// The streaming encoder consumes these values synchronously. A visit
+// is frozen, so its long tip lists can be borrowed until MarshalWrite
+// returns. Only the serialized byte buffer can reach the save queue.
+// Ordinary encodeState callers still get independent, writable copies.
+func encodeCheckpointSession(v savedSession) workspacesnapshot.AppSavedSession {
+	visits := v.Trail.Visits
+	v.Trail.Visits = nil
+	wire := encodeAppSavedSession(v)
+	wire.Trail.Visits = snapshotSlice(visits, encodeCheckpointVisit)
+	return wire
+}
+
+func encodeCheckpointVisit(p savedPage) workspacesnapshot.AppSavedPage {
+	if len(p.Query.Tips) < largeVisitTips {
+		return encodeAppSavedPage(p)
+	}
+	ids := p.Query.Tips
+	p.Query.Tips = nil
+	var requested []string
+	if p.RequestedQuery != nil {
+		request := *p.RequestedQuery
+		requested = request.Query.Tips
+		request.Query.Tips = nil
+		p.RequestedQuery = &request
+	}
+	wire := encodeAppSavedPage(p)
+	wire.Query.Tips = ids
+	if wire.RequestedQuery != nil {
+		wire.RequestedQuery.Query.Tips = requested
+	}
+	return wire
 }
 
 func (v *workspaceState) UnmarshalJSON(data []byte) error {
