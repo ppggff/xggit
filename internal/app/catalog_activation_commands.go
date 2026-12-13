@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"slices"
 
 	"xggit/internal/gitread"
 	"xggit/internal/historyread"
@@ -29,16 +30,74 @@ type catalogActivationIntent struct {
 	replacedForeground         bool
 }
 
+// Only for the in-memory JSON round trip below. Keep one normally
+// encoded copy of repeated traversal tips; its decoded strings retain
+// JSON's UTF-8 semantics. Never send this shortened value to storage.
+func catalogCloneTrail(t savedTrail) (savedTrail, []int) {
+	var tipOrigins []int // one-based visit containing the encoded IDs
+	var previous map[string]int
+	original := t.Visits
+	for i := range original {
+		p := &original[i]
+		ids := p.Query.Tips
+		// A pending or failed request may have a different traversal.
+		// In that case encode the entire visit exactly as before.
+		if len(ids) < largeVisitTips || p.PageID == "" ||
+			p.RequestedQuery != nil && !slices.Equal(p.RequestedQuery.Query.Tips, ids) {
+			continue
+		}
+		j, known := previous[p.PageID]
+		if !known || original[j].Path != p.Path || !slices.Equal(original[j].Query.Tips, ids) {
+			if previous == nil {
+				previous = make(map[string]int)
+			}
+			j = i
+			previous[p.PageID] = i
+			if p.RequestedQuery == nil {
+				continue
+			}
+		}
+		if tipOrigins == nil {
+			tipOrigins = make([]int, len(original))
+			t.Visits = slices.Clone(original)
+		}
+		tipOrigins[i] = j + 1
+		if j != i {
+			t.Visits[i].Query.Tips = nil
+		}
+		if p.RequestedQuery != nil {
+			request := *p.RequestedQuery
+			request.Query.Tips = nil
+			t.Visits[i].RequestedQuery = &request
+		}
+	}
+	return t, tipOrigins
+}
+
 func cloneCatalogReading(reading savedSession) (savedSession, error) {
-	var out savedSession
+	var tipOrigins []int
+	reading.Trail, tipOrigins = catalogCloneTrail(reading.Trail)
 	raw, err := json.Marshal(reading)
-	if err == nil {
-		err = json.Unmarshal(raw, &out)
+	if err != nil {
+		return savedSession{}, err
 	}
-	if err == nil {
-		out.Trail.shareDecodedTips()
+	var out savedSession
+	if err := json.Unmarshal(raw, &out); err != nil {
+		return savedSession{}, err
 	}
-	return out, err
+	// Restore only from the newly owned data, never from the input.
+	for i, slot := range tipOrigins {
+		if slot == 0 {
+			continue
+		}
+		p := &out.Trail.Visits[i]
+		p.Query.Tips = out.Trail.Visits[slot-1].Query.Tips
+		if p.RequestedQuery != nil {
+			p.RequestedQuery.Query.Tips = p.Query.Tips
+		}
+	}
+	out.Trail.shareDecodedTips()
+	return out, nil
 }
 
 // A source's execution and identity are relevant to an admitted read. Names,

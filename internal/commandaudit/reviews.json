@@ -2142,9 +2142,9 @@
       "reason": "仅来源身份/显式执行/连接及默认来源组成不透明值，名字/LastOpened/排序不重定向已入场读取，不泄漏可写对象。"
     },
     "internal/app/catalog_activation_commands.go:cloneCatalogReading": {
-      "digest": "9b8f7173562f2c04fb33d63111b35ca403a93269f6a75a2566a0f6e5f895722f",
+      "digest": "c945d2eb19a9c8d76ca6440b3ec536a9e801bb38f55ea3b9847bd45e015b59df",
       "kind": "execution",
-      "reason": "目录激活通过 JSON 取得独立的内部快照。只在成功解码后，在新快照内部按页面、路径和完全相同的有序 ID 合并冻结的查询起点。没有借用旧仓库的可写数据或产生 UI 投影。"
+      "reason": "目录激活的私有 JSON 复制仅在同页、同路径且逐项相同的长查询中省去重复起点。只从已解码的新访问记录回填，正常编码不同的请求、失败状态及其他字段。不引用旧容器，不发布不完整结果，磁盘工作区格式不变。"
     },
     "internal/app/catalog_activation_commands.go:newRepositorySession": {
       "digest": "aa9d25bd2405dea1240519f8000d4e30b681104b8f629f581f43b0352ef1931d",
