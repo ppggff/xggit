@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"maps"
 	"reflect"
+	"slices"
 	"xggit/internal/gitread"
 	"xggit/internal/graph"
 )
@@ -66,10 +67,27 @@ func visitAlreadyObserved(n *navigation, p *page) bool {
 
 // Freeze the reading at the visit. Later changes to a hidden page must not
 // leak into the saved trail when the workspace is captured.
-func (v visit) freeze() visit {
+func (n *navigation) freeze(v visit) visit {
 	if v.saved == nil && v.page.repo != nil {
 		snapshot := capturePage(v.page)
 		snapshot.Inputs = nil
+		// capturePage owns its request copies except while inspecting a
+		// comparison, where it can borrow an earlier snapshot.
+		if len(snapshot.Query.Tips) >= largeVisitTips && v.page.comparisonInspection == nil {
+			var previous []string
+			for i := len(n.visits) - 1; i >= 0; i-- {
+				prior := &n.visits[i]
+				if prior.page == v.page && prior.saved != nil && prior.saved.Path == snapshot.Path &&
+					len(prior.saved.Query.Tips) == len(snapshot.Query.Tips) {
+					previous = prior.saved.Query.Tips
+					break
+				}
+			}
+			snapshot.shareFrozenTips(previous)
+			if slices.Equal(v.query.Tips, snapshot.Query.Tips) {
+				v.query.Tips = snapshot.Query.Tips
+			}
+		}
 		v.saved = &snapshot
 	}
 	return v
@@ -150,7 +168,7 @@ func (n *navigation) push(v visit) {
 	if v.page == nil {
 		return
 	}
-	v = v.freeze()
+	v = n.freeze(v)
 	v.needsRestore = v.commits == nil && v.saved != nil
 	if len(n.visits) > 0 {
 		n.shareWindow(v)
@@ -389,7 +407,7 @@ func (a *App) applyVisit(e *uiCommandExecution, s *session, next int, v visit, v
 func restoreHistoryWindow(p *page, v visit) {
 	p.historyJob.stop()
 	p.commits = v.commits
-	p.query = v.query
+	p.query = cloneUIQuery(v.query)
 	p.historyFilters = append([]gitread.HistoryFilter(nil), v.query.Filters...)
 	p.queryPath, p.since, p.until = v.query.Path, v.query.Since, v.query.Until
 	p.historyStart = v.start

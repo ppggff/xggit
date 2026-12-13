@@ -35,6 +35,9 @@ func cloneCatalogReading(reading savedSession) (savedSession, error) {
 	if err == nil {
 		err = json.Unmarshal(raw, &out)
 	}
+	if err == nil {
+		out.Trail.shareDecodedTips()
+	}
 	return out, err
 }
 

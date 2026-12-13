@@ -275,6 +275,7 @@ func decodeAppSavedTrail(v workspacesnapshot.AppSavedTrail) savedTrail {
 	var out savedTrail
 	out.Visits = snapshotSlice(v.Visits, func(v0 workspacesnapshot.AppSavedPage) savedPage { return decodeAppSavedPage(v0) })
 	out.Index = v.Index
+	out.shareDecodedTips()
 	return out
 }
 func encodeAppSavedUndo(v savedUndo) workspacesnapshot.AppSavedUndo {

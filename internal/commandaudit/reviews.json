@@ -2142,9 +2142,9 @@
       "reason": "仅来源身份/显式执行/连接及默认来源组成不透明值，名字/LastOpened/排序不重定向已入场读取，不泄漏可写对象。"
     },
     "internal/app/catalog_activation_commands.go:cloneCatalogReading": {
-      "digest": "c0c4e7aac3bf12f9366065ad8e587d55707b234f8c55dc3b22ede936a11144ea",
+      "digest": "9b8f7173562f2c04fb33d63111b35ca403a93269f6a75a2566a0f6e5f895722f",
       "kind": "execution",
-      "reason": "内部快照JSON所有权复制，防止恢复期间借用closed reading的map/slice/指针；不作为UI投影，UI捕获此能力门禁拒绝。"
+      "reason": "目录激活通过 JSON 取得独立的内部快照。只在成功解码后，在新快照内部按页面、路径和完全相同的有序 ID 合并冻结的查询起点。没有借用旧仓库的可写数据或产生 UI 投影。"
     },
     "internal/app/catalog_activation_commands.go:newRepositorySession": {
       "digest": "aa9d25bd2405dea1240519f8000d4e30b681104b8f629f581f43b0352ef1931d",
@@ -13668,8 +13668,8 @@
     },
     "internal/app/navigation.go:restoreHistoryWindow": {
       "kind": "execution",
-      "reason": "在导航准备的隔离窗口中安装原记录的提交、查询和折叠信息，重建的可见行与索引属于同一份数据，不重放用户操作。 导航准备中的只读窗口可用构图时的完整父子关系核对折叠资格。隐藏行或不匹配的原始顺序仍单独构建全部祖先关系。",
-      "digest": "09d77992d81f9c67d75017fa12a498bf36de8f70d32552fa3433d869f36196f2"
+      "reason": "在导航准备的隔离页面中安装只读提交和独立查询副本，避免可写页面接触共享的历史起点。沿用原始索引和折叠关系重建图，顺序不匹配时另算祖先，不重放操作。",
+      "digest": "2a149befb13b038ccd56496f8081a3fa0da6b51f6a85d6896628a838d36c8a98"
     },
     "internal/historyread/window.go:WindowRequest.buildGraph": {
       "kind": "execution",
