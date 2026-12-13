@@ -5,6 +5,8 @@ import (
 	"strings"
 
 	"xggit/internal/fuzzymatch"
+	"xggit/internal/gitread"
+	"xggit/internal/graph"
 )
 
 const commandSuggestionLimit = 200
@@ -149,4 +151,44 @@ func (s *commandSuggestionScores) values() []string {
 		out[i] = s.matches[i].value
 	}
 	return out
+}
+
+// Fold eligibility is sparse in large histories. Check the candidate
+// IDs against this exact graph so stale filters never add missing rows.
+func (s *commandSuggestionList) addFolds(commits []gitread.Commit, layout graph.Layout, eligible, folded map[string]bool) {
+	candidates := len(eligible) + len(folded)
+	if candidates == 0 {
+		return
+	}
+	// Prefer a sequential scan when the candidate maps are dense.
+	if candidates <= len(commits)/2 {
+		index := layout.PublishedCommitIndex(commits)
+		if index.MatchesOrder(commits) {
+			// An exact match restores the unfiltered menu regardless of map order.
+			if s.needle != "" && (eligible[s.needle] || folded[s.needle]) {
+				if _, ok := index.Lookup(s.needle); ok {
+					s.needle = ""
+				}
+			}
+			for _, ids := range []map[string]bool{eligible, folded} {
+				for id, on := range ids {
+					if !on {
+						continue
+					}
+					if _, ok := index.Lookup(id); ok {
+						s.add(id)
+					}
+				}
+			}
+			return
+		}
+	}
+	// A folded layout can omit older candidates, so it cannot validate
+	// membership. Independently assembled rows also take this path.
+	for i := range commits {
+		id := commits[i].OID
+		if eligible[id] || folded[id] {
+			s.add(id)
+		}
+	}
 }

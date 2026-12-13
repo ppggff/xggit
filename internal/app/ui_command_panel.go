@@ -627,11 +627,7 @@ func (a *App) commandSuggestions(id, name string) []string {
 		}
 		if id == "history.fold" {
 			if _, p, err := a.commandOwnerPage(uiCommandArgs{Repository: a.commands.panel.values["repository"], Page: a.commands.panel.values["page"]}, func(p *page) bool { return p != nil && hasHistory(p) }); err == nil {
-				for _, co := range p.commits {
-					if p.canFold[co.OID] || p.folds[co.OID] {
-						out.add(co.OID)
-					}
-				}
+				out.addFolds(p.commits, p.graph, p.canFold, p.folds)
 			}
 			break
 		}
