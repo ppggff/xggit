@@ -1795,7 +1795,12 @@ func TestBranchBudgetCannotExposeOtherOwnersOrHandles(t *testing.T) {
 	for _, source := range []string{
 		`type BranchBudget struct{mu sync.Mutex; entries []branchWindow; callback func()}`,
 		`type BranchWindows struct{shared *App; local BranchBudget; closed bool}`,
-		`type branchWindow struct{owner *session; repo *gitread.Repo; stamp string; result WindowResult; bytes int}`,
+		`type branchWindow struct{owner *session; repo *gitread.Repo; stamp string; result WindowResult; packed *gitread.PackedSummaries; bytes int}`,
+		`type branchWindow struct{owner *BranchWindows; repo *gitread.Repo; stamp string; result WindowResult; packed *page; bytes int}`,
+		`type branchWindow struct{owner *BranchWindows; repo *gitread.Repo; stamp string; result WindowResult; packed func(); bytes int}`,
+		`type branchWindow struct{owner *BranchWindows; repo *gitread.Repo; stamp string; result WindowResult; packed *gitread.PackedSummaries; bytes int; action func()}`,
+		`func arbitrary(x *gitread.PackedSummaries) {}`,
+		`func (b *BranchWindows) Packed() *gitread.PackedSummaries {return nil}`,
 		`func NewSession() *BranchWindows {return nil}`,
 		`func (b *BranchBudget) NewSession() *App {return nil}`,
 		`func (b *BranchWindows) Expose() *BranchBudget {return nil}`,

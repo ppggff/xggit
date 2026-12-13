@@ -13173,8 +13173,8 @@
     },
     "internal/historyread/branch_cache.go:*BranchWindows.lookup": {
       "kind": "execution",
-      "reason": "先核对会话身份、仓库实例与来源指纹，再校验本地绑定、查询与长度。只有有效命中会调整全局访问顺序，后续使用当前执行的绑定。",
-      "digest": "5f126206be9595797ade99de007fb29d9424d3b1ccce4ebbd723850caa2e0dd2"
+      "reason": "仅展开通过校验的命中，在共享锁外重建独立记录，不调用 Git。只读命中可与同一未淘汰条目共享展开结果。取消、关闭与替换不会重新插入条目。",
+      "digest": "f95b6940692ff911d52324bf7382987512cd7443aefa3f61327fc9ce497d0435"
     },
     "internal/historyread/branch_cache.go:windowSize": {
       "kind": "execution",
@@ -13218,8 +13218,8 @@
     },
     "internal/historyread/first_window.go:*BranchWindows.First": {
       "kind": "execution",
-      "reason": "首批范围与光标仍由固定索引决定。没有可信来源或没有旧窗口时直接从 Git 读临时摘要，不准入旧数据，也不授予后续复用权限。命中可信缓存和有可用旧摘要的路径保留原校验，补全仍属原执行。",
-      "digest": "d20b8cf9536e043e7d9b099be161a5cdfbbd047de140678eb182cce17e74ca48"
+      "reason": "本地首批仍按本次固定索引和光标读取，临时摘要无复用权，补全沿原执行。切回分页范围时仅为已发布的只读分支尝试收紧旧缓存，不改页面交付、选择或命令状态。",
+      "digest": "f69a01581c80d7b092b288211e18a80480fbbc8f817e02bbb1711ef2e93343ac"
     },
     "internal/historyread/first_window.go:*PendingWindow.Complete": {
       "kind": "execution",
@@ -13790,6 +13790,16 @@
       "kind": "execution",
       "reason": "只对首次、无固定索引且请求全部的合格本地分支选择单次 Git 读取。已有索引继续遵循原遍历。",
       "digest": "7d75794ffb1389f68b4387ef2f04048479cc3828f035ed82be819376628694fa"
+    },
+    "internal/historyread/branch_cache.go:*BranchWindows.match": {
+      "kind": "execution",
+      "reason": "在共享锁里只查本会话条目，先核对仓库与来源，再按本次执行绑定、固定查询和实际请求条数匹配。紧凑记录仅能代表整段遍历，匹配后更新访问顺序，返回私有条目副本。",
+      "digest": "78f02bfeae028def3bc00151f1596728bd60e9b9665b42148568d017fcafa28a"
+    },
+    "internal/historyread/branch_cache.go:*BranchWindows.compactPrevious": {
+      "kind": "execution",
+      "reason": "只压缩同一仓库、会话和来源下与上一份已发布提交数组完全相同的完整缓存，不保留图。锁外构造，写回前再核对原索引和数组，不改当前页面、计费或访问顺序。",
+      "digest": "f25243b44bf11947be38b87659ccb548155d90f56ecd48c419325dc03ff29e84"
     }
   },
   "commands": {

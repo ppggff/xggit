@@ -345,7 +345,9 @@ func historyStorageType(rel string, spec *ast.TypeSpec) bool {
 	case "internal/historyread/branch_cache.go:BranchWindows":
 		fields = []string{"shared *BranchBudget", "local BranchBudget", "closed bool"}
 	case "internal/historyread/branch_cache.go:branchWindow":
-		fields = []string{"owner *BranchWindows", "repo *gitread.Repo", "stamp string", "result WindowResult", "bytes int"}
+		// The immutable summary payload is private to this cache entry.
+		// It must not become a general reader parameter or result.
+		fields = []string{"owner *BranchWindows", "repo *gitread.Repo", "stamp string", "result WindowResult", "packed *gitread.PackedSummaries", "bytes int"}
 	default:
 		return false
 	}

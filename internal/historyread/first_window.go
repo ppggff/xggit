@@ -61,6 +61,10 @@ func (b *BranchWindows) First(ctx context.Context, repo *gitread.Repo, req Windo
 		req.Index = next.index
 		req.WithinAutoLimit = false
 		data, err := ReadWindow(ctx, repo, req)
+		if err == nil && data.More && req.ShareCommits && req.Compact && req.Query.BranchTraversal() {
+			b.compactPrevious(ctx, repo, next.stamp, req.Previous.Commits)
+			err = ctx.Err()
+		}
 		return data, nil, err
 	}
 	count := req.Query.Limit

@@ -12,13 +12,13 @@ import (
 	"xggit/internal/gitread"
 )
 
-func TestInitialBranchSizePreservesTraversalAndAnchors(t *testing.T) {
+func localBranchHistoryFixture(t *testing.T, total int) *gitread.Repo {
+	t.Helper()
 	dir := t.TempDir()
 	if out, err := exec.Command("git", "-C", dir, "init", "-qb", "main").CombinedOutput(); err != nil {
 		t.Fatal(err, string(out))
 	}
 	var stream strings.Builder
-	const total = LargeBranchCommits + 13
 	for i := range total {
 		msg := fmt.Sprintf("title %04d\ncontinued\n\nbody", i)
 		fmt.Fprintf(&stream, "commit refs/heads/main\ncommitter QA <qa@example.invalid> %d +0000\ndata %d\n%s\n\n", 1700000000+i, len(msg), msg)
@@ -33,6 +33,13 @@ func TestInitialBranchSizePreservesTraversalAndAnchors(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	return repo
+}
+
+func TestInitialBranchSizePreservesTraversalAndAnchors(t *testing.T) {
+	const total = LargeBranchCommits + 13
+	ctx := t.Context()
+	repo := localBranchHistoryFixture(t, total)
 	q := gitread.Query{Tips: []string{repo.Head}, Limit: 120}
 	req := WindowRequest{Query: q, AutoLimit: total, CompactLarge: true}
 	var noCache *BranchWindows
