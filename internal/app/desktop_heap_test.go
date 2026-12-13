@@ -23,6 +23,40 @@ func TestDesktopHeapRespectsExplicitRuntimeSettings(t *testing.T) {
 	}
 }
 
+// Empty windows can keep the last repository until another allocation
+// starts a collection. Use representative committed heaps after closure.
+func TestDesktopHeapIdleCloseUsesCurrentHeap(t *testing.T) {
+	const mib = 1 << 20
+	for _, tc := range []struct {
+		name       string
+		live, heap uint64
+		want       bool
+	}{
+		{"small", 13, 23, false},
+		{"just below", 18, 31, false},
+		{"at threshold", 18, 32, true},
+		{"medium history", 24, 37, true},
+		{"large history", 46, 61, true},
+		{"after tab cleanup", 63, 121, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			h := desktopHeap{enabled: true, growth: highHeapGC}
+			h.lastRepositoryClosed()
+			due := h.reclaimAfter
+			if percent, release := h.plan(due, false, true, highLiveHeap, 256*mib); percent != defaultGC || release || h.reclaimAfter.IsZero() {
+				t.Fatal("busy close must reset growth and defer the collection")
+			}
+			_, release := h.plan(due.Add(time.Second), false, false, tc.live*mib, tc.heap*mib)
+			if release != tc.want || !h.reclaimAfter.IsZero() {
+				t.Fatalf("live=%d MiB, committed=%d MiB, release=%t, want %t", tc.live, tc.heap, release, tc.want)
+			}
+			if _, again := h.plan(due.Add(time.Minute), false, false, highLiveHeap, 256*mib); again {
+				t.Fatal("idle window collected twice for one close")
+			}
+		})
+	}
+}
+
 func TestDesktopHeapTracksLiveWorkingSet(t *testing.T) {
 	h := desktopHeap{enabled: true}
 	for _, tc := range []struct {

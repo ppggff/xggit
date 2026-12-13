@@ -203,7 +203,7 @@ Diff 的纵向偏移使用窗口逻辑点。相同布局恢复保存的偏移；
 
 ### 大仓库历史首屏
 
-堆增长目标和关闭后的回收请求属于 macOS 应用进程，只在运行期间生效。默认按最近一次回收的存活堆分档管理，显式设置 `GOGC` 或 `GOMEMLIMIT` 时尊重外部配置。沿用 `repo.close`、`repo.open`、`repo.activate`、`page.activate` 和 `file.select`，用 `ui.state.repositories`、`activeRepository` 和页面的 `selectionState`、`reading` 核对目标。只有最后一个仓库关闭才安排清理，重开取消未执行的清理。切换页面或文件仍保留选择与阅读位置。重启按已有工作区恢复，不保存回收参数或回放清理，无新增偏好、命令或查询字段。
+堆增长目标和关闭后的回收请求属于 macOS 应用进程，只在运行期间生效。默认按最近一次回收的存活堆分档管理，显式设置 `GOGC` 或 `GOMEMLIMIT` 时尊重外部配置。沿用 `repo.close`、`repo.open`、`repo.activate`、`page.activate` 和 `file.select`，用 `ui.state.repositories`、`activeRepository` 和页面的 `selectionState`、`reading` 核对目标。只有最后一个仓库关闭才安排一次空闲检查，重开取消未执行的清理。默认在尚未归还的 Go 堆达到 32 MiB 时处理，仍有打开任务、排队路径或在途命令则推迟。切换页面或文件仍保留选择与阅读位置。重启按已有工作区恢复，不保存回收参数或回放清理，无新增偏好、命令或查询字段。
 
 控件标识和命令参数只属于本次界面投影，历史行索引只属于本次列表。切换文件或标签后重新核对当前目标，原生列表仍按完整提交 ID 选择。重启时按已有工作区恢复仓库、页、选择和阅读位置，重新生成索引与控件标识，不保存派生数据或重放动作。沿用 `repo.activate`、`page.activate`、`history.select`、`history.fold` 和 `file.select`，通过 `ui.state.activeRepository` 和对应页面的 `selectionState`、`historyWindow`、`reading` 核对，无新增设置、默认值或命令。
 
