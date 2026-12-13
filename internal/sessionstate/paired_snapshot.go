@@ -1,11 +1,12 @@
 package sessionstate
 
 import (
+	"bytes"
 	"crypto/sha256"
 	"encoding/json"
+	jsonv2 "encoding/json/v2"
 	"errors"
 	"fmt"
-	"io"
 	"os"
 	"path/filepath"
 
@@ -48,15 +49,18 @@ func (s *Store) PreparePairedSnapshot(before, after, settingsBefore, settingsAft
 	} else if !errors.Is(err, os.ErrNotExist) {
 		return err
 	}
-	v := pairedSnapshot{Version: 1, Before: sha256.Sum256(before), SettingsBefore: sha256.Sum256(settingsBefore), SettingsAfter: sha256.Sum256(settingsAfter), Snapshot: append([]byte(nil), after...)}
+	// MarshalWrite consumes the candidate synchronously. Only the
+	// independent envelope bytes are passed to the durable writer.
+	v := pairedSnapshot{Version: 1, Before: sha256.Sum256(before), SettingsBefore: sha256.Sum256(settingsBefore), SettingsAfter: sha256.Sum256(settingsAfter), Snapshot: after}
 	if v.SettingsBefore == v.SettingsAfter {
 		return errors.New("paired preference value did not change")
 	}
-	data, err := json.Marshal(v)
-	if err != nil {
+	var data bytes.Buffer
+	data.Grow(len(after) + 1024)
+	if err := jsonv2.MarshalWrite(&data, v, json.DefaultOptionsV1()); err != nil {
 		return err
 	}
-	return durablefile.Write(path, "", data)
+	return durablefile.Write(path, "", data.Bytes())
 }
 
 func (s *Store) HasPairedSnapshot() bool {
@@ -102,7 +106,7 @@ func (s *Store) RecoverPairedSnapshot(workspace, settings []byte) ([]byte, bool,
 	if err != nil {
 		return nil, false, err
 	}
-	data, err := io.ReadAll(io.LimitReader(f, MaxBytes+4097))
+	data, err := readCheckpoint(f, MaxBytes+4096)
 	closeErr := f.Close()
 	if err == nil {
 		err = closeErr
@@ -127,7 +131,8 @@ func (s *Store) RecoverPairedSnapshot(workspace, settings []byte) ([]byte, bool,
 	}
 	switch sha256.Sum256(settings) {
 	case v.SettingsAfter:
-		return append([]byte(nil), v.Snapshot...), true, nil
+		// RawMessage.UnmarshalJSON has already detached the candidate from data.
+		return v.Snapshot, true, nil
 	case v.SettingsBefore:
 		return workspace, false, s.clearPairedSnapshot()
 	default:

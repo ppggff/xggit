@@ -3817,14 +3817,14 @@
       "reason": "F：持磁盘锁检测当前会话配对准备，错误视为待处理，其他设置写不能静默绕过。"
     },
     "internal/sessionstate/paired_snapshot.go:*Store.PreparePairedSnapshot": {
-      "digest": "9437e9c3966c98fd55f3f25452671c2c72ff2d558f9945fdfb417230d94ee12b",
+      "digest": "615f9e7b28469626eee92afc409fd6cebb8d692ac901889ac5773c896e8cea16",
       "kind": "execution",
-      "reason": "先同步原工作区，再编码同一版本的设置摘要及候选工作区。恢复记录先同步文件再替换并同步父目录。"
+      "reason": "先校验并持久化原工作区，按原摘要和版本同步编码设置配对候选。输入只读到编码完成，独立记录仍先同步文件再替换并同步父目录，已有待恢复文件不覆盖。"
     },
     "internal/sessionstate/paired_snapshot.go:*Store.RecoverPairedSnapshot": {
-      "digest": "bb1b73b7a5ab383dea0acbad15f6b1172d2316e4461f8d1cfda0f64054087152",
+      "digest": "da00249a9b9ae25617b9eb310ab872267827cd53c0ad1b56a7c3cc80222fe121",
       "kind": "execution",
-      "reason": "重启按原摘要选择声明式快照。发现新的工作区先确认目录耐久再移除旧准备记录，不执行用户操作。"
+      "reason": "按原字节上限和摘要校验完整配对文件。设置匹配时交出解码器独占的候选字节，新工作区优先且确认目录耐久后才移除过期记录，不执行用户操作。"
     },
     "internal/sessionstate/paired_snapshot.go:*Store.pairedPath": {
       "digest": "13955f61f87335d5a9891f0a0a61a4cea19bc1ad2b7c23eb93336fe02c2a6105",
