@@ -137,7 +137,7 @@ func uiValueSource(r *Report, rel string, file *ast.File) {
 				choicePrimitive := rel == "internal/viewui/choice_list.go" && sel.Sel.Name == "Scroll"
 				referencePrimitive := rel == "internal/viewui/reference_text.go" && sel.Sel.Name == "Span"
 				scrollingTabsPrimitive := rel == "internal/viewui/scrolling_tabs.go" && slices.Contains([]string{"ScrollHorizontal", "ScrollState", "Span", "Tabs", "TabsBase", "Text", "LinearGradient"}, sel.Sel.Name)
-				highlightSpan := rel == "internal/viewui/highlight.go" && sel.Sel.Name == "Span"
+				highlightSpan := rel == "internal/viewui/highlight.go" && (sel.Sel.Name == "Span" || sel.Sel.Name == "RichText")
 				linkColor := rel == "internal/viewui/commit_link.go" && sel.Sel.Name == "Hex"
 				hoverTheme := rel == "internal/viewui/theme.go" && slices.Contains([]string{"Themed", "Transparent"}, sel.Sel.Name)
 				fontTheme := rel == "internal/viewui/typeface.go" && slices.Contains([]string{"Column", "Themed", "Transparent"}, sel.Sel.Name)

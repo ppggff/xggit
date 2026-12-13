@@ -109,7 +109,7 @@ func (a *App) projectFileBodyText(c *ui.Context, owner *session, p *page) (fileB
 	}
 
 	options.DiffLabels = filebodyview.DiffLabels{CommentSelection: tr(c, "评论选中行"), Up: tr(c, "展开上方 20 行"), Down: tr(c, "展开下方 20 行"), AllAbove: tr(c, "展开上方全部隐藏行"), AllBelow: tr(c, "展开下方全部隐藏行"), All: tr(c, "展开此段"), Omitted: tr(c, "省略 %d 行")}
-	options.ReaderLabels = filebodyview.ReaderLabels{Position: tr(c, "当前 %d 行 · %d 列   共 %d 行"), InvalidPosition: tr(c, "请输入有效位置（1–%d 行）"), FindText: tr(c, "查找文本"), GoToText: tr(c, "跳转到行"), CloseFind: tr(c, "关闭文件内查找"), CloseGoTo: tr(c, "关闭文件跳行"), CaseSensitive: tr(c, "区分大小写"), WholeWord: tr(c, "全词匹配"), Regexp: tr(c, "正则表达式"), InSelection: tr(c, "仅选中范围"), Previous: tr(c, "上一个匹配"), Next: tr(c, "下一个匹配")}
+	options.ReaderLabels = filebodyview.ReaderLabels{InvalidPattern: tr(c, "正则无效"), MissingBracket: tr(c, "正则无效 · 缺少 ]"), NoMatches: tr(c, "没有匹配"), Position: tr(c, "当前 %d 行 · %d 列   共 %d 行"), InvalidPosition: tr(c, "请输入有效位置（1–%d 行）"), FindText: tr(c, "查找文本"), GoToText: tr(c, "跳转到行"), CloseFind: tr(c, "关闭文件内查找"), CloseGoTo: tr(c, "关闭文件跳行"), CaseSensitive: tr(c, "区分大小写"), WholeWord: tr(c, "全词匹配"), Regexp: tr(c, "正则表达式"), InSelection: tr(c, "仅选中范围"), Previous: tr(c, "上一个匹配"), Next: tr(c, "下一个匹配")}
 	for _, target := range targets {
 		args := uiCommandArgs{Scope: "page", Target: target, Repository: a.repositoryCommandKey(owner), Page: p.id}
 		if !values.Disabled && p.hasDiff() || !values.Disabled && p.hasSource() {

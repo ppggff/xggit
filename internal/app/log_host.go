@@ -102,6 +102,9 @@ func (a *App) consumeLogReport(f logFrame, report logui.Report, detailView bool)
 		case logview.Follow:
 			id = "diagnostics.follow"
 			args["enabled"], args["projectionToken"] = action.Enabled, expected
+		case logview.ClearFilters:
+			id = "diagnostics.filters.clear"
+			args["projectionToken"] = expected
 		case logview.ClearAssociation:
 			id = "diagnostics.filter"
 			args["action"], args["task"], args["projectionToken"] = "", "", expected

@@ -50,6 +50,7 @@ type Model struct {
 	Collapsed                                                                                map[string]bool
 	SelectedTodo                                                                             *collaboration.Todo
 	TodoReferences                                                                           []TodoReference
+	ReferenceChoices                                                                         []ReferenceChoice
 	Scroll, ListScroll                                                                       float32
 	NewTarget, EditorLabel                                                                   string
 	Unsaved, Conflict, LocationUnavailable                                                   bool
@@ -85,6 +86,10 @@ func (m Model) CommentAuthor(comment collaboration.Comment) string {
 	return actor.Name
 }
 
+type ReferenceChoice struct {
+	ID, Title string
+	Number    uint64
+}
 type TodoReference struct {
 	ID, Title, Note, Status, Excerpt string
 	Number, TargetNumber, SourceMark uint64
@@ -142,6 +147,7 @@ func Clone(m Model) Model {
 	out.WorkingOrigins = maps.Clone(m.WorkingOrigins)
 	out.TodoTitles = maps.Clone(m.TodoTitles)
 	out.TodoReferences = slices.Clone(m.TodoReferences)
+	out.ReferenceChoices = slices.Clone(m.ReferenceChoices)
 	out.Todos = slices.Clone(m.Todos)
 	for i := range out.Todos {
 		out.Todos[i].ThreadIDs = slices.Clone(m.Todos[i].ThreadIDs)

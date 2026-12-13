@@ -3,6 +3,7 @@ package viewui
 import (
 	"strings"
 	"unicode"
+	"unicode/utf8"
 
 	"github.com/egoist/mygo/ui"
 )
@@ -56,4 +57,30 @@ func HighlightedSpans(text string, ranges []TextRange, background, foreground ui
 		spans = append(spans, ui.Span{Text: text[end:]})
 	}
 	return spans
+}
+
+// MatchedText keeps the query visible when an identifying path is shortened.
+func MatchedText(c *ui.Context, text, query string, size float32, middle bool) ui.Element {
+	box := ui.Row(c).MinWidth(0).Clip().Tooltip(text)
+	box.Children(func() {
+		shown := text
+		var ranges []TextRange
+		lower := strings.ToLower(text)
+		needle := strings.ToLower(strings.TrimSpace(query))
+		if start := strings.Index(lower, needle); needle != "" && start >= 0 {
+			// Byte lengths can change on Unicode case folding.
+			runes := []rune(text)
+			first := utf8.RuneCountInString(lower[:start])
+			end := first + utf8.RuneCountInString(needle)
+			hit := TextRange{Start: len(string(runes[:first])), End: len(string(runes[:end]))}
+			if middle && MiddleFit(c, text, box.Bounds().W, size) != text {
+				shown, hit = MatchExcerpt(text, hit)
+			}
+			ranges = []TextRange{hit}
+		} else if middle {
+			shown = MiddleFit(c, text, box.Bounds().W, size)
+		}
+		ui.RichText(c, HighlightedSpans(shown, ranges, c.Theme().Accent, c.Theme().AccentText)...).FillWidth().FontSize(size).SingleLine().Ellipsis("…")
+	})
+	return box
 }

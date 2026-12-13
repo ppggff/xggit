@@ -54,7 +54,9 @@ func standardAdapterSource(r *Report, rel string, file *ast.File) {
 	adapters := map[string]string{}
 	for _, imp := range file.Imports {
 		dep := literal(imp.Path)
-		if own && (imp.Name != nil || !slices.Contains([]string{"fmt", "maps", "math", "regexp", "slices", "sort", "strconv", "strings", "unicode/utf8", "github.com/egoist/mygo/ui", "github.com/egoist/mygo/ui/editor"}, dep)) {
+		// Only the find bar inspects the standard library's typed regex parse error.
+		parseError := rel == "internal/stdreader/bars.go" && dep == "regexp/syntax"
+		if own && (imp.Name != nil || !parseError && !slices.Contains([]string{"fmt", "maps", "math", "regexp", "slices", "sort", "strconv", "strings", "unicode/utf8", "github.com/egoist/mygo/ui", "github.com/egoist/mygo/ui/editor"}, dep)) {
 			r.Violations = append(r.Violations, "standard UI adapter imports external authority: "+rel+":"+dep)
 		}
 		if dep != "xggit/internal/stdreader" && dep != "xggit/internal/stdwidgets" {

@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/editor"
+	"regexp/syntax"
 )
 
 type FindBar struct {
@@ -19,6 +20,23 @@ func (f *FindBar) Regexp() *bool        { return &f.control.s.pose.Regex }
 func (f *FindBar) Status() string {
 	n, i := f.control.FindMatches()
 	return fmt.Sprintf("%d / %d", i+1, n)
+}
+
+// Feedback computes the match summary only once per paint and keeps the
+// original parse diagnostic available even in a narrow toolbar.
+func (f *FindBar) Feedback(invalid, missing, none string) (label, tip string, bad bool) {
+	n, i, err := f.control.findSummary()
+	if err != nil {
+		if e, ok := err.(*syntax.Error); ok && e.Code == syntax.ErrMissingBracket {
+			invalid = missing
+		}
+		return invalid, err.Error(), true
+	}
+	if n == 0 && *f.Query() != "" {
+		return none, none, false
+	}
+	label = fmt.Sprintf("%d / %d", i+1, n)
+	return label, label, false
 }
 
 type GoToLineBar struct {

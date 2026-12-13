@@ -113,7 +113,17 @@ func diagnosticSectionNote(e diagnostic.Entry, section string, locale ...string)
 	default:
 		data, seen, cut = d.Stdout, d.OutputBytes, d.OutputTruncated
 	}
-	note = fmt.Sprintf("captured %d / observed %d bytes", len(data), seen)
+	if len(data) == 0 && seen == 0 && !cut && !d.Incomplete && d.Omitted == "" {
+		switch section {
+		case "stdin":
+			return t("本次命令没有标准输入 · 0 字节")
+		case "stdout":
+			return t("本次命令没有标准输出 · 0 字节")
+		case "stderr":
+			return t("本次命令没有标准错误输出 · 0 字节")
+		}
+	}
+	note = fmt.Sprintf(t("已采集 %d / 共观察到 %d 字节"), len(data), seen)
 	if cut {
 		note += " · " + t("截断")
 	}

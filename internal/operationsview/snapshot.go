@@ -14,6 +14,7 @@ type ActionKind uint8
 
 const (
 	Filter ActionKind = iota + 1
+	ResetFilters
 	Clear
 	Close
 	Select
@@ -42,6 +43,8 @@ type Row struct {
 	Tasks                                                                              []Task
 }
 type Values struct {
+	Owner, ClearLabel, ConfirmLabel                                        string
+	Filtered                                                               bool
 	NoRowHover                                                             bool
 	Scene, Token, Query, QueryLifetime, Result, ResultLabel, Notice, Count string
 	Open, RepoOnly, Recording, SaveFailure, Running                        bool

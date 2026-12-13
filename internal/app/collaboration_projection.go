@@ -105,6 +105,7 @@ func copyCollaborationList(dst *collaborationui.Model, src collaborationui.Model
 	}
 	dst.TodoTitles = maps.Clone(src.TodoTitles)
 	dst.TodoReferences = slices.Clone(src.TodoReferences)
+	dst.ReferenceChoices = slices.Clone(src.ReferenceChoices)
 	if src.SelectedEntry != nil {
 		v := *src.SelectedEntry
 		dst.SelectedEntry = &v

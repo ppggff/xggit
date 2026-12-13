@@ -11,16 +11,17 @@ import (
 )
 
 type operationView struct {
-	open                    bool
-	filter, expanded        string
-	result                  string
-	repoOnly                bool
-	position                stdwidgets.ListPosition
-	session, readingVersion uint64
-	readingScene            string
-	entriesStore            *operation.Store
-	entries                 []operation.Record
-	revision                uint64
+	inverseNotice, inverseToken string
+	open                        bool
+	filter, expanded            string
+	result                      string
+	repoOnly                    bool
+	position                    stdwidgets.ListPosition
+	session, readingVersion     uint64
+	readingScene                string
+	entriesStore                *operation.Store
+	entries                     []operation.Record
+	revision                    uint64
 }
 
 var actionLabels = map[string]string{
@@ -83,8 +84,7 @@ func (a *App) visibleOperations() []operation.Record {
 		if a.actionView.repoOnly && r.RepositoryPath != repo {
 			continue
 		}
-		text := operationFilterText(r, a.prefs.Language)
-		if needle != "" && !strings.Contains(text, needle) {
+		if needle != "" && !strings.Contains(operationFilterText(r, a.prefs.Language), needle) {
 			continue
 		}
 		out = append(out, r)

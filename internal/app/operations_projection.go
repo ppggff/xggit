@@ -1,7 +1,6 @@
 package app
 
 import (
-	"encoding/json"
 	"fmt"
 	"github.com/egoist/mygo/ui"
 	"time"
@@ -56,6 +55,12 @@ func (a *App) operationsProjection(c *ui.Context) operationsFrame {
 				entry = undoStackEntryState(f.owner.undo.future)
 			}
 			label = fmt.Sprintf("%s · %s · %d/%d", label, cmd.group.Name, entry.GroupRemaining, cmd.group.Count)
+		} else if cmd.kind == "favorite" {
+			kind := "favorite-add"
+			if cmd.wasStarred {
+				kind = "favorite-remove"
+			}
+			label += " · " + actionLabel(kind, c.Locale()) + " · " + operationBookmarkName(cmd.bookmark)
 		} else if cmd.kind != "" {
 			label += " · " + actionLabel(map[string]string{"filter": "filter", "scope": "scope", "favorite": "favorite", "close-page": "close-page"}[cmd.kind], c.Locale())
 		}
@@ -70,6 +75,9 @@ func (a *App) operationsProjection(c *ui.Context) operationsFrame {
 		}
 	}
 	if f.owner != nil {
+		if f.owner.repo != nil {
+			v.Owner = t("当前仓库") + " · " + repositoryLabels(a.sessions)[f.owner]
+		}
 		notice := f.owner.undo.notice
 		if notice == "" {
 			for _, redo := range []bool{false, true} {
@@ -81,20 +89,16 @@ func (a *App) operationsProjection(c *ui.Context) operationsFrame {
 			}
 		}
 		v.Notice = t(notice)
+		if v.Notice == "" && a.actionView.inverseToken == v.Token {
+			v.Notice = t("已完成") + " · " + a.actionView.inverseNotice
+		}
 	}
 	rows := []operationsview.Row{}
 	var inspections []operationsview.Row
 	for _, record := range a.visibleOperations() {
 		r := operationsview.Row{ID: record.ID, Label: actionLabel(record.Kind, c.Locale()) + " · " + actionStatus(record.Status, c.Locale()), Started: record.Started.Local().Format("01-02 15:04:05"), Kind: actionLabel(record.Kind, c.Locale()), Target: record.Target, DetailTarget: record.Target, Repository: record.Repository, Status: actionStatus(record.Status, c.Locale()), Expanded: state.Expanded == record.ID, Color: c.Theme().TextMuted}
-		if r.Target == "" && record.After != nil {
-			var saved operationState
-			if json.Unmarshal(record.After, &saved) == nil && saved.Page != nil {
-				r.Target = saved.Page.Commit
-				if r.Target == "" {
-					r.Target = saved.Page.Title
-				}
-			}
-		}
+		r.Target = operationDisplayTarget(record)
+		r.DetailTarget = r.Target
 		elapsed := record.Finished.Sub(record.Started)
 		switch record.Status {
 		case "running":
@@ -114,14 +118,6 @@ func (a *App) operationsProjection(c *ui.Context) operationsFrame {
 			r.TaskOverflow, r.StateOmitted = record.TaskOverflow, record.StateOmitted
 			if command := record.Command; command != nil {
 				r.HasCommand = true
-				if command.ID == "favorite.set" {
-					var args struct {
-						Name string `json:"name"`
-					}
-					if json.Unmarshal(command.Arguments, &args) == nil && args.Name != "" {
-						r.DetailTarget = args.Name
-					}
-				}
 				r.Command = command.ID + " · " + command.Source
 				r.Arguments = string(command.Arguments)
 			}
@@ -150,6 +146,13 @@ func (a *App) operationsProjection(c *ui.Context) operationsFrame {
 	}
 	rows = append(rows, inspections...)
 	v.Count = fmt.Sprintf(t("%d 条操作"), len(rows))
+	v.Filtered = state.Query != "" || v.RepoOnly || state.Result != "all"
+	if v.Filtered {
+		v.Count = fmt.Sprintf(t("显示 %d / %d 条操作"), len(rows), state.Retained)
+	} else if state.Retained > 0 || v.SaveFailure {
+		v.ClearLabel = fmt.Sprintf(t("清空全部 %d 条…"), state.Retained)
+		v.ConfirmLabel = fmt.Sprintf(t("确认清空所有仓库的 %d 条操作记录"), state.Retained)
+	}
 	icons := []operationsview.Icon{}
 	for _, name := range []string{"close", "copy"} {
 		color := paletteIcon(c, name, a)
@@ -159,7 +162,7 @@ func (a *App) operationsProjection(c *ui.Context) operationsFrame {
 		icons = append(icons, operationsview.Icon{Name: name, Image: appIcons[name], Color: color})
 	}
 	labels := map[string]string{}
-	for _, key := range []string{"操作历史", "搜索操作、仓库或目标…", "搜索操作历史", "清除操作搜索", "当前仓库", "清空操作记录", "关闭操作历史", "操作结果", "全部结果", "仅异常", "正在运行", "已取消", "操作记录已关闭，已有历史保留", "操作历史暂无法保存，当前记录仅保留在内存", "暂无匹配的操作记录", "用户操作列表", "相关诊断", "复制操作记录", "查看命令与状态", "部分执行未逐项采集", "无收据数据", "操作前", "部分读取任务未逐项保留", "状态参数超出保留上限，快照不完整"} {
+	for _, key := range []string{"仅删除记录，保留收藏和撤销历史", "清除操作筛选", "操作历史", "搜索操作、仓库或目标…", "搜索操作历史", "清除操作搜索", "当前仓库", "清空操作记录", "关闭操作历史", "操作结果", "全部结果", "仅异常", "正在运行", "已取消", "操作记录已关闭，已有历史保留", "操作历史暂无法保存，当前记录仅保留在内存", "暂无匹配的操作记录", "用户操作列表", "相关诊断", "复制操作记录", "查看命令与状态", "部分执行未逐项采集", "无收据数据", "操作前", "部分读取任务未逐项保留", "状态参数超出保留上限，快照不完整"} {
 		labels[key] = t(key)
 	}
 	f.model = operationsview.New(v, rows, icons, labels)

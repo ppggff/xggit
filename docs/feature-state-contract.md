@@ -1,5 +1,13 @@
 # 功能状态与命令约定
 
+## 第十轮操作历史、组合 Todo 和诊断
+
+本轮不增加设置项或存档字段。切换页面、仓库、文件及重启沿用原工作区恢复，恢复只安装已有值，不执行筛选按钮、清空、逆向或发布动作。
+
+- 应用操作历史用 `operations.filter`、`operations.select` 和 `operations.clear`，查看 `ui.state.operations` 的 `query`、`scope`、`result`、`visibleCount`、`retainedCount` 及 `token`。清空确认是组件瞬态，默认关闭，仅未筛选的同一版本可确认。明确调用命令仍清空全部记录。当前仓库的 `history.undo`、`history.redo` 沿用 `repositories[].undo`，仅完成后显示原操作回显，视图版本改变即失效。
+- 引用属于仓库，列表条件和编辑对象属于 Todo 页。查 `ui.state.repositories[].pages[].collaboration` 的 `Selected`、`Editing`、`Tag`、`Query` 和 `Filter`。选择器是临时菜单，默认关闭，输入和键盘候选不保存。用 `todo.list` 查询候选，用 `todo.update` 添加或保存说明，`todo.get` 查询条目。编辑与草稿仍用 `collaboration.view` 和 `collaboration.draft`，超限阻止保存说明，收起保留草稿。缩窗不改用户保存的分隔偏好。
+- 诊断属于应用，`diagnostics.filter`、`diagnostics.filters.clear` 和 `diagnostics.section` 对应 `ui.state.diagnostics` 的 `query`、`kind`、`level`、`visibleCount` 和 `detail.section`。分区查找仍经 `reader.control` 或 `diagnostics.find`，检查 `detail.find.error`。文件和命令输出共用显示逻辑，保持原正文阅读状态，紧凑布局和错误文案随当前视图计算。
+
 ## 第九轮搜索与阅读反馈
 
 以下页面字段均相对 `ui.state.repositories[].pages[]`。本轮不增加应用设置或新存档字段。换页、换文件和重启沿用原工作区的草稿、选择、阅读位置与已应用查询，恢复不重放操作。

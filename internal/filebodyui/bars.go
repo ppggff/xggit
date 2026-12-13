@@ -156,7 +156,12 @@ func (n *native) findPanel(c *ui.Context, bar ui.Element, f *stdreader.FindBar, 
 				}
 			})
 			ui.Row(c).Gap(2).Shrink(1).MinWidth(0).AlignItems(ui.Center).Children(func() {
-				ui.Text(c, f.Status()).Role(ui.RoleStatus).FontSize(10).TextColor(t.TextMuted).SingleLine().MinWidth(0).MaxWidth(70).Clip()
+				label, tip, bad := f.Feedback(labels.InvalidPattern, labels.MissingBracket, labels.NoMatches)
+				color := t.TextMuted
+				if bad {
+					color = t.Danger
+				}
+				ui.Text(c, label).Role(ui.RoleStatus).Tooltip(tip).FontSize(11).TextColor(color).SingleLine().MinWidth(0).MaxWidth(160).Ellipsis("…")
 				if n.barButton(c, values, "up", labels.Previous) {
 					action := n.intent(values, target, "find.move", "button")
 					action.Direction = "previous"

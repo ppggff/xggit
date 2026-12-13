@@ -152,7 +152,12 @@ func (r *pane) findPanel(c *ui.Context, bar ui.Element, f *stdreader.FindBar, fr
 				}
 			})
 			ui.Row(c).Gap(2).Shrink(1).MinWidth(0).AlignItems(ui.Center).Children(func() {
-				ui.Text(c, f.Status()).Role(ui.RoleStatus).FontSize(10).TextColor(t.TextMuted).SingleLine().MinWidth(0).MaxWidth(70).Clip()
+				label, tip, bad := f.Feedback(r.frame.Text("正则无效"), r.frame.Text("正则无效 · 缺少 ]"), r.frame.Text("没有匹配"))
+				color := t.TextMuted
+				if bad {
+					color = t.Danger
+				}
+				ui.Text(c, label).Role(ui.RoleStatus).Tooltip(tip).FontSize(11).TextColor(color).SingleLine().MinWidth(0).MaxWidth(160).Ellipsis("…")
 				if r.readerButton(c, frame, "up", r.frame.Text("上一个匹配")).Clicked() {
 					r.readerEvent(frame, ReaderIntent{Mode: "find.move", Direction: "previous"}, "button")
 				}

@@ -151,7 +151,12 @@ func (r *Runtime) findPanel(c *ui.Context, bar ui.Element, f *stdreader.FindBar,
 				}
 			})
 			ui.Row(c).Gap(2).Shrink(1).MinWidth(0).AlignItems(ui.Center).Children(func() {
-				ui.Text(c, f.Status()).Role(ui.RoleStatus).FontSize(10).TextColor(t.TextMuted).SingleLine().MinWidth(0).MaxWidth(70).Clip()
+				label, tip, bad := f.Feedback(r.frame.Text("正则无效"), r.frame.Text("正则无效 · 缺少 ]"), r.frame.Text("没有匹配"))
+				color := t.TextMuted
+				if bad {
+					color = t.Danger
+				}
+				ui.Text(c, label).Role(ui.RoleStatus).Tooltip(tip).FontSize(11).TextColor(color).SingleLine().MinWidth(0).MaxWidth(160).Ellipsis("…")
 				if r.readerButton(c, "up", r.frame.Text("上一个匹配")).Clicked() {
 					r.readerEvent(frame, ReaderIntent{Mode: "find.move", Direction: "previous"}, "button")
 				}
@@ -317,6 +322,12 @@ func (r *Runtime) Detail(c *ui.Context, frame logview.Snapshot) Report {
 					r.emit(logview.Copy, "", "section", "button", false)
 				}
 			})
+			if d.EmptyBody {
+				ui.Column(c).Fill().AlignItems(ui.Center).Justify(ui.Center).Padding(12).Children(func() {
+					ui.Text(c, d.Note).Role(ui.RoleStatus).FontSize(12).TextColor(c.Theme().TextMuted)
+				})
+				return
+			}
 			if d.Note != "" {
 				ui.Text(c, d.Note).FontSize(11).FillWidth().TextColor(c.Theme().TextMuted)
 			}

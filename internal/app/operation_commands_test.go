@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -267,13 +268,17 @@ func TestOperationControlsWidgetsAndUndoUseStableCommands(t *testing.T) {
 	tt.Frame()
 	// The favorite created before opening the modal retains its real inverse.
 	tt.Frame()
-	if err := tt.Click("撤销 · 收藏 / 取消收藏"); err != nil {
+	if err := tt.Click("撤销 · 添加收藏 · main"); err != nil {
 		t.Fatal(err)
 	}
 	if last() != "history.undo" {
 		t.Fatal("Undo button bypassed stable request", last())
 	}
-	if err := tt.Click("清空操作记录"); err != nil || len(a.actions.Snapshot()) != 0 || last() != "operations.clear" {
+	before := len(a.actions.Snapshot())
+	if err := tt.Click("清空操作记录"); err != nil || len(a.actions.Snapshot()) != before {
+		t.Fatal("missing clearance confirmation", err)
+	}
+	if err := tt.ChooseMenuItem(fmt.Sprintf("确认清空所有仓库的 %d 条操作记录", before)); err != nil || len(a.actions.Snapshot()) != 0 || last() != "operations.clear" {
 		t.Fatal("clear bypass", err)
 	}
 }

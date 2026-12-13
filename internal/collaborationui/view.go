@@ -375,7 +375,16 @@ func Render(c *ui.Context, m Model, inputs ...*InputRuntime) []Action {
 			*pending = false
 			return
 		}
-		split := ui.SplitVertical(c, draft, renderList, renderDetail).Fill().Label("layout-resize/todo")
+		// Constrain the displayed split during note editing, never the saved
+		// user preference. Measure the pane after filter chips have wrapped.
+		room := ui.Column(c.Key("todo-split-room")).Fill().MinHeight(0)
+		if strings.HasPrefix(m.Draft.Kind, "item-note:") && room.Bounds().H > 0 {
+			*draft = min(*draft, max(float32(40), room.Bounds().H-138))
+		}
+		var split ui.Element
+		room.Children(func() {
+			split = ui.SplitVertical(c, draft, renderList, renderDetail).Fill().Label("layout-resize/todo")
+		})
 		if split.Changed() {
 			*pending = true
 		}
@@ -469,7 +478,7 @@ func renderComposer(c *ui.Context, m Model, inputRuntime *InputRuntime) []Action
 	composer := ui.Column(c.Key("composer/"+m.Draft.DraftID)).FillWidth().Gap(3).Padding(4, 0)
 	noteEditor := strings.HasPrefix(m.Draft.Kind, "item-note:")
 	inlineTodo := !noteEditor && (m.Publish == "todo.create" || m.Publish == "todo.update")
-	if inlineTodo {
+	if inlineTodo || noteEditor {
 		composer.Fill().MinWidth(0).MinHeight(0).Gap(0).Padding(0)
 	}
 	composer.Children(func() {
@@ -520,7 +529,10 @@ func renderComposer(c *ui.Context, m Model, inputRuntime *InputRuntime) []Action
 			if inlineTodo {
 				in.Label(m.Text("Todo 正文")).Placeholder(m.Text("填写事项说明…")).Grow(1).MinHeight(32).Padding(2, 0)
 			} else if noteEditor {
-				in.Label(m.Text("引用说明")).Placeholder(m.Text("填写引用说明…")).Height(72).Padding(2, 4)
+				in.Label(m.Text("引用说明")).Placeholder(m.Text("填写引用说明…")).Grow(1).MinHeight(24).Padding(5, 7).Background(c.Theme().Surface).Radius(4).Border(1, c.Theme().Border)
+				if in.Focused() {
+					in.Border(1, c.Theme().Focus)
+				}
 			} else {
 				height := float32(52)
 				if m.Compact {
@@ -611,11 +623,37 @@ func renderComposer(c *ui.Context, m Model, inputRuntime *InputRuntime) []Action
 					ui.Row(c).FillWidth().Children(func() { mention(c) })
 				}
 			})
+		} else if noteEditor {
+			heading := m.Text("编辑引用说明")
+			for _, ref := range m.TodoReferences {
+				if d.Kind == "item-note:"+d.Target+":"+ref.ID {
+					heading += fmt.Sprintf(" · "+m.Text("引用 #%d"), ref.Number)
+					if ref.TargetNumber != 0 {
+						heading += fmt.Sprintf(" → #%d", ref.TargetNumber)
+					}
+					heading += " · " + ref.Title
+					break
+				}
+			}
+			ui.Row(c).FillWidth().MinWidth(0).AlignItems(ui.Center).Gap(5).Padding(4, 44, 4, 10).Shrink(0).Children(func() {
+				ui.Text(c, heading).Bold().MinWidth(0).Grow(1).SingleLine().Ellipsis("…").Tooltip(heading)
+				collapse = ui.Button(c.Key("collapse-editor"), m.Text("收起")).Label(m.Text("收起（保留草稿）")).Tooltip(m.Text("收起并保留草稿 · Esc")).Height(22).Shrink(0)
+				publish = ui.PrimaryButton(c.Key("publish"), m.Text("保存说明")).Tooltip(m.Text("保存说明 · ⌘↵")).Height(22).Shrink(0)
+			})
+			ui.Column(c).FillWidth().MinHeight(0).Grow(1).Padding(2, 44, 5, 10).Gap(4).Children(func() {
+				feedback(c)
+				body(c)
+				count, limit := len(d.Body), collaboration.MaxTodoItemNote
+				text := fmt.Sprintf(m.Text("%d / %d 字节"), count, limit)
+				color := c.Theme().TextMuted
+				if count > limit {
+					color = c.Theme().Danger
+					text = fmt.Sprintf(m.Text("超出 %d 字节，缩短后可保存"), count-limit) + " · " + text
+				}
+				ui.Text(c, text).FontSize(11).TextColor(color).Shrink(0).SingleLine().Ellipsis("…").Tooltip(text)
+			})
 		} else {
 			feedback(c)
-			if noteEditor {
-				ui.Text(c, m.Text("编辑引用说明"))
-			}
 			if m.Publish == "todo.create-from-thread" {
 				title(c)
 			}
@@ -627,9 +665,7 @@ func renderComposer(c *ui.Context, m Model, inputRuntime *InputRuntime) []Action
 			box.Children(func() {
 				body(c)
 				ui.Row(c).FillWidth().Gap(4).Justify(ui.End).Children(func() {
-					if !noteEditor {
-						mention(c)
-					}
+					mention(c)
 					collapse = iconButton(c, "collapse-editor", m.Text("收起（保留草稿）"), "close", true).Tooltip(m.Text("收起（保留草稿） · Esc"))
 					publish = iconButton(c, "publish", m.Text("发布评论或保存 Todo"), "send", true).Tooltip(m.Text("发布评论或保存 Todo · ⌘↵"))
 				})

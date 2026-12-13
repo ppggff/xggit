@@ -106,6 +106,7 @@ func (a *App) logProjection(c *ui.Context) logFrame {
 		}
 	}
 	add("level", state.Level, label, "显示级别", 100, false, levels)
+	v.Filtered = v.Query != "" || v.Association != "" || d.repository != "" || d.operation != "" || state.Source != "current" || state.Level != "all" || state.Result != "all" || state.Kind != "all"
 	entries := a.filteredDiagnostics()
 	cfg := diagnostic.Default.Config()
 	status := diagnostic.Default.Status()
@@ -176,6 +177,7 @@ func (a *App) logProjection(c *ui.Context) logFrame {
 			detail.ReaderToken = fmt.Sprintf("unloaded:%s:%d", detail.Key, d.detailEpoch)
 		}
 	}
+	detail.EmptyBody = body.Text == "" && !body.Reading.FindOpen && !body.Reading.GoToOpen && detail.FocusSerial == 0
 	icons := []logview.Icon{}
 	for _, name := range []string{"code", "refresh", "copy", "settings", "close", "search", "up", "down"} {
 		color := paletteIcon(c, name, a)
@@ -185,7 +187,7 @@ func (a *App) logProjection(c *ui.Context) logFrame {
 		icons = append(icons, logview.Icon{Name: name, Image: appIcons[name], Color: color})
 	}
 	labels := map[string]string{}
-	for _, key := range []string{"诊断控制台", "命令与状态", "更新诊断快照", "复制诊断", "导出", "当前筛选快照", "完整诊断包", "清理", "清理过期日志", "清空所有日志", "关闭", "日志设置", "搜索任务、仓库或结果…", "搜索诊断日志", "清除日志搜索", "跟随最新", "返回操作历史", "暂无匹配日志", "导出前请检查记录中的路径、参数和正文。", "时间", "级别", "任务 / Git 调用", "仓库", "耗时", "结果", "日志表头分隔线", "Git 读取日志", "Git 命令与输出", "复制记录", "复制分区", "复制整条记录", "导出此记录 JSON", "导出当前分区原始内容", "关闭命令详情", "命令", "自动换行", "搜索输出", "复制当前分区", "命令输出内容", "查找文本", "关闭文件内查找", "区分大小写", "全词匹配", "正则表达式", "仅选中范围", "上一个匹配", "下一个匹配", "当前 %d 行 · %d 列   共 %d 行", "请输入有效位置（1–%d 行）", "跳转到行", "关闭文件跳行"} {
+	for _, key := range []string{"诊断控制台", "命令与状态", "更新诊断快照", "复制诊断", "导出", "当前筛选快照", "完整诊断包", "清理", "清理过期日志", "清空所有日志", "关闭", "日志设置", "搜索任务、仓库或结果…", "搜索诊断日志", "清除日志搜索", "跟随最新", "返回操作历史", "暂无匹配日志", "暂无日志", "清除全部日志条件", "筛选", "筛选 · %d", "导出前请检查记录中的路径、参数和正文。", "时间", "级别", "任务 / Git 调用", "仓库", "耗时", "结果", "日志表头分隔线", "Git 读取日志", "Git 命令与输出", "复制记录", "复制分区", "复制整条记录", "导出此记录 JSON", "导出当前分区原始内容", "关闭命令详情", "命令", "自动换行", "搜索输出", "复制当前分区", "命令输出内容", "正则无效", "正则无效 · 缺少 ]", "没有匹配", "查找文本", "关闭文件内查找", "区分大小写", "全词匹配", "正则表达式", "仅选中范围", "上一个匹配", "下一个匹配", "当前 %d 行 · %d 列   共 %d 行", "请输入有效位置（1–%d 行）", "跳转到行", "关闭文件跳行"} {
 		labels[key] = t(key)
 	}
 	f.model = logview.New(v, detail, body, rows, filters, icons, labels)

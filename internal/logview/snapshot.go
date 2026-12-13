@@ -26,6 +26,7 @@ const (
 	OpenSettings
 	Follow
 	ClearAssociation
+	ClearFilters
 	OpenOperations
 	SelectRecord
 	SelectTask
@@ -61,6 +62,7 @@ type Style struct {
 	MenuBorder, InputBorder       ui.Color
 }
 type Values struct {
+	Filtered                                                         bool
 	NoRowHover                                                       bool
 	Scene, Token, Query, QueryLifetime, Status, Warning, Association string
 	Open, FromOperations, Follow, Following, ReadBusy, ExportBusy    bool
@@ -71,6 +73,7 @@ type Values struct {
 	Style                                                            Style
 }
 type Detail struct {
+	EmptyBody                                                                                                bool
 	Scene, Token, Key, Section, Note, Summary, Level, ReaderToken, ReaderSource, FocusKind, FindKey, GoToKey string
 	Open, Loaded, HasOutput, Wrap, ExportBusy                                                                bool
 	Color                                                                                                    ui.Color

@@ -1,6 +1,7 @@
 package app
 
 import (
+	"encoding/json"
 	"fmt"
 	"strconv"
 	"strings"
@@ -251,5 +252,35 @@ func (a *App) resolveOperationControl(id string, args uiCommandArgs) (*auxiliary
 	return v, nil
 }
 func operationFilterText(r operation.Record, locale string) string {
-	return strings.ToLower(actionLabel(r.Kind, locale) + " " + r.Target + " " + r.Repository + " " + r.RepositoryPath + " " + string(r.After))
+	return strings.ToLower(strings.Join([]string{actionLabel(r.Kind, locale), operationDisplayTarget(r), r.Repository, actionStatus(r.Status, locale)}, "\n"))
+}
+
+// Only project the affected bookmark. Serialized post-state can include
+// unrelated bookmarks, filters and drafts from other actions.
+func operationDisplayTarget(r operation.Record) string {
+	if r.Command != nil && r.Command.ID == "favorite.set" {
+		var args struct{ Name, Target, Path string }
+		if json.Unmarshal(r.Command.Arguments, &args) == nil {
+			b := Bookmark{Label: args.Name, Target: args.Target, Path: args.Path}
+			if name := operationBookmarkName(b); name != "" {
+				return name
+			}
+		}
+	}
+	if r.Target == "" && len(r.After) > 0 {
+		var s operationState
+		if json.Unmarshal(r.After, &s) == nil && s.Page != nil {
+			if s.Page.Commit != "" {
+				return s.Page.Commit
+			}
+			return s.Page.Title
+		}
+	}
+	return r.Target
+}
+func operationBookmarkName(b Bookmark) string {
+	if b.Label != "" {
+		return b.Label
+	}
+	return strings.TrimSpace(b.Target + " " + b.Path)
 }

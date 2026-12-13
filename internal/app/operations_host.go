@@ -45,7 +45,13 @@ func (a *App) consumeOperationsReport(f operationsFrame, report operationsui.Rep
 			id = "operations.filter"
 			args[action.Name], args["projectionToken"] = action.Value, expected
 			continued = true
+		case operationsview.ResetFilters:
+			id = "operations.filter"
+			args["query"], args["scope"], args["result"], args["projectionToken"] = "", "all", "all", expected
 		case operationsview.Clear:
+			if v.ClearLabel == "" || action.Source != "menu" || expected != v.Token {
+				return fmt.Errorf("操作历史已变化，请重新确认")
+			}
 			id = "operations.clear"
 			args["projectionToken"] = expected
 		case operationsview.Close:
@@ -126,6 +132,14 @@ func (a *App) consumeOperationsReport(f operationsFrame, report operationsui.Rep
 		result := a.ExecuteUICommand(UICommandRequest{Version: UICommandSchema, ID: id, Arguments: raw, Source: action.Source})
 		if result.Error != nil {
 			return fmt.Errorf("%s", result.Error.Message)
+		}
+		if result.Status == "completed" && (action.Kind == operationsview.Undo || action.Kind == operationsview.Redo) {
+			label := v.Undo.Label
+			if action.Kind == operationsview.Redo {
+				label = v.Redo.Label
+			}
+			view.inverseNotice = label
+			view.inverseToken = a.operationProjectionToken()
 		}
 		if !continued || result.Status != "completed" {
 			return nil

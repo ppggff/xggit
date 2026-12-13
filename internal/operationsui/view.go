@@ -6,7 +6,9 @@ import "xggit/internal/stdwidgets"
 
 import (
 	"github.com/egoist/mygo/ui"
+
 	"time"
+
 	"xggit/internal/operationsview"
 	"xggit/internal/viewui"
 )
@@ -26,13 +28,14 @@ type Report struct {
 	Reading operationsview.Reading
 }
 type Runtime struct {
-	focus   viewui.FocusGroup
-	frame   operationsview.Snapshot
-	report  Report
-	list    ui.ListState
-	scene   string
-	version uint64
-	mounted bool
+	focus        viewui.FocusGroup
+	frame        operationsview.Snapshot
+	report       Report
+	list         ui.ListState
+	scene        string
+	version      uint64
+	mounted      bool
+	confirmToken string
 }
 
 func New() *Runtime { return &Runtime{} }
@@ -125,6 +128,8 @@ func (r *Runtime) details(c *ui.Context, row operationsview.Row) {
 func (r *Runtime) listView(c *ui.Context) {
 	v := r.frame.Values()
 	rows := r.frame.Rows()
+	w, _ := c.Size()
+	compact := w < 800
 	r.list.Key = func(i int) any { return v.Scene + ":" + rows[i].ID }
 	ui.List(c, &r.list, len(rows), func(i int) {
 		row := rows[i]
@@ -137,20 +142,31 @@ func (r *Runtime) listView(c *ui.Context) {
 			if row.Expanded || !v.NoRowHover && button.Hovered() {
 				button.Background(c.Theme().SurfaceHover)
 			}
-			button.Children(func() {
+			button.Column().Children(func() {
 				ui.Row(c).FillWidth().MinWidth(0).Gap(8).AlignItems(ui.Center).Children(func() {
 					arrow := "▸"
 					if row.Expanded {
 						arrow = "▾"
 					}
 					ui.Text(c, arrow).Width(12)
-					ui.Text(c, row.Started).Font("monospace").FontSize(11).Width(104)
-					ui.Text(c, row.Kind).FontSize(12).Width(140).SingleLine().Ellipsis("…")
-					ui.Text(c, row.Target).SingleLine().Ellipsis("…").MinWidth(0).Grow(1).FontSize(12)
-					ui.Text(c, row.Repository).Width(95).SingleLine().Ellipsis("…").FontSize(11)
-					ui.Text(c, row.Duration).Width(84).TextAlign(ui.End).Font("monospace").FontSize(11)
-					ui.Text(c, row.Status).FontSize(11).TextColor(row.Color).Width(78)
+					if !compact {
+						ui.Text(c, row.Started).Font("monospace").FontSize(11).Width(104)
+					}
+					viewui.MatchedText(c, row.Kind, v.Query, 12, false).Width(118)
+					viewui.MatchedText(c, row.Target, v.Query, 12, true).Grow(1)
+					if !compact {
+						viewui.MatchedText(c, row.Repository, v.Query, 11, true).Width(95)
+						ui.Text(c, row.Duration).Width(76).TextAlign(ui.End).Font("monospace").FontSize(11)
+					}
+					ui.Text(c, row.Status).FontSize(11).TextColor(row.Color).Width(72)
 				})
+				if compact {
+					ui.Row(c).FillWidth().Padding(2, 20, 0, 20).Gap(12).Children(func() {
+						viewui.MatchedText(c, row.Repository, v.Query, 11, true).Grow(1)
+						ui.Text(c, row.Started+"    "+row.Duration).FontSize(10).TextColor(c.Theme().TextMuted)
+					})
+				}
+
 			})
 			if row.Expanded {
 				r.details(c, row)
@@ -199,22 +215,40 @@ func (r *Runtime) Render(c *ui.Context, frame operationsview.Snapshot) Report {
 				}
 			})
 			ui.Row(c).FillWidth().Gap(8).Wrap().AlignItems(ui.Center).Children(func() {
+				if v.Owner != "" {
+					ui.Text(c, viewui.MiddleFit(c, v.Owner, 130, 11)).Tooltip(v.Owner).FontSize(11).TextColor(c.Theme().TextMuted)
+				}
 				for _, item := range []struct {
 					Kind  operationsview.ActionKind
 					Value operationsview.Inverse
 				}{{operationsview.Undo, v.Undo}, {operationsview.Redo, v.Redo}} {
-					if ui.Button(c.Key(item.Value.Identity+":"+item.Value.Token), item.Value.Label).Disabled(!item.Value.Enabled).Clicked() {
+					if ui.Button(c.Key(item.Value.Identity+":"+item.Value.Token), viewui.MiddleFit(c, item.Value.Label, min(float32(255), w*.34), 12)).Label(item.Value.Label).Tooltip(item.Value.Label).Disabled(!item.Value.Enabled).Clicked() {
 						r.emit(item.Kind, "", "", "", "", item.Value.Token, false)
 					}
 				}
 				ui.Spacer(c).Grow(1)
-				if ui.Button(c.Key(v.Token+":clear"), frame.Text("清空操作记录")).Clicked() {
-					r.emit(operationsview.Clear, "", "", "", "", "", false)
+				if v.Filtered {
+					if ui.Button(c.Key(v.Token+":reset"), frame.Text("清除操作筛选")).Clicked() {
+						r.emit(operationsview.ResetFilters, "", "", "", "", "", false)
+					}
+				} else if v.ClearLabel != "" {
+
+					ui.MenuButton(c.Key("clear"), v.ClearLabel, func(menu *ui.Menu) {
+						menu.Item(frame.Text("仅删除记录，保留收藏和撤销历史")).Disabled(true)
+						if !menu.Item(v.ConfirmLabel).Chosen() {
+							r.confirmToken = v.Token
+							return
+						}
+						if r.confirmToken == v.Token {
+							r.report.Actions = append(r.report.Actions, Action{Kind: operationsview.Clear, Scene: v.Scene, Token: v.Token, Source: "menu"})
+							r.confirmToken = ""
+						}
+					}).Label(frame.Text("清空操作记录")).Height(24).Padding(2, 6)
 				}
 				r.resultMenu(c)
 			})
 			if v.Notice != "" {
-				ui.Text(c, v.Notice).FontSize(11).TextColor(c.Theme().TextMuted)
+				ui.Text(c, v.Notice).FontSize(11).TextColor(c.Theme().TextMuted).SingleLine().Ellipsis("…").FillWidth().Tooltip(v.Notice)
 			}
 			if !v.Recording {
 				ui.Text(c, frame.Text("操作记录已关闭，已有历史保留")).FontSize(11).FillWidth()

@@ -115,7 +115,7 @@ func TestOperationsUIPendingUndoCannotRetargetNewOwner(t *testing.T) {
 		t.Run(mode, func(t *testing.T) {
 			a, _, tt := operationsRecordFixture(t)
 			s := a.current()
-			label := "撤销 · 收藏 / 取消收藏"
+			label := "撤销 · 添加收藏 · main"
 			bounds, ok := tt.Find(label)
 			if !ok {
 				t.Fatal("missing real inverse button")

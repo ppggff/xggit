@@ -259,6 +259,13 @@ func (a *App) collaborationModel(s *session, p *page, compact bool, override *co
 				selected.Items = nil
 				m.SelectedTodo = &selected
 				m.TodoReferences = todoReferenceValues(state, t)
+				if !t.Archived && (t.Type == collaboration.TodoComposite || len(t.Items) > 0) && len(t.Items) < collaboration.MaxTodoItems {
+					for _, entry := range entries {
+						if entry.ID != t.ID && entry.PublicNumber != 0 {
+							m.ReferenceChoices = append(m.ReferenceChoices, collaborationview.ReferenceChoice{ID: entry.ID, Number: entry.PublicNumber, Title: entry.Title})
+						}
+					}
+				}
 				if !t.Archived {
 					m.NewTarget = "thread:todo:" + t.ID
 				}

@@ -8,6 +8,7 @@ import "xggit/internal/stdreader"
 import "xggit/internal/stdwidgets"
 
 import (
+	"fmt"
 	"github.com/egoist/mygo/ui"
 
 	"xggit/internal/logview"
@@ -115,7 +116,35 @@ func (r *Runtime) filter(c *ui.Context, name string) {
 func (r *Runtime) level(c *ui.Context, level string, color ui.Color) {
 	ui.Text(c, level).Width(52).TextAlign(ui.Center).Font("monospace").FontSize(10).Bold().Padding(2, 3).Radius(3).TextColor(color).Background(ui.RGBA(color.R, color.G, color.B, .12))
 }
-func (r *Runtime) listView(c *ui.Context) {
+func (r *Runtime) compactFilters(c *ui.Context) {
+	v := r.frame.Values()
+	fields := r.frame.Filters()
+	n := 0
+	for _, f := range fields {
+		if (f.Name == "kind" || f.Name == "operation" || f.Name == "result") && f.Value != f.Choices[0].Value {
+			n++
+		}
+	}
+	label := r.frame.Text("筛选")
+	if n > 0 {
+		label = fmt.Sprintf(r.frame.Text("筛选 · %d"), n)
+	}
+	ui.MenuButton(c.Key(v.Token+":more-filters"), label, func(menu *ui.Menu) {
+		for _, f := range fields {
+			if f.Name != "kind" && f.Name != "operation" && f.Name != "result" {
+				continue
+			}
+			menu.Submenu(f.Accessible+" · "+f.Label, func(child *ui.Menu) {
+				for _, item := range f.Choices {
+					if child.Item(item.Label).Checked(f.Value == item.Value).Chosen() {
+						r.report.Actions = append(r.report.Actions, Action{Kind: logview.Filter, Scene: v.Scene, Token: v.Token, Source: "menu", Name: f.Name, Value: item.Value})
+					}
+				}
+			})
+		}
+	}).Height(24).Padding(2, 7).Label(r.frame.Text("筛选"))
+}
+func (r *Runtime) listView(c *ui.Context, compact bool) {
 	v := r.frame.Values()
 	rows := r.frame.Rows()
 	if r.restorePending && !v.ReadBusy {
@@ -136,6 +165,11 @@ func (r *Runtime) listView(c *ui.Context) {
 		return v.Scene + ":" + rows[i].Key
 	}
 	ui.Row(c).FillWidth().Gap(8).Padding(3, 6).Children(func() {
+		if compact {
+			ui.Text(c, r.frame.Text("任务 / Git 调用")).FontSize(11).SingleLine().Grow(1)
+			ui.Text(c, r.frame.Text("结果")).Width(92).FontSize(11)
+			return
+		}
 		for _, column := range []struct {
 			Label             string
 			Width             float32
@@ -164,6 +198,22 @@ func (r *Runtime) listView(c *ui.Context) {
 			b.Background(c.Theme().SurfaceHover)
 		}
 		b.Children(func() {
+			if compact {
+				ui.Column(c).FillWidth().MinWidth(0).Gap(3).Children(func() {
+					ui.Row(c).FillWidth().MinWidth(0).AlignItems(ui.Center).Gap(8).Children(func() {
+						r.level(c, row.Level, row.Color)
+						ui.Text(c, row.ID).FontSize(11).TextColor(c.Theme().TextMuted)
+						ui.Text(c, row.Title).Tooltip(row.Title).SingleLine().Ellipsis("…").Grow(1).MinWidth(0).FontSize(12)
+						ui.Text(c, row.Status).Width(92).Tooltip(row.StatusTip).TextColor(row.Color).FontSize(11)
+					})
+					ui.Row(c).FillWidth().MinWidth(0).Gap(8).Children(func() {
+						ui.Text(c, row.Time).FontSize(10).TextColor(c.Theme().TextMuted)
+						ui.Text(c, row.Repository).Tooltip(row.Repository).Grow(1).MinWidth(0).SingleLine().Ellipsis("…").FontSize(10).TextColor(c.Theme().TextMuted)
+						ui.Text(c, row.Duration).Width(92).FontSize(10).TextColor(c.Theme().TextMuted)
+					})
+				})
+				return
+			}
 			ui.Row(c).FillWidth().MinWidth(0).Gap(8).AlignItems(ui.Center).Children(func() {
 				ui.Text(c, row.Time).Width(92).Font("monospace").FontSize(11)
 				r.level(c, row.Level, row.Color)
@@ -234,14 +284,18 @@ func (r *Runtime) Console(c *ui.Context, frame logview.Snapshot) Report {
 			})
 			ui.Row(c).FillWidth().Gap(6).Children(func() {
 				r.filter(c, "repository")
-				r.filter(c, "kind")
-				r.filter(c, "operation")
-				r.filter(c, "result")
+				if w < 740 {
+					r.compactFilters(c)
+				} else {
+					r.filter(c, "kind")
+					r.filter(c, "operation")
+					r.filter(c, "result")
+				}
 				if r.button(c, "settings", frame.Text("日志设置")).Clicked() {
 					r.emit(logview.OpenSettings, "", "", "button", false)
 				}
 			})
-			ui.Row(c).FillWidth().MinWidth(0).Gap(6).AlignItems(ui.Center).Children(func() {
+			ui.Row(c).FillWidth().MinWidth(0).Gap(6).Wrap().AlignItems(ui.Center).Children(func() {
 				r.filter(c, "level")
 				edit := viewui.TextInput(c, "diagnostic/query", v.QueryLifetime, v.Query, viewui.TextDecoration{Decorated: v.Style.InputDecorated, Border: v.Style.InputBorder})
 				input := edit.Element.MinWidth(0).Grow(1).Placeholder(frame.Text("搜索任务、仓库或结果…")).Label(frame.Text("搜索诊断日志"))
@@ -270,10 +324,20 @@ func (r *Runtime) Console(c *ui.Context, frame logview.Snapshot) Report {
 				ui.Text(c, v.Warning).FontSize(11).TextColor(c.Theme().Warning).FillWidth()
 			}
 			ui.Text(c, v.Status).FontSize(11).TextColor(c.Theme().TextMuted).FillWidth()
-			if len(frame.Rows()) == 0 {
-				ui.Text(c, frame.Text("暂无匹配日志")).FontSize(12).TextColor(c.Theme().TextMuted)
+			if len(frame.Rows()) == 0 && !v.ReadBusy {
+				ui.Column(c).FillWidth().Grow(1).MinHeight(0).Justify(ui.Center).AlignItems(ui.Center).Gap(8).Children(func() {
+					if !v.Filtered {
+						ui.Text(c, frame.Text("暂无日志")).TextColor(c.Theme().TextMuted)
+						return
+					}
+					ui.Text(c, frame.Text("暂无匹配日志")).FontSize(12).TextColor(c.Theme().TextMuted)
+					if ui.Button(c.Key(v.Token+":clear-filters"), frame.Text("清除全部日志条件")).Clicked() {
+						r.emit(logview.ClearFilters, "", "", "button", false)
+					}
+				})
+			} else {
+				r.listView(c, w < 740)
 			}
-			r.listView(c)
 			ui.Text(c, frame.Text("导出前请检查记录中的路径、参数和正文。")).FontSize(11).FillWidth()
 		})
 	})
