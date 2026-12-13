@@ -1577,9 +1577,9 @@
       "reason": "统一仓库相对文件路径纯校验，拒绝空/绝对/规范化变化/NUL及独立..，无文件或Git能力。"
     },
     "internal/versionfiles/candidates.go:Build": {
-      "digest": "952cf344c290ca483b152eddf509c92ef00107a35b15d5b02c91b9b2829cb004",
+      "digest": "be5f257ddab2d60155eb34ae14b4bca7dc461402cdf3f8fb95e795957c6430bc",
       "kind": "execution",
-      "reason": "纯Entry构造独立稳定ID/完整有界快照与摘要，目录/子模块过滤、重复路径拒绝、50k/8MiB限制；失败不输出截断前缀，无owner/ctx能力。"
+      "reason": "纯Entry构造独立稳定ID/完整有界快照与摘要，目录/子模块过滤、重复路径拒绝、50k/8MiB限制；失败不输出截断前缀，无owner/ctx能力。 在相同来源和固定版本下仅编码一次公共字段。路径与 ID 中对应字节完全相等时共享该字符串，不同则复制原始字节，按原输入顺序逐条更新含 NUL 分隔的摘要。保留校验、排序、去重错误和失败时整表丢弃。"
     },
     "internal/versionfiles/candidates.go:CloneMatches": {
       "digest": "0dc04acfcfbc2eee3b9caaf3511ed2bc2d80ce947807c006fb41178ac7b7c69d",
@@ -13730,6 +13730,11 @@
       "kind": "execution",
       "reason": "将现有阅读快照中的大小写、整词、正则、选区内四项查找标志组成缓存比较值，不读取或更改界面。",
       "digest": "4b92f543554f22c5f456497d8f4ce438a7868c2814f176cfc4b10111e5c7099e"
+    },
+    "internal/versionfiles/candidates.go:versionFileID": {
+      "kind": "execution",
+      "reason": "从标准 JSON 生成的公共数组前缀和单个原始路径构造原有 ID。仅直接写入无需转义的可打印 ASCII，其他字节交给 encoding/json。纯值计算，不解析输入为命令或读取文件。",
+      "digest": "cbd8f19760801c51707b73bfdb29bb45fe5309d23eb3cf9457626ca708e89874"
     }
   },
   "commands": {

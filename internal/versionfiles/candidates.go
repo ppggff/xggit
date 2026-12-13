@@ -35,6 +35,10 @@ func Build(files []Entry, identity Identity, revision string) (Snapshot, error) 
 	candidates := make([]Candidate, 0, min(len(files), PathLimit))
 	bytes := 0
 	hash := sha256.New()
+	var data []byte
+	// Keep the standard JSON encoding of the first five array elements.
+	shared, _ := json.Marshal([]string{"version-file", identity.Common, identity.Source, identity.Worktree, revision})
+	prefix := string(shared[:len(shared)-1]) + ","
 	for _, f := range files {
 		if f.Mode == "160000" || f.Mode == "040000" {
 			continue
@@ -46,11 +50,18 @@ func Build(files []Entry, identity Identity, revision string) (Snapshot, error) 
 		if len(candidates) >= PathLimit || bytes > PathBytes {
 			return Snapshot{}, fmt.Errorf("版本文件候选超过上限（%d 条 / %d MiB）", PathLimit, PathBytes>>20)
 		}
-		name := strings.Clone(f.Path)
-		id, _ := json.Marshal([]string{"version-file", identity.Common, identity.Source, identity.Worktree, revision, name})
-		candidates = append(candidates, Candidate{ID: string(id), Title: name, Path: name, Target: revision})
-		hash.Write([]byte(name))
-		hash.Write([]byte{0})
+		id := versionFileID(prefix, f.Path)
+		// Borrow only the exact original bytes. Escaped or replaced bytes
+		// must not change a Git path or retain the original input buffer.
+		name := id[len(prefix)+1 : len(id)-2]
+		if name != f.Path {
+			name = strings.Clone(f.Path)
+		}
+		candidates = append(candidates, Candidate{ID: id, Title: name, Path: name, Target: revision})
+		data = slices.Grow(data[:0], len(name)+1)
+		data = append(data, name...)
+		data = append(data, 0)
+		hash.Write(data)
 	}
 	slices.SortFunc(candidates, func(a, b Candidate) int { return strings.Compare(a.Path, b.Path) })
 	for i := 1; i < len(candidates); i++ {
@@ -59,6 +70,19 @@ func Build(files []Entry, identity Identity, revision string) (Snapshot, error) 
 		}
 	}
 	return Snapshot{Revision: revision, Key: fmt.Sprintf("%x", hash.Sum(nil)), Candidates: candidates}, nil
+}
+
+// A plain ASCII path can be inserted verbatim between JSON quotes.
+// Defer escaping, Unicode and invalid UTF-8 handling to encoding/json.
+func versionFileID(prefix, path string) string {
+	for i := range len(path) {
+		c := path[i]
+		if c < ' ' || c >= 0x7f || c == '"' || c == '\\' || c == '&' || c == '<' || c == '>' {
+			quoted, _ := json.Marshal(path)
+			return prefix + string(quoted) + "]"
+		}
+	}
+	return prefix + "\"" + path + "\"]"
 }
 
 // Rank keeps the existing fuzzy ordering and rune highlights. A leading '>'
