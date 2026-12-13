@@ -1,5 +1,9 @@
 # 功能状态与命令约定
 
+## 提交评论与历史分隔
+
+评论开关和草稿目标属于当前页面，沿用 `collaboration.view`、`collaboration.draft` 及 `ui.state.repositories[].pages[].collaboration` 的 `Open`、`Editing`。短窗口的显示高度由已打开评论和可用区域计算，默认无额外限制，不增加设置或保存字段。换页面、文件或重启按原状态重新计算，不重放编辑或调整尺寸。只有显式拖动沿用 `layout.resize`，偏好值查 `ui.state.layout.historyHeight`。改动导航仍为 `diff.navigate`，工作区徽标的展示后缀不改变菜单目标或排序身份。
+
 ## 第十一轮目录选择与仓库管理
 
 本轮不增加设置或存档字段。以下面板属于应用，切换仓库页面或文件不另存一份。重启按已有工作区和草稿规则恢复，不重放目录读取、打开、探测、移动、归档或删除。

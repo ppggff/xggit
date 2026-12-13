@@ -53,7 +53,12 @@ func TestSidebarLazyMenusTargetWorktreePathInRealGit(t *testing.T) {
 		}
 		return wait(mustUICommandResult(t, a, a.commands.order[n]))
 	}
-	for _, entry := range []struct{ name, path string }{{"alpha · ", alpha}, {"beta · ", beta}} {
+	// Detached worktrees have no branch suffix. Their labels must still
+	// reach the same path-specific menu, including after changing HEAD.
+	for _, entry := range []struct{ name, path string }{{"alpha", alpha}, {"beta", beta}} {
+		if tt.HasText(entry.name + " · ") {
+			t.Fatal("detached worktree still has an empty branch suffix", entry.name)
+		}
 		if r := choose(entry.name, "复制工作区路径"); r.CommandID != "clipboard.copy" || r.Status != "completed" || tt.Clipboard() != entry.path {
 			t.Fatal("menu copied the wrong worktree", r.Status, r.Error, tt.Clipboard())
 		}

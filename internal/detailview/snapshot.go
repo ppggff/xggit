@@ -29,6 +29,7 @@ type Icon struct {
 }
 type Label struct{ Key, Text string }
 type Workspace struct {
+	CommentsOpen                                      bool
 	CompactHistory                                    bool
 	MarkLayers                                        []int
 	Scene, Token, Notice, RestorePath, RestoreError   string

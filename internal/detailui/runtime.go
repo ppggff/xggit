@@ -177,6 +177,11 @@ func RenderWorkspace(c *ui.Context, v detailview.Workspace) (Slots, Report) {
 			if h := root.Bounds().H; h > 0 && h < 520 {
 				height = min(height, max(float32(100), (h-32)/2))
 			}
+			// An open discussion needs its editor, the detail header and room
+			// for Diff navigation above the bell. Only cap the displayed split.
+			if h := root.Bounds().H; v.CommentsOpen && h > 0 {
+				height = min(height, max(float32(100), h-286))
+			}
 			s.History, s.Detail = split(c, "history", v.Scene, v.Token, height, v.History, true, &report)
 		} else {
 			s.Detail = ui.Column(c).Fill()

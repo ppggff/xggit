@@ -92,6 +92,11 @@ func sortCommitBadges(rows []refBadge) {
 		if a.priority != b.priority {
 			return cmp.Compare(a.priority, b.priority)
 		}
+		// Parent directories disambiguate the text only. Retain the original
+		// stable order of equally named checkouts in both the row and menu.
+		if a.kind == "worktree" && b.kind == "worktree" {
+			return cmp.Compare(filepath.Base(a.path), filepath.Base(b.path))
+		}
 		return cmp.Compare(a.label, b.label)
 	})
 }

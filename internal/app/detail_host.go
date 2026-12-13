@@ -119,7 +119,8 @@ func (a *App) projectDetail(c *ui.Context, s *session, p *page, includeCommitInf
 		v.BodyPlaceholder = tr(c, "当前目标尚未载入")
 	}
 	v.Frozen = d != p && d.loadingSnapshot
-	if v.Frozen && detailTargetPending(p) && p.detailJob.busy {
+	// A missing start time is not evidence that the delay has elapsed.
+	if v.Frozen && detailTargetPending(p) && p.detailJob.busy && !p.detailJob.started.IsZero() {
 		if delay := 250*time.Millisecond - time.Since(p.detailJob.started); delay > 0 {
 			c.After(delay)
 		} else {
@@ -244,6 +245,7 @@ func (a *App) projectDetail(c *ui.Context, s *session, p *page, includeCommitInf
 		}
 		v.Comments = detailview.Control{Key: "collaboration-toggle", Label: tr(c, "评论"), Tooltip: tr(c, tip), IconColor: paletteIcon(c, "discussion", a), Selected: p.collaboration.Open}
 		v.CommentsOpen = p.collaboration.Open && !v.ListOnly
+		f.workspace.CommentsOpen = v.CommentsOpen
 		if v.CommentsOpen && includeCommitInfo {
 			f.comments = a.collaborationModel(s, p, true, nil, c.Locale())
 			v.CommentsHeaderOnly = f.comments.HeaderOnly()
