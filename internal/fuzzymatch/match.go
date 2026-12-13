@@ -25,13 +25,19 @@ func (dst Text) AppendLower(s string) Text {
 	return dst
 }
 
+// Common history fields contain ASCII IDs and mixed-case subjects.
+// Map ASCII using the same per-rune lowercase rule as the Unicode path.
+const lowerASCII = "\x00\x01\x02\x03\x04\x05\x06\x07\x08\x09\x0a\x0b\x0c\x0d\x0e\x0f" +
+	"\x10\x11\x12\x13\x14\x15\x16\x17\x18\x19\x1a\x1b\x1c\x1d\x1e\x1f" +
+	" !\"#$%&'()*+,-./0123456789:;<=>?" +
+	"@abcdefghijklmnopqrstuvwxyz[\\]^_" +
+	"`abcdefghijklmnopqrstuvwxyz{|}~\x7f"
+
 func lowerRune(r rune) rune {
-	if r >= 'A' && r <= 'Z' {
-		r += 'a' - 'A'
-	} else if r > unicode.MaxASCII {
-		r = unicode.ToLower(r)
+	if uint32(r) < uint32(len(lowerASCII)) {
+		return rune(lowerASCII[r])
 	}
-	return r
+	return unicode.ToLower(r)
 }
 
 // RemainingAfter skips the longest prefix of this search term matched as a
@@ -132,7 +138,8 @@ func bestMatch(rs, q []rune) (best, winner int) {
 		if start == 0 {
 			score += 500
 		}
-		if start == 0 || !unicode.IsLetter(rs[start-1]) && !unicode.IsDigit(rs[start-1]) {
+		boundary := start == 0 || !unicode.IsLetter(rs[start-1]) && !unicode.IsDigit(rs[start-1])
+		if boundary {
 			score += 300
 		}
 		if len(q) == len(rs) {
@@ -141,7 +148,9 @@ func bestMatch(rs, q []rune) (best, winner int) {
 		if score > best {
 			best, winner = score, start
 		}
-		if start == 0 && span == len(q) {
+		// A later start can only add distance and cannot receive a
+		// stronger bonus than a contiguous match on a word boundary.
+		if boundary && span == len(q) {
 			break
 		}
 	}

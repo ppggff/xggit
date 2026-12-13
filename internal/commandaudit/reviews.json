@@ -13047,9 +13047,9 @@
       "reason": "只返回与高亮共用的得分和匹配标志，查询阶段不保存匹配位置。 选择不生成坐标的分支，继续使用与 Field 一致的字符规范化与空查询语义。 单词与原文分别转为小写字符，委托只读评分方法。空查询继续直接命中。"
     },
     "internal/fuzzymatch/match.go:bestMatch": {
-      "digest": "74b4548c05847ef33079ce06875ad4a0dbf36144f63a32ccc5a58a70f0132d8b",
+      "digest": "0ffb485e4b8fd00362187123c326e7ffe53036d71b2d4392fb9f448cee3633f3",
       "kind": "execution",
-      "reason": "局部游标单向推进，按原连续、词首与长度规则计分，只返回首个最高分的起点。 将本次计算私有的游标数组扩到 64，超长词仍按实际长度分配，比较规则和评分不变。"
+      "reason": "纯文本子序列评分。保留最早最高分和原有间隔、词边界、位置及完整匹配加分。遇到词边界上的连续命中时，后续起点无法取得更高分，可结束本字段的扫描。"
     },
     "internal/versionfiles/state.go:State.CandidateCount": {
       "digest": "f1c189ae588347e001e281fcb995b5d3523d4d8fa0e68e65ea328347891d0b92",
@@ -13708,8 +13708,8 @@
     },
     "internal/fuzzymatch/match.go:lowerRune": {
       "kind": "execution",
-      "reason": "单字符转小写，沿用 ASCII 快速分支和原 Unicode 规则，无外部输入或持久化。",
-      "digest": "4fc586d09e183978f044f05a3ac7598a3d0d984c530c3847f440ee4ebf61eb6a"
+      "reason": "在单次匹配内将字符转换为小写，ASCII 使用只读常量表，其余字符沿用 Unicode 映射。不缓存查询、不读取界面或触发命令。",
+      "digest": "90340d4f0113062d306d4c8ff76ef8ecc2f20d34c3b78c6b8b2d59077881e506"
     },
     "internal/filereading/model.go:plainReaderView": {
       "kind": "execution",
