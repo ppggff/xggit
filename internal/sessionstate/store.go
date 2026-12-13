@@ -2,6 +2,7 @@
 package sessionstate
 
 import (
+	"bytes"
 	"crypto/sha256"
 	"errors"
 	"io"
@@ -53,7 +54,7 @@ func Open(dir string) (*Store, []byte, error) {
 	var data []byte
 	fRead, err := os.Open(s.path)
 	if err == nil {
-		data, err = io.ReadAll(io.LimitReader(fRead, MaxBytes+1))
+		data, err = readCheckpoint(fRead, MaxBytes)
 		fRead.Close()
 		if len(data) > MaxBytes {
 			err = errors.New("session checkpoint too large")
@@ -69,6 +70,22 @@ func Open(dir string) (*Store, []byte, error) {
 	go s.run()
 	return s, data, nil
 }
+
+// Pre-size from the opened file, but enforce the byte limit on the actual
+// read. Leave room to detect EOF without doubling a full buffer. A stale
+// size, missing metadata or a non-regular file must not truncate the input.
+func readCheckpoint(f *os.File, limit int64) ([]byte, error) {
+	input := io.LimitReader(f, limit+1)
+	info, err := f.Stat()
+	if err != nil || !info.Mode().IsRegular() || info.Size() <= 0 {
+		return io.ReadAll(input)
+	}
+	var out bytes.Buffer
+	out.Grow(int(min(info.Size(), limit+1)) + bytes.MinRead)
+	_, err = out.ReadFrom(input)
+	return out.Bytes(), err
+}
+
 func (s *Store) next(data []byte) (request, error) {
 	if len(data) > MaxBytes {
 		return request{}, errors.New("session checkpoint too large")

@@ -11,10 +11,8 @@ import (
 
 func librarySpec(t *testing.T, a *App, id string) UICommandSpec {
 	t.Helper()
-	for _, s := range a.librarySpecs() {
-		if s.ID == id {
-			return s
-		}
+	if s, ok := a.libraryCommandsByID(a.UICommands())[id]; ok {
+		return s
 	}
 	t.Fatal("missing library item", id)
 	return UICommandSpec{}

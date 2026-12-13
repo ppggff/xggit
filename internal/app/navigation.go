@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"maps"
 	"reflect"
+	"slices"
 	"xggit/internal/gitread"
 	"xggit/internal/graph"
 )
@@ -66,11 +67,50 @@ func visitAlreadyObserved(n *navigation, p *page) bool {
 
 // Freeze the reading at the visit. Later changes to a hidden page must not
 // leak into the saved trail when the workspace is captured.
-func (v visit) freeze() visit {
-	if v.saved == nil && v.page.repo != nil {
+func (n *navigation) freeze(v visit) visit {
+	if v.page.repo == nil {
+		return v
+	}
+	cold := v.saved != nil
+	if !cold {
 		snapshot := capturePage(v.page)
 		snapshot.Inputs = nil
 		v.saved = &snapshot
+	}
+	// A comparison can borrow a snapshot from another reading.
+	if len(v.saved.Query.Tips) < largeVisitTips || v.page.comparisonInspection != nil {
+		return v
+	}
+	var previous []string
+	for i := len(n.visits) - 1; i >= 0; i-- {
+		prior := &n.visits[i]
+		if prior.page == v.page && prior.saved != nil && prior.saved.Path == v.saved.Path && len(prior.saved.Query.Tips) == len(v.saved.Query.Tips) {
+			previous = prior.saved.Query.Tips
+			break
+		}
+	}
+	if cold {
+		// During reopen a temporary stop can replace the last visit before
+		// the history is ready. Do not let its independent tip list become
+		// the source for every subsequent stop. Own the request headers
+		// before rebinding them, leaving the restore source unchanged.
+		if previous == nil {
+			return v
+		}
+		snapshot := *v.saved
+		if request := snapshot.RequestedQuery; request != nil {
+			copy := *request
+			snapshot.RequestedQuery = &copy
+		}
+		if failure := snapshot.FailedQuery; failure != nil {
+			copy := *failure
+			snapshot.FailedQuery = &copy
+		}
+		v.saved = &snapshot
+	}
+	v.saved.shareFrozenTips(previous)
+	if slices.Equal(v.query.Tips, v.saved.Query.Tips) {
+		v.query.Tips = v.saved.Query.Tips
 	}
 	return v
 }
@@ -150,7 +190,7 @@ func (n *navigation) push(v visit) {
 	if v.page == nil {
 		return
 	}
-	v = v.freeze()
+	v = n.freeze(v)
 	v.needsRestore = v.commits == nil && v.saved != nil
 	if len(n.visits) > 0 {
 		n.shareWindow(v)
@@ -389,14 +429,14 @@ func (a *App) applyVisit(e *uiCommandExecution, s *session, next int, v visit, v
 func restoreHistoryWindow(p *page, v visit) {
 	p.historyJob.stop()
 	p.commits = v.commits
-	p.query = v.query
+	p.query = cloneUIQuery(v.query)
 	p.historyFilters = append([]gitread.HistoryFilter(nil), v.query.Filters...)
 	p.queryPath, p.since, p.until = v.query.Path, v.query.Since, v.query.Until
 	p.historyStart = v.start
 	p.more = v.more
-	p.graph = graph.BuildPublished(p.commits, p.folds)
+	p.graph = graph.BuildIndexed(p.commits, p.folds)
 	p.canFold = map[string]bool{}
-	foldIndex := graph.NewFoldIndex(p.commits)
+	foldIndex := p.graph.FoldIndex(p.commits)
 	for _, co := range p.commits {
 		if len(co.Parents) == 2 {
 			p.canFold[co.OID] = foldIndex.CanFold(co.OID)

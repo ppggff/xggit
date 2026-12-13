@@ -8,6 +8,98 @@ import (
 	"xggit/internal/gitread"
 )
 
+func BenchmarkOrderedHierarchy(b *testing.B) {
+	cs := make([]gitread.Commit, 78_228)
+	for i := range cs {
+		cs[i].OID = fmt.Sprintf("%040x", i)
+	}
+	for i := range len(cs) - 1 {
+		cs[i].Parents = []string{cs[i+1].OID}
+		if i%67 == 0 && i+19 < len(cs) {
+			cs[i].Parents = append(cs[i].Parents, cs[i+19].OID)
+		}
+	}
+	l := BuildPublished(cs, nil)
+	g := l.OrderedLineage(cs)
+	if g == nil {
+		b.Fatal("ordered history required")
+	}
+	b.ReportAllocs()
+	for b.Loop() {
+		flags := g.Related(len(cs) / 2)
+		if flags[0] != 2 || flags[len(cs)-1] != 1 {
+			b.Fatal("connections lost")
+		}
+	}
+}
+
+func BenchmarkScrollGraph(b *testing.B) {
+	for _, lanes := range []int{1, 24, 120} {
+		cs := make([]gitread.Commit, 16384)
+		for i := range cs {
+			cs[i].OID = fmt.Sprintf("%040x", i)
+		}
+		for i := 0; i < len(cs)-lanes; i++ {
+			cs[i].Parents = []string{cs[i+lanes].OID}
+		}
+		g := BuildPublished(cs, nil)
+		b.Run(fmt.Sprintf("lanes=%d", lanes), func(b *testing.B) {
+			b.ReportAllocs()
+			first := len(cs) / 2
+			sum := 0
+			for b.Loop() {
+				for i := first; i < first+50; i++ {
+					for j := range g.EdgeCount(i) {
+						e := g.Edge(i, j)
+						sum += e.To + e.From + len(e.Target)
+					}
+				}
+			}
+			if sum == 0 {
+				b.Fatal("empty graph")
+			}
+		})
+	}
+}
+
+func TestLayoutRepeatedIDsAndLateParents(t *testing.T) {
+	// Two occurrences use the last row for lookup. Exercise positions
+	// across checkpoints and parents already visible in other lanes.
+	random := rand.New(rand.NewSource(419))
+	for sample := range 120 {
+		count := checkpointRows*2 + random.Intn(checkpointRows)
+		// Build a DAG, then sample the commits out of order with replacement.
+		source := make([]gitread.Commit, count*3/4)
+		for i := range source {
+			source[i].OID = fmt.Sprint(i)
+			for range random.Intn(4) {
+				parent := i + 1 + random.Intn(count-i)
+				source[i].Parents = append(source[i].Parents, fmt.Sprint(parent))
+			}
+		}
+		cs := make([]gitread.Commit, count)
+		for i := range cs {
+			cs[i] = source[random.Intn(len(source))]
+		}
+		g := BuildPublished(cs, nil)
+		want := referenceLayout(cs, nil)
+		if g.Lanes != want.Lanes {
+			t.Fatalf("layout %d lanes %d want %d", sample, g.Lanes, want.Lanes)
+		}
+		for i, r := range g.Rows {
+			row := want.Rows[i]
+			if row.ColorKey != r.ColorKey() || row.Boundary != r.Boundary || row.Lane != r.Lane || len(row.edges) != g.EdgeCount(i) {
+				t.Fatalf("layout %d row %d changed", sample, i)
+			}
+			for j, e := range row.edges {
+				if got := g.Edge(i, j); got != e {
+					t.Fatalf("layout %d row %d edge %d got %+v want %+v", sample, i, j, got, e)
+				}
+			}
+		}
+	}
+}
+
 func BenchmarkWideHistoryLayout(b *testing.B) {
 	const lanes = 24
 	cs := make([]gitread.Commit, 16384)
@@ -199,11 +291,11 @@ func TestNestedFoldAndPaginationBoundary(t *testing.T) {
 		t.Fatal("closed nested side not foldable", got)
 	}
 	both := Build(cs, map[string]bool{"outer": true, "inner": true})
-	if len(both.Rows) != 3 || both.Rows[0].Hidden != 3 {
+	if len(both.Rows) != 3 || both.HiddenCount(0) != 3 {
 		t.Fatal("nested folds double-counted hidden commits", both)
 	}
 	inner := Build(cs, map[string]bool{"inner": true})
-	if len(inner.Rows) != 5 || inner.Rows[1].Hidden != 1 {
+	if len(inner.Rows) != 5 || inner.HiddenCount(1) != 1 {
 		t.Fatal("inner fold did not preserve outer branch", inner)
 	}
 	// A second visible tip reuses the inner side; neither enclosing fold may hide it.

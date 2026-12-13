@@ -144,8 +144,18 @@ func (a *App) sortedRefs(s *session) []gitread.Ref {
 	if cached := s.current().sidebarRefOrder; cached != nil && cached.matches(s, favorites) {
 		return cached.sorted
 	}
+	refs := s.referenceLookup()
+	if shared := refs.sidebarRefOrder; shared != nil && shared != s.current().sidebarRefOrder {
+		// Each page can update its favorite snapshot independently. The
+		// sorted values and membership maps are immutable.
+		order := *shared
+		if order.matches(s, favorites) {
+			s.current().sidebarRefOrder = &order
+			return order.sorted
+		}
+	}
 	o := &sidebarRefOrder{
-		source: slices.Clone(s.refs), sorted: slices.Clone(s.refs),
+		source: refs.refs, sorted: refs.refs,
 		rules: map[string]sidebarRefRule{},
 	}
 	for _, r := range o.source {
@@ -166,7 +176,7 @@ func (a *App) sortedRefs(s *session) []gitread.Ref {
 		o.starred = o.matchingFavorites(favorites)
 		o.favoriteInputs = slices.Clone(favorites)
 	}
-	sort.SliceStable(o.sorted, func(i, j int) bool {
+	less := func(i, j int) bool {
 		x, y := o.sorted[i], o.sorted[j]
 		gx, gy := refGroup(x), refGroup(y)
 		if gx != gy {
@@ -183,7 +193,12 @@ func (a *App) sortedRefs(s *session) []gitread.Ref {
 			return x.Time > y.Time
 		}
 		return x.Name < y.Name
-	})
+	}
+	if !sort.SliceIsSorted(o.sorted, less) {
+		o.sorted = slices.Clone(o.source)
+		sort.SliceStable(o.sorted, less)
+	}
+	refs.sidebarRefOrder = o
 	s.current().sidebarRefOrder = o
 	return o.sorted
 }

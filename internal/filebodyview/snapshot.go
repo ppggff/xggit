@@ -81,7 +81,9 @@ func cloneCodeReading(reading stdreader.ReadingState) stdreader.ReadingState {
 	}
 	return reading
 }
-func cloneReading(reading Reading) Reading {
+
+// CloneReading detaches the code pane, both diff sides and revealed ranges.
+func CloneReading(reading Reading) Reading {
 	reading.Code = cloneCodeReading(reading.Code)
 	for i := range reading.Diff.Sides {
 		reading.Diff.Sides[i] = cloneCodeReading(reading.Diff.Sides[i])
@@ -90,11 +92,11 @@ func cloneReading(reading Reading) Reading {
 	return reading
 }
 func New(values Values, options Options, reading Reading, document Document) Snapshot {
-	return Snapshot{values: values, options: options, reading: cloneReading(reading), document: document}
+	return Snapshot{values: values, options: options, reading: CloneReading(reading), document: document}
 }
 func (s Snapshot) Values() Values     { return s.values }
 func (s Snapshot) Options() Options   { return s.options }
-func (s Snapshot) Reading() Reading   { return cloneReading(s.reading) }
+func (s Snapshot) Reading() Reading   { return CloneReading(s.reading) }
 func (s Snapshot) Document() Document { return s.document }
 
 // A frozen reader keeps the visual details of the last rendered document.

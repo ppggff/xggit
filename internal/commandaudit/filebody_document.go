@@ -42,6 +42,9 @@ func fileBodyDocumentSource(r *Report, rel string, file *ast.File) {
 				if fn.Recv != nil && nodePublicationText(fn.Recv.List[0].Type) == "Snapshot" && fn.Name.Name == "Values" {
 					contracts["Values"] = [2][]string{{}, {"Values"}}
 				}
+				if rel == "internal/filebodyview/snapshot.go" && fn.Recv == nil {
+					contracts["CloneReading"] = [2][]string{{"Reading"}, {"Reading"}}
+				}
 				if rel == "internal/filebodyview/snapshot.go" && fn.Recv != nil && nodePublicationText(fn.Recv.List[0].Type) == "Snapshot" {
 					contracts["RetainReaderPresentation"] = [2][]string{{"Snapshot"}, {"Snapshot"}}
 				}
@@ -50,7 +53,24 @@ func fileBodyDocumentSource(r *Report, rel string, file *ast.File) {
 					issue("API hides authority")
 				}
 			}
-			required := map[string][]string{"NewDocument": {"clonePatch(patch)", "cloneHunks(headers)"}, "Patch": {"clonePatch(d.patch)"}, "EOFMarkers": {"slices.Clone(d.eof)"}, "Headers": {"cloneHunks(d.headers)"}, "clonePatch": {"cloneHunks(patch.Hunks)"}, "cloneHunks": {"slices.Clone(hunks)", "slices.Clone(hunks[i].Lines)"}, "New": {"cloneReading(reading)"}, "Reading": {"cloneReading(s.reading)"}, "cloneCodeReading": {"reading.Selections...", "reading.FindScope...", "reading.Folds...", "origin := *reading.GoToOrigin", "reading.GoToOrigin = &origin"}, "WithMarks": {"slices.Clone(marks)"}, "Marks": {"slices.Clone(s.marks)"}, "WithSurface": {"cloneSurface(surface)"}, "Surface": {"cloneSurface(s.surface)"}, "cloneMenu": {"slices.Clone(items)", "cloneMenu(items[i].Children)"}, "cloneSurface": {"slices.Clone(s.Views)", "slices.Clone(s.Sides)", "cloneMenu(s.FileMenu)", "cloneMenu(s.PathMenu)", "cloneMenu(s.Options)", "slices.Clone(s.Icons)"}, "cloneReading": {"cloneCodeReading(reading.Code)", "cloneCodeReading(reading.Diff.Sides[i])", "reading.Diff.Revealed..."}}
+			required := map[string][]string{
+				"NewDocument":      {"clonePatch(patch)", "cloneHunks(headers)"},
+				"Patch":            {"clonePatch(d.patch)"},
+				"EOFMarkers":       {"slices.Clone(d.eof)"},
+				"Headers":          {"cloneHunks(d.headers)"},
+				"clonePatch":       {"cloneHunks(patch.Hunks)"},
+				"cloneHunks":       {"slices.Clone(hunks)", "slices.Clone(hunks[i].Lines)"},
+				"New":              {"CloneReading(reading)"},
+				"Reading":          {"CloneReading(s.reading)"},
+				"cloneCodeReading": {"reading.Selections...", "reading.FindScope...", "reading.Folds...", "origin := *reading.GoToOrigin", "reading.GoToOrigin = &origin"},
+				"WithMarks":        {"slices.Clone(marks)"},
+				"Marks":            {"slices.Clone(s.marks)"},
+				"WithSurface":      {"cloneSurface(surface)"},
+				"Surface":          {"cloneSurface(s.surface)"},
+				"cloneMenu":        {"slices.Clone(items)", "cloneMenu(items[i].Children)"},
+				"cloneSurface":     {"slices.Clone(s.Views)", "slices.Clone(s.Sides)", "cloneMenu(s.FileMenu)", "cloneMenu(s.PathMenu)", "cloneMenu(s.Options)", "slices.Clone(s.Icons)"},
+				"CloneReading":     {"cloneCodeReading(reading.Code)", "cloneCodeReading(reading.Diff.Sides[i])", "reading.Diff.Revealed..."},
+			}
 			for _, guard := range required[fn.Name.Name] {
 				if !strings.Contains(nodePublicationText(fn.Body), guard) {
 					issue("clone missing")

@@ -99,12 +99,16 @@ func FindRoot(start string) (string, error) {
 // to dispatch/registration must not silently invalidate a reviewed route list.
 var executionAnchors = map[string]bool{
 	"*App.pageMountScene": true, "*App.commandOwnerPageByID": true, "commandArguments": true,
+	"commandDefinitionAt": true, "builtinCommandExists": true, "localizeCommandParameters": true, "UICommands": true, "commandSuggestions": true, "validateDefinition": true, "definitionCommandSchema": true,
+	"commandObservation.count": true, "commandObservation.choice": true, "builtinCommandSpec": true, "collectNavigatorSources": true,
+	"historyProjection": true, "restoreHistoryWindow": true, "revealCommit": true,
 	"*App.executeCLIUI": true, "*App.cliUIState": true, "*App.cliUIFind": true, "*App.cliUIFindView": true,
 	"*App.cliShowAvailability": true, "*App.cliMarkSetAvailability": true, "*App.cliShow": true, "*App.cliMark": true,
 	"*App.cliUIFindAvailability": true, "*App.cliListSearchInputPending": true, "*page.historyFindPlan": true, "*App.prepareTodoFind": true,
 	"startExternalMonitor": true, "maintainExternalReads": true, "installExternalObservation": true, "externalCommandPending": true, "readExternalPage": true, "externalPageKey": true, "externalWorkingPage": true, "externalHistoryBoundary": true, "repositoryFreshness": true, "repositoryLabels": true,
 	"stageUndo": true, "installedFilterState": true, "prepareClosedPageUndo": true,
-	"beginWorkspaceFrame": true, "formDefinition": true, "commandFormDisabled": true, "commandValuesFor": true, "revealGraphLane": true, "sidebarEffectiveCursor": true,
+	"trackingUpstreams": true, "visibleCommitBadges": true, "commitRowBadges": true, "visitCommitBadges": true, "sortCommitBadges": true,
+	"beginWorkspaceFrame": true, "formDefinition": true, "commandFormDisabled": true, "commandValuesFor": true, "revealGraphLane": true, "sidebarEffectiveCursor": true, "pageSidebarState": true, "sidebarRowKey": true, "sidebarCursorIndex": true, "sidebarKeyMatches": true,
 	"applyWorkspace": true, "applyPageInputs": true, "applyRestoredPageInputs": true, "restoreBlameSelection": true, "restoreResultSelection": true,
 	"startSequencePlan": true, "resolveMessageOpen": true,
 	"messageIntent": true, "loadMessageIntent": true, "readHistoryMetadata": true, "historyRowForMetadata": true, "preparePageCreation": true, "readComparisonCommitPair": true,
@@ -325,20 +329,25 @@ func repositoryReadType(t ast.Expr, contextParameter bool) bool {
 	return false
 }
 
-// The branch cache shares storage across repository sessions, never page
-// owners, callbacks or execution state. Keep the pointer exceptions local.
-func branchCacheType(spec *ast.TypeSpec) bool {
+// The branch cache shares storage across repository sessions. A previous
+// window may borrow just the concrete, immutable commit positions. Keep
+// each exception local to its declaration, without callback fields.
+func historyStorageType(rel string, spec *ast.TypeSpec) bool {
 	if spec.TypeParams != nil || spec.Assign.IsValid() {
 		return false
 	}
 	var fields []string
-	switch spec.Name.Name {
-	case "BranchBudget":
+	switch rel + ":" + spec.Name.Name {
+	case "internal/historyread/window.go:PreviousWindow":
+		fields = []string{"Commits []gitread.Commit", "Positions graph.CommitIndex"}
+	case "internal/historyread/branch_cache.go:BranchBudget":
 		fields = []string{"mu sync.Mutex", "entries []branchWindow"}
-	case "BranchWindows":
+	case "internal/historyread/branch_cache.go:BranchWindows":
 		fields = []string{"shared *BranchBudget", "local BranchBudget", "closed bool"}
-	case "branchWindow":
-		fields = []string{"owner *BranchWindows", "repo *gitread.Repo", "stamp string", "result WindowResult", "bytes int"}
+	case "internal/historyread/branch_cache.go:branchWindow":
+		// The immutable summary payload is private to this cache entry.
+		// It must not become a general reader parameter or result.
+		fields = []string{"owner *BranchWindows", "repo *gitread.Repo", "stamp string", "result WindowResult", "packed *gitread.PackedSummaries", "bytes int"}
 	default:
 		return false
 	}
@@ -744,7 +753,7 @@ func Scan(root string) (Report, error) {
 							return true
 						}
 					}
-					if branchCache && branchCacheType(spec) {
+					if historyStorageType(rel, spec) {
 						return true
 					}
 					r.Violations = append(r.Violations, "repository reader type hides authority: "+rel)

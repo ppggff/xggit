@@ -16,7 +16,7 @@ var errStaleNavigatorEvent = errors.New("跳转事件已失效")
 func (a *App) prepareNavigatorPresentation() {
 	n := &a.navigator
 	if !a.palette {
-		n.source, n.results, n.sourceHead = nil, nil, nil
+		n.source, n.commits, n.results, n.sourceHead = nil, nil, nil, nil
 		n.sourceIncludesCommits = false
 		return
 	}
@@ -287,6 +287,7 @@ func (a *App) sidebar(c *ui.Context, owner *session) {
 // scene is absent, never after building a list that still awaits layout.
 func (a *App) releaseAbsentNavigationComponents() {
 	if a.navigationUI == nil {
+		a.navigationSidebarRows = sidebarFrameRows{}
 		return
 	}
 	owner := a.current()
@@ -296,6 +297,7 @@ func (a *App) releaseAbsentNavigationComponents() {
 		}
 		a.navigationUI.Release(a.navigationSidebarScene)
 		a.navigationSidebarScene = ""
+		a.navigationSidebarRows = sidebarFrameRows{}
 	}
 	if !a.versionFiles.Open || a.filePickerScene() != a.navigationFilePickerScene {
 		a.captureFilePickerReading()

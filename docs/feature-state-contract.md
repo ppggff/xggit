@@ -89,7 +89,7 @@ SSH 公钥配置提示是打开 SSH 仓库时按当前界面语言显示的静�
 
 本地开发升级属于安装和状态目录。维护命令 `python3 scripts/upgrade-local-macos.py` 在旧应用正常退出后执行。事务中的 `FromBuild` 和 `Build` 记录旧包和候选的构建号，旧日志缺省时沿用版本校验。工作区、页面及文件随会话恢复。新版首次启动校验自身和目标包后，通过 `ui.state.updates.phase` 报告健康，`fromBuild` 和 `build` 可区分同一版本的两次构建。升级命令本身不写入会话。
 
-版本文件面板的版本草稿、查询、跳转方式、选中路径和阅读位置属于当前工作区的选择器，默认关闭，方式为文件历史。候选表只在显式执行 `navigation.files.load` 后生成。切换仓库或工作区按原来源校验并收起面板，同一上下文重开可复用已加载的版本。重启直接恢复草稿和选中锚点，重新加载后以当前查询核对锚点，零匹配时清除选中路径。控件和命令共用 `navigation.files.filter`、`navigation.files.select` 和 `navigation.files.activate`。`ui.state.versionFiles` 的 `loaded`、`pathCount`、`matchedCount`、`candidates` 和 `selectedPath` 分别表示是否已加载、版本文件总数、完整命中数、可见候选和当前选中项。截断提示和空态从这些值派生，不新增设置。
+版本文件面板的版本草稿、查询、跳转方式、选中路径和阅读位置属于当前工作区的选择器，默认关闭，方式为文件历史。候选表只在显式执行 `navigation.files.load` 后生成。切换仓库或工作区按原来源校验并收起面板，同一上下文重开可复用已加载的版本。重启直接恢复草稿和选中锚点，重新加载后以当前查询核对锚点，零匹配时清除选中路径。控件和命令共用 `navigation.files.filter`、`navigation.files.select` 和 `navigation.files.activate`。`ui.state.versionFiles` 的 `loaded`、`pathCount`、`matchedCount`、`candidates` 和 `selectedPath` 分别表示是否已加载、版本文件总数、完整命中数、可见候选和当前选中项。截断提示和空态从这些值派生。排名只显示前 50 项，保留完整命中数。中间下标与评分只用于当前查询，切页与恢复不保存这些值，不新增设置。
 
 Mermaid 块的图形或源码模式属于当前文件的 Markdown 阅读状态，默认显示图形。`markdown.diagram` 负责切换，`ui.state.repositories[].pages[].markdown.diagrams[]` 提供块的 `index`、`key` 和 `mode`。切页或重启时直接安装保存的模式，源码模式直接呈现代码。位图只在图形模式请求，渲染失败显示源码和错误提示，位图与后台任务不写入工作区。
 
@@ -101,10 +101,12 @@ Mermaid 块的图形或源码模式属于当前文件的 Markdown 阅读状态�
 
 ## 命令目标、正文与预览
 
+Diff 分段的函数名和行号按页内当前文件的原始 Git 版本计算。`diff.navigate` 按当前光标定位，`diff.context`、`diff.expand` 和 `clipboard.copy` 沿用原范围。换页、切文件与重启后从已有选择和上下文重建，不重放导航。派生范围缓存初始为空，不写入设置。通过 `ui.state.repositories[].pages[].diff` 的 `currentHunk`、`insideHunk`、`visibleHunks`、`regions` 与 `hunkHeaders` 核对。
+
 | 交互 | 归属、恢复与查询 |
 | --- | --- |
 | 命令表单 | 可用原因属于当前工作区的命令表单，随所选命令、目标页及参数重新计算。指定页关闭或重建后须重新选目标。可通过 `ui.commands` 查询前台命令目录。提交 `comparison.pin` 等命令时使用绑定页的实例与参数，恢复表单只安装草稿。 |
-| 源码及 Diff 查找 | 查询、选区和查找选项属于页内的当前文件及对应侧，由现有 `content.find` 编辑。`ui.state.repositories[].pages[].content.sides[].find` 提供命中数、当前项和正则错误。匹配摘要默认为空，切换查询、选区、侧或正文时重新核算。再次打开或重启时从阅读状态恢复，缓存可随时重建。 |
+| 源码及 Diff 查找 | 查询、选区和查找选项属于页内的当前文件及对应侧，由现有 `content.find` 编辑。`ui.state.repositories[].pages[].content.sides[].find` 提供命中数、当前项和正则错误。匹配摘要默认为空，切换查询、选区、侧或正文时重新核算。普通单选的 `cursor` 和 `lineCount` 从同一文本快照读取。只读结果和 `content.goto.apply`、`diff.navigate` 的计划独立持有选区、查找范围、折叠、跳转原点和展开范围，未发布时不改变当前文件。只读观察不执行查找或跳行，切页或重启仍从原有阅读状态恢复，匹配摘要不写入设置。 |
 | 标签页与 Diff | 每个标签页持有自己的阅读位置、选择、评论目标与焦点。应用只在内存中复用同一文档版本的解析结果。`ui.state.repositories[].pages[].diff.noNewline` 的坐标随当前文件补丁生成，切换文件或恢复文档时按原数据重建，不新增设置或命令。切回标签页或按工作区恢复时新建控件，旧挂载的事件失效。单／双栏沿用 `editor.configure` 的 `columns` 与原页设置，增删标记位置沿用应用设置。 |
 | Mermaid | 沿用文件级 `markdown.diagram` 和块的已存显示模式。靠近视口时请求图形，离屏收回像素，保持阅读位置的占位尺寸。释放后回看重新生成，失败可读源码，预算不足可滚动或切到源码。像素预算为组件常量，重启时缓存为空。 |
 | AI 客户端 | `xggitctl ui state --include actions` 根据本次授权、作者、活动页和面板返回操作状态。可查询授权范围内后台页的阅读状态。前台页签发视图令牌。授权范围和写入准入仍在 `ui show`、`ui mark set`、`ui find` 执行时核对。可用原因、令牌和恢复中的状态均为运行时值。 |
@@ -115,7 +117,7 @@ Mermaid 块的图形或源码模式属于当前文件的 Markdown 阅读状态�
 
 同页替换结果时，文件表格和正文外层由页面持有，选中项、展开目录和阅读位置在新结果首次布局前安装。等待中的行内讨论和标记沿用已显示文档。指针手势、旧菜单和临时挂载身份只在运行时存在，换页或重启由已保存的阅读状态重建。相关命令和查询字段继续沿用 `history.select`、`file.select`、`tree.expand`、`selectedTarget`、`displayedTarget`、`readingPending` 和 `reading`。
 
-Diff 折叠控件的预布局属于当前文件的原生视口，随文件、展开范围和已应用的阅读位置重建。展开继续用 `diff.expand`，已有的 `diff` 观察字段和阅读位置沿原合同，临时几何不写入工作区。切页或重启时从恢复的阅读快照构建首帧，恢复过程直接安装范围。
+Diff 折叠控件的预布局属于当前文件的原生视口，随文件、展开范围和已应用的阅读位置重建。离屏绘制范围只影响当次测量，没有独立设置。展开继续用 `diff.expand`，通过 `ui.state.repositories[].pages[].diff` 的 `visibleHunks`、`regions` 和 `revealed` 核对。临时几何不写入工作区。切页或重启时从恢复的阅读快照构建首帧，恢复过程直接安装范围。
 
 文件栏阅读位置与展开目录属于当前标签和比较目标。「变更」与「文件树」由 `detail.mode` 切换，各自保存顶部路径和目录展开。当前模式继续沿用工作区阅读字段，另一模式随同一比较的标签状态保存，旧工作区缺省时从默认位置开始。切换文件继续走 `file.select`；普通点击可见行保留视口，外部定位只滚到可见范围。当前模式与待切换模式从 `detailMode` 和 `pendingDetailMode` 查询，当前视口与目录从 `reading` 和 `expandedDirectories` 查询。失败或取消保留已应用状态，恢复直接安装位置与展开。
 
@@ -152,6 +154,16 @@ Diff 行级现场标记的细线覆盖正文与行号槽，颜色随窗口主题
 侧栏固定操作列属于当前侧栏的呈现。悬停和快捷按钮焦点由控件持有，重启或换页后按新现场派生，默认只显示已有标记。工作区对勾来自已打开的工作区，`ui.state.repositories[].worktree` 返回其路径，快捷按钮沿用 `history.locate` 定位工作区 HEAD。引用的对勾和隐藏标记来自当前页的历史范围，经 `history.scope` 更新，可查询 `includedRefs`、`hiddenRefs` 和 `referenceScope`。收藏星标来自仓库收藏，经 `favorite.set` 更新，可查询 `ui.state.repositories[].favorites`。切换文件继续使用当前页，换页和重启沿用原有工作区、页面范围和收藏恢复。固定列和悬停状态没有设置项，恢复时直接呈现现有数据。
 
 侧栏条目选中框由页面保存的行键派生，默认无选中框。切换文件继续使用当前页的行键，换页和重启从对应页面恢复。侧栏导航使用 `sidebar.navigate`，已保存的行键可查询 `ui.state.repositories[].sidebarRequestedCursorKey`，`sidebarCursorKey` 返回键盘导航的有效起点。快捷操作与焦点变化保留已保存的行键。若当前视图过滤掉该行，键盘导航仍可从首行开始，选中框在原行重新可见时恢复显示。
+
+侧栏过滤、模式、排序、各组折叠和请求光标继续归当前页面。切文件保持原页取值，切页或重启直接恢复该页原值，不重放操作。未设置的远程组默认折起，过滤时沿用独立的折叠集合。“选定引用”根据页面是否跟随引用和 `history.scope` 的有效范围生成行，范围来源变化时旧的行令牌失效。排序副本、匹配数和有效光标均为运行时派生值，不增加设置。继续用 `sidebar.configure`、`sidebar.navigate`、`tree.expand` 和 `favorite.set`，从 `ui.state.repositories[].pages[].sidebar` 查询 `preferences`、`collapsed`、`filteredCollapsed`、`requestedCursor`、`cursor` 与 `token`。
+
+命令库的来源、类别、搜索、所选命令与草稿仍沿用原工作区状态和默认值，切仓库、页面或文件不丢失未保存草稿。恢复时只安装已有状态，不执行定义。内置命令摘要和按 ID 合并的临时目录仅在本次查询有效，不新增设置。沿用 `commands.library.open`、`commands.library.filter`、`commands.library.select`、`ui.commands` 以及 `ui.state` 的 `commandLibrary`、`commandDefinitions` 与 `commands`。
+
+表单的命令目标选项、定义校验时的参数表和本地化目录都由当前定义派生。切换页面和文件不改变草稿，重启仅恢复原来保存的面板和草稿内容。没有新的选项或默认值，也不保存校验结果。显式校验仍用 `commands.definition.validate`，表单沿用 `commands.form`，目录和草稿状态查 `ui.commands` 与 `ui.state.commandDefinitions`。
+
+命令面板的备选项、命令库中的匹配标题和快速跳转的命令行均由本次观测派生，无独立偏好或默认值。切仓库、页面、文件或语言后重新判断可用性，恢复只安装原面板的选择与筛选值，不重放命令。沿用 `commands.open`、`commands.library.select`、`navigation.select`，状态仍查 `ui.state.commandForm`、`commandLibrary.matching` 和 `commands`。
+
+面板中正在按下的“执行”属于当前运行和面板会话。切换仓库、页面、文件或在后台更换目标会使原手势失效，重启不恢复手势或重放请求。没有新增配置。沿用 `commands.open`、`commands.form` 和目标命令自身，公开的 `ui.state.token`、`commandForm`、`repositories[].pages[].appliedQuery`、`selectedCommits`、`copyTargets` 和 `workingComments` 保持原语义。
 
 ## 应用主题
 
@@ -211,6 +223,12 @@ Diff 行级现场标记的细线覆盖正文与行号槽，颜色随窗口主题
 
 Diff 的纵向偏移使用窗口逻辑点。相同布局恢复保存的偏移；当窗口变高使保存值越过内容底部时，恢复到新的合法底部。Mermaid 图形/源码模式继续属于文件；渲染预算、离屏取消信号及编码结果缓存属于运行中的窗口，切页时不会启动后台页的图表渲染。
 
+### 本地分支首读与完整提交
+
+本地仓库首次 `repo.open` 和未就绪页面的快照恢复沿用本页历史范围，应用设置 `HistoryBatch` 默认 200、`AutoHistoryLimit` 默认 100,000。简单分支历史达到 2,000 条时，即使引用少也可按实际条数显示摘要。自动上限为 0 时仍按批读取，-1 或显式全部可一次读取整个范围。没有新增设置。切换文件不改变窗口，切页保留该页的已发布内容。重启按原查询、选择、折叠与阅读锚点安装，不重放命令或保存补读任务。
+
+`history.select`、`message.open`、`clipboard.copy` 和 `identity.search` 按固定 ID 补齐所需记录。`history.find` 只定位列表已有字段，摘要提供标题、作者及 ID。`history.search` 的提交信息查询可命中正文，混合全文与摘要的分页窗口也由 Git 搜索。通过 `ui.state.repositories[].pages[]` 的 `historyWindow`、`selectedTarget`、`displayedTarget` 和 `selectionState` 核对安装范围及选中详情。
+
 ### SSH 历史加载与完整提交
 
 `repo.ssh.open` 的历史窗口、选择、定位和滚动位置归属原页面。后台补齐按提交 ID 保留阅读位置，切回页面观察现有结果。重启按原查询、窗口和锚点恢复，摘要标志随已有快照保存。分批进度、单提交缓存和在途任务只在运行时有效，恢复不重放用户动作。沿用应用设置 `HistoryBatch`（默认 200）和 `AutoHistoryLimit`（默认 100,000，0 关闭自动全量，-1 不限），无新增设置。`history.load` 的 `next` 和 `all` 可继续读取，`page.refresh` 重新确定范围，`task.cancel` 取消在途任务。
@@ -225,7 +243,7 @@ Diff 的纵向偏移使用窗口逻辑点。相同布局恢复保存的偏移；
 
 ### 大仓库历史首屏
 
-堆增长目标和关闭后的回收请求属于 macOS 应用进程，只在运行期间生效。默认按最近一次回收的存活堆分档管理，显式设置 `GOGC` 或 `GOMEMLIMIT` 时尊重外部配置。沿用 `repo.close`、`repo.open`、`repo.activate`、`page.activate` 和 `file.select`，用 `ui.state.repositories`、`activeRepository` 和页面的 `selectionState`、`reading` 核对目标。只有最后一个仓库关闭才安排清理，重开取消未执行的清理。切换页面或文件仍保留选择与阅读位置。重启按已有工作区恢复，不保存回收参数或回放清理，无新增偏好、命令或查询字段。
+堆增长目标和关闭后的回收请求属于 macOS 应用进程，只在运行期间生效。默认按最近一次回收的存活堆分档管理，显式设置 `GOGC` 或 `GOMEMLIMIT` 时尊重外部配置。沿用 `repo.close`、`repo.open`、`repo.activate`、`page.activate` 和 `file.select`，用 `ui.state.repositories`、`activeRepository` 和页面的 `selectionState`、`reading` 核对目标。只有最后一个仓库关闭才安排一次空闲检查，重开取消未执行的清理。默认在尚未归还的 Go 堆达到 32 MiB 时处理，仍有打开任务、排队路径或在途命令则推迟。切换页面或文件仍保留选择与阅读位置。重启按已有工作区恢复，不保存回收参数或回放清理，无新增偏好、命令或查询字段。
 
 控件标识和命令参数只属于本次界面投影，历史行索引只属于本次列表。切换文件或标签后重新核对当前目标，原生列表仍按完整提交 ID 选择。重启时按已有工作区恢复仓库、页、选择和阅读位置，重新生成索引与控件标识，不保存派生数据或重放动作。沿用 `repo.activate`、`page.activate`、`history.select`、`history.fold` 和 `file.select`，通过 `ui.state.activeRepository` 和对应页面的 `selectionState`、`historyWindow`、`reading` 核对，无新增设置、默认值或命令。
 
@@ -244,6 +262,26 @@ Diff 的纵向偏移使用窗口逻辑点。相同布局恢复保存的偏移；
 `repo.open`、`history.scope` 与 `history.condition.remove` 沿用当前历史页的范围。简单本地查询满足原自动加载条件时，可以先安装一批可选择的提交。`historyWindow.start`、`loaded`、`total` 和 `hasMore` 返回当时实际安装的窗口。后台继续读取同一 Git 索引，完整历史安装后按当时的光标、顶行提交和行内偏移恢复。用户在此期间切换范围或关闭页面会使旧结果失效。首批与补全共用原执行，撤销只记录一次范围变化。
 
 分批读取属于运行时安排。加载上限、读取批量和页面保存方式沿用现有选项。重启按原保存窗口、选中项和阅读锚点恢复；正在运行的补全任务不写入工作区。普通提交、合并提交和折叠行仍使用 `history.select` 及原详情状态字段。
+
+历史引用徽标属于当前历史文档的派生展示。上游标记归引用快照，切标签或文件时按目标文档读取，引用刷新或重启时按仓库信息重算。不新增设置或默认值。引用和工作树菜单仍绑定原帧的提交、完整引用名或工作树路径，失效后不得重定向。沿用 `history.select`、`history.scope` 和原菜单各项的稳定命令，选中提交与工作树仍查 `ui.state.repositories[].pages[].commit` 和 `worktree`。
+
+分支图中的高亮起点由已发布布局和当前选择推算，属于本次页面显示。切文件保持所在页面的历史选择，切标签和重启安装原先保存的选择与折叠值，不保存子行索引或重放选择操作。沿用 `history.select`、`history.fold` 及 `ui.state.repositories[].pages[]` 的 `selectionState`、`selectedCommits` 和 `commit`，无新增默认值。
+
+构图时的提交位置只属于对应的只读历史窗口。相同页面切换文件不改变位置表。切标签可复用原窗口，恢复、换查询或折叠时按新布局重算，不把位置或哈希种子写入设置。原先的选择按提交 ID 恢复，不回放操作。沿用 `history.select`、`history.fold`、`history.locate` 与 `ui.state.repositories[].pages[].selectionState`，没有新增默认值。
+
+折叠资格根据当前历史窗口判定，归本次加载的派生数据。窗口变化时重新计算，切文件不会修改折叠选择。切换页面或重启仍按原页面记录恢复选择，不保存层级、访问标记和未完成的手势，不重放操作。沿用 `history.fold`、`history.load` 与 `ui.state.repositories[].pages[].selectionState`，不增加新的用户设置。
+
+摘要中的父提交顺序属于仓库当前历史快照。切文件不重读，切页和恢复沿用页面历史范围，需重读时由 Git 决定。ID 分块、补读位置及字符串复用仅存在于内存，不写设置，也不回放交互。仍用 `history.load`、`history.select` 和 `ui.state.repositories[].pages[].commit`，没有新默认值。
+
+历史读取的标准输入游标只归当前请求，取消、重试、切页或重启时不保存。读取顺序来自同一次遍历，切文件不影响原窗口。继续使用 `history.load`、`history.search` 和 `ui.state.repositories[].pages[].historyWindow`，无新增设置或恢复动作。
+
+正文筛选的完整索引和已显示数量归当前历史页。切文件不改变已加载范围，切页与重启仍按已有的范围和阅读位置恢复。保留自动上限与批量的原设置和默认值，不保存临时筛选标记。继续使用 `history.search`、`history.load`、`history.locate` 与 `ui.state.repositories[].pages[].historyWindow` 的 `loaded`、`totalKnown`、`hasMore` 字段。
+
+参数缓冲区只在一次编码中独占使用，清零后可复用，不归应用设置、仓库、页面或文件持有。切换与重启继续按原状态恢复，不通过编码重放动作。各控件沿用对应的稳定命令与 `ui.state` 字段，没有新增交互或默认值。
+
+快速跳转的内部排名和高亮只属于当次面板的候选快照，不保存得分或临时名额。刷新后按原 ID 尝试恢复选择，切换来源时仍核对原面板令牌。关闭与重启不回放输入或选择，不增加设置。沿用 `navigation.open`、`navigation.input`、`navigation.select` 和 `ui.state.navigator` 的 `count`、`total`、`selected`、`candidates`。
+
+普通提交快照跟随本次快速跳转的来源，在输入命令的准备和安装之间共享只读内容。关闭面板或恢复时补绑仓库会丢弃旧快照。页面、仓库与令牌校验沿用原路径，提交仍由 `history.locate` 激活。快照不写入设置或工作区，不增加查询字段或默认值。
 
 ### 提交信息搜索与大合并统计
 

@@ -543,11 +543,8 @@ func (a *App) readingPresentationPlan(id string, args uiCommandArgs, p *page) (b
 		if !p.hasDiff() || p.preview != 0 || p.fileJob.busy || p.detailJob.busy || p.historyJob.busy {
 			return fail("请先打开文本 Diff")
 		}
-		derived, planErr := p.body.DiffView(p.fileBodyReadingValue(), a.fileBodyDiffOptions(p))
-		if planErr != nil {
-			return fail(planErr.Error())
-		}
-		current := derived.Current
+		pose := p.fileBodyReadingValue()
+		current, _ := p.body.CurrentHunk(pose, a.fileBodyDiffOptions(p).Layout)
 		next := current + 1
 		if args.Direction == "previous" {
 			next = max(0, current-1)
@@ -555,7 +552,7 @@ func (a *App) readingPresentationPlan(id string, args uiCommandArgs, p *page) (b
 		before = commandKernelPresentation{Kind: "diff-navigation", Path: p.currentPath, Revision: p.sourceRev, Target: current}
 		after = before
 		after.Target = next
-		nextReading, planErr := p.body.PlanHunk(next, p.fileBodyReadingValue(), a.fileBodyDiffOptions(p))
+		nextReading, planErr := p.body.PlanHunk(next, pose)
 		if planErr != nil {
 			return fail(planErr.Error())
 		}

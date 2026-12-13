@@ -33,7 +33,11 @@ func TestComparisonPolishWorktreeSuffixes(t *testing.T) {
 	if found != 1 {
 		t.Fatal("worktree filter", found)
 	}
-	for _, b := range commitBadges(s)[""] {
+	badges := commitRowBadges(s, "")
+	if len(badges) != len(trees) {
+		t.Fatal("missing worktree badges", badges)
+	}
+	for _, b := range badges {
 		if b.label != "WT: "+names[b.path] {
 			t.Fatal(b)
 		}

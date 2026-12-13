@@ -115,10 +115,10 @@ func TestBranchWindowsValidateSourceAndKeepNewExecutionBinding(t *testing.T) {
 		if hit.Graph.Rows[0].Commit != &hit.Commits[0] || hit.Graph.Rows[0].Commit == second.Graph.Rows[0].Commit {
 			t.Fatal("cached row still refers to an earlier window")
 		}
-		hit.Graph.Rows[0].ColorKey = "changed graph"
+		hit.Graph.Rows[0].SetColorKey("changed graph")
 	}
 	again, err := memo.Read(ctx, repo, req)
-	if err != nil || again.Commits[0].Message == "changed hit" || again.Commits[0].Parents[0] == "changed original" || again.Graph.Rows[0].ColorKey == "changed graph" {
+	if err != nil || again.Commits[0].Message == "changed hit" || again.Commits[0].Parents[0] == "changed original" || again.Graph.Rows[0].ColorKey() == "changed graph" {
 		t.Fatal("cached history aliases a caller", err)
 	}
 	req.All = true
@@ -200,13 +200,42 @@ func TestFullBranchTraversalMatchesIndexedMergeOrder(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	t.Run("CachedPositions", func(t *testing.T) {
+		req := WindowRequest{Query: gitread.Query{Tips: []string{r.Head}}, Compact: true, All: true, ShareCommits: true}
+		var cache BranchWindows
+		first, err := cache.Read(ctx, r, req)
+		if err != nil || len(first.Graph.Rows) != 4 {
+			t.Fatal("missing initial rows", err)
+		}
+		next, err := cache.Read(ctx, r, req)
+		if err != nil || len(next.Graph.Rows) != 4 || &first.Graph.Rows[0] != &next.Graph.Rows[0] {
+			t.Fatal("expected immutable cache hit", err)
+		}
+		before := first.Graph.RowIndex()
+		req.ShareCommits = false
+		writable, err := cache.Read(ctx, r, req)
+		if err != nil || len(writable.Graph.Rows) != 4 || &writable.Graph.Rows[0] == &first.Graph.Rows[0] {
+			t.Fatal("expected detached cache hit", err)
+		}
+		writable.Commits[0].OID = "changed"
+		if i, ok := writable.Graph.RowIndex().Lookup("changed"); !ok || i != 0 {
+			t.Fatal("copy retained the original position table")
+		}
+		if i, ok := next.Graph.RowIndex().Lookup(r.Head); !ok || i != 0 {
+			t.Fatal("writable cache hit changed published positions")
+		}
+		cache.Close()
+		if i, ok := before.Lookup(r.Head); !ok || i != 0 {
+			t.Fatal("retiring the cache invalidated an outstanding publication")
+		}
+	})
 	t.Run("PublishedSummaryScopes", func(t *testing.T) {
 		req := WindowRequest{Query: gitread.Query{Tips: []string{r.Head}}, Compact: true, All: true, ShareCommits: true}
 		first, err := ReadWindow(ctx, r, req)
 		if err != nil || len(first.Commits) != 4 || len(first.Commits[0].Parents) != 2 {
 			t.Fatal("missing merge", err)
 		}
-		req.Previous = first.Commits
+		req.Previous = PreviousWindow{Commits: first.Commits, Positions: first.Graph.PublishedCommitIndex(first.Commits)}
 		base := first.Commits[3].OID
 		req.Query.Tips = []string{r.Head, base}
 		binding := gitread.NewBinding(gitread.Executor{})

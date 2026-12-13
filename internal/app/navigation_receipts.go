@@ -256,7 +256,7 @@ func (a *App) reconcileNavigationPage(p *page, windowChanged ...bool) {
 		// Progressive loads replace the first screen without pushing a
 		// new stop. Also share the completed window on this path.
 		n.shareWindow(current)
-		n.visits[n.index] = current.freeze()
+		n.visits[n.index] = n.freeze(current)
 	}
 }
 func (a *App) projectRecent(n *navigationProjection, v navCandidate) {

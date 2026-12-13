@@ -70,7 +70,7 @@ func (p *pane) bindRowKeys(frame historyview.Snapshot) {
 	p.list.Key = func(i int) any { return frame.OID(i) }
 }
 
-func (p *pane) table(c *ui.Context, v historyview.Values, width float32) {
+func (p *pane) table(c *ui.Context, v historyview.Values, width float32, focused bool) {
 	p.bindRowKeys(p.frame)
 	// Deferred table callbacks borrow the mounted snapshot. Check the
 	// captured target before consulting it so a retired event cannot pick
@@ -129,7 +129,7 @@ func (p *pane) table(c *ui.Context, v historyview.Values, width float32) {
 			}
 			switch keys[col] {
 			case "graph":
-				p.graphCell(c, v, row, index)
+				p.graphCell(c, row, index, v.Lanes, v.GraphLaneSpacing)
 			case "subject":
 				line := ui.Row(c).Opacity(opacity).Height(max(18, frame.Style().FontSize+4)).FillWidth().Gap(5).AlignItems(ui.Center)
 				cellWidth := line.Bounds().W
@@ -192,7 +192,9 @@ func (p *pane) table(c *ui.Context, v historyview.Values, width float32) {
 	})
 
 	p.anchor.TrackTable(c, &p.list, table)
-	table = p.focus.Bind(c, table, "table", true)
+	if focused {
+		table.Focus()
+	}
 	table.PointerPosition()
 	table.HandleInput(func(event ui.InputEvent) bool {
 		if event.Kind != ui.InputCommand || event.Text != "selectAll" || !current() {
@@ -227,13 +229,16 @@ func (p *pane) table(c *ui.Context, v historyview.Values, width float32) {
 		p.action(v, historyview.Button, "history-submit", "", "", frame.OID(p.selectedRow), "button", false)
 	}
 }
-func (p *pane) graphCell(c *ui.Context, v historyview.Values, row historyview.Row, index int) {
+
+// table verifies the scene, token, rows and comparison before calling.
+// Button reports use that mounted frame. Painting keeps only the geometry.
+func (p *pane) graphCell(c *ui.Context, row historyview.Row, index, lanes, spacing int) {
 	cell := ui.Box(c.Key(row.Key + ":graph")).Height(max(24, p.frame.Style().FontSize+10)).MarginY(-3).FillWidth().Clip()
 	if cell.Bounds().W > 0 {
 		p.graphViewport = cell.Bounds().W
 		p.graphWindowX = cell.Bounds().X
 	}
-	maxScroll := max(float32(0), historyview.GraphCanvasWidth(v.Lanes, v.GraphLaneSpacing)-p.graphViewport)
+	maxScroll := max(float32(0), historyview.GraphCanvasWidth(lanes, spacing)-p.graphViewport)
 	p.graphScroll.X = min(p.graphScroll.X, maxScroll)
 	cell.HandleInput(func(event ui.InputEvent) bool {
 		dx := event.DX
@@ -248,53 +253,65 @@ func (p *pane) graphCell(c *ui.Context, v historyview.Values, row historyview.Ro
 	})
 	offset := p.graphScroll.X
 	mx, my, over := cell.PointerPosition()
-	xpoint := historyview.GraphLaneX(row.Lane, v.GraphLaneSpacing) - offset
+	xpoint := historyview.GraphLaneX(row.Lane, spacing) - offset
 	hit := over && (mx-xpoint)*(mx-xpoint)+(my-12)*(my-12) <= 49
 	foldHit := over && mx >= xpoint+8 && mx <= xpoint+17 && my >= 5 && my <= 19
+	// Painting can outlive table construction. Capture only this cell's
+	// immutable geometry and style, never the whole history view.
+	nodeLane, laneColor, edges := row.Lane, row.Color, row.Edges
+	focusActive, focused := row.FocusActive, row.Focused
+	head, boundary, canFold, hidden := row.Head, row.Boundary, row.CanFold, row.Hidden > 0
+	// The table clips at the padded column, outside this inner box.
+	// Include its horizontal inset and room for the stroke and antialiasing.
+	margin := c.Theme().Space(2.5) + 4
 	cell.Draw(func(painter *ui.Painter, r ui.Rect) {
 		x := func(lane int) float32 {
-			return r.X + historyview.GraphLaneX(lane, v.GraphLaneSpacing) - offset
+			return r.X + historyview.GraphLaneX(lane, spacing) - offset
 		}
-		for _, edge := range row.Edges {
-			var path ui.Path
-			path.MoveTo(x(edge.From), r.Y+r.H*edge.Start)
-			path.LineTo(x(edge.To), r.Y+r.H*edge.End)
+		// StrokePath consumes the command list synchronously. Reuse its
+		// storage within this paint only, including for wide merges.
+		var path ui.Path
+		for _, edge := range edges {
+			x0, x1 := x(edge.From), x(edge.To)
+			// Keep lines crossing the viewport even if both ends are outside.
+			if max(x0, x1) < r.X-margin || min(x0, x1) > r.X+r.W+margin {
+				continue
+			}
+			path.Reset()
+			path.MoveTo(x0, r.Y+r.H*edge.Start)
+			path.LineTo(x1, r.Y+r.H*edge.End)
 			color, width := edge.Color, float32(1.5)
-			if row.FocusActive {
-				if edge.Focused {
-					// Related paths retain their original branch color and weight.
-				} else {
-					color.A = 90
-				}
+			if focusActive && !edge.Focused {
+				color.A = 90
 			}
 			painter.StrokePath(&path, width, color)
 		}
-		cx, cy := x(row.Lane), r.Y+r.H/2
-		nodeColor := row.Color
-		if row.FocusActive && !row.Focused {
+		cx, cy := x(nodeLane), r.Y+r.H/2
+		nodeColor := laneColor
+		if focusActive && !focused {
 			nodeColor.A = 90
 		}
 		painter.Fill(ui.Rect{X: cx - 4, Y: cy - 4, W: 8, H: 8}, nodeColor, 4)
 		painter.Stroke(ui.Rect{X: cx - 4, Y: cy - 4, W: 8, H: 8}, c.Theme().Background, 4, 1)
-		if row.Head {
-			painter.Stroke(ui.Rect{X: cx - 6, Y: cy - 6, W: 12, H: 12}, row.Color, 6, 1)
+		if head {
+			painter.Stroke(ui.Rect{X: cx - 6, Y: cy - 6, W: 12, H: 12}, laneColor, 6, 1)
 		}
-		if row.CanFold || row.Hidden > 0 {
+		if canFold || hidden {
 			fx := cx + 12
 			painter.Line(fx-3, cy, fx+3, cy, 1.5, c.Theme().Text)
-			if row.Hidden > 0 {
+			if hidden {
 				painter.Line(fx, cy-3, fx, cy+3, 1.5, c.Theme().Text)
 			}
 		}
-		if row.Boundary {
+		if boundary {
 			painter.Fill(ui.Rect{X: cx - 1, Y: r.Y + r.H - 3, W: 2, H: 2}, c.Theme().TextMuted, 1)
 		}
 	})
 	cell.Children(func() {
 		b := ui.ButtonBase(c.Key(row.Key+":select")).Absolute().Left(xpoint-7).Top(5).Size(14, 14).Label(p.frame.Text("提交") + " · " + row.Hash).Tooltip(row.GraphTooltip)
 		if b.Clicked() {
-			if v.ComparisonView != "" {
-				p.action(v, historyview.Button, "history-submit", "", "", row.OID, "button", false)
+			if p.comparisonView != "" {
+				p.action(p.values, historyview.Button, "history-submit", "", "", row.OID, "button", false)
 				return
 			}
 			p.selectedRow = index
@@ -309,7 +326,7 @@ func (p *pane) graphCell(c *ui.Context, v historyview.Values, row historyview.Ro
 		cell.Children(func() {
 			b := ui.ButtonBase(c.Key(row.Key+":fold")).Absolute().Left(xpoint+8).Top(4).Size(10, 16).Label(p.frame.Text("点击折叠支线") + " · " + row.Hash)
 			if b.Clicked() {
-				p.action(v, historyview.Fold, "", "", "", row.OID, "button", !row.Folded)
+				p.action(p.values, historyview.Fold, "", "", "", row.OID, "button", !row.Folded)
 			}
 		})
 	}

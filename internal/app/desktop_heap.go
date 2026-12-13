@@ -11,9 +11,9 @@ import (
 const (
 	largeLiveHeap = 64 << 20
 	smallLiveHeap = 48 << 20
-	highLiveHeap  = 128 << 20
-	midLiveHeap   = 112 << 20
-	reclaimHeap   = 128 << 20
+	highLiveHeap  = 96 << 20
+	midLiveHeap   = 80 << 20
+	reclaimHeap   = 32 << 20
 	closeGrace    = 2 * time.Second
 	largeHeapGC   = 75
 	highHeapGC    = 45
@@ -42,7 +42,8 @@ func (h *desktopHeap) lastRepositoryClosed() {
 }
 
 // Consume an empty-workspace request at most once. A reopen invalidates it,
-// including when another command is still being prepared.
+// including when another command is still being prepared. Use the current
+// committed heap here. A closed history may fill it until the next GC.
 func (h *desktopHeap) plan(now time.Time, open, busy bool, live, heap uint64) (percent int, reclaim bool) {
 	if !h.enabled {
 		return

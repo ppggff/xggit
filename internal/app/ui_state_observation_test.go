@@ -92,23 +92,28 @@ func TestObservationQueryPreservesNilAndCopiedOwner(t *testing.T) {
 	}
 }
 
-// The compact fence encodes these four fields in registry order. Guard that
-// contract if a new field is added to the observed builtin command schema.
+// Compare against the public registry rather than trusting the compact
+// projection to contain every builtin or preserve its order.
 func TestBuiltinObservationFenceFields(t *testing.T) {
 	a := stateScaleFixture("history", 3)
 	for _, language := range []string{"en", "zh-Hans"} {
 		a.prefs.Language = language
 		state := a.observeUIState(false)
-		for _, spec := range state.Commands {
-			if spec.Definition.Origin != "builtin" {
-				continue
-			}
-			want := UICommandSpec{ID: spec.ID, Title: spec.Title, Disabled: spec.Disabled, Definition: UICommandDefinitionInfo{Origin: "builtin", Kind: spec.Definition.Kind}}
-			if !reflect.DeepEqual(spec, want) {
-				t.Fatalf("new builtin field requires observation: %s", spec.ID)
+		if state.Commands != nil {
+			t.Fatal("private observation exposed a partial catalog")
+		}
+		fields := a.commandObservationSpecs()
+		full := a.UIState()
+		if len(fields.builtins) == 0 || len(fields.builtins) != commandObservationCount() || len(full.Commands) != len(fields.builtins) || fields.users == nil || len(fields.users) != 0 {
+			t.Fatal("missing builtin or changed empty user array")
+		}
+		for i, spec := range full.Commands {
+			want := [4]string{spec.ID, spec.Title, spec.Definition.Kind, spec.Disabled}
+			if spec.Definition.Origin != "builtin" || fields.builtins[i] != want {
+				t.Fatalf("builtin observation differs for %s at %d", spec.ID, i)
 			}
 		}
-		if state.Token != a.UIState().Token {
+		if state.Token != full.Token {
 			t.Fatal("public state and compact fence disagree")
 		}
 	}

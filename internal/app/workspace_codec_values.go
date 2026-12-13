@@ -18,6 +18,10 @@ import themeedit "xggit/internal/themeedit"
 import viewstate "xggit/internal/viewstate"
 
 func encodeState(v workspaceState) workspacesnapshot.State {
+	return encodeStateWithSessions(v, encodeAppSavedSession)
+}
+
+func encodeStateWithSessions(v workspaceState, session func(savedSession) workspacesnapshot.AppSavedSession) workspacesnapshot.State {
 	var out workspacesnapshot.State
 	out.TabLayouts = snapshotMap(v.TabLayouts, func(v tabLayout) workspacesnapshot.AppTabLayout {
 		return workspacesnapshot.AppTabLayout{Primary: encodeUiTableLayout(v.Primary), Files: encodeUiTableLayout(v.Files), DiffSplit: v.DiffSplit, PaneSplit: v.PaneSplit, CommitInfoHeight: v.CommitInfoHeight}
@@ -25,9 +29,9 @@ func encodeState(v workspaceState) workspacesnapshot.State {
 	out.Notifications = snapshotSlice(v.Notifications, func(v0 notificationRecord) workspacesnapshot.AppNotificationRecord {
 		return encodeAppNotificationRecord(v0)
 	})
-	out.SourceReadings = snapshotMap(v.SourceReadings, func(v0 savedSession) workspacesnapshot.AppSavedSession { return encodeAppSavedSession(v0) })
+	out.SourceReadings = snapshotMap(v.SourceReadings, session)
 	out.Version = v.Version
-	out.Sessions = snapshotSlice(v.Sessions, func(v0 savedSession) workspacesnapshot.AppSavedSession { return encodeAppSavedSession(v0) })
+	out.Sessions = snapshotSlice(v.Sessions, session)
 	out.ActiveRepo = v.ActiveRepo
 	out.Panels = encodeAppSavedPanels(v.Panels)
 	out.Inputs = snapshotMap(v.Inputs, func(v0 inputPosition) workspacesnapshot.AppInputPosition { return encodeAppInputPosition(v0) })
@@ -275,6 +279,7 @@ func decodeAppSavedTrail(v workspacesnapshot.AppSavedTrail) savedTrail {
 	var out savedTrail
 	out.Visits = snapshotSlice(v.Visits, func(v0 workspacesnapshot.AppSavedPage) savedPage { return decodeAppSavedPage(v0) })
 	out.Index = v.Index
+	out.shareDecodedTips()
 	return out
 }
 func encodeAppSavedUndo(v savedUndo) workspacesnapshot.AppSavedUndo {

@@ -1,7 +1,6 @@
 package app
 
 import (
-	"reflect"
 	"slices"
 	"sort"
 	"xggit/internal/gitread"
@@ -22,15 +21,14 @@ type pageObservationCache struct {
 }
 
 func sameObservedQuery(a, b gitread.Query) bool {
-	if !slices.Equal(a.Exact, b.Exact) || !slices.Equal(a.Tips, b.Tips) || !reflect.DeepEqual(a.Filters, b.Filters) {
-		return false
-	}
-	// Preserve nil versus empty: it remains observable in the complete JSON.
-	if (a.Exact == nil) != (b.Exact == nil) || (a.Tips == nil) != (b.Tips == nil) {
-		return false
-	}
-	a.Exact, b.Exact, a.Tips, b.Tips, a.Filters, b.Filters = nil, nil, nil, nil, nil, nil
-	return reflect.DeepEqual(a, b)
+	// The complete state distinguishes null from [] and observes array
+	// order. Compare every value, including edits to an existing slice.
+	return a.Order == b.Order && a.Skip == b.Skip && a.Limit == b.Limit &&
+		a.Text == b.Text && a.Kind == b.Kind && a.Path == b.Path &&
+		a.Since == b.Since && a.Until == b.Until && a.Follow == b.Follow && a.Regexp == b.Regexp &&
+		(a.Exact == nil) == (b.Exact == nil) && (a.Tips == nil) == (b.Tips == nil) &&
+		(a.Filters == nil) == (b.Filters == nil) && slices.Equal(a.Filters, b.Filters) &&
+		slices.Equal(a.Tips, b.Tips) && slices.Equal(a.Exact, b.Exact)
 }
 
 func (c *pageObservationCache) observeQuery(p *page) {
@@ -73,19 +71,36 @@ func (c *pageObservationCache) fingerprints(p *page) (string, string) {
 
 func (a *App) uiStateToken() UIStateToken { return a.observeUIState(false).Token }
 
-// Builtin schemas/contracts are immutable after registration, not live model
-// state. Observe their dynamic availability without cloning those schemas.
-// Public ui.commands and ui.state continue to return the complete catalog.
-func (a *App) commandObservationSpecs() []UICommandSpec {
+// Builtins contribute only these four fields, in registry order, to the
+// state fingerprint. User definitions retain their full dynamic schema.
+type commandObservation struct {
+	builtins [][4]string // ID, localized title, kind, disabled reason
+	users    []UICommandSpec
+}
+
+func (o commandObservation) count() int { return len(o.builtins) + len(o.users) }
+
+// The panel and navigator need labels and live availability, without a copy
+// of every command's parameter tree and result contracts.
+func (o commandObservation) choice(i int) (id, title, disabled string) {
+	if i < len(o.builtins) {
+		row := o.builtins[i]
+		return row[0], row[1], row[3]
+	}
+	user := &o.users[i-len(o.builtins)]
+	return user.ID, user.Title, user.Disabled
+}
+
+func (a *App) commandObservationSpecs() commandObservation {
 	n := commandObservationCount()
-	out := make([]UICommandSpec, 0, n)
+	builtins := make([][4]string, n)
 	for i := range n {
 		d := commandObservationDefinition(i)
 		kind := "action"
 		if d.handler.query() {
 			kind = "query"
 		}
-		out = append(out, UICommandSpec{ID: d.ID, Title: a.tr(d.Title), Disabled: a.commandDisabled(d), Definition: UICommandDefinitionInfo{Origin: "builtin", Kind: kind}})
+		builtins[i] = [4]string{d.ID, a.tr(d.Title), kind, a.commandDisabled(d)}
 	}
-	return append(out, a.userCommandSpecs()...)
+	return commandObservation{builtins: builtins, users: a.userCommandSpecs()}
 }

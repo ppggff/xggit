@@ -47,6 +47,13 @@ func TestLoadedFilterMatchesGitAndKeepsPagination(t *testing.T) {
 	if base == nil {
 		t.Fatal("full local history did not qualify")
 	}
+	// The first and last records alone cannot certify a complete body set.
+	mixed := full
+	mixed.Commits = slices.Clone(full.Commits)
+	mixed.Commits[1].SummaryOnly = true
+	if RememberLoadedFilter(ctx, repo, stamp, req, mixed) != nil {
+		t.Fatal("mixed window accepted as full text")
+	}
 	for _, tc := range []struct{ kind, text string }{
 		{"提交信息", "CaChE"}, {"提交信息", "你好"}, {"提交信息", "unknown"},
 		{"提交", "cache"}, {"提交", "commit@example"}, {"提交", "mapped name"}, {"提交", "checkpoint"},
@@ -57,6 +64,19 @@ func TestLoadedFilterMatchesGitAndKeepsPagination(t *testing.T) {
 			q.Kind, q.Text = tc.kind, tc.text
 			request := WindowRequest{All: all, Query: q}
 			got, ok := base.Read(ctx, repo, request)
+			if ok && got.More {
+				if cap(got.Commits) != len(got.Commits) {
+					t.Fatal("filtered prefix has unused capacity", tc)
+				}
+				rest, more, err := got.Index.Read(ctx, len(got.Commits), 0)
+				if err != nil || more || len(got.Commits)+len(rest) != got.Index.Len() {
+					t.Fatal("cannot continue a filtered prefix", tc, err)
+				}
+				complete, ok := base.Read(ctx, repo, WindowRequest{All: true, Query: q})
+				if !ok || !gitread.EqualCommitWindows(append(got.Commits, rest...), complete.Commits) {
+					t.Fatal("pagination changed the complete filtered order", tc)
+				}
+			}
 			want, err := ReadWindow(ctx, repo, request)
 			if err != nil || !ok || got.More != want.More || got.Index.Len() != want.Index.Len() || !reflect.DeepEqual(got.Commits, want.Commits) {
 				t.Fatalf("%+v all=%v: want %+v (%v) got %+v (%v) err=%v", tc, all, want.Commits, want.More, got.Commits, got.More, err)
@@ -72,10 +92,19 @@ func TestLoadedFilterMatchesGitAndKeepsPagination(t *testing.T) {
 	if _, ok := base.Read(ctx, repo, WindowRequest{All: true, Query: gitread.Query{Tips: req.Query.Tips, Kind: "提交信息", Text: "cache"}}); !ok {
 		t.Fatal("message search missed the loaded window")
 	}
-	if slices.ContainsFunc(gitread.Diagnostics(), func(entry gitread.Diagnostic) bool {
-		return entry.Repository == gitread.DiagnosticRepository(dir) && entry.ID > last && entry.Operation == "log"
-	}) {
-		t.Fatal("message search read history again")
+	id := gitread.DiagnosticRepository(repo.Path)
+	observed := false
+	for _, entry := range gitread.Diagnostics() {
+		if entry.Repository != id || entry.ID <= last {
+			continue
+		}
+		observed = true
+		if entry.Operation == "log" {
+			t.Fatal("message search read history again")
+		}
+	}
+	if id == "" || !observed {
+		t.Fatal("missing diagnostics for the loaded history source")
 	}
 	q := req.Query
 	q.Kind, q.Text, q.Regexp = "提交信息", "cache", true

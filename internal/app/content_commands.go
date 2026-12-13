@@ -79,7 +79,7 @@ func (a *App) contentUIState(p *page) *UIContentState {
 			}
 		}
 	}
-	v := &UIContentState{Sides: []UIContentSide{}}
+	v := &UIContentState{Sides: make([]UIContentSide, 0, len(targets))}
 	for _, target := range targets {
 		view, err := p.body.ReaderView(target, reading)
 		if err != nil {

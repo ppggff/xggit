@@ -75,3 +75,54 @@ func TestFuzzyScoreAndRunePositionsMatchGreedyRanking(t *testing.T) {
 		}
 	}
 }
+
+func TestASCIILoweringKeepsUnicodeAndBadBytes(t *testing.T) {
+	raw := make([]byte, 256)
+	for i := range raw {
+		raw[i] = byte(i)
+	}
+	for _, s := range []string{string(raw), "AZ[\\]^_az/.:09", "xKİØΣß说明\xff123", "😀Á١B"} {
+		want := []rune(strings.ToLower(s))
+		got := Text(nil).AppendLower(s)
+		if !slices.Equal(got, want) {
+			t.Fatal("case mapping changed", s)
+		}
+		for _, term := range []string{"a", "Ø说", "说明\uFFFD", "xk", "az0", "1", "a١b"} {
+			q := Text(nil).AppendLower(term)
+			j := 0
+			for _, r := range want {
+				if j < len(q) && r == q[j] {
+					j++
+				}
+			}
+			if !slices.Equal(q.RemainingAfter(s), q[j:]) {
+				t.Fatal("wrong suffix", term)
+			}
+		}
+	}
+}
+
+func TestContiguousWordBoundaryKeepsEarliestWinningSpan(t *testing.T) {
+	for _, tc := range []struct{ text, term string }{
+		{"xa.b-ab-ab", "ab"},
+		{"xABC ΔABC  abc.abc", "abc"},
+		{"a___b a b /ab ab", "ab"},
+		{"Aİ.KK-kk  KK", "kk"},
+		{"١A ٢A .A", "a"},
+		{"xfix" + strings.Repeat("-", 300) + "fix", "fix"},
+		{strings.Repeat("字", 270) + "/中文 中文", "中文"},
+		{"a☃→x☃ x☃", "x☃"},
+		{"\xffα2 \ufffdα2", "�α2"},
+		{"1a-2a-3a/ab", "a"},
+		{"a b/c a/bc!abc", "abc"},
+		{"abc abc", "abc"},
+		{"no word", ""},
+	} {
+		want, positions := reference(tc.text, tc.term)
+		got, hits, ok := Field(tc.text, tc.term)
+		rank, matched := Score(tc.text, tc.term)
+		if want != got || got != rank || ok != (want >= 0) || ok != matched || !slices.Equal(hits, positions) {
+			t.Fatalf("%q / %q got %d %v want %d %v", tc.text, tc.term, got, hits, want, positions)
+		}
+	}
+}

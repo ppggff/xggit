@@ -90,7 +90,7 @@ func historyProjection(p *page) *historyProjectionState {
 	}
 	if rowsChanged {
 		r.rows, r.count = first, len(p.graph.Rows)
-		r.index = graph.IndexRows(p.graph.Rows)
+		r.index = p.graph.RowIndex()
 	}
 	return r
 }

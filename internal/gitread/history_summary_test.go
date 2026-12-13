@@ -33,6 +33,49 @@ func TestSummarySubjectMatchesFirstParagraph(t *testing.T) {
 	}
 }
 
+// A prefix can outlive a canceled continuation. It must be complete for
+// display, but must never stand in for validated records or cached bodies.
+func TestPreviewSummariesAreNeverReused(t *testing.T) {
+	dir, git := fixture(t)
+	git("commit", "--allow-empty", "-qm", "base")
+	git("commit", "--allow-empty", "-qm", "tip", "-m", "body")
+	ctx := t.Context()
+	repo, err := Open(ctx, dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	index, err := repo.HistoryIndex(ctx, Query{Tips: []string{repo.Head}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	last := uint64(0)
+	for _, e := range Diagnostics() {
+		last = max(last, e.ID)
+	}
+	rows, err := index.ReadPreviewSummaries(ctx, 0, 1)
+	if err != nil || len(rows) != 1 || rows[0].originalSummary || !rows[0].SummaryOnly || rows[0].OID != repo.Head || rows[0].Message != "tip" {
+		t.Fatal("unexpected preview", rows, err)
+	}
+	var ops []string
+	for _, e := range Diagnostics() {
+		if e.ID > last && e.Repository == DiagnosticRepository(index.path) {
+			ops = append(ops, e.Operation)
+		}
+	}
+	if !slices.Equal(ops, []string{"log"}) {
+		t.Fatal("extra preview probes", ops)
+	}
+	full, err := repo.CompleteCommit(ctx, rows[0])
+	if err != nil || full.Message != "tip\n\nbody" || full.SummaryOnly {
+		t.Fatal(full, err)
+	}
+	rows[0].Message = "changed"
+	final, err := index.ReadSummaries(ctx, 0, index.Len(), rows)
+	if err != nil || len(final) != 2 || final[0].Message != "tip" || !final[0].originalSummary {
+		t.Fatal("preview replaced validated record", final, err)
+	}
+}
+
 func TestSummaryReuseRequiresTwoCleanProbes(t *testing.T) {
 	cfg := SSHConfig{Host: "history.test"}
 	b := NewBinding(Executor{SSH: cfg})
@@ -153,6 +196,10 @@ func TestLocalSummaryReuseTracksParentsAndEncoding(t *testing.T) {
 		if err != nil || len(rows) != 1 || !slices.Equal(rows[0].Parents, wantParents) || rows[0].Message != subject || rows[0].originalSummary != reusable {
 			t.Fatalf("unexpected summary or provenance: %+v, %v", rows, err)
 		}
+		display, _, err := r.BranchHistoryForDisplay(ctx, Query{Tips: []string{r.Head}}, 1)
+		if err != nil || len(display) == 0 || !EqualCommitWindows(rows, display[:1]) {
+			t.Fatalf("single walk lost local provenance or Git subject: %+v, %v", display, err)
+		}
 		previous = rows
 	}
 	parents := []string{parent}
@@ -205,13 +252,13 @@ func TestPublishedSummariesCheckOrderSourceAndReplacement(t *testing.T) {
 	} {
 		previous := slices.Clone(rows)
 		change(previous)
-		got, index, err := h.PublishedSummaries(ctx, previous)
+		got, index, err := h.PublishedSummaries(ctx, previous, nil)
 		if err != nil || !EqualCommitWindows(got, rows) || &got[0] == &previous[0] || index == h || &index.ids[0] == &h.ids[0] {
 			t.Fatal("shared an incompatible window or changed the first index", err)
 		}
 	}
 	partial := []Commit{rows[2], rows[0]}
-	got, _, err := h.PublishedSummaries(ctx, partial)
+	got, _, err := h.PublishedSummaries(ctx, partial, nil)
 	if err != nil || !EqualCommitWindows(got, rows) || &got[0].Parents[0] != &rows[0].Parents[0] {
 		t.Fatal("partial overlap lost Git order or immutable parent list", err)
 	}
@@ -219,18 +266,18 @@ func TestPublishedSummariesCheckOrderSourceAndReplacement(t *testing.T) {
 		t.Fatal("kept a larger backing array")
 	}
 	git("replace", r.Head, rows[2].OID)
-	replaced, _, err := h.PublishedSummaries(ctx, rows)
+	replaced, _, err := h.PublishedSummaries(ctx, rows, nil)
 	if err != nil || len(replaced) != 3 || replaced[0].Message != "base" || len(replaced[0].Parents) != 0 || replaced[0].originalSummary {
 		t.Fatal("ignored replacement with the same traversal IDs", err)
 	}
 	git("replace", "-d", r.Head)
-	got, _, err = h.PublishedSummaries(ctx, replaced)
+	got, _, err = h.PublishedSummaries(ctx, replaced, nil)
 	if err != nil || !EqualCommitWindows(got, rows) {
 		t.Fatal("replacement survived removal", err)
 	}
 	cancelled, cancel := context.WithCancel(ctx)
 	cancel()
-	if got, index, err := h.PublishedSummaries(cancelled, rows); !errors.Is(err, context.Canceled) || got != nil || index != nil {
+	if got, index, err := h.PublishedSummaries(cancelled, rows, nil); !errors.Is(err, context.Canceled) || got != nil || index != nil {
 		t.Fatal("canceled window published results", err)
 	}
 }
@@ -312,7 +359,7 @@ func TestSummaryAuthorCachePreservesExactValues(t *testing.T) {
 		fmt.Fprintf(&raw, "%040x\x00\x00%s\x001\x00title\x00", i, name)
 	}
 	var got []string
-	err := scanSummaries(strings.NewReader(raw.String()), nil, nil, func(_ int, c Commit) error {
+	err := scanSummaries(strings.NewReader(raw.String()), nil, summarySlots{}, func(_ int, c Commit) error {
 		got = append(got, c.Author)
 		return nil
 	})

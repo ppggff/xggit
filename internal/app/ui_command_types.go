@@ -4,6 +4,8 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"sync"
+
 	"xggit/internal/gitread"
 	"xggit/internal/operation"
 )
@@ -256,30 +258,49 @@ type uiCommandArgs struct {
 
 func uiBool(v bool) *bool     { return &v }
 func uiText(v string) *string { return &v }
+
+// Only the struct storage is pooled. Callers own the encoded JSON.
+type commandArgumentBuffer struct {
+	uiCommandArgs
+	Line string `json:"line"`
+}
+
+var argumentBuffers = sync.Pool{New: func() any { return new(commandArgumentBuffer) }}
+
 func commandArguments(v uiCommandArgs) json.RawMessage {
-	// Clearing the mounted Go To field sends an explicit empty line. Other
-	// commands can omit line entirely.
-	if v.Line == "" && v.present["line"] {
-		data, _ := json.Marshal(struct {
-			uiCommandArgs
-			Line string `json:"line"`
-		}{uiCommandArgs: v})
-		return data
-	}
-	data, _ := json.Marshal(&v)
+	data, _ := encodeCommandArguments(v, false)
 	return data
 }
 
-// Control keys hash the same JSON as preferenceKey(v). A cleared line is
-// the one case where the command wire format includes an extra field.
 func controlArguments(v uiCommandArgs) (json.RawMessage, string) {
-	data := commandArguments(v)
-	if v.Line == "" && v.present["line"] {
-		return data, preferenceKey(v)
-	}
-	sum := sha256.Sum256(data)
-	return data, hex.EncodeToString(sum[:])
+	return encodeCommandArguments(v, true)
 }
+
+func encodeCommandArguments(v uiCommandArgs, control bool) (json.RawMessage, string) {
+	buf := argumentBuffers.Get().(*commandArgumentBuffer)
+	buf.uiCommandArgs = v
+	var data []byte
+	var key string
+	if v.Line == "" && v.present["line"] {
+		// Clearing the mounted Go To field sends an explicit empty line.
+		// Control keys still hash the ordinary encoding with line omitted.
+		data, _ = json.Marshal(buf)
+		if control {
+			key = preferenceKey(&buf.uiCommandArgs)
+		}
+	} else {
+		data, _ = json.Marshal(&buf.uiCommandArgs)
+		if control {
+			sum := sha256.Sum256(data)
+			key = hex.EncodeToString(sum[:])
+		}
+	}
+	// Do not retain a page, draft, selection, or connection argument between calls.
+	*buf = commandArgumentBuffer{}
+	argumentBuffers.Put(buf)
+	return data, key
+}
+
 func (a *App) invokeCommand(id, source string, args uiCommandArgs) UICommandResult {
 	return a.invokeRawCommand(id, source, commandArguments(args))
 }

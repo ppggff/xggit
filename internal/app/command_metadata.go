@@ -32,18 +32,15 @@ func commandDefinitionInfo(d commandDefinition) UICommandDefinitionInfo {
 	return v
 }
 
-// Keep nested object[] fields detached and localized, just like top-level
-// fields. Consumers may inspect metadata without modifying future queries.
-func (a *App) commandParameters(src []UIParameter) []UIParameter {
-	if src == nil {
-		return nil
-	}
-	out := make([]UIParameter, len(src))
-	for i, p := range src {
+// The caller owns the deep copy returned by commandDefinitionAt or
+// findCommand. Localize its fields in place, including nested object arrays.
+func (a *App) localizeCommandParameters(params []UIParameter) {
+	for i := range params {
+		p := &params[i]
 		p.Title = a.tr(p.Title)
-		p.Enum = append([]string(nil), p.Enum...)
-		p.Fields = a.commandParameters(p.Fields)
-		out[i] = p
+		if len(p.Enum) == 0 {
+			p.Enum = nil
+		}
+		a.localizeCommandParameters(p.Fields)
 	}
-	return out
 }

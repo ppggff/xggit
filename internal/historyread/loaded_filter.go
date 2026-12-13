@@ -16,10 +16,22 @@ type LoadedFilter struct {
 }
 
 func RememberLoadedFilter(ctx context.Context, repo *gitread.Repo, stamp string, req WindowRequest, w WindowResult) *LoadedFilter {
-	if len(w.Commits) > 0 && w.Commits[0].SummaryOnly {
+	if stamp == "" || !req.Query.BranchTraversal() || req.Query.Follow || w.Start != 0 || !w.Index.TotalKnown() {
 		return nil
 	}
-	if stamp == "" || !req.Query.BranchTraversal() || req.Query.Follow || w.Start != 0 || !w.Index.TotalKnown() || repo.LoadedHistoryStamp(ctx) != stamp {
+	// A small initial batch may contain bodies even when subsequent pages
+	// are summaries. Never search that mixed window as complete text. For
+	// partial windows we only retain a stamp, so inspect just the last row.
+	rows := w.Commits
+	if w.More && len(rows) > 0 {
+		rows = rows[len(rows)-1:]
+	}
+	for i := range rows {
+		if rows[i].SummaryOnly {
+			return nil
+		}
+	}
+	if repo.LoadedHistoryStamp(ctx) != stamp {
 		return nil
 	}
 	base := &LoadedFilter{repo: repo, stamp: stamp, index: w.Index}
@@ -42,19 +54,15 @@ func (b *LoadedFilter) Read(ctx context.Context, repo *gitread.Repo, req WindowR
 	if b == nil || repo != b.repo || len(b.commits) != b.index.Len() || req.RestoreCount != 0 || len(req.Anchors)+len(req.Prefix) != 0 || !CanFilterLoaded(req.Query) || repo.LoadedHistoryStamp(ctx) != b.stamp {
 		return WindowResult{}, false
 	}
-	commits, index, err := repo.FilterLoadedHistory(ctx, req.Query, b.index, b.commits)
+	limit := req.AutoLimit
+	if req.All {
+		limit = -1
+	}
+	commits, index, err := repo.FilterLoadedHistory(ctx, req.Query, b.index, b.commits, limit)
 	if err != nil || index == nil || req.Query.Kind == "提交" && req.Query.Text != "" && repo.LoadedHistoryStamp(ctx) != b.stamp {
 		return WindowResult{}, false
 	}
-	count := len(commits)
-	if !req.All && req.AutoLimit != -1 && (req.AutoLimit <= 0 || count > req.AutoLimit) {
-		batch := req.Query.Limit
-		if batch <= 0 || batch > 1000 {
-			batch = 200
-		}
-		commits = commits[:min(count, batch)]
-	}
-	w, err := layoutWindow(ctx, WindowResult{Commits: commits, Index: index, More: len(commits) < count}, req.Folds)
+	w, err := req.layoutWindow(ctx, WindowResult{Commits: commits, Index: index, More: len(commits) < index.Len()}, req.Folds)
 	return w, err == nil
 }
 

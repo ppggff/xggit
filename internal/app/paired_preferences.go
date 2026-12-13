@@ -1,7 +1,6 @@
 package app
 
 import (
-	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
@@ -42,7 +41,7 @@ func (a *App) preparePairedPreferenceSnapshot(stored prefs) (*pairedPreferenceSn
 	}
 	w.persisted = true
 	v := &pairedPreferenceSnapshot{store: w.store, before: before}
-	if err = json.Unmarshal(before, &v.after); err != nil {
+	if err = v.after.UnmarshalJSON(before); err != nil {
 		return nil, err
 	}
 	if v.settingsAfter, err = a.preferenceData(stored); err != nil {
@@ -59,7 +58,7 @@ func (a *App) writePairedPreferenceSnapshot(v *pairedPreferenceSnapshot) error {
 	if v == nil || a.resume == nil || a.resume.blocked || a.resume.store != v.store {
 		return fmt.Errorf("原配对快照存储已变化")
 	}
-	after, err := json.Marshal(v.after)
+	after, err := v.after.marshalSnapshot(len(v.before))
 	if err != nil {
 		return err
 	}

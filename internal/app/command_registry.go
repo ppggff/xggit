@@ -293,16 +293,26 @@ func cloneCommandDefinition(d commandDefinition) commandDefinition {
 	d.Definition.Contract = d.Definition.Contract.clone()
 	return d
 }
+
+// Expose one detached definition or a membership bit, never the registry
+// map or the parameter slices owned by the registered command.
+func commandDefinitionAt(i int) commandDefinition {
+	return cloneCommandDefinition(builtinCommandRegistry.definitions[i])
+}
+func builtinCommandExists(id string) bool {
+	_, ok := builtinCommandRegistry.byID[id]
+	return ok
+}
 func commandDefinitions() []commandDefinition {
 	out := make([]commandDefinition, len(builtinCommandRegistry.definitions))
-	for i, d := range builtinCommandRegistry.definitions {
-		out[i] = cloneCommandDefinition(d)
+	for i := range out {
+		out[i] = commandDefinitionAt(i)
 	}
 	return out
 }
 func findCommand(id string) (commandDefinition, bool) {
 	if index, ok := builtinCommandRegistry.byID[id]; ok {
-		return cloneCommandDefinition(builtinCommandRegistry.definitions[index]), true
+		return commandDefinitionAt(index), true
 	}
 	return commandDefinition{}, false
 }

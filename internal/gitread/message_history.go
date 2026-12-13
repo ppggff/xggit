@@ -2,6 +2,7 @@ package gitread
 
 import (
 	"context"
+	"crypto/sha256"
 	"errors"
 	"fmt"
 	"io"
@@ -14,7 +15,7 @@ func (q Query) MessageTraversal() bool {
 }
 func (h *HistoryIndex) TotalKnown() bool { return h != nil && !h.prefixOnly }
 func (h *HistoryIndex) ExtendsPrefix(prefix *HistoryIndex) bool {
-	return h.TotalKnown() && prefix != nil && prefix.prefixOnly && len(h.ids) >= len(prefix.ids) && slices.Equal(h.ids[:len(prefix.ids)], prefix.ids)
+	return h.TotalKnown() && prefix != nil && prefix.prefixOnly && h.Len() >= len(prefix.ids) && slices.Equal(h.idRange(0, len(prefix.ids)), prefix.ids)
 }
 
 // Resolve obtains the complete traversal for commands such as locate, continue
@@ -59,7 +60,7 @@ func (r *Repo) MessageHistory(ctx context.Context, q Query, prefixStamp string, 
 	}
 	var records []Commit
 	err = streamHistoryCommand(ctx, r.Path, args, nil, func(out io.Reader) error {
-		return scanHistoryCommits(out, func(c Commit) {
+		return scanHistoryCommits(out, nil, func(c Commit) {
 			c.Shallow = h.shallow[c.OID]
 			h.ids = append(h.ids, c.OID)
 			if prefix {
@@ -102,13 +103,9 @@ func (r *Repo) MessageMatchesCommit(ctx context.Context, q Query, id string) (bo
 	return len(v) > 0, err
 }
 func (r *Repo) MessageHistoryStamp(ctx context.Context) string {
-	refs := r.BranchHistoryStamp(ctx)
+	refs, config := r.historySource(ctx, true)
 	if refs == "" {
 		return ""
 	}
-	config, err := r.effectiveConfigDigest(r.Context(ctx))
-	if err != nil {
-		return ""
-	}
-	return fmt.Sprintf("%s:%x", refs, config)
+	return fmt.Sprintf("%s:%x", refs, sha256.Sum256(config))
 }

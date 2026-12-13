@@ -2,7 +2,6 @@ package app
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 
 	"xggit/internal/catalogstate"
@@ -185,7 +184,7 @@ func (a *App) prepareCatalogSourcePanel(v *catalogSourceIntent, p *catalogSource
 		p.state.Focus = catalogstate.RemapInputKey(p.state.Focus, rename.from, rename.to)
 	}
 	var err error
-	p.data, err = json.Marshal(p.state)
+	p.data, err = p.state.marshalSnapshot(len(p.data))
 	return err
 }
 

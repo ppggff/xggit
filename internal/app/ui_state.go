@@ -389,10 +389,32 @@ func uiStateFingerprint(v any) [sha256.Size]byte {
 	return sum
 }
 
-// Only full public queries detach the large semantic collections. Internal
-// command fences use their content fingerprints and never return this projection.
+type uiObservationMode uint8
+
+const (
+	observeTokenOnly uiObservationMode = iota
+	observeForPanel
+	observePublicState
+)
+
+type pageCollections struct{ Query, Selected string }
+
+// Keep the normalized state and large collection fingerprints together.
+// The public query replaces summaries with independently owned values.
+type uiStateObservation struct {
+	State       UIStateSnapshot
+	Collections []pageCollections
+	Builtins    [][4]string
+}
+
 func (a *App) observeUIState(full bool) UIStateSnapshot {
-	type pageCollections struct{ Query, Selected string }
+	if full {
+		return a.observeState(observePublicState).State
+	}
+	return a.observeState(observeTokenOnly).State
+}
+
+func (a *App) observeState(mode uiObservationMode) uiStateObservation {
 	var collections []pageCollections
 	var pages []*page
 	var pageOwners []*session
@@ -405,14 +427,22 @@ func (a *App) observeUIState(full bool) UIStateSnapshot {
 	if a.prefs.Layout == 1 {
 		columns = 1
 	}
-	v := UIStateSnapshot{Collaboration: a.collaborationUIState(), Restart: a.restartUIState(), UserShortcuts: a.userShortcutState(), CommandSequences: a.sequenceState(), CommandForm: a.commandFormState(), ExportNotice: a.exportNotice, Notifications: a.notificationUIState(), SettingsSession: a.settingsSession, CommandOutput: UICommandOutputState{ProjectionToken: a.commandOutputToken(), Bytes: len(runtime.panel.resultJSON), PreviewLimit: commandPreviewBytes, Limited: runtime.panel.outputLimited, Expanded: runtime.panel.outputExpanded}, Focus: a.keyboardSnapshot(), Themes: a.themeSummaries(a.prefs.Language), ThemePreview: a.themeEditor.Open && a.themeEditor.Preview, SSHProbe: SSHProbeState{a.sshProbeFor, a.sshProbeInfo, a.sshProbe.busy, a.sshProbe.err}, SSHConnections: a.sshConnections(), Git: a.gitUIState(), AppVersion: buildinfo.Version, Build: buildinfo.Build, Channel: buildinfo.Channel, Version: UICommandSchema, Repositories: []UIRepositoryState{}, Jobs: []UIJobState{}, Commands: commands, Error: a.applicationError(),
+	v := UIStateSnapshot{Collaboration: a.collaborationUIState(), Restart: a.restartUIState(), UserShortcuts: a.userShortcutState(), CommandSequences: a.sequenceState(), CommandForm: a.commandFormState(), ExportNotice: a.exportNotice, Notifications: a.notificationUIState(), SettingsSession: a.settingsSession, CommandOutput: UICommandOutputState{ProjectionToken: a.commandOutputToken(), Bytes: len(runtime.panel.resultJSON), PreviewLimit: commandPreviewBytes, Limited: runtime.panel.outputLimited, Expanded: runtime.panel.outputExpanded}, Focus: a.keyboardSnapshot(), Themes: a.themeSummaries(a.prefs.Language), ThemePreview: a.themeEditor.Open && a.themeEditor.Preview, SSHProbe: SSHProbeState{a.sshProbeFor, a.sshProbeInfo, a.sshProbe.busy, a.sshProbe.err}, SSHConnections: a.sshConnections(), Git: a.gitUIState(), AppVersion: buildinfo.Version, Build: buildinfo.Build, Channel: buildinfo.Channel, Version: UICommandSchema, Repositories: make([]UIRepositoryState, 0, a.sessions.Len()), Jobs: []UIJobState{}, Commands: commands.users, Error: a.applicationError(),
 		Layout:         UILayoutState{InterfaceZoom: interfaceZoom(a.prefs.InterfaceZoom), Typefaces: cloneInterfaceFonts(a.prefs.Typefaces), TitlebarToken: a.titlebarSettingsToken(), ToolbarSlots: titlebar.SlotCount(a.prefs.ToolbarSlots), ToolbarActions: a.toolbarActionStates(), ToolbarFixedActions: toolbarStates(a.fixedToolbarActions()), ToolbarRecentActions: toolbarStates(a.recentToolbarActions()), Font: a.prefs.Font, FontSize: a.prefs.FontSize, TabSize: a.prefs.TabSize, SidebarVisible: !a.sidebarHidden(), SidebarPreferredVisible: !a.prefs.SidebarHidden, SidebarWidth: a.prefs.Sidebar, HistoryHeight: a.prefs.History, GraphLaneSpacing: historyview.NormalizeGraphLaneSpacing(a.prefs.GraphLaneSpacing), FilesWidth: a.prefs.Files, Theme: a.prefs.Theme, Language: language(a.prefs.Language), ListHoverDisabled: slices.Clone(a.prefs.ListHoverDisabled), DiffMarkerPosition: normalizedDiffMarkerPosition(a.prefs.DiffMarkerPosition), DiffColumns: columns, Wrap: a.prefs.Wrap, DiffWrap: a.prefs.Wrap, SourceWrap: sourceWrapValue(a.prefs.Wrap, a.prefs.SourceWrap), BlameWrap: a.prefs.BlameWrap, SearchContextWrap: a.prefs.SearchContextWrap, MarkdownCodeWrap: a.prefs.MarkdownCodeWrap, CommandOutputWrap: a.prefs.CommandOutputWrap, ShowWhitespace: a.prefs.ShowWhitespace, DiffContext: defaultDiffContext(a.prefs.DiffContext)},
 		CommandLibrary: a.commandLibraryStateFrom(commands), CommandDefinitions: a.definitionState(),
 		Panels: UIPanelState{a.commands.library.open, a.catalog.panel.Open, a.themeEditor.Open, a.ssh.Open, runtime.panel.open, a.settings, a.palette, a.actionView.open, a.diagnostic.open, a.updates.open, a.messageOpen, a.about.open},
 		About:  a.aboutUIState(),
 		Drafts: UIAppDrafts{RepositoryPath: a.pathInput, NavigatorQuery: a.navigator.query, OperationFilter: a.actionView.filter, DiagnosticQuery: a.diagnostic.query, DiagnosticLevel: a.diagnostic.level, CommandID: runtime.panel.id, CommandArguments: runtime.panel.values}}
 	v.Automation = a.automationState()
-	v.Readers = a.readerStates()
+	// Observe the current file once for this state. The reader catalog
+	// validates its own mount before using the resulting side values.
+	var readerPage *page
+	var readerContent *UIContentState
+	if current := a.current(); current != nil {
+		readerPage = current.current()
+		readerContent = a.contentUIState(readerPage)
+	}
+	v.Readers = a.readerStates(readerPage, readerContent)
 	v.FilePayloadCache = a.fileCache.snapshot()
 	v.SettingsForm = a.settingsFormState()
 	v.ManagementSection = a.managementDestination()
@@ -496,20 +526,39 @@ func (a *App) observeUIState(full bool) UIStateSnapshot {
 			addJob(ref)
 		}
 	}
+	// These three lists follow exactly the same page order. Preserve a
+	// nil collection when the workspace has no observable pages.
+	pageCount := 0
+	for _, s := range a.sessions.All() {
+		if s.repo != nil {
+			pageCount += s.pages.Len()
+		}
+	}
+	if pageCount > 0 {
+		collections = make([]pageCollections, 0, pageCount)
+		if mode != observeTokenOnly {
+			pages = make([]*page, 0, pageCount)
+			pageOwners = make([]*session, 0, pageCount)
+		}
+	}
 	displayLabels := repositoryLabels(a.sessions)
 	for _, s := range a.sessions.All() {
 		if s.repo == nil {
 			continue
 		}
 		repo := UIRepositoryState{DisplayLabel: displayLabels[s], Freshness: a.repositoryFreshness(s), Favorites: a.favoritesState(s), Endpoint: s.repo.Endpoint, Location: s.repo.Location(), Navigation: navState(s), Undo: a.undoState(s), Head: s.repo.Head, Branch: s.repo.Branch, ID: s.repo.Identity(), Name: repoName(s), Worktree: s.repo.Path, Active: s == a.current(), Available: s.unavailable == nil, Error: s.unavailableError, LoadedRefs: len(s.refs), Pages: make([]UIPageState, 0, s.pages.Len())}
-		sidebar := a.cachedSidebarRows(s)
+		// All pages of this repository see the same reference and worktree
+		// snapshot during this observation. Revalidate on the next query.
+		var sidebar sidebarRowsProjection
+		var sidebarRefs *navigationReferences
 		if p := s.current(); p != nil {
-			repo.SidebarPreferences = sidebarPreferencesState(s)
+			sidebarRefs = s.referenceLookup()
+			sidebar = a.cachedSidebarRows(s, sidebarRefs)
+			repo.SidebarPreferences = sidebarPreferencesForRemotes(s, sidebarRefs.remoteGroups)
 			if index := sidebarCursorIndex(sidebar.rows, p.sideCursorKey); index >= 0 {
 				repo.SidebarCursorKey = sidebarRowKey(sidebar.rows[index])
 			}
 			repo.SidebarRequestedCursorKey = p.sideCursorKey
-			repo.SidebarCollapsed, repo.FilteredSidebarCollapsed = mapKeys(p.collapsed), mapKeys(p.filterCollapsed)
 			repo.Included, repo.Hidden = mapKeys(p.included), mapKeys(p.hidden)
 			repo.SidebarFilter, repo.SidebarMode = p.sideFilter, sidebarMode(s)
 		}
@@ -562,8 +611,14 @@ func (a *App) observeUIState(full bool) UIStateSnapshot {
 					pendingMode = "tree"
 				}
 			}
+			content := readerContent
+			if p != readerPage {
+				content = a.contentUIState(p)
+			} else { // Reuse the detached content only once.
+				readerPage = nil
+			}
 			reading := readingValue(p)
-			page := UIPageState{Collaboration: p.collaborationValue(), RefreshPending: p.refreshPending, ExternalDirty: p.externalDirty, RelatedOrigin: p.relatedOrigin, RequestedQuery: cloneQueryFailure(p.requestedQuery), EffectiveOptions: a.effectiveReadingOptions(p), Sidebar: a.pageSidebarState(s, p), ReferenceScope: pageReferenceScopeState(p), PreviewResourceRead: p.previewResources.ID(), PreviewResourceError: p.previewResourceError, PrimaryReady: primaryPageReady(p), Graph: historyGraphState(p), HistoryColumns: a.historyColumnsState(p), FilesColumns: a.filesColumnsState(p), HistoryWindow: historyWindow(p), InfoOpen: p.infoOpen, OnlyFile: p.onlyFile, Follow: p.follow, ImageZoom: p.zoom, ImageFit: p.imageFit, Markdown: markdownUIState(p), Reading: &reading, AvailableFileSides: availableFileSides(p), PendingDetailMode: pendingMode, AppliedCodeQuery: appliedCodeQueryState(p), FailedQuery: queryFailureState(p), Content: a.contentUIState(p), SearchColumns: a.searchColumnsState(p), BlameColumns: a.blameColumnsState(p), BlameNavigation: blameNavigationState(p), ResultNavigation: resultNavigationState(p), AvailableFileViews: availableReadingViews(p), Diff: a.diffUIState(p), ExpandedDirectories: directories, DetailFocused: p.detailFocus, DetailMode: detailMode, ContentMessage: p.message, ID: p.id, Kind: p.kind, Title: p.title, Worktree: p.repo.Path, Active: p == s.current(), Commit: p.commit.OID, Comparison: p.comparison, File: p.currentPath, FileMode: fileMode, Scope: p.scope, WorkingCounts: maps.Clone(p.visibleWorkingCounts()), Draft: captureInputs(p), HistoryState: loadState(p.historyJob, p.commits != nil || p.blame != nil || p.matches != nil || p.kind == "search" && p.searchReading.index != nil || tagPayloadReady(p), pending), DetailState: loadState(p.detailJob, p.files != nil, pending), FileState: loadState(p.fileJob, p.hasSource() || p.hasDiff() || p.hasImage() || p.md != nil || p.raw != nil, pending), TreeState: loadState(p.treeJob, p.directory != nil || p.files != nil, pending), LoadedCommits: len(p.commits), More: p.more, LoadedFiles: len(p.files), DetailsVisible: !p.detailsHidden, DetailsAvailable: s.unavailable == nil && detailsPanelAvailable(p), FilesVisible: !p.filesHidden, TreeCollapsed: p.treeCollapsed}
+			page := UIPageState{Collaboration: p.collaborationValue(), RefreshPending: p.refreshPending, ExternalDirty: p.externalDirty, RelatedOrigin: p.relatedOrigin, RequestedQuery: cloneQueryFailure(p.requestedQuery), EffectiveOptions: a.effectiveReadingOptions(p), Sidebar: a.pageSidebarState(s, p, sidebarRefs), ReferenceScope: pageReferenceScopeState(p), PreviewResourceRead: p.previewResources.ID(), PreviewResourceError: p.previewResourceError, PrimaryReady: primaryPageReady(p), Graph: historyGraphState(p), HistoryColumns: a.historyColumnsState(p), FilesColumns: a.filesColumnsState(p), HistoryWindow: historyWindow(p), InfoOpen: p.infoOpen, OnlyFile: p.onlyFile, Follow: p.follow, ImageZoom: p.zoom, ImageFit: p.imageFit, Markdown: markdownUIState(p), Reading: &reading, AvailableFileSides: availableFileSides(p), PendingDetailMode: pendingMode, AppliedCodeQuery: appliedCodeQueryState(p), FailedQuery: queryFailureState(p), Content: content, SearchColumns: a.searchColumnsState(p), BlameColumns: a.blameColumnsState(p), BlameNavigation: blameNavigationState(p), ResultNavigation: resultNavigationState(p), AvailableFileViews: availableReadingViews(p), Diff: a.diffUIState(p), ExpandedDirectories: directories, DetailFocused: p.detailFocus, DetailMode: detailMode, ContentMessage: p.message, ID: p.id, Kind: p.kind, Title: p.title, Worktree: p.repo.Path, Active: p == s.current(), Commit: p.commit.OID, Comparison: p.comparison, File: p.currentPath, FileMode: fileMode, Scope: p.scope, WorkingCounts: maps.Clone(p.visibleWorkingCounts()), Draft: captureInputs(p), HistoryState: loadState(p.historyJob, p.commits != nil || p.blame != nil || p.matches != nil || p.kind == "search" && p.searchReading.index != nil || tagPayloadReady(p), pending), DetailState: loadState(p.detailJob, p.files != nil, pending), FileState: loadState(p.fileJob, p.hasSource() || p.hasDiff() || p.hasImage() || p.md != nil || p.raw != nil, pending), TreeState: loadState(p.treeJob, p.directory != nil || p.files != nil, pending), LoadedCommits: len(p.commits), More: p.more, LoadedFiles: len(p.files), DetailsVisible: !p.detailsHidden, DetailsAvailable: s.unavailable == nil && detailsPanelAvailable(p), FilesVisible: !p.filesHidden, TreeCollapsed: p.treeCollapsed}
 			if p.largeFile && !p.fileJob.busy && p.fileJob.err == "" {
 				page.FileState = "deferred"
 			}
@@ -599,7 +654,7 @@ func (a *App) observeUIState(full bool) UIStateSnapshot {
 					}
 				}
 			}
-			if full {
+			if mode != observeTokenOnly {
 				pages = append(pages, p)
 				pageOwners = append(pageOwners, s)
 			}
@@ -632,7 +687,10 @@ func (a *App) observeUIState(full bool) UIStateSnapshot {
 	// The command output may itself display ui.state. Its document generation
 	// has a separate reader token; including it in the model revision would
 	// make displaying a query invalidate that same query forever.
-	v.Readers = slices.DeleteFunc(slices.Clone(readers), func(r UIReaderState) bool { return r.Scope == "command-output" })
+	isOutput := func(r UIReaderState) bool { return r.Scope == "command-output" }
+	if slices.ContainsFunc(readers, isOutput) {
+		v.Readers = slices.DeleteFunc(slices.Clone(readers), isOutput)
+	}
 	v.Operations = UIOperationsState{Open: operations.Open, Query: operations.Query, Scope: operations.Scope, Result: operations.Result, Expanded: a.actionView.expanded, Recording: operations.Recording}
 	outputToken := v.CommandOutput.ProjectionToken
 	v.CommandOutput.ProjectionToken = ""
@@ -641,24 +699,9 @@ func (a *App) observeUIState(full bool) UIStateSnapshot {
 		freshness[i] = v.Repositories[i].Freshness
 		v.Repositories[i].Freshness = UIRepositoryFreshness{}
 	}
-	// Builtin observation specs contain four varying scalar fields. Encode
-	// those directly instead of serializing the empty nested schema for every
-	// command on every state fence. User definitions retain the full encoding.
-	builtins := make([][4]string, 0, len(commands))
-	for i := range commands {
-		spec := &commands[i]
-		if spec.Definition.Origin != "builtin" {
-			break
-		}
-		builtins = append(builtins, [4]string{spec.ID, spec.Title, spec.Definition.Kind, spec.Disabled})
-	}
-	v.Commands = commands[len(builtins):]
-	hash := uiStateFingerprint(struct {
-		State       UIStateSnapshot
-		Collections []pageCollections
-		Builtins    [][4]string
-	}{v, collections, builtins})
-	v.Commands = commands
+	// The state portion encodes just user commands (including an empty
+	// array). Builtins have their own fixed-width entry in the fingerprint.
+	hash := uiStateFingerprint(uiStateObservation{v, collections, commands.builtins})
 	for i := range v.Repositories {
 		v.Repositories[i].Freshness = freshness[i]
 	}
@@ -671,9 +714,15 @@ func (a *App) observeUIState(full bool) UIStateSnapshot {
 		runtime.initialized = true
 	}
 	v.Token = UIStateToken{runtime.run, runtime.revision}
-	if full {
+	if mode == observeTokenOnly {
+		v.Commands = nil
+	} else {
+		// A pending Execute gesture also depends on discovery, progress,
+		// freshness and comment details, even for background pages.
 		v.Activity.Progress = a.shellProgressUIState(time.Now())
-		v.Commands = a.UICommands()
+		if mode == observePublicState {
+			v.Commands = a.UICommands()
+		}
 		index := 0
 		for ri := range v.Repositories {
 			for pi := range v.Repositories[ri].Pages {
@@ -683,12 +732,14 @@ func (a *App) observeUIState(full bool) UIStateSnapshot {
 				if p.kind == "working" {
 					v.Repositories[ri].Pages[pi].WorkingComments = a.workingCommentsUIState(pageOwners[index-1], p, true)
 				}
-				v.Repositories[ri].Pages[pi].Applied = cloneUIQuery(p.query)
-				v.Repositories[ri].Pages[pi].Selected = slices.Clone(p.observation.selected)
+				if mode == observePublicState {
+					v.Repositories[ri].Pages[pi].Applied = cloneUIQuery(p.query)
+					v.Repositories[ri].Pages[pi].Selected = slices.Clone(p.observation.selected)
+				}
 			}
 		}
 	}
-	return v
+	return uiStateObservation{v, collections, commands.builtins}
 }
 
 // Clone at the ownership boundary instead of decoding the complete snapshot

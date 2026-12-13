@@ -1,0 +1,66 @@
+package app
+
+import (
+	"encoding/json"
+	"fmt"
+	"testing"
+)
+
+func commandValidationFixture(n int) *userCommandDefinition {
+	d := &userCommandDefinition{ID: "user.observe", Version: 1, Name: "Observe", Kind: "composite"}
+	for i := range n {
+		d.Steps = append(d.Steps, definitionStep{ID: fmt.Sprintf("step%d", i), Command: "ui.state", Version: 1, Arguments: json.RawMessage(`{}`)})
+	}
+	return d
+}
+
+// Measure validation including diagnostics for omitted required arguments.
+// No steps are executed.
+func BenchmarkRepeatedSchemas(b *testing.B) {
+	for _, name := range []string{"settings.edit", "commands.definition.step", "history.search", "ui.state", "collaboration.view"} {
+		b.Run(name, func(b *testing.B) {
+			d := commandValidationFixture(32)
+			for i := range d.Steps {
+				d.Steps[i].Command = name
+			}
+			cat := map[string]*userCommandDefinition{d.ID: d}
+			b.ReportAllocs()
+			for b.Loop() {
+				_ = validateDefinition(d, cat)
+			}
+		})
+	}
+}
+
+func BenchmarkCommandCatalogAccess(b *testing.B) {
+	b.Run("public", func(b *testing.B) {
+		a := stateScaleFixture("history", 1)
+		b.ReportAllocs()
+		for b.Loop() {
+			if len(a.UICommands()) != commandObservationCount() {
+				b.Fatal("incomplete commands")
+			}
+		}
+	})
+	b.Run("suggestions", func(b *testing.B) {
+		a := stateScaleFixture("history", 1)
+		b.ReportAllocs()
+		for b.Loop() {
+			if len(a.commandSuggestions("commands.open", "target")) != commandObservationCount() {
+				b.Fatal("incomplete options")
+			}
+		}
+	})
+	for _, n := range []int{1, 32} {
+		b.Run(fmt.Sprintf("validate-%d", n), func(b *testing.B) {
+			d := commandValidationFixture(n)
+			catalog := map[string]*userCommandDefinition{d.ID: d}
+			b.ReportAllocs()
+			for b.Loop() {
+				if issues := validateDefinition(d, catalog); len(issues) > 0 {
+					b.Fatal(issues)
+				}
+			}
+		})
+	}
+}

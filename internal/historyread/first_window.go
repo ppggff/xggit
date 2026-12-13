@@ -5,7 +5,6 @@ import (
 	"fmt"
 
 	"xggit/internal/gitread"
-	"xggit/internal/graph"
 )
 
 // A PendingWindow continues precisely the indexed traversal that supplied the
@@ -23,7 +22,7 @@ func (req WindowRequest) CanStage(repo *gitread.Repo) bool {
 	return repo != nil && repo.Endpoint.Host == "" && (req.Query.BranchTraversal() || req.Query.MessageTraversal()) &&
 		req.Query.Skip == 0 && req.Index == nil && req.RestoreCount == 0 &&
 		len(req.Folds)+len(req.Anchors)+len(req.Prefix) == 0 &&
-		(req.All || req.AutoLimit == -1 || req.AutoLimit >= 2000)
+		(req.All || req.AutoLimit == -1 || req.AutoLimit >= LargeBranchCommits) && !req.singleBranchStream(repo)
 }
 func (b *BranchWindows) First(ctx context.Context, repo *gitread.Repo, req WindowRequest, cursor string) (WindowResult, *PendingWindow, error) {
 	if req.CanStartRemote(repo) {
@@ -54,14 +53,25 @@ func (b *BranchWindows) First(ctx context.Context, repo *gitread.Repo, req Windo
 		}
 		next.index = index
 	}
-	if next.index.Len() < 2000 || !req.All && req.AutoLimit >= 0 && next.index.Len() > req.AutoLimit {
+	if next.index.Len() < LargeBranchCommits || !req.All && req.AutoLimit >= 0 && next.index.Len() > req.AutoLimit {
+		var data WindowResult
+		var err error
 		if next.cached != nil {
-			w, err := next.Complete(ctx, repo, req)
-			return w, nil, err
+			data, err = next.Complete(ctx, repo, req)
+		} else {
+			req.Index = next.index
+			req.WithinAutoLimit = false
+			data, err = ReadWindow(ctx, repo, req)
 		}
-		req.Index = next.index
-		req.WithinAutoLimit = false
-		data, err := ReadWindow(ctx, repo, req)
+		if err == nil && data.More && req.Compact && req.Query.BranchTraversal() && req.ShareCommits && next.stamp != "" {
+			b.compactPrevious(ctx, repo, next.stamp, req.Previous.Commits)
+			// A cached first page also owns its entire traversal. Admit it
+			// only after compaction, under the existing per-session budget.
+			if next.cached == nil && data.Index.HasPackedIDs() {
+				b.remember(ctx, repo, next.stamp, data, true)
+			}
+			err = ctx.Err()
+		}
 		return data, nil, err
 	}
 	count := req.Query.Limit
@@ -77,12 +87,13 @@ func (b *BranchWindows) First(ctx context.Context, repo *gitread.Repo, req Windo
 	var commits []gitread.Commit
 	if next.cached != nil {
 		commits = cloneBranchWindow(WindowResult{Commits: next.cached.Commits[start : start+count]}).Commits
-	} else if req.Compact {
-		if next.stamp == "" {
-			req.Previous = nil
-		}
+	} else if req.Compact || req.compactBySize(repo) {
 		var err error
-		commits, err = next.index.ReadSummaries(ctx, start, count, req.Previous)
+		if next.stamp == "" || len(req.Previous.Commits) == 0 {
+			commits, err = next.index.ReadPreviewSummaries(ctx, start, count)
+		} else {
+			commits, err = next.index.ReadIndexedSummaries(ctx, start, count, req.Previous.Commits, &req.Previous.Positions)
+		}
 		if err != nil {
 			return WindowResult{}, nil, err
 		}
@@ -93,7 +104,7 @@ func (b *BranchWindows) First(ctx context.Context, repo *gitread.Repo, req Windo
 			return WindowResult{}, nil, err
 		}
 	}
-	first, err := layoutWindow(ctx, WindowResult{Index: next.index, Commits: commits, Start: start, More: start+count < next.index.Len()}, nil)
+	first, err := req.layoutWindow(ctx, WindowResult{Index: next.index, Commits: commits, Start: start, More: start+count < next.index.Len()}, nil)
 	if err != nil {
 		return WindowResult{}, nil, err
 	}
@@ -120,7 +131,7 @@ func (n *PendingWindow) Complete(ctx context.Context, repo *gitread.Repo, req Wi
 	if n.cached != nil {
 		w := copyBranchWindow(*n.cached, req.ShareCommits)
 		if w.Graph.Lanes == 0 {
-			w.Graph = graph.BuildPublished(w.Commits, nil)
+			w.Graph = req.buildGraph(w.Commits, nil)
 		}
 		return w, ctx.Err()
 	}
@@ -131,7 +142,7 @@ func (n *PendingWindow) Complete(ctx context.Context, repo *gitread.Repo, req Wi
 	req.All = true
 	if n.stamp == "" {
 		// No trustworthy local source (e.g. shallow history or grafts).
-		req.Previous = nil
+		req.Previous = PreviousWindow{}
 	}
 	w, err := ReadWindow(ctx, repo, req)
 	if err == nil && n.cache != nil {

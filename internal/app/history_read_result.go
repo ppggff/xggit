@@ -248,7 +248,7 @@ func (a *App) beginHistoryRead(plan *historyReadPlan, parent *uiCommandTask) {
 	}
 	p := plan.page
 	var windows *historyread.BranchWindows
-	large := len(plan.owner.refs) >= 128 || p.historyIndex != nil && p.historyIndex.Len() >= 2000
+	large := len(plan.owner.refs) >= 128 || p.historyIndex != nil && p.historyIndex.Len() >= historyread.LargeBranchCommits
 	messageSearch := plan.execution != nil && plan.execution.result.CommandID == "history.search" && plan.read.Query.MessageTraversal()
 	if e := plan.execution; e != nil && e.lifecycle != nil && (e.lifecycle.referenceScope != nil || messageSearch) && plan.saved == nil && plan.external == nil && !p.externalDirty && large {
 		if plan.owner.branchWindows == nil {
@@ -264,13 +264,16 @@ func (a *App) beginHistoryRead(plan *historyReadPlan, parent *uiCommandTask) {
 	opening := plan.snapshot && !p.primaryReady || plan.execution != nil && plan.execution.result.CommandID == "repo.open"
 	fresh := !plan.more && !plan.advance && plan.external == nil && plan.saved == nil
 	plan.read.Compact = plan.repo.Endpoint.Host != "" || large
+	// A newly opened repository can have a deep history with very few refs.
+	// Let the first traversal decide while keeping small full-text windows.
+	plan.read.CompactLarge = !plan.read.Compact && opening && !plan.more && plan.read.Query.BranchTraversal() && !plan.read.Query.Follow
 	// Published history, including the navigation trail, is replaced as a unit.
 	plan.read.ShareCommits = true
 	if plan.read.Compact && plan.expansion == nil && p.historyIndex.CanReuseSummaries(plan.repo, plan.resources.binding) {
-		plan.read.Previous = p.commits
+		plan.read.Previous = historyread.PreviousWindow{Commits: p.commits, Positions: p.graph.PublishedCommitIndex(p.commits)}
 	}
 	remoteFirst := !plan.more && !plan.advance && plan.external == nil && plan.read.CanStartRemote(plan.repo)
-	first := remoteFirst || fresh && large && (windows != nil || opening) && plan.read.CanStage(plan.repo)
+	first := remoteFirst || fresh && (large || plan.read.CompactLarge) && (windows != nil || opening) && plan.read.CanStage(plan.repo)
 	var loaded *historyread.LoadedFilter
 	if fresh && !p.externalDirty && plan.execution != nil && plan.execution.result.CommandID == "history.search" {
 		loaded = p.loadedFilter
@@ -327,7 +330,7 @@ func (a *App) beginHistoryRead(plan *historyReadPlan, parent *uiCommandTask) {
 				// after the first page replaces p.commits. Git still determines
 				// membership and order, and probes replacements on every read.
 				if windows == nil || plan.repo.Endpoint.Host != "" || !plan.read.Query.BranchTraversal() {
-					fill.read.Previous = nil
+					fill.read.Previous = historyread.PreviousWindow{}
 				}
 				fill.saved = nil
 				fill.queryAttempt, fill.expansion = nil, next
@@ -392,7 +395,7 @@ func (a *App) historyReadCurrent(plan *historyReadPlan) bool {
 func (a *App) prepareHistoryInstallation(plan *historyReadPlan, result historyReadResult) historyInstallation {
 	p := plan.page
 	if result.failure == nil && !maps.Equal(p.folds, plan.read.Folds) {
-		result.data.Graph = graph.BuildPublished(result.data.Commits, p.folds)
+		result.data.Graph = graph.BuildIndexed(result.data.Commits, p.folds)
 	}
 	next := historyInstallation{result: result, position: p.historyViewportPosition(), cursor: plan.selectedID, window: UIHistoryWindow{Start: p.historyStart, Loaded: len(result.data.Commits), HasMore: result.data.More, TotalKnown: result.data.Index.TotalKnown()}}
 	if plan.more || plan.saved == nil {

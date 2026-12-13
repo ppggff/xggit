@@ -30,6 +30,11 @@ func (a *App) commandLibraryScene() string {
 	return fmt.Sprintf("%s:command-library:%d:%p", a.commandRun(), a.commands.library.panelSession, a.commands.definitions.store)
 }
 func (a *App) commandPanelProjectionToken() string {
+	token, _ := a.commandPanelObservation()
+	return token
+}
+
+func (a *App) commandPanelObservation() (string, commandObservation) {
 	p := &a.commands.panel
 	source := ""
 	if s := a.current(); s != nil {
@@ -38,10 +43,12 @@ func (a *App) commandPanelProjectionToken() string {
 			source += fmt.Sprintf("/%s:%d:%p", page.id, page.commandInstance, page)
 		}
 	}
+	run, form, result := a.commandRun(), a.commandFormState().Token, p.resultKey+":"+p.result.Status
+	context, choices := a.commandExecutionContext()
 	return preferenceKey(struct {
 		Run, Form, Result, Source, Context string
 		Session                            uint64
-	}{a.commandRun(), a.commandFormState().Token, p.resultKey + ":" + p.result.Status, source, a.commandExecutionContextKey(), p.panelSession})
+	}{run, form, result, source, context, p.panelSession}), choices
 }
 func commandReaderFieldKey(args uiCommandArgs, kind string) string {
 	return "reader/" + preferenceKey(struct{ Scope, Repository, Page, Source, Side, Kind string }{args.Scope, args.Repository, args.Page, args.Source, args.Target, kind})
@@ -109,7 +116,8 @@ func (a *App) projectCommandPanel(c *ui.Context, f *commandFrame, values *comman
 	p := &a.commands.panel
 	t := func(key string) string { return localize(c.Locale(), key) }
 
-	v := commandview.Panel{Scene: a.commandPanelScene(), Token: a.commandPanelProjectionToken(), CommandID: p.id, Open: p.open, Running: p.result.Status == "accepted", HasResult: p.resultJSON != "", Caption: a.commandResultCaption(p.result), OutputLimited: p.outputLimited, OutputExpanded: p.outputExpanded, OutputToken: a.commandOutputToken(), Reading: commandview.Reading{X: p.scroll.X, Y: p.scroll.Y, Version: p.readingVersion}}
+	token, choices := a.commandPanelObservation()
+	v := commandview.Panel{Scene: a.commandPanelScene(), Token: token, CommandID: p.id, Open: p.open, Running: p.result.Status == "accepted", HasResult: p.resultJSON != "", Caption: a.commandResultCaption(p.result), OutputLimited: p.outputLimited, OutputExpanded: p.outputExpanded, OutputToken: a.commandOutputToken(), Reading: commandview.Reading{X: p.scroll.X, Y: p.scroll.Y, Version: p.readingVersion}}
 	if p.result.CommandID == "" {
 		v.Caption = ""
 	}
@@ -123,12 +131,14 @@ func (a *App) projectCommandPanel(c *ui.Context, f *commandFrame, values *comman
 			v.Scope += " · " + a.pageTitle(page)
 		}
 	}
-	for _, spec := range a.UICommands() {
-		label := spec.Title + " · " + spec.ID
-		if spec.Disabled != "" {
-			label += " · " + spec.Disabled
+	v.Commands = make([]commandview.Choice, 0, choices.count())
+	for i := range choices.count() {
+		id, title, disabled := choices.choice(i)
+		label := title + " · " + id
+		if disabled != "" {
+			label += " · " + disabled
 		}
-		v.Commands = append(v.Commands, commandview.Choice{ID: spec.ID, Label: label})
+		v.Commands = append(v.Commands, commandview.Choice{ID: id, Label: label})
 	}
 	d, ok := a.formDefinition(p.id)
 	if !ok {
@@ -176,7 +186,7 @@ func (a *App) projectCommandPanel(c *ui.Context, f *commandFrame, values *comman
 func (a *App) projectCommandLibrary(c *ui.Context, f *commandFrame, values *commandview.Values) {
 	p, r := &a.commands.library, &a.commands.definitions
 	t := func(key string) string { return localize(c.Locale(), key) }
-	state := a.commandLibraryState()
+	state, titles := a.matchCommandLibrary(a.commandObservationSpecs(), true)
 	lib := commandview.Library{RevealSerial: p.revealSerial, NoRowHover: a.prefs.noListHover("command-library"), Scene: a.commandLibraryScene(), Token: state.Token, Open: p.open, Query: p.query, QueryLifetime: a.textLifetime("command-library/query"), Kind: state.Kind, Source: state.Source, Selected: state.Selected, Missing: state.SelectedMissing, List: commandview.Reading{X: p.list.X, Y: p.list.Y, Version: p.listVersion}, Details: commandview.Reading{X: p.details.X, Y: p.details.Y, Version: p.detailsVersion}}
 	for _, kind := range []string{"all", "action", "query", "preset", "composite"} {
 		lib.Kinds = append(lib.Kinds, commandview.Choice{ID: kind, Label: t(commandKindLabel(kind))})
@@ -184,13 +194,12 @@ func (a *App) projectCommandLibrary(c *ui.Context, f *commandFrame, values *comm
 	for _, source := range []struct{ ID, Label string }{{"all", "全部来源"}, {"builtin", "内置"}, {"user", "用户"}, {"archived", "归档"}} {
 		lib.Sources = append(lib.Sources, commandview.Choice{ID: source.ID, Label: t(source.Label)})
 	}
-	specs := map[string]UICommandSpec{}
-	for _, spec := range a.librarySpecs() {
-		specs[spec.ID] = spec
+	if len(state.Matching) > 0 {
+		lib.Rows = make([]commandview.Row, 0, len(state.Matching))
 	}
 	for _, id := range state.Matching {
-		spec := specs[id]
-		lib.Rows = append(lib.Rows, commandview.Row{ID: id, Title: spec.Title, Label: spec.Title + " · " + id})
+		title := titles[id]
+		lib.Rows = append(lib.Rows, commandview.Row{ID: id, Title: title, Label: title + " · " + id})
 	}
 	f.draft = r.drafts[r.editing]
 	if f.draft != nil {
@@ -263,7 +272,10 @@ func (a *App) projectCommandLibrary(c *ui.Context, f *commandFrame, values *comm
 			lib.Disabled = a.sequenceDisabled(p.selected)
 			lib.CanOpen = lib.Disabled == ""
 		} else {
-			spec := specs[p.selected]
+			var spec UICommandSpec
+			if d, ok := findCommand(p.selected); ok {
+				spec = a.builtinCommandSpec(d)
+			}
 			lib.Title, lib.Subtitle = spec.Title, spec.ID
 			lib.Metadata = t("内置") + " · " + t(commandKindLabel(spec.Definition.Kind)) + fmt.Sprintf(" · v%d", spec.Definition.Version)
 			lib.CanInsert = f.draft != nil
@@ -319,8 +331,11 @@ func commandParameterInformation(parameters []UIParameter, depth int) []commandv
 // Command parameters may target any domain. Bind pending Execute gestures to
 // the original semantic context; native focus and the query output itself are
 // presentation observations, not a new execution target.
-func (a *App) commandExecutionContextKey() string {
-	state := a.UIState()
+func (a *App) commandExecutionContext() (string, commandObservation) {
+	// All target-sensitive values remain in the observation. Query and
+	// selection hashes stand in for the same potentially large collections.
+	observed := a.observeState(observeForPanel)
+	state := &observed.State
 	state.Token = UIStateToken{}
 	state.Focus = UIFocusState{}
 	state.Error = ""
@@ -328,5 +343,5 @@ func (a *App) commandExecutionContextKey() string {
 	state.Readers = slices.DeleteFunc(slices.Clone(state.Readers), func(reader UIReaderState) bool { return reader.Scope == "command-output" })
 	operations := state.Operations
 	state.Operations = UIOperationsState{Open: operations.Open, Query: operations.Query, Scope: operations.Scope, Result: operations.Result, Expanded: a.actionView.expanded, Recording: operations.Recording}
-	return preferenceKey(state)
+	return preferenceKey(observed), commandObservation{builtins: observed.Builtins, users: state.Commands}
 }

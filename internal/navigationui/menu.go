@@ -56,7 +56,7 @@ func (p *nativePane) scopeMenu(c *ui.Context, key, label string, commands naviga
 		ui.Text(c, label).SingleLine().Ellipsis("…").MinWidth(0).Grow(1).Shrink(1).FontSize(11)
 		p.icon(c, "down").Size(10, 10)
 	})
-	style := p.frame.Values().Style
+	style := p.frame.Style()
 	if style.MenuDecorated {
 		b.Border(1, style.MenuBorder)
 	}

@@ -173,7 +173,7 @@ func (a *App) loadWorkspace() {
 		return
 	}
 	var v workspaceState
-	if err = json.Unmarshal(data, &v); err != nil || v.Version != workspaceVersion && v.Version != 1 {
+	if err = v.UnmarshalJSON(data); err != nil || v.Version != workspaceVersion && v.Version != 1 {
 		a.resume.blocked = true
 		a.error = a.tr("会话状态版本不支持或文件损坏，原文件已保留")
 		return
@@ -187,6 +187,10 @@ func (a *App) loadWorkspace() {
 	}
 	if v.Version == 1 {
 		a.resume.legacySchema = append([]byte(nil), data...)
+	} else {
+		// A validated v2 checkpoint is also a size hint for the first
+		// streamed save after restart. Do not retain the original buffer.
+		a.resume.snapshotBytes = len(data)
 	}
 	a.catalog.readings = v.SourceReadings
 	a.notices.installHistory(v.Notifications)
@@ -459,7 +463,8 @@ func (a *App) restoreNavigatorContext() {
 	}
 	w.navigatorSession = nil
 	a.navigator.context = a.current()
-	a.navigator.source, a.navigator.results = nil, nil
+	a.navigator.source, a.navigator.commits, a.navigator.results, a.navigator.sourceHead = nil, nil, nil, nil
+	a.navigator.sourceIncludesCommits = false
 	a.navigator.dirty = true
 	a.navigator.revision++
 }

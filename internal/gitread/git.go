@@ -63,6 +63,7 @@ type Commit struct {
 	originalSummary bool
 	SummaryOnly     bool
 	Shallow         bool
+	commitTime      uint32 // Inline committer seconds when representable.
 	OID             string
 	Parents         []string
 	Author, Message string
@@ -101,12 +102,10 @@ func (c Commit) Subject() string {
 	}
 	return first
 }
-func Short(s string) string {
-	if len(s) > 9 {
-		return s[:9]
-	}
-	return s
-}
+func Short(s string) string { return shortOID(s) }
+
+func shortOID[T string | []byte](s T) T { return s[:min(len(s), 9)] }
+
 func Open(ctx context.Context, dir string) (*Repo, error) {
 	endpoint, remotePath, err := ParseLocation(dir)
 	if err != nil {
@@ -479,37 +478,6 @@ func historyArgs(q Query, format string, paged bool) ([]string, error) {
 	}
 	return args, nil
 }
-func parseCommits(b []byte) ([]Commit, error) {
-	f := bytes.Split(b, []byte{0})
-	if len(f) > 0 && len(f[len(f)-1]) == 0 {
-		f = f[:len(f)-1]
-	}
-	if len(f)%9 != 0 {
-		return nil, errors.New("提交数据格式错误")
-	}
-	var out []Commit
-	for i := 0; i < len(f); i += 9 {
-		var fields [9]string
-		for j := range fields {
-			fields[j] = string(f[i+j])
-		}
-		c, err := commitFields(fields)
-		if err != nil {
-			return nil, err
-		}
-		out = append(out, c)
-	}
-	return out, nil
-}
-func commitFields(f [9]string) (Commit, error) {
-	t, _ := strconv.ParseInt(f[4], 10, 64)
-	ct, _ := strconv.ParseInt(f[6], 10, 64)
-	c := Commit{OID: strings.TrimSpace(f[0]), Parents: strings.Fields(f[1]), Author: f[2], Time: t, Message: strings.TrimRight(f[8], "\n")}
-	if !validOID(c.OID) {
-		return Commit{}, errors.New("提交 ID 格式错误")
-	}
-	return c.WithIdentity(CommitIdentity{Email: f[3], Committer: f[5], CommitTime: ct, CommitterEmail: f[7]}), nil
-}
 func (r *Repo) Commit(ctx context.Context, rev string) (Commit, error) {
 	ctx = r.Context(ctx)
 	id, e := r.Resolve(ctx, rev)
@@ -540,12 +508,19 @@ func (r *Repo) CommitObjects(ctx context.Context, ids []string) ([]Commit, error
 	return commits, err
 }
 
-func validOID(s string) bool {
+// Zero rejects the byte. Canonical lowercase hex digits use their value
+// plus one, so validation and decoding can use the same alphabet.
+var lowerHexDigit = [256]byte{
+	'0': 1, '1': 2, '2': 3, '3': 4, '4': 5, '5': 6, '6': 7, '7': 8, '8': 9, '9': 10,
+	'a': 11, 'b': 12, 'c': 13, 'd': 14, 'e': 15, 'f': 16,
+}
+
+func validOID[T string | []byte](s T) bool {
 	if len(s) != 40 && len(s) != 64 {
 		return false
 	}
-	for _, c := range s {
-		if !(c >= '0' && c <= '9' || c >= 'a' && c <= 'f') {
+	for i := range len(s) {
+		if lowerHexDigit[s[i]] == 0 {
 			return false
 		}
 	}
@@ -577,8 +552,17 @@ func (r *Repo) Tree(ctx context.Context, rev string) ([]File, error) {
 }
 
 func parseTree(b []byte, prefix string) ([]File, error) {
-	var out []File
-	for _, row := range bytes.Split(b, []byte{0}) {
+	b = bytes.Trim(b, "\x00")
+	if len(b) == 0 {
+		return nil, nil
+	}
+
+	// A real record contains at least a 40-byte object name. Bound
+	// the reservation even for malformed output with repeated delimiters.
+	capacity := min(bytes.Count(b, []byte{0})+1, len(b)/40)
+	out := make([]File, 0, capacity)
+	var mode string
+	for row := range bytes.SplitSeq(b, []byte{0}) {
 		if len(row) == 0 {
 			continue
 		}
@@ -586,16 +570,29 @@ func parseTree(b []byte, prefix string) ([]File, error) {
 		if !ok {
 			return nil, errors.New("文件树格式错误")
 		}
-		f := strings.Fields(string(meta))
-		if len(f) != 4 {
+		var fields [4][]byte
+		n := 0
+		for field := range bytes.FieldsSeq(meta) {
+			if n == len(fields) {
+				return nil, errors.New("文件树字段错误")
+			}
+			fields[n] = field
+			n++
+		}
+		if n != len(fields) {
 			return nil, errors.New("文件树字段错误")
 		}
-		size, _ := strconv.ParseInt(f[3], 10, 64)
+		size, _ := strconv.ParseInt(string(fields[3]), 10, 64)
 		status := ""
-		if f[1] == "commit" {
+		if string(fields[1]) == "commit" {
 			status = "submodule"
 		}
-		out = append(out, File{Path: prefix + string(p), OID: f[2], Mode: f[0], Size: size, Status: status})
+		// Consecutive entries usually have the same mode. Detach all
+		// retained strings from the command output before it is released.
+		if string(fields[0]) != mode {
+			mode = string(fields[0])
+		}
+		out = append(out, File{Path: prefix + string(p), OID: string(fields[2]), Mode: mode, Size: size, Status: status})
 	}
 	return out, nil
 }

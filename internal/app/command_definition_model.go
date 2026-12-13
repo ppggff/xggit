@@ -233,21 +233,8 @@ func literalArguments(parameters []UIParameter, fields map[string]json.RawMessag
 var definitionResultFields = []string{"requestId", "commandId", "status", "actionId", "repository", "page", "commit", "path"}
 
 func validateDefinition(d *userCommandDefinition, catalog map[string]*userCommandDefinition) []definitionIssue {
-	// Build the immutable built-in index once per validation, not once per
-	// graph edge. A bounded DAG must not repeatedly rebuild the full registry.
-	builtins := map[string]commandDefinition{}
-	for _, definition := range commandDefinitions() {
-		builtins[definition.ID] = definition
-	}
-	schema := func(id string) ([]UIParameter, int, bool) {
-		if builtin, ok := builtins[id]; ok {
-			return builtin.Parameters, commandDefinitionInfo(builtin).Version, true
-		}
-		if custom := catalog[id]; custom != nil && !custom.Archived {
-			return definitionParameters(custom.Parameters), custom.Version, true
-		}
-		return nil, 0, false
-	}
+	// Inspect only the schemas referenced by this definition. Transitive
+	// dependency checks below only need registry membership.
 	issues := validateDefinitionShortcut(d, catalog)
 	if d.Undo != "" && d.Undo != "group" {
 		issues = append(issues, definitionIssue{"undo", "撤销方式只能为空或 group"})
@@ -287,21 +274,38 @@ func validateDefinition(d *userCommandDefinition, catalog map[string]*userComman
 		}
 		inputs[p.Name] = p
 	}
+	// Share a detached schema only within this validation. Each step has
+	// its own arguments, bindings, and required-field checks.
+	type stepSchema struct {
+		params  []UIParameter
+		allowed map[string]UIParameter
+		version int
+		valid   bool
+	}
+	schemas := map[string]stepSchema{}
 	seen := map[string]bool{}
 	for i, s := range d.Steps {
 		where := fmt.Sprintf("steps[%d]", i+1)
 		if !undoIdentity(s.ID, 80) || seen[s.ID] {
 			add(where, "步骤身份无效或重复")
 		}
-		params, version, ok := schema(s.Command)
-		if !ok {
-			add(where, "引用命令不存在、已归档或不可用")
-		} else if s.Version != version {
-			add(where, "引用命令版本不兼容")
+		schema, known := schemas[s.Command]
+		if !known {
+			schema.params, schema.version, schema.valid = definitionCommandSchema(s.Command, catalog)
+			if len(schema.params) > 0 {
+				schema.allowed = make(map[string]UIParameter, len(schema.params))
+				for _, p := range schema.params {
+					schema.allowed[p.Name] = p
+				}
+			}
+			if len(d.Steps) > 1 && len(schemas) < definitionSteps {
+				schemas[s.Command] = schema
+			}
 		}
-		allowed := map[string]UIParameter{}
-		for _, p := range params {
-			allowed[p.Name] = p
+		if !schema.valid {
+			add(where, "引用命令不存在、已归档或不可用")
+		} else if s.Version != schema.version {
+			add(where, "引用命令版本不兼容")
 		}
 		var literals map[string]json.RawMessage
 		if len(s.Arguments) > definitionLiteralBytes || json.Unmarshal(s.Arguments, &literals) != nil || literals == nil {
@@ -310,7 +314,7 @@ func validateDefinition(d *userCommandDefinition, catalog map[string]*userComman
 		}
 		supplied := map[string]bool{}
 		for k, v := range literals {
-			p, exists := allowed[k]
+			p, exists := schema.allowed[k]
 			if !exists {
 				add(where, "未知参数："+k)
 			} else if e := literalValue(p, v); e != nil {
@@ -322,7 +326,7 @@ func validateDefinition(d *userCommandDefinition, catalog map[string]*userComman
 			add(where, "每步绑定超过 16 项")
 		}
 		for _, b := range s.Bindings {
-			target, exists := allowed[b.Argument]
+			target, exists := schema.allowed[b.Argument]
 			if !exists || supplied[b.Argument] {
 				add(where, "绑定参数不存在或与固定值/其它绑定重复")
 			}
@@ -358,7 +362,7 @@ func validateDefinition(d *userCommandDefinition, catalog map[string]*userComman
 				add(where, "请选择输入参数或前序步骤输出")
 			}
 		}
-		for _, p := range params {
+		for _, p := range schema.params {
 			if p.Required && !supplied[p.Name] && !sequenceContextParameter(s.Command, p.Name) {
 				add(where, "缺少参数："+p.Name)
 			}
@@ -398,7 +402,7 @@ func validateDefinition(d *userCommandDefinition, catalog map[string]*userComman
 					}
 				}
 				walk(child, depth+1)
-			} else if _, ok := builtins[s.Command]; ok {
+			} else if builtinCommandExists(s.Command) {
 				leaves++
 				if leaves > definitionExpandedSteps {
 					add("dependencies", "展开后步骤超过 64 项")

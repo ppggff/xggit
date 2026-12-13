@@ -40,6 +40,7 @@ type HistoryIndex struct {
 	probeVersion string
 	query        Query
 	ids          []string
+	packed       *packedHistoryIDs // non-nil only in a compacted local paged index; ids is then nil
 	shallow      map[string]bool
 	prefixOnly   bool
 	prefixStamp  string
@@ -97,9 +98,6 @@ func (h *HistoryIndex) WithLocalBinding(ctx context.Context, r *Repo) *HistoryIn
 // Binding returns the execution snapshot for subsequent reads.
 func (h *HistoryIndex) Binding() *Binding { return h.binding }
 
-func (h *HistoryIndex) Len() int               { return len(h.ids) }
-func (h *HistoryIndex) Position(id string) int { return slices.Index(h.ids, id) }
-
 func (r *Repo) newHistoryIndex(ctx context.Context, q Query) *HistoryIndex {
 	h := &HistoryIndex{binding: BindingFromContext(ctx), endpoint: endpointConfiguration(ExecutorFromContext(ctx).SSH), path: r.Path, common: r.Common, query: q, shallow: r.shallowIDs}
 	// A background refresh can replace the repo descriptor without changing
@@ -122,6 +120,19 @@ func (q Query) BranchTraversal() bool {
 // same Git stream. The fast path is restricted to an unfiltered ref traversal,
 // so parent identity is identical to the no-walk object reads used for paging.
 func (r *Repo) FullBranchHistory(ctx context.Context, q Query) ([]Commit, *HistoryIndex, error) {
+	return r.branchHistory(ctx, q, 0)
+}
+
+// BranchHistoryForDisplay keeps the single Git walk used for unlimited
+// local reads. At or above minimum, the caller hydrates details on demand.
+func (r *Repo) BranchHistoryForDisplay(ctx context.Context, q Query, minimum int) ([]Commit, *HistoryIndex, error) {
+	if minimum <= 0 || r.Endpoint.Host != "" || q.Follow {
+		return nil, nil, errors.New("需要本地分支历史和有效的摘要门槛")
+	}
+	return r.branchHistory(ctx, q, minimum)
+}
+
+func (r *Repo) branchHistory(ctx context.Context, q Query, minimum int) ([]Commit, *HistoryIndex, error) {
 	if !q.BranchTraversal() || q.Skip != 0 {
 		return nil, nil, errors.New("需要无过滤的分支历史")
 	}
@@ -133,19 +144,34 @@ func (r *Repo) FullBranchHistory(ctx context.Context, q Query) ([]Commit, *Histo
 	if len(q.Tips) == 0 {
 		return nil, h, nil
 	}
-	args, err := historyArgs(q, historyRecordFormat, false)
+	format := historyRecordFormat
+	if minimum > 0 {
+		format += "%x00%s"
+	}
+	args, err := historyArgs(q, format, false)
 	if err != nil {
 		return nil, nil, err
 	}
 	var commits []Commit
-	err = streamHistoryCommand(ctx, r.Path, args, nil, func(out io.Reader) error { var err error; commits, err = parseHistoryStream(out); return err })
+	err = streamHistoryCommand(ctx, r.Path, args, nil, func(out io.Reader) error {
+		var err error
+		commits, err = parseBranchStream(out, minimum)
+		return err
+	})
 	if err != nil {
 		return nil, nil, err
 	}
+	// Apply the same provenance checks as indexed local reads. Replacements,
+	// grafts, shallow boundaries or recoding can change a record at a fixed ID.
+	original := minimum > 0 && len(commits) >= minimum && h.reusableSummaries(ctx)
 	h.ids = make([]string, len(commits))
 	for i := range commits {
 		h.ids[i] = commits[i].OID
 		commits[i].Shallow = h.shallow[commits[i].OID]
+		commits[i].originalSummary = original
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, nil, err
 	}
 	return commits, h, nil
 }
@@ -236,16 +262,16 @@ func (h *HistoryIndex) Read(ctx context.Context, skip, limit int) ([]Commit, boo
 	if err := ctx.Err(); err != nil {
 		return nil, false, err
 	}
-	start := min(len(h.ids), max(0, skip))
-	end := len(h.ids)
+	start := min(h.Len(), max(0, skip))
+	end := h.Len()
 	if limit > 0 {
 		end = start + min(limit, end-start)
 	}
-	cs, err := readHistoryObjects(ctx, h.path, h.ids[start:end])
+	cs, err := readHistoryObjects(ctx, h.path, h.idRange(start, end))
 	for i := range cs {
 		cs[i].Shallow = h.shallow[cs[i].OID]
 	}
-	return cs, end < len(h.ids), err
+	return cs, end < h.Len(), err
 }
 
 func splitHistoryField(data []byte, atEOF bool) (int, []byte, error) {
@@ -290,8 +316,8 @@ func readHistoryObjectBatch(ctx context.Context, path string, ids []string) ([]C
 	}
 	cs := make([]Commit, 0, len(ids))
 	args := []string{"log", "--no-walk=unsorted", "--no-show-signature", "-z", "--format=" + historyRecordFormat, "--stdin", "--"}
-	err := streamHistoryCommand(ctx, path, args, strings.NewReader(strings.Join(ids, "\n")+"\n"), func(out io.Reader) error {
-		return scanHistoryCommits(out, func(c Commit) { cs = append(cs, c) })
+	err := streamHistoryCommand(ctx, path, args, &historyIDReader{ids: ids}, func(out io.Reader) error {
+		return scanHistoryCommits(out, ids, func(c Commit) { cs = append(cs, c) })
 	})
 	if err != nil {
 		return nil, err
@@ -304,28 +330,111 @@ func readHistoryObjectBatch(ctx context.Context, path string, ids []string) ([]C
 	return cs, nil
 }
 
+// Each packed ID occupies its hex width plus one separator.
+const historyIDBlockBytes = 2048
+
+// A date-order walk often interleaves several branches. For a possible
+// parent, try the rest of this logical group of packed IDs. This limits
+// the search and keeps sparse selections from retaining distant blocks.
+// Page boundaries may shift the packing, so always compare the full ID.
+func findIndexedParent(raw []byte, ids []string, slot int) string {
+	if slot+1 >= len(ids) || len(raw) != 40 && len(raw) != 64 {
+		return ""
+	}
+	width := historyIDBlockBytes / (len(raw) + 1)
+	end := min(len(ids), slot+width-slot%width)
+	for i := slot + 1; i < end; i++ {
+		if len(ids[i]) == len(raw) && ids[i][0] == raw[0] && string(raw) == ids[i] {
+			return ids[i]
+		}
+	}
+	return ""
+}
+
 func parseHistoryIDs(r io.Reader) ([]string, error) {
-	scanner := bufio.NewScanner(r)
+	// Separate pipe buffering from the per-field limit. Git can send a
+	// single ID or many in one write. Keep the same storage in both cases.
+	scanner := bufio.NewScanner(bufio.NewReaderSize(r, 4096))
 	scanner.Split(splitHistoryField)
-	scanner.Buffer(make([]byte, 128), 256)
-	var ids []string
+	scanner.Buffer(make([]byte, 256), 256)
+
+	// Pack validated names into small immutable strings. An individual
+	// selected ID must not pin the entire traversal. Count as we go so
+	// the final index needs just one array of string headers.
+	var blocks []string
+	var block strings.Builder
+	count := 0
 	for scanner.Scan() {
-		id := strings.TrimSpace(scanner.Text())
-		if !validOID(id) {
+		id := bytes.TrimSpace(scanner.Bytes())
+		if block.Cap()-block.Len() < len(id)+1 {
+			if block.Len() > 0 {
+				blocks = append(blocks, block.String())
+				block.Reset()
+			}
+			block.Grow(historyIDBlockBytes)
+		}
+		start := block.Len()
+		block.Write(id)
+		if !validOID(block.String()[start:]) {
 			return nil, errors.New("提交 ID 格式错误")
 		}
-		ids = append(ids, id)
+		block.WriteByte(0)
+		count++
+	}
+	if count == 0 {
+		return nil, scanner.Err()
+	}
+	blocks = append(blocks, block.String())
+	ids := make([]string, 0, count)
+	for _, text := range blocks {
+		for len(text) > 0 {
+			id, tail, _ := strings.Cut(text, "\x00")
+			ids = append(ids, id)
+			text = tail
+		}
 	}
 	return ids, scanner.Err()
 }
 
 // A record remains capped at MaxOutput, while total output can exceed it.
 // Parsing is incremental: a complete full-history byte buffer is never held.
-func parseHistoryStream(r io.Reader) ([]Commit, error) {
+func parseHistoryStream(r io.Reader) ([]Commit, error) { return parseBranchStream(r, 0) }
+
+func parseBranchStream(r io.Reader, minimum int) ([]Commit, error) {
+	var summary *branchSummaryStream
+	if minimum > 0 {
+		summary = &branchSummaryStream{minimum: minimum}
+	}
+	// The count is unknown until EOF. Keep short walks in a single slice,
+	// then collect full blocks without repeatedly moving all earlier rows.
+	const blockRows = 512
+	var blocks [][]Commit
 	var result []Commit
-	err := scanHistoryCommits(r, func(c Commit) { result = append(result, c) })
+	err := scanHistoryRecords(r, nil, summary, func(c Commit) {
+		if c.SummaryOnly && summary != nil && len(summary.prefix) > 0 {
+			// Release the bounded full-text prefix as soon as the window
+			// crosses the threshold, including any completed blocks.
+			for _, part := range blocks {
+				summary.compactPrefix(part)
+			}
+			summary.compactPrefix(result)
+			summary.prefix = nil
+		}
+		if len(result) == blockRows {
+			blocks = append(blocks, result)
+			result = make([]Commit, 0, blockRows)
+		}
+		result = append(result, c)
+	})
 	if err != nil {
 		return nil, err
+	}
+	if len(blocks) > 0 {
+		joined := make([]Commit, 0, len(blocks)*blockRows+len(result))
+		for _, part := range blocks {
+			joined = append(joined, part...)
+		}
+		result = append(joined, result...)
 	}
 	return result, linkHistoryIDs(result, nil)
 }
@@ -371,33 +480,49 @@ func (names historyIdentities) intern(raw []byte) string {
 	return s
 }
 
-func scanHistoryCommits(r io.Reader, yield func(Commit)) error {
+func scanHistoryCommits(r io.Reader, ids []string, yield func(Commit)) error {
+	return scanHistoryRecords(r, ids, nil, yield)
+}
+
+func scanHistoryRecords(r io.Reader, ids []string, summary *branchSummaryStream, yield func(Commit)) error {
 	scanner := bufio.NewScanner(r)
 	scanner.Split(splitHistoryField)
 	scanner.Buffer(make([]byte, 64<<10), MaxOutput+1)
-	var record [9]string
+	record := historyFields{ids: ids}
 	names := make(historyIdentities)
+	pool := make(historyIdentityPool)
 	fields, size := 0, 0
 	for scanner.Scan() {
-		size += len(scanner.Bytes()) + 1
-		if size > MaxOutput {
-			return ErrLimit
-		}
-		switch fields {
-		case 2, 3, 5, 7:
-			record[fields] = names.intern(scanner.Bytes())
-		default:
-			record[fields] = scanner.Text()
-		}
-		fields++
-		if fields == len(record) {
-			c, err := commitFields(record)
-			if err != nil {
+		raw := scanner.Bytes()
+		if summary != nil && fields == historyFieldCount {
+			// Only a display stream has the extra subject. Bound it separately
+			// so the original full-record limit still applies unchanged.
+			if len(raw) >= MaxOutput {
+				return ErrLimit
+			}
+			summary.subject(&record, raw)
+		} else {
+			size += len(raw) + 1
+			if size > MaxOutput {
+				return ErrLimit
+			}
+			if summary == nil {
+				record.read(fields, raw, names)
+			} else if err := summary.read(&record, fields, raw, names); err != nil {
 				return err
 			}
-			yield(c)
-			fields, size = 0, 0
+			fields++
+			if fields < historyFieldCount || summary != nil {
+				continue
+			}
 		}
+		c, err := record.finish(pool)
+		if err != nil {
+			return err
+		}
+		yield(c)
+		record.slot++
+		fields, size = 0, 0
 	}
 	if err := scanner.Err(); err != nil {
 		if errors.Is(err, bufio.ErrTooLong) {

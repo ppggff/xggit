@@ -71,6 +71,20 @@ func readerArgs(id string, args uiCommandArgs) uiCommandArgs {
 	return args
 }
 
+func acceptsPageReader(p *page) bool {
+	return contentAvailable(p) || p != nil && p.kind == "artifact" && p.hasSource()
+}
+
+func (a *App) readerSideVisible(p *page, side string) bool {
+	switch side {
+	case "source":
+		return p.hasSource() && (p.kind == "artifact" || p.preview == 1)
+	case "old", "new":
+		return p.preview == 0 && p.hasDiff() && (side == "new" || a.effectiveReadingOptions(p).Layout != 1)
+	}
+	return false
+}
+
 func (a *App) readerMount(args uiCommandArgs) (*readerMount, error) {
 	if args.Scope != "page" && args.Target != "" && args.Target != "source" {
 		return nil, fmt.Errorf("此阅读区域只支持 source 文本侧")
@@ -78,7 +92,7 @@ func (a *App) readerMount(args uiCommandArgs) (*readerMount, error) {
 	v := &readerMount{args: args}
 	switch args.Scope {
 	case "page":
-		s, p, err := a.commandOwnerPage(args, func(p *page) bool { return contentAvailable(p) || p.kind == "artifact" && p.hasSource() })
+		s, p, err := a.commandOwnerPage(args, acceptsPageReader)
 		if err != nil {
 			return nil, err
 		}
@@ -92,11 +106,10 @@ func (a *App) readerMount(args uiCommandArgs) (*readerMount, error) {
 		if args.Source != "" && args.Source != v.args.Source {
 			return nil, fmt.Errorf("文件内容已变化，请重新查询")
 		}
-		if args.Target == "source" {
-			if !p.hasSource() || p.kind != "artifact" && p.preview != 1 {
+		if !a.readerSideVisible(p, args.Target) {
+			if args.Target == "source" {
 				return nil, fmt.Errorf("目标源码在当前视图不可用")
 			}
-		} else if p.preview != 0 || !p.hasDiff() || args.Target != "old" && args.Target != "new" || args.Target == "old" && a.effectiveReadingOptions(p).Layout == 1 {
 			return nil, fmt.Errorf("目标 Diff 文本侧在当前布局不可用")
 		}
 		v.identity = preferenceKey([]any{a.commandRun(), v.args.Scope, v.args.Repository, v.args.Page, v.args.Source, args.Target, a.fileBodyDocumentIdentity(p)})

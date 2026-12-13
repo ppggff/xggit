@@ -1,14 +1,12 @@
 package graph
 
-import (
-	"container/heap"
-
-	"xggit/internal/gitread"
-)
+import "xggit/internal/gitread"
 
 // FoldIndex shares ancestry and incoming edges for a fixed commit window.
 // Scratch marks are reused; use one instance on one worker, never concurrently.
 type FoldIndex struct {
+	positions         *CommitIndex
+	complete          *Layout
 	ids               []string
 	by                map[string]int
 	parents, children foldLinks
@@ -64,39 +62,120 @@ func NewFoldIndex(cs []gitread.Commit) *FoldIndex {
 	if !hasMerge {
 		return &FoldIndex{}
 	}
-	f.parents.offsets = f.parents.offsets[:len(f.ids)+1]
+	return f.link(cs, len(f.ids), nil)
+}
+
+// FoldIndex reuses the visible positions and parent links only if they
+// describe every immutable commit in this exact window. Folded, copied
+// and duplicate rows need the complete independent ancestry instead.
+func (l Layout) FoldIndex(cs []gitread.Commit) *FoldIndex {
+	positions := l.publishedPositions()
+	if positions == nil || positions.unique != len(cs) || len(l.Rows) != len(cs) {
+		return NewFoldIndex(cs)
+	}
+	hasMerge := false
+	edges := 0
+	for i := range cs {
+		if l.Rows[i].Commit != &cs[i] || l.HiddenCount(i) != 0 {
+			return NewFoldIndex(cs)
+		}
+		hasMerge = hasMerge || len(cs[i].Parents) == 2
+		edges += len(cs[i].Parents)
+	}
+	if !hasMerge {
+		return &FoldIndex{}
+	}
+	f := &FoldIndex{positions: positions}
+	// If all parents are known, the published paths and child index
+	// already describe both directions. Only ranks and marks are private.
+	if l.ordered && l.HasChildIndex() && edges == l.pathCount() {
+		f.complete = &l
+		f.prepareRanks(len(cs), len(cs), true)
+		return f
+	}
+	f.parents.offsets = make([]int, len(cs)+1)
+	for i := range cs {
+		f.parents.offsets[i+1] = len(cs[i].Parents)
+	}
+	return f.link(cs, len(cs), &l)
+}
+
+func (f *FoldIndex) lookup(id string) (int, bool) {
+	if f.positions != nil {
+		return f.positions.Lookup(id)
+	}
+	i, ok := f.by[id]
+	return i, ok
+}
+
+func (f *FoldIndex) link(cs []gitread.Commit, count int, layout *Layout) *FoldIndex {
+	f.parents.offsets = f.parents.offsets[:count+1]
 	f.parents.allocate()
-	// Boundary parents need incoming links and a rank, but cannot be
-	// hidden themselves. Only commits present in the window have an ID row.
-	// Leave a little space for the tips just beyond a partial window.
-	const boundarySlack = 16
-	f.children.offsets = make([]int, len(f.ids)+1, len(f.ids)+1+boundarySlack)
+	// Parents outside this window participate in ranks and incoming
+	// links but must not enter the published row index.
+	boundarySlack := 16
+	if layout != nil {
+		boundarySlack = min(max(0, len(f.parents.nodes)-layout.pathCount()), max(16, count/32))
+	}
+	boundaries := map[string]int{}
+	f.children.offsets = make([]int, count+1, count+1+boundarySlack)
+	ordered := true
 	for i := range cs {
 		node := i
-		if len(f.ids) != len(cs) {
+		if count != len(cs) {
 			node = f.by[cs[i].OID]
 		}
-		for _, oid := range cs[i].Parents {
-			parent, ok := f.by[oid]
-			if !ok {
-				parent = len(f.by)
-				f.by[oid] = parent
-				f.children.offsets = append(f.children.offsets, 0)
+		for j, oid := range cs[i].Parents {
+			var parent int
+			if layout != nil && !layout.Rows[i].Boundary {
+				// The complete row has an outgoing path per Git parent.
+				parent = layout.pathAt(layout.span(i).first + j).target
+			} else {
+				var ok bool
+				parent, ok = f.lookup(oid)
+				if !ok {
+					parent, ok = boundaries[oid]
+					if !ok {
+						parent = count + len(boundaries)
+						boundaries[oid] = parent
+						f.children.offsets = append(f.children.offsets, 0)
+					}
+				}
 			}
+			ordered = ordered && node < parent
 			f.parents.add(node, parent)
 			f.children.offsets[parent+1]++
 		}
 	}
 	f.children.allocate()
-	for child := range f.ids {
+	for child := range count {
 		for _, parent := range f.parents.at(child) {
 			f.children.add(parent, child)
 		}
 	}
-	// Distances from a root or window boundary strictly decrease along parent
-	// edges, regardless of date ordering or which commits are loaded.
-	n := len(f.by)
+	f.prepareRanks(count, len(f.children.offsets)-1, ordered)
+	return f
+}
+
+func (f *FoldIndex) prepareRanks(count, n int, ordered bool) {
 	rank := make([]int, n)
+	if ordered {
+		for child := count - 1; child >= 0; child-- {
+			for i := range f.parentCount(child) {
+				parent := f.parentAt(child, i)
+				rank[child] = max(rank[child], rank[parent]+1)
+			}
+		}
+	} else {
+		f.rankUnordered(rank)
+	}
+	f.frontier.rank = rank
+	f.marks = make([]uint32, n)
+}
+
+// Non-topological sequences require a queue, including boundary parents.
+func (f *FoldIndex) rankUnordered(rank []int) {
+	n := len(rank)
 	remaining := make([]int, n)
 	ready := make([]int, 0, n)
 	for i := range n {
@@ -116,14 +195,55 @@ func NewFoldIndex(cs []gitread.Commit) *FoldIndex {
 			}
 		}
 	}
-	f.frontier.rank = rank
-	f.marks = make([]uint32, n)
-	return f
+}
+
+func (f *FoldIndex) parentCount(row int) int {
+	if f.complete != nil {
+		return len(f.complete.Rows[row].Commit.Parents)
+	}
+	return len(f.parents.at(row))
+}
+
+func (f *FoldIndex) parentAt(row, i int) int {
+	if l := f.complete; l != nil {
+		return l.pathAt(l.span(row).first + i).target
+	}
+	return f.parents.nodes[f.parents.offsets[row]+i]
+}
+
+// A nonzero mark permits additional children inside the folded side.
+// Without a mark the merge must be the only child of its side tip.
+func (f *FoldIndex) outsideChild(row, merge int, mark uint32) bool {
+	outside := func(child int) bool { return child != merge && (mark == 0 || f.marks[child] != mark) }
+	if l := f.complete; l != nil {
+		pos := l.Rows[row].child
+		for pos < 0 {
+			link := l.otherChildren[-pos-1]
+			if outside(int(link.child) - 1) {
+				return true
+			}
+			pos = link.prev
+		}
+		return pos > 0 && outside(int(pos)-1)
+	}
+	for _, child := range f.children.at(row) {
+		if outside(child) {
+			return true
+		}
+	}
+	return false
 }
 
 // CanFold checks eligibility without materializing the hidden OID set.
 func (f *FoldIndex) CanFold(id string) bool {
 	return len(f.foldSide(id)) != 0
+}
+
+func (f *FoldIndex) oid(i int) string {
+	if f.positions != nil {
+		return f.positions.oid(i)
+	}
+	return f.ids[i]
 }
 
 func (f *FoldIndex) Foldable(id string) map[string]bool {
@@ -133,15 +253,15 @@ func (f *FoldIndex) Foldable(id string) map[string]bool {
 	}
 	result := make(map[string]bool, len(side))
 	for _, i := range side {
-		result[f.ids[i]] = true
+		result[f.oid(i)] = true
 	}
 	return result
 }
 
 // The result borrows scratch space until the next call on this index.
 func (f *FoldIndex) foldSide(id string) []int {
-	m, ok := f.by[id]
-	if !ok || len(f.parents.at(m)) != 2 {
+	m, ok := f.lookup(id)
+	if !ok || f.parentCount(m) != 2 {
 		return nil
 	}
 	// Each traversal uses an even mark for the first parent's ancestry
@@ -152,13 +272,10 @@ func (f *FoldIndex) foldSide(id string) []int {
 		f.generation = 2
 	}
 	mark, sideMark := f.generation, f.generation+1
-	parents := f.parents.at(m)
-	first, second := parents[0], parents[1]
+	first, second := f.parentAt(m, 0), f.parentAt(m, 1)
 	// Any other child of the side tip is outside the side subgraph.
-	for _, child := range f.children.at(second) {
-		if child != m {
-			return nil
-		}
+	if f.outsideChild(second, m, 0) {
+		return nil
 	}
 	f.frontier.nodes = append(f.frontier.nodes[:0], first)
 	f.marks[first] = mark
@@ -172,46 +289,78 @@ func (f *FoldIndex) foldSide(id string) []int {
 		}
 		// Visit the first parent's ancestry only as far back as this candidate.
 		// Once the frontier is no newer, an unmarked candidate is outside it.
-		for f.marks[i] != mark && f.frontier.Len() > 0 && f.frontier.rank[f.frontier.nodes[0]] > f.frontier.rank[i] {
-			node := heap.Pop(&f.frontier).(int)
-			for _, parent := range f.parents.at(node) {
+		for f.marks[i] != mark && len(f.frontier.nodes) > 0 && f.frontier.rank[f.frontier.nodes[0]] > f.frontier.rank[i] {
+			node := f.frontier.pop()
+			for j := range f.parentCount(node) {
+				parent := f.parentAt(node, j)
 				if f.marks[parent] != mark && f.marks[parent] != sideMark {
 					f.marks[parent] = mark
-					heap.Push(&f.frontier, parent)
+					f.frontier.push(parent)
 				}
 			}
 		}
 		if f.marks[i] == mark {
 			continue
 		}
-		parents := f.parents.at(i)
-		if len(parents) == 0 {
+		count := f.parentCount(i)
+		if count == 0 {
 			return nil
 		}
 		f.marks[i] = sideMark
 		f.side = append(f.side, i)
-		stack = append(stack, parents...)
+		for j := range count {
+			stack = append(stack, f.parentAt(i, j))
+		}
 	}
 	for _, i := range f.side {
-		for _, child := range f.children.at(i) {
-			if child != m && f.marks[child] != sideMark {
-				return nil
-			}
+		if f.outsideChild(i, m, sideMark) {
+			return nil
 		}
 	}
 	return f.side
 }
 
-// ancestryFrontier expands the nearest generation first.
+// The frontier expands the nearest generation first. Keep row numbers in
+// the integer heap throughout the walk, including push/pop operations.
 type ancestryFrontier struct{ nodes, rank []int }
 
-func (h ancestryFrontier) Len() int           { return len(h.nodes) }
-func (h ancestryFrontier) Less(i, j int) bool { return h.rank[h.nodes[i]] > h.rank[h.nodes[j]] }
-func (h ancestryFrontier) Swap(i, j int)      { h.nodes[i], h.nodes[j] = h.nodes[j], h.nodes[i] }
-func (h *ancestryFrontier) Push(x any)        { h.nodes = append(h.nodes, x.(int)) }
-func (h *ancestryFrontier) Pop() any {
-	i := len(h.nodes) - 1
-	x := h.nodes[i]
-	h.nodes = h.nodes[:i]
-	return x
+func (h *ancestryFrontier) push(node int) {
+	i := len(h.nodes)
+	h.nodes = append(h.nodes, node)
+	for i > 0 {
+		parent := (i - 1) / 2
+		if h.rank[h.nodes[parent]] >= h.rank[node] {
+			break
+		}
+		h.nodes[i] = h.nodes[parent]
+		i = parent
+	}
+	h.nodes[i] = node
+}
+
+func (h *ancestryFrontier) pop() int {
+	root := h.nodes[0]
+	last := len(h.nodes) - 1
+	tail := h.nodes[last]
+	h.nodes = h.nodes[:last]
+	if last == 0 {
+		return root
+	}
+	i := 0
+	for {
+		child := 2*i + 1
+		if child >= last {
+			break
+		}
+		if child+1 < last && h.rank[h.nodes[child+1]] > h.rank[h.nodes[child]] {
+			child++
+		}
+		if h.rank[h.nodes[child]] <= h.rank[tail] {
+			break
+		}
+		h.nodes[i] = h.nodes[child]
+		i = child
+	}
+	h.nodes[i] = tail
+	return root
 }

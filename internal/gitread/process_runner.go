@@ -108,6 +108,12 @@ func (r processGitRunner) Stream(parent context.Context, q gitQuery, parse func(
 	ctx, cancel := queryContext(WithExecutor(parent, r.executor), q)
 	defer cancel()
 	cmd := r.makeCommand(ctx, q)
+	// History streams consume a complete, finite log before publishing
+	// their batch. Let local Git buffer its writes instead of waking the
+	// reader for every commit. SSH owns its own protocol and environment.
+	if !r.direct && r.executor.SSH.Host == "" && len(q.Args) > 0 && q.Args[0] == "log" {
+		cmd.Env = append(cmd.Env, "GIT_FLUSH=0")
+	}
 	tracePath := q.DiagnosticPath
 	if tracePath == "" {
 		tracePath = q.Dir

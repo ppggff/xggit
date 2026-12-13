@@ -86,7 +86,7 @@ func (p *nativePane) choice(c *ui.Context, key, label, selected string, choices 
 			}
 		}
 	}).Height(24).Padding(2, 7).Gap(4).AlignItems(ui.Center).Label(label)
-	style := p.frame.Values().Style
+	style := p.frame.Style()
 	if style.MenuDecorated {
 		b.Border(1, style.MenuBorder)
 	}

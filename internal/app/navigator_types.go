@@ -25,6 +25,7 @@ type navMatch struct {
 	Highlight []int
 }
 type navigatorState struct {
+	commits                                   *navigatorCommitSource
 	context                                   *session
 	source                                    []navCandidate
 	sourceHead                                *navCandidate
@@ -98,7 +99,7 @@ func (n *navigatorState) refresh(locale ...string) {
 		return
 	}
 	n.sourceHead = head
-	n.results, n.total = rankNavigator(navDynamicCandidates(n.source, n.query, n.context, locale...), n.query, n.category)
+	n.results, n.total = rankCandidates(n.source, n.commits, n.query, n.category, n.context, locale...)
 	n.addVersionFilesCandidate(locale...)
 	// The previous List's selected key may be absent after filtering. Start
 	// fresh so its key restoration cannot override our new best candidate.
@@ -145,8 +146,8 @@ func (n *navigatorState) addVersionFilesCandidate(locale ...string) {
 	v.ID = candidateID(v)
 	// Keep the existing default Enter target and make the alternate action
 	// reachable even when the hash matches more than the visible row limit.
-	if len(n.results) == 50 {
-		n.results = n.results[:49]
+	if len(n.results) == navigatorVisibleLimit {
+		n.results = n.results[:navigatorVisibleLimit-1]
 	}
 	n.results = slices.Insert(n.results, min(1, len(n.results)), navMatch{Item: v})
 	n.total++

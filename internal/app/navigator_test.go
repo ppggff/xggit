@@ -155,21 +155,33 @@ func TestNavigatorHashDedupAndNoAutomaticRevisionFallback(t *testing.T) {
 	oid := s.repo.Head
 	s.pages.At(0).commits = []gitread.Commit{{OID: oid, Message: "hello"}}
 	source := a.navigatorSources()
-	out := navDynamicCandidates(source, oid, s)
+	if added := navDynamicCandidates(source, oid, s); len(added) != 0 {
+		t.Fatal("duplicate exact commit")
+	}
+	n := navigatorState{source: source, query: oid, category: "全部", context: s}
+	n.refresh()
+	found := false
 	seen := map[string]bool{}
-	for _, v := range out {
+	for _, row := range n.results {
+		v := row.Item
+		if v.Kind == "commit" && v.Target == oid {
+			found = true
+		}
 		if seen[v.ID] {
 			t.Fatal("duplicate key", v.ID)
 		}
 		seen[v.ID] = true
 	}
-	out = navDynamicCandidates(source, "unmatched words", s)
+	if !found {
+		t.Fatal("removed loaded commit")
+	}
+	out := navDynamicCandidates(source, "unmatched words", s)
 	for _, v := range out {
 		if v.Target == "unmatched words" && v.Kind != "command" {
 			t.Fatal("arbitrary text became revision")
 		}
 	}
-	if len(out) != len(source)+2 {
+	if len(out) != 2 || out[0].Command != "search-history" || out[1].Command != "search-code" {
 		t.Fatal("missing explicit search fallback")
 	}
 }

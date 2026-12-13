@@ -5,7 +5,6 @@ package themeedit
 import (
 	"fmt"
 	"maps"
-	"strconv"
 	"strings"
 )
 
@@ -57,10 +56,10 @@ func ValidateColor(s string) error {
 	if (len(s) != 7 && len(s) != 9) || !strings.HasPrefix(s, "#") {
 		return fmt.Errorf("颜色格式须为 #RRGGBB 或 #RRGGBBAA")
 	}
-	if _, err := strconv.ParseUint(s[1:], 16, 32); err != nil {
-		return fmt.Errorf("颜色格式须为 #RRGGBB 或 #RRGGBBAA")
-	}
-	for _, c := range s[1:] {
+	// Six or eight hex digits always fit in 32 bits. Check the exact
+	// byte alphabet once without converting the value to a number.
+	for i := 1; i < len(s); i++ {
+		c := s[i]
 		if !(c >= '0' && c <= '9' || c >= 'a' && c <= 'f' || c >= 'A' && c <= 'F') {
 			return fmt.Errorf("颜色格式须为 #RRGGBB 或 #RRGGBBAA")
 		}

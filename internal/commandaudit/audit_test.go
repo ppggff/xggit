@@ -408,6 +408,7 @@ func TestRepositoryReaderCannotReceivePublicationAuthority(t *testing.T) {
 		`type Request struct{Owner error}`,
 		`var Publish func(); func helper(){Publish()}`,
 		`func helper[T comparable](owner T){}`,
+		`import ("xggit/internal/graph"; "xggit/internal/gitread"); type PreviousWindow struct { Commits []gitread.Commit; Positions graph.CommitIndex }`,
 	} {
 		root := t.TempDir()
 		writeSource(t, root, "view.go", fixture)
@@ -424,6 +425,28 @@ func TestRepositoryReaderCannotReceivePublicationAuthority(t *testing.T) {
 		}
 		if issues := Check(r, reviewed(r)); len(issues) == 0 {
 			t.Fatal("reader accepted writable publication authority", body)
+		}
+	}
+}
+
+func TestPreviousWindowAcceptsOnlyConcreteCommitPositions(t *testing.T) {
+	for _, field := range []string{"*graph.CommitIndex", "gitread.SummaryPositions", "interface{ Lookup(string) (int, bool) }", "graph.CommitIndex; Apply func()", "graph.CommitIndex; Owner any"} {
+		root := t.TempDir()
+		writeSource(t, root, "view.go", fixture)
+		dir := filepath.Join(root, "internal/historyread")
+		if err := os.MkdirAll(dir, 0755); err != nil {
+			t.Fatal(err)
+		}
+		body := `package historyread; import ("xggit/internal/graph"; "xggit/internal/gitread"); type PreviousWindow struct { Commits []gitread.Commit; Positions ` + field + ` }`
+		if err := os.WriteFile(filepath.Join(dir, "window.go"), []byte(body), 0600); err != nil {
+			t.Fatal(err)
+		}
+		r, err := Scan(root)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if issues := Check(r, reviewed(r)); len(issues) == 0 {
+			t.Fatal("accepted arbitrary previous-window authority", field)
 		}
 	}
 }
@@ -1712,6 +1735,8 @@ func TestSidebarStateCannotLeakThroughUIHelpersRestoreOrOldDispatch(t *testing.T
 		`func helper(){f:=a.buildSidebarRows;f(s)}`,
 		`func helper(){refs:=a.sortedRefs(s); refs[0]=replacement}`,
 		`func helper(){_ = s.sidebarRefOrder}`,
+		`func helper(){_ = s.referenceLookup().sidebarRefOrder}`,
+		`func sidebarEffectiveCursor(rows []sideRow, requested string)string{rows[0]=replacement;return ""}`,
 	} {
 		root := t.TempDir()
 		writeSource(t, root, "sidebar_commands.go", fixture+"\n"+body)
@@ -1721,6 +1746,25 @@ func TestSidebarStateCannotLeakThroughUIHelpersRestoreOrOldDispatch(t *testing.T
 		}
 		if len(Check(report, reviewed(report))) == 0 {
 			t.Fatal("sidebar state boundary bypass approved", body)
+		}
+	}
+}
+
+func TestSidebarPageAndCursorQueriesCannotPublishState(t *testing.T) {
+	for _, tt := range []struct{ file, body string }{
+		{"page_sidebar_state.go", `func (a *App) pageSidebarState(s *session,p *page){p.sideCursorKey="x"}`},
+		{"keyboard_focus.go", `func sidebarCursorIndex(rows []sideRow,key string){rows[0]=replacement}`},
+		{"keyboard_focus.go", `func sidebarRowKey(r sideRow){a.save()}`},
+		{"keyboard_focus.go", `func sidebarKeyMatches(r sideRow,key string){s.sideCursor++}`},
+	} {
+		root := t.TempDir()
+		writeSource(t, root, tt.file, fixture+"\n"+tt.body)
+		report, err := Scan(root)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(Check(report, reviewed(report))) == 0 {
+			t.Fatal("sidebar query allowed to write or publish", tt.body)
 		}
 	}
 }
@@ -1751,7 +1795,12 @@ func TestBranchBudgetCannotExposeOtherOwnersOrHandles(t *testing.T) {
 	for _, source := range []string{
 		`type BranchBudget struct{mu sync.Mutex; entries []branchWindow; callback func()}`,
 		`type BranchWindows struct{shared *App; local BranchBudget; closed bool}`,
-		`type branchWindow struct{owner *session; repo *gitread.Repo; stamp string; result WindowResult; bytes int}`,
+		`type branchWindow struct{owner *session; repo *gitread.Repo; stamp string; result WindowResult; packed *gitread.PackedSummaries; bytes int}`,
+		`type branchWindow struct{owner *BranchWindows; repo *gitread.Repo; stamp string; result WindowResult; packed *page; bytes int}`,
+		`type branchWindow struct{owner *BranchWindows; repo *gitread.Repo; stamp string; result WindowResult; packed func(); bytes int}`,
+		`type branchWindow struct{owner *BranchWindows; repo *gitread.Repo; stamp string; result WindowResult; packed *gitread.PackedSummaries; bytes int; action func()}`,
+		`func arbitrary(x *gitread.PackedSummaries) {}`,
+		`func (b *BranchWindows) Packed() *gitread.PackedSummaries {return nil}`,
 		`func NewSession() *BranchWindows {return nil}`,
 		`func (b *BranchBudget) NewSession() *App {return nil}`,
 		`func (b *BranchWindows) Expose() *BranchBudget {return nil}`,
@@ -1903,6 +1952,8 @@ func TestRegistryMetadataCannotAcquireBusinessAuthorityOrEscape(t *testing.T) {
 		`import "os";func registerCommands(){os.WriteFile(path,value,0600)}`,
 		`func registerCommands(a *App){a.ExecuteUICommand(request)}`,
 		`func registerCommands(){hiddenExecution()}`,
+		`func commandDefinitionAt(i int) commandDefinition { return readAndRun(i) }`,
+		`func builtinCommandExists(id string) bool { return a.ExecuteUICommand(id) }`,
 		`func newHelper(){execute()}`,
 		`var root=*owner`,
 	} {

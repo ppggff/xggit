@@ -11,6 +11,7 @@ func TestFileBodyDocumentRejectsOwnersNativeStatesAndSharedPatchValues(t *testin
 	for _, tc := range []struct{ source, want string }{
 		{`import "xggit/internal/app";var owner *app.App`, "imports authority"},
 		{`import "github.com/egoist/mygo/ui/editor";type Document struct{State *editor.DiffState}`, "projection leaks mutable state"},
+		{`func CloneReading(reading Reading)Reading{return reading}`, "clone missing"},
 		{`type Document struct{Read func()}`, "stores callback"},
 		{`func(d Document)Patch()(editor.FilePatch,bool){return d.patch,true}`, "clone missing"},
 		{`func(d Document)Headers()[]editor.PatchHunk{return d.headers}`, "clone missing"},

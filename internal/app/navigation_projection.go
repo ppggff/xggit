@@ -34,7 +34,7 @@ func (a *App) navigatorScene() string {
 }
 func (a *App) navigationPresentation(c *ui.Context, frame *navigationFrame, values navigationview.Values) {
 	values.Style = navigationview.Style{InputDecorated: widgetDecorated(c, "input.border", a), MenuDecorated: widgetDecorated(c, "action.border", a), InputBorder: paletteWidget(c, "input.border", a), MenuBorder: paletteWidget(c, "action.border", a), SidebarBackground: a.customThemeRegion(c.Theme(), "sidebar"), Highlight: a.themeColor("search.navigation.text", c.Theme().Text), SelectedHighlight: a.themeColor("search.navigation.text.selected", c.Theme().AccentText)}
-	icons := []navigationview.Icon{}
+	icons := make([]navigationview.Icon, 0, len(appIcons))
 	for name, image := range appIcons {
 		color := paletteIcon(c, name, a)
 		if widgetDecorated(c, "icon", a) {
@@ -42,8 +42,9 @@ func (a *App) navigationPresentation(c *ui.Context, frame *navigationFrame, valu
 		}
 		icons = append(icons, navigationview.Icon{Name: name, Image: image, Color: color})
 	}
-	labels := map[string]string{}
-	for _, label := range []string{"版本文件", "命令与状态", "关闭版本文件选择", "提交 / 分支 / tag", "版本草稿", "加载版本文件候选", "加载文件", "刷新", "↑↓ 选择 · ↵ 打开文件历史 · Esc 关闭", "↑↓ 选择 · ↵ 打开 Blame · Esc 关闭", "↵ 加载文件 · Esc 关闭", "Esc 关闭", "取消版本文件查询", "筛选文件路径…", "路径 fuzzy 查询", "清除路径查询", "文件跳转方式", "文件历史", "没有匹配的文件路径", "此版本没有文件", "版本文件候选", "仅显示前 50 项", "打开", "快速跳转", "快速跳转输入", "搜索或跳转…", "跳转类型", "恢复全部跳转类型", "/ 选择跳转类型", "筛选跳转类型", "输入类型名称…", "没有匹配的跳转类型", "没有匹配的目标 · 试试其他文字或类型", "跳转候选", "/ 类型 · ↑↓ 选择 · ↵ 打开 · Esc 关闭", "最近", "名称", "侧栏：", "过滤侧栏名称…", "侧边栏过滤", "清除侧栏过滤", "折叠侧栏分组", "展开侧栏分组", "折叠全部分组和目录", "展开全部分组和目录", "默认引用排序", "分支、远程和标签的默认排序；右键分组可单独设置", "侧栏显示", "全部条目／当前历史范围内的引用／手动隐藏的引用；不改变历史范围", "历史范围", "侧栏选项", "侧栏排序与显示；不改变历史范围", "独立分组排序", "此分组使用独立排序，右键修改", "当前工作区或其实际 HEAD 分支；与历史范围勾选无关", "侧栏列表"} {
+	keys := []string{"版本文件", "命令与状态", "关闭版本文件选择", "提交 / 分支 / tag", "版本草稿", "加载版本文件候选", "加载文件", "刷新", "↑↓ 选择 · ↵ 打开文件历史 · Esc 关闭", "↑↓ 选择 · ↵ 打开 Blame · Esc 关闭", "↵ 加载文件 · Esc 关闭", "Esc 关闭", "取消版本文件查询", "筛选文件路径…", "路径 fuzzy 查询", "清除路径查询", "文件跳转方式", "文件历史", "没有匹配的文件路径", "此版本没有文件", "版本文件候选", "仅显示前 50 项", "打开", "快速跳转", "快速跳转输入", "搜索或跳转…", "跳转类型", "恢复全部跳转类型", "/ 选择跳转类型", "筛选跳转类型", "输入类型名称…", "没有匹配的跳转类型", "没有匹配的目标 · 试试其他文字或类型", "跳转候选", "/ 类型 · ↑↓ 选择 · ↵ 打开 · Esc 关闭", "最近", "名称", "侧栏：", "过滤侧栏名称…", "侧边栏过滤", "清除侧栏过滤", "折叠侧栏分组", "展开侧栏分组", "折叠全部分组和目录", "展开全部分组和目录", "默认引用排序", "分支、远程和标签的默认排序；右键分组可单独设置", "侧栏显示", "全部条目／当前历史范围内的引用／手动隐藏的引用；不改变历史范围", "历史范围", "侧栏选项", "侧栏排序与显示；不改变历史范围", "独立分组排序", "此分组使用独立排序，右键修改", "当前工作区或其实际 HEAD 分支；与历史范围勾选无关", "侧栏列表"}
+	labels := make(map[string]string, len(keys))
+	for _, label := range keys {
 		labels[label] = localize(c.Locale(), label)
 	}
 	frame.model = navigationview.New(values, icons, labels)
@@ -56,8 +57,19 @@ func (f *navigationFrame) includeMenu(plan *navigationMenuPlan) {
 		f.menus[key] = plan
 	}
 }
+
+// Keep only the immutable rows already held by the current renderer.
+// Commands, native input lifetimes and the rest of the frame are rebuilt.
+type sidebarFrameKey struct {
+	scene, input, locale, worktree, branch string
+}
+type sidebarFrameRows struct {
+	key  sidebarFrameKey
+	rows navigationview.SidebarRows
+}
+
 func (a *App) sidebarProjection(c *ui.Context, owner *session) navigationFrame {
-	snapshot := a.cachedSidebarRows(owner)
+	snapshot := a.cachedSidebarRows(owner, nil)
 	rows, view := snapshot.rows, snapshot.view
 	f := navigationFrame{owner: owner, page: owner.current(), epoch: owner.commandEpoch, run: a.commandRun(), scene: a.sidebarScene(owner), token: a.sidebarTokenForRows(owner, snapshot.key), sidebarRows: rows}
 	if f.page != nil {
@@ -87,11 +99,32 @@ func (a *App) sidebarProjection(c *ui.Context, owner *session) navigationFrame {
 	if sidebarMode(owner) == "隐藏的" {
 		v.Empty = localize(c.Locale(), "没有手动隐藏的引用")
 	}
+	// The keyboard follows the first matching key. As in the original
+	// row loop, the visual outline follows the last one for duplicate keys.
+	if requested := f.page.sideCursorKey; requested != "" && len(rows) > 0 {
+		v.Cursor, v.CursorIsFallback = 0, true
+		for i := len(rows) - 1; i >= 0; i-- {
+			if sidebarKeyMatches(rows[i], requested) {
+				v.Cursor, v.CursorIsFallback = i, false
+				break
+			}
+		}
+	}
+	// Cursor, reading and command token are fresh even when rows match.
+	// The context marker also uses the owning repository, which can differ
+	// from the page's repository when inspecting another worktree.
+	key := sidebarFrameKey{scene: f.scene, input: snapshot.key, locale: c.Locale(), worktree: owner.repo.Path, branch: owner.repo.Branch}
+	if cached := a.navigationSidebarRows; cached.key == key {
+		a.navigationPresentation(c, &f, navigationview.Values{Sidebar: v})
+		f.model = f.model.WithSidebarRows(cached.rows)
+		return f
+	}
 	bookmarks := a.prefs.Stars[owner.repo.Identity()]
 	favorites := make(map[bookmarkKey]bool, len(bookmarks))
 	for _, bookmark := range bookmarks {
 		favorites[bookmarkIdentity(bookmark)] = true
 	}
+	v.Rows = slices.Grow(v.Rows, len(rows))
 	for i, row := range rows {
 		key := sidebarRowKey(row)
 		label := sideDisplayLabel(row, c.Locale())
@@ -131,21 +164,14 @@ func (a *App) sidebarProjection(c *ui.Context, owner *session) navigationFrame {
 			value.Markers[navigationview.SidebarFavorite] = navigationview.SidebarMarker{Text: "★", Label: localize(c.Locale(), "已收藏")}
 		}
 		v.Rows = append(v.Rows, value)
-		if key == owner.current().sideCursorKey {
-			v.Cursor = i
-		}
-	}
-	// Preserve the effective navigation cursor when the saved row is absent.
-	// The renderer only outlines the row that matches the saved key.
-	if v.Cursor < 0 && owner.current().sideCursorKey != "" && len(v.Rows) > 0 {
-		v.Cursor, v.CursorIsFallback = 0, true
 	}
 	a.navigationPresentation(c, &f, navigationview.Values{Sidebar: v})
+	a.navigationSidebarRows = sidebarFrameRows{key: key, rows: f.model.SidebarRows()}
 	return f
 }
 func (a *App) navigatorProjection(c *ui.Context) navigationFrame {
 	n := &a.navigator
-	f := navigationFrame{owner: n.context, run: a.commandRun(), scene: a.navigatorScene(), token: a.navigatorToken(), navigator: true, candidates: map[string]navCandidate{}}
+	f := navigationFrame{owner: n.context, run: a.commandRun(), scene: a.navigatorScene(), token: a.navigatorToken(), navigator: true, candidates: make(map[string]navCandidate, len(n.results))}
 	if f.owner != nil {
 		f.epoch = f.owner.commandEpoch
 		f.page = f.owner.current()
@@ -158,6 +184,7 @@ func (a *App) navigatorProjection(c *ui.Context) navigationFrame {
 		v.FocusSerial = n.focusSerial
 	}
 	v.RevealSerial, v.RevealIndex = n.revealSerial, n.revealIndex
+	v.Categories = slices.Grow(v.Categories, len(navCategories))
 	for i, category := range navCategories {
 		v.Categories = append(v.Categories, navigationview.Choice{ID: navigatorCategories[i], Label: localize(c.Locale(), category)})
 	}
@@ -172,6 +199,7 @@ func (a *App) navigatorProjection(c *ui.Context) navigationFrame {
 	if v.ContextTip == "" {
 		v.ContextTip = v.Context
 	}
+	v.Rows = slices.Grow(v.Rows, len(n.results))
 	for _, match := range n.results {
 		candidate := match.Item
 		row := navigationview.Candidate{ID: candidate.ID, Key: a.navigatorCandidateIdentity(candidate), Title: candidate.Title, Subtitle: a.navigatorSubtitle(candidate, n.context), KindLabel: localize(c.Locale(), navKinds[candidate.Kind]), Icon: navIcon(candidate.Kind), Disabled: candidate.Disabled != "", Recent: candidate.Recent && n.category != "最近", ShowKind: navShowsKind(n.category, n.query), Highlight: slices.Clone(match.Highlight)}

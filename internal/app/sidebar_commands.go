@@ -31,9 +31,9 @@ func (v sidebarRowsView) active() map[string]bool {
 	return v.collapsed
 }
 
-func (a *App) sideRows(s *session) []sideRow { return a.cachedSidebarRows(s).rows }
+func (a *App) sideRows(s *session) []sideRow { return a.cachedSidebarRows(s, nil).rows }
 func (a *App) sidebarRowsSnapshot(s *session) ([]sideRow, sidebarRowsView) {
-	cached := a.cachedSidebarRows(s)
+	cached := a.cachedSidebarRows(s, nil)
 	detached := sidebarRowsView{collapsed: maps.Clone(cached.view.collapsed), filterCollapsed: maps.Clone(cached.view.filterCollapsed), filtered: cached.view.filtered}
 	return slices.Clone(cached.rows), detached
 }
@@ -45,15 +45,27 @@ type sidebarRowsProjection struct {
 	view       sidebarRowsView
 }
 
-func (a *App) cachedSidebarRows(s *session) sidebarRowsProjection {
+// A workspace observation supplies the repository snapshot once for all its
+// pages. Independent callers pass nil and check the live refs on every query.
+func (a *App) cachedSidebarRows(s *session, refs *navigationReferences) sidebarRowsProjection {
 	if s == nil || s.current() == nil {
 		return sidebarRowsProjection{}
 	}
-	var scope map[string]bool
-	if sidebarMode(s) == "仅引用" {
-		scope = s.current().scopeRefs
+	if refs == nil {
+		refs = s.referenceLookup()
 	}
-	key := preferenceKey([]any{s.navigationReferencesToken(), s.current().repo.Path, s.current().repo.Head, s.current().repo.Branch, s.current().repo.Capability(gitread.CapWorkingTree).Available,
+	// sidebarAllows also depends on whether this page follows the whole
+	// reference set, a selection or a fixed revision.
+	var scope any
+	switch sidebarMode(s) {
+	case "仅引用":
+		scope = s.current().scopeRefs
+	case "选定引用":
+		if s.current().dynamicReferences() {
+			scope = s.current().referenceMode
+		}
+	}
+	key := preferenceKey([]any{refs.token, s.current().repo.Path, s.current().repo.Head, s.current().repo.Branch, s.current().repo.Capability(gitread.CapWorkingTree).Available,
 		s.current().sideFilter, s.current().sideSort, s.current().sideMode, s.current().groupSort, s.current().collapsed, s.current().filterCollapsed,
 		s.current().included, s.current().hidden, scope, a.prefs.Stars[s.repo.Identity()], a.prefs.Recent[s.repo.Identity()],
 		s.stashes, s.modules, a.prefs.HashLength})
@@ -87,7 +99,7 @@ func (a *App) sidebarContainerRows(s *session, rows []sideRow, view sidebarRowsV
 	return out
 }
 func (a *App) sidebarProjectionToken(s *session) string {
-	return a.sidebarTokenForRows(s, a.cachedSidebarRows(s).key)
+	return a.sidebarTokenForRows(s, a.cachedSidebarRows(s, nil).key)
 }
 func (a *App) sidebarTokenForRows(s *session, rowsKey string) string {
 	if s == nil {
@@ -106,7 +118,7 @@ func (a *App) sidebarPageToken(s *session, p *page) string {
 		return ""
 	}
 	context := sidebarContext(s, p)
-	return a.sidebarPageTokenForRows(s, p, a.cachedSidebarRows(&context).key)
+	return a.sidebarPageTokenForRows(s, p, a.cachedSidebarRows(&context, nil).key)
 }
 
 type commandKernelSidebarInteraction struct {
@@ -304,9 +316,8 @@ func (a *App) applySidebarInteraction(e *uiCommandExecution) error {
 	return nil
 }
 
-func (a *App) sidebarEffectiveCursor(owner *session) string {
-	rows, _ := a.sidebarRowsSnapshot(owner)
-	if index := sidebarCursorIndex(rows, owner.current().sideCursorKey); index >= 0 {
+func sidebarEffectiveCursor(rows []sideRow, requested string) string {
+	if index := sidebarCursorIndex(rows, requested); index >= 0 {
 		return sidebarRowKey(rows[index])
 	}
 	return ""

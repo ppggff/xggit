@@ -6,15 +6,31 @@ import (
 	"github.com/egoist/mygo/ui"
 )
 
-// ListAnchor preserves an offset within variable-height virtual rows. Native
-// ScrollTo first measures the requested row; TrackScroll installs the remaining
-// pixels against its actual top. Only rendered rows have a geometry handle.
+// ListAnchor preserves an offset within variable-height virtual rows. ScrollTo
+// measures the requested row first. Track applies the remaining pixels once
+// the row has been laid out.
 type ListAnchor struct {
 	scroll   ui.ScrollState
-	rows     map[int]*ui.Handle
+	rows     []rowMarker
 	target   ListPosition
 	pending  bool
 	position ListPosition
+}
+
+type rowMarker struct {
+	index int
+	box   ui.Element
+}
+
+// The draw callback runs after layout in the same pass as the row builders.
+// An expired marker must never contribute the offset of an earlier frame.
+func (a *ListAnchor) rowBounds(index int) ui.Rect {
+	for _, row := range a.rows {
+		if row.index == index && row.box.Valid() {
+			return row.box.LayoutBounds()
+		}
+	}
+	return ui.Rect{}
 }
 
 func (a *ListAnchor) Restore(s *ui.ListState, pos ListPosition) {
@@ -23,15 +39,13 @@ func (a *ListAnchor) Restore(s *ui.ListState, pos ListPosition) {
 }
 
 func (a *ListAnchor) Row(c *ui.Context, i int) {
-	if a.rows == nil {
-		a.rows = map[int]*ui.Handle{}
+	// Reuse storage for a single build pass. Binding a ui.Handle per row
+	// would leave a registration in the window long after a row scrolled out.
+	if len(a.rows) > 0 && !a.rows[0].box.Valid() {
+		a.rows = a.rows[:0]
 	}
-	h := a.rows[i]
-	if h == nil {
-		h = &ui.Handle{}
-		a.rows[i] = h
-	}
-	ui.Box(c.Key("reading-position")).Absolute().Top(0).Start(0).Size(1, 1).PassThrough().Bind(h)
+	box := ui.Box(c.Key("reading-position")).Absolute().Top(0).Start(0).Size(1, 1).PassThrough()
+	a.rows = append(a.rows, rowMarker{i, box})
 }
 
 func (a *ListAnchor) Position() ListPosition { return a.position }
@@ -59,14 +73,9 @@ func (a *ListAnchor) Track(c *ui.Context, s *ui.ListState, list ui.Element) {
 		if first > last {
 			return
 		}
-		for i := range a.rows {
-			if i < first-2 || i > last+2 {
-				delete(a.rows, i)
-			}
-		}
 		if a.pending {
-			if h := a.rows[a.target.Row]; h != nil && !a.target.Following {
-				if row := h.Bounds(c); row.H > 0 {
+			if !a.target.Following {
+				if row := a.rowBounds(a.target.Row); row.H > 0 {
 					delta := row.Y - bounds.Y + float32(a.target.Offset)
 					next := max(float32(0), min(a.scroll.MaxY, a.scroll.Y+delta))
 					if math.Abs(float64(next-a.scroll.Y)) > .1 {
@@ -80,10 +89,8 @@ func (a *ListAnchor) Track(c *ui.Context, s *ui.ListState, list ui.Element) {
 			a.pending = false
 		}
 		pos := SnapshotPosition(s)
-		if h := a.rows[first]; h != nil {
-			if row := h.Bounds(c); row.H > 0 {
-				pos.Offset = max(0, float64(bounds.Y-row.Y))
-			}
+		if row := a.rowBounds(first); row.H > 0 {
+			pos.Offset = max(0, float64(bounds.Y-row.Y))
 		}
 		// Layout coordinates use float32; retain the saved offset across equivalent paints.
 		if pos.Row == a.position.Row && math.Abs(pos.Offset-a.position.Offset) < 0.001 {
@@ -106,19 +113,12 @@ func (a *ListAnchor) TrackTable(c *ui.Context, s *ui.ListState, table ui.Element
 		if first > last {
 			return
 		}
-		for i := range a.rows {
-			if i < first-2 || i > last+2 {
-				delete(a.rows, i)
-			}
-		}
 		if a.pending {
 			return
 		}
 		pos := SnapshotPosition(s)
-		if h := a.rows[first]; h != nil {
-			if rect := h.Bounds(c); rect.H > 0 {
-				pos.Offset = max(0, float64(box.Y+inset-rect.Y))
-			}
+		if rect := a.rowBounds(first); rect.H > 0 {
+			pos.Offset = max(0, float64(box.Y+inset-rect.Y))
 		}
 		// Layout coordinates use float32; retain the saved offset across equivalent paints.
 		if pos.Row == a.position.Row && math.Abs(pos.Offset-a.position.Offset) < 0.001 {

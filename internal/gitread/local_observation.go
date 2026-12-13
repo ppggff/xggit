@@ -1,13 +1,16 @@
 package gitread
 
 import (
+	"bytes"
 	"context"
 	"crypto/sha256"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 )
 
 // RepositoryObservation is a bounded, read-only invalidation fingerprint, not saved
@@ -15,35 +18,41 @@ import (
 // foreground working-tree reader. Immutable commit readers need only refs.
 type RepositoryObservation struct{ References, Worktree string }
 
+// Reference fingerprints must cover the exact Git output, including NULs
+// and newlines. A history source also includes the concurrently read HEAD
+// first. Do not publish a partial hash, or keep the entire ref list in RAM.
+func (r *Repo) hashReferences(ctx context.Context, dst io.Writer, prefix func()) error {
+	args := []string{"for-each-ref", "--format=%(refname)%00%(objectname)%00%(symref)"}
+	return streamHistoryCommand(ctx, r.Path, args, nil, func(out io.Reader) error {
+		if prefix != nil {
+			prefix()
+		}
+		n, err := io.CopyBuffer(dst, io.LimitReader(out, MaxOutput+1), make([]byte, 8192))
+		if n > MaxOutput {
+			return ErrLimit
+		}
+		return err
+	})
+}
+
 func (r *Repo) Observe(ctx context.Context, working bool, selectedPath string) (RepositoryObservation, error) {
 	ctx = r.Context(ctx)
 	refHash, workHash := sha256.New(), sha256.New()
 
 	// Git owns ref storage (loose, packed or reftable); bound every subprocess
 	// by the caller context and output limit, without following arbitrary refs.
-	refs, err := run(ctx, r.Path, MaxOutput, "for-each-ref", "--format=%(refname)%00%(objectname)%00%(symref)")
+	if err := r.hashReferences(ctx, refHash, nil); err != nil {
+		return RepositoryObservation{}, err
+	}
+	head, branch, shallow, err := r.observationHead(ctx)
 	if err != nil {
 		return RepositoryObservation{}, err
 	}
-	head, err := run(ctx, r.Path, 4096, "rev-parse", "--verify", "--quiet", "HEAD")
-	if err != nil {
-		var exit interface{ ExitCode() int }
-		if !errors.As(err, &exit) || exit.ExitCode() != 1 {
-			return RepositoryObservation{}, err
-		}
+	// Hash large ref sets directly, preserving the old field separators.
+	for _, value := range [][]byte{head, branch, shallow} {
+		refHash.Write([]byte{0})
+		refHash.Write(value)
 	}
-	branch, err := run(ctx, r.Path, 4096, "symbolic-ref", "--quiet", "HEAD")
-	if err != nil {
-		var exit interface{ ExitCode() int }
-		if !errors.As(err, &exit) || exit.ExitCode() != 1 {
-			return RepositoryObservation{}, err
-		}
-	}
-	shallow, err := run(ctx, r.Path, 4096, "rev-parse", "--is-shallow-repository", "--absolute-git-dir")
-	if err != nil {
-		return RepositoryObservation{}, err
-	}
-	fmt.Fprintf(refHash, "%s\x00%s\x00%s\x00%s", refs, head, branch, shallow)
 	lines := strings.Split(strings.TrimSpace(string(shallow)), "\n")
 	if lines[0] == "true" {
 		root, e := r.fileRoot(ctx, commonRoot)
@@ -97,6 +106,61 @@ func (r *Repo) Observe(ctx context.Context, working bool, selectedPath string) (
 	return RepositoryObservation{fmt.Sprintf("%x", refHash.Sum(nil)), fmt.Sprintf("%x", workHash.Sum(nil))}, ctx.Err()
 }
 
+// Keep each field exactly as the individual Git commands returned it,
+// including its trailing LF. Only the final path can contain newlines.
+func splitObservedHead(out []byte) (head, branch, shallow []byte, ok bool) {
+	id, rest, found := bytes.Cut(out, []byte{'\n'})
+	if !found || !validOID(id) {
+		return nil, nil, nil, false
+	}
+	name, geometry, found := bytes.Cut(rest, []byte{'\n'})
+	if !found {
+		return nil, nil, nil, false
+	}
+	flag, dir, found := bytes.Cut(geometry, []byte{'\n'})
+	if !found || (string(flag) != "false" && string(flag) != "true") || len(dir) < 2 || dir[len(dir)-1] != '\n' {
+		return nil, nil, nil, false
+	}
+	switch {
+	case string(name) == "HEAD":
+		// Detached HEAD has no symbolic-ref output.
+	case bytes.HasPrefix(name, []byte("refs/")) && len(name) > len("refs/"):
+		branch = rest[:len(name)+1]
+	default:
+		return nil, nil, nil, false
+	}
+	return out[:len(id)+1], branch, geometry, true
+}
+
+func (r *Repo) observationHead(ctx context.Context) (head, branch, shallow []byte, err error) {
+	if r.Head != "" {
+		// A single rev-parse can report the three independent parts of HEAD
+		// without three transport round trips. An unborn or ambiguous reference
+		// may omit fields even on a successful exit.
+		data, e := run(ctx, r.Path, 4096, "rev-parse", "HEAD", "--symbolic-full-name", "HEAD", "--is-shallow-repository", "--absolute-git-dir")
+		if e == nil {
+			if h, b, s, ok := splitObservedHead(data); ok {
+				return h, b, s, nil
+			}
+		} else if !isExitStatus(e, 128) && !errors.Is(e, ErrLimit) {
+			return nil, nil, nil, e
+		}
+		if err := ctx.Err(); err != nil {
+			return nil, nil, nil, err
+		}
+	}
+	head, err = run(ctx, r.Path, 4096, "rev-parse", "--verify", "--quiet", "HEAD")
+	if err != nil && !isExitStatus(err, 1) {
+		return nil, nil, nil, err
+	}
+	branch, err = run(ctx, r.Path, 4096, "symbolic-ref", "--quiet", "HEAD")
+	if err != nil && !isExitStatus(err, 1) {
+		return nil, nil, nil, err
+	}
+	shallow, err = run(ctx, r.Path, 4096, "rev-parse", "--is-shallow-repository", "--absolute-git-dir")
+	return head, branch, shallow, err
+}
+
 func plainLocalHistory(common string) bool {
 	if common == "" || os.Getenv("GIT_GRAFT_FILE") != "" || os.Getenv("GIT_SHALLOW_FILE") != "" {
 		return false
@@ -109,30 +173,38 @@ func plainLocalHistory(common string) bool {
 // via Git. Histories with legacy or environment-selected grafts take the normal
 // uncached path. Cache misses and explicit refreshes always perform a full read.
 func (r *Repo) BranchHistoryStamp(ctx context.Context) string {
-	if r.Endpoint.Host != "" || r.Shallow || !plainLocalHistory(r.Common) {
-		return ""
+	refs, _ := r.historySource(ctx, false)
+	return refs
+}
+
+// A cache lookup that also depends on Git configuration checks all three
+// independent inputs in one local round. Join every reader before returning,
+// including on cancellation. None of the probes changes the repository.
+func (r *Repo) historySource(ctx context.Context, withConfig bool) (string, []byte) {
+	if ctx.Err() != nil || r.Endpoint.Host != "" || r.Shallow || !plainLocalHistory(r.Common) {
+		return "", nil
 	}
 	ctx = r.Context(ctx)
-	// Read HEAD's object and symbolic name with repository geometry in one
-	// process. Newly shallow or unborn worktrees fall back to a fresh read.
-	// These independent, local Git probes share the same request and both
-	// settle before a fingerprint is accepted or the request returns.
-	headResult := make(chan []byte, 1)
-	go func() {
-		head, err := run(ctx, r.Path, 4096, "rev-parse", "--is-shallow-repository", "--absolute-git-dir", "HEAD", "--symbolic-full-name", "HEAD")
-		if err != nil {
-			head = nil
-		}
-		headResult <- head
-	}()
-	refs, err := run(ctx, r.Path, MaxOutput, "for-each-ref", "--format=%(refname)%00%(objectname)%00%(symref)")
-	head := <-headResult
-	if err != nil || !strings.HasPrefix(string(head), "false\n") {
-		return ""
+	var head, config []byte
+	var headErr, configErr error
+	var headRead, configRead sync.WaitGroup
+	headRead.Go(func() {
+		head, headErr = run(ctx, r.Path, 4096, "rev-parse", "--is-shallow-repository", "--absolute-git-dir", "HEAD", "--symbolic-full-name", "HEAD")
+	})
+	if withConfig {
+		configRead.Go(func() { config, configErr = r.effectiveConfig(ctx) })
 	}
 	h := sha256.New()
-	h.Write(head)
-	h.Write([]byte{0})
-	h.Write(refs)
-	return fmt.Sprintf("%x", h.Sum(nil))
+	err := r.hashReferences(ctx, h, func() {
+		headRead.Wait()
+		h.Write(head)
+		h.Write([]byte{0})
+	})
+	// Starting the ref command can fail before it calls the prefix writer.
+	headRead.Wait()
+	configRead.Wait()
+	if err != nil || headErr != nil || configErr != nil || ctx.Err() != nil || !strings.HasPrefix(string(head), "false\n") {
+		return "", nil
+	}
+	return fmt.Sprintf("%x", h.Sum(nil)), config
 }

@@ -50,6 +50,7 @@ type branchWindow struct {
 	repo   *gitread.Repo
 	stamp  string
 	result WindowResult
+	packed *gitread.PackedSummaries // only a whole, graph-free local window
 	bytes  int
 }
 
@@ -66,6 +67,50 @@ func windowSize(w WindowResult) int {
 	}
 	n += w.Graph.EdgeCapacity() * 80
 	return n
+}
+
+// When returning from a large complete branch to a paged range, keep
+// fast return by storing an exact, compact copy of the displaced summaries.
+// A graph already points at its rows, so only graph-free entries benefit.
+func (b *BranchWindows) compactPrevious(ctx context.Context, repo *gitread.Repo, stamp string, previous []gitread.Commit) {
+	if b == nil || stamp == "" || len(previous) < LargeBranchCommits || ctx.Err() != nil {
+		return
+	}
+	pool := b.budget()
+	matches := func(e *branchWindow) bool {
+		w := &e.result
+		return e.owner == b && e.repo == repo && e.stamp == stamp &&
+			!w.More && w.Start == 0 && w.Graph.Lanes == 0 &&
+			len(w.Commits) == len(previous) && &w.Commits[0] == &previous[0]
+	}
+	var index *gitread.HistoryIndex
+	pool.mu.Lock()
+	for i := range pool.entries {
+		if matches(&pool.entries[i]) {
+			index = pool.entries[i].result.Index
+			break
+		}
+	}
+	pool.mu.Unlock()
+	if index == nil {
+		return
+	}
+	packed := index.PackSummaries(ctx, previous)
+	if packed == nil || ctx.Err() != nil {
+		return
+	}
+	// Compare the existing entry again. Never insert after eviction or close,
+	// change recency, or grow the budget based on compression.
+	pool.mu.Lock()
+	defer pool.mu.Unlock()
+	for i := range pool.entries {
+		e := &pool.entries[i]
+		if e.result.Index == index && matches(e) {
+			e.packed = packed
+			e.result.Commits = nil
+			return
+		}
+	}
 }
 
 // Read-only pages and the cache can hold the same immutable commit window.
@@ -101,7 +146,7 @@ func cloneBranchWindow(w WindowResult) WindowResult {
 			arena = arena[n:]
 		}
 	}
-	w.Graph.Rows = slices.Clone(w.Graph.Rows)
+	w.Graph = w.Graph.CloneRows()
 	// Only unfolded branch traversals enter this cache. Rebind every
 	// row to the detached copy rather than retaining the original window.
 	for i := range w.Graph.Rows {
@@ -111,6 +156,37 @@ func cloneBranchWindow(w WindowResult) WindowResult {
 }
 
 func (b *BranchWindows) lookup(ctx context.Context, repo *gitread.Repo, stamp string, req WindowRequest) (WindowResult, bool) {
+	hit, ok := b.match(ctx, repo, stamp, req)
+	if !ok || hit.packed == nil {
+		return hit.result, ok
+	}
+	// The ordinary lookup already checked repository, source, query, binding
+	// and limit. Restore outside the application-wide budget lock.
+	rows := hit.packed.Expand(ctx)
+	if ctx.Err() != nil || len(rows) != hit.result.Index.Len() {
+		return WindowResult{}, false
+	}
+	hit.result.Commits = rows
+	if req.ShareCommits {
+		pool := b.budget()
+		pool.mu.Lock()
+		for i := range pool.entries {
+			e := &pool.entries[i]
+			if e.owner == b && e.packed == hit.packed {
+				e.packed = nil
+				e.result.Commits = rows
+				break
+			}
+		}
+		pool.mu.Unlock()
+	}
+	return hit.result, true
+}
+
+func (b *BranchWindows) match(ctx context.Context, repo *gitread.Repo, stamp string, req WindowRequest) (branchWindow, bool) {
+	if ctx.Err() != nil {
+		return branchWindow{}, false
+	}
 	pool := b.budget()
 	pool.mu.Lock()
 	defer pool.mu.Unlock()
@@ -122,6 +198,11 @@ func (b *BranchWindows) lookup(ctx context.Context, repo *gitread.Repo, stamp st
 		if !idx.Matches(repo, req.Query) {
 			continue
 		}
+		// A summary hit cannot satisfy a caller requesting full messages.
+		if !req.Compact && !(idx.Len() >= LargeBranchCommits && req.compactBySize(repo)) &&
+			(e.packed != nil || len(e.result.Commits) > 0 && e.result.Commits[0].SummaryOnly) {
+			continue
+		}
 		count := req.Query.Limit
 		if count <= 0 || count > 1000 {
 			count = 200
@@ -129,16 +210,19 @@ func (b *BranchWindows) lookup(ctx context.Context, repo *gitread.Repo, stamp st
 		if req.All || req.AutoLimit == -1 || idx.Len() <= req.AutoLimit {
 			count = idx.Len()
 		}
-		if len(e.result.Commits) != min(count, idx.Len()) {
+		available := len(e.result.Commits)
+		if e.packed != nil {
+			available = idx.Len()
+		}
+		if available != min(count, idx.Len()) {
 			continue
 		}
 		copy(pool.entries[i:], pool.entries[i+1:])
 		pool.entries[len(pool.entries)-1] = e
-		w := e.result
-		w.Index = idx
-		return w, true
+		e.result.Index = idx
+		return e, true
 	}
-	return WindowResult{}, false
+	return branchWindow{}, false
 }
 
 func (b *BranchWindows) Read(ctx context.Context, repo *gitread.Repo, req WindowRequest) (WindowResult, error) {
@@ -152,7 +236,7 @@ func (b *BranchWindows) Read(ctx context.Context, repo *gitread.Repo, req Window
 		if w, ok := b.lookup(ctx, repo, stamp, req); ok {
 			w = copyBranchWindow(w, req.ShareCommits)
 			if w.Graph.Lanes == 0 {
-				w.Graph = graph.BuildPublished(w.Commits, nil)
+				w.Graph = req.buildGraph(w.Commits, nil)
 			}
 			return w, ctx.Err()
 		}

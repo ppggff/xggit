@@ -56,6 +56,8 @@ func TestEqualCommitWindowsChecksEveryField(t *testing.T) {
 		switch {
 		case field.Name == "originalSummary":
 			b[1].originalSummary = true
+		case field.Name == "commitTime":
+			b[1] = b[1].WithIdentity(CommitIdentity{CommitTime: 1})
 		case field.Name == "identity":
 			identity := reflect.TypeFor[CommitIdentity]()
 			for k := range identity.NumField() {

@@ -18,7 +18,7 @@ func badgeFixture() *session {
 }
 func TestCommitBadgesFoldOnlyConfiguredUpstreamAtSameOID(t *testing.T) {
 	s := badgeFixture()
-	bs := commitBadges(s)["a"]
+	bs := commitRowBadges(s, "a")
 	if len(bs) != 4 || bs[0].label != "topic/long-local-name" || bs[0].upstream != s.refs[1].Name {
 		t.Fatal(bs)
 	}
@@ -31,27 +31,27 @@ func TestCommitBadgesFoldOnlyConfiguredUpstreamAtSameOID(t *testing.T) {
 		t.Fatal(bs[0])
 	}
 	s.refs[1].OID = "b"
-	if b := commitBadges(s)["a"][0]; b.upstream != "" {
+	if b := commitRowBadges(s, "a")[0]; b.upstream != "" {
 		t.Fatal("diverged upstream folded", b)
 	}
 	s.refs[1].OID = "a"
 	s.refs[0].Upstream = ""
-	if len(commitBadges(s)["a"]) != 5 {
+	if len(commitRowBadges(s, "a")) != 5 {
 		t.Fatal("folded without tracking config")
 	}
 	s.refs[0].Upstream = "refs/heads/plain"
-	if commitBadges(s)["a"][0].upstream != "" {
+	if commitRowBadges(s, "a")[0].upstream != "" {
 		t.Fatal("folded a local upstream")
 	}
 	s.refs[0].Upstream = "refs/remotes/missing"
-	if commitBadges(s)["a"][0].upstream != "" {
+	if commitRowBadges(s, "a")[0].upstream != "" {
 		t.Fatal("folded missing upstream")
 	}
 }
 func TestSharedUpstreamDoesNotHideLocalBranches(t *testing.T) {
 	s := badgeFixture()
 	s.refs = append(s.refs, gitread.Ref{Name: "refs/heads/another", Kind: "branch", OID: "a", Upstream: s.refs[0].Upstream})
-	bs := commitBadges(s)["a"]
+	bs := commitRowBadges(s, "a")
 	if len(bs) != 5 {
 		t.Fatal(bs)
 	}
@@ -89,7 +89,7 @@ func TestCurrentHeadBadgeOmitsBranchOnlyWhenAlsoOnSameCommit(t *testing.T) {
 			if tt.listed {
 				s.worktrees = []gitread.Worktree{{Path: s.repo.Path, Head: s.repo.Head}}
 			}
-			badges := commitBadges(s)[s.repo.Head]
+			badges := commitRowBadges(s, s.repo.Head)
 			wantCount := 1
 			if tt.branchTip == s.repo.Head {
 				wantCount++

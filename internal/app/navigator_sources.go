@@ -3,15 +3,18 @@ package app
 import (
 	"fmt"
 	"path/filepath"
-	"slices"
 	"strings"
 
-	"xggit/internal/fuzzymatch"
+	"xggit/internal/gitread"
 )
 
-func (a *App) navigatorSources() []navCandidate {
-	return a.collectNavigatorSources(true)
-}
+type navigatorCommitScope uint8
+
+const (
+	navigatorSavedOnly navigatorCommitScope = iota
+	navigatorSearchable
+	navigatorExpanded
+)
 
 func (a *App) refreshNavigatorSource(n *navigatorState) {
 	query := strings.TrimSpace(n.query)
@@ -19,26 +22,40 @@ func (a *App) refreshNavigatorSource(n *navigatorState) {
 	if !n.dirty && (!needsCommits || n.sourceIncludesCommits) {
 		return
 	}
+	mode := navigatorSavedOnly
 	if needsCommits {
-		n.source = a.navigatorSources()
-	} else {
-		n.source = a.collectNavigatorSources(false)
+		mode = navigatorSearchable
 	}
+	n.source, n.commits = a.collectNavigatorSources(mode)
 	n.sourceIncludesCommits = needsCommits
 	n.results = nil
 	n.dirty = false
 }
 
-func (a *App) collectNavigatorSources(includeAllCommits bool) []navCandidate {
+func (a *App) collectNavigatorSources(mode navigatorCommitScope) ([]navCandidate, *navigatorCommitSource) {
+	var history *navigatorCommitSource
 	s := a.current()
-	capacity := 0
-	if s != nil && includeAllCommits {
-		// Different tabs often share most of their history. Reserve for the
-		// largest window and grow only for additional distinct commits.
-		for _, p := range s.pages.All() {
-			capacity = max(capacity, len(p.commits))
-		}
-		capacity += len(s.refs) + len(s.worktrees) + len(commandDefinitions())
+	var published []gitread.Commit
+	if mode == navigatorSearchable {
+		published = publishedNavigatorWindow(s)
+	}
+	var commits []*gitread.Commit
+	if published == nil {
+		commits = a.navigatorCommitRows(s, mode != navigatorSavedOnly)
+	}
+	count := len(published) + len(commits)
+	capacity := count
+	var saved map[string]bool
+	if mode == navigatorSearchable && count > navigatorVisibleLimit {
+		saved = a.savedNavigatorCommits(s)
+		capacity = min(capacity, len(saved))
+	}
+	capacity += commandObservationCount() + len(a.commands.definitions.entries) + a.sessions.Len()
+	for _, owner := range a.sessions.All() {
+		capacity += owner.pages.Len()
+	}
+	if s != nil {
+		capacity += len(s.refs) + len(s.worktrees)
 	}
 	out := make([]navCandidate, 0, capacity)
 	indices := make(map[string]int, capacity)
@@ -139,7 +156,26 @@ func (a *App) collectNavigatorSources(includeAllCommits bool) []navCandidate {
 			}
 			add(navCandidate{Kind: r.Kind, Title: refLabel(r.Name), Detail: context + " · " + r.Name + " @ " + a.short(r.OID) + state, Target: r.Name, Owner: s})
 		}
-		a.addNavigatorCommits(s, context, includeAllCommits, add)
+		if saved != nil {
+			history = &navigatorCommitSource{
+				owner: s, common: s.repo.Identity(), worktree: s.repo.Path, sourceID: sourceIDs[s],
+				prefix: context + " · ", short: hashLength(a.prefs.HashLength),
+				rows: make([]navigatorCommit, 0, count),
+			}
+		}
+		for i := range count {
+			var co *gitread.Commit
+			if published != nil {
+				co = &published[i]
+			} else {
+				co = commits[i]
+			}
+			if saved != nil && !saved[co.OID] && isNavigatorHash(co.OID) {
+				history.append(co)
+				continue
+			}
+			add(navCandidate{Kind: "commit", Title: a.short(co.OID) + " " + co.Subject(), Detail: context + " · " + co.OID + " · " + co.Author, Target: co.OID, Owner: s})
+		}
 		bookmarks := func(xs []Bookmark, star bool) {
 			for i, b := range xs {
 				v := navCandidate{Kind: b.Kind, Title: b.Label, Detail: context + " · " + b.Target + " · " + b.Path, Target: b.Target, Path: b.Path, Owner: s, Star: star, Recent: !star, Rank: 400 - i}
@@ -218,70 +254,154 @@ func (a *App) collectNavigatorSources(includeAllCommits bool) []navCandidate {
 		}
 	}
 
-	for _, spec := range a.UICommands() {
-		if strings.HasPrefix(spec.ID, "navigation.files.") && spec.ID != "navigation.files.open" && !a.versionFiles.Open {
+	legacy := map[string]string{"repo.open": "open", "settings.open": "settings", "app.restart": "restart", "app.updates": "updates", "diagnostics.open": "diagnostics", "operations.open": "operations", "history.undo": "undo", "history.redo": "redo", "workspace.open": "working", "history.main": "history", "page.refresh": "refresh", "navigation.back": "back", "navigation.forward": "forward"}
+	choices := a.commandObservationSpecs()
+	for i := range choices.count() {
+		id, title, disabled := choices.choice(i)
+		if strings.HasPrefix(id, "navigation.files.") && id != "navigation.files.open" && !a.versionFiles.Open {
 			continue
 		}
-		if strings.HasPrefix(spec.ID, "diagnostics.") && spec.ID != "diagnostics.open" && !a.diagnostic.open && !a.diagnostic.detailOpen {
+		if strings.HasPrefix(id, "diagnostics.") && id != "diagnostics.open" && !a.diagnostic.open && !a.diagnostic.detailOpen {
 			continue
 		}
-		if spec.ID == "ui.commands" || spec.ID == "ui.result" {
+		if id == "ui.commands" || id == "ui.result" {
 			continue
 		}
-		d, _ := findCommand(spec.ID)
+		var d commandDefinition
+		if i < len(choices.builtins) {
+			d = commandObservationDefinition(i)
+		} else {
+			d, _ = findCommand(id)
+		}
 		owner := s
 		if !d.repository {
 			owner = nil
 		}
-		legacy := map[string]string{"repo.open": "open", "settings.open": "settings", "app.restart": "restart", "app.updates": "updates", "diagnostics.open": "diagnostics", "operations.open": "operations", "history.undo": "undo", "history.redo": "redo", "workspace.open": "working", "history.main": "history", "page.refresh": "refresh", "navigation.back": "back", "navigation.forward": "forward"}
-		command := spec.ID
-		if old := legacy[spec.ID]; old != "" {
+		command := id
+		if old := legacy[id]; old != "" {
 			command = old
 		}
-		detail := spec.ID
+		detail := id
 		if owner != nil {
 			detail += " · " + repoName(owner)
 		}
-		add(navCandidate{Kind: "command", Title: spec.Title, Keywords: spec.ID + " " + d.Title + " " + localize("en", d.Title), Detail: detail, Command: command, Owner: owner, Default: true, Rank: 10, Disabled: spec.Disabled})
+		add(navCandidate{Kind: "command", Title: title, Keywords: id + " " + d.Title + " " + localize("en", d.Title), Detail: detail, Command: command, Owner: owner, Default: true, Rank: 10, Disabled: disabled})
 	}
 
-	return out
+	if history != nil && len(history.rows) == 0 {
+		history = nil
+	}
+	return out, history
 }
 
-// Only explicitly saved commits can appear before typing. Use their live
-// subjects when available, with the same first-page precedence as full search.
-func (a *App) addNavigatorCommits(s *session, context string, includeAll bool, add func(navCandidate)) {
+func (a *App) savedNavigatorCommits(s *session) map[string]bool {
 	wanted := map[string]bool{}
-	if !includeAll {
-		for _, bookmarks := range [][]Bookmark{a.prefs.Stars[s.repo.Identity()], a.prefs.Recent[s.repo.Identity()]} {
-			for _, bookmark := range bookmarks {
-				if bookmark.Kind == "commit" {
-					wanted[bookmark.Target] = true
-				}
+	for _, bookmarks := range [][]Bookmark{a.prefs.Stars[s.repo.Identity()], a.prefs.Recent[s.repo.Identity()]} {
+		for _, bookmark := range bookmarks {
+			if bookmark.Kind == "commit" {
+				wanted[bookmark.Target] = true
 			}
-		}
-		for _, visit := range a.prefs.NavigatorRecent {
-			if visit.Kind == "commit" && visit.Common == s.repo.Identity() && visit.Worktree == s.repo.Path {
-				wanted[visit.Target] = true
-			}
-		}
-		if len(wanted) == 0 {
-			return
 		}
 	}
+	for _, visit := range a.prefs.NavigatorRecent {
+		if visit.Kind == "commit" && visit.Common == s.repo.Identity() && visit.Worktree == s.repo.Path {
+			wanted[visit.Target] = true
+		}
+	}
+
+	return wanted
+}
+
+// If every nonempty tab is a prefix of the same immutable array, the
+// longest prefix already has the required order. A published, complete
+// position index proves uniqueness without building a second set of IDs.
+// The caller only borrows the array while it formats detached candidates.
+func publishedNavigatorWindow(s *session) []gitread.Commit {
+	if s == nil {
+		return nil
+	}
+	var longest *page
 	for _, p := range s.pages.All() {
-		for _, co := range p.commits {
-			if includeAll || wanted[co.OID] {
-				add(navCandidate{Kind: "commit", Title: a.short(co.OID) + " " + co.Subject(), Detail: context + " · " + co.OID + " · " + co.Author, Target: co.OID, Owner: s})
-				if !includeAll {
-					delete(wanted, co.OID)
-					if len(wanted) == 0 {
-						return
-					}
+		if len(p.commits) == 0 {
+			continue
+		}
+		if longest != nil && &longest.commits[0] != &p.commits[0] {
+			return nil
+		}
+		if longest == nil || len(p.commits) > len(longest.commits) {
+			longest = p
+		}
+	}
+	if longest == nil || len(longest.commits) <= navigatorVisibleLimit {
+		return nil
+	}
+	positions := longest.graph.PublishedCommitIndex(longest.commits)
+	if !positions.MatchesOrder(longest.commits) {
+		return nil
+	}
+	return longest.commits
+}
+
+// Borrow rows for the duration of candidate construction only. Find the
+// first occurrence before formatting strings or sizing the full result.
+func (a *App) navigatorCommitRows(s *session, includeAll bool) []*gitread.Commit {
+	if s == nil {
+		return nil
+	}
+	var wanted map[string]bool
+	if !includeAll {
+		wanted = a.savedNavigatorCommits(s)
+		if len(wanted) == 0 {
+			return nil
+		}
+	}
+
+	// A second tab can expose a longer prefix of the same backing array.
+	// Keep just its new tail, without changing precedence across windows.
+	prefix := map[*gitread.Commit]int{}
+	var windows [][]gitread.Commit
+	capacity := len(wanted)
+	for _, p := range s.pages.All() {
+		if len(p.commits) == 0 {
+			continue
+		}
+		first := &p.commits[0]
+		start := prefix[first]
+		if start >= len(p.commits) {
+			continue
+		}
+		prefix[first] = len(p.commits)
+		windows = append(windows, p.commits[start:])
+		if includeAll {
+			capacity = max(capacity, len(p.commits))
+		}
+	}
+	var seen map[string]bool
+	if includeAll && (len(windows) > 1 || capacity > navigatorVisibleLimit) {
+		seen = make(map[string]bool, capacity)
+	}
+	out := make([]*gitread.Commit, 0, capacity)
+	for _, window := range windows {
+		for i := range window {
+			co := &window[i]
+			if !includeAll {
+				if !wanted[co.OID] {
+					continue
 				}
+				delete(wanted, co.OID)
+			} else if seen != nil {
+				if seen[co.OID] {
+					continue
+				}
+				seen[co.OID] = true
+			}
+			out = append(out, co)
+			if !includeAll && len(wanted) == 0 {
+				return out
 			}
 		}
 	}
+	return out
 }
 
 func navPageType(kind string) string {
@@ -304,49 +424,61 @@ func navPageType(kind string) string {
 		return "页面"
 	}
 }
-func navigatorHash(query string) string {
-	q := strings.TrimSpace(query)
-	if len(q) < 7 || len(q) > 64 {
-		return ""
-	}
-	for _, r := range q {
-		if !strings.ContainsRune("0123456789abcdefABCDEF", r) {
-			return ""
-		}
-	}
-	return q
+
+// Typed hashes allow uppercase and abbreviations. Only user input
+// trims surrounding space. Stored targets must match byte for byte.
+var navigatorHexDigit = [256]bool{
+	'0': true, '1': true, '2': true, '3': true, '4': true, '5': true, '6': true, '7': true, '8': true, '9': true,
+	'A': true, 'B': true, 'C': true, 'D': true, 'E': true, 'F': true,
+	'a': true, 'b': true, 'c': true, 'd': true, 'e': true, 'f': true,
 }
 
+func isNavigatorHash(q string) bool {
+	if len(q) < 7 || len(q) > 64 {
+		return false
+	}
+	for i := range len(q) {
+		if !navigatorHexDigit[q[i]] {
+			return false
+		}
+	}
+	return true
+}
+
+func navigatorHash(query string) string {
+	q := strings.TrimSpace(query)
+	if isNavigatorHash(q) {
+		return q
+	}
+	return ""
+}
+
+// Return only new rows. The source is read-only and may be omitted if
+// the query has already ruled out every candidate.
 func navDynamicCandidates(source []navCandidate, query string, s *session, locale ...string) []navCandidate {
 	t := localeText(locale)
 	if s == nil {
-		return source
+		return nil
 	}
 	q := strings.TrimSpace(query)
 	if q == "" || strings.HasPrefix(q, ">") {
-		return source
+		return nil
 	}
 	if navigatorHash(q) != "" {
-		for _, v := range source {
-			if v.Kind == "commit" && v.Target == q {
-				return source
+		for i := range source {
+			if source[i].Kind == "commit" && source[i].Target == q {
+				return nil
 			}
 		}
 		v := navCandidate{Kind: "commit", Title: t("定位提交 ") + q, Detail: s.repo.Path + t(" · 按 Enter 后解析提交 ID"), Target: q, Owner: s, Common: s.repo.Identity(), Worktree: s.repo.Path}
 		v.ID = candidateID(v)
-		return slices.Concat(source, []navCandidate{v})
+		return []navCandidate{v}
 	}
-	terms := strings.Fields(q)
-candidates:
-	for _, v := range source {
-		for _, term := range terms {
-			if _, ok := fuzzymatch.Score(v.Title, term); !ok {
-				if _, ok := fuzzymatch.Score(v.Detail+" "+v.Keywords, term); !ok {
-					continue candidates
-				}
-			}
+	scorer := newNavigatorScorer(q)
+	for i := range source {
+		if _, ok := scorer.score(&source[i]); ok {
+			return nil
 		}
-		return source
 	}
 	fallback := make([]navCandidate, 0, 2)
 	for _, cmd := range []struct{ id, label string }{{"search-history", "在当前历史中搜索"}, {"search-code", "在当前版本代码中搜索"}} {
@@ -354,5 +486,5 @@ candidates:
 		v.ID = candidateID(v)
 		fallback = append(fallback, v)
 	}
-	return slices.Concat(source, fallback)
+	return fallback
 }

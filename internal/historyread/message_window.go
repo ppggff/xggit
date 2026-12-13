@@ -27,7 +27,7 @@ func (n *PendingWindow) firstMessage(ctx context.Context, repo *gitread.Repo, re
 			return w, nil, err
 		}
 	}
-	w, err := layoutWindow(ctx, WindowResult{Commits: commits, Index: index, More: !index.TotalKnown()}, nil)
+	w, err := req.layoutWindow(ctx, WindowResult{Commits: commits, Index: index, More: !index.TotalKnown()}, nil)
 	if err != nil {
 		return WindowResult{}, nil, err
 	}
@@ -51,7 +51,7 @@ func (n *PendingWindow) fullMessage(ctx context.Context, repo *gitread.Repo, req
 	if !index.ExtendsPrefix(n.index) || repo.MessageHistoryStamp(ctx) != n.stamp {
 		return WindowResult{}, fmt.Errorf("提交搜索来源已变化，请重新搜索")
 	}
-	w, err := layoutWindow(ctx, WindowResult{Commits: commits, Index: index, More: len(commits) < index.Len()}, nil)
+	w, err := req.layoutWindow(ctx, WindowResult{Commits: commits, Index: index, More: len(commits) < index.Len()}, nil)
 	if err == nil && n.cache != nil {
 		n.cache.remember(ctx, repo, n.stamp, w, req.ShareCommits)
 	}

@@ -221,17 +221,23 @@ func (a *App) commandDisabled(d commandDefinition) string {
 	return a.registeredCommandAvailability(d)
 }
 
+// d owns an isolated copy of its parameters, obtained by index or ID.
+func (a *App) builtinCommandSpec(d commandDefinition) UICommandSpec {
+	spec := d.UICommandSpec
+	spec.Definition = commandDefinitionInfo(d)
+	spec.Definition.Undo.Condition = a.tr(spec.Definition.Undo.Condition)
+	spec.Undoable = spec.Definition.Undo.Mode == "state"
+	spec.Title = a.tr(spec.Title)
+	spec.Disabled = a.commandDisabled(d)
+	a.localizeCommandParameters(spec.Parameters)
+	return spec
+}
+
 func (a *App) UICommands() []UICommandSpec {
-	out := []UICommandSpec{}
-	for _, d := range commandDefinitions() {
-		spec := d.UICommandSpec
-		spec.Definition = commandDefinitionInfo(d)
-		spec.Definition.Undo.Condition = a.tr(spec.Definition.Undo.Condition)
-		spec.Undoable = spec.Definition.Undo.Mode == "state"
-		spec.Title = a.tr(spec.Title)
-		spec.Disabled = a.commandDisabled(d)
-		spec.Parameters = a.commandParameters(spec.Parameters)
-		out = append(out, spec)
+	n := commandObservationCount()
+	out := make([]UICommandSpec, 0, n+len(a.commands.definitions.entries))
+	for i := range n {
+		out = append(out, a.builtinCommandSpec(commandDefinitionAt(i)))
 	}
 	return append(out, a.userCommandSpecs()...)
 }

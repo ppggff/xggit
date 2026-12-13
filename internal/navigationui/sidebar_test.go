@@ -3,6 +3,7 @@ package navigationui
 import "xggit/internal/stdwidgets"
 
 import (
+	"fmt"
 	"github.com/egoist/mygo/ui"
 	"testing"
 	"xggit/internal/navigationcommand"
@@ -60,6 +61,60 @@ func TestSidebarEmitsFrozenIntentsAndOwnsNativeReading(t *testing.T) {
 	runtime.Release("scene")
 	if _, ok := runtime.SidebarReading("scene"); ok {
 		t.Fatal("released scene kept list")
+	}
+}
+
+func TestSidebarRowReadStaysWithScrolledFrame(t *testing.T) {
+	runtime := New()
+	const count = 2048
+	rows := make([]navigationview.SidebarRow, count)
+	for i := range rows {
+		key := fmt.Sprintf("row-%04d", i)
+		rows[i] = navigationview.SidebarRow{Key: key, NativeKey: "first:" + key, Label: key}
+	}
+	value := navigationview.Values{Sidebar: navigationview.Sidebar{Scene: "first", Token: "v1", Reading: navigationview.Reading{Version: 1}, FilterKey: "f", FilterLifetime: "filter-v1", Rows: rows, Cursor: -1}}
+	frame := navigationview.New(value, nil, nil)
+	var actions []Action
+	commands := navigationcommand.BindSidebar(nil, nil)
+	tt := ui.NewTester(func(c *ui.Context) {
+		report := runtime.Sidebar(c, frame, commands)
+		actions = append(actions, report.Actions...)
+	}, 360, 540)
+	tt.Frame()
+	list, ok := tt.Find("侧栏列表")
+	if !ok {
+		t.Fatal("list not mounted")
+	}
+	tt.Scroll(list.X+list.W/2, list.Y+list.H/2, 0, 1800)
+	tt.Frame()
+	tt.Frame()
+	report, ok := runtime.SidebarReading("first")
+	if !ok || report.Reading.Position.Row < 10 {
+		t.Fatal("did not scroll", report.Reading.Position)
+	}
+	index := report.Reading.Position.Row + 2
+	label := rows[index].Key
+	rows[index].Key = "changed"
+	if err := tt.Click(label); err != nil {
+		t.Fatal(err)
+	}
+	if len(actions) != 1 || actions[0].Kind != navigationview.Navigate || actions[0].Target != label || actions[0].Token != "v1" {
+		t.Fatal("wrong target", actions)
+	}
+	value.Sidebar.Token = "v2"
+	value.Sidebar.Rows = rows[:1]
+	value.Sidebar.Reading = navigationview.Reading{Version: 2}
+	frame = navigationview.New(value, nil, nil)
+	tt.Frame()
+	tt.Frame()
+	if _, ok := tt.Find(rows[0].Label); !ok {
+		t.Fatal("missing replacement row")
+	}
+	if _, ok := tt.Find(label); ok {
+		t.Fatal("old rows survived list replacement")
+	}
+	if key := runtime.sidebar.list.Key(0); key != "first:"+rows[0].Key {
+		t.Fatal("wrong native key", key)
 	}
 }
 func TestNativePaneReadingVersionsAndSceneReset(t *testing.T) {

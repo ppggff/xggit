@@ -179,7 +179,7 @@ func (a *App) resolveNavigatorInput(id string, args uiCommandArgs) (*auxiliaryIn
 		}
 		category = navCategories[i]
 	}
-	x := navigatorState{query: query, category: category, lastQuery: n.lastQuery, lastCategory: n.lastCategory, selectedID: n.selectedID, source: n.source, sourceIncludesCommits: n.sourceIncludesCommits, context: n.context, row: n.row, revision: n.revision + 1, dirty: n.dirty}
+	x := navigatorState{query: query, category: category, lastQuery: n.lastQuery, lastCategory: n.lastCategory, selectedID: n.selectedID, source: n.source, commits: n.commits, sourceIncludesCommits: n.sourceIncludesCommits, context: n.context, row: n.row, revision: n.revision + 1, dirty: n.dirty}
 	a.refreshNavigatorSource(&x)
 	x.refresh(a.prefs.Language)
 	v.after.Auxiliary = navAux(&x, true)
@@ -187,7 +187,7 @@ func (a *App) resolveNavigatorInput(id string, args uiCommandArgs) (*auxiliaryIn
 	v.swap = func() {
 		n.query, n.category, n.lastQuery, n.lastCategory = query, category, x.lastQuery, x.lastCategory
 		n.selectedID, n.row, n.total = x.selectedID, x.row, x.total
-		n.source, n.results, n.position = x.source, x.results, x.position
+		n.source, n.commits, n.results, n.position = x.source, x.commits, x.results, x.position
 		n.sourceIncludesCommits = x.sourceIncludesCommits
 		n.readingVersion++
 		n.revealSerial++

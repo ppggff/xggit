@@ -14,7 +14,7 @@ func (req WindowRequest) CanStartRemote(repo *gitread.Repo) bool {
 	return repo != nil && repo.Endpoint.Host != "" && req.Query.BranchTraversal() &&
 		req.Index == nil && req.Query.Skip == 0 && req.RestoreCount == 0 &&
 		!slices.ContainsFunc(req.Anchors, func(id string) bool { return id != "" }) &&
-		len(req.Folds)+len(req.Prefix)+len(req.Previous) == 0
+		len(req.Folds)+len(req.Prefix)+len(req.Previous.Commits) == 0
 }
 
 func firstRemote(ctx context.Context, repo *gitread.Repo, req WindowRequest) (WindowResult, *PendingWindow, error) {
@@ -26,7 +26,7 @@ func firstRemote(ctx context.Context, repo *gitread.Repo, req WindowRequest) (Wi
 	if err != nil {
 		return WindowResult{}, nil, err
 	}
-	w, err := layoutWindow(ctx, WindowResult{Commits: rows, Index: index, More: !index.TotalKnown()}, req.Folds)
+	w, err := req.layoutWindow(ctx, WindowResult{Commits: rows, Index: index, More: !index.TotalKnown()}, req.Folds)
 	if err != nil || index.TotalKnown() {
 		return w, nil, err
 	}
@@ -56,7 +56,7 @@ func (n *PendingWindow) Advance(ctx context.Context, repo *gitread.Repo, req Win
 		return WindowResult{}, nil, err
 	}
 	rows := append(slices.Clip(n.remote), rest...)
-	data, err := layoutWindow(ctx, WindowResult{Commits: rows, Index: index, More: end < index.Len()}, req.Folds)
+	data, err := req.layoutWindow(ctx, WindowResult{Commits: rows, Index: index, More: end < index.Len()}, req.Folds)
 	if err != nil || !data.More || len(rest) == 0 {
 		return data, nil, err
 	}
@@ -82,10 +82,10 @@ func (req WindowRequest) list(ctx context.Context, repo *gitread.Repo) ([]gitrea
 		count = min(count, limit)
 	}
 	count = min(index.Len()-start, max(count, req.RestoreCount))
-	if req.ShareCommits && repo.Endpoint.Host == "" && start == 0 && count == index.Len() && len(req.Previous) > 0 {
-		rows, sharedIndex, err := index.PublishedSummaries(ctx, req.Previous)
+	if req.ShareCommits && repo.Endpoint.Host == "" && start == 0 && count == index.Len() && len(req.Previous.Commits) > 0 {
+		rows, sharedIndex, err := index.PublishedSummaries(ctx, req.Previous.Commits, &req.Previous.Positions)
 		return rows, false, sharedIndex, err
 	}
-	rows, err := index.ReadSummaries(ctx, start, count, req.Previous)
+	rows, err := index.ReadIndexedSummaries(ctx, start, count, req.Previous.Commits, &req.Previous.Positions)
 	return rows, start+count < index.Len(), index, err
 }

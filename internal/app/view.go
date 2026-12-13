@@ -2,7 +2,7 @@ package app
 
 import (
 	"fmt"
-
+	"slices"
 	"sort"
 	"strings"
 	"xggit/internal/viewui"
@@ -44,16 +44,51 @@ func refLabel(s string) string {
 	return s
 }
 func (a *App) buildSidebarRows(s *session, refs []gitread.Ref) []sideRow {
+	p := s.current()
+	if p.collapsed == nil {
+		p.collapsed = map[string]bool{"最近": true, "BRANCHES": true, "TAGS": true, "REMOTES": true}
+	}
+	// Count matching children of a closed group without building rows for
+	// them. Empty groups still install the same detached collapse defaults.
 	var rows []sideRow
-	add := func(label, kind, target, path string) {
-		if !sidebarAllows(s, kind, target) {
+	heading, count := -1, 0
+	closed := false
+	finish := func() {
+		if heading < 0 {
 			return
 		}
-		if s.current().sideFilter == "" || strings.Contains(strings.ToLower(label), strings.ToLower(s.current().sideFilter)) {
+		if count == 0 {
+			rows = rows[:heading]
+			return
+		}
+		arrow := "▾ "
+		if closed {
+			arrow = "▸ "
+		}
+		h := &rows[heading]
+		h.Label = fmt.Sprintf("%s%s  %d", arrow, h.Target, count)
+	}
+	header := func(group string) {
+		finish()
+		if strings.HasPrefix(group, "REMOTE / ") {
+			if _, ok := p.collapsed[group]; !ok {
+				p.collapsed[group] = true
+			}
+		}
+		heading, count, closed = len(rows), 0, sidebarClosed(s, group)
+		rows = append(rows, sideRow{Target: group, Header: true})
+	}
+	filter := strings.ToLower(p.sideFilter)
+	add := func(label, kind, target, path string) bool {
+		if !sidebarAllows(s, kind, target) || filter != "" && !strings.Contains(strings.ToLower(label), filter) {
+			return false
+		}
+		count++
+		if !closed {
 			rows = append(rows, sideRow{Label: label, Kind: kind, Target: target, Path: path})
 		}
+		return true
 	}
-	header := func(x string) { rows = append(rows, sideRow{Label: x, Header: true}) }
 	if s.repo.Capability(gitread.CapWorkingTree).Available {
 		add("未提交的改动", "working", "", "")
 	}
@@ -62,18 +97,11 @@ func (a *App) buildSidebarRows(s *session, refs []gitread.Ref) []sideRow {
 		add("★ "+b.Label, b.Kind, b.Target, b.Path)
 	}
 	header("最近")
-	shown := 0
 	for _, b := range a.sortedBookmarks(s, "最近") {
-		before := len(rows)
-		add(b.Label, b.Kind, b.Target, b.Path)
-		if len(rows) > before {
-			shown++
-		}
-		if shown >= 8 {
+		if add(b.Label, b.Kind, b.Target, b.Path) && count == 8 {
 			break
 		}
 	}
-
 	header("WORKTREES")
 	names := worktreeDisplayNames(s.worktrees)
 	for _, w := range sortedWorktrees(s) {
@@ -87,95 +115,62 @@ func (a *App) buildSidebarRows(s *session, refs []gitread.Ref) []sideRow {
 		}
 		add(prefix+label, "worktree", w.Head, w.Path)
 	}
-	for _, group := range []struct{ kind, label string }{{"branch", "BRANCHES"}, {"remote", "REMOTES"}, {"tag", "TAGS"}} {
-		if group.kind == "remote" {
-			remotes := map[string][]gitread.Ref{}
-			for _, r := range refs {
-				if r.Kind == "remote" {
-					name, _, _ := strings.Cut(strings.TrimPrefix(r.Name, "refs/remotes/"), "/")
-					remotes[name] = append(remotes[name], r)
-				}
-			}
-			names := make([]string, 0, len(remotes))
-			for name := range remotes {
-				names = append(names, name)
-			}
-			sort.Strings(names)
-			for _, name := range names {
-				header("REMOTE / " + name)
-				for _, r := range remotes[name] {
-					label := strings.TrimPrefix(refLabel(r.Name), name+"/")
-					if s.current().hidden[r.Name] {
-						label = "隐藏 · " + label
-					} else if s.current().included[r.Name] {
-						label = "✓ " + label
-					}
-					add(label, r.Kind, r.Name, "")
-				}
-			}
+
+	// Sorted refs are contiguous by branch, remote name and tag group.
+	// Count a whole closed unfiltered group without allocating its leaves.
+	all := filter == "" && sidebarMode(s) == "全部"
+	for len(refs) > 0 {
+		first := refs[0]
+		group := refGroup(first)
+		if group == "" {
+			refs = refs[1:]
 			continue
 		}
-		header(group.label)
-		for _, r := range refs {
-			if r.Kind != group.kind {
+		header(group)
+		remote, remotePrefix := "", ""
+		if first.Kind == "remote" {
+			remote = strings.TrimPrefix(group, "REMOTE / ")
+			remotePrefix = remote + "/"
+		}
+		end := 1
+		for end < len(refs) && refs[end].Kind == first.Kind {
+			if first.Kind == "remote" {
+				name, _, _ := strings.Cut(strings.TrimPrefix(refs[end].Name, "refs/remotes/"), "/")
+				if name != remote {
+					break
+				}
+			}
+			end++
+		}
+		items := refs[:end]
+		refs = refs[end:]
+		if all {
+			if closed {
+				count = len(items)
 				continue
 			}
-			label := refLabel(r.Name)
-			if s.current().hidden[r.Name] {
-				label = "隐藏 · " + label
-			} else if s.current().included[r.Name] {
-				label = "✓ " + label
+			// In this mode every item is visible. Include room for the next heading.
+			rows = slices.Grow(rows, len(items)+1)
+		}
+		for _, r := range items {
+			if closed && filter == "" {
+				add("", r.Kind, r.Name, "")
+				continue
 			}
-			add(label, r.Kind, r.Name, "")
+			label := strings.TrimPrefix(refLabel(r.Name), remotePrefix)
+			add(sidebarRefLabel(p, r.Name, label), r.Kind, r.Name, "")
 		}
 	}
 	header("STASHES")
 	for _, st := range s.stashes {
 		add(st.Name, "stash", st.OID, "")
 	}
-
 	header("SUBMODULES · 工作区 HEAD")
 	for _, f := range sortedModules(s) {
 		add(f.Path+" @ "+a.short(f.OID), "submodule", f.OID, f.Path)
 	}
-
-	if s.current().collapsed == nil {
-		s.current().collapsed = map[string]bool{"最近": true, "BRANCHES": true, "TAGS": true, "REMOTES": true}
-	}
-	var grouped []sideRow
-	for i := 0; i < len(rows); {
-		if !rows[i].Header {
-			grouped = append(grouped, rows[i])
-			i++
-			continue
-		}
-		end := i + 1
-		for end < len(rows) && !rows[end].Header {
-			end++
-		}
-		h := rows[i]
-		h.Target = h.Label
-		if strings.HasPrefix(h.Target, "REMOTE / ") {
-			if _, ok := s.current().collapsed[h.Target]; !ok {
-				s.current().collapsed[h.Target] = true
-			}
-		}
-		if end == i+1 {
-			i = end
-			continue
-		}
-		arrow := "▾ "
-		if sidebarClosed(s, h.Target) {
-			arrow = "▸ "
-		}
-		h.Label = fmt.Sprintf("%s%s  %d", arrow, h.Label, end-i-1)
-		grouped = append(grouped, h)
-		if !sidebarClosed(s, h.Target) {
-			grouped = append(grouped, rows[i+1:end]...)
-		}
-		i = end
-	}
-	return treeSideRows(grouped, s)
+	finish()
+	return treeSideRows(rows, s)
 }
 
 func historyScope(s *session, locale ...string) (string, string) {

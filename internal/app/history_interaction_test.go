@@ -16,7 +16,7 @@ func TestHistoryRowMenuUsesClickedCommitAndAllRefs(t *testing.T) {
 	t.Setenv("XGGIT_STATE_DIR", t.TempDir())
 	a := &App{prefs: defaults(), uiPost: func(func()) {}}
 	s := badgeFixture()
-	bs := commitBadges(s)["a"]
+	bs := commitRowBadges(s, "a")
 	commits := []gitread.Commit{{OID: strings.Repeat("a", 40), Message: "first\n\nbody"}, {OID: strings.Repeat("b", 40), Message: "second\n\nfull body"}}
 	p := newPage(s.repo, "history", "history")
 	p.commits = commits

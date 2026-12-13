@@ -21,8 +21,8 @@ type Document struct {
 
 // Freeze detaches mutable inputs, including the parents of each commit.
 func Freeze(layout graph.Layout, foldable, folded map[string]bool, subject, author *regexp.Regexp) Document {
-	rows := slices.Clone(layout.Rows)
-	layout.Rows = rows
+	layout = layout.CloneRows()
+	rows := layout.Rows
 	parents := 0
 	for i := range rows {
 		parents += len(rows[i].Commit.Parents)
@@ -66,10 +66,19 @@ func (d Document) Commit(i int) gitread.Commit {
 }
 func (d Document) Lane(i int) (string, int, int, bool, bool, bool) {
 	r := &d.layout.Rows[i]
-	return r.ColorKey, r.Lane, r.Hidden, r.Boundary, d.foldable[r.Commit.OID], d.folded[r.Commit.OID]
+	return r.ColorKey(), r.Lane, d.layout.HiddenCount(i), r.Boundary, d.foldable[r.Commit.OID], d.folded[r.Commit.OID]
 }
+func ColorIndex(key string) int             { return graph.ColorIndex(key) }
+func (d *Document) ColorSlot(i int) int     { return d.layout.ColorSlot(i) }
 func (d Document) EdgeCount(i int) int      { return d.layout.EdgeCount(i) }
 func (d Document) Edge(i, j int) graph.Edge { return d.layout.Edge(i, j) }
+func (d *Document) EdgeWithTarget(i, j int) (graph.Edge, int) {
+	return d.layout.EdgeWithTarget(i, j)
+}
+func (d Document) HasChildIndex() bool { return d.layout.HasChildIndex() }
+func (d *Document) FirstRelatedChild(parent int, flags []uint8) int {
+	return d.layout.FirstRelatedChild(parent, flags)
+}
 func (d Document) ParentLink(i int) (int, int, bool) {
 	return d.layout.ParentLink(i)
 }

@@ -8,6 +8,16 @@ import (
 	"xggit/internal/graph"
 )
 
+// LargeBranchCommits is the local threshold for progressive history.
+const LargeBranchCommits = 2000
+
+// PreviousWindow is one frozen commit generation. Positions may be
+// empty for a folded view. OIDs and provenance are checked on reuse.
+type PreviousWindow struct {
+	Commits   []gitread.Commit
+	Positions graph.CommitIndex
+}
+
 // WindowRequest describes one immutable traversal. Publication, user drafts,
 // reading positions, inverse payloads and follow-up reads stay in the Core.
 type WindowRequest struct {
@@ -17,8 +27,11 @@ type WindowRequest struct {
 	AutoLimit, RestoreCount int
 	Anchors                 []string
 	Prefix                  []gitread.Commit
-	Previous                []gitread.Commit
+	Previous                PreviousWindow
 	Compact                 bool
+	// CompactLarge lets an initial local branch read choose summaries from
+	// its actual traversal size when the caller has no previous size estimate.
+	CompactLarge bool
 	// ShareCommits opts into immutable results, including parent slices and graph rows.
 	// The caller must also keep Previous and its parent lists immutable.
 	ShareCommits bool
@@ -34,6 +47,16 @@ type WindowResult struct {
 	Start    int
 }
 
+func (req WindowRequest) compactBySize(repo *gitread.Repo) bool {
+	return req.CompactLarge && !req.Compact && repo != nil && repo.Endpoint.Host == "" &&
+		req.Query.BranchTraversal() && !req.Query.Follow && req.Query.Skip == 0 && len(req.Prefix) == 0 &&
+		(req.All || req.AutoLimit == -1 || req.AutoLimit >= LargeBranchCommits || req.RestoreCount >= LargeBranchCommits)
+}
+
+func (req WindowRequest) singleBranchStream(repo *gitread.Repo) bool {
+	return req.Index == nil && (req.All || req.AutoLimit == -1) && req.compactBySize(repo)
+}
+
 func ReadWindow(ctx context.Context, repo *gitread.Repo, request WindowRequest) (WindowResult, error) {
 	var result WindowResult
 	if err := ctx.Err(); err != nil {
@@ -41,6 +64,23 @@ func ReadWindow(ctx context.Context, repo *gitread.Repo, request WindowRequest) 
 	}
 	if repo == nil {
 		return result, fmt.Errorf("历史读取缺少仓库")
+	}
+	if request.singleBranchStream(repo) {
+		// A complete result already covers all anchors and restored counts.
+		commits, index, err := repo.BranchHistoryForDisplay(ctx, request.Query, LargeBranchCommits)
+		if err != nil {
+			return result, err
+		}
+		return request.layoutWindow(ctx, WindowResult{Commits: commits, Index: index}, request.Folds)
+	}
+	if request.compactBySize(repo) {
+		// Use the same fixed traversal that the auto limit needs for paging.
+		index, err := request.Index.Resolve(ctx, repo, request.Query)
+		if err != nil {
+			return result, err
+		}
+		request.Index = index
+		request.Compact = index.Len() >= LargeBranchCommits
 	}
 	commits, more, index, err := request.list(ctx, repo)
 	if err == nil && request.WithinAutoLimit && !request.All && request.AutoLimit >= 0 && index.Len() > request.AutoLimit {
@@ -97,21 +137,48 @@ func ReadWindow(ctx context.Context, repo *gitread.Repo, request WindowRequest) 
 		copy(result.Commits, request.Prefix)
 		copy(result.Commits[len(request.Prefix):], commits)
 	}
+	if more && request.ShareCommits && request.Compact && request.Query.Skip == 0 && len(request.Prefix) == 0 &&
+		len(commits) <= 1000 && index != nil && index.Len() >= LargeBranchCommits {
+		index = index.CompactForPaging(ctx)
+	}
 	result.More, result.Index = more, index
-	return layoutWindow(ctx, result, request.Folds)
+	return request.layoutWindow(ctx, result, request.Folds)
 }
 
-func layoutWindow(ctx context.Context, result WindowResult, folded map[string]bool) (WindowResult, error) {
-	result.Graph = graph.BuildPublished(result.Commits, folded)
-	result.Foldable = map[string]bool{}
-	folds := graph.NewFoldIndex(result.Commits)
-	for _, commit := range result.Commits {
-		if err := ctx.Err(); err != nil {
-			return WindowResult{}, err
-		}
-		if len(commit.Parents) == 2 {
-			result.Foldable[commit.OID] = folds.CanFold(commit.OID)
-		}
+func (req WindowRequest) buildGraph(commits []gitread.Commit, folds map[string]bool) graph.Layout {
+	if req.ShareCommits {
+		return graph.BuildIndexed(commits, folds)
 	}
+	return graph.BuildPublished(commits, folds)
+}
+
+func (req WindowRequest) layoutWindow(ctx context.Context, result WindowResult, folded map[string]bool) (WindowResult, error) {
+	result.Graph = req.buildGraph(result.Commits, folded)
+	choices, err := foldEligibility(ctx, result.Graph, result.Commits)
+	if err != nil {
+		return WindowResult{}, err
+	}
+	result.Foldable = choices
 	return result, nil
+}
+
+// Only two-parent merges can expose a fold control. Most file and partial
+// windows need no extra ancestry tables.
+func foldEligibility(ctx context.Context, layout graph.Layout, commits []gitread.Commit) (map[string]bool, error) {
+	choices := map[string]bool{}
+	var folds *graph.FoldIndex
+	for i := range commits {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
+		co := &commits[i]
+		if len(co.Parents) != 2 {
+			continue
+		}
+		if folds == nil {
+			folds = layout.FoldIndex(commits)
+		}
+		choices[co.OID] = folds.CanFold(co.OID)
+	}
+	return choices, ctx.Err()
 }

@@ -64,8 +64,8 @@ func FixedFile(ctx context.Context, req FixedFileRequest) (FixedFileResult, erro
 	}
 	out.Repo = r
 	out.Query = gitread.Query{Tips: []string{req.Revision}, Path: req.Path, Kind: "提交", Limit: req.Batch}
-	out.CanFold = map[string]bool{}
 	if req.Kind == "blame" {
+		out.CanFold = map[string]bool{}
 		out.Lines, err = r.Blame(ctx, req.Revision, req.Path)
 	} else {
 		out.Commits, out.More, out.Index, err = Indexed(ctx, r, out.Query, req.All, nil, req.AutoLimit)
@@ -74,15 +74,7 @@ func FixedFile(ctx context.Context, req FixedFileRequest) (FixedFileResult, erro
 		}
 		if err == nil {
 			out.Layout = graph.Build(out.Commits, nil)
-			folds := graph.NewFoldIndex(out.Commits)
-			for _, co := range out.Commits {
-				if err = ctx.Err(); err != nil {
-					return FixedFileResult{}, err
-				}
-				if len(co.Parents) == 2 {
-					out.CanFold[co.OID] = folds.CanFold(co.OID)
-				}
-			}
+			out.CanFold, err = foldEligibility(ctx, out.Layout, out.Commits)
 		}
 	}
 	if err != nil {

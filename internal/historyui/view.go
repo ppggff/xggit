@@ -97,8 +97,11 @@ func (r *Runtime) Render(c *ui.Context, frame historyview.Snapshot, commands his
 	p.mount(frame)
 	v := p.values
 	p.commands = commands
-	p.focus.Begin(c, v.Scene)
-	defer p.focus.End()
+	// The list's handle already knows whether the committed table or
+	// a descendant had focus. Read it before binding the replacement.
+	// A separate FocusBind on a pane field keeps that pane in the
+	// window's focus registry even after the scene is retired.
+	focused := p.list.Handle.FocusWithin(c)
 	c = c.Key(v.Scene)
 	area := ui.Column(c).Fill().MinWidth(0)
 	width := area.Bounds().W
@@ -146,7 +149,7 @@ func (r *Runtime) Render(c *ui.Context, frame historyview.Snapshot, commands his
 		}
 		viewport := ui.Column(c.Key("history-viewport")).Grow(1).FillWidth().MinHeight(0).Clip()
 		viewport.Children(func() {
-			p.table(c, v, width)
+			p.table(c, v, width, focused)
 			if empty.Valid() && p.list.Focused(c) {
 				ink := c.Theme().Focus
 				empty.DrawOver(func(painter *ui.Painter, rect ui.Rect) {

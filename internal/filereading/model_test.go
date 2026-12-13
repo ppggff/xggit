@@ -146,3 +146,166 @@ func TestFindSummaryCacheSeparatesSidesAndQueries(t *testing.T) {
 		}
 	}
 }
+
+func TestDiffRangeCacheFollowsValuesAndDetachesBoundaries(t *testing.T) {
+	m, err := New(fixtureDocument(), false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	pose := m.Reading()
+	pose.Diff.Revealed = [][2]int{{0, 1}}
+	opts := DiffOptions{ContextLines: 3, Dynamic: true}
+	view := func() DiffView {
+		v, err := m.DiffView(pose, opts)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return v
+	}
+	first := view()
+	if len(first.Regions) != 3 || first.Regions[0].HiddenStart != 2 || len(first.Visible) != 2 ||
+		first.Visible[0].After == nil || first.Visible[1].Before == nil || first.Added != 2 || first.Deleted != 2 {
+		t.Fatal(first)
+	}
+	want := view()
+	first.Regions[0].HiddenStart = -9
+	first.Visible[0].After.HiddenLines = -1
+	first.Headers[0] = "edited"
+	if first.Visible[1].Before.HiddenLines < 0 || first.Regions[1].HiddenLines < 0 || !reflect.DeepEqual(want, view()) {
+		t.Fatal("snapshot shares a writable gap, header or cache")
+	}
+	clone := m.Clone()
+	clone.rangeOptions.Revealed[0][1] = 9
+	clone.cache.Visible[0].After.HiddenLines = -5
+	clone.cache.Headers[0] = ""
+	clone.hunks[0].NewStart = -1
+	if m.rangeOptions.Revealed[0][1] != 1 || m.Hunks()[0].NewStart != 9 || !reflect.DeepEqual(want, view()) {
+		t.Fatal("clone shares model cache")
+	}
+
+	pose.Diff.Revealed[0][1] = 4 // same slice and length, new contents
+	if v := view(); len(v.Regions) != 3 || v.Regions[0].HiddenStart != 5 || v.Regions[0].HiddenLines != 1 {
+		t.Fatal("reveal contents", v)
+	}
+	opts.Dynamic = false
+	if v := view(); len(v.Regions) != 2 || v.Regions[0].First {
+		t.Fatal("static one-line gap", v)
+	}
+	opts.ContextLines = 14
+	if v := view(); len(v.Regions) != 0 || len(v.Visible) != 1 {
+		t.Fatal("context", v)
+	}
+	opts.ContextLines = 3
+	pose.Diff.ExpandUnchanged = true
+	if v := view(); len(v.Regions) != 0 || len(v.Visible) != 1 || v.Visible[0].NewEnd != 50 || v.Visible[0].OldStart != 0 {
+		t.Fatal("expanded", v)
+	}
+	pose.Diff.ExpandUnchanged = false
+	pose.Diff.Revealed[0][1] = 1
+	opts.Dynamic = true
+	if !reflect.DeepEqual(want, view()) || !reflect.DeepEqual(m.Reading(), filebodyview.Reading{}) {
+		t.Fatal("query affected canonical reading")
+	}
+}
+
+func TestDiffCurrentAndPlannedHunkUseOriginalSide(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		h    editor.PatchHunk
+	}{
+		{"add", editor.PatchHunk{NewStart: 1, NewLines: 1, Lines: []string{"+"}}},
+		{"delete", editor.PatchHunk{OldStart: 1, OldLines: 1, Lines: []string{"-"}}},
+		{"last deletion", editor.PatchHunk{OldStart: 1, NewStart: 1, OldLines: 3, NewLines: 2, Lines: []string{" a", " b", "-c"}}},
+		{"last insertion", editor.PatchHunk{OldStart: 1, NewStart: 1, OldLines: 2, NewLines: 3, Lines: []string{" a", " b", "+c"}}},
+		{"separated", editor.PatchHunk{OldStart: 1, NewStart: 1, OldLines: 6, NewLines: 6, Lines: []string{" a", "-b", "+B", " c", " d", "-e", "+E", " f"}}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			patch := editor.FilePatch{Hunks: []editor.PatchHunk{tc.h}}
+			for _, full := range []bool{false, true} {
+				doc := filebodyview.NewDocument(filebodyview.DocumentValues{HasPatch: true, FullPatch: full}, patch, patch.Hunks)
+				m, err := New(doc, false)
+				if err != nil {
+					t.Fatal(err)
+				}
+				for _, old := range []bool{false, true} {
+					side, buf := editor.DiffNew, m.next
+					if old {
+						side, buf = editor.DiffOld, m.old
+					}
+					pose := m.Reading()
+					pose.Diff.OldActive = old
+					pose.Diff.Revealed = [][2]int{{0, 0}}
+					pose.Diff.Sides[1-side].Selections = []editor.Selection{{Head: 1}}
+					before := copyReading(pose)
+					for index := -1; index <= len(m.hunks); index++ {
+						got, err := m.PlanHunk(index, pose)
+						if err != nil {
+							t.Fatal(err)
+						}
+						want := copyReading(pose)
+						if index >= 0 && index < len(m.hunks) {
+							h := m.hunks[index]
+							line := h.NewStart
+							if old {
+								line = h.OldStart
+							}
+							offset := buf.Offset(editor.Pos{Line: line})
+							want.Diff.Sides[side].Selections = []editor.Selection{{Anchor: offset, Head: offset}}
+							if i, inside := m.CurrentHunk(got, 0); !inside || i != index {
+								t.Fatalf("full=%t old=%t index=%d got %d %t", full, old, index, i, inside)
+							}
+						}
+						if !reflect.DeepEqual(want, got) {
+							t.Fatal("changed non-target reading", got, want)
+						}
+						got.Diff.Revealed[0][0] = 3
+						got.Diff.Sides[1-side].Selections[0].Head = 7
+						if !reflect.DeepEqual(before, pose) {
+							t.Fatal("planned reading leaked into input")
+						}
+					}
+					v, err := m.DiffView(pose, DiffOptions{})
+					if err != nil || len(v.Headers) != 1 || !full && (v.Regions != nil || v.Visible != nil) {
+						t.Fatal("full/compact metadata", full, v, err)
+					}
+				}
+			}
+		})
+	}
+}
+
+func TestDiffCurrentHunkTracksCursorEvenOnCacheHit(t *testing.T) {
+	m, err := New(fixtureDocument(), false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	pose := m.Reading()
+	pose.Diff.OldActive = true
+	pose.Diff.Sides[1].Selections = []editor.Selection{{Head: m.next.Offset(editor.Pos{Line: 9})}}
+	for _, tc := range []struct {
+		line, index int
+		inside      bool
+	}{{0, -1, false}, {9, 0, true}, {10, 0, false}, {38, 0, false}, {39, 1, true}, {49, 1, false}} {
+		pose.Diff.Sides[0].Selections = []editor.Selection{{Head: 0}, {Head: m.old.Offset(editor.Pos{Line: tc.line})}}
+		v, err := m.DiffView(pose, DiffOptions{})
+		if err != nil || v.Current != tc.index || v.Inside != tc.inside {
+			t.Fatal(tc, v.Current, v.Inside, err)
+		}
+		if i, ok := m.CurrentHunk(pose, 1); i != 0 || !ok {
+			t.Fatal("unified layout must use new side", i, ok)
+		}
+	}
+	m, err = New(filebodyview.Document{}, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := m.DiffView(pose, DiffOptions{}); err == nil {
+		t.Fatal("missing patch view")
+	}
+	if _, err := m.PlanHunk(0, pose); err == nil {
+		t.Fatal("missing patch plan")
+	}
+	if i, ok := m.CurrentHunk(pose, 0); i != -1 || ok {
+		t.Fatal("missing patch position", i, ok)
+	}
+}

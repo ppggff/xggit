@@ -23,6 +23,37 @@ func (r fakeGitRunner) Stream(ctx context.Context, q gitQuery, parse func(io.Rea
 	return r.stream(ctx, q, parse)
 }
 
+func TestOnlyLocalLogStreamsRequestBufferedOutput(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "git")
+	if err := os.WriteFile(path, []byte("#!/bin/sh\nprintf '%s' \"${GIT_FLUSH-unset}\"\n"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("GIT_FLUSH", "1")
+	r := processGitRunner{executor: Executor{Executable: path}}
+	for _, op := range []string{"log", "show"} {
+		q := gitQuery{Dir: dir, Args: []string{op}, Operation: op, Limit: 64}
+		var output bytes.Buffer
+		result := r.Stream(context.Background(), q, func(reader io.Reader) error {
+			_, err := output.ReadFrom(reader)
+			return err
+		})
+		want := "unset"
+		if op == "log" {
+			want = "0"
+		}
+		if result.Err != nil || output.String() != want {
+			t.Fatal("stream", op, output.String(), result.Err)
+		}
+		if got := r.Run(context.Background(), q); got.Err != nil || string(got.Output) != "unset" {
+			t.Fatal("non-stream", op, string(got.Output), got.Err)
+		}
+	}
+	if os.Getenv("GIT_FLUSH") != "1" {
+		t.Fatal("runner changed process environment")
+	}
+}
+
 func TestRunnerSemanticSeamWithoutProcess(t *testing.T) {
 	b := NewBinding(Executor{Executable: "/unavailable/git"})
 	queries := []gitQuery{}
