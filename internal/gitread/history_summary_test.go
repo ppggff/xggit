@@ -205,13 +205,13 @@ func TestPublishedSummariesCheckOrderSourceAndReplacement(t *testing.T) {
 	} {
 		previous := slices.Clone(rows)
 		change(previous)
-		got, index, err := h.PublishedSummaries(ctx, previous)
+		got, index, err := h.PublishedSummaries(ctx, previous, nil)
 		if err != nil || !EqualCommitWindows(got, rows) || &got[0] == &previous[0] || index == h || &index.ids[0] == &h.ids[0] {
 			t.Fatal("shared an incompatible window or changed the first index", err)
 		}
 	}
 	partial := []Commit{rows[2], rows[0]}
-	got, _, err := h.PublishedSummaries(ctx, partial)
+	got, _, err := h.PublishedSummaries(ctx, partial, nil)
 	if err != nil || !EqualCommitWindows(got, rows) || &got[0].Parents[0] != &rows[0].Parents[0] {
 		t.Fatal("partial overlap lost Git order or immutable parent list", err)
 	}
@@ -219,18 +219,18 @@ func TestPublishedSummariesCheckOrderSourceAndReplacement(t *testing.T) {
 		t.Fatal("kept a larger backing array")
 	}
 	git("replace", r.Head, rows[2].OID)
-	replaced, _, err := h.PublishedSummaries(ctx, rows)
+	replaced, _, err := h.PublishedSummaries(ctx, rows, nil)
 	if err != nil || len(replaced) != 3 || replaced[0].Message != "base" || len(replaced[0].Parents) != 0 || replaced[0].originalSummary {
 		t.Fatal("ignored replacement with the same traversal IDs", err)
 	}
 	git("replace", "-d", r.Head)
-	got, _, err = h.PublishedSummaries(ctx, replaced)
+	got, _, err = h.PublishedSummaries(ctx, replaced, nil)
 	if err != nil || !EqualCommitWindows(got, rows) {
 		t.Fatal("replacement survived removal", err)
 	}
 	cancelled, cancel := context.WithCancel(ctx)
 	cancel()
-	if got, index, err := h.PublishedSummaries(cancelled, rows); !errors.Is(err, context.Canceled) || got != nil || index != nil {
+	if got, index, err := h.PublishedSummaries(cancelled, rows, nil); !errors.Is(err, context.Canceled) || got != nil || index != nil {
 		t.Fatal("canceled window published results", err)
 	}
 }

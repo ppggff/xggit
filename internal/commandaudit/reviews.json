@@ -173,13 +173,13 @@
     },
     "internal/historyread/summary.go:WindowRequest.CanStartRemote": {
       "kind": "execution",
-      "digest": "cddd1ba896ea4bb9f55f4a7ecdd437b124c9dab1441508386f38dd1c9d090340",
-      "reason": "只允许无筛选且无需恢复位置或复用旧窗口的 SSH 分支读取先交付首批。"
+      "digest": "e5064d59b2c75c0a4b0ca270a42c558651cee1ed8ef87340b5419014ffbf1e33",
+      "reason": "只读上一窗口的提交数判定能否启动 SSH 首屏。无筛选、无旧提交、无需恢复或折叠的首次分支读取才可提前交付。"
     },
     "internal/historyread/summary.go:WindowRequest.list": {
       "kind": "execution",
-      "digest": "dcda6fcc13a6b439b318235a41bbbd0915102ea789929e754fc059ca570c1c0d",
-      "reason": "精确索引决定成员与顺序，摘要按 ID 复用并遵守请求批量、自动上限与恢复条数。 仅本地无过滤、完整且声明只读的窗口可复用旧摘要数组。按新索引校验来源与顺序，分页、可写请求和 SSH 维持独立结果。"
+      "digest": "e7d8bb1811ff620b62aaf5d5679f52ea59347a56f8d01b155882c66b1e6940bb",
+      "reason": "新 Git 遍历决定提交范围与顺序。旧提交可使用对应的不可变位置表查找，但每个命中仍须核对完整 ID 和来源。仅本地无筛选且完整的只读窗口共享记录，SSH、分页与可写窗口维持独立结果。保留自动上限和恢复条数。"
     },
     "internal/historyread/summary.go:firstRemote": {
       "kind": "execution",
@@ -10733,8 +10733,8 @@
     },
     "internal/app/history_read_result.go:*App.beginHistoryRead": {
       "kind": "execution",
-      "digest": "99a4df0b3b6e8f5e7c0e385bb08c26c92bab4d4ed56617acf36b9589088c6f14",
-      "reason": "本地分支补全可沿用首批已准入的同页摘要。启动验证补齐路径和版本时须匹配原仓库实例的执行绑定、实际 Git 路径、版本和配置。仅复用数据，查询、执行、任务代次、撤销与选择发布检查不变，远端续读不保留旧窗口。 大仓库分支与消息查询各自绑定当前会话的缓存句柄。应用显式声明只读提交窗口，普通重读关闭原句柄。任务代次、查询准入和发布检查不变。"
+      "digest": "a38f2f93068ff71530d69177384608b1b4b2c6123564b41db51487279fd6e43f",
+      "reason": "按仓库实例和执行绑定准入上一窗口，启动验证补足路径和版本时核对原 Git 与配置。只读提交可连同同代完整图的位置表传给本次任务，不保留图行或页面。仅本地分支分段补全按原条件沿用旧数据，其他续读同时清空两者。分支与消息缓存仍限当前会话，普通重读释放缓存。查询、发布、选择和撤销检查不变。"
     },
     "internal/app/history_read_result.go:*App.continueCommandHistoryResult": {
       "digest": "90bd7591337cf6b03122372b491a776b2aad25b22eb21e344cfa6f632dddc074",
@@ -13223,13 +13223,13 @@
     },
     "internal/historyread/first_window.go:*BranchWindows.First": {
       "kind": "execution",
-      "reason": "首批本地窗口采用包含 Git 配置的指纹。无法验证来源时丢弃旧摘要，由本次索引决定范围、顺序和锚点。 分段读取首屏仅按当前请求的共享约定交付本窗口行索引，首屏锚点、总数和后续读取计划不变。",
-      "digest": "5a074a27e48016a28b2b5bda89d1ec23ac33c174b40784d83b8f12ee520fe601"
+      "reason": "本地首屏由本次索引决定范围、顺序和锚点，含 Git 配置的来源指纹不可用时同时丢弃旧记录与位置。只在有可信摘要时按提交 ID 复用，保留首屏和续读的发布顺序。",
+      "digest": "2373022eaa83516c2d44b061da557b0f16dcf5cd03b2db439dfdf93a048ce7a0"
     },
     "internal/historyread/first_window.go:*PendingWindow.Complete": {
       "kind": "execution",
-      "reason": "本地补全按原绑定和查询读取固定索引，未取得可靠指纹时忽略上一窗口。摘要检查与缺失项读取由 Git 层执行，结果仍交原任务发布。 补全先核对同一索引、任务绑定与查询，沿用本次只读约定。按命中窗口重建缺失布局，保留首屏与完整发布顺序。 完整命中未带布局的缓存时按请求重建图与位置表。沿用原补全的查询、库、执行绑定和取消检查。",
-      "digest": "ddcbd46ead4c79b8f0594666dd6753d0e46b1f7f3e389c45d045c1870cb00ed6"
+      "reason": "补全先核对固定索引、查询和执行绑定。没有可信来源指纹时清空上一窗口及其位置表，缓存命中缺图时依本次只读约定重建图。保留原有取消和结果发布边界。",
+      "digest": "4ac04dc0b80ecec000028e809ac0a96081ab3d7f34b86085fec04e0033c1b78a"
     },
     "internal/historyread/first_window.go:WindowRequest.CanStage": {
       "kind": "execution",

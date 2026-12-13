@@ -78,10 +78,10 @@ func (b *BranchWindows) First(ctx context.Context, repo *gitread.Repo, req Windo
 		commits = cloneBranchWindow(WindowResult{Commits: next.cached.Commits[start : start+count]}).Commits
 	} else if req.Compact {
 		if next.stamp == "" {
-			req.Previous = nil
+			req.Previous = PreviousWindow{}
 		}
 		var err error
-		commits, err = next.index.ReadSummaries(ctx, start, count, req.Previous)
+		commits, err = next.index.ReadIndexedSummaries(ctx, start, count, req.Previous.Commits, &req.Previous.Positions)
 		if err != nil {
 			return WindowResult{}, nil, err
 		}
@@ -130,7 +130,7 @@ func (n *PendingWindow) Complete(ctx context.Context, repo *gitread.Repo, req Wi
 	req.All = true
 	if n.stamp == "" {
 		// No trustworthy local source (e.g. shallow history or grafts).
-		req.Previous = nil
+		req.Previous = PreviousWindow{}
 	}
 	w, err := ReadWindow(ctx, repo, req)
 	if err == nil && n.cache != nil {

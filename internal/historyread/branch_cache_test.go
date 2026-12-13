@@ -235,7 +235,7 @@ func TestFullBranchTraversalMatchesIndexedMergeOrder(t *testing.T) {
 		if err != nil || len(first.Commits) != 4 || len(first.Commits[0].Parents) != 2 {
 			t.Fatal("missing merge", err)
 		}
-		req.Previous = first.Commits
+		req.Previous = PreviousWindow{Commits: first.Commits, Positions: first.Graph.PublishedCommitIndex(first.Commits)}
 		base := first.Commits[3].OID
 		req.Query.Tips = []string{r.Head, base}
 		binding := gitread.NewBinding(gitread.Executor{})

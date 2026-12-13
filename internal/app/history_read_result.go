@@ -267,7 +267,7 @@ func (a *App) beginHistoryRead(plan *historyReadPlan, parent *uiCommandTask) {
 	// Published history, including the navigation trail, is replaced as a unit.
 	plan.read.ShareCommits = true
 	if plan.read.Compact && plan.expansion == nil && p.historyIndex.CanReuseSummaries(plan.repo, plan.resources.binding) {
-		plan.read.Previous = p.commits
+		plan.read.Previous = historyread.PreviousWindow{Commits: p.commits, Positions: p.graph.PublishedCommitIndex(p.commits)}
 	}
 	remoteFirst := !plan.more && !plan.advance && plan.external == nil && plan.read.CanStartRemote(plan.repo)
 	first := remoteFirst || fresh && large && (windows != nil || opening) && plan.read.CanStage(plan.repo)
@@ -327,7 +327,7 @@ func (a *App) beginHistoryRead(plan *historyReadPlan, parent *uiCommandTask) {
 				// after the first page replaces p.commits. Git still determines
 				// membership and order, and probes replacements on every read.
 				if windows == nil || plan.repo.Endpoint.Host != "" || !plan.read.Query.BranchTraversal() {
-					fill.read.Previous = nil
+					fill.read.Previous = historyread.PreviousWindow{}
 				}
 				fill.saved = nil
 				fill.queryAttempt, fill.expansion = nil, next

@@ -29,6 +29,19 @@ func (l Layout) RowIndex() *CommitIndex {
 	return IndexRows(l.Rows)
 }
 
+// PublishedCommitIndex reuses the position table only when all rows
+// belong to this exact, unfiltered commit slice. Keep the commit slice
+// (already needed for reuse) and let the old graph rows go.
+func (l Layout) PublishedCommitIndex(cs []gitread.Commit) CommitIndex {
+	index := l.publishedPositions()
+	if index == nil || !l.ordered || len(l.Rows) != len(cs) || l.Rows[0].Commit != &cs[0] {
+		return CommitIndex{}
+	}
+	view := *index
+	view.rows, view.commits = nil, cs
+	return view
+}
+
 func (l *Layout) publishedPositions() *CommitIndex {
 	if index := l.positions; index != nil && len(index.rows) == len(l.Rows) &&
 		len(l.Rows) > 0 && &index.rows[0] == &l.Rows[0] {
@@ -117,6 +130,9 @@ func (x *CommitIndex) Lookup(id string) (int, bool) {
 func (x *CommitIndex) MatchesOrder(commits []gitread.Commit) bool {
 	if x == nil || x.unique != len(commits) || len(x.rows)+len(x.commits) != len(commits) {
 		return false
+	}
+	if len(commits) > 0 && len(x.commits) > 0 && &x.commits[0] == &commits[0] {
+		return true
 	}
 	for i := range commits {
 		if x.oid(i) != commits[i].OID {

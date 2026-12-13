@@ -51,6 +51,51 @@ func TestPublishedPositionsOnlyFollowTheirOwnRows(t *testing.T) {
 	}
 }
 
+func TestPublishedCommitIndexReleasesRowsAndRejectsOtherWindows(t *testing.T) {
+	cs := []gitread.Commit{
+		{OID: "merge", Parents: []string{"left", "right"}},
+		{OID: "left", Parents: []string{"base"}},
+		{OID: "right", Parents: []string{"base"}},
+		{OID: "base"},
+	}
+	full := BuildIndexed(cs, nil)
+	previous := full.PublishedCommitIndex(cs)
+	if previous.rows != nil || !previous.MatchesOrder(cs) ||
+		&previous.slots[0] != &full.positions.slots[0] || &previous.commits[0] != &cs[0] {
+		t.Fatal("expected shared positions without the old graph rows")
+	}
+	for i := range cs {
+		if j, ok := previous.Lookup(cs[i].OID); !ok || i != j {
+			t.Fatal("position", i, j)
+		}
+	}
+	reordered := slices.Clone(cs)
+	reordered[1], reordered[2] = reordered[2], reordered[1]
+	if previous.MatchesOrder(reordered) {
+		t.Fatal("accepted a different order")
+	}
+	fold := BuildIndexed(cs, map[string]bool{"merge": true})
+	dup := []gitread.Commit{{OID: "a"}, {OID: "a"}}
+	for _, tc := range []struct {
+		l Layout
+		c []gitread.Commit
+	}{
+		{full, slices.Clone(cs)}, {full, cs[1:]}, {full, cs[:3]},
+		{full.CloneRows(), cs}, {BuildPublished(cs, nil), cs}, {fold, cs},
+		{fold, cs[:len(fold.Rows)]}, {BuildIndexed(dup, nil), dup},
+		{BuildIndexed(nil, nil), nil},
+	} {
+		got := tc.l.PublishedCommitIndex(tc.c)
+		if got.rows != nil || got.commits != nil || got.slots != nil || got.wide != nil {
+			t.Fatal("retained mismatched index", tc.c)
+		}
+	}
+	previous = CommitIndex{}
+	if j, ok := full.RowIndex().Lookup("merge"); !ok || j != 0 {
+		t.Fatal("detached descriptor changed the graph")
+	}
+}
+
 func TestColorSlotsOnlyFollowOriginalPublishedRows(t *testing.T) {
 	cs := []gitread.Commit{
 		{OID: "merge", Parents: []string{"left", "right"}},

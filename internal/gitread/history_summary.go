@@ -227,20 +227,33 @@ func (r *Repo) pagedHistoryIDs(ctx context.Context, q Query) ([]string, error) {
 	}
 }
 
+// SummaryPositions is used only for this read. MatchesOrder must reject
+// duplicates and incomplete or reordered views. The request carries a
+// concrete immutable table, never a callback or a reference to a page.
+type SummaryPositions interface {
+	MatchesOrder([]Commit) bool
+	Lookup(string) (int, bool)
+}
+
 // ReadSummaries reuses records only by exact object ID. Ordering, membership
 // and shallow boundaries always come from the newly resolved traversal.
 func (h *HistoryIndex) ReadSummaries(ctx context.Context, start, count int, previous []Commit) ([]Commit, error) {
-	return h.readSummaries(ctx, start, count, previous, nil, false)
+	return h.readSummaries(ctx, start, count, previous, nil, nil, false)
+}
+
+// ReadIndexedSummaries can borrow an existing index for the previous window.
+func (h *HistoryIndex) ReadIndexedSummaries(ctx context.Context, start, count int, previous []Commit, positions SummaryPositions) ([]Commit, error) {
+	return h.readSummaries(ctx, start, count, previous, positions, nil, false)
 }
 
 // PublishedSummaries is for a complete, read-only window. Reuse the previous
 // array only in the exact new Git order. Keep the new execution binding and
 // index, including when Git gave two different scopes the same sequence.
-func (h *HistoryIndex) PublishedSummaries(ctx context.Context, previous []Commit) ([]Commit, *HistoryIndex, error) {
+func (h *HistoryIndex) PublishedSummaries(ctx context.Context, previous []Commit, positions SummaryPositions) ([]Commit, *HistoryIndex, error) {
 	if !h.TotalKnown() || h.endpoint.Host != "" || !h.query.BranchTraversal() {
 		return nil, nil, errors.New("历史结果与原请求不匹配")
 	}
-	rows, err := h.readSummaries(ctx, 0, h.Len(), previous, nil, true)
+	rows, err := h.readSummaries(ctx, 0, h.Len(), previous, positions, nil, true)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -278,7 +291,7 @@ func (h *HistoryIndex) NextSummaries(ctx context.Context, start, count int) ([]C
 		return nil, nil, errors.New("历史结果与原请求不匹配")
 	}
 	next := *h
-	rows, err := h.readSummaries(ctx, start, count, nil, &next.summaryBatch, false)
+	rows, err := h.readSummaries(ctx, start, count, nil, nil, &next.summaryBatch, false)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -301,16 +314,61 @@ func (h *HistoryIndex) reusableSummaries(ctx context.Context) bool {
 	return originalHistoryObjects(ctx, h.path)
 }
 
+// Reuse positions only for a complete, unique source. The fallback
+// keeps the last eligible record per ID, even with mixed provenance.
+func (h *HistoryIndex) summaryLookup(start, count int, previous []Commit, positions SummaryPositions) func(string) (int, bool) {
+	if len(previous) == 0 {
+		return nil
+	}
+	if positions != nil && positions.MatchesOrder(previous) {
+		return func(id string) (int, bool) {
+			i, ok := positions.Lookup(id)
+			if !ok || i < 0 || i >= len(previous) {
+				return 0, false
+			}
+			c := &previous[i]
+			return i, c.SummaryOnly && c.originalSummary && c.OID == id
+		}
+	}
+	// A first screen can be much smaller than the previous traversal.
+	// Only keep matches for its own IDs in that case.
+	small := count < len(previous)
+	known := make(map[string]int, min(count, len(previous)))
+	if small {
+		for _, id := range h.ids[start : start+count] {
+			known[id] = -1
+		}
+	}
+	for i := range previous {
+		commit := &previous[i]
+		if commit.SummaryOnly && commit.originalSummary {
+			if small {
+				if _, wanted := known[commit.OID]; !wanted {
+					continue
+				}
+			}
+			known[commit.OID] = i
+		}
+	}
+	if len(known) == 0 {
+		return nil
+	}
+	return func(id string) (int, bool) {
+		i, ok := known[id]
+		return i, ok && i >= 0
+	}
+}
+
 // Fill the hits in Git order, then describe the remaining IDs for log
 // --stdin. Only disjoint gaps need a second pass and an exact-size list.
-func (h *HistoryIndex) fillSummaries(rows []Commit, start int, previous []Commit, known map[string]int, published bool) summarySlots {
-	if len(known) == 0 {
+func (h *HistoryIndex) fillSummaries(rows []Commit, start int, previous []Commit, lookup func(string) (int, bool), published bool) summarySlots {
+	if lookup == nil {
 		return summarySlots{first: start, count: len(rows)}
 	}
 	var missing summarySlots
 	last := -1
 	for i, id := range h.ids[start : start+len(rows)] {
-		if j, ok := known[id]; ok && j >= 0 {
+		if j, ok := lookup(id); ok {
 			rows[i] = previous[j]
 			if !published {
 				rows[i].Parents = slices.Clone(rows[i].Parents)
@@ -334,7 +392,7 @@ func (h *HistoryIndex) fillSummaries(rows []Commit, start int, previous []Commit
 	return missing
 }
 
-func (h *HistoryIndex) readSummaries(ctx context.Context, start, count int, previous []Commit, hint *int, published bool) ([]Commit, error) {
+func (h *HistoryIndex) readSummaries(ctx context.Context, start, count int, previous []Commit, priorPositions SummaryPositions, hint *int, published bool) ([]Commit, error) {
 	if !h.TotalKnown() || start < 0 || start > h.Len() || count < 0 || count > h.Len()-start {
 		return nil, errors.New("历史结果与原请求不匹配")
 	}
@@ -346,31 +404,12 @@ func (h *HistoryIndex) readSummaries(ctx context.Context, start, count int, prev
 	if published && original && start == 0 && count == h.Len() && h.matchesSummaries(previous) {
 		return previous, ctx.Err()
 	}
-	var known map[string]int
-	if original && len(previous) > 0 {
-		// A first screen can be much smaller than the previous traversal.
-		// Only keep matches for its own IDs in that case.
-		small := count < len(previous)
-		known = make(map[string]int, min(count, len(previous)))
-		if small {
-			for _, id := range h.ids[start : start+count] {
-				known[id] = -1
-			}
-		}
-		for i := range previous {
-			commit := &previous[i]
-			if commit.SummaryOnly && commit.originalSummary {
-				if small {
-					if _, wanted := known[commit.OID]; !wanted {
-						continue
-					}
-				}
-				known[commit.OID] = i
-			}
-		}
+	var lookup func(string) (int, bool)
+	if original {
+		lookup = h.summaryLookup(start, count, previous, priorPositions)
 	}
 	rows := make([]Commit, count)
-	missing := h.fillSummaries(rows, start, previous, known, published)
+	missing := h.fillSummaries(rows, start, previous, lookup, published)
 	batch := 1000
 	if h.endpoint.Host == "" {
 		batch = missing.count

@@ -329,19 +329,22 @@ func repositoryReadType(t ast.Expr, contextParameter bool) bool {
 	return false
 }
 
-// The branch cache shares storage across repository sessions, never page
-// owners, callbacks or execution state. Keep the pointer exceptions local.
-func branchCacheType(spec *ast.TypeSpec) bool {
+// The branch cache shares storage across repository sessions. A previous
+// window may borrow just the concrete, immutable commit positions. Keep
+// each exception local to its declaration, without callback fields.
+func historyStorageType(rel string, spec *ast.TypeSpec) bool {
 	if spec.TypeParams != nil || spec.Assign.IsValid() {
 		return false
 	}
 	var fields []string
-	switch spec.Name.Name {
-	case "BranchBudget":
+	switch rel + ":" + spec.Name.Name {
+	case "internal/historyread/window.go:PreviousWindow":
+		fields = []string{"Commits []gitread.Commit", "Positions graph.CommitIndex"}
+	case "internal/historyread/branch_cache.go:BranchBudget":
 		fields = []string{"mu sync.Mutex", "entries []branchWindow"}
-	case "BranchWindows":
+	case "internal/historyread/branch_cache.go:BranchWindows":
 		fields = []string{"shared *BranchBudget", "local BranchBudget", "closed bool"}
-	case "branchWindow":
+	case "internal/historyread/branch_cache.go:branchWindow":
 		fields = []string{"owner *BranchWindows", "repo *gitread.Repo", "stamp string", "result WindowResult", "bytes int"}
 	default:
 		return false
@@ -748,7 +751,7 @@ func Scan(root string) (Report, error) {
 							return true
 						}
 					}
-					if branchCache && branchCacheType(spec) {
+					if historyStorageType(rel, spec) {
 						return true
 					}
 					r.Violations = append(r.Violations, "repository reader type hides authority: "+rel)

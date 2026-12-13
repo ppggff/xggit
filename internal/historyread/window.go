@@ -8,6 +8,13 @@ import (
 	"xggit/internal/graph"
 )
 
+// PreviousWindow is one frozen commit generation. Positions may be
+// empty for a folded view. OIDs and provenance are checked on reuse.
+type PreviousWindow struct {
+	Commits   []gitread.Commit
+	Positions graph.CommitIndex
+}
+
 // WindowRequest describes one immutable traversal. Publication, user drafts,
 // reading positions, inverse payloads and follow-up reads stay in the Core.
 type WindowRequest struct {
@@ -17,7 +24,7 @@ type WindowRequest struct {
 	AutoLimit, RestoreCount int
 	Anchors                 []string
 	Prefix                  []gitread.Commit
-	Previous                []gitread.Commit
+	Previous                PreviousWindow
 	Compact                 bool
 	// ShareCommits opts into immutable results, including parent slices and graph rows.
 	// The caller must also keep Previous and its parent lists immutable.
