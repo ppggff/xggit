@@ -1,6 +1,7 @@
 package gitread
 
 import (
+	"bytes"
 	"context"
 	"crypto/sha256"
 	"errors"
@@ -17,17 +18,16 @@ import (
 // LoadedHistoryStamp covers the Git state used by complete, local branch records.
 // Custom encodings and notes use Git's original search path.
 func (r *Repo) LoadedHistoryStamp(ctx context.Context) string {
-	refs := r.BranchHistoryStamp(ctx)
-	if refs == "" || os.Getenv("GIT_NOTES_REF") != "" || os.Getenv("GIT_NOTES_DISPLAY_REF") != "" || os.Getenv("GIT_REPLACE_REF_BASE") != "" {
+	if os.Getenv("GIT_NOTES_REF") != "" || os.Getenv("GIT_NOTES_DISPLAY_REF") != "" || os.Getenv("GIT_REPLACE_REF_BASE") != "" {
 		return ""
 	}
-	config, err := r.effectiveConfig(r.Context(ctx))
-	if err != nil {
+	refs, config := r.historySource(ctx, true)
+	if refs == "" {
 		return ""
 	}
-	for entry := range strings.SplitSeq(string(config), "\x00") {
-		key, _, _ := strings.Cut(entry, "\n")
-		if strings.HasPrefix(key, "notes.") || strings.HasPrefix(key, "i18n.") || key == "log.shownotes" {
+	for entry := range bytes.SplitSeq(config, []byte{0}) {
+		key, _, _ := bytes.Cut(entry, []byte{'\n'})
+		if bytes.HasPrefix(key, []byte("notes.")) || bytes.HasPrefix(key, []byte("i18n.")) || string(key) == "log.shownotes" {
 			return ""
 		}
 	}

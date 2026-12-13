@@ -2,6 +2,7 @@ package gitread
 
 import (
 	"context"
+	"crypto/sha256"
 	"errors"
 	"fmt"
 	"io"
@@ -102,13 +103,9 @@ func (r *Repo) MessageMatchesCommit(ctx context.Context, q Query, id string) (bo
 	return len(v) > 0, err
 }
 func (r *Repo) MessageHistoryStamp(ctx context.Context) string {
-	refs := r.BranchHistoryStamp(ctx)
+	refs, config := r.historySource(ctx, true)
 	if refs == "" {
 		return ""
 	}
-	config, err := r.effectiveConfigDigest(r.Context(ctx))
-	if err != nil {
-		return ""
-	}
-	return fmt.Sprintf("%s:%x", refs, config)
+	return fmt.Sprintf("%s:%x", refs, sha256.Sum256(config))
 }

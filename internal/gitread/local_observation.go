@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 )
 
 // RepositoryObservation is a bounded, read-only invalidation fingerprint, not saved
@@ -109,30 +110,35 @@ func plainLocalHistory(common string) bool {
 // via Git. Histories with legacy or environment-selected grafts take the normal
 // uncached path. Cache misses and explicit refreshes always perform a full read.
 func (r *Repo) BranchHistoryStamp(ctx context.Context) string {
-	if r.Endpoint.Host != "" || r.Shallow || !plainLocalHistory(r.Common) {
-		return ""
+	refs, _ := r.historySource(ctx, false)
+	return refs
+}
+
+// A cache lookup that also depends on Git configuration checks all three
+// independent inputs in one local round. Join every reader before returning,
+// including on cancellation. None of the probes changes the repository.
+func (r *Repo) historySource(ctx context.Context, withConfig bool) (string, []byte) {
+	if ctx.Err() != nil || r.Endpoint.Host != "" || r.Shallow || !plainLocalHistory(r.Common) {
+		return "", nil
 	}
 	ctx = r.Context(ctx)
-	// Read HEAD's object and symbolic name with repository geometry in one
-	// process. Newly shallow or unborn worktrees fall back to a fresh read.
-	// These independent, local Git probes share the same request and both
-	// settle before a fingerprint is accepted or the request returns.
-	headResult := make(chan []byte, 1)
-	go func() {
-		head, err := run(ctx, r.Path, 4096, "rev-parse", "--is-shallow-repository", "--absolute-git-dir", "HEAD", "--symbolic-full-name", "HEAD")
-		if err != nil {
-			head = nil
-		}
-		headResult <- head
-	}()
+	var head, config []byte
+	var headErr, configErr error
+	var wg sync.WaitGroup
+	wg.Go(func() {
+		head, headErr = run(ctx, r.Path, 4096, "rev-parse", "--is-shallow-repository", "--absolute-git-dir", "HEAD", "--symbolic-full-name", "HEAD")
+	})
+	if withConfig {
+		wg.Go(func() { config, configErr = r.effectiveConfig(ctx) })
+	}
 	refs, err := run(ctx, r.Path, MaxOutput, "for-each-ref", "--format=%(refname)%00%(objectname)%00%(symref)")
-	head := <-headResult
-	if err != nil || !strings.HasPrefix(string(head), "false\n") {
-		return ""
+	wg.Wait()
+	if err != nil || headErr != nil || configErr != nil || ctx.Err() != nil || !strings.HasPrefix(string(head), "false\n") {
+		return "", nil
 	}
 	h := sha256.New()
 	h.Write(head)
 	h.Write([]byte{0})
 	h.Write(refs)
-	return fmt.Sprintf("%x", h.Sum(nil))
+	return fmt.Sprintf("%x", h.Sum(nil)), config
 }
