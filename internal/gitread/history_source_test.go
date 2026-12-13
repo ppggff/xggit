@@ -1,13 +1,16 @@
 package gitread
 
 import (
+	"bytes"
 	"context"
 	"crypto/sha256"
 	"errors"
 	"fmt"
+	"io"
 	"slices"
 	"strings"
 	"testing"
+	"testing/iotest"
 	"time"
 )
 
@@ -26,7 +29,7 @@ func TestHistorySourceProbesJoinOnFailureAndCancellation(t *testing.T) {
 			const head = "false\n/path\nhead\nrefs/heads/main\n"
 			const config = "user.name\nExample\x00"
 			const refs = "refs/heads/main\x00head\x00\n"
-			b.runner = fakeGitRunner{run: func(ctx context.Context, q gitQuery) gitResult {
+			capture := func(ctx context.Context, q gitQuery) gitResult {
 				if BindingFromContext(ctx) != b || q.Dir != repo.Path {
 					return gitResult{Err: errors.New("wrong binding")}
 				}
@@ -41,6 +44,13 @@ func TestHistorySourceProbesJoinOnFailureAndCancellation(t *testing.T) {
 					return gitResult{Err: errors.New("failed probe")}
 				}
 				return gitResult{Output: []byte(map[string]string{"rev-parse": head, "config": config, "for-each-ref": refs}[q.Operation])}
+			}
+			b.runner = fakeGitRunner{run: capture, stream: func(ctx context.Context, q gitQuery, parse func(io.Reader) error) gitResult {
+				result := capture(ctx, q)
+				if result.Err == nil {
+					result.Err = parse(bytes.NewReader(result.Output))
+				}
+				return result
 			}}
 			result := make(chan string, 1)
 			go func() { result <- repo.MessageHistoryStamp(ctx) }()
@@ -80,6 +90,49 @@ func TestHistorySourceProbesJoinOnFailureAndCancellation(t *testing.T) {
 				t.Fatal("changed source stamp", got, want)
 			}
 		})
+	}
+}
+
+// Supply arbitrarily large synthetic output without materializing the test
+// corpus. Inspect exact terminators with a separate one-byte reader.
+type emptyReferenceBytes struct{}
+
+func (emptyReferenceBytes) Read(p []byte) (int, error) { clear(p); return len(p), nil }
+
+func TestReferenceHashRejectsIncompleteStreams(t *testing.T) {
+	repo := &Repo{Common: t.TempDir(), Path: "fixture"}
+	b := NewBinding(Executor{})
+	ctx := WithBinding(t.Context(), b)
+	var out io.Reader
+	b.runner = fakeGitRunner{
+		run: func(context.Context, gitQuery) gitResult {
+			return gitResult{Err: errors.New("unexpected next command")}
+		},
+		stream: func(got context.Context, q gitQuery, parse func(io.Reader) error) gitResult {
+			if BindingFromContext(got) != b || q.Operation != "for-each-ref" || q.Dir != repo.Path {
+				t.Fatal("wrong reference source")
+			}
+			return gitResult{Err: parse(out)}
+		},
+	}
+	stream := "refs/heads/主线\x00abc\x00\nrefs/tags/v1\x00def\x00\n"
+	out = iotest.OneByteReader(strings.NewReader(stream))
+	h := sha256.New()
+	want := sha256.Sum256([]byte("prefix\x00" + stream))
+	if err := repo.hashReferences(ctx, h, func() { h.Write([]byte("prefix\x00")) }); err != nil || !bytes.Equal(h.Sum(nil), want[:]) {
+		t.Fatal("changed reference bytes", err)
+	}
+	out = io.LimitReader(emptyReferenceBytes{}, MaxOutput)
+	if err := repo.hashReferences(ctx, io.Discard, nil); err != nil {
+		t.Fatal("rejected exact limit", err)
+	}
+	out = io.LimitReader(emptyReferenceBytes{}, MaxOutput+1)
+	if data, err := repo.Observe(ctx, false, ""); !errors.Is(err, ErrLimit) || data != (RepositoryObservation{}) {
+		t.Fatal("published oversize list", data, err)
+	}
+	out = io.MultiReader(strings.NewReader(stream), iotest.ErrReader(io.ErrUnexpectedEOF))
+	if data, err := repo.Observe(ctx, false, ""); !errors.Is(err, io.ErrUnexpectedEOF) || data != (RepositoryObservation{}) {
+		t.Fatal("published interrupted list", data, err)
 	}
 }
 

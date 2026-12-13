@@ -6,6 +6,7 @@ import (
 	"crypto/sha256"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -17,14 +18,30 @@ import (
 // foreground working-tree reader. Immutable commit readers need only refs.
 type RepositoryObservation struct{ References, Worktree string }
 
+// Reference fingerprints must cover the exact Git output, including NULs
+// and newlines. A history source also includes the concurrently read HEAD
+// first. Do not publish a partial hash, or keep the entire ref list in RAM.
+func (r *Repo) hashReferences(ctx context.Context, dst io.Writer, prefix func()) error {
+	args := []string{"for-each-ref", "--format=%(refname)%00%(objectname)%00%(symref)"}
+	return streamHistoryCommand(ctx, r.Path, args, nil, func(out io.Reader) error {
+		if prefix != nil {
+			prefix()
+		}
+		n, err := io.CopyBuffer(dst, io.LimitReader(out, MaxOutput+1), make([]byte, 8192))
+		if n > MaxOutput {
+			return ErrLimit
+		}
+		return err
+	})
+}
+
 func (r *Repo) Observe(ctx context.Context, working bool, selectedPath string) (RepositoryObservation, error) {
 	ctx = r.Context(ctx)
 	refHash, workHash := sha256.New(), sha256.New()
 
 	// Git owns ref storage (loose, packed or reftable); bound every subprocess
 	// by the caller context and output limit, without following arbitrary refs.
-	refs, err := run(ctx, r.Path, MaxOutput, "for-each-ref", "--format=%(refname)%00%(objectname)%00%(symref)")
-	if err != nil {
+	if err := r.hashReferences(ctx, refHash, nil); err != nil {
 		return RepositoryObservation{}, err
 	}
 	head, branch, shallow, err := r.observationHead(ctx)
@@ -32,7 +49,6 @@ func (r *Repo) Observe(ctx context.Context, working bool, selectedPath string) (
 		return RepositoryObservation{}, err
 	}
 	// Hash large ref sets directly, preserving the old field separators.
-	refHash.Write(refs)
 	for _, value := range [][]byte{head, branch, shallow} {
 		refHash.Write([]byte{0})
 		refHash.Write(value)
@@ -171,21 +187,24 @@ func (r *Repo) historySource(ctx context.Context, withConfig bool) (string, []by
 	ctx = r.Context(ctx)
 	var head, config []byte
 	var headErr, configErr error
-	var wg sync.WaitGroup
-	wg.Go(func() {
+	var headRead, configRead sync.WaitGroup
+	headRead.Go(func() {
 		head, headErr = run(ctx, r.Path, 4096, "rev-parse", "--is-shallow-repository", "--absolute-git-dir", "HEAD", "--symbolic-full-name", "HEAD")
 	})
 	if withConfig {
-		wg.Go(func() { config, configErr = r.effectiveConfig(ctx) })
+		configRead.Go(func() { config, configErr = r.effectiveConfig(ctx) })
 	}
-	refs, err := run(ctx, r.Path, MaxOutput, "for-each-ref", "--format=%(refname)%00%(objectname)%00%(symref)")
-	wg.Wait()
+	h := sha256.New()
+	err := r.hashReferences(ctx, h, func() {
+		headRead.Wait()
+		h.Write(head)
+		h.Write([]byte{0})
+	})
+	// Starting the ref command can fail before it calls the prefix writer.
+	headRead.Wait()
+	configRead.Wait()
 	if err != nil || headErr != nil || configErr != nil || ctx.Err() != nil || !strings.HasPrefix(string(head), "false\n") {
 		return "", nil
 	}
-	h := sha256.New()
-	h.Write(head)
-	h.Write([]byte{0})
-	h.Write(refs)
 	return fmt.Sprintf("%x", h.Sum(nil)), config
 }
