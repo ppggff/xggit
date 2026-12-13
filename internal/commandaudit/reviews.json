@@ -6862,9 +6862,9 @@
       "reason": "仅在全部或提交分类中从有效哈希形状和绑定仓库派生版本文件候选。仍保留首选动作和候选上限，无 Git 或持久化。"
     },
     "internal/app/navigator_types.go:*navigatorState.refresh": {
-      "digest": "f3663785cad94ed2c6f08654bd7d6a540d7a2030cc8dde2d29993bd35043e4f7",
+      "digest": "98c614969145faa7e77106e464af4695c4f1833a49eeb71930df44d043bb3748",
       "kind": "execution",
-      "reason": "H13：Core候选计算：正式准备副本可安装请求选择，renderer只取副本派生缓存；阅读reset/reveal为纯标量不持原生列表。 候选与页面会话同属原导航实例，重建行位置不执行条目。 在原排序之后加入版本文件候选，再用原查询和已保存身份推导选中行。"
+      "reason": "H13：Core候选计算：正式准备副本可安装请求选择，renderer只取副本派生缓存；阅读reset/reveal为纯标量不持原生列表。 候选与页面会话同属原导航实例，重建行位置不执行条目。 在原排序之后加入版本文件候选，再用原查询和已保存身份推导选中行。 在原仓库上下文中先对已有来源排序，只把必要的短号或显式搜索建议加入同一份排名。保留隐藏分类的抑制规则、版本文件入口、默认选择和阅读状态，不创建或执行命令。"
     },
     "internal/app/navigator_types.go:candidateID": {
       "digest": "c0f5e0a3cc02ceeec72950f4c9bae489e7c977689d53bcee2003a1f4873ea9a4",

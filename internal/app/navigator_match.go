@@ -35,12 +35,13 @@ func keepNavigatorRank(rows []navigatorRank, row navigatorRank) []navigatorRank 
 }
 
 func rankNavigator(source []navCandidate, query, category string) ([]navMatch, int) {
-	return rankCandidates(source, query, category, true)
+	return rankCandidates(source, query, category, nil)
 }
 
-func rankCandidates(source []navCandidate, query, category string, commandPrefix bool) ([]navMatch, int) {
+func rankCandidates(source []navCandidate, query, category string, owner *session, locale ...string) ([]navMatch, int) {
 	query = strings.TrimSpace(query)
-	if commandPrefix && strings.HasPrefix(query, ">") {
+	if strings.HasPrefix(query, ">") {
+		owner = nil
 		category = "命令"
 		query = strings.TrimSpace(strings.TrimPrefix(query, ">"))
 	}
@@ -49,41 +50,60 @@ func rankCandidates(source []navCandidate, query, category string, commandPrefix
 	top := make([]navigatorRank, 0, 50)
 	recent, stars := make([]navigatorRank, 0, 5), make([]navigatorRank, 0, 5)
 	total := 0
-	for i := range source {
-		v := &source[i]
-		if category != "全部" && category != "" {
-			if category == "收藏" {
-				if !v.Star {
+	add := func(candidates []navCandidate) {
+		for i := range candidates {
+			v := &candidates[i]
+			if category != "全部" && category != "" {
+				if category == "收藏" {
+					if !v.Star {
+						continue
+					}
+				} else if category == "最近" {
+					if !v.Recent {
+						continue
+					}
+				} else if navKinds[v.Kind] != category {
 					continue
 				}
-			} else if category == "最近" {
-				if !v.Recent {
-					continue
-				}
-			} else if navKinds[v.Kind] != category {
+			}
+			if discovery && !v.Default && !v.Star && !v.Recent {
 				continue
 			}
-		}
-		if discovery && !v.Default && !v.Star && !v.Recent {
-			continue
-		}
-		score, ok := navigatorScore(v, terms)
-		if !ok {
-			continue
-		}
-		candidate := navigatorRank{v, score}
-		if discovery && !v.Default {
-			// In the default view the recent quota takes precedence for
-			// an entry that is also starred. Count only eligible rows.
-			if v.Recent {
-				recent = keepNavigatorRank(recent, candidate)
-			} else if v.Star {
-				stars = keepNavigatorRank(stars, candidate)
+			score, ok := navigatorScore(v, terms)
+			if !ok {
+				continue
 			}
-			continue
+			candidate := navigatorRank{v, score}
+			if discovery && !v.Default {
+				// In the default view the recent quota takes precedence for
+				// an entry that is also starred. Count only eligible rows.
+				if v.Recent {
+					recent = keepNavigatorRank(recent, candidate)
+				} else if v.Star {
+					stars = keepNavigatorRank(stars, candidate)
+				}
+				continue
+			}
+			top = keepNavigatorRank(top, candidate)
+			total++
 		}
-		top = keepNavigatorRank(top, candidate)
-		total++
+	}
+	add(source)
+	if owner != nil && query != "" {
+		all := category == "全部" || category == ""
+		switch {
+		case navigatorHash(query) != "":
+			// A short hash can resolve a commit even when other rows match.
+			if all || category == "提交" {
+				add(navDynamicCandidates(source, query, owner, locale...))
+			}
+		case total == 0 && all:
+			// Scoring already proved no source item matches.
+			add(navDynamicCandidates(nil, query, owner, locale...))
+		case total == 0 && category == "命令":
+			// A match hidden by this category still suppresses suggestions.
+			add(navDynamicCandidates(source, query, owner, locale...))
+		}
 	}
 	for _, group := range [][]navigatorRank{recent, stars} {
 		total += len(group)

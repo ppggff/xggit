@@ -3,10 +3,7 @@ package app
 import (
 	"fmt"
 	"path/filepath"
-	"slices"
 	"strings"
-
-	"xggit/internal/fuzzymatch"
 )
 
 func (a *App) navigatorSources() []navCandidate {
@@ -330,36 +327,32 @@ func navigatorHash(query string) string {
 	return q
 }
 
+// Return only new rows. The source is read-only and may be omitted if
+// the query has already ruled out every candidate.
 func navDynamicCandidates(source []navCandidate, query string, s *session, locale ...string) []navCandidate {
 	t := localeText(locale)
 	if s == nil {
-		return source
+		return nil
 	}
 	q := strings.TrimSpace(query)
 	if q == "" || strings.HasPrefix(q, ">") {
-		return source
+		return nil
 	}
 	if navigatorHash(q) != "" {
-		for _, v := range source {
-			if v.Kind == "commit" && v.Target == q {
-				return source
+		for i := range source {
+			if source[i].Kind == "commit" && source[i].Target == q {
+				return nil
 			}
 		}
 		v := navCandidate{Kind: "commit", Title: t("定位提交 ") + q, Detail: s.repo.Path + t(" · 按 Enter 后解析提交 ID"), Target: q, Owner: s, Common: s.repo.Identity(), Worktree: s.repo.Path}
 		v.ID = candidateID(v)
-		return slices.Concat(source, []navCandidate{v})
+		return []navCandidate{v}
 	}
 	terms := strings.Fields(q)
-candidates:
-	for _, v := range source {
-		for _, term := range terms {
-			if _, ok := fuzzymatch.Score(v.Title, term); !ok {
-				if _, ok := fuzzymatch.Score(v.Detail+" "+v.Keywords, term); !ok {
-					continue candidates
-				}
-			}
+	for i := range source {
+		if _, ok := navigatorScore(&source[i], terms); ok {
+			return nil
 		}
-		return source
 	}
 	fallback := make([]navCandidate, 0, 2)
 	for _, cmd := range []struct{ id, label string }{{"search-history", "在当前历史中搜索"}, {"search-code", "在当前版本代码中搜索"}} {
@@ -367,5 +360,5 @@ candidates:
 		v.ID = candidateID(v)
 		fallback = append(fallback, v)
 	}
-	return slices.Concat(source, fallback)
+	return fallback
 }

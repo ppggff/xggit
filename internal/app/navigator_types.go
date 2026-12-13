@@ -98,7 +98,7 @@ func (n *navigatorState) refresh(locale ...string) {
 		return
 	}
 	n.sourceHead = head
-	n.results, n.total = rankNavigator(navDynamicCandidates(n.source, n.query, n.context, locale...), n.query, n.category)
+	n.results, n.total = rankCandidates(n.source, n.query, n.category, n.context, locale...)
 	n.addVersionFilesCandidate(locale...)
 	// The previous List's selected key may be absent after filtering. Start
 	// fresh so its key restoration cannot override our new best candidate.

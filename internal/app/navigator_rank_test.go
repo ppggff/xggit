@@ -31,6 +31,73 @@ func TestNavigatorRankingBoundsResultsAndDeduplicatesHighlights(t *testing.T) {
 	}
 }
 
+func TestNavigatorSuggestionsRespectMatchesOutsideCategory(t *testing.T) {
+	owner := navFixture().current()
+	source := []navCandidate{{ID: "one", Kind: "branch", Title: "hidden branch", Owner: owner}}
+	for _, tc := range []struct {
+		query, category string
+		count           int
+	}{
+		{"hidden", "命令", 0},
+		{"unknown", "命令", 2},
+		{">unknown", "全部", 0},
+		{"unknown", "提交", 0},
+		{"unknown", "全部", 2},
+		{"abcdef01", "命令", 0},
+		{"abcdef01", "提交", 2},
+		{"abcdef01", "全部", 2},
+	} {
+		n := navigatorState{context: owner, source: source, query: tc.query, category: tc.category}
+		n.refresh("en")
+		if n.total != tc.count || len(n.results) != tc.count {
+			t.Fatal(tc, n.total, n.results)
+		}
+		if tc.query == "abcdef01" && tc.count == 2 {
+			if n.results[0].Item.Kind != "commit" || n.results[1].Item.Kind != "version-files" || n.selectedID != n.results[0].Item.ID {
+				t.Fatal("hash suggestions changed keyboard activation", tc, n.selectedID)
+			}
+		}
+		if tc.query == "unknown" && tc.count == 2 {
+			for _, row := range n.results {
+				if row.Item.Kind != "command" || row.Item.Target != tc.query || row.Item.Owner != owner {
+					t.Fatal("wrong explicit search owner", row)
+				}
+			}
+		}
+		if len(n.source) != 1 || source[0].ID != "one" {
+			t.Fatal("suggestions changed the captured source")
+		}
+	}
+}
+
+func BenchmarkNavigatorQueryRefresh(b *testing.B) {
+	s := navFixture().current()
+	source := make([]navCandidate, 78000)
+	for i := range source {
+		id := fmt.Sprintf("%040x", i+1)
+		source[i] = navCandidate{ID: id, Target: id, Title: "update transaction state for the next retry", Detail: "project · " + id + " · author", Kind: "commit", Owner: s}
+	}
+	for _, tc := range []struct {
+		name, term string
+		matches    int
+	}{
+		{"absent", "zzzzz", 2},
+		{"hash", "abcdef01", 2},
+		{"all", "update", len(source)},
+	} {
+		b.Run(tc.name, func(b *testing.B) {
+			b.ReportAllocs()
+			for b.Loop() {
+				n := navigatorState{context: s, source: source, query: tc.term, category: "全部"}
+				n.refresh()
+				if n.total != tc.matches {
+					b.Fatal(tc, n.total)
+				}
+			}
+		})
+	}
+}
+
 func TestNavigatorRankingAppliesDiscoveryQuotasBeforeTopRows(t *testing.T) {
 	source := []navCandidate{
 		{ID: "current", Title: "page", Default: true, Recent: true, Rank: 500},
