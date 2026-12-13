@@ -81,6 +81,8 @@ func scanSummaries(r io.Reader, ids []string, positions summarySlots, yield func
 	scanner.Split(splitHistoryField)
 	scanner.Buffer(make([]byte, 64<<10), MaxOutput+1)
 	authors := make(historyIdentities)
+	// The retained short strings total at most 1 + ... + 127 bytes.
+	var subjects [128]string
 	var c Commit
 	field, size, row, slot := 0, 0, 0, 0
 	for scanner.Scan() {
@@ -127,7 +129,19 @@ func scanSummaries(r io.Reader, ids []string, positions summarySlots, yield func
 			}
 			c.Time = stamp
 		case 4:
-			c.Message, c.SummaryOnly = scanner.Text(), true
+			// Parallel backports often repeat the same Git subject. Keep
+			// one immutable candidate per short length, with full equality
+			// on every hit. Long subjects only reuse the preceding row.
+			if len(raw) < len(subjects) {
+				c.Message = subjects[len(raw)]
+			}
+			if string(raw) != c.Message {
+				c.Message = scanner.Text()
+				if len(raw) < len(subjects) {
+					subjects[len(raw)] = c.Message
+				}
+			}
+			c.SummaryOnly = true
 			if err := yield(slot, c); err != nil {
 				return err
 			}
