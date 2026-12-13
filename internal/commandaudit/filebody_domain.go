@@ -54,7 +54,20 @@ func fileBodyDomainSource(r *Report, rel string, file *ast.File) {
 				}
 			}
 			body := nodePublicationText(fn.Body)
-			for _, guard := range map[string][]string{"Reading": {"copyReading(m.reading)"}, "Install": {"m.reading = copyReading(value)"}, "Clone": {"copyReading(m.reading)", "slices.Clone(m.hunks)", "slices.Clone(m.rangeOptions.Revealed)", "cloneDiffView(m.cache)"}, "Hunks": {"slices.Clone(m.hunks)"}, "PlanHunk": {"copyReading(pose)"}, "DiffView": {"slices.Clone(pose.Diff.Revealed)", "cloneDiffView(m.cache)"}, "cloneDiffView": {"slices.Clone(value.Regions)", "slices.Clone(value.Visible)", "slices.Clone(value.Headers)", "*next = *v", "h.Before = clone(h.Before)", "h.After = clone(h.After)"}, "CloneReading": {"slices.Clone(value.Selections)", "slices.Clone(value.FindScope)", "slices.Clone(value.Folds)", "origin := *value.GoToOrigin", "value.GoToOrigin = &origin"}}[fn.Name.Name] {
+			for _, guard := range map[string][]string{
+				"readerSnapshot": {"state.SnapshotReading()", "readingcontrol.CloneReading(r)"},
+				"ReaderView":     {"readerSnapshot(state)"},
+				"PlanReader":     {"copyReading(pose)", "readerSnapshot(state)"},
+				"copyReading":    {"return filebodyview.CloneReading(reading)"},
+				"Reading":        {"copyReading(m.reading)"},
+				"Install":        {"m.reading = copyReading(value)"},
+				"Clone":          {"copyReading(m.reading)", "slices.Clone(m.hunks)", "slices.Clone(m.rangeOptions.Revealed)", "cloneDiffView(m.cache)"},
+				"Hunks":          {"slices.Clone(m.hunks)"},
+				"PlanHunk":       {"copyReading(pose)"},
+				"DiffView":       {"slices.Clone(pose.Diff.Revealed)", "cloneDiffView(m.cache)"},
+				"cloneDiffView":  {"slices.Clone(value.Regions)", "slices.Clone(value.Visible)", "slices.Clone(value.Headers)", "*next = *v", "h.Before = clone(h.Before)", "h.After = clone(h.After)"},
+				"CloneReading":   {"slices.Clone(value.Selections)", "slices.Clone(value.FindScope)", "slices.Clone(value.Folds)", "origin := *value.GoToOrigin", "value.GoToOrigin = &origin"},
+			}[fn.Name.Name] {
 				if !strings.Contains(body, guard) {
 					issue("detached value guard missing " + fn.Name.Name)
 				}

@@ -47,7 +47,7 @@ type Model struct {
 }
 
 func copyReading(reading filebodyview.Reading) filebodyview.Reading {
-	return filebodyview.New(filebodyview.Values{}, filebodyview.Options{}, reading, filebodyview.Document{}).Reading()
+	return filebodyview.CloneReading(reading)
 }
 func New(document filebodyview.Document, hasSource bool) (*Model, error) {
 	m := &Model{document: document}
@@ -166,6 +166,18 @@ func plainReaderView(buffer *editor.Buffer, r stdreader.ReadingState, cache *std
 	return v, true
 }
 
+// SnapshotReading returns fresh selections from the editor. The other
+// range slices and GoTo origin can still be borrowed from RestoreReading.
+// Detach just those fields before returning a value to the caller.
+func readerSnapshot(state *stdreader.State) stdreader.ReadingState {
+	r := state.SnapshotReading()
+	selections := r.Selections
+	r.Selections = nil
+	r = readingcontrol.CloneReading(r)
+	r.Selections = selections
+	return r
+}
+
 func (m *Model) ReaderView(target string, pose filebodyview.Reading) (View, error) {
 	buffer, err := m.buffer(target)
 	if err != nil {
@@ -185,7 +197,7 @@ func (m *Model) ReaderView(target string, pose filebodyview.Reading) (View, erro
 	state := &stdreader.State{State: editor.State{Buffer: buffer, ReadOnly: true}}
 	state.RestoreReading(r)
 	control := state.ReadingControl()
-	result := View{LineCount: control.LineCount(), Cursor: control.CursorPos(), Current: -1, Reading: state.SnapshotReading()}
+	result := View{LineCount: control.LineCount(), Cursor: control.CursorPos(), Current: -1, Reading: readerSnapshot(state)}
 	if result.Reading.FindOpen {
 		result.Matches, result.Current, result.FindError = m.find[index].Summary(control)
 	}
@@ -201,10 +213,14 @@ func (m *Model) PlanReader(target string, request readingcontrol.Request, pose f
 	state := &stdreader.State{State: editor.State{Buffer: buffer, ReadOnly: true}}
 	state.RestoreReading(sideReading(pose, target))
 	err = readingcontrol.Apply(state.ReadingControl(), state, request)
+	// The new snapshot replaces the entire active side. Leave its old
+	// values out of the copy of the untouched sides.
+	putSide(&pose, target, stdreader.ReadingState{})
 	after := copyReading(pose)
-	putSide(&after, target, state.SnapshotReading())
+	active := readerSnapshot(state)
+	putSide(&after, target, active)
 	if err == nil && target != "source" && reveals(request.Mode) {
-		m.revealLine(&after, target, buffer.Snapshot().LineOf(state.Selections()[len(state.Selections())-1].Head), options)
+		m.revealLine(&after, target, buffer.Snapshot().LineOf(active.Selections[len(active.Selections)-1].Head), options)
 	}
 	return after, err
 }
@@ -345,9 +361,8 @@ func (m *Model) PlanHunk(index int, pose filebodyview.Reading) (filebodyview.Rea
 	if !m.HasPatch() {
 		return filebodyview.Reading{}, fmt.Errorf("缺少原 Git patch")
 	}
-	next := copyReading(pose)
 	if index < 0 || index >= len(m.hunks) {
-		return next, nil
+		return copyReading(pose), nil
 	}
 	h := m.hunks[index]
 	side, buffer, line := editor.DiffNew, m.next, h.NewStart
@@ -355,6 +370,10 @@ func (m *Model) PlanHunk(index int, pose filebodyview.Reading) (filebodyview.Rea
 		side, buffer, line = editor.DiffOld, m.old, h.OldStart
 	}
 	offset := buffer.Offset(editor.Pos{Line: line})
+	// Cursor movement replaces just this side's selection. Preserve its
+	// folds and Find scope in the detached result.
+	pose.Diff.Sides[side].Selections = nil
+	next := copyReading(pose)
 	next.Diff.Sides[side].Selections = []editor.Selection{{Anchor: offset, Head: offset}}
 	return next, nil
 }

@@ -8642,9 +8642,9 @@
       "reason": "H17: Calculates old/new no-final-newline display coordinates directly from original Git patch lines, without native annotations or mutable buffers."
     },
     "internal/filebodyview/snapshot.go:New": {
-      "digest": "d6316bebdcc0d137302dcd409b46b68e98a41f0f3bc4fb609c4f16364ffab73e",
+      "digest": "0a157ec852adf6ea406c23b3f9ee06becaca03b31d837f279b5ae8c17e6344f6",
       "kind": "component",
-      "reason": "H17: Retains immutable values/options/document and deep-cloned Reading, never writable owner or native state."
+      "reason": "构造快照只保留不可变文档、展示值和一次深复制的阅读值，未接收页面、回调或原生控件。"
     },
     "internal/filebodyview/snapshot.go:Snapshot.Document": {
       "digest": "c023642f997473870e215cb1d49248e101224c35fda74eb9dbbd1efbd85d9526",
@@ -8657,9 +8657,9 @@
       "reason": "H17: Returns scalar render options and fixed graphics resources, with no business references."
     },
     "internal/filebodyview/snapshot.go:Snapshot.Reading": {
-      "digest": "3dcc38a406d348500b801198b634a77f4ddf84eb8699f5605df7b93ae69ef845",
+      "digest": "d45a4d1b48b512b4abaacf94f527f45587126a22b0cfed3e27904eafa0024ce3",
       "kind": "component",
-      "reason": "H17: Returns deep-detached source and both diff-side reading values."
+      "reason": "通过相同的值复制返回独立的源码及差异双侧阅读状态，不借出快照里的可写对象。"
     },
     "internal/filebodyview/snapshot.go:Snapshot.Values": {
       "digest": "41bf183c57bce06d3faa3e489cfb1595af5f402c65f8e06fe4dc5673910151f3",
@@ -8670,11 +8670,6 @@
       "digest": "7bca3334af012cd5dfbe760409b41294aa35cc8b2dd6ab98795f565a42261082",
       "kind": "component",
       "reason": "H17: Copies selections, find scope, folds and optional GoTo origin, closing nested shared-reference leaks. 克隆阅读快照的切片和可选跳行起点，生产者不共享可变引用。"
-    },
-    "internal/filebodyview/snapshot.go:cloneReading": {
-      "digest": "565047d598214daf66ad746786a89cf5c0c995c7f1c366ebbc87188b12ad4a98",
-      "kind": "component",
-      "reason": "H17: Copies source/diff-side readings and revealed ranges, including each optional origin."
     },
     "internal/filebodyview/surface.go:Snapshot.Surface": {
       "digest": "0fb8274b6da57cd59382f64af7677a48e60b81f544d8961136422950e1713c96",
@@ -8737,19 +8732,19 @@
       "reason": "H17: Queries only the immutable explicit source/old/new text length for posture validation."
     },
     "internal/filereading/model.go:*Model.PlanHunk": {
-      "digest": "0b348c6b85716cf66cb48e67cbddab59643a9234903def55bf680ac595231666",
+      "digest": "424431d1eefdd2f524b2394a891f6ff816b0b72b1c890e9a233dfd5b888b0d3f",
       "kind": "execution",
-      "reason": "H17: 只在输入姿态的深副本上改变目标侧选区，位置取当前文档的原始变更和只读文本索引，越界保持原值。"
+      "reason": "仅用原 Git 改动和冻结文本计算游标。有效目标侧不复制将被替换的旧选区，其他字段保持独立。越界也返回完整副本，不修改输入或已安装状态。"
     },
     "internal/filereading/model.go:*Model.PlanReader": {
-      "digest": "02dabd6c1a7e2411acae39ddc4cb42355aaf320d5c7462ed54fe48c80e01add1",
+      "digest": "bed470cd8dd7e465a9a0c1f890de4aa2a1790ec9e40aeea0fc2409b63a739a9c",
       "kind": "execution",
-      "reason": "H17: Computes the explicit side action on a transient state, returns actual draft-prefix failure and semantic hidden-line reveal ranges, and leaves installed Model Reading unchanged. 基于不可变 Git 来源及阅读值计算，标准渲染器不会写入业务页。"
+      "reason": "临时阅读器计算指定文本侧的操作，保留失败草稿和隐藏行展开语义。只复制未被替换的文本侧，新结果独立复制范围并复用本次选区定位行号。仅返回计划，不写入业务页。"
     },
     "internal/filereading/model.go:*Model.ReaderView": {
-      "digest": "5b59406db15716ce0804f0b2775b94b55967155a156d3789511eae0605c4b48f",
+      "digest": "1344d14f776cc263a09fa012432c288d0650cfdd190895110dc134fb8dd8320a",
       "kind": "execution",
-      "reason": "源码及 Diff 左右侧各自缓存查找摘要。返回值保持独立，查询不依赖控件或执行命令。 在对应文本侧先试只读位置和已有查找摘要，折叠、多选、越界、范围查找、转到与未命中缓存时仍通过临时编辑器计算。两条路径都不修改页面阅读状态。"
+      "reason": "按源码及差异左右侧使用冻结文本和各自的查找摘要。复杂或未命中时由临时阅读器计算，返回的查找范围、折叠和跳转原点与输入分离。两种查询均不写入页面。"
     },
     "internal/filereading/model.go:*Model.Reading": {
       "digest": "ef70ea1286efaf4bbc8dc0e4337203f4a67a2a5c7562591527ff00d544d740be",
@@ -8782,9 +8777,9 @@
       "reason": "H17: Copies all derived slices and nested visible-range before/after pointers, closing cache-reference leaks. 每个前后边界分配独立槽位，即使同一折叠段的两侧也不可互改。"
     },
     "internal/filereading/model.go:copyReading": {
-      "digest": "71803676c5e3fe9090d71fa9eb1d5f0346ccae6f09e6cd6429fadf29965a1b4f",
+      "digest": "13466d3a3c826ea52ad310daac8e6ad5d4a7d6c8baaa792d468645d91d95272b",
       "kind": "execution",
-      "reason": "H17: Reuses the closed readonly snapshot clone to detach every semantic reading container."
+      "reason": "直接调用受审查的纯值复制函数，安装、查询和克隆保留独立容器，避免构造无关快照及二次复制。"
     },
     "internal/filereading/model.go:putSide": {
       "digest": "791570d90c6372c474d4b30c5d72211725b6121a701fc753658ddb2c40452bd3",
@@ -13735,6 +13730,16 @@
       "kind": "execution",
       "reason": "从标准 JSON 生成的公共数组前缀和单个原始路径构造原有 ID。仅直接写入无需转义的可打印 ASCII，其他字节交给 encoding/json。纯值计算，不解析输入为命令或读取文件。",
       "digest": "cbd8f19760801c51707b73bfdb29bb45fe5309d23eb3cf9457626ca708e89874"
+    },
+    "internal/filebodyview/snapshot.go:CloneReading": {
+      "kind": "component",
+      "reason": "原私有复制函数改为仅接收并返回阅读值的纯函数。独立复制源码、差异左右侧的选区、查找范围、折叠、跳转原点和展开区间。",
+      "digest": "9c3f4c8e2e704d0272ead8ba951e511531decc990e5fda92df3ae2b423d7b3a0"
+    },
+    "internal/filereading/model.go:readerSnapshot": {
+      "kind": "execution",
+      "reason": "只在临时编辑器返回后保留已独立生成的选区，再复制可能借自输入的查找范围、折叠和跳转原点。没有保留控件、回调或文本索引。",
+      "digest": "dd3f7c37d0489d0ce2501b2fc4bfc269841f9edcae1a0a39574338acef0c481a"
     }
   },
   "commands": {
