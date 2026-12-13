@@ -12947,9 +12947,9 @@
       "reason": "挂载私有虚拟行几何，按标准滚动 API 恢复快照中的行和行内像素，只报告实际可见范围。"
     },
     "internal/stdwidgets/list_anchor.go:*ListAnchor.Row": {
-      "digest": "3dca8881bdf0ddfddeebfacf77e1aa308e3b5c406e988795a1d572a838f312f7",
+      "digest": "72e93b958556b85da708101c6b1fc85cc1239f5cfc2a14af9591f9ce98d9942e",
       "kind": "component",
-      "reason": "挂载私有虚拟行几何，按标准滚动 API 恢复快照中的行和行内像素，只报告实际可见范围。"
+      "reason": "只为虚拟列表本轮构建的行创建无输入的几何标记，上一轮标记失效后复用存储，不再为滚出视口的行注册窗口句柄。"
     },
     "internal/stdwidgets/list_anchor.go:*ListAnchor.TableRow": {
       "digest": "8810299d7a9e3e0c38b4176d0814b03a6ef68886c25ea0ce8de7afa56ee9cca0",
@@ -12957,14 +12957,14 @@
       "reason": "挂载私有虚拟行几何，按标准滚动 API 恢复快照中的行和行内像素，只报告实际可见范围。"
     },
     "internal/stdwidgets/list_anchor.go:*ListAnchor.Track": {
-      "digest": "0cfec8689b6a02092d4a39dbb70d979103171b8405c7a5c3f84e49f8fc4415c1",
+      "digest": "0a44228f754b4567da2a4b833d6c87d3230809f090b7de5d6a428aedc37108b6",
       "kind": "component",
-      "reason": "挂载私有虚拟行几何，按标准滚动 API 恢复快照中的行和行内像素，只报告实际可见范围。"
+      "reason": "在本轮绘制时从行标记读取布局坐标，沿用列表滚动 API 一次恢复行内像素，仅报告实际可见位置。"
     },
     "internal/stdwidgets/list_anchor.go:*ListAnchor.TrackTable": {
-      "digest": "415e380decc5b3065859800ecca4aaabc8682eabbe90ff4c6e5e74570511f1ff",
+      "digest": "9fbb7202d0061ea3b08d5d6b78d02f37a55202ad48d0a24e6d2c6f328a8ea948",
       "kind": "component",
-      "reason": "挂载私有虚拟行几何，按标准滚动 API 恢复快照中的行和行内像素，只报告实际可见范围。"
+      "reason": "在表格绘制回调按表头下沿和本轮首个可见行布局位置计算阅读偏移，沿用原生表格滚动和恢复路径。"
     },
     "internal/stdwidgets/list_anchor.go:*ListAnchor.ContainVerticalScroll": {
       "kind": "component",
@@ -13800,6 +13800,11 @@
       "kind": "execution",
       "reason": "只压缩同一仓库、会话和来源下与上一份已发布提交数组完全相同的完整缓存，不保留图。锁外构造，写回前再核对原索引和数组，不改当前页面、计费或访问顺序。",
       "digest": "f25243b44bf11947be38b87659ccb548155d90f56ecd48c419325dc03ff29e84"
+    },
+    "internal/stdwidgets/list_anchor.go:*ListAnchor.rowBounds": {
+      "kind": "component",
+      "reason": "只读取同一次构建中仍有效的行布局矩形，缺失或失效时返回空矩形，不接触页面或仓库状态。",
+      "digest": "458fa3c1992b387cedd9c80db1756f494ceb96e8248aabb1cc50f1b4a3f77896"
     }
   },
   "commands": {
