@@ -118,10 +118,14 @@ func widgetDecorated(c *ui.Context, role string, apps ...*App) bool {
 		return true
 	}
 	if a := paletteApp(c, apps); a != nil {
-		if spec := a.displayTheme(); spec != nil {
+		if colors := a.displayColors(); colors != nil {
 			for _, r := range widgetThemeRoles {
 				if r == role || role == "primary" && strings.HasPrefix(r, "primary.") {
-					if col, err := parseThemeColor(spec.Colors["widget."+r]); err == nil && col != widgetBaseColor(base, r) {
+					raw := colors["widget."+r]
+					if raw == "" {
+						continue
+					}
+					if col, err := parseThemeColor(raw); err == nil && col != widgetBaseColor(base, r) {
 						return true
 					}
 				}

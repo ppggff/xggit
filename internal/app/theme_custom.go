@@ -118,24 +118,55 @@ func (a *App) savedTheme(id string) (customTheme, bool) {
 	}
 	return t, true
 }
+
+func (a *App) themePreviewActive() bool {
+	return a.themeEditor.Open && a.themeEditor.Preview && a.themeEditor.Draft.Version == 1 && builtinTheme(a.themeEditor.Draft.Base)
+}
+
+// Full validation runs when loading, importing, editing or saving a theme.
+func (a *App) customDisplayTheme() (customTheme, bool) {
+	id := a.prefs.Theme
+	if !strings.HasPrefix(id, "custom:") {
+		return customTheme{}, false
+	}
+	t, ok := a.prefs.CustomThemes[id]
+	return t, ok && t.ID == id && t.Version == 1 && builtinTheme(t.Base)
+}
+
 func (a *App) displayTheme() *customTheme {
-	// Validation belongs to load/import/edit/save, not each graph edge draw.
-	if a.themeEditor.Open && a.themeEditor.Preview && a.themeEditor.Draft.Version == 1 && builtinTheme(a.themeEditor.Draft.Base) {
+	if a.themePreviewActive() {
 		return &a.themeEditor.Draft
 	}
-	if t, ok := a.prefs.CustomThemes[a.prefs.Theme]; ok && strings.HasPrefix(a.prefs.Theme, "custom:") && t.ID == a.prefs.Theme && t.Version == 1 && builtinTheme(t.Base) {
-		return &t
+	if t, ok := a.customDisplayTheme(); ok {
+		// Keep a pointer only for a saved custom theme that is actually in use.
+		display := t
+		return &display
 	}
 	return nil
 }
+
+// Color reads borrow only the active role map for this call. Do not cache
+// it across preview edits, theme switches or in-place updates.
+func (a *App) displayColors() map[string]string {
+	if a.themePreviewActive() {
+		return a.themeEditor.Draft.Colors
+	}
+	if t, ok := a.customDisplayTheme(); ok {
+		return t.Colors
+	}
+	return nil
+}
+
 func (a *App) themeColor(role string, fallback ui.Color) ui.Color {
-	if t := a.displayTheme(); t != nil {
-		if c, err := parseThemeColor(t.Colors[role]); err == nil {
+	raw := a.displayColors()[role]
+	if raw != "" {
+		if c, err := parseThemeColor(raw); err == nil {
 			return c
 		}
 	}
 	return fallback
 }
+
 func applyThemeFields(obj any, prefix string, colors map[string]string) {
 	v := reflect.ValueOf(obj).Elem()
 	typ := v.Type()

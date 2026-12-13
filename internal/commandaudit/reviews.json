@@ -697,9 +697,9 @@
       "reason": "Rendering/theme/geometry or component-local cache/input/list binding; parameterized callbacks are supplied by reviewed callers. This is not proof of arbitrary future helper reachability."
     },
     "internal/app/theme_palette.go:widgetDecorated": {
-      "digest": "e0d4f370a5479d0f1e58f4df36ee059cf67efd0b6dd9a78410b0a56d7fab3680",
+      "digest": "6daa029e1fc39d80a3a79afae0fcb89b2fd24584e6c75a581cbf8268b8cf53f6",
       "kind": "component",
-      "reason": "Rendering/theme/geometry or component-local cache/input/list binding; parameterized callbacks are supplied by reviewed callers. This is not proof of arbitrary future helper reachability."
+      "reason": "先核对当前渲染主题与所属应用的一致性，沿用原有预览优先级和控件角色。只读当前配色，缺失或无效值沿用基础主题，不保存颜色表或发布操作。"
     },
     "internal/app/ui_command_execution.go:*App.executeUICommand": {
       "digest": "493a4915d053870ec727719c9df94b56104552b05dbfd05abdc6954ac3ac7f85",
@@ -1182,9 +1182,9 @@
       "reason": "C1 pure domain: validate definition version/name/known base/role count/strict hex against supplied palette; no rendering, persistence or command execution."
     },
     "internal/themeedit/model.go:ValidateColor": {
-      "digest": "f1b3a9f73c4203f300172c512c21ae5bae7e813d988459f02dccc6a4ca6d5121",
+      "digest": "15457a1cd3bbb991315e0807eea172e66c010f1c20cf911039a93fc709fac919",
       "kind": "execution",
-      "reason": "C1 pure domain: only six/eight hex digits after hash; reject signs and invalid formats before native conversion."
+      "reason": "纯值校验仅接受井号后六或八个 ASCII 十六进制数字。逐字节限制长度和字符集，拒绝符号、空白、多字节或截断输入，交给界面转换前返回原错误。"
     },
     "internal/themeedit/model.go:Visible": {
       "digest": "3fe60fe26d2f411d0e81cda55d284b957731335715eabcb31e0d972652633d83",
