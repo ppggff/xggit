@@ -312,7 +312,7 @@ func TestSummaryAuthorCachePreservesExactValues(t *testing.T) {
 		fmt.Fprintf(&raw, "%040x\x00\x00%s\x001\x00title\x00", i, name)
 	}
 	var got []string
-	err := scanSummaries(strings.NewReader(raw.String()), nil, nil, func(_ int, c Commit) error {
+	err := scanSummaries(strings.NewReader(raw.String()), nil, summarySlots{}, func(_ int, c Commit) error {
 		got = append(got, c.Author)
 		return nil
 	})

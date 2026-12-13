@@ -43,10 +43,40 @@ func summaryParents(raw []byte, ids []string, slot int) ([]string, error) {
 	return parents, nil
 }
 
-// For an indexed batch, positions lists the slots that are missing in Git
-// order. Compare scanner bytes before allocating duplicate ID strings. The
+// A batch addresses absolute rows in the complete traversal. Continuous
+// reads (including a cached prefix) need no per-row position storage.
+// A sparse selection must be independent of rows: the Git input writer
+// and output scanner can run concurrently and a retry may rewrite rows.
+type summarySlots struct {
+	first, count int
+	sparse       []int
+}
+
+func (s summarySlots) at(row int) int {
+	if s.sparse != nil {
+		return s.sparse[row]
+	}
+	return s.first + row
+}
+
+func (s summarySlots) batch(offset, limit int) summarySlots {
+	n := min(limit, s.count-offset)
+	if s.sparse != nil {
+		return summarySlots{count: n, sparse: s.sparse[offset : offset+n]}
+	}
+	return summarySlots{first: s.first + offset, count: n}
+}
+
+func (s summarySlots) input(ids []string) *historyIDReader {
+	if s.sparse == nil {
+		ids = ids[s.first : s.first+s.count]
+	}
+	return &historyIDReader{ids: ids, positions: s.sparse}
+}
+
+// Compare scanner bytes before allocating duplicate ID strings. The
 // initial SSH prefix has no index yet and must validate each ID on its own.
-func scanSummaries(r io.Reader, ids []string, positions []int, yield func(int, Commit) error) error {
+func scanSummaries(r io.Reader, ids []string, positions summarySlots, yield func(int, Commit) error) error {
 	scanner := bufio.NewScanner(r)
 	scanner.Split(splitHistoryField)
 	scanner.Buffer(make([]byte, 64<<10), MaxOutput+1)
@@ -62,16 +92,16 @@ func scanSummaries(r io.Reader, ids []string, positions []int, yield func(int, C
 		switch field {
 		case 0:
 			slot = row
-			if positions == nil {
+			if ids == nil {
 				c.OID = scanner.Text()
 				if !validOID(c.OID) {
 					return errors.New("提交数据不完整")
 				}
 			} else {
-				if row >= len(positions) {
+				if row >= positions.count {
 					return errors.New("提交数据不完整")
 				}
-				slot = positions[row]
+				slot = positions.at(row)
 				c.OID = ids[slot]
 				if string(raw) != c.OID {
 					return errors.New("提交顺序与历史索引不一致")
@@ -134,7 +164,7 @@ func (r *Repo) FirstSummaries(ctx context.Context, q Query) ([]Commit, *HistoryI
 	}
 	var commits []Commit
 	err = streamHistoryCommand(ctx, r.Path, args, nil, func(out io.Reader) error {
-		return scanSummaries(out, nil, nil, func(_ int, c Commit) error {
+		return scanSummaries(out, nil, summarySlots{}, func(_ int, c Commit) error {
 			if h.prefixOnly {
 				return errors.New("提交数据不完整")
 			}
@@ -271,6 +301,39 @@ func (h *HistoryIndex) reusableSummaries(ctx context.Context) bool {
 	return originalHistoryObjects(ctx, h.path)
 }
 
+// Fill the hits in Git order, then describe the remaining IDs for log
+// --stdin. Only disjoint gaps need a second pass and an exact-size list.
+func (h *HistoryIndex) fillSummaries(rows []Commit, start int, previous []Commit, known map[string]int, published bool) summarySlots {
+	if len(known) == 0 {
+		return summarySlots{first: start, count: len(rows)}
+	}
+	var missing summarySlots
+	last := -1
+	for i, id := range h.ids[start : start+len(rows)] {
+		if j, ok := known[id]; ok && j >= 0 {
+			rows[i] = previous[j]
+			if !published {
+				rows[i].Parents = slices.Clone(rows[i].Parents)
+			}
+			continue
+		}
+		if missing.count == 0 {
+			missing.first = start + i
+		}
+		missing.count++
+		last = start + i
+	}
+	if missing.count > 0 && last-missing.first+1 != missing.count {
+		missing.sparse = make([]int, 0, missing.count)
+		for i := missing.first; i <= last; i++ {
+			if !rows[i-start].SummaryOnly {
+				missing.sparse = append(missing.sparse, i)
+			}
+		}
+	}
+	return missing
+}
+
 func (h *HistoryIndex) readSummaries(ctx context.Context, start, count int, previous []Commit, hint *int, published bool) ([]Commit, error) {
 	if !h.TotalKnown() || start < 0 || start > h.Len() || count < 0 || count > h.Len()-start {
 		return nil, errors.New("历史结果与原请求不匹配")
@@ -307,34 +370,20 @@ func (h *HistoryIndex) readSummaries(ctx context.Context, start, count int, prev
 		}
 	}
 	rows := make([]Commit, count)
-	// Keep absolute slots across partial reads, gaps and retries.
-	var missing []int
-	if len(known) == 0 {
-		missing = make([]int, 0, count)
-	}
-	for i, id := range h.ids[start : start+count] {
-		if j, ok := known[id]; ok && j >= 0 {
-			rows[i] = previous[j]
-			if !published {
-				rows[i].Parents = slices.Clone(rows[i].Parents)
-			}
-		} else {
-			missing = append(missing, start+i)
-		}
-	}
+	missing := h.fillSummaries(rows, start, previous, known, published)
 	batch := 1000
 	if h.endpoint.Host == "" {
-		batch = len(missing)
+		batch = missing.count
 	} else if hint != nil && *hint > 0 {
 		batch = *hint
 	}
 	args := []string{"log", "--no-walk=unsorted", "--no-show-signature", "-z", "--format=" + summaryFormat, "--stdin", "--"}
-	for len(missing) > 0 {
+	for offset := 0; offset < missing.count; {
 		if err := ctx.Err(); err != nil {
 			return nil, err
 		}
-		positions := missing[:min(batch, len(missing))]
-		input := &historyIDReader{ids: h.ids, positions: positions}
+		positions := missing.batch(offset, batch)
+		input := positions.input(h.ids)
 		began := time.Now()
 		// Fill the unpublished result directly. Retried batches start at
 		// the same position and must replace every partially decoded row.
@@ -347,18 +396,18 @@ func (h *HistoryIndex) readSummaries(ctx context.Context, start, count int, prev
 			})
 		})
 		if err != nil {
-			if ctx.Err() == nil && h.endpoint.Host != "" && len(positions) > 50 && errors.Is(err, context.DeadlineExceeded) {
-				batch = max(50, len(positions)/2)
+			if ctx.Err() == nil && h.endpoint.Host != "" && positions.count > 50 && errors.Is(err, context.DeadlineExceeded) {
+				batch = max(50, positions.count/2)
 				continue
 			}
 			return nil, err
 		}
 		// Check completeness after the command so a partial timeout can retry.
-		if received != len(positions) {
+		if received != positions.count {
 			return nil, errors.New("提交数据不完整")
 		}
-		missing = missing[len(positions):]
-		if elapsed := time.Since(began); elapsed < 2*time.Second && len(positions) == batch {
+		offset += positions.count
+		if elapsed := time.Since(began); elapsed < 2*time.Second && positions.count == batch {
 			batch = min(5000, batch*2)
 		} else if elapsed > 5*time.Second {
 			batch = max(50, batch/2)

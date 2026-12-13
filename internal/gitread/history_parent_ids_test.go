@@ -43,7 +43,7 @@ func TestSummaryParentIDsAcrossWindows(t *testing.T) {
 		}
 		data := stream.Bytes()
 		var rows []Commit
-		err = scanSummaries(iotest.OneByteReader(bytes.NewReader(data)), ids, positions, func(pos int, c Commit) error {
+		err = scanSummaries(iotest.OneByteReader(bytes.NewReader(data)), ids, summarySlots{count: len(positions), sparse: positions}, func(pos int, c Commit) error {
 			if pos != positions[len(rows)] || ids[pos] != c.OID {
 				t.Fatal("wrong traversal position", pos)
 			}
@@ -82,7 +82,7 @@ func TestSummaryParentValidationWithoutIndex(t *testing.T) {
 				positions = []int{0}
 			}
 			calls := 0
-			err := scanSummaries(strings.NewReader(b+"\x00"+field+"\x00A\x001\x00msg\x00"), ids, positions, func(_ int, c Commit) error {
+			err := scanSummaries(strings.NewReader(b+"\x00"+field+"\x00A\x001\x00msg\x00"), ids, summarySlots{count: len(positions), sparse: positions}, func(_ int, c Commit) error {
 				calls++
 				if c.Parents == nil || !slices.Equal(c.Parents, want) {
 					t.Fatal("parents", c.Parents, want)
@@ -152,11 +152,10 @@ func BenchmarkSummaryParentStream(b *testing.B) {
 	if err != nil {
 		b.Fatal(err)
 	}
-	positions := make([]int, count)
+	positions := summarySlots{count: count}
 	for _, kind := range []string{"linear", "interleaved", "distant"} {
 		raw.Reset()
 		for i, id := range ids {
-			positions[i] = i
 			next := i + 1
 			if kind == "interleaved" && i%3 == 0 {
 				next += 2
