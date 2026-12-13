@@ -31,6 +31,11 @@ func TestFuzzyLongAndMalformedFields(t *testing.T) {
 			query = "\xffA"
 		}
 		want, pos := reference(text, query)
+		term := Text(nil).AppendLower(query)
+		rest := term.RemainingAfter(text)
+		if (len(rest) == 0) != (want >= 0) || !slices.Equal(term, []rune(strings.ToLower(query))) {
+			t.Fatalf("case %d remaining term %q on %q / %q", i, string(rest), text, query)
+		}
 		got, indices, ok := Field(text, query)
 		score, exists := Score(text, query)
 		if got != want || score != want || !slices.Equal(indices, pos) || ok != (want >= 0) || exists != ok {

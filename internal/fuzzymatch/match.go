@@ -20,14 +20,35 @@ func (dst Text) AppendLower(s string) Text {
 		dst = slices.Grow(dst, n)
 	}
 	for _, r := range s {
-		if r >= 'A' && r <= 'Z' {
-			r += 'a' - 'A'
-		} else if r > unicode.MaxASCII {
-			r = unicode.ToLower(r)
-		}
-		dst = append(dst, r)
+		dst = append(dst, lowerRune(r))
 	}
 	return dst
+}
+
+func lowerRune(r rune) rune {
+	if r >= 'A' && r <= 'Z' {
+		r += 'a' - 'A'
+	} else if r > unicode.MaxASCII {
+		r = unicode.ToLower(r)
+	}
+	return r
+}
+
+// RemainingAfter skips the longest prefix of this search term matched as a
+// subsequence of s. The returned suffix borrows the prepared term.
+func (q Text) RemainingAfter(s string) Text {
+	if len(q) == 0 {
+		return q
+	}
+	for _, r := range s {
+		if q[0] == lowerRune(r) {
+			q = q[1:]
+			if len(q) == 0 {
+				return q
+			}
+		}
+	}
+	return q
 }
 
 // Score uses the same ranking as Field without allocating highlights.

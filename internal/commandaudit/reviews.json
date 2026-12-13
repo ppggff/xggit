@@ -13703,8 +13703,8 @@
     },
     "internal/fuzzymatch/match.go:Text.AppendLower": {
       "kind": "execution",
-      "reason": "只接受查询方自有的字符切片和待转换的字符串。将小写字符追加到同一查询的临时空间，长文本按字符数增长，不读应用或仓库。",
-      "digest": "d4117cfcf82e3b68c6a8ea1c4ca2bf79a880e30dfc250f043580186a9438fafb"
+      "reason": "只接受查询方自有的字符切片和待转换的字符串。将小写字符追加到同一查询的临时空间，长文本按字符数增长，不读应用或仓库。 与子序列试配共用单字符转换，保持 ASCII、Unicode 与无效编码的原匹配方式。",
+      "digest": "1d59958f38893be0b4667ceb95fba3f9c18fd37d708b06a64c4427ed886b9fc7"
     },
     "internal/fuzzymatch/match.go:Text.Score": {
       "kind": "execution",
@@ -13715,6 +13715,16 @@
       "kind": "execution",
       "reason": "根据已有字符和获胜起点重新生成独立的位置列表，调用方覆写临时字符后，高亮位置仍保持有效。",
       "digest": "167125015b147c08376763a6751ffef7806f8718aa058b3a1a9f3a1673d5b65d"
+    },
+    "internal/fuzzymatch/match.go:Text.RemainingAfter": {
+      "kind": "execution",
+      "reason": "按原小写规则顺序匹配已有查询词，只返回其中还未命中的后缀。后缀只读并借用查询字符，不读取应用状态或执行动作。",
+      "digest": "1f0506bf1fddb2be805a4a08164e6e5253894e0fb41d2532dfd27196c761a600"
+    },
+    "internal/fuzzymatch/match.go:lowerRune": {
+      "kind": "execution",
+      "reason": "单字符转小写，沿用 ASCII 快速分支和原 Unicode 规则，无外部输入或持久化。",
+      "digest": "4fc586d09e183978f044f05a3ac7598a3d0d984c530c3847f440ee4ebf61eb6a"
     }
   },
   "commands": {
