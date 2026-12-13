@@ -20,6 +20,25 @@ func TestNestedMenusCandidatesAndRowsAreDetached(t *testing.T) {
 	}
 }
 
+func TestSidebarRowsShareOnlyDetachedValues(t *testing.T) {
+	input := Values{Sidebar: Sidebar{Scene: "scene", Token: "one", Rows: []SidebarRow{{Key: "row", Label: "stable"}}}, Navigator: Navigator{Query: "first"}}
+	first := New(input, nil, nil)
+	input.Sidebar.Rows[0].Label = "mutated"
+	next := New(Values{Sidebar: Sidebar{Scene: "scene", Token: "two", Cursor: 8}, Style: Style{MenuDecorated: true}}, nil, map[string]string{"new": "value"})
+	result := next.WithSidebarRows(first.SidebarRows())
+	if &result.values.Sidebar.Rows[0] != &first.values.Sidebar.Rows[0] {
+		t.Fatal("row storage copied")
+	}
+	visible := result.Values()
+	if visible.Sidebar.Rows[0].Label != "stable" || visible.Sidebar.Cursor != 8 || visible.Sidebar.Token != "two" || visible.Navigator.Query != "" || !visible.Style.MenuDecorated || result.Text("new") != "value" {
+		t.Fatal("inherited old frame metadata or mutable input")
+	}
+	visible.Sidebar.Rows[0].Label = "mutated"
+	if first.SidebarRow(0).Label != "stable" || result.SidebarRow(0).Label != "stable" || next.Values().Sidebar.Rows != nil {
+		t.Fatal("mutated a detached frame")
+	}
+}
+
 // Snapshot consumers may change the returned sidebar metadata, a row or
 // style without altering the current frame or borrowing the caller's slices.
 func TestSidebarInfoAndRowOwnership(t *testing.T) {

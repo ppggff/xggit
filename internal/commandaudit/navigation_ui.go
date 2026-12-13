@@ -12,6 +12,10 @@ import (
 func navigationSnapshotRead(fn *ast.FuncDecl) bool {
 	var body string
 	switch fn.Name.Name {
+	case "SidebarRows":
+		body = "{ return SidebarRows{rows: s.values.Sidebar.Rows} }"
+	case "WithSidebarRows":
+		body = "{ s.values.Sidebar.Rows = rows.rows return s }"
 	case "SidebarInfo":
 		body = "{ sidebar := s.values.Sidebar count := len(sidebar.Rows) sidebar.Rows = nil return cloneValues(Values{Sidebar: sidebar}).Sidebar, count }"
 	case "SidebarRow":
@@ -207,7 +211,7 @@ func navigationUISource(r *Report, rel string, file *ast.File) {
 			issue("UI retains global authority")
 		}
 		if fn != nil && fn.Name.IsExported() {
-			contracts := map[string][2][]string{"New": {{"Values", "[]Icon", "map[string]string"}, {"Snapshot"}}, "Values": {{}, {"Values"}}, "Icon": {{"string"}, {"Icon"}}, "Text": {{"string"}, {"string"}}, "SidebarInfo": {{}, {"Sidebar", "int"}}, "SidebarRow": {{"int"}, {"SidebarRow"}}, "Style": {{}, {"Style"}}}
+			contracts := map[string][2][]string{"New": {{"Values", "[]Icon", "map[string]string"}, {"Snapshot"}}, "Values": {{}, {"Values"}}, "Icon": {{"string"}, {"Icon"}}, "Text": {{"string"}, {"string"}}, "SidebarInfo": {{}, {"Sidebar", "int"}}, "SidebarRow": {{"int"}, {"SidebarRow"}}, "Style": {{}, {"Style"}}, "SidebarRows": {{}, {"SidebarRows"}}, "WithSidebarRows": {{"SidebarRows"}, {"Snapshot"}}}
 			if view {
 				contracts = map[string][2][]string{"New": {{}, {"*Runtime"}}, "Sidebar": {{"*ui.Context", "navigationview.Snapshot", "navigationcommand.Sidebar"}, {"Report"}}, "FilePicker": {{"*ui.Context", "navigationview.Snapshot"}, {"Report"}}, "FilePickerReading": {{"string"}, {"Report", "bool"}}, "Navigator": {{"*ui.Context", "navigationview.Snapshot"}, {"Report"}}, "Release": {{"string"}, {}}, "SidebarFocus": {{"*ui.Context", "string"}, {"bool"}}, "SidebarReading": {{"string"}, {"Report", "bool"}}, "Menu": {{"*ui.Menu", "[]navigationview.MenuItem", "Action"}, {"[]Action"}}}
 			}
@@ -261,6 +265,12 @@ func navigationUISource(r *Report, rel string, file *ast.File) {
 				}
 				if _, ok := x.Type.(*ast.FuncType); ok {
 					issue("UI aliases callback")
+				}
+				if model && x.Name.Name == "SidebarRows" {
+					fields, ok := x.Type.(*ast.StructType)
+					if !ok || len(fields.Fields.List) != 1 || len(fields.Fields.List[0].Names) != 1 || fields.Fields.List[0].Names[0].Name != "rows" || settingsType(fields.Fields.List[0].Type, aliases) != "[]SidebarRow" {
+						issue("sidebar row storage must be private")
+					}
 				}
 				if model && x.Name.Name == "SidebarSlot" && nodePublicationText(x.Type) != "int" {
 					issue("projection or report leaks authority field")
@@ -326,6 +336,9 @@ func navigationUISource(r *Report, rel string, file *ast.File) {
 					if !slices.Contains(allowed, x.Sel.Name) {
 						issue("renderer uses unreviewed SDK entry")
 					}
+				}
+				if view && (x.Sel.Name == "SidebarRows" || x.Sel.Name == "WithSidebarRows") {
+					issue("renderer cannot replace sidebar rows")
 				}
 				if view && x.Sel.Name == "AutoFocus" {
 					issue("renderer requests implicit focus")

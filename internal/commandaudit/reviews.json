@@ -6677,9 +6677,9 @@
       "reason": "只从本次Core行投影更新派生行缓存和游标序号。业务选择键仍由正式命令写入。 F1 2026-11-14: Store derived ordinal/rows on current projection page; requested cursor still command-owned."
     },
     "internal/app/navigation_host.go:*App.releaseAbsentNavigationComponents": {
-      "digest": "fc2e1b83ff93a32144e3f6769949cd7b639df1e9770a809fa622765c6f7ef072",
+      "digest": "14d82c2898153ac986aa99a7f1a1b18921ca8d25d03c2f158f2119549f4efc67",
       "kind": "execution",
-      "reason": "最大化导致侧栏离场时按原流程释放挂载和保存读位，不提交侧栏偏好。"
+      "reason": "原画面消失时先按原流程取得阅读位置，随后释放原生场景及其唯一的不可变行引用。没有导航运行时时也清空派生行，不提交业务操作或修改侧栏设置。"
     },
     "internal/app/navigation_host.go:*App.sidebar": {
       "digest": "137a5ae94d58052d304a4c8af9c8c075af312efe7f53b4a736717b754d667a88",
@@ -6788,8 +6788,8 @@
     },
     "internal/app/navigation_projection.go:*App.sidebarProjection": {
       "kind": "execution",
-      "digest": "98eb1dbb8af3ae7842358d57745ba2b71c04f6cee09ab74b53d3c6b47d1a3b00",
-      "reason": "按独立核对的侧栏行数准备本帧容量。原始名称、引用目标、同层差异、搜索锚点与页面身份仍来自对应行，只提交值和语义请求。"
+      "digest": "a15f2a96f1c8da00e195cf27aab439345648eed8c6b99c0c645909af9b612bda",
+      "reason": "重算页面键、命令令牌、光标、层级、提示和样式。仅同场景、行输入、语言和所属工作树标识一致时共享原快照的纯展示行。菜单与快捷操作仍由新帧核对原目标，派生记录不保留页面、执行器或命令。"
     },
     "internal/app/navigation_projection.go:*App.sidebarScene": {
       "digest": "1c5de9ce9d4d40d380176929de604cd4942e018acf9c598cea545893e0138b68",
@@ -13770,6 +13770,16 @@
       "kind": "component",
       "reason": "只返回快照内的布尔与颜色值，静态检查约束字段类型和只读实现，不公开其他展示容器。",
       "digest": "e0ae8de237c6657ddbc237e041d4390b921e0460f7e1eac0bfb4a5c3eff68339"
+    },
+    "internal/navigationview/snapshot.go:Snapshot.SidebarRows": {
+      "kind": "component",
+      "reason": "仅返回包内持有行数组的不可变值，原数组来自已克隆快照。静态检查限制封装字段和访问器实现，渲染包不能使用此接口。",
+      "digest": "c97ec0da016c16cde9fb1fa31c12696a3717b30de347109c3809410eeaf8e9d2"
+    },
+    "internal/navigationview/snapshot.go:Snapshot.WithSidebarRows": {
+      "kind": "component",
+      "reason": "值接收者的局部快照仅替换不可变行引用，其余字段沿用新帧，完整查询仍深拷贝。无回调、可写切片出参或业务所有者。",
+      "digest": "3381b19152759c703b3af1663190f9613fe946a7f493cb65d850dce776d0a257"
     }
   },
   "commands": {

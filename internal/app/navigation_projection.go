@@ -57,6 +57,17 @@ func (f *navigationFrame) includeMenu(plan *navigationMenuPlan) {
 		f.menus[key] = plan
 	}
 }
+
+// Keep only the immutable rows already held by the current renderer.
+// Commands, native input lifetimes and the rest of the frame are rebuilt.
+type sidebarFrameKey struct {
+	scene, input, locale, worktree, branch string
+}
+type sidebarFrameRows struct {
+	key  sidebarFrameKey
+	rows navigationview.SidebarRows
+}
+
 func (a *App) sidebarProjection(c *ui.Context, owner *session) navigationFrame {
 	snapshot := a.cachedSidebarRows(owner, nil)
 	rows, view := snapshot.rows, snapshot.view
@@ -87,6 +98,26 @@ func (a *App) sidebarProjection(c *ui.Context, owner *session) navigationFrame {
 	v.Empty = localize(c.Locale(), "当前条件没有匹配的条目")
 	if sidebarMode(owner) == "隐藏的" {
 		v.Empty = localize(c.Locale(), "没有手动隐藏的引用")
+	}
+	// The keyboard follows the first matching key. As in the original
+	// row loop, the visual outline follows the last one for duplicate keys.
+	if requested := f.page.sideCursorKey; requested != "" && len(rows) > 0 {
+		v.Cursor, v.CursorIsFallback = 0, true
+		for i := len(rows) - 1; i >= 0; i-- {
+			if sidebarKeyMatches(rows[i], requested) {
+				v.Cursor, v.CursorIsFallback = i, false
+				break
+			}
+		}
+	}
+	// Cursor, reading and command token are fresh even when rows match.
+	// The context marker also uses the owning repository, which can differ
+	// from the page's repository when inspecting another worktree.
+	key := sidebarFrameKey{scene: f.scene, input: snapshot.key, locale: c.Locale(), worktree: owner.repo.Path, branch: owner.repo.Branch}
+	if cached := a.navigationSidebarRows; cached.key == key {
+		a.navigationPresentation(c, &f, navigationview.Values{Sidebar: v})
+		f.model = f.model.WithSidebarRows(cached.rows)
+		return f
 	}
 	bookmarks := a.prefs.Stars[owner.repo.Identity()]
 	favorites := make(map[bookmarkKey]bool, len(bookmarks))
@@ -133,16 +164,9 @@ func (a *App) sidebarProjection(c *ui.Context, owner *session) navigationFrame {
 			value.Markers[navigationview.SidebarFavorite] = navigationview.SidebarMarker{Text: "★", Label: localize(c.Locale(), "已收藏")}
 		}
 		v.Rows = append(v.Rows, value)
-		if key == owner.current().sideCursorKey {
-			v.Cursor = i
-		}
-	}
-	// Preserve the effective navigation cursor when the saved row is absent.
-	// The renderer only outlines the row that matches the saved key.
-	if v.Cursor < 0 && owner.current().sideCursorKey != "" && len(v.Rows) > 0 {
-		v.Cursor, v.CursorIsFallback = 0, true
 	}
 	a.navigationPresentation(c, &f, navigationview.Values{Sidebar: v})
+	a.navigationSidebarRows = sidebarFrameRows{key: key, rows: f.model.SidebarRows()}
 	return f
 }
 func (a *App) navigatorProjection(c *ui.Context) navigationFrame {

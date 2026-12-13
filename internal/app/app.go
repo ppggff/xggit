@@ -175,6 +175,7 @@ type App struct {
 	fileTreeRendered                                 bool
 	historyReportKey                                 string
 	navigationFilePickerScene                        string
+	navigationSidebarRows                            sidebarFrameRows
 	navigationUI                                     *navigationui.Runtime
 	historyUI                                        *historyui.Runtime
 	historyRows                                      historyRowsCache

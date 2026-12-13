@@ -1,0 +1,166 @@
+package app
+
+import (
+	"fmt"
+	"reflect"
+	"testing"
+
+	"github.com/egoist/mygo/ui"
+	"xggit/internal/gitread"
+	"xggit/internal/navigationview"
+)
+
+func TestSidebarFrameRowsRefreshAndRelease(t *testing.T) {
+	a, s := sidebarScaleFixture(2)
+	a.refreshTheme()
+	p := s.current()
+	p.id = "main"
+	p.collapsed = map[string]bool{"REMOTE / origin": false}
+	other := s.pages.At(1)
+	other.id = "other"
+	s.refs = s.refs[:20]
+	s.worktrees = []gitread.Worktree{{Path: s.repo.Path, Head: s.repo.Head, Branch: s.refs[0].Name}}
+	var v navigationview.Sidebar
+	tt := ui.NewTester(func(c *ui.Context) {
+		c.SetTheme(a.theme)
+		frame, _ := a.renderSidebar(c, s)
+		v = frame.model.Values().Sidebar
+		// Compare to building independently, including labels, row keys and markers.
+		cached := a.navigationSidebarRows
+		a.navigationSidebarRows = sidebarFrameRows{}
+		fresh := a.sidebarProjection(c, s)
+		if !reflect.DeepEqual(frame.model.Values(), fresh.model.Values()) {
+			t.Fatal("stale presentation")
+		}
+		a.navigationSidebarRows = cached
+	}, 330, 540)
+	tt.Frame()
+	key, token := a.navigationSidebarRows.key, v.Token
+	if key.scene == "" || len(v.Rows) < 20 {
+		t.Fatal("not mounted")
+	}
+	p.sideCursorKey = v.Rows[5].Key
+	p.sideReadingVersion++
+	p.sideRevealIndex = 5
+	p.sideRevealSerial++
+	tt.Frame()
+	if a.navigationSidebarRows.key != key || v.Token == token || v.Cursor != 5 || v.CursorIsFallback || v.Reading.Version != p.sideReadingVersion || v.RevealIndex != 5 {
+		t.Fatal("cursor or reading did not follow current frame")
+	}
+	p.sideCursorKey = "removed"
+	tt.Frame()
+	if v.Cursor != 0 || !v.CursorIsFallback {
+		t.Fatal("missing fallback")
+	}
+	p.sideCursorKey = ""
+	p.sideFilter = "dev-00"
+	tt.Frame()
+	p.sideFilter = ""
+	p.hidden = map[string]bool{s.refs[0].Name: true}
+	tt.Frame()
+	p.included = map[string]bool{s.refs[2].Name: true}
+	tt.Frame()
+	a.prefs.Stars[s.repo.Identity()] = []Bookmark{{Kind: "branch", Target: s.refs[2].Name, Label: "favorite"}}
+	tt.Frame()
+	p.groupSort = map[string]sidebarOrder{"BRANCHES": {Order: "名称", StarredFirst: true}}
+	tt.Frame()
+	p.collapsed["BRANCHES"] = true
+	tt.Frame()
+	p.collapsed["BRANCHES"] = false
+	s.refs[2].Name = "refs/heads/changed"
+	tt.Frame()
+	// A page may be looking at another worktree. The live HEAD marker is
+	// still derived from its owning session.
+	p.repo = &gitread.Repo{Path: "/other", Common: s.repo.Common, Head: s.repo.Head}
+	tt.Frame()
+	prior := a.navigationSidebarRows.key
+	s.repo.Branch = "changed"
+	tt.Frame()
+	if a.navigationSidebarRows.key == prior {
+		t.Fatal("missed owner branch")
+	}
+	s.repo.Path = "/moved"
+	tt.Frame()
+	tt.SetLocale("en")
+	tt.Frame()
+	tt.SetLocale("zh-Hans")
+	tt.Frame()
+	s.pages.Select(other)
+	tt.Frame()
+	s.pages.Select(p)
+	tt.Frame()
+	if v.Scene == key.scene {
+		t.Fatal("old scene restored after switching pages")
+	}
+	a.prefs.SidebarHidden = true
+	a.releaseAbsentNavigationComponents()
+	if !reflect.DeepEqual(a.navigationSidebarRows, sidebarFrameRows{}) || a.navigationSidebarScene != "" {
+		t.Fatal("hidden sidebar retained rows")
+	}
+}
+
+func BenchmarkSidebarChanges(b *testing.B) {
+	for _, shape := range []string{"flat", "tree"} {
+		for _, mode := range []string{"fixed", "cursor", "filter", "branch", "install"} {
+			b.Run(fmt.Sprintf("%s/%s", shape, mode), func(b *testing.B) {
+				a, s := sidebarRebuildFixture(shape)
+				a.prefs.OperationsDisabled = true
+				a.refreshTheme()
+				p := s.current()
+				p.id = "primary"
+				keys := make([]string, 0)
+				for _, r := range a.sideRows(s) {
+					keys = append(keys, sidebarRowKey(r))
+				}
+				length := 0
+				tt := ui.NewTester(func(c *ui.Context) { c.SetTheme(a.theme); f, _ := a.renderSidebar(c, s); length = len(f.sidebarRows) }, 340, 690)
+				tt.Frame()
+				if length < 2400 {
+					b.Fatal(length)
+				}
+				i := 0
+				b.ReportAllocs()
+				for b.Loop() {
+					i++
+					switch mode {
+					case "cursor":
+						p.sideCursorKey = keys[i%len(keys)]
+					case "filter":
+						p.sideFilter = []string{"dev", "0"}[i%2]
+					case "branch":
+						s.repo.Branch = []string{"dev-0001", "dev-0012"}[i%2]
+					case "install":
+						p.sideReadingVersion++
+						p.sideRevealIndex = i % 50
+						p.sideRevealSerial++
+					}
+					tt.Frame()
+				}
+			})
+		}
+	}
+}
+
+func TestSidebarFrameDuplicateRowKeysKeepLastOutline(t *testing.T) {
+	a, s := sidebarScaleFixture(1)
+	p := s.current()
+	p.collapsed = map[string]bool{}
+	b := Bookmark{Kind: "branch", Target: s.refs[0].Name, Label: "duplicate"}
+	a.prefs.Stars[s.repo.Identity()] = []Bookmark{b, b}
+	var v navigationview.Sidebar
+	tt := ui.NewTester(func(c *ui.Context) { v = a.sidebarProjection(c, s).model.Values().Sidebar }, 320, 600)
+	var matches []int
+	for i, row := range v.Rows {
+		if row.Label == b.Label {
+			matches = append(matches, i)
+		}
+	}
+	if len(matches) != 2 {
+		t.Fatal("missing duplicate fixture", matches)
+	}
+	p.sideCursorKey = v.Rows[matches[0]].Key
+	tt.Frame()
+	if v.Cursor != matches[1] || v.CursorIsFallback {
+		t.Fatal("changed duplicate outline")
+	}
+}

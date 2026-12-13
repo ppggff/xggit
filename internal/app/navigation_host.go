@@ -287,6 +287,7 @@ func (a *App) sidebar(c *ui.Context, owner *session) {
 // scene is absent, never after building a list that still awaits layout.
 func (a *App) releaseAbsentNavigationComponents() {
 	if a.navigationUI == nil {
+		a.navigationSidebarRows = sidebarFrameRows{}
 		return
 	}
 	owner := a.current()
@@ -296,6 +297,7 @@ func (a *App) releaseAbsentNavigationComponents() {
 		}
 		a.navigationUI.Release(a.navigationSidebarScene)
 		a.navigationSidebarScene = ""
+		a.navigationSidebarRows = sidebarFrameRows{}
 	}
 	if !a.versionFiles.Open || a.filePickerScene() != a.navigationFilePickerScene {
 		a.captureFilePickerReading()

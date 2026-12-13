@@ -176,6 +176,17 @@ func (s Snapshot) SidebarInfo() (Sidebar, int) {
 func (s Snapshot) SidebarRow(index int) SidebarRow { return s.values.Sidebar.Rows[index] }
 func (s Snapshot) Style() Style                    { return s.values.Style }
 
+// SidebarRows is immutable. Only a detached snapshot can produce it.
+// Reframing shares the backing array without exposing it or retaining
+// the old scene's other values, styles, labels or icons.
+type SidebarRows struct{ rows []SidebarRow }
+
+func (s Snapshot) SidebarRows() SidebarRows { return SidebarRows{rows: s.values.Sidebar.Rows} }
+func (s Snapshot) WithSidebarRows(rows SidebarRows) Snapshot {
+	s.values.Sidebar.Rows = rows.rows
+	return s
+}
+
 func (s Snapshot) Icon(name string) Icon {
 	for _, icon := range s.icons {
 		if icon.Name == name {
