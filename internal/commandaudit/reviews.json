@@ -812,9 +812,9 @@
       "reason": "B1: finds actual registered page; missing page produces unavailable token, no current-page fallback. 从可见导航项解析页面所属仓库，按原规则兼顾隐藏工作树。"
     },
     "internal/app/reader_commands.go:*App.readerMount": {
-      "digest": "eec0f2ffe0908579d4173f5dc9a74724f46218667bfe194c30fe992dc5578286",
+      "digest": "34231cb012e487899ca6205801088868cbf1e8a3acaf13a2ea86815486345ede",
       "kind": "execution",
-      "reason": "只读解析已加载正文和文本侧的原身份，模态层不使后台投影失效。正式执行另在准备前拦截。 F1 2026-11-14: Validate readable diff side using target page layout."
+      "reason": "按页面归属、来源、可见文本侧和文档版本依次核对已加载阅读器。沿用原有失败分支，后台投影与正式执行前的模态拦截仍分离。"
     },
     "internal/app/reader_commands.go:*App.resolveReader": {
       "digest": "c2270820d575cc44aac6aad88429d61984ffd77b7b5b4a597f56daf93c6635e9",
@@ -827,9 +827,9 @@
       "reason": "G2b2b：content宽前缀改十个真实入口集合；未知新ID不能继承reader执行，具体语义仍唯一正式实现。"
     },
     "internal/app/reader_state.go:*App.readerStates": {
-      "digest": "763ae6a6af6657cd60523e3de6d8eda356dc7517e2c3c62f4ff6898960ba9428",
+      "digest": "7cf53da2788fe2f22aa08f97eb0617bf374b6fbefb8a425a075f2f928f102920",
       "kind": "execution",
-      "reason": "按原顺序逐项查询当前页、诊断、命令定义及结果的已安装阅读索引，仍逐个通过 readerMount 核对归属和可用性。不保存候选，不接收执行器或发起本地读写。"
+      "reason": "按原顺序枚举当前页可见文本侧及诊断、定义和结果。先跳过不可读候选，所有返回项仍逐个通过 readerMount 的完整身份校验，不提交操作。"
     },
     "internal/app/reading_presentation.go:*App.applyReadingPresentation": {
       "digest": "fc46b213f02dfdc350a30cd4fed273f825721e163a498bdc7155813471df0d65",
@@ -8127,9 +8127,9 @@
       "reason": "H17: Projects current page source/side and existing draft options into command-panel defaults; no direct native access."
     },
     "internal/app/content_commands.go:*App.contentUIState": {
-      "digest": "e07300c9b8a39c95891f569bd7a96e494e406f4e36a90203d89d273d07e31c4f",
+      "digest": "2f24bcf4b4155b3b22ef86ce7ada1eb686d9704561cf2c18383a8cf89bdf942b",
       "kind": "execution",
-      "reason": "H17: Derives cursor, matches, selection scope and goto target from canonical Reading plus bounded native pose; ReaderView works on transient calculation states and does not apply actions. F1 2026-11-14: Report selectable diff sides from effective page layout."
+      "reason": "按目标页有效布局预留一至两侧，仍以规范阅读状态与组件报告构造独立的选区、查找、光标和跳行数据。仅读取已装载正文，不安装或应用操作。"
     },
     "internal/app/content_commands.go:contentAvailable": {
       "kind": "execution",
@@ -13653,8 +13653,8 @@
     },
     "internal/app/ui_state.go:*App.observeState": {
       "kind": "execution",
-      "reason": "按实有页数准备集合，保持空值、后台页顺序与三个观测模式的同一状态摘要。侧栏折叠取与行列表相同的最终视图，仅存在命令输出阅读器时为摘要复制过滤。面板保留评论详情、新鲜度、复制目标与进度，只有公开查询复制完整命令、查询及选择。不发起读取或发布业务状态。",
-      "digest": "7122208c79b177e019409e7b0f17a13ad5d74d24d31bbeb83689eec321e72782"
+      "reason": "同一次观测中活动页正文只投影一次，阅读器仍校验身份，公开记录各自持有可写值。保留空值、后台页顺序、三模式同一摘要及命令结果过滤，面板保留新鲜度、进度及复制目标，公开查询复制完整命令、查询及选择。不发起读取或发布业务状态。",
+      "digest": "f25e075b43e045f60f0e94da4371219091c67ffd58d1d52466193e0235b5f1dc"
     },
     "internal/app/history_selection.go:historyProjection": {
       "kind": "execution",
@@ -13740,6 +13740,21 @@
       "kind": "execution",
       "reason": "只在临时编辑器返回后保留已独立生成的选区，再复制可能借自输入的查找范围、折叠和跳转原点。没有保留控件、回调或文本索引。",
       "digest": "dd3f7c37d0489d0ce2501b2fc4bfc269841f9edcae1a0a39574338acef0c481a"
+    },
+    "internal/app/reader_commands.go:*App.readerSideVisible": {
+      "kind": "execution",
+      "reason": "只读目标页类型、正文可用性、预览模式和有效布局。源码、双栏与单栏复用同一判断，拒绝未知文本侧，不能代替挂载身份校验。",
+      "digest": "e8e38a1b5ec9f676c5db6270b34c5cf8984f5e7db5971d6d0f5fd9575f0d0bc5"
+    },
+    "internal/app/reader_commands.go:acceptsPageReader": {
+      "kind": "execution",
+      "reason": "按原有可读正文或已加载临时文件源码判断页面类型和可用性，不决定命令归属或业务变更。",
+      "digest": "dd156d7c655eb6cede4f08d39cee94a4bdb310c1c52073f88fc4353bcf871449"
+    },
+    "internal/app/reader_state.go:observedReaderState": {
+      "kind": "execution",
+      "reason": "仅为本次观测中已挂载的同一页面和文本侧复用只读摘要，独立复制跳行目标。其他挂载仍向原阅读器查询，不保留页面或绕过身份解析。",
+      "digest": "5d79863f6de29f268848c77500c66bbfbcfb00095a11d27ba549e886eb8aeba7"
     }
   },
   "commands": {

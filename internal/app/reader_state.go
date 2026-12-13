@@ -40,22 +40,47 @@ func readerState(m *readerMount) (UIReaderState, error) {
 	return v, nil
 }
 
-func (a *App) readerStates() []UIReaderState {
+// Use only a mounted side of the same page in this observation. Artifact
+// pages and non-file readers can be mounted without ordinary page content.
+func observedReaderState(m *readerMount, observed *page, content *UIContentState) (UIReaderState, error) {
+	if m.file == nil || m.page != observed || content == nil {
+		return readerState(m)
+	}
+	for _, side := range content.Sides {
+		if side.Target != m.args.Target {
+			continue
+		}
+		value := UIReaderState{Scope: m.args.Scope, Source: m.args.Source, Side: side.Target, Token: m.identity, LineCount: side.LineCount, Cursor: side.Cursor, Find: side.Find, GoTo: side.GoTo}
+		// Both public records own their mutable target.
+		if side.GoTo.Target != nil {
+			target := *side.GoTo.Target
+			value.GoTo.Target = &target
+		}
+		return value, nil
+	}
+	return readerState(m)
+}
+
+func (a *App) readerStates(observed *page, content *UIContentState) []UIReaderState {
 	out := []UIReaderState{}
 	// Mount one candidate at a time. The full argument record is large
 	// and its lifetime ends with this synchronous observation.
 	observe := func(args uiCommandArgs) {
-		if m, err := a.readerMount(args); err == nil {
-			if value, err := readerState(m); err == nil {
-				out = append(out, value)
-			}
+		m, err := a.readerMount(args)
+		if err != nil {
+			return
+		}
+		if value, err := observedReaderState(m, observed, content); err == nil {
+			out = append(out, value)
 		}
 	}
-	if s := a.current(); s != nil && s.current() != nil {
+	if s := a.current(); s != nil && acceptsPageReader(s.current()) {
 		p := s.current()
 		key := a.repositoryCommandKey(s)
 		for _, side := range []string{"source", "old", "new"} {
-			observe(uiCommandArgs{Scope: "page", Repository: key, Page: p.id, Target: side})
+			if a.readerSideVisible(p, side) {
+				observe(uiCommandArgs{Scope: "page", Repository: key, Page: p.id, Target: side})
+			}
 		}
 	}
 	d := &a.diagnostic
