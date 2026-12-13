@@ -827,9 +827,9 @@
       "reason": "G2b2b：content宽前缀改十个真实入口集合；未知新ID不能继承reader执行，具体语义仍唯一正式实现。"
     },
     "internal/app/reader_state.go:*App.readerStates": {
-      "digest": "5b5a1f52529e782b1d90f6c370bbfebc1f0d33a2de64d37d6ad33eefdb5ecf2a",
+      "digest": "763ae6a6af6657cd60523e3de6d8eda356dc7517e2c3c62f4ff6898960ba9428",
       "kind": "execution",
-      "reason": "H25：原当前页/log/definition/output候选只按已安装领域索引列出，读取无Root/执行器/本地IO。"
+      "reason": "按原顺序逐项查询当前页、诊断、命令定义及结果的已安装阅读索引，仍逐个通过 readerMount 核对归属和可用性。不保存候选，不接收执行器或发起本地读写。"
     },
     "internal/app/reading_presentation.go:*App.applyReadingPresentation": {
       "digest": "fc46b213f02dfdc350a30cd4fed273f825721e163a498bdc7155813471df0d65",
@@ -11333,8 +11333,8 @@
     },
     "internal/app/ui_state_observation.go:sameObservedQuery": {
       "kind": "execution",
-      "digest": "ea586c6c089dd2fbf62a4e94aa73b06ec62b68135b12b443635977340544b308",
-      "reason": "2026-11-12：逐值检查切片与Filters及标量，保留nil/empty区别，防止原位尾部变更漏检。"
+      "digest": "ec0a17db9983032cf0d3ca2d8c8ef4ccf21cfe4db2348ae0b5cbddb2529a0a71",
+      "reason": "显式比较全部历史查询标量及有序的 Tips、Exact、Filters，保留未设置与空数组的区别。逐字段变更和原地修改尾项均须使旧状态失效。"
     },
     "internal/app/workspace_state.go:*App.discardReplacedPickerRestore": {
       "kind": "execution",
@@ -13653,8 +13653,8 @@
     },
     "internal/app/ui_state.go:*App.observeState": {
       "kind": "execution",
-      "reason": "统一按值观测页面与作业，仅直接读取预览资源 ID。三条路径使用相同状态摘要。面板保留工作树评论详情、新鲜度、复制目标和进度。只有公开查询复制完整命令、查询及选择集合，不发起读取或发布业务状态。",
-      "digest": "084e2311f8a791b00be05dfa8584288bdd7a8e6af1b89bbdf6daf85fde0574cb"
+      "reason": "按实有页数准备集合，保持空值、后台页顺序与三个观测模式的同一状态摘要。侧栏折叠取与行列表相同的最终视图，仅存在命令输出阅读器时为摘要复制过滤。面板保留评论详情、新鲜度、复制目标与进度，只有公开查询复制完整命令、查询及选择。不发起读取或发布业务状态。",
+      "digest": "7122208c79b177e019409e7b0f17a13ad5d74d24d31bbeb83689eec321e72782"
     },
     "internal/app/history_selection.go:historyProjection": {
       "kind": "execution",

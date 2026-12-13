@@ -427,7 +427,7 @@ func (a *App) observeState(mode uiObservationMode) uiStateObservation {
 	if a.prefs.Layout == 1 {
 		columns = 1
 	}
-	v := UIStateSnapshot{Collaboration: a.collaborationUIState(), Restart: a.restartUIState(), UserShortcuts: a.userShortcutState(), CommandSequences: a.sequenceState(), CommandForm: a.commandFormState(), ExportNotice: a.exportNotice, Notifications: a.notificationUIState(), SettingsSession: a.settingsSession, CommandOutput: UICommandOutputState{ProjectionToken: a.commandOutputToken(), Bytes: len(runtime.panel.resultJSON), PreviewLimit: commandPreviewBytes, Limited: runtime.panel.outputLimited, Expanded: runtime.panel.outputExpanded}, Focus: a.keyboardSnapshot(), Themes: a.themeSummaries(a.prefs.Language), ThemePreview: a.themeEditor.Open && a.themeEditor.Preview, SSHProbe: SSHProbeState{a.sshProbeFor, a.sshProbeInfo, a.sshProbe.busy, a.sshProbe.err}, SSHConnections: a.sshConnections(), Git: a.gitUIState(), AppVersion: buildinfo.Version, Build: buildinfo.Build, Channel: buildinfo.Channel, Version: UICommandSchema, Repositories: []UIRepositoryState{}, Jobs: []UIJobState{}, Commands: commands.users, Error: a.applicationError(),
+	v := UIStateSnapshot{Collaboration: a.collaborationUIState(), Restart: a.restartUIState(), UserShortcuts: a.userShortcutState(), CommandSequences: a.sequenceState(), CommandForm: a.commandFormState(), ExportNotice: a.exportNotice, Notifications: a.notificationUIState(), SettingsSession: a.settingsSession, CommandOutput: UICommandOutputState{ProjectionToken: a.commandOutputToken(), Bytes: len(runtime.panel.resultJSON), PreviewLimit: commandPreviewBytes, Limited: runtime.panel.outputLimited, Expanded: runtime.panel.outputExpanded}, Focus: a.keyboardSnapshot(), Themes: a.themeSummaries(a.prefs.Language), ThemePreview: a.themeEditor.Open && a.themeEditor.Preview, SSHProbe: SSHProbeState{a.sshProbeFor, a.sshProbeInfo, a.sshProbe.busy, a.sshProbe.err}, SSHConnections: a.sshConnections(), Git: a.gitUIState(), AppVersion: buildinfo.Version, Build: buildinfo.Build, Channel: buildinfo.Channel, Version: UICommandSchema, Repositories: make([]UIRepositoryState, 0, a.sessions.Len()), Jobs: []UIJobState{}, Commands: commands.users, Error: a.applicationError(),
 		Layout:         UILayoutState{InterfaceZoom: interfaceZoom(a.prefs.InterfaceZoom), Typefaces: cloneInterfaceFonts(a.prefs.Typefaces), TitlebarToken: a.titlebarSettingsToken(), ToolbarSlots: titlebar.SlotCount(a.prefs.ToolbarSlots), ToolbarActions: a.toolbarActionStates(), ToolbarFixedActions: toolbarStates(a.fixedToolbarActions()), ToolbarRecentActions: toolbarStates(a.recentToolbarActions()), Font: a.prefs.Font, FontSize: a.prefs.FontSize, TabSize: a.prefs.TabSize, SidebarVisible: !a.sidebarHidden(), SidebarPreferredVisible: !a.prefs.SidebarHidden, SidebarWidth: a.prefs.Sidebar, HistoryHeight: a.prefs.History, GraphLaneSpacing: historyview.NormalizeGraphLaneSpacing(a.prefs.GraphLaneSpacing), FilesWidth: a.prefs.Files, Theme: a.prefs.Theme, Language: language(a.prefs.Language), ListHoverDisabled: slices.Clone(a.prefs.ListHoverDisabled), DiffMarkerPosition: normalizedDiffMarkerPosition(a.prefs.DiffMarkerPosition), DiffColumns: columns, Wrap: a.prefs.Wrap, DiffWrap: a.prefs.Wrap, SourceWrap: sourceWrapValue(a.prefs.Wrap, a.prefs.SourceWrap), BlameWrap: a.prefs.BlameWrap, SearchContextWrap: a.prefs.SearchContextWrap, MarkdownCodeWrap: a.prefs.MarkdownCodeWrap, CommandOutputWrap: a.prefs.CommandOutputWrap, ShowWhitespace: a.prefs.ShowWhitespace, DiffContext: defaultDiffContext(a.prefs.DiffContext)},
 		CommandLibrary: a.commandLibraryStateFrom(commands), CommandDefinitions: a.definitionState(),
 		Panels: UIPanelState{a.commands.library.open, a.catalog.panel.Open, a.themeEditor.Open, a.ssh.Open, runtime.panel.open, a.settings, a.palette, a.actionView.open, a.diagnostic.open, a.updates.open, a.messageOpen, a.about.open},
@@ -518,6 +518,21 @@ func (a *App) observeState(mode uiObservationMode) uiStateObservation {
 			addJob(ref)
 		}
 	}
+	// These three lists follow exactly the same page order. Preserve a
+	// nil collection when the workspace has no observable pages.
+	pageCount := 0
+	for _, s := range a.sessions.All() {
+		if s.repo != nil {
+			pageCount += s.pages.Len()
+		}
+	}
+	if pageCount > 0 {
+		collections = make([]pageCollections, 0, pageCount)
+		if mode != observeTokenOnly {
+			pages = make([]*page, 0, pageCount)
+			pageOwners = make([]*session, 0, pageCount)
+		}
+	}
 	displayLabels := repositoryLabels(a.sessions)
 	for _, s := range a.sessions.All() {
 		if s.repo == nil {
@@ -531,7 +546,6 @@ func (a *App) observeState(mode uiObservationMode) uiStateObservation {
 				repo.SidebarCursorKey = sidebarRowKey(sidebar.rows[index])
 			}
 			repo.SidebarRequestedCursorKey = p.sideCursorKey
-			repo.SidebarCollapsed, repo.FilteredSidebarCollapsed = mapKeys(p.collapsed), mapKeys(p.filterCollapsed)
 			repo.Included, repo.Hidden = mapKeys(p.included), mapKeys(p.hidden)
 			repo.SidebarFilter, repo.SidebarMode = p.sideFilter, sidebarMode(s)
 		}
@@ -654,7 +668,10 @@ func (a *App) observeState(mode uiObservationMode) uiStateObservation {
 	// The command output may itself display ui.state. Its document generation
 	// has a separate reader token; including it in the model revision would
 	// make displaying a query invalidate that same query forever.
-	v.Readers = slices.DeleteFunc(slices.Clone(readers), func(r UIReaderState) bool { return r.Scope == "command-output" })
+	isOutput := func(r UIReaderState) bool { return r.Scope == "command-output" }
+	if slices.ContainsFunc(readers, isOutput) {
+		v.Readers = slices.DeleteFunc(slices.Clone(readers), isOutput)
+	}
 	v.Operations = UIOperationsState{Open: operations.Open, Query: operations.Query, Scope: operations.Scope, Result: operations.Result, Expanded: a.actionView.expanded, Recording: operations.Recording}
 	outputToken := v.CommandOutput.ProjectionToken
 	v.CommandOutput.ProjectionToken = ""

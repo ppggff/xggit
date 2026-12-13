@@ -1,7 +1,6 @@
 package app
 
 import (
-	"reflect"
 	"slices"
 	"sort"
 	"xggit/internal/gitread"
@@ -22,15 +21,14 @@ type pageObservationCache struct {
 }
 
 func sameObservedQuery(a, b gitread.Query) bool {
-	if !slices.Equal(a.Exact, b.Exact) || !slices.Equal(a.Tips, b.Tips) || !reflect.DeepEqual(a.Filters, b.Filters) {
-		return false
-	}
-	// Preserve nil versus empty: it remains observable in the complete JSON.
-	if (a.Exact == nil) != (b.Exact == nil) || (a.Tips == nil) != (b.Tips == nil) {
-		return false
-	}
-	a.Exact, b.Exact, a.Tips, b.Tips, a.Filters, b.Filters = nil, nil, nil, nil, nil, nil
-	return reflect.DeepEqual(a, b)
+	// The complete state distinguishes null from [] and observes array
+	// order. Compare every value, including edits to an existing slice.
+	return a.Order == b.Order && a.Skip == b.Skip && a.Limit == b.Limit &&
+		a.Text == b.Text && a.Kind == b.Kind && a.Path == b.Path &&
+		a.Since == b.Since && a.Until == b.Until && a.Follow == b.Follow && a.Regexp == b.Regexp &&
+		(a.Exact == nil) == (b.Exact == nil) && (a.Tips == nil) == (b.Tips == nil) &&
+		(a.Filters == nil) == (b.Filters == nil) && slices.Equal(a.Filters, b.Filters) &&
+		slices.Equal(a.Tips, b.Tips) && slices.Equal(a.Exact, b.Exact)
 }
 
 func (c *pageObservationCache) observeQuery(p *page) {

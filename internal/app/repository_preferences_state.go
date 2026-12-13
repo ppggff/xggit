@@ -1,7 +1,6 @@
 package app
 
 import (
-	"maps"
 	"slices"
 	"strings"
 )
@@ -38,7 +37,7 @@ type UISidebarPreferences struct {
 
 func (a *App) favoritesState(s *session) *UIFavoritesState {
 	xs := a.prefs.Stars[s.repo.Identity()]
-	v := &UIFavoritesState{Count: len(xs), Key: preferenceKey(xs), Items: []UIFavoriteState{}}
+	v := &UIFavoritesState{Count: len(xs), Key: preferenceKey(xs), Items: make([]UIFavoriteState, 0, min(128, len(xs)))}
 	for i, b := range xs {
 		if i == 128 {
 			break
@@ -50,19 +49,23 @@ func (a *App) favoritesState(s *session) *UIFavoritesState {
 }
 func sidebarPreferencesState(s *session) *UISidebarPreferences {
 	summary := sidebarSummary(s, "")
-	v := &UISidebarPreferences{Sort: summary.Sort, Mode: summary.Mode, Key: summary.Key, Groups: []UISidebarGroupState{}}
-	ids := map[string]bool{"favorites": true, "recent": true, "worktrees": true, "branches": true, "tags": true, "submodules": true}
-	for _, group := range s.referenceLookup().remoteGroups {
-		ids[group] = true
-	}
+	v := &UISidebarPreferences{Sort: summary.Sort, Mode: summary.Mode, Key: summary.Key}
+	// Use one list for defaults, live remotes and saved overrides. An
+	// override can name a remote that no longer appears in the refs.
+	remote := s.referenceLookup().remoteGroups
+	fixed := [...]string{"favorites", "recent", "worktrees", "branches", "tags", "submodules"}
+	keys := make([]string, 0, len(fixed)+len(remote)+len(s.current().groupSort))
+	keys = append(keys, fixed[:]...)
+	keys = append(keys, remote...)
 	for group := range s.current().groupSort {
 		if id := sidebarGroupID(group); id != "" {
-			ids[id] = true
+			keys = append(keys, id)
 		}
 	}
-	keys := slices.Collect(maps.Keys(ids))
 	slices.Sort(keys)
+	keys = slices.Compact(keys)
 	v.GroupCount = len(keys)
+	v.Groups = make([]UISidebarGroupState, 0, min(128, len(keys)))
 	for i, id := range keys {
 		if i == 128 {
 			break
@@ -70,10 +73,16 @@ func sidebarPreferencesState(s *session) *UISidebarPreferences {
 		group := sidebarGroupName(id)
 		o := groupOrder(s, group)
 		_, override := s.current().groupSort[group]
-		entry := UISidebarGroupState{ID: id, Order: sidebarOrderID(o.Order), Override: override, FoldersFirst: o.FoldersFirst, StarredFirst: o.StarredFirst, Orders: []string{}}
-		for _, choice := range groupOrders(group) {
-			entry.Orders = append(entry.Orders, sidebarOrderID(choice))
+		// groupOrders returns a fresh slice of names. Convert the names
+		// to their command IDs in this result's own storage.
+		choices := groupOrders(group)
+		if choices == nil {
+			choices = []string{}
 		}
+		for j, choice := range choices {
+			choices[j] = sidebarOrderID(choice)
+		}
+		entry := UISidebarGroupState{ID: id, Order: sidebarOrderID(o.Order), Override: override, FoldersFirst: o.FoldersFirst, StarredFirst: o.StarredFirst, Orders: choices}
 		v.Groups = append(v.Groups, entry)
 	}
 	v.GroupsOmitted = v.GroupCount - len(v.Groups)

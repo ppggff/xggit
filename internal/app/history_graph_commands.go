@@ -81,7 +81,7 @@ func historyGraphState(p *page) *UIHistoryGraphState {
 	if !hasHistory(p) {
 		return nil
 	}
-	v := &UIHistoryGraphState{UIHistoryGraphSummary: historyGraphSummary(p), ProjectionToken: historyProjectionToken(p), Candidates: []UIHistoryGraphCandidate{}}
+	v := &UIHistoryGraphState{UIHistoryGraphSummary: historyGraphSummary(p), ProjectionToken: historyProjectionToken(p)}
 	for _, on := range p.canFold {
 		if on {
 			v.FoldableCount++
@@ -107,6 +107,7 @@ func historyGraphState(p *page) *UIHistoryGraphState {
 		}
 	}
 	v.Omitted = projection.mergeCount - len(projection.mergeIDs)
+	v.Candidates = make([]UIHistoryGraphCandidate, 0, len(projection.mergeIDs))
 	for _, id := range projection.mergeIDs {
 		_, visible := projection.index.Lookup(id)
 		v.Candidates = append(v.Candidates, UIHistoryGraphCandidate{Commit: id, Collapsed: p.folds[id], Foldable: p.canFold[id], Visible: visible})

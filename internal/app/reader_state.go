@@ -41,31 +41,33 @@ func readerState(m *readerMount) (UIReaderState, error) {
 }
 
 func (a *App) readerStates() []UIReaderState {
-	var candidates []uiCommandArgs
-	if s := a.current(); s != nil && s.current() != nil {
-		p := s.current()
-		for _, side := range []string{"source", "old", "new"} {
-			candidates = append(candidates, uiCommandArgs{Scope: "page", Repository: a.repositoryCommandKey(s), Page: p.id, Target: side})
-		}
-	}
-	d := &a.diagnostic
-	if d.detailTexts[d.detailSection] != nil {
-		candidates = append(candidates, uiCommandArgs{Scope: "diagnostic", Target: "source"})
-	}
-	r := &a.commands.definitions
-	if r.texts[r.editing] != nil {
-		candidates = append(candidates, uiCommandArgs{Scope: "definition", Source: r.editing, Target: "source"})
-	}
-	if a.commands.panel.output != nil {
-		candidates = append(candidates, uiCommandArgs{Scope: "command-output", Target: "source"})
-	}
 	out := []UIReaderState{}
-	for _, args := range candidates {
+	// Mount one candidate at a time. The full argument record is large
+	// and its lifetime ends with this synchronous observation.
+	observe := func(args uiCommandArgs) {
 		if m, err := a.readerMount(args); err == nil {
 			if value, err := readerState(m); err == nil {
 				out = append(out, value)
 			}
 		}
+	}
+	if s := a.current(); s != nil && s.current() != nil {
+		p := s.current()
+		key := a.repositoryCommandKey(s)
+		for _, side := range []string{"source", "old", "new"} {
+			observe(uiCommandArgs{Scope: "page", Repository: key, Page: p.id, Target: side})
+		}
+	}
+	d := &a.diagnostic
+	if d.detailTexts[d.detailSection] != nil {
+		observe(uiCommandArgs{Scope: "diagnostic", Target: "source"})
+	}
+	r := &a.commands.definitions
+	if r.texts[r.editing] != nil {
+		observe(uiCommandArgs{Scope: "definition", Source: r.editing, Target: "source"})
+	}
+	if a.commands.panel.output != nil {
+		observe(uiCommandArgs{Scope: "command-output", Target: "source"})
 	}
 	return out
 }
