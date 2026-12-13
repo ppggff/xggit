@@ -1982,9 +1982,9 @@
       "reason": "独立目录候选的可见分组交换，隐藏条目及无关分组位置保持，回写仅用拥有的Clone Entry避免覆盖回共享Source map；只计算，无存储/执行/回调，正式目录接线仍D2b2进行中。"
     },
     "internal/app/catalog_closing_snapshot.go:*App.prepareCatalogClosingSnapshot": {
-      "digest": "8304c5d648722e504064a603a30db86a6642e227fb4e3cff78a76b6afc9fac50",
+      "digest": "7d603b36a6bb0d2ec1b568fcde5758de8f090caca0fcd95538557610139ab364",
       "kind": "lifecycle",
-      "reason": "D2b2准备准确已登记source/session关闭集合与独立JSON快照，拒绝缺失或不完整的同source会话；保留未提交阅读/Undo投影，局部计算保留session及后继活动仓库，不写业务或执行命令。正式接线仍进行中。使用脱离运行集合的副本规划关闭，单独读取活动下标。 从同一导航候选取持久化的相邻仓库，保留原来源阅读和批量关闭集合校验。"
+      "reason": "核实来源与会话关闭集合完整，在独立解码的工作区内保留各来源草稿及撤销记录。从同一标签导航提案取得后继仓库，按原快照长度预估编码空间，准备期间不发布或保存。"
     },
     "internal/app/catalog_closing_snapshot.go:*App.persistCatalogClosingSnapshot": {
       "digest": "498f13d1f7a1475094e9308e4f41898b08e4430a631d5895532d82369ad08f2a",
@@ -2347,9 +2347,9 @@
       "reason": "D2b3准备阶段：保存前Store/revision/原面板及完整owner业务版本，较晚导航A→B→A撤销原源切换；保存后校验已保存选择，安装后校验原运行目标。正式发布和公共两ID尚未接线。"
     },
     "internal/app/catalog_source_snapshot.go:*App.prepareCatalogSourceInstallation": {
-      "digest": "7f79125dceb5497c0e49284bf96367cd0f1c7a69743b045bc2d8e9ef228290cf",
+      "digest": "0044af4ae1e987ebcebe0015018bdaf178fe73e85a45db7410259b3b0ad8cbbe",
       "kind": "execution",
-      "reason": "H13：来源替换前从匹配scene/version的私有侧栏组件捕获布局后阅读位置，再冻结原session；不提交过滤或选择。仅在候选列表替换为同源旧实例，依据候选的活动下标取阅读。 在脱离现场的提案中按稳定页面 ID 复用原实例，保存来源各自的活动页和隐藏主页后再允许安装。"
+      "reason": "核对来源选择和已验证身份，读取匹配的侧栏位置，在独立工作区内按稳定页面身份复用原实例。保留各来源的活动页、隐藏主页与撤销内容，在发布前完成原有快照编码预检。"
     },
     "internal/app/catalog_source_execution.go:*App.acceptCatalogSource": {
       "digest": "9c311b72343c840d4c544172d5373cb1c94340a180b0df945c91e44072ca3113",
@@ -2377,9 +2377,9 @@
       "reason": "安装准备好的来源集合与选择，保留同一前台实例的输入。 来源持久化及原执行校验通过后一次安装已准备的页面和仓库顺序，同工作树只更新相应页的 Git 描述。"
     },
     "internal/app/catalog_source_execution.go:*App.prepareCatalogSourcePanel": {
-      "digest": "dc5d532b6f06ab1fc531fdf8c6329261141ab5cd9d4b273b4f53f92f7b75447d",
+      "digest": "2dbfa6e36403263b3e7fc94d864612a7df1b7e65c16215a0293229eb62ae8626",
       "kind": "execution",
-      "reason": "D2b3: 只清除与本提交严格匹配的原草稿，准备独立面板/输入身份迁移并写入新现场；外来和较晚草稿保留。"
+      "reason": "只移除与提交内容一致的原草稿，保留后来或其他来源的输入。完成面板、焦点和输入键迁移后，按预检长度重新编码独立的候选工作区，仍由原协调者保存。"
     },
     "internal/app/catalog_source_execution.go:*App.publishCatalogSourceBinding": {
       "digest": "84298926aa99140983887e868d300f00e80ff99c224ec1acfc84d90275ea14a6",
@@ -3802,9 +3802,9 @@
       "reason": "检查点异步发布仍验证原workspace及关闭状态。只在失败或有待清除的故障时返回主线程，成功清除展示但保留历史。 异步保存只移交此次新编码的独立字节，之后不复用。同步保存返回前完成写入。保留备份、配对恢复、故障通知与关闭检查。"
     },
     "internal/app/workspace_state.go:*App.loadWorkspace": {
-      "digest": "1de36603e5454743df28150fc85fded6c7982229539218101a286306b32b34d9",
+      "digest": "253e272a228dedfca95221e3815403d6eb5582b911aaab5668801c6c6c6d1231",
       "kind": "lifecycle",
-      "reason": "启动时先核对配对恢复记录和工作区版本，按原规则安装、备份旧版、恢复共享布局。只有验证并安装当前版本时才记录本次输入长度，供首次保存预估缓冲区。不复用原数据或重放命令。"
+      "reason": "启动时先核对配对记录，直接由工作区解码器校验完整输入，再按版本安装或保护原文件。保留旧版备份及共享布局恢复，仅对已安装的当前版本记录输入长度。恢复不重放命令。"
     },
     "internal/sessionstate/paired_snapshot.go:*Store.ClearPairedSnapshot": {
       "digest": "cc115f9415073dc8181c2b2d052e768e01b9260ac557f3c9f5d5a6bd5bb25866",
@@ -11077,14 +11077,14 @@
       "reason": " F1b逐项复核：扩大覆盖：结果输出仅实际收据目标与原request身份，query无业务事实不补输出；不推导逆向。"
     },
     "internal/app/paired_preferences.go:*App.preparePairedPreferenceSnapshot": {
-      "digest": "e979bbabcde207c4d2e186324c724da151a0d921fb6964f833b03698de9d185a",
+      "digest": "03e6fd1985ea2f000d0457fb48b604dae662b35e4d0e2b5553f6ffd5db482f85",
       "kind": "execution",
-      "reason": " F1b逐项复核：只为两收藏保存者准备脱离配对数据，缺原store明确失败；先收敛旧pair/保留schema备份并flush旧snapshot，再取真实settings字节和候选，不接受执行回调。"
+      "reason": "收藏变更和撤销先处理旧配对、备份旧格式并持久化原工作区。直接从完整输入解码独立候选，再取实际设置和待写字节。缺少存储时仍失败，不保存动作或回调。"
     },
     "internal/app/paired_preferences.go:*App.writePairedPreferenceSnapshot": {
-      "digest": "68e4ad54fdfb02c8855e42ce7b22a477ca91c856e74a78d0d3db6f6190346182",
+      "digest": "300c2488700c2f88171c4a36fae53f12cbe1bdc5cfd89269bbb33b888ed7e298",
       "kind": "execution",
-      "reason": "正式收藏写入先准备耐久恢复记录，再保存设置。替换前失败清理准备，替换后同步失败保留原记录并阻止旧状态覆盖，交给启动恢复。"
+      "reason": "按原工作区长度编码独立候选，先写耐久恢复记录再保存设置。替换前失败清理准备，替换后同步失败保留原记录并阻止覆盖，交给启动恢复。"
     },
     "internal/app/paired_preferences.go:markPairedSequenceEffect": {
       "digest": "8cd10e1da128f98c4c7c331e2161e9ab6ec5700dabd18f6123662f3ade5d2468",

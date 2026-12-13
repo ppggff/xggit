@@ -173,7 +173,7 @@ func (a *App) loadWorkspace() {
 		return
 	}
 	var v workspaceState
-	if err = json.Unmarshal(data, &v); err != nil || v.Version != workspaceVersion && v.Version != 1 {
+	if err = v.UnmarshalJSON(data); err != nil || v.Version != workspaceVersion && v.Version != 1 {
 		a.resume.blocked = true
 		a.error = a.tr("会话状态版本不支持或文件损坏，原文件已保留")
 		return

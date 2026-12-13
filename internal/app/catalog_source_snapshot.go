@@ -1,7 +1,6 @@
 package app
 
 import (
-	"encoding/json"
 	"fmt"
 	"maps"
 	"slices"
@@ -98,7 +97,7 @@ func (a *App) prepareCatalogSourceInstallation(v *catalogSourceIntent, prepared 
 	if err != nil {
 		return nil, err
 	}
-	if err := json.Unmarshal(raw, &p.state); err != nil {
+	if err := p.state.UnmarshalJSON(raw); err != nil {
 		return nil, err
 	}
 	var prior *catalogSourceOwner
@@ -221,6 +220,6 @@ func (a *App) prepareCatalogSourceInstallation(v *catalogSourceIntent, prepared 
 	if p.kept[p.selected] == p.target {
 		p.state.ActiveRepo = prepared.Repo.Location()
 	}
-	p.data, err = json.Marshal(p.state)
+	p.data, err = p.state.marshalSnapshot(len(raw))
 	return p, err
 }

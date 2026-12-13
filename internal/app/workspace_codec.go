@@ -70,6 +70,9 @@ func encodeCheckpointVisit(p savedPage) workspacesnapshot.AppSavedPage {
 	return wire
 }
 
+// Call directly for complete checkpoints. The wire decoder already checks
+// the entire input, including trailing data, before installing the result.
+// An outer json.Unmarshal on the runtime type would parse it a second time.
 func (v *workspaceState) UnmarshalJSON(data []byte) error {
 	var wire workspacesnapshot.State
 	if err := json.Unmarshal(data, &wire); err != nil {

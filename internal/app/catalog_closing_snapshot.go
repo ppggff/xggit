@@ -1,7 +1,6 @@
 package app
 
 import (
-	"encoding/json"
 	"fmt"
 
 	"xggit/internal/repocatalog"
@@ -60,7 +59,7 @@ func (a *App) prepareCatalogClosingSnapshot(targets []*session) (*catalogClosing
 	if err != nil {
 		return nil, err
 	}
-	if err = json.Unmarshal(data, &p.state); err != nil {
+	if err = p.state.UnmarshalJSON(data); err != nil {
 		return nil, err
 	}
 	p.tabs = a.workspaceTabs(nil).closeRepositories(p.closed)
@@ -89,7 +88,7 @@ func (a *App) prepareCatalogClosingSnapshot(targets []*session) (*catalogClosing
 	if current := p.tabs.repositories.Current(); current != nil {
 		p.state.ActiveRepo = current.repo.Location()
 	}
-	p.data, err = json.Marshal(p.state)
+	p.data, err = p.state.marshalSnapshot(len(data))
 	return p, err
 }
 func (a *App) persistCatalogClosingSnapshot(p *catalogClosingSnapshot) error {
