@@ -4,6 +4,7 @@ import (
 	"path/filepath"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/egoist/mygo/ui"
 	"xggit/internal/gitread"
@@ -179,23 +180,43 @@ func sidebarContextMarker(s *session, r sideRow) string {
 // Preserve a distinguishing suffix using native flex shrink/ellipsis, so fitting
 // names remain intact and no approximate pixel measurement is required.
 func branchNameParts(label string) (string, string) {
-	runes := []rune(label)
-	if len(runes) <= 18 {
+	if len(label) <= 18 || utf8.RuneCountInString(label) <= 18 {
 		return label, ""
 	}
-	cells, start := 0, len(runes)
+	// The previous rune split normalized malformed bytes in long labels.
+	if !utf8.ValidString(label) {
+		label = string([]rune(label))
+	}
+	cells, start := 0, len(label)
 	for start > 0 {
+		r, width := utf8.DecodeLastRuneInString(label[:start])
 		cost := 1
-		if runes[start-1] > 255 {
+		if r > 255 {
 			cost = 2
 		}
 		if cells+cost > 14 {
 			break
 		}
 		cells += cost
-		start--
+		start -= width
 	}
-	return string(runes[:start]), string(runes[start:])
+	return label[:start], label[start:]
+}
+
+func branchPrefixRunes(a, b string, limit int) int {
+	count := 0
+	for _, r := range a {
+		if count == limit || b == "" {
+			break
+		}
+		next, width := utf8.DecodeRuneInString(b)
+		if r != next {
+			break
+		}
+		b = b[width:]
+		count++
+	}
+	return count
 }
 
 // Compute display anchors once per set of filtered rows. Equal suffixes can
@@ -221,7 +242,7 @@ func branchLabelFocus(rows []sideRow, filter string) map[int]int {
 		if needle != "" {
 			lower := strings.ToLower(row.Label)
 			if at := strings.Index(lower, needle); at >= 0 {
-				result[i] = len([]rune(lower[:at])) + 1
+				result[i] = utf8.RuneCountInString(lower[:at]) + 1
 				continue
 			}
 		}
@@ -235,14 +256,9 @@ func branchLabelFocus(rows []sideRow, filter string) map[int]int {
 		p := groups[g]
 		if p.count == 0 {
 			p.first = row.Label
-			p.common = len([]rune(row.Label))
+			p.common = utf8.RuneCountInString(row.Label)
 		} else {
-			a, b := []rune(p.first), []rune(row.Label)
-			j := 0
-			for j < min(p.common, len(b)) && a[j] == b[j] {
-				j++
-			}
-			p.common = j
+			p.common = branchPrefixRunes(p.first, row.Label, p.common)
 		}
 		p.count++
 		groups[g] = p
@@ -253,7 +269,7 @@ func branchLabelFocus(rows []sideRow, filter string) map[int]int {
 				continue
 			}
 			p := groups[groupFor(row)]
-			if p.count > 1 && p.common < len([]rune(row.Label)) {
+			if p.count > 1 && p.common < utf8.RuneCountInString(row.Label) {
 				result[i] = p.common + 1
 			}
 		}

@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"github.com/egoist/mygo/ui"
+	"slices"
 	"unicode/utf8"
 	"xggit/internal/navigationui"
 	"xggit/internal/navigationview"
@@ -65,6 +66,7 @@ func (a *App) filePickerProjection(c *ui.Context) filePickerFrame {
 	if f.Loading {
 		f.Status = localize(c.Locale(), "正在读取版本文件…")
 	}
+	f.Rows = slices.Grow(f.Rows, len(v.Matches))
 	for _, m := range v.Matches {
 		head, tail := branchNameParts(m.Item.Path)
 		row := navigationview.FileRow{Path: m.Item.Path, Key: f.TargetKey + ":" + m.Item.ID, Head: head, Tail: tail}

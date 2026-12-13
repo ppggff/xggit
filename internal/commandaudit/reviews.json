@@ -6767,9 +6767,9 @@
       "reason": "H13：不可执行opaque key关联唯一原稳定请求及实际args，返回纯label/checked/disabled项，不接运行闭包。 F1 2026-11-14: Resolve required page at menu construction, never later from ambient foreground."
     },
     "internal/app/navigation_projection.go:*App.navigationPresentation": {
-      "digest": "c1cdab6e30963cd05df4189ba14e1d432773d844cf2a43da0d38144d048083f0",
+      "digest": "66cc55f3ea0444d2e04402aa2323143f75e4e9a69c62e69017bd5fe4739c65fc",
       "kind": "execution",
-      "reason": "只新增版本输入和路径输入的焦点提示词，文件选择的稳定动作及目标未变。"
+      "reason": "按现有图标和文本键数预留本帧容量，原有主题、翻译和输入提示不变。仍由值快照分离可写内容，不保留命令执行权。"
     },
     "internal/app/navigation_projection.go:*App.navigatorCandidateIdentity": {
       "digest": "08c51f3416f043082f1374889b62f8600e4742fee9ef3181ab06998750a8e3dc",
@@ -6778,8 +6778,8 @@
     },
     "internal/app/navigation_projection.go:*App.navigatorProjection": {
       "kind": "execution",
-      "digest": "0c077577f62e3c83a871329f7715f9125b42c60bf90e7461d5d7605e3909ddad",
-      "reason": "从完整候选派生短哈希说明与回车动作，不截断无障碍描述、候选键、导航目标或搜索来源。"
+      "digest": "5066c85c286d7290f9578912a6a4bc1f8d90c3c4362d5c23effd2c26fcf844a3",
+      "reason": "按现有类别和命中数准备本帧的列表与候选查询表，保留完整无障碍描述、可搜索来源、候选身份和菜单请求。投影不执行跳转或改变选择。"
     },
     "internal/app/navigation_projection.go:*App.navigatorScene": {
       "digest": "cc0f2e84856b07c39133a36e82245ce373bbcb3abdcc048abb3722eff68a3537",
@@ -6788,8 +6788,8 @@
     },
     "internal/app/navigation_projection.go:*App.sidebarProjection": {
       "kind": "execution",
-      "digest": "d798391ea2e23b712392c8fba1e96cee09bc8aecee77e6c46b0c7253a68a5635",
-      "reason": "原生侧栏每次投影独立核对引用和工作树，从已验证的行读取名称、同层差异和搜索锚点。保留原始引用目标与所属页，只发布值和语义请求。"
+      "digest": "98eb1dbb8af3ae7842358d57745ba2b71c04f6cee09ab74b53d3c6b47d1a3b00",
+      "reason": "按独立核对的侧栏行数准备本帧容量。原始名称、引用目标、同层差异、搜索锚点与页面身份仍来自对应行，只提交值和语义请求。"
     },
     "internal/app/navigation_projection.go:*App.sidebarScene": {
       "digest": "1c5de9ce9d4d40d380176929de604cd4942e018acf9c598cea545893e0138b68",
@@ -7048,8 +7048,8 @@
     },
     "internal/app/file_picker_host.go:*App.filePickerProjection": {
       "kind": "execution",
-      "digest": "ff15a7e1a7e2bd9d02ae69bf8ddd4210bbd207fbf9cd9184d067951ed79db8e8",
-      "reason": "版本框初始提示说明回车加载，候选、查询、选择及任务身份仍取同一文件选择会话。"
+      "digest": "d7d9d1358f28727da494dedc42415f5ca2735c952d69e29a0d8afe17530492ce",
+      "reason": "只按命中数预留本帧行容量。版本输入提示、查询、选择、候选路径、匹配字符位置和装载身份沿用原会话值，投影不发起读取。"
     },
     "internal/app/file_picker_host.go:*App.filePickerScene": {
       "digest": "aebdebd55f74dd9107e508dbc5a6a287c9239dba8eae3b759068022953e5b9be",
