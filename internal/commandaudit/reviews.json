@@ -13638,8 +13638,8 @@
     },
     "internal/app/navigator_sources.go:*App.collectNavigatorSources": {
       "kind": "execution",
-      "reason": "按仓库、页面、引用和命令数量预留候选位置。命令标题和禁用原因由本次观测提供，原始关键词和仓库归属来自对应注册描述，保留同 ID 合并、旧命令映射、过滤及目标身份。",
-      "digest": "0fe0da1a0c6f379d2006fa375eaf214f924018456ab720a883b9ca576290d982"
+      "reason": "按仓库、页面、引用和命令数量预留候选位置。命令标题和禁用原因由本次观测提供，原始关键词和仓库归属来自对应注册描述，保留同 ID 合并、旧命令映射、过滤及目标身份。 先按原页面顺序选择本次投影的提交，跳过重复的共享前缀和已遇见的对象名，再格式化候选。源记录指针只在本次准备中借用，收藏、最近与命令可用性仍按原身份合并。",
+      "digest": "a1cb00172f5cb655c99a4298dc6172a0d1cf390d2759c1dddf53a96f9b065749"
     },
     "internal/app/ui_commands.go:*App.builtinCommandSpec": {
       "kind": "execution",

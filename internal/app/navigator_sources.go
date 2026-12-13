@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"path/filepath"
 	"strings"
+
+	"xggit/internal/gitread"
 )
 
 func (a *App) navigatorSources() []navCandidate {
@@ -28,15 +30,8 @@ func (a *App) refreshNavigatorSource(n *navigatorState) {
 
 func (a *App) collectNavigatorSources(includeAllCommits bool) []navCandidate {
 	s := a.current()
-	capacity := 0
-	if s != nil && includeAllCommits {
-		// Different tabs often share most of their history. Reserve for the
-		// largest window and grow only for additional distinct commits.
-		for _, p := range s.pages.All() {
-			capacity = max(capacity, len(p.commits))
-		}
-	}
-	capacity += commandObservationCount() + len(a.commands.definitions.entries) + a.sessions.Len()
+	commits := a.navigatorCommitRows(s, includeAllCommits)
+	capacity := len(commits) + commandObservationCount() + len(a.commands.definitions.entries) + a.sessions.Len()
 	for _, owner := range a.sessions.All() {
 		capacity += owner.pages.Len()
 	}
@@ -142,7 +137,9 @@ func (a *App) collectNavigatorSources(includeAllCommits bool) []navCandidate {
 			}
 			add(navCandidate{Kind: r.Kind, Title: refLabel(r.Name), Detail: context + " · " + r.Name + " @ " + a.short(r.OID) + state, Target: r.Name, Owner: s})
 		}
-		a.addNavigatorCommits(s, context, includeAllCommits, add)
+		for _, co := range commits {
+			add(navCandidate{Kind: "commit", Title: a.short(co.OID) + " " + co.Subject(), Detail: context + " · " + co.OID + " · " + co.Author, Target: co.OID, Owner: s})
+		}
 		bookmarks := func(xs []Bookmark, star bool) {
 			for i, b := range xs {
 				v := navCandidate{Kind: b.Kind, Title: b.Label, Detail: context + " · " + b.Target + " · " + b.Path, Target: b.Target, Path: b.Path, Owner: s, Star: star, Recent: !star, Rank: 400 - i}
@@ -258,9 +255,12 @@ func (a *App) collectNavigatorSources(includeAllCommits bool) []navCandidate {
 	return out
 }
 
-// Only explicitly saved commits can appear before typing. Use their live
-// subjects when available, with the same first-page precedence as full search.
-func (a *App) addNavigatorCommits(s *session, context string, includeAll bool, add func(navCandidate)) {
+// Borrow rows for the duration of candidate construction only. Find the
+// first occurrence before formatting strings or sizing the full result.
+func (a *App) navigatorCommitRows(s *session, includeAll bool) []*gitread.Commit {
+	if s == nil {
+		return nil
+	}
 	wanted := map[string]bool{}
 	if !includeAll {
 		for _, bookmarks := range [][]Bookmark{a.prefs.Stars[s.repo.Identity()], a.prefs.Recent[s.repo.Identity()]} {
@@ -276,22 +276,56 @@ func (a *App) addNavigatorCommits(s *session, context string, includeAll bool, a
 			}
 		}
 		if len(wanted) == 0 {
-			return
+			return nil
 		}
 	}
+
+	// A second tab can expose a longer prefix of the same backing array.
+	// Keep just its new tail, without changing precedence across windows.
+	prefix := map[*gitread.Commit]int{}
+	var windows [][]gitread.Commit
+	capacity := len(wanted)
 	for _, p := range s.pages.All() {
-		for _, co := range p.commits {
-			if includeAll || wanted[co.OID] {
-				add(navCandidate{Kind: "commit", Title: a.short(co.OID) + " " + co.Subject(), Detail: context + " · " + co.OID + " · " + co.Author, Target: co.OID, Owner: s})
-				if !includeAll {
-					delete(wanted, co.OID)
-					if len(wanted) == 0 {
-						return
-					}
+		if len(p.commits) == 0 {
+			continue
+		}
+		first := &p.commits[0]
+		start := prefix[first]
+		if start >= len(p.commits) {
+			continue
+		}
+		prefix[first] = len(p.commits)
+		windows = append(windows, p.commits[start:])
+		if includeAll {
+			capacity = max(capacity, len(p.commits))
+		}
+	}
+	var seen map[string]bool
+	if includeAll && len(windows) > 1 {
+		seen = make(map[string]bool, capacity)
+	}
+	out := make([]*gitread.Commit, 0, capacity)
+	for _, window := range windows {
+		for i := range window {
+			co := &window[i]
+			if !includeAll {
+				if !wanted[co.OID] {
+					continue
 				}
+				delete(wanted, co.OID)
+			} else if seen != nil {
+				if seen[co.OID] {
+					continue
+				}
+				seen[co.OID] = true
+			}
+			out = append(out, co)
+			if !includeAll && len(wanted) == 0 {
+				return out
 			}
 		}
 	}
+	return out
 }
 
 func navPageType(kind string) string {
