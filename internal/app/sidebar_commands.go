@@ -54,9 +54,16 @@ func (a *App) cachedSidebarRows(s *session, refs *navigationReferences) sidebarR
 	if refs == nil {
 		refs = s.referenceLookup()
 	}
-	var scope map[string]bool
-	if sidebarMode(s) == "仅引用" {
+	// sidebarAllows also depends on whether this page follows the whole
+	// reference set, a selection or a fixed revision.
+	var scope any
+	switch sidebarMode(s) {
+	case "仅引用":
 		scope = s.current().scopeRefs
+	case "选定引用":
+		if s.current().dynamicReferences() {
+			scope = s.current().referenceMode
+		}
 	}
 	key := preferenceKey([]any{refs.token, s.current().repo.Path, s.current().repo.Head, s.current().repo.Branch, s.current().repo.Capability(gitread.CapWorkingTree).Available,
 		s.current().sideFilter, s.current().sideSort, s.current().sideMode, s.current().groupSort, s.current().collapsed, s.current().filterCollapsed,

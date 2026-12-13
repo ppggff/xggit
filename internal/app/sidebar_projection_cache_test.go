@@ -51,6 +51,82 @@ func TestSidebarOrderSharesOnlyMatchingSnapshots(t *testing.T) {
 	}
 }
 
+func TestSidebarSelectedModeInvalidatesOnScopeChange(t *testing.T) {
+	a, s := sidebarScaleFixture(1)
+	p := s.current()
+	p.sideMode = "选定引用"
+	p.collapsed = map[string]bool{"REMOTE / origin": false}
+	p.referenceMode = "all"
+	count := func() int {
+		n := 0
+		for _, r := range a.sideRows(s) {
+			if isReference(r) {
+				n++
+			}
+		}
+		return n
+	}
+	if n := count(); n != len(s.refs) {
+		t.Fatalf("all scope: %d", n)
+	}
+	full := a.sidebarProjectionToken(s)
+	p.referenceMode = "selected"
+	if n := count(); n != 0 || a.sidebarProjectionToken(s) == full {
+		t.Fatalf("empty selection reused all references: count=%d sameToken=%v", n, a.sidebarProjectionToken(s) == full)
+	}
+	p.included = map[string]bool{s.refs[0].Name: true}
+	if n := count(); n != 1 {
+		t.Fatalf("selected scope: %d", n)
+	}
+	selected := a.sidebarProjectionToken(s)
+	p.kind = "file"
+	if n := count(); n != 0 || a.sidebarProjectionToken(s) == selected {
+		t.Fatalf("fixed page reused selected references: count=%d", n)
+	}
+	p.kind = "history"
+	if n := count(); n != 1 {
+		t.Fatalf("dynamic scope lost: %d", n)
+	}
+
+	// This dependency is confined to the selected-only view.
+	p.sideMode = "全部"
+	all := a.sidebarProjectionToken(s)
+	p.referenceMode = "all"
+	if a.sidebarProjectionToken(s) != all {
+		t.Fatal("unrelated scope change invalidated unfiltered rows")
+	}
+}
+
+func TestSidebarSelectedModeFollowsHistoryScope(t *testing.T) {
+	a, p, wait, main, topic := referenceFixture(t)
+	s := a.current()
+	before := viewerFingerprint(t, p.repo.Path)
+	preferenceRun(t, a, "sidebar.configure", uiCommandArgs{Mode: "selected"})
+	sidebarRun(t, a, "tree.expand", uiCommandArgs{Tree: "sidebar", Expanded: uiBool(true)})
+	visible := func(ref string) bool {
+		return slices.ContainsFunc(a.sideRows(s), func(row sideRow) bool { return row.Target == ref && isReference(row) })
+	}
+	token := a.UIState().Repositories[0].Pages[0].Sidebar.Token
+	if !visible(main) || !visible(topic) {
+		t.Fatal("missing initial branches")
+	}
+	runScope(t, a, wait, "only", topic, nil)
+	if visible(main) || !visible(topic) {
+		t.Fatal("selected scope did not filter branches")
+	}
+	result := a.ExecuteUICommand(a.pageExportRequest("tree.expand", uiCommandArgs{Tree: "sidebar", Page: p.id, Expanded: uiBool(false), ProjectionToken: token}))
+	if result.Status != "rejected" || !visible(topic) {
+		t.Fatal("accepted expansion for stale scope", result.Status)
+	}
+	runScope(t, a, wait, "include", topic, uiBool(false))
+	if !visible(main) || !visible(topic) || p.referenceMode != "all" {
+		t.Fatal("last removal did not restore all branches")
+	}
+	if !reflect.DeepEqual(before, viewerFingerprint(t, p.repo.Path)) {
+		t.Fatal("scope navigation wrote the repository")
+	}
+}
+
 // A single command fence includes background pages. Validate reference changes
 // against the repository without merging page-owned views or command identities.
 func TestSidebarObservationRechecksLiveReferences(t *testing.T) {

@@ -121,7 +121,7 @@ Diff 行级现场标记的细线覆盖正文与行号槽，颜色随窗口主题
 
 侧栏条目选中框由页面保存的行键派生，默认无选中框。切换文件继续使用当前页的行键，换页和重启从对应页面恢复。侧栏导航使用 `sidebar.navigate`，已保存的行键可查询 `ui.state.repositories[].sidebarRequestedCursorKey`，`sidebarCursorKey` 返回键盘导航的有效起点。快捷操作与焦点变化保留已保存的行键。若当前视图过滤掉该行，键盘导航仍可从首行开始，选中框在原行重新可见时恢复显示。
 
-侧栏过滤、模式、排序、各组折叠和请求光标继续归当前页面。切文件保持原页取值，切页或重启直接恢复该页原值，不重放操作。未设置的远程组默认折起，过滤时沿用独立的折叠集合。排序副本、匹配数和有效光标均为运行时派生值，不增加设置。继续用 `sidebar.configure`、`sidebar.navigate`、`tree.expand` 和 `favorite.set`，从 `ui.state.repositories[].pages[].sidebar` 查询 `preferences`、`collapsed`、`filteredCollapsed`、`requestedCursor`、`cursor` 与 `token`。
+侧栏过滤、模式、排序、各组折叠和请求光标继续归当前页面。切文件保持原页取值，切页或重启直接恢复该页原值，不重放操作。未设置的远程组默认折起，过滤时沿用独立的折叠集合。“选定引用”根据页面是否跟随引用和 `history.scope` 的有效范围生成行，范围来源变化时旧的行令牌失效。排序副本、匹配数和有效光标均为运行时派生值，不增加设置。继续用 `sidebar.configure`、`sidebar.navigate`、`tree.expand` 和 `favorite.set`，从 `ui.state.repositories[].pages[].sidebar` 查询 `preferences`、`collapsed`、`filteredCollapsed`、`requestedCursor`、`cursor` 与 `token`。
 
 命令库的来源、类别、搜索、所选命令与草稿仍沿用原工作区状态和默认值，切仓库、页面或文件不丢失未保存草稿。恢复时只安装已有状态，不执行定义。内置命令摘要和按 ID 合并的临时目录仅在本次查询有效，不新增设置。沿用 `commands.library.open`、`commands.library.filter`、`commands.library.select`、`ui.commands` 以及 `ui.state` 的 `commandLibrary`、`commandDefinitions` 与 `commands`。
 
