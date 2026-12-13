@@ -546,8 +546,17 @@ func (r *Repo) Tree(ctx context.Context, rev string) ([]File, error) {
 }
 
 func parseTree(b []byte, prefix string) ([]File, error) {
-	var out []File
-	for _, row := range bytes.Split(b, []byte{0}) {
+	b = bytes.Trim(b, "\x00")
+	if len(b) == 0 {
+		return nil, nil
+	}
+
+	// A real record contains at least a 40-byte object name. Bound
+	// the reservation even for malformed output with repeated delimiters.
+	capacity := min(bytes.Count(b, []byte{0})+1, len(b)/40)
+	out := make([]File, 0, capacity)
+	var mode string
+	for row := range bytes.SplitSeq(b, []byte{0}) {
 		if len(row) == 0 {
 			continue
 		}
@@ -555,16 +564,29 @@ func parseTree(b []byte, prefix string) ([]File, error) {
 		if !ok {
 			return nil, errors.New("文件树格式错误")
 		}
-		f := strings.Fields(string(meta))
-		if len(f) != 4 {
+		var fields [4][]byte
+		n := 0
+		for field := range bytes.FieldsSeq(meta) {
+			if n == len(fields) {
+				return nil, errors.New("文件树字段错误")
+			}
+			fields[n] = field
+			n++
+		}
+		if n != len(fields) {
 			return nil, errors.New("文件树字段错误")
 		}
-		size, _ := strconv.ParseInt(f[3], 10, 64)
+		size, _ := strconv.ParseInt(string(fields[3]), 10, 64)
 		status := ""
-		if f[1] == "commit" {
+		if string(fields[1]) == "commit" {
 			status = "submodule"
 		}
-		out = append(out, File{Path: prefix + string(p), OID: f[2], Mode: f[0], Size: size, Status: status})
+		// Consecutive entries usually have the same mode. Detach all
+		// retained strings from the command output before it is released.
+		if string(fields[0]) != mode {
+			mode = string(fields[0])
+		}
+		out = append(out, File{Path: prefix + string(p), OID: string(fields[2]), Mode: mode, Size: size, Status: status})
 	}
 	return out, nil
 }
