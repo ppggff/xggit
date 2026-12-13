@@ -20,7 +20,7 @@ func (p *pane) control(c *ui.Context, v historyview.Values, control historyview.
 		b.Background(c.Theme().SurfaceHover)
 	}
 	b.Children(func() {
-		if control.Key != "" && control.Key == v.Compare.Key {
+		if control.Key != "" && control.Key == v.Compare.Key && v.FixedComparison {
 			arrow := "▸ "
 			if v.ComparisonOpen {
 				arrow = "▾ "

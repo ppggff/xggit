@@ -2,7 +2,7 @@ package app
 
 import (
 	"fmt"
-	"path/filepath"
+
 	"sort"
 	"strings"
 	"xggit/internal/viewui"
@@ -75,12 +75,17 @@ func (a *App) buildSidebarRows(s *session, refs []gitread.Ref) []sideRow {
 	}
 
 	header("WORKTREES")
+	names := worktreeDisplayNames(s.worktrees)
 	for _, w := range sortedWorktrees(s) {
 		prefix := ""
 		if w.Path == s.repo.Path {
 			prefix = "HEAD · "
 		}
-		add(prefix+filepath.Base(w.Path)+" · "+refLabel(w.Branch), "worktree", w.Head, w.Path)
+		label := names[w.Path]
+		if branch := refLabel(w.Branch); branch != "" {
+			label += " · " + branch
+		}
+		add(prefix+label, "worktree", w.Head, w.Path)
 	}
 	for _, group := range []struct{ kind, label string }{{"branch", "BRANCHES"}, {"remote", "REMOTES"}, {"tag", "TAGS"}} {
 		if group.kind == "remote" {

@@ -1,0 +1,184 @@
+package app
+
+import (
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/egoist/mygo/ui"
+	"xggit/internal/gitread"
+)
+
+func TestComparisonPolishWorktreeSuffixes(t *testing.T) {
+	trees := []gitread.Worktree{{Path: "/client-a/src/project"}, {Path: "/client-b/src/project"}, {Path: "/client-c/project"}, {Path: "/client-a/docs"}}
+	names := worktreeDisplayNames(trees)
+	for i, want := range []string{"client-a/src/project", "client-b/src/project", "client-c/project", "docs"} {
+		if names[trees[i].Path] != want {
+			t.Fatal(names)
+		}
+	}
+	a, p, _ := readingFixture(t)
+	s := a.current()
+	s.worktrees = trees
+	p.sideFilter = "client-b"
+	found := 0
+	for _, row := range a.buildSidebarRows(s, nil) {
+		if row.Kind == "worktree" {
+			found++
+			if row.Label != names[trees[1].Path] || row.Path != trees[1].Path {
+				t.Fatal(row)
+			}
+		}
+	}
+	if found != 1 {
+		t.Fatal("worktree filter", found)
+	}
+	for _, b := range commitBadges(s)[""] {
+		if b.label != "WT: "+names[b.path] {
+			t.Fatal(b)
+		}
+	}
+}
+
+func TestComparisonPolishHiddenCursorReveal(t *testing.T) {
+	a, p, merge, side, wait := historyGraphFixture(t)
+	readRun(t, a, wait, "history.select", uiCommandArgs{Mode: "replace", Commits: []string{side}, Cursor: side})
+	body, path, seq := p.body, p.currentPath, p.detailJob.seq
+	readRun(t, a, wait, "history.fold", uiCommandArgs{Mode: "collapse", Target: merge})
+	tt := ui.NewTester(a.view, 995, 620)
+	settleKeyboard(tt)
+	if !tt.HasText("含当前选择") {
+		t.Fatal("missing owner marker")
+	}
+	if err := tt.Click("当前选择已折叠 · 展开定位"); err != nil {
+		t.Fatal(err)
+	}
+	settleKeyboard(tt)
+	if p.row < 0 || p.historyRevealIndex != p.row || historyGraphCursor(p) != side || p.folds[merge] || p.currentPath != path || p.body != body || p.detailJob.seq != seq || tt.HasText("含当前选择") {
+		t.Fatal("reveal replaced or lost current detail", a.error)
+	}
+	if r := a.ExecuteUICommand(a.pageCommandRequest("history.fold", string(commandArguments(uiCommandArgs{Mode: "reveal"})))); r.Error == nil {
+		t.Fatal("allowed stale reveal")
+	}
+}
+
+func TestComparisonPolishPartialFindAndEmptyCommit(t *testing.T) {
+	a, p, wait := historyLoadFixture(t)
+	readRun(t, a, wait, "history.find", uiCommandArgs{Mode: "locate", Query: uiText("First")})
+	tt := ui.NewTester(a.view, 1040, 653)
+	settleKeyboard(tt)
+	if !tt.HasText("已加载 2 条中无匹配") || !tt.HasText("此提交没有文件变更") {
+		t.Fatal("ambiguous scope", tt.Texts())
+	}
+	readRun(t, a, wait, "history.load", uiCommandArgs{Mode: "all"})
+	settleKeyboard(tt)
+	if !tt.HasText("1 处") || tt.HasText("已加载 2 条中无匹配") {
+		t.Fatal("stale locate status")
+	}
+	readRun(t, a, wait, "history.select", uiCommandArgs{Mode: "replace", Commits: []string{p.commits[len(p.commits)-1].OID}})
+	settleKeyboard(tt)
+	if tt.HasText("此提交没有文件变更") || p.currentPath == "" {
+		t.Fatal("empty state survived a normal commit")
+	}
+}
+
+func TestComparisonPolishDelayedRead(t *testing.T) {
+	a, p, queue := historyReadFixture(t)
+	tt := ui.NewTester(a.view, 980, 590)
+	settleKeyboard(tt)
+	r := selectHistory(t, a, p, uiCommandArgs{Mode: "replace", Commits: []string{p.commits[1].OID}})
+	p.detailJob.started = time.Now().Add(-time.Second)
+	settleKeyboard(tt)
+	label := "暂显上次内容 · 正在读取 First"
+	if !tt.HasText(label) {
+		t.Fatal("missing delayed target")
+	}
+	if done := finishHistorySelection(t, a, queue, r); done.Status != "completed" {
+		t.Fatal(done)
+	}
+	settleKeyboard(tt)
+	if tt.HasText(label) {
+		t.Fatal("pending label survived completion")
+	}
+}
+
+func TestComparisonPolishCompactScopeAndRestore(t *testing.T) {
+	a, p, queue := historyReadFixture(t)
+	wait := func(r UICommandResult) UICommandResult { return finishHistorySelection(t, a, queue, r) }
+	old, next := p.commits[1], p.commits[0]
+	readRun(t, a, wait, "history.select", uiCommandArgs{Mode: "replace", Commits: []string{old.OID, next.OID}})
+	readRun(t, a, wait, "comparison.pin", uiCommandArgs{})
+	q := a.current().current()
+	height := a.prefs.History
+	tt := ui.NewTester(a.view, 800, 545)
+	settleKeyboard(tt)
+	click := func(label string) {
+		t.Helper()
+		if err := tt.Click(label); err != nil {
+			t.Fatal(err)
+		}
+		settleKeyboard(tt)
+	}
+	if comparisonOptions(q).History.Compact {
+		t.Fatal("compact default")
+	}
+	click("紧凑显示")
+	readRun(t, a, wait, "layout.panel", uiCommandArgs{Panel: "commit-info", Visible: uiBool(true)})
+	settleKeyboard(tt)
+	click("展开完整记录")
+	if !comparisonOptions(q).Metadata || !comparisonOptions(q).History.Compact || height != a.prefs.History || p.comparisonCompact {
+		t.Fatal("unscoped presentation", a.error)
+	}
+	decoded := decodeAppSavedPage(encodeAppSavedPage(capturePage(q)))
+	if !decoded.ComparisonMetadata || !decoded.ComparisonCompact {
+		t.Fatal("wire snapshot lost panel choices")
+	}
+	restored := restorePresentationPage(t, q)
+	if !restored.comparisonCompact || !restored.comparisonMetadata || !restored.infoOpen {
+		t.Fatal("restored panel choices lost")
+	}
+	click("收起完整记录")
+	click("提交差距")
+	for a.comparisonHistoryRead.job.busy {
+		fileSelectionApply(t, queue)
+	}
+	settleKeyboard(tt)
+	var history historyFrame
+	var detail detailFrame
+	ui.NewTester(func(c *ui.Context) {
+		history = a.projectHistory(c, a.current(), q)
+		detail = a.projectDetail(c, a.current(), q, true)
+	}, 800, 545)
+	if detail.workspace.CompactHistory || !q.comparisonCompact || !q.comparisonHistoryOpen || height != a.prefs.History {
+		t.Fatal("gap must use the original height")
+	}
+	if history.model.Count() == 0 {
+		t.Fatal("missing comparison rows")
+	}
+	for i := 0; i < history.model.Count(); i++ {
+		row := history.model.Row(i)
+		if row.ComparisonSide == "" {
+			t.Fatal("lost side", row.Subject)
+		}
+	}
+	narrow := ui.NewTester(func(c *ui.Context) { a.bindDiagnosticServices(c); a.historyView(c, a.current(), q) }, 310, 253)
+	settleKeyboard(narrow)
+	if err := narrow.Click("范围"); err != nil {
+		t.Fatal(err)
+	}
+	if err := narrow.ChooseMenuItem("显示共同提交"); err != nil {
+		t.Fatal(err, narrow.Menu())
+	}
+	settleKeyboard(narrow)
+	if !q.comparisonCommon || !q.comparisonCompact || !q.comparisonHistoryOpen {
+		t.Fatal("narrow menu did not use the active comparison", a.error)
+	}
+	readRun(t, a, wait, "page.activate", uiCommandArgs{Page: p.id})
+	readRun(t, a, wait, "comparison.pin", uiCommandArgs{})
+	var header pageHeaderFrame
+	ui.NewTester(func(c *ui.Context) { header = a.projectPageHeader(c, a.current()) }, 1000, 600)
+	tabs := header.model.Tabs()
+	if len(tabs) != 3 || tabs[1].Title == tabs[2].Title || !strings.Contains(tabs[1].Title, "→") || !strings.Contains(tabs[1].Tooltip, old.OID) {
+		t.Fatal("ambiguous comparison tabs", len(tabs))
+	}
+}

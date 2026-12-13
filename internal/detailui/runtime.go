@@ -167,7 +167,12 @@ func RenderWorkspace(c *ui.Context, v detailview.Workspace) (Slots, Report) {
 			s.History = ui.Column(c).Fill()
 			return
 		}
-		if v.HasHistory && !v.DetailFocus {
+		if v.HasHistory && !v.DetailFocus && v.CompactHistory {
+			// This page-local presentation never publishes a global splitter size.
+			s.History = ui.Column(c).FillWidth().Height(116).Shrink(0)
+			ui.Box(c).FillWidth().Height(1).Background(c.Theme().Border).Shrink(0)
+			s.Detail = ui.Column(c).Fill().MinHeight(0)
+		} else if v.HasHistory && !v.DetailFocus {
 			height := v.History
 			if h := root.Bounds().H; h > 0 && h < 520 {
 				height = min(height, max(float32(100), (h-32)/2))
@@ -342,7 +347,9 @@ func (r *Runtime) RenderDetail(c *ui.Context, frame detailview.Snapshot) (Slots,
 			} else {
 				leading()
 			}
-			if v.OID != "" && v.Swap.Key == "" && !(compactStash && measuredWidth < 385) {
+			if v.PendingLabel != "" {
+				ui.Text(c, v.PendingLabel).FontSize(11).TextColor(c.Theme().TextMuted).Tooltip(v.PendingLabel).SingleLine().Ellipsis("…").Grow(1).MinWidth(0).Shrink(1)
+			} else if v.OID != "" && v.Swap.Key == "" && !(compactStash && measuredWidth < 385) {
 				viewui.Typeface(ui.Text(c.Key("subject"), v.Subject).Selectable().Bold(), v.Font, v.FontSize).SingleLine().Ellipsis("…").MinWidth(0).Shrink(1).Grow(1).Tooltip(v.Message)
 				if area.Bounds().W >= 850 {
 					viewui.Typeface(ui.Text(c.Key("author-compact"), v.Author).FontSize(10), v.Font, v.FontSize).Selectable().ContextMenu(func(m *ui.Menu) { m.EditItems(); m.Separator(); r.menu(c, m, frame, "author", &report) }).SingleLine().MaxWidth(100).TextColor(c.Theme().TextMuted).Tooltip(v.AuthorTooltip)
@@ -384,6 +391,22 @@ func (r *Runtime) RenderDetail(c *ui.Context, frame detailview.Snapshot) (Slots,
 			if v.Error != "" {
 				ui.Text(c, v.Error).SingleLine().Ellipsis("…").FillWidth().TextColor(c.Theme().Danger).Padding(5).Tooltip(v.Error)
 			}
+			if v.EmptyChanges != "" {
+				ui.Column(c).Fill().AlignItems(ui.Center).Justify(ui.Center).Gap(10).Children(func() {
+					ui.Text(c, v.EmptyChanges).TextColor(c.Theme().TextMuted)
+					ui.Row(c).Gap(8).Children(func() {
+						if v.Info.Key != "" && !v.InfoOpen && ui.Button(c.Key("empty-info"), v.Info.Label).Disabled(v.Info.Disabled).Clicked() {
+							emit(&report, v.Info.Key, "button")
+						}
+						for _, item := range frame.Choices("mode") {
+							if !item.Selected && ui.Button(c.Key("empty-tree"), item.Label).Disabled(item.Disabled).Clicked() {
+								emit(&report, item.Key, "button")
+							}
+						}
+					})
+				})
+				return
+			}
 			if v.ListOnly {
 				s.Files = ui.Column(c.Key("files-only")).Fill()
 				return
@@ -407,15 +430,56 @@ func (r *Runtime) RenderDetail(c *ui.Context, frame detailview.Snapshot) (Slots,
 		if height == 0 {
 			height = min(float32(220), max(float32(100), area.Bounds().H*.35))
 		}
-		infoSlot, bodySlot := split(c, "commit-info", v.Scene, v.Token, height, v.CommitInfoHeight, true, &report)
+		var infoSlot, bodySlot ui.Element
+		if v.Metadata.Key != "" && !v.Metadata.Selected {
+			infoSlot = ui.Column(c).FillWidth().Height(88).Shrink(0)
+			ui.Box(c).FillWidth().Height(1).Background(c.Theme().Border).Shrink(0)
+			bodySlot = ui.Column(c).Fill().MinHeight(0)
+		} else {
+			infoSlot, bodySlot = split(c, "commit-info", v.Scene, v.Token, height, v.CommitInfoHeight, true, &report)
+		}
 		infoSlot.Children(func() {
 			ui.Scroll(c.Key(v.DocumentID)).Label(frame.Text("info-body")).TrackScroll(&p.scroll).Fill().MinHeight(0).Padding(5, 8).Selectable().Children(func() {
 				if v.Swap.Key != "" {
+					// Keep both summaries together before the selectable, unabridged records.
+					for i, item := range v.ComparedInfo {
+						ui.Row(c).FillWidth().Height(22).Gap(7).AlignItems(ui.Center).Children(func() {
+							ui.Text(c, v.Compared[i].Side).FontSize(10).Border(1, c.Theme().Border).Padding(1, 4).Radius(3).Shrink(0)
+							ui.Text(c, v.Compared[i].Hash).Font("monospace").FontSize(11).TextColor(c.Theme().TextMuted).Tooltip(v.Compared[i].OID).Shrink(0)
+							ui.Text(c, v.Compared[i].Subject).Bold().SingleLine().Ellipsis("…").MinWidth(0).Grow(1).Shrink(1).Tooltip(item.Title)
+							if v.Compared[i].Subject != "" && len(item.Info.Author) > 0 {
+								ui.Text(c, item.Author).MaxWidth(100).FontSize(11).TextColor(c.Theme().TextMuted).SingleLine().Ellipsis("…").Tooltip(item.Author)
+								if measuredWidth >= 460 {
+									ui.Text(c, item.Date).FontSize(11).TextColor(c.Theme().TextMuted).Shrink(0)
+								}
+							}
+						})
+					}
+					if v.Metadata.Key != "" {
+						ui.Row(c).AlignItems(ui.Center).Margin(4, 0).Children(func() {
+							arrow := "▸ "
+							if v.Metadata.Selected {
+								arrow = "▾ "
+							}
+							button := ui.ButtonBase(c.Key("comparison-metadata")).Role(ui.RoleButton).Label(v.Metadata.Label).Disabled(v.Metadata.Disabled).Padding(3, 4).Radius(3)
+							if button.Hovered() || button.FocusVisible() {
+								button.Background(c.Theme().SurfaceHover)
+							}
+							button.Children(func() { ui.Text(c, arrow+v.Metadata.Label).FontSize(11).TextColor(c.Theme().TextMuted) })
+							if button.Clicked() {
+								emit(&report, v.Metadata.Key, "button")
+							}
+						})
+						if !v.Metadata.Selected {
+							return
+						}
+					}
+					ui.Box(c).FillWidth().Height(1).Margin(5, 0).Background(c.Theme().Border)
 					for i, item := range v.ComparedInfo {
 						if i > 0 {
 							ui.Box(c).FillWidth().Height(1).Margin(8, 0).Background(c.Theme().Border)
 						}
-						ui.Text(c, item.Title).Bold().FillWidth()
+						ui.Text(c, v.Compared[i].Side).Bold().FontSize(11).TextColor(c.Theme().TextMuted)
 						for _, line := range [][]ui.Span{item.Info.OID, item.Info.Author, item.Info.Committer} {
 							if len(line) == 0 {
 								continue

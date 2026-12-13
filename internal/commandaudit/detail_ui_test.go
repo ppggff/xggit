@@ -15,6 +15,7 @@ func TestDetailUIPackagesRejectAuthoritySharedValuesAndSlotEscapes(t *testing.T)
 		{"internal/detailui/helper.go", `func New(callback func())*Runtime{return nil}`, "API leaks writable authority or callback"},
 		{"internal/detailui/helper.go", `func helper(c *ui.Context){_=c.Services}`, "executes outside semantic report"},
 		{"internal/detailui/helper.go", `type Source=App`, "aliases authority"},
+		{"internal/detailview/helper.go", `type Values struct{Metadata *Control}`, "projection or report leaks authority"},
 		{"internal/detailview/helper.go", `type Snapshot struct{Owner *App}`, "projection or report leaks authority"},
 		{"internal/detailview/helper.go", `type ComparisonHistoryRow struct{Edges []func()}`, "projection or report leaks authority"},
 		{"internal/detailview/helper.go", `func(s Snapshot)Parents()[]Parent{return s.parents}`, "native scope or detached value guard missing"},

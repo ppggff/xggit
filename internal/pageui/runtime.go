@@ -79,6 +79,13 @@ func emit(report *Report, key, source string) {
 }
 func (r *Runtime) compactPageTabs(c *ui.Context, frame pageview.Header, tabs []pageview.Tab, active int, report *Report) {
 	v := frame.Values()
+	tip := tabs[active].Title
+	if tabs[active].Tooltip != "" {
+		tip += "\n" + tabs[active].Tooltip
+	}
+	if v.Notice != "" {
+		tip += "\n" + v.Notice
+	}
 	menu := ui.MenuButton(c.Key(struct{ Scene, Roster string }{v.Scene, v.TabsIdentity}), tabs[active].Title, func(m *ui.Menu) {
 		chosen := -1
 		for i, tab := range tabs {
@@ -99,7 +106,7 @@ func (r *Runtime) compactPageTabs(c *ui.Context, frame pageview.Header, tabs []p
 		}
 		report.Actions = append(report.Actions, Action{Scene: scope.Scene, Token: scope.Token, Key: original[chosen].ActivateKey, Source: "menu"})
 	}).Height(max(24, v.FontSize+10)).Padding(2, 7).Gap(4).AlignItems(ui.Center).MaxWidth(200).MinWidth(0).Shrink(1).Clip().
-		Tooltip(tabs[active].Title + "\n" + v.Notice)
+		Tooltip(tip)
 	viewui.Typeface(menu, v.Font, v.FontSize)
 	if v.MenuDecorated {
 		menu.Border(1, v.MenuBorder)
@@ -218,6 +225,9 @@ func (r *Runtime) RenderHeader(c *ui.Context, frame pageview.Header) Report {
 			} else if len(tabs) > 0 {
 				slot := viewui.TypefaceColumn(c.Key("page-tabs-scroll"), v.Font, v.FontSize).Grow(1).Basis(0).MinWidth(0).Shrink(1)
 				control, candidate, doubleClick := viewui.ScrollingTabs(c, slot, v.TabsIdentity, active, names, true, func(tab ui.Element, i int) {
+					if tabs[i].Tooltip != "" {
+						tab.Tooltip(tabs[i].Tooltip)
+					}
 					tab.ContextMenu(func(m *ui.Menu) { r.pageTabMenu(m, v.Token, tabs[i], &report) })
 				})
 				if doubleClick == active {

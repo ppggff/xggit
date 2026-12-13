@@ -228,6 +228,8 @@ type AppSavedPage struct {
 
 	OtherFilesMode        *AppFilesModeReading `json:",omitempty"`
 	ComparisonOnly        bool                 `json:",omitempty"`
+	ComparisonCompact     bool                 `json:",omitempty"`
+	ComparisonMetadata    bool                 `json:",omitempty"`
 	ComparisonHistoryOpen bool                 `json:",omitempty"`
 	ComparisonCommon      bool                 `json:",omitempty"`
 	ComparisonFileHistory bool                 `json:",omitempty"`

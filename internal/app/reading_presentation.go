@@ -333,6 +333,16 @@ func (a *App) readingPresentationPlan(id string, args uiCommandArgs, p *page) (b
 				return fail("请先选择提交")
 			}
 			before.Visible = p.infoOpen
+		case "comparison-metadata":
+			if !p.explicitCommitComparison() || !p.infoOpen || detailTargetPending(p) {
+				return fail("请先展开比较信息")
+			}
+			before.Visible = p.comparisonMetadata
+		case "comparison-compact":
+			if _, _, ok := p.comparisonListPair(); p.kind != "compare" || !ok {
+				return fail("当前页面没有可读取的比较历史")
+			}
+			before.Visible = p.comparisonCompact
 		case "comparison-items":
 			if p.comparisonInspection != nil {
 				return fail("请先返回比较")
@@ -398,6 +408,10 @@ func (a *App) readingPresentationPlan(id string, args uiCommandArgs, p *page) (b
 				}
 			case "commit-info":
 				p.infoOpen = *args.Visible
+			case "comparison-metadata":
+				p.comparisonMetadata = *args.Visible
+			case "comparison-compact":
+				p.comparisonCompact = *args.Visible
 			case "comparison-items":
 				p.comparisonOnly = *args.Visible
 			case "comparison-history", "comparison-common", "comparison-file-history":

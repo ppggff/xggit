@@ -56,6 +56,8 @@ type savedPage struct {
 
 	OtherFilesMode        *workspacesnapshot.AppFilesModeReading `json:",omitempty"`
 	ComparisonOnly        bool                                   `json:",omitempty"`
+	ComparisonCompact     bool                                   `json:",omitempty"`
+	ComparisonMetadata    bool                                   `json:",omitempty"`
 	ComparisonHistoryOpen bool                                   `json:",omitempty"`
 	ComparisonCommon      bool                                   `json:",omitempty"`
 	ComparisonFileHistory bool                                   `json:",omitempty"`
@@ -69,6 +71,8 @@ func capturePage(p *page) savedPage {
 			inputs.ComparisonFind = p.comparisonFind
 			v.Inputs = &inputs
 		}
+		v.ComparisonCompact = p.comparisonCompact
+		v.ComparisonMetadata = p.comparisonMetadata
 		v.ComparisonHistoryOpen, v.ComparisonCommon, v.ComparisonFileHistory = p.comparisonHistoryOpen, p.comparisonCommon, p.comparisonFileHistory
 		return v
 	}
@@ -95,6 +99,8 @@ func capturePage(p *page) savedPage {
 	v := savedPage{Collaboration: p.savedCollaborationView(), RelatedOrigin: p.relatedOrigin, RequestedQuery: savedRequestedQuery(p), AppliedFilter: cloneFilterState(p.appliedFilter), ReadingOptions: encodePageReadingOptions(p.readingOptions), Sidebar: capturePageSidebar(p), ReferenceMode: p.referenceMode, Included: cloneFlags(p.included), Hidden: cloneFlags(p.hidden), FailedQuery: failedQuery(p), BlameLine: selectedBlameLine(p), DetailFocus: p.detailFocus, DiffContext: p.diffContext, SearchApplied: p.searchReading.index != nil, LoadedCount: len(p.commits), AppliedSearch: p.searchReading.text, AppliedSearchRegexp: p.searchReading.regexp, Inputs: captureInputs(p), Reading: reading, PageID: p.id, ArtifactKind: p.artifactKind, SearchSubset: slices.Clone(p.searchSubset), SearchRegexp: p.searchRegexp, FilesHidden: p.filesHidden, DetailsHidden: p.detailsHidden, TreeCollapsed: p.treeCollapsed, WholeTree: p.wholeTree, FlatFiles: p.flatFiles, Notice: p.notice, SearchKind: p.queryKind, SearchText: p.queryText, Selected: slices.Collect(p.selected.All()), OpenDirs: openDirs, TopCommit: top, Path: p.repo.Location(), Title: p.title, Kind: p.kind, Query: q, Commit: p.commit.OID, Comparison: p.comparison, CurrentPath: p.currentPath, SourceRev: p.sourceRev, Scope: p.scope, FileFilter: p.fileFilter, Mode: p.mode, Preview: p.preview, Side: p.side, Parent: p.parent, StashPart: p.stashPart, BlameRow: p.blameRow, OnlyFile: p.onlyFile, FullContext: p.fullContext, InfoOpen: p.infoOpen, Folds: maps.Clone(p.folds)}
 	v.OtherFilesMode = p.savedOtherFilesMode(1 - p.mode)
 	v.ComparisonOnly = hasHistory(p) && p.comparisonOnly && p.explicitCommitComparison()
+	v.ComparisonCompact = p.comparisonCompact
+	v.ComparisonMetadata = p.comparisonMetadata
 	v.ComparisonHistoryOpen, v.ComparisonCommon, v.ComparisonFileHistory = p.comparisonHistoryOpen, p.comparisonCommon, p.comparisonFileHistory
 	if p.selectionPending || !detailFileBelongsToSelection(p) {
 		v.CurrentPath, v.SourceRev, v.Preview = "", "", 0
@@ -163,6 +169,8 @@ func applyPageInputs(p *page, v savedPage) {
 	}
 	p.comparison, p.scope, p.mode, p.preview, p.side, p.parent = v.Comparison, v.Scope, v.Mode, v.Preview, v.Side, v.Parent
 	p.comparisonOnly = hasHistory(p) && v.ComparisonOnly && p.explicitCommitComparison()
+	p.comparisonCompact = p.kind == "compare" && v.ComparisonCompact
+	p.comparisonMetadata = v.ComparisonMetadata
 	p.comparisonHistoryOpen, p.comparisonCommon, p.comparisonFileHistory = v.ComparisonHistoryOpen, v.ComparisonCommon, v.ComparisonFileHistory
 	p.otherFilesMode = nil
 	if other := v.OtherFilesMode; other != nil && (other.Mode == 0 || other.Mode == 1) && other.Mode != p.mode {

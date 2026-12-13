@@ -367,6 +367,8 @@ func encodeAppSavedPage(v savedPage) workspacesnapshot.AppSavedPage {
 	out.OpenDirs = snapshotSlice(v.OpenDirs, func(v0 string) string { return v0 })
 	out.OtherFilesMode = cloneFilesModeReading(v.OtherFilesMode)
 	out.ComparisonOnly = v.ComparisonOnly
+	out.ComparisonCompact = v.ComparisonCompact
+	out.ComparisonMetadata = v.ComparisonMetadata
 	out.ComparisonHistoryOpen, out.ComparisonCommon, out.ComparisonFileHistory = v.ComparisonHistoryOpen, v.ComparisonCommon, v.ComparisonFileHistory
 	out.TopCommit = v.TopCommit
 	out.Path = v.Path
@@ -428,6 +430,8 @@ func decodeAppSavedPage(v workspacesnapshot.AppSavedPage) savedPage {
 	out.OpenDirs = snapshotSlice(v.OpenDirs, func(v0 string) string { return v0 })
 	out.OtherFilesMode = cloneFilesModeReading(v.OtherFilesMode)
 	out.ComparisonOnly = v.ComparisonOnly
+	out.ComparisonCompact = v.ComparisonCompact
+	out.ComparisonMetadata = v.ComparisonMetadata
 	out.ComparisonHistoryOpen, out.ComparisonCommon, out.ComparisonFileHistory = v.ComparisonHistoryOpen, v.ComparisonCommon, v.ComparisonFileHistory
 	out.TopCommit = v.TopCommit
 	out.Path = v.Path

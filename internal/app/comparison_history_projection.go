@@ -118,21 +118,23 @@ func comparisonHistoryControls(f *historyFrame, v *historyview.Values, rows hist
 		v.LoadControls = []historyview.Control{back}
 	}
 	v.Empty, v.Count, v.SelectionWarning = "", "", ""
+	v.FixedComparison = true
 	label := "提交差距"
 	if p.comparisonHistoryOpen {
 		label = "收起提交差距"
 	}
 	v.Compare = f.control(f.tr(label), "", "layout.panel", uiCommandArgs{Panel: "comparison-history", Visible: uiBool(!p.comparisonHistoryOpen)}, false, false)
 	if !p.comparisonHistoryOpen {
+		v.Compact = f.control(f.tr("紧凑显示"), "", "layout.panel", uiCommandArgs{Panel: "comparison-compact", Visible: uiBool(!p.comparisonCompact)}, false, p.comparisonCompact)
 		return
 	}
 
 	status := p.comparisonHistoryObservation()
 	path, _ := p.comparisonListFile()
-	v.LoadControls = append(v.LoadControls,
+	v.ScopeControls = []historyview.Control{
 		f.control(f.tr("显示共同提交"), "", "layout.panel", uiCommandArgs{Panel: "comparison-common", Visible: uiBool(!p.comparisonCommon)}, p.comparisonFileHistory || status.Limited, p.comparisonCommon && !p.comparisonFileHistory && !status.Limited),
 		f.control(f.tr("只看当前文件"), "", "layout.panel", uiCommandArgs{Panel: "comparison-file-history", Visible: uiBool(!p.comparisonFileHistory)}, path == "" && !p.comparisonFileHistory, p.comparisonFileHistory),
-	)
+	}
 	switch status.Status {
 	case "no-file":
 		v.Empty = f.tr("选择文件以筛选比较历史")
@@ -142,6 +144,8 @@ func comparisonHistoryControls(f *historyFrame, v *historyview.Values, rows hist
 		v.Empty = f.tr("正在读取比较历史…")
 	case "ready":
 		v.SelectionWarning = fmt.Sprintf(f.tr("旧侧独有 %d · 新侧独有 %d"), status.OldCount, status.NewCount)
+		v.ComparisonCount = fmt.Sprintf(f.tr("旧 %d · 新 %d"), status.OldCount, status.NewCount)
+		v.ComparisonPath = status.Path
 		if status.Path != "" {
 			v.SelectionWarning += " · " + status.Path
 		}
@@ -153,7 +157,8 @@ func comparisonHistoryControls(f *historyFrame, v *historyview.Values, rows hist
 			notices = append(notices, fmt.Sprintf(f.tr("图中显示前 %d 个独有提交"), gitread.ComparisonHistoryLimit))
 		}
 		if len(notices) > 0 {
-			v.SelectionWarning += " · " + strings.Join(notices, " · ")
+			v.ComparisonNotice = strings.Join(notices, " · ")
+			v.SelectionWarning += " · " + v.ComparisonNotice
 		}
 	}
 }

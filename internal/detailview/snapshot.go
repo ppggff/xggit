@@ -29,6 +29,7 @@ type Icon struct {
 }
 type Label struct{ Key, Text string }
 type Workspace struct {
+	CompactHistory                                    bool
 	MarkLayers                                        []int
 	Scene, Token, Notice, RestorePath, RestoreError   string
 	Restoring, HasHistory, DetailsHidden, DetailFocus bool
@@ -38,9 +39,10 @@ type ComparisonRow struct {
 	Side, Hash, OID, Subject string
 }
 type ComparisonInfo struct {
-	Title   string
-	Parents []string
-	Info    CommitInfo
+	Author, Date string
+	Title        string
+	Parents      []string
+	Info         CommitInfo
 }
 type IdentityLine struct{ Role, Name, Date, Full string }
 type CommitInfo struct {
@@ -60,6 +62,8 @@ func (v CommitInfo) clone() CommitInfo {
 }
 
 type Values struct {
+	Metadata                                                                                              Control
+	PendingLabel, EmptyChanges                                                                            string
 	Font                                                                                                  string
 	FontSize                                                                                              float32
 	CommitInfo                                                                                            CommitInfo

@@ -37,7 +37,7 @@ func historyUISource(r *Report, rel string, file *ast.File) {
 		}
 	}
 	for _, decl := range file.Decls {
-		if fn, ok := decl.(*ast.FuncDecl); rowModel && ok && fn.Name.Name == "NewCommitRows" && !strings.Contains(nodePublicationText(fn.Body), "style.Shared = maps.Clone(style.Shared)") {
+		if fn, ok := decl.(*ast.FuncDecl); rowModel && ok && fn.Name.Name == "NewCommitRows" && (!strings.Contains(nodePublicationText(fn.Body), "style.Shared = maps.Clone(style.Shared)") || !strings.Contains(nodePublicationText(fn.Body), "style.Sides = slices.Clone(style.Sides)")) {
 			issue("comparison styling shares mutable row state")
 		}
 		fn, _ := decl.(*ast.FuncDecl)

@@ -117,6 +117,7 @@ func (v *comparisonHistoryResult) buildGraph() {
 }
 
 type UIComparisonHistory struct {
+	Compact    bool   `json:"compact"`
 	Open       bool   `json:"open"`
 	ShowCommon bool   `json:"showCommon"`
 	FilterFile bool   `json:"filterFile"`
@@ -134,7 +135,7 @@ func (p *page) comparisonHistoryObservation() *UIComparisonHistory {
 	if p.kind != "compare" || !paired {
 		return nil
 	}
-	v := &UIComparisonHistory{Open: p.comparisonHistoryOpen, ShowCommon: p.comparisonCommon, FilterFile: p.comparisonFileHistory, Status: "closed"}
+	v := &UIComparisonHistory{Compact: p.comparisonCompact, Open: p.comparisonHistoryOpen, ShowCommon: p.comparisonCommon, FilterFile: p.comparisonFileHistory, Status: "closed"}
 	if !v.Open {
 		return v
 	}

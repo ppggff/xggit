@@ -3,10 +3,42 @@ package app
 import (
 	"path/filepath"
 	"sort"
+	"strings"
 
 	"github.com/egoist/mygo/ui"
 	"xggit/internal/gitread"
 )
+
+// Use suffixes from the full roster, so filtering or sorting never renames a checkout.
+func worktreeDisplayNames(trees []gitread.Worktree) map[string]string {
+	names := make(map[string]string, len(trees))
+	for _, w := range trees {
+		names[w.Path] = filepath.Base(w.Path)
+	}
+	// Extend only the still-colliding suffixes by one path component.
+	for {
+		counts := make(map[string]int, len(names))
+		for _, name := range names {
+			counts[name]++
+		}
+		changed := false
+		for path, name := range names {
+			if counts[name] < 2 || name == path {
+				continue
+			}
+			prefix, ok := strings.CutSuffix(path, "/"+name)
+			if !ok || prefix == "" {
+				names[path] = path
+			} else {
+				names[path] = filepath.Base(prefix) + "/" + name
+			}
+			changed = true
+		}
+		if !changed {
+			return names
+		}
+	}
+}
 
 type refBadge struct {
 	label, kind, target, path string
@@ -65,8 +97,9 @@ func commitBadges(s *session) map[string][]refBadge {
 		return badge
 	}
 	hasHead := false
+	names := worktreeDisplayNames(s.worktrees)
 	for _, w := range s.worktrees {
-		badge := refBadge{label: "WT: " + filepath.Base(w.Path), kind: "worktree", target: w.Head, path: w.Path, priority: 5, oid: w.Head}
+		badge := refBadge{label: "WT: " + names[w.Path], kind: "worktree", target: w.Head, path: w.Path, priority: 5, oid: w.Head}
 		if w.Path == s.repo.Path {
 			badge = headBadge(w.Head)
 			hasHead = hasHead || w.Head == s.repo.Head

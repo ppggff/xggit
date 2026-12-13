@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/egoist/mygo/ui"
 	"xggit/internal/gitread"
 	"xggit/internal/graph"
 )
@@ -115,7 +116,7 @@ func historyGraphState(p *page) *UIHistoryGraphState {
 }
 
 type historyFoldIntent struct {
-	projection, foldsKey string
+	projection, foldsKey, hidden string
 }
 
 func historyFoldDisabled(p *page) string {
@@ -138,6 +139,10 @@ func prepareHistoryFold(p *page, args uiCommandArgs) (*historyFoldIntent, error)
 		return nil, fmt.Errorf("历史图已变化，请重新查询")
 	}
 	switch args.Mode {
+	case "reveal":
+		if args.Target != "" || p.hiddenGraphCursor == "" || p.row >= 0 || p.hasComparisonTable() || !p.selected.Has(p.hiddenGraphCursor) {
+			return nil, fmt.Errorf("当前选择未折叠")
+		}
 	case "collapse-all", "expand-all":
 		if args.Target != "" {
 			return nil, fmt.Errorf("全部折叠或展开不接受单个提交")
@@ -157,7 +162,7 @@ func prepareHistoryFold(p *page, args uiCommandArgs) (*historyFoldIntent, error)
 		return nil, fmt.Errorf("无效的历史图操作")
 	}
 	key, _ := historyFoldsKey(p.folds)
-	return &historyFoldIntent{projection: projection, foldsKey: key}, nil
+	return &historyFoldIntent{projection: projection, foldsKey: key, hidden: p.hiddenGraphCursor}, nil
 }
 
 func (a *App) applyHistoryFold(v *readLifecycleIntent) error {
@@ -186,6 +191,13 @@ func (a *App) applyHistoryFold(v *readLifecycleIntent) error {
 		}
 	case "expand-all":
 		clear(folds)
+	case "reveal":
+		index := graph.NewFoldIndex(p.commits)
+		for id, on := range folds {
+			if on && index.Foldable(id)[now.hidden] {
+				delete(folds, id)
+			}
+		}
 	}
 	key, _ := historyFoldsKey(folds)
 	if key == v.fold.foldsKey {
@@ -224,6 +236,9 @@ func (a *App) applyHistoryFold(v *readLifecycleIntent) error {
 		p.folds, p.graph = folds, layout
 		p.row, p.hiddenGraphCursor = model.row, model.hiddenGraphCursor
 		p.restoreHistoryPosition(position)
+		if v.args.Mode == "reveal" && p.row >= 0 {
+			p.revealHistoryRow(p.row, ui.Center)
+		}
 
 	}) {
 		return fmt.Errorf("历史图发布已失效")

@@ -55,7 +55,7 @@ func detailsPanelAvailable(p *page) bool {
 }
 func (a *App) detailFrameToken(s *session, p *page) string {
 	d := renderedDetailPage(p)
-	return preferenceKey([]any{a.detailScene(s, p), p.selected.revision, p.commit.OID, p.comparison, p.comparisonOnly, p.comparisonHistoryObservation(), p.scope, p.parent, p.stashPart, requestedDetailMode(p), p.currentPath, p.infoOpen, p.collaboration.Open, p.filesHidden, p.detailsHidden, p.detailFocus, p.infoReadingVersion, p.restore != nil, p.restoreIdentity != nil, p.restoreDetail != nil, p.selectionPending, p.detailJob.seq, p.detailJob.busy, p.fileJob.seq, p.fileJob.busy, p.historyJob.seq, p.historyJob.busy, infoDocumentIdentity(d), d.loadingSnapshot, a.prefs.History, a.prefs.Files, a.layoutSize("commit-info", p), a.prefs.HashLength, bookmarkIndex(a.prefs.Stars[s.repo.Identity()], Bookmark{Kind: "commit", Target: d.commit.OID})})
+	return preferenceKey([]any{a.detailScene(s, p), p.selected.revision, p.commit.OID, p.comparison, p.comparisonOnly, p.comparisonHistoryObservation(), p.scope, p.parent, p.stashPart, requestedDetailMode(p), p.currentPath, p.infoOpen, p.comparisonMetadata, p.collaboration.Open, p.filesHidden, p.detailsHidden, p.detailFocus, p.infoReadingVersion, p.restore != nil, p.restoreIdentity != nil, p.restoreDetail != nil, p.selectionPending, p.detailJob.seq, p.detailJob.busy, p.fileJob.seq, p.fileJob.busy, p.historyJob.seq, p.historyJob.busy, infoDocumentIdentity(d), d.loadingSnapshot, a.prefs.History, a.prefs.Files, a.layoutSize("commit-info", p), a.prefs.HashLength, bookmarkIndex(a.prefs.Stars[s.repo.Identity()], Bookmark{Kind: "commit", Target: d.commit.OID})})
 }
 func (a *App) parentShort(id string, parents []string) string {
 	n := len(a.short(id))
@@ -102,6 +102,7 @@ func (a *App) projectDetail(c *ui.Context, s *session, p *page, includeCommitInf
 		return detailview.Control{Key: key, Label: tr(c, label), Tooltip: tr(c, label), Icon: icon, IconColor: color, Disabled: disabled}
 	}
 	w := detailview.Workspace{Scene: f.scene, Token: f.token, HasHistory: hasHistory(p) || p.kind == "compare" && (p.comparisonInspection != nil || p.explicitCommitComparison()), DetailsHidden: p.detailsHidden, DetailFocus: p.detailFocus, History: a.prefs.History}
+	w.CompactHistory = p.kind == "compare" && p.comparisonCompact && !p.comparisonHistoryOpen && p.hasComparisonTable()
 	if p.kind == "todo" {
 		w.MarkLayers = a.cliTodoMarkLayers(s, p)
 	}
@@ -118,6 +119,28 @@ func (a *App) projectDetail(c *ui.Context, s *session, p *page, includeCommitInf
 		v.BodyPlaceholder = tr(c, "当前目标尚未载入")
 	}
 	v.Frozen = d != p && d.loadingSnapshot
+	if v.Frozen && detailTargetPending(p) && p.detailJob.busy {
+		if delay := 250*time.Millisecond - time.Since(p.detailJob.started); delay > 0 {
+			c.After(delay)
+		} else {
+			target := p.commit.Subject()
+			if p.explicitCommitComparison() {
+				target = a.short(p.comparison.Old) + " → " + a.short(p.comparison.New)
+			}
+			if target == "" {
+				target = a.short(p.commit.OID)
+			}
+			if target != "" {
+				v.PendingLabel = fmt.Sprintf(tr(c, "暂显上次内容 · 正在读取 %s"), target)
+			}
+		}
+	}
+	if !disabled && !v.Working && d.commit.OID != "" && d.mode == 0 && requestedDetailMode(d) == 0 && len(d.files) == 0 && d.fileFilter == "" && !d.filesHidden && !d.detailsHidden && d.message == "此范围没有文件改动" && d.detailJob.err == "" && !d.detailJob.busy && !d.fileJob.busy && d.fileJob.err == "" {
+		v.EmptyChanges = tr(c, d.message)
+		if hasHistory(d) && d.selected.Len() == 1 && len(d.commit.Parents) <= 1 && !(d.kind == "file" && d.onlyFile) && len(d.stashParts) == 0 {
+			v.EmptyChanges = tr(c, "此提交没有文件变更")
+		}
+	}
 	v.ListOnly = !w.HasHistory && p.detailsHidden && readingPage(p)
 	if v.ListOnly {
 		v.InfoOpen = false
@@ -145,11 +168,19 @@ func (a *App) projectDetail(c *ui.Context, s *session, p *page, includeCommitInf
 					info.Author[0].Text = tr(c, "作者及提交者") + "  "
 					info.Committer = nil
 				}
-				v.ComparedInfo[i] = detailview.ComparisonInfo{Title: side + " · " + row.Subject, Parents: commit.Parents, Info: info}
+				v.ComparedInfo[i] = detailview.ComparisonInfo{Author: commit.Author, Date: time.Unix(commit.Time, 0).Format("2006-01-02"), Title: side + " · " + row.Subject, Parents: commit.Parents, Info: info}
 			}
 		}
 		v.Swap = control("交换比较方向", "", "comparison.swap", uiCommandArgs{}, disabled || comparisonSwapDisabled(p) != "")
 		v.Swap.Label = "↔"
+		if includeCommitInfo && v.InfoOpen {
+			label := "展开完整记录"
+			if p.comparisonMetadata {
+				label = "收起完整记录"
+			}
+			v.Metadata = control(label, "", "layout.panel", uiCommandArgs{Panel: "comparison-metadata", Visible: uiBool(!p.comparisonMetadata)}, disabled)
+			v.Metadata.Selected = p.comparisonMetadata
+		}
 
 	} else if includeCommitInfo && v.InfoOpen && v.OID != "" {
 		v.CommitInfo = a.projectCommitInfo(c, p, d.commit, d.commit.OID)
@@ -468,7 +499,7 @@ func (a *App) detailView(c *ui.Context, s *session, p *page) {
 	if v.CommentsOpen {
 		slots.Comments.Children(func() { a.renderCollaborationModel(c, s, p, f.comments) })
 	}
-	if !detailTargetPending(p) || f.display.loadingSnapshot {
+	if v.EmptyChanges == "" && (!detailTargetPending(p) || f.display.loadingSnapshot) {
 		slots.Files.Children(func() { a.filesView(c, f.display) })
 		slots.Body.Children(func() { a.fileView(c, s, f.display) })
 	}

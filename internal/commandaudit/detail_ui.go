@@ -46,7 +46,7 @@ func detailUISource(r *Report, rel string, file *ast.File) {
 			"New": {{"Values", "[]Choice", "[]MenuItem", "[]Parent", "[]Icon", "[]Label"}, {"Snapshot"}}, "Values": {{}, {"Values"}}, "Choices": {{"string"}, {"[]Control"}}, "Menu": {{"string"}, {"[]MenuItem"}}, "Parents": {{}, {"[]Parent"}}, "Icon": {{"string"}, {"*ui.SVG"}}, "Text": {{"string"}, {"string"}},
 		}
 		fields = map[string]map[string]string{
-			"Icon": {"SVG": "*ui.SVG"}, "Choice": {"Control": "Control"}, "MenuItem": {"Control": "Control"}, "Workspace": {"MarkLayers": "[]int"}, "Values": {"CommitInfo": "CommitInfo", "Reading": "Reading", "ParentMenu": "Control", "Info": "Control", "Comments": "Control", "CopyHash": "Control", "CopyMessage": "Control", "Expand": "Control", "Swap": "Control", "Compared": "[2]ComparisonRow", "ComparedInfo": "[2]ComparisonInfo"},
+			"Icon": {"SVG": "*ui.SVG"}, "Choice": {"Control": "Control"}, "MenuItem": {"Control": "Control"}, "Workspace": {"MarkLayers": "[]int"}, "Values": {"CommitInfo": "CommitInfo", "Reading": "Reading", "ParentMenu": "Control", "Info": "Control", "Comments": "Control", "CopyHash": "Control", "CopyMessage": "Control", "Expand": "Control", "Swap": "Control", "Metadata": "Control", "Compared": "[2]ComparisonRow", "ComparedInfo": "[2]ComparisonInfo"},
 			"ComparisonInfo": {"Parents": "[]string", "Info": "CommitInfo"},
 			"CommitInfo":     {"Compact": "[2]IdentityLine", "OID": "[]ui.Span", "Author": "[]ui.Span", "Committer": "[]ui.Span", "Message": "[]ui.Span"},
 			"Snapshot":       {"values": "Values", "choices": "[]Choice", "menus": "[]MenuItem", "parents": "[]Parent", "icons": "[]Icon", "labels": "[]Label"},

@@ -2,11 +2,90 @@ package historyui
 
 import (
 	"github.com/egoist/mygo/ui"
+
 	"xggit/internal/historycommand"
 	"xggit/internal/historyview"
 	"xggit/internal/stdwidgets"
 	"xggit/internal/viewui"
 )
+
+func (p *pane) comparisonFooter(c *ui.Context, v historyview.Values, width float32) {
+	if !v.ComparisonOpen {
+		ui.Row(c).Padding(3, 6).Gap(6).AlignItems(ui.Center).Children(func() {
+			for _, back := range v.LoadControls {
+				p.control(c, v, back)
+			}
+			p.control(c, v, v.Compare)
+			ui.Box(c).Grow(1)
+			p.control(c, v, v.Compact)
+		})
+		return
+	}
+	measure := func(s string) float32 { w, _ := c.MeasureText(0, ui.Span{Text: s}); return w + 20 }
+	required := measure("▾ "+v.Compare.Label) + measure(v.SelectionWarning) + 12
+	for _, items := range [][]historyview.Control{v.LoadControls, v.ScopeControls} {
+		for _, control := range items {
+			required += measure(control.Label)
+		}
+	}
+	// Long paths have a dedicated line and never displace the counts.
+	counts := v.SelectionWarning
+	if v.ComparisonPath != "" || v.ComparisonNotice != "" || v.FilterCount != "" {
+		required -= measure(counts) - measure(v.ComparisonCount)
+		counts = v.ComparisonCount
+	}
+	narrow := width < required
+	ui.Column(c).Padding(3, 6).Gap(2).Children(func() {
+		ui.Row(c).AlignItems(ui.Center).Gap(4).FillWidth().Children(func() {
+			toggle := v.Compare
+			if narrow {
+				counts = v.ComparisonCount
+				if len(v.LoadControls) > 0 {
+					back := v.LoadControls[0]
+					back.Label = p.frame.Text("返回")
+					p.control(c, v, back)
+				}
+				label := p.frame.Text("范围")
+				var items []historyview.MenuItem
+				for i, control := range v.ScopeControls {
+					items = append(items, historyview.MenuItem{Key: control.Key, Label: control.Label, Checked: control.Selected, Disabled: control.Disabled})
+					if control.Selected && width > 360 {
+						label = p.frame.Text([]string{"共同提交", "当前文件"}[i])
+					}
+				}
+				p.menuButton(c, v, v.TargetKey+":comparison-scope:"+v.Token, label, items).Shrink(0)
+				toggle.Label = p.frame.Text("收起")
+			} else {
+				for _, items := range [][]historyview.Control{v.LoadControls, v.ScopeControls} {
+					for _, control := range items {
+						p.control(c, v, control)
+					}
+				}
+			}
+			ui.Text(c, counts).FontSize(11).TextColor(c.Theme().TextMuted).SingleLine().Ellipsis("…").MinWidth(0).Grow(1).Tooltip(v.SelectionWarning)
+			p.control(c, v, toggle)
+		})
+		if v.FilterCount != "" || v.ComparisonPath != "" || v.ComparisonNotice != "" {
+			ui.Row(c).AlignItems(ui.Center).Padding(1, 5).Gap(8).FillWidth().Children(func() {
+				for _, text := range []string{v.FilterCount, v.ComparisonNotice} {
+					if text != "" {
+						ui.Text(c, text).FontSize(11).TextColor(c.Theme().TextMuted).SingleLine().Ellipsis("…").Tooltip(v.SelectionWarning)
+					}
+				}
+				if path := v.ComparisonPath; path != "" {
+					available := width - 28
+					for _, text := range []string{v.FilterCount, v.ComparisonNotice} {
+						if text != "" {
+							available -= measure(text)
+						}
+					}
+					label := viewui.MiddleFit(c, path, max(1, available), 11)
+					ui.Text(c, label).FontSize(11).TextColor(c.Theme().TextMuted).SingleLine().MinWidth(0).Ellipsis("…").Tooltip(path)
+				}
+			})
+		}
+	})
+}
 
 func (r *Runtime) Render(c *ui.Context, frame historyview.Snapshot, commands historycommand.Client) Report {
 	scene := frame.Scene()
@@ -98,7 +177,9 @@ func (r *Runtime) Render(c *ui.Context, frame historyview.Snapshot, commands his
 				p.graphScroll.X = 0
 			}
 		})
-		if len(v.LoadControls) > 0 || v.Compare.Key != "" || v.SelectionWarning != "" {
+		if v.FixedComparison {
+			p.comparisonFooter(c, v, width)
+		} else if len(v.LoadControls) > 0 || v.Compare.Key != "" || v.SelectionWarning != "" {
 			ui.Row(c).Padding(3, 6).Gap(6).AlignItems(ui.Center).Children(func() {
 				for _, control := range v.LoadControls {
 					p.control(c, v, control)

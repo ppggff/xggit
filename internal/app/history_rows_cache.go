@@ -23,15 +23,15 @@ type historyRowsOwner struct {
 }
 
 type historyRowsProjection struct {
-	generation       uint64
-	parkedProjection uint64
-	lineage          historyLineage
-	owner            historyRowsOwner
-	key              string
-	cursor           string
-	focused          historyview.Snapshot
-	model            historyview.Snapshot
-	commits          *historyrow.Document
+	generation          uint64
+	parkedProjection    uint64
+	lineage             historyLineage
+	owner               historyRowsOwner
+	key                 string
+	cursor, hiddenOwner string
+	focused             historyview.Snapshot
+	model               historyview.Snapshot
+	commits             *historyrow.Document
 }
 
 // Entries contain detached display data and follow oldest-to-newest use order.

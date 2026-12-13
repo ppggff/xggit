@@ -22,6 +22,7 @@ func readingConfiguration(p *page) commandKernelReadingConfiguration {
 }
 
 type UIComparisonOptions struct {
+	Metadata        bool                   `json:"metadata,omitempty"`
 	InspectedCommit string                 `json:"inspectedCommit,omitempty"`
 	SwapAvailable   bool                   `json:"swapAvailable"`
 	Parent          int                    `json:"parent"` // one based, zero when inapplicable
@@ -50,6 +51,7 @@ func comparisonOptions(p *page) *UIComparisonOptions {
 			v.InspectedCommit = p.commit.OID
 			v.SwapAvailable = false
 		}
+		v.Metadata = p.comparisonMetadata
 		v.OnlyItems = p.comparisonOnly
 		v.History = p.comparisonHistoryObservation()
 	}

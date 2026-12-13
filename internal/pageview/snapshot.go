@@ -17,9 +17,9 @@ type Icon struct {
 	SVG  *ui.SVG
 }
 type Tab struct {
-	Incarnation                            uint64
-	ID, Title, Notice, ActivateKey, TopKey string
-	CloseMenu                              [3]Control
+	Incarnation                                     uint64
+	ID, Title, Tooltip, Notice, ActivateKey, TopKey string
+	CloseMenu                                       [3]Control
 }
 type HeaderValues struct {
 	Font                                                                              string

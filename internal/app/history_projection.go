@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 	"xggit/internal/gitread"
+	"xggit/internal/graph"
 	"xggit/internal/historyrow"
 	"xggit/internal/historyview"
 	"xggit/internal/navigationview"
@@ -248,6 +249,13 @@ func (a *App) projectHistory(c *ui.Context, s *session, p *page) historyFrame {
 			}
 			if count == 0 {
 				v.FindStatus = f.tr("无匹配")
+				if !v.LocalSearch {
+					if len(p.graph.Rows) < len(p.commits) {
+						v.FindStatus = f.tr("可见提交中无匹配")
+					} else if p.more || p.historyStart > 0 {
+						v.FindStatus = fmt.Sprintf(f.tr("已加载 %d 条中无匹配"), len(p.commits))
+					}
+				}
 			}
 		}
 		v.ClearQuery = f.control(f.tr("清除定位词"), "close", "history.find", uiCommandArgs{Query: uiText("")}, false, false)
@@ -283,6 +291,9 @@ func (a *App) projectHistory(c *ui.Context, s *session, p *page) historyFrame {
 	palette := a.historyLaneColors(c)
 	a.historyDetails(&f, c, &v, palette)
 	comparisonHistoryControls(&f, &v, display)
+	if v.ComparisonOpen && !v.LocateMode && find.query != "" {
+		v.FilterCount = fmt.Sprintf(f.tr("显示 %d / %d"), len(display.layout.Rows), len(list.layout.Rows))
+	}
 	comparing := v.ComparisonView != ""
 	layout, shared := display.layout, display.shared
 	if comparing {
@@ -312,7 +323,17 @@ func (a *App) projectHistory(c *ui.Context, s *session, p *page) historyFrame {
 			// Share only the immutable rows and index of this generation.
 			doc = historyrow.FromPublished(p.graph, historyProjection(p).index, p.canFold, p.folds, subject, author)
 		}
-		style := historyview.CommitStyle{Projection: projection, Head: s.repo.Head, Short: hashLength(a.prefs.HashLength), Palette: palette, Text: historyTextFormat(c.Locale()), Now: now, Shared: shared}
+		var sides []string
+		if display.fixed && v.ComparisonOpen && p.comparisonHistoryObservation().Status == "ready" {
+			sides = make([]string, doc.Count())
+			labels := map[string]string{"old": f.tr("旧侧"), "new": f.tr("新侧"), "common": f.tr("共同")}
+			for _, r := range p.comparisonHistory.history.Rows {
+				if i, ok := doc.Index(r.Commit.OID); ok {
+					sides[i] = labels[r.Side]
+				}
+			}
+		}
+		style := historyview.CommitStyle{Sides: sides, Projection: projection, Head: s.repo.Head, Short: hashLength(a.prefs.HashLength), Palette: palette, Text: historyTextFormat(c.Locale()), Now: now, Shared: shared}
 		*cached = historyRowsProjection{owner: owner, key: rowKey, model: historyview.NewCommitRows(doc, style, badges), commits: &doc}
 		if !comparing {
 			cached.lineage = newHistoryLineage(p.commits, p.historyProjection.index, p.graph)
@@ -334,12 +355,26 @@ func (a *App) projectHistory(c *ui.Context, s *session, p *page) historyFrame {
 			}
 			flags = visible
 		}
+		cached.hiddenOwner = ""
+		if !comparing && v.Cursor != "" && p.row < 0 && len(p.folds) > 0 {
+			index := graph.NewFoldIndex(p.commits)
+			for _, row := range p.graph.Rows {
+				if row.Hidden > 0 && index.Foldable(row.Commit.OID)[v.Cursor] {
+					cached.hiddenOwner = row.Commit.OID
+					break
+				}
+			}
+		}
 		cached.cursor = v.Cursor
 		cached.focused = cached.model.WithCommitFocus(flags)
 	}
 	cached.generation = p.historyJob.seq
 	f.rows = cached.commits
 	if !comparing {
+		if cached.hiddenOwner != "" && p.row < 0 && p.selected.Has(v.Cursor) {
+			v.HiddenOwner = cached.hiddenOwner
+			v.LoadControls = append([]historyview.Control{f.control(f.tr("当前选择已折叠 · 展开定位"), "", "history.fold", uiCommandArgs{Mode: "reveal", ProjectionToken: projection}, false, false)}, v.LoadControls...)
+		}
 		v.TableMenu = []historyview.MenuItem{f.item(f.tr("全部折叠（当前已加载区域）"), "history.fold", uiCommandArgs{Mode: "collapse-all", ProjectionToken: projection}, false, false), f.item(f.tr("全部展开"), "history.fold", uiCommandArgs{Mode: "expand-all", ProjectionToken: projection}, false, false)}
 	}
 	highlightBG, highlightFG := searchThemeColors(c.Theme().Dark)
@@ -350,7 +385,7 @@ func (a *App) projectHistory(c *ui.Context, s *session, p *page) historyFrame {
 		icons = append(icons, historyview.Icon{Name: name, Image: image, Color: paletteIcon(c, name, a)})
 	}
 	labels := map[string]string{}
-	for _, label := range []string{"正文命中", "过滤", "定位", "搜索模式", "分支图", "自定义间距", "间距（点）", "请输入 16–48 点的整数", "取消", "应用"} {
+	for _, label := range []string{"含当前选择", "范围", "当前文件", "共同提交", "返回", "收起", "正文命中", "过滤", "定位", "搜索模式", "分支图", "自定义间距", "间距（点）", "请输入 16–48 点的整数", "取消", "应用"} {
 		labels[label] = f.tr(label)
 	}
 	for _, label := range []string{"恢复综合搜索", "移除类型，保留搜索草稿", "选择搜索类型", "/ 选择类型；默认综合搜索", "筛选搜索类型", "输入类型名称…", "综合：提交、作者、日期、ID、分支", "没有匹配的搜索类型", "调整列布局", "提交", "作者", "日期", "历史列表", "分支图横向滚动", "横向滚动查看分支图", "调整分支图列宽", "点击折叠支线", "已折叠 %d 条 · 点击展开", "仅此文件", "跟随重命名", "浅克隆", "仅显示本地已有历史；更早提交未包含在此克隆中", "结果", "结果操作", "更多", "没有搜索记录", "搜索记录与收藏", "当前筛选条件", "起", "止", "复制提交号", "复制提交信息", "或", "完整提交信息", "提交信息浮层", "提交信息正文", "复制完整 hash", "复制完整 message", "查看此提交的全部引用", "引用详情浮层", "此提交的引用", "引用列表", "⇄ 本地分支与上游指向同一提交，已合并显示"} {

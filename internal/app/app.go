@@ -382,6 +382,8 @@ type page struct {
 	detailDisplayOwner                       *page
 	comparisonOnly                           bool
 	comparisonInspection                     *comparisonInspection
+	comparisonCompact                        bool
+	comparisonMetadata                       bool
 	comparisonHistoryOpen                    bool
 	comparisonCommon                         bool
 	comparisonFileHistory                    bool

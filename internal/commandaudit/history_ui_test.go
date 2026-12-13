@@ -17,6 +17,7 @@ func TestHistoryBoundaryRejectsWritableProjectionCallbacksAndReceiptBypass(t *te
 		{"internal/historyrow/escape.go", `type Document struct{Layout graph.Layout}`, "row document escapes detached values"},
 		{"internal/historyrow/escape.go", `func unexpected(){_ = graph.IndexCommits(nil)}`, "row document escapes detached values"},
 		{"internal/historyrow/escape.go", `func FromPublished(rows []graph.Row, owner *App) Document{return Document{}}`, "row document escapes detached values"},
+		{"internal/historyview/commit_rows.go", `func NewCommitRows(d historyrow.Document,style CommitStyle,b map[string][]Badge) Snapshot{style.Shared=maps.Clone(style.Shared);return Snapshot{}}`, "comparison styling shares mutable row state"},
 		{"internal/historyview/commit_rows.go", `func NewCommitRows(d historyrow.Document, f func()) Snapshot{return Snapshot{}}`, "API permits hidden authority"},
 		{"internal/historyui/nested/helper.go", `import a "xggit/internal/app";var owner *a.App`, "imports authority"},
 		{"internal/historyui/helper.go", `import "os";func f(){os.ReadFile("x")}`, "imports authority"},

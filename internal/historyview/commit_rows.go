@@ -19,6 +19,7 @@ type CommitStyle struct {
 	Text             historyrow.Format
 	Now              time.Time
 	Shared           map[string]bool
+	Sides            []string
 }
 
 func (s CommitStyle) Color(key string) ui.Color {
@@ -28,6 +29,7 @@ func (s CommitStyle) Color(key string) ui.Color {
 }
 func NewCommitRows(doc historyrow.Document, style CommitStyle, badges map[string][]Badge) Snapshot {
 	style.Shared = maps.Clone(style.Shared)
+	style.Sides = slices.Clone(style.Sides)
 	badges = maps.Clone(badges)
 	for id, v := range badges {
 		badges[id] = cloneRow(Row{Badges: v}).Badges
@@ -45,6 +47,9 @@ func (s Snapshot) commitRow(i int) Row {
 		Date: time.Unix(co.Time, 0).Format("2006-01-02"), DateTooltip: style.Text.Date(co, style.Now),
 		Hash: id[:min(len(id), style.Short)], Lane: lane, Hidden: hidden, Color: style.Color(key),
 		Boundary: boundary, CanFold: can, Folded: folded, Head: id == style.Head, Badges: slices.Clone(s.badges[id]),
+	}
+	if i < len(style.Sides) {
+		row.ComparisonSide = style.Sides[i]
 	}
 	if style.Shared[id] {
 		row.Dimmed = true

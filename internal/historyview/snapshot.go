@@ -86,6 +86,7 @@ type Badge struct {
 	Menu                []MenuItem
 }
 type Row struct {
+	ComparisonSide                                                                               string
 	BodyMatch                                                                                    bool
 	Dimmed                                                                                       bool
 	OID, Key, Subject, MessageTooltip, Author, Committer, AuthorTooltip, Date, DateTooltip, Hash string
@@ -140,6 +141,10 @@ type Reading struct {
 	RevealAlign                                             uint8
 }
 type Values struct {
+	ScopeControls                                                                                                         []Control
+	HiddenOwner, FilterCount, ComparisonCount, ComparisonPath, ComparisonNotice                                           string
+	Compact                                                                                                               Control
+	FixedComparison                                                                                                       bool
 	NoRecordHover, NoRowHover                                                                                             bool
 	ComparisonOld, ComparisonNew, OldLabel, NewLabel                                                                      string
 	ComparisonOpen                                                                                                        bool
@@ -225,6 +230,7 @@ func cloneValues(v Values) Values {
 	v.Navigation = slices.Clone(v.Navigation)
 	v.ResultControls = slices.Clone(v.ResultControls)
 	v.LoadControls = slices.Clone(v.LoadControls)
+	v.ScopeControls = slices.Clone(v.ScopeControls)
 	v.More = cloneMenu(v.More)
 	v.FilterMenu = cloneMenu(v.FilterMenu)
 	v.ClearFields = slices.Clone(v.ClearFields)

@@ -1,5 +1,14 @@
 # 功能状态与命令约定
 
+## 历史定位与比较展示
+
+以下字段相对 `ui.state.repositories[].pages[]`。显示偏好属于页面，切换文件不改变，切换标签独立保留，重启直接安装工作区快照，不写应用设置，不重放动作。
+
+- `history.fold` 的 `mode=reveal` 无需 target。仅在已选光标被折叠时生效，校验原页、投影与隐藏光标，只展开包含它的合并，居中原行，保留文件和选择。查看 `graph.cursor`、`graph.cursorVisible`、`graph.collapsedCount` 和 `reading`。失效时拒绝，不换页、不读取新详情。
+- `layout.panel` 使用 `panel=comparison-compact` 和 `visible`，仅固定比较生效。默认关闭，存为 ComparisonCompact，查询 `comparisonOptions.history.compact`。展开差距期间保留选择但按原分隔尺寸显示。关闭差距后恢复紧凑选择，详情最大化独立。
+- `panel=comparison-metadata` 只在已展开信息且双端比较就绪时设置，默认关闭，存为 ComparisonMetadata，查询 `comparisonOptions.metadata`（省略即关闭）和 `infoOpen`。不适用的页面拒绝写入。临时查看提交保留原比较和两项偏好。
+- 同名工作区、页签标题、归属、定位范围和空态只从现有数据生成。操作沿用 `worktree.activate`、`page.activate`、`comparison.pin`、`comparison.swap`、`comparison.inspect`、`history.find`、`history.load`、`history.select`、`layout.panel` 的 commit-info 与比较范围开关，以及 `detail.mode`。查看 `worktree`、`comparisonOptions.endpoints`、`comparisonOptions.history`、`historyWindow`、`loadedFiles`、`detailMode` 和 `detailState`。慢读提示与弹出菜单仅在当前显示期间有效，结束、换页或重启不恢复。
+
 每个交互都要说明状态属于应用、仓库、页面还是当前文件，记录默认值、保存位置，以及切换文件、切换页面和重启时如何恢复。用户动作进入稳定命令，控件和 CLI 共用同一执行过程。恢复时直接安装保存的数据。
 
 | 状态 | 保存与恢复 |

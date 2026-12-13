@@ -30,7 +30,7 @@ func pageHeaderRefreshBusy(s *session, p *page) bool {
 func (a *App) pageHeaderToken(s *session, p *page) string {
 	tabs := []any{}
 	for _, tab := range s.pages.All() {
-		tabs = append(tabs, []any{tab.id, tab.commandInstance, tab.title, tab.scope, tab.notice})
+		tabs = append(tabs, []any{tab.id, tab.commandInstance, tab.title, tab.scope, tab.notice, tab.comparison.Old, tab.comparison.New})
 	}
 	trail := []any{}
 	for _, visit := range s.navigation.visits {
@@ -76,7 +76,7 @@ func (a *App) projectPageHeader(c *ui.Context, s *session) pageHeaderFrame {
 	tabs := []pageview.Tab{}
 	counts := map[string]int{}
 	for _, tab := range s.pages.All() {
-		if tab.kind == "working" {
+		if tab.kind == "working" || tab.kind == "compare" {
 			counts[tab.title]++
 		}
 	}
@@ -85,8 +85,18 @@ func (a *App) projectPageHeader(c *ui.Context, s *session) pageHeaderFrame {
 		key := "activate:" + tab.id
 		f.requests[key] = UICommandRequest{Version: UICommandSchema, ID: "page.activate", Arguments: commandArguments(uiCommandArgs{Page: tab.id}), Source: "button"}
 		item := pageview.Tab{Incarnation: tab.commandInstance, ID: tab.id, Title: a.pageTitle(tab), Notice: tr(c, tab.notice), ActivateKey: key}
-		if tab.kind == "working" && counts[tab.title] > 1 {
-			item.Title += " · " + tr(c, worktreeCommentScopeLabel(tab.scope))
+		if tab.kind == "compare" {
+			if pair, _, paired := tab.comparisonListPair(); paired {
+				item.Tooltip = pair.Old + " → " + pair.New
+				if counts[tab.title] > 1 {
+					item.Title += " · " + a.short(pair.Old) + " → " + a.short(pair.New)
+				}
+			}
+		}
+		if (tab.kind == "working" || tab.kind == "compare") && counts[tab.title] > 1 {
+			if tab.kind == "working" {
+				item.Title += " · " + tr(c, worktreeCommentScopeLabel(tab.scope))
+			}
 			occurrence[item.Title]++
 			if n := occurrence[item.Title]; n > 1 {
 				item.Title += fmt.Sprintf(" (%d)", n)

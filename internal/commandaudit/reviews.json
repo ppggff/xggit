@@ -838,8 +838,8 @@
     },
     "internal/app/reading_presentation.go:*App.readingPresentationPlan": {
       "kind": "execution",
-      "digest": "03b269fe0c36d95fa75104c2cccc69e361b8466c60df538deae1e3eb295200e7",
-      "reason": "在原面板发布计划中验证历史页并切换 conditionsHidden，独立于 filtersOpen，不触发查询或切换文件。 image.zoom 的 fit 标志随页面发布，退出适配时只读同一挂载的有效倍率，保留手动倍率范围和原目标校验。"
+      "digest": "a35968dc9d3d4f66286e34330082851830c99e493b73d137ed7f06ab928f228f",
+      "reason": "在原面板发布计划中验证历史页并切换 conditionsHidden，独立于 filtersOpen，不触发查询或切换文件。 image.zoom 的 fit 标志随页面发布，退出适配时只读同一挂载的有效倍率，保留手动倍率范围和原目标校验。 紧凑布局仅固定比较可用，完整记录要求已展开有效比较信息，两者均沿原 layout.panel 执行协调发布页面布尔值，不写全局高度。"
     },
     "internal/app/receipt_persistence.go:*App.captureExecutionReceipts": {
       "digest": "c7e6b921b1fbf1167764ca625048759c6ed08ed76e6c0c2753b3234f4ac0822e",
@@ -868,8 +868,8 @@
     },
     "internal/app/restore.go:capturePage": {
       "kind": "lifecycle",
-      "digest": "4dc6a83c9e0856cbad007ff5a180dcb6ced5027ebecf9b9b61a36774539c3c7d",
-      "reason": "临时查看单个提交期间保存原比较和当前比较搜索设置，恢复保持既有比较版本。"
+      "digest": "85876c1681e1e47b833c9adfdc0fa6412cbe8a2a22f1c1e39237838b5bf434d0",
+      "reason": "临时查看单个提交期间保存原比较和当前比较搜索设置，恢复保持既有比较版本。 常规和临时查看均记录当前页面两个比较偏好，不改变保存的比较端点和文件位置。"
     },
     "internal/app/restore.go:restoreHistoryReading": {
       "digest": "2177473e3afa1b45e0dd85552e4155897bfdda663d9389db724b773d1d516279",
@@ -3937,9 +3937,9 @@
       "reason": "后台来源错误仅创建或更新占位，只有请求激活时选中。 启动失败保留原来源快照，复用占位或经统一入口安装，较晚的前台优先。 返回本次创建或复用的来源占位，供打开任务按实例确认前台显示。"
     },
     "internal/app/view.go:*App.buildSidebarRows": {
-      "digest": "54d45d10482453b5d200e8dc96b0c5fc49450114ac31d55868a89306bd8dc352",
+      "digest": "76ebea361a7ee398d831e84848d829f5ed44855396130def8acc7e791b7757d9",
       "kind": "execution",
-      "reason": "从已排序的内部引用和脱离会话构建可见行；只修改临时折叠图层，不修改或泄漏原引用。 F1 2026-11-14: Build labels and expansion projection from page range/filter, retaining detached projection ownership."
+      "reason": "从已排序的内部引用和脱离会话构建可见行；只修改临时折叠图层，不修改或泄漏原引用。 F1 2026-11-14: Build labels and expansion projection from page range/filter, retaining detached projection ownership. 使用全量工作区目录的可区分后缀过滤和显示，分离 HEAD 不追加空分支名，原路径与提交目标保持不变。"
     },
     "internal/app/repository_browser.go:*App.finishRepositoryBrowserSelection": {
       "digest": "dabaef47023606c862f827b6b57ef59fe5d5141621df51910ac4d708130ede6e",
@@ -4253,8 +4253,8 @@
     },
     "internal/app/ui_commands.go:buildCommandDefinitions": {
       "kind": "execution",
-      "digest": "11de2436dc5a26b9abd92fe30da7a7eac167f5e50efc8575be8f666c9a9958ff",
-      "reason": "layout.panel 新增 conditions 枚举值，沿用页面所有者解析、工作区状态合同和已有阅读协调发布。 image.zoom 新增 fit 方向，仍按原图像阅读准入、页面定位和展示效果发布。"
+      "digest": "f13f18bd27772b64c61c2b30ebcd3faf42b2c19e36a69dd45b0927901f87c7e3",
+      "reason": "layout.panel 新增 conditions 枚举值，沿用页面所有者解析、工作区状态合同和已有阅读协调发布。 image.zoom 新增 fit 方向，仍按原图像阅读准入、页面定位和展示效果发布。 history.fold 增加 reveal，layout.panel 增加 comparison-compact 和 comparison-metadata，沿用原准入、状态、结果与执行路径。"
     },
     "internal/app/command_registry.go:commandAdmission.foreground": {
       "digest": "9eeab0127617a92905da3dad7bf89e1d11164d79d130bfe8601d81c6c9a42d3d",
@@ -4753,8 +4753,8 @@
     },
     "internal/app/restore.go:applyPageInputs": {
       "kind": "lifecycle",
-      "digest": "8b16317d97cb9ed08acbd822c262e861449f4afd1427c2462a80f0aa542bb421",
-      "reason": "安装工作区时结束临时查看，按原页面快照恢复比较，保持恢复不重放用户动作。"
+      "digest": "a9bdd0af1e39577a1c7bf767f8332b3d1fa533b28c31eaa6cfffd8685b834df6",
+      "reason": "安装工作区时结束临时查看，按原页面快照恢复比较，保持恢复不重放用户动作。 直接安装页面紧凑与完整记录偏好，旧工作区零值关闭，不触发命令或读取。"
     },
     "internal/app/restore.go:applyRestoredPageInputs": {
       "digest": "9d122150fa34b3eea7549a56623012b2964b1de68706b2c9cdb0e151ab9a05c5",
@@ -4792,9 +4792,9 @@
       "reason": "H27：原正式文件阅读选项发布后由具体详情端口跟读，原文件/页面保存合同不变。"
     },
     "internal/app/history_graph_commands.go:*App.applyHistoryFold": {
-      "digest": "193817fc5d2c678fe7935740c732feac1cecd3823ca8c2ff0e5bb35f7b5ee795",
+      "digest": "de17e143164f810b24d82f82595a2fe28236b27d8fec7ec6eb8346ca55a49199",
       "kind": "execution",
-      "reason": "H15：实际fold发布仍保留隐藏选择/详情任务；锚点恢复改页面纯值及版本，候选绑定链删除。 H15最终阅读围栏：fold前用最终原行viewport定位锚点，实际新graph安装后版本重映射；不取布局前scalar旧行。 The temporary geometry model has independent history values including its fold candidate and cursor. 原折叠命令按同一批只读提交重建图行，仍在原提交点更新折叠、光标及滚动锚点。"
+      "reason": "H15：实际fold发布仍保留隐藏选择/详情任务；锚点恢复改页面纯值及版本，候选绑定链删除。 H15最终阅读围栏：fold前用最终原行viewport定位锚点，实际新graph安装后版本重映射；不取布局前scalar旧行。 The temporary geometry model has independent history values including its fold candidate and cursor. 原折叠命令按同一批只读提交重建图行，仍在原提交点更新折叠、光标及滚动锚点。 reveal 经原页面、投影和隐藏光标守卫，在同一 graph.applied 发布中展开包含目标的合并并请求居中，保留选择与文件，不触发新读取。"
     },
     "internal/app/read_lifecycle.go:*App.publishReadLifecycle": {
       "digest": "0399982c3b5ceed56940ac46dbca72fd2d0d3bc69ade7ed96e8ca1254c6e6465",
@@ -7253,8 +7253,8 @@
     },
     "internal/app/history_projection.go:*App.projectHistory": {
       "kind": "execution",
-      "digest": "3247b66007d55f5181054856cf3e985dcafcaf6061af5617e724220db9f228c3",
-      "reason": "历史表格先按共同投影确定基础行，再统一绑定过滤、定位及点击字段。比较搜索与仓库历史查询独立。 提交表格投影独立字体标量，普通、筛选和比较继续共用原行模型。 普通列表使用同一代只读图行和按提交 ID 建立的索引。折叠与匹配状态各自复制，比较视图单独冻结，祖先高亮仅在行序完全一致时复用索引。原菜单、选择与命令门禁不变。 只读表格使用本次发布的行号索引。折叠后按完整提交 ID 核对祖先高亮，旧表格、选择和命令不迁移。 按同一代完整布局生成历史文档。普通页只共享已发布的数据，比较页仍复制行、父列表和折叠状态。可见连线只读计算，不改变命令、光标或阅读锚点。 只向当前普通历史投影提供同一代不可变图。可见行与完整提交相符且有序时沿现有边高亮，折叠或不符时按完整父关系列表计算。保留原缓存上限、命令令牌和比较分支。 共享已发布的图与索引，保留条件显隐、文件历史选项和多选计数。正文提示不请求额外读取。"
+      "digest": "09a2b733f52fbd0ed3b3f60f7423731b1beb41e488251c0bdbfa5f917e7bb0e5",
+      "reason": "历史表格先按共同投影确定基础行，再统一绑定过滤、定位及点击字段。比较搜索与仓库历史查询独立。 提交表格投影独立字体标量，普通、筛选和比较继续共用原行模型。 普通列表使用同一代只读图行和按提交 ID 建立的索引。折叠与匹配状态各自复制，比较视图单独冻结，祖先高亮仅在行序完全一致时复用索引。原菜单、选择与命令门禁不变。 只读表格使用本次发布的行号索引。折叠后按完整提交 ID 核对祖先高亮，旧表格、选择和命令不迁移。 按同一代完整布局生成历史文档。普通页只共享已发布的数据，比较页仍复制行、父列表和折叠状态。可见连线只读计算，不改变命令、光标或阅读锚点。 只向当前普通历史投影提供同一代不可变图。可见行与完整提交相符且有序时沿现有边高亮，折叠或不符时按完整父关系列表计算。保留原缓存上限、命令令牌和比较分支。 共享已发布的图与索引，保留条件显隐、文件历史选项和多选计数。正文提示不请求额外读取。 已载入范围和差距归属只由当前列表生成，折叠提示查找当前光标的可见合并节点，展开键明确绑定 history.fold 和行令牌。"
     },
     "internal/app/history_projection_details.go:*App.historyDetails": {
       "digest": "efcde83c26b77c2e667c91bbae610bee1b70c050aa14f839b5d94be54988974e",
@@ -7373,8 +7373,8 @@
     },
     "internal/historyui/table.go:*pane.table": {
       "kind": "component",
-      "digest": "e0eb6a31cb4fb880846e17c22e28ac58e07d0c345bcd802f4123b51e3d686117",
-      "reason": "按真实 OID 标记两个比较端点，标记穿透点击，不依赖表格排序或修改选择。 仅将实际标题或命中预览传给引用布局，不改变行目标。"
+      "digest": "98129151bd05259418c7a6c34168a05622f513da7d82c263c68eb043e3c871c8",
+      "reason": "按真实 OID 标记两个比较端点，标记穿透点击，不依赖表格排序或修改选择。 仅将实际标题或命中预览传给引用布局，不改变行目标。 只显示折叠选择标记、比较端点与独有侧别，文字透传指针，表格选择仍按原行身份执行。"
     },
     "internal/historyui/table.go:*pane.graphCell": {
       "kind": "component",
@@ -7406,10 +7406,15 @@
       "digest": "b56bc77166258953ab24cd075d9bb0a02a4e7d5dafe5e503c080f672c43966e7",
       "reason": "比较表格菜单使用原行绑定，右键操作依旧沿用原菜单端口且不提交普通历史选集。"
     },
+    "internal/historyui/view.go:*pane.comparisonFooter": {
+      "kind": "component",
+      "digest": "7670e01c625c85bcbd0fdbcb99a4285d14e69c946b121bb685877278a73cbda6",
+      "reason": "按可用宽度在按钮和范围菜单间切换，所有键由当前快照提供，计数和路径仅为显示，不持有页面。"
+    },
     "internal/historyui/view.go:*Runtime.Render": {
       "kind": "component",
-      "digest": "9af134ee19cfe3c2e93e8405278d68d63914f90157b4b66459e9608280708397",
-      "reason": "按页面投影控制条件行，空历史焦点线跟随已挂载的原生列表，不改选择或列布局。 多选解释使用中性文字和溢出提示，未增加选择动作。"
+      "digest": "e142e415e56c64677789aa7a71a2e476caef71dc383d902106712178b69663ea",
+      "reason": "按页面投影控制条件行，空历史焦点线跟随已挂载的原生列表，不改选择或列布局。 多选解释使用中性文字和溢出提示，未增加选择动作。 仅固定比较转至独立底栏，使用相同快照和原动作报告，不改变列表输入归属。"
     },
     "internal/historyui/view.go:*pane.toolbar": {
       "kind": "component",
@@ -7442,9 +7447,9 @@
       "reason": "H15：只绘制静态SVG和纯颜色，SVG为受限immutable资源例外。"
     },
     "internal/historyui/widgets.go:*pane.control": {
-      "digest": "034ea23acaf3c6d7850fc37df2e14546550cd4b038286785bb3943a59d7ad57f",
+      "digest": "3d970c3f8db7ad4a645dec67c56cffdf5f46aecd45672389c5c1801c31c6267e",
       "kind": "component",
-      "reason": "仅提交差距控件根据当前展开状态显示方向。点击仍报告同一冻结键。"
+      "reason": "仅提交差距控件根据当前展开状态显示方向。点击仍报告同一冻结键。 仅固定比较差距开关附加展开箭头，固定到新页使用原 comparison.pin 键。"
     },
     "internal/historyui/widgets.go:*pane.menuItems": {
       "digest": "0967c045776d14aa0a96b99022abf0bddb604698f9a5393187d94696f40ff539",
@@ -7472,9 +7477,9 @@
       "reason": "H15：菜单children递归脱离共享slice。"
     },
     "internal/historyview/snapshot.go:cloneValues": {
-      "digest": "5c818e51cead52d600eb4ac793b0a774da0a1e67f3054d4c5ff6ae12d481d6e0",
+      "digest": "585618702937c40acf6446a196b42a88333828c9fb6fda735803d82e0ddc0122",
       "kind": "component",
-      "reason": "H15：选择、列布局、条件菜单、清除字段、搜索记录和控件逐层克隆。 复制定位模式菜单和其它脱离值，控件仍只有不透明命令键。"
+      "reason": "H15：选择、列布局、条件菜单、清除字段、搜索记录和控件逐层克隆。 复制定位模式菜单和其它脱离值，控件仍只有不透明命令键。 范围控件按值克隆，菜单和按钮只携带原命令键及显示状态。"
     },
     "internal/historyview/snapshot.go:cloneRow": {
       "digest": "15a8905566bd9c76afce6d7f802f48c97b3a399db278af6352715d97494123a6",
@@ -9762,14 +9767,14 @@
       "reason": "仅查询原先会替换刷新按钮的读取任务。与页头令牌、刷新按钮共用，保留原页及最近页面归属。"
     },
     "internal/app/page_header_host.go:*App.pageHeaderToken": {
-      "digest": "2c5207a1f2968e8cb332af78573f27bd92db753d9c11bdf3d28c62f9ea08b856",
+      "digest": "9d278039d982eb6d3e9fd8683f3a27298b40c01a0aaacd028743ce0b985801c3",
       "kind": "execution",
-      "reason": "H20：原页/实例/列表、nav现有selectionRevision/historyGeneration冻结语义；不序列化大选集，不增nav同步counter。从导航顺序及活动项投影标签和可用动作。 5b：后退及前进按钮绑定两级连续选择，旧按压在切页往返后松开时作废。 第 5 步：页头键加入已授权的运行期标记组与修订，使原生菜单的迟到清除不会作用于后来的组。 第 6 步：原生标记菜单的现场令牌包含可保存目标及原修订。 页头令牌包含刷新准入和显示的错误。进度及取消由主窗口另按原任务代次核对。 工作范围纳入页签令牌，拒绝旧范围上的迟到点击。"
+      "reason": "H20：原页/实例/列表、nav现有selectionRevision/historyGeneration冻结语义；不序列化大选集，不增nav同步counter。从导航顺序及活动项投影标签和可用动作。 5b：后退及前进按钮绑定两级连续选择，旧按压在切页往返后松开时作废。 第 5 步：页头键加入已授权的运行期标记组与修订，使原生菜单的迟到清除不会作用于后来的组。 第 6 步：原生标记菜单的现场令牌包含可保存目标及原修订。 页头令牌包含刷新准入和显示的错误。进度及取消由主窗口另按原任务代次核对。 工作范围纳入页签令牌，拒绝旧范围上的迟到点击。 比较两端加入页签令牌，交换方向后由新帧处理页签操作。"
     },
     "internal/app/page_header_host.go:*App.projectPageHeader": {
       "kind": "execution",
-      "digest": "0c52bdb3bedcbbc8d8b0c2df86fc86e2eee56410ab99ffa299d9e8367b9603f5",
-      "reason": "只为当前标签栏的原始目标生成三个关闭范围请求，禁用空范围，保留主历史的固定关闭位与原事件校验。 页签样式投影本区的可选字体，原签标识和标签动作继续沿原命令根。 标签栏操作一次编码得到按钮身份与命令参数，保留页面实例和工具栏令牌检查，禁用项仍无请求。 同名工作页用范围区分。页签身份和请求仍绑定原页 ID 与一次编码的参数。"
+      "digest": "18aa316f3a66d423e777e46e4f810bf1bc6f6c59293aa26ff44a392ef47393ff",
+      "reason": "只为当前标签栏的原始目标生成三个关闭范围请求，禁用空范围，保留主历史的固定关闭位与原事件校验。 页签样式投影本区的可选字体，原签标识和标签动作继续沿原命令根。 标签栏操作一次编码得到按钮身份与命令参数，保留页面实例和工具栏令牌检查，禁用项仍无请求。 同名工作页用范围区分。页签身份和请求仍绑定原页 ID 与一次编码的参数。 同名固定比较由原始端点生成显示名和悬停文本，查看单提交时仍用固定对，激活与关闭绑定原页 ID。"
     },
     "internal/app/page_header_host.go:*App.consumePageHeaderReport": {
       "digest": "337fdc0e5f689ad3254cc5719e9b34d529f850f5b5dbf4a0ad8dfbff8be64630",
@@ -9908,8 +9913,8 @@
     },
     "internal/pageui/runtime.go:*Runtime.compactPageTabs": {
       "kind": "component",
-      "digest": "8f655303bc85ef8586f02e5dcd5932bc5405e618a1b073d38b8f71d3135c217b",
-      "reason": "紧凑菜单的右键范围相对当前显示的活动标签，原下拉切换继续校验打开时的标签列表。 窄窗口标签菜单采用同一字体，保留打开时身份、选中项和菜单动作路由。"
+      "digest": "44027cc9c5b6ecf5732b209dfe69357255d4bf6998737074aa1992ae12a79af0",
+      "reason": "紧凑菜单的右键范围相对当前显示的活动标签，原下拉切换继续校验打开时的标签列表。 窄窗口标签菜单采用同一字体，保留打开时身份、选中项和菜单动作路由。 窄窗菜单用当前比较端点补足悬停提示，保留原页签身份核验。"
     },
     "internal/viewui/scrolling_tabs.go:ScrollingTabs": {
       "kind": "component",
@@ -9918,8 +9923,8 @@
     },
     "internal/pageui/runtime.go:*Runtime.RenderHeader": {
       "kind": "component",
-      "digest": "61edb857289ce23c8e443ec9755623da4dedb73c662405601fe43213ac0b7a93",
-      "reason": "根据可用宽度和标题测量选择菜单或原滚动标签，切换、双击回顶和右键菜单仍绑定原标签。"
+      "digest": "8225e420195b3e75d8681b1391e9cfdd0c5eec1906715ae0e91ca7e0cb9c8173",
+      "reason": "根据可用宽度和标题测量选择菜单或原滚动标签，切换、双击回顶和右键菜单仍绑定原标签。 常规页签悬停显示稳定比较端点，原标签操作和菜单仍按帧派发。"
     },
     "internal/pageui/runtime.go:*Runtime.RenderMessage": {
       "digest": "a7d151dfa24ac258519bf9e2e72e69865540ac1a2dc5c33c1c7ee77a6a895376",
@@ -10042,14 +10047,14 @@
       "reason": "H21：仅当前run/session epoch/page实例的原生场景，不能复用关闭后同ID实例。 详情面板沿原仓库、原页及其连续选中代次接受原生手势。"
     },
     "internal/app/detail_host.go:*App.detailFrameToken": {
-      "digest": "11cc6110679817676264ed2e7ce57ee60b19f9122814cf5ba5dc548cffaf46bb",
+      "digest": "9901372608daa3318e199646aaf5fd7de765b7d7ba96538b5fa5a1cb56dfeb94",
       "kind": "execution",
-      "reason": "Todo/comment phase A: Include comments visibility in immutable detail scene token. 令牌冻结当前选中目标与实际呈现的详情文档身份，旧快照不会继承新目标的控件能力。 同类标签已应用的详情高度参与帧令牌，旧高度的原生报告随布局变化失效。 冻结当前端点显示模式、已完成的历史差距观察值与实际详情快照，旧控件令牌无法在发布后复用。"
+      "reason": "Todo/comment phase A: Include comments visibility in immutable detail scene token. 令牌冻结当前选中目标与实际呈现的详情文档身份，旧快照不会继承新目标的控件能力。 同类标签已应用的详情高度参与帧令牌，旧高度的原生报告随布局变化失效。 冻结当前端点显示模式、已完成的历史差距观察值与实际详情快照，旧控件令牌无法在发布后复用。 比较记录展开状态进入详情令牌，旧页和旧状态的回调不能继续操作。"
     },
     "internal/app/detail_host.go:*App.projectDetail": {
       "kind": "execution",
-      "digest": "b5a0ebfb79d3da90ba8e4f71d849cbdce7617b1181efeb425e3c0bf285575f77",
-      "reason": "查看比较行时保留历史与详情分栏，按实际显示的目标投影单提交信息或比较端点；旧快照继续冻结操作。 向提交详情标题和元数据投影本区域的可选显示覆盖，原比较端点、操作及正文插槽保持。 详情区仍核对页面与仓库目标，同一次编码生成控件键和独立命令参数。禁用项不注册请求。 从详情提交中按原角色选择姓名和邮箱，仍生成相同的身份动作，不读取其他页面或触发 Git。 比较详情沿用只读身份投影的合并判断。父链接冻结目标 ID，工作范围和详情最大化仍用原命令参数及帧守卫。"
+      "digest": "8d9dace25127e11b5c16cb2f3d1efb32c451bb7963bf4cbb65a0ef56c6cf492e",
+      "reason": "查看比较行时保留历史与详情分栏，按实际显示的目标投影单提交信息或比较端点；旧快照继续冻结操作。 向提交详情标题和元数据投影本区域的可选显示覆盖，原比较端点、操作及正文插槽保持。 详情区仍核对页面与仓库目标，同一次编码生成控件键和独立命令参数。禁用项不注册请求。 从详情提交中按原角色选择姓名和邮箱，仍生成相同的身份动作，不读取其他页面或触发 Git。 比较详情沿用只读身份投影的合并判断。父链接冻结目标 ID，工作范围和详情最大化仍用原命令参数及帧守卫。 仅从当前读取与快照投影等待提示和空态，完整记录经原页面的 layout.panel 控制，文件树仍用 detail.mode。"
     },
     "internal/app/detail_host.go:*App.detailFrameValid": {
       "digest": "af9148bb35e84d4d7fa5450d68345702a5ed21bcf220de31323bace594cc8cb3",
@@ -10068,8 +10073,8 @@
     },
     "internal/app/detail_host.go:*App.detailView": {
       "kind": "component",
-      "digest": "21a5372db6165c5a33b9b303e499493f62b3a923a5c7c1b9576cd1c2b973f982",
-      "reason": "详情从本帧投影直接挂载评论，不二次读取或改变草稿。原生插槽仍限当帧，文件与正文共用等待状态。"
+      "digest": "880faa8f912af7b854202db3b7b977ab67e7fccbb98a7317f3af4e1354597e90",
+      "reason": "详情从本帧投影直接挂载评论，不二次读取或改变草稿。原生插槽仍限当帧，文件与正文共用等待状态。 空变更只挂载详情组件的提示，文件树和正文使用同一空态判断，原有命令消费点不变。"
     },
     "internal/app/page_restore_read.go:*App.maintainPageRestores": {
       "digest": "7f778cd5b2f1d6ad4170da665fc4c11a7998c62f70029ecade4f761dbd2a52c1",
@@ -10122,9 +10127,9 @@
       "reason": "H21：private draft仅原生拖动预览；原token变更失效，release/keyboard只报告一次受限尺寸，windowfit不保存，失败下一帧回applied。内部closures仅创建原生槽。 标准输入观察只保留主键按住与释放状态。分隔条按原令牌和所属面板发最终候选。 仅完整提交信息的分隔器设置上下窗格的最小高度，复用原滚动位置和释放报告，视口适配本身不提交。"
     },
     "internal/detailui/runtime.go:RenderWorkspace": {
-      "digest": "209ce7dc41fec39ece47d8fab22e02b4df8ea633a65ab597525963d11dcf868c",
+      "digest": "55501c2d919f0f851f656c9222681b112e48d6264d10db4b4b1fcd6675d0013a",
       "kind": "component",
-      "reason": "H21：完整history/detail分栏、notice/恢复状态UI只读值；拖动报告有限layout.resize意图，已迁renderer通过槽装配。 第 5 步：通过只画边缘的 painter 显示 Todo 面板标记，无额外布局、点击事件或焦点节点。 恢复页保留目标路径和错误，读取和取消改由主窗口按原任务展示。组件继续只报告原布局意图。 装配只读比较表和差距区，窗口布局及所有新动作继续使用详情报告和同一原页面令牌。 移除比较专用表和图，普通历史、两项视图和固定比较统一使用原历史装配槽。"
+      "reason": "H21：完整history/detail分栏、notice/恢复状态UI只读值；拖动报告有限layout.resize意图，已迁renderer通过槽装配。 第 5 步：通过只画边缘的 painter 显示 Todo 面板标记，无额外布局、点击事件或焦点节点。 恢复页保留目标路径和错误，读取和取消改由主窗口按原任务展示。组件继续只报告原布局意图。 装配只读比较表和差距区，窗口布局及所有新动作继续使用详情报告和同一原页面令牌。 移除比较专用表和图，普通历史、两项视图和固定比较统一使用原历史装配槽。 紧凑页使用独立端点槽，不产生全局 history 分隔条尺寸事件，展开差距恢复原分隔布局。"
     },
     "internal/detailui/runtime.go:*Runtime.menu": {
       "digest": "60f6e88c96c2fb4fb170f5311f5b64e62ca2df2c2b05bda27add48c001cca9cd",
@@ -10143,8 +10148,8 @@
     },
     "internal/detailui/runtime.go:*Runtime.RenderDetail": {
       "kind": "component",
-      "digest": "0ab82444c429efe79ebe295bf64099561e1676952bc7f05824c523b242aea2ff",
-      "reason": "窄 Stash 工具栏保留最大化，范围菜单按原会话令牌和冻结选项提交 comparison.configure。布局不写栏数或侧栏设置。 父链接定位及复制、身份角色菜单均回传原快照动作键，不持有仓库和剪贴板。"
+      "digest": "3b7154a2c7cdf0907761ca7ee14b3e2f9db166164b3841b4fdd57c5ad717ae54",
+      "reason": "窄 Stash 工具栏保留最大化，范围菜单按原会话令牌和冻结选项提交 comparison.configure。布局不写栏数或侧栏设置。 父链接定位及复制、身份角色菜单均回传原快照动作键，不持有仓库和剪贴板。 等待与比较摘要只读显示，完整记录与空提交快捷入口只回报不可变控件键，禁用态不派发。"
     },
     "internal/detailview/snapshot.go:New": {
       "kind": "execution",
@@ -13293,13 +13298,13 @@
     },
     "internal/historyview/commit_rows.go:NewCommitRows": {
       "kind": "component",
-      "reason": "只接收封装的只读文档，复制徽标容器和菜单后建立表格。 从封装文档一次解析可见父边的整数行号，不保存仓库或执行对象。 复制共同提交归属映射，行样式快照不借用可变业务数据。 虚拟列表复用只读文档中的父子行号。继续复制徽章和样式映射，不获取页面或回调。",
-      "digest": "bd3a2d031c5534d119eb105fdd7913d39b6abcef6a4a223406a443dddb4c337e"
+      "reason": "只接收封装的只读文档，复制徽标容器和菜单后建立表格。 从封装文档一次解析可见父边的整数行号，不保存仓库或执行对象。 复制共同提交归属映射，行样式快照不借用可变业务数据。 虚拟列表复用只读文档中的父子行号。继续复制徽章和样式映射，不获取页面或回调。 复制按当前可见顺序排列的归属文字，隔离投影切片并保留共同提交与徽章复制。",
+      "digest": "63df3db01448c8075409fb49279f6035c32c04a1b2dfcef7163a81006bb11ff5"
     },
     "internal/historyview/commit_rows.go:Snapshot.commitRow": {
       "kind": "component",
-      "reason": "按行读取独立提交值，生成日期、提示、高亮和图边，不访问应用。 在虚拟历史行内淡化共同提交及共同节点之间的线段，不生成另一种行控件。 虚拟行从只读提交值投影提交者名称，未增加详情读取、命令或业务状态写入。 每行按图中实际边数一次分配独立的边列表，按原始顺序设置颜色与高亮，空行保持原值。 使用共享图的边和只读提交身份。只有标题和作者都没命中时，按当前已加载正文返回首个匹配片段。",
-      "digest": "05b49650dc3bb4a8a2a046cf441e1b7c461c40e81805d82770ce2bef2232ebeb"
+      "reason": "按行读取独立提交值，生成日期、提示、高亮和图边，不访问应用。 在虚拟历史行内淡化共同提交及共同节点之间的线段，不生成另一种行控件。 虚拟行从只读提交值投影提交者名称，未增加详情读取、命令或业务状态写入。 每行按图中实际边数一次分配独立的边列表，按原始顺序设置颜色与高亮，空行保持原值。 使用共享图的边和只读提交身份。只有标题和作者都没命中时，按当前已加载正文返回首个匹配片段。 用当前不可变文档行号读取已克隆的归属字符串，普通历史无额外查询。",
+      "digest": "53727fffb29b5511aa8c9fb1a354f22883956931407b3ee7670c3eec05a8001a"
     },
     "internal/historyview/commit_rows.go:nonemptyRanges": {
       "kind": "component",

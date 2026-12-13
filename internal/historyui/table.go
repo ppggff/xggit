@@ -143,9 +143,23 @@ func (p *pane) table(c *ui.Context, v historyview.Values, width float32) {
 					} else if row.OID != "" && row.OID == v.ComparisonNew {
 						side = v.NewLabel
 					}
+					if row.OID != "" && row.OID == v.HiddenOwner {
+						side = frame.Text("含当前选择")
+					}
+					if side == "" && row.ComparisonSide != "" {
+						ui.Text(c, row.ComparisonSide).FontSize(10).TextColor(meta).Width(40).SingleLine().Shrink(0).PassThrough()
+						cellWidth -= 45
+					}
 					if side != "" {
-						ui.Text(c, side).Bold().FontSize(10).Padding(1, 4).Radius(3).Border(1, c.Theme().Border).Shrink(0).PassThrough()
-						cellWidth -= 26
+						tag := ui.Text(c, side).Bold().FontSize(10).Padding(1, 4).Radius(3).Border(1, c.Theme().Border).Shrink(0).PassThrough()
+
+						w, _ := c.MeasureText(0, ui.Span{Text: side, Size: 10, Weight: 600})
+						if v.ComparisonOpen {
+							pad := max(0, 30-w)
+							tag.Margin(0, pad, 0, 0)
+							cellWidth -= pad
+						}
+						cellWidth -= w + 15
 					}
 					if row.OID == v.FindTarget {
 						ui.Box(c.Key("current-match")).Width(3).Height(14).Shrink(0).Radius(1).Background(c.Theme().Focus).PassThrough()
