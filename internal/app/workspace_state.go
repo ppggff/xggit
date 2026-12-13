@@ -459,7 +459,8 @@ func (a *App) restoreNavigatorContext() {
 	}
 	w.navigatorSession = nil
 	a.navigator.context = a.current()
-	a.navigator.source, a.navigator.results = nil, nil
+	a.navigator.source, a.navigator.commits, a.navigator.results, a.navigator.sourceHead = nil, nil, nil, nil
+	a.navigator.sourceIncludesCommits = false
 	a.navigator.dirty = true
 	a.navigator.revision++
 }

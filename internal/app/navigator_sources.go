@@ -8,9 +8,13 @@ import (
 	"xggit/internal/gitread"
 )
 
-func (a *App) navigatorSources() []navCandidate {
-	return a.collectNavigatorSources(true)
-}
+type navigatorCommitScope uint8
+
+const (
+	navigatorSavedOnly navigatorCommitScope = iota
+	navigatorSearchable
+	navigatorExpanded
+)
 
 func (a *App) refreshNavigatorSource(n *navigatorState) {
 	query := strings.TrimSpace(n.query)
@@ -18,20 +22,27 @@ func (a *App) refreshNavigatorSource(n *navigatorState) {
 	if !n.dirty && (!needsCommits || n.sourceIncludesCommits) {
 		return
 	}
+	mode := navigatorSavedOnly
 	if needsCommits {
-		n.source = a.navigatorSources()
-	} else {
-		n.source = a.collectNavigatorSources(false)
+		mode = navigatorSearchable
 	}
+	n.source, n.commits = a.collectNavigatorSources(mode)
 	n.sourceIncludesCommits = needsCommits
 	n.results = nil
 	n.dirty = false
 }
 
-func (a *App) collectNavigatorSources(includeAllCommits bool) []navCandidate {
+func (a *App) collectNavigatorSources(mode navigatorCommitScope) ([]navCandidate, *navigatorCommitSource) {
+	var history *navigatorCommitSource
 	s := a.current()
-	commits := a.navigatorCommitRows(s, includeAllCommits)
-	capacity := len(commits) + commandObservationCount() + len(a.commands.definitions.entries) + a.sessions.Len()
+	commits := a.navigatorCommitRows(s, mode != navigatorSavedOnly)
+	capacity := len(commits)
+	var saved map[string]bool
+	if mode == navigatorSearchable && len(commits) > navigatorVisibleLimit {
+		saved = a.savedNavigatorCommits(s)
+		capacity = min(capacity, len(saved))
+	}
+	capacity += commandObservationCount() + len(a.commands.definitions.entries) + a.sessions.Len()
 	for _, owner := range a.sessions.All() {
 		capacity += owner.pages.Len()
 	}
@@ -137,7 +148,18 @@ func (a *App) collectNavigatorSources(includeAllCommits bool) []navCandidate {
 			}
 			add(navCandidate{Kind: r.Kind, Title: refLabel(r.Name), Detail: context + " · " + r.Name + " @ " + a.short(r.OID) + state, Target: r.Name, Owner: s})
 		}
+		if saved != nil {
+			history = &navigatorCommitSource{
+				owner: s, common: s.repo.Identity(), worktree: s.repo.Path, sourceID: sourceIDs[s],
+				prefix: context + " · ", short: hashLength(a.prefs.HashLength),
+				rows: make([]navigatorCommit, 0, len(commits)),
+			}
+		}
 		for _, co := range commits {
+			if saved != nil && !saved[co.OID] && co.OID != "" && navigatorHash(co.OID) == co.OID {
+				history.append(co)
+				continue
+			}
 			add(navCandidate{Kind: "commit", Title: a.short(co.OID) + " " + co.Subject(), Detail: context + " · " + co.OID + " · " + co.Author, Target: co.OID, Owner: s})
 		}
 		bookmarks := func(xs []Bookmark, star bool) {
@@ -252,7 +274,28 @@ func (a *App) collectNavigatorSources(includeAllCommits bool) []navCandidate {
 		add(navCandidate{Kind: "command", Title: title, Keywords: id + " " + d.Title + " " + localize("en", d.Title), Detail: detail, Command: command, Owner: owner, Default: true, Rank: 10, Disabled: disabled})
 	}
 
-	return out
+	if history != nil && len(history.rows) == 0 {
+		history = nil
+	}
+	return out, history
+}
+
+func (a *App) savedNavigatorCommits(s *session) map[string]bool {
+	wanted := map[string]bool{}
+	for _, bookmarks := range [][]Bookmark{a.prefs.Stars[s.repo.Identity()], a.prefs.Recent[s.repo.Identity()]} {
+		for _, bookmark := range bookmarks {
+			if bookmark.Kind == "commit" {
+				wanted[bookmark.Target] = true
+			}
+		}
+	}
+	for _, visit := range a.prefs.NavigatorRecent {
+		if visit.Kind == "commit" && visit.Common == s.repo.Identity() && visit.Worktree == s.repo.Path {
+			wanted[visit.Target] = true
+		}
+	}
+
+	return wanted
 }
 
 // Borrow rows for the duration of candidate construction only. Find the
@@ -261,20 +304,9 @@ func (a *App) navigatorCommitRows(s *session, includeAll bool) []*gitread.Commit
 	if s == nil {
 		return nil
 	}
-	wanted := map[string]bool{}
+	var wanted map[string]bool
 	if !includeAll {
-		for _, bookmarks := range [][]Bookmark{a.prefs.Stars[s.repo.Identity()], a.prefs.Recent[s.repo.Identity()]} {
-			for _, bookmark := range bookmarks {
-				if bookmark.Kind == "commit" {
-					wanted[bookmark.Target] = true
-				}
-			}
-		}
-		for _, visit := range a.prefs.NavigatorRecent {
-			if visit.Kind == "commit" && visit.Common == s.repo.Identity() && visit.Worktree == s.repo.Path {
-				wanted[visit.Target] = true
-			}
-		}
+		wanted = a.savedNavigatorCommits(s)
 		if len(wanted) == 0 {
 			return nil
 		}
@@ -301,7 +333,7 @@ func (a *App) navigatorCommitRows(s *session, includeAll bool) []*gitread.Commit
 		}
 	}
 	var seen map[string]bool
-	if includeAll && len(windows) > 1 {
+	if includeAll && (len(windows) > 1 || capacity > navigatorVisibleLimit) {
 		seen = make(map[string]bool, capacity)
 	}
 	out := make([]*gitread.Commit, 0, capacity)
@@ -353,8 +385,9 @@ func navigatorHash(query string) string {
 	if len(q) < 7 || len(q) > 64 {
 		return ""
 	}
-	for _, r := range q {
-		if !strings.ContainsRune("0123456789abcdefABCDEF", r) {
+	for i := range len(q) {
+		c := q[i]
+		if !(c >= '0' && c <= '9' || c >= 'a' && c <= 'f' || c >= 'A' && c <= 'F') {
 			return ""
 		}
 	}

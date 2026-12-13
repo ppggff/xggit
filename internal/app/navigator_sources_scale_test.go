@@ -8,6 +8,12 @@ import (
 	"xggit/internal/gitread"
 )
 
+// Full projections serve as an independent reference for compact candidates.
+func (a *App) navigatorSources() []navCandidate {
+	items, _ := a.collectNavigatorSources(navigatorExpanded)
+	return items
+}
+
 func BenchmarkNavigatorCommitSources(b *testing.B) {
 	for _, kind := range []string{"single", "shared", "copies", "disjoint"} {
 		a := stateScaleFixture("history", 8000)
@@ -39,8 +45,11 @@ func BenchmarkNavigatorCommitSources(b *testing.B) {
 		b.Run(kind, func(b *testing.B) {
 			b.ReportAllocs()
 			for b.Loop() {
-				items := a.navigatorSources()
+				items, history := a.collectNavigatorSources(navigatorSearchable)
 				count := 0
+				if history != nil {
+					count = len(history.rows)
+				}
 				for i := range items {
 					if items[i].Kind == "commit" {
 						count++
@@ -74,7 +83,11 @@ func TestNavigatorSourcesDeduplicateBeforeFormatting(t *testing.T) {
 	a.prefs.Recent[key] = []Bookmark{{Kind: "commit", Target: rows[1].OID, Label: "saved title"}}
 	a.prefs.Stars[key] = []Bookmark{{Kind: "commit", Target: rows[1].OID, Label: "star title"}}
 	for _, all := range []bool{false, true} {
-		items := a.collectNavigatorSources(all)
+		mode := navigatorSavedOnly
+		if all {
+			mode = navigatorExpanded
+		}
+		items, _ := a.collectNavigatorSources(mode)
 		var ids []string
 		for _, v := range items {
 			if v.Kind != "commit" {

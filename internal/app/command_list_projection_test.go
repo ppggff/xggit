@@ -60,7 +60,8 @@ func TestNavigatorCommandLabelsKeepOwnerAndCanonicalSearchTerms(t *testing.T) {
 	a := commandObservationFixture()
 	a.prefs.Language = "en"
 	commands := map[string]navCandidate{}
-	for _, c := range a.collectNavigatorSources(false) {
+	items, _ := a.collectNavigatorSources(navigatorSavedOnly)
+	for _, c := range items {
 		if c.Kind == "command" {
 			commands[c.Command] = c
 		}

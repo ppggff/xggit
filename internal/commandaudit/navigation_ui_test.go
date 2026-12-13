@@ -44,6 +44,8 @@ func TestNavigationBoundaryRejectsOwnersCallbacksAndStalePorts(t *testing.T) {
 		{"internal/app/navigation_host.go", `func(a *App)prepareNavigatorPresentation(){n.revision++}`, "derived projection captures or writes hidden authority"},
 		{"internal/app/navigation_host.go", `func(a *App)prepareNavigatorPresentation(){n.selectedID="hidden"}`, "derived projection writes business state"},
 		{"internal/app/navigator_sources.go", `func(a *App)refreshNavigatorSource(n *navigatorState){n.selectedID="hidden"}`, "derived projection writes business state"},
+		{"internal/app/navigator_sources.go", `func(a *App)refreshNavigatorSource(n *navigatorState){n.commits.rows[i].subject="hidden"}`, "derived projection writes business state"},
+		{"internal/app/navigation_host.go", `func(a *App)prepareNavigatorPresentation(){n.commits.owner.repo.Path="hidden"}`, "derived projection writes business state"},
 		{"internal/app/navigator_sources.go", `func(a *App)refreshNavigatorSource(n *navigatorState){a.ExecuteUICommand(request)}`, "derived projection calls unbounded helper"},
 		{"internal/app/navigation_host.go", `func(a *App)consumeNavigatorReport(){a.ExecuteUICommand(request)}`, "original target or derived read guard missing"},
 		{"internal/app/navigation_menus.go", `func(a *App)navigationMenuValid(){return true}`, "original target or derived read guard missing"},

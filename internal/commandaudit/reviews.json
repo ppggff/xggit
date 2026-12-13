@@ -1342,9 +1342,9 @@
       "reason": "深拷贝已校验定义并补基础默认，构造新预览草稿和设置返回标志；不改输入颜色map，不应用/持久化，不接收回调/存储/UI能力。"
     },
     "internal/app/navigation_input_commands.go:*App.resolveNavigatorInput": {
-      "digest": "97f3b7d72e28bec2b463e1f7274d003d86831cd49f262e320dd43a03307e2f2e",
+      "digest": "ff445dfbf153fa044679ae7aa2952f06aaceb4b21b0a8e0cfa35618586c20fa5",
       "kind": "execution",
-      "reason": "H13：正式 open/input/select 持有查询、分类、请求选择和 focus/reveal 版本。打开时只构建首屏所需的提交候选，查询或选择提交分类时按原版本校验同步扩展候选。控件和 CLI 共用命令，下发回执前完成排名。"
+      "reason": "H13：正式 open/input/select 持有查询、分类、请求选择和 focus/reveal 版本。打开时只构建首屏所需的提交候选，查询或选择提交分类时按原版本校验同步扩展候选。控件和 CLI 共用命令，下发回执前完成排名。 输入命令把不可变的普通提交快照带入准备副本，按原令牌校验，仅与同批来源、结果和选择一并安装。"
     },
     "internal/app/ui_command_types.go:*uiCommandExecution.typed": {
       "digest": "f690aeff01cb330da1e65cc750b7beeb318fb9ff0711fcd64e0c919586fb28f6",
@@ -6667,9 +6667,9 @@
       "reason": "H13：有界装配prepare/project/组件/report；仅缺席帧释放，事件发布由Core消费者负责，UI不接App/执行闭包。 组装仍只调用准备、投影、渲染和消费。丢弃已标记的过期事件，其它失败仍发布到错误区。"
     },
     "internal/app/navigation_host.go:*App.prepareNavigatorPresentation": {
-      "digest": "ef969956eaad746237e7f08dc70fc2a7c2390f2664259a263b5eae6460e8e158",
+      "digest": "ff11b34e6ff0898275a103ecc11bd7021e2f180f51de461e40362636692b7ec7",
       "kind": "execution",
-      "reason": "H13：按已安装的查询和分类刷新派生候选、行号和阅读缓存，关闭时释放会话候选。恢复从已保存草稿重建候选，渲染不写用户选择、查询或分类，也不重放命令。"
+      "reason": "H13：按已安装的查询和分类刷新派生候选、行号和阅读缓存，关闭时释放会话候选。恢复从已保存草稿重建候选，渲染不写用户选择、查询或分类，也不重放命令。 面板关闭时随其余派生结果释放普通提交快照，渲染不写选择或输入。"
     },
     "internal/app/navigation_host.go:*App.prepareSidebarPresentation": {
       "digest": "de2f66b3847787235c0606dd7a581eaa4d7936b841910b91ae8a225b84f1960b",
@@ -6857,14 +6857,14 @@
       "reason": "H13：按页面kind纯计算目标路径，不修改查询或阅读。"
     },
     "internal/app/navigator_types.go:*navigatorState.addVersionFilesCandidate": {
-      "digest": "89f4c39381d618afd2191125fc907350d00f9aecad71500f6d4f50006d026c10",
+      "digest": "70f2f27e4fa131e6c7fd0c9e9a085b050a2b3171c1736872968795de0b0c3a82",
       "kind": "execution",
-      "reason": "仅在全部或提交分类中从有效哈希形状和绑定仓库派生版本文件候选。仍保留首选动作和候选上限，无 Git 或持久化。"
+      "reason": "仅在全部或提交分类中从有效哈希形状和绑定仓库派生版本文件候选。仍保留首选动作和候选上限，无 Git 或持久化。 与排序共用 50 行常量，候选满时仍只替换末项，原 Enter 目标不变。"
     },
     "internal/app/navigator_types.go:*navigatorState.refresh": {
-      "digest": "98c614969145faa7e77106e464af4695c4f1833a49eeb71930df44d043bb3748",
+      "digest": "a8c2d17b7f616a385652eb99e0af9d9d52babac548f893f30d495b2dba08dea5",
       "kind": "execution",
-      "reason": "H13：Core候选计算：正式准备副本可安装请求选择，renderer只取副本派生缓存；阅读reset/reveal为纯标量不持原生列表。 候选与页面会话同属原导航实例，重建行位置不执行条目。 在原排序之后加入版本文件候选，再用原查询和已保存身份推导选中行。 在原仓库上下文中先对已有来源排序，只把必要的短号或显式搜索建议加入同一份排名。保留隐藏分类的抑制规则、版本文件入口、默认选择和阅读状态，不创建或执行命令。"
+      "reason": "H13：Core候选计算：正式准备副本可安装请求选择，renderer只取副本派生缓存；阅读reset/reveal为纯标量不持原生列表。 候选与页面会话同属原导航实例，重建行位置不执行条目。 在原排序之后加入版本文件候选，再用原查询和已保存身份推导选中行。 在原仓库上下文中先对已有来源排序，只把必要的短号或显式搜索建议加入同一份排名。保留隐藏分类的抑制规则、版本文件入口、默认选择和阅读状态，不创建或执行命令。 在本次来源内合并普通提交的命中数与前排结果，入选项再按捕获的仓库和工作区构造原有 ID、完整标题与详情。"
     },
     "internal/app/navigator_types.go:candidateID": {
       "digest": "c0f5e0a3cc02ceeec72950f4c9bae489e7c977689d53bcee2003a1f4873ea9a4",
@@ -11358,8 +11358,8 @@
     },
     "internal/app/workspace_state.go:*App.restoreNavigatorContext": {
       "kind": "execution",
-      "digest": "4ef83ccfad63936a3c3dee274d3e82a1357555e159acc70790729513ff9bdbe1",
-      "reason": "2026-11-12：仅同一输入会话仍打开且仓库队列完成时补绑context，保留原文与选择；关闭重开丢弃恢复。"
+      "digest": "70f9b1deb19aed272a2a5166b328804ed7cde7167fb2cc5f43de0629f58839d1",
+      "reason": "2026-11-12：仅同一输入会话仍打开且仓库队列完成时补绑context，保留原文与选择；关闭重开丢弃恢复。 补绑仓库时一并丢弃旧提交快照、首指针和已加载标记，由原有脏标记触发重建，不回放行为。"
     },
     "internal/app/workspace_state.go:*App.restorePendingVersionFiles": {
       "kind": "execution",
@@ -13638,8 +13638,8 @@
     },
     "internal/app/navigator_sources.go:*App.collectNavigatorSources": {
       "kind": "execution",
-      "reason": "按仓库、页面、引用和命令数量预留候选位置。命令标题和禁用原因由本次观测提供，原始关键词和仓库归属来自对应注册描述，保留同 ID 合并、旧命令映射、过滤及目标身份。 先按原页面顺序选择本次投影的提交，跳过重复的共享前缀和已遇见的对象名，再格式化候选。源记录指针只在本次准备中借用，收藏、最近与命令可用性仍按原身份合并。",
-      "digest": "a1cb00172f5cb655c99a4298dc6172a0d1cf390d2759c1dddf53a96f9b065749"
+      "reason": "按仓库、页面、引用和命令数量预留候选位置。命令标题和禁用原因由本次观测提供，原始关键词和仓库归属来自对应注册描述，保留同 ID 合并、旧命令映射、过滤及目标身份。 先按原页面顺序选择本次投影的提交，跳过重复的共享前缀和已遇见的对象名，再格式化候选。源记录指针只在本次准备中借用，收藏、最近与命令可用性仍按原身份合并。 保留默认、已保存及小集合的完整候选。大量普通提交只捕获显示、排序和目标身份所需字段，仍按原注册表生成命令。",
+      "digest": "766cc2a2da70c20f2ea0ae4e249ccc619dcbec14d8426b0e3e566cfd2f2f51e4"
     },
     "internal/app/ui_commands.go:*App.builtinCommandSpec": {
       "kind": "execution",

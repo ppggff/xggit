@@ -16,7 +16,7 @@ var errStaleNavigatorEvent = errors.New("跳转事件已失效")
 func (a *App) prepareNavigatorPresentation() {
 	n := &a.navigator
 	if !a.palette {
-		n.source, n.results, n.sourceHead = nil, nil, nil
+		n.source, n.commits, n.results, n.sourceHead = nil, nil, nil, nil
 		n.sourceIncludesCommits = false
 		return
 	}
