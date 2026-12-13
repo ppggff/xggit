@@ -35,10 +35,18 @@ func (a *App) refreshNavigatorSource(n *navigatorState) {
 func (a *App) collectNavigatorSources(mode navigatorCommitScope) ([]navCandidate, *navigatorCommitSource) {
 	var history *navigatorCommitSource
 	s := a.current()
-	commits := a.navigatorCommitRows(s, mode != navigatorSavedOnly)
-	capacity := len(commits)
+	var published []gitread.Commit
+	if mode == navigatorSearchable {
+		published = publishedNavigatorWindow(s)
+	}
+	var commits []*gitread.Commit
+	if published == nil {
+		commits = a.navigatorCommitRows(s, mode != navigatorSavedOnly)
+	}
+	count := len(published) + len(commits)
+	capacity := count
 	var saved map[string]bool
-	if mode == navigatorSearchable && len(commits) > navigatorVisibleLimit {
+	if mode == navigatorSearchable && count > navigatorVisibleLimit {
 		saved = a.savedNavigatorCommits(s)
 		capacity = min(capacity, len(saved))
 	}
@@ -152,11 +160,17 @@ func (a *App) collectNavigatorSources(mode navigatorCommitScope) ([]navCandidate
 			history = &navigatorCommitSource{
 				owner: s, common: s.repo.Identity(), worktree: s.repo.Path, sourceID: sourceIDs[s],
 				prefix: context + " · ", short: hashLength(a.prefs.HashLength),
-				rows: make([]navigatorCommit, 0, len(commits)),
+				rows: make([]navigatorCommit, 0, count),
 			}
 		}
-		for _, co := range commits {
-			if saved != nil && !saved[co.OID] && co.OID != "" && navigatorHash(co.OID) == co.OID {
+		for i := range count {
+			var co *gitread.Commit
+			if published != nil {
+				co = &published[i]
+			} else {
+				co = commits[i]
+			}
+			if saved != nil && !saved[co.OID] && isNavigatorHash(co.OID) {
 				history.append(co)
 				continue
 			}
@@ -298,6 +312,36 @@ func (a *App) savedNavigatorCommits(s *session) map[string]bool {
 	return wanted
 }
 
+// If every nonempty tab is a prefix of the same immutable array, the
+// longest prefix already has the required order. A published, complete
+// position index proves uniqueness without building a second set of IDs.
+// The caller only borrows the array while it formats detached candidates.
+func publishedNavigatorWindow(s *session) []gitread.Commit {
+	if s == nil {
+		return nil
+	}
+	var longest *page
+	for _, p := range s.pages.All() {
+		if len(p.commits) == 0 {
+			continue
+		}
+		if longest != nil && &longest.commits[0] != &p.commits[0] {
+			return nil
+		}
+		if longest == nil || len(p.commits) > len(longest.commits) {
+			longest = p
+		}
+	}
+	if longest == nil || len(longest.commits) <= navigatorVisibleLimit {
+		return nil
+	}
+	positions := longest.graph.PublishedCommitIndex(longest.commits)
+	if !positions.MatchesOrder(longest.commits) {
+		return nil
+	}
+	return longest.commits
+}
+
 // Borrow rows for the duration of candidate construction only. Find the
 // first occurrence before formatting strings or sizing the full result.
 func (a *App) navigatorCommitRows(s *session, includeAll bool) []*gitread.Commit {
@@ -380,18 +424,33 @@ func navPageType(kind string) string {
 		return "页面"
 	}
 }
-func navigatorHash(query string) string {
-	q := strings.TrimSpace(query)
+
+// Typed hashes allow uppercase and abbreviations. Only user input
+// trims surrounding space. Stored targets must match byte for byte.
+var navigatorHexDigit = [256]bool{
+	'0': true, '1': true, '2': true, '3': true, '4': true, '5': true, '6': true, '7': true, '8': true, '9': true,
+	'A': true, 'B': true, 'C': true, 'D': true, 'E': true, 'F': true,
+	'a': true, 'b': true, 'c': true, 'd': true, 'e': true, 'f': true,
+}
+
+func isNavigatorHash(q string) bool {
 	if len(q) < 7 || len(q) > 64 {
-		return ""
+		return false
 	}
 	for i := range len(q) {
-		c := q[i]
-		if !(c >= '0' && c <= '9' || c >= 'a' && c <= 'f' || c >= 'A' && c <= 'F') {
-			return ""
+		if !navigatorHexDigit[q[i]] {
+			return false
 		}
 	}
-	return q
+	return true
+}
+
+func navigatorHash(query string) string {
+	q := strings.TrimSpace(query)
+	if isNavigatorHash(q) {
+		return q
+	}
+	return ""
 }
 
 // Return only new rows. The source is read-only and may be omitted if

@@ -2,10 +2,13 @@ package app
 
 import (
 	"fmt"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
+
 	"xggit/internal/gitread"
+	"xggit/internal/graph"
 )
 
 // Full projections serve as an independent reference for compact candidates.
@@ -15,7 +18,7 @@ func (a *App) navigatorSources() []navCandidate {
 }
 
 func BenchmarkNavigatorCommitSources(b *testing.B) {
-	for _, kind := range []string{"single", "shared", "copies", "disjoint"} {
+	for _, kind := range []string{"single", "indexed", "shared", "copies", "disjoint"} {
 		a := stateScaleFixture("history", 8000)
 		a.prefs.OperationsDisabled = true
 		s := a.current()
@@ -25,7 +28,9 @@ func BenchmarkNavigatorCommitSources(b *testing.B) {
 			base[i].Author = "writer"
 		}
 		expect := len(base)
-		if kind != "single" {
+		if kind == "indexed" {
+			s.current().graph = graph.BuildIndexed(base, nil)
+		} else if kind != "single" {
 			for i := 1; i < 4; i++ {
 				p := newPage(s.repo, fmt.Sprint(i), "history")
 				p.id = fmt.Sprint(i)
@@ -60,6 +65,108 @@ func BenchmarkNavigatorCommitSources(b *testing.B) {
 				}
 			}
 		})
+	}
+}
+
+func TestNavigatorPublishedPrefixesAndOverlappingWindows(t *testing.T) {
+	a := navFixture()
+	s := a.current()
+	rows := make([]gitread.Commit, 197)
+	for i := range rows {
+		rows[i] = gitread.Commit{OID: fmt.Sprintf("%040x", i+1), Message: fmt.Sprintf("Subject %03d", i), SummaryOnly: true, Author: "author"}
+	}
+	rows[90].OID = strings.Repeat("B", 64)
+	rows[44].OID = "invalid-target"
+	s.current().commits = rows[:20]
+	other := newPage(s.repo, "other", "history")
+	other.commits = rows
+	other.graph = graph.BuildIndexed(rows, nil)
+	s.pages.Append(other)
+	prefix := newPage(s.repo, "shorter", "history")
+	prefix.commits = rows[:102]
+	s.pages.Append(prefix)
+	a.prefs.Stars[s.repo.Identity()] = []Bookmark{{Kind: "commit", Target: rows[3].OID, Label: "saved"}}
+	a.prefs.Recent[s.repo.Identity()] = []Bookmark{{Kind: "commit", Target: rows[80].OID, Label: "saved"}}
+	if got := publishedNavigatorWindow(s); len(got) != len(rows) || &got[0] != &rows[0] {
+		t.Fatal("lost unique published order")
+	}
+	compare := func() {
+		t.Helper()
+		all := a.navigatorSources()
+		list, h := a.collectNavigatorSources(navigatorSearchable)
+		if h == nil || len(list)+len(h.rows) != len(all) {
+			t.Fatal("missing candidates")
+		}
+		for _, q := range []string{"", "author", "invalid-target", "Subject 044", "subject 102", rows[90].OID, "0b3", "subject 0"} {
+			for _, cat := range []string{"全部", "提交", "最近", "收藏"} {
+				want := navigatorState{context: s, source: all, query: q, category: cat}
+				got := navigatorState{context: s, source: list, commits: h, query: q, category: cat}
+				want.refresh("en")
+				got.refresh("en")
+				if got.total != want.total || got.selectedID != want.selectedID || got.row != want.row || !reflect.DeepEqual(got.results, want.results) {
+					t.Fatal("rank changed", q, cat)
+				}
+			}
+		}
+	}
+	compare()
+	original := other.commits
+	other.commits = slices.Clone(rows)
+	other.commits[0].Message = "Later duplicate"
+	if publishedNavigatorWindow(s) != nil {
+		t.Fatal("accepted two distinct windows")
+	}
+	compare()
+	other.commits = original
+	other.graph = graph.BuildIndexed(slices.Clone(rows), nil)
+	if publishedNavigatorWindow(s) != nil {
+		t.Fatal("accepted an unrelated published layout")
+	}
+	other.graph = graph.BuildIndexed(rows[:103], nil)
+	if publishedNavigatorWindow(s) != nil {
+		t.Fatal("accepted a shorter layout")
+	}
+	s.current().commits = nil
+	prefix.commits = nil
+	other.commits = slices.Clone(rows)
+	other.commits[160].OID = rows[19].OID
+	other.graph = graph.BuildIndexed(other.commits, nil)
+	if publishedNavigatorWindow(s) != nil {
+		t.Fatal("accepted duplicate IDs")
+	}
+	compare()
+}
+
+func TestNavigatorHashAcceptsOnlyHexBeforeTrimmingInput(t *testing.T) {
+	for n := range 67 {
+		id := strings.Repeat("a", n)
+		want := n >= 7 && n <= 64
+		if isNavigatorHash(id) != want || (navigatorHash("\u2002"+id+"\t") != "") != want {
+			t.Fatal("hash length", n)
+		}
+	}
+	for _, n := range []int{7, 40, 64} {
+		raw := []byte(strings.Repeat("0", n))
+		for i := range raw {
+			for b := range 256 {
+				raw[i] = byte(b)
+				id := string(raw)
+				want := strings.ContainsRune("0123456789ABCDEFabcdef", rune(b))
+				if isNavigatorHash(id) != want {
+					t.Fatal("hash alphabet", n, i, b)
+				}
+				// A typed query has always been trimmed; an existing candidate
+				// containing any extra spaces is not a compact hash target.
+				q := strings.TrimSpace(id)
+				if len(q) < 7 || strings.Trim(q, "0123456789ABCDEFabcdef") != "" {
+					q = ""
+				}
+				if navigatorHash(id) != q {
+					t.Fatal("typed hash", n, i, b)
+				}
+			}
+			raw[i] = '0'
+		}
 	}
 }
 func TestNavigatorSourcesDeduplicateBeforeFormatting(t *testing.T) {
