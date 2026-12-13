@@ -508,13 +508,19 @@ func (r *Repo) CommitObjects(ctx context.Context, ids []string) ([]Commit, error
 	return commits, err
 }
 
+// Zero rejects the byte. Canonical lowercase hex digits use their value
+// plus one, so validation and decoding can use the same alphabet.
+var lowerHexDigit = [256]byte{
+	'0': 1, '1': 2, '2': 3, '3': 4, '4': 5, '5': 6, '6': 7, '7': 8, '8': 9, '9': 10,
+	'a': 11, 'b': 12, 'c': 13, 'd': 14, 'e': 15, 'f': 16,
+}
+
 func validOID[T string | []byte](s T) bool {
 	if len(s) != 40 && len(s) != 64 {
 		return false
 	}
 	for i := range len(s) {
-		c := s[i]
-		if !(c >= '0' && c <= '9' || c >= 'a' && c <= 'f') {
+		if lowerHexDigit[s[i]] == 0 {
 			return false
 		}
 	}

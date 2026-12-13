@@ -105,7 +105,7 @@ func TestHistoryIDStreamBoundaries(t *testing.T) {
 func TestValidOIDOnlyAcceptsLowercaseHexBytes(t *testing.T) {
 	for _, size := range []int{40, 64} {
 		raw := bytes.Repeat([]byte("0"), size)
-		for _, i := range []int{0, size / 2, size - 1} {
+		for i := range size {
 			for x := range 256 {
 				raw[i] = byte(x)
 				want := strings.IndexByte("0123456789abcdef", byte(x)) >= 0
