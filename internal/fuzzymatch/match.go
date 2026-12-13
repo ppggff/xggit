@@ -1,21 +1,23 @@
 // Package fuzzymatch computes scores and rune positions from text values.
 package fuzzymatch
 
-import "unicode"
+import (
+	"slices"
+	"unicode"
+)
 
-// Normalize a query and a field into short-lived rune storage. The
-// scoring and highlighted positions both use these same coordinates.
-func lowerRunes(dst []rune, s string) []rune {
-	// The byte length is a cheap upper bound. Count only when the stack
-	// buffer might be too small, so long UTF-8 fields use one allocation.
-	if len(s) > cap(dst) {
+// Text holds lowercase runes owned by a single search. AppendLower reuses
+// the caller's storage. Reset to [:0] only after scoring that field.
+type Text []rune
+
+// AppendLower appends the lowercased runes of s to dst.
+func (dst Text) AppendLower(s string) Text {
+	if len(s) > cap(dst)-len(dst) {
 		n := 0
 		for range s {
 			n++
 		}
-		if n > cap(dst) {
-			dst = make([]rune, 0, n)
-		}
+		dst = slices.Grow(dst, n)
 	}
 	for _, r := range s {
 		if r >= 'A' && r <= 'Z' {
@@ -30,24 +32,35 @@ func lowerRunes(dst []rune, s string) []rune {
 
 // Score uses the same ranking as Field without allocating highlights.
 func Score(text, term string) (int, bool) {
-	score, _, ok := match(text, term, false)
-	return score, ok
+	if term == "" {
+		return 0, true
+	}
+	var field [192]rune
+	var word [64]rune
+	return Text(field[:0]).AppendLower(text).Score(Text(word[:0]).AppendLower(term))
 }
 
-// Field returns the earliest winning greedy subsequence in rune coordinates.
+// Field also returns winning rune positions, detached from the input.
 func Field(text, term string) (int, []int, bool) {
-	return match(text, term, true)
-}
-
-func match(text, term string, highlight bool) (int, []int, bool) {
 	if term == "" {
 		return 0, nil, true
 	}
 	var field [192]rune
-	var termBuf [32]rune
-	rs, q := lowerRunes(field[:0], text), lowerRunes(termBuf[:0], term)
+	var word [64]rune
+	return Text(field[:0]).AppendLower(text).Field(Text(word[:0]).AppendLower(term))
+}
+
+// Score compares two already normalized sequences.
+func (rs Text) Score(q Text) (int, bool) {
+	score, _ := bestMatch(rs, q)
+	return score, score >= 0
+}
+
+// Field returns the earliest winning greedy subsequence in rune coordinates.
+// Only the resulting positions are retained by the caller.
+func (rs Text) Field(q Text) (int, []int, bool) {
 	score, start := bestMatch(rs, q)
-	if score < 0 || !highlight {
+	if score < 0 || len(q) == 0 {
 		return score, nil, score >= 0
 	}
 	positions := make([]int, 0, len(q))
@@ -68,7 +81,8 @@ func bestMatch(rs, q []rune) (best, winner int) {
 	}
 	// Each suffix position only moves forward. If one remains valid, so
 	// do all later positions from the preceding greedy match.
-	var short [32]int
+	// Keep full SHA-1 and SHA-256 search terms on the stack.
+	var short [64]int
 	at := short[:]
 	if len(q) > len(at) {
 		at = make([]int, len(q))

@@ -348,9 +348,9 @@ func navDynamicCandidates(source []navCandidate, query string, s *session, local
 		v.ID = candidateID(v)
 		return []navCandidate{v}
 	}
-	terms := strings.Fields(q)
+	scorer := newNavigatorScorer(q)
 	for i := range source {
-		if _, ok := navigatorScore(&source[i], terms); ok {
+		if _, ok := scorer.score(&source[i]); ok {
 			return nil
 		}
 	}

@@ -45,7 +45,7 @@ func rankCandidates(source []navCandidate, query, category string, owner *sessio
 		category = "命令"
 		query = strings.TrimSpace(strings.TrimPrefix(query, ">"))
 	}
-	terms := strings.Fields(query)
+	scorer := newNavigatorScorer(query)
 	discovery := query == "" && category == "全部"
 	top := make([]navigatorRank, 0, 50)
 	recent, stars := make([]navigatorRank, 0, 5), make([]navigatorRank, 0, 5)
@@ -69,7 +69,7 @@ func rankCandidates(source []navCandidate, query, category string, owner *sessio
 			if discovery && !v.Default && !v.Star && !v.Recent {
 				continue
 			}
-			score, ok := navigatorScore(v, terms)
+			score, ok := scorer.score(v)
 			if !ok {
 				continue
 			}
@@ -114,8 +114,11 @@ func rankCandidates(source []navCandidate, query, category string, owner *sessio
 	rows := make([]navMatch, len(top))
 	for i, v := range top {
 		positions := []int{}
-		for _, word := range terms {
-			_, hits, _ := fuzzymatch.Field(v.item.Title, word)
+		if len(scorer.terms) > 0 {
+			scorer.title = scorer.title[:0].AppendLower(v.item.Title)
+		}
+		for _, word := range scorer.terms {
+			_, hits, _ := scorer.title.Field(word)
 			if len(positions) == 0 && len(hits) > 0 {
 				positions = hits
 			} else {
@@ -128,21 +131,44 @@ func rankCandidates(source []navCandidate, query, category string, owner *sessio
 	return rows, total
 }
 
-func navigatorScore(v *navCandidate, terms []string) (int, bool) {
+// The buffers belong to one query. Nothing in the returned rows aliases
+// them, and the secondary field is folded only on the first title miss.
+type navigatorScorer struct {
+	terms         []fuzzymatch.Text
+	title, detail fuzzymatch.Text
+}
+
+func newNavigatorScorer(query string) navigatorScorer {
+	var s navigatorScorer
+	for _, word := range strings.Fields(query) {
+		s.terms = append(s.terms, fuzzymatch.Text(nil).AppendLower(word))
+	}
+	return s
+}
+
+func (s *navigatorScorer) score(v *navCandidate) (int, bool) {
 	score := 0
-	for _, word := range terms {
-		if primary, ok := fuzzymatch.Score(v.Title, word); ok {
+	secondaryReady := false
+	if len(s.terms) > 0 {
+		s.title = s.title[:0].AppendLower(v.Title)
+	}
+	for _, word := range s.terms {
+		if primary, ok := s.title.Score(word); ok {
 			score += primary + 10000
 			continue
 		}
-		// An auxiliary exact match must not outrank a good primary name.
-		secondary, ok := fuzzymatch.Score(v.Detail+" "+v.Keywords, word)
+		if !secondaryReady {
+			// Keep the space even for empty keywords: length affects exact matches.
+			s.detail = s.detail[:0].AppendLower(v.Detail).AppendLower(" ").AppendLower(v.Keywords)
+			secondaryReady = true
+		}
+		secondary, ok := s.detail.Score(word)
 		if !ok {
 			return 0, false
 		}
 		score += min(3000, secondary)
 	}
-	if len(terms) == 0 {
+	if len(s.terms) == 0 {
 		score = v.Rank
 	} else {
 		score *= 100

@@ -38,6 +38,40 @@ func TestFuzzyLongAndMalformedFields(t *testing.T) {
 		}
 	}
 }
+
+func TestReusableTextScoresJoinedFieldsWithoutRetainingHighlights(t *testing.T) {
+	var field, query Text
+	var saved []int
+	for _, tc := range []struct{ title, keywords, term string }{
+		{"aBaba", "abc", "ABa"},
+		{"abc", "", "abc"},
+		{" ", "", " "},
+		{"\xff标题", "ÄK𐐀", "标k"},
+		{"", "abc", "a"},
+		{strings.Repeat("a", 64), strings.Repeat("中", 160), "a中"},
+		{strings.Repeat("bb", 750), "tail", strings.Repeat("B", 65)},
+		{strings.Repeat("a", 64), "hash", strings.Repeat("A", 64)},
+		{"end", "end", "missing"},
+		{"", "", ""},
+	} {
+		title := tc.title + " " + tc.keywords
+		field = field[:0].AppendLower(tc.title).AppendLower(" ").AppendLower(tc.keywords)
+		query = query[:0].AppendLower(tc.term)
+		score, positions, ok := field.Field(query)
+		value, found := field.Score(query)
+		want, indices := reference(title, tc.term)
+		if !slices.Equal(field, []rune(strings.ToLower(title))) || value != want || score != want || ok != found || ok != (want >= 0) || !slices.Equal(positions, indices) {
+			t.Fatalf("score %d/%d match=%v for %q, want %d", score, value, ok, tc.term, want)
+		}
+		if saved == nil {
+			saved = positions
+		}
+	}
+	if !slices.Equal(saved, []int{0, 1, 2}) {
+		t.Fatal("corrupted earlier highlights", saved)
+	}
+}
+
 func BenchmarkFuzzyHistoryFields(b *testing.B) {
 	for _, tc := range []struct{ name, field, term string }{
 		{"ASCII", "e08712af9 Keep the transaction state across fixture retries", "calibration"},
