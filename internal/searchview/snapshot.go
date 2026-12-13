@@ -10,6 +10,7 @@ import (
 
 type TextRange struct{ Start, End int }
 type Row struct {
+	Hint       string
 	Path, Text string
 	Line       int
 	Ranges     []TextRange
@@ -45,6 +46,8 @@ func cloneRows(rows []Row) []Row {
 }
 
 type Values struct {
+	EmptyFocusKey                                                                                string
+	ContextPath, ContextHint, ErrorDetail, Applied, Selection, EmptyTitle                        string
 	NoRecordHover, NoRowHover                                                                    bool
 	Scene, Token, SelectionToken                                                                 string
 	ContextLine, SelectedRow, Files                                                              int

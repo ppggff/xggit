@@ -30,7 +30,11 @@ func pageHeaderRefreshBusy(s *session, p *page) bool {
 func (a *App) pageHeaderToken(s *session, p *page) string {
 	tabs := []any{}
 	for _, tab := range s.pages.All() {
-		tabs = append(tabs, []any{tab.id, tab.commandInstance, tab.title, tab.scope, tab.notice, tab.comparison.Old, tab.comparison.New})
+		identity := []any{tab.id, tab.commandInstance, tab.title, tab.scope, tab.notice, tab.comparison.Old, tab.comparison.New}
+		if tab.kind == "blame" {
+			identity = append(identity, tab.currentPath, tab.sourceRev)
+		}
+		tabs = append(tabs, identity)
 	}
 	trail := []any{}
 	for _, visit := range s.navigation.visits {
@@ -75,16 +79,34 @@ func (a *App) projectPageHeader(c *ui.Context, s *session) pageHeaderFrame {
 	}
 	tabs := []pageview.Tab{}
 	counts := map[string]int{}
+	blamePaths := map[string]int{}
+	var unique []string
 	for _, tab := range s.pages.All() {
+		if tab.kind == "blame" {
+			if blamePaths[tab.currentPath] == 0 {
+				unique = append(unique, tab.currentPath)
+			}
+			blamePaths[tab.currentPath]++
+		}
 		if tab.kind == "working" || tab.kind == "compare" {
 			counts[tab.title]++
 		}
 	}
+	hints := distinguishingSuffixes(unique)
 	occurrence := map[string]int{}
 	for _, tab := range s.pages.All() {
 		key := "activate:" + tab.id
 		f.requests[key] = UICommandRequest{Version: UICommandSchema, ID: "page.activate", Arguments: commandArguments(uiCommandArgs{Page: tab.id}), Source: "button"}
 		item := pageview.Tab{Incarnation: tab.commandInstance, ID: tab.id, Title: a.pageTitle(tab), Notice: tr(c, tab.notice), ActivateKey: key}
+		if tab.kind == "blame" && tab.currentPath != "" {
+			item.Tooltip = tab.currentPath + " @ " + tab.sourceRev
+			if hint := hints[tab.currentPath]; hint != "" {
+				item.Title = "Blame · " + shortPathHint(hint)
+			}
+			if blamePaths[tab.currentPath] > 1 {
+				item.Title += " @ " + a.short(tab.sourceRev)
+			}
+		}
 		if tab.kind == "compare" {
 			if pair, _, paired := tab.comparisonListPair(); paired {
 				item.Tooltip = pair.Old + " → " + pair.New

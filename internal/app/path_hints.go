@@ -9,32 +9,40 @@ import (
 // Count suffixes only for repeated names, once per file list, never per frame.
 // The first uncommon suffix identifies the nearest distinguishing directory.
 func distinguishingPaths(files []gitread.File) map[string]string {
+	paths := make([]string, len(files))
+	for i, f := range files {
+		paths[i] = f.Path
+	}
+	return distinguishingSuffixes(paths)
+}
+
+func distinguishingSuffixes(paths []string) map[string]string {
 	names := make(map[string]int)
-	for _, f := range files {
-		names[path.Base(f.Path)]++
+	for _, name := range paths {
+		names[path.Base(name)]++
 	}
 	counts := make(map[string]int)
-	for _, f := range files {
-		if names[path.Base(f.Path)] < 2 {
+	for _, name := range paths {
+		if names[path.Base(name)] < 2 {
 			continue
 		}
-		for i := 0; i < len(f.Path); i++ {
-			if f.Path[i] == '/' {
-				counts[f.Path[i+1:]]++
+		for i := 0; i < len(name); i++ {
+			if name[i] == '/' {
+				counts[name[i+1:]]++
 			}
 		}
-		counts[f.Path]++
+		counts[name]++
 	}
 	var hints map[string]string
-	for _, f := range files {
-		base := path.Base(f.Path)
+	for _, name := range paths {
+		base := path.Base(name)
 		if names[base] < 2 {
 			continue
 		}
 		hint := "./" + base
-		for i := len(f.Path) - len(base) - 1; i > 0; {
-			j := strings.LastIndexByte(f.Path[:i], '/') + 1
-			hint = f.Path[j:]
+		for i := len(name) - len(base) - 1; i > 0; {
+			j := strings.LastIndexByte(name[:i], '/') + 1
+			hint = name[j:]
 			if counts[hint] == 1 {
 				break
 			}
@@ -43,7 +51,16 @@ func distinguishingPaths(files []gitread.File) map[string]string {
 		if hints == nil {
 			hints = make(map[string]string)
 		}
-		hints[f.Path] = hint
+		hints[name] = hint
 	}
 	return hints
+}
+
+// Preserve the first distinguishing directory and the actual basename.
+func shortPathHint(hint string) string {
+	dir, rest, ok := strings.Cut(hint, "/")
+	if ok && strings.Contains(rest, "/") {
+		return dir + "/…/" + path.Base(hint)
+	}
+	return hint
 }

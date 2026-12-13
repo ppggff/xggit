@@ -175,3 +175,40 @@ func TestBlameWrapChangesRowHeightWithoutChangingLine(t *testing.T) {
 		t.Fatal("Blame row did not shrink", restored, original)
 	}
 }
+
+func TestBlameWrapRetainsVisibleSelectionAcrossResize(t *testing.T) {
+	frame := fixtureFrame()
+	v, opts, reading := frame.Values(), frame.Options(), frame.Reading()
+	opts.Wrap = true
+	v.Selected = 45
+	v.Delivery = blameview.Delivery{Version: reading.Version, Row: 45}
+	var rows []blameview.Row
+	for i := 1; i <= 75; i++ {
+		rows = append(rows, blameview.Row{Line: i, Text: fmt.Sprintf("option %d = %s", i, strings.Repeat("word ", 12))})
+	}
+	doc := blameview.NewDocument(frame.Document().Values(), rows)
+	r := New()
+	tt := ui.NewTester(func(c *ui.Context) { r.Render(c, blameview.New(v, opts, doc, reading, nil, nil)) }, 980, 670)
+	visible := func() bool {
+		for i := 0; i < 12; i++ {
+			tt.Frame()
+		}
+		lo, hi := r.panes[v.Scene].list.Visible()
+		return lo <= 45 && hi >= 45
+	}
+	if !visible() {
+		t.Fatal("initial selection offscreen")
+	}
+	tt.SetSize(440, 335)
+	if !visible() {
+		t.Fatal("resize lost current line")
+	}
+	tt.Scroll(350, 220, 0, -5000)
+	if visible() {
+		t.Fatal("manual scrolling could not leave current line")
+	}
+	tt.SetSize(410, 320)
+	if visible() {
+		t.Fatal("resize jumped to intentionally hidden selection")
+	}
+}

@@ -2,6 +2,7 @@ package navigationui
 
 import (
 	"github.com/egoist/mygo/ui"
+	"unicode/utf8"
 	"xggit/internal/navigationview"
 	"xggit/internal/viewui"
 )
@@ -125,7 +126,7 @@ func (r *Runtime) FilePicker(c *ui.Context, frame navigationview.Snapshot) Repor
 			p.composing = wasComposing || p.revisionComposing || p.queryComposing
 			ui.Text(c, f.Status).FillWidth().SingleLine().Ellipsis("…").FontSize(11).TextColor(c.Theme().TextMuted).Tooltip(f.ResolvedRevision)
 			if f.Error != "" {
-				ui.Text(c, f.Error).FillWidth().FontSize(11).TextColor(c.Theme().Danger)
+				ui.Text(c, f.Error).FillWidth().SingleLine().Ellipsis("…").Tooltip(f.Error + "\n" + f.ResolvedRevision).FontSize(11).TextColor(c.Theme().Danger)
 			}
 			if f.Loaded && len(f.Rows) == 0 {
 				message := "没有匹配的文件路径"
@@ -159,11 +160,14 @@ func (r *Runtime) FilePicker(c *ui.Context, frame navigationview.Snapshot) Repor
 				row.Children(func() {
 					ui.Row(c).FillWidth().MinWidth(0).Gap(6).Children(func() {
 						p.icon(c, "file").TextColor(fg)
-						ui.Row(c).MinWidth(0).Shrink(1).Grow(1).Gap(0).Clip().Tooltip(item.Path).Children(func() {
-							ui.RichText(c, navigationSpans(item.Head, item.HeadMatches, fg, fg)...).FontSize(12).SingleLine().Ellipsis("…").MinWidth(0).Shrink(1)
-							if item.Tail != "" {
-								ui.RichText(c, navigationSpans(item.Tail, item.TailMatches, fg, fg)...).FontSize(12).SingleLine().Shrink(0)
+						slot := ui.Row(c).MinWidth(0).Shrink(1).Grow(1).Clip().Tooltip(item.Path)
+						slot.Children(func() {
+							hits := append([]int(nil), item.HeadMatches...)
+							for _, pos := range item.TailMatches {
+								hits = append(hits, utf8.RuneCountInString(item.Head)+pos)
 							}
+							name, marked := viewui.PickerLabel(c, item.Path, item.Hint, hits, slot.Bounds().W)
+							ui.RichText(c, navigationSpans(name, marked, fg, fg)...).FontSize(12).SingleLine().Ellipsis("…").MinWidth(0).Shrink(1)
 						})
 					})
 				})

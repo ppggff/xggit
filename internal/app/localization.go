@@ -46,7 +46,24 @@ func localeText(tags []string) func(string) string {
 	return func(key string) string { return localize(tag, key) }
 }
 
+func (p *page) rawGitObject() bool {
+	return p.kind == "tag" && p.tag != nil && !p.tag.Annotated && p.tag.Name == p.tag.OID && p.tag.OID != ""
+}
+func (p *page) objectLabel() string {
+	switch p.tag.TargetType {
+	case "blob":
+		return "文件内容对象"
+	case "tree":
+		return "目录树对象"
+	case "commit":
+		return "提交对象"
+	}
+	return "Git 对象"
+}
 func (a *App) pageTitle(p *page) string {
+	if p.rawGitObject() {
+		return a.tr(p.objectLabel()) + " · " + a.short(p.tag.OID)
+	}
 	// Generated prefixes have a known kind; suffixes (paths, refs, queries) are data.
 	if p.kind == "history" || p.title == "比较" && p.kind == "compare" {
 		return a.tr(p.title)

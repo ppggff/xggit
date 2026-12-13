@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"github.com/egoist/mygo/ui"
+	"strings"
 	"unicode/utf8"
 	"xggit/internal/navigationui"
 	"xggit/internal/navigationview"
@@ -61,13 +62,22 @@ func (a *App) filePickerProjection(c *ui.Context) filePickerFrame {
 	if v.owner != nil {
 		f.Loading = v.owner.versionFilesJob.busy
 		f.Error = v.owner.versionFilesJob.err
+		if strings.Contains(f.Error, "Needed a single revision") {
+			f.ResolvedRevision = f.Error
+			f.Error = fmt.Sprintf(localize(c.Locale(), "找不到版本「%s」，请检查分支、标签或提交号"), v.RevisionDraft)
+		}
 	}
 	if f.Loading {
 		f.Status = localize(c.Locale(), "正在读取版本文件…")
 	}
+	paths := make([]string, len(v.Matches))
+	for i, m := range v.Matches {
+		paths[i] = m.Item.Path
+	}
+	hints := distinguishingSuffixes(paths)
 	for _, m := range v.Matches {
 		head, tail := branchNameParts(m.Item.Path)
-		row := navigationview.FileRow{Path: m.Item.Path, Key: f.TargetKey + ":" + m.Item.ID, Head: head, Tail: tail}
+		row := navigationview.FileRow{Hint: hints[m.Item.Path], Path: m.Item.Path, Key: f.TargetKey + ":" + m.Item.ID, Head: head, Tail: tail}
 		split := utf8.RuneCountInString(head)
 		for _, i := range m.Highlight {
 			if i < split {

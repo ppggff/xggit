@@ -43,3 +43,29 @@ func TestMiddleFitWidthAndUTF8(t *testing.T) {
 		}, 600, 100)
 	}
 }
+
+func TestPickerLabelRetainsDirectoryAndRuneMatches(t *testing.T) {
+	ui.NewTester(func(c *ui.Context) {
+		prefix := strings.Repeat("项目/", 20)
+		end := "/src/components/filters/FilterOptions.go"
+		for _, dir := range []string{"client-alpha", "client-beta", "移动客户端"} {
+			path := prefix + dir + end
+			var marks []int
+			for i := range []rune(dir) {
+				marks = append(marks, utf8.RuneCountInString(prefix)+i)
+			}
+			name, positions := PickerLabel(c, path, "", marks, 280)
+			var got []rune
+			for _, i := range positions {
+				got = append(got, []rune(name)[i])
+			}
+			if string(got) != dir || !strings.HasSuffix(name, "FilterOptions.go") {
+				t.Fatal(name, positions)
+			}
+			name, _ = PickerLabel(c, path, dir+end, nil, 280)
+			if !strings.Contains(name, dir) {
+				t.Fatal("missing distinguishing part", name)
+			}
+		}
+	}, 310, 130)
+}

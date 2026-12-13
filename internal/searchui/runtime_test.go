@@ -87,3 +87,40 @@ func TestContextWrapReflowsHighlightedLine(t *testing.T) {
 		t.Fatal("context line did not shrink", after, before)
 	}
 }
+
+func TestContextHitRevealedOnceAndManualReadingPreserved(t *testing.T) {
+	frame := fixtureFrame()
+	v, style := frame.Values(), frame.Style()
+	v.ContextReady, v.ContextTitle, v.ContextID, v.ContextLine = true, "a.go:10", "hit-10", 10
+	style.WrapContext = true
+	rows := []searchview.Row{{Line: 9, Text: strings.Repeat("before ", 200)}, {Line: 10, Text: "target row", Ranges: []searchview.TextRange{{Start: 0, End: 6}}}}
+	r := New()
+	tt := ui.NewTester(func(c *ui.Context) {
+		r.Render(c, searchview.New(v, style, frame.Document(), frame.Reading(), nil, rows, nil, nil, nil, nil), searchcommand.Client{})
+	}, 540, 400)
+	for i := 0; i < 6; i++ {
+		tt.Frame()
+	}
+	p := r.panes[v.Scene]
+	if p.contextScroll.Y <= 0 {
+		t.Fatal("lost hit below wrapped prefix")
+	}
+	tt.Scroll(260, 340, 0, -4000)
+	for i := 0; i < 6; i++ {
+		tt.Frame()
+	}
+	if p.contextScroll.Y != 0 {
+		t.Fatal("manual scroll reset", p.contextScroll.Y)
+	}
+	style.WrapContext = false
+	v.ContextID = "hit-11"
+	rows[1].Text = strings.Repeat("before ", 30) + "target row"
+	start := len(rows[1].Text) - 10
+	rows[1].Ranges = []searchview.TextRange{{Start: start, End: start + 6}}
+	for i := 0; i < 6; i++ {
+		tt.Frame()
+	}
+	if p.contextScroll.X <= 0 {
+		t.Fatal("lost unwrapped hit", p.contextScroll)
+	}
+}

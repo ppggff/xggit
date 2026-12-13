@@ -152,7 +152,7 @@ func TestSearchRecordPanelFitsAndSupportsFavoriteAndFilter(t *testing.T) {
 			t.Fatal(err)
 		}
 		tt.Type("missing")
-		if _, ok := tt.Find(localize(locale, "没有搜索记录")); !ok {
+		if _, ok := tt.Find(localize(locale, "没有匹配的记录")); !ok {
 			t.Fatal("filter ignored")
 		}
 		if err := tt.Click(localize(locale, "清除搜索记录过滤")); err != nil {

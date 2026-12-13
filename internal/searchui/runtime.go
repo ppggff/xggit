@@ -35,6 +35,9 @@ type Report struct {
 	Error                                               string
 }
 type native struct {
+	contextWidth, contextHeight                       float32
+	matchVisible                                      bool
+	revealContext                                     bool
 	frame                                             searchview.Snapshot
 	commands, menuCommands                            searchcommand.Client
 	opening                                           searchview.MenuSnapshot
@@ -169,6 +172,8 @@ func (p *native) mount(frame searchview.Snapshot, commands searchcommand.Client)
 		p.cursor = v.SelectedRow
 	}
 	if fresh || p.forceRestore || p.readingVersion != reading.Version || p.contextID != v.ContextID {
+		p.matchVisible = false
+		p.revealContext = v.ContextReady && v.ContextID != "" && (fresh || p.contextID != v.ContextID) && reading.ContextX == 0 && reading.ContextY == 0
 		p.contextScroll = ui.ScrollState{X: reading.ContextX, Y: reading.ContextY}
 	}
 	p.scene, p.document, p.selectionToken, p.contextID = v.Scene, document, v.SelectionToken, v.ContextID
@@ -316,31 +321,93 @@ func (p *native) context(c *ui.Context) {
 		if v.ContextTitle == "" {
 			return
 		}
-		ui.Text(c, v.ContextTitle).SingleLine().Padding(5, 8).TextColor(c.Theme().TextMuted)
+		ui.Row(c).FillWidth().Padding(5, 8).Gap(6).Label(v.ContextTitle).Tooltip(v.ContextTitle).Children(func() {
+			slot := ui.Row(c).Grow(1).MinWidth(0)
+			slot.Children(func() {
+				label := v.ContextPath
+				if label == "" {
+					label = v.ContextTitle
+				} else if v.ContextHint != "" {
+					label = viewui.FileLabel(c, label, v.ContextHint, slot.Bounds().W, 11, "")
+				} else {
+					label = viewui.MiddleFit(c, label, slot.Bounds().W, 11)
+				}
+				ui.Text(c, label).FontSize(11).SingleLine().Ellipsis("…").TextColor(c.Theme().TextMuted)
+			})
+			if v.ContextPath != "" {
+				ui.Text(c, fmt.Sprintf("L%d", v.ContextLine)).Font("monospace").FontSize(11).Shrink(0)
+			}
+		})
 		if v.ContextError != "" {
 			ui.Text(c, v.ContextError).SingleLine().Ellipsis("…").FillWidth().TextColor(c.Theme().Danger).Padding(5)
 		}
-		scroll := ui.Scroll(c.Key("search-context")).TrackScroll(&p.contextScroll).Grow(1).FillWidth().Focusable().Label(p.frame.Text("context"))
-		p.contextElement = scroll
 		style := p.frame.Style()
+		makeScroll := ui.Scroll
+		if !style.WrapContext {
+			makeScroll = ui.ScrollBoth
+		}
+		scroll := makeScroll(c.Key("search-context")).TrackScroll(&p.contextScroll).Grow(1).FillWidth().Focusable().Label(p.frame.Text("context"))
+		p.contextElement = scroll
 		scroll.Children(func() {
-			lines := ui.Column(c).Padding(4, 8)
+			lines := ui.Column(c).Padding(4, 8, 4, 0)
 			if style.WrapContext {
 				lines.FillWidth().MinWidth(0)
 			}
 			lines.Children(func() {
 				for _, row := range p.frame.Context() {
-					line := ui.Row(c).Gap(10)
+					line := ui.Row(c).Gap(0)
 					if style.WrapContext {
 						line.FillWidth().MinWidth(0).AlignItems(ui.Start)
 					}
 					line.Children(func() {
-						number := ui.Text(c, fmt.Sprint(row.Line)).Width(42).TextAlign(ui.End).TextColor(c.Theme().TextMuted).Font("monospace")
+						number := ui.Text(c, fmt.Sprint(row.Line)).Width(60).Padding(0, 10, 0, 0).TextAlign(ui.End).TextColor(c.Theme().TextMuted).Font("monospace")
+						if !style.WrapContext && p.contextScroll.X > 0 {
+							number.Translate(p.contextScroll.X, 0).ZIndex(1).Background(c.Theme().Background)
+						}
 						if row.Line == v.ContextLine {
+							if !style.WrapContext && p.contextScroll.X > 0 {
+								number.Background(c.Theme().SurfaceHover)
+							}
 							number.Bold().TextColor(c.Theme().Text)
 							line.Background(c.Theme().SurfaceHover)
 						}
-						code := ui.RichText(c, spans(row.Text, row.Ranges, style)...).Font(style.ContextFont).FontSize(style.ContextFontSize)
+						parts := spans(row.Text, row.Ranges, style)
+						code := ui.RichText(c, parts...).Font(style.ContextFont).FontSize(style.ContextFontSize)
+						if row.Line == v.ContextLine && v.ContextReady {
+							bounds := scroll.Bounds()
+							resize := bounds.W != p.contextWidth || bounds.H != p.contextHeight
+							reveal := p.revealContext || resize && p.matchVisible
+							p.contextWidth, p.contextHeight = bounds.W, bounds.H
+							p.revealContext = false
+							// A non-interactive marker lets the viewport reveal just the
+							// matched text, even if the row spans several screen widths.
+							target := line
+							if len(row.Ranges) > 0 {
+								x, y := float32(60), float32(0)
+								for _, part := range parts {
+									part.Font, part.Size = style.ContextFont, style.ContextFontSize
+									w, h := c.MeasureText(0, part)
+									if part.Weight == 600 {
+										if style.WrapContext {
+											x = 60
+											w = 1
+										}
+										target = ui.Box(c).Absolute().Left(x).Top(y).Width(max(1, w) + 5).Height(max(1, h)).PassThrough()
+										break
+									}
+									if style.WrapContext && bounds.W > 68 {
+										_, height := c.MeasureText(bounds.W-68, part)
+										y = max(0, height-h)
+									}
+									x += w
+								}
+							}
+							box := target.Bounds()
+							p.matchVisible = box.W > 0 && box.Y+box.H > bounds.Y && box.Y < bounds.Y+bounds.H && box.X+box.W > bounds.X && box.X < bounds.X+bounds.W
+							if reveal {
+								target.ScrollIntoView(ui.ScrollIntoViewOptions{Block: ui.ScrollCenter})
+							}
+						}
 						if style.WrapContext {
 							code.Grow(1).Shrink(1).MinWidth(0)
 						} else {
@@ -369,14 +436,32 @@ func (r *Runtime) Render(c *ui.Context, frame searchview.Snapshot, commands sear
 		c := c.Key(p.document)
 		if v.Error != "" {
 			ui.Row(c).Padding(3, 7).Gap(5).Children(func() {
-				ui.Text(c, v.Error).TextColor(c.Theme().Danger).SingleLine().Ellipsis("…").Grow(1)
+				ui.Text(c, v.Error).TextColor(c.Theme().Danger).SingleLine().Ellipsis("…").Grow(1).MinWidth(0).Tooltip(v.ErrorDetail)
 				p.control(c, "retry", v.Retry)
 			})
 		}
 		if v.FileError != "" {
 			ui.Text(c, v.FileError).TextColor(c.Theme().Danger).SingleLine().Ellipsis("…").Padding(5)
 		}
-		if v.DetailsHidden {
+		if v.Applied != "" {
+			ui.Text(c, v.Applied).FontSize(11).TextColor(c.Theme().TextMuted).Padding(3, 7).SingleLine().Ellipsis("…").Tooltip(v.Applied)
+		}
+		if v.EmptyTitle != "" {
+			p.contextElement = ui.Element{}
+			p.splitPending = false
+			ui.Column(c).Fill().Center().Gap(7).Padding(14).Children(func() {
+				ui.Text(c, v.EmptyTitle).Bold().SingleLine().Ellipsis("…").Tooltip(v.EmptyTitle)
+				ui.Text(c, frame.Text("empty-help")).TextColor(c.Theme().TextMuted).FontSize(11)
+				ui.Row(c).Gap(8).Children(func() {
+					if ui.Button(c.Key("edit-search"), frame.Text("edit-search")).Disabled(v.Disabled).Clicked() {
+						p.action("control", v.EmptyFocusKey, "", "", "button", false)
+					}
+					if ui.Button(c.Key("open-records"), frame.Text("open-records")).Disabled(v.Disabled).Clicked() {
+						p.action("records", "", "", "", "button", true)
+					}
+				})
+			})
+		} else if v.DetailsHidden {
 			ui.Column(c.Key("search-list-only")).Grow(1).FillWidth().MinHeight(0).Children(func() { p.table(c) })
 			p.splitPending = false
 		} else {
@@ -390,13 +475,11 @@ func (r *Runtime) Render(c *ui.Context, frame searchview.Snapshot, commands sear
 				p.splitPending = false
 			}
 		}
-		if area.Bounds().W < 820 || v.Stale {
+		if area.Bounds().W < 820 && v.EmptyTitle == "" {
 			ui.Row(c).Padding(5).Gap(10).Children(func() {
-				if area.Bounds().W < 820 {
-					ui.Text(c, fmt.Sprintf(frame.Text("counts"), v.Files, frame.Document().Len())).FontSize(11).TextColor(c.Theme().TextMuted)
-				}
-				if v.Stale {
-					ui.Text(c, frame.Text("stale")).TextColor(c.Theme().TextMuted)
+				ui.Text(c, fmt.Sprintf(frame.Text("counts"), v.Files, frame.Document().Len())).FontSize(11).TextColor(c.Theme().TextMuted)
+				if v.Selection != "" {
+					ui.Text(c, v.Selection).FontSize(11).Bold()
 				}
 			})
 		}
@@ -452,7 +535,15 @@ func (p *native) table(c *ui.Context) {
 			row, _ := document.Row(index)
 			switch column {
 			case 0:
-				viewui.MiddleText(c, row.Path, c.Theme().FontSize).PassThrough()
+				if row.Hint == "" {
+					viewui.MiddleText(c, row.Path, c.Theme().FontSize).PassThrough()
+				} else {
+					slot := ui.Row(c).FillWidth().MinWidth(0).Clip().PassThrough()
+					slot.Children(func() {
+						label := viewui.FileLabel(c, row.Path, row.Hint, slot.Bounds().W, c.Theme().FontSize, "")
+						ui.Text(c, label).SingleLine().Ellipsis("…").Tooltip(row.Path).Description(row.Path).PassThrough()
+					})
+				}
 			case 1:
 				ui.Text(c, fmt.Sprint(row.Line))
 			case 2:

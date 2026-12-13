@@ -52,7 +52,13 @@ func (f *searchFrame) item(label, id string, args uiCommandArgs, disabled bool) 
 func (a *App) searchResultMenu(f *searchFrame, text func(string) string) []searchview.MenuItem {
 	p := f.page
 	empty, selected := len(p.matches) == 0, p.matchSelected.Len() == 0
-	items := []searchview.MenuItem{f.item(text("所选结果在新标签页打开"), "results.open", uiCommandArgs{}, selected || p.historyJob.busy), {Separator: true}}
+	scoped := func(label string) string {
+		if n := p.matchSelected.Len(); n > 1 {
+			return fmt.Sprintf("%s (%d)", label, n)
+		}
+		return label
+	}
+	items := []searchview.MenuItem{f.item(scoped(text("所选结果在新标签页打开")), "results.open", uiCommandArgs{}, selected || p.historyJob.busy), {Separator: true}}
 	for _, format := range []string{"csv", "json"} {
 		for _, mode := range []string{"all", "selected"} {
 			label := "导出全部结果 · CSV…"
@@ -66,7 +72,11 @@ func (a *App) searchResultMenu(f *searchFrame, text func(string) string) []searc
 			if mode == "selected" {
 				disabled = selected
 			}
-			items = append(items, f.item(text(label), "results.export", uiCommandArgs{Mode: mode, Format: format}, disabled || p.historyJob.busy || a.exportJob.busy))
+			caption := text(label)
+			if mode == "selected" {
+				caption = scoped(caption)
+			}
+			items = append(items, f.item(caption, "results.export", uiCommandArgs{Mode: mode, Format: format}, disabled || p.historyJob.busy || a.exportJob.busy))
 		}
 	}
 	return items
@@ -76,9 +86,14 @@ func (a *App) projectSearch(c *ui.Context, s *session, p *page) searchFrame {
 	f := searchFrame{owner: s, page: p, guard: a.historyOwnerGuard(s, p), scene: a.searchScene(s, p), document: document, requests: map[string]UICommandRequest{}, locale: c.Locale()}
 	f.token = a.searchFrameToken(s, p)
 	if p.searchDocument.Values().ID != document {
+		paths := make([]string, 0, len(p.searchReading.index))
+		for path := range p.searchReading.index {
+			paths = append(paths, path)
+		}
+		hints := distinguishingSuffixes(paths)
 		rows := make([]searchview.Row, len(p.matches))
 		for i, hit := range p.matches {
-			rows[i] = searchview.Row{Path: hit.Path, Line: hit.Line, Text: hit.Text}
+			rows[i] = searchview.Row{Hint: hints[hit.Path], Path: hit.Path, Line: hit.Line, Text: hit.Text}
 			for _, r := range hit.Ranges {
 				rows[i].Ranges = append(rows[i].Ranges, searchview.TextRange{Start: r.Start, End: r.End})
 			}
@@ -108,13 +123,47 @@ func (a *App) projectSearch(c *ui.Context, s *session, p *page) searchFrame {
 		control.Scope = v.SelectionToken
 	}
 	v.ClearQuery.Scope = p.queryText
-	if p.failedQuery != nil {
-		v.Retry = f.control(text("重试"), "", "page.query.retry", uiCommandArgs{}, p.historyJob.busy, false)
+	selected := selectedResultRows(p)
+	if n := len(selected); n > 1 {
+		files := v.Files
+		if n < len(p.matches) {
+			unique := make(map[string]bool)
+			for _, i := range selected {
+				unique[p.matches[i].Path] = true
+			}
+			files = len(unique)
+		}
+		v.Selection = fmt.Sprintf(text("已选 %d 行 · %d 个文件"), n, files)
+		v.OpenResults.Tooltip += " · " + v.Selection
+	}
+	if v.Stale && p.searchReading.text != "" {
+		v.Applied = fmt.Sprintf(text("当前结果来自「%s」"), p.searchReading.text)
+	}
+	if v.Ready && !v.Loading && v.Error == "" && len(p.matches) == 0 && p.searchReading.text != "" && len(p.searchSubset) == 0 {
+		v.EmptyTitle = fmt.Sprintf(text("此版本中没有找到「%s」"), p.searchReading.text)
+		v.EmptyFocusKey = f.control(text("修改搜索词"), "", "ui.focus", uiCommandArgs{Target: "search-input"}, v.Disabled, false).Key
+	}
+	if fquery := p.failedQuery; fquery != nil {
+		label := "重试"
+		if fquery.Query.Text != p.queryText || fquery.Query.Regexp != p.searchRegexp {
+			label = "重试原查询"
+		}
+		v.Retry = f.control(text(label), "", "page.query.retry", uiCommandArgs{}, retryQueryDisabled(p) != "", false)
+		v.Retry.Tooltip = fmt.Sprintf(text("重新执行「%s」"), fquery.Query.Text)
+		if v.Error != "" {
+			v.ErrorDetail = v.Error
+			if fquery.Query.Regexp && strings.Contains(v.Error, "brackets ([ ]) not balanced") {
+				v.Error = fmt.Sprintf(text("正则表达式「%s」的方括号不匹配"), fquery.Query.Text)
+			} else {
+				v.Error = fmt.Sprintf(text("查询「%s」失败"), fquery.Query.Text) + " · " + v.ErrorDetail
+			}
+		}
 	}
 	context := []searchview.Row{}
 	if displayed.id != "" {
 		hit := displayed.hit
 		v.ContextLine = hit.Line
+		v.ContextPath = hit.Path
 		v.ContextTitle = fmt.Sprintf("%s:%d", hit.Path, hit.Line)
 		for i := max(0, hit.Line-4); i < min(len(displayed.lines), hit.Line+3); i++ {
 			line := searchview.Row{Line: i + 1, Text: displayed.lines[i]}
@@ -127,7 +176,11 @@ func (a *App) projectSearch(c *ui.Context, s *session, p *page) searchFrame {
 		}
 	} else if row := p.matchRow; row >= 0 && row < len(p.matches) {
 		hit := p.matches[row]
+		v.ContextPath = hit.Path
 		v.ContextTitle = fmt.Sprintf("%s:%d", hit.Path, hit.Line)
+	}
+	if row, ok := p.searchDocument.Row(p.matchRow); ok && row.Path == v.ContextPath {
+		v.ContextHint = row.Hint
 	}
 	records := []searchview.Record{}
 	recent := 0
@@ -165,13 +218,13 @@ func (a *App) projectSearch(c *ui.Context, s *session, p *page) searchFrame {
 		reading.Widths = append(reading.Widths, searchview.ColumnWidth{ID: w.ID, Width: w.Width})
 	}
 	labels := []searchview.Label{}
-	for _, label := range []struct{ key, text string }{{"revision", "代码内容 @ "}, {"context", "搜索上下文"}, {"file", "文件"}, {"line", "行"}, {"text", "内容"}, {"results", "代码搜索结果"}, {"counts", "%d 个文件 · %d 行匹配"}, {"stale", "上次搜索结果"}, {"records", "搜索记录与收藏"}, {"no-records", "没有搜索记录"}, {"clear-record-filter", "清除搜索记录过滤"}, {"actions", "结果操作"}} {
+	for _, label := range []struct{ key, text string }{{"↑↓ 选择 · ↵ 执行搜索", "↑↓ 选择 · ↵ 执行搜索"}, {"确认清除本仓库全部未收藏记录", "确认清除本仓库全部未收藏记录"}, {"没有匹配的记录", "没有匹配的记录"}, {"edit-search", "修改搜索词"}, {"open-records", "搜索记录"}, {"empty-help", "检查拼写或正则选项，也可以换个版本。"}, {"revision", "代码内容 @ "}, {"context", "搜索上下文"}, {"file", "文件"}, {"line", "行"}, {"text", "内容"}, {"results", "代码搜索结果"}, {"counts", "%d 个文件 · %d 行匹配"}, {"records", "搜索记录与收藏"}, {"no-records", "没有搜索记录"}, {"clear-record-filter", "清除搜索记录过滤"}, {"actions", "结果操作"}} {
 		labels = append(labels, searchview.Label{Key: label.key, Text: text(label.text)})
 	}
 	icons := []searchview.Icon{}
 	for _, name := range []string{"close", "clock", "up", "down", "new-tab", "toc", "star", "trash"} {
 		icons = append(icons, searchview.Icon{Name: name, SVG: appIcons[name]})
 	}
-	f.model = searchview.New(v, style, p.searchDocument, reading, selectedResultRows(p), context, records, a.searchResultMenu(&f, text), labels, icons)
+	f.model = searchview.New(v, style, p.searchDocument, reading, selected, context, records, a.searchResultMenu(&f, text), labels, icons)
 	return f
 }

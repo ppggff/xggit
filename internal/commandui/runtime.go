@@ -43,6 +43,9 @@ type Report struct {
 	FocusIdentity                            string
 }
 type nativeReader struct {
+	lastWidth, lastHeight                    float32
+	foundVisible                             bool
+	foundAt                                  int
 	binding                                  readerFrame
 	editor                                   *stdreader.State
 	acceptedText                             string

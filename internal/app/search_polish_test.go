@@ -1,0 +1,194 @@
+package app
+
+import (
+	"fmt"
+	"strings"
+	"testing"
+
+	"github.com/egoist/mygo/ui"
+	"xggit/internal/gitread"
+)
+
+func TestSearchPolishRecords(t *testing.T) {
+	for _, kind := range []string{"history", "search"} {
+		for _, act := range []string{"enter", "arrows", "confirm"} {
+			t.Run(kind+"/"+act, func(t *testing.T) {
+				a, p, wait := readingFixture(t)
+				if kind == "search" {
+					readRun(t, a, wait, "code.search", uiCommandArgs{Query: uiText("hello")})
+					p = a.current().current()
+				}
+				key := recordKey(p.repo)
+				a.prefs.Searches = map[string][]searchRecord{}
+				for i := 0; i < 17; i++ {
+					r := makeSearchRecord(a.current(), p, gitread.Query{Kind: "提交信息", Text: fmt.Sprintf("case-%02d", i)}, false)
+					r.ID = searchRecordID(r)
+					r.Starred = i == 0
+					a.prefs.Searches[key] = append(a.prefs.Searches[key], r)
+				}
+				tt := ui.NewTester(a.view, 725, 398)
+				click := func(label string) {
+					t.Helper()
+					if err := tt.Click(label); err != nil {
+						t.Fatal(err)
+					}
+					settleKeyboard(tt)
+				}
+				settleKeyboard(tt)
+				click("搜索记录与收藏")
+				bulk := "清除未收藏记录 (16)"
+				b, ok := tt.Find(bulk)
+				if !ok || b.H < 10 || b.Y+b.H > 398 {
+					t.Fatal("unreachable footer", b)
+				}
+				if act == "confirm" {
+					click(bulk)
+					if len(a.prefs.Searches[key]) != 17 {
+						t.Fatal("cleared before confirmation")
+					}
+					tt.CloseMenu()
+					settleKeyboard(tt)
+					if len(a.prefs.Searches[key]) != 17 {
+						t.Fatal("cancel cleared records")
+					}
+					click(bulk)
+					if err := tt.ChooseMenuItem("确认清除本仓库全部未收藏记录"); err != nil {
+						t.Fatal(err, tt.Menu())
+					}
+					settleKeyboard(tt)
+					if got := a.prefs.Searches[key]; len(got) != 1 || !got[0].Starred {
+						t.Fatal("confirmation did not keep just favorites", len(got), a.error)
+					}
+					return
+				}
+				click("筛选搜索记录")
+				tt.Type("case-1")
+				settleKeyboard(tt)
+				if _, ok := tt.Find(bulk); ok {
+					t.Fatal("global clear exposed while filtering")
+				}
+				if act == "enter" {
+					tt.Type("2")
+					settleKeyboard(tt)
+				} else {
+					for i := 0; i < 3; i++ {
+						tt.Key(0, ui.KeyDown)
+						settleKeyboard(tt)
+					}
+				}
+				before := len(a.commands.order)
+				tt.Key(0, ui.KeyEnter)
+				settleKeyboard(tt)
+				if len(a.commands.order) != before+1 {
+					t.Fatal("replay count", len(a.commands.order)-before, a.error)
+				}
+				result := wait(mustUICommandResult(t, a, a.commands.order[before]))
+				if result.CommandID != "search.replay" || result.Status != "completed" || a.current().current().query.Text != "case-12" {
+					t.Fatal(result.CommandID, result.Status, a.current().current().query.Text, a.error)
+				}
+			})
+		}
+	}
+}
+
+func TestSearchPolishSelectedAndEmpty(t *testing.T) {
+	a, p, wait := resultSearchFixture(t)
+	readRun(t, a, wait, "search.select", uiCommandArgs{Mode: "all", Cursor: "1", ProjectionToken: resultProjectionToken(p)})
+	tt := ui.NewTester(a.view, 1100, 580)
+	settleKeyboard(tt)
+	if !tt.HasText(fmt.Sprintf("已选 %d 行 · %d 个文件", len(p.matches), p.searchReading.files)) {
+		t.Fatal("missing selected count")
+	}
+	readRun(t, a, wait, "code.search", uiCommandArgs{Query: uiText("nonexistent-search-nine")})
+	settleKeyboard(tt)
+	if !tt.HasText("此版本中没有找到「nonexistent-search-nine」") || tt.HasText("layout-resize/search-results") {
+		t.Fatal("empty results retained the split")
+	}
+	if err := tt.Click("修改搜索词"); err != nil {
+		t.Fatal(err)
+	}
+	settleKeyboard(tt)
+	if last := mustUICommandResult(t, a, a.commands.order[len(a.commands.order)-1]); last.CommandID != "ui.focus" || last.Status != "completed" {
+		t.Fatal("empty focus", last.CommandID, last.Status, a.error)
+	}
+	if err := tt.Click("搜索记录"); err != nil {
+		t.Fatal(err)
+	}
+	settleKeyboard(tt)
+	if !a.current().current().searchRecords.open {
+		t.Fatal("missing records from empty view", a.error)
+	}
+	tt.Key(0, ui.KeyEscape)
+	settleKeyboard(tt)
+	readRun(t, a, wait, "history.search", uiCommandArgs{Kind: "code", Query: uiText("hello")})
+	settleKeyboard(tt)
+	if !tt.HasText("layout-resize/search-results") {
+		t.Fatal("split not restored")
+	}
+}
+func TestSearchPolishRetryAndDraft(t *testing.T) {
+	a, p, wait := resultSearchFixture(t)
+	submitted := p.searchReading.text
+	r := wait(a.ExecuteUICommand(a.pageCommandRequest("history.search", string(commandArguments(uiCommandArgs{Page: p.id, Kind: "code", Regexp: uiBool(true), Query: uiText("[bad")})))))
+	if r.Status != "failed" {
+		t.Fatal(r.Status)
+	}
+	readRun(t, a, wait, "search.input", uiCommandArgs{Query: uiText("hello")})
+	tt := ui.NewTester(a.view, 840, 565)
+	settleKeyboard(tt)
+	if !tt.HasText("当前结果来自「" + submitted + "」") {
+		t.Fatal("missing applied query")
+	}
+	if err := tt.Click("重试原查询"); err != nil {
+		t.Fatal(err)
+	}
+	settleKeyboard(tt)
+	rr := wait(mustUICommandResult(t, a, a.commands.order[len(a.commands.order)-1]))
+	if rr.CommandID != "page.query.retry" || rr.Status != "failed" || p.queryText != "hello" || p.failedQuery.Query.Text != "[bad" {
+		t.Fatal("retry changed the draft")
+	}
+}
+func TestSearchPolishRawObjects(t *testing.T) {
+	a, p, wait := readingFixture(t)
+	for _, kind := range []string{"raw-blob", "raw-commit", "raw-tree", "lightweight", "nested"} {
+		target, _ := typedTagFixture(t, a, kind)
+		readRun(t, a, wait, "tag.open", uiCommandArgs{Target: target})
+		page := a.current().current()
+		raw := strings.HasPrefix(kind, "raw-")
+		if page.rawGitObject() != raw {
+			t.Fatal(kind)
+		}
+		tt := ui.NewTester(a.view, 990, 600)
+		settleKeyboard(tt)
+		if raw && (!tt.HasText(page.objectLabel()) || tt.HasText("轻量标签") || !tt.HasText("复制对象 ID")) {
+			t.Fatal(kind, tt.Texts())
+		}
+		if kind == "lightweight" && !tt.HasText("轻量标签") {
+			t.Fatal("lost tag")
+		}
+		readRun(t, a, wait, "page.activate", uiCommandArgs{Page: p.id})
+	}
+}
+
+func TestSearchPolishBlameIdentityAndRevision(t *testing.T) {
+	a, p, _ := readingFixture(t)
+	s := a.current()
+	for i, path := range []string{"a/src/name.go", "b/src/name.go", "a/src/name.go"} {
+		tab := newPage(p.repo, "Blame · name.go", "blame")
+		tab.currentPath = path
+		tab.sourceRev = strings.Repeat("a", 40)
+		if i == 2 {
+			tab.sourceRev = strings.Repeat("b", 40)
+		}
+		s.pages.Append(tab)
+	}
+	var f pageHeaderFrame
+	ui.NewTester(func(c *ui.Context) { f = a.projectPageHeader(c, s) }, 1280, 640)
+	tabs := f.model.Tabs()
+	for i, part := range []string{"a/…/name.go @ aaaaa", "b/…/name.go", "a/…/name.go @ bbbbb"} {
+		tab := tabs[i+1]
+		if !strings.Contains(tab.Title, part) || !strings.Contains(tab.Tooltip, s.pages.At(i+1).currentPath) || tab.ID != s.pages.At(i+1).id {
+			t.Fatal(tab.Title, tab.Tooltip)
+		}
+	}
+}

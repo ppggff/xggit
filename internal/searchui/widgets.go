@@ -61,9 +61,10 @@ func (p *native) records(c *ui.Context) {
 	open := v.RecordsOpen
 	ui.Popover(c, button, &open, func() {
 		ui.Column(c).Width(min(float32(440), max(float32(240), c.Root().Bounds().W-32))).Padding(7).Gap(5).Children(func() {
+			var input ui.Element
 			ui.Row(c).FillWidth().MinWidth(0).Gap(4).Children(func() {
 				edit := p.textField(c, "search-records", v.RecordFilter)
-				edit.Element.Grow(1).Shrink(1)
+				input = edit.Element.Grow(1).Shrink(1)
 				if v.RecordFilter.Value != "" {
 					b := ui.Button(c.Key("clear-record-filter"), p.frame.Text("clear-record-filter")).Height(24)
 					if stdwidgets.GuardedClick(b, v.Token, !v.Disabled) {
@@ -72,14 +73,34 @@ func (p *native) records(c *ui.Context) {
 				}
 			})
 			records := p.frame.Records()
-			ui.Scroll(c).MaxHeight(340).FillWidth().Children(func() {
-				if len(records) == 0 {
-					ui.Text(c, p.frame.Text("no-records")).Padding(8).TextColor(c.Theme().TextMuted)
+			ids := make([]string, len(records))
+			for i, r := range records {
+				ids[i] = r.Key
+			}
+			list, selected, reveal, submit := viewui.RecordList(c, button, input, v.RecordFilter.Value, ids, p.composing["search-records"])
+			empty := p.frame.Text("no-records")
+			if v.RecordFilter.Value != "" {
+				empty = p.frame.Text("没有匹配的记录")
+			}
+			if submit && selected >= 0 {
+				record := records[selected]
+				if !(record.Replay.Disabled || v.Disabled) {
+					p.action("control", record.Replay.Key, "", "", "shortcut", false)
 				}
-				for _, record := range records {
+			}
+			list.Children(func() {
+				if len(records) == 0 {
+					ui.Text(c, empty).Padding(8).TextColor(c.Theme().TextMuted)
+				}
+				for i, record := range records {
 					ui.Row(c.Key(record.Key)).FillWidth().MinWidth(0).Gap(4).AlignItems(ui.Center).Children(func() {
 						b := ui.ButtonBase(c.Key(record.Replay.Key)).Role(ui.RoleButton).Label(record.Replay.Label).Disabled(record.Replay.Disabled || v.Disabled).Grow(1).MinWidth(0).Shrink(1).Padding(5, 6).Radius(3).Tooltip(record.Tooltip)
-						if b.FocusVisible() || !v.NoRecordHover && b.Hovered() {
+						if i == selected {
+							b.Background(c.Theme().Selection)
+							if reveal {
+								b.ScrollIntoView()
+							}
+						} else if b.FocusVisible() || !v.NoRecordHover && b.Hovered() {
 							b.Background(c.Theme().SurfaceHover)
 						}
 						b.Children(func() {
@@ -97,7 +118,23 @@ func (p *native) records(c *ui.Context) {
 				}
 			})
 			ui.Box(c).FillWidth().Height(1).Background(c.Theme().Border)
-			p.control(c, "clear-records", v.ClearRecords)
+			ui.Row(c).FillWidth().Gap(6).AlignItems(ui.Center).Children(func() {
+				ui.Text(c, p.frame.Text("↑↓ 选择 · ↵ 执行搜索")).FontSize(10).SingleLine().Ellipsis("…").Grow(1).MinWidth(0).TextColor(c.Theme().TextMuted)
+				clear := v.ClearRecords
+				if v.RecordFilter.Value == "" && !clear.Disabled && clear.Key != "" && !v.Disabled {
+					type confirmation struct{ token string }
+					confirm := ui.Local(input, "confirm-records", func() confirmation { return confirmation{} })
+					ui.MenuButton(c.Key("records-clear"), clear.Label, func(m *ui.Menu) {
+						if !m.Item(p.frame.Text("确认清除本仓库全部未收藏记录")).Chosen() {
+							confirm.token = v.Token
+							return
+						}
+						if confirm.token == v.Token {
+							p.action("control", clear.Key, "", "", "menu", false)
+						}
+					}).Height(24).Shrink(0)
+				}
+			})
 		})
 	}).Label(p.frame.Text("records"))
 	if open != v.RecordsOpen {
@@ -135,7 +172,9 @@ func (p *native) toolbar(c *ui.Context, width float32) {
 			}
 		}
 		p.records(c)
-		if width >= 820 {
+		if width >= 820 && v.Selection != "" {
+			ui.Text(c, v.Selection).FontSize(11).Bold().Shrink(0).Tooltip(fmt.Sprintf(frame.Text("counts"), v.Files, frame.Document().Len()))
+		} else if width >= 820 {
 			ui.Text(c, fmt.Sprintf(frame.Text("counts"), v.Files, frame.Document().Len())).FontSize(11).TextColor(c.Theme().TextMuted).Shrink(0).Margin(0, 4)
 		}
 		p.control(c, "previous", v.Previous)

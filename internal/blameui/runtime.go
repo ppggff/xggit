@@ -28,6 +28,10 @@ type Report struct {
 	Error                            string
 }
 type native struct {
+	lastWidth, lastHeight, lastFont  float32
+	lastWrap, selectionVisible       bool
+	lastSelected                     int
+	reflow                           int
 	frame                            blameview.Snapshot
 	opening                          blameview.Snapshot
 	openingItems                     []blameview.MenuItem
@@ -93,6 +97,8 @@ func (p *native) mount(frame blameview.Snapshot) string {
 	}
 	fresh := p.scene != values.Scene || p.document != document.Values().ID
 	if fresh {
+		p.selectionVisible = false
+		p.reflow = 0
 		p.list = ui.ListState{}
 		p.opening = blameview.Snapshot{}
 		p.openingItems = nil
@@ -210,7 +216,7 @@ func (p *native) toolbar(c *ui.Context, frame blameview.Snapshot, width float32)
 	ui.Row(c.Key("blame-toolbar")).FillWidth().MinWidth(0).Gap(5).Padding(4, 6).Children(func() {
 		title := "Blame · " + frame.Text("basename")
 		if row, ok := document.Row(values.Selected); ok && width > 0 && width < 700 && row.Author != "" {
-			title = row.Author + " · " + short(row.OID, options.HashLength)
+			title = fmt.Sprintf("%d · %s · %s", row.Line, row.Author, short(row.OID, options.HashLength))
 		}
 		ui.Text(c, title+" @ "+short(document.Values().Revision, options.HashLength)).Bold().SingleLine().Ellipsis("…").MinWidth(0).Shrink(1).Grow(1).Tooltip(document.Values().Path + " @ " + document.Values().Revision)
 		for _, button := range []struct {
@@ -253,7 +259,26 @@ func (r *Runtime) Render(c *ui.Context, frame blameview.Snapshot) Report {
 	options, document := frame.Options(), frame.Document()
 	area := ui.Column(c).Fill()
 	area.Children(func() {
-		p.toolbar(c, frame, area.Bounds().W)
+		bounds := area.Bounds()
+		// Anchor only a selection that was on screen before the reflow.
+		firstVisible, lastVisible := p.list.Visible()
+		resized := bounds.W != p.lastWidth || bounds.H != p.lastHeight || p.lastFont != options.FontSize || p.lastWrap != options.Wrap
+		if p.lastSelected != values.Selected || p.deliveryPending != 0 {
+			p.reflow = 0
+		} else if resized && p.selectionVisible {
+			p.reflow = 3
+		}
+		p.lastWidth, p.lastHeight, p.lastFont, p.lastWrap = bounds.W, bounds.H, options.FontSize, options.Wrap
+		p.lastSelected = values.Selected
+		p.selectionVisible = values.Selected >= firstVisible && values.Selected <= lastVisible && values.Selected >= 0
+		if p.reflow > 0 {
+			if !p.selectionVisible && values.Selected >= 0 {
+				p.list.ScrollIntoView(values.Selected)
+			}
+			p.reflow--
+			c.Invalidate()
+		}
+		p.toolbar(c, frame, bounds.W)
 		c := c.Key(p.document)
 		columns := []ui.TableColumn{{ID: "commit", Title: frame.Text("commit"), Width: float32(min(180, max(88, options.HashLength*7)))}}
 		keys := []string{"commit"}

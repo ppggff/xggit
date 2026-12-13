@@ -3,6 +3,8 @@ package commandui
 import (
 	"fmt"
 	"github.com/egoist/mygo/ui"
+	"github.com/egoist/mygo/ui/editor"
+	"strings"
 	"testing"
 	"xggit/internal/commandview"
 )
@@ -75,5 +77,29 @@ func TestCommandOutputWrapUpdatesMountedReadOnlyEditor(t *testing.T) {
 		if !source.library.readers["editor-1"].editor.SoftWrap {
 			t.Fatal("output preference affected editable definition")
 		}
+	}
+}
+
+func TestOutputResizeKeepsSameFindSelection(t *testing.T) {
+	r := New()
+	prefix := strings.Repeat("line\n", 14)
+	body := commandview.Body{Identity: "result", Lifetime: "result", Loaded: true, ReadOnly: true, Text: prefix + "needle", FontFamily: "monospace", FontSize: 12}
+	body.FindKey = "result-find"
+	body.Reading.FindOpen = true
+	body.Reading.Find = "needle"
+	body.Reading.Selections = []editor.Selection{{Anchor: len(prefix), Head: len(prefix) + 6}}
+	v := commandview.Values{LiveBodies: []string{"result"}, Panel: commandview.Panel{Scene: "test", Token: "panel", Open: true}, Output: body}
+	tt := ui.NewTester(func(c *ui.Context) { r.Panel(c, commandview.New(v, nil, nil)) }, 830, 610)
+	for i := 0; i < 6; i++ {
+		tt.Frame()
+	}
+	tt.SetSize(620, 405)
+	for i := 0; i < 12; i++ {
+		tt.Frame()
+	}
+	ed := r.panel.readers["result"].editor
+	rect, ok := ed.Rect(ed.Cursor())
+	if !ok || rect.Y < 0 || float64(rect.Y+rect.H) > ed.ViewportHeight()+1 || ed.Selection() != body.Reading.Selections[0] {
+		t.Fatal("current match moved or disappeared", rect, ed.ViewportHeight(), ed.Selection())
 	}
 }

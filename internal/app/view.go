@@ -196,6 +196,9 @@ func historyScope(s *session, locale ...string) (string, string) {
 			label = "Blame"
 		case p.kind == "tag":
 			label = t("标签对象")
+			if p.rawGitObject() {
+				label = t(p.objectLabel())
+			}
 		case p.kind == "compare":
 			label = t("固定比较")
 		case p.kind == "artifact":

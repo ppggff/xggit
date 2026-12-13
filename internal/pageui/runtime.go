@@ -329,7 +329,11 @@ func (r *Runtime) RenderTag(c *ui.Context, frame pageview.Tag) Report {
 				if info.Annotated {
 					kind = frame.Text("annotated")
 				}
-				ui.Text(c, kind+" · "+info.TargetType)
+				if info.Raw {
+					ui.Text(c, info.TargetType).TextColor(c.Theme().TextMuted)
+				} else {
+					ui.Text(c, kind+" · "+info.TargetType)
+				}
 				if info.Annotated {
 					ui.Row(c).Gap(6).Children(func() {
 						ui.Text(c, frame.Text("object")+info.OID).Font("monospace").SingleLine().Ellipsis("…").MinWidth(0).Shrink(1).Tooltip(info.OID)
@@ -339,7 +343,11 @@ func (r *Runtime) RenderTag(c *ui.Context, frame pageview.Tag) Report {
 					})
 				}
 				ui.Row(c).Gap(6).Children(func() {
-					ui.Text(c, frame.Text("target")+info.Target).Font("monospace").SingleLine().Ellipsis("…").MinWidth(0).Shrink(1).Tooltip(info.Target)
+					prefix := frame.Text("target")
+					if info.Raw {
+						prefix = ""
+					}
+					ui.Text(c, prefix+info.Target).Font("monospace").SingleLine().Ellipsis("…").MinWidth(0).Shrink(1).Tooltip(info.Target)
 					if button(c, v.CopyTarget, frame.Icon(v.CopyTarget.Icon)).Clicked() {
 						emit(&report, v.CopyTarget.Key, "button")
 					}
@@ -351,7 +359,11 @@ func (r *Runtime) RenderTag(c *ui.Context, frame pageview.Tag) Report {
 						}
 					})
 				} else {
-					ui.Text(c, frame.Text("not-commit")).TextColor(c.Theme().TextMuted)
+					hint := frame.Text("not-commit")
+					if info.Raw {
+						hint = frame.Text("raw-object")
+					}
+					ui.Text(c, hint).TextColor(c.Theme().TextMuted)
 				}
 				if info.Tagger != "" {
 					ui.Text(c, info.Tagger).FontSize(11).TextColor(c.Theme().TextMuted)

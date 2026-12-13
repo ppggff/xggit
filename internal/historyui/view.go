@@ -352,18 +352,40 @@ func (p *pane) records(c *ui.Context, v historyview.Values) {
 	open := v.RecordsOpen
 	ui.Popover(c, button, &open, func() {
 		ui.Column(c).Width(min(float32(440), max(float32(240), c.Root().Bounds().W-32))).Padding(7).Gap(5).Children(func() {
+			var input ui.Element
 			ui.Row(c).FillWidth().Children(func() {
-				p.textField(c, v, "search-records", v.RecordFilter).Grow(1).Shrink(1)
+				input = p.textField(c, v, "search-records", v.RecordFilter).Grow(1).Shrink(1)
 				p.clearField(c, v, "search-records")
 			})
-			ui.Scroll(c).MaxHeight(340).FillWidth().Children(func() {
-				if len(v.RecordsList) == 0 {
-					ui.Text(c, p.frame.Text("没有搜索记录")).Padding(8).TextColor(c.Theme().TextMuted)
+			records := v.RecordsList
+			ids := make([]string, len(records))
+			for i, r := range records {
+				ids[i] = r.Key
+			}
+			list, selected, reveal, submit := viewui.RecordList(c, button, input, v.RecordFilter.Value, ids, p.composing["search-records"])
+			empty := p.frame.Text("没有搜索记录")
+			if v.RecordFilter.Value != "" {
+				empty = p.frame.Text("没有匹配的记录")
+			}
+			if submit && selected >= 0 {
+				record := records[selected]
+				if !(record.Disabled || record.Replay.Disabled) {
+					p.action(v, historyview.Button, record.Replay.Key, "", "", "", "shortcut", false)
 				}
-				for _, record := range v.RecordsList {
+			}
+			list.Children(func() {
+				if len(v.RecordsList) == 0 {
+					ui.Text(c, empty).Padding(8).TextColor(c.Theme().TextMuted)
+				}
+				for i, record := range records {
 					ui.Row(c.Key(record.Key)).FillWidth().MinWidth(0).Gap(4).AlignItems(ui.Center).Children(func() {
 						b := ui.ButtonBase(c.Key(record.Replay.Key)).Role(ui.RoleButton).Label(record.Replay.Label).Disabled(record.Disabled).Grow(1).MinWidth(0).Shrink(1).Padding(5, 6).Radius(3).Tooltip(record.Tooltip)
-						if b.FocusVisible() || !v.NoRecordHover && b.Hovered() {
+						if i == selected {
+							b.Background(c.Theme().Selection)
+							if reveal {
+								b.ScrollIntoView()
+							}
+						} else if b.FocusVisible() || !v.NoRecordHover && b.Hovered() {
 							b.Background(c.Theme().SurfaceHover)
 						}
 						b.Children(func() {
@@ -381,7 +403,23 @@ func (p *pane) records(c *ui.Context, v historyview.Values) {
 				}
 			})
 			ui.Box(c).FillWidth().Height(1).Background(c.Theme().Border)
-			p.control(c, v, v.RecordsClear)
+			ui.Row(c).FillWidth().Gap(6).AlignItems(ui.Center).Children(func() {
+				ui.Text(c, p.frame.Text("↑↓ 选择 · ↵ 执行搜索")).FontSize(10).SingleLine().Ellipsis("…").Grow(1).MinWidth(0).TextColor(c.Theme().TextMuted)
+				clear := v.RecordsClear
+				if v.RecordFilter.Value == "" && !clear.Disabled && clear.Key != "" {
+					type confirmation struct{ token string }
+					confirm := ui.Local(input, "confirm-records", func() confirmation { return confirmation{} })
+					ui.MenuButton(c.Key("records-clear"), clear.Label, func(m *ui.Menu) {
+						if !m.Item(p.frame.Text("确认清除本仓库全部未收藏记录")).Chosen() {
+							confirm.token = v.Token
+							return
+						}
+						if confirm.token == v.Token {
+							p.action(v, historyview.MenuAction, clear.Key, "", "", "", "menu", false)
+						}
+					}).Height(24).Shrink(0)
+				}
+			})
 		})
 	}).Label(p.frame.Text("搜索记录与收藏"))
 	if open != v.RecordsOpen {

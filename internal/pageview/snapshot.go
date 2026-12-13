@@ -90,6 +90,7 @@ func (m Message) Text(key string) string   { return label(m.labels, key) }
 func (m Message) Icon(name string) *ui.SVG { return icon(m.icons, name) }
 
 type TagInfo struct {
+	Raw                                            bool
 	Name, OID, Target, TargetType, Tagger, Message string
 	Annotated                                      bool
 }

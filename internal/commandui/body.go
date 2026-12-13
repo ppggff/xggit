@@ -25,6 +25,7 @@ func (r *pane) bodyView(c *ui.Context, body commandview.Body, scene, token strin
 		r.readers[body.Lifetime] = native
 	} else {
 		if native.identity != body.Identity {
+			native.foundVisible = false
 			// An own edit was already acknowledged by SourceOutcome. An
 			// unacknowledged identity instead replaces the external document:
 			// discard its old candidate even when accepted text returned to A.
@@ -133,7 +134,24 @@ func (r *pane) bodyView(c *ui.Context, body commandview.Body, scene, token strin
 				r.goToPanel(c, bar, goTo, frame)
 			})
 		}
-		stdreader.View(c, ed).Grow(1).FillWidth().MinHeight(0)
+		view := stdreader.View(c, ed).Grow(1).FillWidth().MinHeight(0)
+		bounds := view.Bounds()
+		resized := bounds.W != native.lastWidth || bounds.H != native.lastHeight
+		native.lastWidth, native.lastHeight = bounds.W, bounds.H
+		if body.ReadOnly && body.Reading.FindOpen && body.Reading.Find != "" && len(body.Reading.Selections) == 1 {
+			selection := ed.Selection()
+			at := selection.Head
+			rect, ok := ed.Rect(at)
+			visible := ok && rect.Y >= 0 && rect.Y+rect.H <= bounds.H+1 && rect.X >= ed.TextX()-1 && rect.X <= bounds.W+1
+			if resized && native.foundVisible && native.foundAt == at && !visible && bounds.H > 0 {
+				// Re-ask the editor to show the same selection, never advance the search.
+				ed.SetSelections(selection)
+				c.Invalidate()
+			}
+			native.foundVisible, native.foundAt = visible, at
+		} else {
+			native.foundVisible = false
+		}
 	})
 	actual := ed.Buffer.String()
 	r.report.HasBody = true

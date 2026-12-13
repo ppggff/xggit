@@ -97,6 +97,7 @@ type Navigator struct {
 	Reading                                                                         Reading
 }
 type FileRow struct {
+	Hint                     string
 	Path, Key, Head, Tail    string
 	HeadMatches, TailMatches []int
 }
