@@ -11,8 +11,8 @@ import (
 const (
 	largeLiveHeap = 64 << 20
 	smallLiveHeap = 48 << 20
-	highLiveHeap  = 128 << 20
-	midLiveHeap   = 112 << 20
+	highLiveHeap  = 96 << 20
+	midLiveHeap   = 80 << 20
 	reclaimHeap   = 32 << 20
 	closeGrace    = 2 * time.Second
 	largeHeapGC   = 75

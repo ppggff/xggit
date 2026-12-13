@@ -23,6 +23,25 @@ func TestDesktopHeapRespectsExplicitRuntimeSettings(t *testing.T) {
 	}
 }
 
+// An open workspace can retain about 120 MiB before the first branch
+// switch. Use the last live set even if temporary objects fill a much
+// larger heap. Small variations during paging should not change the pacer.
+func TestDesktopHeapOpenWorkspacePacing(t *testing.T) {
+	h := desktopHeap{enabled: true}
+	for _, sample := range []struct {
+		liveMiB uint64
+		change  int
+	}{
+		{59, 0}, {94, 75}, {95, 0}, {96, 45}, {121, 0}, {139, 0},
+		{95, 0}, {81, 0}, {80, 75}, {94, 0}, {48, 100},
+	} {
+		percent, release := h.plan(time.Now(), true, false, sample.liveMiB<<20, 280<<20)
+		if percent != sample.change || release {
+			t.Fatalf("live %d MiB: change %d, release %t, want %d and no release", sample.liveMiB, percent, release, sample.change)
+		}
+	}
+}
+
 // Empty windows can keep the last repository until another allocation
 // starts a collection. Use representative committed heaps after closure.
 func TestDesktopHeapIdleCloseUsesCurrentHeap(t *testing.T) {
