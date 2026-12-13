@@ -3,6 +3,7 @@ package graph
 
 import (
 	"math"
+	"math/bits"
 	"slices"
 
 	"xggit/internal/gitread"
@@ -17,7 +18,14 @@ type Edge struct {
 
 // Only the visible rows need expanded edges. Keep a snapshot of the
 // arriving paths every 32 rows and the lane changes between snapshots.
-const checkpointRows = 32
+const checkpointRows = 32 // one bit per row in laneChanges
+
+// A row splices new lanes over one previous slot, so -1 is the
+// smallest real shift. Reserve -2 for one unambiguous continuation.
+const (
+	directLane = -2
+	largeShift = math.MaxInt8
+)
 
 // Path and checkpoint entries are positions in this layout, never Git
 // IDs or pointers. Choose their width before building the frontier.
@@ -25,7 +33,14 @@ type edgePath[T uint32 | int] struct {
 	source, target T
 	firstTo        T
 }
+
+// Width and path offset use the same checked size as the path indices.
+type rowSpan[T uint32 | int] struct {
+	incoming T // number of lanes before this row
+	first    T // first outgoing path
+}
 type graphPaths[T uint32 | int] struct {
+	spans       []rowSpan[T]
 	paths       []edgePath[T]
 	checkpoints [][]T
 }
@@ -35,17 +50,34 @@ type Row struct {
 	Commit        *gitread.Commit // Read-only for the life of this layout.
 	Lane          int
 	Boundary      bool
-	straight      bool // a single outgoing path continues this lane
+	delta         int8 // directLane, the signed width change, or largeShift
 	extraChildren uint16
 	child         int32 // one-based child, or negative one-based link
 	Hidden        int
-	incoming      int // number of lanes before this row
-	first         int // start of this row's outgoing paths
+}
+
+// Each bit represents one row since the checkpoint. Lanes sharing a
+// slot can only cause extra visits. The original lane test still decides
+// whether a path was replaced, shifted, or unaffected.
+type laneChanges [32]uint32
+
+func (c *laneChanges) record(row, first, width, insertions int) {
+	// One insertion replaces just the current lane. Any other count
+	// also shifts its surviving suffix. A full turn covers every slot.
+	count := min(width-first, len(c))
+	if insertions == 1 {
+		count = 1
+	}
+	bit := uint32(1) << (row % checkpointRows)
+	for i := range count {
+		c[uint(first+i)%uint(len(c))] |= bit
+	}
 }
 
 type Layout struct {
-	Rows  []Row
-	Lanes int
+	changes []laneChanges
+	Rows    []Row
+	Lanes   int
 	graphPaths[uint32]
 	wide          *graphPaths[int]
 	otherChildren []childLink
@@ -113,6 +145,18 @@ func (l *Layout) FirstRelatedChild(parent int, flags []uint8) int {
 	return first
 }
 
+func (l *Layout) span(row int) rowSpan[int] {
+	if l.wide != nil {
+		return l.wide.spans[row]
+	}
+	// A list of standalone nodes can have no graph attached.
+	if len(l.spans) == 0 {
+		return rowSpan[int]{}
+	}
+	s := l.spans[row]
+	return rowSpan[int]{int(s.incoming), int(s.first)}
+}
+
 func (l *Layout) pathCount() int {
 	if l.wide != nil {
 		return len(l.wide.paths)
@@ -128,27 +172,45 @@ func (l *Layout) pathAt(i int) edgePath[int] {
 	return edgePath[int]{source: int(p.source), target: int(p.target), firstTo: int(p.firstTo)}
 }
 
-// The next row records this row's outgoing width. A tip with no
-// incoming edge adds its own lane just beyond the previous frontier.
+// Call only for non-direct rows. Fall back to the exact frontier
+// widths for large merges. A new tip adds its own lane before splicing.
 func (l *Layout) shift(i int) int {
+	if delta := l.Rows[i].delta; delta != largeShift {
+		return int(delta)
+	}
 	after := l.lastWidth
 	if i+1 < len(l.Rows) {
-		after = l.Rows[i+1].incoming
+		after = l.span(i + 1).incoming
 	}
 	r := &l.Rows[i]
-	return after - max(r.incoming, r.Lane+1)
+	return after - max(l.span(i).incoming, r.Lane+1)
 }
 
 // Walk one incoming lane backwards until we find its first child or the
 // nearest checkpoint. Only the node's position changes the frontier: paths
 // to its left stay in place, and paths on the right shift as a group.
 func (l *Layout) arriving(row, lane int) edgePath[int] {
+	// A direct handoff in a single lane needs no mask lookup.
+	if l.Lanes == 1 && row > 0 && l.Rows[row-1].delta == directLane {
+		return l.pathAt(l.span(row - 1).first)
+	}
 	start := row - row%checkpointRows
-	for i := row - 1; i >= start; i-- {
+	block := &l.changes[row/checkpointRows]
+	// Follow the most recent possible change. Shifts can move the
+	// lane between slots, so consult the mask again after each step.
+	limit := (uint32(1) << (row - start)) - 1
+	for limit != 0 {
+		mask := limit & block[uint(lane)%uint(len(block))]
+		if mask == 0 {
+			break
+		}
+		k := bits.Len32(mask) - 1
+		limit = (uint32(1) << k) - 1
+		i := start + k
 		r := &l.Rows[i]
-		if r.straight {
+		if r.delta == directLane {
 			if lane == r.Lane {
-				return l.pathAt(r.first)
+				return l.pathAt(l.span(i).first)
 			}
 			continue
 		}
@@ -162,7 +224,7 @@ func (l *Layout) arriving(row, lane int) edgePath[int] {
 		}
 		// This lane was inserted here. Parents already on the frontier
 		// can appear anywhere in the outgoing list, so use their columns.
-		for j := r.first; j < l.Rows[i+1].first; j++ {
+		for j, end := l.span(i).first, l.span(i+1).first; j < end; j++ {
 			path := l.pathAt(j)
 			if path.firstTo == lane {
 				return path
@@ -187,14 +249,15 @@ func (l *Layout) EdgeWithTarget(row, i int) (Edge, int) {
 	r := &l.Rows[row]
 	var path edgePath[int]
 	e := Edge{From: i, To: i, End: 1}
-	if i >= r.incoming {
-		path = l.pathAt(r.first + i - r.incoming)
+	s := l.span(row)
+	if i >= s.incoming {
+		path = l.pathAt(s.first + i - s.incoming)
 		e.From, e.To, e.Start = r.Lane, path.firstTo, .5
 	} else {
 		path = l.arriving(row, i)
 		if i == r.Lane {
 			e.End = .5
-		} else if i > r.Lane && !r.straight {
+		} else if i > r.Lane && r.delta != directLane {
 			e.To += l.shift(row)
 		}
 	}
@@ -207,9 +270,10 @@ func (l *Layout) EdgeWithTarget(row, i int) (Edge, int) {
 func (l *Layout) EdgeCount(row int) int {
 	end := l.pathCount()
 	if row+1 < len(l.Rows) {
-		end = l.Rows[row+1].first
+		end = l.span(row + 1).first
 	}
-	return l.Rows[row].incoming + (end - l.Rows[row].first)
+	s := l.span(row)
+	return s.incoming + (end - s.first)
 }
 
 // ParentLink enumerates visible child-parent pairs once, in child row
@@ -229,7 +293,7 @@ func (l *Layout) ParentLink(i int) (child, parent int, ok bool) {
 
 // OutgoingTarget skips passing paths when indexing visible parents.
 func (l *Layout) OutgoingTarget(row, edge int) (string, bool) {
-	r := &l.Rows[row]
+	r := l.span(row)
 	if edge < r.incoming {
 		return "", false
 	}
@@ -319,12 +383,14 @@ func buildLayout(cs []gitread.Commit, folds map[string]bool, indexed bool) Layou
 
 func (p *graphPaths[T]) build(out *Layout, index *CommitIndex, parentCount int) {
 	out.childIndex = len(out.Rows) <= math.MaxInt32
+	out.changes = make([]laneChanges, (len(out.Rows)+checkpointRows-1)/checkpointRows)
 	p.paths = make([]edgePath[T], 0, parentCount)
+	p.spans = make([]rowSpan[T], len(out.Rows))
 	p.checkpoints = make([][]T, 0, (len(out.Rows)+checkpointRows-1)/checkpointRows)
 	var room []T
 	type vertex struct {
-		path   int // one-based first child path, zero when unknown
-		column int // one-based, zero when absent from the frontier
+		path   T // one-based first child path, zero when unknown
+		column T // one-based, zero when absent from the frontier
 	}
 	vertices := make([]vertex, len(out.Rows))
 	var lanes, insert, parentIDs []int
@@ -338,7 +404,7 @@ func (p *graphPaths[T]) build(out *Layout, index *CommitIndex, parentCount int) 
 		// Save the frontier before replacing this node with its parents.
 		// A new tip is just beyond the last incoming lane.
 		width := len(lanes)
-		pos := node.column - 1
+		pos := int(node.column) - 1
 		if pos < 0 {
 			pos = width
 		}
@@ -353,7 +419,7 @@ func (p *graphPaths[T]) build(out *Layout, index *CommitIndex, parentCount int) 
 			checkpoint := room[:width:width]
 			room = room[width:]
 			for j, k := range lanes {
-				checkpoint[j] = T(vertices[k].path - 1)
+				checkpoint[j] = vertices[k].path - 1
 			}
 			p.checkpoints = append(p.checkpoints, checkpoint)
 		}
@@ -387,7 +453,7 @@ func (p *graphPaths[T]) build(out *Layout, index *CommitIndex, parentCount int) 
 			}
 			if parent.column == 0 {
 				insert = append(insert, parentID)
-				parent.column = pos + len(insert)
+				parent.column = T(pos + len(insert))
 			}
 		}
 		// Most commits simply hand their lane to the first parent.
@@ -397,11 +463,16 @@ func (p *graphPaths[T]) build(out *Layout, index *CommitIndex, parentCount int) 
 		} else {
 			lanes = slices.Replace(lanes, pos, min(pos+1, width), insert...)
 			for j := pos + len(insert); j < len(lanes); j++ {
-				vertices[lanes[j]].column = j + 1
+				vertices[lanes[j]].column = T(j + 1)
 			}
 		}
-		row.incoming, row.first = width, len(p.paths)
-		row.straight = len(parentIDs) == 1 && len(insert) == 1
+		p.spans[i] = rowSpan[T]{T(width), T(len(p.paths))}
+		if len(parentIDs) == 1 && len(insert) == 1 {
+			row.delta = directLane
+		} else {
+			row.delta = int8(min(len(insert)-1, largeShift))
+		}
+		out.changes[i/checkpointRows].record(i, pos, len(lanes), len(insert))
 		out.segments += width + len(parentIDs)
 		out.Rows[i] = row
 		for _, k := range parentIDs {
@@ -417,9 +488,9 @@ func (p *graphPaths[T]) build(out *Layout, index *CommitIndex, parentCount int) 
 				out.ordered = false
 			}
 			v := &vertices[k]
-			p.paths = append(p.paths, edgePath[T]{source: T(i), target: T(k), firstTo: T(v.column - 1)})
+			p.paths = append(p.paths, edgePath[T]{source: T(i), target: T(k), firstTo: v.column - 1})
 			if v.path == 0 {
-				v.path = len(p.paths)
+				v.path = T(len(p.paths))
 			}
 		}
 		out.Lanes = max(out.Lanes, pos+1, len(lanes))

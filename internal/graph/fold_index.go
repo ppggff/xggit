@@ -129,7 +129,7 @@ func (f *FoldIndex) link(cs []gitread.Commit, count int, layout *Layout) *FoldIn
 			var parent int
 			if layout != nil && !layout.Rows[i].Boundary {
 				// The complete row has an outgoing path per Git parent.
-				parent = layout.pathAt(layout.Rows[i].first + j).target
+				parent = layout.pathAt(layout.span(i).first + j).target
 			} else {
 				var ok bool
 				parent, ok = f.lookup(oid)
@@ -206,7 +206,7 @@ func (f *FoldIndex) parentCount(row int) int {
 
 func (f *FoldIndex) parentAt(row, i int) int {
 	if l := f.complete; l != nil {
-		return l.pathAt(l.Rows[row].first + i).target
+		return l.pathAt(l.span(row).first + i).target
 	}
 	return f.parents.nodes[f.parents.offsets[row]+i]
 }

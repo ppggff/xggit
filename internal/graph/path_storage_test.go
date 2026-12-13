@@ -54,6 +54,9 @@ func TestGraphPathWidthsPreserveGeometryAndLineage(t *testing.T) {
 		}
 		// Read in reverse, including the rows on either side of each checkpoint.
 		for i := len(cs) - 1; i >= 0; i-- {
+			if narrow.span(i) != wide.span(i) {
+				t.Fatal("outgoing offset or width", lanes, i)
+			}
 			if lanes > 100 && i%checkpointRows > 1 && i%checkpointRows != checkpointRows-1 {
 				continue
 			}
