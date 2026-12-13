@@ -116,7 +116,9 @@ func TestNavigationFrozenTipsWorkspaceAndCatalogRoundTrip(t *testing.T) {
 }
 
 func TestNavigationFrozenTipsHistoryCommandsAfterRestore(t *testing.T) {
-	a, _, wait := readingFixture(t)
+	a, _, _, _ := catalogActivationFixture(t)
+	queue := fileSelectionQueue(a)
+	wait := waitReadQueue(a, queue, t)
 	dir := t.TempDir()
 	git := func(stdin string, args ...string) string {
 		t.Helper()
@@ -140,7 +142,6 @@ func TestNavigationFrozenTipsHistoryCommandsAfterRestore(t *testing.T) {
 	run := func(id string, args uiCommandArgs) { t.Helper(); readRun(t, a, wait, id, args) }
 	run("repo.open", uiCommandArgs{Path: dir})
 	s := a.current()
-	t.Cleanup(s.stop)
 	p := s.current()
 	runScope(t, a, wait, "only", "refs/heads/summaries", nil)
 	runScope(t, a, wait, "all", "", nil)
@@ -176,5 +177,64 @@ func TestNavigationFrozenTipsHistoryCommandsAfterRestore(t *testing.T) {
 		if s.current() != p || p.commit.OID != step.target || p.commit.SummaryOnly || p.queryText != "unsubmitted" || !slices.Equal(p.query.Tips, tips) || s.navigation.index != step.position || len(s.navigation.visits) != n {
 			t.Fatalf("lost reading for %s, visits=%d current=%d tips=%d draft=%t detail=%t", step.command, len(s.navigation.visits), s.navigation.index, len(p.query.Tips), p.queryText == "unsubmitted", p.commit.OID == step.target)
 		}
+	}
+
+	// Reopening first publishes the dormant page, then replaces the same
+	// stop when its saved history has been read. Neither step should split
+	// equal frozen tips into one large array per trip through repo.open.
+	for range 2 {
+		run("repo.close", uiCommandArgs{Repository: s.repo.Identity()})
+		run("repo.open", uiCommandArgs{Path: dir})
+		s = a.current()
+		p = s.current()
+		a.maintainPageRestores()
+		for p.restoreIdentity != nil || p.historyJob.busy || p.detailJob.busy || p.fileJob.busy || p.statsJob.busy || s.moduleJob.busy {
+			fileSelectionApply(t, queue)
+		}
+		if !primaryPageReady(p) || p.commit.OID != last || p.commit.SummaryOnly || p.queryText != "unsubmitted" || !slices.Equal(tips, p.query.Tips) || s.navigation.index != index || len(s.navigation.visits) != n {
+			t.Fatal("reopen lost the current destination or trail")
+		}
+		stops := s.navigation.visits
+		shared := &stops[index-1].saved.Query.Tips[0]
+		end := stops[index]
+		if &end.query.Tips[0] != shared || &end.saved.Query.Tips[0] != shared || end.saved.RequestedQuery == nil || &end.saved.RequestedQuery.Query.Tips[0] != shared {
+			t.Fatal("restoring the last stop duplicated unchanged tips")
+		}
+	}
+}
+
+func TestNavigationColdStopLeavesRestoreSourceUntouched(t *testing.T) {
+	_, s, p := selectionFixture(t, 3, 40)
+	tips := manyVisitTips(largeVisitTips)
+	p.query.Tips = slices.Clone(tips)
+	p.commit = p.commits[0]
+	n := &s.navigation
+	*n = navigation{}
+	n.push(currentVisit(p))
+	prior := n.visits[0].saved.Query.Tips
+	saved := capturePage(p)
+	saved.Commit = p.commits[1].OID
+	saved.RequestedQuery = &QueryFailure{Query: cloneUIQuery(saved.Query), Status: "applied"}
+	saved.FailedQuery = &QueryFailure{Query: cloneUIQuery(saved.Query), Status: "failed"}
+	original, requested, failed := &saved.Query.Tips[0], &saved.RequestedQuery.Query.Tips[0], &saved.FailedQuery.Query.Tips[0]
+	p.restore = &saved
+	cold := navigationSnapshot(p)
+	n.push(cold)
+	if &saved.Query.Tips[0] != original || &cold.saved.Query.Tips[0] != original || &saved.RequestedQuery.Query.Tips[0] != requested || &saved.FailedQuery.Query.Tips[0] != failed {
+		t.Fatal("rebound the source of a pending restore")
+	}
+	saved.Query.Tips[0] = "changed"
+	saved.RequestedQuery.Query.Tips[0] = "request changed"
+	saved.FailedQuery.Query.Tips[0] = "failure changed"
+	stop := n.visits[n.index]
+	for _, ids := range [][]string{stop.query.Tips, stop.saved.Query.Tips, stop.saved.RequestedQuery.Query.Tips, stop.saved.FailedQuery.Query.Tips} {
+		if &ids[0] != &prior[0] || !slices.Equal(ids, tips) {
+			t.Fatal("cold visit shares changed input")
+		}
+	}
+	p.restore, p.restoreIdentity = nil, &saved
+	another := n.freeze(navigationSnapshot(p))
+	if another.saved.Query.Tips[0] != "changed" || another.saved.RequestedQuery.Query.Tips[0] != "request changed" || another.saved.FailedQuery.Query.Tips[0] != "failure changed" {
+		t.Fatal("distinct restored queries were coalesced")
 	}
 }

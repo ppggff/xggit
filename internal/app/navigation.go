@@ -68,27 +68,49 @@ func visitAlreadyObserved(n *navigation, p *page) bool {
 // Freeze the reading at the visit. Later changes to a hidden page must not
 // leak into the saved trail when the workspace is captured.
 func (n *navigation) freeze(v visit) visit {
-	if v.saved == nil && v.page.repo != nil {
+	if v.page.repo == nil {
+		return v
+	}
+	cold := v.saved != nil
+	if !cold {
 		snapshot := capturePage(v.page)
 		snapshot.Inputs = nil
-		// capturePage owns its request copies except while inspecting a
-		// comparison, where it can borrow an earlier snapshot.
-		if len(snapshot.Query.Tips) >= largeVisitTips && v.page.comparisonInspection == nil {
-			var previous []string
-			for i := len(n.visits) - 1; i >= 0; i-- {
-				prior := &n.visits[i]
-				if prior.page == v.page && prior.saved != nil && prior.saved.Path == snapshot.Path &&
-					len(prior.saved.Query.Tips) == len(snapshot.Query.Tips) {
-					previous = prior.saved.Query.Tips
-					break
-				}
-			}
-			snapshot.shareFrozenTips(previous)
-			if slices.Equal(v.query.Tips, snapshot.Query.Tips) {
-				v.query.Tips = snapshot.Query.Tips
-			}
+		v.saved = &snapshot
+	}
+	// A comparison can borrow a snapshot from another reading.
+	if len(v.saved.Query.Tips) < largeVisitTips || v.page.comparisonInspection != nil {
+		return v
+	}
+	var previous []string
+	for i := len(n.visits) - 1; i >= 0; i-- {
+		prior := &n.visits[i]
+		if prior.page == v.page && prior.saved != nil && prior.saved.Path == v.saved.Path && len(prior.saved.Query.Tips) == len(v.saved.Query.Tips) {
+			previous = prior.saved.Query.Tips
+			break
+		}
+	}
+	if cold {
+		// During reopen a temporary stop can replace the last visit before
+		// the history is ready. Do not let its independent tip list become
+		// the source for every subsequent stop. Own the request headers
+		// before rebinding them, leaving the restore source unchanged.
+		if previous == nil {
+			return v
+		}
+		snapshot := *v.saved
+		if request := snapshot.RequestedQuery; request != nil {
+			copy := *request
+			snapshot.RequestedQuery = &copy
+		}
+		if failure := snapshot.FailedQuery; failure != nil {
+			copy := *failure
+			snapshot.FailedQuery = &copy
 		}
 		v.saved = &snapshot
+	}
+	v.saved.shareFrozenTips(previous)
+	if slices.Equal(v.query.Tips, v.saved.Query.Tips) {
+		v.query.Tips = v.saved.Query.Tips
 	}
 	return v
 }
