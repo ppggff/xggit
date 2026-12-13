@@ -54,15 +54,22 @@ func (b *BranchWindows) First(ctx context.Context, repo *gitread.Repo, req Windo
 		next.index = index
 	}
 	if next.index.Len() < LargeBranchCommits || !req.All && req.AutoLimit >= 0 && next.index.Len() > req.AutoLimit {
+		var data WindowResult
+		var err error
 		if next.cached != nil {
-			w, err := next.Complete(ctx, repo, req)
-			return w, nil, err
+			data, err = next.Complete(ctx, repo, req)
+		} else {
+			req.Index = next.index
+			req.WithinAutoLimit = false
+			data, err = ReadWindow(ctx, repo, req)
 		}
-		req.Index = next.index
-		req.WithinAutoLimit = false
-		data, err := ReadWindow(ctx, repo, req)
-		if err == nil && data.More && req.ShareCommits && req.Compact && req.Query.BranchTraversal() {
+		if err == nil && data.More && req.Compact && req.Query.BranchTraversal() && req.ShareCommits && next.stamp != "" {
 			b.compactPrevious(ctx, repo, next.stamp, req.Previous.Commits)
+			// A cached first page also owns its entire traversal. Admit it
+			// only after compaction, under the existing per-session budget.
+			if next.cached == nil && data.Index.HasPackedIDs() {
+				b.remember(ctx, repo, next.stamp, data, true)
+			}
 			err = ctx.Err()
 		}
 		return data, nil, err

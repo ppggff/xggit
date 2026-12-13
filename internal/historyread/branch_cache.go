@@ -184,6 +184,9 @@ func (b *BranchWindows) lookup(ctx context.Context, repo *gitread.Repo, stamp st
 }
 
 func (b *BranchWindows) match(ctx context.Context, repo *gitread.Repo, stamp string, req WindowRequest) (branchWindow, bool) {
+	if ctx.Err() != nil {
+		return branchWindow{}, false
+	}
 	pool := b.budget()
 	pool.mu.Lock()
 	defer pool.mu.Unlock()
@@ -193,6 +196,11 @@ func (b *BranchWindows) match(ctx context.Context, repo *gitread.Repo, stamp str
 		}
 		idx := e.result.Index.WithLocalBinding(ctx, repo)
 		if !idx.Matches(repo, req.Query) {
+			continue
+		}
+		// A summary hit cannot satisfy a caller requesting full messages.
+		if !req.Compact && !(idx.Len() >= LargeBranchCommits && req.compactBySize(repo)) &&
+			(e.packed != nil || len(e.result.Commits) > 0 && e.result.Commits[0].SummaryOnly) {
 			continue
 		}
 		count := req.Query.Limit

@@ -274,6 +274,56 @@ func TestLocalSummaryOnFirstOpen(t *testing.T) {
 	}
 }
 
+func TestPagedHistoryDeepLocationAndRefresh(t *testing.T) {
+	a, _, wait := readingFixture(t)
+	dir := t.TempDir()
+	git := func(args ...string) string {
+		t.Helper()
+		out, err := exec.Command("git", append([]string{"-C", dir}, args...)...).CombinedOutput()
+		if err != nil {
+			t.Fatal(err, string(out))
+		}
+		return strings.TrimSpace(string(out))
+	}
+	git("init", "-qb", "summaries")
+	importSummaryHistory(t, dir, 2100)
+	target := git("rev-parse", "HEAD~1543")
+	a.prefs.HistoryBatch = 200
+	a.prefs.AutoHistoryLimit = 2000
+	run := func(id string, args uiCommandArgs) { t.Helper(); readRun(t, a, wait, id, args) }
+	run("repo.open", uiCommandArgs{Path: dir})
+	s := a.current()
+	t.Cleanup(s.stop)
+	p := s.current()
+	idx := p.historyIndex
+	if !idx.HasPackedIDs() || idx.Position(target) != 1543 || len(p.commits) != 200 || !p.more {
+		t.Fatal("expected a paged traversal", historyWindow(p))
+	}
+	run("history.load", uiCommandArgs{Mode: "next"})
+	if len(p.commits) != 400 || p.historyIndex != idx || !p.more || idx.Position(p.commits[399].OID) != 399 {
+		t.Fatal("lost traversal on next", historyWindow(p))
+	}
+	run("history.locate", uiCommandArgs{Repository: p.repo.Identity(), Page: p.id, Worktree: p.repo.Path, Target: target})
+	verify := func() {
+		t.Helper()
+		if s.current() != p || p.commit.OID != target || p.commit.SummaryOnly || !strings.Contains(p.commit.Message, "only-in-body-0557") || p.historyStart <= 0 || !p.more || len(p.commits) != 200 || p.historyIndex.Len() != 2100 {
+			t.Fatal("lost destination", historyWindow(p))
+		}
+		for i := range p.commits {
+			if idx.Position(p.commits[i].OID) != p.historyStart+i {
+				t.Fatal("shifted traversal", i)
+			}
+		}
+	}
+	verify()
+	start := p.historyStart
+	run("page.refresh", uiCommandArgs{})
+	verify()
+	if p.historyStart != start {
+		t.Fatal("refresh moved the history window")
+	}
+}
+
 // Exercise the real OpenSSH adapter against a local shell and a real Git
 // repository. Neither the transport nor the fixture needs a network login.
 func TestRemoteSummaryWindowAndFullActions(t *testing.T) {

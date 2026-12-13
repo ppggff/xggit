@@ -315,6 +315,7 @@ func (h *HistoryIndex) PublishedSummaries(ctx context.Context, previous []Commit
 		return rows, h, nil
 	}
 	next := *h
+	next.packed = nil
 	next.ids = make([]string, len(rows))
 	for i := range rows {
 		next.ids[i] = rows[i].OID
@@ -450,6 +451,15 @@ func (h *HistoryIndex) readSummaries(ctx context.Context, start, count int, prev
 	}
 	if err := ctx.Err(); err != nil {
 		return nil, err
+	}
+	if h.packed != nil {
+		// Use a private, range-relative view for this batch. Positions in
+		// the published traversal and any previous window remain unchanged.
+		batch := *h
+		batch.ids = h.idRange(start, start+count)
+		batch.packed = nil
+		h = &batch
+		start = 0
 	}
 	ctx = withEndpointBinding(ctx, h.endpoint, h.binding)
 	published := mode == summaryPublished

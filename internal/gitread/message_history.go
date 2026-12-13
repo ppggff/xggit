@@ -15,7 +15,7 @@ func (q Query) MessageTraversal() bool {
 }
 func (h *HistoryIndex) TotalKnown() bool { return h != nil && !h.prefixOnly }
 func (h *HistoryIndex) ExtendsPrefix(prefix *HistoryIndex) bool {
-	return h.TotalKnown() && prefix != nil && prefix.prefixOnly && len(h.ids) >= len(prefix.ids) && slices.Equal(h.ids[:len(prefix.ids)], prefix.ids)
+	return h.TotalKnown() && prefix != nil && prefix.prefixOnly && h.Len() >= len(prefix.ids) && slices.Equal(h.idRange(0, len(prefix.ids)), prefix.ids)
 }
 
 // Resolve obtains the complete traversal for commands such as locate, continue

@@ -40,6 +40,7 @@ type HistoryIndex struct {
 	probeVersion string
 	query        Query
 	ids          []string
+	packed       *packedHistoryIDs // non-nil only in a compacted local paged index; ids is then nil
 	shallow      map[string]bool
 	prefixOnly   bool
 	prefixStamp  string
@@ -96,9 +97,6 @@ func (h *HistoryIndex) WithLocalBinding(ctx context.Context, r *Repo) *HistoryIn
 
 // Binding returns the execution snapshot for subsequent reads.
 func (h *HistoryIndex) Binding() *Binding { return h.binding }
-
-func (h *HistoryIndex) Len() int               { return len(h.ids) }
-func (h *HistoryIndex) Position(id string) int { return slices.Index(h.ids, id) }
 
 func (r *Repo) newHistoryIndex(ctx context.Context, q Query) *HistoryIndex {
 	h := &HistoryIndex{binding: BindingFromContext(ctx), endpoint: endpointConfiguration(ExecutorFromContext(ctx).SSH), path: r.Path, common: r.Common, query: q, shallow: r.shallowIDs}
@@ -264,16 +262,16 @@ func (h *HistoryIndex) Read(ctx context.Context, skip, limit int) ([]Commit, boo
 	if err := ctx.Err(); err != nil {
 		return nil, false, err
 	}
-	start := min(len(h.ids), max(0, skip))
-	end := len(h.ids)
+	start := min(h.Len(), max(0, skip))
+	end := h.Len()
 	if limit > 0 {
 		end = start + min(limit, end-start)
 	}
-	cs, err := readHistoryObjects(ctx, h.path, h.ids[start:end])
+	cs, err := readHistoryObjects(ctx, h.path, h.idRange(start, end))
 	for i := range cs {
 		cs[i].Shallow = h.shallow[cs[i].OID]
 	}
-	return cs, end < len(h.ids), err
+	return cs, end < h.Len(), err
 }
 
 func splitHistoryField(data []byte, atEOF bool) (int, []byte, error) {

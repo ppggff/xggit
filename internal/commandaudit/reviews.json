@@ -10827,9 +10827,9 @@
       "reason": "Pure directory read service reuses caller-validated immutable statistics or reads bounded optional metadata; statistics failure retains source tree. Parent cancellation propagates. 模式切换请求可要求精确路径，文件在目标树里缺席时返回目录模型和空选中，不修改仓库。"
     },
     "internal/historyread/window.go:ReadWindow": {
-      "digest": "297f783e8b23e7a864970bfcb429deedaca2ab83ecb10375878020f8ebc12758",
+      "digest": "6c9d3c4142f8e777c440229006a298f3d0558cb91a189abcf73292d8b7e99a42",
       "kind": "execution",
-      "reason": "首次无过滤本地分支在不限量时一次读取整个范围，已覆盖全部锚点。受限时由同一索引选择摘要或全文，保留分页、恢复计数、锚点扩展、折叠与只读布局。返回读取结果，不发布应用状态。"
+      "reason": "首次无过滤本地分支保留不限量、分页、恢复、选中锚点、折叠及只读布局。小批只读摘要可对完整本地索引做等价编码，不改查询、执行绑定与顺序。按原执行返回数据，不发布应用状态。"
     },
     "internal/app/command_availability.go:*App.registeredCommandAvailability": {
       "digest": "9c73a1dc5412b8440782320f5a2e7819608dd6c8c9aaf2a4c9352b466e1a6d9a",
@@ -13218,8 +13218,8 @@
     },
     "internal/historyread/first_window.go:*BranchWindows.First": {
       "kind": "execution",
-      "reason": "本地首批仍按本次固定索引和光标读取，临时摘要无复用权，补全沿原执行。切回分页范围时仅为已发布的只读分支尝试收紧旧缓存，不改页面交付、选择或命令状态。",
-      "digest": "f69a01581c80d7b092b288211e18a80480fbbc8f817e02bbb1711ef2e93343ac"
+      "reason": "本地首批按固定索引和光标读取，临时预览无复用权，补全沿原执行。切回分页范围时仅收紧上一只读分支，首次命中前的分页结果须具备完整紧凑索引并再验来源才可放入原会话预算。命中不重复插入。",
+      "digest": "a7bb50daf927ab31d3b8a6166dbd0e810733cfaf7672fe070d11d1f32776fe83"
     },
     "internal/historyread/first_window.go:*PendingWindow.Complete": {
       "kind": "execution",
@@ -13793,8 +13793,8 @@
     },
     "internal/historyread/branch_cache.go:*BranchWindows.match": {
       "kind": "execution",
-      "reason": "在共享锁里只查本会话条目，先核对仓库与来源，再按本次执行绑定、固定查询和实际请求条数匹配。紧凑记录仅能代表整段遍历，匹配后更新访问顺序，返回私有条目副本。",
-      "digest": "78f02bfeae028def3bc00151f1596728bd60e9b9665b42148568d017fcafa28a"
+      "reason": "仅匹配本次会话、仓库、来源、绑定、固定查询和请求条数。已取消的请求不命中，显式全文读取不接收摘要。核对完整或分页范围后才在共享锁内更新访问顺序，返回条目副本。",
+      "digest": "2af2464a1c8bca28adcbba40db71c1ac5a976846cfe24b932e687891933bf4f0"
     },
     "internal/historyread/branch_cache.go:*BranchWindows.compactPrevious": {
       "kind": "execution",

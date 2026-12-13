@@ -137,6 +137,10 @@ func ReadWindow(ctx context.Context, repo *gitread.Repo, request WindowRequest) 
 		copy(result.Commits, request.Prefix)
 		copy(result.Commits[len(request.Prefix):], commits)
 	}
+	if more && request.ShareCommits && request.Compact && request.Query.Skip == 0 && len(request.Prefix) == 0 &&
+		len(commits) <= 1000 && index != nil && index.Len() >= LargeBranchCommits {
+		index = index.CompactForPaging(ctx)
+	}
 	result.More, result.Index = more, index
 	return request.layoutWindow(ctx, result, request.Folds)
 }

@@ -170,23 +170,27 @@ func (r *Repo) FilterLoadedHistory(ctx context.Context, q Query, source *History
 	}
 
 	ctx = r.Context(ctx)
+	if err := ctx.Err(); err != nil {
+		return nil, nil, err
+	}
+	ids := index.idRange(0, index.Len())
 	var hits loadedMatches
 	for i := range commits {
 		if err := ctx.Err(); err != nil {
 			return nil, nil, err
 		}
 		commit := &commits[i]
-		if commit.OID != index.ids[i] {
+		if commit.OID != ids[i] {
 			return nil, nil, nil
 		}
 		if message(commit.Message) {
 			hits.add(i, len(commits))
 		}
 	}
-	wanted := hits.membership(index.ids)
+	wanted := hits.membership(ids)
 	var remaining []string
 	if q.Kind == "提交" {
-		remaining = hits.remaining(index.ids)
+		remaining = hits.remaining(ids)
 	}
 	if len(remaining) != 0 {
 		// Git still owns identity matching, mailmaps and date metadata. These
@@ -219,7 +223,7 @@ func (r *Repo) FilterLoadedHistory(ctx context.Context, q Query, source *History
 		}
 	}
 	if len(wanted) > 0 {
-		for i, id := range index.ids {
+		for i, id := range ids {
 			if !hits.has(i) && wanted[id] {
 				hits.add(i, len(commits))
 			}

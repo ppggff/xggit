@@ -36,7 +36,7 @@ func TestPagedScopeCompactsOnlyItsInactiveBranch(t *testing.T) {
 	current := func(owner *BranchWindows) branchWindow {
 		t.Helper()
 		for _, entry := range pool.entries {
-			if entry.owner == owner {
+			if entry.owner == owner && !entry.result.More {
 				return entry
 			}
 		}
@@ -59,11 +59,27 @@ func TestPagedScopeCompactsOnlyItsInactiveBranch(t *testing.T) {
 	if cold.packed == nil || cold.result.Commits != nil || cold.bytes != charge || current(peer).packed != nil || pool.entries[0].owner != memo {
 		t.Fatal("wrong owner, retained records or changed budget")
 	}
-	if _, ok := memo.lookup(ctx, repo, stamp, paged); ok {
-		t.Fatal("full hit used for different limit")
+	if hit, ok := memo.lookup(ctx, repo, stamp, paged); !ok || !hit.Index.HasPackedIDs() || !hit.More || !gitread.EqualCommitWindows(hit.Commits, full.Commits[:200]) {
+		t.Fatal("wrong first page hit")
+	}
+	different := paged
+	different.Query.Limit = 199
+	if _, ok := memo.lookup(ctx, repo, stamp, different); ok {
+		t.Fatal("count mismatch returned a hit")
+	}
+	explicit := paged
+	explicit.Compact = false
+	if _, ok := memo.lookup(ctx, repo, stamp, explicit); ok {
+		t.Fatal("summary used for an explicit full-text page")
+	}
+	if len(pool.entries) != 3 || pool.entries[1].owner != peer || pool.entries[0].packed == nil || !pool.entries[2].result.More {
+		t.Fatal("cache did not keep only the latest two local windows")
 	}
 	if out, e := exec.Command("git", "-C", repo.Path, "branch", "changed").CombinedOutput(); e != nil {
 		t.Fatal(e, string(out))
+	}
+	if _, ok := memo.lookup(ctx, repo, repo.MessageHistoryStamp(ctx), paged); ok {
+		t.Fatal("accepted changed source for cached page")
 	}
 	if _, ok := memo.lookup(ctx, repo, repo.MessageHistoryStamp(ctx), all); ok {
 		t.Fatal("accepted changed source")
@@ -76,6 +92,9 @@ func TestPagedScopeCompactsOnlyItsInactiveBranch(t *testing.T) {
 	}
 	cancelCtx, cancel := context.WithCancel(ctx)
 	cancel()
+	if _, ok := memo.lookup(cancelCtx, repo, stamp, paged); ok {
+		t.Fatal("canceled partial hit")
+	}
 	if _, ok := memo.lookup(cancelCtx, repo, stamp, all); ok || current(memo).packed == nil {
 		t.Fatal("cancellation published a hit")
 	}
@@ -99,6 +118,41 @@ func TestPagedScopeCompactsOnlyItsInactiveBranch(t *testing.T) {
 	}
 	if e := current(memo); e.packed != nil || &e.result.Commits[0] != &hit.Commits[0] || e.bytes != charge {
 		t.Fatal("cache duplicated a newly published result")
+	}
+	// A hit on the partial scope must also compact the full branch that
+	// is leaving the screen. It must not insert a duplicate or displace a peer.
+	paged.Previous.Commits = hit.Commits
+	again, more, err := memo.First(nextCtx, repo, paged, "")
+	if err != nil || more != nil || !again.More || again.Index.Binding() != binding || &again.Commits[0] != &prefix.Commits[0] || current(memo).packed == nil || len(pool.entries) != 3 || pool.entries[0].owner != peer {
+		t.Fatal("cached return lost binding, layout or cache isolation", err)
+	}
+	if !again.Index.HasPackedIDs() || again.Index.Position(full.Commits[1634].OID) != 1634 {
+		t.Fatal("lost deep traversal")
+	}
+	paged.Index = again.Index
+	paged.Previous = PreviousWindow{}
+	paged.Anchors = []string{full.Commits[1634].OID}
+	extended, err := ReadWindow(nextCtx, repo, paged)
+	if err != nil || !extended.More || extended.Start != 0 || !gitread.EqualCommitWindows(extended.Commits, full.Commits[:1635]) {
+		t.Fatal("lost restored position", err)
+	}
+	paged.Anchors = nil
+	paged.Query.Skip = 200
+	paged.Prefix = again.Commits
+	extra, err := ReadWindow(nextCtx, repo, paged)
+	if err != nil || !extra.More || extra.Index != again.Index || !gitread.EqualCommitWindows(extra.Commits, full.Commits[:400]) {
+		t.Fatal("incorrect next page", err)
+	}
+	paged.All = true
+	paged.Query.Skip = 400
+	paged.Prefix = extra.Commits
+	rest, err := ReadWindow(nextCtx, repo, paged)
+	if err != nil || rest.More || !gitread.EqualCommitWindows(rest.Commits, full.Commits) {
+		t.Fatal("incorrect complete traversal", err)
+	}
+	memo.Close()
+	if len(pool.entries) != 1 || pool.entries[0].owner != peer {
+		t.Fatal("closed window retained")
 	}
 }
 func TestConcurrentPackedBranchRetirement(t *testing.T) {
