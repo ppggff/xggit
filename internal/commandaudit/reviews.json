@@ -312,9 +312,9 @@
       "reason": "仅按原行目标获得图标、标签和操作键，不暴露可执行请求。"
     },
     "internal/navigationui/menu.go:*nativePane.scopeMenu": {
-      "digest": "54cc8ca7920db48c63282cb941f476ff986239ddff8fefa44c14e9b64aea2718",
+      "digest": "380a48247adddbcdec51c24df28dfd6f0ec5b9b3c89a271a50c24b28dd317cef",
       "kind": "component",
-      "reason": "范围按钮的布局、焦点与装饰保持，在原生菜单打开和选取回调中请求受限描述。"
+      "reason": "范围按钮从当前只读快照获取边框颜色，在原生菜单打开和选取回调请求受限描述，不复制整表或更换目标。"
     },
     "internal/navigationui/menu.go:*nativePane.sidebarMenu": {
       "digest": "3c4782e3c4b6071edf51464411b891d4b778ad2aab5d4102377c2c0304c7df88",
@@ -6957,9 +6957,9 @@
       "reason": "H13：纯原生hover/focus及值style绘制，无业务指针。"
     },
     "internal/navigationui/runtime.go:*nativePane.choice": {
-      "digest": "6db2070452141228bf95bd7034efd501445f2d0bf5c01079f71f44858ed03f81",
+      "digest": "581169c9c1770550e6f70ebc2395819d9a39f9dca6837a2c2b7eed2caeb62cff",
       "kind": "component",
-      "reason": "H13：只在同步菜单回调捕获纯Choice与原Action，报告原frame选择。 第五阶段：仅 mode 已选摘要增加侧栏前缀；菜单项值及 Action 提交仍为原 ID，无业务写入。"
+      "reason": "只读本帧样式值。菜单仍捕获原选项和动作，报告原 ID 与来源，不写业务状态。"
     },
     "internal/navigationui/runtime.go:*nativePane.drain": {
       "digest": "425ebc59bf565f717744cb821abaaca61b1d3f8c9dc04b20e9d37cdf1fca565a",
@@ -6983,8 +6983,8 @@
     },
     "internal/navigationui/sidebar.go:*Runtime.Sidebar": {
       "kind": "component",
-      "digest": "48a23f5df1ef5037cda10b86061ff0c10f637da669abe2933241b92d5d90153b",
-      "reason": "按显示锚点测量分支名称，保留完整无障碍名称及操作区，空光标焦点仅改变指示线。"
+      "digest": "229c7f2e2520a3be9c7534666b9bbf52be816e0c151bbe18a129c4280934ef16",
+      "reason": "从同一快照读取独立元数据和行数，以原场景与行键识别列表项，按索引取值渲染。焦点、无障碍名称、意图和菜单仍走原语义通道，不保留可写业务引用。"
     },
     "internal/navigationui/sidebar.go:*nativePane.sidebarActions": {
       "kind": "component",
@@ -13755,6 +13755,21 @@
       "kind": "execution",
       "reason": "仅为本次观测中已挂载的同一页面和文本侧复用只读摘要，独立复制跳行目标。其他挂载仍向原阅读器查询，不保留页面或绕过身份解析。",
       "digest": "5d79863f6de29f268848c77500c66bbfbcfb00095a11d27ba549e886eb8aeba7"
+    },
+    "internal/navigationview/snapshot.go:Snapshot.SidebarInfo": {
+      "kind": "component",
+      "reason": "取原总行数后只清除局部副本的行切片，其余可写选项、模式和错误列表经 cloneValues 独立返回。",
+      "digest": "b0411b9bcdc9bd4fe442a84b2f69c07071082af88bcff6a7a21df06b7f77292d"
+    },
+    "internal/navigationview/snapshot.go:Snapshot.SidebarRow": {
+      "kind": "component",
+      "reason": "按索引复制单行，字段仅含标量、字符串和定长字符串标记。静态检查约束只读实现和字段类型，不公开内部行数组。",
+      "digest": "70c385531b0552984f470e803423940a851e2bcef73144ec377739a83b4c8747"
+    },
+    "internal/navigationview/snapshot.go:Snapshot.Style": {
+      "kind": "component",
+      "reason": "只返回快照内的布尔与颜色值，静态检查约束字段类型和只读实现，不公开其他展示容器。",
+      "digest": "e0ae8de237c6657ddbc237e041d4390b921e0460f7e1eac0bfb4a5c3eff68339"
     }
   },
   "commands": {

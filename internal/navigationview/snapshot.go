@@ -162,6 +162,20 @@ func New(v Values, icons []Icon, labels map[string]string) Snapshot {
 	return Snapshot{cloneValues(v), slices.Clone(icons), maps.Clone(labels)}
 }
 func (s Snapshot) Values() Values { return cloneValues(s.values) }
+
+// SidebarInfo returns the presentation fields and total row count.
+// The list asks for individual rows so a frame does not copy invisible rows.
+func (s Snapshot) SidebarInfo() (Sidebar, int) {
+	sidebar := s.values.Sidebar
+	count := len(sidebar.Rows)
+	sidebar.Rows = nil
+	return cloneValues(Values{Sidebar: sidebar}).Sidebar, count
+}
+
+// SidebarRow and Style contain only values, including the fixed marker slots.
+func (s Snapshot) SidebarRow(index int) SidebarRow { return s.values.Sidebar.Rows[index] }
+func (s Snapshot) Style() Style                    { return s.values.Style }
+
 func (s Snapshot) Icon(name string) Icon {
 	for _, icon := range s.icons {
 		if icon.Name == name {

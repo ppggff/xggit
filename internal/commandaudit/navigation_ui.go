@@ -7,6 +7,23 @@ import (
 	"strings"
 )
 
+// These readers can be used directly in a list key or a row callback.
+// Check both the value receiver and the complete read, not just the return type.
+func navigationSnapshotRead(fn *ast.FuncDecl) bool {
+	var body string
+	switch fn.Name.Name {
+	case "SidebarInfo":
+		body = "{ sidebar := s.values.Sidebar count := len(sidebar.Rows) sidebar.Rows = nil return cloneValues(Values{Sidebar: sidebar}).Sidebar, count }"
+	case "SidebarRow":
+		body = "{ return s.values.Sidebar.Rows[index] }"
+	case "Style":
+		body = "{ return s.values.Style }"
+	default:
+		return true
+	}
+	return fn.Recv != nil && len(fn.Recv.List) == 1 && nodePublicationText(fn.Recv.List[0].Type) == "Snapshot" && fn.Body != nil && strings.Join(strings.Fields(nodePublicationText(fn.Body)), " ") == body
+}
+
 func navigationUISource(r *Report, rel string, file *ast.File) {
 	if strings.HasPrefix(rel, "internal/navigationcommand/") {
 		sidebarCommandSource(r, rel, file)
@@ -190,12 +207,12 @@ func navigationUISource(r *Report, rel string, file *ast.File) {
 			issue("UI retains global authority")
 		}
 		if fn != nil && fn.Name.IsExported() {
-			contracts := map[string][2][]string{"New": {{"Values", "[]Icon", "map[string]string"}, {"Snapshot"}}, "Values": {{}, {"Values"}}, "Icon": {{"string"}, {"Icon"}}, "Text": {{"string"}, {"string"}}}
+			contracts := map[string][2][]string{"New": {{"Values", "[]Icon", "map[string]string"}, {"Snapshot"}}, "Values": {{}, {"Values"}}, "Icon": {{"string"}, {"Icon"}}, "Text": {{"string"}, {"string"}}, "SidebarInfo": {{}, {"Sidebar", "int"}}, "SidebarRow": {{"int"}, {"SidebarRow"}}, "Style": {{}, {"Style"}}}
 			if view {
 				contracts = map[string][2][]string{"New": {{}, {"*Runtime"}}, "Sidebar": {{"*ui.Context", "navigationview.Snapshot", "navigationcommand.Sidebar"}, {"Report"}}, "FilePicker": {{"*ui.Context", "navigationview.Snapshot"}, {"Report"}}, "FilePickerReading": {{"string"}, {"Report", "bool"}}, "Navigator": {{"*ui.Context", "navigationview.Snapshot"}, {"Report"}}, "Release": {{"string"}, {}}, "SidebarFocus": {{"*ui.Context", "string"}, {"bool"}}, "SidebarReading": {{"string"}, {"Report", "bool"}}, "Menu": {{"*ui.Menu", "[]navigationview.MenuItem", "Action"}, {"[]Action"}}}
 			}
 			contract, ok := contracts[fn.Name.Name]
-			if !ok || !closedRendererAPI(fn, aliases, contract) {
+			if !ok || !closedRendererAPI(fn, aliases, contract) || (model && !navigationSnapshotRead(fn)) {
 				issue("API permits hidden authority")
 			}
 		}
@@ -206,7 +223,7 @@ func navigationUISource(r *Report, rel string, file *ast.File) {
 				if len(a.Rhs) == 1 {
 					if lit, ok := a.Rhs[0].(*ast.FuncLit); ok {
 						body := nodePublicationText(lit.Body)
-						valid = body == "{\n\treturn s.Scene + \":\" + s.Rows[i].Key\n}" || body == "{\n\treturn n.Scene + \":\" + n.Rows[i].ID\n}"
+						valid = body == "{\n\treturn s.Scene + \":\" + frame.SidebarRow(i).Key\n}" || body == "{\n\treturn n.Scene + \":\" + n.Rows[i].ID\n}"
 						valid = valid || body == "{\n\treturn f.Scene + \":\" + f.Rows[i].Path\n}"
 						if valid {
 							ast.Inspect(lit.Type.Results, func(n ast.Node) bool {
@@ -257,8 +274,14 @@ func navigationUISource(r *Report, rel string, file *ast.File) {
 							for _, name := range field.Names {
 								allowed = allowed || x.Name.Name == "Icon" && name.Name == "Image" && text == "*ui.SVG" || x.Name.Name == "Snapshot" && !name.IsExported() && map[string]string{"values": "Values", "icons": "[]Icon", "labels": "map[string]string"}[name.Name] == text
 								allowed = allowed || x.Name.Name == "QuickAction" && name.Name == "Slot" && text == "SidebarSlot" ||
-									x.Name.Name == "SidebarRow" && name.Name == "Markers" && text == "[SidebarSlotCount]SidebarMarker" ||
 									x.Name.Name == "Sidebar" && name.Name == "FontSize" && text == "float32"
+							}
+							// These records are read by value. Never allow mutable slices here.
+							if x.Name.Name == "SidebarRow" {
+								allowed = slices.Contains([]string{"string", "int", "bool"}, text) || text == "[SidebarSlotCount]SidebarMarker" && len(field.Names) == 1 && field.Names[0].Name == "Markers"
+							}
+							if x.Name.Name == "Style" {
+								allowed = text == "ui.Color" || text == "bool"
 							}
 							if x.Name.Name == "SidebarMarker" {
 								allowed = text == "string"

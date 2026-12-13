@@ -62,14 +62,14 @@ func (p *nativePane) sidebarActions(c *ui.Context, item navigationview.SidebarRo
 func (r *Runtime) Sidebar(c *ui.Context, frame navigationview.Snapshot, commands navigationcommand.Sidebar) Report {
 	p := &r.sidebar
 	p.frame = frame
-	v := frame.Values()
-	s := v.Sidebar
+	s, count := frame.SidebarInfo()
+	style := frame.Style()
 	p.mount(s.Scene, s.Reading, s.RevealSerial, s.RevealIndex)
 	p.focus.Begin(c, s.Scene)
 	defer p.focus.End()
 	base := Action{Scene: s.Scene, Token: s.Token}
 	c = c.Key(s.Scene)
-	area := ui.Column(c).Fill().Padding(4).Gap(2).Background(v.Style.SidebarBackground)
+	area := ui.Column(c).Fill().Padding(4).Gap(2).Background(style.SidebarBackground)
 	area.ContextMenu(func(menu *ui.Menu) { p.sidebarMenu(menu, commands, navigationcommand.Target{Area: "layout"}, base) })
 	area.Children(func() {
 		for _, err := range s.Errors {
@@ -80,8 +80,8 @@ func (r *Runtime) Sidebar(c *ui.Context, frame navigationview.Snapshot, commands
 		viewui.Typeface(ui.Text(c, s.RepositoryLabel).FontSize(11), s.Font, s.FontSize).SingleLine().Tooltip(s.RepositoryTip).Padding(3, 2)
 		ui.Row(c).FillWidth().Gap(4).Children(func() {
 			field := ui.Row(c).MinWidth(0).Grow(1).Height(max(24, s.FontSize+8)).AlignItems(ui.Center).Radius(c.Theme().Radius).Background(c.Theme().Surface).Border(1, c.Theme().Border)
-			if v.Style.InputDecorated {
-				field.Border(1, v.Style.InputBorder)
+			if style.InputDecorated {
+				field.Border(1, style.InputBorder)
 			}
 			field.Children(func() {
 				edit := viewui.TextInput(c, s.FilterKey, s.FilterLifetime, s.Filter, viewui.TextDecoration{})
@@ -113,14 +113,14 @@ func (r *Runtime) Sidebar(c *ui.Context, frame navigationview.Snapshot, commands
 			}).Label(frame.Text("侧栏选项")).Tooltip(frame.Text("侧栏排序与显示；不改变历史范围")).Size(26, 24).Shrink(0).Children(func() { p.icon(c, "settings").Size(14, 14) })
 		})
 		indicator := ui.Box(c).FillWidth().Height(2).Margin(3, 0).Shrink(0)
-		if len(s.Rows) == 0 {
+		if count == 0 {
 			viewui.Typeface(ui.Text(c, s.Empty).FontSize(11), s.Font, s.FontSize).TextColor(c.Theme().TextMuted).Padding(6, 4)
 		}
 		p.list.Selected = nil
-		p.list.Key = func(i int) any { return s.Scene + ":" + s.Rows[i].Key }
-		list := ui.List(c, &p.list, len(s.Rows), func(i int) {
+		p.list.Key = func(i int) any { return s.Scene + ":" + frame.SidebarRow(i).Key }
+		list := ui.List(c, &p.list, count, func(i int) {
 			p.anchor.Row(c, i)
-			item := s.Rows[i]
+			item := frame.SidebarRow(i)
 			target := navigationcommand.Target{Area: "row", Index: i, Row: item.Key}
 			rowHeight := max(float32(22), s.FontSize+8)
 			height := rowHeight
