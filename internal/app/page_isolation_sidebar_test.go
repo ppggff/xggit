@@ -79,7 +79,7 @@ func TestPageIsolationBackgroundSidebarExpansionAndFocusRejection(t *testing.T) 
 	other := newPage(p.repo, "background", "history")
 	s.pages.Append(other)
 	before := capturePageSidebar(p)
-	token := a.pageSidebarState(s, other).Token
+	token := a.pageSidebarState(s, other, s.referenceLookup()).Token
 	result := a.ExecuteUICommand(exportRequest("tree.expand", uiCommandArgs{Page: other.id, Tree: "sidebar", Expanded: uiBool(true), ProjectionToken: token}))
 	if result.Status != "completed" || result.Target.Owner.PageID != other.id || s.current() != p || !reflect.DeepEqual(before, capturePageSidebar(p)) {
 		t.Fatal("background expansion changed foreground", result.Status, result.Error)

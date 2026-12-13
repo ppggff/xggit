@@ -3857,9 +3857,9 @@
       "reason": "H16：treeChanges只属于文件目录batch，sidebar明确拒绝，原展开合同保持。 F1 2026-11-14: Resolve explicit page, use detached speculative projection and page-specific token; navigation stays foreground-only."
     },
     "internal/app/sidebar_commands.go:*App.sideRows": {
-      "digest": "28b6b1446be7c23f3d5ad328bcedf925b708d31e0dfab578a83d0568a3fa071a",
+      "digest": "8197fa5ccc30b990bd2d8d405cc679551b5d424a12e619e19105bc594e5ab6bb",
       "kind": "execution",
-      "reason": "Core从按输入构建的会话派生缓存读取行，调用端只读或整体替换旧展示引用。"
+      "reason": "独立调用使用实时核对的引用与页面键读取 Core 派生行，调用方只读或整体替换展示引用。"
     },
     "internal/app/sidebar_commands.go:*App.sidebarContainerRows": {
       "digest": "17546d7b570c25975bd159369e17a8236e9b68e6f3322d21b48313d99e9c4833",
@@ -3897,14 +3897,14 @@
       "reason": "从已有排序规则派生引用比较器的两个标志，折叠、筛选和文件夹展示不参与引用比较器。"
     },
     "internal/app/sidebar_commands.go:*App.sidebarProjectionToken": {
-      "digest": "9fee8fc0ab77468fff7824f52561c2e31388d02e0b0565b4deb56b8c3df9eab4",
+      "digest": "1f9e73a0a237039f3b6ff027b7b2a2f6c84126b878ee9d8338c8d8be33ad6921",
       "kind": "execution",
-      "reason": "按当前派生行输入和原仓库、页面、游标重新校验语义请求；无需重复遍历编码行。"
+      "reason": "独立核对最新引用和行输入，以原仓库、页面、游标与派生行键校验请求，不接收其他查询留下的引用版本。"
     },
     "internal/app/sidebar_commands.go:*App.sidebarRowsSnapshot": {
-      "digest": "fc22a408b3c678f88f2864ffad94afac162db02f2b430f7697121a7dcaae215b",
+      "digest": "4ec629b45de17e837dac1b8fcb81c0f2ea08552bb88edf04a5c17eb5ed565c5c",
       "kind": "execution",
-      "reason": "交给查询或命令计划的行与两份折叠映射各自克隆，调用者不能污染派生缓存或业务状态。"
+      "reason": "独立核对引用和工作树后克隆行及两份折叠映射，交给查询或命令计划，调用者不能改写投影缓存或业务状态。"
     },
     "internal/app/sidebar_commands.go:sidebarInteractionValue": {
       "digest": "fd4fb0522399052aeca08552b165b64d4bbf11385858b96f4485913ad39313d9",
@@ -6788,8 +6788,8 @@
     },
     "internal/app/navigation_projection.go:*App.sidebarProjection": {
       "kind": "execution",
-      "digest": "79d827fbfa9ddfd03e4ec6752aba0e9722625426e39659b743ca4fda981b2060",
-      "reason": "同层引用差异和搜索锚点来自当前侧栏快照，完整名称与原始引用目标保持分离。"
+      "digest": "d798391ea2e23b712392c8fba1e96cee09bc8aecee77e6c46b0c7253a68a5635",
+      "reason": "原生侧栏每次投影独立核对引用和工作树，从已验证的行读取名称、同层差异和搜索锚点。保留原始引用目标与所属页，只发布值和语义请求。"
     },
     "internal/app/navigation_projection.go:*App.sidebarScene": {
       "digest": "1c5de9ce9d4d40d380176929de604cd4942e018acf9c598cea545893e0138b68",
@@ -13543,8 +13543,8 @@
     },
     "internal/app/page_sidebar_state.go:*App.pageSidebarState": {
       "kind": "execution",
-      "reason": "一次读取指定页的侧栏投影，用同一份行和值键生成令牌与有效光标。偏好、折叠键及请求光标取自对应页面，查询不发布操作或改写选择。",
-      "digest": "1f60272ae65f65cb1b5790b711c3e5ffb01951885189d6e9af367cc70f8376f3"
+      "reason": "指定页使用本次仓库观测的引用版本和远端分组，行值、令牌、有效光标与偏好仍来自该页。查询不切换页面或提交操作。",
+      "digest": "d82ecfbcf70fb56bf5ea9c65b7f8991c67712b92c0d8f3ad3a38ba552507239d"
     },
     "internal/app/sidebar_commands.go:sidebarEffectiveCursor": {
       "kind": "execution",
@@ -13653,8 +13653,8 @@
     },
     "internal/app/ui_state.go:*App.observeState": {
       "kind": "execution",
-      "reason": "同一次观测中活动页正文只投影一次，阅读器仍校验身份，公开记录各自持有可写值。保留空值、后台页顺序、三模式同一摘要及命令结果过滤，面板保留新鲜度、进度及复制目标，公开查询复制完整命令、查询及选择。不发起读取或发布业务状态。",
-      "digest": "f25e075b43e045f60f0e94da4371219091c67ffd58d1d52466193e0235b5f1dc"
+      "reason": "按仓库核对一次侧栏引用和工作树，前后台页各自生成行键、令牌、偏好及光标。活动正文仅在本次同页同侧复用，阅读器先核对身份，公开记录各自持有可写值。保持三模式统一摘要及命令输出过滤，面板保留新鲜度、进度和复制目标，公开查询复制完整命令、查询及选择。不发起读取或发布业务状态。",
+      "digest": "ff58d1afd53afc92cc4535c3db5463a0a39c6f2f054d0afd666286a40a52822d"
     },
     "internal/app/history_selection.go:historyProjection": {
       "kind": "execution",

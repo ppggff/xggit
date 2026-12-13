@@ -62,12 +62,12 @@ type UIPageSidebarState struct {
 	Cursor            string                `json:"cursor"`
 }
 
-func (a *App) pageSidebarState(s *session, p *page) *UIPageSidebarState {
+func (a *App) pageSidebarState(s *session, p *page, refs *navigationReferences) *UIPageSidebarState {
 	view := sidebarContext(s, p)
-	projection := a.cachedSidebarRows(&view)
+	projection := a.cachedSidebarRows(&view, refs)
 	return &UIPageSidebarState{
 		Token: a.sidebarPageTokenForRows(s, p, projection.key), Filter: p.sideFilter,
-		Preferences: sidebarPreferencesState(&view),
+		Preferences: sidebarPreferencesForRemotes(&view, refs.remoteGroups),
 		Collapsed:   mapKeys(p.collapsed), FilteredCollapsed: mapKeys(p.filterCollapsed),
 		RequestedCursor: p.sideCursorKey, Cursor: sidebarEffectiveCursor(projection.rows, p.sideCursorKey),
 	}

@@ -57,7 +57,7 @@ func (f *navigationFrame) includeMenu(plan *navigationMenuPlan) {
 	}
 }
 func (a *App) sidebarProjection(c *ui.Context, owner *session) navigationFrame {
-	snapshot := a.cachedSidebarRows(owner)
+	snapshot := a.cachedSidebarRows(owner, nil)
 	rows, view := snapshot.rows, snapshot.view
 	f := navigationFrame{owner: owner, page: owner.current(), epoch: owner.commandEpoch, run: a.commandRun(), scene: a.sidebarScene(owner), token: a.sidebarTokenForRows(owner, snapshot.key), sidebarRows: rows}
 	if f.page != nil {

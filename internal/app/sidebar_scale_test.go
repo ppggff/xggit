@@ -40,9 +40,9 @@ func BenchmarkSidebarReferencePages(b *testing.B) {
 				p.sidebarRefOrder = nil
 				p.sidebarRowsProjection = sidebarRowsProjection{}
 			}
-			a.cachedSidebarRows(s)
+			a.cachedSidebarRows(s, nil)
 			for _, p := range s.pages.All() {
-				if a.pageSidebarState(s, p).Token == "" {
+				if a.pageSidebarState(s, p, s.referenceLookup()).Token == "" {
 					b.Fatal("missing page token")
 				}
 			}
@@ -50,11 +50,11 @@ func BenchmarkSidebarReferencePages(b *testing.B) {
 	})
 	b.Run("collapsed", func(b *testing.B) {
 		a, s := sidebarScaleFixture(1)
-		a.cachedSidebarRows(s)
+		a.cachedSidebarRows(s, nil)
 		b.ReportAllocs()
 		for b.Loop() {
 			s.current().sidebarRowsProjection = sidebarRowsProjection{}
-			got := a.cachedSidebarRows(s)
+			got := a.cachedSidebarRows(s, nil)
 			groups := 0
 			for _, row := range got.rows {
 				if row.Header {
@@ -72,17 +72,40 @@ func BenchmarkSidebarReferencePages(b *testing.B) {
 		a, s := sidebarScaleFixture(1)
 		p := s.current()
 		p.collapsed = map[string]bool{"REMOTE / origin": false}
-		rows := a.cachedSidebarRows(s).rows
+		rows := a.cachedSidebarRows(s, nil).rows
 		if len(rows) < 2400 {
 			b.Fatal(len(rows))
 		}
 		p.sideCursorKey = sidebarRowKey(rows[len(rows)-1])
 		b.ReportAllocs()
 		for b.Loop() {
-			state := a.pageSidebarState(s, p)
+			state := a.pageSidebarState(s, p, s.referenceLookup())
 			if state.Cursor != p.sideCursorKey {
 				b.Fatal("lost last item")
 			}
 		}
 	})
+}
+
+func BenchmarkSidebarObservation(b *testing.B) {
+	for _, n := range []int{1, 8, 20} {
+		for _, count := range []int{2400, 12000} {
+			b.Run(fmt.Sprintf("pages=%d/refs=%d", n, count), func(b *testing.B) {
+				a, s := sidebarScaleFixture(n)
+				for i := len(s.refs); i < count; i++ {
+					s.refs = append(s.refs, gitread.Ref{Name: fmt.Sprintf("refs/tags/release-%05d", i), Kind: "tag", OID: fmt.Sprintf("%040x", i), Time: int64(i)})
+				}
+				got := a.observeState(observeTokenOnly)
+				if len(got.Collections) != n {
+					b.Fatal("page count")
+				}
+				b.ReportAllocs()
+				for b.Loop() {
+					if a.uiStateToken() != got.State.Token {
+						b.Fatal("unstable state")
+					}
+				}
+			})
+		}
+	}
 }

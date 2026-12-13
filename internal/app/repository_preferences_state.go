@@ -48,11 +48,13 @@ func (a *App) favoritesState(s *session) *UIFavoritesState {
 	return v
 }
 func sidebarPreferencesState(s *session) *UISidebarPreferences {
+	return sidebarPreferencesForRemotes(s, s.referenceLookup().remoteGroups)
+}
+func sidebarPreferencesForRemotes(s *session, remote []string) *UISidebarPreferences {
 	summary := sidebarSummary(s, "")
 	v := &UISidebarPreferences{Sort: summary.Sort, Mode: summary.Mode, Key: summary.Key}
 	// Use one list for defaults, live remotes and saved overrides. An
 	// override can name a remote that no longer appears in the refs.
-	remote := s.referenceLookup().remoteGroups
 	fixed := [...]string{"favorites", "recent", "worktrees", "branches", "tags", "submodules"}
 	keys := make([]string, 0, len(fixed)+len(remote)+len(s.current().groupSort))
 	keys = append(keys, fixed[:]...)

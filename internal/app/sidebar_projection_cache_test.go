@@ -6,6 +6,8 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"xggit/internal/gitread"
 )
 
 func TestSidebarOrderSharesOnlyMatchingSnapshots(t *testing.T) {
@@ -13,7 +15,7 @@ func TestSidebarOrderSharesOnlyMatchingSnapshots(t *testing.T) {
 	first, second, third, fourth := s.pages.At(0), s.pages.At(1), s.pages.At(2), s.pages.At(3)
 	s.pages.Select(first)
 	src := slices.Clone(s.refs)
-	a.cachedSidebarRows(s)
+	a.cachedSidebarRows(s, nil)
 	for _, p := range []*page{second, third, fourth} {
 		p.sideFilter = "a"
 	}
@@ -24,7 +26,7 @@ func TestSidebarOrderSharesOnlyMatchingSnapshots(t *testing.T) {
 	a.prefs.Stars[key] = []Bookmark{favorite}
 	for _, p := range []*page{second, third, fourth} {
 		before := capturePageSidebar(p)
-		state := a.pageSidebarState(s, p)
+		state := a.pageSidebarState(s, p, s.referenceLookup())
 		if state.Token != a.sidebarPageToken(s, p) || !reflect.DeepEqual(before, capturePageSidebar(p)) || s.current() != first {
 			t.Fatal("query changed page or token")
 		}
@@ -37,15 +39,61 @@ func TestSidebarOrderSharesOnlyMatchingSnapshots(t *testing.T) {
 		t.Fatal("page-specific sorting lost or live references modified")
 	}
 	a.prefs.Stars[key] = nil
-	a.pageSidebarState(s, fourth)
+	a.pageSidebarState(s, fourth, s.referenceLookup())
 	if fourth.sidebarRefOrder.sorted[0].Name == favorite.Target {
 		t.Fatal("stale favorite order")
 	}
 	s.refs[0].OID = "changed"
-	a.cachedSidebarRows(s)
-	a.pageSidebarState(s, second)
+	a.cachedSidebarRows(s, nil)
+	a.pageSidebarState(s, second, s.referenceLookup())
 	if first.sidebarRefOrder.sorted[0].OID != "changed" || second.sidebarRefOrder.sorted[0].OID != "changed" || one.sorted[0].OID == "changed" || two.sorted[0].OID == "changed" {
 		t.Fatal("in-place refresh did not isolate old and new inputs")
+	}
+}
+
+// A single command fence includes background pages. Validate reference changes
+// against the repository without merging page-owned views or command identities.
+func TestSidebarObservationRechecksLiveReferences(t *testing.T) {
+	a, s := sidebarScaleFixture(3)
+	s.pages.At(1).sideFilter = "topic"
+	s.pages.At(2).groupSort = map[string]sidebarOrder{"REMOTE / saved": {Order: "名称"}}
+	s.worktrees = []gitread.Worktree{{Path: "/tree", Head: s.repo.Head, Branch: "refs/heads/one"}}
+	prior := a.UIState()
+	assertChange := func() {
+		t.Helper()
+		got := a.observeState(observeTokenOnly).State
+		repo := got.Repositories[0]
+		if got.Token == prior.Token || repo.SidebarToken == prior.Repositories[0].SidebarToken {
+			t.Fatal("stale repository token")
+		}
+		for i, p := range s.pages.All() {
+			value := repo.Pages[i].Sidebar
+			if value.Token == prior.Repositories[0].Pages[i].Sidebar.Token || !reflect.DeepEqual(value, a.pageSidebarState(s, p, s.referenceLookup())) {
+				t.Fatal("stale page or mixed settings", i)
+			}
+		}
+		if next := a.UIState(); next.Token != got.Token {
+			t.Fatal("public state disagrees")
+		}
+		prior = got
+	}
+	end := &s.refs[len(s.refs)-1]
+	end.Kind, end.Name = "remote", "refs/remotes/added/topic"
+	assertChange()
+	if v := prior.Repositories[0]; v.SidebarPreferences.GroupCount != 8 || v.Pages[2].Sidebar.Preferences.GroupCount != 9 || v.Pages[1].Sidebar.Filter != "topic" {
+		t.Fatal("lost live group or page-specific overrides")
+	}
+	end.Upstream = "refs/remotes/other/topic"
+	assertChange()
+	s.worktrees[0].Branch = "refs/heads/two"
+	assertChange()
+	s.worktrees[0].Bare = true
+	assertChange()
+	before := prior.Repositories[0].Pages[0].Sidebar.Token
+	s.pages.At(1).sideFilter = "another"
+	got := a.UIState()
+	if got.Repositories[0].Pages[0].Sidebar.Token != before || got.Repositories[0].Pages[1].Sidebar.Token == prior.Repositories[0].Pages[1].Sidebar.Token {
+		t.Fatal("filter changes crossed page boundaries")
 	}
 }
 
