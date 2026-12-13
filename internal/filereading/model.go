@@ -135,29 +135,64 @@ func putSide(reading *filebodyview.Reading, target string, value stdreader.Readi
 		reading.Code = value
 	}
 }
+
+// Plain selections need only byte positions in the frozen text. Use the
+// reader for folding, normalization, fresh searches and go-to requests.
+func plainReaderView(buffer *editor.Buffer, r stdreader.ReadingState, cache *stdreader.FindSummaryCache) (View, bool) {
+	if r.ReplaceOpen || r.GoToOpen || r.InSelection || len(r.Folds) != 0 || len(r.Selections) > 1 {
+		return View{}, false
+	}
+	text := buffer.Snapshot()
+	var sel editor.Selection
+	if len(r.Selections) == 1 {
+		sel = r.Selections[0]
+		if sel.Head < 0 || sel.Anchor < 0 || sel.Head > text.Len() || sel.Anchor > text.Len() {
+			return View{}, false
+		}
+	}
+	v := View{Current: -1}
+	if r.FindOpen {
+		var ok bool
+		v.Matches, v.Current, v.FindError, ok = cache.Lookup(r, sel)
+		if !ok {
+			return View{}, false
+		}
+	}
+	v.Reading = readingcontrol.CloneReading(r)
+	if len(v.Reading.Selections) == 0 {
+		v.Reading.Selections = []editor.Selection{sel}
+	}
+	v.Cursor, v.LineCount = text.Pos(sel.Head), text.LineCount()
+	return v, true
+}
+
 func (m *Model) ReaderView(target string, pose filebodyview.Reading) (View, error) {
 	buffer, err := m.buffer(target)
 	if err != nil {
 		return View{}, err
 	}
+	index := 0 // source, old and new are distinct immutable buffers.
+	switch target {
+	case "old":
+		index = 1
+	case "new":
+		index = 2
+	}
+	r := sideReading(pose, target)
+	if view, ok := plainReaderView(buffer, r, &m.find[index]); ok {
+		return view, nil
+	}
 	state := &stdreader.State{State: editor.State{Buffer: buffer, ReadOnly: true}}
-	state.RestoreReading(sideReading(pose, target))
+	state.RestoreReading(r)
 	control := state.ReadingControl()
-	result := View{LineCount: control.LineCount(), Cursor: control.CursorPos(), Current: -1}
-	if control.SnapshotReading().FindOpen {
-		index := 0 // source, old, new use different immutable buffers.
-		switch target {
-		case "old":
-			index = 1
-		case "new":
-			index = 2
-		}
+	result := View{LineCount: control.LineCount(), Cursor: control.CursorPos(), Current: -1, Reading: state.SnapshotReading()}
+	if result.Reading.FindOpen {
 		result.Matches, result.Current, result.FindError = m.find[index].Summary(control)
 	}
-	result.Reading = state.SnapshotReading()
 	result.GoTo, result.HasGoTo = control.GoToTarget()
 	return result, nil
 }
+
 func (m *Model) PlanReader(target string, request readingcontrol.Request, pose filebodyview.Reading, options DiffOptions) (filebodyview.Reading, error) {
 	buffer, err := m.buffer(target)
 	if err != nil {

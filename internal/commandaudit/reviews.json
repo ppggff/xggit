@@ -8747,9 +8747,9 @@
       "reason": "H17: Computes the explicit side action on a transient state, returns actual draft-prefix failure and semantic hidden-line reveal ranges, and leaves installed Model Reading unchanged. 基于不可变 Git 来源及阅读值计算，标准渲染器不会写入业务页。"
     },
     "internal/filereading/model.go:*Model.ReaderView": {
-      "digest": "69673d313a6752ac50b8dce983ecdaf59e15e4d2dcec73093d46be9807aea175",
+      "digest": "5b59406db15716ce0804f0b2775b94b55967155a156d3789511eae0605c4b48f",
       "kind": "execution",
-      "reason": "源码及 Diff 左右侧各自缓存查找摘要。返回值保持独立，查询不依赖控件或执行命令。"
+      "reason": "源码及 Diff 左右侧各自缓存查找摘要。返回值保持独立，查询不依赖控件或执行命令。 在对应文本侧先试只读位置和已有查找摘要，折叠、多选、越界、范围查找、转到与未命中缓存时仍通过临时编辑器计算。两条路径都不修改页面阅读状态。"
     },
     "internal/filereading/model.go:*Model.Reading": {
       "digest": "ef70ea1286efaf4bbc8dc0e4337203f4a67a2a5c7562591527ff00d544d740be",
@@ -13143,8 +13143,8 @@
     },
     "internal/stdreader/state.go:*FindSummaryCache.Summary": {
       "kind": "execution",
-      "digest": "e580e60502a4bc6b05dfe8e9636d91ca447f2dae5f00821608a56e591308b0c9",
-      "reason": "缓冲区归当前阅读模型所有，查询、选项或选区变更时重算匹配数、当前项和错误，缓存独占选区副本。"
+      "digest": "a254ba85851913ead6b4634e6b81e17c8f82aa47be0074da548975a3fc49041a",
+      "reason": "缓冲区归当前阅读模型所有，查询、选项或选区变更时重算匹配数、当前项和错误，缓存独占选区副本。 与只读位置观察共用缓存命中条件。未命中沿用原查找和当前项计算，保存时仍复制范围，沿用每个不可变文档和文本侧独立的缓存。"
     },
     "internal/stdreader/state.go:ReadingControl.findSummary": {
       "kind": "execution",
@@ -13725,6 +13725,21 @@
       "kind": "execution",
       "reason": "单字符转小写，沿用 ASCII 快速分支和原 Unicode 规则，无外部输入或持久化。",
       "digest": "4fc586d09e183978f044f05a3ac7598a3d0d984c530c3847f440ee4ebf61eb6a"
+    },
+    "internal/filereading/model.go:plainReaderView": {
+      "kind": "execution",
+      "reason": "只用原缓冲区的冻结文本计算单个合法选择或默认光标，先按原选择核对查找命中，返回独立的阅读切片和原点副本。不保存组件，不重放命令。",
+      "digest": "eabf75df270de380ffe893febd857fdfb00e971c8726c862c07a91bf4aadf7ff"
+    },
+    "internal/stdreader/state.go:*FindSummaryCache.Lookup": {
+      "kind": "execution",
+      "reason": "只读当前缓冲区已有的查询、四项选项、主选区与范围副本，完整相等才返回计数、当前项和错误。缺失时把计算留给原控制器。",
+      "digest": "abcd222d066fc21ca938a2024aa23edd3885cff23eb100015365d231e3bf31a8"
+    },
+    "internal/stdreader/state.go:ReadingState.findOptions": {
+      "kind": "execution",
+      "reason": "将现有阅读快照中的大小写、整词、正则、选区内四项查找标志组成缓存比较值，不读取或更改界面。",
+      "digest": "4b92f543554f22c5f456497d8f4ce438a7868c2814f176cfc4b10111e5c7099e"
     }
   },
   "commands": {

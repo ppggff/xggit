@@ -192,16 +192,31 @@ type FindSummaryCache struct {
 	message        string
 }
 
+func (p ReadingState) findOptions() FindOptions {
+	return FindOptions{p.CaseSensitive, p.WholeWord, p.Regex, p.InSelection}
+}
+
+// Lookup checks the effective primary selection, query, options and scope
+// against this buffer's previous summary without creating a new reader.
+func (cache *FindSummaryCache) Lookup(p ReadingState, selection editor.Selection) (int, int, string, bool) {
+	options := p.findOptions()
+	if !cache.valid || cache.query != p.Find || cache.options != options || cache.selection != selection || !slices.Equal(cache.scope, p.FindScope) {
+		return 0, -1, "", false
+	}
+	return cache.count, cache.current, cache.message, true
+}
+
 func (cache *FindSummaryCache) Summary(c ReadingControl) (int, int, string) {
 	p := c.s.pose
-	options := FindOptions{p.CaseSensitive, p.WholeWord, p.Regex, p.InSelection}
 	selection := c.s.Selection()
-	if !cache.valid || cache.query != p.Find || cache.options != options || cache.selection != selection || !slices.Equal(cache.scope, p.FindScope) {
-		count, current, err := c.findSummary()
-		*cache = FindSummaryCache{valid: true, query: p.Find, options: options, selection: selection, scope: slices.Clone(p.FindScope), count: count, current: current}
-		if err != nil {
-			cache.message = err.Error()
-		}
+	if count, current, message, ok := cache.Lookup(p, selection); ok {
+		return count, current, message
+	}
+	options := p.findOptions()
+	count, current, err := c.findSummary()
+	*cache = FindSummaryCache{valid: true, query: p.Find, options: options, selection: selection, scope: slices.Clone(p.FindScope), count: count, current: current}
+	if err != nil {
+		cache.message = err.Error()
 	}
 	return cache.count, cache.current, cache.message
 }
