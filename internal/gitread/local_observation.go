@@ -1,6 +1,7 @@
 package gitread
 
 import (
+	"bytes"
 	"context"
 	"crypto/sha256"
 	"errors"
@@ -26,25 +27,16 @@ func (r *Repo) Observe(ctx context.Context, working bool, selectedPath string) (
 	if err != nil {
 		return RepositoryObservation{}, err
 	}
-	head, err := run(ctx, r.Path, 4096, "rev-parse", "--verify", "--quiet", "HEAD")
-	if err != nil {
-		var exit interface{ ExitCode() int }
-		if !errors.As(err, &exit) || exit.ExitCode() != 1 {
-			return RepositoryObservation{}, err
-		}
-	}
-	branch, err := run(ctx, r.Path, 4096, "symbolic-ref", "--quiet", "HEAD")
-	if err != nil {
-		var exit interface{ ExitCode() int }
-		if !errors.As(err, &exit) || exit.ExitCode() != 1 {
-			return RepositoryObservation{}, err
-		}
-	}
-	shallow, err := run(ctx, r.Path, 4096, "rev-parse", "--is-shallow-repository", "--absolute-git-dir")
+	head, branch, shallow, err := r.observationHead(ctx)
 	if err != nil {
 		return RepositoryObservation{}, err
 	}
-	fmt.Fprintf(refHash, "%s\x00%s\x00%s\x00%s", refs, head, branch, shallow)
+	// Hash large ref sets directly, preserving the old field separators.
+	refHash.Write(refs)
+	for _, value := range [][]byte{head, branch, shallow} {
+		refHash.Write([]byte{0})
+		refHash.Write(value)
+	}
 	lines := strings.Split(strings.TrimSpace(string(shallow)), "\n")
 	if lines[0] == "true" {
 		root, e := r.fileRoot(ctx, commonRoot)
@@ -96,6 +88,61 @@ func (r *Repo) Observe(ctx context.Context, working bool, selectedPath string) (
 		}
 	}
 	return RepositoryObservation{fmt.Sprintf("%x", refHash.Sum(nil)), fmt.Sprintf("%x", workHash.Sum(nil))}, ctx.Err()
+}
+
+// Keep each field exactly as the individual Git commands returned it,
+// including its trailing LF. Only the final path can contain newlines.
+func splitObservedHead(out []byte) (head, branch, shallow []byte, ok bool) {
+	id, rest, found := bytes.Cut(out, []byte{'\n'})
+	if !found || !validOID(id) {
+		return nil, nil, nil, false
+	}
+	name, geometry, found := bytes.Cut(rest, []byte{'\n'})
+	if !found {
+		return nil, nil, nil, false
+	}
+	flag, dir, found := bytes.Cut(geometry, []byte{'\n'})
+	if !found || (string(flag) != "false" && string(flag) != "true") || len(dir) < 2 || dir[len(dir)-1] != '\n' {
+		return nil, nil, nil, false
+	}
+	switch {
+	case string(name) == "HEAD":
+		// Detached HEAD has no symbolic-ref output.
+	case bytes.HasPrefix(name, []byte("refs/")) && len(name) > len("refs/"):
+		branch = rest[:len(name)+1]
+	default:
+		return nil, nil, nil, false
+	}
+	return out[:len(id)+1], branch, geometry, true
+}
+
+func (r *Repo) observationHead(ctx context.Context) (head, branch, shallow []byte, err error) {
+	if r.Head != "" {
+		// A single rev-parse can report the three independent parts of HEAD
+		// without three transport round trips. An unborn or ambiguous reference
+		// may omit fields even on a successful exit.
+		data, e := run(ctx, r.Path, 4096, "rev-parse", "HEAD", "--symbolic-full-name", "HEAD", "--is-shallow-repository", "--absolute-git-dir")
+		if e == nil {
+			if h, b, s, ok := splitObservedHead(data); ok {
+				return h, b, s, nil
+			}
+		} else if !isExitStatus(e, 128) && !errors.Is(e, ErrLimit) {
+			return nil, nil, nil, e
+		}
+		if err := ctx.Err(); err != nil {
+			return nil, nil, nil, err
+		}
+	}
+	head, err = run(ctx, r.Path, 4096, "rev-parse", "--verify", "--quiet", "HEAD")
+	if err != nil && !isExitStatus(err, 1) {
+		return nil, nil, nil, err
+	}
+	branch, err = run(ctx, r.Path, 4096, "symbolic-ref", "--quiet", "HEAD")
+	if err != nil && !isExitStatus(err, 1) {
+		return nil, nil, nil, err
+	}
+	shallow, err = run(ctx, r.Path, 4096, "rev-parse", "--is-shallow-repository", "--absolute-git-dir")
+	return head, branch, shallow, err
 }
 
 func plainLocalHistory(common string) bool {
