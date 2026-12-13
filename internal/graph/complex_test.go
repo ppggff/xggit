@@ -88,7 +88,7 @@ func TestLayoutRepeatedIDsAndLateParents(t *testing.T) {
 		}
 		for i, r := range g.Rows {
 			row := want.Rows[i]
-			if row.ColorKey != r.ColorKey || row.Boundary != r.Boundary || row.Lane != r.Lane || len(row.edges) != g.EdgeCount(i) {
+			if row.ColorKey != r.ColorKey() || row.Boundary != r.Boundary || row.Lane != r.Lane || len(row.edges) != g.EdgeCount(i) {
 				t.Fatalf("layout %d row %d changed", sample, i)
 			}
 			for j, e := range row.edges {

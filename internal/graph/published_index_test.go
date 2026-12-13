@@ -1,6 +1,7 @@
 package graph
 
 import (
+	"reflect"
 	"slices"
 	"testing"
 
@@ -113,13 +114,13 @@ func TestColorSlotsOnlyFollowOriginalPublishedRows(t *testing.T) {
 			t.Fatal("no slot cached for the cross-row line")
 		}
 		for i, row := range l.Rows {
-			if l.ColorSlot(i) != ColorIndex(row.ColorKey) {
+			if l.ColorSlot(i) != ColorIndex(row.ColorKey()) {
 				t.Fatal("wrong color on original layout", i)
 			}
 		}
 		clone := l.CloneRows()
 		plain := BuildPublished(cs, folds)
-		if !slices.Equal(clone.Rows, plain.Rows) {
+		if !reflect.DeepEqual(clone.Rows, plain.Rows) {
 			t.Fatal("writable copy retained an indexed slot")
 		}
 		replaced := l
@@ -129,8 +130,8 @@ func TestColorSlotsOnlyFollowOriginalPublishedRows(t *testing.T) {
 			for ColorIndex(key) == l.ColorSlot(0) {
 				key += "x"
 			}
-			copy.Rows[0].ColorKey = key
-			if copy.ColorSlot(0) != ColorIndex(key) || l.Rows[0].ColorKey != "merge" {
+			copy.Rows[0].SetColorKey(key)
+			if copy.ColorSlot(0) != ColorIndex(key) || l.Rows[0].ColorKey() != "merge" {
 				t.Fatal("edited rows reused the original palette slot")
 			}
 		}

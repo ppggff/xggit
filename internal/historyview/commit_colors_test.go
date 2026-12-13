@@ -29,7 +29,7 @@ func TestPublishedGraphColorsFollowKeysAcrossThemesAndCopies(t *testing.T) {
 	layout := graph.BuildIndexed(cs, nil)
 	changed := layout.CloneRows()
 	for i := range changed.Rows {
-		changed.Rows[i].ColorKey = fmt.Sprintf("custom/图/%d", i)
+		changed.Rows[i].SetColorKey(fmt.Sprintf("custom/图/%d", i))
 	}
 	for _, l := range []graph.Layout{layout, changed, graph.BuildPublished(cs, map[string]bool{cs[0].OID: true})} {
 		doc := historyrow.FromPublished(l, l.RowIndex(), nil, nil, nil, nil)
@@ -46,7 +46,7 @@ func TestPublishedGraphColorsFollowKeysAcrossThemesAndCopies(t *testing.T) {
 			rows := NewCommitRows(doc, style, nil)
 			for i := range l.Rows {
 				row := rows.Row(i)
-				key := l.Rows[i].ColorKey
+				key := l.Rows[i].ColorKey()
 				if row.Color != color(key) || row.Color != style.Color(key) {
 					t.Fatal("node", theme, i)
 				}

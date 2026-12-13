@@ -115,10 +115,10 @@ func TestBranchWindowsValidateSourceAndKeepNewExecutionBinding(t *testing.T) {
 		if hit.Graph.Rows[0].Commit != &hit.Commits[0] || hit.Graph.Rows[0].Commit == second.Graph.Rows[0].Commit {
 			t.Fatal("cached row still refers to an earlier window")
 		}
-		hit.Graph.Rows[0].ColorKey = "changed graph"
+		hit.Graph.Rows[0].SetColorKey("changed graph")
 	}
 	again, err := memo.Read(ctx, repo, req)
-	if err != nil || again.Commits[0].Message == "changed hit" || again.Commits[0].Parents[0] == "changed original" || again.Graph.Rows[0].ColorKey == "changed graph" {
+	if err != nil || again.Commits[0].Message == "changed hit" || again.Commits[0].Parents[0] == "changed original" || again.Graph.Rows[0].ColorKey() == "changed graph" {
 		t.Fatal("cached history aliases a caller", err)
 	}
 	req.All = true

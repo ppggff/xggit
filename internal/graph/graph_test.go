@@ -69,7 +69,7 @@ func TestNodesOccupyBothLanesAndColorsFollowPaths(t *testing.T) {
 	lanes := map[int]int{}
 	for _, row := range l.Rows {
 		lanes[row.Lane]++
-		if row.ColorKey == "" {
+		if row.ColorKey() == "" {
 			t.Fatal("missing node color")
 		}
 	}
@@ -77,10 +77,10 @@ func TestNodesOccupyBothLanesAndColorsFollowPaths(t *testing.T) {
 		t.Fatalf("nodes missing from lane: %v", lanes)
 	}
 	// First-parent path carries its color through successive commit identities.
-	if l.Rows[0].ColorKey != l.Rows[2].ColorKey {
+	if l.Rows[0].ColorKey() != l.Rows[2].ColorKey() {
 		t.Fatal("first-parent color changed")
 	}
-	if l.Rows[1].ColorKey != l.Rows[3].ColorKey {
+	if l.Rows[1].ColorKey() != l.Rows[3].ColorKey() {
 		t.Fatal("side-path color changed")
 	}
 	// Every entering/outgoing graph segment must stay inside the allocated lanes.

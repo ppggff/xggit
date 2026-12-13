@@ -19,7 +19,7 @@ type referenceGraph struct {
 func expandedLayout(layout Layout) referenceGraph {
 	out := referenceGraph{Lanes: layout.Lanes}
 	for i, row := range layout.Rows {
-		r := referenceRow{ColorKey: row.ColorKey, Commit: *row.Commit, Lane: row.Lane, Boundary: row.Boundary, Hidden: layout.HiddenCount(i)}
+		r := referenceRow{ColorKey: row.ColorKey(), Commit: *row.Commit, Lane: row.Lane, Boundary: row.Boundary, Hidden: layout.HiddenCount(i)}
 		for j := range layout.EdgeCount(i) {
 			r.edges = append(r.edges, layout.Edge(i, j))
 		}

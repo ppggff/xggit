@@ -46,8 +46,12 @@ type graphPaths[T uint32 | int] struct {
 	checkpoints [][]T
 }
 
+// A row with its own OID as key needs no second reference. In a row
+// copy, that key will follow the copy's own immutable commit.
+var ownColor = new(string)
+
 type Row struct {
-	ColorKey      string
+	color         *string
 	Commit        *gitread.Commit // Read-only for the life of this layout.
 	Lane          int
 	Boundary      bool
@@ -55,6 +59,28 @@ type Row struct {
 	extraChildren uint8
 	paletteSlot   uint8 // one-based, zero when no index has been computed
 	child         int32 // one-based child, or negative one-based link
+}
+
+// ColorKey is shared by all first parents in this lane. The pointed-to
+// string is immutable and never exposed for writing.
+func (r Row) ColorKey() string {
+	if r.color == nil {
+		return ""
+	}
+	if r.color == ownColor && r.Commit != nil {
+		return r.Commit.OID
+	}
+	return *r.color
+}
+
+// SetColorKey replaces a writable row's key without changing any other row.
+func (r *Row) SetColorKey(key string) {
+	if r.Commit != nil && r.Commit.OID == key {
+		r.color = ownColor
+	} else {
+		r.color = new(key)
+	}
+	r.paletteSlot = 0
 }
 
 // ColorIndex assigns the stable five-way lane palette slot. The actual
@@ -72,7 +98,7 @@ func (l *Layout) ColorSlot(i int) int {
 	if r.paletteSlot != 0 && l.publishedPositions() != nil {
 		return int(r.paletteSlot) - 1
 	}
-	return ColorIndex(r.ColorKey)
+	return ColorIndex(r.ColorKey())
 }
 
 // Each bit represents one row since the checkpoint. Lanes sharing a
@@ -280,7 +306,7 @@ func (l *Layout) EdgeWithTarget(row, i int) (Edge, int) {
 			e.To += l.shift(row)
 		}
 	}
-	e.Key = l.Rows[path.target].ColorKey
+	e.Key = l.Rows[path.target].ColorKey()
 	e.Source = l.Rows[path.source].Commit.OID
 	e.Target = l.Rows[path.target].Commit.OID
 	return e, path.target
@@ -385,14 +411,34 @@ func BuildIndexed(cs []gitread.Commit, folds map[string]bool) Layout {
 // CloneRows starts a separate row generation. Callers that also need
 // writable commits must rebind the Commit pointers on their copy.
 func (l Layout) CloneRows() Layout {
-	l.Rows = slices.Clone(l.Rows)
-	if l.positions != nil {
-		// A writable copy is no longer the same published generation.
-		l.positions = nil
-		for i := range l.Rows {
-			l.Rows[i].paletteSlot = 0
+	rows := slices.Clone(l.Rows)
+	// A caller can now rebind every commit. Freeze the color values too so
+	// they cannot retain the original commits through their OID fields.
+	var keys []string
+	// A lane only selects a candidate. The source pointer must match
+	// before sharing a frozen value, also when lanes shift or wrap.
+	var lanes [128]struct{ source, frozen *string }
+	for i := range rows {
+		r := &rows[i]
+		r.paletteSlot = 0
+		if r.color == nil || r.color == ownColor {
+			continue
 		}
+		candidate := &lanes[uint(r.Lane)%uint(len(lanes))]
+		if r.color == candidate.source {
+			r.color = candidate.frozen
+			continue
+		}
+		if len(keys) == 0 {
+			keys = make([]string, min(128, len(rows)-i))
+		}
+		keys[0] = *r.color
+		candidate.source, candidate.frozen = r.color, &keys[0]
+		r.color = candidate.frozen
+		keys = keys[1:]
 	}
+	l.positions = nil
+	l.Rows = rows
 	return l
 }
 
@@ -499,11 +545,11 @@ func (p *graphPaths[T]) build(out *Layout, index *CommitIndex, parentCount int) 
 		}
 		// Seed the future row directly. The last occurrence owns the
 		// shared color for duplicate IDs until that row is published.
-		if out.Rows[id].ColorKey == "" {
-			out.Rows[id].ColorKey = c.OID
+		if out.Rows[id].color == nil {
+			out.Rows[id].color = &c.OID
 			out.Rows[id].paletteSlot = 0
 		}
-		row.ColorKey, row.paletteSlot, row.Lane = out.Rows[id].ColorKey, out.Rows[id].paletteSlot, pos
+		row.color, row.paletteSlot, row.Lane = out.Rows[id].color, out.Rows[id].paletteSlot, pos
 		node.column, node.path = 0, 0
 		parents := c.Parents
 		if len(parents) > 1 && out.HiddenCount(i) > 0 {
@@ -519,16 +565,16 @@ func (p *graphPaths[T]) build(out *Layout, index *CommitIndex, parentCount int) 
 			}
 			parentIDs = append(parentIDs, parentID)
 			parent := &vertices[parentID]
-			if parentID > i && out.Rows[parentID].ColorKey == "" {
+			if parentID > i && out.Rows[parentID].color == nil {
 				if pi == 0 {
 					// Carry a slot with the first-parent key. Only start hashing
 					// when a line crosses other rows where it will be drawn again.
 					if row.paletteSlot == 0 && parentID > i+1 && out.positions != nil {
-						row.paletteSlot = uint8(ColorIndex(row.ColorKey) + 1)
+						row.paletteSlot = uint8(ColorIndex(row.ColorKey()) + 1)
 					}
-					out.Rows[parentID].ColorKey, out.Rows[parentID].paletteSlot = row.ColorKey, row.paletteSlot
+					out.Rows[parentID].color, out.Rows[parentID].paletteSlot = row.color, row.paletteSlot
 				} else {
-					out.Rows[parentID].ColorKey = oid
+					out.Rows[parentID].color = &out.Rows[parentID].Commit.OID
 					if parentID > i+1 && out.positions != nil {
 						out.Rows[parentID].paletteSlot = uint8(ColorIndex(oid) + 1)
 					}
@@ -557,6 +603,9 @@ func (p *graphPaths[T]) build(out *Layout, index *CommitIndex, parentCount int) 
 		}
 		out.changes[i/checkpointRows].record(i, pos, len(lanes), len(insert))
 		out.segments += width + len(parentIDs)
+		if row.color == &c.OID {
+			row.color = ownColor
+		}
 		out.Rows[i] = row
 		for _, k := range parentIDs {
 			if out.childIndex {

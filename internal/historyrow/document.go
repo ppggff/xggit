@@ -66,7 +66,7 @@ func (d Document) Commit(i int) gitread.Commit {
 }
 func (d Document) Lane(i int) (string, int, int, bool, bool, bool) {
 	r := &d.layout.Rows[i]
-	return r.ColorKey, r.Lane, d.layout.HiddenCount(i), r.Boundary, d.foldable[r.Commit.OID], d.folded[r.Commit.OID]
+	return r.ColorKey(), r.Lane, d.layout.HiddenCount(i), r.Boundary, d.foldable[r.Commit.OID], d.folded[r.Commit.OID]
 }
 func ColorIndex(key string) int             { return graph.ColorIndex(key) }
 func (d *Document) ColorSlot(i int) int     { return d.layout.ColorSlot(i) }

@@ -22,7 +22,9 @@ func selectionFixture(t *testing.T, n, width int) (*App, *session, *page) {
 	for i := 0; i < n; i++ {
 		c := gitread.Commit{OID: fmt.Sprintf("%0*x", width, i+1), Message: fmt.Sprintf("selection subject %d", i), Shallow: true}
 		p.commits = append(p.commits, c)
-		p.graph.Rows = append(p.graph.Rows, graph.Row{Commit: &c, Lane: 0, ColorKey: c.OID})
+		row := graph.Row{Commit: &c}
+		row.SetColorKey(c.OID)
+		p.graph.Rows = append(p.graph.Rows, row)
 	}
 	p.graph.Lanes = 1
 	t.Cleanup(func() {
