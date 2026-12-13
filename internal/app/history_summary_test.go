@@ -170,12 +170,10 @@ func TestSummaryRefreshFreezesCompleteDisplayedMetadata(t *testing.T) {
 	}
 }
 
-// Exercise the real OpenSSH adapter against a local shell and a real Git
-// repository. Neither the transport nor the fixture needs a network login.
-func TestRemoteSummaryWindowAndFullActions(t *testing.T) {
-	a, repo, wait := appSSHFixture(t)
+func importSummaryHistory(t *testing.T, repo string, count int) {
+	t.Helper()
 	var input strings.Builder
-	for i := 1; i <= 2100; i++ {
+	for i := 1; i <= count; i++ {
 		message := fmt.Sprintf("Summary %d\n\nonly-in-body-%04d\n", i, i)
 		fmt.Fprintf(&input, "commit refs/heads/summaries\ncommitter Example <person@example.test> %d +0000\ndata %d\n%s\n", 1700000000+i, len(message), message)
 	}
@@ -184,6 +182,103 @@ func TestRemoteSummaryWindowAndFullActions(t *testing.T) {
 	if out, err := cmd.CombinedOutput(); err != nil {
 		t.Fatal(err, string(out))
 	}
+}
+
+// A long single branch can look small when opening a repository. Exercise
+// both initial strategies through the same commands used by the history view.
+func TestLocalSummaryOnFirstOpen(t *testing.T) {
+	for _, tc := range []struct {
+		count, limit int
+		windows      []int
+		summary      bool
+	}{
+		{1999, 100000, []int{1999}, false},
+		{1999, -1, []int{1999}, false},
+		{2000, 100000, []int{200, 2000}, true},
+		{2100, -1, []int{2100}, true},
+		{2100, 2000, []int{200}, true},
+		{2100, 0, []int{200}, false},
+	} {
+		t.Run(fmt.Sprintf("%d/limit_%d", tc.count, tc.limit), func(t *testing.T) {
+			a, _, wait := readingFixture(t)
+			repo := t.TempDir()
+			if out, err := exec.Command("git", "-C", repo, "init", "-qb", "summaries").CombinedOutput(); err != nil {
+				t.Fatal(err, string(out))
+			}
+			importSummaryHistory(t, repo, tc.count)
+			a.prefs.HistoryBatch = 200
+			a.prefs.AutoHistoryLimit = tc.limit
+			run := func(id string, args uiCommandArgs) UICommandResult {
+				t.Helper()
+				return readRun(t, a, wait, id, args)
+			}
+			r := run("repo.open", uiCommandArgs{Path: repo})
+			t.Cleanup(a.current().stop)
+			p := a.current().current()
+			var windows []int
+			for _, e := range presentationFacts(r, "page.body.ready") {
+				if h := e.After.HistoryWindow; h != nil {
+					windows = append(windows, h.Loaded)
+				}
+			}
+			loaded := tc.windows[len(tc.windows)-1]
+			if !slices.Equal(windows, tc.windows) || len(p.commits) != loaded || p.more != (loaded < tc.count) || !p.historyIndex.TotalKnown() || p.historyIndex.Len() != tc.count {
+				t.Fatal("unexpected history on open", windows, historyWindow(p))
+			}
+			if p.commit.SummaryOnly || !strings.Contains(p.commit.Message, "only-in-body") || (p.loadedFilter == nil) != tc.summary {
+				t.Fatal("missing selected detail or wrong search cache", p.commit, p.loadedFilter != nil)
+			}
+			for i, c := range p.commits {
+				if c.SummaryOnly != tc.summary || (c.Identity().Email == "") != tc.summary || strings.Contains(c.Message, "only-in-body") == tc.summary {
+					t.Fatalf("row %d, unexpected summary or body %+v", i, c)
+				}
+			}
+			if p.more {
+				run("history.load", uiCommandArgs{Mode: "all"})
+				if len(p.commits) != tc.count || p.more || !p.commits[tc.count-1].SummaryOnly {
+					t.Fatal("cannot finish fixed traversal", historyWindow(p))
+				}
+			}
+			if !tc.summary {
+				// A full first batch can be followed by summary-only pages.
+				// Such a window must never serve as a complete body index.
+				run("history.search", uiCommandArgs{Kind: "message", Query: uiText("only-in-body-0023")})
+				if len(p.commits) != 1 || p.commit.Subject() != "Summary 23" {
+					t.Fatal("body search lost matches after loading all", len(p.commits), p.commit.Subject())
+				}
+				return
+			}
+			target := p.commits[tc.count-23]
+			run("message.open", uiCommandArgs{Target: target.OID})
+			const message = "Summary 23\n\nonly-in-body-0023"
+			if a.messageCommit.Message != message || a.messageCommit.Identity().Email != "person@example.test" || p.commit.OID == target.OID {
+				t.Fatal("incorrect detail for unselected summary", a.messageCommit)
+			}
+			run("panel.close", uiCommandArgs{Panel: "message"})
+			tt := ui.NewTester(func(c *ui.Context) { a.bindDiagnosticServices(c) }, 300, 100)
+			tt.Frame()
+			run("clipboard.copy", uiCommandArgs{Kind: "message", Target: target.OID})
+			if tt.Clipboard() != message {
+				t.Fatal("body not copied", tt.Clipboard())
+			}
+			run("history.select", uiCommandArgs{Mode: "replace", Commits: []string{target.OID}})
+			run("page.refresh", uiCommandArgs{})
+			if p.commit.OID != target.OID || p.commit.SummaryOnly || p.commit.Message != message {
+				t.Fatal("refresh lost reading", p.commit)
+			}
+			run("history.search", uiCommandArgs{Kind: "message", Query: uiText("only-in-body-0023")})
+			if len(p.commits) != 1 || p.commit.OID != target.OID || p.commit.Message != message {
+				t.Fatal("body search failed", len(p.commits), p.commit)
+			}
+		})
+	}
+}
+
+// Exercise the real OpenSSH adapter against a local shell and a real Git
+// repository. Neither the transport nor the fixture needs a network login.
+func TestRemoteSummaryWindowAndFullActions(t *testing.T) {
+	a, repo, wait := appSSHFixture(t)
+	importSummaryHistory(t, repo, 2100)
 	run := func(id string, args uiCommandArgs) UICommandResult {
 		t.Helper()
 		result := a.ExecuteUICommand(a.pageCommandRequest(id, string(commandArguments(args))))

@@ -8,6 +8,9 @@ import (
 	"xggit/internal/graph"
 )
 
+// LargeBranchCommits is the local threshold for progressive history.
+const LargeBranchCommits = 2000
+
 // PreviousWindow is one frozen commit generation. Positions may be
 // empty for a folded view. OIDs and provenance are checked on reuse.
 type PreviousWindow struct {
@@ -26,6 +29,9 @@ type WindowRequest struct {
 	Prefix                  []gitread.Commit
 	Previous                PreviousWindow
 	Compact                 bool
+	// CompactLarge lets an initial local branch read choose summaries from
+	// its actual traversal size when the caller has no previous size estimate.
+	CompactLarge bool
 	// ShareCommits opts into immutable results, including parent slices and graph rows.
 	// The caller must also keep Previous and its parent lists immutable.
 	ShareCommits bool
@@ -41,6 +47,16 @@ type WindowResult struct {
 	Start    int
 }
 
+func (req WindowRequest) compactBySize(repo *gitread.Repo) bool {
+	return req.CompactLarge && !req.Compact && repo != nil && repo.Endpoint.Host == "" &&
+		req.Query.BranchTraversal() && !req.Query.Follow && req.Query.Skip == 0 && len(req.Prefix) == 0 &&
+		(req.All || req.AutoLimit == -1 || req.AutoLimit >= LargeBranchCommits || req.RestoreCount >= LargeBranchCommits)
+}
+
+func (req WindowRequest) singleBranchStream(repo *gitread.Repo) bool {
+	return req.Index == nil && (req.All || req.AutoLimit == -1) && req.compactBySize(repo)
+}
+
 func ReadWindow(ctx context.Context, repo *gitread.Repo, request WindowRequest) (WindowResult, error) {
 	var result WindowResult
 	if err := ctx.Err(); err != nil {
@@ -48,6 +64,23 @@ func ReadWindow(ctx context.Context, repo *gitread.Repo, request WindowRequest) 
 	}
 	if repo == nil {
 		return result, fmt.Errorf("历史读取缺少仓库")
+	}
+	if request.singleBranchStream(repo) {
+		// A complete result already covers all anchors and restored counts.
+		commits, index, err := repo.BranchHistoryForDisplay(ctx, request.Query, LargeBranchCommits)
+		if err != nil {
+			return result, err
+		}
+		return request.layoutWindow(ctx, WindowResult{Commits: commits, Index: index}, request.Folds)
+	}
+	if request.compactBySize(repo) {
+		// Use the same fixed traversal that the auto limit needs for paging.
+		index, err := request.Index.Resolve(ctx, repo, request.Query)
+		if err != nil {
+			return result, err
+		}
+		request.Index = index
+		request.Compact = index.Len() >= LargeBranchCommits
 	}
 	commits, more, index, err := request.list(ctx, repo)
 	if err == nil && request.WithinAutoLimit && !request.All && request.AutoLimit >= 0 && index.Len() > request.AutoLimit {

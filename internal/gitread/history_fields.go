@@ -121,3 +121,57 @@ func parseCommits(b []byte) ([]Commit, error) {
 	}
 	return out, nil
 }
+
+// A local unlimited branch walk carries Git's subject as one extra field.
+// The first minimum-1 rows can still become a small full-text window.
+type branchSummaryStream struct {
+	minimum  int
+	prefix   []string
+	subjects summarySubjects
+	ids      summaryIDs
+}
+
+func (s *branchSummaryStream) read(f *historyFields, field int, raw []byte, names historyIdentities) error {
+	switch field {
+	case 0:
+		if !validOID(raw) {
+			return errors.New("提交 ID 格式错误")
+		}
+		f.row.OID = s.ids.id(raw)
+	case 1:
+		parents, err := summaryParents(raw, nil, 0, &s.ids)
+		if err != nil {
+			return err
+		}
+		f.row.Parents = parents
+	case 2, 4:
+		f.read(field, raw, names)
+	default:
+		// Always scan past the full record for limits and framing. Once the
+		// threshold is reached, skip copying the body and extra identity fields.
+		if f.slot+1 < s.minimum {
+			f.read(field, raw, names)
+		}
+	}
+	return nil
+}
+
+func (s *branchSummaryStream) subject(f *historyFields, raw []byte) {
+	title := s.subjects.intern(raw, f.row.Message)
+	if f.slot+1 < s.minimum {
+		s.prefix = append(s.prefix, title)
+		return
+	}
+	f.identity = CommitIdentity{}
+	f.row.Message = title
+	f.row.SummaryOnly = true
+}
+
+func (s *branchSummaryStream) compactPrefix(rows []Commit) {
+	for i := range rows {
+		rows[i].Message = s.prefix[i]
+		rows[i].SummaryOnly = true
+		rows[i].setIdentity(CommitIdentity{}, nil)
+	}
+	s.prefix = s.prefix[len(rows):]
+}

@@ -16,7 +16,42 @@ import (
 // The list needs Git's subject and graph edges, not a copy of every message.
 const summaryFormat = "%H%x00%P%x00%an%x00%at%x00%s"
 
-func summaryParentID(raw []byte, ids []string, slot int) string {
+// An unindexed stream often names a parent shortly before that object
+// appears. The slot only selects a candidate. Keep independent strings
+// so an isolated row cannot retain a large unrelated block of IDs.
+type summaryIDs [512]string
+
+func (s *summaryIDs) id(raw []byte) string {
+	slot := (uint(raw[0])*31 + uint(raw[1])*17 + uint(raw[2])) % uint(len(s))
+	if string(raw) != s[slot] {
+		s[slot] = string(raw)
+	}
+	return s[slot]
+}
+
+// Parallel backports often repeat subjects. Short candidates retain
+// at most 1 + ... + 127 bytes. Long ones use only the preceding value.
+type summarySubjects [128]string
+
+func (s *summarySubjects) intern(raw []byte, previous string) string {
+	if len(raw) < len(s) {
+		if last := s[len(raw)]; string(raw) == last {
+			return last
+		}
+	}
+	if string(raw) != previous {
+		previous = string(raw)
+	}
+	if len(raw) < len(s) {
+		s[len(raw)] = previous
+	}
+	return previous
+}
+
+func summaryParentID(raw []byte, ids []string, slot int, recent *summaryIDs) string {
+	if recent != nil {
+		return recent.id(raw)
+	}
 	if parent := findIndexedParent(raw, ids, slot); parent != "" {
 		return parent
 	}
@@ -25,12 +60,12 @@ func summaryParentID(raw []byte, ids []string, slot int) string {
 
 // Parent lists must remain independently writable. Handle the two
 // common cases without first copying the whole field from the scanner.
-func summaryParents(raw []byte, ids []string, slot int) ([]string, error) {
+func summaryParents(raw []byte, ids []string, slot int, recent *summaryIDs) ([]string, error) {
 	if validOID(raw) {
-		return []string{summaryParentID(raw, ids, slot)}, nil
+		return []string{summaryParentID(raw, ids, slot, recent)}, nil
 	}
 	if a, b, ok := bytes.Cut(raw, []byte{' '}); ok && validOID(a) && validOID(b) {
-		return []string{summaryParentID(a, ids, slot), summaryParentID(b, ids, slot)}, nil
+		return []string{summaryParentID(a, ids, slot, recent), summaryParentID(b, ids, slot, recent)}, nil
 	}
 	// Keep the general field grammar for roots, octopus merges and
 	// noncanonical whitespace. Even a wide merge needs only one copy.
@@ -81,8 +116,7 @@ func scanSummaries(r io.Reader, ids []string, positions summarySlots, yield func
 	scanner.Split(splitHistoryField)
 	scanner.Buffer(make([]byte, 64<<10), MaxOutput+1)
 	authors := make(historyIdentities)
-	// The retained short strings total at most 1 + ... + 127 bytes.
-	var subjects [128]string
+	var subjects summarySubjects
 	var c Commit
 	field, size, row, slot := 0, 0, 0, 0
 	for scanner.Scan() {
@@ -115,7 +149,7 @@ func scanSummaries(r io.Reader, ids []string, positions summarySlots, yield func
 				c.Parents = []string{ids[slot+1]}
 				break
 			}
-			parents, err := summaryParents(raw, ids, slot)
+			parents, err := summaryParents(raw, ids, slot, nil)
 			if err != nil {
 				return err
 			}
@@ -129,18 +163,7 @@ func scanSummaries(r io.Reader, ids []string, positions summarySlots, yield func
 			}
 			c.Time = stamp
 		case 4:
-			// Parallel backports often repeat the same Git subject. Keep
-			// one immutable candidate per short length, with full equality
-			// on every hit. Long subjects only reuse the preceding row.
-			if len(raw) < len(subjects) {
-				c.Message = subjects[len(raw)]
-			}
-			if string(raw) != c.Message {
-				c.Message = scanner.Text()
-				if len(raw) < len(subjects) {
-					subjects[len(raw)] = c.Message
-				}
-			}
+			c.Message = subjects.intern(raw, c.Message)
 			c.SummaryOnly = true
 			if err := yield(slot, c); err != nil {
 				return err

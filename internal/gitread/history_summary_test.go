@@ -153,6 +153,10 @@ func TestLocalSummaryReuseTracksParentsAndEncoding(t *testing.T) {
 		if err != nil || len(rows) != 1 || !slices.Equal(rows[0].Parents, wantParents) || rows[0].Message != subject || rows[0].originalSummary != reusable {
 			t.Fatalf("unexpected summary or provenance: %+v, %v", rows, err)
 		}
+		display, _, err := r.BranchHistoryForDisplay(ctx, Query{Tips: []string{r.Head}}, 1)
+		if err != nil || len(display) == 0 || !EqualCommitWindows(rows, display[:1]) {
+			t.Fatalf("single walk lost local provenance or Git subject: %+v, %v", display, err)
+		}
 		previous = rows
 	}
 	parents := []string{parent}

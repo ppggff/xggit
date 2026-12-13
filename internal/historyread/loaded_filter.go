@@ -16,10 +16,22 @@ type LoadedFilter struct {
 }
 
 func RememberLoadedFilter(ctx context.Context, repo *gitread.Repo, stamp string, req WindowRequest, w WindowResult) *LoadedFilter {
-	if len(w.Commits) > 0 && w.Commits[0].SummaryOnly {
+	if stamp == "" || !req.Query.BranchTraversal() || req.Query.Follow || w.Start != 0 || !w.Index.TotalKnown() {
 		return nil
 	}
-	if stamp == "" || !req.Query.BranchTraversal() || req.Query.Follow || w.Start != 0 || !w.Index.TotalKnown() || repo.LoadedHistoryStamp(ctx) != stamp {
+	// A small initial batch may contain bodies even when subsequent pages
+	// are summaries. Never search that mixed window as complete text. For
+	// partial windows we only retain a stamp, so inspect just the last row.
+	rows := w.Commits
+	if w.More && len(rows) > 0 {
+		rows = rows[len(rows)-1:]
+	}
+	for i := range rows {
+		if rows[i].SummaryOnly {
+			return nil
+		}
+	}
+	if repo.LoadedHistoryStamp(ctx) != stamp {
 		return nil
 	}
 	base := &LoadedFilter{repo: repo, stamp: stamp, index: w.Index}

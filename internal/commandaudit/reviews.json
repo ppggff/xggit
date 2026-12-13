@@ -10728,8 +10728,8 @@
     },
     "internal/app/history_read_result.go:*App.beginHistoryRead": {
       "kind": "execution",
-      "digest": "a38f2f93068ff71530d69177384608b1b4b2c6123564b41db51487279fd6e43f",
-      "reason": "按仓库实例和执行绑定准入上一窗口，启动验证补足路径和版本时核对原 Git 与配置。只读提交可连同同代完整图的位置表传给本次任务，不保留图行或页面。仅本地分支分段补全按原条件沿用旧数据，其他续读同时清空两者。分支与消息缓存仍限当前会话，普通重读释放缓存。查询、发布、选择和撤销检查不变。"
+      "digest": "d90c6f015336143e65b3a34c5374fc7d38093adb07106b531b43ec44966b88b5",
+      "reason": "本地打开仓库或安装未就绪快照时，简单分支首读可按遍历条数选择摘要。首批与补全仍属同一执行或快照，沿用仓库实例、绑定、代次、选择和撤销校验。只有来源可信的同代摘要可复用，分支与消息缓存仍限当前会话。"
     },
     "internal/app/history_read_result.go:*App.continueCommandHistoryResult": {
       "digest": "90bd7591337cf6b03122372b491a776b2aad25b22eb21e344cfa6f632dddc074",
@@ -10827,9 +10827,9 @@
       "reason": "Pure directory read service reuses caller-validated immutable statistics or reads bounded optional metadata; statistics failure retains source tree. Parent cancellation propagates. 模式切换请求可要求精确路径，文件在目标树里缺席时返回目录模型和空选中，不修改仓库。"
     },
     "internal/historyread/window.go:ReadWindow": {
-      "digest": "72b3144f87122e1761edc8f760a65e27557ecf94729b2edfa3d0d67c89477cb4",
+      "digest": "297f783e8b23e7a864970bfcb429deedaca2ab83ecb10375878020f8ebc12758",
       "kind": "execution",
-      "reason": "Immutable Git index extends or shifts refreshed window to retain requested OID anchors and reports actual start; has no app state authority. 仅在已知上界内尝试一次读全，复核真实总数并保留原分页语义。 同一套图布局与折叠规则用于常规、首批及完整窗口。恢复条数与锚点扩展沿用原索引，摘要窗口只补取缺少的对象后再构建图。 布局准备沿用原请求的只读标记，锚点、前缀合并、范围上限、错误与外部读取保持不变。"
+      "reason": "首次无过滤本地分支在不限量时一次读取整个范围，已覆盖全部锚点。受限时由同一索引选择摘要或全文，保留分页、恢复计数、锚点扩展、折叠与只读布局。返回读取结果，不发布应用状态。"
     },
     "internal/app/command_availability.go:*App.registeredCommandAvailability": {
       "digest": "9c73a1dc5412b8440782320f5a2e7819608dd6c8c9aaf2a4c9352b466e1a6d9a",
@@ -13218,8 +13218,8 @@
     },
     "internal/historyread/first_window.go:*BranchWindows.First": {
       "kind": "execution",
-      "reason": "本地首屏由本次索引决定范围、顺序和锚点，含 Git 配置的来源指纹不可用时同时丢弃旧记录与位置。只在有可信摘要时按提交 ID 复用，保留首屏和续读的发布顺序。",
-      "digest": "2373022eaa83516c2d44b061da557b0f16dcf5cd03b2db439dfdf93a048ce7a0"
+      "reason": "只由固定 Git 索引决定本地首批范围、顺序和光标。满足条数门槛的首次分支遍历可直接读取摘要，缺少来源校验时不复用旧数据。续读仍由原执行安装。",
+      "digest": "870a2148b53b3ab0f5efab092ad35cc8ad26151a15fe736731f99ea37f6e1bfe"
     },
     "internal/historyread/first_window.go:*PendingWindow.Complete": {
       "kind": "execution",
@@ -13228,8 +13228,8 @@
     },
     "internal/historyread/first_window.go:WindowRequest.CanStage": {
       "kind": "execution",
-      "reason": "局限于无需恢复、折叠或翻页的本地简单分支查询，并服从自动加载设置。 范围仅扩大到无复合条件的本地提交信息查询。",
-      "digest": "ed9b94952e7cc6d8f8a4b8eeb3db28f15458a67f15649962be65828140b45354"
+      "reason": "只放行无锚点、折叠、续页和恢复计数的本地分支或简单消息查询。服从加载上限，首次不限量的自适应分支读取保留单次遍历。",
+      "digest": "fba2d8f69fdfcfa5604c29f091aa06994192d0a9a8500249581c95d7eb60ba9a"
     },
     "internal/historyview/commit_rows.go:CommitStyle.Color": {
       "kind": "component",
@@ -13313,8 +13313,8 @@
     },
     "internal/historyread/loaded_filter.go:RememberLoadedFilter": {
       "kind": "execution",
-      "digest": "07d74097a92d330998764957fb9df3b95dcc339d797250ba5fe91e5b9004021a",
-      "reason": "保留来源一致的本地未过滤索引及预算内正文，部分窗口仅保留分页来源。摘要缺少正文和邮箱，不能充当完整的本地内容搜索基线。"
+      "digest": "0c52a0068481293fbe376dec0a384d28569db47d339df2fa69d073c24d6b91af",
+      "reason": "分页时只保留核实过的本地来源与索引。窗口补齐后逐行拒绝摘要，全文未齐则由 Git 搜索，只有未过滤、来源一致且预算内的完整正文可以留在原页面。"
     },
     "internal/detailview/snapshot.go:CommitInfo.clone": {
       "kind": "execution",
@@ -13780,6 +13780,16 @@
       "kind": "component",
       "reason": "值接收者的局部快照仅替换不可变行引用，其余字段沿用新帧，完整查询仍深拷贝。无回调、可写切片出参或业务所有者。",
       "digest": "3381b19152759c703b3af1663190f9613fe946a7f493cb65d850dce776d0a257"
+    },
+    "internal/historyread/window.go:WindowRequest.compactBySize": {
+      "kind": "execution",
+      "reason": "只判断当前请求是否允许按实际条数选用摘要。排除远程、过滤、跟随、偏移、已有前缀及小范围分页，沿用已有加载和恢复设置。",
+      "digest": "89993c0a18c805b7808cb42a3001d2df6c11721b3f353868a8f298cab56008b2"
+    },
+    "internal/historyread/window.go:WindowRequest.singleBranchStream": {
+      "kind": "execution",
+      "reason": "只对首次、无固定索引且请求全部的合格本地分支选择单次 Git 读取。已有索引继续遵循原遍历。",
+      "digest": "7d75794ffb1389f68b4387ef2f04048479cc3828f035ed82be819376628694fa"
     }
   },
   "commands": {

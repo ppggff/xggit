@@ -248,7 +248,7 @@ func (a *App) beginHistoryRead(plan *historyReadPlan, parent *uiCommandTask) {
 	}
 	p := plan.page
 	var windows *historyread.BranchWindows
-	large := len(plan.owner.refs) >= 128 || p.historyIndex != nil && p.historyIndex.Len() >= 2000
+	large := len(plan.owner.refs) >= 128 || p.historyIndex != nil && p.historyIndex.Len() >= historyread.LargeBranchCommits
 	messageSearch := plan.execution != nil && plan.execution.result.CommandID == "history.search" && plan.read.Query.MessageTraversal()
 	if e := plan.execution; e != nil && e.lifecycle != nil && (e.lifecycle.referenceScope != nil || messageSearch) && plan.saved == nil && plan.external == nil && !p.externalDirty && large {
 		if plan.owner.branchWindows == nil {
@@ -264,13 +264,16 @@ func (a *App) beginHistoryRead(plan *historyReadPlan, parent *uiCommandTask) {
 	opening := plan.snapshot && !p.primaryReady || plan.execution != nil && plan.execution.result.CommandID == "repo.open"
 	fresh := !plan.more && !plan.advance && plan.external == nil && plan.saved == nil
 	plan.read.Compact = plan.repo.Endpoint.Host != "" || large
+	// A newly opened repository can have a deep history with very few refs.
+	// Let the first traversal decide while keeping small full-text windows.
+	plan.read.CompactLarge = !plan.read.Compact && opening && !plan.more && plan.read.Query.BranchTraversal() && !plan.read.Query.Follow
 	// Published history, including the navigation trail, is replaced as a unit.
 	plan.read.ShareCommits = true
 	if plan.read.Compact && plan.expansion == nil && p.historyIndex.CanReuseSummaries(plan.repo, plan.resources.binding) {
 		plan.read.Previous = historyread.PreviousWindow{Commits: p.commits, Positions: p.graph.PublishedCommitIndex(p.commits)}
 	}
 	remoteFirst := !plan.more && !plan.advance && plan.external == nil && plan.read.CanStartRemote(plan.repo)
-	first := remoteFirst || fresh && large && (windows != nil || opening) && plan.read.CanStage(plan.repo)
+	first := remoteFirst || fresh && (large || plan.read.CompactLarge) && (windows != nil || opening) && plan.read.CanStage(plan.repo)
 	var loaded *historyread.LoadedFilter
 	if fresh && !p.externalDirty && plan.execution != nil && plan.execution.result.CommandID == "history.search" {
 		loaded = p.loadedFilter

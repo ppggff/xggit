@@ -122,6 +122,19 @@ func (q Query) BranchTraversal() bool {
 // same Git stream. The fast path is restricted to an unfiltered ref traversal,
 // so parent identity is identical to the no-walk object reads used for paging.
 func (r *Repo) FullBranchHistory(ctx context.Context, q Query) ([]Commit, *HistoryIndex, error) {
+	return r.branchHistory(ctx, q, 0)
+}
+
+// BranchHistoryForDisplay keeps the single Git walk used for unlimited
+// local reads. At or above minimum, the caller hydrates details on demand.
+func (r *Repo) BranchHistoryForDisplay(ctx context.Context, q Query, minimum int) ([]Commit, *HistoryIndex, error) {
+	if minimum <= 0 || r.Endpoint.Host != "" || q.Follow {
+		return nil, nil, errors.New("需要本地分支历史和有效的摘要门槛")
+	}
+	return r.branchHistory(ctx, q, minimum)
+}
+
+func (r *Repo) branchHistory(ctx context.Context, q Query, minimum int) ([]Commit, *HistoryIndex, error) {
 	if !q.BranchTraversal() || q.Skip != 0 {
 		return nil, nil, errors.New("需要无过滤的分支历史")
 	}
@@ -133,19 +146,34 @@ func (r *Repo) FullBranchHistory(ctx context.Context, q Query) ([]Commit, *Histo
 	if len(q.Tips) == 0 {
 		return nil, h, nil
 	}
-	args, err := historyArgs(q, historyRecordFormat, false)
+	format := historyRecordFormat
+	if minimum > 0 {
+		format += "%x00%s"
+	}
+	args, err := historyArgs(q, format, false)
 	if err != nil {
 		return nil, nil, err
 	}
 	var commits []Commit
-	err = streamHistoryCommand(ctx, r.Path, args, nil, func(out io.Reader) error { var err error; commits, err = parseHistoryStream(out); return err })
+	err = streamHistoryCommand(ctx, r.Path, args, nil, func(out io.Reader) error {
+		var err error
+		commits, err = parseBranchStream(out, minimum)
+		return err
+	})
 	if err != nil {
 		return nil, nil, err
 	}
+	// Apply the same provenance checks as indexed local reads. Replacements,
+	// grafts, shallow boundaries or recoding can change a record at a fixed ID.
+	original := minimum > 0 && len(commits) >= minimum && h.reusableSummaries(ctx)
 	h.ids = make([]string, len(commits))
 	for i := range commits {
 		h.ids[i] = commits[i].OID
 		commits[i].Shallow = h.shallow[commits[i].OID]
+		commits[i].originalSummary = original
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, nil, err
 	}
 	return commits, h, nil
 }
@@ -372,13 +400,28 @@ func parseHistoryIDs(r io.Reader) ([]string, error) {
 
 // A record remains capped at MaxOutput, while total output can exceed it.
 // Parsing is incremental: a complete full-history byte buffer is never held.
-func parseHistoryStream(r io.Reader) ([]Commit, error) {
+func parseHistoryStream(r io.Reader) ([]Commit, error) { return parseBranchStream(r, 0) }
+
+func parseBranchStream(r io.Reader, minimum int) ([]Commit, error) {
+	var summary *branchSummaryStream
+	if minimum > 0 {
+		summary = &branchSummaryStream{minimum: minimum}
+	}
 	// The count is unknown until EOF. Keep short walks in a single slice,
 	// then collect full blocks without repeatedly moving all earlier rows.
 	const blockRows = 512
 	var blocks [][]Commit
 	var result []Commit
-	err := scanHistoryCommits(r, nil, func(c Commit) {
+	err := scanHistoryRecords(r, nil, summary, func(c Commit) {
+		if c.SummaryOnly && summary != nil && len(summary.prefix) > 0 {
+			// Release the bounded full-text prefix as soon as the window
+			// crosses the threshold, including any completed blocks.
+			for _, part := range blocks {
+				summary.compactPrefix(part)
+			}
+			summary.compactPrefix(result)
+			summary.prefix = nil
+		}
 		if len(result) == blockRows {
 			blocks = append(blocks, result)
 			result = make([]Commit, 0, blockRows)
@@ -440,6 +483,10 @@ func (names historyIdentities) intern(raw []byte) string {
 }
 
 func scanHistoryCommits(r io.Reader, ids []string, yield func(Commit)) error {
+	return scanHistoryRecords(r, ids, nil, yield)
+}
+
+func scanHistoryRecords(r io.Reader, ids []string, summary *branchSummaryStream, yield func(Commit)) error {
 	scanner := bufio.NewScanner(r)
 	scanner.Split(splitHistoryField)
 	scanner.Buffer(make([]byte, 64<<10), MaxOutput+1)
@@ -449,21 +496,35 @@ func scanHistoryCommits(r io.Reader, ids []string, yield func(Commit)) error {
 	fields, size := 0, 0
 	for scanner.Scan() {
 		raw := scanner.Bytes()
-		size += len(raw) + 1
-		if size > MaxOutput {
-			return ErrLimit
-		}
-		record.read(fields, raw, names)
-		fields++
-		if fields == historyFieldCount {
-			c, err := record.finish(pool)
-			if err != nil {
+		if summary != nil && fields == historyFieldCount {
+			// Only a display stream has the extra subject. Bound it separately
+			// so the original full-record limit still applies unchanged.
+			if len(raw) >= MaxOutput {
+				return ErrLimit
+			}
+			summary.subject(&record, raw)
+		} else {
+			size += len(raw) + 1
+			if size > MaxOutput {
+				return ErrLimit
+			}
+			if summary == nil {
+				record.read(fields, raw, names)
+			} else if err := summary.read(&record, fields, raw, names); err != nil {
 				return err
 			}
-			yield(c)
-			record.slot++
-			fields, size = 0, 0
+			fields++
+			if fields < historyFieldCount || summary != nil {
+				continue
+			}
 		}
+		c, err := record.finish(pool)
+		if err != nil {
+			return err
+		}
+		yield(c)
+		record.slot++
+		fields, size = 0, 0
 	}
 	if err := scanner.Err(); err != nil {
 		if errors.Is(err, bufio.ErrTooLong) {

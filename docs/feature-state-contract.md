@@ -189,6 +189,12 @@ Diff 行级现场标记的细线覆盖正文与行号槽，颜色随窗口主题
 
 Diff 的纵向偏移使用窗口逻辑点。相同布局恢复保存的偏移；当窗口变高使保存值越过内容底部时，恢复到新的合法底部。Mermaid 图形/源码模式继续属于文件；渲染预算、离屏取消信号及编码结果缓存属于运行中的窗口，切页时不会启动后台页的图表渲染。
 
+### 本地分支首读与完整提交
+
+本地仓库首次 `repo.open` 和未就绪页面的快照恢复沿用本页历史范围，应用设置 `HistoryBatch` 默认 200、`AutoHistoryLimit` 默认 100,000。简单分支历史达到 2,000 条时，即使引用少也可按实际条数显示摘要。自动上限为 0 时仍按批读取，-1 或显式全部可一次读取整个范围。没有新增设置。切换文件不改变窗口，切页保留该页的已发布内容。重启按原查询、选择、折叠与阅读锚点安装，不重放命令或保存补读任务。
+
+`history.select`、`message.open`、`clipboard.copy` 和 `identity.search` 按固定 ID 补齐所需记录。`history.find` 只定位列表已有字段，摘要提供标题、作者及 ID。`history.search` 的提交信息查询可命中正文，混合全文与摘要的分页窗口也由 Git 搜索。通过 `ui.state.repositories[].pages[]` 的 `historyWindow`、`selectedTarget`、`displayedTarget` 和 `selectionState` 核对安装范围及选中详情。
+
 ### SSH 历史加载与完整提交
 
 `repo.ssh.open` 的历史窗口、选择、定位和滚动位置归属原页面。后台补齐按提交 ID 保留阅读位置，切回页面观察现有结果。重启按原查询、窗口和锚点恢复，摘要标志随已有快照保存。分批进度、单提交缓存和在途任务只在运行时有效，恢复不重放用户动作。沿用应用设置 `HistoryBatch`（默认 200）和 `AutoHistoryLimit`（默认 100,000，0 关闭自动全量，-1 不限），无新增设置。`history.load` 的 `next` 和 `all` 可继续读取，`page.refresh` 重新确定范围，`task.cancel` 取消在途任务。

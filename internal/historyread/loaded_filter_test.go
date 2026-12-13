@@ -47,6 +47,13 @@ func TestLoadedFilterMatchesGitAndKeepsPagination(t *testing.T) {
 	if base == nil {
 		t.Fatal("full local history did not qualify")
 	}
+	// The first and last records alone cannot certify a complete body set.
+	mixed := full
+	mixed.Commits = slices.Clone(full.Commits)
+	mixed.Commits[1].SummaryOnly = true
+	if RememberLoadedFilter(ctx, repo, stamp, req, mixed) != nil {
+		t.Fatal("mixed window accepted as full text")
+	}
 	for _, tc := range []struct{ kind, text string }{
 		{"提交信息", "CaChE"}, {"提交信息", "你好"}, {"提交信息", "unknown"},
 		{"提交", "cache"}, {"提交", "commit@example"}, {"提交", "mapped name"}, {"提交", "checkpoint"},

@@ -22,7 +22,7 @@ func (req WindowRequest) CanStage(repo *gitread.Repo) bool {
 	return repo != nil && repo.Endpoint.Host == "" && (req.Query.BranchTraversal() || req.Query.MessageTraversal()) &&
 		req.Query.Skip == 0 && req.Index == nil && req.RestoreCount == 0 &&
 		len(req.Folds)+len(req.Anchors)+len(req.Prefix) == 0 &&
-		(req.All || req.AutoLimit == -1 || req.AutoLimit >= 2000)
+		(req.All || req.AutoLimit == -1 || req.AutoLimit >= LargeBranchCommits) && !req.singleBranchStream(repo)
 }
 func (b *BranchWindows) First(ctx context.Context, repo *gitread.Repo, req WindowRequest, cursor string) (WindowResult, *PendingWindow, error) {
 	if req.CanStartRemote(repo) {
@@ -53,7 +53,7 @@ func (b *BranchWindows) First(ctx context.Context, repo *gitread.Repo, req Windo
 		}
 		next.index = index
 	}
-	if next.index.Len() < 2000 || !req.All && req.AutoLimit >= 0 && next.index.Len() > req.AutoLimit {
+	if next.index.Len() < LargeBranchCommits || !req.All && req.AutoLimit >= 0 && next.index.Len() > req.AutoLimit {
 		if next.cached != nil {
 			w, err := next.Complete(ctx, repo, req)
 			return w, nil, err
@@ -76,7 +76,7 @@ func (b *BranchWindows) First(ctx context.Context, repo *gitread.Repo, req Windo
 	var commits []gitread.Commit
 	if next.cached != nil {
 		commits = cloneBranchWindow(WindowResult{Commits: next.cached.Commits[start : start+count]}).Commits
-	} else if req.Compact {
+	} else if req.Compact || req.compactBySize(repo) {
 		if next.stamp == "" {
 			req.Previous = PreviousWindow{}
 		}
