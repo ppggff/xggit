@@ -27,6 +27,7 @@ func TestHistoryBoundaryRejectsWritableProjectionCallbacksAndReceiptBypass(t *te
 		{"internal/historyui/helper.go", `import "os";func f(){os.ReadFile("x")}`, "imports authority"},
 		{"internal/historyui/helper.go", `type Hidden struct{Callback func()}`, "stores callback"},
 		{"internal/historyui/helper.go", `type Hidden struct{Owner *ui.ListState}`, "projection or report leaks authority field"},
+		{"internal/historyui/helper.go", `import "xggit/internal/viewui";type pane struct{focus viewui.FocusGroup}`, "projection or report leaks authority field"},
 		{"internal/historyui/helper.go", `func(r *Runtime)Source(scene string,owner *App)ReadingSource{return ReadingSource{}}`, "API permits hidden authority"},
 		{"internal/historyui/helper.go", `type ReadingSource struct{Runtime *Runtime}`, "projection or report leaks authority field"},
 		{"internal/historyui/helper.go", `func(r *Runtime)Render(c *ui.Context,s historyview.Snapshot,callback func())Report{return Report{}}`, "API permits hidden authority"},

@@ -7358,8 +7358,8 @@
     },
     "internal/historyui/table.go:*pane.table": {
       "kind": "component",
-      "digest": "946c0e3f863fa15c6e1c35e1aadd8fa7a862dad12bea519d5388bf253414af5a",
-      "reason": "表格回调沿用原场景、令牌、行集、投影与比较范围校验。只向图单元传行值、序号、车道数和间距。比较端点仍按真实 OID 投影，点击及菜单继续使用原行和原选择端口。"
+      "digest": "78929d7ab04ba7f4d8790e2323120caaa6ebb789cef4f30208103b763ae71711",
+      "reason": "沿用原场景、令牌、行集、投影和比较范围校验，图单元仍只接收行值与几何。依据本次渲染前读到的表格焦点恢复原生焦点，不在可释放面板上注册长期字段。选择、菜单和比较仍通过原端口。"
     },
     "internal/historyui/table.go:*pane.graphCell": {
       "kind": "component",
@@ -7393,8 +7393,8 @@
     },
     "internal/historyui/view.go:*Runtime.Render": {
       "kind": "component",
-      "digest": "9af134ee19cfe3c2e93e8405278d68d63914f90157b4b66459e9608280708397",
-      "reason": "按页面投影控制条件行，空历史焦点线跟随已挂载的原生列表，不改选择或列布局。 多选解释使用中性文字和溢出提示，未增加选择动作。"
+      "digest": "ee0455a4cbde8193430bff26b57d004acf238e16949652445eb8d455a4dce5b8",
+      "reason": "用本次面板已绑定的列表句柄读取上一帧表格内焦点，向表格传递当次布尔值。新场景使用新绑定。条件行、空历史焦点线、多选说明和列布局沿用原投影，不写选择、不发起命令。"
     },
     "internal/historyui/view.go:*pane.toolbar": {
       "kind": "component",

@@ -8,7 +8,6 @@ import (
 	"slices"
 	"xggit/internal/historycommand"
 	"xggit/internal/historyview"
-	"xggit/internal/viewui"
 )
 
 type Action struct {
@@ -69,7 +68,6 @@ type pane struct {
 	graphViewport                                                             float32
 	graphWindowX                                                              float32
 	readingVersion, graphVersion, conditionVersion, revealSerial, focusSerial uint64
-	focus                                                                     viewui.FocusGroup
 	report                                                                    Report
 }
 type Runtime struct{ panes map[string]*pane }

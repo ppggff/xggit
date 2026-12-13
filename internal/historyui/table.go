@@ -70,7 +70,7 @@ func (p *pane) bindRowKeys(frame historyview.Snapshot) {
 	p.list.Key = func(i int) any { return frame.OID(i) }
 }
 
-func (p *pane) table(c *ui.Context, v historyview.Values, width float32) {
+func (p *pane) table(c *ui.Context, v historyview.Values, width float32, focused bool) {
 	p.bindRowKeys(p.frame)
 	// Deferred table callbacks borrow the mounted snapshot. Check the
 	// captured target before consulting it so a retired event cannot pick
@@ -178,7 +178,9 @@ func (p *pane) table(c *ui.Context, v historyview.Values, width float32) {
 	})
 
 	p.anchor.TrackTable(c, &p.list, table)
-	table = p.focus.Bind(c, table, "table", true)
+	if focused {
+		table.Focus()
+	}
 	table.PointerPosition()
 	table.HandleInput(func(event ui.InputEvent) bool {
 		if event.Kind != ui.InputCommand || event.Text != "selectAll" || !current() {
