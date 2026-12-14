@@ -10273,8 +10273,8 @@
     },
     "internal/detailui/runtime.go:*Runtime.RenderDetail": {
       "kind": "component",
-      "digest": "048042a5c2d3b7452fcb74f5b0d9260d3f975f1ed685a83595ef2b262dd8018f",
-      "reason": "窄 Stash 工具栏保留最大化，范围菜单按原会话令牌和冻结选项提交 comparison.configure。布局不写栏数或侧栏设置。 父链接定位及复制、身份角色菜单均回传原快照动作键，不持有仓库和剪贴板。 等待与比较摘要只读显示，完整记录与空提交快捷入口只回报不可变控件键，禁用态不派发。 摘要悬停只由原生指针位置决定。文字按钮以正在显示的文档及阅读代次挂载，只报告同一 Info 控件键，宿主仍校验帧和可用性。"
+      "digest": "9e13554d1eb3f0f37744d0674907fb18e5aba9f534ae4b0e65d9b138ad9dc079",
+      "reason": "窄 Stash 工具栏保留最大化，范围菜单按原会话令牌和冻结选项提交 comparison.configure。布局不写栏数或侧栏设置。 父链接定位及复制、身份角色菜单均回传原快照动作键，不持有仓库和剪贴板。 等待与比较摘要只读显示，完整记录与空提交快捷入口只回报不可变控件键，禁用态不派发。 摘要悬停只由原生指针位置决定。标题旁复用原 Info 图标与无障碍名称，清空其悬停提示，以正在显示的文档及阅读代次挂载，只报告同一 Info 控件键，宿主仍校验帧和可用性。"
     },
     "internal/detailview/snapshot.go:New": {
       "kind": "execution",

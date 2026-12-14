@@ -305,7 +305,7 @@ Diff 的纵向偏移使用窗口逻辑点。相同布局恢复保存的偏移；
 
 `history.search` 可从本页完整的同范围载入历史重建普通文本结果。内存基线和匹配跨度属于运行时，默认没有缓存，换范围按已安装结果更新，重启按原查询独立读取，沿用 `appliedQuery` 与 `historyWindow`。展开信息沿用 `layout.panel` 的 `commit-info` 与页面的 `commitInfoOpen`，正文使用应用代码字体和大小。高亮由已应用的搜索条件与 `history.find` 的定位词派生，切页、切换提交或重启后按恢复的页面重新计算。父链接继续提交 `history.locate`。
 
-提交摘要旁的悬停按钮由当前摘要的指针位置及可用空间决定，默认隐藏，无设置或存档字段。切换文件、提交、标签或重启后从当前摘要重新计算。文字按钮和右侧 ⓘ 共用 `layout.panel` 的 `commit-info` 及 `visible`，查询 `ui.state.repositories[].pages[].commitInfoOpen`。展开状态属于标签，默认收起，同页切文件时保留，切回或重启直接安装已保存状态。
+提交摘要旁的悬停 ⓘ 由当前摘要的指针位置及可用空间决定，默认隐藏，无设置或存档字段。切换文件、提交、标签或重启后从当前摘要重新计算。两个 ⓘ 共用 `layout.panel` 的 `commit-info` 及 `visible`，查询 `ui.state.repositories[].pages[].commitInfoOpen`。展开状态属于标签，默认收起，同页切文件时保留，切回或重启直接安装已保存状态。
 
 双击可见标签与 `page.top` 共用页面阅读操作。历史及文件历史回到当前已载入列表的第一行，代码搜索和 Blame 回到各自结果顶部，Todo 回到条目列表顶部，工作区和固定比较回到文件列表顶部。标签详情将正文纵向偏移归零。回顶保留选择、筛选与文件正文，默认阅读位置为顶部。列表位置从 `ui.state.repositories[].pages[].reading` 查询，Todo 沿用该页的 `collaboration.ListScroll`。工作区直接保存和恢复阅读位置。
 

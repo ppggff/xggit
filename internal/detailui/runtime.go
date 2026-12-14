@@ -360,7 +360,9 @@ func (r *Runtime) RenderDetail(c *ui.Context, frame detailview.Snapshot) (Slots,
 				summary.Children(func() {
 					viewui.Typeface(ui.Text(c.Key("subject"), v.Subject).Selectable().Bold(), v.Font, v.FontSize).SingleLine().Ellipsis("…").MinWidth(0).Shrink(1).Tooltip(v.Message)
 					if over && summary.Bounds().W >= 120 && v.Info.Key != "" && !v.Info.Disabled {
-						if button(c.Key("inline-info"), v.Info, nil, v.DocumentID, v.ReadingVersion).Shrink(0).Clicked() {
+						inline := v.Info
+						inline.Tooltip = ""
+						if button(c.Key("inline-info"), inline, frame.Icon(inline.Icon), v.DocumentID, v.ReadingVersion).Clicked() {
 							emit(&report, v.Info.Key, "button")
 						}
 					}

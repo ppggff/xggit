@@ -34,6 +34,10 @@ func TestDetailSummaryHoverTogglesCommitInfo(t *testing.T) {
 	if !ok || inline.X < title.X+title.W || inline.X-title.X-title.W > 12 || inline.X >= fixed.X || len(a.commands.order) != roots {
 		t.Fatal("hover did not show the button immediately after the title", title, inline, fixed)
 	}
+	info, _ := tt.AccessByRole(ui.RoleButton, "完整信息")
+	if inline.W != fixed.W || info.Description != "" {
+		t.Fatal("inline info must use the same icon size without a tooltip", info)
+	}
 	click := func(box ui.Rect) {
 		t.Helper()
 		x, y := box.X+box.W/2, box.Y+box.H/2
@@ -52,6 +56,10 @@ func TestDetailSummaryHoverTogglesCommitInfo(t *testing.T) {
 	closeButton, ok := buttonBounds("收起信息")
 	if !ok || closeButton.X >= fixed.X {
 		t.Fatal("inline button did not update to match the open state", closeButton)
+	}
+	info, _ = tt.AccessByRole(ui.RoleButton, "收起信息")
+	if closeButton.W != fixed.W || info.Description != "" {
+		t.Fatal("expanded inline info must retain the icon without a tooltip", info)
 	}
 	tt.Move(10, 525)
 	tt.Frame()
