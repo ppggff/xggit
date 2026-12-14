@@ -181,7 +181,8 @@ func (a *App) verifyWorkingComment(ctx context.Context, repo *gitread.Repo, anch
 	return false, nil
 }
 
-func (a *App) openWorkingCommentLocation(s *session, p *page, target string, loc *commentLocationIntent) {
+func (a *App) openWorkingCommentLocation(v *readLifecycleIntent) {
+	s, p, target, loc := v.owner, v.origin, v.args.Target, v.commentLocation
 	repo, anchor := loc.repo, loc.anchor
 	thread := strings.TrimPrefix(target, "thread:")
 	e := a.commands.active
@@ -195,6 +196,15 @@ func (a *App) openWorkingCommentLocation(s *session, p *page, target string, loc
 				e.fail("comment_location_pending", "原位置暂不可核对，原页面保留")
 				return
 			}
+			location := anchor
+			if row.Status == "current" {
+				if anchor.Kind == "line" {
+					location.Path, location.Line, location.EndLine = row.Path, row.Line, row.End
+				}
+				if a.reuseCommentPage(v, location) {
+					return
+				}
+			}
 			q := newPage(repo, "未提交 · "+filepath.Base(repo.Path), "working")
 			q.scope = anchor.Source
 			if !workingcommentread.ValidScope(q.scope) {
@@ -207,8 +217,6 @@ func (a *App) openWorkingCommentLocation(s *session, p *page, target string, loc
 			if row.Status == "history" || row.Status == "legacy" {
 				view.HistoryOpen, view.HistoryThread = true, thread
 			} else if anchor.Kind == "line" {
-				location := anchor
-				location.Path, location.Line, location.EndLine = row.Path, row.Line, row.End
 				q.restoreFile = row.Path
 				q.pendingComment = &location
 				q.fullContext = true

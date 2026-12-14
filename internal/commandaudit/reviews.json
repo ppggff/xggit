@@ -4432,9 +4432,9 @@
       "reason": "G2b2a：限制明确none/favorite/filter/condition/scope/close-page，未知或空值不能默认视为不可撤销而隐去合同。"
     },
     "internal/app/app.go:*App.working": {
-      "digest": "1626afef5dce56923faae7305b34d36478a66e6156d86df3763659ef08a2cfe9",
+      "digest": "363274ff0ae81de5f443c4f3aecf49273cd286c1ce90557edf3ddcd333ee2808",
       "kind": "execution",
-      "reason": "H27：工作区页仍沿正式page创建事实安装，详情转具体原执行端口；不保nil loadFiles旧桥。 F1 2026-11-14: Create working page from explicit source.repo through existing page lifecycle."
+      "reason": "workspace.open 前台优先激活同工作树工作区标签，保留该页范围和阅读位置。新建页仍通过 addPage 和原详情读取执行。"
     },
     "internal/app/navigation.go:*App.stepVisit": {
       "digest": "98be66edad6e79f28415bd59db77f478341f77c153b5144ef681a9744c1efc60",
@@ -4807,9 +4807,9 @@
       "reason": "H20：正式消息快照克隆Parents；原Scene最终pose先归档，新开/换快照推进Session，换内容才清位置，同对象重开保留；恢复不用该命令。用可见页成员判断拒绝已关闭的消息目标。先检查目标属于原已载入页面，摘要仅登记读取意图，不发布缺失正文。"
     },
     "internal/app/app.go:*App.addPage": {
-      "digest": "ceca19b1842f5d4554a4ce67c63d99bf334cb0bc868abdf7cd90a0883bb0643d",
+      "digest": "5a9ef05922efd77bcee723eee55c96b4f3c216f5d68e35773c3f58fcf8e4ca3f",
       "kind": "execution",
-      "reason": "按原执行与原页验证是否允许创建及取得焦点。新页的选项与成员关系通过统一入口在 page.created 回执中安装。 5b：普通建页在原执行里显式指定追加和前台意图，不能申请工作树主槽。"
+      "reason": "建页与复用共用原执行的前台焦点检查，仍只在 page.created 回执中安装新页。"
     },
     "internal/app/navigator_recent_typed.go:*App.rebuildRecentTypedPage": {
       "digest": "fef981df756fa0aadcc92f8846ce206906609329bd93b171fdc3addb50782ebd",
@@ -8327,9 +8327,9 @@
       "reason": "H17: Accepts only the existing domain context set; a pure validation helper."
     },
     "internal/app/file_content.go:*fileContent.install": {
-      "digest": "ba66fcf56a82090b2855f8ff5f20a188b818fd9a8b5b30bb9cb1a3a8955d7ce0",
+      "digest": "a4dd4cf8c9ea2130b108d824f2b731a184d36066526e7caf8cd8fa0d5b07a1f7",
       "kind": "execution",
-      "reason": "Unified Todo comment index 2026-11-14: Explicit pending source line is mapped to loaded buffer, installed through existing read result and reveal delivery."
+      "reason": "文件安装仍消费当前文件的待定位锚点，选行步骤与已打开的 Diff 共用。恢复不重放定位命令。"
     },
     "internal/app/file_content.go:readFile": {
       "digest": "753e866f275f7b7402b9057fd961afaa7c5c64ef5b68f29caa2af979e6d4125b",
@@ -11862,9 +11862,9 @@
       "reason": "把已渲染控件产生的输入值加入回报。"
     },
     "internal/collaborationui/comments.go:*commentRenderer.node": {
-      "digest": "f064cd93559b582808c535bf35f948ccf0089dc008c21e706668640155b6f954",
+      "digest": "2466dbf6d357a53a07de107a6b6f59de326676b11c87e60ddd2ff328f0c29a76",
       "kind": "component",
-      "reason": "Input handoff 2026-11-15: Pass same UI-only observation to nested composer; existing detached semantic actions unchanged. Renders a distinct reopen icon and orders the status before author metadata, leaving existing topic and comment command targets intact. 2026-11-17 C1: Original non-windowed tree uses the shared comment controls and retains its existing child rendering."
+      "reason": "Input handoff 2026-11-15: Pass same UI-only observation to nested composer; existing detached semantic actions unchanged. Renders a distinct reopen icon and orders the status before author metadata, leaving existing topic and comment command targets intact. 2026-11-17 C1: Original non-windowed tree uses the shared comment controls and retains its existing child rendering. 递归树以共用回复线绘制函数表达直接父子层级，各层仍使用原评论 ID，折叠继续截断原子树。"
     },
     "internal/collaborationui/comments.go:commentTree": {
       "digest": "720c8c52870dec75093671f202ca060b09b6ba28d0bbdb38d0ad26008377f115",
@@ -11872,14 +11872,19 @@
       "reason": "Unified comments B: Pure detached ID/parent adjacency projection, rejecting cross-thread edges."
     },
     "internal/collaborationui/comments.go:iconButton": {
-      "digest": "592c63566c6757cb6baf4484369735180b4b0e1763df48fdd700be987f8b8d80",
+      "digest": "29d20b1dd38044733975c1286d669b306c41df82c940a0b6ace6579659f54fa5",
       "kind": "component",
-      "reason": "Comments visual refinement: Fixed 18 DIP labeled icons; hover/focus reveal retains geometry and keyboard access."
+      "reason": "Comments visual refinement: Fixed 18 DIP labeled icons; hover/focus reveal retains geometry and keyboard access. 共用图标尺寸作为回复线的对齐基准，按钮身份、动作和悬停逻辑保持。"
+    },
+    "internal/collaborationui/comments.go:threadInset": {
+      "digest": "63dfd54f67bf0719e98688f0f91c4a6e0eb21a8af3948ba364dc47bd598c7ca6",
+      "kind": "component",
+      "reason": "仅根据紧凑显示选项计算标题下内容缩进，无业务状态访问。"
     },
     "internal/collaborationui/comments.go:renderComments": {
-      "digest": "37657e3b0e7c1ee51e4af049ebefb78ca5f84df6d79afb78b6d525ebca66bd2f",
+      "digest": "9c7250abfe257d39ae4d45926280c676fda7c9dd3f115c8364c2a679dfaba9bd",
       "kind": "component",
-      "reason": "已有首条行内编辑器时省略空态，不影响草稿输入交接和发布。"
+      "reason": "已有首条行内编辑器时省略空态，不影响草稿输入交接和发布。 紧凑话题在标题下增加内容缩进，只改变布局，原评论树和草稿报告保持。"
     },
     "internal/collaborationui/comments.go:discussionPreludeBody": {
       "digest": "892c87a86677cf8007edc9027d0780a0f3b49f19fd7bca9bc1cf50757436e3d3",
@@ -11957,9 +11962,9 @@
       "reason": "P2 A: original taskRepo coordination retained; verify captured worker binding executor/source against independent configured identity before Git reads. Publish only for current page/config/refs/OIDs/refresh epoch; no saved sidebar range changes. Stable serialized executor configuration excludes SSH private transport/control handles; changed public configuration remains invalidating. Reads the branch on this Todo page before launching its existing guarded Git read. 启动前捕获已打开的仓库及 Todo 页实例，交付时复核同一实例和索引键再写匹配集。"
     },
     "internal/app/collaboration_index.go:*App.openCollaborationLocation": {
-      "digest": "69c29062ac75a99eacdf7e460f9388cfb1ded9dd7826c7814a1b774975d33787",
+      "digest": "3927acfe775be5a006e786adbef662d8a1876b3890acd9d6015befa9c99203b7",
       "kind": "execution",
-      "reason": "Todo 固定来源沿原定位执行打开目标。合并提交保留已选父提交；固定文件行使用现有正文定位和讨论面板，普通 Diff 行保持原定位。切页和恢复不重放发布。"
+      "reason": "comment.locate 先核对原定位目标和工作树，再匹配现有页面。未命中时保留原提交读取和建页路径。"
     },
     "internal/collaborationui/todo_metadata.go:todoColumns": {
       "digest": "bcedf2b0cceeb0f55797ebac217e0e6c0f3ca7c6eac07d73824116b2cc0b0551",
@@ -12022,9 +12027,9 @@
       "reason": "Unified Todo comment index 2026-11-14: Pure line mapping and deeply cloned comment projection values; no native callback or business owner crosses document boundary."
     },
     "internal/collaborationui/comments.go:RenderInline": {
-      "digest": "3d33368bdf6d163084877d510d6b751d7d5f2204cae37d9454318d889a5f65aa",
+      "digest": "aa37e62141db967504b4499f3f6dec3f511c3008404c24d41caf777500969d2a",
       "kind": "component",
-      "reason": "行内控件只返回本次输入与阅读姿态，场景由正文注释原帧标识。 旧像素快照的已展开行评优先处理纵向滚轮，原有 scroll 命令继续接收位置，原草稿及发布路径保持独立。"
+      "reason": "行内控件只返回本次输入与阅读姿态，场景由正文注释原帧标识。 旧像素快照的已展开行评优先处理纵向滚轮，原有 scroll 命令继续接收位置，原草稿及发布路径保持独立。 按内容高度及对称留白测量短讨论，较长评论仍有高度上限。编辑、滚动、恢复和窗口化选择沿原组件状态。"
     },
     "internal/app/collaboration_anchors.go:collaborationDraftTarget": {
       "digest": "0b56173248f717f234520bb3379b9fa71cd5059101014010b8f8e188d9aedf15",
@@ -12137,14 +12142,14 @@
       "reason": "Retains only the mounted outgoing editor with the same document and typed anchor during the reading transition."
     },
     "internal/collaborationui/comments.go:*commentRenderer.comment": {
-      "digest": "d7070d7b062f1c087c16813dd9d210747b6416a4f6d9321c935adbff24ca2ca2",
+      "digest": "5ffdb85ca95af51d87c89f19e3c173dcfc8d4e0e97ec7ceb8e5bfc0d518d714a",
       "kind": "component",
-      "reason": "作者和时间优先，点击时间发出基于原评论 ID 的 clipboard.copy，话题复制、回复和修订动作保持分离。"
+      "reason": "按父评论箭头可见下沿留白，竖线起点受容器高度限制，仅读取折叠状态和子项数量。"
     },
     "internal/collaborationui/comments.go:*commentRenderer.header": {
-      "digest": "544a645b6e43c48c1b2f4dbbaa3877524dde1052fcfc4cc8cccaa1f8697bc051",
+      "digest": "c87d416fd9643f52db29430769f307e6364cee80be692e4653110be1806ba35f",
       "kind": "component",
-      "reason": "只有首条紧凑评论编辑中省去重复话题数和新增入口，折叠仍沿用原场景意图。"
+      "reason": "讨论标题使用与作者相同的按钮间距和单行省略，展开与历史评论仍发出 collaboration.view。"
     },
     "internal/collaborationui/comments.go:*commentRenderer.linkedTodo": {
       "digest": "73d6db6a2b6b835158eebad589954f18a5d2ed61b12291589e48009b0f128bd0",
@@ -12166,10 +12171,10 @@
       "kind": "component",
       "reason": "虚拟化讨论使用相同的首条草稿空态规则，原话题和编辑行身份不变。"
     },
-    "internal/collaborationui/discussion_list.go:drawDiscussionBranches": {
-      "digest": "52b6b317c7d3523820e96e9693a6ffb8c035b309a822a1fc9e27896dcd8b6c41",
+    "internal/collaborationui/discussion_list.go:drawReplyGuides": {
+      "digest": "56aa25fa53844a6a0ba8bff13c67bdce932b5312170613f24b2bf2b5eebeaac4",
       "kind": "component",
-      "reason": "C1: Paints direct-parent line fragments from the detached topology only."
+      "reason": "两种列表共用回复线端点间距，按子项折叠箭头的可见左缘与父项竖线留白对齐，只绘制路径。"
     },
     "internal/collaborationui/discussion_list.go:drawDiscussionFrame": {
       "digest": "fb2d574c9658f3086b18e7b15ebd98eb640602a8f95584599d01a0d80a50188d",
@@ -12182,9 +12187,9 @@
       "reason": "Matches an existing editor only on an interactive discussion. An aggregated source link cannot acquire input ownership."
     },
     "internal/collaborationui/discussion_list.go:renderWindowedDiscussion": {
-      "digest": "0ecc0d7cb937491c1433adcfb84b1905acbda23c428ea290d85b1655d0ad21f7",
+      "digest": "1168601d1c4559e82e6160f63e35ab788e181da16da7a44bd6ef8c47bf641c01",
       "kind": "component",
-      "reason": "Native List preserves focused rows, logical reading and natural inline height. Renders the cached prelude body and emits only the same view and discussion proposals. 第 6 步：复用既有虚拟滚动绘制引用行，将选择和编辑提案交原宿主。 长讨论按消息身份恢复列表，逐行绘制沿用原草稿与讨论命令。 只有嵌在 Diff 内的已展开讨论截获纵向滚轮，继续按对应评论行键报告阅读位置。 空态及无障碍标签使用窗口语言，阅读位置及报告沿用原列表合同。"
+      "reason": "Native List preserves focused rows, logical reading and natural inline height. Renders the cached prelude body and emits only the same view and discussion proposals. 第 6 步：复用既有虚拟滚动绘制引用行，将选择和编辑提案交原宿主。 长讨论按消息身份恢复列表，逐行绘制沿用原草稿与讨论命令。 只有嵌在 Diff 内的已展开讨论截获纵向滚轮，继续按对应评论行键报告阅读位置。 空态及无障碍标签使用窗口语言，阅读位置及报告沿用原列表合同。 窗口化列表按卡片自然高度计算短批注，紧凑内容缩进并复用回复线。保持原阅读锚点、滚动拦截和动作报告。"
     },
     "internal/collaborationui/working_history.go:renderWorkingCommentHistory": {
       "digest": "c35961419c6ecdb121d347dbd7e8f3165ab47856003168e578de8a6e30880ba6",
@@ -13970,6 +13975,21 @@
       "kind": "component",
       "reason": "只读取同一次构建中仍有效的行布局矩形，缺失或失效时返回空矩形，不接触页面或仓库状态。",
       "digest": "458fa3c1992b387cedd9c80db1756f494ceb96e8248aabb1cc50f1b4a3f77896"
+    },
+    "internal/app/collaboration_index.go:*App.reuseCommentPage": {
+      "digest": "a300bd295807a83f4f45249f02d086a934d9c8d7f92f3ad652af9840023abb9a",
+      "kind": "execution",
+      "reason": "仅在原执行仍有前台焦点且已安装内容与评论位置匹配时，通过 page.activated 回执选择目标、展开讨论并定位行。沿用目标页阅读和讨论状态。"
+    },
+    "internal/app/file_content.go:*App.revealCommentLine": {
+      "digest": "ca8e6c158c8c3aba6d71129deb1abebc6484b22979dac6eb11ce4bda03725096",
+      "kind": "execution",
+      "reason": "仅在文件安装或评论定位回执内按 Diff 侧别映射行并安装阅读选区和 reveal 版本。"
+    },
+    "internal/collaborationui/comments.go:*commentRenderer.commentContent": {
+      "digest": "fe925b8e784e6b7619626540369e6829ed723b7661d45bb10a37088ec3e899b8",
+      "kind": "component",
+      "reason": "按统一缩进对齐作者、正文与编辑框，已解决标记跟随时间。折叠、复制、编辑与回复仍按原评论身份发送动作。"
     }
   },
   "commands": {

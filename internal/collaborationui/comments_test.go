@@ -92,8 +92,8 @@ func TestReplyComposerFollowsDirectParent(t *testing.T) {
 	tt.Frame()
 	badge, badgeOK := tt.Find("已解决")
 	author, authorOK := tt.Find("Root author")
-	if !badgeOK || !authorOK || badge.X >= author.X {
-		t.Fatal("resolved marker should precede the author", badge, author)
+	if !badgeOK || !authorOK || badge.X <= author.X {
+		t.Fatal("resolved marker should follow the author", badge, author)
 	}
 }
 func TestTodoNativeTableCheckboxDoesNotSelectOtherRow(t *testing.T) {
@@ -190,22 +190,116 @@ func TestNewTodoFormLayoutAndActions(t *testing.T) {
 }
 
 func TestInlineHeightTracksContentAndCollapse(t *testing.T) {
-	m := treeFixture()
-	var height float32
-	tt := ui.NewTester(func(c *ui.Context) { _, height = RenderInline(c, m) }, 500, 320)
-	for range 4 {
-		tt.Frame()
+	for _, mode := range []string{"complete", "windowed"} {
+		t.Run(mode, func(t *testing.T) {
+			m := treeFixture()
+			m.VirtualDiscussion = mode == "windowed"
+			height := inlineDiscussionEstimatedHeight
+			tt := ui.NewTester(func(c *ui.Context) {
+				ui.Column(c).Height(height).FillWidth().Label("annotation slot").Children(func() {
+					_, height = RenderInline(c, m)
+				})
+			}, 500, 380)
+			for range 4 {
+				tt.Frame()
+			}
+			if height <= inlineDiscussionEstimatedHeight || height > inlineDiscussionMaxHeight {
+				t.Fatal("invalid measured discussion", height)
+			}
+			m.Expanded = false
+			for range 4 {
+				tt.Frame()
+			}
+			slot, hasSlot := tt.Find("annotation slot")
+			header, hasHeader := tt.Find("展开评论组件")
+			top := header.Y - slot.Y
+			bottom := slot.Y + slot.H - header.Y - header.H
+			if !hasSlot || !hasHeader || slot.H >= inlineDiscussionEstimatedHeight ||
+				top < discussionOuterInset || bottom < discussionOuterInset || math.Abs(float64(top-bottom)) > 1 {
+				t.Fatalf("collapsed annotation must fit and have symmetric spacing: slot=%v header=%v gaps=%v/%v", slot, header, top, bottom)
+			}
+		})
 	}
-	expanded := height
-	if expanded <= 52 || expanded > 320 {
-		t.Fatal("invalid measured discussion", expanded)
-	}
-	m.Expanded = false
-	for range 4 {
-		tt.Frame()
-	}
-	if height != 52 {
-		t.Fatal("collapsed annotation leaves blank code gap", height)
+}
+
+func TestInlineCommentBodyAndReplyGuideGeometry(t *testing.T) {
+	for _, mode := range []string{"complete", "windowed"} {
+		t.Run(mode, func(t *testing.T) {
+			m := treeFixture()
+			m.VirtualDiscussion = mode == "windowed"
+			m.Comments = m.Comments[:2]
+			m.Comments[0].Actor = collaboration.Actor{ID: "parent", Name: "Parent author"}
+			m.Comments[1].Actor = collaboration.Actor{ID: "reply", Name: "Reply author"}
+			height := inlineDiscussionEstimatedHeight
+			theme := ui.DarkTheme()
+			theme.Border = ui.Hex("#ff00ff")
+			tt := ui.NewTester(func(c *ui.Context) {
+				c.SetTheme(theme)
+				ui.Column(c).Height(height).FillWidth().Children(func() {
+					_, height = RenderInline(c, m)
+				})
+			}, 500, 360)
+			tt.SetScale(2)
+			for range 4 {
+				tt.Frame()
+			}
+			parent, hasParent := tt.Find("Parent author")
+			reply, hasReply := tt.Find("Reply author")
+			title, hasTitle := tt.Find("评论 · 1 个话题")
+			parentBody, hasParentBody := tt.Find("Root content")
+			replyBody, hasReplyBody := tt.Find("Child A")
+			if !hasParent || !hasReply || !hasTitle || !hasParentBody || !hasReplyBody ||
+				parent.X-title.X != commentReplyIndent || parentBody.X != parent.X ||
+				replyBody.X != reply.X || reply.X-parent.X != commentReplyIndent {
+				t.Fatalf("body and reply indentation: title=%v parent=%v %v reply=%v %v", title, parent, parentBody, reply, replyBody)
+			}
+			img := tt.Image()
+			// Each connector ends within the indent, centered on the reply's
+			// disclosure button. Its last-child vertical segment stops there.
+			replyToggleX := reply.X - commentIconSize - 2
+			y := int(2 * (reply.Y + reply.H/2))
+			isGuide := func(x, y int) bool {
+				color := img.RGBAAt(x, y)
+				return int(color.R)-int(color.G) > 55 && int(color.B)-int(color.G) > 55
+			}
+			end := int(2 * (replyToggleX - 5))
+			if !isGuide(end, y-1) && !isGuide(end, y) && !isGuide(end, y+1) {
+				t.Fatal("reply connector does not meet the header center", reply, replyToggleX)
+			}
+			gutter := int(2 * (replyToggleX - commentReplyIndent + commentIconSize/2))
+			// Measure the visible gap from each chevron to its guide at 2x.
+			parentY := int(2 * (parent.Y + parent.H/2))
+			tip, start := parentY, parentY
+			for i := parentY; i < parentY+28; i++ {
+				if isGuide(gutter, i) || isGuide(gutter-1, i) {
+					start = i
+					break
+				}
+				if img.RGBAAt(gutter, i).G > 75 {
+					tip = i
+				}
+			}
+			stop, edge := end, end
+			for i := end; i < end+30; i++ {
+				for j := y - 6; j <= y+6; j++ {
+					if isGuide(i, j) {
+						stop = i
+					} else if img.RGBAAt(i, j).G > 75 && edge == end {
+						edge = i
+					}
+				}
+			}
+			if tip <= parentY || start <= tip || edge <= stop || math.Abs(float64((start-tip)-(edge-stop))) > 1 {
+				t.Fatalf("unequal visible guide gaps: top=%d right=%d", start-tip-1, edge-stop-1)
+			}
+			bodyY := int(2 * (parentBody.Y + parentBody.H/2))
+			if !isGuide(gutter, bodyY) && !isGuide(gutter-1, bodyY) {
+				t.Fatal("reply connector missing beside parent body")
+			}
+			if isGuide(gutter, y+8) || isGuide(gutter-1, y+8) {
+				t.Fatal("last reply connector extends below the header")
+			}
+		})
 	}
 }
 
@@ -271,8 +365,8 @@ func TestWindowedInlineHeightAndInput(t *testing.T) {
 	for range 4 {
 		tt.Frame()
 	}
-	if height != 52 {
-		t.Fatal("collapsed annotation did not return to its 52 DIP minimum", height)
+	if height >= inlineDiscussionEstimatedHeight {
+		t.Fatal("collapsed annotation retained the expanded minimum height", height)
 	}
 }
 

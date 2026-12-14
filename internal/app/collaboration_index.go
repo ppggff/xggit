@@ -146,7 +146,7 @@ func (a *App) openCollaborationLocation(v *readLifecycleIntent) error {
 		return nil
 	}
 	if isWorkingComment(anchor) {
-		a.openWorkingCommentLocation(s, p, target, loc)
+		a.openWorkingCommentLocation(v)
 		return nil
 	}
 	if (anchor.Kind == "comparison" || anchor.Kind == "line") && fixedFileRevision(anchor.New) {
@@ -154,6 +154,9 @@ func (a *App) openCollaborationLocation(v *readLifecycleIntent) error {
 	}
 	if anchor.OID == "" {
 		return fmt.Errorf("该条目没有关联提交")
+	}
+	if a.reuseCommentPage(v, anchor) {
+		return nil
 	}
 	repo := p.repo
 	a.taskRepo(&p.sourceJob, repo, "comment-location", func(ctx context.Context) (func(), error) {
@@ -214,4 +217,69 @@ func (a *App) openCollaborationLocation(v *readLifecycleIntent) error {
 		}, nil
 	})
 	return nil
+}
+
+// Match the installed document, including the side and text of a line comment.
+// The verified worktree location may have moved since the thread was created.
+func (a *App) reuseCommentPage(v *readLifecycleIntent, location collaboration.Anchor) bool {
+	s, loc := v.owner, v.commentLocation
+	if !a.canActivateDestination(v) {
+		return false
+	}
+	matches := func(q *page) bool {
+		if q.repo.Location() != loc.repo.Location() || q.restore != nil || q.loadingSnapshot ||
+			q.selectionPending || q.detailJob.busy || q.fileJob.busy || q.detailsHidden || q.todo != nil {
+			return false
+		}
+		if location.Kind != "line" {
+			return sameCollaborationAnchor(collaborationAnchor(q), location)
+		}
+		if q.preview != 0 || !q.hasDiff() || q.currentPath != location.Path {
+			return false
+		}
+		fresh, err := collaborationLineAnchor(q, location.Side, location.Line, location.EndLine)
+		if err != nil {
+			return false
+		}
+		if location.Worktree != "" {
+			return fresh.Worktree == location.Worktree && fresh.Source == location.Source && fresh.Context == location.Context
+		}
+		return sameCollaborationAnchor(fresh, location)
+	}
+	dest := v.focus
+	if !matches(dest) {
+		dest = nil
+		for _, q := range s.pages.All() {
+			if matches(q) {
+				dest = q
+				break
+			}
+		}
+	}
+	if dest == nil {
+		return false
+	}
+	plan, err := a.preparePageOpen(s, v.origin, pageOpenPlan{destination: dest, activate: true})
+	if err != nil {
+		a.commands.active.fail("invalid_target", err.Error())
+		return true
+	}
+	before := a.lifecycleValue(s, v.origin, v.origin.repo, "reading")
+	after := a.lifecycleValue(s, dest, dest.repo, "activated")
+	a.publishReadLifecycle(a.commands.active, "page.activated", before, after, func() {
+		plan.install()
+		view := dest.collaborationValue()
+		view.Thread = strings.TrimPrefix(v.args.Target, "thread:")
+		if location.Kind == "line" {
+			if view.Expanded == nil {
+				view.Expanded = make(map[string]bool)
+			}
+			view.Expanded[anchorEditor(loc.anchor)] = true
+			a.revealCommentLine(dest, location.Side, location.Line)
+		} else {
+			view.Open = true
+		}
+		dest.installCollaborationView(view)
+	})
+	return true
 }

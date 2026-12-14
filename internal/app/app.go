@@ -1453,6 +1453,11 @@ func (a *App) switchWorktree(s *session, path string, activation ...bool) {
 		}, nil
 	})
 }
+func (a *App) canActivateDestination(v *readLifecycleIntent) bool {
+	s := v.owner
+	return v.activate && a.current() == s && s.current() == v.focus && v.focus.selected.revision == v.focusSelection && v.focus.matchRow == v.focusMatchRow && s.locateJob.seq == v.focusLocate && s.workJob.seq == v.focusWork && s.recentJob.seq == v.focusRecent
+}
+
 func (a *App) addPage(s *session, p *page) bool {
 	activate := true
 	var origin *page
@@ -1463,7 +1468,7 @@ func (a *App) addPage(s *session, p *page) bool {
 			return false
 		}
 		origin = v.origin
-		activate = v.activate && a.current() == s && s.current() == v.focus && v.focus.selected.revision == v.focusSelection && v.focus.matchRow == v.focusMatchRow && s.locateJob.seq == v.focusLocate && s.workJob.seq == v.focusWork && s.recentJob.seq == v.focusRecent
+		activate = a.canActivateDestination(v)
 	}
 	plan, err := a.preparePageOpen(s, origin, pageOpenPlan{destination: p, create: true, activate: activate})
 	if err != nil {
@@ -1487,6 +1492,18 @@ func (a *App) working(s *session, source *page) {
 		return
 	}
 
+	if v := a.commands.active.lifecycle; a.canActivateDestination(v) {
+		if source.kind == "working" {
+			a.activateLifecyclePage(s, source)
+			return
+		}
+		for _, existing := range s.pages.All() {
+			if existing.kind == "working" && existing.repo.Location() == source.repo.Location() {
+				a.activateLifecyclePage(s, existing)
+				return
+			}
+		}
+	}
 	p := newPage(source.repo, "未提交 · "+filepath.Base(source.repo.Path), "working")
 	p.scope = "unstaged"
 	p.comparison.Scope = p.scope

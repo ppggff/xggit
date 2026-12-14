@@ -45,7 +45,7 @@ func TestCollaborationTypedAnchorsIndexAndLocation(t *testing.T) {
 	collabRun(t, a, q, "collaboration.view", collaboration.Request{Kind: "tag", Target: "comment"})
 	readRun(t, a, wait, "comment.locate", uiCommandArgs{Target: "thread:" + result.ID})
 	dest := a.current().current()
-	if dest == p || dest == q || dest.commit.OID != anchor.OID {
+	if dest != p || !dest.collaboration.Open || dest.commit.OID != anchor.OID {
 		t.Fatal("source navigation failed")
 	}
 	if p.queryText != original.SearchText || p.currentPath != original.CurrentPath {
@@ -60,6 +60,12 @@ func TestCollaborationWorkingLocationAndStalePublish(t *testing.T) {
 	}
 	readRun(t, a, wait, "workspace.open", uiCommandArgs{})
 	w := a.current().current()
+	readRun(t, a, wait, "page.activate", uiCommandArgs{Page: p.id})
+	readRun(t, a, wait, "workspace.open", uiCommandArgs{})
+	readRun(t, a, wait, "workspace.open", uiCommandArgs{})
+	if a.current().current() != w || a.current().pages.Len() != 2 {
+		t.Fatal("repeated workspace.open created another tab")
+	}
 	v := wait(collabRun(t, a, w, "collaboration.view", collaboration.Request{Kind: "toggle"}))
 	if v.Status != "completed" {
 		t.Fatal(v.Error)
@@ -89,7 +95,7 @@ func TestCollaborationWorkingLocationAndStalePublish(t *testing.T) {
 	json.Unmarshal(b, &result)
 	readRun(t, a, wait, "comment.locate", uiCommandArgs{Target: "thread:" + result.ID})
 	dest := a.current().current()
-	if dest.kind != "working" || dest.currentPath != "other.txt" {
+	if dest != w || !dest.collaboration.Expanded[key] || dest.currentPath != "other.txt" {
 		t.Fatal("expected live worktree location", dest.kind, dest.currentPath)
 	}
 	readRun(t, a, wait, "page.activate", uiCommandArgs{Page: w.id})
@@ -377,7 +383,7 @@ func TestCollaborationLineCreationAndBranchFilter(t *testing.T) {
 	}
 	readRun(t, a, wait, "comment.locate", uiCommandArgs{Target: "thread:" + result.ID})
 	dest := a.current().current()
-	if dest.currentPath != "other.txt" || !dest.hasDiff() {
+	if dest != p || !dest.collaboration.Expanded[anchorEditor(anchor)] || dest.currentPath != "other.txt" || !dest.hasDiff() {
 		t.Fatal("line source not restored", dest.currentPath)
 	}
 	if len(dest.fileBodyReadingValue().Diff.Sides[1].Selections) == 0 {
@@ -461,7 +467,7 @@ func TestCollaborationComparisonAnchorRoundTrip(t *testing.T) {
 	json.Unmarshal(b, &result)
 	readRun(t, a, wait, "comment.locate", uiCommandArgs{Target: "thread:" + result.ID})
 	dest := a.current().current()
-	if dest.comparison.Old != old || dest.comparison.New != next {
+	if dest != q || dest.comparison.Old != old || dest.comparison.New != next {
 		t.Fatal(dest.comparison)
 	}
 	if !dest.collaboration.Open {

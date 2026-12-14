@@ -27,7 +27,7 @@ var commentIcons = map[string]*ui.SVG{
 }
 
 func iconButton(c *ui.Context, key, label, icon string, visible bool) ui.Element {
-	b := ui.ButtonBase(c.Key(key)).Size(18, 18).Shrink(0).Radius(3).Role(ui.RoleButton).Label(label).Tooltip(label)
+	b := ui.ButtonBase(c.Key(key)).Size(commentIconSize, commentIconSize).Shrink(0).Radius(3).Role(ui.RoleButton).Label(label).Tooltip(label)
 	if !visible && !b.FocusVisible() {
 		b.Opacity(0)
 	}
@@ -35,6 +35,24 @@ func iconButton(c *ui.Context, key, label, icon string, visible bool) ui.Element
 		b.Background(c.Theme().SurfaceHover)
 	}
 	return b.Children(func() { ui.Icon(c, commentIcons[icon]).Size(12, 12).TextColor(c.Theme().TextMuted) })
+}
+
+const (
+	commentIconSize    float32 = 18
+	commentThreadInset         = commentReplyIndent
+	commentBodyInset           = commentIconSize + 2
+	commentReplyIndent         = commentBodyInset
+	// The down chevron is wider than it is tall. Offset its lower tip
+	// relative to the left edge of the same glyph on the reply row.
+	replyGuideGap float32 = 3
+	replyGuideTop         = replyGuideGap - 1.5
+)
+
+func threadInset(m Model) float32 {
+	if m.Compact {
+		return commentThreadInset
+	}
+	return 0
 }
 
 type commentRenderer struct {
@@ -80,7 +98,7 @@ func renderComments(c *ui.Context, m Model, inputRuntime *InputRuntime) ([]Actio
 			return
 		}
 		for _, th := range m.Threads {
-			ui.Column(c.Key(th.ID)).FillWidth().MinWidth(0).Padding(1, 0).Children(func() {
+			ui.Column(c.Key(th.ID)).FillWidth().MinWidth(0).Padding(1, 0, 1, threadInset(m)).Children(func() {
 				r.node(c, th, th.Root, 0, map[string]bool{})
 				for _, id := range th.TodoIDs {
 					if id == m.Selected {
@@ -114,22 +132,13 @@ func (r *commentRenderer) node(c *ui.Context, th collaboration.Thread, id string
 
 		if !folded {
 			for i, child := range children {
-				last := i == len(children)-1
+				var continuation uint64
+				if i < len(children)-1 {
+					continuation = 1
+				}
 				ui.Row(c.Key("branch" + child)).FillWidth().MinWidth(0).Children(func() {
-					ui.Box(c).Width(16).Shrink(0).FillHeight().Draw(func(p *ui.Painter, rect ui.Rect) {
-						end := rect.Y + rect.H
-						if last {
-							end = rect.Y + 7
-						}
-						var path ui.Path
-						path.MoveTo(rect.X+9, rect.Y)
-						path.LineTo(rect.X+9, end)
-						path.MoveTo(rect.X+9, rect.Y+7)
-						path.QuadTo(rect.X+9, rect.Y+11, rect.X+13, rect.Y+11)
-						path.LineTo(rect.X+16, rect.Y+11)
-						color := c.Theme().Border
-						color.A = uint8(float32(color.A) * 0.9)
-						p.StrokePath(&path, 1, color)
+					ui.Box(c).Width(commentReplyIndent).Shrink(0).FillHeight().Draw(func(p *ui.Painter, rect ui.Rect) {
+						drawReplyGuides(p, rect, c.Theme().Border, 1, continuation, 0, 0)
 					})
 					ui.Column(c).Grow(1).MinWidth(0).Children(func() { r.node(c, th, child, depth+1, seen) })
 				})
@@ -149,7 +158,7 @@ func (r *commentRenderer) prelude(c *ui.Context, body string) {
 
 func (r *commentRenderer) header(c *ui.Context) {
 	m := r.model
-	ui.Row(c).FillWidth().Gap(6).Children(func() {
+	ui.Row(c).FillWidth().Gap(2).Children(func() {
 		title := m.Text("评论")
 		icon, label := "right", m.Text("展开评论组件")
 		if m.Expanded {
@@ -165,7 +174,8 @@ func (r *commentRenderer) header(c *ui.Context) {
 			ui.Text(c, title+" · "+m.Text("草稿")).FontSize(11).TextColor(c.Theme().TextMuted).SingleLine().Ellipsis("…").MinWidth(0).Shrink(1)
 			return
 		}
-		ui.Text(c, fmt.Sprintf(m.Text("%s · %d 个话题"), title, len(m.Threads))).FontSize(11).TextColor(c.Theme().TextMuted)
+		ui.Text(c, fmt.Sprintf(m.Text("%s · %d 个话题"), title, len(m.Threads))).
+			FontSize(11).TextColor(c.Theme().TextMuted).SingleLine().Ellipsis("…").MinWidth(0).Shrink(1)
 		if m.NewTarget != "" && iconButton(c, "new-topic", m.Text("新建话题"), "plus", true).Clicked() {
 			r.emit("composer.start", Input{})
 		}
@@ -199,6 +209,22 @@ func (r *commentRenderer) linkedTodo(c *ui.Context, id string) {
 }
 
 func (r *commentRenderer) comment(c *ui.Context, th collaboration.Thread, co collaboration.Comment, children []string) {
+	container := ui.Column(c).FillWidth().MinWidth(0)
+	if !r.model.Collapsed[co.ID] && len(children) > 0 {
+		container.Draw(func(p *ui.Painter, rect ui.Rect) {
+			x := rect.X + commentIconSize/2
+			var path ui.Path
+			path.MoveTo(x, min(rect.Y+commentIconSize+replyGuideTop, rect.Y+rect.H))
+			path.LineTo(x, rect.Y+rect.H)
+			color := c.Theme().Border
+			color.A = uint8(float32(color.A) * 0.9)
+			p.StrokePath(&path, 1, color)
+		})
+	}
+	container.Children(func() { r.commentContent(c, th, co, children) })
+}
+
+func (r *commentRenderer) commentContent(c *ui.Context, th collaboration.Thread, co collaboration.Comment, children []string) {
 	m := r.model
 	id := co.ID
 	origin, readOnly := r.model.WorkingOrigins[th.ID]
@@ -213,9 +239,6 @@ func (r *commentRenderer) comment(c *ui.Context, th collaboration.Thread, co col
 			}
 			if iconButton(c, "fold", label, icon, true).Clicked() {
 				r.emit("collaboration.view", Input{Kind: "collapse", Target: id, Status: fmt.Sprint(!folded)})
-			}
-			if th.Resolved && id == th.Root {
-				ui.Text(c, m.Text("已解决")).FontSize(10).TextColor(c.Theme().TextMuted).Padding(1, 5).Radius(3).Background(c.Theme().SurfaceHover).Border(1, c.Theme().Border)
 			}
 			name := m.CommentAuthor(co)
 			if co.Actor.Kind == "agent" {
@@ -247,6 +270,9 @@ func (r *commentRenderer) comment(c *ui.Context, th collaboration.Thread, co col
 				}
 			} else if date != "" {
 				ui.Text(c, date).FontSize(10).TextColor(c.Theme().TextMuted).SingleLine().Shrink(0).Tooltip(full)
+			}
+			if th.Resolved && id == th.Root {
+				ui.Text(c, m.Text("已解决")).FontSize(10).TextColor(c.Theme().TextMuted).Padding(1, 5).Radius(3).Background(c.Theme().SurfaceHover).Border(1, c.Theme().Border)
 			}
 			if r.model.Compact && id == th.Root {
 				if copy, clicked := numberButton(c, m, th.PublicNumber, "话题", "thread-number", th.ID, true); clicked {
@@ -320,12 +346,14 @@ func (r *commentRenderer) comment(c *ui.Context, th collaboration.Thread, co col
 			if co.Retracted {
 				body = m.Text("评论已撤回")
 			}
-			ui.Text(c, body).Selectable().Padding(0, 22).FillWidth()
+			ui.Column(c).FillWidth().MinWidth(0).Padding(2, 10, 4, commentBodyInset).Children(func() {
+				ui.Text(c, body).Selectable().FillWidth().MinWidth(0)
+			})
 		}
 	})
 
 	if matchesComposer(r.model, th, id) {
-		ui.Column(c).FillWidth().Padding(2, 22).Children(func() {
+		ui.Column(c).FillWidth().Padding(2, 10, 2, commentBodyInset).Children(func() {
 			editor := r.model
 			editor.EditorLabel = fmt.Sprintf(m.Text("回复 · %s"), m.CommentAuthor(co))
 			if editor.Publish == "comment.edit" {
@@ -374,8 +402,11 @@ func discussionPreludeBody(m Model) string {
 	return entry.Body
 }
 
-const inlineDiscussionMinHeight float32 = 52
-const inlineDiscussionMaxHeight float32 = 320
+const (
+	inlineDiscussionEstimatedHeight float32 = 52
+	inlineDiscussionMaxHeight       float32 = 320
+	discussionOuterInset            float32 = 8
+)
 
 // RenderInline uses the same comment component, measuring its natural content
 // height so short discussions do not leave fixed blank blocks between code lines.
@@ -385,7 +416,7 @@ func RenderInline(c *ui.Context, m Model, inputs ...*InputRuntime) ([]Action, fl
 	inputRuntime.begin(m)
 	c = c.Key(m.Scene)
 	root := ui.Column(c).Fill().MinHeight(0)
-	height := ui.Local(root, "inline-height", func() float32 { return inlineDiscussionMinHeight })
+	height := ui.Local(root, "inline-height", func() float32 { return inlineDiscussionEstimatedHeight })
 	// Existing pixel positions still restore with the renderer that produced
 	// them. In a mounted annotation keep a single composer and list identity.
 	windowed := ui.Local(root, "inline-windowed", func() bool {
@@ -413,9 +444,9 @@ func RenderInline(c *ui.Context, m Model, inputs ...*InputRuntime) ([]Action, fl
 	*expanded = m.Expanded
 	actions := []Action{}
 	root.Children(func() {
-		ui.Scroll(c).TrackScroll(scroll).Fill().Padding(8, 10).Children(func() {
+		ui.Scroll(c).TrackScroll(scroll).Fill().Padding(discussionOuterInset, 10).Children(func() {
 			ui.Column(c).FillWidth().MinWidth(0).Draw(func(_ *ui.Painter, rect ui.Rect) {
-				h := min(inlineDiscussionMaxHeight, max(inlineDiscussionMinHeight, rect.H+16))
+				h := min(inlineDiscussionMaxHeight, rect.H+2*discussionOuterInset)
 				if h != *height {
 					*height = h
 					c.Invalidate()

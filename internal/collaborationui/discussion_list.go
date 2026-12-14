@@ -211,7 +211,7 @@ func renderWindowedDiscussion(c *ui.Context, root ui.Element, m Model, input *In
 		state.anchor.Row(c, i)
 		row := plan.rows[i]
 		if row.kind == discussionInset {
-			ui.Box(c).Height(8)
+			ui.Box(c).Height(discussionOuterInset)
 			return
 		}
 		if row.kind == discussionPrelude {
@@ -236,8 +236,12 @@ func renderWindowedDiscussion(c *ui.Context, root ui.Element, m Model, input *In
 				case discussionHeader:
 					r.header(c)
 				case discussionComment:
-					ui.Column(c).FillWidth().MinWidth(0).Padding(0, 0, 0, float32(row.depth*16)).
-						Draw(func(p *ui.Painter, rect ui.Rect) { drawDiscussionBranches(p, rect, c.Theme().Border, row) }).
+					inset := threadInset(m)
+					ui.Column(c).FillWidth().MinWidth(0).Padding(0, 0, 0, inset+float32(row.depth)*commentReplyIndent).
+						Draw(func(p *ui.Painter, rect ui.Rect) {
+							rect.X += inset
+							drawReplyGuides(p, rect, c.Theme().Border, row.depth, row.lines, row.top, row.bottom)
+						}).
 						Children(func() { r.comment(c.Key(row.id), m.Threads[row.thread], plan.comments[row.id], plan.children[row.id]) })
 				case discussionTodo:
 					r.linkedTodo(c, row.id)
@@ -251,13 +255,9 @@ func renderWindowedDiscussion(c *ui.Context, root ui.Element, m Model, input *In
 	if inlineHeight == nil {
 		list.Grow(1).MinHeight(0)
 	} else {
-		maxHeight := inlineDiscussionMaxHeight
-		if !m.Expanded {
-			maxHeight = inlineDiscussionMinHeight
-		}
 		// Measure at the real width independently of the current annotation
 		// slot, whose height is updated by the Diff on the next frame.
-		list.MinHeight(inlineDiscussionMinHeight).MaxHeight(maxHeight).Shrink(0).
+		list.MinHeight(0).MaxHeight(inlineDiscussionMaxHeight).Shrink(0).
 			Draw(func(_ *ui.Painter, r ui.Rect) {
 				if r.H != *inlineHeight {
 					*inlineHeight = r.H
@@ -310,26 +310,28 @@ func drawDiscussionFrame(p *ui.Painter, r ui.Rect, color ui.Color, first, last b
 	p.StrokePath(&path, 1, color)
 }
 
-func drawDiscussionBranches(p *ui.Painter, r ui.Rect, color ui.Color, row discussionRow) {
-	if row.depth == 0 {
+func drawReplyGuides(p *ui.Painter, r ui.Rect, color ui.Color, depth int, lines uint64, top, bottom float32) {
+	if depth == 0 {
 		return
 	}
+	const elbow = 4
+	center := r.Y + commentIconSize/2
 	var path ui.Path
-	for i := 0; i < row.depth; i++ {
-		x := r.X + float32(i*16) + 9
-		continuation := row.lines&(uint64(1)<<i) != 0
-		if continuation || i == row.depth-1 {
-			end := r.Y + r.H
-			if !continuation {
-				end = r.Y + 7
-			}
-			path.MoveTo(x, r.Y-row.top)
-			path.LineTo(x, end+row.bottom)
+	for i := range depth {
+		left := r.X + float32(i)*commentReplyIndent
+		x := left + commentIconSize/2
+		last := i == depth-1
+		if lines&(uint64(1)<<i) != 0 {
+			path.MoveTo(x, r.Y-top)
+			path.LineTo(x, r.Y+r.H+bottom)
+		} else if last {
+			path.MoveTo(x, r.Y-top)
+			path.LineTo(x, center-elbow)
 		}
-		if i == row.depth-1 {
-			path.MoveTo(x, r.Y+7)
-			path.QuadTo(x, r.Y+11, x+4, r.Y+11)
-			path.LineTo(x+7, r.Y+11)
+		if last {
+			path.MoveTo(x, center-elbow)
+			path.QuadTo(x, center, x+elbow, center)
+			path.LineTo(left+commentReplyIndent-replyGuideGap, center)
 		}
 	}
 	color.A = uint8(float32(color.A) * 0.9)

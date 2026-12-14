@@ -181,6 +181,10 @@ Diff 行级现场标记的细线覆盖正文与行号槽，颜色随窗口主题
 
 语言切换保留原讨论、作者、草稿、来源锚点和阅读位置。评论操作沿用 `collaboration.view`、`thread.create`、`comment.reply`、`comment.edit`、`comment.retract`、`comment.restore`、`thread.resolve`、`thread.reopen`、`thread.delete` 和 `comment.locate`。讨论开关和阅读位置仍从 `ui.state.repositories[].pages[].collaboration` 查询，工作区历史仍使用 `workingComments`。恢复按保存的页面状态重新投影。
 
+前台执行 `workspace.open` 默认复用同工作树的工作区页。执行 `comment.locate` 默认复用已显示对应提交、比较或行内 Diff 的页面并定位讨论。未命中时沿用建页流程。标签、文件、讨论展开和选区属于页面，切页和重启按工作区快照恢复，不重放定位，无新增偏好。查询 `ui.state.repositories[].pages[]` 的 `id`、`active`、`worktree`、`scope`、`file`、`comparison`、`collaboration` 和 `reading`。
+
+行内讨论的高度、留白、缩进和回复线由已挂载的讨论内容及可用宽度计算，无设置项或持久字段。折叠仍通过 `collaboration.view` 的 `expand` 和 `collapse` 操作，沿用页面 `collaboration` 的展开、折叠和阅读位置。切换文件、页面或重启时安装已保存的讨论状态，再测量布局。
+
 ## 各阅读器自动换行
 
 在「设置 → 阅读与 Diff」用 `settings.edit` 编辑下表所列字段，`settings.apply` 保存。字段值是字符串 `"true"` 或 `"false"`。取消丢弃草稿，打开中的设置草稿随工作区保存。全新安装六项默认关闭。`ui.state.layout` 以同名布尔字段返回六项生效的应用设置。

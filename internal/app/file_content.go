@@ -68,19 +68,23 @@ func (v *fileContent) install(a *App, p *page) {
 	}
 	restoreReadingPreview(p)
 	if anchor := p.pendingComment; anchor != nil && anchor.Path == p.currentPath && p.hasDiff() {
-		mapping := filebodyview.CommentLines(p.body.Document(), anchor.Side == "old")
-		for i, line := range mapping {
-			if line == anchor.Line {
-				after, err := p.body.PlanReader(anchor.Side, readingcontrol.Request{Mode: "goto.apply", Line: fmt.Sprint(i + 1), HasLine: true}, p.body.Reading(), a.fileBodyDiffOptions(p))
-				if err == nil {
-					p.body.Install(after)
-					p.bodyReadingVersion++
-					p.bodyDelivery = filebodyview.Delivery{Kind: "reveal", Version: p.bodyReadingVersion}
-				}
-				break
-			}
-		}
+		a.revealCommentLine(p, anchor.Side, anchor.Line)
 		p.pendingComment = nil
+	}
+}
+
+func (a *App) revealCommentLine(p *page, side string, number int) {
+	mapping := filebodyview.CommentLines(p.body.Document(), side == "old")
+	for i, line := range mapping {
+		if line == number {
+			after, err := p.body.PlanReader(side, readingcontrol.Request{Mode: "goto.apply", Line: fmt.Sprint(i + 1), HasLine: true}, p.body.Reading(), a.fileBodyDiffOptions(p))
+			if err == nil {
+				p.body.Install(after)
+				p.bodyReadingVersion++
+				p.bodyDelivery = filebodyview.Delivery{Kind: "reveal", Version: p.bodyReadingVersion}
+			}
+			break
+		}
 	}
 }
 
