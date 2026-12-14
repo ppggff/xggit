@@ -132,7 +132,10 @@ func blameUISource(r *Report, rel string, file *ast.File) {
 				}
 			case *ast.SelectorExpr:
 				if id, ok := x.X.(*ast.Ident); ok && aliases[id.Name] == "xggit/internal/viewui" && x.Sel.Name != "CommitLinkColor" {
-					issue("uses an unreviewed shared rendering capability")
+					fn, _ := decl.(*ast.FuncDecl)
+					if fn == nil || fn.Name.Name != "toolbar" || x.Sel.Name != "ToolbarRow" {
+						issue("uses an unreviewed shared rendering capability")
+					}
 				}
 				if slices.Contains([]string{"Window", "Services", "Application", "Use", "Provide", "ReadFile", "WriteFile", "OpenURL", "WriteClipboard"}, x.Sel.Name) {
 					issue("executes outside semantic port")

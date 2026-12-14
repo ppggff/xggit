@@ -62,7 +62,7 @@ func (a *App) artifactPage(s *session, source artifactSource, kind string) {
 		p.artifactKind = "mail-patch"
 	}
 	p.title = artifactTitle(a, p)
-	if !a.addPage(s, p) {
+	if !a.addReadingPage(s, p) {
 		return
 	}
 	a.loadArtifact(p)

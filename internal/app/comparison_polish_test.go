@@ -179,6 +179,12 @@ func TestComparisonPolishCompactScopeAndRestore(t *testing.T) {
 	}
 	readRun(t, a, wait, "page.activate", uiCommandArgs{Page: p.id})
 	readRun(t, a, wait, "comparison.pin", uiCommandArgs{})
+	if a.current().current() != q || a.current().pages.Len() != 2 || !q.comparisonCommon || !q.comparisonHistoryOpen {
+		t.Fatal("repeated pin did not retain the existing comparison and scope")
+	}
+	readRun(t, a, wait, "comparison.swap", uiCommandArgs{})
+	readRun(t, a, wait, "page.activate", uiCommandArgs{Page: p.id})
+	readRun(t, a, wait, "comparison.pin", uiCommandArgs{})
 	var header pageHeaderFrame
 	ui.NewTester(func(c *ui.Context) { header = a.projectPageHeader(c, a.current()) }, 1000, 600)
 	tabs := header.model.Tabs()

@@ -21,13 +21,13 @@ func (r *Runtime) Render(c *ui.Context, frame filetreeview.Snapshot, menus filet
 	}
 	p.mount(frame)
 	c = c.Key(v.Scene)
-	area := ui.Column(c).Fill().MinWidth(0).Padding(5).Gap(4)
+	area := ui.Column(c).Fill().MinWidth(0).Padding(0, 5, 5).Gap(3)
 	width := area.Bounds().W
 	if width <= 0 {
 		c.After(0)
 	}
 	area.Children(func() {
-		ui.Row(c).FillWidth().MinWidth(0).Gap(3).Children(func() {
+		ui.Row(c).FillWidth().MinWidth(0).MinHeight(viewui.ToolbarMinHeight).AlignItems(ui.Center).Gap(4).Children(func() {
 			style := frame.Style()
 			edit := viewui.TextInput(c, v.Input.Key, v.Input.Lifetime, v.Input.Value, viewui.TextDecoration{Decorated: style.InputDecorated, Border: style.InputBorder})
 			placeholder := v.Input.Placeholder

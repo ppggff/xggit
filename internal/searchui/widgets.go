@@ -145,7 +145,7 @@ func (p *native) toolbar(c *ui.Context, width float32) {
 	frame := p.frame
 	v := frame.Values()
 	document := frame.Document().Values()
-	ui.Row(c).Padding(6).Gap(4).AlignItems(ui.Center).Children(func() {
+	viewui.ToolbarRow(c).Children(func() {
 		rev := document.Revision[:min(len(document.Revision), max(1, frame.Style().HashLength))]
 		actionLabel := frame.Text("actions")
 		if width > 0 && width < 680 {

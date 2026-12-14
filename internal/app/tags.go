@@ -77,7 +77,7 @@ func (a *App) openSubmodulePage(s *session, source *page, revision, path string)
 			p.comparison.New = revision
 			p.files = []gitread.File{{Path: path, Mode: "160000", Status: "submodule"}}
 			p.buildTree()
-			if !a.addPage(s, p) {
+			if !a.addReadingPage(s, p) {
 				return
 			}
 			a.loadFile(p, p.files[0])

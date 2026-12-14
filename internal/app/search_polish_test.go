@@ -192,3 +192,31 @@ func TestSearchPolishBlameIdentityAndRevision(t *testing.T) {
 		}
 	}
 }
+
+func TestFileHistoryTabNamesKeepQueryPathAndRevision(t *testing.T) {
+	a, origin, _ := readingFixture(t)
+	s := a.current()
+	for _, name := range []string{"client/main.go", "server/main.go", "client/main.go"} {
+		tab := newPage(origin.repo, "file · main.go", "file")
+		tab.queryPath, tab.currentPath = name, "old.go"
+		tab.query.Tips = []string{strings.Repeat("a", 40)}
+		if s.pages.Len() == 3 {
+			tab.query.Tips = []string{strings.Repeat("b", 40)}
+		}
+		s.pages.Append(tab)
+	}
+	for _, locale := range []string{"zh-Hans", "en"} {
+		a.prefs.Language = locale
+		var f pageHeaderFrame
+		ui.NewTester(func(c *ui.Context) { f = a.projectPageHeader(c, s) }, 1280, 640)
+		tabs := f.model.Tabs()
+		for i, suffix := range []string{"client/main.go @ aaaaa", "server/main.go", "client/main.go @ bbbbb"} {
+			if !strings.HasPrefix(tabs[i+1].Title, a.tr("文件历史")+" · "+suffix) || strings.Contains(tabs[i+1].Tooltip, "old.go") {
+				t.Fatal(tabs[i+1])
+			}
+		}
+		if tabs[0].Title != a.tr("历史") || a.pageTitle(newPage(origin.repo, "搜索 · 历史 · hello", "search")) != a.tr("代码搜索")+" · 历史 · hello" {
+			t.Fatal("generated label changed the query or failed to localize", tabs[0])
+		}
+	}
+}

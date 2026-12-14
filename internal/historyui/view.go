@@ -308,10 +308,10 @@ func (p *pane) toolbar(c *ui.Context, v historyview.Values, width float32) {
 		}
 	}
 	if width < 760 && !v.LocalSearch {
-		ui.Row(c.Key("primary")).FillWidth().MinWidth(0).Padding(3, 5).Gap(4).AlignItems(ui.Center).Children(primary)
-		ui.Row(c.Key("secondary")).FillWidth().MinWidth(0).Padding(3, 5).Gap(4).AlignItems(ui.Center).Children(secondary)
+		viewui.ToolbarRow(c.Key("primary")).Children(primary)
+		viewui.ToolbarRow(c.Key("secondary")).Children(secondary)
 	} else {
-		ui.Row(c.Key("primary")).FillWidth().MinWidth(0).Padding(3, 5).Gap(4).AlignItems(ui.Center).Children(func() { primary(); secondary() })
+		viewui.ToolbarRow(c.Key("primary")).Children(func() { primary(); secondary() })
 	}
 
 }

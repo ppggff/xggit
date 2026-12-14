@@ -3,6 +3,7 @@ package app
 import (
 	_ "embed"
 	"encoding/json"
+	"path"
 	"strings"
 
 	"github.com/egoist/mygo/ui"
@@ -64,26 +65,43 @@ func (a *App) pageTitle(p *page) string {
 	if p.rawGitObject() {
 		return a.tr(p.objectLabel()) + " · " + a.short(p.tag.OID)
 	}
-	// Generated prefixes have a known kind; suffixes (paths, refs, queries) are data.
-	if p.kind == "history" || p.title == "比较" && p.kind == "compare" {
-		return a.tr(p.title)
+	if p.kind == "history" && (p.title == "history" || p.title == "History" || p.title == "历史") {
+		return a.tr("历史")
 	}
-	aliases := map[string]map[string]string{
-		"file":    {"file · ": "文件历史", "文件历史 · ": "文件历史"},
-		"blame":   {"blame · ": "Blame"},
-		"tag":     {"Tag · ": "标签"},
-		"compare": {"Submodule · ": "子模块"},
-	}
-	for prefix, key := range aliases[p.kind] {
-		if rest, ok := strings.CutPrefix(p.title, prefix); ok {
-			return a.tr(key) + " · " + rest
+	if p.kind == "compare" {
+		if pair, _, paired := p.comparisonListPair(); paired && (p.title == "比较" || strings.HasPrefix(p.title, "比较 · ")) {
+			return a.tr("比较") + " · " + a.short(pair.Old) + " → " + a.short(pair.New)
+		}
+		if p.title == "比较" {
+			return a.tr("比较")
+		}
+		if p.currentPath != "" && p.title == path.Base(p.currentPath) {
+			return a.tr("文件") + " · " + p.title
 		}
 	}
-	prefixes := map[string][]string{"revision": {"筛选外 · ", "作者 · ", "提交者 · ", "提交 · ", "提交信息 · ", "代码变更 · ", "结果选集 · "}, "working": {"未提交 · "}, "file": {"文件 · ", "历史 · ", "作者 · ", "提交者 · "}, "search": {"搜索 · ", "结果选集 · "}, "compare": {"文件 · ", "比较 · "}, "artifact": {"提交 Patch · "}}
-	for _, prefix := range prefixes[p.kind] {
-		if rest, ok := strings.CutPrefix(p.title, prefix); ok {
-			return a.tr(strings.TrimSuffix(prefix, " · ")) + " · " + rest
+	if p.kind == "search" && p.title == "搜索" {
+		return a.tr("代码搜索")
+	}
+	// Translate only a generated prefix for this page kind. The suffix can
+	// itself be a catalog key or contain another separator.
+	prefix, suffix, ok := strings.Cut(p.title, " · ")
+	if ok {
+		if label := pageTitlePrefixes[p.kind][prefix]; label != "" {
+			return a.tr(label) + " · " + suffix
 		}
 	}
 	return p.title
+}
+
+// Includes labels stored in older workspaces and recent visits.
+var pageTitlePrefixes = map[string]map[string]string{
+	"history":  {"评论位置": "评论位置", "相关分支": "相关分支", "Containing references": "相关分支"},
+	"file":     {"file": "文件历史", "文件历史": "文件历史", "文件": "文件历史", "历史": "文件历史", "File history": "文件历史", "作者": "作者", "提交者": "提交者"},
+	"blame":    {"blame": "Blame", "Blame": "Blame"},
+	"tag":      {"Tag": "标签", "标签": "标签", "Tags": "标签"},
+	"working":  {"未提交": "未提交", "Uncommitted": "未提交"},
+	"compare":  {"文件": "文件", "比较": "比较", "Submodule": "子模块", "File": "文件", "Compare": "比较", "子模块": "子模块"},
+	"search":   {"搜索": "代码搜索", "Search": "代码搜索", "代码搜索": "代码搜索", "Code search": "代码搜索", "结果选集": "结果选集"},
+	"revision": {"筛选外": "筛选外", "作者": "作者", "提交者": "提交者", "提交": "提交", "提交信息": "提交信息", "代码变更": "代码变更", "结果选集": "结果选集"},
+	"artifact": {"提交 Patch": "提交 Patch", "Commit Patch": "提交 Patch"},
 }

@@ -123,6 +123,12 @@ func TestResultCommandsRealGitOpenAtFrozenRevisionAndBack(t *testing.T) {
 	if s.current() != p || p.matches[p.matchRow].Line != 3 || p.queryText != "unsubmitted different query" {
 		t.Fatal("back did not retain source result/draft")
 	}
+	readRun(t, a, wait, "search.select", uiCommandArgs{Path: "README.md", Line: "1"})
+	readRun(t, a, wait, "search.open", uiCommandArgs{})
+	if s.current() != q || bodyReaderViewForTest(t, q, "source").Cursor.Line != 0 {
+		t.Fatal("another hit in the same file did not reuse and reposition the source tab")
+	}
+	readRun(t, a, wait, "navigation.back", uiCommandArgs{})
 	readRun(t, a, wait, "search.navigate", uiCommandArgs{Direction: "next"})
 	if p.matchRow < 1 {
 		t.Fatal("next did not move")

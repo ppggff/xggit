@@ -175,6 +175,12 @@ Diff 行级现场标记的细线覆盖正文与行号槽，颜色随窗口主题
 
 主题属于应用偏好，默认使用内置「深色」（空 ID）。切换仓库、页面或文件沿用当前主题，重启从设置恢复。右上角「⋯ → 主题」和「设置 → 通用与外观」共用 `ui.state.themes` 的选项和顺序。标题栏勾选 `ui.state.layout.theme` 对应的生效主题，选择时通过 `theme.select` 立即保存。设置通过 `settings.edit` 和 `settings.apply` 编辑和保存。快捷切换保留已编辑的主题和其他设置草稿，设置中未编辑的主题字段同步更新。
 
+## 阅读标签与标题
+
+`file.history`、`file.blame`、`comparison.pin`、`stash.open`、`submodule.open`、`artifact.open` 默认复用当前仓库同工作树、同类型、同目标的阅读页。`search.open` 复用已核实的源码并选中请求行。复用沿用目标页面的阅读选项和草稿。新查询及显式新建 Todo 页面继续独立。激活和关闭分别使用 `page.activate`、`page.close`。
+
+查询 `ui.state.repositories[].pages[]` 的 `id`、`active`、`kind`、`worktree`、`comparison`、`file` 和 `reading`。原始 `title` 保留存储值，标签显示名按语言及同组路径即时生成。工具栏尺寸、消歧后缀和复用规则无设置项。文件和页面切换及重启按工作区快照恢复各页，重新计算显示名和布局，不重放打开操作。
+
 ## 评论界面语言
 
 评论面板、行内讨论、工作区历史和 Todo 中的讨论界面使用应用语言设置。旧设置无语言值时按原默认值显示中文，使用 `settings.edit` 修改 `language` 后由 `settings.apply` 保存。切换仓库、页面或文件及重启均从当前应用语言生成文案。`ui.state.layout.language` 返回生效语言。

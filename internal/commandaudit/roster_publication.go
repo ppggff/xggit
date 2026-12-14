@@ -12,7 +12,7 @@ import (
 // Submitting an installation through its original command/restore path also
 // matters: a page helper must not bypass the receipt by calling a writer.
 var rosterInstallCallers = map[string][]string{
-	"pageOpenPlan.install":        {"App.addPage", "App.activateLifecyclePage", "App.applyVisit", "App.rebuildRecentTypedPage", "App.publishHistoryLocation", "App.publishFixedFileNavigation", "App.applyTagOpen", "App.openTodoPageDestination", "App.reuseCommentPage"},
+	"pageOpenPlan.install":        {"App.addPage", "App.activateLifecyclePage", "App.applyVisit", "App.rebuildRecentTypedPage", "App.publishHistoryLocation", "App.publishFixedFileNavigation", "App.applyTagOpen", "App.openTodoPageDestination", "App.reuseCommentPage", "App.activateSearchResult"},
 	"workspaceTabs.install":       {"App.applyWorkspace", "App.applyUndoReplay", "App.installCatalogClosingSnapshot"},
 	"session.installSourcePages":  {"App.prepareCatalogSourceInstallation", "App.restoreSession", "App.installCatalogSource"},
 	"session.installWorktreeMain": {"pageOpenPlan.install", "preserveMergedReading", "App.switchWorktree", "App.publishRepositorySnapshotRead"},
@@ -35,6 +35,7 @@ var rosterContinuations = map[string]string{
 	"App.publishHistoryLocation":     "App.locationCommitTask/commandKernelTask.commit",
 	"App.applyVisit":                 "App.publishReadLifecycle",
 	"App.openTodoPageDestination":    "App.publishReadLifecycle",
+	"App.activateSearchResult":       "App.publishReadLifecycle",
 	"App.reuseCommentPage":           "App.publishReadLifecycle",
 	"App.applyTagOpen":               "commandKernelExecution.commit",
 	"App.applyWorkspace":             "commandKernelExecution.commit",

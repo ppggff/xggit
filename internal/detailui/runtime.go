@@ -295,7 +295,7 @@ func (r *Runtime) RenderDetail(c *ui.Context, frame detailview.Snapshot) (Slots,
 		})
 	}
 	area.Children(func() {
-		ui.Row(c.Key("detail-toolbar")).Padding(3, 6).Gap(5).AlignItems(ui.Center).Children(func() {
+		viewui.ToolbarRow(c.Key("detail-toolbar")).Children(func() {
 			if v.Working {
 				r.workingToolbar(c, frame, area.Bounds().W, &report)
 				return

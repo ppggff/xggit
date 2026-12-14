@@ -174,7 +174,7 @@ func (r *Runtime) Render(c *ui.Context, frame filebodyview.Snapshot) Report {
 			})
 			return
 		}
-		bar := ui.Row(c.Key("file-toolbar")).FillWidth().MinWidth(0).Padding(3, 5).Gap(4).AlignItems(ui.Center)
+		bar := viewui.ToolbarRow(c.Key("file-toolbar"))
 		tight := compact && area.Bounds().W < 310 && len(surface.Views) > 0
 		if tight {
 			bar.Wrap()

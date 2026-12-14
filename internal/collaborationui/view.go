@@ -199,7 +199,7 @@ func Render(c *ui.Context, m Model, inputs ...*InputRuntime) []Action {
 			renderDetail()
 			return
 		}
-		ui.Row(c.Key("todo-search-toolbar")).FillWidth().Padding(3, 6).Gap(5).AlignItems(ui.Center).Children(func() {
+		viewui.ToolbarRow(c.Key("todo-search-toolbar")).Children(func() {
 			actions = append(actions, todoSearch(c, m, inputRuntime)...)
 			ui.MenuButton(c.Key("todo-filter"), m.Text("筛选"), func(menu *ui.Menu) {
 				menu.Submenu(m.Text("类型标签"), func(child *ui.Menu) {

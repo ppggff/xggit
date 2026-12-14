@@ -96,6 +96,57 @@ func (a *App) refreshPage(e *uiCommandExecution, s *session, p *page) {
 	})
 }
 
+// Only fixed reading targets opt in. Editable searches and explicit new
+// tabs keep independent drafts even when their labels happen to match.
+func (a *App) matchingReadingPage(s *session, candidate *page) *page {
+	v := a.commands.active.lifecycle
+	if v == nil || v.owner != s || !a.canActivateDestination(v) || !v.originGuard.matches(a.liveOpenPageGuard(s, v.origin)) {
+		return nil
+	}
+	want := pageIdentityFor(candidate)
+	if want.key == "" {
+		return nil
+	}
+	for _, tab := range s.pages.All() {
+		if tab.kind != candidate.kind || tab.repo.Location() != candidate.repo.Location() ||
+			tab.repo.Identity() != candidate.repo.Identity() || tab.restoreIdentity != nil {
+			continue
+		}
+		if tab.kind == "file" {
+			q := tab.query
+			if q.Text != "" || q.Since != "" || q.Until != "" || len(q.Filters) != 0 || len(q.Exact) != 0 || len(q.Tips) != 1 {
+				continue
+			}
+		}
+		if tab.kind == "compare" {
+			if candidate.comparison.Old != "" {
+				pair, _, paired := tab.comparisonListPair()
+				if paired && pair == candidate.comparison && tab.scope == candidate.scope && tab.mode == 0 {
+					return tab
+				}
+				continue
+			}
+			if tab.mode != candidate.mode || (tab.file.Mode == "160000") != (len(candidate.files) == 1 && candidate.files[0].Mode == "160000") {
+				continue
+			}
+		}
+		got := pageIdentityFor(tab)
+		if got.key == want.key && got.path == want.path {
+			return tab
+		}
+	}
+	return nil
+}
+
+// Return true only when the caller needs to start a new page's initial read.
+func (a *App) addReadingPage(s *session, candidate *page) bool {
+	if existing := a.matchingReadingPage(s, candidate); existing != nil {
+		a.activateLifecyclePage(s, existing)
+		return false
+	}
+	return a.addPage(s, candidate)
+}
+
 func (a *App) filePage(s *session, source *page, rev, path, kind string) {
 
 	if len(rev) < 40 {
@@ -108,7 +159,7 @@ func (a *App) filePage(s *session, source *page, rev, path, kind string) {
 	p.sourceRev = rev
 	p.currentPath = path
 	p.recordReadingVisit = true
-	if !a.addPage(s, p) {
+	if !a.addReadingPage(s, p) {
 		return
 	}
 	a.recent(s, Bookmark{Kind: kind, Target: rev, Path: path, Label: kind + " · " + path})
@@ -160,7 +211,7 @@ func (a *App) stashPage(s *session, source *page, target string) {
 			p.commit = commit
 			p.stashParts = parts
 			p.comparison = parts[0]
-			if !a.addPage(s, p) {
+			if !a.addReadingPage(s, p) {
 				return
 			}
 			a.readCommandDetail(a.commands.active, p)

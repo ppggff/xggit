@@ -3,6 +3,7 @@ package app
 import (
 	"fmt"
 	"image/png"
+	"math"
 	"os"
 	"path/filepath"
 	"testing"
@@ -64,6 +65,13 @@ func TestUIAcceptanceMatrix(t *testing.T) {
 					}
 					if len(tt.Texts()) == 0 {
 						t.Error("empty view")
+					}
+					if name == "history" || name == "diff" || name == "workspace" || name == "compare" || name == "preview" {
+						left, hasLeft := tt.Find("文件过滤")
+						right, hasRight := tt.Find("文件操作")
+						if !hasLeft || !hasRight || math.Abs(float64(left.Y+left.H/2-right.Y-right.H/2)) > 1 {
+							t.Errorf("file toolbar centerline mismatch: filter=%v actions=%v", left, right)
+						}
 					}
 					for _, label := range controls {
 						r, ok := tt.Find(label)

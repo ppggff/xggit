@@ -2431,6 +2431,7 @@
   "复制工作区路径": "Copy worktree path",
   "在新标签页查看相关分支 / tag": "Show containing branches / tags in a new tab",
   "本地已知分支和标签中没有包含此提交的引用": "No locally known branches or tags contain this commit",
+  "评论位置": "Comment location",
   "相关分支": "Containing references",
   "包含此提交的本地已知分支/tag；刷新保持引用名称集合": "Locally known branches/tags containing this commit; refresh preserves the reference names",
   "作用范围": "Scope",

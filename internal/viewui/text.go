@@ -21,6 +21,14 @@ type TextDecoration struct {
 
 const SearchFieldButtonHeight = 22
 
+// Keep adjacent toolbars on the same centerline while allowing larger fonts.
+const ToolbarMinHeight = 30
+
+func ToolbarRow(c *ui.Context) ui.Element {
+	return ui.Row(c).FillWidth().MinWidth(0).MinHeight(ToolbarMinHeight).
+		Padding(3, 5).Gap(4).AlignItems(ui.Center)
+}
+
 func SearchFieldGroup(c *ui.Context, decoration TextDecoration) ui.Element {
 	border := c.Theme().Border
 	if decoration.Decorated {

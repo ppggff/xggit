@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"github.com/egoist/mygo/ui"
+	"strings"
 	"xggit/internal/collaboration"
 	"xggit/internal/pageui"
 	"xggit/internal/pageview"
@@ -31,8 +32,8 @@ func (a *App) pageHeaderToken(s *session, p *page) string {
 	tabs := []any{}
 	for _, tab := range s.pages.All() {
 		identity := []any{tab.id, tab.commandInstance, tab.title, tab.scope, tab.notice, tab.comparison.Old, tab.comparison.New}
-		if tab.kind == "blame" {
-			identity = append(identity, tab.currentPath, tab.sourceRev)
+		if name, revision := tabFileTarget(tab); name != "" {
+			identity = append(identity, name, revision)
 		}
 		tabs = append(tabs, identity)
 	}
@@ -79,50 +80,54 @@ func (a *App) projectPageHeader(c *ui.Context, s *session) pageHeaderFrame {
 	}
 	tabs := []pageview.Tab{}
 	counts := map[string]int{}
-	blamePaths := map[string]int{}
-	var unique []string
+	type fileKey struct{ kind, path string }
+	files := map[fileKey]int{}
+	paths := map[string][]string{}
 	for _, tab := range s.pages.All() {
-		if tab.kind == "blame" {
-			if blamePaths[tab.currentPath] == 0 {
-				unique = append(unique, tab.currentPath)
+		if name, _ := tabFileTarget(tab); name != "" {
+			key := fileKey{tab.kind, name}
+			if files[key] == 0 {
+				paths[tab.kind] = append(paths[tab.kind], name)
 			}
-			blamePaths[tab.currentPath]++
+			files[key]++
 		}
-		if tab.kind == "working" || tab.kind == "compare" {
-			counts[tab.title]++
+		if tab.kind == "working" {
+			counts[a.pageTitle(tab)]++
 		}
 	}
-	hints := distinguishingSuffixes(unique)
+	hints := map[string]map[string]string{}
+	for kind, names := range paths {
+		hints[kind] = distinguishingSuffixes(names)
+	}
 	occurrence := map[string]int{}
 	for _, tab := range s.pages.All() {
 		key := "activate:" + tab.id
 		f.requests[key] = UICommandRequest{Version: UICommandSchema, ID: "page.activate", Arguments: commandArguments(uiCommandArgs{Page: tab.id}), Source: "button"}
 		item := pageview.Tab{Incarnation: tab.commandInstance, ID: tab.id, Title: a.pageTitle(tab), Notice: tr(c, tab.notice), ActivateKey: key}
-		if tab.kind == "blame" && tab.currentPath != "" {
-			item.Tooltip = tab.currentPath + " @ " + tab.sourceRev
-			if hint := hints[tab.currentPath]; hint != "" {
-				item.Title = "Blame · " + shortPathHint(hint)
+		if name, revision := tabFileTarget(tab); name != "" {
+			item.Tooltip = name
+			if revision != "" {
+				item.Tooltip += " @ " + revision
 			}
-			if blamePaths[tab.currentPath] > 1 {
-				item.Title += " @ " + a.short(tab.sourceRev)
-			}
-		}
-		if tab.kind == "compare" {
-			if pair, _, paired := tab.comparisonListPair(); paired {
-				item.Tooltip = pair.Old + " → " + pair.New
-				if counts[tab.title] > 1 {
-					item.Title += " · " + a.short(pair.Old) + " → " + a.short(pair.New)
+			if hint := hints[tab.kind][name]; hint != "" {
+				if prefix, _, ok := strings.Cut(item.Title, " · "); ok {
+					item.Title = prefix + " · " + shortPathHint(hint)
 				}
 			}
+			if files[fileKey{tab.kind, name}] > 1 && revision != "" {
+				item.Title += " @ " + a.short(revision)
+			}
+		} else if tab.kind == "compare" {
+			if pair, _, paired := tab.comparisonListPair(); paired {
+				item.Tooltip = pair.Old + " → " + pair.New
+			}
 		}
-		if (tab.kind == "working" || tab.kind == "compare") && counts[tab.title] > 1 {
-			if tab.kind == "working" {
-				item.Title += " · " + tr(c, worktreeCommentScopeLabel(tab.scope))
-			}
-			occurrence[item.Title]++
-			if n := occurrence[item.Title]; n > 1 {
-				item.Title += fmt.Sprintf(" (%d)", n)
-			}
+		if tab.kind == "working" && counts[item.Title] > 1 {
+			item.Title += " · " + tr(c, worktreeCommentScopeLabel(tab.scope))
+		}
+		occurrence[item.Title]++
+		if n := occurrence[item.Title]; n > 1 {
+			item.Title += fmt.Sprintf(" (%d)", n)
 		}
 		for i, entry := range [...]struct{ label, mode string }{
 			{"关闭其他标签", "others"}, {"关闭右侧所有标签", "right"}, {"关闭左侧所有标签", "left"},
@@ -246,4 +251,21 @@ func (a *App) pageHeaderView(c *ui.Context, s *session) {
 	if err := a.consumePageHeaderReport(frame, report); err != nil {
 		a.error = err.Error()
 	}
+}
+
+// Keep the original query path and tip when a selected commit predates a rename.
+func tabFileTarget(p *page) (string, string) {
+	switch p.kind {
+	case "file", "blame":
+		id := pageIdentityFor(p)
+		if id.path == "" {
+			id.path = p.currentPath
+		}
+		return id.path, id.key
+	case "compare":
+		if p.comparison.Old == "" || p.comparison.Old == p.comparison.New {
+			return p.currentPath, p.comparison.New
+		}
+	}
+	return "", ""
 }

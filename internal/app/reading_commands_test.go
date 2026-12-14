@@ -307,6 +307,20 @@ func TestFileHistoryAndBlameUseDisplayedRevision(t *testing.T) {
 	if len(history.query.Tips) != 1 || history.query.Tips[0] != deletion || len(history.commits) == 0 || history.commits[0].OID != deletion {
 		t.Fatal("selection or refresh moved file history's starting commit", history.query.Tips)
 	}
+	// Both tabs can display base, but their history starts at different commits.
+	openHistory := func(rev string) *page {
+		t.Helper()
+		readRun(t, a, wait, "page.activate", uiCommandArgs{Page: source.id})
+		readRun(t, a, wait, "file.history", uiCommandArgs{Revision: rev, Path: name})
+		return s.current()
+	}
+	earlier := openHistory(base)
+	if earlier == history || len(earlier.query.Tips) != 1 || earlier.query.Tips[0] != base {
+		t.Fatal("file histories with different starting commits shared a tab")
+	}
+	if openHistory(deletion) != history || history.commit.OID != base || openHistory(base) != earlier || s.pages.Len() != 3 {
+		t.Fatal("reopening by starting commit lost the original tab or selection")
+	}
 	readRun(t, a, wait, "page.activate", uiCommandArgs{Page: source.id})
 	readRun(t, a, wait, "file.blame", uiCommandArgs{})
 	blame := s.current()

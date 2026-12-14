@@ -204,7 +204,7 @@ func (a *App) applyPageCreation(v *readLifecycleIntent) error {
 		q := newPage(p.repo, "比较", "compare")
 		q.comparison, q.commit = p.comparison, p.commit
 		q.comparisonEndpoints = p.comparisonEndpoints
-		if a.addPage(s, q) {
+		if a.addReadingPage(s, q) {
 			a.readCommandDetail(a.commands.active, q)
 		}
 	case "artifact.open":

@@ -213,7 +213,7 @@ func short(oid string, length int) string {
 }
 func (p *native) toolbar(c *ui.Context, frame blameview.Snapshot, width float32) {
 	values, document, options := frame.Values(), frame.Document(), frame.Options()
-	ui.Row(c.Key("blame-toolbar")).FillWidth().MinWidth(0).Gap(5).Padding(4, 6).Children(func() {
+	viewui.ToolbarRow(c.Key("blame-toolbar")).Children(func() {
 		title := "Blame · " + frame.Text("basename")
 		if row, ok := document.Row(values.Selected); ok && width > 0 && width < 700 && row.Author != "" {
 			title = fmt.Sprintf("%d · %s · %s", row.Line, row.Author, short(row.OID, options.HashLength))

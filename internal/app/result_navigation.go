@@ -3,13 +3,16 @@ package app
 import "xggit/internal/stdwidgets"
 
 import (
+	"bytes"
 	"context"
 	"fmt"
 
 	"path/filepath"
 	"strconv"
 	"strings"
+	"xggit/internal/filebodyview"
 	"xggit/internal/gitread"
+	"xggit/internal/readingcontrol"
 	"xggit/internal/searchread"
 )
 
@@ -174,7 +177,7 @@ func (a *App) validateResultCommand(id string, args uiCommandArgs) error {
 	return nil
 }
 
-// Install a new page only after validating the exact payload which will be
+// Open a page only after validating the exact payload which will be
 // displayed. In WORKTREE this catches stale grep line numbers without a second
 // read between validation and page publication.
 func (a *App) openMatchedFile(v *readLifecycleIntent, hit gitread.Match) error {
@@ -215,13 +218,38 @@ func (a *App) openMatchedFile(v *readLifecycleIntent, hit gitread.Match) error {
 				return
 			}
 			a.cancelKeyboardTransfer()
-			if !a.addPage(s, q) {
+			if dest := a.matchingReadingPage(s, q); dest != nil && dest.hasSource() && dest.preview == 1 &&
+				!dest.fileJob.busy && !dest.detailJob.busy && bytes.Equal(dest.raw, q.raw) {
+				a.activateSearchResult(v, dest, hit.Line)
 				return
 			}
+			a.addPage(s, q)
 		}, nil
 	})
 	return nil
 }
+func (a *App) activateSearchResult(v *readLifecycleIntent, dest *page, line int) {
+	s := v.owner
+	plan, err := a.preparePageOpen(s, v.origin, pageOpenPlan{destination: dest, activate: true})
+	if err != nil {
+		a.commands.active.fail("invalid_target", err.Error())
+		return
+	}
+	position, err := dest.body.PlanReader("source", readingcontrol.Request{Mode: "goto.apply", Line: strconv.Itoa(line), HasLine: true}, dest.body.Reading(), a.fileBodyDiffOptions(dest))
+	if err != nil {
+		a.commandContentFailure(err)
+		return
+	}
+	before := a.lifecycleValue(s, v.origin, v.origin.repo, "reading")
+	after := a.lifecycleValue(s, dest, dest.repo, "activated")
+	a.publishReadLifecycle(a.commands.active, "page.activated", before, after, func() {
+		plan.install()
+		dest.body.Install(position)
+		dest.bodyReadingVersion++
+		dest.bodyDelivery = filebodyview.Delivery{Kind: "reveal", Version: dest.bodyReadingVersion}
+	})
+}
+
 func blameNavigationState(p *page) *UIBlameNavigation {
 	if p.kind != "blame" {
 		return nil

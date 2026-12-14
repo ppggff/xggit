@@ -111,6 +111,14 @@ func TestPageCreationCommandsPublishAndKeepRepositoryReadonly(t *testing.T) {
 			if !reflect.DeepEqual(before, viewerFingerprint(t, origin.repo.Path)) {
 				t.Fatal("read command changed repository")
 			}
+			switch id {
+			case "file.history", "file.blame", "workspace.open", "stash.open", "submodule.open", "comparison.pin", "artifact.open":
+				readRun(t, a, wait, "page.activate", uiCommandArgs{Page: origin.id})
+				again := readRun(t, a, wait, id, args)
+				if s.current() != p || s.pages.Len() != 2 || again.Receipts[0].Effects[0].Kind != "page.activated" {
+					t.Fatal("reopening did not reuse the original page", id, s.pages.Len())
+				}
+			}
 			encoded, _ := json.Marshal(capturePage(p))
 			var snapshot savedPage
 			if err := json.Unmarshal(encoded, &snapshot); err != nil || snapshot.PageID != p.id {
