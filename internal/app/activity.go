@@ -134,7 +134,10 @@ func (a *App) activityJobsFor(refs []commandJobRef) []UIActivityJob {
 func (a *App) activityHasUpdate() bool {
 	u := &a.updates
 	if u.transaction.Phase == "installed" || u.swapArmed() {
-		return u.transaction.Version != buildinfo.Version
+		return !u.transaction.MatchesRunning(buildinfo.Version, buildinfo.Build)
+	}
+	if u.candidate != nil && u.candidate.Build != "" {
+		return true
 	}
 	version := a.updateAvailableVersion()
 	return version != "" && version != buildinfo.Version

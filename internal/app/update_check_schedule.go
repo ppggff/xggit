@@ -12,6 +12,7 @@ import (
 	"xggit/internal/buildinfo"
 	"xggit/internal/durablefile"
 	"xggit/internal/selfupdate"
+	"xggit/internal/updateexec"
 )
 
 const (
@@ -68,6 +69,7 @@ type automaticUpdateChecks struct {
 	generation uint64
 	startAfter time.Time
 	retryAfter time.Time
+	inbox      os.FileInfo
 }
 
 func (a *App) loadUpdateChecks(stateDir string) {
@@ -102,9 +104,13 @@ func (a *App) recordUpdateCheck(now time.Time, version string, allowNotice bool)
 	next := state.saved
 	next.LastSuccess, next.RunningVersion, next.AvailableVersion = now, buildinfo.Version, version
 	next.LastCheck = successfulUpdateCheck(now, version)
-	announce := version != "" && allowNotice && state.path != "" && !slices.Contains(next.Announced, version)
+	noticeVersion := version
+	if offer := a.updates.candidate; offer != nil && offer.Version == version {
+		noticeVersion = updateDisplayVersion(version, offer.Build)
+	}
+	announce := version != "" && allowNotice && state.path != "" && !slices.Contains(next.Announced, noticeVersion)
 	if announce {
-		next.Announced = append(slices.Clone(next.Announced), version)
+		next.Announced = append(slices.Clone(next.Announced), noticeVersion)
 	}
 	state.retryAfter = time.Time{}
 	if err := state.write(next); err != nil {
@@ -118,7 +124,7 @@ func (a *App) recordUpdateCheck(now time.Time, version string, allowNotice bool)
 		a.reconcileAutomaticUpdateChecks()
 	}
 	if announce {
-		a.notices.feedback = a.notices.record(updateNoticeKind, version, now)
+		a.notices.feedback = a.notices.record(updateNoticeKind, noticeVersion, now)
 	}
 }
 
@@ -215,4 +221,23 @@ func (a *App) runAutomaticUpdateCheck(now time.Time) {
 	}
 	state.retryAfter = now.Add(updateRetryWait)
 	a.ExecuteUICommand(UICommandRequest{Version: UICommandSchema, ID: "updates.check", Source: "internal", automaticUpdate: true})
+}
+
+func (a *App) maintainLocalUpdateInbox() {
+	if !a.automaticUpdateChecksEnabled() || a.restartPending() || a.resume != nil && a.resume.panels != nil ||
+		a.updateCommandDisabled("updates.check") != "" {
+		return
+	}
+	next, err := os.Lstat(updateexec.LocalInboxManifest(a.updates.manager.Metadata().StateDir))
+	if err != nil && !os.IsNotExist(err) {
+		return
+	}
+	previous := a.updates.checks.inbox
+	if next == nil && previous == nil || next != nil && previous != nil &&
+		os.SameFile(previous, next) && previous.Size() == next.Size() && previous.ModTime() == next.ModTime() {
+		return
+	}
+	if result := a.ExecuteUICommand(UICommandRequest{Version: UICommandSchema, ID: "updates.check", Source: "internal", automaticUpdate: true}); result.Status == "accepted" {
+		a.updates.checks.inbox = next
+	}
 }

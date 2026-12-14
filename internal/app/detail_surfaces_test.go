@@ -11,6 +11,65 @@ import (
 	"xggit/internal/gitread"
 )
 
+func TestDetailSummaryHoverTogglesCommitInfo(t *testing.T) {
+	a, p, _ := readingFixture(t)
+	s := a.current()
+	tt := ui.NewTester(func(c *ui.Context) { a.detailView(c, s, p) }, 1000, 550)
+	title, ok := tt.Find(p.commit.Subject())
+	if !ok {
+		t.Fatal("missing commit summary")
+	}
+	buttonBounds := func(label string) (ui.Rect, bool) {
+		button, found := tt.AccessByRole(ui.RoleButton, label)
+		return button.Bounds, found
+	}
+	fixed, ok := buttonBounds("完整信息")
+	if !ok || fixed.X <= title.X+title.W {
+		t.Fatal("missing the toolbar info button")
+	}
+	roots := len(a.commands.order)
+	tt.Move(title.X+title.W/2, title.Y+title.H/2)
+	tt.Frame()
+	inline, ok := buttonBounds("完整信息")
+	if !ok || inline.X < title.X+title.W || inline.X-title.X-title.W > 12 || inline.X >= fixed.X || len(a.commands.order) != roots {
+		t.Fatal("hover did not show the button immediately after the title", title, inline, fixed)
+	}
+	click := func(box ui.Rect) {
+		t.Helper()
+		x, y := box.X+box.W/2, box.Y+box.H/2
+		tt.Move(x, y)
+		tt.Press(x, y)
+		tt.Release(x, y)
+		tt.Frame()
+	}
+	click(inline)
+	if !p.infoOpen || len(a.commands.order) != roots+1 {
+		t.Fatal("inline button did not open the commit information", a.error)
+	}
+	if r := mustUICommandResult(t, a, a.commands.order[roots]); r.CommandID != "layout.panel" || r.Status != "completed" {
+		t.Fatal(r)
+	}
+	closeButton, ok := buttonBounds("收起信息")
+	if !ok || closeButton.X >= fixed.X {
+		t.Fatal("inline button did not update to match the open state", closeButton)
+	}
+	tt.Move(10, 525)
+	tt.Frame()
+	if current, ok := buttonBounds("收起信息"); !ok || current.X != fixed.X || !p.infoOpen || len(a.commands.order) != roots+1 {
+		t.Fatal("moving into the body did not dismiss only the inline button", current)
+	}
+	tt.Move(title.X+title.W/2, title.Y+title.H/2)
+	tt.Frame()
+	closeButton, ok = buttonBounds("收起信息")
+	if !ok || closeButton.X >= fixed.X {
+		t.Fatal("inline button did not return", closeButton)
+	}
+	click(closeButton)
+	if p.infoOpen || len(a.commands.order) != roots+2 {
+		t.Fatal("inline button did not close the commit information", a.error)
+	}
+}
+
 func TestDetailCommitInfoHeightSharesByTabKind(t *testing.T) {
 	a, p, _ := readingFixture(t)
 	ensureUndoStorage(t, a)

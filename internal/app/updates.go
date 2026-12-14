@@ -62,7 +62,7 @@ func (a *App) initUpdates() {
 		return
 	}
 	a.updates.manager = m
-	native := updateexec.NewNative(m.Metadata().Target)
+	native := updateexec.NewNative(m.Metadata().Target, m.Metadata().StateDir)
 	a.updates.backend = &updateBackend{checker: native, revealer: native}
 	t, err := m.Load()
 	if err != nil {

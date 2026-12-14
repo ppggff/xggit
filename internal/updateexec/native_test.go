@@ -7,7 +7,7 @@ import (
 )
 
 func TestNativeRefusesAnotherTargetWithoutNetworkOrInstallation(t *testing.T) {
-	client := NewNative(t.TempDir() + "/different.app")
+	client := NewNative(t.TempDir()+"/different.app", "")
 	if candidate, err := client.Check(t.Context()); !errors.Is(err, ErrTargetChanged) || candidate != nil {
 		t.Fatal("native updater accepted another installation", candidate, err)
 	}
@@ -21,7 +21,7 @@ func TestNativeRefusesAnotherTargetWithoutNetworkOrInstallation(t *testing.T) {
 func TestNativeCanceledRequestCannotStartExecution(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
-	client := NewNative("unavailable")
+	client := NewNative("unavailable", "")
 	if candidate, err := client.Check(ctx); !errors.Is(err, context.Canceled) || candidate != nil {
 		t.Fatal(candidate, err)
 	}

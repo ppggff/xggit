@@ -50,23 +50,28 @@ func (a *App) updatesProjection(c *ui.Context) updatesFrame {
 	if state.Pending && !ready && !u.job.busy {
 		add(updatesview.Status, t("上次更新尚未完成，请先退出应用并运行恢复工具"), true, false, false)
 	}
+	runningUpdate := u.transaction.MatchesRunning(buildinfo.Version, buildinfo.Build)
 	if ready {
 		label := "更新已安装，重启后使用"
 		if state.SwapOnExit {
 			label = "更新已准备，退出后安装"
 		}
-		if state.Version == buildinfo.Version {
+		if runningUpdate {
 			label = "正在确认新版本可用"
 			if state.HealthError != "" {
 				label = "新版本尚未通过健康确认"
 			}
 		}
-		add(updatesview.Status, t(label)+" · "+state.Version, false, false, true)
-	} else if state.Phase == "healthy" && state.Version == buildinfo.Version {
+		add(updatesview.Status, t(label)+" · "+updateDisplayVersion(state.Version, state.Build), false, false, true)
+	} else if state.Phase == "healthy" && runningUpdate {
 		add(updatesview.Status, t("新版本已启动，会话已恢复"), false, true, false)
 	}
 	if u.candidate != nil && !ready {
-		add(updatesview.Status, t("可用版本")+" · "+state.Candidate, false, false, true)
+		label := "可用版本"
+		if u.candidate.Build != "" {
+			label = "本地更新已就绪"
+		}
+		add(updatesview.Status, t(label)+" · "+updateDisplayVersion(state.Candidate, state.CandidateBuild), false, false, true)
 		v.NotesRevision = u.candidate.version
 		v.Notes = u.candidate.Notes
 		if len(v.Notes) > 64<<10 {
@@ -84,8 +89,14 @@ func (a *App) updatesProjection(c *ui.Context) updatesFrame {
 		if u.installing {
 			label = "取消下载"
 			v.ProgressText = t("正在备份与下载更新…")
+			progressLabel := "已下载 %.1f / %.1f MiB"
+			if state.CandidateBuild != "" {
+				label = "取消"
+				v.ProgressText = t("正在备份与读取本地更新…")
+				progressLabel = "已读取 %.1f / %.1f MiB"
+			}
 			if state.Total > 0 {
-				v.ProgressText = fmt.Sprintf(t("已下载 %.1f / %.1f MiB"), float64(state.Downloaded)/(1<<20), float64(state.Total)/(1<<20))
+				v.ProgressText = fmt.Sprintf(t(progressLabel), float64(state.Downloaded)/(1<<20), float64(state.Total)/(1<<20))
 			}
 			if state.Total > 0 && state.Downloaded >= state.Total {
 				v.ProgressText = t("正在校验并安装，请稍候…")
@@ -118,10 +129,14 @@ func (a *App) updatesProjection(c *ui.Context) updatesFrame {
 		v.Reveal = button(updatesview.Reveal, "updates.recovery.reveal", "打开恢复工具位置", uiCommandArgs{ProjectionToken: state.Token}, false)
 	}
 	v.Check = button(updatesview.Check, "updates.check", "检查更新", uiCommandArgs{ProjectionToken: state.Token}, false)
-	if ready && state.Version != buildinfo.Version {
+	if ready && !runningUpdate {
 		v.Primary = button(updatesview.Restart, "app.restart", "重启并使用新版本", uiCommandArgs{ProjectionToken: a.restartProjectionToken()}, true)
 	} else if u.candidate != nil && !ready {
-		v.Primary = button(updatesview.Install, "updates.install", "下载并安装", uiCommandArgs{ProjectionToken: state.Token}, true)
+		label := "下载并安装"
+		if u.candidate.Build != "" {
+			label = "安装本地更新"
+		}
+		v.Primary = button(updatesview.Install, "updates.install", label, uiCommandArgs{ProjectionToken: state.Token}, true)
 	}
 	v.PrimaryDecorated = widgetDecorated(c, "primary", a)
 	v.PrimaryBackground, v.PrimaryHover, v.PrimaryPressed, v.PrimaryText = paletteWidget(c, "primary.background", a), paletteWidget(c, "primary.hover", a), paletteWidget(c, "primary.pressed", a), paletteWidget(c, "primary.text", a)

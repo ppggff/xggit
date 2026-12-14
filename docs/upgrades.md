@@ -20,6 +20,32 @@ python3 scripts/upgrade-local-macos.py --candidate "$candidate_dir/xggit.app"
 
 如果启动后未能确认健康，终端会报告失败并给出该事务的恢复工具位置。退出应用后运行 `Recover.command` 可恢复旧包及升级前的界面状态，回退前的状态会另存为 `after-state.json`。Todo、评论和草稿有独立导出，普通回退保留当前协作数据。[回退说明](#退出换包与恢复)
 
+## 私下分发开发预览
+
+预览包使用当前检出的源码，包含尚未提交的改动，按独立构建号递增。它有自己的应用标识 `dev.xggit.preview`、配置和工作区，可和已有的 xggit 并存。发送给指定测试者时，可以通过已验证主机密钥的 SSH 传输签好名的应用包。这个流程无需 GitHub 推送、版本标签或更新源。预览通过后再按稳定版流程发版。
+
+先准备 `build/xggit.app` 的通用 macOS 资源，再构建与目标 Mac 架构相符的预览包。默认使用构建这台 Mac 上的预览状态目录。跨 Mac 分发时显式传入目标用户的绝对路径，图形应用和随包 CLI 都固定使用该路径。
+
+```sh
+preview_state="$(ssh -o BatchMode=yes -o StrictHostKeyChecking=yes "$preview_host" \
+  'printf "%s/Library/Application Support/xggit-preview" "$HOME"')"
+python3 scripts/build-preview-macos.py --state-dir "$preview_state"
+```
+
+脚本生成 `build/xggit-preview.app`，并保留上一个本地预览包。可用 `ditto -c -k --keepParent` 打包直传。在目标 Mac 先解包并执行 `codesign --verify --deep --strict`，再放入用户的 `~/Applications`。后续试用包可在退出预览应用后替换同一个预览包，沿用其状态目录。
+
+## 本地更新目录
+
+新版 xggit 可以从当前状态目录读取预先投递的更新，默认位置是 `~/Library/Application Support/xggit/local-updates/`。继续使用该安装内置更新公钥对应的签名私钥。候选包须沿用应用标识、架构、渠道、更新源和状态目录，构建号严格递增，版本号可与已安装版相同或更高。
+
+```sh
+./scripts/go.sh run ./cmd/releasectl pack-local \
+  --app /path/to/xggit.app --key /path/to/update.key \
+  --notes /path/to/release-notes.md --out .cache/local-update-11
+```
+
+通过 SSH 先传生成的 ZIP，再用同目录临时文件原子替换 `update-darwin-arm64.json`。可在「版本与更新」手动检查，也可让开启自动检查的 xggit 发现清单替换。面板显示已经验签的本地构建，点「安装本地更新」才会备份并换包，重启或下次打开时使用新构建。它随后继续使用原远程更新源，已处理的构建号会被跳过。需要回退时使用原恢复工具。
+
 ## 远程更新
 
 配置更新源的应用默认在启动稍后检查，并在运行期间每 24 小时检查一次。「设置 → 通用与外观」可调整间隔、关闭自动检查、立即检查或查看最近的检查结果。新版只在应用内提醒一次。通知和左上角活动菜单的「版本与更新」都打开同一面板，可在其中再次检查或安装新版。

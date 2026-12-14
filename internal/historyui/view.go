@@ -156,7 +156,7 @@ func (r *Runtime) Render(c *ui.Context, frame historyview.Snapshot, commands his
 					painter.Fill(ui.Rect{X: rect.X, Y: rect.Y, W: rect.W, H: 2}, ink, 0)
 				})
 			}
-			p.columnResize.Render(c, viewport, &p.list.Columns, "graph", frame.Text("调整分支图列宽"), v.Token, frame.Count() > 0 && p.spacingScope == "")
+			p.columnResize.Render(c, viewport, &p.list.Columns, v.Token, frame.Count() > 0 && p.spacingScope == "")
 			graphWidth := p.graphViewport
 			if graphWidth <= 0 {
 				graphWidth = 140

@@ -355,7 +355,16 @@ func (r *Runtime) RenderDetail(c *ui.Context, frame detailview.Snapshot) (Slots,
 			if v.PendingLabel != "" {
 				ui.Text(c, v.PendingLabel).FontSize(11).TextColor(c.Theme().TextMuted).Tooltip(v.PendingLabel).SingleLine().Ellipsis("…").Grow(1).MinWidth(0).Shrink(1)
 			} else if v.OID != "" && v.Swap.Key == "" && !(compactStash && measuredWidth < 385) {
-				viewui.Typeface(ui.Text(c.Key("subject"), v.Subject).Selectable().Bold(), v.Font, v.FontSize).SingleLine().Ellipsis("…").MinWidth(0).Shrink(1).Grow(1).Tooltip(v.Message)
+				summary := ui.Row(c.Key("commit-summary")).Grow(1).MinWidth(0).Height(24).Gap(5).AlignItems(ui.Center).Clip()
+				_, _, over := summary.PointerPosition()
+				summary.Children(func() {
+					viewui.Typeface(ui.Text(c.Key("subject"), v.Subject).Selectable().Bold(), v.Font, v.FontSize).SingleLine().Ellipsis("…").MinWidth(0).Shrink(1).Tooltip(v.Message)
+					if over && summary.Bounds().W >= 120 && v.Info.Key != "" && !v.Info.Disabled {
+						if button(c.Key("inline-info"), v.Info, nil, v.DocumentID, v.ReadingVersion).Shrink(0).Clicked() {
+							emit(&report, v.Info.Key, "button")
+						}
+					}
+				})
 				if area.Bounds().W >= 850 {
 					viewui.Typeface(ui.Text(c.Key("author-compact"), v.Author).FontSize(10), v.Font, v.FontSize).Selectable().ContextMenu(func(m *ui.Menu) { m.EditItems(); m.Separator(); r.menu(c, m, frame, "author", &report) }).SingleLine().MaxWidth(100).TextColor(c.Theme().TextMuted).Tooltip(v.AuthorTooltip)
 				}

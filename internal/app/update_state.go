@@ -38,6 +38,7 @@ type UIUpdateState struct {
 	From              string `json:"from,omitempty"`
 	Version           string `json:"version,omitempty"`
 	Candidate         string `json:"candidate,omitempty"`
+	CandidateBuild    string `json:"candidateBuild,omitempty"`
 	Pending           bool   `json:"pending"`
 	FromBuild         string `json:"fromBuild,omitempty"`
 	Build             string `json:"build,omitempty"`
@@ -47,6 +48,13 @@ type UIUpdateState struct {
 	Downloaded        int64  `json:"downloaded"`
 	Total             int64  `json:"total"`
 	Error             string `json:"error,omitempty"`
+}
+
+func updateDisplayVersion(version, build string) string {
+	if build == "" {
+		return version
+	}
+	return version + " (" + build + ")"
 }
 
 func (a *App) updateUIState() UIUpdateState {
@@ -61,7 +69,7 @@ func (a *App) updateUIState() UIUpdateState {
 		v.Error = t.Error
 	}
 	if u.candidate != nil {
-		v.Candidate = u.candidate.Version
+		v.Candidate, v.CandidateBuild = u.candidate.Version, u.candidate.Build
 	}
 	v.AutomaticChecks = !a.prefs.AutoUpdateChecksDisabled
 	v.CheckIntervalHours = updateCheckIntervalHours(a.prefs.AutoUpdateCheckIntervalHours)

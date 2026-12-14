@@ -37,7 +37,7 @@ func (a *App) startUpdateHealth() {
 		return
 	}
 	u.healthChecked = true
-	if !u.transaction.CanConfirm(buildinfo.Version) {
+	if !u.transaction.CanConfirm(buildinfo.Version) || !u.transaction.MatchesRunning(buildinfo.Version, buildinfo.Build) {
 		return
 	}
 	scope, err := u.manager.Capture()

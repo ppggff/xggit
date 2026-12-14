@@ -503,6 +503,10 @@ func (m *Manager) restoreBundle(ctx context.Context, t Transaction) error {
 
 func (t Transaction) AwaitingSwap() bool { return t.Phase == "staging" || t.Phase == "staged" }
 
+func (t Transaction) MatchesRunning(version, build string) bool {
+	return t.Version == version && (t.Build == "" || t.Build == build)
+}
+
 func (t Transaction) CanConfirm(version string) bool {
 	if t.ID == "" || t.Version != version {
 		return false
@@ -526,7 +530,7 @@ func (m *Manager) Healthy(ctx context.Context, expected Transaction, runningBuil
 	if err != nil {
 		return Transaction{}, err
 	}
-	if current != expected || !current.CanConfirm(m.Version) || current.Build != "" && current.Build != runningBuild {
+	if current != expected || !current.CanConfirm(m.Version) || !current.MatchesRunning(m.Version, runningBuild) {
 		return Transaction{}, fmt.Errorf("installed update no longer matches this running version and transaction")
 	}
 	if current.Phase != "installed" || current.Build != "" {

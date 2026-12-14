@@ -20,6 +20,7 @@ type updateOffer struct {
 	capability updateexec.Candidate
 	version    uint64
 }
+
 type updateCheckIntent struct {
 	manager         *selfupdate.Manager
 	scope           selfupdate.Scope
@@ -38,6 +39,7 @@ type commandKernelUpdate struct {
 	Generation     uint64 `json:"generation"`
 	OfferVersion   uint64 `json:"offerVersion"`
 	Version        string `json:"version,omitempty"`
+	Build          string `json:"build,omitempty"`
 	Available      bool   `json:"available"`
 	Checked        bool   `json:"checked"`
 }
@@ -45,6 +47,7 @@ type updateCheckResult struct {
 	Checked   bool   `json:"checked"`
 	Available bool   `json:"available"`
 	Version   string `json:"version,omitempty"`
+	Build     string `json:"build,omitempty"`
 }
 
 func updateReadCommand(id string) bool { return id == "updates.check" }
@@ -89,6 +92,7 @@ func (a *App) updateExecutionFact(metadata selfupdate.Metadata) commandKernelUpd
 	fact := commandKernelUpdate{Target: metadata.Target, Identity: metadata.Identity, CurrentVersion: metadata.Version, Generation: metadata.Generation, OfferVersion: u.offerVersion, Checked: u.checked, Available: u.candidate != nil}
 	if u.candidate != nil {
 		fact.Version = u.candidate.Version
+		fact.Build = u.candidate.Build
 	}
 	return fact
 }
@@ -162,10 +166,10 @@ func (a *App) publishUpdateCheck(e *uiCommandExecution, v *updateCheckIntent, of
 	after := before
 	after.Checked = true
 	after.Available = offered != nil
-	after.Version = ""
+	after.Version, after.Build = "", ""
 	after.OfferVersion++
 	if offered != nil {
-		after.Version = offered.Version
+		after.Version, after.Build = offered.Version, offered.Build
 		offered.version = after.OfferVersion
 	}
 	if err := task.kernel.commit(a.updateCheckTaskGuard(v, task.slot, task.generation), []commandKernelEffect{{Kind: "update.checked", Before: commandKernelTarget{Update: &before}, After: commandKernelTarget{Update: &after}}}, func() UIStateToken {
@@ -173,7 +177,7 @@ func (a *App) publishUpdateCheck(e *uiCommandExecution, v *updateCheckIntent, of
 		a.updates.candidate = offered
 		a.updates.offerVersion = after.OfferVersion
 		a.recordUpdateCheck(time.Now(), after.Version, !v.automatic || !a.prefs.AutoUpdateChecksDisabled)
-		v.result = updateCheckResult{Checked: true, Available: offered != nil, Version: after.Version}
+		v.result = updateCheckResult{Checked: true, Available: offered != nil, Version: after.Version, Build: after.Build}
 		e.result.Data = v.result
 		return a.uiStateToken()
 	}); err != nil {

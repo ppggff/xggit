@@ -262,7 +262,7 @@ func install(ctx context.Context, target, state, staged string, old, next signed
 		if err := ctx.Err(); err != nil {
 			return err
 		}
-		return unix.RenamexNp(target, staged, unix.RENAME_SWAP)
+		return selfupdate.SwapBundles(target, staged)
 	})
 	return tx, recovery, err
 }

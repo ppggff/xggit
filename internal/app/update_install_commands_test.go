@@ -2,6 +2,9 @@ package app
 
 import (
 	"context"
+	"crypto/ed25519"
+	"crypto/sha256"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -14,6 +17,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/egoist/mygo/ui"
+	"xggit/internal/buildinfo"
 	"xggit/internal/diagnostic"
 	"xggit/internal/selfupdate"
 	"xggit/internal/updateexec"
@@ -114,6 +119,159 @@ func TestUpdateInstallManagedFixtureHasRealSignedOwnedTarget(t *testing.T) {
 	}
 	if a.updates.candidate == nil || a.updates.candidate.capability == nil || a.updates.candidate.version != a.updates.offerVersion {
 		t.Fatal("public check did not retain original offer")
+	}
+}
+
+func TestLocalUpdateDetectsAndInstallsSignedSameVersionBuild(t *testing.T) {
+	a, manager, queue, _ := managedUpdateCommandFixture(t)
+	metadata := manager.Metadata()
+	previousVersion, previousBuild := buildinfo.Version, buildinfo.Build
+	buildinfo.Version, buildinfo.Build = metadata.Version, "1"
+	t.Cleanup(func() { buildinfo.Version, buildinfo.Build = previousVersion, previousBuild })
+
+	public, key, err := ed25519.GenerateKey(nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	publicKey := base64.StdEncoding.EncodeToString(public)
+	candidate := filepath.Join(t.TempDir(), "xggit.app")
+	writeSignedUpdateFixture(t, candidate, metadata.Version)
+	for _, bundle := range []string{metadata.Target, candidate} {
+		plist := filepath.Join(bundle, "Contents/Info.plist")
+		commands := []string{"-c", "Add XGGitUpdateKey string " + publicKey}
+		if bundle == candidate {
+			commands = append(commands, "-c", "Set CFBundleVersion 2")
+			executable := filepath.Join(bundle, "Contents/MacOS")
+			testBinary, err := os.Executable()
+			if err != nil {
+				t.Fatal(err)
+			}
+			binary, err := os.ReadFile(testBinary)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, name := range []string{"xggit", "xggitctl"} {
+				if err = os.WriteFile(filepath.Join(executable, name), binary, 0755); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if output, err := exec.Command("/usr/bin/codesign", "--force", "--sign", "-", "--identifier", metadata.Identity+".ctl", filepath.Join(executable, "xggitctl")).CombinedOutput(); err != nil {
+				t.Fatalf("%v %s", err, output)
+			}
+		}
+		if output, err := exec.Command("/usr/libexec/PlistBuddy", append(commands, plist)...).CombinedOutput(); err != nil {
+			t.Fatalf("%v %s", err, output)
+		}
+		if output, err := exec.Command("/usr/bin/codesign", "--force", "--sign", "-", bundle).CombinedOutput(); err != nil {
+			t.Fatalf("%v %s", err, output)
+		}
+	}
+
+	inbox := filepath.Join(metadata.StateDir, selfupdate.LocalUpdateDirectory)
+	if err := os.Mkdir(inbox, 0700); err != nil {
+		t.Fatal(err)
+	}
+	zip := filepath.Join(inbox, "package.zip")
+	if output, err := exec.Command("/usr/bin/ditto", "-c", "-k", "--sequesterRsrc", "--keepParent", candidate, zip).CombinedOutput(); err != nil {
+		t.Fatalf("%v %s", err, output)
+	}
+	contents, err := os.ReadFile(zip)
+	if err != nil {
+		t.Fatal(err)
+	}
+	release := selfupdate.LocalRelease{Schema: 1, Identity: metadata.Identity, Target: metadata.Architecture,
+		Version: metadata.Version, Build: "2", Size: int64(len(contents)), SHA256: fmt.Sprintf("%x", sha256.Sum256(contents))}
+	manifest, err := selfupdate.SignLocalRelease(release, key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	manifestPath := filepath.Join(inbox, selfupdate.LocalManifestName(release.Target))
+	writeManifest := func(manifest selfupdate.LocalManifest) {
+		t.Helper()
+		data, err := json.Marshal(manifest)
+		if err == nil {
+			err = os.WriteFile(manifestPath, data, 0600)
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	archivePath := filepath.Join(inbox, release.ArchiveName())
+	if err := os.Rename(zip, archivePath); err != nil {
+		t.Fatal(err)
+	}
+	running, err := selfupdate.ReadBundle(t.Context(), metadata.Target)
+	if err != nil {
+		t.Fatal(err)
+	}
+	forged := manifest
+	forged.Notes = "altered"
+	writeManifest(forged)
+	if offer, err := selfupdate.CheckLocalRelease(t.Context(), metadata.StateDir, running); err == nil || offer != nil {
+		t.Fatalf("accepted altered manifest: %v %v", offer, err)
+	}
+	writeManifest(manifest)
+	contents[0] ^= 1
+	if err := os.WriteFile(archivePath, contents, 0600); err != nil {
+		t.Fatal(err)
+	}
+	if offer, err := selfupdate.CheckLocalRelease(t.Context(), metadata.StateDir, running); err == nil || offer != nil {
+		t.Fatalf("accepted altered archive: %v %v", offer, err)
+	}
+	contents[0] ^= 1
+	if err := os.WriteFile(archivePath, contents, 0600); err != nil {
+		t.Fatal(err)
+	}
+	checker := a.updates.backend.checker.(*updateCheckFixtureClient)
+	checker.check = func(ctx context.Context) (updateexec.Candidate, error) {
+		offer, err := selfupdate.CheckLocalRelease(ctx, metadata.StateDir, running)
+		if offer == nil || err != nil {
+			return nil, err
+		}
+		return &updateInstallFixtureCandidate{info: updateexec.Summary{Version: offer.Version, Build: offer.Build},
+			install: func(ctx context.Context, target string, progress func(int64, int64)) error {
+				return selfupdate.InstallLocalRelease(ctx, metadata.StateDir, target, running, *offer, progress)
+			}}, nil
+	}
+	a.updates.checks.started = true
+	a.maintainLocalUpdateInbox()
+	awaitDiagnosticOwner(t, queue)()
+	if a.updateUIState().CandidateBuild != "2" || !a.activityHasUpdate() {
+		t.Fatal("the inbox did not publish an update for the same version", a.updateUIState())
+	}
+	roots := len(a.commands.order)
+	a.maintainLocalUpdateInbox()
+	if len(a.commands.order) != roots {
+		t.Fatal("the same manifest started another check")
+	}
+	openTestPanel(t, a, "app.updates", uiCommandArgs{})
+	tt := ui.NewTester(a.updatesView, 800, 640)
+	if err := tt.Click("安装本地更新"); err != nil {
+		t.Fatal(err)
+	}
+	awaitDiagnosticOwner(t, queue)()
+	tx, err := manager.Load()
+	if err != nil || tx.Phase != "installed" || tx.FromBuild != "1" || tx.Build != "2" {
+		t.Fatal("the numbered installation was not recorded", tx, err)
+	}
+	if _, err := os.Stat(manager.RecoveryScript(tx)); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if !tt.HasText("重启并使用新版本") {
+		t.Fatal("same-version update did not offer a restart")
+	}
+	a.startUpdateHealth()
+	if a.updates.health != nil {
+		t.Fatal("the old running build tried to confirm the update")
+	}
+	buildinfo.Build = "2"
+	a.updates.healthChecked = false
+	a.startUpdateHealth()
+	awaitDiagnosticOwner(t, queue)()
+	tx, err = manager.Load()
+	if err != nil || tx.Phase != "healthy" || tx.Build != "2" {
+		t.Fatal("the new running build did not confirm the update", tx, err)
 	}
 }
 

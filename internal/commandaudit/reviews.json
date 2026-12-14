@@ -3167,9 +3167,9 @@
       "reason": "先验证事务备份所属的签名应用、版本和可选原构建，再恢复。"
     },
     "internal/selfupdate/manager.go:*Manager.Healthy": {
-      "digest": "177991a0bc23286426b6269295b495fbce784b5dd9ca19b71ce8b967e0e232ad",
+      "digest": "3ceb1d1da8912a542e24692198e41dd0773d275485e7a0918115f6e9941e0a17",
       "kind": "execution",
-      "reason": "绑定原事务、运行版本和本地构建，检查目标包后落盘 healthy，然后清理早期事务。"
+      "reason": "绑定原事务、运行版本和本地构建，检查目标包后落盘 healthy，然后清理早期事务。 同一事务要求版本和可选构建号都符合运行包；健康发布沿原目标验包和事务锁。"
     },
     "internal/selfupdate/manager.go:*Manager.Recover": {
       "digest": "f938a19a5226f15a57737a792b315da0e340c4dd376681768d2ee30ad4c1a070",
@@ -3222,9 +3222,9 @@
       "reason": "D5基础: 只取已捕获独立值，不重新发现当前应用/状态目录，不返执行能力。"
     },
     "internal/updateexec/native.go:NewNative": {
-      "digest": "ca7d4de7a3236e6366cb69bfc15bfb9d676e2e36d2b8807689fcacf417c1c784",
+      "digest": "d2e147c1360bacadf4163c35cb6581f7354169c36bd12a8c0697461692b8dec1",
       "kind": "execution",
-      "reason": "D5基础: 仅创建绑定预期本进程.app路径的原生读取端口，无执行/下载；不是旧App分派包装器。"
+      "reason": "D5基础: 仅创建绑定预期本进程.app路径的原生读取端口，无执行/下载；不是旧App分派包装器。 捕获原应用目标与状态目录，创建同一受限执行器。"
     },
     "internal/updateexec/native.go:*Native.Target": {
       "digest": "e7d552eca5cf14be63f43d1bea4d1d29dcd89194fdb1e0dd382a64700099c879",
@@ -3237,9 +3237,9 @@
       "reason": "D5基础: 执行前必须macOS、本进程真实app与原目标相同；拒绝把框架全局installTarget用于另一应用。"
     },
     "internal/updateexec/native.go:*Native.Check": {
-      "digest": "d8ad8cb5155716854989e19576743b86baba174b35e24cd42da8406c7e99357c",
+      "digest": "18a385288fcc7e3656a3361a24485ace23db7c5c6201e4d71874ccd4897609e0",
       "kind": "execution",
-      "reason": "D5基础: ctx/目标/构建/安装位置验证后调用真实Updater，版本合法才产原执行candidate；mygo.Update及私有manifest封在执行包，UI只需Summary。"
+      "reason": "D5基础: ctx/目标/构建/安装位置验证后调用真实Updater，版本合法才产原执行candidate；mygo.Update及私有manifest封在执行包，UI只需Summary。 先查本应用状态目录的签名候选，无适用本地更新时沿原框架查询内置源。"
     },
     "internal/updateexec/native.go:*nativeCandidate.Summary": {
       "digest": "de055110d0f7debece496f196bb6103995e514b36e5f362e892b222426b4704a",
@@ -3257,9 +3257,9 @@
       "reason": "D5检查: owner先真实撤销旧候选；原scope/backend worker只检查不读App/Git，20秒内层期限结束后优先ctx错误，实际结果沿原根发布。 2026-11-12：逐项核对：此发布/协调入口只把a.UIState().Token换成等价a.uiStateToken()；原目标、guard、实际效果、失败和任务归属均保持。 手动和定时启动同一个检查任务。启动不清除上一份候选，不发起下载，原工作作用域与 20 秒期限仍适用。"
     },
     "internal/app/update_commands.go:*App.publishUpdateCheck": {
-      "digest": "5b30518c96b1f896e7c9dd7a5602bba23390b713fab20971ca9be9829b132daf",
+      "digest": "6eef5abd17de80f73f29fbf6a427059df9a46d9e40570073ec2dca7f8128867c",
       "kind": "command-entry",
-      "reason": "核对原指令执行、任务槽和更新作用域。成功经原任务守卫发布并保存检查摘要、候选和提醒。失败仅更新最近检查摘要，保留上次成功记录与候选并报告失败。取消和过期任务沿原任务约定丢弃。"
+      "reason": "核对原指令执行、任务槽和更新作用域。成功经原任务守卫发布并保存检查摘要、候选和提醒。失败仅更新最近检查摘要，保留上次成功记录与候选并报告失败。取消和过期任务沿原任务约定丢弃。 向原检查结果发布经检查的构建号，候选能力仍绑定原代次，通知沿用现有路径。"
     },
     "internal/app/update_commands.go:*App.resolveUpdateCheck": {
       "digest": "415d7285a6a569a4d661118879facd96275c782f674ea74ba6182c0a3acc79df",
@@ -3277,9 +3277,9 @@
       "reason": "D5检查: 启动前校验准备版本/空闲/下代次，启动后校验原currentCheck及job代次，scope生命周期关闭立即失效。"
     },
     "internal/app/update_commands.go:*App.updateExecutionFact": {
-      "digest": "6891a652b52cfd28104f0fc59ea60b8f27dd74e23694e189fb89037fb229f230",
+      "digest": "1bb10e54cd66aaf0b01154b0fb673c38b8549fe6c7ac30fa4f5fdc92f99c8fd7",
       "kind": "command-entry",
-      "reason": "D5检查: 只投影原应用target/identity/版本/代次与已应用候选摘要，禁止共享执行能力/manifest进入收据。"
+      "reason": "D5检查: 只投影原应用target/identity/版本/代次与已应用候选摘要，禁止共享执行能力/manifest进入收据。 事实增加候选构建号标量，无执行能力泄露。"
     },
     "internal/app/update_commands.go:*App.updateProjectionToken": {
       "digest": "31c22fa75698bd38df83c77d3b6af03d91bcb969a358c3d80c2c90e52664ae31",
@@ -3292,19 +3292,129 @@
       "reason": "D5检查: 唯一正式检查ID，安装/取消/揭示仍未迁移，不通过改分类提前销项。"
     },
     "internal/app/update_state.go:*App.updateUIState": {
-      "digest": "fbba95733702e225649e0af1e23adf1e78729e1fe5b2c4d3156d8193577f63bd",
+      "digest": "ec3966435a5be302f08816307eef8f6fd3121c62714113e8ec879e7373c075f9",
       "kind": "command-entry",
-      "reason": "只读投影更新事务、恢复能力、检查间隔及最新完成的结果。保留最后成功时间和已知新版字段的原含义，candidate 仍为本进程候选。"
+      "reason": "只读投影更新事务、恢复能力、检查间隔及最新完成的结果。保留最后成功时间和已知新版字段的原含义，candidate 仍为本进程候选。 仅投影本进程可用候选的构建号，无更新执行能力。"
     },
     "internal/app/updates.go:*App.initUpdates": {
-      "digest": "de1b9dfec35e86b64d86fadc6bf00bbbd30f33a8a1fd0f2fedd310f2e8fe3286",
+      "digest": "a8826b195b4b52c48b6079263a51e52b8d977e5ac7426014d1f8b6295d5b8c08",
       "kind": "command-entry",
-      "reason": "D5定位：启动执行所有者创建原目标Native并提供check/reveal两个受限能力，UI仅用查询和稳定命令；读取原交易不自动定位或重放更新。 在已取得原更新锁并加载事务后读取该渠道及更新源的检查记录。仅恢复值，窗口生命周期独立调度。"
+      "reason": "D5定位：启动执行所有者创建原目标Native并提供check/reveal两个受限能力，UI仅用查询和稳定命令；读取原交易不自动定位或重放更新。 在已取得原更新锁并加载事务后读取该渠道及更新源的检查记录。仅恢复值，窗口生命周期独立调度。 将管理器捕获的同一状态目录交给受限检查器，启动只安装配置与已落盘状态。"
     },
     "internal/app/updates.go:*App.updateCommandDisabled": {
       "digest": "058609f1987d9813d310b7bed3ba850211b37c018a456a26de161ed25fd23c80",
       "kind": "command-entry",
       "reason": "待退出换包、首次启动确认或需恢复时阻止重复更新，保留恢复工具入口。"
+    },
+    "internal/app/update_check_schedule.go:*App.maintainLocalUpdateInbox": {
+      "digest": "857b07aa9e348ca8a3bea8d07948b950c7a44e78c45af3951440e40d88a3aaa1",
+      "kind": "command-entry",
+      "reason": "窗口生命周期仅按固定清单的文件身份和修改变化提交原 updates.check。尊重自动检查开关、任务与重启准入，无安装能力。"
+    },
+    "internal/app/update_check_schedule.go:*App.recordUpdateCheck": {
+      "digest": "1166fc0baa229e59a75da26b4cb51f8c5224a8687b30932630161b754ed8029d",
+      "kind": "command-entry",
+      "reason": "沿原检查结算记录成功时间和通知去重；本地通知使用版本及构建号，不保存候选执行能力。"
+    },
+    "internal/selfupdate/local_install.go:InstallLocalRelease": {
+      "digest": "529b191d5315600fa8b53234a919bf4f604d04646de69451c8b8a9bfb4b4979d",
+      "kind": "execution",
+      "reason": "安装任务重新验签和核对原清单、目标与递增构建，校验私有暂存副本和嵌套签名后在原卷原子换包；备份和结算由原事务所有者执行。"
+    },
+    "internal/selfupdate/local_offer.go:CheckLocalRelease": {
+      "digest": "a2c10e4ff1030469b4877d853c37ab1420d2c0cc47a6d557913bd08e531f0ae5",
+      "kind": "execution",
+      "reason": "只从指定状态根读签名清单及归档，核对原标识、架构、版本及递增构建，校验 ZIP 摘要后返回不可执行标量。"
+    },
+    "internal/selfupdate/local_offer.go:LocalManifestName": {
+      "digest": "f6de3b91f2db3828997a870a56aabd6567f01ff6525df188ce21ee0218f04fa4",
+      "kind": "execution",
+      "reason": "从当前架构生成固定清单文件名，无文件操作。"
+    },
+    "internal/selfupdate/local_offer.go:LocalRelease.ArchiveName": {
+      "digest": "fdc4f9fdf584592654af0a7fed8645654ba6eee95eec415b371c902d9b0ccab4",
+      "kind": "execution",
+      "reason": "由已验证的版本、构建和架构生成归档名；读入口进一步受状态目录限制。"
+    },
+    "internal/selfupdate/local_offer.go:LocalRelease.validate": {
+      "digest": "b35cbca79b4c132513a691c26633ee07490bbea38976bb4d9e40994f5dbab56e",
+      "kind": "execution",
+      "reason": "有界清单字段的格式、大小与目标校验，不产生安装能力。"
+    },
+    "internal/selfupdate/local_offer.go:SignLocalRelease": {
+      "digest": "3643663429283d0e978596a6c37690ed367ff99b390c150397948ea8a445be89",
+      "kind": "execution",
+      "reason": "只对确切元数据与归档摘要生成 Ed25519 签名字节，私钥由调用方明确传入，不持久化。"
+    },
+    "internal/selfupdate/local_offer.go:compareLocalVersion": {
+      "digest": "4ced244890df7dc396ae092a7a6ac977f8ae8eb112ddf43747f5d654c1e59b00",
+      "kind": "execution",
+      "reason": "纯版本及预发布顺序比较，防止本地更新降版。"
+    },
+    "internal/selfupdate/local_offer.go:compareVersionFields": {
+      "digest": "23f7d1d6c6713af6bac0be30b6247aedfbf0954fc1b1bbd7b6f267ae1646cad7",
+      "kind": "execution",
+      "reason": "纯数字与标识符顺序比较，无状态写入。"
+    },
+    "internal/selfupdate/local_offer.go:copyLocalArchive": {
+      "digest": "98e23bcf85bf957e1f1f630114378e1e45aa240f181511283030b9e06c80631d",
+      "kind": "execution",
+      "reason": "从状态目录的限定普通文件按签名长度复制与散列，核对签名清单绑定的摘要。每块沿原任务取消。"
+    },
+    "internal/selfupdate/local_offer.go:openLocalInbox": {
+      "digest": "0f6744a6dcf77307d9cf958cb7ebee25e0062c02c04c570d5a627dee2687c12d",
+      "kind": "execution",
+      "reason": "只打开指定状态目录内的固定本地更新子目录，并拒绝子目录符号链接。"
+    },
+    "internal/selfupdate/local_offer.go:openLocalRegular": {
+      "digest": "c428925f9a66b962d19b666ad613c7603f40b58cb7403cd5a2d6ef865df053ad",
+      "kind": "execution",
+      "reason": "在受限目录内读取普通文件，校验打开前后文件身份，拒绝符号链接和特殊文件。"
+    },
+    "internal/selfupdate/local_offer.go:readLocalManifest": {
+      "digest": "bca3a85096f8601b6b1840d53b61b176b78bcd4463e0709d4380c623d64cc728",
+      "kind": "execution",
+      "reason": "从固定目录有界读取清单，用当前构建的 Ed25519 公钥校验签名覆盖的标量元数据。"
+    },
+    "internal/selfupdate/local_offer.go:sameLocalProfile": {
+      "digest": "00f68b6f4d75e4282ea25ef6a125917886b3ebfbdd5da17b07ecc4eed0421acf",
+      "kind": "execution",
+      "reason": "只比较原应用配置与签名候选，允许版本和构建号随候选更新。"
+    },
+    "internal/selfupdate/manager.go:Transaction.MatchesRunning": {
+      "digest": "23acba30e263081953f1b87da8a199dcd71e551ab60237504710b95c2b6da01a",
+      "kind": "execution",
+      "reason": "只判断标量事务是否属于正在运行的版本及可选构建号。"
+    },
+    "internal/selfupdate/swap_darwin.go:SwapBundles": {
+      "digest": "5a505e9913db436b6e67b96b4447aba34e285be11eb9e7f5f1c0848bc26f466d",
+      "kind": "execution",
+      "reason": "在安装事务已授权的同一卷路径间执行 macOS 原子交换，不选择目标或开始事务。"
+    },
+    "internal/selfupdate/swap_other.go:SwapBundles": {
+      "digest": "d05efe762d9e688c6dba452b7d1261e4dc1a30dc120f90e9f137516c061de285",
+      "kind": "execution",
+      "reason": "非 macOS 拒绝原子换包，不影响磁盘。"
+    },
+    "internal/updateexec/native.go:*Native.checkLocal": {
+      "digest": "ecec8f2852a4cfeecccab11e5d859413a13ee83e64b15a953280eb3d48ec451f",
+      "kind": "execution",
+      "reason": "从原应用及状态目录检查本地签名候选，仅为通过检查的归档创建原目标能力。"
+    },
+    "internal/updateexec/native.go:*localCandidate.Install": {
+      "digest": "f4222ad91f4b62efc4c1c00691751ed5f950622ccf9d9eef9a485ee167559b03",
+      "kind": "execution",
+      "reason": "以原应用路径和当前可执行文件目标准入，在原安装事务中重新核对候选并安装。"
+    },
+    "internal/updateexec/native.go:*localCandidate.Summary": {
+      "digest": "b755e9dec298f107b79b835eae00d3b2a79c5836dd7cb3d8c38f6e5c8d210a18",
+      "kind": "execution",
+      "reason": "只复制本地候选标量摘要，构建号标识本地安装。"
+    },
+    "internal/updateexec/native.go:LocalInboxManifest": {
+      "digest": "6a14ec8e04fdaf81b6705d509507d0fc56caf79498cfa99e060ba94cef2ba942",
+      "kind": "execution",
+      "reason": "由执行器原状态目录与当前架构生成清单观察路径，无副作用。"
     },
     "internal/selfupdate/manager.go:journalTransaction": {
       "digest": "fd642010130dd0415762174d175b62bb9afdd6fe7bd9e6f1439ae898e8812fc5",
@@ -3322,9 +3432,9 @@
       "reason": "D5任务结算: 仅settleCanceledTransaction允许在原任务围栏后应用已取消事务的实际清理/还原事实，普通读取保持丢弃；不自行结束根或执行恢复。"
     },
     "internal/app/update_install_commands.go:*App.applyUpdateInstall": {
-      "digest": "842965b022215d13d3c279dfd572a77378de51c02f543a1c0bead508f8c9705c",
+      "digest": "286bdedd34d52471cd505259a2cbce1dfba82b792b0302cbd8161509d910cdd8",
       "kind": "execution",
-      "reason": "正式安装命令捕获现场和不可变候选能力，按候选的换包时机在同一备份事务中调用同步安装或退出时安装。"
+      "reason": "正式安装命令捕获现场和不可变候选能力，按候选的换包时机在同一备份事务中调用同步安装或退出时安装。 编号候选走 PrepareLocal，捕获当前构建并沿原备份、安装及任务结算路径执行。"
     },
     "internal/app/update_install_commands.go:*App.finishUpdateInstall": {
       "digest": "c80a4691b108afd68d67d4e5958f4c2bede6dd74d43f61cc2300fd412abf1418",
@@ -3342,9 +3452,9 @@
       "reason": "D5安装: 同原执行同步准备或原安装任务提交标量实际收据与状态，不创建无关根；任务发布必须匹配原slot/代次，完成prefix不借当前页面。 2026-11-12：逐项核对：此发布/协调入口只把a.UIState().Token换成等价a.uiStateToken()；原目标、guard、实际效果、失败和任务归属均保持。"
     },
     "internal/app/update_install_commands.go:*App.resolveUpdateInstall": {
-      "digest": "5987c2f554567c5a54f0b80068a22c7b798874cffe69c5311c7b03a7e6a5b0fb",
+      "digest": "b030289ced4b249877c51396d2debc1a6aeb104b0e7e99746f19d73eb25148aa",
       "kind": "execution",
-      "reason": "D5安装: 纯可用性/可选token、原manager开放scope及准确状态目录/候选版本校验，捕获原workspace/store、transaction和下一任务代次，不执行保存或下载。"
+      "reason": "D5安装: 纯可用性/可选token、原manager开放scope及准确状态目录/候选版本校验，捕获原workspace/store、transaction和下一任务代次，不执行保存或下载。 原候选准入后记录构建号标量，仍只捕获原候选和任务作用域。"
     },
     "internal/app/update_install_commands.go:*App.updateInstallTaskGuard": {
       "digest": "600caad0b32567a868ce103c56900cc0ecea2d8a52985369ad84e2eadee7b03f",
@@ -3528,8 +3638,8 @@
     },
     "internal/app/update_health_lifetime.go:*App.startUpdateHealth": {
       "kind": "execution",
-      "digest": "63ad41696840f46325d8295b1d29ca05cd096ef7905436fdaeed727253074ea3",
-      "reason": "工作区恢复后由生命周期任务传入正在运行的构建号，核对本地事务版本与构建后才能确认健康。"
+      "digest": "38bc81f1e65588ab999a434d24951ff8b3f45e55317b15bd0b88231d89474dbf",
+      "reason": "工作区恢复后由生命周期任务传入正在运行的构建号，核对本地事务版本与构建后才能确认健康。 带构建号的事务只由匹配的运行构建确认，旧进程的同版本不能发布健康结果。"
     },
     "internal/app/update_health_lifetime.go:*App.updateHealthLifetimeCurrent": {
       "kind": "execution",
@@ -5287,9 +5397,9 @@
       "reason": "H5：返回全标量可见/动画/更新行值，不泄漏容器/业务写对象。"
     },
     "internal/app/activity.go:*App.activityHasUpdate": {
-      "digest": "1e1c8e00772195fdf424615959b74f4e9e1a13f6ad03522d8cd247432fb2c904",
+      "digest": "b1b0dce3cf5e6fe03f149b0d98ad009da10712a7e9ee66be676feb13a61fc8ef",
       "kind": "execution",
-      "reason": "活动面板只读取本进程交给 MyGo 的事务或现有安装结果，提示对应候选版本。 更新标记只观察当前候选、事务和已保存版本摘要。恢复摘要没有执行能力。"
+      "reason": "活动面板只读取本进程交给 MyGo 的事务或现有安装结果，提示对应候选版本。 更新标记只观察当前候选、事务和已保存版本摘要。恢复摘要没有执行能力。 比较事务或候选携带的构建号，同版本的新构建也点亮入口，仍由面板命令打开。"
     },
     "internal/app/activity.go:*App.activityJobs": {
       "digest": "cc2bae924f4873e2e96148608af572a9a311e6355d5ce716a215d433cf3f4cc0",
@@ -6167,9 +6277,9 @@
       "reason": "更新宿主投影和接收原面板有限事件，更新动作反馈留在原面板。"
     },
     "internal/app/updates_projection.go:*App.updatesProjection": {
-      "digest": "451336b82a392e2303686300282ebb8586de8d2940133aa5a276a7e9b3108494",
+      "digest": "f08a57d27b3a7917cb45014083a3049f726801cf69a6c733b2e4f41531ab5592",
       "kind": "execution",
-      "reason": "显示与关于一致的构建渠道，检查、下载、重启与恢复仍使用当前会话冻结的命令请求。"
+      "reason": "显示与关于一致的构建渠道，检查、下载、重启与恢复仍使用当前会话冻结的命令请求。 按候选构建号渲染本地文案，旧构建继续使用原重启命令；投影只消费状态和标量摘要。"
     },
     "internal/app/updates_projection.go:*App.updatesScene": {
       "digest": "438562359ea4d7f57f1feaf13a00c414a30f29a6d49fd491835d32279b3a270b",
@@ -7283,8 +7393,8 @@
     },
     "internal/app/history_projection.go:*App.projectHistory": {
       "kind": "execution",
-      "digest": "94c4ac300987b155e75c334e43230c131c113685dfb289d22930748d539e8a6a",
-      "reason": "普通页共享同一代只读图和索引，比较页冻结行并按实际 OID 生成侧别。只为文档内提交构建徽标。按图的隐藏计数和当前选择定位所属合并，展开及搜索操作沿原令牌与命令键。保留缓存边界、祖先高亮和已加载正文匹配。"
+      "digest": "bf50dc93b9b3bee23ef1396a6c682ad941b1b24bc6a62cd8f67ab79e006a5a71",
+      "reason": "普通页共享同一代只读图和索引，比较页冻结行并按实际 OID 生成侧别。只为文档内提交构建徽标。按图的隐藏计数和当前选择定位所属合并，展开及搜索操作沿原令牌与命令键。保留缓存边界、祖先高亮和已加载正文匹配。 补充列宽把手的本地化格式，沿用只读标签投影，无新增命令或写入。"
     },
     "internal/app/history_projection_details.go:*App.historyDetails": {
       "digest": "8a9326c1d34e4c1c1c652aa3c9a2f8a908f3b27bcedb79d95b279f3621d7364d",
@@ -7403,8 +7513,8 @@
     },
     "internal/historyui/table.go:*pane.table": {
       "kind": "component",
-      "digest": "ad9003425053c711af5d642f2977d533bdd3e9805c7e2b66fb9112f1858599ad",
-      "reason": "比较侧别、端点和隐藏选择标记仅占用测量宽度并透传点击。表格焦点沿用当前绑定，保持场景、行身份、投影和菜单校验，不新增命令。"
+      "digest": "5c8fc1a60d9ba8741e82595dbc83cd0798f0ec6a088df760c44cb7dd92cb8b83",
+      "reason": "比较侧别、端点和隐藏选择标记仅占用测量宽度并透传点击。表格焦点沿用当前绑定，保持场景、行身份、投影和菜单校验，不新增命令。 按实际表头顺序登记历史各可见列的几何和标识，回调无应用状态或命令能力。"
     },
     "internal/historyui/table.go:*pane.graphCell": {
       "kind": "component",
@@ -7443,8 +7553,8 @@
     },
     "internal/historyui/view.go:*Runtime.Render": {
       "kind": "component",
-      "digest": "b9818f41f004db50b639313adaf8ff6f15e000cd53a370c72531d87a7d028bf9",
-      "reason": "面板只从本次绑定读取列表焦点。固定比较复用同一快照控制底栏和范围菜单，保持多选说明、条件栏和空历史的焦点归属，不写业务状态。"
+      "digest": "127c7a3ee75d6e547bd8c4c792a893bffd711a69a77b50c4dd8ac8fafe63649f",
+      "reason": "面板只从本次绑定读取列表焦点。固定比较复用同一快照控制底栏和范围菜单，保持多选说明、条件栏和空历史的焦点归属，不写业务状态。 Option 把手共享列表私有 TableLayout，按原帧限制手势。现有释放分支仍生成一次列宽报告，由宿主提交 history.columns。"
     },
     "internal/historyui/view.go:*pane.toolbar": {
       "kind": "component",
@@ -7998,8 +8108,8 @@
     },
     "internal/filetreeui/view.go:*Runtime.Render": {
       "kind": "component",
-      "digest": "8128bb3aee6d22d3fe5a722a143ac41ed4e602debf56499f7ac46c10c49201f9",
-      "reason": "Uses explicit column-edit mode rather than viewport width for separate columns; ordinary rows render inline statistics, with original input and semantic reports unchanged. 列表从标准控件读取可见行，在原场景按版本安装已存锚点。原操作仍经组件报告和既有命令，列宽只在释放后提交。 仅渲染快照中的统计提示，不接触任务或执行器。 目录查询按钮固定，任务中仍按投影禁用。清单、统计及失败文字保持同处。 排列菜单与文件行右键共用临时列头开关，改宽仍使用原 files.columns 意图。 Option 临时分列及文件名列边缘只影响原生表格预览，松手使用既有文件列宽报告，平时维持紧凑行。 冻结文件栏保留原外观和层级，过滤输入只读；原组件报告与宿主的冻结准入继续生效。 统计提示为不可拦截输入的状态叠层，不参与文件列表高度计算；保留原目录和表格报告。 文件筛选和列菜单使用文件区字体，输入与选择仍由正式设置或文件命令处理。 过滤提示按输入框实宽选择，不写输入值和焦点。"
+      "digest": "4bc5e5506b600cbe41514f3f3dced865f0ec34a836de0e574fc49f8d6de813a6",
+      "reason": "Uses explicit column-edit mode rather than viewport width for separate columns; ordinary rows render inline statistics, with original input and semantic reports unchanged. 列表从标准控件读取可见行，在原场景按版本安装已存锚点。原操作仍经组件报告和既有命令，列宽只在释放后提交。 仅渲染快照中的统计提示，不接触任务或执行器。 目录查询按钮固定，任务中仍按投影禁用。清单、统计及失败文字保持同处。 排列菜单与文件行右键共用临时列头开关，改宽仍使用原 files.columns 意图。 Option 临时分列及文件名列边缘只影响原生表格预览，松手使用既有文件列宽报告，平时维持紧凑行。 冻结文件栏保留原外观和层级，过滤输入只读；原组件报告与宿主的冻结准入继续生效。 统计提示为不可拦截输入的状态叠层，不参与文件列表高度计算；保留原目录和表格报告。 文件筛选和列菜单使用文件区字体，输入与选择仍由正式设置或文件命令处理。 过滤提示按输入框实宽选择，不写输入值和焦点。 向共享拖动组件交付本帧测量，文件栏仍只有名称列把手，并沿用已有 files.columns 报告。"
     },
     "internal/filetreeui/view.go:*pane.button": {
       "digest": "4664545692435c3424f8c540be3b375bd843723bc3c3bd4d16cc2559528fc1c2",
@@ -8028,8 +8138,8 @@
     },
     "internal/filetreeui/view.go:*pane.outline": {
       "kind": "component",
-      "digest": "aa99e7b69d95c82e2a9279fd9cdd7ab2617283fdb98f9edf5e8aba8bc769774c",
-      "reason": "用文件栏自己的行悬停偏好包裹原生树表，保留挪动锚点、打开目录和选中文件报告。 在原树和列表范围应用字体与足够的行高，保持高亮、选中和树目录的原组件身份。 目录与文件以静态富文本区分，仅布局层裁剪，同一行仍绑定原路径。"
+      "digest": "c7d89fbb56fa4afc9bcd4b08d07943582dfb5d2112cc77ca58fc2ffbdac76008",
+      "reason": "用文件栏自己的行悬停偏好包裹原生树表，保留挪动锚点、打开目录和选中文件报告。 在原树和列表范围应用字体与足够的行高，保持高亮、选中和树目录的原组件身份。 目录与文件以静态富文本区分，仅布局层裁剪，同一行仍绑定原路径。 仅向宽度组件登记文件名列表头的几何、列标识和提示。"
     },
     "internal/filetreeui/view.go:*pane.stats": {
       "digest": "bcb8442f5e7d5dbb5cf6642ac701cde6d65c9068f587655dfbe5f98bf1cbe34f",
@@ -10163,8 +10273,8 @@
     },
     "internal/detailui/runtime.go:*Runtime.RenderDetail": {
       "kind": "component",
-      "digest": "3b7154a2c7cdf0907761ca7ee14b3e2f9db166164b3841b4fdd57c5ad717ae54",
-      "reason": "窄 Stash 工具栏保留最大化，范围菜单按原会话令牌和冻结选项提交 comparison.configure。布局不写栏数或侧栏设置。 父链接定位及复制、身份角色菜单均回传原快照动作键，不持有仓库和剪贴板。 等待与比较摘要只读显示，完整记录与空提交快捷入口只回报不可变控件键，禁用态不派发。"
+      "digest": "048042a5c2d3b7452fcb74f5b0d9260d3f975f1ed685a83595ef2b262dd8018f",
+      "reason": "窄 Stash 工具栏保留最大化，范围菜单按原会话令牌和冻结选项提交 comparison.configure。布局不写栏数或侧栏设置。 父链接定位及复制、身份角色菜单均回传原快照动作键，不持有仓库和剪贴板。 等待与比较摘要只读显示，完整记录与空提交快捷入口只回报不可变控件键，禁用态不派发。 摘要悬停只由原生指针位置决定。文字按钮以正在显示的文档及阅读代次挂载，只报告同一 Info 控件键，宿主仍校验帧和可用性。"
     },
     "internal/detailview/snapshot.go:New": {
       "kind": "execution",
@@ -11547,9 +11657,9 @@
       "reason": "Read-only diagnostic projection reports local/SSH support, paused state and next retry time; fields remain outside durable state and UI token hash. 按导航顺序观察原仓库及页面的新鲜度。"
     },
     "internal/app/external_observation.go:*App.startExternalMonitor": {
-      "digest": "cc31abe735ca43dd2d4b7fa319d1b92377dd50a5ab4aab271284a260c6d850c8",
+      "digest": "5927562c15943c49d3526ea11af22d030792f7495668ded8f12d7d4a014b115c",
       "kind": "lifecycle",
-      "reason": "System lifecycle focus/blur/minimize events only gate observation and cancel observer jobs. Resume coalesces a current-owner check; timer never executes user operations or persists settings. 按导航顺序观察原仓库及页面的新鲜度。 复用原窗口维护时钟读取 Go 堆指标，仅调整进程回收参数或在空工作区执行一次后台回收。外部读取的焦点与取消规则不变，窗口关闭清除策略，后台回收不捕获 App 或仓库。"
+      "reason": "System lifecycle focus/blur/minimize events only gate observation and cancel observer jobs. Resume coalesces a current-owner check; timer never executes user operations or persists settings. 按导航顺序观察原仓库及页面的新鲜度。 复用原窗口维护时钟读取 Go 堆指标，仅调整进程回收参数或在空工作区执行一次后台回收。外部读取的焦点与取消规则不变，窗口关闭清除策略，后台回收不捕获 App 或仓库。 复用窗口维护时钟触发本地清单探测；探测不能直接安装或写入业务状态。"
     },
     "internal/app/external_observation.go:externalHistoryBoundary": {
       "digest": "c18bb48b523d47bbae954add6c498a06369c3e5d03b6f87a5eb01499b60b9c75",
@@ -12917,19 +13027,24 @@
       "reason": "只计算或裁剪当前文档的展示值。"
     },
     "internal/stdwidgets/column_resize.go:*ColumnResize.Active": {
-      "digest": "34789c304ff618b14bd10a7ec2013a263f741817142a23b9636bf9e4fe4a0f15",
+      "digest": "a6e9fae5c798455e7006ec0a668af70694e548bfee32eaaabc757a7526c04f2c",
       "kind": "component",
-      "reason": "只读取 Option 和指针所在视口，或保持已按下的本地拖动。"
+      "reason": "只读取 Option 和指针所在视口，或保持已按下的本地拖动。 拖动时仅记住已捕获列的标识。"
     },
     "internal/stdwidgets/column_resize.go:*ColumnResize.Measure": {
-      "digest": "410de49571437c7604ac60ecd437ef4e686b73d0a9617c381a969be38c15a6d7",
+      "digest": "2099abb55fe18e4c092d2fdd0aebc62f61040e7ff6210e1d42096d3b25474c58",
       "kind": "component",
-      "reason": "只读取原生列头的几何作为同一列的边缘坐标。"
+      "reason": "只读取原生列头的几何作为同一列的边缘坐标。 每帧记录列头几何、本地化标签和列描述，不保存控件或业务引用。"
     },
     "internal/stdwidgets/column_resize.go:*ColumnResize.Render": {
-      "digest": "ac0f7ada0c289b4161bd9406f0cf4e49689a01bf207782efe1e09d9fd5245195",
+      "digest": "b2e54ef01c4b45d7ac12e5391ad23e669ae1aeab2830a44507cdbabed154c9f9",
       "kind": "component",
-      "reason": "按原作用域创建临时几何把手；只更新组件私有的预览列布局，取消时恢复原值，无命令能力。"
+      "reason": "按原作用域创建临时几何把手；只更新组件私有的预览列布局，取消时恢复原值，无命令能力。 每帧消费原生列边缘并限制一处拖动，作用域失效、取消或目标列隐藏时安装原预览前布局。"
+    },
+    "internal/stdwidgets/column_resize.go:*ColumnResize.renderEdge": {
+      "kind": "component",
+      "digest": "14b2f18b9243cd4530e6492e63d9310b65e3979c66fc6e2b56c32265c4eb526b",
+      "reason": "只读取列头与指针几何，在原作用域持有单列表格拖动。按原生列头规则保留前方弹性列的当前尺寸，更新的仅是组件私有宽度预览。"
     },
     "internal/stdwidgets/widgets.go:Observation.Capture": {
       "digest": "3efaeb6fb2f23fa9f9121d41318aec62b811d3e52b10550a3f70999ae428a1ff",

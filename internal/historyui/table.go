@@ -80,11 +80,6 @@ func (p *pane) table(c *ui.Context, v historyview.Values, width float32, focused
 		return p.scene == v.Scene && p.values.Token == v.Token && p.projection == v.Projection &&
 			p.rows == v.Reading.Rows && p.comparisonView == v.ComparisonView
 	}
-	p.list.HeaderCell = func(header ui.Element, column int) {
-		if column == 0 {
-			p.columnResize.Measure(header)
-		}
-	}
 	columns := []ui.TableColumn{{ID: "graph", Title: frame.Text("分支图"), Width: min(float32(160), max(float32(60), historyview.GraphCanvasWidth(v.Lanes, v.GraphLaneSpacing)))}, {ID: "subject", Title: frame.Text("提交")}}
 	keys := []string{"graph", "subject"}
 	if width >= 700 {
@@ -96,6 +91,14 @@ func (p *pane) table(c *ui.Context, v historyview.Values, width float32, focused
 	if width >= 900 {
 		columns = append(columns, ui.TableColumn{ID: "id", Title: "ID", Width: v.HashWidth})
 		keys = append(keys, "id")
+	}
+	p.list.HeaderCell = func(header ui.Element, index int) {
+		column := columns[index]
+		label := fmt.Sprintf(frame.Text("调整「%s」列宽"), column.Title)
+		if column.ID == "graph" {
+			label = frame.Text("调整分支图列宽")
+		}
+		p.columnResize.Measure(header, column, label)
 	}
 	p.list.CellMenu = func(menu *ui.Menu, row, col int) {
 		if !current() || row < 0 || row >= frame.Count() || col < 0 || col >= len(keys) {

@@ -9,6 +9,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"xggit/internal/buildinfo"
 	"xggit/internal/selfupdate"
 	"xggit/internal/sessionstate"
 )
@@ -41,6 +42,7 @@ type commandKernelInstallation struct {
 	Generation        uint64 `json:"generation"`
 	Identity          string `json:"identity"`
 	Version           string `json:"version"`
+	Build             string `json:"build,omitempty"`
 	TransactionID     string `json:"transactionId,omitempty"`
 	Phase             string `json:"phase,omitempty"`
 	LastSavedPhase    string `json:"lastSavedPhase,omitempty"`
@@ -97,7 +99,7 @@ func (a *App) resolveUpdateInstall(args uiCommandArgs) (*auxiliaryIntent, error)
 		return nil, fmt.Errorf("缺少原检查结果的有效更新候选")
 	}
 	v := &updateInstallIntent{manager: u.manager, scope: scope, offer: u.candidate, workspace: a.resume, store: a.resume.store, transaction: u.transaction, beforeKey: a.updateProjectionToken(), generation: u.job.seq + 1, progress: &updateDownloadProgress{}}
-	v.result = commandKernelInstallation{Target: scope.Metadata().Target, Identity: scope.Metadata().Identity, CurrentVersion: scope.Metadata().Version, Generation: scope.Metadata().Generation, Version: v.offer.Version}
+	v.result = commandKernelInstallation{Target: scope.Metadata().Target, Identity: scope.Metadata().Identity, CurrentVersion: scope.Metadata().Version, Generation: scope.Metadata().Generation, Version: v.offer.Version, Build: v.offer.Build}
 	return &auxiliaryIntent{updateInstall: v, before: commandKernelTarget{Installation: &v.result}, after: commandKernelTarget{Installation: &v.result}}, nil
 }
 func (a *App) updateInstallValid(v *updateInstallIntent) bool {
@@ -173,6 +175,7 @@ func (a *App) applyUpdateInstall(e *uiCommandExecution, v *updateInstallIntent) 
 	u.downloaded.Store(0)
 	u.total.Store(0)
 	scope, manager, candidate, target, version, progress := v.scope, v.manager, v.offer.capability, v.scope.Metadata().Target, v.offer.Version, v.progress
+	fromBuild, build := buildinfo.Build, v.offer.Build
 	install := manager.Install
 	if v.offer.SwapOnExit {
 		install = manager.StageOnExit
@@ -187,7 +190,11 @@ func (a *App) applyUpdateInstall(e *uiCommandExecution, v *updateInstallIntent) 
 		defer release()
 		workCtx, cancel := context.WithTimeout(bound, 5*time.Minute)
 		defer cancel()
-		completion.prepared, completion.err = manager.Prepare(workCtx, version, files)
+		if build != "" {
+			completion.prepared, completion.err = manager.PrepareLocal(workCtx, version, fromBuild, build, files)
+		} else {
+			completion.prepared, completion.err = manager.Prepare(workCtx, version, files)
+		}
 		completion.preparedSaved = completion.err == nil
 		if completion.preparedSaved {
 			completion.outcome, completion.err = install(workCtx, completion.prepared, func(ctx context.Context) error {

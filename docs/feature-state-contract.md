@@ -89,6 +89,8 @@ SSH 公钥配置提示是打开 SSH 仓库时按当前界面语言显示的静�
 
 检查记录属于当前安装的渠道和更新源，独立于设置和工作区保存。设置显示最近一次完成的手动或自动检查，重启恢复结果。取消保留最近一次完成的结果。旧记录从最后一次成功检查恢复显示。`ui.state.updates` 返回 `latestCheckAt`、`latestCheckOutcome`（`up_to_date`、`update_available` 或 `failed`）及发现的 `latestCheckVersion`。`lastCheckedAt` 仍表示最后一次成功检查，`availableVersion` 保留已观察到的新版，`candidate` 表示本次运行持有的可执行候选。失败保留上一次成功检查和候选。重启恢复左上角标记和消息历史，消息、动画及检查操作均不重放。同一新版只提醒一次。消息和活动菜单的「版本与更新」使用 `app.updates`，面板内沿用检查、下载、取消和重启命令。
 
+本地更新属于当前安装及状态目录，随应用使用与恢复，切仓库、标签或文件不改变。固定入口为 `local-updates`，空目录默认没有候选。自动检查默认沿用应用的开关，约每五秒检查清单是否变化。手动和自动发现均用 `updates.check`，只有校验成功才提供本地候选。候选和清单观察信息属于当前进程，重启重新检查磁盘，无新增设置项。 `ui.state.updates.candidateBuild` 标识本地候选，`candidate` 仍返回版本号。安装用 `updates.install` 并保存准确的 `fromBuild`、`build` 和 `phase`。工作区恢复只加载事务和检查记录，使用新构建启动后才确认健康，重启仍用 `app.restart`。
+
 左上角更新标记是应用级更新状态的派生显示，无新版时隐藏。`ui.state.activity.updateAvailable` 提供显示依据，`ui.state.updates.phase` 和 `swapOnExit` 可区分待重启。切换仓库、页面和文件共用同一状态，重启从已观察版本及实际更新事务重新投影。标记不另存设置，关闭动画仍可见，点击沿用 `activity.panel`。
 
 本地开发升级属于安装和状态目录。维护命令 `python3 scripts/upgrade-local-macos.py` 在旧应用正常退出后执行。事务中的 `FromBuild` 和 `Build` 记录旧包和候选的构建号，旧日志缺省时沿用版本校验。工作区、页面及文件随会话恢复。新版首次启动校验自身和目标包后，通过 `ui.state.updates.phase` 报告健康，`fromBuild` 和 `build` 可区分同一版本的两次构建。升级命令本身不写入会话。
@@ -205,7 +207,7 @@ Diff 行级现场标记的细线覆盖正文与行号槽，颜色随窗口主题
 
 文件列表右键的「拖动调整列宽」与「排列 → 调整列布局」共用临时列头开关。拖动时预览，松手通过 `files.columns` 保存该标签类型的列布局，从 `ui.state.repositories[].pages[].filesColumns` 查询。未设置的类型采用自动列宽。首次挂载从关闭列头编辑开始。
 
-在列表内按住 Option 时，分支图列和文件名列的右边缘显示拖动把手。松手通过同一条 `history.columns` 或 `files.columns` 保存。拖动过程中可先松开 Option，鼠标松手时仍提交。取消拖动或切换来源时丢弃未提交的宽度。Option 状态和把手不保存。文件列表平时保留紧凑行，在 Option 临时分列或右键开启列头时使用已保存的宽度。
+在历史列表内按住 Option 时，各可见列的右边缘显示拖动把手。文件列表的文件名列沿用同一手势。松手通过 `history.columns` 或 `files.columns` 保存到当前标签类型，并沿用上面的查询字段。拖动过程中可先松开 Option，鼠标松手时仍提交。取消拖动、切换来源或拖动中的列被隐藏时丢弃预览。Option 和把手只由当前挂载和指针决定，无设置或存档字段。切页、切文件和重启直接安装该标签类型已保存的列宽，默认沿用自动布局。文件列表平时保留紧凑行，在 Option 临时分列或右键开启列头时使用已保存的宽度。
 
 展开的提交详情区底部分隔线通过 `layout.resize` 的 `commit-info` 区域接受 100–10000 逻辑点，松手时提交。已保存高度由 `ui.state.repositories[].pages[].commitInfoHeight` 返回，字段缺省表示随可用高度自动取 100–220 点。窄窗中的临时限制不会写回。同类标签跨仓库共用高度，关掉再展开、切文件或重启均恢复。详情的开关和滚动仍属于原标签。恢复直接安装高度。
 
@@ -302,6 +304,8 @@ Diff 的纵向偏移使用窗口逻辑点。相同布局恢复保存的偏移；
 ### 完整提交高亮与页面列表回顶
 
 `history.search` 可从本页完整的同范围载入历史重建普通文本结果。内存基线和匹配跨度属于运行时，默认没有缓存，换范围按已安装结果更新，重启按原查询独立读取，沿用 `appliedQuery` 与 `historyWindow`。展开信息沿用 `layout.panel` 的 `commit-info` 与页面的 `commitInfoOpen`，正文使用应用代码字体和大小。高亮由已应用的搜索条件与 `history.find` 的定位词派生，切页、切换提交或重启后按恢复的页面重新计算。父链接继续提交 `history.locate`。
+
+提交摘要旁的悬停按钮由当前摘要的指针位置及可用空间决定，默认隐藏，无设置或存档字段。切换文件、提交、标签或重启后从当前摘要重新计算。文字按钮和右侧 ⓘ 共用 `layout.panel` 的 `commit-info` 及 `visible`，查询 `ui.state.repositories[].pages[].commitInfoOpen`。展开状态属于标签，默认收起，同页切文件时保留，切回或重启直接安装已保存状态。
 
 双击可见标签与 `page.top` 共用页面阅读操作。历史及文件历史回到当前已载入列表的第一行，代码搜索和 Blame 回到各自结果顶部，Todo 回到条目列表顶部，工作区和固定比较回到文件列表顶部。标签详情将正文纵向偏移归零。回顶保留选择、筛选与文件正文，默认阅读位置为顶部。列表位置从 `ui.state.repositories[].pages[].reading` 查询，Todo 沿用该页的 `collaboration.ListScroll`。工作区直接保存和恢复阅读位置。
 

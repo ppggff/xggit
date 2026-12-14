@@ -178,6 +178,7 @@ func (a *App) startExternalMonitor() {
 				a.win.Update(func() {
 					a.maintainDesktopHeap()
 					a.maintainExternalReads()
+					a.maintainLocalUpdateInbox()
 				})
 			}
 		}

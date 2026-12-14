@@ -5,6 +5,8 @@ package updateexec
 import (
 	"context"
 	"errors"
+	"os"
+	"path/filepath"
 	"runtime"
 
 	"github.com/egoist/mygo"
@@ -13,6 +15,7 @@ import (
 
 type Summary struct {
 	Version    string
+	Build      string
 	Notes      string
 	SwapOnExit bool
 }
@@ -28,10 +31,13 @@ type Candidate interface {
 
 var ErrTargetChanged = errors.New("update executable target differs from the admitted application")
 
-type Native struct{ target string }
+type Native struct {
+	target string
+	state  string
+}
 
-func NewNative(target string) *Native { return &Native{target: target} }
-func (n *Native) Target() string      { return n.target }
+func NewNative(target, state string) *Native { return &Native{target: target, state: state} }
+func (n *Native) Target() string             { return n.target }
 
 func nativeTargetCurrent(target string) bool {
 	if runtime.GOOS != "darwin" || target == "" {
@@ -53,6 +59,11 @@ func (n *Native) Check(ctx context.Context) (Candidate, error) {
 	if !mygo.Updater.Enabled() {
 		return nil, errors.New("应用安装位置不可写，请移到可写目录后重试")
 	}
+	if n.state != "" {
+		if offer, err := n.checkLocal(ctx); err != nil || offer != nil {
+			return offer, err
+		}
+	}
 	up, err := mygo.Updater.Check(ctx)
 	if err != nil || up == nil {
 		return nil, err
@@ -63,6 +74,45 @@ func (n *Native) Check(ctx context.Context) (Candidate, error) {
 	// The framework's private manifest slices originate in this one Check and
 	// remain hidden here. No mutable *mygo.Update is returned to the model/UI.
 	return &nativeCandidate{target: n.target, update: *up}, nil
+}
+
+func (n *Native) checkLocal(ctx context.Context) (Candidate, error) {
+	path := LocalInboxManifest(n.state)
+	if _, err := os.Lstat(path); errors.Is(err, os.ErrNotExist) {
+		return nil, nil
+	} else if err != nil {
+		return nil, err
+	}
+	running, err := selfupdate.ReadBundle(ctx, n.target)
+	if err != nil {
+		return nil, err
+	}
+	offer, err := selfupdate.CheckLocalRelease(ctx, n.state, running)
+	if err != nil || offer == nil {
+		return nil, err
+	}
+	return &localCandidate{n.target, n.state, running, *offer}, nil
+}
+
+func LocalInboxManifest(state string) string {
+	return filepath.Join(state, selfupdate.LocalUpdateDirectory, selfupdate.LocalManifestName("darwin-"+runtime.GOARCH))
+}
+
+type localCandidate struct {
+	target, state string
+	running       selfupdate.Bundle
+	offer         selfupdate.LocalManifest
+}
+
+func (c *localCandidate) Summary() Summary {
+	return Summary{Version: c.offer.Version, Build: c.offer.Build, Notes: c.offer.Notes}
+}
+
+func (c *localCandidate) Install(ctx context.Context, target string, progress func(int64, int64)) error {
+	if target != c.target || !nativeTargetCurrent(target) {
+		return ErrTargetChanged
+	}
+	return selfupdate.InstallLocalRelease(ctx, c.state, target, c.running, c.offer, progress)
 }
 
 type nativeCandidate struct {

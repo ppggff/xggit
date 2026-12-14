@@ -86,7 +86,7 @@ func (r *Runtime) Render(c *ui.Context, frame filetreeview.Snapshot, menus filet
 				c.Invalidate()
 			}
 			p.outline(c, showStats, menus)
-			p.columnResize.Render(c, viewport, &p.tree.List.Columns, "name", frame.Text("调整文件名列宽"), v.Token, !changed && !v.Loading && p.tree.Rows() > 0)
+			p.columnResize.Render(c, viewport, &p.tree.List.Columns, v.Token, !changed && !v.Loading && p.tree.Rows() > 0)
 			if v.StatisticsHint != "" {
 				ui.Text(c.Key("statistics-status"), v.StatisticsHint).Role(ui.RoleStatus).Absolute().Bottom(3).Right(14).
 					MaxWidth(max(0, width-24)).PassThrough().Padding(3, 6).Radius(3).Background(c.Theme().Surface).
@@ -181,7 +181,7 @@ func (p *pane) outline(c *ui.Context, showStats bool, menus filetreecommand.Clie
 	columns := []ui.TableColumn{{ID: "name", Title: "", Fixed: !showStats}}
 	p.tree.List.HeaderCell = func(header ui.Element, column int) {
 		if column == 0 {
-			p.columnResize.Measure(header)
+			p.columnResize.Measure(header, columns[column], frame.Text("调整文件名列宽"))
 		}
 	}
 	if showStats {

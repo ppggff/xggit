@@ -149,6 +149,66 @@ func TestHistoryGraphOptionDragsColumnWithoutHeader(t *testing.T) {
 	}
 }
 
+func TestHistoryOptionResizesOtherVisibleColumns(t *testing.T) {
+	for _, tc := range []struct {
+		id, label string
+		delta     float32
+	}{
+		{"subject", "调整「提交」列宽", -30},
+		{"author", "调整「作者」列宽", 30},
+		{"date", "调整「日期」列宽", 30},
+		{"id", "调整「ID」列宽", -30},
+	} {
+		t.Run(tc.id, func(t *testing.T) {
+			a, p, _, _, _ := historyGraphFixture(t)
+			ensureUndoStorage(t, a)
+			s := a.current()
+			tt := ui.NewTester(func(c *ui.Context) { a.historyView(c, s, p) }, 1100, 600)
+			tt.Move(110, 320)
+			tt.HoldModifiers(ui.Alt)
+			tt.Frame()
+			edge, ok := tt.Find(tc.label)
+			if !ok {
+				t.Fatal("Option did not expose the column edge", tc.label)
+			}
+			x, y := edge.X+edge.W/2, edge.Y+edge.H/2
+			roots, selected := len(a.commands.order), p.commit.OID
+			tt.Press(x, y)
+			tt.Move(x+tc.delta, y)
+			tt.Frame()
+			preview, ok := tt.Find(tc.label)
+			if !ok || preview.X == edge.X || len(a.commands.order) != roots {
+				t.Fatal("the edge did not follow the drag within a local preview", edge, preview)
+			}
+			tt.CancelPress()
+			tt.Frame()
+			reset, ok := tt.Find(tc.label)
+			if !ok || reset != edge || len(a.commands.order) != roots {
+				t.Fatal("cancel did not return the edge to its applied width", edge, reset)
+			}
+			tt.Press(x, y)
+			tt.Move(x+tc.delta, y)
+			tt.HoldModifiers(0)
+			tt.Release(x+tc.delta, y)
+			tt.Frame()
+			applied := a.tabLayouts[p.kind].Primary.Widths[tc.id]
+			if applied <= 0 || len(a.commands.order) != roots+1 || p.commit.OID != selected {
+				t.Fatal("release did not apply one column resize", a.tabLayouts[p.kind].Primary, a.error)
+			}
+			if r := mustUICommandResult(t, a, a.commands.order[roots]); r.CommandID != "history.columns" || r.Status != "completed" {
+				t.Fatal(r)
+			}
+			a.resume.store.Close()
+			restarted := &App{}
+			restarted.load()
+			ensureUndoStorage(t, restarted)
+			if got := restarted.tabLayouts[p.kind].Primary.Widths[tc.id]; got != applied {
+				t.Fatal("restart did not restore the column width", got, applied)
+			}
+		})
+	}
+}
+
 func TestHistoryGraphSpacingFromNativeMenu(t *testing.T) {
 	a, p, _, _, _ := historyGraphFixture(t)
 	s := a.current()
