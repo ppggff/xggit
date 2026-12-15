@@ -17,9 +17,9 @@ type cliUIFindView struct {
 	Target       *cliUIViewTarget `json:"currentTarget,omitempty"`
 }
 
-func (a *App) cliUIFindAvailability(s *session, p *page, g collaboration.Grant, registered bool) string {
+func (a *App) cliUIFindAvailability(s *session, p *page, g cliScope, registered bool) string {
 	switch {
-	case g.CLIAccess != collaboration.CLICollaborate || !registered:
+	case !g.write || !registered:
 		return "collaboration_access_required"
 	case !a.foregroundPage(s, p):
 		return "view_not_foreground"
@@ -40,7 +40,7 @@ func (a *App) cliUIFindAvailability(s *session, p *page, g collaboration.Grant, 
 	return "available"
 }
 
-func (a *App) cliUIFindView(instance string, s *session, p *page, g collaboration.Grant, registered bool) cliUIFindView {
+func (a *App) cliUIFindView(instance string, s *session, p *page, g cliScope, registered bool) cliUIFindView {
 	v := cliUIFindView{Availability: a.cliUIFindAvailability(s, p, g, registered)}
 	if v.Availability != "available" {
 		return v
@@ -87,9 +87,9 @@ func (a *App) cliListSearchInputPending(s *session, p *page) bool {
 	return mount.page == p && mount.live(a) && a.collaborationUI.SearchPending(mount.scene)
 }
 
-func (a *App) cliUIFind(req automation.Request, r automation.UIRequest, g collaboration.Grant) automation.Response {
+func (a *App) cliUIFind(req automation.Request, r automation.UIRequest, g cliScope) automation.Response {
 	s := a.current()
-	if g.CLIAccess != collaboration.CLICollaborate || s == nil || s.current() == nil || !a.cliUIRepository(g, a.collaborationSpace(s)) {
+	if !g.write || s == nil || s.current() == nil || !a.cliUIRepository(g, a.collaborationSpace(s)) {
 		return automationError("permission_denied")
 	}
 	p := s.current()

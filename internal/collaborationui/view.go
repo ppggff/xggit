@@ -237,9 +237,6 @@ func Render(c *ui.Context, m Model, inputs ...*InputRuntime) []Action {
 				if menu.Item(m.Text("草稿")).Chosen() {
 					view("edit", "drafts")
 				}
-				if menu.Item(m.Text("AI 授权")).Chosen() {
-					view("edit", "grants")
-				}
 			})
 			ui.Text(c, fmt.Sprintf(m.Text("%d 条"), len(rows))).FontSize(10).TextColor(c.Theme().TextMuted)
 		})

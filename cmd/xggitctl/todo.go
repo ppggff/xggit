@@ -14,8 +14,8 @@ import (
 )
 
 func todoCommand(ctx context.Context, o options, input io.Reader) (json.RawMessage, error) {
-	if o.context == "" || o.nameSet || o.verbose {
-		return nil, usageError("Todo commands require a named client context")
+	if o.verbose {
+		return nil, usageError("unsupported Todo options")
 	}
 	action := o.words[1]
 	write := action == "create" || action == "reply" || action == "update"
@@ -47,14 +47,11 @@ func todoCommand(ctx context.Context, o options, input io.Reader) (json.RawMessa
 			return nil, usageError("--item applies to todo create or todo show")
 		}
 	}
-	c, err := resolveContext(o)
+	c, err := directConnection(o)
 	if err != nil {
 		return nil, err
 	}
 	if write {
-		if !c.AuthorConfirmed {
-			return nil, usageError("register the context's author first")
-		}
 		if action == "update" && o.bodySet {
 			return nil, usageError("todo update only edits ordered references")
 		}

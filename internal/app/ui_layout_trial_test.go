@@ -36,7 +36,7 @@ func TestLayoutPassSettingsOverflowAndStableChrome(t *testing.T) {
 	settleKeyboard(tt)
 	nav, _ := tt.Find("仓库管理")
 	closeBox, _ := tt.Find("关闭")
-	for _, label := range []string{"仓库管理", "草稿", "AI 授权", "设置"} {
+	for _, label := range []string{"仓库管理", "草稿", "设置"} {
 		if err := tt.Click(label); err != nil {
 			t.Fatal(label, err)
 		}

@@ -59,7 +59,7 @@ func (a *App) cliViewToken(s *session, p *page) string {
 		p.todoListValue().Selected, a.automation.ui.steering, p.detailsHidden, p.filesHidden, a.workspaceModalOpen()})
 }
 
-func (a *App) cliUIPage(g collaboration.Grant, id string) (*session, *page, string) {
+func (a *App) cliUIPage(g cliScope, id string) (*session, *page, string) {
 	if id == "" {
 		s := a.current()
 		if s != nil && s.current() != nil && a.cliUIRepository(g, a.collaborationSpace(s)) {
@@ -83,7 +83,7 @@ func (a *App) cliUIPage(g collaboration.Grant, id string) (*session, *page, stri
 	return nil, nil, "inaccessible"
 }
 
-func (a *App) cliUIRepository(g collaboration.Grant, repo string) bool {
+func (a *App) cliUIRepository(g cliScope, repo string) bool {
 	if a.catalog.store == nil || !g.Allows(repo) {
 		return false
 	}
@@ -91,7 +91,7 @@ func (a *App) cliUIRepository(g collaboration.Grant, repo string) bool {
 	return ok && !entry.Archived
 }
 
-func (a *App) cliUIState(req automation.Request, r automation.UIRequest, g collaboration.Grant, registered bool) automation.Response {
+func (a *App) cliUIState(req automation.Request, r automation.UIRequest, g cliScope, registered bool) automation.Response {
 	s, p, status := a.cliUIPage(g, r.Page)
 	v := cliUIView{SchemaVersion: 1, Instance: req.Instance, Run: req.Run, Readiness: status, Selection: []cliUIViewTarget{}}
 	if p == nil {

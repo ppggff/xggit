@@ -99,6 +99,14 @@ func (a *App) resolveCatalogWrite(id string, args uiCommandArgs) (*readLifecycle
 			return nil, err
 		}
 		v.ref, v.draftKey = ref, ref.SourceID
+		if args.present["target"] {
+			if v.verify || args.Direction != "" {
+				return nil, fmt.Errorf("请单独设置 CLI 别名")
+			}
+			if err := v.next.SetCLIAlias(ref.EntryID, args.Target); err != nil {
+				return nil, err
+			}
+		}
 		v.expectedIdentity = source.CanonicalIdentity
 		v.location = catalogSourceLocation(v.before, source)
 		v.candidate = a.initialCatalogDraft(ref.SourceID)

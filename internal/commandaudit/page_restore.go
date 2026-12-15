@@ -27,7 +27,7 @@ func pageRestoreSource(r *Report, rel string, file *ast.File) {
 		"publishCommandPageRestore":      {owner + ":beginPageRestore"},
 		"continueRestoredPageRead":       {owner + ":beginPageRestore"},
 		"configuredExecutionForLocation": {"internal/app/collaboration_index.go:collaborationIndexKeyForProjection", "internal/app/collaboration_index.go:maintainCollaborationIndex", "internal/app/directory_derived_read.go:directoryConfiguration", "internal/app/comparison_history.go:comparisonHistoryQuery", owner + ":snapshotReadResources", "internal/app/navigation_menus.go:navigationMenuToken", "internal/app/sidebar_reference_read.go:sidebarReferenceKey", "internal/app/file_picker_host.go:filePickerExecutionKey"},
-		"newExecutionBinding":            {owner + ":snapshotReadResources", "internal/app/execution_binding.go:bindingForTask", "internal/app/sidebar_reference_read.go:maintainSidebarReferenceReads", "internal/app/cli_source.go:queryCLISource", "internal/app/cli_ui_show.go:prepareShowIntent", "internal/app/cli_composite.go:queryCLICompositeExcerpt"},
+		"newExecutionBinding":            {owner + ":snapshotReadResources", "internal/app/execution_binding.go:bindingForTask", "internal/app/sidebar_reference_read.go:maintainSidebarReferenceReads", "internal/app/cli_source.go:queryCLISource", "internal/app/object_git.go:planObjectGit", "internal/app/cli_ui_show.go:prepareShowIntent", "internal/app/cli_composite.go:queryCLICompositeExcerpt"},
 	}
 	helperCalls := map[string][]string{
 		"configuredExecutionForLocation": {"a.catalogLookup", "a.catalog.store.Snapshot", "a.gitExecutor", "catalogSourceExecutor", "gitread.ParseLocation", "endpoint.ID"},

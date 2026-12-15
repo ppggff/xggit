@@ -49,8 +49,8 @@ func (o *options) uiOption(name, value string) error {
 }
 
 func uiCommand(ctx context.Context, o options) (json.RawMessage, error) {
-	if o.context == "" || o.nameSet || o.verbose {
-		return nil, usageError("UI commands require a named client context")
+	if o.verbose {
+		return nil, usageError("unsupported UI options")
 	}
 	r := o.ui
 	action := o.words[1]
@@ -95,14 +95,14 @@ func uiCommand(ctx context.Context, o options) (json.RawMessage, error) {
 	if err != nil {
 		return nil, err
 	}
-	req := automation.Request{Method: "cli.ui." + action, Arguments: data}
+	req := automation.Request{Local: true, Method: "cli.ui." + action, Arguments: data}
 	if o.wait {
 		req.WaitMillis = 8000
 	}
 	if _, err := automation.DecodeUIRequest(req); err != nil {
 		return nil, usageError("invalid UI arguments; see xggitctl ui --help")
 	}
-	c, err := resolveContext(o)
+	c, err := directConnection(o)
 	if err != nil {
 		return nil, err
 	}

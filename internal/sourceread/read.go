@@ -28,6 +28,11 @@ type Target struct {
 	FixedVersion string
 	SourceDigest string
 	PinLine      bool
+	// Optional bounded projection of a whole file. Never affects a fixed line anchor.
+	LineOffset, LineLimit     int
+	LineByteOffset, PageBytes int
+	// The object reader pages a single verified patch without a second Git read.
+	PagePatch bool
 }
 
 type Reference struct {
@@ -36,33 +41,39 @@ type Reference struct {
 }
 
 type Result struct {
-	Status        string     `json:"status"`
-	ContentDigest string     `json:"-"`
-	Reason        string     `json:"reason,omitempty"`
-	Kind          string     `json:"kind,omitempty"`
-	Commit        string     `json:"commit,omitempty"`
-	Parents       []string   `json:"parents,omitempty"`
-	Subject       string     `json:"subject,omitempty"`
-	Old           string     `json:"old,omitempty"`
-	New           string     `json:"new,omitempty"`
-	Scope         string     `json:"scope,omitempty"`
-	Worktree      string     `json:"worktree,omitempty"`
-	Head          string     `json:"head,omitempty"`
-	Files         []File     `json:"files,omitempty"`
-	NextCursor    string     `json:"nextCursor,omitempty"`
-	Path          string     `json:"path,omitempty"`
-	Side          string     `json:"side,omitempty"`
-	Version       string     `json:"version,omitempty"`
-	Object        string     `json:"object,omitempty"`
-	Line          int        `json:"line,omitempty"`
-	EndLine       int        `json:"endLine,omitempty"`
-	Lines         []Line     `json:"lines,omitempty"`
-	Patch         string     `json:"patch,omitempty"`
-	Truncated     bool       `json:"truncated,omitempty"`
-	Ref           string     `json:"ref,omitempty"`
-	SourceRef     string     `json:"sourceRef,omitempty"`
-	RootRef       *Reference `json:"-"`
-	FileRef       *Reference `json:"-"`
+	PatchData      []byte     `json:"-"`
+	Status         string     `json:"status"`
+	ContentDigest  string     `json:"-"`
+	Reason         string     `json:"reason,omitempty"`
+	Kind           string     `json:"kind,omitempty"`
+	Commit         string     `json:"commit,omitempty"`
+	Parents        []string   `json:"parents,omitempty"`
+	Subject        string     `json:"subject,omitempty"`
+	Old            string     `json:"old,omitempty"`
+	New            string     `json:"new,omitempty"`
+	Scope          string     `json:"scope,omitempty"`
+	Worktree       string     `json:"worktree,omitempty"`
+	Head           string     `json:"head,omitempty"`
+	Files          []File     `json:"files,omitempty"`
+	NextCursor     string     `json:"nextCursor,omitempty"`
+	Path           string     `json:"path,omitempty"`
+	Side           string     `json:"side,omitempty"`
+	Version        string     `json:"version,omitempty"`
+	Object         string     `json:"object,omitempty"`
+	Line           int        `json:"line,omitempty"`
+	EndLine        int        `json:"endLine,omitempty"`
+	Lines          []Line     `json:"lines,omitempty"`
+	Patch          string     `json:"patch,omitempty"`
+	Truncated      bool       `json:"truncated,omitempty"`
+	Ref            string     `json:"ref,omitempty"`
+	SourceRef      string     `json:"sourceRef,omitempty"`
+	TotalFiles     int        `json:"-"`
+	TotalLines     int        `json:"-"`
+	PartialLine    bool       `json:"partialLine,omitempty"`
+	LineByteOffset int        `json:"lineByteOffset,omitempty"`
+	NextPage       TextPage   `json:"-"`
+	RootRef        *Reference `json:"-"`
+	FileRef        *Reference `json:"-"`
 }
 
 type Line struct {
@@ -97,6 +108,10 @@ func Failure(err error) Result {
 		code = "ssh_unavailable"
 	case errors.Is(err, gitread.ErrObjectUnavailable):
 		code = "object_unavailable"
+	case errors.Is(err, gitread.ErrOffset):
+		code = "offset_out_of_range"
+	case errors.Is(err, gitread.ErrIndexChanged):
+		code = "source_changed"
 	case errors.Is(err, gitread.ErrLimit):
 		code = "source_too_large"
 	case errors.Is(err, os.ErrNotExist):
@@ -282,6 +297,7 @@ func filePage(ctx context.Context, repo *gitread.Repo, c gitread.Comparison, t T
 	if t.Anchor.Kind == "working" && !t.Anchor.ScopeOnly && len(files) == 0 {
 		return r, problem{"source_changed"}
 	}
+	r.TotalFiles = len(files)
 	key := filesKey(r, files)
 	from := 0
 	if t.Cursor != "" {

@@ -14,14 +14,23 @@ import (
 )
 
 type automationRuntime struct {
+	reportSession uint64
 	server        *automation.Server
 	err           string
 	sourceRefs    map[string]cliSourceReference
 	sourceOrder   []string
 	selectionRefs map[string]string
 	ui            cliUIRuntime
+	objectOps     map[string]string
 }
 type UIAutomationState struct {
+	FeedbackEnabled     bool           `json:"feedbackEnabled"`
+	FeedbackActive      bool           `json:"feedbackActive"`
+	FeedbackCount       int            `json:"feedbackCount"`
+	ReportVisible       bool           `json:"reportVisible"`
+	UsageRecording      bool           `json:"usageRecording"`
+	UsageActive         bool           `json:"usageActive"`
+	UsageCount          int            `json:"usageCount"`
 	MarkCount           int            `json:"markCount"`
 	ContentRead         bool           `json:"contentRead"`
 	ContextLimits       map[string]int `json:"contextLimits"`
@@ -44,7 +53,9 @@ func (a *App) automationState() UIAutomationState {
 	if s := a.current(); s != nil && s.current() != nil {
 		markCount = cliMarkItemCount(a.activeCLIMarks(s, s.current()))
 	}
-	return UIAutomationState{MarkCount: markCount, ContentRead: a.prefs.AutomationContentRead, ContextLimits: map[string]int{"lines": automationContextLines, "bytes": automationContextBytes},
+	active, count := a.automation.server.UsageState()
+	feedback, n := a.automation.server.FeedbackState()
+	return UIAutomationState{ReportVisible: a.cliReportVisible(), FeedbackEnabled: a.prefs.CLIFeedback, FeedbackActive: feedback, FeedbackCount: n, UsageRecording: a.prefs.CLIUsageRecording, UsageActive: active, UsageCount: count, MarkCount: markCount, ContentRead: a.prefs.AutomationContentRead, ContextLimits: map[string]int{"lines": automationContextLines, "bytes": automationContextBytes},
 		Enabled: a.prefs.AutomationEnabled, Running: a.automation.server != nil, ReadOnly: false, Error: a.automation.err,
 		InstanceID: instance, RunID: a.commands.run, Protocol: automation.CLIProtocol, CLIPath: cliPath(), StateDirectory: automationDirectory()}
 }
@@ -52,10 +63,12 @@ func (a *App) automationState() UIAutomationState {
 // UI-thread owned. Shutdown never waits for a queued UI callback.
 func (a *App) reconcileAutomation() {
 	if a.closing || !a.prefs.AutomationEnabled {
+		a.automation.reportSession = 0
 		a.automation.server.Close()
 		a.automation.server = nil
 		a.automation.sourceRefs, a.automation.sourceOrder, a.automation.selectionRefs = nil, nil, nil
 		a.automation.ui = cliUIRuntime{}
+		a.automation.objectOps = nil
 		a.automation.err = ""
 		if !a.closing && (a.resume == nil || !a.resume.blocked) && (a.win != nil || a.uiPost != nil) {
 			automation.ClearDiscovery(automationDirectory())
@@ -73,6 +86,7 @@ func (a *App) reconcileAutomation() {
 		}
 	}
 	if a.automation.server != nil {
+		a.syncCLIUsage()
 		return
 	}
 	if a.win == nil && a.uiPost == nil {
@@ -87,13 +101,25 @@ func (a *App) reconcileAutomation() {
 		a.automation.err = err.Error()
 		return
 	}
-	server, err := automation.StartCLI(automationDirectory(), instance, a.commandRun(), a.queryAutomation)
+	server, err := automation.StartCLI(automationDirectory(), instance, a.commandRun(), func(ctx context.Context, req automation.Request) automation.Response {
+		if !req.Local {
+			return automationError("context_removed")
+		}
+		return a.queryAutomation(ctx, req)
+	})
 	if err != nil {
 		a.automation.err = a.tr("CLI 连接启动失败")
 		return
 	}
 	a.automation.server = server
+	a.syncCLIUsage()
+}
+func (a *App) syncCLIUsage() {
+	a.automation.reportSession = 0
 	a.automation.err = ""
+	if err := a.automation.server.ConfigureReports(a.prefs.CLIUsageRecording, a.prefs.CLIFeedback, false); err != nil {
+		a.automation.err = a.tr("无法更新 CLI 使用记录状态")
+	}
 }
 func automationError(code string) automation.Response {
 	return automation.Response{Error: &automation.Error{Code: code, Message: code}}
@@ -112,6 +138,16 @@ func automationResponse(data any, ready bool) automation.Response {
 func (a *App) queryAutomation(ctx context.Context, req automation.Request) automation.Response {
 	if err := automation.Validate(req); err != nil {
 		return automationError("invalid_arguments")
+	}
+	if req.Method == "cli.object" {
+		return a.queryObject(ctx, req)
+	}
+	if req.Local {
+		var failure automation.Response
+		failure = a.automationOnUI(ctx, func() automation.Response { return a.prepareLocalRequest(&req) })
+		if failure.Error != nil {
+			return failure
+		}
 	}
 	if strings.HasPrefix(req.Method, "cli.ui.") {
 		return a.queryCLIUI(ctx, req)
@@ -245,16 +281,12 @@ func (a *App) readAutomation(req automation.Request) automation.Response {
 	return automationError("read_only")
 }
 func (a *App) resolveAutomationConfigure(args uiCommandArgs) (*auxiliaryIntent, error) {
-	if args.Enabled == nil && args.ContentRead == nil {
+	if args.Enabled == nil {
 		return nil, fmt.Errorf("请指定启用状态")
 	}
 	candidate := a.prefs
-	if args.Enabled != nil {
-		candidate.AutomationEnabled = *args.Enabled
-	}
-	if args.ContentRead != nil {
-		candidate.AutomationContentRead = *args.ContentRead
-	}
+	candidate.AutomationEnabled = *args.Enabled
+	candidate.AutomationContentRead = *args.Enabled
 	before := &commandKernelAuxiliary{Panel: "automation", Visible: a.prefs.AutomationEnabled, Key: preferenceKey(struct{ Enabled, ContentRead bool }{a.prefs.AutomationEnabled, a.prefs.AutomationContentRead})}
 	after := &commandKernelAuxiliary{Panel: "automation", Visible: candidate.AutomationEnabled, Key: preferenceKey(struct{ Enabled, ContentRead bool }{candidate.AutomationEnabled, candidate.AutomationContentRead})}
 	return &auxiliaryIntent{before: commandKernelTarget{Auxiliary: before}, after: commandKernelTarget{Auxiliary: after}, kind: "automation.configured", changed: true, persist: func() error { return a.persistPrefs(candidate) }, swap: func() { a.prefs = candidate; a.reconcileAutomation() }}, nil

@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"xggit/internal/agentguide"
 	"xggit/internal/gitread"
 )
 
@@ -49,6 +50,26 @@ func (a *App) resolveClipboard(args uiCommandArgs) (*clipboardIntent, error) {
 		v.target.Revision = target
 	} else {
 		switch kind {
+		case "cli-usage":
+			active, _ := a.automation.server.UsageState()
+			feedback, _ := a.automation.server.FeedbackState()
+			if !active && !feedback {
+				return nil, fmt.Errorf("%s", a.tr("CLI 使用记录未开启"))
+			}
+			raw, err := json.MarshalIndent(a.automation.server.UsageReport(), "", "  ")
+			if err != nil {
+				return nil, err
+			}
+			text = string(raw)
+		case "cli-ai":
+			command, err := a.cliAgentCommand()
+			if err != nil {
+				return nil, err
+			}
+			text = agentguide.Prompt(command, language(a.prefs.Language))
+			if a.prefs.CLIFeedback {
+				text += agentguide.FeedbackNote(language(a.prefs.Language))
+			}
 		case "cli-connection":
 			var err error
 			text, err = a.cliConnectionText()

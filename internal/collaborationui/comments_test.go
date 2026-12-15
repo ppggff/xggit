@@ -483,21 +483,21 @@ func TestComposerShortcutsKeepDraftAndRespectFocusAndIME(t *testing.T) {
 	}
 }
 
-func TestTodoManagementIconKeepsExistingMenuRoutes(t *testing.T) {
+func TestTodoManagementOnlyOffersDrafts(t *testing.T) {
 	m := Model{Scene: "todo-management"}
 	var actions []Action
 	tt := ui.NewTester(func(c *ui.Context) { actions = append(actions, Render(c, m)...) }, 700, 500)
-	for label, target := range map[string]string{"草稿": "drafts", "AI 授权": "grants"} {
-		actions = nil
-		if err := tt.Click("Todo 管理"); err != nil {
-			t.Fatal(err)
-		}
-		if err := tt.ChooseMenuItem(label); err != nil {
-			t.Fatal(err)
-		}
-		if len(actions) != 1 || actions[0].ID != "collaboration.view" || actions[0].Input.Kind != "edit" || actions[0].Input.Target != target {
-			t.Fatalf("%s changed its menu route: %+v", label, actions)
-		}
+	if err := tt.Click("Todo 管理"); err != nil {
+		t.Fatal(err)
+	}
+	if err := tt.ChooseMenuItem("AI 授权"); err == nil {
+		t.Fatal("obsolete grant entry")
+	}
+	if err := tt.ChooseMenuItem("草稿"); err != nil {
+		t.Fatal(err)
+	}
+	if len(actions) != 1 || actions[0].ID != "collaboration.view" || actions[0].Input.Kind != "edit" || actions[0].Input.Target != "drafts" {
+		t.Fatal(actions)
 	}
 }
 

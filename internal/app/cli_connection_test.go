@@ -80,7 +80,7 @@ func TestCLIConnectionScopesAuthorsAndSharing(t *testing.T) {
 	tester := ui.NewTester(func(c *ui.Context) { a.bindDiagnosticServices(c); ui.Text(c, "clipboard") }, 320, 160)
 	copyRun(t, a, uiCommandArgs{Kind: "cli-connection"})
 	shared := tester.Clipboard()
-	if !strings.Contains(shared, "xggitctl'") || !strings.Contains(shared, " status") || !strings.Contains(shared, "xggit:"+instance+":"+space+":todo:") ||
+	if !strings.Contains(shared, "xggitctl'") || !strings.Contains(shared, " status") || !strings.Contains(shared, "xggit://") || !strings.Contains(shared, "/collab/todo/") || !strings.Contains(shared, "instance="+instance) || !strings.Contains(shared, "space="+space) ||
 		strings.Contains(shared, otherKey) || strings.Contains(shared, authorKey) {
 		t.Fatal("bad connection text", shared)
 	}

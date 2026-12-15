@@ -63,7 +63,7 @@ func TestManagementClientKeyScopeAndLifecycle(t *testing.T) {
 	check(other, oldKey, false, false)
 	_, future := registerManagementRepo(t, a, p)
 	check(future, oldKey, true, false)
-	auxiliaryRun(t, a, "settings.open", uiCommandArgs{Target: "grants"})
+	auxiliaryRun(t, a, "settings.open", uiCommandArgs{Target: "settings"})
 	opened := wait(a.invokeCommand("catalog.activate", "test", uiCommandArgs{Repository: future}))
 	if opened.Error != nil {
 		t.Fatal(opened.Error)

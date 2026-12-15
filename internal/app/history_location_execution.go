@@ -16,6 +16,7 @@ import (
 // One fixed location intent and its required reads. Blame adds a source-line
 // selection; reference/UI adapters share the same location/selection publisher.
 type historyLocationIntent struct {
+	latest, refreshScope                bool
 	activate                            bool
 	blame                               bool
 	origin                              *page
@@ -257,7 +258,7 @@ func (a *App) applyHistoryLocation(e *uiCommandExecution) error {
 	v.source.locationJob.stop()
 	// Preserve the old successful history until the prepared location is ready.
 	for _, c := range p.commits {
-		if hasHistory(p) && c.OID == v.oid && !p.historyJob.busy && slices.Equal(p.query.Tips, s.tips(p)) {
+		if !v.refreshScope && hasHistory(p) && c.OID == v.oid && !p.historyJob.busy && slices.Equal(p.query.Tips, s.tips(p)) {
 			return a.publishHistoryLocation(e, locatedHistory{keepWindow: true, commit: c, commits: p.commits, layout: p.graph, query: p.query, index: p.historyIndex, canFold: p.canFold, position: 0}, false)
 		}
 	}
@@ -269,20 +270,63 @@ func (a *App) applyHistoryLocation(e *uiCommandExecution) error {
 	q.Limit = a.historyBatchSize()
 	snapshot, folds, r := p.historyIndex, maps.Clone(p.folds), p.repo
 	all, auto := a.prefs.HistoryBatch == 0, a.prefs.AutoHistoryLimit
-	if hasHistory(p) {
+	if hasHistory(p) && !v.refreshScope {
 		p.historyJob.stop()
 	}
+	latest, refreshScope := v.latest, v.refreshScope
+	target, wasHistory := v.oid, hasHistory(p)
+	if target == "" {
+		target = v.target
+	}
+	mode, included, hidden := p.referenceMode, maps.Clone(p.included), maps.Clone(p.hidden)
 	a.withLocationBinding(e, func() {
 		a.taskRepo(&v.source.locationJob, r, "locate-commit", func(ctx context.Context) (func(), error) {
-			target := v.oid
-			if target == "" {
-				target = v.target
+			if refreshScope {
+				fresh, err := gitread.Open(ctx, r.Location())
+				if err != nil {
+					return nil, err
+				}
+				refs, trees, _, err := fresh.ReadMetadata(ctx)
+				if err != nil {
+					return nil, err
+				}
+				if fresh.Identity() != r.Identity() {
+					return nil, fmt.Errorf("仓库来源已变化")
+				}
+				tmp := session{refs: refs, worktrees: trees}
+				q.Tips = tmp.referenceTips(fresh, mode, included, hidden)
+				q.Skip = 0
+				r = fresh
+				snapshot = nil
+			}
+			if latest {
+				cs, _, index, err := historyread.Indexed(ctx, r, q, false, nil)
+				if err != nil {
+					return nil, err
+				}
+				if len(cs) == 0 {
+					return nil, fmt.Errorf("no_matches")
+				}
+				layout := graph.Build(cs, folds)
+				can := map[string]bool{}
+				idx := graph.NewFoldIndex(cs)
+				for _, c := range cs {
+					if len(c.Parents) == 2 {
+						can[c.OID] = idx.CanFold(c.OID)
+					}
+				}
+				prepared := locatedHistory{commit: cs[0], index: index, query: q, commits: cs, layout: layout, canFold: can}
+				return func() {
+					if err := a.publishHistoryLocation(e, prepared, false); err != nil && e.kernel.result.Error == nil {
+						e.fail("location_failed", err.Error())
+					}
+				}, nil
 			}
 			prepared, err := prepareHistoryLocation(ctx, r, target, q, snapshot, folds)
 			if err != nil {
 				return nil, err
 			}
-			outside := prepared.position < 0 || !hasHistory(p)
+			outside := prepared.position < 0 || !wasHistory
 			if outside {
 				q := gitread.Query{Tips: []string{prepared.commit.OID}, Limit: q.Limit}
 				cs, _, index, err := historyread.Indexed(ctx, r, q, all, nil, auto)
@@ -355,6 +399,9 @@ func (a *App) publishHistoryLocation(e *uiCommandExecution, prepared locatedHist
 	// result, but ends the original request's permission to move focus.
 	originActive := v.activate && a.current() == s && s.current() == v.origin &&
 		a.navigationFocus() == v.focus
+	if v.refreshScope && (!originActive || a.workspacePanelOpen()) {
+		return fmt.Errorf("view_changed")
+	}
 	// Protect both activation and a visible destination updated without activation.
 	if !outside && (!originActive || destination == v.origin) && !a.allowCommentPublication(s, p) {
 		return fmt.Errorf("评论输入尚未交接")
@@ -386,6 +433,12 @@ func (a *App) publishHistoryLocation(e *uiCommandExecution, prepared locatedHist
 				destination.historyStart = prepared.query.Skip
 				destination.commits, destination.canFold = prepared.commits, prepared.canFold
 				destination.more = prepared.index != nil && prepared.query.Skip+len(prepared.commits) < prepared.index.Len()
+			}
+			if v.latest {
+				destination.detailFocus = false
+				destination.detailsHidden = false
+				destination.comparisonOnly = false
+				destination.primaryReady = true
 			}
 			destination.graph = detached.graph
 			destination.folds = detached.folds

@@ -59,7 +59,7 @@ func fileBodyUISource(r *Report, rel string, file *ast.File) {
 			issue("retains global authority")
 		}
 		if fn, ok := decl.(*ast.FuncDecl); ok && fn.Name.IsExported() {
-			contracts := map[string][2][]string{"New": {{}, {"*Runtime"}}, "RenderText": {{"*ui.Context", "filebodyview.Snapshot"}, {"Report"}}, "Render": {{"*ui.Context", "filebodyview.Snapshot"}, {"Report"}}, "Source": {{"string"}, {"Source"}}, "Owns": {{"uint64"}, {"bool"}}, "Read": {{}, {"Report", "bool"}}, "Reading": {{"string"}, {"Report", "bool"}}, "ReadCommentInput": {{"string"}, {"collaborationui.InputCapture", "bool"}}, "ReleaseScenes": {{"[]string"}, {}}, "Focus": {{"string"}, {"bool"}}, "Reject": {{"string"}, {}}, "Focused": {{"string"}, {"bool"}}, "FocusWithin": {{"string"}, {"bool"}}}
+			contracts := map[string][2][]string{"New": {{}, {"*Runtime"}}, "RenderText": {{"*ui.Context", "filebodyview.Snapshot"}, {"Report"}}, "Render": {{"*ui.Context", "filebodyview.Snapshot"}, {"Report"}}, "Source": {{"string"}, {"Source"}}, "ViewportRows": {{"string", "int"}, {"[]int"}}, "Owns": {{"uint64"}, {"bool"}}, "Read": {{}, {"Report", "bool"}}, "Reading": {{"string"}, {"Report", "bool"}}, "ReadCommentInput": {{"string"}, {"collaborationui.InputCapture", "bool"}}, "ReleaseScenes": {{"[]string"}, {}}, "Focus": {{"string"}, {"bool"}}, "Reject": {{"string"}, {}}, "Focused": {{"string"}, {"bool"}}, "FocusWithin": {{"string"}, {"bool"}}}
 			contract, ok := contracts[fn.Name.Name]
 			if !ok || !closedRendererAPI(fn, aliases, contract) {
 				issue("API hides authority")

@@ -2,13 +2,13 @@ package app
 
 import (
 	"errors"
-	"fmt"
 	"os"
 	"path/filepath"
 	"runtime"
 	"slices"
 	"strings"
 
+	"xggit/internal/agentguide"
 	"xggit/internal/automation"
 	"xggit/internal/buildinfo"
 	"xggit/internal/collaboration"
@@ -125,14 +125,8 @@ func (a *App) cliConnectionText() (string, error) {
 	if err != nil || instance == "" || cliPath() == "" {
 		return "", errors.New("CLI 实例连接信息不可用")
 	}
-	quote := shellQuoteCLI
-	prefix := ""
-	if runtime.GOOS == "windows" {
-		prefix = "& "
-		quote = func(value string) string { return "'" + strings.ReplaceAll(value, "'", "''") + "'" }
-	}
-	command := prefix + quote(cliPath()) + " --state-dir " + quote(automationDirectory()) + " --instance " + quote(instance)
-	text := command + " status\n# " + command + " context add NAME"
+	command := agentguide.Command(cliPath(), automationDirectory(), instance)
+	text := command + " status --json"
 	if s := a.current(); s != nil && s.current() != nil {
 		space, target := a.collaborationSpace(s), s.current().todoListValue().Selected
 		kind, id := "todo", target
@@ -140,10 +134,20 @@ func (a *App) cliConnectionText() (string, error) {
 			kind, id = "thread", thread
 		}
 		if number := a.collaboration.store.PublicNumber(space, kind, id); number != 0 {
-			text += fmt.Sprintf("\n# xggit:%s:%s:%s:%d", instance, space, kind, number)
+			alias := ""
+			if a.catalog.store != nil {
+				alias = a.catalog.store.Snapshot().CLINames()[space]
+			}
+			text += "\n# " + discussionAddress(cliObject{kind: kind, space: space, number: number}, instance, alias)
 		}
 	}
 	return text, nil
 }
 
-func shellQuoteCLI(value string) string { return "'" + strings.ReplaceAll(value, "'", "'\"'\"'") + "'" }
+func (a *App) cliAgentCommand() (string, error) {
+	instance, err := a.cliInstance()
+	if err != nil || instance == "" || cliPath() == "" {
+		return "", errors.New("CLI 实例连接信息不可用")
+	}
+	return agentguide.Command(cliPath(), automationDirectory(), instance), nil
+}

@@ -40,7 +40,7 @@ func (a *App) activeCLIMarks(s *session, p *page) []cliMarkGroup {
 	}
 	var out []cliMarkGroup
 	for _, group := range cliSortedMarks(a.automation.ui.marks) {
-		if a.cliMarkMatches(group, s, p) && a.collaboration.store.CLIAuthorAllowed(group.Actor.ClientID, group.Actor.ID, group.Repository, group.grantRevision) {
+		if a.cliMarkMatches(group, s, p) && a.cliActorLive(group.Actor, group.Repository, group.grantRevision, false) {
 			out = append(out, group)
 		}
 	}
@@ -63,7 +63,7 @@ func (a *App) cliMarkSetAvailability(s *session, p *page, registered bool) strin
 	return "available"
 }
 
-func (a *App) cliMark(req automation.Request, r automation.UIRequest, g collaboration.Grant, actor collaboration.Actor) automation.Response {
+func (a *App) cliMark(req automation.Request, r automation.UIRequest, g cliScope, actor collaboration.Actor) automation.Response {
 	s, p := a.current(), (*page)(nil)
 	if s != nil {
 		p = s.current()
@@ -96,7 +96,7 @@ func (a *App) cliMark(req automation.Request, r automation.UIRequest, g collabor
 		return automationError("target_changed")
 	}
 	for _, group := range a.activeCLIMarks(s, p) {
-		if sameCLIActor(group.Actor, actor) && group.Number != r.Group {
+		if !req.Local && sameCLIActor(group.Actor, actor) && group.Number != r.Group {
 			return automationError("group_exists")
 		}
 	}
@@ -256,13 +256,19 @@ func (a *App) cliMarkTarget(instance, repo, view string, p *page, ref string) (c
 
 func (a *App) cliMarkProjection(group cliMarkGroup, s *session, p *page) automation.Response {
 	group.Items = slices.Clone(group.Items)
-	active := a.cliMarkMatches(group, s, p) && a.collaboration.store.CLIAuthorAllowed(group.Actor.ClientID, group.Actor.ID, group.Repository, group.grantRevision)
+	active := a.cliMarkMatches(group, s, p) && a.cliActorLive(group.Actor, group.Repository, group.grantRevision, false)
 	for i := range group.Items {
 		item := &group.Items[i]
 		item.Visibility = "target_changed"
 		if active && (item.Target.Start == 0 || a.prefs.AutomationContentRead) {
 			item.Visibility = a.cliMarkVisibility(p, *item)
 		}
+	}
+	if group.Actor.ClientID == collaboration.LocalCLI {
+		return objectOK(objectData{"status": "current", "group": struct {
+			cliMarkGroup
+			GroupID uint64 `json:"groupId"`
+		}{group, group.Number}})
 	}
 	return automationResponse(map[string]any{"schemaVersion": 1, "status": "current", "group": group}, true)
 }

@@ -877,3 +877,33 @@ func (d *DiffState) CenterReading(side editor.DiffSide, line int) float64 {
 	}
 	return max(0, s.LineTop(side, i)-s.ViewportHeight()/2)
 }
+
+// ViewportRows reports original buffer indexes, skipping collapsed context.
+// Locate the viewport in the displayed patch before translating its rows.
+func (d *DiffState) ViewportRows(old bool, limit int) []int {
+	if d.bounds.H <= 0 || limit < 1 {
+		return nil
+	}
+	screen := d.screen()
+	side, buf := editor.DiffNew, screen.New
+	if old {
+		side, buf = editor.DiffOld, screen.Old
+	}
+	if buf == nil {
+		return nil
+	}
+	count := buf.LineCount()
+	top := screen.ScrollY()
+	start := sort.Search(count, func(i int) bool { return screen.LineTop(side, i+1) > top })
+	var rows []int
+	for i := start; i < count && len(rows) < limit; i++ {
+		y := screen.LineTop(side, i)
+		if y >= top+float64(d.bounds.H) {
+			break
+		}
+		if row, ok := d.global(side, i); ok && screen.LineTop(side, i+1) > y {
+			rows = append(rows, row)
+		}
+	}
+	return rows
+}

@@ -165,7 +165,7 @@ func comparisonFile(ctx context.Context, repo *gitread.Repo, c gitread.Compariso
 	}
 	r.Path, r.Side, r.Version, r.Object = path, side, rev, b.object
 	r.Line, r.EndLine = start, end
-	if err := projectLines(&r, lines, start, end, around); err != nil {
+	if err := t.projectFileLines(&r, lines, start, end, around); err != nil {
 		return r, err
 	}
 	t.Path, t.Anchor = f.Path, collaboration.Anchor{}
@@ -230,6 +230,12 @@ func patchFile(ctx context.Context, repo *gitread.Repo, c gitread.Comparison, t 
 		return r, err
 	}
 	r.Path = f.Path
+	if t.PagePatch {
+		r.PatchData = data
+		t.Patch, t.PagePatch = false, false
+		r.FileRef = &Reference{Target: t}
+		return r, nil
+	}
 	r.Patch = boundedText(string(data), automation.CLISourceBytes)
 	remaining := r.Patch
 	for i := 0; i < automation.CLISourceLines; i++ {
@@ -283,7 +289,7 @@ func versionFile(ctx context.Context, repo *gitread.Repo, t Target, around int) 
 	}
 	lines, err := textLines(b.data)
 	if err == nil {
-		err = projectLines(&r, lines, t.Start, t.End, around)
+		err = t.projectFileLines(&r, lines, t.Start, t.End, around)
 	}
 	if err != nil {
 		return r, err
@@ -346,6 +352,14 @@ func lineHash(lines []string, start, end int) string {
 	return collaboration.Hash(strings.Join(lines[start-1:end], "\n") + "\n")
 }
 
+func (t Target) projectFileLines(r *Result, lines []string, start, end, around int) error {
+	r.TotalLines = len(lines)
+	if t.LineLimit > 0 && start == 0 {
+		return r.pageLines(lines, t.page())
+	}
+	return projectLines(r, lines, start, end, around)
+}
+
 func projectLines(r *Result, lines []string, start, end, around int) error {
 	if start == 0 {
 		start, end = 1, min(len(lines), automation.CLISourceLines)
@@ -380,7 +394,8 @@ func projectLines(r *Result, lines []string, start, end, around int) error {
 		text := boundedText(lines[i-1], max(0, budget-1))
 		r.Lines = append(r.Lines, Line{Number: i, Text: text})
 		budget -= len(text) + 1
-		if len(text) < len(lines[i-1]) || budget <= 0 && i < to {
+		r.PartialLine = len(text) < len(lines[i-1])
+		if r.PartialLine || budget <= 0 && i < to {
 			r.Truncated = true
 			break
 		}

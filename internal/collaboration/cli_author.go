@@ -163,3 +163,30 @@ func (s *Store) cliAuthorCanView(client, author, repo string, revision uint64, n
 	return !s.closed && g.Revision == revision && identity.ID != "" && identity.ClientID == client && g.Allows(repo) &&
 		ValidCLIAccess(g.CLIAccess) && (!navigate || g.CLIAccess == CLICollaborate)
 }
+
+// LocalAuthor keeps attribution independent of legacy client grants. Reads
+// never allocate an author number or touch disk.
+const LocalCLI = "xggit-local-cli"
+
+func (s *Store) LocalAuthor(create bool) (CLIAuthorIdentity, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.closed || s.publicIDs == nil || s.publicIDError != nil {
+		return CLIAuthorIdentity{}, ErrCLIAuthor
+	}
+	a := s.state.Authors[LocalCLI]
+	if a.ID != "" {
+		return s.cliAuthorIdentity(a), nil
+	}
+	a = CLIAuthor{ID: LocalCLI, ClientID: LocalCLI, Name: "CLI"}
+	if !create {
+		return s.cliAuthorIdentity(a), nil
+	}
+	return s.saveCLIAuthor(a)
+}
+func (s *Store) LocalReceipt(repo, key string) (Result, bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	r, ok := s.state.Receipts[receiptKey(repo, key, Actor{ID: LocalCLI, ClientID: LocalCLI})]
+	return r.Result, ok
+}

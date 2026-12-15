@@ -78,11 +78,11 @@ xggit uses the OpenSSH configuration on your Mac and connects without prompts. I
 
 ## Work with the CLI
 
-`xggitctl` connects to the running desktop app. You choose which repositories each local client can access and whether it can read code or collaborate. Authorized clients can read Git data and inspect discussions. They can also open the exact revision, file, and line in the desktop app and mark it for review.
+`xggitctl` connects to the running desktop app. Enable it once in Settings to let local tools read registered repositories, including configured SSH sources, navigate the window, and publish discussions. Git access stays read-only. Run `xggitctl history latest` to select the first commit in the current main history filters.
 
 ![A line in the PostgreSQL diff opened and marked through xggitctl](assets/readme/postgresql-cli-review.webp)
 
-Run `xggitctl --help` to explore the commands. [CLI quick start](docs/cli.md) · [中文快速入门](docs/cli.zh-CN.md)
+Run `xggitctl guide` for the bundled review workflow or `xggitctl --help` for commands. **Copy for AI** in Settings uses the app language. For English or Chinese instructions in a terminal, run `xggitctl guide --lang en` or `xggitctl guide --lang zh`. [CLI quick start](docs/cli.md) · [中文快速入门](docs/cli.zh-CN.md)
 
 ## Build from source
 

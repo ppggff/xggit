@@ -98,7 +98,9 @@ func (j *job) stop() {
 
 type Bookmark struct{ Kind, Target, Label, Path string }
 type prefs struct {
-	AutomationEnabled        bool
+	AutomationEnabled        bool `json:"localCLIEnabled"`
+	CLIFeedback              bool `json:"cliFeedback,omitempty"`
+	CLIUsageRecording        bool `json:"cliUsageRecording,omitempty"`
 	AutomationContentRead    bool
 	ActivityMotionDisabled   bool
 	ToolbarOrder             []string `json:",omitempty"`

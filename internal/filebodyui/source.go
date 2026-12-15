@@ -29,3 +29,35 @@ func (s Source) Owns(mount uint64) bool {
 	n := s.runtime.readers[s.scene]
 	return n != nil && n.mountID == mount
 }
+
+// ViewportRows is sampled only on request from the last mounted reader.
+// A detached reader or an unmeasured frame cannot confirm visibility.
+func (s Source) ViewportRows(side string, limit int) []int {
+	if !s.Owns(s.mount) || limit < 1 {
+		return nil
+	}
+	n := s.runtime.readers[s.scene]
+	if n.kind == "diff" && n.diff != nil && (side == "old" || side == "new") {
+		return n.diff.ViewportRows(side == "old", limit)
+	}
+	if n.kind != "source" || side != "source" || n.code == nil || n.code.ViewportHeight() <= 0 {
+		return nil
+	}
+	first, last := n.code.VisibleLines()
+	folds := n.code.SnapshotReading().Folds
+	var rows []int
+	for i := max(first, 0); i <= last && len(rows) < limit; i++ {
+		hidden := false
+		for _, span := range folds {
+			if i > span[0] && i <= span[1] {
+				i = span[1]
+				hidden = true
+				break
+			}
+		}
+		if !hidden {
+			rows = append(rows, i)
+		}
+	}
+	return rows
+}

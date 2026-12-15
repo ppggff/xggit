@@ -54,8 +54,8 @@ func (o *options) sourceOption(name, value string) error {
 }
 
 func gitCommand(ctx context.Context, o options) (json.RawMessage, error) {
-	if o.context == "" || o.nameSet || o.verbose || len(o.words) != 2 {
-		return nil, usageError("git read requires a named client context")
+	if o.verbose || len(o.words) != 2 {
+		return nil, usageError("unsupported git read options")
 	}
 	data, err := json.Marshal(o.git)
 	if err != nil {
@@ -65,7 +65,7 @@ func gitCommand(ctx context.Context, o options) (json.RawMessage, error) {
 	if _, err := automation.DecodeGitRequest(req); err != nil {
 		return nil, usageError("invalid Git arguments; see xggitctl git --help")
 	}
-	c, err := resolveContext(o)
+	c, err := directConnection(o)
 	if err != nil {
 		return nil, err
 	}

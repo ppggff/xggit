@@ -18,6 +18,7 @@
 | artifact.open | read-lifecycle | explicit-or-foreground | none | page-creation | workspace | repository |
 | automation.configure | auxiliary | resolved-target | none | base | settings | auxiliary |
 | automation.context | query:automation.context | foreground | none | observation | observation | observation |
+| automation.report | auxiliary | resolved-target | none | base | settings | auxiliary |
 | automation.status | query:automation.status | foreground | none | observation | observation | observation |
 | blame.columns | read-lifecycle | explicit-or-foreground | none | base | tab-layout | reading |
 | blame.move | read-lifecycle | resolved-target | none | result-selection | history | selection |
@@ -131,6 +132,7 @@
 | history.find | read-lifecycle | resolved-target | none | reading-presentation | history | reading |
 | history.fold | read-lifecycle | explicit-or-foreground | none | history-fold | history | reading |
 | history.graph.spacing | graph-spacing | resolved-target | none | base | settings | auxiliary |
+| history.latest | location | resolved-target | none | base | history | selection |
 | history.load | read-lifecycle | explicit-or-foreground | none | history-load | history | reading |
 | history.locate | location | resolved-target | none | base | history | selection |
 | history.main | read-lifecycle | explicit-or-foreground | none | base | history | reading |

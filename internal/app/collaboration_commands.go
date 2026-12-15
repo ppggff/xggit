@@ -381,7 +381,7 @@ func (a *App) resolveCollaboration(id string, r collaboration.Request) (*collabo
 			view.Editing = "new"
 		case "edit":
 			if commentEditorTarget(r.Target) != r.Target {
-				return nil, fmt.Errorf("请使用 settings.open 打开「草稿」或「AI 授权」")
+				return nil, fmt.Errorf("请使用 settings.open 打开「草稿」或命令行设置")
 			}
 			view.Editing = r.Target
 			if r.Target != "" {

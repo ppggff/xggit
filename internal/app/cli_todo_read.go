@@ -13,6 +13,7 @@ import (
 )
 
 type cliTodoItem struct {
+	Address      string               `json:"address,omitempty"`
 	Ref          string               `json:"ref"`
 	Repository   string               `json:"repository"`
 	Kind         string               `json:"kind"`
@@ -120,6 +121,9 @@ func (s cliTodoScope) item(o cliObject, entry collaboration.Entry, details bool)
 	item := cliTodoItem{Ref: o.ref(s.instance), Repository: o.space, Kind: o.kind, Number: o.number,
 		Type: entry.Tag, Title: entry.Title, Status: entry.Status, Archived: entry.Archived, Revision: entry.Revision,
 		Author: author, Source: safeCLISource(anchor), SourceStatus: "none"}
+	if s.local {
+		item.Address = discussionAddress(o, s.instance, s.aliases[o.space])
+	}
 	if o.kind == "todo" && s.state.Todos[o.id].Type == collaboration.TodoComposite {
 		item.Type = collaboration.TodoComposite
 	}

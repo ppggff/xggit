@@ -97,7 +97,7 @@ func auxiliaryCommand(id string) bool {
 	if id == "notification.history" || id == "ui.mark.set" || id == "ui.mark.clear" || id == "about.link" || id == "repo.ssh.help" {
 		return true
 	}
-	return id == "app.restart" || id == "updates.recovery.reveal" || id == "updates.install" || updateReadCommand(id) || titlebarSettingsCommand(id) || id == "diagnostics.clean" || diagnosticReadCommand(id) || diagnosticConsoleCommand(id) || catalogClosureCommand(id) || catalogPanelCommand(id) || versionFilesStateCommand(id) || themeEditCommand(id) || panelOpenCommand(id) || id == "commands.output" || id == "automation.configure" || id == "commands.sequence.cancel" || id == "message.open" || id == "commands.form" || id == "panel.close" || definitionCommand(id) || commandLibraryCommand(id) || navigatorInputCommand(id) || draftCommand(id) || operationControlCommand(id)
+	return id == "app.restart" || id == "updates.recovery.reveal" || id == "updates.install" || updateReadCommand(id) || titlebarSettingsCommand(id) || id == "diagnostics.clean" || diagnosticReadCommand(id) || diagnosticConsoleCommand(id) || catalogClosureCommand(id) || catalogPanelCommand(id) || versionFilesStateCommand(id) || themeEditCommand(id) || panelOpenCommand(id) || id == "commands.output" || id == "automation.configure" || id == "automation.report" || id == "commands.sequence.cancel" || id == "message.open" || id == "commands.form" || id == "panel.close" || definitionCommand(id) || commandLibraryCommand(id) || navigatorInputCommand(id) || draftCommand(id) || operationControlCommand(id)
 }
 func formState(id string, values map[string]string) UICommandFormState {
 	v := UICommandFormState{ID: id, Key: preferenceKey(values), Fields: len(values)}
@@ -234,6 +234,9 @@ func (a *App) resolveAuxiliary(id string, args uiCommandArgs) (*auxiliaryIntent,
 	}
 	if id == "commands.output" {
 		return a.resolveCommandOutput(args)
+	}
+	if id == "automation.report" {
+		return a.resolveCLIReport(args)
 	}
 	if id == "automation.configure" {
 		return a.resolveAutomationConfigure(args)

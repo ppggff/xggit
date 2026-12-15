@@ -132,7 +132,7 @@ func buildFormalCommandRoutes() map[commandHandler]commandRoute {
 			return commandInvocation{owner: v.owner}
 		}),
 		handleHistorySelection: {results: []commandResultContract{resultSelection}, accepts: commandIDs("history.select"), prepare: prepareHistorySelectionCommand},
-		handleLocation:         {results: []commandResultContract{resultSelection}, accepts: commandIDs("history.locate", "blame.open"), prepare: prepareLocationCommand, candidate: true},
+		handleLocation:         {results: []commandResultContract{resultSelection}, accepts: commandIDs("history.locate", "history.latest", "blame.open"), prepare: prepareLocationCommand, candidate: true},
 		handleHistorySearch:    {results: []commandResultContract{resultSelection}, accepts: commandIDs("history.search"), prepare: prepareHistorySearchCommand},
 		handleSidebar:          {results: []commandResultContract{resultRepository}, accepts: commandIDs("sidebar.navigate"), prepare: prepareSidebarCommand},
 		handleTree:             {results: []commandResultContract{resultReading}, accepts: commandIDs("tree.expand", "tree.retry"), prepare: prepareTreeCommand},
@@ -257,8 +257,28 @@ func prepareLocationCommand(a *App, req UICommandRequest, args uiCommandArgs) (*
 	var err error
 	if req.ID == "blame.open" {
 		v, err = a.resolveBlameOpen(args)
-	} else if req.ID == "history.locate" {
+	} else if req.ID == "history.latest" || req.ID == "history.locate" {
+		latest := req.ID == "history.latest"
+		if latest {
+			args.Target = "HEAD"
+		}
 		v, err = a.resolveHistoryLocation(args)
+		if err == nil && (latest || req.Source == "automation") {
+			main := v.owner.pages.At(0)
+			if !v.activate || main == nil || main.kind != "history" || main.repo.Location() != v.source.repo.Location() || main.historyJob.busy || main.restore != nil {
+				return nil, fmt.Errorf("主历史尚未就绪")
+			}
+			if !latest && args.Target == "HEAD" {
+				v.oid = ""
+			}
+			v.refreshScope = true
+			v.history = main
+			v.historyGuard = a.historyOwnerGuard(v.owner, main)
+			if latest {
+				v.latest = true
+				v.target, v.reference, v.oid = "latest", "", ""
+			}
+		}
 	} else {
 		return nil, fmt.Errorf("missing location contract: %s", req.ID)
 	}

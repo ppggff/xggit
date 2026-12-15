@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"encoding/json"
+	"slices"
 	"strings"
 	"time"
 
@@ -37,11 +38,14 @@ type cliSourcePlan struct {
 }
 
 func (a *App) cliSourceBinding(repository string) (cliSourceBinding, error) {
+	return a.cliBindingForSource(repository, repository)
+}
+func (a *App) cliBindingForSource(repository, keyID string) (cliSourceBinding, error) {
 	if a.catalog.store == nil {
 		return cliSourceBinding{}, cliTodoError("repository_unavailable", "repository_unavailable")
 	}
 	c := a.catalog.store.Snapshot()
-	ref, entry, source, err := c.Lookup(repository)
+	ref, entry, source, err := c.Lookup(keyID)
 	if err != nil || entry.ID != repository || entry.Archived {
 		return cliSourceBinding{}, cliTodoError("repository_unavailable", "repository_unavailable")
 	}
@@ -53,8 +57,20 @@ func (a *App) cliSourceBinding(repository string) (cliSourceBinding, error) {
 	return cliSourceBinding{ref: ref, key: key, location: catalogSourceLocation(c, source), identity: source.CanonicalIdentity, executor: executor}, nil
 }
 
+func (a *App) cliBindingAt(repo, source, location string) (cliSourceBinding, error) {
+	current, err := a.cliBindingForSource(repo, source)
+	if err != nil || location == current.location {
+		return current, err
+	}
+	c := a.catalog.store.Snapshot()
+	if !slices.Contains(c.Entries[repo].Sources[source].WorktreeLocations, location) {
+		return cliSourceBinding{}, cliTodoError("worktree_unavailable", "unregistered worktree")
+	}
+	current.location = location
+	return current, nil
+}
 func (a *App) cliSourceBindingCurrent(repo string, before cliSourceBinding) bool {
-	current, err := a.cliSourceBinding(repo)
+	current, err := a.cliBindingAt(repo, before.ref.SourceID, before.location)
 	return err == nil && current == before
 }
 
@@ -134,7 +150,13 @@ func (a *App) queryCLISource(ctx context.Context, req automation.Request, todo a
 			return automation.Response{}
 		}
 		var err error
-		plan.binding, err = a.cliSourceBinding(plan.repository)
+		if g, _ := automation.DecodeGitRequest(req); !todo.WantsSource() && isCLIGitRef(g.AtRef) {
+			var ref cliSourceReference
+			ref, err = a.cliGitReference(g.AtRef)
+			plan.binding = ref.binding
+		} else {
+			plan.binding, err = a.cliSourceBinding(plan.repository)
+		}
 		if err == nil && recorded.Identity != "" && recorded.Identity != plan.binding.identity {
 			source = sourceread.Result{Status: "source_changed"}
 			return automation.Response{}
@@ -174,7 +196,7 @@ func (a *App) queryCLISource(ctx context.Context, req automation.Request, todo a
 				source = sourceread.Result{Status: "source_changed"}
 			}
 		}
-		grant, _, err := a.collaboration.store.AuthenticateCLI(req.Grant, req.Author)
+		grant, _, err := a.cliAccess(req)
 		if err != nil || !grant.Allows(plan.repository) {
 			return automationError("permission_denied")
 		}
@@ -237,7 +259,7 @@ func (a *App) cliSourceTarget(req automation.Request) (sourceread.Target, string
 	if err != nil {
 		return sourceread.Target{}, "", cliTodoError("invalid_arguments", "invalid_arguments")
 	}
-	grant, _, err := a.collaboration.store.AuthenticateCLI(req.Grant, req.Author)
+	grant, _, err := a.cliAccess(req)
 	if err != nil {
 		return sourceread.Target{}, "", cliTodoError("permission_denied", "permission_denied")
 	}
@@ -301,8 +323,10 @@ func (a *App) cliSourceTarget(req automation.Request) (sourceread.Target, string
 			target = cliAnchorTarget(anchor)
 		}
 	}
+	if target.Anchor.Kind == "line" && (g.Side != "" || g.Start != 0 || g.Patch) {
+		return target, "", cliTodoError("invalid_arguments", "line reference already fixes side and range; use git read --at-ref REF alone")
+	}
 	if g.Cursor != "" && (target.Path != "" || target.Version != "") ||
-		target.Anchor.Kind == "line" && (g.Side != "" || g.Start != 0 || g.Patch) ||
 		target.Path == "" && (g.Side != "" || g.Start != 0 || g.Patch) ||
 		target.Version != "" && (g.Side != "" || g.Patch) {
 		return target, "", cliTodoError("invalid_arguments", "invalid_arguments")

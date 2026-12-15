@@ -30,7 +30,7 @@ func settingsDraftRoute() commandRoute {
 		func(*auxiliaryIntent, settingsEditRequest) commandInvocation { return commandInvocation{} })
 }
 
-var settingsDraftFields = slices.Concat([]string{"automationContentRead", "automationEnabled", "autoUpdateChecks", "autoUpdateCheckIntervalHours", "font", "fontSize", "tabWidth", "hashLength", "graphLaneSpacing", "historyBatch", "autoHistoryLimit", "diffContext", "diffMarkerPosition", "columns", "diffWrap", "sourceWrap", "blameWrap", "searchContextWrap", "markdownCodeWrap", "commandOutputWrap", "showWhitespace", "theme", "language", "hoverModifier", "activityMotion", "toolbarSlots", "gitExecutable", "recordOperations", "logLevel", "logSave", "logCaptureGit", "logFileMiB", "logFiles", "logDays", "logOutputKiB"}, listHoverFields(), interfaceFontFields())
+var settingsDraftFields = slices.Concat([]string{"automationEnabled", "cliUsageRecording", "cliFeedback", "autoUpdateChecks", "autoUpdateCheckIntervalHours", "font", "fontSize", "tabWidth", "hashLength", "graphLaneSpacing", "historyBatch", "autoHistoryLimit", "diffContext", "diffMarkerPosition", "columns", "diffWrap", "sourceWrap", "blameWrap", "searchContextWrap", "markdownCodeWrap", "commandOutputWrap", "showWhitespace", "theme", "language", "hoverModifier", "activityMotion", "toolbarSlots", "gitExecutable", "recordOperations", "logLevel", "logSave", "logCaptureGit", "logFileMiB", "logFiles", "logDays", "logOutputKiB"}, listHoverFields(), interfaceFontFields())
 
 // Keep the shared wrap field callable by older commands. The form displays the separate fields.
 var settingsEditNames = append(slices.Clone(settingsDraftFields), "wrap")
@@ -65,9 +65,21 @@ func cloneReadingPrefs(d readingPrefs) readingPrefs {
 	d.Typefaces = cloneInterfaceFonts(d.Typefaces)
 	d.ListHoverDisabled = slices.Clone(d.ListHoverDisabled)
 	d.SourceWrap = sourceWrapOverride(d.Wrap, sourceWrapValue(d.Wrap, d.SourceWrap))
+	if d.CLIFeedback != nil {
+		x := *d.CLIFeedback
+		d.CLIFeedback = &x
+	}
+	if d.CLIUsageRecording != nil {
+		x := *d.CLIUsageRecording
+		d.CLIUsageRecording = &x
+	}
 	if d.AutomationContentRead != nil {
 		x := *d.AutomationContentRead
 		d.AutomationContentRead = &x
+	}
+	if d.LegacyAutomation != nil {
+		x := *d.LegacyAutomation
+		d.LegacyAutomation = &x
 	}
 	if d.AutomationEnabled != nil {
 		x := *d.AutomationEnabled
@@ -283,9 +295,12 @@ func (a *App) resolveSettingsFields(args settingsEditRequest, requireOpen bool) 
 		case "hoverModifier":
 			invalid = !slices.Contains([]string{"shift", "alt", "always"}, f.Value)
 			d.HoverModifier = f.Value
-		case "automationContentRead":
+		case "cliFeedback":
 			invalid = be
-			d.AutomationContentRead = &b
+			d.CLIFeedback = &b
+		case "cliUsageRecording":
+			invalid = be
+			d.CLIUsageRecording = &b
 		case "automationEnabled":
 			invalid = be
 			d.AutomationEnabled = &b

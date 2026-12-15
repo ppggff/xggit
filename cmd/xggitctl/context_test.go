@@ -4,158 +4,60 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
-	"path/filepath"
 	"strings"
-	"sync/atomic"
 	"testing"
-
 	"xggit/internal/automation"
-	"xggit/internal/collaboration"
 )
 
-func TestCLIContextRegistrationRestartMismatchAndRevocation(t *testing.T) {
-	t.Setenv("XGGITCTL_CONTEXT_DIR", filepath.Join(t.TempDir(), "contexts"))
-	dir, other := t.TempDir(), t.TempDir()
-	ctx := context.Background()
-	store, err := collaboration.Open(dir)
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { store.Close() })
-	key := strings.Repeat("a", 64)
-	state := store.Snapshot()
-	state.Grants["client"] = collaboration.Grant{ID: "client", Hash: collaboration.Hash(key), CLIAccess: collaboration.CLIRead}
-	if err := store.Commit(state.Revision, state); err != nil {
-		t.Fatal(err)
-	}
-	instance, _ := store.PublicIdentity()
-	const otherInstance = "aaaa0000-0000-4000-8000-000000000001"
-	var loseResponse atomic.Bool
-	loseResponse.Store(true)
-	start := func(run string) *automation.Server {
+func TestCLIDiscoveryRestartAndLegacyRejection(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("XGGIT_STATE_DIR", dir)
+	const id = "aaaa0000-0000-4000-8000-000000000001"
+	const other = "aaaa0000-0000-4000-8000-000000000002"
+	call := func(want int, contains string, args ...string) {
 		t.Helper()
-		s, err := automation.StartCLI(dir, instance, run, func(_ context.Context, req automation.Request) automation.Response {
-			if req.Method == "cli.ai.register" {
-				a, err := store.RegisterCLIAuthor(req.Grant, req.AuthorHash, req.Name)
-				if err != nil {
-					return automation.Response{Error: &automation.Error{Code: "permission_denied"}}
-				}
-				if loseResponse.Swap(false) {
-					return automation.Response{Error: &automation.Error{Code: "execution_failed"}}
-				}
-				payload, _ := json.Marshal(a)
-				return automation.Response{Data: payload}
+		var out, diag bytes.Buffer
+		code := runCLI(context.Background(), append(args, "--json"), strings.NewReader(""), &out, &diag)
+		if code != want || !strings.Contains(out.String()+diag.String(), contains) {
+			t.Fatalf("args=%v exit=%d %s%s", args, code, &out, &diag)
+		}
+	}
+	call(3, "app_unavailable", "status")
+	for _, run := range []string{"first-run", "second-run"} {
+		server, err := automation.StartCLI(dir, id, run, func(_ context.Context, r automation.Request) automation.Response {
+			if !r.Local || r.Grant != "" || r.Author != "" || r.Run != run || r.Instance != id || r.Method != "cli.object" {
+				t.Error("unexpected registration or stale connection")
 			}
-			_, author, err := store.AuthenticateCLI(req.Grant, req.Author)
-			if err != nil && req.Grant != "" {
-				return automation.Response{Error: &automation.Error{Code: "permission_denied"}}
-			}
-			payload, _ := json.Marshal(map[string]any{"instanceId": instance, "runId": run, "author": author})
-			return automation.Response{Data: payload}
+			b, _ := json.Marshal(map[string]string{"run": run})
+			return automation.Response{Data: b, Ready: true}
 		})
 		if err != nil {
 			t.Fatal(err)
 		}
-		t.Cleanup(s.Close)
-		return s
+		call(0, run, "status")
+		call(0, run, "--instance", id, "status")
+		call(3, "instance_mismatch", "--instance", other, "status")
+		call(2, "context_removed", "--context", "review", "status")
+		call(2, "removed", "ai", "register")
+		call(2, "removed", "context", "add", "review")
+		server.Close()
+		call(3, "app_unavailable", "status")
 	}
-	s := start("run-before")
-	otherServer, err := automation.StartCLI(other, otherInstance, "unrelated", func(_ context.Context, _ automation.Request) automation.Response {
-		t.Error("wrong instance received request")
+	legacy, err := automation.Start(dir, func(context.Context, automation.Request) automation.Response {
+		t.Error("old service invoked")
 		return automation.Response{}
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer otherServer.Close()
-	invoke := func(want int, input string, args ...string) string {
-		t.Helper()
-		var out, diagnostic bytes.Buffer
-		if got := run(ctx, append(args, "--json"), strings.NewReader(input), &out, &diagnostic); got != want {
-			t.Fatalf("%q exited %d, want %d: %s", args, got, want, diagnostic.String())
-		}
-		if strings.Contains(out.String(), key) || strings.Contains(diagnostic.String(), key) {
-			t.Fatal("client credential leaked")
-		}
-		if want != 0 {
-			return diagnostic.String()
-		}
-		return out.String()
-	}
-	for _, name := range []string{"first", "second"} {
-		invoke(0, key, "--instance", instance, "--state-dir", dir, "context", "add", name)
-	}
-	invoke(6, "", "--context", "first", "ai", "register")
-	invoke(0, "", "--context", "first", "ai", "register")
-	invoke(0, "", "--context", "second", "ai", "register", "--name", "Second")
-	if len(store.Snapshot().Authors) != 2 {
-		t.Fatal("registration retry created extra authors")
-	}
-	type status struct {
-		RunID  string
-		Author collaboration.CLIAuthorIdentity
-	}
-	statusOf := func(name string) status {
-		t.Helper()
-		var v status
-		if err := json.Unmarshal([]byte(invoke(0, "", "--context", name, "status")), &v); err != nil {
-			t.Fatal(err)
-		}
-		return v
-	}
-	first, second := statusOf("first"), statusOf("second")
-	if first.Author.Number == 0 || second.Author.Number == 0 || first.Author.Number == second.Author.Number || first.Author.ID == second.Author.ID {
-		t.Fatal(first, second)
-	}
-	if mismatch := invoke(3, "", "--instance", instance, "--state-dir", other, "status"); !strings.Contains(mismatch, "instance_mismatch") {
-		t.Fatal(mismatch)
-	}
-	s.Close()
-	if stopped := invoke(3, "", "--context", "first", "status"); !strings.Contains(stopped, "app_unavailable") {
-		t.Fatal(stopped)
-	}
-	store.Close()
-	store, err = collaboration.Open(dir)
-	if err != nil {
-		t.Fatal(err)
-	}
-	s = start("run-after")
-	for name, before := range map[string]status{"first": first, "second": second} {
-		after := statusOf(name)
-		if after.RunID == before.RunID || after.Author != before.Author {
-			t.Fatal(before, after)
-		}
-	}
-	state = store.Snapshot()
-	delete(state.Grants, "client")
-	if err := store.Commit(state.Revision, state); err != nil {
-		t.Fatal(err)
-	}
-	if revoked := invoke(4, "", "--context", "first", "status"); !strings.Contains(revoked, "permission_denied") {
-		t.Fatal(revoked)
-	}
-	s.Close()
-	legacy, err := automation.Start(dir, func(_ context.Context, _ automation.Request) automation.Response { return automation.Response{} })
-	if err != nil {
-		t.Fatal(err)
-	}
 	defer legacy.Close()
-	if mismatch := invoke(3, "", "--context", "second", "status"); !strings.Contains(mismatch, "version_mismatch") {
-		t.Fatal(mismatch)
-	}
+	call(3, "version_mismatch", "--instance", id, "status")
 }
 
 func TestCLIUIOperationExitStatus(t *testing.T) {
 	dir := t.TempDir()
 	const instance = "aaaa0000-0000-4000-8000-000000000001"
-	t.Setenv("XGGITCTL_CONTEXT_DIR", filepath.Join(dir, "contexts"))
-	path, err := contextPath("review", true)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := saveContext(path, connection{Directory: dir, Instance: instance, ClientKey: strings.Repeat("a", 64), AuthorKey: strings.Repeat("b", 64), AuthorConfirmed: true}); err != nil {
-		t.Fatal(err)
-	}
+	t.Setenv("XGGIT_STATE_DIR", dir)
 	for _, tc := range []struct {
 		status      string
 		ready, wait bool
@@ -175,12 +77,12 @@ func TestCLIUIOperationExitStatus(t *testing.T) {
 			}
 			defer server.Close()
 			for _, command := range [][]string{{"ui", "result", "op-123"}, {"ui", "show", "example", "--if-view", strings.Repeat("a", 64)}} {
-				args := append([]string{"--context", "review", "--json"}, command...)
+				args := append([]string{"--json"}, command...)
 				if tc.wait {
 					args = append(args, "--wait")
 				}
 				var out, diagnostic bytes.Buffer
-				if exit := run(context.Background(), args, strings.NewReader(""), &out, &diagnostic); exit != tc.exit {
+				if exit := runTyped(context.Background(), args, strings.NewReader(""), &out, &diagnostic); exit != tc.exit {
 					t.Fatalf("exit %d stdout=%s stderr=%s", exit, &out, &diagnostic)
 				}
 				if tc.exit == 0 {

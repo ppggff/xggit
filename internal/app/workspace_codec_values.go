@@ -738,7 +738,10 @@ func decodeViewstateNumberInput(v workspacesnapshot.ViewstateNumberInput) viewst
 }
 func encodeAppReadingPrefs(v readingPrefs) workspacesnapshot.AppReadingPrefs {
 	var out workspacesnapshot.AppReadingPrefs
+	out.LegacyAutomation = snapshotPointer(v.LegacyAutomation, func(v0 bool) bool { return v0 })
 	out.AutomationEnabled = snapshotPointer(v.AutomationEnabled, func(v0 bool) bool { return v0 })
+	out.CLIFeedback = snapshotPointer(v.CLIFeedback, func(v0 bool) bool { return v0 })
+	out.CLIUsageRecording = snapshotPointer(v.CLIUsageRecording, func(v0 bool) bool { return v0 })
 	out.AutomationContentRead = snapshotPointer(v.AutomationContentRead, func(v0 bool) bool { return v0 })
 	out.ActivityMotion = snapshotPointer(v.ActivityMotion, func(v0 bool) bool { return v0 })
 	out.AutoUpdateChecks = snapshotPointer(v.AutoUpdateChecks, func(v bool) bool { return v })
@@ -776,7 +779,10 @@ func encodeAppReadingPrefs(v readingPrefs) workspacesnapshot.AppReadingPrefs {
 }
 func decodeAppReadingPrefs(v workspacesnapshot.AppReadingPrefs) readingPrefs {
 	var out readingPrefs
+	out.LegacyAutomation = snapshotPointer(v.LegacyAutomation, func(v0 bool) bool { return v0 })
 	out.AutomationEnabled = snapshotPointer(v.AutomationEnabled, func(v0 bool) bool { return v0 })
+	out.CLIFeedback = snapshotPointer(v.CLIFeedback, func(v0 bool) bool { return v0 })
+	out.CLIUsageRecording = snapshotPointer(v.CLIUsageRecording, func(v0 bool) bool { return v0 })
 	out.AutomationContentRead = snapshotPointer(v.AutomationContentRead, func(v0 bool) bool { return v0 })
 	out.ActivityMotion = snapshotPointer(v.ActivityMotion, func(v0 bool) bool { return v0 })
 	out.AutoUpdateChecks = snapshotPointer(v.AutoUpdateChecks, func(v bool) bool { return v })

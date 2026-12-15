@@ -1,0 +1,104 @@
+package app
+
+import (
+	"encoding/json"
+	"strings"
+	"testing"
+
+	"github.com/egoist/mygo/ui"
+	"xggit/internal/automation"
+)
+
+func TestCLIFeedbackSettingsAndLocalReport(t *testing.T) {
+	for _, tc := range []struct{ lang, button, hide, copy, clear, note string }{
+		{"zh-Hans", "查看报告", "收起报告", "复制使用报告", "清空记录", "提交本机反馈"},
+		{"en", "View report", "Hide report", "Copy usage report", "Clear records", "send local feedback"},
+	} {
+		t.Run(tc.lang, func(t *testing.T) {
+			a, _, _ := collaborationFixture(t)
+			a.uiPost = func(f func()) { f() }
+			t.Cleanup(func() { a.automation.server.Close() })
+			a.prefs.Language = tc.lang
+			a.refreshTheme()
+			open := func() {
+				auxiliaryRun(t, a, "settings.open", uiCommandArgs{})
+				a.submitSettingsEdit("test", settingsEditRequest{Category: "connection"})
+			}
+			open()
+			tt := ui.NewTester(func(c *ui.Context) { a.bindDiagnosticServices(c); a.managementView(c) }, 530, 590)
+			tt.SetLocale(tc.lang)
+			settleKeyboard(tt)
+			click := func(label string) {
+				t.Helper()
+				if err := tt.Click(label); err != nil {
+					t.Fatal(err, tt.Texts())
+				}
+				tt.Frame()
+			}
+			copyRun(t, a, uiCommandArgs{Kind: "cli-ai"})
+			if strings.Contains(tt.Clipboard(), tc.note) || a.automationState().FeedbackEnabled {
+				t.Fatal("feedback on by default")
+			}
+			auxiliaryRun(t, a, "settings.edit", uiCommandArgs{Fields: []commandFormField{{"automationEnabled", "true"}, {"cliFeedback", "true"}}})
+			if a.prefs.CLIFeedback || a.automation.server != nil {
+				t.Fatal("draft applied")
+			}
+			a.resume = &workspaceRuntime{inputs: map[string]inputPosition{}}
+			data, err := a.workspaceSnapshot()
+			var saved workspaceState
+			if err != nil || json.Unmarshal(data, &saved) != nil {
+				t.Fatal("snapshot")
+			}
+			b := &App{prefs: a.prefs, resume: &workspaceRuntime{panels: &saved.Panels}}
+			b.restorePanels()
+			if b.settingsDraft.CLIFeedback == nil || !*b.settingsDraft.CLIFeedback || b.prefs.CLIFeedback || b.automation.server != nil || len(b.commands.order) != 0 {
+				t.Fatal("draft replayed or lost")
+			}
+			a.resume = nil
+			auxiliaryRun(t, a, "settings.apply", uiCommandArgs{})
+			if st := a.automationState(); !st.FeedbackActive || !st.FeedbackEnabled || st.UsageActive {
+				t.Fatal(st)
+			}
+			copyRun(t, a, uiCommandArgs{Kind: "cli-ai"})
+			if !strings.Contains(tt.Clipboard(), tc.note) {
+				t.Fatal("no handoff note")
+			}
+			id, _ := a.cliInstance()
+			const text = "A required comparison is unavailable"
+			if _, err := automation.SendFeedback(t.Context(), automationDirectory(), id, automation.Feedback{Kind: "missing", Problem: text}); err != nil {
+				t.Fatal(err)
+			}
+			open()
+			settleKeyboard(tt)
+			click(tc.button)
+			if !a.automationState().ReportVisible || !strings.Contains(strings.Join(tt.Texts(), " "), text) {
+				t.Fatal("preview unavailable", tt.Texts(), a.error)
+			}
+			click(tc.copy)
+			var report automation.UsageReport
+			if json.Unmarshal([]byte(tt.Clipboard()), &report) != nil || len(report.Feedback) != 1 || !report.TextIsUntrusted {
+				t.Fatal("copy")
+			}
+			click(tc.hide)
+			if a.automationState().ReportVisible {
+				t.Fatal("still visible")
+			}
+			if r := a.ExecuteUICommand(a.pageCommandRequest("automation.report", `{"kind":"clear"}`)); r.Error == nil {
+				t.Fatal("cleared without preview")
+			}
+			click(tc.button)
+			click(tc.clear)
+			if st := a.automationState(); st.ReportVisible || st.FeedbackCount != 0 || !st.FeedbackActive {
+				t.Fatal("clear failed", st, a.error)
+			}
+			if !strings.Contains(tt.Clipboard(), text) {
+				t.Fatal("changed clipboard")
+			}
+			a.editSetting("cliFeedback", "false", "test")
+			auxiliaryRun(t, a, "settings.apply", uiCommandArgs{})
+			if a.automationState().FeedbackActive {
+				t.Fatal("still enabled")
+			}
+		})
+	}
+}

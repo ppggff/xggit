@@ -51,6 +51,21 @@ func (a *App) settingsProjection(c *ui.Context) settingsFrame {
 	v := settingsview.Values{NoResultHover: a.prefs.noListHover("settings-results"), Category: settingsview.NormalizeCategory(a.settingsCategory), Scene: a.settingsScene(), FormToken: a.settingsFormState().Token, Session: a.settingsSession, Open: a.settings, SampleFont: d.Font, SampleSize: d.FontSize, Reading: a.settingsReadingValue(), NumbersValid: true}
 	v.CLIInstance, _ = a.cliInstance()
 	v.CLIPath = cliPath()
+	v.CLIStatus = a.tr("已停用")
+	if a.automation.err != "" {
+		v.CLIStatus = a.automation.err
+	} else if a.automation.server != nil {
+		v.CLIStatus = a.tr("已启动")
+	}
+	active, count := a.automation.server.UsageState()
+	feedbackOn, n := a.automation.server.FeedbackState()
+	if active || feedbackOn {
+		v.CLIUsageStatus = fmt.Sprintf(t("调用 %d 条 · 反馈 %d 条"), count, n)
+		if a.cliReportVisible() {
+			v.CLIReport = a.cliReportPreview()
+		}
+	}
+	v.CLIHint = a.tr("允许本机程序读取已登记仓库（含 SSH）、控制窗口并发表讨论。")
 	navigation := a.activeSettingsNavigation()
 	v.SearchQuery, v.RevealedField, v.RevealVersion = navigation.query, navigation.reveal, navigation.revealVersion
 	_, v.AutoLimitValid = parseAutoLimit(d.autoLimitText, c.Locale())
@@ -107,13 +122,11 @@ func (a *App) settingsProjection(c *ui.Context) settingsFrame {
 			fields[i].Caption = theme.Name
 		}
 	}
-	enabled, content, motion, slots := a.prefs.AutomationEnabled, a.prefs.AutomationContentRead, !a.prefs.ActivityMotionDisabled, a.prefs.ToolbarSlots
+	enabled, motion, slots := a.prefs.AutomationEnabled, !a.prefs.ActivityMotionDisabled, a.prefs.ToolbarSlots
 	if d.AutomationEnabled != nil {
 		enabled = *d.AutomationEnabled
 	}
-	if d.AutomationContentRead != nil {
-		content = *d.AutomationContentRead
-	}
+
 	if d.ActivityMotion != nil {
 		motion = *d.ActivityMotion
 	}
@@ -121,7 +134,17 @@ func (a *App) settingsProjection(c *ui.Context) settingsFrame {
 		slots = *d.ToolbarSlots
 	}
 	toggle("automationEnabled", "本机 CLI 连接", "启用 xggitctl", enabled)
-	toggle("automationContentRead", "正文读取", "允许读取已加载正文", content)
+	recording := a.prefs.CLIUsageRecording
+	if d.CLIUsageRecording != nil {
+		recording = *d.CLIUsageRecording
+	}
+	toggle("cliUsageRecording", "使用记录", "记录 xggitctl 调用", recording)
+	feedback := a.prefs.CLIFeedback
+	if d.CLIFeedback != nil {
+		feedback = *d.CLIFeedback
+	}
+	toggle("cliFeedback", "主动反馈", "接收 AI 主动反馈", feedback)
+
 	toggle("activityMotion", "活动光点动画", "启用动画", motion)
 	options := []settingsview.Choice{}
 	for n := 0; n <= 5; n++ {
@@ -350,7 +373,7 @@ func (a *App) settingsProjection(c *ui.Context) settingsFrame {
 		}
 	}
 
-	for _, key := range []string{"全部分类", "阅读列表", "导航与查找", "管理面板", "关闭", "代码预览", "切换分类不会保存或丢弃修改", "设置分类", "设置", "版本与更新", "连接配置", "复制给 AI", "实例 ID", "编辑主题", "加载上限预设", "探测版本", "读取中…", "取消", "诊断控制台", "保存", "阅读设置选项", "搜索设置项", "清除设置搜索", "没有匹配的设置项", "设置搜索结果", "请完成数字输入，并保持在允许范围内", "上限可填写 1–1000000000，或选择关闭/无限", "关闭保存不会立即删除旧日志；可在控制台清空。详细内容默认关闭，导出前请检查。", "func 示例() { return 42 }"} {
+	for _, key := range []string{"全部分类", "阅读列表", "导航与查找", "管理面板", "关闭", "代码预览", "切换分类不会保存或丢弃修改", "设置分类", "设置", "版本与更新", "复制给 AI", "复制使用报告", "查看报告", "收起报告", "清空记录", "本机内存保留最近 200 次调用摘要，主动反馈不限条数。分享前请检查反馈文字。关闭对应开关即清除，停用连接或退出全部清空。", "可在本机或通过 SSH 连接当前实例。", "复制状态命令", "实例 ID", "编辑主题", "加载上限预设", "探测版本", "读取中…", "取消", "诊断控制台", "保存", "阅读设置选项", "搜索设置项", "清除设置搜索", "没有匹配的设置项", "设置搜索结果", "请完成数字输入，并保持在允许范围内", "上限可填写 1–1000000000，或选择关闭/无限", "关闭保存不会立即删除旧日志；可在控制台清空。详细内容默认关闭，导出前请检查。", "func 示例() { return 42 }"} {
 		labels[key] = t(key)
 	}
 	f.model = settingsview.New(v, fields, labels)

@@ -68,13 +68,13 @@ func DecodeUIRequest(req Request) (UIRequest, error) {
 	case "cli.ui.state":
 		valid = !marks && !show && r.View == ""
 	case "cli.ui.show":
-		valid = !state && !marks && r.Target != "" && r.View != "" && r.Operation == ""
+		valid = !state && !marks && r.Target != "" && (req.Local || r.View != "") && r.Operation == ""
 	case "cli.ui.result":
 		valid = !state && !marks && r.Operation != "" && r.View == "" && r.Target == ""
 	case "cli.ui.find":
-		valid = !state && !marks && !show && r.View != "" && validUIFind(r.Find)
+		valid = !state && !marks && !show && (req.Local || r.View != "") && validUIFind(r.Find)
 	case "cli.ui.mark.set":
-		valid = !state && !show && r.View != "" && len(r.Items) != 0 && (r.Group == 0) == (r.Revision == 0)
+		valid = !state && !show && (req.Local || r.View != "") && len(r.Items) != 0 && (r.Group == 0) == (r.Revision == 0)
 	case "cli.ui.mark.get":
 		valid = !state && !show && r.View == "" && r.Group != 0 && r.Revision == 0 && len(r.Items) == 0
 	case "cli.ui.mark.clear":

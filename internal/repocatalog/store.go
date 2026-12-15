@@ -75,6 +75,7 @@ func Open(dir string) (*Store, error) {
 			err = errors.New("missing catalog revision")
 		}
 		if err == nil {
+			loaded.ensureCLINames()
 			s.value = loaded
 		}
 	}
@@ -145,6 +146,7 @@ func (s *Store) Update(expected uint64, backups map[string][]byte, edit func(*Ca
 	if err := next.Validate(); err != nil {
 		return err
 	}
+	next.ensureCLINames()
 	before, _ := json.Marshal(s.value)
 	after, err := json.Marshal(next)
 	if err != nil {

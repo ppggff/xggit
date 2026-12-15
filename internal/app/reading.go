@@ -17,7 +17,11 @@ import (
 // Only reading preferences are copied back: editing settings must never replace
 // navigation, bookmarks or pane sizes changed while the dialog is open.
 type readingPrefs struct {
-	AutomationEnabled     *bool
+	// Retained for lossless v2 workspace round trips only. Never enables v3.
+	LegacyAutomation      *bool `json:"AutomationEnabled,omitempty"`
+	AutomationEnabled     *bool `json:"localCLIEnabled,omitempty"`
+	CLIFeedback           *bool `json:"cliFeedback,omitempty"`
+	CLIUsageRecording     *bool `json:"cliUsageRecording,omitempty"`
 	AutomationContentRead *bool
 	ActivityMotion        *bool
 	AutoUpdateChecks      *bool `json:",omitempty"`
@@ -63,6 +67,8 @@ func settingsDraftFor(p prefs) readingPrefs {
 	automationEnabled := p.AutomationEnabled
 	contentRead := p.AutomationContentRead
 	draft := readingPrefs{AutomationEnabled: &automationEnabled, AutomationContentRead: &contentRead, ActivityMotion: &motion, ToolbarSlots: &slots, GitExecutable: p.GitExecutable, DiffContext: defaultDiffContext(p.DiffContext), DiffMarkerPosition: normalizedDiffMarkerPosition(p.DiffMarkerPosition), ShowWhitespace: p.ShowWhitespace, RecordOperations: !p.OperationsDisabled, Diagnostics: cfg, Font: p.Font, FontSize: p.FontSize, TabSize: p.TabSize, Wrap: p.Wrap, SourceWrap: p.SourceWrap, BlameWrap: p.BlameWrap, SearchContextWrap: p.SearchContextWrap, MarkdownCodeWrap: p.MarkdownCodeWrap, CommandOutputWrap: p.CommandOutputWrap, Layout: p.Layout, Theme: p.Theme, HoverModifier: p.HoverModifier, HashLength: p.HashLength, GraphLaneSpacing: historyview.NormalizeGraphLaneSpacing(p.GraphLaneSpacing), Language: language(p.Language), HistoryBatch: historyBatch(p.HistoryBatch), AutoHistoryLimit: autoHistoryLimit(p.AutoHistoryLimit)}
+	draft.CLIFeedback = &p.CLIFeedback
+	draft.CLIUsageRecording = &p.CLIUsageRecording
 	draft.autoLimitText = autoLimitText(draft.AutoHistoryLimit, p.Language)
 	draft.AutoUpdateChecks = &autoUpdateChecks
 	draft.AutoUpdateCheckIntervalHours = updateCheckIntervalHours(p.AutoUpdateCheckIntervalHours)
@@ -80,11 +86,15 @@ func readingSettings(base prefs, d readingPrefs) prefs {
 	if d.Typefaces != nil {
 		base.Typefaces = normalizeInterfaceFonts(d.Typefaces)
 	}
-	if d.AutomationContentRead != nil {
-		base.AutomationContentRead = *d.AutomationContentRead
-	}
 	if d.AutomationEnabled != nil {
 		base.AutomationEnabled = *d.AutomationEnabled
+		base.AutomationContentRead = base.AutomationEnabled
+	}
+	if d.CLIFeedback != nil {
+		base.CLIFeedback = *d.CLIFeedback
+	}
+	if d.CLIUsageRecording != nil {
+		base.CLIUsageRecording = *d.CLIUsageRecording
 	}
 	change := titlebar.Change{}
 	if d.ActivityMotion != nil {

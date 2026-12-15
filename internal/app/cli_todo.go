@@ -22,13 +22,15 @@ func (a *App) cliMentionAuthors(space string) []collaborationview.MentionAuthor 
 }
 
 type cliTodoScope struct {
-	instance       string
-	state          collaboration.State
-	spaces         map[string]bool
-	author         *collaboration.CLIAuthorIdentity
-	canPublish     bool
-	contentRead    bool
-	admittedSource *cliSourceReference
+	instance        string
+	state           collaboration.State
+	spaces          map[string]bool
+	author          *collaboration.CLIAuthorIdentity
+	canPublish      bool
+	aliases         map[string]string
+	local, replayed bool
+	contentRead     bool
+	admittedSource  *cliSourceReference
 }
 
 type cliObject struct {
@@ -63,6 +65,7 @@ func (a *App) executeCLITodo(instance string, req automation.Request) automation
 				return cliTodoFailure(err)
 			}
 			if existing != nil {
+				scope.replayed = true
 				return a.cliTodoReceipt(scope, plan.command, r.RequestKey, *existing)
 			}
 			if r.WantsExcerpt() {
@@ -96,14 +99,14 @@ func (a *App) executeCLITodo(instance string, req automation.Request) automation
 	}
 }
 
-func (a *App) cliTodoAccess(instance string, req automation.Request, r automation.TodoRequest) (cliTodoScope, collaboration.Grant, automation.Response) {
+func (a *App) cliTodoAccess(instance string, req automation.Request, r automation.TodoRequest) (cliTodoScope, cliScope, automation.Response) {
 	store := a.collaboration.store
-	grant, author, err := store.AuthenticateCLI(req.Grant, req.Author)
+	grant, author, err := a.cliAccess(req)
 	if err != nil {
 		return cliTodoScope{}, grant, cliFailure("permission_denied", err)
 	}
 	write := req.Method == "cli.todo.create" || req.Method == "cli.todo.reply" || req.Method == "cli.todo.update"
-	canPublish := grant.CLIAccess == collaboration.CLICollaborate && author != nil
+	canPublish := grant.write && author != nil
 	if write && !canPublish || r.MentionsMe && author == nil {
 		return cliTodoScope{}, grant, automationError("permission_denied")
 	}
@@ -115,6 +118,12 @@ func (a *App) cliTodoAccess(instance string, req automation.Request, r automatio
 		if !entry.Archived && grant.Allows(id) && (r.Repository == "" || r.Repository == id) {
 			spaces[id] = true
 		}
+	}
+	if req.Local && r.Repository == "" && !strings.HasPrefix(r.Target, "xggit:") && !strings.HasPrefix(r.AtRef, "xggit:") {
+		if a.current() == nil || !spaces[a.collaborationSpace(a.current())] {
+			return cliTodoScope{}, grant, automationError("no_active_repo")
+		}
+		spaces = map[string]bool{a.collaborationSpace(a.current()): true}
 	}
 	if r.Repository != "" && !spaces[r.Repository] {
 		return cliTodoScope{}, grant, automationError("permission_denied")
@@ -132,7 +141,10 @@ func (a *App) cliTodoAccess(instance string, req automation.Request, r automatio
 			spaces = map[string]bool{parts[2]: true}
 		}
 	}
-	scope := cliTodoScope{instance: instance, state: store.Published(spaces), spaces: spaces, author: author, canPublish: canPublish, contentRead: a.prefs.AutomationContentRead}
+	scope := cliTodoScope{local: req.Local, instance: instance, state: store.Published(spaces), spaces: spaces, author: author, canPublish: canPublish, contentRead: a.prefs.AutomationContentRead}
+	if req.Local {
+		scope.aliases = a.catalog.store.Snapshot().CLINames()
+	}
 	return scope, grant, automation.Response{}
 }
 
@@ -257,6 +269,9 @@ func (a *App) publishCLITodo(scope cliTodoScope, actor collaboration.Actor, meth
 }
 
 func (a *App) submitCLITodo(scope cliTodoScope, actor collaboration.Actor, id string, command collaboration.Request, requestKey string) automation.Response {
+	if scope.local {
+		_, scope.replayed = a.collaboration.store.LocalReceipt(command.Repository, requestKey)
+	}
 	sourceRef, compositeKey := command.CLISourceRef, command.CLICompositeKey
 	command.CLISourceRef, command.CLICompositeKey = "", ""
 	raw, err := json.Marshal(command)
@@ -283,6 +298,9 @@ func (a *App) cliTodoReceipt(scope cliTodoScope, command collaboration.Request, 
 	obj := cliObject{committed.Kind, command.Repository, committed.ID, number}
 	if number == 0 {
 		return automationError("published_object_unavailable")
+	}
+	if scope.local {
+		return objectOK(objectData{"instanceId": scope.instance, "requestKey": requestKey, "kind": obj.kind, "number": number, "ref": obj.ref(scope.instance), "revision": committed.Revision, "replayed": scope.replayed, "address": discussionAddress(obj, scope.instance, scope.aliases[obj.space])})
 	}
 	return automationResponse(map[string]any{"schemaVersion": 1, "status": "completed", "instanceId": scope.instance,
 		"requestKey": requestKey, "kind": obj.kind, "number": number, "ref": obj.ref(scope.instance), "revision": committed.Revision}, true)

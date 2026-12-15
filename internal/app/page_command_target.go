@@ -14,7 +14,7 @@ func commandNeedsPage(d commandDefinition, args uiCommandArgs) bool {
 	case "reader.control":
 		return args.Scope == "page"
 	case "clipboard.copy":
-		if args.Kind == "command-result" || args.Kind == "operation" || args.Kind == "notification" || args.Kind == "cli-connection" {
+		if args.Kind == "command-result" || args.Kind == "operation" || args.Kind == "notification" || args.Kind == "cli-connection" || args.Kind == "cli-ai" || args.Kind == "cli-usage" {
 			return false
 		}
 		return args.Scope == "page" || args.Scope == ""

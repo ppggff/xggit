@@ -22,7 +22,9 @@ const (
 	CheckUpdates
 	Diagnostics
 	EditTheme
-	Automation
+	AgentCopy
+	UsageCopy
+	UsageReport
 	AutomationCopy
 	ProbeGit
 	CancelGit
@@ -450,14 +452,6 @@ func (r *Runtime) render(c *ui.Context, frame settingsview.Snapshot, embedded bo
 								} else {
 									row = r.row(c.Key(field.Name+":row"), field.Label, func() {
 										r.field(c, field)
-										if field.Name == "automationEnabled" {
-											if r.quiet(c.Key("cli-config"), frame.Text("连接配置")).Clicked() {
-												r.emit(Automation, "", "", "button")
-											}
-											if r.quiet(c.Key("cli-copy"), frame.Text("复制给 AI")).Disabled(v.CLIInstance == "" || v.CLIPath == "").Clicked() {
-												r.emit(AutomationCopy, "", "", "button")
-											}
-										}
 									})
 								}
 								r.highlight(c, row, field.Name, v)
@@ -473,8 +467,46 @@ func (r *Runtime) render(c *ui.Context, frame settingsview.Snapshot, embedded bo
 									})
 								}
 								if field.Name == "automationEnabled" && v.CLIInstance != "" {
+									ui.Text(c, v.CLIStatus+" · "+v.CLIHint).FontSize(12).FillWidth()
 									ui.Text(c, frame.Text("实例 ID")+"  "+v.CLIInstance).FontSize(11).Selectable().FillWidth()
 									ui.Text(c, v.CLIPath).FontSize(11).Selectable().FillWidth()
+									ui.Row(c.Key("cli-agent")).Gap(8).FillWidth().AlignItems(ui.Center).Children(func() {
+										if r.quiet(c.Key(v.FormToken+":cli-agent-copy"), frame.Text("复制给 AI")).Disabled(v.CLIPath == "").Clicked() {
+											r.emit(AgentCopy, "", "", "button")
+										}
+										if r.quiet(c.Key(v.FormToken+":cli-copy"), frame.Text("复制状态命令")).Disabled(v.CLIPath == "").Clicked() {
+											r.emit(AutomationCopy, "", "", "button")
+										}
+									})
+									ui.Text(c, frame.Text("可在本机或通过 SSH 连接当前实例。")).FontSize(11).FillWidth()
+								}
+								if field.Name == "cliFeedback" {
+									ui.Text(c, frame.Text("本机内存保留最近 200 次调用摘要，主动反馈不限条数。分享前请检查反馈文字。关闭对应开关即清除，停用连接或退出全部清空。")).FontSize(11).FillWidth()
+									if v.CLIUsageStatus != "" {
+										ui.Row(c.Key("cli-report-summary")).FillWidth().Gap(6).AlignItems(ui.Center).Children(func() {
+											ui.Text(c, v.CLIUsageStatus).FontSize(11).FillWidth()
+											if v.CLIReport != "" {
+												if r.quiet(c.Key(v.FormToken+":cli-report-clear"), frame.Text("清空记录")).Clicked() {
+													r.emit(UsageReport, "", "clear", "button")
+												}
+											}
+										})
+										ui.Row(c.Key("cli-report")).Gap(6).FillWidth().AlignItems(ui.Center).Children(func() {
+											label, kind := "查看报告", "show"
+											if v.CLIReport != "" {
+												label, kind = "收起报告", "hide"
+											}
+											if r.quiet(c.Key(v.FormToken+":cli-report-"+kind), frame.Text(label)).Clicked() {
+												r.emit(UsageReport, "", kind, "button")
+											}
+											if r.quiet(c.Key(v.FormToken+":cli-usage-copy"), frame.Text("复制使用报告")).Clicked() {
+												r.emit(UsageCopy, "", "", "button")
+											}
+										})
+										if v.CLIReport != "" {
+											ui.Text(c, v.CLIReport).Selectable().FontSize(11).FillWidth()
+										}
+									}
 								}
 								if field.Name == "gitExecutable" {
 									r.git(c)

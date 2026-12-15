@@ -1,5 +1,5 @@
-// Package automation is the local, authenticated read-only UI transport. It has
-// no command executor: callers can only request fixed read-only projections.
+// Package automation serves fixed projections and an allowlisted local CLI.
+// Both protocols use a private discovery file and an authenticated loopback endpoint.
 package automation
 
 import (
@@ -24,6 +24,7 @@ import (
 const MaxResponse = 1 << 20
 
 type Request struct {
+	Local      bool            `json:"local,omitempty"`
 	Protocol   int             `json:"protocol,omitempty"`
 	Instance   string          `json:"instance,omitempty"`
 	Author     string          `json:"author,omitempty"`
@@ -60,13 +61,16 @@ type Response struct {
 }
 type Query func(context.Context, Request) Response
 type Discovery struct {
-	Version  int    `json:"version"`
-	Instance string `json:"instance"`
-	Run      string `json:"run,omitempty"`
-	URL      string `json:"url"`
-	Token    string `json:"token"`
+	FeedbackEpoch string `json:"feedbackEpoch,omitempty"`
+	UsageEpoch    string `json:"usageEpoch,omitempty"`
+	Version       int    `json:"version"`
+	Instance      string `json:"instance"`
+	Run           string `json:"run,omitempty"`
+	URL           string `json:"url"`
+	Token         string `json:"token"`
 }
 type Server struct {
+	usage  usageLog
 	info   Discovery
 	file   string
 	http   *http.Server
@@ -211,6 +215,10 @@ func start(stateDir string, identity Discovery, query Query) (*Server, error) {
 			response = failure("instance_mismatch")
 		case identity.Version == CLIProtocol && req.Run != identity.Run:
 			response = failure("stale_run")
+		case req.Local && req.Method == "cli.feedback":
+			response = s.recordFeedback(req.Arguments)
+		case req.Local && req.Method == "cli.usage":
+			response = s.recordUsage(req.Arguments)
 		default:
 			response = query(requestCtx, req)
 		}
@@ -246,23 +254,7 @@ func start(stateDir string, identity Discovery, query Query) (*Server, error) {
 		w.Header().Set("X-Xggit-Run", s.info.Run)
 		_, _ = w.Write(b)
 	})
-	tmp, err := os.CreateTemp(dir, ".endpoint-")
-	if err != nil {
-		cancel()
-		ln.Close()
-		return nil, err
-	}
-	name := tmp.Name()
-	defer os.Remove(name)
-	err = json.NewEncoder(tmp).Encode(s.info)
-	closeErr := tmp.Close()
-	if err == nil {
-		err = closeErr
-	}
-	if err == nil {
-		err = os.Rename(name, file)
-	}
-	if err != nil {
+	if err := publishDiscovery(file, s.info); err != nil {
 		cancel()
 		ln.Close()
 		return nil, err
@@ -270,9 +262,30 @@ func start(stateDir string, identity Discovery, query Query) (*Server, error) {
 	go func() { _ = s.http.Serve(ln) }()
 	return s, nil
 }
+func publishDiscovery(file string, info Discovery) error {
+	tmp, err := os.CreateTemp(filepath.Dir(file), ".endpoint-")
+	if err != nil {
+		return err
+	}
+	name := tmp.Name()
+	defer os.Remove(name)
+	err = json.NewEncoder(tmp).Encode(info)
+	closeErr := tmp.Close()
+	if err == nil {
+		err = closeErr
+	}
+	if err == nil {
+		err = os.Rename(name, file)
+	}
+	return err
+}
 func (s *Server) Close() {
 	if s != nil {
 		s.once.Do(func() {
+			s.usage.mu.Lock()
+			s.usage.stop()
+			s.usage.closed = true
+			s.usage.mu.Unlock()
 			s.cancel()
 			_ = s.http.Close()
 			if d, e := ReadDiscoveryFile(s.file); e == nil && d.Token == s.info.Token {
@@ -332,13 +345,43 @@ func call(ctx context.Context, d Discovery, req Request) (Response, error) {
 	r.Header.Set("Authorization", "Bearer "+d.Token)
 	r.Header.Set("Content-Type", "application/json")
 	transport := &http.Transport{Proxy: nil, DisableKeepAlives: true}
+	if req.Local {
+		// Retry connection setup only. Once any request bytes could have been
+		// sent, a navigation or publication must never be transparently replayed.
+		transport.DialContext = func(ctx context.Context, network, addr string) (net.Conn, error) {
+			dialer := net.Dialer{Timeout: time.Second}
+			conn, e := dialer.DialContext(ctx, network, addr)
+			if e == nil || ctx.Err() != nil {
+				return conn, e
+			}
+			select {
+			case <-ctx.Done():
+				return nil, ctx.Err()
+			case <-time.After(35 * time.Millisecond):
+			}
+			return dialer.DialContext(ctx, network, addr)
+		}
+	}
 	defer transport.CloseIdleConnections()
 	client := http.Client{Transport: transport, Timeout: 19 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 	res, err := client.Do(r)
 	if err != nil {
+		if req.Local {
+			var op *net.OpError
+			if errors.As(err, &op) && op.Op == "dial" {
+				return Response{}, &Error{Code: "app_unavailable", Message: "unable to reach local xggit: " + op.Err.Error()}
+			}
+			if ctx.Err() != nil {
+				return Response{}, ctx.Err()
+			}
+			return Response{}, &Error{Code: "connection_interrupted", Message: "response lost; check state or receipt before retrying"}
+		}
 		return Response{}, &Error{Code: "app_unavailable", Message: "xggit is stopped or its local connection is disabled"}
 	}
 	defer res.Body.Close()
+	if req.Local && res.StatusCode == http.StatusTooManyRequests {
+		return Response{}, &Error{Code: "server_busy", Message: "xggit is busy; reduce parallel requests"}
+	}
 	if res.StatusCode != 200 || res.Header.Get("X-Xggit-Instance") != d.Instance || d.Version == CLIProtocol && res.Header.Get("X-Xggit-Run") != d.Run {
 		return Response{}, errors.New("xggit query refused or instance changed")
 	}

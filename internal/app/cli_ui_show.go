@@ -49,8 +49,8 @@ func cliUIOperationID(data json.RawMessage) string {
 	return v.Operation
 }
 
-func (a *App) cliShowAvailability(g collaboration.Grant, registered bool) string {
-	if !registered || g.CLIAccess != collaboration.CLICollaborate {
+func (a *App) cliShowAvailability(g cliScope, registered bool) string {
+	if !registered || !g.write {
 		return "collaboration_access_required"
 	}
 	if a.workspaceModalOpen() {
@@ -59,7 +59,7 @@ func (a *App) cliShowAvailability(g collaboration.Grant, registered bool) string
 	return "available"
 }
 
-func (a *App) cliShow(req automation.Request, r automation.UIRequest, g collaboration.Grant, actor collaboration.Actor) automation.Response {
+func (a *App) cliShow(req automation.Request, r automation.UIRequest, g cliScope, actor collaboration.Actor) automation.Response {
 	s := a.current()
 	if s == nil || s.current() == nil || !a.cliUIRepository(g, a.collaborationSpace(s)) {
 		return automationError("permission_denied")
@@ -124,7 +124,13 @@ func (a *App) cliShow(req automation.Request, r automation.UIRequest, g collabor
 		}
 		plan.target, plan.source = target, true
 		plan.line, _ = a.cliMarkTarget(req.Instance, repo, r.View, p, r.Target)
-		plan.binding, err = a.cliSourceBinding(repo)
+		if isCLIGitRef(r.Target) {
+			var ref cliSourceReference
+			ref, err = a.cliGitReference(r.Target)
+			plan.binding = ref.binding
+		} else {
+			plan.binding, err = a.cliSourceBinding(repo)
+		}
 		if err != nil {
 			return cliTodoFailure(err)
 		}
@@ -152,9 +158,9 @@ func (a *App) cliShow(req automation.Request, r automation.UIRequest, g collabor
 	return a.cliShowResult(result.RequestID, g, actor)
 }
 
-func (a *App) cliShowResult(id string, g collaboration.Grant, actor collaboration.Actor) automation.Response {
+func (a *App) cliShowResult(id string, g cliScope, actor collaboration.Actor) automation.Response {
 	op, ok := a.automation.ui.operations[id]
-	if !ok || g.CLIAccess != collaboration.CLICollaborate || op.client != actor.ClientID || op.author != actor.ID || !a.cliUIRepository(g, op.repository) ||
+	if !ok || !g.write || op.client != actor.ClientID || op.author != actor.ID || !a.cliUIRepository(g, op.repository) ||
 		op.destination.source && !a.prefs.AutomationContentRead {
 		return automationError("not_found")
 	}
@@ -173,6 +179,50 @@ func (a *App) cliShowResult(id string, g collaboration.Grant, actor collaboratio
 		response.Status = "arrived"
 	case result.Status == "completed":
 		response.Status, response.Reason = "failed", "target_unavailable"
+	}
+	if actor.ClientID == collaboration.LocalCLI {
+		out := objectData{"status": response.Status, "operationId": id, "command": "ui.show", "page": response.Page}
+		if response.Reason != "" {
+			out["reason"] = response.Reason
+		}
+		if response.Status == "arrived" {
+			out["status"] = "completed"
+			out["current"] = a.objectCurrent()
+			s := a.current()
+			out["stillCurrent"] = s != nil && s.current() != nil && s.current().id == response.Page
+			if d := op.destination; d.source {
+				start, end := d.target.Start, d.target.End
+				if d.target.Anchor.Kind == "line" {
+					start, end = d.target.Anchor.Line, d.target.Anchor.EndLine
+				}
+				if start > 0 {
+					visibility := "unverified"
+					if out["stillCurrent"] == true {
+						p := s.current()
+						side := d.target.Side
+						if d.target.Anchor.Kind == "line" {
+							side = d.target.Anchor.Side
+						}
+						if p.preview == 1 && p.hasSource() {
+							side = "source"
+						}
+						if rows := objectViewportRows(p, side); len(rows) > 0 {
+							visibility = "outside"
+							for _, line := range rows {
+								if line == start {
+									visibility = "start_visible"
+									break
+								}
+							}
+						}
+					}
+					out["requestedLines"] = objectData{"start": start, "end": end, "visibility": visibility}
+				}
+			}
+		}
+		v := objectOK(out)
+		v.Ready = response.Status != "running" && response.Status != "queued" && response.Status != "accepted"
+		return v
 	}
 	return automationResponse(response, response.Status != "running" && response.Status != "queued" && response.Status != "accepted")
 }
@@ -207,7 +257,7 @@ func (a *App) prepareShowIntent(command string, s *session, p *page, d *cliShowA
 func (a *App) cliShowCurrent(v *readLifecycleIntent) bool {
 	s, p, d := v.owner, v.origin, v.cliShow
 	return a.foregroundPage(s, p) && a.navigationFocus() == v.startFocus && a.cliViewToken(s, p) == d.originalView &&
-		(d.local || a.prefs.AutomationEnabled && a.collaboration.store.CLIAuthorMayNavigate(d.actor.ClientID, d.actor.ID, d.repo, d.grantRevision)) &&
+		(d.local || a.prefs.AutomationEnabled && a.cliActorLive(d.actor, d.repo, d.grantRevision, true)) &&
 		(!d.source || (d.local || a.prefs.AutomationContentRead) && a.cliSourceBindingCurrent(d.repo, d.binding)) &&
 		a.todoItemDestinationCurrent(d)
 }

@@ -79,7 +79,7 @@ func (s *Store) MentionableAuthors(space string) []CLIAuthorIdentity {
 	var authors []CLIAuthorIdentity
 	for _, author := range s.state.Authors {
 		grant := s.state.Grants[author.ClientID]
-		if ValidCLIAccess(grant.CLIAccess) && grant.Allows(space) {
+		if author.ID == LocalCLI || ValidCLIAccess(grant.CLIAccess) && grant.Allows(space) {
 			if identity := s.cliAuthorIdentity(author); identity.Number != 0 {
 				authors = append(authors, identity)
 			}

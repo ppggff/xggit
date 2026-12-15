@@ -47,9 +47,8 @@ func TestManagementSectionsKeepIndependentDrafts(t *testing.T) {
 	if a.managementDestination() != "drafts" {
 		t.Fatal(a.managementError)
 	}
-	click("AI 授权")
-	if a.managementDestination() != "grants" || !tt.HasText("暂无客户端") {
-		t.Fatal("grant section did not show the current repository state", a.managementError)
+	if tt.HasText("AI 授权") {
+		t.Fatal("obsolete grant section visible")
 	}
 	click("设置")
 	if a.managementDestination() != "settings" || a.settingsCategory != "reading" ||

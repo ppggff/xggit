@@ -97,24 +97,11 @@ func (fs localFiles) Read(ctx context.Context, root repositoryRoot, name string,
 	if st.Size() > int64(limit) {
 		return nil, ErrLimit
 	}
-	// Nonblocking open prevents a regular-file -> FIFO replacement from hanging.
-	var f *os.File
-	if fs.openFile != nil {
-		f, err = fs.openFile(dir, leaf)
-	} else {
-		f, err = dir.OpenFile(leaf, os.O_RDONLY|nonblockingReadFlag, 0)
-	}
+	f, actual, err := fs.openRegular(dir, leaf, st)
 	if err != nil {
 		return nil, err
 	}
 	defer f.Close()
-	actual, err := f.Stat()
-	if err != nil {
-		return nil, err
-	}
-	if !actual.Mode().IsRegular() || !os.SameFile(st, actual) {
-		return nil, errors.New("文件在读取时已变化")
-	}
 	if actual.Size() > int64(limit) {
 		return nil, ErrLimit
 	}
@@ -200,4 +187,60 @@ func (localFiles) SubmodulePath(ctx context.Context, root repositoryRoot, name s
 		return "", errors.New("子模块目录在读取时已变化")
 	}
 	return canonical, ctx.Err()
+}
+
+func (fs localFiles) openRegular(dir *os.Root, leaf string, st os.FileInfo) (*os.File, os.FileInfo, error) {
+	// Nonblocking open prevents a regular-file -> FIFO replacement from hanging.
+	var f *os.File
+	var err error
+	if fs.openFile != nil {
+		f, err = fs.openFile(dir, leaf)
+	} else {
+		f, err = dir.OpenFile(leaf, os.O_RDONLY|nonblockingReadFlag, 0)
+	}
+	if err != nil {
+		return nil, nil, err
+	}
+
+	actual, err := f.Stat()
+	if err != nil {
+		f.Close()
+		return nil, nil, err
+	}
+	if !actual.Mode().IsRegular() || !os.SameFile(st, actual) {
+		f.Close()
+		return nil, nil, errors.New("文件在读取时已变化")
+	}
+
+	return f, actual, nil
+}
+
+func (fs localFiles) ReadRange(ctx context.Context, root repositoryRoot, name string, offset int64, length int) (BlobSlice, error) {
+	var out BlobSlice
+	dir, leaf, err := safeLocalParent(ctx, root, name)
+	if err != nil {
+		return out, err
+	}
+	defer dir.Close()
+	st, err := dir.Lstat(leaf)
+	if err != nil {
+		return out, err
+	}
+	if !st.Mode().IsRegular() {
+		return out, ErrUnsupported
+	}
+	f, actual, err := fs.openRegular(dir, leaf, st)
+	if err != nil {
+		return out, err
+	}
+	defer f.Close()
+	out.Size = actual.Size()
+	if offset < 0 || offset > out.Size {
+		return out, ErrOffset
+	}
+	out.Data = make([]byte, min(int64(length), out.Size-offset))
+	if _, err = f.ReadAt(out.Data, offset); err != nil {
+		return BlobSlice{}, err
+	}
+	return out, ctx.Err()
 }

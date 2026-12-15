@@ -63,7 +63,7 @@ func (a *App) executeCLIUI(req automation.Request, r automation.UIRequest) autom
 	if failure := a.cliSourceIdentity(req); failure.Error != nil {
 		return failure
 	}
-	g, author, err := a.collaboration.store.AuthenticateCLI(req.Grant, req.Author)
+	g, author, err := a.cliAccess(req)
 	if err != nil {
 		return automationError("permission_denied")
 	}
@@ -78,7 +78,7 @@ func (a *App) executeCLIUI(req automation.Request, r automation.UIRequest) autom
 	case "cli.ui.find":
 		return a.cliUIFind(req, r, g)
 	case "cli.ui.show":
-		if g.CLIAccess != collaboration.CLICollaborate {
+		if !g.write {
 			return automationError("permission_denied")
 		}
 		return a.cliShow(req, r, g, actor)

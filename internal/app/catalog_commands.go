@@ -21,7 +21,7 @@ func catalogCommandDefinitions() []commandDefinition {
 	draft := append([]UIParameter{str("repository", "仓库条目 ID 或 new", false), choice("kind", "来源类型", false, "local-git", "ssh-git"), str("path", "仓库路径", false), str("host", "SSH 主机", false), str("user", "SSH 用户", false), str("port", "SSH 端口", false)}, fields...)
 	draft = append(draft, str("projectionToken", "草稿版本", false))
 	edit := append([]UIParameter{str("repository", "仓库条目 ID", true)}, fields[:5]...)
-	edit = append(edit, choice("direction", "组内移动", false, "up", "down"))
+	edit = append(edit, str("target", "CLI 别名", false), choice("direction", "组内移动", false, "up", "down"))
 	return append([]commandDefinition{
 		def("catalog.open", handleAuxiliary, admitResolved, undoNone, contract(availableCatalogPanel, stateCatalog, resultCatalog), "仓库管理", false, boolean("visible", "显示管理窗口")),
 		def("catalog.filter", handleAuxiliary, admitResolved, undoNone, contract(availableCatalogPanel, stateCatalog, resultCatalog), "筛选仓库目录", false, str("query", "搜索仓库", false), choice("mode", "条目范围", false, "normal", "archived", "all", "favorites"), choice("sort", "排序", false, "recent", "name", "custom")),

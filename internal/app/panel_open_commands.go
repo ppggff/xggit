@@ -131,7 +131,7 @@ func (a *App) resolvePanelOpen(id string, args uiCommandArgs) (*auxiliaryIntent,
 		switch v.settingsSection {
 		case "":
 			v.settingsSection = "settings"
-		case "settings", "drafts", "grants":
+		case "settings", "drafts":
 		default:
 			return nil, fmt.Errorf("未知管理分类")
 		}

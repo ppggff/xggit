@@ -1,5 +1,38 @@
 # 功能状态与命令约定
 
+## AI 发现和复制
+
+- 应用级 `clipboard.copy kind=cli-ai` 按 `a.prefs.Language` 固定中英文文案与指南语言，带上应用路径、状态目录和实例 ID。SSH 目标由调用方提供。仍只返回剪贴板效果摘要，不保存复制内容、不建立连接、不写入外部目录。切页和重启不重放，应用语言沿用原设置。
+- `guide` 与 `--help` 是离线查询，`--lang zh|en` 仅影响当前调用，未指定时按终端语言选择。`inspect URI` 的 actions、relations、regions 为即时投影，显式请求的原视图动作可用性可查 viewActions。原 `ui state --include actions` 保持原有字段。查询不移动焦点、不追加导航。
+
+### 本机 CLI 使用记录
+
+- `cliUsageRecording` 是应用偏好，默认为关闭。设置和命令共用 `settings.edit` 布尔字段与 `settings.apply`。未提交的草稿可恢复，不能启动记录。保存后的选择随应用恢复，切仓、切页、切文件均保持。开关不改变连接权限，不单独启动服务。
+- `automation.status` 和 `ui.state.automation` 的 `usageRecording`、`usageActive`、`usageCount` 分别表示偏好、实际启用状态、在内存中保留的条数。`xggitctl status --brief --json` 公开 `usageActive` 和本机反馈入口。`clipboard.copy kind=cli-usage` 从当前服务复制报告，在任一收集项开启时生效，回执不含报告正文。
+- 记录属于当前应用连接和当前启用时段。关闭记录、停用连接或退出会清空记录，重启后依照偏好从空集合开始。恢复不重放调用或剪贴板写入，不从旧时段接收迟到回报。用户已经复制的报告不随内存清空。
+
+### AI 主动反馈
+
+- `cliFeedback` 是应用偏好，默认关闭。`settings.edit` 修改草稿，`settings.apply` 保存后独立于 `cliUsageRecording` 生效。切仓、切页、换文件不改变开关，恢复草稿不启用，重启按已保存选择开启空的接收时段。仅反馈开启时不产生调用记录。
+- `automation.status` 及 `ui.state.automation` 提供 `feedbackEnabled`、`feedbackActive`、`feedbackCount` 和 `reportVisible`。本机「设置 → 命令行与自动化」用 `automation.report kind=show|hide|clear`。只有展开时允许清空，清空两类数据并更新收集代次，开关不变。预览只在当前设置会话的连接分类显示，不持久化、不重放。`clipboard.copy kind=cli-usage` 可复制两类数据，原始文字不进入命令回执。
+- `feedback send` 提交的主动反馈按问题去重，不设条数上限，`status` 只返回 `feedback.enabled/localOnly/help`。关闭接收清除反馈，关闭调用记录清除自动记录及反馈中的 `callId`，停用连接或退出清除两者。客户端不能读取和清空记录。已复制文本仍由系统剪贴板管理。
+
+### 文件批量、字节范围和行内续读
+
+- `file read PATH...`、`file read PATH --offset N --length N` 和 `read URI` 走只读对象查询，状态仅存在于调用和返回值中，不写设置、不改变当前文件或焦点、不追加导航。切页和重启不重放，使用固定版本地址可重新读取同一提交。查看现场仍用 `ui state` 的 `viewToken` 和 `displayedTarget`。
+- 单路径保留 `git/blob` 地址，`git/blobs` 的路径集作为同一请求参数传入，每个结果返回独立地址。`items[].status/complete` 区分失败和未读完。字节读取只返回指定范围与 `source.size/offset/encoding/data/eof`，不签发讨论锚点。分页中的 `source.lineByteOffset/partialLine` 表示行内位置及是否分片，`returned` 只计已完成的行。`--all` 自动合并，内容变动时拒绝跨版本混拼。
+
+## 本机 CLI、地址和主历史首条 · 2026-12-15
+
+| 归属 | 保存与恢复 | 命令和观察 |
+| --- | --- | --- |
+| 应用连接 | `localCLIEnabled` 默认关闭。旧授权开关不迁移为开启，保留旧工作区草稿字段用于无损往返。新草稿切页、重启可恢复，保存成功才开关监听及正文能力 | `settings.open`、`settings.edit`、`settings.apply`、`automation.configure enabled`、`automation.status`、`clipboard.copy kind=cli-connection`。CLI 用 `status` 查询 instanceId、runId 和 protocol |
+| 仓库别名 | 按目录条目保存为目录的命名空间别名，首次由末级目录和可用的远端名生成，冲突加编号。无应用设置。切仓、改显示名、重启保留已保存值 | `repo list` 的 alias、id、sourceId、location、worktrees。`repo alias OLD NEW` 走 `catalog.edit` 的 target 字段 |
+| 文件整读和工作区比较 | 查询参数仅本次有效，默认分页，不写设置。切页和重启不恢复查询或重放比较。显式展示仍沿用当前页面的 `ui.show` | `file read`、`commit files`、`diff files/read`、`workspace list` 可加 `--all`，观察 `pages/total/returned/complete`。`HEAD WORKTREE`、`HEAD INDEX`、`INDEX WORKTREE` 返回 `scope/head/includesUntracked`，显式 `compare … --path` 后查 `ui state` 的 `displayedTarget.scope/old/new/path` |
+| 主历史 | 保留原查询和行序，刷新后以 OID 保存选中项。切页或重启恢复这个提交，绝不重新执行 latest 或把它替换为 HEAD | `history.latest`、`history.locate` 和 `history.select`。`ui state --include history,files` 的 history.cursor、selectedTarget、displayedTarget、viewToken。定位回执另查 arrivedTarget 和 stillCurrent |
+| 文件和视口 | 当前文件沿用既有页面阅读状态。实际可见行、当前焦点、选择版本、标记、短期来源引用与操作回执均不作为设置，切换后需重新核实现场，关闭连接时清除临时标记与操作表 | `ui.show`、`file.select`、`ui.mark.set/clear` 和列表查找。`ui state` 的 regions、relations、selectionToken、selection、visible、lines、focus、markCount。`ui result` 只查本机已接纳操作 |
+| 已发布讨论 | 新建或回复时共享 CLI 作者，既有作者和已发表内容保留。使用原协作存储和幂等收据，重启不重发 | `todo.create`、`todo.update`、评论发布命令。CLI 用 `todo list/show`、`receipt get` 查 address、ref、revision、requestKey 等适用字段 |
+
 ## 提交评论与历史分隔
 
 评论开关和草稿目标属于当前页面，沿用 `collaboration.view`、`collaboration.draft` 及 `ui.state.repositories[].pages[].collaboration` 的 `Open`、`Editing`。短窗口的显示高度由已打开评论和可用区域计算，默认无额外限制，不增加设置或保存字段。换页面、文件或重启按原状态重新计算，不重放编辑或调整尺寸。只有显式拖动沿用 `layout.resize`，偏好值查 `ui.state.layout.historyHeight`。改动导航仍为 `diff.navigate`，工作区徽标的展示后缀不改变菜单目标或排序身份。

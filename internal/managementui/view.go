@@ -69,7 +69,7 @@ func Render(c *ui.Context, m Model, settings *settingsui.Runtime, connections *c
 		ui.Column(c).Width(width).Gap(8).Children(func() {
 			ui.Row(c).FillWidth().Height(height).Gap(10).AlignItems(ui.Stretch).Children(func() {
 				ui.Column(c.Key("management-sections")).Width(sideWidth).FillHeight().Shrink(0).Gap(4).Padding(5, 6, 0, 6).Justify(ui.Start).Children(func() {
-					for _, item := range []struct{ id, title string }{{"settings", m.Labels.Settings}, {"catalog", m.Labels.Catalog}, {"drafts", m.Labels.Drafts}, {"grants", m.Labels.Grants}} {
+					for _, item := range []struct{ id, title string }{{"settings", m.Labels.Settings}, {"catalog", m.Labels.Catalog}, {"drafts", m.Labels.Drafts}} {
 						key := c.Key(item.id)
 						button := ui.ButtonBase(key).Role(ui.RoleButton).Label(item.title).FillWidth().Height(28).Padding(4, 8).Radius(4).Justify(ui.Start)
 						button.Children(func() { ui.Text(key, item.title).SingleLine().Ellipsis("…").FillWidth() })

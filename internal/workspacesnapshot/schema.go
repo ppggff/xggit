@@ -365,7 +365,10 @@ type AppTypeface struct {
 }
 
 type AppReadingPrefs struct {
-	AutomationEnabled     *bool
+	LegacyAutomation      *bool `json:"AutomationEnabled,omitempty"`
+	AutomationEnabled     *bool `json:"localCLIEnabled,omitempty"`
+	CLIFeedback           *bool `json:"cliFeedback,omitempty"`
+	CLIUsageRecording     *bool `json:"cliUsageRecording,omitempty"`
 	AutomationContentRead *bool
 	ActivityMotion        *bool
 	AutoUpdateChecks      *bool `json:",omitempty"`

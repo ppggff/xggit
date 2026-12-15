@@ -72,9 +72,15 @@ func (a *App) consumeSettingsReport(frame settingsFrame, report settingsui.Repor
 		case settingsui.EditTheme:
 			id = "theme.editor"
 			args.Target = action.Value
-		case settingsui.Automation:
-			id = "commands.open"
-			args.Target = "automation.status"
+		case settingsui.UsageReport:
+			id = "automation.report"
+			args.Kind = action.Value
+		case settingsui.UsageCopy:
+			id = "clipboard.copy"
+			args.Kind = "cli-usage"
+		case settingsui.AgentCopy:
+			id = "clipboard.copy"
+			args.Kind = "cli-ai"
 		case settingsui.AutomationCopy:
 			id = "clipboard.copy"
 			args.Kind = "cli-connection"

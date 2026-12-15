@@ -10,7 +10,7 @@ func Categories() []Choice {
 		{Value: "typefaces", Label: "分区字体"},
 		{Value: "list-hover", Label: "列表悬停", Tooltip: "鼠标经过时高亮当前行"},
 		{Value: "repository", Label: "仓库与加载"},
-		{Value: "connection", Label: "连接与自动化"},
+		{Value: "connection", Label: "命令行与自动化"},
 		{Value: "diagnostics", Label: "诊断"},
 	}
 }
@@ -33,7 +33,7 @@ func FieldCategory(name string) string {
 		return "reading"
 	case "historyBatch", "autoHistoryLimit", "gitExecutable":
 		return "repository"
-	case "automationEnabled", "automationContentRead":
+	case "automationEnabled", "cliUsageRecording", "cliFeedback":
 		return "connection"
 	case "recordOperations", "logLevel", "logSave", "logCaptureGit", "logFileMiB", "logFiles", "logDays", "logOutputKiB":
 		return "diagnostics"

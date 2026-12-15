@@ -144,49 +144,34 @@ func TestAutomationContextWindowsAndStableQuery(t *testing.T) {
 		t.Fatal("stable query diverged", d)
 	}
 }
-func TestAutomationContentPermissionDraftPersistenceAndFailure(t *testing.T) {
+func TestLocalCLIMigrationRequiresNewOptIn(t *testing.T) {
+	var legacy prefs
+	if err := json.Unmarshal([]byte(`{"AutomationEnabled":true,"AutomationContentRead":true}`), &legacy); err != nil || legacy.AutomationEnabled {
+		t.Fatal("legacy access became unrestricted", err)
+	}
+	var draft readingPrefs
+	if err := json.Unmarshal([]byte(`{"AutomationEnabled":true,"AutomationContentRead":true}`), &draft); err != nil || readingSettings(legacy, draft).AutomationEnabled {
+		t.Fatal("legacy draft enabled local CLI", err)
+	}
 	a, _, _ := operationFixture(t)
 	installSettingsViewFixture(a)
-	auxiliaryRun(t, a, "settings.edit", uiCommandArgs{Fields: []commandFormField{{Name: "automationContentRead", Value: "true"}}})
-	if a.prefs.AutomationContentRead || a.automation.server != nil {
-		t.Fatal("draft started access")
-	}
-	snapshot := a.UIState()
-	*snapshot.Drafts.Settings.AutomationContentRead = false
-	if !*a.settingsDraft.AutomationContentRead {
-		t.Fatal("snapshot alias")
-	}
-	a.resume = &workspaceRuntime{inputs: map[string]inputPosition{}}
-	raw, err := a.workspaceSnapshot()
-	if err != nil {
-		t.Fatal(err)
-	}
-	var saved workspaceState
-	json.Unmarshal(raw, &saved)
-	b := &App{prefs: a.prefs, resume: &workspaceRuntime{panels: &saved.Panels, inputs: saved.Inputs}}
-	b.restorePanels()
-	if b.prefs.AutomationContentRead || b.settingsDraft.AutomationContentRead == nil || !*b.settingsDraft.AutomationContentRead || b.automation.server != nil {
-		t.Fatal("restored draft applied")
+	if r := a.ExecuteUICommand(a.pageCommandRequest("automation.configure", `{"contentRead":true}`)); r.Error == nil {
+		t.Fatal("obsolete content switch accepted")
 	}
 	dir := filepath.Dir(prefPath())
 	os.MkdirAll(filepath.Join(dir, "settings.json.tmp"), 0700)
-	failed := a.ExecuteUICommand(a.pageCommandRequest("automation.configure", `{"contentRead":true}`))
-	if failed.Status != "failed" || a.prefs.AutomationContentRead {
-		t.Fatal("save failure applied", failed)
+	failed := a.ExecuteUICommand(a.pageCommandRequest("automation.configure", `{"enabled":true}`))
+	if failed.Status != "failed" || a.prefs.AutomationContentRead || a.prefs.AutomationEnabled {
+		t.Fatal("failure applied", failed)
 	}
 	os.Remove(filepath.Join(dir, "settings.json.tmp"))
-	auxiliaryRun(t, a, "automation.configure", uiCommandArgs{ContentRead: uiBool(true)})
-	if !a.prefs.AutomationContentRead || a.prefs.AutomationEnabled || a.automation.server != nil {
-		t.Fatal("content permission enabled listener")
-	}
-	raw, _ = os.ReadFile(prefPath())
-	var applied prefs
-	json.Unmarshal(raw, &applied)
-	if !applied.AutomationContentRead || applied.AutomationEnabled {
-		t.Fatal("independent preference not saved")
-	}
-	if !readingSettings(prefs{AutomationContentRead: true}, readingPrefs{}).AutomationContentRead {
-		t.Fatal("absent draft cleared permission")
+	for _, on := range []bool{true, false} {
+		auxiliaryRun(t, a, "automation.configure", uiCommandArgs{Enabled: uiBool(on)})
+		raw, err := os.ReadFile(prefPath())
+		var saved prefs
+		if err != nil || json.Unmarshal(raw, &saved) != nil || saved.AutomationContentRead != on || saved.AutomationEnabled != on {
+			t.Fatal("unified connection preference not saved", on)
+		}
 	}
 }
 func TestAutomationContextInputBounds(t *testing.T) {

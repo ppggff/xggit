@@ -13,64 +13,21 @@ import (
 	"strings"
 	"syscall"
 
-	"golang.org/x/term"
 	"xggit/internal/automation"
 )
 
-const usage = `Usage: xggitctl [--context NAME | --instance UUID [--state-dir DIR]] COMMAND [--json]
-
-  status [--verbose]               Identify the running app and effective access
-  context add NAME                Save a private client context (credential on stdin)
-  ai register [--name NAME]       Register or resume the author of this context
-  ai rename --name NAME           Set the current author's display name
-  todo list [--repo ID] [--type TYPE] [--status STATUS] [--mentions-me]
-  todo show REF [--item NUMBER] [--source | --around N] [--since REVISION] [--wait]
-  todo create --repo ID --title TITLE [--body-file FILE]
-  todo create --at-ref SOURCE --body-file FILE
-  todo create --repo ID --title TITLE --type composite [--item REF [--note TEXT] [--excerpt]]...
-  todo update REF --if-revision N --add-item REF [--note TEXT] [--excerpt]
-  todo update REF --if-revision N --remove-item NUMBER
-  todo update REF --if-revision N --move-item NUMBER --position N
-  todo update REF --if-revision N --edit-item NUMBER --note TEXT
-  todo reply REF [--parent REF] --body-file FILE
-  git read --at-ref REF [--side old|new] [--lines N-M | --patch]
-  git read --at-ref LIST_REF --cursor CURSOR
-  git read --repo ID --commit OID [--parent N] [--path PATH]
-  git read --repo ID --old OID --new OID [--path PATH]
-  git read --repo ID --version head|index|worktree --path PATH [--worktree PATH]
-  git read --repo ID --scope all|staged|unstaged|untracked|conflicts [--worktree PATH]
-           [--path PATH] [--side old|new] [--lines N-M | --patch]
-  ui state [--page ID] [--include targets,panels,focus,actions,jobs,find] [--wait]
-  ui show REF --if-view TOKEN [--wait]
-  ui result OPERATION [--wait]
-  ui find set --query TEXT --if-view FIND_TOKEN
-  ui find next|previous --if-view FIND_TOKEN
-  ui find mode filter|locate --if-view FIND_TOKEN
-  ui mark set --if-view TOKEN --at REF [--label TEXT] [--group ID --revision N]
-  ui mark get ID
-  ui mark clear ID --revision N
-
-Get the instance and executable from Settings → Connections → Copy for AI.
-Create an AI client and grant repository access in xggit before adding a context.
-Use a different context for each author. An empty name uses the default AI #number.
-Use '-' as the body file for stdin. Todo writes support --request-key for retries,
-and --mention NUMBER to address a registered author. Read pagination uses --cursor.
-Use ui state --include find for find.viewToken and the current match. Use an
-empty --query to clear the locate text. Each find returns the next find token.
-`
-
 type options struct {
-	context, instance, directory, name string
-	words                              []string
-	json, verbose, help, nameSet       bool
-	todo                               automation.TodoRequest
-	git                                automation.GitRequest
-	ui                                 automation.UIRequest
-	query                              *string
-	uiOptions                          bool
-	gitOptions, sourceOptions          bool
-	todoOptions, bodySet, wait         bool
-	bodyFile                           string
+	instance, directory           string
+	words                         []string
+	json, verbose, help, allPages bool
+	todo                          automation.TodoRequest
+	git                           automation.GitRequest
+	ui                            automation.UIRequest
+	query                         *string
+	uiOptions                     bool
+	gitOptions, sourceOptions     bool
+	todoOptions, bodySet, wait    bool
+	bodyFile                      string
 }
 
 func parseArgs(args []string) (options, error) {
@@ -96,7 +53,17 @@ func parseArgs(args []string) (options, error) {
 			}
 			switch arg {
 			case "--repo":
+				if repo != "" {
+					return o, errors.New("duplicate --repo")
+				}
 				repo = args[0]
+				if repo == "." {
+					var err error
+					repo, err = os.Getwd()
+					if err != nil {
+						return o, err
+					}
+				}
 			case "--at-ref":
 				ref = args[0]
 			case "--cursor":
@@ -163,21 +130,18 @@ func parseArgs(args []string) (options, error) {
 				return o, err
 			}
 			args = args[1:]
-		case "--context", "--instance", "--state-dir", "--name":
+		case "--instance", "--state-dir":
 			if len(args) == 0 || strings.HasPrefix(args[0], "--") {
 				return o, fmt.Errorf("missing argument for %s", arg)
 			}
 			value := args[0]
 			args = args[1:]
 			switch arg {
-			case "--context":
-				o.context = value
 			case "--instance":
 				o.instance = value
 			case "--state-dir":
 				o.directory = value
-			case "--name":
-				o.name, o.nameSet = value, true
+
 			}
 		default:
 			if strings.HasPrefix(arg, "-") {
@@ -303,16 +267,16 @@ func (o *options) todoOption(name, value string) error {
 func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
-	os.Exit(run(ctx, os.Args[1:], os.Stdin, os.Stdout, os.Stderr))
+	os.Exit(runCLI(ctx, os.Args[1:], os.Stdin, os.Stdout, os.Stderr))
 }
 
-func run(ctx context.Context, args []string, input io.Reader, output, diagnostic io.Writer) int {
+func runTyped(ctx context.Context, args []string, input io.Reader, output, diagnostic io.Writer) int {
 	o, err := parseArgs(args)
 	if err != nil {
 		return reportError(diagnostic, o.json, usageError(err.Error()), nil)
 	}
 	if o.help {
-		fmt.Fprint(output, usage)
+		fmt.Fprint(output, objectHelp(cliLanguage()))
 		return 0
 	}
 	result, err := execute(ctx, o, input, diagnostic)
@@ -320,7 +284,7 @@ func run(ctx context.Context, args []string, input io.Reader, output, diagnostic
 		return reportError(diagnostic, o.json, err, result)
 	}
 	if o.json {
-		if err := json.NewEncoder(output).Encode(result); err != nil {
+		if err := json.NewEncoder(output).Encode(withCallID(result, diagnostic)); err != nil {
 			return reportError(diagnostic, o.json, err, nil)
 		}
 	} else if len(o.words) > 0 && o.words[0] == "todo" {
@@ -330,33 +294,13 @@ func run(ctx context.Context, args []string, input io.Reader, output, diagnostic
 	} else if o.words[0] == "ui" {
 		printUI(output, result)
 	} else {
-		printText(output, result, o.verbose)
+		printUI(output, result)
 	}
 	return 0
 }
 
 func execute(ctx context.Context, o options, input io.Reader, diagnostic io.Writer) (json.RawMessage, error) {
 	switch strings.Join(o.words[:min(2, len(o.words))], " ") {
-	case "status":
-		if o.nameSet {
-			return nil, usageError("status does not take an author name")
-		}
-		connection, err := resolveContext(o)
-		if err != nil {
-			return nil, err
-		}
-		response, err := connection.call(ctx, automation.Request{Method: "cli.status"})
-		return response.Data, err
-	case "context add":
-		if len(o.words) != 3 || o.context != "" || o.nameSet || o.verbose {
-			return nil, usageError("context add requires a new context name, an instance UUID and no --context")
-		}
-		return addContext(ctx, o, input, diagnostic)
-	case "ai register", "ai rename":
-		if len(o.words) != 2 || o.context == "" || o.verbose || o.words[1] == "rename" && !o.nameSet {
-			return nil, usageError("ai register and ai rename require a named context; rename also requires --name")
-		}
-		return authorCommand(ctx, o)
 	case "ui state", "ui show", "ui result", "ui mark", "ui find":
 		return uiCommand(ctx, o)
 	case "git read":
@@ -365,26 +309,6 @@ func execute(ctx context.Context, o options, input io.Reader, diagnostic io.Writ
 		return todoCommand(ctx, o, input)
 	}
 	return nil, usageError("unknown command; run xggitctl --help")
-}
-
-func readClientKey(input io.Reader, diagnostic io.Writer) (string, error) {
-	var raw []byte
-	var err error
-	if file, ok := input.(*os.File); ok && term.IsTerminal(int(file.Fd())) {
-		fmt.Fprint(diagnostic, "Client credential: ")
-		raw, err = term.ReadPassword(int(file.Fd()))
-		fmt.Fprintln(diagnostic)
-	} else {
-		raw, err = io.ReadAll(io.LimitReader(input, 129))
-	}
-	if err != nil || len(raw) > 128 {
-		return "", usageError("could not read client credential from stdin")
-	}
-	key := strings.TrimSpace(string(raw))
-	if !validKey(key) {
-		return "", usageError("client credential must be a 64-character lowercase hex value")
-	}
-	return key, nil
 }
 
 func usageError(message string) error {
@@ -396,12 +320,38 @@ func reportError(out io.Writer, asJSON bool, err error, result json.RawMessage) 
 	if !errors.As(err, &e) {
 		e = &automation.Error{Code: "execution_failed", Message: err.Error()}
 	}
+	if e.Code == "binary_or_non_utf8" || e.Code == "source_too_large" {
+		hint := "For file bytes use file read PATH --offset 0 --length 32 (hex)."
+		if cliLanguage() == "zh" {
+			hint = "读取文件字节可用 file read PATH --offset 0 --length 32（十六进制）。"
+		}
+		e = &automation.Error{Code: e.Code, Message: e.Message + " " + hint}
+	}
+	if usage, ok := out.(*usageDiagnostic); ok {
+		usage.failure(e)
+	}
 	var operation struct{ OperationID, Status, Reason string }
 	if len(result) > 0 {
 		_ = json.Unmarshal(result, &operation)
 	}
+	var callID, hint string
+	if u, ok := out.(*usageDiagnostic); ok {
+		callID = u.event.CallID
+		if u.endpoint.FeedbackEpoch != "" && (u.event.Issue == "unknown_command" || u.event.Issue == "unsupported_option" || u.event.Issue == "all_conflict" || e.Code == "capability_unavailable" || e.Code == "page_limit" || e.Code == "line_too_large" || e.Code == "source_too_large") {
+			hint = "Local feedback enabled (memory only, no repository, UI or discussion changes). If blocked or using a workaround, report the limitation once after the task. See feedback --help. Omit repository details."
+			if cliLanguage() == "zh" {
+				hint = "本机反馈已开启，仅保存在内存，不改变仓库、界面或讨论。若因此受阻或绕行，任务后按 feedback --help 反馈一次，勿含仓库信息。"
+			}
+		}
+	}
 	if asJSON {
 		diagnostic := map[string]any{"schemaVersion": 1, "status": "failed", "error": e}
+		if callID != "" {
+			diagnostic["callId"] = callID
+		}
+		if hint != "" {
+			diagnostic["feedback"] = map[string]any{"enabled": true, "localOnly": true, "hint": hint}
+		}
 		if operation.OperationID != "" {
 			diagnostic["operationId"] = operation.OperationID
 			diagnostic["operationStatus"] = operation.Status
@@ -412,65 +362,28 @@ func reportError(out io.Writer, asJSON bool, err error, result json.RawMessage) 
 		_ = json.NewEncoder(out).Encode(diagnostic)
 	} else {
 		fmt.Fprintln(out, "xggitctl:", e)
+		if callID != "" {
+			fmt.Fprintln(out, "callId", callID)
+		}
+		if hint != "" {
+			fmt.Fprintln(out, hint)
+		}
 		if operation.OperationID != "" {
 			fmt.Fprintln(out, "Operation", operation.OperationID)
 		}
 	}
 	switch e.Code {
-	case "invalid_arguments":
+	case "invalid_arguments", "context_removed":
 		return 2
-	case "app_unavailable", "instance_mismatch", "version_mismatch", "discovery_invalid", "stale_run", "connection_changed", "instance_unavailable":
+	case "connection_interrupted", "app_unavailable", "instance_mismatch", "version_mismatch", "discovery_invalid", "stale_run", "connection_changed", "instance_unavailable":
 		return 3
 	case "permission_denied", "content_read_disabled":
 		return 4
-	case "not_found", "invalid_target", "revision_conflict", "request_key_conflict", "parent_mismatch", "cursor_expired", "source_unavailable", "source_changed", "source_ref_expired", "parent_required", "path_unavailable", "lines_unavailable", "view_changed", "target_changed", "revision_conflict_ui", "worktree_unavailable", "object_unavailable", "unknown_mention":
+	case "offset_out_of_range", "not_found", "invalid_target", "revision_conflict", "request_key_conflict", "parent_mismatch", "cursor_expired", "source_unavailable", "source_changed", "source_ref_expired", "parent_required", "path_unavailable", "lines_unavailable", "view_changed", "target_changed", "revision_conflict_ui", "worktree_unavailable", "object_unavailable", "unknown_mention":
 		return 5
 	case "wait_timeout":
 		return 7
 	default:
 		return 6
-	}
-}
-
-func printText(out io.Writer, result json.RawMessage, verbose bool) {
-	var v struct {
-		AppVersion, Build, Channel, InstanceID, RunID, Context string
-		Authenticated                                          bool
-		Protocol                                               int
-		Client                                                 *struct{ DisplayName, Access string }
-		Author                                                 *struct{ DisplayName, ID string }
-		Repositories                                           []struct {
-			ID, Name string
-			Opened   bool
-		}
-	}
-	if err := json.Unmarshal(result, &v); err != nil {
-		fmt.Fprintln(out, string(result))
-		return
-	}
-	if v.AppVersion != "" {
-		fmt.Fprintf(out, "xggit %s build %s (%s)\nInstance %s\n", v.AppVersion, v.Build, v.Channel, v.InstanceID)
-		if verbose {
-			fmt.Fprintf(out, "Run %s · protocol %d\n", v.RunID, v.Protocol)
-		}
-		if !v.Authenticated {
-			fmt.Fprintln(out, "No client connected. Add a named context to see repository access.")
-		}
-	}
-	if v.Context != "" {
-		fmt.Fprintf(out, "Saved context %s for %s\n", v.Context, v.InstanceID)
-	}
-	if v.Client != nil {
-		fmt.Fprintf(out, "Client %s (%s) · %d authorized repositories\n", v.Client.DisplayName, v.Client.Access, len(v.Repositories))
-		for _, r := range v.Repositories {
-			if verbose {
-				fmt.Fprintf(out, "  %s · %s · open=%t\n", r.Name, r.ID, r.Opened)
-			} else {
-				fmt.Fprintln(out, " ", r.Name)
-			}
-		}
-	}
-	if v.Author != nil {
-		fmt.Fprintf(out, "Author %s · %s\n", v.Author.DisplayName, v.Author.ID)
 	}
 }

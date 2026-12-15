@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
-	"path/filepath"
 	"strings"
 	"testing"
 
@@ -14,19 +13,12 @@ import (
 func TestCLIUIFindRequestAndValidation(t *testing.T) {
 	dir := t.TempDir()
 	const instance = "aaaa0000-0000-4000-8000-000000000001"
-	t.Setenv("XGGITCTL_CONTEXT_DIR", filepath.Join(dir, "contexts"))
-	path, err := contextPath("review", true)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := saveContext(path, connection{Directory: dir, Instance: instance, ClientKey: strings.Repeat("a", 64), AuthorKey: strings.Repeat("b", 64), AuthorConfirmed: true}); err != nil {
-		t.Fatal(err)
-	}
+	t.Setenv("XGGIT_STATE_DIR", dir)
 	requests := make(chan automation.UIRequest, 5)
 	view := strings.Repeat("c", 64)
 	s, err := automation.StartCLI(dir, instance, "test-run", func(_ context.Context, req automation.Request) automation.Response {
 		r, err := automation.DecodeUIRequest(req)
-		if err != nil || req.Method != "cli.ui.find" || r.View != view || req.Grant == "" || req.Author == "" {
+		if err != nil || req.Method != "cli.ui.find" || r.View != view || !req.Local || req.Grant != "" || req.Author != "" {
 			t.Errorf("unexpected find request: method=%s error=%v", req.Method, err)
 			return automation.Response{Error: &automation.Error{Code: "invalid_arguments"}}
 		}
@@ -55,8 +47,8 @@ func TestCLIUIFindRequestAndValidation(t *testing.T) {
 		{[]string{"mode", "unknown"}, "", "", 2},
 	} {
 		var out, diag bytes.Buffer
-		args := append([]string{"--context", "review", "ui", "find", "--if-view", view}, tc.words...)
-		if exit := run(context.Background(), args, strings.NewReader(""), &out, &diag); exit != tc.exit {
+		args := append([]string{"ui", "find", "--if-view", view}, tc.words...)
+		if exit := runCLI(context.Background(), args, strings.NewReader(""), &out, &diag); exit != tc.exit {
 			t.Fatalf("%v: got exit %d, want %d: %s", tc.words, exit, tc.exit, &diag)
 		}
 		if tc.exit != 0 {

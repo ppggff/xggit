@@ -213,3 +213,22 @@ func TestSettingsNativeScrollSnapshotAndRestoreRejectOldComponent(t *testing.T) 
 		t.Fatal("restore replayed or applied draft")
 	}
 }
+
+func TestCLINarrowSettingsHasOneConnectionSurface(t *testing.T) {
+	a, _, _ := collaborationFixture(t)
+	auxiliaryRun(t, a, "settings.open", uiCommandArgs{})
+	a.submitSettingsEdit("test", settingsEditRequest{Category: "connection"})
+	for _, width := range []int{530, 1024} {
+		tt := ui.NewTester(a.managementView, width, 590)
+		settleKeyboard(tt)
+		if tt.HasText("连接配置") || tt.HasText("AI 授权") || tt.HasText("允许读取已加载正文") {
+			t.Fatal("retired controls still visible")
+		}
+		for _, label := range []string{"本机 CLI 连接", "复制状态命令", "复制给 AI"} {
+			rect, ok := tt.Find(label)
+			if !ok || rect.W < 1 || rect.X < 0 || rect.X+rect.W > float32(width) || rect.Y+rect.H > 590 {
+				t.Fatal(width, label, rect, tt.Texts())
+			}
+		}
+	}
+}

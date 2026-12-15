@@ -6,7 +6,6 @@ require (
 	github.com/egoist/mygo v0.10.1-0.20261201075939-dc91e8086346
 	github.com/pkg/sftp v1.13.12
 	golang.org/x/sys v0.48.0
-	golang.org/x/term v0.46.0
 )
 
 require (
