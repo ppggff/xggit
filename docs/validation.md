@@ -1,5 +1,11 @@
 # 验证与已知问题
 
+## 比较详情与搜索跳转回归
+
+真实 Git 测试 `TestExplicitComparisonAfterInspect` 检查临时查看与完整比较共存，并与 Git 对照新建比较页的两端信息。`TestSearchSelectionDuringReadingRestore` 控制延迟恢复的完成顺序，覆盖未改选、改选及改选后选回。`TestRenamedComparisonTreeKeepsOldSource` 覆盖旧侧切文件树、刷新和切回。`TestComparisonRowsRefreshAfterEndpointLoad` 核对端点补齐后的行缓存。`TestEndpointPlaceholderHasNoSyntheticDate` 隔离验证占位日期和真实纪元提交。
+
+原生验收时在历史页退出，重启后手动点开比较标签，核对两行作者、标题和日期。点旧提交后切回历史，重新执行相同的完整比较，检查实际两端及文件数。另在改名文件旧侧切换变更和文件树，检查正文。
+
 ## 阅读页恢复、文件范围与无文本块比较
 
 **真实 Git 集成。** `TestReadingTargetRestoresInPlace` 通过工作区编解码验证单文件、比较两侧与整页恢复。`TestReadingTargetWaitsWithoutStealingFocus` 覆盖已有读取、取消等待及切走后禁止抢焦点。`TestReadingTargetSeparateScopes` 在完整比较已选中同一文件时检查两个方向的打开。`TestReadingTargetRestoresComment`、`TestReadingTargetRecentRebuild`、`TestReadingTargetFixedPageJoinsRestore` 分别覆盖评论行、最近记录、文件历史及 Blame。`TestCLIShowPureRename` 检查纯改名两侧与重启复用。`TestObjectFileBatchAndByteReads` 检查二进制补丁的可用动作。

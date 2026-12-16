@@ -45,6 +45,9 @@ func (s Snapshot) commitRow(i int) Row {
 		Hash: id[:min(len(id), style.Short)], Lane: lane, Hidden: hidden, Color: style.Palette[d.ColorSlot(i)],
 		Boundary: boundary, CanFold: can, Folded: folded, Head: id == style.Head, Badges: slices.Clone(s.badges[id]),
 	}
+	if co.Time == 0 && co.Author == "" && co.Message == "" {
+		row.Date, row.DateTooltip = "", ""
+	}
 	if i < len(style.Sides) {
 		row.ComparisonSide = style.Sides[i]
 	}

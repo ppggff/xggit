@@ -51,7 +51,10 @@ func (p *page) historyListProjection() historyListProjection {
 		}
 		return out
 	}
-	out.key = fmt.Sprintf("endpoints:%s:%s:%s", base, pair.Old, pair.New)
+	// A dormant page first renders OID-only rows. Rebuild when either
+	// immutable endpoint arrives or its summary is expanded.
+	out.key = fmt.Sprintf("endpoints:%s:%s:%s:%t:%t:%t:%t", base, pair.Old, pair.New,
+		commits[0].OID != "", commits[0].SummaryOnly, commits[1].OID != "", commits[1].SummaryOnly)
 	ids := [2]string{pair.Old, pair.New}
 	for i := range commits {
 		if commits[i].OID == "" {

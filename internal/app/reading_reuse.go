@@ -68,8 +68,8 @@ func sameReadingTarget(tab, candidate *page, content *fileContent) bool {
 	}
 	if tab.kind == "compare" {
 		if candidate.comparison.Old != "" {
-			pair, _, paired := tab.comparisonListPair()
-			return tab.singlePath == "" && paired && pair == candidate.comparison && tab.scope == candidate.scope && tab.mode == 0
+			// An inspected row keeps the original list but displays a different diff.
+			return tab.singlePath == "" && tab.explicitCommitComparison() && tab.comparison == candidate.comparison && tab.scope == candidate.scope && tab.mode == 0
 		}
 		if tab.mode != candidate.mode || (tab.file.Mode == "160000") != (len(candidate.files) == 1 && candidate.files[0].Mode == "160000") {
 			return false
@@ -129,6 +129,10 @@ func (a *App) whenReadingReady(v *readLifecycleIntent, dest *page, ready func())
 	}
 	guard := a.historyOwnerGuard(v.owner, dest)
 	focus := a.navigationFocus()
+	var selection string
+	if v.origin.kind == "search" {
+		selection = resultSelectionToken(v.origin)
+	}
 	// Completion callbacks run on the UI thread before the next stage is
 	// installed. The waiting worker only signals the UI queue, never reads a page.
 	previous := j.onResult
@@ -149,7 +153,8 @@ func (a *App) whenReadingReady(v *readLifecycleIntent, dest *page, ready func())
 			}
 		}
 		return func() {
-			if a.navigationFocus() != focus || !a.foregroundPage(v.owner, v.origin) ||
+			if (selection != "" && selection != resultSelectionToken(v.origin)) ||
+				a.navigationFocus() != focus || !a.foregroundPage(v.owner, v.origin) ||
 				!guard.matches(a.liveOpenPageGuard(v.owner, dest)) || !v.originGuard.matches(a.liveOpenPageGuard(v.owner, v.origin)) ||
 				(v.fixedFile == nil && a.workspaceModalOpen()) || (v.cliShow != nil && !a.cliShowCurrent(v)) {
 				e.fail("view_changed", a.tr("前台现场已变化"))

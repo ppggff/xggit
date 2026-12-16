@@ -330,6 +330,7 @@ type cliShowSnapshot struct {
 	repo        *gitread.Repo
 	comparison  gitread.Comparison
 	commit      gitread.Commit
+	endpoints   [2]gitread.Commit
 	files       []gitread.File
 	f           gitread.File
 	content     *fileContent
@@ -374,6 +375,16 @@ func readCLIShow(ctx context.Context, reader fileContentReader, binding *gitread
 		if v.commit, err = repo.Commit(ctx, head); err != nil {
 			return v, err
 		}
+	}
+	if v.comparison.Fixed() && v.comparison.Old != v.comparison.New && v.comparison.Old != repo.EmptyTree && v.comparison.New != repo.EmptyTree {
+		// CLI pages bypass the normal detail load. Resolve both rows before
+		// publishing the page, using the same bound repository as the diff.
+		for i, id := range [2]string{v.comparison.Old, v.comparison.New} {
+			if v.commit.OID == id {
+				v.endpoints[i] = v.commit
+			}
+		}
+		v.endpoints = readComparisonCommitPair(ctx, repo, v.comparison, v.endpoints)
 	}
 	if source.Path == "" {
 		v.files, err = repo.ChangedPaths(ctx, v.comparison)
@@ -439,6 +450,9 @@ func (a *App) installCLIShow(plan *readLifecycleIntent, v cliShowSnapshot) {
 	restorePageSidebar(p, capturePageSidebar(plan.origin))
 	p.primaryReady, p.mode, p.comparison, p.commit, p.fullContext = true, v.bodyMode, v.comparison, v.commit, v.line > 0
 	p.files, p.scope = v.files, v.scope
+	if p.explicitCommitComparison() {
+		p.comparisonEndpoints = v.endpoints
+	}
 	if v.content != nil {
 		p.singlePath = v.f.Path
 		p.files = []gitread.File{v.f}

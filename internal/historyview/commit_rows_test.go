@@ -175,3 +175,12 @@ func TestBodyExcerptUsesAppliedMatchAndLeavesTitleIntact(t *testing.T) {
 		t.Fatal(r.FindPreview)
 	}
 }
+
+func TestEndpointPlaceholderHasNoSyntheticDate(t *testing.T) {
+	commits := []gitread.Commit{{OID: "missing"}, {OID: "epoch", Author: "A", Message: "at epoch"}}
+	doc := historyrow.Freeze(graph.Build(commits, nil), nil, nil, nil, nil)
+	rows := NewCommitRows(doc, CommitStyle{Short: 4}, nil)
+	if rows.Row(0).Date != "" || rows.Row(0).DateTooltip != "" || rows.Row(1).Date == "" {
+		t.Fatal("only the placeholder should hide its date")
+	}
+}

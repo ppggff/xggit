@@ -96,6 +96,11 @@ func (a *App) prepareDetailRead(p *page, e *uiCommandExecution) (*detailReadPlan
 	plan.files = detailread.FilesRequest{Comparison: plan.comparison, Mode: plan.mode, Scope: plan.scope, FilterPath: p.queryPath, RestorePath: path, OnlyFile: p.kind == "file" && p.onlyFile, Follow: p.follow, Tips: append([]string(nil), p.query.Tips...), ExactPath: modeChange}
 	if p.kind == "compare" && p.singlePath != "" && p.comparisonInspection == nil {
 		plan.files.FilterPath, plan.files.OnlyFile = p.singlePath, true
+		// A fixed single-file diff keeps its change record in both views.
+		// Looking up just the new tree loses renames and deleted files.
+		if plan.comparison.Fixed() && plan.comparison.Old != plan.comparison.New {
+			plan.files.Mode = 0
+		}
 	}
 	if missingShallowParent(p) {
 		plan.kind = detailShallow

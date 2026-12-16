@@ -10867,9 +10867,9 @@
       "reason": "Async input handoff 2026-11-15: After snapshot target/result checks, protect foreground input before independent detail replacement; blocked external snapshot stays dirty for later retry and original job is input_blocked. 5b 显示：自动详情只安装页面显示和阅读位置；原恢复端口保留已选站的正文重建。"
     },
     "internal/app/detail_read_result.go:*App.prepareDetailRead": {
-      "digest": "d8bd69f43dbf782c7354eb0f1bdd34dbef8ecc46fe0add81e256a6b315532f52",
+      "digest": "8632d70ccf8273100e7245f94abe9e679ab5e9542cf359ef8326678bd5b78401",
       "kind": "execution",
-      "reason": "准备具体详情读取计划。限定路径的比较和源码页沿用单文件范围，正常比较、文件树和历史沿用原读取策略。"
+      "reason": "仅准备读取计划。固定单文件比较切换到树时用变更记录保留改名前路径，正文按请求模式和侧别读取，不改变页面范围。"
     },
     "internal/app/detail_read_result.go:*App.publishCommandDetailResult": {
       "digest": "df7e79983c1bdbd8bc78fac39d69a2d3f1e121f845a40ae61e1c09d651f96852",
@@ -13433,8 +13433,8 @@
     },
     "internal/historyview/commit_rows.go:Snapshot.commitRow": {
       "kind": "component",
-      "digest": "1aa0e7bbc1f90daa89047b01c2cf5606928a494d8cc410f3c7d5cd2077ea248a",
-      "reason": "只读不可变行文档，依据最终命中集合决定是否装饰该行。非命中行保留图形、徽标和原文，不显示关键字或摘录。"
+      "digest": "4bd1c67c2dee5ee62512af604eecef88cdebb2a9f696af62e298c89ced8771bf",
+      "reason": "从只读行文档生成展示值。未补齐的占位行隐藏零值日期，不影响真实提交和搜索命中装饰。"
     },
     "internal/historyview/commit_rows.go:nonemptyRanges": {
       "kind": "component",
@@ -14023,8 +14023,8 @@
     },
     "internal/app/cli_ui_show.go:*App.installCLIShow": {
       "kind": "execution",
-      "reason": "将路径限定、比较端点和读取侧写入新建候选，统一入口在确认到达后返回真实页 ID。",
-      "digest": "26c5e49dbe52fe5432573d1d03a11d4fef442b340812d708acc3bd625d1d416f"
+      "reason": "新建固定比较页时一并安装两端提交信息和文件范围。沿统一阅读入口完成激活，返回实际到达的页 ID。",
+      "digest": "194590cef36e7d7748a1f2712a8b1bac6660619bb464d256ead677fef2268a7c"
     },
     "internal/app/reading_target.go:*App.planReadingPosition": {
       "kind": "execution",
@@ -14043,8 +14043,8 @@
     },
     "internal/app/cli_ui_show.go:readCLIShow": {
       "kind": "execution",
-      "digest": "f580988438b1e81e40818a2b04a18185ede93f807297b64aa05fecbee6863e90",
-      "reason": "在同一执行绑定中复核仓库、版本与内容。无文本块的纯改名保留比较及所选侧源码，不能定位的行明确拒绝。"
+      "digest": "9691baf1d62812f209df9c3db02fe39aaf7a7772c3a050d9696bfc8a47ea68c7",
+      "reason": "使用同一仓库绑定读取比较两端提交及正文。纯改名保留比较和所选侧源码，不能定位的行明确拒绝。"
     },
     "internal/app/collaboration_index.go:installReadingComment": {
       "kind": "execution",
@@ -14073,8 +14073,8 @@
     },
     "internal/app/reading_reuse.go:*App.whenReadingReady": {
       "kind": "execution",
-      "digest": "4a12fe1754c4c21000ac63be7982e5e6808ca7ac56fe1e61c60e7d1ed1b6b43e",
-      "reason": "按需启动独立快照读取，原命令的子任务等待各读取阶段，复核焦点、来源、目标实例及 CLI 权限后才继续。"
+      "digest": "a8f4a2e3ba546255385908cc2a2a9b56815f5e08759415059a8f3e50e8109eab",
+      "reason": "原命令等待独立恢复。每阶段复核来源、焦点、目标实例、搜索选择版本及 CLI 权限，过期跳转不激活页面，也不取消共享读取。"
     },
     "internal/app/reading_reuse.go:matchesReadingContent": {
       "kind": "execution",
@@ -14093,8 +14093,8 @@
     },
     "internal/app/reading_reuse.go:sameReadingTarget": {
       "kind": "execution",
-      "digest": "a15bb0b6a9b533e9ed70dd5e5473ff6baa49b3b23d8bbcaf062352b1b188ceaa",
-      "reason": "将目标身份与就绪检查分开，显式核对单文件范围、路径、版本、比较方向与侧别。"
+      "digest": "ff5478e7c5a6e78c0acfa2eac99c7f75fd87de94fd2b6783c032939c4debac03",
+      "reason": "只读核对范围、路径、两端版本和侧别。整页比较要求当前详情显示该对提交，避免按临时查看时保留的列表端点误判。"
     },
     "internal/app/reading_target.go:*App.openPreparedReading": {
       "kind": "execution",
