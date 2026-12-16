@@ -3,8 +3,10 @@ package app
 import (
 	"encoding/json"
 	"testing"
+	"time"
 
 	"xggit/internal/automation"
+	"xggit/internal/collaboration"
 	"xggit/internal/sourceread"
 )
 
@@ -107,28 +109,7 @@ func TestLocationFromRestoredReader(t *testing.T) {
 func TestCLIShowReusesExactReadingTarget(t *testing.T) {
 	a, p, wait, req, _ := cliUIFixture(t)
 	s := a.current()
-	repo := a.collaborationSpace(s)
-	b, err := a.cliSourceBinding(repo)
-	if err != nil {
-		t.Fatal(err)
-	}
-	open := func(g automation.GitRequest) *page {
-		t.Helper()
-		ref := a.rememberCLISource(req.Instance, cliSourcePlan{repository: repo, binding: b}, &sourceread.Reference{Target: sourceread.Target{GitRequest: g}})
-		id := cliUIOperationID(cliUICall(t, a, req, "show", automation.UIRequest{Target: ref, View: cliUIViewFor(t, a, req).View}, ""))
-		result, ok := a.UICommandResult(id)
-		if !ok {
-			t.Fatal("missing operation")
-		}
-		if r := wait(result); r.Error != nil {
-			t.Fatal(g, r.Error)
-		}
-		var out cliShowProjection
-		if err := json.Unmarshal(cliUICall(t, a, req, "result", automation.UIRequest{Operation: id}, ""), &out); err != nil || out.Status != "arrived" || out.Page != s.current().id {
-			t.Fatalf("wrong arrival: %+v, %v", out, err)
-		}
-		return s.current()
-	}
+	open := showFile(t, a, req, wait)
 	head := p.repo.Head
 	parent := p.commit.Parents[0]
 	file := automation.GitRequest{Version: "head", Path: "README.md"}
@@ -217,5 +198,249 @@ func TestRestoredBlameReportsReadyBeforeLocation(t *testing.T) {
 	readRun(t, a, waitReadQueue(a, queue, t), "history.latest", uiCommandArgs{})
 	if s.current() != main || main.commit.Subject() != "Second" {
 		t.Fatal("could not navigate from restored blame")
+	}
+}
+
+func showFile(t *testing.T, a *App, req automation.Request, wait func(UICommandResult) UICommandResult) func(automation.GitRequest) *page {
+	t.Helper()
+	s := a.current()
+	repo := a.collaborationSpace(s)
+	b, err := a.cliSourceBinding(repo)
+	if err != nil {
+		t.Fatal(err)
+	}
+	open := func(g automation.GitRequest) *page {
+		t.Helper()
+		ref := a.rememberCLISource(req.Instance, cliSourcePlan{repository: repo, binding: b}, &sourceread.Reference{Target: sourceread.Target{GitRequest: g}})
+		id := cliUIOperationID(cliUICall(t, a, req, "show", automation.UIRequest{Target: ref, View: cliUIViewFor(t, a, req).View}, ""))
+		result, ok := a.UICommandResult(id)
+		if !ok {
+			t.Fatal("missing operation")
+		}
+		if r := wait(result); r.Error != nil {
+			t.Fatal(g, r.Error)
+		}
+		var out cliShowProjection
+		if err := json.Unmarshal(cliUICall(t, a, req, "result", automation.UIRequest{Operation: id}, ""), &out); err != nil || out.Status != "arrived" || out.Page != s.current().id {
+			t.Fatalf("wrong arrival: %+v, %v", out, err)
+		}
+		return s.current()
+	}
+	return open
+}
+
+// Cross the same persisted codec as a restart. The reader starts with only
+// its saved identity, while the caller is an already installed foreground tab.
+func dormantReader(t *testing.T, a *App, origin, reader *page) *page {
+	t.Helper()
+	s := a.current()
+	saved := decodeAppSavedPage(encodeAppSavedPage(capturePage(reader)))
+	p := newPage(s.repo, saved.Title, saved.Kind)
+	applyPageInputs(p, saved)
+	p.restore = &saved
+	s.installSourcePages([]*page{origin, p}, 0, map[string]*page{})
+	if p.body != nil || p.id != reader.id {
+		t.Fatal("invalid dormant fixture")
+	}
+	return p
+}
+
+func TestReadingTargetRestoresInPlace(t *testing.T) {
+	a, p, wait, req, _ := cliUIFixture(t)
+	s := a.current()
+	open := showFile(t, a, req, wait)
+	head, old := p.repo.Head, p.commit.Parents[0]
+	for _, g := range []automation.GitRequest{
+		{Path: "README.md", New: head, Old: head, Start: 3, End: 3},
+		{Path: "README.md", New: head, Old: old, Side: "old"},
+		{Path: "README.md", New: head, Old: old, Side: "new"},
+		{Old: old, New: head},
+	} {
+		readRun(t, a, wait, "page.activate", uiCommandArgs{Page: p.id})
+		source := open(g)
+		n := len(source.files)
+		orig := dormantReader(t, a, p, source)
+		g.Start, g.End = 0, 0
+		if next := open(g); next != orig || s.pages.Len() != 2 || len(next.files) != n || readingPending(next) {
+			t.Fatalf("not ready in place: %+v id=%s original=%s pages=%d files=%d want=%d pending=%v", g, next.id, orig.id, s.pages.Len(), len(next.files), n, readingPending(next))
+		}
+		if g.Old == g.New && bodyReaderViewForTest(t, orig, "source").Cursor.Line != 2 {
+			t.Fatal("saved position lost")
+		}
+		if g.Path != "" && (orig.currentPath != g.Path || len(orig.files) != 1 || orig.singlePath != g.Path) {
+			t.Fatal("single-file scope lost")
+		}
+		if g.Side != "" && cliDisplayedTarget(orig).Side != g.Side {
+			t.Fatal("diff side lost")
+		}
+		if g.Path != "" {
+			readRun(t, a, wait, "page.refresh", uiCommandArgs{})
+			if g.Side != "" && cliDisplayedTarget(orig).Side != g.Side {
+				t.Fatal("refresh side", cliDisplayedTarget(orig).Side, g.Side)
+			}
+			if len(orig.files) != 1 || orig.currentPath != g.Path {
+				t.Fatal("refresh widened scope")
+			}
+		}
+	}
+}
+
+func TestReadingTargetWaitsWithoutStealingFocus(t *testing.T) {
+	for _, action := range []string{"join", "switch", "cancel"} {
+		t.Run(action, func(t *testing.T) {
+			a, p, wait, req, _ := cliUIFixture(t)
+			s := a.current()
+			g := automation.GitRequest{Path: "README.md", Old: p.repo.Head, New: p.repo.Head}
+			reader := dormantReader(t, a, p, showFile(t, a, req, wait)(g))
+			q := fileSelectionQueue(a)
+			wait = waitReadQueue(a, q, t)
+			a.readRestoredPage(s, reader)
+			generation := reader.historyJob.seq
+			var restore func()
+			select {
+			case restore = <-q:
+			case <-time.After(10 * time.Second):
+				t.Fatal("missing restore completion")
+			}
+			repo := a.collaborationSpace(s)
+			b, err := a.cliSourceBinding(repo)
+			if err != nil {
+				t.Fatal(err)
+			}
+			g.Start, g.End = 3, 3
+			ref := a.rememberCLISource(req.Instance, cliSourcePlan{repository: repo, binding: b}, &sourceread.Reference{Target: sourceread.Target{GitRequest: g}})
+			id := cliUIOperationID(cliUICall(t, a, req, "show", automation.UIRequest{Target: ref, View: cliUIViewFor(t, a, req).View}, ""))
+			fileSelectionApply(t, q)
+			if s.current() != p || s.pages.Len() != 2 || !p.sourceJob.busy || reader.historyJob.seq != generation {
+				t.Fatal("premature activation or restarted read")
+			}
+			if action == "switch" {
+				readRun(t, a, wait, "todo.open", uiCommandArgs{})
+			}
+			if action == "cancel" {
+				a.cancelTaskFromUI(a.jobCancelRequest(&p.sourceJob))
+			}
+			foreground := s.current()
+			restore()
+			r, _ := a.UICommandResult(id)
+			got := wait(r)
+			for readingJob(reader) != nil {
+				fileSelectionApply(t, q)
+			}
+			if action == "join" {
+				if got.Status != "completed" || s.current() != reader || bodyReaderViewForTest(t, reader, "source").Cursor.Line != 2 {
+					t.Fatal("failed to join", got.Error, got.Status)
+				}
+			} else if s.current() != foreground || got.Status == "completed" || reader.body == nil {
+				t.Fatal("late takeover or canceled shared read", got.Status)
+			}
+		})
+	}
+}
+
+func TestCLIShowPureRename(t *testing.T) {
+	a, p, wait, req, _ := cliUIFixture(t)
+	creationGit(t, p.repo.Path, "mv", "other.txt", "改名 other.txt")
+	creationGit(t, p.repo.Path, "commit", "-m", "Rename")
+	newID, err := p.repo.Resolve(t.Context(), "HEAD")
+	if err != nil {
+		t.Fatal(err)
+	}
+	open := showFile(t, a, req, wait)
+	for _, side := range []string{"old", "new"} {
+		g := automation.GitRequest{Old: p.repo.Head, New: newID, Path: "改名 other.txt", Side: side}
+		reader := open(g)
+		want := g.Path
+		if side == "old" {
+			want = "other.txt"
+		}
+		if reader.sourcePath != want || reader.hasDiff() || !reader.hasSource() || reader.file.OldPath != "other.txt" || reader.preview != 1 || open(g) != reader {
+			t.Fatal("wrong rename preview", reader.file, reader.sourcePath)
+		}
+		cold := dormantReader(t, a, p, reader)
+		if open(g) != cold || cold.sourcePath != want || len(cold.files) != 1 {
+			t.Fatal("rename target lost")
+		}
+	}
+}
+
+func TestReadingTargetSeparateScopes(t *testing.T) {
+	a, p, wait, req, _ := cliUIFixture(t)
+	open := showFile(t, a, req, wait)
+	full := automation.GitRequest{Old: p.commit.Parents[0], New: p.repo.Head}
+	list := open(full)
+	readRun(t, a, wait, "file.select", uiCommandArgs{Path: "README.md"})
+	single := full
+	single.Path = "README.md"
+	reader := open(single)
+	if reader == list || len(reader.files) != 1 || open(full) != list || len(list.files) != 2 || open(single) != reader {
+		t.Fatal("full and single-file comparisons merged")
+	}
+}
+
+func TestReadingTargetRestoresComment(t *testing.T) {
+	a, p, wait, req, _ := cliUIFixture(t)
+	g := automation.GitRequest{Old: p.repo.Head, New: p.repo.Head, Path: "README.md"}
+	source := showFile(t, a, req, wait)(g)
+	anchor := collaboration.Anchor{Kind: "line", Old: g.Old, New: g.New, OID: g.New, Path: g.Path, Side: "new", Line: 3, EndLine: 3, Context: cliSourceLineHash(string(source.raw), 3, 3)}
+	store := a.collaboration.store
+	before := store.Snapshot().Revision
+	next, result, _, err := store.Prepare(before, "thread.create", collaboration.Request{Repository: a.collaborationSpace(a.current()), Kind: "line", Anchor: anchor, Body: "line in source", RequestID: "fixed-source-reuse"}, collaboration.Actor{ID: "local", Kind: "user"}, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = store.Commit(before, next); err != nil {
+		t.Fatal(err)
+	}
+	reader := dormantReader(t, a, p, source)
+	readRun(t, a, wait, "comment.locate", uiCommandArgs{Target: "thread:" + result.ID})
+	if a.current().current() != reader || reader.collaboration.Thread != result.ID || bodyReaderViewForTest(t, reader, "source").Cursor.Line != 2 {
+		t.Fatal("comment did not reuse and reveal saved source")
+	}
+}
+
+func TestReadingTargetRecentRebuild(t *testing.T) {
+	a, p, wait, req, _ := cliUIFixture(t)
+	s := a.current()
+	g := automation.GitRequest{Old: p.commit.Parents[0], New: p.repo.Head, Path: "other.txt", Side: "old"}
+	reader := showFile(t, a, req, wait)(g)
+	visit := rememberRecentPage(t, a, reader)
+	cold := dormantReader(t, a, p, reader)
+	args := uiCommandArgs{Target: recentPageID(visit)}
+	readRun(t, a, wait, "navigation.recent.open", args)
+	if s.current() != cold || len(cold.files) != 1 || cold.sourceRev != g.Old {
+		t.Fatal("lost saved recent target")
+	}
+	closePageForTest(t, a, s)
+	readRun(t, a, wait, "navigation.recent.open", args)
+	if q := s.current(); q == cold || q.singlePath != g.Path || q.currentPath != g.Path || q.side != 1 || cliDisplayedTarget(q).Side != "old" || q.sourceRev != g.Old || len(q.files) != 1 {
+		t.Fatal("lost side/path when rebuilding recent target", q.singlePath, q.sourceRev, cliDisplayedTarget(q).Side)
+	}
+}
+
+func TestReadingTargetFixedPageJoinsRestore(t *testing.T) {
+	for _, cmd := range []string{"file.blame", "file.history", "navigation.recent.open"} {
+		t.Run(cmd, func(t *testing.T) {
+			a, p, wait := readingFixture(t)
+			s := a.current()
+			first := cmd
+			if first == "navigation.recent.open" {
+				first = "file.blame"
+			}
+			args := uiCommandArgs{Path: "README.md", Revision: p.repo.Head}
+			readRun(t, a, wait, first, args)
+			reader := s.current()
+			if cmd == "navigation.recent.open" {
+				args = uiCommandArgs{Target: recentPageID(rememberRecentPage(t, a, reader))}
+			}
+			cold := dormantReader(t, a, p, reader)
+			queue := fileSelectionQueue(a)
+			a.readRestoredPage(s, cold)
+			generation := cold.historyJob.seq
+			readRun(t, a, waitReadQueue(a, queue, t), cmd, args)
+			if s.current() != cold || !primaryPageReady(cold) || s.pages.Len() != 2 || first == "file.blame" && cold.historyJob.seq != generation {
+				t.Fatal("existing load replaced or duplicated", cold.historyJob.seq, generation, s.pages.Len())
+			}
+		})
 	}
 }

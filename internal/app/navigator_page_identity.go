@@ -19,6 +19,7 @@ const pageTargetBudget = 16 << 10
 // Large queries/subsets keep their complete digest but omit the metadata.
 type navPageTarget struct {
 	Kind       string              `json:"kind"`
+	Side       int                 `json:"side,omitempty"`
 	Revision   string              `json:"revision,omitempty"`
 	Name       string              `json:"name,omitempty"`
 	Path       string              `json:"path,omitempty"`
@@ -99,6 +100,9 @@ func pendingPageTarget(p *page) *savedPage {
 	return nil
 }
 func singleComparePath(p *page) string {
+	if p.kind == "compare" && p.singlePath != "" {
+		return p.singlePath
+	}
 	if p.kind != "compare" || p.comparison.Old != "" {
 		return ""
 	}
@@ -157,6 +161,9 @@ func buildPageTarget(p *page) *navPageTarget {
 		t.Comparison = &c
 		t.Scope = p.scope
 		t.Path = singleComparePath(p)
+		if p.singlePath != "" {
+			t.Side = p.side
+		}
 		if c.Old == "" && (c.New == "" || t.Path == "") {
 			return nil
 		}

@@ -113,15 +113,25 @@ func TestVersionFilesFormalFailedOrLoadingEmptyCacheRequiresPrimaryRead(t *testi
 			cached := newPage(s.repo, "pending file", "file")
 			cached.sourceRev, cached.currentPath, cached.queryPath = s.repo.Head, "other.txt", "other.txt"
 			cached.query = gitread.Query{Tips: []string{s.repo.Head}, Path: "other.txt", Kind: "提交", Limit: 200}
+			s.pages.Append(cached)
 			if mode == "failed" {
 				cached.historyJob.err = "owned first read failure"
 			} else {
-				cached.historyJob.busy = true
+				// A real read owns the completion that the second request joins.
+				saved := capturePage(cached)
+				cached.restore = &saved
+				a.readRestoredPage(s, cached)
+				if !cached.historyJob.busy {
+					t.Fatal("fixture did not start a snapshot read")
+				}
 			}
-			s.pages.Append(cached)
+			generation := cached.historyJob.seq
 			r := a.ExecuteUICommand(a.pageExportRequest("navigation.files.activate", uiCommandArgs{Path: "other.txt"}))
 			if r.Status != "accepted" || s.current() != origin || !a.versionFiles.Open {
 				t.Fatal("empty cache counted as primary success", r.Status)
+			}
+			if mode == "loading" && cached.historyJob.seq != generation {
+				t.Fatal("joining the existing load restarted it")
 			}
 			r = wait(r)
 			if r.Status != "completed" || s.current() != cached || !primaryPageReady(cached) || len(cached.commits) == 0 || a.versionFiles.Open || s.pages.Len() != 2 {

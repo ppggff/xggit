@@ -94,11 +94,14 @@ func (a *App) prepareDetailRead(p *page, e *uiCommandExecution) (*detailReadPlan
 		}
 	}
 	plan.files = detailread.FilesRequest{Comparison: plan.comparison, Mode: plan.mode, Scope: plan.scope, FilterPath: p.queryPath, RestorePath: path, OnlyFile: p.kind == "file" && p.onlyFile, Follow: p.follow, Tips: append([]string(nil), p.query.Tips...), ExactPath: modeChange}
+	if p.kind == "compare" && p.singlePath != "" && p.comparisonInspection == nil {
+		plan.files.FilterPath, plan.files.OnlyFile = p.singlePath, true
+	}
 	if missingShallowParent(p) {
 		plan.kind = detailShallow
 		return plan, nil
 	}
-	if plan.mode == 1 && !(p.kind == "file" && p.onlyFile && p.queryPath != "") {
+	if plan.mode == 1 && !(plan.files.OnlyFile && plan.files.FilterPath != "") {
 		plan.kind = detailTree
 		plan.treeKey = treeKey(p)
 		model := p.directoryCache[plan.treeKey]

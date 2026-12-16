@@ -221,6 +221,7 @@ type AppSavedPage struct {
 	InfoOpen            bool
 	WholeTree           bool
 	FlatFiles           bool
+	SinglePath          string `json:",omitempty"`
 	FileSort            string `json:",omitempty"`
 	FilesFoldersFirst   bool   `json:",omitempty"`
 	FilesHidden         bool

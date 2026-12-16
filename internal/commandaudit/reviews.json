@@ -913,8 +913,8 @@
     },
     "internal/app/restore.go:capturePage": {
       "kind": "lifecycle",
-      "digest": "6fd561ede5bbb4e0390ce6b5afcb3a7dacf58b4f03a9133ab041ed60b67cf168",
-      "reason": "临时查看单个提交期间保存原比较和当前比较搜索设置，恢复保持既有比较版本。 常规和临时查看均记录当前页面两个比较偏好，不改变保存的比较端点和文件位置。 捕获当前页面两项排序选择，不写入应用设置。"
+      "digest": "f8b7ed0852b13e8393219ec07fc7a38ef5fa1e7f0b2155eebe9c3797b8ee2231",
+      "reason": "捕获页面的路径限制、比较、布局与排序。临时检查提交时保留原比较的范围与阅读位置。"
     },
     "internal/app/restore.go:restoreHistoryReading": {
       "digest": "2177473e3afa1b45e0dd85552e4155897bfdda663d9389db724b773d1d516279",
@@ -1407,9 +1407,9 @@
       "reason": "H27：原固定版本文件发布保持，文件详情统一原execution具体结果端口，无兼容loadFiles。 初始提交沿用既有安装，自动定位使用已应用的分支间距。"
     },
     "internal/app/fixed_file_commands.go:*App.beginCachedFixedFileRestore": {
-      "digest": "5ab4d821c1072a86b655fc6d40cb631f0c88957fb4ab953812875d67c436d2d6",
+      "digest": "e20f88466d720a18677b90e58dc382d74d94ec970dca10799b3efa7b0d87ef9e",
       "kind": "execution",
-      "reason": "H3b3a：缓存保存页命中后明确沿原e/父任务恢复必要正文，原目标/OID/path/scene围栏保持，非后台快照模式。 2026-11-16：同一可见缓存页在设置restore及停止任务前交接；后台缓存读取不阻止原前台编辑，最终激活另行交接。 替换旧页读取时取消其行数任务。"
+      "reason": "已在读取的版本文件或 Blame 经过同一等待流程，重验固定目标和版本选择器授权，再由固定文件命令发布。"
     },
     "internal/app/fixed_file_commands.go:*App.fixedFileFence": {
       "digest": "fa5876ceb9cf941da8260e481eea43bb2dcb11b6c80a36c515fd295bdd298884",
@@ -1447,9 +1447,9 @@
       "reason": "H27：单提交最近访问从实际选择效果OID和当前已应用选择消费，覆盖搜索导航，不靠handler被调用或e.selection存在推断成功。 5b 显示：定位、范围和刷新回执仅能在连续前台选择下写入访问投影，后台完成仍保留原命令回执。 仓库恢复回执的最近仓库列表也校验刷新请求的前台资格。"
     },
     "internal/app/navigator_recent.go:*App.openRecentPage": {
-      "digest": "07da592190cb04428d5fda57123253b08cde8ed6d44b4dee175a2a9930d6a171",
+      "digest": "e11f27233120220dd02bafe46e6e169783cbfea52e9d0c2dd937de5c0b744782",
       "kind": "execution",
-      "reason": "固定file/blame旧尾部明确拒绝，已由正式resolver冻结/处理；其余typed recent类别仍保持既有路径，不能将本批扩称全部最近页面重构完成。 5b：使用准入时解析的最近记录；复用已有页或由原执行异步重建。"
+      "reason": "已存在的最近目标走共同就绪检查，无匹配才按已保存的目标重建。"
     },
     "internal/app/read_lifecycle.go:*App.applyReadLifecycle": {
       "kind": "execution",
@@ -4693,8 +4693,8 @@
     },
     "internal/app/result_navigation.go:*App.openMatchedFile": {
       "kind": "execution",
-      "reason": "先校验搜索命中正文和目标行，把定位与复用一并交给共读入口，不再单独排队滚动。",
-      "digest": "b6200cd8fb5eafd6072b5cb63205206145a9d1adef20300e43443f969bb142ef"
+      "reason": "核对原搜索命中行，按单文件范围把正文及定位交给共用阅读入口。",
+      "digest": "5fc8fb8bcaaf2f25a9defd73503b0221bd8d7f881cf710673da6e03ef6cc0340"
     },
     "internal/app/app.go:newPage": {
       "digest": "1b304b630a0ea6bbc58f89478e34aa9ee1fd04f12a5be76b3e229e4f844d3ad3",
@@ -4822,9 +4822,9 @@
       "reason": "建页与复用共用原执行的前台焦点检查，仍只在 page.created 回执中安装新页。"
     },
     "internal/app/navigator_recent_typed.go:*App.rebuildRecentTypedPage": {
-      "digest": "fef981df756fa0aadcc92f8846ce206906609329bd93b171fdc3addb50782ebd",
+      "digest": "6c8efc2d2f394206dd7441804183a011f34a1cbc02a4b8e30e8cf74694b673e7",
       "kind": "execution",
-      "reason": "Async input handoff 2026-11-15: After recent target/rebuild validation, protect current editor before installing and activating private candidate; refusal leaves original page and settles original recent task. 恢复既有类型的最近访问页后追加并选择新页。 5b：读取冻结目标后再次验证记录并经统一建页发布，已有匹配直接复用。访问顺序由成功回执投影。 从最近记录重建历史页时，初始提交定位使用应用分支间距。"
+      "reason": "晚到的读取发现已有页时等待现有目标；仅在原最近访问和来源均有效时发布新页。"
     },
     "internal/app/read_lifecycle.go:*App.activateLifecyclePage": {
       "digest": "96c2612f1724895e184004171c07d6f55f26a62cfa87cabd45f78467504ccf8c",
@@ -4918,8 +4918,8 @@
     },
     "internal/app/restore.go:applyPageInputs": {
       "kind": "lifecycle",
-      "digest": "cc294c66a9f419ca1627262f4abbc0b44ad8a521184559c59c9cde0bf52bc3c1",
-      "reason": "直接安装工作区快照、比较、布局与排序偏好，兼容旧快照，不执行命令或读取。Blame 的路径只标识注释目标，行和视口由原 Blame 恢复流程安装，不排队等待文件正文。"
+      "digest": "0eaa0dd693cd6a3a3c7b0e620c9279ef520df077f162a726cf4b7509c4736e70",
+      "reason": "直接安装比较、布局、排序和单文件范围，旧快照空范围保持原语义。Blame 恢复注释，无需额外读取文件正文。"
     },
     "internal/app/restore.go:applyRestoredPageInputs": {
       "digest": "9d122150fa34b3eea7549a56623012b2964b1de68706b2c9cdb0e151ab9a05c5",
@@ -8342,9 +8342,9 @@
       "reason": "H17: Accepts only the existing domain context set; a pure validation helper."
     },
     "internal/app/file_content.go:*fileContent.install": {
-      "digest": "a4dd4cf8c9ea2130b108d824f2b731a184d36066526e7caf8cd8fa0d5b07a1f7",
+      "digest": "13494bb6f3f1dd7ef1d30a385fa53b54e2919c643e9020818231987889e79899",
       "kind": "execution",
-      "reason": "文件安装仍消费当前文件的待定位锚点，选行步骤与已打开的 Diff 共用。恢复不重放定位命令。"
+      "reason": "安装限定文件的 Diff 时按所选侧初始化活动栏，之后以已保存的阅读状态为准。只处理当前文件的待定位锚点，恢复不重放定位命令。"
     },
     "internal/app/file_content.go:readFile": {
       "digest": "753e866f275f7b7402b9057fd961afaa7c5c64ef5b68f29caa2af979e6d4125b",
@@ -8552,14 +8552,14 @@
       "reason": "H17: Creates a finite menu projection from the same frozen command control; no business callback crosses the UI package. Full1 fix: owner fields are assembled only when declared in the central command parameter contract; global repo.open no longer receives undeclared repository/page arguments, while page commands keep frozen explicit owners. F1 2026-11-14: Capture scope=page for editor commands before constructing finite menu request."
     },
     "internal/app/navigator_recent_typed.go:*App.readRecentTypedPage": {
-      "digest": "e0dcbcfcde42a4d58e10561886f89300b67071876aed5f231dfef8575558101a",
+      "digest": "28121c2f16387b946bcb5bc40dca245b09f7eb0a7859ff944d748f1c4fab790c",
       "kind": "execution",
-      "reason": "重开搜索目标先验证固定版本，再用正式搜索读取器恢复查询、行选集和索引。空查询也须验证版本，发布仍由原任务负责。"
+      "reason": "按已验证的最近目标读取，源码与单文件比较限制文件路径和读取侧，保持完整列表的原始语义。"
     },
     "internal/app/navigator_recent_typed.go:recentTypedRebuildReason": {
-      "digest": "cb7dadcc8fc4b73acff99ebe12a2834ed1141e54c05fa35338b93f3b2e02072d",
+      "digest": "60c11ddb9ebc81f0886c2cea717fd378213cd7ad00668fc78809fa972c17c34b",
       "kind": "execution",
-      "reason": "H17: Validates reconstructible typed recent descriptors using existing constraints; no content action is run by this query. Rebuilds revision and tag locator candidates from the typed common query, preserving their existing identities."
+      "reason": "纯校验最近记录的固定版本、相对路径和读取侧，按完整身份复算摘要，不触发重建。"
     },
     "internal/app/navigator_recent_typed.go:safeRecentPath": {
       "digest": "89407d80e23d1c98ec5e157ee309db3295dd01501248ad3eca4e1f54127e8fcb",
@@ -10867,9 +10867,9 @@
       "reason": "Async input handoff 2026-11-15: After snapshot target/result checks, protect foreground input before independent detail replacement; blocked external snapshot stays dirty for later retry and original job is input_blocked. 5b 显示：自动详情只安装页面显示和阅读位置；原恢复端口保留已选站的正文重建。"
     },
     "internal/app/detail_read_result.go:*App.prepareDetailRead": {
-      "digest": "07c5f81d67d3c928787c9a2e88e0320893b6d1209c87e2b352f0e147f06eb60a",
+      "digest": "d8bd69f43dbf782c7354eb0f1bdd34dbef8ecc46fe0add81e256a6b315532f52",
       "kind": "execution",
-      "reason": "冻结实际比较和端点，只为同一不可变比较复用已核验的统计。新详情接管同一页时取消原统计，保留所有者和绑定检查。模式切换准确读取当前文件或目的模式的上次文件，并标记读取错误时保留已交付内容。"
+      "reason": "准备具体详情读取计划。限定路径的比较和源码页沿用单文件范围，正常比较、文件树和历史沿用原读取策略。"
     },
     "internal/app/detail_read_result.go:*App.publishCommandDetailResult": {
       "digest": "df7e79983c1bdbd8bc78fac39d69a2d3f1e121f845a40ae61e1c09d651f96852",
@@ -13997,9 +13997,9 @@
       "digest": "458fa3c1992b387cedd9c80db1756f494ceb96e8248aabb1cc50f1b4a3f77896"
     },
     "internal/app/collaboration_index.go:*App.reuseCommentPage": {
-      "digest": "a300bd295807a83f4f45249f02d086a934d9c8d7f92f3ad652af9840023abb9a",
+      "digest": "c0cf679907adebd1c0e0306061473a7c1eefcbc22766f0e17bfd7b725b2062e6",
       "kind": "execution",
-      "reason": "仅在原执行仍有前台焦点且已安装内容与评论位置匹配时，通过 page.activated 回执选择目标、展开讨论并定位行。沿用目标页阅读和讨论状态。"
+      "reason": "借助原评论命令按快照选择候选，等读取结束再验证讨论锚点，激活时一并定位而不另建命令。"
     },
     "internal/app/file_content.go:*App.revealCommentLine": {
       "digest": "ca8e6c158c8c3aba6d71129deb1abebc6484b22979dac6eb11ce4bda03725096",
@@ -14018,23 +14018,13 @@
     },
     "internal/app/pages.go:*App.addReadingPage": {
       "kind": "execution",
-      "reason": "无预读正文的固定目标沿用同一身份匹配与原命令激活，未命中才建页。",
-      "digest": "49ca35fab0a992586a67600e7a9772b50064d36204d55fad7334d80e0b6c8632"
-    },
-    "internal/app/pages.go:*App.matchingReadingPage": {
-      "kind": "execution",
-      "reason": "核对来源、前台意图、仓库、工作树与页面类型，按目标区分完整比较、单文件阅读及其他固定页。",
-      "digest": "09e4d4d143e4a5142d944ac65b770a5d9d3bb435994218b8b8b92072269877d8"
+      "reason": "固定阅读页命中后等待并重新核对页面身份，只有未命中才沿原流程建页。",
+      "digest": "2600a0ee6fa41a0dfd16a6864cc50d837b62b06ce6acaabc8dfb4726fc2924d1"
     },
     "internal/app/cli_ui_show.go:*App.installCLIShow": {
       "kind": "execution",
-      "reason": "将已核实的 CLI 目标及 Diff 侧别交给共用入口，使用到达的页面 ID，不在此处排队选行。",
-      "digest": "43a8ed1394cf6f05700d2cf952a704d544b7b7279c983002aeeb45d02d5d12cc"
-    },
-    "internal/app/pages.go:matchesReadingContent": {
-      "kind": "execution",
-      "reason": "纯检查已安装正文的版本、路径、内容和阅读模式，比较额外验证有序端点、旧路径与侧别。",
-      "digest": "e28e6632527399914151218526bbb3232e0c9e3b10227b129b99bdd84dae8326"
+      "reason": "将路径限定、比较端点和读取侧写入新建候选，统一入口在确认到达后返回真实页 ID。",
+      "digest": "26c5e49dbe52fe5432573d1d03a11d4fef442b340812d708acc3bd625d1d416f"
     },
     "internal/app/reading_target.go:*App.planReadingPosition": {
       "kind": "execution",
@@ -14048,13 +14038,68 @@
     },
     "internal/app/reading_target.go:*App.activateReadingTarget": {
       "kind": "execution",
-      "reason": "复用前校验激活与定位计划，在原命令同一 page.activated 回执中安装目标和阅读位置。",
-      "digest": "d3c254f7b7bed6d0dcd1a3069fcaa72f6c2a3fb5a3ddde758878faedd1b0f5c6"
+      "reason": "在原命令的同一页面激活回执中安装阅读视图、侧别、定位和讨论状态，省略行号时保留阅读位置。",
+      "digest": "236cea8003b1d8a2e234d59f631ef9487f77335e76de6064d183bd7f494a67b2"
+    },
+    "internal/app/cli_ui_show.go:readCLIShow": {
+      "kind": "execution",
+      "digest": "f580988438b1e81e40818a2b04a18185ede93f807297b64aa05fecbee6863e90",
+      "reason": "在同一执行绑定中复核仓库、版本与内容。无文本块的纯改名保留比较及所选侧源码，不能定位的行明确拒绝。"
+    },
+    "internal/app/collaboration_index.go:installReadingComment": {
+      "kind": "execution",
+      "digest": "015bf651dfcc5dc3fca5c43e93d88ba4f5461f6a8be23951ad1bc112709ba99a",
+      "reason": "仅在原页面激活的回执内安装讨论线程及展开状态，不重放编辑或发布。"
+    },
+    "internal/app/collaboration_index.go:matchesCommentContent": {
+      "kind": "execution",
+      "digest": "5dc91b92c0b95e98d82db16f65cd6cf6a57ff159428514c0194afeae9a6f95cf",
+      "reason": "核对已安装的提交、比较、工作树或源码行内容与讨论锚点，不接受只匹配路径的行。"
+    },
+    "internal/app/navigator_recent.go:*App.activateRecentReader": {
+      "kind": "execution",
+      "digest": "5865dc2530a255ae0f10fb085de14c253b0b635e325f05fb2a9ecccd47296891",
+      "reason": "确定最近目标仍匹配已恢复的同一页面，再通过原生命周期激活。"
+    },
+    "internal/app/reading_reuse.go:*App.findReadingPage": {
+      "kind": "execution",
+      "digest": "1cc72761fa3cebfba8e4fd7b472eeb6e9c4d58480353e523cb27f21de5a61ed9",
+      "reason": "只在原仓库和激活意图有效时筛选同工作树标签，优先当前和已加载的有效页面。"
+    },
+    "internal/app/reading_reuse.go:*App.matchingReadingPage": {
+      "kind": "execution",
+      "digest": "cdde9710add88ffd4e37e3f473ce2f7dfa4a6400b8bd145dca13a05439e5ec97",
+      "reason": "不可变版本先按页面身份查找，可变文件必须核验已安装的正文；匹配过程不启动读取。"
+    },
+    "internal/app/reading_reuse.go:*App.whenReadingReady": {
+      "kind": "execution",
+      "digest": "4a12fe1754c4c21000ac63be7982e5e6808ca7ac56fe1e61c60e7d1ed1b6b43e",
+      "reason": "按需启动独立快照读取，原命令的子任务等待各读取阶段，复核焦点、来源、目标实例及 CLI 权限后才继续。"
+    },
+    "internal/app/reading_reuse.go:matchesReadingContent": {
+      "kind": "execution",
+      "digest": "9012ae89c8f992d343fb9a13aefb99dec5d35c03cdf8713baefffec926ae6345",
+      "reason": "激活前验证版本、完整文件路径、旧路径及已安装的源码或 Diff 和正文，不复用失效内容。"
+    },
+    "internal/app/reading_reuse.go:readingJob": {
+      "kind": "execution",
+      "digest": "7838b88fa908cc8956bda24e10d36bec139f16fa80fd34887fdd14881b78e167",
+      "reason": "只查询目标页的主读取、详情与文件任务，供原请求等待，不接管或停止共享读取。"
+    },
+    "internal/app/reading_reuse.go:readingPending": {
+      "kind": "execution",
+      "digest": "10edf76052f5b67981f2b4f0633e003a02404acfbf5edc767b907465a1ea9097",
+      "reason": "查询页面快照、选中项和读取进度，不改变加载状态。"
+    },
+    "internal/app/reading_reuse.go:sameReadingTarget": {
+      "kind": "execution",
+      "digest": "a15bb0b6a9b533e9ed70dd5e5473ff6baa49b3b23d8bbcaf062352b1b188ceaa",
+      "reason": "将目标身份与就绪检查分开，显式核对单文件范围、路径、版本、比较方向与侧别。"
     },
     "internal/app/reading_target.go:*App.openPreparedReading": {
       "kind": "execution",
-      "reason": "在原命令中先匹配正文，再为新页安装已验证的阅读计划，仅在未发布时关闭候选资源。",
-      "digest": "f0654c03ce6830a12aa9a9e935927d97130699c47cdbef802b5b548a10437a91"
+      "reason": "由原命令等待复用页并复核目标及内容，确认激活后登记真实到达页；只为新页安装候选正文。",
+      "digest": "abac96c3ddcca19a6b76644a17bb212fed347f635ac89a591255a8d5641b2f99"
     },
     "internal/viewui/text.go:ToolbarRow": {
       "kind": "component",

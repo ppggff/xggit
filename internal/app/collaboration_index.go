@@ -223,63 +223,88 @@ func (a *App) openCollaborationLocation(v *readLifecycleIntent) error {
 // The verified worktree location may have moved since the thread was created.
 func (a *App) reuseCommentPage(v *readLifecycleIntent, location collaboration.Anchor) bool {
 	s, loc := v.owner, v.commentLocation
-	if !a.canActivateDestination(v) {
-		return false
-	}
-	matches := func(q *page) bool {
-		if q.repo.Location() != loc.repo.Location() || q.restore != nil || q.loadingSnapshot ||
-			q.selectionPending || q.detailJob.busy || q.fileJob.busy || q.detailsHidden || q.todo != nil {
+	dest := a.findReadingPage(s, loc.repo, func(q *page) bool {
+		if q.detailsHidden || q.todo != nil || q.comparisonInspection != nil {
 			return false
 		}
-		if location.Kind != "line" {
-			return sameCollaborationAnchor(collaborationAnchor(q), location)
+		if !readingPending(q) {
+			return matchesCommentContent(q, location)
 		}
-		if q.preview != 0 || !q.hasDiff() || q.currentPath != location.Path {
+		// The saved target is only a hint. Recheck the actual anchor and
+		// line context after loading, before exposing the discussion.
+		saved := pendingPageTarget(q)
+		if saved == nil {
+			saved = q.restoreReading
+		}
+		if saved == nil || location.Worktree != "" {
 			return false
 		}
-		fresh, err := collaborationLineAnchor(q, location.Side, location.Line, location.EndLine)
-		if err != nil {
-			return false
-		}
-		if location.Worktree != "" {
-			return fresh.Worktree == location.Worktree && fresh.Source == location.Source && fresh.Context == location.Context
-		}
-		return sameCollaborationAnchor(fresh, location)
-	}
-	dest := v.focus
-	if !matches(dest) {
-		dest = nil
-		for _, q := range s.pages.All() {
-			if matches(q) {
-				dest = q
-				break
+		switch location.Kind {
+		case "commit":
+			return hasHistory(q) && saved.Commit == location.OID && len(saved.Selected) <= 1
+		case "comparison":
+			return (q.kind == "compare" || len(saved.Selected) == 2) && saved.Comparison.Old == location.Old && saved.Comparison.New == location.New
+		case "line":
+			if location.Old == location.New {
+				return saved.Mode == 1 && saved.CurrentPath == location.Path && saved.SourceRev == location.New
 			}
+			return saved.CurrentPath == location.Path && saved.Comparison.Old == location.Old && saved.Comparison.New == location.New && saved.Preview == 0
 		}
-	}
+		return false
+	})
 	if dest == nil {
 		return false
 	}
-	plan, err := a.preparePageOpen(s, v.origin, pageOpenPlan{destination: dest, activate: true})
-	if err != nil {
-		a.commands.active.fail("invalid_target", err.Error())
-		return true
-	}
-	before := a.lifecycleValue(s, v.origin, v.origin.repo, "reading")
-	after := a.lifecycleValue(s, dest, dest.repo, "activated")
-	a.publishReadLifecycle(a.commands.active, "page.activated", before, after, func() {
-		plan.install()
-		view := dest.collaborationValue()
-		view.Thread = strings.TrimPrefix(v.args.Target, "thread:")
-		if location.Kind == "line" {
-			if view.Expanded == nil {
-				view.Expanded = make(map[string]bool)
-			}
-			view.Expanded[anchorEditor(loc.anchor)] = true
-			a.revealCommentLine(dest, location.Side, location.Line)
-		} else {
-			view.Open = true
+	a.whenReadingReady(v, dest, func() {
+		if !matchesCommentContent(dest, location) {
+			a.commands.active.fail("source_changed", a.tr("原代码版本已变化"))
+			return
 		}
-		dest.installCollaborationView(view)
+		side, line := "", 0
+		if location.Kind == "line" {
+			side, line = location.Side, location.Line
+			if location.Old == location.New && location.Worktree == "" {
+				side = "source"
+			}
+		}
+		a.activateReadingTarget(v, dest, side, line)
 	})
 	return true
+}
+
+func matchesCommentContent(q *page, location collaboration.Anchor) bool {
+	if location.Kind != "line" {
+		return sameCollaborationAnchor(collaborationAnchor(q), location)
+	}
+	if location.Worktree == "" && location.Old == location.New && fixedFileRevision(location.New) {
+		return q.preview == 1 && q.hasSource() && q.sourceRev == location.New && q.sourcePath == location.Path && location.Context != "" &&
+			cliSourceLineHash(q.bodyDocumentValue().Values().Source, location.Line, location.EndLine) == location.Context
+	}
+	if q.preview != 0 || !q.hasDiff() || q.currentPath != location.Path {
+		return false
+	}
+	fresh, err := collaborationLineAnchor(q, location.Side, location.Line, location.EndLine)
+	if err != nil {
+		return false
+	}
+	if location.Worktree != "" {
+		return fresh.Worktree == location.Worktree && fresh.Source == location.Source && fresh.Context == location.Context
+	}
+	return sameCollaborationAnchor(fresh, location)
+}
+
+// Install discussion state inside the same page.activated receipt as the cursor.
+func installReadingComment(v *readLifecycleIntent, dest *page) {
+	anchor := v.commentLocation.anchor
+	view := dest.collaborationValue()
+	view.Thread = strings.TrimPrefix(v.args.Target, "thread:")
+	if anchor.Kind == "line" {
+		if view.Expanded == nil {
+			view.Expanded = make(map[string]bool)
+		}
+		view.Expanded[anchorEditor(anchor)] = true
+	} else {
+		view.Open = true
+	}
+	dest.installCollaborationView(view)
 }

@@ -99,8 +99,19 @@ func (a *App) recentPageStates(s *session) []UIRecentPageState {
 func (a *App) openRecentPage(e *uiCommandExecution, s *session, target navVisit) {
 	if p := recentPageMatch(s, target); p != nil {
 		cancelResultOpen(s)
-		a.activateLifecyclePage(s, p)
+		a.activateRecentReader(e, p, target)
 		return
 	}
 	a.rebuildRecentTypedPage(e, s, target)
+}
+
+func (a *App) activateRecentReader(e *uiCommandExecution, p *page, target navVisit) {
+	v := e.lifecycle
+	a.whenReadingReady(v, p, func() {
+		if recentPageMatch(v.owner, target) != p {
+			e.fail("target_changed", a.tr("页面目标已变化，请重新选择"))
+			return
+		}
+		a.activateLifecyclePage(v.owner, p)
+	})
 }

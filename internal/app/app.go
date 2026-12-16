@@ -362,6 +362,7 @@ type page struct {
 	sidebarRowsProjection                sidebarRowsProjection
 	filterCollapsed                      map[string]bool
 
+	singlePath                               string // Empty for an unrestricted comparison or tree.
 	fileListPartial                          bool
 	fileStatisticsError                      string // optional only-file tree metadata; runtime only
 	externalDirty                            bool

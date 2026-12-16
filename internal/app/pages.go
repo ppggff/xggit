@@ -1,7 +1,6 @@
 package app
 
 import (
-	"bytes"
 	"context"
 	"path/filepath"
 
@@ -97,90 +96,17 @@ func (a *App) refreshPage(e *uiCommandExecution, s *session, p *page) {
 	})
 }
 
-// Only fixed reading targets opt in. Editable searches and explicit new
-// tabs keep independent drafts even when their labels happen to match.
-func (a *App) matchingReadingPage(s *session, candidate *page, content *fileContent) *page {
-	v := a.commands.active.lifecycle
-	if v == nil || v.owner != s || !a.canActivateDestination(v) || !v.originGuard.matches(a.liveOpenPageGuard(s, v.origin)) {
-		return nil
-	}
-	want := pageIdentityFor(candidate)
-	if want.key == "" {
-		return nil
-	}
-	var match *page
-	for _, tab := range s.pages.All() {
-		if tab.kind != candidate.kind || tab.repo.Location() != candidate.repo.Location() ||
-			tab.repo.Identity() != candidate.repo.Identity() || tab.restoreIdentity != nil {
-			continue
-		}
-		if content != nil {
-			if matchesReadingContent(tab, candidate, content) {
-				if tab == s.current() {
-					return tab
-				}
-				if match == nil {
-					match = tab
-				}
-			}
-			continue
-		}
-		if tab.kind == "file" {
-			q := tab.query
-			if q.Text != "" || q.Since != "" || q.Until != "" || len(q.Filters) != 0 || len(q.Exact) != 0 || len(q.Tips) != 1 {
-				continue
-			}
-		}
-		if tab.kind == "compare" {
-			if candidate.comparison.Old != "" {
-				// A validated comparison list must not land on a single-file subset.
-				if candidate.files != nil && (tab.restore != nil || tab.detailJob.busy || len(tab.files) != len(candidate.files)) {
-					continue
-				}
-				pair, _, paired := tab.comparisonListPair()
-				if paired && pair == candidate.comparison && tab.scope == candidate.scope && tab.mode == 0 {
-					return tab
-				}
-				continue
-			}
-			if tab.mode != candidate.mode || (tab.file.Mode == "160000") != (len(candidate.files) == 1 && candidate.files[0].Mode == "160000") {
-				continue
-			}
-		}
-		got := pageIdentityFor(tab)
-		if got.key == want.key && got.path == want.path {
-			return tab
-		}
-	}
-	return match
-}
-
-// A prepared file has a narrower identity than a pinned comparison. Search
-// uses {New: oid} and file open uses {Old: oid, New: oid} for the same blob.
-// A mutable diff cannot be validated by comparing just one side's bytes.
-func matchesReadingContent(tab, candidate *page, content *fileContent) bool {
-	if tab.restore != nil || tab.restoreDetail != nil || tab.fileJob.busy || tab.detailJob.busy ||
-		tab.comparisonInspection != nil || tab.mode != candidate.mode || tab.scope != candidate.scope ||
-		tab.currentPath != candidate.currentPath || tab.sourceRev != content.revision || tab.sourcePath != content.path ||
-		tab.detailsHidden || tab.largeFile || tab.body == nil {
-		return false
-	}
-	if candidate.mode == 1 {
-		single := func(c gitread.Comparison) bool { return c.New == content.revision && (c.Old == "" || c.Old == c.New) }
-		if !single(tab.comparison) || !single(candidate.comparison) || !tab.hasSource() || tab.preview != 1 {
-			return false
-		}
-	} else if !candidate.comparison.Fixed() || tab.comparison != candidate.comparison ||
-		tab.file.OldPath != candidate.file.OldPath || tab.side != candidate.side || !tab.hasDiff() || tab.preview != 0 {
-		return false
-	}
-	return bytes.Equal(tab.raw, content.raw)
-}
-
 // Return true only when the caller needs to start a new page's initial read.
 func (a *App) addReadingPage(s *session, candidate *page) bool {
 	if existing := a.matchingReadingPage(s, candidate, nil); existing != nil {
-		a.activateLifecyclePage(s, existing)
+		v := a.commands.active.lifecycle
+		a.whenReadingReady(v, existing, func() {
+			if !sameReadingTarget(existing, candidate, nil) {
+				a.commands.active.fail("target_changed", a.tr("页面目标已变化，请重新选择"))
+				return
+			}
+			a.activateLifecyclePage(s, existing)
+		})
 		return false
 	}
 	return a.addPage(s, candidate)

@@ -185,7 +185,7 @@ def test_source(source, env, channel):
         run("./scripts/go.sh", "test", "./cmd/releasectl", "./internal/commandaudit",
             "./internal/buildinfo", "./internal/updatesui", "./internal/updatesview", "./internal/updateexec", "./internal/selfupdate", cwd=source, env=env)
     run("./scripts/go.sh", "test", "./internal/app", "-run",
-        "Test(ReviewedCommandRoutes|NavigatorKindsHaveStableCommandMappings|UpdatesUICheckUsesActualOfferAndFailureWithoutQueryExecution|About.*)$",
+        "Test(EnglishCatalogCoversExplicitKeys|ReviewedCommandRoutes|NavigatorKindsHaveStableCommandMappings|UpdatesUICheckUsesActualOfferAndFailureWithoutQueryExecution|About.*)$",
         cwd=source, env=env)
     run("./scripts/go.sh", "run", "./scripts/command-contracts", cwd=source, env=env)
     run(sys.executable, "scripts/test-release-profile.py", cwd=source, env=env)

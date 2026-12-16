@@ -34,6 +34,12 @@ func TestObjectFileBatchAndByteReads(t *testing.T) {
 		req.Arguments, _ = json.Marshal(r)
 		return a.queryAutomation(t.Context(), req)
 	}
+	patch := contextData(t, query(automation.ObjectRequest{Action: "read", URI: "xggit://git/diff/raw?old=HEAD%5E&new=HEAD"}))
+	for _, action := range patch["actions"].([]any) {
+		if action == "open" {
+			t.Fatal("binary patch advertised a text reader")
+		}
+	}
 	b := &automation.ByteRange{Offset: 0, Length: 8, Format: "hex"}
 	raw := contextData(t, query(automation.ObjectRequest{Action: "read", URI: "xggit://git/blob/raw", Bytes: b}))
 	s := raw["source"].(map[string]any)

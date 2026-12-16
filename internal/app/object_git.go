@@ -466,8 +466,12 @@ func (p *objectGitPlan) read(ctx context.Context) (objectData, error) {
 				return nil, err
 			}
 		}
+		binaryPatch := false
 		if g.Patch {
 			raw := string(src.PatchData)
+			// Git emits a binary notice outside hunks. Its text is readable,
+			// but the corresponding file cannot be opened as a text reader.
+			binaryPatch = strings.Contains(raw, "\nBinary files ") || strings.Contains(raw, "\nGIT binary patch\n")
 			src.PatchData = nil
 			lines := strings.SplitAfter(raw, "\n")
 			if lines[len(lines)-1] == "" {
@@ -491,7 +495,7 @@ func (p *objectGitPlan) read(ctx context.Context) (objectData, error) {
 		if g.Path == "" && kind == "diff" {
 			p.source = src.RootRef
 		}
-		if p.source != nil {
+		if p.source != nil && !binaryPatch {
 			data["actions"] = []string{"read", "open", "resolve"}
 		}
 		data["source"] = src

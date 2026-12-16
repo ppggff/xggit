@@ -49,6 +49,18 @@ func (a *App) beginCachedFixedFileRestore(e *uiCommandExecution, cached *page) e
 	if !a.fixedFileFence(v) {
 		return fmt.Errorf("版本文件上下文已变化，请重新加载")
 	}
+	if readingJob(cached) != nil {
+		a.whenReadingReady(e.lifecycle, cached, func() {
+			if !primaryPageReady(cached) || recentPageMatch(v.owner, v.target) != cached {
+				e.fail("target_changed", a.tr("页面目标已变化，请重新选择"))
+				return
+			}
+			if err := a.publishFixedFileNavigation(e, cached, false); err != nil {
+				a.commandContentFailure(err)
+			}
+		})
+		return nil
+	}
 	if !a.allowCommentPublication(v.owner, cached) {
 		return fmt.Errorf("评论输入尚未交接")
 	}

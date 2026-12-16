@@ -88,7 +88,7 @@ xggitctl ui state --lines 3-3 --json
 
 `history latest` 重新读取主历史已应用的范围、排序和筛选，选中第一条。`history head` 按当前工作树 HEAD 定位，可能在筛选外。`history` 只回主历史，`page top` 只滚动。`history next/prev` 在当前已加载列表内移动。`history list --unfiltered --ref HEAD` 可独立调查当前分支。`compare OLD NEW` 打开比较，`file next/prev` 移动文件选择。
 
-即使重启后停留在文件或 Blame 页面，也可以直接执行 `history latest`、`history head` 或 `history select REV`。`file open` 和 `compare OLD NEW --path PATH` 会复用同工作树中已核实的相同阅读目标。指定行号时跳转，省略时保留阅读位置。删除的文件请指定 `--side old`。用 `ui state --json` 核对 `page` 和 `displayedTarget`。
+即使重启后停留在文件或 Blame 页面，也可以直接执行 `history latest`、`history head` 或 `history select REV`。`file open` 和 `compare OLD NEW --path PATH` 会复用同工作树中已核实的相同阅读目标。指定行号时跳转，省略时保留阅读位置。休眠标签会按需加载。单文件页在重启后仍只列出该文件，查看完整清单可使用不带 `--path` 的 `compare OLD NEW`。纯改名可用 `--side old` 或 `--side new` 查看对应版本的源码。删除的文件请指定 `--side old`。用 `ui state --json` 核对 `page` 和 `displayedTarget`。
 
 `ui state --include files` 返回文件栏的 `sort`（`default`、`name`、`name-desc`）、`foldersFirst`、`layout` 和 `filter`。默认顺序、名称排序和文件夹优先下，`file list`、`file next` 和 `file prev` 遵循文件栏的排列。只列出符合过滤的已加载文件，折叠目录内已加载的文件仍参与。路径列表按完整路径排序，暂时忽略文件夹优先。
 

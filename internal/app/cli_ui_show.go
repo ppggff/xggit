@@ -312,7 +312,7 @@ func (a *App) applyCLIShow(v *readLifecycleIntent) error {
 					e.fail("input_pending", a.tr("输入尚未交接"))
 					return
 				}
-				d.arrived = a.installCLIShow(v, snapshot)
+				a.installCLIShow(v, snapshot)
 			}, nil
 		})
 	return nil
@@ -410,16 +410,27 @@ func readCLIShow(ctx context.Context, reader fileContentReader, binding *gitread
 	}
 	v.content, err = reader.read(ctx, repo, detailread.FileRequest{Comparison: v.comparison, Mode: v.bodyMode, Side: readSide, Scope: v.scope,
 		File: v.f, Limit: gitread.MaxBlob, Strict: true})
-	if err == nil && (v.content == nil || v.content.large || v.content.noticeOnly || (v.bodyMode == 0 && !v.content.model.HasPatch()) || (v.bodyMode == 1 && !v.content.model.HasSource())) {
-		return v, fmt.Errorf("target_unavailable")
+	if err != nil {
+		return v, err
 	}
-	if err == nil && source.ContentDigest != "" && collaboration.Hash(string(v.content.raw)) != source.ContentDigest {
+	if v.content == nil || v.content.large || v.content.noticeOnly {
+		return v, cliTodoError("target_unavailable", "target_unavailable")
+	}
+	// A pure rename or mode change has no text hunks. Keep the comparison
+	// and selected side, using the same source preview as manual selection.
+	if v.bodyMode == 0 && !v.content.model.HasPatch() && v.line > 0 {
+		return v, cliTodoError("target_changed", "target_changed")
+	}
+	if !v.content.model.HasSource() && (v.bodyMode != 0 || !v.content.model.HasPatch()) {
+		return v, cliTodoError("target_unavailable", "target_unavailable")
+	}
+	if source.ContentDigest != "" && collaboration.Hash(string(v.content.raw)) != source.ContentDigest {
 		return v, cliTodoError("source_changed", "source_changed")
 	}
 	return v, err
 }
 
-func (a *App) installCLIShow(plan *readLifecycleIntent, v cliShowSnapshot) string {
+func (a *App) installCLIShow(plan *readLifecycleIntent, v cliShowSnapshot) {
 	title := a.tr("代码位置")
 	if v.f.Path != "" {
 		title = path.Base(v.f.Path)
@@ -429,6 +440,7 @@ func (a *App) installCLIShow(plan *readLifecycleIntent, v cliShowSnapshot) strin
 	p.primaryReady, p.mode, p.comparison, p.commit, p.fullContext = true, v.bodyMode, v.comparison, v.commit, v.line > 0
 	p.files, p.scope = v.files, v.scope
 	if v.content != nil {
+		p.singlePath = v.f.Path
 		p.files = []gitread.File{v.f}
 		p.buildTree()
 		setFileIdentity(p, v.f)
@@ -438,5 +450,5 @@ func (a *App) installCLIShow(plan *readLifecycleIntent, v cliShowSnapshot) strin
 	} else {
 		p.buildTree()
 	}
-	return a.openPreparedReading(plan, p, v.content, v.side, v.line)
+	a.openPreparedReading(plan, p, v.content, v.side, v.line)
 }

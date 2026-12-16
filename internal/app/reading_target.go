@@ -9,30 +9,35 @@ import (
 
 // Search results and explicit source requests arrive with validated content.
 // Match before installing it so a hit keeps the live reader and its resources.
-func (a *App) openPreparedReading(v *readLifecycleIntent, candidate *page, content *fileContent, side string, line int) string {
+func (a *App) openPreparedReading(v *readLifecycleIntent, candidate *page, content *fileContent, side string, line int) {
 	if dest := a.matchingReadingPage(v.owner, candidate, content); dest != nil {
-		if a.activateReadingTarget(v, dest, side, line) {
-			return dest.id
-		}
-		return ""
+		a.whenReadingReady(v, dest, func() {
+			if !sameReadingTarget(dest, candidate, content) || content != nil && !matchesReadingContent(dest, candidate, content) {
+				a.commands.active.fail("source_changed", a.tr("原代码版本已变化"))
+				return
+			}
+			if a.activateReadingTarget(v, dest, side, line) && v.cliShow != nil {
+				v.cliShow.arrived = dest.id
+			}
+		})
+		return
 	}
 	if content != nil {
 		content.install(a, candidate)
 		position, ok := a.planReadingPosition(candidate, side, line)
 		if !ok {
 			stopPreviewResources(candidate)
-			return ""
+			return
 		}
 		position.install(candidate)
 	}
 	if !a.addPage(v.owner, candidate) {
 		stopPreviewResources(candidate)
-		return ""
+		return
 	}
-	if !a.foregroundPage(v.owner, candidate) {
-		return ""
+	if v.cliShow != nil && a.foregroundPage(v.owner, candidate) {
+		v.cliShow.arrived = candidate.id
 	}
-	return candidate.id
 }
 
 // Activate and reveal in a single receipt. An omitted line preserves
@@ -55,7 +60,18 @@ func (a *App) activateReadingTarget(v *readLifecycleIntent, dest *page, side str
 	}
 	return a.publishReadLifecycle(a.commands.active, "page.activated", before, after, func() {
 		plan.install()
+		if side != "" {
+			dest.detailsHidden = false
+			if side == "source" || !dest.hasDiff() {
+				dest.preview = 1
+			} else {
+				dest.preview = 0
+			}
+		}
 		position.install(dest)
+		if v.commentLocation != nil {
+			installReadingComment(v, dest)
+		}
 	})
 }
 

@@ -1,5 +1,15 @@
 # 验证与已知问题
 
+## 阅读页恢复、文件范围与无文本块比较
+
+**真实 Git 集成。** `TestReadingTargetRestoresInPlace` 通过工作区编解码验证单文件、比较两侧与整页恢复。`TestReadingTargetWaitsWithoutStealingFocus` 覆盖已有读取、取消等待及切走后禁止抢焦点。`TestReadingTargetSeparateScopes` 在完整比较已选中同一文件时检查两个方向的打开。`TestReadingTargetRestoresComment`、`TestReadingTargetRecentRebuild`、`TestReadingTargetFixedPageJoinsRestore` 分别覆盖评论行、最近记录、文件历史及 Blame。`TestCLIShowPureRename` 检查纯改名两侧与重启复用。`TestObjectFileBatchAndByteReads` 检查二进制补丁的可用动作。
+
+**发布检查。** 测试渠道在同一次应用测试中执行 `TestEnglishCatalogCoversExplicitKeys`、命令路由及关于面板回归。原生验收需使用同一仓库、提交和路径，核对退出前后标签 ID、文件清单和实际视口。
+
+**macOS 原生验收。** 在独立测试渠道从 0.1.9 build 10 升到 0.1.10 build 11，使用随包 CLI 和临时 Git 仓库完成 10 次窗口重启。休眠文件页复用原标签并保留第 72 行，指定第 11 行后再重启仍可见。单文件清单始终只有一项，完整比较保留 231 项。改名相似度 100% 的文件可从读取地址打开并分别查看新旧源码。旧侧刷新、重启、再次打开均保持旧侧。回退后旧程序、CLI 摘要、设置和工作区恢复。
+
+**恢复时序。** `TestRevisitColdRecentLoadsExistingPageWithoutReplaying` 检查完成前保持原页、完成后只激活一次，切走再返回时旧请求不能抢回焦点。`TestVersionFilesFormalFailedOrLoadingEmptyCacheRequiresPrimaryRead` 用真实快照读取验证后来的请求沿用原任务，首次失败的空页仍需成功读取才能激活。
+
 ## 主历史按需恢复和阅读页复用
 
 **真实 Git 回归。** `TestLocationFromRestoredReader` 安装后台主历史快照并保持 Blame 在前台，验证筛选首条、HEAD、父提交、筛选外、目标不存在、切页和取消。`TestCLIShowReusesExactReadingTarget` 覆盖源码与搜索结果跨入口复用、中文路径、行号、不同提交、Diff 侧别和方向、单文件与完整列表。

@@ -1,5 +1,11 @@
 # 功能状态与命令约定
 
+## 单文件目标和延迟恢复
+
+`ui.show`、`search.open` 打开的单文件范围属于标签，工作区保存为可选的 `SinglePath`。默认空值，旧工作区沿用原范围。刷新、切页和重启保留该路径；完整比较仍可在不同文件间导航。最近记录对限定路径的比较保存侧别。无新增应用设置。只恢复已保存的目标和阅读位置，不重放打开、定位或发表评论。
+
+`comment.locate`、`file.history`、`file.blame` 和 `navigation.recent.open` 命中正在恢复的页面时协调读取。核对版本、路径或评论上下文后才激活，失败和取消时保留原前台。用 `ui state` 的 `page`、`readiness`、`displayedTarget`，以及 `file list --all` 的 `total` 和 `items[].selected` 检查页面、文件范围及版本。
+
 ## 休眠主历史和文件定位
 
 `history.latest` 和自动化的 `history.locate` 可以从其他标签直接读取尚未恢复的主历史。`history.select` 安装实际选中提交。失败、取消或用户切走时不接管前台。筛选、查询和所选提交属于历史页，重启按快照恢复，不重新执行定位。只读查询不激活标签。

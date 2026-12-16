@@ -13,7 +13,7 @@ func pageRestoreSource(r *Report, rel string, file *ast.File) {
 	const owner = "internal/app/page_restore_read.go"
 	allowed := map[string][]string{
 		"maintainPageRestores":           {"internal/app/workspace_state.go:beginWorkspaceFrame"},
-		"readRestoredPage":               {"internal/app/workspace_commands.go:applyWorkspace", "internal/app/read_lifecycle.go:activateLifecyclePage", owner + ":maintainPageRestores"},
+		"readRestoredPage":               {"internal/app/workspace_commands.go:applyWorkspace", "internal/app/read_lifecycle.go:activateLifecyclePage", "internal/app/reading_reuse.go:whenReadingReady", owner + ":maintainPageRestores"},
 		"restoreCommandPage":             {"internal/app/catalog_activation_commands.go:applyCatalogActivation", "internal/app/catalog_activation_commands.go:installCatalogActivation", "internal/app/catalog_reload_commands.go:beginCatalogReloadReading", "internal/app/undo_commands.go:applyUndoReplay", "internal/app/fixed_file_commands.go:beginCachedFixedFileRestore", "internal/app/navigation.go:applyVisit", "internal/app/app.go:switchWorktree", "internal/app/pages.go:refreshPage"},
 		"snapshotReadResources":          {"internal/app/external_observation.go:maintainExternalReads", "internal/app/external_observation.go:readExternalPage", "internal/app/directory_derived_read.go:maintainDirectoryReads", "internal/app/comparison_history.go:maintainComparisonHistoryRead", owner + ":readRestoredPage", owner + ":restoreCommandPage", "internal/app/repository_snapshot_read.go:readRepositorySnapshot"},
 		"beginPageRestore":               {owner + ":readRestoredPage", owner + ":restoreCommandPage"},

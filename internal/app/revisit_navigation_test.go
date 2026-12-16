@@ -182,39 +182,48 @@ func TestRevisitColdTrailCompletionKeepsNewFocus(t *testing.T) {
 }
 
 func TestRevisitColdRecentLoadsExistingPageWithoutReplaying(t *testing.T) {
-	a, origin, wait := readingFixture(t)
-	v := typedRecentFixture(t, a, "tag")
-	s := a.current()
-	readRun(t, a, wait, "navigation.recent.open", uiCommandArgs{Target: recentPageID(v)})
-	loaded := s.current()
-	if loaded.tag == nil {
-		t.Fatal("fixture did not read tag")
-	}
-	saved := capturePage(loaded)
-	readRun(t, a, wait, "page.activate", uiCommandArgs{Page: origin.id})
-	cold := newPage(origin.repo, loaded.title, loaded.kind)
-	applyPageInputs(cold, saved)
-	cold.restore = &saved
-	s.pages.Replace(s.pages.IndexOf(loaded), cold)
-	q := fileSelectionQueue(a)
-	r := a.ExecuteUICommand(a.pageExportRequest("navigation.recent.open", uiCommandArgs{Target: recentPageID(v)}))
-	if r.Status != "completed" || len(presentationFacts(r, "page.activated")) != 1 || s.current() != cold || s.pages.Len() != 2 || !cold.historyJob.busy {
-		t.Fatal("cold recent did not activate exact page and start snapshot read", r.Status, s.current().kind, s.pages.Len())
-	}
-	readRun(t, a, wait, "page.activate", uiCommandArgs{Page: origin.id})
-	before := string(navigationJSON(t, a))
-	commandCount := len(a.commands.order)
-	timeout := time.After(10 * time.Second)
-	for cold.tag == nil {
-		select {
-		case apply := <-q:
-			apply()
-		case <-timeout:
-			t.Fatal("cold tag did not restore in background", cold.historyJob.err)
-		}
-	}
-	if cold.tag.OID != v.PageTarget.Revision || s.current() != origin || len(a.commands.order) != commandCount || string(navigationJSON(t, a)) != before {
-		t.Fatal("late cold read changed focus, history or MRU")
+	for _, route := range []string{"complete", "switch"} {
+		t.Run(route, func(t *testing.T) {
+			a, origin, wait := readingFixture(t)
+			v := typedRecentFixture(t, a, "tag")
+			s := a.current()
+			readRun(t, a, wait, "navigation.recent.open", uiCommandArgs{Target: recentPageID(v)})
+			loaded := s.current()
+			if loaded.tag == nil {
+				t.Fatal("fixture did not read tag")
+			}
+			saved := capturePage(loaded)
+			readRun(t, a, wait, "page.activate", uiCommandArgs{Page: origin.id})
+			cold := newPage(origin.repo, loaded.title, loaded.kind)
+			applyPageInputs(cold, saved)
+			cold.restore = &saved
+			s.pages.Replace(s.pages.IndexOf(loaded), cold)
+			q := fileSelectionQueue(a)
+			r := a.ExecuteUICommand(a.pageExportRequest("navigation.recent.open", uiCommandArgs{Target: recentPageID(v)}))
+			if r.Status != "accepted" || len(presentationFacts(r, "page.activated")) != 0 || s.current() != origin || s.pages.Len() != 2 || !cold.historyJob.busy {
+				t.Fatal("cold recent moved focus before snapshot read", r.Status, s.current().kind, s.pages.Len())
+			}
+			if route == "switch" {
+				readRun(t, a, waitReadQueue(a, q, t), "todo.open", uiCommandArgs{})
+				readRun(t, a, waitReadQueue(a, q, t), "page.activate", uiCommandArgs{Page: origin.id})
+			}
+			before := string(navigationJSON(t, a))
+			commandCount := len(a.commands.order)
+			done := waitReadLifecycle(t, a, q, r)
+			for readingJob(cold) != nil {
+				fileSelectionApply(t, q)
+			}
+			if cold.tag == nil || cold.tag.OID != v.PageTarget.Revision || len(a.commands.order) != commandCount {
+				t.Fatal("restoration lost the tag or replayed a command")
+			}
+			if route == "complete" {
+				if done.Status != "completed" || len(presentationFacts(done, "page.activated")) != 1 || s.current() != cold || s.pages.Len() != 2 {
+					t.Fatal("restored tag was not activated exactly once", done.Status, done.Error)
+				}
+			} else if done.Status == "completed" || len(presentationFacts(done, "page.activated")) != 0 || s.current() != origin || string(navigationJSON(t, a)) != before {
+				t.Fatal("late cold read changed focus, history or MRU", done.Status)
+			}
+		})
 	}
 }
 

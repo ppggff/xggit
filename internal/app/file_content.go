@@ -52,6 +52,13 @@ func (v *fileContent) install(a *App, p *page) {
 	}
 	p.raw, p.body, p.diffHeaders = v.raw, v.model, v.diffHeaders
 	a.configurePageDiff(p)
+	// Freshly reconstructed readers start on the requested file side.
+	// A saved reading pose, when present, is applied below.
+	if p.singlePath != "" && p.side == 1 && p.hasDiff() {
+		pose := p.body.Reading()
+		pose.Diff.OldActive = true
+		p.body.Install(pose)
+	}
 	setLoadedFileStats(p, v.stats)
 	p.toc = v.toc
 	a.installMarkdownRead(p, v.repo, v.revision, v.path, v.binding, v.toc)

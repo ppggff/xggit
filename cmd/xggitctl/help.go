@@ -46,7 +46,7 @@ func objectHelp(lang string) string {
   compare OLD NEW [--path PATH] [--side old|new --lines N-M]
     ` + text("工作区比较需指定 --path，查看整个工作区用 workspace。", "Working comparisons require --path. Use workspace for the whole working tree.") + `
   file select PATH | file next | file prev | file open PATH --rev REV [--line N]
-    ` + text("相同阅读目标可复用已有页，省略行号保留阅读位置。", "Matching readers can be reused. Omit the line to keep the reading position.") + `
+    ` + text("相同目标按需恢复原页，省略行号保留位置。单文件范围在重启后保留。", "Matching tabs load on demand. Omit the line to keep your position. Single-file tabs keep their scope after restart.") + `
   open URI | ui open URI | ui result OPERATION_ID
   ui show REF --wait
   mark URI [--label TEXT]      ` + text("标记当前展示的文件或差异行", "Mark a line range in the displayed file or diff") + `

@@ -193,7 +193,7 @@ func (a *App) openMatchedFile(v *readLifecycleIntent, hit gitread.Match) error {
 		}
 		return func() {
 			q := newPage(r, "文件 · "+filepath.Base(hit.Path), "compare")
-			q.mode = 1
+			q.mode, q.singlePath = 1, hit.Path
 			q.comparison = comp
 			q.scope = scope
 			q.files = []gitread.File{{Path: hit.Path}}

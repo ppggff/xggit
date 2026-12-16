@@ -49,7 +49,10 @@ func recentTypedRebuildReason(v navVisit) string {
 		if !fixedFileRevision(c.New) || c.Old != "" && !fixedFileRevision(c.Old) || c.Old == "" && !safeRecentPath(t.Path) {
 			return "最近页面的版本或路径无效"
 		}
-		target = buildPageTarget(&page{kind: "compare", comparison: c, currentPath: t.Path})
+		if t.Path != "" && !safeRecentPath(t.Path) || t.Side < 0 || t.Side > 1 || t.Side != 0 && t.Path == "" {
+			return "最近页面的版本或路径无效"
+		}
+		target = buildPageTarget(&page{kind: "compare", comparison: c, currentPath: t.Path, singlePath: t.Path, side: t.Side})
 	case "search":
 		if t.Revision == "WORKTREE" || t.Revision == "INDEX" {
 			return "工作区目标暂不支持从最近记录重建"
@@ -99,7 +102,7 @@ func (a *App) rebuildRecentTypedPage(e *uiCommandExecution, s *session, v navVis
 				return
 			}
 			if p := recentPageMatch(s, v); p != nil {
-				a.activateLifecyclePage(s, p)
+				a.activateRecentReader(e, p, v)
 				return
 			}
 			p := newPage(fresh, "", v.PageKind)
@@ -188,7 +191,7 @@ func (a *App) readRecentTypedPage(ctx context.Context, r *gitread.Repo, t *navPa
 	var files []gitread.File
 	var err error
 	title := ""
-	if comp.Old == "" {
+	if comp.Old == "" || comp.Old == comp.New && t.Path != "" {
 		mode = 1
 		var f gitread.File
 		f, err = r.FileEntry(ctx, comp.New, t.Path)
@@ -198,13 +201,20 @@ func (a *App) readRecentTypedPage(ctx context.Context, r *gitread.Repo, t *navPa
 		title = "文件 · " + filepath.Base(t.Path)
 	} else {
 		files, err = r.Changes(ctx, comp)
+		if err == nil && t.Path != "" {
+			i := slices.IndexFunc(files, func(f gitread.File) bool { return f.Path == t.Path })
+			if i < 0 {
+				return nil, fmt.Errorf("页面目标已变化，请重新选择")
+			}
+			files = []gitread.File{files[i]}
+		}
 	}
 	if err != nil {
 		return nil, err
 	}
 	var content *fileContent
 	if len(files) > 0 {
-		content, err = readFilePolicy(ctx, r, comp, mode, 0, "", false, files[0], gitread.MaxBlob, true, a)
+		content, err = readFilePolicy(ctx, r, comp, mode, t.Side, "", false, files[0], gitread.MaxBlob, true, a)
 		if err != nil {
 			return nil, err
 		}
@@ -214,6 +224,7 @@ func (a *App) readRecentTypedPage(ctx context.Context, r *gitread.Repo, t *navPa
 			title = "比较 · " + a.short(comp.Old) + " → " + a.short(comp.New)
 		}
 		p.title, p.comparison, p.mode, p.files = title, comp, mode, files
+		p.singlePath, p.side = t.Path, t.Side
 		p.buildTree()
 		if len(files) > 0 {
 			setFileIdentity(p, files[0])

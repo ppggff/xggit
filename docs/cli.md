@@ -76,7 +76,7 @@ Quote addresses in the shell and percent-encode special characters inside path s
 
 `history latest` selects the first commit in the refreshed, filtered main history. `history head` locates the worktree HEAD, which may fall outside those filters. `history` returns to main history and `page top` scrolls. `compare OLD NEW` opens a comparison. Use `file next` or `file prev` to step through files.
 
-After restarting on a file or Blame tab, run `history latest`, `history head` or `history select REV` directly. `file open` and `compare OLD NEW --path PATH` reuse a verified matching reader in the same worktree. Specify a line to jump or omit it to keep the reading position. Use `--side old` for a deleted file. Check `page` and `displayedTarget` with `ui state --json`.
+After restarting on a file or Blame tab, run `history latest`, `history head` or `history select REV` directly. `file open` and `compare OLD NEW --path PATH` reuse a verified matching reader in the same worktree. Specify a line to jump or omit it to keep the reading position. Matching tabs load on demand. A single-file tab keeps its scope across restarts. Omit `--path` from `compare OLD NEW` for the full list. For a rename without text edits, choose `--side old` or `--side new` to view the source. Use `--side old` for a deleted file. Check `page` and `displayedTarget` with `ui state --json`.
 
 `ui state --include files` reports `sort` (`default`, `name`, or `name-desc`), `foldersFirst`, `layout`, and `filter`. In every sort mode, including the default, `file list`, `file next`, and `file prev` follow the file pane order. The list includes loaded files matching the filter, even inside collapsed folders. The flat list sorts by full path and ignores the folders-first preference.
 
