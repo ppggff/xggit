@@ -111,6 +111,12 @@ func (p *page) filteredHistoryList(list historyListProjection, find workspacesna
 	return list
 }
 
+// A literal may still match loaded rows after the full scan was canceled.
+// Keep those highlights, but do not move the cursor on a rejected command.
+func (p *page) historyFindStepCanceled() bool {
+	return p.historyFind.Enabled && p.scan.stopped && !p.hasComparisonTable()
+}
+
 func (p *page) historyFindPlan(args uiCommandArgs) (before, after commandKernelPresentation, swap func(), stored *prefs, err error) {
 	swap = func() {}
 	if !p.hasCommitTable() {
@@ -211,8 +217,12 @@ func (p *page) historyFindPlan(args uiCommandArgs) (before, after commandKernelP
 	case (args.Mode == "locate" || args.Mode == "filter") && args.Query == nil && args.Direction == "":
 		next.Enabled = args.Mode == "locate"
 	case args.Direction != "" && (args.Mode == "" || !local && args.Mode == "step") && args.Query == nil && (old.Enabled || local):
+		if p.historyFindStepCanceled() {
+			err = &commandPreparationError{code: "search_canceled", message: "定位已取消，请重试或修改定位条件"}
+			return
+		}
 		hits := p.historyFindResults().hits
-		queueStep = !local && (args.Mode == "step" || len(hits) == 0) && p.historyIndex != nil && !p.scan.ready && !p.scan.stopped && p.scan.failure == "" && len(findTerms(old)) > 0
+		queueStep = !local && (args.Mode == "step" || len(hits) == 0) && p.historyIndex != nil && !p.scan.ready && p.scan.failure == "" && len(findTerms(old)) > 0
 		if !queueStep {
 			hit := listFindStep(hits, old.Current, args.Direction)
 			next.Current, row = hit.id, hit.row

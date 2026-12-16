@@ -287,3 +287,33 @@ func TestCanceledLocateSurvivesHistoryReads(t *testing.T) {
 		})
 	}
 }
+
+func TestCanceledLocateDisablesNavigation(t *testing.T) {
+	a, p, wait := readingFixture(t)
+	t.Cleanup(a.stopHistoryWake)
+	readRun(t, a, wait, "history.filters.clear", uiCommandArgs{})
+	readRun(t, a, wait, "history.find", uiCommandArgs{Mode: "set", Query: uiText("Reading Fixture")})
+	var view historyview.Values
+	tt := ui.NewTester(func(c *ui.Context) { view = a.projectHistory(c, a.current(), p).model.Values() }, 1000, 500)
+	check := func(canceled bool) {
+		t.Helper()
+		tt.Frame()
+		if len(view.Navigation) == 0 || view.Navigation[0].Disabled != canceled || view.Search.Disabled != canceled {
+			t.Fatalf("canceled=%t, control state: %+v %+v", canceled, view.Navigation, view.Search)
+		}
+		bound := 0
+		for _, b := range a.projectShortcuts().bindings {
+			if b.request.ID == "history.find" {
+				bound++
+			}
+		}
+		if canceled && (bound != 0 || view.Progress != "已取消" || view.ProgressAction.Disabled || view.ProgressAction.Key == "") || !canceled && bound != 2 {
+			t.Fatal("unexpected shortcut or retry state", bound, view.Progress, view.ProgressAction)
+		}
+	}
+	check(false)
+	readRun(t, a, wait, "history.find", uiCommandArgs{Mode: "cancel"})
+	check(true)
+	readRun(t, a, wait, "history.find", uiCommandArgs{Mode: "set", Query: uiText("First")})
+	check(false)
+}

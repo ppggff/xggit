@@ -273,7 +273,7 @@ func (a *App) projectHistory(c *ui.Context, s *session, p *page) historyFrame {
 			}
 		}
 		v.ClearQuery = f.control(f.tr("清除定位词"), "close", "history.find", uiCommandArgs{Query: uiText("")}, false, false)
-		canStep := count > 0 || !v.LocalSearch && p.historyIndex != nil && !p.scan.ready && p.scan.failure == "" && !p.scan.stopped && len(findTerms(findState)) > 0
+		canStep := !p.historyFindStepCanceled() && (count > 0 || !v.LocalSearch && p.historyIndex != nil && !p.scan.ready && p.scan.failure == "" && len(findTerms(findState)) > 0)
 		v.Search = f.control(f.tr("下一个命中"), "down", "history.find", uiCommandArgs{Direction: "next"}, !canStep, false)
 		v.Navigation = []historyview.Control{f.control(f.tr("上一个命中"), "up", "history.find", uiCommandArgs{Direction: "previous"}, !canStep, false)}
 	} else if p.query.Text != "" || len(p.query.Exact) > 0 {

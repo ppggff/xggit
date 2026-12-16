@@ -15,6 +15,6 @@
 - 用户要求展示时，先 ui state --include search,find --json。使用最新的 search.viewToken 作为 --if-view TOKEN。ui find set --expr '/message fix' --wait 后用 ui find next --wait 移动命中，选中提交另用 history select REV。ui filter set --expr '/author Alice' --wait 会改列表。
 - set 整体替换。ui filter add --expr '/author Bob' --join or --wait 追加，省略 --join 默认 AND。优先级依次为括号、NOT、AND、OR。ui find 和 ui filter 均支持 replace、remove、join、exclude、group、ungroup、negate-group、remove-group 和 clear。用 terms[].index（从 0 起）或 groups[].target。ui find convert 将定位和筛选取交集。
 - 回包的 mode 表示当前窗口模式，scope 表示 matchCount 的范围。定位期间执行 ui filter 会保留定位。加 --wait 等待重新扫描，检查 locateStatus，后续操作使用新的 viewToken。
-- 仅在 search.locate 或 search.filter 的 status 为 complete 后判断结果。超时重查状态，勿重放操作。view_changed 时重新核对页面。按需对相应模式执行 cancel 或 retry。search.background 独立报告补全进度，ui background pause|resume|retry|hide 只控制补全。
+- 仅在 search.locate 或 search.filter 的 status 为 complete 后判断结果。超时重查状态，勿重放操作。view_changed 时重新核对页面。按需对相应模式执行 cancel 或 retry。定位取消后，next 和 previous 返回 search_canceled，位置不变。先用 ui find retry --wait 或修改定位条件。search.background 独立报告补全进度，ui background pause|resume|retry|hide 只控制补全。
 
 更多命令见 xggitctl --help。

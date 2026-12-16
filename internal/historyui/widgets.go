@@ -75,7 +75,9 @@ func (p *pane) textField(c *ui.Context, v historyview.Values, name string, field
 		if !p.composing[name] {
 			if name == "query" {
 				if v.SyntaxHint == "" {
-					p.submitKey = v.Search.Key
+					if !v.Search.Disabled {
+						p.submitKey = v.Search.Key
+					}
 				} else if field.Value != "" && field.Value[len(field.Value)-1] != ' ' {
 					p.action(v, historyview.Edit, "", "query", field.Value+" ", "", "shortcut", false)
 					p.focusQuery = true
@@ -94,7 +96,7 @@ func (p *pane) textField(c *ui.Context, v historyview.Values, name string, field
 			switch {
 			case event.Key == ui.KeyEnter && event.Mods == ui.Cmd && v.LocateMode && v.SyntaxHint == "":
 				key = v.Pin.Key
-			case event.Key == ui.KeyEnter && event.Mods == ui.Shift && v.LocateMode && len(v.Navigation) > 0 && v.SyntaxHint == "":
+			case event.Key == ui.KeyEnter && event.Mods == ui.Shift && v.LocateMode && len(v.Navigation) > 0 && !v.Navigation[0].Disabled && v.SyntaxHint == "":
 				key = v.Navigation[0].Key
 			case event.Key == ui.KeyEscape && event.Mods == 0 && field.Value != "":
 				key = v.ClearQuery.Key

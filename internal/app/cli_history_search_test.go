@@ -140,10 +140,36 @@ func testCLIHistorySearchRoundTrip(t *testing.T, frames bool) {
 	if v.Ready || !strings.Contains(string(v.Data), `"incomplete":true`) || len(findTerms(p.historyFind)) != 1 || p.historyFind.Pinned != "" {
 		t.Fatal(string(v.Data), p.historyFind)
 	}
-	run("", "cancel", "", "", "")
-	if !p.scan.stopped || run("", "retry", "", "", "").Count != 1 {
-		t.Fatal("retry")
+	checkCanceled := func(literal bool) {
+		t.Helper()
+		stop := run("", "cancel", "", "", "")
+		if !p.scan.stopped || stop.Status != "canceled" || stop.Index != 0 || stop.Target != nil || literal && stop.Count != 1 {
+			t.Fatal("missing canceled state", stop)
+		}
+		original, serial, row, receipt, roots := p.historyFind, p.historyRevealSerial, p.historyRevealIndex, a.automation.ui.search, len(a.commands.order)
+		for _, direction := range []string{"next", "previous"} {
+			for _, ms := range []int{0, 5000} {
+				call("cli.ui.find", automation.UIRequest{View: stop.ViewToken, Find: &automation.UIFindRequest{Action: direction}}, ms, "search_canceled")
+			}
+			r := a.ExecuteUICommand(a.pageCommandRequest("history.find", string(commandArguments(uiCommandArgs{Direction: direction}))))
+			if r.Status != "rejected" || r.Error == nil || r.Error.Code != "search_canceled" {
+				t.Fatal("direct movement was not rejected", r.Status, r.Error)
+			}
+		}
+		if p.historyFind != original || p.historyRevealSerial != serial || p.historyRevealIndex != row || a.automation.ui.search != receipt || len(a.commands.order) != roots || a.historyWake != nil || p.scan.task.busy {
+			t.Fatal("rejected navigation changed the cursor, scroll, receipt or task")
+		}
+		retry := run("", "retry", "", "", "")
+		if retry.Status != "complete" || retry.Index != 0 || retry.Target != nil || retry.Count != 1 {
+			t.Fatal("retry", retry)
+		}
+		if step := run("", "next", "", "", ""); step.Index != 1 || step.Target == nil {
+			t.Fatal("retry did not enable navigation", step)
+		}
 	}
+	checkCanceled(true)
+	call("cli.ui.find", automation.UIRequest{Find: &automation.UIFindRequest{Action: "set", Expr: uiText("/message Second")}}, 0, "")
+	checkCanceled(false)
 	if run("", "add", "/message First", "", "or").Count != 2 || len(findTerms(p.historyFind)) != 2 {
 		t.Fatal("replayed append")
 	}

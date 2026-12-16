@@ -7403,8 +7403,8 @@
     },
     "internal/app/history_projection.go:*App.projectHistory": {
       "kind": "execution",
-      "digest": "7af25db532d45a4994e920ca05aea81b489a516b12b9328909604f7128505458",
-      "reason": "筛选状态由搜索框或通用阅读提示单处呈现。定位条件只借用与查询和索引匹配的不可变命中集合与预览块，不在投影中启动任务。"
+      "digest": "318b8bbbc3b437b2aa938a41a8797d851fa2a5ae6c9cb42353e79e12393d591f",
+      "reason": "筛选状态由搜索框或通用阅读提示单处呈现。定位条件只借用与查询和索引匹配的不可变命中集合与预览块，不在投影中启动任务。 取消定位时即使本地行还有命中也禁用前后跳转，保留重试和编辑控件。"
     },
     "internal/app/history_projection_details.go:*App.historyDetails": {
       "kind": "execution",
@@ -7613,8 +7613,8 @@
     },
     "internal/historyui/widgets.go:*pane.textField": {
       "kind": "component",
-      "digest": "14ec8a450d09c9e6f707693df1ae41533e50e669f82fee084bd49eaddb48f731",
-      "reason": "输入开头或表达式末尾的斜杠打开选择器。未完成的表达式不执行，光标定位只在草稿更新后消费一次。"
+      "digest": "7bc93d0c6d2e6014a3fb8fae7f380dccdfa1c251e443b6a15d02ca43390bafb7",
+      "reason": "输入开头或表达式末尾的斜杠打开选择器。未完成的表达式不执行，光标定位只在草稿更新后消费一次。 输入框回车和上移快捷键遵守按钮禁用状态，仍由原命令处理有效跳转。"
     },
     "internal/historyui/widgets.go:historySpans": {
       "digest": "cb442ed0fff127ccdf784a1fcafd5143aa7fed869e7191deac1d4848cb6e77d7",
@@ -10558,8 +10558,8 @@
     },
     "internal/app/keyboard_command_port.go:*App.projectShortcuts": {
       "kind": "execution",
-      "digest": "ab4140a4c77e56fed4dd5aba4b1fc6663a150be9e992c5ece982c54b2069a455",
-      "reason": "比较提交表格沿用历史焦点与命中导航命令，现有正文与面板焦点门禁继续生效。 快捷键绑定复用已编码的命令参数生成原有身份，仍绑定原页面、焦点及结果范围。调用路径与过期校验不变。"
+      "digest": "b263722a94ab59d985011c0fbd02bc9d7a87459e366a5eb9e5d559a7adf27ad8",
+      "reason": "比较提交表格沿用历史焦点与命中导航命令，现有正文与面板焦点门禁继续生效。 快捷键绑定复用已编码的命令参数生成原有身份，仍绑定原页面、焦点及结果范围。调用路径与过期校验不变。 当前普通历史定位取消时不绑定两个方向的 F3，不影响比较列表和编辑器。"
     },
     "internal/app/keyboard_command_port.go:*App.consumeShortcut": {
       "digest": "6b4b3e8d882ebe3c23c340ee238475c3506797448e7fa15c9a010ab0111ecabd",
@@ -12658,8 +12658,8 @@
     },
     "internal/app/list_find.go:*page.historyFindPlan": {
       "kind": "execution",
-      "digest": "9817530ae90a71b2ca319b5d41ee8abb1be45bc70fa83f67decd4a1c4e39b695",
-      "reason": "正式定位阅读发布负责排队已知摘要目标的正文读取，换方向先取消过期目标。保留 step 全量扫描及页面意图代次检查。 取消时撤销任务和旧结果，只保留取消条件，释放旧索引。重试、清空或修改定位条件时重置。"
+      "digest": "d70b10d838b6a34f1b91f95c79afc09aad7d2123178aa346ef3493c187b835b9",
+      "reason": "正式定位阅读发布负责排队已知摘要目标的正文读取，换方向先取消过期目标。保留 step 全量扫描及页面意图代次检查。 取消时撤销任务和旧结果，只保留取消条件，释放旧索引。重试、清空或修改定位条件时重置。 已取消的定位在计算跳转目标前以 search_canceled 拒绝，保留光标、滚动位置和回执。"
     },
     "internal/app/todo_list_find.go:*App.prepareTodoFind": {
       "digest": "d115ed87c41ed0b50a397617d83ebf296c9ca1e97f45e4935402c6c193a742fd",
