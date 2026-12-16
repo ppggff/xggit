@@ -8128,8 +8128,8 @@
     },
     "internal/filetreeui/view.go:*pane.filePrefix": {
       "kind": "component",
-      "digest": "892e1c3a323e3e51b26c80460c308b69a028ecf7d18b54a6deb3fc036d8958e2",
-      "reason": "仅构造原生 OutlineRow.Arrow 的缩进和命中区域，箭头和图标共同触发组件展开报告，不访问业务状态。"
+      "digest": "d4374f147c063ee7cb7ff9b09ad5a394a16319327d3c29d8030208d210f76f91",
+      "reason": "仅构造原生 OutlineRow.Arrow 的缩进和命中区域，箭头和图标共同触发组件展开报告，不访问业务状态。 箭头以 12 点居中绘制，保留原生展开区宽高、图标位置与语义事件。"
     },
     "internal/filetreeui/view.go:*pane.icon": {
       "digest": "6e21cf86a5aa57595cfd44d50c7a5be42421e4e9197628005486dd378dad5694",

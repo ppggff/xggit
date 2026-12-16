@@ -177,6 +177,11 @@ func TestFileTreeDisclosureHitArea(t *testing.T) {
 			}
 			tt.ClickAt(r.X+pos.x, r.Y+r.H/2+pos.y*((leaf.Y-r.Y)/2-2))
 			tt.Frame()
+			expanded, ok := tt.Find("src")
+			child, childOK := tt.Find("a.go")
+			if !ok || !childOK || expanded.X != r.X || expanded.Y != r.Y || child.X != r.X+14 {
+				t.Fatalf("disclosure alignment changed: closed=%v open=%v child=%v", r, expanded, child)
+			}
 			count := 0
 			for _, a := range actions {
 				if a.Kind == filetreeview.SelectFile {

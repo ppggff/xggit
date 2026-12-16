@@ -156,7 +156,8 @@ func (p *pane) filePrefix(c *ui.Context, r ui.OutlineRow) {
 	if p.values.Flat {
 		return
 	}
-	const indent, arrowSlot = 14, 22
+	const indent, arrowSlot, arrowSize = 14, 22, 12
+	const inset = (arrowSlot - arrowSize) / 2
 	start := float32(r.Depth)*indent + 1 - c.Theme().Space(2.5)
 	if !r.Branch {
 		r.Arrow().Width(arrowSlot).MarginStart(start)
@@ -164,7 +165,7 @@ func (p *pane) filePrefix(c *ui.Context, r ui.OutlineRow) {
 	}
 	pad := c.Theme().Space(1.5)
 	height := max(16, p.frame.Style().FontSize+4)
-	hit := r.Arrow().Row().AlignItems(ui.Center).Size(arrowSlot+14+4, height+2*pad).MarginY(-pad).MarginStart(start).PaddingStart(3).Gap(3)
+	hit := r.Arrow().Row().AlignItems(ui.Center).Size(arrowSlot+14+4, height+2*pad).MarginY(-pad).MarginStart(start).PaddingStart(inset).Gap(inset)
 	name := "forward"
 	if r.Open {
 		name = "down"
@@ -174,7 +175,7 @@ func (p *pane) filePrefix(c *ui.Context, r ui.OutlineRow) {
 		color = c.Theme().Text
 	}
 	hit.Children(func() {
-		ui.Icon(c, p.frame.Icon(name).Image).Size(16, 16).Shrink(0).TextColor(color).PassThrough()
+		ui.Icon(c, p.frame.Icon(name).Image).Size(arrowSize, arrowSize).Shrink(0).TextColor(color).PassThrough()
 		p.icon(c, "folder", false)
 	})
 }
