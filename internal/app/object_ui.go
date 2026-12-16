@@ -264,10 +264,7 @@ func (a *App) objectUI(req automation.Request, r automation.ObjectRequest, t add
 				out["historyWindow"] = historyWindow(p)
 			}
 		case "files":
-			count := len(p.files)
-			if p.fileFilter != "" {
-				count = len(p.fileMap)
-			}
+			count := p.visibleFileCount()
 			out["files"] = objectData{"filter": p.fileFilter, "sort": fileSortID(p.fileSort), "foldersFirst": p.filesFoldersFirst, "layout": fileTreeValue(p).Layout, "count": count, "path": p.currentPath, "mode": p.mode}
 		case "comparison":
 			out["comparison"] = comparisonOptions(p)
@@ -310,22 +307,33 @@ func (a *App) objectUI(req automation.Request, r automation.ObjectRequest, t add
 		}
 		out["items"] = items
 	case "files", "files/items", "files/selection":
-		limit := r.Limit
-		if limit == 0 {
-			limit = 50
-		}
 		items := []objectData{}
 		files := p.orderedFiles()
+		from, end := 0, 1
 		if region == "files/selection" {
 			files = slices.Values(p.files)
+		} else {
+			// treeProjection advances whenever the loaded tree is rebuilt.
+			// A selection or preview change also alters per-row output.
+			key := preferenceKey([]any{req.Run, repo.Source, repo.Location, t.String(), p.id, p.commandInstance,
+				p.comparison, p.mode, p.side, p.scope, p.treeProjection, p.fileFilter, p.fileSort, p.filesFoldersFirst, p.flatFiles,
+				p.currentPath, p.preview, p.sourcePath, p.sourceRev})
+			from, end, err = objectListPage(out, r, p.visibleFileCount(), 50, key)
+			if err != nil {
+				return cliFailure("cursor_expired", err)
+			}
 		}
+		index := 0
 		for f := range files {
 			if region == "files/selection" && p.currentPath != f.Path {
 				continue
 			}
-			if len(items) >= limit {
-				out["complete"] = false
+			if index >= end {
 				break
+			}
+			index++
+			if index <= from {
+				continue
 			}
 			item := objectData{"path": f.Path, "oldPath": f.OldPath, "status": f.Status, "selected": p.currentPath == f.Path}
 			if loc := objectFileAddress(repo, p, f.Path); loc != "" {

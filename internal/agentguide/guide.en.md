@@ -9,6 +9,11 @@ Commands omit xggitctl and its instance options. Keep the same host, executable 
 
 5. Local feedback. Only if status shows feedback.enabled=true, report distinct CLI gaps, confusing or unexpected behavior, inefficiency or unclear help once each after the task. See feedback --help and use feedback send. Omit repository data and secrets. Skip smooth runs, typos and ordinary repository issues. Continue if reporting fails.
 
+## Files and tags
+
+- Use file list --all --json for all loaded matches in the current pane. Add --rev HEAD for a version tree. For manual paging append --cursor NEXT_CURSOR and check complete, returned and total. On cursor_expired discard earlier pages and restart.
+- Check targetType in tag list --json. Follow each address with read 'URI'. A commit target returns commit information. Tree and blob targets return tag details. On source_changed list the tags again.
+
 ## History search
 
 - For a read-only search use history list --expr '(/author Alice OR /author Bob) AND /message fix' --json. /message includes bodies. Main history supplies the scope. Use --unfiltered for a fresh scope and follow nextCursor.

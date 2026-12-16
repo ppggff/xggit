@@ -84,6 +84,13 @@ func (p *page) sortFileTree() {
 	}
 }
 
+func (p *page) visibleFileCount() int {
+	if p.fileMap != nil {
+		return len(p.fileMap)
+	}
+	return len(p.files)
+}
+
 // Keep list and next/previous in the same order. Collapsed folders still
 // contribute their loaded files, just as they do in the original file list.
 func (p *page) orderedFiles() iter.Seq[gitread.File] {

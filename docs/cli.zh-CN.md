@@ -90,6 +90,10 @@ xggitctl ui state --lines 3-3 --json
 
 `ui state --include files` 返回文件栏的 `sort`（`default`、`name`、`name-desc`）、`foldersFirst`、`layout` 和 `filter`。默认顺序、名称排序和文件夹优先下，`file list`、`file next` 和 `file prev` 遵循文件栏的排列。只列出符合过滤的已加载文件，折叠目录内已加载的文件仍参与。路径列表按完整路径排序，暂时忽略文件夹优先。
 
+`file list --all --json` 取当前文件栏的完整已加载清单，`file list --rev HEAD --all --json` 取指定版本树。当前文件栏默认每页 50 项，手动分页用 `--limit` 指定 1 至 200 项，后续用 `--cursor` 传入 `nextCursor`。用 `read` 读取文件栏地址时也支持这些选项。核对 `total`、`returned` 和 `complete`。切换选择、比较对象、布局、排序、过滤或已加载文件可能导致游标失效。收到 `cursor_expired` 时丢弃旧页，从头查询。
+
+`tag list --json` 的 `targetType` 和 `oid` 表示最终目标类型与 ID，`objectOID` 表示标签直接指向的对象。用 `read URI` 跟随每项的 `address`。提交标签仍返回提交地址。文件或目录树标签返回标签详情地址，可读取附注。长附注核对 `truncated`，收到 `source_changed` 时重新列出标签。
+
 `FILE_ADDRESS` 取 `commit files` 的 `items[].address`。列表、文件和补丁结果有 `nextCursor` 时，在原查询后追加 `--cursor "$CURSOR"`，直到 `complete` 为真。单页最多 200 行，正文按 32 KiB 限制。游标过期需重新读取。固定地址可以避免符号引用在两次读取间移动。
 
 ## 历史搜索与界面操作
@@ -133,7 +137,7 @@ xggitctl workspace list --scope untracked --all --json
 
 `HEAD WORKTREE` 是已跟踪文件的净变化，`HEAD INDEX` 是已暂存变化，`INDEX WORKTREE` 是未暂存变化。暂存后改回原文的文件只在后两组出现。未跟踪文件需另查。工作区地址反映读取时的状态。分支同名时用 `refs/heads/INDEX` 或 `refs/heads/WORKTREE`。展示单文件差异用 `compare HEAD WORKTREE --path PATH`。
 
-`file read`、`commit files`、`diff files`、`diff read`、`workspace list` 和对应的 `read URI` 支持 `--all`。它返回 `pages`、`complete=true`、`returned=total`，不能与行范围、`--limit` 或 `--cursor` 混用。合计超过 256 页或 8 MiB 返回 `page_limit`，可改用手动分页。用程序从 `source.lines` 核对记录、缺号和重复项，注意表头也算一行。`source.patch` 包含补丁头和上下文。遇到 `server_busy` 请降低并发。
+`file list`、`file read`、`commit files`、`diff files`、`diff read`、`workspace list` 和对应的 `read URI` 支持 `--all`。它返回 `pages`、`complete=true`、`returned=total`，不能与行范围、`--limit` 或 `--cursor` 混用。合计超过 256 页或 8 MiB 返回 `page_limit`，可改用手动分页。用程序从 `source.lines` 核对记录、缺号和重复项，注意表头也算一行。`source.patch` 包含补丁头和上下文。遇到 `server_busy` 请降低并发。
 
 ### 批量读取和字节预览
 

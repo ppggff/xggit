@@ -115,25 +115,7 @@ func (p *objectGitPlan) read(ctx context.Context) (objectData, error) {
 		return nil, fmt.Errorf("mark requires a line range")
 	}
 	page := func(total int, key string) (int, int, error) {
-		prefix := preferenceKey([]any{p.repo.Source, p.target.String(), key}) + ":"
-		from := 0
-		if r.Cursor != "" {
-			n, e := strconv.Atoi(strings.TrimPrefix(r.Cursor, prefix))
-			if !strings.HasPrefix(r.Cursor, prefix) || e != nil || n < 0 || n >= total {
-				return 0, 0, fmt.Errorf("cursor_expired")
-			}
-			from = n
-		}
-		limit := r.Limit
-		if limit == 0 {
-			limit = 30
-		}
-		end := min(total, from+limit)
-		data["total"], data["returned"], data["complete"] = total, end-from, end == total
-		if end < total {
-			data["nextCursor"] = prefix + strconv.Itoa(end)
-		}
-		return from, end, nil
+		return objectListPage(data, r, total, 30, preferenceKey([]any{p.repo.Source, p.target.String(), key}))
 	}
 	switch kind {
 	case "", "info":
@@ -157,7 +139,16 @@ func (p *objectGitPlan) read(ctx context.Context) (objectData, error) {
 			if kind == "tags" && ref.Kind != "tag" || kind == "branches" && ref.Kind == "tag" {
 				continue
 			}
-			rows = append(rows, objectData{"name": ref.Name, "oid": ref.OID, "kind": ref.Kind, "address": t.Child("commit/" + ref.OID).String()})
+			row := objectData{"name": ref.Name, "oid": ref.OID, "kind": ref.Kind}
+			if ref.Kind == "tag" {
+				row["targetType"], row["objectOID"] = ref.TargetType, ref.ObjectOID
+			}
+			if ref.IsCommit() {
+				row["address"] = t.Child("commit/" + ref.OID).String()
+			} else {
+				row["address"] = t.Child("tag/"+strings.TrimPrefix(ref.Name, "refs/tags/")).With("oid", ref.ObjectOID).String()
+			}
+			rows = append(rows, row)
 		}
 		i, j, e := page(len(rows), preferenceKey(rows))
 		if e != nil {
@@ -228,7 +219,32 @@ func (p *objectGitPlan) read(ctx context.Context) (objectData, error) {
 			path = "refs/heads/" + path
 		}
 		if kind == "tag" {
-			path = "refs/tags/" + path
+			if strings.ContainsAny(path, " ~^:?*[\\") || strings.Contains(path, "..") || strings.Contains(path, "@{") {
+				return nil, fmt.Errorf("invalid tag")
+			}
+			name := "refs/tags/" + path
+			info, err := repo.TagInfo(ctx, name)
+			if err != nil {
+				return nil, err
+			}
+			if expected := t.Get("oid"); expected != "" && info.OID != expected {
+				return nil, fmt.Errorf("source_changed")
+			}
+			if info.TargetType != "commit" {
+				p.target = t.With("oid", info.OID)
+				data["address"], data["name"] = p.target.String(), name
+				data["oid"], data["objectOID"], data["targetType"] = info.Target, info.OID, info.TargetType
+				data["annotated"] = info.Annotated
+				for key, text := range map[string]string{"tagger": info.Tagger, "message": info.Message} {
+					if len(text) > automation.CLISourceBytes {
+						text = strings.ToValidUTF8(text[:automation.CLISourceBytes], "")
+						data["truncated"] = true
+					}
+					data[key] = text
+				}
+				return data, nil
+			}
+			path = info.Target
 		}
 		oid, e := resolve(path)
 		if e != nil {

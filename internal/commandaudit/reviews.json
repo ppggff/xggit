@@ -14098,8 +14098,8 @@
     },
     "internal/app/object_ui.go:*App.objectUI": {
       "kind": "execution",
-      "digest": "1f4874cfa719e8fe1602e02001fc988153a8be1cc69a5312f980054ba4bcd258",
-      "reason": "将有限的页面地址翻译为稳定命令，其余查询只读投影，不输出私有草稿。 文件查询和前后移动使用当前投影顺序，选择仍提交 file.select，独立查询选中项不受过滤遮挡。"
+      "digest": "921600e220976e0740f8253dc2610d09fc95b868fe8b3bf7735967f46665f652",
+      "reason": "将有限的页面地址翻译为稳定命令，其余查询只读投影，不输出私有草稿。 文件查询和前后移动使用当前投影顺序，选择仍提交 file.select，独立查询选中项不受过滤遮挡。清单分页只读已加载行，按实例、页面、比较与文件投影校验续页，不展开目录或重放选择。"
     },
     "internal/app/object_ui.go:*App.openObjectRef": {
       "kind": "execution",

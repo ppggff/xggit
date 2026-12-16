@@ -38,7 +38,7 @@ func TestGuideAndHelpLanguage(t *testing.T) {
 	for _, lang := range []string{"zh", "en"} {
 		for _, args := range [][]string{{"guide", "--lang", lang}, {"--lang", lang, "--help"}, {"--help", "--lang", lang}} {
 			body := invoke(0, args...)
-			for _, fragment := range []string{"history list", "--expr", "ui state --include search", "ui find set", "ui filter set", "--join", "--wait", "ui background"} {
+			for _, fragment := range []string{"history list", "--expr", "ui state --include search", "ui find set", "ui filter set", "--join", "--wait", "ui background", "file list --all", "cursor_expired", "tag list", "targetType"} {
 				if !strings.Contains(body, fragment) {
 					t.Fatalf("%v missing %q", args, fragment)
 				}

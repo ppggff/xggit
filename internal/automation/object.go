@@ -109,7 +109,7 @@ func (r ObjectRequest) validateAddress(a address.Address) error {
 	if r.Cursor != "" && (r.Action != "read" || a.Space == "git" && !slices.Contains([]string{"commits", "branches", "refs", "tags", "stashes", "tree", "blame", "blob", "diff", "workspace"}, kind)) {
 		return bad
 	}
-	if r.Cursor != "" && a.Space != "git" && a.Space != "collab" {
+	if r.Cursor != "" && a.Space != "git" && a.Space != "collab" && !a.UIFileList() {
 		return bad
 	}
 	switch a.Space {
@@ -190,7 +190,12 @@ func (r ObjectRequest) validateAddress(a address.Address) error {
 			if !slices.Contains([]string{"", "staged", "unstaged", "untracked", "all", "conflicts"}, path) {
 				return bad
 			}
-		case "branch", "commit", "tag":
+		case "tag":
+			if oid := a.Get("oid"); oid != "" && !CLIObjectID(oid) {
+				return bad
+			}
+			allowed = append(allowed, "oid")
+		case "branch", "commit":
 		default:
 			if path != "" {
 				return bad

@@ -21,7 +21,9 @@ func objectHelp(lang string) string {
            [--selection [--around N] | --visible | --lines N-M [--side old|new]]
   history list [--ref REV] [--query TEXT | --expr EXPR] [--unfiltered] [--limit N] [--path PATH] [--follow]
   commit show REV | commit files REV [--parent N] [--stat]
-  file list [--rev REV] | file read PATH... [--rev REV | --version index|worktree] [--all]
+  file list [--rev REV] [--all | --limit N --cursor CURSOR]
+    ` + text("当前文件栏用 file list --all。手动分页每页 1–200 项，cursor_expired 时从头重查。", "Use file list --all for the current pane. Manual pages hold 1–200 items. Restart on cursor_expired.") + `
+  file read PATH... [--rev REV | --version index|worktree] [--all]
   file read PATH [--lines N-M] | file read PATH... --offset N --length N [--format hex|base64]
     ` + text("多个路径按顺序返回 items，逐项检查 status 和 complete。--all 自动拼接超长行。", "Multiple paths return ordered items. Check each status and complete. --all joins long lines.") + `
     ` + text("二进制或文本均可按字节读。偏移从 0 开始，长度 1–32768，默认十六进制。", "Read binary or text bytes with a zero-based offset and length 1–32768. Hex is the default.") + `
@@ -30,6 +32,7 @@ func objectHelp(lang string) string {
     ` + text("已跟踪文件的净变化用 HEAD WORKTREE，已暂存用 HEAD INDEX，未暂存用 INDEX WORKTREE。未跟踪另查 workspace list --scope untracked。", "Tracked changes: HEAD WORKTREE (net), HEAD INDEX (staged), INDEX WORKTREE (unstaged). For untracked files use workspace list --scope untracked.") + `
     ` + text("文件、差异和 workspace list 加 --all --json 合并各页（最多 256 页、8 MiB），用程序核对记录，勿目测。", "For file reads, diffs and workspace list use --all --json to combine pages (up to 256 pages, 8 MiB). Check records with code, not by eye.") + `
   branch list | tag list | worktree list | blame read PATH [--rev REV]
+    ` + text("tag list 按 targetType 返回提交或标签详情地址，使用 read URI 读取。", "tag list returns commit or tag details addresses by targetType. Follow each address with read URI.") + `
   inspect URI | read URI | resolve URI
   git read --repo ID --commit FULL_OID [--path PATH [--patch]]
   git read --at-ref SOURCE_REF    ` + text("行引用已固定侧别与范围", "Line references include side and range") + `

@@ -524,8 +524,9 @@ func parseObject(args []string) (options, automation.ObjectRequest, bool, error)
 	}
 	if take("all") != "" {
 		kind, _, _ := strings.Cut(t.Path, "/")
-		if r.Action != "read" || t.Space != "git" || kind != "diff" && kind != "blob" && kind != "blobs" && kind != "workspace" || t.Start != 0 || r.Cursor != "" || r.Limit != 0 {
-			return bad("--all requires a file, diff or workspace read without --lines, --limit or --cursor")
+		pagedGit := t.Space == "git" && slices.Contains([]string{"diff", "blob", "blobs", "workspace", "tree"}, kind)
+		if r.Action != "read" || (!pagedGit && !t.UIFileList()) || t.Start != 0 || r.Cursor != "" || r.Limit != 0 {
+			return bad("--all requires a file list, file, diff or workspace read without --lines, --limit or --cursor")
 		}
 		o.allPages = true
 		r.Limit = 200

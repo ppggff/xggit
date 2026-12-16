@@ -113,6 +113,20 @@ func Parse(raw string) (Address, error) {
 	}
 	return a, nil
 }
+
+// UIFileList identifies the ordered file pane, not its current selection
+// or a navigation action. Both the client and the server use this scope.
+func (a Address) UIFileList() bool {
+	if a.Space != "ui" {
+		return false
+	}
+	region := strings.TrimPrefix(a.Path, "current/")
+	if rest, ok := strings.CutPrefix(a.Path, "tabs/"); ok {
+		_, region, _ = strings.Cut(rest, "/")
+	}
+	return region == "files" || region == "files/items"
+}
+
 func (a Address) Get(k string) string { return a.Query.Get(k) }
 func (a Address) Child(path string) Address {
 	b := Address{Repo: a.Repo, Space: a.Space, Path: path}

@@ -78,6 +78,10 @@ Quote addresses in the shell and percent-encode special characters inside path s
 
 `ui state --include files` reports `sort` (`default`, `name`, or `name-desc`), `foldersFirst`, `layout`, and `filter`. In every sort mode, including the default, `file list`, `file next`, and `file prev` follow the file pane order. The list includes loaded files matching the filter, even inside collapsed folders. The flat list sorts by full path and ignores the folders-first preference.
 
+Use `file list --all --json` for the current file pane, or `file list --rev HEAD --all --json` for the version tree. The pane defaults to 50 entries. For manual paging, use `--limit 1` through `--limit 200`, then pass `nextCursor` with `--cursor`. The same options work with `read` on the file pane address. Check `total`, `returned` and `complete`. On `cursor_expired`, discard previous pages and start again. Changing the selection, comparison, layout, sort, filter or loaded files can invalidate the cursor.
+
+Use `tag list --json` and follow each `items[].address` with `read URI`. The `targetType` and `oid` describe the final target. `objectOID` identifies the object directly referenced by the tag. Commit targets keep their commit address. For a tree or blob, the address returns tag metadata, including the annotation when present. Check `truncated` for long annotations. On `source_changed`, list the tags again.
+
 Use an `items[].address` from the commit file list as `FILE_ADDRESS`. Continue paged reads with the original command and `--cursor "$CURSOR"` until complete. File and patch pages are bounded by 200 lines and 32 KiB. On `cursor_expired` restart the read. Prefer returned addresses with full commit IDs when revisiting a finding.
 
 ## Search history and control the foreground list
@@ -121,7 +125,7 @@ xggitctl workspace list --scope untracked --all --json
 
 `HEAD WORKTREE` shows net tracked changes. `HEAD INDEX` shows staged changes and `INDEX WORKTREE` shows unstaged changes. A staged edit reversed in the working tree appears in both layers and disappears from the net diff. Check untracked files separately. Working addresses are live. For branches with reserved names use `refs/heads/INDEX` or `refs/heads/WORKTREE`. To show one file use `compare HEAD WORKTREE --path PATH`.
 
-Use `--all` with `file read`, `commit files`, `diff files`, `diff read`, `workspace list` or the corresponding `read URI`. Successful reads include `pages`, `complete=true` and `returned=total`. Omit line ranges, `--limit` and `--cursor`. If the combined responses exceed 256 pages or 8 MiB, `page_limit` signals that you need manual paging. Check `source.lines` with code for missing and duplicate records, accounting for any header. `source.patch` includes diff headers and context. Reduce parallelism on `server_busy`.
+Use `--all` with `file list`, `file read`, `commit files`, `diff files`, `diff read`, `workspace list` or the corresponding `read URI`. Successful reads include `pages`, `complete=true` and `returned=total`. Omit line ranges, `--limit` and `--cursor`. If the combined responses exceed 256 pages or 8 MiB, `page_limit` signals that you need manual paging. Check `source.lines` with code for missing and duplicate records, accounting for any header. `source.patch` includes diff headers and context. Reduce parallelism on `server_busy`.
 
 ### Batch reads and byte previews
 

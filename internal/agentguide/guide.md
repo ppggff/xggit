@@ -9,6 +9,11 @@
 
 5. 本机反馈。仅当 status 的 feedback.enabled 为 true，遇到功能缺失、困惑、异常、繁琐或说明不清时，先完成任务，再按 feedback --help 用 feedback send 每个问题反馈一次。概述工具问题，勿含仓库内容或敏感信息。顺利完成、偶然拼错或普通仓库问题无需反馈，反馈失败不影响任务。
 
+## 文件栏和标签
+
+- file list --all --json 取当前文件栏已加载的全部匹配项。指定版本树加 --rev HEAD。手动分页沿用原命令加 --cursor NEXT_CURSOR，检查 complete、returned 和 total。遇到 cursor_expired 时丢弃旧页，从头读取。
+- tag list --json 返回 targetType。跟随每项的 address 执行 read 'URI'。commit 打开提交信息，tree 和 blob 返回标签详情。遇到 source_changed 时重新列出标签。
+
 ## 历史搜索
 
 - 只查结果用 history list --expr '(/author Alice OR /author Bob) AND /message fix' --json。/message 包含正文。沿用主历史范围，需摆脱已有筛选时加 --unfiltered。按 nextCursor 翻页。
