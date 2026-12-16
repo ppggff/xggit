@@ -107,7 +107,6 @@ func (p *pane) mount(frame filetreeview.Snapshot) {
 		p.selection = v.SelectionToken
 	}
 	p.target = v.TargetKey
-	p.tree.Indent = 10
 	p.tree.List.Selected = &p.cursor
 }
 

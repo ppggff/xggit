@@ -123,6 +123,7 @@
 | files.filter | files | resolved-target | none | files | file-reading | reading |
 | files.layout | files | resolved-target | none | files | file-reading | reading |
 | files.scope | files | resolved-target | none | files | file-reading | reading |
+| files.sort | files | resolved-target | none | files | file-reading | reading |
 | git.configure | execution-configuration | foreground | none | execution-configuration | execution-configuration | execution-configuration |
 | git.probe | execution-configuration | foreground | none | execution-configuration | execution-configuration | execution-configuration |
 | history.background | read-lifecycle | resolved-target | none | reading-presentation | history | reading |

@@ -55,11 +55,13 @@ func (a *App) describeSidebarMenu(frame navigationFrame, target navigationcomman
 	case "options":
 		v := frame.model.Values().Sidebar
 		owner := a.repositoryCommandKey(frame.owner)
-		sorts := make([]navigationview.MenuItem, 0, len(v.Sorts))
+		sorts := make([]navigationview.MenuItem, 0, len(v.Sorts)+2)
 		for _, choice := range v.Sorts {
 			args := uiCommandArgs{Repository: owner, Sort: choice.ID}
 			sorts = append(sorts, plan.item(choice.Label, "sidebar.configure", args, false, choice.ID == v.Sort))
 		}
+		sorts = append(sorts, navigationview.MenuItem{Separator: true},
+			plan.item(a.tr("文件夹优先"), "sidebar.configure", uiCommandArgs{Repository: owner, FoldersFirst: uiBool(!v.FoldersFirst)}, false, v.FoldersFirst))
 		modes := make([]navigationview.MenuItem, 0, len(v.Modes))
 		for _, choice := range v.Modes {
 			args := uiCommandArgs{Repository: owner, Mode: choice.ID}

@@ -57,7 +57,7 @@ func (a *App) projectFileTree(c *ui.Context, s *session, p *page) fileTreeFrame 
 	if pending := a.fileRequestState(s, p); pending != nil && pending.Status == "accepted" {
 		path = pending.Path
 	}
-	v := filetreeview.Values{NoRowHover: a.prefs.noListHover("files"), Scene: f.scene, Token: f.token, TargetKey: preferenceKey([]any{f.scene, p.repo.Location(), p.comparison, p.mode, p.side, p.scope}), SelectionToken: path, CurrentPath: path, Loading: p.loadingSnapshot, Directory: p.directory != nil, TreeMode: p.mode == 1, Whole: p.wholeTree, Flat: p.flatFiles, Collapsed: p.treeCollapsed, PendingRestore: p.restore != nil || p.restoreIdentity != nil || p.restoreDetail != nil || p.restoreReading != nil, Expanded: slices.Collect(p.openDirs.All())}
+	v := filetreeview.Values{NoRowHover: a.prefs.noListHover("files"), Scene: f.scene, Token: f.token, TargetKey: preferenceKey([]any{f.scene, p.repo.Location(), p.comparison, p.mode, p.side, p.scope, p.fileSort, p.filesFoldersFirst}), SelectionToken: path, CurrentPath: path, Loading: p.loadingSnapshot, Directory: p.directory != nil, TreeMode: p.mode == 1, Whole: p.wholeTree, Flat: p.flatFiles, Collapsed: p.treeCollapsed, PendingRestore: p.restore != nil || p.restoreIdentity != nil || p.restoreDetail != nil || p.restoreReading != nil, Expanded: slices.Collect(p.openDirs.All())}
 	slices.Sort(v.Expanded)
 	placeholder := fmt.Sprintf(text("过滤 %d 个文件"), len(p.files))
 	if p.fileListPartial {
@@ -104,7 +104,11 @@ func (a *App) projectFileTree(c *ui.Context, s *session, p *page) fileTreeFrame 
 		f.item(text("展开已加载目录"), "tree.expand", uiCommandArgs{Tree: "files", Expanded: uiBool(true), Mode: "loaded"}, false, false),
 		f.item(text("收起文件栏"), "layout.panel", uiCommandArgs{Panel: "files", Visible: uiBool(false)}, false, false), {Separator: true},
 		f.item(text("目录树"), "files.layout", uiCommandArgs{Mode: "tree"}, false, !p.flatFiles),
-		f.item(text("路径列表"), "files.layout", uiCommandArgs{Mode: "list"}, false, p.flatFiles)}
+		f.item(text("路径列表"), "files.layout", uiCommandArgs{Mode: "list"}, false, p.flatFiles), {Separator: true},
+		f.item(text("默认顺序"), "files.sort", uiCommandArgs{Sort: "default"}, false, fileSortID(p.fileSort) == "default"),
+		f.item(text("名称升序"), "files.sort", uiCommandArgs{Sort: "name"}, false, p.fileSort == "name"),
+		f.item(text("名称降序"), "files.sort", uiCommandArgs{Sort: "name-desc"}, false, p.fileSort == "name-desc"),
+		{Separator: true}, f.item(text("文件夹优先"), "files.sort", uiCommandArgs{FoldersFirst: uiBool(!p.filesFoldersFirst)}, p.flatFiles, p.filesFoldersFirst)}
 	if p.mode == 1 && p.directory != nil {
 		v.Error = p.treeJob.err
 		if len(p.directory.failed) > 0 {

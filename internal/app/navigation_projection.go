@@ -80,7 +80,7 @@ func (a *App) sidebarProjection(c *ui.Context, owner *session) navigationFrame {
 	if !f.page.dynamicReferences() {
 		scopeLabel = localize(c.Locale(), "本页：") + scope
 	}
-	v := navigationview.Sidebar{NoRowHover: a.prefs.noListHover("sidebar"), Scene: f.scene, Token: f.token, RepositoryLabel: filepath.Base(f.page.repo.Path) + " · " + refLabel(f.page.repo.Branch), RepositoryTip: f.page.repo.Path + "\n" + f.page.repo.Head, Filter: owner.current().sideFilter, FilterKey: pageFocusKey(owner.current(), "sidebar"), Sort: sidebarSortID(normalizedSidebarSort(owner.current().sideSort)), Mode: map[string]string{"全部": "all", "仅引用": "references", "选定引用": "selected", "隐藏的": "hidden"}[sidebarMode(owner)], ScopeLabel: scopeLabel, ScopeTip: scope + "\n" + explanation, Cursor: -1, AllClosed: sidebarAllCollapsed(rows, view), Reading: navigationview.Reading{Position: owner.current().sidePosition, Version: owner.current().sideReadingVersion}}
+	v := navigationview.Sidebar{NoRowHover: a.prefs.noListHover("sidebar"), Scene: f.scene, Token: f.token, RepositoryLabel: filepath.Base(f.page.repo.Path) + " · " + refLabel(f.page.repo.Branch), RepositoryTip: f.page.repo.Path + "\n" + f.page.repo.Head, Filter: owner.current().sideFilter, FilterKey: pageFocusKey(owner.current(), "sidebar"), Sort: sidebarBaseOrder(f.page.sideSort), FoldersFirst: sidebarFoldersFirst(f.page.sideSort), Mode: map[string]string{"全部": "all", "仅引用": "references", "选定引用": "selected", "隐藏的": "hidden"}[sidebarMode(owner)], ScopeLabel: scopeLabel, ScopeTip: scope + "\n" + explanation, Cursor: -1, AllClosed: sidebarAllCollapsed(rows, view), Reading: navigationview.Reading{Position: owner.current().sidePosition, Version: owner.current().sideReadingVersion}}
 	v.Font, v.FontSize = a.prefs.regionFont("sidebar", "", 0)
 	v.FilterLifetime = a.textLifetime(v.FilterKey)
 	v.RevealSerial, v.RevealIndex = owner.current().sideRevealSerial, owner.current().sideRevealIndex
@@ -89,8 +89,8 @@ func (a *App) sidebarProjection(c *ui.Context, owner *session) navigationFrame {
 			v.Errors = append(v.Errors, jobErrorFor(c, j))
 		}
 	}
-	for _, sort := range []string{"名称", "最近提交", "文件夹优先 · 名称", "文件夹优先 · 最近提交"} {
-		v.Sorts = append(v.Sorts, navigationview.Choice{ID: sidebarSortID(sort), Label: localize(c.Locale(), sort)})
+	for _, sort := range []string{"名称", "最近提交"} {
+		v.Sorts = append(v.Sorts, navigationview.Choice{ID: sidebarOrderID(sort), Label: localize(c.Locale(), sort)})
 	}
 	for _, mode := range []struct{ id, label string }{{"all", "全部"}, {"references", "仅引用"}, {"selected", "选定引用"}, {"hidden", "隐藏的"}} {
 		v.Modes = append(v.Modes, navigationview.Choice{ID: mode.id, Label: localize(c.Locale(), mode.label)})

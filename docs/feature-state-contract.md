@@ -1,5 +1,17 @@
 # 功能状态与命令约定
 
+## 侧栏默认引用排序
+
+默认引用排序属于页面。新页面按名称排序，文件夹优先关闭。切换文件保留当前值，切页和重启直接恢复对应页面的侧栏偏好。单独配置的分组保持覆盖值，恢复跟随时重新使用该页默认值。文件栏偏好独立，不新增应用设置。
+
+菜单和命令面板共用 `sidebar.configure`。省略 `group` 时，`sort` 可取 `name` 或 `recent`，`foldersFirst` 为独立布尔值，未指定项保持原值。仍接受 `folders-name` 和 `folders-recent`，显式传入的 `foldersFirst` 优先。读取 `sidebarPreferences.order`、`sidebarPreferences.foldersFirst` 可分别获得两个值，`sidebarPreferences.sort` 继续返回原组合标识。回执中的 `order` 与 `foldersFirst` 对应此次设置的页面默认值或目标分组有效值。
+
+## 变更和文件树排序
+
+排序属于页面。新页及旧快照使用默认顺序，文件夹优先关闭。同一页面的变更和文件树共用选择，切换文件、提交或布局时保留。路径列表停用文件夹优先并记住其值。工作区恢复直接安装 FileSort 和 FilesFoldersFirst，不写应用设置，不重放菜单或目录命令。
+
+“排列”菜单和命令面板共用 `files.sort`，至少指定 `sort`（`default`、`name`、`name-desc`）或布尔值 `foldersFirst` 中的一项。省略项保持原值，可传 `projectionToken` 拒绝过期操作。成功发布 `files.view.applied`。排序改变时从列表顶部查看新顺序，保留当前文件、正文、过滤和展开集合，不读取新目录。查询字段为 `filesView.sort`、`filesView.foldersFirst` 和 `filesView.layout`。本机 CLI 通过 `ui state --include files` 查询相应的 `files` 字段。箭头与图标仍使用 `tree.expand`，不新增独立状态。
+
 ## 组合搜索、定位和后台补全
 
 历史操作回包的 `mode` 取自当前页面，`scope` 区分 filter、locate、background。定位期间筛选的 `matchCount` 属于 filter，`locateStatus` 说明关联定位扫描的状态。使用 `--wait` 时等待关联扫描结束，定位命中数从 `search.locate.matchCount` 读取。筛选取消时 `search.filter.status=canceled`，`canRetry` 反映实际可用性。原生 `historySearch.stopped` 与 `failure` 区分取消和错误。

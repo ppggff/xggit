@@ -88,6 +88,8 @@ xggitctl ui state --lines 3-3 --json
 
 `history latest` 重新读取主历史已应用的范围、排序和筛选，选中第一条。`history head` 按当前工作树 HEAD 定位，可能在筛选外。`history` 只回主历史，`page top` 只滚动。`history next/prev` 在当前已加载列表内移动。`history list --unfiltered --ref HEAD` 可独立调查当前分支。`compare OLD NEW` 打开比较，`file next/prev` 移动文件选择。
 
+`ui state --include files` 返回文件栏的 `sort`（`default`、`name`、`name-desc`）、`foldersFirst`、`layout` 和 `filter`。选择名称排序或文件夹优先时，`file list`、`file next` 和 `file prev` 遵循文件栏的排列。只列出符合过滤的已加载文件，折叠目录内已加载的文件仍参与。路径列表按完整路径排序，暂时忽略文件夹优先。
+
 `FILE_ADDRESS` 取 `commit files` 的 `items[].address`。列表、文件和补丁结果有 `nextCursor` 时，在原查询后追加 `--cursor "$CURSOR"`，直到 `complete` 为真。单页最多 200 行，正文按 32 KiB 限制。游标过期需重新读取。固定地址可以避免符号引用在两次读取间移动。
 
 ## 历史搜索与界面操作

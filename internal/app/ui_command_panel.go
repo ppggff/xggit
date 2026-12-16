@@ -146,6 +146,11 @@ func (a *App) commandFormDefaults(id string) map[string]string {
 			p.values["query"] = s.current().fileFilter
 		}
 		p.values["scope"] = "all"
+	case "files.sort":
+		if s := a.current(); s != nil && s.current() != nil {
+			p.values["sort"] = fileSortID(s.current().fileSort)
+			p.values["foldersFirst"] = strconv.FormatBool(s.current().filesFoldersFirst)
+		}
 	case "files.layout":
 		p.values["mode"] = "tree"
 		if s := a.current(); s != nil && s.current() != nil && s.current().flatFiles {
@@ -343,7 +348,8 @@ func (a *App) commandFormDefaults(id string) map[string]string {
 	if id == "sidebar.configure" {
 		p.values["group"], p.values["reset"] = "", "false"
 		if s := a.current(); s != nil {
-			p.values["sort"], p.values["mode"], p.values["query"] = sidebarSortID(s.current().sideSort), sidebarModeID(s), s.current().sideFilter
+			p.values["sort"], p.values["mode"], p.values["query"] = sidebarBaseOrder(s.current().sideSort), sidebarModeID(s), s.current().sideFilter
+			p.values["foldersFirst"] = strconv.FormatBool(sidebarFoldersFirst(s.current().sideSort))
 		}
 	}
 	a.diagnosticPanelValues(id, p)
@@ -591,7 +597,7 @@ func (a *App) commandSuggestions(id, name string) []string {
 					out.add(sidebarOrderID(choice))
 				}
 			} else {
-				out.add("name", "recent", "folders-name", "folders-recent")
+				out.add("name", "recent")
 			}
 		}
 	case "mode":
@@ -799,6 +805,9 @@ func commandValuesFor(a *App, id string, values map[string]string) map[string]st
 			}
 			out[p.Name] = value
 		}
+	}
+	if id == "sidebar.configure" && out["group"] == "" && (out["sort"] == "folders-name" || out["sort"] == "folders-recent") {
+		out["sort"], out["foldersFirst"] = strings.TrimPrefix(out["sort"], "folders-"), "true"
 	}
 	if id == "history.scope" && out["enabled"] == "" {
 		out["enabled"] = "true"

@@ -57,7 +57,7 @@ func (a *App) cliViewToken(s *session, p *page) string {
 	}
 	return preferenceKey([]any{a.fileBodyScene(s, p), a.fileBodyDocumentIdentity(p), p.preview, p.commit.OID, p.selected.revision,
 		p.fileJob.seq, p.fileJob.busy, p.detailJob.seq, p.detailJob.busy, p.historyJob.seq, p.historyJob.busy, p.selectionPending,
-		p.todoListValue().Selected, a.automation.ui.steering, p.detailsHidden, p.filesHidden, a.workspaceModalOpen()})
+		p.fileSort, p.filesFoldersFirst, p.fileFilter, p.flatFiles, p.todoListValue().Selected, a.automation.ui.steering, p.detailsHidden, p.filesHidden, a.workspaceModalOpen()})
 }
 
 func (a *App) cliUIPage(g cliScope, id string) (*session, *page, string) {

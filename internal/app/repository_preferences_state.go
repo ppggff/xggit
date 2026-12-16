@@ -27,6 +27,8 @@ type UISidebarGroupState struct {
 	Orders       []string `json:"orders"`
 }
 type UISidebarPreferences struct {
+	Order         string                `json:"order"`
+	FoldersFirst  bool                  `json:"foldersFirst"`
 	Sort          string                `json:"sort"`
 	Mode          string                `json:"mode"`
 	Key           string                `json:"key"`
@@ -52,7 +54,7 @@ func sidebarPreferencesState(s *session) *UISidebarPreferences {
 }
 func sidebarPreferencesForRemotes(s *session, remote []string) *UISidebarPreferences {
 	summary := sidebarSummary(s, "")
-	v := &UISidebarPreferences{Sort: summary.Sort, Mode: summary.Mode, Key: summary.Key}
+	v := &UISidebarPreferences{Sort: summary.Sort, Order: summary.Order, FoldersFirst: summary.FoldersFirst, Mode: summary.Mode, Key: summary.Key}
 	// Use one list for defaults, live remotes and saved overrides. An
 	// override can name a remote that no longer appears in the refs.
 	fixed := [...]string{"favorites", "recent", "worktrees", "branches", "tags", "submodules"}
@@ -128,7 +130,7 @@ func repositoryPreferenceFormField(id, key string, values map[string]string) boo
 		return true
 	}
 	if group == "" {
-		return key == "query" || key == "mode" || key == "sort"
+		return key == "query" || key == "mode" || key == "sort" || key == "foldersFirst"
 	}
 	if key == "reset" {
 		return true

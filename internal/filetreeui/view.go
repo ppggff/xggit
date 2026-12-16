@@ -149,6 +149,36 @@ func (p *pane) button(c *ui.Context, control filetreeview.Control) {
 		p.action(filetreeview.ControlAction, control.Key, "", "", "button")
 	}
 }
+
+// Keep the disclosure and folder icon in one native outline hit area.
+// The negative margins reclaim table padding without increasing row height.
+func (p *pane) filePrefix(c *ui.Context, r ui.OutlineRow) {
+	if p.values.Flat {
+		return
+	}
+	const indent, arrowSlot = 14, 22
+	start := float32(r.Depth)*indent + 1 - c.Theme().Space(2.5)
+	if !r.Branch {
+		r.Arrow().Width(arrowSlot).MarginStart(start)
+		return
+	}
+	pad := c.Theme().Space(1.5)
+	height := max(16, p.frame.Style().FontSize+4)
+	hit := r.Arrow().Row().AlignItems(ui.Center).Size(arrowSlot+14+4, height+2*pad).MarginY(-pad).MarginStart(start).PaddingStart(3).Gap(3)
+	name := "forward"
+	if r.Open {
+		name = "down"
+	}
+	color := c.Theme().TextMuted
+	if hit.Hovered() {
+		color = c.Theme().Text
+	}
+	hit.Children(func() {
+		ui.Icon(c, p.frame.Icon(name).Image).Size(16, 16).Shrink(0).TextColor(color).PassThrough()
+		p.icon(c, "folder", false)
+	})
+}
+
 func (p *pane) outline(c *ui.Context, showStats bool, menus filetreecommand.Client) {
 	frame, v := p.frame, p.values
 	roots := frame.Roots()
@@ -195,6 +225,7 @@ func (p *pane) outline(c *ui.Context, showStats bool, menus filetreecommand.Clie
 	}
 	var tree ui.Element
 	viewui.ListTypeface(c, v.NoRowHover, frame.Style().Font, frame.Style().FontSize).Grow(1).FillWidth().Children(func() {
+		p.tree.Prefix = func(r ui.OutlineRow) { p.filePrefix(c, r) }
 		tree = ui.OutlineTable(c.Key("file-outline"), &p.tree, columns, roots, func(key string) []string { return frame.Children(key) }, func(key string, column int) {
 			node, ok := frame.Node(key)
 			if !ok {
@@ -237,8 +268,8 @@ func (p *pane) outline(c *ui.Context, showStats bool, menus filetreecommand.Clie
 					if selected {
 						color = node.SelectedStatusColor
 					}
-					ui.Text(c, node.Status).Font("monospace").FontSize(10.5).TextColor(color).Tooltip(node.StatusTooltip)
-				} else {
+					ui.Text(c, node.Status).Width(14).Shrink(0).Font("monospace").FontSize(10.5).TextColor(color).Tooltip(node.StatusTooltip)
+				} else if !node.Folder {
 					p.icon(c, node.Icon, selected)
 				}
 				name := ui.Row(c).Grow(1).Basis(0).MinWidth(0).Clip()

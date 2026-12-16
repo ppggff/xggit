@@ -5,9 +5,12 @@ import (
 	"fmt"
 
 	"xggit/internal/gitread"
+	"xggit/internal/stdwidgets"
 )
 
 type filesViewIntent struct {
+	sort                     string
+	foldersFirst             bool
 	owner                    *session
 	page                     *page
 	guard                    commandKernelGuard
@@ -21,7 +24,7 @@ type filesViewIntent struct {
 }
 
 func fileTreeValue(p *page) commandKernelFileTree {
-	v := commandKernelFileTree{Filter: p.fileFilter, Scope: "changes", Layout: "tree"}
+	v := commandKernelFileTree{Sort: fileSortID(p.fileSort), FoldersFirst: p.filesFoldersFirst, Filter: p.fileFilter, Scope: "changes", Layout: "tree"}
 	if p.mode == 1 {
 		v.Scope = "loaded"
 		if p.wholeTree {
@@ -75,6 +78,18 @@ func (a *App) resolveFilesView(id string, args uiCommandArgs) (*filesViewIntent,
 		if !v.whole {
 			v.flat = false
 		}
+	case "files.sort":
+		if args.Sort == "" && args.FoldersFirst == nil {
+			return nil, fmt.Errorf("请指定排序方式或文件夹优先")
+		}
+		v.sort, v.foldersFirst = fileSortID(p.fileSort), p.filesFoldersFirst
+		if args.Sort != "" {
+			v.sort = args.Sort
+		}
+		if args.FoldersFirst != nil {
+			v.foldersFirst = *args.FoldersFirst
+		}
+		return v, nil
 	case "files.layout":
 		if p.mode == 1 && p.directory == nil {
 			return nil, fmt.Errorf("请先加载文件树")
@@ -115,6 +130,9 @@ func (a *App) newFilesViewExecution(result UICommandResult, v *filesViewIntent) 
 		}
 	}
 	desired := fileTreeValue(v.page)
+	if v.sort != "" {
+		desired.Sort, desired.FoldersFirst = v.sort, v.foldersFirst
+	}
 	if v.query != nil {
 		desired.Filter = *v.query
 	}
@@ -145,6 +163,9 @@ func (a *App) commitFilesView(e *uiCommandExecution, kind string, model *directo
 	state := fileTreeValue(p)
 	before.FileTree = &state
 	after := before.clone()
+	if v.sort != "" {
+		after.FileTree.Sort, after.FileTree.FoldersFirst = v.sort, v.foldersFirst
+	}
 	if v.query != nil {
 		after.FileTree.Filter = *v.query
 	}
@@ -161,6 +182,18 @@ func (a *App) commitFilesView(e *uiCommandExecution, kind string, model *directo
 		}
 	}
 	swap := func() UIStateToken {
+		if v.sort != "" {
+			if fileSortID(p.fileSort) == v.sort && p.filesFoldersFirst == v.foldersFirst {
+				return a.uiStateToken()
+			}
+			p.fileSort, p.filesFoldersFirst = v.sort, v.foldersFirst
+			if p.fileSort == "default" {
+				p.fileSort = ""
+			}
+			p.rebuildFileTree(false)
+			p.restoreFilesPosition(stdwidgets.ListPosition{}, "")
+			return a.uiStateToken()
+		}
 		if v.query != nil {
 			p.fileFilter = *v.query
 		}
@@ -195,6 +228,9 @@ func (a *App) applyFilesView(e *uiCommandExecution) error {
 		return fmt.Errorf("历史目标已失效")
 	}
 	a.cancelKeyboardTransfer()
+	if e.result.CommandID == "files.sort" {
+		return a.commitFilesView(e, "files.view.applied", nil, false)
+	}
 	if e.result.CommandID == "files.filter" {
 		if v.clear {
 			if p.treeJob.busy {
@@ -256,6 +292,8 @@ func (a *App) applyFilesView(e *uiCommandExecution) error {
 }
 
 type UIFilesViewState struct {
+	Sort              string              `json:"sort"`
+	FoldersFirst      bool                `json:"foldersFirst"`
 	PartialList       bool                `json:"partialList,omitempty"`
 	StatisticsLoading bool                `json:"statisticsLoading,omitempty"`
 	StatisticsError   string              `json:"statisticsError,omitempty"`
@@ -275,7 +313,7 @@ func (a *App) filesViewState(p *page) *UIFilesViewState {
 		return nil
 	}
 	v := fileTreeValue(p)
-	out := &UIFilesViewState{PartialList: p.fileListPartial, StatisticsLoading: p.statsJob.busy, Filter: v.Filter, Scope: v.Scope, Layout: v.Layout}
+	out := &UIFilesViewState{Sort: v.Sort, FoldersFirst: v.FoldersFirst, PartialList: p.fileListPartial, StatisticsLoading: p.statsJob.busy, Filter: v.Filter, Scope: v.Scope, Layout: v.Layout}
 	if p.mode == 1 && p.directory != nil && p.directory.comparison == p.comparison {
 		out.StatisticsError = p.directory.statisticsError
 	} else if p.directory == nil && (p.mode == 1 || len(p.files) > 0) {

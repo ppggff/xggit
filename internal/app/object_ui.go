@@ -2,6 +2,7 @@ package app
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 	"xggit/internal/address"
 	"xggit/internal/automation"
@@ -135,25 +136,11 @@ func (a *App) objectUI(req automation.Request, r automation.ObjectRequest, t add
 			id = "file.select"
 			args.Path = t.Get("path")
 			if t.Path != "current/files" {
-				if p.currentPath == "" && len(p.files) > 0 {
-					args.Path = p.files[0].Path
-					if strings.HasSuffix(t.Path, "/prev") {
-						args.Path = p.files[len(p.files)-1].Path
-					}
+				path, code := p.adjacentFile(strings.HasSuffix(t.Path, "/prev"))
+				if code != "" {
+					return automationError(code)
 				}
-				for i, f := range p.files {
-					if f.Path == p.currentPath {
-						row := i + 1
-						if strings.HasSuffix(t.Path, "/prev") {
-							row = i - 1
-						}
-						if row < 0 || row >= len(p.files) {
-							return automationError("end_of_list")
-						}
-						args.Path = p.files[row].Path
-						break
-					}
-				}
+				args.Path = path
 			}
 			if args.Path == "" || detailTargetPending(p) {
 				return automationError("target_unavailable")
@@ -277,7 +264,11 @@ func (a *App) objectUI(req automation.Request, r automation.ObjectRequest, t add
 				out["historyWindow"] = historyWindow(p)
 			}
 		case "files":
-			out["files"] = objectData{"count": len(p.files), "path": p.currentPath, "mode": p.mode}
+			count := len(p.files)
+			if p.fileFilter != "" {
+				count = len(p.fileMap)
+			}
+			out["files"] = objectData{"filter": p.fileFilter, "sort": fileSortID(p.fileSort), "foldersFirst": p.filesFoldersFirst, "layout": fileTreeValue(p).Layout, "count": count, "path": p.currentPath, "mode": p.mode}
 		case "comparison":
 			out["comparison"] = comparisonOptions(p)
 		case "diff":
@@ -324,7 +315,11 @@ func (a *App) objectUI(req automation.Request, r automation.ObjectRequest, t add
 			limit = 50
 		}
 		items := []objectData{}
-		for _, f := range p.files {
+		files := p.orderedFiles()
+		if region == "files/selection" {
+			files = slices.Values(p.files)
+		}
+		for f := range files {
 			if region == "files/selection" && p.currentPath != f.Path {
 				continue
 			}

@@ -323,3 +323,41 @@ func TestRepositoryPreferenceAbsentResetAndSearchSaveFailure(t *testing.T) {
 		t.Fatal("failed search save changed collection", r)
 	}
 }
+
+func TestRepositoryPreferenceSidebarDefaultFolderCompatibility(t *testing.T) {
+	a, p, _ := readingFixture(t)
+	s := a.current()
+	set := func(args uiCommandArgs) { t.Helper(); preferenceRun(t, a, "sidebar.configure", args) }
+	set(uiCommandArgs{Sort: "folders-recent"})
+	set(uiCommandArgs{Group: "branches", Sort: "name", FoldersFirst: uiBool(false)})
+	set(uiCommandArgs{Sort: "name"})
+	if sidebarSortID(p.sideSort) != "folders-name" || groupOrder(s, "BRANCHES").FoldersFirst || !groupOrder(s, "REMOTE / origin").FoldersFirst {
+		t.Fatal(p.sideSort, p.groupSort)
+	}
+	set(uiCommandArgs{FoldersFirst: uiBool(false)})
+	if sidebarSortID(p.sideSort) != "name" {
+		t.Fatal(p.sideSort)
+	}
+	set(uiCommandArgs{Sort: "recent", FoldersFirst: uiBool(true)})
+	set(uiCommandArgs{Group: "branches", Reset: uiBool(true)})
+	if o := groupOrder(s, "BRANCHES"); !o.FoldersFirst || o.Order != "最近提交" {
+		t.Fatal(o)
+	}
+	a.selectPanelCommand("sidebar.configure")
+	d, _ := findCommand("sidebar.configure")
+	var fields map[string]any
+	if err := json.Unmarshal(a.panelCommandArguments(d.UICommandSpec), &fields); err != nil {
+		t.Fatal(err)
+	}
+	if fields["sort"] != "recent" || fields["foldersFirst"] != true || fields["starredFirst"] != nil {
+		t.Fatal(fields)
+	}
+	if got := a.commandSuggestions("sidebar.configure", "sort"); !slices.Equal(got, []string{"name", "recent"}) {
+		t.Fatal(got)
+	}
+	b := &App{prefs: defaults()}
+	b.restoreCommandPanel(savedCommandPanel{ID: "sidebar.configure", Values: map[string]string{"sort": "folders-name"}})
+	if v := b.commands.panel.values; v["sort"] != "name" || v["foldersFirst"] != "true" || len(b.commands.executions) != 0 {
+		t.Fatal(v)
+	}
+}

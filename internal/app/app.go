@@ -432,6 +432,8 @@ type page struct {
 	notice                                   string
 	detailFocus                              bool
 	filesHidden, flatFiles                   bool
+	fileSort                                 string
+	filesFoldersFirst                        bool
 	detailsHidden, treeCollapsed             bool
 	filterTreeActive                         bool
 	filterTreeOpen                           []string
@@ -1515,7 +1517,8 @@ func (a *App) working(s *session, source *page) {
 	}
 	a.readCommandDetail(a.commands.active, p)
 }
-func (p *page) buildTree() {
+func (p *page) buildTree() { p.rebuildFileTree(true) }
+func (p *page) rebuildFileTree(revealMatches bool) {
 	p.captureFilesComponentPose()
 	p.filesReadingVersion++
 	p.filesRevealSerial++
@@ -1527,7 +1530,10 @@ func (p *page) buildTree() {
 	}
 	if p.mode == 1 && p.directory != nil && !p.wholeTree && !p.flatFiles {
 		p.buildDirectoryTree()
-		p.revealTreeFilter()
+		p.sortFileTree()
+		if revealMatches {
+			p.revealTreeFilter()
+		}
 		return
 	}
 	p.children = map[string][]string{}
@@ -1560,7 +1566,10 @@ func (p *page) buildTree() {
 		}
 	}
 	p.compactTree()
-	p.revealTreeFilter()
+	p.sortFileTree()
+	if revealMatches {
+		p.revealTreeFilter()
+	}
 }
 
 func (a *App) loadFile(p *page, f gitread.File) { a.loadFileLimit(p, f, gitread.MaxBlob) }

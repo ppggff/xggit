@@ -190,7 +190,7 @@ func sidebarOrderID(order string) string {
 	return ""
 }
 func sidebarSummary(s *session, group string) *commandKernelSidebar {
-	v := &commandKernelSidebar{Sort: sidebarSortID(s.current().sideSort), Mode: sidebarModeID(s), FilterBytes: len(s.current().sideFilter), FilterKey: preferenceKey(s.current().sideFilter), Group: sidebarGroupID(group)}
+	v := &commandKernelSidebar{Sort: sidebarSortID(s.current().sideSort), Order: sidebarBaseOrder(s.current().sideSort), FoldersFirst: sidebarFoldersFirst(s.current().sideSort), Mode: sidebarModeID(s), FilterBytes: len(s.current().sideFilter), FilterKey: preferenceKey(s.current().sideFilter), Group: sidebarGroupID(group)}
 	if group != "" {
 		o := groupOrder(s, group)
 		_, v.Override = s.current().groupSort[group]
@@ -333,7 +333,7 @@ func (a *App) repositoryPreferencePlan(v *repositoryPreferenceIntent) (*reposito
 		p.stored = &stored
 		p.swap = func() { a.prefs.Searches = stored.Searches }
 	case "sidebar.configure":
-		if args.Query == nil && args.Mode == "" && args.Sort == "" && args.Group == "" {
+		if args.Query == nil && args.Mode == "" && args.Sort == "" && args.Group == "" && args.FoldersFirst == nil {
 			return fail()
 		}
 		model := &session{pages: workspacenav.Of(newPage(nil, "history", "history"))}
@@ -388,7 +388,7 @@ func (a *App) repositoryPreferencePlan(v *repositoryPreferenceIntent) (*reposito
 				model.current().groupSort[group] = o
 			}
 		} else {
-			if args.Reset != nil || args.FoldersFirst != nil || args.StarredFirst != nil {
+			if args.Reset != nil || args.StarredFirst != nil {
 				return fail()
 			}
 			if args.Query != nil {
@@ -404,9 +404,9 @@ func (a *App) repositoryPreferencePlan(v *repositoryPreferenceIntent) (*reposito
 				}
 				model.current().sideMode = mode
 			}
-			if args.Sort != "" {
-				order := map[string]string{"name": "名称", "recent": "最近提交", "folders-name": "文件夹优先 · 名称", "folders-recent": "文件夹优先 · 最近提交"}[args.Sort]
-				if order == "" {
+			if args.Sort != "" || args.FoldersFirst != nil {
+				order, ok := updatedSidebarSort(s.current().sideSort, args.Sort, args.FoldersFirst)
+				if !ok {
 					return fail()
 				}
 				model.current().sideSort = order

@@ -28,7 +28,7 @@ func rememberDetail(p *page) {
 		infoX: p.infoX, infoY: p.infoY, infoReadingVersion: p.infoReadingVersion, infoOpen: p.infoOpen,
 
 		mode: p.mode, side: p.side, files: p.files, file: p.file, currentPath: p.currentPath,
-		filesHidden: p.filesHidden, detailsHidden: p.detailsHidden, flatFiles: p.flatFiles,
+		filesHidden: p.filesHidden, detailsHidden: p.detailsHidden, flatFiles: p.flatFiles, fileSort: p.fileSort, filesFoldersFirst: p.filesFoldersFirst,
 		treeCollapsed: p.treeCollapsed, wholeTree: p.wholeTree, openDirs: p.openDirs.clone(),
 		fileFilter: p.fileFilter, directory: p.directory, fileListPartial: p.fileListPartial,
 		roots: p.roots, children: p.children, fileMap: p.fileMap, treeLabels: p.treeLabels, pathHints: p.pathHints,

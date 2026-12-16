@@ -70,6 +70,7 @@ type Reading struct {
 	Version  uint64
 }
 type Sidebar struct {
+	FoldersFirst                                                                    bool
 	Font                                                                            string
 	FontSize                                                                        float32
 	NoRowHover                                                                      bool

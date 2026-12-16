@@ -342,6 +342,40 @@ func (a *App) moveStar(s *session, b Bookmark, action string) {
 	a.saveGroupOrder(s, "收藏", &o)
 }
 
+// Keep the stored sort and legacy command IDs compatible while allowing
+// the default order and folder priority to be changed independently.
+func sidebarBaseOrder(value string) string {
+	if sidebarSortRecent(normalizedSidebarSort(value)) {
+		return "recent"
+	}
+	return "name"
+}
+
+func updatedSidebarSort(current, order string, foldersFirst *bool) (string, bool) {
+	folders := sidebarFoldersFirst(current)
+	switch order {
+	case "":
+		order = sidebarBaseOrder(current)
+	case "name", "recent":
+	case "folders-name", "folders-recent":
+		order = strings.TrimPrefix(order, "folders-")
+		folders = true
+	default:
+		return "", false
+	}
+	if foldersFirst != nil {
+		folders = *foldersFirst
+	}
+	label := "名称"
+	if order == "recent" {
+		label = "最近提交"
+	}
+	if folders {
+		label = "文件夹优先 · " + label
+	}
+	return label, true
+}
+
 func normalizedSidebarSort(value string) string {
 	if slices.Contains([]string{"名称", "最近提交", "文件夹优先 · 名称", "文件夹优先 · 最近提交"}, value) {
 		return value

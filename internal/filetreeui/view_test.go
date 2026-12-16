@@ -142,3 +142,56 @@ func TestNarrowFileStatsPreserveNameAndColumnEditorSkipsUnchanged(t *testing.T) 
 		t.Fatal("unchanged file displayed unknown statistics")
 	}
 }
+
+func TestFileTreeDisclosureHitArea(t *testing.T) {
+	for _, pos := range []struct {
+		name string
+		x, y float32
+	}{
+		{"arrow", -29, 0}, {"folder", -11, 0}, {"left", -38, 0}, {"right", -2, 0},
+		{"top", -28, -1}, {"bottom", -12, 1},
+	} {
+		t.Run(pos.name, func(t *testing.T) {
+			runtime := New()
+			values := filetreeview.Values{Scene: "hit", Token: "v1", TargetKey: "tree", Input: filetreeview.Field{Key: "input", Lifetime: "life", Label: "filter"}}
+			nodes := []filetreeview.Node{{Key: "src", Label: "src", Folder: true, Icon: "folder", Children: []string{"src/a.go"}}, {Key: "src/a.go", Label: "a.go"}, {Key: "other", Label: "other", Status: "M"}}
+			frame := filetreeview.New(values, []string{"src", "other"}, nodes, filetreeview.Style{FontSize: 13}, nil, nil)
+			var actions []Action
+			tt := ui.NewTester(func(c *ui.Context) {
+				report := runtime.Render(c, frame, filetreecommand.Client{})
+				actions = append(actions, report.Actions...)
+				for _, a := range report.Actions {
+					if a.Kind == filetreeview.Expand {
+						runtime.Outcome("hit", true)
+						values.Expanded = []string{"src"}
+						values.Token, values.Reading.Rows = "v2", "expanded"
+						frame = filetreeview.New(values, []string{"src", "other"}, nodes, filetreeview.Style{FontSize: 13}, nil, nil)
+					}
+				}
+			}, 300, 300)
+			tt.Frame()
+			r, ok := tt.Find("src")
+			leaf, ok2 := tt.Find("other")
+			if !ok || !ok2 || r.X != leaf.X {
+				t.Fatalf("misaligned %v %v", r, leaf)
+			}
+			tt.ClickAt(r.X+pos.x, r.Y+r.H/2+pos.y*((leaf.Y-r.Y)/2-2))
+			tt.Frame()
+			count := 0
+			for _, a := range actions {
+				if a.Kind == filetreeview.SelectFile {
+					t.Fatal("unexpected selection", a)
+				}
+				if a.Kind == filetreeview.Expand {
+					count++
+					if len(a.Changes) != 1 || !a.Changes[0].Expanded || a.Changes[0].Target != "src" {
+						t.Fatal(a)
+					}
+				}
+			}
+			if count != 1 {
+				t.Fatalf("got %d expansions for %v, next %v, actions %v", count, r, leaf, actions)
+			}
+		})
+	}
+}

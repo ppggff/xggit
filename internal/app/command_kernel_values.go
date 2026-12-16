@@ -120,9 +120,11 @@ type commandKernelDirectory struct {
 }
 
 type commandKernelFileTree struct {
-	Filter string `json:"filter"`
-	Scope  string `json:"scope"`
-	Layout string `json:"layout"`
+	Sort         string `json:"sort"`
+	FoldersFirst bool   `json:"foldersFirst"`
+	Filter       string `json:"filter"`
+	Scope        string `json:"scope"`
+	Layout       string `json:"layout"`
 }
 
 func (t commandKernelTarget) clone() commandKernelTarget {

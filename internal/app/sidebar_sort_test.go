@@ -5,6 +5,7 @@ import (
 	"reflect"
 	"testing"
 	"xggit/internal/gitread"
+	"xggit/internal/navigationcommand"
 	"xggit/internal/workspacenav"
 )
 
@@ -134,4 +135,53 @@ func TestSidebarGroupHoverExcludesGroupGap(t *testing.T) {
 	if rows != 22 {
 		t.Fatalf("hover height %d, expected 22 without group gap; button=%v", rows, r)
 	}
+}
+
+func TestSidebarDefaultSortMenuKeepsFolderPriority(t *testing.T) {
+	a, s, p, tt := keyboardFixture(t)
+	choose := func(item, order string, folders bool, want []string) {
+		t.Helper()
+		if err := tt.Click("侧栏选项"); err != nil {
+			t.Fatal(err)
+		}
+		if err := tt.ChooseMenuItem("默认引用排序", item); err != nil {
+			t.Fatal(err)
+		}
+		settleKeyboard(tt)
+		v := a.UIState().Repositories[0].SidebarPreferences
+		if v.Order != order || v.FoldersFirst != folders || p.filesFoldersFirst || p.fileSort != "" {
+			t.Fatal(item, v)
+		}
+		var frame navigationFrame
+		_ = ui.NewTester(func(c *ui.Context) { frame = a.sidebarProjection(c, s) }, 320, 600)
+		menu := a.bindSidebarCommands(frame).Menu(navigationcommand.Target{Area: "options"})
+		if len(menu.Items) != 2 {
+			t.Fatal(menu)
+		}
+		choices := menu.Items[0].Children
+		if len(choices) != 4 || choices[0].Checked != (order == "name") || choices[1].Checked != (order == "recent") || !choices[2].Separator || choices[3].Checked != folders {
+			t.Fatal("unexpected default sort menu", choices)
+		}
+		got, _ := a.UICommandResult(a.commands.order[len(a.commands.order)-1])
+		if got.CommandID != "sidebar.configure" || got.Status != "completed" {
+			t.Fatal(got)
+		}
+		after := got.Receipts[0].Effects[0].After.Sidebar
+		if after.Order != order || after.FoldersFirst != folders || after.Sort != v.Sort {
+			t.Fatal(after)
+		}
+		var rows []string
+		for _, row := range a.sideRows(s) {
+			if row.Group == "BRANCHES" && row.Depth == 1 {
+				rows = append(rows, sideDisplayLabel(row))
+			}
+		}
+		if !reflect.DeepEqual(rows, want) {
+			t.Fatal(item, rows)
+		}
+	}
+	choose("文件夹优先", "name", true, []string{"topic", "main"})
+	choose("最近提交", "recent", true, []string{"topic", "main"})
+	choose("文件夹优先", "recent", false, []string{"main", "topic"})
+	choose("名称", "name", false, []string{"main", "topic"})
 }

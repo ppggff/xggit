@@ -76,6 +76,8 @@ Quote addresses in the shell and percent-encode special characters inside path s
 
 `history latest` selects the first commit in the refreshed, filtered main history. `history head` locates the worktree HEAD, which may fall outside those filters. `history` returns to main history and `page top` scrolls. `compare OLD NEW` opens a comparison. Use `file next` or `file prev` to step through files.
 
+`ui state --include files` reports `sort` (`default`, `name`, or `name-desc`), `foldersFirst`, `layout`, and `filter`. When sorting by name or putting folders first, `file list`, `file next`, and `file prev` follow the file pane order. The list includes loaded files matching the filter, even inside collapsed folders. The flat list sorts by full path and ignores the folders-first preference.
+
 Use an `items[].address` from the commit file list as `FILE_ADDRESS`. Continue paged reads with the original command and `--cursor "$CURSOR"` until complete. File and patch pages are bounded by 200 lines and 32 KiB. On `cursor_expired` restart the read. Prefer returned addresses with full commit IDs when revisiting a finding.
 
 ## Search history and control the foreground list

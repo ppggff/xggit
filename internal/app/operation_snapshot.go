@@ -108,6 +108,7 @@ func (a *App) operationState(s *session, target ...*page) []byte {
 			v.InfoOpen = p.infoOpen
 			v.WholeTree = p.wholeTree
 			v.FlatFiles = p.flatFiles
+			v.FileSort, v.FilesFoldersFirst = p.fileSort, p.filesFoldersFirst
 			v.FilesHidden = p.filesHidden
 			v.DetailsHidden = p.detailsHidden
 			v.TreeCollapsed = p.treeCollapsed

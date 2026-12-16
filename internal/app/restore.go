@@ -51,6 +51,8 @@ type savedPage struct {
 	Mode, Preview, Side, Parent, StashPart, BlameRow int
 	OnlyFile, FullContext, InfoOpen                  bool
 	WholeTree, FlatFiles                             bool
+	FileSort                                         string `json:",omitempty"`
+	FilesFoldersFirst                                bool   `json:",omitempty"`
 	FilesHidden, DetailsHidden, TreeCollapsed        bool
 	Folds                                            map[string]bool
 
@@ -97,6 +99,7 @@ func capturePage(p *page) savedPage {
 		openDirs = append([]string(nil), p.filterTreeOpen...)
 	}
 	v := savedPage{Collaboration: p.savedCollaborationView(), RelatedOrigin: p.relatedOrigin, RequestedQuery: savedRequestedQuery(p), AppliedFilter: cloneFilterState(p.appliedFilter), ReadingOptions: encodePageReadingOptions(p.readingOptions), Sidebar: capturePageSidebar(p), ReferenceMode: p.referenceMode, Included: cloneFlags(p.included), Hidden: cloneFlags(p.hidden), FailedQuery: failedQuery(p), BlameLine: selectedBlameLine(p), DetailFocus: p.detailFocus, DiffContext: p.diffContext, SearchApplied: p.searchReading.index != nil, LoadedCount: len(p.commits), AppliedSearch: p.searchReading.text, AppliedSearchRegexp: p.searchReading.regexp, Inputs: captureInputs(p), Reading: reading, PageID: p.id, ArtifactKind: p.artifactKind, SearchSubset: slices.Clone(p.searchSubset), SearchRegexp: p.searchRegexp, FilesHidden: p.filesHidden, DetailsHidden: p.detailsHidden, TreeCollapsed: p.treeCollapsed, WholeTree: p.wholeTree, FlatFiles: p.flatFiles, Notice: p.notice, SearchKind: p.queryKind, SearchText: p.queryText, Selected: slices.Collect(p.selected.All()), OpenDirs: openDirs, TopCommit: top, Path: p.repo.Location(), Title: p.title, Kind: p.kind, Query: q, Commit: p.commit.OID, Comparison: p.comparison, CurrentPath: p.currentPath, SourceRev: p.sourceRev, Scope: p.scope, FileFilter: p.fileFilter, Mode: p.mode, Preview: p.preview, Side: p.side, Parent: p.parent, StashPart: p.stashPart, BlameRow: p.blameRow, OnlyFile: p.onlyFile, FullContext: p.fullContext, InfoOpen: p.infoOpen, Folds: maps.Clone(p.folds)}
+	v.FileSort, v.FilesFoldersFirst = p.fileSort, p.filesFoldersFirst
 	v.OtherFilesMode = p.savedOtherFilesMode(1 - p.mode)
 	v.ComparisonOnly = hasHistory(p) && p.comparisonOnly && p.explicitCommitComparison()
 	v.ComparisonCompact = p.comparisonCompact
@@ -159,6 +162,10 @@ func applyPageInputs(p *page, v savedPage) {
 	p.searchSubset = slices.Clone(v.SearchSubset)
 	p.filesHidden, p.detailsHidden, p.treeCollapsed = v.FilesHidden, v.DetailsHidden, v.TreeCollapsed
 	p.wholeTree, p.flatFiles = v.WholeTree, v.FlatFiles
+	p.fileSort, p.filesFoldersFirst = v.FileSort, v.FilesFoldersFirst
+	if fileSortID(p.fileSort) == "default" {
+		p.fileSort = ""
+	}
 	p.searchRegexp = v.Query.Regexp
 	p.query = cloneUIQuery(v.Query)
 	p.historyFilters = slices.Clone(v.Query.Filters)
