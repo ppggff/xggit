@@ -190,7 +190,11 @@ func applyPageInputs(p *page, v savedPage) {
 	restorePageReading(p, v.Reading)
 	p.restoreFile = v.CurrentPath
 	p.restoreReading = nil
-	if v.CurrentPath != "" || v.Kind == "artifact" {
+	// Blame restores its own lines and viewport in installBlameData. Its
+	// path identifies the annotation target, with no file body to await.
+	if v.Kind == "blame" {
+		p.restoreFile = ""
+	} else if v.CurrentPath != "" || v.Kind == "artifact" {
 		reading := v
 		p.restoreReading = &reading
 	}

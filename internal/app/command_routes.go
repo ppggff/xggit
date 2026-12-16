@@ -265,8 +265,16 @@ func prepareLocationCommand(a *App, req UICommandRequest, args uiCommandArgs) (*
 		v, err = a.resolveHistoryLocation(args)
 		if err == nil && (latest || req.Source == "automation") {
 			main := v.owner.pages.At(0)
-			if !v.activate || main == nil || main.kind != "history" || main.repo.Location() != v.source.repo.Location() || main.historyJob.busy || main.restore != nil {
+			if !v.activate || main == nil || main.kind != "history" || main.repo.Location() != v.source.repo.Location() || main.historyJob.busy {
 				return nil, fmt.Errorf("主历史尚未就绪")
+			}
+			// A dormant tab already owns its saved query. Let the location
+			// read rebuild it once, without activating the old selection first.
+			if saved := main.restore; saved != nil {
+				if !main.inputsRestored || saved.Kind != main.kind || saved.Path != main.repo.Location() {
+					return nil, fmt.Errorf("主历史尚未就绪")
+				}
+				v.dormant = saved
 			}
 			if !latest && args.Target == "HEAD" {
 				v.oid = ""

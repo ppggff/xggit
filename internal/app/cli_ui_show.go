@@ -10,9 +10,7 @@ import (
 	"xggit/internal/automation"
 	"xggit/internal/collaboration"
 	"xggit/internal/detailread"
-	"xggit/internal/filebodyview"
 	"xggit/internal/gitread"
-	"xggit/internal/readingcontrol"
 	"xggit/internal/sourceread"
 )
 
@@ -321,32 +319,9 @@ func (a *App) applyCLIShow(v *readLifecycleIntent) error {
 }
 
 func (a *App) revealCLILine(v *readLifecycleIntent) error {
-	s, p, target := v.owner, v.origin, v.cliShow.line
-	line := target.Start
-	if target.Side != "source" {
-		line = 0
-		for i, n := range filebodyview.CommentLines(p.bodyDocumentValue(), target.Side == "old") {
-			if n == target.Start {
-				line = i + 1
-				break
-			}
-		}
-	}
-	if line == 0 || p.body == nil {
-		return &commandPreparationError{"target_changed", "当前正文没有该行"}
-	}
-	position, err := p.body.PlanReader(target.Side, readingcontrol.Request{Mode: "goto.apply", Line: fmt.Sprint(line), HasLine: true}, p.fileBodyReadingValue(), a.fileBodyDiffOptions(p))
-	if err != nil {
-		return err
-	}
-	before := a.lifecycleValue(s, p, p.repo, "reading")
-	after := a.lifecycleValue(s, p, p.repo, "positioned")
-	if a.publishReadLifecycle(a.commands.active, "page.activated", before, after, func() {
-		p.body.Install(position)
-		p.bodyReadingVersion++
-		p.bodyDelivery = filebodyview.Delivery{Kind: "reveal", Version: p.bodyReadingVersion}
-	}) {
-		v.cliShow.arrived = p.id
+	target := v.cliShow.line
+	if a.activateReadingTarget(v, v.origin, target.Side, target.Start) {
+		v.cliShow.arrived = v.origin.id
 	}
 	return nil
 }
@@ -457,17 +432,11 @@ func (a *App) installCLIShow(plan *readLifecycleIntent, v cliShowSnapshot) strin
 		p.files = []gitread.File{v.f}
 		p.buildTree()
 		setFileIdentity(p, v.f)
-		if v.side == "source" {
-			p.pendingLine = v.line
-		} else if v.line > 0 {
-			p.pendingComment = &collaboration.Anchor{Path: v.f.Path, Side: v.side, Line: v.line}
+		if v.side == "old" {
+			p.side = 1
 		}
-		v.content.install(a, p)
 	} else {
 		p.buildTree()
 	}
-	if !a.addPage(plan.owner, p) || !a.foregroundPage(plan.owner, p) {
-		return ""
-	}
-	return p.id
+	return a.openPreparedReading(plan, p, v.content, v.side, v.line)
 }

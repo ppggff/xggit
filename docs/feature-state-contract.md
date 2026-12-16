@@ -1,5 +1,13 @@
 # 功能状态与命令约定
 
+## 休眠主历史和文件定位
+
+`history.latest` 和自动化的 `history.locate` 可以从其他标签直接读取尚未恢复的主历史。`history.select` 安装实际选中提交。失败、取消或用户切走时不接管前台。筛选、查询和所选提交属于历史页，重启按快照恢复，不重新执行定位。只读查询不激活标签。
+
+`file.blame` 的路径、版本、选中行和视口属于该标签。重启后直接恢复注释列表，读取成功后 `ui state` 的 `readiness` 为 `ready`，无需切换标签或打开文件正文。
+
+`search.open` 和 `ui.show` 共用已验证的文件阅读页。明确行号时定位到原文件对应行，未提供行号时保留阅读位置。切换文件或标签后，阅读选项和草稿仍属原页面，重启沿用页面快照，不重放打开请求。通过 `ui state` 的 `page`、`displayedTarget`、`readiness` 和 `read xggit://ui/tabs` 的 `items[].id`、`active` 核实结果。不新增设置或持久化字段。
+
 ## 文件清单续页与标签读取
 
 `file list` 默认按当前页面的文件栏返回 50 项，`--limit` 支持 1 至 200 项。使用 `--cursor` 传递上一页的 `nextCursor`，或用 `--all` 汇总。查询字段包括 `items[].selected`、`total`、`returned`、`complete`。切换文件、页面、比较对象、过滤、布局和排序或重新加载后旧游标可能返回 `cursor_expired`。重启后需从头查询。指定 `--rev` 时读取对应版本树。

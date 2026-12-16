@@ -4692,9 +4692,9 @@
       "reason": "Todo 分派返回原目标交接错误；其余命令保留既有新建、复用和只读产物语义。 第 5 步：显式展示沿正式 read-lifecycle 分发，在原执行中完成页面及阅读位置发布。 第 6 步：将引用展示交给正式读取生命周期，原执行提交实际到达的页面。 comparison.pin 在原新建页发布中捕获两端已知元数据和固定比较，后续读取仍归原命令。按固定提交和角色补齐身份，在原命令中调用既有搜索与建页协调。 新建页面的身份来源仍为已接纳的提交，按相同角色读取值，沿用原初始化与查询路径。 固定比较按有序端点和比较选项复用，沿原命令发布激活或建页事实。"
     },
     "internal/app/result_navigation.go:*App.openMatchedFile": {
-      "digest": "4cd9e4feaf858d68a1bc23f05cfc9cc5f08b5cf9906742666ba6277bb63ff927",
       "kind": "execution",
-      "reason": "H19：打开实际原结果正文后复用searchread.ContextLines校验原hit，仍原fileJob/执行/载荷再发布新页。 核验搜索行与文件字节后复用相同源码页，内容不同时保留原页面并按新结果建页。"
+      "reason": "先校验搜索命中正文和目标行，把定位与复用一并交给共读入口，不再单独排队滚动。",
+      "digest": "b6200cd8fb5eafd6072b5cb63205206145a9d1adef20300e43443f969bb142ef"
     },
     "internal/app/app.go:newPage": {
       "digest": "1b304b630a0ea6bbc58f89478e34aa9ee1fd04f12a5be76b3e229e4f844d3ad3",
@@ -4918,8 +4918,8 @@
     },
     "internal/app/restore.go:applyPageInputs": {
       "kind": "lifecycle",
-      "digest": "810cfd58b821e1ca3136d02658adf0e34302ab497c83071ece5a825ea47369b3",
-      "reason": "安装工作区时结束临时查看，按原页面快照恢复比较，保持恢复不重放用户动作。 直接安装页面紧凑与完整记录偏好，旧工作区零值关闭，不触发命令或读取。 校验排序枚举并直接安装页面字段，兼容旧快照。"
+      "digest": "cc294c66a9f419ca1627262f4abbc0b44ad8a521184559c59c9cde0bf52bc3c1",
+      "reason": "直接安装工作区快照、比较、布局与排序偏好，兼容旧快照，不执行命令或读取。Blame 的路径只标识注释目标，行和视口由原 Blame 恢复流程安装，不排队等待文件正文。"
     },
     "internal/app/restore.go:applyRestoredPageInputs": {
       "digest": "9d122150fa34b3eea7549a56623012b2964b1de68706b2c9cdb0e151ab9a05c5",
@@ -11182,9 +11182,9 @@
       "reason": "G2b2b：纯解析原reading意图并绑定既有constructor/apply；后续只读v.args冻结参数，不借后来的表单。"
     },
     "internal/app/command_routes.go:prepareLocationCommand": {
-      "digest": "cceeacf7b5b8369f602e95fc21b73f907984f36e6097e2718a781c15a192b23c",
       "kind": "execution",
-      "reason": "固定本仓库主历史与来源视图，latest 在原筛选范围定位，CLI 显式提交同样复用主历史。"
+      "reason": "核对同工作树主历史、来源与忙状态，已安装查询的休眠页由这次定位读取并持有原快照。",
+      "digest": "6c350576c176432d7031989a28d46efcf52539f5a5aec19b4037786bec6eb043"
     },
     "internal/app/command_routes.go:prepareSidebarCommand": {
       "digest": "e268a391be6a7b2905c9a158602a7084747be82231c3cfc5224ce15ffb52c193",
@@ -12377,9 +12377,9 @@
       "reason": "在正文构建时摘要已读取的规范化文本及长度分隔的完整、紧凑补丁字节。"
     },
     "internal/app/history_location_execution.go:*App.publishHistoryLocation": {
-      "digest": "72a5a0f4b6478ad37a175c561ab7e031214cba1275aa93b20801b07dadd9e2a8",
       "kind": "execution",
-      "reason": "复核原焦点与主历史所有者，用户已切换时拒绝异步抢焦点。"
+      "reason": "发布前复核焦点、页面所有者和休眠快照，成功安装主历史才结束延迟恢复，筛选外保留原页。",
+      "digest": "8c72ed4870bbf513aa6603c61d4f39920d1f24ba4809c2a187b1d3663720fc50"
     },
     "internal/app/page_open.go:*App.preparePageOpen": {
       "digest": "4fe83ef2d756e5637a8290c9a77f1b5924743b77f77c5c9295d365861ed59e45",
@@ -12532,9 +12532,9 @@
       "reason": "数字按钮只用于话题和 Todo，按原目标发出复制请求，评论时间另行保留原编号复制。"
     },
     "internal/app/cli_ui_show.go:*App.revealCLILine": {
-      "digest": "10f02dd24c68b356a4e539eff743536974979baeba7e07d6ef4574cf4ee68d66",
       "kind": "execution",
-      "reason": "已验证的当前文档内用现有阅读定位计划。原 ui.show 执行核对前台及正文合同，发布跳行而不改文件。"
+      "reason": "当前正文的精确行引用也通过原命令激活和选行，仅在发布成功后记录到达。",
+      "digest": "fa994d9a1a9b152f526fbf6c607a87e807d62cbaa94f1f1159fa016d945165d8"
     },
     "internal/app/page_creation_commands.go:*App.openTodoPageDestination": {
       "digest": "d113606053a362570be36d1d954004c3dbf76776d397deabb28c65b231b7590c",
@@ -14018,18 +14018,43 @@
     },
     "internal/app/pages.go:*App.addReadingPage": {
       "kind": "execution",
-      "reason": "命中时委托 activateLifecyclePage 发布激活，新增时通过 addPage 发布创建，仅创建成功后发起初读。",
-      "digest": "d368c46ff6d7e197e34947ad721ba817b8e9386e188ead9a669811b985dd0fd0"
+      "reason": "无预读正文的固定目标沿用同一身份匹配与原命令激活，未命中才建页。",
+      "digest": "49ca35fab0a992586a67600e7a9772b50064d36204d55fad7334d80e0b6c8632"
     },
     "internal/app/pages.go:*App.matchingReadingPage": {
       "kind": "execution",
-      "reason": "只在原来源和前台意图有效时核对仓库、工作树、页类型和完整目标，不按显示标题查找。",
-      "digest": "e72f1b0227527f82ff0e105368cb02c69e36279a3b407d1b2332fa6648dc2112"
+      "reason": "核对来源、前台意图、仓库、工作树与页面类型，按目标区分完整比较、单文件阅读及其他固定页。",
+      "digest": "09e4d4d143e4a5142d944ac65b770a5d9d3bb435994218b8b8b92072269877d8"
     },
-    "internal/app/result_navigation.go:*App.activateSearchResult": {
+    "internal/app/cli_ui_show.go:*App.installCLIShow": {
       "kind": "execution",
-      "reason": "在原搜索命令的 page.activated 回执中一起安装页面选择和已验证的源码选行。",
-      "digest": "bf327d2396003c528bf00e3d1bd70ea5fc019061d4e9e1a4edc747b15994d75d"
+      "reason": "将已核实的 CLI 目标及 Diff 侧别交给共用入口，使用到达的页面 ID，不在此处排队选行。",
+      "digest": "43a8ed1394cf6f05700d2cf952a704d544b7b7279c983002aeeb45d02d5d12cc"
+    },
+    "internal/app/pages.go:matchesReadingContent": {
+      "kind": "execution",
+      "reason": "纯检查已安装正文的版本、路径、内容和阅读模式，比较额外验证有序端点、旧路径与侧别。",
+      "digest": "e28e6632527399914151218526bbb3232e0c9e3b10227b129b99bdd84dae8326"
+    },
+    "internal/app/reading_target.go:*App.planReadingPosition": {
+      "kind": "execution",
+      "reason": "新页和已有页共用源码行与 Diff 两侧映射，先核验正文坐标，未指定行时仅对齐请求侧别。",
+      "digest": "147ecf49de3c4b9ec1f7a39e1ddb32868051e2f0b8314ca6d3d8faae98c6ae72"
+    },
+    "internal/app/reading_target.go:readingPosition.install": {
+      "kind": "execution",
+      "reason": "仅向未发布的候选页或原命令已核准的目标安装已准备的阅读状态，指定行才发起揭示。",
+      "digest": "96fd35acf8a18815d3b1f2224efd484b846f74724d49814051e1759ca806efad"
+    },
+    "internal/app/reading_target.go:*App.activateReadingTarget": {
+      "kind": "execution",
+      "reason": "复用前校验激活与定位计划，在原命令同一 page.activated 回执中安装目标和阅读位置。",
+      "digest": "d3c254f7b7bed6d0dcd1a3069fcaa72f6c2a3fb5a3ddde758878faedd1b0f5c6"
+    },
+    "internal/app/reading_target.go:*App.openPreparedReading": {
+      "kind": "execution",
+      "reason": "在原命令中先匹配正文，再为新页安装已验证的阅读计划，仅在未发布时关闭候选资源。",
+      "digest": "f0654c03ce6830a12aa9a9e935927d97130699c47cdbef802b5b548a10437a91"
     },
     "internal/viewui/text.go:ToolbarRow": {
       "kind": "component",

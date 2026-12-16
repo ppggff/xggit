@@ -25,6 +25,7 @@ type historyLocationIntent struct {
 	searchInputs                        *uiCommandArgs
 	owner                               *session
 	source, history                     *page
+	dormant                             *savedPage
 	originGuard                         commandKernelGuard
 	historyGuard                        commandKernelGuard
 	revision, path, oid                 string
@@ -399,7 +400,7 @@ func (a *App) publishHistoryLocation(e *uiCommandExecution, prepared locatedHist
 	// result, but ends the original request's permission to move focus.
 	originActive := v.activate && a.current() == s && s.current() == v.origin &&
 		a.navigationFocus() == v.focus
-	if v.refreshScope && (!originActive || a.workspacePanelOpen()) {
+	if v.refreshScope && (!originActive || a.workspacePanelOpen() || p.restore != v.dormant || p.historyJob.busy) {
 		return fmt.Errorf("view_changed")
 	}
 	// Protect both activation and a visible destination updated without activation.
@@ -434,11 +435,14 @@ func (a *App) publishHistoryLocation(e *uiCommandExecution, prepared locatedHist
 				destination.commits, destination.canFold = prepared.commits, prepared.canFold
 				destination.more = prepared.index != nil && prepared.query.Skip+len(prepared.commits) < prepared.index.Len()
 			}
-			if v.latest {
+			if v.latest || v.dormant != nil && !outside {
 				destination.detailFocus = false
 				destination.detailsHidden = false
 				destination.comparisonOnly = false
-				destination.primaryReady = true
+			}
+			destination.primaryReady = true
+			if v.dormant != nil && !outside {
+				destination.restoreReading = nil
 			}
 			destination.graph = detached.graph
 			destination.folds = detached.folds

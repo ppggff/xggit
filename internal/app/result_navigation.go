@@ -3,16 +3,13 @@ package app
 import "xggit/internal/stdwidgets"
 
 import (
-	"bytes"
 	"context"
 	"fmt"
 
 	"path/filepath"
 	"strconv"
 	"strings"
-	"xggit/internal/filebodyview"
 	"xggit/internal/gitread"
-	"xggit/internal/readingcontrol"
 	"xggit/internal/searchread"
 )
 
@@ -185,7 +182,7 @@ func (a *App) openMatchedFile(v *readLifecycleIntent, hit gitread.Match) error {
 	if v == nil || v.owner == nil || v.origin == nil || v.route != "search.open" || e == nil || e.lifecycle != v || !e.kernel.running() {
 		return fmt.Errorf("missing formal search result execution")
 	}
-	s, p := v.owner, v.origin
+	p := v.origin
 	r, rev := p.repo, p.sourceRev
 	scope := ""
 	comp := gitread.Comparison{New: rev}
@@ -199,16 +196,14 @@ func (a *App) openMatchedFile(v *readLifecycleIntent, hit gitread.Match) error {
 			q.mode = 1
 			q.comparison = comp
 			q.scope = scope
-			q.pendingLine = hit.Line
 			q.files = []gitread.File{{Path: hit.Path}}
 			q.buildTree()
 			setFileIdentity(q, q.files[0])
-			content.install(a, q)
 			var err error
-			if q.largeFile {
+			if content.large {
 				err = fmt.Errorf("搜索结果文件超过当前读取上限")
 			} else {
-				_, err = searchread.ContextLines(q.raw, hit)
+				_, err = searchread.ContextLines(content.raw, hit)
 			}
 			if err != nil {
 				p.fileJob.err = err.Error()
@@ -218,36 +213,10 @@ func (a *App) openMatchedFile(v *readLifecycleIntent, hit gitread.Match) error {
 				return
 			}
 			a.cancelKeyboardTransfer()
-			if dest := a.matchingReadingPage(s, q); dest != nil && dest.hasSource() && dest.preview == 1 &&
-				!dest.fileJob.busy && !dest.detailJob.busy && bytes.Equal(dest.raw, q.raw) {
-				a.activateSearchResult(v, dest, hit.Line)
-				return
-			}
-			a.addPage(s, q)
+			a.openPreparedReading(v, q, content, "source", hit.Line)
 		}, nil
 	})
 	return nil
-}
-func (a *App) activateSearchResult(v *readLifecycleIntent, dest *page, line int) {
-	s := v.owner
-	plan, err := a.preparePageOpen(s, v.origin, pageOpenPlan{destination: dest, activate: true})
-	if err != nil {
-		a.commands.active.fail("invalid_target", err.Error())
-		return
-	}
-	position, err := dest.body.PlanReader("source", readingcontrol.Request{Mode: "goto.apply", Line: strconv.Itoa(line), HasLine: true}, dest.body.Reading(), a.fileBodyDiffOptions(dest))
-	if err != nil {
-		a.commandContentFailure(err)
-		return
-	}
-	before := a.lifecycleValue(s, v.origin, v.origin.repo, "reading")
-	after := a.lifecycleValue(s, dest, dest.repo, "activated")
-	a.publishReadLifecycle(a.commands.active, "page.activated", before, after, func() {
-		plan.install()
-		dest.body.Install(position)
-		dest.bodyReadingVersion++
-		dest.bodyDelivery = filebodyview.Delivery{Kind: "reveal", Version: dest.bodyReadingVersion}
-	})
 }
 
 func blameNavigationState(p *page) *UIBlameNavigation {
