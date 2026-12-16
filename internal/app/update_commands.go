@@ -33,6 +33,7 @@ type updateCheckIntent struct {
 	result          updateCheckResult
 }
 type commandKernelUpdate struct {
+	LocalRejected  bool   `json:"localRejected,omitempty"`
 	Target         string `json:"target"`
 	Identity       string `json:"identity"`
 	CurrentVersion string `json:"currentVersion"`
@@ -44,10 +45,11 @@ type commandKernelUpdate struct {
 	Checked        bool   `json:"checked"`
 }
 type updateCheckResult struct {
-	Checked   bool   `json:"checked"`
-	Available bool   `json:"available"`
-	Version   string `json:"version,omitempty"`
-	Build     string `json:"build,omitempty"`
+	LocalRejected bool   `json:"localRejected,omitempty"`
+	Checked       bool   `json:"checked"`
+	Available     bool   `json:"available"`
+	Version       string `json:"version,omitempty"`
+	Build         string `json:"build,omitempty"`
 }
 
 func updateReadCommand(id string) bool { return id == "updates.check" }
@@ -89,7 +91,7 @@ func (a *App) resolveUpdateCheck(args uiCommandArgs) (*auxiliaryIntent, error) {
 
 func (a *App) updateExecutionFact(metadata selfupdate.Metadata) commandKernelUpdate {
 	u := &a.updates
-	fact := commandKernelUpdate{Target: metadata.Target, Identity: metadata.Identity, CurrentVersion: metadata.Version, Generation: metadata.Generation, OfferVersion: u.offerVersion, Checked: u.checked, Available: u.candidate != nil}
+	fact := commandKernelUpdate{LocalRejected: u.localRejected, Target: metadata.Target, Identity: metadata.Identity, CurrentVersion: metadata.Version, Generation: metadata.Generation, OfferVersion: u.offerVersion, Checked: u.checked, Available: u.candidate != nil}
 	if u.candidate != nil {
 		fact.Version = u.candidate.Version
 		fact.Build = u.candidate.Build
@@ -130,7 +132,7 @@ func (a *App) applyUpdateCheck(e *uiCommandExecution, v *updateCheckIntent) erro
 		defer release()
 		ctx, cancel := context.WithTimeout(ctx, 20*time.Second)
 		defer cancel()
-		candidate, err := checker.Check(ctx)
+		candidate, checkInfo, err := checker.Check(ctx)
 		var offered *updateOffer
 		if err == nil && candidate != nil {
 			info := candidate.Summary()
@@ -144,17 +146,18 @@ func (a *App) applyUpdateCheck(e *uiCommandExecution, v *updateCheckIntent) erro
 			err = ctx.Err()
 			offered = nil
 		}
-		return func() { a.publishUpdateCheck(e, v, offered, err) }, err
+		return func() { a.publishUpdateCheck(e, v, offered, checkInfo, err) }, err
 	})
 	return nil
 }
 
-func (a *App) publishUpdateCheck(e *uiCommandExecution, v *updateCheckIntent, offered *updateOffer, readErr error) {
+func (a *App) publishUpdateCheck(e *uiCommandExecution, v *updateCheckIntent, offered *updateOffer, info updateexec.CheckInfo, readErr error) {
 	task := a.commands.activeTask
 	if e == nil || !e.kernel.checkContext() || !a.updateCheckValid(v) || task == nil || task.execution != e || task.slot != &a.updates.job {
 		return
 	}
 	if readErr != nil {
+		a.updates.localRejected = info.LocalRejected
 		if v.automatic {
 			a.updates.job.err = ""
 		}
@@ -164,6 +167,7 @@ func (a *App) publishUpdateCheck(e *uiCommandExecution, v *updateCheckIntent, of
 	}
 	before := a.updateExecutionFact(v.scope.Metadata())
 	after := before
+	after.LocalRejected = info.LocalRejected
 	after.Checked = true
 	after.Available = offered != nil
 	after.Version, after.Build = "", ""
@@ -173,11 +177,12 @@ func (a *App) publishUpdateCheck(e *uiCommandExecution, v *updateCheckIntent, of
 		offered.version = after.OfferVersion
 	}
 	if err := task.kernel.commit(a.updateCheckTaskGuard(v, task.slot, task.generation), []commandKernelEffect{{Kind: "update.checked", Before: commandKernelTarget{Update: &before}, After: commandKernelTarget{Update: &after}}}, func() UIStateToken {
+		a.updates.localRejected = after.LocalRejected
 		a.updates.checked = true
 		a.updates.candidate = offered
 		a.updates.offerVersion = after.OfferVersion
 		a.recordUpdateCheck(time.Now(), after.Version, !v.automatic || !a.prefs.AutoUpdateChecksDisabled)
-		v.result = updateCheckResult{Checked: true, Available: offered != nil, Version: after.Version, Build: after.Build}
+		v.result = updateCheckResult{LocalRejected: after.LocalRejected, Checked: true, Available: offered != nil, Version: after.Version, Build: after.Build}
 		e.result.Data = v.result
 		return a.uiStateToken()
 	}); err != nil {

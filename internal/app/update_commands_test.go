@@ -14,13 +14,15 @@ import (
 )
 
 type updateCheckFixtureClient struct {
-	target string
-	check  func(context.Context) (updateexec.Candidate, error)
+	localRejected bool
+	target        string
+	check         func(context.Context) (updateexec.Candidate, error)
 }
 
 func (c *updateCheckFixtureClient) Target() string { return c.target }
-func (c *updateCheckFixtureClient) Check(ctx context.Context) (updateexec.Candidate, error) {
-	return c.check(ctx)
+func (c *updateCheckFixtureClient) Check(ctx context.Context) (updateexec.Candidate, updateexec.CheckInfo, error) {
+	offer, err := c.check(ctx)
+	return offer, updateexec.CheckInfo{LocalRejected: c.localRejected}, err
 }
 
 type updateCheckFixtureCandidate struct{ info updateexec.Summary }

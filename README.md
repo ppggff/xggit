@@ -78,6 +78,8 @@ xggit uses the OpenSSH configuration on your Mac and connects without prompts. I
 
 ## Work with the CLI
 
+Upgrading from 0.1.9? Use the new bundled CLI and remove `--context` from scripts. The connection defaults to off after migration. Before enabling it again, review the [shared local access model](docs/cli.md). All connected local tools share one CLI author.
+
 `xggitctl` connects to the running desktop app. Enable it once in Settings to let local tools read registered repositories, including configured SSH sources, navigate the window, and publish discussions. Git access stays read-only. Run `xggitctl history latest` to select the first commit in the current main history filters.
 
 ![A line in the PostgreSQL diff opened and marked through xggitctl](assets/readme/postgresql-cli-review.webp)

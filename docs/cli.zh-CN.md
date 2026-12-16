@@ -1,6 +1,6 @@
 # xggitctl 快速入门
 
-本文对应开发版协议 3。请使用与当前应用一起构建的 CLI。旧版应用和新版 CLI 不能混用。
+xggit 0.1.10 使用协议 3。升级后请使用随应用提供的同版 CLI。在设置中重新开启本机连接，并从旧脚本移除 `--context`。检查连接可用 `xggitctl status --brief --json`，确认退出码为 0 且 `protocol` 为 3。旧的 `authenticated` 字段已移除，完整 `status` 还会列出已登记仓库。
 
 ## 让 AI 自己学会使用
 

@@ -2,7 +2,7 @@
 
 [中文快速入门](cli.zh-CN.md)
 
-This guide covers development protocol 3. Use the CLI bundled with the running app. In **Settings → Command Line & Automation**, enable the local CLI connection and save. The connection defaults to off on new installs and on migration from the previous client grants.
+xggit 0.1.10 uses protocol 3. When upgrading from 0.1.9, remove `--context` from scripts and replace checks for `authenticated` with `xggitctl status --brief --json`. Check for exit code 0 and `protocol` equal to 3. The full `status` also returns the repository list. Use the CLI bundled with the running app. In **Settings → Command Line & Automation**, enable the local CLI connection and save. The connection defaults to off on new installs and on migration from the previous client grants.
 
 Local processes with access to the private endpoint can read registered repositories including SSH sources, navigate the window, rename aliases and post discussions as a shared CLI author. Git access is read-only. Personal drafts are excluded. Old client keys, contexts and author registration are retired. For a specific instance, copy the status command in Settings and reuse its `--state-dir DIR --instance UUID` arguments. The QA build is pinned to its own state directory.
 

@@ -112,6 +112,9 @@ func (a *App) updatesProjection(c *ui.Context) updatesFrame {
 		}
 		v.Cancel = button(updatesview.Cancel, "updates.cancel", label, uiCommandArgs{TaskToken: state.CancelToken, ProjectionToken: state.Token}, false)
 	}
+	if state.LocalRejected {
+		add(updatesview.Errors, t("已跳过无法验证的本地更新，并检查远程更新源。请移走或替换 local-updates 中的清单和安装包后重试。"), true, false, false)
+	}
 	add(updatesview.Errors, state.Error, true, false, false)
 	if u.actionErrorSession == u.panelSession && u.actionError != state.Error {
 		add(updatesview.Errors, u.actionError, true, false, false)

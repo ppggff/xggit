@@ -1351,6 +1351,7 @@
   "检查更新": "Check for updates",
   "重启并使用新版本": "Restart into new version",
   "下载并安装": "Download and install",
+  "已跳过无法验证的本地更新，并检查远程更新源。请移走或替换 local-updates 中的清单和安装包后重试。": "Skipped an unverified local update and checked the remote feed. Move or replace the manifest and archive in local-updates before retrying.",
   "安装本地更新": "Install local update",
   "本地更新已就绪": "Local update ready",
   "正在备份与读取本地更新…": "Backing up and reading the local update…",

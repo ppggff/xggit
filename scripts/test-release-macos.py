@@ -24,6 +24,24 @@ spec.loader.exec_module(release)
 
 
 class ReleaseTests(unittest.TestCase):
+    def test_real_cli_offline_help_and_guide_through_homebrew_link(self):
+        with tempfile.TemporaryDirectory() as name:
+            binary = Path(name) / "xggitctl"
+            release.run("./scripts/go.sh", "build", "-o", binary, "./cmd/xggitctl")
+            link = Path(name) / "bin" / "xggitctl"
+            link.parent.mkdir()
+            link.symlink_to(binary)
+            release.verify_cli(link)
+
+    def test_cli_probe_rejects_an_incomplete_help_or_guide(self):
+        with patch.object(release, "run", return_value="Usage: xggitctl"):
+            with self.assertRaisesRegex(ValueError, "help is incomplete"):
+                release.verify_cli("xggitctl")
+        help_text = "xggitctl [--instance UUID] COMMAND\nguide status history latest ui filter set"
+        with patch.object(release, "run", side_effect=[help_text, "{}"]):
+            with self.assertRaisesRegex(ValueError, "guide is incomplete"):
+                release.verify_cli("xggitctl")
+
     def test_installer_notes_must_match_release_markdown(self):
         with tempfile.TemporaryDirectory() as name:
             installer = Path(name) / "xggit.zip"

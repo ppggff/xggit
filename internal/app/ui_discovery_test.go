@@ -74,21 +74,33 @@ func TestDiscoveryShortCategoryLists(t *testing.T) {
 	if err := tt.Click("最近"); err != nil {
 		t.Error(err)
 	}
-	b, p, _, _, _ := historyGraphFixture(t)
-	h := ui.NewTester(func(c *ui.Context) { b.historyView(c, b.current(), p) }, 575, 245)
-	if err := h.Click("选择搜索类型"); err != nil {
-		t.Fatal(err)
-	}
-	settleKeyboard(h)
-	h.Key(0, ui.KeyUp)
-	settleKeyboard(h)
-	if box, ok := h.Find("版本代码"); !ok || box.H < 20 || box.Y+box.H > 245 {
-		t.Error("invisible history choice", box)
-	}
-	h.Key(0, ui.KeyEnter)
-	settleKeyboard(h)
-	if p.queryKind != "版本代码" {
-		t.Fatal("history choice did not use search.input", p.queryKind)
+	for _, tc := range []struct{ filter, label, kind, query string }{
+		{"", "正则条件", "提交", "/regex "},
+		{"code", "版本代码", "版本代码", ""},
+	} {
+		t.Run(tc.label, func(t *testing.T) {
+			b, p, _, _, _ := historyGraphFixture(t)
+			h := ui.NewTester(func(c *ui.Context) { b.historyView(c, b.current(), p) }, 575, 245)
+			if err := h.Click("选择搜索类型"); err != nil {
+				t.Fatal(err)
+			}
+			settleKeyboard(h)
+			if tc.filter == "" {
+				h.Key(0, ui.KeyUp) // Wrap to the last syntax item in a short popover.
+			} else {
+				h.Type(tc.filter)
+			}
+			settleKeyboard(h)
+			if box, ok := h.Find(tc.label); !ok || box.H < 20 || box.Y < 0 || box.Y+box.H > 245 {
+				t.Fatalf("invisible history choice %q %v", tc.label, box)
+			}
+			h.Key(0, ui.KeyEnter)
+			settleKeyboard(h)
+			r := mustUICommandResult(t, b, b.commands.order[len(b.commands.order)-1])
+			if r.CommandID != "search.input" || r.Status != "completed" || p.queryKind != tc.kind || p.queryText != tc.query {
+				t.Fatal("history choice", r.CommandID, r.Status, p.queryKind, p.queryText)
+			}
+		})
 	}
 }
 func TestDiscoveryTemplateResize(t *testing.T) {

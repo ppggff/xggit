@@ -16,6 +16,7 @@ import (
 )
 
 type updateState struct {
+	localRejected          bool
 	checks                 automaticUpdateChecks
 	currentRecovery        *updateRecoveryIntent
 	revealJob              job

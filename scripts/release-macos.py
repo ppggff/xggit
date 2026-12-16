@@ -77,6 +77,23 @@ def package_names(version):
     return stem + ".zip", stem + ".tar.gz", MANIFEST, "SHA256SUMS"
 
 
+def verify_cli(binary):
+    """Exercise the installed executable offline, without depending on the host language."""
+    for lang in ("en", "zh"):
+        help_text = run(binary, "--help", "--lang", lang, capture=True)
+        headline, _, commands = help_text.partition("\n")
+        if (not re.search(r"\bxggitctl\b", headline) or "--instance" not in headline
+                or not all(name in commands for name in ("guide", "status", "history latest", "ui filter set"))):
+            raise ValueError(f"xggitctl {lang} help is incomplete")
+        guide = json.loads(run(binary, "guide", "--lang", lang, "--json", capture=True))
+        if (not isinstance(guide, dict) or guide.get("schemaVersion") != 1
+                or not isinstance(guide.get("guide"), str) or "ui find set" not in guide["guide"]):
+            raise ValueError(f"xggitctl {lang} guide is incomplete")
+        for body in (commands, guide["guide"]):
+            if bool(re.search(r"[\u4e00-\u9fff]", body)) != (lang == "zh"):
+                raise ValueError(f"xggitctl did not honor --lang {lang}")
+
+
 def verify_bundle(bundle, profile, build, commit, env, source):
     values = plistlib.loads((bundle / "Contents/Info.plist").read_bytes())
     expected = {
@@ -95,8 +112,7 @@ def verify_bundle(bundle, profile, build, commit, env, source):
         info = run("./scripts/go.sh", "version", "-m", binary, cwd=source, env=env, capture=True)
         if f"build\tvcs.revision={commit}" not in info or "build\tvcs.modified=false" not in info:
             raise ValueError(f"{name} is not a clean build of the release commit")
-    if not run(bundle / "Contents/MacOS/xggitctl", "--help", capture=True).startswith("Usage: xggitctl"):
-        raise ValueError("bundled xggitctl help failed")
+    verify_cli(bundle / "Contents/MacOS/xggitctl")
 
 
 def verify_artifacts(directory, profile, notes, base):
@@ -423,8 +439,7 @@ def verify_cask(tap, version, checksum, work):
     zip_path = Path(run(tool, "--cache", "--cask", "ppggff/tap/xggit", env=env, capture=True))
     if digest(zip_path) != checksum:
         raise ValueError("Homebrew downloaded a different installer")
-    if not run(prefix / "bin/xggitctl", "--help", capture=True).startswith("Usage: xggitctl"):
-        raise ValueError("Homebrew CLI link did not run")
+    verify_cli(prefix / "bin/xggitctl")
 
 
 def push_cask(tap):

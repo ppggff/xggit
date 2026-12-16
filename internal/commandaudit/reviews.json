@@ -3237,9 +3237,9 @@
       "reason": "D5基础: 执行前必须macOS、本进程真实app与原目标相同；拒绝把框架全局installTarget用于另一应用。"
     },
     "internal/updateexec/native.go:*Native.Check": {
-      "digest": "18a385288fcc7e3656a3361a24485ace23db7c5c6201e4d71874ccd4897609e0",
+      "digest": "8938fd0793c2d8b4783a2d36251a7830fd364cf3e83b4d4253e76d00c8f3694a",
       "kind": "execution",
-      "reason": "D5基础: ctx/目标/构建/安装位置验证后调用真实Updater，版本合法才产原执行candidate；mygo.Update及私有manifest封在执行包，UI只需Summary。 先查本应用状态目录的签名候选，无适用本地更新时沿原框架查询内置源。"
+      "reason": "D5基础: ctx/目标/构建/安装位置验证后调用真实Updater，版本合法才产原执行candidate；mygo.Update及私有manifest封在执行包，UI只需Summary。 先查本应用状态目录的签名候选，无适用本地更新时沿原框架查询内置源。 验证目标、构建及更新器后，在同一上下文中依次选择本地与远程来源。"
     },
     "internal/updateexec/native.go:*nativeCandidate.Summary": {
       "digest": "de055110d0f7debece496f196bb6103995e514b36e5f362e892b222426b4704a",
@@ -3252,14 +3252,14 @@
       "reason": "D5基础: ctx和原候选/预期target/本进程真实target再次校验才执行框架安装；进度回调属于执行层，尚未接公开业务处理器。"
     },
     "internal/app/update_commands.go:*App.applyUpdateCheck": {
-      "digest": "e634b5cdea9b422e05936c842f5ad1caf1d53d764efbc6d067bb593f93e2add2",
+      "digest": "ab81669106cc85436394f11a37331b5ade83ff6ab1c5d520fc2cd3c533b25f4b",
       "kind": "command-entry",
-      "reason": "D5检查: owner先真实撤销旧候选；原scope/backend worker只检查不读App/Git，20秒内层期限结束后优先ctx错误，实际结果沿原根发布。 2026-11-12：逐项核对：此发布/协调入口只把a.UIState().Token换成等价a.uiStateToken()；原目标、guard、实际效果、失败和任务归属均保持。 手动和定时启动同一个检查任务。启动不清除上一份候选，不发起下载，原工作作用域与 20 秒期限仍适用。"
+      "reason": "D5检查: owner先真实撤销旧候选；原scope/backend worker只检查不读App/Git，20秒内层期限结束后优先ctx错误，实际结果沿原根发布。 2026-11-12：逐项核对：此发布/协调入口只把a.UIState().Token换成等价a.uiStateToken()；原目标、guard、实际效果、失败和任务归属均保持。 手动和定时启动同一个检查任务。启动不清除上一份候选，不发起下载，原工作作用域与 20 秒期限仍适用。 同一任务接收本地拒绝标志和远程结果，继续沿原上下文及取消检查回交。"
     },
     "internal/app/update_commands.go:*App.publishUpdateCheck": {
-      "digest": "6eef5abd17de80f73f29fbf6a427059df9a46d9e40570073ec2dca7f8128867c",
+      "digest": "9c70fe66f4e0e08216d6690b0f27a03c1e816ff30e5963ec82e9a98e5a9d349c",
       "kind": "command-entry",
-      "reason": "核对原指令执行、任务槽和更新作用域。成功经原任务守卫发布并保存检查摘要、候选和提醒。失败仅更新最近检查摘要，保留上次成功记录与候选并报告失败。取消和过期任务沿原任务约定丢弃。 向原检查结果发布经检查的构建号，候选能力仍绑定原代次，通知沿用现有路径。"
+      "reason": "核对原指令执行、任务槽和更新作用域。成功经原任务守卫发布并保存检查摘要、候选和提醒。失败仅更新最近检查摘要，保留上次成功记录与候选并报告失败。取消和过期任务沿原任务约定丢弃。 向原检查结果发布经检查的构建号，候选能力仍绑定原代次，通知沿用现有路径。 当前任务回交本地候选被跳过的提示，成功时与远程结果一并提交，失败仍保留前次候选。"
     },
     "internal/app/update_commands.go:*App.resolveUpdateCheck": {
       "digest": "415d7285a6a569a4d661118879facd96275c782f674ea74ba6182c0a3acc79df",
@@ -3277,9 +3277,9 @@
       "reason": "D5检查: 启动前校验准备版本/空闲/下代次，启动后校验原currentCheck及job代次，scope生命周期关闭立即失效。"
     },
     "internal/app/update_commands.go:*App.updateExecutionFact": {
-      "digest": "1bb10e54cd66aaf0b01154b0fb673c38b8549fe6c7ac30fa4f5fdc92f99c8fd7",
+      "digest": "69b764ed36389e51e85206aac5456f90fff89240213dd92cefe4bea0317f5f4a",
       "kind": "command-entry",
-      "reason": "D5检查: 只投影原应用target/identity/版本/代次与已应用候选摘要，禁止共享执行能力/manifest进入收据。 事实增加候选构建号标量，无执行能力泄露。"
+      "reason": "D5检查: 只投影原应用target/identity/版本/代次与已应用候选摘要，禁止共享执行能力/manifest进入收据。 事实增加候选构建号标量，无执行能力泄露。 检查回执附带本地拒绝标志，不携带路径或清单。"
     },
     "internal/app/update_commands.go:*App.updateProjectionToken": {
       "digest": "31c22fa75698bd38df83c77d3b6af03d91bcb969a358c3d80c2c90e52664ae31",
@@ -3292,9 +3292,9 @@
       "reason": "D5检查: 唯一正式检查ID，安装/取消/揭示仍未迁移，不通过改分类提前销项。"
     },
     "internal/app/update_state.go:*App.updateUIState": {
-      "digest": "ec3966435a5be302f08816307eef8f6fd3121c62714113e8ec879e7373c075f9",
+      "digest": "e189f79945d8fdc01d28ff24ef8669b522173014c548ffd69dd0e2fa7092e665",
       "kind": "command-entry",
-      "reason": "只读投影更新事务、恢复能力、检查间隔及最新完成的结果。保留最后成功时间和已知新版字段的原含义，candidate 仍为本进程候选。 仅投影本进程可用候选的构建号，无更新执行能力。"
+      "reason": "只读投影更新事务、恢复能力、检查间隔及最新完成的结果。保留最后成功时间和已知新版字段的原含义，candidate 仍为本进程候选。 仅投影本进程可用候选的构建号，无更新执行能力。 查询返回最近检查的本地拒绝标志，生命周期限于本次运行。"
     },
     "internal/app/updates.go:*App.initUpdates": {
       "digest": "a8826b195b4b52c48b6079263a51e52b8d977e5ac7426014d1f8b6295d5b8c08",
@@ -3397,9 +3397,19 @@
       "reason": "非 macOS 拒绝原子换包，不影响磁盘。"
     },
     "internal/updateexec/native.go:*Native.checkLocal": {
-      "digest": "ecec8f2852a4cfeecccab11e5d859413a13ee83e64b15a953280eb3d48ec451f",
+      "digest": "ed79ac7c1ace0b1050da4dfa3a31c38488108136c40a79e547d33373dd8e998a",
       "kind": "execution",
-      "reason": "从原应用及状态目录检查本地签名候选，仅为通过检查的归档创建原目标能力。"
+      "reason": "从原应用及状态目录检查本地签名候选，仅为通过检查的归档创建原目标能力。 未配置状态目录时不访问本地清单。有效本地候选仍须通过清单签名和归档校验。"
+    },
+    "internal/updateexec/native.go:*Native.checkRemote": {
+      "kind": "execution",
+      "digest": "7741efdd888c9e9bb6d38a7ef01cff82840d8101ac61f298e9f8afc3875f365f",
+      "reason": "沿用框架的远程检查与版本验证，并把可执行更新封装在执行域内。"
+    },
+    "internal/updateexec/native.go:checkSources": {
+      "kind": "execution",
+      "digest": "e34d5d8c3b90d52da5caddd7002fd820c9bd6e65cf447cc92680b6ad49159468",
+      "reason": "有效本地包优先，任务取消后不再查远程。本地失败只返回提示标志，更新候选必须来自成功的检查。"
     },
     "internal/updateexec/native.go:*localCandidate.Install": {
       "digest": "f4222ad91f4b62efc4c1c00691751ed5f950622ccf9d9eef9a485ee167559b03",
@@ -6277,9 +6287,9 @@
       "reason": "更新宿主投影和接收原面板有限事件，更新动作反馈留在原面板。"
     },
     "internal/app/updates_projection.go:*App.updatesProjection": {
-      "digest": "f08a57d27b3a7917cb45014083a3049f726801cf69a6c733b2e4f41531ab5592",
+      "digest": "d1847e633921cd560fc93af514d603c0596630dd27f893d8cebe26109ff070f3",
       "kind": "execution",
-      "reason": "显示与关于一致的构建渠道，检查、下载、重启与恢复仍使用当前会话冻结的命令请求。 按候选构建号渲染本地文案，旧构建继续使用原重启命令；投影只消费状态和标量摘要。"
+      "reason": "显示与关于一致的构建渠道，检查、下载、重启与恢复仍使用当前会话冻结的命令请求。 按候选构建号渲染本地文案，旧构建继续使用原重启命令；投影只消费状态和标量摘要。 面板展示跳过无效本地包和移走或替换文件的指引，不触发检查或安装。"
     },
     "internal/app/updates_projection.go:*App.updatesScene": {
       "digest": "438562359ea4d7f57f1feaf13a00c414a30f29a6d49fd491835d32279b3a270b",

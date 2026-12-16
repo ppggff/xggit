@@ -251,3 +251,37 @@ func TestUpdatesUIPendingCancelCannotCancelVerificationAndThenFreshCancelSettles
 		t.Fatal("canceled run reported installed", result.Status, result.Error)
 	}
 }
+
+func TestUpdatesUILocalRejectionDoesNotHideRemoteResult(t *testing.T) {
+	a, _, q, client := updateCommandFixture(t)
+	openTestPanel(t, a, "app.updates", uiCommandArgs{})
+	client.check = func(context.Context) (updateexec.Candidate, error) {
+		return &updateCheckFixtureCandidate{info: updateexec.Summary{Version: "1.1.0", SwapOnExit: true}}, nil
+	}
+	for _, rejected := range []bool{true, false} {
+		client.localRejected = rejected
+		r := a.ExecuteUICommand(a.pageCommandRequest("updates.check", `{}`))
+		if r.Status != "accepted" {
+			t.Fatal(r)
+		}
+		awaitDiagnosticOwner(t, q)()
+		got := mustUICommandResult(t, a, r.RequestID)
+		facts := presentationFacts(got, "update.checked")
+		data, ok := got.Data.(updateCheckResult)
+		state := a.updateUIState()
+		if got.Status != "completed" || len(facts) != 1 || !ok || !data.Available || data.LocalRejected != rejected || facts[0].After.Update.LocalRejected != rejected || state.Candidate != "1.1.0" || state.LocalRejected != rejected {
+			t.Fatal(got.Status, got.Data, state)
+		}
+		var frame updatesFrame
+		_ = ui.NewTester(func(c *ui.Context) { frame = a.updatesProjection(c) }, 800, 800)
+		warned := false
+		for _, line := range frame.model.Lines() {
+			if line.Section == updatesview.Errors && strings.Contains(line.Text, "local-updates") {
+				warned = true
+			}
+		}
+		if warned != rejected {
+			t.Fatal(frame.model.Lines())
+		}
+	}
+}

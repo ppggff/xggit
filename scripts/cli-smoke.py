@@ -19,29 +19,25 @@ def main():
     parser.add_argument("--binary", type=Path, required=True)
     parser.add_argument("--state-dir", type=Path, required=True)
     parser.add_argument("--instance", required=True)
-    parser.add_argument("--context", action="append", default=[])
     args = parser.parse_args()
 
     explicit = ["--state-dir", str(args.state_dir), "--instance", args.instance]
-    identity = call(args.binary, [*explicit, "status"])
-    if identity["instanceId"] != args.instance or identity["authenticated"] or "repositories" in identity:
-        raise SystemExit("Unexpected unauthenticated status scope")
+    brief = call(args.binary, [*explicit, "status", "--brief"])
+    if (brief.get("instanceId") != args.instance or brief.get("protocol") != 3
+            or not brief.get("runId") or not brief.get("build") or "repositories" in brief):
+        raise SystemExit("Unexpected protocol 3 brief status")
+    full = call(args.binary, [*explicit, "status"])
+    if (any(full.get(k) != brief[k] for k in ("instanceId", "runId", "build", "protocol"))
+            or not isinstance(full.get("repositories"), list)):
+        raise SystemExit("Full status did not match the same running instance")
     wrong = call(args.binary, ["--state-dir", str(args.state_dir), "--instance", str(uuid.uuid4()), "status"], 3)
     if wrong["error"]["code"] != "instance_mismatch":
         raise SystemExit("Instance mismatch was not enforced")
-
-    authors = []
-    for context in args.context:
-        status = call(args.binary, ["--context", context, "status"])
-        if not status["authenticated"] or status["instanceId"] != args.instance or status["runId"] != identity["runId"]:
-            raise SystemExit(f"Unexpected connection for {context}")
-        if not status["author"]:
-            raise SystemExit(f"No author registered for {context}")
-        authors.append(status["author"])
-    if len({a["id"] for a in authors}) != len(authors) or len({a["number"] for a in authors}) != len(authors):
-        raise SystemExit("Contexts did not produce distinct authors")
-    print(json.dumps({"instanceId": identity["instanceId"], "runId": identity["runId"],
-                      "build": identity["build"], "protocol": identity["protocol"], "authors": authors}))
+    retired = call(args.binary, ["--context", "retired", "status"], 2)
+    if retired["error"]["code"] != "context_removed":
+        raise SystemExit("Legacy client contexts must be rejected")
+    print(json.dumps({"build": brief["build"], "protocol": brief["protocol"],
+                      "repositories": len(full["repositories"]), "sameRun": True}))
 
 
 if __name__ == "__main__":

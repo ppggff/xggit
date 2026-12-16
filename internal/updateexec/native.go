@@ -20,9 +20,15 @@ type Summary struct {
 	SwapOnExit bool
 }
 
+// CheckInfo carries no paths or installer authority. A local failure can
+// coexist with a successful remote check, even when no update is available.
+type CheckInfo struct {
+	LocalRejected bool
+}
+
 type Checker interface {
 	Target() string
-	Check(context.Context) (Candidate, error)
+	Check(context.Context) (Candidate, CheckInfo, error)
 }
 type Candidate interface {
 	Summary() Summary
@@ -46,24 +52,36 @@ func nativeTargetCurrent(target string) bool {
 	current, err := selfupdate.Target()
 	return err == nil && current == target
 }
-func (n *Native) Check(ctx context.Context) (Candidate, error) {
+func (n *Native) Check(ctx context.Context) (Candidate, CheckInfo, error) {
 	if err := ctx.Err(); err != nil {
-		return nil, err
+		return nil, CheckInfo{}, err
 	}
 	if !nativeTargetCurrent(n.target) {
-		return nil, ErrTargetChanged
+		return nil, CheckInfo{}, ErrTargetChanged
 	}
 	if mygo.IsDev() {
-		return nil, errors.New("此应用构建未启用更新")
+		return nil, CheckInfo{}, errors.New("此应用构建未启用更新")
 	}
 	if !mygo.Updater.Enabled() {
-		return nil, errors.New("应用安装位置不可写，请移到可写目录后重试")
+		return nil, CheckInfo{}, errors.New("应用安装位置不可写，请移到可写目录后重试")
 	}
-	if n.state != "" {
-		if offer, err := n.checkLocal(ctx); err != nil || offer != nil {
-			return offer, err
-		}
+	return checkSources(ctx, n.checkLocal, n.checkRemote)
+}
+
+func checkSources(ctx context.Context, local, remote func(context.Context) (Candidate, error)) (Candidate, CheckInfo, error) {
+	offer, err := local(ctx)
+	if ctx.Err() != nil {
+		return nil, CheckInfo{}, ctx.Err()
 	}
+	if err == nil && offer != nil {
+		return offer, CheckInfo{}, nil
+	}
+	info := CheckInfo{LocalRejected: err != nil}
+	offer, err = remote(ctx)
+	return offer, info, err
+}
+
+func (n *Native) checkRemote(ctx context.Context) (Candidate, error) {
 	up, err := mygo.Updater.Check(ctx)
 	if err != nil || up == nil {
 		return nil, err
@@ -77,6 +95,9 @@ func (n *Native) Check(ctx context.Context) (Candidate, error) {
 }
 
 func (n *Native) checkLocal(ctx context.Context) (Candidate, error) {
+	if n.state == "" {
+		return nil, nil
+	}
 	path := LocalInboxManifest(n.state)
 	if _, err := os.Lstat(path); errors.Is(err, os.ErrNotExist) {
 		return nil, nil

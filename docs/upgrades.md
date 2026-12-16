@@ -46,6 +46,12 @@ python3 scripts/build-preview-macos.py --state-dir "$preview_state"
 
 通过 SSH 先传生成的 ZIP，再用同目录临时文件原子替换 `update-darwin-arm64.json`。可在「版本与更新」手动检查，也可让开启自动检查的 xggit 发现清单替换。面板显示已经验签的本地构建，点「安装本地更新」才会备份并换包，重启或下次打开时使用新构建。它随后继续使用原远程更新源，已处理的构建号会被跳过。需要回退时使用原恢复工具。
 
+如果本地清单无法读取、签名无效或对应 ZIP 校验失败，xggit 会跳过本地包并继续检查远程更新源。打开“版本与更新”查看提示。将问题清单和 ZIP 移出 `local-updates`，或先替换为可信 ZIP 再替换匹配的签名清单，然后重新检查。取消检查会同时停止后续步骤。
+
+## 从 0.1.9 升级命令行
+
+0.1.10 的随包 CLI 使用协议 3。旧的按客户端授权不再生效，升级后连接默认关闭。重新启用前先确认信任可访问本机端点的程序。这些程序共用 CLI 作者，可读取已登记仓库及 SSH 来源、控制窗口、修改别名和发表讨论。Git 操作只读。旧脚本移除 `--context`，状态查询按[迁移说明](cli.zh-CN.md)调整。
+
 ## 远程更新
 
 配置更新源的应用默认在启动稍后检查，并在运行期间每 24 小时检查一次。「设置 → 通用与外观」可调整间隔、关闭自动检查、立即检查或查看最近的检查结果。新版只在应用内提醒一次。通知和左上角活动菜单的「版本与更新」都打开同一面板，可在其中再次检查或安装新版。
@@ -65,6 +71,8 @@ python3 scripts/release-macos.py --profile /path/to/stable-arm64.json \
   --notes /path/to/release-notes.md --key /path/to/stable.key \
   --build 3 --out .cache/releases/0.1.2
 ```
+
+准备阶段和 Homebrew 安装验收均运行实际 CLI 的中英文帮助及离线指南。已启用连接的隔离验收实例可另用 `python3 scripts/cli-smoke.py --binary PATH --state-dir DIR --instance UUID` 检查协议、实例绑定与旧参数拒绝。
 
 默认完成测试、签名、验包与准备记录，然后扫描待公开的每个提交、安装 ZIP、更新 TAR.GZ、更新清单和校验和，打印 Review ID。也可带 `--review` 重查同一个准备目录。审阅输出、发布说明、新增截图和文档，确认可公开后，用相同参数加 `--record-reviewed REVIEW_ID` 记录本机审查，再用 `--publish` 发布。已有的 `--reviewed-range BASE..COMMIT` 仍可用来额外核对范围。
 
