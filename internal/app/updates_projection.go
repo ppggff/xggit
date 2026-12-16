@@ -80,8 +80,11 @@ func (a *App) updatesProjection(c *ui.Context) updatesFrame {
 		}
 	} else if state.AvailableVersion != "" && !ready {
 		add(updatesview.Status, fmt.Sprintf(t("上次发现可用版本 %s，请检查更新"), state.AvailableVersion), false, false, true)
-	} else if u.checked && !state.Pending && !ready && !state.Checking && u.job.err == "" {
+	} else if u.checked && state.LatestCheckOutcome == updateCheckUpToDate && !state.Pending && !ready && !u.job.busy && u.job.err == "" {
 		add(updatesview.Status, t("当前已是最新版本"), false, false, false)
+	}
+	if state.LatestCheckOutcome == updateCheckFailed && !state.Pending && !ready && !u.job.busy && u.job.err == "" {
+		add(updatesview.Status, t("上次检查失败，请点击“检查更新”重试"), false, false, true)
 	}
 	if u.job.busy {
 		label := "取消"
@@ -113,7 +116,7 @@ func (a *App) updatesProjection(c *ui.Context) updatesFrame {
 		v.Cancel = button(updatesview.Cancel, "updates.cancel", label, uiCommandArgs{TaskToken: state.CancelToken, ProjectionToken: state.Token}, false)
 	}
 	if state.LocalRejected {
-		add(updatesview.Errors, t("已跳过无法验证的本地更新，并检查远程更新源。请移走或替换 local-updates 中的清单和安装包后重试。"), true, false, false)
+		add(updatesview.Errors, t("已跳过无法验证的本地更新。请移走或替换 local-updates 中的清单和安装包后重试。"), true, false, false)
 	}
 	add(updatesview.Errors, state.Error, true, false, false)
 	if u.actionErrorSession == u.panelSession && u.actionError != state.Error {

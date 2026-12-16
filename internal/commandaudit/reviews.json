@@ -3247,9 +3247,9 @@
       "reason": "标准 MyGo macOS 候选只投影版本、说明和退出时换包语义，执行能力仍归原候选。"
     },
     "internal/updateexec/native.go:*nativeCandidate.Install": {
-      "digest": "bd189c66f8dbccd3c37711af5ae28f3e09d431894a924767cf3c2f08ccc0925d",
+      "digest": "1e196564822b08fb8d33ef21a2d802fbed8f579f4195f1263ae3fe8ab9c39bec",
       "kind": "execution",
-      "reason": "D5基础: ctx和原候选/预期target/本进程真实target再次校验才执行框架安装；进度回调属于执行层，尚未接公开业务处理器。"
+      "reason": "先校验上下文、候选和当前目标。原事务内再次核对应用目标并调用框架安装，进度和回调仅属于执行层。"
     },
     "internal/app/update_commands.go:*App.applyUpdateCheck": {
       "digest": "ab81669106cc85436394f11a37331b5ade83ff6ab1c5d520fc2cd3c533b25f4b",
@@ -3257,9 +3257,9 @@
       "reason": "D5检查: owner先真实撤销旧候选；原scope/backend worker只检查不读App/Git，20秒内层期限结束后优先ctx错误，实际结果沿原根发布。 2026-11-12：逐项核对：此发布/协调入口只把a.UIState().Token换成等价a.uiStateToken()；原目标、guard、实际效果、失败和任务归属均保持。 手动和定时启动同一个检查任务。启动不清除上一份候选，不发起下载，原工作作用域与 20 秒期限仍适用。 同一任务接收本地拒绝标志和远程结果，继续沿原上下文及取消检查回交。"
     },
     "internal/app/update_commands.go:*App.publishUpdateCheck": {
-      "digest": "9c70fe66f4e0e08216d6690b0f27a03c1e816ff30e5963ec82e9a98e5a9d349c",
+      "digest": "b6685e5dde12f18e41b5a276657f26dfbe35ae9df0d2a77253848e2eae2fe9dd",
       "kind": "command-entry",
-      "reason": "核对原指令执行、任务槽和更新作用域。成功经原任务守卫发布并保存检查摘要、候选和提醒。失败仅更新最近检查摘要，保留上次成功记录与候选并报告失败。取消和过期任务沿原任务约定丢弃。 向原检查结果发布经检查的构建号，候选能力仍绑定原代次，通知沿用现有路径。 当前任务回交本地候选被跳过的提示，成功时与远程结果一并提交，失败仍保留前次候选。"
+      "reason": "核对原任务槽、执行代次和作用域。成功发布检查结果、拒绝提示和候选。失败时沿原任务守卫撤销过期本地候选，保留远程候选和上次成功时间，单独记录失败。取消与过期任务不发布。"
     },
     "internal/app/update_commands.go:*App.resolveUpdateCheck": {
       "digest": "415d7285a6a569a4d661118879facd96275c782f674ea74ba6182c0a3acc79df",
@@ -3312,14 +3312,14 @@
       "reason": "窗口生命周期仅按固定清单的文件身份和修改变化提交原 updates.check。尊重自动检查开关、任务与重启准入，无安装能力。"
     },
     "internal/app/update_check_schedule.go:*App.recordUpdateCheck": {
-      "digest": "1166fc0baa229e59a75da26b4cb51f8c5224a8687b30932630161b754ed8029d",
+      "digest": "c61bc242531ef2bb1a535f2eab842a98d32d69b64db9e999c4a0defbcce285d6",
       "kind": "command-entry",
-      "reason": "沿原检查结算记录成功时间和通知去重；本地通知使用版本及构建号，不保存候选执行能力。"
+      "reason": "沿原检查结算记录成功时间和通知去重。本地通知使用版本及构建号，仅保存检查历史，不缓存本地可用标记或执行能力。"
     },
     "internal/selfupdate/local_install.go:InstallLocalRelease": {
-      "digest": "529b191d5315600fa8b53234a919bf4f604d04646de69451c8b8a9bfb4b4979d",
+      "digest": "3c095d4bececadc47ace151b0164ec5fab09a8f6441a9e167c01c7370b2a7df5",
       "kind": "execution",
-      "reason": "安装任务重新验签和核对原清单、目标与递增构建，校验私有暂存副本和嵌套签名后在原卷原子换包；备份和结算由原事务所有者执行。"
+      "reason": "先核对清单、构建、目标身份和私有副本签名，再交给同步备份事务。换包前复核目标目录并使用同一副本，返回时清理暂存。"
     },
     "internal/selfupdate/local_offer.go:CheckLocalRelease": {
       "digest": "a2c10e4ff1030469b4877d853c37ab1420d2c0cc47a6d557913bd08e531f0ae5",
@@ -3412,9 +3412,9 @@
       "reason": "有效本地包优先，任务取消后不再查远程。本地失败只返回提示标志，更新候选必须来自成功的检查。"
     },
     "internal/updateexec/native.go:*localCandidate.Install": {
-      "digest": "f4222ad91f4b62efc4c1c00691751ed5f950622ccf9d9eef9a485ee167559b03",
+      "digest": "0e417208a1ec0d17ec3bf30c4f87ff7ce9b5faff805bcd0df5147c1f31a3f70f",
       "kind": "execution",
-      "reason": "以原应用路径和当前可执行文件目标准入，在原安装事务中重新核对候选并安装。"
+      "reason": "核对当前应用路径后将冻结的本地候选交给复核流程，只有验证成功才能同步进入安装事务。"
     },
     "internal/updateexec/native.go:*localCandidate.Summary": {
       "digest": "b755e9dec298f107b79b835eae00d3b2a79c5836dd7cb3d8c38f6e5c8d210a18",
@@ -3442,14 +3442,14 @@
       "reason": "D5任务结算: 仅settleCanceledTransaction允许在原任务围栏后应用已取消事务的实际清理/还原事实，普通读取保持丢弃；不自行结束根或执行恢复。"
     },
     "internal/app/update_install_commands.go:*App.applyUpdateInstall": {
-      "digest": "286bdedd34d52471cd505259a2cbce1dfba82b792b0302cbd8161509d910cdd8",
+      "digest": "9ba77af5a357f0b9b182e9300c572d16b3938ee76362cb8291e66370f237d94a",
       "kind": "execution",
-      "reason": "正式安装命令捕获现场和不可变候选能力，按候选的换包时机在同一备份事务中调用同步安装或退出时安装。 编号候选走 PrepareLocal，捕获当前构建并沿原备份、安装及任务结算路径执行。"
+      "reason": "安装命令冻结现场和候选能力。通过同步回调在本地复核完成后进入 PrepareLocal，远程仍在原事务内下载安装。沿原作用域和任务回交结算。"
     },
     "internal/app/update_install_commands.go:*App.finishUpdateInstall": {
-      "digest": "c80a4691b108afd68d67d4e5958f4c2bede6dd74d43f61cc2300fd412abf1418",
+      "digest": "2411db608a70fcd926c9d84b96c7971779c983a1bcb7a3b25a639cf26aa2751a",
       "kind": "execution",
-      "reason": "发布原任务实际落盘的准备、下载交接、验证或回退事实。staged 不发布候选已安装或已验证。"
+      "reason": "按原任务守卫发布实际准备、安装、验证或回退事实。复核失败单独发布候选失效，保留旧事务，不伪造准备或安装成功。"
     },
     "internal/app/update_install_commands.go:*App.installUpdateSettlement": {
       "digest": "efa1e54f9c50c52710cdb051a9be5e3c8c0f8bf9b8d66676379ec1f586562105",
@@ -6287,9 +6287,9 @@
       "reason": "更新宿主投影和接收原面板有限事件，更新动作反馈留在原面板。"
     },
     "internal/app/updates_projection.go:*App.updatesProjection": {
-      "digest": "d1847e633921cd560fc93af514d603c0596630dd27f893d8cebe26109ff070f3",
+      "digest": "ef3a3a35c95f59ca0a92848d886aa6cf493ba394003ce632af8a2da0b78cf31d",
       "kind": "execution",
-      "reason": "显示与关于一致的构建渠道，检查、下载、重启与恢复仍使用当前会话冻结的命令请求。 按候选构建号渲染本地文案，旧构建继续使用原重启命令；投影只消费状态和标量摘要。 面板展示跳过无效本地包和移走或替换文件的指引，不触发检查或安装。"
+      "reason": "只读当前会话候选和最近检查结果，静默失败显示重试提示。检查、安装、重启和恢复入口继续使用原会话冻结的命令请求。"
     },
     "internal/app/updates_projection.go:*App.updatesScene": {
       "digest": "438562359ea4d7f57f1feaf13a00c414a30f29a6d49fd491835d32279b3a270b",
@@ -16185,7 +16185,7 @@
     },
     "updates.check": {
       "route": "dedicated",
-      "reason": "D5检查: 原manager/scope/backend/任务代次正式准备执行发布；原checkUpdates和旧switch已删，实际检查/撤销候选事实与失败取消明确。安装/取消/揭示/restart继续兼容待迁移。 G2b1逐项核对：updates.check显式关联auxiliary，与迁移前实际正式分支一致；完整状态/效果/任务合同共置仍待后续，不据此销项。 G2b2a逐项核对：updates.check准入为resolved-target，逆向策略none，均与改动前实际分支/载荷合同一致；完整状态/效果/任务及菜单提示集中继续。 H11逐项复核：主UI与其它入口共用原正式检查handler，UI冻结projectionToken及原buttonkey；绘制/只读查询不调用checker，失败无update.checked成功事实。 G2b2b逐项核对：updates.check直接绑定auxiliary正式路线；可用updates、主要状态update-restart、实际结果update-restart，原执行附带合同单列；对应源码/生成合同清单及整域实际状态验证，不以此当成功或兼容销项。 定时入口复用正式检查，所有成功结果由原任务发布并更新检查摘要；失败保留原候选。按渠道和源持久去重消息，下载另经明确安装命令。",
+      "reason": "D5检查: 原manager/scope/backend/任务代次正式准备执行发布；原checkUpdates和旧switch已删，实际检查/撤销候选事实与失败取消明确。安装/取消/揭示/restart继续兼容待迁移。 G2b1逐项核对：updates.check显式关联auxiliary，与迁移前实际正式分支一致；完整状态/效果/任务合同共置仍待后续，不据此销项。 G2b2a逐项核对：updates.check准入为resolved-target，逆向策略none，均与改动前实际分支/载荷合同一致；完整状态/效果/任务及菜单提示集中继续。 H11逐项复核：主UI与其它入口共用原正式检查handler，UI冻结projectionToken及原buttonkey；绘制/只读查询不调用checker，失败无update.checked成功事实。 G2b2b逐项核对：updates.check直接绑定auxiliary正式路线；可用updates、主要状态update-restart、实际结果update-restart，原执行附带合同单列；对应源码/生成合同清单及整域实际状态验证，不以此当成功或兼容销项。 定时入口复用正式检查，所有成功结果由原任务发布并更新检查摘要；失败保留远程候选并撤销旧本地候选。按渠道和源持久去重消息，下载另经明确安装命令。",
       "handler": "auxiliary",
       "admission": "resolved-target",
       "undo": "none",

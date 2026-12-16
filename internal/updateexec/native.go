@@ -32,7 +32,7 @@ type Checker interface {
 }
 type Candidate interface {
 	Summary() Summary
-	Install(context.Context, string, func(int64, int64)) error
+	Install(context.Context, string, func(int64, int64), selfupdate.InstallTransaction) error
 }
 
 var ErrTargetChanged = errors.New("update executable target differs from the admitted application")
@@ -129,11 +129,11 @@ func (c *localCandidate) Summary() Summary {
 	return Summary{Version: c.offer.Version, Build: c.offer.Build, Notes: c.offer.Notes}
 }
 
-func (c *localCandidate) Install(ctx context.Context, target string, progress func(int64, int64)) error {
+func (c *localCandidate) Install(ctx context.Context, target string, progress func(int64, int64), transact selfupdate.InstallTransaction) error {
 	if target != c.target || !nativeTargetCurrent(target) {
 		return ErrTargetChanged
 	}
-	return selfupdate.InstallLocalRelease(ctx, c.state, target, c.running, c.offer, progress)
+	return selfupdate.InstallLocalRelease(ctx, c.state, target, c.running, c.offer, progress, transact)
 }
 
 type nativeCandidate struct {
@@ -144,12 +144,17 @@ type nativeCandidate struct {
 func (c *nativeCandidate) Summary() Summary {
 	return Summary{Version: c.update.Version, Notes: c.update.Notes, SwapOnExit: true}
 }
-func (c *nativeCandidate) Install(ctx context.Context, target string, progress func(int64, int64)) error {
+func (c *nativeCandidate) Install(ctx context.Context, target string, progress func(int64, int64), transact selfupdate.InstallTransaction) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
 	if c == nil || !selfupdate.ValidVersion(c.update.Version) || target != c.target || !nativeTargetCurrent(target) {
 		return ErrTargetChanged
 	}
-	return c.update.Install(ctx, progress)
+	return transact(func(ctx context.Context) error {
+		if !nativeTargetCurrent(target) {
+			return ErrTargetChanged
+		}
+		return c.update.Install(ctx, progress)
+	})
 }

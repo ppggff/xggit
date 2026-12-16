@@ -4,6 +4,8 @@
 
 手动和自动检查都执行 `updates.check`。本地包无效时继续查远程源，取消时停止。面板读取 `updates.localRejected`，成功回执的 `update.checked` 同时报告该标志和远程结果。两端均失败时仍报告远程错误。本地拒绝提示属于当前应用进程，默认关闭，切换页面或文件不影响它，下次正常检查会清除。它不进入设置或重启快照，恢复工作区不会重放检查。
 
+检查失败保留远程候选，撤销旧本地候选。安装前复核失败同样撤销本地候选。两条命令在实际撤销时发布 `update.offer.invalidated`，清空 `updates.candidate` 和 `updates.candidateBuild` 并使旧令牌失效。复核失败保留原 `updates.transactionId` 和恢复入口。重启按源恢复最近检查摘要与远程版本提示，本地可用标记仅来自当前进程已验证的候选。自动失败时根据 `updates.latestCheckOutcome` 提示重试，用户通过原检查命令重试。安装失败不改写检查历史。
+
 ## 侧栏默认引用排序
 
 默认引用排序属于页面。新页面按名称排序，文件夹优先关闭。切换文件保留当前值，切页和重启直接恢复对应页面的侧栏偏好。单独配置的分组保持覆盖值，恢复跟随时重新使用该页默认值。文件栏偏好独立，不新增应用设置。
@@ -14,7 +16,7 @@
 
 排序属于页面。新页及旧快照使用默认顺序，文件夹优先关闭。同一页面的变更和文件树共用选择，切换文件、提交或布局时保留。路径列表停用文件夹优先并记住其值。工作区恢复直接安装 FileSort 和 FilesFoldersFirst，不写应用设置，不重放菜单或目录命令。
 
-“排列”菜单和命令面板共用 `files.sort`，至少指定 `sort`（`default`、`name`、`name-desc`）或布尔值 `foldersFirst` 中的一项。省略项保持原值，可传 `projectionToken` 拒绝过期操作。成功发布 `files.view.applied`。排序改变时从列表顶部查看新顺序，保留当前文件、正文、过滤和展开集合，不读取新目录。查询字段为 `filesView.sort`、`filesView.foldersFirst` 和 `filesView.layout`。本机 CLI 通过 `ui state --include files` 查询相应的 `files` 字段。箭头与图标仍使用 `tree.expand`，不新增独立状态。
+“排列”菜单和命令面板共用 `files.sort`，至少指定 `sort`（`default`、`name`、`name-desc`）或布尔值 `foldersFirst` 中的一项。省略项保持原值，可传 `projectionToken` 拒绝过期操作。成功发布 `files.view.applied`。排序改变时从列表顶部查看新顺序，保留当前文件、正文、过滤和展开集合，不读取新目录。查询字段为 `filesView.sort`、`filesView.foldersFirst` 和 `filesView.layout`。本机 CLI 通过 `ui state --include files` 查询相应的 `files` 字段。默认顺序下 `file list`、`file next`、`file prev` 同样按目录层级遍历过滤后的已加载文件，包括已折叠的子树。箭头与图标仍使用 `tree.expand`，不新增独立状态。
 
 ## 组合搜索、定位和后台补全
 

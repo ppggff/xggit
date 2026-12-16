@@ -156,8 +156,27 @@ func (a *App) publishUpdateCheck(e *uiCommandExecution, v *updateCheckIntent, of
 	if e == nil || !e.kernel.checkContext() || !a.updateCheckValid(v) || task == nil || task.execution != e || task.slot != &a.updates.job {
 		return
 	}
+	before := a.updateExecutionFact(v.scope.Metadata())
 	if readErr != nil {
-		a.updates.localRejected = info.LocalRejected
+		if before.Build != "" {
+			// An offline fallback must not keep a missing or rejected local offer live.
+			after := before
+			after.Available, after.Version, after.Build = false, "", ""
+			after.OfferVersion++
+			after.LocalRejected = info.LocalRejected
+			effect := commandKernelEffect{Kind: "update.offer.invalidated", Before: commandKernelTarget{Update: &before}, After: commandKernelTarget{Update: &after}}
+			if err := task.kernel.commit(a.updateCheckTaskGuard(v, task.slot, task.generation), []commandKernelEffect{effect}, func() UIStateToken {
+				a.updates.localRejected = info.LocalRejected
+				a.updates.candidate = nil
+				a.updates.offerVersion = after.OfferVersion
+				return a.uiStateToken()
+			}); err != nil {
+				a.commandContentFailure(err)
+				return
+			}
+		} else {
+			a.updates.localRejected = info.LocalRejected
+		}
 		if v.automatic {
 			a.updates.job.err = ""
 		}
@@ -165,7 +184,6 @@ func (a *App) publishUpdateCheck(e *uiCommandExecution, v *updateCheckIntent, of
 		e.fail("update_check_failed", readErr.Error())
 		return
 	}
-	before := a.updateExecutionFact(v.scope.Metadata())
 	after := before
 	after.LocalRejected = info.LocalRejected
 	after.Checked = true

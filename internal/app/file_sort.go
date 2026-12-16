@@ -75,7 +75,7 @@ func (p *page) sortFileTree() {
 // Keep list and next/previous in the same order. Collapsed folders still
 // contribute their loaded files, just as they do in the original file list.
 func (p *page) orderedFiles() iter.Seq[gitread.File] {
-	if p.fileFilter == "" && !p.flatFiles && fileSortID(p.fileSort) == "default" && !p.filesFoldersFirst {
+	if p.fileMap == nil {
 		return slices.Values(p.files)
 	}
 	return func(yield func(gitread.File) bool) {

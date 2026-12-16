@@ -28,7 +28,7 @@ func (c *updateCheckFixtureClient) Check(ctx context.Context) (updateexec.Candid
 type updateCheckFixtureCandidate struct{ info updateexec.Summary }
 
 func (c *updateCheckFixtureCandidate) Summary() updateexec.Summary { return c.info }
-func (c *updateCheckFixtureCandidate) Install(context.Context, string, func(int64, int64)) error {
+func (c *updateCheckFixtureCandidate) Install(context.Context, string, func(int64, int64), selfupdate.InstallTransaction) error {
 	return errors.New("check fixture cannot install")
 }
 

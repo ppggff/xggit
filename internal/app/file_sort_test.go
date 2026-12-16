@@ -141,3 +141,45 @@ func TestFilesViewSortDuringDirectoryRead(t *testing.T) {
 		t.Fatal(after)
 	}
 }
+
+func TestDefaultFileOrderFollowsLazyTree(t *testing.T) {
+	a, p, wait := readingFixture(t)
+	readRun(t, a, wait, "detail.mode", uiCommandArgs{Mode: "tree"})
+	for _, dir := range []string{"deep", "deep/nested"} {
+		readRun(t, a, wait, "tree.expand", uiCommandArgs{Tree: "files", Target: dir, Expanded: uiBool(true)})
+	}
+	const child = "deep/nested/你好 file.go"
+	original := slices.Clone(p.files)
+	check := func() {
+		t.Helper()
+		var paths []string
+		for file := range p.orderedFiles() {
+			paths = append(paths, file.Path)
+		}
+		if !slices.Equal(paths, []string{"README.md", child, "linked", "other.txt"}) || !slices.Equal(original, p.files) {
+			t.Fatal(paths, p.files)
+		}
+	}
+	check()
+	tt := ui.NewTester(func(c *ui.Context) { c.SetTheme(a.theme); a.filesView(c, p) }, 360, 420)
+	n, found := tt.Find("你好 file.go")
+	root, ok := tt.Find("other.txt")
+	if !found || !ok || n.Y >= root.Y {
+		t.Fatal(n, root, tt.Texts())
+	}
+	readRun(t, a, wait, "file.select", uiCommandArgs{Path: child})
+	if next, reason := p.adjacentFile(false); next != "linked" || reason != "" {
+		t.Fatal(next, reason)
+	}
+	readRun(t, a, wait, "files.sort", uiCommandArgs{Sort: "name"})
+	readRun(t, a, wait, "files.sort", uiCommandArgs{Sort: "default"})
+	readRun(t, a, wait, "tree.expand", uiCommandArgs{Tree: "files", Target: "deep", Expanded: uiBool(false)})
+	check()
+	if p.currentPath != child {
+		t.Fatal(p.currentPath)
+	}
+	readRun(t, a, wait, "file.select", uiCommandArgs{Path: "linked"})
+	if prev, reason := p.adjacentFile(true); prev != child || reason != "" {
+		t.Fatal(prev, reason)
+	}
+}

@@ -49,6 +49,7 @@ type commandKernelInstallation struct {
 	SnapshotKey       string `json:"snapshotKey,omitempty"`
 	SnapshotFiles     int    `json:"snapshotFiles"`
 	Checkpointed      bool   `json:"checkpointed"`
+	OfferInvalidated  bool   `json:"offerInvalidated,omitempty"`
 	Prepared          bool   `json:"prepared"`
 	Started           bool   `json:"started"`
 	CandidateVerified bool   `json:"candidateVerified"`
@@ -62,6 +63,7 @@ type commandKernelInstallation struct {
 type updateInstallCompletion struct {
 	prepared      selfupdate.Transaction
 	preparedSaved bool
+	localInvalid  bool
 	outcome       selfupdate.InstallOutcome
 	observed      selfupdate.Transaction
 	observedRead  bool
@@ -190,17 +192,26 @@ func (a *App) applyUpdateInstall(e *uiCommandExecution, v *updateInstallIntent) 
 		defer release()
 		workCtx, cancel := context.WithTimeout(bound, 5*time.Minute)
 		defer cancel()
-		if build != "" {
-			completion.prepared, completion.err = manager.PrepareLocal(workCtx, version, fromBuild, build, files)
-		} else {
-			completion.prepared, completion.err = manager.Prepare(workCtx, version, files)
-		}
-		completion.preparedSaved = completion.err == nil
-		if completion.preparedSaved {
-			completion.outcome, completion.err = install(workCtx, completion.prepared, func(ctx context.Context) error {
-				return candidate.Install(ctx, target, progress.report)
-			})
-		}
+		entered := false
+		completion.err = candidate.Install(workCtx, target, progress.report, func(apply func(context.Context) error) error {
+			entered = true
+			if err := workCtx.Err(); err != nil {
+				return err
+			}
+			var err error
+			if build != "" {
+				completion.prepared, err = manager.PrepareLocal(workCtx, version, fromBuild, build, files)
+			} else {
+				completion.prepared, err = manager.Prepare(workCtx, version, files)
+			}
+			if err != nil {
+				return err
+			}
+			completion.preparedSaved = true
+			completion.outcome, err = install(workCtx, completion.prepared, apply)
+			return err
+		})
+		completion.localInvalid = build != "" && !entered && completion.err != nil && workCtx.Err() == nil
 		completion.observed, completion.loadErr = manager.Load()
 		completion.observedRead = true
 		if completion.preparedSaved && completion.loadErr == nil && completion.observed.ID != completion.prepared.ID {
@@ -275,6 +286,17 @@ func (a *App) finishUpdateInstall(e *uiCommandExecution, v *updateInstallIntent,
 			kind = "update.transaction.unsaved"
 		}
 		if err := a.publishUpdateInstallation(e, v, kind, next, func() { a.installUpdateSettlement(v, c, next) }); err != nil {
+			a.commandContentFailure(err)
+			return
+		}
+	} else if c.localInvalid {
+		next.OfferInvalidated = true
+		if err := a.publishUpdateInstallation(e, v, "update.offer.invalidated", next, func() {
+			a.updates.localRejected = true
+			a.updates.candidate = nil
+			a.updates.offerVersion++
+			a.installUpdateSettlement(v, c, next)
+		}); err != nil {
 			a.commandContentFailure(err)
 			return
 		}

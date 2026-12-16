@@ -285,3 +285,36 @@ func TestUpdatesUILocalRejectionDoesNotHideRemoteResult(t *testing.T) {
 		}
 	}
 }
+
+func TestAutomaticFailureSupersedesUpToDateInPanel(t *testing.T) {
+	a, _, q, client := updateCommandFixture(t)
+	openTestPanel(t, a, "app.updates", uiCommandArgs{})
+	for _, offline := range []bool{false, true, false} {
+		client.localRejected = offline
+		client.check = func(context.Context) (updateexec.Candidate, error) {
+			if offline {
+				return nil, errors.New("offline")
+			}
+			return nil, nil
+		}
+		req := a.pageCommandRequest("updates.check", "{}")
+		if offline {
+			req = UICommandRequest{Version: UICommandSchema, ID: "updates.check", Source: "internal", automaticUpdate: true}
+		}
+		r := a.ExecuteUICommand(req)
+		if r.Status != "accepted" {
+			t.Fatal(r)
+		}
+		awaitDiagnosticOwner(t, q)()
+		var frame updatesFrame
+		_ = ui.NewTester(func(c *ui.Context) { frame = a.updatesProjection(c) }, 800, 640)
+		latest, retry := false, false
+		for _, line := range frame.model.Lines() {
+			latest = latest || strings.Contains(line.Text, "当前已是最新版本")
+			retry = retry || strings.Contains(line.Text, "上次检查失败")
+		}
+		if latest == offline || retry != offline || a.updates.job.err != "" || (a.updateUIState().LatestCheckOutcome == updateCheckFailed) != offline || a.updateCommandDisabled("updates.check") != "" {
+			t.Fatal(offline, frame.model.Lines(), a.updateUIState())
+		}
+	}
+}

@@ -107,6 +107,11 @@ func (a *App) recordUpdateCheck(now time.Time, version string, allowNotice bool)
 	noticeVersion := version
 	if offer := a.updates.candidate; offer != nil && offer.Version == version {
 		noticeVersion = updateDisplayVersion(version, offer.Build)
+		// The inbox is mutable. Keep its historical check result, but never
+		// restore a local availability badge without a live verified offer.
+		if offer.Build != "" {
+			next.AvailableVersion = ""
+		}
 	}
 	announce := version != "" && allowNotice && state.path != "" && !slices.Contains(next.Announced, noticeVersion)
 	if announce {

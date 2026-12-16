@@ -28,13 +28,17 @@ import (
 // Prepare, copying, verification, journal and rollback use the real domain IO.
 // This does not exercise MyGo's feed/download or native application UI.
 type updateInstallFixtureCandidate struct {
-	info    updateexec.Summary
-	install func(context.Context, string, func(int64, int64)) error
+	info         updateexec.Summary
+	localInstall func(context.Context, string, func(int64, int64), selfupdate.InstallTransaction) error
+	install      func(context.Context, string, func(int64, int64)) error
 }
 
 func (c *updateInstallFixtureCandidate) Summary() updateexec.Summary { return c.info }
-func (c *updateInstallFixtureCandidate) Install(ctx context.Context, target string, progress func(int64, int64)) error {
-	return c.install(ctx, target, progress)
+func (c *updateInstallFixtureCandidate) Install(ctx context.Context, target string, progress func(int64, int64), transact selfupdate.InstallTransaction) error {
+	if c.localInstall != nil {
+		return c.localInstall(ctx, target, progress, transact)
+	}
+	return transact(func(ctx context.Context) error { return c.install(ctx, target, progress) })
 }
 
 func writeSignedUpdateFixture(t *testing.T, path, version string) {
@@ -229,8 +233,8 @@ func TestLocalUpdateDetectsAndInstallsSignedSameVersionBuild(t *testing.T) {
 			return nil, err
 		}
 		return &updateInstallFixtureCandidate{info: updateexec.Summary{Version: offer.Version, Build: offer.Build},
-			install: func(ctx context.Context, target string, progress func(int64, int64)) error {
-				return selfupdate.InstallLocalRelease(ctx, metadata.StateDir, target, running, *offer, progress)
+			localInstall: func(ctx context.Context, target string, progress func(int64, int64), transact selfupdate.InstallTransaction) error {
+				return selfupdate.InstallLocalRelease(ctx, metadata.StateDir, target, running, *offer, progress, transact)
 			}}, nil
 	}
 	a.updates.checks.started = true
@@ -243,6 +247,79 @@ func TestLocalUpdateDetectsAndInstallsSignedSameVersionBuild(t *testing.T) {
 	a.maintainLocalUpdateInbox()
 	if len(a.commands.order) != roots {
 		t.Fatal("the same manifest started another check")
+	}
+	// An earlier healthy upgrade must stay recoverable across both a failed
+	// recheck and changes between a successful check and the install click.
+	prior, err := manager.Prepare(t.Context(), running.Version, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	done, err := manager.Install(t.Context(), prior, func(context.Context) error { return nil })
+	if err != nil {
+		t.Fatal(err)
+	}
+	prior, err = manager.Healthy(t.Context(), done.LastSaved, running.Build)
+	if err != nil {
+		t.Fatal(err)
+	}
+	a.updates.transaction = prior
+	run := func(id string) UICommandResult {
+		t.Helper()
+		r := a.ExecuteUICommand(a.pageCommandRequest(id, "{}"))
+		if r.Status != "accepted" {
+			t.Fatal(id, r.Status, r.Error)
+		}
+		awaitDiagnosticOwner(t, queue)()
+		return mustUICommandResult(t, a, r.RequestID)
+	}
+	originalCheck := checker.check
+	for _, mode := range []string{"offline", "manifest", "archive"} {
+		token := a.updateProjectionToken()
+		if mode == "archive" {
+			contents[0] ^= 1
+			if err := os.WriteFile(archivePath, contents, 0600); err != nil {
+				t.Fatal(err)
+			}
+		} else {
+			writeManifest(forged)
+		}
+		id := "updates.install"
+		if mode == "offline" {
+			id = "updates.check"
+			checker.localRejected = true
+			checker.check = func(ctx context.Context) (updateexec.Candidate, error) {
+				if _, err := originalCheck(ctx); err == nil {
+					return nil, nil
+				}
+				return nil, errors.New("fixture offline")
+			}
+		}
+		got := run(id)
+		state := a.updateUIState()
+		if got.Status != "failed" || len(presentationFacts(got, "update.offer.invalidated")) != 1 || len(presentationFacts(got, "update.transaction.prepared")) != 0 || !state.LocalRejected || state.Candidate != "" || state.CandidateBuild != "" || a.activityHasUpdate() || a.updateCommandDisabled("updates.install") == "" || token == state.Token {
+			t.Fatal(mode, got.Status, got.Error, state)
+		}
+		if current, err := manager.Load(); err != nil || current != prior || state.TransactionID != prior.ID || !state.RecoveryAvailable {
+			t.Fatal(mode, current, err, state)
+		}
+		if _, err := os.Stat(manager.RecoveryScript(prior)); err != nil {
+			t.Fatal(err)
+		}
+		writeManifest(manifest)
+		if mode == "archive" {
+			contents[0] ^= 1
+			if err := os.WriteFile(archivePath, contents, 0600); err != nil {
+				t.Fatal(err)
+			}
+		}
+		checker.localRejected = false
+		checker.check = originalCheck
+		if retry := run("updates.check"); retry.Status != "completed" || a.updateUIState().CandidateBuild != "2" || a.updateUIState().LocalRejected {
+			t.Fatal(mode, retry.Status, retry.Error, a.updateUIState())
+		}
+		if _, err := a.resolveUpdateInstall(uiCommandArgs{ProjectionToken: token}); err == nil {
+			t.Fatal("old install token accepted")
+		}
 	}
 	openTestPanel(t, a, "app.updates", uiCommandArgs{})
 	tt := ui.NewTester(a.updatesView, 800, 640)

@@ -13,7 +13,7 @@ func TestNativeRefusesAnotherTargetWithoutNetworkOrInstallation(t *testing.T) {
 	}
 	prepared := &nativeCandidate{target: client.Target()}
 	progress := 0
-	if err := prepared.Install(t.Context(), client.Target(), func(int64, int64) { progress++ }); !errors.Is(err, ErrTargetChanged) || progress != 0 {
+	if err := prepared.Install(t.Context(), client.Target(), func(int64, int64) { progress++ }, nil); !errors.Is(err, ErrTargetChanged) || progress != 0 {
 		t.Fatal("unowned installer ran", err, progress)
 	}
 }
@@ -26,7 +26,7 @@ func TestNativeCanceledRequestCannotStartExecution(t *testing.T) {
 		t.Fatal(candidate, err)
 	}
 	var candidate *nativeCandidate
-	if err := candidate.Install(ctx, "unavailable", nil); !errors.Is(err, context.Canceled) {
+	if err := candidate.Install(ctx, "unavailable", nil, nil); !errors.Is(err, context.Canceled) {
 		t.Fatal(err)
 	}
 }

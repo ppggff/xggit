@@ -8,9 +8,13 @@ import (
 	"path/filepath"
 )
 
+// InstallTransaction synchronously prepares the backup and journal, then
+// runs apply under the manager's installation and recovery guarantees.
+type InstallTransaction func(apply func(context.Context) error) error
+
 // InstallLocalRelease replaces a verified bundle on the original volume. The
 // caller owns the usual installation transaction and application backup.
-func InstallLocalRelease(ctx context.Context, state, target string, running Bundle, offer LocalManifest, progress func(int64, int64)) error {
+func InstallLocalRelease(ctx context.Context, state, target string, running Bundle, offer LocalManifest, progress func(int64, int64), transact InstallTransaction) error {
 	currentOffer, err := readLocalManifest(state, running.Target, running.PublicKey)
 	if err != nil {
 		return err
@@ -70,5 +74,15 @@ func InstallLocalRelease(ctx context.Context, state, target string, running Bund
 	if info, err := os.Lstat(target); err != nil || !os.SameFile(original, info) {
 		return errors.New("本地更新的目标应用已变化，请重新检查更新")
 	}
-	return SwapBundles(target, candidate)
+	// Hold the verified private copy for the entire transaction. Changes in
+	// the inbox can no longer affect the bytes used for installation.
+	return transact(func(ctx context.Context) error {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		if info, err := os.Lstat(target); err != nil || !os.SameFile(original, info) {
+			return errors.New("本地更新的目标应用已变化，请重新检查更新")
+		}
+		return SwapBundles(target, candidate)
+	})
 }
