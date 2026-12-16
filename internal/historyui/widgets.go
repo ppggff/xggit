@@ -74,7 +74,13 @@ func (p *pane) textField(c *ui.Context, v historyview.Values, name string, field
 	input.OnSubmit(func() {
 		if !p.composing[name] {
 			if name == "query" {
-				p.submitKey = v.Search.Key
+				if v.SyntaxHint == "" {
+					p.submitKey = v.Search.Key
+				} else if field.Value != "" && field.Value[len(field.Value)-1] != ' ' {
+					p.action(v, historyview.Edit, "", "query", field.Value+" ", "", "shortcut", false)
+					p.focusQuery = true
+					p.focusAfter = v.Token
+				}
 			} else if name == "path" || name == "since" || name == "until" {
 				p.submitKey = v.AddFilter.Key
 			}
@@ -83,8 +89,25 @@ func (p *pane) textField(c *ui.Context, v historyview.Values, name string, field
 	p.composing[name] = input.Composing()
 	start, end := input.TextSelection()
 	input.HandleInput(func(event ui.InputEvent) bool {
-		if name == "query" && !v.LocateMode && !v.LocalSearch && !p.composing[name] && (event.Kind == ui.InputText && event.Text == "/" || event.Kind == ui.InputKeyDown && event.Key == ui.KeySlash && event.Mods == 0) {
-			if start == 0 && end == 0 {
+		if name == "query" && !p.composing[name] && event.Kind == ui.InputKeyDown {
+			key := ""
+			switch {
+			case event.Key == ui.KeyEnter && event.Mods == ui.Cmd && v.LocateMode && v.SyntaxHint == "":
+				key = v.Pin.Key
+			case event.Key == ui.KeyEnter && event.Mods == ui.Shift && v.LocateMode && len(v.Navigation) > 0 && v.SyntaxHint == "":
+				key = v.Navigation[0].Key
+			case event.Key == ui.KeyEscape && event.Mods == 0 && field.Value != "":
+				key = v.ClearQuery.Key
+			case event.Key == ui.KeyBackspace && event.Mods == 0 && field.Value == "":
+				key = v.LastTerm.Key
+			}
+			if key != "" {
+				p.action(v, historyview.Button, key, "", "", "", "shortcut", false)
+				return true
+			}
+		}
+		if name == "query" && !v.LocalSearch && !p.composing[name] && (event.Kind == ui.InputText && event.Text == "/" || event.Kind == ui.InputKeyDown && event.Key == ui.KeySlash && event.Mods == 0) {
+			if start == end && (start == 0 || v.Expression && start == utf8.RuneCountInString(field.Value) && len(field.Value) > 0 && field.Value[len(field.Value)-1] == ' ') {
 				p.openSearchKinds()
 				return true
 			}
@@ -93,11 +116,20 @@ func (p *pane) textField(c *ui.Context, v historyview.Values, name string, field
 	})
 
 	if input.Changed() {
-		if name == "query" && !v.LocateMode && !v.LocalSearch && !input.Composing() && field.Value == "" && edit.Value == "/" {
+		if name == "query" && !v.LocalSearch && !input.Composing() && (field.Value == "" || v.Expression && len(field.Value) > 0 && field.Value[len(field.Value)-1] == ' ') && edit.Value == field.Value+"/" {
 			p.openSearchKinds()
 		} else {
 			p.action(v, historyview.Edit, "", name, edit.Value, "", "button", false)
 		}
+	}
+	if name == "query" && p.focusQuery && !p.kindOpen && p.focusAfter != v.Token {
+		p.focusAfter = ""
+		input.Focus()
+		if v.Expression {
+			n := utf8.RuneCountInString(field.Value)
+			input.SetTextSelection(n, n)
+		}
+		p.focusQuery = false
 	}
 	if v.FocusField == name && v.FocusSerial != 0 && p.focusSerial != v.FocusSerial {
 		input.Focus()

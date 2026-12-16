@@ -1,0 +1,151 @@
+package app
+
+import (
+	"fmt"
+	"strconv"
+	"strings"
+	"xggit/internal/gitread"
+	"xggit/internal/workspacesnapshot"
+)
+
+func termIndex(target string, n int) (int, error) {
+	i, err := strconv.Atoi(target)
+	if err != nil || i < 0 || i >= n {
+		return 0, fmt.Errorf("搜索条件已变化")
+	}
+	return i, nil
+}
+func changeTerms(terms []gitread.HistoryTerm, mode, target string, term gitread.HistoryTerm) ([]gitread.HistoryTerm, error) {
+	switch mode {
+	case "group", "ungroup", "remove-group", "negate-group":
+		return changeGroup(terms, mode, target)
+	case "append", "pin":
+		if strings.TrimSpace(term.Text) == "" {
+			return nil, fmt.Errorf("请输入搜索内容")
+		}
+		terms = append(terms, term)
+	case "replace", "remove", "exclude", "join":
+		i, err := termIndex(target, len(terms))
+		if err != nil {
+			return nil, err
+		}
+		switch mode {
+		case "replace":
+			term.Or, term.Exclude, term.Open, term.Close = terms[i].Or, terms[i].Exclude, terms[i].Open, terms[i].Close
+			terms[i] = term
+		case "remove":
+			terms = deleteTerms(terms, i, i)
+		case "exclude":
+			terms[i].Exclude = !terms[i].Exclude
+		case "join":
+			if i == 0 {
+				return nil, fmt.Errorf("首条件没有连接符")
+			}
+			terms[i].Or = !terms[i].Or
+		}
+	default:
+		return nil, fmt.Errorf("未知条件操作")
+	}
+	return terms, gitread.ValidateTerms(terms)
+}
+func findTerms(find workspacesnapshot.AppListFind) []gitread.HistoryTerm {
+	terms, _ := gitread.DecodeTerms(find.Pinned)
+	if expressionDraft(find.Kind, find.Query, find.Regexp) && find.Editing == "" {
+		if ready, err := parseHistoryExpression(find.Query, terms); err == nil {
+			return ready
+		}
+		if find.PreviousTerms != "" {
+			prior, _ := gitread.DecodeTerms(find.PreviousTerms)
+			return prior
+		}
+		return terms
+	}
+	if strings.TrimSpace(find.Query) != "" {
+		kind := commandSearchKind(find.Kind)
+		if kind == "" {
+			kind = "提交"
+		}
+		t := gitread.HistoryTerm{Kind: kind, Text: find.Query, Regexp: find.Regexp}
+		if i, err := termIndex(find.Editing, len(terms)); err == nil {
+			t.Or, t.Exclude, t.Open, t.Close = terms[i].Or, terms[i].Exclude, terms[i].Open, terms[i].Close
+			terms[i] = t
+		} else {
+			terms = append(terms, t)
+		}
+	}
+	return terms
+}
+func groupDisjunction(ts []gitread.HistoryTerm) error {
+	depth := 0
+	for _, t := range ts {
+		if depth == 0 && t.Or {
+			return wrapTerms(ts, 0, len(ts)-1, false)
+		}
+		depth += len(t.Open) - t.Close
+	}
+	return nil
+}
+func filterTermChange(p *page, args uiCommandArgs) (string, string, error) {
+	terms := p.query.Terms()
+	if args.Mode == "set" && args.Query == nil {
+		return "", "", fmt.Errorf("请指定新的筛选表达式")
+	}
+	if args.Mode == "expression" || args.Mode == "set" {
+		text := p.queryText
+		if args.Query != nil {
+			text = *args.Query
+		}
+		parsed, err := parseHistoryExpression(text, nil)
+		if err != nil {
+			return "", "", err
+		}
+		return gitread.EncodeTerms(parsed), gitread.ExpressionKind, nil
+	}
+	if args.Mode == "convert" {
+		if find := p.historyFind; expressionDraft(find.Kind, find.Query, find.Regexp) && find.Editing == "" {
+			pinned, _ := gitread.DecodeTerms(find.Pinned)
+			if _, err := parseHistoryExpression(find.Query, pinned); err != nil {
+				return "", "", err
+			}
+		}
+		extra := findTerms(p.historyFind)
+		if len(extra) == 0 {
+			return "", "", fmt.Errorf("定位条件为空")
+		}
+		if len(terms) > 0 {
+			for _, set := range [][]gitread.HistoryTerm{terms, extra} {
+				if err := groupDisjunction(set); err != nil {
+					return "", "", err
+				}
+			}
+		}
+		terms = append(terms, extra...)
+	} else {
+		kind, text, re := p.queryKind, p.queryText, p.searchRegexp
+		if kind == gitread.ExpressionKind {
+			kind, text, re = "提交", "", false
+		}
+		if args.Kind != "" {
+			kind = commandSearchKind(args.Kind)
+		}
+		if args.Query != nil {
+			text = *args.Query
+		}
+		if args.Regexp != nil {
+			re = *args.Regexp
+		}
+		var err error
+		if args.Mode == "append" && expressionDraft(commandSearchKindID(kind), text, re) {
+			terms, err = parseHistoryExpression(text, terms)
+		} else {
+			terms, err = changeTerms(terms, args.Mode, args.Target, gitread.HistoryTerm{Kind: kind, Text: text, Regexp: re})
+		}
+		if err != nil {
+			return "", "", err
+		}
+	}
+	if len(terms) == 0 {
+		return "", "提交", nil
+	}
+	return gitread.EncodeTerms(terms), gitread.ExpressionKind, nil
+}

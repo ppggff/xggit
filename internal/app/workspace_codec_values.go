@@ -949,6 +949,7 @@ func decodeAppQueryFailure(v workspacesnapshot.AppQueryFailure) QueryFailure {
 }
 func encodeAppPageInputs(v pageInputs) workspacesnapshot.AppPageInputs {
 	var out workspacesnapshot.AppPageInputs
+	out.EditingTerm = v.EditingTerm
 	out.Find, out.ComparisonFind = v.Find, v.ComparisonFind
 	out.Text = v.Text
 	out.Kind = v.Kind
@@ -972,6 +973,7 @@ func encodeAppPageInputs(v pageInputs) workspacesnapshot.AppPageInputs {
 }
 func decodeAppPageInputs(v workspacesnapshot.AppPageInputs) pageInputs {
 	var out pageInputs
+	out.EditingTerm = v.EditingTerm
 	out.Find, out.ComparisonFind = v.Find, v.ComparisonFind
 	out.Text = v.Text
 	out.Kind = v.Kind

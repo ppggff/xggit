@@ -189,6 +189,7 @@ func (a *App) retirePage(s *session, p *page) {
 	p.sourceJob.stop()
 	p.locationJob.stop()
 	p.metadataJob.stop()
+	p.stopHistoryWorkers()
 	p.referenceJob.stop()
 	p.historyJob.stop()
 	p.searchReading.job.stop()

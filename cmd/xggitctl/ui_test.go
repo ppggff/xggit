@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"net/http"
 	"strings"
 	"testing"
 
@@ -39,7 +40,7 @@ func TestCLIUIFindRequestAndValidation(t *testing.T) {
 		{[]string{"next"}, "next", "", 0},
 		{[]string{"previous"}, "previous", "", 0},
 		{[]string{"mode", "filter"}, "mode", "filter", 0},
-		{[]string{"next", "--wait"}, "", "", 2},
+		{[]string{"next", "--wait"}, "next", "", 0},
 		{[]string{"previous", "--query", "extra"}, "", "", 2},
 		{[]string{"set"}, "", "", 2},
 		{[]string{"set", "--query", "multiple\nlines"}, "", "", 2},
@@ -63,5 +64,80 @@ func TestCLIUIFindRequestAndValidation(t *testing.T) {
 			tc.action == "mode" && r.Find.Mode != tc.val || !strings.Contains(out.String(), "matchCount") {
 			t.Fatalf("incorrect find request or output: %+v %s", r.Find, &out)
 		}
+	}
+}
+
+func TestCLIHistorySearchOptions(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("XGGIT_STATE_DIR", dir)
+	received := make(chan automation.Request, 4)
+	s, err := automation.StartCLI(dir, "aaaa0000-0000-4000-8000-000000000001", "test-run", func(_ context.Context, req automation.Request) automation.Response {
+		if req.Method == "cli.usage" {
+			return automation.Response{Ready: true}
+		}
+		received <- req
+		return automation.Response{Ready: true, Data: json.RawMessage(`{"status":"complete","matchCount":1}`)}
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	for _, args := range [][]string{
+		{"ui", "filter", "add", "--expr", "/author Alice", "--join", "OR", "--wait"},
+		{"ui", "find", "set", "--expr", "/message fix", "--no-wait"},
+		{"ui", "background", "resume"},
+		{"history", "list", "--expr", "/message fix"},
+		{"ui", "state", "--include", "search,find"},
+	} {
+		var out, diag bytes.Buffer
+		if exit := runCLI(t.Context(), args, nil, &out, &diag); exit != 0 {
+			t.Fatalf("%v %d %s", args, exit, diag.String())
+		}
+		req := <-received
+		if req.Method == "cli.ui.find" {
+			r, err := automation.DecodeUIRequest(req)
+			if err != nil || r.Find.Action != args[2] || args[1] != "find" && r.Find.Scope != args[1] || args[2] == "add" && (r.Find.Join != "or" || req.WaitMillis != 8000) {
+				t.Fatal(args, r.Find, err)
+			}
+		} else {
+			r, uri, err := automation.DecodeObject(req.Arguments)
+			if err != nil || args[0] == "history" && uri.Get("expr") != "/message fix" || args[0] == "ui" && strings.Join(r.Include, ",") != "search,find" {
+				t.Fatal(args, r, uri, err)
+			}
+		}
+	}
+	for _, line := range []string{"ui filter set --query abc", "ui filter join 0", "ui find add --expr a --join xor", "ui find set --expr a --query b", "ui find clear --wait --no-wait", "ui background next", "history list --query x --expr y"} {
+		var out, diag bytes.Buffer
+		if exit := runCLI(t.Context(), strings.Fields(line), nil, &out, &diag); exit == 0 || len(received) != 0 {
+			t.Fatalf("%s: %d %s", line, exit, diag.String())
+		}
+	}
+}
+
+// Drop the reply after accepting an append. Only a read of its receipt may follow.
+func TestCLIHistoryLostResponse(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("XGGIT_STATE_DIR", dir)
+	calls := make(chan automation.Request, 4)
+	server, err := automation.StartCLI(dir, "aaaa0000-0000-4000-8000-000000000001", "test-run", func(_ context.Context, req automation.Request) automation.Response {
+		calls <- req
+		if req.Method == "cli.ui.find" {
+			panic(http.ErrAbortHandler)
+		}
+		return automation.Response{Ready: true, Data: json.RawMessage(`{"status":"complete","matchCount":2}`)}
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer server.Close()
+	var out, diag bytes.Buffer
+	if exit := runCLI(t.Context(), []string{"ui", "filter", "add", "--expr", "/message Second", "--wait", "--json"}, nil, &out, &diag); exit != 0 || len(calls) != 2 {
+		t.Fatalf("%d %d %s", exit, len(calls), diag.String())
+	}
+	sent, observed := <-calls, <-calls
+	a, e := automation.DecodeUIRequest(sent)
+	b, f := automation.DecodeUIRequest(observed)
+	if e != nil || f != nil || a.Operation == "" || b.Operation != a.Operation || observed.Method != "cli.ui.find.result" || b.Find != nil || !strings.Contains(out.String(), `"matchCount":2`) {
+		t.Fatal(a, b, out.String(), e, f)
 	}
 }

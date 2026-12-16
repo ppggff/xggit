@@ -189,7 +189,9 @@ func (r *Runtime) panel(c *ui.Context, jobs []activityview.Job) {
 								})
 							}
 						})
-						if j.Cancel && r.iconButton(c, "stop", r.frame.Text("取消")+" · "+j.Title, r.frame.Text("取消")+" · "+j.Title+"\n"+j.Context).Clicked() {
+						if j.Action != "" && ui.Button(c.Key("history-action"), j.Action).Height(22).Clicked() {
+							r.actions = append(r.actions, Action{Kind: CancelJob, Key: j.Key})
+						} else if j.Action == "" && j.Cancel && r.iconButton(c, "stop", r.frame.Text("取消")+" · "+j.Title, r.frame.Text("取消")+" · "+j.Title+"\n"+j.Context).Clicked() {
 							r.actions = append(r.actions, Action{Kind: CancelJob, Key: j.Key})
 						}
 					})

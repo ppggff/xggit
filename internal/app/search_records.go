@@ -148,7 +148,7 @@ func prepareRecordedSearch(r *gitread.Repo, v searchRecord) *page {
 	} else if v.FileHistory {
 		kind = "file"
 	}
-	p := newPage(r, v.Query.Kind+" · "+v.Query.Text, kind)
+	p := newPage(r, v.Query.Kind+" · "+v.Query.SearchLabel(), kind)
 	p.query = cloneSearchQuery(v.Query)
 	p.queryKind = v.Query.Kind
 	p.queryText = v.Query.Text

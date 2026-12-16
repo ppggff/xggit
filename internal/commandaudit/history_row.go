@@ -20,6 +20,10 @@ func historyRowSource(r *Report, rel string, file *ast.File) {
 		}
 	}
 	api := map[string][2][]string{
+		"WithLocate":        {{"map[string]struct{}", "map[string]gitread.Commit"}, {"Document"}},
+		"Highlight":         {{"string"}, {"bool"}},
+		"WithSearch":        {{"[]map[string]gitread.Commit", "map[string]*regexp.Regexp"}, {"Document"}},
+		"FieldMatches":      {{"string", "string"}, {"[][]int"}},
 		"FromPublished":     {{"graph.Layout", "*graph.CommitIndex", "map[string]bool", "map[string]bool", "*regexp.Regexp", "*regexp.Regexp"}, {"Document"}},
 		"Freeze":            {{"graph.Layout", "map[string]bool", "map[string]bool", "*regexp.Regexp", "*regexp.Regexp"}, {"Document"}},
 		"Count":             {{}, {"int"}},
@@ -102,7 +106,7 @@ func historyRowSource(r *Report, rel string, file *ast.File) {
 				issue()
 			case *ast.StructType:
 				for _, field := range x.Fields.List {
-					if !slices.Contains([]string{"bool", "string", "int64", "graph.Layout", "*graph.CommitIndex", "map[string]bool", "*regexp.Regexp"}, nodePublicationText(field.Type)) {
+					if !slices.Contains([]string{"bool", "string", "int64", "graph.Layout", "*graph.CommitIndex", "map[string]bool", "map[string]struct{}", "map[string]gitread.Commit", "*regexp.Regexp", "[]map[string]gitread.Commit", "map[string]*regexp.Regexp"}, nodePublicationText(field.Type)) {
 						issue()
 					}
 				}

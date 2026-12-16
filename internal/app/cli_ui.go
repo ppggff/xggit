@@ -14,6 +14,7 @@ type cliUIRuntime struct {
 	marks          map[uint64]cliMarkGroup
 	steering       uint64
 	findRevision   uint64
+	search         cliSearchReceipt
 	markAdmission  *cliMarkAdmission
 	showAdmission  *cliShowAdmission
 	operations     map[string]cliShowOperation
@@ -25,9 +26,18 @@ func (a *App) queryCLIUI(ctx context.Context, req automation.Request) automation
 	if err != nil {
 		return automationError("invalid_arguments")
 	}
-	result := a.automationOnUI(ctx, func() automation.Response { return a.executeCLIUI(req, r) })
+	if req.Method == "cli.ui.find" && req.Local && r.Operation == "" {
+		r.Operation = automation.NewCallID()
+	}
+	poll := func() automation.Response { return a.executeCLIUI(req, r) }
+	result := a.automationOnUI(ctx, poll)
 	if req.WaitMillis == 0 || result.Error != nil || result.Ready {
 		return result
+	}
+	if req.Method == "cli.ui.find" {
+		// Only the initial call may mutate. All timer ticks observe its receipt.
+		req.Method = "cli.ui.find.result"
+		r = automation.UIRequest{Operation: r.Operation}
 	}
 	if req.Method == "cli.ui.state" && r.Page == "" {
 		var state cliUIView
@@ -53,7 +63,7 @@ func (a *App) queryCLIUI(ctx context.Context, req automation.Request) automation
 		case <-deadline.C:
 			return result
 		case <-ticker.C:
-			result = a.automationOnUI(ctx, func() automation.Response { return a.executeCLIUI(req, r) })
+			result = a.automationOnUI(ctx, poll)
 		}
 	}
 	return result
@@ -77,6 +87,8 @@ func (a *App) executeCLIUI(req automation.Request, r automation.UIRequest) autom
 	switch req.Method {
 	case "cli.ui.find":
 		return a.cliUIFind(req, r, g)
+	case "cli.ui.find.result":
+		return a.cliUIFindResult(req, r.Operation, g)
 	case "cli.ui.show":
 		if !g.write {
 			return automationError("permission_denied")

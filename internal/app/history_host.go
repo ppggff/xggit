@@ -3,6 +3,7 @@ package app
 import (
 	"fmt"
 	"math"
+	"strings"
 	"xggit/internal/historyui"
 	"xggit/internal/historyview"
 )
@@ -139,7 +140,20 @@ func (a *App) consumeHistoryReport(frame historyFrame, bridge *historyCommandBri
 				}
 				args.Query = uiText(action.Value)
 			case "kind":
-				args.Kind = action.Value
+				if meta.LocateMode {
+					id = "history.find"
+				}
+				if strings.HasPrefix(action.Value, "syntax:") || meta.Expression && action.Value != "ref" && action.Value != "code" && action.Value != "commit" {
+					op := strings.TrimPrefix(action.Value, "syntax:")
+					if op == action.Value {
+						op = historyAlias(commandSearchKind(op))
+					}
+					args.Query = uiText(syntaxInsertion(meta.Kind, meta.Query.Value, meta.Regexp, op))
+					args.Kind = "commit"
+					args.Regexp = uiBool(false)
+				} else {
+					args.Kind = action.Value
+				}
 			case "path", "since", "until":
 				args.Target = action.Name
 				args.Query = uiText(action.Value)
@@ -190,6 +204,9 @@ func (a *App) consumeHistoryReport(frame historyFrame, bridge *historyCommandBri
 					return fmt.Errorf("原历史控件目标已变化")
 				}
 				request.Source = action.Source
+				if request.ID == "history.search" && meta.Kind != "ref" && meta.Kind != "code" && action.Key == meta.Search.Key && (frame.page.queryText == "" || frame.page.queryKind == "组合") {
+					return nil
+				}
 				if ownFilterDraft && request.ID == "history.filter.add" {
 					draft := frame.page.filterDraft
 					request.Arguments = commandArguments(uiCommandArgs{Repository: frame.ownerKey, Page: frame.page.id, Path: draft.Path, Since: draft.Since, Until: draft.Until})

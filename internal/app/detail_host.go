@@ -333,6 +333,13 @@ func (a *App) projectCommitInfo(c *ui.Context, p *page, commit gitread.Commit, i
 		locate = displaySearchMatcher(strings.TrimSpace(find.Query), false)
 	}
 	filter := displaySearchMatcher(query.Text, query.Regexp)
+	if query.Kind == gitread.ExpressionKind {
+		filter = historyHighlights(query.Terms())["subject"]
+		query.Kind = "提交信息"
+	}
+	if find := p.activeHistoryFind(); find.Enabled && (find.Pinned != "" || find.Kind != "" || find.Regexp) {
+		locate = historyHighlights(findTerms(*find))["subject"]
+	}
 	spans := func(text string, applied bool) []ui.Span {
 		var ranges []viewui.TextRange
 		for _, matcher := range []*regexp.Regexp{locate, filter} {

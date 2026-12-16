@@ -91,6 +91,7 @@ type Notice struct {
 }
 
 type Status struct {
+	Background, HideProgress                                              Control
 	Scene, Token, ProgressLabel, Title, Summary, Collapse                 string
 	Unread, UnreadError                                                   bool
 	HistoryLabel, EmptyLabel, DetailsLabel, HideDetailsLabel, DetailsText string

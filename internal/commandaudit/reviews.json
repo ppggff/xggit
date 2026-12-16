@@ -143,8 +143,8 @@
     },
     "internal/historyview/find.go:Row.withMatch": {
       "kind": "component",
-      "digest": "6039fe1668dec89c3123eb2f158d08152da669bb3db1035f5d8482fe2c581316",
-      "reason": "按值返回单行摘录和重新计算的 UTF-8 区间，不写入文档或传递可变行指针。"
+      "digest": "ce1517fb14364959d6b938fc17bcef7dc9c29292a9bc7e659f0080497869fd68",
+      "reason": "预览只截取命中片段及范围，不拼接标题。"
     },
     "internal/filebodyui/surface.go:toolbarDivider": {
       "kind": "component",
@@ -193,8 +193,8 @@
     },
     "internal/app/history_metadata.go:historyRowForMetadata": {
       "kind": "execution",
-      "digest": "b2815a7aa69343b8611cadeb495a3be2af1c9d5a50204918c988eafa52549275",
-      "reason": "只按显式提交 ID 查找原页当前选择或已载入记录，不改变选择。"
+      "digest": "efe3e4f17044f7cec24577918b15ae2cb81de26d0cfd7400a0e00cfd8d4a3848",
+      "reason": "补全缓存仅按当前索引和目标 OID 读取，不改变选择或已显示详情。"
     },
     "internal/app/message_commands.go:*App.loadMessageIntent": {
       "kind": "execution",
@@ -688,8 +688,8 @@
     },
     "internal/app/reading_presentation.go:readingPresentationCommand": {
       "kind": "execution",
-      "digest": "fae17fbfd7b708425627022cda52ad8d13dee50a78aaeb6477b8e904484d1bac",
-      "reason": "登记 page.top 到原阅读呈现路线，使用同一准入及命令合同。 layout.reset 沿同一正式阅读呈现路径发布。"
+      "digest": "18e1c1444e740bfe37427b67098ceef77ef6a63bc275961c7d9e27885be93375",
+      "reason": "补全控制纳入阅读呈现命令集合，复用原页准入与回执。"
     },
     "internal/app/repository_preferences_commands.go:repositoryPreferenceCommand": {
       "digest": "a593a7e30fa1ed022b72acd66a1da9b9932ee8d2dac2f5b5500e534401b23e48",
@@ -767,9 +767,9 @@
       "reason": "适配器仅编码显式参数，页面命令缺少页面时由正式准入拒绝。"
     },
     "internal/app/view.go:*App.view": {
-      "digest": "f6e0e96e73fb4c61abd71b03056c8e72b633190e9fecb7848c1902f5f1fcf018",
       "kind": "command-entry",
-      "reason": "H26：根只装配独立UI/生命周期及服务；主题以值交UI自有Context副本，hover有限值配置，不共享Core主题指针或native事件闭包。 统一管理对话框：Composes one management host in the app layer instead of separately mounting settings and catalog modals. 把关于作为最上层独立面板装配，保留底层面板状态。 帧开始时只向原生上下文装载保存的显示倍率，由 MyGo 同步布局渲染与事件坐标。 在主窗口挂载统一浏览器，通过独立宿主执行受限语义动作。 浏览窗口挂在管理面板之上，视图维持现有命令处理入口。"
+      "digest": "c69b933a3a950aeb3b3f1d838260aeda3eeadb26bd5795c4f1508ccbc41e7b5c",
+      "reason": "每帧调度当前已安装页的派生读取，工具栏输入、任务控制仍由原宿主发布命令。"
     },
     "internal/app/view.go:jobErrorFor": {
       "digest": "16dde714b48857a5c74b4752540d75e7f5de1faa25399b092848c1f6f9857509",
@@ -883,8 +883,8 @@
     },
     "internal/app/reading_presentation.go:*App.readingPresentationPlan": {
       "kind": "execution",
-      "digest": "e017b6f7f05098be1fb9df4c8ccd48d1f307110b214fc10cb646832e728742d4",
-      "reason": "固定比较的紧凑布局、展开元数据和隐藏条件均核对页面再发布页面值，保持全局尺寸。图像适配沿原倍率限制，Diff 导航从同一阅读状态取目标，保留就绪校验及原恢复路径。"
+      "digest": "b0ab89172f534ffb1d77b19828a8287cee9f1a47dc6a456c7f9df6326cc799bb",
+      "reason": "从正式阅读分派转到补全暂停、继续、隐藏及重试计划，页面校验和安装由原发布者完成。"
     },
     "internal/app/receipt_persistence.go:*App.captureExecutionReceipts": {
       "digest": "c7e6b921b1fbf1167764ca625048759c6ed08ed76e6c0c2753b3234f4ac0822e",
@@ -908,8 +908,8 @@
     },
     "internal/app/workspace_state.go:applyInputs": {
       "kind": "lifecycle",
-      "digest": "16f50b543bb1c72e681b0be07505dc25a1f5342b56193472d94ed97a6f523c75",
-      "reason": "安装页面输入时直接恢复已应用条件的收起状态，旧快照默认展开。不执行命令或重新筛选。"
+      "digest": "70f174e444eca9f66912abb384dc26397537675a3aaeeb3e7f6e14c5fb309c2a",
+      "reason": "编辑项索引随页面草稿安装，不重放点击、定位或提交。"
     },
     "internal/app/restore.go:capturePage": {
       "kind": "lifecycle",
@@ -4207,9 +4207,9 @@
       "reason": "G2b2b：原编译计划根安装明确结果/sequence屏障合同后开始逻辑任务；子步骤原独立正式合同与真实完成前缀保持。"
     },
     "internal/app/history_input_commands.go:*App.applyHistoryInputs": {
-      "digest": "7b3c77f63b389c3d8a9b8912f4fd2bbe8277be605789fa3cbe10c33def6e269a",
       "kind": "execution",
-      "reason": "H3b3b1：历史输入明确原e，保持应用查询与未提交原文区分；不从nil执行默认swap。"
+      "digest": "434061e78bcb3fbcce4802ca84ae4650eea79434ff4da327636290bf3c6b9e8b",
+      "reason": "组合查询发表时清除临时范围与旧编辑标记，锁定原命令、目标、输入及读取后续。"
     },
     "internal/app/history_input_commands.go:historyInputFact": {
       "digest": "a4cc1b0bed664d369c5e6a67557bd565f1ea41dfba830da13b03a36696fed8d2",
@@ -4222,9 +4222,9 @@
       "reason": "G1：克隆当前历史输入与OR筛选slice作为纯准备值，不返回page或可写业务容器。"
     },
     "internal/app/history_input_commands.go:prepareHistoryInputs": {
-      "digest": "b8d781e9951c99fc5ccfb69b3c0fcf9b58ece7983af1dafd35a682d79885acb8",
       "kind": "execution",
-      "reason": "G1：三项明确输入语义调用纯historyread计划；只准备独立值，原始参数指针不会逃逸；恢复中或未知页种拒绝，不读Git/保存/发布。"
+      "digest": "a366a5e21ebae38b7b6c0e919e539bb858b2b354342a825481a7c3367426a555",
+      "reason": "set 校验整式后从空条件准备筛选，清除与替换保留文件历史固有路径。无效条件不发布，正式输入与原页面守卫不变。"
     },
     "internal/app/ui_command_execution.go:*App.ExecuteUICommand": {
       "digest": "f1fdd308edc6800e925ef35663336e2842c39e4504011aad7e04479c804815c6",
@@ -4408,8 +4408,8 @@
     },
     "internal/app/ui_commands.go:buildCommandDefinitions": {
       "kind": "execution",
-      "digest": "00fc80199e284a6e74c52f52b7436839cfba932580345c3dadd37d048a64e3fa",
-      "reason": "声明主历史首条和 cli-ai 剪贴板类型，移除旧授权分类。保留现有设置及外部输出合同。 复制使用报告仅增加 cli-usage 类型，仍是外部输出，开关沿用 settings.edit 和 settings.apply。 注册 automation.report 的 show、hide、clear，使用辅助命令，不重放。"
+      "digest": "e18b6c35d4df56425f5c2a9ab8995e225692caaade15a7a7fb270f1160054167",
+      "reason": "history.find 声明 set、clear、step，history.search 声明 set。沿用原页面准入、阅读或过滤发布和撤销合同。"
     },
     "internal/app/command_registry.go:commandAdmission.foreground": {
       "digest": "9eeab0127617a92905da3dad7bf89e1d11164d79d130bfe8601d81c6c9a42d3d",
@@ -4542,9 +4542,9 @@
       "reason": "显式普通历史选择结束临时查看，继续沿原选择执行和详情回执安装所选行。"
     },
     "internal/app/operation_snapshot.go:*App.retirePage": {
-      "digest": "063b46652b870adb1b06ac6e0960b1ba4fb0f99709da07209fd4a9419c6cce44",
       "kind": "execution",
-      "reason": "读取显式关闭页并释放其读取、预览、定位和访问引用。名单写入由原回执内的导航安装完成。 页面退场时终止原页的文件统计。关闭原页面时一并取消其提交信息读取，禁止晚到交付。"
+      "digest": "e35e87280681f58f6cee6c5ca00edcf9431b7bae5367f56d4bb28e03b8628710",
+      "reason": "回收页面时撤销正文补全及定位任务，原快照不保存运行中的工作。"
     },
     "internal/app/operation_snapshot.go:*App.operationState": {
       "digest": "1c251fc6a895e78819fdfc6a35bd76808025bd0bbb766caf06b5a8b044eb2d7c",
@@ -4692,9 +4692,9 @@
       "reason": "H16：页面不再创建native Outline或treeRow，默认仅领域/阅读值。 F1 2026-11-14: Allocate fresh range maps and all-mode only for history; no shared mutable page state. Creates a per-tab Todo list only for Todo; initializes history maps for history-view kinds and keeps page query input independent."
     },
     "internal/app/history_location.go:*App.resolveSearchLocation": {
-      "digest": "efff5f0d28c1e4fe4510ab0c6026f07f33db313da196f6442b8f09a18c8f5f67",
       "kind": "execution",
-      "reason": "H1：history.search新增显式owner参数后引用搜索先按真实commandOwnerPage解析，不能借前台kind/text；再由原位置resolver冻结源/主历史目标和Binding。"
+      "digest": "e81458023b8a76ff2a57db6aeb73812272f0272f4f3ece638ab65f1d2781bbd4",
+      "reason": "独立引用跳转才解析为位置命令，组合条件沿过滤路径执行。"
     },
     "internal/app/text_controls.go:*App.textLifetime": {
       "digest": "eb163f1c05ccd7908c7370235d09361876e1faaaa173e6fd76c8aa632928a6f9",
@@ -5017,9 +5017,9 @@
       "reason": "H3b3b2：仅固定文件替换/正文清空/页关闭/仓库停止端点可调用；关闭后置空当前资源句柄，不另建命令根。"
     },
     "internal/app/pages.go:*session.stop": {
-      "digest": "238064b16e51a283adfe368204463a0af5e317f17dd3e196f4ed40ffab6d51f1",
       "kind": "execution",
-      "reason": "Session lifetime cleanup also cancels owned external observation; existing page/command cleanup retained. F1 2026-11-14: Stop all new per-page task slots when session closes. 遍历本仓库原有页面执行既有刷新或停止流程。 释放仓库会话时同时停止其页面统计。会话退出时释放各页提交信息任务，恢复不重放读取动作。 释放本会话的分支缓存句柄，删除所属条目，迟到的读取不能重新入库。其他活跃仓库保持独立。"
+      "digest": "4e9a2c92c8e7e0db4985ed9739d2332690078a9218c2d4643a15ec5a992f5102",
+      "reason": "关闭仓库逐页停止补全及定位工作，代次隔离迟到回调。"
     },
     "internal/previewexec/image.go:DecodeImage": {
       "digest": "f9974d248253bd39dbeb3b654bfeab5efa982e438333a47c126615bdedcc958a",
@@ -5177,9 +5177,9 @@
       "reason": "H4：新增整族覆盖；原guard/target及真实文本载荷由正式kernel持有，终态清理文本及owner，不接受UI执行闭包。终态清理暂存的提交和值，避免保留页面或正文。"
     },
     "internal/app/clipboard_commands.go:*App.resolveClipboard": {
-      "digest": "3e8819392723c92174dc27640b66377a3fcc7b17a2401d99b094e911cb7b5e1f",
       "kind": "execution",
-      "reason": "cli-ai 从当前偏好语言与固定实例生成双语引导，仍沿剪贴板命令一次性输出，不写配置或执行 SSH。 cli-usage 只在记录开启时提取受限字段快照，沿原剪贴板外部输出合同，不在回执保留正文。 任一收集时段开启后可复制本机报告，文字标记为不可信。引导语只在已保存反馈偏好启用后增加提示。"
+      "digest": "86043226bbc82ed9de6559579a3acae0b8757fd878f01b1cda70aa0ca5ac5d1c",
+      "reason": "表达式复制只格式化已解析的过滤或定位条件，继续通过原剪贴板命令校验页面、冻结内容和交付结果。"
     },
     "internal/app/clipboard_commands.go:clipboardFormField": {
       "digest": "c5b2af732c31278d491ed38335f45daf798dad981895ccc14ad7c59b5d6a92ad",
@@ -5353,8 +5353,8 @@
     },
     "internal/activityui/view.go:*Runtime.panel": {
       "kind": "execution",
-      "digest": "ef6f07bcb9e57633179aed531d419e2c3f94966f334910319aabc38e1455c825",
-      "reason": "空列表只显示带图标的暂无最近浏览，存在记录时仍使用原浏览 ID 和任务取消键。 固定关闭和诊断入口，任务说明按实宽截取中间，取消事件仍捕获原任务键。"
+      "digest": "fab41848b0e8783a350ce350358fd623e075e09a97c60c79eb48137ae0c7f842",
+      "reason": "补全动作按钮仅按活动行的键发布 CancelJob 意图，实际请求由宿主从冻结表中核对。"
     },
     "internal/activityui/view.go:*Runtime.updateRow": {
       "digest": "fa8a07e1163c88e2cda32fc82ad29b2924df0ad5a54d6afeae6f8e575d84e119",
@@ -5453,8 +5453,8 @@
     },
     "internal/app/activity_host.go:*App.activityProjection": {
       "kind": "execution",
-      "digest": "48a07d93e4794340fff493766bee29ea4d78f0e4879c4b61712e84f26873fd2c",
-      "reason": "向最近浏览投影应用行悬停偏好，继续校验活动入口、原工作区目标和请求身份。 更新行只接收显示值，活动帧不再保存安装、取消或重启参数。 向标题栏品牌投影只读字体与字号，活动动作仍由原宿主核对。"
+      "digest": "54a565b70b773dc7743fd34c149822229ede0d8352dd38cf46957ce4ea3c6e7c",
+      "reason": "传入纯文本动作名，继续、暂停及重试命令保留在宿主原请求表。"
     },
     "internal/app/activity_host.go:*App.activityUpdateProjection": {
       "digest": "fdd57df63efd4e978174131c40d06c4cea0059a629db4752e1fd75086dba3ea3",
@@ -7338,8 +7338,8 @@
     },
     "internal/app/history_host.go:*App.consumeHistoryReport": {
       "kind": "execution",
-      "digest": "24b991958f6805cab67207edafd813b677eba1071a0add393af40bce20723ee6",
-      "reason": "比较表格输入走既有 history.find 命令，普通历史搜索继续通过原输入和查询路由。"
+      "digest": "6624920f33f2976222ea26d1be8f8f9072257ff12c2fe302f70603cd192a1479",
+      "reason": "斜杠选择将字段或操作符转换为查询草稿，通过 search.input 或 history.find 交付。条件范围、括号与菜单只消费原帧冻结键。"
     },
     "internal/app/history_projection.go:*App.historyScene": {
       "digest": "ca4ce01108e46c2f99de7aeca48ddd18976268cd2dc591b4b566f6446777f4fa",
@@ -7393,13 +7393,13 @@
     },
     "internal/app/history_projection.go:*App.projectHistory": {
       "kind": "execution",
-      "digest": "bf50dc93b9b3bee23ef1396a6c682ad941b1b24bc6a62cd8f67ab79e006a5a71",
-      "reason": "普通页共享同一代只读图和索引，比较页冻结行并按实际 OID 生成侧别。只为文档内提交构建徽标。按图的隐藏计数和当前选择定位所属合并，展开及搜索操作沿原令牌与命令键。保留缓存边界、祖先高亮和已加载正文匹配。 补充列宽把手的本地化格式，沿用只读标签投影，无新增命令或写入。"
+      "digest": "7af25db532d45a4994e920ca05aea81b489a516b12b9328909604f7128505458",
+      "reason": "筛选状态由搜索框或通用阅读提示单处呈现。定位条件只借用与查询和索引匹配的不可变命中集合与预览块，不在投影中启动任务。"
     },
     "internal/app/history_projection_details.go:*App.historyDetails": {
-      "digest": "8a9326c1d34e4c1c1c652aa3c9a2f8a908f3b27bcedb79d95b279f3621d7364d",
       "kind": "execution",
-      "reason": "引用条件按当前页的完整提交 ID 定位，从只读图行取得颜色键，未命中时仍使用引用尖端。条件、菜单、搜索记录和草稿均由原帧投影，定位、移除、复制、回放与管理操作沿用原稳定命令及页面目标。"
+      "digest": "07661b91fd18e0bdcc1f5f69b934a7cf5e66839911ea2a246841c7c12bebf333",
+      "reason": "组合查询逐项投影编辑与移除命令，历史记录展示可读条件组，保留引用与日期原菜单。"
     },
     "internal/app/history_projection_details.go:*App.historyBadgeValues": {
       "digest": "0c4e86ccefd2868f4596aaca2fb7125d271ddaf45f6132361f784b57289752b9",
@@ -7432,9 +7432,9 @@
       "reason": "H15：只接受issued scope/key和有限pose，缺合同明确拒绝，不暴露状态或执行器。"
     },
     "internal/historyui/badges.go:*pane.badges": {
-      "digest": "e9e944c341c8896b9cb170f8b9afda590fdcaff98e88c394670c88e0e12e1d4e",
       "kind": "component",
-      "reason": "按实际图标宽度和标签文字分配预算，子元素透传到同一引用菜单，溢出仍可访问全部引用。 实测标题宽度后优先首分支和标签，溢出入口仍绑定完整引用。"
+      "digest": "a1f9417ff7b202c665cd698141e24dab2f3d3100eb4676fb3c0aed7dac47f34b",
+      "reason": "引用命中沿用搜索配色和原菜单键，不改动引用对象。"
     },
     "internal/historyui/badges.go:*pane.hover": {
       "digest": "4040c343a95813da98e596ad770232501bc3624c1382532d1b4eb6e75083cc7d",
@@ -7513,13 +7513,13 @@
     },
     "internal/historyui/table.go:*pane.table": {
       "kind": "component",
-      "digest": "5c8fc1a60d9ba8741e82595dbc83cd0798f0ec6a088df760c44cb7dd92cb8b83",
-      "reason": "比较侧别、端点和隐藏选择标记仅占用测量宽度并透传点击。表格焦点沿用当前绑定，保持场景、行身份、投影和菜单校验，不新增命令。 按实际表头顺序登记历史各可见列的几何和标识，回调无应用状态或命令能力。"
+      "digest": "800e76be446a3f77bd588468e10cf8bb714f5e5a628f6aee756c06307ea853f0",
+      "reason": "标题按可用宽度显露命中，正文、作者、提交者、日期及 ID 分列投影，窄窗用标记说明隐藏命中，选择沿原表格命令提交。"
     },
     "internal/historyui/table.go:*pane.graphCell": {
       "kind": "component",
-      "digest": "01d26c0febc771fe56bdd533cd3853629ccfebee3608a4722f5e8c9d8b8f30c0",
-      "reason": "绘制闭包只保留行的边、几何及样式值，复用路径限一次绘制，跳过列留白外的不可见连线。按钮点击沿用已核实的挂载场景、令牌与完整提交 ID。比较节点提交原报告，其余经历史选择端口，折叠逻辑及命中区域不变。"
+      "digest": "a7ccaec5ff72561cf5560643c23b5c40802813ee4e3ac01f5f215bf1071f4ba9",
+      "reason": "根据正文或提交者第二行调整图线高度，原指针、菜单和折叠手势仍校验当前帧。"
     },
     "internal/historyui/table.go:*pane.nativeSelectionChanged": {
       "digest": "851a66bdc4f1ab9126a9a042e01621931af46242b4c205bba03f97c1a5442634",
@@ -7558,8 +7558,8 @@
     },
     "internal/historyui/view.go:*pane.toolbar": {
       "kind": "component",
-      "digest": "0f0ce49ff88675161e56af37d7a9e7d0dc3d744dc2511428e04a3a7249ed5813",
-      "reason": "宽布局将计数靠近原导航控件，定位结果仍显示查找状态，搜索和条件令牌不变。 两行与单行历史工具栏共用最小高度及间距，仅布局投影。"
+      "digest": "4ef40d57ba711ccd80945532221e1c1c468322d1e42a5a112c05f05bc46b2359",
+      "reason": "在输入框中显示未完成提示，沿用原搜索、进度和定位控件，不提交无效查询。"
     },
     "internal/historyui/view.go:*pane.filters": {
       "digest": "125651126c8fbf91b8811d841993b80ae4d4d6b492878d8784b34a920536404c",
@@ -7577,9 +7577,9 @@
       "reason": "H15：按原投影有限控件键清除独立草稿，无字段地址写入。"
     },
     "internal/historyui/view.go:*pane.conditions": {
-      "digest": "34b0d914a5e72aeb252f1c5d384d7886f6ec30a653fc0d6f84a5bdc3fc047f2c",
       "kind": "component",
-      "reason": "只对路径标签按可用宽度做中间省略，原条件 ID、无障碍全文、菜单与清除目标不变。"
+      "digest": "acc12a8ca39033a3070e80ccb35542635dd05aa88e958dfe00d3678797c3d6cb",
+      "reason": "Shift 点击提交原帧范围选择键。条件编辑、移除、括号和逻辑词使用原菜单绑定，行高、居中与高亮在组件内派生。"
     },
     "internal/historyui/widgets.go:*pane.icon": {
       "digest": "2f3bfadd940be3459bbbd41d1c8d8f33dc073d09d2d9bbc8b8491167a6bfee74",
@@ -7603,8 +7603,8 @@
     },
     "internal/historyui/widgets.go:*pane.textField": {
       "kind": "component",
-      "digest": "f86d6159072ed90c7bbbfa50c2c3a4db821d7da6e71317cbd6b5f8174c674f7d",
-      "reason": "比较列表输入沿原生命周期提交文本与 Enter，搜索类型选择仅适用于普通历史 Git 查询。"
+      "digest": "14ec8a450d09c9e6f707693df1ae41533e50e669f82fee084bd49eaddb48f731",
+      "reason": "输入开头或表达式末尾的斜杠打开选择器。未完成的表达式不执行，光标定位只在草稿更新后消费一次。"
     },
     "internal/historyui/widgets.go:historySpans": {
       "digest": "cb442ed0fff127ccdf784a1fcafd5143aa7fed869e7191deac1d4848cb6e77d7",
@@ -7617,14 +7617,14 @@
       "reason": "H15：菜单children递归脱离共享slice。"
     },
     "internal/historyview/snapshot.go:cloneValues": {
-      "digest": "585618702937c40acf6446a196b42a88333828c9fb6fda735803d82e0ddc0122",
       "kind": "component",
-      "reason": "H15：选择、列布局、条件菜单、清除字段、搜索记录和控件逐层克隆。 复制定位模式菜单和其它脱离值，控件仍只有不透明命令键。 范围控件按值克隆，菜单和按钮只携带原命令键及显示状态。"
+      "digest": "7ee20dc9e2f9858a5585425770680e8c07113353066ea58fd798309dfa7b4858",
+      "reason": "复制条件上的嵌套括号和各自的菜单，其他投影字段仍只传递只读值。"
     },
     "internal/historyview/snapshot.go:cloneRow": {
-      "digest": "15a8905566bd9c76afce6d7f802f48c97b3a399db278af6352715d97494123a6",
       "kind": "component",
-      "reason": "H15：每行边/高亮/badge及菜单容器逐层克隆。 复制命中区间再交历史渲染组件，未传递业务引用。"
+      "digest": "ea46f8ec505245626d3d9de12d08456a3c233bc51131baa4bb91875f1806b4cf",
+      "reason": "复制日期及提交者命中范围，展示状态与原快照分离。"
     },
     "internal/historyview/snapshot.go:New": {
       "digest": "24e56824c74c50d1fd45c9aed5b31f84d4c7c64ce1c1414605552bb30e58d6bd",
@@ -7647,9 +7647,9 @@
       "reason": "H15：只返回原行OID字符串，native key不泄写对象。 按已发布顺序返回不可变的提交字符串。"
     },
     "internal/historyview/snapshot.go:Snapshot.Row": {
-      "digest": "e1cf80134c5656c2dee69b523240f4715b09ea9d072c7e6571db9a36db230892",
       "kind": "component",
-      "reason": "仅调整图关系弱化时的引用前景和背景透明度，底层快照和其余图线不变。 索引可用的虚拟行直接读取已算出的边高亮，节点、徽标亮度和查找装饰保留。普通行、显式边标记及未建索引的图继续沿用原始优先级和目标查询。"
+      "digest": "d0c7624565c2b208fbbeb7656742ba23df1713e892c9bda6521b339df82df0e1",
+      "reason": "已有字段投影不再被空定位匹配器清空，原图和菜单仍为只读副本。"
     },
     "internal/historyview/snapshot.go:Snapshot.Style": {
       "digest": "9baed6a2b736fdcfb029849e7970bc9903aa0af7253b081d8a0425c354abbbe5",
@@ -10347,9 +10347,9 @@
       "reason": "迟到按键不能作用于替换通知。通知令牌依据运行、活动记录和历史修订。进度单独按任务身份及代次核对，避免忙态变更干扰通知。"
     },
     "internal/app/shell_host.go:*App.projectShellStatus": {
-      "digest": "fa97113e3472038127c811b48d45d6a4093a01e5ac1daaf7e9b2270351bad79a",
       "kind": "execution",
-      "reason": "关闭命令冻结原通知身份。 2026-11-13：铃铛、当前源错误和历史摘要仅脱离投影；原始记录不改写，关闭仍冻结通知身份。 同行详情：同行详情只增加固定文案和既有左右/下箭头脱离图标，原冻结通知关闭命令及当前错误语义不变。 Projects detached notices and binds read, clear, and copy to stable parameterized commands. 将通知和进度投影为脱离值。选择已到显示时间的任务并冻结取消请求，计时和显示均不执行原任务。 新版消息以当前通知帧动作键绑定 app.updates。标题和版本按界面语言投影，更新消息不计入错误提醒。"
+      "digest": "ae62482fcdbe097f0cdb21f022f9bbebb8d52a2d3f062a477c85d0010a33a2fa",
+      "reason": "右下角按窗口语言显示当前页补全任务，隐藏和操作各绑定原任务代次，其他前台任务优先。"
     },
     "internal/app/shell_host.go:*App.consumeShellStatus": {
       "digest": "376223923d3988dbce7d326b134139d6025d7785ed2288e61026da8e515cf87d",
@@ -10443,8 +10443,8 @@
     },
     "internal/shellui/runtime.go:RenderStatus": {
       "kind": "component",
-      "digest": "5c3a3205324af52419b4ac90f3dd687615c03a7e3d5e496cb07ca549a1ad2514",
-      "reason": "多行记录的日期和复制按钮首行对齐，缩略路径保留原文提示和复制目标，历史滚动区仍有辅助名称。 收起时仅保留铃铛的占位，短复制提示独立定宽，展开和已读仍走原报告。"
+      "digest": "f08e26432ed34bff6462eb3286f6946a0e97369cc55ac1bdac1247d9417ee9cb",
+      "reason": "补全动作和关闭按钮只报告宿主提供的键，隐藏不取消，其他进度保留原取消路径。"
     },
     "internal/shellview/snapshot.go:NewHeader": {
       "digest": "4850ec4737bf09be51201f6ab4619b413cae841072c9bc31eb7062ace0c67a9a",
@@ -10888,8 +10888,8 @@
     },
     "internal/app/history_read_result.go:*App.beginHistoryRead": {
       "kind": "execution",
-      "digest": "d90c6f015336143e65b3a34c5374fc7d38093adb07106b531b43ec44966b88b5",
-      "reason": "本地打开仓库或安装未就绪快照时，简单分支首读可按遍历条数选择摘要。首批与补全仍属同一执行或快照，沿用仓库实例、绑定、代次、选择和撤销校验。只有来源可信的同代摘要可复用，分支与消息缓存仍限当前会话。"
+      "digest": "e3f6c876866e5ab3f268955719169ff87302d434dd0c96c7dccdcd9cd3354906",
+      "reason": "清除筛选沿用原查询代次、取消及失败重试路径，开放同一进度投影。新查询使旧观察失效，连续展开沿用原意图。"
     },
     "internal/app/history_read_result.go:*App.continueCommandHistoryResult": {
       "digest": "90bd7591337cf6b03122372b491a776b2aad25b22eb21e344cfa6f632dddc074",
@@ -10948,8 +10948,8 @@
     },
     "internal/app/history_read_result.go:*App.prepareHistoryRead": {
       "kind": "execution",
-      "digest": "2eb6505545a8c73cdf8c1af6351b56cb881837e947c4f12d514849f7ba8ee37e",
-      "reason": "冻结本次历史查询及其引用范围，分页继承已安装的范围，保留原页面、执行绑定和撤销合同。 仅翻页复制上一批提交；已有未过滤全集提供单遍读取提示，实际数量仍由 Git 校验。 复用同一索引检查可用的全量读取上界。 刷新原查询前终止旧详情的行数读取。 现行页复用当前详情，延后取消到目标确实变化时。显式刷新捕获的已应用范围与锚点仍用于读取，冷恢复路径仍由原快照控制。"
+      "digest": "bd83603ee5b9cbc04c0339e1daad0c6603bda3869ccf7f735750da1ab9270b40",
+      "reason": "正式搜索以已校验输入组成查询，清除、刷新和翻页按各自的已应用范围构建，避免组合草稿影响其他操作。"
     },
     "internal/app/history_read_result.go:*App.publishCommandHistoryResult": {
       "digest": "ed32944bd2907d774e1912a542175eed8a5ccfae1ff75b8844fd169268e22dc5",
@@ -11362,9 +11362,9 @@
       "reason": "Decorates detached rows only with comparison-matching directory stats, or supplied only-file stats. Source fileMap identities are untouched; unavailable optional stats show unknown. 同名后缀只进入渲染值，节点、复制和选择目标保持完整。"
     },
     "internal/app/history_projection.go:*App.historyFrameTokenForMenu": {
-      "digest": "d196ff107b136e3053210c2bcce19a0d83085db3e429d176f9f2d705e63a9613",
       "kind": "execution",
-      "reason": "投影直接使用同帧菜单计划身份生成历史帧标识。选择、查询、任务、阅读版本继续绑定原报告。 分支间距进入历史视图令牌，旧几何的手势按原门禁失效。 历史帧令牌使用共享布局版本，旧列布局的菜单和报告仍经原场景校验。 比较端点、比较项筛选与差距可用性参与历史动作令牌，旧视图意图在投影变化后失效。"
+      "digest": "610faeae62695c0208926df2d0794c8a5e85bc5b8c4de7e2afbd30870a052c3d",
+      "reason": "在原页面与输入令牌中包含无内容的临时选择摘要，避免旧分组菜单作用于新范围。"
     },
     "internal/app/navigation_menus.go:*session.navigationReferencesToken": {
       "digest": "201343af1c8b49c05e40e4bf4f5839ee090619261a20e385fc3ed3bb213c1446",
@@ -11533,8 +11533,8 @@
     },
     "internal/app/workspace_state.go:captureInputs": {
       "kind": "execution",
-      "digest": "40f0a5f2c6fd2121a3ecf1e032782a934591b32da4c239d5b48ff5700c1fd491",
-      "reason": "将条件收起标记与本页输入草稿一同复制，和筛选编辑条、搜索记录滚动独立。"
+      "digest": "38eda6a7c43a65357d7eb9dd4ab9b4574ceab417b0a8f8dc0d89c0a74768b46d",
+      "reason": "编辑中的过滤条件索引归属页面输入，暂停与进度保持会话内。"
     },
     "internal/app/workspace_state.go:workspacePath": {
       "kind": "execution",
@@ -11622,14 +11622,14 @@
       "reason": "仅初始化瞬态类型选择器的显示、焦点、过滤与游标；不持久化、不触发搜索。"
     },
     "internal/historyui/search_kinds.go:*pane.searchKinds": {
-      "digest": "1e6974292c5f49a864d829a54a7f301a95e4f9d8340ae2b36311efb7f61b8eba",
       "kind": "component",
-      "reason": "类型列表按可用高度滚动，键盘选中仅显露当前行，确认后才提交原搜索类型编辑。"
+      "digest": "f47ad9e14bac8e49bc9618b966bd8efe75bc1f7582eeac4836d129682b2a0e74",
+      "reason": "仅从投影选择字段和逻辑操作，括号、快捷别名及回车均只发送输入编辑意图，输入法组合时不提交。"
     },
     "internal/historyui/search_kinds.go:searchKindChoices": {
-      "digest": "3ca83a1483830c768b1bdbd80cc18f81dad5ffa2a18b991772ce66950594a2de",
       "kind": "component",
-      "reason": "纯脱离Choice切片筛选，不改输入数组或业务状态。"
+      "digest": "ddfb0ec0055d5560679f9df18b5417d01e2d03dd2178079017aabb861ce0117f",
+      "reason": "按可见别名和标签筛选命令，不将内部 ref 跳转键误当作引用过滤别名。"
     },
     "internal/app/external_observation.go:*App.externalCommandPending": {
       "digest": "7f54702f4335a48bb6649d387eb932e7b20deb531f1f86d02516697bcd255114",
@@ -12612,9 +12612,9 @@
       "reason": "纯文字区间到 MyGo Span 构造。仅获准构造展示值，无法访问原生事件、业务数据或存储。"
     },
     "internal/app/cli_ui.go:*App.executeCLIUI": {
-      "digest": "1b021a09be12ad0230350aaf733ac6ff0012c96d5e8a20a740193cf647ff97c5",
+      "digest": "faee7d8e76d9668ef3e4cc00ede159243c1068b3d9a933b03ffab4735abb8029",
       "kind": "execution",
-      "reason": "按共享身份分派受限共读命令，拒绝未声明方法。"
+      "reason": "本机查找回执只读查询复用来源与仓库权限校验。按原操作 ID、前台页面实例和意图代次读取，禁止轮询执行写操作。"
     },
     "internal/app/cli_ui_find.go:*App.cliListSearchInputPending": {
       "digest": "47080ec9183dc173932998dd42a7e72f0888914374ec4ff857d09fef36e47986",
@@ -12622,29 +12622,29 @@
       "reason": "仅核对当前历史或 Todo 搜索输入的待处理状态。组件只返回布尔值，组字和未交接输入仍由原生控件处理。"
     },
     "internal/app/cli_ui_find.go:*App.cliUIFind": {
-      "digest": "0a006c56170198760a742aacbf87899ee66bd5f1caaf36eb7966a5721576fd21",
+      "digest": "a187d0c846318c9a5cd828d66d61419b6c21319aa68e9c19e1926ffef10e3507",
       "kind": "execution",
-      "reason": "查询校验当前查找令牌后只提交既有列表查找命令。"
+      "reason": "按仓库、页面、输入法与搜索令牌确认前台。只将白名单操作提交对应的正式查询、阅读或取消命令，只为已接受的历史命令保留最后一个无正文回执。"
     },
     "internal/app/cli_ui_find.go:*App.cliUIFindAvailability": {
       "kind": "execution",
-      "digest": "133a42114a9b71adfc959ed9991b36119db32edf81cde47498ca171a13f1bcc2",
-      "reason": "沿用页面就绪、前台及模态检查，以本机范围决定可用性。"
+      "digest": "752bbd0bccc07f1f866e4292f5301609c8c92289153d808adf607116e96d8d75",
+      "reason": "保留授权、前台、模态及恢复检查。允许在原筛选运行期间取令牌，写入口此时仅放行取消该筛选。"
     },
     "internal/app/cli_ui_find.go:*App.cliUIFindView": {
       "kind": "execution",
-      "digest": "be0bb5162c0de60b2af1362dc20dd246b8f370f58f1588efb15fdba44c061b75",
-      "reason": "只读生成当前查找位置和依赖修订，不写查询及光标。"
+      "digest": "6439512d3c362e07f9426fe3ac10838f6444d34306a9c782dd98b537e85e2db1",
+      "reason": "按前台有效命中投影完整性和计数，令牌纳入筛选输入摘要与后台代次，不返回原始编辑内容。"
     },
     "internal/app/cli_ui_state.go:*App.cliUIState": {
-      "digest": "af4194b6e59f140aa66b4bacd439ef07764e3bed56dd993a1994881d95e519b9",
+      "digest": "2a4d54a57a4208284a9d2f82853d69a6bc820999a6fe6686f52246cfa3bd2072",
       "kind": "execution",
-      "reason": "仅在可见范围投影公开页面目标、选区及按需字段。"
+      "reason": "仅本机显式申请 search 且满足登记、仓库访问及内容读取时投影历史条件和进度。轻量 find 仍只含定位摘要，动作可用性区分运行中仅能取消与一般就绪。"
     },
     "internal/app/list_find.go:*page.historyFindPlan": {
       "kind": "execution",
-      "digest": "0b43ea6af7f4e480a2245ec0a33d91e915ef7e892c157a1402f548915b73218f",
-      "reason": "普通历史的定位与比较列表的过滤和定位共用匹配器和命中导航，分别应用本页状态和原生滚动请求。"
+      "digest": "070072a1bf52c5357e006b74d268f1b4c0ba5c5428a6dcee9493134074b3f200",
+      "reason": "正式定位阅读发布负责排队已知摘要目标的正文读取，换方向先取消过期目标。保留 step 全量扫描及页面意图代次检查。"
     },
     "internal/app/todo_list_find.go:*App.prepareTodoFind": {
       "digest": "d115ed87c41ed0b50a397617d83ebf296c9ca1e97f45e4935402c6c193a742fd",
@@ -12687,9 +12687,9 @@
       "reason": "为当前行的文字计算原文区间。区间是每次调用的新展示值。"
     },
     "internal/historyview/find.go:FindMatcher.decorate": {
-      "digest": "3536282a016966860d5ca0362d77dac6d9495336c75a7a7794011e96e4b41acc",
       "kind": "component",
-      "reason": "定位复用同一不可变摘录函数，仅装饰返回行，原匹配范围及命中数不变。"
+      "digest": "af7cd7363a19f05ded65d568e0893c9dabfce409bc0ba752b15101bda7721eb3",
+      "reason": "比较列表保持原文字命中合同，提交者、正文和隐藏 ID 独立展示。"
     },
     "internal/historyview/snapshot.go:Snapshot.WithFind": {
       "digest": "d544c1f09f63d13f7644254cb88ddf8d366806d20f6b10ace981d41fcbe69eab",
@@ -13413,8 +13413,8 @@
     },
     "internal/historyview/commit_rows.go:Snapshot.commitRow": {
       "kind": "component",
-      "reason": "在不可变文档的有效行号读取已复制的侧别与原图颜色编号。保留按需连线、共同提交淡化、正文命中与徽标复制，不访问会话或派发动作。",
-      "digest": "c45305c9d7305b044808e766a3e03ee766bd34268bec9a0ddff03e2a8024884c"
+      "digest": "1aa0e7bbc1f90daa89047b01c2cf5606928a494d8cc410f3c7d5cd2077ea248a",
+      "reason": "只读不可变行文档，依据最终命中集合决定是否装饰该行。非命中行保留图形、徽标和原文，不显示关键字或摘录。"
     },
     "internal/historyview/commit_rows.go:nonemptyRanges": {
       "kind": "component",
@@ -13468,8 +13468,8 @@
     },
     "internal/app/detail_host.go:*App.projectCommitInfo": {
       "kind": "component",
-      "digest": "97cc40756b7d419b3dbd28485f88985e6756732818414c200838252e243e36b1",
-      "reason": "展开的提交信息读取本表格的定位词，渲染词不进入提交数据或历史 Git 查询。 展开提交详情与比较详情按同一详情字体投影，原代码字体和字号继续作为默认值。 详情组件只读作者和提交者值，保留时间、高亮和既有身份菜单的投影。 紧凑身份行和完整搜索高亮取自同一个 Commit.Identity 值。仅当姓名、邮箱和时间均相同才允许合并角色。"
+      "digest": "24580b8421d46bceaefdd0c660ec3fa0e5a3b06c5206ea9bc71d033c01f11251",
+      "reason": "组合条件按消息正向匹配生成正文高亮，详情菜单及原提交身份保持不变。"
     },
     "internal/viewui/commit_link.go:CommitLinkColor": {
       "kind": "execution",
@@ -13593,8 +13593,8 @@
     },
     "internal/app/activity.go:*App.activityJobsFor": {
       "kind": "execution",
-      "digest": "8be551e53c81cd1dc35807b504ea587ea4a19e5eaad72f2bb37570ee89c3b970",
-      "reason": "只读任务投影，按原仓库、页面及代次冻结 task.cancel。补读完整信息单列展示，诊断和后台统计仍由各自界面持有。 用已接纳的文件请求或当前路径与所属页面范围生成说明，不改变所属页和任务代次。"
+      "digest": "eb499d27860ab7f48d3462dbd6233ff3cd340bc411ca5aa3391384c070b36cc9",
+      "reason": "会话内按当前语言展示补全进度、失败和暂停作为可继续任务展示，按钮绑定原页和补全代次。"
     },
     "internal/app/activity.go:*App.activityUIStateFor": {
       "kind": "execution",
@@ -13613,8 +13613,8 @@
     },
     "internal/app/shell_progress.go:*App.shellProgress": {
       "kind": "execution",
-      "digest": "17699e522d687a9436617645e20cc1080262e585f949c587f763f0895ca6e1b0",
-      "reason": "主窗口依据既有优先级和 250 毫秒阈值选择原页任务，加入完整提交信息读取。只计算候选和下次显示时刻。"
+      "digest": "4d40f06a4f582494d37c53b8ee2ed0c31d3e151054f883a47e35bfd055a8a93e",
+      "reason": "普通历史筛选进度由搜索框承载，不占通用进度浮层；其他任务沿原优先级选择。"
     },
     "internal/app/shell_progress.go:*App.shellProgressCurrent": {
       "kind": "execution",
@@ -13823,8 +13823,8 @@
     },
     "internal/app/ui_state.go:*App.observeState": {
       "kind": "execution",
-      "reason": "按仓库核对一次侧栏引用和工作树，前后台页各自生成行键、令牌、偏好及光标。活动正文仅在本次同页同侧复用，阅读器先核对身份，公开记录各自持有可写值。保持三模式统一摘要及命令输出过滤，面板保留新鲜度、进度和复制目标，公开查询复制完整命令、查询及选择。不发起读取或发布业务状态。",
-      "digest": "ff58d1afd53afc92cc4535c3db5463a0a39c6f2f054d0afd666286a40a52822d"
+      "digest": "bdc0b5ac551f16ff630fbb9d142774a2f6447e4432dda2d14e852b344e791b31",
+      "reason": "页面历史搜索观察值只包含条件副本、读取状态和计数，不启动搜索或补全。"
     },
     "internal/app/history_selection.go:historyProjection": {
       "kind": "execution",
@@ -14105,6 +14105,46 @@
       "kind": "execution",
       "digest": "60558830c300cb75f514a1c62029cda81df90adc0b44b77d690765ab99d840d1",
       "reason": "仅从原对象响应生成可探索的动作和 URI，保留当前视图可用性，不执行返回动作。UI 根对象也投影可探索关系，现场动作可用性与地址操作列表分别保留。工作区比较清单不提供 open，具体文件仍走已有展示路径。"
+    },
+    "internal/app/history_background.go:*App.advanceHistoryWorkers": {
+      "kind": "lifecycle",
+      "digest": "515912c06bd61ea695992b63994822cb68e816c4d32fcd9656493ca820a96d68",
+      "reason": "前台页从已安装的固定索引低优先级分批读取，重试守卫页面和任务代次，补全仅替换缓存与进度。"
+    },
+    "internal/app/history_scan.go:*App.advanceHistoryScan": {
+      "kind": "lifecycle",
+      "digest": "43e4057dde2acf0edaa1e340895a6a05c9a49fb0a41d31a68e8887fdcad91d2a",
+      "reason": "按原索引和条件在仓库任务中生成命中集合，按需批读有限的可见正文。发布前复核条件和索引，移动仍沿原定位意图，不修改提交选择。"
+    },
+    "internal/historyread/window.go:ReadFindWindow": {
+      "kind": "execution",
+      "digest": "2cd24a6cb320d177b98308f228ce8d3cf501154505e609c83332d43137f3498c",
+      "reason": "用既有索引限定目标区间，校验目标 OID 后补读正文，在独立折叠副本上构图并返回窗口。"
+    },
+    "internal/historyui/search_kinds.go:kindAlias": {
+      "kind": "component",
+      "digest": "1604baf4717c8ee20d0510ff7c2cd1d3fd470158bc669c03173c21371807a34e",
+      "reason": "显示字段与斜杠操作的快捷名称，不接触已应用查询。"
+    },
+    "internal/historyview/find.go:Row.revealHash": {
+      "kind": "component",
+      "digest": "08bbd8732a6212c138cdcba8593ded57e9093e3868910790e832a572fa1952be",
+      "reason": "对不可见的哈希命中平移显示窗口，保留完整 OID 并重算高亮字节范围。"
+    },
+    "internal/historyview/snapshot.go:Snapshot.WithSearchDocument": {
+      "kind": "component",
+      "digest": "b3cf57376bfdd16cc629d1f6abe486fd26e19659a9c7b8374075bb94db87b618",
+      "reason": "按值安装只有字段和正则的只读行文档，不传仓库句柄或可执行回调。"
+    },
+    "internal/historyui/view.go:*pane.logicText": {
+      "kind": "component",
+      "digest": "b94a6427655d2aa11dc7d8724ffa3dcf6aed773dbb4b7c7037e30fb5127e3b40",
+      "reason": "仅绘制低对比度文本和成对括号，保留可访问点击区域和冻结的分组菜单，不在控件中修改逻辑。"
+    },
+    "internal/historyview/snapshot.go:cloneMarks": {
+      "kind": "component",
+      "digest": "49f80dd0a3c4eea2a52ac82f704fd953cfb2f6a11e2ea80b4d46e0817fb8c659",
+      "reason": "独立复制每个开闭括号的显示值及菜单树，禁止引用可写页面或控件。"
     }
   },
   "commands": {
@@ -14370,7 +14410,7 @@
     },
     "clipboard.copy": {
       "route": "dedicated",
-      "reason": "Dedicated intent/publication dispatch; see existing feature-state contracts. Does not imply universal Undo or composability. G2b1逐项核对：clipboard.copy显式关联clipboard，与迁移前实际正式分支一致；完整状态/效果/任务合同共置仍待后续，不据此销项。 G2b2a逐项核对：clipboard.copy准入为resolved-target，逆向策略none，均与改动前实际分支/载荷合同一致；完整状态/效果/任务及菜单提示集中继续。 H4逐项复核：普通Markdown代码按钮已迁入原命令kind=markdown-code，原文件/版本/索引/闭合态/摘要解析实际文本，失败不触及剪贴板；UI不再调用SDK默认CopyButton。 H10逐项复核：kind=operation从Core解析原记录实际JSON，UI不持Store/Record，复制成功保留实际clipboard事实。 H15：实际历史菜单/hover复制原co或条件，旧scope跨外部选择/页面替换拒绝；UI无直接剪贴板能力。 H17: Artifact copy freezes original raw data in the formal clipboard execution; source selection-copy stays a bounded native component primitive. H18: Blame row person menu keys include OID+role, retaining full original commit for name/email copy; delayed replacement frame rejects before clipboard execution. H20：消息与Tag真实按钮仅有限投影键；原panel/page scope与实际目标校验仍在正式处理器，旧场景不能借新metadata。 H21：整个详情复制/身份菜单共用原正式resolver及实际clipboard.written，父文本原生Clicked帧内报告；旧pageCopyButton已删除。 G2b2b逐项核对：clipboard.copy直接绑定clipboard正式路线；可用base、主要状态external-output、实际结果external-output，原执行附带合同单列；对应源码/生成合同清单及整域实际状态验证，不以此当成功或兼容销项。 第 1 步新增 todo-number、thread-number、comment-number，在同一已发布对象查询核对原页所属仓库并复制 #编号。恢复只安装草稿和编号映射。 本机连接信息使用 cli-connection 走同一剪贴板执行；实例与当前选中持久引用由宿主解析。",
+      "reason": "Dedicated intent/publication dispatch; see existing feature-state contracts. Does not imply universal Undo or composability. G2b1逐项核对：clipboard.copy显式关联clipboard，与迁移前实际正式分支一致；完整状态/效果/任务合同共置仍待后续，不据此销项。 G2b2a逐项核对：clipboard.copy准入为resolved-target，逆向策略none，均与改动前实际分支/载荷合同一致；完整状态/效果/任务及菜单提示集中继续。 H4逐项复核：普通Markdown代码按钮已迁入原命令kind=markdown-code，原文件/版本/索引/闭合态/摘要解析实际文本，失败不触及剪贴板；UI不再调用SDK默认CopyButton。 H10逐项复核：kind=operation从Core解析原记录实际JSON，UI不持Store/Record，复制成功保留实际clipboard事实。 H15：实际历史菜单/hover复制原co或条件，旧scope跨外部选择/页面替换拒绝；UI无直接剪贴板能力。 H17: Artifact copy freezes original raw data in the formal clipboard execution; source selection-copy stays a bounded native component primitive. H18: Blame row person menu keys include OID+role, retaining full original commit for name/email copy; delayed replacement frame rejects before clipboard execution. H20：消息与Tag真实按钮仅有限投影键；原panel/page scope与实际目标校验仍在正式处理器，旧场景不能借新metadata。 H21：整个详情复制/身份菜单共用原正式resolver及实际clipboard.written，父文本原生Clicked帧内报告；旧pageCopyButton已删除。 G2b2b逐项核对：clipboard.copy直接绑定clipboard正式路线；可用base、主要状态external-output、实际结果external-output，原执行附带合同单列；对应源码/生成合同清单及整域实际状态验证，不以此当成功或兼容销项。 第 1 步新增 todo-number、thread-number、comment-number，在同一已发布对象查询核对原页所属仓库并复制 #编号。恢复只安装草稿和编号映射。 本机连接信息使用 cli-connection 走同一剪贴板执行；实例与当前选中持久引用由宿主解析。 condition 的 expression 和 locate-expression 从已绑定页面取得可回读表达式，不保留剪贴板正文。",
       "handler": "clipboard",
       "admission": "resolved-target",
       "undo": "none",
@@ -15240,7 +15280,7 @@
     },
     "history.search": {
       "route": "dedicated",
-      "reason": "Dedicated intent/publication dispatch; see existing feature-state contracts. Does not imply universal Undo or composability. G2b1逐项核对：history.search显式关联history-search，与迁移前实际正式分支一致；完整状态/效果/任务合同共置仍待后续，不据此销项。 G2b2a逐项核对：history.search准入为foreground，逆向策略filter，均与改动前实际分支/载荷合同一致；完整状态/效果/任务及菜单提示集中继续。 G2c1逐项核对：selectionChanged续链不再自行创建userOperation根；正式处理/参数/状态保存保持，外层记录桥G2c2和UI结构H仍待完成。 G2c2逐项复核：输入效果与正文成功分开，Git失败保存真实输入前缀；组合父记录保留实际子收据。 H1逐项复核：增加可选原repository/page并实际解析两条普通/ref路径，准入显式owner或无参前台，Enter/清除不再未知参数或借前台。 H15：实际新toolbar/Enter/clear正式读取，输入与已应用查询独立，异步仍原owner/task/Binding。 H19：Search UI输入/提交/清除仍同正式handler；Grep具体结果/Count与输入事实分开，应用查询/草稿保存独立。 H27：已应用窗口/索引/graph和真实Undo同原task具体提交；草稿独立，失败不换查询，快照丢运行advance/record不重放。 G2b2b逐项核对：history.search直接绑定history-search正式路线；可用history-input、主要状态history、实际结果selection，原执行附带合同单列；对应源码/生成合同清单及整域实际状态验证，不以此当成功或兼容销项。 F1c：真实history应用才按原before/after值关联过滤逆向，无基线不伪造。",
+      "reason": "Dedicated intent/publication dispatch; see existing feature-state contracts. Does not imply universal Undo or composability. G2b1逐项核对：history.search显式关联history-search，与迁移前实际正式分支一致；完整状态/效果/任务合同共置仍待后续，不据此销项。 G2b2a逐项核对：history.search准入为foreground，逆向策略filter，均与改动前实际分支/载荷合同一致；完整状态/效果/任务及菜单提示集中继续。 G2c1逐项核对：selectionChanged续链不再自行创建userOperation根；正式处理/参数/状态保存保持，外层记录桥G2c2和UI结构H仍待完成。 G2c2逐项复核：输入效果与正文成功分开，Git失败保存真实输入前缀；组合父记录保留实际子收据。 H1逐项复核：增加可选原repository/page并实际解析两条普通/ref路径，准入显式owner或无参前台，Enter/清除不再未知参数或借前台。 H15：实际新toolbar/Enter/clear正式读取，输入与已应用查询独立，异步仍原owner/task/Binding。 H19：Search UI输入/提交/清除仍同正式handler；Grep具体结果/Count与输入事实分开，应用查询/草稿保存独立。 H27：已应用窗口/索引/graph和真实Undo同原task具体提交；草稿独立，失败不换查询，快照丢运行advance/record不重放。 G2b2b逐项核对：history.search直接绑定history-search正式路线；可用history-input、主要状态history、实际结果selection，原执行附带合同单列；对应源码/生成合同清单及整域实际状态验证，不以此当成功或兼容销项。 F1c：真实history应用才按原before/after值关联过滤逆向，无基线不伪造。 分组编辑和整行表达式沿原准入及过滤撤销合同提交，显式括号保持旧查询语义。",
       "handler": "history-search",
       "admission": "explicit-or-foreground",
       "undo": "filter",
@@ -15730,7 +15770,7 @@
     },
     "search.input": {
       "route": "dedicated",
-      "reason": "Dedicated intent/publication dispatch; see existing feature-state contracts. Does not imply universal Undo or composability. G2b1逐项核对：search.input显式关联read-lifecycle，与迁移前实际正式分支一致；完整状态/效果/任务合同共置仍待后续，不据此销项。 G2b2a逐项核对：search.input准入为resolved-target，逆向策略none，均与改动前实际分支/载荷合同一致；完整状态/效果/任务及菜单提示集中继续。 H1逐项复核：历史/代码/日期路径输入统一Changed后发布草稿真实收据，不改已应用Query、不发Git；原同页Undo取消策略保持，旧回调不能跨运行实例。 H15：实际历史五输入和IME有限值入口，原文草稿不暗中执行查询；clear独立字段，正式focus用serial消费。 G2b2b逐项核对：search.input直接绑定read-lifecycle正式路线；可用reading-presentation、主要状态history、实际结果reading，原执行附带合同单列；对应源码/生成合同清单及整域实际状态验证，不以此当成功或兼容销项。",
+      "reason": "Dedicated intent/publication dispatch; see existing feature-state contracts. Does not imply universal Undo or composability. G2b1逐项核对：search.input显式关联read-lifecycle，与迁移前实际正式分支一致；完整状态/效果/任务合同共置仍待后续，不据此销项。 G2b2a逐项核对：search.input准入为resolved-target，逆向策略none，均与改动前实际分支/载荷合同一致；完整状态/效果/任务及菜单提示集中继续。 H1逐项复核：历史/代码/日期路径输入统一Changed后发布草稿真实收据，不改已应用Query、不发Git；原同页Undo取消策略保持，旧回调不能跨运行实例。 H15：实际历史五输入和IME有限值入口，原文草稿不暗中执行查询；clear独立字段，正式focus用serial消费。 G2b2b逐项核对：search.input直接绑定read-lifecycle正式路线；可用reading-presentation、主要状态history、实际结果reading，原执行附带合同单列；对应源码/生成合同清单及整域实际状态验证，不以此当成功或兼容销项。 mark 和 pair 只变更本页瞬时选区，分组操作由后续显式搜索或定位命令提交。",
       "handler": "read-lifecycle",
       "admission": "resolved-target",
       "undo": "none",
@@ -16586,7 +16626,7 @@
       "state": "history",
       "result": "reading",
       "route": "dedicated",
-      "reason": "页内文字定位共享历史控件和稳定命令；只遍历已加载、已展开行，守卫发布模式、搜索词、命中 ID 与一次原生滚动。工作区只恢复页面值与阅读锚点，无新增设置、Git 读取、选择或操作重放。 AI 的 ui find 在授权现场一次提交定位模式和词，原生与 CLI 共用已应用命令和工作区恢复。"
+      "reason": "在历史结果范围读取定位条件及分组。表达式完整后才采用，命中移动沿原固定索引与范围处理，工作区恢复不重放点击或滚动。"
     },
     "page.top": {
       "route": "dedicated",
@@ -16627,6 +16667,16 @@
       "availability": "base",
       "state": "history",
       "result": "selection"
+    },
+    "history.background": {
+      "handler": "read-lifecycle",
+      "admission": "resolved-target",
+      "undo": "none",
+      "availability": "reading-presentation",
+      "state": "history",
+      "result": "reading",
+      "route": "dedicated",
+      "reason": "仓库会话暂停和恢复，页面隐藏及重试，校验页面与代次，运行态不写设置。"
     }
   }
 }

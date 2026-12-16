@@ -4,11 +4,14 @@ import (
 	"fmt"
 	"regexp"
 	"regexp/syntax"
+	"strings"
 
 	"xggit/internal/gitread"
 )
 
 type searchReading struct {
+	highlightsKey  string
+	highlights     map[string]*regexp.Regexp
 	historyKey     string
 	historyMatcher *regexp.Regexp
 	job            job
@@ -87,4 +90,54 @@ func (p *page) historyFieldMatcher(field string) *regexp.Regexp {
 		p.searchReading.historyMatcher = displaySearchMatcher(q.Text, q.Regexp)
 	}
 	return p.searchReading.historyMatcher
+}
+
+func historyHighlights(terms []gitread.HistoryTerm) map[string]*regexp.Regexp {
+	parts := map[string][]string{}
+	negated := false
+	var parents []bool
+	for _, t := range terms {
+		for _, mark := range t.Open {
+			parents = append(parents, negated)
+			if mark == '!' {
+				negated = !negated
+			}
+		}
+		skip := negated != t.Exclude
+		for i := 0; i < t.Close && len(parents) > 0; i++ {
+			negated = parents[len(parents)-1]
+			parents = parents[:len(parents)-1]
+		}
+		if skip {
+			continue
+		}
+		var fields []string
+		switch t.Kind {
+		case "提交":
+			fields = []string{"subject", "author", "committer", "hash", "date", "ref"}
+		case "提交信息":
+			fields = []string{"subject"}
+		case "作者":
+			fields = []string{"author"}
+		case "提交者":
+			fields = []string{"committer"}
+		case "提交 ID":
+			fields = []string{"hash"}
+		case "分支或标签":
+			fields = []string{"ref"}
+		case "日期范围":
+			parts["date"] = append(parts["date"], ".+")
+			continue
+		}
+		if re := displaySearchMatcher(t.Text, t.Regexp); re != nil {
+			for _, field := range fields {
+				parts[field] = append(parts[field], "(?:"+re.String()+")")
+			}
+		}
+	}
+	out := map[string]*regexp.Regexp{}
+	for field, v := range parts {
+		out[field], _ = regexp.Compile(strings.Join(v, "|"))
+	}
+	return out
 }

@@ -27,6 +27,7 @@ type cliUIViewTarget struct {
 }
 
 type cliUIView struct {
+	Search        objectData        `json:"search,omitempty"`
 	HistoryWindow *UIHistoryWindow  `json:"historyWindow,omitempty"`
 	HistoryResult string            `json:"historyResult,omitempty"`
 	SchemaVersion int               `json:"schemaVersion"`
@@ -163,7 +164,17 @@ func (a *App) cliUIState(req automation.Request, r automation.UIRequest, g cliSc
 			"ui.show":     a.cliShowAvailability(g, registered),
 			"ui.mark.set": a.cliMarkSetAvailability(s, p, registered),
 		}
-		v.Actions["ui.find"] = a.cliUIFindAvailability(s, p, g, registered)
+		availability := a.cliUIFindAvailability(s, p, g, registered)
+		v.Actions["ui.find"] = availability
+		if req.Local && hasHistory(p) && !p.hasComparisonTable() {
+			v.Actions["ui.filter"], v.Actions["ui.background"] = availability, availability
+			if availability == "available" && p.filterRunning && p.historyJob.busy {
+				v.Actions["ui.find"], v.Actions["ui.filter"], v.Actions["ui.background"] = "view_not_ready", "cancel_only", "view_not_ready"
+			}
+		}
+	}
+	if req.Local && slices.Contains(r.Include, "search") && g.write && registered && a.prefs.AutomationContentRead && hasHistory(p) && !p.hasComparisonTable() {
+		v.Search = cliHistorySearch(s, p, a.cliUIFindView(req.Instance, s, p, g, registered))
 	}
 	if slices.Contains(r.Include, "find") {
 		find := a.cliUIFindView(req.Instance, s, p, g, registered)

@@ -90,6 +90,33 @@ xggitctl ui state --lines 3-3 --json
 
 `FILE_ADDRESS` 取 `commit files` 的 `items[].address`。列表、文件和补丁结果有 `nextCursor` 时，在原查询后追加 `--cursor "$CURSOR"`，直到 `complete` 为真。单页最多 200 行，正文按 32 KiB 限制。游标过期需重新读取。固定地址可以避免符号引用在两次读取间移动。
 
+## 历史搜索与界面操作
+
+只读时用 `history list`。默认继承主历史的范围、排序和筛选，`--expr` 替换其中的文字条件，`--unfiltered` 从未筛选范围开始。`--query` 只查提交消息字面量，与 `--expr` 互斥。先看 `total` 和 `complete`，下一页沿用原参数加 `--cursor NEXT_CURSOR`。下面前两条只读，之后的命令会改变前台页面。
+
+```sh
+xggitctl history list --expr '(/author Alice OR /author Bob) AND /message fix' --json
+xggitctl ui state --include search,find --json
+xggitctl ui find set --expr '/message fix' --wait --json
+xggitctl ui find next --wait --json
+xggitctl ui find convert --wait --json
+xggitctl ui filter set --expr '/author Alice' --wait --json
+xggitctl ui filter add --expr '/author Bob' --join or --wait --json
+xggitctl ui filter group 0:1 --wait --json
+xggitctl ui filter replace 1 --expr '/author Carol' --wait --json
+xggitctl ui filter join 1 --join and --wait --json
+xggitctl ui filter remove 1 --wait --json
+xggitctl ui filter clear --wait --json
+```
+
+- 表达式支持 `/all`、`/message`（含正文）、`/author`、`/committer`、`/hash`、`/ref`、`/path`、`/date` 和 `/change`。例如 `/date 2026-01-01..2026-01-31 AND NOT /regex /message "^Merge"`。优先级为括号、NOT、AND、OR，也可用 `/(`、`/)`、`/not`、`/and`、`/or`。含运算符的字面量放进双引号。每次界面输入限单行 2048 字节。
+- `ui find` 在已筛选范围内定位，保留原选中提交。用 `next`、`previous` 移动，`convert` 与现有筛选取交集并切回过滤。`ui find set --query TEXT` 按综合字面量定位，空串清空。Todo 和比较列表保留原有的字面量、模式及移动操作。
+- 普通历史的 `ui filter` 和 `ui find` 各有独立条件。用 `set --expr` 整体替换，`add --expr` 默认与整式做 AND，`--join or` 改为 OR。`clear` 清空对应条件，文件历史保留固有路径。筛选的 set 与 clear 也清除附加路径和日期。编辑前用最新的 `search.viewToken` 加 `--if-view TOKEN`，切换页面或收到 `view_changed` 后重新确认现场。
+- `search.filter` 和 `search.locate` 中的 `terms[].index` 从 0 起。`join` 设置后项前的连接词，`exclude` 切换单项取反。`replace` 只换单项字段和值，保留连接、取反和括号。`group FIRST:LAST` 包含两端，允许嵌套。用最新的 `groups[].target` 执行 `ungroup`、`negate-group`、`remove-group`。移动命中的 `currentIndex` 从 1 起，0 表示尚未定位。
+- 命令回包中 `mode` 是窗口实际模式，`scope` 是操作范围。在定位时执行筛选保留定位，返回 `mode=locate`、`scope=filter`，`matchCount` 统计筛选结果。`--wait` 等定位重算后再返回令牌。通过 `locateStatus` 和 `ui state --include search` 检查定位状态与命中数。
+- 搜索操作默认立即返回，`--wait` 最多等 8 秒。仅在对应 `status=complete` 后判断结果。筛选总数以 `window.totalKnown` 为准，未知或尚未完成时操作响应的 `matchCount` 为 -1。超时不会取消，重查 `ui state --include search`，避免重发。筛选进行中 `requested` 与已显示条件分开。用 `ui find cancel` 或 `ui filter cancel` 取消，失败或取消后按 `canRetry` 对相应模式执行 `retry`。
+- `search.background` 单独报告提交信息补全、已完成数、总数、下次重试时间及可用动作。用 `ui background pause|resume|retry|hide` 控制。暂停作用于当前仓库会话，隐藏只影响浮层。定位和筛选不需要等待补全。
+
 ## 核对完整文件和工作区
 
 ```sh

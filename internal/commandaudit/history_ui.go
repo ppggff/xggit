@@ -57,6 +57,9 @@ func historyUISource(r *Report, rel string, file *ast.File) {
 				contracts["Color"] = [2][]string{{"string"}, {"ui.Color"}}
 				contracts["NewCommitRows"] = [2][]string{{"historyrow.Document", "CommitStyle", "map[string][]Badge"}, {"Snapshot"}}
 			}
+			if rel == "internal/historyview/snapshot.go" {
+				contracts["WithSearchDocument"] = [2][]string{{"historyrow.Document"}, {"Snapshot"}}
+			}
 			contracts["WithFind"] = [2][]string{{"FindMatcher"}, {"Snapshot"}}
 			if findModel {
 				contracts["NewFindMatcher"] = [2][]string{{"string"}, {"FindMatcher"}}
@@ -126,7 +129,7 @@ func historyUISource(r *Report, rel string, file *ast.File) {
 						typ := settingsType(field.Type, aliases)
 						allowed := slices.Contains([]string{"string", "bool", "int", "uint8", "uint64", "float32", "ui.Color"}, typ)
 						if model {
-							allowed = allowed || slices.Contains([]string{"IntentKind", "Control", "Field", "Reading", "ColumnLayout", "stdwidgets.ListPosition", "[]string", "[]Choice", "[]Control", "[]MenuItem", "[]Condition", "[]Record", "[]TextRange", "[]Edge", "[]Badge", "[]Range", "[]ColumnWidth", "[]NamedControl"}, typ)
+							allowed = allowed || slices.Contains([]string{"IntentKind", "Control", "Field", "Reading", "ColumnLayout", "stdwidgets.ListPosition", "[]string", "[]Choice", "[]Control", "[]MenuItem", "[]Condition", "[]GroupMark", "[]Record", "[]TextRange", "[]Edge", "[]Badge", "[]Range", "[]ColumnWidth", "[]NamedControl"}, typ)
 							for _, name := range field.Names {
 								allowed = allowed || x.Name.Name == "GraphFocus" && name.Name == "Edges" && typ == "[]bool" || x.Name.Name == "Icon" && name.Name == "Image" && typ == "*ui.SVG" || x.Name.Name == "MenuSnapshot" && !name.IsExported() && map[string]string{"scope": "string", "failure": "string", "items": "[]MenuItem"}[name.Name] == typ || x.Name.Name == "Snapshot" && !name.IsExported() && map[string]string{"doc": "historyrow.Document", "commitStyle": "CommitStyle", "badges": "map[string][]Badge", "rowByOID": "map[string]int", "firstFocusedChild": "[]int", "parentLinks": "[]parentLink", "commitFocus": "[]uint8", "focus": "[]GraphFocus", "find": "FindMatcher", "values": "Values", "rows": "[]Row", "style": "Style", "icons": "[]Icon", "labels": "map[string]string"}[name.Name] == typ
 								allowed = allowed || rowModel && x.Name.Name == "CommitStyle" && map[string]string{"Text": "historyrow.Format", "Now": "time.Time", "Palette": "[5]ui.Color", "Shared": "map[string]bool"}[name.Name] == typ
@@ -180,7 +183,7 @@ func historyUISource(r *Report, rel string, file *ast.File) {
 				if pkg, ok := x.X.(*ast.Ident); ok && aliases[pkg.Name] == "github.com/egoist/mygo/ui" {
 					allowed := []string{"Color", "SVG", "ListPosition"}
 					if view {
-						allowed = []string{"Button", "TextInput", "InputText", "InputScroll", "Shift", "KeySlash", "Align", "Context", "Element", "ListState", "ScrollState", "Selection", "TableLayout", "Box", "Center", "InputCommand", "InputEvent", "KeyLeft", "KeyRight", "Menu", "Painter", "Path", "Rect", "RichText", "Row", "Table", "TableColumn", "Text", "ButtonBase", "Checkbox", "Column", "KeyEscape", "MenuButton", "Popover", "RoleButton", "Scroll", "ScrollHorizontal", "Color", "Icon", "InputKeyDown", "KeyDown", "KeyEnter", "KeyUp", "Span", "TextObservation", "Local", "Overlay", "RolePopup", "RGBA", "Start"}
+						allowed = []string{"Button", "TextInput", "InputText", "InputScroll", "Shift", "Cmd", "KeyBackspace", "KeySpace", "KeySlash", "Align", "Context", "Element", "ListState", "ScrollState", "Selection", "TableLayout", "Box", "Center", "InputCommand", "InputEvent", "KeyLeft", "KeyRight", "Menu", "Painter", "Path", "Rect", "RichText", "Row", "Table", "TableColumn", "Text", "ButtonBase", "Checkbox", "Column", "KeyEscape", "MenuButton", "Popover", "RoleButton", "Scroll", "ScrollHorizontal", "Color", "Icon", "InputKeyDown", "KeyDown", "KeyEnter", "KeyUp", "Span", "TextObservation", "Local", "Overlay", "RolePopup", "RGBA", "Start"}
 					}
 					spacingPrimitive := rel == "internal/historyui/spacing_dialog.go" && (x.Sel.Name == "Modal" || x.Sel.Name == "End" || x.Sel.Name == "PrimaryButton")
 					if !slices.Contains(allowed, x.Sel.Name) && !spacingPrimitive {

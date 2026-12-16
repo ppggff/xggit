@@ -1,0 +1,283 @@
+package app
+
+import (
+	"context"
+	"encoding/json"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/egoist/mygo/ui"
+	"xggit/internal/automation"
+)
+
+func TestCLIHistorySearchRoundTrip(t *testing.T) {
+	a, p, wait, original, _ := cliUIFixture(t)
+	readRun(t, a, wait, "history.filters.clear", uiCommandArgs{})
+	readRun(t, a, wait, "history.find", uiCommandArgs{Mode: "locate", Kind: "author", Query: uiText("old")})
+	readRun(t, a, wait, "history.find", uiCommandArgs{Mode: "pin"})
+	readRun(t, a, wait, "history.find", uiCommandArgs{Mode: "filter"})
+	req := original
+	req.Local, req.Grant, req.Author = true, "", ""
+	queue := make(chan func(), 128)
+	a.uiPost = func(fn func()) { queue <- fn }
+	frames := true
+	tt := ui.NewTester(func(c *ui.Context) { a.advanceHistoryWorkers(c) }, 900, 500)
+	call := func(method string, r any, ms int, want string) automation.Response {
+		t.Helper()
+		request := req
+		request.Method, request.WaitMillis = method, ms
+		request.Arguments, _ = json.Marshal(r)
+		result := make(chan automation.Response, 1)
+		go func() { result <- a.queryAutomation(t.Context(), request) }()
+		tick := time.NewTicker(10 * time.Millisecond)
+		defer tick.Stop()
+		deadline := time.After(8 * time.Second)
+		for {
+			select {
+			case f := <-queue:
+				f()
+			case <-tick.C:
+				if frames {
+					tt.Frame()
+				}
+			case <-deadline:
+				t.Fatal("stalled", method, r)
+			case v := <-result:
+				if v.Error != nil && v.Error.Code != want || v.Error == nil && want != "" {
+					t.Fatalf("%s %+v want %q error %+v data %s", method, r, want, v.Error, v.Data)
+				}
+				return v
+			}
+		}
+	}
+	run := func(scope, action, expr, target, join string) cliUIFindView {
+		t.Helper()
+		f := &automation.UIFindRequest{Scope: scope, Action: action, Target: target, Join: join}
+		if expr != "" {
+			f.Expr = &expr
+		}
+		res := call("cli.ui.find", automation.UIRequest{Find: f}, 5000, "")
+		var view cliUIFindView
+		if !res.Ready || json.Unmarshal(res.Data, &view) != nil || action != "cancel" && view.Incomplete {
+			t.Fatalf("%s %s: %s", scope, action, res.Data)
+		}
+		return view
+	}
+	expr := "/message First OR /message Second"
+	// A short wait returns the partial result, then a new search invalidates its observer.
+	pending := &automation.UIFindRequest{Action: "set", Query: uiText("/message literal")}
+	ticket := automation.NewCallID()
+	early := call("cli.ui.find", automation.UIRequest{Find: pending, Operation: ticket}, 1, "")
+	if early.Ready || findTerms(p.historyFind)[0].Kind != "提交" {
+		t.Fatal("literal or deadline", string(early.Data))
+	}
+	snapshot := call("cli.ui.find.result", automation.UIRequest{Operation: ticket}, 5000, "")
+	if !snapshot.Ready || findTerms(p.historyFind)[0].Kind != "提交" {
+		t.Fatal(string(snapshot.Data))
+	}
+	first := run("", "set", expr, "", "")
+	call("cli.ui.find.result", automation.UIRequest{Operation: ticket}, 0, "view_changed")
+	if first.Count != 2 || first.Status != "complete" || len(findTerms(p.historyFind)) != 2 {
+		t.Fatal(first, p.historyFind)
+	}
+	filtered := run("filter", "set", "/author Reading", "", "")
+	if filtered.Mode != "locate" || filtered.Scope != "filter" || filtered.LocateStatus != "complete" || !p.historyFind.Enabled || !p.scan.ready || filtered.Count != 2 {
+		t.Fatal("filter must preserve and wait for active locate", filtered, p.scan.ready)
+	}
+	afterFilter := call("cli.object", automation.ObjectRequest{Action: "read", URI: "xggit://ui/current", Include: []string{"search"}}, 0, "")
+	if !strings.Contains(string(afterFilter.Data), filtered.ViewToken) {
+		t.Fatal("stale filter receipt", filtered, string(afterFilter.Data))
+	}
+	old := p.historyFind
+	call("cli.ui.find", automation.UIRequest{Find: &automation.UIFindRequest{Action: "set", Expr: uiText("/( First /or")}}, 0, "invalid_target")
+	if p.historyFind != old {
+		t.Fatal("invalid expression mutated search")
+	}
+	next := run("", "next", "", "", "")
+	if next.Index != 1 || next.Target == nil {
+		t.Fatal(next)
+	}
+	call("cli.ui.find", automation.UIRequest{Find: &automation.UIFindRequest{Action: "next"}, View: first.ViewToken}, 0, "view_changed")
+	v := call("cli.ui.find", automation.UIRequest{Find: &automation.UIFindRequest{Action: "set", Query: uiText("Second")}}, 0, "")
+	if v.Ready || !strings.Contains(string(v.Data), `"incomplete":true`) || len(findTerms(p.historyFind)) != 1 || p.historyFind.Pinned != "" {
+		t.Fatal(string(v.Data), p.historyFind)
+	}
+	run("", "cancel", "", "", "")
+	if !p.scan.stopped || run("", "retry", "", "", "").Count != 1 {
+		t.Fatal("retry")
+	}
+	if run("", "add", "/message First", "", "or").Count != 2 || len(findTerms(p.historyFind)) != 2 {
+		t.Fatal("replayed append")
+	}
+	if run("", "add", "/message First", "", "and").Count != 1 {
+		t.Fatal("lost grouping")
+	}
+	run("", "group", "", "0:2", "")
+	state := call("cli.object", automation.ObjectRequest{Action: "read", URI: "xggit://ui/current", Include: []string{"find", "search"}}, 0, "")
+	if !strings.Contains(string(state.Data), `"target":"0:1:1"`) || !strings.Contains(string(state.Data), `"matchCount":1`) {
+		t.Fatal(string(state.Data))
+	}
+	run("", "ungroup", "", "0:2:0", "")
+	run("", "negate-group", "", "0:1:0", "")
+	if run("", "remove-group", "", "0:1:0", "").Count != 1 {
+		t.Fatal("remove-group")
+	}
+	if run("", "replace", "/message Second", "0", "").Count != 1 {
+		t.Fatal("replace")
+	}
+	run("", "clear", "", "", "")
+	if len(findTerms(p.historyFind)) != 0 {
+		t.Fatal("clear")
+	}
+	bad := call("cli.ui.find", automation.UIRequest{Find: &automation.UIFindRequest{Action: "set", Expr: uiText("/regex /hash [")}}, 5000, "")
+	if !bad.Ready || !strings.Contains(string(bad.Data), `"status":"failed"`) || !strings.Contains(string(bad.Data), `"canRetry":true`) {
+		t.Fatal("failed scan", string(bad.Data))
+	}
+	run("", "set", "/message First", "", "")
+	run("", "convert", "", "", "")
+	if p.historyFind.Enabled || len(p.commits) != 1 || p.commits[0].Subject() != "First" {
+		t.Fatal("convert", p.query)
+	}
+	run("filter", "set", "/message Second", "", "")
+	if len(p.commits) != 1 || p.commits[0].Subject() != "Second" {
+		t.Fatal("filter set", p.query)
+	}
+	run("filter", "add", "/message First", "", "or")
+	if len(p.commits) != 2 || len(p.query.Terms()) != 2 {
+		t.Fatal("filter add", p.query)
+	}
+	run("filter", "join", "", "1", "and")
+	if len(p.commits) != 0 {
+		t.Fatal("join")
+	}
+	run("filter", "exclude", "", "1", "")
+	if len(p.commits) != 1 {
+		t.Fatal("exclude")
+	}
+	run("filter", "remove", "", "1", "")
+	if len(p.query.Terms()) != 1 {
+		t.Fatal("remove")
+	}
+	run("filter", "clear", "", "", "")
+	if p.query.Text != "" || len(p.commits) != 2 {
+		t.Fatal("filter clear", p.query)
+	}
+	// Cancel an admitted filter before dispatching its Git completion.
+	v = call("cli.ui.find", automation.UIRequest{Find: &automation.UIFindRequest{Scope: "filter", Action: "set", Expr: uiText("/message First")}}, 0, "")
+	if v.Ready || !p.historyJob.busy {
+		t.Fatal("expected pending filter", string(v.Data))
+	}
+	run("filter", "cancel", "", "", "")
+	if p.failedQuery == nil || p.failedQuery.Status != "interrupted" {
+		t.Fatal("missing interrupted query", p.failedQuery)
+	}
+	run("filter", "retry", "", "", "")
+	if len(p.commits) != 1 || p.commits[0].Subject() != "First" {
+		t.Fatal("wrong retry", p.query)
+	}
+	// Background actions control the same page generation as the floating status.
+	frames = false
+	p.enrich = historyEnrichment{index: p.historyIndex, started: time.Now(), version: 5, total: 1}
+	for _, action := range []string{"pause", "hide", "resume"} {
+		v = call("cli.ui.find", automation.UIRequest{Find: &automation.UIFindRequest{Scope: "background", Action: action}}, 0, "")
+		if !v.Ready || !strings.Contains(string(v.Data), `"background"`) {
+			t.Fatal(string(v.Data))
+		}
+	}
+	p.enrich.failed(context.DeadlineExceeded, time.Now())
+	call("cli.ui.find", automation.UIRequest{Find: &automation.UIFindRequest{Scope: "background", Action: "retry"}}, 0, "")
+	if p.enrich.failure != "" || !p.enrich.retry.IsZero() {
+		t.Fatal("retry failed")
+	}
+	if a.current().enrichmentPaused {
+		t.Fatal("did not resume")
+	}
+
+}
+
+func TestCLIHistoryReadExpression(t *testing.T) {
+	a, p, _, original, _ := cliUIFixture(t)
+	a.uiPost = func(f func()) { f() }
+	original.Local, original.Grant, original.Author, original.Method = true, "", "", "cli.object"
+	before := p.query.Text
+	query := func(uri string) automation.Response {
+		original.Arguments, _ = json.Marshal(automation.ObjectRequest{Action: "read", URI: uri})
+		return a.queryAutomation(t.Context(), original)
+	}
+	v := query("xggit://git/commits?expr=%28%2Fmessage%20First%20OR%20%2Fmessage%20Second%29%20AND%20NOT%20%2Fmessage%20Second")
+	if v.Error != nil || !strings.Contains(string(v.Data), `"subject":"First"`) || strings.Contains(string(v.Data), `"subject":"Second"`) || !strings.Contains(string(v.Data), `"field":"message"`) || p.query.Text != before {
+		t.Fatal(v.Error, string(v.Data), p.query)
+	}
+	for _, uri := range []string{"xggit://git/commits?expr=foo&query=bar", "xggit://git/commits?expr=%28foo"} {
+		if v := query(uri); v.Error == nil {
+			t.Fatal(uri, string(v.Data))
+		}
+	}
+}
+
+func TestCLIHistoryReplacementAndAccess(t *testing.T) {
+	a, p, wait, remote, _ := cliUIFixture(t)
+	readRun(t, a, wait, "history.filter.add", uiCommandArgs{Path: "other.txt"})
+	readRun(t, a, wait, "history.search", uiCommandArgs{Mode: "set", Query: uiText("/message First")})
+	if len(p.historyFilters) != 0 || len(p.query.Filters) != 0 || p.query.Path != "" || len(p.commits) != 1 || p.commits[0].Subject() != "First" {
+		t.Fatal("inherited filters", p.query)
+	}
+	readRun(t, a, wait, "history.find", uiCommandArgs{Mode: "expression", Query: uiText("/author Reading")})
+	loaded := roundTripFindPage(t, capturePage(p))
+	if loaded.Inputs.Find != p.historyFind || loaded.Query.Text != p.query.Text {
+		t.Fatal("restore changed search")
+	}
+	view := automation.UIRequest{Include: []string{"search"}}
+	if strings.Contains(string(cliUICall(t, a, remote, "state", view, "")), `"search":`) {
+		t.Fatal("exposed search to remote grant")
+	}
+	local := remote
+	local.Local, local.Grant, local.Author = true, "", ""
+	a.prefs.AutomationContentRead = false
+	if strings.Contains(string(cliUICall(t, a, local, "state", view, "")), `"search":`) {
+		t.Fatal("exposed search with content disabled")
+	}
+	cliUICall(t, a, local, "find", automation.UIRequest{Find: &automation.UIFindRequest{Scope: "filter", Action: "clear"}}, "content_read_disabled")
+	if p.query.Text != loaded.Query.Text {
+		t.Fatal("denied request replaced filter")
+	}
+}
+
+func TestCLIHistoryStepWaitsForFullList(t *testing.T) {
+	a, p, wait, req, _ := cliUIFixture(t)
+	a.prefs.HistoryBatch = 1
+	a.prefs.AutoHistoryLimit = 0
+	readRun(t, a, wait, "history.filters.clear", uiCommandArgs{})
+	if !p.more || len(p.commits) != 1 {
+		t.Fatal("need a partial history")
+	}
+	selected := p.commit.OID
+	readRun(t, a, wait, "history.find", uiCommandArgs{Mode: "set", Query: uiText("Reading Fixture")})
+	req.Local, req.Grant, req.Author, req.Method, req.WaitMillis = true, "", "", "cli.ui.find", 5000
+	req.Arguments, _ = json.Marshal(automation.UIRequest{Find: &automation.UIFindRequest{Action: "previous"}})
+	q := make(chan func(), 32)
+	a.uiPost = func(fn func()) { q <- fn }
+	tt := ui.NewTester(func(c *ui.Context) { a.advanceHistoryWorkers(c) }, 880, 480)
+	done := make(chan automation.Response, 1)
+	go func() { done <- a.queryAutomation(t.Context(), req) }()
+	tick := time.NewTicker(15 * time.Millisecond)
+	defer tick.Stop()
+	deadline := time.After(8 * time.Second)
+	for {
+		select {
+		case f := <-q:
+			f()
+		case <-tick.C:
+			tt.Frame()
+		case <-deadline:
+			t.Fatal("pending movement stalled")
+		case v := <-done:
+			var result cliUIFindView
+			if v.Error != nil || !v.Ready || json.Unmarshal(v.Data, &result) != nil || result.Index != 2 || result.Count != 2 || result.Target == nil || len(p.commits) != 2 || result.Target.Commit != p.commits[1].OID || p.commit.OID != selected || p.scan.pending != "" {
+				t.Fatal(v.Error, string(v.Data), p.scan.pending)
+			}
+			return
+		}
+	}
+}

@@ -462,6 +462,7 @@ type AppQueryFailure struct {
 }
 
 type AppPageInputs struct {
+	EditingTerm         string      `json:",omitempty"`
 	Find                AppListFind `json:",omitzero"`
 	ComparisonFind      AppListFind `json:",omitzero"`
 	Text                string
@@ -483,9 +484,14 @@ type AppPageInputs struct {
 }
 
 type AppListFind struct {
-	Enabled bool   `json:"enabled"`
-	Query   string `json:"query"`
-	Current string `json:"current,omitempty"`
+	PreviousTerms string `json:"previousTerms,omitempty"`
+	Kind          string `json:"kind,omitempty"`
+	Pinned        string `json:"pinned,omitempty"`
+	Editing       string `json:"editing,omitempty"`
+	Regexp        bool   `json:"regexp,omitempty"`
+	Enabled       bool   `json:"enabled"`
+	Query         string `json:"query"`
+	Current       string `json:"current,omitempty"`
 }
 
 type AppPageReading struct {

@@ -79,15 +79,33 @@ func (s Snapshot) commitRow(i int) Row {
 			row.Edges[j].Color.A = 100
 		}
 	}
+	if !d.Highlight(id) {
+		return row
+	}
 	row.SubjectMatches = nonemptyRanges(d.Matches(row.Subject, true))
 	row.AuthorMatches = nonemptyRanges(d.Matches(row.Author, false))
-	if !s.values.LocateMode && !s.values.LocalSearch && len(row.SubjectMatches) == 0 && len(row.AuthorMatches) == 0 && row.MessageTooltip != row.Subject {
+	row.HashMatches = nonemptyRanges(d.FieldMatches("hash", row.OID))
+	row.DateMatches = nonemptyRanges(d.FieldMatches("date", row.Date))
+	row.CommitterMatches = nonemptyRanges(d.FieldMatches("committer", row.Committer))
+	if len(row.AuthorMatches) != 0 && row.Author == row.Committer {
+		row.CommitterMatches = nil
+	}
+	if len(row.CommitterMatches) > 0 {
+		row.AuthorTooltip += " · " + row.Committer
+		row = row.withMatch(row.Committer, row.CommitterMatches[0].Start, row.CommitterMatches[0].End)
+	} else if len(row.AuthorMatches) > 0 && s.values.LocateMode {
+		row = row.withMatch(row.Author, row.AuthorMatches[0].Start, row.AuthorMatches[0].End)
+	}
+	for i, b := range row.Badges {
+		row.Badges[i].Matched = len(d.FieldMatches("ref", b.Label)) > 0
+	}
+	if len(row.SubjectMatches) == 0 && row.MessageTooltip != row.Subject {
 		if start, end := d.FirstMessageMatch(row.MessageTooltip); end > start {
 			row.BodyMatch = true
-			return row.withMatch(row.MessageTooltip, start, end)
+			row = row.withMatch(row.MessageTooltip, start, end)
 		}
 	}
-	return row
+	return row.revealHash()
 }
 func nonemptyRanges(pairs [][]int) []TextRange {
 	var result []TextRange

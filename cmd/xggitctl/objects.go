@@ -58,7 +58,7 @@ func runCLI(ctx context.Context, args []string, in io.Reader, out, diag io.Write
 	if command[0] == "context" || command[0] == "ai" {
 		return fail(usageError("client registration has been removed"))
 	}
-	if key == "git read" || key == "ui show" || key == "ui find" || key == "ui mark" && len(command) > 2 && command[2] != "list" || command[0] == "todo" && key != "todo open" && len(command) > 1 {
+	if key == "git read" || key == "ui show" || key == "ui find" || key == "ui filter" || key == "ui background" || key == "ui mark" && len(command) > 2 && command[2] != "list" || command[0] == "todo" && key != "todo open" && len(command) > 1 {
 		return runTyped(ctx, args, in, out, diag)
 	}
 	opts, req, wait, err := parseObject(args)
@@ -306,7 +306,10 @@ func parseObject(args []string) (options, automation.ObjectRequest, bool, error)
 			}
 		case "history list":
 			at("git", "commits")
-			bind("ref", "path", "follow", "unfiltered", "query")
+			if fields["--expr"] != "" && fields["--query"] != "" {
+				return bad("choose --expr or --query")
+			}
+			bind("ref", "path", "follow", "unfiltered", "query", "expr")
 		case "branch list", "tag list", "worktree list":
 			at("git", map[string]string{"branch": "branches", "tag": "tags", "worktree": "worktrees"}[words[0]])
 		case "file list":

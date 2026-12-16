@@ -265,6 +265,7 @@ func (s *session) stop() {
 		p.sourceJob.stop()
 		p.locationJob.stop()
 		p.metadataJob.stop()
+		p.stopHistoryWorkers()
 		p.referenceJob.stop()
 		stopPreviewResources(p)
 		p.historyJob.stop()

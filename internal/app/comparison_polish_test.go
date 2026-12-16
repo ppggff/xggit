@@ -71,7 +71,7 @@ func TestComparisonPolishPartialFindAndEmptyCommit(t *testing.T) {
 	readRun(t, a, wait, "history.find", uiCommandArgs{Mode: "locate", Query: uiText("First")})
 	tt := ui.NewTester(a.view, 1040, 653)
 	settleKeyboard(tt)
-	if !tt.HasText("已加载 2 条中无匹配") || !tt.HasText("此提交没有文件变更") {
+	if !tt.HasText("搜索中…") || tt.HasText("无匹配") || tt.HasText("已加载 2 条中无匹配") || !tt.HasText("此提交没有文件变更") {
 		t.Fatal("ambiguous scope", tt.Texts())
 	}
 	readRun(t, a, wait, "history.load", uiCommandArgs{Mode: "all"})

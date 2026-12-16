@@ -14,7 +14,13 @@ func (p *pane) openSearchKinds() {
 }
 
 func (p *pane) searchKinds(c *ui.Context, v historyview.Values) {
-	button := ui.Button(c.Key("search-kind"), "/").Height(viewui.SearchFieldButtonHeight).Label(p.frame.Text("选择搜索类型")).Tooltip(p.frame.Text("/ 选择类型；默认综合搜索"))
+	label := p.frame.Text("综合")
+	for _, kind := range v.Kinds {
+		if kind.ID == v.Kind {
+			label = kind.Label
+		}
+	}
+	button := ui.Button(c.Key("search-kind"), label+" ▾").Border(0, c.Theme().Surface).Padding(1, 6).Shrink(0).Height(viewui.SearchFieldButtonHeight).Label(p.frame.Text("选择搜索类型")).Tooltip(p.frame.Text("/ 选择类型；默认综合搜索"))
 	if button.Clicked() {
 		p.openSearchKinds()
 	}
@@ -26,6 +32,12 @@ func (p *pane) searchKinds(c *ui.Context, v historyview.Values) {
 				p.kindFocus = false
 			}
 			if filter.Changed() {
+				if !filter.Composing() && (p.kindFilter == "(" || p.kindFilter == ")") {
+					p.action(v, historyview.Edit, "", "kind", "syntax:"+p.kindFilter, "", "button", false)
+					p.kindOpen = false
+					p.focusQuery = true
+					p.focusAfter = v.Token
+				}
 				p.kindCursor = 0
 			}
 			choices := searchKindChoices(v.Kinds, p.kindFilter)
@@ -38,6 +50,10 @@ func (p *pane) searchKinds(c *ui.Context, v historyview.Values) {
 				}
 				p.action(v, historyview.Edit, "", "kind", choices[index].ID, "", "button", false)
 				p.kindOpen = false
+				p.focusQuery = true
+				if v.Expression || strings.HasPrefix(choices[index].ID, "syntax:") {
+					p.focusAfter = v.Token
+				}
 			}
 			composing := filter.Composing()
 			filter.HandleInput(func(event ui.InputEvent) bool {
@@ -45,6 +61,13 @@ func (p *pane) searchKinds(c *ui.Context, v historyview.Values) {
 					return false
 				}
 				switch event.Key {
+				case ui.KeySpace:
+					for i, k := range choices {
+						if kindAlias(k.ID) == strings.ToLower(p.kindFilter) {
+							choose(i)
+							return true
+						}
+					}
 				case ui.KeyDown:
 					if len(choices) > 0 {
 						p.kindCursor = (p.kindCursor + 1) % len(choices)
@@ -67,9 +90,7 @@ func (p *pane) searchKinds(c *ui.Context, v historyview.Values) {
 					ui.Column(c).FillWidth().Gap(3).Children(func() {
 						for i, kind := range choices {
 							label := kind.Label
-							if kind.ID == "commit" {
-								label = p.frame.Text("综合：提交、作者、日期、ID、分支")
-							}
+							label += "    /" + kindAlias(kind.ID)
 							item := ui.Button(c.Key(kind.ID), label).Label(kind.Label).FillWidth().Justify(ui.Start).Height(26)
 							if i == p.kindCursor {
 								item.Background(c.Theme().Selection)
@@ -91,11 +112,27 @@ func (p *pane) searchKinds(c *ui.Context, v historyview.Values) {
 	})
 }
 
+func kindAlias(id string) string {
+	if strings.HasPrefix(id, "syntax:") {
+		return strings.TrimPrefix(id, "syntax:")
+	}
+	switch id {
+	case "commit":
+		return "all"
+	case "pickaxe":
+		return "change"
+	case "ref":
+		return "go"
+	case "branch":
+		return "ref"
+	}
+	return id
+}
 func searchKindChoices(kinds []historyview.Choice, filter string) []historyview.Choice {
 	var choices []historyview.Choice
 	filter = strings.ToLower(strings.TrimSpace(filter))
 	for _, kind := range kinds {
-		label := kind.Label + " " + kind.ID
+		label := kind.Label + " " + kindAlias(kind.ID)
 		if kind.ID == "commit" {
 			label += " 综合 全部"
 		}

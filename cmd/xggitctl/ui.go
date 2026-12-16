@@ -3,10 +3,12 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"strconv"
 	"strings"
+	"time"
 
 	"xggit/internal/automation"
 )
@@ -71,12 +73,14 @@ func uiCommand(ctx context.Context, o options) (json.RawMessage, error) {
 			return nil, usageError("ui result requires an operation ID")
 		}
 		r.Operation = rest[0]
-	case "find":
-		find, err := uiFindArgs(rest, o.query)
+	case "find", "filter", "background":
+		find, err := uiFindArgs(action, rest, o)
+		action = "find"
 		if err != nil {
 			return nil, err
 		}
 		r.Find = &find
+		r.Operation = automation.NewCallID()
 	case "mark":
 		if len(rest) == 1 && rest[0] == "set" {
 			action = "mark.set"
@@ -106,12 +110,32 @@ func uiCommand(ctx context.Context, o options) (json.RawMessage, error) {
 	if err != nil {
 		return nil, err
 	}
+	started := time.Now()
 	response, err := c.call(ctx, req)
+	var lost *automation.Error
+	if action == "find" && errors.As(err, &lost) && lost.Code == "connection_interrupted" {
+		// A dropped response may follow a successful mutation. Recover only by
+		// reading the original receipt, with the remaining wait budget.
+		data, _ := json.Marshal(automation.UIRequest{Operation: r.Operation})
+		remaining := max(0, req.WaitMillis-int(time.Since(started).Milliseconds()))
+		if observed, e := c.call(ctx, automation.Request{Method: "cli.ui.find.result", Arguments: data, WaitMillis: remaining}); e == nil {
+			response, err = observed, nil
+		}
+	}
 	if err != nil {
 		return nil, err
 	}
 	if o.wait && !response.Ready {
 		return response.Data, &automation.Error{Code: "wait_timeout", Message: "UI wait deadline reached"}
+	}
+	if action == "find" {
+		var state struct{ Status, Error string }
+		if err := json.Unmarshal(response.Data, &state); err != nil {
+			return nil, err
+		}
+		if state.Status == "failed" || state.Status == "invalid" || state.Status == "canceled" && r.Find.Action != "cancel" {
+			return response.Data, &automation.Error{Code: "search_" + state.Status, Message: strings.TrimSpace(state.Status + " " + state.Error)}
+		}
 	}
 	if action == "show" || action == "result" {
 		var outcome struct{ Status, Reason string }
@@ -126,14 +150,26 @@ func uiCommand(ctx context.Context, o options) (json.RawMessage, error) {
 	return response.Data, nil
 }
 
-func uiFindArgs(words []string, query *string) (automation.UIFindRequest, error) {
-	if len(words) == 1 {
-		return automation.UIFindRequest{Action: words[0], Query: query}, nil
+func uiFindArgs(scope string, words []string, o options) (automation.UIFindRequest, error) {
+	r := automation.UIFindRequest{Query: o.query, Expr: o.expr, Join: o.join}
+	if scope != "find" {
+		r.Scope = scope
 	}
-	if len(words) == 2 && words[0] == "mode" {
-		return automation.UIFindRequest{Action: "mode", Mode: words[1], Query: query}, nil
+	if len(words) < 1 || len(words) > 2 {
+		return r, usageError("expected a UI search action and optional target")
 	}
-	return automation.UIFindRequest{}, usageError("expected ui find set --query TEXT, next, previous or mode filter|locate")
+	r.Action = words[0]
+	if len(words) == 2 {
+		if words[1] == "" {
+			return r, usageError("missing target")
+		}
+		if r.Action == "mode" {
+			r.Mode = words[1]
+		} else {
+			r.Target = words[1]
+		}
+	}
+	return r, nil
 }
 
 func printUI(out io.Writer, data json.RawMessage) {

@@ -21,11 +21,18 @@ type pageQueryState struct {
 // Kept by value: navigation prepares detached page values and detail snapshots
 // may replace the selection while the live page is still serving input.
 type historyPageState struct {
+	termSelection       termSelection
+	filterProgress      *gitread.HistoryProgress
+	editingTerm         string
+	filterRunning       bool
+	enrich              historyEnrichment
+	scan                historyScan
 	historyFind         workspacesnapshot.AppListFind
 	comparisonFind      workspacesnapshot.AppListFind
 	historyFindCache    historyFindCache
 	historyFindReveal   uint64
 	historyFindRevision uint64
+	historyFindIntent   uint64
 	appliedFilter       *filterState
 	included, hidden    map[string]bool
 	referenceMode       string

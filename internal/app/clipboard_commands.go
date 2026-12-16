@@ -205,6 +205,17 @@ func (a *App) resolveClipboard(args uiCommandArgs) (*clipboardIntent, error) {
 				text, target = p.currentPath, p.currentPath
 				v.target.Path = text
 			case "condition":
+				if target == "expression" || target == "locate-expression" {
+					terms := p.query.Terms()
+					if target == "locate-expression" {
+						terms = findTerms(p.historyFind)
+					}
+					if len(terms) == 0 {
+						return nil, fmt.Errorf("没有可复制的条件")
+					}
+					text = formatExpression(terms)
+					break
+				}
 				for _, c := range historyConditions(s, p, a.prefs.Language) {
 					if c.key == target {
 						text = c.label

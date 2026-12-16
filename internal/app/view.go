@@ -20,6 +20,7 @@ func (a *App) view(c *ui.Context) {
 		viewui.InstallTheme(c, *a.theme)
 	}
 	viewui.ConfigureHover(c, a.prefs.HoverModifier)
+	a.advanceHistoryWorkers(c)
 	a.registerGlobalShortcuts(c)
 	a.shellView(c)
 	a.commitMessageView(c)

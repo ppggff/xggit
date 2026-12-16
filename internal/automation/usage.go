@@ -33,7 +33,7 @@ func UsageCommand(name string) string {
 		"repo list", "repo resolve", "repo alias", "repo switch", "page list", "page switch", "page top", "page refresh",
 		"history latest", "history next", "history prev", "history head", "history select", "history list",
 		"commit show", "commit files", "commit open", "branch list", "tag list", "worktree list", "file list", "file next", "file prev", "file select", "file read", "file open", "file blame", "blame read",
-		"diff read", "diff files", "ui state", "ui show", "ui open", "ui result", "ui mark", "ui find", "workspace list", "git read",
+		"diff read", "diff files", "ui state", "ui show", "ui open", "ui result", "ui mark", "ui find", "ui filter", "ui background", "workspace list", "git read",
 		"todo list", "todo show", "todo open", "todo create", "todo reply", "todo update", "receipt get", "author list":
 		return name
 	}

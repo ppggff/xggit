@@ -182,3 +182,35 @@ func foldEligibility(ctx context.Context, layout graph.Layout, commits []gitread
 	}
 	return choices, ctx.Err()
 }
+
+// ReadFindWindow extends the fixed traversal just enough to expose the target.
+// Keep selected commits and only open the folds that cover the requested row.
+func ReadFindWindow(ctx context.Context, idx *gitread.HistoryIndex, start, end int, id string, folds map[string]bool, previous []gitread.Commit) (WindowResult, error) {
+	rows, err := idx.ReadSummaries(ctx, start, end-start, previous)
+	if err != nil {
+		return WindowResult{}, err
+	}
+	pos := idx.Position(id) - start
+	if pos < 0 || pos >= len(rows) || rows[pos].OID != id {
+		return WindowResult{}, fmt.Errorf("定位窗口与原提交不一致")
+	}
+	if rows[pos].SummaryOnly {
+		detail, _, err := idx.Read(ctx, start+pos, 1)
+		if err != nil {
+			return WindowResult{}, err
+		}
+		if len(detail) != 1 || detail[0].OID != id {
+			return WindowResult{}, fmt.Errorf("定位目标信息已变化")
+		}
+		rows[pos] = detail[0]
+	}
+	if len(folds) > 0 {
+		index := graph.NewFoldIndex(rows)
+		for merge := range folds {
+			if index.Foldable(merge)[id] {
+				delete(folds, merge)
+			}
+		}
+	}
+	return (WindowRequest{ShareCommits: true}).layoutWindow(ctx, WindowResult{Commits: rows, Index: idx, Start: start, More: end < idx.Len()}, folds)
+}

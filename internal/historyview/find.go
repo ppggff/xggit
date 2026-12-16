@@ -67,13 +67,17 @@ func (f FindMatcher) decorate(row Row) Row {
 	}
 	row.SubjectMatches = f.ranges(row.Subject)
 	row.AuthorMatches = f.ranges(row.Author)
+	if row.Author != row.Committer {
+		row.CommitterMatches = f.ranges(row.Committer)
+	}
 	row.HashMatches = f.ranges(row.OID)
 	if len(row.SubjectMatches) > 0 && utf8.RuneCountInString(row.Subject[:row.SubjectMatches[0].Start]) <= 28 {
 		return row
 	}
 	for _, field := range []string{row.Subject, row.MessageTooltip, row.Author, row.Committer, row.OID} {
 		if match := f.pattern.FindStringIndex(field); match != nil {
-			return row.withMatch(field, match[0], match[1])
+			row.BodyMatch = field == row.MessageTooltip && len(row.SubjectMatches) == 0
+			return row.withMatch(field, match[0], match[1]).revealHash()
 		}
 	}
 	return row
@@ -81,7 +85,22 @@ func (f FindMatcher) decorate(row Row) Row {
 
 func (row Row) withMatch(field string, start, end int) Row {
 	excerpt, span := viewui.MatchExcerpt(field, viewui.TextRange{Start: start, End: end})
-	row.FindPreview = excerpt + " · " + row.Subject
+	row.FindPreview = excerpt
 	row.FindPreviewMatches = []TextRange{TextRange(span)}
+	return row
+}
+
+func (row Row) revealHash() Row {
+	if len(row.HashMatches) > 0 && row.HashMatches[0].End > len(row.Hash) && len(row.Hash) > 0 {
+		span := row.HashMatches[0]
+		end := min(len(row.OID), span.Start+len(row.Hash))
+		row.Hash = row.OID[span.Start:end]
+		row.HashMatches = []TextRange{{Start: 0, End: min(span.End, end) - span.Start}}
+		if span.Start > 0 {
+			row.Hash = "…" + row.Hash
+			row.HashMatches[0].Start += len("…")
+			row.HashMatches[0].End += len("…")
+		}
+	}
 	return row
 }

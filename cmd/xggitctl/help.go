@@ -17,9 +17,9 @@ func objectHelp(lang string) string {
 ` + text("观察与读取（不切换窗口）", "Observe and read without navigating") + `
   status [--brief] | repo list [--opened] [--include sources]
   repo resolve --path . | page list
-  ui state [--page ID] [--include targets,panels,focus,actions,jobs,find,history,files,diff,comparison]
+  ui state [--page ID] [--include targets,panels,focus,actions,jobs,find,search,history,files,diff,comparison]
            [--selection [--around N] | --visible | --lines N-M [--side old|new]]
-  history list [--ref REV] [--query TEXT] [--unfiltered] [--limit N] [--path PATH] [--follow]
+  history list [--ref REV] [--query TEXT | --expr EXPR] [--unfiltered] [--limit N] [--path PATH] [--follow]
   commit show REV | commit files REV [--parent N] [--stat]
   file list [--rev REV] | file read PATH... [--rev REV | --version index|worktree] [--all]
   file read PATH [--lines N-M] | file read PATH... --offset N --length N [--format hex|base64]
@@ -44,10 +44,24 @@ func objectHelp(lang string) string {
     ` + text("工作区比较需指定 --path，查看整个工作区用 workspace。", "Working comparisons require --path. Use workspace for the whole working tree.") + `
   file select PATH | file next | file prev | file open PATH --rev REV [--line N]
   open URI | ui open URI | ui result OPERATION_ID
-  ui show REF --wait | ui find set --query TEXT | ui find next|previous | ui find mode filter|locate
+  ui show REF --wait
   mark URI [--label TEXT]      ` + text("标记当前展示的文件或差异行", "Mark a line range in the displayed file or diff") + `
   ui mark list | ui mark set --at REF [--label TEXT] | ui mark clear GROUP_ID --revision N
   ` + text("清除时使用 ui mark list 返回的组级 groupId 和 revision。", "Clear a group using its groupId and revision from ui mark list.") + `
+
+` + text("历史搜索（读结果用 history list，下面的操作会改变前台界面）", "History search (read with history list, the following actions change the foreground view)") + `
+  ui state --include search,find --json
+  ui find set --query TEXT | ui find next|previous | ui find mode filter|locate | ui find convert
+  ui find set --expr '/message fix' --wait
+  ui filter set --expr '(/author Alice OR /author Bob) AND NOT /message revert' --wait
+  ui find|filter add --expr EXPR [--join and|or] | replace INDEX --expr TERM
+  ui find|filter remove INDEX | exclude INDEX | join INDEX --join and|or | group FIRST:LAST
+  ui find|filter ungroup GROUP | negate-group GROUP | remove-group GROUP | clear | cancel | retry
+  ui background pause|resume|retry|hide
+  ` + text("set 替换全部条件，add 默认 AND。convert 将定位与原筛选取交集。序号从 0 起，GROUP 取 groups[].target。", "set replaces all terms. add defaults to AND. convert intersects locate with the filter. Use zero-based indices and groups[].target for GROUP.") + `
+  ` + text("历史支持 /all /message /author /committer /hash /ref /path /date /change 和 /regex。括号优先，然后 NOT、AND、OR。", "Use /all /message /author /committer /hash /ref /path /date /change and /regex. Parentheses bind first, then NOT, AND, OR.") + `
+  ` + text("mode 是窗口模式，scope 标明计数范围。在定位中筛选会保留定位，--wait 同时等定位重算。", "mode is the visible editor. scope identifies the count. Filtering keeps locate active. --wait includes the new locate scan.") + `
+  ` + text("ui find 和 ui filter 默认立即返回。--wait 最多等 8 秒，超时后查 ui state --include search，勿重复追加。", "ui find and ui filter return immediately by default. --wait waits up to 8 seconds. On timeout check ui state --include search before any further edits.") + `
 
 ` + text("协作（创建、回复和更新会写入讨论）", "Collaboration (create, reply and update publish changes)") + `
   todo list [--repo ALIAS] [--status open] [--query TEXT] [--limit 1..20] | todo show REF [--source] | todo open REF
@@ -72,10 +86,10 @@ func objectHelp(lang string) string {
   read xggit://other/collab/todos --json
 
 ` + text(`--repo ALIAS|ID|PATH|SSH 指定已登记仓库。跨仓打开前先切仓。
---if-view TOKEN 校验前台，ui find 用 find.viewToken。
+--if-view TOKEN 校验前台，历史搜索操作用 search.viewToken，其他定位用 find.viewToken。
 分页时用原命令加 --cursor NEXT_CURSOR。自动化使用 --json。
 `, `--repo ALIAS|ID|PATH|SSH selects a registered repo. Switch before opening across repos.
---if-view TOKEN checks the foreground. For ui find use find.viewToken.
+--if-view TOKEN checks the foreground. Use search.viewToken for history search actions and find.viewToken for other lists.
 Read nextCursor with the original command and --cursor. Use --json for automation.
 `)
 }

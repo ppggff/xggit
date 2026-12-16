@@ -12,6 +12,13 @@ func (a *App) historyDetails(f *historyFrame, c *ui.Context, v *historyview.Valu
 	s, p := f.owner, f.page
 	var refs *navigationReferences
 	for _, condition := range historyConditions(s, p, c.Locale()) {
+		if condition.key == "text" && p.query.Kind == "组合" {
+			f.termChips(v, p.query.Terms(), false)
+			for _, chip := range v.Conditions[len(v.Conditions)-len(p.query.Terms()):] {
+				v.FilterMenu = append(v.FilterMenu, historyview.MenuItem{Key: chip.Remove.Key, Label: chip.Remove.Label})
+			}
+			continue
+		}
 		target := conditionReference(condition)
 		icon, label, tip := "search", condition.label, condition.label
 		var menus []historyview.MenuItem
@@ -73,14 +80,14 @@ func (a *App) historyDetails(f *historyFrame, c *ui.Context, v *historyview.Valu
 	for _, starred := range []bool{true, false} {
 		for _, record := range records {
 			detail := recordScope(record, c.Locale())
-			if record.Starred != starred || !strings.Contains(strings.ToLower(f.tr(record.Query.Kind)+" "+record.Query.Kind+" "+record.Query.Text+" "+detail), strings.ToLower(p.searchRecords.filter)) {
+			if record.Starred != starred || !strings.Contains(strings.ToLower(f.tr(record.Query.Kind)+" "+record.Query.Kind+" "+record.Query.SearchLabel()+" "+detail), strings.ToLower(p.searchRecords.filter)) {
 				continue
 			}
 			mode, label := "star", "收藏搜索"
 			if record.Starred {
 				mode, label = "unstar", "取消收藏搜索"
 			}
-			v.RecordsList = append(v.RecordsList, historyview.Record{Key: record.ID, Title: f.tr(record.Query.Kind) + " · " + record.Query.Text, Detail: detail, Tooltip: detail, Replay: f.control(f.tr("执行搜索：")+record.Query.Text, "", "search.replay", uiCommandArgs{Target: record.ID}, false, false), Star: f.control(f.tr(label), "star", "search.record.manage", uiCommandArgs{Target: record.ID, Mode: mode}, false, record.Starred), Delete: f.control(f.tr("删除搜索记录"), "trash", "search.record.manage", uiCommandArgs{Target: record.ID, Mode: "delete"}, false, false)})
+			v.RecordsList = append(v.RecordsList, historyview.Record{Key: record.ID, Title: f.tr(record.Query.Kind) + " · " + record.Query.SearchLabel(), Detail: detail, Tooltip: detail, Replay: f.control(f.tr("执行搜索：")+record.Query.SearchLabel(), "", "search.replay", uiCommandArgs{Target: record.ID}, false, false), Star: f.control(f.tr(label), "star", "search.record.manage", uiCommandArgs{Target: record.ID, Mode: mode}, false, record.Starred), Delete: f.control(f.tr("删除搜索记录"), "trash", "search.record.manage", uiCommandArgs{Target: record.ID, Mode: "delete"}, false, false)})
 		}
 	}
 	count := 0

@@ -13,6 +13,10 @@ import (
 // Document has no repository handle or callbacks. Individual edge and commit
 // reads return independent values. It never exposes its backing rows or index.
 type Document struct {
+	locateHits       map[string]struct{}
+	previews         map[string]gitread.Commit
+	blocks           []map[string]gitread.Commit
+	highlights       map[string]*regexp.Regexp
 	layout           graph.Layout
 	byOID            *graph.CommitIndex
 	foldable, folded map[string]bool
@@ -61,6 +65,19 @@ func (d Document) Index(oid string) (int, bool) { return d.byOID.Lookup(oid) }
 func (d Document) OID(i int) string             { return d.layout.Rows[i].Commit.OID }
 func (d Document) Commit(i int) gitread.Commit {
 	c := *d.layout.Rows[i].Commit
+	if c.SummaryOnly {
+		if full, ok := d.previews[c.OID]; ok {
+			c = full
+		}
+	}
+	if c.SummaryOnly {
+		for _, block := range d.blocks {
+			if full, ok := block[c.OID]; ok {
+				c = full
+				break
+			}
+		}
+	}
 	c.Parents = slices.Clone(c.Parents)
 	return c
 }
@@ -101,4 +118,32 @@ func (d Document) FirstMessageMatch(message string) (start, end int) {
 		}
 	}
 	return 0, 0
+}
+
+// WithLocate borrows one immutable scan result. A non-nil empty set
+// suppresses decorations for a pending or empty compound query.
+func (d Document) WithLocate(hits map[string]struct{}, previews map[string]gitread.Commit) Document {
+	d.locateHits, d.previews = hits, previews
+	return d
+}
+func (d Document) Highlight(oid string) bool {
+	if d.locateHits == nil {
+		return true
+	}
+	_, ok := d.locateHits[oid]
+	return ok
+}
+
+// WithSearch borrows immutable blocks. Rendering a frame never rebuilds the graph.
+func (d Document) WithSearch(blocks []map[string]gitread.Commit, match map[string]*regexp.Regexp) Document {
+	d.blocks = slices.Clone(blocks)
+	d.highlights = match
+	d.subject, d.author = match["subject"], match["author"]
+	return d
+}
+func (d Document) FieldMatches(field, value string) [][]int {
+	if m := d.highlights[field]; m != nil {
+		return m.FindAllStringIndex(value, -1)
+	}
+	return nil
 }

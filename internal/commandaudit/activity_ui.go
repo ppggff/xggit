@@ -70,7 +70,7 @@ func activityUISource(r *Report, rel string, file *ast.File) {
 					}
 					if model {
 						shapes := map[string]map[string]string{
-							"Job":      {"Key": "string", "Icon": "string", "Title": "string", "Context": "string", "Cancel": "bool"},
+							"Job":      {"Action": "string", "Key": "string", "Icon": "string", "Title": "string", "Context": "string", "Cancel": "bool"},
 							"Recent":   {"ID": "string", "Icon": "string", "PageKind": "string", "Summary": "string", "Title": "string", "Detail": "string", "Disabled": "string"},
 							"Update":   {"Key": "string", "Text": "string", "Label": "string", "Disabled": "string", "Error": "string", "Progress": "float64", "ShowProgress": "bool", "Busy": "bool", "RestartReady": "bool"},
 							"Values":   {"Identity": "string", "Open": "bool", "Active": "bool", "HasUpdate": "bool", "Motion": "bool", "NoRecentHover": "bool", "Update": "Update", "Font": "string", "FontSize": "float32"},
@@ -121,7 +121,7 @@ func activityUISource(r *Report, rel string, file *ast.File) {
 					if pkg, ok := x.X.(*ast.Ident); ok && aliases[pkg.Name] == "github.com/egoist/mygo/ui" {
 						allowed := []string{"Color", "SVG"}
 						if view {
-							allowed = []string{"Box", "ButtonBase", "Center", "Color", "Column", "Context", "Element", "Hex", "Icon", "Painter", "Popover", "Progress", "Rect", "RoleButton", "Row", "Scroll", "Span", "Text"}
+							allowed = []string{"Box", "Button", "ButtonBase", "Center", "Color", "Column", "Context", "Element", "Hex", "Icon", "Painter", "Popover", "Progress", "Rect", "RoleButton", "Row", "Scroll", "Span", "Text"}
 						}
 						if !slices.Contains(allowed, x.Sel.Name) {
 							r.Violations = append(r.Violations, "activity renderer uses unreviewed SDK entry: "+key)

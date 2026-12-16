@@ -116,6 +116,14 @@ func (a *App) prepareHistoryRead(s *session, p *page, execution *uiCommandExecut
 	}
 	text, kind := historySearchInputs(p)
 	q := gitread.Query{Exact: append([]string(nil), p.query.Exact...), Regexp: historySearchRegexp(p), Filters: append([]gitread.HistoryFilter(nil), h.historyFilters...), Order: p.query.Order, Tips: s.tips(p), Text: text, Kind: kind, Path: p.queryPath, Since: p.since, Until: p.until, Limit: a.historyBatchSize(), Follow: p.follow}
+	if execution != nil && execution.lifecycle != nil && execution.lifecycle.id == "history.search" && execution.lifecycle.inputs != nil {
+		next := execution.lifecycle.inputs.after
+		q.Text, q.Kind, q.Regexp = next.Text, next.Kind, next.Regexp
+		requestedFilter.Query.Text, requestedFilter.Query.Kind, requestedFilter.Query.Regexp = next.Text, next.Kind, next.Regexp
+	}
+	if execution != nil && execution.lifecycle != nil && execution.lifecycle.id == "history.filters.clear" {
+		q.Text, q.Kind, q.Regexp = "", "提交", false
+	}
 	if !p.dynamicReferences() {
 		q.Tips = p.query.Tips
 	}
@@ -247,6 +255,12 @@ func (a *App) beginHistoryRead(plan *historyReadPlan, parent *uiCommandTask) {
 		plan.record, plan.recordPage, plan.recordUndo, plan.advance = false, false, false, false
 	}
 	p := plan.page
+	p.enrich.task.stop()
+	p.resetScan()
+	if plan.expansion == nil {
+		p.historyFindIntent++
+	}
+	p.filterRunning = plan.execution != nil && (plan.execution.result.CommandID == "history.search" || plan.execution.result.CommandID == "history.filters.clear" || plan.execution.result.CommandID == "page.query.retry")
 	var windows *historyread.BranchWindows
 	large := len(plan.owner.refs) >= 128 || p.historyIndex != nil && p.historyIndex.Len() >= historyread.LargeBranchCommits
 	messageSearch := plan.execution != nil && plan.execution.result.CommandID == "history.search" && plan.read.Query.MessageTraversal()
@@ -283,7 +297,10 @@ func (a *App) beginHistoryRead(plan *historyReadPlan, parent *uiCommandTask) {
 	if plan.more && plan.expansion == nil && !p.externalDirty && p.historyStart == 0 {
 		paginationStamp = p.loadedFilter.PaginationStamp(plan.repo, plan.read.Index)
 	}
+	progress := gitread.NewHistoryProgress(len(plan.read.Query.Terms()))
+	p.filterProgress = progress
 	a.runTask(plan.execution, parent, &p.historyJob, plan.repo.Location(), "load-history", plan.resources, discardCanceledRead, func(ctx context.Context) (func(), error) {
+		ctx = progress.WithContext(ctx)
 		var data historyread.WindowResult
 		var err error
 		var next *historyread.PendingWindow

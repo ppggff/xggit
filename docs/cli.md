@@ -78,6 +78,33 @@ Quote addresses in the shell and percent-encode special characters inside path s
 
 Use an `items[].address` from the commit file list as `FILE_ADDRESS`. Continue paged reads with the original command and `--cursor "$CURSOR"` until complete. File and patch pages are bounded by 200 lines and 32 KiB. On `cursor_expired` restart the read. Prefer returned addresses with full commit IDs when revisiting a finding.
 
+## Search history and control the foreground list
+
+Use `history list` for read-only searches. It inherits main history scope, order and filters. `--expr` replaces the text condition. Add `--unfiltered` to start from a fresh scope. `--query` matches literal commit messages and cannot be combined with `--expr`. Check `total` and `complete`, then pass `--cursor NEXT_CURSOR` with the original options. Only the first two examples below are read-only.
+
+```sh
+xggitctl history list --expr '(/author Alice OR /author Bob) AND /message fix' --json
+xggitctl ui state --include search,find --json
+xggitctl ui find set --expr '/message fix' --wait --json
+xggitctl ui find next --wait --json
+xggitctl ui find convert --wait --json
+xggitctl ui filter set --expr '/author Alice' --wait --json
+xggitctl ui filter add --expr '/author Bob' --join or --wait --json
+xggitctl ui filter group 0:1 --wait --json
+xggitctl ui filter replace 1 --expr '/author Carol' --wait --json
+xggitctl ui filter join 1 --join and --wait --json
+xggitctl ui filter remove 1 --wait --json
+xggitctl ui filter clear --wait --json
+```
+
+- Fields are `/all`, `/message` (including bodies), `/author`, `/committer`, `/hash`, `/ref`, `/path`, `/date` and `/change`. Try `/date 2026-01-01..2026-01-31 AND NOT /regex /message "^Merge"`. Precedence is parentheses, NOT, AND, OR. Slash equivalents are `/(`, `/)`, `/not`, `/and` and `/or`. Double-quote literal operators. UI input is limited to one line of 2048 bytes.
+- `ui find` searches the filtered list without changing commit selection. Use `next` or `previous` to move and `convert` to intersect with the filter and return to filter mode. `ui find set --query TEXT` matches literal text across fields. An empty string clears it. Todo and comparison lists retain literal search, movement and mode switches.
+- `ui filter` and `ui find` have separate conditions. `set --expr` replaces all, `add --expr` joins whole expressions with AND by default or OR with `--join or`. `clear` resets that scope. Filter set and clear reset extra dates and paths while preserving the file history path. Use the latest `search.viewToken` with `--if-view TOKEN`. Recheck the view on `view_changed`.
+- Use zero-based `terms[].index` from `search.filter` or `search.locate`. `join` sets the preceding operator. `exclude` toggles one term. `replace` preserves its join, negation and groups. `group FIRST:LAST` accepts inclusive nested ranges. Pass the latest `groups[].target` to `ungroup`, `negate-group` or `remove-group`. Hit position `currentIndex` is one-based with zero for no current hit.
+- The response field `mode` names the visible editor and `scope` names the operation. Filtering while locating returns `mode=locate`, `scope=filter` and a filtered `matchCount`. With `--wait`, the token follows the new locate scan. Check `locateStatus` and `ui state --include search` for locate status and counts.
+- Search actions return immediately by default. `--wait` waits up to eight seconds. Check the relevant `status` for `complete` before interpreting counts. Filter actions report `matchCount=-1` while pending or when `window.totalKnown` is false. Timeout leaves work running. Check `ui state --include search` before further changes. Pending filters appear under `requested` alongside applied terms. Use `ui find cancel` or `ui filter cancel`, then `retry` on that scope when `canRetry` is true.
+- `search.background` reports independent metadata progress, retry times and available action. Use `ui background pause|resume|retry|hide`. Pause applies to this repository session. Hide only dismisses the floating status. Searches proceed independently.
+
 ## Check complete files and working changes
 
 ```sh

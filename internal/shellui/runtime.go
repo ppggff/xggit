@@ -436,6 +436,11 @@ func RenderStatus(c *ui.Context, v shellview.Status) Report {
 			if v.ProgressLabel != "" {
 				ui.Row(c.Key("task-progress")).MinWidth(0).Shrink(1).Height(26).Padding(0, 7).Gap(6).Radius(6).AlignItems(ui.Center).Background(c.Theme().Surface).Border(1, c.Theme().Border).Children(func() {
 					ui.Text(c, v.ProgressLabel).TextColor(c.Theme().TextMuted).SingleLine().Ellipsis("…").MinWidth(0).Shrink(1).Tooltip(v.ProgressLabel)
+					for _, action := range []shellview.Control{v.Background, v.HideProgress} {
+						if action.Key != "" && ui.Button(c.Key(action.Key), action.Label).Tooltip(action.Tooltip).Height(22).Shrink(0).Clicked() {
+							emit(&report, action.Key, "button")
+						}
+					}
 					if v.Cancel.Key != "" && ui.Button(c.Key(v.Cancel.Key), v.Cancel.Label).Tooltip(v.Cancel.Tooltip).Height(22).Shrink(0).Clicked() {
 						emit(&report, v.Cancel.Key, "button")
 					}

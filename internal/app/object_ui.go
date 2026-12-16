@@ -384,7 +384,10 @@ func objectFileAddress(repo objectRepo, p *page, path string) string {
 	return ""
 }
 func objectHistory(p *page) objectData {
-	return objectData{"window": historyWindow(p), "scope": pageReferenceScopeState(p), "order": p.query.Order, "filters": p.query.Filters, "path": p.query.Path, "text": p.query.Text, "selectionCount": p.selected.Len(), "cursor": p.commit.OID, "rows": len(p.graph.Rows)}
+	out := cliFilterDescription(p.query)
+	out["window"], out["scope"], out["order"] = historyWindow(p), pageReferenceScopeState(p), p.query.Order
+	out["selectionCount"], out["cursor"], out["rows"] = p.selected.Len(), p.commit.OID, len(p.graph.Rows)
+	return out
 }
 
 func objectBody(out objectData, p *page, repo objectRepo, t address.Address, region string, around int) error {

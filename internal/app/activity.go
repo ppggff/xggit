@@ -3,6 +3,7 @@ package app
 import (
 	"path/filepath"
 	"strings"
+	"time"
 
 	"xggit/internal/activityui"
 	"xggit/internal/buildinfo"
@@ -16,6 +17,7 @@ type activityRuntime struct {
 	view          *activityui.Runtime
 }
 type UIActivityJob struct {
+	Action     string            `json:"action,omitempty"`
 	Identity   string            `json:"identity"`
 	Icon       string            `json:"icon"`
 	Name       string            `json:"name"`
@@ -128,6 +130,18 @@ func (a *App) activityJobsFor(refs []commandJobRef) []UIActivityJob {
 			context = strings.TrimPrefix(context+" · "+titlePart, " · ")
 		}
 		out = append(out, UIActivityJob{Identity: a.activityJobIdentity(ref), Icon: activityJobIcon(name), Name: name, Owner: owner, Title: a.tr(title), Generation: ref.job.seq, Context: context, Cancel: a.taskCancelRequest(ref)})
+	}
+	for _, s := range a.sessions.All() {
+		if s.repo == nil || s.unavailable != nil {
+			continue
+		}
+		for _, p := range s.pages.All() {
+			b := &p.enrich
+			if label, action, mode := b.status(s, time.Now(), a.prefs.Language); label != "" && b.index == p.historyIndex {
+				req := a.backgroundRequest(s, p, mode)
+				out = append(out, UIActivityJob{Identity: preferenceKey([]any{p.id, b.version, mode}), Icon: "refresh", Name: "history-enrich", Owner: p.id, Title: label, Context: repoName(s) + " · " + p.title + " " + b.failure, Generation: b.version, Cancel: &req, Action: action})
+			}
+		}
 	}
 	return out
 }

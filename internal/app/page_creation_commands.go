@@ -271,6 +271,9 @@ func (a *App) searchRecordStates(s *session) ([]UISearchRecordState, int) {
 }
 
 func (a *App) historySearchCreatesPage(args uiCommandArgs) bool {
+	if args.Mode != "" {
+		return false
+	}
 	if args.Kind != "" {
 		return commandSearchKind(args.Kind) == "版本代码"
 	}

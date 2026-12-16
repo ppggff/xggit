@@ -54,7 +54,7 @@ func DecodeObject(b []byte) (ObjectRequest, address.Address, error) {
 	}
 	for _, v := range r.Include {
 		switch v {
-		case "targets", "panels", "focus", "actions", "jobs", "find", "history", "files", "comparison", "diff":
+		case "targets", "panels", "focus", "actions", "jobs", "find", "search", "history", "files", "comparison", "diff":
 		default:
 			return r, a, bad
 		}
@@ -154,7 +154,10 @@ func (r ObjectRequest) validateAddress(a address.Address) error {
 	case "git":
 		switch kind {
 		case "commits":
-			allowed = append(allowed, "ref", "path", "query", "follow", "unfiltered")
+			if a.Get("expr") != "" && a.Get("query") != "" {
+				return bad
+			}
+			allowed = append(allowed, "ref", "path", "query", "expr", "follow", "unfiltered")
 			if a.Get("follow") != "" && a.Get("path") == "" {
 				return bad
 			}

@@ -222,36 +222,40 @@ func (p *pane) toolbar(c *ui.Context, v historyview.Values, width float32) {
 			Label(p.frame.Text("搜索模式") + " · " + mode)
 		style := p.frame.Style()
 		group := viewui.SearchFieldGroup(c.Key("search-group"), viewui.TextDecoration{Decorated: style.InputDecorated, Border: style.InputBorder})
-		group.Children(func() {
-			if !v.LocateMode && !v.LocalSearch && v.Kind != "" && v.Kind != "commit" {
-				label := v.Kind
-				for _, kind := range v.Kinds {
-					if kind.ID == v.Kind {
-						label = kind.Label
-					}
-				}
-				if ui.Button(c.Key("clear-kind"), label+" ×").Height(viewui.SearchFieldButtonHeight).Label(p.frame.Text("恢复综合搜索")).Tooltip(p.frame.Text("移除类型，保留搜索草稿")).Clicked() {
+		group.Background(c.Theme().Surface).Children(func() {
+			if !v.LocalSearch && len(v.Kinds) > 0 {
+				p.searchKinds(c, v)
+			}
+			if !v.LocalSearch && v.Kind != "" && v.Kind != "commit" {
+				if ui.Button(c.Key("clear-kind"), "×").Padding(1, 3).Height(viewui.SearchFieldButtonHeight).Label(p.frame.Text("恢复综合搜索")).Tooltip(p.frame.Text("移除类型，保留搜索草稿")).Clicked() {
 					p.action(v, historyview.Edit, "", "kind", "commit", "", "button", false)
 				}
+			}
+			if !v.LocalSearch {
+				ui.Box(c).Width(1).Height(14).Background(c.Theme().Border)
 			}
 			scope := v.Scope
 			if v.LocateMode || v.LocalSearch {
 				scope = v.FindScope
 			}
-			if len(v.Conditions) == 1 && v.Conditions[0].Applied && (v.Kind == "" || v.Kind == "commit") {
-				ui.Text(c, p.frame.Text("提交")).FontSize(11).TextColor(c.Theme().TextMuted).Shrink(0).Tooltip(v.Conditions[0].Tooltip).ContextMenu(func(m *ui.Menu) { p.menuItems(m, v, v.Conditions[0].Menu) })
-			}
+
 			input := p.textField(c, v, "query", v.Query).Description(scope).Grow(1).Shrink(1).Border(0, c.Theme().Border).Radius(0)
 			if input.FocusVisible() {
 				group.Border(1, c.Theme().Focus)
 			}
-			if !v.LocateMode && !v.LocalSearch {
-				p.searchKinds(c, v)
+			if v.SyntaxHint != "" {
+				ui.Text(c, v.SyntaxHint).FontSize(11).TextColor(c.Theme().TextMuted).SingleLine().Ellipsis("…").MinWidth(0).Shrink(1).Tooltip(v.SyntaxHint)
+			} else if v.Progress != "" {
+				ui.Text(c, v.Progress).FontSize(11).TextColor(c.Theme().TextMuted).SingleLine().Ellipsis("…").MinWidth(0).Shrink(1).Tooltip(v.ProgressAction.Tooltip)
+				p.control(c, v, v.ProgressAction).Height(viewui.SearchFieldButtonHeight)
+			}
+			if v.Pin.Key != "" {
+				p.control(c, v, v.Pin).Height(viewui.SearchFieldButtonHeight)
 			}
 			if v.Query.Value != "" {
 				p.control(c, v, v.ClearQuery)
 			}
-			if !v.LocateMode && !v.LocalSearch && v.ShowRegexp {
+			if !v.LocalSearch && v.ShowRegexp {
 				p.control(c, v, v.RegexpControl)
 			}
 			if !v.LocateMode && !v.LocalSearch && v.CodeRevision != "" {
@@ -438,17 +442,30 @@ func (p *pane) clearField(c *ui.Context, v historyview.Values, name string) {
 	}
 }
 func (p *pane) conditions(c *ui.Context, v historyview.Values, width float32) {
+	const height = viewui.SearchFieldButtonHeight
 	ui.Scroll(c).TrackScroll(&p.conditionScroll).FillWidth().MinWidth(0).MaxHeight(90).Label(p.frame.Text("当前筛选条件")).Children(func() {
-		ui.Row(c).FillWidth().Wrap().Gap(4).Padding(2, 5).Children(func() {
+		ui.Row(c).FillWidth().Wrap().AlignItems(ui.Center).Gap(4).Padding(2, 5).Children(func() {
 			seen := false
 			for _, condition := range v.Conditions {
+				if join := condition.Join; join.Key != "" {
+					p.logicText(c, v, join.Key, join.Label, join.Tooltip, 0, false, nil)
+				} else if condition.Prefix != "" {
+					ui.Text(c, condition.Prefix).FontSize(11).TextColor(c.Theme().TextMuted)
+				}
+				for _, g := range condition.OpenGroups {
+					p.logicText(c, v, g.Key, g.Label, p.frame.Text("选择分组，右键编辑"), g.Depth, g.Active, g.Menu)
+				}
 				if condition.Alternative {
 					if seen {
-						ui.Text(c, p.frame.Text("或")).FontSize(10).TextColor(c.Theme().TextMuted).Padding(3, 1)
+						ui.Text(c, "OR").FontSize(11).TextColor(c.Theme().TextMuted)
 					}
 					seen = true
 				}
-				ui.Row(c).MinWidth(0).MaxWidth(max(float32(100), width-12)).Gap(0).AlignItems(ui.Center).Radius(3).Background(c.Theme().Surface).Children(func() {
+				fill := c.Theme().Surface
+				if condition.Highlighted {
+					fill = fill.Mix(c.Theme().Accent, .22)
+				}
+				ui.Row(c).Height(height).MinWidth(0).MaxWidth(max(float32(100), width-12)).Gap(0).AlignItems(ui.Center).Radius(3).Background(fill).Children(func() {
 					b := ui.ButtonBase(c.Key(condition.Key)).Role(ui.RoleButton).Label(condition.Accessible).MinWidth(0).MaxWidth(max(float32(60), width-34)).Shrink(1).Padding(3, 6).Gap(4).Radius(3).Tooltip(condition.Tooltip).ContextMenu(func(m *ui.Menu) { p.menuItems(m, v, condition.Menu) })
 					if b.Hovered() || b.FocusVisible() {
 						b.Background(c.Theme().SurfaceHover)
@@ -465,11 +482,52 @@ func (p *pane) conditions(c *ui.Context, v historyview.Values, width float32) {
 						ui.Text(c, label).FontSize(11).SingleLine().Ellipsis("…").MinWidth(0).Shrink(1)
 					})
 					if b.Clicked() {
-						p.action(v, historyview.Button, condition.Key, "", "", "", "button", false)
+						key := condition.Key
+						if b.ClickModifiers()&ui.Shift != 0 && condition.Mark != "" {
+							key = condition.Mark
+						}
+						p.action(v, historyview.Button, key, "", "", "", "button", false)
 					}
 					p.control(c, v, condition.Remove)
 				})
+				for _, g := range condition.CloseGroups {
+					p.logicText(c, v, g.Key, g.Label, p.frame.Text("选择分组，右键编辑"), g.Depth, g.Active, g.Menu)
+				}
 			}
 		})
 	})
+}
+
+// Plain, muted text. The invisible hit region keeps keyboard access and
+// centers the glyph on the same line as the adjacent 22-point chips.
+func (p *pane) logicText(c *ui.Context, v historyview.Values, key, label, tip string, level int, active bool, menu []historyview.MenuItem) {
+	hit := ui.ButtonBase(c.Key(key+":"+label)).Role(ui.RoleButton).Label(label).Height(viewui.SearchFieldButtonHeight).AlignItems(ui.Center).Justify(ui.Center).Padding(0, 2).Shrink(0).Tooltip(tip)
+	if len(menu) > 0 {
+		hit.ContextMenu(func(m *ui.Menu) { p.menuItems(m, v, menu) })
+	}
+	ink := c.Theme().TextMuted
+	size := float32(11)
+	if level != 0 {
+		size = 14
+		if level%3 == 2 {
+			ink = ink.Mix(c.Theme().Accent, .55)
+		}
+		if level%3 == 0 {
+			ink = ink.Mix(c.Theme().Success, .55)
+		}
+	}
+	if active {
+		ink = c.Theme().Accent
+	} else if hit.Hovered() || hit.FocusVisible() {
+		ink = ink.Mix(c.Theme().Text, .35)
+	}
+	hit.Children(func() {
+		text := ui.Text(c, label).FontSize(size).TextColor(ink).SingleLine().PassThrough()
+		if level != 0 {
+			text.Margin(-1, 0, 1, 0)
+		}
+	})
+	if hit.Clicked() {
+		p.action(v, historyview.Button, key, "", "", "", "button", false)
+	}
 }

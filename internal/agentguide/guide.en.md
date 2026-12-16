@@ -9,4 +9,12 @@ Commands omit xggitctl and its instance options. Keep the same host, executable 
 
 5. Local feedback. Only if status shows feedback.enabled=true, report distinct CLI gaps, confusing or unexpected behavior, inefficiency or unclear help once each after the task. See feedback --help and use feedback send. Omit repository data and secrets. Skip smooth runs, typos and ordinary repository issues. Continue if reporting fails.
 
+## History search
+
+- For a read-only search use history list --expr '(/author Alice OR /author Bob) AND /message fix' --json. /message includes bodies. Main history supplies the scope. Use --unfiltered for a fresh scope and follow nextCursor.
+- Only change the view when asked. Run ui state --include search,find --json and pass the latest search.viewToken as --if-view TOKEN. Use ui find set --expr '/message fix' --wait then ui find next --wait to move between hits. Use history select REV to select a commit. ui filter set --expr '/author Alice' --wait changes the list.
+- set replaces all terms. ui filter add --expr '/author Bob' --join or --wait appends. AND is the default. Precedence is parentheses, NOT, AND, OR. Both ui find and ui filter support replace, remove, join, exclude, group, ungroup, negate-group, remove-group and clear. Use zero-based terms[].index or groups[].target. ui find convert intersects locate with the filter.
+- mode identifies the visible editor and scope identifies what matchCount counts. ui filter preserves active locate. Use --wait for the new scan, check locateStatus and use the returned viewToken for the next edit.
+- Only interpret counts when search.locate or search.filter has status complete. After timeout check state without replaying the command. On view_changed verify the page again. Use cancel or retry on the relevant mode. search.background tracks metadata separately. ui background pause|resume|retry|hide controls only that work.
+
 See xggitctl --help for commands.

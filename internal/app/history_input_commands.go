@@ -28,6 +28,17 @@ func prepareHistoryInputs(id string, args uiCommandArgs, p *page) (*historyInput
 	switch id {
 	case "history.search":
 		change.Mode = "search"
+		if args.Mode == "" && args.Query == nil && args.Kind == "" && expressionDraft(commandSearchKindID(p.queryKind), p.queryText, p.searchRegexp) {
+			args.Mode = "append"
+		}
+		if args.Mode != "" {
+			text, kind, err := filterTermChange(p, args)
+			if err != nil {
+				return nil, err
+			}
+			change.Text, change.Kind, change.TextSet, change.KindSet, change.RegexpSet = text, kind, true, true, true
+			break
+		}
 		if args.Query != nil {
 			change.Text, change.TextSet = *args.Query, true
 		}
@@ -49,9 +60,26 @@ func prepareHistoryInputs(id string, args uiCommandArgs, p *page) (*historyInput
 		return nil, fmt.Errorf("当前页面不支持历史筛选")
 	}
 	before := historyInputSnapshot(p)
-	after, err := historyread.PrepareInputs(before, change)
+	if id == "history.search" && args.Mode == "" && args.Query != nil && args.Kind == "" && before.Kind == gitread.ExpressionKind {
+		change.Kind, change.KindSet = "提交", true
+	}
+	base := before
+	if id == "history.search" && args.Mode == "set" {
+		base = historyread.Inputs{}
+	}
+	after, err := historyread.PrepareInputs(base, change)
+	if p.kind == "file" && (id == "history.filters.clear" || id == "history.search" && args.Mode == "set") {
+		after.Path = p.query.Path
+	}
 	if err != nil {
 		return nil, err
+	}
+	switch after.Kind {
+	case "文件路径", "日期范围", "提交 ID", "分支或标签":
+		if after.Text != "" {
+			after.Text = gitread.EncodeTerms([]gitread.HistoryTerm{{Kind: after.Kind, Text: after.Text, Regexp: after.Regexp}})
+			after.Kind, after.Regexp = gitread.ExpressionKind, false
+		}
 	}
 	return &historyInputIntent{before: before, after: after}, nil
 }
@@ -70,6 +98,12 @@ func (a *App) applyHistoryInputs(e *uiCommandExecution) error {
 	if *b.HistoryInputs != *z.HistoryInputs {
 		if !a.publishReadModel(e, "history.inputs.applied", b, z, func() {
 			p.queryText, p.queryKind, p.searchRegexp = next.Text, next.Kind, next.Regexp
+			p.editingTerm = ""
+			p.termSelection = termSelection{}
+			if v.args.Mode == "convert" {
+				p.historyFind.Enabled = false
+				p.historyFindRevision++
+			}
 			p.queryPath, p.since, p.until = next.Path, next.Since, next.Until
 			p.historyFilters, p.filterDraft = slices.Clone(next.Filters), next.Draft
 		}) {
@@ -88,6 +122,7 @@ func (a *App) applyHistoryInputs(e *uiCommandExecution) error {
 		return nil
 	}
 	p.recordSearch = v.id == "history.search"
+
 	a.history(v.owner, p, false)
 	return nil
 }

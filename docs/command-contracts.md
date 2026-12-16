@@ -125,6 +125,7 @@
 | files.scope | files | resolved-target | none | files | file-reading | reading |
 | git.configure | execution-configuration | foreground | none | execution-configuration | execution-configuration | execution-configuration |
 | git.probe | execution-configuration | foreground | none | execution-configuration | execution-configuration | execution-configuration |
+| history.background | read-lifecycle | resolved-target | none | reading-presentation | history | reading |
 | history.columns | read-lifecycle | explicit-or-foreground | none | base | tab-layout | reading |
 | history.condition.remove | read-lifecycle | explicit-or-foreground | condition | base | history | reading |
 | history.filter.add | read-lifecycle | explicit-or-foreground | filter | history-input | history | reading |

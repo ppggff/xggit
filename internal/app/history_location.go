@@ -90,6 +90,9 @@ func (a *App) resolveSidebarLocation(args uiCommandArgs) (*historyLocationIntent
 }
 
 func (a *App) resolveSearchLocation(args uiCommandArgs) (*historyLocationIntent, error) {
+	if args.Mode != "" {
+		return nil, nil
+	}
 	s, p, err := a.commandOwnerPage(args, func(p *page) bool { return p != nil })
 	if err != nil {
 		return nil, err

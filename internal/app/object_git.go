@@ -189,8 +189,16 @@ func (p *objectGitPlan) read(ctx context.Context) (objectData, error) {
 		}
 		if v := t.Get("query"); v != "" {
 			q.Text = v
-			q.Kind = "提交信息"
+			q.Kind, q.Regexp = "提交信息", false
 		}
+		if v := t.Get("expr"); v != "" {
+			ts, err := parseHistoryExpression(v, nil)
+			if err != nil {
+				return nil, err
+			}
+			q.Kind, q.Text, q.Regexp = gitread.ExpressionKind, gitread.EncodeTerms(ts), false
+		}
+		data["filter"] = cliFilterDescription(q)
 		if len(q.Tips) == 0 {
 			data["items"] = []string{}
 			data["complete"] = true

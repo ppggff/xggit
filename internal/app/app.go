@@ -295,6 +295,7 @@ type App struct {
 	closing           bool
 }
 type session struct {
+	enrichmentPaused        bool
 	branchWindows           *historyread.BranchWindows
 	mergeChanges            *gitread.MergeChanges
 	external                *externalRepository

@@ -49,7 +49,7 @@ type commandKernelPresentation struct {
 
 func readingPresentationCommand(id string) bool {
 	switch id {
-	case "search.columns", "blame.columns", "files.columns", "history.columns", "ui.focus", "diff.context", "diff.expand", "markdown.diagram", "layout.resize", "layout.reset", "editor.configure", "layout.panel", "layout.detail", "file.view", "search.input", "history.find", "page.top", "image.zoom", "markdown.toc", "diff.navigate":
+	case "search.columns", "blame.columns", "files.columns", "history.columns", "ui.focus", "diff.context", "diff.expand", "markdown.diagram", "layout.resize", "layout.reset", "editor.configure", "layout.panel", "layout.detail", "file.view", "search.input", "history.background", "history.find", "page.top", "image.zoom", "markdown.toc", "diff.navigate":
 		return true
 	}
 	return false
@@ -563,6 +563,8 @@ func (a *App) readingPresentationPlan(id string, args uiCommandArgs, p *page) (b
 		}
 	case "search.input":
 		return a.searchInputPlan(p, args)
+	case "history.background":
+		return p.backgroundPlan(a.sessionForPage(p), args)
 	case "history.find":
 		return p.historyFindPlan(args)
 	case "page.top":
@@ -577,6 +579,37 @@ func (a *App) searchInputPlan(p *page, args uiCommandArgs) (before, after comman
 		return
 	}
 	field := args.Target
+	if hasHistory(p) && (strings.HasPrefix(field, "mark:") || strings.HasPrefix(field, "pair:")) {
+		selection, e := p.selectTerms(field)
+		if e != nil {
+			err = e
+			return
+		}
+		before = textPresentation("history-term-selection", "range", p.termSelection.token())
+		after = textPresentation("history-term-selection", "range", selection.token())
+		swap = func() { p.termSelection = selection }
+		return
+	}
+	if strings.HasPrefix(field, "term:") && hasHistory(p) {
+		terms := p.query.Terms()
+		target := strings.TrimPrefix(field, "term:")
+		i, e := termIndex(target, len(terms))
+		if e != nil {
+			err = e
+			return
+		}
+		term := terms[i]
+		before = textPresentation("search-input", "text", p.queryText)
+		after = textPresentation("search-input", "text", term.Text)
+		after.Serial = p.historyFocusSerial + 1
+		swap = func() {
+			p.queryText, p.queryKind, p.searchRegexp = term.Text, term.Kind, term.Regexp
+			p.editingTerm = target
+			p.conditionFocus = "text"
+			p.historyFocusSerial++
+		}
+		return
+	}
 	if field == "" {
 		field = "text"
 	}
@@ -600,6 +633,11 @@ func (a *App) searchInputPlan(p *page, args uiCommandArgs) (before, after comman
 		text := p.queryText
 		kind := p.queryKind
 		regexp := p.searchRegexp
+		if kind == gitread.ExpressionKind {
+			text, kind, regexp = "", "提交", false
+			after = textPresentation("search-input", "text", "")
+			after.Value = "commit"
+		}
 		if args.Query != nil {
 			text = *args.Query
 			v := textPresentation("search-input", "text", text)
@@ -607,13 +645,22 @@ func (a *App) searchInputPlan(p *page, args uiCommandArgs) (before, after comman
 		}
 		if args.Kind != "" {
 			kind = commandSearchKind(args.Kind)
+			if args.Kind == "date" || args.Kind == "path" {
+				regexp = false
+				after.Regexp = false
+			}
 			after.Value = args.Kind
 		}
 		if args.Regexp != nil {
 			regexp = *args.Regexp
 			after.Regexp = regexp
 		}
-		swap = func() { p.queryText, p.queryKind, p.searchRegexp = text, kind, regexp }
+		swap = func() {
+			p.queryText, p.queryKind, p.searchRegexp = text, kind, regexp
+			if args.Query != nil && text == "" {
+				p.editingTerm = ""
+			}
+		}
 		return
 	}
 	if field == "search-records" && args.Query != nil {
@@ -844,7 +891,7 @@ func (a *App) readingPresentationAvailability(id string, p *page) string {
 		}
 	case "page.top":
 		return p.pageListTopDisabled()
-	case "history.find":
+	case "history.background", "history.find":
 		if !p.hasCommitTable() {
 			return "当前页面没有历史列表"
 		}

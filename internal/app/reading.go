@@ -236,7 +236,7 @@ func historyConditions(s *session, p *page, locale ...string) []historyCondition
 		}
 	}
 	if p.query.Text != "" {
-		label := t(p.query.Kind) + t("：") + p.query.Text
+		label := t(p.query.Kind) + t("：") + p.query.SearchLabel()
 		if p.query.Regexp {
 			label = t("正则 · ") + label
 		}

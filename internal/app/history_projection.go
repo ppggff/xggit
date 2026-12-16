@@ -54,7 +54,7 @@ func (a *App) historyFrameToken(s *session, p *page) string {
 	return a.historyFrameTokenForMenu(s, p, a.navigationMenuToken(s))
 }
 func (a *App) historyFrameTokenForMenu(s *session, p *page, menuToken string) string {
-	return preferenceKey([]any{a.historyScene(s, p), menuToken, historyProjectionToken(p), historySelectionToken(p), captureInputs(p), p.failedQuery, p.historyJob.seq, p.historyJob.busy, p.historyJob.err, a.exportJob.seq, a.exportJob.busy, a.prefs.HashLength, a.prefs.GraphLaneSpacing, a.prefs.Searches[recordKey(p.repo)], p.searchRecords, p.onlyFile, p.follow, p.historyReadingVersion, p.historyGraphReadingVersion, p.historyConditionReadingVersion, a.tabLayouts[p.kind].revision, p.comparison, p.comparisonOnly, p.comparisonHistoryObservation()})
+	return preferenceKey([]any{a.historyScene(s, p), menuToken, historyProjectionToken(p), historySelectionToken(p), captureInputs(p), p.failedQuery, p.historyJob.seq, p.editingTerm, p.termSelection.token(), p.scan.ready, p.scan.failure, p.scan.stopped, p.scan.task.seq, p.historyJob.busy, p.historyJob.err, a.exportJob.seq, a.exportJob.busy, a.prefs.HashLength, a.prefs.GraphLaneSpacing, a.prefs.Searches[recordKey(p.repo)], p.searchRecords, p.onlyFile, p.follow, p.historyReadingVersion, p.historyGraphReadingVersion, p.historyConditionReadingVersion, a.tabLayouts[p.kind].revision, p.comparison, p.comparisonOnly, p.comparisonHistoryObservation()})
 }
 func historyMenuValues(items []navigationview.MenuItem) []historyview.MenuItem {
 	out := make([]historyview.MenuItem, len(items))
@@ -177,7 +177,7 @@ func (a *App) projectHistory(c *ui.Context, s *session, p *page) historyFrame {
 	if v.FocusField == "text" {
 		v.FocusField = "query"
 	}
-	v.Query = field("query", p.queryText, "历史搜索", "搜索提交、作者、日期、ID、分支…")
+	v.Query = field("query", p.queryText, "历史搜索", "输入搜索内容，按 / 选择类型…")
 	list := p.historyListProjection()
 	findState := *p.activeHistoryFind()
 	v.LocateMode, v.LocalSearch = findState.Enabled, list.mode != ""
@@ -196,8 +196,17 @@ func (a *App) projectHistory(c *ui.Context, s *session, p *page) historyFrame {
 	v.Since = field("since", p.filterDraft.Since, "起始日期", "起始日期")
 	v.Until = field("until", p.filterDraft.Until, "结束日期", "结束日期")
 	v.RecordFilter = field("search-records", p.searchRecords.filter, "筛选搜索记录", "筛选搜索记录…")
-	for _, kind := range []string{"提交", "提交信息", "作者", "提交者", "代码变更", "提交 ID / 引用", "版本代码"} {
-		v.Kinds = append(v.Kinds, historyview.Choice{ID: commandSearchKindID(kind), Label: f.tr(kind)})
+	for _, kind := range []string{"提交", "提交信息", "作者", "提交者", "提交 ID", "分支或标签", "文件路径", "日期范围", "代码变更", "提交 ID / 引用", "版本代码"} {
+		if v.LocateMode && (kind == "提交 ID / 引用" || kind == "版本代码") {
+			continue
+		}
+		label := kind
+		if kind == "提交" {
+			label = "综合"
+		} else if kind == "提交 ID / 引用" {
+			label = "跳转"
+		}
+		v.Kinds = append(v.Kinds, historyview.Choice{ID: commandSearchKindID(kind), Label: f.tr(label)})
 	}
 	v.Selected = slices.Collect(p.selected.All())
 	slices.Sort(v.Selected)
@@ -221,8 +230,8 @@ func (a *App) projectHistory(c *ui.Context, s *session, p *page) historyFrame {
 	find := p.findInHistoryList(list, findState)
 	display := p.filteredHistoryList(list, findState, find)
 	if v.LocateMode || v.LocalSearch {
-		v.FindScope = f.tr("在已加载且展开的提交中定位")
-		v.Query = field("query", findState.Query, "定位历史匹配项", "在已加载提交中定位…")
+		v.FindScope = f.tr("在当前筛选范围内定位，含折叠和未显示的提交")
+		v.Query = field("query", findState.Query, "定位历史匹配项", "输入定位词，按 / 选择类型…")
 		v.Query.Lifetime += "/locate"
 		if v.LocalSearch {
 			v.FindScope = f.tr("搜索当前比较列表")
@@ -237,19 +246,24 @@ func (a *App) projectHistory(c *ui.Context, s *session, p *page) historyFrame {
 			v.Reading.RevealIndex = -1
 			if index > 0 {
 				v.Reading.RevealIndex = find.hits[index-1].row
+				if !v.LocalSearch {
+					if current, ok := historyProjection(p).index.Lookup(findState.Current); ok {
+						v.Reading.RevealIndex = current
+					}
+				}
 				if v.LocalSearch && !v.LocateMode {
 					v.Reading.RevealIndex = index - 1
 				}
 			}
 		}
-		if strings.TrimSpace(findState.Query) != "" {
+		if strings.TrimSpace(findState.Query) != "" || findState.Pinned != "" {
 			v.FindStatus = fmt.Sprintf("%d / %d", index, count)
 			if index == 0 {
 				v.FindStatus = fmt.Sprintf(f.tr("%d 处"), count)
 			}
 			if count == 0 {
 				v.FindStatus = f.tr("无匹配")
-				if !v.LocalSearch {
+				if !v.LocalSearch && p.historyIndex == nil {
 					if len(p.graph.Rows) < len(p.commits) {
 						v.FindStatus = f.tr("可见提交中无匹配")
 					} else if p.more || p.historyStart > 0 {
@@ -259,8 +273,9 @@ func (a *App) projectHistory(c *ui.Context, s *session, p *page) historyFrame {
 			}
 		}
 		v.ClearQuery = f.control(f.tr("清除定位词"), "close", "history.find", uiCommandArgs{Query: uiText("")}, false, false)
-		v.Search = f.control(f.tr("下一个命中"), "down", "history.find", uiCommandArgs{Direction: "next"}, count == 0, false)
-		v.Navigation = []historyview.Control{f.control(f.tr("上一个命中"), "up", "history.find", uiCommandArgs{Direction: "previous"}, count == 0, false)}
+		canStep := count > 0 || !v.LocalSearch && p.historyIndex != nil && !p.scan.ready && p.scan.failure == "" && !p.scan.stopped && len(findTerms(findState)) > 0
+		v.Search = f.control(f.tr("下一个命中"), "down", "history.find", uiCommandArgs{Direction: "next"}, !canStep, false)
+		v.Navigation = []historyview.Control{f.control(f.tr("上一个命中"), "up", "history.find", uiCommandArgs{Direction: "previous"}, !canStep, false)}
 	} else if p.query.Text != "" || len(p.query.Exact) > 0 {
 		v.Navigation = []historyview.Control{f.control(f.tr("上一个搜索结果"), "up", "search.navigate", uiCommandArgs{Direction: "previous"}, len(p.graph.Rows) == 0 || p.row <= 0 || p.historyJob.busy, false), f.control(f.tr("下一个搜索结果"), "down", "search.navigate", uiCommandArgs{Direction: "next"}, len(p.graph.Rows) == 0 || p.row >= len(p.graph.Rows)-1 && !p.more || p.historyJob.busy, false)}
 	}
@@ -281,15 +296,35 @@ func (a *App) projectHistory(c *ui.Context, s *session, p *page) historyFrame {
 	if len(p.commits) == 0 && !p.historyJob.busy && p.historyJob.err == "" {
 		v.Empty = f.tr("没有匹配的提交 · 调整搜索或筛选条件")
 	}
-	if p.historyJob.err != "" {
+	// The active filter already owns a status and retry action in its input.
+	if failed := p.failedQuery; failed != nil && !p.historyJob.busy {
+		if !p.filterRunning || v.LocateMode || v.LocalSearch {
+			label := f.tr("重试失败查询")
+			if failed.Status == "interrupted" {
+				v.JobError, label = f.tr("已取消"), f.tr("重试")
+			} else {
+				v.JobError = f.tr("查询失败：") + failed.Query.SearchLabel() + " · " + jobErrorLabel(c, failed.Error)
+			}
+			v.JobControls = append(v.JobControls, f.control(label, "refresh", "page.query.retry", uiCommandArgs{}, retryQueryDisabled(p) != "", false))
+		}
+	} else if p.historyJob.err != "" {
 		v.JobError = jobErrorFor(c, &p.historyJob)
-	}
-	if failed := failedQuery(p); failed != nil && !p.historyJob.busy {
-		v.JobError = f.tr("查询失败：") + failed.Query.Text + " · " + jobErrorLabel(c, failed.Error)
-		v.JobControls = append(v.JobControls, f.control(f.tr("重试失败查询"), "refresh", "page.query.retry", uiCommandArgs{}, retryQueryDisabled(p) != "", false))
 	}
 	palette := a.historyLaneColors(c)
 	a.historyDetails(&f, c, &v, palette)
+	a.historySearchBar(&f, &v)
+	if v.Progress != "" {
+		progress := p.filterProgress
+		busy := p.historyJob.busy
+		if v.LocateMode {
+			progress = p.scan.progress
+			busy = p.scan.task.busy
+		}
+		if n, total := progress.Counts(); busy && total > 0 {
+			v.Progress += fmt.Sprintf(" %d/%d", n, total)
+			c.After(120 * time.Millisecond)
+		}
+	}
 	comparisonHistoryControls(&f, &v, display)
 	if v.ComparisonOpen && !v.LocateMode && find.query != "" {
 		v.FilterCount = fmt.Sprintf(f.tr("显示 %d / %d"), len(display.layout.Rows), len(list.layout.Rows))
@@ -389,10 +424,39 @@ func (a *App) projectHistory(c *ui.Context, s *session, p *page) historyFrame {
 	for _, label := range []string{"↑↓ 选择 · ↵ 执行搜索", "确认清除本仓库全部未收藏记录", "没有匹配的记录", "含当前选择", "范围", "当前文件", "共同提交", "返回", "收起", "正文命中", "过滤", "定位", "搜索模式", "分支图", "调整「%s」列宽", "自定义间距", "间距（点）", "请输入 16–48 点的整数", "取消", "应用"} {
 		labels[label] = f.tr(label)
 	}
-	for _, label := range []string{"恢复综合搜索", "移除类型，保留搜索草稿", "选择搜索类型", "/ 选择类型；默认综合搜索", "筛选搜索类型", "输入类型名称…", "综合：提交、作者、日期、ID、分支", "没有匹配的搜索类型", "调整列布局", "提交", "作者", "日期", "历史列表", "分支图横向滚动", "横向滚动查看分支图", "调整分支图列宽", "点击折叠支线", "已折叠 %d 条 · 点击展开", "仅此文件", "跟随重命名", "浅克隆", "仅显示本地已有历史；更早提交未包含在此克隆中", "结果", "结果操作", "更多", "没有搜索记录", "搜索记录与收藏", "当前筛选条件", "起", "止", "复制提交号", "复制提交信息", "或", "完整提交信息", "提交信息浮层", "提交信息正文", "复制完整 hash", "复制完整 message", "查看此提交的全部引用", "引用详情浮层", "此提交的引用", "引用列表", "⇄ 本地分支与上游指向同一提交，已合并显示"} {
+	for _, label := range []string{"恢复综合搜索", "移除类型，保留搜索草稿", "综合", "提交者", "选择分组，右键编辑", "选择搜索类型", "/ 选择类型；默认综合搜索", "筛选搜索类型", "输入类型名称…", "综合：提交、作者、日期、ID、分支", "没有匹配的搜索类型", "调整列布局", "提交", "作者", "日期", "历史列表", "分支图横向滚动", "横向滚动查看分支图", "调整分支图列宽", "点击折叠支线", "已折叠 %d 条 · 点击展开", "仅此文件", "跟随重命名", "浅克隆", "仅显示本地已有历史；更早提交未包含在此克隆中", "结果", "结果操作", "更多", "没有搜索记录", "搜索记录与收藏", "当前筛选条件", "起", "止", "复制提交号", "复制提交信息", "或", "完整提交信息", "提交信息浮层", "提交信息正文", "复制完整 hash", "复制完整 message", "查看此提交的全部引用", "引用详情浮层", "此提交的引用", "引用列表", "⇄ 本地分支与上游指向同一提交，已合并显示"} {
 		labels[label] = f.tr(label)
 	}
 	f.model = cached.focused.Reframe(v, style, icons, labels).WithFind(find.matcher)
+	if !comparing {
+		terms := p.query.Terms()
+		locating := false
+		if v.LocateMode {
+			if active := findTerms(findState); len(active) > 0 {
+				terms, locating = active, true
+			}
+		}
+		if len(terms) > 0 || len(p.enrich.blocks) > 0 {
+			key := gitread.EncodeTerms(terms)
+			if p.searchReading.highlightsKey != key {
+				p.searchReading.highlightsKey = key
+				p.searchReading.highlights = historyHighlights(terms)
+			}
+			blocks := p.enrich.blocks
+			if p.enrich.index != p.historyIndex {
+				blocks = nil
+			}
+			doc := cached.commits.WithSearch(blocks, p.searchReading.highlights)
+			if locating {
+				if p.scanMatches(key) && p.scan.ready {
+					doc = doc.WithLocate(p.scan.members, p.scan.previews)
+				} else if len(terms) > 1 {
+					doc = doc.WithLocate(map[string]struct{}{}, nil)
+				}
+			}
+			f.model = f.model.WithSearchDocument(doc).WithFind(historyview.FindMatcher{})
+		}
+	}
 	if rebuildRows {
 		a.historyRows.trim()
 	}

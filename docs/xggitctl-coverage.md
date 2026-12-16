@@ -58,7 +58,8 @@
 | 排序与加载 | `history.order`、`history.load` | 2B | `history order date` 或 `topo`、`history load next` 或 `all`。明确加载全部才突破自动批量，后台计数未知时不伪报总数 |
 | 路径、日期、条件标签 | `history.filter.add`、`history.condition.remove`、`history.filters.clear` | 2B | `history filter add --path PATH --since DATE --until DATE`、`history filter remove KEY`、`history filter clear`。条件键由 `ui state --include history` 返回 |
 | 提交检索与按身份搜索 | `history.search`、`identity.search` | 2A | `search commit TEXT [--kind KIND] [--literal]`，可改用 `--regexp`。支持消息、作者、提交者、内容变化和引用。2B 加 `search open commit TEXT` 与 `--kind author --from REV` 的界面操作 |
-| 在提交表或 Todo 中过滤、定位和移动 | `history.find` | 1C | `ui find mode locate`、`ui find set --query TEXT`、`ui find next`、`ui find previous`，保留 `filter`。定位仅查当前列表，输出折叠、未加载等限制 |
+| 历史组合条件与定位 | `history.search`、`history.find`、`history.filters.clear` | 已实现 | `history list --expr` 独立读取，`ui state --include search` 取结构。前台 `ui find` 和 `ui filter` 支持替换、追加、编辑、逻辑与分组、清除和等待。普通历史定位覆盖过滤范围，Todo 及比较表格保留列表内定位 |
+| 取消与重试 | `task.cancel`、`page.query.retry`、`history.find`、`history.background` | 已实现 | `ui filter cancel`、`ui find cancel`，失败或取消后分别用 retry。补全由 `ui background pause/resume/retry/hide` 独立控制 |
 | 版本代码搜索 | `code.search` | 2A | `search code TEXT` 默认 HEAD，支持 `--rev REV`、`--version index`、`--version worktree`，工作树可加 `--include-untracked`。回显完整性。2B 加 `search open code TEXT` |
 | 结果行、文件、上下文 | `search.select`、`search.open` | 2B | `search results`、`search select ID`、`search next`、`search prev`、`search goto ID`。按结果快照选择，打开原版本源码并定位行 |
 | 选集新页和结果导出 | `results.open`、`results.export` | 3 | `search select ID…`、`search pin`、`history pin`。`search results --selected --format csv` 或 `history list --selected --json` 输出到终端。文件对话框留 GUI |

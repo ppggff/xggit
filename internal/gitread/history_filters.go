@@ -67,7 +67,7 @@ func (r *Repo) filteredHistoryIndex(ctx context.Context, q Query, result *Histor
 }
 
 func indexedSearch(q Query) bool {
-	return len(q.Exact) > 0 || len(q.Filters) > 0 || q.Kind == "提交" && q.Text != ""
+	return q.Kind == ExpressionKind || len(q.Exact) > 0 || len(q.Filters) > 0 || q.Kind == "提交" && q.Text != ""
 }
 
 // Gitweb's commit search includes identity metadata. Union Git's own grep,

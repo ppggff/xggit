@@ -1,0 +1,288 @@
+package app
+
+import (
+	"context"
+	"errors"
+	"maps"
+	"regexp"
+	"time"
+
+	"github.com/egoist/mygo/ui"
+	"xggit/internal/gitread"
+	"xggit/internal/historyread"
+)
+
+type historyScan struct {
+	members                     map[string]struct{}
+	previews                    map[string]gitread.Commit
+	message                     *regexp.Regexp
+	progress                    *gitread.HistoryProgress
+	task                        job
+	index                       *gitread.HistoryIndex
+	key, failure, pending, step string
+	ready, stopped              bool
+	hits                        []listFindHit
+	due                         time.Time
+}
+
+func (p *page) scanMatches(key string) bool {
+	return p.scan.index == p.historyIndex && p.scan.key == key && key != ""
+}
+func (p *page) resetScan() {
+	p.scan.task.stop()
+	p.scan = historyScan{task: job{seq: p.scan.task.seq}}
+}
+func (a *App) advanceHistoryScan(c *ui.Context, p *page) bool {
+	f := p.historyFind
+	v := &p.scan
+	if !f.Enabled || f.Query == "" && f.Pinned == "" {
+		if v.key != "" {
+			p.resetScan()
+		}
+		return false
+	}
+	terms := findTerms(f)
+	key := gitread.EncodeTerms(terms)
+	if key == "" {
+		return false
+	}
+	idx := p.historyIndex
+	if !p.scanMatches(key) {
+		step := v.step
+		p.resetScan()
+		v.step = step
+		v.index = idx
+		v.key = key
+		v.message = historyHighlights(terms)["subject"]
+		v.due = time.Now().Add(140 * time.Millisecond)
+	}
+	if v.task.busy {
+		return true
+	}
+	if v.failure == "" && v.task.err != "" {
+		v.failure = v.task.err
+	}
+	if v.stopped || v.failure != "" {
+		return false
+	}
+	if v.pending != "" {
+		a.readFindTarget(p, v.pending)
+		return true
+	}
+	if v.ready {
+		return false
+	}
+	if wait := v.due.Sub(time.Now()); wait > 0 {
+		c.After(wait)
+		return true
+	}
+	repo, q := p.repo, cloneUIQuery(p.query)
+	progress := gitread.NewHistoryProgress(len(terms))
+	v.progress = progress
+	// Keep viewport reads bounded. A subsequent jump requests its own body,
+	// including when background enrichment is paused or has reached its budget.
+	candidates := p.findPreviewCandidates()
+	a.taskRepo(&v.task, repo, "history-find", func(ctx context.Context) (func(), error) {
+		full, err := idx.Resolve(ctx, repo, q)
+		var ids []string
+		if err == nil {
+			ids, err = repo.MatchTerms(progress.WithContext(ctx), q, full.IDs(), terms)
+		}
+		var members map[string]struct{}
+		var previews map[string]gitread.Commit
+		if err == nil {
+			// Field patterns identify text ranges, not membership of a boolean
+			// expression. Publish the authoritative result independently of folds.
+			if len(terms) > 1 && len(ids) < full.Len() {
+				members = make(map[string]struct{}, len(ids))
+			}
+			var wanted []string
+			for i, id := range ids {
+				if i%4096 == 0 && ctx.Err() != nil {
+					return nil, ctx.Err()
+				}
+				if members != nil {
+					members[id] = struct{}{}
+				}
+				if _, ok := candidates[id]; ok && len(wanted) < maxFindPreviews {
+					wanted = append(wanted, id)
+				}
+				if members == nil && (len(wanted) == len(candidates) || len(wanted) == maxFindPreviews) {
+					break
+				}
+			}
+			if len(wanted) > 0 {
+				// Optional viewport previews must not discard completed search results.
+				// The explicit target read below reports failures to the user.
+				if rows, e := repo.CommitObjects(ctx, wanted); e == nil {
+					previews = make(map[string]gitread.Commit, len(rows))
+					for _, co := range rows {
+						previews[co.OID] = co
+					}
+				}
+			}
+		}
+		return func() {
+			if !p.scanMatches(key) || !p.historyFind.Enabled {
+				return
+			}
+			if err != nil {
+				v.failure = err.Error()
+				return
+			}
+			v.members, v.previews = members, previews
+			v.ready = true
+			p.historyFindRevision++
+			positions := historyProjection(p).index
+			for _, id := range ids {
+				row, ok := positions.Lookup(id)
+				if !ok {
+					row = -1
+				}
+				v.hits = append(v.hits, listFindHit{id: id, row: row})
+			}
+			if v.step != "" {
+				hit := listFindStep(v.hits, p.historyFind.Current, v.step)
+				v.step = ""
+				p.historyFind.Current = hit.id
+				if hit.row >= 0 {
+					p.revealHistoryRow(hit.row, ui.Center)
+					p.historyFindReveal = p.historyRevealSerial
+				} else {
+					v.pending = hit.id
+				}
+			}
+			if id := p.historyFind.Current; id != "" {
+				if row, ok := positions.Lookup(id); ok && p.needsFindPreview(row) {
+					if index, _ := listFindCount(v.hits, id); index > 0 {
+						v.pending = id
+					}
+				}
+			}
+		}, err
+	})
+	return true
+}
+
+const maxFindPreviews = 8
+
+func (p *page) needsFindPreview(row int) bool {
+	if p.scan.message == nil || row < 0 || row >= len(p.graph.Rows) {
+		return false
+	}
+	co := *p.graph.Rows[row].Commit
+	if _, ok := p.scan.previews[co.OID]; ok {
+		return false
+	}
+	return co.SummaryOnly && !p.scan.message.MatchString(co.Subject()) && p.fullHistoryRow(co).SummaryOnly
+}
+func (p *page) findPreviewCandidates() map[string]struct{} {
+	if p.scan.message == nil {
+		return nil
+	}
+	var targets map[string]struct{}
+	first := min(len(p.graph.Rows), max(0, p.historyPosition.Row))
+	for i := first; i < min(len(p.graph.Rows), first+32); i++ {
+		if p.needsFindPreview(i) {
+			if targets == nil {
+				targets = map[string]struct{}{}
+			}
+			targets[p.graph.Rows[i].Commit.OID] = struct{}{}
+		}
+	}
+	return targets
+}
+
+// A summary row already in the graph needs just one object, never another
+// traversal or a replacement graph. Older snapshots keep their own map.
+func (a *App) readFindPreview(p *page, id string) {
+	v := &p.scan
+	key, repo := v.key, p.repo
+	a.taskRepo(&v.task, repo, "history-find-preview", func(ctx context.Context) (func(), error) {
+		rows, err := repo.CommitObjects(ctx, []string{id})
+		if err == nil && (len(rows) != 1 || rows[0].OID != id) {
+			err = errors.New("定位目标信息已变化")
+		}
+		return func() {
+			if !p.scanMatches(key) || v.pending != id || p.historyFind.Current != id || !p.historyFind.Enabled {
+				return
+			}
+			v.pending = ""
+			if err != nil {
+				v.failure = err.Error()
+				return
+			}
+			next := map[string]gitread.Commit{}
+			if len(v.previews) < maxFindPreviews {
+				maps.Copy(next, v.previews)
+			}
+			next[id] = rows[0]
+			v.previews = next
+		}, err
+	})
+}
+
+// Expand only folds that hide this hit. A jump outside the window grows
+// the existing range, preserving selection and the installed detail.
+func (a *App) readFindTarget(p *page, id string) {
+	if _, visible := historyProjection(p).index.Lookup(id); visible {
+		a.readFindPreview(p, id)
+		return
+	}
+	v := &p.scan
+	idx, repo, q := p.historyIndex, p.repo, cloneUIQuery(p.query)
+	original := historyProjectionToken(p)
+	folds := maps.Clone(p.folds)
+	commits := p.commits
+	start := p.historyStart
+	a.taskRepo(&v.task, repo, "history-find-target", func(ctx context.Context) (func(), error) {
+		full, err := idx.Resolve(ctx, repo, q)
+		var result historyread.WindowResult
+		if err == nil {
+			pos := full.Position(id)
+			if pos < 0 {
+				err = errors.New("定位目标已离开历史范围")
+			} else {
+				end := max(start+len(commits), pos+1)
+				start = min(start, pos)
+				result, err = historyread.ReadFindWindow(ctx, full, start, end, id, folds, commits)
+			}
+		}
+		return func() {
+			if v.pending != id || p.historyFind.Current != id {
+				return
+			}
+			if original != historyProjectionToken(p) {
+				v.pending = ""
+				v.failure = "历史已变化，请重新定位"
+				return
+			}
+			v.pending = ""
+			if err != nil {
+				v.failure = err.Error()
+				return
+			}
+			p.commits, p.graph, p.canFold, p.folds = result.Commits, result.Graph, result.Foldable, folds
+			p.historyStart, p.more, p.historyIndex = start, result.More, full
+			v.index = full
+			positions := historyProjection(p).index
+			p.row = -1
+			if i, ok := positions.Lookup(p.commit.OID); ok {
+				p.row = i
+				p.hiddenGraphCursor = ""
+			}
+			for i, h := range v.hits {
+				row, ok := positions.Lookup(h.id)
+				if !ok {
+					row = -1
+				}
+				v.hits[i].row = row
+			}
+			if row, ok := positions.Lookup(id); ok {
+				p.historyReadingVersion++
+				p.revealHistoryRow(row, ui.Center)
+				p.historyFindReveal = p.historyRevealSerial
+			}
+		}, err
+	})
+}

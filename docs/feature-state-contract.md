@@ -1,5 +1,26 @@
 # 功能状态与命令约定
 
+## 组合搜索、定位和后台补全
+
+历史操作回包的 `mode` 取自当前页面，`scope` 区分 filter、locate、background。定位期间筛选的 `matchCount` 属于 filter，`locateStatus` 说明关联定位扫描的状态。使用 `--wait` 时等待关联扫描结束，定位命中数从 `search.locate.matchCount` 读取。筛选取消时 `search.filter.status=canceled`，`canRetry` 反映实际可用性。原生 `historySearch.stopped` 与 `failure` 区分取消和错误。
+
+行高亮和正文预览由页面的当前查询派生，初始为空，切换文件不变，切页独立，条件或索引变化即失效。重启按工作区条件重算，不保存预览、命中集合或任务，不重放移动和重试。沿用既有历史命令，无新增偏好。
+
+本机 `history list --expr` 读取独立 Git 结果，无页面状态。前台 `ui filter set --expr` 使用 `history.search mode=set`，替换全部附加条件并保留文件历史的固定路径。清空沿用 `history.filters.clear`，取消按任务身份提交 `task.cancel`，重试沿用 `page.query.retry`。`ui find set --query` 对应 `history.find mode=set`，`--expr` 用 mode=expression，均可从过滤模式直接定位。clear 清除定位，step 等全量命中再移动。两种范围的增删和分组沿用整式提交，convert 取交集。补全沿用 `history.background`。
+
+`ui state --include search` 显式返回有效条件、可复用表达式、组目标、当前命中、进度和可重试状态。filter.requested 单独描述未安装条件。find 轻量投影不带原文。搜索令牌、回执、等待和进度只在运行时有效，默认无等待，换页或重启不重放。无新增应用设置。工作区按原页面恢复条件和阅读位置，标记和后台补全依旧按各自生命周期处理。
+
+条件栏的高度、连接词及括号样式从页面条件和主题派生，不进设置。默认 AND，点击沿用 `history.search` 或 `history.find` 的 mode=join，target 为后项序号。通过 `historySearch.terms` 和 `historySearch.locate` 读取 or、exclude、open 和 close。页面工作区、过滤记录、收藏、撤销恢复原条件，不补发操作。
+
+两种命令都支持 mode=expression 整行替换、mode=group 按包含首尾的序号区间（如 `0:2`）分组。ungroup、negate-group 和 remove-group 的 target 为起点、终点、起点处的左括号序号，例如 `0:2:0`。均从零计数。复制表达式沿用 `clipboard.copy`，kind=condition，target 为 expression 或 locate-expression。草稿的提示见 historySearch.syntaxHint。未完成定位的上次有效条件随该页 Find.PreviousTerms 恢复。
+
+`search.input` 的 target 形如 `mark:filter:0` 或 `pair:locate:0:2:0`，分别选择端点、选中一对括号。selectionMode、selection、pair 仅在 historySearch 中按原页及条件内容显示。默认无选择，换文件保留，切页各自独立，切模式、替换条件或重启后清除。
+
+- 过滤与定位草稿、编辑目标、已应用条件、正则和逻辑命中归历史页。默认综合、无条件，切文件保留，各页独立。工作区安装原始条件及阅读位置，不模拟回车、展开或选择。搜索记录及收藏按仓库保存整组过滤。无新增偏好。比较表格沿用自己的单独输入。
+- `search.input` 编辑草稿或以 `target=term:0` 编辑首项。`history.search` 的 mode 可为 append、replace、remove、join、exclude、convert，target 是从 0 起的字符串序号。未指定 mode 的旧调用沿用替换语义。branch 是引用过滤，ref 仍为跳转。位置、日期及哈希的类型键分别是 path、date、hash。
+- `history.find` 支持定位模式和方向，kind 和 regexp 选择字段与正则，pin、edit、join、exclude、remove 编辑固定项，cancel、retry 控制当前查询。对原筛选结果的临时定位不提交新过滤。查看 `ui.state.repositories[].pages[].historySearch` 的 terms、locate、edit、incomplete、stopped、failure 和 `inputDrafts.Find`、`appliedQuery`、`historyWindow`。CLI 定位在结果尚未完整时给出 incomplete。
+- `history.background` 的 pause、resume 作用于仓库会话，默认允许补全，切换页或文件不解除暂停。hide、retry 针对原页面和代次。查看 historySearch 的 loaded、total、retry、paused、hidden 与 `ui.state.activity.jobs`。关闭仓库取消任务，重启不恢复暂停、缓存、退避计时和浮层。用户取消搜索仅终止此次查询，过滤使用 `task.cancel` 和 `page.query.retry`。已应用结果在新查询成功前保留。
+
 ## AI 发现和复制
 
 - 应用级 `clipboard.copy kind=cli-ai` 按 `a.prefs.Language` 固定中英文文案与指南语言，带上应用路径、状态目录和实例 ID。SSH 目标由调用方提供。仍只返回剪贴板效果摘要，不保存复制内容、不建立连接、不写入外部目录。切页和重启不重放，应用语言沿用原设置。
@@ -162,7 +183,7 @@ Diff 折叠控件的预布局属于当前文件的原生视口，随文件、展
 
 对比的两个端点属于当前标签。`comparison.pin` 固定为独立标签，`comparison.swap` 交换方向，`layout.panel` 的 `commit-info` 显示两份信息。普通历史用 `layout.panel` 的 `comparison-items` 切换「仅显示比较项」，默认关闭，只替换历史表格的行，退出时保留原查询和阅读位置。固定比较默认在同一个历史表格显示两端，用 `comparison-history` 切换到差距、`comparison-common` 淡显共同提交、`comparison-file-history` 按当前文件的端点路径筛选。这三项默认关闭。显示模式随工作区恢复，切文件重新读取相关差距，切页可复用本页已完成结果。单击比较列表行或图节点，在原标签用 `comparison.inspect` 的 `target` 查看该提交，省略参数可返回原比较。只有当前比较列表中的提交可作为目标。查看状态属于当前标签，切页后可继续查看，重启默认恢复保存的原比较，临时查看的提交不写入设置或工作区。查看时，原比较的文件过滤继续使用比较时的端点路径。`ui.state.repositories[].pages[].comparisonOptions` 报告 `endpoints`、`onlyItems`、临时查看的 `inspectedCommit` 和 `history` 的范围、状态、数量与限制，`diff.sources` 报告已安装补丁的两侧版本及路径。空路径表示该侧没有文件。
 
-提交表格搜索共用 `history.find`。普通历史定位在当前已加载且可见的提交中生效。仅显示比较项、固定比较和提交差距复用同一搜索栏和行投影，默认过滤，允许切换为定位。通过 `history.find` 的 `mode: "filter"` 或 `"locate"` 选模式，`query` 编辑文本，`direction` 移动到上一或下一个命中。比较列表按当前显示的端点或差距匹配提交内容、人员或 ID，过滤保留原比较范围。比较搜索与普通历史搜索分别属于当前标签，字段为 `inputDrafts.ComparisonFind` 和 `inputDrafts.Find`。跨页和重启恢复模式、文本及逻辑命中，按键和一次性滚动不重放。旧工作区默认比较过滤词为空。
+提交表格搜索共用 `history.find`。普通历史定位在当前过滤结果范围内生效。仅显示比较项、固定比较和提交差距复用同一搜索栏和行投影，默认过滤，允许切换为定位。通过 `history.find` 的 `mode: "filter"` 或 `"locate"` 选模式，`query` 编辑文本，`direction` 移动到上一或下一个命中。比较列表按当前显示的端点或差距匹配提交内容、人员或 ID，过滤保留原比较范围。比较搜索与普通历史搜索分别属于当前标签，字段为 `inputDrafts.ComparisonFind` 和 `inputDrafts.Find`。跨页和重启恢复模式、文本及逻辑命中，按键和一次性滚动不重放。旧工作区默认比较过滤词为空。
 
 `file.history` 与 `file.blame` 的 `revision` 和 `path` 指定实际版本与路径。普通 Diff 的默认入口使用当前提交，新旧侧入口分别使用对应版本和重命名前后的路径。删除文件的默认历史包含删除提交，默认 Blame 使用旧侧仍存在的文件。文件历史标签通过 `fileHistoryStart` 查询固定起点，切换下方提交、分页、搜索和重启均沿用该起点。Blame 标签通过 `blameRevision` 查询文件版本，表格中的归因提交另由 `blameNavigation.commit` 提供。两类标签无新增应用设置。
 
@@ -276,13 +297,13 @@ Diff 的纵向偏移使用窗口逻辑点。相同布局恢复保存的偏移；
 
 本地仓库首次 `repo.open` 和未就绪页面的快照恢复沿用本页历史范围，应用设置 `HistoryBatch` 默认 200、`AutoHistoryLimit` 默认 100,000。简单分支历史达到 2,000 条时，即使引用少也可按实际条数显示摘要。自动上限为 0 时仍按批读取，-1 或显式全部可一次读取整个范围。没有新增设置。切换文件不改变窗口，切页保留该页的已发布内容。重启按原查询、选择、折叠与阅读锚点安装，不重放命令或保存补读任务。
 
-`history.select`、`message.open`、`clipboard.copy` 和 `identity.search` 按固定 ID 补齐所需记录。`history.find` 只定位列表已有字段，摘要提供标题、作者及 ID。`history.search` 的提交信息查询可命中正文，混合全文与摘要的分页窗口也由 Git 搜索。通过 `ui.state.repositories[].pages[]` 的 `historyWindow`、`selectedTarget`、`displayedTarget` 和 `selectionState` 核对安装范围及选中详情。
+`history.select`、`message.open`、`clipboard.copy` 和 `identity.search` 按固定 ID 补齐所需记录。`history.find` 可先显示摘要命中，再从历史索引核对完整结果。`history.search` 的提交信息查询可命中正文，混合全文与摘要的分页窗口也由 Git 搜索。通过 `ui.state.repositories[].pages[]` 的 `historyWindow`、`selectedTarget`、`displayedTarget` 和 `selectionState` 核对安装范围及选中详情。
 
 ### SSH 历史加载与完整提交
 
 `repo.ssh.open` 的历史窗口、选择、定位和滚动位置归属原页面。后台补齐按提交 ID 保留阅读位置，切回页面观察现有结果。重启按原查询、窗口和锚点恢复，摘要标志随已有快照保存。分批进度、单提交缓存和在途任务只在运行时有效，恢复不重放用户动作。沿用应用设置 `HistoryBatch`（默认 200）和 `AutoHistoryLimit`（默认 100,000，0 关闭自动全量，-1 不限），无新增设置。`history.load` 的 `next` 和 `all` 可继续读取，`page.refresh` 重新确定范围，`task.cancel` 取消在途任务。
 
-`history.select` 补齐选中项。未选中行的 `message.open`、`clipboard.copy` 与 `identity.search` 用固定提交 ID 补读，关闭页面时取消。身份搜索接受 `query` 或已载入的 `target`，两者互斥。`history.find` 定位只查当前列表已有字段，摘要行包含标题、作者和提交 ID。用 `history.search` 按提交信息过滤可命中正文。
+`history.select` 补齐选中项。未选中行的 `message.open`、`clipboard.copy` 与 `identity.search` 用固定提交 ID 补读，关闭页面时取消。身份搜索接受 `query` 或已载入的 `target`，两者互斥。`history.find` 定位覆盖摘要未提供的正文及未显示页。用 `history.search` 按提交信息过滤可命中正文。
 
 原页面的 `historyWindow` 公开 `start`、`loaded`、`totalKnown`、`total` 和 `hasMore`。任务列表中 `history` 为历史读取，`detail` 为选择详情，`commit-info` 为独立提交信息读取。获授权的 `xggitctl ui state --include jobs` 同时返回窗口及可用的 `historyResult`，不额外返回提交内容。
 
@@ -357,7 +378,7 @@ Diff 的纵向偏移使用窗口逻辑点。相同布局恢复保存的偏移；
 - 最大化由当前标签持有。默认关闭，复用工作区 DetailFocus 和 `layout.detail` 的 `expanded` 参数。详情按钮和最大化时的标题栏还原按钮使用原页目标，`ui.state.repositories[].pages[].detailFocused` 返回该值。切文件、切换 Diff 或源码保留。切到别的标签只显示该标签自己的状态，重启直接安装已保存值。旧版放大状态同样适用。详情被关闭时退出最大化。明确发出 `ui.focus` 到历史、历史搜索、侧栏或侧栏过滤时，原焦点命令同时退出最大化。
 - 侧栏偏好仍属于应用，默认显示，`layout.panel` 的 `sidebar` 保存偏好。最大化只临时遮住侧栏，`ui.state.layout.sidebarVisible` 返回有效可见性，`sidebarPreferredVisible` 返回偏好。还原读取当下偏好，不强制显示，不覆盖分隔尺寸。显式聚焦被偏好隐藏的侧栏仍会按原命令保存显示偏好。文件列表开关仍用 `layout.panel` 的 `files`，`filesVisible`、`effectiveOptions`、`diffSplitPercent` 和 `diff.sources` 继续描述当前页。调整窗口和最大化不发布 `editor.configure`，不改增删标记设置。
 - 页签可见布局、引用明度、表格选中色、文件名省略、工具栏分隔与空态高度均由当前投影派生，不保存独立状态。切页与回顶仍用 `page.activate`、`page.top`，侧栏和文件选择沿用 `sidebar.navigate`、`file.select`，工作区范围沿用 `comparison.configure` 与页面 `scope`。文件名提示随已显示文档更新。重启只恢复原页面选择、范围和阅读位置。
-- 历史筛选以当前页的 `appliedQuery` 和 `inputDrafts` 为准。仅文字、类型和正则均相同时合并单一文本条件，定位和比较搜索除外。保留 `history.search`、`search.input`、`history.condition.remove` 和 `clipboard.copy`。正文命中摘录只体现已加载信息。快速跳转以 `navigation.select` 的当前选择呈现说明，可查询 `ui.state.navigator.selected`。两种展示均不改变查询和选择的原有恢复方式，不新增偏好。
+- 历史筛选以当前页的 `appliedQuery` 和 `inputDrafts` 为准。新组合条件逐项显示，旧单文本查询仍按原草稿匹配规则呈现。保留 `history.search`、`search.input`、`history.condition.remove` 和 `clipboard.copy`。正文命中摘录只体现已加载信息。快速跳转以 `navigation.select` 的当前选择呈现说明，可查询 `ui.state.navigator.selected`。两种展示均不改变查询和选择的原有恢复方式，不新增偏好。
 - 设置继续由 `settings.open`、`settings.edit`、`settings.apply` 和 `panel.close` 管理。预览仅使用应用设置草稿的代码字体和字号，读取 `ui.state.inputDrafts.settings`。分组和预览无额外保存项，切分类保留原草稿，重启沿用工作区的设置恢复。嵌入设置的关闭按钮沿用管理窗口原关闭流程。
 - 空评论标题的 `composer.start` 意图经原挂载提交 `collaboration.view` 的 `edit` 操作，沿用页面 `collaboration` 状态。是否紧凑由当前讨论目标、错误、历史、话题、编辑器与恢复状态派生，切换文件或重启均按原锚点及草稿重算，不重放新建或发布。
 

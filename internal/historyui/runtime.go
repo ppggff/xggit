@@ -52,6 +52,8 @@ type pane struct {
 	spacingError                 string
 	spacingFocus                 bool
 
+	focusAfter string
+ focusQuery                                                                bool
 	submitKey                                                                 string
 	composing                                                                 map[string]bool
 	queryObservation                                                          stdwidgets.Observation

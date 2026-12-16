@@ -80,18 +80,20 @@ type Edge struct {
 	Focused        bool
 }
 type Badge struct {
+	Matched             bool
 	Icon                string
 	Key, Label, Tooltip string
 	Color, Background   ui.Color
 	Menu                []MenuItem
 }
 type Row struct {
+	CommitterMatches                                                                             []TextRange
 	ComparisonSide                                                                               string
 	BodyMatch                                                                                    bool
 	Dimmed                                                                                       bool
 	OID, Key, Subject, MessageTooltip, Author, Committer, AuthorTooltip, Date, DateTooltip, Hash string
 	SubjectMatches, AuthorMatches                                                                []TextRange
-	HashMatches                                                                                  []TextRange
+	DateMatches, HashMatches                                                                     []TextRange
 	FindPreview                                                                                  string
 	FindPreviewMatches                                                                           []TextRange
 	Lane, Hidden                                                                                 int
@@ -107,15 +109,35 @@ type NamedControl struct {
 	Name    string
 	Control Control
 }
+type GroupMark struct {
+	Key, Label string
+	Depth      int
+	Active     bool
+	Menu       []MenuItem
+}
+
+func cloneMarks(in []GroupMark) []GroupMark {
+	out := slices.Clone(in)
+	for i := range out {
+		out[i].Menu = cloneMenu(out[i].Menu)
+	}
+	return out
+}
+
 type Condition struct {
-	IsPath              bool
-	LaneColor           ui.Color
-	Accessible, Icon    string
-	Remove              Control
-	Alternative         bool
-	Key, Label, Tooltip string
-	Applied             bool
-	Menu                []MenuItem
+	Join                    Control
+	OpenGroups, CloseGroups []GroupMark
+	Mark                    string
+	Highlighted             bool
+	Prefix                  string
+	IsPath                  bool
+	LaneColor               ui.Color
+	Accessible, Icon        string
+	Remove                  Control
+	Alternative             bool
+	Key, Label, Tooltip     string
+	Applied                 bool
+	Menu                    []MenuItem
 }
 type Record struct {
 	Key, Title, Detail, Tooltip string
@@ -141,6 +163,10 @@ type Reading struct {
 	RevealAlign                                             uint8
 }
 type Values struct {
+	Expression                                                                                                            bool
+	SyntaxHint                                                                                                            string
+	Pin, LastTerm, ProgressAction                                                                                         Control
+	Progress                                                                                                              string
 	ScopeControls                                                                                                         []Control
 	HiddenOwner, FilterCount, ComparisonCount, ComparisonPath, ComparisonNotice                                           string
 	Compact                                                                                                               Control
@@ -239,6 +265,8 @@ func cloneValues(v Values) Values {
 	v.Conditions = slices.Clone(v.Conditions)
 	for i := range v.Conditions {
 		v.Conditions[i].Menu = cloneMenu(v.Conditions[i].Menu)
+		v.Conditions[i].OpenGroups = cloneMarks(v.Conditions[i].OpenGroups)
+		v.Conditions[i].CloseGroups = cloneMarks(v.Conditions[i].CloseGroups)
 	}
 	v.RecordsList = slices.Clone(v.RecordsList)
 	return v
@@ -246,6 +274,8 @@ func cloneValues(v Values) Values {
 func cloneRow(row Row) Row {
 	row.SubjectMatches = slices.Clone(row.SubjectMatches)
 	row.AuthorMatches = slices.Clone(row.AuthorMatches)
+	row.CommitterMatches = slices.Clone(row.CommitterMatches)
+	row.DateMatches = slices.Clone(row.DateMatches)
 	row.HashMatches = slices.Clone(row.HashMatches)
 	row.FindPreviewMatches = slices.Clone(row.FindPreviewMatches)
 	row.Edges = slices.Clone(row.Edges)
@@ -281,7 +311,7 @@ func (s Snapshot) Row(index int) Row {
 	} else {
 		row = s.commitRow(index)
 	}
-	if s.values.LocateMode {
+	if s.values.LocateMode && s.find.pattern != nil {
 		row = s.find.decorate(row)
 	}
 	if index < len(s.focus) || index < len(s.commitFocus) {
@@ -319,6 +349,7 @@ func (s Snapshot) Row(index int) Row {
 	return row
 }
 
+func (s Snapshot) WithSearchDocument(doc historyrow.Document) Snapshot { s.doc = doc; return s }
 func (s Snapshot) WithFind(matcher FindMatcher) Snapshot {
 	s.find = matcher
 	return s

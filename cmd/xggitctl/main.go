@@ -23,7 +23,9 @@ type options struct {
 	todo                          automation.TodoRequest
 	git                           automation.GitRequest
 	ui                            automation.UIRequest
-	query                         *string
+	query, expr                   *string
+	join                          string
+	noWait                        bool
 	uiOptions                     bool
 	gitOptions, sourceOptions     bool
 	todoOptions, bodySet, wait    bool
@@ -82,6 +84,21 @@ func parseArgs(args []string) (options, error) {
 			args = args[1:]
 		case "--wait":
 			o.wait = true
+		case "--no-wait":
+			o.noWait = true
+		case "--expr", "--join":
+			if len(args) == 0 || args[0] == "" || strings.HasPrefix(args[0], "--") {
+				return o, usageError("missing " + arg + " value")
+			}
+			if arg == "--expr" && o.expr == nil {
+				v := args[0]
+				o.expr = &v
+			} else if arg == "--join" && o.join == "" {
+				o.join = strings.ToLower(args[0])
+			} else {
+				return o, usageError("duplicate " + arg)
+			}
+			args = args[1:]
 		case "--mentions-me":
 			o.todoOptions, o.todo.MentionsMe = true, true
 		case "--item":
@@ -157,6 +174,11 @@ func parseArgs(args []string) (options, error) {
 		return o, errors.New("specify a command or --help")
 	}
 	if len(o.words) != 0 {
+		if o.expr != nil || o.join != "" || o.noWait {
+			if len(o.words) < 2 || o.words[0] != "ui" || (o.words[1] != "find" && o.words[1] != "filter") || o.noWait && o.wait {
+				return o, usageError("invalid UI search options")
+			}
+		}
 		if o.query != nil {
 			switch {
 			case o.words[0] == "todo":
@@ -301,7 +323,7 @@ func runTyped(ctx context.Context, args []string, input io.Reader, output, diagn
 
 func execute(ctx context.Context, o options, input io.Reader, diagnostic io.Writer) (json.RawMessage, error) {
 	switch strings.Join(o.words[:min(2, len(o.words))], " ") {
-	case "ui state", "ui show", "ui result", "ui mark", "ui find":
+	case "ui state", "ui show", "ui result", "ui mark", "ui find", "ui filter", "ui background":
 		return uiCommand(ctx, o)
 	case "git read":
 		return gitCommand(ctx, o)

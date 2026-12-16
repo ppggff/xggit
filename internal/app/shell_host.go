@@ -36,6 +36,25 @@ func (a *App) projectShellStatus(c *ui.Context) shellStatusFrame {
 			v.Cancel = shellview.Control{Key: key, Label: tr(c, "取消"), Tooltip: tr(c, "取消") + " · " + v.ProgressLabel}
 		}
 	}
+	if s := a.current(); s != nil && s.repo != nil && s.current() != nil && v.ProgressLabel == "" {
+		p := s.current()
+		b := &p.enrich
+		if !b.hidden && b.index == p.historyIndex {
+			if label, action, mode := b.status(s, now, c.Locale()); label != "" {
+				if d := shellProgressDelay - now.Sub(b.started); d > 0 {
+					if f.wake == 0 || f.wake > d {
+						f.wake = d
+					}
+				} else {
+					v.ProgressLabel = label
+					v.Background = shellview.Control{Key: "enrichment", Label: action, Tooltip: b.failure}
+					v.HideProgress = shellview.Control{Key: "hide-enrichment", Label: "×", Tooltip: tr(c, "隐藏进度，保留后台任务")}
+					f.requests[v.Background.Key] = a.backgroundRequest(s, p, mode)
+					f.requests[v.HideProgress.Key] = a.backgroundRequest(s, p, "hide")
+				}
+			}
+		}
+	}
 	v.BellIcon = appIcons["bell"]
 	v.CopyIcon = appIcons["copy"]
 	v.DetailsClosedIcon, v.DetailsOpenIcon = appIcons["forward"], appIcons["down"]

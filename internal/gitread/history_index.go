@@ -204,6 +204,9 @@ func (h *HistoryIndex) WithinAutoLimit(q Query, limit int) bool {
 func (r *Repo) HistoryIndex(ctx context.Context, q Query) (*HistoryIndex, error) {
 	ctx = r.Context(ctx)
 	h := r.newHistoryIndex(ctx, q)
+	if q.Kind == ExpressionKind {
+		return r.expressionIndex(ctx, q, h)
+	}
 	if len(q.Exact) > 0 {
 		exact := map[string]bool{}
 		for _, id := range q.Exact {

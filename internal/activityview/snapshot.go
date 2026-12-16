@@ -9,6 +9,7 @@ import (
 )
 
 type Job struct {
+	Action                    string
 	Key, Icon, Title, Context string
 	Cancel                    bool
 }

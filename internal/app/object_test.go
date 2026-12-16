@@ -3,6 +3,7 @@ package app
 import (
 	"encoding/json"
 	"fmt"
+	"github.com/egoist/mygo/ui"
 	"os"
 	"path/filepath"
 	"strings"
@@ -62,6 +63,7 @@ func TestObjectBlindSession(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, "location"), []byte(automationDirectory()), 0600); err != nil {
 		t.Fatal(err)
 	}
+	tt := ui.NewTester(func(c *ui.Context) { a.advanceHistoryWorkers(c) }, 980, 400)
 	deadline := time.After(45 * time.Minute)
 	tick := time.NewTicker(150 * time.Millisecond)
 	defer tick.Stop()
@@ -70,6 +72,7 @@ func TestObjectBlindSession(t *testing.T) {
 		case f := <-q:
 			f()
 		case <-tick.C:
+			tt.Frame()
 			if _, err := os.Stat(filepath.Join(dir, "stop")); err == nil {
 				return
 			}

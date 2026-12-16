@@ -58,6 +58,15 @@ func (p *page) historyFindResults() historyFindCache {
 }
 
 func (p *page) findInHistoryList(list historyListProjection, find workspacesnapshot.AppListFind) historyFindCache {
+	if find.Enabled && list.mode == "" {
+		key := gitread.EncodeTerms(findTerms(find))
+		if p.scanMatches(key) && p.scan.ready {
+			return historyFindCache{key: list.key, query: key, hits: p.scan.hits, matcher: historyview.NewFindMatcher(find.Query)}
+		}
+		if expressionDraft(find.Kind, find.Query, find.Regexp) || find.Pinned != "" || find.Regexp || find.Kind != "" && find.Kind != "commit" {
+			return historyFindCache{query: key}
+		}
+	}
 	if (!find.Enabled && list.mode == "") || strings.TrimSpace(find.Query) == "" {
 		p.historyFindCache = historyFindCache{}
 		return p.historyFindCache
@@ -68,7 +77,7 @@ func (p *page) findInHistoryList(list historyListProjection, find workspacesnaps
 	}
 	cache := historyFindCache{key: key, query: query, matcher: historyview.NewFindMatcher(query)}
 	check := func(i int) {
-		commit := list.layout.Rows[i].Commit
+		commit := p.fullHistoryRow(*list.layout.Rows[i].Commit)
 		if cache.matcher.Matches(commit.Message, commit.Author, commit.Identity().Committer, commit.OID) {
 			cache.hits = append(cache.hits, listFindHit{id: commit.OID, row: i})
 		}
@@ -115,32 +124,123 @@ func (p *page) historyFindPlan(args uiCommandArgs) (before, after commandKernelP
 	before.Visible, before.Revision, before.Serial = old.Enabled, old.Current, p.historyRevealSerial
 	after = before
 	row := -1
+	before.Value = preferenceKey(old)
+	special := false
+	queueStep := false
 	switch {
+	case !local && (args.Mode == "set" && args.Query != nil || args.Mode == "clear" && args.Query == nil):
+		next = workspacesnapshot.AppListFind{Enabled: true}
+		if args.Query != nil {
+			next.Query = *args.Query
+			// A literal supplied by automation can look like an expression to the editor.
+			if expressionDraft("", next.Query, false) {
+				next.Pinned = gitread.EncodeTerms([]gitread.HistoryTerm{{Kind: "提交", Text: next.Query}})
+				next.Query = ""
+			}
+		}
+	case !local && old.Enabled && (args.Mode == "cancel" || args.Mode == "retry"):
+		special = true
+	case !local && old.Enabled && args.Mode == "discard":
+		next.Query, next.Editing, next.Current = "", "", ""
+	case !local && (old.Enabled || args.Mode == "expression" && args.Query != nil) && (args.Mode == "group" || args.Mode == "ungroup" || args.Mode == "negate-group" || args.Mode == "remove-group" || args.Mode == "expression" || args.Mode == "pin" || args.Mode == "edit" || args.Mode == "join" || args.Mode == "remove" || args.Mode == "exclude"):
+		terms, e := gitread.DecodeTerms(old.Pinned)
+		if e != nil {
+			err = e
+			return
+		}
+		if args.Mode == "edit" {
+			i, e := termIndex(args.Target, len(terms))
+			if e != nil {
+				err = e
+				return
+			}
+			term := terms[i]
+			next.Query, next.Kind, next.Regexp, next.Editing = term.Text, commandSearchKindID(term.Kind), term.Regexp, args.Target
+		} else {
+			mode, target := args.Mode, args.Target
+			if mode == "pin" && old.Editing != "" {
+				mode, target = "replace", old.Editing
+			}
+			kind := commandSearchKind(old.Kind)
+			if kind == "" {
+				kind = "提交"
+			}
+			if mode == "expression" {
+				text := old.Query
+				if args.Query != nil {
+					text = *args.Query
+				}
+				next.Enabled = true
+				terms, err = parseHistoryExpression(text, nil)
+			} else if mode == "pin" && expressionDraft(old.Kind, old.Query, old.Regexp) {
+				terms, err = parseHistoryExpression(old.Query, terms)
+			} else {
+				terms, err = changeTerms(terms, mode, target, gitread.HistoryTerm{Kind: kind, Text: old.Query, Regexp: old.Regexp})
+			}
+			if err != nil {
+				return
+			}
+			next.Pinned = gitread.EncodeTerms(terms)
+			if args.Mode == "pin" || args.Mode == "expression" {
+				next.Query, next.Kind, next.Regexp = "", "", false
+			}
+			next.Editing = ""
+		}
+		next.Current = ""
+	case !local && (old.Enabled || args.Mode == "locate") && (args.Kind != "" || args.Regexp != nil):
+		next.Enabled = true
+		if args.Kind != "" {
+			next.Kind = args.Kind
+			if args.Kind == "date" || args.Kind == "path" {
+				next.Regexp = false
+			}
+		}
+		if args.Regexp != nil {
+			next.Regexp = *args.Regexp
+		}
+		if args.Query != nil {
+			next.Query = *args.Query
+		}
+		next.Current = ""
+
 	case args.Query != nil && args.Direction == "" && (args.Mode == "locate" || args.Mode == "" && (old.Enabled || local) || local && args.Mode == "filter"):
 		next.Enabled = args.Mode == "locate" || args.Mode == "" && old.Enabled
 		if next.Query != *args.Query {
 			next.Query, next.Current = *args.Query, ""
 		}
-	case args.Mode != "" && args.Query == nil && args.Direction == "":
+	case (args.Mode == "locate" || args.Mode == "filter") && args.Query == nil && args.Direction == "":
 		next.Enabled = args.Mode == "locate"
-	case args.Direction != "" && args.Mode == "" && args.Query == nil && (old.Enabled || local):
+	case args.Direction != "" && (args.Mode == "" || !local && args.Mode == "step") && args.Query == nil && (old.Enabled || local):
 		hits := p.historyFindResults().hits
-		hit := listFindStep(hits, old.Current, args.Direction)
-		next.Current, row = hit.id, hit.row
+		queueStep = !local && (args.Mode == "step" || len(hits) == 0) && p.historyIndex != nil && !p.scan.ready && !p.scan.stopped && p.scan.failure == "" && len(findTerms(old)) > 0
+		if !queueStep {
+			hit := listFindStep(hits, old.Current, args.Direction)
+			next.Current, row = hit.id, hit.row
+		}
 		if local && !old.Enabled && row >= 0 {
-			row, _ = listFindCount(hits, hit.id)
+			row, _ = listFindCount(hits, next.Current)
 			row--
 		}
 	default:
 		err = fmt.Errorf("请指定搜索模式、定位词或移动方向")
 		return
 	}
+	next.PreviousTerms = ""
+	if !local && expressionDraft(next.Kind, next.Query, next.Regexp) && next.Editing == "" {
+		pinned, _ := gitread.DecodeTerms(next.Pinned)
+		if _, e := parseHistoryExpression(next.Query, pinned); e != nil && old.Pinned == next.Pinned {
+			next.PreviousTerms = gitread.EncodeTerms(findTerms(old))
+			next.Current = old.Current
+		}
+	}
 	after = textPresentation("history-find", "query", next.Query)
 	after.Visible, after.Revision, after.Serial = next.Enabled, next.Current, before.Serial
-	if row >= 0 {
+	after.Value = preferenceKey(next)
+	if row >= 0 || special || queueStep || args.Direction != "" && next.Current != "" {
 		after.Serial++
 	}
 	swap = func() {
+		p.historyFindIntent++
 		if old != next {
 			p.historyFindRevision++
 		}
@@ -148,6 +248,44 @@ func (p *page) historyFindPlan(args uiCommandArgs) (before, after commandKernelP
 			p.historyReadingVersion++
 		}
 		*state = next
+		if old.Pinned != next.Pinned || old.Enabled != next.Enabled {
+			p.termSelection = termSelection{}
+		}
+		if !local {
+			if special {
+				p.resetScan()
+				if args.Mode == "cancel" {
+					p.scan.key = gitread.EncodeTerms(findTerms(next))
+					p.scan.index = p.historyIndex
+					p.scan.stopped = true
+				}
+				p.historyFindRevision++
+			} else if old.Enabled != next.Enabled || gitread.EncodeTerms(findTerms(old)) != gitread.EncodeTerms(findTerms(next)) {
+				p.resetScan()
+			}
+			if queueStep {
+				p.scan.step = args.Direction
+			}
+			if args.Direction != "" && next.Current != "" && !queueStep {
+				if p.scan.task.busy && p.scan.pending != "" {
+					p.scan.task.stop()
+				}
+				p.scan.pending = ""
+				if r, ok := historyProjection(p).index.Lookup(next.Current); ok {
+					row = r
+					if p.scan.ready && p.needsFindPreview(row) {
+						p.scan.pending = next.Current
+					}
+				} else {
+					row = -1
+					p.scan.pending = next.Current
+				}
+			}
+			if args.Mode == "edit" {
+				p.conditionFocus = "text"
+				p.historyFocusSerial++
+			}
+		}
 		if row >= 0 {
 			p.revealHistoryRow(row, ui.Center)
 			p.historyFindReveal = p.historyRevealSerial

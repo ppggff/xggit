@@ -134,57 +134,76 @@ func (p *pane) table(c *ui.Context, v historyview.Values, width float32, focused
 			case "graph":
 				p.graphCell(c, row, index, v.Lanes, v.GraphLaneSpacing)
 			case "subject":
-				line := ui.Row(c).Opacity(opacity).Height(max(18, frame.Style().FontSize+4)).FillWidth().Gap(5).AlignItems(ui.Center)
-				cellWidth := line.Bounds().W
-				if cellWidth <= 0 {
-					cellWidth = max(100, width-350)
-				}
-				line.Children(func() {
-					side := ""
-					if row.OID != "" && row.OID == v.ComparisonOld {
-						side = v.OldLabel
-					} else if row.OID != "" && row.OID == v.ComparisonNew {
-						side = v.NewLabel
+				ui.Column(c).FillWidth().MinWidth(0).Children(func() {
+					line := ui.Row(c).Opacity(opacity).Height(max(18, frame.Style().FontSize+4)).FillWidth().Gap(5).AlignItems(ui.Center)
+					cellWidth := line.Bounds().W
+					if cellWidth <= 0 {
+						cellWidth = max(100, width-350)
 					}
-					if row.OID != "" && row.OID == v.HiddenOwner {
-						side = frame.Text("含当前选择")
-					}
-					if side == "" && row.ComparisonSide != "" {
-						ui.Text(c, row.ComparisonSide).FontSize(10).TextColor(meta).Width(40).SingleLine().Shrink(0).PassThrough()
-						cellWidth -= 45
-					}
-					if side != "" {
-						tag := ui.Text(c, side).Bold().FontSize(10).Padding(1, 4).Radius(3).Border(1, c.Theme().Border).Shrink(0).PassThrough()
-
-						w, _ := c.MeasureText(0, ui.Span{Text: side, Size: 10, Weight: 600})
-						if v.ComparisonOpen {
-							pad := max(0, 30-w)
-							tag.Margin(0, pad, 0, 0)
-							cellWidth -= pad
+					line.Children(func() {
+						side := ""
+						if row.OID != "" && row.OID == v.ComparisonOld {
+							side = v.OldLabel
+						} else if row.OID != "" && row.OID == v.ComparisonNew {
+							side = v.NewLabel
 						}
-						cellWidth -= w + 15
+						if row.OID != "" && row.OID == v.HiddenOwner {
+							side = frame.Text("含当前选择")
+						}
+						if side == "" && row.ComparisonSide != "" {
+							ui.Text(c, row.ComparisonSide).FontSize(10).TextColor(meta).Width(40).SingleLine().Shrink(0).PassThrough()
+							cellWidth -= 45
+						}
+						if side != "" {
+							tag := ui.Text(c, side).Bold().FontSize(10).Padding(1, 4).Radius(3).Border(1, c.Theme().Border).Shrink(0).PassThrough()
+
+							w, _ := c.MeasureText(0, ui.Span{Text: side, Size: 10, Weight: 600})
+							if v.ComparisonOpen {
+								pad := max(0, 30-w)
+								tag.Margin(0, pad, 0, 0)
+								cellWidth -= pad
+							}
+							cellWidth -= w + 15
+						}
+						if row.OID == v.FindTarget {
+							ui.Box(c.Key("current-match")).Width(3).Height(14).Shrink(0).Radius(1).Background(c.Theme().Focus).PassThrough()
+						}
+						title, matches := row.Subject, row.SubjectMatches
+						if width < 900 && len(row.HashMatches) > 0 {
+							ui.Text(c, "ID").FontSize(10).TextColor(frame.Style().Highlight).Background(frame.Style().HighlightBackground).Tooltip(row.OID)
+						}
+						if width < 700 && len(row.CommitterMatches) > 0 {
+							ui.Text(c, frame.Text("提交者")).FontSize(10).TextColor(frame.Style().Highlight).Background(frame.Style().HighlightBackground).Tooltip(row.Committer)
+						}
+						if width < 700 && len(row.AuthorMatches) > 0 {
+							ui.Text(c, frame.Text("作者")).FontSize(10).TextColor(frame.Style().Highlight).Background(frame.Style().HighlightBackground).Tooltip(row.AuthorTooltip)
+						}
+						if len(matches) > 0 && matches[0].Start > 0 {
+							m := matches[0]
+							if w, _ := c.MeasureText(0, ui.Span{Text: title[:m.End], Size: frame.Style().FontSize}); w > cellWidth-24 {
+								title = "…" + title[m.Start:]
+								matches = []historyview.TextRange{{Start: len("…"), End: len("…") + m.End - m.Start}}
+							}
+						}
+						anchor := ui.RichText(c, historySpans(title, matches, frame.Style().HighlightBackground, frame.Style().Highlight)...).SingleLine().Ellipsis("…").MinWidth(0).Shrink(1).Description(row.MessageTooltip + "\n" + row.Author + " · " + row.OID)
+						anchor.PassThrough()
+						p.hover(c, anchor, row, nil)
+						p.badges(c, row, title, cellWidth)
+						ui.Box(c).Grow(1)
+					})
+					if row.BodyMatch && row.FindPreview != "" {
+						ui.RichText(c, historySpans(row.FindPreview, row.FindPreviewMatches, frame.Style().HighlightBackground, frame.Style().Highlight)...).FontSize(11).TextColor(meta).SingleLine().Ellipsis("…").FillWidth().Description(frame.Text("正文命中")).PassThrough()
 					}
-					if row.OID == v.FindTarget {
-						ui.Box(c.Key("current-match")).Width(3).Height(14).Shrink(0).Radius(1).Background(c.Theme().Focus).PassThrough()
-					}
-					title, matches := row.Subject, row.SubjectMatches
-					if row.BodyMatch {
-						ui.Text(c, frame.Text("正文命中")).FontSize(10).TextColor(c.Theme().TextMuted).SingleLine().Shrink(0).PassThrough()
-						cellWidth -= 58
-					}
-					if row.FindPreview != "" {
-						title, matches = row.FindPreview, row.FindPreviewMatches
-					}
-					anchor := ui.RichText(c, historySpans(title, matches, frame.Style().HighlightBackground, frame.Style().Highlight)...).SingleLine().Ellipsis("…").MinWidth(0).Shrink(1).Description(row.MessageTooltip + "\n" + row.Author + " · " + row.OID)
-					anchor.PassThrough()
-					p.hover(c, anchor, row, nil)
-					p.badges(c, row, title, cellWidth)
-					ui.Box(c).Grow(1)
 				})
 			case "author":
-				ui.RichText(c, historySpans(row.Author, row.AuthorMatches, frame.Style().HighlightBackground, frame.Style().Highlight)...).Opacity(opacity).TextColor(meta).SingleLine().Tooltip(row.AuthorTooltip)
+				ui.Column(c).FillWidth().MinWidth(0).Children(func() {
+					ui.RichText(c, historySpans(row.Author, row.AuthorMatches, frame.Style().HighlightBackground, frame.Style().Highlight)...).Opacity(opacity).TextColor(meta).SingleLine().Tooltip(row.AuthorTooltip)
+					if len(row.CommitterMatches) > 0 {
+						ui.RichText(c, historySpans(row.Committer, row.CommitterMatches, frame.Style().HighlightBackground, frame.Style().Highlight)...).FontSize(11).SingleLine().Ellipsis("…").TextColor(meta).Tooltip(frame.Text("提交者") + " · " + row.Committer)
+					}
+				})
 			case "date":
-				viewui.Typeface(ui.Text(c, row.Date).TextColor(meta).Opacity(opacity).FontSize(11), frame.Style().Font, frame.Style().FontSize).Tooltip(row.DateTooltip)
+				viewui.Typeface(ui.RichText(c, historySpans(row.Date, row.DateMatches, frame.Style().HighlightBackground, frame.Style().Highlight)...).TextColor(meta).Opacity(opacity).FontSize(11), frame.Style().Font, frame.Style().FontSize).Tooltip(row.DateTooltip)
 			case "id":
 				viewui.Typeface(ui.RichText(c, historySpans(row.Hash, row.HashMatches, frame.Style().HighlightBackground, frame.Style().Highlight)...).TextColor(meta).Opacity(opacity).Font("monospace").FontSize(11), frame.Style().Font, frame.Style().FontSize).SingleLine().Ellipsis("…").Tooltip(row.OID)
 			}
@@ -236,7 +255,11 @@ func (p *pane) table(c *ui.Context, v historyview.Values, width float32, focused
 // table verifies the scene, token, rows and comparison before calling.
 // Button reports use that mounted frame. Painting keeps only the geometry.
 func (p *pane) graphCell(c *ui.Context, row historyview.Row, index, lanes, spacing int) {
-	cell := ui.Box(c.Key(row.Key + ":graph")).Height(max(24, p.frame.Style().FontSize+10)).MarginY(-3).FillWidth().Clip()
+	height := max(float32(24), p.frame.Style().FontSize+10)
+	if row.BodyMatch || len(row.CommitterMatches) > 0 {
+		height += 15
+	}
+	cell := ui.Box(c.Key(row.Key + ":graph")).Height(height).MarginY(-3).FillWidth().Clip()
 	if cell.Bounds().W > 0 {
 		p.graphViewport = cell.Bounds().W
 		p.graphWindowX = cell.Bounds().X

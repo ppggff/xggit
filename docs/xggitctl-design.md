@@ -306,7 +306,7 @@ xggitctl ui state --include history,files,diff,comparison --json
 
 - 单步操作由应用固定起点。脚本依赖先前观察时可传 `--if-view TOKEN`。指令指向“现在仍选中的内容”时再带 `--if-selection TOKEN`，同一文件改选也要拒绝。对“刚才那段”则使用原引用。后台历史补读本身不能使已确认的正文位置失效。
 - `ui mark list` 找回当前页各组，`ui mark get ID` 查询指定组。`ui mark set --at REF [--label TEXT]` 可重复指定，最多 8 项。替换用 `--group ID --revision N`，清除用 `ui mark clear ID --revision N`。各组互不覆盖，不能按共享作者自动清除其他调用者的标记。
-- `ui find` 作用于提交表和 Todo 列表，`reader find` 作用于正文。列表定位用 `ui find mode locate`、`ui find set --query TEXT`、`ui find next`、`ui find previous`。支持切回 `filter`。结果声明已加载和折叠限制，不能当成全库搜索。
+- `ui find` 作用于提交表和 Todo 列表，`reader find` 作用于正文。列表定位用 `ui find mode locate`、`ui find set --query TEXT`、`ui find next`、`ui find previous`。支持切回 `filter`。普通历史的定位覆盖整个已筛选范围，比较表和 Todo 限当前列表。只读检索用 `history list --expr`。两种历史模式共用 `ui find`、`ui filter` 的结构化条件操作。用 `--wait` 等待匹配，按 `ui state --include search` 区分搜索进度和后台补全，详见[历史搜索与界面操作](cli.zh-CN.md#历史搜索与界面操作)。
 - `ui state --wait --until target-ready` 等待选中位置可读，`--until history-idle` 等待列表补读结束，`--after-view TOKEN` 等指定现场发生变化。等待条件互斥，绑定原运行及目标。超时说明阻塞原因，等待过程不切页。
 
 ### 一次定位的结果
@@ -388,7 +388,7 @@ xggitctl thread reply "$THREAD_REF" --parent "$COMMENT_REF" --body-file reply.md
 | 取文件和行 | 在对应的 `files[]` 中按仓库相对路径取 `ref`。直接文件或行目标用对应的 `ref`。可比较的文件用 `--patch` 或 `--side new --lines N-M`，分别读 `source.patch` 或 `source.lines[]`。固定行锚点按原范围读取，不叠加换侧、换行或补丁参数 |
 | 回复与等待 | 只有 `replyTarget.available` 为真才可回复，使用 `replyTarget.ref`。回复某条评论时附加该条的 `comments[].ref` 作为 `--parent`。已归档事项和已解决话题仍可能不可回复。删除 `replyTarget.authorized`。等后续变化用详情顶层 `revision` 传 `--since`，不用 `item.revision` |
 | 前台展示 | 从 `ui state --include targets,actions` 核对仓库、`readiness` 和相应的 `actions["ui.open"]` 或兼容入口 `actions["ui.show"]`。面板区域、选区和文件引用用途不同，`targets[].ref` 不保证可读 Git 或可建讨论。在目标旁列出支持的动作，执行时再次核验 |
-| 查找和标记 | `ui open`、`ui show`、`ui mark set` 使用页面顶层 `viewToken`。列表查找从 `ui state --include find` 取 `find.viewToken`，下一次使用 `ui find` 回包顶层的新 `viewToken`。定位模式用 `ui find set --query ''` 清空。更新或清除标记取 `group.number` 和 `group.revision`，可见性看 `group.items[].visibility`，`pending_paint` 表示尚未确认绘制 |
+| 查找和标记 | `ui open`、`ui show`、`ui mark set` 使用页面顶层 `viewToken`。列表查找从 `ui state --include find` 取 `find.viewToken`，下一次使用 `ui find` 回包顶层的新 `viewToken`。普通历史可从 `ui state --include search` 取 `search.viewToken`。清空用 `ui find clear` 或 `ui filter clear`。更新或清除标记取 `group.number` 和 `group.revision`，可见性看 `group.items[].visibility`，`pending_paint` 表示尚未确认绘制 |
 
 ### 署名与一致性
 

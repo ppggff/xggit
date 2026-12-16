@@ -211,6 +211,10 @@ func (p *pane) badges(c *ui.Context, row historyview.Row, title string, width fl
 	}
 	for _, index := range shown {
 		badge := row.Badges[index]
+		if badge.Matched {
+			badge.Color = p.frame.Style().Highlight
+			badge.Background = p.frame.Style().HighlightBackground
+		}
 		anchor := ui.Row(c.Key(row.Key+":"+badge.Key)).Label(badge.Label).Width(widths[index]).Shrink(0).Padding(1, 4).Gap(3).AlignItems(ui.Center).Radius(2).Background(badge.Background).Border(1, badge.Background).Description(badge.Tooltip).Menu(func(m *ui.Menu) { p.referenceMenu(m, row.OID, badge.Key) })
 		anchor.Children(func() {
 			label := badge.Label

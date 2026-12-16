@@ -39,6 +39,9 @@ func (a *App) shellProgress(now time.Time) (shellProgressTask, time.Duration) {
 				history = "读取标签"
 			}
 			slots := p.jobRefs(s)
+			if p.filterRunning {
+				slots[pageHistorySlot].job = &job{}
+			}
 			tasks = append(tasks,
 				shellProgressTask{slots[pageSourceSlot], "读取页面来源"},
 				shellProgressTask{slots[pageLocationSlot], "定位提交"},

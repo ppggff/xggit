@@ -19,7 +19,7 @@ func historyRowForMetadata(p *page, id string) gitread.Commit {
 	}
 	for _, co := range p.commits {
 		if co.OID == id {
-			return co
+			return p.fullHistoryRow(co)
 		}
 	}
 	return gitread.Commit{}

@@ -112,3 +112,38 @@ func TestHistoryFilterUnionKeepsCommonFileAndTextConstraints(t *testing.T) {
 		t.Fatal("canceled union succeeded")
 	}
 }
+
+func TestHistoryExpressionFieldsStayInScope(t *testing.T) {
+	dir, g := fixture(t)
+	t.Setenv("GIT_COMMITTER_DATE", "2025-04-12T10:30:00Z")
+	t.Setenv("GIT_AUTHOR_DATE", "2025-04-12T10:30:00Z")
+	write(t, dir, "a.txt", "alpha")
+	g("add", ".")
+	g("commit", "-m", "first", "-m", "only in body")
+	first := g("rev-parse", "HEAD")
+	g("tag", "demo")
+	t.Setenv("GIT_COMMITTER_DATE", "2025-05-12T10:30:00Z")
+	write(t, dir, "b.txt", "bravo")
+	g("add", ".")
+	g("commit", "-m", "second")
+	r, err := Open(t.Context(), dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, term := range []HistoryTerm{
+		{Kind: "文件路径", Text: "a.txt"}, {Kind: "日期范围", Text: "2025-04-01..2025-04-30"},
+		{Kind: "分支或标签", Text: "demo"}, {Kind: "提交 ID", Text: first[10:]},
+		{Kind: "提交信息", Text: "only.*body", Regexp: true}, {Kind: "代码变更", Text: "alpha"},
+	} {
+		q := Query{Tips: []string{r.Head}, Kind: ExpressionKind, Text: EncodeTerms([]HistoryTerm{term})}
+		h, err := r.HistoryIndex(t.Context(), q)
+		if err != nil || !reflect.DeepEqual(h.IDs(), []string{first}) {
+			t.Fatalf("%v %v %v", term, h, err)
+		}
+		q.Exact = []string{r.Head}
+		h, err = r.HistoryIndex(t.Context(), q)
+		if err != nil || h.Len() != 0 {
+			t.Fatalf("escaped frozen scope %v %v", term, err)
+		}
+	}
+}
