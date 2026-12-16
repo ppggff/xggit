@@ -104,7 +104,7 @@ var executionAnchors = map[string]bool{
 	"historyProjection": true, "restoreHistoryWindow": true, "revealCommit": true,
 	"*App.executeCLIUI": true, "*App.cliUIState": true, "*App.cliUIFind": true, "*App.cliUIFindView": true,
 	"*App.cliShowAvailability": true, "*App.cliMarkSetAvailability": true, "*App.cliShow": true, "*App.cliMark": true,
-	"*App.cliUIFindAvailability": true, "*App.cliListSearchInputPending": true, "*page.historyFindPlan": true, "*App.prepareTodoFind": true,
+	"*App.cliUIFindAvailability": true, "*App.cliListSearchInputPending": true, "*page.historyFindPlan": true, "*page.historyFindStepError": true, "*App.prepareTodoFind": true,
 	"startExternalMonitor": true, "maintainExternalReads": true, "installExternalObservation": true, "externalCommandPending": true, "readExternalPage": true, "externalPageKey": true, "externalWorkingPage": true, "externalHistoryBoundary": true, "repositoryFreshness": true, "repositoryLabels": true,
 	"stageUndo": true, "installedFilterState": true, "prepareClosedPageUndo": true,
 	"trackingUpstreams": true, "visibleCommitBadges": true, "commitRowBadges": true, "visitCommitBadges": true, "sortCommitBadges": true,

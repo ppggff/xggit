@@ -455,7 +455,9 @@ func historyArgs(q Query, format string, paged bool) ([]string, error) {
 		}
 	}
 	if q.Since != "" {
-		args = append(args, "--since="+q.Since)
+		// A child can have an earlier timestamp than its parent. Filter
+		// the entire traversal instead of pruning ancestors at the first cutoff.
+		args = append(args, "--since-as-filter="+q.Since)
 	}
 	if q.Until != "" {
 		args = append(args, "--until="+q.Until)
@@ -771,14 +773,52 @@ func (r *Repo) PatchContextWithin(ctx context.Context, c Comparison, f File, ful
 	if full {
 		contextLines = "--unified=2147483647"
 	}
-	args = append(args, "--patch", contextLines, "--", f.Path)
+	args = append(args, "--patch", contextLines, "--submodule=short")
+	if f.Status == "T" {
+		// The two type-change records must identify the same repository path
+		// even in repositories using mnemonic diff prefixes.
+		args = append(args, "--src-prefix=a/", "--dst-prefix=b/")
+	}
+	paths := []string{f.Path}
 	if f.OldPath != "" && f.OldPath != f.Path {
 		if e = validPath(f.OldPath); e != nil {
 			return nil, e
 		}
-		args = append(args, f.OldPath)
+		if strings.HasPrefix(f.Path, f.OldPath+"/") || strings.HasPrefix(f.OldPath, f.Path+"/") {
+			return r.nestedRenamePatch(ctx, args, f, maxBytes)
+		}
+		paths = append(paths, f.OldPath)
 	}
-	return run(ctx, r.Path, maxBytes, args...)
+	// Even a literal Git pathspec descends into the tree on the other
+	// side of a file/directory replacement. Exclude descendants before
+	// rename detection and output limits. A literal exclusion ending in
+	// '/' would also drop the gitlink itself. Match only descendants with
+	// a fixed /** suffix and quote every wildcard in the repository path.
+	args = append([]string{"--no-literal-pathspecs"}, args...)
+	args = append(args, "--")
+	for _, name := range paths {
+		args = append(args, ":(top,literal)"+name, ":(top,exclude,glob)"+escapePathGlob.Replace(name)+"/**")
+	}
+	result := runQuery(ctx, gitQuery{Dir: r.Path, Args: args, Limit: maxBytes, Operation: "diff"})
+	return result.Output, result.Err
+}
+
+var escapePathGlob = strings.NewReplacer(`\`, `\\`, "*", `\*`, "?", `\?`, "[", `\[`, "]", `\]`)
+
+// A rename such as a -> a/b needs both the parent and its child. Only
+// one file exists on the parent side, so at most one rename can match.
+// Check both raw paths in case a competing child wins rename detection.
+func (r *Repo) nestedRenamePatch(ctx context.Context, args []string, f File, limit int) ([]byte, error) {
+	args = append(args, "--diff-filter=R", "--raw", "-z", "--", f.Path, f.OldPath)
+	data, err := run(ctx, r.Path, limit, args...)
+	if err != nil {
+		return nil, err
+	}
+	got, _, rest, err := takeRawChange(data)
+	if err != nil || got.Path != f.Path || got.OldPath != f.OldPath || len(rest) < 2 || rest[0] != 0 {
+		return nil, errors.New("重命名路径与所选变更不一致")
+	}
+	return rest[1:], nil
 }
 func (r *Repo) Blob(ctx context.Context, rev, p string, limit int) ([]byte, error) {
 	return r.BlobWithSizeHint(ctx, rev, p, limit, -1)

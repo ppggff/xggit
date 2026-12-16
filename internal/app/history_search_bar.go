@@ -239,12 +239,12 @@ func historySearchState(s *session, p *page) *UIHistorySearch {
 	if selected.anchor >= 0 {
 		v.Selection, v.Pair, v.SelectionMode = selected.rangeTarget(), selected.pair, selected.scope
 	}
-	draftKind, text, re, base := commandSearchKindID(p.queryKind), p.queryText, p.searchRegexp, v.Terms
 	if find.Enabled {
-		draftKind, text, re, base = find.Kind, find.Query, find.Regexp, pinned
-	}
-	if expressionDraft(draftKind, text, re) {
-		if _, err := parseHistoryExpression(text, base); err != nil {
+		if err := historyFindDraftError(find); err != nil {
+			v.SyntaxHint = err.Error()
+		}
+	} else if expressionDraft(commandSearchKindID(p.queryKind), p.queryText, p.searchRegexp) {
+		if _, err := parseHistoryExpression(p.queryText, v.Terms); err != nil {
 			v.SyntaxHint = err.Error()
 		}
 	}

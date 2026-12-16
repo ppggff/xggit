@@ -7403,8 +7403,8 @@
     },
     "internal/app/history_projection.go:*App.projectHistory": {
       "kind": "execution",
-      "digest": "318b8bbbc3b437b2aa938a41a8797d851fa2a5ae6c9cb42353e79e12393d591f",
-      "reason": "筛选状态由搜索框或通用阅读提示单处呈现。定位条件只借用与查询和索引匹配的不可变命中集合与预览块，不在投影中启动任务。 取消定位时即使本地行还有命中也禁用前后跳转，保留重试和编辑控件。"
+      "digest": "65e24c425a5aa613082d0bf231b6f1975d31aace9fac642177890ed1af4fe7ee",
+      "reason": "筛选状态由搜索框或通用阅读提示单处呈现。定位条件只借用与查询和索引匹配的不可变命中集合与预览块，不在投影中启动任务。 取消定位时即使本地行还有命中也禁用前后跳转，保留重试和编辑控件。 前后按钮使用共用定位准入检查，无效草稿和失败时保留旧高亮。"
     },
     "internal/app/history_projection_details.go:*App.historyDetails": {
       "kind": "execution",
@@ -7613,8 +7613,8 @@
     },
     "internal/historyui/widgets.go:*pane.textField": {
       "kind": "component",
-      "digest": "7bc93d0c6d2e6014a3fb8fae7f380dccdfa1c251e443b6a15d02ca43390bafb7",
-      "reason": "输入开头或表达式末尾的斜杠打开选择器。未完成的表达式不执行，光标定位只在草稿更新后消费一次。 输入框回车和上移快捷键遵守按钮禁用状态，仍由原命令处理有效跳转。"
+      "digest": "c797e9252e405d291d7bdbad5bc9d23b033f51f0de0c9a234c659493265b3483",
+      "reason": "输入开头或表达式末尾的斜杠打开选择器。未完成的表达式不执行，光标定位只在草稿更新后消费一次。 输入框回车和上移快捷键遵守按钮禁用状态，仍由原命令处理有效跳转。 定位草稿无效时回车不补写空格，过滤输入沿用原编辑规则。"
     },
     "internal/historyui/widgets.go:historySpans": {
       "digest": "cb442ed0fff127ccdf784a1fcafd5143aa7fed869e7191deac1d4848cb6e77d7",
@@ -7913,8 +7913,8 @@
     },
     "internal/app/filetree_projection.go:*App.projectFileTree": {
       "kind": "execution",
-      "digest": "9c3c9906d199e8625e14eb84d90af497fa45d49424787eca3c984d3471dfd2f1",
-      "reason": "仅增加文件树悬停样式偏好，行目标、展开和选择请求继续使用原文件树报告。 文件列表投影独立的字体标量，树、目录展开、阅读位置及选择仍由原宿主持有。 长短占位符均取当前路径清单，目录查询继续采用原输入语义。 排列菜单只生成 files.sort 目标，列表模式禁用文件夹优先，按排序刷新光标身份。"
+      "digest": "d4f05bb042165b3cacc04a9feecdee3fe065fd27af0fb48ff730eafb554fd3db",
+      "reason": "仅增加文件树悬停样式偏好，行目标、展开和选择请求继续使用原文件树报告。 文件列表投影独立的字体标量，树、目录展开、阅读位置及选择仍由原宿主持有。 长短占位符均取当前路径清单，目录查询继续采用原输入语义。 排列菜单只生成 files.sort 目标，列表模式禁用文件夹优先，按排序刷新光标身份。同名文件使用独立的投影行标识，目录展开仍取原路径。"
     },
     "internal/app/filetree_projection.go:*fileTreeFrame.control": {
       "digest": "6b2168dccfac4607948aaa9bfb7bd3368d8ec44ba97d97958142866e23f1d783",
@@ -10558,8 +10558,8 @@
     },
     "internal/app/keyboard_command_port.go:*App.projectShortcuts": {
       "kind": "execution",
-      "digest": "b263722a94ab59d985011c0fbd02bc9d7a87459e366a5eb9e5d559a7adf27ad8",
-      "reason": "比较提交表格沿用历史焦点与命中导航命令，现有正文与面板焦点门禁继续生效。 快捷键绑定复用已编码的命令参数生成原有身份，仍绑定原页面、焦点及结果范围。调用路径与过期校验不变。 当前普通历史定位取消时不绑定两个方向的 F3，不影响比较列表和编辑器。"
+      "digest": "71f907eed24b94508c48ff49f3ebe843a38fb00dc902ff0bddc166196b993a34",
+      "reason": "比较提交表格沿用历史焦点与命中导航命令，现有正文与面板焦点门禁继续生效。 快捷键绑定复用已编码的命令参数生成原有身份，仍绑定原页面、焦点及结果范围。调用路径与过期校验不变。 当前普通历史定位取消时不绑定两个方向的 F3，不影响比较列表和编辑器。 草稿未完成或定位失败时也不绑定前后跳转。"
     },
     "internal/app/keyboard_command_port.go:*App.consumeShortcut": {
       "digest": "6b4b3e8d882ebe3c23c340ee238475c3506797448e7fa15c9a010ab0111ecabd",
@@ -11368,13 +11368,13 @@
     },
     "internal/app/filetree_projection.go:*App.fileTreeRowMenu": {
       "kind": "execution",
-      "digest": "3b8bf5a28440ab6e369285541e9ac0515363c5166974d682bc9ab635d8b885a1",
-      "reason": "从原文件树行分别绑定文件历史及 Blame 的版本路径，仍通过原快照令牌核对菜单项。"
+      "digest": "d295d58c72cffb098788751bb49594ad20b2dd36c3a43bdf213ad78eca6ed20e",
+      "reason": "从原文件树行分别绑定文件历史及 Blame 的版本路径，仍通过原快照令牌核对菜单项。同名目录只提供路径复制，文件菜单按真实路径生成。"
     },
     "internal/app/filetree_projection.go:*App.projectFileTreeRows": {
-      "digest": "3fd7b8328ae1ed14e7bb9288a88d62c13193c98b2855821c53c125c46858e937",
+      "digest": "7dd0b768def09a14229d9b36c6cc22914d2c54275e85c95858a9799ae2e638e3",
       "kind": "component",
-      "reason": "Decorates detached rows only with comparison-matching directory stats, or supplied only-file stats. Source fileMap identities are untouched; unavailable optional stats show unknown. 同名后缀只进入渲染值，节点、复制和选择目标保持完整。"
+      "reason": "Decorates detached rows only with comparison-matching directory stats, or supplied only-file stats. Source fileMap identities are untouched; unavailable optional stats show unknown. 同名后缀只进入渲染值，节点、复制和选择目标保持完整。按行类型分离同名文件和目录，状态及统计只投影到文件行。"
     },
     "internal/app/history_projection.go:*App.historyFrameTokenForMenu": {
       "kind": "execution",
@@ -12297,9 +12297,14 @@
       "reason": "将有界内容缓存与预览渲染器交给读取器，工作线程无需取得 App 或导航状态。"
     },
     "internal/app/file_content.go:fileContentReader.read": {
-      "digest": "847e3b1afa97f7a54ed4908f2f5fd005a608fc9406a5199d58ba4d2ca842a15f",
+      "digest": "1c460d5836d2e0ce7de33da90471c590806526009b52866e99574e2604204f10",
       "kind": "execution",
-      "reason": "在实际读取的可变源码和补丁上生成独立摘要。读取器继续按请求绑定准备文档。 按补丁模式、状态和实际字节生成空文件、改名和二进制说明，保留读取错误优先级。"
+      "reason": "在实际读取的可变源码和补丁上生成独立摘要。读取器继续按请求绑定准备文档。 按补丁模式、状态和实际字节生成空文件、改名和二进制说明，保留读取错误优先级。类型转换使用核对过的新旧两段生成文档与统计，原始补丁仍用于版本校验。"
+    },
+    "internal/app/file_content.go:filePayload.parsedPatches": {
+      "digest": "b6bfcb143b08f70a15c5d74c64dd9201dc1f9899d9c467ffd783757deee1f97b",
+      "kind": "execution",
+      "reason": "只解析读取任务已返回的两份补丁，核对类型变更和普通变更的一致性。阅读器与缓存共用校验，不执行命令或写入页面。"
     },
     "internal/app/file_content.go:fileContentReader.readSelection": {
       "digest": "fd78ad07f579f09c076fafc60f27c532592448cddc1faa29b7f1f1a067687bbc",
@@ -12492,9 +12497,9 @@
       "reason": "提交筛选走 files.scope 的 all 范围，保留原页面。"
     },
     "internal/app/filetree_host.go:mountedFileTreeCommands.SelectFile": {
-      "digest": "a0b7628944573218b8dbb6e04b6f92829b3507a45b05822c2d81169d91d3901c",
+      "digest": "a40088000c60f0d2d5cb79511eb30cbebb13a74e7be5909ce4438011e009ae72",
       "kind": "execution",
-      "reason": "选择只接收路径，验证属于原树投影的文件后提交 file.select。"
+      "reason": "先校验原投影中的非目录行，再将同名文件行标识还原为仓库相对路径，提交 file.select。"
     },
     "internal/app/filetree_host.go:mountedFileTreeCommands.execute": {
       "digest": "db0c6d0bcd0b5dd825484a0a79ab7a798cde40a51c0bd9d78633a87f633af6a0",
@@ -12658,8 +12663,8 @@
     },
     "internal/app/list_find.go:*page.historyFindPlan": {
       "kind": "execution",
-      "digest": "d70b10d838b6a34f1b91f95c79afc09aad7d2123178aa346ef3493c187b835b9",
-      "reason": "正式定位阅读发布负责排队已知摘要目标的正文读取，换方向先取消过期目标。保留 step 全量扫描及页面意图代次检查。 取消时撤销任务和旧结果，只保留取消条件，释放旧索引。重试、清空或修改定位条件时重置。 已取消的定位在计算跳转目标前以 search_canceled 拒绝，保留光标、滚动位置和回执。"
+      "digest": "c2c59b058d4aa413ec27e19a4956c7a90744868a618f5940a854d4b79356f0e3",
+      "reason": "正式定位阅读发布负责排队已知摘要目标的正文读取，换方向先取消过期目标。保留 step 全量扫描及页面意图代次检查。 取消时撤销任务和旧结果，只保留取消条件，释放旧索引。重试、清空或修改定位条件时重置。 已取消的定位在计算跳转目标前以 search_canceled 拒绝，保留光标、滚动位置和回执。 在解析跳转目标前拒绝无效或失败的定位。输入变为无效时撤销排队方向与目标读取，保留上次有效高亮。"
     },
     "internal/app/todo_list_find.go:*App.prepareTodoFind": {
       "digest": "d115ed87c41ed0b50a397617d83ebf296c9ca1e97f45e4935402c6c193a742fd",
@@ -14175,6 +14180,11 @@
       "kind": "lifecycle",
       "digest": "d1c09cdfea955ed65752999904459b674df7e6cbbdbdb9da523bbc4e754edb0b",
       "reason": "仅撤销当前窗口的定位定时器并解除回调身份，不更改输入、命中或设置。"
+    },
+    "internal/app/list_find.go:*page.historyFindStepError": {
+      "kind": "execution",
+      "digest": "1abf91eb0c935b402abf5fbca7aa02f72f96b7a601e41d66388883e7ba521279",
+      "reason": "只读当前普通历史页的定位草稿、取消和扫描错误状态，为前后移动统一提供准备错误，不发布命令或改变目标。"
     }
   },
   "commands": {

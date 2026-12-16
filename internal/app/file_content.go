@@ -1,6 +1,7 @@
 package app
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -12,6 +13,7 @@ import (
 	"xggit/internal/filebodyview"
 	"xggit/internal/filereading"
 	"xggit/internal/gitread"
+	"xggit/internal/patchread"
 	"xggit/internal/previewrender"
 	"xggit/internal/readingcontrol"
 )
@@ -157,6 +159,29 @@ func (reader fileContentReader) readMergeSelection(ctx context.Context, repo *gi
 	return result, pending
 }
 
+// Validate the same pair for the renderer and cache admission. A type
+// change deletes and adds whole files, so both context sizes must agree
+// byte for byte, including modes, binary notices and EOF markers.
+func (p filePayload) parsedPatches() (editor.FilePatch, editor.FilePatch, error) {
+	full, err := patchread.Parse(p.Patch, p.File.Path, p.File.Status)
+	if err != nil {
+		return editor.FilePatch{}, editor.FilePatch{}, fmt.Errorf("解析 diff：%w", err)
+	}
+	if bytes.Equal(p.Patch, p.HeaderPatch) {
+		return full, full, nil
+	}
+	if p.File.Status != "T" {
+		headers, err := patchread.Parse(p.HeaderPatch, p.File.Path, p.File.Status)
+		if err != nil {
+			return editor.FilePatch{}, editor.FilePatch{}, fmt.Errorf("解析 diff 标题：%w", err)
+		}
+		if samePatchChanges(full, headers) {
+			return full, headers, nil
+		}
+	}
+	return editor.FilePatch{}, editor.FilePatch{}, fmt.Errorf("文件在读取 Diff 时发生变化，请刷新重试")
+}
+
 func (reader fileContentReader) read(ctx context.Context, r *gitread.Repo, request detailread.FileRequest) (*fileContent, error) {
 	ctx = r.Context(ctx)
 	payload, err := reader.cache.load(ctx, r, request)
@@ -186,33 +211,22 @@ func (reader fileContentReader) read(ctx context.Context, r *gitread.Repo, reque
 	diffNotice := ""
 	var metadata editor.FilePatch
 	if len(patch) > 0 {
-		fs, err := editor.ParsePatch(string(patch))
+		var headers editor.FilePatch
+		metadata, headers, err = payload.parsedPatches()
 		if err != nil {
-			return nil, fmt.Errorf("解析 diff：%w", err)
+			return nil, err
 		}
-		if len(fs) > 0 {
-			stats = statsForPatch(fs[0])
-			if len(fs) == 1 {
-				metadata = fs[0]
-			}
-		}
-		if len(fs) > 0 && !fs[0].Binary && len(fs[0].Hunks) > 0 && !readableText(patch) {
+		stats = statsForPatch(metadata)
+		textDiff := !metadata.Binary && len(metadata.Hunks) > 0
+		if textDiff && !readableText(patch) {
 			diffNotice = "Diff 包含非 UTF-8 或 NUL 字节，已显示所选版本"
-		}
-		if len(fs) > 0 && !fs[0].Binary && len(fs[0].Hunks) > 0 && readableText(patch) {
+		} else if textDiff {
 			hasDiff = true
-			documentPatch, documentHasPatch = fs[0], true
-			if !fs[0].Binary && len(fs[0].Hunks) == 1 && fs[0].Hunks[0].OldStart <= 1 && fs[0].Hunks[0].NewStart <= 1 {
+			documentPatch, documentHasPatch = metadata, true
+			if len(metadata.Hunks) == 1 && metadata.Hunks[0].OldStart <= 1 && metadata.Hunks[0].NewStart <= 1 {
 				documentFullPatch = true
-				headers, err := editor.ParsePatch(string(headerPatch))
-				if err != nil {
-					return nil, fmt.Errorf("解析 diff 标题：%w", err)
-				}
-				if len(headers) != 1 || !samePatchChanges(fs[0], headers[0]) {
-					return nil, fmt.Errorf("文件在读取 Diff 时发生变化，请刷新重试")
-				}
-				documentHeaders = headers[0].Hunks
-				diffHeaders = newDiffHeaderMetadata(headers[0])
+				documentHeaders = headers.Hunks
+				diffHeaders = newDiffHeaderMetadata(headers)
 			}
 		}
 	}

@@ -183,3 +183,45 @@ func TestDefaultFileOrderFollowsLazyTree(t *testing.T) {
 		t.Fatal(prev, reason)
 	}
 }
+
+func TestChangedFileAndDirectorySharePath(t *testing.T) {
+	p := newPage(&gitread.Repo{}, "history", "history")
+	paths := []string{"base/dir/inner", "base/dir", "base/node", "base/node/new", "other"}
+	for _, name := range paths {
+		p.files = append(p.files, gitread.File{Path: name})
+	}
+	for _, flat := range []bool{false, true} {
+		for _, order := range []string{"", "name", "name-desc"} {
+			for _, first := range []bool{false, true} {
+				p.flatFiles, p.fileSort, p.filesFoldersFirst = flat, order, first
+				p.buildTree()
+				var got []string
+				for f := range p.orderedFiles() {
+					got = append(got, f.Path)
+				}
+				if !slices.Equal(slices.Sorted(slices.Values(got)), slices.Sorted(slices.Values(paths))) {
+					t.Fatalf("flat=%v sort=%q folders=%v: %v", flat, order, first, got)
+				}
+				for i, name := range got {
+					p.currentPath = name
+					if next, code := p.adjacentFile(false); i+1 < len(got) && (next != got[i+1] || code != "") {
+						t.Fatal(name, next, code)
+					}
+					if prev, code := p.adjacentFile(true); i > 0 && (prev != got[i-1] || code != "") {
+						t.Fatal(name, prev, code)
+					}
+				}
+			}
+		}
+	}
+	p.flatFiles, p.fileFilter = false, "base/dir"
+	p.buildTree()
+	if !p.openDirs.Has("base/dir") || len(slices.Collect(p.orderedFiles())) != 2 {
+		t.Fatal("filter lost directory or file")
+	}
+	p.fileFilter = ""
+	p.buildTree()
+	if p.openDirs.Has("base/dir") || len(slices.Collect(p.orderedFiles())) != len(paths) {
+		t.Fatal("clearing filter lost rows or changed expansion")
+	}
+}

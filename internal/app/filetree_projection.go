@@ -57,6 +57,7 @@ func (a *App) projectFileTree(c *ui.Context, s *session, p *page) fileTreeFrame 
 	if pending := a.fileRequestState(s, p); pending != nil && pending.Status == "accepted" {
 		path = pending.Path
 	}
+	path = p.fileRowKey(path)
 	v := filetreeview.Values{NoRowHover: a.prefs.noListHover("files"), Scene: f.scene, Token: f.token, TargetKey: preferenceKey([]any{f.scene, p.repo.Location(), p.comparison, p.mode, p.side, p.scope, p.fileSort, p.filesFoldersFirst}), SelectionToken: path, CurrentPath: path, Loading: p.loadingSnapshot, Directory: p.directory != nil, TreeMode: p.mode == 1, Whole: p.wholeTree, Flat: p.flatFiles, Collapsed: p.treeCollapsed, PendingRestore: p.restore != nil || p.restoreIdentity != nil || p.restoreDetail != nil || p.restoreReading != nil, Expanded: slices.Collect(p.openDirs.All())}
 	slices.Sort(v.Expanded)
 	placeholder := fmt.Sprintf(text("过滤 %d 个文件"), len(p.files))
@@ -153,10 +154,12 @@ func (a *App) projectFileTree(c *ui.Context, s *session, p *page) fileTreeFrame 
 func (a *App) projectFileTreeRows(c *ui.Context, p *page) (filetreeview.Snapshot, string) {
 	widest := "+0−0"
 	nodes := make([]filetreeview.Node, 0, len(p.fileMap)+len(p.children))
-	for _, path := range fileTreeNodeKeys(p) {
-		children, folder := p.children[path]
-		node := filetreeview.Node{Key: path, Label: p.treeLabels[path], PathHint: p.pathHints[path], Tooltip: path, Folder: folder, Children: children, Icon: "folder"}
-		if file, ok := p.fileMap[path]; ok {
+	for _, key := range fileTreeNodeKeys(p) {
+		path := fileRowPath(key)
+		children, folder := p.children[key]
+		node := filetreeview.Node{Key: key, Label: p.treeLabels[key], Tooltip: path, Folder: folder, Children: children, Icon: "folder"}
+		if file, ok := p.fileMap[path]; ok && !folder {
+			node.PathHint = p.pathHints[path]
 			// Decorate directory rows without changing the source-file identity
 			// used by reads, version navigation and copy menus.
 			if p.mode == 1 && p.directory != nil && p.directory.comparison == p.comparison {
@@ -197,6 +200,8 @@ func (a *App) projectFileTreeRows(c *ui.Context, p *page) (filetreeview.Snapshot
 // validating the choice against the original frame.
 func (a *App) fileTreeRowMenu(f fileTreeFrame, target string) ([]filetreeview.MenuItem, map[string]UICommandRequest) {
 	p := f.page
+	_, folder := p.children[target]
+	target = fileRowPath(target)
 	file, ok := p.fileMap[target]
 	if !copyPathKnown(p, target) || p.loadingSnapshot || !a.fileTreeFrameValid(f) {
 		return nil, nil
@@ -213,9 +218,12 @@ func (a *App) fileTreeRowMenu(f fileTreeFrame, target string) ([]filetreeview.Me
 	}
 	var items []filetreeview.MenuItem
 	for _, value := range copyPathValues(p, target) {
+		if folder && value.kind == "file-old-path" {
+			continue
+		}
 		items = append(items, f.item(text(value.label), "clipboard.copy", uiCommandArgs{Kind: value.kind, Target: value.target, Revision: clipboardKey(value.text)}, false, false))
 	}
-	if !ok {
+	if folder || !ok {
 		return items, f.requests
 	}
 	items = append(items, filetreeview.MenuItem{Separator: true})

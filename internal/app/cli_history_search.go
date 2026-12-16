@@ -60,11 +60,8 @@ func cliLocateStatus(p *page) string {
 	if !f.Enabled {
 		return "inactive"
 	}
-	if expressionDraft(f.Kind, f.Query, f.Regexp) && f.Editing == "" {
-		base, _ := gitread.DecodeTerms(f.Pinned)
-		if _, err := parseHistoryExpression(f.Query, base); err != nil {
-			return "invalid"
-		}
+	if historyFindDraftError(f) != nil {
+		return "invalid"
 	}
 	key := gitread.EncodeTerms(findTerms(f))
 	if key == "" {

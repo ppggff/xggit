@@ -147,3 +147,52 @@ func TestHistoryExpressionFieldsStayInScope(t *testing.T) {
 		}
 	}
 }
+
+func TestDatesAcrossOutOfOrderCommits(t *testing.T) {
+	dir, git := fixture(t)
+	var ids []string
+	for _, day := range []string{"12", "10", "13"} {
+		date := "2026-01-" + day + " 12:00:00"
+		t.Setenv("GIT_COMMITTER_DATE", date)
+		t.Setenv("GIT_AUTHOR_DATE", date)
+		write(t, dir, "day", day+"\n")
+		git("add", ".")
+		git("commit", "-m", "Day "+day)
+		ids = append(ids, git("rev-parse", "HEAD"))
+	}
+	ctx := t.Context()
+	r, err := Open(ctx, dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, order := range []string{"date", "topo"} {
+		scope := Query{Tips: []string{r.Head}, Order: order}
+		all := []string{ids[2], ids[1], ids[0]}
+		date := HistoryTerm{Kind: "日期范围", Text: "2026-01-12"}
+		for _, tc := range []struct {
+			terms []HistoryTerm
+			want  []string
+		}{
+			{[]HistoryTerm{date}, []string{ids[0]}},
+			{[]HistoryTerm{{Kind: date.Kind, Text: date.Text + "..2026-01-13"}}, []string{ids[2], ids[0]}},
+			{[]HistoryTerm{{Kind: date.Kind, Text: date.Text, Exclude: true}}, []string{ids[2], ids[1]}},
+			{[]HistoryTerm{date, {Kind: "提交信息", Text: "Day 13", Or: true}}, []string{ids[2], ids[0]}},
+		} {
+			hits, err := r.MatchTerms(ctx, scope, all, tc.terms)
+			if err != nil || !reflect.DeepEqual(hits, tc.want) {
+				t.Errorf("%s locate %+v: %v, want %v: %v", order, tc.terms, hits, tc.want, err)
+			}
+			q := scope
+			q.Kind, q.Text = ExpressionKind, EncodeTerms(tc.terms)
+			index, err := r.HistoryIndex(ctx, q)
+			if err != nil || !reflect.DeepEqual(index.IDs(), tc.want) {
+				t.Errorf("%s filter %+v: %v %v", order, tc.terms, index, err)
+			}
+		}
+		scope.Since, scope.Path, scope.Limit, scope.Skip = "2026-01-12 00:00:00", "day", 1, 1
+		page, err := r.History(ctx, scope)
+		if err != nil || len(page) != 1 || page[0].OID != ids[0] {
+			t.Errorf("page two: %v %v", page, err)
+		}
+	}
+}

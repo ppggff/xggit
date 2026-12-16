@@ -1550,21 +1550,33 @@ func (p *page) rebuildFileTree(revealMatches bool) {
 			continue
 		}
 		p.fileMap[f.Path] = f
-		parts := strings.Split(f.Path, "/")
+		// Discover every visible parent before assigning row identities. Either
+		// side of a file/directory transition can appear first in Git's order.
+		for i := 0; i < len(f.Path); i++ {
+			if f.Path[i] == '/' {
+				p.children[f.Path[:i]] = []string{}
+			}
+		}
+	}
+	for _, f := range p.files {
+		if _, visible := p.fileMap[f.Path]; !visible {
+			continue
+		}
 		parent := ""
-		for i := range parts {
-			key := strings.Join(parts[:i+1], "/")
+		for i := 0; i <= len(f.Path); i++ {
+			if i < len(f.Path) && f.Path[i] != '/' {
+				continue
+			}
+			key := f.Path[:i]
+			if i == len(f.Path) {
+				key = p.fileRowKey(key)
+			}
 			if !seen[key] {
 				seen[key] = true
 				if parent == "" {
 					p.roots = append(p.roots, key)
 				} else {
 					p.children[parent] = append(p.children[parent], key)
-				}
-			}
-			if i < len(parts)-1 {
-				if _, ok := p.children[key]; !ok {
-					p.children[key] = []string{}
 				}
 			}
 			parent = key

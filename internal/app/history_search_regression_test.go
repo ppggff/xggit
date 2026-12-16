@@ -317,3 +317,66 @@ func TestCanceledLocateDisablesNavigation(t *testing.T) {
 	readRun(t, a, wait, "history.find", uiCommandArgs{Mode: "set", Query: uiText("First")})
 	check(false)
 }
+
+func TestInvalidLocateDropsQueuedJump(t *testing.T) {
+	a, p, wait := readingFixture(t)
+	readRun(t, a, wait, "history.filters.clear", uiCommandArgs{})
+	q := make(chan func(), 16)
+	a.uiPost = func(fn func()) { q <- fn }
+	t.Cleanup(a.stopHistoryWake)
+	readRun(t, a, wait, "history.find", uiCommandArgs{Mode: "locate", Query: uiText("/author Reading")})
+	readRun(t, a, wait, "history.find", uiCommandArgs{Mode: "step", Direction: "next"})
+	if p.scan.step == "" {
+		t.Fatal("expected queued jump")
+	}
+	readRun(t, a, wait, "history.find", uiCommandArgs{Query: uiText("/author Reading AND (")})
+	serial := p.historyRevealSerial
+	deadline := time.After(4 * time.Second)
+	for !p.scan.ready {
+		select {
+		case fn := <-q:
+			fn()
+		case <-deadline:
+			t.Fatal("previous scan stalled")
+		}
+	}
+	if cliLocateStatus(p) != "invalid" || p.scan.step != "" || p.scan.pending != "" || p.historyFind.Current != "" || p.historyRevealSerial != serial || len(p.scan.hits) != 2 {
+		t.Fatal("invalid draft inherited queued jump", p.historyFind, p.scan.step, p.historyRevealSerial, serial)
+	}
+}
+
+func TestInvalidLocateDiscardsLateWindow(t *testing.T) {
+	a, p, wait := historyLoadFixture(t)
+	q := make(chan func(), 16)
+	a.uiPost = func(fn func()) { q <- fn }
+	t.Cleanup(a.stopHistoryWake)
+	readRun(t, a, wait, "history.find", uiCommandArgs{Mode: "locate", Query: uiText("/message First")})
+	deadline := time.After(5 * time.Second)
+	for !p.scan.ready {
+		select {
+		case fn := <-q:
+			fn()
+		case <-deadline:
+			t.Fatal("initial scan stalled")
+		}
+	}
+	if len(p.scan.hits) != 1 || p.scan.hits[0].row != -1 {
+		t.Fatal("expected hit outside loaded window")
+	}
+	readRun(t, a, wait, "history.find", uiCommandArgs{Direction: "next"})
+	if !p.scan.task.busy || p.scan.pending == "" {
+		t.Fatal("missing pending target")
+	}
+	var deliver func()
+	select {
+	case deliver = <-q:
+	case <-deadline:
+		t.Fatal("target read stalled")
+	}
+	before, serial := historyReadingRowsToken(p), p.historyRevealSerial
+	readRun(t, a, wait, "history.find", uiCommandArgs{Query: uiText("/message First OR")})
+	deliver()
+	if cliLocateStatus(p) != "invalid" || p.scan.pending != "" || p.scan.task.busy || p.historyRevealSerial != serial || historyReadingRowsToken(p) != before {
+		t.Fatal("late target replaced the window")
+	}
+}

@@ -7,7 +7,6 @@ import (
 	"sync"
 	"time"
 
-	"github.com/egoist/mygo/ui/editor"
 	"xggit/internal/detailread"
 	"xggit/internal/gitread"
 	"xggit/internal/historyread"
@@ -155,12 +154,8 @@ func cacheableFilePayload(p filePayload) bool {
 	if len(p.Patch) == 0 {
 		return true
 	}
-	full, e := editor.ParsePatch(string(p.Patch))
-	if e != nil || len(full) != 1 {
-		return false
-	}
-	headers, e := editor.ParsePatch(string(p.HeaderPatch))
-	return e == nil && len(headers) == 1 && samePatchChanges(full[0], headers[0])
+	_, _, err := p.parsedPatches()
+	return err == nil
 }
 
 // load reports whether it validated/reused the candidate. The worker carries

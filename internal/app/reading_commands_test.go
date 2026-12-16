@@ -47,6 +47,11 @@ func readingFixture(t *testing.T, objectFormat ...string) (*App, *page, func(UIC
 	os.WriteFile(filepath.Join(dir, "README.md"), []byte("# Second\n\nhello\n"), 0600)
 	os.WriteFile(filepath.Join(dir, "other.txt"), []byte("new\n"), 0600)
 	git("commit", "-am", "Second")
+	return openReadingFixture(t, dir)
+}
+
+func openReadingFixture(t *testing.T, dir string) (*App, *page, func(UICommandResult) UICommandResult) {
+	t.Helper()
 	r, err := gitread.Open(context.Background(), dir)
 	if err != nil {
 		t.Fatal(err)

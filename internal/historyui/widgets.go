@@ -78,7 +78,7 @@ func (p *pane) textField(c *ui.Context, v historyview.Values, name string, field
 					if !v.Search.Disabled {
 						p.submitKey = v.Search.Key
 					}
-				} else if field.Value != "" && field.Value[len(field.Value)-1] != ' ' {
+				} else if !v.LocateMode && field.Value != "" && field.Value[len(field.Value)-1] != ' ' {
 					p.action(v, historyview.Edit, "", "query", field.Value+" ", "", "shortcut", false)
 					p.focusQuery = true
 					p.focusAfter = v.Token

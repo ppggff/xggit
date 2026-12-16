@@ -109,7 +109,7 @@ func (m mountedFileTreeCommands) SelectFile(path string) error {
 	if !ok || node.Folder {
 		return fmt.Errorf("原文件目标不存在")
 	}
-	return m.submit("file.select", uiCommandArgs{Path: path})
+	return m.submit("file.select", uiCommandArgs{Path: fileRowPath(path)})
 }
 func (m mountedFileTreeCommands) Expand(changes []filetreeview.Expansion) error {
 	args := uiCommandArgs{Tree: "files", ProjectionToken: fileTreeToken(m.frame.page)}

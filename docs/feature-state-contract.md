@@ -1,5 +1,17 @@
 # 功能状态与命令约定
 
+## 类型变更与历史日期范围
+
+`file.select`、文件栏选择和前后导航沿用页面的当前路径。类型变化的两个补丁段属于同一项，切换文件、页面和重启后按原版本与路径重新读取，保留原有目录展开状态。文件地址和路径两种 `diff read` 均保留 Git 输出，包括子模块提交 ID。查询继续使用 `ui state --include files,diff`。
+
+日期属于原页面的定位或筛选条件。`history.find`、`history.search` 和 CLI 的 `ui find`、`ui filter` 在同一历史范围按提交者时间判断成员，`ui state --include search` 报告命中数量与完成状态。切换文件保留条件，切页或重启沿用原恢复策略。以上修复不新增设置、默认值或持久化字段，不重放用户操作。
+
+## 变更中同名的文件与目录
+
+同一路径在比较两侧分别为文件和目录时，文件行与目录行独立。页面的选中文件与目录展开状态分别通过 `file.select`、`tree.expand` 操作，两者使用相同的仓库相对路径。切换文件按原规则展开父目录。切页及重启恢复原路径和展开集合，行标识随当前树重建，不重放命令，不新增设置或默认值。
+
+`ui state --include files` 的 `files.path`、`files.count` 与 `file list` 的 `path`、`selected` 均按文件统计。无过滤、未截断时，每项变更只出现一次，`file next` 和 `file prev` 与列表同序。折叠、排序、文件夹优先和布局不改变变更集合。`diff read --at-ref` 按文件地址只读取目标变更。
+
 ## 本地更新被跳过
 
 手动和自动检查都执行 `updates.check`。本地包无效时继续查远程源，取消时停止。面板读取 `updates.localRejected`，成功回执的 `update.checked` 同时报告该标志和远程结果。两端均失败时仍报告远程错误。本地拒绝提示属于当前应用进程，默认关闭，切换页面或文件不影响它，下次正常检查会清除。它不进入设置或重启快照，恢复工作区不会重放检查。
@@ -23,6 +35,8 @@
 `history.find` 的条件和当前命中属于页面，窗口隐藏或最小化不会暂停当前页的定位。切换文件继续定位，切页时取消旧页面等待中的定时回调，返回该页后按现有条件和索引继续。重启只恢复已保存的输入与位置，重新计算命中。防抖定时器属于当前窗口，默认不存在，不保存到设置或工作区。
 
 `history.search` 成功后按新列表定位，`task.cancel` 取消筛选或筛选失败后继续使用原列表。取消定位沿用 `history.find mode=cancel`，重试用 `mode=retry`。主动取消的标记只属于本次运行中的页面和定位条件。翻页、刷新、切页返回以及筛选成功、失败或取消都保留该标记。重试、清除或修改定位条件后解除。当 `search.locate.status=canceled` 时，`history.find` 的 next、previous 方向和 CLI 对应操作均返回 `search_canceled`，即使已有局部命中也不移动当前目标或滚动位置。按钮、回车及 F3 的两个方向均停用。标记不写入工作区或设置，重启按保存的条件重新计算。CLI 的 `ui find` 和 `ui filter` 共用这些命令。通过 `ui state --include search,find` 分别观察 `search.locate.status`、`search.locate.matchCount` 和 `search.filter.status`。读取状态和等待回执不触发搜索。
+
+普通历史页的定位草稿不完整时，`search.locate.status` 为 `invalid`。按上次有效条件显示的命中只供参考。`history.find` 的前后移动在命令准备时返回 `search_invalid`，失败的扫描返回 `search_failed`。两者都保留当前命中、阅读位置和原回执。未完成的草稿会撤销排队中的跳转。补全草稿后按有效条件继续搜索。沿用页面输入的保存与恢复规则，不新增设置，恢复时不重放跳转。
 
 历史操作回包的 `mode` 取自当前页面，`scope` 区分 filter、locate、background。定位期间筛选的 `matchCount` 属于 filter，`locateStatus` 说明关联定位扫描的状态。使用 `--wait` 时等待关联扫描结束，定位命中数从 `search.locate.matchCount` 读取。筛选取消时 `search.filter.status=canceled`，`canRetry` 反映实际可用性。原生 `historySearch.stopped` 与 `failure` 区分取消和错误。
 

@@ -290,6 +290,8 @@
   "搜索模式": "Search Mode",
   "在已加载且展开的提交中定位": "Find in loaded, expanded commits",
   "在已加载提交中定位…": "Find in loaded commits…",
+  "请先补全定位表达式": "Complete the find expression before navigating.",
+  "定位失败，请重试或修改定位条件": "Find failed. Retry or change the search terms.",
   "定位已取消，请重试或修改定位条件": "Find was canceled. Retry or change the search terms.",
   "定位历史匹配项": "Find in History",
   "当前页面没有可滚动的列表": "This page has no scrollable list",

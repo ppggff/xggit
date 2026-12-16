@@ -252,3 +252,71 @@ func TestWorkingListReferenceContinuesAndDetectsChanges(t *testing.T) {
 		t.Fatalf("list changed: %+v", page)
 	}
 }
+
+func TestDiffFileReferenceExcludesDescendants(t *testing.T) {
+	dir := t.TempDir()
+	git(t, dir, "init", "-q", "-b", "main")
+	write(t, filepath.Join(dir, "node"), "removed file\n")
+	git(t, dir, "add", ".")
+	git(t, dir, "commit", "-qm", "before")
+	git(t, dir, "rm", "node")
+	if err := os.Mkdir(filepath.Join(dir, "node"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	write(t, filepath.Join(dir, "node", "child"), "added child\n")
+	git(t, dir, "add", ".")
+	git(t, dir, "commit", "-qm", "after")
+	ctx := t.Context()
+	binding := gitread.NewBinding(gitread.Executor{})
+	repo, err := gitread.Open(gitread.WithBinding(ctx, binding), dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	read := func(target Target) Result { return Read(ctx, binding, repo.Location(), repo.Identity(), target, 0) }
+	list := read(Target{GitRequest: automation.GitRequest{Commit: repo.Head}})
+	if list.Status != "current" || len(list.Files) != 2 {
+		t.Fatal(list)
+	}
+	for _, file := range list.Files {
+		if file.Location == nil {
+			t.Fatal(file)
+		}
+		target := file.Location.Target
+		target.Patch, target.PagePatch = true, true
+		got := read(target)
+		patch := string(got.PatchData)
+		if got.Status != "current" || got.Path != file.Path || strings.Count(patch, "diff --git ") != 1 || !strings.HasPrefix(patch, "diff --git a/"+file.Path+" b/"+file.Path+"\n") {
+			t.Fatalf("file %s: %s %q", file.Path, got.Status, patch)
+		}
+	}
+}
+
+func TestDiffReferenceShowsSubmoduleUpdate(t *testing.T) {
+	dir := t.TempDir()
+	git(t, dir, "init", "-q", "-b", "main")
+	git(t, dir, "commit", "--allow-empty", "-qm", "one")
+	old := strings.TrimSpace(git(t, dir, "rev-parse", "HEAD"))
+	git(t, dir, "commit", "--allow-empty", "-qm", "two")
+	next := strings.TrimSpace(git(t, dir, "rev-parse", "HEAD"))
+	for _, oid := range []string{old, next} {
+		git(t, dir, "update-index", "--add", "--cacheinfo", "160000,"+oid+",deps/lib")
+		git(t, dir, "commit", "-qm", "update")
+	}
+	ctx := t.Context()
+	binding := gitread.NewBinding(gitread.Executor{})
+	repo, err := gitread.Open(gitread.WithBinding(ctx, binding), dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	read := func(target Target) Result { return Read(ctx, binding, repo.Location(), repo.Identity(), target, 0) }
+	files := read(Target{GitRequest: automation.GitRequest{Commit: repo.Head}})
+	if files.Status != "current" || len(files.Files) != 1 || files.Files[0].Location == nil {
+		t.Fatal(files)
+	}
+	target := files.Files[0].Location.Target
+	target.Patch, target.PagePatch = true, true
+	got := read(target)
+	if got.Status != "current" || got.Path != "deps/lib" || !strings.Contains(string(got.PatchData), "-Subproject commit "+old+"\n+Subproject commit "+next+"\n") {
+		t.Fatalf("missing gitlink diff %s %s", got.Status, got.PatchData)
+	}
+}

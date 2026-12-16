@@ -353,3 +353,81 @@ func TestFileTreeRowCacheAndLazyMenuKeepOriginalComparison(t *testing.T) {
 		t.Fatal("old-side history did not retain its original target", result.Status, result.Error)
 	}
 }
+
+func TestFileDirectoryTransitionCommandsAndRows(t *testing.T) {
+	t.Setenv("XGGIT_STATE_DIR", t.TempDir())
+	dir := t.TempDir()
+	git := func(args ...string) { creationGit(t, dir, args...) }
+	git("init")
+	git("config", "user.name", "Test")
+	git("config", "user.email", "test@example.test")
+	put := func(name, value string) {
+		t.Helper()
+		file := filepath.Join(dir, name)
+		if err := os.MkdirAll(filepath.Dir(file), 0700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(file, []byte(value+"\n"), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	put("dir/inner", "old child")
+	put("node", "removed")
+	git("add", ".")
+	git("commit", "-m", "First")
+	git("rm", "-r", ".")
+	put("dir", "added")
+	put("node/new", "new child")
+	put("other", "ordinary")
+	git("add", ".")
+	git("commit", "-m", "Second")
+	a, p, wait := openReadingFixture(t, dir)
+	if len(p.files) != 5 {
+		t.Fatal(p.files)
+	}
+	readRun(t, a, wait, "file.select", uiCommandArgs{Path: "other"})
+	readRun(t, a, wait, "tree.expand", uiCommandArgs{Tree: "files", Target: "node", Expanded: uiBool(true)})
+	var frame fileTreeFrame
+	tt := ui.NewTester(func(c *ui.Context) { c.SetTheme(a.theme); frame = a.projectFileTree(c, a.current(), p) }, 400, 400)
+	tt.Frame()
+	for _, name := range []string{"node", "dir"} {
+		folder, ok := frame.model.Node(name)
+		leaf, found := frame.model.Node(p.fileRowKey(name))
+		if !ok || !found || !folder.Folder || leaf.Folder || folder.Label != name || leaf.Label != name || leaf.Tooltip != name || leaf.Status == "" || folder.Status != "" || folder.Stats.Known || len(folder.Children) != 1 {
+			t.Fatal(folder, leaf)
+		}
+		menu, _ := a.fileTreeRowMenu(frame, folder.Key)
+		fileMenu, _ := a.fileTreeRowMenu(frame, leaf.Key)
+		if len(menu) == 0 || len(fileMenu) <= len(menu) {
+			t.Fatal(menu, fileMenu)
+		}
+		port := mountedFileTreeCommands{app: a, frame: frame, source: "button"}
+		if port.SelectFile(folder.Key) == nil {
+			t.Fatal("directory accepted as a file")
+		}
+		if err := port.SelectFile(leaf.Key); err != nil {
+			t.Fatal(err)
+		}
+		result, _ := a.UICommandResult(a.commands.order[len(a.commands.order)-1])
+		if result = wait(result); result.Status != "completed" || p.currentPath != name || p.fileJob.err != "" || !p.hasDiff() {
+			t.Fatal(name, result.Status, result.Error, p.currentPath, p.fileJob.err)
+		}
+		tt.Frame()
+		if frame.model.Values().CurrentPath != leaf.Key {
+			t.Fatal("selected directory instead of file")
+		}
+	}
+	saved := roundTripFindPage(t, capturePage(p))
+	if saved.CurrentPath != "dir" || !slices.Contains(saved.OpenDirs, "node") {
+		t.Fatal(saved.CurrentPath, saved.OpenDirs)
+	}
+	for _, mode := range []string{"list", "tree"} {
+		readRun(t, a, wait, "files.layout", uiCommandArgs{Mode: mode})
+		for _, name := range []string{"node", "node/new", "dir", "dir/inner", "other"} {
+			readRun(t, a, wait, "file.select", uiCommandArgs{Path: name})
+			if p.currentPath != name || !p.hasDiff() {
+				t.Fatal(mode, name, p.currentPath, p.fileJob.err)
+			}
+		}
+	}
+}

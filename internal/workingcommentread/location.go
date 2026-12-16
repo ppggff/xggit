@@ -13,6 +13,7 @@ import (
 	"xggit/internal/collaboration"
 	"xggit/internal/detailread"
 	"xggit/internal/gitread"
+	"xggit/internal/patchread"
 )
 
 type Location struct {
@@ -154,9 +155,7 @@ func Read(ctx context.Context, repo *gitread.Repo, anchors map[string]collaborat
 			data, readErr := fresh.PatchContextWithin(ctx, comparison, chosen, true, 2<<20)
 			patch.err = readErr
 			if readErr == nil && utf8.Valid(data) && !bytes.ContainsRune(data, 0) {
-				if parsed, parseErr := editor.ParsePatch(string(data)); parseErr == nil && len(parsed) == 1 {
-					patch.patch = parsed[0]
-				}
+				patch.patch, patch.err = patchread.Parse(data, chosen.Path, chosen.Status)
 			}
 			patchCache[key] = patch
 		}

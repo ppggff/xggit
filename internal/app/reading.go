@@ -191,14 +191,14 @@ func (p *page) compactTree() {
 	compact = func(k, parent string) string {
 		for len(p.children[k]) == 1 {
 			child := p.children[k][0]
-			if _, file := p.fileMap[child]; file {
+			if _, folder := p.children[child]; !folder {
 				break
 			}
 			k = child
 		}
-		label := k
+		label := fileRowPath(k)
 		if parent != "" {
-			label = strings.TrimPrefix(k, parent+"/")
+			label = strings.TrimPrefix(label, parent+"/")
 		}
 		p.treeLabels[k] = label
 		for i, child := range p.children[k] {

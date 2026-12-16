@@ -111,10 +111,22 @@ func (p *page) filteredHistoryList(list historyListProjection, find workspacesna
 	return list
 }
 
-// A literal may still match loaded rows after the full scan was canceled.
-// Keep those highlights, but do not move the cursor on a rejected command.
-func (p *page) historyFindStepCanceled() bool {
-	return p.historyFind.Enabled && p.scan.stopped && !p.hasComparisonTable()
+// Cached or partial hits can still be displayed while navigation is blocked.
+// Reject before looking up a row, recording an intent or queuing a jump.
+func (p *page) historyFindStepError() *commandPreparationError {
+	if !p.historyFind.Enabled || p.hasComparisonTable() {
+		return nil
+	}
+	if historyFindDraftError(p.historyFind) != nil {
+		return &commandPreparationError{code: "search_invalid", message: "请先补全定位表达式"}
+	}
+	if p.scan.stopped {
+		return &commandPreparationError{code: "search_canceled", message: "定位已取消，请重试或修改定位条件"}
+	}
+	if p.scan.failure != "" || p.scan.task.err != "" {
+		return &commandPreparationError{code: "search_failed", message: "定位失败，请重试或修改定位条件"}
+	}
+	return nil
 }
 
 func (p *page) historyFindPlan(args uiCommandArgs) (before, after commandKernelPresentation, swap func(), stored *prefs, err error) {
@@ -217,8 +229,8 @@ func (p *page) historyFindPlan(args uiCommandArgs) (before, after commandKernelP
 	case (args.Mode == "locate" || args.Mode == "filter") && args.Query == nil && args.Direction == "":
 		next.Enabled = args.Mode == "locate"
 	case args.Direction != "" && (args.Mode == "" || !local && args.Mode == "step") && args.Query == nil && (old.Enabled || local):
-		if p.historyFindStepCanceled() {
-			err = &commandPreparationError{code: "search_canceled", message: "定位已取消，请重试或修改定位条件"}
+		if blocked := p.historyFindStepError(); blocked != nil {
+			err = blocked
 			return
 		}
 		hits := p.historyFindResults().hits
@@ -236,12 +248,10 @@ func (p *page) historyFindPlan(args uiCommandArgs) (before, after commandKernelP
 		return
 	}
 	next.PreviousTerms = ""
-	if !local && expressionDraft(next.Kind, next.Query, next.Regexp) && next.Editing == "" {
-		pinned, _ := gitread.DecodeTerms(next.Pinned)
-		if _, e := parseHistoryExpression(next.Query, pinned); e != nil && old.Pinned == next.Pinned {
-			next.PreviousTerms = gitread.EncodeTerms(findTerms(old))
-			next.Current = old.Current
-		}
+	invalidDraft := !local && historyFindDraftError(next) != nil
+	if invalidDraft && old.Pinned == next.Pinned {
+		next.PreviousTerms = gitread.EncodeTerms(findTerms(old))
+		next.Current = old.Current
 	}
 	after = textPresentation("history-find", "query", next.Query)
 	after.Visible, after.Revision, after.Serial = next.Enabled, next.Current, before.Serial
@@ -272,7 +282,15 @@ func (p *page) historyFindPlan(args uiCommandArgs) (before, after commandKernelP
 			} else if old.Enabled != next.Enabled || gitread.EncodeTerms(findTerms(old)) != gitread.EncodeTerms(findTerms(next)) {
 				p.resetScan()
 			}
-			if queueStep {
+			if invalidDraft {
+				// A prior scan may finish for highlighting, but a delayed step
+				// or out-of-window target must no longer change the viewport.
+				p.scan.step = ""
+				if p.scan.pending != "" {
+					p.scan.task.stop()
+					p.scan.pending = ""
+				}
+			} else if queueStep {
 				p.scan.step = args.Direction
 			}
 			if args.Direction != "" && next.Current != "" && !queueStep {

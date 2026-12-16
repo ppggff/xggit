@@ -58,7 +58,7 @@ func objectHelp(lang string) string {
   ui find|filter remove INDEX | exclude INDEX | join INDEX --join and|or | group FIRST:LAST
   ui find|filter ungroup GROUP | negate-group GROUP | remove-group GROUP | clear | cancel | retry
   ui background pause|resume|retry|hide
-  ` + text("取消定位后无法跳转。先执行 ui find retry --wait 或修改定位条件。", "After canceling a search, run ui find retry --wait or change the search terms before navigating.") + `
+  ` + text("定位表达式未写完时请先补全。取消或失败后，执行 ui find retry --wait 或修改条件再跳转。", "Complete the find expression before navigating. After cancellation or failure, run ui find retry --wait or change the terms.") + `
   ` + text("set 替换全部条件，add 默认 AND。convert 将定位与原筛选取交集。序号从 0 起，GROUP 取 groups[].target。", "set replaces all terms. add defaults to AND. convert intersects locate with the filter. Use zero-based indices and groups[].target for GROUP.") + `
   ` + text("历史支持 /all /message /author /committer /hash /ref /path /date /change 和 /regex。括号优先，然后 NOT、AND、OR。", "Use /all /message /author /committer /hash /ref /path /date /change and /regex. Parentheses bind first, then NOT, AND, OR.") + `
   ` + text("mode 是窗口模式，scope 标明计数范围。在定位中筛选会保留定位，--wait 同时等定位重算。", "mode is the visible editor. scope identifies the count. Filtering keeps locate active. --wait includes the new locate scan.") + `

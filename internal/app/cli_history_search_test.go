@@ -197,6 +197,13 @@ func testCLIHistorySearchRoundTrip(t *testing.T, frames bool) {
 	if !bad.Ready || !strings.Contains(string(bad.Data), `"status":"failed"`) || !strings.Contains(string(bad.Data), `"canRetry":true`) {
 		t.Fatal("failed scan", string(bad.Data))
 	}
+	failedReceipt := a.automation.ui.search
+	for _, direction := range []string{"previous", "next"} {
+		call("cli.ui.find", automation.UIRequest{Find: &automation.UIFindRequest{Action: direction}}, 5000, "search_failed")
+	}
+	if a.automation.ui.search != failedReceipt || cliLocateStatus(p) != "failed" {
+		t.Fatal("movement replaced failed search")
+	}
 	run("", "set", "/message First", "", "")
 	run("", "convert", "", "", "")
 	if p.historyFind.Enabled || len(p.commits) != 1 || p.commits[0].Subject() != "First" {
@@ -342,5 +349,120 @@ func TestCLIHistoryStepWaitsForFullList(t *testing.T) {
 			}
 			return
 		}
+	}
+}
+
+func TestCLIInvalidLocatePreservesScrolledView(t *testing.T) {
+	a, p, _, req, _ := cliUIFixture(t)
+	for range 54 {
+		creationGit(t, p.repo.Path, "commit", "--allow-empty", "-qm", "Sample")
+	}
+	refreshHistoryLoadFixture(t, a, p)
+	q := make(chan func(), 64)
+	a.uiPost = func(fn func()) { q <- fn }
+	t.Cleanup(a.stopHistoryWake)
+	wait := waitReadQueue(a, q, t)
+	readRun(t, a, wait, "history.search", uiCommandArgs{Kind: "message", Query: uiText("")})
+	readRun(t, a, wait, "history.find", uiCommandArgs{Mode: "locate", Query: uiText("/message Sample")})
+	deadline := time.After(5 * time.Second)
+	for cliLocateStatus(p) == "running" {
+		select {
+		case fn := <-q:
+			fn()
+		case <-deadline:
+			t.Fatal("initial scan stalled")
+		}
+	}
+	if len(p.scan.hits) != 54 {
+		t.Fatal("missing fixture hits", len(p.scan.hits))
+	}
+	readRun(t, a, wait, "history.find", uiCommandArgs{Direction: "next"})
+	tt := ui.NewTester(func(c *ui.Context) { a.registerGlobalShortcuts(c); a.historyView(c, a.current(), p) }, 1100, 400)
+	tt.Frame()
+	if err := tt.Click("定位历史匹配项"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Key(ui.Cmd, ui.KeyRight)
+	tt.Type(" OR")
+	tt.Frame()
+	area, ok := tt.Find("历史列表")
+	if !ok {
+		t.Fatal("missing list")
+	}
+	tt.Scroll(area.X+area.W/2, area.Y+area.H/2, 0, 650)
+	tt.Frame()
+	find, pos := p.historyFind, p.historyViewportPosition()
+	if find.Query != "/message Sample OR" || find.Current == "" || pos.Row == 0 || cliLocateStatus(p) != "invalid" {
+		t.Fatal(find, pos)
+	}
+	serial, intent, count := p.historyRevealSerial, p.historyFindIntent, len(a.commands.order)
+	revision, receipt := a.automation.ui.findRevision, a.automation.ui.search
+	assertStill := func() {
+		t.Helper()
+		tt.Frame()
+		if p.historyFind != find || p.historyViewportPosition() != pos || p.historyRevealSerial != serial || p.historyFindIntent != intent ||
+			len(a.commands.order) != count || a.automation.ui.findRevision != revision || a.automation.ui.search != receipt {
+			t.Fatalf("invalid movement changed view: row %d to %d, reveal %d to %d", pos.Row, p.historyViewportPosition().Row, serial, p.historyRevealSerial)
+		}
+	}
+	req.Local, req.Grant, req.Author, req.Method = true, "", "", "cli.ui.find"
+	for _, dir := range []string{"previous", "next"} {
+		for _, ms := range []int{0, 1500} {
+			req.WaitMillis = ms
+			req.Arguments, _ = json.Marshal(automation.UIRequest{Find: &automation.UIFindRequest{Action: dir}})
+			done := make(chan automation.Response, 1)
+			go func() { done <- a.queryAutomation(t.Context(), req) }()
+			timer := time.After(4 * time.Second)
+		loop:
+			for {
+				select {
+				case fn := <-q:
+					fn()
+				case res := <-done:
+					assertStill()
+					if res.Error == nil || res.Error.Code != "search_invalid" {
+						t.Fatal(dir, ms, res.Error, string(res.Data))
+					}
+					break loop
+				case <-timer:
+					t.Fatal("movement stalled")
+				}
+			}
+		}
+	}
+	for _, k := range []ui.Key{ui.KeyEnter, ui.KeyF3} {
+		tt.Key(0, k)
+		assertStill()
+		tt.Key(ui.Shift, k)
+		assertStill()
+	}
+	var frame historyFrame
+	_ = ui.NewTester(func(c *ui.Context) { frame = a.projectHistory(c, a.current(), p) }, 1100, 400)
+	v := frame.model.Values()
+	if v.SyntaxHint == "" || !v.Search.Disabled || len(v.Navigation) == 0 || !v.Navigation[0].Disabled || len(frame.model.Row(0).SubjectMatches) == 0 {
+		t.Fatal("lost syntax hint, navigation guard or previous highlight", v.SyntaxHint, v.Search.Disabled)
+	}
+	for _, b := range a.projectShortcuts().bindings {
+		if b.request.ID == "history.find" {
+			t.Fatal("F3 still bound")
+		}
+	}
+	tt.Type(" First")
+	tt.Frame()
+	if cliLocateStatus(p) == "invalid" {
+		t.Fatal("corrected draft still invalid", p.historyFind)
+	}
+	readRun(t, a, wait, "history.find", uiCommandArgs{Mode: "step", Direction: "next"})
+	deadline = time.After(5 * time.Second)
+	for cliLocateStatus(p) == "running" {
+		select {
+		case fn := <-q:
+			fn()
+		case <-deadline:
+			t.Fatal("corrected scan stalled")
+		}
+	}
+	if cliLocateStatus(p) != "complete" || p.historyFind.Current == "" || len(p.scan.hits) != 55 {
+		t.Fatal("did not resume", p.historyFind, len(p.scan.hits))
 	}
 }

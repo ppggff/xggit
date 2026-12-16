@@ -8,6 +8,18 @@ import (
 	"xggit/internal/gitread"
 )
 
+// Git paths are repository-relative. Only a file sharing its name with a
+// directory needs a distinct row key. Keep directory expansion and fileMap
+// indexed by the original path, including across layout and filter changes.
+func (p *page) fileRowKey(path string) string {
+	if _, directory := p.children[path]; directory {
+		return "/" + path
+	}
+	return path
+}
+
+func fileRowPath(key string) string { return strings.TrimPrefix(key, "/") }
+
 func fileSortID(sort string) string {
 	switch sort {
 	case "name", "name-desc":
@@ -86,7 +98,7 @@ func (p *page) orderedFiles() iter.Seq[gitread.File] {
 					if !visit(children) {
 						return false
 					}
-				} else if f, ok := p.fileMap[key]; ok && !yield(f) {
+				} else if f, ok := p.fileMap[fileRowPath(key)]; ok && !yield(f) {
 					return false
 				}
 			}

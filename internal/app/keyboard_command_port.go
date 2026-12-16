@@ -110,8 +110,8 @@ func (a *App) projectShortcuts() shortcutFrame {
 			searchCommand = "history.find"
 		}
 		definition, _ := findCommand(searchCommand)
-		stepCanceled := searchCommand == "history.find" && f.page.historyFindStepCanceled()
-		if !stepCanceled && !a.exportJob.busy && focusRegion(a.keyboardContext()) != "content" && a.commandDisabled(definition) == "" {
+		stepBlocked := searchCommand == "history.find" && f.page.historyFindStepError() != nil
+		if !stepBlocked && !a.exportJob.busy && focusRegion(a.keyboardContext()) != "content" && a.commandDisabled(definition) == "" {
 			rows := a.shortcutSearchRows(f.page)
 			add(0, ui.KeyF3, searchCommand, uiCommandArgs{Direction: "next"}, "", rows, "")
 			add(ui.Shift, ui.KeyF3, searchCommand, uiCommandArgs{Direction: "previous"}, "", rows, "")

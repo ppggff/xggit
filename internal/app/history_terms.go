@@ -48,6 +48,18 @@ func changeTerms(terms []gitread.HistoryTerm, mode, target string, term gitread.
 	}
 	return terms, gitread.ValidateTerms(terms)
 }
+
+// Validate the live expression, not the previous terms retained for display.
+// Editing a single chip treats its contents as a field value.
+func historyFindDraftError(find workspacesnapshot.AppListFind) error {
+	if find.Editing != "" || !expressionDraft(find.Kind, find.Query, find.Regexp) {
+		return nil
+	}
+	base, _ := gitread.DecodeTerms(find.Pinned)
+	_, err := parseHistoryExpression(find.Query, base)
+	return err
+}
+
 func findTerms(find workspacesnapshot.AppListFind) []gitread.HistoryTerm {
 	terms, _ := gitread.DecodeTerms(find.Pinned)
 	if expressionDraft(find.Kind, find.Query, find.Regexp) && find.Editing == "" {
@@ -102,11 +114,8 @@ func filterTermChange(p *page, args uiCommandArgs) (string, string, error) {
 		return gitread.EncodeTerms(parsed), gitread.ExpressionKind, nil
 	}
 	if args.Mode == "convert" {
-		if find := p.historyFind; expressionDraft(find.Kind, find.Query, find.Regexp) && find.Editing == "" {
-			pinned, _ := gitread.DecodeTerms(find.Pinned)
-			if _, err := parseHistoryExpression(find.Query, pinned); err != nil {
-				return "", "", err
-			}
+		if err := historyFindDraftError(p.historyFind); err != nil {
+			return "", "", err
 		}
 		extra := findTerms(p.historyFind)
 		if len(extra) == 0 {
