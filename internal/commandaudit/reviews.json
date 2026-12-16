@@ -552,9 +552,9 @@
       "reason": "统一管理对话框：Dismisses both open sections through existing formal close commands and stops on failure."
     },
     "internal/app/app.go:Run": {
-      "digest": "61f8563a304ae5705da29e0a5f929bcb85d0c61ccdb7be99f97a35391dabe6b5",
+      "digest": "43fe00b2a4581af4c1015730fbff73f310147a8801a8ec6213f08eee65d0983e",
       "kind": "lifecycle",
-      "reason": "Todo/comment phase A: Open/close isolated collaboration store with application lifetime; prevent normal close while failed-save draft candidates remain. 按导航顺序只读枚举仓库和页面，任务仍归原实例。 应用退出时取消页面所属的行数统计。 窗口启动后启动独立的自动检查定时器，关闭窗口时停止旧计时器。恢复面板仍只安装保存状态。 启动时读取正在运行的应用包发布说明，安装原生关于菜单和系统链接服务。 关闭窗口时取消当前比较历史只读任务，发布仍校验已打开页面和比较目标。 挂载带固定缩放命令的原生视图菜单，现有窗口与工作区启动顺序保持。 将原系统浏览器服务安装到应用，供关于和 SSH 说明共用。启动或恢复时不发起交接。"
+      "reason": "Todo/comment phase A: Open/close isolated collaboration store with application lifetime; prevent normal close while failed-save draft candidates remain. 按导航顺序只读枚举仓库和页面，任务仍归原实例。 应用退出时取消页面所属的行数统计。 窗口启动后启动独立的自动检查定时器，关闭窗口时停止旧计时器。恢复面板仍只安装保存状态。 启动时读取正在运行的应用包发布说明，安装原生关于菜单和系统链接服务。 关闭窗口时取消当前比较历史只读任务，发布仍校验已打开页面和比较目标。 挂载带固定缩放命令的原生视图菜单，现有窗口与工作区启动顺序保持。 将原系统浏览器服务安装到应用，供关于和 SSH 说明共用。启动或恢复时不发起交接。 关闭时撤销定位定时器，已入队回调按原身份丢弃。"
     },
     "internal/app/auxiliary_commands.go:*App.coordinatePanelClose": {
       "digest": "623ea91aeb4dfb2b3c59e9166f23d762a88c54ca99c9db0f5370f2f6bdc8c604",
@@ -747,9 +747,9 @@
       "reason": "先核对当前渲染主题与所属应用的一致性，沿用原有预览优先级和控件角色。只读当前配色，缺失或无效值沿用基础主题，不保存颜色表或发布操作。"
     },
     "internal/app/ui_command_execution.go:*App.executeUICommand": {
-      "digest": "493a4915d053870ec727719c9df94b56104552b05dbfd05abdc6954ac3ac7f85",
+      "digest": "57afca984b34d5ed91e5ea5234257288b3cef1895d5a3c776c0544a1c558833c",
       "kind": "execution",
-      "reason": "正式路由准备原执行。无窗口下文件或历史选择在命令根结束后投递已登记任务，返回最终状态令牌。 传递调度器内部来源位到同一个命令准备流程。来源位不从 JSON 解码，保留原准入、任务与事实发布。"
+      "reason": "正式路由准备原执行。无窗口下文件或历史选择在命令根结束后投递已登记任务，返回最终状态令牌。 传递调度器内部来源位到同一个命令准备流程。来源位不从 JSON 解码，保留原准入、任务与事实发布。 变更命令结算后依据当前页面协调定位，涵盖取消筛选和切换页面。只读查询和拒绝的请求不调度。"
     },
     "internal/app/ui_command_execution.go:*App.trackUICommandTask": {
       "digest": "f7153d417b9a6c43c6bd4270955f01c5359181d1ed1f2cbea4b9b7553b88d35b",
@@ -1257,9 +1257,9 @@
       "reason": "F：逆向可选状态围栏不把无参菜单/快捷入口转成参数表单，所有入口语义共用原命令。 版本文件打开仍直接进入专用面板，该面板持有版本编辑入口。新增可选参数供命令调用，省略时保持原打开行为。"
     },
     "internal/app/app.go:*App.completeTask": {
-      "digest": "a966f026cc885aff99e810bc155f7b8ee1dfdc4521f8e4d99a56c2142e1ea52f",
+      "digest": "b943a8db67d6035fe4c60336abf6de67e7e7880c02a30d7c06612df3482893f9",
       "kind": "execution",
-      "reason": "H3b3b2：真实任务回调与catalog合并完成后再协调已安装正文的资源寿命；不在准备候选时启动，不借用户根为每张资源建任务。"
+      "reason": "H3b3b2：真实任务回调与catalog合并完成后再协调已安装正文的资源寿命；不在准备候选时启动，不借用户根为每张资源建任务。 仅在原命令和仓库上下文归还后协调当前历史定位。独立扫描不沿用刚结束的任务身份，筛选失败允许原列表重新定位。"
     },
     "internal/app/app.go:*App.fileTask": {
       "digest": "07817d5cad497469dca4f1d8e27b9f9056f3e1f6a8129d7eb16b25ed48f1305e",
@@ -10903,8 +10903,8 @@
     },
     "internal/app/history_read_result.go:*App.beginHistoryRead": {
       "kind": "execution",
-      "digest": "e3f6c876866e5ab3f268955719169ff87302d434dd0c96c7dccdcd9cd3354906",
-      "reason": "清除筛选沿用原查询代次、取消及失败重试路径，开放同一进度投影。新查询使旧观察失效，连续展开沿用原意图。"
+      "digest": "8a4b7f9e393df9cf0256c483b1c3898bb7951daa4f2c847a062f45838e43132e",
+      "reason": "清除筛选沿用原查询代次、取消及失败重试路径，开放同一进度投影。新查询使旧观察失效，连续展开沿用原意图。 历史读取重置普通扫描。已主动取消的定位只保留页面条件和取消标记，不随索引重建而重试。"
     },
     "internal/app/history_read_result.go:*App.continueCommandHistoryResult": {
       "digest": "90bd7591337cf6b03122372b491a776b2aad25b22eb21e344cfa6f632dddc074",
@@ -12658,8 +12658,8 @@
     },
     "internal/app/list_find.go:*page.historyFindPlan": {
       "kind": "execution",
-      "digest": "070072a1bf52c5357e006b74d268f1b4c0ba5c5428a6dcee9493134074b3f200",
-      "reason": "正式定位阅读发布负责排队已知摘要目标的正文读取，换方向先取消过期目标。保留 step 全量扫描及页面意图代次检查。"
+      "digest": "9817530ae90a71b2ca319b5d41ee8abb1be45bc70fa83f67decd4a1c4e39b695",
+      "reason": "正式定位阅读发布负责排队已知摘要目标的正文读取，换方向先取消过期目标。保留 step 全量扫描及页面意图代次检查。 取消时撤销任务和旧结果，只保留取消条件，释放旧索引。重试、清空或修改定位条件时重置。"
     },
     "internal/app/todo_list_find.go:*App.prepareTodoFind": {
       "digest": "d115ed87c41ed0b50a397617d83ebf296c9ca1e97f45e4935402c6c193a742fd",
@@ -14123,13 +14123,13 @@
     },
     "internal/app/history_background.go:*App.advanceHistoryWorkers": {
       "kind": "lifecycle",
-      "digest": "515912c06bd61ea695992b63994822cb68e816c4d32fcd9656493ca820a96d68",
-      "reason": "前台页从已安装的固定索引低优先级分批读取，重试守卫页面和任务代次，补全仅替换缓存与进度。"
+      "digest": "3ca1a168031a392e8a29ced6f8753e6c1fb9939e883f2e20652c5b2688ef5bca",
+      "reason": "前台页从已安装的固定索引低优先级分批读取，重试守卫页面和任务代次，补全仅替换缓存与进度。 绘制与命令结算共用定位调度判断。只有绘制路径在定位让出后可以启动可选的正文补全。"
     },
     "internal/app/history_scan.go:*App.advanceHistoryScan": {
       "kind": "lifecycle",
-      "digest": "43e4057dde2acf0edaa1e340895a6a05c9a49fb0a41d31a68e8887fdcad91d2a",
-      "reason": "按原索引和条件在仓库任务中生成命中集合，按需批读有限的可见正文。发布前复核条件和索引，移动仍沿原定位意图，不修改提交选择。"
+      "digest": "6de0bd9d43d48bcd4f0eb68191efa603e91d1cad4db7b9b316ec7499b17fcf63",
+      "reason": "按原索引和条件在仓库任务中生成命中集合，按需批读有限的可见正文。发布前复核条件和索引，移动仍沿原定位意图，不修改提交选择。 查询防抖改用主线程定时回调，扫描启动前撤销余下唤醒，读取和命中发布继续使用原任务守卫。 先按页面定位条件识别主动取消，再按索引决定是否启动读取，已取消的条件不调度。"
     },
     "internal/historyread/window.go:ReadFindWindow": {
       "kind": "execution",
@@ -14160,6 +14160,21 @@
       "kind": "component",
       "digest": "49f80dd0a3c4eea2a52ac82f704fd953cfb2f6a11e2ea80b4d46e0817fb8c659",
       "reason": "独立复制每个开闭括号的显示值及菜单树，禁止引用可写页面或控件。"
+    },
+    "internal/app/history_scan.go:*App.reconcileHistoryScan": {
+      "kind": "lifecycle",
+      "digest": "f432ad681a65555442b470f579c99a43b19a2049ead4f8d59a84d993cae588dc",
+      "reason": "仅为当前可读页面协调定位。原命令未退出、历史加载或恢复未结束时不启动 Git 读取。撤销失效唤醒，只有绘制入口消费返回值继续补全。切换页面时撤销旧唤醒，同页变更由调度前的代次核对处理。"
+    },
+    "internal/app/history_scan.go:*App.scheduleHistoryWake": {
+      "kind": "lifecycle",
+      "digest": "95ff0b12f1b9ce2824085830a740139cab35191ebfb41bb82a1b04b09763bc7d",
+      "reason": "同一页面和任务代次复用一个定时器。到期只投递主线程，核对定时器身份、当前页面和任务代次后复用定位调度，不重发命令。直接恢复输入可能重置扫描，在重置之后判断是否复用旧定时器。"
+    },
+    "internal/app/history_scan.go:*App.stopHistoryWake": {
+      "kind": "lifecycle",
+      "digest": "d1c09cdfea955ed65752999904459b674df7e6cbbdbdb9da523bbc4e754edb0b",
+      "reason": "仅撤销当前窗口的定位定时器并解除回调身份，不更改输入、命中或设置。"
     }
   },
   "commands": {

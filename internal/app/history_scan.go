@@ -25,6 +25,12 @@ type historyScan struct {
 	due                         time.Time
 }
 
+// A user cancellation belongs to the page and locate terms, independently
+// of the index used for a particular read. Results still require that index.
+func (v *historyScan) canceledFor(key string) bool {
+	return v.stopped && v.key == key && key != ""
+}
+
 func (p *page) scanMatches(key string) bool {
 	return p.scan.index == p.historyIndex && p.scan.key == key && key != ""
 }
@@ -32,7 +38,76 @@ func (p *page) resetScan() {
 	p.scan.task.stop()
 	p.scan = historyScan{task: job{seq: p.scan.task.seq}}
 }
-func (a *App) advanceHistoryScan(c *ui.Context, p *page) bool {
+
+// A wake belongs to the active window, never to copied page snapshots.
+// Only the owner thread touches the scan, including after a timer fires.
+type historyScanWake struct {
+	page       *page
+	generation uint64
+	timer      *time.Timer
+}
+
+func (a *App) stopHistoryWake() {
+	if w := a.historyWake; w != nil {
+		w.timer.Stop()
+		a.historyWake = nil
+	}
+}
+
+func (a *App) scheduleHistoryWake(p *page, wait time.Duration) {
+	// Restore can replace the query or index without issuing a find command.
+	// Check the generation after advanceHistoryScan has reset the scan.
+	if w := a.historyWake; w != nil && w.page == p && w.generation == p.scan.task.seq {
+		return
+	}
+	a.stopHistoryWake()
+	post := a.uiPost
+	if post == nil {
+		post = a.win.Update
+	}
+	w := &historyScanWake{page: p, generation: p.scan.task.seq}
+	a.historyWake = w
+	w.timer = time.AfterFunc(wait, func() {
+		post(func() {
+			// Stop may race a callback already enqueued on the main thread.
+			if a.historyWake != w {
+				return
+			}
+			a.historyWake = nil
+			if s := a.current(); s != nil && s.current() == p && p.scan.task.seq == w.generation {
+				a.reconcileHistoryScan()
+			}
+		})
+	})
+}
+
+// Mutations, task delivery, the debounce timer and frames all use one
+// scheduler. Only the frame caller proceeds to optional background enrichment.
+func (a *App) reconcileHistoryScan() (*session, *page) {
+	if a.commands.active != nil {
+		return nil, nil
+	}
+	s := a.current()
+	if a.closing || a.win == nil && a.uiPost == nil || s == nil || s.repo == nil || s.unavailable != nil {
+		a.stopHistoryWake()
+		return nil, nil
+	}
+	p := s.current()
+	if p == nil || !hasHistory(p) || p.repo == nil || p.historyJob.busy || p.historyIndex == nil || p.hasComparisonTable() || p.restore != nil || p.restoreDetail != nil {
+		a.stopHistoryWake()
+		return nil, nil
+	}
+	if w := a.historyWake; w != nil && w.page != p {
+		a.stopHistoryWake()
+	}
+	if a.advanceHistoryScan(p) {
+		return nil, nil
+	}
+	a.stopHistoryWake()
+	return s, p
+}
+
+func (a *App) advanceHistoryScan(p *page) bool {
 	f := p.historyFind
 	v := &p.scan
 	if !f.Enabled || f.Query == "" && f.Pinned == "" {
@@ -43,7 +118,7 @@ func (a *App) advanceHistoryScan(c *ui.Context, p *page) bool {
 	}
 	terms := findTerms(f)
 	key := gitread.EncodeTerms(terms)
-	if key == "" {
+	if key == "" || v.canceledFor(key) {
 		return false
 	}
 	idx := p.historyIndex
@@ -62,7 +137,7 @@ func (a *App) advanceHistoryScan(c *ui.Context, p *page) bool {
 	if v.failure == "" && v.task.err != "" {
 		v.failure = v.task.err
 	}
-	if v.stopped || v.failure != "" {
+	if v.failure != "" {
 		return false
 	}
 	if v.pending != "" {
@@ -73,9 +148,10 @@ func (a *App) advanceHistoryScan(c *ui.Context, p *page) bool {
 		return false
 	}
 	if wait := v.due.Sub(time.Now()); wait > 0 {
-		c.After(wait)
+		a.scheduleHistoryWake(p, wait)
 		return true
 	}
+	a.stopHistoryWake()
 	repo, q := p.repo, cloneUIQuery(p.query)
 	progress := gitread.NewHistoryProgress(len(terms))
 	v.progress = progress

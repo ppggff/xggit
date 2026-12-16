@@ -256,7 +256,6 @@ func (p *page) historyFindPlan(args uiCommandArgs) (before, after commandKernelP
 				p.resetScan()
 				if args.Mode == "cancel" {
 					p.scan.key = gitread.EncodeTerms(findTerms(next))
-					p.scan.index = p.historyIndex
 					p.scan.stopped = true
 				}
 				p.historyFindRevision++

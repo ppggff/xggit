@@ -258,6 +258,12 @@ func taskCompletionOrigin(r *Report, rel string, fn *ast.FuncDecl) {
 				return true
 			}
 			name := nodePublicationText(call.Fun)
+			// A locate is an independent read. Its defer must be registered
+			// before the task installs its repository and command context so
+			// that both have been restored by the time the scheduler runs.
+			if name == "a.reconcileHistoryScan" && i+1 < resources && nodePublicationText(stmt) == "defer a.reconcileHistoryScan()" {
+				return true
+			}
 			if _, inline := call.Fun.(*ast.FuncLit); !inline && !slices.Contains(allowed, name) {
 				r.Violations = append(r.Violations, "task completion calls unbounded origin helper: "+rel+":"+name)
 			}

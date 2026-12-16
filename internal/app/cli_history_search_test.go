@@ -12,6 +12,11 @@ import (
 )
 
 func TestCLIHistorySearchRoundTrip(t *testing.T) {
+	t.Run("visible", func(t *testing.T) { testCLIHistorySearchRoundTrip(t, true) })
+	t.Run("no frames", func(t *testing.T) { testCLIHistorySearchRoundTrip(t, false) })
+}
+
+func testCLIHistorySearchRoundTrip(t *testing.T, frames bool) {
 	a, p, wait, original, _ := cliUIFixture(t)
 	readRun(t, a, wait, "history.filters.clear", uiCommandArgs{})
 	readRun(t, a, wait, "history.find", uiCommandArgs{Mode: "locate", Kind: "author", Query: uiText("old")})
@@ -21,8 +26,11 @@ func TestCLIHistorySearchRoundTrip(t *testing.T) {
 	req.Local, req.Grant, req.Author = true, "", ""
 	queue := make(chan func(), 128)
 	a.uiPost = func(fn func()) { queue <- fn }
-	frames := true
-	tt := ui.NewTester(func(c *ui.Context) { a.advanceHistoryWorkers(c) }, 900, 500)
+	t.Cleanup(a.stopHistoryWake)
+	var tt *ui.Tester
+	if frames {
+		tt = ui.NewTester(func(c *ui.Context) { a.advanceHistoryWorkers(c) }, 900, 500)
+	}
 	call := func(method string, r any, ms int, want string) automation.Response {
 		t.Helper()
 		request := req
@@ -80,6 +88,35 @@ func TestCLIHistorySearchRoundTrip(t *testing.T) {
 	call("cli.ui.find.result", automation.UIRequest{Operation: ticket}, 0, "view_changed")
 	if first.Count != 2 || first.Status != "complete" || len(findTerms(p.historyFind)) != 2 {
 		t.Fatal(first, p.historyFind)
+	}
+	// Discarding a filter must also restart locate on the still applied list.
+	// Pump only owner callbacks here, without rendering or polling the CLI.
+	if !frames {
+		for _, status := range []string{"canceled", "failed"} {
+			expr := "/message First"
+			if status == "failed" {
+				expr = "/regex /message ["
+			}
+			start := call("cli.ui.find", automation.UIRequest{Find: &automation.UIFindRequest{Scope: "filter", Action: "set", Expr: &expr}}, 0, "")
+			if start.Ready || !p.historyJob.busy {
+				t.Fatal("filter did not start", string(start.Data))
+			}
+			if status == "canceled" {
+				run("filter", "cancel", "", "", "")
+			}
+			deadline := time.After(5 * time.Second)
+			for p.historyJob.busy || cliLocateStatus(p) == "running" {
+				select {
+				case f := <-queue:
+					f()
+				case <-deadline:
+					t.Fatal("locate stalled after filter", status, cliLocateStatus(p))
+				}
+			}
+			if cliFilterStatus(p) != status || cliLocateStatus(p) != "complete" || len(p.scan.hits) != 2 || len(p.commits) != 2 || a.historyWake != nil {
+				t.Fatal(status, cliFilterStatus(p), cliLocateStatus(p), len(p.scan.hits), len(p.commits))
+			}
+		}
 	}
 	filtered := run("filter", "set", "/author Reading", "", "")
 	if filtered.Mode != "locate" || filtered.Scope != "filter" || filtered.LocateStatus != "complete" || !p.historyFind.Enabled || !p.scan.ready || filtered.Count != 2 {

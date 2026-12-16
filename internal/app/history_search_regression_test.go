@@ -54,15 +54,9 @@ func TestHistoryLocateMembershipAndPausedPreview(t *testing.T) {
 	settle := func() {
 		t.Helper()
 		deadline := time.After(5 * time.Second)
-		for {
-			tt.Frame()
-			if cliLocateStatus(p) != "running" {
-				break
-			}
-			if !p.scan.due.IsZero() && !p.scan.task.busy && !p.scan.ready {
-				p.scan.due = time.Time{}
-				continue
-			}
+		// During the scan even the large-history preview must progress solely
+		// on owner callbacks. Render once afterwards to check highlighting.
+		for cliLocateStatus(p) == "running" {
 			select {
 			case fn := <-q:
 				fn()
@@ -70,6 +64,7 @@ func TestHistoryLocateMembershipAndPausedPreview(t *testing.T) {
 				t.Fatal("locate timeout", p.scan.pending)
 			}
 		}
+		tt.Frame()
 		if cliLocateStatus(p) != "complete" {
 			t.Fatal("scan failure", p.scan.failure)
 		}
@@ -92,7 +87,6 @@ func TestHistoryLocateMembershipAndPausedPreview(t *testing.T) {
 			t.Fatal("initial viewport lost body preview")
 		}
 		readRun(t, a, wait, "history.find", uiCommandArgs{Direction: "previous"})
-		tt.Frame()
 		if !p.scan.task.busy || p.scan.pending != p.commits[2000].OID {
 			t.Fatal("expected a pending preview", p.scan.pending)
 		}
@@ -109,6 +103,14 @@ func TestHistoryLocateMembershipAndPausedPreview(t *testing.T) {
 		}
 	})
 
+	t.Run("queued direction", func(t *testing.T) {
+		readRun(t, a, wait, "history.find", uiCommandArgs{Mode: "expression", Query: uiText("/message only-in-body-0101")})
+		readRun(t, a, wait, "history.find", uiCommandArgs{Mode: "step", Direction: "next"})
+		settle()
+		if p.historyFind.Current != p.commits[1999].OID || !frame.model.Row(1999).BodyMatch {
+			t.Fatal("pending preview lost")
+		}
+	})
 	t.Run("body", func(t *testing.T) {
 		run(uiCommandArgs{Mode: "expression", Query: uiText("/message only-in-body-0100")})
 		run(uiCommandArgs{Direction: "next"})
@@ -121,4 +123,167 @@ func TestHistoryLocateMembershipAndPausedPreview(t *testing.T) {
 			t.Fatal("leaked preview")
 		}
 	})
+}
+
+func TestHistoryLocateWakeOwnership(t *testing.T) {
+	a, p, wait := readingFixture(t)
+	readRun(t, a, wait, "history.filters.clear", uiCommandArgs{})
+	readRun(t, a, wait, "todo.open", uiCommandArgs{})
+	other := a.current().current()
+	readRun(t, a, wait, "page.activate", uiCommandArgs{Page: p.id})
+	q := make(chan func(), 32)
+	a.uiPost = func(fn func()) { q <- fn }
+	t.Cleanup(a.stopHistoryWake)
+	wait = waitReadQueue(a, q, t)
+	find := func(text string) {
+		t.Helper()
+		readRun(t, a, wait, "history.find", uiCommandArgs{Mode: "set", Query: uiText(text)})
+		if a.historyWake == nil {
+			t.Fatal("missing debounce")
+		}
+	}
+	queued := func() func() {
+		t.Helper()
+		select {
+		case fn := <-q:
+			return fn
+		case <-time.After(4 * time.Second):
+			t.Fatal("no owner callback")
+			return nil
+		}
+	}
+	find("First")
+	stale := queued()
+	find("Second")
+	wake := a.historyWake
+	stale()
+	if a.historyWake != wake || p.scan.task.busy {
+		t.Fatal("stale timer consumed new query")
+	}
+	old := queued()
+	readRun(t, a, wait, "page.activate", uiCommandArgs{Page: other.id})
+	old()
+	if a.historyWake != nil || p.scan.task.busy {
+		t.Fatal("inactive page started a scan")
+	}
+	readRun(t, a, wait, "page.activate", uiCommandArgs{Page: p.id})
+	for cliLocateStatus(p) == "running" {
+		queued()()
+	}
+	if len(p.scan.hits) != 1 || p.scan.hits[0].id != p.commits[0].OID || a.historyWake != nil {
+		t.Fatal("return lost active query", p.scan.hits)
+	}
+	find("First")
+	canceled := queued()
+	readRun(t, a, wait, "history.find", uiCommandArgs{Mode: "cancel"})
+	canceled()
+	if a.historyWake != nil || p.scan.task.busy || cliLocateStatus(p) != "canceled" {
+		t.Fatal("canceled query restarted")
+	}
+	readRun(t, a, wait, "history.find", uiCommandArgs{Mode: "retry"})
+	expired := queued()
+	// Model a frame beating a queued wake. Both must share a single task.
+	p.scan.due = time.Time{}
+	a.reconcileHistoryScan()
+	generation := p.scan.task.seq
+	expired()
+	if !p.scan.task.busy || generation != p.scan.task.seq || a.historyWake != nil {
+		t.Fatal("duplicate dispatch")
+	}
+	queued()()
+	if cliLocateStatus(p) != "complete" || len(p.scan.hits) != 1 {
+		t.Fatal("retry lost result")
+	}
+}
+
+func TestHistoryLocateRestoreReplacesPendingWake(t *testing.T) {
+	a, p, wait := readingFixture(t)
+	readRun(t, a, wait, "history.filters.clear", uiCommandArgs{})
+	q := make(chan func(), 10)
+	a.uiPost = func(fn func()) { q <- fn }
+	t.Cleanup(a.stopHistoryWake)
+	readRun(t, a, wait, "history.find", uiCommandArgs{Mode: "set", Query: uiText("First")})
+	old := a.historyWake
+	saved := captureInputs(p)
+	saved.Find.Query = "Second"
+	commands := len(a.commands.order)
+	applyInputs(p, saved)
+	a.reconcileHistoryScan()
+	if old == nil || a.historyWake == nil || a.historyWake == old {
+		t.Fatal("restored query inherited an obsolete timer")
+	}
+	deadline := time.After(4 * time.Second)
+	for cliLocateStatus(p) == "running" {
+		select {
+		case f := <-q:
+			f()
+		case <-deadline:
+			t.Fatal("restored query stalled")
+		}
+	}
+	if len(a.commands.order) != commands || len(p.scan.hits) != 1 || p.scan.hits[0].id != p.commits[0].OID {
+		t.Fatal("restore replayed or searched stale input", p.scan.hits)
+	}
+}
+
+func TestCanceledLocateSurvivesHistoryReads(t *testing.T) {
+	for _, mode := range []string{"next", "refresh", "filter-failure", "filter-cancel", "filter-success"} {
+		t.Run(mode, func(t *testing.T) {
+			a, p, _ := historyLoadFixture(t)
+			q := make(chan func(), 64)
+			a.uiPost = func(fn func()) { q <- fn }
+			wait := waitReadQueue(a, q, t)
+			t.Cleanup(a.stopHistoryWake)
+			readRun(t, a, wait, "history.find", uiCommandArgs{Mode: "expression", Query: uiText("/message More")})
+			readRun(t, a, wait, "history.find", uiCommandArgs{Mode: "cancel"})
+			term := p.historyFind.Pinned
+			switch mode {
+			case "next":
+				readRun(t, a, wait, "history.load", uiCommandArgs{Mode: "next"})
+			case "refresh":
+				readRun(t, a, wait, "page.refresh", uiCommandArgs{})
+			case "filter-failure":
+				got := wait(a.ExecuteUICommand(a.pageCommandRequest("history.search", `{"query":"[","kind":"message","regexp":true}`)))
+				if got.Status != "failed" || cliFilterStatus(p) != "failed" {
+					t.Fatal(got.Status, got.Error)
+				}
+			case "filter-cancel":
+				got := a.ExecuteUICommand(a.pageCommandRequest("history.search", `{"query":"First","kind":"message"}`))
+				if got.Status != "accepted" || !p.historyJob.busy {
+					t.Fatal(got.Status, got.Error)
+				}
+				readRun(t, a, wait, "task.cancel", a.cancelArguments(p.jobRefs(a.current())[pageHistorySlot]))
+				if cliFilterStatus(p) != "canceled" {
+					t.Fatal(cliFilterStatus(p))
+				}
+			case "filter-success":
+				readRun(t, a, wait, "history.search", uiCommandArgs{Mode: "set", Query: uiText("/message First")})
+			}
+			if cliLocateStatus(p) != "canceled" || !historySearchState(a.current(), p).Stopped || p.historyFind.Pinned != term || a.historyWake != nil || p.scan.task.busy || p.scan.ready || p.scan.index != nil {
+				t.Fatalf("canceled locate restarted or retained old index: status=%s wake=%t", cliLocateStatus(p), a.historyWake != nil)
+			}
+			want := 5
+			if mode == "filter-success" {
+				want = 0
+			}
+			if mode == "refresh" {
+				readRun(t, a, wait, "history.find", uiCommandArgs{Mode: "expression", Query: uiText("/message First")})
+				want = 1
+			} else {
+				readRun(t, a, wait, "history.find", uiCommandArgs{Mode: "retry"})
+			}
+			deadline := time.After(5 * time.Second)
+			for cliLocateStatus(p) == "running" {
+				select {
+				case fn := <-q:
+					fn()
+				case <-deadline:
+					t.Fatal("retry stalled")
+				}
+			}
+			if cliLocateStatus(p) != "complete" || len(p.scan.hits) != want {
+				t.Fatal(cliLocateStatus(p), len(p.scan.hits), want)
+			}
+		})
+	}
 }

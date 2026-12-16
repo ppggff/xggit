@@ -110,18 +110,8 @@ func (p *page) stopHistoryWorkers() {
 	p.scan.task.stop()
 }
 func (a *App) advanceHistoryWorkers(c *ui.Context) {
-	if a.closing || a.commands.active != nil || a.win == nil && a.uiPost == nil {
-		return
-	}
-	s := a.current()
-	if s == nil || s.repo == nil || s.unavailable != nil {
-		return
-	}
-	p := s.current()
-	if p == nil || !hasHistory(p) || p.repo == nil || p.historyJob.busy || p.historyIndex == nil || p.hasComparisonTable() || p.restore != nil || p.restoreDetail != nil {
-		return
-	}
-	if a.advanceHistoryScan(c, p) {
+	s, p := a.reconcileHistoryScan()
+	if p == nil {
 		return
 	}
 	b := &p.enrich

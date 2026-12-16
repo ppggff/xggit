@@ -20,6 +20,10 @@
 
 ## 组合搜索、定位和后台补全
 
+`history.find` 的条件和当前命中属于页面，窗口隐藏或最小化不会暂停当前页的定位。切换文件继续定位，切页时取消旧页面等待中的定时回调，返回该页后按现有条件和索引继续。重启只恢复已保存的输入与位置，重新计算命中。防抖定时器属于当前窗口，默认不存在，不保存到设置或工作区。
+
+`history.search` 成功后按新列表定位，`task.cancel` 取消筛选或筛选失败后继续使用原列表。取消定位沿用 `history.find mode=cancel`，重试用 `mode=retry`。主动取消的标记只属于本次运行中的页面和定位条件。翻页、刷新、切页返回以及筛选成功、失败或取消都保留该标记。重试、清除或修改定位条件后解除。标记不写入工作区或设置，重启按保存的条件重新计算。CLI 的 `ui find` 和 `ui filter` 共用这些命令。通过 `ui state --include search,find` 分别观察 `search.locate.status`、`search.locate.matchCount` 和 `search.filter.status`。读取状态和等待回执不触发搜索。
+
 历史操作回包的 `mode` 取自当前页面，`scope` 区分 filter、locate、background。定位期间筛选的 `matchCount` 属于 filter，`locateStatus` 说明关联定位扫描的状态。使用 `--wait` 时等待关联扫描结束，定位命中数从 `search.locate.matchCount` 读取。筛选取消时 `search.filter.status=canceled`，`canRetry` 反映实际可用性。原生 `historySearch.stopped` 与 `failure` 区分取消和错误。
 
 行高亮和正文预览由页面的当前查询派生，初始为空，切换文件不变，切页独立，条件或索引变化即失效。重启按工作区条件重算，不保存预览、命中集合或任务，不重放移动和重试。沿用既有历史命令，无新增偏好。

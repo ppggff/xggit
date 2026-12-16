@@ -70,12 +70,11 @@ func cliLocateStatus(p *page) string {
 	if key == "" {
 		return "complete"
 	}
-	if !p.scanMatches(key) {
-		return "running"
-	}
 	switch {
-	case p.scan.stopped:
+	case p.scan.canceledFor(key):
 		return "canceled"
+	case !p.scanMatches(key):
+		return "running"
 	case p.scan.failure != "" || p.scan.task.err != "":
 		return "failed"
 	case !p.scan.ready || p.scan.task.busy || p.scan.pending != "" || p.scan.step != "":

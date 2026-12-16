@@ -214,6 +214,9 @@ func (a *App) executeUICommand(req UICommandRequest) UICommandResult {
 		execution.localReadCompletions = nil
 		execution.result.AfterToken = a.uiStateToken()
 	}
+	// Only mutations reach this point. In particular, cancel has now cleared
+	// the busy flag and either the old or the replacement list is authoritative.
+	a.reconcileHistoryScan()
 	return execution.snapshot()
 }
 func (e *uiCommandExecution) snapshot() UICommandResult {

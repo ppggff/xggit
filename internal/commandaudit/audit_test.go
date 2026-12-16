@@ -2435,3 +2435,35 @@ func TestSidebarDetachedProjectionCannotBorrowLivePage(t *testing.T) {
 		}
 	}
 }
+
+func TestLocateSchedulerCannotRunUnderCompletingTask(t *testing.T) {
+	for _, tc := range []struct {
+		before, after string
+		valid         bool
+	}{
+		{"defer a.reconcileHistoryScan()", "", true},
+		{"a.reconcileHistoryScan()", "", false},
+		{"", "defer a.reconcileHistoryScan()", false},
+		{"", "a.reconcileHistoryScan()", false},
+	} {
+		root := t.TempDir()
+		writeSource(t, root, "app.go", fixture+`
+func(a *App) completeTask(){
+`+tc.before+`
+a.taskExecutor,a.taskBinding,a.taskSourceID=nil,nil,""
+prior,priorTask:=a.commands.active,a.commands.activeTask
+a.commands.active,a.commands.activeTask=nil,nil
+if command!=nil { a.commands.active,a.commands.activeTask=command.execution,command }
+defer func(){if command!=nil{command.finish(appliedTaskResult(j,id,err))};a.commands.active,a.commands.activeTask=prior,priorTask}()
+`+tc.after+`
+}`)
+		r, err := Scan(root)
+		if err != nil {
+			t.Fatal(err)
+		}
+		issues := strings.Join(Check(r, reviewed(r)), "\n")
+		if strings.Contains(issues, "task completion") == tc.valid {
+			t.Fatal(tc, issues)
+		}
+	}
+}

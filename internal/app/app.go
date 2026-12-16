@@ -150,6 +150,7 @@ type prefs struct {
 	Typefaces map[string]workspacesnapshot.AppTypeface `json:",omitempty"`
 }
 type App struct {
+	historyWake                                      *historyScanWake
 	branchBudget                                     *historyread.BranchBudget
 	comparisonHistoryRead                            comparisonHistoryRun
 	tabLayouts                                       map[string]tabLayout
@@ -837,6 +838,9 @@ func (a *App) completeTask(j *job, id uint64, apply func(), err error, policy ta
 			return
 		}
 	}
+	// Resume an independent locate only after restoring the original command
+	// and repository binding, including on filter failure or a pending jump.
+	defer a.reconcileHistoryScan()
 	priorExecutor, priorBinding, priorSource := a.taskExecutor, a.taskBinding, a.taskSourceID
 	// File/native dialog work has no repository execution authority. Its
 	// continuation resolves the selected location before capturing a Binding.
@@ -1029,6 +1033,7 @@ func Run(paths []string) error {
 		a.win.OnClosed(func() {
 			a.renderer.Close()
 			a.closing = true
+			a.stopHistoryWake()
 			a.resume.stopCheckpoint()
 			a.stopAllPreviewResources()
 			a.beginRestartShutdown()
