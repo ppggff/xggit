@@ -293,6 +293,10 @@ func (a *App) projectReadingRecent(n *navigationProjection, s *session, p *page)
 	}
 }
 func (a *App) projectComparison(n *navigationProjection, s *session, p *page) {
+	if p.kind == "compare" {
+		a.projectRecentPage(n, s, p)
+		return
+	}
 	if !fixedFileRevision(p.comparison.Old) || !fixedFileRevision(p.comparison.New) {
 		return
 	}

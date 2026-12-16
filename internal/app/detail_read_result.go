@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"maps"
+	"path"
 	"slices"
 
 	"xggit/internal/detailread"
@@ -563,9 +564,7 @@ func (a *App) installDetailResult(plan *detailReadPlan, result detailReadResult)
 	if plan.kind != detailSide {
 		p.fileListPartial = result.firstOnly
 	}
-	if result.endpoints[0].OID != "" || result.endpoints[1].OID != "" {
-		p.comparisonEndpoints = result.endpoints
-	}
+	p.installComparisonEndpoints(result.endpoints)
 	installIdentity := setFileIdentity
 	if plan.pendingMode != nil {
 		if saved := p.changeFilesMode(plan.mode); saved != nil {
@@ -585,6 +584,14 @@ func (a *App) installDetailResult(plan *detailReadPlan, result detailReadResult)
 	case detailChanges:
 		p.mode, p.pendingDetailMode, p.directory = plan.mode, nil, nil
 		p.files = result.files
+		// After a reversal the old filter may match the previous name.
+		// Publish the canonical path of the resolved record with the body.
+		if p.kind == "compare" && p.comparisonInspection == nil && p.singlePath != "" && len(p.files) == 1 && p.files[0].OldPath == p.singlePath && p.files[0].Path != "" {
+			if p.title == path.Base(p.singlePath) {
+				p.title = path.Base(p.files[0].Path)
+			}
+			p.singlePath = p.files[0].Path
+		}
 		p.workingCounts = result.workingCounts
 		p.fileStatisticsError = result.statisticsError
 		p.resetFilesReading()

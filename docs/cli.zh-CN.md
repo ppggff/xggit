@@ -90,6 +90,8 @@ xggitctl ui state --lines 3-3 --json
 
 即使重启后停留在文件或 Blame 页面，也可以直接执行 `history latest`、`history head` 或 `history select REV`。`file open` 和 `compare OLD NEW --path PATH` 会复用同工作树中已核实的相同阅读目标。指定行号时跳转，省略时保留阅读位置。休眠标签会按需加载。单文件页在重启后仍只列出该文件，查看完整清单可使用不带 `--path` 的 `compare OLD NEW`。纯改名可用 `--side old` 或 `--side new` 查看对应版本的源码。删除的文件请指定 `--side old`。用 `ui state --json` 核对 `page` 和 `displayedTarget`。
 
+对于改名并修改的文件，`selectedTarget.path` 是列表中的文件名。需要读取当前侧时，使用 `displayedTarget.version` 和 `displayedTarget.path`，旧侧使用改名前的路径。
+
 `ui state --include files` 返回文件栏的 `sort`（`default`、`name`、`name-desc`）、`foldersFirst`、`layout` 和 `filter`。默认顺序、名称排序和文件夹优先下，`file list`、`file next` 和 `file prev` 遵循文件栏的排列。只列出符合过滤的已加载文件，折叠目录内已加载的文件仍参与。路径列表按完整路径排序，暂时忽略文件夹优先。
 
 `file list --all --json` 取当前文件栏的完整已加载清单，`file list --rev HEAD --all --json` 取指定版本树。当前文件栏默认每页 50 项，手动分页用 `--limit` 指定 1 至 200 项，后续用 `--cursor` 传入 `nextCursor`。用 `read` 读取文件栏地址时也支持这些选项。核对 `total`、`returned` 和 `complete`。切换选择、比较对象、布局、排序、过滤或已加载文件可能导致游标失效。收到 `cursor_expired` 时丢弃旧页，从头查询。

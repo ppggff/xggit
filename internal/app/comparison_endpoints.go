@@ -6,10 +6,37 @@ import (
 	"xggit/internal/gitread"
 )
 
+func fixedCommitPair(repo *gitread.Repo, c gitread.Comparison) bool {
+	return repo != nil && c.Scope == "" && fixedFileRevision(c.Old) && fixedFileRevision(c.New) && c.Old != repo.EmptyTree && c.New != repo.EmptyTree
+}
+
+// Direct opens and recent reconstruction skip the ordinary detail loader.
+// Reuse a verified commit if one was already read in this operation.
+func readFixedEndpoints(ctx context.Context, repo *gitread.Repo, c gitread.Comparison, known gitread.Commit) [2]gitread.Commit {
+	var pair [2]gitread.Commit
+	if !fixedCommitPair(repo, c) {
+		return pair
+	}
+	for i, id := range [2]string{c.Old, c.New} {
+		if known.OID == id {
+			pair[i] = known
+		}
+	}
+	return readComparisonCommitPair(ctx, repo, c, pair)
+}
+
+func (p *page) installComparisonEndpoints(pair [2]gitread.Commit) {
+	if pair[0].OID == "" && pair[1].OID == "" {
+		return
+	}
+	p.comparisonEndpoints = pair
+	if p.kind == "compare" && p.comparisonInspection == nil && pair[1].OID != "" && pair[1].OID == p.comparison.New {
+		p.commit = pair[1]
+	}
+}
+
 func (p *page) explicitCommitComparison() bool {
-	return p.comparisonInspection == nil && p.repo != nil && (p.kind == "compare" || p.selected.Len() == 2) && p.comparison.Scope == "" &&
-		fixedFileRevision(p.comparison.Old) && fixedFileRevision(p.comparison.New) &&
-		p.comparison.Old != p.repo.EmptyTree && p.comparison.New != p.repo.EmptyTree
+	return p.comparisonInspection == nil && (p.kind == "compare" || p.selected.Len() == 2) && fixedCommitPair(p.repo, p.comparison)
 }
 
 func (p *page) comparisonCommitPair() (pair [2]gitread.Commit) {

@@ -99,12 +99,24 @@ func pendingPageTarget(p *page) *savedPage {
 	}
 	return nil
 }
-func singleComparePath(p *page) string {
-	if p.kind == "compare" && p.singlePath != "" {
-		return p.singlePath
+
+// A temporary inspection changes the detail pane, not the tab that
+// navigation and workspace restoration must reconstruct.
+func (p *page) comparisonTarget() (gitread.Comparison, string, string, int) {
+	if v := p.comparisonInspection; v != nil {
+		s := &v.saved
+		return s.Comparison, s.Scope, s.SinglePath, s.Side
 	}
-	if p.kind != "compare" || p.comparison.Old != "" {
+	return p.comparison, p.scope, p.singlePath, p.side
+}
+
+func singleComparePath(p *page) string {
+	if p.kind != "compare" {
 		return ""
+	}
+	c, _, path, _ := p.comparisonTarget()
+	if path != "" || c.Old != "" {
+		return path
 	}
 	if p.currentPath != "" {
 		return p.currentPath
@@ -114,6 +126,7 @@ func singleComparePath(p *page) string {
 	}
 	return ""
 }
+
 func buildPageTarget(p *page) *navPageTarget {
 	if p == nil {
 		return nil
@@ -157,12 +170,12 @@ func buildPageTarget(p *page) *navPageTarget {
 			return nil
 		}
 	case "compare":
-		c := p.comparison
+		c, scope, single, side := p.comparisonTarget()
 		t.Comparison = &c
-		t.Scope = p.scope
+		t.Scope = scope
 		t.Path = singleComparePath(p)
-		if p.singlePath != "" {
-			t.Side = p.side
+		if single != "" {
+			t.Side = side
 		}
 		if c.Old == "" && (c.New == "" || t.Path == "") {
 			return nil

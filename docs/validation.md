@@ -1,5 +1,7 @@
 # 验证与已知问题
 
+[阅读与导航发布验收](reading-release-checks.md)列出固定检查范围。TestComparisonTargetMatrix 在独立 Git 仓库中逐步核对两端元数据、目标路径和文件范围，覆盖普通修改、纯改名、改名并修改、新增、删除和完整比较。旧侧与新侧按存在的内容分别检查，重启模拟使用实际工作区编解码。原生窗口验收另计。
+
 ## 比较详情与搜索跳转回归
 
 真实 Git 测试 `TestExplicitComparisonAfterInspect` 检查临时查看与完整比较共存，并与 Git 对照新建比较页的两端信息。`TestSearchSelectionDuringReadingRestore` 控制延迟恢复的完成顺序，覆盖未改选、改选及改选后选回。`TestRenamedComparisonTreeKeepsOldSource` 覆盖旧侧切文件树、刷新和切回。`TestComparisonRowsRefreshAfterEndpointLoad` 核对端点补齐后的行缓存。`TestEndpointPlaceholderHasNoSyntheticDate` 隔离验证占位日期和真实纪元提交。

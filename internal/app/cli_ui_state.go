@@ -193,7 +193,7 @@ func cliDisplayedTarget(p *page) cliUIViewTarget {
 		if p.fileBodyReadingValue().Diff.OldActive {
 			t.Side = "old"
 		}
-		t.Version, _ = automationDiffSource(p, t.Side == "old")
+		t.Version, t.Path = automationDiffSource(p, t.Side == "old")
 	} else if p.currentPath != "" {
 		t.Kind, t.Path = "file", p.currentPath
 	}

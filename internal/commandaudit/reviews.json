@@ -4822,9 +4822,9 @@
       "reason": "建页与复用共用原执行的前台焦点检查，仍只在 page.created 回执中安装新页。"
     },
     "internal/app/navigator_recent_typed.go:*App.rebuildRecentTypedPage": {
-      "digest": "6c8efc2d2f394206dd7441804183a011f34a1cbc02a4b8e30e8cf74694b673e7",
+      "digest": "8e49085c694ba6af05c7b4e130cd77827637b915599033dbd8a70a5f769cc8c6",
       "kind": "execution",
-      "reason": "晚到的读取发现已有页时等待现有目标；仅在原最近访问和来源均有效时发布新页。"
+      "reason": "在原记录与来源仍有效时才发布。对已核实改名的目标重新计算路径身份并复查，已存在的阅读页仍等待同一目标。"
     },
     "internal/app/read_lifecycle.go:*App.activateLifecyclePage": {
       "digest": "96c2612f1724895e184004171c07d6f55f26a62cfa87cabd45f78467504ccf8c",
@@ -8552,9 +8552,9 @@
       "reason": "H17: Creates a finite menu projection from the same frozen command control; no business callback crosses the UI package. Full1 fix: owner fields are assembled only when declared in the central command parameter contract; global repo.open no longer receives undeclared repository/page arguments, while page commands keep frozen explicit owners. F1 2026-11-14: Capture scope=page for editor commands before constructing finite menu request."
     },
     "internal/app/navigator_recent_typed.go:*App.readRecentTypedPage": {
-      "digest": "28121c2f16387b946bcb5bc40dca245b09f7eb0a7859ff944d748f1c4fab790c",
+      "digest": "121e6c10f9ce9fde17f95483a4493834534a184ab1e718ad0a5810cc3726fed6",
       "kind": "execution",
-      "reason": "按已验证的最近目标读取，源码与单文件比较限制文件路径和读取侧，保持完整列表的原始语义。"
+      "reason": "按已验证的最近目标读取两端、范围和侧别。仅在原路径缺失且同一对提交确有改名时修正私有目标副本，不写偏好。"
     },
     "internal/app/navigator_recent_typed.go:recentTypedRebuildReason": {
       "digest": "60c11ddb9ebc81f0886c2cea717fd378213cd7ad00668fc78809fa972c17c34b",
@@ -10857,9 +10857,9 @@
       "reason": "H27：具体tree key、原文件、revision/path/repo/binding逐项比对，notice同样携带原目标；错误payload不能安装。"
     },
     "internal/app/detail_read_result.go:*App.installDetailResult": {
-      "digest": "9c4fc187a1443f67a46d4d2a16f1dd91ed76601aba1a499aeb401c8591c9feed",
+      "digest": "87ae9037baf77c7dddb63b31cc05750d250a656ef82994cdcbfa4cba9d199f16",
       "kind": "execution",
-      "reason": "原详情发布安装首项正文与已读端点，清单补齐保留阅读，统计只填入原清单。仅成功交付已接纳的 detail.mode 请求时交换两种列表模式的目录和视口。同模式的工作区重验沿用当前展开。已获准的详情结果仅补齐同 ID 的摘要，比较端点仍沿原比较发布。 范围数与已核验的变更清单一起替换，切换文件侧不覆盖。"
+      "reason": "沿已获准的详情结果安装端点和正文。单文件反向比较只用唯一变更记录核对路径并同步默认标题。统计补齐保留阅读和选中项，成功切换列表模式才恢复对应目录与视口，同模式重验保留展开。切换文件侧不替换范围计数。"
     },
     "internal/app/detail_read_result.go:*App.installSnapshotDetailResult": {
       "digest": "c347e92994e2a615bdadeb51ed776e21a359839cc2d312666f339df87f056f0e",
@@ -14023,8 +14023,8 @@
     },
     "internal/app/cli_ui_show.go:*App.installCLIShow": {
       "kind": "execution",
-      "reason": "新建固定比较页时一并安装两端提交信息和文件范围。沿统一阅读入口完成激活，返回实际到达的页 ID。",
-      "digest": "194590cef36e7d7748a1f2712a8b1bac6660619bb464d256ead677fef2268a7c"
+      "reason": "新建比较页与恢复共用端点安装逻辑，保留单文件限定与侧别，经统一入口激活后返回实际页面。",
+      "digest": "63afb3f33bee77534f5e64d547a1db1aafd19c8154ad373ce8bacc7b9f9f4fdb"
     },
     "internal/app/reading_target.go:*App.planReadingPosition": {
       "kind": "execution",
@@ -14043,8 +14043,8 @@
     },
     "internal/app/cli_ui_show.go:readCLIShow": {
       "kind": "execution",
-      "digest": "9691baf1d62812f209df9c3db02fe39aaf7a7772c3a050d9696bfc8a47ea68c7",
-      "reason": "使用同一仓库绑定读取比较两端提交及正文。纯改名保留比较和所选侧源码，不能定位的行明确拒绝。"
+      "digest": "c178ba1df94ea1ce706ca931a573ab0d548805682b68dc370dbb268cf7968796",
+      "reason": "在已绑定仓库中共用固定端点读取，复核版本和正文。纯改名保留所选侧源码，不能定位的行明确拒绝。"
     },
     "internal/app/collaboration_index.go:installReadingComment": {
       "kind": "execution",

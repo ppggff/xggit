@@ -78,6 +78,7 @@ func recentTypedRebuildReason(v navVisit) string {
 func (a *App) rebuildRecentTypedPage(e *uiCommandExecution, s *session, v navVisit) {
 	// Capture immutable target metadata before scheduling, independently of prefs.
 	v.PageTarget = clonePageTarget(v.PageTarget)
+	originalID := recentPageID(v)
 	cancelResultOpen(s)
 	a.openJob.stop()
 	s.locateJob.stop()
@@ -96,8 +97,17 @@ func (a *App) rebuildRecentTypedPage(e *uiCommandExecution, s *session, v navVis
 		if err != nil {
 			return nil, err
 		}
+		// A verified rename can update only the private copy's path.
+		// Revalidate the original visit before publishing the resolved target.
+		if v.PageTarget.Path != v.Path {
+			v.Path = v.PageTarget.Path
+			v.Target, _ = pageTargetKey(v.PageTarget)
+			if validVisitTarget(v) != "" {
+				return nil, fmt.Errorf("最近页面目标无效")
+			}
+		}
 		return func() {
-			if _, err := a.recentPageVisit(s, recentPageID(v)); err != nil || s.current() != origin {
+			if _, err := a.recentPageVisit(s, originalID); err != nil || s.current() != origin {
 				s.recentJob.result = "canceled"
 				return
 			}
@@ -204,14 +214,24 @@ func (a *App) readRecentTypedPage(ctx context.Context, r *gitread.Repo, t *navPa
 		if err == nil && t.Path != "" {
 			i := slices.IndexFunc(files, func(f gitread.File) bool { return f.Path == t.Path })
 			if i < 0 {
-				return nil, fmt.Errorf("页面目标已变化，请重新选择")
+				// Older swapped comparisons saved the previous name. Accept
+				// only an actual rename within this exact pair, never a copy.
+				i = slices.IndexFunc(files, func(f gitread.File) bool {
+					return strings.HasPrefix(f.Status, "R") && f.OldPath == t.Path
+				})
+				if i < 0 || !safeRecentPath(files[i].Path) {
+					return nil, fmt.Errorf("页面目标已变化，请重新选择")
+				}
+				t.Path = files[i].Path
 			}
+			title = path.Base(t.Path)
 			files = []gitread.File{files[i]}
 		}
 	}
 	if err != nil {
 		return nil, err
 	}
+	endpoints := readFixedEndpoints(ctx, r, comp, gitread.Commit{})
 	var content *fileContent
 	if len(files) > 0 {
 		content, err = readFilePolicy(ctx, r, comp, mode, t.Side, "", false, files[0], gitread.MaxBlob, true, a)
@@ -225,6 +245,7 @@ func (a *App) readRecentTypedPage(ctx context.Context, r *gitread.Repo, t *navPa
 		}
 		p.title, p.comparison, p.mode, p.files = title, comp, mode, files
 		p.singlePath, p.side = t.Path, t.Side
+		p.installComparisonEndpoints(endpoints)
 		p.buildTree()
 		if len(files) > 0 {
 			setFileIdentity(p, files[0])

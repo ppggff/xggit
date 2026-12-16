@@ -1,5 +1,7 @@
 # 功能状态与命令约定
 
+比较标签的持久目标包含有序端点、范围、单文件路径及侧别。临时查看不改变最近访问目标。交换方向成功后按 Git 变更记录同步文件名。最近访问重建与重启均恢复原目标，不重放临时操作。无新增偏好或命令。新旧侧实际版本与路径由 `ui state` 的 `displayedTarget.version`、`displayedTarget.path` 联合报告，`selectedTarget.path` 仍为清单路径。
+
 ## 比较详情与搜索选择
 
 普通切页保留当前临时查看，重启恢复原比较。显式请求整个比较的 `ui.show` 跳过正在临时查看的标签，优先复用显示相同完整比较的页面。核对 `ui state` 的 `displayedTarget.old` 和 `displayedTarget.new`。固定单文件比较的 `detail.mode`、`page.refresh` 保留原侧别和改名前后的路径映射，用 `displayedTarget.path` 核对实际源码。
