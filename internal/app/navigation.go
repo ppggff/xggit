@@ -56,7 +56,16 @@ func currentVisit(p *page) visit {
 	return v
 }
 func sameVisit(a, b visit) bool {
-	return a.page == b.page && a.commit.OID == b.commit.OID && a.comparison == b.comparison && a.start == b.start && reflect.DeepEqual(filterQuery(a.query), filterQuery(b.query)) && reflect.DeepEqual(a.query.Tips, b.query.Tips) && reflect.DeepEqual(a.query.Exact, b.query.Exact)
+	return sameVisitTarget(a, b) && a.start == b.start && reflect.DeepEqual(filterQuery(a.query), filterQuery(b.query)) && reflect.DeepEqual(a.query.Tips, b.query.Tips) && reflect.DeepEqual(a.query.Exact, b.query.Exact)
+}
+
+func sameVisitTarget(a, b visit) bool {
+	return a.page == b.page && a.commit.OID == b.commit.OID && a.readingTarget == b.readingTarget
+}
+
+func fillsUnloadedVisit(old, next visit) bool {
+	return old.page == next.page && old.commit.OID == "" &&
+		(old.readingTarget == (readingTarget{}) || old.readingTarget == next.readingTarget)
 }
 
 func visitAlreadyObserved(n *navigation, p *page) bool {
@@ -68,7 +77,11 @@ func visitAlreadyObserved(n *navigation, p *page) bool {
 	if sameWindow && len(p.commits) > 0 {
 		sameWindow = &v.commits[0] == &p.commits[0]
 	}
-	return sameWindow && v.page == p && v.commit.OID == p.commit.OID && v.comparison == p.comparison && v.start == p.historyStart && v.selectionRevision == p.selected.revision && v.cursor == historyGraphCursor(p)
+	current := visit{page: p, commit: p.commit, readingTarget: p.persistentTarget()}
+	if view := p.comparisonInspection; view != nil {
+		current.commit = view.commit
+	}
+	return sameWindow && sameVisitTarget(v, current) && v.start == p.historyStart && v.selectionRevision == p.selected.revision && v.cursor == historyGraphCursor(p)
 }
 
 // Freeze the reading at the visit. Later changes to a hidden page must not
@@ -138,7 +151,7 @@ func (n *navigation) releaseSupersededWindows(p *page) {
 		if len(p.commits) != 0 && &stop.commits[0] == &p.commits[0] {
 			continue
 		}
-		if stop.saved.PageID != p.id || stop.saved.Path != p.repo.Location() || stop.saved.Commit != stop.commit.OID || stop.saved.Comparison != stop.comparison {
+		if stop.saved.PageID != p.id || stop.saved.Path != p.repo.Location() || stop.saved.Commit != stop.commit.OID || stop.saved.target() != stop.readingTarget {
 			continue
 		}
 		if !navigationContextChanged(p, *stop) {
@@ -206,7 +219,7 @@ func (n *navigation) push(v visit) {
 			return
 		}
 		// Initial asynchronous loading fills the existing page entry.
-		if old.page == v.page && old.commit.OID == "" {
+		if fillsUnloadedVisit(old, v) {
 			n.visits[n.index] = v
 			return
 		}

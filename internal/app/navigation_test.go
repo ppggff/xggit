@@ -49,6 +49,44 @@ func TestNavigationLoadingAndLimit(t *testing.T) {
 	}
 }
 
+func TestNavigationKeepsDistinctReadingTargetsOnSamePage(t *testing.T) {
+	p := newPage(&gitread.Repo{Path: "/repo"}, "comparison", "compare")
+	p.commit.OID = "new"
+	base := readingTarget{comparison: gitread.Comparison{Old: "old", New: "new"}, singlePath: "a.txt"}
+	p.installTarget(base)
+	trail := navigation{}
+	trail.push(currentVisit(p))
+	targets := []readingTarget{base}
+	otherSide := base
+	otherSide.side = 1
+	targets = append(targets, otherSide)
+	otherFile := otherSide
+	otherFile.singlePath = "b.txt"
+	targets = append(targets, otherFile)
+	allFiles := otherFile
+	allFiles.singlePath = ""
+	targets = append(targets, allFiles)
+	otherScope := allFiles
+	otherScope.scope = "all"
+	targets = append(targets, otherScope)
+	for i, target := range targets[1:] {
+		p.installTarget(target)
+		if visitAlreadyObserved(&trail, p) {
+			t.Fatalf("change %d reused the previous navigation stop", i+1)
+		}
+		trail.push(currentVisit(p))
+		if trail.index != i+1 || !visitAlreadyObserved(&trail, p) {
+			t.Fatalf("change %d did not establish its own navigation stop", i+1)
+		}
+	}
+	for i, want := range targets {
+		visit := trail.visits[i]
+		if got := visit.saved.target(); got != want || visit.readingTarget != want {
+			t.Fatalf("stop %d saved %+v, want %+v", i, got, want)
+		}
+	}
+}
+
 func TestNavigationSharesOnlyIdenticalWindowsWithinPage(t *testing.T) {
 	p, other := &page{}, &page{}
 	window := func() []gitread.Commit {

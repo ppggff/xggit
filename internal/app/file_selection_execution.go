@@ -11,16 +11,14 @@ import (
 // The requested path never replaces the displayed identity until its payload
 // is ready. Retain only immutable context in the bounded completed-result cache.
 type fileSelectionIntent struct {
+	readingTarget
+	readingSelectionFence
 	repo            *gitread.Repo
 	documentVersion uint64
 	owner           *session
 	page            *page
-	guard           commandKernelGuard
-	comparison      gitread.Comparison
-	mode, side      int
-	scope           string
+	mode            int
 	full            bool
-	selection       uint64
 	expansion       uint64
 	path            string
 	ready           bool
@@ -105,11 +103,16 @@ func (a *App) resolveFileSelection(args uiCommandArgs) (*fileSelectionIntent, er
 			return nil, err
 		}
 	}
-	return &fileSelectionIntent{repo: p.repo, documentVersion: p.bodyDocumentVersion, owner: s, page: p, guard: a.historyOwnerGuard(s, p), comparison: p.comparison, mode: p.mode, side: p.side, scope: p.scope, full: p.fullContext, selection: p.selected.revision, expansion: p.openDirs.revision, path: args.Path, ready: args.Path == p.currentPath && !p.fileJob.busy && p.fileJob.err == "" && p.fileJob.result != "input_blocked"}, nil
+	return &fileSelectionIntent{
+		readingTarget: p.readingTarget, readingSelectionFence: a.captureReadingSelection(s, p),
+		repo: p.repo, documentVersion: p.bodyDocumentVersion, owner: s, page: p,
+		mode: p.mode, full: p.fullContext, expansion: p.openDirs.revision, path: args.Path,
+		ready: args.Path == p.currentPath && !p.fileJob.busy && p.fileJob.err == "" && p.fileJob.result != "input_blocked",
+	}, nil
 }
 
 func (v *fileSelectionIntent) matches(p *page) bool {
-	return p.comparison == v.comparison && p.mode == v.mode && p.side == v.side && p.scope == v.scope && p.fullContext == v.full && p.selected.revision == v.selection
+	return p.readingTarget == v.readingTarget && p.mode == v.mode && p.fullContext == v.full && v.matchesSelection(p)
 }
 
 // Source identity belongs to the captured endpoint and worktree. A fresh
@@ -177,7 +180,8 @@ func (a *App) applyFileSelection(e *uiCommandExecution) error {
 		selection.Dirs = p.directory.dirs // Published directory models are immutable.
 		selection.Revision = v.comparison.New
 	}
-	req := detailread.FileRequest{Blobs: v.owner.mergeChanges.BlobHint(repo, v.comparison, chosen), Comparison: v.comparison, Mode: v.mode, Side: v.side, Scope: v.scope, Limit: gitread.MaxBlob, Strict: true}
+	req := v.fileRequest(v.mode, true)
+	req.Blobs = v.owner.mergeChanges.BlobHint(repo, v.comparison, chosen)
 	reader := a.fileReader()
 	p.restoreReading = nil
 	binding := e.kernel.binding

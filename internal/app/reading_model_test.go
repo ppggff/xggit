@@ -77,3 +77,32 @@ func TestReadingFenceRejectsReactivation(t *testing.T) {
 		t.Fatal("stale source survived leave and return")
 	}
 }
+
+func TestNavigationRestoresDistinctSidesInOneComparisonTab(t *testing.T) {
+	a, origin, wait, req, _ := cliUIFixture(t)
+	s := a.current()
+	r := automation.GitRequest{Old: origin.commit.Parents[0], New: origin.repo.Head, Path: "other.txt", Side: "new"}
+	p := showFile(t, a, req, wait)(r)
+	first := currentVisit(p)
+	saved := capturePage(p)
+	first.saved = &saved
+	target := p.readingTarget
+	target.side = 1
+	p.installTarget(target)
+	p.restoreFile = r.Path
+	readRun(t, a, wait, "page.refresh", uiCommandArgs{})
+	trail := navigation{}
+	trail.push(first)
+	trail.push(currentVisit(p))
+	s.navigation = trail
+	for _, step := range []struct{ command, side, version string }{
+		{"navigation.back", "new", r.New},
+		{"navigation.forward", "old", r.Old},
+	} {
+		readRun(t, a, wait, step.command, uiCommandArgs{})
+		displayed := p.displayedReading()
+		if s.current() != p || p.singlePath != r.Path || displayed.side != step.side || displayed.version != step.version {
+			t.Fatalf("%s restored %+v on page %v", step.command, displayed, s.current() == p)
+		}
+	}
+}

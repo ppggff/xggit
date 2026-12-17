@@ -249,10 +249,9 @@ func (a *App) reconcileNavigationPage(p *page, windowChanged ...bool) {
 	if old.page != p {
 		return
 	}
-	sameDestination := old.commit.OID == p.commit.OID && old.comparison == p.comparison
-	refreshedWindow := len(windowChanged) > 0 && windowChanged[0] && sameDestination
 	current := currentVisit(p)
-	if sameVisit(old, current) || old.commit.OID == "" || refreshedWindow {
+	refreshedWindow := len(windowChanged) > 0 && windowChanged[0] && sameVisitTarget(old, current)
+	if sameVisit(old, current) || fillsUnloadedVisit(old, current) || refreshedWindow {
 		// Progressive loads replace the first screen without pushing a
 		// new stop. Also share the completed window on this path.
 		n.shareWindow(current)

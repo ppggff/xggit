@@ -68,7 +68,7 @@ func TestFileSelectionTypedPublicationAndRequestedDisplayedState(t *testing.T) {
 }
 
 func TestFileSelectionStaleContextReplacementAndClosedOwner(t *testing.T) {
-	for _, mode := range []string{"replacement", "scope", "side", "context", "selection", "reinstalled-document", "closed", "background"} {
+	for _, mode := range []string{"replacement", "scope", "side", "single-file", "context", "selection", "reinstalled-document", "closed", "background"} {
 		t.Run(mode, func(t *testing.T) {
 			a, p, wait := readingFixture(t)
 			readRun(t, a, wait, "file.select", uiCommandArgs{Path: "README.md"})
@@ -89,6 +89,10 @@ func TestFileSelectionStaleContextReplacementAndClosedOwner(t *testing.T) {
 				p.scope = "staged"
 			case "side":
 				p.side++
+			case "single-file":
+				target := p.readingTarget
+				target.singlePath = "README.md"
+				p.installTarget(target)
 			case "context":
 				p.fullContext = !p.fullContext
 			case "selection":

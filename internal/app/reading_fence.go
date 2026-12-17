@@ -4,23 +4,37 @@ package app
 // This value holds no page or repository reference. A tab switch away and
 // back, a replaced source, or a new selection invalidates the old request.
 type readingFence struct {
-	focus     navigationFocus
+	focus navigationFocus
+	readingSelectionFence
+}
+
+// An explicit in-page read can finish in the background. It still has to match
+// the same page and selection before publishing.
+type readingSelectionFence struct {
 	guard     commandKernelGuard
 	selection uint64
 	result    string
 }
 
-func (a *App) readingFence(s *session, p *page) readingFence {
-	f := readingFence{focus: a.navigationFocus(), guard: a.historyOwnerGuard(s, p), selection: p.selected.revision}
+func (a *App) captureReadingSelection(s *session, p *page) readingSelectionFence {
+	f := readingSelectionFence{guard: a.historyOwnerGuard(s, p), selection: p.selected.revision}
 	if p.kind == "search" || p.kind == "blame" {
 		f.result = resultSelectionToken(p)
 	}
 	return f
 }
+
+func (f readingSelectionFence) matchesSelection(p *page) bool {
+	return p.selected.revision == f.selection && (f.result == "" || f.result == resultSelectionToken(p))
+}
+
+func (a *App) readingFence(s *session, p *page) readingFence {
+	return readingFence{focus: a.navigationFocus(), readingSelectionFence: a.captureReadingSelection(s, p)}
+}
+
 func (f readingFence) current(a *App, s *session, p *page) bool {
 	return !a.closing && a.foregroundPage(s, p) && f.focus == a.navigationFocus() &&
-		f.guard.matches(a.liveOpenPageGuard(s, p)) && p.selected.revision == f.selection &&
-		(f.result == "" || f.result == resultSelectionToken(p))
+		f.guard.matches(a.liveOpenPageGuard(s, p)) && f.matchesSelection(p)
 }
 
 func (a *App) canActivateDestination(v *readLifecycleIntent) bool {

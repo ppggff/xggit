@@ -35,6 +35,15 @@ var readingEdges = map[string][]string{
 	"restore.go:applyPageInputs":                         {"target", "installTarget"},
 	"navigation.go:currentVisit":                         {"persistentTarget"},
 	"navigation.go:applyVisit":                           {"installTarget"},
+	"navigation.go:sameVisit":                            {"sameVisitTarget"},
+	"navigation.go:visitAlreadyObserved":                 {"sameVisitTarget"},
+	"navigation.go:push":                                 {"sameVisit", "fillsUnloadedVisit"},
+	"navigation_receipts.go:reconcileNavigationPage":     {"sameVisitTarget", "fillsUnloadedVisit"},
+	"file_selection_execution.go:resolveFileSelection":   {"captureReadingSelection"},
+	"file_selection_execution.go:matches":                {"matchesSelection"},
+	"file_selection_execution.go:applyFileSelection":     {"fileRequest", "readSelection"},
+	"reading_fence.go:readingFence":                      {"captureReadingSelection"},
+	"reading_fence.go:current":                           {"matchesSelection"},
 	"reading_configuration.go:applyReadingConfiguration": {"configureReading"},
 	"comparison_inspection.go:applyComparisonInspection": {"installTarget"},
 	"fixed_file_commands.go:fixedFileFence":              {"current"},
@@ -48,6 +57,10 @@ func auditReadingFunc(name string, fn *ast.FuncDecl) []string {
 	seen := map[string]bool{}
 	ast.Inspect(fn.Body, func(n ast.Node) bool {
 		switch x := n.(type) {
+		case *ast.CompositeLit:
+			if key == "file_selection_execution.go:applyFileSelection" && callName(x.Type) == "detailread.FileRequest" {
+				bad = append(bad, "constructs file request outside the reading target")
+			}
 		case *ast.AssignStmt:
 			for _, v := range x.Lhs {
 				sel, ok := v.(*ast.SelectorExpr)
@@ -129,6 +142,8 @@ func TestReadingArchitectureRejectsBypasses(t *testing.T) {
 		{"another.go", `func other(){p.singlePath,p.side=name,1}`},
 		{"cli_ui_show.go", `func readCLIShow(){v.prepare();repo.ChangedPaths(ctx,c)}`},
 		{"reading_reuse.go", `func whenReadingReady(){ready()}`},
+		{"navigation.go", `func sameVisit(){ _ = a.comparison == b.comparison }`},
+		{"file_selection_execution.go", `func applyFileSelection(){v.fileRequest();reader.readSelection();_ = detailread.FileRequest{}}`},
 	} {
 		f, err := parser.ParseFile(token.NewFileSet(), c.file, "package app\n"+c.source, 0)
 		if err != nil {
