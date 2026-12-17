@@ -221,16 +221,36 @@ func ReadFile(ctx context.Context, r *gitread.Repo, request FileRequest) (Payloa
 	return out, nil
 }
 
-// FileSource carries both revision AND path. A renamed old side must not use
-// the new path when opening its history, blame, or relative Markdown images.
-func FileSource(r *gitread.Repo, c gitread.Comparison, f gitread.File, scope string, side int) (rev, path string) {
+// DiffSource names the requested side, including an empty side. A source
+// reader may subsequently choose the surviving blob or resolve HEAD.
+func DiffSource(c gitread.Comparison, f gitread.File, scope string, old bool) (rev, path string) {
 	rev, path = c.New, f.Path
+	if old {
+		rev = c.Old
+		if f.OldPath != "" {
+			path = f.OldPath
+		}
+	}
+	if scope == "" {
+		scope = c.Scope
+	}
 	if scope != "" {
 		rev = "WORKTREE"
 		if scope == "staged" {
 			rev = "INDEX"
 		}
+		if old {
+			rev = "HEAD"
+			if scope == "unstaged" {
+				rev = "INDEX"
+			}
+		}
 	}
+	return
+}
+
+func FileSource(r *gitread.Repo, c gitread.Comparison, f gitread.File, scope string, side int) (rev, path string) {
+	rev, path = DiffSource(c, f, scope, side == 1 && scope != "conflicts")
 	if scope == "conflicts" {
 		switch side {
 		case 1:
@@ -242,18 +262,8 @@ func FileSource(r *gitread.Repo, c gitread.Comparison, f gitread.File, scope str
 		}
 		return
 	}
-	if side == 1 {
-		rev = c.Old
-		path = f.OldPath
-		if path == "" {
-			path = f.Path
-		}
-		switch scope {
-		case "unstaged":
-			rev = "INDEX"
-		case "staged", "all":
-			rev = r.Head
-		}
+	if side == 1 && rev == "HEAD" && (scope == "staged" || scope == "all") {
+		rev = r.Head
 	}
 	if strings.HasPrefix(f.Status, "D") {
 		rev = c.Old

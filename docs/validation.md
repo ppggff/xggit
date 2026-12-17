@@ -1,5 +1,9 @@
 # 验证与已知问题
 
+## 阅读模型回归
+
+[阅读验收清单](reading-release-checks.md)区分真实 Git 测试、控件测试和原生应用验证。TestReadingArchitecture 解析生产代码的 Go 语法树，检查入口与共同实现的调用关系。TestReadingArchitectureRejectsBypasses 用违规示例验证门禁。TestReadingKeyOwnerScopeAndAliases、TestReadingSessionInspectionBoundaries、TestReadingFenceRejectsReactivation 分别覆盖身份、快照、焦点。detailread 的 TestReadingNameResolution 和 TestReadingSourceAndDiffSides 覆盖改名、复制、同名优先及工作区与索引的路径解析。
+
 [阅读与导航发布验收](reading-release-checks.md)列出固定检查范围。TestComparisonTargetMatrix 在独立 Git 仓库中逐步核对两端元数据、目标路径和文件范围，覆盖普通修改、纯改名、改名并修改、新增、删除和完整比较。旧侧与新侧按存在的内容分别检查，重启模拟使用实际工作区编解码。原生窗口验收另计。
 
 ## 比较详情与搜索跳转回归

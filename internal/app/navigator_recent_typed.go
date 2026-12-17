@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"path"
-	"path/filepath"
 	"slices"
 	"strings"
 	"xggit/internal/searchread"
@@ -37,7 +36,7 @@ func recentTypedRebuildReason(v navVisit) string {
 		if !fixedFileRevision(t.Revision) || t.Name == "" || strings.ContainsRune(t.Name, 0) {
 			return "最近页面的版本或路径无效"
 		}
-		target = buildPageTarget(&page{pageQueryState: pageQueryState{queryText: t.Name}, kind: "tag", sourceRev: t.Revision})
+		target = buildPageTarget(&page{pageQueryState: pageQueryState{queryText: t.Name}, kind: "tag", readingSession: readingSession{sourceRev: t.Revision}})
 	case "compare":
 		if t.Comparison == nil {
 			return "最近页面目标无效"
@@ -52,7 +51,7 @@ func recentTypedRebuildReason(v navVisit) string {
 		if t.Path != "" && !safeRecentPath(t.Path) || t.Side < 0 || t.Side > 1 || t.Side != 0 && t.Path == "" {
 			return "最近页面的版本或路径无效"
 		}
-		target = buildPageTarget(&page{kind: "compare", comparison: c, currentPath: t.Path, singlePath: t.Path, side: t.Side})
+		target = (readingTarget{comparison: c, singlePath: t.Path, side: t.Side}).navigation()
 	case "search":
 		if t.Revision == "WORKTREE" || t.Revision == "INDEX" {
 			return "工作区目标暂不支持从最近记录重建"
@@ -65,7 +64,7 @@ func recentTypedRebuildReason(v navVisit) string {
 				return "最近页面目标无效"
 			}
 		}
-		target = buildPageTarget(&page{kind: "search", sourceRev: t.Revision, searchSubset: t.Subset,
+		target = buildPageTarget(&page{kind: "search", readingSession: readingSession{sourceRev: t.Revision}, searchSubset: t.Subset,
 			searchReading: searchReading{index: map[string]map[int]gitread.Match{}, text: t.Text, regexp: t.Regexp}})
 	}
 	key, _ := pageTargetKey(target)
@@ -107,7 +106,7 @@ func (a *App) rebuildRecentTypedPage(e *uiCommandExecution, s *session, v navVis
 			}
 		}
 		return func() {
-			if _, err := a.recentPageVisit(s, originalID); err != nil || s.current() != origin {
+			if _, err := a.recentPageVisit(s, originalID); err != nil || !a.readingStillCurrent(e.lifecycle) {
 				s.recentJob.result = "canceled"
 				return
 			}
@@ -121,7 +120,7 @@ func (a *App) rebuildRecentTypedPage(e *uiCommandExecution, s *session, v navVis
 				p.title = v.Label
 			}
 			// Reject any reader/default that cannot preserve the captured semantic target.
-			if navPageLocator(p) != v.Target || navPagePath(p) != v.Path {
+			if !v.readingKey().matches(p) {
 				s.recentJob.result = "failed"
 				s.recentJob.err = a.tr("页面目标已变化，请重新选择")
 				return
@@ -197,62 +196,28 @@ func (a *App) readRecentTypedPage(ctx context.Context, r *gitread.Repo, t *navPa
 			}
 		}, nil
 	}
-	comp, mode := *t.Comparison, 0
-	var files []gitread.File
-	var err error
-	title := ""
-	if comp.Old == "" || comp.Old == comp.New && t.Path != "" {
-		mode = 1
-		var f gitread.File
-		f, err = r.FileEntry(ctx, comp.New, t.Path)
-		if err == nil {
-			files = []gitread.File{f}
-		}
-		title = "文件 · " + filepath.Base(t.Path)
-	} else {
-		files, err = r.Changes(ctx, comp)
-		if err == nil && t.Path != "" {
-			i := slices.IndexFunc(files, func(f gitread.File) bool { return f.Path == t.Path })
-			if i < 0 {
-				// Older swapped comparisons saved the previous name. Accept
-				// only an actual rename within this exact pair, never a copy.
-				i = slices.IndexFunc(files, func(f gitread.File) bool {
-					return strings.HasPrefix(f.Status, "R") && f.OldPath == t.Path
-				})
-				if i < 0 || !safeRecentPath(files[i].Path) {
-					return nil, fmt.Errorf("页面目标已变化，请重新选择")
-				}
-				t.Path = files[i].Path
-			}
-			title = path.Base(t.Path)
-			files = []gitread.File{files[i]}
-		}
-	}
-	if err != nil {
+	load := readingLoad{readingTarget: readingTarget{comparison: *t.Comparison, singlePath: t.Path, scope: t.Scope, side: t.Side}}
+	if err := load.prepare(ctx, a.fileReader(), r, readingPolicy{}); err != nil {
 		return nil, err
 	}
-	endpoints := readFixedEndpoints(ctx, r, comp, gitread.Commit{})
-	var content *fileContent
-	if len(files) > 0 {
-		content, err = readFilePolicy(ctx, r, comp, mode, t.Side, "", false, files[0], gitread.MaxBlob, true, a)
-		if err != nil {
-			return nil, err
+	if load.singlePath != t.Path {
+		if !safeRecentPath(load.singlePath) {
+			return nil, fmt.Errorf("页面目标已变化，请重新选择")
 		}
+		t.Path = load.singlePath
 	}
 	return func(p *page) {
-		if title == "" {
-			title = "比较 · " + a.short(comp.Old) + " → " + a.short(comp.New)
-		}
-		p.title, p.comparison, p.mode, p.files = title, comp, mode, files
-		p.singlePath, p.side = t.Path, t.Side
-		p.installComparisonEndpoints(endpoints)
-		p.buildTree()
-		if len(files) > 0 {
-			setFileIdentity(p, files[0])
-			if content != nil {
-				content.install(a, p)
+		p.title = "比较 · " + a.short(load.comparison.Old) + " → " + a.short(load.comparison.New)
+		if load.singlePath != "" {
+			p.title = path.Base(load.singlePath)
+			if load.mode == 1 {
+				p.title = "文件 · " + p.title
 			}
-		} else {
+		}
+		load.install(p)
+		if load.content != nil {
+			load.content.install(a, p)
+		} else if len(load.files) == 0 {
 			p.message = "此范围没有文件改动"
 		}
 		rememberDetail(p)

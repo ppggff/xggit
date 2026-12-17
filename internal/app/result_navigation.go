@@ -184,21 +184,15 @@ func (a *App) openMatchedFile(v *readLifecycleIntent, hit gitread.Match) error {
 	}
 	p := v.origin
 	r, rev := p.repo, p.sourceRev
-	scope := ""
-	comp := gitread.Comparison{New: rev}
+	reader := a.fileReader()
 	a.taskRepo(&p.fileJob, r, "open-search-result", func(ctx context.Context) (func(), error) {
-		content, err := readFilePolicy(ctx, r, comp, 1, 0, scope, false, gitread.File{Path: hit.Path}, gitread.MaxBlob, true, a)
-		if err != nil {
+		load := readingLoad{readingTarget: readingTarget{comparison: gitread.Comparison{New: rev}, singlePath: hit.Path}}
+		if err := load.prepare(ctx, reader, r, readingPolicy{address: true, sourceVersion: rev}); err != nil {
 			return nil, err
 		}
+		content := load.content
 		return func() {
-			q := newPage(r, "文件 · "+filepath.Base(hit.Path), "compare")
-			q.mode, q.singlePath = 1, hit.Path
-			q.comparison = comp
-			q.scope = scope
-			q.files = []gitread.File{{Path: hit.Path}}
-			q.buildTree()
-			setFileIdentity(q, q.files[0])
+			q := newReadingPage(r, "文件 · "+filepath.Base(hit.Path), load)
 			var err error
 			if content.large {
 				err = fmt.Errorf("搜索结果文件超过当前读取上限")

@@ -100,33 +100,6 @@ func pendingPageTarget(p *page) *savedPage {
 	return nil
 }
 
-// A temporary inspection changes the detail pane, not the tab that
-// navigation and workspace restoration must reconstruct.
-func (p *page) comparisonTarget() (gitread.Comparison, string, string, int) {
-	if v := p.comparisonInspection; v != nil {
-		s := &v.saved
-		return s.Comparison, s.Scope, s.SinglePath, s.Side
-	}
-	return p.comparison, p.scope, p.singlePath, p.side
-}
-
-func singleComparePath(p *page) string {
-	if p.kind != "compare" {
-		return ""
-	}
-	c, _, path, _ := p.comparisonTarget()
-	if path != "" || c.Old != "" {
-		return path
-	}
-	if p.currentPath != "" {
-		return p.currentPath
-	}
-	if len(p.files) == 1 {
-		return p.files[0].Path
-	}
-	return ""
-}
-
 func buildPageTarget(p *page) *navPageTarget {
 	if p == nil {
 		return nil
@@ -170,16 +143,7 @@ func buildPageTarget(p *page) *navPageTarget {
 			return nil
 		}
 	case "compare":
-		c, scope, single, side := p.comparisonTarget()
-		t.Comparison = &c
-		t.Scope = scope
-		t.Path = singleComparePath(p)
-		if single != "" {
-			t.Side = side
-		}
-		if c.Old == "" && (c.New == "" || t.Path == "") {
-			return nil
-		}
+		return p.navigationTarget().navigation()
 	case "working":
 		t.Scope = p.scope
 	case "search":
@@ -265,9 +229,9 @@ func validVisitTarget(v navVisit) string {
 	}
 	return ""
 }
-func pageVisitKey(kind, target, path string) string { return navID(kind, target, path) }
-func recentPageIndex(s *session, visits []navVisit) map[string]*page {
-	out := map[string]*page{}
+
+func recentPageIndex(s *session, visits []navVisit) map[readingKey]*page {
+	out := map[readingKey]*page{}
 	kinds := map[string]bool{}
 	for _, v := range visits {
 		if v.Kind == "page" && v.Common == s.repo.Identity() && v.Worktree == s.repo.Path {
@@ -278,12 +242,14 @@ func recentPageIndex(s *session, visits []navVisit) map[string]*page {
 		if p.repo == nil || !kinds[p.kind] || p.repo.Identity() != s.repo.Identity() || p.repo.Path != s.repo.Path {
 			continue
 		}
-		id := pageIdentityFor(p)
-		if id.key == "" {
+		key := p.readingKey()
+		if key.locator == "" {
 			continue
 		}
-		key := pageVisitKey(p.kind, id.key, id.path)
-		if out[key] == nil || p == s.current() {
+		if saved := pendingPageTarget(p); saved != nil && saved.Path != "" && saved.Path != p.repo.Location() {
+			continue
+		}
+		if preferReader(s, out[key], p) {
 			out[key] = p
 		}
 	}
@@ -301,7 +267,7 @@ func (a *App) recentPageOwnerReason(s *session, v navVisit) string {
 	}
 	return ""
 }
-func (a *App) recentPageStatus(s *session, v navVisit, index map[string]*page) (*page, string) {
+func (a *App) recentPageStatus(s *session, v navVisit, index map[readingKey]*page) (*page, string) {
 	if reason := a.recentPageOwnerReason(s, v); reason != "" {
 		return nil, reason
 	}
@@ -313,7 +279,7 @@ func (a *App) recentPageStatus(s *session, v navVisit, index map[string]*page) (
 			return nil, err.Error()
 		}
 	}
-	if p := index[pageVisitKey(v.PageKind, v.Target, v.Path)]; p != nil {
+	if p := index[v.readingKey()]; p != nil {
 		return p, ""
 	}
 	if v.PageKind == "file" || v.PageKind == "blame" {

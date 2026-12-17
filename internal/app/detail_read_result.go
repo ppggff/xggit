@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"maps"
-	"path"
 	"slices"
 
 	"xggit/internal/detailread"
@@ -36,20 +35,19 @@ type detailReadPlan struct {
 	kind                     detailReadKind
 	sourceKey                string
 	pendingMode, pendingSide *int
-	comparison               gitread.Comparison
-	mode, side, preview      int
-	scope                    string
-	full                     bool
-	preserveOnFileError      bool
-	pair                     bool
-	files                    detailread.FilesRequest
-	treeRequest              detailread.TreeRequest
-	mergeCache               *gitread.MergeChanges
-	mergeStats               *gitread.PendingMerge
-	treeKey                  string
-	whole                    bool
-	file                     gitread.File
-	endpoints                [2]gitread.Commit
+	readingTarget
+	mode, preview       int
+	full                bool
+	preserveOnFileError bool
+	pair                bool
+	files               detailread.FilesRequest
+	treeRequest         detailread.TreeRequest
+	mergeCache          *gitread.MergeChanges
+	mergeStats          *gitread.PendingMerge
+	treeKey             string
+	whole               bool
+	file                gitread.File
+	endpoints           [2]gitread.Commit
 }
 type detailReadResult struct {
 	workingCounts         map[string]int
@@ -83,7 +81,7 @@ func (a *App) prepareDetailRead(p *page, e *uiCommandExecution) (*detailReadPlan
 	p.expandAllPending = false
 	p.directoryLoading = ""
 	modeChange := p.pendingDetailMode != nil
-	plan := &detailReadPlan{owner: s, page: p, repo: p.repo, guard: guard, execution: e, job: &p.detailJob, kind: detailChanges, sourceKey: fileBodyPoseKey(p), selection: p.selected.revision, pendingMode: p.pendingDetailMode, pendingSide: p.pendingFileSide, comparison: p.comparison, mode: requestedDetailMode(p), side: p.side, preview: p.preview, scope: p.scope, full: p.fullContext, preserveOnFileError: modeChange}
+	plan := &detailReadPlan{owner: s, page: p, repo: p.repo, guard: guard, execution: e, job: &p.detailJob, kind: detailChanges, sourceKey: fileBodyPoseKey(p), selection: p.selected.revision, pendingMode: p.pendingDetailMode, pendingSide: p.pendingFileSide, readingTarget: p.readingTarget, mode: requestedDetailMode(p), preview: p.preview, full: p.fullContext, preserveOnFileError: modeChange}
 	plan.pair = p.explicitCommitComparison()
 	if plan.pair {
 		plan.endpoints = p.comparisonCommitPair()
@@ -94,14 +92,11 @@ func (a *App) prepareDetailRead(p *page, e *uiCommandExecution) (*detailReadPlan
 			path = other.Path
 		}
 	}
-	plan.files = detailread.FilesRequest{Comparison: plan.comparison, Mode: plan.mode, Scope: plan.scope, FilterPath: p.queryPath, RestorePath: path, OnlyFile: p.kind == "file" && p.onlyFile, Follow: p.follow, Tips: append([]string(nil), p.query.Tips...), ExactPath: modeChange}
-	if p.kind == "compare" && p.singlePath != "" && p.comparisonInspection == nil {
-		plan.files.FilterPath, plan.files.OnlyFile = p.singlePath, true
-		// A fixed single-file diff keeps its change record in both views.
-		// Looking up just the new tree loses renames and deleted files.
-		if plan.comparison.Fixed() && plan.comparison.Old != plan.comparison.New {
-			plan.files.Mode = 0
-		}
+	plan.files = plan.readingTarget.listRequest(plan.mode)
+	plan.files.RestorePath, plan.files.ExactPath = path, modeChange
+	if plan.singlePath == "" {
+		plan.files.FilterPath, plan.files.OnlyFile, plan.files.Follow = p.queryPath, p.kind == "file" && p.onlyFile, p.follow
+		plan.files.Tips = append([]string(nil), p.query.Tips...)
 	}
 	if missingShallowParent(p) {
 		plan.kind = detailShallow
@@ -252,7 +247,7 @@ func (a *App) beginDetailRead(plan *detailReadPlan, parent *uiCommandTask) {
 		mergeSelection = plan.execution.kernel.ctx
 	}
 	reader, repo := a.fileReader(), plan.repo
-	file := detailread.FileRequest{Comparison: plan.comparison, Mode: plan.mode, Side: plan.side, Scope: plan.scope, Limit: gitread.MaxBlob, Strict: plan.kind == detailSide}
+	file := plan.fileRequest(plan.mode, plan.kind == detailSide)
 	preserveOnFileError, key := plan.preserveOnFileError, plan.treeKey
 	a.runTask(plan.execution, parent, plan.job, plan.repo.Location(), operation, plan.resources, discardCanceledRead, func(ctx context.Context) (func(), error) {
 		var full gitread.Commit
@@ -583,19 +578,10 @@ func (a *App) installDetailResult(plan *detailReadPlan, result detailReadResult)
 		p.message = "浅克隆边界：父提交不在本地，无法计算此提交的变更；可查看文件树"
 	case detailChanges:
 		p.mode, p.pendingDetailMode, p.directory = plan.mode, nil, nil
-		p.files = result.files
-		// After a reversal the old filter may match the previous name.
-		// Publish the canonical path of the resolved record with the body.
-		if p.kind == "compare" && p.comparisonInspection == nil && p.singlePath != "" && len(p.files) == 1 && p.files[0].OldPath == p.singlePath && p.files[0].Path != "" {
-			if p.title == path.Base(p.singlePath) {
-				p.title = path.Base(p.files[0].Path)
-			}
-			p.singlePath = p.files[0].Path
-		}
 		p.workingCounts = result.workingCounts
 		p.fileStatisticsError = result.statisticsError
 		p.resetFilesReading()
-		p.buildTree()
+		p.installReadingList(result.files)
 		p.restoreFile, p.fileJob.err = "", ""
 		installIdentity(p, result.chosen)
 		if result.content != nil {

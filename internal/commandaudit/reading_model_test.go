@@ -1,0 +1,141 @@
+package commandaudit
+
+import (
+	"go/ast"
+	"go/parser"
+	"go/token"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+// These edges are architectural contracts, independent of review digests.
+// New adapters may authorize or reject a request, but cannot own a second
+// comparison constructor, file list reader, or published path mapping.
+var readingEdges = map[string][]string{
+	"cli_ui_show.go:readCLIShow":                         {"prepare"},
+	"cli_ui_show.go:installCLIShow":                      {"newReadingPage", "openPreparedReading"},
+	"cli_ui_state.go:cliDisplayedTarget":                 {"displayedReading"},
+	"result_navigation.go:openMatchedFile":               {"prepare", "newReadingPage", "openPreparedReading"},
+	"page_creation_commands.go:applyPageCreation":        {"newReadingPage", "addReadingPage"},
+	"tags.go:openSubmodulePage":                          {"newReadingPage", "addReadingPage"},
+	"navigator_recent_typed.go:readRecentTypedPage":      {"prepare", "install"},
+	"navigator_recent_typed.go:rebuildRecentTypedPage":   {"readingStillCurrent", "matches"},
+	"navigator_recent.go:recentPageMatch":                {"chooseReadingPage", "readingKey"},
+	"navigator_page_identity.go:recentPageIndex":         {"readingKey", "preferReader"},
+	"reading_reuse.go:sameReadingTarget":                 {"readingKey", "matches"},
+	"reading_reuse.go:whenReadingReady":                  {"readingStillCurrent"},
+	"reading_load.go:prepare":                            {"listRequest", "readSelection", "fileRequest"},
+	"reading_load.go:install":                            {"installTarget", "installComparisonEndpoints", "installReadingList"},
+	"detail_read_result.go:prepareDetailRead":            {"listRequest"},
+	"detail_read_result.go:beginDetailRead":              {"fileRequest", "readSelection"},
+	"detail_read_result.go:installDetailResult":          {"installComparisonEndpoints", "installReadingList"},
+	"restore.go:capturePage":                             {"persistentTarget", "save"},
+	"restore.go:applyPageInputs":                         {"target", "installTarget"},
+	"navigation.go:currentVisit":                         {"persistentTarget"},
+	"navigation.go:applyVisit":                           {"installTarget"},
+	"reading_configuration.go:applyReadingConfiguration": {"configureReading"},
+	"comparison_inspection.go:applyComparisonInspection": {"installTarget"},
+	"fixed_file_commands.go:fixedFileFence":              {"current"},
+	"cli_ui_show.go:cliShowCurrent":                      {"current"},
+	"automation_context.go:automationDiffSource":         {"DiffSource"},
+}
+
+func auditReadingFunc(name string, fn *ast.FuncDecl) []string {
+	key := name + ":" + fn.Name.Name
+	var bad []string
+	seen := map[string]bool{}
+	ast.Inspect(fn.Body, func(n ast.Node) bool {
+		switch x := n.(type) {
+		case *ast.AssignStmt:
+			for _, v := range x.Lhs {
+				sel, ok := v.(*ast.SelectorExpr)
+				if !ok {
+					continue
+				}
+				switch sel.Sel.Name {
+				case "readingTarget", "singlePath":
+					if name != "reading_model.go" && name != "reading_load.go" {
+						bad = append(bad, "writes reading scope outside model")
+					}
+				}
+			}
+		case *ast.CallExpr:
+			call := callName(x.Fun)
+			method := call[strings.LastIndex(call, ".")+1:]
+			seen[method] = true
+			if method == "newPage" && len(x.Args) > 2 && literal(x.Args[2]) == "compare" && key != "reading_load.go:newReadingPage" {
+				bad = append(bad, "constructs comparison outside model")
+			}
+			switch key {
+			case "cli_ui_show.go:readCLIShow", "navigator_recent_typed.go:readRecentTypedPage", "result_navigation.go:openMatchedFile":
+				switch method {
+				case "Changes", "ChangedPaths", "FileEntry", "readFilePolicy", "readSelection", "readFixedEndpoints", "buildTree", "setFileIdentity":
+					bad = append(bad, "duplicates comparison loading: "+method)
+				}
+			}
+		}
+		return true
+	})
+	for _, need := range readingEdges[key] {
+		if !seen[need] {
+			bad = append(bad, "missing "+need)
+		}
+	}
+	return bad
+}
+func TestReadingArchitecture(t *testing.T) {
+	root, err := FindRoot(".")
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := filepath.Join(root, "internal", "app")
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	seen := map[string]bool{}
+	for _, entry := range entries {
+		name := entry.Name()
+		if !strings.HasSuffix(name, ".go") || strings.HasSuffix(name, "_test.go") {
+			continue
+		}
+		f, err := parser.ParseFile(token.NewFileSet(), filepath.Join(dir, name), nil, 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, decl := range f.Decls {
+			fn, ok := decl.(*ast.FuncDecl)
+			if !ok || fn.Body == nil {
+				continue
+			}
+			key := name + ":" + fn.Name.Name
+			seen[key] = true
+			for _, why := range auditReadingFunc(name, fn) {
+				t.Errorf("%s: %s", key, why)
+			}
+		}
+	}
+	for key := range readingEdges {
+		if !seen[key] {
+			t.Errorf("missing covered entry %s", key)
+		}
+	}
+}
+func TestReadingArchitectureRejectsBypasses(t *testing.T) {
+	for _, c := range []struct{ file, source string }{
+		{"another.go", `func other(){newPage(r,title,"compare")}`},
+		{"another.go", `func other(){p.singlePath,p.side=name,1}`},
+		{"cli_ui_show.go", `func readCLIShow(){v.prepare();repo.ChangedPaths(ctx,c)}`},
+		{"reading_reuse.go", `func whenReadingReady(){ready()}`},
+	} {
+		f, err := parser.ParseFile(token.NewFileSet(), c.file, "package app\n"+c.source, 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(auditReadingFunc(c.file, f.Decls[0].(*ast.FuncDecl))) == 0 {
+			t.Error("accepted", c.source)
+		}
+	}
+}

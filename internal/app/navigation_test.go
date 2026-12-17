@@ -157,7 +157,7 @@ func TestNavigationReconcileSharesCompletedWindows(t *testing.T) {
 func TestNavigationComparisonAndClosedForwardPage(t *testing.T) {
 	p, other := &page{}, &page{}
 	n := navigation{}
-	first := visit{page: p, commit: gitread.Commit{OID: "new"}, comparison: gitread.Comparison{Old: "parent", New: "new"}}
+	first := visit{page: p, commit: gitread.Commit{OID: "new"}, readingTarget: readingTarget{comparison: gitread.Comparison{Old: "parent", New: "new"}}}
 	pair := first
 	pair.comparison.Old = "another"
 	n.push(first)

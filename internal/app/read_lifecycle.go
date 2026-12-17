@@ -41,8 +41,7 @@ type readLifecycleIntent struct {
 	swap                                *commandKernelReadingConfiguration
 	inspected                           gitread.Commit
 	activate                            bool
-	focusSelection                      uint64
-	focusMatchRow                       int
+	fence                               readingFence
 	focusLocate, focusWork, focusRecent uint64
 	application                         bool
 	owner                               *session
@@ -471,7 +470,7 @@ func (a *App) applyReadLifecycle(e *uiCommandExecution) error {
 		return a.applyHistoryFold(v)
 	}
 	if v.focus != nil {
-		v.focusSelection, v.focusMatchRow = v.focus.selected.revision, v.focus.matchRow
+		v.fence = a.readingFence(v.owner, v.focus)
 		v.focusLocate, v.focusWork, v.focusRecent = v.owner.locateJob.seq, v.owner.workJob.seq, v.owner.recentJob.seq
 	}
 	if v.sideKey != "" {

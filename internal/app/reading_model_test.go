@@ -1,0 +1,79 @@
+package app
+
+import (
+	"strings"
+	"testing"
+
+	"xggit/internal/automation"
+	"xggit/internal/gitread"
+)
+
+func TestReadingKeyOwnerScopeAndAliases(t *testing.T) {
+	oid := strings.Repeat("1", 40)
+	other := strings.Repeat("2", 40)
+	r := &gitread.Repo{Path: "/a", Common: "/shared"}
+	source := readingTarget{comparison: gitread.Comparison{New: oid}, singlePath: "dir/a"}
+	pageFor := func(repo *gitread.Repo, target readingTarget) *page {
+		return newReadingPage(repo, "test", readingLoad{readingTarget: target, mode: 1})
+	}
+	p := pageFor(r, source)
+	legacy := source
+	legacy.comparison.Old = oid
+	q := pageFor(r, legacy)
+	k := p.readingKey()
+	if !k.matches(q) || k != q.readingKey() || navPageLocator(p) == navPageLocator(q) {
+		t.Fatal("source spelling must normalize only in memory")
+	}
+	for _, repo := range []*gitread.Repo{{Path: "/b", Common: r.Common}, {Path: r.Path, Common: "/another"}} {
+		if k.matches(pageFor(repo, source)) {
+			t.Fatal("matched a different repository or worktree")
+		}
+	}
+	for _, mutate := range []func(*readingTarget){
+		func(v *readingTarget) { v.singlePath = "dir/b" },
+		func(v *readingTarget) { v.singlePath = "" },
+		func(v *readingTarget) { v.comparison.Old = other },
+		func(v *readingTarget) { v.side = 1 },
+		func(v *readingTarget) { v.scope = "staged" },
+	} {
+		value := source
+		mutate(&value)
+		if k.matches(pageFor(r, value)) {
+			t.Fatalf("matched changed target %+v", value)
+		}
+	}
+}
+
+func TestReadingSessionInspectionBoundaries(t *testing.T) {
+	a, origin, wait, req, _ := cliUIFixture(t)
+	g := automation.GitRequest{Old: origin.commit.Parents[0], New: origin.repo.Head, Path: "README.md", Side: "old"}
+	q := showFile(t, a, req, wait)(g)
+	target, key := q.persistentTarget(), q.readingKey()
+	run := func(id string, args uiCommandArgs) { t.Helper(); readRun(t, a, wait, id, args) }
+	run("comparison.inspect", uiCommandArgs{Target: g.Old})
+	saved := decodeAppSavedPage(encodeAppSavedPage(capturePage(q)))
+	if q.singlePath != "" || q.comparison.New != g.Old || q.displayedReading().new != g.Old {
+		t.Fatal("temporary detail inherited the file restriction or wrong version")
+	}
+	if q.persistentTarget() != target || q.readingKey() != key || currentVisit(q).readingTarget != target || saved.target() != target {
+		t.Fatal("navigation, workspace and reader disagree about the original target")
+	}
+	run("comparison.inspect", uiCommandArgs{})
+	if q.readingTarget != target || q.currentPath != g.Path || q.displayedReading().version != g.Old {
+		t.Fatal("return lost single-file scope or old side")
+	}
+}
+
+func TestReadingFenceRejectsReactivation(t *testing.T) {
+	a, p, wait, req, _ := cliUIFixture(t)
+	s := a.current()
+	f := a.readingFence(s, p)
+	if !f.current(a, s, p) {
+		t.Fatal("fresh source rejected")
+	}
+	showFile(t, a, req, wait)(automation.GitRequest{Old: p.repo.Head, New: p.repo.Head, Path: "README.md"})
+	readRun(t, a, wait, "page.activate", uiCommandArgs{Page: p.id})
+	if f.current(a, s, p) {
+		t.Fatal("stale source survived leave and return")
+	}
+}

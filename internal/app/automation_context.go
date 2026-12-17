@@ -7,6 +7,7 @@ import (
 
 	"github.com/egoist/mygo/ui/editor"
 	"xggit/internal/automation"
+	"xggit/internal/detailread"
 )
 
 const automationContextBytes = 32 << 10
@@ -194,31 +195,9 @@ func (a *App) commandAutomationContext(args uiCommandArgs) automation.Response {
 // Diff deletion/addition empty sides retain the corresponding comparison side;
 // fileSource intentionally falls back to the surviving side for source viewing.
 func automationDiffSource(p *page, old bool) (string, string) {
-	rev, path := p.comparison.New, p.file.Path
-	if path == "" {
-		path = p.currentPath
+	f := p.file
+	if f.Path == "" {
+		f.Path = p.currentPath
 	}
-	if old {
-		rev = p.comparison.Old
-		if p.file.OldPath != "" {
-			path = p.file.OldPath
-		}
-	}
-	scope := p.comparison.Scope
-	if scope == "" {
-		scope = p.scope
-	}
-	if scope != "" {
-		rev = "WORKTREE"
-		if scope == "staged" {
-			rev = "INDEX"
-		}
-		if old {
-			rev = "HEAD"
-			if scope == "unstaged" {
-				rev = "INDEX"
-			}
-		}
-	}
-	return rev, path
+	return detailread.DiffSource(p.comparison, f, p.scope, old)
 }

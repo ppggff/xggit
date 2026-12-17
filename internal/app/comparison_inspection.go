@@ -17,7 +17,7 @@ type comparisonInspection struct {
 
 func (p *page) comparisonListPair() (gitread.Comparison, [2]gitread.Commit, bool) {
 	if view := p.comparisonInspection; view != nil {
-		return view.saved.Comparison, view.endpoints, true
+		return p.persistentTarget().comparison, view.endpoints, true
 	}
 	return p.comparison, p.comparisonCommitPair(), p.explicitCommitComparison()
 }
@@ -81,13 +81,14 @@ func (a *App) applyComparisonInspection(e *uiCommandExecution) error {
 		if chosen.OID != "" {
 			a.applySelectedCommitState(p, chosen)
 			p.selected.replace([]string{chosen.OID})
-			p.comparisonInspection = view
+			p.inspectComparison(view)
 		} else {
 			saved := &view.saved
 			p.comparisonInspection = nil
 			p.selected.replace(saved.Selected)
-			p.commit, p.comparison, p.comparisonEndpoints = view.commit, saved.Comparison, view.endpoints
-			p.scope, p.mode, p.side, p.parent = saved.Scope, saved.Mode, saved.Side, saved.Parent
+			p.installTarget(saved.target())
+			p.commit, p.comparisonEndpoints = view.commit, view.endpoints
+			p.mode, p.parent = saved.Mode, saved.Parent
 			p.infoOpen, p.fullContext, p.diffContext = saved.InfoOpen, saved.FullContext, saved.DiffContext
 			p.wholeTree, p.flatFiles, p.treeCollapsed, p.fileFilter = saved.WholeTree, saved.FlatFiles, saved.TreeCollapsed, saved.FileFilter
 			for _, dir := range saved.OpenDirs {

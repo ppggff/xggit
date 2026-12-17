@@ -15,7 +15,7 @@ import (
 type fixedFileNavigationIntent struct {
 	owner                  *session
 	origin                 *page
-	guard                  commandKernelGuard
+	fence                  readingFence
 	target                 navVisit
 	request                historyread.FixedFileRequest
 	recentID               string
@@ -23,7 +23,6 @@ type fixedFileNavigationIntent struct {
 	published              bool
 	cached                 *page
 	steering               uint64
-	focus                  navigationFocus
 	cachedPrimaryPublished bool
 }
 
@@ -111,7 +110,7 @@ func (a *App) resolveFixedFileNavigation(id string, args uiCommandArgs, target n
 		}
 	}
 	guard := a.historyOwnerGuard(s, p)
-	f := &fixedFileNavigationIntent{focus: a.navigationFocus(), steering: s.recentJob.seq, owner: s, origin: p, guard: guard, target: target, request: historyread.FixedFileRequest{Location: s.repo.Location(), Common: target.Common, Revision: target.Target, Path: target.Path, Kind: target.PageKind, Batch: a.historyBatchSize(), AutoLimit: a.prefs.AutoHistoryLimit, All: a.prefs.HistoryBatch == 0}}
+	f := &fixedFileNavigationIntent{fence: a.readingFence(s, p), steering: s.recentJob.seq, owner: s, origin: p, target: target, request: historyread.FixedFileRequest{Location: s.repo.Location(), Common: target.Common, Revision: target.Target, Path: target.Path, Kind: target.PageKind, Batch: a.historyBatchSize(), AutoLimit: a.prefs.AutoHistoryLimit, All: a.prefs.HistoryBatch == 0}}
 	if id == "navigation.files.activate" {
 		v := a.versionFilesFact()
 		f.picker = &v
@@ -153,7 +152,7 @@ func (a *App) resolveVersionFileActivation(args uiCommandArgs) (*readLifecycleIn
 }
 
 func (a *App) fixedFileFence(v *fixedFileNavigationIntent) bool {
-	if v == nil || v.owner == nil || v.origin == nil || a.closing || a.navigationFocus() != v.focus || a.current() != v.owner || v.owner.current() != v.origin || v.owner.recentJob.seq != v.steering || !v.guard.matches(a.liveOpenPageGuard(v.owner, v.origin)) {
+	if v == nil || !v.fence.current(a, v.owner, v.origin) || v.owner.recentJob.seq != v.steering {
 		return false
 	}
 	if v.picker != nil {

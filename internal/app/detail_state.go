@@ -22,12 +22,11 @@ func rememberDetail(p *page) {
 		id: p.id, commandInstance: p.commandInstance, repo: p.repo, kind: p.kind, title: p.title,
 		loadingSnapshot: true, detailDisplayOwner: p,
 		pageQueryState: pageQueryState{queryPath: p.queryPath, follow: p.follow, query: gitread.Query{Tips: slices.Clone(p.query.Tips)}},
-		commit:         p.commit, comparison: p.comparison, parent: p.parent, scope: p.scope,
-		comparisonEndpoints: p.comparisonEndpoints, comparisonInspection: p.comparisonInspection,
+		readingSession: p.readingSession, parent: p.parent,
 		stashParts: p.stashParts, stashPart: p.stashPart, onlyFile: p.onlyFile,
 		infoX: p.infoX, infoY: p.infoY, infoReadingVersion: p.infoReadingVersion, infoOpen: p.infoOpen,
 
-		mode: p.mode, side: p.side, files: p.files, file: p.file, currentPath: p.currentPath,
+		files:       p.files,
 		filesHidden: p.filesHidden, detailsHidden: p.detailsHidden, flatFiles: p.flatFiles, fileSort: p.fileSort, filesFoldersFirst: p.filesFoldersFirst,
 		treeCollapsed: p.treeCollapsed, wholeTree: p.wholeTree, openDirs: p.openDirs.clone(),
 		fileFilter: p.fileFilter, directory: p.directory, fileListPartial: p.fileListPartial,
@@ -36,10 +35,10 @@ func rememberDetail(p *page) {
 		filesReadingVersion: p.filesReadingVersion, filesRevealSerial: p.filesRevealSerial, filesPositionKnown: p.filesPositionKnown,
 
 		body: p.body.Clone(), bodyDocumentVersion: p.bodyDocumentVersion, bodyReadingVersion: p.bodyReadingVersion,
-		bodyImageData: p.bodyImageData, sourcePath: p.sourcePath, sourceRev: p.sourceRev, raw: p.raw,
+		bodyImageData: p.bodyImageData, raw: p.raw,
 		diffHeaders: p.diffHeaders, fullContext: p.fullContext, diffContext: p.diffContext, diffSize: p.diffSize,
 		module: p.module, largeFile: p.largeFile, fileSize: p.fileSize, message: p.message,
-		preview: p.preview, zoom: p.zoom, imageFit: p.imageFit, imageX: p.imageX, imageY: p.imageY,
+		zoom: p.zoom, imageFit: p.imageFit, imageX: p.imageX, imageY: p.imageY,
 		markdownInstance: p.markdownInstance, md: p.md, diagramModes: maps.Clone(p.diagramModes),
 		artifactKind: p.artifactKind, artifactName: p.artifactName,
 	}

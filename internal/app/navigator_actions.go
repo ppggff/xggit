@@ -9,12 +9,7 @@ type navVisit struct {
 }
 
 func navPageLocator(p *page) string { return pageIdentityFor(p).key }
-func navPagePath(p *page) string {
-	if p.kind == "file" || p.kind == "blame" {
-		return p.queryPath
-	}
-	return singleComparePath(p)
-}
+func navPagePath(p *page) string    { return pageIdentityFor(p).path }
 
 func (a *App) rememberNavigator(v navCandidate) {
 	if v.Kind == "command" {
@@ -280,7 +275,7 @@ func (a *App) rememberExplicitComparison(p *page) {
 	}
 	for _, s := range a.sessions.All() {
 		if s.current() == p && !s.undo.busy {
-			q := &page{kind: "compare", repo: p.repo, comparison: p.comparison, title: a.short(p.comparison.Old) + " ↔ " + a.short(p.comparison.New)}
+			q := a.comparisonVisitPage(p)
 			a.rememberNavigator(navCandidate{Kind: "page", Owner: s, Page: q, Common: p.repo.Identity(), Worktree: p.repo.Path, Title: q.title})
 			return
 		}

@@ -23,10 +23,10 @@ type visit struct {
 	more              bool
 	page              *page
 	commit            gitread.Commit
-	comparison        gitread.Comparison
-	selected          []string
-	cursor            string
-	parent            int
+	readingTarget
+	selected []string
+	cursor   string
+	parent   int
 }
 type navigation struct {
 	visits []visit
@@ -34,7 +34,13 @@ type navigation struct {
 }
 
 func currentVisit(p *page) visit {
-	v := visit{commits: p.commits, query: cloneUIQuery(p.query), start: p.historyStart, more: p.more, page: p, commit: p.commit, comparison: p.comparison, parent: p.parent}
+	v := visit{commits: p.commits, query: cloneUIQuery(p.query), start: p.historyStart, more: p.more, page: p, commit: p.commit, readingTarget: p.persistentTarget(), parent: p.parent}
+	if view := p.comparisonInspection; view != nil {
+		v.commit, v.parent = view.commit, view.saved.Parent
+		v.selected = slices.Clone(view.saved.Selected)
+		v.cursor = view.saved.Commit
+		return v
+	}
 	v.cursor = historyGraphCursor(p)
 	v.selectionRevision = p.selected.revision
 	v.historyGeneration = p.historyJob.seq
@@ -290,7 +296,7 @@ func (a *App) applyVisit(e *uiCommandExecution, s *session, next int, v visit, v
 	}
 	if v.needsRestore {
 		v.query = cloneUIQuery(v.saved.Query)
-		v.commit.OID, v.comparison, v.parent = v.saved.Commit, v.saved.Comparison, v.saved.Parent
+		v.restoreTarget(v.saved)
 		v.selected = append([]string(nil), v.saved.Selected...)
 	}
 	p := v.page
@@ -301,7 +307,8 @@ func (a *App) applyVisit(e *uiCommandExecution, s *session, next int, v visit, v
 			snapshot = *v.saved
 		}
 		snapshot.Query = cloneUIQuery(v.query)
-		snapshot.Commit, snapshot.Comparison = v.commit.OID, v.comparison
+		snapshot.Commit = v.commit.OID
+		v.readingTarget.save(&snapshot)
 		snapshot.Selected = append([]string(nil), v.selected...)
 		destination := newPage(repo, p.title+" · "+a.tr("历史访问"), "revision")
 		if p.kind != "history" {
@@ -390,8 +397,9 @@ func (a *App) applyVisit(e *uiCommandExecution, s *session, next int, v visit, v
 			p.graph, p.canFold, p.folds = window.graph, window.canFold, window.folds
 		}
 		p.pendingDetailMode = nil
-		p.commit, p.comparison, p.parent = v.commit, v.comparison, v.parent
-		p.scope = v.comparison.Scope
+		p.installTarget(v.readingTarget)
+		p.commit, p.parent = v.commit, v.parent
+		p.comparisonInspection = nil
 		p.selected.Clear()
 		p.row = -1
 		p.hiddenGraphCursor = ""

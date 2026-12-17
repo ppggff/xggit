@@ -14,9 +14,12 @@ func (a *App) findReadingPage(s *session, repo *gitread.Repo, matches func(*page
 	if v == nil || v.owner != s || !a.canActivateDestination(v) || !v.originGuard.matches(a.liveOpenPageGuard(s, v.origin)) {
 		return nil
 	}
+	return chooseReadingPage(s, repo, matches)
+}
+func chooseReadingPage(s *session, repo *gitread.Repo, matches func(*page) bool) *page {
 	var best *page
 	for _, tab := range s.pages.All() {
-		if tab.repo.Location() != repo.Location() || tab.repo.Identity() != repo.Identity() {
+		if tab.repo == nil || tab.repo.Location() != repo.Location() || tab.repo.Identity() != repo.Identity() {
 			continue
 		}
 		if saved := pendingPageTarget(tab); saved != nil && saved.Path != "" && saved.Path != repo.Location() {
@@ -28,7 +31,7 @@ func (a *App) findReadingPage(s *session, repo *gitread.Repo, matches func(*page
 		if tab == s.current() {
 			return tab
 		}
-		if best == nil || readingPending(best) && !readingPending(tab) {
+		if preferReader(s, best, tab) {
 			best = tab
 		}
 	}
@@ -45,38 +48,34 @@ func (a *App) matchingReadingPage(s *session, candidate *page, content *fileCont
 }
 
 func sameReadingTarget(tab, candidate *page, content *fileContent) bool {
-	if tab.kind != candidate.kind {
+	// An explicit open additionally requires the live reader to satisfy
+	// the requested presentation. Recents may activate an inspected tab.
+	if !candidate.readingKey().matches(tab) || tab.comparisonInspection != nil {
 		return false
-	}
-	if content != nil {
-		if tab.comparisonInspection != nil || tab.mode != candidate.mode || tab.scope != candidate.scope || tab.singlePath != candidate.singlePath || tab.currentPath != candidate.currentPath {
-			return false
-		}
-		if candidate.mode == 1 {
-			// Search uses {New: oid}; a file address uses {Old: oid, New: oid}.
-			single := func(c gitread.Comparison) bool { return c.New == content.revision && (c.Old == "" || c.Old == c.New) }
-			return single(tab.comparison) && single(candidate.comparison)
-		}
-		// One side's bytes cannot establish the identity of a mutable diff.
-		return candidate.comparison.Fixed() && tab.comparison == candidate.comparison && tab.side == candidate.side
 	}
 	if tab.kind == "file" {
 		q := tab.query
-		if q.Text != "" || q.Since != "" || q.Until != "" || len(q.Filters) != 0 || len(q.Exact) != 0 || len(q.Tips) != 1 {
+		return q.Text == "" && q.Since == "" && q.Until == "" && len(q.Filters) == 0 && len(q.Exact) == 0 && len(q.Tips) == 1
+	}
+	if tab.kind != "compare" {
+		return true
+	}
+	if tab.mode != candidate.mode {
+		return false
+	}
+	if content != nil {
+		if tab.currentPath != candidate.currentPath {
 			return false
 		}
-	}
-	if tab.kind == "compare" {
-		if candidate.comparison.Old != "" {
-			// An inspected row keeps the original list but displays a different diff.
-			return tab.singlePath == "" && tab.explicitCommitComparison() && tab.comparison == candidate.comparison && tab.scope == candidate.scope && tab.mode == 0
+		if candidate.mode == 1 {
+			return tab.comparison.New == content.revision
 		}
-		if tab.mode != candidate.mode || (tab.file.Mode == "160000") != (len(candidate.files) == 1 && candidate.files[0].Mode == "160000") {
-			return false
-		}
+		return candidate.comparison.Fixed()
 	}
-	got, want := pageIdentityFor(tab), pageIdentityFor(candidate)
-	return want.key != "" && got.key == want.key && got.path == want.path
+	if candidate.comparison.Old != "" {
+		return tab.explicitCommitComparison()
+	}
+	return (tab.file.Mode == "160000") == (len(candidate.files) == 1 && candidate.files[0].Mode == "160000")
 }
 
 func matchesReadingContent(tab, candidate *page, content *fileContent) bool {
@@ -128,11 +127,6 @@ func (a *App) whenReadingReady(v *readLifecycleIntent, dest *page, ready func())
 		return
 	}
 	guard := a.historyOwnerGuard(v.owner, dest)
-	focus := a.navigationFocus()
-	var selection string
-	if v.origin.kind == "search" {
-		selection = resultSelectionToken(v.origin)
-	}
 	// Completion callbacks run on the UI thread before the next stage is
 	// installed. The waiting worker only signals the UI queue, never reads a page.
 	previous := j.onResult
@@ -153,10 +147,7 @@ func (a *App) whenReadingReady(v *readLifecycleIntent, dest *page, ready func())
 			}
 		}
 		return func() {
-			if (selection != "" && selection != resultSelectionToken(v.origin)) ||
-				a.navigationFocus() != focus || !a.foregroundPage(v.owner, v.origin) ||
-				!guard.matches(a.liveOpenPageGuard(v.owner, dest)) || !v.originGuard.matches(a.liveOpenPageGuard(v.owner, v.origin)) ||
-				(v.fixedFile == nil && a.workspaceModalOpen()) || (v.cliShow != nil && !a.cliShowCurrent(v)) {
+			if !a.readingStillCurrent(v) || !guard.matches(a.liveOpenPageGuard(v.owner, dest)) {
 				e.fail("view_changed", a.tr("前台现场已变化"))
 				return
 			}

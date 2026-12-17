@@ -1,5 +1,9 @@
 # 功能状态与命令约定
 
+## 阅读目标的所有权
+
+页面持有阅读会话。仓库和工作树限定身份，比较版本、范围、单文件路径及侧别随标签和导航快照保存。普通切页保留临时查看，重启恢复原目标，切换方向同步文件名。旧格式继续可读。异步等待和显示投影不落盘。无新设置、命令或默认值。沿用 ui.show、search.open、comparison.pin、comparison.inspect、comparison.swap、navigation.recent.open、navigation.back、navigation.forward、file.history、file.blame、detail.mode 和 page.refresh。用 ui state 的 page、readiness、selectedTarget、displayedTarget 和 comparison.endpoints 核对结果。
+
 比较标签的持久目标包含有序端点、范围、单文件路径及侧别。临时查看不改变最近访问目标。交换方向成功后按 Git 变更记录同步文件名。最近访问重建与重启均恢复原目标，不重放临时操作。无新增偏好或命令。新旧侧实际版本与路径由 `ui state` 的 `displayedTarget.version`、`displayedTarget.path` 联合报告，`selectedTarget.path` 仍为清单路径。
 
 ## 比较详情与搜索选择

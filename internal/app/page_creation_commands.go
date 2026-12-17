@@ -189,7 +189,7 @@ func (a *App) applyPageCreation(v *readLifecycleIntent) error {
 	case "workspace.open":
 		a.working(s, p)
 	case "code.search":
-		a.codeSearch(s, &page{pageQueryState: pageQueryState{queryText: *args.Query, searchRegexp: *args.Regexp}, repo: p.repo, kind: p.kind, comparison: p.comparison, sourceRev: p.sourceRev})
+		a.codeSearch(s, &page{pageQueryState: pageQueryState{queryText: *args.Query, searchRegexp: *args.Regexp}, repo: p.repo, kind: p.kind, readingSession: readingSession{readingTarget: p.readingTarget, sourceRev: p.sourceRev}})
 	case "search.open":
 		if p.kind == "search" {
 			row, _ := searchRowForTarget(p, args)
@@ -201,9 +201,7 @@ func (a *App) applyPageCreation(v *readLifecycleIntent) error {
 	case "submodule.open":
 		a.openSubmodulePage(s, p, args.Revision, args.Path)
 	case "comparison.pin":
-		q := newPage(p.repo, "比较", "compare")
-		q.comparison, q.commit = p.comparison, p.commit
-		q.comparisonEndpoints = p.comparisonEndpoints
+		q := newReadingPage(p.repo, "比较", readingLoad{readingTarget: readingTarget{comparison: p.comparison}, commit: p.commit, endpoints: p.comparisonCommitPair()})
 		if a.addReadingPage(s, q) {
 			a.readCommandDetail(a.commands.active, q)
 		}

@@ -5,6 +5,7 @@ package detailread
 import (
 	"context"
 	"fmt"
+	"strings"
 
 	"xggit/internal/gitread"
 )
@@ -14,7 +15,9 @@ type FilesRequest struct {
 	Mode                           int
 	Scope, FilterPath, RestorePath string
 	OnlyFile, Follow               bool
+	ListOnly                       bool
 	WithoutStatistics              bool
+	SingleChange, OldSide          bool
 	ExactPath                      bool
 	Tips                           []string
 }
@@ -76,7 +79,13 @@ func Files(ctx context.Context, repo *gitread.Repo, request FilesRequest) (Files
 			}
 		}
 	}
-	if request.OnlyFile && filter != "" {
+	if request.SingleChange && filter != "" {
+		if f, ok := SingleChange(files, filter, request.OldSide); ok {
+			files = []gitread.File{f}
+		} else {
+			files = nil
+		}
+	} else if request.OnlyFile && filter != "" {
 		if request.Mode != 1 && request.Follow && len(request.Tips) > 0 {
 			filter, err = repo.PathAt(ctx, request.Tips[0], request.Comparison.New, filter)
 			if err != nil {
@@ -95,7 +104,7 @@ func Files(ctx context.Context, repo *gitread.Repo, request FilesRequest) (Files
 		return result, err
 	}
 	result.Files = files
-	if len(files) > 0 {
+	if !request.ListOnly && len(files) > 0 {
 		if !request.ExactPath || request.RestorePath == "" {
 			result.Chosen = files[0]
 		}
@@ -107,4 +116,21 @@ func Files(ctx context.Context, repo *gitread.Repo, request FilesRequest) (Files
 		}
 	}
 	return result, nil
+}
+
+// SingleChange resolves a path against one ordered comparison. Addresses on
+// the old side use the old name. Stored list paths use the new name, with a
+// verified rename as the only fallback for a reversed legacy target.
+func SingleChange(files []gitread.File, name string, oldSide bool) (gitread.File, bool) {
+	var rename gitread.File
+	for _, f := range files {
+		_, candidate := DiffSource(gitread.Comparison{}, f, "", oldSide)
+		if candidate == name {
+			return f, true
+		}
+		if !oldSide && strings.HasPrefix(f.Status, "R") && f.OldPath == name {
+			rename = f
+		}
+	}
+	return rename, rename.Path != ""
 }

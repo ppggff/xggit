@@ -185,19 +185,8 @@ func (a *App) cliUIState(req automation.Request, r automation.UIRequest, g cliSc
 }
 
 func cliDisplayedTarget(p *page) cliUIViewTarget {
-	t := cliUIViewTarget{Kind: "commit", Commit: p.commit.OID, Old: p.comparison.Old, New: p.comparison.New, Scope: p.scope}
-	if p.preview == 1 && p.hasSource() {
-		t.Kind, t.Path, t.Version = "source", p.sourcePath, p.sourceRev
-	} else if p.hasDiff() {
-		t.Kind, t.Path, t.Side = "diff", p.currentPath, "new"
-		if p.fileBodyReadingValue().Diff.OldActive {
-			t.Side = "old"
-		}
-		t.Version, t.Path = automationDiffSource(p, t.Side == "old")
-	} else if p.currentPath != "" {
-		t.Kind, t.Path = "file", p.currentPath
-	}
-	return t
+	d := p.displayedReading()
+	return cliUIViewTarget{Kind: d.kind, Commit: d.commit, Old: d.old, New: d.new, Scope: d.scope, Path: d.path, Version: d.version, Side: d.side}
 }
 
 func (a *App) cliUIFocus(s *session, p *page) string {

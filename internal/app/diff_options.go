@@ -94,10 +94,8 @@ func (p *page) diffSources() []UIDiffSource {
 	if p.repo == nil || p.scope != "" || !fixedFileRevision(p.comparison.Old) || !fixedFileRevision(p.comparison.New) || p.currentPath == "" {
 		return nil
 	}
-	old, next := p.file.OldPath, p.currentPath
-	if old == "" {
-		old = next
-	}
+	_, old := automationDiffSource(p, true)
+	_, next := automationDiffSource(p, false)
 	if strings.HasPrefix(p.file.Status, "A") || p.comparison.Old == p.repo.EmptyTree {
 		old = ""
 	}

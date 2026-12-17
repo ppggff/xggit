@@ -186,13 +186,9 @@ func (a *App) collectNavigatorSources(mode navigatorCommitScope) ([]navCandidate
 					v.Title = a.short(b.Target) + " " + v.Title
 				}
 				if b.Kind == "file" || b.Kind == "blame" {
-					for _, p := range s.pages.All() {
-						if p.kind == b.Kind && p.repo.Identity() == s.repo.Identity() && p.repo.Path == s.repo.Path && navPageLocator(p) == b.Target && navPagePath(p) == b.Path {
-							v.Kind = "page"
-							v.Page = p
-							v.Title = a.pageTitle(p)
-							break
-						}
+					target := navVisit{PageKind: b.Kind, Common: s.repo.Identity(), Worktree: s.repo.Path, Target: b.Target, Path: b.Path}
+					if p := recentPageMatch(s, target); p != nil {
+						v.Kind, v.Page, v.Title = "page", p, a.pageTitle(p)
 					}
 					if v.Page == nil {
 						for _, visit := range a.prefs.NavigatorRecent {

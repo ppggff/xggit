@@ -64,12 +64,7 @@ func recentPageMatch(s *session, v navVisit) *page {
 	if validVisitTarget(v) != "" {
 		return nil
 	}
-	for _, p := range s.pages.All() {
-		if p.kind == v.PageKind && p.repo.Identity() == v.Common && p.repo.Path == v.Worktree && navPageLocator(p) == v.Target && navPagePath(p) == v.Path {
-			return p
-		}
-	}
-	return nil
+	return chooseReadingPage(s, s.repo, v.readingKey().matches)
 }
 
 func (a *App) recentPageStates(s *session) []UIRecentPageState {

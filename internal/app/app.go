@@ -329,6 +329,7 @@ type sideRow struct {
 	Depth                     int
 }
 type page struct {
+	readingSession
 	pageQueryState
 	historyPageState
 
@@ -362,7 +363,6 @@ type page struct {
 	sidebarRowsProjection                sidebarRowsProjection
 	filterCollapsed                      map[string]bool
 
-	singlePath                               string // Empty for an unrestricted comparison or tree.
 	fileListPartial                          bool
 	fileStatisticsError                      string // optional only-file tree metadata; runtime only
 	externalDirty                            bool
@@ -384,10 +384,8 @@ type page struct {
 	filesAnchor                              string
 	filesPositionKnown                       bool
 	otherFilesMode                           *otherFilesModeReading
-	comparisonEndpoints                      [2]gitread.Commit
 	detailDisplayOwner                       *page
 	comparisonOnly                           bool
-	comparisonInspection                     *comparisonInspection
 	comparisonCompact                        bool
 	comparisonMetadata                       bool
 	comparisonHistoryOpen                    bool
@@ -449,7 +447,6 @@ type page struct {
 	stashParts                               []gitread.Comparison
 	stashPart                                int
 	onlyFile                                 bool
-	sourcePath                               string
 	fullContext                              bool
 	diffContext                              string
 	infoOpen                                 bool
@@ -459,18 +456,12 @@ type page struct {
 	title, kind                              string
 	historyJob, detailJob, statsJob, fileJob job
 	metadataJob                              job
-	commit                                   gitread.Commit
-	comparison                               gitread.Comparison
 	parent                                   int
 	files                                    []gitread.File
 	roots                                    []string
 	children                                 map[string][]string
 	fileMap                                  map[string]gitread.File
 	fileFilter                               string
-	file                                     gitread.File
-	mode, preview, side                      int
-	currentPath                              string
-	scope                                    string
 
 	raw                                     []byte
 	module                                  *gitread.SubmoduleInfo
@@ -489,7 +480,6 @@ type page struct {
 	previewResourceError                    string
 	toc                                     *markdownTOC
 	diagramModes                            map[string]string
-	sourceRev                               string
 	message                                 string
 	blameTokens                             [][]editor.Token
 	blame                                   []gitread.BlameLine
@@ -1464,11 +1454,6 @@ func (a *App) switchWorktree(s *session, path string, activation ...bool) {
 		}, nil
 	})
 }
-func (a *App) canActivateDestination(v *readLifecycleIntent) bool {
-	s := v.owner
-	return v.activate && a.current() == s && s.current() == v.focus && v.focus.selected.revision == v.focusSelection && v.focus.matchRow == v.focusMatchRow && s.locateJob.seq == v.focusLocate && s.workJob.seq == v.focusWork && s.recentJob.seq == v.focusRecent
-}
-
 func (a *App) addPage(s *session, p *page) bool {
 	activate := true
 	var origin *page

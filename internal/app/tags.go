@@ -72,11 +72,7 @@ func (a *App) openSubmodulePage(s *session, source *page, revision, path string)
 			return nil, fmt.Errorf("该路径不是子模块")
 		}
 		return func() {
-			p := newPage(r, "Submodule · "+path, "compare")
-			p.mode = 1
-			p.comparison.New = revision
-			p.files = []gitread.File{{Path: path, Mode: "160000", Status: "submodule"}}
-			p.buildTree()
+			p := newReadingPage(r, "Submodule · "+path, readingLoad{readingTarget: readingTarget{comparison: gitread.Comparison{New: revision}}, mode: 1, files: []gitread.File{{Path: path, Mode: "160000", Status: "submodule"}}})
 			if !a.addReadingPage(s, p) {
 				return
 			}

@@ -224,8 +224,8 @@ func navigationSnapshot(p *page) visit {
 	}
 	copy := *saved
 	v.saved = &copy
-	v.commit.OID = saved.Commit
-	v.comparison, v.parent, v.query, v.start = saved.Comparison, saved.Parent, saved.Query, saved.Query.Skip
+	v.restoreTarget(saved)
+	v.query, v.start = saved.Query, saved.Query.Skip
 	v.selected = slices.Clone(saved.Selected)
 	v.cursor = saved.Commit
 	if saved.Reading != nil && saved.Reading.HistoryCursor != "" {
@@ -300,6 +300,6 @@ func (a *App) projectComparison(n *navigationProjection, s *session, p *page) {
 	if !fixedFileRevision(p.comparison.Old) || !fixedFileRevision(p.comparison.New) {
 		return
 	}
-	q := &page{kind: "compare", repo: p.repo, comparison: p.comparison, title: a.short(p.comparison.Old) + " ↔ " + a.short(p.comparison.New)}
+	q := a.comparisonVisitPage(p)
 	a.projectRecentPage(n, s, q)
 }

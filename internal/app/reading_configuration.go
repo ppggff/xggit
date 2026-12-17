@@ -170,7 +170,8 @@ func (a *App) applyReadingConfiguration(v *readLifecycleIntent) error {
 			if v.id == "comparison.swap" && p.explicitCommitComparison() || p.kind == "working" && old.Scope != next.Scope {
 				p.selectionPending = true
 			}
-			p.scope, p.comparison, p.stashPart, p.parent = next.Scope, next.Comparison, next.Part, next.Parent-1
+			p.configureReading(next, v.id == "comparison.swap")
+			p.stashPart, p.parent = next.Part, next.Parent-1
 			p.pendingDetailMode = nil
 			p.restoreFile, p.restoreReading = p.currentPath, nil
 		}

@@ -9,7 +9,6 @@ import (
 
 	"xggit/internal/automation"
 	"xggit/internal/collaboration"
-	"xggit/internal/detailread"
 	"xggit/internal/gitread"
 	"xggit/internal/sourceread"
 )
@@ -254,7 +253,7 @@ func (a *App) prepareShowIntent(command string, s *session, p *page, d *cliShowA
 
 func (a *App) cliShowCurrent(v *readLifecycleIntent) bool {
 	s, p, d := v.owner, v.origin, v.cliShow
-	return a.foregroundPage(s, p) && a.navigationFocus() == v.startFocus && a.cliViewToken(s, p) == d.originalView &&
+	return v.fence.current(a, s, p) && a.cliViewToken(s, p) == d.originalView &&
 		(d.local || a.prefs.AutomationEnabled && a.cliActorLive(d.actor, d.repo, d.grantRevision, true)) &&
 		(!d.source || (d.local || a.prefs.AutomationContentRead) && a.cliSourceBindingCurrent(d.repo, d.binding)) &&
 		a.todoItemDestinationCurrent(d)
@@ -327,16 +326,10 @@ func (a *App) revealCLILine(v *readLifecycleIntent) error {
 }
 
 type cliShowSnapshot struct {
-	repo        *gitread.Repo
-	comparison  gitread.Comparison
-	commit      gitread.Commit
-	endpoints   [2]gitread.Commit
-	files       []gitread.File
-	f           gitread.File
-	content     *fileContent
-	bodyMode    int
-	line        int
-	side, scope string
+	readingLoad
+	repo       *gitread.Repo
+	line       int
+	revealSide string
 }
 
 func readCLIShow(ctx context.Context, reader fileContentReader, binding *gitread.Binding, d cliShowAdmission) (cliShowSnapshot, error) {
@@ -359,8 +352,7 @@ func readCLIShow(ctx context.Context, reader fileContentReader, binding *gitread
 	}
 	v.repo = repo
 
-	v.scope = source.Scope
-	v.comparison = gitread.Comparison{Old: source.Old, New: source.New, Scope: source.Scope}
+	v.readingLoad = readingLoad{readingTarget: readingTarget{scope: source.Scope, comparison: gitread.Comparison{Old: source.Old, New: source.New, Scope: source.Scope}, singlePath: source.Path}}
 	head := source.Head
 	if source.Kind == "file" {
 		if source.Version == "HEAD" {
@@ -376,56 +368,34 @@ func readCLIShow(ctx context.Context, reader fileContentReader, binding *gitread
 			return v, err
 		}
 	}
-	if v.comparison.Old != v.comparison.New {
-		v.endpoints = readFixedEndpoints(ctx, repo, v.comparison, v.commit)
-	}
-	if source.Path == "" {
-		v.files, err = repo.ChangedPaths(ctx, v.comparison)
-		return v, err
-	}
-	v.f = gitread.File{Path: source.Path, OldPath: source.Path}
-	v.side, v.line = source.Side, source.Line
+	v.revealSide, v.line = source.Side, source.Line
 	if v.line == 0 {
 		v.line = d.target.Start
 	}
-	if v.comparison.Old != v.comparison.New && source.Scope != "untracked" {
-		files, err := repo.ChangedPaths(ctx, v.comparison)
-		if err != nil {
-			return v, err
-		}
-		for _, f := range files {
-			if source.Side == "old" && f.OldPath == source.Path || source.Side != "old" && f.Path == source.Path {
-				v.f = f
-				break
-			}
-		}
+	if source.Side == "old" {
+		v.side = 1
 	}
-	if v.comparison.Old == v.comparison.New || v.f.Status == "" {
-		v.bodyMode, v.scope = 1, ""
-		v.f.Path, v.f.OldPath, v.side = source.Path, source.Path, "source"
-		v.comparison = gitread.Comparison{Old: source.Version, New: source.Version}
-	}
-	if want := d.target.Anchor; want.Kind == "line" && want.Old != want.New && v.bodyMode != 0 {
-		return v, cliTodoError("source_changed", "source_changed")
-	}
-	readSide := 0
-	if v.side == "old" {
-		readSide = 1
-	}
-	v.content, err = reader.read(ctx, repo, detailread.FileRequest{Comparison: v.comparison, Mode: v.bodyMode, Side: readSide, Scope: v.scope,
-		File: v.f, Limit: gitread.MaxBlob, Strict: true})
-	if err != nil {
+	if err = v.prepare(ctx, reader, repo, readingPolicy{address: true, sourceVersion: source.Version, oldAddress: v.side == 1}); err != nil {
 		return v, err
+	}
+	if source.Path == "" {
+		return v, nil
+	}
+	if v.mode == 1 {
+		v.revealSide = "source"
+	}
+	if want := d.target.Anchor; want.Kind == "line" && want.Old != want.New && v.mode != 0 {
+		return v, cliTodoError("source_changed", "source_changed")
 	}
 	if v.content == nil || v.content.large || v.content.noticeOnly {
 		return v, cliTodoError("target_unavailable", "target_unavailable")
 	}
 	// A pure rename or mode change has no text hunks. Keep the comparison
 	// and selected side, using the same source preview as manual selection.
-	if v.bodyMode == 0 && !v.content.model.HasPatch() && v.line > 0 {
+	if v.mode == 0 && !v.content.model.HasPatch() && v.line > 0 {
 		return v, cliTodoError("target_changed", "target_changed")
 	}
-	if !v.content.model.HasSource() && (v.bodyMode != 0 || !v.content.model.HasPatch()) {
+	if !v.content.model.HasSource() && (v.mode != 0 || !v.content.model.HasPatch()) {
 		return v, cliTodoError("target_unavailable", "target_unavailable")
 	}
 	if source.ContentDigest != "" && collaboration.Hash(string(v.content.raw)) != source.ContentDigest {
@@ -436,26 +406,11 @@ func readCLIShow(ctx context.Context, reader fileContentReader, binding *gitread
 
 func (a *App) installCLIShow(plan *readLifecycleIntent, v cliShowSnapshot) {
 	title := a.tr("代码位置")
-	if v.f.Path != "" {
-		title = path.Base(v.f.Path)
+	if v.singlePath != "" {
+		title = path.Base(v.singlePath)
 	}
-	p := newPage(v.repo, title, "compare")
+	p := newReadingPage(v.repo, title, v.readingLoad)
 	restorePageSidebar(p, capturePageSidebar(plan.origin))
-	p.primaryReady, p.mode, p.comparison, p.commit, p.fullContext = true, v.bodyMode, v.comparison, v.commit, v.line > 0
-	p.files, p.scope = v.files, v.scope
-	if p.comparison.Old != p.comparison.New {
-		p.installComparisonEndpoints(v.endpoints)
-	}
-	if v.content != nil {
-		p.singlePath = v.f.Path
-		p.files = []gitread.File{v.f}
-		p.buildTree()
-		setFileIdentity(p, v.f)
-		if v.side == "old" {
-			p.side = 1
-		}
-	} else {
-		p.buildTree()
-	}
-	a.openPreparedReading(plan, p, v.content, v.side, v.line)
+	p.primaryReady, p.fullContext = true, v.line > 0
+	a.openPreparedReading(plan, p, v.content, v.revealSide, v.line)
 }
