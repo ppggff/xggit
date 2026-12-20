@@ -124,6 +124,11 @@ func (a *App) advanceHistoryScan(p *page) bool {
 	}
 	idx := p.historyIndex
 	if v.moveFocus != (navigationFocus{}) && v.moveFocus != a.navigationFocus() {
+		if v.pending != "" {
+			// Retire the target read before forgetting its identity. A stale
+			// completion must not store an error in the current scan's job.
+			v.task.stop()
+		}
 		v.step, v.pending = "", ""
 		v.moveFocus = navigationFocus{}
 	}
@@ -285,6 +290,7 @@ func (p *page) findPreviewCandidates() map[string]struct{} {
 func (a *App) readFindPreview(p *page, id string) {
 	v := &p.scan
 	key, repo := v.key, p.repo
+	focus := v.moveFocus
 	a.taskRepo(&v.task, repo, "history-find-preview", func(ctx context.Context) (func(), error) {
 		rows, err := repo.CommitObjects(ctx, []string{id})
 		if err == nil && (len(rows) != 1 || rows[0].OID != id) {
@@ -295,6 +301,10 @@ func (a *App) readFindPreview(p *page, id string) {
 				return
 			}
 			v.pending = ""
+			if focus != (navigationFocus{}) && focus != a.navigationFocus() {
+				v.task.err = ""
+				return
+			}
 			if err != nil {
 				v.failure = err.Error()
 				return

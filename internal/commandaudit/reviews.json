@@ -14218,7 +14218,7 @@
     },
     "internal/app/history_scan.go:*App.advanceHistoryScan": {
       "kind": "lifecycle",
-      "digest": "34e4b3e88363ea4132c5d6b7626f25c6671f44a75af16dc1228809d4bcc79cca",
+      "digest": "89e20932b6c6953534d615197c84b0034d280e2335eecef1361aae0917c6a9b7",
       "reason": "按原索引和条件在仓库任务中生成命中集合，按需批读有限的可见正文。发布前复核条件和索引，只有前台选择代次仍相同时才兑现等待全量命中的跳转。移动仍沿原定位意图，不修改提交选择。 查询防抖改用主线程定时回调，扫描启动前撤销余下唤醒，读取和命中发布继续使用原任务守卫。 先按页面定位条件识别主动取消，再按索引决定是否启动读取，已取消的条件不调度。 完整扫描只选出待加载目标，当前命中在对应行和滚动目标一并可用时更新。"
     },
     "internal/historyread/window.go:ReadFindWindow": {

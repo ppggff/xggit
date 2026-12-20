@@ -92,7 +92,7 @@ TestNavigationKeepsDistinctReadingTargetsOnSamePage 验证同一标签中单文�
 
 **真实 Git 集成。** `TestDatesAcrossOutOfOrderCommits` 使用实际 Git 仓库，并让现代 Git 的一个执行器夹具报告旧版号、拒绝日期新参数，以覆盖回退算法。检查乱序父提交、日期上下界、排除、分页、位置、引用和元数据匹配。`TestHistoryDateFallbackThroughHistoryCommand` 检查正式筛选命令的总数和第二页。`TestFollowedFileHistoryDateFiltersKeepPreRenameMatch` 通过文件历史命令分别用日期上下界排除中间改名提交，仍保留两侧应命中的记录。`TestGitProbeRejectsMissingReadOnlyCapabilityBeforeOpen` 验证缺少禁止懒取对象能力时返回明确错误。
 
-**组件入口。** `TestHistoryAppendKeepsDisjunctionAcrossNativeAndCLI` 提交原生搜索框和实际 CLI 请求，核对界面与 CLI 的结果及定位固定前后的条件。`TestHistoryNativePreviousWaitsForFullList` 在一条历史已加载时点击上一项，核对全量结果、滚动目标及切页返回后的失效规则。`TestCLILocateReceiptExpiresBeforeUnloadedTargetIsRevealed` 扫描完成后定位到未加载行，在交付目标前切页返回，核对原定位和视口，以及旧回执的失效。
+**组件入口。** `TestHistoryAppendKeepsDisjunctionAcrossNativeAndCLI` 提交原生搜索框和实际 CLI 请求，核对界面与 CLI 的结果及定位固定前后的条件。`TestHistoryNativePreviousWaitsForFullList` 在一条历史已加载时点击上一项，核对全量结果、滚动目标及切页返回后的失效规则。`TestCLILocateReceiptExpiresBeforeUnloadedTargetIsRevealed` 扫描完成后定位到未加载行，在交付目标前切页返回。分别让旧读取成功和失败，核对当前搜索状态、命中及视口保持，旧回执失效。
 
 ## 0.1.10 发布前回归 · 2026-12-16
 

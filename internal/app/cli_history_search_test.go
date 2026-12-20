@@ -3,6 +3,8 @@ package app
 import (
 	"context"
 	"encoding/json"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -315,8 +317,34 @@ func TestCLIHistoryReplacementAndAccess(t *testing.T) {
 }
 
 func TestCLILocateReceiptExpiresBeforeUnloadedTargetIsRevealed(t *testing.T) {
+	t.Run("late success", func(t *testing.T) { testCLILocateReceiptExpiresBeforeReveal(t, false) })
+	t.Run("late failure", func(t *testing.T) { testCLILocateReceiptExpiresBeforeReveal(t, true) })
+}
+
+func testCLILocateReceiptExpiresBeforeReveal(t *testing.T, failTarget bool) {
 	a, p, wait, req, _ := cliUIFixture(t)
 	a.prefs.HistoryBatch, a.prefs.AutoHistoryLimit = 1, 0
+	var trigger string
+	if failTarget {
+		wrapper := appGitWrapper(t)
+		body, err := os.ReadFile(wrapper)
+		if err != nil {
+			t.Fatal(err)
+		}
+		trigger = filepath.Join(t.TempDir(), "target-failure")
+		t.Setenv("XGGIT_TEST_LOCATE_TARGET_FAILURE", trigger)
+		inject := `for arg; do
+    if [ "$arg" = "--no-walk=unsorted" ] && [ -f "$XGGIT_TEST_LOCATE_TARGET_FAILURE" ]; then
+        echo "fixture: locate target read failed" >&2
+        exit 128
+    fi
+done
+`
+		if err := os.WriteFile(wrapper, []byte(strings.Replace(string(body), "#!/bin/sh\n", "#!/bin/sh\n"+inject, 1)), 0700); err != nil {
+			t.Fatal(err)
+		}
+		a.prefs.GitExecutable = wrapper
+	}
 	readRun(t, a, wait, "history.filters.clear", uiCommandArgs{})
 	readRun(t, a, wait, "todo.open", uiCommandArgs{})
 	other := a.current().current()
@@ -345,6 +373,11 @@ func TestCLILocateReceiptExpiresBeforeUnloadedTargetIsRevealed(t *testing.T) {
 		t.Fatalf("missing locate state: %s, %v", data, err)
 	}
 	op := automation.NewCallID()
+	if trigger != "" {
+		if err := os.WriteFile(trigger, nil, 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
 	data = cliUICall(t, a, req, "find", automation.UIRequest{
 		Operation: op, View: view.Find.ViewToken, Find: &automation.UIFindRequest{Action: "previous"},
 	}, "")
@@ -365,7 +398,7 @@ func TestCLILocateReceiptExpiresBeforeUnloadedTargetIsRevealed(t *testing.T) {
 	readRun(t, a, wait, "page.activate", uiCommandArgs{Page: p.id})
 	deliver()
 	cliUICall(t, a, req, "find.result", automation.UIRequest{Operation: op}, "view_changed")
-	if p.historyFind.Current != "" || p.scan.pending != "" || len(p.commits) != 1 ||
+	if cliLocateStatus(p) != "complete" || p.historyFind.Current != "" || p.scan.pending != "" || len(p.commits) != 1 ||
 		p.historyRevealSerial != reveal || historySelectionToken(p) != selection {
 		t.Fatal("stale jump changed the applied hit, history window or selection")
 	}
