@@ -199,5 +199,9 @@ func automationDiffSource(p *page, old bool) (string, string) {
 	if f.Path == "" {
 		f.Path = p.currentPath
 	}
-	return detailread.DiffSource(p.comparison, f, p.scope, old)
+	revision, path := detailread.DiffSource(p.comparison, f, p.scope, old)
+	if revision == "HEAD" && fixedFileRevision(p.comparison.Old) {
+		revision = p.comparison.Old
+	}
+	return revision, path
 }

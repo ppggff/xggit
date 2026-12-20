@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"path"
 	"strings"
@@ -389,6 +390,9 @@ func readCLIShow(ctx context.Context, reader fileContentReader, binding *gitread
 		}
 	}
 	if err = v.prepare(ctx, reader, repo, policy); err != nil {
+		if errors.Is(err, gitread.ErrReadHeadChanged) {
+			return v, cliTodoError("source_changed", "source_changed")
+		}
 		return v, err
 	}
 	if source.Path == "" {

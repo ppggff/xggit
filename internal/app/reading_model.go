@@ -23,6 +23,31 @@ func (t readingTarget) standaloneWorktreeFile(path string) bool {
 	return path != "" && t.scope == "" && c.Scope == "" && c.New == "WORKTREE" && (c.Old == "" || c.Old == c.New)
 }
 
+// The scope determines the logical comparison. The exact HEAD is supplied by
+// the completed read and is independent of the identity of the tab or visit.
+func (t readingTarget) headScopedTarget() (readingTarget, bool) {
+	scope := t.scope
+	if scope == "" {
+		scope = t.comparison.Scope
+	}
+	switch scope {
+	case "staged":
+		t.comparison.New = "INDEX"
+	case "all":
+		t.comparison.New = "WORKTREE"
+	default:
+		return t, false
+	}
+	t.comparison.Old, t.comparison.Scope, t.scope = "", scope, scope
+	return t, true
+}
+
+func (t readingTarget) sameHeadScopedTarget(other readingTarget) bool {
+	a, aLive := t.headScopedTarget()
+	b, bLive := other.headScopedTarget()
+	return aLive && bLive && a == b
+}
+
 // The session owns the live selection. During inspection the original target
 // lives in the checkpoint, and only this live selection follows the clicked row.
 type readingSession struct {
@@ -108,6 +133,10 @@ func keyForReading(common, worktree, kind, locator, path string, value *navPageT
 			normalized := *value
 			c.Old = ""
 			normalized.Comparison = &c
+			locator, _ = pageTargetKey(&normalized)
+		} else if target, live := (readingTarget{comparison: c, scope: value.Scope}).headScopedTarget(); live {
+			normalized := *value
+			normalized.Comparison, normalized.Scope = &target.comparison, target.scope
 			locator, _ = pageTargetKey(&normalized)
 		}
 	}

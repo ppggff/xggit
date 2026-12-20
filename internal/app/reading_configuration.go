@@ -133,6 +133,7 @@ func (a *App) applyReadingConfiguration(v *readLifecycleIntent) error {
 	}
 	if v.id == "comparison.configure" {
 		if args.Scope != "" {
+			next.Comparison.Old, next.Comparison.New = "", ""
 			next.Scope, next.Comparison.Scope = args.Scope, args.Scope
 			if args.Scope == "untracked" || args.Scope == "conflicts" {
 				next.Comparison.Scope = "unstaged"

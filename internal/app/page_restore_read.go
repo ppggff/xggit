@@ -119,6 +119,9 @@ func (a *App) beginPageRestore(e *uiCommandExecution, parent *uiCommandTask, s *
 	p.restoreIdentity = &saved
 	p.restore = nil
 	request := historyread.RestoreRequest{Location: saved.Path, Common: s.repo.Identity(), Kind: saved.Kind, Commit: saved.Commit, Revision: saved.SourceRev, Path: saved.CurrentPath}
+	if _, live := saved.target().headScopedTarget(); live {
+		request.Commit = "" // The previously displayed HEAD need not still exist.
+	}
 	plan := &pageRestoreRead{owner: s, page: p, snapshot: &saved, guard: a.historyOwnerGuard(s, p), resources: resources, execution: e, request: request}
 	a.runTask(e, parent, &p.historyJob, saved.Path, "restore-page", resources, discardCanceledRead, func(ctx context.Context) (func(), error) {
 		result, err := historyread.Restore(ctx, request)

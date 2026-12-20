@@ -60,7 +60,8 @@ func sameVisit(a, b visit) bool {
 }
 
 func sameVisitTarget(a, b visit) bool {
-	return a.page == b.page && a.commit.OID == b.commit.OID && a.readingTarget == b.readingTarget
+	return a.page == b.page && (a.readingTarget.sameHeadScopedTarget(b.readingTarget) ||
+		a.commit.OID == b.commit.OID && a.readingTarget == b.readingTarget)
 }
 
 func fillsUnloadedVisit(old, next visit) bool {

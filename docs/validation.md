@@ -8,6 +8,8 @@
 
 `TestOpenCLISourceLineWithoutDiffRow` 通过正式 `cli.git.read` 和 `ui.show` 验证纯改名两侧及权限变化的源码行、重复打开时的标签复用、无对应行的 Diff 锚点拒绝。`TestRestoreCLIWorktreeRenameAndStandaloneFile` 用真实 Git、工作区快照编解码和 `page.activate` 验证改名旧侧及独立未跟踪源码恢复，再执行 `page.refresh` 核对同一阅读目标。
 
+`TestWorkingComparisonRebuildsAgainstChangedHEAD` 使用真实 Git 和正式 CLI 打开工作区改名的旧侧，再推进 HEAD 并改变旧路径。覆盖手动刷新、工作区观察者和快照恢复，核对同一标签、源码、路径、版本及评论基准。用 Git 执行门闩在详情读取中推进 HEAD，检查旧正文和旧端点成对保留。严格 Diff 地址回归还覆盖 `cli.git.read --at-ref` 重读后通过 `ui.show` 打开。
+
 **macOS 原生 QA 782。** 随包 CLI 读取纯改名两侧和仅权限变化的源码地址，逐项打开并在原生窗口确认第 63 行可见。工作区改名并修改的文件由原生版本菜单点选旧侧。正常退出后一次直接恢复前台比较，另一次从历史页启动后点击休眠比较标签。两次均核对同一页面 ID、原 HEAD 提交、改名前的实际路径、旧侧源码及一项改名文件。原生刷新回到 Diff，继续显示正确的旧侧路径和内容。验收结束后逐文件核对并恢复原 QA 状态，清理临时仓库和验收状态。
 
 TestNavigationKeepsDistinctReadingTargetsOnSamePage 验证同一标签中单文件路径、范围和侧别不同的访问点不会合并。TestNavigationRestoresDistinctSidesInOneComparisonTab 用真实 Git 检查前进后退后的侧别和版本。TestFileSelectionStaleContextReplacementAndClosedOwner 控制读取完成顺序，验证变更范围时取消旧结果，原标签仅切到后台时仍交付正确内容。

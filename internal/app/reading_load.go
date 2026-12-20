@@ -27,6 +27,40 @@ type readingPolicy struct {
 	listOnly      bool
 }
 
+type workingReadingBase struct {
+	target readingTarget
+	commit gitread.Commit
+}
+
+func readWorkingBase(ctx context.Context, repo *gitread.Repo, target readingTarget, commit gitread.Commit) (*workingReadingBase, error) {
+	resolved, live := target.headScopedTarget()
+	if !live {
+		return nil, nil
+	}
+	resolved.comparison.Old = repo.WorkingBase()
+	if repo.Head == "" {
+		commit = gitread.Commit{}
+	} else if commit.OID != repo.Head || commit.SummaryOnly {
+		var err error
+		commit, err = repo.Commit(ctx, repo.Head)
+		if err != nil {
+			return nil, err
+		}
+	}
+	return &workingReadingBase{target: resolved, commit: commit}, nil
+}
+
+// Incremental operations reuse a file mapping from a completed comparison.
+func (t readingTarget) checkWorkingFileBase(ctx context.Context, repo *gitread.Repo) error {
+	if _, live := t.headScopedTarget(); !live {
+		return nil
+	}
+	if t.comparison.Old != "" && t.comparison.Old != repo.WorkingBase() {
+		return gitread.ErrReadHeadChanged
+	}
+	return repo.CheckReadHead(ctx)
+}
+
 func (t readingTarget) fileRequest(mode int, strict bool) detailread.FileRequest {
 	return detailread.FileRequest{Comparison: t.comparison, Mode: mode, Side: t.side, Scope: t.scope, Limit: gitread.MaxBlob, Strict: strict}
 }
@@ -43,6 +77,17 @@ func (t readingTarget) listRequest(mode int) detailread.FilesRequest {
 }
 
 func (l *readingLoad) prepare(ctx context.Context, reader fileContentReader, repo *gitread.Repo, policy readingPolicy) error {
+	base, err := readWorkingBase(ctx, repo, l.readingTarget, l.commit)
+	if err != nil {
+		return err
+	}
+	if base != nil {
+		// A file supplied by an address was already resolved before this load.
+		if policy.file.Path != "" && l.comparison.Old != base.target.comparison.Old {
+			return gitread.ErrReadHeadChanged
+		}
+		l.readingTarget, l.commit = base.target, base.commit
+	}
 	if policy.sourceVersion != "" {
 		l.mode = 1
 		l.readingTarget = readingTarget{comparison: gitread.Comparison{Old: policy.sourceVersion, New: policy.sourceVersion}, singlePath: l.singlePath}
@@ -77,6 +122,9 @@ func (l *readingLoad) prepare(ctx context.Context, reader fileContentReader, rep
 	}
 	if policy.sourceVersion == "" {
 		l.endpoints = readFixedEndpoints(ctx, repo, l.comparison, l.commit)
+	}
+	if base != nil {
+		return repo.CheckReadHead(ctx)
 	}
 	return ctx.Err()
 }

@@ -198,7 +198,9 @@ func readGitSourceForEntryPoint(t *testing.T, a *App, req automation.Request, g 
 	post := a.uiPost
 	a.uiPost = func(f func()) { f() }
 	defer func() { a.uiPost = post }()
-	g.Repository = a.collaborationSpace(a.current())
+	if g.AtRef == "" {
+		g.Repository = a.collaborationSpace(a.current())
+	}
 	req.Method = "cli.git.read"
 	req.Arguments, _ = json.Marshal(g)
 	read := a.queryAutomation(t.Context(), req)
@@ -279,8 +281,14 @@ func TestOpenCLISourceLineWithoutDiffRow(t *testing.T) {
 			diffRef := a.rememberCLISource(req.Instance, cliSourcePlan{repository: ref.repository, binding: ref.binding},
 				&sourceread.Reference{Anchor: ref.reference.Anchor})
 			p := a.current().current()
-			if got := showGitSourceForEntryPoint(t, a, wait, req, diffRef); got.Error == nil || got.Error.Code != "target_changed" || a.current().current() != p {
-				t.Fatalf("unmapped Diff anchor did not fail on the source preview: %s, %+v", got.Status, got.Error)
+			reissued := readGitSourceForEntryPoint(t, a, req, automation.GitRequest{AtRef: diffRef})
+			if reissued.SourceRef == "" {
+				t.Fatal("reading the strict Diff line lost its reference")
+			}
+			for _, ref := range []string{diffRef, reissued.SourceRef} {
+				if got := showGitSourceForEntryPoint(t, a, wait, req, ref); got.Error == nil || got.Error.Code != "target_changed" || a.current().current() != p {
+					t.Fatalf("unmapped Diff anchor did not fail on the source preview: %s, %+v", got.Status, got.Error)
+				}
 			}
 		})
 	}
@@ -302,7 +310,7 @@ func TestRestoreCLIWorktreeRenameAndStandaloneFile(t *testing.T) {
 			}
 			creationGit(t, dir, "add", before)
 			creationGit(t, dir, "commit", "-m", "Add rename source")
-			wantPath, side, wantKind, wantVersion := before, "old", "diff", "HEAD"
+			wantPath, side, wantKind, wantVersion := before, "old", "diff", recentTagGit(t, a, "rev-parse", "HEAD")
 			if standalone {
 				wantPath, side, wantKind, wantVersion = after, "new", "source", "WORKTREE"
 			} else {
@@ -347,6 +355,130 @@ func TestRestoreCLIWorktreeRenameAndStandaloneFile(t *testing.T) {
 			check(restored)
 			readRun(t, a, wait, "page.refresh", uiCommandArgs{})
 			check(restored)
+		})
+	}
+}
+
+func TestWorkingComparisonRebuildsAgainstChangedHEAD(t *testing.T) {
+	for _, entry := range []string{"refresh", "observer", "restore", "head-moves-during-read"} {
+		t.Run(entry, func(t *testing.T) {
+			a, origin, wait, req, _ := cliUIFixture(t)
+			dir := origin.repo.Path
+			const firstPath, nextPath, selected = "base-a.txt", "base-b.txt", "working.txt"
+			common := strings.Repeat("shared line\n", 60)
+			write := func(path, body string) {
+				t.Helper()
+				if err := os.WriteFile(filepath.Join(dir, path), []byte(body), 0600); err != nil {
+					t.Fatal(err)
+				}
+			}
+			write(firstPath, "old HEAD A\n"+common)
+			creationGit(t, dir, "add", firstPath)
+			creationGit(t, dir, "commit", "-m", "Baseline A")
+			headA := recentTagGit(t, a, "rev-parse", "HEAD")
+			creationGit(t, dir, "mv", firstPath, selected)
+			write(selected, "working edit\n"+common)
+			source := readGitSourceForEntryPoint(t, a, req, automation.GitRequest{
+				Worktree: dir, Scope: "all", Path: selected, Side: "old", Start: 1, End: 1,
+			})
+			if got := showGitSourceForEntryPoint(t, a, wait, req, source.Ref); got.Status != "completed" {
+				t.Fatalf("initial comparison did not open: %+v", got.Error)
+			}
+			reader := a.current().current()
+			readRun(t, a, wait, "file.view", uiCommandArgs{Mode: "source"})
+			check := func(head, path, text string) {
+				t.Helper()
+				view := cliUIViewFor(t, a, req).Displayed
+				anchor := collaborationAnchor(reader)
+				if reader != a.current().current() || view == nil || view.Kind != "source" ||
+					view.Old != head || view.Commit != head || view.Version != head || view.New != "WORKTREE" ||
+					view.Path != path || reader.file.OldPath != path || reader.singlePath != selected ||
+					reader.currentPath != selected || len(reader.files) != 1 || reader.side != 1 ||
+					string(reader.raw) != text+common || anchor.OID != head || anchor.Old != head {
+					t.Fatalf("inconsistent worktree reading: %+v anchor=%+v file=%+v", view, anchor, reader.file)
+				}
+			}
+			check(headA, firstPath, "old HEAD A\n")
+			id := reader.id
+			if entry == "restore" {
+				reader = dormantReader(t, a, origin, reader)
+			}
+			creationGit(t, dir, "reset", "--hard", "HEAD")
+			creationGit(t, dir, "mv", firstPath, nextPath)
+			write(nextPath, "old HEAD B\n"+common)
+			creationGit(t, dir, "add", nextPath)
+			creationGit(t, dir, "commit", "-m", "Baseline B")
+			headB := recentTagGit(t, a, "rev-parse", "HEAD")
+			creationGit(t, dir, "mv", nextPath, selected)
+			write(selected, "working edit\n"+common)
+
+			queue := fileSelectionQueue(a)
+			wait = waitReadQueue(a, queue, t)
+			switch entry {
+			case "refresh":
+				readRun(t, a, wait, "page.refresh", uiCommandArgs{})
+			case "observer":
+				a.maintainExternalReads()
+				externalDrain(t, a, reader, queue)
+				a.maintainExternalReads()
+				externalDrain(t, a, reader, queue)
+			case "restore":
+				readRun(t, a, wait, "page.activate", uiCommandArgs{Page: id})
+				deadline := time.After(10 * time.Second)
+				for readingPending(reader) {
+					select {
+					case apply := <-queue:
+						apply()
+					case <-deadline:
+						t.Fatal("reopened worktree comparison did not settle", a.error)
+					}
+				}
+			case "head-moves-during-read":
+				readGate := t.TempDir()
+				git := appGitWrapper(t)
+				real, err := os.ReadFile(git)
+				if err != nil {
+					t.Fatal(err)
+				}
+				gate := `for arg; do
+    if [ "$arg" = "--name-status" ] && mkdir "$XGGIT_TEST_HEAD_GATE/in-read" 2>/dev/null; then
+        until [ -f "$XGGIT_TEST_HEAD_GATE/resume" ]; do sleep .05; done
+    fi
+done
+`
+				shim := strings.Replace(string(real), "#!/bin/sh\n", "#!/bin/sh\n"+gate, 1)
+				if err := os.WriteFile(git, []byte(shim), 0700); err != nil {
+					t.Fatal(err)
+				}
+				t.Setenv("XGGIT_TEST_HEAD_GATE", readGate)
+				t.Cleanup(func() { _ = os.WriteFile(filepath.Join(readGate, "resume"), nil, 0600) })
+				a.prefs.GitExecutable = git
+				refresh := a.ExecuteUICommand(a.pageCommandRequest("page.refresh", "{}"))
+				fileSelectionApply(t, queue) // Publish discovered HEAD B and start the detail read.
+				deadline := time.Now().Add(8 * time.Second)
+				for {
+					if _, err := os.Stat(filepath.Join(readGate, "in-read")); err == nil {
+						break
+					}
+					if time.Now().After(deadline) {
+						t.Fatal("detail read did not reach the Git gate")
+					}
+					time.Sleep(10 * time.Millisecond)
+				}
+				creationGit(t, dir, "commit", "-m", "Baseline C during detail read")
+				if err := os.WriteFile(filepath.Join(readGate, "resume"), nil, 0600); err != nil {
+					t.Fatal(err)
+				}
+				if got := wait(refresh); got.Status != "failed" || got.Error == nil || !strings.Contains(reader.detailJob.err, "HEAD") {
+					t.Fatalf("stale detail read was accepted: %s, %+v", got.Status, got.Error)
+				}
+				check(headA, firstPath, "old HEAD A\n")
+				return
+			}
+			check(headB, nextPath, "old HEAD B\n")
+			if reader.id != id {
+				t.Fatal("comparison was reopened in a different tab")
+			}
 		})
 	}
 }

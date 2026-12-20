@@ -209,6 +209,35 @@ func (r *Repo) Resolve(ctx context.Context, rev string) (string, error) {
 	return strings.TrimSpace(string(b)), e
 }
 
+// WorkingBase is the immutable left endpoint of a HEAD-based working comparison.
+func (r *Repo) WorkingBase() string {
+	if r.Head != "" {
+		return r.Head
+	}
+	return r.EmptyTree
+}
+
+var ErrReadHeadChanged = errors.New("工作区 HEAD 已变化，请重新读取")
+
+// CheckReadHead checks the captured HEAD under the same binding as a read.
+func (r *Repo) CheckReadHead(ctx context.Context) error {
+	head, err := r.Resolve(ctx, "HEAD")
+	if ctx.Err() != nil {
+		return ctx.Err()
+	}
+	if errors.Is(err, ErrSSH) {
+		return err
+	}
+	if head != r.Head {
+		return ErrReadHeadChanged
+	}
+	if head == "" {
+		// An unborn branch has no commit to resolve.
+		return nil
+	}
+	return err
+}
+
 // ReadMetadata overlaps the three independent SSH channels only after Open
 // has established the binding. Never expose a partially successful snapshot.
 func (r *Repo) ReadMetadata(ctx context.Context) (refs []Ref, worktrees []Worktree, stashes []Ref, err error) {
@@ -612,19 +641,10 @@ func (r *Repo) diffArgs(c Comparison) ([]string, error) {
 	}
 	switch c.Scope {
 	case "staged":
-		args = append(args, "--cached")
-		if r.Head == "" {
-			args = append(args, r.EmptyTree)
-		} else {
-			args = append(args, r.Head)
-		}
+		args = append(args, "--cached", r.WorkingBase())
 	case "unstaged":
 	case "all":
-		if r.Head != "" {
-			args = append(args, r.Head)
-		} else {
-			args = append(args, r.EmptyTree)
-		}
+		args = append(args, r.WorkingBase())
 	case "":
 		if !validOID(c.Old) || !validOID(c.New) {
 			return nil, errors.New("比较需要两个有效版本")

@@ -169,6 +169,7 @@ func comparisonFile(ctx context.Context, repo *gitread.Repo, c gitread.Compariso
 	if err := t.projectFileLines(&r, lines, start, end, around); err != nil {
 		return r, err
 	}
+	sourceLine := !t.RequiresDiffLine()
 	t.Path, t.Anchor = f.Path, collaboration.Anchor{}
 	if found || c.Scope == "" {
 		r.FileRef = &Reference{Target: t}
@@ -179,7 +180,7 @@ func comparisonFile(ctx context.Context, repo *gitread.Repo, c gitread.Compariso
 			old, new, side = rev, rev, "new"
 		}
 		r.RootRef = lineReference(f.Path, side, old, new, rev, hash, start, end)
-		r.RootRef.Target.SourceLine = !t.RequiresDiffLine()
+		r.RootRef.Target.SourceLine = sourceLine
 	}
 	return r, nil
 }

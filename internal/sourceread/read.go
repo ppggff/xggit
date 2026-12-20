@@ -164,14 +164,11 @@ func Read(ctx context.Context, binding *gitread.Binding, location, identity stri
 }
 
 func verifyHead(ctx context.Context, repo *gitread.Repo) error {
-	head, err := repo.Resolve(ctx, "HEAD")
-	if errors.Is(err, gitread.ErrSSH) || ctx.Err() != nil {
-		return err
+	err := repo.CheckReadHead(ctx)
+	if errors.Is(err, gitread.ErrReadHeadChanged) {
+		return problem{"source_changed"}
 	}
-	if head == repo.Head && (err == nil || head == "") {
-		return nil
-	}
-	return problem{"source_changed"}
+	return err
 }
 
 func worktree(ctx context.Context, repo *gitread.Repo, location string) (*gitread.Repo, error) {
@@ -248,10 +245,7 @@ func comparison(ctx context.Context, repo *gitread.Repo, t Target, r *Result) (g
 			return c, problem{"source_changed"}
 		}
 		r.Kind, r.Scope, r.Worktree, r.Head = "working", t.Scope, repo.Location(), repo.Head
-		head := repo.Head
-		if head == "" {
-			head = repo.EmptyTree
-		}
+		head := repo.WorkingBase()
 		switch t.Scope {
 		case "all":
 			r.Old, r.New = head, "WORKTREE"

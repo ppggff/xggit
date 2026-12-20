@@ -236,14 +236,16 @@ func restoreReadingPreview(p *page) {
 		return
 	}
 	p.restoreReading = nil
-	if saved.Comparison != p.comparison || saved.CurrentPath != p.currentPath || saved.Mode != p.mode || saved.Side != p.side || saved.Scope != p.scope || saved.SourceRev != "" && saved.SourceRev != p.sourceRev || saved.Kind == "artifact" && (p.kind != "artifact" || saved.ArtifactKind != p.artifactKind) {
+	sameRevision := saved.SourceRev == "" || saved.SourceRev == p.sourceRev
+	sameLiveTarget := saved.target().sameHeadScopedTarget(p.readingTarget)
+	if !sameLiveTarget && (saved.Comparison != p.comparison || !sameRevision) || saved.CurrentPath != p.currentPath || saved.Mode != p.mode || saved.Side != p.side || saved.Scope != p.scope || saved.Kind == "artifact" && (p.kind != "artifact" || saved.ArtifactKind != p.artifactKind) {
 		return
 	}
 	if v := saved.readingWithPageContext(p); v != nil {
 		p.bodyReadingVersion++
 		p.bodyDelivery = filebodyview.Delivery{}
 		sourceDigest, diffDigest := p.bodyDocumentValue().ReadingDigests()
-		sourceMatches := !mutableReadingRevision(p.sourceRev) || sourceDigest != "" && sourceDigest == v.SourceDigest
+		sourceMatches := sameRevision && (!mutableReadingRevision(p.sourceRev) || sourceDigest != "" && sourceDigest == v.SourceDigest)
 		if p.body != nil {
 			reading := p.body.Reading()
 			if p.hasSource() && v.Code != nil {

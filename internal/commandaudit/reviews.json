@@ -907,9 +907,9 @@
       "reason": "G2c2：唯一原receipt时串行冻结记录、消费真实Undo和导航事实，再同步组合上下文；删除旧scope关联和晚挂回调。 F1b逐项复核：原receipt观察链给组合传原执行已绑定身份值；仍先实际undo/latest再组合前缀，无新同步代次/确认。"
     },
     "internal/app/restore.go:restoreReadingPreview": {
-      "digest": "8fec101859ccf326c3bd5d031c3e6faf3b2e521828b106a6e8f9d0822aec5c7b",
+      "digest": "ed32750f498b270d705430a85e7aa026afa93019629e553a8d18acf5eca05035",
       "kind": "lifecycle",
-      "reason": "正文恢复只处理原文档阅读和视图姿态，跳过旧页面列宽，避免覆盖已安装的共享布局。"
+      "reason": "HEAD 推进后仍恢复同一工作区目标支持的预览。旧源码修订或补丁摘要失效时，沿原规则清理旧坐标并保留输入。"
     },
     "internal/app/workspace_state.go:captureReading": {
       "digest": "b9ff0de8e5e85685885fa83f575fcb901eeb224e3ad4ea89f00d45359ef31118",
@@ -4877,9 +4877,9 @@
       "reason": "H3b3a：唯一新Binding工厂拼装，不读取当前taskBinding；共享transport的实际owner保持，不创建Git任务或用户根。仅绑定入口/独立读取准备可调用。"
     },
     "internal/app/page_restore_read.go:*App.beginPageRestore": {
-      "digest": "bbe0fa0fce76f56103975dc262b5aec81e5c4ee587c9cfd6446c8647a7ed19ab",
+      "digest": "164ce69f2a4547333c00f0f353c240ef1f2c0bbf10b117c2ef86e0324a475d59",
       "kind": "execution",
-      "reason": "H18: Worker uses blameread.Tokens; original snapshot or required command plan still binds guard/generation/Binding and distinct publish ports."
+      "reason": "工作区比较的已保存提交仅是上次显示值。身份恢复核对原工作树后，由详情读取装入当前基准，无需读取已过期的旧提交。"
     },
     "internal/app/page_restore_read.go:*App.continueRestoredPageRead": {
       "digest": "0620cfddfb21da031c0ed90c3612de6803bd01b916c7e8966bc80e8e498792fc",
@@ -4983,8 +4983,8 @@
     },
     "internal/app/reading_configuration.go:*App.applyReadingConfiguration": {
       "kind": "execution",
-      "digest": "414317df59b3b410cab145fb68547b49370ea85073675edd944c80ade8298437",
-      "reason": "在原配置发布内协调提交对与改名路径，沿详情命令读取，不自行激活页面。"
+      "digest": "3841ef14fc197b4e06ac0c762f971ec3bf3914bbffea390e303186d045ea155c",
+      "reason": "工作区范围切换停用先前已读端点，由下一次详情读取解析新范围，保留原命令和发布守卫。"
     },
     "internal/app/reading_transition.go:*App.applyReadingTransition": {
       "digest": "07a0c7dbb6075c231fb832c979779942b26ca8d2f9e0dce55b010f8f180a4be7",
@@ -8277,9 +8277,9 @@
       "reason": "H17: Queries only installed canonical text; revision uses document generation instead of transient buffer addresses, with original readiness, opt-in, UTF8 and byte/line limits. 沿可见仓库、页面只读查找授权上下文。 commitInfo 从当前提交的完整身份值读取邮箱、提交者和时间，查询键、文本裁剪与只读范围不变。"
     },
     "internal/app/automation_context.go:automationDiffSource": {
-      "digest": "8fd84719bae18867d5de82bc3ba9abbaadef921bfbe670998306c073d0da2e97",
+      "digest": "f2ea9f5f246c0d2db37da20fa6d73549313b26f641977a63d02e1bc4aaa3181f",
       "kind": "execution",
-      "reason": "只用选中项补齐空路径，并由公共侧别解析器同时返回版本和路径。"
+      "reason": "已安装的工作区比较使用实际旧端点报告 Diff 坐标。旧版无端点记录沿用原符号版本。"
     },
     "internal/app/automation_context.go:contextBuffer": {
       "digest": "d7c13886bcb14e559bb0912f7d9c3e8d56e2575169a912f45dcc83db74c05995",
@@ -10857,9 +10857,9 @@
       "reason": "H26：主题值参数在UI安装私有副本，Context.Theme可写能力不能回到Core theme/themeBase或prefs，无持久状态/回调。"
     },
     "internal/app/detail_read_result.go:*App.beginDetailRead": {
-      "digest": "ae6b34774fc92041866d83429a36c98a2ec03cec5922970bad2282e118014852",
+      "digest": "5dbc758bde57fac10db49f0a2c5fcd1a2547633c99d676040a6d5967d6bfcf31",
       "kind": "execution",
-      "reason": "仅在原命令任务下使用目标的文件请求，保留合并、统计、资源交付和过期结果保护。"
+      "reason": "详情读取在原 Git 绑定中解析工作区基准。清单、树及正文共用此基准，最后核验 HEAD，过期结果不进入正文发布。"
     },
     "internal/app/detail_read_result.go:*App.detailReadCurrent": {
       "digest": "201ad898ac9f93d13a48b72bd2cf9123f02ee0083535596d26f6f97c7e97f995",
@@ -10867,19 +10867,19 @@
       "reason": "详情核对原来源、工作树和比较版本。固定 OID 比较可跨 HEAD 更新完成，保留实例、正文、任务和绑定校验。 统计结果核对仓库、页面、比较、选择代次、任务槽和执行绑定；允许同一提交内改选文件。 统计令牌只对原选择有效。"
     },
     "internal/app/detail_read_result.go:*App.detailResultMatches": {
-      "digest": "318bdc90f7379cdd6afc0a1c7ece75a9fd9580f78d4b3c7d2b1af1bd5173cc4f",
+      "digest": "22303ae491cadfcbd41eb1fc9cd97d7ed65e4722cb9f3183d3ea97483f13874b",
       "kind": "execution",
-      "reason": "H27：具体tree key、原文件、revision/path/repo/binding逐项比对，notice同样携带原目标；错误payload不能安装。"
+      "reason": "保留原任务、选择及来源守卫。工作区正文、路径和提交按准备好的实际基准核验。"
     },
     "internal/app/detail_read_result.go:*App.installDetailResult": {
-      "digest": "64bab7481efeecd72350df67ca0d45839d7975cc3e3d0d38ba83c067d0209970",
+      "digest": "5276fea390c0228bd51f1adc44da0f26af45548dbcee972ab7b52b7a4102e466",
       "kind": "execution",
-      "reason": "在原详情发布内安装端点、清单与正文。切换模式成功后恢复目录视口，刷新时保留阅读和合法范围。"
+      "reason": "在原受控发布中一起安装已解析的工作区端点、提交、清单和正文，保留同一阅读目标的有效预览。"
     },
     "internal/app/detail_read_result.go:*App.installSnapshotDetailResult": {
-      "digest": "c347e92994e2a615bdadeb51ed776e21a359839cc2d312666f339df87f056f0e",
+      "digest": "3c5ed02f26e96ec24b182d525ea879c4587a8f7630ca2314a733984232798ef6",
       "kind": "lifecycle",
-      "reason": "Async input handoff 2026-11-15: After snapshot target/result checks, protect foreground input before independent detail replacement; blocked external snapshot stays dirty for later retry and original job is input_blocked. 5b 显示：自动详情只安装页面显示和阅读位置；原恢复端口保留已选站的正文重建。"
+      "reason": "快照与命令交付共用详情安装路径和已准备的阅读状态。后台刷新沿用原显示代次和草稿守卫。"
     },
     "internal/app/detail_read_result.go:*App.prepareDetailRead": {
       "digest": "3be952a3e0da1da8b118637d1e80c2677f85b5893db80495e9da6cbd7534e267",
@@ -10892,9 +10892,9 @@
       "reason": "核对详情计划、结果与原页后才交接输入并提交效果。保留未替换正文时的 Git 失败、模式与侧别阻塞清理。清单及统计的子任务记录原提交和当前展示路径，不写正文。"
     },
     "internal/app/detail_read_result.go:*App.readCommandDetail": {
-      "digest": "e94d957f72c61f1ca47c8696ff6498d77de65acd576369a36163c643f19093a2",
+      "digest": "668400288c6d0b3a8d196873d9fd0d7653be3d97937e1eea222cab65c3f7d2d4",
       "kind": "execution",
-      "reason": "H27：仅原active正式lifecycle/selection/undo且允许登记任务；缺执行在取消原读取前失败，具体资源归原根。"
+      "reason": "工作区显式刷新在原执行下捕获当前阅读偏好，交由共同详情读取与内容检查恢复。"
     },
     "internal/app/detail_read_result.go:*App.readFileSide": {
       "digest": "abe7d1765277be00d13b950b760cccb9eec909892c17ed867441d490cb27e68f",
@@ -11677,9 +11677,9 @@
       "reason": "Schedules historical location checks on the active worktree through lifecycle maintenance and the existing bound task worker. 5b 显示：原显示代次结束即重调度前台观察，继续尊重原退避；请求带原显示代次。"
     },
     "internal/app/external_observation.go:*App.readExternalPage": {
-      "digest": "e87f0c1ba156ab9ab1e3fe7e4ebf5f1f925016c26fb664c492e57677bf3d51d4",
+      "digest": "de020e173de65cbdaca3733af333317e469568c38b1543daa099a50d50726e0d",
       "kind": "lifecycle",
-      "reason": "外部变化后的工作树读取沿原页面所有权和显示校验。仅独立源码直接重读，比较从 Git 清单重建所选文件及旧路径。"
+      "reason": "后台工作区重新读取沿用同一基准解析及已发布阅读位置，对待交付结果继续校验原页面和显示代次。"
     },
     "internal/app/external_observation.go:*App.repositoryFreshness": {
       "digest": "637e80a9c855be30085a0715b1efdaac871796365943512301126d381d93a835",
@@ -11932,9 +11932,9 @@
       "reason": "Unified Todo comment index 2026-11-14: Frozen displayed anchors, compact draft identity without patch bytes, exact file/side/range fingerprint and captured working patch validation."
     },
     "internal/app/collaboration_anchors.go:collaborationAnchor": {
-      "digest": "2c140b5aef2eb7e8be3b1ae4668aca0fe75ba5c91ad185133b4d5057d3f9e944",
+      "digest": "d9bbfbd1c326b767a3a116bb8a831f52685804a3debe9fe9cd59739068426400",
       "kind": "execution",
-      "reason": "Derives a working discussion location from the displayed worktree, scope and baseline, without constructing or capturing a patch."
+      "reason": "HEAD 驱动的工作区讨论引用使用已显示端点，仓库发现的新版本未发布时原正文与讨论基准一致。"
     },
     "internal/app/collaboration_anchors.go:collaborationEditorMatchesAnchor": {
       "digest": "0be0ed5b60e72fc5d588fa0f021150328fb0406120c16c55f6a1224f82b609d8",
@@ -14058,8 +14058,8 @@
     },
     "internal/app/cli_ui_show.go:readCLIShow": {
       "kind": "execution",
-      "digest": "c1709969669b842981e28ddad2803c7c250ba1113ef649fa3c9b41e40db0c6b7",
-      "reason": "消费已核准地址解析出的文件和坐标类型。无相应 Diff 行时仅允许源码行定位，保留比较及侧别。交付前继续核对路径、版本、摘要及可变来源。"
+      "digest": "0f0340ba0c662fe868833935ba7d9d2e8c573574813490b7c561f0527c7b73c4",
+      "reason": "已核准源码地址与打开期间捕获的 HEAD 不符时返回 source_changed，保留原页和地址的坐标类型。"
     },
     "internal/app/collaboration_index.go:installReadingComment": {
       "kind": "execution",

@@ -194,6 +194,9 @@ func (a *App) applyFileSelection(e *uiCommandExecution) error {
 		if result.contentError != nil {
 			return nil, result.contentError
 		}
+		if err := v.readingTarget.checkWorkingFileBase(ctx, repo); err != nil {
+			return nil, err
+		}
 		return func() {
 			if err := a.commitFileSelection(e, &result); err != nil {
 				e.fail("publication_failed", err.Error())

@@ -21,7 +21,12 @@ type directoryTree struct {
 	fullLoaded      bool
 }
 
-func treeKey(p *page) string { return p.repo.Path + "\x00" + p.comparison.New }
+func treeKey(p *page) string {
+	if t, live := p.readingTarget.headScopedTarget(); live {
+		return p.repo.Path + "\x00" + t.comparison.New
+	}
+	return p.repo.Path + "\x00" + p.comparison.New
+}
 func newDirectoryTree(key string) *directoryTree {
 	return &directoryTree{key: key, dirs: map[string][]gitread.File{}, failed: map[string]string{}}
 }

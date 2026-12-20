@@ -376,7 +376,7 @@ func (a *App) readExternalPage(s *session, p *page) {
 		}
 		saved.liveViewport = true
 		plan.external = &externalPageRead{display: a.externalDisplay(), key: externalPageKey(s, p)}
-		plan.externalReading = &saved
+		plan.reading = &saved
 		a.beginDetailRead(plan, nil)
 		return
 	}

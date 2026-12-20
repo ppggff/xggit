@@ -27,6 +27,9 @@ func collaborationAnchor(p *page) collaboration.Anchor {
 	v := collaboration.Anchor{Kind: "commit", OID: d.commit.OID, Old: d.comparison.Old, New: d.comparison.New}
 	if externalWorkingPage(d) {
 		v.Kind, v.OID = "working", d.repo.Head
+		if _, live := d.readingTarget.headScopedTarget(); live && d.comparison.Old != "" {
+			v.OID = d.commit.OID
+		}
 		v.Worktree, v.Source = d.repo.Location(), d.scope
 		if v.Source == "" {
 			v.Source = d.comparison.Scope
