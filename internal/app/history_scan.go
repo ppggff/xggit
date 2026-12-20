@@ -19,6 +19,7 @@ type historyScan struct {
 	progress                    *gitread.HistoryProgress
 	task                        job
 	index                       *gitread.HistoryIndex
+	moveFocus                   navigationFocus
 	key, failure, pending, step string
 	ready, stopped              bool
 	hits                        []listFindHit
@@ -122,10 +123,14 @@ func (a *App) advanceHistoryScan(p *page) bool {
 		return false
 	}
 	idx := p.historyIndex
+	if v.moveFocus != (navigationFocus{}) && v.moveFocus != a.navigationFocus() {
+		v.step, v.pending = "", ""
+		v.moveFocus = navigationFocus{}
+	}
 	if !p.scanMatches(key) {
-		step := v.step
+		step, focus := v.step, v.moveFocus
 		p.resetScan()
-		v.step = step
+		v.step, v.moveFocus = step, focus
 		v.index = idx
 		v.key = key
 		v.message = historyHighlights(terms)["subject"]
@@ -217,9 +222,10 @@ func (a *App) advanceHistoryScan(p *page) bool {
 				}
 				v.hits = append(v.hits, listFindHit{id: id, row: row})
 			}
-			if v.step != "" {
-				hit := listFindStep(v.hits, p.historyFind.Current, v.step)
-				v.step = ""
+			step := v.step
+			v.step = ""
+			if step != "" && v.moveFocus == a.navigationFocus() {
+				hit := listFindStep(v.hits, p.historyFind.Current, step)
 				p.historyFind.Current = hit.id
 				if hit.row >= 0 {
 					p.revealHistoryRow(hit.row, ui.Center)
@@ -308,6 +314,7 @@ func (a *App) readFindTarget(p *page, id string) {
 	v := &p.scan
 	idx, repo, q := p.historyIndex, p.repo, cloneUIQuery(p.query)
 	original := historyProjectionToken(p)
+	focus := a.navigationFocus()
 	folds := maps.Clone(p.folds)
 	commits := p.commits
 	start := p.historyStart
@@ -326,6 +333,10 @@ func (a *App) readFindTarget(p *page, id string) {
 		}
 		return func() {
 			if v.pending != id || p.historyFind.Current != id {
+				return
+			}
+			if focus != a.navigationFocus() {
+				v.pending, v.task.err = "", ""
 				return
 			}
 			if original != historyProjectionToken(p) {

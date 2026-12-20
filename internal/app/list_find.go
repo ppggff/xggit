@@ -129,7 +129,7 @@ func (p *page) historyFindStepError() *commandPreparationError {
 	return nil
 }
 
-func (p *page) historyFindPlan(args uiCommandArgs) (before, after commandKernelPresentation, swap func(), stored *prefs, err error) {
+func (p *page) historyFindPlan(args uiCommandArgs, focus navigationFocus) (before, after commandKernelPresentation, swap func(), stored *prefs, err error) {
 	swap = func() {}
 	if !p.hasCommitTable() {
 		err = fmt.Errorf("当前页面没有历史列表")
@@ -233,15 +233,20 @@ func (p *page) historyFindPlan(args uiCommandArgs) (before, after commandKernelP
 			err = blocked
 			return
 		}
-		hits := p.historyFindResults().hits
-		queueStep = !local && (args.Mode == "step" || len(hits) == 0) && p.historyIndex != nil && !p.scan.ready && p.scan.failure == "" && len(findTerms(old)) > 0
+		// Visible rows may supply immediate highlights, but a direction is
+		// meaningful only against the complete ordered hit list.
+		if !local && p.historyIndex != nil {
+			key := gitread.EncodeTerms(findTerms(old))
+			queueStep = key != "" && (!p.scanMatches(key) || !p.scan.ready)
+		}
 		if !queueStep {
+			hits := p.historyFindResults().hits
 			hit := listFindStep(hits, old.Current, args.Direction)
 			next.Current, row = hit.id, hit.row
-		}
-		if local && !old.Enabled && row >= 0 {
-			row, _ = listFindCount(hits, next.Current)
-			row--
+			if local && !old.Enabled && row >= 0 {
+				row, _ = listFindCount(hits, next.Current)
+				row--
+			}
 		}
 	default:
 		err = fmt.Errorf("请指定搜索模式、定位词或移动方向")
@@ -292,12 +297,14 @@ func (p *page) historyFindPlan(args uiCommandArgs) (before, after commandKernelP
 				}
 			} else if queueStep {
 				p.scan.step = args.Direction
+				p.scan.moveFocus = focus
 			}
 			if args.Direction != "" && next.Current != "" && !queueStep {
 				if p.scan.task.busy && p.scan.pending != "" {
 					p.scan.task.stop()
 				}
 				p.scan.pending = ""
+				p.scan.moveFocus = focus
 				if r, ok := historyProjection(p).index.Lookup(next.Current); ok {
 					row = r
 					if p.scan.ready && p.needsFindPreview(row) {

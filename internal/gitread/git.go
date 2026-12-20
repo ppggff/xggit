@@ -383,7 +383,7 @@ type Query struct {
 
 func (r *Repo) History(ctx context.Context, q Query) ([]Commit, error) {
 	ctx = r.Context(ctx)
-	if indexedSearch(q) {
+	if indexedSearch(q) || r.needsHistoryDateFallback(ctx, q) {
 		index, err := r.HistoryIndex(ctx, q)
 		if err != nil {
 			return nil, err
@@ -423,7 +423,7 @@ func (r *Repo) HistoryPosition(ctx context.Context, q Query, id string) (int, er
 	if !validOID(id) {
 		return -1, errors.New("定位需要完整提交 ID")
 	}
-	if indexedSearch(q) {
+	if indexedSearch(q) || r.needsHistoryDateFallback(ctx, q) {
 		index, err := r.HistoryIndex(ctx, q)
 		if err != nil {
 			return -1, err
@@ -1088,7 +1088,7 @@ func (r *Repo) StashComparisons(ctx context.Context, target string) (Commit, []C
 // entire filtered traversal. Pagination deliberately does not affect membership.
 func (r *Repo) HistoryReferences(ctx context.Context, q Query, refs []Ref) (map[string]bool, error) {
 	ctx = r.Context(ctx)
-	if indexedSearch(q) {
+	if indexedSearch(q) || r.needsHistoryDateFallback(ctx, q) {
 		index, err := r.HistoryIndex(ctx, q)
 		if err != nil {
 			return nil, err

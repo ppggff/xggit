@@ -5,6 +5,7 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/egoist/mygo/ui"
 	"xggit/internal/automation"
@@ -52,6 +53,9 @@ func TestCLIUIFindSharesHistoryAndTodoListState(t *testing.T) {
 	find(req, start.Find.ViewToken, "set", uiText("Reading Fixture"), "", "content_read_disabled")
 	a.prefs.AutomationContentRead = true
 
+	queue := make(chan func(), 32)
+	a.uiPost = func(fn func()) { queue <- fn }
+	t.Cleanup(a.stopHistoryWake)
 	beforeQuery, beforeSelection := cloneUIQuery(history.query), historySelectionToken(history)
 	set := find(req, start.Find.ViewToken, "set", uiText("Reading Fixture"), "", "")
 	if set.Count != 2 || set.Mode != "locate" || set.Index != 0 || history.historyFind.Query != "Reading Fixture" {
@@ -59,13 +63,29 @@ func TestCLIUIFindSharesHistoryAndTodoListState(t *testing.T) {
 	}
 	find(second, start.Find.ViewToken, "next", nil, "", "view_changed")
 	next := find(req, set.ViewToken, "next", nil, "", "")
+	if !next.Incomplete || next.Target != nil {
+		t.Fatal("the provisional count must not select a target", next)
+	}
+	deadline := time.After(5 * time.Second)
+	for cliLocateStatus(history) == "running" {
+		select {
+		case fn := <-queue:
+			fn()
+		case <-deadline:
+			t.Fatal("queued CLI next did not settle")
+		}
+	}
+	next = *state(req, "").Find
+	if next.Incomplete || next.Index != 1 {
+		t.Fatal(next)
+	}
 	prev := find(req, next.ViewToken, "previous", nil, "", "")
 	if prev.Index != 2 || prev.Target == nil || prev.Target.Commit != history.graph.Rows[1].Commit.OID ||
 		!reflect.DeepEqual(beforeQuery, history.query) || beforeSelection != historySelectionToken(history) {
 		t.Fatal(prev)
 	}
 
-	readRun(t, a, wait, "todo.open", uiCommandArgs{})
+	readRun(t, a, waitReadQueue(a, queue, t), "todo.open", uiCommandArgs{})
 	todo := a.current().current()
 	if v := state(req, history.id).Find; v.Availability != "view_not_foreground" || v.ViewToken != "" {
 		t.Fatal(v)

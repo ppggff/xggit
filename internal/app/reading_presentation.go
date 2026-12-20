@@ -566,7 +566,7 @@ func (a *App) readingPresentationPlan(id string, args uiCommandArgs, p *page) (b
 	case "history.background":
 		return p.backgroundPlan(a.sessionForPage(p), args)
 	case "history.find":
-		return p.historyFindPlan(args)
+		return p.historyFindPlan(args, a.navigationFocus())
 	case "page.top":
 		before, after, swap, err = p.pageListTopPlan()
 	}

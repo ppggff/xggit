@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"github.com/egoist/mygo/ui"
@@ -12,6 +13,7 @@ import (
 	"strings"
 	"testing"
 	"time"
+	"xggit/internal/automation"
 	"xggit/internal/gitread"
 )
 
@@ -303,6 +305,160 @@ func TestHistoryExpressionNativeSubmission(t *testing.T) {
 	}
 	if p.editingTerm != "0" || p.queryText != "Second" {
 		t.Fatal(p.editingTerm, p.queryText)
+	}
+}
+
+func TestHistoryAppendKeepsDisjunctionAcrossNativeAndCLI(t *testing.T) {
+	a, p, wait, req, _ := cliUIFixture(t)
+	req.Local, req.Grant, req.Author = true, "", ""
+	const expression = "/message First OR /message Second"
+	set := func() {
+		t.Helper()
+		readRun(t, a, wait, "history.search", uiCommandArgs{Mode: "expression", Query: uiText(expression)})
+		if len(p.commits) != 2 {
+			t.Fatal("expected both initial matches", p.query.Terms())
+		}
+	}
+	check := func() {
+		t.Helper()
+		if len(p.commits) != 1 || p.commits[0].Subject() != "Second" {
+			t.Fatalf("AND append must constrain both OR alternatives: %+v", p.query.Terms())
+		}
+	}
+	set()
+	tt := ui.NewTester(func(c *ui.Context) { a.historyView(c, a.current(), p) }, 880, 460)
+	if err := tt.Click("历史搜索"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Type("Second")
+	tt.Key(0, ui.KeyEnter)
+	got := wait(mustUICommandResult(t, a, a.commands.order[len(a.commands.order)-1]))
+	if got.CommandID != "history.search" || got.Status != "completed" {
+		t.Fatal(got)
+	}
+	check()
+	set()
+	var view cliUIView
+	data := cliUICall(t, a, req, "state", automation.UIRequest{Include: []string{"find"}}, "")
+	if err := json.Unmarshal(data, &view); err != nil || view.Find == nil {
+		t.Fatalf("missing find state: %s, %v", data, err)
+	}
+	cliUICall(t, a, req, "find", automation.UIRequest{
+		View: view.Find.ViewToken,
+		Find: &automation.UIFindRequest{Scope: "filter", Action: "add", Expr: uiText("Second")},
+	}, "")
+	got = wait(mustUICommandResult(t, a, a.commands.order[len(a.commands.order)-1]))
+	if got.CommandID != "history.search" || got.Status != "completed" {
+		t.Fatal(got)
+	}
+	check()
+
+	readRun(t, a, wait, "history.find", uiCommandArgs{Mode: "expression", Query: uiText(expression)})
+	readRun(t, a, wait, "history.find", uiCommandArgs{Mode: "locate", Kind: "message", Query: uiText("Second")})
+	live := formatExpression(findTerms(p.historyFind))
+	readRun(t, a, wait, "history.find", uiCommandArgs{Mode: "pin"})
+	if fixed := formatExpression(findTerms(p.historyFind)); fixed != live ||
+		fixed != `(/message "First" OR /message "Second") AND /message "Second"` {
+		t.Fatalf("the live and pinned queries must agree: %q vs %q", live, fixed)
+	}
+
+	readRun(t, a, wait, "history.search", uiCommandArgs{Mode: "expression", Query: uiText(expression + " AND /message Second")})
+	if len(p.commits) != 2 {
+		t.Fatal("an explicitly entered full expression must keep AND precedence", p.query.Terms())
+	}
+}
+
+func TestLegacyGitDateFilterThroughHistoryCommand(t *testing.T) {
+	a, p, wait := readingFixture(t)
+	days := []string{"12", "10", "13"}
+	ids := make([]string, 0, len(days))
+	for _, day := range days {
+		t.Setenv("GIT_AUTHOR_DATE", "2026-01-"+day+"T12:00:00Z")
+		t.Setenv("GIT_COMMITTER_DATE", "2026-01-"+day+"T12:00:00Z")
+		creationGit(t, p.repo.Path, "commit", "--allow-empty", "-m", "Date "+day)
+		ids = append(ids, recentTagGit(t, a, "rev-parse", "HEAD"))
+	}
+	wrapper := appGitWrapper(t)
+	body, err := os.ReadFile(wrapper)
+	if err != nil {
+		t.Fatal(err)
+	}
+	shim := `for arg; do
+    case "$arg" in
+        --version) echo "git version 2.34.1"; exit ;;
+        --since-as-filter=*) echo "fatal: unrecognized argument: $arg" >&2; exit 128 ;;
+    esac
+done
+`
+	if err := os.WriteFile(wrapper, []byte(strings.Replace(string(body), "#!/bin/sh\n", "#!/bin/sh\n"+shim, 1)), 0700); err != nil {
+		t.Fatal(err)
+	}
+	a.prefs.GitExecutable = wrapper
+	a.prefs.HistoryBatch, a.prefs.AutoHistoryLimit = 1, 0
+	readRun(t, a, wait, "page.refresh", uiCommandArgs{})
+	readRun(t, a, wait, "history.search", uiCommandArgs{Mode: "expression", Query: uiText("/date 2026-01-12..2026-01-13")})
+	if len(p.commits) != 1 || p.commits[0].OID != ids[2] || !p.more || p.historyIndex.Len() != 2 {
+		t.Fatal("first date page or total is incorrect", p.commits, p.more, p.historyIndex.Len())
+	}
+	readRun(t, a, wait, "history.load", uiCommandArgs{Mode: "next"})
+	if len(p.commits) != 2 || p.commits[1].OID != ids[0] || p.more {
+		t.Fatal("second date page omitted the newer ancestor", p.commits, p.more)
+	}
+}
+
+func TestHistoryNativePreviousWaitsForFullList(t *testing.T) {
+	t.Run("stays on page", func(t *testing.T) { testHistoryNativePreviousWaitsForFullList(t, false) })
+	t.Run("leaves and returns", func(t *testing.T) { testHistoryNativePreviousWaitsForFullList(t, true) })
+}
+
+func testHistoryNativePreviousWaitsForFullList(t *testing.T, leavePage bool) {
+	a, p, wait := readingFixture(t)
+	var other *page
+	if leavePage {
+		readRun(t, a, wait, "todo.open", uiCommandArgs{})
+		other = a.current().current()
+		readRun(t, a, wait, "page.activate", uiCommandArgs{Page: p.id})
+	}
+	a.prefs.HistoryBatch, a.prefs.AutoHistoryLimit = 1, 0
+	readRun(t, a, wait, "history.filters.clear", uiCommandArgs{})
+	if !p.more || len(p.commits) != 1 {
+		t.Fatal("expected a single loaded row")
+	}
+	selected := p.commit.OID
+	oldest := recentTagGit(t, a, "rev-parse", "HEAD^")
+	queue := make(chan func(), 32)
+	a.uiPost = func(fn func()) { queue <- fn }
+	t.Cleanup(a.stopHistoryWake)
+	wait = waitReadQueue(a, queue, t)
+	readRun(t, a, wait, "history.find", uiCommandArgs{Mode: "locate", Query: uiText("Reading Fixture")})
+	if results := p.historyFindResults(); len(results.hits) != 1 || results.hits[0].id != selected || p.scan.ready {
+		t.Fatalf("expected a provisional match: %+v", results.hits)
+	}
+	tt := ui.NewTester(func(c *ui.Context) { a.historyView(c, a.current(), p) }, 880, 460)
+	if err := tt.Click("上一个命中"); err != nil {
+		t.Fatal(err, tt.Texts())
+	}
+	got := wait(mustUICommandResult(t, a, a.commands.order[len(a.commands.order)-1]))
+	if got.CommandID != "history.find" || got.Status != "completed" || p.historyFind.Current != "" || p.scan.step != "previous" {
+		t.Fatalf("previous moved on a provisional result: %+v, %+v", got, p.historyFind)
+	}
+	if other != nil {
+		readRun(t, a, wait, "page.activate", uiCommandArgs{Page: other.id})
+		readRun(t, a, wait, "page.activate", uiCommandArgs{Page: p.id})
+		oldest = ""
+	}
+	deadline := time.After(8 * time.Second)
+	for cliLocateStatus(p) == "running" {
+		select {
+		case fn := <-queue:
+			fn()
+		case <-deadline:
+			t.Fatal("queued previous did not settle")
+		}
+	}
+	if cliLocateStatus(p) != "complete" || len(p.scan.hits) != 2 || p.scan.pending != "" ||
+		p.historyFind.Current != oldest || p.commit.OID != selected {
+		t.Fatalf("wrong complete locate target or selection: %+v, wanted %s", p.historyFind, oldest)
 	}
 }
 

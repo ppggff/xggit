@@ -237,6 +237,14 @@ func (r *Repo) HistoryIndex(ctx context.Context, q Query) (*HistoryIndex, error)
 	if len(q.Tips) == 0 {
 		return h, nil
 	}
+	if r.needsHistoryDateFallback(ctx, q) {
+		ids, err := r.datedHistoryIDs(ctx, q)
+		if err != nil {
+			return nil, err
+		}
+		h.ids = ids
+		return h, nil
+	}
 	args, err := historyArgs(q, "%H", false)
 	if err != nil {
 		return nil, err

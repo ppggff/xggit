@@ -88,6 +88,12 @@ TestNavigationKeepsDistinctReadingTargetsOnSamePage 验证同一标签中单文�
 
 **macOS 原生。** 2026-12-16，常规 QA 正在运行，使用临时源码副本及项目 QA 构建脚本，测试包、状态目录和三条提交的仓库均独立。协议 3 自带 CLI 在隐藏、最小化和前台运行同一组合定位，分别约 0.31、0.27、0.29 秒完成，命中三条。测试窗口位于另一窗口的覆盖范围内时，正文定位也完成。另测不带 `--wait`、命中跳转、筛选后重算、取消和重试、无效正则导致筛选失败后保留原定位，以及重启时恢复组合条件和三条命中。时间为本机样本，包含 CLI 调用开销。
 
+## 日期兼容、条件追加和全量定位
+
+**真实 Git 集成。** `TestDatesAcrossOutOfOrderCommits` 使用实际 Git 仓库和拒绝新参数的旧版执行器夹具，检查乱序父提交、日期上下界、排除、分页、位置、引用和元数据匹配。应用级 `TestLegacyGitDateFilterThroughHistoryCommand` 从 `history.search` 和 `history.load` 检查日期过滤的总数和第二页。
+
+**组件入口。** `TestHistoryAppendKeepsDisjunctionAcrossNativeAndCLI` 提交原生搜索框和实际 CLI 请求，核对界面与 CLI 的结果及定位固定前后的条件。 `TestHistoryNativePreviousWaitsForFullList` 在一条历史已加载时点击上一项，核对全量结果、滚动目标及切页返回后的失效规则。
+
 ## 0.1.10 发布前回归 · 2026-12-16
 
 在 575 × 245 的组件窗口校验搜索菜单向上折返后选中正则条件，以及过滤 code 后选中版本代码。两者都检查可见范围和 search.input 的实际结果。更新检查覆盖有效本地包优先、本地拒绝后远程有新版或无新版、两端失败、取消、提示清除和命令回执。

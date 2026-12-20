@@ -168,7 +168,7 @@ func (r *Repo) matchHistoryMetadata(ctx context.Context, base *Query, query Quer
 	const format = "%H%x09%as%x09%cs%x09%at%x09%ct"
 	var args []string
 	var input io.Reader
-	if base == nil {
+	if base == nil || r.needsHistoryDateFallback(ctx, *base) {
 		if len(ids) == 0 {
 			return ctx.Err()
 		}

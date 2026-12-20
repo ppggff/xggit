@@ -82,7 +82,7 @@ HEAD 驱动的工作区比较仍按工作树、范围、模式、路径及侧别
 
 行高亮和正文预览由页面的当前查询派生，初始为空，切换文件不变，切页独立，条件或索引变化即失效。重启按工作区条件重算，不保存预览、命中集合或任务，不重放移动和重试。沿用既有历史命令，无新增偏好。
 
-本机 `history list --expr` 读取独立 Git 结果，无页面状态。前台 `ui filter set --expr` 使用 `history.search mode=set`，替换全部附加条件并保留文件历史的固定路径。清空沿用 `history.filters.clear`，取消按任务身份提交 `task.cancel`，重试沿用 `page.query.retry`。`ui find set --query` 对应 `history.find mode=set`，`--expr` 用 mode=expression，均可从过滤模式直接定位。clear 清除定位，step 等全量命中再移动。两种范围的增删和分组沿用整式提交，convert 取交集。补全沿用 `history.background`。
+本机 `history list --expr` 读取独立 Git 结果，无页面状态。日期查询以当前仓库绑定下的提交者时间为准，旧 Git 的兼容路径在建立命中索引后才分页，沿用查询和恢复合同。前台 `ui filter set --expr` 使用 `history.search mode=set`，替换全部附加条件并保留文件历史的固定路径。清空沿用 `history.filters.clear`，取消按任务身份提交 `task.cancel`，重试沿用 `page.query.retry`。`ui find set --query` 对应 `history.find mode=set`，`--expr` 用 mode=expression，均可从过滤模式直接定位。clear 清除定位，普通历史的前后移动等当前条件的全量命中再执行。待移动方向属于本次页面定位，取消、改条件、切页或重启时失效。两种范围的增删和分组沿用整式提交，AND 追加给原有顶层 OR 保持分组，convert 取交集。补全沿用 `history.background`。
 
 `ui state --include search` 显式返回有效条件、可复用表达式、组目标、当前命中、进度和可重试状态。filter.requested 单独描述未安装条件。find 轻量投影不带原文。搜索令牌、回执、等待和进度只在运行时有效，默认无等待，换页或重启不重放。无新增应用设置。工作区按原页面恢复条件和阅读位置，标记和后台补全依旧按各自生命周期处理。
 

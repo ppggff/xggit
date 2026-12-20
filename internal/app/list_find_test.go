@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/egoist/mygo/ui"
 	"xggit/internal/collaboration"
@@ -17,13 +18,32 @@ import (
 	"xggit/internal/workspacesnapshot"
 )
 
-func TestHistoryListFindUsesLoadedRowsAndRestoresWithoutMoving(t *testing.T) {
+func TestHistoryListFindRevealsCompleteMatchesAndRestoresWithoutMoving(t *testing.T) {
 	a, p, wait := readingFixture(t)
 	s := a.current()
 	readRun(t, a, wait, "history.search", uiCommandArgs{Query: uiText("")})
 	before := cloneUIQuery(p.query)
 	commits := historyReadingRowsToken(p)
 	selection, job := historySelectionToken(p), p.historyJob.seq
+	queue := make(chan func(), 32)
+	a.uiPost = func(fn func()) { queue <- fn }
+	t.Cleanup(a.stopHistoryWake)
+	wait = waitReadQueue(a, queue, t)
+	awaitLocate := func() {
+		t.Helper()
+		deadline := time.After(5 * time.Second)
+		for cliLocateStatus(p) == "running" {
+			select {
+			case fn := <-queue:
+				fn()
+			case <-deadline:
+				t.Fatal("locate did not settle")
+			}
+		}
+		if cliLocateStatus(p) != "complete" {
+			t.Fatal("locate did not complete", cliLocateStatus(p))
+		}
+	}
 	tt := ui.NewTester(func(c *ui.Context) { a.historyView(c, s, p) }, 1100, 650)
 	if err := tt.Click("搜索模式 · 过滤"); err != nil {
 		t.Fatal(err)
@@ -36,6 +56,10 @@ func TestHistoryListFindUsesLoadedRowsAndRestoresWithoutMoving(t *testing.T) {
 	}
 	tt.Type("reading fixture")
 	tt.Key(0, ui.KeyEnter)
+	if p.historyFind.Current != "" || p.scan.step != "next" {
+		t.Fatalf("Enter must queue a move while only the loaded hits are known: %+v", p.historyFind)
+	}
+	awaitLocate()
 	if p.historyFind.Current != p.graph.Rows[0].Commit.OID {
 		t.Fatalf("Enter did not locate first match: %+v, %s", p.historyFind, a.error)
 	}
@@ -63,6 +87,7 @@ func TestHistoryListFindUsesLoadedRowsAndRestoresWithoutMoving(t *testing.T) {
 	}
 	readRun(t, a, wait, "history.find", uiCommandArgs{Query: uiText("missing")})
 	readRun(t, a, wait, "history.find", uiCommandArgs{Direction: "next"})
+	awaitLocate()
 	if p.historyFind.Current != "" || len(p.historyFindResults().hits) != 0 || historyReadingRowsToken(p) != commits {
 		t.Fatal("no-result locate changed the list or carried over a previous hit")
 	}

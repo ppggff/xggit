@@ -3,8 +3,10 @@ package gitread
 import (
 	"context"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"reflect"
+	"strings"
 	"testing"
 )
 
@@ -160,7 +162,37 @@ func TestDatesAcrossOutOfOrderCommits(t *testing.T) {
 		git("commit", "-m", "Day "+day)
 		ids = append(ids, git("rev-parse", "HEAD"))
 	}
-	ctx := t.Context()
+	t.Run("current Git", func(t *testing.T) {
+		assertOutOfOrderHistoryDates(t, t.Context(), dir, ids)
+	})
+	t.Run("Git before since-as-filter", func(t *testing.T) {
+		real, err := exec.LookPath("git")
+		if err != nil {
+			t.Fatal(err)
+		}
+		wrapper := filepath.Join(t.TempDir(), "legacy-git")
+		shim := `#!/bin/sh
+for arg; do
+    case "$arg" in
+        --version) echo "git version 2.34.1"; exit ;;
+        --since-as-filter=*) echo "fatal: unrecognized argument: $arg" >&2; exit 128 ;;
+    esac
+done
+exec '` + strings.ReplaceAll(real, "'", "'\"'\"'") + `' "$@"
+`
+		if err := os.WriteFile(wrapper, []byte(shim), 0700); err != nil {
+			t.Fatal(err)
+		}
+		executor, err := ProbeExecutable(t.Context(), wrapper)
+		if err != nil {
+			t.Fatal(err)
+		}
+		assertOutOfOrderHistoryDates(t, WithExecutor(t.Context(), executor), dir, ids)
+	})
+}
+
+func assertOutOfOrderHistoryDates(t *testing.T, ctx context.Context, dir string, ids []string) {
+	t.Helper()
 	r, err := Open(ctx, dir)
 	if err != nil {
 		t.Fatal(err)
@@ -193,6 +225,18 @@ func TestDatesAcrossOutOfOrderCommits(t *testing.T) {
 		page, err := r.History(ctx, scope)
 		if err != nil || len(page) != 1 || page[0].OID != ids[0] {
 			t.Errorf("page two: %v %v", page, err)
+		}
+		if position, err := r.HistoryPosition(ctx, scope, ids[0]); err != nil || position != 1 {
+			t.Errorf("position after applying date and path: %d %v", position, err)
+		}
+		refs := []Ref{{Name: "parent", OID: ids[0]}, {Name: "old child", OID: ids[1]}, {Name: "tip", OID: ids[2]}}
+		if kept, err := r.HistoryReferences(ctx, scope, refs); err != nil || !reflect.DeepEqual(kept, map[string]bool{"parent": true, "tip": true}) {
+			t.Errorf("visible refs after applying date and path: %v %v", kept, err)
+		}
+		scope.Kind, scope.Text = "提交", "2026-01-12"
+		h, err := r.HistoryIndex(ctx, scope)
+		if err != nil || !reflect.DeepEqual(h.IDs(), []string{ids[0]}) {
+			t.Errorf("metadata match inside dated scope: %v %v", h, err)
 		}
 	}
 }

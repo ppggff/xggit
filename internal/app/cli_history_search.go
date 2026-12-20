@@ -161,18 +161,7 @@ func cliEditTerms(ts []gitread.HistoryTerm, r *automation.UIFindRequest) ([]gitr
 		if err != nil {
 			return nil, err
 		}
-		if len(ts) > 0 {
-			if r.Join != "or" {
-				for _, side := range [][]gitread.HistoryTerm{ts, extra} {
-					if err := groupDisjunction(side); err != nil {
-						return nil, err
-					}
-				}
-			}
-			extra[0].Or = r.Join == "or"
-		}
-		ts = append(ts, extra...)
-		return ts, gitread.ValidateTerms(ts)
+		return appendHistoryTerms(ts, extra, r.Join == "or")
 	case "replace":
 		extra, err := parseHistoryExpression(*r.Expr, nil)
 		if err != nil {

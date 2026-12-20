@@ -23,7 +23,7 @@ func changeTerms(terms []gitread.HistoryTerm, mode, target string, term gitread.
 		if strings.TrimSpace(term.Text) == "" {
 			return nil, fmt.Errorf("请输入搜索内容")
 		}
-		terms = append(terms, term)
+		return appendHistoryTerms(terms, []gitread.HistoryTerm{term}, false)
 	case "replace", "remove", "exclude", "join":
 		i, err := termIndex(target, len(terms))
 		if err != nil {
@@ -49,28 +49,9 @@ func changeTerms(terms []gitread.HistoryTerm, mode, target string, term gitread.
 	return terms, gitread.ValidateTerms(terms)
 }
 
-// Validate the live expression, not the previous terms retained for display.
-// Editing a single chip treats its contents as a field value.
-func historyFindDraftError(find workspacesnapshot.AppListFind) error {
-	if find.Editing != "" || !expressionDraft(find.Kind, find.Query, find.Regexp) {
-		return nil
-	}
-	base, _ := gitread.DecodeTerms(find.Pinned)
-	_, err := parseHistoryExpression(find.Query, base)
-	return err
-}
-
-func findTerms(find workspacesnapshot.AppListFind) []gitread.HistoryTerm {
-	terms, _ := gitread.DecodeTerms(find.Pinned)
+func historyFindDraftTerms(find workspacesnapshot.AppListFind, terms []gitread.HistoryTerm) ([]gitread.HistoryTerm, error) {
 	if expressionDraft(find.Kind, find.Query, find.Regexp) && find.Editing == "" {
-		if ready, err := parseHistoryExpression(find.Query, terms); err == nil {
-			return ready
-		}
-		if find.PreviousTerms != "" {
-			prior, _ := gitread.DecodeTerms(find.PreviousTerms)
-			return prior
-		}
-		return terms
+		return parseHistoryExpression(find.Query, terms)
 	}
 	if strings.TrimSpace(find.Query) != "" {
 		kind := commandSearchKind(find.Kind)
@@ -82,10 +63,48 @@ func findTerms(find workspacesnapshot.AppListFind) []gitread.HistoryTerm {
 			t.Or, t.Exclude, t.Open, t.Close = terms[i].Or, terms[i].Exclude, terms[i].Open, terms[i].Close
 			terms[i] = t
 		} else {
-			terms = append(terms, t)
+			return appendHistoryTerms(terms, []gitread.HistoryTerm{t}, false)
 		}
 	}
+	return terms, nil
+}
+
+func historyFindDraftError(find workspacesnapshot.AppListFind) error {
+	if find.Editing != "" || find.Pinned == "" && !expressionDraft(find.Kind, find.Query, find.Regexp) {
+		return nil
+	}
+	terms, _ := gitread.DecodeTerms(find.Pinned)
+	_, err := historyFindDraftTerms(find, terms)
+	return err
+}
+
+func findTerms(find workspacesnapshot.AppListFind) []gitread.HistoryTerm {
+	terms, _ := gitread.DecodeTerms(find.Pinned)
+	if ready, err := historyFindDraftTerms(find, terms); err == nil {
+		return ready
+	}
+	if find.PreviousTerms != "" {
+		prior, _ := gitread.DecodeTerms(find.PreviousTerms)
+		return prior
+	}
 	return terms
+}
+
+// Adding a condition combines two complete expressions. Their internal OR
+// groups must retain their meaning when joined with AND.
+func appendHistoryTerms(terms, extra []gitread.HistoryTerm, or bool) ([]gitread.HistoryTerm, error) {
+	if len(terms) != 0 {
+		if !or {
+			for _, set := range [][]gitread.HistoryTerm{terms, extra} {
+				if err := groupDisjunction(set); err != nil {
+					return nil, err
+				}
+			}
+		}
+		extra[0].Or = or
+	}
+	terms = append(terms, extra...)
+	return terms, gitread.ValidateTerms(terms)
 }
 func groupDisjunction(ts []gitread.HistoryTerm) error {
 	depth := 0
@@ -121,14 +140,11 @@ func filterTermChange(p *page, args uiCommandArgs) (string, string, error) {
 		if len(extra) == 0 {
 			return "", "", fmt.Errorf("定位条件为空")
 		}
-		if len(terms) > 0 {
-			for _, set := range [][]gitread.HistoryTerm{terms, extra} {
-				if err := groupDisjunction(set); err != nil {
-					return "", "", err
-				}
-			}
+		var err error
+		terms, err = appendHistoryTerms(terms, extra, false)
+		if err != nil {
+			return "", "", err
 		}
-		terms = append(terms, extra...)
 	} else {
 		kind, text, re := p.queryKind, p.queryText, p.searchRegexp
 		if kind == gitread.ExpressionKind {

@@ -215,7 +215,8 @@ func parseHistoryExpression(text string, base []gitread.HistoryTerm) ([]gitread.
 	if needValue || pending() || len(ts) == len(base) {
 		return nil, fmt.Errorf("请继续输入条件")
 	}
-	return ts, gitread.ValidateTerms(ts)
+	extra := ts[len(base):]
+	return appendHistoryTerms(ts[:len(base)], extra, extra[0].Or)
 }
 
 // Slash choices edit only the draft. Execution and history stay with their
