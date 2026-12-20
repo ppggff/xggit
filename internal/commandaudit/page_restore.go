@@ -44,7 +44,7 @@ func pageRestoreSource(r *Report, rel string, file *ast.File) {
 		"installRestoredPageRead":        {"applyRestoredPageInputs", "installBlameData", "a.historyOwnerGuard"},
 		"publishSnapshotPageRead":        {"a.pageRestoreReadCurrent", "discardPageRestoreRead", "pageRestoreResultMatches", "a.installRestoredPageRead", "hasHistory", "a.reconcileNavigationPage"},
 		"publishCommandPageRestore":      {"a.pageRestoreReadCurrent", "discardPageRestoreRead", "pageRestoreResultMatches", "plan.execution.fail", "a.lifecycleValue", "a.typedTaskGuard", "len", "plan.task.kernel.commit", "a.installRestoredPageRead", "a.uiStateToken", "e.fail", "err.Error"},
-		"continueRestoredPageRead":       {"a.pageRestoreContinuationCurrent", "discardPageRestoreRead", "a.prepareArtifactName", "a.readSnapshotFileBody", "func() {\n\tplan.installedRepo = nil\n}", "a.readRestoredHistory", "a.readRestoredTag", "a.loadArtifact", "restoreCodeSearch", "p.matchSelected.Clear", "a.readRestoredSearch", "p.buildTree", "a.loadFile", "a.readRestoredDetail"},
+		"continueRestoredPageRead":       {"a.pageRestoreContinuationCurrent", "discardPageRestoreRead", "a.prepareArtifactName", "a.readSnapshotFileBody", "func() {\n\tplan.installedRepo = nil\n}", "a.readRestoredHistory", "a.readRestoredTag", "a.loadArtifact", "restoreCodeSearch", "p.matchSelected.Clear", "a.readRestoredSearch", "p.readingTarget.standaloneWorktreeFile", "p.buildTree", "a.loadFile", "a.readRestoredDetail"},
 	}
 	aliases := map[string]bool{}
 	selectorNames := map[*ast.Ident]bool{}
@@ -116,7 +116,7 @@ func pageRestoreSource(r *Report, rel string, file *ast.File) {
 				"pageRestoreReadCurrent":         {"a.pageRestoreContextCurrent(plan)", "plan.page.restoreIdentity == plan.snapshot"},
 				"pageRestoreContextCurrent":      {"plan.resources.binding == nil", "plan.generation == 0", "a.closing", "p.historyJob.seq == plan.generation", "plan.guard.matches(a.liveOpenPageGuard(plan.owner, p))", "a.commands.active == plan.execution", "a.commands.activeTask == plan.task", "a.taskBinding == plan.resources.binding"},
 				"pageRestoreContinuationCurrent": {"!a.pageRestoreContextCurrent(plan)", "plan.installedRepo == nil", "p.restoreIdentity == nil", "sameReadComparison(p.repo, plan.installedRepo, saved.Comparison, saved.Scope)", "p.kind == saved.Kind", "p.comparison == saved.Comparison", "p.currentPath == saved.CurrentPath", "p.sourceRev == saved.SourceRev", "p.mode == saved.Mode", "p.side == saved.Side", "p.scope == saved.Scope", "p.artifactKind == saved.ArtifactKind"},
-				"continueRestoredPageRead":       {"!a.pageRestoreContinuationCurrent(plan)", "plan.installedRepo = nil"},
+				"continueRestoredPageRead":       {"!a.pageRestoreContinuationCurrent(plan)", "plan.installedRepo = nil", "v.Kind == \"compare\" && p.readingTarget.standaloneWorktreeFile(v.CurrentPath)"},
 			}
 			for _, guard := range required[fn.Name.Name] {
 				if !strings.Contains(body, guard) {

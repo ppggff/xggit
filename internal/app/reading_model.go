@@ -16,6 +16,13 @@ type readingTarget struct {
 	side              int
 }
 
+// The direct file read also supports legacy single-version targets with no
+// old endpoint. A scoped target must resolve its file from Git's change list.
+func (t readingTarget) standaloneWorktreeFile(path string) bool {
+	c := t.comparison
+	return path != "" && t.scope == "" && c.Scope == "" && c.New == "WORKTREE" && (c.Old == "" || c.Old == c.New)
+}
+
 // The session owns the live selection. During inspection the original target
 // lives in the checkpoint, and only this live selection follows the clicked row.
 type readingSession struct {

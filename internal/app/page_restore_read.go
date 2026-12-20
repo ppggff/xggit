@@ -274,7 +274,7 @@ func (a *App) continueRestoredPageRead(plan *pageRestoreRead) {
 		}
 		a.readRestoredSearch(plan)
 	default:
-		if v.Kind == "compare" && v.Comparison.New == "WORKTREE" {
+		if v.Kind == "compare" && p.readingTarget.standaloneWorktreeFile(v.CurrentPath) {
 			p.files = []gitread.File{{Path: v.CurrentPath}}
 			p.buildTree()
 			if plan.execution == nil {

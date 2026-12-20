@@ -18,7 +18,7 @@ func TestAllReadOptions(t *testing.T) {
 		"read xggit://git/tree?rev=HEAD --all", "workspace list --scope untracked --all", "file read path --all", "diff files HEAD WORKTREE --all", "diff read HEAD INDEX --path path --all",
 		"read xggit://git/diff?old=INDEX&new=WORKTREE --all", "diff files HEAD refs/heads/WORKTREE --all",
 	} {
-		o, r, _, err := parseObject(strings.Fields(args))
+		o, r, _, err := parseObjectWords(strings.Fields(args))
 		if err != nil || !o.allPages || r.Limit != 200 {
 			t.Fatal(args, err, r)
 		}
@@ -30,7 +30,7 @@ func TestAllReadOptions(t *testing.T) {
 		"read xggit://git/tag/bad?oid=abc", "file open path --all", "history list --all", "read xggit://git/blob/path#L1 --all",
 		"diff files WORKTREE HEAD", "diff files foo INDEX", "compare HEAD WORKTREE",
 	} {
-		if _, _, _, err := parseObject(strings.Fields(args)); err == nil {
+		if _, _, _, err := parseObjectWords(strings.Fields(args)); err == nil {
 			t.Fatal(args)
 		}
 	}
@@ -98,7 +98,7 @@ func TestAllReadRejectsPartialResults(t *testing.T) {
 
 func TestFileListCursorOptions(t *testing.T) {
 	for _, args := range []string{"file list --cursor next", "file list --rev HEAD --cursor next", "read xggit://ui/current/files/items --cursor next", "read xggit://ui/tabs/p/files --cursor next"} {
-		_, r, _, err := parseObject(strings.Fields(args))
+		_, r, _, err := parseObjectWords(strings.Fields(args))
 		if err != nil || r.Cursor != "next" || r.Action != "read" {
 			t.Fatal(args, err, r)
 		}

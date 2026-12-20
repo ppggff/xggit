@@ -10,7 +10,7 @@ import (
 )
 
 func TestFileReadOptions(t *testing.T) {
-	_, r, _, err := parseObject([]string{"file", "read", "a #1", "-b", "--rev", "HEAD", "--offset", "5", "--length", "8", "--format", "base64"})
+	_, r, _, err := parseObjectWords([]string{"file", "read", "a #1", "-b", "--rev", "HEAD", "--offset", "5", "--length", "8", "--format", "base64"})
 	if err != nil || r.Bytes == nil || r.Bytes.Offset != 5 || r.Bytes.Length != 8 || r.Bytes.Format != "base64" || len(r.Paths) != 2 || r.Paths[1] != "-b" {
 		t.Fatal(r, err)
 	}
@@ -21,7 +21,7 @@ func TestFileReadOptions(t *testing.T) {
 		"file read a .git/config", "file read a b --cursor test", "file read a b --lines 1-3",
 		"file read a b --rev HEAD --version index", "file read " + strings.Repeat("a ", 33),
 	} {
-		if _, _, _, err := parseObject(strings.Fields(s)); err == nil {
+		if _, _, _, err := parseObjectWords(strings.Fields(s)); err == nil {
 			t.Fatal(s)
 		}
 	}
@@ -86,7 +86,7 @@ func TestBatchAllFollowsOnlyIncompleteMembers(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer s.Close()
-	_, r, _, err := parseObject([]string{"file", "read", "a", "missing", "--all"})
+	_, r, _, err := parseObjectWords([]string{"file", "read", "a", "missing", "--all"})
 	if err != nil {
 		t.Fatal(err)
 	}

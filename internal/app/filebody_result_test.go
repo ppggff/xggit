@@ -38,7 +38,7 @@ func TestFileBodyIndependentArtifactAndWorktreeSnapshotContinuation(t *testing.T
 				}
 				saved = capturePage(p)
 				saved.Kind = "compare"
-				saved.Comparison = gitread.Comparison{Old: p.repo.Head, New: "WORKTREE"}
+				saved.Comparison = gitread.Comparison{New: "WORKTREE"}
 				saved.SourceRev = "WORKTREE"
 				saved.Mode, saved.Side, saved.Scope, saved.Preview = 1, 0, "", 1
 			}

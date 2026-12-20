@@ -17,40 +17,29 @@ import (
 )
 
 func runCLI(ctx context.Context, args []string, in io.Reader, out, diag io.Writer) (exit int) {
-	asJSON := slices.Contains(args, "--json")
+	invocation := parseInvocation(args)
+	command := invocation.words
+	asJSON := invocation.has("--json")
 	fail := func(e error) int { return reportError(diag, asJSON, e, nil) }
-	if len(args) == 0 || args[0] == "help" {
-		return runGuide(args, true, out, diag)
-	}
-	if slices.Contains(args, "--context") {
+	if invocation.has("--context") {
 		return fail(&automation.Error{Code: "context_removed", Message: "remove --context and specify the intended --state-dir or --instance"})
 	}
-	var command []string
-	for i := 0; i < len(args); i++ {
-		switch args[i] {
-		case "--state-dir", "--instance", "--repo", "--if-view", "--if-selection", "--lang":
-			i++
-		case "--json", "--verbose", "--wait":
-		default:
-			command = args[i:]
-		}
-		if command != nil {
-			break
-		}
-	}
 	if len(command) > 0 && command[0] == "feedback" {
-		return runFeedback(ctx, args, out, diag)
+		return runFeedback(ctx, invocation, out, diag)
 	}
-	if slices.Contains(args, "--help") || slices.Contains(args, "-h") {
-		return runGuide(args, true, out, diag)
+	if len(args) == 0 || invocation.has("--help") || len(command) > 0 && command[0] == "help" {
+		return runGuide(invocation, true, out, diag)
 	}
 	if len(command) == 0 {
+		if invocation.err != nil {
+			return fail(usageError(invocation.err.Error()))
+		}
 		return fail(usageError("missing command"))
 	}
-	if command[0] == "guide" || command[0] == "help" {
-		return runGuide(args, command[0] == "help", out, diag)
+	if command[0] == "guide" {
+		return runGuide(invocation, false, out, diag)
 	}
-	if usage := beginUsage(args, command, diag); usage != nil {
+	if usage := beginUsage(invocation, diag); usage != nil {
 		diag = usage
 		defer func() { usage.finish(ctx, exit) }()
 	}
@@ -59,9 +48,9 @@ func runCLI(ctx context.Context, args []string, in io.Reader, out, diag io.Write
 		return fail(usageError("client registration has been removed"))
 	}
 	if key == "git read" || key == "ui show" || key == "ui find" || key == "ui filter" || key == "ui background" || key == "ui mark" && len(command) > 2 && command[2] != "list" || command[0] == "todo" && key != "todo open" && len(command) > 1 {
-		return runTyped(ctx, args, in, out, diag)
+		return runTyped(ctx, invocation, in, out, diag)
 	}
-	opts, req, wait, err := parseObject(args)
+	opts, req, wait, err := parseObject(invocation)
 	if err != nil {
 		return fail(usageError(err.Error()))
 	}
@@ -140,44 +129,33 @@ func callObject(ctx context.Context, c connection, r automation.ObjectRequest, w
 	}
 }
 
-func parseObject(args []string) (options, automation.ObjectRequest, bool, error) {
-	var o options
-	var words []string
+func parseObject(invocation cliInvocation) (options, automation.ObjectRequest, bool, error) {
+	o := invocation.connectionOptions()
+	words := invocation.words
 	fields := map[string]string{}
 	r := automation.ObjectRequest{Action: "read"}
 	wait := true
 	bad := func(msg string) (options, automation.ObjectRequest, bool, error) { return o, r, false, errors.New(msg) }
-	for i := 0; i < len(args); i++ {
-		k := args[i]
-		if k == "--" {
-			words = append(words, args[i+1:]...)
-			break
-		}
-		if !strings.HasPrefix(k, "--") {
-			words = append(words, k)
-			continue
-		}
+	if invocation.err != nil {
+		return bad(invocation.err.Error())
+	}
+	for _, option := range invocation.options {
+		k := option.name
 		if _, ok := fields[k]; ok {
 			return bad("duplicate " + k)
 		}
-		switch k {
-		case "--json", "--wait", "--no-wait", "--selection", "--visible", "--brief", "--verbose", "--opened", "--stat", "--unfiltered", "--follow", "--all":
-			fields[k] = "true"
-		default:
-			i++
-			if i >= len(args) || args[i] == "" || strings.HasPrefix(args[i], "--") {
-				return bad("missing value for " + k)
-			}
-			fields[k] = args[i]
+		if option.value == "" {
+			return bad("missing value for " + k)
 		}
+		fields[k] = option.value
 	}
 	take := func(k string) string { v := fields["--"+k]; delete(fields, "--"+k); return v }
 	if len(words) == 0 {
 		return bad("missing command")
 	}
 	take("json")
-	o.instance = take("instance")
-	o.directory = take("state-dir")
+	take("instance")
+	take("state-dir")
 	if take("no-wait") != "" {
 		wait = false
 		if take("wait") != "" {

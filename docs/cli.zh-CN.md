@@ -90,6 +90,8 @@ xggitctl ui state --lines 3-3 --json
 
 即使重启后停留在文件或 Blame 页面，也可以直接执行 `history latest`、`history head` 或 `history select REV`。`file open` 和 `compare OLD NEW --path PATH` 会复用同工作树中已核实的相同阅读目标。指定行号时跳转，省略时保留阅读位置。休眠标签会按需加载。单文件页在重启后仍只列出该文件，查看完整清单可使用不带 `--path` 的 `compare OLD NEW`。纯改名可用 `--side old` 或 `--side new` 查看对应版本的源码。删除的文件请指定 `--side old`。用 `ui state --json` 核对 `page` 和 `displayedTarget`。
 
+纯改名或仅文件权限变化时，打开已核实的源码行会在所选侧的源码预览中跳到该行。原比较保持打开，`displayedTarget.kind` 显示为 `source`。
+
 对于改名并修改的文件，`selectedTarget.path` 是列表中的文件名。需要读取当前侧时，使用 `displayedTarget.version` 和 `displayedTarget.path`，旧侧使用改名前的路径。
 
 `ui state --include files` 返回文件栏的 `sort`（`default`、`name`、`name-desc`）、`foldersFirst`、`layout` 和 `filter`。默认顺序、名称排序和文件夹优先下，`file list`、`file next` 和 `file prev` 遵循文件栏的排列。只列出符合过滤的已加载文件，折叠目录内已加载的文件仍参与。路径列表按完整路径排序，暂时忽略文件夹优先。
@@ -121,6 +123,7 @@ xggitctl ui filter clear --wait --json
 
 - 表达式支持 `/all`、`/message`（含正文）、`/author`、`/committer`、`/hash`、`/ref`、`/path`、`/date` 和 `/change`。例如 `/date 2026-01-01..2026-01-31 AND NOT /regex /message "^Merge"`。优先级为括号、NOT、AND、OR，也可用 `/(`、`/)`、`/not`、`/and`、`/or`。含运算符的字面量放进双引号。每次界面输入限单行 2048 字节。
 - `ui find` 在已筛选范围内定位，保留原选中提交。用 `next`、`previous` 移动，`convert` 与现有筛选取交集并切回过滤。`ui find set --query TEXT` 按综合字面量定位，空串清空。Todo 和比较列表保留原有的字面量、模式及移动操作。
+- `ui find set --query '--help'` 按原文搜索。文件名以 `--` 开头时，把选项放在分隔符前，例如 `file read --json -- --example.txt`。
 - 普通历史的 `ui filter` 和 `ui find` 各有独立条件。用 `set --expr` 整体替换，`add --expr` 默认与整式做 AND，`--join or` 改为 OR。`clear` 清空对应条件，文件历史保留固有路径。筛选的 set 与 clear 也清除附加路径和日期。编辑前用最新的 `search.viewToken` 加 `--if-view TOKEN`，切换页面或收到 `view_changed` 后重新确认现场。
 - `search.filter` 和 `search.locate` 中的 `terms[].index` 从 0 起。`join` 设置后项前的连接词，`exclude` 切换单项取反。`replace` 只换单项字段和值，保留连接、取反和括号。`group FIRST:LAST` 包含两端，允许嵌套。用最新的 `groups[].target` 执行 `ungroup`、`negate-group`、`remove-group`。移动命中的 `currentIndex` 从 1 起，0 表示尚未定位。
 - 命令回包中 `mode` 是窗口实际模式，`scope` 是操作范围。在定位时执行筛选保留定位，返回 `mode=locate`、`scope=filter`，`matchCount` 统计筛选结果。`--wait` 等定位重算后再返回令牌。通过 `locateStatus` 和 `ui state --include search` 检查定位状态与命中数。

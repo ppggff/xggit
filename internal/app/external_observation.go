@@ -370,7 +370,7 @@ func (a *App) readExternalPage(s *session, p *page) {
 			return
 		}
 		plan.snapshot, plan.preserveOnFileError, plan.resources = true, true, resources
-		if p.kind == "compare" && p.comparison.New == "WORKTREE" {
+		if p.kind == "compare" && p.readingTarget.standaloneWorktreeFile(p.currentPath) {
 			plan.kind = detailSide
 			plan.file = p.file
 		}

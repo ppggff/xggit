@@ -2,6 +2,7 @@ package app
 
 import (
 	"fmt"
+	"slices"
 
 	"xggit/internal/filebodyview"
 	"xggit/internal/readingcontrol"
@@ -24,6 +25,9 @@ func (a *App) openPreparedReading(v *readLifecycleIntent, candidate *page, conte
 	}
 	if content != nil {
 		content.install(a, candidate)
+		if side == "source" {
+			candidate.preview = 1
+		}
 		position, ok := a.planReadingPosition(candidate, side, line)
 		if !ok {
 			stopPreviewResources(candidate)
@@ -107,13 +111,7 @@ func (a *App) planReadingPosition(dest *page, side string, line int) (readingPos
 	}
 	row := line
 	if side != "source" {
-		row = 0
-		for i, n := range filebodyview.CommentLines(dest.bodyDocumentValue(), side == "old") {
-			if n == line {
-				row = i + 1
-				break
-			}
-		}
+		row = diffReadingRow(dest.bodyDocumentValue(), side, line)
 	}
 	if row == 0 || dest.body == nil {
 		a.commands.active.fail("target_changed", a.tr("当前正文没有该行"))
@@ -125,4 +123,8 @@ func (a *App) planReadingPosition(dest *page, side string, line int) (readingPos
 		return readingPosition{}, false
 	}
 	return readingPosition{value: position, changed: true, reveal: true}, true
+}
+
+func diffReadingRow(doc filebodyview.Document, side string, line int) int {
+	return slices.Index(filebodyview.CommentLines(doc, side == "old"), line) + 1
 }

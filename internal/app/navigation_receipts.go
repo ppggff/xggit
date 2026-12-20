@@ -11,6 +11,7 @@ type navigationProjection struct {
 	through    uint64
 	owner      *session
 	origin     visit
+	reading    *savedPage
 	originUsed bool
 	recent     map[string]bool
 }
@@ -22,6 +23,11 @@ func (a *App) prepareNavigationProjection(e *uiCommandExecution) {
 	n := &navigationProjection{owner: a.current(), recent: map[string]bool{}}
 	if n.owner != nil && n.owner.current() != nil {
 		n.origin = navigationSnapshot(n.owner.current())
+		trail := &n.owner.navigation
+		if e.lifecycle != nil && e.lifecycle.reading != nil && trail.index >= 0 && trail.index < len(trail.visits) &&
+			sameVisit(trail.visits[trail.index], n.origin) {
+			n.reading = trail.visits[trail.index].saved
+		}
 	}
 	e.navigation = n
 	terminal := e.kernel.onTerminal
@@ -43,6 +49,13 @@ func (a *App) consumeNavigationReceipt(e *uiCommandExecution, r commandKernelRec
 	n.through = r.Sequence
 	for _, f := range r.Effects {
 		s, p := a.navigationEffectPage(f.After)
+		switch f.Kind {
+		case "reading.applied":
+			a.updateNavigationReading(n, s, p)
+			continue
+		case "reading.requested", "reading.failed":
+			continue
+		}
 		if (f.Kind == "repository.installed" || f.Kind == "repository.reconfigured") && f.After.Lifecycle != nil {
 			location := f.After.Lifecycle.Location
 			if location != "" && a.navigationReadVisible(e) {
@@ -162,7 +175,7 @@ func (a *App) navigationReadVisible(e *uiCommandExecution) bool {
 
 func navigationRebuildOnly(id string) bool {
 	switch id {
-	case "catalog.edit", "page.refresh", "page.query.retry", "navigation.back", "navigation.forward", "history.load", "file.history.configure", "file.load", "detail.mode", "file.side":
+	case "catalog.edit", "page.refresh", "page.query.retry", "navigation.back", "navigation.forward", "history.load", "file.history.configure", "file.load":
 		return true
 	}
 	return readingPresentationCommand(id)
@@ -233,6 +246,23 @@ func navigationSnapshot(p *page) visit {
 	}
 	return v
 }
+
+// An installed side or mode updates the exact visit that admitted it, even
+// if focus moved. An eviction or intervening replacement retires that visit.
+func (a *App) updateNavigationReading(origin *navigationProjection, s *session, p *page) {
+	if s == nil || p == nil || s.undo.busy || origin.reading == nil || origin.owner != s ||
+		origin.origin.page != p || p.restore != nil || p.restoreIdentity != nil {
+		return
+	}
+	n := &s.navigation
+	for i, v := range n.visits {
+		if v.saved == origin.reading && sameVisit(v, origin.origin) {
+			n.replaceVisit(i, currentVisit(p))
+			return
+		}
+	}
+}
+
 func (a *App) reconcileNavigationPage(p *page, windowChanged ...bool) {
 	s := a.sessionForPage(p)
 	if !a.foregroundPage(s, p) || p.restore != nil || p.restoreIdentity != nil {
@@ -254,8 +284,7 @@ func (a *App) reconcileNavigationPage(p *page, windowChanged ...bool) {
 	if sameVisit(old, current) || fillsUnloadedVisit(old, current) || refreshedWindow {
 		// Progressive loads replace the first screen without pushing a
 		// new stop. Also share the completed window on this path.
-		n.shareWindow(current)
-		n.visits[n.index] = n.freeze(current)
+		n.replaceVisit(n.index, current)
 	}
 }
 func (a *App) projectRecent(n *navigationProjection, v navCandidate) {

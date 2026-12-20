@@ -135,7 +135,7 @@ func captureTrail(s *session) savedTrail {
 			saved.Query = v.query
 			saved.Inputs = nil
 			saved.Commit = v.commit.OID
-			saved.Comparison = v.comparison
+			v.readingTarget.save(&saved)
 			saved.Parent = v.parent
 			saved.Selected = slices.Clone(v.selected)
 			saved.Query.Skip = v.start

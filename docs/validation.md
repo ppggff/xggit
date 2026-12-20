@@ -2,7 +2,13 @@
 
 ## 阅读模型回归
 
+`TestFileSidePreservedByNavigation`、`TestBackgroundFileSideUpdatesOnlyOriginalVisit` 和 `TestComparisonModePreservedAcrossVisitsInSameTab` 通过应用命令验证侧别切换、切页、后退、保存与恢复，以及同一比较页的视图切换。`TestOpenCLIAddressForWorkingSourceLine` 和 `TestOpenCLITrackedDiffInWorkingScopes` 在真实 Git 工作树中跟随正式读取返回的地址，检查行、实际版本和正文类型。`TestCLISeparatesOptionsFromLiteralOperands` 使用本机协议端点，检查实际请求、退出状态和使用记录。架构检查约束阅读回执、源地址交接和 CLI 参数识别入口。
+
 [阅读验收清单](reading-release-checks.md)区分真实 Git 测试、控件测试和原生应用验证。TestReadingArchitecture 解析生产代码的 Go 语法树，检查入口与共同实现的调用关系。TestReadingArchitectureRejectsBypasses 用违规示例验证门禁。TestReadingKeyOwnerScopeAndAliases、TestReadingSessionInspectionBoundaries、TestReadingFenceRejectsReactivation 分别覆盖身份、快照、焦点。detailread 的 TestReadingNameResolution 和 TestReadingSourceAndDiffSides 覆盖改名、复制、同名优先及工作区与索引的路径解析。
+
+`TestOpenCLISourceLineWithoutDiffRow` 通过正式 `cli.git.read` 和 `ui.show` 验证纯改名两侧及权限变化的源码行、重复打开时的标签复用、无对应行的 Diff 锚点拒绝。`TestRestoreCLIWorktreeRenameAndStandaloneFile` 用真实 Git、工作区快照编解码和 `page.activate` 验证改名旧侧及独立未跟踪源码恢复，再执行 `page.refresh` 核对同一阅读目标。
+
+**macOS 原生 QA 782。** 随包 CLI 读取纯改名两侧和仅权限变化的源码地址，逐项打开并在原生窗口确认第 63 行可见。工作区改名并修改的文件由原生版本菜单点选旧侧。正常退出后一次直接恢复前台比较，另一次从历史页启动后点击休眠比较标签。两次均核对同一页面 ID、原 HEAD 提交、改名前的实际路径、旧侧源码及一项改名文件。原生刷新回到 Diff，继续显示正确的旧侧路径和内容。验收结束后逐文件核对并恢复原 QA 状态，清理临时仓库和验收状态。
 
 TestNavigationKeepsDistinctReadingTargetsOnSamePage 验证同一标签中单文件路径、范围和侧别不同的访问点不会合并。TestNavigationRestoresDistinctSidesInOneComparisonTab 用真实 Git 检查前进后退后的侧别和版本。TestFileSelectionStaleContextReplacementAndClosedOwner 控制读取完成顺序，验证变更范围时取消旧结果，原标签仅切到后台时仍交付正确内容。
 

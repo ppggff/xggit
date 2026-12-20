@@ -205,6 +205,11 @@ func (n *navigation) shareWindow(v visit) {
 	}
 }
 
+func (n *navigation) replaceVisit(index int, v visit) {
+	n.shareWindow(v)
+	n.visits[index] = n.freeze(v)
+}
+
 func (n *navigation) push(v visit) {
 	if v.page == nil {
 		return
@@ -337,6 +342,11 @@ func (a *App) applyVisit(e *uiCommandExecution, s *session, next int, v visit, v
 	}
 	cold := v.needsRestore
 	same := sameVisit(currentVisit(p), v)
+	var comparisonReading *savedPage
+	if p.kind == "compare" && v.saved != nil && v.saved.Kind == "compare" {
+		comparisonReading = v.saved
+		same = same && p.mode == comparisonReading.Mode && p.currentPath == comparisonReading.CurrentPath
+	}
 	var mainRepo *gitread.Repo
 	if s.isWorktreeMain(p) {
 		mainRepo = repo
@@ -411,6 +421,11 @@ func (a *App) applyVisit(e *uiCommandExecution, s *session, next int, v visit, v
 		}
 		p.pendingDetailMode = nil
 		p.installTarget(v.readingTarget)
+		if comparisonReading != nil {
+			p.mode = comparisonReading.Mode
+			p.restoreFile = comparisonReading.CurrentPath
+			p.restoreReading = comparisonReading
+		}
 		p.commit, p.parent = v.commit, v.parent
 		p.comparisonInspection = nil
 		p.selected.Clear()

@@ -187,7 +187,7 @@ func (a *App) openMatchedFile(v *readLifecycleIntent, hit gitread.Match) error {
 	reader := a.fileReader()
 	a.taskRepo(&p.fileJob, r, "open-search-result", func(ctx context.Context) (func(), error) {
 		load := readingLoad{readingTarget: readingTarget{comparison: gitread.Comparison{New: rev}, singlePath: hit.Path}}
-		if err := load.prepare(ctx, reader, r, readingPolicy{address: true, sourceVersion: rev}); err != nil {
+		if err := load.prepare(ctx, reader, r, readingPolicy{sourceVersion: rev}); err != nil {
 			return nil, err
 		}
 		content := load.content

@@ -14,7 +14,12 @@ import (
 // New adapters may authorize or reject a request, but cannot own a second
 // comparison constructor, file list reader, or published path mapping.
 var readingEdges = map[string][]string{
-	"cli_ui_show.go:readCLIShow":                         {"prepare"},
+	"cli_ui_show.go:cliShow":                             {"RequiresDiffLine"},
+	"cli_ui_show.go:readCLIShow":                         {"Read", "prepare", "RequiresDiffLine", "diffReadingRow", "ValidateReading"},
+	"reading_target.go:planReadingPosition":              {"diffReadingRow"},
+	"page_restore_read.go:continueRestoredPageRead":      {"standaloneWorktreeFile", "readRestoredDetail"},
+	"pages.go:refreshesSingleFile":                       {"standaloneWorktreeFile"},
+	"external_observation.go:readExternalPage":           {"standaloneWorktreeFile", "prepareDetailRead"},
 	"cli_ui_show.go:installCLIShow":                      {"newReadingPage", "openPreparedReading"},
 	"cli_ui_state.go:cliDisplayedTarget":                 {"displayedReading"},
 	"result_navigation.go:openMatchedFile":               {"prepare", "newReadingPage", "openPreparedReading"},
@@ -38,7 +43,10 @@ var readingEdges = map[string][]string{
 	"navigation.go:sameVisit":                            {"sameVisitTarget"},
 	"navigation.go:visitAlreadyObserved":                 {"sameVisitTarget"},
 	"navigation.go:push":                                 {"sameVisit", "fillsUnloadedVisit"},
-	"navigation_receipts.go:reconcileNavigationPage":     {"sameVisitTarget", "fillsUnloadedVisit"},
+	"navigation_receipts.go:reconcileNavigationPage":     {"sameVisitTarget", "fillsUnloadedVisit", "replaceVisit"},
+	"navigation_receipts.go:updateNavigationReading":     {"sameVisit", "currentVisit", "replaceVisit"},
+	"navigation_receipts.go:consumeNavigationReceipt":    {"updateNavigationReading"},
+	"workspace_navigation.go:captureTrail":               {"save"},
 	"file_selection_execution.go:resolveFileSelection":   {"captureReadingSelection"},
 	"file_selection_execution.go:matches":                {"matchesSelection"},
 	"file_selection_execution.go:applyFileSelection":     {"fileRequest", "readSelection"},
@@ -88,6 +96,18 @@ func auditReadingFunc(name string, fn *ast.FuncDecl) []string {
 					bad = append(bad, "duplicates comparison loading: "+method)
 				}
 			}
+		case *ast.CaseClause:
+			if key == "navigation_receipts.go:consumeNavigationReceipt" && len(x.List) == 1 && literal(x.List[0]) == "reading.applied" {
+				for _, stmt := range x.Body {
+					es, ok := stmt.(*ast.ExprStmt)
+					if !ok {
+						continue
+					}
+					if call, ok := es.X.(*ast.CallExpr); ok && strings.HasSuffix(callName(call.Fun), ".updateNavigationReading") {
+						seen["reading.applied updates current visit"] = true
+					}
+				}
+			}
 		}
 		return true
 	})
@@ -95,6 +115,9 @@ func auditReadingFunc(name string, fn *ast.FuncDecl) []string {
 		if !seen[need] {
 			bad = append(bad, "missing "+need)
 		}
+	}
+	if key == "navigation_receipts.go:consumeNavigationReceipt" && !seen["reading.applied updates current visit"] {
+		bad = append(bad, "successful reading receipt has no in-place navigation update")
 	}
 	return bad
 }
@@ -143,6 +166,7 @@ func TestReadingArchitectureRejectsBypasses(t *testing.T) {
 		{"cli_ui_show.go", `func readCLIShow(){v.prepare();repo.ChangedPaths(ctx,c)}`},
 		{"reading_reuse.go", `func whenReadingReady(){ready()}`},
 		{"navigation.go", `func sameVisit(){ _ = a.comparison == b.comparison }`},
+		{"navigation_receipts.go", `func consumeNavigationReceipt(){ switch fact.Kind { case "reading.failed": a.updateNavigationReading(n,s,p) } }`},
 		{"file_selection_execution.go", `func applyFileSelection(){v.fileRequest();reader.readSelection();_ = detailread.FileRequest{}}`},
 	} {
 		f, err := parser.ParseFile(token.NewFileSet(), c.file, "package app\n"+c.source, 0)

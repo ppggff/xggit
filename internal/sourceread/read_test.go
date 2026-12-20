@@ -35,6 +35,38 @@ func write(t *testing.T, path, value string) {
 	}
 }
 
+func TestVerifiedReadingRejectsChangedOppositeSide(t *testing.T) {
+	dir := t.TempDir()
+	git(t, dir, "init", "-q", "-b", "main")
+	name := "file.txt"
+	file := filepath.Join(dir, name)
+	write(t, file, "old\n")
+	git(t, dir, "add", name)
+	git(t, dir, "commit", "-qm", "base")
+	write(t, file, "first index\n")
+	git(t, dir, "add", name)
+
+	binding := gitread.NewBinding(gitread.Executor{})
+	ctx := gitread.WithBinding(t.Context(), binding)
+	repo, err := gitread.Open(ctx, dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	target := Target{GitRequest: automation.GitRequest{Scope: "staged", Path: name, Side: "old", Start: 1, End: 1}}
+	src := Read(ctx, binding, repo.Location(), repo.Identity(), target, 0)
+	if src.Status != "current" || src.Reading == nil || src.Reading.SourceOnly || len(src.Lines) != 1 || src.Lines[0].Text != "old" {
+		t.Fatalf("wrong old-side destination: %+v", src)
+	}
+	if err = src.ValidateReading(ctx, repo); err != nil {
+		t.Fatal(err)
+	}
+	write(t, file, "different index\n")
+	git(t, dir, "add", name)
+	if got := Failure(src.ValidateReading(ctx, repo)).Status; got != "source_changed" {
+		t.Fatalf("opposite side changed with the old source intact: %s", got)
+	}
+}
+
 func TestRealGitSourceVersions(t *testing.T) {
 	dir := t.TempDir()
 	git(t, dir, "init", "-q", "-b", "main")

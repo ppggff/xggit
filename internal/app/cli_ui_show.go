@@ -120,7 +120,10 @@ func (a *App) cliShow(req automation.Request, r automation.UIRequest, g cliScope
 			return automationError("different_repository")
 		}
 		plan.target, plan.source = target, true
-		plan.line, _ = a.cliMarkTarget(req.Instance, repo, r.View, p, r.Target)
+		line, _ := a.cliMarkTarget(req.Instance, repo, r.View, p, r.Target)
+		if !target.RequiresDiffLine() || line.Side != "source" {
+			plan.line = line
+		}
 		if isCLIGitRef(r.Target) {
 			var ref cliSourceReference
 			ref, err = a.cliGitReference(r.Target)
@@ -375,31 +378,49 @@ func readCLIShow(ctx context.Context, reader fileContentReader, binding *gitread
 	if source.Side == "old" {
 		v.side = 1
 	}
-	if err = v.prepare(ctx, reader, repo, readingPolicy{address: true, sourceVersion: source.Version, oldAddress: v.side == 1}); err != nil {
+	policy := readingPolicy{listOnly: source.Path == ""}
+	if source.Path != "" {
+		if source.Reading == nil || source.Reading.File.Path == "" || source.Reading.SourceOnly && source.Version == "" {
+			return v, cliTodoError("target_unavailable", "target_unavailable")
+		}
+		policy.file = source.Reading.File
+		if source.Reading.SourceOnly {
+			policy.sourceVersion = source.Version
+		}
+	}
+	if err = v.prepare(ctx, reader, repo, policy); err != nil {
 		return v, err
 	}
 	if source.Path == "" {
 		return v, nil
 	}
-	if v.mode == 1 {
-		v.revealSide = "source"
-	}
-	if want := d.target.Anchor; want.Kind == "line" && want.Old != want.New && v.mode != 0 {
+	strictDiff := d.target.RequiresDiffLine()
+	if strictDiff && v.mode != 0 {
 		return v, cliTodoError("source_changed", "source_changed")
 	}
 	if v.content == nil || v.content.large || v.content.noticeOnly {
 		return v, cliTodoError("target_unavailable", "target_unavailable")
 	}
-	// A pure rename or mode change has no text hunks. Keep the comparison
-	// and selected side, using the same source preview as manual selection.
-	if v.mode == 0 && !v.content.model.HasPatch() && v.line > 0 {
-		return v, cliTodoError("target_changed", "target_changed")
+	if v.mode == 1 {
+		v.revealSide = "source"
+	} else if v.line > 0 && diffReadingRow(v.content.model.Document(), v.revealSide, v.line) == 0 {
+		if strictDiff {
+			return v, cliTodoError("target_changed", "target_changed")
+		}
+		// A verified source line can be outside the patch or in a change
+		// without text hunks. Keep the comparison and the selected version.
+		v.revealSide = "source"
 	}
-	if !v.content.model.HasSource() && (v.mode != 0 || !v.content.model.HasPatch()) {
+	if !v.content.model.HasSource() && (v.revealSide == "source" || !v.content.model.HasPatch()) {
 		return v, cliTodoError("target_unavailable", "target_unavailable")
 	}
-	if source.ContentDigest != "" && collaboration.Hash(string(v.content.raw)) != source.ContentDigest {
+	if source.Version != "" && (v.content.revision != source.Version || v.content.path != source.Path) ||
+		source.ContentDigest != "" && collaboration.Hash(string(v.content.raw)) != source.ContentDigest {
 		return v, cliTodoError("source_changed", "source_changed")
+	}
+	if err = source.ValidateReading(ctx, repo); err != nil {
+		failure := sourceread.Failure(err)
+		return v, cliTodoError(failure.Status, failure.Reason)
 	}
 	return v, err
 }

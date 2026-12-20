@@ -264,7 +264,7 @@ func (a *App) retireRepository(target *session) {
 }
 
 func refreshesSingleFile(p *page) bool {
-	return p.module != nil || p.kind == "compare" && p.comparison.New == "WORKTREE"
+	return p.module != nil || p.kind == "compare" && p.readingTarget.standaloneWorktreeFile(p.currentPath)
 }
 
 // Refresh keeps the reading intent while reindexing against fresh refs.

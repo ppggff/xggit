@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 	"xggit/internal/address"
+	"xggit/internal/automation"
 )
 
 func TestObjectCLIParse(t *testing.T) {
@@ -19,7 +20,7 @@ func TestObjectCLIParse(t *testing.T) {
 		{[]string{"file", "read", "doc #1", "--rev", "refs/heads/dev/a"}, "read", "xggit://git/blob/doc%20%231?rev=refs%2Fheads%2Fdev%2Fa"},
 		{[]string{"mark", "xggit://demo/git/blob/a?rev=HEAD#L2", "--label", "hi"}, "mark", "xggit://demo/git/blob/a?rev=HEAD#L2"},
 	} {
-		_, r, _, err := parseObject(tc.args)
+		_, r, _, err := parseObjectWords(tc.args)
 		if err != nil || r.URI != tc.uri || r.Action != tc.action {
 			t.Errorf("%v: %+v %v", tc.args, r, err)
 		}
@@ -28,7 +29,7 @@ func TestObjectCLIParse(t *testing.T) {
 		}
 	}
 	for _, args := range [][]string{{"open", "xggit://demo/git/blob/a?revv=dev"}, {"read", "xggit://git/diff/a?commit=C&old=A&new=B"}, {"file", "open", "abc", "--version", "index", "--rev", "HEAD"}, {"history", "latest", "--repo", "demo", "--repo", "other"}, {"ui", "state", "--lines", "1-3", "--selection"}, {"open", "xggit://ui/history/latest#L42"}, {"mark", "xggit://git/blob/a"}, {"read", "xggit://demo/git/head", "--repo", "other"}} {
-		if _, _, _, err := parseObject(args); err == nil {
+		if _, _, _, err := parseObjectWords(args); err == nil {
 			t.Errorf("accepted %v", args)
 		}
 	}
@@ -41,4 +42,8 @@ func TestCLIHelpOfflineAndOldContextRejected(t *testing.T) {
 	if runCLI(context.Background(), []string{"--context", "old", "status", "--json"}, nil, &out, &diag) == 0 || !strings.Contains(diag.String(), "context_removed") {
 		t.Fatal(diag.String())
 	}
+}
+
+func parseObjectWords(words []string) (options, automation.ObjectRequest, bool, error) {
+	return parseObject(parseInvocation(words))
 }

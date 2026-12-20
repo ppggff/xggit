@@ -1457,9 +1457,9 @@
       "reason": "H20：Tag以实际固定对象/名称匹配的已加载payload报告ready，避免把identity成功当正文成功；原固定文件逻辑保持。"
     },
     "internal/app/navigation_receipts.go:*App.consumeNavigationReceipt": {
-      "digest": "65c8a136c02b907989b47bd04207db4dd5cba46456283d008a1a44b29aa5eadf",
+      "digest": "8e32b35c59b8fc18770a5f964a20686a9c213d6b87bbb23c4a518b6053a99a11",
       "kind": "execution",
-      "reason": "H27：单提交最近访问从实际选择效果OID和当前已应用选择消费，覆盖搜索导航，不靠handler被调用或e.selection存在推断成功。 5b 显示：定位、范围和刷新回执仅能在连续前台选择下写入访问投影，后台完成仍保留原命令回执。 仓库恢复回执的最近仓库列表也校验刷新请求的前台资格。"
+      "reason": "真实历史、页面和仓库回执写入导航及最近访问。阅读成功只更新原访问快照，包括仍存活的后台条目，失败或等待回执不落入导航。"
     },
     "internal/app/navigator_recent.go:*App.openRecentPage": {
       "digest": "e11f27233120220dd02bafe46e6e169783cbfea52e9d0c2dd937de5c0b744782",
@@ -2102,9 +2102,9 @@
       "reason": "D2b2W: 实际目录收据补脱离所有者的名称/分组/收藏/执行profile标量，保存收据不以UI摘要代替实际字段。"
     },
     "internal/app/navigation_receipts.go:*App.prepareNavigationProjection": {
-      "digest": "f3b816de4c555b9d0ee8b2d5f6a5fdfe2bab2eaf0cde42743747bd90cd17a6a7",
+      "digest": "b8ccfb695dd9d31529c97b939cf4457a9bc352727eb017f0a995ed28068ce59f",
       "kind": "execution",
-      "reason": "D2b3: 来源已持正式lifecycle，删除旧ID专属导航兼容豁免；仍仅订阅实际收据，恢复不消费历史收据。"
+      "reason": "命令开始时捕获仓库、页面、完整阅读目标及该操作原访问快照。后台成功仅可更新仍属同一快照的条目。"
     },
     "internal/repocatalog/legacy.go:*Catalog.ImportLegacy": {
       "digest": "e4765fe020356497fac6c44df25546de5f954e7292ff79f3599937c0300a8611",
@@ -2302,9 +2302,9 @@
       "reason": "D2b2W: 准备和实际保存目标仅含目录/来源身份及真实字段标量；新来源无旧条目时保持明确未登记态。"
     },
     "internal/app/navigation_receipts.go:navigationRebuildOnly": {
-      "digest": "4cf85ead6b2277b788f77e0bb662ba85a1460aa0a860380055c973ba3ead5be1",
+      "digest": "89e0278d92a5eb5ba8feba6af35c426760b9925f64b2a54a3542b4b05f57d6b7",
       "kind": "execution",
-      "reason": "D2b2W: 目录Git配置重载只更新已有阅读投影，不追加访问轨迹/MRU；附带add打开仍消费真实导航事实。"
+      "reason": "页面正文的补读和重建回执只补齐原访问点。文件侧别和详情模式沿成功阅读回执更新当前访问点。"
     },
     "internal/app/ui_command_panel.go:*App.panelCommandArguments": {
       "digest": "289044df00e920936ccf486ade3a5bab4492bcfa4d8c79c123aa837736c07a27",
@@ -4708,8 +4708,8 @@
     },
     "internal/app/result_navigation.go:*App.openMatchedFile": {
       "kind": "execution",
-      "reason": "原搜索结果任务共用单文件加载与页面构造，校验行上下文后才请求激活。",
-      "digest": "ca21085d33baba1c96f01fad1f5b23b422734043d885f3e76ba405286f40abb2"
+      "reason": "搜索结果以已确定的版本和路径调用公共源码加载，在原命令内核对实际正文中的命中行才激活。",
+      "digest": "82cef0ce7e36e94335fbeabe0601f06ae702114bd83bb42c1286a5a9c08e93b2"
     },
     "internal/app/app.go:newPage": {
       "digest": "1b304b630a0ea6bbc58f89478e34aa9ee1fd04f12a5be76b3e229e4f844d3ad3",
@@ -4882,9 +4882,9 @@
       "reason": "H18: Worker uses blameread.Tokens; original snapshot or required command plan still binds guard/generation/Binding and distinct publish ports."
     },
     "internal/app/page_restore_read.go:*App.continueRestoredPageRead": {
-      "digest": "9cfa565b0738cc7091fd765b3bb634713b12f073c0cf2639e4674d8875424017",
+      "digest": "0620cfddfb21da031c0ed90c3612de6803bd01b916c7e8966bc80e8e498792fc",
       "kind": "lifecycle",
-      "reason": "Todo/comment phase A: Todo restored state requires no Git detail rebuild; original other page continuations remain."
+      "reason": "仅独立工作树源码直接恢复文件，工作树比较通过常规快照详情读取重建 Git 文件身份。其它标签继续沿原恢复合同，不重放命令。"
     },
     "internal/app/page_restore_read.go:*App.installRestoredPageRead": {
       "digest": "9446e72edf225bec20f318439d21e2007839ce1d2652f87f89f6b364d305799c",
@@ -11677,9 +11677,9 @@
       "reason": "Schedules historical location checks on the active worktree through lifecycle maintenance and the existing bound task worker. 5b 显示：原显示代次结束即重调度前台观察，继续尊重原退避；请求带原显示代次。"
     },
     "internal/app/external_observation.go:*App.readExternalPage": {
-      "digest": "b9494a3540001796ef43950385e3c2e021caf8996e55c91e46c109a6b8ec7df5",
+      "digest": "e87f0c1ba156ab9ab1e3fe7e4ebf5f1f925016c26fb664c492e57677bf3d51d4",
       "kind": "lifecycle",
-      "reason": "前台历史和工作区自动观察各自冻结页面快照、代次及执行绑定。工作区重验保留同页滚动，在文件读取出错时保留已交付详情。文件列表仍使用当前模式和目录展开。"
+      "reason": "外部变化后的工作树读取沿原页面所有权和显示校验。仅独立源码直接重读，比较从 Git 清单重建所选文件及旧路径。"
     },
     "internal/app/external_observation.go:*App.repositoryFreshness": {
       "digest": "637e80a9c855be30085a0715b1efdaac871796365943512301126d381d93a835",
@@ -12422,9 +12422,9 @@
       "reason": "选择请求由原页实例、来源、工作树、比较端点、正文和任务代次共同识别。相同工作树重新发现与切到后台允许继续；固定端点不随 HEAD 移动。"
     },
     "internal/app/navigation.go:*App.applyVisit": {
-      "digest": "3c0e67fdf3dfcf5b9a897da158d4fcce5540ea610e9aa6fe9abdb5792f5495e3",
+      "digest": "baf3277da11d973174e442a5d2620146cfbcff7851006fbd4bdc7502e62fd2be",
       "kind": "execution",
-      "reason": "在导航发布中恢复保存的目标，沿原快照读取路径安装，不重放动作或覆盖草稿。"
+      "reason": "沿正式导航回执还原访问目的地和阅读目标。同一比较页的模式、文件与正文位置来自该访问快照，保留输入与设置的原有所有权。"
     },
     "internal/app/navigation.go:*session.isWorktreeMain": {
       "digest": "077c7a4dbfe17cdb26a8fa89749dff4816937a2c5a5fe5164e1348ba3b63678a",
@@ -13283,8 +13283,8 @@
     },
     "internal/app/cli_ui_show.go:*App.cliShow": {
       "kind": "execution",
-      "digest": "c9e1f00a9386aca783864bce896b7f1cc64c7b3baf8f882101e1dd22009582c0",
-      "reason": "解析固定来源并核验仓库，沿 ui.show 提交定位，操作归共享作者。"
+      "digest": "5ac74570f25739a92867c8b3b4cd1145bd833f3b47592046d1a58dd88baf1874",
+      "reason": "保持原地址准入、权限和回执。Diff 行地址只可复用同一 Diff 坐标的在位跳转，源码预览不能代替它。"
     },
     "internal/app/cli_marks.go:*App.cliMarkSetAvailability": {
       "kind": "execution",
@@ -14043,8 +14043,8 @@
     },
     "internal/app/reading_target.go:*App.planReadingPosition": {
       "kind": "execution",
-      "reason": "新页和已有页共用源码行与 Diff 两侧映射，先核验正文坐标，未指定行时仅对齐请求侧别。",
-      "digest": "147ecf49de3c4b9ec1f7a39e1ddb32868051e2f0b8314ca6d3d8faae98c6ae72"
+      "reason": "和准入共用 Diff 行映射。源码行使用源码坐标，Diff 锚点须映射到接收页面的实际 Diff，成功才安排显示。",
+      "digest": "7d5ea288a8756614bcf142713620bb33858ee7b1341fc516cf4ae9fc90f535d3"
     },
     "internal/app/reading_target.go:readingPosition.install": {
       "kind": "execution",
@@ -14058,8 +14058,8 @@
     },
     "internal/app/cli_ui_show.go:readCLIShow": {
       "kind": "execution",
-      "digest": "5425d758ae0128b114cbc819f0bfa0116372913055ddb0759c47892c8db27404",
-      "reason": "在命令的绑定仓库中验证来源和行锚点，将文件解析与读取交给公共加载器，保留摘要和内容权限校验。"
+      "digest": "c1709969669b842981e28ddad2803c7c250ba1113ef649fa3c9b41e40db0c6b7",
+      "reason": "消费已核准地址解析出的文件和坐标类型。无相应 Diff 行时仅允许源码行定位，保留比较及侧别。交付前继续核对路径、版本、摘要及可变来源。"
     },
     "internal/app/collaboration_index.go:installReadingComment": {
       "kind": "execution",
@@ -14113,8 +14113,8 @@
     },
     "internal/app/reading_target.go:*App.openPreparedReading": {
       "kind": "execution",
-      "reason": "由原命令等待复用页并复核目标及内容，确认激活后登记真实到达页；只为新页安装候选正文。",
-      "digest": "abac96c3ddcca19a6b76644a17bb212fed347f635ac89a591255a8d5641b2f99"
+      "reason": "按已验证坐标在新页或复用页定位。新页的源码定位切到源码预览，沿原导航发布，保留比较目标和侧别。",
+      "digest": "bc260e9791fef2b9461d933f09f09ca21a9df31e64f3ba963a126027b447db5e"
     },
     "internal/viewui/text.go:ToolbarRow": {
       "kind": "component",

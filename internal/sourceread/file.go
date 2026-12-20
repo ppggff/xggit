@@ -165,6 +165,7 @@ func comparisonFile(ctx context.Context, repo *gitread.Repo, c gitread.Compariso
 	}
 	r.Path, r.Side, r.Version, r.Object = path, side, rev, b.object
 	r.Line, r.EndLine = start, end
+	r.Reading = &ReadingFile{File: f, SourceOnly: !found || r.Old == r.New || f.Status == "?", fingerprint: t.Expected}
 	if err := t.projectFileLines(&r, lines, start, end, around); err != nil {
 		return r, err
 	}
@@ -178,6 +179,7 @@ func comparisonFile(ctx context.Context, repo *gitread.Repo, c gitread.Compariso
 			old, new, side = rev, rev, "new"
 		}
 		r.RootRef = lineReference(f.Path, side, old, new, rev, hash, start, end)
+		r.RootRef.Target.SourceLine = !t.RequiresDiffLine()
 	}
 	return r, nil
 }
@@ -230,6 +232,7 @@ func patchFile(ctx context.Context, repo *gitread.Repo, c gitread.Comparison, t 
 		return r, err
 	}
 	r.Path = f.Path
+	r.Reading = &ReadingFile{File: f, fingerprint: t.Expected}
 	if t.PagePatch {
 		r.PatchData = data
 		t.Patch, t.PagePatch = false, false
@@ -251,6 +254,35 @@ func patchFile(ctx context.Context, repo *gitread.Repo, c gitread.Comparison, t 
 	t.Patch = false
 	r.FileRef = &Reference{Target: t}
 	return r, nil
+}
+
+// ValidateReading compares the complete mutable file identity after the
+// reader has built its payload. The unchanged old side alone cannot verify
+// a patch against a concurrently modified index or working tree.
+func (r Result) ValidateReading(ctx context.Context, repo *gitread.Repo) error {
+	if r.Scope == "" || r.Reading == nil || r.Reading.fingerprint == "" {
+		return nil
+	}
+	if repo.Location() != r.Worktree || repo.Head != r.Head {
+		return problem{"source_changed"}
+	}
+	c := gitread.Comparison{Old: r.Old, New: r.New, Scope: r.Scope}
+	files, err := changedFiles(ctx, repo, c)
+	if err != nil {
+		return err
+	}
+	f, found, err := selectFile(files, r.Reading.File.Path)
+	if err != nil || !found || f.Path != r.Reading.File.Path {
+		return problem{"source_changed"}
+	}
+	actual, err := fingerprint(ctx, repo, r, f)
+	if err != nil {
+		return err
+	}
+	if actual != r.Reading.fingerprint {
+		return problem{"source_changed"}
+	}
+	return verifyHead(ctx, repo)
 }
 
 func versionFile(ctx context.Context, repo *gitread.Repo, t Target, around int) (Result, error) {
@@ -299,11 +331,13 @@ func versionFile(ctx context.Context, repo *gitread.Repo, t Target, around int) 
 		t.Worktree = repo.Location()
 		if hash := lineHash(lines, t.Start, t.End); hash != "" {
 			r.RootRef = lineReference(t.Path, "new", rev, rev, rev, hash, t.Start, t.End)
+			r.RootRef.Target.SourceLine = true
 		}
 	} else {
 		t.Expected, t.Worktree = fp, repo.Location()
 	}
 	r.FileRef = &Reference{Target: t}
+	r.Reading = &ReadingFile{File: gitread.File{Path: t.Path, OldPath: t.Path}, SourceOnly: true}
 	return r, nil
 }
 

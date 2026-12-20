@@ -32,12 +32,16 @@ type options struct {
 	bodyFile                      string
 }
 
-func parseArgs(args []string) (options, error) {
-	var o options
+func parseArgs(invocation cliInvocation) (options, error) {
+	o := invocation.connectionOptions()
+	o.words = invocation.words
+	o.json = invocation.has("--json")
+	if invocation.err != nil {
+		return o, invocation.err
+	}
 	var repo, ref, cursor string
-	for len(args) > 0 {
-		arg := args[0]
-		args = args[1:]
+	for _, option := range invocation.options {
+		arg, value := option.name, option.value
 		switch arg {
 		case "-h", "--help":
 			o.help = true
@@ -50,7 +54,7 @@ func parseArgs(args []string) (options, error) {
 		case "--patch":
 			o.gitOptions, o.git.Patch = true, true
 		case "--repo", "--at-ref", "--cursor", "--parent":
-			if len(args) == 0 || args[0] == "" || strings.HasPrefix(args[0], "--") {
+			if value == "" {
 				return o, fmt.Errorf("missing argument for %s", arg)
 			}
 			switch arg {
@@ -58,7 +62,7 @@ func parseArgs(args []string) (options, error) {
 				if repo != "" {
 					return o, errors.New("duplicate --repo")
 				}
-				repo = args[0]
+				repo = value
 				if repo == "." {
 					var err error
 					repo, err = os.Getwd()
@@ -67,104 +71,70 @@ func parseArgs(args []string) (options, error) {
 					}
 				}
 			case "--at-ref":
-				ref = args[0]
+				ref = value
 			case "--cursor":
-				cursor = args[0]
+				cursor = value
 			case "--parent":
-				o.todo.Parent = args[0]
+				o.todo.Parent = value
 			}
-			args = args[1:]
 		case "--around", "--commit", "--old", "--new", "--version", "--scope", "--worktree", "--path", "--side", "--lines":
-			if len(args) == 0 || args[0] == "" || strings.HasPrefix(args[0], "--") {
+			if value == "" {
 				return o, fmt.Errorf("missing argument for %s", arg)
 			}
-			if err := o.sourceOption(arg, args[0]); err != nil {
+			if err := o.sourceOption(arg, value); err != nil {
 				return o, err
 			}
-			args = args[1:]
 		case "--wait":
 			o.wait = true
 		case "--no-wait":
 			o.noWait = true
 		case "--expr", "--join":
-			if len(args) == 0 || args[0] == "" || strings.HasPrefix(args[0], "--") {
+			if value == "" {
 				return o, usageError("missing " + arg + " value")
 			}
 			if arg == "--expr" && o.expr == nil {
-				v := args[0]
+				v := value
 				o.expr = &v
 			} else if arg == "--join" && o.join == "" {
-				o.join = strings.ToLower(args[0])
+				o.join = strings.ToLower(value)
 			} else {
 				return o, usageError("duplicate " + arg)
 			}
-			args = args[1:]
 		case "--mentions-me":
 			o.todoOptions, o.todo.MentionsMe = true, true
 		case "--item":
-			if len(args) == 0 || args[0] == "" || strings.HasPrefix(args[0], "--") {
+			if value == "" {
 				return o, usageError("missing value for --item")
 			}
 			if len(o.words) != 0 && o.words[0] == "ui" || o.uiOptions {
-				if err := o.uiOption(arg, args[0]); err != nil {
+				if err := o.uiOption(arg, value); err != nil {
 					return o, err
 				}
-			} else if err := o.todoOption(arg, args[0]); err != nil {
+			} else if err := o.todoOption(arg, value); err != nil {
 				return o, err
 			}
-			args = args[1:]
 		case "--excerpt":
 			if err := o.todoOption(arg, ""); err != nil {
 				return o, err
 			}
 		case "--include", "--page", "--if-view", "--at", "--label", "--group", "--revision":
-			if len(args) == 0 || strings.HasPrefix(args[0], "--") {
-				return o, fmt.Errorf("missing argument for %s", arg)
-			}
-			if err := o.uiOption(arg, args[0]); err != nil {
+			if err := o.uiOption(arg, value); err != nil {
 				return o, err
 			}
-			args = args[1:]
 		case "--query":
-			if len(args) == 0 {
-				return o, usageError("missing value for --query")
-			}
-			query := args[0]
-			o.query, args = &query, args[1:]
+			o.query = &value
 		case "--type", "--status", "--limit", "--since", "--if-revision", "--mention", "--title", "--body-file", "--body", "--request-key":
-			if len(args) == 0 || strings.HasPrefix(args[0], "--") {
-				return o, fmt.Errorf("missing argument for %s", arg)
-			}
-			if err := o.todoOption(arg, args[0]); err != nil {
+			if err := o.todoOption(arg, value); err != nil {
 				return o, err
 			}
-			args = args[1:]
 		case "--add-item", "--remove-item", "--move-item", "--edit-item", "--note", "--position":
-			if len(args) == 0 || strings.HasPrefix(args[0], "--") {
-				return o, fmt.Errorf("missing argument for %s", arg)
-			}
-			if err := o.todoOption(arg, args[0]); err != nil {
+			if err := o.todoOption(arg, value); err != nil {
 				return o, err
 			}
-			args = args[1:]
 		case "--instance", "--state-dir":
-			if len(args) == 0 || strings.HasPrefix(args[0], "--") {
-				return o, fmt.Errorf("missing argument for %s", arg)
-			}
-			value := args[0]
-			args = args[1:]
-			switch arg {
-			case "--instance":
-				o.instance = value
-			case "--state-dir":
-				o.directory = value
-
-			}
+			// Already resolved from the shared invocation.
 		default:
-			if strings.HasPrefix(arg, "-") {
-				return o, fmt.Errorf("unknown option %s", arg)
-			}
-			o.words = append(o.words, arg)
+			return o, fmt.Errorf("unknown option %s", arg)
 		}
 	}
 	if len(o.words) == 1 && o.words[0] == "help" {
@@ -292,8 +262,8 @@ func main() {
 	os.Exit(runCLI(ctx, os.Args[1:], os.Stdin, os.Stdout, os.Stderr))
 }
 
-func runTyped(ctx context.Context, args []string, input io.Reader, output, diagnostic io.Writer) int {
-	o, err := parseArgs(args)
+func runTyped(ctx context.Context, invocation cliInvocation, input io.Reader, output, diagnostic io.Writer) int {
+	o, err := parseArgs(invocation)
 	if err != nil {
 		return reportError(diagnostic, o.json, usageError(err.Error()), nil)
 	}

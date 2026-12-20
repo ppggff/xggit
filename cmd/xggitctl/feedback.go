@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"io"
 	"slices"
-	"strings"
 
 	"xggit/internal/automation"
 )
@@ -28,41 +27,32 @@ Example  xggitctl feedback send missing --intent 'Filter by author' --problem 'C
 `
 }
 
-func runFeedback(ctx context.Context, args []string, out, diag io.Writer) int {
-	asJSON := slices.Contains(args, "--json")
-	fail := func(err error) int { return reportError(diag, asJSON, err, nil) }
+func runFeedback(ctx context.Context, invocation cliInvocation, out, diag io.Writer) int {
+	fail := func(err error) int { return reportError(diag, invocation.has("--json"), err, nil) }
+	if invocation.err != nil {
+		return fail(usageError(invocation.err.Error()))
+	}
 	var f automation.Feedback
-	var o options
-	var words []string
+	o, words := invocation.connectionOptions(), invocation.words
 	lang := ""
-	fields := map[string]*string{"--state-dir": &o.directory, "--instance": &o.instance, "--lang": &lang, "--call": &f.CallID, "--command": &f.Command, "--intent": &f.Intent, "--expected": &f.Expected, "--problem": &f.Problem, "--outcome": &f.Outcome}
-	help := false
-	for i := 0; i < len(args); i++ {
-		k := args[i]
-		switch k {
-		case "--json":
-			continue
-		case "--help", "-h":
-			help = true
+	fields := map[string]*string{"--lang": &lang, "--call": &f.CallID, "--command": &f.Command, "--intent": &f.Intent, "--expected": &f.Expected, "--problem": &f.Problem, "--outcome": &f.Outcome}
+	for _, option := range invocation.options {
+		switch option.name {
+		case "--json", "--help", "--state-dir", "--instance":
 			continue
 		}
-		if !strings.HasPrefix(k, "-") {
-			words = append(words, k)
-			continue
-		}
-		dest := fields[k]
-		i++
-		if dest == nil || *dest != "" || i >= len(args) || args[i] == "" || strings.HasPrefix(args[i], "--") {
+		dest := fields[option.name]
+		if dest == nil || *dest != "" || option.value == "" {
 			return fail(usageError("invalid feedback option; see feedback --help"))
 		}
-		*dest = args[i]
+		*dest = option.value
 	}
 	if lang == "" {
 		lang = cliLanguage()
 	} else if lang != "zh" && lang != "en" {
 		return fail(usageError("expected --lang zh or en"))
 	}
-	if help || slices.Equal(words, []string{"feedback", "help"}) || slices.Equal(words, []string{"feedback"}) {
+	if invocation.has("--help") || slices.Equal(words, []string{"feedback", "help"}) || slices.Equal(words, []string{"feedback"}) {
 		fmt.Fprint(out, feedbackHelp(lang))
 		return 0
 	}

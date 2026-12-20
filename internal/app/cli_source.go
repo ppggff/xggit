@@ -292,6 +292,7 @@ func (a *App) cliSourceTarget(req automation.Request) (sourceread.Target, string
 		target = ref.reference.Target
 		if ref.reference.Anchor.Kind != "" {
 			target = cliAnchorTarget(ref.reference.Anchor)
+			target.SourceLine = ref.reference.Target.SourceLine
 		}
 	} else {
 		scope := cliTodoScope{instance: req.Instance, spaces: map[string]bool{repo: true},

@@ -28,6 +28,9 @@ type Target struct {
 	FixedVersion string
 	SourceDigest string
 	PinLine      bool
+	// An anchor emitted by a file read can be positioned in source.
+	// Diff selection and discussion anchors require the original Diff row.
+	SourceLine bool
 	// Optional bounded projection of a whole file. Never affects a fixed line anchor.
 	LineOffset, LineLimit     int
 	LineByteOffset, PageBytes int
@@ -35,9 +38,22 @@ type Target struct {
 	PagePatch bool
 }
 
+func (t Target) RequiresDiffLine() bool {
+	a := t.Anchor
+	return a.Kind == "line" && !t.SourceLine && (a.Old != a.New || a.Worktree != "")
+}
+
 type Reference struct {
 	Target Target
 	Anchor collaboration.Anchor // only verified fixed locations can be published
+}
+
+// ReadingFile carries the resolved file identity into a later UI open. A
+// source-only file uses source line coordinates even inside a change list.
+type ReadingFile struct {
+	File        gitread.File
+	SourceOnly  bool
+	fingerprint string
 }
 
 type Result struct {
@@ -74,6 +90,8 @@ type Result struct {
 	NextPage       TextPage   `json:"-"`
 	RootRef        *Reference `json:"-"`
 	FileRef        *Reference `json:"-"`
+
+	Reading *ReadingFile `json:"-"`
 }
 
 type Line struct {

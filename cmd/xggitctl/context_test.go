@@ -82,7 +82,7 @@ func TestCLIUIOperationExitStatus(t *testing.T) {
 					args = append(args, "--wait")
 				}
 				var out, diagnostic bytes.Buffer
-				if exit := runTyped(context.Background(), args, strings.NewReader(""), &out, &diagnostic); exit != tc.exit {
+				if exit := runTyped(context.Background(), parseInvocation(args), strings.NewReader(""), &out, &diagnostic); exit != tc.exit {
 					t.Fatalf("exit %d stdout=%s stderr=%s", exit, &out, &diagnostic)
 				}
 				if tc.exit == 0 {

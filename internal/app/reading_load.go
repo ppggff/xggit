@@ -22,9 +22,9 @@ type readingLoad struct {
 }
 
 type readingPolicy struct {
+	file          gitread.File
 	sourceVersion string
-	address       bool
-	oldAddress    bool
+	listOnly      bool
 }
 
 func (t readingTarget) fileRequest(mode int, strict bool) detailread.FileRequest {
@@ -43,48 +43,39 @@ func (t readingTarget) listRequest(mode int) detailread.FilesRequest {
 }
 
 func (l *readingLoad) prepare(ctx context.Context, reader fileContentReader, repo *gitread.Repo, policy readingPolicy) error {
-	c := l.comparison
-	source := l.singlePath != "" && (c.Old == "" || c.Old == c.New || policy.address && l.scope == "untracked")
-	if source {
-		l.mode = 1
-	}
-	if !source || !policy.address {
-		req := l.listRequest(l.mode)
-		req.WithoutStatistics, req.OldSide = policy.address, policy.oldAddress
-		req.ListOnly = policy.address && l.singlePath == ""
-		read := reader.readSelection(ctx, repo, detailread.Selection{Changes: &req}, l.fileRequest(l.mode, true))
-		if read.failure != nil {
-			return read.failure
-		}
-		if read.contentError != nil {
-			return read.contentError
-		}
-		l.files, l.chosen, l.content = read.selection.Files, read.selection.File, read.content
-		if l.singlePath != "" && l.chosen.Path == "" {
-			if !policy.address || policy.sourceVersion == "" {
-				return fmt.Errorf("页面目标已变化，请重新选择")
-			}
-			source = true
-		}
-	}
-	if source && policy.address {
+	if policy.sourceVersion != "" {
 		l.mode = 1
 		l.readingTarget = readingTarget{comparison: gitread.Comparison{Old: policy.sourceVersion, New: policy.sourceVersion}, singlePath: l.singlePath}
-		l.chosen = gitread.File{Path: l.singlePath, OldPath: l.singlePath}
+		policy.file = gitread.File{Path: l.singlePath, OldPath: l.singlePath}
+	}
+	selection := detailread.Selection{File: policy.file}
+	if policy.file.Path == "" {
+		c := l.comparison
+		if l.singlePath != "" && (c.Old == "" || c.Old == c.New) {
+			l.mode = 1
+		}
+		req := l.listRequest(l.mode)
+		req.WithoutStatistics, req.ListOnly = policy.listOnly, policy.listOnly
+		selection.Changes = &req
+	}
+	read := reader.readSelection(ctx, repo, selection, l.fileRequest(l.mode, true))
+	if read.failure != nil {
+		return read.failure
+	}
+	if read.contentError != nil {
+		return read.contentError
+	}
+	l.files, l.chosen, l.content = read.selection.Files, read.selection.File, read.content
+	if policy.file.Path != "" {
 		l.files = []gitread.File{l.chosen}
-		read := reader.readSelection(ctx, repo, detailread.Selection{File: l.chosen}, l.fileRequest(l.mode, true))
-		if read.failure != nil {
-			return read.failure
-		}
-		if read.contentError != nil {
-			return read.contentError
-		}
-		l.content = read.content
 	}
 	if l.singlePath != "" {
+		if l.chosen.Path == "" {
+			return fmt.Errorf("页面目标已变化，请重新选择")
+		}
 		l.singlePath = l.chosen.Path
 	}
-	if l.mode != 1 || !policy.address {
+	if policy.sourceVersion == "" {
 		l.endpoints = readFixedEndpoints(ctx, repo, l.comparison, l.commit)
 	}
 	return ctx.Err()

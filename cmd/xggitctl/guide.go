@@ -27,20 +27,23 @@ func cliLanguage() string {
 }
 
 // Help and guide are available before discovery, including after a failed SSH login.
-func runGuide(args []string, help bool, out, diag io.Writer) int {
-	fail := func(err error) int { return reportError(diag, slices.Contains(args, "--json"), err, nil) }
-	var rest []string
+func runGuide(invocation cliInvocation, help bool, out, diag io.Writer) int {
+	fail := func(err error) int { return reportError(diag, invocation.has("--json"), err, nil) }
+	if invocation.err != nil {
+		return fail(usageError(invocation.err.Error()))
+	}
+	options := invocation.options
+	invocation.options = nil
 	lang := ""
-	for i := 0; i < len(args); i++ {
-		if args[i] != "--lang" {
-			rest = append(rest, args[i])
+	for _, option := range options {
+		if option.name != "--lang" {
+			invocation.options = append(invocation.options, option)
 			continue
 		}
-		i++
-		if lang != "" || i >= len(args) || (args[i] != "en" && args[i] != "zh") {
+		if lang != "" || option.value != "en" && option.value != "zh" {
 			return fail(usageError("expected --lang en or --lang zh"))
 		}
-		lang = args[i]
+		lang = option.value
 	}
 	if lang == "" {
 		lang = cliLanguage()
@@ -51,7 +54,7 @@ func runGuide(args []string, help bool, out, diag io.Writer) int {
 		}
 		return 0
 	}
-	o, err := parseArgs(rest)
+	o, err := parseArgs(invocation)
 	if err != nil {
 		return fail(usageError(err.Error()))
 	}

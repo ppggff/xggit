@@ -3,7 +3,6 @@ package main
 import (
 	"context"
 	"io"
-	"slices"
 	"strings"
 	"time"
 
@@ -19,33 +18,11 @@ type usageDiagnostic struct {
 	start    time.Time
 }
 
-func beginUsage(args, command []string, diag io.Writer) *usageDiagnostic {
-	var opts options
-	for i := 0; i < len(args); i++ {
-		key := args[i]
-		if key == "--" {
-			args = args[:i]
-			break
-		}
-		if key != "--state-dir" && key != "--instance" {
-			continue
-		}
-		i++
-		if i >= len(args) || args[i] == "" || strings.HasPrefix(args[i], "--") {
-			return nil
-		}
-		if key == "--instance" {
-			if opts.instance != "" {
-				return nil
-			}
-			opts.instance = args[i]
-		} else {
-			if opts.directory != "" {
-				return nil
-			}
-			opts.directory = args[i]
-		}
+func beginUsage(invocation cliInvocation, diag io.Writer) *usageDiagnostic {
+	if invocation.invalidConnection {
+		return nil
 	}
+	opts, command := invocation.connectionOptions(), invocation.words
 	dir, err := cliDirectory(opts)
 	if err != nil {
 		return nil
@@ -59,7 +36,7 @@ func beginUsage(args, command []string, diag io.Writer) *usageDiagnostic {
 	if name == "unknown" {
 		name = automation.UsageCommand(command[0])
 	}
-	event := automation.UsageEvent{Command: name, All: slices.Contains(args, "--all"), JSON: slices.Contains(args, "--json"), Cursor: slices.Contains(args, "--cursor"), Guarded: slices.Contains(args, "--if-view") || slices.Contains(args, "--if-selection")}
+	event := automation.UsageEvent{Command: name, All: invocation.has("--all"), JSON: invocation.has("--json"), Cursor: invocation.has("--cursor"), Guarded: invocation.has("--if-view") || invocation.has("--if-selection")}
 	if d.UsageEpoch != "" {
 		event.CallID = automation.NewCallID()
 	}
@@ -68,7 +45,7 @@ func beginUsage(args, command []string, diag io.Writer) *usageDiagnostic {
 		if name == "compare" {
 			start = 1
 		}
-		if len(command) >= start+2 && !strings.HasPrefix(command[start], "--") {
+		if len(command) >= start+2 {
 			event.Comparison = "revisions"
 			switch command[start] + " " + command[start+1] {
 			case "HEAD INDEX", "HEAD WORKTREE", "INDEX WORKTREE":
