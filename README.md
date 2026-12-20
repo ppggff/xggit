@@ -10,6 +10,8 @@ The screenshots follow [a real PostgreSQL change](https://github.com/postgres/po
 
 The current release supports **Apple Silicon** and requires **macOS 13 Ventura or later**.
 
+For local repositories, use a Git executable that supports `--no-lazy-fetch` to keep reads from downloading missing objects. Upstream Git 2.45 and later provide this option. Choose the Git executable in **Settings** if needed.
+
 ### Homebrew
 
 ```sh
@@ -39,6 +41,8 @@ Use **+ → New…** or `⌘O` to browse local folders or switch to a saved SSH 
 ## Open a repository over SSH
 
 xggit uses the OpenSSH configuration on your Mac and connects without prompts. If you already have a working public key login, use the same host or SSH alias in **Open SSH repository**.
+
+Git runs on the SSH host and needs the same `--no-lazy-fetch` support. Choose a compatible remote Git executable in the connection settings if the default Git on that host is older.
 
 1. On the Mac running xggit, use an existing SSH key or create a dedicated Ed25519 key with a passphrase. For a new key, choose a filename you have not used before.
 

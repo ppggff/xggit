@@ -101,6 +101,36 @@ func TestConfiguredExecutorCoversNormalStreamAndPatchExport(t *testing.T) {
 		t.Fatal("configured executable not recorded in detailed diagnostics")
 	}
 }
+func TestGitProbeRejectsMissingReadOnlyCapabilityBeforeOpen(t *testing.T) {
+	dir, _ := fixture(t)
+	wrapper := filepath.Join(t.TempDir(), "older-git")
+	script := `#!/bin/sh
+for option; do
+    if [ "$option" = "--no-lazy-fetch" ]; then
+        echo "unknown option: --no-lazy-fetch" >&2
+        exit 129
+    fi
+done
+echo "git version 2.34.1"
+`
+	if err := os.WriteFile(wrapper, []byte(script), 0700); err != nil {
+		t.Fatal(err)
+	}
+	check := func(err error) {
+		t.Helper()
+		if !errors.Is(err, ErrGitUnavailable) || !errors.Is(err, ErrGitNoLazyFetch) {
+			t.Fatalf("want actionable read-only capability error, got %v", err)
+		}
+	}
+	_, err := ProbeExecutable(t.Context(), wrapper)
+	check(err)
+	repo, err := Open(WithExecutor(t.Context(), Executor{Path: wrapper}), dir)
+	check(err)
+	if repo != nil {
+		t.Fatal("opened repository without the required guard")
+	}
+}
+
 func TestExecutorValidationCancellationAndLimits(t *testing.T) {
 	for _, value := range []string{"relative/git", "git --help", "/tmp/git\n--exec-path", "\x00"} {
 		if _, err := NormalizeExecutable(value); err == nil {

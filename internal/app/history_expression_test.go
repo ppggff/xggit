@@ -368,7 +368,7 @@ func TestHistoryAppendKeepsDisjunctionAcrossNativeAndCLI(t *testing.T) {
 	}
 }
 
-func TestLegacyGitDateFilterThroughHistoryCommand(t *testing.T) {
+func TestHistoryDateFallbackThroughHistoryCommand(t *testing.T) {
 	a, p, wait := readingFixture(t)
 	days := []string{"12", "10", "13"}
 	ids := make([]string, 0, len(days))
@@ -403,6 +403,54 @@ done
 	readRun(t, a, wait, "history.load", uiCommandArgs{Mode: "next"})
 	if len(p.commits) != 2 || p.commits[1].OID != ids[0] || p.more {
 		t.Fatal("second date page omitted the newer ancestor", p.commits, p.more)
+	}
+}
+
+func TestFollowedFileHistoryDateFiltersKeepPreRenameMatch(t *testing.T) {
+	for _, tc := range []struct {
+		name, root, rename, tip, since, until string
+	}{
+		{"since", "13", "10", "14", "2026-01-12T00:00:00Z", ""},
+		{"until", "12", "15", "13", "", "2026-01-14T23:59:59Z"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			a, p, wait := readingFixture(t)
+			dir := p.repo.Path
+			commit := func(day, message string) {
+				t.Helper()
+				stamp := "2026-01-" + day + "T12:00:00Z"
+				t.Setenv("GIT_AUTHOR_DATE", stamp)
+				t.Setenv("GIT_COMMITTER_DATE", stamp)
+				creationGit(t, dir, "commit", "-m", message)
+			}
+			write := func(name, text string) {
+				t.Helper()
+				if err := os.WriteFile(filepath.Join(dir, name), []byte(text), 0600); err != nil {
+					t.Fatal(err)
+				}
+			}
+			write("before.txt", "first content\n")
+			creationGit(t, dir, "add", "before.txt")
+			commit(tc.root, "Before rename")
+			first := recentTagGit(t, a, "rev-parse", "HEAD")
+			creationGit(t, dir, "mv", "before.txt", "after.txt")
+			commit(tc.rename, "Rename")
+			write("after.txt", "later content\n")
+			creationGit(t, dir, "add", "after.txt")
+			commit(tc.tip, "After rename")
+			tip := recentTagGit(t, a, "rev-parse", "HEAD")
+			readRun(t, a, wait, "file.history", uiCommandArgs{Revision: tip, Path: "after.txt"})
+			readRun(t, a, wait, "file.history.configure", uiCommandArgs{Follow: uiBool(true)})
+			file := a.current().current()
+			if !file.query.Follow || len(file.commits) != 3 {
+				t.Fatal("fixture must follow the rename", file.query, file.commits)
+			}
+			readRun(t, a, wait, "history.filter.add", uiCommandArgs{Path: "after.txt", Since: tc.since, Until: tc.until})
+			if len(file.commits) != 2 || file.commits[0].OID != tip || file.commits[1].OID != first ||
+				file.historyIndex.Position(first) != 1 {
+				t.Fatal("date filter removed a commit reached through the rename", file.commits)
+			}
+		})
 	}
 }
 

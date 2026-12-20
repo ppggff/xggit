@@ -314,6 +314,63 @@ func TestCLIHistoryReplacementAndAccess(t *testing.T) {
 	}
 }
 
+func TestCLILocateReceiptExpiresBeforeUnloadedTargetIsRevealed(t *testing.T) {
+	a, p, wait, req, _ := cliUIFixture(t)
+	a.prefs.HistoryBatch, a.prefs.AutoHistoryLimit = 1, 0
+	readRun(t, a, wait, "history.filters.clear", uiCommandArgs{})
+	readRun(t, a, wait, "todo.open", uiCommandArgs{})
+	other := a.current().current()
+	readRun(t, a, wait, "page.activate", uiCommandArgs{Page: p.id})
+	queue := make(chan func(), 32)
+	a.uiPost = func(fn func()) { queue <- fn }
+	t.Cleanup(a.stopHistoryWake)
+	wait = waitReadQueue(a, queue, t)
+	readRun(t, a, wait, "history.find", uiCommandArgs{Mode: "locate", Query: uiText("Reading Fixture")})
+	deadline := time.After(8 * time.Second)
+	for cliLocateStatus(p) == "running" {
+		select {
+		case fn := <-queue:
+			fn()
+		case <-deadline:
+			t.Fatal("match scan did not finish")
+		}
+	}
+	if !p.scan.ready || len(p.scan.hits) != 2 || len(p.commits) != 1 || p.historyFind.Current != "" {
+		t.Fatal("need two known matches with one visible commit")
+	}
+	req.Local, req.Grant, req.Author = true, "", ""
+	var view cliUIView
+	data := cliUICall(t, a, req, "state", automation.UIRequest{Include: []string{"find"}}, "")
+	if err := json.Unmarshal(data, &view); err != nil || view.Find == nil {
+		t.Fatalf("missing locate state: %s, %v", data, err)
+	}
+	op := automation.NewCallID()
+	data = cliUICall(t, a, req, "find", automation.UIRequest{
+		Operation: op, View: view.Find.ViewToken, Find: &automation.UIFindRequest{Action: "previous"},
+	}, "")
+	var pending cliUIFindView
+	oldest := p.scan.hits[1].id
+	if err := json.Unmarshal(data, &pending); err != nil || pending.Status != "running" ||
+		pending.Target != nil || p.scan.pending != oldest || !p.scan.task.busy {
+		t.Fatalf("unloaded jump installed prematurely: %s, %v", data, err)
+	}
+	var deliver func()
+	select {
+	case deliver = <-queue:
+	case <-deadline:
+		t.Fatal("target callback did not arrive")
+	}
+	reveal, selection := p.historyRevealSerial, historySelectionToken(p)
+	readRun(t, a, wait, "page.activate", uiCommandArgs{Page: other.id})
+	readRun(t, a, wait, "page.activate", uiCommandArgs{Page: p.id})
+	deliver()
+	cliUICall(t, a, req, "find.result", automation.UIRequest{Operation: op}, "view_changed")
+	if p.historyFind.Current != "" || p.scan.pending != "" || len(p.commits) != 1 ||
+		p.historyRevealSerial != reveal || historySelectionToken(p) != selection {
+		t.Fatal("stale jump changed the applied hit, history window or selection")
+	}
+}
+
 func TestCLIHistoryStepWaitsForFullList(t *testing.T) {
 	a, p, wait, req, _ := cliUIFixture(t)
 	a.prefs.HistoryBatch = 1

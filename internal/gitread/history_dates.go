@@ -6,11 +6,17 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"math"
 	"strconv"
 	"strings"
 )
 
 func (r *Repo) needsHistoryDateFallback(ctx context.Context, q Query) bool {
+	if q.Follow && q.Path != "" && (q.Since != "" || q.Until != "") {
+		// Applying either bound in Git can skip a rename that is needed
+		// to find later matches under the former name.
+		return true
+	}
 	if q.Since == "" {
 		return false
 	}
@@ -32,19 +38,34 @@ func (r *Repo) needsHistoryDateFallback(ctx context.Context, q Query) bool {
 	return !ok || !hasMinor || majorErr != nil || minorErr != nil || major < 2 || major == 2 && minor < 37
 }
 
-func (r *Repo) datedHistoryIDs(ctx context.Context, q Query) ([]string, error) {
+func (r *Repo) historyDateBound(ctx context.Context, option, input, prefix string, unbounded int64) (int64, error) {
+	if input == "" {
+		return unbounded, nil
+	}
 	// Ask the bound Git to normalize the date (including approximate dates
 	// and its timezone). rev-parse does not traverse or prune the history.
-	value, err := run(ctx, r.Path, 4096, "rev-parse", "--since="+q.Since)
+	value, err := run(ctx, r.Path, 4096, "rev-parse", option+input)
+	if err != nil {
+		return 0, err
+	}
+	stamp, ok := strings.CutPrefix(strings.TrimSpace(string(value)), prefix)
+	bound, err := strconv.ParseInt(stamp, 10, 64)
+	if !ok || err != nil {
+		return 0, fmt.Errorf("历史日期范围格式错误")
+	}
+	return bound, nil
+}
+
+func (r *Repo) datedHistoryIDs(ctx context.Context, q Query) ([]string, error) {
+	since, err := r.historyDateBound(ctx, "--since=", q.Since, "--max-age=", math.MinInt64)
 	if err != nil {
 		return nil, err
 	}
-	stamp, ok := strings.CutPrefix(strings.TrimSpace(string(value)), "--max-age=")
-	since, err := strconv.ParseInt(stamp, 10, 64)
-	if !ok || err != nil {
-		return nil, fmt.Errorf("历史日期下界格式错误")
+	until, err := r.historyDateBound(ctx, "--until=", q.Until, "--min-age=", math.MaxInt64)
+	if err != nil {
+		return nil, err
 	}
-	q.Since = ""
+	q.Since, q.Until = "", ""
 	args, err := historyArgs(q, "%H%x09%ct", false)
 	if err != nil {
 		return nil, err
@@ -63,7 +84,7 @@ func (r *Repo) datedHistoryIDs(ctx context.Context, q Query) ([]string, error) {
 			if !ok || !validOID(id) || err != nil {
 				return fmt.Errorf("历史日期记录格式错误")
 			}
-			if committed >= since {
+			if committed >= since && committed <= until {
 				ids = append(ids, string(id))
 			}
 		}

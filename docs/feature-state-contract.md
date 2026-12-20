@@ -80,7 +80,7 @@ HEAD 驱动的工作区比较仍按工作树、范围、模式、路径及侧别
 
 历史操作回包的 `mode` 取自当前页面，`scope` 区分 filter、locate、background。定位期间筛选的 `matchCount` 属于 filter，`locateStatus` 说明关联定位扫描的状态。使用 `--wait` 时等待关联扫描结束，定位命中数从 `search.locate.matchCount` 读取。筛选取消时 `search.filter.status=canceled`，`canRetry` 反映实际可用性。原生 `historySearch.stopped` 与 `failure` 区分取消和错误。
 
-行高亮和正文预览由页面的当前查询派生，初始为空，切换文件不变，切页独立，条件或索引变化即失效。重启按工作区条件重算，不保存预览、命中集合或任务，不重放移动和重试。沿用既有历史命令，无新增偏好。
+行高亮和正文预览由页面的当前查询派生，初始为空，切换文件不变，切页独立，条件或索引变化即失效。当前命中只在目标行可以显示时更新。未安装的跳转与 CLI 回执绑定原前台选择，切页返回仍使旧请求失效。重启按工作区条件重算，不保存预览、命中集合或任务，不重放移动和重试。沿用既有历史命令，无新增偏好。
 
 本机 `history list --expr` 读取独立 Git 结果，无页面状态。日期查询以当前仓库绑定下的提交者时间为准，旧 Git 的兼容路径在建立命中索引后才分页，沿用查询和恢复合同。前台 `ui filter set --expr` 使用 `history.search mode=set`，替换全部附加条件并保留文件历史的固定路径。清空沿用 `history.filters.clear`，取消按任务身份提交 `task.cancel`，重试沿用 `page.query.retry`。`ui find set --query` 对应 `history.find mode=set`，`--expr` 用 mode=expression，均可从过滤模式直接定位。clear 清除定位，普通历史的前后移动等当前条件的全量命中再执行。待移动方向属于本次页面定位，取消、改条件、切页或重启时失效。两种范围的增删和分组沿用整式提交，AND 追加给原有顶层 OR 保持分组，convert 取交集。补全沿用 `history.background`。
 

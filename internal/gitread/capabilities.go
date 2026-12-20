@@ -9,6 +9,7 @@ import (
 )
 
 var ErrGitUnavailable = errors.New("Git unavailable or required read-only options unsupported")
+var ErrGitNoLazyFetch = errors.New("Git must support --no-lazy-fetch (upstream Git 2.45 or later)")
 
 type Capabilities struct {
 	localProbePath    string // runtime-only evidence from the actual --version process
@@ -29,6 +30,9 @@ func probeGit(parent context.Context, path string) (info Capabilities, err error
 	defer cancel()
 	result := runQuery(ctx, gitQuery{Dir: path, Operation: "capability-probe", Probe: true, Limit: 4096, ErrorLimit: 4096, Timeout: budget})
 	if result.Err != nil {
+		if strings.Contains(string(result.Stderr), "unknown option: --no-lazy-fetch") {
+			return info, fmt.Errorf("%w: %w: %w", ErrGitUnavailable, ErrGitNoLazyFetch, result.Err)
+		}
 		return info, fmt.Errorf("%w: %w", ErrGitUnavailable, result.Err)
 	}
 	info.GitVersion = strings.TrimSpace(string(result.Output))

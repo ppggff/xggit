@@ -226,15 +226,13 @@ func (a *App) advanceHistoryScan(p *page) bool {
 			v.step = ""
 			if step != "" && v.moveFocus == a.navigationFocus() {
 				hit := listFindStep(v.hits, p.historyFind.Current, step)
-				p.historyFind.Current = hit.id
 				if hit.row >= 0 {
-					p.revealHistoryRow(hit.row, ui.Center)
-					p.historyFindReveal = p.historyRevealSerial
+					p.revealFindHit(hit.id, hit.row)
 				} else {
 					v.pending = hit.id
 				}
 			}
-			if id := p.historyFind.Current; id != "" {
+			if id := p.historyFind.Current; id != "" && v.pending == "" {
 				if row, ok := positions.Lookup(id); ok && p.needsFindPreview(row) {
 					if index, _ := listFindCount(v.hits, id); index > 0 {
 						v.pending = id
@@ -244,6 +242,13 @@ func (a *App) advanceHistoryScan(p *page) bool {
 		}, err
 	})
 	return true
+}
+
+func (p *page) revealFindHit(id string, row int) {
+	p.historyFind.Current = id
+	p.historyFindRevision++
+	p.revealHistoryRow(row, ui.Center)
+	p.historyFindReveal = p.historyRevealSerial
 }
 
 const maxFindPreviews = 8
@@ -307,12 +312,16 @@ func (a *App) readFindPreview(p *page, id string) {
 // Expand only folds that hide this hit. A jump outside the window grows
 // the existing range, preserving selection and the installed detail.
 func (a *App) readFindTarget(p *page, id string) {
-	if _, visible := historyProjection(p).index.Lookup(id); visible {
+	if row, visible := historyProjection(p).index.Lookup(id); visible {
+		if p.historyFind.Current != id {
+			p.revealFindHit(id, row)
+		}
 		a.readFindPreview(p, id)
 		return
 	}
 	v := &p.scan
 	idx, repo, q := p.historyIndex, p.repo, cloneUIQuery(p.query)
+	key := v.key
 	original := historyProjectionToken(p)
 	focus := a.navigationFocus()
 	folds := maps.Clone(p.folds)
@@ -332,7 +341,7 @@ func (a *App) readFindTarget(p *page, id string) {
 			}
 		}
 		return func() {
-			if v.pending != id || p.historyFind.Current != id {
+			if !p.scanMatches(key) || v.pending != id || !p.historyFind.Enabled {
 				return
 			}
 			if focus != a.navigationFocus() {
@@ -367,8 +376,9 @@ func (a *App) readFindTarget(p *page, id string) {
 			}
 			if row, ok := positions.Lookup(id); ok {
 				p.historyReadingVersion++
-				p.revealHistoryRow(row, ui.Center)
-				p.historyFindReveal = p.historyRevealSerial
+				p.revealFindHit(id, row)
+			} else {
+				v.failure = "定位目标已离开历史范围"
 			}
 		}, err
 	})

@@ -145,6 +145,7 @@ func (p *page) historyFindPlan(args uiCommandArgs, focus navigationFocus) (befor
 	before.Value = preferenceKey(old)
 	special := false
 	queueStep := false
+	var moveTarget string
 	switch {
 	case !local && (args.Mode == "set" && args.Query != nil || args.Mode == "clear" && args.Query == nil):
 		next = workspacesnapshot.AppListFind{Enabled: true}
@@ -242,10 +243,17 @@ func (p *page) historyFindPlan(args uiCommandArgs, focus navigationFocus) (befor
 		if !queueStep {
 			hits := p.historyFindResults().hits
 			hit := listFindStep(hits, old.Current, args.Direction)
-			next.Current, row = hit.id, hit.row
-			if local && !old.Enabled && row >= 0 {
-				row, _ = listFindCount(hits, next.Current)
-				row--
+			if !local && hit.id != "" {
+				moveTarget, row = hit.id, -1
+				if visible, ok := historyProjection(p).index.Lookup(hit.id); ok {
+					next.Current, row = hit.id, visible
+				}
+			} else {
+				next.Current, row = hit.id, hit.row
+				if local && !old.Enabled && row >= 0 {
+					row, _ = listFindCount(hits, next.Current)
+					row--
+				}
 			}
 		}
 	default:
@@ -261,7 +269,7 @@ func (p *page) historyFindPlan(args uiCommandArgs, focus navigationFocus) (befor
 	after = textPresentation("history-find", "query", next.Query)
 	after.Visible, after.Revision, after.Serial = next.Enabled, next.Current, before.Serial
 	after.Value = preferenceKey(next)
-	if row >= 0 || special || queueStep || args.Direction != "" && next.Current != "" {
+	if row >= 0 || special || queueStep || moveTarget != "" {
 		after.Serial++
 	}
 	swap = func() {
@@ -299,20 +307,14 @@ func (p *page) historyFindPlan(args uiCommandArgs, focus navigationFocus) (befor
 				p.scan.step = args.Direction
 				p.scan.moveFocus = focus
 			}
-			if args.Direction != "" && next.Current != "" && !queueStep {
+			if moveTarget != "" {
 				if p.scan.task.busy && p.scan.pending != "" {
 					p.scan.task.stop()
 				}
 				p.scan.pending = ""
 				p.scan.moveFocus = focus
-				if r, ok := historyProjection(p).index.Lookup(next.Current); ok {
-					row = r
-					if p.scan.ready && p.needsFindPreview(row) {
-						p.scan.pending = next.Current
-					}
-				} else {
-					row = -1
-					p.scan.pending = next.Current
+				if row < 0 || p.scan.ready && p.needsFindPreview(row) {
+					p.scan.pending = moveTarget
 				}
 			}
 			if args.Mode == "edit" {

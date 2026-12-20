@@ -173,7 +173,7 @@ func (a *App) cliUIFind(req automation.Request, r automation.UIRequest, g cliSco
 	a.automation.ui.findRevision++
 	a.automation.ui.search = cliSearchReceipt{}
 	if req.Local && r.Operation != "" && hasHistory(p) && !p.hasComparisonTable() {
-		a.automation.ui.search = cliSearchReceipt{operation: r.Operation, page: p.commandInstance, intent: p.historyFindIntent, action: find.Action, scope: find.Scope}
+		a.automation.ui.search = cliSearchReceipt{operation: r.Operation, page: p.commandInstance, intent: p.historyFindIntent, focus: a.navigationFocus(), action: find.Action, scope: find.Scope}
 	}
 	return a.cliSearchResponse(req, s, p, g, find)
 }
@@ -230,6 +230,7 @@ func (a *App) cliSearchResponse(req automation.Request, s *session, p *page, g c
 type cliSearchReceipt struct {
 	operation, action, scope string
 	page, intent             uint64
+	focus                    navigationFocus
 }
 
 func (a *App) cliUIFindResult(req automation.Request, id string, g cliScope) automation.Response {
@@ -242,7 +243,8 @@ func (a *App) cliUIFindResult(req automation.Request, id string, g cliScope) aut
 		return automationError("permission_denied")
 	}
 	p := s.current()
-	if original.page != p.commandInstance || original.intent != p.historyFindIntent || !hasHistory(p) || p.hasComparisonTable() {
+	if original.page != p.commandInstance || original.intent != p.historyFindIntent ||
+		original.focus != a.navigationFocus() || !hasHistory(p) || p.hasComparisonTable() {
 		return automationError("view_changed")
 	}
 	return a.cliSearchResponse(req, s, p, g, &automation.UIFindRequest{Action: original.action, Scope: original.scope})

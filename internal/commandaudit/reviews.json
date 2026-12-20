@@ -787,14 +787,14 @@
       "reason": "每帧调度当前已安装页的派生读取，工具栏输入、任务控制仍由原宿主发布命令。"
     },
     "internal/app/view.go:jobErrorFor": {
-      "digest": "16dde714b48857a5c74b4752540d75e7f5de1faa25399b092848c1f6f9857509",
+      "digest": "bb06b2f43ac9f14e6427abbc65b115558562e62da09039ddb2ccb3a98e98b456",
       "kind": "component",
-      "reason": "Rendering/theme/geometry or component-local cache/input/list binding; parameterized callbacks are supplied by reviewed callers. This is not proof of arbitrary future helper reachability."
+      "reason": "Rendering/theme/geometry or component-local cache/input/list binding; parameterized callbacks are supplied by reviewed callers. This is not proof of arbitrary future helper reachability. 远端 Git 缺少禁止懒取对象的能力时显示可执行文件选择提示，保留其他错误分流。"
     },
     "internal/app/view.go:jobErrorLabel": {
-      "digest": "876ba0dca4f4cc739ddf046d3d66f140658b5c084cc41ac693ed4d916c9309db",
+      "digest": "ea651b345f920ddb5053a3f0da81bf02db7bea1667e287fcb49837ea64380ff1",
       "kind": "component",
-      "reason": "Rendering/theme/geometry or component-local cache/input/list binding; parameterized callbacks are supplied by reviewed callers. This is not proof of arbitrary future helper reachability."
+      "reason": "Rendering/theme/geometry or component-local cache/input/list binding; parameterized callbacks are supplied by reviewed callers. This is not proof of arbitrary future helper reachability. 本机 Git 缺少禁止懒取对象的能力时显示可执行文件选择提示，保留其他错误分流。"
     },
     "internal/app/workspace_commands.go:workspaceCommand": {
       "digest": "f38fd88f997da77691593e8c8ac2806e3f7d1eddc7cd4229f7c319d2a72593b3",
@@ -12657,9 +12657,9 @@
       "reason": "仅核对当前历史或 Todo 搜索输入的待处理状态。组件只返回布尔值，组字和未交接输入仍由原生控件处理。"
     },
     "internal/app/cli_ui_find.go:*App.cliUIFind": {
-      "digest": "a187d0c846318c9a5cd828d66d61419b6c21319aa68e9c19e1926ffef10e3507",
+      "digest": "16112efa1825f2e7cdf328dca2062f8e479684f77b525f25a31902206197d29d",
       "kind": "execution",
-      "reason": "按仓库、页面、输入法与搜索令牌确认前台。只将白名单操作提交对应的正式查询、阅读或取消命令，只为已接受的历史命令保留最后一个无正文回执。"
+      "reason": "按仓库、页面、输入法与搜索令牌确认前台。只将白名单操作提交对应的正式查询、阅读或取消命令，只为已接受的历史命令保留最后一个无正文回执。 CLI 定位回执记录前台选择代次并在结果查询核验，切页返回后旧回执不能复活。"
     },
     "internal/app/cli_ui_find.go:*App.cliUIFindAvailability": {
       "kind": "execution",
@@ -12678,8 +12678,8 @@
     },
     "internal/app/list_find.go:*page.historyFindPlan": {
       "kind": "execution",
-      "digest": "e6011327ee40740d16e7e3049f14b15c18365157ca8eb4847032c3b9105f50c7",
-      "reason": "正式定位阅读发布负责排队已知摘要目标的正文读取，换方向先取消过期目标。普通历史的所有跳转按当前全量命中计算；待执行方向和跨页读取绑定前台选择代次。 取消时撤销任务和旧结果，只保留取消条件，释放旧索引。重试、清空或修改定位条件时重置。 已取消的定位在计算跳转目标前以 search_canceled 拒绝，保留光标、滚动位置和回执。 在解析跳转目标前拒绝无效或失败的定位。输入变为无效时撤销排队方向与目标读取，保留上次有效高亮。"
+      "digest": "df04ce64ee47a8f5c00f6d3aaa63cc9b8b11c1d9180ea7a8e5b0adaa22fe2022",
+      "reason": "正式定位阅读发布负责排队已知摘要目标的正文读取，换方向先取消过期目标。普通历史的所有跳转按当前全量命中计算；待执行方向和跨页读取绑定前台选择代次。 取消时撤销任务和旧结果，只保留取消条件，释放旧索引。重试、清空或修改定位条件时重置。 已取消的定位在计算跳转目标前以 search_canceled 拒绝，保留光标、滚动位置和回执。 在解析跳转目标前拒绝无效或失败的定位。输入变为无效时撤销排队方向与目标读取，保留上次有效高亮。 未显示的下一项或上一项仅排队，原应用的定位目标和快照留到行读取成功。"
     },
     "internal/app/todo_list_find.go:*App.prepareTodoFind": {
       "digest": "d115ed87c41ed0b50a397617d83ebf296c9ca1e97f45e4935402c6c193a742fd",
@@ -14218,8 +14218,8 @@
     },
     "internal/app/history_scan.go:*App.advanceHistoryScan": {
       "kind": "lifecycle",
-      "digest": "e7d2bf4caf0cbce96aea27bf415c766d158fea1dc08a520772dc240bdd22edd7",
-      "reason": "按原索引和条件在仓库任务中生成命中集合，按需批读有限的可见正文。发布前复核条件和索引，只有前台选择代次仍相同时才兑现等待全量命中的跳转。移动仍沿原定位意图，不修改提交选择。 查询防抖改用主线程定时回调，扫描启动前撤销余下唤醒，读取和命中发布继续使用原任务守卫。 先按页面定位条件识别主动取消，再按索引决定是否启动读取，已取消的条件不调度。"
+      "digest": "34e4b3e88363ea4132c5d6b7626f25c6671f44a75af16dc1228809d4bcc79cca",
+      "reason": "按原索引和条件在仓库任务中生成命中集合，按需批读有限的可见正文。发布前复核条件和索引，只有前台选择代次仍相同时才兑现等待全量命中的跳转。移动仍沿原定位意图，不修改提交选择。 查询防抖改用主线程定时回调，扫描启动前撤销余下唤醒，读取和命中发布继续使用原任务守卫。 先按页面定位条件识别主动取消，再按索引决定是否启动读取，已取消的条件不调度。 完整扫描只选出待加载目标，当前命中在对应行和滚动目标一并可用时更新。"
     },
     "internal/historyread/window.go:ReadFindWindow": {
       "kind": "execution",

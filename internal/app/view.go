@@ -244,6 +244,9 @@ func comparisonIdentity(p *page) string {
 
 func jobErrorFor(c *ui.Context, j *job) string {
 	if j.executor.SSH.Host != "" {
+		if strings.Contains(j.err, gitread.ErrGitNoLazyFetch.Error()) {
+			return tr(c, "远端 Git 需要支持 --no-lazy-fetch（上游 Git 2.45 或更新），请在 SSH 连接中选择兼容的 Git 程序")
+		}
 		if strings.Contains(j.err, "context deadline exceeded") {
 			return tr(c, "SSH 读取超时；检查连接后重试")
 		}
@@ -257,6 +260,9 @@ func jobErrorFor(c *ui.Context, j *job) string {
 	return jobErrorLabel(c, j.err)
 }
 func jobErrorLabel(c *ui.Context, message string) string {
+	if strings.Contains(message, gitread.ErrGitNoLazyFetch.Error()) {
+		return tr(c, "Git 需要支持 --no-lazy-fetch（上游 Git 2.45 或更新），请选择兼容的 Git 程序")
+	}
 	if strings.Contains(message, gitread.ErrSSH.Error()) {
 		lower := strings.ToLower(message)
 		if strings.Contains(lower, "host key verification failed") || strings.Contains(lower, "remote host identification has changed") {
