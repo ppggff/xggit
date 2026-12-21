@@ -165,6 +165,9 @@ func (a *App) resolveReadLifecycle(id string, args uiCommandArgs) (*readLifecycl
 			return nil, fmt.Errorf("仓库暂不可用，请重试")
 		}
 		if id == "page.query.retry" {
+			if hasHistory(p) && p.historyFilter().reading {
+				return nil, historyReadNotReady()
+			}
 			if reason := retryQueryDisabled(p); reason != "" {
 				return nil, fmt.Errorf("%s", reason)
 			}

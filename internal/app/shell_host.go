@@ -39,7 +39,7 @@ func (a *App) projectShellStatus(c *ui.Context) shellStatusFrame {
 	if s := a.current(); s != nil && s.repo != nil && s.current() != nil && v.ProgressLabel == "" {
 		p := s.current()
 		b := &p.enrich
-		if !b.hidden && b.index == p.historyIndex {
+		if !b.hidden && b.index == p.historyIndex && !p.historyFilter().reading {
 			if label, action, mode := b.status(s, now, c.Locale()); label != "" {
 				if d := shellProgressDelay - now.Sub(b.started); d > 0 {
 					if f.wake == 0 || f.wake > d {

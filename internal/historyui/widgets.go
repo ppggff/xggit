@@ -65,6 +65,7 @@ func (p *pane) textField(c *ui.Context, v historyview.Values, name string, field
 	edit := viewui.TextInput(c, field.Key, field.Lifetime, field.Value, viewui.TextDecoration{Decorated: style.InputDecorated, Border: style.InputBorder})
 	input := edit.Element.Label(field.Label).Placeholder(field.Placeholder).MinWidth(0)
 	if name == "query" {
+		input.Disabled(v.FindInputDisabled)
 		p.queryObservation = edit.Observation
 	}
 	p.report.Inputs = append(p.report.Inputs, Input{field.Key, input})
@@ -94,13 +95,13 @@ func (p *pane) textField(c *ui.Context, v historyview.Values, name string, field
 		if name == "query" && !p.composing[name] && event.Kind == ui.InputKeyDown {
 			key := ""
 			switch {
-			case event.Key == ui.KeyEnter && event.Mods == ui.Cmd && v.LocateMode && v.SyntaxHint == "":
+			case event.Key == ui.KeyEnter && event.Mods == ui.Cmd && v.LocateMode && v.SyntaxHint == "" && !v.Pin.Disabled:
 				key = v.Pin.Key
 			case event.Key == ui.KeyEnter && event.Mods == ui.Shift && v.LocateMode && len(v.Navigation) > 0 && !v.Navigation[0].Disabled && v.SyntaxHint == "":
 				key = v.Navigation[0].Key
 			case event.Key == ui.KeyEscape && event.Mods == 0 && field.Value != "":
 				key = v.ClearQuery.Key
-			case event.Key == ui.KeyBackspace && event.Mods == 0 && field.Value == "":
+			case event.Key == ui.KeyBackspace && event.Mods == 0 && field.Value == "" && !v.LastTerm.Disabled:
 				key = v.LastTerm.Key
 			}
 			if key != "" {

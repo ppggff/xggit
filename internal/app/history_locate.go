@@ -45,7 +45,7 @@ func (p *page) completeLocate(key string) *historyLocateResult {
 
 func (p *page) historyLocate() historyLocateState {
 	f := p.historyFind
-	l := historyLocateState{historyLocateConditions: p.resolveLocate(f), reading: p.historyJob.busy}
+	l := historyLocateState{historyLocateConditions: p.resolveLocate(f), reading: p.historyFilter().reading}
 	if !f.Enabled {
 		l.status = "inactive"
 		return l
@@ -86,7 +86,7 @@ func (l historyLocateState) incomplete() bool {
 
 func (l historyLocateState) checkAction(action string) *commandPreparationError {
 	if l.reading {
-		return &commandPreparationError{code: "view_not_ready", message: "历史列表正在读取"}
+		return historyReadNotReady()
 	}
 	if action == "cancel" || action == "retry" {
 		if action != l.action {

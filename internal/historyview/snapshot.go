@@ -125,6 +125,7 @@ func cloneMarks(in []GroupMark) []GroupMark {
 }
 
 type Condition struct {
+	Disabled                bool
 	Join                    Control
 	OpenGroups, CloseGroups []GroupMark
 	Mark                    string
@@ -175,7 +176,7 @@ type Values struct {
 	ComparisonOld, ComparisonNew, OldLabel, NewLabel                                                                      string
 	ComparisonOpen                                                                                                        bool
 	ComparisonView                                                                                                        string
-	LocateMode, LocalSearch                                                                                               bool
+	LocateMode, LocalSearch, FindInputDisabled                                                                            bool
 	SearchMode                                                                                                            []MenuItem
 	FindStatus, FindTarget, FindScope, LocateHint                                                                         string
 	ColumnsToken, Scene, Token, TargetKey, Projection, SelectionToken, Cursor, FocusField                                 string

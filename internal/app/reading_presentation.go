@@ -224,6 +224,14 @@ func (a *App) readingPresentationPlan(id string, args uiCommandArgs, p *page) (b
 		swap = func() { a.prefs = candidate }
 		return
 	}
+	// History actions have their own readiness and error contract, including
+	// the metadata and identity stages of a restore.
+	if p != nil && id == "history.find" {
+		return p.historyFindPlan(args, a.navigationFocus())
+	}
+	if p != nil && id == "history.background" {
+		return p.backgroundPlan(a.sessionForPage(p), args)
+	}
 	if p == nil || p.restore != nil || p.restoreIdentity != nil || p.restoreDetail != nil {
 		return fail("请等待页面恢复完成")
 	}
@@ -563,10 +571,6 @@ func (a *App) readingPresentationPlan(id string, args uiCommandArgs, p *page) (b
 		}
 	case "search.input":
 		return a.searchInputPlan(p, args)
-	case "history.background":
-		return p.backgroundPlan(a.sessionForPage(p), args)
-	case "history.find":
-		return p.historyFindPlan(args, a.navigationFocus())
 	case "page.top":
 		before, after, swap, err = p.pageListTopPlan()
 	}
@@ -894,6 +898,10 @@ func (a *App) readingPresentationAvailability(id string, p *page) string {
 	case "history.background", "history.find":
 		if !p.hasCommitTable() {
 			return "当前页面没有历史列表"
+		}
+		filter := p.historyFilter()
+		if id == "history.background" && filter.reading || id == "history.find" && !filter.editable {
+			return historyReadingReason
 		}
 	case "file.history.configure":
 		if p.kind != "file" {

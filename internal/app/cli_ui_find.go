@@ -37,8 +37,7 @@ func (a *App) cliUIFindAvailability(s *session, p *page, g cliScope, registered 
 		return "unsupported_page"
 	case p.hasCommitTable() && !a.prefs.AutomationContentRead:
 		return "content_read_disabled"
-	case s.unavailable != nil || p.historyJob.busy && !p.filterRunning || p.restore != nil || p.restoreIdentity != nil ||
-		p.loadingSnapshot || a.workspaceModalOpen() || a.commands.panel.open:
+	case s.unavailable != nil || !p.historyFilter().editable || a.workspaceModalOpen() || a.commands.panel.open:
 		return "view_not_ready"
 	}
 	if p.todo != nil && p.todo.Branch != "" {
@@ -106,9 +105,6 @@ func (a *App) cliUIFind(req automation.Request, r automation.UIRequest, g cliSco
 		if r.Find.Scope != "" || r.Find.Expr != nil || r.Find.Action != "set" && r.Find.Action != "mode" && r.Find.Action != "next" && r.Find.Action != "previous" {
 			return automationError("unsupported_page")
 		}
-	}
-	if p.historyJob.busy && !(r.Find.Scope == "filter" && r.Find.Action == "cancel") {
-		return automationError("view_not_ready")
 	}
 	if guard.availability != "available" {
 		return automationError(guard.availability)
@@ -192,7 +188,8 @@ func (a *App) cliSearchResponse(req automation.Request, s *session, p *page, g c
 		if v.Mode == "locate" {
 			v.LocateStatus = v.Status
 		}
-		v.Status = cliFilterStatus(p)
+		filter := p.historyFilter()
+		v.Status = filter.status
 		// Mode describes the foreground editor. Scope describes the count.
 		v.Scope, v.Index, v.Target = "filter", 0, nil
 		// Replacing the list invalidates the locate scan. Wait for its final
@@ -205,9 +202,9 @@ func (a *App) cliSearchResponse(req automation.Request, s *session, p *page, g c
 		if v.Status == "complete" && v.Window.TotalKnown {
 			v.Count = v.Window.Total
 		}
-		if f := p.failedQuery; f != nil && f.Kind == "history" {
-			v.CanRetry = retryQueryDisabled(p) == ""
-			if f.Status != "interrupted" {
+		if f := filter.failure; f != nil {
+			v.CanRetry = filter.action == "retry"
+			if filter.status == "failed" {
 				v.Error = f.Error
 			}
 		}

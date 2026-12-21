@@ -214,6 +214,9 @@ func (p *page) historyFindPlan(args uiCommandArgs, focus navigationFocus) (befor
 		return
 	}
 	local := p.hasComparisonTable()
+	if err = p.historyFilter().checkEdit(); err != nil {
+		return
+	}
 	state := p.activeHistoryFind()
 	old, next := *state, *state
 	before = textPresentation("history-find", "query", old.Query)

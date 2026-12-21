@@ -249,7 +249,8 @@ func commandRouteSource(r *Report, rel string, file *ast.File) {
 					}
 					ownerPageList := fn.Name.Name == "buildCommandAvailabilityProfiles" && slices.Contains([]string{"a.owner.pages.Len", "a.owner.pages.At"}, nodePublicationText(call.Fun))
 					catalogBrowser := fn.Name.Name == "buildCommandAvailabilityProfiles" && nodePublicationText(call.Fun) == "a.catalogBrowserAvailable"
-					if !ownerPageList && !catalogBrowser && !localFunctions[name] && !slices.Contains(allowedCalls, name) && name != "check" {
+					filterState := fn.Name.Name == "buildCommandAvailabilityProfiles" && nodePublicationText(call.Fun) == "p.historyFilter" && len(call.Args) == 0
+					if !ownerPageList && !catalogBrowser && !filterState && !localFunctions[name] && !slices.Contains(allowedCalls, name) && name != "check" {
 						issue("availability invokes non-observation helper")
 					}
 				}

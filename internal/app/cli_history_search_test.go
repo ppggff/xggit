@@ -128,8 +128,8 @@ func testCLIHistorySearchRoundTrip(t *testing.T, frames bool) {
 					t.Fatal("locate stalled after filter", status, p.historyLocate().status)
 				}
 			}
-			if cliFilterStatus(p) != status || p.historyLocate().status != "complete" || len(p.scan.result.ids) != 2 || len(p.commits) != 2 || a.historyWake != nil {
-				t.Fatal(status, cliFilterStatus(p), p.historyLocate().status, len(p.scan.result.ids), len(p.commits))
+			if p.historyFilter().status != status || p.historyLocate().status != "complete" || len(p.scan.result.ids) != 2 || len(p.commits) != 2 || a.historyWake != nil {
+				t.Fatal(status, p.historyFilter().status, p.historyLocate().status, len(p.scan.result.ids), len(p.commits))
 			}
 		}
 	}

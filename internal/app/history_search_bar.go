@@ -51,7 +51,7 @@ func (f *historyFrame) termChips(v *historyview.Values, terms []gitread.HistoryT
 			menu = append(menu, f.item(f.tr("添加分组"), id, uiCommandArgs{Mode: "group", Target: selected.rangeTarget()}, false, false))
 		}
 		menu = append(menu, mark, copyAction)
-		chip := historyview.Condition{Key: click.Key, Label: label, Accessible: label, Tooltip: label + " · " + f.tr("Shift 点击选择范围"), Icon: "search", Remove: control(f.tr("移除筛选条件：")+label, "remove", "close"), Menu: menu, Mark: mark.Key, Highlighted: marked}
+		chip := historyview.Condition{Key: click.Key, Disabled: click.Disabled, Label: label, Accessible: label, Tooltip: label + " · " + f.tr("Shift 点击选择范围"), Icon: "search", Remove: control(f.tr("移除筛选条件：")+label, "remove", "close"), Menu: menu, Mark: mark.Key, Highlighted: marked}
 		for _, g := range groups {
 			if g.first != i && g.last != i {
 				continue
@@ -154,16 +154,17 @@ func (a *App) historySearchBar(f *historyFrame, v *historyview.Values, locate hi
 			v.Search = f.control(f.tr("搜索"), "search", "history.search", uiCommandArgs{Mode: mode, Target: p.editingTerm}, false, false)
 			v.ClearQuery = f.control(f.tr("清除历史搜索"), "close", "search.input", uiCommandArgs{Query: uiText("")}, false, false)
 		}
-		if p.historyJob.busy && p.filterRunning {
+		filter := p.historyFilter()
+		if filter.action == "cancel" {
 			v.Progress = f.tr("筛选中…")
 			v.ProgressAction = f.control(f.tr("取消筛选"), "stop", "task.cancel", a.cancelArguments(p.jobRefs(f.owner)[pageHistorySlot]), false, false)
-		} else if failed := failedQuery(p); failed != nil && p.filterRunning {
+		} else if failed := filter.failure; failed != nil && filter.inline {
 			label, tip := f.tr("重试失败查询"), failed.Error
 			v.Progress = f.tr("筛选失败")
-			if failed.Status == "interrupted" {
+			if filter.status == "canceled" {
 				v.Progress, label, tip = f.tr("已取消"), f.tr("重试"), f.tr("重试")
 			}
-			v.ProgressAction = f.control(label, "refresh", "page.query.retry", uiCommandArgs{}, retryQueryDisabled(p) != "", false)
+			v.ProgressAction = f.control(label, "refresh", "page.query.retry", uiCommandArgs{}, filter.action != "retry", false)
 			v.ProgressAction.Tooltip = tip
 		}
 	}
@@ -203,6 +204,9 @@ func (a *App) historySearchBar(f *historyFrame, v *historyview.Values, locate hi
 }
 
 type UIHistorySearch struct {
+	CanEdit       bool                  `json:"canEdit"`
+	FilterStatus  string                `json:"filterStatus"`
+	FilterAction  string                `json:"filterAction,omitempty"`
 	Selection     string                `json:"selection,omitempty"`
 	Pair          string                `json:"pair,omitempty"`
 	SelectionMode string                `json:"selectionMode,omitempty"`
@@ -227,7 +231,8 @@ func historySearchState(s *session, p *page) *UIHistorySearch {
 		return nil
 	}
 	b := &p.enrich
-	v := &UIHistorySearch{Terms: p.query.Terms(), Paused: s.enrichmentPaused, Edit: p.editingTerm, Hidden: b.hidden, Loaded: b.done, Total: b.total, Retry: b.attempt}
+	filter := p.historyFilter()
+	v := &UIHistorySearch{CanEdit: filter.editable, FilterStatus: filter.status, FilterAction: filter.action, Terms: p.query.Terms(), Paused: s.enrichmentPaused, Edit: p.editingTerm, Hidden: b.hidden, Loaded: b.done, Total: b.total, Retry: b.attempt}
 	selected := p.selectionForTerms("filter", v.Terms)
 	find := p.historyFind
 	pinned, _ := gitread.DecodeTerms(find.Pinned)
@@ -253,9 +258,9 @@ func historySearchState(s *session, p *page) *UIHistorySearch {
 				v.SyntaxHint = err.Error()
 			}
 		}
-		v.Incomplete = v.SyntaxHint != "" || p.filterRunning && (p.historyJob.busy || p.failedQuery != nil)
-		if failed := p.failedQuery; failed != nil && p.filterRunning && !p.historyJob.busy {
-			v.Stopped = failed.Status == "interrupted"
+		v.Incomplete = v.SyntaxHint != "" || filter.inline && filter.status != "complete"
+		if failed := filter.failure; failed != nil && filter.inline {
+			v.Stopped = filter.status == "canceled"
 			if !v.Stopped {
 				v.Failure = failed.Error
 			}

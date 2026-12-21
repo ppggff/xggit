@@ -39,7 +39,9 @@ func (a *App) shellProgress(now time.Time) (shellProgressTask, time.Duration) {
 				history = "读取标签"
 			}
 			slots := p.jobRefs(s)
-			if p.filterRunning {
+			// Suppress only the duplicate cancel button. In locate mode
+			// the search bar belongs to the locate operation.
+			if filter := p.historyFilter(); filter.inline && filter.action == "cancel" {
 				slots[pageHistorySlot].job = &job{}
 			}
 			tasks = append(tasks,

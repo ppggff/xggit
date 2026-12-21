@@ -1,5 +1,21 @@
 # 验证与已知问题
 
+## 筛选期间的跨入口验收
+
+2026-12-21，Go 1.27.3。参见[状态合同](feature-state-contract.md#历史筛选进行中的编辑)和[准入复审](command-query-audit.md#筛选期间的准入差异)。
+
+```sh
+./scripts/go.sh test -count=3 -shuffle=on -run '^Test(CommandQuery|HistoryFilter|HistoryLocate|CLIHistory|ShellProgress|HistorySearch|CLIUIFind)' ./internal/app
+./scripts/go.sh test ./internal/commandaudit
+./scripts/go.sh test ./internal/app -run 'Test(ReviewedCommandRoutes|NavigatorKindsHaveStableCommandMappings)$'
+```
+
+**隔离回归。** 修改前，定位和筛选各自从窗口、命令和协议编辑的六组对照均复现差异。CLI 对新令牌的编辑和过期令牌的拒绝都返回了 `view_not_ready`。修改后，三个包中选取的 123 个顶层测试随机顺序运行三次通过，另有 60 个顶层测试通过竞态检测。命令合同、边界审查、静态检查和模块校验通过。
+
+**真实 Git。** 临时仓库保留主线程队列中的读取回调，核对新旧请求、执行次数、最终 OID 和匹配数。覆盖排序、翻页、两阶段刷新、冷恢复、无效正则的失败与重试、主动取消和中断恢复。拒绝的操作保留原任务和回执。
+
+**macOS 原生。** QA 构建 802，四条临时提交，用本地 Git 包装脚本延迟一次历史读取。窗口将定位条件 OR 切到 AND，随包 CLI 读到变化并切回 OR。旧令牌被拒绝，原筛选完成后命中一条。另用两次 `--wait` 验证旧回执失效、新回执跟随新条件。窗口和 CLI 分别修改已显示的筛选，均替代在途请求并从两条变为零条。两个方向的取消和重试均通过。读取中退出后重开，原列表保留两条，显式重试后缩至一条。手动刷新时输入和连接词禁用，CLI 拒绝编辑，刷新后恢复两个命中。本轮未连接真实 SSH 仓库。
+
 ## 条件编辑与跨入口验收
 
 2026-12-21，Go 1.27.3，接续下方的查找令牌改动。第五轮和第六轮合并验证。详见[最终复审](command-query-audit.md#历史条件编辑和最终复审)和[状态合同](feature-state-contract.md#历史条件编辑)。

@@ -227,7 +227,7 @@ func (p *pane) toolbar(c *ui.Context, v historyview.Values, width float32) {
 				p.searchKinds(c, v)
 			}
 			if !v.LocalSearch && v.Kind != "" && v.Kind != "commit" {
-				if ui.Button(c.Key("clear-kind"), "×").Padding(1, 3).Height(viewui.SearchFieldButtonHeight).Label(p.frame.Text("恢复综合搜索")).Tooltip(p.frame.Text("移除类型，保留搜索草稿")).Clicked() {
+				if ui.Button(c.Key("clear-kind"), "×").Disabled(v.FindInputDisabled).Padding(1, 3).Height(viewui.SearchFieldButtonHeight).Label(p.frame.Text("恢复综合搜索")).Tooltip(p.frame.Text("移除类型，保留搜索草稿")).Clicked() {
 					p.action(v, historyview.Edit, "", "kind", "commit", "", "button", false)
 				}
 			}
@@ -448,12 +448,12 @@ func (p *pane) conditions(c *ui.Context, v historyview.Values, width float32) {
 			seen := false
 			for _, condition := range v.Conditions {
 				if join := condition.Join; join.Key != "" {
-					p.logicText(c, v, join.Key, join.Label, join.Tooltip, 0, false, nil)
+					p.logicText(c, v, join.Key, join.Label, join.Tooltip, 0, false, join.Disabled, nil)
 				} else if condition.Prefix != "" {
 					ui.Text(c, condition.Prefix).FontSize(11).TextColor(c.Theme().TextMuted)
 				}
 				for _, g := range condition.OpenGroups {
-					p.logicText(c, v, g.Key, g.Label, p.frame.Text("选择分组，右键编辑"), g.Depth, g.Active, g.Menu)
+					p.logicText(c, v, g.Key, g.Label, p.frame.Text("选择分组，右键编辑"), g.Depth, g.Active, false, g.Menu)
 				}
 				if condition.Alternative {
 					if seen {
@@ -466,7 +466,7 @@ func (p *pane) conditions(c *ui.Context, v historyview.Values, width float32) {
 					fill = fill.Mix(c.Theme().Accent, .22)
 				}
 				ui.Row(c).Height(height).MinWidth(0).MaxWidth(max(float32(100), width-12)).Gap(0).AlignItems(ui.Center).Radius(3).Background(fill).Children(func() {
-					b := ui.ButtonBase(c.Key(condition.Key)).Role(ui.RoleButton).Label(condition.Accessible).MinWidth(0).MaxWidth(max(float32(60), width-34)).Shrink(1).Padding(3, 6).Gap(4).Radius(3).Tooltip(condition.Tooltip).ContextMenu(func(m *ui.Menu) { p.menuItems(m, v, condition.Menu) })
+					b := ui.ButtonBase(c.Key(condition.Key)).Role(ui.RoleButton).Label(condition.Accessible).Disabled(condition.Disabled).MinWidth(0).MaxWidth(max(float32(60), width-34)).Shrink(1).Padding(3, 6).Gap(4).Radius(3).Tooltip(condition.Tooltip).ContextMenu(func(m *ui.Menu) { p.menuItems(m, v, condition.Menu) })
 					if b.Hovered() || b.FocusVisible() {
 						b.Background(c.Theme().SurfaceHover)
 					}
@@ -491,7 +491,7 @@ func (p *pane) conditions(c *ui.Context, v historyview.Values, width float32) {
 					p.control(c, v, condition.Remove)
 				})
 				for _, g := range condition.CloseGroups {
-					p.logicText(c, v, g.Key, g.Label, p.frame.Text("选择分组，右键编辑"), g.Depth, g.Active, g.Menu)
+					p.logicText(c, v, g.Key, g.Label, p.frame.Text("选择分组，右键编辑"), g.Depth, g.Active, false, g.Menu)
 				}
 			}
 		})
@@ -500,8 +500,8 @@ func (p *pane) conditions(c *ui.Context, v historyview.Values, width float32) {
 
 // Plain, muted text. The invisible hit region keeps keyboard access and
 // centers the glyph on the same line as the adjacent 22-point chips.
-func (p *pane) logicText(c *ui.Context, v historyview.Values, key, label, tip string, level int, active bool, menu []historyview.MenuItem) {
-	hit := ui.ButtonBase(c.Key(key+":"+label)).Role(ui.RoleButton).Label(label).Height(viewui.SearchFieldButtonHeight).AlignItems(ui.Center).Justify(ui.Center).Padding(0, 2).Shrink(0).Tooltip(tip)
+func (p *pane) logicText(c *ui.Context, v historyview.Values, key, label, tip string, level int, active, disabled bool, menu []historyview.MenuItem) {
+	hit := ui.ButtonBase(c.Key(key+":"+label)).Role(ui.RoleButton).Label(label).Disabled(disabled).Height(viewui.SearchFieldButtonHeight).AlignItems(ui.Center).Justify(ui.Center).Padding(0, 2).Shrink(0).Tooltip(tip)
 	if len(menu) > 0 {
 		hit.ContextMenu(func(m *ui.Menu) { p.menuItems(m, v, menu) })
 	}

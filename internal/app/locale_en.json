@@ -32,6 +32,7 @@
   "历史后台补全": "Load history in background",
   "条件操作": "Filter action",
   "条件序号": "Term index",
+  "历史列表正在读取": "History is loading.",
   "有效条件编辑": "Edit scope",
   "指定连接词": "Join operator",
   "请单独指定条件操作和相应的目标、表达式或连接词": "Supply only the target, expression or join operator required for this edit.",

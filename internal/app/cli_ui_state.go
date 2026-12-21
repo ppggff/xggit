@@ -134,8 +134,7 @@ func (a *App) cliUIState(req automation.Request, r automation.UIRequest, g cliSc
 	switch {
 	case s.unavailable != nil:
 		v.Readiness, v.Reason = "unavailable", "repository_unavailable"
-	case p.historyJob.busy || p.detailJob.busy || p.fileJob.busy || p.selectionPending || p.loadingSnapshot ||
-		p.restore != nil || p.restoreIdentity != nil || p.restoreDetail != nil || p.restoreReading != nil:
+	case p.historyJob.busy || p.detailJob.busy || p.fileJob.busy || p.selectionPending || p.historySourcePending() || p.restoreReading != nil:
 		v.Readiness, v.Reason = "loading", "reading_pending"
 	case p.historyJob.err != "" || p.detailJob.err != "" || p.fileJob.err != "":
 		v.Readiness, v.Reason = "failed", "reading_failed"
@@ -176,8 +175,8 @@ func (a *App) cliUIState(req automation.Request, r automation.UIRequest, g cliSc
 		v.Actions["ui.find"] = availability
 		if req.Local && hasHistory(p) && !p.hasComparisonTable() {
 			v.Actions["ui.filter"], v.Actions["ui.background"] = availability, availability
-			if availability == "available" && p.filterRunning && p.historyJob.busy {
-				v.Actions["ui.find"], v.Actions["ui.filter"], v.Actions["ui.background"] = "view_not_ready", "cancel_only", "view_not_ready"
+			if availability == "available" && p.historyFilter().reading {
+				v.Actions["ui.background"] = "view_not_ready"
 			}
 		}
 	}

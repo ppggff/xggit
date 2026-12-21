@@ -1,5 +1,19 @@
 # 功能状态与命令约定
 
+## 历史筛选进行中的编辑
+
+普通历史页拥有已应用列表、提交的筛选请求和独立的定位输入。默认无待处理请求。切文件保留，切页随原页面保留。可编辑性、进度按钮和任务代次只在运行时派生，不进设置。重启按已生效条件装入列表，恢复的未完成请求标为中断。只有显式重试才重新提交。
+
+| 页面状态 | 操作和观察 |
+| --- | --- |
+| 可替换的筛选正在读取 | `history.find` 编辑保留原筛选。用 `history.search` 编辑已显示条件或用 `history.filters.clear` 清空会取代旧请求。定位移动、取消定位、重试和 `history.background` 暂停。仅 `task.cancel` 可按原代次取消筛选 |
+| 刷新来源或列表、排序、翻页、恢复 | 只读保留原列表。暂时禁用定位输入和条件提交，拒绝时返回 `view_not_ready`。完成后重新获取查找令牌 |
+| 筛选取消或失败 | 已应用列表保持不变，按原查询的重试资格显示 `page.query.retry`。重试成功后按新列表重算定位 |
+
+内部状态 `historySearch.canEdit` 表示可提交编辑，`filterStatus` 报告 `running`、`complete`、`canceled` 或 `failed`。`filterAction` 可为 `cancel`、`retry`，无动作时省略。筛选和定位分别报告自己的动作。
+
+`ui state --include search,find,actions` 的 `actions` 中，`ui.find`、`ui.filter` 表示编辑准入，`ui.background` 表示补全准入。`search.filter.requested` 与已显示条件分开，`canCancel` 与 `canRetry` 对应当前筛选的可用操作。新操作获准后旧的等待回执返回 `view_changed`。只修改定位时，原筛选仍可交付。
+
 ## 界面和 CLI 的共同观察边界
 
 [第一轮审查](command-query-audit.md)记录了四类差异及修复结果。单独查询不得创建业务执行、发起任务或替用户提交草稿。CLI 只返回允许公开的字段。验证时按相同仓库、工作树、页面、版本和读取阶段对照。

@@ -37,18 +37,6 @@ func cliFilterDescription(q gitread.Query) objectData {
 	out["filters"], out["path"], out["since"], out["until"] = q.Filters, q.Path, q.Since, q.Until
 	return out
 }
-func cliFilterStatus(p *page) string {
-	if p.historyJob.busy {
-		return "running"
-	}
-	if v := p.failedQuery; v != nil && v.Kind == "history" {
-		if v.Status == "interrupted" {
-			return "canceled"
-		}
-		return "failed"
-	}
-	return "complete"
-}
 func cliProgress(out objectData, status string, progress *gitread.HistoryProgress) {
 	out["status"], out["complete"] = status, status == "complete"
 	if status == "running" {
@@ -60,7 +48,7 @@ func cliProgress(out objectData, status string, progress *gitread.HistoryProgres
 func cliBackground(s *session, p *page) objectData {
 	b := &p.enrich
 	out := objectData{"status": "idle", "paused": s.enrichmentPaused}
-	if b.index != p.historyIndex {
+	if p.historyFilter().reading || b.index != p.historyIndex {
 		return out
 	}
 	out["loaded"], out["total"], out["hidden"], out["attempt"] = b.done, b.total, b.hidden, b.attempt
@@ -87,7 +75,11 @@ func cliBackground(s *session, p *page) objectData {
 }
 func cliHistorySearch(s *session, p *page, view cliUIFindView) objectData {
 	filter := cliFilterDescription(p.query)
-	cliProgress(filter, cliFilterStatus(p), p.filterProgress)
+	state := p.historyFilter()
+	cliProgress(filter, state.status, p.filterProgress)
+	if state.action == "cancel" {
+		filter["canCancel"] = true
+	}
 	w := historyWindow(p)
 	filter["window"] = w
 	if filter["complete"] == true && w.TotalKnown {
@@ -96,9 +88,9 @@ func cliHistorySearch(s *session, p *page, view cliUIFindView) objectData {
 	if r := p.requestedQuery; r != nil && r.Kind == "history" && r.Status != "applied" {
 		filter["requested"] = cliFilterDescription(r.Query)
 	}
-	if f := p.failedQuery; f != nil && f.Kind == "history" {
-		filter["canRetry"] = retryQueryDisabled(p) == ""
-		if f.Status != "interrupted" {
+	if f := state.failure; f != nil {
+		filter["canRetry"] = state.action == "retry"
+		if state.status == "failed" {
 			filter["error"] = f.Error
 		}
 	}
@@ -146,7 +138,7 @@ func (a *App) cliHistoryCommand(s *session, p *page, r *automation.UIFindRequest
 	case "cancel", "retry":
 		if filter {
 			if r.Action == "cancel" {
-				if !p.filterRunning || !p.historyJob.busy {
+				if p.historyFilter().action != "cancel" {
 					return "", args, fmt.Errorf("没有进行中的筛选")
 				}
 				return "task.cancel", a.cancelArguments(p.jobRefs(s)[pageHistorySlot]), nil

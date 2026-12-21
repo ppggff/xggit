@@ -86,7 +86,7 @@ func (p *page) cliHistoryFindToken(table cliCommitFindVersion, locateStatus stri
 	}{
 		Table: table, Index: fmt.Sprintf("%p", p.historyIndex), Query: p.navigationQueryToken(), WindowStart: p.historyStart,
 		Draft: historyInputSnapshot(p), Editing: p.editingTerm, Follow: p.follow,
-		Filter: cliFilterStatus(p), Locate: locateStatus,
+		Filter: p.historyFilter().status, Locate: locateStatus,
 		Read: p.historyJob.seq, Intent: p.historyFindIntent, Background: p.historyBackgroundGeneration(),
 	})
 }

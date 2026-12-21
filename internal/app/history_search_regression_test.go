@@ -290,7 +290,7 @@ func TestCanceledLocateSurvivesHistoryReads(t *testing.T) {
 				readRun(t, a, wait, "page.refresh", uiCommandArgs{})
 			case "filter-failure":
 				got := wait(a.ExecuteUICommand(a.pageCommandRequest("history.search", `{"query":"[","kind":"message","regexp":true}`)))
-				if got.Status != "failed" || cliFilterStatus(p) != "failed" {
+				if got.Status != "failed" || p.historyFilter().status != "failed" {
 					t.Fatal(got.Status, got.Error)
 				}
 			case "filter-cancel":
@@ -299,8 +299,8 @@ func TestCanceledLocateSurvivesHistoryReads(t *testing.T) {
 					t.Fatal(got.Status, got.Error)
 				}
 				readRun(t, a, wait, "task.cancel", a.cancelArguments(p.jobRefs(a.current())[pageHistorySlot]))
-				if cliFilterStatus(p) != "canceled" {
-					t.Fatal(cliFilterStatus(p))
+				if p.historyFilter().status != "canceled" {
+					t.Fatal(p.historyFilter().status)
 				}
 			case "filter-success":
 				readRun(t, a, wait, "history.search", uiCommandArgs{Mode: "set", Query: uiText("/message First")})

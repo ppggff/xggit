@@ -68,11 +68,11 @@ func settleQuery(p *page, pending *QueryFailure, err error) {
 	p.failedQuery = cloneQueryFailure(pending)
 }
 func retryQueryDisabled(p *page) string {
-	f := failedQuery(p)
-	if f == nil {
+	if p == nil || p.failedQuery == nil {
 		return "没有可重试的失败查询"
 	}
-	if p.historyJob.busy || p.detailJob.busy || p.fileJob.busy || p.restore != nil || p.restoreIdentity != nil || p.restoreDetail != nil || p.restoreSearch != nil {
+	f := p.failedQuery
+	if p.historyJob.busy || p.detailJob.busy || p.fileJob.busy || p.restoreSearch != nil || p.historySourcePending() {
 		return "请等待读取或恢复完成"
 	}
 	if f.Kind == "code" && (p.kind != "search" || f.Revision != p.sourceRev || len(p.searchSubset) > 0) || f.Kind == "history" && !hasHistory(p) {

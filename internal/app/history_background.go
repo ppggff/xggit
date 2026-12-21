@@ -78,6 +78,10 @@ func (b *historyEnrichment) status(s *session, now time.Time, locale ...string) 
 	}
 }
 func (p *page) backgroundPlan(s *session, args uiCommandArgs) (before, after commandKernelPresentation, swap func(), stored *prefs, err error) {
+	if p.historyFilter().reading {
+		err = historyReadNotReady()
+		return
+	}
 	b := &p.enrich
 	if s == nil || b.index != p.historyIndex || b.complete || b.started.IsZero() || args.Generation != "" && args.Generation != strconv.FormatUint(b.version, 10) {
 		err = fmt.Errorf("原补全任务已变化")

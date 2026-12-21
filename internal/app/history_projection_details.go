@@ -13,9 +13,10 @@ func (a *App) historyDetails(f *historyFrame, c *ui.Context, v *historyview.Valu
 	var refs *navigationReferences
 	for _, condition := range historyConditions(s, p, c.Locale()) {
 		if condition.key == "text" && p.query.Kind == "组合" {
+			first := len(v.Conditions)
 			f.termChips(v, p.query.Terms(), false)
-			for _, chip := range v.Conditions[len(v.Conditions)-len(p.query.Terms()):] {
-				v.FilterMenu = append(v.FilterMenu, historyview.MenuItem{Key: chip.Remove.Key, Label: chip.Remove.Label})
+			for _, chip := range v.Conditions[first:] {
+				v.FilterMenu = append(v.FilterMenu, historyview.MenuItem{Key: chip.Remove.Key, Label: chip.Remove.Label, Disabled: chip.Remove.Disabled})
 			}
 			continue
 		}

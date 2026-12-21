@@ -20,7 +20,7 @@ func (p *pane) searchKinds(c *ui.Context, v historyview.Values) {
 			label = kind.Label
 		}
 	}
-	button := ui.Button(c.Key("search-kind"), label+" ▾").Border(0, c.Theme().Surface).Padding(1, 6).Shrink(0).Height(viewui.SearchFieldButtonHeight).Label(p.frame.Text("选择搜索类型")).Tooltip(p.frame.Text("/ 选择类型；默认综合搜索"))
+	button := ui.Button(c.Key("search-kind"), label+" ▾").Disabled(v.FindInputDisabled).Border(0, c.Theme().Surface).Padding(1, 6).Shrink(0).Height(viewui.SearchFieldButtonHeight).Label(p.frame.Text("选择搜索类型")).Tooltip(p.frame.Text("/ 选择类型；默认综合搜索"))
 	if button.Clicked() {
 		p.openSearchKinds()
 	}

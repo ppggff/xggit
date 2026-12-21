@@ -137,7 +137,7 @@ func (a *App) activityJobsFor(refs []commandJobRef) []UIActivityJob {
 		}
 		for _, p := range s.pages.All() {
 			b := &p.enrich
-			if label, action, mode := b.status(s, time.Now(), a.prefs.Language); label != "" && b.index == p.historyIndex {
+			if label, action, mode := b.status(s, time.Now(), a.prefs.Language); label != "" && b.index == p.historyIndex && !p.historyFilter().reading {
 				req := a.backgroundRequest(s, p, mode)
 				out = append(out, UIActivityJob{Identity: preferenceKey([]any{p.id, b.version, mode}), Icon: "refresh", Name: "history-enrich", Owner: p.id, Title: label, Context: repoName(s) + " · " + p.title + " " + b.failure, Generation: b.version, Cancel: &req, Action: action})
 			}

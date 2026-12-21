@@ -18,6 +18,7 @@ import (
 // Only Core retains original writable owners and executable requests. The
 // renderer receives the detached model plus opaque keys and finite intentions.
 type historyFrame struct {
+	editBlocked       bool
 	ownerKey          string
 	locale            string
 	model             historyview.Snapshot
@@ -58,7 +59,7 @@ func (a *App) historyFrameTokenForMenu(s *session, p *page, menuToken string) st
 	if p.historyFind.Enabled && !p.hasComparisonTable() {
 		locate = p.historyLocate()
 	}
-	return preferenceKey([]any{a.historyScene(s, p), menuToken, historyProjectionToken(p), historySelectionToken(p), captureInputs(p), p.failedQuery, p.historyJob.seq, p.editingTerm, p.termSelection.token(), locate.status, locate.failure, p.historyFindRevision, locate.generation, p.historyJob.busy, p.historyJob.err, a.exportJob.seq, a.exportJob.busy, a.prefs.HashLength, a.prefs.GraphLaneSpacing, a.prefs.Searches[recordKey(p.repo)], p.searchRecords, p.onlyFile, p.follow, p.historyReadingVersion, p.historyGraphReadingVersion, p.historyConditionReadingVersion, a.tabLayouts[p.kind].revision, p.comparison, p.comparisonOnly, p.comparisonHistoryObservation()})
+	return preferenceKey([]any{a.historyScene(s, p), menuToken, historyProjectionToken(p), historySelectionToken(p), captureInputs(p), p.failedQuery, p.historyJob.seq, p.historyFilter().editable, p.editingTerm, p.termSelection.token(), locate.status, locate.failure, p.historyFindRevision, locate.generation, p.historyJob.busy, p.historyJob.err, a.exportJob.seq, a.exportJob.busy, a.prefs.HashLength, a.prefs.GraphLaneSpacing, a.prefs.Searches[recordKey(p.repo)], p.searchRecords, p.onlyFile, p.follow, p.historyReadingVersion, p.historyGraphReadingVersion, p.historyConditionReadingVersion, a.tabLayouts[p.kind].revision, p.comparison, p.comparisonOnly, p.comparisonHistoryObservation()})
 }
 func historyMenuValues(items []navigationview.MenuItem) []historyview.MenuItem {
 	out := make([]historyview.MenuItem, len(items))
@@ -68,6 +69,12 @@ func historyMenuValues(items []navigationview.MenuItem) []historyview.MenuItem {
 	return out
 }
 func (f *historyFrame) item(label, id string, args uiCommandArgs, disabled, checked bool) historyview.MenuItem {
+	if f.editBlocked {
+		switch id {
+		case "history.find", "history.search", "history.filter.add", "history.filters.clear":
+			disabled = true
+		}
+	}
 	if args.Repository == "" {
 		args.Repository = f.ownerKey
 	}
@@ -81,7 +88,7 @@ func (f *historyFrame) item(label, id string, args uiCommandArgs, disabled, chec
 }
 func (f *historyFrame) control(label, icon, id string, args uiCommandArgs, disabled, selected bool) historyview.Control {
 	item := f.item(label, id, args, disabled, selected)
-	return historyview.Control{Key: item.Key, Label: label, Tooltip: label, Icon: icon, Disabled: disabled, Selected: selected}
+	return historyview.Control{Key: item.Key, Label: label, Tooltip: label, Icon: icon, Disabled: item.Disabled, Selected: selected}
 }
 func (a *App) historyIdentityMenu(f *historyFrame, co gitread.Commit, role string) []historyview.MenuItem {
 	id := co.Identity()
@@ -185,6 +192,9 @@ func (a *App) projectHistory(c *ui.Context, s *session, p *page) historyFrame {
 	display := p.displayedHistory()
 	findState := *p.activeHistoryFind()
 	v.LocateMode, v.LocalSearch = findState.Enabled, display.mode != ""
+	filter := p.historyFilter()
+	f.editBlocked = !v.LocalSearch && !filter.editable
+	v.FindInputDisabled = f.editBlocked && v.LocateMode
 	v.SearchMode = []historyview.MenuItem{
 		f.item(f.tr("过滤"), "history.find", uiCommandArgs{Mode: "filter"}, false, !v.LocateMode),
 		f.item(f.tr("定位"), "history.find", uiCommandArgs{Mode: "locate"}, false, v.LocateMode),
@@ -312,15 +322,15 @@ func (a *App) projectHistory(c *ui.Context, s *session, p *page) historyFrame {
 		v.Empty = f.tr("没有匹配的提交 · 调整搜索或筛选条件")
 	}
 	// The active filter already owns a status and retry action in its input.
-	if failed := p.failedQuery; failed != nil && !p.historyJob.busy {
-		if !p.filterRunning || v.LocateMode || v.LocalSearch {
+	if failed := filter.failure; failed != nil {
+		if !filter.inline {
 			label := f.tr("重试失败查询")
-			if failed.Status == "interrupted" {
+			if filter.status == "canceled" {
 				v.JobError, label = f.tr("已取消"), f.tr("重试")
 			} else {
 				v.JobError = f.tr("查询失败：") + failed.Query.SearchLabel() + " · " + jobErrorLabel(c, failed.Error)
 			}
-			v.JobControls = append(v.JobControls, f.control(label, "refresh", "page.query.retry", uiCommandArgs{}, retryQueryDisabled(p) != "", false))
+			v.JobControls = append(v.JobControls, f.control(label, "refresh", "page.query.retry", uiCommandArgs{}, filter.action != "retry", false))
 		}
 	} else if p.historyJob.err != "" {
 		v.JobError = jobErrorFor(c, &p.historyJob)

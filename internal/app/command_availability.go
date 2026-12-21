@@ -243,6 +243,9 @@ func buildCommandAvailabilityProfiles() map[commandAvailability]availabilityProf
 		})),
 		availableHistoryInput: base(availabilityCheck(func(a availabilityContext, d commandDefinition) string {
 			p := a.page
+			if hasHistory(p) && !p.historyFilter().editable {
+				return historyReadingReason
+			}
 			if !hasHistory(p) && !(d.ID == "history.search" && p.kind == "search") {
 				return "当前页面不支持历史筛选"
 			}
