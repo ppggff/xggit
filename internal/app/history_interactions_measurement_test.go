@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"os"
 	"os/exec"
+	"regexp"
 	"testing"
 	"time"
 
@@ -120,6 +121,9 @@ func TestMeasureHistoryLocateTyping(t *testing.T) {
 	}
 	a, _, wait := readingFixture(t)
 	ensureUndoStorage(t, a)
+	// A repository above the automatic limit would otherwise measure only
+	// the first 200 rows, even when the benchmark requests a large history.
+	a.prefs.HistoryBatch = 0
 	readRun(t, a, wait, "repo.open", uiCommandArgs{Path: repo})
 	s := a.current()
 	t.Cleanup(s.stop)
@@ -148,10 +152,11 @@ func TestMeasureHistoryLocateTyping(t *testing.T) {
 		// Check every final hit against an exhaustive literal match, outside the
 		// timings. Repositories without either term should have an empty list.
 		result := p.historyFindResults()
+		pattern := regexp.MustCompile("(?i)" + regexp.QuoteMeta(word))
 		matches := 0
 		for i := range p.graph.Rows {
 			c := p.graph.Rows[i].Commit
-			if result.matcher.Matches(c.Message, c.Author, c.Identity().Committer, c.OID) {
+			if pattern.MatchString(c.Message) || pattern.MatchString(c.Author) || pattern.MatchString(c.Identity().Committer) || pattern.MatchString(c.OID) {
 				if matches >= len(result.hits) || result.hits[matches] != (listFindHit{id: c.OID, row: i}) {
 					t.Fatalf("wrong hit for %q at row %d", word, i)
 				}

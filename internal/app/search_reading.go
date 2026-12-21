@@ -92,6 +92,14 @@ func (p *page) historyFieldMatcher(field string) *regexp.Regexp {
 	return p.searchReading.historyMatcher
 }
 
+func (p *page) cachedHistoryHighlights(key string, terms []gitread.HistoryTerm) map[string]*regexp.Regexp {
+	if p.searchReading.highlightsKey != key {
+		p.searchReading.highlightsKey = key
+		p.searchReading.highlights = historyHighlights(terms)
+	}
+	return p.searchReading.highlights
+}
+
 func historyHighlights(terms []gitread.HistoryTerm) map[string]*regexp.Regexp {
 	parts := map[string][]string{}
 	negated := false

@@ -29,6 +29,7 @@ type historyPageState struct {
 	scan                historyScan
 	historyFind         workspacesnapshot.AppListFind
 	comparisonFind      workspacesnapshot.AppListFind
+	locateConditions    *historyLocateConditions
 	historyFindCache    historyFindCache
 	historyFindReveal   uint64
 	historyFindRevision uint64

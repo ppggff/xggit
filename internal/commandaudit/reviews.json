@@ -7418,8 +7418,8 @@
     },
     "internal/app/history_projection.go:*App.projectHistory": {
       "kind": "execution",
-      "digest": "f87f0a197685e560c6dfe5d5f2c95987ff3cdf852ae7fe8f3a0098b8af3753d6",
-      "reason": "表格使用与 CLI 共用的行序、选集和光标。日期或组合定位在命中集合就绪前不标记整行，未增加操作入口。筛选状态由搜索框或通用阅读提示单处呈现。定位条件只借用与查询和索引匹配的不可变命中集合与预览块，不在投影中启动任务。 取消定位时即使本地行还有命中也禁用前后跳转，保留重试和编辑控件。 前后按钮使用共用定位准入检查，无效草稿和失败时保留旧高亮。"
+      "digest": "6c4410f243821f83b9b5f0e48440aec299a1ee9462d641aef69e7d330c38b7cc",
+      "reason": "表格和调度器借用同一页只读定位条件与字段高亮。命中集合和预览仍校验索引与条件，日期或组合扫描完成前不标记整行。无定位条件时沿用已应用筛选。前后按钮共用原准入检查，取消、错误或无效草稿不能跳转。表格和 CLI 共用行序、选集和光标，投影不启动任务。"
     },
     "internal/app/history_projection_details.go:*App.historyDetails": {
       "kind": "execution",
@@ -12712,14 +12712,24 @@
       "reason": "复用定高提示行显示错误，应用仍经原冻结菜单作用域校验，非法输入不更新间距。"
     },
     "internal/historyview/find.go:NewFindMatcher": {
-      "digest": "898a490f5ed45410114502d113634597ef22bcff53f008e21587d05b53ddc14e",
+      "digest": "3b5bd6b7d794bdc9298fe8c491666c35ae5657f48d5a934a43964d7de40beec1",
       "kind": "component",
-      "reason": "从定位词构造私有、不可变的字面匹配值，并派生无大小写变体及 ASCII 比较所需的值。只读比较用，无 IO、命令或页面引用。"
+      "reason": "编译字面量并从查询词派生小写形式和可能改变字节宽度的 Unicode 变体。无效输入返回空匹配器，只生成不可变展示值。"
     },
     "internal/historyview/find.go:FindMatcher.matches": {
-      "digest": "d0154c7ee0d34386ddbe5f9c5c58b2569d43e32c3e5c87ac209e9c3f7db6845c",
+      "digest": "635a23321d89af83a6569e4cacb0eabb94a40c86403112a68ece719324f3f66d",
       "kind": "component",
-      "reason": "无大小写变体及全 ASCII 文本以同一 Unicode 合同下的字面比较快速判定。其它文字用不可变规则匹配，保留 Unicode 折叠和异常字节语义。"
+      "reason": "在原文中检查短 ASCII 候选。可能跨字节宽度的折叠沿用高亮的正则规则，长词限制逐候选比较工作。只判断字段命中，不保存正文或改变阅读位置。"
+    },
+    "internal/historyview/find.go:containsASCIIFold": {
+      "digest": "e7e237bfdc050ea7de2b5757177d804dac4739801c9b5780d38b2359498f58cc",
+      "kind": "component",
+      "reason": "按给定首字节定位定长原文片段，连续失败过密时在剩余原文上改用顺序匹配。只读字符串并返回布尔值，无页面、命令或回调。"
+    },
+    "internal/historyview/find.go:containsDenseASCIIFold": {
+      "digest": "6cc87ace47ba1a300bdcb77edf133da4046c6f4ed75864d6028ce5c57f43eb18",
+      "kind": "component",
+      "reason": "仅为最多 64 字节的 ASCII 查询计算重叠前缀。字节位置和匹配进度都是调用内局部值，不保留原文、窗口或业务对象。"
     },
     "internal/historyview/find.go:FindMatcher.Matches": {
       "digest": "64d6c5703f5382227ff33301e57bdaee628a525cbe211b98972bbb4034456117",
@@ -14223,13 +14233,13 @@
     },
     "internal/app/history_background.go:*App.advanceHistoryWorkers": {
       "kind": "lifecycle",
-      "digest": "3ca1a168031a392e8a29ced6f8753e6c1fb9939e883f2e20652c5b2688ef5bca",
-      "reason": "前台页从已安装的固定索引低优先级分批读取，重试守卫页面和任务代次，补全仅替换缓存与进度。 绘制与命令结算共用定位调度判断。只有绘制路径在定位让出后可以启动可选的正文补全。"
+      "digest": "27d396015b4d17d1e135cdae66d91bf329dd936fa3c5362b793f541f09ab5b5d",
+      "reason": "前台页更换索引或交付新正文块时丢弃派生的行号与本地命中缓存，空批次只更新进度。保留任务代次、暂停与重试守卫。绘制与命令结算共用定位调度，只有绘制路径在定位让出后可以启动补全。"
     },
     "internal/app/history_scan.go:*App.advanceHistoryScan": {
       "kind": "lifecycle",
-      "digest": "68868675fadd8246c4dc65d43ed2795deeaa359110c6b50b22c80e077babb74c",
-      "reason": "单个日期条件也用实际 OID 集合限制高亮，零命中交付空集，未改变读取范围、取消和结果安装条件。按原索引和条件在仓库任务中生成命中集合，按需批读有限的可见正文。发布前复核条件和索引，只有前台选择代次仍相同时才兑现等待全量命中的跳转。移动仍沿原定位意图，不修改提交选择。 查询防抖改用主线程定时回调，扫描启动前撤销余下唤醒，读取和命中发布继续使用原任务守卫。 先按页面定位条件识别主动取消，再按索引决定是否启动读取，已取消的条件不调度。 完整扫描只选出待加载目标，当前命中在对应行和滚动目标一并可用时更新。"
+      "digest": "e8f10ef2f112145fe16116e9b0ea5a6802ff3804fdde7cbedd91db48304173b3",
+      "reason": "调度与表格共用只读条件和高亮，优先检查主动取消，沿主线程防抖与原任务代次读取。日期及组合条件仍以实际集合限制高亮，按需读取有限正文。交付时复核索引和条件，按全量 ID 数建立命中，折叠或窗口外行保留待加载标记。只有原前台选择代次仍有效才兑现跳转，行和滚动目标就绪后更新当前命中，不改变提交选择。"
     },
     "internal/historyread/window.go:ReadFindWindow": {
       "kind": "execution",

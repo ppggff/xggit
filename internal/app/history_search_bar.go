@@ -111,7 +111,7 @@ func (a *App) historySearchBar(f *historyFrame, v *historyview.Values) {
 		v.Pin.Tooltip = f.tr("固定定位条件") + " ⌘↵"
 		terms, _ := gitread.DecodeTerms(find.Pinned)
 		f.termChips(v, terms, true)
-		if len(findTerms(find)) > 0 {
+		if len(p.resolveLocate(find).terms) > 0 {
 			v.SearchMode = append(v.SearchMode, f.item(f.tr("将定位条件转为过滤"), "history.search", uiCommandArgs{Mode: "convert"}, false, false))
 			if p.historyIndex != nil {
 				scan := &p.scan

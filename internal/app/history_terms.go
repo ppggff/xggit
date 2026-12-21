@@ -90,6 +90,24 @@ func findTerms(find workspacesnapshot.AppListFind) []gitread.HistoryTerm {
 	return terms
 }
 
+// The scheduler, table and status queries borrow the same immutable terms.
+// Editing commands still use findTerms to obtain their own writable slices.
+type historyLocateConditions struct {
+	input workspacesnapshot.AppListFind
+	terms []gitread.HistoryTerm
+	key   string
+}
+
+func (p *page) resolveLocate(find workspacesnapshot.AppListFind) *historyLocateConditions {
+	find.Current = "" // Moving within the results does not edit the query.
+	if cached := p.locateConditions; cached != nil && cached.input == find {
+		return cached
+	}
+	terms := findTerms(find)
+	p.locateConditions = &historyLocateConditions{input: find, terms: terms, key: gitread.EncodeTerms(terms)}
+	return p.locateConditions
+}
+
 // Adding a condition combines two complete expressions. Their internal OR
 // groups must retain their meaning when joined with AND.
 func appendHistoryTerms(terms, extra []gitread.HistoryTerm, or bool) ([]gitread.HistoryTerm, error) {

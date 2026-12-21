@@ -123,8 +123,8 @@ func (a *App) advanceHistoryScan(p *page) bool {
 		}
 		return false
 	}
-	terms := findTerms(f)
-	key := gitread.EncodeTerms(terms)
+	resolved := p.resolveLocate(f)
+	terms, key := resolved.terms, resolved.key
 	if key == "" || v.canceledFor(key) {
 		return false
 	}
@@ -144,7 +144,7 @@ func (a *App) advanceHistoryScan(p *page) bool {
 		v.step, v.moveFocus = step, focus
 		v.index = idx
 		v.key = key
-		v.message = historyHighlights(terms)["subject"]
+		v.message = p.cachedHistoryHighlights(key, terms)["subject"]
 		v.due = time.Now().Add(140 * time.Millisecond)
 	}
 	if v.task.busy {
@@ -226,12 +226,13 @@ func (a *App) advanceHistoryScan(p *page) bool {
 			v.ready = true
 			p.historyFindRevision++
 			positions := historyProjection(p).index
-			for _, id := range ids {
+			v.hits = make([]listFindHit, len(ids))
+			for i, id := range ids {
 				row, ok := positions.Lookup(id)
 				if !ok {
 					row = -1
 				}
-				v.hits = append(v.hits, listFindHit{id: id, row: row})
+				v.hits[i] = listFindHit{id: id, row: row}
 			}
 			step := v.step
 			v.step = ""

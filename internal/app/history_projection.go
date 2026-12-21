@@ -274,7 +274,7 @@ func (a *App) projectHistory(c *ui.Context, s *session, p *page) historyFrame {
 			}
 		}
 		v.ClearQuery = f.control(f.tr("清除定位词"), "close", "history.find", uiCommandArgs{Query: uiText("")}, false, false)
-		canStep := p.historyFindStepError() == nil && (count > 0 || !v.LocalSearch && p.historyIndex != nil && !p.scan.ready && p.scan.failure == "" && len(findTerms(findState)) > 0)
+		canStep := p.historyFindStepError() == nil && (count > 0 || !v.LocalSearch && p.historyIndex != nil && !p.scan.ready && p.scan.failure == "" && len(p.resolveLocate(findState).terms) > 0)
 		v.Search = f.control(f.tr("下一个命中"), "down", "history.find", uiCommandArgs{Direction: "next"}, !canStep, false)
 		v.Navigation = []historyview.Control{f.control(f.tr("上一个命中"), "up", "history.find", uiCommandArgs{Direction: "previous"}, !canStep, false)}
 	} else if p.query.Text != "" || len(p.query.Exact) > 0 {
@@ -430,24 +430,23 @@ func (a *App) projectHistory(c *ui.Context, s *session, p *page) historyFrame {
 	}
 	f.model = cached.focused.Reframe(v, style, icons, labels).WithFind(find.matcher)
 	if !comparing {
-		terms := p.query.Terms()
-		locating := false
+		var terms []gitread.HistoryTerm
+		var key string
 		if v.LocateMode {
-			if active := findTerms(findState); len(active) > 0 {
-				terms, locating = active, true
-			}
+			active := p.resolveLocate(findState)
+			terms, key = active.terms, active.key
+		}
+		locating := len(terms) > 0
+		if !locating {
+			terms = p.query.Terms()
+			key = gitread.EncodeTerms(terms)
 		}
 		if len(terms) > 0 || len(p.enrich.blocks) > 0 {
-			key := gitread.EncodeTerms(terms)
-			if p.searchReading.highlightsKey != key {
-				p.searchReading.highlightsKey = key
-				p.searchReading.highlights = historyHighlights(terms)
-			}
 			blocks := p.enrich.blocks
 			if p.enrich.index != p.historyIndex {
 				blocks = nil
 			}
-			doc := cached.commits.WithSearch(blocks, p.searchReading.highlights)
+			doc := cached.commits.WithSearch(blocks, p.cachedHistoryHighlights(key, terms))
 			if locating {
 				if p.scanMatches(key) && p.scan.ready {
 					doc = doc.WithLocate(p.scan.members, p.scan.previews)

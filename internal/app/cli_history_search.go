@@ -63,7 +63,7 @@ func cliLocateStatus(p *page) string {
 	if historyFindDraftError(f) != nil {
 		return "invalid"
 	}
-	key := gitread.EncodeTerms(findTerms(f))
+	key := p.resolveLocate(f).key
 	if key == "" {
 		return "complete"
 	}

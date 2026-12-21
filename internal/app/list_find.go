@@ -2,6 +2,7 @@ package app
 
 import (
 	"fmt"
+	"math/bits"
 	"slices"
 	"strings"
 	"unicode/utf8"
@@ -44,6 +45,9 @@ type historyFindCache struct {
 	query   string
 	hits    []listFindHit
 	matcher historyview.FindMatcher
+	// One-based block numbers, immutable for the lifetime of this projection.
+	blockCount int
+	blockByRow []uint8
 }
 
 func (p *page) activeHistoryFind() *workspacesnapshot.AppListFind {
@@ -59,43 +63,114 @@ func (p *page) historyFindResults() historyFindCache {
 
 func (p *page) findInHistoryList(list historyListProjection, find workspacesnapshot.AppListFind) historyFindCache {
 	if find.Enabled && list.mode == "" {
-		key := gitread.EncodeTerms(findTerms(find))
+		key := p.resolveLocate(find).key
 		if p.scanMatches(key) && p.scan.ready {
-			return historyFindCache{key: list.key, query: key, hits: p.scan.hits, matcher: historyview.NewFindMatcher(find.Query)}
+			// The search document highlights the resolved terms, including
+			// any previous valid expression behind an unfinished draft.
+			return historyFindCache{key: list.key, query: key, hits: p.scan.hits}
 		}
 		if expressionDraft(find.Kind, find.Query, find.Regexp) || find.Pinned != "" || find.Regexp || find.Kind != "" && find.Kind != "commit" {
 			return historyFindCache{query: key}
 		}
 	}
 	if (!find.Enabled && list.mode == "") || strings.TrimSpace(find.Query) == "" {
+		if list.mode == "" && !find.Enabled {
+			p.locateConditions = nil
+		}
 		p.historyFindCache = historyFindCache{}
 		return p.historyFindCache
 	}
 	key, query := list.key, strings.TrimSpace(find.Query)
-	if p.historyFindCache.key == key && p.historyFindCache.query == query {
+	blocks := 0
+	if p.enrich.index == p.historyIndex {
+		blocks = len(p.enrich.blocks)
+	}
+	if p.historyFindCache.key != key || p.historyFindCache.blockCount != blocks {
+		p.historyFindCache = historyFindCache{}
+	}
+	if p.historyFindCache.query == query {
 		return p.historyFindCache
 	}
-	cache := historyFindCache{key: key, query: query, matcher: historyview.NewFindMatcher(query)}
-	check := func(i int) {
-		commit := p.fullHistoryRow(*list.layout.Rows[i].Commit)
-		if cache.matcher.Matches(commit.Message, commit.Author, commit.Identity().Committer, commit.OID) {
-			cache.hits = append(cache.hits, listFindHit{id: commit.OID, row: i})
+	cache := historyFindCache{key: key, query: query, matcher: historyview.NewFindMatcher(query), blockCount: blocks}
+	cache.blockByRow = p.historyFindCache.blockByRow
+	if cache.blockByRow == nil && list.mode == "" && blocks > 1 && blocks <= 255 {
+		cache.blockByRow = p.historyFindBlocks(list)
+	}
+	cache.hits = p.localHistoryHits(list, cache)
+	p.historyFindCache = cache
+	return cache
+}
+
+// Look up each cached OID once instead of probing every full-message block
+// for every summary. Rebuild after a new block or a change in visible order.
+func (p *page) historyFindBlocks(list historyListProjection) []uint8 {
+	positions := historyProjection(p).index
+	byRow := make([]uint8, len(list.layout.Rows))
+	for i, block := range p.enrich.blocks {
+		for id := range block {
+			if row, ok := positions.Lookup(id); ok && byRow[row] == 0 {
+				byRow[row] = uint8(i + 1)
+			}
 		}
 	}
+	return byRow
+}
+
+func (p *page) localHistoryHits(list historyListProjection, cache historyFindCache) []listFindHit {
 	// Appending to a literal query cannot introduce a new hit in the same
 	// document. A replacement, deletion or new document needs a fresh scan.
 	last := &p.historyFindCache
-	if last.key == key && last.query != "" && utf8.ValidString(last.query) && strings.HasPrefix(query, last.query) {
-		for _, hit := range last.hits {
-			check(hit.row)
+	narrow := last.query != "" && utf8.ValidString(last.query) && strings.HasPrefix(cache.query, last.query)
+	rows := list.layout.Rows
+	candidates := len(rows)
+	if narrow {
+		candidates = len(last.hits)
+	}
+	// One bit per candidate lets us size the result exactly. Do not grow or
+	// rewrite a hit list that an earlier page snapshot may still be reading.
+	var matched []uint64
+	count := 0
+	for i := range candidates {
+		row := i
+		if narrow {
+			row = last.hits[i].row
 		}
-	} else {
-		for i := range list.layout.Rows {
-			check(i)
+		co := rows[row].Commit
+		if co.SummaryOnly && cache.blockByRow != nil {
+			if block := cache.blockByRow[row]; block != 0 {
+				full := p.enrich.blocks[block-1][co.OID]
+				co = &full
+			}
+		} else if co.SummaryOnly && cache.blockCount != 0 {
+			full := p.fullHistoryRow(*co)
+			co = &full
+		}
+		if cache.matcher.Matches(co.Message, co.Author, co.Identity().Committer, co.OID) {
+			if matched == nil {
+				matched = make([]uint64, (candidates+63)/64)
+			}
+			matched[i/64] |= 1 << (i % 64)
+			count++
 		}
 	}
-	p.historyFindCache = cache
-	return cache
+	if count == 0 {
+		return nil
+	}
+	if count == candidates && count == len(last.hits) {
+		return last.hits
+	}
+	hits := make([]listFindHit, 0, count)
+	for block, word := range matched {
+		for ; word != 0; word &= word - 1 {
+			i := block*64 + bits.TrailingZeros64(word)
+			if narrow {
+				hits = append(hits, last.hits[i])
+			} else {
+				hits = append(hits, listFindHit{id: rows[i].Commit.OID, row: i})
+			}
+		}
+	}
+	return hits
 }
 
 func (p *page) filteredHistoryList(list historyListProjection, find workspacesnapshot.AppListFind, results historyFindCache) historyListProjection {

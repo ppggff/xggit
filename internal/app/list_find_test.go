@@ -243,6 +243,163 @@ func TestHistoryFindTypingMatchesFreshScan(t *testing.T) {
 	check("中文新")
 }
 
+func TestHistoryFindConditionsFollowDraftAndKeepSnapshots(t *testing.T) {
+	p := newPage(&gitread.Repo{Path: t.TempDir()}, "History", "history")
+	f := workspacesnapshot.AppListFind{Enabled: true, Query: "storage"}
+	first := p.resolveLocate(f)
+	if first.key == "" || len(first.terms) != 1 {
+		t.Fatal("missing literal condition")
+	}
+	f.Current = "another row"
+	if p.resolveLocate(f) != first {
+		t.Fatal("moving the current hit rebuilt the query")
+	}
+	snapshot := *p
+	check := func() {
+		t.Helper()
+		want := findTerms(f)
+		got := p.resolveLocate(f)
+		if !slices.Equal(got.terms, want) || got.key != gitread.EncodeTerms(want) {
+			t.Fatalf("stale resolution for %+v: got %v, want %v", f, got.terms, want)
+		}
+		if len(want) != 0 {
+			want[0].Text = "edited"
+			if got.terms[0].Text == "edited" {
+				t.Fatal("command edit mutated published conditions")
+			}
+		}
+	}
+	f.Kind = "author"
+	check()
+	f.Regexp = true
+	check()
+	f.Pinned = first.key
+	check()
+	f.Editing = "0"
+	check()
+	f = workspacesnapshot.AppListFind{Enabled: true, Query: "/message x OR", PreviousTerms: first.key}
+	check()
+	f.PreviousTerms = ""
+	check()
+	f.Query = "/message x OR /author y"
+	check()
+	if snapshot.locateConditions != first || first.terms[0].Text != "storage" {
+		t.Fatal("editing a query changed the old page")
+	}
+
+	list := p.historyListProjection()
+	p.scan = historyScan{key: p.resolveLocate(f).key, ready: true, hits: []listFindHit{{id: "hidden", row: -1}}}
+	if allocs := testing.AllocsPerRun(100, func() {
+		if len(p.findInHistoryList(list, f).hits) != 1 {
+			t.Fatal("lost complete results")
+		}
+	}); allocs != 0 {
+		t.Fatalf("reading completed results allocated %.1f times", allocs)
+	}
+	p.historyIndex = &gitread.HistoryIndex{}
+	if len(p.findInHistoryList(list, f).hits) != 0 {
+		t.Fatal("resolved conditions reused results from another index")
+	}
+}
+
+func TestHistoryFindLocalHitsKeepPublishedRowsAndOrder(t *testing.T) {
+	p := newPage(&gitread.Repo{Path: t.TempDir()}, "History", "history")
+	p.historyFind.Enabled = true
+	var all, even, odd, sparse []listFindHit
+	for i := range 260 {
+		h := listFindHit{id: fmt.Sprintf("%040x", i+1), row: i}
+		message := "sample"
+		all = append(all, h)
+		if i%2 == 0 {
+			message += " even"
+			even = append(even, h)
+			switch i / 2 {
+			case 0, 63, 64, 65, 127, 128, 129:
+				message += " special"
+				sparse = append(sparse, h)
+			}
+		} else {
+			message += " odd"
+			odd = append(odd, h)
+		}
+		p.graph.Rows = append(p.graph.Rows, graph.Row{Commit: &gitread.Commit{OID: h.id, Message: message}})
+	}
+	check := func(query string, want []listFindHit) []listFindHit {
+		t.Helper()
+		p.historyFind.Query = query
+		hits := p.historyFindResults().hits
+		if !slices.Equal(hits, want) || cap(hits) != len(hits) {
+			t.Fatalf("%q: got %d hits (cap %d), want %d in row order", query, len(hits), cap(hits), len(want))
+		}
+		return hits
+	}
+	first := check("sam", all)
+	if same := check("sample", all); &same[0] != &first[0] {
+		t.Fatal("unchanged result copied during prefix extension")
+	}
+	previous := check("sample even", even)
+	snapshot := *p
+	check("sample even spec", sparse)
+	check("sample even", even)
+	check("sample odd", odd)
+	check("sample odd!", nil)
+	check("sample", all)
+	check("sample even spec", sparse)
+	if !slices.Equal(first, all) || !slices.Equal(previous, even) || !slices.Equal(snapshot.historyFindResults().hits, even) {
+		t.Fatal("later edits modified an earlier result or copied page")
+	}
+	// Equal cardinality on a different document cannot justify reuse.
+	p.graph.Rows = []graph.Row{{Commit: &gitread.Commit{OID: "one", Message: "sample"}}}
+	check("sample", []listFindHit{{id: "one", row: 0}})
+	p.graph.Rows = []graph.Row{{Commit: &gitread.Commit{OID: "two", Message: "sample"}}}
+	check("sam", []listFindHit{{id: "two", row: 0}})
+}
+
+func TestHistoryFindLocalHitsRespectEnrichmentIndex(t *testing.T) {
+	p := newPage(&gitread.Repo{Path: t.TempDir()}, "History", "history")
+	p.historyIndex = &gitread.HistoryIndex{}
+	one := gitread.Commit{OID: "one", SummaryOnly: true, Message: "title"}
+	two := gitread.Commit{OID: "two", SummaryOnly: true, Message: "title"}
+	full := gitread.Commit{OID: "one", Message: "title\n\nHidden body"}.WithIdentity(gitread.CommitIdentity{Committer: "Reviewer"})
+	p.graph.Rows = []graph.Row{{Commit: &one}, {Commit: &two}}
+	p.enrich = historyEnrichment{index: p.historyIndex, blocks: []map[string]gitread.Commit{{"one": full}}}
+	p.historyFind.Enabled = true
+	check := func(q string, want ...listFindHit) historyFindCache {
+		t.Helper()
+		p.historyFind.Query = q
+		got := p.historyFindResults()
+		if !slices.Equal(got.hits, want) {
+			t.Fatalf("query %q: got %v, want %v", q, got.hits, want)
+		}
+		return got
+	}
+	check("hidden", listFindHit{"one", 0})
+	check("REVIEWER", listFindHit{"one", 0})
+	check("later")
+	p.enrich.blocks = append(p.enrich.blocks, map[string]gitread.Commit{
+		"two":    {OID: "two", Message: "title\n\nLater body"},
+		"hidden": {OID: "hidden", Message: "Later outside visible graph"},
+	})
+	before := check("later", listFindHit{"two", 1})
+	after := check("body", listFindHit{"one", 0}, listFindHit{"two", 1})
+	if len(before.blockByRow) != 2 || len(after.blockByRow) != 2 || &before.blockByRow[0] != &after.blockByRow[0] {
+		t.Fatal("query edit rebuilt the same body index")
+	}
+	p.graph.Rows = []graph.Row{{Commit: &two}}
+	check("body", listFindHit{"two", 0})
+	if !slices.Equal(before.blockByRow, []uint8{1, 2}) || !one.SummaryOnly || !two.SummaryOnly {
+		t.Fatal("new graph mutated previous snapshot or original summaries")
+	}
+	// A block number that does not fit must fall back to an OID lookup.
+	p.enrich.blocks = append(p.enrich.blocks, make([]map[string]gitread.Commit, 254)...)
+	p.enrich.blocks[1], p.enrich.blocks[255] = nil, p.enrich.blocks[1]
+	if got := check("later", listFindHit{"two", 0}); got.blockByRow != nil {
+		t.Fatal("block number would wrap")
+	}
+	p.historyIndex = &gitread.HistoryIndex{}
+	check("later")
+}
+
 func TestComparisonListSearchSharesToolbarAndKeepsOriginalRange(t *testing.T) {
 	for _, fixed := range []bool{false, true} {
 		t.Run(fmt.Sprintf("fixed=%v", fixed), func(t *testing.T) {

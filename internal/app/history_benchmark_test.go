@@ -168,6 +168,7 @@ func benchmarkHistoryFindProjection(b *testing.B, first, second string) {
 	}
 	p.historyFind.Enabled, p.historyFind.Query = true, first
 	tt := ui.NewTester(func(c *ui.Context) { a.projectHistory(c, s, p) }, 1100, 760)
+	tt.Frame()
 	b.ReportAllocs()
 	for b.Loop() {
 		if p.historyFind.Query == first {
@@ -177,4 +178,73 @@ func benchmarkHistoryFindProjection(b *testing.B, first, second string) {
 		}
 		tt.Frame()
 	}
+}
+
+// Measure the local scan separately from the frame, including the first query
+// when there is no earlier hit list to narrow or reuse.
+func BenchmarkHistoryFindLocal(b *testing.B) {
+	p := newPage(&gitread.Repo{Path: b.TempDir()}, "History", "history")
+	rows := make([]graph.Row, 78000)
+	for i := range rows {
+		message := "Improve support for issue tracking\n\nResolves workspace annotations drift after refresh."
+		if i%1000 == 0 {
+			message += " Storage"
+		}
+		co := gitread.Commit{OID: fmt.Sprintf("%040x", i+1), Message: message, Author: "Example Author"}.WithIdentity(gitread.CommitIdentity{Committer: "Example Committer"})
+		rows[i].Commit = &co
+	}
+	p.graph.Rows, p.historyFind.Enabled = rows, true
+	list := p.historyListProjection()
+	for _, tc := range []struct {
+		query string
+		want  int
+	}{{"issue", len(rows)}, {"ISSUE", len(rows)}, {"storage", 78}, {"missing", 0}} {
+		b.Run(tc.query, func(b *testing.B) {
+			p.historyFind.Query = tc.query
+			disabled := p.historyFind
+			disabled.Enabled = false
+			b.ReportAllocs()
+			for b.Loop() {
+				p.findInHistoryList(list, disabled)
+				if got := len(p.findInHistoryList(list, p.historyFind).hits); got != tc.want {
+					b.Fatal(got)
+				}
+			}
+		})
+	}
+	b.Run("complete", func(b *testing.B) {
+		p.historyFind.Query = "storage"
+		p.scan = historyScan{key: gitread.EncodeTerms(findTerms(p.historyFind)), ready: true}
+		b.ReportAllocs()
+		for b.Loop() {
+			p.findInHistoryList(list, p.historyFind)
+		}
+	})
+	b.Run("enriched", func(b *testing.B) {
+		p.resetScan()
+		p.historyFindCache = historyFindCache{}
+		for i := range rows {
+			co := rows[i].Commit
+			if i < 32*512 {
+				if i%512 == 0 {
+					p.enrich.blocks = append(p.enrich.blocks, make(map[string]gitread.Commit, 512))
+				}
+				p.enrich.blocks[i/512][co.OID] = *co
+			}
+			*co = gitread.Commit{OID: co.OID, SummaryOnly: true, Message: co.Subject(), Author: co.Author}
+		}
+		// The only matches are in cached bodies, one per thousand rows.
+		p.historyFind.Query = "storage"
+		b.ReportAllocs()
+		for b.Loop() {
+			if p.historyFind.Query == "storage" {
+				p.historyFind.Query = "STORAGE"
+			} else {
+				p.historyFind.Query = "storage"
+			}
+			if got := len(p.findInHistoryList(list, p.historyFind).hits); got != 17 {
+				b.Fatal(got)
+			}
+		}
+	})
 }

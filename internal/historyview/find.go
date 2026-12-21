@@ -12,6 +12,7 @@ import (
 // FindMatcher is an immutable literal matcher shared by hit counting and row decoration.
 type FindMatcher struct {
 	query, lowerASCII string
+	foldExtras        string
 	literalOnly       bool
 	pattern           *regexp.Regexp
 }
@@ -20,10 +21,22 @@ func NewFindMatcher(query string) FindMatcher {
 	if query == "" {
 		return FindMatcher{}
 	}
-	pattern, _ := regexp.Compile("(?i)" + regexp.QuoteMeta(query))
+	pattern, err := regexp.Compile("(?i)" + regexp.QuoteMeta(query))
+	if err != nil {
+		return FindMatcher{}
+	}
 	matcher := FindMatcher{query: query, pattern: pattern, literalOnly: true}
 	if utf8.RuneCountInString(query) == len(query) {
 		matcher.lowerASCII = strings.ToLower(query)
+		// Some ASCII letters also match longer UTF-8 encodings (e.g. K, ſ).
+		// Only those runes can invalidate a fixed-width candidate search.
+		for _, r := range matcher.lowerASCII {
+			for next := unicode.SimpleFold(r); next >= utf8.RuneSelf; next = unicode.SimpleFold(next) {
+				if !strings.ContainsRune(matcher.foldExtras, next) {
+					matcher.foldExtras += string(next)
+				}
+			}
+		}
 	}
 	for _, r := range query {
 		if r == utf8.RuneError || unicode.SimpleFold(r) != r {
@@ -41,10 +54,79 @@ func (f FindMatcher) matches(text string) bool {
 	if f.literalOnly {
 		return false
 	}
-	if f.lowerASCII != "" && utf8.RuneCountInString(text) == len(text) {
-		return strings.Contains(strings.ToLower(text), f.lowerASCII)
+	q := f.lowerASCII
+	if q == "" {
+		return f.pattern.MatchString(text)
 	}
-	return f.pattern.MatchString(text)
+	if len(text) < len(q) {
+		return false
+	}
+	for _, r := range f.foldExtras {
+		if strings.ContainsRune(text, r) {
+			return f.pattern.MatchString(text)
+		}
+	}
+	// Reject a missing final byte before looking at repeated prefixes.
+	tail, last := text[len(q)-1:], q[len(q)-1]
+	if strings.IndexByte(tail, last) < 0 && (last < 'a' || last > 'z' || strings.IndexByte(tail, last-('a'-'A')) < 0) {
+		return false
+	}
+	if len(q) == 1 {
+		return true
+	}
+	// The dense-candidate search uses one bit per byte of the query.
+	if len(q) > 64 {
+		if utf8.RuneCountInString(text) == len(text) {
+			return strings.Contains(strings.ToLower(text), q)
+		}
+		return f.pattern.MatchString(text)
+	}
+	first := q[0]
+	return containsASCIIFold(text, q, first) || first >= 'a' && first <= 'z' && containsASCIIFold(text, q, first-('a'-'A'))
+}
+
+func containsASCIIFold(text, query string, first byte) bool {
+	size, misses := len(text), 0
+	for len(text) >= len(query) {
+		i := strings.IndexByte(text[:len(text)-len(query)+1], first)
+		if i < 0 {
+			return false
+		}
+		if strings.EqualFold(text[i:i+len(query)], query) {
+			return true
+		}
+		text = text[i+1:]
+		misses++
+		// Allow a few false starts, then switch if a candidate occurs
+		// more than once per eight bytes. Repeated prefixes can overlap.
+		if misses > 4+(size-len(text))/8 {
+			return containsDenseASCIIFold(text, query)
+		}
+	}
+	return false
+}
+
+// Shift-And for a lowercase ASCII query of at most 64 bytes. Bit i records
+// whether the prefix through query[i] ends at the current byte. Each step
+// extends every matching prefix and tries a new one, without copying text.
+func containsDenseASCIIFold(text, query string) bool {
+	var positions [256]uint64
+	for i := range len(query) {
+		c := query[i]
+		positions[c] |= 1 << i
+		if c >= 'a' && c <= 'z' {
+			positions[c-('a'-'A')] = positions[c]
+		}
+	}
+	end := uint64(1) << (len(query) - 1)
+	var active uint64
+	for i := range len(text) {
+		active = (active<<1 | 1) & positions[text[i]]
+		if active&end != 0 {
+			return true
+		}
+	}
+	return false
 }
 
 func (f FindMatcher) Matches(message, author, committer, oid string) bool {

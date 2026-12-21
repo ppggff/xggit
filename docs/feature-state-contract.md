@@ -1,5 +1,11 @@
 # 功能状态与命令约定
 
+## 大历史定位的运行时数据
+
+定位输入、模式和当前命中仍归页面，默认不启用定位。切文件保留，切页按各自的条件与索引处理。重启安装已保存的输入和当前命中，再计算结果，不重放前后跳转。比较列表保留独立输入。解析结果、高亮规则、正文块号和命中切片仅供运行时读取，不增加设置项、存档字段或命令。
+
+控件和 CLI 仍使用 `history.find`。通过 `ui state --include history,search,find` 核对 `history.rows/cursor/selectionCount`、`search.locate.status/matchCount/currentIndex/currentTarget` 和 `find.mode`。预览只覆盖已加载内容，完整数量以 `status=complete` 为准。切换筛选或索引后不沿用旧扫描的结论。
+
 ## 共读地址、可见列表与日期定位
 
 - 阅读位置属于当前标签的文件正文。默认按已安装的阅读侧生成 `relations.displayed`，显式读另一侧的行保留当前侧。文件切换后重算，切回或重启从已保存的比较和阅读位置恢复。通过 `ui.show` 打开固定地址。核对 `ui state` 的 `selectedTarget.path`、`displayedTarget.path/version/side` 和 `relations.displayed`，改名时清单路径与源码路径可以不同。

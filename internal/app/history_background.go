@@ -121,6 +121,7 @@ func (a *App) advanceHistoryWorkers(c *ui.Context) {
 	}
 	if b.index != idx {
 		b.task.stop()
+		p.historyFindCache = historyFindCache{}
 		version, task := b.version+1, job{seq: b.task.seq}
 		*b = historyEnrichment{index: idx, total: idx.Len(), version: version, task: task}
 		if !p.more && p.historyStart == 0 && len(p.commits) == idx.Len() {
@@ -185,6 +186,7 @@ func (a *App) advanceHistoryWorkers(c *ui.Context) {
 			}
 			if len(block) > 0 {
 				b.blocks = append(b.blocks, block)
+				p.historyFindCache = historyFindCache{}
 			}
 			b.done += len(rows)
 			b.attempt = 0
@@ -192,7 +194,6 @@ func (a *App) advanceHistoryWorkers(c *ui.Context) {
 			if b.complete {
 				b.version++
 			}
-			p.historyFindCache = historyFindCache{}
 		}, err
 	})
 }

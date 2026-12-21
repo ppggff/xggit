@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"math/bits"
 	"regexp"
 	"strings"
 	"sync/atomic"
@@ -177,6 +178,17 @@ func (r *Repo) MatchTerms(ctx context.Context, scope Query, ids []string, terms 
 				return nil, err
 			}
 			matches = re.MatchString
+			if t.Kind == "提交 ID" && !t.Regexp {
+				// Git indexes contain canonical lowercase hex. Keep the
+				// general fold rules for other callers' noncanonical IDs.
+				needle := strings.ToLower(t.Text)
+				matches = func(id string) bool {
+					if !validOID(id) {
+						return re.MatchString(id)
+					}
+					return strings.Contains(id, needle)
+				}
+			}
 			if t.Kind == "分支或标签" {
 				refs, err := r.Refs(ctx)
 				if err != nil {
@@ -254,10 +266,21 @@ func (r *Repo) MatchTerms(ctx context.Context, scope Query, ids []string, terms 
 			progress.done.Store(int64(i + 1))
 		}
 	}
-	bits := stack[0].finish()
-	var out []string
+	selected := stack[0].finish()
+	// A negated group may set padding bits beyond the last scoped ID.
+	if tail := len(ids) % 64; tail != 0 {
+		selected[len(selected)-1] &= (1 << tail) - 1
+	}
+	count := 0
+	for _, word := range selected {
+		count += bits.OnesCount64(word)
+	}
+	if count == 0 {
+		return nil, ctx.Err()
+	}
+	out := make([]string, 0, count)
 	for i, id := range ids {
-		if bits[i/64]&(1<<uint(i%64)) != 0 {
+		if selected[i/64]&(1<<uint(i%64)) != 0 {
 			out = append(out, id)
 		}
 	}
