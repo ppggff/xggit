@@ -169,6 +169,9 @@ func (p *pane) table(c *ui.Context, v historyview.Values, width float32, focused
 							ui.Box(c.Key("current-match")).Width(3).Height(14).Shrink(0).Radius(1).Background(c.Theme().Focus).PassThrough()
 						}
 						title, matches := row.Subject, row.SubjectMatches
+						if row.IndirectMatch {
+							ui.Text(c, v.LocateHint).FontSize(10).TextColor(frame.Style().Highlight).Background(frame.Style().HighlightBackground).Padding(1, 3).Radius(3).SingleLine().Shrink(0).PassThrough()
+						}
 						if width < 900 && len(row.HashMatches) > 0 {
 							ui.Text(c, "ID").FontSize(10).TextColor(frame.Style().Highlight).Background(frame.Style().HighlightBackground).Tooltip(row.OID)
 						}

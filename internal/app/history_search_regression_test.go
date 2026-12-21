@@ -1,14 +1,50 @@
 package app
 
 import (
+	"context"
 	"os/exec"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/egoist/mygo/ui"
+	"xggit/internal/historyrow"
 	"xggit/internal/historyview"
 )
+
+func TestHistoryLocateMembershipAcrossFolds(t *testing.T) {
+	scope := []string{"a", "b", "c", "d", "e"}
+	var saved []historyrow.Document
+	for _, ids := range []string{"", "c", "ad", "bce", "abcd", "bcde", "abcde"} {
+		var hits []string
+		for _, id := range scope {
+			if strings.Contains(ids, id) {
+				hits = append(hits, id)
+			}
+		}
+		members, exclude, err := locateMembership(t.Context(), scope, hits)
+		if err != nil || len(members) != min(len(hits), len(scope)-len(hits)) {
+			t.Fatalf("%q: unexpected membership size %d: %v", ids, len(members), err)
+		}
+		doc := historyrow.Document{}.WithLocate(members, exclude, nil)
+		saved = append(saved, doc)
+		// Visible rows can be dropped, reordered and reintroduced without
+		// rebuilding the scan. Membership must follow their original OIDs.
+		for _, id := range []string{"e", "c", "a", "d", "c", "b"} {
+			if doc.Highlight(id) != strings.Contains(ids, id) {
+				t.Fatalf("%q: wrong result for %q", ids, id)
+			}
+		}
+	}
+	if saved[0].Highlight("a") || !saved[1].Highlight("c") || saved[1].Highlight("a") {
+		t.Fatal("a later query changed a previously published document")
+	}
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	if _, _, err := locateMembership(ctx, scope, scope[:4]); err != context.Canceled {
+		t.Fatal("canceled membership was published", err)
+	}
+}
 
 func TestHistoryFilterInterruptedSingleRetry(t *testing.T) {
 	a, p, _ := readingFixture(t)

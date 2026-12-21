@@ -658,10 +658,9 @@ func (a *App) installHistoryResult(plan *historyReadPlan, next historyInstallati
 	if p.restoreDetail != nil {
 		saved := *p.restoreDetail
 		p.restoreDetail = nil
-		// The fresh window cleared the detail identity and selection. Restore
-		// those targets without reinstalling page options or other live views.
-		p.query = cloneUIQuery(saved.Query)
-		p.appliedFilter = cloneFilterState(saved.AppliedFilter)
+		// Restore the detail and selection cleared above. Keep the query and
+		// filter installed with the index: dynamic tips may have advanced
+		// since the checkpoint, while fixed revisions already kept theirs.
 		p.historyPageState.selected.replace(saved.Selected)
 		p.comparison, p.currentPath = saved.Comparison, saved.CurrentPath
 		p.restoreFile = saved.CurrentPath

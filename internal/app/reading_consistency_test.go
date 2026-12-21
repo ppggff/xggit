@@ -12,7 +12,62 @@ import (
 	"github.com/egoist/mygo/ui"
 	"xggit/internal/address"
 	"xggit/internal/automation"
+	"xggit/internal/workspacenav"
 )
+
+func TestConsistencyLocateRestoresInstalledHistoryRange(t *testing.T) {
+	a, p, wait := readingFixture(t)
+	readRun(t, a, wait, "history.find", uiCommandArgs{Mode: "expression", Query: uiText("/message Second")})
+	a.stopHistoryWake()
+	saved := encodeAppSavedPage(capturePage(p))
+	old := p.commit.OID
+	creationGit(t, p.repo.Path, "commit", "--allow-empty", "-m", "Second after restart")
+	refreshHistoryLoadFixture(t, a, p)
+	for _, fixed := range []bool{false, true} {
+		name := "current branches"
+		if fixed {
+			name = "fixed revision"
+		}
+		t.Run(name, func(t *testing.T) {
+			v := decodeAppSavedPage(saved)
+			want := []string{p.repo.Head, old}
+			if fixed {
+				v.Kind, v.ReferenceMode = "revision", "fixed"
+				v.AppliedFilter.ReferenceMode = "fixed"
+				want = []string{old}
+			}
+			cold := newPage(p.repo, v.Title, v.Kind)
+			cold.restore = &v
+			s := &session{repo: p.repo, refs: a.current().refs, pages: workspacenav.Of(cold)}
+			b := &App{prefs: defaults(), sessions: workspacenav.Of(s)}
+			t.Cleanup(func() {
+				b.stopHistoryWake()
+				s.stop()
+				if b.bindingFactory != nil {
+					b.bindingFactory.Close()
+				}
+			})
+			q := fileSelectionQueue(b)
+			b.readRestoredPage(s, cold)
+			for cold.historyJob.busy || cold.detailJob.busy || cold.fileJob.busy || cold.treeJob.busy || cliLocateStatus(cold) == "running" {
+				fileSelectionApply(t, q)
+			}
+			if !slices.Equal(cold.historyIndex.IDs(), want) || cold.commit.OID != old || cold.currentPath != v.CurrentPath {
+				t.Fatal("wrong window or restored detail", cold.historyIndex.IDs(), cold.commit.OID, cold.currentPath)
+			}
+			var hits []string
+			for _, hit := range cold.scan.hits {
+				hits = append(hits, hit.id)
+			}
+			if cliLocateStatus(cold) != "complete" || !slices.Equal(hits, want) || !cold.historyIndex.Matches(cold.repo, cold.query) {
+				t.Fatalf("restored locate disagrees with the installed index: hits %v, want %v, tips %v", hits, want, cold.query.Tips)
+			}
+			if !slices.Equal(capturePage(cold).Query.Tips, []string{want[0]}) || len(b.commands.order) != 0 {
+				t.Fatal("checkpoint lost the installed range or replayed a command")
+			}
+		})
+	}
+}
 
 func TestConsistencyDateHighlights(t *testing.T) {
 	t.Setenv("GIT_COMMITTER_DATE", "2020-06-10T12:00:00")
@@ -63,6 +118,74 @@ func TestConsistencyDateHighlights(t *testing.T) {
 			if (len(row.DateMatches) > 0) != (index > 0) {
 				t.Errorf("%s: date highlight disagrees with hit for %s", tc.text, row.Subject)
 			}
+		}
+	}
+}
+
+func TestConsistencyLocateMatchesGitRows(t *testing.T) {
+	a, p, wait := readingFixture(t)
+	for _, message := range []string{"Alpha\nBravo", "One\nTwo", "One Two", "Kelvin", "CAFÉ", "Aſsure", "Subject\n\nActual body"} {
+		creationGit(t, p.repo.Path, "commit", "--allow-empty", "-m", message)
+	}
+	refreshHistoryLoadFixture(t, a, p)
+	readRun(t, a, wait, "history.filters.clear", uiCommandArgs{})
+	s := a.current()
+	q := make(chan func(), 100)
+	a.uiPost = func(fn func()) { q <- fn }
+	t.Cleanup(a.stopHistoryWake)
+	var frame historyFrame
+	tt := ui.NewTester(func(c *ui.Context) { frame = a.projectHistory(c, s, p) }, 1000, 540)
+	table := ui.NewTester(func(c *ui.Context) { a.historyView(c, s, p) }, 1000, 540)
+	for _, tc := range []struct {
+		expr string
+		want int
+		hint string
+	}{
+		{`/message "Alpha Bravo"`, 0, ""},
+		{`/all "Alpha Bravo"`, 0, ""},
+		{`/message "One Two"`, 1, ""},
+		{"/message kelvin", 0, ""},
+		{"/message café", 0, ""},
+		{"/message assure", 0, ""},
+		{"/message Bravo", 1, ""},
+		{`/message "Actual body"`, 1, ""},
+		{`/message "Alpha Bravo" OR /message Subject`, 1, ""},
+		{`/author "@example.test"`, len(p.commits), "作者命中"},
+		{`/committer "reading@example.test"`, len(p.commits), "提交者命中"},
+		{`/all "@example.test"`, len(p.commits), "命中"},
+		{"/author reading", len(p.commits), ""},
+	} {
+		readRun(t, a, wait, "history.find", uiCommandArgs{Mode: "expression", Query: uiText(tc.expr)})
+		limit := time.After(5 * time.Second)
+		for cliLocateStatus(p) == "running" {
+			select {
+			case fn := <-q:
+				fn()
+			case <-limit:
+				t.Fatal("locate timed out", tc.expr)
+			}
+		}
+		tt.Frame()
+		if cliLocateStatus(p) != "complete" || len(p.scan.hits) != tc.want {
+			t.Fatalf("%s: status %s, hits %d", tc.expr, cliLocateStatus(p), len(p.scan.hits))
+		}
+		for i := range frame.model.Count() {
+			row := frame.model.Row(i)
+			index, _ := listFindCount(p.scan.hits, row.OID)
+			painted := len(row.SubjectMatches)+len(row.AuthorMatches)+len(row.CommitterMatches)+len(row.HashMatches)+len(row.DateMatches)+len(row.FindPreviewMatches) > 0
+			if painted != (index != 0 && tc.hint == "") {
+				t.Errorf("%s: row %q, match index %d, highlighted %t", tc.expr, row.Subject, index, painted)
+			}
+			if row.IndirectMatch != (index != 0 && tc.hint != "") {
+				t.Errorf("%s: row %q, match index %d, indirect %t", tc.expr, row.Subject, index, row.IndirectMatch)
+			}
+		}
+		table.Frame()
+		if tc.hint != "" && !table.HasText(tc.hint) {
+			t.Errorf("%s: missing visible field hint %q", tc.expr, tc.hint)
+		}
+		if tc.hint == "" && (table.HasText("作者命中") || table.HasText("提交者命中")) {
+			t.Errorf("%s: stale author or committer hint", tc.expr)
 		}
 	}
 }
@@ -123,6 +246,98 @@ func consistencyObject(t *testing.T, a *App, op automation.ObjectRequest, wantEr
 func readConsistencyObject(t *testing.T, a *App, uri string) objectData {
 	t.Helper()
 	return consistencyObject(t, a, automation.ObjectRequest{Action: "read", URI: uri, Include: []string{"history"}}, "")
+}
+
+func TestConsistencyViewRejectsChangedFileOrder(t *testing.T) {
+	a, p, wait, _, _ := cliUIFixture(t)
+	readRun(t, a, wait, "detail.mode", uiCommandArgs{Mode: "tree"})
+	readRun(t, a, wait, "file.select", uiCommandArgs{Path: "README.md"})
+	const files = "xggit://ui/current/files"
+	before := readConsistencyObject(t, a, files)["viewToken"].(string)
+	old, code := p.adjacentFile(false)
+	if code != "" || old != "linked" {
+		t.Fatal("expected only root files", old, code)
+	}
+	readRun(t, a, wait, "files.scope", uiCommandArgs{Scope: "all"})
+	next, code := p.adjacentFile(false)
+	if code != "" || next != "deep/nested/你好 file.go" {
+		t.Fatal("missing newly loaded next file", next, code)
+	}
+	after := readConsistencyObject(t, a, files)["viewToken"].(string)
+	op := automation.ObjectRequest{Action: "open", URI: files + "/next", View: before}
+	consistencyObject(t, a, op, "view_changed")
+	if p.currentPath != "README.md" || before == after {
+		t.Fatal("stale navigation changed the original selection")
+	}
+	op.View = after
+	consistencyObject(t, a, op, "")
+	if p.currentPath != next {
+		t.Fatalf("fresh navigation reached %q", p.currentPath)
+	}
+}
+
+func TestConsistencyViewRejectsChangedDiffSide(t *testing.T) {
+	a, p, wait, _, _ := cliUIFixture(t)
+	readRun(t, a, wait, "file.select", uiCommandArgs{Path: "other.txt"})
+	const current = "xggit://ui/current"
+	before := readConsistencyObject(t, a, current)
+	link := before["relations"].(map[string]any)["displayed"].(string)
+	readRun(t, a, wait, "reader.control", uiCommandArgs{Scope: "page", Page: p.id, Target: "old", Mode: "find.open"})
+	after := readConsistencyObject(t, a, current)
+	if p.displayedReading().side != "old" || after["relations"].(map[string]any)["displayed"] == link {
+		t.Fatal("expected the same file with a different active side")
+	}
+	op := automation.ObjectRequest{Action: "open", URI: link, View: before["viewToken"].(string)}
+	consistencyObject(t, a, op, "view_changed")
+	if a.current().current() != p || p.displayedReading().side != "old" {
+		t.Fatal("stale open took over the current reader")
+	}
+	op.View = after["viewToken"].(string)
+	consistencyObject(t, a, op, "")
+	if a.current().current().displayedReading().side != "new" {
+		t.Fatal("fresh open did not use the explicit new side")
+	}
+}
+
+func TestConsistencyTreeFileAddresses(t *testing.T) {
+	a, p, wait, _, _ := cliUIFixture(t)
+	readRun(t, a, wait, "detail.mode", uiCommandArgs{Mode: "tree"})
+	const files = "xggit://ui/current/files"
+	check := func(uri string) map[string]string {
+		t.Helper()
+		links := map[string]string{}
+		for _, raw := range readConsistencyObject(t, a, uri)["items"].([]any) {
+			item := raw.(map[string]any)
+			path := item["path"].(string)
+			link, _ := item["address"].(string)
+			loc, err := address.Parse(link)
+			if err != nil || loc.Path != "blob/"+path || loc.Get("rev") != p.comparison.New {
+				t.Fatalf("file %q has no fixed tree address: %q", path, link)
+			}
+			// A symlink is a Git blob, but the text reader must not follow it.
+			wantErr := ""
+			if path == "linked" {
+				wantErr = "capability_unavailable"
+			}
+			data := consistencyObject(t, a, automation.ObjectRequest{Action: "read", URI: link}, wantErr)
+			if wantErr == "" && (data["kind"] != "blob" || data["oid"] != p.comparison.New) {
+				t.Fatal("address did not read the listed version", path)
+			}
+			links[path] = link
+		}
+		return links
+	}
+	root := check(files)
+	readRun(t, a, wait, "files.scope", uiCommandArgs{Scope: "all"})
+	const unchanged = "deep/nested/你好 file.go"
+	all := check(files)
+	if len(root) != 3 || len(all) != 4 || all[unchanged] == "" || root["other.txt"] != all["other.txt"] {
+		t.Fatal("file identity changed while expanding the tree")
+	}
+	readRun(t, a, wait, "file.select", uiCommandArgs{Path: unchanged})
+	if check(files + "/selection")[unchanged] != all[unchanged] || check(files)[unchanged] != all[unchanged] {
+		t.Fatal("the same unchanged file acquired a different address on selection")
+	}
 }
 
 // Use the actual rendered model as a second oracle, and check expected

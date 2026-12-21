@@ -88,7 +88,9 @@ xggitctl ui state --lines 3-3 --json
 
 `history latest` 重新读取主历史已应用的范围、排序和筛选，选中第一条。`history head` 按当前工作树 HEAD 定位，可能在筛选外。`history` 只回主历史，`page top` 只滚动。`history next/prev` 在当前已加载列表内移动。`history list --unfiltered --ref HEAD` 可独立调查当前分支。`compare OLD NEW` 打开比较，`file next/prev` 移动文件选择。
 
-在固定版本的 Diff 中，复制 `ui state --json` 返回的 `relations.displayed`，用 `open URI` 回到同一侧。地址中的文件名对应变更清单，`displayedTarget.path` 是该侧的实际路径。用 `file list` 获取通用补丁地址。
+在固定版本的 Diff 中，复制 `ui state --json` 返回的 `relations.displayed`，用 `open URI` 回到同一侧。地址中的文件名对应变更清单，`displayedTarget.path` 是该侧的实际路径。在变更清单中用 `file list` 获取补丁地址。
+
+在固定版本的文件树中，`read xggit://ui/current/files` 返回每个文件的 `blob` 地址。未修改的文件也可以直接读取，选中文件不会改变该地址。符号链接仍不按普通文本文件读取。切换 Diff 侧别或加载更多目录后，先重新读取当前视图，再使用新的 `viewToken` 执行带 `--if-view` 的打开或相对移动。
 
 `read xggit://ui/current/list` 按当前表格的行序读取。用 `/list/selection` 和 `/list/cursor` 查看当前选中行和光标行。`ui state --include history,comparison` 报告 `history.rows`、`selectionCount` 和 `cursor`。比较列表的 `history.view` 为 `endpoints` 或 `difference`。在比较列表中，`history next` 和 `history prev` 临时查看相邻的可见提交。没有可见光标时分别从首行和末行开始，到边界返回 `end_of_window`。用 `--if-view TOKEN` 避免在已变化的列表中移动。
 

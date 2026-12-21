@@ -5,6 +5,7 @@ import (
 	"os"
 	"os/exec"
 	"regexp"
+	"slices"
 	"testing"
 	"time"
 
@@ -109,6 +110,58 @@ func TestMeasureHistoryInteractions(t *testing.T) {
 		if p.query.Text != query || len(p.commits) == 0 {
 			t.Fatal("search did not install matching rows")
 		}
+	}
+}
+
+// Compare only the complete Git scan. The filter, debounce, and UI are
+// outside the timer. Both paths must emit the same ordered subsequence.
+func TestMeasureFilteredHistoryLocate(t *testing.T) {
+	path := os.Getenv("XGGIT_BENCH_REPO")
+	if path == "" || os.Getenv("XGGIT_MEASURE_BRANCH_OPERATIONS") != "1" {
+		t.Skip("opt-in real repository")
+	}
+	a, _, wait := readingFixture(t)
+	ensureUndoStorage(t, a)
+	readRun(t, a, wait, "repo.open", uiCommandArgs{Path: path})
+	s := a.current()
+	t.Cleanup(s.stop)
+	p := s.current()
+	readRun(t, a, wait, "history.search", uiCommandArgs{Page: p.id, Kind: "message", Query: uiText("storage")})
+	scope := p.query
+	all := gitread.Query{Tips: scope.Tips, Order: scope.Order}
+	index, err := p.historyIndex.Resolve(t.Context(), p.repo, scope)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ids := index.IDs()
+	if len(ids) == 0 || scope.Text != "storage" {
+		t.Skip("requires commits mentioning storage")
+	}
+	terms := []gitread.HistoryTerm{{Kind: "提交", Text: "planner"}}
+	measure := func(q gitread.Query) ([]string, time.Duration) {
+		t.Helper()
+		start := time.Now()
+		hits, err := p.repo.MatchTerms(t.Context(), q, ids, terms)
+		elapsed := time.Since(start)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return hits, elapsed
+	}
+	for round := range 5 {
+		first, second := all, scope
+		if round%2 == 1 {
+			first, second = second, first
+		}
+		want, traversal := measure(first)
+		got, filtered := measure(second)
+		if !slices.Equal(want, got) {
+			t.Fatalf("different ordered results, lengths %d and %d", len(want), len(got))
+		}
+		if round%2 == 1 {
+			traversal, filtered = filtered, traversal
+		}
+		t.Logf("scope %d hits %d traversal %.3f ms filtered %.3f ms", len(ids), len(got), float64(traversal)/1e6, float64(filtered)/1e6)
 	}
 }
 

@@ -89,7 +89,7 @@ type Badge struct {
 type Row struct {
 	CommitterMatches                                                                             []TextRange
 	ComparisonSide                                                                               string
-	BodyMatch                                                                                    bool
+	BodyMatch, IndirectMatch                                                                     bool
 	Dimmed                                                                                       bool
 	OID, Key, Subject, MessageTooltip, Author, Committer, AuthorTooltip, Date, DateTooltip, Hash string
 	SubjectMatches, AuthorMatches                                                                []TextRange
@@ -177,7 +177,7 @@ type Values struct {
 	ComparisonView                                                                                                        string
 	LocateMode, LocalSearch                                                                                               bool
 	SearchMode                                                                                                            []MenuItem
-	FindStatus, FindTarget, FindScope                                                                                     string
+	FindStatus, FindTarget, FindScope, LocateHint                                                                         string
 	ColumnsToken, Scene, Token, TargetKey, Projection, SelectionToken, Cursor, FocusField                                 string
 	FocusSerial                                                                                                           uint64
 	Query, Path, Since, Until, RecordFilter                                                                               Field

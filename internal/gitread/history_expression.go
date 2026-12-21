@@ -147,10 +147,70 @@ func (q Query) SearchLabel() string {
 }
 func (h *HistoryIndex) IDs() []string { return h.idRange(0, h.Len())[:h.Len():h.Len()] }
 
+// Limit each local log --stdin to about 1 MiB even for 64-digit IDs.
+// A larger filtered set uses more batches, never a wider traversal.
+const historyLocateBatchSize = 16 << 10
+
+func (r *Repo) canMatchListedHistory(ctx context.Context, scope Query, ids []string) bool {
+	if r.Endpoint.Host != "" || scope.BranchTraversal() || len(scope.Tips) == 0 {
+		return false
+	}
+	// Only canonical object names may enter a Git revision stream.
+	for _, names := range [][]string{scope.Tips, ids} {
+		for i, id := range names {
+			if (i%4096 == 0 && ctx.Err() != nil) || !validOID(id) {
+				return false
+			}
+		}
+	}
+	return true
+}
+
+func (r *Repo) historyTermMembership(ctx context.Context, q Query, ids []string, listed bool) (map[string]bool, error) {
+	var found []string
+	list := historyIDList{ids: ids, batchSize: historyLocateBatchSize}
+	if listed {
+		// One budget for the whole predicate, including later batches.
+		var cancel context.CancelFunc
+		ctx, cancel = context.WithTimeout(r.Context(ctx), 45*time.Second)
+		defer cancel()
+		kind := q.Kind
+		if kind == "提交" {
+			kind = "提交信息"
+		}
+		var err error
+		found, err = r.listedHistoryIDs(ctx, q, kind, list)
+		if err != nil {
+			return nil, err
+		}
+		if len(ids) == 0 {
+			return nil, ctx.Err()
+		}
+	} else {
+		h, err := r.HistoryIndex(ctx, q)
+		if err != nil {
+			return nil, err
+		}
+		found = h.IDs()
+	}
+	wanted := make(map[string]bool, len(found))
+	for i, id := range found {
+		if i%4096 == 0 && ctx.Err() != nil {
+			return nil, ctx.Err()
+		}
+		wanted[id] = true
+	}
+	if listed && q.Kind == "提交" {
+		if err := r.addListedMetadata(ctx, q, list, wanted); err != nil {
+			return nil, err
+		}
+	}
+	return wanted, ctx.Err()
+}
+
 // MatchTerms evaluates against a fixed universe. Negation and OR never widen
 // the original file/ref scope. Always emit IDs in traversal order.
 func (r *Repo) MatchTerms(ctx context.Context, scope Query, ids []string, terms []HistoryTerm) ([]string, error) {
-
 	if err := ValidateTerms(terms); err != nil {
 		return nil, err
 	}
@@ -161,6 +221,7 @@ func (r *Repo) MatchTerms(ctx context.Context, scope Query, ids []string, terms 
 	// when the clause ends. A parenthesis saves only its unfinished level.
 	stack := []logicLevel{{}}
 	words := (len(ids) + 63) / 64
+	var checked, canList bool
 	for i, t := range terms {
 		if err := ctx.Err(); err != nil {
 			return nil, err
@@ -206,7 +267,18 @@ func (r *Repo) MatchTerms(ctx context.Context, scope Query, ids []string, terms 
 				matches = func(id string) bool { return found[id] }
 			}
 		default:
+			listed := false
 			switch t.Kind {
+			case "提交", "提交信息", "作者", "提交者":
+				// Only these predicates depend on a commit alone. Validate
+				// the input once, and never for pure ID/ref expressions.
+				if !checked {
+					canList, checked = r.canMatchListedHistory(ctx, scope, ids), true
+					if err := ctx.Err(); err != nil {
+						return nil, err
+					}
+				}
+				listed = canList
 			case "文件路径":
 				q.Text = ""
 				q.Path = t.Text
@@ -231,13 +303,9 @@ func (r *Repo) MatchTerms(ctx context.Context, scope Query, ids []string, terms 
 				q.Path = scope.Path
 				q.Follow = scope.Follow
 			}
-			h, err := r.HistoryIndex(ctx, q)
+			found, err := r.historyTermMembership(ctx, q, ids, listed)
 			if err != nil {
 				return nil, err
-			}
-			found := make(map[string]bool, h.Len())
-			for _, id := range h.IDs() {
-				found[id] = true
 			}
 			matches = func(id string) bool { return found[id] }
 		}

@@ -20,7 +20,7 @@ func historyRowSource(r *Report, rel string, file *ast.File) {
 		}
 	}
 	api := map[string][2][]string{
-		"WithLocate":        {{"map[string]struct{}", "map[string]gitread.Commit"}, {"Document"}},
+		"WithLocate":        {{"map[string]struct{}", "bool", "map[string]gitread.Commit"}, {"Document"}},
 		"Highlight":         {{"string"}, {"bool"}},
 		"WithSearch":        {{"[]map[string]gitread.Commit", "map[string]*regexp.Regexp"}, {"Document"}},
 		"FieldMatches":      {{"string", "string"}, {"[][]int"}},

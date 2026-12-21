@@ -9,6 +9,7 @@ import (
 	"io"
 	"os"
 	"regexp"
+	"slices"
 	"strings"
 	"sync"
 	"unicode"
@@ -193,33 +194,8 @@ func (r *Repo) FilterLoadedHistory(ctx context.Context, q Query, source *History
 		remaining = hits.remaining(ids)
 	}
 	if len(remaining) != 0 {
-		// Git still owns identity matching, mailmaps and date metadata. These
-		// reads address only undecided objects and never walk the graph.
-		var identities [2][]string
-		var identityErrors [2]error
-		var group sync.WaitGroup
-		workers, cancel := context.WithCancel(ctx)
-		defer cancel()
-		for i, kind := range []string{"作者", "提交者"} {
-			group.Go(func() {
-				identities[i], identityErrors[i] = r.loadedIdentityMatches(workers, q, kind, remaining)
-				if identityErrors[i] != nil {
-					cancel()
-				}
-			})
-		}
-		metadataErr := r.matchHistoryMetadata(workers, nil, q, wanted, remaining)
-		if metadataErr != nil {
-			cancel()
-		}
-		group.Wait()
-		if err := errors.Join(metadataErr, identityErrors[0], identityErrors[1]); err != nil {
+		if err := r.addListedMetadata(ctx, q, historyIDList{ids: remaining}, wanted); err != nil {
 			return nil, nil, err
-		}
-		for _, ids := range identities {
-			for _, id := range ids {
-				wanted[id] = true
-			}
 		}
 	}
 	if len(wanted) > 0 {
@@ -257,19 +233,77 @@ func loadedWindowCount(total, batch, autoLimit int) int {
 	return min(total, batch)
 }
 
-func (r *Repo) loadedIdentityMatches(ctx context.Context, q Query, kind string, ids []string) ([]string, error) {
-	q.Kind, q.Tips = kind, nil
-	args, err := historyArgs(q, "%H", false)
+// Both loaded filters and scoped locate use Git's identity, mailmap and
+// date semantics. The workers read the same immutable names independently.
+func (r *Repo) addListedMetadata(ctx context.Context, q Query, list historyIDList, wanted map[string]bool) error {
+	var identities [2][]string
+	var identityErrors [2]error
+	var group sync.WaitGroup
+	workers, cancel := context.WithCancel(ctx)
+	defer cancel()
+	for i, kind := range []string{"作者", "提交者"} {
+		group.Go(func() {
+			identities[i], identityErrors[i] = r.listedHistoryIDs(workers, q, kind, list)
+			if identityErrors[i] != nil {
+				cancel()
+			}
+		})
+	}
+	metadataErr := r.matchHistoryMetadata(workers, nil, q, wanted, list)
+	if metadataErr != nil {
+		cancel()
+	}
+	group.Wait()
+	if err := errors.Join(metadataErr, identityErrors[0], identityErrors[1]); err != nil {
+		return err
+	}
+	for _, rows := range identities {
+		for _, id := range rows {
+			wanted[id] = true
+		}
+	}
+	return ctx.Err()
+}
+
+func (r *Repo) listedHistoryIDs(ctx context.Context, q Query, kind string, list historyIDList) ([]string, error) {
+	q.Kind = kind
+	empty := len(list.ids) == 0
+	if empty {
+		// Empty --stdin could resolve HEAD. Validate an ERE against a
+		// known tip with --max-count=0, without walking its ancestry.
+		if !q.Regexp || len(q.Tips) == 0 {
+			return nil, ctx.Err()
+		}
+		q.Tips, q.Limit, q.Skip = q.Tips[:1], 0, 0
+	} else {
+		q.Tips = nil
+	}
+	args, err := historyArgs(q, "%H", empty)
 	if err != nil {
 		return nil, err
 	}
+	var batches [][]string
+	parse := func(out io.Reader) error {
+		rows, err := parseHistoryIDs(out)
+		if err != nil {
+			return err
+		}
+		if len(rows) != 0 {
+			batches = append(batches, rows)
+		}
+		return nil
+	}
+	if empty {
+		return nil, streamHistoryCommand(ctx, r.Path, args, nil, parse)
+	}
 	args = append([]string{"log", "--no-walk=unsorted", "--stdin"}, args[2:]...)
-	input := &historyIDReader{ids: ids}
-	var matches []string
-	err = streamHistoryCommand(ctx, r.Path, args, input, func(out io.Reader) error {
-		var err error
-		matches, err = parseHistoryIDs(out)
-		return err
-	})
-	return matches, err
+	if err := list.stream(ctx, r.Path, args, parse); err != nil {
+		return nil, err
+	}
+	// Reuse a single result. For many dense batches, copy the ID headers
+	// once instead of repeatedly growing the accumulated slice.
+	if len(batches) == 1 {
+		return batches[0], nil
+	}
+	return slices.Concat(batches...), nil
 }

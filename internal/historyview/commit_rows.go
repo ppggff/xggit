@@ -99,8 +99,10 @@ func (s Snapshot) commitRow(i int) Row {
 	} else if len(row.AuthorMatches) > 0 && s.values.LocateMode {
 		row = row.withMatch(row.Author, row.AuthorMatches[0].Start, row.AuthorMatches[0].End)
 	}
+	refMatch := false
 	for i, b := range row.Badges {
 		row.Badges[i].Matched = len(d.FieldMatches("ref", b.Label)) > 0
+		refMatch = refMatch || row.Badges[i].Matched
 	}
 	if len(row.SubjectMatches) == 0 && row.MessageTooltip != row.Subject {
 		if start, end := d.FirstMessageMatch(row.MessageTooltip); end > start {
@@ -108,6 +110,8 @@ func (s Snapshot) commitRow(i int) Row {
 			row = row.withMatch(row.MessageTooltip, start, end)
 		}
 	}
+	row.IndirectMatch = s.values.LocateHint != "" && !row.BodyMatch && !refMatch &&
+		len(row.SubjectMatches)+len(row.AuthorMatches)+len(row.CommitterMatches)+len(row.HashMatches)+len(row.DateMatches) == 0
 	return row.revealHash()
 }
 func nonemptyRanges(pairs [][]int) []TextRange {

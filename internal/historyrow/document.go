@@ -14,6 +14,7 @@ import (
 // reads return independent values. It never exposes its backing rows or index.
 type Document struct {
 	locateHits       map[string]struct{}
+	excludeHits      bool
 	previews         map[string]gitread.Commit
 	blocks           []map[string]gitread.Commit
 	highlights       map[string]*regexp.Regexp
@@ -120,10 +121,10 @@ func (d Document) FirstMessageMatch(message string) (start, end int) {
 	return 0, 0
 }
 
-// WithLocate borrows one immutable scan result. A non-nil empty set
-// suppresses decorations for a pending or empty compound query.
-func (d Document) WithLocate(hits map[string]struct{}, previews map[string]gitread.Commit) Document {
-	d.locateHits, d.previews = hits, previews
+// WithLocate borrows one immutable scan result. Nil allows every row.
+// A non-nil set lists the hits, or the non-hits when exclude is true.
+func (d Document) WithLocate(hits map[string]struct{}, exclude bool, previews map[string]gitread.Commit) Document {
+	d.locateHits, d.excludeHits, d.previews = hits, exclude, previews
 	return d
 }
 func (d Document) Highlight(oid string) bool {
@@ -131,7 +132,7 @@ func (d Document) Highlight(oid string) bool {
 		return true
 	}
 	_, ok := d.locateHits[oid]
-	return ok
+	return ok != d.excludeHits
 }
 
 // WithSearch borrows immutable blocks. Rendering a frame never rebuilds the graph.

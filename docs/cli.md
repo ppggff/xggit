@@ -76,7 +76,9 @@ Quote addresses in the shell and percent-encode special characters inside path s
 
 `history latest` selects the first commit in the refreshed, filtered main history. `history head` locates the worktree HEAD, which may fall outside those filters. `history` returns to main history and `page top` scrolls. `compare OLD NEW` opens a comparison. Use `file next` or `file prev` to step through files.
 
-For a fixed diff, pass the `relations.displayed` address from `ui state --json` to `open URI` to return to the same side. Its path identifies the change row. The active side's actual filename is in `displayedTarget.path`. Use `file list` for whole-patch addresses.
+For a fixed diff, pass the `relations.displayed` address from `ui state --json` to `open URI` to return to the same side. Its path identifies the change row. The active side's actual filename is in `displayedTarget.path`. Use `file list` in the changes pane for patch addresses.
+
+In a file tree at a fixed revision, `read xggit://ui/current/files` returns stable `blob` addresses, including for unchanged files. Selecting a file keeps its address. The text reader does not follow symlinks. After switching diff sides or loading more directories, read the current view again and use its fresh `viewToken` for `--if-view` when opening a target or moving to an adjacent file.
 
 `read xggit://ui/current/list` follows the displayed table order. Append `/selection` or `/cursor` for selected rows or the cursor row. Use `ui state --include history,comparison` for `history.rows`, `selectionCount` and `cursor`. A comparison reports `history.view` as `endpoints` or `difference`. In that list, `history next` and `history prev` inspect adjacent visible commits while retaining the original pair. With no visible cursor they start at the first or last row respectively. At the boundary they return `end_of_window`. Pass `--if-view TOKEN` to reject a changed view.
 

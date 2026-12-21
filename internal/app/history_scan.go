@@ -14,6 +14,7 @@ import (
 
 type historyScan struct {
 	members                     map[string]struct{}
+	excludeMembers              bool
 	previews                    map[string]gitread.Commit
 	message                     *regexp.Regexp
 	progress                    *gitread.HistoryProgress
@@ -26,10 +27,37 @@ type historyScan struct {
 	due                         time.Time
 }
 
-// A date predicate decorates the entire date field, not a literal match.
-// Like a compound expression, it needs the scan to decide which rows qualify.
-func requiresLocateMembership(terms []gitread.HistoryTerm) bool {
+// A single text predicate can preview a range while Git is running. Whole
+// date fields and compound expressions need the actual membership first.
+func deferLocateHighlights(terms []gitread.HistoryTerm) bool {
 	return len(terms) > 1 || len(terms) == 1 && terms[0].Kind == "日期范围"
+}
+
+// MatchTerms emits a subsequence of scope in traversal order. Keep the
+// smaller side of that partition, so even a near-universal match needs
+// very few entries. OIDs remain valid across folds and window extensions.
+func locateMembership(ctx context.Context, scope, hits []string) (map[string]struct{}, bool, error) {
+	if len(hits) == len(scope) && len(scope) != 0 {
+		return nil, false, ctx.Err()
+	}
+	exclude := len(hits) > len(scope)-len(hits)
+	ids := hits
+	if exclude {
+		ids = scope
+	}
+	set := make(map[string]struct{}, min(len(hits), len(scope)-len(hits)))
+	next := 0
+	for i, id := range ids {
+		if i%4096 == 0 && ctx.Err() != nil {
+			return nil, false, ctx.Err()
+		}
+		if exclude && next < len(hits) && hits[next] == id {
+			next++
+			continue
+		}
+		set[id] = struct{}{}
+	}
+	return set, exclude, ctx.Err()
 }
 
 // A user cancellation belongs to the page and locate terms, independently
@@ -177,29 +205,26 @@ func (a *App) advanceHistoryScan(p *page) bool {
 	a.taskRepo(&v.task, repo, "history-find", func(ctx context.Context) (func(), error) {
 		full, err := idx.Resolve(ctx, repo, q)
 		var ids []string
-		if err == nil {
-			ids, err = repo.MatchTerms(progress.WithContext(ctx), q, full.IDs(), terms)
-		}
 		var members map[string]struct{}
-		var previews map[string]gitread.Commit
+		var excludeMembers bool
 		if err == nil {
-			// Field patterns identify text ranges, not membership of a boolean
-			// expression. Publish the authoritative result independently of folds.
-			if requiresLocateMembership(terms) && len(ids) < full.Len() {
-				members = make(map[string]struct{}, len(ids))
+			scope := full.IDs()
+			ids, err = repo.MatchTerms(progress.WithContext(ctx), q, scope, terms)
+			if err == nil {
+				members, excludeMembers, err = locateMembership(ctx, scope, ids)
 			}
+		}
+		var previews map[string]gitread.Commit
+		if err == nil && len(candidates) > 0 {
 			var wanted []string
 			for i, id := range ids {
 				if i%4096 == 0 && ctx.Err() != nil {
 					return nil, ctx.Err()
 				}
-				if members != nil {
-					members[id] = struct{}{}
-				}
-				if _, ok := candidates[id]; ok && len(wanted) < maxFindPreviews {
+				if _, ok := candidates[id]; ok {
 					wanted = append(wanted, id)
 				}
-				if members == nil && (len(wanted) == len(candidates) || len(wanted) == maxFindPreviews) {
+				if len(wanted) == len(candidates) || len(wanted) == maxFindPreviews {
 					break
 				}
 			}
@@ -222,7 +247,7 @@ func (a *App) advanceHistoryScan(p *page) bool {
 				v.failure = err.Error()
 				return
 			}
-			v.members, v.previews = members, previews
+			v.members, v.excludeMembers, v.previews = members, excludeMembers, previews
 			v.ready = true
 			p.historyFindRevision++
 			positions := historyProjection(p).index

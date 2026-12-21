@@ -100,7 +100,7 @@ func (r *Repo) combinedHistoryIndex(ctx context.Context, q Query, result *Histor
 			wanted[id] = true
 		}
 	}
-	if err := r.matchHistoryMetadata(ctx, &base, q, wanted, common.ids); err != nil {
+	if err := r.matchHistoryMetadata(ctx, &base, q, wanted, historyIDList{ids: common.ids}); err != nil {
 		return nil, err
 	}
 	for _, id := range common.ids {
@@ -114,9 +114,9 @@ func (r *Repo) combinedHistoryIndex(ctx context.Context, q Query, result *Histor
 // Metadata extends the existing OR search; the caller intersects it with the
 // immutable scoped traversal, retaining topology, path/date filters and paging.
 // References match the row they decorate, never every ancestor of a branch.
-// ids is the caller's verified scope. A nil base asks for object reads
-// only, as used by searches over already loaded commit bodies.
-func (r *Repo) matchHistoryMetadata(ctx context.Context, base *Query, query Query, wanted map[string]bool, ids []string) error {
+// A nil base asks for object reads only. Resolve refs just once even
+// when the date metadata for these objects needs several Git commands.
+func (r *Repo) matchHistoryMetadata(ctx context.Context, base *Query, query Query, wanted map[string]bool, list historyIDList) error {
 	expression := "(?i)" + regexp.QuoteMeta(query.Text)
 	if query.Regexp {
 		tree, err := syntax.Parse(query.Text, syntax.POSIX|syntax.FoldCase)
@@ -154,7 +154,7 @@ func (r *Repo) matchHistoryMetadata(ctx context.Context, base *Query, query Quer
 	if !query.Regexp && strings.Trim(query.Text, "0123456789-") != "" {
 		if strings.Trim(query.Text, "0123456789abcdefABCDEF") == "" {
 			needle := strings.ToLower(query.Text)
-			for _, id := range ids {
+			for _, id := range list.ids {
 				if err := ctx.Err(); err != nil {
 					return err
 				}
@@ -166,25 +166,18 @@ func (r *Repo) matchHistoryMetadata(ctx context.Context, base *Query, query Quer
 		return ctx.Err()
 	}
 	const format = "%H%x09%as%x09%cs%x09%at%x09%ct"
-	var args []string
-	var input io.Reader
+	parse := func(out io.Reader) error { return scanHistoryMetadata(ctx, out, match, wanted) }
 	if base == nil || r.needsHistoryDateFallback(ctx, *base) {
-		if len(ids) == 0 {
-			return ctx.Err()
-		}
-		args = []string{"log", "--no-walk=unsorted", "--no-show-signature", "-z", "--format=" + format, "--stdin", "--"}
-		input = &historyIDReader{ids: ids}
-	} else {
-		walk := *base
-		walk.Filters = nil // common.ids already owns the OR filter intersection.
-		args, err = historyArgs(walk, format, false)
-		if err != nil {
-			return err
-		}
+		args := []string{"log", "--no-walk=unsorted", "--no-show-signature", "-z", "--format=" + format, "--stdin", "--"}
+		return list.stream(ctx, r.Path, args, parse)
 	}
-	return streamHistoryCommand(ctx, r.Path, args, input, func(out io.Reader) error {
-		return scanHistoryMetadata(ctx, out, match, wanted)
-	})
+	walk := *base
+	walk.Filters = nil // common.ids already owns the OR filter intersection.
+	args, err := historyArgs(walk, format, false)
+	if err != nil {
+		return err
+	}
+	return streamHistoryCommand(ctx, r.Path, args, nil, parse)
 }
 
 // Use the scanner bytes only until Scan advances. Copy each matching ID

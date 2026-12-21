@@ -7418,8 +7418,8 @@
     },
     "internal/app/history_projection.go:*App.projectHistory": {
       "kind": "execution",
-      "digest": "6c4410f243821f83b9b5f0e48440aec299a1ee9462d641aef69e7d330c38b7cc",
-      "reason": "表格和调度器借用同一页只读定位条件与字段高亮。命中集合和预览仍校验索引与条件，日期或组合扫描完成前不标记整行。无定位条件时沿用已应用筛选。前后按钮共用原准入检查，取消、错误或无效草稿不能跳转。表格和 CLI 共用行序、选集和光标，投影不启动任务。"
+      "digest": "1b280cab6fdb60f5203aa8e1a6637ab1696a0b14cc418feff3b698e98ff1364b",
+      "reason": "表格和调度器共用只读定位条件与字段高亮。校验索引、条件和完成状态后才投影实际命中、预览与不可见字段提示，日期或组合未完成时不预标。无定位时沿用已应用筛选，前后按钮遵循原准入检查。表格和 CLI 共用行序、选集和光标，投影不启动任务。"
     },
     "internal/app/history_projection_details.go:*App.historyDetails": {
       "kind": "execution",
@@ -7538,8 +7538,8 @@
     },
     "internal/historyui/table.go:*pane.table": {
       "kind": "component",
-      "digest": "800e76be446a3f77bd588468e10cf8bb714f5e5a628f6aee756c06307ea853f0",
-      "reason": "标题按可用宽度显露命中，正文、作者、提交者、日期及 ID 分列投影，窄窗用标记说明隐藏命中，选择沿原表格命令提交。"
+      "digest": "135eba96f793b73b5402d249edc2207eedfa25dd7bb4d65c5a79c02ea464bf53",
+      "reason": "按列显示标题、正文、身份、日期和 ID 的命中。只读提示标明没有可见匹配片段的已确认命中，不拦截点击或显示隐藏邮箱。窄窗保留原标记，选择仍经表格命令提交。"
     },
     "internal/historyui/table.go:*pane.graphCell": {
       "kind": "component",
@@ -10963,8 +10963,8 @@
     },
     "internal/app/history_read_result.go:*App.installHistoryResult": {
       "kind": "execution",
-      "digest": "b1e066dd6061155bdebb2c3a0291f11709e77679fb1e2c255dffb5e088ad1438",
-      "reason": "沿原任务的原子发布安装历史窗口和筛选基线。无还原快照的普通重载共用详情交付规则，主动搜索按原规则重置分支图横向位置。分页、空结果和冷恢复沿用原分支及撤销合同。恢复时保留相同提交的完整身份与正文，首批选中摘要可立即交付详情任务。 从只读图行按值取得选中的提交，仍按原目标与摘要来源决定是否替换完整详情。"
+      "digest": "51e5d6f0f54d98ed07f2afc6a846b146edbb65c1035f523ca0e3da345751d7b2",
+      "reason": "原任务按同一读取计划发布索引、查询和已应用筛选。冷恢复只补回详情和选择，不能用旧快照覆盖随分支更新的查询，固定范围沿用读取计划。普通重载、主动搜索、分页、空结果和撤销保留原合同。从只读图行按值恢复提交，按目标与摘要来源保留完整身份和正文，不重放用户命令。"
     },
     "internal/app/history_read_result.go:*App.installSnapshotHistoryResult": {
       "digest": "c05ad167eeadccb49555119d52a4bf9fff78b7231a5d7abcb025f717a2ccaf18",
@@ -13468,8 +13468,8 @@
     },
     "internal/historyview/commit_rows.go:Snapshot.commitRow": {
       "kind": "component",
-      "digest": "4bd1c67c2dee5ee62512af604eecef88cdebb2a9f696af62e298c89ced8771bf",
-      "reason": "从只读行文档生成展示值。未补齐的占位行隐藏零值日期，不影响真实提交和搜索命中装饰。"
+      "digest": "3cc2c01c1e61f02b6691a1dac46be2bfb8ba1e2386b58ef526ddf29bc9ae7f69",
+      "reason": "从只读文档按提交 ID 判断是否允许高亮。确认命中且正文、各列与引用均无可见匹配时才标记间接命中。占位行隐藏零值日期，不写入原行或启动读取。"
     },
     "internal/historyview/commit_rows.go:nonemptyRanges": {
       "kind": "component",
@@ -14238,8 +14238,8 @@
     },
     "internal/app/history_scan.go:*App.advanceHistoryScan": {
       "kind": "lifecycle",
-      "digest": "e8f10ef2f112145fe16116e9b0ea5a6802ff3804fdde7cbedd91db48304173b3",
-      "reason": "调度与表格共用只读条件和高亮，优先检查主动取消，沿主线程防抖与原任务代次读取。日期及组合条件仍以实际集合限制高亮，按需读取有限正文。交付时复核索引和条件，按全量 ID 数建立命中，折叠或窗口外行保留待加载标记。只有原前台选择代次仍有效才兑现跳转，行和滚动目标就绪后更新当前命中，不改变提交选择。"
+      "digest": "4b135c83e79758a78090da36c47a1a76ae4da549ed22603d5254519d3324f30f",
+      "reason": "沿原任务代次与防抖调度定位，尊重主动取消。后台从完整索引生成有序命中与较小的命中或未命中集合，按需补有限正文。交付复核索引和条件，保留折叠和窗口外命中。仅当前台选择代次仍有效时兑现跳转，行和滚动目标就绪后更新当前命中，不改变提交选择。"
     },
     "internal/historyread/window.go:ReadFindWindow": {
       "kind": "execution",

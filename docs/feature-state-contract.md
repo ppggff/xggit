@@ -6,6 +6,14 @@
 
 控件和 CLI 仍使用 `history.find`。通过 `ui state --include history,search,find` 核对 `history.rows/cursor/selectionCount`、`search.locate.status/matchCount/currentIndex/currentTarget` 和 `find.mode`。预览只覆盖已加载内容，完整数量以 `status=complete` 为准。切换筛选或索引后不沿用旧扫描的结论。
 
+完整定位的有序命中、按提交 ID 判断是否高亮的集合和不可见字段提示均由当前页派生。默认为空。切换文件不改变历史范围，改变筛选时按新索引重算。恢复时跟随分支的页面使用重新读取的引用，固定版本保留原提交范围。定位和 `history.load` 都使用与 `historyWindow` 相同的查询。按提交 ID 找回当前命中，序号可以随新提交变化，不重放上一个或下一个命令。已筛选范围的加速路径不新增设置、命令或持久化数据。
+
+## 文件树地址与阅读侧校验
+
+文件模式和已加载范围属于页面，活动 Diff 侧属于当前文件的阅读位置。默认沿用页面原有模式、目录按需加载和新侧阅读规则。切换文件或页面后按对应内容计算地址和令牌。重启恢复保存的目标和阅读位置，装入目录后重新生成文件清单。令牌、链接及目录修订不写入设置，不重放选文件、展开目录或切侧命令。
+
+使用 `detail.mode`、`files.scope`、`file.select`、`reader.control` 和 `ui.show` 验证。核对 `ui state --include files` 的 `files.mode/count/path`、`displayedTarget.side/version`、`relations.displayed` 和 `viewToken`。固定版本树中 `ui/current/files` 与 `files/selection` 的同一路径给出相同的 `blob` 地址。列表更新或活动侧变化后，带旧令牌的操作返回 `view_changed`，不改变当前选择。
+
 ## 共读地址、可见列表与日期定位
 
 - 阅读位置属于当前标签的文件正文。默认按已安装的阅读侧生成 `relations.displayed`，显式读另一侧的行保留当前侧。文件切换后重算，切回或重启从已保存的比较和阅读位置恢复。通过 `ui.show` 打开固定地址。核对 `ui state` 的 `selectedTarget.path`、`displayedTarget.path/version/side` 和 `relations.displayed`，改名时清单路径与源码路径可以不同。

@@ -111,7 +111,7 @@ func BenchmarkHistoryLogInput(b *testing.B) {
 				b.ReportAllocs()
 				for b.Loop() {
 					if kind == "identity" {
-						if _, err := r.loadedIdentityMatches(ctx, Query{Text: "none"}, "作者", ids); err != nil {
+						if _, err := r.listedHistoryIDs(ctx, Query{Text: "none"}, "作者", historyIDList{ids: ids}); err != nil {
 							b.Fatal(err)
 						}
 					} else if rows, err := h.ReadSummaries(ctx, 0, n, nil); err != nil || len(rows) != n {

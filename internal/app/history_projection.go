@@ -428,7 +428,7 @@ func (a *App) projectHistory(c *ui.Context, s *session, p *page) historyFrame {
 	for _, label := range []string{"恢复综合搜索", "移除类型，保留搜索草稿", "综合", "提交者", "选择分组，右键编辑", "选择搜索类型", "/ 选择类型；默认综合搜索", "筛选搜索类型", "输入类型名称…", "综合：提交、作者、日期、ID、分支", "没有匹配的搜索类型", "调整列布局", "提交", "作者", "日期", "历史列表", "分支图横向滚动", "横向滚动查看分支图", "调整分支图列宽", "点击折叠支线", "已折叠 %d 条 · 点击展开", "仅此文件", "跟随重命名", "浅克隆", "仅显示本地已有历史；更早提交未包含在此克隆中", "结果", "结果操作", "更多", "没有搜索记录", "搜索记录与收藏", "当前筛选条件", "起", "止", "复制提交号", "复制提交信息", "或", "完整提交信息", "提交信息浮层", "提交信息正文", "复制完整 hash", "复制完整 message", "查看此提交的全部引用", "引用详情浮层", "此提交的引用", "引用列表", "⇄ 本地分支与上游指向同一提交，已合并显示"} {
 		labels[label] = f.tr(label)
 	}
-	f.model = cached.focused.Reframe(v, style, icons, labels).WithFind(find.matcher)
+	model := cached.focused
 	if !comparing {
 		var terms []gitread.HistoryTerm
 		var key string
@@ -446,17 +446,28 @@ func (a *App) projectHistory(c *ui.Context, s *session, p *page) historyFrame {
 			if p.enrich.index != p.historyIndex {
 				blocks = nil
 			}
-			doc := cached.commits.WithSearch(blocks, p.cachedHistoryHighlights(key, terms))
+			patterns := p.cachedHistoryHighlights(key, terms)
+			doc := cached.commits.WithSearch(blocks, patterns)
 			if locating {
 				if p.scanMatches(key) && p.scan.ready {
-					doc = doc.WithLocate(p.scan.members, p.scan.previews)
-				} else if requiresLocateMembership(terms) {
-					doc = doc.WithLocate(map[string]struct{}{}, nil)
+					doc = doc.WithLocate(p.scan.members, p.scan.excludeMembers, p.scan.previews)
+					// Git may have matched an email, a mailmapped identity or
+					// another field with no visible range in a summary row.
+					v.LocateHint = f.tr("命中")
+					if len(terms) == 1 && terms[0].Kind == "作者" && patterns["author"] != nil {
+						v.LocateHint = f.tr("作者命中")
+					} else if len(terms) == 1 && terms[0].Kind == "提交者" && patterns["committer"] != nil {
+						v.LocateHint = f.tr("提交者命中")
+					}
+				} else if deferLocateHighlights(terms) {
+					doc = doc.WithLocate(map[string]struct{}{}, false, nil)
 				}
 			}
-			f.model = f.model.WithSearchDocument(doc).WithFind(historyview.FindMatcher{})
+			model = model.WithSearchDocument(doc)
+			find.matcher = historyview.FindMatcher{}
 		}
 	}
+	f.model = model.Reframe(v, style, icons, labels).WithFind(find.matcher)
 	if rebuildRows {
 		a.historyRows.trim()
 	}
