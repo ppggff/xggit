@@ -50,7 +50,7 @@
 | 历史信息与第一条提交 | — | 1B | `ui state --include history`、`history list [--ref NAME] [--unfiltered] [--first-parent] [--limit N] [--cursor C]`、`history latest`。最后一个增加稳定执行入口，详见主方案第 5 节 |
 | 文件历史与区间查询 | — | 1C | `history list --path PATH --follow` 只读跟随改名。2A 增加 `history list --base BASE --tip TIP`，按可达性列独有提交 |
 | 定位与选择 | `history.locate`、`history.select` | 1B | `history select REV`，`history head` 是传入 HEAD 的短写。单选并显示，支持筛选外固定页。阶段 3 扩展 `history select REV…`、`--range A B`、`--toggle`、`--all-loaded`、`--clear`，按列表和选集版本校验 |
-| 按提交列表行序移动 | `search.navigate` | 1B | `history next` 向下，`history prev` 向上。遵从折叠，按需加载，边界不循环，返回 `changed: false` |
+| 按提交列表行序移动 | `history.select`、`comparison.inspect` | 已实现 | `history next` 向下，`history prev` 向上。使用当前已加载的可见行序，比较列表只临时查看。边界不循环，返回 `end_of_window` |
 | 提交详情 | `message.open` | 1B | `commit show REV` 返回完整说明、作者、提交者、父提交和引用。`commit open REV` 复用固定页。原提交信息弹窗保留 GUI |
 | 后台分支、标签和对象 | — | 2A | `branch list`、`branch show NAME`、`tag list`、`tag show NAME`、`object show OID`。仅输出对象及引用，不改主历史 |
 | 分支、远端分支、标签范围 | `history.scope` | 2B | `history scope only NAME`、`include NAME`、`hide NAME`、`restore NAME`、`all`。后四项沿用 `history scope` 前缀。范围使用可解析的 Git 引用名 |

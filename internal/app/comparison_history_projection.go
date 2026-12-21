@@ -13,11 +13,12 @@ import (
 // historyListProjection defines the same row scope for search, rendering and
 // navigation. It never changes the repository query or selected comparison.
 type historyListProjection struct {
-	layout graph.Layout
-	shared map[string]bool
-	key    string
-	mode   string
-	fixed  bool
+	layout  graph.Layout
+	shared  map[string]bool
+	key     string
+	mode    string
+	fixed   bool
+	partial bool // The comparison gap is still being read, unavailable or limited.
 }
 
 func (p *page) hasComparisonTable() bool {
@@ -37,6 +38,7 @@ func (p *page) historyListProjection() historyListProjection {
 	out := historyListProjection{fixed: p.kind == "compare", mode: "endpoints"}
 	if out.fixed && p.comparisonHistoryOpen {
 		status := p.comparisonHistoryObservation()
+		out.partial = status.Status != "ready" || status.Limited
 		out.mode = "difference:" + status.Path
 		if status.ShowCommon && !status.FilterFile {
 			out.mode += ":shared"
@@ -91,7 +93,6 @@ func comparisonHistoryControls(f *historyFrame, v *historyview.Values, rows hist
 		return
 	}
 	pair, _, _ := p.comparisonListPair()
-	ids := [2]string{pair.Old, pair.New}
 	v.ComparisonView = rows.mode
 	v.ComparisonOld, v.ComparisonNew = pair.Old, pair.New
 	v.OldLabel, v.NewLabel = f.tr("旧"), f.tr("新")
@@ -114,10 +115,8 @@ func comparisonHistoryControls(f *historyFrame, v *historyview.Values, rows hist
 		return
 	}
 
-	v.Selected, v.Cursor = ids[:], ""
 	v.LoadControls = nil
 	if p.comparisonInspection != nil {
-		v.Selected, v.Cursor = []string{p.commit.OID}, p.commit.OID
 		v.LoadControls = []historyview.Control{back}
 	}
 	v.Empty, v.Count, v.SelectionWarning = "", "", ""

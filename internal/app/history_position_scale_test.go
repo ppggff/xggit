@@ -34,3 +34,31 @@ func BenchmarkPublishedHistoryProjection(b *testing.B) {
 		}
 	}
 }
+
+// Repeated list reads and relative movement borrow a published selection.
+// Measure the table lookup only, without Git, transport or response encoding.
+func BenchmarkDisplayedHistorySelection(b *testing.B) {
+	const rows = 78000
+	for _, n := range []int{2, rows} {
+		b.Run(fmt.Sprintf("selected=%d", n), func(b *testing.B) {
+			p := &page{kind: "history"}
+			p.commits = make([]gitread.Commit, rows)
+			for i := range p.commits {
+				p.commits[i].OID = fmt.Sprintf("%040x", i+1)
+				if i < n {
+					p.selected.Add(p.commits[i].OID)
+				}
+			}
+			p.graph = graph.BuildIndexed(p.commits, nil)
+			p.observation.fingerprints(p)
+			p.displayedHistory()
+			b.ReportAllocs()
+			for b.Loop() {
+				table := p.displayedHistory()
+				if !table.isSelected(p.commits[1].OID) || table.adjacent(false) != p.commits[1].OID {
+					b.Fatal("lost selection or adjacent row")
+				}
+			}
+		})
+	}
+}

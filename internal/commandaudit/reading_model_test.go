@@ -14,6 +14,18 @@ import (
 // New adapters may authorize or reject a request, but cannot own a second
 // comparison constructor, file list reader, or published path mapping.
 var readingEdges = map[string][]string{
+	"reading_model.go:displayedReading":                  {"readingOnSide"},
+	"reading_model.go:readingOnSide":                     {"automationDiffSource"},
+	"cli_marks.go:cliMarkTarget":                         {"readingOnSide"},
+	"cli_ui_state.go:cliSelectionReference":              {"readingOnSide"},
+	"object_ui.go:objectUI":                              {"displayedReading", "fixedAddress", "displayedHistory", "adjacent", "objectHistoryList", "submitObject"},
+	"object_ui.go:objectBody":                            {"readingOnSide", "fixedAddress"},
+	"object_ui.go:objectViewport":                        {"readingOnSide"},
+	"object_reading.go:fixedAddress":                     {"fixedDiffAddress"},
+	"history_table.go:displayedHistory":                  {"historyListProjection", "findInHistoryList", "filteredHistoryList", "historyGraphCursor"},
+	"history_projection.go:projectHistory":               {"displayedHistory", "requiresLocateMembership"},
+	"history_scan.go:advanceHistoryScan":                 {"requiresLocateMembership"},
+	"comparison_endpoints.go:comparisonListCommit":       {"displayedHistory"},
 	"cli_ui_show.go:cliShow":                             {"RequiresDiffLine"},
 	"cli_ui_show.go:readCLIShow":                         {"Read", "prepare", "RequiresDiffLine", "diffReadingRow", "ValidateReading"},
 	"reading_target.go:planReadingPosition":              {"diffReadingRow"},
@@ -65,6 +77,15 @@ func auditReadingFunc(name string, fn *ast.FuncDecl) []string {
 	seen := map[string]bool{}
 	ast.Inspect(fn.Body, func(n ast.Node) bool {
 		switch x := n.(type) {
+		case *ast.SelectorExpr:
+			if key == "object_ui.go:objectUI" || name == "object_history.go" {
+				switch x.Sel.Name {
+				case "graph", "row", "selected":
+					if callName(x.X) == "p" {
+						bad = append(bad, "reads raw history instead of the displayed table")
+					}
+				}
+			}
 		case *ast.CompositeLit:
 			if key == "file_selection_execution.go:applyFileSelection" && callName(x.Type) == "detailread.FileRequest" {
 				bad = append(bad, "constructs file request outside the reading target")
@@ -161,6 +182,8 @@ func TestReadingArchitecture(t *testing.T) {
 }
 func TestReadingArchitectureRejectsBypasses(t *testing.T) {
 	for _, c := range []struct{ file, source string }{
+		{"object_history.go", `func objectHistory(){ _ = p.graph.Rows }`},
+		{"object_ui.go", `func objectBody(){p.readingOnSide("old");objectFileAddress(repo,p,path)}`},
 		{"another.go", `func other(){newPage(r,title,"compare")}`},
 		{"another.go", `func other(){p.singlePath,p.side=name,1}`},
 		{"cli_ui_show.go", `func readCLIShow(){v.prepare();repo.ChangedPaths(ctx,c)}`},

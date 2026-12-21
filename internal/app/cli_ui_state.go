@@ -55,7 +55,15 @@ func (a *App) cliViewToken(s *session, p *page) string {
 	if !a.foregroundPage(s, p) {
 		return ""
 	}
-	return preferenceKey([]any{a.fileBodyScene(s, p), a.fileBodyDocumentIdentity(p), p.preview, p.commit.OID, p.selected.revision,
+	// Guard relative navigation against reusing a token after only the table
+	// changed (a fold, comparison filter, gap read or inspection).
+	rows := ""
+	if p.hasComparisonTable() {
+		rows = preferenceKey([]any{p.historyListProjection().key, p.comparisonFind, p.comparisonInspection != nil})
+	} else if hasHistory(p) {
+		rows = historyReadingRowsToken(p)
+	}
+	return preferenceKey([]any{a.fileBodyScene(s, p), a.fileBodyDocumentIdentity(p), p.preview, p.commit.OID, p.selected.revision, rows, p.row,
 		p.fileJob.seq, p.fileJob.busy, p.detailJob.seq, p.detailJob.busy, p.historyJob.seq, p.historyJob.busy, p.selectionPending,
 		p.fileSort, p.filesFoldersFirst, p.fileFilter, p.flatFiles, p.todoListValue().Selected, a.automation.ui.steering, p.detailsHidden, p.filesHidden, a.workspaceModalOpen()})
 }
@@ -147,7 +155,9 @@ func (a *App) cliUIState(req automation.Request, r automation.UIRequest, g cliSc
 		v.Focus = a.cliUIFocus(s, p)
 	}
 	if slices.Contains(r.Include, "jobs") {
-		if hasHistory(p) {
+		if p.hasComparisonTable() {
+			v.HistoryWindow = p.displayedHistory().window(p)
+		} else if hasHistory(p) {
 			v.HistoryWindow = historyWindow(p)
 			v.HistoryResult = p.historyJob.result
 		}
@@ -185,7 +195,10 @@ func (a *App) cliUIState(req automation.Request, r automation.UIRequest, g cliSc
 }
 
 func cliDisplayedTarget(p *page) cliUIViewTarget {
-	d := p.displayedReading()
+	return p.displayedReading().cliTarget()
+}
+
+func (d displayedTarget) cliTarget() cliUIViewTarget {
 	return cliUIViewTarget{Kind: d.kind, Commit: d.commit, Old: d.old, New: d.new, Scope: d.scope, Path: d.path, Version: d.version, Side: d.side}
 }
 
@@ -342,15 +355,13 @@ func (a *App) cliUISelection(instance, repo string, p *page) []cliUIViewTarget {
 }
 
 func cliSelectionReference(p *page, span cliSelectionSpan) (sourceread.Reference, cliUIViewTarget, bool) {
-	view := cliDisplayedTarget(p)
+	view := p.readingOnSide(span.side).cliTarget()
 	view.Start, view.End, view.Side = span.start, span.end, span.side
 	if span.side != "source" {
 		anchor, err := collaborationLineAnchor(p, span.side, span.start, span.end)
 		if err != nil {
 			return sourceread.Reference{}, view, false
 		}
-		rev, path := automationDiffSource(p, span.side == "old")
-		view.Version, view.Path = rev, path
 		target := cliAnchorTarget(anchor)
 		target.PinLine = true
 		ref := sourceread.Reference{Target: target}

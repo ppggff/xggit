@@ -1,0 +1,411 @@
+package app
+
+import (
+	"encoding/json"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/egoist/mygo/ui"
+	"xggit/internal/address"
+	"xggit/internal/automation"
+)
+
+func TestConsistencyDateHighlights(t *testing.T) {
+	t.Setenv("GIT_COMMITTER_DATE", "2020-06-10T12:00:00")
+	a, p, wait := readingFixture(t)
+	t.Setenv("GIT_COMMITTER_DATE", "2020-06-12T12:00:00")
+	creationGit(t, p.repo.Path, "commit", "--allow-empty", "-m", "Third")
+	refreshHistoryLoadFixture(t, a, p)
+	readRun(t, a, wait, "history.filters.clear", uiCommandArgs{})
+	s := a.current()
+	q := make(chan func(), 100)
+	a.uiPost = func(fn func()) { q <- fn }
+	t.Cleanup(a.stopHistoryWake)
+	var frame historyFrame
+	tt := ui.NewTester(func(c *ui.Context) { frame = a.projectHistory(c, s, p) }, 1000, 500)
+	for _, tc := range []struct {
+		text string
+		want int
+	}{
+		{"/date 1999-01-01", 0},
+		{"/date 2020-06-12", 1},
+		{"/date 2020-06-10", 2},
+		{"/date 2020-06-10..2020-06-12", 3},
+		{"/date 2020-06-10 AND /message First", 1},
+	} {
+		readRun(t, a, wait, "history.find", uiCommandArgs{Mode: "expression", Query: uiText(tc.text)})
+		tt.Frame()
+		for i := 0; i < frame.model.Count(); i++ {
+			if len(frame.model.Row(i).DateMatches) != 0 {
+				t.Fatalf("%s: date decorated before scan", tc.text)
+			}
+		}
+		limit := time.After(5 * time.Second)
+		for cliLocateStatus(p) == "running" {
+			select {
+			case fn := <-q:
+				fn()
+			case <-limit:
+				t.Fatal("scan timed out")
+			}
+		}
+		tt.Frame()
+		if cliLocateStatus(p) != "complete" || len(p.scan.hits) != tc.want || frame.model.Count() != 3 {
+			t.Fatalf("%s: status %s, hits %d, rows %d", tc.text, cliLocateStatus(p), len(p.scan.hits), frame.model.Count())
+		}
+		for i := 0; i < frame.model.Count(); i++ {
+			row := frame.model.Row(i)
+			index, _ := listFindCount(p.scan.hits, row.OID)
+			if (len(row.DateMatches) > 0) != (index > 0) {
+				t.Errorf("%s: date highlight disagrees with hit for %s", tc.text, row.Subject)
+			}
+		}
+	}
+}
+
+// Use the same local object protocol and owner queue for both observation
+// and navigation. Always wait for the admitted command, including continuations.
+func consistencyObject(t *testing.T, a *App, op automation.ObjectRequest, wantErr string) objectData {
+	t.Helper()
+	raw, err := json.Marshal(op)
+	if err != nil {
+		t.Fatal(err)
+	}
+	instance, err := a.cliInstance()
+	if err != nil {
+		t.Fatal(err)
+	}
+	request := automation.Request{Local: true, Method: "cli.object", Instance: instance, Run: a.commandRun(), Protocol: automation.CLIProtocol, Arguments: raw}
+	orig := a.uiPost
+	defer func() { a.uiPost = orig }()
+	q := fileSelectionQueue(a)
+	result := make(chan automation.Response, 1)
+	go func() { result <- a.queryAutomation(t.Context(), request) }()
+	deadline := time.After(10 * time.Second)
+	for {
+		select {
+		case fn := <-q:
+			fn()
+		case <-deadline:
+			t.Fatal("timed out", op.URI)
+		case resp := <-result:
+			if wantErr != "" {
+				if resp.Error == nil || resp.Error.Code != wantErr {
+					t.Fatalf("%s: expected %s, got %v", op.URI, wantErr, resp.Error)
+				}
+				return nil
+			}
+			if resp.Error != nil {
+				t.Fatalf("%s: %v", op.URI, resp.Error)
+			}
+			v := objectMap(resp)
+			if op.Action == "open" || op.Action == "select" {
+				id, _ := v["operationId"].(string)
+				r, ok := a.UICommandResult(id)
+				if !ok {
+					t.Fatalf("%s: missing operation", op.URI)
+				}
+				r = waitReadQueue(a, q, t)(r)
+				if r.Status != "completed" {
+					t.Fatalf("%s: %s %v", op.URI, r.Status, r.Error)
+				}
+				v["executed"] = r.CommandID
+			}
+			return v
+		}
+	}
+}
+
+func readConsistencyObject(t *testing.T, a *App, uri string) objectData {
+	t.Helper()
+	return consistencyObject(t, a, automation.ObjectRequest{Action: "read", URI: uri, Include: []string{"history"}}, "")
+}
+
+// Use the actual rendered model as a second oracle, and check expected
+// full commit IDs separately so a shared projection error cannot pass.
+func checkHistoryTable(t *testing.T, a *App, want []string, cursor string, selected ...string) string {
+	t.Helper()
+	s := a.current()
+	p := s.current()
+	var frame historyFrame
+	tt := ui.NewTester(func(c *ui.Context) { frame = a.projectHistory(c, s, p) }, 1000, 500)
+	tt.Frame()
+	v := frame.model.Values()
+	if frame.model.Count() != len(want) || v.Cursor != cursor || len(v.Selected) != len(selected) {
+		t.Fatalf("UI rows %d cursor %q selected %v, want %v %q %v", frame.model.Count(), v.Cursor, v.Selected, want, cursor, selected)
+	}
+	for i, oid := range want {
+		if frame.model.OID(i) != oid || slices.Contains(v.Selected, oid) != slices.Contains(selected, oid) {
+			t.Fatalf("UI row %d differs from %s", i, oid)
+		}
+	}
+	before := a.cliViewToken(s, p)
+	for _, region := range []string{"list", "list/selection", "list/cursor", "list/current", "query"} {
+		data := readConsistencyObject(t, a, "xggit://ui/current/"+region)
+		h := data["history"].(map[string]any)
+		if h["rows"] != float64(len(want)) || h["selectionCount"] != float64(len(selected)) || h["cursor"] != cursor {
+			t.Fatalf("%s: wrong history %v", region, h)
+		}
+		if p.hasComparisonTable() && data["historyWindow"].(map[string]any)["loaded"] != float64(len(want)) {
+			t.Fatalf("wrong window %v", data["historyWindow"])
+		}
+		if region == "query" {
+			if data["query"].(map[string]any)["cursor"] != cursor {
+				t.Fatal("query cursor")
+			}
+			continue
+		}
+		var got, expected []string
+		for _, oid := range want {
+			if region == "list" || region == "list/selection" && slices.Contains(selected, oid) || (region == "list/cursor" || region == "list/current") && cursor == oid {
+				expected = append(expected, oid)
+			}
+		}
+		for _, item := range data["items"].([]any) {
+			row := item.(map[string]any)
+			oid := row["oid"].(string)
+			got = append(got, oid)
+			if row["selected"] != slices.Contains(selected, oid) || row["cursor"] != (oid == cursor) {
+				t.Errorf("%s: wrong row flags %v", region, row)
+			}
+		}
+		if !slices.Equal(got, expected) {
+			t.Fatalf("%s: expected %v, got %v", region, expected, got)
+		}
+	}
+	if s.current() != p || a.cliViewToken(s, p) != before {
+		t.Fatal("observation changed the view")
+	}
+	return before
+}
+
+func TestConsistencyComparisonList(t *testing.T) {
+	a, p, wait, req, _ := cliUIFixture(t)
+	old, next := p.commit.Parents[0], p.repo.Head
+	cmp := showFile(t, a, req, wait)(automation.GitRequest{Old: old, New: next})
+	pair := cmp.persistentTarget()
+	order := []string{next, old}
+	token := checkHistoryTable(t, a, order, "", old, next)
+	move := func(dir, view, wantErr string) {
+		t.Helper()
+		v := consistencyObject(t, a, automation.ObjectRequest{Action: "open", URI: "xggit://ui/history/" + dir, View: view}, wantErr)
+		if wantErr == "" && v["executed"] != "comparison.inspect" {
+			t.Fatal(v)
+		}
+		if saved := capturePage(cmp); a.current().current() != cmp || cmp.persistentTarget() != pair || saved.target() != pair {
+			t.Fatal("replaced comparison or saved inspection")
+		}
+	}
+	find := func(q string) {
+		t.Helper()
+		readRun(t, a, wait, "history.find", uiCommandArgs{Mode: "filter", Query: uiText(q)})
+	}
+	find("First")
+	move("next", token, "view_changed")
+	move("next", checkHistoryTable(t, a, []string{old}, "", old), "")
+	move("next", checkHistoryTable(t, a, []string{old}, old, old), "end_of_window")
+	find("Second")
+	checkHistoryTable(t, a, []string{next}, "")
+	find("no matching endpoint")
+	move("prev", checkHistoryTable(t, a, nil, ""), "end_of_window")
+	find("")
+	move("prev", checkHistoryTable(t, a, order, old, old), "")
+	checkHistoryTable(t, a, order, next, next)
+	readRun(t, a, wait, "comparison.inspect", uiCommandArgs{})
+	move("prev", checkHistoryTable(t, a, order, "", old, next), "")
+	checkHistoryTable(t, a, order, old, old)
+	// A snapshot stores the pair, not the temporary cursor. Restoring it must
+	// not issue an inspection or an implicit relative movement.
+	cold := dormantReader(t, a, p, cmp)
+	readRun(t, a, wait, "page.activate", uiCommandArgs{Page: cold.id})
+	checkHistoryTable(t, a, order, "", old, next)
+	if cold.comparisonInspection != nil || cold.persistentTarget() != pair {
+		t.Fatal("inspection replayed during restore")
+	}
+}
+
+func TestConsistencyHistoryComparisonOnly(t *testing.T) {
+	a, p, wait, _, _ := cliUIFixture(t)
+	creationGit(t, p.repo.Path, "commit", "--allow-empty", "-m", "Third")
+	refreshHistoryLoadFixture(t, a, p)
+	readRun(t, a, wait, "history.filters.clear", uiCommandArgs{})
+	next, middle, old := p.commits[0].OID, p.commits[1].OID, p.commits[2].OID
+	readRun(t, a, wait, "history.select", uiCommandArgs{Mode: "replace", Commits: []string{next, old}, Cursor: next})
+	readRun(t, a, wait, "layout.panel", uiCommandArgs{Panel: "comparison-items", Visible: uiBool(true)})
+	token := checkHistoryTable(t, a, []string{next, old}, next, next, old)
+	move := automation.ObjectRequest{Action: "open", URI: "xggit://ui/history/next", View: token}
+	if got := consistencyObject(t, a, move, ""); got["executed"] != "comparison.inspect" {
+		t.Fatal(got)
+	}
+	checkHistoryTable(t, a, []string{next, old}, old, old)
+	readRun(t, a, wait, "comparison.inspect", uiCommandArgs{})
+	readRun(t, a, wait, "layout.panel", uiCommandArgs{Panel: "comparison-items", Visible: uiBool(false)})
+	move.View = checkHistoryTable(t, a, []string{next, middle, old}, next, next, old)
+	if got := consistencyObject(t, a, move, ""); got["executed"] != "history.select" {
+		t.Fatal(got)
+	}
+	checkHistoryTable(t, a, []string{next, middle, old}, middle, middle)
+	readRun(t, a, wait, "history.select", uiCommandArgs{Mode: "replace", Commits: []string{next, old}, Cursor: old})
+	// Multi-selection compares a pair; its cursor can differ from p.commit.
+	checkHistoryTable(t, a, []string{next, middle, old}, old, next, old)
+}
+
+func TestConsistencyComparisonGap(t *testing.T) {
+	a, p, wait, req, _ := cliUIFixture(t)
+	first, old := p.commit.Parents[0], p.repo.Head
+	creationGit(t, p.repo.Path, "commit", "--allow-empty", "-m", "Third")
+	next := recentTagGit(t, a, "rev-parse", "HEAD")
+	cmp := showFile(t, a, req, wait)(automation.GitRequest{Old: old, New: next})
+	readRun(t, a, wait, "layout.panel", uiCommandArgs{Panel: "comparison-history", Visible: uiBool(true)})
+	pending := cliUIViewFor(t, a, req)
+	if w := pending.HistoryWindow; w == nil || w.TotalKnown || w.Loaded != 0 {
+		t.Fatalf("unread gap reported as complete: %+v", w)
+	}
+	original := a.uiPost
+	q := fileSelectionQueue(a)
+	a.maintainComparisonHistoryRead()
+	for a.comparisonHistoryRead.job.busy {
+		fileSelectionApply(t, q)
+	}
+	a.uiPost = original
+	if status := cmp.comparisonHistoryObservation(); status.Status != "ready" {
+		t.Fatal(status)
+	}
+	consistencyObject(t, a, automation.ObjectRequest{Action: "open", URI: "xggit://ui/history/next", View: pending.View}, "view_changed")
+	token := checkHistoryTable(t, a, []string{next, old}, "", old, next)
+	readRun(t, a, wait, "layout.panel", uiCommandArgs{Panel: "comparison-common", Visible: uiBool(true)})
+	consistencyObject(t, a, automation.ObjectRequest{Action: "open", URI: "xggit://ui/history/prev", View: token}, "view_changed")
+	token = checkHistoryTable(t, a, []string{next, old, first}, "", old, next)
+	consistencyObject(t, a, automation.ObjectRequest{Action: "open", URI: "xggit://ui/history/prev", View: token}, "")
+	checkHistoryTable(t, a, []string{next, old, first}, first, first)
+}
+
+// Reopen the actual displayed link through the local object protocol.
+// Identical paths on both sides ensure a file name cannot decide the side.
+func TestConsistencyDisplayedAddress(t *testing.T) {
+	for _, side := range []string{"old", "new"} {
+		t.Run(side, func(t *testing.T) {
+			a, p, wait, req, _ := cliUIFixture(t)
+			cmp := showFile(t, a, req, wait)(automation.GitRequest{Old: p.commit.Parents[0], New: p.repo.Head, Path: "other.txt", Side: side})
+			before := cmp.displayedReading()
+			if before.kind != "diff" || before.side != side {
+				t.Fatalf("initial target %+v", before)
+			}
+			checkDisplayedLink(t, a, cmp)
+		})
+	}
+}
+
+func checkDisplayedLink(t *testing.T, a *App, p *page) {
+	t.Helper()
+	before := p.displayedReading()
+	files := readConsistencyObject(t, a, "xggit://ui/current/files")
+	row := files["items"].([]any)[0].(map[string]any)
+	change, err := address.Parse(row["address"].(string))
+	if err != nil || change.Get("side") != "" || change.Path != "diff/"+p.currentPath {
+		t.Fatalf("expected a whole change in the file list: %v", row)
+	}
+	v := readConsistencyObject(t, a, "xggit://ui/current")
+	loc, _ := v["relations"].(map[string]any)["displayed"].(string)
+	link, err := address.Parse(loc)
+	if err != nil || link.Get("side") != before.side || link.Path != "diff/"+p.currentPath {
+		t.Fatalf("displayed address %q for %+v", loc, before)
+	}
+	data := consistencyObject(t, a, automation.ObjectRequest{Action: "read", URI: loc}, "")
+	src := data["source"].(map[string]any)
+	if src["version"] != before.version || src["path"] != before.path || src["side"] != before.side {
+		t.Fatalf("address read wrong side %v", src)
+	}
+	consistencyObject(t, a, automation.ObjectRequest{Action: "open", URI: loc}, "")
+	after := a.current().current()
+	if after != p || before != after.displayedReading() {
+		t.Fatalf("%s: target changed from %+v to %+v", loc, before, after.displayedReading())
+	}
+}
+
+func TestConsistencyRenamedDiffAddress(t *testing.T) {
+	a, p, wait, req, _ := cliUIFixture(t)
+	dir := p.repo.Path
+	const prev, next = "before #.txt", "after #.txt"
+	write := func(name, last string) {
+		t.Helper()
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(strings.Repeat("stable text\n", 40)+last+"\n"), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write(prev, "old line")
+	creationGit(t, dir, "add", prev)
+	creationGit(t, dir, "commit", "-m", "before")
+	old := recentTagGit(t, a, "rev-parse", "HEAD")
+	creationGit(t, dir, "mv", prev, next)
+	write(next, "new line")
+	creationGit(t, dir, "commit", "-am", "after")
+	newID := recentTagGit(t, a, "rev-parse", "HEAD")
+	cmp := showFile(t, a, req, wait)(automation.GitRequest{Old: old, New: newID, Path: next, Side: "old"})
+	if d := cmp.displayedReading(); d.path != prev || d.version != old {
+		t.Fatal(d)
+	}
+	checkDisplayedLink(t, a, cmp)
+	v := readConsistencyObject(t, a, "xggit://ui/current/viewer/lines?side=new#L41")
+	line := v["lines"].([]any)[0].(map[string]any)
+	if line["text"] != "new line" || line["path"] != next || line["version"] != newID || cmp.displayedReading().side != "old" {
+		t.Fatal(line)
+	}
+	readRun(t, a, wait, "comparison.swap", uiCommandArgs{})
+	if d := cmp.displayedReading(); d.listPath != prev || d.path != next || d.version != newID {
+		t.Fatal(d)
+	}
+	checkDisplayedLink(t, a, cmp)
+}
+
+func TestConsistencyRootAndDeletion(t *testing.T) {
+	a, p, wait, req, _ := cliUIFixture(t)
+	root := p.commit.Parents[0]
+	open := showFile(t, a, req, wait)
+	created := open(automation.GitRequest{Commit: root, Path: "other.txt", Side: "new"})
+	checkDisplayedLink(t, a, created)
+	creationGit(t, p.repo.Path, "rm", "other.txt")
+	creationGit(t, p.repo.Path, "commit", "-m", "remove")
+	deleted := open(automation.GitRequest{Old: p.repo.Head, New: recentTagGit(t, a, "rev-parse", "HEAD"), Path: "other.txt", Side: "old"})
+	checkDisplayedLink(t, a, deleted)
+}
+
+func TestConsistencyHistorySelectionSnapshot(t *testing.T) {
+	a, p, wait := readingFixture(t)
+	readRun(t, a, wait, "history.filters.clear", uiCommandArgs{})
+	next, old := p.commits[0].OID, p.commits[1].OID
+	readRun(t, a, wait, "history.select", uiCommandArgs{Mode: "all", ProjectionToken: historyProjectionToken(p)})
+	both := p.displayedHistory()
+	again := p.displayedHistory()
+	if len(both.selected) != 2 || !both.isSelected(old) || !both.isSelected(next) || &both.selected[0] != &again.selected[0] {
+		t.Fatal("ordinary history rebuilt the selection")
+	}
+	var frame historyFrame
+	ui.NewTester(func(c *ui.Context) { frame = a.projectHistory(c, a.current(), p) }, 900, 480)
+	frame.model.Values().Selected[0] = "modified"
+	a.UIState().Repositories[0].Pages[0].Selected[0] = "modified"
+	if !p.displayedHistory().isSelected(old) || !p.displayedHistory().isSelected(next) {
+		t.Fatal("external selection aliases cache")
+	}
+	selectOne := func(id string) historyTable {
+		t.Helper()
+		readRun(t, a, wait, "history.select", uiCommandArgs{Mode: "replace", Commits: []string{id}, Cursor: id})
+		return p.displayedHistory()
+	}
+	first := selectOne(old)
+	second := selectOne(next)
+	if !first.isSelected(old) || first.isSelected(next) || !second.isSelected(next) || second.isSelected(old) || len(both.selected) != 2 || !both.isSelected(next) || !both.isSelected(old) {
+		t.Fatal("selection changed an earlier snapshot")
+	}
+	copy := *p
+	copy.selected = historySelected{}
+	copy.selected.Add(old)
+	copy.selected.revision = p.selected.revision
+	if got := copy.displayedHistory(); !got.isSelected(old) || got.isSelected(next) {
+		t.Fatal("copied page reused a different owner's snapshot")
+	}
+}

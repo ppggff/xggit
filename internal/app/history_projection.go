@@ -173,14 +173,14 @@ func (a *App) projectHistory(c *ui.Context, s *session, p *page) historyFrame {
 		key := pageFocusKey(p, name)
 		return historyview.Field{Key: key, Lifetime: a.textLifetime(key), Value: value, Label: f.tr(label), Placeholder: f.tr(placeholder)}
 	}
-	v := historyview.Values{NoRowHover: a.prefs.noListHover("history"), NoRecordHover: a.prefs.noListHover("search-records"), ColumnsToken: a.historyColumnsState(p).Token, Scene: f.scene, Token: f.token, TargetKey: f.scene, Projection: projection, SelectionToken: selection, Cursor: historyGraphCursor(p), Kind: commandSearchKindID(p.queryKind), Regexp: p.searchRegexp, OnlyFile: p.onlyFile, Follow: p.follow, FileHistory: p.kind == "file", FiltersOpen: p.filtersOpen, ConditionsHidden: p.conditionsHidden, RecordsOpen: p.searchRecords.open, Shallow: p.repo.Shallow, ShowRegexp: p.queryKind != "提交 ID / 引用", Count: historyCount(p, c.Locale()), CountTooltip: historyCountDetail(p, c.Locale()), Scope: historySearchScope(s, p, c.Locale()), Lanes: p.graph.Lanes, GraphLaneSpacing: historyview.NormalizeGraphLaneSpacing(a.prefs.GraphLaneSpacing), HashWidth: float32(min(180, max(80, hashLength(a.prefs.HashLength)*7))), FocusField: p.conditionFocus, FocusSerial: p.historyFocusSerial, HoverAllowed: viewui.HoverAllowed(c)}
+	v := historyview.Values{NoRowHover: a.prefs.noListHover("history"), NoRecordHover: a.prefs.noListHover("search-records"), ColumnsToken: a.historyColumnsState(p).Token, Scene: f.scene, Token: f.token, TargetKey: f.scene, Projection: projection, SelectionToken: selection, Kind: commandSearchKindID(p.queryKind), Regexp: p.searchRegexp, OnlyFile: p.onlyFile, Follow: p.follow, FileHistory: p.kind == "file", FiltersOpen: p.filtersOpen, ConditionsHidden: p.conditionsHidden, RecordsOpen: p.searchRecords.open, Shallow: p.repo.Shallow, ShowRegexp: p.queryKind != "提交 ID / 引用", Count: historyCount(p, c.Locale()), CountTooltip: historyCountDetail(p, c.Locale()), Scope: historySearchScope(s, p, c.Locale()), Lanes: p.graph.Lanes, GraphLaneSpacing: historyview.NormalizeGraphLaneSpacing(a.prefs.GraphLaneSpacing), HashWidth: float32(min(180, max(80, hashLength(a.prefs.HashLength)*7))), FocusField: p.conditionFocus, FocusSerial: p.historyFocusSerial, HoverAllowed: viewui.HoverAllowed(c)}
 	if v.FocusField == "text" {
 		v.FocusField = "query"
 	}
 	v.Query = field("query", p.queryText, "历史搜索", "输入搜索内容，按 / 选择类型…")
-	list := p.historyListProjection()
+	display := p.displayedHistory()
 	findState := *p.activeHistoryFind()
-	v.LocateMode, v.LocalSearch = findState.Enabled, list.mode != ""
+	v.LocateMode, v.LocalSearch = findState.Enabled, display.mode != ""
 	v.SearchMode = []historyview.MenuItem{
 		f.item(f.tr("过滤"), "history.find", uiCommandArgs{Mode: "filter"}, false, !v.LocateMode),
 		f.item(f.tr("定位"), "history.find", uiCommandArgs{Mode: "locate"}, false, v.LocateMode),
@@ -208,8 +208,7 @@ func (a *App) projectHistory(c *ui.Context, s *session, p *page) historyFrame {
 		}
 		v.Kinds = append(v.Kinds, historyview.Choice{ID: commandSearchKindID(kind), Label: f.tr(label)})
 	}
-	v.Selected = slices.Collect(p.selected.All())
-	slices.Sort(v.Selected)
+	v.Selected, v.Cursor = display.selected, display.cursor
 	// No native widget or mutable business reference leaves Core.
 	v.Reading = historyview.Reading{Rows: historyReadingRowsToken(p), Version: p.historyReadingVersion, ColumnsVersion: a.tabLayouts[p.kind].revision, GraphVersion: p.historyGraphReadingVersion, ConditionVersion: p.historyConditionReadingVersion, Position: p.historyPosition, Columns: historyColumnValues(a.tabLayouts[p.kind].Primary), GraphX: p.graphX, ConditionX: p.historyConditionX, ConditionY: p.historyConditionY, RevealSerial: p.historyRevealSerial, RevealIndex: p.historyRevealIndex, RevealAlign: uint8(p.historyRevealAlign)}
 	v.Search = f.control(f.tr("搜索"), "search", "history.search", uiCommandArgs{}, false, false)
@@ -227,8 +226,10 @@ func (a *App) projectHistory(c *ui.Context, s *session, p *page) historyFrame {
 	v.FollowControl = f.control(f.tr("追溯改名前的历史"), "", "file.history.configure", uiCommandArgs{Follow: uiBool(!p.follow)}, false, p.follow)
 	v.More = []historyview.MenuItem{f.item(f.tr("日期优先（保持父子顺序）"), "history.order", uiCommandArgs{Sort: "date"}, false, p.query.Order != "topo"), f.item(f.tr("拓扑分组（连续展示支线）"), "history.order", uiCommandArgs{Sort: "topo"}, false, p.query.Order == "topo"), {Separator: true}, f.item(f.tr("清除历史条件"), "history.filters.clear", uiCommandArgs{}, false, false)}
 	v.ResultMenu = a.historyResultMenu(&f)
-	find := p.findInHistoryList(list, findState)
-	display := p.filteredHistoryList(list, findState, find)
+	find := display.find
+	if !v.LocalSearch {
+		find = p.findInHistoryList(display.historyListProjection, findState)
+	}
 	if v.LocateMode || v.LocalSearch {
 		v.FindScope = f.tr("在当前筛选范围内定位，含折叠和未显示的提交")
 		v.Query = field("query", findState.Query, "定位历史匹配项", "输入定位词，按 / 选择类型…")
@@ -325,9 +326,9 @@ func (a *App) projectHistory(c *ui.Context, s *session, p *page) historyFrame {
 			c.After(120 * time.Millisecond)
 		}
 	}
-	comparisonHistoryControls(&f, &v, display)
+	comparisonHistoryControls(&f, &v, display.historyListProjection)
 	if v.ComparisonOpen && !v.LocateMode && find.query != "" {
-		v.FilterCount = fmt.Sprintf(f.tr("显示 %d / %d"), len(display.layout.Rows), len(list.layout.Rows))
+		v.FilterCount = fmt.Sprintf(f.tr("显示 %d / %d"), len(display.layout.Rows), display.unfiltered)
 	}
 	comparing := v.ComparisonView != ""
 	layout, shared := display.layout, display.shared
@@ -450,7 +451,7 @@ func (a *App) projectHistory(c *ui.Context, s *session, p *page) historyFrame {
 			if locating {
 				if p.scanMatches(key) && p.scan.ready {
 					doc = doc.WithLocate(p.scan.members, p.scan.previews)
-				} else if len(terms) > 1 {
+				} else if requiresLocateMembership(terms) {
 					doc = doc.WithLocate(map[string]struct{}{}, nil)
 				}
 			}

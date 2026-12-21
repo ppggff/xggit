@@ -236,7 +236,7 @@ func (a *App) cliMarkTarget(instance, repo, view string, p *page, ref string) (c
 	if anchor.Kind != "line" || !fixedCLISource(anchor) {
 		return cliUIViewTarget{}, false
 	}
-	t := cliDisplayedTarget(p)
+	t := p.readingOnSide(anchor.Side).cliTarget()
 	t.Ref, t.Start, t.End = ref, anchor.Line, anchor.EndLine
 	if t.Kind == "source" && p.sourceRev == anchor.OID && p.sourcePath == anchor.Path &&
 		cliSourceLineHash(p.bodyDocumentValue().Values().Source, anchor.Line, anchor.EndLine) == anchor.Context {
@@ -246,8 +246,6 @@ func (a *App) cliMarkTarget(instance, repo, view string, p *page, ref string) (c
 	if t.Kind == "diff" && anchor.Old == p.comparison.Old && anchor.New == p.comparison.New {
 		fresh, err := collaborationLineAnchor(p, anchor.Side, anchor.Line, anchor.EndLine)
 		if err == nil && sameCollaborationAnchor(fresh, anchor) {
-			t.Side = anchor.Side
-			t.Version, t.Path = automationDiffSource(p, anchor.Side == "old")
 			return t, true
 		}
 	}

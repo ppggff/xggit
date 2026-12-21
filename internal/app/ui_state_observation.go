@@ -31,10 +31,14 @@ func sameObservedQuery(a, b gitread.Query) bool {
 		slices.Equal(a.Tips, b.Tips) && slices.Equal(a.Exact, b.Exact)
 }
 
-func (c *pageObservationCache) observeQuery(p *page) {
+func (c *pageObservationCache) bindPage(p *page) {
 	if c.owner != p {
 		*c = pageObservationCache{owner: p}
 	}
+}
+
+func (c *pageObservationCache) observeQuery(p *page) {
+	c.bindPage(p)
 	if c.queryKey == "" || !sameObservedQuery(c.query, p.query) {
 		c.query = cloneUIQuery(p.query)
 		c.queryKey = preferenceKey(c.query)
@@ -52,9 +56,13 @@ func (p *page) navigationQueryToken() string {
 	}
 	return c.menuKey
 }
-func (c *pageObservationCache) fingerprints(p *page) (string, string) {
-	c.observeQuery(p)
-	if c.selectionKey == "" || c.selectionRevision != p.selected.revision || c.selectionCount != p.selected.Len() {
+
+// Borrowed only by owner-thread projections. Each changed selection gets a
+// fresh slice, so older frames keep their original order. Public state and
+// historyview.Reframe copy it before exposing any mutable data.
+func (c *pageObservationCache) selectedIDs(p *page) []string {
+	c.bindPage(p)
+	if c.selectionRevision != p.selected.revision || c.selectionCount != p.selected.Len() {
 		c.selected = nil
 		if p.selected.Len() != 0 {
 			c.selected = make([]string, 0, p.selected.Len())
@@ -64,7 +72,16 @@ func (c *pageObservationCache) fingerprints(p *page) (string, string) {
 			sort.Strings(c.selected)
 		}
 		c.selectionRevision, c.selectionCount = p.selected.revision, p.selected.Len()
-		c.selectionKey = preferenceKey(c.selected)
+		c.selectionKey = ""
+	}
+	return c.selected
+}
+
+func (c *pageObservationCache) fingerprints(p *page) (string, string) {
+	c.observeQuery(p)
+	ids := c.selectedIDs(p)
+	if c.selectionKey == "" {
+		c.selectionKey = preferenceKey(ids)
 	}
 	return c.queryKey, c.selectionKey
 }

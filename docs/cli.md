@@ -76,6 +76,10 @@ Quote addresses in the shell and percent-encode special characters inside path s
 
 `history latest` selects the first commit in the refreshed, filtered main history. `history head` locates the worktree HEAD, which may fall outside those filters. `history` returns to main history and `page top` scrolls. `compare OLD NEW` opens a comparison. Use `file next` or `file prev` to step through files.
 
+For a fixed diff, pass the `relations.displayed` address from `ui state --json` to `open URI` to return to the same side. Its path identifies the change row. The active side's actual filename is in `displayedTarget.path`. Use `file list` for whole-patch addresses.
+
+`read xggit://ui/current/list` follows the displayed table order. Append `/selection` or `/cursor` for selected rows or the cursor row. Use `ui state --include history,comparison` for `history.rows`, `selectionCount` and `cursor`. A comparison reports `history.view` as `endpoints` or `difference`. In that list, `history next` and `history prev` inspect adjacent visible commits while retaining the original pair. With no visible cursor they start at the first or last row respectively. At the boundary they return `end_of_window`. Pass `--if-view TOKEN` to reject a changed view.
+
 After restarting on a file or Blame tab, run `history latest`, `history head` or `history select REV` directly. `file open` and `compare OLD NEW --path PATH` reuse a verified matching reader in the same worktree. Specify a line to jump or omit it to keep the reading position. Matching tabs load on demand. A single-file tab keeps its scope across restarts. Omit `--path` from `compare OLD NEW` for the full list. For a rename without text edits, choose `--side old` or `--side new` to view the source. Use `--side old` for a deleted file. Check `page` and `displayedTarget` with `ui state --json`.
 
 For a renamed file with edits, `selectedTarget.path` identifies the list entry. Read the active side using `displayedTarget.version` and `displayedTarget.path` together. The old side uses the original path.

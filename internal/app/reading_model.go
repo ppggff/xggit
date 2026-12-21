@@ -76,20 +76,32 @@ func (s *readingSession) persistentTarget() readingTarget {
 // The file shown in a diff may have a different name from the selected row.
 type displayedTarget struct {
 	kind, commit, old, new, scope, path, version, side string
+	listPath                                           string // The change row, including on the pre-rename side.
 }
 
 func (p *page) displayedReading() displayedTarget {
-	d := displayedTarget{kind: "commit", commit: p.commit.OID, old: p.comparison.Old, new: p.comparison.New, scope: p.scope}
+	return p.readingOnSide("")
+}
+
+// A selection or mark may refer to the opposite side of the displayed diff.
+// Resolve its path and revision together without moving the live cursor.
+func (p *page) readingOnSide(side string) displayedTarget {
+	d := displayedTarget{kind: "commit", commit: p.commit.OID, old: p.comparison.Old, new: p.comparison.New, scope: p.scope, listPath: p.currentPath}
 	switch {
 	case p.preview == 1 && p.hasSource():
 		d.kind, d.path, d.version = "source", p.sourcePath, p.sourceRev
 	case p.hasDiff():
-		old := p.fileBodyReadingValue().Diff.OldActive
-		d.kind, d.side = "diff", "new"
-		if old {
-			d.side = "old"
+		if side == "" {
+			side = "new"
+			if p.fileBodyReadingValue().Diff.OldActive {
+				side = "old"
+			}
 		}
-		d.version, d.path = automationDiffSource(p, old)
+		if side != "new" && side != "old" {
+			return displayedTarget{}
+		}
+		d.kind, d.side = "diff", side
+		d.version, d.path = automationDiffSource(p, side == "old")
 	case p.currentPath != "":
 		d.kind, d.path = "file", p.currentPath
 	}

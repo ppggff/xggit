@@ -112,17 +112,17 @@ func (a *App) objectUI(req automation.Request, r automation.ObjectRequest, t add
 			if !p.hasCommitTable() {
 				return automationError("unsupported_page")
 			}
-			row := p.row + 1
-			if t.Path == "history/prev" {
-				row = p.row - 1
-			}
-			if row < 0 || row >= len(p.graph.Rows) {
+			table := p.displayedHistory()
+			oid := table.adjacent(t.Path == "history/prev")
+			if oid == "" {
 				return automationError("end_of_window")
 			}
-			id = "history.select"
-			args.Mode = "replace"
-			args.Cursor = p.graph.Rows[row].Commit.OID
-			args.Commits = []string{args.Cursor}
+			if table.mode != "" {
+				id, args.Target = "comparison.inspect", oid
+			} else {
+				id, args.Mode, args.Cursor = "history.select", "replace", oid
+				args.Commits = []string{oid}
+			}
 		case "back", "forward":
 			id = "navigation." + t.Path
 			args = uiCommandArgs{}
@@ -237,14 +237,12 @@ func (a *App) objectUI(req automation.Request, r automation.ObjectRequest, t add
 				links["displayed"] = address.Address{Repo: repo.Alias, Space: "collab", Path: fields[3] + "/" + fields[4]}.With("instance", req.Instance).With("space", repo.ID).String()
 			}
 		} else if !detailTargetPending(p) && !p.fileJob.busy {
-			target := cliDisplayedTarget(p)
-			if fixedFileRevision(target.Commit) {
-				links["commit"] = gitAddress(repo, "commit/"+target.Commit).String()
+			target := p.displayedReading()
+			if fixedFileRevision(target.commit) {
+				links["commit"] = gitAddress(repo, "commit/"+target.commit).String()
 			}
-			if target.Path != "" {
-				if loc := objectFileAddress(repo, p, target.Path); loc != "" {
-					links["displayed"] = loc
-				}
+			if loc, ok := target.fixedAddress(repo, p.repo.EmptyTree); ok {
+				links["displayed"] = loc.String()
 			}
 		}
 	}
@@ -252,16 +250,25 @@ func (a *App) objectUI(req automation.Request, r automation.ObjectRequest, t add
 	if a.foregroundPage(s, p) {
 		out["selectionToken"] = a.selectionToken(s, p)
 	}
+	var table historyTable
+	if p.hasCommitTable() && (region == "query" || region == "list" || strings.HasPrefix(region, "list/") || slices.Contains(r.Include, "history")) {
+		table = p.displayedHistory()
+		history := objectHistory(p, table)
+		if region == "query" {
+			out["query"] = history
+		}
+		if slices.Contains(r.Include, "history") {
+			out["historyWindow"] = history["window"]
+		}
+		if region != "query" || slices.Contains(r.Include, "history") {
+			out["history"] = history
+		}
+	}
 	for _, field := range r.Include {
 		switch field {
 		case "focus":
 			if out["focus"] == nil {
 				out["focus"] = "unknown"
-			}
-		case "history":
-			if p.hasCommitTable() {
-				out["history"] = objectHistory(p)
-				out["historyWindow"] = historyWindow(p)
 			}
 		case "files":
 			count := p.visibleFileCount()
@@ -276,36 +283,13 @@ func (a *App) objectUI(req automation.Request, r automation.ObjectRequest, t add
 	}
 	switch region {
 	case "", "current", "summary", "viewer", "history":
-	case "query":
-		out["query"] = objectHistory(p)
-	case "history/latest", "list", "list/items", "list/selection", "list/current", "list/cursor":
+	case "query", "list", "list/items", "list/selection", "list/current", "list/cursor":
 		if !p.hasCommitTable() {
 			return automationError("unsupported_page")
 		}
-		if region == "history/latest" && (p.historyStart != 0 || len(p.commits) == 0) {
-			return automationError("target_unavailable")
+		if region != "query" {
+			objectHistoryList(out, table, repo, region, r.Limit)
 		}
-		out["history"] = objectHistory(p)
-		items := []objectData{}
-		limit := r.Limit
-		if limit == 0 {
-			limit = 30
-		}
-		for i, row := range p.graph.Rows {
-			c := row.Commit
-			if region == "list/selection" && !p.selected.Has(c.OID) || (region == "list/current" || region == "list/cursor") && p.row != i {
-				continue
-			}
-			if len(items) >= limit {
-				out["complete"] = false
-				break
-			}
-			items = append(items, objectData{"oid": c.OID, "subject": c.Subject(), "selected": p.selected.Has(c.OID), "cursor": p.row == i, "address": gitAddress(repo, "commit/"+c.OID).String()})
-			if region == "history/latest" {
-				break
-			}
-		}
-		out["items"] = items
 	case "files", "files/items", "files/selection":
 		items := []objectData{}
 		files := p.orderedFiles()
@@ -373,38 +357,10 @@ func (a *App) objectUI(req automation.Request, r automation.ObjectRequest, t add
 	return objectOK(out)
 }
 
-func objectFileAddress(repo objectRepo, p *page, path string) string {
-	if p.hasSource() && p.preview == 1 && path == p.sourcePath && fixedFileRevision(p.sourceRev) {
-		return gitAddress(repo, "blob/"+path).With("rev", p.sourceRev).String()
-	}
-	c := p.comparison
-	if c.Old == p.repo.EmptyTree && fixedFileRevision(c.New) {
-		return gitAddress(repo, "diff/"+path).With("commit", c.New).String()
-	}
-	if fixedFileRevision(c.Old) && fixedFileRevision(c.New) && c.Old != c.New {
-		return gitAddress(repo, "diff/"+path).With("old", c.Old).With("new", c.New).String()
-	}
-	return ""
-}
-func objectHistory(p *page) objectData {
-	out := cliFilterDescription(p.query)
-	out["window"], out["scope"], out["order"] = historyWindow(p), pageReferenceScopeState(p), p.query.Order
-	out["selectionCount"], out["cursor"], out["rows"] = p.selected.Len(), p.commit.OID, len(p.graph.Rows)
-	return out
-}
-
 func objectBody(out objectData, p *page, repo objectRepo, t address.Address, region string, around int) error {
-	var targets []cliUIViewTarget
+	var spans []cliSelectionSpan
 	if t.Start != 0 {
-		target := cliDisplayedTarget(p)
-		target.Start, target.End = t.Start, t.End
-		if side := t.Get("side"); side != "" {
-			if target.Kind != "diff" {
-				return fmt.Errorf("invalid_side")
-			}
-			target.Side = side
-		}
-		targets = append(targets, target)
+		spans = []cliSelectionSpan{{side: t.Get("side"), start: t.Start, end: t.End}}
 	} else {
 		pose, ok := p.fileBodyComponentPose()
 		if !ok {
@@ -414,27 +370,27 @@ func objectBody(out objectData, p *page, repo objectRepo, t address.Address, reg
 			if strings.Contains(region, "/old/") && span.side != "old" || strings.Contains(region, "/new/") && span.side != "new" {
 				continue
 			}
-			target := cliDisplayedTarget(p)
-			target.Start, target.End, target.Side = span.start, span.end, span.side
-			targets = append(targets, target)
+			spans = append(spans, span)
 		}
 	}
-	if len(targets) == 0 {
+	if len(spans) == 0 {
 		return fmt.Errorf("no_selection")
 	}
 	items := []objectData{}
-	for _, v := range targets {
+	for _, span := range spans {
+		target := p.readingOnSide(span.side)
 		side, kind := "source", "file"
 		var coords []int
-		if v.Kind == "diff" {
-			side = v.Side
-			if side != "old" && side != "new" {
-				return fmt.Errorf("invalid_side")
-			}
+		switch target.kind {
+		case "diff":
+			side = target.side
 			kind = "diff-" + side
 			coords = filebodyview.CommentLines(p.bodyDocumentValue(), side == "old")
-			v.Version, v.Path = automationDiffSource(p, side == "old")
-		} else if v.Kind != "source" {
+		case "source":
+			if span.side != "" && span.side != "source" {
+				return fmt.Errorf("invalid_side")
+			}
+		default:
 			return fmt.Errorf("unsupported_page")
 		}
 		buf := contextBuffer(p, kind)
@@ -444,8 +400,8 @@ func objectBody(out objectData, p *page, repo objectRepo, t address.Address, reg
 		snapshot := buf.Snapshot()
 		first, last := 0, snapshot.LineCount()
 		if coords == nil {
-			first = max(0, v.Start-around-1)
-			last = min(last, v.End+around)
+			first = max(0, span.start-around-1)
+			last = min(last, span.end+around)
 		}
 		budget := automation.CLISourceBytes
 		var text, context []string
@@ -457,7 +413,7 @@ func objectBody(out objectData, p *page, repo objectRepo, t address.Address, reg
 				}
 				n = coords[i]
 			}
-			if n < max(1, v.Start-around) || n > v.End+around {
+			if n < max(1, span.start-around) || n > span.end+around {
 				continue
 			}
 			begin, end := snapshot.LineStart(i), snapshot.LineEnd(i)
@@ -467,27 +423,27 @@ func objectBody(out objectData, p *page, repo objectRepo, t address.Address, reg
 			}
 			line := snapshot.Slice(begin, end)
 			context = append(context, line)
-			if n >= v.Start && n <= v.End {
+			if n >= span.start && n <= span.end {
 				text = append(text, line)
 			}
 		}
-		if len(text) != v.End-v.Start+1 {
+		if len(text) != span.end-span.start+1 {
 			return fmt.Errorf("lines_unavailable")
 		}
 
-		loc := gitAddress(repo, "blob/"+v.Path).With("rev", v.Version)
-		if v.Version == "WORKTREE" || v.Version == "INDEX" {
-			loc = gitAddress(repo, "blob/"+v.Path).With("version", strings.ToLower(v.Version))
-		}
-		if v.Kind == "diff" && fixedFileRevision(v.Old) && fixedFileRevision(v.New) {
-			if v.Old == p.repo.EmptyTree {
-				loc = gitAddress(repo, "diff/"+p.currentPath).With("commit", v.New).With("side", side)
-			} else {
-				loc = gitAddress(repo, "diff/"+p.currentPath).With("old", v.Old).With("new", v.New).With("side", side)
+		loc, fixed := target.fixedAddress(repo, p.repo.EmptyTree)
+		if !fixed {
+			// Working lines keep their source coordinates and symbolic version.
+			loc = gitAddress(repo, "blob/"+target.path)
+			switch target.version {
+			case "WORKTREE", "INDEX":
+				loc = loc.With("version", strings.ToLower(target.version))
+			default:
+				loc = loc.With("rev", target.version)
 			}
 		}
-		loc.Start, loc.End = v.Start, v.End
-		items = append(items, objectData{"side": side, "path": v.Path, "version": v.Version, "start": v.Start, "end": v.End, "text": strings.Join(text, "\n"), "context": context, "address": loc.String()})
+		loc.Start, loc.End = span.start, span.end
+		items = append(items, objectData{"side": side, "path": target.path, "version": target.version, "start": span.start, "end": span.end, "text": strings.Join(text, "\n"), "context": context, "address": loc.String()})
 	}
 	if t.Start == 0 {
 		out["selection"] = items
@@ -537,14 +493,11 @@ func objectViewportRows(p *page, side string) []int {
 	return numbers
 }
 func (a *App) objectViewport(out objectData, p *page, t address.Address) automation.Response {
-	target := cliDisplayedTarget(p)
+	target := p.readingOnSide(t.Get("side"))
 	side := "source"
-	if target.Kind == "diff" {
-		side = target.Side
-		if t.Get("side") != "" {
-			side = t.Get("side")
-		}
-	} else if target.Kind != "source" || t.Get("side") != "" {
+	if target.kind == "diff" {
+		side = target.side
+	} else if target.kind != "source" || t.Get("side") != "" {
 		return automationError("unsupported_page")
 	}
 	rows := objectViewportRows(p, side)

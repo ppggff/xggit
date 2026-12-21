@@ -1,5 +1,24 @@
 # 验证与已知问题
 
+## 固定 Diff 地址、比较表格和定位高亮 · 2026-12-21
+
+**原问题。** 修复前，在同一个两提交仓库中打开旧侧，再打开 `relations.displayed` 会改为新侧。固定比较的界面模型有两个选中端点，CLI 列表和选中项均为空。日期定位扫描完毕且零命中时仍标记了两行日期。
+
+**真实 Git 与离屏表格。** `internal/app/reading_consistency_test.go` 用独立仓库、稳定命令和本机对象协议验证地址往返、同标签复用、带空格和井号的改名、交换方向、首次提交和删除。固定比较、仅显示比较项、提交差距、共同提交、本地过滤和普通历史均核对预期 OID、MyGo 表格模型及 CLI 返回的行序、选择、光标。原视图失效时拒绝移动，临时查看不替换重启目标。用三条指定提交者日期的记录检查扫描前、零项、部分、全部及复合条件的 `DateMatches`。选集另测同数量改选、复制页面、更改公开快照和前一帧的独立性。
+
+**性能。** `BenchmarkDisplayedHistorySelection` 在 78,000 行已建图和已观察选集上重复构造表格投影、检查一项选择及下一行。Apple M2 Pro，三次中位数。在本轮最初的共享表格实现中，全选时每次重新排序，约 11.14 ms、7.04 MB。复用选集后约 179 ns、16 B，选择两行时约 127 ns、16 B。只计已准备好的模型查询，首次构建、表格复制、Git、协议编码与原生绘制均未计入。
+
+**macOS 原生应用与随包 CLI。** 固定 QA 786 和选集复用后的 787 分别用临时三提交仓库启动、正常退出、重启。两次都核对了日期定位零项与单项、旧侧改名文件地址、原页复用、端点及相邻行查看。临时查看提交后重启仍为原标签、原提交对、旧侧和改名前路径。787 另核对列表边界、标签光标链接、两侧第 41 行地址重读及读另一侧不改变当前阅读位置。两个包的协议 3 冒烟检查通过。每轮结束后原 QA 状态的 81 个文件均通过摘要比对。高亮由离屏表格模型验证，未做原生像素比对、实际 SSH 或日用升级验收。
+
+**全量回归。** 使用独立状态和 `./scripts/go.sh test -count=1 -timeout=40m ./...`。第一轮 2,695 项顶层用例通过。加入选集复用和相应回归后，第二轮 2,696 项通过，其中应用包在一个进程内完成 1,946 项（含 45 项跳过）。两轮均有 61 项因环境或显式开关跳过，无失败。补充空过滤、未加载差距和通用补丁地址断言后，8 组 TestConsistency 再按随机顺序重复三轮通过。
+
+**专项检查。** 47 项应用层用例通过 `-race`。命令边界、路由与导航映射、阅读架构检查、命令合同一致性、`go vet ./...` 及模块校验通过。
+
+```sh
+./scripts/go.sh test -count=1 ./internal/app -run '^TestConsistency'
+./scripts/go.sh test ./internal/app -run '^$' -bench '^BenchmarkDisplayedHistorySelection$' -benchmem -benchtime=300ms -count=3
+```
+
 ## 阅读模型回归
 
 `TestFileSidePreservedByNavigation`、`TestBackgroundFileSideUpdatesOnlyOriginalVisit` 和 `TestComparisonModePreservedAcrossVisitsInSameTab` 通过应用命令验证侧别切换、切页、后退、保存与恢复，以及同一比较页的视图切换。`TestOpenCLIAddressForWorkingSourceLine` 和 `TestOpenCLITrackedDiffInWorkingScopes` 在真实 Git 工作树中跟随正式读取返回的地址，检查行、实际版本和正文类型。`TestCLISeparatesOptionsFromLiteralOperands` 使用本机协议端点，检查实际请求、退出状态和使用记录。架构检查约束阅读回执、源地址交接和 CLI 参数识别入口。

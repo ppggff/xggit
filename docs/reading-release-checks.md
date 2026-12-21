@@ -15,6 +15,7 @@
 
 每轮在同一候选的干净副本执行全量 Go 测试、vet、命令审计和路由检查。组合测试按适用的操作交叉覆盖，空侧、二进制和临时查看分别验证。重点包括：
 
+- TestConsistency 系列用真实 Git 对照当前阅读地址、首次提交、删除、改名后交换方向和对侧的行。核对普通历史、仅显示比较项、固定比较、差距、共同提交、过滤后的表格与 CLI 行序、选集和光标。带旧视图标识移动必须失败。重启不恢复临时查看。单个日期条件的零、部分、全部命中需核对逐行高亮。
 - TestComparisonTargetMatrix 以真实 Git 对照普通修改、纯改名、改名并修改、新增、删除的可读侧。覆盖打开、刷新、切换模式、交换、切页、关闭、最近重建和休眠复用。
 - TestReadingTarget、TestSearchSelectionDuringReadingRestore、TestExplicitComparisonAfterInspect 验证定位、取消、改选、评论、Blame 和比较查看。TestRecentCompareSearch、TestNavigationComparison、TestNavigationLargeQuery、TestRevisit 覆盖搜索恢复、前进后退、跨页和迟到结果。
 - 从比较页切侧、切页并后退，再从重启恢复的访问记录后退。切换文件树后在同一个标签沿不同方向前进后退，检查实际正文和目录模式。另测后台读取只更新原访问点。

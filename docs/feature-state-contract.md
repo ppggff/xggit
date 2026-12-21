@@ -1,5 +1,12 @@
 # 功能状态与命令约定
 
+## 共读地址、可见列表与日期定位
+
+- 阅读位置属于当前标签的文件正文。默认按已安装的阅读侧生成 `relations.displayed`，显式读另一侧的行保留当前侧。文件切换后重算，切回或重启从已保存的比较和阅读位置恢复。通过 `ui.show` 打开固定地址。核对 `ui state` 的 `selectedTarget.path`、`displayedTarget.path/version/side` 和 `relations.displayed`，改名时清单路径与源码路径可以不同。
+- 行序、选择和光标属于当前标签的表格。默认显示原列表。普通历史用 `history.select`，比较行用 `comparison.inspect`。固定比较初始选中两端且没有单行光标。比较表无可见光标时 next 从首行、prev 从末行开始，到边界返回 `end_of_window`。切换文件后按适用的比较范围重算，切页保留临时查看，重启只恢复原比较和已保存的列表选项。查询 `ui state --include history,comparison` 的 `history.rows/selectionCount/cursor/window`、比较列表的 `history.view/filter`、`comparison.endpoints/inspectedCommit` 及 `ui/current/list`、`list/selection`、`list/cursor`。使用旧 `viewToken` 操作变化后的列表会被拒绝。
+- 日期高亮由当前历史页的 `history.find` 条件、索引与命中集合派生。默认无高亮，换文件保留历史条件，切换标签或重启后按对应页面的条件和索引恢复。扫描未完成时不预先标记整列。核对 `ui state --include search` 的 `search.locate.status/matchCount`。
+- 以上修改不增加命令、设置项或存档字段。链接、行投影、校验值和命中集合仅在运行中生成。恢复不重放打开、定位跳转、行选择或临时查看。
+
 ## 阅读目标的所有权
 
 页面持有阅读会话。仓库和工作树限定身份，比较版本、范围、单文件路径及侧别随标签和导航快照保存。普通切页保留临时查看，重启恢复原目标，切换方向同步文件名。旧格式继续可读。异步等待和显示投影不落盘。无新设置、命令或默认值。沿用 ui.show、search.open、comparison.pin、comparison.inspect、comparison.swap、navigation.recent.open、navigation.back、navigation.forward、file.history、file.blame、detail.mode 和 page.refresh。用 ui state 的 page、readiness、selectedTarget、displayedTarget 和 comparison.endpoints 核对结果。

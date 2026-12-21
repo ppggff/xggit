@@ -26,6 +26,12 @@ type historyScan struct {
 	due                         time.Time
 }
 
+// A date predicate decorates the entire date field, not a literal match.
+// Like a compound expression, it needs the scan to decide which rows qualify.
+func requiresLocateMembership(terms []gitread.HistoryTerm) bool {
+	return len(terms) > 1 || len(terms) == 1 && terms[0].Kind == "日期范围"
+}
+
 // A user cancellation belongs to the page and locate terms, independently
 // of the index used for a particular read. Results still require that index.
 func (v *historyScan) canceledFor(key string) bool {
@@ -179,7 +185,7 @@ func (a *App) advanceHistoryScan(p *page) bool {
 		if err == nil {
 			// Field patterns identify text ranges, not membership of a boolean
 			// expression. Publish the authoritative result independently of folds.
-			if len(terms) > 1 && len(ids) < full.Len() {
+			if requiresLocateMembership(terms) && len(ids) < full.Len() {
 				members = make(map[string]struct{}, len(ids))
 			}
 			var wanted []string
