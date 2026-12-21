@@ -125,36 +125,6 @@ func cliHistorySearch(s *session, p *page, view cliUIFindView) objectData {
 	return objectData{"availability": view.Availability, "mode": view.Mode, "viewToken": view.ViewToken, "filter": filter, "locate": locate, "background": cliBackground(s, p)}
 }
 
-// Reuse the editor's term operations. Submitting the resulting expression
-// once keeps a multi-term append atomic, even when either side contains OR.
-func cliEditTerms(ts []gitread.HistoryTerm, r *automation.UIFindRequest) ([]gitread.HistoryTerm, error) {
-	switch r.Action {
-	case "add":
-		extra, err := parseHistoryExpression(*r.Expr, nil)
-		if err != nil {
-			return nil, err
-		}
-		return appendHistoryTerms(ts, extra, r.Join == "or")
-	case "replace":
-		extra, err := parseHistoryExpression(*r.Expr, nil)
-		if err != nil {
-			return nil, err
-		}
-		if len(extra) != 1 || extra[0].Open != "" || extra[0].Exclude {
-			return nil, fmt.Errorf("替换需要单个条件，分组和排除单独修改")
-		}
-		return changeTerms(ts, "replace", r.Target, extra[0])
-	case "join":
-		i, err := termIndex(r.Target, len(ts))
-		if err != nil || i == 0 {
-			return nil, fmt.Errorf("请选择有连接符的条件")
-		}
-		ts[i].Or = r.Join == "or"
-		return ts, gitread.ValidateTerms(ts)
-	}
-	return changeTerms(ts, r.Action, r.Target, gitread.HistoryTerm{})
-}
-
 func (a *App) cliHistoryCommand(s *session, p *page, r *automation.UIFindRequest) (string, uiCommandArgs, error) {
 	args := uiCommandArgs{Repository: a.repositoryCommandKey(s), Page: p.id}
 	if r.Scope == "background" {
@@ -172,9 +142,6 @@ func (a *App) cliHistoryCommand(s *session, p *page, r *automation.UIFindRequest
 	case "next", "previous":
 		args.Direction = r.Action
 	case "convert":
-		if !p.historyFind.Enabled {
-			return "", args, fmt.Errorf("尚未启用定位")
-		}
 		id, args.Mode = "history.search", "convert"
 	case "cancel", "retry":
 		if filter {
@@ -202,26 +169,12 @@ func (a *App) cliHistoryCommand(s *session, p *page, r *automation.UIFindRequest
 			args.Mode = "set"
 		}
 	default:
-		ts := p.query.Terms()
-		if !filter {
-			var err error
-			ts, err = resolveFindTerms(p.historyFind)
-			if err != nil {
-				return "", args, fmt.Errorf("请先补全定位表达式")
-			}
-		}
-		ts, err := cliEditTerms(ts, r)
-		if err != nil {
-			return "", args, err
-		}
-		if len(ts) == 0 {
-			if filter {
-				args.Kind, args.Query, args.Regexp = "commit", uiText(""), uiBool(false)
-			} else {
-				args.Mode = "clear"
-			}
-		} else {
-			args.Mode, args.Query = "expression", uiText(formatExpression(ts))
+		// Indices are relative to the effective terms returned by ui state.
+		// Only the formal command resolves them against its admitted page.
+		args.Scope, args.Mode, args.Target = "effective", r.Action, r.Target
+		args.Query, args.Join = r.Expr, r.Join
+		if args.Mode == "add" {
+			args.Mode = "append"
 		}
 	}
 	return id, args, nil

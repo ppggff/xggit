@@ -296,6 +296,9 @@ func prepareLocationCommand(a *App, req UICommandRequest, args uiCommandArgs) (*
 	return prepareTypedCommand(a, v, (*App).newHistoryLocationExecution, (*App).applyHistoryLocation, commandInvocation{owner: v.owner})
 }
 func prepareHistorySearchCommand(a *App, req UICommandRequest, args uiCommandArgs) (*preparedCommand, error) {
+	if err := validateHistoryTermEdit(args); err != nil {
+		return nil, err
+	}
 	v, err := a.resolveSearchLocation(args)
 	if err != nil {
 		return nil, err

@@ -35,6 +35,14 @@ func (a *App) validateHistorySearchTarget(args uiCommandArgs) error {
 	if err != nil {
 		return err
 	}
+	// A term operation belongs to the applied history even when the
+	// separate input field is currently set to Go To or code search.
+	if args.Mode != "" {
+		if !hasHistory(p) {
+			return fmt.Errorf("当前页面不支持历史筛选")
+		}
+		return nil
+	}
 	kind, text := commandSearchKind(args.Kind), p.queryText
 	if kind == "" {
 		kind = p.queryKind

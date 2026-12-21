@@ -15,7 +15,76 @@ func termIndex(target string, n int) (int, error) {
 	}
 	return i, nil
 }
-func changeTerms(terms []gitread.HistoryTerm, mode, target string, term gitread.HistoryTerm) ([]gitread.HistoryTerm, error) {
+
+// The form and both command routes use the same operand requirements.
+type termEditFields struct{ target, expression, join bool }
+
+func fieldsForTermEdit(mode string) termEditFields {
+	switch mode {
+	case "append":
+		return termEditFields{expression: true, join: true}
+	case "replace":
+		return termEditFields{expression: true, target: true}
+	case "join":
+		return termEditFields{target: true, join: true}
+	case "remove", "exclude", "group", "ungroup", "negate-group", "remove-group":
+		return termEditFields{target: true}
+	}
+	return termEditFields{}
+}
+
+func validateHistoryTermEdit(args uiCommandArgs) error {
+	if args.Scope == "" && args.Join == "" {
+		return nil // A chip without a join value toggles its existing operator.
+	}
+	fields := fieldsForTermEdit(args.Mode)
+	if fields == (termEditFields{}) || args.Scope == "" && args.Mode != "join" ||
+		args.Kind != "" || args.Regexp != nil || args.Direction != "" ||
+		fields.target != (args.Target != "") || fields.expression != (args.Query != nil) ||
+		!fields.join && args.Join != "" || args.Mode == "join" && args.Join == "" {
+		return &commandPreparationError{"invalid_arguments", "请单独指定条件操作和相应的目标、表达式或连接词"}
+	}
+	return nil
+}
+
+// An effective edit targets the terms exposed by the state query, including
+// any valid locate draft. A chip instead addresses the pinned list and leaves
+// its input field live. Both operate on a detached slice in command preparation.
+func editEffectiveTerms(terms []gitread.HistoryTerm, args uiCommandArgs) ([]gitread.HistoryTerm, error) {
+	updated, err := applyTermEdit(terms, args)
+	if err != nil {
+		return nil, &commandPreparationError{"invalid_arguments", err.Error()}
+	}
+	return updated, nil
+}
+
+func applyTermEdit(terms []gitread.HistoryTerm, args uiCommandArgs) ([]gitread.HistoryTerm, error) {
+	var term gitread.HistoryTerm
+	if args.Mode == "append" || args.Mode == "replace" {
+		if args.Query == nil {
+			return nil, fmt.Errorf("请输入搜索内容")
+		}
+		extra, err := parseHistoryExpression(*args.Query, nil)
+		if err != nil {
+			return nil, err
+		}
+		if args.Mode == "append" {
+			return appendHistoryTerms(terms, extra, args.Join == "or")
+		}
+		if len(extra) != 1 || extra[0].Open != "" || extra[0].Exclude {
+			return nil, fmt.Errorf("替换需要单个条件，分组和排除单独修改")
+		}
+		term = extra[0]
+	}
+	return changeTerms(terms, args.Mode, args.Target, args.Join, term)
+}
+
+func replacementTerm(old, value gitread.HistoryTerm) gitread.HistoryTerm {
+	value.Or, value.Exclude, value.Open, value.Close = old.Or, old.Exclude, old.Open, old.Close
+	return value
+}
+
+func changeTerms(terms []gitread.HistoryTerm, mode, target, join string, term gitread.HistoryTerm) ([]gitread.HistoryTerm, error) {
 	switch mode {
 	case "group", "ungroup", "remove-group", "negate-group":
 		return changeGroup(terms, mode, target)
@@ -31,8 +100,7 @@ func changeTerms(terms []gitread.HistoryTerm, mode, target string, term gitread.
 		}
 		switch mode {
 		case "replace":
-			term.Or, term.Exclude, term.Open, term.Close = terms[i].Or, terms[i].Exclude, terms[i].Open, terms[i].Close
-			terms[i] = term
+			terms[i] = replacementTerm(terms[i], term)
 		case "remove":
 			terms = deleteTerms(terms, i, i)
 		case "exclude":
@@ -41,12 +109,33 @@ func changeTerms(terms []gitread.HistoryTerm, mode, target string, term gitread.
 			if i == 0 {
 				return nil, fmt.Errorf("首条件没有连接符")
 			}
-			terms[i].Or = !terms[i].Or
+			if join == "" {
+				terms[i].Or = !terms[i].Or
+			} else {
+				terms[i].Or = join == "or"
+			}
 		}
 	default:
 		return nil, fmt.Errorf("未知条件操作")
 	}
 	return terms, gitread.ValidateTerms(terms)
+}
+
+// Both a validated term and a validated group target start with the first
+// removed index. Keep editing the same operand when earlier chips disappear.
+func remapFindEdit(find *workspacesnapshot.AppListFind, target string, removed int) {
+	if find.Editing == "" {
+		return
+	}
+	start, _, _ := strings.Cut(target, ":")
+	first, _ := strconv.Atoi(start)
+	index, _ := strconv.Atoi(find.Editing)
+	switch {
+	case index >= first+removed:
+		find.Editing = strconv.Itoa(index - removed)
+	case index >= first:
+		find.Editing, find.Query, find.Kind, find.Regexp = "", "", "", false
+	}
 }
 
 func historyFindDraftTerms(find workspacesnapshot.AppListFind, terms []gitread.HistoryTerm) ([]gitread.HistoryTerm, error) {
@@ -60,8 +149,7 @@ func historyFindDraftTerms(find workspacesnapshot.AppListFind, terms []gitread.H
 		}
 		t := gitread.HistoryTerm{Kind: kind, Text: find.Query, Regexp: find.Regexp}
 		if i, err := termIndex(find.Editing, len(terms)); err == nil {
-			t.Or, t.Exclude, t.Open, t.Close = terms[i].Or, terms[i].Exclude, terms[i].Open, terms[i].Close
-			terms[i] = t
+			terms[i] = replacementTerm(terms[i], t)
 		} else {
 			return appendHistoryTerms(terms, []gitread.HistoryTerm{t}, false)
 		}
@@ -149,7 +237,16 @@ func filterTermChange(p *page, args uiCommandArgs) (string, string, error) {
 		}
 		return gitread.EncodeTerms(parsed), gitread.ExpressionKind, nil
 	}
-	if args.Mode == "convert" {
+	if args.Scope == "effective" {
+		var err error
+		terms, err = editEffectiveTerms(terms, args)
+		if err != nil {
+			return "", "", err
+		}
+	} else if args.Mode == "convert" {
+		if !p.historyFind.Enabled {
+			return "", "", &commandPreparationError{"invalid_arguments", "尚未启用定位"}
+		}
 		extra, err := resolveFindTerms(p.historyFind)
 		if err != nil {
 			return "", "", err
@@ -179,7 +276,7 @@ func filterTermChange(p *page, args uiCommandArgs) (string, string, error) {
 		if args.Mode == "append" && expressionDraft(commandSearchKindID(kind), text, re) {
 			terms, err = parseHistoryExpression(text, terms)
 		} else {
-			terms, err = changeTerms(terms, args.Mode, args.Target, gitread.HistoryTerm{Kind: kind, Text: text, Regexp: re})
+			terms, err = changeTerms(terms, args.Mode, args.Target, args.Join, gitread.HistoryTerm{Kind: kind, Text: text, Regexp: re})
 		}
 		if err != nil {
 			return "", "", err

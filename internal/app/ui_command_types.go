@@ -243,6 +243,7 @@ type uiCommandArgs struct {
 	Repository      string  `json:"repository,omitempty"`
 	Page            string  `json:"page,omitempty"`
 	Target          string  `json:"target,omitempty"`
+	Join            string  `json:"join,omitempty"`
 	Path            string  `json:"path,omitempty"`
 	Revision        string  `json:"revision,omitempty"`
 	Kind            string  `json:"kind,omitempty"`

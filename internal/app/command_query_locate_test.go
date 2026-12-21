@@ -17,7 +17,8 @@ func (f queryFixture) locateState(t *testing.T) cliUIView {
 	t.Helper()
 	data := cliUICall(t, f.app, f.req, "state", automation.UIRequest{Include: []string{"search", "find", "actions"}}, "")
 	var v cliUIView
-	if err := json.Unmarshal(data, &v); err != nil || v.Find == nil || v.Search == nil {
+	if err := json.Unmarshal(data, &v); err != nil || v.Find == nil || v.Search == nil ||
+		v.Search["viewToken"] != v.Find.ViewToken || v.Find.ViewToken != "" && v.Find.ViewToken == v.View {
 		t.Fatalf("missing state: %s (%v)", data, err)
 	}
 	return v
@@ -39,10 +40,16 @@ func (f queryFixture) find(t *testing.T, request automation.UIFindRequest) cliUI
 // The list result can be observed before the detail requested by the same
 // command arrives. Control those deliveries without relying on Git latency.
 func TestCommandQueryFilterDetailDelivery(t *testing.T) {
+	for _, source := range []string{"implicit", "receipt", "search", "find"} {
+		t.Run(source, func(t *testing.T) { checkFilterDetailDelivery(t, source) })
+	}
+}
+
+func checkFilterDetailDelivery(t *testing.T, source string) {
 	f := newQueryFixture(t)
 	a, p := f.app, f.page
 	readRun(t, a, f.wait, "history.filters.clear", uiCommandArgs{})
-	first := p.commit.Parents[0]
+	first, second := p.commit.Parents[0], p.commit.OID
 	hit := f.find(t, automation.UIFindRequest{Action: "set", Expr: uiText("/message First")})
 	before, ticket := len(a.commands.order), automation.NewCallID()
 	cliUICall(t, a, f.req, "find", automation.UIRequest{
@@ -60,11 +67,20 @@ func TestCommandQueryFilterDetailDelivery(t *testing.T) {
 		mustUICommandResult(t, a, a.commands.order[before]).Status != "accepted" {
 		t.Fatalf("filter and detail readiness were conflated: %s, page %s", data, pending.Readiness)
 	}
-	// Freeze the next edit exactly as the local adapter does without an
-	// explicit guard, then deliver the previous detail before admission.
+	// Both local shorthand and the explicit guards are frozen before
+	// delivery. No fresh token may be substituted at dispatch.
+	var token string
+	switch source {
+	case "receipt":
+		token = receipt.ViewToken
+	case "search":
+		token = pending.Search["viewToken"].(string)
+	case "find":
+		token = pending.Find.ViewToken
+	}
 	req := f.req
 	req.Method = "cli.ui.find"
-	req.Arguments = mustJSON(automation.UIRequest{Find: &automation.UIFindRequest{Scope: "filter", Action: "set", Expr: uiText("/message Second")}})
+	req.Arguments = mustJSON(automation.UIRequest{View: token, Find: &automation.UIFindRequest{Scope: "filter", Action: "set", Expr: uiText("/message Second")}})
 	if failure := a.prepareLocalRequest(&req); failure.Error != nil {
 		t.Fatal(failure.Error)
 	}
@@ -72,17 +88,37 @@ func TestCommandQueryFilterDetailDelivery(t *testing.T) {
 	if err != nil || edit.View == "" || edit.View != receipt.ViewToken {
 		t.Fatal("implicit search token differs from the observed one", err)
 	}
-	index := p.historyIndex
+	index, rows, selection := p.historyIndex, historyProjectionToken(p), historySelectionToken(p)
 	f.command(t, before, "history.search")
+	if source == "search" || source == "find" {
+		// The first frame may initialize metadata for an already complete
+		// list. Running the application without a window must agree.
+		tt := ui.NewTester(func(c *ui.Context) { a.advanceHistoryWorkers(c); a.historyView(c, a.current(), p) }, 1100, 520)
+		tt.Frame()
+	}
 	ready := f.locateState(t)
 	if ready.Readiness != "ready" || ready.Displayed == nil || ready.Displayed.Commit != first ||
-		p.historyIndex != index || ready.Find.ViewToken == edit.View {
-		t.Fatal("detail delivery lost the filtered list or left its old view valid")
+		p.historyIndex != index || historyProjectionToken(p) != rows || historySelectionToken(p) != selection ||
+		ready.View == pending.View || ready.Find.ViewToken != edit.View {
+		t.Fatalf("detail must change only the page guard: page changed=%t find changed=%t rows changed=%t selection changed=%t",
+			ready.View != pending.View, ready.Find.ViewToken != edit.View, historyProjectionToken(p) != rows, historySelectionToken(p) != selection)
 	}
-	checkpoint := queryCheckpoint(p)
-	if r := a.executeCLIUI(req, edit); r.Error == nil || r.Error.Code != "view_changed" ||
-		len(a.commands.order) != before+1 || queryCheckpoint(p) != checkpoint {
-		t.Fatal("stale filter edit must stop before execution", r.Error)
+	var settled cliUIFindView
+	data = cliUICall(t, a, f.req, "find.result", automation.UIRequest{Operation: ticket}, "")
+	if json.Unmarshal(data, &settled) != nil || settled.ViewToken != edit.View || settled.Count != receipt.Count || len(a.commands.order) != before+1 {
+		t.Fatal("reading the original receipt changed or replayed the filter")
+	}
+	f.call(t, "cli.object", automation.ObjectRequest{Action: "open", URI: "xggit://ui/history/next", View: pending.View}, 0, "view_changed")
+	r := a.executeCLIUI(req, edit)
+	if r.Error != nil {
+		t.Fatal("detail delivery invalidated an unchanged filter", r.Error)
+	}
+	f.command(t, before+1, "history.search")
+	if len(p.commits) != 1 || p.commits[0].OID != second || p.commit.OID != second || f.locateState(t).Find.ViewToken == edit.View {
+		t.Fatal("guarded edit did not replace the filtered list exactly once")
+	}
+	if stale := a.executeCLIUI(req, edit); stale.Error == nil || stale.Error.Code != "view_changed" || len(a.commands.order) != before+2 {
+		t.Fatal("reusing the original guard after a real filter change must fail", stale.Error)
 	}
 }
 

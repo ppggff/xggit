@@ -8,6 +8,33 @@
 - 页内定位默认关闭。`history.find` 的当前命中与 `history.select` 的选择分别观察。核对 `search.locate`、`find`、行高亮和 `selectedTarget`。重启重新计算命中，不恢复扫描任务，不自动向前或向后移动。
 - 文件栏模式、排列与选择属于页面，正文和阅读位置属于当前文件。用 `detail.mode`、`files.sort`、`file.select`、`file.view` 核对 `fileRequest`、`files`、`selectedTarget`、`displayedTarget` 和行地址。切页或切文件时按原目标交付，重启只恢复已保存的阅读目标和位置。等待中的选择、视图令牌、分页游标和派生地址不保存。
 
+### 历史条件编辑
+
+筛选、固定的定位条件和正在替换的草稿都属于当前页面。新页面默认无编辑目标，追加默认用 AND。切文件不变，切页各自保留。工作区保存原条件和页面输入，重启直接恢复。恢复不执行固定、删除、转换、跳转或重试。连接词操作和命令回执不写入应用设置。
+
+| 操作 | 命令参数与范围 | 查询与恢复 |
+| --- | --- | --- |
+| 点击 AND 或 OR | `history.search` 或 `history.find` 的 `mode=join`，`target` 指后项，省略 `join` 切换一次。首项没有连接词 | 内部查询的 `historySearch.terms`、`historySearch.locate` 返回 `or`。公开查询的 `search.filter.terms`、`search.locate.terms` 返回 `join` |
+| 按查询结果编辑 | 同一命令指定 `scope=effective`。按已生效筛选或包含有效草稿的定位编辑。支持 `append`、`replace`、`join`、`exclude`、`remove` 和四种分组操作。追加和替换的 `query` 是本次表达式，连接词赋值用 `join=and` 或 `join=or` | 以同次查询的 `terms[].index`、`groups[].target` 和 `search.viewToken` 为准。原子提交后定位采用新的固定条件。替换保留连接、取反和括号。无效草稿或过期请求不替换原回执 |
+| 编辑固定定位条件 | `history.find mode=edit` 后保留输入和替换位置。修改连接词、分组或排除只作用于固定条件。删除前项时调整序号，删除目标或所在组时丢弃该目标的输入。独立的追加草稿仍保留 | `historySearch.locate` 和 `search.locate` 观察有效条件。页面保存的 `Find.Editing`、`Find.Pinned` 和 `Find.Query` 共同恢复编辑目标、固定条件和草稿 |
+
+定位关闭时 `history.search mode=convert` 拒绝使用隐藏条件。删除最后一个普通条件保留独立的路径和日期限制。明确清空全部筛选才使用 `history.filters.clear`。过滤撤销和重做保留生效查询的条件和范围，普通定位沿用无撤销合同。
+
+### 页面和查找令牌
+
+令牌由前台页面的运行时状态派生。默认不签发给后台页。切仓库或切页后再返回，旧令牌仍然失效。工作区恢复页面的条件、选择、命中和阅读位置，重启重新生成令牌，不重放编辑、跳转或重试。令牌不进入工作区或设置。沿用协议 3 的字段和命令。
+
+| 用途 | 令牌来源 | 应该重新观察的变化 |
+| --- | --- | --- |
+| 打开、相对导航、标记 | `ui state` 顶层 `viewToken` | 提交选择、文件请求或交付、Diff 侧别、源码预览、目录加载或文件顺序等阅读现场变化 |
+| 普通历史定位、筛选和补全控制 | `find.viewToken`、`search.viewToken` 或上一次查找操作回包的 `viewToken` | 已安装索引、表格、提交选择、范围、输入、待移动意图、定位阶段、筛选任务及补全操作代次 |
+| 比较表查找 | `find.viewToken` | 比较端点、差距结果、共同提交、当前查找和临时查看。启用“只看当前文件”时还包括路径 |
+| Todo 查找 | `find.viewToken` | 仓库内容代次、分支索引、过滤、定位、标签和选中事项 |
+
+`history.search` 或 `history.filters.clear` 安装新列表后，筛选可先达到 `status=complete`。此时页面的 `readiness` 仍可能为 `loading`。核对 `selectedTarget` 和 `displayedTarget`，前者已经指向新提交，后者可能仍在旧提交。单独交付该详情或切换普通历史的文件、预览、排序和 Diff 侧别会更新页面令牌，查找令牌仍有效。初次绘制或自动补全结束不打断查找。
+
+`history.find`、`history.background`、`task.cancel`、`page.query.retry` 沿用现有准入。令牌相同仍须检查前台、授权、输入法、当前任务和动作可用性。已结束的补全操作和旧索引的按钮均失效。显式令牌原样保留，省略时本机入口在异步交接前固定同一份令牌。实际范围或目标发生变化时返回 `view_changed`，不换新令牌补发。
+
 ### 已生效的历史范围与文件选择
 
 主历史默认包含全部引用。页面的引用输入可先变化，读取成功后才一起安装查询、索引和生效条件。取消或失败保留原列表，`page.query.retry` 可重试尚未被替代的请求。`history.order` 的顺序和成功回执也在读取成功后生效。`history.load` 续用已安装的索引。
@@ -133,7 +160,7 @@ HEAD 驱动的工作区比较仍按工作树、范围、模式、路径及侧别
 
 行高亮和正文预览由页面的当前查询派生，初始为空，切换文件不变，切页独立，条件或索引变化即失效。当前命中只在目标行可以显示时更新。未安装的跳转与 CLI 回执绑定原前台选择，切页返回仍使旧请求失效。重启按工作区条件重算，不保存预览、命中集合或任务，不重放移动和重试。沿用既有历史命令，无新增偏好。
 
-本机 `history list --expr` 读取独立 Git 结果，无页面状态。日期查询以当前仓库绑定下的提交者时间为准，旧 Git 的兼容路径在建立命中索引后才分页，沿用查询和恢复合同。前台 `ui filter set --expr` 使用 `history.search mode=set`，替换全部附加条件并保留文件历史的固定路径。清空沿用 `history.filters.clear`，取消按任务身份提交 `task.cancel`，重试沿用 `page.query.retry`。`ui find set --query` 对应 `history.find mode=set`，`--expr` 用 mode=expression，均可从过滤模式直接定位。clear 清除定位，普通历史的前后移动等当前条件的全量命中再执行。待移动方向属于本次页面定位，取消、改条件、切页或重启时失效。两种范围的增删和分组沿用整式提交，AND 追加给原有顶层 OR 保持分组，convert 取交集。补全沿用 `history.background`。
+本机 `history list --expr` 读取独立 Git 结果，无页面状态。日期查询以当前仓库绑定下的提交者时间为准，旧 Git 的兼容路径在建立命中索引后才分页，沿用查询和恢复合同。前台 `ui filter set --expr` 使用 `history.search mode=set`，替换全部附加条件并保留文件历史的固定路径。清空沿用 `history.filters.clear`，取消按任务身份提交 `task.cancel`，重试沿用 `page.query.retry`。`ui find set --query` 对应 `history.find mode=set`，`--expr` 用 mode=expression，均可从过滤模式直接定位。clear 清除定位，普通历史的前后移动等当前条件的全量命中再执行。待移动方向属于本次页面定位，取消、改条件、切页或重启时失效。两种范围的增删和分组均向原命令提交编辑动作，AND 追加保留两侧顶层 OR 的分组。convert 要求定位已开启且条件有效，取两者交集。补全沿用 `history.background`。
 
 `ui state --include search` 显式返回有效条件、可复用表达式、组目标、当前命中、进度和可重试状态。filter.requested 单独描述未安装条件。find 轻量投影不带原文。搜索令牌、回执、等待和进度只在运行时有效，默认无等待，换页或重启不重放。无新增应用设置。工作区按原页面恢复条件和阅读位置，标记和后台补全依旧按各自生命周期处理。
 

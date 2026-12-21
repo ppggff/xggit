@@ -210,6 +210,9 @@ func (p *page) historyFindPlan(args uiCommandArgs, focus navigationFocus) (befor
 		err = fmt.Errorf("当前页面没有历史列表")
 		return
 	}
+	if err = validateHistoryTermEdit(args); err != nil {
+		return
+	}
 	local := p.hasComparisonTable()
 	state := p.activeHistoryFind()
 	old, next := *state, *state
@@ -223,6 +226,17 @@ func (p *page) historyFindPlan(args uiCommandArgs, focus navigationFocus) (befor
 		return
 	}
 	switch {
+	case !local && args.Scope == "effective":
+		terms, e := resolveFindTerms(old)
+		if e != nil {
+			err = &commandPreparationError{"invalid_arguments", "请先补全定位表达式"}
+			return
+		}
+		terms, err = editEffectiveTerms(terms, args)
+		if err != nil {
+			return
+		}
+		next = workspacesnapshot.AppListFind{Enabled: true, Pinned: gitread.EncodeTerms(terms)}
 	case !local && (args.Mode == "set" && args.Query != nil || args.Mode == "clear" && args.Query == nil):
 		next = workspacesnapshot.AppListFind{Enabled: true}
 		if args.Query != nil {
@@ -250,6 +264,7 @@ func (p *page) historyFindPlan(args uiCommandArgs, focus navigationFocus) (befor
 			term := terms[i]
 			next.Query, next.Kind, next.Regexp, next.Editing = term.Text, commandSearchKindID(term.Kind), term.Regexp, args.Target
 		} else {
+			originalCount := len(terms)
 			mode, target := args.Mode, args.Target
 			if mode == "pin" && old.Editing != "" {
 				mode, target = "replace", old.Editing
@@ -268,16 +283,17 @@ func (p *page) historyFindPlan(args uiCommandArgs, focus navigationFocus) (befor
 			} else if mode == "pin" && expressionDraft(old.Kind, old.Query, old.Regexp) {
 				terms, err = parseHistoryExpression(old.Query, terms)
 			} else {
-				terms, err = changeTerms(terms, mode, target, gitread.HistoryTerm{Kind: kind, Text: old.Query, Regexp: old.Regexp})
+				terms, err = changeTerms(terms, mode, target, args.Join, gitread.HistoryTerm{Kind: kind, Text: old.Query, Regexp: old.Regexp})
 			}
 			if err != nil {
 				return
 			}
 			next.Pinned = gitread.EncodeTerms(terms)
 			if args.Mode == "pin" || args.Mode == "expression" {
-				next.Query, next.Kind, next.Regexp = "", "", false
+				next.Query, next.Kind, next.Regexp, next.Editing = "", "", false, ""
+			} else if len(terms) < originalCount {
+				remapFindEdit(&next, target, originalCount-len(terms))
 			}
-			next.Editing = ""
 		}
 		next.Current = ""
 	case !local && (old.Enabled || args.Mode == "locate") && (args.Kind != "" || args.Regexp != nil):

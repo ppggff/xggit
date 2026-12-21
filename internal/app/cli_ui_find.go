@@ -51,43 +51,37 @@ func (a *App) cliUIFindAvailability(s *session, p *page, g cliScope, registered 
 }
 
 func (a *App) cliUIFindView(instance string, s *session, p *page, g cliScope, registered bool) cliUIFindView {
-	v := cliUIFindView{Availability: a.cliUIFindAvailability(s, p, g, registered)}
+	guard := a.cliFindGuard(s, p, g, registered)
+	v := cliUIFindView{Availability: guard.availability, ViewToken: guard.token}
 	if v.Availability != "available" {
 		return v
 	}
 	v.Mode, v.Page = "filter", p.id
-	base := a.cliViewToken(s, p)
+	find := guard.input
+	if !find.Enabled {
+		return v
+	}
+	v.Mode = "locate"
 	if p.todo == nil {
-		find := *p.activeHistoryFind()
-		v.ViewToken = preferenceKey([]any{base, a.automation.ui.findRevision, p.historyListProjection().key, p.historyRevealSerial, p.historyFindRevision, find, historyInputFact(historyInputSnapshot(p)), p.enrich.version})
-		if find.Enabled {
-			v.Mode = "locate"
-			if !p.hasComparisonTable() {
-				l := p.historyLocate()
-				v.Status, v.Incomplete, v.CanRetry = l.status, l.incomplete(), l.action == "retry"
-			}
-			v.Index, v.Count = p.historyFindResults().position(find.Current)
-			if v.Index > 0 {
-				v.Target = &cliUIViewTarget{Kind: "commit", Commit: find.Current}
-			}
+		if guard.rows.mode == "" {
+			l := guard.locate
+			v.Status, v.Incomplete, v.CanRetry = l.status, l.incomplete(), l.action == "retry"
+		}
+		v.Index, v.Count = p.findInHistoryList(guard.rows, find).position(find.Current)
+		if v.Index > 0 {
+			v.Target = &cliUIViewTarget{Kind: "commit", Commit: find.Current}
 		}
 		return v
 	}
 	todo := p.todoListValue()
-	projection, indexKey := a.todoFindProjection(s, p, todo)
-	v.ViewToken = preferenceKey([]any{base, a.automation.ui.findRevision, a.todoFindSerial, projection.generation, indexKey,
-		p.todoFindRevision, todo.Find, todo.Query, todo.Filter, todo.Tag, todo.Branch})
-	if todo.Find.Enabled {
-		v.Mode = "locate"
-		rows, _ := p.todoListRows(projection, todo, indexKey)
-		results := p.todoFindResults(projection, rows, todo, indexKey)
-		v.Index, v.Count = listFindCount(results.hits, todo.Find.Current)
-		if v.Index > 0 {
-			row := rows[results.hits[v.Index-1].row]
-			obj := (cliTodoScope{}).row(row, a.collaborationSpace(s))
-			if obj.number != 0 {
-				v.Target = &cliUIViewTarget{Kind: obj.kind, Ref: obj.ref(instance)}
-			}
+	rows, _ := p.todoListRows(guard.todos, todo, guard.indexKey)
+	results := p.todoFindResults(guard.todos, rows, todo, guard.indexKey)
+	v.Index, v.Count = listFindCount(results.hits, find.Current)
+	if v.Index > 0 {
+		row := rows[results.hits[v.Index-1].row]
+		obj := (cliTodoScope{}).row(row, a.collaborationSpace(s))
+		if obj.number != 0 {
+			v.Target = &cliUIViewTarget{Kind: obj.kind, Ref: obj.ref(instance)}
 		}
 	}
 	return v
@@ -107,7 +101,7 @@ func (a *App) cliUIFind(req automation.Request, r automation.UIRequest, g cliSco
 		return automationError("permission_denied")
 	}
 	p := s.current()
-	view := a.cliUIFindView(req.Instance, s, p, g, true)
+	guard := a.cliFindGuard(s, p, g, true)
 	if !hasHistory(p) || p.hasComparisonTable() || p.todo != nil {
 		if r.Find.Scope != "" || r.Find.Expr != nil || r.Find.Action != "set" && r.Find.Action != "mode" && r.Find.Action != "next" && r.Find.Action != "previous" {
 			return automationError("unsupported_page")
@@ -116,17 +110,17 @@ func (a *App) cliUIFind(req automation.Request, r automation.UIRequest, g cliSco
 	if p.historyJob.busy && !(r.Find.Scope == "filter" && r.Find.Action == "cancel") {
 		return automationError("view_not_ready")
 	}
-	if view.Availability != "available" {
-		return automationError(view.Availability)
+	if guard.availability != "available" {
+		return automationError(guard.availability)
 	}
-	if view.ViewToken != r.View {
+	if guard.token != r.View {
 		return automationError("view_changed")
 	}
 	if a.cliListSearchInputPending(s, p) {
 		return automationError("input_in_progress")
 	}
 	find := r.Find
-	if (p.todo != nil || p.hasComparisonTable()) && (find.Action == "next" || find.Action == "previous") && view.Mode != "locate" {
+	if (p.todo != nil || p.hasComparisonTable()) && (find.Action == "next" || find.Action == "previous") && !guard.input.Enabled {
 		return automationError("locate_disabled")
 	}
 	command := UICommandRequest{Version: UICommandSchema, Source: "automation"}

@@ -1,5 +1,74 @@
 # 验证与已知问题
 
+## 条件编辑与跨入口验收
+
+2026-12-21，Go 1.27.3，接续下方的查找令牌改动。第五轮和第六轮合并验证。详见[最终复审](command-query-audit.md#历史条件编辑和最终复审)和[状态合同](feature-state-contract.md#历史条件编辑)。
+
+```sh
+./scripts/go.sh test -count=3 -shuffle=on -run '^Test(CommandQuery|CLI(UI|History|Locate|InvalidLocate|.*Find|.*View|.*Token)|Consistency|FileList|AppliedHistoryRange|ComparisonPolishPartialFind|History(Find|ListFind|Background|Locate|NativePrevious|FullScan|AppendKeeps|Filter|Selection.*Token|Logic|Expression|SlashAlias|SearchBar|ConditionLine|RetrySchedule)|CanceledLocate|InvalidLocate|TodoListFind|RepeatedEmptyLocate|ObjectFileList|HistorySelectionPaints|ReferenceScope.*Token|ExpandedCommitHighlights|ResultF3|ReviewedCommandRoutes|NavigatorKindsHaveStableCommandMappings)' ./cmd/xggitctl ./internal/app
+./scripts/go.sh test ./internal/commandaudit
+./scripts/go.sh test ./internal/app -run 'Test(ReviewedCommandRoutes|NavigatorKindsHaveStableCommandMappings)$'
+```
+
+**修复前对照。** 用 Go 测试覆盖文件载入 `0c152c0` 的条件编辑、命令注册、适配和分派实现，保留本轮测试与查找令牌代码。三项回归均复现。把第二项 Other 改成 Second 后点击 OR，旧实现同时保留 Other 和 Second，条件从两项变成三项。输入框停在空的引用跳转时，点击已生效条件的连接词被要求先输入引用。另以六次普通操作固定六个各 3,000 字节的条件，仅修改末项连接词就触发命令参数超限。新实现传递目标序号和连接词，仍保留 16 KiB 参数限制。
+
+**隔离测试。** 通过 MyGo 控件点击连接词，核对编辑中的原项和草稿。删除前项时更新序号，移除包含目标的组时清空其输入。命令面板切换操作时，旧文本、字段类型、正则和方向不会被带入。首项连接词、交叉分组、错误分组槽、复合替换、无效草稿和混合参数均在发布前拒绝。定位已关闭时，直接命令与 CLI 都拒绝把隐藏条件转为筛选。核对令牌、回执、索引、存档和执行数量不变。
+
+**真实 Git。** 两条提交的临时仓库中，筛选和定位各执行十步条件操作，对照控件所用命令与本机协议。检查提交 ID 及顺序、命中数、公开条件、嵌套组和保存值。恢复中途的嵌套表达式没有新增命令。另用隔离工作区测试带路径限制的筛选，CLI 替换一项后执行 `history.undo` 和 `history.redo`，原路径和对应的提交序列保持一致。
+
+**命令边界。** 以查找令牌实现为起点，新增 12 个审查项、修改 5 个，逐项复核两个命令的状态合同。命令审计、实际注册与生成合同、路由与导航检查、`go vet ./...`、`go mod verify` 通过。架构反例覆盖 CLI 在分派前写入条件或格式化整组表达式、绕过共享条件修改规则。
+
+**最终专项。** 两个包每轮 125 个顶层用例、69 个子用例，随机顺序连续三轮全部通过。相同范围启用 CGO 和 `-race` 后通过，无竞态报告。9 项 `TestCommandQueryTerm` 及两个子项逐一通过。首轮的 7 项严格模式用例在三轮专项和竞态测试中全部通过。
+
+**macOS 原生验收。** 通过 `python3 scripts/build-qa-macos.py` 构建固定 QA 800。严格签名和随包协议 3 冒烟通过。在隔离状态和包含四条提交的临时 Git 仓库中，随包 CLI 对筛选和定位分别执行 14 次编辑和 3 次错误请求。每一步使用上次成功回包的令牌，对照表达式、组目标、命中数和令牌。重复指定 AND 保持 AND。过期令牌、交叉分组和首项连接词均被拒绝。
+
+通过原生控件把第二项 Other 改成 Second，命中数从 1 变为 2。点击 OR 后，CLI 读到 First AND Second 两项，零命中。移除 First 后剩 1 个命中。未固定草稿就退出并重新打开，所选提交、原标签和替换输入恢复，旧令牌失效。点击固定后只有 Second 一项。再次编辑并删除该项，窗口与 CLI 同时清空。原 QA 状态已还原并比对 81 个文件摘要。未使用日常状态，未验收真实 SSH 或物理键盘。
+
+**英文命令目录。** 首次全量回归只有 `TestCommandCatalogTitlesAndParametersAreLocalized` 失败，新增字段缺少英文翻译。补齐标题与编辑提示后，固定 QA 801 的英文命令库中，`history.search` 和 `history.find` 均展示 `Edit scope` 和 `Join operator`。随包协议 3 冒烟、28 次编辑和 6 次拒绝检查再次通过。退出后复核原 QA 的 81 个文件，摘要全部一致。
+
+**最终全量。** 修复翻译后，英文、本轮编辑和路由专项的 19 个顶层用例、2 个子用例在普通运行和竞态检测下均通过。重新运行 `./scripts/go.sh test -count=1 -timeout=45m -json ./...`，108 个包中 83 个通过、25 个无测试文件。2,769 个顶层用例、2,130 个子用例通过，零失败，包含原七项严格模式用例。62 个顶层用例按 SSH、专用仓库、交互或测量等条件跳过。另有 1 个子用例因本机文件系统不支持相应字节文件名跳过。
+
+## 查找令牌与详情交付
+
+2026-12-21，Go 1.27.3，基线 `0c152c0`。[审查记录](command-query-audit.md#视图令牌的依赖范围)说明页面、列表和后台补全的边界。下方[上一轮的交付时序](#历史定位的状态跳转和重试)描述修复前的行为。
+
+```sh
+./scripts/go.sh test -shuffle=on -count=3 -run '^Test(CommandQuery|CLI(UI|History|Locate|InvalidLocate|.*Find|.*View|.*Token)|Consistency|FileList|AppliedHistoryRange|ComparisonPolishPartialFind|History(Find|ListFind|Background|Locate|NativePrevious|FullScan|AppendKeeps|Filter|Selection.*Token)|CanceledLocate|InvalidLocate|TodoListFind|RepeatedEmptyLocate|ObjectFileList|HistorySelectionPaints|ReferenceScope.*Token)' ./cmd/xggitctl ./internal/app
+./scripts/go.sh test ./internal/commandaudit
+./scripts/go.sh test ./internal/app -run 'Test(ReviewedCommandRoutes|NavigatorKindsHaveStableCommandMappings)$'
+```
+
+**隔离交付与真实 Git。** 在临时仓库中，从 Second 定位 First 并转成筛选。受控队列先安装列表，暂缓详情。筛选回包已经 `complete`，页面仍为 `loading`，原命令仍为 `accepted`。此时分别用本机简写、操作回包、`search` 和 `find` 固定下一次编辑。旧实现在四种路径均失败，详情到达后两个令牌都改变，行和选择没有变。
+
+修复后，在有无 MyGo 离屏绘制的路径上均只有页面令牌变化。重复查询原回执没有新执行。旧页面令牌不能打开相邻行，原查找令牌可以提交一次新筛选，改变条件后再用原令牌会收到 `view_changed`。另核对文件请求和交付、预览、侧别、排序、改选再选回、切页再返回、同表达式再次取消、定位方向和阶段、比较范围及 Todo 选择。拒绝旧请求不增加执行记录，不替换已有回执。
+
+另用临时 Go 覆盖文件去掉 `TestCLIHistorySearchRoundTrip` 在每步筛选后额外等待详情的步骤。连续编辑在有绘制和无绘制两条路径各通过 5 次。其中 3 次观察到下一步开始前原命令仍在等待详情。正式测试保留对原命令终态的检查，交付顺序由 `TestCommandQueryFilterDetailDelivery` 单独控制。
+
+**索引与任务。** 替换完整索引但保留同一批可见行、原地修改一万个精确提交 ID 中的最后一项，均使查找令牌失效。后台补全首次绘制和自然结束保留令牌，暂停和恢复使它变化。模拟补全任务在读取第一块前启动失败，旧的隐藏按钮不能遮住错误。使用新令牌经 CLI 重试，任务正常结束。补全已结束或索引已替换但还未绘制时，旧按钮无法再改变暂停状态。准备简写和拒绝过期请求不会填充命中预览缓存。
+
+**命令边界。** 审查新增 5 项、修改 4 项，覆盖 2,889 个函数，254 个稳定命令保持不变。架构反例包括查找依赖页面令牌或详情任务、本机入口绕开共享校验。命令审计、注册合同、路由与导航测试、`go vet ./...`、`go mod verify` 通过。
+
+**全量回归。** `./scripts/go.sh test -count=1 -timeout=45m -json ./...` 检查 108 个包，83 个通过，25 个无测试文件。2,759 个顶层用例、2,128 个子用例通过，零失败。62 个顶层用例因真实 SSH、交互、测量等运行条件跳过，另有 1 个子项因本机文件系统不支持相应文件名跳过。全量启动后补入精确范围用例并扩充后台失败断言，分别在专项中复测。
+
+**最终专项。** 两个包每轮 103 个顶层用例、67 个子用例，随机顺序连续三轮全部通过。相同范围启用 CGO 和 `-race` 后通过，无竞态报告。12 项 `TestCommandQueryFindToken` 和四种交付路径均在其中。原七项严格模式用例在全量、三轮专项和竞态测试中逐一通过。
+
+**校验开销。** 在 Apple M2 Pro 上用临时 Go 覆盖文件，把基线的查找视图函数和本轮校验函数放进同一测试程序。构造 78,000 行，核对两版公开命中数和序号一致。每项单线程运行 5 次，每次 200 ms，取中位数。全量测试同时运行，耗时仅供参考。这里只计单次令牌校验所需的状态读取，未计操作回包、Git、传输和绘制。
+
+| 输入 | 基线耗时 | 当前耗时 | 每次分配字节数 | 每次分配次数 |
+| --- | ---: | ---: | ---: | ---: |
+| 尚无预览缓存 | 2.61 ms | 3.71 µs | 1,891,954 → 1,552 | 123 → 10 |
+| 已有预览缓存 | 9.16 µs | 3.56 µs | 3,624 → 1,552 | 103 → 10 |
+| 完整扫描，当前命中在末尾 | 251.30 µs | 3.85 µs | 3,784 → 1,552 | 104 → 10 |
+| 查询显式列出 78,000 个 ID，当前命中在首项 | 9.41 µs | 101.16 µs | 3,784 → 1,552 | 104 → 10 |
+
+普通历史不再为校验而扫描命中。最后一项的成本来自核对查询本身的精确范围。保留逐项比较才能检测长度和数组地址都没变的原地修改。历史有 78,000 行本身不会触发这项成本。
+
+**macOS 原生验收。** `python3 scripts/build-qa-macos.py` 构建固定 QA 799，严格签名校验、随包 CLI 协议 3 冒烟通过。隔离状态和本地 Git 仓库中有四条提交、两个文件。仅延迟目标 Diff，让随包 `xggitctl` 稳定观察到已选 First、仍显示 Fourth，筛选已完成、页面仍在加载。释放 Diff 后，页面就绪且页面令牌改变，查找令牌未变。用原回包令牌筛选 Second 成功，重用旧令牌被拒绝。
+
+另一次保留定位条件，筛选 Third 后核对定位也已完成。交付详情后，旧页面令牌无法切文件，原查找令牌能移动。通过原生控件点击另一个文件并切到源码，查找仍然可用。清空筛选并改选提交后，旧查找令牌被拒绝。重启保留所选提交和独立的定位命中，旧令牌失效，新令牌可用。连续 12 次筛选直接使用上一条回包令牌，中间没有重新查询、补发或重试。操作的 `--wait` 不保证正文已交付，阅读前仍需检查页面 `readiness`。
+
+原 QA 状态已恢复，81 个文件的摘要逐一一致。没有使用日常状态，未验收真实 SSH 或物理键盘输入。
+
 ## 历史定位的状态、跳转和重试
 
 2026-12-21，Go 1.27.3，基线 `01af892`。在基线上，原有相关测试通过。加强对照后，5 个顶层测试出现失败，其中包括 12 个命令准入子项。覆盖重复取消、重试已完成的扫描、错误或进度来自旧索引、草稿遮住旧动作、零命中 F3 以及轻量查询遗漏重试能力。[审查记录](command-query-audit.md#历史定位的状态和跳转)列出了当前边界。

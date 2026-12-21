@@ -89,13 +89,14 @@ func (a *App) prepareLocalRequest(req *automation.Request) automation.Response {
 			if s == nil || s.current() == nil {
 				return automationError("no_active_repo")
 			}
-			r.View = a.cliViewToken(s, s.current())
 			if r.Find != nil {
 				g, _, err := a.cliAccess(*req)
 				if err != nil {
 					return automationError("access_disabled")
 				}
-				r.View = a.cliUIFindView(req.Instance, s, s.current(), g, true).ViewToken
+				r.View = a.cliFindGuard(s, s.current(), g, true).token
+			} else {
+				r.View = a.cliViewToken(s, s.current())
 			}
 			req.Arguments, _ = json.Marshal(r)
 		}

@@ -117,15 +117,38 @@
 
 空结果下按钮和 F3 同时停用。显式 `next`、`previous` 保留成功返回零结果的兼容行为。两者均不移动。完整动作表见[状态合同](feature-state-contract.md#组合搜索定位和后台补全)，实测见[验证记录](validation.md#历史定位的状态跳转和重试)。
 
-## 其余重复判断与下一轮顺序
+## 视图令牌的依赖范围
 
-**视图版本。** [页面令牌](../internal/app/cli_ui_state.go)、[查找令牌](../internal/app/cli_ui_find.go)、[文件分页游标](../internal/app/object_ui.go)和控件帧分别枚举依赖。文件分页已改为按列表判断选择和顺序变化。其余令牌仍需逐项审查。过期请求应明确拒绝，不能自动换新令牌重试。
+在 `0c152c0` 上，从 Second 定位 First 并转成筛选，列表先到达 `status=complete`。页面仍为 `readiness=loading`，原 `history.search` 仍为 `accepted`。旧实现用整个页面的令牌生成查找令牌。若在这段时间取得下一次编辑的令牌，随后交付详情，分派会返回 `view_changed`。表格、当前选择和条件都没有变化。这一问题独立于首轮七项差异。
 
-**条件编辑。** 界面点击 AND 或 OR 时，[changeTerms](../internal/app/history_terms.go)切换连接词。CLI 通过 [cliEditTerms](../internal/app/cli_history_search.go)再次验证位置，显式赋值后把整组条件格式化，命令解析表达式后应用。两种交互的切换和指定值语义都要保留，连接词位置校验、修改与分组规则可以共用。本轮对照的结果和保存值一致。
+[本机入口](../internal/app/cli_local.go)在交接前为未指定令牌的操作固定目标。显式 `--if-view` 保留原值。[查找查询、分派与回包](../internal/app/cli_ui_find.go)和本机入口均通过 [cliFindGuard](../internal/app/cli_find_guard.go) 核对同一列表。核对时不求命中序号，不生成预览或公开目标。需要返回计数时才在同一份列表上取结果。
+
+| 保护对象 | 需要重新观察 | 仍可继续 |
+| --- | --- | --- |
+| [页面令牌](../internal/app/cli_ui_state.go) | 打开、标记和相对导航所依赖的提交、阅读目标、文件请求、侧别或预览已变 | 单独移动历史定位且阅读现场保持原样 |
+| 普通历史查找 | 改选提交、切页后返回、替换索引或窗口、范围或条件变化、定位阶段或排队方向变化、筛选重启 | 同一选择的详情交付、文件选择和交付、切换 Diff 侧别或源码、文件过滤和排序 |
+| 比较表查找 | 端点、差距结果、临时查看或限定文件发生变化 | 比较范围未限定文件时只换文件 |
+| Todo 查找 | 协作内容、分支索引、筛选、标签、当前定位或选中事项变化 | 同一份列表和选择上的重复查询 |
+
+[后台补全](../internal/app/history_background.go)从安装索引起计算操作代次，首次绘制、进度和自然结束不打断查找。用户控制、失败和重试会更新代次。执行补全动作时另行核对索引、代次和任务状态，旧按钮在新索引首次绘制前和补全结束后都不能生效。
+
+查找令牌不能替代页面令牌。真实变更使原令牌失效时，拒绝发生在提交命令之前，不替换回执或自动重发。文件分页仍按[文件列表](../internal/app/file_list.go)的选择和顺序核对。详见[状态合同](feature-state-contract.md#页面和查找令牌)和[复现记录](validation.md#查找令牌与详情交付)。
+
+## 历史条件编辑和最终复审
+
+第五轮与第六轮合并验收。原来 CLI 在分派前自行修改连接词，并将旧条件和新操作拼成整条表达式。仅改一个连接词也可能超过命令参数上限。现在[协议适配](../internal/app/cli_history_search.go)只提交编辑动作、目标和必要的输入。查询返回表达式时才生成展示文本。
+
+| 复审点 | 归属及核对结果 |
+| --- | --- |
+| 条件编辑 | [筛选准备](../internal/app/command_routes.go)与[定位准备](../internal/app/list_find.go)检查同一份字段规则。[条件模型](../internal/app/history_terms.go)处理位置、连接词、替换和取反，[分组模型](../internal/app/history_groups.go)维护嵌套范围。点击切换，显式赋值重复设置保持不变 |
+| 草稿和命令面板 | 更新编辑中的定位项后点击连接词，曾把替换误作追加。现在编辑位置跟随原项，移除目标时丢弃该草稿。[面板](../internal/app/reading_presentation.go)按操作选取字段，独立的跳转和代码输入不再阻塞条件操作 |
+| 范围和文件 | [只读 Git](../internal/app/object_git.go)取得已应用的范围副本。[列表读取与前后移动](../internal/app/object_ui.go)使用同一历史表和文件列表。原七项对照用例仍参与普通回归 |
+| 定位和回执 | `historyLocate` 决定阶段及可执行动作。`cliFindGuard` 校验相同的列表版本。无效草稿、失效目标和已关闭定位的转换在发布前被拒绝。详情交付单独更新阅读现场 |
+| 恢复和撤销 | 按工作区保存的条件、固定项、编辑位置和输入恢复。重启不重放动作。筛选撤销和重做保留独立路径限制并恢复相同的提交序列 |
+
+最终清单覆盖 2,901 个函数。254 个稳定命令仍有 242 个操作、12 个查询。目标准入仍为 171 个解析指定目标、50 个可用显式目标或前台、33 个要求前台。48 种可用性策略、17 组结果合同。没有登记为 `known-bypass` 的入口。七个混合职责函数在设置和协作管理，逐项保留原审查说明。静态清单不等于原生逐项操作，动态覆盖范围见[验收记录](validation.md#条件编辑与跨入口验收)。
 
 **定位高亮。** 输入时允许在已加载内容中预览。完整扫描结束后，[行投影](../internal/app/history_projection.go)将命中集合交给行文档，是否命中由 OID 决定，片段匹配负责画出位置。[已有回归](../internal/app/reading_consistency_test.go)逐行核对多行消息、Unicode、日期及不可见字段。无效草稿可以显示上次有效结果，需同时检查状态和移动是否受限，不能把保留的高亮计作新输入的命中。
-
-**筛选完成与详情交付之间的时序。** 从 Second 定位 First 并转为过滤。表格先交付，筛选结果已是 `status=complete`，此时页面仍为 `readiness=loading`，原 `history.search` 仍为 `accepted`。若[本机入口](../internal/app/cli_local.go)在此刻为下一条编辑固定令牌，随后交付详情，表格、条件和定位输入均未变，查找令牌却已随页面令牌变化。分派会返回 `view_changed`，没有新执行。这是可复现的时间窗口。现有保护按合同拒绝旧令牌，是否收窄依赖留待后续设计，不计入七项差异。
 
 ## 测试入口
 
@@ -135,7 +158,9 @@
 | [TestCLIHistoryLocateOutcomes](../cmd/xggitctl/ui_test.go) | 协议回包到终端退出码和 JSON 的转换，区分主动取消、被拒绝的移动、重试失败与独立筛选结果 |
 | [TestCommandQueryRegisteredObservations](../internal/app/command_query_observation_test.go) | 所有注册查询的只读性、Todo 和讨论的公开身份与详情 |
 | [HistorySelection、FilterJoin、ReferenceScope](../internal/app/command_query_consistency_test.go) | 真实控件与协议命令、过滤后的结果和保存值、引用范围成功与失败、显式查询与过期请求 |
-| [FilterDetailDelivery](../internal/app/command_query_locate_test.go) | 精确停在表格和详情的两次交付之间，核对筛选回执、页面就绪状态、原命令终态和过期编辑拒绝 |
+| [Term 系列](../internal/app/command_query_terms_test.go) | 条件命令传参、定位草稿、命令面板、两种范围的连续编辑、拒绝与回执、长表达式、独立输入和过滤撤销重做 |
+| [FilterDetailDelivery](../internal/app/command_query_locate_test.go) | 在列表与详情交付之间固定本机简写、回执、search、find 四种来源的令牌。详情到达后编辑成功一次，更改条件后拒绝旧令牌 |
+| [FindToken 系列](../internal/app/command_query_find_token_test.go) | 阅读与列表隔离、改选后返回、切页、索引与精确范围、筛选取消、定位阶段、比较路径、Todo、补全生命周期及校验时不计算命中预览 |
 | [LocateTransitions、EmptyLocateDoesNotMove](../internal/app/command_query_locate_test.go) | 同一时点的 GUI 模型、内部状态与 CLI，点击、F3、Shift-F3、前后移动、取消、失败、重试、草稿和零结果 |
 | [LocateAdmission、LocateDraftMasksOldActions、LocateScanIdentity](../internal/app/command_query_locate_test.go) | 直接命令和本机协议的拒绝、旧索引错误与进度、草稿遮住旧动作、同条件恢复取消 |
 | [LocateRetryDuringFilter、LocateQueuedDirection](../internal/app/command_query_locate_test.go) | 正在筛选时暂停定位动作，回执区分范围，最后一次方向替换、过期回执及循环顺序 |

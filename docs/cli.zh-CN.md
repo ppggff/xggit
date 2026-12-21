@@ -136,7 +136,10 @@ xggitctl ui filter clear --wait --json
 - `ui find set --query '--help'` 按原文搜索。文件名以 `--` 开头时，把选项放在分隔符前，例如 `file read --json -- --example.txt`。
 - 普通历史的 `ui filter` 和 `ui find` 各有独立条件。用 `set --expr` 整体替换，`add --expr` 默认与整式做 AND，`--join or` 改为 OR。`clear` 清空对应条件，文件历史保留固有路径。筛选的 set 与 clear 也清除附加路径和日期。编辑前用最新的 `search.viewToken` 加 `--if-view TOKEN`，切换页面或收到 `view_changed` 后重新确认现场。
 - `search.filter` 和 `search.locate` 中的 `terms[].index` 从 0 起。`join` 设置后项前的连接词，`exclude` 切换单项取反。`replace` 只换单项字段和值，保留连接、取反和括号。`group FIRST:LAST` 包含两端，允许嵌套。用最新的 `groups[].target` 执行 `ungroup`、`negate-group`、`remove-group`。移动命中的 `currentIndex` 从 1 起，0 表示尚未定位。
+- 例如 `ui find join 1 --join and` 把前两项连接为 AND。重复指定 AND 不会改成 OR。定位的序号包含输入框中有效的草稿，按序号编辑成功后会固定这组条件。草稿未完成时，先补全或替换它。删除和分组后请按最新查询中的序号与组目标继续操作。
 - 命令回包中 `mode` 是窗口实际模式，`scope` 是操作范围。在定位时执行筛选保留定位，返回 `mode=locate`、`scope=filter`，`matchCount` 统计筛选结果。`--wait` 等定位重算后再返回令牌。通过 `locateStatus` 和 `ui state --include search` 检查定位状态与命中数。
+- 连续查找或筛选可将上一条操作回包的 `viewToken` 直接传给下一条的 `--if-view`。它与同一时点的 `find.viewToken`、`search.viewToken` 一致。筛选 `status=complete` 时，页面仍可能是 `readiness=loading`。同一提交的详情交付不影响继续查找。要读取正文，先核对 `readiness`、`displayedTarget` 和页面顶层 `viewToken`。
+- 切页后再返回、改选提交或更改列表条件时，旧查找令牌会失效。普通历史换文件或切换 Diff 与源码预览可以沿用查找令牌。比较列表限定到当前文件时，换文件需要重新观察。
 - 搜索操作默认立即返回，`--wait` 最多等 8 秒。仅在对应 `status=complete` 后判断结果。筛选总数以 `window.totalKnown` 为准，未知或尚未完成时操作响应的 `matchCount` 为 -1。超时不会取消，重查 `ui state --include search`，避免重发。筛选进行中 `requested` 与已显示条件分开。用 `ui find cancel` 或 `ui filter cancel` 取消，失败或取消后按 `canRetry` 对相应模式执行 `retry`。
 - 界面中的定位表达式未写完时，`ui find next` 和 `ui find previous` 返回 `search_invalid`，保留当前阅读位置。补全表达式或用 `ui find set --expr` 替换它。定位失败时返回 `search_failed`，请修正条件或重试。
 - 定位已取消时，`ui find next` 和 `ui find previous` 返回 `search_canceled`，当前位置不变。先执行 `ui find retry --wait` 或修改定位条件，再移动命中。

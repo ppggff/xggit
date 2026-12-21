@@ -390,6 +390,8 @@ xggitctl thread reply "$THREAD_REF" --parent "$COMMENT_REF" --body-file reply.md
 | 前台展示 | 从 `ui state --include targets,actions` 核对仓库、`readiness` 和相应的 `actions["ui.open"]` 或兼容入口 `actions["ui.show"]`。面板区域、选区和文件引用用途不同，`targets[].ref` 不保证可读 Git 或可建讨论。在目标旁列出支持的动作，执行时再次核验 |
 | 查找和标记 | `ui open`、`ui show`、`ui mark set` 使用页面顶层 `viewToken`。列表查找从 `ui state --include find` 取 `find.viewToken`，下一次使用 `ui find` 回包顶层的新 `viewToken`。普通历史可从 `ui state --include search` 取 `search.viewToken`。清空用 `ui find clear` 或 `ui filter clear`。更新或清除标记取 `group.number` 和 `group.revision`，可见性看 `group.items[].visibility`，`pending_paint` 表示尚未确认绘制 |
 
+筛选完成与详情就绪可以分开。连续编辑使用同一列表的查找令牌。详情到达后，打开和标记应按最新页面状态核对目标。换页、改选提交或更改范围后，调用方须重新观察。服务端不会为过期请求换令牌重发。各列表的依赖见[页面和查找令牌](feature-state-contract.md#页面和查找令牌)。
+
 ### 署名与一致性
 
 - 首次实际写入时建立共享 CLI 作者。`--author` 只设本次显示名，默认 `CLI`，界面保留 CLI 来源。所有新调用共用作者，不能按进程隔离修改。同名不获得旧作者编辑权。保留 GUI 与旧作者的历史编号、署名和正文。只返回已发布内容，不返回个人草稿、撤回前正文或原始编辑记录。

@@ -908,6 +908,29 @@ func (a *App) readingPresentationAvailability(id string, p *page) string {
 }
 func (a *App) readingPresentationFormField(id, field string) bool {
 	v := a.commands.panel.values
+	if id == "history.search" || id == "history.find" {
+		fields := fieldsForTermEdit(v["mode"])
+		edit := fields != (termEditFields{})
+		effective := v["scope"] == "effective"
+		switch field {
+		case "scope":
+			return edit
+		case "join":
+			return fields.join && (effective || v["mode"] == "join")
+		}
+		if edit {
+			switch field {
+			case "target":
+				return fields.target
+			case "query":
+				return fields.expression
+			case "kind", "regexp":
+				return fields.expression && !effective && id == "history.search"
+			case "direction":
+				return false
+			}
+		}
+	}
 	if id == "editor.configure" && field == "tabWidth" {
 		return v["scope"] == "defaults"
 	}

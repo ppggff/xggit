@@ -4433,8 +4433,8 @@
     },
     "internal/app/ui_commands.go:buildCommandDefinitions": {
       "kind": "execution",
-      "digest": "8abda81c86eb99b3f98d7a3978054610698f545fdb6780defc402cb31867abc6",
-      "reason": "history.find 声明 set、clear、step，history.search 声明 set。沿用原页面准入、阅读或过滤发布和撤销合同。 注册 files.sort 及排序枚举、目录优先与原有页面和投影约束。"
+      "digest": "06e31b709413bcb0b8d7bcf7093d373a11fc7eda42196d022a6b2cdf92b16fe7",
+      "reason": "history.find 声明 set、clear、step，history.search 声明 set。沿用原页面准入、阅读或过滤发布和撤销合同。 注册 files.sort 及排序枚举、目录优先与原有页面和投影约束。 history.search 与 history.find 增加可选 scope=effective、join=and/or，定位补充 append、replace，命令 ID、所有权、撤销和结果合同不变。"
     },
     "internal/app/command_registry.go:commandAdmission.foreground": {
       "digest": "9eeab0127617a92905da3dad7bf89e1d11164d79d130bfe8601d81c6c9a42d3d",
@@ -11187,9 +11187,9 @@
       "reason": "G2b2b：两精确复制ID分别原诊断/普通载荷准备，冻结原目标；外部交接仍原正式处理器。"
     },
     "internal/app/command_routes.go:prepareHistorySearchCommand": {
-      "digest": "09606d87cf27e8663ece432a4f14907b41706c16b71f01bc5f8770e85175572f",
+      "digest": "d0252337d58cda0f45684422dbd4a1f3e297588b7c2866e298ad4721787fd6b0",
       "kind": "execution",
-      "reason": "G2b2b：原定位或历史/代码读取具体协调；先纯目标校验，沿原意图选择正式路线，无新用户子根。"
+      "reason": "在引用跳转或历史读取前核对条件编辑参数。解析原页面后复用正式读取和过滤撤销合同，不创建额外操作。"
     },
     "internal/app/command_routes.go:prepareHistorySelectionCommand": {
       "digest": "a55dcea8fc2d32177a652c9aa4d268849c9a8e84c347097f1128fda81961e0ff",
@@ -11227,9 +11227,9 @@
       "reason": "G2b2b：泛型确保resolver意图与constructor类型一致，真实apply直接绑定；必要函数/支持ID/结果家族缺一即无路线，避免大量模板。"
     },
     "internal/app/command_target_validation.go:*App.validateHistorySearchTarget": {
-      "digest": "f5b14b785661d7d56f8b8f1b0dcbf97578b4bdeb7417ba1a190f86598bc0fc52",
+      "digest": "534f851c67feed3e42abbcedff1722c3bdb16a1c85a98bbe652a1d8dd0014221",
       "kind": "execution",
-      "reason": "G2b2b：保原显式owner、类型/空提交与代码约束；纯校验无模型/IO/根，替代旧通用validator中的活跃逻辑。"
+      "reason": "条件命令核对实际目标页支持历史筛选，独立的跳转或代码输入不干预条件编辑。普通提交仍核对原字段和空值。"
     },
     "internal/app/command_target_validation.go:*App.validateRepositoryOpen": {
       "digest": "4efc8d290926943f7f9fdb76570225dcc96ff09bf01ab3aea074ed296929569d",
@@ -12672,9 +12672,9 @@
       "reason": "仅核对当前历史或 Todo 搜索输入的待处理状态。组件只返回布尔值，组字和未交接输入仍由原生控件处理。"
     },
     "internal/app/cli_ui_find.go:*App.cliUIFind": {
-      "digest": "81ddcb59d7d5fd9236ed2e9355ad20853fe902fdc675fe6d0f9c2be1e7119e5c",
+      "digest": "2622234e1a6c447a08f792d5dacd77c24f3ed1d704ab040adc2ff655fc345d07",
       "kind": "execution",
-      "reason": "核对仓库、前台、输入法和查找令牌。普通历史的移动、取消与重试由 history.find 准备时判定，比较与 Todo 保留本地模式检查。仅在命令获准后更新绑定页面、意图和前台代次的无正文回执。"
+      "reason": "重新核对仓库授权、前台列表令牌、任务和输入法。过期立即拒绝，不换令牌或重算命中。通过后只提交原正式命令，普通历史由 history.find 准入，比较与 Todo 检查本地模式。获准后才更新前台代次与意图绑定的回执。"
     },
     "internal/app/cli_ui_find.go:*App.cliUIFindAvailability": {
       "kind": "execution",
@@ -12683,8 +12683,8 @@
     },
     "internal/app/cli_ui_find.go:*App.cliUIFindView": {
       "kind": "execution",
-      "digest": "fb242b1a30ece2723ad43fbb45dd71bcc2374996657f8e981e4537f7ad2e34b6",
-      "reason": "在原访问与令牌约束下读取定位模型和统一命中位置。只报告轻量阶段、重试能力和位置，不含条件、正文和错误原文。比较表和 Todo 沿用各自列表。"
+      "digest": "25d4d4fea3b745838f210787c85a249c1182c818f43c4957b87b188ea81aa51f",
+      "reason": "查询和回执使用与准备、执行一致的查找令牌。普通历史读取统一定位阶段，各列表在令牌对应的行和输入上计数，仅返回允许的摘要与公开目标，不泄露原文。"
     },
     "internal/app/cli_ui_state.go:*App.cliUIState": {
       "digest": "d022513c9ce6a9a08c596b7958e6c2bd00fd8c3802be4044ce0b8719cf22d4b7",
@@ -12693,8 +12693,8 @@
     },
     "internal/app/list_find.go:*page.historyFindPlan": {
       "kind": "execution",
-      "digest": "cd3d81c25ecf33e68d9428931b7f9977e0692d2a487fdeb5a6e4e9a34f9dfef4",
-      "reason": "普通历史方向与取消、重试委托统一准备。编辑发布只在有效条件或模式改变时重置扫描，无效草稿保留旧条件并撤销待跳转，比较列表沿用自己的本地结果。"
+      "digest": "eaf11457d8844ea7a02bf0d0ec67756167213222f957cc466a63a4a8ec77b719",
+      "reason": "普通历史方向与取消、重试委托统一准备。编辑发布只在有效条件或模式改变时重置扫描，无效草稿保留旧条件并撤销待跳转，比较列表沿用自己的本地结果。 有效条件模式在本页合并可用草稿后编辑，控件操作只改固定项并保持正在编辑的目标。"
     },
     "internal/app/todo_list_find.go:*App.prepareTodoFind": {
       "digest": "d115ed87c41ed0b50a397617d83ebf296c9ca1e97f45e4935402c6c193a742fd",
@@ -14168,8 +14168,8 @@
     },
     "internal/app/cli_local.go:*App.prepareLocalRequest": {
       "kind": "execution",
-      "digest": "21a7902773a06fbbe1345bd0ff968ecbade09ebd0215ed65e9b859729b2c798e",
-      "reason": "在 UI 线程固定仓库、讨论及视图标识，后续查询不追随用户切换。"
+      "digest": "baff9b5c7734482dd9c4bda053c2885f2d46fb0948984f15be9d68226e855ce9",
+      "reason": "在首次异步交接前固定仓库、讨论和视图。省略令牌的查找只取列表保护值，打开和标记仍取页面令牌。显式令牌原样保留。"
     },
     "internal/app/object.go:*App.objectApp": {
       "kind": "execution",
@@ -14238,8 +14238,8 @@
     },
     "internal/app/history_background.go:*App.advanceHistoryWorkers": {
       "kind": "lifecycle",
-      "digest": "27d396015b4d17d1e135cdae66d91bf329dd936fa3c5362b793f541f09ab5b5d",
-      "reason": "前台页更换索引或交付新正文块时丢弃派生的行号与本地命中缓存，空批次只更新进度。保留任务代次、暂停与重试守卫。绘制与命令结算共用定位调度，只有绘制路径在定位让出后可以启动补全。"
+      "digest": "25a9968ba07e60f5fbe0bb7aeda04a4363395ebd62fb467a6b8302aa30e1e2fa",
+      "reason": "定位调度让出后，绘制路径按已安装索引对应的代次初始化补全。换索引或新增正文块清除预览缓存。自动完成由完成标志关闭控件，保留同一查找令牌。失败和重试推进操作代次。"
     },
     "internal/app/history_scan.go:*App.advanceHistoryScan": {
       "kind": "lifecycle",
@@ -14293,8 +14293,8 @@
     },
     "internal/app/cli_history_search.go:*App.cliHistoryCommand": {
       "kind": "execution",
-      "digest": "129be575979b6113c1590d3d67f07dfd55c85e7caf305f37a01d44ac1103ba84",
-      "reason": "将定位方向和取消、重试直接编码到 history.find。筛选取消仍绑定原任务，筛选重试与后台补全各用原命令。编辑使用独立条件副本。"
+      "digest": "b869751504e914ec084f04e17eccc60344141b8f59691df4896a3954ff0ddb52",
+      "reason": "只传递前台目标、操作、序号、显式连接词和新增表达式。条件解析、定位转过滤准入和替换均由命令处理。筛选取消固定原任务，重试和补全沿原命令。"
     },
     "internal/app/cli_history_search.go:cliHistorySearch": {
       "kind": "execution",
@@ -14420,6 +14420,91 @@
       "kind": "execution",
       "digest": "46da1a9bc74cf16c561901c48490a65636d155f99ade56c4d9b6b95b9042723c",
       "reason": "按一基命中位置和总数计算前后循环偏移，无结果返回负值。纯计算，不改变阅读状态。"
+    },
+    "internal/app/cli_find_guard.go:*App.cliFindGuard": {
+      "kind": "execution",
+      "digest": "74bccb829814fb09bea01dd674d48a9af1bee9b82281ecfda142545b53925262",
+      "reason": "先检查访问、前台和列表可用性。按来源、工作树、页面和前台选择代次绑定查找，普通历史、比较与 Todo 各自使用对应行与输入。只返回本次借用的投影，不依赖正文或生成公开目标。"
+    },
+    "internal/app/cli_find_guard.go:*page.cliHistoryFindToken": {
+      "kind": "execution",
+      "digest": "72dcf5a823a8f1b22fd9afcfbcb3ff49fbe3256a36a42c0312e92ea9c72a444b",
+      "reason": "只对普通历史的列表、索引、已应用查询、草稿、读取与定位意图、阶段及补全操作代次取摘要。目录、详情交付和预览不参与，不持有或序列化整份历史索引。"
+    },
+    "internal/app/history_background.go:*historyEnrichment.failed": {
+      "kind": "lifecycle",
+      "digest": "330e8ecb503ba59c0d26a7cc6919b6b448c0e5b56621a0e9c23a61ed2d573636",
+      "reason": "补全读取和任务启动失败共用一次代次更新。保留错误、有限退避和手动重试展示，不发起用户操作。"
+    },
+    "internal/app/history_background.go:*page.backgroundPlan": {
+      "kind": "execution",
+      "digest": "fa7a1e3f3cbafed15fb2758e7cbc23e35792aa7c5319c3503fcdd3aad9494241",
+      "reason": "准备时验证补全属于已安装索引、任务仍活动、代次和操作匹配。仅发布后暂停、继续、隐藏或重试。拒绝旧索引的控件，防止它改变仓库会话。"
+    },
+    "internal/app/history_background.go:*page.historyBackgroundGeneration": {
+      "kind": "execution",
+      "digest": "434ded9e43e99f4e024f12c8b0bb62eb630148646800a167f976d6d037601eea",
+      "reason": "从当前索引与补全缓存推导该索引的操作代次。首次绘制和查找令牌使用同一值，查询不创建任务也不推进代次。"
+    },
+    "internal/app/history_groups.go:changeGroup": {
+      "kind": "execution",
+      "digest": "1f694962b6065c36f02331826aa90043fc8f77598acfd43fb4ed7575f45f1831",
+      "reason": "仅对命令副本按首末位置和嵌套槽编辑分组，拒绝交叉或过期目标，操作后校验整体。"
+    },
+    "internal/app/history_terms.go:appendHistoryTerms": {
+      "kind": "execution",
+      "digest": "fa80b867a7a1ca3236721889084bde6c88336a76356fe1e3eea80893957e10db",
+      "reason": "在独立条件上合并表达式，AND 追加保留两侧顶层 OR 的分组语义，校验通过再返回。"
+    },
+    "internal/app/history_terms.go:applyTermEdit": {
+      "kind": "execution",
+      "digest": "18dfc192fcbc78ed00e876e99104d10790492c2a12365564f425059708aa7078",
+      "reason": "命令内仅解析新提交的表达式，追加可指定连接词，替换限单项。连接、分组和排除复用条件栏的修改规则。"
+    },
+    "internal/app/history_terms.go:changeTerms": {
+      "kind": "execution",
+      "digest": "e430756a5b2d70fb75b5e8a0e6a3db2e0e1623e71dc5433a6b5bdce5070d32f4",
+      "reason": "共用目标序号、首项限制、切换或显式赋值和分组规则。只改本次命令临时条件，未通过整体校验不发布。"
+    },
+    "internal/app/history_terms.go:editEffectiveTerms": {
+      "kind": "execution",
+      "digest": "7f72db106629c7df509c753d4d6ef79d4aa8cd717ef64327dbb07a7c0c9f7110",
+      "reason": "将有效条件编辑错误映射为 invalid_arguments，保留原列表、命中与操作回执。"
+    },
+    "internal/app/history_terms.go:fieldsForTermEdit": {
+      "kind": "execution",
+      "digest": "4db360a3aa5742274fa7cfb1965dcef42d581cb3c452298897412deb195fda6e",
+      "reason": "操作所需目标、表达式和连接词由命令面板和两条命令共用，读取不改动表单。"
+    },
+    "internal/app/history_terms.go:filterTermChange": {
+      "kind": "execution",
+      "digest": "d7de689ea28fbc30ef7138dd7cdacb5514dddc88ce2652a25867c1d2d8863751",
+      "reason": "按本页生效查询编辑条件。定位转过滤检查定位已启用且草稿有效。返回候选值，沿原过滤命令提交。"
+    },
+    "internal/app/history_terms.go:historyFindDraftTerms": {
+      "kind": "execution",
+      "digest": "b819ac04bfa7aeb49424ce273b3f4eadd6dbc7925dd9c3b59336cc23d57a9941",
+      "reason": "对独立固定条件合成定位草稿。替换继承原分组、取反、连接词，与固定提交共用替换逻辑。"
+    },
+    "internal/app/history_terms.go:remapFindEdit": {
+      "kind": "execution",
+      "digest": "c45f2d4056e2f4e456463046289b083cf1269962a19dc4b11490410d94158ea5",
+      "reason": "只在已校验的删除范围内调整候选编辑序号，移除正在编辑的项才清除其输入，不重发查找。"
+    },
+    "internal/app/history_terms.go:replacementTerm": {
+      "kind": "execution",
+      "digest": "e52dedb20b8934a0acdafacc39e0219bbc6f83bd87a649078cdc5beef38e43d5",
+      "reason": "纯值替换保留原叶子对应的连接词、排除位和括号，不修改其他条件。"
+    },
+    "internal/app/history_terms.go:validateHistoryTermEdit": {
+      "kind": "execution",
+      "digest": "99aa4265d15e962ee331e5eb5ab3978f8ff4abce1c582911ecd0264bdec36208",
+      "reason": "在正式搜索与定位准备时拒绝混合操作或缺失目标，保留原控件省略连接词的切换语义。"
+    },
+    "internal/app/reading_presentation.go:*App.readingPresentationFormField": {
+      "kind": "execution",
+      "digest": "b246d95f8f1cf341888a893c71fa830a5eaa8f03d065404669d2822d2e2f70b4",
+      "reason": "表单展示与提交共用字段可见性，按操作屏蔽旧文本、类型、正则和移动方向。其他阅读表单沿原规则。"
     }
   },
   "commands": {
@@ -15565,7 +15650,7 @@
     },
     "history.search": {
       "route": "dedicated",
-      "reason": "Dedicated intent/publication dispatch; see existing feature-state contracts. Does not imply universal Undo or composability. G2b1逐项核对：history.search显式关联history-search，与迁移前实际正式分支一致；完整状态/效果/任务合同共置仍待后续，不据此销项。 G2b2a逐项核对：history.search准入为foreground，逆向策略filter，均与改动前实际分支/载荷合同一致；完整状态/效果/任务及菜单提示集中继续。 G2c1逐项核对：selectionChanged续链不再自行创建userOperation根；正式处理/参数/状态保存保持，外层记录桥G2c2和UI结构H仍待完成。 G2c2逐项复核：输入效果与正文成功分开，Git失败保存真实输入前缀；组合父记录保留实际子收据。 H1逐项复核：增加可选原repository/page并实际解析两条普通/ref路径，准入显式owner或无参前台，Enter/清除不再未知参数或借前台。 H15：实际新toolbar/Enter/clear正式读取，输入与已应用查询独立，异步仍原owner/task/Binding。 H19：Search UI输入/提交/清除仍同正式handler；Grep具体结果/Count与输入事实分开，应用查询/草稿保存独立。 H27：已应用窗口/索引/graph和真实Undo同原task具体提交；草稿独立，失败不换查询，快照丢运行advance/record不重放。 G2b2b逐项核对：history.search直接绑定history-search正式路线；可用history-input、主要状态history、实际结果selection，原执行附带合同单列；对应源码/生成合同清单及整域实际状态验证，不以此当成功或兼容销项。 F1c：真实history应用才按原before/after值关联过滤逆向，无基线不伪造。 分组编辑和整行表达式沿原准入及过滤撤销合同提交，显式括号保持旧查询语义。",
+      "reason": "Dedicated intent/publication dispatch; see existing feature-state contracts. Does not imply universal Undo or composability. G2b1逐项核对：history.search显式关联history-search，与迁移前实际正式分支一致；完整状态/效果/任务合同共置仍待后续，不据此销项。 G2b2a逐项核对：history.search准入为foreground，逆向策略filter，均与改动前实际分支/载荷合同一致；完整状态/效果/任务及菜单提示集中继续。 G2c1逐项核对：selectionChanged续链不再自行创建userOperation根；正式处理/参数/状态保存保持，外层记录桥G2c2和UI结构H仍待完成。 G2c2逐项复核：输入效果与正文成功分开，Git失败保存真实输入前缀；组合父记录保留实际子收据。 H1逐项复核：增加可选原repository/page并实际解析两条普通/ref路径，准入显式owner或无参前台，Enter/清除不再未知参数或借前台。 H15：实际新toolbar/Enter/clear正式读取，输入与已应用查询独立，异步仍原owner/task/Binding。 H19：Search UI输入/提交/清除仍同正式handler；Grep具体结果/Count与输入事实分开，应用查询/草稿保存独立。 H27：已应用窗口/索引/graph和真实Undo同原task具体提交；草稿独立，失败不换查询，快照丢运行advance/record不重放。 G2b2b逐项核对：history.search直接绑定history-search正式路线；可用history-input、主要状态history、实际结果selection，原执行附带合同单列；对应源码/生成合同清单及整域实际状态验证，不以此当成功或兼容销项。 F1c：真实history应用才按原before/after值关联过滤逆向，无基线不伪造。 分组编辑和整行表达式沿原准入及过滤撤销合同提交，显式括号保持旧查询语义。 有效条件编辑由正式准备读取原查询，一次安装列表。未启用定位时拒绝转换。",
       "handler": "history-search",
       "admission": "explicit-or-foreground",
       "undo": "filter",
@@ -16911,7 +16996,7 @@
       "state": "history",
       "result": "reading",
       "route": "dedicated",
-      "reason": "在历史结果范围读取定位条件及分组。表达式完整后才采用，命中移动沿原固定索引与范围处理，工作区恢复不重放点击或滚动。"
+      "reason": "在历史结果范围读取定位条件及分组。表达式完整后才采用，命中移动沿原固定索引与范围处理，工作区恢复不重放点击或滚动。 明确区分有效条件与固定条件。替换草稿在结构编辑期间跟随原项，删除原项才一并清除。"
     },
     "page.top": {
       "route": "dedicated",

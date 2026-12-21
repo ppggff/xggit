@@ -23,6 +23,15 @@ type historyEnrichment struct {
 	blocks []map[string]gitread.Commit
 }
 
+// The installed index owns its generation before the first frame attaches
+// the worker. Observing a result and then drawing it must agree on the ID.
+func (p *page) historyBackgroundGeneration() uint64 {
+	if p.enrich.index != p.historyIndex {
+		return p.enrich.version + 1
+	}
+	return p.enrich.version
+}
+
 func transientHistoryError(err error) bool {
 	if errors.Is(err, context.DeadlineExceeded) {
 		return true
@@ -41,6 +50,7 @@ func transientHistoryError(err error) bool {
 	return false
 }
 func (b *historyEnrichment) failed(err error, now time.Time) {
+	b.version++
 	b.failure = err.Error()
 	delays := [...]time.Duration{2, 5, 15}
 	if transientHistoryError(err) && b.attempt < len(delays) {
@@ -69,7 +79,7 @@ func (b *historyEnrichment) status(s *session, now time.Time, locale ...string) 
 }
 func (p *page) backgroundPlan(s *session, args uiCommandArgs) (before, after commandKernelPresentation, swap func(), stored *prefs, err error) {
 	b := &p.enrich
-	if s == nil || b.complete || b.started.IsZero() || args.Generation != "" && args.Generation != strconv.FormatUint(b.version, 10) {
+	if s == nil || b.index != p.historyIndex || b.complete || b.started.IsZero() || args.Generation != "" && args.Generation != strconv.FormatUint(b.version, 10) {
 		err = fmt.Errorf("原补全任务已变化")
 		return
 	}
@@ -122,7 +132,7 @@ func (a *App) advanceHistoryWorkers(c *ui.Context) {
 	if b.index != idx {
 		b.task.stop()
 		p.historyFindCache = historyFindCache{}
-		version, task := b.version+1, job{seq: b.task.seq}
+		version, task := p.historyBackgroundGeneration(), job{seq: b.task.seq}
 		*b = historyEnrichment{index: idx, total: idx.Len(), version: version, task: task}
 		if !p.more && p.historyStart == 0 && len(p.commits) == idx.Len() {
 			b.complete = true
@@ -171,7 +181,6 @@ func (a *App) advanceHistoryWorkers(c *ui.Context) {
 				return
 			}
 			if err != nil {
-				b.version++
 				b.failed(err, time.Now())
 				b.task.err = ""
 				return
@@ -190,10 +199,9 @@ func (a *App) advanceHistoryWorkers(c *ui.Context) {
 			}
 			b.done += len(rows)
 			b.attempt = 0
+			// Completion retires the controls through backgroundPlan.
+			// Reading another block does not supersede a list search.
 			b.complete = !more
-			if b.complete {
-				b.version++
-			}
 		}, err
 	})
 }

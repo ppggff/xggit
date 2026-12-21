@@ -14,31 +14,47 @@ import (
 // New adapters may authorize or reject a request, but cannot own a second
 // comparison constructor, file list reader, or published path mapping.
 var readingEdges = map[string][]string{
-	"reading_model.go:displayedReading":                  {"readingOnSide"},
-	"reading_model.go:readingOnSide":                     {"automationDiffSource"},
-	"cli_marks.go:cliMarkTarget":                         {"readingOnSide"},
-	"cli_ui_state.go:cliSelectionReference":              {"readingOnSide"},
-	"object_ui.go:objectUI":                              {"displayedReading", "fixedAddress", "displayedHistory", "adjacent", "objectHistoryList", "submitObject", "displayedFiles", "orderedFiles", "selection", "row", "target"},
-	"object_ui.go:objectBody":                            {"readingOnSide", "fixedAddress"},
-	"object_ui.go:objectViewport":                        {"readingOnSide"},
-	"object_reading.go:fixedAddress":                     {"fixedDiffAddress"},
-	"history_table.go:displayedHistory":                  {"historyListProjection", "findInHistoryList", "filteredHistoryList", "historyGraphCursor"},
-	"history_projection.go:projectHistory":               {"displayedHistory", "deferLocateHighlights", "WithLocate", "historyLocate", "position", "canStep"},
-	"history_scan.go:advanceHistoryScan":                 {"MatchTerms", "locateMembership", "ownsLocateScan", "checkAction", "planLocateMove", "applyLocateMove"},
-	"history_scan.go:readFindTarget":                     {"ownsLocateScan", "revealFindHit"},
-	"history_scan.go:readFindPreview":                    {"ownsLocateScan"},
-	"history_locate.go:historyLocate":                    {"resolveLocate", "completeLocate", "canceledFor", "scanMatches"},
-	"history_locate.go:completeLocate":                   {"scanMatches"},
-	"history_locate.go:historyLocateAction":              {"historyLocate", "checkAction", "planLocateMove", "applyLocateMove"},
-	"history_locate.go:planLocateMove":                   {"position", "listFindOffset", "Lookup"},
-	"history_locate.go:applyLocateMove":                  {"ensureLocateScan", "revealFindHit"},
-	"history_locate.go:canStepHistoryFind":               {"historyLocate", "canStep"},
-	"history_search_bar.go:historySearchState":           {"historyLocate", "incomplete"},
-	"history_read_result.go:beginHistoryRead":            {"invalidateLocateIndex"},
-	"keyboard_command_port.go:projectShortcuts":          {"canStepHistoryFind"},
-	"list_find.go:historyFindPlan":                       {"historyLocateAction", "dropLocateMove"},
+	"reading_model.go:displayedReading":         {"readingOnSide"},
+	"reading_model.go:readingOnSide":            {"automationDiffSource"},
+	"cli_marks.go:cliMarkTarget":                {"readingOnSide"},
+	"cli_ui_state.go:cliSelectionReference":     {"readingOnSide"},
+	"object_ui.go:objectUI":                     {"displayedReading", "fixedAddress", "displayedHistory", "adjacent", "objectHistoryList", "submitObject", "displayedFiles", "orderedFiles", "selection", "row", "target"},
+	"object_ui.go:objectBody":                   {"readingOnSide", "fixedAddress"},
+	"object_ui.go:objectViewport":               {"readingOnSide"},
+	"object_reading.go:fixedAddress":            {"fixedDiffAddress"},
+	"history_table.go:displayedHistory":         {"historyListProjection", "findInHistoryList", "filteredHistoryList", "historyGraphCursor"},
+	"history_projection.go:projectHistory":      {"displayedHistory", "deferLocateHighlights", "WithLocate", "historyLocate", "position", "canStep"},
+	"history_scan.go:advanceHistoryScan":        {"MatchTerms", "locateMembership", "ownsLocateScan", "checkAction", "planLocateMove", "applyLocateMove"},
+	"history_scan.go:readFindTarget":            {"ownsLocateScan", "revealFindHit"},
+	"history_scan.go:readFindPreview":           {"ownsLocateScan"},
+	"history_locate.go:historyLocate":           {"resolveLocate", "completeLocate", "canceledFor", "scanMatches"},
+	"history_locate.go:completeLocate":          {"scanMatches"},
+	"history_locate.go:historyLocateAction":     {"historyLocate", "checkAction", "planLocateMove", "applyLocateMove"},
+	"history_locate.go:planLocateMove":          {"position", "listFindOffset", "Lookup"},
+	"history_locate.go:applyLocateMove":         {"ensureLocateScan", "revealFindHit"},
+	"history_locate.go:canStepHistoryFind":      {"historyLocate", "canStep"},
+	"history_search_bar.go:historySearchState":  {"historyLocate", "incomplete"},
+	"history_read_result.go:beginHistoryRead":   {"invalidateLocateIndex"},
+	"keyboard_command_port.go:projectShortcuts": {"canStepHistoryFind"},
+
+	"command_routes.go:prepareHistorySearchCommand":        {"validateHistoryTermEdit", "prepareLifecycleCommand"},
+	"reading_presentation.go:readingPresentationFormField": {"fieldsForTermEdit"},
+	"history_terms.go:validateHistoryTermEdit":             {"fieldsForTermEdit"},
+	"history_input_commands.go:prepareHistoryInputs":       {"filterTermChange"},
+	"list_find.go:historyFindPlan":                         {"historyLocateAction", "dropLocateMove", "validateHistoryTermEdit", "editEffectiveTerms", "changeTerms", "remapFindEdit"},
+	"history_terms.go:filterTermChange":                    {"editEffectiveTerms", "changeTerms", "resolveFindTerms", "appendHistoryTerms"},
+	"history_terms.go:editEffectiveTerms":                  {"applyTermEdit"},
+	"history_terms.go:applyTermEdit":                       {"parseHistoryExpression", "appendHistoryTerms", "changeTerms"},
+	"history_terms.go:changeTerms":                         {"termIndex", "replacementTerm", "changeGroup", "deleteTerms", "ValidateTerms"},
+	"history_terms.go:historyFindDraftTerms":               {"replacementTerm", "appendHistoryTerms"},
+
 	"list_find.go:findInHistoryList":                     {"completeLocate"},
-	"cli_ui_find.go:cliUIFindView":                       {"historyLocate", "position"},
+	"cli_local.go:prepareLocalRequest":                   {"cliAccess", "cliFindGuard", "cliViewToken"},
+	"cli_find_guard.go:cliFindGuard":                     {"cliUIFindAvailability", "historyOwner", "pageMountScene", "historyListProjection", "activeHistoryFind", "historyLocate", "cliHistoryFindToken", "todoFindProjection"},
+	"cli_find_guard.go:cliHistoryFindToken":              {"historyInputSnapshot", "navigationQueryToken", "cliFilterStatus", "historyBackgroundGeneration"},
+	"cli_ui_find.go:cliUIFindView":                       {"cliFindGuard", "findInHistoryList", "position"},
+	"cli_ui_find.go:cliUIFind":                           {"cliFindGuard", "cliListSearchInputPending", "ExecuteUICommand"},
+	"history_background.go:advanceHistoryWorkers":        {"historyBackgroundGeneration"},
 	"cli_ui_find.go:cliSearchResponse":                   {"historyLocate"},
 	"cli_history_search.go:cliHistorySearch":             {"historyLocate"},
 	"comparison_endpoints.go:comparisonListCommit":       {"displayedHistory"},
@@ -109,6 +125,12 @@ func auditReadingFunc(name string, fn *ast.FuncDecl) []string {
 	ast.Inspect(fn.Body, func(n ast.Node) bool {
 		switch x := n.(type) {
 		case *ast.SelectorExpr:
+			if name == "cli_find_guard.go" || name == "cli_ui_find.go" {
+				switch x.Sel.Name {
+				case "cliViewToken", "fileBodyScene", "fileBodyDocumentIdentity", "displayedReading", "detailJob", "fileJob", "selectionPending", "currentPath", "preview", "treeProjection":
+					bad = append(bad, "list search depends on reader state: "+x.Sel.Name)
+				}
+			}
 			if x.Sel.Name == "scan" && name != "history_locate.go" && name != "history_scan.go" && key != "history_background.go:stopHistoryWorkers" {
 				bad = append(bad, "reads or changes the history scan outside its owner")
 			}
@@ -146,6 +168,10 @@ func auditReadingFunc(name string, fn *ast.FuncDecl) []string {
 					continue
 				}
 				switch sel.Sel.Name {
+				case "Or", "Exclude", "Open", "Close":
+					if name == "cli_history_search.go" || name == "cli_ui_find.go" {
+						bad = append(bad, "changes a term in the CLI adapter")
+					}
 				case "readingTarget", "singlePath":
 					if name != "reading_model.go" && name != "reading_load.go" {
 						bad = append(bad, "writes reading scope outside model")
@@ -161,8 +187,11 @@ func auditReadingFunc(name string, fn *ast.FuncDecl) []string {
 			}
 			switch key {
 			case "cli_history_search.go:cliHistoryCommand":
-				if method == "historyLocate" || method == "checkAction" {
+				switch method {
+				case "historyLocate", "checkAction":
 					bad = append(bad, "duplicates history.find admission in the CLI adapter")
+				case "Terms", "resolveFindTerms", "termIndex", "changeTerms", "editEffectiveTerms", "formatExpression", "parseHistoryExpression":
+					bad = append(bad, "edits or serializes terms before command admission")
 				}
 			case "cli_ui_show.go:readCLIShow", "navigator_recent_typed.go:readRecentTypedPage", "result_navigation.go:openMatchedFile":
 				switch method {
@@ -240,9 +269,15 @@ func TestReadingArchitectureRejectsBypasses(t *testing.T) {
 		{"object_git.go", `func planObjectGit(){main.appliedHistoryRange().detached();_ = main.included}`},
 		{"file_list.go", `func target(){fileSource();_ = p.preview}`},
 		{"cli_ui_state.go", `func cliUIState(){a.displayedFiles(s,p);_ = p.currentPath}`},
-		{"cli_ui_find.go", `func cliUIFindView(){p.historyLocate();r.position(id);_ = p.scan.failure}`},
+		{"cli_ui_find.go", `func cliUIFindView(){a.cliFindGuard();p.findInHistoryList();r.position(id);_ = p.scan.failure}`},
+		{"cli_ui_find.go", `func cliUIFind(){a.cliFindGuard();a.cliListSearchInputPending();a.ExecuteUICommand();a.cliViewToken(s,p)}`},
+		{"cli_find_guard.go", `func token(){_ = p.detailJob.busy}`},
+		{"cli_local.go", `func prepareLocalRequest(){a.cliAccess();a.cliViewToken(s,p);a.cliUIFindView()}`},
 		{"history_search_bar.go", `func historySearchBar(){_ = f.page.scan.stopped}`},
 		{"cli_history_search.go", `func cliHistoryCommand(){if p.historyLocate().action != "retry" { return }}`},
+		{"cli_history_search.go", `func cliHistoryCommand(){args.Query = uiText(formatExpression(p.query.Terms()))}`},
+		{"cli_history_search.go", `func editTerms(){ts[i].Or = true}`},
+		{"history_terms.go", `func applyTermEdit(){parseHistoryExpression(); appendHistoryTerms(); terms[i].Or = true}`},
 		{"history_scan.go", `func advanceHistoryScan(){MatchTerms();locateMembership();ownsLocateScan();checkAction();listFindStep();applyLocateMove()}`},
 		{"another.go", `func other(){newPage(r,title,"compare")}`},
 		{"another.go", `func other(){p.singlePath,p.side=name,1}`},
