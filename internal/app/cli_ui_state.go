@@ -117,12 +117,7 @@ func (a *App) cliUIState(req automation.Request, r automation.UIRequest, g cliSc
 		v.Displayed = &target
 	}
 	if p.kind != "todo" {
-		file := p.currentPath
-		if detailTargetPending(p) {
-			file = ""
-		} else if p.fileJob.busy {
-			file = a.cliPendingFile(p)
-		}
+		file := a.displayedFiles(s, p).selected
 		v.Selected = &cliUIViewTarget{Kind: "file", Path: file, Commit: p.commit.OID, Old: p.comparison.Old, New: p.comparison.New, Scope: p.scope}
 	}
 	if p.kind == "todo" && a.collaboration.store != nil {
@@ -400,13 +395,4 @@ func cliSelectionReference(p *page, span cliSelectionSpan) (sourceread.Reference
 func cliMarkNumber(value string) uint64 {
 	n, _ := strconv.ParseUint(value, 10, 64)
 	return n
-}
-
-func (a *App) cliPendingFile(p *page) string {
-	for i := len(a.commands.order) - 1; i >= 0; i-- {
-		if e := a.commands.executions[a.commands.order[i]]; e != nil && e.file != nil && e.file.page == p && e.kernel.running() {
-			return e.file.path
-		}
-	}
-	return p.restoreFile
 }

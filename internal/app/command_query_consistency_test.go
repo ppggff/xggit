@@ -2,7 +2,6 @@ package app
 
 import (
 	"encoding/json"
-	"os"
 	"slices"
 	"testing"
 	"time"
@@ -119,17 +118,6 @@ func queryCheckpoint(p *page) string {
 	v := capturePage(p)
 	slices.Sort(v.OpenDirs)
 	return preferenceKey(v)
-}
-
-// These named comparisons describe unresolved product semantics, not an
-// alternative implementation. A fix makes the subtest pass automatically.
-// Other differences (wrong path, version, status, etc.) always fail.
-func knownQueryDifference(t *testing.T, detail string) {
-	t.Helper()
-	if os.Getenv("XGGIT_STRICT_UI_CLI") == "1" {
-		t.Fatal(detail)
-	}
-	t.Skipf("%s (see docs/command-query-audit.md, XGGIT_STRICT_UI_CLI=1)", detail)
 }
 
 func TestCommandQueryHistorySelection(t *testing.T) {
@@ -279,9 +267,6 @@ func TestCommandQueryReferenceScope(t *testing.T) {
 				t.Fatal("read-only Git query mutated the page")
 			}
 			t.Run("read", func(t *testing.T) {
-				if outcome != "completed" && slices.Equal(list, only) && slices.Equal(latest, only) {
-					knownQueryDifference(t, "history list and read latest use an unapplied branch while the table and locate still use all refs")
-				}
 				if !slices.Equal(list, want) || !slices.Equal(latest, want[:1]) {
 					t.Fatal("unexpected inherited scope", list, latest)
 				}
@@ -292,9 +277,6 @@ func TestCommandQueryReferenceScope(t *testing.T) {
 				t.Fatal("opening latest changed the applied reference mode or detached its index", after)
 			}
 			t.Run("open", func(t *testing.T) {
-				if outcome != "completed" && p.commit.OID == only[0] && slices.Equal(p.historyIndex.IDs(), only) {
-					knownQueryDifference(t, "opening latest publishes the unapplied branch despite the retained all-refs filter")
-				}
 				if p.commit.OID != want[0] || !slices.Equal(p.historyIndex.IDs(), want) {
 					t.Fatal("latest disagrees with the applied history")
 				}

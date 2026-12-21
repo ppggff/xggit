@@ -84,16 +84,10 @@ func (p *page) sortFileTree() {
 	}
 }
 
-func (p *page) visibleFileCount() int {
-	if p.fileMap != nil {
-		return len(p.fileMap)
-	}
-	return len(p.files)
-}
-
 // Keep list and next/previous in the same order. Collapsed folders still
 // contribute their loaded files, just as they do in the original file list.
-func (p *page) orderedFiles() iter.Seq[gitread.File] {
+func (list fileList) orderedFiles() iter.Seq[gitread.File] {
+	p := list.page
 	if p.fileMap == nil {
 		return slices.Values(p.files)
 	}
@@ -115,14 +109,14 @@ func (p *page) orderedFiles() iter.Seq[gitread.File] {
 	}
 }
 
-func (p *page) adjacentFile(previous bool) (string, string) {
+func (list fileList) adjacent(previous bool) (string, string) {
 	last := ""
-	found := p.currentPath == ""
-	for f := range p.orderedFiles() {
+	found := list.selected == ""
+	for f := range list.orderedFiles() {
 		if found && !previous {
 			return f.Path, ""
 		}
-		if f.Path == p.currentPath {
+		if f.Path == list.selected {
 			if previous {
 				if last == "" {
 					return "", "end_of_list"
@@ -133,7 +127,7 @@ func (p *page) adjacentFile(previous bool) (string, string) {
 		}
 		last = f.Path
 	}
-	if previous && p.currentPath == "" {
+	if previous && list.selected == "" {
 		return last, ""
 	}
 	if found && last != "" {

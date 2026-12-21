@@ -491,19 +491,13 @@ func navigationContextChanged(p *page, v visit) bool {
 	if !reflect.DeepEqual(filterQuery(p.query), filterQuery(v.query)) || !reflect.DeepEqual(p.query.Exact, v.query.Exact) {
 		return true
 	}
-	if !p.dynamicReferences() {
+	current := p.appliedHistoryRange()
+	if !current.dynamic() {
 		return !reflect.DeepEqual(p.query.Tips, v.query.Tips)
 	}
 	if v.saved == nil {
 		return false
 	}
-	current := cloneFilterState(p.appliedFilter)
-	if current == nil {
-		current = &filterState{ReferenceMode: p.referenceMode, Included: p.included, Hidden: p.hidden}
-	}
-	old := v.saved.AppliedFilter
-	if old == nil {
-		old = &filterState{ReferenceMode: v.saved.ReferenceMode, Included: v.saved.Included, Hidden: v.saved.Hidden}
-	}
-	return current.ReferenceMode != old.ReferenceMode || !reflect.DeepEqual(current.Included, old.Included) || !reflect.DeepEqual(current.Hidden, old.Hidden)
+	old := p.savedHistoryRange(v.saved)
+	return current.mode != old.mode || !maps.Equal(current.included, old.included) || !maps.Equal(current.hidden, old.hidden)
 }

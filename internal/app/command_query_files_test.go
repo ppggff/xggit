@@ -162,9 +162,6 @@ func TestCommandQueryFileSelection(t *testing.T) {
 			}
 		}
 		path := pending["files"].(map[string]any)["path"]
-		if slices.Equal(selected, []string{"README.md"}) && path == "README.md" {
-			knownQueryDifference(t, "UI and selectedTarget select other.txt while files.path and the selected CLI row still name README.md")
-		}
 		if !slices.Equal(selected, []string{"other.txt"}) || path != "other.txt" {
 			t.Fatal("pending row selection", selected, path)
 		}
@@ -222,9 +219,6 @@ func TestCommandQueryFileRowIdentity(t *testing.T) {
 		t.Fatal("wrong displayed source", display, source)
 	}
 	t.Run("change-address", func(t *testing.T) {
-		if source["address"] == display {
-			knownQueryDifference(t, "switching the viewer to source also changes the selected change-list item from a patch to a blob")
-		}
 		if source["address"] != change["address"] {
 			t.Fatal("wrong patch identity", source)
 		}
@@ -239,9 +233,6 @@ func TestCommandQueryFileRowIdentity(t *testing.T) {
 		t.Fatal("expected modified file and a fixed tree blob", node.Status, tree)
 	}
 	t.Run("tree-status", func(t *testing.T) {
-		if tree["status"] == "" {
-			knownQueryDifference(t, "the tree marks other.txt as modified (M), the CLI tree item has an empty status")
-		}
 		if tree["status"] != "M" {
 			t.Fatal("wrong file status", tree)
 		}

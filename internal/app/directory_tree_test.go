@@ -138,8 +138,7 @@ func TestHistoryRefreshPreservesDirectoryReadingIntent(t *testing.T) {
 	p.wholeTree = true
 	p.flatFiles = true
 	p.openDirs.Add("src")
-	s := &session{repo: p.repo, pages: workspacenav.Of(p)}
-	prepareHistoryRefresh(s, p)
+	prepareHistoryRefresh(p)
 	if p.restoreDetail == nil {
 		t.Fatal("refresh discarded detail")
 	}

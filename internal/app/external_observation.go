@@ -345,16 +345,10 @@ func (a *App) readExternalPage(s *session, p *page) {
 		p.repo = s.repo
 	}
 	if hasHistory(p) {
-		if p.dynamicReferences() {
-			saved.Query.Tips = s.tips(p)
-		}
 		q := restoreHistoryQuery(s, p, saved, a.historyBatchSize())
 		plan := &historyReadPlan{owner: s, page: p, repo: p.repo, guard: a.liveOpenPageGuard(s, p), saved: &saved,
 			read:       historyread.WindowRequest{Query: q, All: a.prefs.HistoryBatch == 0, RestoreCount: saved.LoadedCount, AutoLimit: a.prefs.AutoHistoryLimit, Folds: maps.Clone(p.folds), Anchors: append(append([]string{saved.TopCommit, saved.Commit}, saved.Selected...), externalHistoryBoundary(p)...)},
-			selectedID: p.commit.OID, restoredCommit: p.commit, requestedFilter: currentFilter(s, p)}
-		if p.appliedFilter != nil {
-			plan.requestedFilter = *cloneFilterState(p.appliedFilter)
-		}
+			selectedID: p.commit.OID, restoredCommit: p.commit, requestedFilter: p.historyBaseline(s)}
 		plan.snapshot, plan.resources = true, resources
 		plan.external = &externalPageRead{display: a.externalDisplay(), key: externalPageKey(s, p)}
 		a.beginHistoryRead(plan, nil)

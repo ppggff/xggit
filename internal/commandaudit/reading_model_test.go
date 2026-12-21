@@ -18,10 +18,9 @@ var readingEdges = map[string][]string{
 	"reading_model.go:readingOnSide":                     {"automationDiffSource"},
 	"cli_marks.go:cliMarkTarget":                         {"readingOnSide"},
 	"cli_ui_state.go:cliSelectionReference":              {"readingOnSide"},
-	"object_ui.go:objectUI":                              {"displayedReading", "fixedAddress", "displayedHistory", "adjacent", "objectHistoryList", "submitObject"},
+	"object_ui.go:objectUI":                              {"displayedReading", "fixedAddress", "displayedHistory", "adjacent", "objectHistoryList", "submitObject", "displayedFiles", "orderedFiles", "selection", "row", "target"},
 	"object_ui.go:objectBody":                            {"readingOnSide", "fixedAddress"},
 	"object_ui.go:objectViewport":                        {"readingOnSide"},
-	"object_reading.go:objectFileAddress":                {"fixedAddress", "fixedDiffAddress"},
 	"object_reading.go:fixedAddress":                     {"fixedDiffAddress"},
 	"history_table.go:displayedHistory":                  {"historyListProjection", "findInHistoryList", "filteredHistoryList", "historyGraphCursor"},
 	"history_projection.go:projectHistory":               {"displayedHistory", "deferLocateHighlights", "WithLocate", "scanMatches"},
@@ -71,6 +70,20 @@ var readingEdges = map[string][]string{
 	"fixed_file_commands.go:fixedFileFence":              {"current"},
 	"cli_ui_show.go:cliShowCurrent":                      {"current"},
 	"automation_context.go:automationDiffSource":         {"DiffSource"},
+
+	// File rows and the applied history range must agree across adapters.
+	"file_list.go:displayedFiles":                          {"fileList", "fileRequestState", "detailTargetPending"},
+	"file_list.go:target":                                  {"fileSource"},
+	"file_sort.go:adjacent":                                {"orderedFiles"},
+	"filetree_projection.go:projectFileTree":               {"displayedFiles", "projectFileTreeRows"},
+	"filetree_projection.go:projectFileTreeRows":           {"row"},
+	"cli_ui_state.go:cliUIState":                           {"displayedFiles"},
+	"object_git.go:planObjectGit":                          {"appliedHistoryRange", "detached"},
+	"object_git.go:read":                                   {"refreshed"},
+	"history_location_execution.go:applyHistoryLocation":   {"appliedHistoryRange", "refreshed", "detached"},
+	"history_location_execution.go:publishHistoryLocation": {"historyRefsVersion", "sameReadRepository", "installPageMetadata", "installHistoryRange"},
+	"history_read_result.go:installHistoryResult":          {"installHistoryRange"},
+	"restore.go:restoreHistoryQuery":                       {"savedHistoryRange", "resolve"},
 }
 
 func auditReadingFunc(name string, fn *ast.FuncDecl) []string {
@@ -80,6 +93,21 @@ func auditReadingFunc(name string, fn *ast.FuncDecl) []string {
 	ast.Inspect(fn.Body, func(n ast.Node) bool {
 		switch x := n.(type) {
 		case *ast.SelectorExpr:
+			switch key {
+			case "object_git.go:planObjectGit", "history_location_execution.go:applyHistoryLocation":
+				if x.Sel.Name == "included" || x.Sel.Name == "hidden" || x.Sel.Name == "referenceMode" {
+					bad = append(bad, "inherits uncommitted reference inputs")
+				}
+			case "file_list.go:target":
+				switch x.Sel.Name {
+				case "currentPath", "preview", "sourcePath", "sourceRev", "selected", "displayedReading":
+					bad = append(bad, "file identity depends on the active reader or selection")
+				}
+			case "object_ui.go:objectUI", "cli_ui_state.go:cliUIState", "filetree_projection.go:projectFileTree":
+				if callName(x.X) == "p" && x.Sel.Name == "currentPath" {
+					bad = append(bad, "reads installed file instead of the current list highlight")
+				}
+			}
 			if key == "object_ui.go:objectUI" || name == "object_history.go" {
 				switch x.Sel.Name {
 				case "graph", "row", "selected":
@@ -185,7 +213,10 @@ func TestReadingArchitecture(t *testing.T) {
 func TestReadingArchitectureRejectsBypasses(t *testing.T) {
 	for _, c := range []struct{ file, source string }{
 		{"object_history.go", `func objectHistory(){ _ = p.graph.Rows }`},
-		{"object_ui.go", `func objectBody(){p.readingOnSide("old");objectFileAddress(repo,p,path)}`},
+		{"object_ui.go", `func objectBody(){p.readingOnSide("old")}`},
+		{"object_git.go", `func planObjectGit(){main.appliedHistoryRange().detached();_ = main.included}`},
+		{"file_list.go", `func target(){fileSource();_ = p.preview}`},
+		{"cli_ui_state.go", `func cliUIState(){a.displayedFiles(s,p);_ = p.currentPath}`},
 		{"another.go", `func other(){newPage(r,title,"compare")}`},
 		{"another.go", `func other(){p.singlePath,p.side=name,1}`},
 		{"cli_ui_show.go", `func readCLIShow(){v.prepare();repo.ChangedPaths(ctx,c)}`},

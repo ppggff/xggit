@@ -115,6 +115,12 @@ func validateReadingConfiguration(id string, args uiCommandArgs, s *session, p *
 
 func (a *App) applyReadingConfiguration(v *readLifecycleIntent) error {
 	s, p, args := v.owner, v.origin, v.args
+	if v.id == "history.order" {
+		// The order is part of the index identity. Publish both together
+		// after Git succeeds, leaving the current window usable on failure.
+		a.history(s, p, false)
+		return nil
+	}
 	if v.id == "comparison.swap" {
 		if err := validateReadingConfiguration(v.id, args, s, p); err != nil {
 			return err
@@ -127,9 +133,6 @@ func (a *App) applyReadingConfiguration(v *readLifecycleIntent) error {
 	old, next := readingConfiguration(p), readingConfiguration(p)
 	if v.id == "comparison.swap" {
 		next.Comparison.Old, next.Comparison.New = old.Comparison.New, old.Comparison.Old
-	}
-	if v.id == "history.order" {
-		next.Order = args.Sort
 	}
 	if v.id == "comparison.configure" {
 		if args.Scope != "" {
@@ -157,8 +160,6 @@ func (a *App) applyReadingConfiguration(v *readLifecycleIntent) error {
 	}
 	if !a.publishReadLifecycle(a.commands.active, "reading.configuration.applied", before, after, func() {
 		switch v.id {
-		case "history.order":
-			p.query.Order = next.Order
 		case "history.condition.remove":
 			if args.Target == "all" {
 				for _, c := range historyConditions(s, p) {
@@ -181,13 +182,6 @@ func (a *App) applyReadingConfiguration(v *readLifecycleIntent) error {
 	}
 	if v.id == "comparison.configure" || v.id == "comparison.swap" {
 		a.readCommandDetail(a.commands.active, p)
-	} else if v.id == "history.order" {
-		q := cloneUIQuery(p.query)
-		q.Skip, q.Limit = 0, a.historyBatchSize()
-		if p.dynamicReferences() {
-			q.Tips = s.tips(p)
-		}
-		a.historyMode(s, p, false, a.prefs.HistoryBatch == 0, q)
 	} else {
 		a.history(s, p, false)
 	}

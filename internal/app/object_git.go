@@ -13,16 +13,14 @@ import (
 )
 
 type objectGitPlan struct {
-	request          automation.ObjectRequest
-	target           address.Address
-	repo             objectRepo
-	binding          cliSourceBinding
-	runner           *gitread.Binding
-	view             string
-	source, root     *sourceread.Reference
-	query            gitread.Query
-	included, hidden map[string]bool
-	mode             string
+	request      automation.ObjectRequest
+	target       address.Address
+	repo         objectRepo
+	binding      cliSourceBinding
+	runner       *gitread.Binding
+	view         string
+	source, root *sourceread.Reference
+	history      historyRange
 }
 
 func gitAddress(repo objectRepo, path string) address.Address {
@@ -50,24 +48,16 @@ func (a *App) planObjectGit(r automation.ObjectRequest, t address.Address, repo 
 	p := &objectGitPlan{request: r, target: t, repo: repo, binding: b, runner: runner}
 	if s := repo.session; s != nil && s.current() != nil {
 		p.view = a.cliViewToken(s, s.current())
-		if t.Path == "commits" && t.Get("unfiltered") == "" && s.pages.Len() > 0 {
-			main := s.pages.At(0)
-			p.query = cloneUIQuery(main.query)
-			p.mode = main.referenceMode
-			p.included = cloneBools(main.included)
-			p.hidden = cloneBools(main.hidden)
+	}
+	if t.Path == "commits" {
+		p.history = historyRange{mode: "all"}
+		if s := repo.session; t.Get("unfiltered") == "" && s != nil && s.pages.Len() > 0 {
+			p.history = s.pages.At(0).appliedHistoryRange().detached()
 		}
 	}
 	// Only immutable metadata crosses to Git workers.
 	p.repo.session = nil
 	return p, automation.Response{}
-}
-func cloneBools(m map[string]bool) map[string]bool {
-	v := map[string]bool{}
-	for k, b := range m {
-		v[k] = b
-	}
-	return v
 }
 func (p *objectGitPlan) read(ctx context.Context) (objectData, error) {
 	ctx = gitread.WithBinding(ctx, p.runner)
@@ -156,14 +146,10 @@ func (p *objectGitPlan) read(ctx context.Context) (objectData, error) {
 		}
 		data["items"] = rows[i:j]
 	case "commits":
-		q := p.query
-		q.Skip = 0
-		refs, trees, _, e := repo.ReadMetadata(ctx)
+		q, _, e := p.history.refreshed(ctx, repo)
 		if e != nil {
 			return nil, e
 		}
-		tmp := session{refs: refs, worktrees: trees}
-		q.Tips = tmp.referenceTips(repo, p.mode, p.included, p.hidden)
 		if t.Get("ref") != "" {
 			oid, e := resolve(t.Get("ref"))
 			if e != nil {

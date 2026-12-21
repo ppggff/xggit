@@ -40,7 +40,7 @@ func TestObjectFileListPages(t *testing.T) {
 	check := func(target string, size int) {
 		t.Helper()
 		var want, got, selected []string
-		for f := range p.orderedFiles() {
+		for f := range p.fileList().orderedFiles() {
 			want = append(want, f.Path)
 		}
 		cursor := ""

@@ -31,17 +31,17 @@ func TestFileSortSiblingsAndFolds(t *testing.T) {
 	p.buildTree()
 	check([]string{"z/sub", "a", "C.txt", "b.txt"}, []string{"a/Z/sub", "a/b.txt", "a/A.txt"})
 	var paths []string
-	for f := range p.orderedFiles() {
+	for f := range p.fileList().orderedFiles() {
 		paths = append(paths, f.Path)
 	}
 	if !slices.Equal(paths, []string{"z/sub/file.txt", "a/Z/sub/f.txt", "a/b.txt", "a/A.txt", "C.txt", "b.txt"}) {
 		t.Fatal(paths)
 	}
 	p.currentPath = "a/Z/sub/f.txt"
-	if prev, _ := p.adjacentFile(true); prev != "z/sub/file.txt" {
+	if prev, _ := p.fileList().adjacent(true); prev != "z/sub/file.txt" {
 		t.Fatal(prev)
 	}
-	if next, _ := p.adjacentFile(false); next != "a/b.txt" {
+	if next, _ := p.fileList().adjacent(false); next != "a/b.txt" {
 		t.Fatal(next)
 	}
 	p.fileFilter = "txt"
@@ -153,7 +153,7 @@ func TestDefaultFileOrderFollowsLazyTree(t *testing.T) {
 	check := func() {
 		t.Helper()
 		var paths []string
-		for file := range p.orderedFiles() {
+		for file := range p.fileList().orderedFiles() {
 			paths = append(paths, file.Path)
 		}
 		if !slices.Equal(paths, []string{"README.md", child, "linked", "other.txt"}) || !slices.Equal(original, p.files) {
@@ -168,7 +168,7 @@ func TestDefaultFileOrderFollowsLazyTree(t *testing.T) {
 		t.Fatal(n, root, tt.Texts())
 	}
 	readRun(t, a, wait, "file.select", uiCommandArgs{Path: child})
-	if next, reason := p.adjacentFile(false); next != "linked" || reason != "" {
+	if next, reason := p.fileList().adjacent(false); next != "linked" || reason != "" {
 		t.Fatal(next, reason)
 	}
 	readRun(t, a, wait, "files.sort", uiCommandArgs{Sort: "name"})
@@ -179,7 +179,7 @@ func TestDefaultFileOrderFollowsLazyTree(t *testing.T) {
 		t.Fatal(p.currentPath)
 	}
 	readRun(t, a, wait, "file.select", uiCommandArgs{Path: "linked"})
-	if prev, reason := p.adjacentFile(true); prev != child || reason != "" {
+	if prev, reason := p.fileList().adjacent(true); prev != child || reason != "" {
 		t.Fatal(prev, reason)
 	}
 }
@@ -196,7 +196,7 @@ func TestChangedFileAndDirectorySharePath(t *testing.T) {
 				p.flatFiles, p.fileSort, p.filesFoldersFirst = flat, order, first
 				p.buildTree()
 				var got []string
-				for f := range p.orderedFiles() {
+				for f := range p.fileList().orderedFiles() {
 					got = append(got, f.Path)
 				}
 				if !slices.Equal(slices.Sorted(slices.Values(got)), slices.Sorted(slices.Values(paths))) {
@@ -204,10 +204,10 @@ func TestChangedFileAndDirectorySharePath(t *testing.T) {
 				}
 				for i, name := range got {
 					p.currentPath = name
-					if next, code := p.adjacentFile(false); i+1 < len(got) && (next != got[i+1] || code != "") {
+					if next, code := p.fileList().adjacent(false); i+1 < len(got) && (next != got[i+1] || code != "") {
 						t.Fatal(name, next, code)
 					}
-					if prev, code := p.adjacentFile(true); i > 0 && (prev != got[i-1] || code != "") {
+					if prev, code := p.fileList().adjacent(true); i > 0 && (prev != got[i-1] || code != "") {
 						t.Fatal(name, prev, code)
 					}
 				}
@@ -216,12 +216,12 @@ func TestChangedFileAndDirectorySharePath(t *testing.T) {
 	}
 	p.flatFiles, p.fileFilter = false, "base/dir"
 	p.buildTree()
-	if !p.openDirs.Has("base/dir") || len(slices.Collect(p.orderedFiles())) != 2 {
+	if !p.openDirs.Has("base/dir") || len(slices.Collect(p.fileList().orderedFiles())) != 2 {
 		t.Fatal("filter lost directory or file")
 	}
 	p.fileFilter = ""
 	p.buildTree()
-	if p.openDirs.Has("base/dir") || len(slices.Collect(p.orderedFiles())) != len(paths) {
+	if p.openDirs.Has("base/dir") || len(slices.Collect(p.fileList().orderedFiles())) != len(paths) {
 		t.Fatal("clearing filter lost rows or changed expansion")
 	}
 }

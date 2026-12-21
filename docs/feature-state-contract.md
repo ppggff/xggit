@@ -2,11 +2,21 @@
 
 ## 界面和 CLI 的共同观察边界
 
-[第一轮审查](command-query-audit.md)记录现有合同与待修差异。本轮不增加交互、设置、默认值、稳定命令或快照字段。单独查询不得创建业务执行、发起任务或替用户提交草稿。CLI 只返回允许公开的字段。验证时按相同仓库、工作树、页面、版本和读取阶段对照。
+[第一轮审查](command-query-audit.md)记录了四类差异及修复结果。单独查询不得创建业务执行、发起任务或替用户提交草稿。CLI 只返回允许公开的字段。验证时按相同仓库、工作树、页面、版本和读取阶段对照。
 
 - 仓库提供引用，历史页分别持有输入与已生效条件。用 `history.scope`、`history.search`、`task.cancel`、`history.latest` 核对 `history.scope.input/applied`、`history.rows/cursor` 和 `appliedQuery`。切文件保留范围，切页按页恢复。重启按已应用条件重建动态范围，固定版本仍读原范围，不重放筛选或跳转。
 - 页内定位默认关闭。`history.find` 的当前命中与 `history.select` 的选择分别观察。核对 `search.locate`、`find`、行高亮和 `selectedTarget`。重启重新计算命中，不恢复扫描任务，不自动向前或向后移动。
-- 文件栏模式、排列与选择属于页面，正文和阅读位置属于当前文件。用 `detail.mode`、`files.sort`、`file.select`、`file.view` 核对 `fileRequest`、`files`、`selectedTarget`、`displayedTarget` 和行地址。切页或切文件时按原目标交付，重启只恢复已保存的阅读目标和位置。等待中的选择、视图令牌、分页游标和派生地址不保存。待定的 `files.path` 语义见[文件选择对照](command-query-audit.md#4-读取期间同一次响应给出两种选择)。
+- 文件栏模式、排列与选择属于页面，正文和阅读位置属于当前文件。用 `detail.mode`、`files.sort`、`file.select`、`file.view` 核对 `fileRequest`、`files`、`selectedTarget`、`displayedTarget` 和行地址。切页或切文件时按原目标交付，重启只恢复已保存的阅读目标和位置。等待中的选择、视图令牌、分页游标和派生地址不保存。
+
+### 已生效的历史范围与文件选择
+
+主历史默认包含全部引用。页面的引用输入可先变化，读取成功后才一起安装查询、索引和生效条件。取消或失败保留原列表，`page.query.retry` 可重试尚未被替代的请求。`history.order` 的顺序和成功回执也在读取成功后生效。`history.load` 续用已安装的索引。
+
+刷新、重启、默认 `history list` 和 `history.latest` 按已生效的引用名重新解析分支，允许读到外部新增的提交。只读查询保留现场。打开首条或自动化 `history.locate` 在主历史内成功落位时，同步更新本次读取发现的引用和工作树信息。用 `history.location.applied` 的 `lifecycle` 核对变化时的 HEAD 和引用数量，同时核对引用徽标和有序提交 ID。检测过期交付的引用版本属于本次请求，重启不保留。
+
+同一文件列表内，`file.select` 被接受后，界面高亮、CLI 的 `files.path`、`items[].selected`、`selectedTarget.path` 与 `xggit://ui/current/files/selection` 跟随本次选择。内部页状态的 `fileRequest` 给出请求和阶段，`file`、`displayedTarget` 与存档保留已安装的文件。取消时高亮回到已安装文件，改选后旧请求不能覆盖它。过滤隐藏所选行时保留选择，匹配列表中可以没有选中行。
+
+变更行使用固定比较和清单路径生成补丁地址，文件树行使用版本与文件路径生成源码地址。只叠加同一次比较的状态与统计。`comparison.configure` 改变比较后，旧的树行标记和行数同时失效，新结果就绪时再显示。单独切换源码预览不改变变更行或文件分页游标，阅读目标的 `viewToken` 仍需重新取得。文件栏默认模式、排列和恢复沿用既有规则。两种模型均从原页面状态派生，不增加设置、命令或存档字段，恢复不重放用户动作。
 
 ## 大历史定位的运行时数据
 

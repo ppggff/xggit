@@ -16,7 +16,7 @@ func TestPageIsolationAppliedRefreshKeepsNewScopeIntent(t *testing.T) {
 	p.queryText = "unsubmitted draft"
 	p.failedQuery = &QueryFailure{Kind: "history", Status: "failed", Scope: &filterState{ReferenceMode: "selected", Included: cloneFlags(p.included)}, Error: "fixture failure"}
 	before := captureInputs(p)
-	prepareHistoryRefresh(s, p)
+	prepareHistoryRefresh(p)
 	q := restoreHistoryQuery(s, p, *p.restoreDetail, a.historyBatchSize())
 	context := *p
 	context.referenceMode = applied.ReferenceMode

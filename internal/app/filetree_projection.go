@@ -18,12 +18,18 @@ type fileTreeFrame struct {
 	requests     map[string]UICommandRequest
 }
 
+type fileTreeRowsKey struct {
+	instance             uint64
+	generation, stats    uint64
+	count                int
+	palette              string
+	decorated, showStats bool
+}
+
 type fileTreeRowsProjection struct {
-	instance          uint64
-	palette, widest   string
-	generation, stats uint64
-	count             int
-	model             filetreeview.Snapshot
+	fileTreeRowsKey
+	widest string
+	model  filetreeview.Snapshot
 }
 
 func (a *App) fileTreeScene(s *session, p *page) string {
@@ -53,11 +59,8 @@ func (a *App) projectFileTree(c *ui.Context, s *session, p *page) fileTreeFrame 
 	f := fileTreeFrame{owner: s, page: p, guard: guard, scene: a.fileTreeScene(s, p), locale: c.Locale(), requests: map[string]UICommandRequest{}}
 	f.token = a.fileTreeFrameToken(s, p)
 	text := func(key string) string { return tr(c, key) }
-	path := p.currentPath
-	if pending := a.fileRequestState(s, p); pending != nil && pending.Status == "accepted" {
-		path = pending.Path
-	}
-	path = p.fileRowKey(path)
+	list := a.displayedFiles(s, p)
+	path := p.fileRowKey(list.selected)
 	v := filetreeview.Values{NoRowHover: a.prefs.noListHover("files"), Scene: f.scene, Token: f.token, TargetKey: preferenceKey([]any{f.scene, p.repo.Location(), p.comparison, p.mode, p.side, p.scope, p.fileSort, p.filesFoldersFirst}), SelectionToken: path, CurrentPath: path, Loading: p.loadingSnapshot, Directory: p.directory != nil, TreeMode: p.mode == 1, Whole: p.wholeTree, Flat: p.flatFiles, Collapsed: p.treeCollapsed, PendingRestore: p.restore != nil || p.restoreIdentity != nil || p.restoreDetail != nil || p.restoreReading != nil, Expanded: slices.Collect(p.openDirs.All())}
 	slices.Sort(v.Expanded)
 	placeholder := fmt.Sprintf(text("过滤 %d 个文件"), len(p.files))
@@ -129,11 +132,17 @@ func (a *App) projectFileTree(c *ui.Context, s *session, p *page) fileTreeFrame 
 		}
 		return 0
 	})
-	palette := preferenceKey([]any{c.Locale(), c.Theme().Dark, a.displayTheme()})
+	// A comparison can change before its new tree arrives. Invalidate
+	// decorations immediately, even when the loaded paths did not change.
+	rowsKey := fileTreeRowsKey{
+		instance: p.commandInstance, generation: p.treeProjection, stats: p.fileStatsProjection,
+		count: len(p.roots), palette: preferenceKey([]any{c.Locale(), c.Theme().Dark, a.displayTheme()}),
+		decorated: list.changes != nil, showStats: list.showStats,
+	}
 	cached := a.fileTreeRows
-	if cached.instance != p.commandInstance || cached.generation != p.treeProjection || cached.stats != p.fileStatsProjection || cached.count != len(p.roots) || cached.palette != palette {
-		model, widest := a.projectFileTreeRows(c, p)
-		cached = fileTreeRowsProjection{instance: p.commandInstance, palette: palette, widest: widest, generation: p.treeProjection, stats: p.fileStatsProjection, count: len(p.roots), model: model}
+	if cached.fileTreeRowsKey != rowsKey {
+		model, widest := a.projectFileTreeRows(c, list)
+		cached = fileTreeRowsProjection{fileTreeRowsKey: rowsKey, widest: widest, model: model}
 		a.fileTreeRows = cached
 	}
 	v.StatsWidest = cached.widest
@@ -151,7 +160,8 @@ func (a *App) projectFileTree(c *ui.Context, s *session, p *page) fileTreeFrame 
 	return f
 }
 
-func (a *App) projectFileTreeRows(c *ui.Context, p *page) (filetreeview.Snapshot, string) {
+func (a *App) projectFileTreeRows(c *ui.Context, list fileList) (filetreeview.Snapshot, string) {
+	p := list.page
 	widest := "+0−0"
 	nodes := make([]filetreeview.Node, 0, len(p.fileMap)+len(p.children))
 	for _, key := range fileTreeNodeKeys(p) {
@@ -160,18 +170,8 @@ func (a *App) projectFileTreeRows(c *ui.Context, p *page) (filetreeview.Snapshot
 		node := filetreeview.Node{Key: key, Label: p.treeLabels[key], Tooltip: path, Folder: folder, Children: children, Icon: "folder"}
 		if file, ok := p.fileMap[path]; ok && !folder {
 			node.PathHint = p.pathHints[path]
-			// Decorate directory rows without changing the source-file identity
-			// used by reads, version navigation and copy menus.
-			if p.mode == 1 && p.directory != nil && p.directory.comparison == p.comparison {
-				if change, exists := p.directory.changes[path]; exists {
-					file.Status, file.Stats = change.Status, change.Stats
-				}
-				node.ShowStats = p.directory.statisticsError != ""
-			}
-
-			if p.mode == 1 && p.directory == nil {
-				node.ShowStats = p.fileStatisticsError != ""
-			}
+			file = list.row(file)
+			node.ShowStats = list.showStats
 			node.Icon = fileIconName(path)
 			status := file.Status
 			if file.Mode == "160000" {

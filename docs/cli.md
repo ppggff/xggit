@@ -76,7 +76,9 @@ Quote addresses in the shell and percent-encode special characters inside path s
 
 `history latest` selects the first commit in the refreshed, filtered main history. `history head` locates the worktree HEAD, which may fall outside those filters. `history` returns to main history and `page top` scrolls. `compare OLD NEW` opens a comparison. Use `file next` or `file prev` to step through files.
 
-For a fixed diff, pass the `relations.displayed` address from `ui state --json` to `open URI` to return to the same side. Its path identifies the change row. The active side's actual filename is in `displayedTarget.path`. Use `file list` in the changes pane for patch addresses.
+After a failed or canceled branch change, `history list`, `read xggit://ui/history/latest` and `history latest` inherit the last applied references. The first two are read-only. The last selects a commit. On the main history tab, compare `history.scope.input` and `history.scope.applied` in `ui state --include history --json`. If a branch has advanced, the new read can include commits beyond the loaded window. Use `history list --ref REV` to override the starting point.
+
+For a fixed diff, pass the `relations.displayed` address from `ui state --json` to `open URI` to return to the same side. Its path identifies the change row. The active side's actual filename is in `displayedTarget.path`. Use `file list` in the changes pane for patch addresses. Switching to source preview keeps the row's patch address while `relations.displayed` points to the source.
 
 In a file tree at a fixed revision, `read xggit://ui/current/files` returns stable `blob` addresses, including for unchanged files. Selecting a file keeps its address. The text reader does not follow symlinks. After switching diff sides or loading more directories, read the current view again and use its fresh `viewToken` for `--if-view` when opening a target or moving to an adjacent file.
 
@@ -89,6 +91,8 @@ For a renamed file with edits, `selectedTarget.path` identifies the list entry. 
 Opening a verified source line for a pure rename or file mode change jumps to that line in the selected side's source preview. The comparison stays open, and `displayedTarget.kind` reports `source`.
 
 `ui state --include files` reports `sort` (`default`, `name`, or `name-desc`), `foldersFirst`, `layout`, and `filter`. In every sort mode, including the default, `file list`, `file next`, and `file prev` follow the file pane order. The list includes loaded files matching the filter, even inside collapsed folders. The flat list sorts by full path and ignores the folders-first preference.
+
+During file selection, `files.path`, `selectedTarget.path` and `items[].selected` follow the highlight. While the new file loads, `displayedTarget` still identifies the previous file. If a filter hides the selected row, use `read xggit://ui/current/files/selection` to retrieve it. The current tree's `status` reflects the same comparison as the window. An independent `file list --rev HEAD` omits those comparison markers.
 
 Use `file list --all --json` for the current file pane, or `file list --rev HEAD --all --json` for the version tree. The pane defaults to 50 entries. For manual paging, use `--limit 1` through `--limit 200`, then pass `nextCursor` with `--cursor`. The same options work with `read` on the file pane address. Check `total`, `returned` and `complete`. On `cursor_expired`, discard previous pages and start again. Changing the selection, comparison, layout, sort, filter or loaded files can invalidate the cursor.
 

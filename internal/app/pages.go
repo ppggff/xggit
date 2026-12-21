@@ -8,6 +8,19 @@ import (
 	"xggit/internal/historyread"
 )
 
+// Called inside the original refresh or location commit. The page owns its
+// repository descriptor. Reference and worktree names belong to the session.
+func (s *session) installPageMetadata(p *page, fresh historyread.Repository) {
+	if s.repo.Path == fresh.Repo.Path {
+		s.repo = fresh.Repo
+	}
+	s.refs, s.worktrees, s.stashes = fresh.Refs, fresh.Worktrees, fresh.Stashes
+	for _, page := range s.pages.All() {
+		page.referenceKey = ""
+	}
+	p.repo = fresh.Repo
+}
+
 func (a *App) refreshPage(e *uiCommandExecution, s *session, p *page) {
 	if p.kind == "todo" {
 		p.collaborationIndexEpoch++
@@ -48,7 +61,7 @@ func (a *App) refreshPage(e *uiCommandExecution, s *session, p *page) {
 		if err != nil {
 			return nil, err
 		}
-		fresh, refs, ws, st := prepared.Repo, prepared.Refs, prepared.Worktrees, prepared.Stashes
+		fresh := prepared.Repo
 		return func() {
 			if !a.allowCommentPublication(s, p) {
 				return
@@ -56,16 +69,9 @@ func (a *App) refreshPage(e *uiCommandExecution, s *session, p *page) {
 			a.syncCatalog(fresh)
 			before := a.lifecycleValue(s, p, p.repo, "open")
 			after := a.lifecycleValue(s, p, fresh, "refreshed")
-			after.References, after.Worktrees, after.Stashes = len(refs), len(ws), len(st)
+			after.References, after.Worktrees, after.Stashes = len(prepared.Refs), len(prepared.Worktrees), len(prepared.Stashes)
 			if !a.publishReadLifecycle(a.commands.active, "repository.refreshed", before, after, func() {
-				if s.repo.Path == fresh.Path {
-					s.repo = fresh
-				}
-				s.refs, s.worktrees, s.stashes = refs, ws, st
-				for _, page := range s.pages.All() {
-					page.referenceKey = ""
-				}
-				p.repo = fresh
+				s.installPageMetadata(p, prepared)
 			}) {
 				return
 			}
@@ -74,7 +80,7 @@ func (a *App) refreshPage(e *uiCommandExecution, s *session, p *page) {
 			}
 			switch p.kind {
 			case "history", "file", "revision":
-				prepareHistoryRefresh(s, p)
+				prepareHistoryRefresh(p)
 				a.history(s, p, false)
 			case "tag":
 				a.loadTag(p)
@@ -267,11 +273,8 @@ func refreshesSingleFile(p *page) bool {
 	return p.module != nil || p.kind == "compare" && p.readingTarget.standaloneWorktreeFile(p.currentPath)
 }
 
-// Refresh keeps the reading intent while reindexing against fresh refs.
-func prepareHistoryRefresh(s *session, p *page) {
+// Capture reading intent now. The read plan resolves saved names once.
+func prepareHistoryRefresh(p *page) {
 	saved := capturePage(p)
-	if p.dynamicReferences() {
-		saved.Query.Tips = s.tips(p)
-	}
 	p.restoreDetail = &saved
 }

@@ -88,7 +88,9 @@ xggitctl ui state --lines 3-3 --json
 
 `history latest` 重新读取主历史已应用的范围、排序和筛选，选中第一条。`history head` 按当前工作树 HEAD 定位，可能在筛选外。`history` 只回主历史，`page top` 只滚动。`history next/prev` 在当前已加载列表内移动。`history list --unfiltered --ref HEAD` 可独立调查当前分支。`compare OLD NEW` 打开比较，`file next/prev` 移动文件选择。
 
-在固定版本的 Diff 中，复制 `ui state --json` 返回的 `relations.displayed`，用 `open URI` 回到同一侧。地址中的文件名对应变更清单，`displayedTarget.path` 是该侧的实际路径。在变更清单中用 `file list` 获取补丁地址。
+主历史更改分支失败或取消后，`history list`、`read xggit://ui/history/latest` 和 `history latest` 都继承上次生效的引用名。前两项只读，最后一项会选中提交。用 `ui state --include history --json` 核对主历史的 `history.scope.input` 和 `history.scope.applied`。分支在外部前进时，重新查询可能读到窗口尚未加载的提交。用 `--ref` 指定本次查询的起点。
+
+在固定版本的 Diff 中，复制 `ui state --json` 返回的 `relations.displayed`，用 `open URI` 回到同一侧。地址中的文件名对应变更清单，`displayedTarget.path` 是该侧的实际路径。在变更清单中用 `file list` 获取补丁地址。切换到源码预览后，行地址仍指向补丁，`relations.displayed` 指向正在阅读的源码。
 
 在固定版本的文件树中，`read xggit://ui/current/files` 返回每个文件的 `blob` 地址。未修改的文件也可以直接读取，选中文件不会改变该地址。符号链接仍不按普通文本文件读取。切换 Diff 侧别或加载更多目录后，先重新读取当前视图，再使用新的 `viewToken` 执行带 `--if-view` 的打开或相对移动。
 
@@ -101,6 +103,8 @@ xggitctl ui state --lines 3-3 --json
 对于改名并修改的文件，`selectedTarget.path` 是列表中的文件名。需要读取当前侧时，使用 `displayedTarget.version` 和 `displayedTarget.path`，旧侧使用改名前的路径。
 
 `ui state --include files` 返回文件栏的 `sort`（`default`、`name`、`name-desc`）、`foldersFirst`、`layout` 和 `filter`。默认顺序、名称排序和文件夹优先下，`file list`、`file next` 和 `file prev` 遵循文件栏的排列。只列出符合过滤的已加载文件，折叠目录内已加载的文件仍参与。路径列表按完整路径排序，暂时忽略文件夹优先。
+
+选文件时，`files.path`、`selectedTarget.path` 和 `items[].selected` 跟随高亮行。读取期间 `displayedTarget` 仍指向上一个已显示的文件。过滤隐藏所选行时，用 `read xggit://ui/current/files/selection` 取得该行。当前文件树的 `status` 与窗口使用同一比较，独立查询 `file list --rev HEAD` 不继承这些标记。
 
 `file list --all --json` 取当前文件栏的完整已加载清单，`file list --rev HEAD --all --json` 取指定版本树。当前文件栏默认每页 50 项，手动分页用 `--limit` 指定 1 至 200 项，后续用 `--cursor` 传入 `nextCursor`。用 `read` 读取文件栏地址时也支持这些选项。核对 `total`、`returned` 和 `complete`。切换选择、比较对象、布局、排序、过滤或已加载文件可能导致游标失效。收到 `cursor_expired` 时丢弃旧页，从头查询。
 

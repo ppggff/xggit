@@ -32,6 +32,7 @@ type historyReadPlan struct {
 	record, recordPage, advance, recordUndo bool
 	undoKind                                string
 	requestedFilter                         filterState
+	observedTips                            []string
 	beforeFilter                            *filterState
 	recordValue                             searchRecord
 	selectedID                              string
@@ -97,7 +98,15 @@ func (a *App) prepareHistoryRead(s *session, p *page, execution *uiCommandExecut
 	}
 	beforeFilter := filterBaseline(p, execution)
 	recordUndo = recordUndo && beforeFilter != nil
-	requestedFilter := currentFilter(s, p)
+	// Editing text, paths or the order is not a request to retry a branch
+	// change. Only an explicit scope command supplies new reference names.
+	edit := execution != nil && execution.lifecycle != nil && execution.lifecycle.origin == p && execution.lifecycle.referenceScope == nil
+	var requestedFilter filterState
+	if more || edit {
+		requestedFilter = p.historyBaseline(s)
+	} else {
+		requestedFilter = currentFilter(s, p)
+	}
 	if e := execution; e != nil && e.undo != nil && e.undo.page == p && !e.undo.applied {
 		if e.undo.command.kind == "filter" {
 			requestedFilter = e.undo.target
@@ -115,17 +124,13 @@ func (a *App) prepareHistoryRead(s *session, p *page, execution *uiCommandExecut
 		p.locationJob.err = ""
 	}
 	text, kind := historySearchInputs(p)
-	q := gitread.Query{Exact: append([]string(nil), p.query.Exact...), Regexp: historySearchRegexp(p), Filters: append([]gitread.HistoryFilter(nil), h.historyFilters...), Order: p.query.Order, Tips: s.tips(p), Text: text, Kind: kind, Path: p.queryPath, Since: p.since, Until: p.until, Limit: a.historyBatchSize(), Follow: p.follow}
+	q := gitread.Query{Exact: p.query.Exact, Regexp: historySearchRegexp(p), Filters: h.historyFilters, Order: p.query.Order, Tips: p.query.Tips, Text: text, Kind: kind, Path: p.queryPath, Since: p.since, Until: p.until, Limit: a.historyBatchSize(), Follow: p.follow}
 	if execution != nil && execution.lifecycle != nil && execution.lifecycle.id == "history.search" && execution.lifecycle.inputs != nil {
 		next := execution.lifecycle.inputs.after
 		q.Text, q.Kind, q.Regexp = next.Text, next.Kind, next.Regexp
-		requestedFilter.Query.Text, requestedFilter.Query.Kind, requestedFilter.Query.Regexp = next.Text, next.Kind, next.Regexp
 	}
 	if execution != nil && execution.lifecycle != nil && execution.lifecycle.id == "history.filters.clear" {
 		q.Text, q.Kind, q.Regexp = "", "提交", false
-	}
-	if !p.dynamicReferences() {
-		q.Tips = p.query.Tips
 	}
 	var anchors []string
 	restoreCount := 0
@@ -136,38 +141,38 @@ func (a *App) prepareHistoryRead(s *session, p *page, execution *uiCommandExecut
 	p.recordHistoryVisit = false
 	retry := p.retryHistory
 	p.retryHistory = nil
-	if p.restoreDetail != nil {
+	var observedTips []string
+	switch {
+	case more:
+		// Page the installed index even if the session has refreshed since
+		// it was built. Reject another ref change during this read.
+		observedTips = p.appliedHistoryRange().resolve(s, p.repo).Tips
+		q = p.query
+		q.Skip = p.historyStart + len(p.commits)
+		q.Limit = a.historyBatchSize()
+	case len(applied) > 0:
+		q = applied[0]
+	case retry != nil:
+		q = retry.Query
+		if retry.Scope != nil {
+			requestedFilter = *cloneFilterState(retry.Scope)
+			q = p.historyRangeFor(q, retry.Scope).resolve(s, p.repo)
+		}
+	case p.restoreDetail != nil:
 		q = restoreHistoryQuery(s, p, *p.restoreDetail, a.historyBatchSize())
 		if p.restoreDetail.AppliedFilter != nil {
 			requestedFilter = *cloneFilterState(p.restoreDetail.AppliedFilter)
 		}
 		restoreCount = p.restoreDetail.LoadedCount
 		anchors = append([]string{p.restoreDetail.TopCommit, p.restoreDetail.Commit}, p.restoreDetail.Selected...)
-	}
-	if retry != nil {
-		q = cloneUIQuery(retry.Query)
-		if retry.Scope != nil {
-			requestedFilter = *cloneFilterState(retry.Scope)
-			scope := *p
-			scope.referenceMode = retry.Scope.ReferenceMode
-			scope.included, scope.hidden = retry.Scope.Included, retry.Scope.Hidden
-			if scope.dynamicReferences() {
-				q.Tips = s.tips(&scope)
-			}
+	default:
+		if edit && execution.lifecycle.id == "history.order" {
+			q = p.query
+			q.Order, q.Skip, q.Limit = execution.lifecycle.args.Sort, 0, a.historyBatchSize()
 		}
+		q = p.historyRangeFor(q, &requestedFilter).resolve(s, p.repo)
 	}
-	if len(applied) > 0 {
-		q = cloneUIQuery(applied[0])
-	}
-	if more {
-		// Continue the installed query even if a later scope edit was canceled.
-		if p.appliedFilter != nil {
-			requestedFilter = *cloneFilterState(p.appliedFilter)
-		}
-		q = p.query
-		q.Skip = p.historyStart + len(p.commits)
-		q.Limit = a.historyBatchSize()
-	}
+	requestedFilter = installedFilterState(q, requestedFilter)
 	intent := makeSearchRecord(s, p, q, false)
 	r := p.repo
 	snapshot := p.historyIndex
@@ -205,8 +210,9 @@ func (a *App) prepareHistoryRead(s *session, p *page, execution *uiCommandExecut
 		p.restoreDetail = nil
 	}
 	return &historyReadPlan{owner: s, page: p, repo: r, guard: guard, execution: execution, saved: p.restoreDetail,
-		read: historyread.WindowRequest{WithinAutoLimit: !more && p.restoreDetail == nil && p.historyIndex.WithinAutoLimit(q, autoLimit), Query: cloneUIQuery(q), All: all, Index: snapshot, AutoLimit: autoLimit, Anchors: anchors, RestoreCount: restoreCount, Prefix: previous, Folds: folds},
-		more: more, replaceWindow: replaceWindow, continuing: continuing, refresh: refresh, live: live, record: record, recordPage: recordPage, advance: advance, recordUndo: recordUndo, undoKind: undoKind, requestedFilter: requestedFilter, beforeFilter: beforeFilter, recordValue: intent, selectedID: selectedID, restoredCommit: restoredCommit}, nil
+		read:         historyread.WindowRequest{WithinAutoLimit: !more && p.restoreDetail == nil && p.historyIndex.WithinAutoLimit(q, autoLimit), Query: cloneUIQuery(q), All: all, Index: snapshot, AutoLimit: autoLimit, Anchors: anchors, RestoreCount: restoreCount, Prefix: previous, Folds: folds},
+		observedTips: observedTips,
+		more:         more, replaceWindow: replaceWindow, continuing: continuing, refresh: refresh, live: live, record: record, recordPage: recordPage, advance: advance, recordUndo: recordUndo, undoKind: undoKind, requestedFilter: requestedFilter, beforeFilter: beforeFilter, recordValue: intent, selectedID: selectedID, restoredCommit: restoredCommit}, nil
 }
 
 func stopHistoryDetailReads(p *page) {
@@ -371,7 +377,7 @@ func (a *App) beginHistoryRead(plan *historyReadPlan, parent *uiCommandTask) {
 	})
 	plan.generation, plan.task = p.historyJob.seq, p.historyJob.command
 	if p.historyJob.busy && !plan.more && plan.saved == nil && !plan.refresh {
-		plan.queryAttempt = beginQuery(p, QueryFailure{Scope: cloneFilterState(&plan.requestedFilter), Kind: "history", Query: plan.read.Query, All: plan.read.All})
+		plan.queryAttempt = beginQuery(p, QueryFailure{Scope: &plan.requestedFilter, Kind: "history", Query: plan.read.Query, All: plan.read.All})
 		// Binding errors and explicit cancellation can finish without a publication.
 		p.historyJob.onResult = func(err error) {
 			if err != nil {
@@ -387,12 +393,18 @@ func (plan *historyReadPlan) sourceCurrent() bool {
 	if !sameReadRepository(plan.page.repo, plan.repo) {
 		return false
 	}
-	scope := plan.requestedFilter
-	if scope.ReferenceMode != "all" && scope.ReferenceMode != "selected" {
+	tips := plan.read.Query.Tips
+	if plan.more && plan.expansion == nil {
+		if plan.page.historyIndex != plan.read.Index || !slices.Equal(plan.page.query.Tips, tips) {
+			return false
+		}
+		tips = plan.observedTips
+	}
+	scope := plan.page.historyRangeFor(plan.read.Query, &plan.requestedFilter)
+	if !scope.dynamic() {
 		return true
 	}
-	current := plan.owner.referenceTips(plan.page.repo, scope.ReferenceMode, scope.Included, scope.Hidden)
-	tips := plan.read.Query.Tips
+	current := scope.resolve(plan.owner, plan.page.repo).Tips
 	if slices.Equal(tips, current) {
 		return true
 	}
@@ -464,6 +476,16 @@ func (a *App) publishCommandHistoryResult(plan *historyReadPlan, result historyR
 		fact.After.HistoryWindow = &next.window
 	}
 	effects := []commandKernelEffect{fact}
+	if result.failure == nil && !plan.more && e.result.CommandID == "history.order" {
+		old := readingConfiguration(p)
+		ordered := old
+		ordered.Order = plan.read.Query.Order
+		configured := before
+		configured.Phase = "configured"
+		effects = append(effects, commandKernelEffect{Kind: "reading.configuration.applied",
+			Before: commandKernelTarget{Owner: guard.Owner, Lifecycle: &before, Configuration: &old},
+			After:  commandKernelTarget{Owner: guard.Owner, Lifecycle: &configured, Configuration: &ordered}})
+	}
 	var forward *undoCommand
 	if result.failure == nil && plan.recordUndo {
 		if e.undoProjection == nil || plan.beforeFilter == nil || plan.undoKind != "filter" && plan.undoKind != "scope" {
@@ -543,6 +565,14 @@ func (a *App) installSnapshotHistoryResult(plan *historyReadPlan, result history
 	}
 	return true
 }
+
+// Only the original history publication or a guarded location can replace
+// the installed range. Keep drafts and failure/retry state separate.
+func (p *page) installHistoryRange(q gitread.Query, index *gitread.HistoryIndex, scope filterState) {
+	applied := installedFilterState(q, scope)
+	p.query, p.historyIndex, p.appliedFilter = q, index, &applied
+}
+
 func (a *App) installHistoryResult(plan *historyReadPlan, next historyInstallation) (follow historyFollowup) {
 	plan.installed = true
 	if next.result.failure != nil {
@@ -565,13 +595,9 @@ func (a *App) installHistoryResult(plan *historyReadPlan, next historyInstallati
 		if plan.external != nil {
 			p.historyStart = next.result.data.Start
 			q.Skip = p.historyStart
-			p.query = q
 		}
 	}
-	p.query = q
-	applied := installedFilterState(q, plan.requestedFilter)
-	p.appliedFilter = &applied
-	p.historyIndex = snapshot
+	p.installHistoryRange(q, snapshot, plan.requestedFilter)
 	if !plan.more || plan.replaceWindow || next.result.loadedFilter != nil {
 		p.loadedFilter = next.result.loadedFilter
 	}

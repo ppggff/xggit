@@ -136,7 +136,7 @@ func (a *App) objectUI(req automation.Request, r automation.ObjectRequest, t add
 			id = "file.select"
 			args.Path = t.Get("path")
 			if t.Path != "current/files" {
-				path, code := p.adjacentFile(strings.HasSuffix(t.Path, "/prev"))
+				path, code := a.displayedFiles(s, p).adjacent(strings.HasSuffix(t.Path, "/prev"))
 				if code != "" {
 					return automationError(code)
 				}
@@ -264,6 +264,7 @@ func (a *App) objectUI(req automation.Request, r automation.ObjectRequest, t add
 			out["history"] = history
 		}
 	}
+	list := a.displayedFiles(s, p)
 	for _, field := range r.Include {
 		switch field {
 		case "focus":
@@ -271,8 +272,8 @@ func (a *App) objectUI(req automation.Request, r automation.ObjectRequest, t add
 				out["focus"] = "unknown"
 			}
 		case "files":
-			count := p.visibleFileCount()
-			out["files"] = objectData{"filter": p.fileFilter, "sort": fileSortID(p.fileSort), "foldersFirst": p.filesFoldersFirst, "layout": fileTreeValue(p).Layout, "count": count, "path": p.currentPath, "mode": p.mode}
+			options := fileTreeValue(p)
+			out["files"] = objectData{"filter": options.Filter, "sort": options.Sort, "foldersFirst": options.FoldersFirst, "layout": options.Layout, "count": list.count(), "path": list.selected, "mode": p.mode}
 		case "comparison":
 			out["comparison"] = comparisonOptions(p)
 		case "diff":
@@ -292,26 +293,22 @@ func (a *App) objectUI(req automation.Request, r automation.ObjectRequest, t add
 		}
 	case "files", "files/items", "files/selection":
 		items := []objectData{}
-		files := p.orderedFiles()
+		files := list.orderedFiles()
 		from, end := 0, 1
 		if region == "files/selection" {
-			files = slices.Values(p.files)
+			files = list.selection()
 		} else {
-			// treeProjection advances whenever the loaded tree is rebuilt.
-			// A selection or preview change also alters per-row output.
+			// A new highlight changes row output even before body delivery.
+			// Changing the viewer alone no longer changes the list.
 			key := preferenceKey([]any{req.Run, repo.Source, repo.Location, t.String(), p.id, p.commandInstance,
-				p.comparison, p.mode, p.side, p.scope, p.treeProjection, p.fileFilter, p.fileSort, p.filesFoldersFirst, p.flatFiles,
-				p.currentPath, p.preview, p.sourcePath, p.sourceRev})
-			from, end, err = objectListPage(out, r, p.visibleFileCount(), 50, key)
+				p.comparison, p.mode, p.side, p.scope, p.treeProjection, fileTreeValue(p), list.selected})
+			from, end, err = objectListPage(out, r, list.count(), 50, key)
 			if err != nil {
 				return cliFailure("cursor_expired", err)
 			}
 		}
 		index := 0
 		for f := range files {
-			if region == "files/selection" && p.currentPath != f.Path {
-				continue
-			}
 			if index >= end {
 				break
 			}
@@ -319,9 +316,10 @@ func (a *App) objectUI(req automation.Request, r automation.ObjectRequest, t add
 			if index <= from {
 				continue
 			}
-			item := objectData{"path": f.Path, "oldPath": f.OldPath, "status": f.Status, "selected": p.currentPath == f.Path}
-			if loc := objectFileAddress(repo, p, f.Path); loc != "" {
-				item["address"] = loc
+			row := list.row(f)
+			item := objectData{"path": row.Path, "oldPath": row.OldPath, "status": row.Status, "selected": list.selected == row.Path}
+			if loc, ok := list.target(f).fixedAddress(repo, p.repo.EmptyTree); ok {
+				item["address"] = loc.String()
 			}
 			items = append(items, item)
 		}
@@ -465,7 +463,7 @@ func (a *App) objectCurrent() objectData {
 	// Use the same displayed vs selected snapshot as ui state. Empty pages
 	// and pending file loads must not claim a commit is displayed.
 	snapshot := objectMap(a.cliUIState(automation.Request{Instance: instance, Local: true}, automation.UIRequest{Page: p.id}, g, true))
-	return objectData{"repository": repo, "page": p.id, "kind": p.kind, "commit": p.commit.OID, "path": p.currentPath, "viewToken": a.cliViewToken(s, p), "readiness": snapshot["readiness"], "selectedTarget": snapshot["selectedTarget"], "displayedTarget": snapshot["displayedTarget"]}
+	return objectData{"repository": repo, "page": p.id, "kind": p.kind, "commit": p.commit.OID, "path": a.displayedFiles(s, p).selected, "viewToken": snapshot["viewToken"], "readiness": snapshot["readiness"], "selectedTarget": snapshot["selectedTarget"], "displayedTarget": snapshot["displayedTarget"]}
 }
 
 func objectViewportRows(p *page, side string) []int {

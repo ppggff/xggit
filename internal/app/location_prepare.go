@@ -5,9 +5,11 @@ import (
 	"fmt"
 	"xggit/internal/gitread"
 	"xggit/internal/graph"
+	"xggit/internal/historyread"
 )
 
 type locatedHistory struct {
+	metadata   *historyread.Repository
 	keepWindow bool
 	commit     gitread.Commit
 	index      *gitread.HistoryIndex

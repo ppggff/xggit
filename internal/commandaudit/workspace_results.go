@@ -12,6 +12,7 @@ import (
 func workspaceResultSource(r *Report, rel string, file *ast.File) {
 	app := strings.HasPrefix(rel, "internal/app/")
 	history := rel == "internal/app/history_read_result.go"
+	historyRange := rel == "internal/app/history_range.go"
 	detail := rel == "internal/app/detail_read_result.go"
 	domain := strings.HasPrefix(rel, "internal/detailread/") || rel == "internal/historyread/window.go"
 	if !app && !domain {
@@ -53,6 +54,8 @@ func workspaceResultSource(r *Report, rel string, file *ast.File) {
 		"installSnapshotHistoryResult":  {h + "beginHistoryRead"},
 		"prepareHistoryInstallation":    {h + "publishCommandHistoryResult", h + "installSnapshotHistoryResult"},
 		"installHistoryResult":          {h + "publishCommandHistoryResult", h + "installSnapshotHistoryResult"},
+		"installHistoryRange":           {h + "installHistoryResult", "internal/app/history_location_execution.go:publishHistoryLocation"},
+		"installPageMetadata":           {"internal/app/pages.go:refreshPage", "internal/app/history_location_execution.go:publishHistoryLocation"},
 		"continueCommandHistoryResult":  {h + "publishCommandHistoryResult"},
 		"continueSnapshotHistoryResult": {h + "installSnapshotHistoryResult"},
 		"prepareDetailRead":             {"internal/app/external_observation.go:readExternalPage", d + "readCommandDetail", d + "readRestoredDetail", d + "readSnapshotHistoryDetail", d + "readFileSide"},
@@ -187,6 +190,9 @@ func workspaceResultSource(r *Report, rel string, file *ast.File) {
 			if fn.Name.Name == "readSnapshotHistoryDetail" {
 				provider = strings.TrimSuffix(d, ":")
 			}
+			if fn.Name.Name == "installPageMetadata" {
+				provider = "internal/app/pages.go"
+			}
 			if provider != "" && rel != provider {
 				issue("entry or publisher declared outside owner")
 			}
@@ -199,7 +205,7 @@ func workspaceResultSource(r *Report, rel string, file *ast.File) {
 				}
 			}
 		}
-		if fn == nil || (!history && !detail) {
+		if fn == nil || (!history && !detail && !historyRange && fn.Name.Name != "installPageMetadata") {
 			continue
 		}
 		for _, field := range fn.Type.Params.List {
@@ -228,7 +234,11 @@ func workspaceResultSource(r *Report, rel string, file *ast.File) {
 		guards := map[string][]string{
 			"historyMode":                   {"execution == nil", "execution.lifecycle == nil && execution.undo == nil", "missing_history_contract"},
 			"beginHistoryRead":              {"(plan.execution == nil) != plan.snapshot", "plan.snapshot && parent != nil", "plan.resources", "discardCanceledRead", "next != nil && published && plan.installed && err == nil", "a.beginHistoryRead(&fill, plan.task)"},
-			"sourceCurrent":                 {"sameReadRepository(plan.page.repo, plan.repo)", "plan.owner.referenceTips", "scope.Included", "scope.Hidden", "plan.read.Query.Tips"},
+			"sourceCurrent":                 {"sameReadRepository(plan.page.repo, plan.repo)", "plan.page.historyRangeFor(plan.read.Query, &plan.requestedFilter)", "scope.resolve(plan.owner, plan.page.repo)", "plan.read.Query.Tips", "plan.page.historyIndex != plan.read.Index", "slices.Equal(plan.page.query.Tips, tips)", "plan.observedTips"},
+			"historyRangeFor":               {"scope.ReferenceMode", "scope.Included", "scope.Hidden"},
+			"resolve":                       {"s.referenceTips(repo, r.mode, r.included, r.hidden)"},
+			"installHistoryRange":           {"installedFilterState(q, scope)", "p.query, p.historyIndex, p.appliedFilter = q, index, &applied"},
+			"installPageMetadata":           {"s.repo.Path == fresh.Repo.Path", "s.refs, s.worktrees, s.stashes = fresh.Refs, fresh.Worktrees, fresh.Stashes", "p.repo = fresh.Repo"},
 			"historyReadCurrent":            {"plan.installed", "a.closing", "plan.sourceCurrent()", "plan.guard.matches(a.liveOpenPageGuard(plan.owner, p))", "p.historyJob.seq == plan.generation", "p.restoreDetail == plan.saved", "a.commands.active == plan.execution", "a.commands.activeTask == plan.task", "a.taskBinding == plan.resources.binding"},
 			"readRestoredHistory":           {"!a.pageRestoreContinuationCurrent(origin)", "plan.resources = origin.resources"},
 			"readRepositoryHistory":         {"origin.generation != a.openJob.seq", "a.taskBinding != origin.resources.binding", "s.pages.At(0) != p", "plan.snapshot = true"},

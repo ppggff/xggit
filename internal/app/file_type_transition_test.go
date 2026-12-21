@@ -97,7 +97,7 @@ func TestFileTypeTransitionSelection(t *testing.T) {
 		})
 	}
 	readRun(t, a, wait, "file.select", uiCommandArgs{Path: "00-normal"})
-	if next, reason := p.adjacentFile(false); reason != "" || next != p.files[1].Path {
+	if next, reason := p.fileList().adjacent(false); reason != "" || next != p.files[1].Path {
 		t.Fatal(next, reason)
 	}
 }

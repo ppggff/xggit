@@ -19,17 +19,14 @@ func prepareIdentitySearch(s *session, source *page, co gitread.Commit, kind str
 	p := source
 	if newTab {
 		p = newPage(source.repo, kind+" · "+name, "revision")
-		p.query = cloneSearchQuery(source.query)
-		p.referenceMode = source.referenceMode
-		p.included, p.hidden = cloneFlags(source.included), cloneFlags(source.hidden)
-		if source.appliedFilter != nil && source.dynamicReferences() {
-			p.referenceMode = source.appliedFilter.ReferenceMode
-			p.included, p.hidden = cloneFlags(source.appliedFilter.Included), cloneFlags(source.appliedFilter.Hidden)
-		}
+		scope := source.appliedHistoryRange()
+		p.query = cloneSearchQuery(scope.query)
+		p.referenceMode = scope.mode
+		p.included, p.hidden = cloneFlags(scope.included), cloneFlags(scope.hidden)
 		if !hasHistory(source) {
 			p.query.Tips = []string{codeSearchRevision(s, source)}
 		} else if len(p.query.Tips) == 0 {
-			p.query.Tips = s.tips(source)
+			p.query.Tips = scope.resolve(s, source.repo).Tips
 		}
 		if source.kind == "file" {
 			p.kind = "file"

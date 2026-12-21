@@ -322,16 +322,8 @@ func applyRestoredPageInputs(p *page, v savedPage) {
 }
 
 func restoreHistoryQuery(s *session, p *page, v savedPage, batch int) gitread.Query {
-	q := v.Query
+	q := p.savedHistoryRange(&v).resolve(s, p.repo)
 	q.Limit = batch
-	scope := *p
-	if v.AppliedFilter != nil {
-		scope.referenceMode = v.AppliedFilter.ReferenceMode
-		scope.included, scope.hidden = v.AppliedFilter.Included, v.AppliedFilter.Hidden
-	}
-	if scope.dynamicReferences() {
-		q.Tips = s.tips(&scope)
-	}
 	return q
 }
 func restoreHistoryReading(p *page, v savedPage) {

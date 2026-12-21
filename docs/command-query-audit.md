@@ -1,12 +1,23 @@
 # 界面与 CLI 的命令、查询和状态所有权
 
-2026-12-21 第一轮审查，生产代码基线 `cbace0c`。本轮只加测试和文档。命令清单以[实际注册合同](command-contracts.md)为准，下面的数量是这次审查的快照。
+2026-12-21 第一轮审查以 `cbace0c` 为生产代码基线，审查和测试记录在 `7bc64bf`。命令清单以[实际注册合同](command-contracts.md)为准。
 
-**优先修复主历史范围。** 取消或失败的分支选择会被 `history list` 和 `history latest` 再次采用，后者还会换掉表格的索引。另有三处文件栏差异。四类差异共七个可执行的对照场景，见[复现和验收](#复现和验收)。
+## 修复结果
+
+四类差异的七项对照均已转成普通回归测试，无需打开严格模式。下表给出当前行为。[复现和验收](#复现和验收)保留原问题、旧实现名称和审查时的观察，便于核对修复前后的差别。
+
+| 问题和用例数 | 现在由谁决定 | 验收结果 |
+| --- | --- | --- |
+| 分支变更取消、失败后的查询和打开，共 4 项 | [历史范围](../internal/app/history_range.go)与[历史结果发布](../internal/app/history_read_result.go) | 表格和定位保留原范围。默认列表、只读首条与打开首条均继承已生效的引用名。打开首条时，分支徽标与新索引一起更新 |
+| 变更行地址，1 项 | [文件列表](../internal/app/file_list.go)的 `target` | 变更行保持补丁地址，源码预览的地址只随正文返回 |
+| 文件树状态，1 项 | 文件列表的 `row` | 界面和 CLI 使用同一比较下的变更标记，保留原始树对象 |
+| 等待文件交付的选择，1 项 | `displayedFiles` 与[原文件请求](../internal/app/file_selection_execution.go) | 高亮行、`files.path`、选中项和相邻移动一致。正文和存档仍指向已装入文件 |
+
+[状态所有权与恢复](feature-state-contract.md#已生效的历史范围与文件选择) · [回归证据](validation.md#历史范围与文件列表一致性)
 
 ## 审查范围
 
-命令审计扫描了 2,858 个受检查函数和 254 个稳定命令。运行时注册、分派审查与生成合同一致。242 个走专用执行路线，12 个走查询路线。目标准入有三种，171 个解析指定目标，50 个接受显式目标或前台，33 个要求前台。登记了 48 种可用性策略和 17 组结果合同。受检清单中没有 `known-bypass`。静态门禁能检查入口和路线，无法证明两个调用方对同一行的解释相同。
+首次审查扫描了 2,858 个受检查函数和 254 个稳定命令。运行时注册、分派审查与生成合同一致。242 个走专用执行路线，12 个走查询路线。目标准入有三种，171 个解析指定目标，50 个接受显式目标或前台，33 个要求前台。登记了 48 种可用性策略和 17 组结果合同。受检清单中没有 `known-bypass`。静态门禁能检查入口和路线，无法证明两个调用方对同一行的解释相同。
 
 实际跟踪了本机协议 3 的查询、操作、等待和结果读取。下表是从适配代码追到的 31 个直接操作 ID，包含根据页面或参数选择的分支。一个 CLI 动作可能对应多个 ID。表中没有把命令内部的子步骤、协议方法或 CLI 别名重复计算。动态对照集中在历史、定位、文件栏与协作读取，未逐一操作所有控件。
 
@@ -63,7 +74,9 @@
 
 ## 复现和验收
 
-### 1. 主历史误用未生效的引用范围，优先处理
+以下为修复前的复现记录。当前行为见[修复结果](#修复结果)。
+
+### 1. 主历史误用未生效的引用范围
 
 临时仓库中 `main` 有 `Second → First` 两次提交，`first-only` 指向 `First`。从全部引用执行 `history.scope` 只看 `first-only`，分别等待成功、取消任务、令 Git 读取失败。失败后先恢复 Git，再做所有查询。期间不移动 HEAD 和分支。
 
@@ -94,10 +107,8 @@
 
 ## 其余重复判断与下一轮顺序
 
-1. 先统一主历史范围，处理上面的四个分支场景。将页内已安装范围和需要刷新引用的读取区分开，二者继承同一份筛选条件。
-2. 收拢文件行的路径、状态、行地址和选中事实，复用[现有顺序与相邻项逻辑](../internal/app/file_sort.go)。渲染、分页和序列化各自保留，不要求一次构造整棵树。
-3. 集中定位阶段、可否跳转和可否重试。[进度条与内部查询](../internal/app/history_search_bar.go)、[按钮](../internal/app/history_projection.go)、[命令准入](../internal/app/list_find.go)、[CLI 状态与条件编辑](../internal/app/cli_history_search.go) 分别解释部分相同的条件。当前对照中，合法命中、取消、失败、无效草稿和重试的行为相符。零命中时按钮禁用，快捷键和 CLI 可完成空操作，均不产生目标或移动阅读位置。完成扫描后的高亮继续受[命中集合](../internal/app/history_scan.go)约束。
-4. 按用途明确视图版本的依赖。[页面令牌](../internal/app/cli_ui_state.go)、[查找令牌](../internal/app/cli_ui_find.go)、[文件分页游标](../internal/app/object_ui.go)和控件帧分别枚举依赖。复用各自依赖的表格、文件顺序和阅读目标版本，保留用途差异。过期请求应明确拒绝，不能自动换新令牌重试。
+1. 集中定位阶段、可否跳转和可否重试。[进度条与内部查询](../internal/app/history_search_bar.go)、[按钮](../internal/app/history_projection.go)、[命令准入](../internal/app/list_find.go)、[CLI 状态与条件编辑](../internal/app/cli_history_search.go) 分别解释部分相同的条件。当前对照中，合法命中、取消、失败、无效草稿和重试的行为相符。零命中时按钮禁用，快捷键和 CLI 可完成空操作，均不产生目标或移动阅读位置。完成扫描后的高亮继续受[命中集合](../internal/app/history_scan.go)约束。
+2. 按用途明确视图版本的依赖。[页面令牌](../internal/app/cli_ui_state.go)、[查找令牌](../internal/app/cli_ui_find.go)、[文件分页游标](../internal/app/object_ui.go)和控件帧分别枚举依赖。文件分页已改为按列表判断选择和顺序变化。其余令牌仍需逐项审查。过期请求应明确拒绝，不能自动换新令牌重试。
 
 **条件编辑。** 界面点击 AND 或 OR 时，[changeTerms](../internal/app/history_terms.go)切换连接词。CLI 通过 [cliEditTerms](../internal/app/cli_history_search.go)再次验证位置，显式赋值后把整组条件格式化，命令解析表达式后应用。两种交互的切换和指定值语义都要保留，连接词位置校验、修改与分组规则可以共用。本轮对照的结果和保存值一致。
 
@@ -115,5 +126,7 @@
 | [FilterDetailDelivery](../internal/app/command_query_locate_test.go) | 精确停在表格和详情的两次交付之间，核对筛选回执、页面就绪状态、原命令终态和过期编辑拒绝 |
 | [LocateTransitions、EmptyLocateDoesNotMove](../internal/app/command_query_locate_test.go) | 同一时点的 GUI 模型、内部状态与 CLI，点击、F3、Shift-F3、前后移动、取消、失败、重试、草稿和零结果 |
 | [FileOrder、FileSelection、FileRowIdentity](../internal/app/command_query_files_test.go) | 独立遍历 GUI 节点对照 CLI 分页、过滤、排序、目录优先、临时选择、状态和地址 |
+| [AppliedHistoryRange](../internal/app/history_range_test.go) | 反向切换分支、同模式不同引用名、显式重试、分支前进、续页、排序失败、过期交付和恢复 |
+| [FileList](../internal/app/file_list_test.go) | 等待中改选或取消、分页失效、过滤隐藏选择、预览与补丁、改名和旧比较状态 |
 
-普通运行只在精确复现已知差异时把相应子项记为跳过。其他断言持续执行。严格模式将这些差异报告为失败。修复后应删掉对应例外，保留一致性断言。命令、逐项结果和原生验收范围见[验证记录](validation.md#命令查询和状态所有权第一轮审查)。
+原七项用例保留名称和断言，已删除全部已知差异跳过分支。可对照[首次审查记录](validation.md#命令查询和状态所有权第一轮审查)与[修复后的验证](validation.md#历史范围与文件列表一致性)。

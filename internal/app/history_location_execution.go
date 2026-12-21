@@ -29,6 +29,7 @@ type historyLocationIntent struct {
 	originGuard                         commandKernelGuard
 	historyGuard                        commandKernelGuard
 	revision, path, oid                 string
+	refsVersion                         string
 	row, line                           int
 	sourceGeneration                    uint64
 }
@@ -257,18 +258,23 @@ func (a *App) applyHistoryLocation(e *uiCommandExecution) error {
 		s.workJob.stop()
 	}
 	v.source.locationJob.stop()
+	scope := p.appliedHistoryRange()
 	// Preserve the old successful history until the prepared location is ready.
-	for _, c := range p.commits {
-		if !v.refreshScope && hasHistory(p) && c.OID == v.oid && !p.historyJob.busy && slices.Equal(p.query.Tips, s.tips(p)) {
-			return a.publishHistoryLocation(e, locatedHistory{keepWindow: true, commit: c, commits: p.commits, layout: p.graph, query: p.query, index: p.historyIndex, canFold: p.canFold, position: 0}, false)
+	if v.refreshScope {
+		v.refsVersion = p.historyRefsVersion(s)
+	} else {
+		q := scope.resolve(s, p.repo)
+		if hasHistory(p) && !p.historyJob.busy && slices.Equal(p.query.Tips, q.Tips) {
+			for _, c := range p.commits {
+				if c.OID == v.oid {
+					return a.publishHistoryLocation(e, locatedHistory{keepWindow: true, commit: c, commits: p.commits, layout: p.graph, query: p.query, index: p.historyIndex, canFold: p.canFold, position: 0}, false)
+				}
+			}
 		}
+		scope.query = q
 	}
-	q := p.query
-	if p.dynamicReferences() {
-		q.Tips = s.tips(p)
-	}
-	q.Skip = 0
-	q.Limit = a.historyBatchSize()
+	scope = scope.detached()
+	scope.query.Skip, scope.query.Limit = 0, a.historyBatchSize()
 	snapshot, folds, r := p.historyIndex, maps.Clone(p.folds), p.repo
 	all, auto := a.prefs.HistoryBatch == 0, a.prefs.AutoHistoryLimit
 	if hasHistory(p) && !v.refreshScope {
@@ -279,24 +285,22 @@ func (a *App) applyHistoryLocation(e *uiCommandExecution) error {
 	if target == "" {
 		target = v.target
 	}
-	mode, included, hidden := p.referenceMode, maps.Clone(p.included), maps.Clone(p.hidden)
 	a.withLocationBinding(e, func() {
 		a.taskRepo(&v.source.locationJob, r, "locate-commit", func(ctx context.Context) (func(), error) {
+			q := scope.query
+			var metadata *historyread.Repository
 			if refreshScope {
 				fresh, err := gitread.Open(ctx, r.Location())
-				if err != nil {
-					return nil, err
-				}
-				refs, trees, _, err := fresh.ReadMetadata(ctx)
 				if err != nil {
 					return nil, err
 				}
 				if fresh.Identity() != r.Identity() {
 					return nil, fmt.Errorf("仓库来源已变化")
 				}
-				tmp := session{refs: refs, worktrees: trees}
-				q.Tips = tmp.referenceTips(fresh, mode, included, hidden)
-				q.Skip = 0
+				q, metadata, err = scope.refreshed(ctx, fresh)
+				if err != nil {
+					return nil, err
+				}
 				r = fresh
 				snapshot = nil
 			}
@@ -316,7 +320,7 @@ func (a *App) applyHistoryLocation(e *uiCommandExecution) error {
 						can[c.OID] = idx.CanFold(c.OID)
 					}
 				}
-				prepared := locatedHistory{commit: cs[0], index: index, query: q, commits: cs, layout: layout, canFold: can}
+				prepared := locatedHistory{metadata: metadata, commit: cs[0], index: index, query: q, commits: cs, layout: layout, canFold: can}
 				return func() {
 					if err := a.publishHistoryLocation(e, prepared, false); err != nil && e.kernel.result.Error == nil {
 						e.fail("location_failed", err.Error())
@@ -343,6 +347,8 @@ func (a *App) applyHistoryLocation(e *uiCommandExecution) error {
 						prepared.canFold[c.OID] = idx.CanFold(c.OID)
 					}
 				}
+			} else {
+				prepared.metadata = metadata
 			}
 			return func() {
 				if err := a.publishHistoryLocation(e, prepared, outside); err != nil && e.kernel.result.Error == nil {
@@ -403,6 +409,19 @@ func (a *App) publishHistoryLocation(e *uiCommandExecution, prepared locatedHist
 	if v.refreshScope && (!originActive || a.workspacePanelOpen() || p.restore != v.dormant || p.historyJob.busy) {
 		return fmt.Errorf("view_changed")
 	}
+	if v.refreshScope && p.historyRefsVersion(s) != v.refsVersion {
+		return fmt.Errorf("view_changed")
+	}
+	metadata := prepared.metadata
+	if metadata != nil {
+		if !v.refreshScope || outside || prepared.keepWindow || !sameReadRepository(p.repo, metadata.Repo) {
+			return fmt.Errorf("view_changed")
+		}
+		if p.repo.Head == metadata.Repo.Head && p.repo.Branch == metadata.Repo.Branch &&
+			slices.Equal(s.refs, metadata.Refs) && slices.Equal(s.worktrees, metadata.Worktrees) && slices.Equal(s.stashes, metadata.Stashes) {
+			metadata = nil
+		}
+	}
 	// Protect both activation and a visible destination updated without activation.
 	if !outside && (!originActive || destination == v.origin) && !a.allowCommentPublication(s, p) {
 		return fmt.Errorf("评论输入尚未交接")
@@ -420,6 +439,15 @@ func (a *App) publishHistoryLocation(e *uiCommandExecution, prepared locatedHist
 		after.ObjectIDs = []string{prepared.commit.OID}
 		after.DestinationPageID = destination.id
 		live := a.typedTaskGuard(e, &job{}, 0)
+		if metadata != nil {
+			// The observed HEAD and reference counts belong to this location.
+			// No independent refresh request or separate commit is made.
+			old := a.lifecycleValue(s, p, p.repo, "open")
+			fresh := a.lifecycleValue(s, p, metadata.Repo, "refreshed")
+			old.Operation, fresh.Operation = e.result.CommandID, e.result.CommandID
+			fresh.References, fresh.Worktrees, fresh.Stashes = len(metadata.Refs), len(metadata.Worktrees), len(metadata.Stashes)
+			before.Lifecycle, after.Lifecycle = &old, &fresh
+		}
 		return task.kernel.commit(live, []commandKernelEffect{{Kind: "history.location.applied", Before: before, After: after}}, func() UIStateToken {
 			opening.install()
 			if originActive {
@@ -430,7 +458,10 @@ func (a *App) publishHistoryLocation(e *uiCommandExecution, prepared locatedHist
 				destination.notice = "此页显示目标提交及其祖先；原历史筛选条件已保留。"
 			}
 			if !prepared.keepWindow {
-				destination.query, destination.historyIndex = prepared.query, prepared.index
+				if metadata != nil {
+					s.installPageMetadata(destination, *metadata)
+				}
+				destination.installHistoryRange(prepared.query, prepared.index, destination.historyBaseline(s))
 				destination.historyStart = prepared.query.Skip
 				destination.commits, destination.canFold = prepared.commits, prepared.canFold
 				destination.more = prepared.index != nil && prepared.query.Skip+len(prepared.commits) < prepared.index.Len()

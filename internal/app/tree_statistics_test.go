@@ -17,7 +17,7 @@ func TestTreeStatisticsLoadThroughCommandAndDoNotChangeSourceIdentity(t *testing
 		t.Fatal(result)
 	}
 	var model filetreeview.Snapshot
-	tt := ui.NewTester(func(c *ui.Context) { model, _ = a.projectFileTreeRows(c, p) }, 500, 300)
+	tt := ui.NewTester(func(c *ui.Context) { model, _ = a.projectFileTreeRows(c, p.fileList()) }, 500, 300)
 	node, ok := model.Node("README.md")
 	if !ok || !node.Stats.Known || node.Stats.Added != 3 || node.Stats.Deleted != 1 || node.Status != "M" {
 		t.Fatal("missing actual Git comparison statistics", node)
