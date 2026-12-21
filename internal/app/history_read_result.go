@@ -262,11 +262,7 @@ func (a *App) beginHistoryRead(plan *historyReadPlan, parent *uiCommandTask) {
 	}
 	p := plan.page
 	p.enrich.task.stop()
-	// Cancel already dropped all work and results. Preserve its terms even
-	// if this read replaces the index, fails, or is itself canceled.
-	if !p.scan.stopped {
-		p.resetScan()
-	}
+	p.invalidateLocateIndex()
 	if plan.expansion == nil {
 		p.historyFindIntent++
 	}

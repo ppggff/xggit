@@ -181,12 +181,16 @@ func (a *App) cliUIState(req automation.Request, r automation.UIRequest, g cliSc
 			}
 		}
 	}
-	if req.Local && slices.Contains(r.Include, "search") && g.write && registered && a.prefs.AutomationContentRead && hasHistory(p) && !p.hasComparisonTable() {
-		v.Search = cliHistorySearch(s, p, a.cliUIFindView(req.Instance, s, p, g, registered))
-	}
-	if slices.Contains(r.Include, "find") {
-		find := a.cliUIFindView(req.Instance, s, p, g, registered)
-		v.Find = &find
+	search := req.Local && slices.Contains(r.Include, "search") && g.write && registered && a.prefs.AutomationContentRead && hasHistory(p) && !p.hasComparisonTable()
+	find := slices.Contains(r.Include, "find")
+	if search || find {
+		view := a.cliUIFindView(req.Instance, s, p, g, registered)
+		if search {
+			v.Search = cliHistorySearch(s, p, view)
+		}
+		if find {
+			v.Find = &view
+		}
 	}
 	v.MarkCount = cliMarkItemCount(a.activeCLIMarks(s, p))
 	return automationResponse(v, v.Readiness != "loading")

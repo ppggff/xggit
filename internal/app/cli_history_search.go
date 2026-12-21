@@ -49,36 +49,6 @@ func cliFilterStatus(p *page) string {
 	}
 	return "complete"
 }
-func cliScanError(p *page) string {
-	if p.scan.failure != "" {
-		return p.scan.failure
-	}
-	return p.scan.task.err
-}
-func cliLocateStatus(p *page) string {
-	f := p.historyFind
-	if !f.Enabled {
-		return "inactive"
-	}
-	if historyFindDraftError(f) != nil {
-		return "invalid"
-	}
-	key := p.resolveLocate(f).key
-	if key == "" {
-		return "complete"
-	}
-	switch {
-	case p.scan.canceledFor(key):
-		return "canceled"
-	case !p.scanMatches(key):
-		return "running"
-	case p.scan.failure != "" || p.scan.task.err != "":
-		return "failed"
-	case !p.scan.ready || p.scan.task.busy || p.scan.pending != "" || p.scan.step != "":
-		return "running"
-	}
-	return "complete"
-}
 func cliProgress(out objectData, status string, progress *gitread.HistoryProgress) {
 	out["status"], out["complete"] = status, status == "complete"
 	if status == "running" {
@@ -132,14 +102,17 @@ func cliHistorySearch(s *session, p *page, view cliUIFindView) objectData {
 			filter["error"] = f.Error
 		}
 	}
-	locate := cliTerms(findTerms(p.historyFind))
-	status := cliLocateStatus(p)
-	cliProgress(locate, status, p.scan.progress)
-	if status == "failed" || status == "canceled" {
-		locate["error"], locate["canRetry"] = cliScanError(p), true
+	l := p.historyLocate()
+	locate := cliTerms(l.terms)
+	cliProgress(locate, l.status, l.progress)
+	if l.action == "retry" {
+		locate["canRetry"] = true
 	}
-	if status == "invalid" {
-		locate["error"] = historySearchState(s, p).SyntaxHint
+	if l.status == "failed" || l.status == "canceled" {
+		locate["error"] = l.failure
+	}
+	if l.status == "invalid" {
+		locate["error"] = l.draftErr.Error()
 	}
 	if view.Availability == "available" {
 		locate["matchCount"], locate["currentIndex"], locate["currentTarget"] = view.Count, view.Index, view.Target
@@ -213,10 +186,6 @@ func (a *App) cliHistoryCommand(s *session, p *page, r *automation.UIFindRequest
 			}
 			return "page.query.retry", args, nil
 		}
-		status := cliLocateStatus(p)
-		if r.Action == "retry" && status != "failed" && status != "canceled" || r.Action == "cancel" && status != "running" {
-			return "", args, fmt.Errorf("定位状态已变化")
-		}
 		args.Mode = r.Action
 	case "clear":
 		if filter {
@@ -235,10 +204,11 @@ func (a *App) cliHistoryCommand(s *session, p *page, r *automation.UIFindRequest
 	default:
 		ts := p.query.Terms()
 		if !filter {
-			if cliLocateStatus(p) == "invalid" {
+			var err error
+			ts, err = resolveFindTerms(p.historyFind)
+			if err != nil {
 				return "", args, fmt.Errorf("请先补全定位表达式")
 			}
-			ts = findTerms(p.historyFind)
 		}
 		ts, err := cliEditTerms(ts, r)
 		if err != nil {

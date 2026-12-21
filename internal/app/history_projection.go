@@ -54,7 +54,11 @@ func (a *App) historyFrameToken(s *session, p *page) string {
 	return a.historyFrameTokenForMenu(s, p, a.navigationMenuToken(s))
 }
 func (a *App) historyFrameTokenForMenu(s *session, p *page, menuToken string) string {
-	return preferenceKey([]any{a.historyScene(s, p), menuToken, historyProjectionToken(p), historySelectionToken(p), captureInputs(p), p.failedQuery, p.historyJob.seq, p.editingTerm, p.termSelection.token(), p.scan.ready, p.scan.failure, p.scan.stopped, p.scan.task.seq, p.historyJob.busy, p.historyJob.err, a.exportJob.seq, a.exportJob.busy, a.prefs.HashLength, a.prefs.GraphLaneSpacing, a.prefs.Searches[recordKey(p.repo)], p.searchRecords, p.onlyFile, p.follow, p.historyReadingVersion, p.historyGraphReadingVersion, p.historyConditionReadingVersion, a.tabLayouts[p.kind].revision, p.comparison, p.comparisonOnly, p.comparisonHistoryObservation()})
+	var locate historyLocateState
+	if p.historyFind.Enabled && !p.hasComparisonTable() {
+		locate = p.historyLocate()
+	}
+	return preferenceKey([]any{a.historyScene(s, p), menuToken, historyProjectionToken(p), historySelectionToken(p), captureInputs(p), p.failedQuery, p.historyJob.seq, p.editingTerm, p.termSelection.token(), locate.status, locate.failure, p.historyFindRevision, locate.generation, p.historyJob.busy, p.historyJob.err, a.exportJob.seq, a.exportJob.busy, a.prefs.HashLength, a.prefs.GraphLaneSpacing, a.prefs.Searches[recordKey(p.repo)], p.searchRecords, p.onlyFile, p.follow, p.historyReadingVersion, p.historyGraphReadingVersion, p.historyConditionReadingVersion, a.tabLayouts[p.kind].revision, p.comparison, p.comparisonOnly, p.comparisonHistoryObservation()})
 }
 func historyMenuValues(items []navigationview.MenuItem) []historyview.MenuItem {
 	out := make([]historyview.MenuItem, len(items))
@@ -227,9 +231,14 @@ func (a *App) projectHistory(c *ui.Context, s *session, p *page) historyFrame {
 	v.More = []historyview.MenuItem{f.item(f.tr("日期优先（保持父子顺序）"), "history.order", uiCommandArgs{Sort: "date"}, false, p.query.Order != "topo"), f.item(f.tr("拓扑分组（连续展示支线）"), "history.order", uiCommandArgs{Sort: "topo"}, false, p.query.Order == "topo"), {Separator: true}, f.item(f.tr("清除历史条件"), "history.filters.clear", uiCommandArgs{}, false, false)}
 	v.ResultMenu = a.historyResultMenu(&f)
 	find := display.find
+	var locate historyLocateState
 	if !v.LocalSearch {
 		find = p.findInHistoryList(display.historyListProjection, findState)
+		if v.LocateMode {
+			locate = p.historyLocate()
+		}
 	}
+	var count int
 	if v.LocateMode || v.LocalSearch {
 		v.FindScope = f.tr("在当前筛选范围内定位，含折叠和未显示的提交")
 		v.Query = field("query", findState.Query, "定位历史匹配项", "输入定位词，按 / 选择类型…")
@@ -239,21 +248,23 @@ func (a *App) projectHistory(c *ui.Context, s *session, p *page) historyFrame {
 			v.Query = field("query", findState.Query, "搜索当前比较列表", "搜索当前列表中的提交、作者或 ID…")
 			v.Query.Lifetime += "/comparison-list"
 		}
-		index, count := listFindCount(find.hits, findState.Current)
+		var index int
+		index, count = find.position(findState.Current)
 		if index > 0 {
 			v.FindTarget = findState.Current
 		}
 		if p.historyFindReveal != 0 && p.historyFindReveal == p.historyRevealSerial {
 			v.Reading.RevealIndex = -1
 			if index > 0 {
-				v.Reading.RevealIndex = find.hits[index-1].row
-				if !v.LocalSearch {
+				switch {
+				case v.LocalSearch && !v.LocateMode:
+					v.Reading.RevealIndex = index - 1
+				case v.LocalSearch:
+					v.Reading.RevealIndex = find.hits[index-1].row
+				default:
 					if current, ok := historyProjection(p).index.Lookup(findState.Current); ok {
 						v.Reading.RevealIndex = current
 					}
-				}
-				if v.LocalSearch && !v.LocateMode {
-					v.Reading.RevealIndex = index - 1
 				}
 			}
 		}
@@ -274,7 +285,10 @@ func (a *App) projectHistory(c *ui.Context, s *session, p *page) historyFrame {
 			}
 		}
 		v.ClearQuery = f.control(f.tr("清除定位词"), "close", "history.find", uiCommandArgs{Query: uiText("")}, false, false)
-		canStep := p.historyFindStepError() == nil && (count > 0 || !v.LocalSearch && p.historyIndex != nil && !p.scan.ready && p.scan.failure == "" && len(p.resolveLocate(findState).terms) > 0)
+		canStep := count > 0
+		if !v.LocalSearch {
+			canStep = locate.canStep(count)
+		}
 		v.Search = f.control(f.tr("下一个命中"), "down", "history.find", uiCommandArgs{Direction: "next"}, !canStep, false)
 		v.Navigation = []historyview.Control{f.control(f.tr("上一个命中"), "up", "history.find", uiCommandArgs{Direction: "previous"}, !canStep, false)}
 	} else if p.query.Text != "" || len(p.query.Exact) > 0 {
@@ -313,13 +327,13 @@ func (a *App) projectHistory(c *ui.Context, s *session, p *page) historyFrame {
 	}
 	palette := a.historyLaneColors(c)
 	a.historyDetails(&f, c, &v, palette)
-	a.historySearchBar(&f, &v)
+	a.historySearchBar(&f, &v, locate, count)
 	if v.Progress != "" {
 		progress := p.filterProgress
 		busy := p.historyJob.busy
 		if v.LocateMode {
-			progress = p.scan.progress
-			busy = p.scan.task.busy
+			progress = locate.progress
+			busy = progress != nil
 		}
 		if n, total := progress.Counts(); busy && total > 0 {
 			v.Progress += fmt.Sprintf(" %d/%d", n, total)
@@ -433,8 +447,7 @@ func (a *App) projectHistory(c *ui.Context, s *session, p *page) historyFrame {
 		var terms []gitread.HistoryTerm
 		var key string
 		if v.LocateMode {
-			active := p.resolveLocate(findState)
-			terms, key = active.terms, active.key
+			terms, key = locate.terms, locate.key
 		}
 		locating := len(terms) > 0
 		if !locating {
@@ -449,8 +462,8 @@ func (a *App) projectHistory(c *ui.Context, s *session, p *page) historyFrame {
 			patterns := p.cachedHistoryHighlights(key, terms)
 			doc := cached.commits.WithSearch(blocks, patterns)
 			if locating {
-				if p.scanMatches(key) && p.scan.ready {
-					doc = doc.WithLocate(p.scan.members, p.scan.excludeMembers, p.scan.previews)
+				if matches := locate.matches; matches != nil {
+					doc = doc.WithLocate(matches.members, matches.excludeMembers, matches.previews)
 					// Git may have matched an email, a mailmapped identity or
 					// another field with no visible range in a summary row.
 					v.LocateHint = f.tr("命中")

@@ -8,6 +8,7 @@ import (
 
 	"github.com/egoist/mygo/ui"
 	"xggit/internal/automation"
+	"xggit/internal/gitread"
 )
 
 // The status endpoint and the frame must describe the same instant. Do not
@@ -102,8 +103,9 @@ func TestCommandQueryLocateTransitions(t *testing.T) {
 		find := view.Find
 		locate := view.Search["locate"].(map[string]any)
 		core := f.pageState(t).HistorySearch
+		action := map[string]string{"running": "cancel", "canceled": "retry", "failed": "retry"}[status]
 		if find.Mode != "locate" || !native.LocateMode || find.Status != status || locate["status"] != status || locate["complete"] != (status == "complete") ||
-			core == nil || find.Incomplete != core.Incomplete || find.Incomplete != (status != "complete") ||
+			core == nil || core.LocateStatus != status || core.LocateAction != action || find.Incomplete != core.Incomplete || find.Incomplete != (status != "complete") ||
 			(core.SyntaxHint != "") != (status == "invalid") || core.Stopped != (status == "canceled") ||
 			(core.Failure != "") != (status == "failed") {
 			t.Fatalf("expected %s, find=%+v search=%v core=%+v", status, find, locate, core)
@@ -122,9 +124,21 @@ func TestCommandQueryLocateTransitions(t *testing.T) {
 		if status == "complete" && index > 0 && native.FindStatus != fmt.Sprintf("%d / %d", index, count) {
 			t.Fatalf("wrong displayed count %q", native.FindStatus)
 		}
-		if status == "running" && native.ProgressAction.Label != frame.tr("取消定位") ||
-			(status == "canceled" || status == "failed") && native.ProgressAction.Label != frame.tr("重试") {
-			t.Fatalf("%s: missing progress control %q", status, native.ProgressAction.Label)
+		// The command result outlives the projection. A caller must not be
+		// able to edit a condition shared with a running Git task.
+		if len(core.Locate) > 0 {
+			original := core.Locate[0]
+			core.Locate[0].Text = "changed by observer"
+			if p.historyLocate().terms[0] != original {
+				t.Fatal("the internal query exposed mutable search terms")
+			}
+		}
+		retry := status == "canceled" || status == "failed"
+		if find.CanRetry != retry || (locate["canRetry"] == true) != retry || find.Error != "" ||
+			status == "running" && native.ProgressAction.Label != frame.tr("取消定位") ||
+			retry && native.ProgressAction.Label != frame.tr("重试") ||
+			!retry && status != "running" && native.ProgressAction.Key != "" {
+			t.Fatalf("%s: progress control %q, find=%+v search=%v", status, native.ProgressAction.Label, find, locate)
 		}
 		if len(a.commands.order) != roots || before != queryCheckpoint(p) || p.displayedReading() != selection || p.commit.OID != newest {
 			t.Fatal("locating or observing changed the selected commit, detail, or recorded another command")
@@ -199,6 +213,12 @@ func TestCommandQueryLocateTransitions(t *testing.T) {
 	f.find(t, automation.UIFindRequest{Action: "set", Expr: uiText("/regex /hash [")})
 	check("failed", 0, 0, "", false)
 	blocked("search_failed")
+	seq, serial := p.scan.task.seq, p.historyRevealSerial
+	if again := f.find(t, automation.UIFindRequest{Action: "retry"}); again.Status != "failed" || !again.CanRetry ||
+		again.Error == "" || again.Target != nil || p.scan.task.seq == seq || p.historyRevealSerial != serial {
+		t.Fatalf("a failed retry must report its own failure without movement: %+v", again)
+	}
+	check("failed", 0, 0, "", false)
 }
 
 func TestCommandQueryEmptyLocateDoesNotMove(t *testing.T) {
@@ -220,7 +240,7 @@ func TestCommandQueryEmptyLocateDoesNotMove(t *testing.T) {
 		keys.Key(mod, ui.KeyF3)
 		settleKeyboard(keys)
 		if len(a.commands.order) != roots {
-			f.command(t, roots, "history.find")
+			t.Fatal("zero-hit F3 issued a command while both buttons were disabled")
 		}
 		if queryCheckpoint(p) != before || p.historyRevealSerial != serial || p.displayedReading() != reader {
 			t.Fatalf("zero-hit shortcut changed checkpoint=%t reveal=%t reader=%t", queryCheckpoint(p) != before, p.historyRevealSerial != serial, p.displayedReading() != reader)
@@ -231,5 +251,234 @@ func TestCommandQueryEmptyLocateDoesNotMove(t *testing.T) {
 		if r.Status != "complete" || r.Count != 0 || r.Index != 0 || r.Target != nil || queryCheckpoint(p) != before || p.historyRevealSerial != serial || p.displayedReading() != reader {
 			t.Fatalf("zero-hit %s produced a destination or moved the reader: %+v", direction, r)
 		}
+	}
+}
+
+// Exercise the command without the CLI adapter as well. A rejected action
+// must never supersede another client's receipt, a pending jump or a wake.
+func (f queryFixture) rejectLocate(t *testing.T, action, code string) {
+	t.Helper()
+	a, p := f.app, f.page
+	v := f.locateState(t)
+	before, roots := queryCheckpoint(p), len(a.commands.order)
+	revision, intent, seq := p.historyFindRevision, p.historyFindIntent, p.scan.task.seq
+	receipt, guard, wake := a.automation.ui.search, a.automation.ui.findRevision, a.historyWake
+	step, pending, reveal := p.scan.step, p.scan.pending, p.historyRevealSerial
+	cliUICall(t, a, f.req, "find", automation.UIRequest{
+		View: v.Find.ViewToken, Find: &automation.UIFindRequest{Action: action},
+	}, code)
+	args := uiCommandArgs{Mode: action}
+	if action == "next" || action == "previous" {
+		args = uiCommandArgs{Direction: action}
+	}
+	r := a.ExecuteUICommand(a.pageCommandRequest("history.find", string(commandArguments(args))))
+	if r.Status != "rejected" || r.Error == nil || r.Error.Code != code {
+		t.Fatalf("%s in %v: expected %s, got %s %v", action, v.Search["locate"], code, r.Status, r.Error)
+	}
+	if before != queryCheckpoint(p) || roots != len(a.commands.order) || revision != p.historyFindRevision ||
+		intent != p.historyFindIntent || seq != p.scan.task.seq || receipt != a.automation.ui.search ||
+		guard != a.automation.ui.findRevision || wake != a.historyWake || step != p.scan.step ||
+		pending != p.scan.pending || reveal != p.historyRevealSerial {
+		t.Fatalf("rejected %s changed the page, execution, receipt or scan", action)
+	}
+}
+
+func TestCommandQueryLocateAdmission(t *testing.T) {
+	for _, tc := range []struct{ state, action string }{
+		{"inactive", "next"}, {"inactive", "cancel"}, {"inactive", "retry"},
+		{"empty", "cancel"}, {"empty", "retry"}, {"complete", "cancel"}, {"complete", "retry"},
+		{"running", "retry"}, {"canceled", "cancel"}, {"failed", "cancel"},
+		{"invalid", "cancel"}, {"invalid", "retry"},
+	} {
+		t.Run(tc.state+"/"+tc.action, func(t *testing.T) {
+			f := newQueryFixture(t)
+			run := func(args uiCommandArgs) { readRun(t, f.app, f.wait, "history.find", args) }
+			status := tc.state
+			switch status {
+			case "inactive":
+				run(uiCommandArgs{Mode: "filter"})
+			case "empty":
+				run(uiCommandArgs{Mode: "clear"})
+				status = "complete"
+			case "complete":
+				f.find(t, automation.UIFindRequest{Action: "set", Query: uiText("Second")})
+			case "failed":
+				f.find(t, automation.UIFindRequest{Action: "set", Expr: uiText("/regex /hash [")})
+			default:
+				run(uiCommandArgs{Mode: "locate", Query: uiText("Second")})
+				if status == "running" {
+					run(uiCommandArgs{Direction: "next"})
+				} else {
+					run(uiCommandArgs{Mode: "cancel"})
+					if status == "invalid" {
+						run(uiCommandArgs{Mode: "locate", Query: uiText("/message Second AND")})
+					}
+				}
+			}
+			if loc := f.locateState(t).Search["locate"].(map[string]any); loc["status"] != status {
+				t.Fatalf("wanted %s, got %v", status, loc)
+			}
+			code := "invalid_arguments"
+			if tc.action == "next" {
+				code = "locate_disabled"
+			}
+			f.rejectLocate(t, tc.action, code)
+		})
+	}
+}
+
+func TestCommandQueryLocateDraftMasksOldActions(t *testing.T) {
+	f := newQueryFixture(t)
+	a, p := f.app, f.page
+	var frame historyFrame
+	tt := ui.NewTester(func(c *ui.Context) { frame = a.projectHistory(c, a.current(), p) }, 1100, 500)
+	run := func(args uiCommandArgs) { readRun(t, a, f.wait, "history.find", args) }
+	check := func() {
+		t.Helper()
+		tt.Frame()
+		native, core, view := frame.model.Values(), f.pageState(t).HistorySearch, f.locateState(t)
+		loc := view.Search["locate"].(map[string]any)
+		if view.Find.Status != "invalid" || !view.Find.Incomplete || view.Find.CanRetry || loc["status"] != "invalid" ||
+			!core.Incomplete || core.SyntaxHint == "" || loc["error"] != core.SyntaxHint || core.Stopped || core.Failure != "" ||
+			native.ProgressAction.Key != "" || native.Progress != "" || !native.Search.Disabled || native.SyntaxHint == "" {
+			t.Fatalf("old action visible behind invalid draft: %q %+v %v", native.ProgressAction.Label, core, loc)
+		}
+		f.rejectLocate(t, "next", "search_invalid")
+	}
+	run(uiCommandArgs{Mode: "locate", Query: uiText("Second")})
+	run(uiCommandArgs{Mode: "cancel"})
+	run(uiCommandArgs{Query: uiText("/message Second AND")})
+	check()
+	run(uiCommandArgs{Query: uiText("Second")})
+	if view := f.locateState(t); !view.Find.CanRetry || view.Find.Status != "canceled" {
+		t.Fatal("returning to the same terms lost cancellation", view.Find)
+	}
+	f.find(t, automation.UIFindRequest{Action: "set", Expr: uiText("/regex /hash [")})
+	run(uiCommandArgs{Query: uiText("/message Second AND")})
+	check()
+	run(uiCommandArgs{Mode: "clear"})
+	run(uiCommandArgs{Query: uiText("/message Second AND")})
+	check()
+}
+
+// An index can be replaced by a page install before the next scheduler
+// pass. Only user cancellation follows its terms across that boundary.
+func TestCommandQueryLocateScanIdentity(t *testing.T) {
+	f := newQueryFixture(t)
+	a, p := f.app, f.page
+	f.find(t, automation.UIFindRequest{Action: "set", Query: uiText("Second")})
+	var frame historyFrame
+	tt := ui.NewTester(func(c *ui.Context) { frame = a.projectHistory(c, a.current(), p) }, 1100, 500)
+	check := func(status, label string, step bool) {
+		t.Helper()
+		tt.Frame()
+		native, core, v := frame.model.Values(), f.pageState(t).HistorySearch, f.locateState(t)
+		loc := v.Search["locate"].(map[string]any)
+		bound := 0
+		for _, b := range a.projectShortcuts().bindings {
+			if b.request.ID == "history.find" {
+				bound++
+			}
+		}
+		if v.Find.Status != status || loc["status"] != status || !v.Find.Incomplete || !core.Incomplete ||
+			native.ProgressAction.Label != frame.tr(label) || native.Search.Disabled == step || (bound == 2) != step ||
+			core.Stopped != (status == "canceled") || (core.Failure != "") != (status == "failed") ||
+			v.Find.CanRetry != (label == "重试") || loc["termsTotal"] != nil && status == "running" {
+			t.Fatalf("want %s, got button=%q bindings=%d core=%+v find=%+v search=%v", status, native.ProgressAction.Label, bound, core, v.Find, loc)
+		}
+	}
+	p.scan.task.err = "target read failed"
+	check("failed", "重试", false)
+	f.rejectLocate(t, "previous", "search_failed")
+	p.scan.index, p.scan.progress = nil, gitread.NewHistoryProgress(3)
+	check("running", "取消定位", true)
+	p.scan.stopped = true
+	check("canceled", "重试", false)
+	p.scan.key = "different terms"
+	check("running", "取消定位", true)
+	readRun(t, a, f.wait, "history.find", uiCommandArgs{Direction: "next"})
+	if p.scan.step != "next" || p.historyFind.Current != "" || p.scan.task.err != "" || p.scan.stopped {
+		t.Fatal("a stale scan blocked or satisfied a new step")
+	}
+}
+
+func TestCommandQueryLocateRetryDuringFilter(t *testing.T) {
+	f := newQueryFixture(t)
+	a, p := f.app, f.page
+	readRun(t, a, f.wait, "history.find", uiCommandArgs{Mode: "set", Query: uiText("First")})
+	readRun(t, a, f.wait, "history.find", uiCommandArgs{Direction: "next"})
+	readRun(t, a, f.wait, "history.find", uiCommandArgs{Mode: "cancel"})
+	view := f.locateState(t)
+	before, ticket := len(a.commands.order), automation.NewCallID()
+	cliUICall(t, a, f.req, "find", automation.UIRequest{
+		View: view.Find.ViewToken, Operation: ticket,
+		Find: &automation.UIFindRequest{Scope: "filter", Action: "set", Expr: uiText("/message First")},
+	}, "")
+	if !p.historyJob.busy || !p.filterRunning {
+		t.Fatal("expected pending filter")
+	}
+	view = f.locateState(t)
+	core := f.pageState(t).HistorySearch
+	var frame historyFrame
+	ui.NewTester(func(c *ui.Context) { frame = a.projectHistory(c, a.current(), p) }, 1100, 500)
+	native := frame.model.Values()
+	if core.LocateStatus != "canceled" || core.LocateAction != "" || native.ProgressAction.Key != "" ||
+		!native.Search.Disabled || view.Find.CanRetry || view.Search["locate"].(map[string]any)["canRetry"] == true {
+		t.Fatal("retry offered during filter", core, view.Find, native.ProgressAction)
+	}
+	f.rejectLocate(t, "retry", "view_not_ready")
+	f.rejectLocate(t, "next", "view_not_ready")
+	f.command(t, before, "history.search")
+	data := cliUICall(t, a, f.req, "find.result", automation.UIRequest{Operation: ticket}, "")
+	var filter cliUIFindView
+	view = f.locateState(t)
+	if json.Unmarshal(data, &filter) != nil || filter.Scope != "filter" || filter.Status != "complete" ||
+		filter.LocateStatus != "canceled" || filter.CanRetry || !view.Find.CanRetry ||
+		view.Search["locate"].(map[string]any)["canRetry"] != true || f.pageState(t).HistorySearch.LocateAction != "retry" {
+		t.Fatalf("retry attributed to wrong search: %s %+v", data, view.Find)
+	}
+	serial, selected := p.historyRevealSerial, p.displayedReading()
+	r := f.find(t, automation.UIFindRequest{Action: "retry"})
+	if r.Status != "complete" || r.Count != 1 || r.Target != nil || p.historyFind.Current != "" ||
+		p.historyRevealSerial != serial || p.displayedReading() != selected {
+		t.Fatal("retry replayed the canceled step or used the old range", r)
+	}
+}
+
+func TestCommandQueryLocateQueuedDirection(t *testing.T) {
+	f := newQueryFixture(t)
+	a, p := f.app, f.page
+	readRun(t, a, f.wait, "history.filters.clear", uiCommandArgs{})
+	reader, oldest := p.displayedReading(), p.commit.Parents[0]
+	readRun(t, a, f.wait, "history.find", uiCommandArgs{Mode: "set", Query: uiText("Reading Fixture")})
+	serial := p.historyRevealSerial
+	var last string
+	for _, dir := range []string{"next", "previous"} {
+		v := f.locateState(t)
+		before, ticket := len(a.commands.order), automation.NewCallID()
+		cliUICall(t, a, f.req, "find", automation.UIRequest{
+			View: v.Find.ViewToken, Operation: ticket, Find: &automation.UIFindRequest{Action: dir},
+		}, "")
+		f.command(t, before, "history.find")
+		if p.scan.step != dir || p.historyRevealSerial != serial || p.historyFind.Current != "" {
+			t.Fatal("partial hits moved the reader", dir)
+		}
+		if last != "" {
+			cliUICall(t, a, f.req, "find.result", automation.UIRequest{Operation: last}, "view_changed")
+		}
+		last = ticket
+	}
+	roots := len(a.commands.order)
+	res := f.call(t, "cli.ui.find.result", automation.UIRequest{Operation: last}, 5000, "")
+	var moved cliUIFindView
+	if json.Unmarshal(res.Data, &moved) != nil || !res.Ready || moved.Index != 2 || moved.Target == nil || moved.Target.Commit != oldest ||
+		p.historyRevealSerial != serial+1 || p.historyRevealIndex != 1 || p.displayedReading() != reader || len(a.commands.order) != roots {
+		t.Fatalf("expected one deferred move to the last result: %s", res.Data)
+	}
+	// A complete result must use the same wrap order and current row lookup.
+	f.find(t, automation.UIFindRequest{Action: "next"})
+	now := f.find(t, automation.UIFindRequest{Action: "previous"})
+	if now.Index != moved.Index || now.Target == nil || now.Target.Commit != oldest || p.historyRevealIndex != 1 || p.displayedReading() != reader {
+		t.Fatal("immediate step disagrees with the queued step", now)
 	}
 }

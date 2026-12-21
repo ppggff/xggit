@@ -62,11 +62,11 @@ func (a *App) cliUIFindView(instance string, s *session, p *page, g cliScope, re
 		v.ViewToken = preferenceKey([]any{base, a.automation.ui.findRevision, p.historyListProjection().key, p.historyRevealSerial, p.historyFindRevision, find, historyInputFact(historyInputSnapshot(p)), p.enrich.version})
 		if find.Enabled {
 			v.Mode = "locate"
-			if state := historySearchState(s, p); state != nil {
-				v.Incomplete = state.Incomplete
-				v.Status = cliLocateStatus(p)
+			if !p.hasComparisonTable() {
+				l := p.historyLocate()
+				v.Status, v.Incomplete, v.CanRetry = l.status, l.incomplete(), l.action == "retry"
 			}
-			v.Index, v.Count = listFindCount(p.historyFindResults().hits, find.Current)
+			v.Index, v.Count = p.historyFindResults().position(find.Current)
 			if v.Index > 0 {
 				v.Target = &cliUIViewTarget{Kind: "commit", Commit: find.Current}
 			}
@@ -126,7 +126,7 @@ func (a *App) cliUIFind(req automation.Request, r automation.UIRequest, g cliSco
 		return automationError("input_in_progress")
 	}
 	find := r.Find
-	if (find.Action == "next" || find.Action == "previous") && view.Mode != "locate" {
+	if (p.todo != nil || p.hasComparisonTable()) && (find.Action == "next" || find.Action == "previous") && view.Mode != "locate" {
 		return automationError("locate_disabled")
 	}
 	command := UICommandRequest{Version: UICommandSchema, Source: "automation"}
@@ -186,22 +186,25 @@ func (a *App) cliSearchResponse(req automation.Request, s *session, p *page, g c
 	if p.todo != nil || p.hasComparisonTable() {
 		return automationResponse(v, true)
 	}
+	// The lightweight view describes locate. A response for a different
+	// scope must only offer that scope's own retry action.
+	v.CanRetry = false
 	switch {
 	case r.Scope == "background":
 		v.Scope = "background"
 		v.Background = cliBackground(s, p)
 		return automationResponse(v, true)
 	case r.Scope == "filter" || r.Action == "convert":
+		if v.Mode == "locate" {
+			v.LocateStatus = v.Status
+		}
 		v.Status = cliFilterStatus(p)
 		// Mode describes the foreground editor. Scope describes the count.
 		v.Scope, v.Index, v.Target = "filter", 0, nil
-		if v.Mode == "locate" {
-			v.LocateStatus = cliLocateStatus(p)
-			// Replacing the list invalidates the locate scan. Wait for its final
-			// revision before handing a guarded client the next view token.
-			if v.Status == "complete" && v.LocateStatus == "running" {
-				v.Status = "running"
-			}
+		// Replacing the list invalidates the locate scan. Wait for its final
+		// revision before handing a guarded client the next view token.
+		if v.Status == "complete" && v.LocateStatus == "running" {
+			v.Status = "running"
 		}
 		v.Window = historyWindow(p)
 		v.Count = -1
@@ -214,14 +217,12 @@ func (a *App) cliSearchResponse(req automation.Request, s *session, p *page, g c
 				v.Error = f.Error
 			}
 		}
+		v.Incomplete = v.Status != "complete"
 	default:
 		v.Scope = "locate"
-		v.Status = cliLocateStatus(p)
-		if v.Status == "failed" || v.Status == "canceled" {
-			v.Error, v.CanRetry = cliScanError(p), true
-		}
+		l := p.historyLocate()
+		v.Status, v.Error, v.CanRetry, v.Incomplete = l.status, l.failure, l.action == "retry", l.incomplete()
 	}
-	v.Incomplete = v.Status != "complete" && v.Status != "inactive"
 	return automationResponse(v, v.Status != "running")
 }
 

@@ -13,17 +13,14 @@ import (
 )
 
 type historyScan struct {
-	members                     map[string]struct{}
-	excludeMembers              bool
-	previews                    map[string]gitread.Commit
+	result                      *historyLocateResult
 	message                     *regexp.Regexp
 	progress                    *gitread.HistoryProgress
 	task                        job
 	index                       *gitread.HistoryIndex
 	moveFocus                   navigationFocus
 	key, failure, pending, step string
-	ready, stopped              bool
-	hits                        []listFindHit
+	stopped                     bool
 	due                         time.Time
 }
 
@@ -66,12 +63,54 @@ func (v *historyScan) canceledFor(key string) bool {
 	return v.stopped && v.key == key && key != ""
 }
 
+func (v *historyScan) problem() string {
+	if v.failure != "" {
+		return v.failure
+	}
+	return v.task.err
+}
+
 func (p *page) scanMatches(key string) bool {
 	return p.scan.index == p.historyIndex && p.scan.key == key && key != ""
 }
+
+func (p *page) ownsLocateScan(key string) bool {
+	return p.historyFind.Enabled && p.scanMatches(key) && p.resolveLocate(p.historyFind).key == key
+}
+
+// Preserve a cancellation for the same terms, even if a draft temporarily
+// hides it. Results, queued steps and retries never survive a new read.
+func (p *page) invalidateLocateIndex() {
+	if !p.scan.stopped || !p.historyFind.Enabled || !p.scan.canceledFor(p.resolveLocate(p.historyFind).key) {
+		p.resetScan()
+	}
+}
+
 func (p *page) resetScan() {
 	p.scan.task.stop()
 	p.scan = historyScan{task: job{seq: p.scan.task.seq}}
+}
+
+// Bind a queued direction to exactly one query and index. Replacing either
+// discards the old move even if the page was restored without a find command.
+func (p *page) ensureLocateScan(q *historyLocateConditions) {
+	if p.scanMatches(q.key) {
+		return
+	}
+	p.resetScan()
+	p.scan.index, p.scan.key = p.historyIndex, q.key
+	p.scan.message = p.cachedHistoryHighlights(q.key, q.terms)["subject"]
+	p.scan.due = time.Now().Add(140 * time.Millisecond)
+}
+
+func (p *page) dropLocateMove() {
+	v := &p.scan
+	if v.pending != "" && v.task.busy {
+		// Retire the target read before forgetting its identity. The
+		// underlying scan may still finish for highlighting.
+		v.task.stop()
+	}
+	v.step, v.pending, v.moveFocus = "", "", navigationFocus{}
 }
 
 // A wake belongs to the active window, never to copied page snapshots.
@@ -153,42 +192,32 @@ func (a *App) advanceHistoryScan(p *page) bool {
 	}
 	resolved := p.resolveLocate(f)
 	terms, key := resolved.terms, resolved.key
-	if key == "" || v.canceledFor(key) {
+	if key == "" {
+		if v.key != "" {
+			p.resetScan()
+		}
+		return false
+	}
+	if v.canceledFor(key) {
 		return false
 	}
 	idx := p.historyIndex
-	if v.moveFocus != (navigationFocus{}) && v.moveFocus != a.navigationFocus() {
-		if v.pending != "" {
-			// Retire the target read before forgetting its identity. A stale
-			// completion must not store an error in the current scan's job.
-			v.task.stop()
-		}
-		v.step, v.pending = "", ""
-		v.moveFocus = navigationFocus{}
-	}
-	if !p.scanMatches(key) {
-		step, focus := v.step, v.moveFocus
-		p.resetScan()
-		v.step, v.moveFocus = step, focus
-		v.index = idx
-		v.key = key
-		v.message = p.cachedHistoryHighlights(key, terms)["subject"]
-		v.due = time.Now().Add(140 * time.Millisecond)
+	p.ensureLocateScan(resolved)
+	if resolved.draftErr != nil || v.moveFocus != (navigationFocus{}) && v.moveFocus != a.navigationFocus() {
+		p.dropLocateMove()
 	}
 	if v.task.busy {
 		return true
 	}
-	if v.failure == "" && v.task.err != "" {
-		v.failure = v.task.err
-	}
-	if v.failure != "" {
+	if v.problem() != "" {
+		p.dropLocateMove()
 		return false
 	}
 	if v.pending != "" {
 		a.readFindTarget(p, v.pending)
 		return true
 	}
-	if v.ready {
+	if v.result != nil {
 		return false
 	}
 	if wait := v.due.Sub(time.Now()); wait > 0 {
@@ -240,38 +269,28 @@ func (a *App) advanceHistoryScan(p *page) bool {
 			}
 		}
 		return func() {
-			if !p.scanMatches(key) || !p.historyFind.Enabled {
+			if !p.ownsLocateScan(key) {
 				return
 			}
 			if err != nil {
 				v.failure = err.Error()
 				return
 			}
-			v.members, v.excludeMembers, v.previews = members, excludeMembers, previews
-			v.ready = true
+			v.result = &historyLocateResult{ids: ids, members: members, excludeMembers: excludeMembers, previews: previews}
 			p.historyFindRevision++
-			positions := historyProjection(p).index
-			v.hits = make([]listFindHit, len(ids))
-			for i, id := range ids {
-				row, ok := positions.Lookup(id)
-				if !ok {
-					row = -1
-				}
-				v.hits[i] = listFindHit{id: id, row: row}
+			step, focus := v.step, v.moveFocus
+			v.step, v.moveFocus = "", navigationFocus{}
+			locate := p.historyLocate()
+			if locate.checkAction("step") != nil {
+				return
 			}
-			step := v.step
-			v.step = ""
-			if step != "" && v.moveFocus == a.navigationFocus() {
-				hit := listFindStep(v.hits, p.historyFind.Current, step)
-				if hit.row >= 0 {
-					p.revealFindHit(hit.id, hit.row)
-				} else {
-					v.pending = hit.id
-				}
+			if step != "" && focus == a.navigationFocus() {
+				p.applyLocateMove(p.planLocateMove(locate, step), focus)
+				return
 			}
 			if id := p.historyFind.Current; id != "" && v.pending == "" {
-				if row, ok := positions.Lookup(id); ok && p.needsFindPreview(row) {
-					if index, _ := listFindCount(v.hits, id); index > 0 {
+				if row, ok := historyProjection(p).index.Lookup(id); ok && p.needsFindPreview(row) {
+					if index, _ := v.result.position(id); index > 0 {
 						v.pending = id
 					}
 				}
@@ -295,8 +314,10 @@ func (p *page) needsFindPreview(row int) bool {
 		return false
 	}
 	co := *p.graph.Rows[row].Commit
-	if _, ok := p.scan.previews[co.OID]; ok {
-		return false
+	if result := p.scan.result; result != nil {
+		if _, ok := result.previews[co.OID]; ok {
+			return false
+		}
 	}
 	return co.SummaryOnly && !p.scan.message.MatchString(co.Subject()) && p.fullHistoryRow(co).SummaryOnly
 }
@@ -329,7 +350,7 @@ func (a *App) readFindPreview(p *page, id string) {
 			err = errors.New("定位目标信息已变化")
 		}
 		return func() {
-			if !p.scanMatches(key) || v.pending != id || p.historyFind.Current != id || !p.historyFind.Enabled {
+			if !p.ownsLocateScan(key) || v.pending != id || p.historyFind.Current != id || v.result == nil {
 				return
 			}
 			v.pending = ""
@@ -341,12 +362,13 @@ func (a *App) readFindPreview(p *page, id string) {
 				v.failure = err.Error()
 				return
 			}
-			next := map[string]gitread.Commit{}
-			if len(v.previews) < maxFindPreviews {
-				maps.Copy(next, v.previews)
+			next := *v.result
+			next.previews = map[string]gitread.Commit{}
+			if len(v.result.previews) < maxFindPreviews {
+				maps.Copy(next.previews, v.result.previews)
 			}
-			next[id] = rows[0]
-			v.previews = next
+			next.previews[id] = rows[0]
+			v.result = &next
 		}, err
 	})
 }
@@ -358,7 +380,11 @@ func (a *App) readFindTarget(p *page, id string) {
 		if p.historyFind.Current != id {
 			p.revealFindHit(id, row)
 		}
-		a.readFindPreview(p, id)
+		if p.needsFindPreview(row) {
+			a.readFindPreview(p, id)
+		} else {
+			p.dropLocateMove()
+		}
 		return
 	}
 	v := &p.scan
@@ -383,7 +409,7 @@ func (a *App) readFindTarget(p *page, id string) {
 			}
 		}
 		return func() {
-			if !p.scanMatches(key) || v.pending != id || !p.historyFind.Enabled {
+			if !p.ownsLocateScan(key) || v.pending != id {
 				return
 			}
 			if focus != a.navigationFocus() {
@@ -408,13 +434,6 @@ func (a *App) readFindTarget(p *page, id string) {
 			if i, ok := positions.Lookup(p.commit.OID); ok {
 				p.row = i
 				p.hiddenGraphCursor = ""
-			}
-			for i, h := range v.hits {
-				row, ok := positions.Lookup(h.id)
-				if !ok {
-					row = -1
-				}
-				v.hits[i].row = row
 			}
 			if row, ok := positions.Lookup(id); ok {
 				p.historyReadingVersion++

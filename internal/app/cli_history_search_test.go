@@ -120,22 +120,22 @@ func testCLIHistorySearchRoundTrip(t *testing.T, frames bool) {
 				run("filter", "cancel", "", "", "")
 			}
 			deadline := time.After(5 * time.Second)
-			for p.historyJob.busy || cliLocateStatus(p) == "running" {
+			for p.historyJob.busy || p.historyLocate().status == "running" {
 				select {
 				case f := <-queue:
 					f()
 				case <-deadline:
-					t.Fatal("locate stalled after filter", status, cliLocateStatus(p))
+					t.Fatal("locate stalled after filter", status, p.historyLocate().status)
 				}
 			}
-			if cliFilterStatus(p) != status || cliLocateStatus(p) != "complete" || len(p.scan.hits) != 2 || len(p.commits) != 2 || a.historyWake != nil {
-				t.Fatal(status, cliFilterStatus(p), cliLocateStatus(p), len(p.scan.hits), len(p.commits))
+			if cliFilterStatus(p) != status || p.historyLocate().status != "complete" || len(p.scan.result.ids) != 2 || len(p.commits) != 2 || a.historyWake != nil {
+				t.Fatal(status, cliFilterStatus(p), p.historyLocate().status, len(p.scan.result.ids), len(p.commits))
 			}
 		}
 	}
 	filtered := run("filter", "set", "/author Reading", "", "")
-	if filtered.Mode != "locate" || filtered.Scope != "filter" || filtered.LocateStatus != "complete" || !p.historyFind.Enabled || !p.scan.ready || filtered.Count != 2 {
-		t.Fatal("filter must preserve and wait for active locate", filtered, p.scan.ready)
+	if filtered.Mode != "locate" || filtered.Scope != "filter" || filtered.LocateStatus != "complete" || !p.historyFind.Enabled || p.scan.result == nil || filtered.Count != 2 {
+		t.Fatal("filter must preserve and wait for active locate", filtered, p.scan.result != nil)
 	}
 	afterFilter := call("cli.object", automation.ObjectRequest{Action: "read", URI: "xggit://ui/current", Include: []string{"search"}}, 0, "")
 	if !strings.Contains(string(afterFilter.Data), filtered.ViewToken) {
@@ -216,7 +216,7 @@ func testCLIHistorySearchRoundTrip(t *testing.T, frames bool) {
 	for _, direction := range []string{"previous", "next"} {
 		call("cli.ui.find", automation.UIRequest{Find: &automation.UIFindRequest{Action: direction}}, 5000, "search_failed")
 	}
-	if a.automation.ui.search != failedReceipt || cliLocateStatus(p) != "failed" {
+	if a.automation.ui.search != failedReceipt || p.historyLocate().status != "failed" {
 		t.Fatal("movement replaced failed search")
 	}
 	run("", "set", "/message First", "", "")
@@ -368,7 +368,7 @@ done
 	wait = waitReadQueue(a, queue, t)
 	readRun(t, a, wait, "history.find", uiCommandArgs{Mode: "locate", Query: uiText("Reading Fixture")})
 	deadline := time.After(8 * time.Second)
-	for cliLocateStatus(p) == "running" {
+	for p.historyLocate().status == "running" {
 		select {
 		case fn := <-queue:
 			fn()
@@ -376,7 +376,7 @@ done
 			t.Fatal("match scan did not finish")
 		}
 	}
-	if !p.scan.ready || len(p.scan.hits) != 2 || len(p.commits) != 1 || p.historyFind.Current != "" {
+	if p.scan.result == nil || len(p.scan.result.ids) != 2 || len(p.commits) != 1 || p.historyFind.Current != "" {
 		t.Fatal("need two known matches with one visible commit")
 	}
 	req.Local, req.Grant, req.Author = true, "", ""
@@ -395,7 +395,7 @@ done
 		Operation: op, View: view.Find.ViewToken, Find: &automation.UIFindRequest{Action: "previous"},
 	}, "")
 	var pending cliUIFindView
-	oldest := p.scan.hits[1].id
+	oldest := p.scan.result.ids[1]
 	if err := json.Unmarshal(data, &pending); err != nil || pending.Status != "running" ||
 		pending.Target != nil || p.scan.pending != oldest || !p.scan.task.busy {
 		t.Fatalf("unloaded jump installed prematurely: %s, %v", data, err)
@@ -411,7 +411,7 @@ done
 	readRun(t, a, wait, "page.activate", uiCommandArgs{Page: p.id})
 	deliver()
 	cliUICall(t, a, req, "find.result", automation.UIRequest{Operation: op}, "view_changed")
-	if cliLocateStatus(p) != "complete" || p.historyFind.Current != "" || p.scan.pending != "" || len(p.commits) != 1 ||
+	if p.historyLocate().status != "complete" || p.historyFind.Current != "" || p.scan.pending != "" || len(p.commits) != 1 ||
 		p.historyRevealSerial != reveal || historySelectionToken(p) != selection {
 		t.Fatal("stale jump changed the applied hit, history window or selection")
 	}
@@ -468,7 +468,7 @@ func TestCLIInvalidLocatePreservesScrolledView(t *testing.T) {
 	readRun(t, a, wait, "history.search", uiCommandArgs{Kind: "message", Query: uiText("")})
 	readRun(t, a, wait, "history.find", uiCommandArgs{Mode: "locate", Query: uiText("/message Sample")})
 	deadline := time.After(5 * time.Second)
-	for cliLocateStatus(p) == "running" {
+	for p.historyLocate().status == "running" {
 		select {
 		case fn := <-q:
 			fn()
@@ -476,8 +476,8 @@ func TestCLIInvalidLocatePreservesScrolledView(t *testing.T) {
 			t.Fatal("initial scan stalled")
 		}
 	}
-	if len(p.scan.hits) != 54 {
-		t.Fatal("missing fixture hits", len(p.scan.hits))
+	if len(p.scan.result.ids) != 54 {
+		t.Fatal("missing fixture hits", len(p.scan.result.ids))
 	}
 	readRun(t, a, wait, "history.find", uiCommandArgs{Direction: "next"})
 	tt := ui.NewTester(func(c *ui.Context) { a.registerGlobalShortcuts(c); a.historyView(c, a.current(), p) }, 1100, 400)
@@ -495,7 +495,7 @@ func TestCLIInvalidLocatePreservesScrolledView(t *testing.T) {
 	tt.Scroll(area.X+area.W/2, area.Y+area.H/2, 0, 650)
 	tt.Frame()
 	find, pos := p.historyFind, p.historyViewportPosition()
-	if find.Query != "/message Sample OR" || find.Current == "" || pos.Row == 0 || cliLocateStatus(p) != "invalid" {
+	if find.Query != "/message Sample OR" || find.Current == "" || pos.Row == 0 || p.historyLocate().status != "invalid" {
 		t.Fatal(find, pos)
 	}
 	serial, intent, count := p.historyRevealSerial, p.historyFindIntent, len(a.commands.order)
@@ -552,12 +552,12 @@ func TestCLIInvalidLocatePreservesScrolledView(t *testing.T) {
 	}
 	tt.Type(" First")
 	tt.Frame()
-	if cliLocateStatus(p) == "invalid" {
+	if p.historyLocate().status == "invalid" {
 		t.Fatal("corrected draft still invalid", p.historyFind)
 	}
 	readRun(t, a, wait, "history.find", uiCommandArgs{Mode: "step", Direction: "next"})
 	deadline = time.After(5 * time.Second)
-	for cliLocateStatus(p) == "running" {
+	for p.historyLocate().status == "running" {
 		select {
 		case fn := <-q:
 			fn()
@@ -565,7 +565,7 @@ func TestCLIInvalidLocatePreservesScrolledView(t *testing.T) {
 			t.Fatal("corrected scan stalled")
 		}
 	}
-	if cliLocateStatus(p) != "complete" || p.historyFind.Current == "" || len(p.scan.hits) != 55 {
-		t.Fatal("did not resume", p.historyFind, len(p.scan.hits))
+	if p.historyLocate().status != "complete" || p.historyFind.Current == "" || len(p.scan.result.ids) != 55 {
+		t.Fatal("did not resume", p.historyFind, len(p.scan.result.ids))
 	}
 }

@@ -110,7 +110,7 @@ func (a *App) projectShortcuts() shortcutFrame {
 			searchCommand = "history.find"
 		}
 		definition, _ := findCommand(searchCommand)
-		stepBlocked := searchCommand == "history.find" && f.page.historyFindStepError() != nil
+		stepBlocked := searchCommand == "history.find" && !f.page.canStepHistoryFind()
 		if !stepBlocked && !a.exportJob.busy && focusRegion(a.keyboardContext()) != "content" && a.commandDisabled(definition) == "" {
 			rows := a.shortcutSearchRows(f.page)
 			add(0, ui.KeyF3, searchCommand, uiCommandArgs{Direction: "next"}, "", rows, "")

@@ -92,7 +92,7 @@ func TestHistoryLocateMembershipAndPausedPreview(t *testing.T) {
 		deadline := time.After(5 * time.Second)
 		// During the scan even the large-history preview must progress solely
 		// on owner callbacks. Render once afterwards to check highlighting.
-		for cliLocateStatus(p) == "running" {
+		for p.historyLocate().status == "running" {
 			select {
 			case fn := <-q:
 				fn()
@@ -101,7 +101,7 @@ func TestHistoryLocateMembershipAndPausedPreview(t *testing.T) {
 			}
 		}
 		tt.Frame()
-		if cliLocateStatus(p) != "complete" {
+		if p.historyLocate().status != "complete" {
 			t.Fatal("scan failure", p.scan.failure)
 		}
 	}
@@ -109,8 +109,8 @@ func TestHistoryLocateMembershipAndPausedPreview(t *testing.T) {
 	t.Run("excluded", func(t *testing.T) {
 		run(uiCommandArgs{Mode: "expression", Query: uiText("(/message Summary OR /author Example) AND NOT (/hash " + p.commits[1].OID + ")")})
 		keep, skip := frame.model.Row(0), frame.model.Row(1)
-		if len(p.scan.hits) != 2099 || len(keep.SubjectMatches) == 0 || len(skip.SubjectMatches)+len(skip.AuthorMatches)+len(skip.HashMatches) > 0 || skip.FindPreview != "" {
-			t.Fatalf("incorrect hit decorations: hits %d keep %v excluded %v %v", len(p.scan.hits), keep.SubjectMatches, skip.SubjectMatches, skip.AuthorMatches)
+		if len(p.scan.result.ids) != 2099 || len(keep.SubjectMatches) == 0 || len(skip.SubjectMatches)+len(skip.AuthorMatches)+len(skip.HashMatches) > 0 || skip.FindPreview != "" {
+			t.Fatalf("incorrect hit decorations: hits %d keep %v excluded %v %v", len(p.scan.result.ids), keep.SubjectMatches, skip.SubjectMatches, skip.AuthorMatches)
 		}
 		run(uiCommandArgs{Mode: "expression", Query: uiText("/message Summary AND /author nobody")})
 		if len(frame.model.Row(0).SubjectMatches) != 0 {
@@ -122,6 +122,7 @@ func TestHistoryLocateMembershipAndPausedPreview(t *testing.T) {
 		if !frame.model.Row(1).BodyMatch {
 			t.Fatal("initial viewport lost body preview")
 		}
+		initial := p.scan.result
 		readRun(t, a, wait, "history.find", uiCommandArgs{Direction: "previous"})
 		if !p.scan.task.busy || p.scan.pending != p.commits[2000].OID {
 			t.Fatal("expected a pending preview", p.scan.pending)
@@ -136,6 +137,9 @@ func TestHistoryLocateMembershipAndPausedPreview(t *testing.T) {
 		settle()
 		if p.historyFind.Current != p.commits[1999].OID || !frame.model.Row(1999).BodyMatch || frame.model.Row(2000).BodyMatch {
 			t.Fatal("stale preview published")
+		}
+		if _, changed := initial.previews[p.commits[1999].OID]; changed || initial == p.scan.result || &initial.ids[0] != &p.scan.result.ids[0] {
+			t.Fatal("loading a preview changed an earlier snapshot or copied the Git order")
 		}
 	})
 
@@ -203,17 +207,17 @@ func TestHistoryLocateWakeOwnership(t *testing.T) {
 		t.Fatal("inactive page started a scan")
 	}
 	readRun(t, a, wait, "page.activate", uiCommandArgs{Page: p.id})
-	for cliLocateStatus(p) == "running" {
+	for p.historyLocate().status == "running" {
 		queued()()
 	}
-	if len(p.scan.hits) != 1 || p.scan.hits[0].id != p.commits[0].OID || a.historyWake != nil {
-		t.Fatal("return lost active query", p.scan.hits)
+	if len(p.scan.result.ids) != 1 || p.scan.result.ids[0] != p.commits[0].OID || a.historyWake != nil {
+		t.Fatal("return lost active query", p.scan.result.ids)
 	}
 	find("First")
 	canceled := queued()
 	readRun(t, a, wait, "history.find", uiCommandArgs{Mode: "cancel"})
 	canceled()
-	if a.historyWake != nil || p.scan.task.busy || cliLocateStatus(p) != "canceled" {
+	if a.historyWake != nil || p.scan.task.busy || p.historyLocate().status != "canceled" {
 		t.Fatal("canceled query restarted")
 	}
 	readRun(t, a, wait, "history.find", uiCommandArgs{Mode: "retry"})
@@ -227,7 +231,7 @@ func TestHistoryLocateWakeOwnership(t *testing.T) {
 		t.Fatal("duplicate dispatch")
 	}
 	queued()()
-	if cliLocateStatus(p) != "complete" || len(p.scan.hits) != 1 {
+	if p.historyLocate().status != "complete" || len(p.scan.result.ids) != 1 {
 		t.Fatal("retry lost result")
 	}
 }
@@ -239,17 +243,22 @@ func TestHistoryLocateRestoreReplacesPendingWake(t *testing.T) {
 	a.uiPost = func(fn func()) { q <- fn }
 	t.Cleanup(a.stopHistoryWake)
 	readRun(t, a, wait, "history.find", uiCommandArgs{Mode: "set", Query: uiText("First")})
+	readRun(t, a, wait, "history.find", uiCommandArgs{Direction: "previous"})
+	if p.scan.step != "previous" {
+		t.Fatal("expected a queued jump before installation")
+	}
+	reveal := p.historyRevealSerial
 	old := a.historyWake
 	saved := captureInputs(p)
 	saved.Find.Query = "Second"
 	commands := len(a.commands.order)
 	applyInputs(p, saved)
 	a.reconcileHistoryScan()
-	if old == nil || a.historyWake == nil || a.historyWake == old {
-		t.Fatal("restored query inherited an obsolete timer")
+	if old == nil || a.historyWake == nil || a.historyWake == old || p.scan.step != "" || p.scan.pending != "" {
+		t.Fatal("restored query inherited an obsolete timer or movement")
 	}
 	deadline := time.After(4 * time.Second)
-	for cliLocateStatus(p) == "running" {
+	for p.historyLocate().status == "running" {
 		select {
 		case f := <-q:
 			f()
@@ -257,8 +266,9 @@ func TestHistoryLocateRestoreReplacesPendingWake(t *testing.T) {
 			t.Fatal("restored query stalled")
 		}
 	}
-	if len(a.commands.order) != commands || len(p.scan.hits) != 1 || p.scan.hits[0].id != p.commits[0].OID {
-		t.Fatal("restore replayed or searched stale input", p.scan.hits)
+	if len(a.commands.order) != commands || len(p.scan.result.ids) != 1 || p.scan.result.ids[0] != p.commits[0].OID ||
+		p.historyRevealSerial != reveal || p.historyFind.Current != "" {
+		t.Fatal("restore replayed or searched stale input", p.scan.result.ids)
 	}
 }
 
@@ -295,8 +305,8 @@ func TestCanceledLocateSurvivesHistoryReads(t *testing.T) {
 			case "filter-success":
 				readRun(t, a, wait, "history.search", uiCommandArgs{Mode: "set", Query: uiText("/message First")})
 			}
-			if cliLocateStatus(p) != "canceled" || !historySearchState(a.current(), p).Stopped || p.historyFind.Pinned != term || a.historyWake != nil || p.scan.task.busy || p.scan.ready || p.scan.index != nil {
-				t.Fatalf("canceled locate restarted or retained old index: status=%s wake=%t", cliLocateStatus(p), a.historyWake != nil)
+			if p.historyLocate().status != "canceled" || !historySearchState(a.current(), p).Stopped || p.historyFind.Pinned != term || a.historyWake != nil || p.scan.task.busy || p.scan.result != nil || p.scan.index != nil {
+				t.Fatalf("canceled locate restarted or retained old index: status=%s wake=%t", p.historyLocate().status, a.historyWake != nil)
 			}
 			want := 5
 			if mode == "filter-success" {
@@ -309,7 +319,7 @@ func TestCanceledLocateSurvivesHistoryReads(t *testing.T) {
 				readRun(t, a, wait, "history.find", uiCommandArgs{Mode: "retry"})
 			}
 			deadline := time.After(5 * time.Second)
-			for cliLocateStatus(p) == "running" {
+			for p.historyLocate().status == "running" {
 				select {
 				case fn := <-q:
 					fn()
@@ -317,8 +327,8 @@ func TestCanceledLocateSurvivesHistoryReads(t *testing.T) {
 					t.Fatal("retry stalled")
 				}
 			}
-			if cliLocateStatus(p) != "complete" || len(p.scan.hits) != want {
-				t.Fatal(cliLocateStatus(p), len(p.scan.hits), want)
+			if p.historyLocate().status != "complete" || len(p.scan.result.ids) != want {
+				t.Fatal(p.historyLocate().status, len(p.scan.result.ids), want)
 			}
 		})
 	}
@@ -368,7 +378,7 @@ func TestInvalidLocateDropsQueuedJump(t *testing.T) {
 	readRun(t, a, wait, "history.find", uiCommandArgs{Query: uiText("/author Reading AND (")})
 	serial := p.historyRevealSerial
 	deadline := time.After(4 * time.Second)
-	for !p.scan.ready {
+	for p.scan.result == nil {
 		select {
 		case fn := <-q:
 			fn()
@@ -376,7 +386,7 @@ func TestInvalidLocateDropsQueuedJump(t *testing.T) {
 			t.Fatal("previous scan stalled")
 		}
 	}
-	if cliLocateStatus(p) != "invalid" || p.scan.step != "" || p.scan.pending != "" || p.historyFind.Current != "" || p.historyRevealSerial != serial || len(p.scan.hits) != 2 {
+	if p.historyLocate().status != "invalid" || p.scan.step != "" || p.scan.pending != "" || p.historyFind.Current != "" || p.historyRevealSerial != serial || len(p.scan.result.ids) != 2 {
 		t.Fatal("invalid draft inherited queued jump", p.historyFind, p.scan.step, p.historyRevealSerial, serial)
 	}
 }
@@ -388,7 +398,7 @@ func TestInvalidLocateDiscardsLateWindow(t *testing.T) {
 	t.Cleanup(a.stopHistoryWake)
 	readRun(t, a, wait, "history.find", uiCommandArgs{Mode: "locate", Query: uiText("/message First")})
 	deadline := time.After(5 * time.Second)
-	for !p.scan.ready {
+	for p.scan.result == nil {
 		select {
 		case fn := <-q:
 			fn()
@@ -396,7 +406,10 @@ func TestInvalidLocateDiscardsLateWindow(t *testing.T) {
 			t.Fatal("initial scan stalled")
 		}
 	}
-	if len(p.scan.hits) != 1 || p.scan.hits[0].row != -1 {
+	if p.scan.result == nil || len(p.scan.result.ids) != 1 {
+		t.Fatal("expected one Git match")
+	}
+	if _, visible := historyProjection(p).index.Lookup(p.scan.result.ids[0]); visible {
 		t.Fatal("expected hit outside loaded window")
 	}
 	readRun(t, a, wait, "history.find", uiCommandArgs{Direction: "next"})
@@ -412,7 +425,7 @@ func TestInvalidLocateDiscardsLateWindow(t *testing.T) {
 	before, serial := historyReadingRowsToken(p), p.historyRevealSerial
 	readRun(t, a, wait, "history.find", uiCommandArgs{Query: uiText("/message First OR")})
 	deliver()
-	if cliLocateStatus(p) != "invalid" || p.scan.pending != "" || p.scan.task.busy || p.historyRevealSerial != serial || historyReadingRowsToken(p) != before {
+	if p.historyLocate().status != "invalid" || p.scan.pending != "" || p.scan.task.busy || p.historyRevealSerial != serial || historyReadingRowsToken(p) != before {
 		t.Fatal("late target replaced the window")
 	}
 }

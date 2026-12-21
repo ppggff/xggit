@@ -7418,8 +7418,8 @@
     },
     "internal/app/history_projection.go:*App.projectHistory": {
       "kind": "execution",
-      "digest": "1b280cab6fdb60f5203aa8e1a6637ab1696a0b14cc418feff3b698e98ff1364b",
-      "reason": "表格和调度器共用只读定位条件与字段高亮。校验索引、条件和完成状态后才投影实际命中、预览与不可见字段提示，日期或组合未完成时不预标。无定位时沿用已应用筛选，前后按钮遵循原准入检查。表格和 CLI 共用行序、选集和光标，投影不启动任务。"
+      "digest": "f45d1ea4a444e410e1de4f8b2e7f1493175915513f0b05edf8e3676df42d599f",
+      "reason": "表格和 CLI 共用行序、位置与定位模型。高亮来自同一完整结果及正文，日期与组合在扫描前不预标。按钮共用移动准入，滚动按现有行索引查找，投影不启动任务。"
     },
     "internal/app/history_projection_details.go:*App.historyDetails": {
       "kind": "execution",
@@ -10573,8 +10573,8 @@
     },
     "internal/app/keyboard_command_port.go:*App.projectShortcuts": {
       "kind": "execution",
-      "digest": "71f907eed24b94508c48ff49f3ebe843a38fb00dc902ff0bddc166196b993a34",
-      "reason": "比较提交表格沿用历史焦点与命中导航命令，现有正文与面板焦点门禁继续生效。 快捷键绑定复用已编码的命令参数生成原有身份，仍绑定原页面、焦点及结果范围。调用路径与过期校验不变。 当前普通历史定位取消时不绑定两个方向的 F3，不影响比较列表和编辑器。 草稿未完成或定位失败时也不绑定前后跳转。"
+      "digest": "2acf60a8c1cb90be12f75b3ac1336132b856293415f4ee3357698c402aa3a74f",
+      "reason": "保留页面、焦点、输入与结果令牌保护。普通历史和比较表按当前命中可移动性绑定两个方向的 F3，未完成的完整索引允许排队，零命中不发命令。"
     },
     "internal/app/keyboard_command_port.go:*App.consumeShortcut": {
       "digest": "6b4b3e8d882ebe3c23c340ee238475c3506797448e7fa15c9a010ab0111ecabd",
@@ -10918,8 +10918,8 @@
     },
     "internal/app/history_read_result.go:*App.beginHistoryRead": {
       "kind": "execution",
-      "digest": "5836ec57a3403c1faa9e0ae992813c78042464ca7c85836094a90f62c58866bc",
-      "reason": "清除筛选沿用原查询代次、进度、取消和重试路径。beginQuery 同步复制提交范围和查询，连续展开沿用原意图。新查询使旧观察失效，已主动取消的定位保留条件与取消标记，不随索引重建而重试。"
+      "digest": "f105da0a9e3ecb774dde9fbcc0d3c7f3cad561dd4d5f36db0fd8df02198392d8",
+      "reason": "沿原命令或恢复合同启动历史读取。新读取使旧定位结果及移动失效，按条件保留主动取消。筛选仍独立管理代次、进度及重试，连续展开保持原意图。"
     },
     "internal/app/history_read_result.go:*App.continueCommandHistoryResult": {
       "digest": "90bd7591337cf6b03122372b491a776b2aad25b22eb21e344cfa6f632dddc074",
@@ -11398,8 +11398,8 @@
     },
     "internal/app/history_projection.go:*App.historyFrameTokenForMenu": {
       "kind": "execution",
-      "digest": "610faeae62695c0208926df2d0794c8a5e85bc5b8c4de7e2afbd30870a052c3d",
-      "reason": "在原页面与输入令牌中包含无内容的临时选择摘要，避免旧分组菜单作用于新范围。"
+      "digest": "fc316b65d033da09195628cb731f58503af576f0e3c92787d58a9b2cf76c8bae",
+      "reason": "原页面、选择和输入保护纳入统一定位阶段、失败、修订及任务代次，防止旧按钮或条件菜单作用于新范围。"
     },
     "internal/app/navigation_menus.go:*session.navigationReferencesToken": {
       "digest": "201343af1c8b49c05e40e4bf4f5839ee090619261a20e385fc3ed3bb213c1446",
@@ -12672,9 +12672,9 @@
       "reason": "仅核对当前历史或 Todo 搜索输入的待处理状态。组件只返回布尔值，组字和未交接输入仍由原生控件处理。"
     },
     "internal/app/cli_ui_find.go:*App.cliUIFind": {
-      "digest": "16112efa1825f2e7cdf328dca2062f8e479684f77b525f25a31902206197d29d",
+      "digest": "81ddcb59d7d5fd9236ed2e9355ad20853fe902fdc675fe6d0f9c2be1e7119e5c",
       "kind": "execution",
-      "reason": "按仓库、页面、输入法与搜索令牌确认前台。只将白名单操作提交对应的正式查询、阅读或取消命令，只为已接受的历史命令保留最后一个无正文回执。 CLI 定位回执记录前台选择代次并在结果查询核验，切页返回后旧回执不能复活。"
+      "reason": "核对仓库、前台、输入法和查找令牌。普通历史的移动、取消与重试由 history.find 准备时判定，比较与 Todo 保留本地模式检查。仅在命令获准后更新绑定页面、意图和前台代次的无正文回执。"
     },
     "internal/app/cli_ui_find.go:*App.cliUIFindAvailability": {
       "kind": "execution",
@@ -12683,18 +12683,18 @@
     },
     "internal/app/cli_ui_find.go:*App.cliUIFindView": {
       "kind": "execution",
-      "digest": "6439512d3c362e07f9426fe3ac10838f6444d34306a9c782dd98b537e85e2db1",
-      "reason": "按前台有效命中投影完整性和计数，令牌纳入筛选输入摘要与后台代次，不返回原始编辑内容。"
+      "digest": "fb242b1a30ece2723ad43fbb45dd71bcc2374996657f8e981e4537f7ad2e34b6",
+      "reason": "在原访问与令牌约束下读取定位模型和统一命中位置。只报告轻量阶段、重试能力和位置，不含条件、正文和错误原文。比较表和 Todo 沿用各自列表。"
     },
     "internal/app/cli_ui_state.go:*App.cliUIState": {
-      "digest": "5595781b29a4442d42a4b12b60423424c7a43ceeea7d1f35b8385e18fe6aeb62",
+      "digest": "d022513c9ce6a9a08c596b7958e6c2bd00fd8c3802be4044ce0b8719cf22d4b7",
       "kind": "execution",
-      "reason": "jobs 只读取已交付的比较列表窗口，未完成或受限时不宣称总数已知，普通历史继续报告分页进度。仅本机显式申请 search 且满足登记、仓库访问及内容读取时投影历史条件和进度。轻量 find 仍只含定位摘要，动作可用性区分运行中仅能取消与一般就绪。 选中文件取自同页文件栏高亮，正文按实际已装入的内容报告，保留前台、来源和内容访问限制。"
+      "reason": "保留前台、来源、登记及内容权限。显式申请 search 仅对本机提供条件，两种查找投影复用同一次位置查询。作业仍按当前列表报告，文件高亮和已展示正文分别读取。"
     },
     "internal/app/list_find.go:*page.historyFindPlan": {
       "kind": "execution",
-      "digest": "df04ce64ee47a8f5c00f6d3aaa63cc9b8b11c1d9180ea7a8e5b0adaa22fe2022",
-      "reason": "正式定位阅读发布负责排队已知摘要目标的正文读取，换方向先取消过期目标。普通历史的所有跳转按当前全量命中计算；待执行方向和跨页读取绑定前台选择代次。 取消时撤销任务和旧结果，只保留取消条件，释放旧索引。重试、清空或修改定位条件时重置。 已取消的定位在计算跳转目标前以 search_canceled 拒绝，保留光标、滚动位置和回执。 在解析跳转目标前拒绝无效或失败的定位。输入变为无效时撤销排队方向与目标读取，保留上次有效高亮。 未显示的下一项或上一项仅排队，原应用的定位目标和快照留到行读取成功。"
+      "digest": "cd3d81c25ecf33e68d9428931b7f9977e0692d2a487fdeb5a6e4e9a34f9dfef4",
+      "reason": "普通历史方向与取消、重试委托统一准备。编辑发布只在有效条件或模式改变时重置扫描，无效草稿保留旧条件并撤销待跳转，比较列表沿用自己的本地结果。"
     },
     "internal/app/todo_list_find.go:*App.prepareTodoFind": {
       "digest": "d115ed87c41ed0b50a397617d83ebf296c9ca1e97f45e4935402c6c193a742fd",
@@ -14243,8 +14243,8 @@
     },
     "internal/app/history_scan.go:*App.advanceHistoryScan": {
       "kind": "lifecycle",
-      "digest": "4b135c83e79758a78090da36c47a1a76ae4da549ed22603d5254519d3324f30f",
-      "reason": "沿原任务代次与防抖调度定位，尊重主动取消。后台从完整索引生成有序命中与较小的命中或未命中集合，按需补有限正文。交付复核索引和条件，保留折叠和窗口外命中。仅当前台选择代次仍有效时兑现跳转，行和滚动目标就绪后更新当前命中，不改变提交选择。"
+      "digest": "e0bf09c3a6483073969a6ad8edc4ad9f800431956cd91419d010c4bcfc0476a9",
+      "reason": "只在原调度器和任务代次下扫描完整 Git 范围。交付复核条件及索引，安装有序 OID 与高亮集合。仅当前台代次和准入仍有效时按共享计划兑现方向，取消、失败或无效输入清除移动。"
     },
     "internal/historyread/window.go:ReadFindWindow": {
       "kind": "execution",
@@ -14291,10 +14291,135 @@
       "digest": "d1c09cdfea955ed65752999904459b674df7e6cbbdbdb9da523bbc4e754edb0b",
       "reason": "仅撤销当前窗口的定位定时器并解除回调身份，不更改输入、命中或设置。"
     },
-    "internal/app/list_find.go:*page.historyFindStepError": {
+    "internal/app/cli_history_search.go:*App.cliHistoryCommand": {
       "kind": "execution",
-      "digest": "1abf91eb0c935b402abf5fbca7aa02f72f96b7a601e41d66388883e7ba521279",
-      "reason": "只读当前普通历史页的定位草稿、取消和扫描错误状态，为前后移动统一提供准备错误，不发布命令或改变目标。"
+      "digest": "129be575979b6113c1590d3d67f07dfd55c85e7caf305f37a01d44ac1103ba84",
+      "reason": "将定位方向和取消、重试直接编码到 history.find。筛选取消仍绑定原任务，筛选重试与后台补全各用原命令。编辑使用独立条件副本。"
+    },
+    "internal/app/cli_history_search.go:cliHistorySearch": {
+      "kind": "execution",
+      "digest": "7d174155b21854660e0395e56317c732e1723bdfb0c5d4101ade0b1de55c4eb0",
+      "reason": "仅为获准的本机查询投影有效条件。定位阶段、错误、进度和重试都取自页面定位模型，位置来自同一份轻量查询，筛选及补全分开报告。"
+    },
+    "internal/app/cli_ui_find.go:*App.cliSearchResponse": {
+      "kind": "execution",
+      "digest": "5ed6e4d31d1f4ec216137e4dd28b0b8efed5af59f42c433bdc46835bd65b17d5",
+      "reason": "回执只观察已接受的操作。按 scope 返回定位、筛选或补全各自的进度与重试权限，筛选需等相关定位交付，不替换任务或补发命令。"
+    },
+    "internal/app/history_locate.go:*historyLocateResult.position": {
+      "kind": "execution",
+      "digest": "b4f54dd7233a521ec7fcc8eaa276a23ad144393bbde6de788509c2a3385a49fb",
+      "reason": "只读 Git 遍历顺序，以 OID 查一基序号和总数。空位置、已不在范围内的目标都报告序号零。"
+    },
+    "internal/app/history_locate.go:*page.applyLocateMove": {
+      "kind": "execution",
+      "digest": "6d32fd5804e97159df56da71225db77501f3d82659ddb670c3210c009850ee5c",
+      "reason": "只从已发布的定位命令或其扫描交付安装方向、目标和前台代次。可见行按 OID 揭示，隐藏行等窗口交付，不改变提交选择。"
+    },
+    "internal/app/history_locate.go:*page.canStepHistoryFind": {
+      "kind": "execution",
+      "digest": "58e2bed192fd2746b7dfaf396d7811b99d20c85ae828ba3f5f8808cd0a69bc02",
+      "reason": "快捷键与按钮共用定位准入，完整范围直接读取命中总数。仅无 Git 索引的本地行或比较列表允许直接依据本地命中移动。"
+    },
+    "internal/app/history_locate.go:*page.clearFindReveal": {
+      "kind": "execution",
+      "digest": "79204ce6714ad3e50c01f95ac1e793d3a8a1269d6f76bba797e3983c14f41f33",
+      "reason": "只撤销仍属于本次定位的滚动请求，保留来自其他命令的阅读位置。"
+    },
+    "internal/app/history_locate.go:*page.completeLocate": {
+      "kind": "execution",
+      "digest": "3c80ff020d6a4e528d544bf4ff33527d1f400a876aa831668365f2c08ce055e0",
+      "reason": "表格、计数和移动只读取同一条件及索引的完整结果，取消后不复用旧的 Git 成员集合。"
+    },
+    "internal/app/history_locate.go:*page.historyLocate": {
+      "kind": "execution",
+      "digest": "2e3a4f9ccd6fcb112df1eadbe10c9f18956c57e0e49ed8aea3da709b080aa863",
+      "reason": "从条件、草稿、索引和任务派生阶段、进度与下一操作。无效草稿可借用旧高亮，取消按条件保留，任务错误和结果必须匹配索引。无读取调度或持久化。"
+    },
+    "internal/app/history_locate.go:*page.historyLocateAction": {
+      "kind": "execution",
+      "digest": "8c5da2e378e4bae801134b4f7a1175a3633ca726ef4474cf9449bd8a89547c3c",
+      "reason": "命令准备拒绝混合参数和不合阶段的操作。仅发布后清空旧扫描、保留取消条件或按同一移动计划更新页面意图，重试不重放旧方向。"
+    },
+    "internal/app/history_locate.go:*page.planLocateMove": {
+      "kind": "execution",
+      "digest": "e76a90c9421c2786ebe69e71794508689c86aba3098f51ba98597a5ad24bd0ed",
+      "reason": "按完整 Git 顺序计算前后目标，范围待定时只计划方向。按当前表格重新查行，区分可见、待扩窗和待补正文，准备阶段不安排读取。"
+    },
+    "internal/app/history_locate.go:historyLocateState.canStep": {
+      "kind": "execution",
+      "digest": "bcc00f198e5ca450900fcb8dfe030718ae785d80f34a6619f40a3202a269db81",
+      "reason": "根据共享的命令准入、完整结果计数和是否可排队决定按钮和快捷键，零命中禁用。"
+    },
+    "internal/app/history_locate.go:historyLocateState.checkAction": {
+      "kind": "execution",
+      "digest": "f04a487311cbbdcb3bd56d88f2168c7d99257a9dd673d8a5c9ccdaa346f86c46",
+      "reason": "统一拒绝历史加载中、不合阶段的取消和重试以及未启用、无效、失败或已取消的移动，不修改回执、扫描或光标。"
+    },
+    "internal/app/history_scan.go:*App.readFindPreview": {
+      "kind": "lifecycle",
+      "digest": "48bdec188bca1a9d5f93c692a16537cbbad74e98645b3120ba477eca70bbc698",
+      "reason": "只读一个正文。核对扫描、目标与前台代次后替换有限预览副本，复用不可变 OID 顺序，不重写旧快照或替换阅读目标。"
+    },
+    "internal/app/history_scan.go:*App.readFindTarget": {
+      "kind": "lifecycle",
+      "digest": "32e080bf3dfc4981082280f771f5b87e23a53ff52499cd38c9fc59df2ec65bdf",
+      "reason": "仅为已请求的命中展开必要折叠和窗口。按任务、索引、条件、页面投影和前台身份校验后安装，保留命中顺序和已选提交。"
+    },
+    "internal/app/history_scan.go:*page.dropLocateMove": {
+      "kind": "lifecycle",
+      "digest": "aa2a0f13b2e7bbde7f0e60060409a2f2a3320df505dd715a2cab665f51d9ad6b",
+      "reason": "废弃排队方向和目标，先撤销进行中的目标读取，保留可用于参考高亮的完整扫描。"
+    },
+    "internal/app/history_scan.go:*page.ensureLocateScan": {
+      "kind": "lifecycle",
+      "digest": "aff3df7f801425339a74a2620fd0b5a859338556303211fbd770933e34210210",
+      "reason": "按条件与索引绑定新扫描。切换时放弃旧目标和方向，只准备本页的防抖和预览条件，不直接执行 Git。"
+    },
+    "internal/app/history_scan.go:*page.invalidateLocateIndex": {
+      "kind": "lifecycle",
+      "digest": "30fcc17c50e15894c9e66cf67fb9345d144424bdf4e5c0bd83b1a5ec82f46ebb",
+      "reason": "新历史读取只沿用相同定位条件的主动取消，旧结果、错误和待兑现的移动均清除。"
+    },
+    "internal/app/history_scan.go:*page.ownsLocateScan": {
+      "kind": "execution",
+      "digest": "529d1b16feef2152504e498a6270bdc045c4ef043143c41fc0600ff4ef1c3acf",
+      "reason": "异步交付核对当前定位是否启用、有效条件和索引身份，过期工作不能发布新结果。"
+    },
+    "internal/app/history_scan.go:*page.revealFindHit": {
+      "kind": "execution",
+      "digest": "4b21bb3ef2fb02c8a73d964e8d53c7ae2eca10ed9deebba26cacf11c23aab461",
+      "reason": "仅从已核对的当前定位移动或目标交付更新命中、修订和一次性滚动，不切换提交与正文。"
+    },
+    "internal/app/history_search_bar.go:*App.historySearchBar": {
+      "kind": "execution",
+      "digest": "e71e183e09925c7d6196b433f65b25d7a69765f5136d8d00dee56c5b08bcd861",
+      "reason": "只把定位模型给出的操作投影为 history.find 控件。条件转换与语法提示使用同一草稿判断，筛选取消和重试继续绑定原任务或原查询。"
+    },
+    "internal/app/history_search_bar.go:historySearchState": {
+      "kind": "execution",
+      "digest": "8429b40a812a1874e1b39dbcdfdfab7f98dd37b45ffed6ce140fc100b2517bc2",
+      "reason": "内部状态查询复制有效定位条件，按同一阶段提供可用动作、语法、取消和失败。保留筛选与后台独立字段，不启动定位。"
+    },
+    "internal/app/history_terms.go:resolveFindTerms": {
+      "kind": "execution",
+      "digest": "2fa145f8a0a84ed9338a5fc61cb7e8829267987ea54712479b88a6b31f847d78",
+      "reason": "在独立条件切片上解析草稿，保留解析错误和上次可用条件。查询缓存借用只读结果，编辑命令仍取得自己的副本。"
+    },
+    "internal/app/list_find.go:*page.findInHistoryList": {
+      "kind": "execution",
+      "digest": "c923f1b52bb2a5d7037b7aff95c8ef340c70a24eba7233aa0bdf139353199b6a",
+      "reason": "同条件同索引的完整命中直接借用 Git 顺序。只有本地列表和简单条件预览计算行匹配，缓存不写入页面输入和持久状态。"
+    },
+    "internal/app/list_find.go:historyFindCache.position": {
+      "kind": "execution",
+      "digest": "19b5a5c3e7767a4fb77179c235d052bfc45f69140590d69f1883648b07816be3",
+      "reason": "按完整 Git 顺序或当前本地预览取得一致的命中序号和总数，不依赖折叠前的行号。"
+    },
+    "internal/app/list_find.go:listFindOffset": {
+      "kind": "execution",
+      "digest": "46da1a9bc74cf16c561901c48490a65636d155f99ade56c4d9b6b95b9042723c",
+      "reason": "按一基命中位置和总数计算前后循环偏移，无结果返回负值。纯计算，不改变阅读状态。"
     }
   },
   "commands": {

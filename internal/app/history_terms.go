@@ -69,33 +69,32 @@ func historyFindDraftTerms(find workspacesnapshot.AppListFind, terms []gitread.H
 	return terms, nil
 }
 
-func historyFindDraftError(find workspacesnapshot.AppListFind) error {
-	if find.Editing != "" || find.Pinned == "" && !expressionDraft(find.Kind, find.Query, find.Regexp) {
-		return nil
-	}
+// Keep the parse error alongside the previous usable terms. A draft may
+// preserve highlights without authorizing movement or retry.
+func resolveFindTerms(find workspacesnapshot.AppListFind) ([]gitread.HistoryTerm, error) {
 	terms, _ := gitread.DecodeTerms(find.Pinned)
-	_, err := historyFindDraftTerms(find, terms)
-	return err
+	ready, err := historyFindDraftTerms(find, terms)
+	if err == nil {
+		return ready, nil
+	}
+	if find.PreviousTerms != "" {
+		terms, _ = gitread.DecodeTerms(find.PreviousTerms)
+	}
+	return terms, err
 }
 
 func findTerms(find workspacesnapshot.AppListFind) []gitread.HistoryTerm {
-	terms, _ := gitread.DecodeTerms(find.Pinned)
-	if ready, err := historyFindDraftTerms(find, terms); err == nil {
-		return ready
-	}
-	if find.PreviousTerms != "" {
-		prior, _ := gitread.DecodeTerms(find.PreviousTerms)
-		return prior
-	}
+	terms, _ := resolveFindTerms(find)
 	return terms
 }
 
 // The scheduler, table and status queries borrow the same immutable terms.
 // Editing commands still use findTerms to obtain their own writable slices.
 type historyLocateConditions struct {
-	input workspacesnapshot.AppListFind
-	terms []gitread.HistoryTerm
-	key   string
+	input    workspacesnapshot.AppListFind
+	terms    []gitread.HistoryTerm
+	key      string
+	draftErr error
 }
 
 func (p *page) resolveLocate(find workspacesnapshot.AppListFind) *historyLocateConditions {
@@ -103,8 +102,8 @@ func (p *page) resolveLocate(find workspacesnapshot.AppListFind) *historyLocateC
 	if cached := p.locateConditions; cached != nil && cached.input == find {
 		return cached
 	}
-	terms := findTerms(find)
-	p.locateConditions = &historyLocateConditions{input: find, terms: terms, key: gitread.EncodeTerms(terms)}
+	terms, err := resolveFindTerms(find)
+	p.locateConditions = &historyLocateConditions{input: find, terms: terms, key: gitread.EncodeTerms(terms), draftErr: err}
 	return p.locateConditions
 }
 
@@ -151,14 +150,13 @@ func filterTermChange(p *page, args uiCommandArgs) (string, string, error) {
 		return gitread.EncodeTerms(parsed), gitread.ExpressionKind, nil
 	}
 	if args.Mode == "convert" {
-		if err := historyFindDraftError(p.historyFind); err != nil {
+		extra, err := resolveFindTerms(p.historyFind)
+		if err != nil {
 			return "", "", err
 		}
-		extra := findTerms(p.historyFind)
 		if len(extra) == 0 {
 			return "", "", fmt.Errorf("定位条件为空")
 		}
-		var err error
 		terms, err = appendHistoryTerms(terms, extra, false)
 		if err != nil {
 			return "", "", err

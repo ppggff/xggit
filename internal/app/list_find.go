@@ -20,17 +20,27 @@ type listFindHit struct {
 }
 
 func listFindStep(hits []listFindHit, current, direction string) listFindHit {
-	if len(hits) == 0 {
+	index, count := listFindCount(hits, current)
+	offset := listFindOffset(index, count, direction)
+	if offset < 0 {
 		return listFindHit{row: -1}
 	}
-	index := slices.IndexFunc(hits, func(hit listFindHit) bool { return hit.id == current })
-	if direction == "previous" {
-		if index <= 0 {
-			return hits[len(hits)-1]
-		}
-		return hits[index-1]
+	return hits[offset]
+}
+
+// The reported index is one-based, or zero before the first movement.
+// Both local rows and the full Git order wrap from that same position.
+func listFindOffset(index, count int, direction string) int {
+	if count == 0 {
+		return -1
 	}
-	return hits[(index+1)%len(hits)]
+	if direction == "previous" {
+		if index <= 1 {
+			return count - 1
+		}
+		return index - 2
+	}
+	return index % count
 }
 
 func listFindCount(hits []listFindHit, current string) (index, count int) {
@@ -43,11 +53,19 @@ func listFindCount(hits []listFindHit, current string) (index, count int) {
 type historyFindCache struct {
 	key     string
 	query   string
-	hits    []listFindHit
+	hits    []listFindHit // local rows and temporary previews only
+	matches *historyLocateResult
 	matcher historyview.FindMatcher
 	// One-based block numbers, immutable for the lifetime of this projection.
 	blockCount int
 	blockByRow []uint8
+}
+
+func (v historyFindCache) position(current string) (index, count int) {
+	if v.matches != nil {
+		return v.matches.position(current)
+	}
+	return listFindCount(v.hits, current)
 }
 
 func (p *page) activeHistoryFind() *workspacesnapshot.AppListFind {
@@ -64,10 +82,10 @@ func (p *page) historyFindResults() historyFindCache {
 func (p *page) findInHistoryList(list historyListProjection, find workspacesnapshot.AppListFind) historyFindCache {
 	if find.Enabled && list.mode == "" {
 		key := p.resolveLocate(find).key
-		if p.scanMatches(key) && p.scan.ready {
+		if matches := p.completeLocate(key); matches != nil {
 			// The search document highlights the resolved terms, including
 			// any previous valid expression behind an unfinished draft.
-			return historyFindCache{key: list.key, query: key, hits: p.scan.hits}
+			return historyFindCache{key: list.key, query: key, matches: matches}
 		}
 		if expressionDraft(find.Kind, find.Query, find.Regexp) || find.Pinned != "" || find.Regexp || find.Kind != "" && find.Kind != "commit" {
 			return historyFindCache{query: key}
@@ -186,24 +204,6 @@ func (p *page) filteredHistoryList(list historyListProjection, find workspacesna
 	return list
 }
 
-// Cached or partial hits can still be displayed while navigation is blocked.
-// Reject before looking up a row, recording an intent or queuing a jump.
-func (p *page) historyFindStepError() *commandPreparationError {
-	if !p.historyFind.Enabled || p.hasComparisonTable() {
-		return nil
-	}
-	if historyFindDraftError(p.historyFind) != nil {
-		return &commandPreparationError{code: "search_invalid", message: "请先补全定位表达式"}
-	}
-	if p.scan.stopped {
-		return &commandPreparationError{code: "search_canceled", message: "定位已取消，请重试或修改定位条件"}
-	}
-	if p.scan.failure != "" || p.scan.task.err != "" {
-		return &commandPreparationError{code: "search_failed", message: "定位失败，请重试或修改定位条件"}
-	}
-	return nil
-}
-
 func (p *page) historyFindPlan(args uiCommandArgs, focus navigationFocus) (before, after commandKernelPresentation, swap func(), stored *prefs, err error) {
 	swap = func() {}
 	if !p.hasCommitTable() {
@@ -218,9 +218,10 @@ func (p *page) historyFindPlan(args uiCommandArgs, focus navigationFocus) (befor
 	after = before
 	row := -1
 	before.Value = preferenceKey(old)
-	special := false
-	queueStep := false
-	var moveTarget string
+	if !local && (args.Direction != "" || args.Mode == "cancel" || args.Mode == "retry") {
+		after, swap, err = p.historyLocateAction(args, focus, before)
+		return
+	}
 	switch {
 	case !local && (args.Mode == "set" && args.Query != nil || args.Mode == "clear" && args.Query == nil):
 		next = workspacesnapshot.AppListFind{Enabled: true}
@@ -232,8 +233,6 @@ func (p *page) historyFindPlan(args uiCommandArgs, focus navigationFocus) (befor
 				next.Query = ""
 			}
 		}
-	case !local && old.Enabled && (args.Mode == "cancel" || args.Mode == "retry"):
-		special = true
 	case !local && old.Enabled && args.Mode == "discard":
 		next.Query, next.Editing, next.Current = "", "", ""
 	case !local && (old.Enabled || args.Mode == "expression" && args.Query != nil) && (args.Mode == "group" || args.Mode == "ungroup" || args.Mode == "negate-group" || args.Mode == "remove-group" || args.Mode == "expression" || args.Mode == "pin" || args.Mode == "edit" || args.Mode == "join" || args.Mode == "remove" || args.Mode == "exclude"):
@@ -304,47 +303,35 @@ func (p *page) historyFindPlan(args uiCommandArgs, focus navigationFocus) (befor
 		}
 	case (args.Mode == "locate" || args.Mode == "filter") && args.Query == nil && args.Direction == "":
 		next.Enabled = args.Mode == "locate"
-	case args.Direction != "" && (args.Mode == "" || !local && args.Mode == "step") && args.Query == nil && (old.Enabled || local):
-		if blocked := p.historyFindStepError(); blocked != nil {
-			err = blocked
-			return
-		}
-		// Visible rows may supply immediate highlights, but a direction is
-		// meaningful only against the complete ordered hit list.
-		if !local && p.historyIndex != nil {
-			key := gitread.EncodeTerms(findTerms(old))
-			queueStep = key != "" && (!p.scanMatches(key) || !p.scan.ready)
-		}
-		if !queueStep {
-			hits := p.historyFindResults().hits
-			hit := listFindStep(hits, old.Current, args.Direction)
-			if !local && hit.id != "" {
-				moveTarget, row = hit.id, -1
-				if visible, ok := historyProjection(p).index.Lookup(hit.id); ok {
-					next.Current, row = hit.id, visible
-				}
-			} else {
-				next.Current, row = hit.id, hit.row
-				if local && !old.Enabled && row >= 0 {
-					row, _ = listFindCount(hits, next.Current)
-					row--
-				}
-			}
+	case local && args.Direction != "" && args.Mode == "" && args.Query == nil:
+		hits := p.historyFindResults().hits
+		hit := listFindStep(hits, old.Current, args.Direction)
+		next.Current, row = hit.id, hit.row
+		if !old.Enabled && row >= 0 {
+			row, _ = listFindCount(hits, next.Current)
+			row--
 		}
 	default:
 		err = fmt.Errorf("请指定搜索模式、定位词或移动方向")
 		return
 	}
 	next.PreviousTerms = ""
-	invalidDraft := !local && historyFindDraftError(next) != nil
-	if invalidDraft && old.Pinned == next.Pinned {
-		next.PreviousTerms = gitread.EncodeTerms(findTerms(old))
-		next.Current = old.Current
+	invalidDraft, reset := false, false
+	if !local {
+		previous := p.resolveLocate(old)
+		updated := p.resolveLocate(next)
+		invalidDraft = updated.draftErr != nil
+		if invalidDraft && old.Pinned == next.Pinned {
+			next.PreviousTerms = previous.key
+			next.Current = old.Current
+			updated = p.resolveLocate(next)
+		}
+		reset = old.Enabled != next.Enabled || previous.key != updated.key
 	}
 	after = textPresentation("history-find", "query", next.Query)
 	after.Visible, after.Revision, after.Serial = next.Enabled, next.Current, before.Serial
 	after.Value = preferenceKey(next)
-	if row >= 0 || special || queueStep || moveTarget != "" {
+	if row >= 0 {
 		after.Serial++
 	}
 	swap = func() {
@@ -360,37 +347,11 @@ func (p *page) historyFindPlan(args uiCommandArgs, focus navigationFocus) (befor
 			p.termSelection = termSelection{}
 		}
 		if !local {
-			if special {
+			if reset {
 				p.resetScan()
-				if args.Mode == "cancel" {
-					p.scan.key = gitread.EncodeTerms(findTerms(next))
-					p.scan.stopped = true
-				}
-				p.historyFindRevision++
-			} else if old.Enabled != next.Enabled || gitread.EncodeTerms(findTerms(old)) != gitread.EncodeTerms(findTerms(next)) {
-				p.resetScan()
-			}
-			if invalidDraft {
-				// A prior scan may finish for highlighting, but a delayed step
-				// or out-of-window target must no longer change the viewport.
-				p.scan.step = ""
-				if p.scan.pending != "" {
-					p.scan.task.stop()
-					p.scan.pending = ""
-				}
-			} else if queueStep {
-				p.scan.step = args.Direction
-				p.scan.moveFocus = focus
-			}
-			if moveTarget != "" {
-				if p.scan.task.busy && p.scan.pending != "" {
-					p.scan.task.stop()
-				}
-				p.scan.pending = ""
-				p.scan.moveFocus = focus
-				if row < 0 || p.scan.ready && p.needsFindPreview(row) {
-					p.scan.pending = moveTarget
-				}
+			} else if invalidDraft {
+				// Retain the previous hits but revoke all pending movement.
+				p.dropLocateMove()
 			}
 			if args.Mode == "edit" {
 				p.conditionFocus = "text"
@@ -400,9 +361,8 @@ func (p *page) historyFindPlan(args uiCommandArgs, focus navigationFocus) (befor
 		if row >= 0 {
 			p.revealHistoryRow(row, ui.Center)
 			p.historyFindReveal = p.historyRevealSerial
-		} else if p.historyFindReveal != 0 && p.historyFindReveal == p.historyRevealSerial {
-			p.historyRevealIndex = -1
-			p.historyFindReveal = 0
+		} else {
+			p.clearFindReveal()
 		}
 	}
 	return

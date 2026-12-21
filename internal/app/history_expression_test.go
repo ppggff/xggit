@@ -110,17 +110,22 @@ func TestHistoryFullScanPausedPaginationAndResume(t *testing.T) {
 	readRun(t, a, wait, "history.find", uiCommandArgs{Mode: "locate", Query: uiText("body token"), Kind: "message"})
 	tt.Frame()
 	p.scan.due = time.Time{}
-	for i := 0; i < 4 && !p.scan.ready; i++ {
+	for i := 0; i < 4 && p.scan.result == nil; i++ {
 		tick()
 	}
-	if len(p.scan.hits) != 1 || p.scan.hits[0].row != -1 {
-		t.Fatalf("missing body %+v %v", p.scan.hits, p.scan.failure)
+	if p.scan.result == nil || len(p.scan.result.ids) != 1 {
+		t.Fatal("expected one Git match")
 	}
+	if _, visible := historyProjection(p).index.Lookup(p.scan.result.ids[0]); visible {
+		t.Fatalf("missing body %+v %v", p.scan.result.ids, p.scan.failure)
+	}
+	matches := p.scan.result
 	readRun(t, a, wait, "history.find", uiCommandArgs{Direction: "next"})
 	for i := 0; i < 4 && p.scan.pending != ""; i++ {
 		tick()
 	}
-	if p.historyRevealIndex != 1 || !strings.Contains(p.commits[1].Message, "body token") || p.commit.OID != original || !a.current().enrichmentPaused {
+	if p.scan.result != matches || matches.ids[0] != p.historyFind.Current || p.historyRevealIndex != 1 ||
+		!strings.Contains(p.commits[1].Message, "body token") || p.commit.OID != original || !a.current().enrichmentPaused {
 		t.Fatalf("reveal %d %v %s", p.historyRevealIndex, p.scan.failure, p.commit.OID)
 	}
 	tt.Frame()
@@ -479,7 +484,7 @@ func testHistoryNativePreviousWaitsForFullList(t *testing.T, leavePage bool) {
 	t.Cleanup(a.stopHistoryWake)
 	wait = waitReadQueue(a, queue, t)
 	readRun(t, a, wait, "history.find", uiCommandArgs{Mode: "locate", Query: uiText("Reading Fixture")})
-	if results := p.historyFindResults(); len(results.hits) != 1 || results.hits[0].id != selected || p.scan.ready {
+	if results := p.historyFindResults(); len(results.hits) != 1 || results.hits[0].id != selected || p.scan.result != nil {
 		t.Fatalf("expected a provisional match: %+v", results.hits)
 	}
 	tt := ui.NewTester(func(c *ui.Context) { a.historyView(c, a.current(), p) }, 880, 460)
@@ -496,7 +501,7 @@ func testHistoryNativePreviousWaitsForFullList(t *testing.T, leavePage bool) {
 		oldest = ""
 	}
 	deadline := time.After(8 * time.Second)
-	for cliLocateStatus(p) == "running" {
+	for p.historyLocate().status == "running" {
 		select {
 		case fn := <-queue:
 			fn()
@@ -504,7 +509,7 @@ func testHistoryNativePreviousWaitsForFullList(t *testing.T, leavePage bool) {
 			t.Fatal("queued previous did not settle")
 		}
 	}
-	if cliLocateStatus(p) != "complete" || len(p.scan.hits) != 2 || p.scan.pending != "" ||
+	if p.historyLocate().status != "complete" || len(p.scan.result.ids) != 2 || p.scan.pending != "" ||
 		p.historyFind.Current != oldest || p.commit.OID != selected {
 		t.Fatalf("wrong complete locate target or selection: %+v, wanted %s", p.historyFind, oldest)
 	}

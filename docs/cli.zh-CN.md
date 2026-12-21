@@ -140,6 +140,8 @@ xggitctl ui filter clear --wait --json
 - 搜索操作默认立即返回，`--wait` 最多等 8 秒。仅在对应 `status=complete` 后判断结果。筛选总数以 `window.totalKnown` 为准，未知或尚未完成时操作响应的 `matchCount` 为 -1。超时不会取消，重查 `ui state --include search`，避免重发。筛选进行中 `requested` 与已显示条件分开。用 `ui find cancel` 或 `ui filter cancel` 取消，失败或取消后按 `canRetry` 对相应模式执行 `retry`。
 - 界面中的定位表达式未写完时，`ui find next` 和 `ui find previous` 返回 `search_invalid`，保留当前阅读位置。补全表达式或用 `ui find set --expr` 替换它。定位失败时返回 `search_failed`，请修正条件或重试。
 - 定位已取消时，`ui find next` 和 `ui find previous` 返回 `search_canceled`，当前位置不变。先执行 `ui find retry --wait` 或修改定位条件，再移动命中。
+- 普通历史中用 `ui state --include search,find` 查看定位。轻量 `find` 与 `search.locate` 共用状态、命中序号和 `canRetry`。错误详情见 `search.locate.error`。只有定位进行中可取消，只有失败或取消后可重试。草稿未完成或列表正在读取时，旧重试入口暂不可用。重复取消、重试已完成的查询会返回 `invalid_arguments`。
+- 扫描完成前，前后移动只保留最后一个待执行方向。重试重新计算结果，不执行此前的移动。完整结果为零时，显式移动仍成功，`matchCount` 与 `currentIndex` 都为 0，没有 `currentTarget`。
 - `search.background` 单独报告提交信息补全、已完成数、总数、下次重试时间及可用动作。用 `ui background pause|resume|retry|hide` 控制。暂停作用于当前仓库会话，隐藏只影响浮层。定位和筛选不需要等待补全。
 
 ## 核对完整文件和工作区

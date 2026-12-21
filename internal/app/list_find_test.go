@@ -32,7 +32,7 @@ func TestHistoryListFindRevealsCompleteMatchesAndRestoresWithoutMoving(t *testin
 	awaitLocate := func() {
 		t.Helper()
 		deadline := time.After(5 * time.Second)
-		for cliLocateStatus(p) == "running" {
+		for p.historyLocate().status == "running" {
 			select {
 			case fn := <-queue:
 				fn()
@@ -40,8 +40,8 @@ func TestHistoryListFindRevealsCompleteMatchesAndRestoresWithoutMoving(t *testin
 				t.Fatal("locate did not settle")
 			}
 		}
-		if cliLocateStatus(p) != "complete" {
-			t.Fatal("locate did not complete", cliLocateStatus(p))
+		if p.historyLocate().status != "complete" {
+			t.Fatal("locate did not complete", p.historyLocate().status)
 		}
 	}
 	tt := ui.NewTester(func(c *ui.Context) { a.historyView(c, s, p) }, 1100, 650)
@@ -88,7 +88,7 @@ func TestHistoryListFindRevealsCompleteMatchesAndRestoresWithoutMoving(t *testin
 	readRun(t, a, wait, "history.find", uiCommandArgs{Query: uiText("missing")})
 	readRun(t, a, wait, "history.find", uiCommandArgs{Direction: "next"})
 	awaitLocate()
-	if p.historyFind.Current != "" || len(p.historyFindResults().hits) != 0 || historyReadingRowsToken(p) != commits {
+	if _, total := p.historyFindResults().position(p.historyFind.Current); p.historyFind.Current != "" || total != 0 || historyReadingRowsToken(p) != commits {
 		t.Fatal("no-result locate changed the list or carried over a previous hit")
 	}
 }
@@ -288,16 +288,16 @@ func TestHistoryFindConditionsFollowDraftAndKeepSnapshots(t *testing.T) {
 	}
 
 	list := p.historyListProjection()
-	p.scan = historyScan{key: p.resolveLocate(f).key, ready: true, hits: []listFindHit{{id: "hidden", row: -1}}}
+	p.scan = historyScan{key: p.resolveLocate(f).key, result: &historyLocateResult{ids: []string{"hidden"}}}
 	if allocs := testing.AllocsPerRun(100, func() {
-		if len(p.findInHistoryList(list, f).hits) != 1 {
+		if i, n := p.findInHistoryList(list, f).position("hidden"); i != 1 || n != 1 {
 			t.Fatal("lost complete results")
 		}
 	}); allocs != 0 {
 		t.Fatalf("reading completed results allocated %.1f times", allocs)
 	}
 	p.historyIndex = &gitread.HistoryIndex{}
-	if len(p.findInHistoryList(list, f).hits) != 0 {
+	if _, n := p.findInHistoryList(list, f).position("hidden"); n != 0 {
 		t.Fatal("resolved conditions reused results from another index")
 	}
 }

@@ -105,10 +105,21 @@
 
 [fileRequestState](../internal/app/file_selection_execution.go) 按请求目标和页面校验，[cliPendingFile](../internal/app/cli_ui_state.go) 另行倒查执行记录，[objectUI](../internal/app/object_ui.go) 直接读 `currentPath`。建议把当前高亮与已安装文件分别命名，确认 `files.path` 的兼容语义后统一消费。测试暂按该字段表达高亮行对照。不能为消除差异而提前切换正文。
 
+## 历史定位的状态和跳转
+
+在 `01af892` 上补测后发现，直接提交命令可以重试已完成的定位，CLI 会提前拒绝。取消或失败后再输入无效草稿，窗口可能还显示旧的重试按钮。轻量 `find` 缺少重试能力，旧索引的失败或进度也可能影响当前页面。零命中时 F3 仍会生成命令。这些问题与前一轮七项差异分别记录。
+
+| 决策 | 当前实现 | 核对方式 |
+| --- | --- | --- |
+| 当前阶段、方向准入和进度动作 | [页面定位模型](../internal/app/history_locate.go) | [进度条与内部查询](../internal/app/history_search_bar.go)、[按钮](../internal/app/history_projection.go)、[F3](../internal/app/keyboard_command_port.go)、[轻量查找](../internal/app/cli_ui_find.go)与[完整条件](../internal/app/cli_history_search.go)同时观察 |
+| 取消和重试 | [命令准备和发布](../internal/app/list_find.go)委托 `historyLocateAction` | 直接命令与协议入口拒绝相同的错误阶段。已有回执、目标、滚动和任务保持不变 |
+| 命中顺序和当前行 | [完整扫描](../internal/app/history_scan.go)保留 Git 顺序，立即和延后移动使用同一计划 | 命中跨越已加载窗口或折叠时，以提交 ID 重新查行。只有待执行的最后一个方向可移动，失去前台后作废 |
+
+空结果下按钮和 F3 同时停用。显式 `next`、`previous` 保留成功返回零结果的兼容行为。两者均不移动。完整动作表见[状态合同](feature-state-contract.md#组合搜索定位和后台补全)，实测见[验证记录](validation.md#历史定位的状态跳转和重试)。
+
 ## 其余重复判断与下一轮顺序
 
-1. 集中定位阶段、可否跳转和可否重试。[进度条与内部查询](../internal/app/history_search_bar.go)、[按钮](../internal/app/history_projection.go)、[命令准入](../internal/app/list_find.go)、[CLI 状态与条件编辑](../internal/app/cli_history_search.go) 分别解释部分相同的条件。当前对照中，合法命中、取消、失败、无效草稿和重试的行为相符。零命中时按钮禁用，快捷键和 CLI 可完成空操作，均不产生目标或移动阅读位置。完成扫描后的高亮继续受[命中集合](../internal/app/history_scan.go)约束。
-2. 按用途明确视图版本的依赖。[页面令牌](../internal/app/cli_ui_state.go)、[查找令牌](../internal/app/cli_ui_find.go)、[文件分页游标](../internal/app/object_ui.go)和控件帧分别枚举依赖。文件分页已改为按列表判断选择和顺序变化。其余令牌仍需逐项审查。过期请求应明确拒绝，不能自动换新令牌重试。
+**视图版本。** [页面令牌](../internal/app/cli_ui_state.go)、[查找令牌](../internal/app/cli_ui_find.go)、[文件分页游标](../internal/app/object_ui.go)和控件帧分别枚举依赖。文件分页已改为按列表判断选择和顺序变化。其余令牌仍需逐项审查。过期请求应明确拒绝，不能自动换新令牌重试。
 
 **条件编辑。** 界面点击 AND 或 OR 时，[changeTerms](../internal/app/history_terms.go)切换连接词。CLI 通过 [cliEditTerms](../internal/app/cli_history_search.go)再次验证位置，显式赋值后把整组条件格式化，命令解析表达式后应用。两种交互的切换和指定值语义都要保留，连接词位置校验、修改与分组规则可以共用。本轮对照的结果和保存值一致。
 
@@ -121,10 +132,13 @@
 | 用例 | 检查内容 |
 | --- | --- |
 | [TestCommandQueryRoutes](../cmd/xggitctl/objects_test.go) | 11 种 CLI 参数到动作和地址的映射、路径转义、视图保护 |
+| [TestCLIHistoryLocateOutcomes](../cmd/xggitctl/ui_test.go) | 协议回包到终端退出码和 JSON 的转换，区分主动取消、被拒绝的移动、重试失败与独立筛选结果 |
 | [TestCommandQueryRegisteredObservations](../internal/app/command_query_observation_test.go) | 所有注册查询的只读性、Todo 和讨论的公开身份与详情 |
 | [HistorySelection、FilterJoin、ReferenceScope](../internal/app/command_query_consistency_test.go) | 真实控件与协议命令、过滤后的结果和保存值、引用范围成功与失败、显式查询与过期请求 |
 | [FilterDetailDelivery](../internal/app/command_query_locate_test.go) | 精确停在表格和详情的两次交付之间，核对筛选回执、页面就绪状态、原命令终态和过期编辑拒绝 |
 | [LocateTransitions、EmptyLocateDoesNotMove](../internal/app/command_query_locate_test.go) | 同一时点的 GUI 模型、内部状态与 CLI，点击、F3、Shift-F3、前后移动、取消、失败、重试、草稿和零结果 |
+| [LocateAdmission、LocateDraftMasksOldActions、LocateScanIdentity](../internal/app/command_query_locate_test.go) | 直接命令和本机协议的拒绝、旧索引错误与进度、草稿遮住旧动作、同条件恢复取消 |
+| [LocateRetryDuringFilter、LocateQueuedDirection](../internal/app/command_query_locate_test.go) | 正在筛选时暂停定位动作，回执区分范围，最后一次方向替换、过期回执及循环顺序 |
 | [FileOrder、FileSelection、FileRowIdentity](../internal/app/command_query_files_test.go) | 独立遍历 GUI 节点对照 CLI 分页、过滤、排序、目录优先、临时选择、状态和地址 |
 | [AppliedHistoryRange](../internal/app/history_range_test.go) | 反向切换分支、同模式不同引用名、显式重试、分支前进、续页、排序失败、过期交付和恢复 |
 | [FileList](../internal/app/file_list_test.go) | 等待中改选或取消、分页失效、过滤隐藏选择、预览与补丁、改名和旧比较状态 |

@@ -2,6 +2,7 @@ package app
 
 import (
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 	"xggit/internal/gitread"
@@ -95,7 +96,7 @@ func (f *historyFrame) termChips(v *historyview.Values, terms []gitread.HistoryT
 		v.Conditions = append(v.Conditions, chip)
 	}
 }
-func (a *App) historySearchBar(f *historyFrame, v *historyview.Values) {
+func (a *App) historySearchBar(f *historyFrame, v *historyview.Values, locate historyLocateState, count int) {
 	if v.LocalSearch {
 		return
 	}
@@ -111,26 +112,25 @@ func (a *App) historySearchBar(f *historyFrame, v *historyview.Values) {
 		v.Pin.Tooltip = f.tr("固定定位条件") + " ⌘↵"
 		terms, _ := gitread.DecodeTerms(find.Pinned)
 		f.termChips(v, terms, true)
-		if len(p.resolveLocate(find).terms) > 0 {
-			v.SearchMode = append(v.SearchMode, f.item(f.tr("将定位条件转为过滤"), "history.search", uiCommandArgs{Mode: "convert"}, false, false))
-			if p.historyIndex != nil {
-				scan := &p.scan
-				switch {
-				case scan.failure != "" || scan.stopped:
-					v.Progress = f.tr("未完成")
-					if scan.stopped {
-						v.Progress = f.tr("已取消")
-					}
-					v.ProgressAction = f.control(f.tr("重试"), "refresh", "history.find", uiCommandArgs{Mode: "retry"}, false, false)
-					v.ProgressAction.Tooltip = f.tr("重试") + " " + scan.failure
-				case !scan.ready || scan.task.busy || scan.pending != "" || scan.step != "":
-					v.Progress = f.tr("搜索中…")
-					v.ProgressAction = f.control(f.tr("取消定位"), "stop", "history.find", uiCommandArgs{Mode: "cancel"}, false, false)
-				}
-				if v.Progress != "" && v.FindTarget == "" && len(p.historyFindResults().hits) == 0 {
-					v.FindStatus = ""
-				}
+		if len(locate.terms) > 0 {
+			v.SearchMode = append(v.SearchMode, f.item(f.tr("将定位条件转为过滤"), "history.search", uiCommandArgs{Mode: "convert"}, locate.draftErr != nil, false))
+		}
+		switch locate.action {
+		case "retry":
+			v.Progress = f.tr("未完成")
+			if locate.status == "canceled" {
+				v.Progress = f.tr("已取消")
 			}
+			v.ProgressAction = f.control(f.tr("重试"), "refresh", "history.find", uiCommandArgs{Mode: locate.action}, false, false)
+			if locate.failure != "" {
+				v.ProgressAction.Tooltip += " " + locate.failure
+			}
+		case "cancel":
+			v.Progress = f.tr("搜索中…")
+			v.ProgressAction = f.control(f.tr("取消定位"), "stop", "history.find", uiCommandArgs{Mode: locate.action}, false, false)
+		}
+		if locate.incomplete() && count == 0 {
+			v.FindStatus = ""
 		}
 	} else {
 		if p.queryKind == gitread.ExpressionKind {
@@ -169,19 +169,17 @@ func (a *App) historySearchBar(f *historyFrame, v *historyview.Values) {
 	}
 	v.ShowRegexp = v.Kind != "ref" && v.Kind != "path" && v.Kind != "date"
 	v.Expression = expressionDraft(v.Kind, v.Query.Value, v.Regexp) && ((v.LocateMode && p.historyFind.Editing == "") || (!v.LocateMode && p.editingTerm == ""))
-	if v.Expression {
-		var base []gitread.HistoryTerm
-		if v.LocateMode {
-			base, _ = gitread.DecodeTerms(p.historyFind.Pinned)
-		} else {
-			base = p.query.Terms()
-		}
-		if _, err := parseHistoryExpression(v.Query.Value, base); err != nil {
-			v.Search.Disabled = true
-			v.Pin.Disabled = true
-			v.SyntaxHint = f.tr(err.Error())
-			v.FindStatus = ""
-		}
+	var syntax error
+	if v.LocateMode {
+		syntax = locate.draftErr
+	} else if v.Expression {
+		_, syntax = parseHistoryExpression(v.Query.Value, p.query.Terms())
+	}
+	if syntax != nil {
+		v.Search.Disabled = true
+		v.Pin.Disabled = true
+		v.SyntaxHint = f.tr(syntax.Error())
+		v.FindStatus = ""
 	}
 	for _, word := range []string{"and", "or", "not", "(", ")", "expr", "regex"} {
 		label := strings.ToUpper(word)
@@ -211,6 +209,8 @@ type UIHistorySearch struct {
 	SyntaxHint    string                `json:"syntaxHint,omitempty"`
 	Terms         []gitread.HistoryTerm `json:"terms,omitempty"`
 	Locate        []gitread.HistoryTerm `json:"locate,omitempty"`
+	LocateStatus  string                `json:"locateStatus,omitempty"`
+	LocateAction  string                `json:"locateAction,omitempty"`
 	Incomplete    bool                  `json:"incomplete"`
 	Stopped       bool                  `json:"stopped,omitempty"`
 	Failure       string                `json:"failure,omitempty"`
@@ -240,20 +240,20 @@ func historySearchState(s *session, p *page) *UIHistorySearch {
 		v.Selection, v.Pair, v.SelectionMode = selected.rangeTarget(), selected.pair, selected.scope
 	}
 	if find.Enabled {
-		if err := historyFindDraftError(find); err != nil {
-			v.SyntaxHint = err.Error()
+		l := p.historyLocate()
+		v.Locate = slices.Clone(l.terms)
+		v.LocateStatus, v.LocateAction = l.status, l.action
+		v.Incomplete, v.Stopped, v.Failure = l.incomplete(), l.status == "canceled", l.failure
+		if l.draftErr != nil {
+			v.SyntaxHint = l.draftErr.Error()
 		}
-	} else if expressionDraft(commandSearchKindID(p.queryKind), p.queryText, p.searchRegexp) {
-		if _, err := parseHistoryExpression(p.queryText, v.Terms); err != nil {
-			v.SyntaxHint = err.Error()
-		}
-	}
-	if p.historyFind.Enabled {
-		v.Locate = findTerms(p.historyFind)
-		v.Incomplete = len(v.Locate) > 0 && (!p.scan.ready || p.scan.task.busy || p.scan.pending != "" || p.scan.step != "" || p.scan.failure != "")
-		v.Stopped, v.Failure = p.scan.stopped, p.scan.failure
 	} else {
-		v.Incomplete = p.filterRunning && (p.historyJob.busy || p.failedQuery != nil)
+		if expressionDraft(commandSearchKindID(p.queryKind), p.queryText, p.searchRegexp) {
+			if _, err := parseHistoryExpression(p.queryText, v.Terms); err != nil {
+				v.SyntaxHint = err.Error()
+			}
+		}
+		v.Incomplete = v.SyntaxHint != "" || p.filterRunning && (p.historyJob.busy || p.failedQuery != nil)
 		if failed := p.failedQuery; failed != nil && p.filterRunning && !p.historyJob.busy {
 			v.Stopped = failed.Status == "interrupted"
 			if !v.Stopped {
@@ -261,6 +261,5 @@ func historySearchState(s *session, p *page) *UIHistorySearch {
 			}
 		}
 	}
-	v.Incomplete = v.Incomplete || v.SyntaxHint != ""
 	return v
 }

@@ -113,6 +113,18 @@ HEAD 驱动的工作区比较仍按工作树、范围、模式、路径及侧别
 
 `history.find` 的条件和当前命中属于页面，窗口隐藏或最小化不会暂停当前页的定位。切换文件继续定位，切页时取消旧页面等待中的定时回调，返回该页后按现有条件和索引继续。重启只恢复已保存的输入与位置，重新计算命中。防抖定时器属于当前窗口，默认不存在，不保存到设置或工作区。
 
+普通历史启用定位后，内部查询 `historySearch.locateStatus` 和 `historySearch.locateAction` 报告阶段及当前进度按钮的命令模式。没有可用操作时省略该动作。CLI 的 `find.status`、`search.locate.status` 与前者一致，两处 `canRetry` 只在允许重试时为真。轻量 `find` 不带输入或错误原文。切回过滤后，`search.locate.status` 为 `inactive`，方向操作返回 `locate_disabled`。比较表和 Todo 仍使用各自的本地查找。
+
+| 定位阶段 | 按钮、回车、F3 与前后移动命令 | 允许的进度操作 |
+| --- | --- | --- |
+| `running` | 完整顺序待定时只记录最后一个方向。顺序已就绪时可改选正在加载的目标 | `cancel` |
+| `complete` | 按提交 ID 在完整序列中循环。零命中时控件和快捷键停用，显式命令成功返回空结果 | 无 |
+| `invalid` | 禁止移动，命令返回 `search_invalid` | 无 |
+| `canceled` | 禁止移动，命令返回 `search_canceled` | `retry` |
+| `failed` | 禁止移动，命令返回 `search_failed` | `retry` |
+
+历史列表读取期间暂停定位移动、取消和重试，命令返回 `view_not_ready`。在其余阶段，不适用的取消或重试返回 `invalid_arguments`。拒绝发生在发布前，不改工作区、滚动请求、任务及上一条回执。重试按当前生效范围重新计算，不重放移动。进度动作和待执行方向默认均为空，只在运行期有效。筛选重试和后台重试仍各自判断，`historySearch.retry` 仍是后台补全的尝试次数。
+
 `history.search` 成功后按新列表定位，`task.cancel` 取消筛选或筛选失败后继续使用原列表。取消定位沿用 `history.find mode=cancel`，重试用 `mode=retry`。主动取消的标记只属于本次运行中的页面和定位条件。翻页、刷新、切页返回以及筛选成功、失败或取消都保留该标记。重试、清除或修改定位条件后解除。当 `search.locate.status=canceled` 时，`history.find` 的 next、previous 方向和 CLI 对应操作均返回 `search_canceled`，即使已有局部命中也不移动当前目标或滚动位置。按钮、回车及 F3 的两个方向均停用。标记不写入工作区或设置，重启按保存的条件重新计算。CLI 的 `ui find` 和 `ui filter` 共用这些命令。通过 `ui state --include search,find` 分别观察 `search.locate.status`、`search.locate.matchCount` 和 `search.filter.status`。读取状态和等待回执不触发搜索。
 
 普通历史页的定位草稿不完整时，`search.locate.status` 为 `invalid`。按上次有效条件显示的命中只供参考。`history.find` 的前后移动在命令准备时返回 `search_invalid`，失败的扫描返回 `search_failed`。两者都保留当前命中、阅读位置和原回执。未完成的草稿会撤销排队中的跳转。补全草稿后按有效条件继续搜索。沿用页面输入的保存与恢复规则，不新增设置，恢复时不重放跳转。

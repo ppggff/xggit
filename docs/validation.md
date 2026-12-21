@@ -1,5 +1,39 @@
 # 验证与已知问题
 
+## 历史定位的状态、跳转和重试
+
+2026-12-21，Go 1.27.3，基线 `01af892`。在基线上，原有相关测试通过。加强对照后，5 个顶层测试出现失败，其中包括 12 个命令准入子项。覆盖重复取消、重试已完成的扫描、错误或进度来自旧索引、草稿遮住旧动作、零命中 F3 以及轻量查询遗漏重试能力。[审查记录](command-query-audit.md#历史定位的状态和跳转)列出了当前边界。
+
+```sh
+./scripts/go.sh test -count=3 -shuffle=on -run '^Test(CommandQuery|History(Find|Locate|ListFind|Logic|Expression|FullScan|NativePrevious|AppendKeeps|RetrySchedule|SearchBar|SlashAlias|FilterInterrupted|ConditionLine)|CanceledLocate|InvalidLocate|CLIHistory|CLILocate|CLIUIFind|CLIInvalidLocate|Consistency(Locate|Date)|ComparisonPolishPartialFind|ExpandedCommitHighlights|RepeatedEmptyLocate|ResultF3|TodoListFind|ComparisonHistory|AppliedHistoryRange|FileList|HistoryRowsCache)' ./cmd/xggitctl ./internal/app
+./scripts/go.sh test ./internal/commandaudit
+./scripts/go.sh test ./internal/app -run 'Test(ReviewedCommandRoutes|NavigatorKindsHaveStableCommandMappings)$'
+```
+
+**隔离测试与真实 Git。** MyGo 离屏控件、内部状态、直接命令和本机协议在同一交付时点核对。临时仓库覆盖有效命中、失败后再次失败、已取消时筛选、排队方向替换、切页、切换索引、折叠、窗口扩展及正文预览。核对命中序号、选中提交、读取位置、命令根和回执。查询返回的条件可独立修改，补预览不破坏已有快照。
+
+**终端与协议。** 另用本机协议测试服务向 `xggitctl` 提供固定回包，检查每次只提交一个操作。主动取消成功，过期重试退出码为 2，重试仍失败时退出码为 6 并报告 `search_failed`。筛选成功时，关联定位的取消状态不会让筛选命令失败。合并两包的最终专项结果，每轮 84 个顶层用例、56 个子用例，三轮均通过。相同范围启用 CGO 与 `-race` 后通过，无竞态报告。
+
+**命令边界。** 审查范围新增 26 项，修改 9 项，移除旧的移动判断 1 项，现共 2,884 个函数，254 个稳定命令保持不变。架构反例覆盖直接读取扫描、CLI 重复准入、交付绕开共享移动计划。命令审计、注册合同、路由与导航测试、`go vet ./...`、`go mod verify` 通过。
+
+**全量回归。** `./scripts/go.sh test -count=1 -timeout=45m -json ./...` 检查 108 个包，83 个通过，25 个无测试文件。2,747 个顶层用例和 2,117 个子用例通过，零失败。62 个顶层用例按真实 SSH、测量或交互等运行条件跳过，另有 1 个子用例因本机文件系统不支持相应文件名而跳过。全量启动后又增加了终端退出码测试，单独复跑 `./cmd/xggitctl` 整包，24 个顶层用例和 12 个子用例全部通过。按每包最后一次结果统计，共通过 2,748 个顶层用例和 2,124 个子用例。原七项严格用例在全量、三轮专项和竞态检测中均通过。
+
+**命令准备开销。** 用临时 Go 覆盖文件分别编译基线和当前实现。构造 78,000 个已命中的提交 ID、完整行索引和两个以 OR 连接的条件。单线程交替运行，双方各六次，每项 250 ms，取中位数。首次 `next` 与末项回绕均核验目标为第一条。这里只测读取完成结果或生成命令计划，未计 Git、命令发布和绘制。
+
+| 操作 | 基线 | 当前 | 每次分配次数 |
+| --- | ---: | ---: | ---: |
+| 读取完整结果 | 24.32 ns | 23.78 ns | 0 → 0 |
+| 尚无当前命中时准备下一项 | 62.53 µs | 3.23 µs | 35 → 16 |
+| 从末项回到首项 | 248.83 µs | 244.28 µs | 35 → 16 |
+
+首次移动可直接使用首尾。已有目标时仍按提交 ID 在线性序列中查找，末项回绕的耗时范围重叠。
+
+**macOS 原生验收。** `python3 scripts/build-qa-macos.py` 构建固定 QA 798，严格签名校验和随包 CLI 协议 3 冒烟通过。在隔离状态下打开 217 条提交的本地仓库，初始窗口 200 条。取消后显示 2 个预览，两方向禁用，命令返回 `search_canceled`。点击重试后变为 3 处。点击上一个命中扩展到第 217 条，窗口与 CLI 都指向同一最老提交，选中项和 Diff 仍在 HEAD。CLI、回车、Shift 回车、F3 与 Shift-F3 的落点一致。
+
+无效草稿保留第 2 个命中，前后命令返回 `search_invalid`。无效正则触发 `search_failed`，两处状态查询都允许重试。继续输入未完成表达式时，原重试按钮消失。零命中时回车、F3、Shift-F3 和 CLI 均未移动。取消后重启，条件恢复，取消标记消失，扫描完成仍没有当前目标。再次定位至 2 / 3 后手动滚离，重启保持相同的可见首尾行和逻辑目标。
+
+原 QA 状态已恢复，81 个文件的摘要逐一一致。没有使用日常状态，未验收远端 SSH 或物理键盘输入。
+
 ## 历史范围与文件列表一致性
 
 2026-12-21，Go 1.27.3。基线为第一轮审查提交 `7bc64bf`。下方[首次审查](#命令查询和状态所有权第一轮审查)中的跳过规则、失败现象和 QA 793 结果仅描述当时的代码。

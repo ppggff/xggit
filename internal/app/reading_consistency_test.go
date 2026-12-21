@@ -49,17 +49,14 @@ func TestConsistencyLocateRestoresInstalledHistoryRange(t *testing.T) {
 			})
 			q := fileSelectionQueue(b)
 			b.readRestoredPage(s, cold)
-			for cold.historyJob.busy || cold.detailJob.busy || cold.fileJob.busy || cold.treeJob.busy || cliLocateStatus(cold) == "running" {
+			for cold.historyJob.busy || cold.detailJob.busy || cold.fileJob.busy || cold.treeJob.busy || cold.historyLocate().status == "running" {
 				fileSelectionApply(t, q)
 			}
 			if !slices.Equal(cold.historyIndex.IDs(), want) || cold.commit.OID != old || cold.currentPath != v.CurrentPath {
 				t.Fatal("wrong window or restored detail", cold.historyIndex.IDs(), cold.commit.OID, cold.currentPath)
 			}
-			var hits []string
-			for _, hit := range cold.scan.hits {
-				hits = append(hits, hit.id)
-			}
-			if cliLocateStatus(cold) != "complete" || !slices.Equal(hits, want) || !cold.historyIndex.Matches(cold.repo, cold.query) {
+			hits := cold.scan.result.ids
+			if cold.historyLocate().status != "complete" || !slices.Equal(hits, want) || !cold.historyIndex.Matches(cold.repo, cold.query) {
 				t.Fatalf("restored locate disagrees with the installed index: hits %v, want %v, tips %v", hits, want, cold.query.Tips)
 			}
 			if !slices.Equal(capturePage(cold).Query.Tips, []string{want[0]}) || len(b.commands.order) != 0 {
@@ -100,7 +97,7 @@ func TestConsistencyDateHighlights(t *testing.T) {
 			}
 		}
 		limit := time.After(5 * time.Second)
-		for cliLocateStatus(p) == "running" {
+		for p.historyLocate().status == "running" {
 			select {
 			case fn := <-q:
 				fn()
@@ -109,12 +106,12 @@ func TestConsistencyDateHighlights(t *testing.T) {
 			}
 		}
 		tt.Frame()
-		if cliLocateStatus(p) != "complete" || len(p.scan.hits) != tc.want || frame.model.Count() != 3 {
-			t.Fatalf("%s: status %s, hits %d, rows %d", tc.text, cliLocateStatus(p), len(p.scan.hits), frame.model.Count())
+		if p.historyLocate().status != "complete" || len(p.scan.result.ids) != tc.want || frame.model.Count() != 3 {
+			t.Fatalf("%s: status %s, hits %d, rows %d", tc.text, p.historyLocate().status, len(p.scan.result.ids), frame.model.Count())
 		}
 		for i := 0; i < frame.model.Count(); i++ {
 			row := frame.model.Row(i)
-			index, _ := listFindCount(p.scan.hits, row.OID)
+			index, _ := p.scan.result.position(row.OID)
 			if (len(row.DateMatches) > 0) != (index > 0) {
 				t.Errorf("%s: date highlight disagrees with hit for %s", tc.text, row.Subject)
 			}
@@ -157,7 +154,7 @@ func TestConsistencyLocateMatchesGitRows(t *testing.T) {
 	} {
 		readRun(t, a, wait, "history.find", uiCommandArgs{Mode: "expression", Query: uiText(tc.expr)})
 		limit := time.After(5 * time.Second)
-		for cliLocateStatus(p) == "running" {
+		for p.historyLocate().status == "running" {
 			select {
 			case fn := <-q:
 				fn()
@@ -166,12 +163,12 @@ func TestConsistencyLocateMatchesGitRows(t *testing.T) {
 			}
 		}
 		tt.Frame()
-		if cliLocateStatus(p) != "complete" || len(p.scan.hits) != tc.want {
-			t.Fatalf("%s: status %s, hits %d", tc.expr, cliLocateStatus(p), len(p.scan.hits))
+		if p.historyLocate().status != "complete" || len(p.scan.result.ids) != tc.want {
+			t.Fatalf("%s: status %s, hits %d", tc.expr, p.historyLocate().status, len(p.scan.result.ids))
 		}
 		for i := range frame.model.Count() {
 			row := frame.model.Row(i)
-			index, _ := listFindCount(p.scan.hits, row.OID)
+			index, _ := p.scan.result.position(row.OID)
 			painted := len(row.SubjectMatches)+len(row.AuthorMatches)+len(row.CommitterMatches)+len(row.HashMatches)+len(row.DateMatches)+len(row.FindPreviewMatches) > 0
 			if painted != (index != 0 && tc.hint == "") {
 				t.Errorf("%s: row %q, match index %d, highlighted %t", tc.expr, row.Subject, index, painted)

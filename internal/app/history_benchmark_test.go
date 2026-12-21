@@ -214,7 +214,7 @@ func BenchmarkHistoryFindLocal(b *testing.B) {
 	}
 	b.Run("complete", func(b *testing.B) {
 		p.historyFind.Query = "storage"
-		p.scan = historyScan{key: gitread.EncodeTerms(findTerms(p.historyFind)), ready: true}
+		p.scan = historyScan{key: gitread.EncodeTerms(findTerms(p.historyFind)), result: &historyLocateResult{}}
 		b.ReportAllocs()
 		for b.Loop() {
 			p.findInHistoryList(list, p.historyFind)

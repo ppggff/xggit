@@ -67,7 +67,7 @@ func TestCLIUIFindSharesHistoryAndTodoListState(t *testing.T) {
 		t.Fatal("the provisional count must not select a target", next)
 	}
 	deadline := time.After(5 * time.Second)
-	for cliLocateStatus(history) == "running" {
+	for history.historyLocate().status == "running" {
 		select {
 		case fn := <-queue:
 			fn()
