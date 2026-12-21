@@ -34,6 +34,39 @@ func TestObjectCLIParse(t *testing.T) {
 		}
 	}
 }
+
+// A live pane, an independent repository read and a navigation command can
+// all refer to "history" or "files". Keep their object routes distinct.
+func TestCommandQueryRoutes(t *testing.T) {
+	view := strings.Repeat("a", 64)
+	for _, tc := range []struct {
+		words       []string
+		action, uri string
+	}{
+		{[]string{"read", "xggit://ui/current/list"}, "read", "xggit://ui/current/list"},
+		{[]string{"history", "list"}, "read", "xggit://git/commits"},
+		{[]string{"read", "xggit://ui/history/latest"}, "read", "xggit://ui/history/latest"},
+		{[]string{"history", "latest"}, "open", "xggit://ui/history/latest"},
+		{[]string{"history", "next"}, "open", "xggit://ui/history/next"},
+		{[]string{"history", "prev"}, "open", "xggit://ui/history/prev"},
+		{[]string{"file", "list"}, "read", "xggit://ui/current/files"},
+		{[]string{"file", "list", "--rev", "HEAD"}, "read", "xggit://git/tree?rev=HEAD"},
+		{[]string{"file", "select", "a b+c"}, "select", "xggit://ui/current/files?path=a+b%2Bc"},
+		{[]string{"file", "next"}, "open", "xggit://ui/current/files/next"},
+		{[]string{"file", "prev"}, "open", "xggit://ui/current/files/prev"},
+	} {
+		wantView := ""
+		if tc.action != "read" {
+			wantView = view
+			tc.words = append(tc.words, "--if-view", view)
+		}
+		_, r, wait, err := parseObjectWords(tc.words)
+		if err != nil || r.Action != tc.action || r.URI != tc.uri || r.View != wantView || tc.action != "read" && !wait {
+			t.Errorf("%v: action=%s URI=%s view=%q wait=%v err=%v", tc.words, r.Action, r.URI, r.View, wait, err)
+		}
+	}
+}
+
 func TestCLIHelpOfflineAndOldContextRejected(t *testing.T) {
 	var out, diag bytes.Buffer
 	if runCLI(context.Background(), []string{"--help"}, nil, &out, &diag) != 0 || !strings.Contains(out.String(), "history latest") {

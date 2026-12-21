@@ -1,5 +1,13 @@
 # 功能状态与命令约定
 
+## 界面和 CLI 的共同观察边界
+
+[第一轮审查](command-query-audit.md)记录现有合同与待修差异。本轮不增加交互、设置、默认值、稳定命令或快照字段。单独查询不得创建业务执行、发起任务或替用户提交草稿。CLI 只返回允许公开的字段。验证时按相同仓库、工作树、页面、版本和读取阶段对照。
+
+- 仓库提供引用，历史页分别持有输入与已生效条件。用 `history.scope`、`history.search`、`task.cancel`、`history.latest` 核对 `history.scope.input/applied`、`history.rows/cursor` 和 `appliedQuery`。切文件保留范围，切页按页恢复。重启按已应用条件重建动态范围，固定版本仍读原范围，不重放筛选或跳转。
+- 页内定位默认关闭。`history.find` 的当前命中与 `history.select` 的选择分别观察。核对 `search.locate`、`find`、行高亮和 `selectedTarget`。重启重新计算命中，不恢复扫描任务，不自动向前或向后移动。
+- 文件栏模式、排列与选择属于页面，正文和阅读位置属于当前文件。用 `detail.mode`、`files.sort`、`file.select`、`file.view` 核对 `fileRequest`、`files`、`selectedTarget`、`displayedTarget` 和行地址。切页或切文件时按原目标交付，重启只恢复已保存的阅读目标和位置。等待中的选择、视图令牌、分页游标和派生地址不保存。待定的 `files.path` 语义见[文件选择对照](command-query-audit.md#4-读取期间同一次响应给出两种选择)。
+
 ## 大历史定位的运行时数据
 
 定位输入、模式和当前命中仍归页面，默认不启用定位。切文件保留，切页按各自的条件与索引处理。重启安装已保存的输入和当前命中，再计算结果，不重放前后跳转。比较列表保留独立输入。解析结果、高亮规则、正文块号和命中切片仅供运行时读取，不增加设置项、存档字段或命令。

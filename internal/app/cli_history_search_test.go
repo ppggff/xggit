@@ -67,10 +67,23 @@ func testCLIHistorySearchRoundTrip(t *testing.T, frames bool) {
 		if expr != "" {
 			f.Expr = &expr
 		}
+		roots := len(a.commands.order)
 		res := call("cli.ui.find", automation.UIRequest{Find: f}, 5000, "")
 		var view cliUIFindView
 		if !res.Ready || json.Unmarshal(res.Data, &view) != nil || action != "cancel" && view.Incomplete {
 			t.Fatalf("%s %s: %s", scope, action, res.Data)
+		}
+		// A completed filter can still be loading its first commit's detail.
+		// Settle the original execution before the next independent edit.
+		// TestCommandQueryFilterDetailDelivery covers the intervening frame.
+		if view.Scope == "filter" && view.Status == "complete" {
+			if len(a.commands.order) != roots+1 {
+				t.Fatalf("%s: expected a single filter execution", action)
+			}
+			result := waitReadLifecycle(t, a, queue, mustUICommandResult(t, a, a.commands.order[roots]))
+			if result.Status != "completed" {
+				t.Fatalf("%s: filter delivery %s %v", action, result.Status, result.Error)
+			}
 		}
 		return view
 	}

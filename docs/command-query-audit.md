@@ -1,0 +1,119 @@
+# 界面与 CLI 的命令、查询和状态所有权
+
+2026-12-21 第一轮审查，生产代码基线 `cbace0c`。本轮只加测试和文档。命令清单以[实际注册合同](command-contracts.md)为准，下面的数量是这次审查的快照。
+
+**优先修复主历史范围。** 取消或失败的分支选择会被 `history list` 和 `history latest` 再次采用，后者还会换掉表格的索引。另有三处文件栏差异。四类差异共七个可执行的对照场景，见[复现和验收](#复现和验收)。
+
+## 审查范围
+
+命令审计扫描了 2,858 个受检查函数和 254 个稳定命令。运行时注册、分派审查与生成合同一致。242 个走专用执行路线，12 个走查询路线。目标准入有三种，171 个解析指定目标，50 个接受显式目标或前台，33 个要求前台。登记了 48 种可用性策略和 17 组结果合同。受检清单中没有 `known-bypass`。静态门禁能检查入口和路线，无法证明两个调用方对同一行的解释相同。
+
+实际跟踪了本机协议 3 的查询、操作、等待和结果读取。下表是从适配代码追到的 31 个直接操作 ID，包含根据页面或参数选择的分支。一个 CLI 动作可能对应多个 ID。表中没有把命令内部的子步骤、协议方法或 CLI 别名重复计算。动态对照集中在历史、定位、文件栏与协作读取，未逐一操作所有控件。
+
+| 入口 | 最终提交的稳定命令 | 适配代码 |
+| --- | --- | --- |
+| 切仓、别名、页签与导航 | `catalog.activate`、`catalog.edit`、`repo.activate`、`page.activate`、`navigation.back`、`navigation.forward`、`page.top`、`page.refresh`、`workspace.open` | [对象入口](../internal/app/object.go)、[页面操作](../internal/app/object_ui.go) |
+| 主历史、指定提交和相邻行 | `history.main`、`history.latest`、`history.locate`、`history.select`、`comparison.inspect` | [页面操作](../internal/app/object_ui.go)、[Git 对象解析](../internal/app/object_git.go) |
+| 查找、筛选、补全、取消和重试 | `history.find`、`history.search`、`history.filters.clear`、`history.background`、`task.cancel`、`page.query.retry` | [列表查找](../internal/app/cli_ui_find.go)、[历史条件](../internal/app/cli_history_search.go) |
+| 文件、展示和临时标记 | `file.select`、`file.blame`、`ui.show`、`ui.mark.set`、`ui.mark.clear` | [页面操作](../internal/app/object_ui.go)、[Git 对象解析](../internal/app/object_git.go)、[展示](../internal/app/cli_ui_show.go)、[标记](../internal/app/cli_marks.go) |
+| Todo 和讨论 | `todo.open`、`collaboration.view`、`todo.create`、`todo.update`、`thread.create`、`comment.reply` | [对象入口](../internal/app/object.go)、[列表查找](../internal/app/cli_ui_find.go)、[发布](../internal/app/cli_todo.go)、[组合事项](../internal/app/cli_composite.go) |
+
+例如，[点击提交](../internal/app/history_command_port.go)先校验控件帧和选择版本，再按 OID 执行 `history.select`。CLI 的 `history next` 先从当前表格求相邻 OID，再提交同一命令。比较表的临时查看走 `comparison.inspect`。[点击文件](../internal/app/filetree_host.go)从节点解析实际路径，CLI 的 `file next` 从有序清单解析路径，最终都执行 `file.select`。命令相同仍需检查上游选中的目标、下游读到的结果以及这两者的生效时点。
+
+### 四种不同的请求
+
+| 意图 | 数据来源和约束 | 对照方法 |
+| --- | --- | --- |
+| 改变业务状态 | 控件和 CLI 解析意图后进入 [ExecuteUICommand](../internal/app/ui_command_execution.go)。异步任务沿原目标和请求交付 | 核对命令 ID、原请求、终态和实际落点。等待不重复提交。`accepted` 时旧正文可以继续显示 |
+| 查询已加载状态 | [注册查询](../internal/app/command_routes.go)读取当前模型。单独调用不记录执行，不启动任务，不写业务状态。组合内查询可单独追踪 | 全部 12 项使用有效目标，核对前后状态令牌、操作记录修订、任务、回执及执行记录 |
+| 查看窗口或已发布对象 | [本机协议入口](../internal/app/automation.go)按实例、来源、可读范围和前台条件裁剪。CLI 的 `ui state` 使用公开投影。协作读取按公开编号和地址寻址 | 对照共有事实。保留权限限制、分页、短期引用和协议缓存，不能直接序列化内部 `ui.state` |
+| 独立读 Git | `history list`、`read xggit://ui/history/latest`、`file list --rev` 可重新读取仓库，不切页、不改选择。无版本的 `file list` 和 `read xggit://ui/current/list` 查看现场 | 固定仓库、工作树、引用和条件再比较。完整范围可以超出已加载窗口，最新提交也可以不同于屏幕第一行 |
+
+12 个注册查询分别是 `ui.state`、`ui.commands`、`ui.result`、`operations.receipts`、`commands.definition.validate`、`commands.sequence.result`、`automation.context`、`automation.status`、`todo.list`、`todo.get`、`thread.list`、`thread.get`。新增注册查询必须补对照样例。完整默认值、保存失败语义和恢复方式见[状态合同](command-contracts.md#状态默认与保存恢复)。
+
+## 状态所有权
+
+按注册的主要状态合同分组。同一组可有多个所有者，数字按命令计一次。运行期状态可包含从快照恢复的阅读位置，实际执行、任务和临时引用不能重放。
+
+| 所有者 | 主要状态合同与命令数 |
+| --- | --- |
+| 应用 | `tab-layout` 5 |
+| 应用、运行期 | `settings` 8、`settings-draft` 4、`theme` 16、`command-definitions` 10、`log-console` 18、`operation-history` 5、`repository-browser` 1、`update-restart` 6 |
+| 应用、仓库 | `repository-preferences` 4 |
+| 应用、仓库、运行期 | `catalog` 20、`execution-configuration` 4、`navigator` 3 |
+| 仓库、页面 | `collaboration` 21 |
+| 仓库、页面、运行期 | `history` 20 |
+| 仓库、页面、文件、运行期 | `workspace` 36、`undo` 2 |
+| 页面 | `page-list-reading` 1 |
+| 页面、运行期 | `version-files` 8、`cli-marks` 2 |
+| 页面、文件、运行期 | `file-reading` 20、`reader` 7 |
+| 运行期 | `observation` 12、`task-lifetime` 2、`command-panel` 10、`external-output` 7、`about` 2 |
+
+共 27 组主要合同。另有一组 `original-execution-companions`，由原执行按真实效果更新最近项、工具栏用量和面板状态。它不创建新执行。组件内部的输入法组合、拖动和绘制细节留在控件内。工作区恢复安装保存值并按需重新读取，不能把用户操作当成恢复脚本。
+
+### 同一页面上的不同事实
+
+| 事实 | 谁持有、何时变化 | 应核对的值 |
+| --- | --- | --- |
+| 继承的主历史范围 | 仓库提供引用。页面分别保留输入、成功安装的查询和筛选基线。动态引用在需要刷新时按生效的名字重新求值，固定版本保留原范围 | `history.scope.input/applied`、`appliedQuery`、`historyWindow`、有序 OID 和索引匹配 |
+| 可见提交与阅读目标 | 页面持有行序、折叠、光标、选择、比较和临时查看。[displayedHistory](../internal/app/history_table.go) 提供普通历史和比较表的行，[displayedReading](../internal/app/reading_model.go) 提供已展示正文 | `ui/current/list`、`list/selection`、`list/cursor`、`history.rows/cursor/selectionCount`、`displayedTarget` |
+| 定位与高亮 | 页面持有输入、当前命中和定位扫描。普通历史在已筛选完整范围内定位，比较表和 Todo 在各自列表内查找。当前位置不替换选中的提交 | `historySearch`、`search.locate`、`find`、行 OID、命中高亮、按钮可用性。区分局部预览、完成、取消、失败和无效草稿 |
+| 文件行、选择与正文 | 页面持有模式、范围、过滤、排序和请求。已安装文件持有正文、阅读侧和位置。树行关联版本对象，变更行关联补丁 | `fileRequest`、`filesView`、`files.path`、`items[].selected/status/address`、`selectedTarget`、`displayedTarget`、`relations.displayed` |
+| 协作对象与阅读 | 仓库协作存储持有已发布对象、修订和公开编号，页面持有筛选与当前选择 | 对照 `todo.list/get`、`thread.list/get` 和 `xggit://collab/…` 的编号、正文、状态或根评论。内部 ID、排序和分页游标分别遵循各自合同 |
+
+## 复现和验收
+
+### 1. 主历史误用未生效的引用范围，优先处理
+
+临时仓库中 `main` 有 `Second → First` 两次提交，`first-only` 指向 `First`。从全部引用执行 `history.scope` 只看 `first-only`，分别等待成功、取消任务、令 Git 读取失败。失败后先恢复 Git，再做所有查询。期间不移动 HEAD 和分支。
+
+| 结果 | 输入 / 已应用 | 当前表格 | 定位 Second | 默认 list / 只读 latest | 打开 latest 后 |
+| --- | --- | --- | --- | --- | --- |
+| 成功 | selected / selected | First | 0 | First / First | First，范围正确 |
+| 取消或失败 | selected / all | Second、First | 1 | First / First | 选中 First，索引只剩 First，仍报告 applied=all |
+
+反向也能复现。先成功限定到 `first-only`，再请求全部引用或另一条分支，未生效时表格只有 First，默认查询却多读了 Second。即使输入和已应用的模式都是 `selected`，引用名也可能不同。验收需要核对实际引用集合和有序 OID，单独比较模式会漏掉这个情况。
+
+[applyReferenceScope](../internal/app/reference_scope_commands.go) 先安装输入，读取成功后才由 [installHistoryResult](../internal/app/history_read_result.go) 更换生效基线。[planObjectGit](../internal/app/object_git.go) 复制已应用查询时同时取了输入中的引用名。[applyHistoryLocation 和 publishHistoryLocation](../internal/app/history_location_execution.go) 也用输入重新求引用并发布新的查询和索引。两条路线都能绕开仍有效的筛选基线。
+
+**验收目标**是让列表、只读首条、打开首条和完整定位继承相同的生效范围。失败或取消后应读到两条，首条应为 Second，草稿可保留。参考 [restoreHistoryQuery](../internal/app/restore.go) 的已应用引用选择，统一生成读取计划和安装结果。保留动态引用刷新、旧快照回退、显式 `--ref` 与 `--unfiltered`。禁止用当前窗口第零行代替独立读取。
+
+### 2. 切换源码预览改变变更行地址
+
+固定提交有两个修改过的文件。变更模式下两行起初都是 `diff` 地址。选中 `other.txt` 并切到源码，列表仍是变更，只有这一行变成 `blob`。[objectFileAddress](../internal/app/object_reading.go) 对当前预览做了特判。[CLI 指南](cli.zh-CN.md)约定从变更清单取得补丁。验收时令变更行保持原补丁地址，`relations.displayed` 仍能准确返回源码地址。固定版本文件树保持每行自己的 `blob`。
+
+### 3. 文件树丢失变更状态
+
+同一提交切换到文件树，Git 和 GUI 都显示 `M`，无版本的 `file list` 却给出空状态。[projectFileTreeRows](../internal/app/filetree_projection.go) 叠加目录中的变更数据，[objectUI](../internal/app/object_ui.go) 直接返回原文件状态。验收时在同一份已加载树上共用状态，GUI 再映射图标和颜色。独立版本树 `file list --rev` 不继承当前比较的标记。
+
+### 4. 读取期间同一次响应给出两种选择
+
+从 README.md 点击 other.txt，暂不交付异步正文。GUI 高亮和 CLI 的 `selectedTarget` 已指向 other.txt，`displayedTarget` 保留 README.md，符合等待语义。但同一响应的 `files.path` 与 `items[].selected` 仍标记 README.md。交付后恢复一致。
+
+[fileRequestState](../internal/app/file_selection_execution.go) 按请求目标和页面校验，[cliPendingFile](../internal/app/cli_ui_state.go) 另行倒查执行记录，[objectUI](../internal/app/object_ui.go) 直接读 `currentPath`。建议把当前高亮与已安装文件分别命名，确认 `files.path` 的兼容语义后统一消费。测试暂按该字段表达高亮行对照。不能为消除差异而提前切换正文。
+
+## 其余重复判断与下一轮顺序
+
+1. 先统一主历史范围，处理上面的四个分支场景。将页内已安装范围和需要刷新引用的读取区分开，二者继承同一份筛选条件。
+2. 收拢文件行的路径、状态、行地址和选中事实，复用[现有顺序与相邻项逻辑](../internal/app/file_sort.go)。渲染、分页和序列化各自保留，不要求一次构造整棵树。
+3. 集中定位阶段、可否跳转和可否重试。[进度条与内部查询](../internal/app/history_search_bar.go)、[按钮](../internal/app/history_projection.go)、[命令准入](../internal/app/list_find.go)、[CLI 状态与条件编辑](../internal/app/cli_history_search.go) 分别解释部分相同的条件。当前对照中，合法命中、取消、失败、无效草稿和重试的行为相符。零命中时按钮禁用，快捷键和 CLI 可完成空操作，均不产生目标或移动阅读位置。完成扫描后的高亮继续受[命中集合](../internal/app/history_scan.go)约束。
+4. 按用途明确视图版本的依赖。[页面令牌](../internal/app/cli_ui_state.go)、[查找令牌](../internal/app/cli_ui_find.go)、[文件分页游标](../internal/app/object_ui.go)和控件帧分别枚举依赖。复用各自依赖的表格、文件顺序和阅读目标版本，保留用途差异。过期请求应明确拒绝，不能自动换新令牌重试。
+
+**条件编辑。** 界面点击 AND 或 OR 时，[changeTerms](../internal/app/history_terms.go)切换连接词。CLI 通过 [cliEditTerms](../internal/app/cli_history_search.go)再次验证位置，显式赋值后把整组条件格式化，命令解析表达式后应用。两种交互的切换和指定值语义都要保留，连接词位置校验、修改与分组规则可以共用。本轮对照的结果和保存值一致。
+
+**定位高亮。** 输入时允许在已加载内容中预览。完整扫描结束后，[行投影](../internal/app/history_projection.go)将命中集合交给行文档，是否命中由 OID 决定，片段匹配负责画出位置。[已有回归](../internal/app/reading_consistency_test.go)逐行核对多行消息、Unicode、日期及不可见字段。无效草稿可以显示上次有效结果，需同时检查状态和移动是否受限，不能把保留的高亮计作新输入的命中。
+
+**筛选完成与详情交付之间的时序。** 从 Second 定位 First 并转为过滤。表格先交付，筛选结果已是 `status=complete`，此时页面仍为 `readiness=loading`，原 `history.search` 仍为 `accepted`。若[本机入口](../internal/app/cli_local.go)在此刻为下一条编辑固定令牌，随后交付详情，表格、条件和定位输入均未变，查找令牌却已随页面令牌变化。分派会返回 `view_changed`，没有新执行。这是可复现的时间窗口。现有保护按合同拒绝旧令牌，是否收窄依赖留待后续设计，不计入七项差异。
+
+## 测试入口
+
+| 用例 | 检查内容 |
+| --- | --- |
+| [TestCommandQueryRoutes](../cmd/xggitctl/objects_test.go) | 11 种 CLI 参数到动作和地址的映射、路径转义、视图保护 |
+| [TestCommandQueryRegisteredObservations](../internal/app/command_query_observation_test.go) | 所有注册查询的只读性、Todo 和讨论的公开身份与详情 |
+| [HistorySelection、FilterJoin、ReferenceScope](../internal/app/command_query_consistency_test.go) | 真实控件与协议命令、过滤后的结果和保存值、引用范围成功与失败、显式查询与过期请求 |
+| [FilterDetailDelivery](../internal/app/command_query_locate_test.go) | 精确停在表格和详情的两次交付之间，核对筛选回执、页面就绪状态、原命令终态和过期编辑拒绝 |
+| [LocateTransitions、EmptyLocateDoesNotMove](../internal/app/command_query_locate_test.go) | 同一时点的 GUI 模型、内部状态与 CLI，点击、F3、Shift-F3、前后移动、取消、失败、重试、草稿和零结果 |
+| [FileOrder、FileSelection、FileRowIdentity](../internal/app/command_query_files_test.go) | 独立遍历 GUI 节点对照 CLI 分页、过滤、排序、目录优先、临时选择、状态和地址 |
+
+普通运行只在精确复现已知差异时把相应子项记为跳过。其他断言持续执行。严格模式将这些差异报告为失败。修复后应删掉对应例外，保留一致性断言。命令、逐项结果和原生验收范围见[验证记录](validation.md#命令查询和状态所有权第一轮审查)。
