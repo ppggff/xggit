@@ -23,7 +23,7 @@ type commandKernelTarget struct {
 	HistoryInputs          *commandKernelHistoryInputs          `json:"historyInputs,omitempty"`
 	SidebarInteraction     *commandKernelSidebarInteraction     `json:"sidebarInteraction,omitempty"`
 	Restart                *commandKernelRestart                `json:"restart,omitempty"`
-	Recovery               *commandKernelRecovery               `json:"recovery,omitempty"`
+	Recovery               *updatecontrol.RevealFact            `json:"recovery,omitempty"`
 	Installation           *commandKernelInstallation           `json:"installation,omitempty"`
 	Update                 *updatecontrol.Fact                  `json:"update,omitempty"`
 	Titlebar               *titlebar.Configuration              `json:"titlebar,omitempty"`

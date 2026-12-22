@@ -30,9 +30,13 @@ func (c *checker) Check(context.Context) (updateexec.Candidate, updateexec.Check
 	return c.offer, c.info, c.err
 }
 
-type backend struct{ checker updateexec.Checker }
+type backend struct {
+	checker  updateexec.Checker
+	revealer updateexec.Revealer
+}
 
-func (b *backend) UpdateChecker() updateexec.Checker { return b.checker }
+func (b *backend) UpdateChecker() updateexec.Checker     { return b.checker }
+func (b *backend) RecoveryRevealer() updateexec.Revealer { return b.revealer }
 
 // host is both the application and the command's run, and records call order.
 type host struct {
@@ -44,7 +48,7 @@ type host struct {
 	busy      bool
 	dead      bool
 	commitErr error
-	publish   func(Run)
+	publish   func(Run[Fact, Result])
 	workErr   error
 	calls     []string
 	before    Fact
@@ -62,7 +66,7 @@ func (h *host) Backend() Backend {
 	}
 	return h.backend
 }
-func (h *host) Start(work func(context.Context) (func(Run), error)) {
+func (h *host) Start(work func(context.Context) (func(Run[Fact, Result]), error)) {
 	h.seq++
 	h.busy = true
 	h.publish, h.workErr = work(context.Background())
@@ -94,7 +98,7 @@ func fixture(t *testing.T) (*host, *checker) {
 	}
 	t.Cleanup(m.Close)
 	client := &checker{target: m.Metadata().Target}
-	return &host{token: "original", manager: m, backend: &backend{client}}, client
+	return &host{token: "original", manager: m, backend: &backend{checker: client}}, client
 }
 
 func start(t *testing.T, c *Controller, h *host) *Check {
@@ -205,7 +209,7 @@ func TestLateResultNeedsOriginalTarget(t *testing.T) {
 	for name, change := range map[string]func(*host){
 		"manager": func(h *host) { h.manager = &selfupdate.Manager{} },
 		// The replacement shares the checker; only the backend identity differs.
-		"backend":    func(h *host) { h.backend = &backend{h.backend.checker} },
+		"backend":    func(h *host) { h.backend = &backend{checker: h.backend.checker} },
 		"no backend": func(h *host) { h.backend = nil },
 		"generation": func(h *host) { h.seq++ },
 		"closing":    func(h *host) { h.closing = true },
@@ -281,7 +285,7 @@ func TestCancelMarkEndsWithItsCheck(t *testing.T) {
 		t.Fatal("cancel request was lost")
 	}
 	c.ReleaseCheck(v)
-	if c.CheckCancelRequested() || c.CurrentCheck(v) || v.manager != nil || v.backend != nil || v.scope.Current() {
+	if c.CheckCancelRequested() || c.CurrentCheck(v) || v.task != (binding{beforeToken: "original", generation: 1, started: true}) {
 		t.Fatal("released check kept authority")
 	}
 	h.busy = false

@@ -1,5 +1,6 @@
-// Package updatecontrol decides what an update check may start and publish. It
-// owns the checked offer; the application supplies the task and its commit.
+// Package updatecontrol decides what an update check or a recovery reveal may
+// start and publish. It owns the checked offer; the application supplies the
+// task slots and their commits.
 package updatecontrol
 
 import (
@@ -49,55 +50,25 @@ type Result struct {
 	Build         string `json:"build,omitempty"`
 }
 
-// Backend identifies one update executor. Replacing it invalidates its checks
-// even when the replacement returns the same checker.
-type Backend interface {
-	UpdateChecker() updateexec.Checker
-}
-
-// Facts are the live application facts a check is bound to.
-type Facts interface {
-	Closing() bool
-	ProjectionToken() string
-	Manager() *selfupdate.Manager
-	Backend() Backend
-	Job() (generation uint64, busy bool)
-}
-
 // Host also runs the work of one admitted check in the application's task slot.
 type Host interface {
 	Facts
-	Start(work func(context.Context) (publish func(Run), err error))
+	Start(work func(context.Context) (publish func(Run[Fact, Result]), err error))
 	Recorded(version, build string, automatic bool)
 	Failed(automatic bool)
 }
 
-// Run is the admitted command's own task. Commit runs apply only while the
-// original target is still current.
-type Run interface {
-	Live() bool
-	Commit(kind string, before, after Fact, apply func()) error
-	Report(Result)
-	Fail(code, message string)
-}
-
-// Check is one admitted check, bound to the manager, backend and task
-// generation it was prepared for.
+// Check is one admitted check.
 type Check struct {
-	manager         *selfupdate.Manager
-	scope           selfupdate.Scope
-	backend         Backend
-	beforeToken     string
-	generation      uint64
+	task            binding
 	cancelRequested bool
 	automatic       bool
-	started         bool
 }
 
-func (v *Check) Scope() selfupdate.Scope { return v.scope }
+func (v *Check) Scope() selfupdate.Scope { return v.task.scope }
 
 // Owns reports whether generation is the task this check started.
-func (v *Check) Owns(generation uint64) bool { return v.started && v.generation == generation }
+func (v *Check) Owns(generation uint64) bool { return v.task.owns(generation) }
 
 // Controller belongs to the application's owner goroutine.
 type Controller struct {
@@ -158,38 +129,28 @@ func (c *Controller) RejectLocalOffer() {
 }
 
 func (c *Controller) PrepareCheck(h Facts, automatic bool) (*Check, error) {
-	manager := h.Manager()
-	scope, err := manager.Capture()
+	task, err := bind(h)
 	if err != nil {
 		return nil, err
 	}
-	backend := h.Backend()
-	if backend == nil || backend.UpdateChecker() == nil || backend.UpdateChecker().Target() != scope.Metadata().Target {
+	if task.backend == nil || task.backend.UpdateChecker() == nil || task.backend.UpdateChecker().Target() != task.scope.Metadata().Target {
 		return nil, fmt.Errorf("缺少原应用的更新执行器")
 	}
-	generation, _ := h.Job()
-	return &Check{manager: manager, scope: scope, backend: backend, beforeToken: h.ProjectionToken(), generation: generation + 1, automatic: automatic}, nil
+	return &Check{task: task, automatic: automatic}, nil
 }
 
 func (c *Controller) ValidCheck(h Facts, v *Check) bool {
-	if v == nil || h.Closing() || v.manager == nil || h.Manager() != v.manager || h.Backend() != v.backend || !v.scope.Current() {
-		return false
-	}
-	generation, busy := h.Job()
-	if !v.started {
-		return !busy && h.ProjectionToken() == v.beforeToken && generation+1 == v.generation
-	}
-	return c.current == v && generation == v.generation
+	return v != nil && v.task.valid(h, c.current == v)
 }
 
 func (c *Controller) ApplyCheck(h Host, v *Check) error {
-	if v == nil || v.started || !c.ValidCheck(h, v) {
+	if v == nil || v.task.started || !c.ValidCheck(h, v) {
 		return fmt.Errorf("缺少有效的正式更新检查合同")
 	}
-	v.started = true
+	v.task.started = true
 	c.current = v
-	scope, checker := v.scope, v.backend.UpdateChecker()
-	h.Start(func(ctx context.Context) (func(Run), error) {
+	scope, checker := v.task.scope, v.task.backend.UpdateChecker()
+	h.Start(func(ctx context.Context) (func(Run[Fact, Result]), error) {
 		ctx, release, err := scope.Bind(ctx)
 		if err != nil {
 			return nil, err
@@ -211,16 +172,16 @@ func (c *Controller) ApplyCheck(h Host, v *Check) error {
 			err = ctx.Err()
 			offered = nil
 		}
-		return func(r Run) { c.publish(h, r, v, offered, info, err) }, err
+		return func(r Run[Fact, Result]) { c.publish(h, r, v, offered, info, err) }, err
 	})
 	return nil
 }
 
-func (c *Controller) publish(h Host, r Run, v *Check, offered *Offer, info updateexec.CheckInfo, readErr error) {
+func (c *Controller) publish(h Host, r Run[Fact, Result], v *Check, offered *Offer, info updateexec.CheckInfo, readErr error) {
 	if !r.Live() || !c.ValidCheck(h, v) {
 		return
 	}
-	before := c.Fact(v.scope.Metadata())
+	before := c.Fact(v.task.scope.Metadata())
 	if readErr != nil {
 		if before.Build != "" {
 			// An offline fallback must not keep a missing or rejected local offer live.
@@ -278,7 +239,5 @@ func (c *Controller) ReleaseCheck(v *Check) {
 	if c.current == v {
 		c.current = nil
 	}
-	v.manager = nil
-	v.backend = nil
-	v.scope = selfupdate.Scope{}
+	v.task.release()
 }

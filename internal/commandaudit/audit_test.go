@@ -1248,7 +1248,7 @@ func TestRecoveryRevealCannotLeakAuthorityOrReenterOldExecution(t *testing.T) {
 	for _, body := range []string{
 		`func view(c *u.Context){_ = a.resolveUpdateRecovery}`,
 		`func helper(){_ = func(){a.applyUpdateRecovery(e,v)}}`,
-		`func helper(){_ = a.updates.currentRecovery}`,
+		`func helper(){_ = a.updates.revealControl}`,
 		`func helper(){_ = a.updates.backend.revealer}`,
 		`func helper(){_ = manager.CaptureRecovery}`,
 		`func restorePanels(){_ = a.resolveUpdateRecovery}`,
@@ -1257,17 +1257,17 @@ func TestRecoveryRevealCannotLeakAuthorityOrReenterOldExecution(t *testing.T) {
 		`func helper(){a.revealUpdateRecovery()}`,
 		`func (a *App) updateRecoveryAvailable(){}`,
 		`func (a *App) applyUICommand(id string){switch id{case "updates.recovery.reveal":helper()}}`,
-		`type Alias = updateRecoveryIntent`,
-		`type Projection struct{Recovery *updateRecoveryIntent}`,
-		`type Projection map[string]updateRecoveryIntent`,
+		`type Alias = control.Reveal`, `type Alias = updateRevealHost`,
+		`type Projection struct{Recovery *control.Reveal}`,
+		`type Projection map[string]control.RevealController`,
 		`type Projection struct{Location store.RecoveryLocation}`,
 		`type Projection struct{Port exec.Revealer}`,
-		`var shared *updateRecoveryIntent`,
+		`var shared *control.Reveal`,
 		`var send = a.applyUpdateRecovery`,
 		`func (a *App) applyUpdateRecovery(c *u.Context){_ = scope.Bind}`,
 	} {
 		root := t.TempDir()
-		source := strings.Replace(fixture, "package app", "package app\nimport store \"xggit/internal/selfupdate\"\nimport exec \"xggit/internal/updateexec\"", 1)
+		source := strings.Replace(fixture, "package app", "package app\nimport store \"xggit/internal/selfupdate\"\nimport exec \"xggit/internal/updateexec\"\nimport control \"xggit/internal/updatecontrol\"", 1)
 		writeSource(t, root, "update_recovery_commands.go", source+"\n"+body)
 		r, err := Scan(root)
 		if err != nil {
@@ -1287,7 +1287,7 @@ func TestRecoveryRevealTaskCannotHideOrDropActualSettlement(t *testing.T) {
 		`runner:=a.runTask;runner(j,"","reveal",resources,settleCanceledTransaction,work)`,
 	} {
 		root := t.TempDir()
-		writeSource(t, root, "update_recovery_commands.go", fixture+"\nfunc (a *App) applyUpdateRecovery(){"+body+"}")
+		writeSource(t, root, "update_recovery_commands.go", fixture+"\nfunc (h updateRevealHost) Start(){"+body+"}")
 		r, err := Scan(root)
 		if err != nil {
 			t.Fatal(err)
@@ -1350,8 +1350,8 @@ func TestNewUpdateDomainFilesAndRecoveryProjectionCannotHideAuthority(t *testing
 	for _, tc := range []struct{ file, source string }{
 		{"internal/selfupdate/new_lifecycle.go", `package selfupdate;import "github.com/egoist/mygo/ui";func run(c *ui.Context){}`},
 		{"internal/selfupdate/new_lifecycle.go", `package selfupdate;import "xggit/internal/app";type State struct{Owner *app.App}`},
-		{"internal/app/new_view.go", `package app;type commandKernelRecovery struct{Bytes []byte}`},
-		{"internal/app/new_view.go", `package app;type commandKernelRecovery struct{Run func()}`},
+		{"internal/updatecontrol/new_fact.go", `package updatecontrol;type RevealFact struct{Bytes []byte}`},
+		{"internal/updatecontrol/new_fact.go", `package updatecontrol;type RevealFact struct{Run func()}`},
 		{"internal/app/new_view.go", `package app;import exec "xggit/internal/updateexec";var shared exec.Revealer`},
 		{"internal/app/new_view.go", `package app;import store "xggit/internal/selfupdate";var shared store.RecoveryLocation`},
 	} {

@@ -19,7 +19,7 @@ import (
 
 type updateState struct {
 	checks               updatecheck.Schedule
-	currentRecovery      *updateRecoveryIntent
+	revealControl        updatecontrol.RevealController
 	revealJob            job
 	backend              *updateBackend
 	checkControl         updatecontrol.Controller

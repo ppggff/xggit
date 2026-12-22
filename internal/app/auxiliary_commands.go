@@ -73,7 +73,7 @@ type auxiliaryIntent struct {
 	messageRead    *historyMetadataRequest
 	aboutLink      *aboutLinkIntent
 	restart        *restartIntent
-	updateRecovery *updateRecoveryIntent
+	updateRecovery *updatecontrol.Reveal
 	updateInstall  *updateInstallIntent
 	updateCheck    *updatecontrol.Check
 	titlebar       *titlebarSettingsIntent
@@ -486,12 +486,7 @@ func (a *App) newAuxiliaryExecution(result UICommandResult, v *auxiliaryIntent) 
 		}
 		v.updateInstall = nil
 		if p := v.updateRecovery; p != nil {
-			if a.updates.currentRecovery == p {
-				a.updates.currentRecovery = nil
-			}
-			p.manager = nil
-			p.scope = selfupdate.Scope{}
-			p.backend = nil
+			a.updates.revealControl.ReleaseReveal(p)
 		}
 		v.updateRecovery = nil
 		if t := v.titlebar; t != nil {

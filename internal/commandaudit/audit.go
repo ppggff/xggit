@@ -135,7 +135,7 @@ var executionAnchors = map[string]bool{
 	"pageSnapshot":              true,
 	"updateCancellationPending": true, "updateCancelToken": true, "prepareUpdateCancelTarget": true, "resolveUpdateCancel": true, "updateCancelValid": true, "updateCancelGuard": true, "lockUpdateCancellation": true, "applyUpdateCancelRequest": true, "releaseUpdateCancel": true, "*updateDownloadProgress.report": true,
 	"restartPending": true, "restartProjectionToken": true, "restartUIState": true, "restartDisabled": true, "resolveRestart": true, "restartIntentCurrent": true, "restartTaskGuard": true, "publishRestartFact": true, "applyRestart": true, "prepareApplicationClose": true, "beginRestartShutdown": true, "restartSurvivesShutdown": true, "recordRestartWorkspaceRelease": true, "finishRestartAtQuit": true, "settleRestart": true, "releaseRestart": true, "nativeRestartHost.OnQuit": true, "nativeRestartHost.RequestQuit": true, "nativeRestartHost.RequestUpdateRelaunch": true, "swapArmed": true, "awaitRestartStartup": true, "initRestart": true, "finishWorkspaceStartup": true, "startUpdateHealth": true, "updateHealthLifetimeCurrent": true, "releaseUpdateHealth": true, "stopUpdateHealth": true, "installUpdateHealth": true, "nextOpen": true,
-	"resolveUpdateRecovery": true, "updateRecoveryValid": true, "updateRecoveryTaskGuard": true, "applyUpdateRecovery": true, "publishUpdateRecovery": true,
+	"resolveUpdateRecovery": true, "updateRecoveryValid": true, "updateRecoveryTaskGuard": true, "applyUpdateRecovery": true,
 	"updateProgressValues": true, "resolveUpdateInstall": true, "updateInstallValid": true, "updateInstallTaskGuard": true, "publishUpdateInstallation": true, "applyUpdateInstall": true, "finishUpdateInstall": true, "installUpdateSettlement": true, "updateInstallCompletion.safelyCanceled": true, "captureUpdateStateFiles": true,
 	"*App.load":       true,
 	"applyTaskResult": true, "taskWithExecutor": true,
@@ -839,7 +839,7 @@ func Scan(root string) (Report, error) {
 					checkUpdateTypes(&r, rel, gen, file.Imports)
 					for _, spec := range gen.Specs {
 						t := spec.(*ast.TypeSpec)
-						if slices.Contains([]string{"UIRestartState", "commandKernelRestart", "commandKernelRecovery", "commandKernelInstallation", "UIUpdateState"}, t.Name.Name) {
+						if slices.Contains([]string{"UIRestartState", "commandKernelRestart", "commandKernelInstallation", "UIUpdateState"}, t.Name.Name) {
 							st, ok := t.Type.(*ast.StructType)
 							if !ok {
 								r.Violations = append(r.Violations, "update projection hides authority: "+rel+":"+t.Name.Name)
@@ -956,7 +956,7 @@ func Scan(root string) (Report, error) {
 			if strings.HasPrefix(rel, "internal/detailread/") {
 				boundary = "execution"
 			}
-			if commandDeclarationUse || rel == "internal/app/task_cancel_commands.go" && name == "*page.jobRefs" || rel == "internal/app/shell_progress.go" || rel == "internal/app/update_commands.go" || strings.HasPrefix(rel, "internal/updatecontrol/") {
+			if commandDeclarationUse || rel == "internal/app/task_cancel_commands.go" && name == "*page.jobRefs" || rel == "internal/app/shell_progress.go" || rel == "internal/app/update_commands.go" || rel == "internal/app/update_recovery_commands.go" || strings.HasPrefix(rel, "internal/updatecontrol/") {
 				boundary = "execution"
 			}
 			valueContract := rel == "internal/app/command_kernel_values.go" && (name == "commandKernelTarget.clone" || name == "commandKernelTarget.equal")
@@ -1009,7 +1009,7 @@ func Scan(root string) (Report, error) {
 			if taskReadScheduler(rel, fn.Name.Name) {
 				expectedTaskPolicy = "discardCanceledRead"
 			}
-			if rel == "internal/app/update_install_commands.go" && fn.Name.Name == "applyUpdateInstall" || rel == "internal/app/update_recovery_commands.go" && fn.Name.Name == "applyUpdateRecovery" {
+			if updateTransactionScheduler(key) {
 				expectedTaskPolicy = "settleCanceledTransaction"
 			}
 			if expectedTaskPolicy != "" {
@@ -1095,6 +1095,9 @@ func Scan(root string) (Report, error) {
 						}
 					}
 				case *ast.SelectorExpr:
+					if updateTransactionScheduler(key) && slices.Contains([]string{"fileTask", "taskRepo", "taskWithExecutor", "taskWithOptions"}, v.Sel.Name) {
+						r.Violations = append(r.Violations, "update transaction leaves its settling task: "+key)
+					}
 					if v.Sel.Name == "runTask" && expectedTaskPolicy != "" && !validReadTaskCalls[v] {
 						r.Violations = append(r.Violations, "read scheduler changes cancellation policy or captures dispatcher: "+key)
 					}
@@ -1235,7 +1238,7 @@ func Scan(root string) (Report, error) {
 			}
 			if strings.HasPrefix(rel, "internal/app/") {
 				for name := range taskSettlementUses {
-					if snapshotInstaller || boundary == "interaction" || !taskSettlementOwner(rel, fn.Name.Name, name) {
+					if snapshotInstaller || boundary == "interaction" || !taskSettlementOwner(rel, fn.Name.Name, key, name) {
 						r.Violations = append(r.Violations, "outside task owner captures settlement authority: "+key+":"+name)
 					}
 				}
@@ -1247,7 +1250,7 @@ func Scan(root string) (Report, error) {
 						if snapshotInstaller || !updateHealthOwner(rel, fn.Name.Name, capability) || boundary == "interaction" && !(rel == "internal/app/app.go" && fn.Name.Name == "Run" && capability == "stopUpdateHealth") {
 							r.Violations = append(r.Violations, "UI or restore captures update health authority: "+key+":"+capability)
 						}
-					} else if snapshotInstaller || boundary == "interaction" || !(updateAuthorityOwner && updateOfferOwner(rel, name, capability) || updateCheckAdapter(rel, name, capability)) {
+					} else if snapshotInstaller || boundary == "interaction" || !(updateAuthorityOwner && updateStepOwner(key, capability) || updateAdapter(key, capability)) {
 						r.Violations = append(r.Violations, "UI or restore captures update execution authority: "+key+":"+capability)
 					}
 				}
@@ -1479,7 +1482,7 @@ func taskReadScheduler(rel, name string) bool {
 		rel == "internal/app/execution_configuration_commands.go" && name == "applyExecutionConfiguration" ||
 		rel == "internal/app/catalog_write_commands.go" && name == "applyCatalogWrite"
 }
-func taskSettlementOwner(rel, name, capability string) bool {
+func taskSettlementOwner(rel, name, key, capability string) bool {
 	if rel == "internal/app/cli_ui_show.go" && name == "applyCLIShow" {
 		return capability == "runTask"
 	}
@@ -1489,7 +1492,7 @@ func taskSettlementOwner(rel, name, capability string) bool {
 	if rel == "internal/app/app.go" {
 		return slices.Contains([]string{"runTask", "completeTask", "applyTaskResult", "taskWithOptions", "taskWithExecutor", "fileTask", "taskRepo"}, name)
 	}
-	if rel == "internal/app/update_install_commands.go" && name == "applyUpdateInstall" || rel == "internal/app/update_recovery_commands.go" && name == "applyUpdateRecovery" {
+	if updateTransactionScheduler(key) {
 		return capability == "runTask" || capability == "settleCanceledTransaction"
 	}
 	if capability != "runTask" {
@@ -1499,7 +1502,7 @@ func taskSettlementOwner(rel, name, capability string) bool {
 }
 
 func updateWriteCapability(name string) bool {
-	return updateHealthCapability(name) || slices.Contains([]string{"StageOnExit", "CaptureRecovery", "RevealRecovery", "revealer", "updateRecoveryIntent", "updateRecovery", "currentRecovery", "resolveUpdateRecovery", "updateRecoveryValid", "updateRecoveryTaskGuard", "applyUpdateRecovery", "publishUpdateRecovery", "Capture", "Bind", "NewNative", "checker", "UpdateChecker", "PrepareCheck", "ValidCheck", "ApplyCheck", "CurrentCheck", "RequestCheckCancel", "ReleaseCheck", "InstallCapability", "InstallableOffer", "HoldsOffer", "RetireOffer", "RejectLocalOffer", "updateHost", "updateCheckHost", "updateCheckRun", "updateCancel", "updateCancelTarget", "prepareUpdateCancelTarget", "resolveUpdateCancel", "updateCancelValid", "updateCancelGuard", "lockUpdateCancellation", "applyUpdateCancelRequest", "releaseUpdateCancel", "updateCheck", "currentInstall", "updateInstall", "installationProgress", "updateInstallIntent", "updateDownloadProgress", "updateInstallCompletion", "resolveUpdateInstall", "updateInstallValid", "updateInstallTaskGuard", "publishUpdateInstallation", "applyUpdateInstall", "finishUpdateInstall", "installUpdateSettlement", "captureUpdateStateFiles", "updateBackend", "resolveUpdateCheck", "updateCheckValid", "updateCheckTaskGuard", "applyUpdateCheck"}, name)
+	return updateHealthCapability(name) || slices.Contains([]string{"StageOnExit", "CaptureRecovery", "RevealRecovery", "revealer", "RecoveryRevealer", "PrepareReveal", "ValidReveal", "ApplyReveal", "ReleaseReveal", "updateRevealHost", "updateRecovery", "resolveUpdateRecovery", "updateRecoveryValid", "updateRecoveryTaskGuard", "applyUpdateRecovery", "Capture", "Bind", "NewNative", "checker", "UpdateChecker", "PrepareCheck", "ValidCheck", "ApplyCheck", "CurrentCheck", "RequestCheckCancel", "ReleaseCheck", "InstallCapability", "InstallableOffer", "HoldsOffer", "RetireOffer", "RejectLocalOffer", "updateHost", "updateCheckHost", "updateRun", "updateCancel", "updateCancelTarget", "prepareUpdateCancelTarget", "resolveUpdateCancel", "updateCancelValid", "updateCancelGuard", "lockUpdateCancellation", "applyUpdateCancelRequest", "releaseUpdateCancel", "updateCheck", "currentInstall", "updateInstall", "installationProgress", "updateInstallIntent", "updateDownloadProgress", "updateInstallCompletion", "resolveUpdateInstall", "updateInstallValid", "updateInstallTaskGuard", "publishUpdateInstallation", "applyUpdateInstall", "finishUpdateInstall", "installUpdateSettlement", "captureUpdateStateFiles", "updateBackend", "resolveUpdateCheck", "updateCheckValid", "updateCheckTaskGuard", "applyUpdateCheck"}, name)
 }
 func updateHealthCapability(name string) bool {
 	return slices.Contains([]string{"Healthy", "beginTransaction", "health", "healthGeneration", "updateHealthLifetime", "finishWorkspaceStartup", "startUpdateHealth", "updateHealthLifetimeCurrent", "releaseUpdateHealth", "stopUpdateHealth", "installUpdateHealth"}, name)
@@ -1523,7 +1526,7 @@ func updateExecutionOwner(rel, name string) bool {
 	case "internal/app/update_health_lifetime.go":
 		return slices.Contains([]string{"finishWorkspaceStartup", "startUpdateHealth", "updateHealthLifetimeCurrent", "releaseUpdateHealth", "stopUpdateHealth", "installUpdateHealth"}, name)
 	case "internal/app/update_recovery_commands.go":
-		return slices.Contains([]string{"resolveUpdateRecovery", "updateRecoveryValid", "updateRecoveryTaskGuard", "applyUpdateRecovery", "publishUpdateRecovery"}, name)
+		return slices.Contains([]string{"resolveUpdateRecovery", "updateRecoveryValid", "updateRecoveryTaskGuard", "applyUpdateRecovery"}, name)
 	case "internal/app/update_commands.go":
 		return slices.Contains([]string{"updateProjectionToken", "resolveUpdateCheck", "updateCheckValid", "updateCheckTaskGuard", "applyUpdateCheck"}, name)
 	case "internal/app/update_cancel_commands.go":
@@ -1576,7 +1579,7 @@ func checkUpdateTypes(r *Report, rel string, gen *ast.GenDecl, imports []*ast.Im
 			continue
 		}
 		for _, field := range st.Fields.List {
-			if id, ok := field.Type.(*ast.Ident); ok && len(field.Names) == 0 && id.Name == "updateHost" && rel == "internal/app/update_commands.go" && (t.Name.Name == "updateCheckHost" || t.Name.Name == "updateCheckRun") {
+			if id, ok := field.Type.(*ast.Ident); ok && len(field.Names) == 0 && id.Name == "updateHost" && (rel == "internal/app/update_commands.go" && (t.Name.Name == "updateCheckHost" || t.Name.Name == "updateRun") || rel == "internal/app/update_recovery_commands.go" && t.Name.Name == "updateRevealHost") {
 				allowed[id] = true
 			}
 			if len(field.Names) != 1 {
@@ -1591,18 +1594,18 @@ func checkUpdateTypes(r *Report, rel string, gen *ast.GenDecl, imports []*ast.Im
 				if t.Name.Name == "updateBackend" && name == "checker" {
 					expected = "Checker"
 				}
-				if (t.Name.Name == "updateCheckHost" || t.Name.Name == "updateCheckRun") && name == "check" {
+				if t.Name.Name == "updateCheckHost" && name == "check" {
 					expected = "Check"
 				}
 			}
 			if rel == "internal/app/update_health_lifetime.go" && t.Name.Name == "updateHealthLifetime" && name == "scope" {
 				expected = "Scope"
 			}
-			if rel == "internal/app/update_recovery_commands.go" && t.Name.Name == "updateRecoveryIntent" {
-				expected = map[string]string{"scope": "Scope", "backend": "updateBackend"}[name]
+			if rel == "internal/app/update_recovery_commands.go" && t.Name.Name == "updateRevealHost" && name == "reveal" {
+				expected = "Reveal"
 			}
 			if rel == "internal/app/auxiliary_commands.go" && t.Name.Name == "auxiliaryIntent" && name == "updateRecovery" {
-				expected = "updateRecoveryIntent"
+				expected = "Reveal"
 			}
 			if rel == "internal/app/auxiliary_commands.go" && t.Name.Name == "auxiliaryIntent" && name == "updateCheck" {
 				expected = "Check"
@@ -1621,7 +1624,7 @@ func checkUpdateTypes(r *Report, rel string, gen *ast.GenDecl, imports []*ast.Im
 			}
 
 			if rel == "internal/app/updates.go" && t.Name.Name == "updateState" {
-				expected = map[string]string{"backend": "updateBackend", "health": "updateHealthLifetime", "currentRecovery": "updateRecoveryIntent", "checkControl": "Controller", "currentInstall": "updateInstallIntent", "installationProgress": "updateDownloadProgress"}[name]
+				expected = map[string]string{"backend": "updateBackend", "health": "updateHealthLifetime", "revealControl": "RevealController", "checkControl": "Controller", "currentInstall": "updateInstallIntent", "installationProgress": "updateDownloadProgress"}[name]
 			}
 			expr := field.Type
 			if star, ok := expr.(*ast.StarExpr); ok {
@@ -1644,7 +1647,7 @@ func checkUpdateTypes(r *Report, rel string, gen *ast.GenDecl, imports []*ast.Im
 				}
 			}
 		}
-		if id, ok := n.(*ast.Ident); ok && slices.Contains([]string{"updateBackend", "updateHost", "updateCheckHost", "updateCheckRun", "updateInstallIntent", "updateDownloadProgress", "updateInstallCompletion", "updateCancelTarget", "updateRecoveryIntent", "updateHealthLifetime"}, id.Name) && !allowed[id] {
+		if id, ok := n.(*ast.Ident); ok && slices.Contains([]string{"updateBackend", "updateHost", "updateCheckHost", "updateRun", "updateRevealHost", "updateInstallIntent", "updateDownloadProgress", "updateInstallCompletion", "updateCancelTarget", "updateHealthLifetime"}, id.Name) && !allowed[id] {
 			r.Violations = append(r.Violations, "app type exposes owned update capability: "+rel+":"+id.Name)
 		}
 		return true

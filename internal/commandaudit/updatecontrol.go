@@ -17,47 +17,74 @@ func updateAuthorityType(name string) bool {
 }
 
 func updateControlAuthority(name string) bool {
-	return slices.Contains([]string{"Controller", "Check", "Offer", "Facts", "Host", "Run", "Backend"}, name)
+	return slices.Contains([]string{"Backend", "Check", "Controller", "Facts", "Host", "Offer", "Reveal", "RevealController", "RevealFacts", "RevealHost", "Run"}, name)
 }
 
-// updateCheckAdapter lists what each method connecting the check controller to
-// the application may reach.
-func updateCheckAdapter(rel, name, capability string) bool {
-	if rel != "internal/app/update_commands.go" {
-		return false
-	}
+// updateAdapter lists what each method connecting an update controller to the
+// application may reach.
+func updateAdapter(key, capability string) bool {
+	const shared, recovery = "internal/app/update_commands.go:", "internal/app/update_recovery_commands.go:"
 	allowed := map[string][]string{
-		"*updateBackend.UpdateChecker": {"updateBackend", "UpdateChecker", "Checker", "checker"},
-		"updateHost.Closing":           {"updateHost"},
-		"updateHost.ProjectionToken":   {"updateHost"},
-		"updateHost.Manager":           {"updateHost"},
-		"updateHost.Job":               {"updateHost"},
-		"updateHost.Backend":           {"updateHost", "Backend", "backend"},
-		"updateCheckHost.Start":        {"updateCheckHost", "updateCheckRun", "Run"},
-		"updateCheckHost.Recorded":     {"updateCheckHost"},
-		"updateCheckHost.Failed":       {"updateCheckHost"},
-		"updateCheckRun.Live":          {"updateCheckRun"},
-		"updateCheckRun.Commit":        {"updateCheckRun", "updateCheckTaskGuard"},
-		"updateCheckRun.Report":        {"updateCheckRun"},
-		"updateCheckRun.Fail":          {"updateCheckRun"},
+		shared + "*updateBackend.UpdateChecker":    {"updateBackend", "UpdateChecker", "Checker", "checker"},
+		shared + "*updateBackend.RecoveryRevealer": {"updateBackend", "RecoveryRevealer", "Revealer", "revealer"},
+		shared + "updateHost.Closing":              {"updateHost"},
+		shared + "updateHost.ProjectionToken":      {"updateHost"},
+		shared + "updateHost.Manager":              {"updateHost"},
+		shared + "updateHost.Transaction":          {"updateHost"},
+		shared + "updateHost.Job":                  {"updateHost"},
+		shared + "updateHost.Backend":              {"updateHost", "Backend", "backend"},
+		shared + "updateRun[F, R].Live":            {"updateRun"},
+		shared + "updateRun[F, R].Commit":          {"updateRun"},
+		shared + "updateRun[F, R].Report":          {"updateRun"},
+		shared + "updateRun[F, R].Fail":            {"updateRun"},
+		shared + "updateCheckHost.Start":           {"updateCheckHost", "updateHost", "updateRun", "updateCheckTaskGuard", "Run"},
+		shared + "updateCheckHost.Recorded":        {"updateCheckHost"},
+		shared + "updateCheckHost.Failed":          {"updateCheckHost"},
+		recovery + "updateRevealHost.Start":        {"updateRevealHost", "updateHost", "updateRun", "updateRecoveryTaskGuard", "Run"},
 	}
-	return slices.Contains(allowed[name], capability)
+	return slices.Contains(allowed[key], capability)
 }
 
-// updateOfferOwner keeps installing and retiring an offer with the one
-// installation step that needs it.
-func updateOfferOwner(rel, name, capability string) bool {
+// updateTransactionScheduler names the tasks whose returned outcome settles
+// them even after cancellation.
+func updateTransactionScheduler(key string) bool {
+	return key == "internal/app/update_install_commands.go:*App.applyUpdateInstall" || key == "internal/app/update_recovery_commands.go:updateRevealHost.Start"
+}
+
+// updateStepOwner keeps each controller step with the one function that
+// performs it.
+func updateStepOwner(key, capability string) bool {
+	const app = "internal/app/"
 	owner, limited := map[string]string{
-		"InstallableOffer":  "*App.resolveUpdateInstall",
-		"HoldsOffer":        "*App.updateInstallValid",
-		"InstallCapability": "*App.applyUpdateInstall",
-		"RejectLocalOffer":  "*App.finishUpdateInstall",
-		"RetireOffer":       "*App.installUpdateSettlement",
+		"PrepareCheck":       app + "update_commands.go:*App.resolveUpdateCheck",
+		"ValidCheck":         app + "update_commands.go:*App.updateCheckValid",
+		"ApplyCheck":         app + "update_commands.go:*App.applyUpdateCheck",
+		"RequestCheckCancel": app + "update_cancel_commands.go:*App.applyUpdateCancelRequest",
+		"ReleaseCheck":       app + "auxiliary_commands.go:*App.newAuxiliaryExecution",
+		"PrepareReveal":      app + "update_recovery_commands.go:*App.resolveUpdateRecovery",
+		"ValidReveal":        app + "update_recovery_commands.go:*App.updateRecoveryValid",
+		"ApplyReveal":        app + "update_recovery_commands.go:*App.applyUpdateRecovery",
+		"ReleaseReveal":      app + "auxiliary_commands.go:*App.newAuxiliaryExecution",
+		"InstallableOffer":   app + "update_install_commands.go:*App.resolveUpdateInstall",
+		"HoldsOffer":         app + "update_install_commands.go:*App.updateInstallValid",
+		"InstallCapability":  app + "update_install_commands.go:*App.applyUpdateInstall",
+		"RejectLocalOffer":   app + "update_install_commands.go:*App.finishUpdateInstall",
+		"RetireOffer":        app + "update_install_commands.go:*App.installUpdateSettlement",
+		"updateCheckHost":    app + "update_commands.go:*App.applyUpdateCheck",
+		"updateRevealHost":   app + "update_recovery_commands.go:*App.applyUpdateRecovery",
+		"checker":            app + "updates.go:*App.initUpdates",
+		"revealer":           app + "updates.go:*App.initUpdates",
+		// Only the listed adapters or updatecontrol itself use these.
+		"updateRun":        "",
+		"UpdateChecker":    "",
+		"RecoveryRevealer": "",
+		"CaptureRecovery":  "",
+		"RevealRecovery":   "",
 	}[capability]
-	return !limited || rel == "internal/app/update_install_commands.go" && name == owner
+	return !limited || key == owner
 }
 
-// updateControlUse allows the application's controller field only as the
+// updateControlUse allows the application's controller fields only as the
 // receiver of a call. Private fields do not stop a copy or a replacement.
 func updateControlUse(r *Report, rel string, file *ast.File) {
 	if !strings.HasPrefix(rel, "internal/app/") {
@@ -77,19 +104,21 @@ func updateControlUse(r *Report, rel string, file *ast.File) {
 	ast.Inspect(file, func(n ast.Node) bool {
 		switch v := n.(type) {
 		case *ast.SelectorExpr:
-			if v.Sel.Name == "checkControl" && !receivers[v] {
-				r.Violations = append(r.Violations, "update check control copied or replaced: "+rel)
+			if updateControlField(v.Sel.Name) && !receivers[v] {
+				r.Violations = append(r.Violations, "update control copied or replaced: "+rel)
 			}
 		case *ast.KeyValueExpr:
-			if key, ok := v.Key.(*ast.Ident); ok && key.Name == "checkControl" {
-				r.Violations = append(r.Violations, "update check control copied or replaced: "+rel)
+			if key, ok := v.Key.(*ast.Ident); ok && updateControlField(key.Name) {
+				r.Violations = append(r.Violations, "update control copied or replaced: "+rel)
 			}
 		}
 		return true
 	})
 }
 
-// updateControlSource keeps check decisions apart from installation, UI and the
+func updateControlField(name string) bool { return name == "checkControl" || name == "revealControl" }
+
+// updateControlSource keeps update decisions apart from installation, UI and the
 // command kernel. The package boundary only protects state whose fields stay
 // private, and receipts must stay plain values.
 func updateControlSource(r *Report, rel string, file *ast.File) {
@@ -97,18 +126,18 @@ func updateControlSource(r *Report, rel string, file *ast.File) {
 		return
 	}
 	issue := func(reason string) {
-		r.Violations = append(r.Violations, "update check control "+reason+": "+rel)
+		r.Violations = append(r.Violations, "update control "+reason+": "+rel)
 	}
 	for _, imp := range file.Imports {
-		if imp.Name != nil || !slices.Contains([]string{"context", "fmt", "time", "xggit/internal/selfupdate", "xggit/internal/updateexec"}, literal(imp.Path)) {
+		if imp.Name != nil || !slices.Contains([]string{"context", "errors", "fmt", "time", "xggit/internal/selfupdate", "xggit/internal/updateexec"}, literal(imp.Path)) {
 			issue("imports authority")
 		}
 	}
 	permitted := map[string][]string{
-		"context":    {"Context", "WithTimeout"},
+		"context":    {"Canceled", "Context", "WithTimeout"},
 		"time":       {"Second"},
-		"selfupdate": {"Manager", "Metadata", "Scope", "ValidVersion"},
-		"updateexec": {"Candidate", "Checker", "CheckInfo", "Summary"},
+		"selfupdate": {"Manager", "Metadata", "RecoveryMetadata", "Scope", "Transaction", "ValidVersion"},
+		"updateexec": {"Candidate", "Checker", "CheckInfo", "Revealer", "RevealResult", "Summary"},
 	}
 	for _, decl := range file.Decls {
 		gen, ok := decl.(*ast.GenDecl)
@@ -123,7 +152,7 @@ func updateControlSource(r *Report, rel string, file *ast.File) {
 			if !ok {
 				continue
 			}
-			value := t.Name.Name == "Fact" || t.Name.Name == "Result"
+			value := slices.Contains([]string{"Fact", "Result", "RevealFact"}, t.Name.Name)
 			st, ok := t.Type.(*ast.StructType)
 			if !ok {
 				if _, contract := t.Type.(*ast.InterfaceType); value || !contract {
@@ -134,7 +163,7 @@ func updateControlSource(r *Report, rel string, file *ast.File) {
 			for _, field := range st.Fields.List {
 				if value {
 					id, ok := field.Type.(*ast.Ident)
-					if !ok || !slices.Contains([]string{"string", "bool", "uint64"}, id.Name) {
+					if !ok || !slices.Contains([]string{"string", "bool", "int", "int64", "uint64"}, id.Name) {
 						issue("receipt shares authority " + t.Name.Name)
 					}
 					continue
@@ -160,10 +189,36 @@ func updateControlSource(r *Report, rel string, file *ast.File) {
 					issue("uses " + pkg.Name + "." + v.Sel.Name)
 				}
 			}
-			if slices.Contains([]string{"Backup", "CaptureRecovery", "Close", "Healthy", "Install", "Load", "Prepare", "PrepareLocal", "Recover", "RecoveryScript", "RevealRecovery", "StageOnExit"}, v.Sel.Name) {
+			if slices.Contains([]string{"Backup", "Close", "Healthy", "Install", "Load", "Prepare", "PrepareLocal", "Recover", "RecoveryScript", "StageOnExit"}, v.Sel.Name) {
 				issue("calls " + v.Sel.Name)
 			}
 		}
 		return true
 	})
+	// Each task reaches only its own half of the shared backend, from the steps
+	// that need it. Declarations outside functions own none of it.
+	for _, decl := range file.Decls {
+		owner := ""
+		if fn, ok := decl.(*ast.FuncDecl); ok {
+			owner = rel + ":" + fn.Name.Name
+			if fn.Recv != nil {
+				owner = rel + ":" + nodePublicationText(fn.Recv.List[0].Type) + "." + fn.Name.Name
+			}
+		}
+		ast.Inspect(decl, func(n ast.Node) bool {
+			if v, ok := n.(*ast.SelectorExpr); ok {
+				if owners := updateCapabilitySteps[v.Sel.Name]; owners != nil && !slices.Contains(owners, owner) {
+					issue("calls " + v.Sel.Name + " outside its step")
+				}
+			}
+			return true
+		})
+	}
+}
+
+var updateCapabilitySteps = map[string][]string{
+	"UpdateChecker":    {"internal/updatecontrol/check.go:*Controller.PrepareCheck", "internal/updatecontrol/check.go:*Controller.ApplyCheck"},
+	"RecoveryRevealer": {"internal/updatecontrol/reveal.go:*RevealController.PrepareReveal", "internal/updatecontrol/reveal.go:*RevealController.ApplyReveal"},
+	"CaptureRecovery":  {"internal/updatecontrol/reveal.go:*RevealController.ApplyReveal"},
+	"RevealRecovery":   {"internal/updatecontrol/reveal.go:*RevealController.ApplyReveal"},
 }

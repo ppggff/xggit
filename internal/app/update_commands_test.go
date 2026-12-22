@@ -41,18 +41,19 @@ type updateOfferHost struct {
 	err     error
 }
 
-func (h *updateOfferHost) Closing() bool                     { return false }
-func (h *updateOfferHost) ProjectionToken() string           { return "seed" }
-func (h *updateOfferHost) Manager() *selfupdate.Manager      { return h.manager }
-func (h *updateOfferHost) Backend() updatecontrol.Backend    { return h }
-func (h *updateOfferHost) UpdateChecker() updateexec.Checker { return h }
-func (h *updateOfferHost) Target() string                    { return h.manager.Metadata().Target }
-func (h *updateOfferHost) Job() (uint64, bool)               { return h.seq, false }
-func (h *updateOfferHost) Recorded(string, string, bool)     {}
-func (h *updateOfferHost) Failed(bool)                       {}
-func (h *updateOfferHost) Live() bool                        { return true }
-func (h *updateOfferHost) Report(updatecontrol.Result)       {}
-func (h *updateOfferHost) Fail(_, message string)            { h.err = errors.New(message) }
+func (h *updateOfferHost) Closing() bool                         { return false }
+func (h *updateOfferHost) ProjectionToken() string               { return "seed" }
+func (h *updateOfferHost) Manager() *selfupdate.Manager          { return h.manager }
+func (h *updateOfferHost) Backend() updatecontrol.Backend        { return h }
+func (h *updateOfferHost) UpdateChecker() updateexec.Checker     { return h }
+func (h *updateOfferHost) RecoveryRevealer() updateexec.Revealer { return nil }
+func (h *updateOfferHost) Target() string                        { return h.manager.Metadata().Target }
+func (h *updateOfferHost) Job() (uint64, bool)                   { return h.seq, false }
+func (h *updateOfferHost) Recorded(string, string, bool)         {}
+func (h *updateOfferHost) Failed(bool)                           {}
+func (h *updateOfferHost) Live() bool                            { return true }
+func (h *updateOfferHost) Report(updatecontrol.Result)           {}
+func (h *updateOfferHost) Fail(_, message string)                { h.err = errors.New(message) }
 func (h *updateOfferHost) Check(context.Context) (updateexec.Candidate, updateexec.CheckInfo, error) {
 	return &updateCheckFixtureCandidate{info: h.info}, updateexec.CheckInfo{}, nil
 }
@@ -60,7 +61,7 @@ func (h *updateOfferHost) Commit(_ string, _, _ updatecontrol.Fact, apply func()
 	apply()
 	return nil
 }
-func (h *updateOfferHost) Start(work func(context.Context) (func(updatecontrol.Run), error)) {
+func (h *updateOfferHost) Start(work func(context.Context) (func(updatecontrol.Run[updatecontrol.Fact, updatecontrol.Result]), error)) {
 	h.seq++
 	publish, err := work(context.Background())
 	if h.err = err; publish != nil {

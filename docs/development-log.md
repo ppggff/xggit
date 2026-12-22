@@ -2,6 +2,29 @@
 
 已完成改动的实现说明、取舍和测量，新条目加在最前面。各条反映写下时的情况，可能已被后来的改动取代。当前结构见[架构](architecture.md)，日常命令和约定见[开发文档](development.md)。
 
+## 恢复工具定位移入 updatecontrol · 2026-12-22
+
+`updates.recovery.reveal` 的目标核对、定位请求和结果处理移入 [updatecontrol](../internal/updatecontrol/reveal.go)，由独立的 `RevealController` 持有当前请求。准入检查、守卫和任务启动留在[应用侧适配器](../internal/app/update_recovery_commands.go)。
+
+这一步检验[上一步](#更新检查移入-updatecontrol--2026-12-22)的接口能否用于第二条命令。结果如下：
+
+- 应用事实、backend 身份和目标核对可以共用，放在 [task.go](../internal/updatecontrol/task.go)。检查和定位各用自己的任务槽。定位只多需要当前事务。
+- 提交接口的形状相同，差别只在回执和返回数据的类型，因此 `Run` 改为带两个类型参数，应用侧只保留一个 `updateRun` 适配器。
+- 任务启动不能共用。检查取消后丢弃结果，定位请求可能已经交给系统，取消后仍要如实结算，两者分别声明启动接口。
+
+两条命令共用一个 backend，门禁按函数限制各自能取用的能力：检查执行器只给检查的准备和启动，定位执行器只给定位的准备和启动，读取保留工具和发出定位请求只在定位启动中进行。原有门禁规则的去向：
+
+| 原规则 | 现在由什么接替 |
+| --- | --- |
+| `updateRecoveryIntent` 不得出现在其他应用类型中，其他函数不得使用 `currentRecovery` | 同一规则改查 `updatecontrol` 的定位类型。`revealControl` 与检查控制器一样只能作为方法调用的接收者 |
+| `commandKernelRecovery` 只含标量 | 对 `updatecontrol` 的 `RevealFact` 执行同样的检查 |
+| `applyUpdateRecovery` 须用结算型取消策略 | 改查 `updateRevealHost.Start`，按接收者和方法名匹配，并禁止它和安装命令改用会丢弃结果的任务入口 |
+| 恢复命令文件中的函数可以使用全部更新能力 | 控制器的准备、核对、启动和释放各限定给一个函数，检查命令同样处理。应用命令函数不再能直接取用检查或定位执行器、读取保留工具或发出定位请求 |
+
+命令、参数、查询字段、回执、设置、存档和恢复方式均无变化。
+
+[验证记录](validation.md#恢复工具定位移入-updatecontrol-的回归)
+
 ## 更新检查移入 updatecontrol · 2026-12-22
 
 [updatecontrol](../internal/updatecontrol/check.go) 持有检查得到的候选、候选版本、检查标志和当前检查，负责目标核对、执行检查和结果处理。字段都不导出，应用只能通过方法读取摘要或改变候选。读取安装能力、撤销候选和移除已安装的候选，各限定给安装命令中的一个函数。
