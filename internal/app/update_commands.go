@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"xggit/internal/selfupdate"
+	"xggit/internal/sessionstate"
 	"xggit/internal/updatecontrol"
 	"xggit/internal/updateexec"
 )
@@ -87,6 +88,20 @@ func (h updateHost) Backend() updatecontrol.Backend {
 		return nil
 	}
 	return h.a.updates.backend
+}
+
+// updateWorkspace is the identity of the workspace an installation snapshots.
+type updateWorkspace struct {
+	runtime *workspaceRuntime
+	store   *sessionstate.Store
+}
+
+func (h updateHost) Workspace() (any, bool) {
+	w := h.a.resume
+	if w == nil || w.blocked || w.store == nil {
+		return nil, false
+	}
+	return updateWorkspace{w, w.store}, true
 }
 
 // updateRun binds a publication to its own command, task slot and guard. F is

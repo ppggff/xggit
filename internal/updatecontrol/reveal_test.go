@@ -120,7 +120,7 @@ func TestRevealPublishesTheRetainedTool(t *testing.T) {
 		t.Fatal("reveal has the wrong task")
 	}
 	c.ReleaseReveal(v)
-	if c.current != nil || v.task.manager != nil || v.task.backend != nil || v.task.scope.Current() {
+	if c.current != nil || v.task.manager != nil || v.backend != nil || v.task.scope.Current() {
 		t.Fatal("released reveal kept authority")
 	}
 }

@@ -49,7 +49,7 @@ type UIUpdateState struct {
 func (a *App) updateUIState() UIUpdateState {
 	u := &a.updates
 	t := u.transaction
-	done, total := a.updateProgressValues()
+	done, total := u.checkControl.Progress()
 	v := UIUpdateState{LocalRejected: u.checkControl.LocalRejected(), SwapOnExit: u.swapArmed(), HealthChecking: u.health != nil, HealthError: u.healthError, RecoveryError: u.revealJob.err, RecoveryRevealing: u.revealJob.busy, Token: a.updateProjectionToken(), CancelToken: a.updateCancelToken(), CancelRequested: a.updateCancellationPending(), Configured: buildinfo.Feed != "" && buildinfo.PublicKey != "", Unavailable: u.unavailable, Phase: t.Phase, TransactionID: t.ID, From: t.From, Version: t.Version, FromBuild: t.FromBuild, Build: t.Build, Pending: selfupdate.Pending(t.Phase) || t.CanConfirm(buildinfo.Version), RecoveryAvailable: u.manager != nil && selfupdate.RecoveryAvailable(t), Checking: u.job.busy && !u.installing, Installing: u.job.busy && u.installing, Downloaded: done, Total: total, Error: u.job.err}
 	if u.manager == nil && v.Unavailable == "" {
 		v.Unavailable = a.tr("更新存储暂不可用")

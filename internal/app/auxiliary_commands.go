@@ -13,7 +13,6 @@ import (
 	"xggit/internal/diagnostic"
 	"xggit/internal/logconsole"
 	"xggit/internal/repocatalog"
-	"xggit/internal/selfupdate"
 	"xggit/internal/updatecontrol"
 )
 
@@ -74,7 +73,7 @@ type auxiliaryIntent struct {
 	aboutLink      *aboutLinkIntent
 	restart        *restartIntent
 	updateRecovery *updatecontrol.Reveal
-	updateInstall  *updateInstallIntent
+	updateInstall  *updatecontrol.Install
 	updateCheck    *updatecontrol.Check
 	titlebar       *titlebarSettingsIntent
 	logMaintenance *diagnosticMaintenanceIntent
@@ -466,23 +465,9 @@ func (a *App) newAuxiliaryExecution(result UICommandResult, v *auxiliaryIntent) 
 		}
 		v.updateCheck = nil
 		if p := v.updateInstall; p != nil {
-			u := &a.updates
-			if u.currentInstall == p {
-				u.currentInstall = nil
-				if u.manager == p.manager {
-					u.installing = false
-				}
+			if u := &a.updates; u.checkControl.ReleaseInstall(p, u.manager) {
+				u.installing = false
 			}
-			if u.installationProgress == p.progress {
-				u.installationProgress = nil
-			}
-			p.manager = nil
-			p.scope = selfupdate.Scope{}
-			p.offer = nil
-			p.workspace = nil
-			p.store = nil
-			p.progress = nil
-			p.transaction = selfupdate.Transaction{}
 		}
 		v.updateInstall = nil
 		if p := v.updateRecovery; p != nil {

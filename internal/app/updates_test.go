@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 	"xggit/internal/selfupdate"
+	"xggit/internal/updatecontrol"
 	"xggit/internal/updateexec"
 )
 
@@ -20,7 +21,7 @@ func TestUpdateInstallSnapshotFailureReportsFailedCommand(t *testing.T) {
 		t.Fatal(err)
 	}
 	result := a.ExecuteUICommand(a.pageCommandRequest("updates.install", `{}`))
-	data, ok := result.Data.(commandKernelInstallation)
+	data, ok := result.Data.(updatecontrol.InstallFact)
 	tx, err := m.Load()
 	if result.Status != "failed" || result.Error == nil || result.Error.Code != "update_snapshot_failed" || !ok || !data.Checkpointed || data.Prepared || called || a.updates.job.busy || a.updates.installing || tx.ID != "" || err != nil {
 		t.Fatal(result.Status, result.Error, result.Data, tx, err)
@@ -37,15 +38,15 @@ func TestUpdateCommandsCancelWaitsAndStateRestoreDoesNotReplay(t *testing.T) {
 	originalCancel := a.updates.job.cancel
 	a.updates.job.cancel = func() { canceled++; originalCancel() }
 	before := a.UIState()
-	a.updates.installationProgress.report(2, 10)
+	reportInstallProgress(a, 2, 10)
 	if a.UIState().Token == before.Token {
 		t.Fatal("update progress absent from token")
 	}
-	a.updates.installationProgress.report(10, 10)
+	reportInstallProgress(a, 10, 10)
 	if result := a.ExecuteUICommand(a.pageCommandRequest("updates.cancel", `{}`)); result.Status != "rejected" || canceled != 0 {
 		t.Fatal("verification could be canceled", result)
 	}
-	a.updates.installationProgress.report(2, 10)
+	reportInstallProgress(a, 2, 10)
 	result := a.ExecuteUICommand(a.pageCommandRequest("updates.cancel", `{}`))
 	if result.Status != "completed" || canceled != 1 || !a.updates.job.busy || !a.UIState().Updates.Installing || !a.UIState().Updates.CancelRequested {
 		t.Fatal(result, canceled)

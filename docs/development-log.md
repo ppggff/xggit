@@ -2,6 +2,34 @@
 
 已完成改动的实现说明、取舍和测量，新条目加在最前面。各条反映写下时的情况，可能已被后来的改动取代。当前结构见[架构](architecture.md)，日常命令和约定见[开发文档](development.md)。
 
+## 更新安装移入 updatecontrol · 2026-12-22
+
+`updates.install` 的目标核对、安装过程和结果处理移入 [updatecontrol](../internal/updatecontrol/install.go)，与检查同属一个 `Controller`，因为两者共用更新任务槽和候选。候选的安装能力、作废和移除不再导出，应用只能准备、核对、启动、请求取消和释放一次安装。
+
+准入检查、守卫、保存工作区、收集状态文件和任务启动留在[应用侧适配器](../internal/app/update_install_commands.go)。当前事务、任务结果和安装标志仍由应用持有，控制器在终态提交内把结果交给它。取消命令和启动后的健康确认也留在应用侧。
+
+与[前两步](#恢复工具定位移入-updatecontrol--2026-12-22)不同的地方：
+
+- 安装不调用 backend，原实现也不核对它，因此 backend 身份从共用的目标核对中拆出，由检查和恢复定位各自比较。
+- 保存工作区和收集快照的两次提交发生在任务创建之前，由第二个 `Run` 适配器直接提交到原执行，接口不变。
+- 下载进度归当前安装私有，不能再单独替换。
+
+门禁规则的去向：
+
+| 原规则 | 现在由什么接替 |
+| --- | --- |
+| 其他应用类型不得保存安装意图、进度和完成结果，其他函数不得使用当前安装 | 改查 `updatecontrol` 的安装类型和结算结果。结算结果只能由适配器的 `Settled` 接收，控制器的准备、核对、启动、取消和释放各限定给一个函数 |
+| 安装能力和候选的作废、移除各限定给一个应用函数 | 方法不再导出，由编译器保证。包内的安装能力只有候选核对和安装工作函数可以读取 |
+| `updatecontrol` 不得准备事务、安装、暂存或读取日志 | 只有安装工作函数可以调用，它只能由安装的启动调用。备份、恢复和健康确认仍然禁止 |
+| `commandKernelInstallation` 只含标量 | 对 `InstallFact` 执行同样的检查 |
+| `applyUpdateInstall` 须用结算型取消策略 | 改查 `updateInstallHost.Start`，按接收者和方法名匹配 |
+
+应用侧不再需要直接准备或执行安装，门禁因此新增一条：应用代码不得用更新 manager 调用 `Install`、`Prepare`、`PrepareLocal` 或 `StageOnExit`。前两个名称较通用，只在直接经 `manager` 字段调用时识别。
+
+命令、参数、查询字段、回执、设置、存档和恢复方式均无变化。
+
+[验证记录](validation.md#更新安装移入-updatecontrol-的回归)
+
 ## 恢复工具定位移入 updatecontrol · 2026-12-22
 
 `updates.recovery.reveal` 的目标核对、定位请求和结果处理移入 [updatecontrol](../internal/updatecontrol/reveal.go)，由独立的 `RevealController` 持有当前请求。准入检查、守卫和任务启动留在[应用侧适配器](../internal/app/update_recovery_commands.go)。

@@ -97,6 +97,11 @@ func seedUpdateOffer(t *testing.T, a *App, info updateexec.Summary) {
 	}
 }
 
+func updateInstallable(a *App) bool {
+	_, err := a.updates.checkControl.PrepareInstall(updateHost{a, &a.updates.job}, filepath.Clean(filepath.Dir(prefPath())), "")
+	return err == nil
+}
+
 func updateCandidateVersion(a *App) string {
 	offer, _ := a.updates.checkControl.Available()
 	return offer.Version
@@ -139,7 +144,7 @@ func TestUpdateCheckPublishesOriginalApplicationAndOfferWithoutGit(t *testing.T)
 	awaitDiagnosticOwner(t, q)()
 	got := mustUICommandResult(t, a, r.RequestID)
 	facts := presentationFacts(got, "update.checked")
-	_, installable := a.updates.checkControl.InstallableOffer()
+	installable := updateInstallable(a)
 	data, ok := got.Data.(updatecontrol.Result)
 	if got.Status != "completed" || len(facts) != 1 || !ok || !data.Checked || !data.Available || data.Version != "1.1.0" || a.updateUIState().Candidate != "1.1.0" || facts[0].After.Update.Target != m.Metadata().Target || facts[0].After.Update.Identity != "test.xggit" || !installable {
 		t.Fatal(got.Status, got.Error, got.Data)

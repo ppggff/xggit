@@ -1012,10 +1012,10 @@ func TestUpdateCapabilitiesCannotEnterUIStateHelpersOrRestoration(t *testing.T) 
 		`func helper(){f:=a.updates.checkControl.PrepareCheck;_ = f}`,
 		`func helper(){a.updates.checkControl.RequestCheckCancel(v)}`,
 		`func helper(){a.updates.checkControl.ReleaseCheck(v)}`,
-		`func helper(){a.updates.checkControl.RetireOffer(o)}`,
-		`func helper(){a.updates.checkControl.RejectLocalOffer()}`,
-		`func view(c *u.Context){_, _ = a.updates.checkControl.InstallableOffer()}`,
-		`func view(c *u.Context){_ = o.InstallCapability()}`,
+		`func helper(){a.updates.checkControl.ReleaseInstall(v, m)}`,
+		`func helper(){a.updates.checkControl.RequestInstallCancel(v, "")}`,
+		`func view(c *u.Context){_, _ = a.updates.checkControl.PrepareInstall(h, "", "")}`,
+		`func view(c *u.Context){a.updates.checkControl.ApplyInstall(h, r, v)}`,
 		`func restorePanels(){_ = updateHost{a}}`,
 		`type Projection struct{ Build func()*updateBackend }`,
 		`func helper(){f:=scope.Bind;_ = f}`,
@@ -1143,16 +1143,15 @@ func TestReadSchedulerCannotCastAliasOrCaptureTransactionPolicy(t *testing.T) {
 
 func TestUpdateInstallationCannotLeakToUIHelpersSnapshotsOrOldExecution(t *testing.T) {
 	for _, body := range []string{
-		`func view(c *u.Context){_ = a.updates.currentInstall}`,
+		`func view(c *u.Context){_ = a.updates.checkControl.CurrentInstall(v)}`,
 		`func helper(){f:=a.applyUpdateInstall;_ = f}`,
-		`func helper(){_ = func(){a.finishUpdateInstall(e,v,result)}}`,
+		`func helper(){_ = func(){updateInstallHost{h,e,v}.Start(work)}}`,
 		`func restorePanels(){_ = a.captureUpdateStateFiles}`,
-		`type Alias = updateInstallIntent`,
-		`type Projection map[string]*updateDownloadProgress`,
-		`type Projection struct{ Result func()updateInstallCompletion }`,
-		`var leaked *updateInstallIntent`,
+		`type Alias = control.Install`, `type Alias = updateInstallHost`,
+		`type Projection map[string]*control.Install`,
+		`type Projection struct{ Result func()updateInstallAdmission }`,
+		`var leaked *control.Install`,
 		`var leaked = a.resolveUpdateInstall`,
-		`type commandKernelInstallation struct{ Run func() }`,
 		`type UIUpdateState struct{ Values map[string]string }`,
 		`func (a *App) installUpdate(){}`,
 		`func helper(){a.applyUpdateCancellation(tx)}`,
@@ -1161,7 +1160,8 @@ func TestUpdateInstallationCannotLeakToUIHelpersSnapshotsOrOldExecution(t *testi
 		`func (a *App) applyUICommand(id string){switch id{case "updates.install":helper()}}`,
 	} {
 		root := t.TempDir()
-		writeSource(t, root, "update_install_commands.go", fixture+"\n"+body)
+		source := strings.Replace(fixture, "package app", "package app\nimport control \"xggit/internal/updatecontrol\"", 1)
+		writeSource(t, root, "update_install_commands.go", source+"\n"+body)
 		r, err := Scan(root)
 		if err != nil {
 			t.Fatal(err)
@@ -1180,7 +1180,7 @@ func TestInstallTaskCannotDropItsSettlementOrCaptureScheduler(t *testing.T) {
 		`runner:=a.runTask;runner(j,"","install",resources,settleCanceledTransaction,work)`,
 	} {
 		root := t.TempDir()
-		writeSource(t, root, "update_install_commands.go", fixture+"\nfunc (a *App) applyUpdateInstall(){"+body+"}")
+		writeSource(t, root, "update_install_commands.go", fixture+"\nfunc (h updateInstallHost) Start(){"+body+"}")
 		r, err := Scan(root)
 		if err != nil {
 			t.Fatal(err)
@@ -1352,6 +1352,7 @@ func TestNewUpdateDomainFilesAndRecoveryProjectionCannotHideAuthority(t *testing
 		{"internal/selfupdate/new_lifecycle.go", `package selfupdate;import "xggit/internal/app";type State struct{Owner *app.App}`},
 		{"internal/updatecontrol/new_fact.go", `package updatecontrol;type RevealFact struct{Bytes []byte}`},
 		{"internal/updatecontrol/new_fact.go", `package updatecontrol;type RevealFact struct{Run func()}`},
+		{"internal/updatecontrol/new_fact.go", `package updatecontrol;type InstallFact struct{Run func()}`},
 		{"internal/app/new_view.go", `package app;import exec "xggit/internal/updateexec";var shared exec.Revealer`},
 		{"internal/app/new_view.go", `package app;import store "xggit/internal/selfupdate";var shared store.RecoveryLocation`},
 	} {

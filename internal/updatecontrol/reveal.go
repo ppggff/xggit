@@ -31,7 +31,7 @@ type RevealFact struct {
 
 // RevealFacts add the transaction whose recovery tool is revealed.
 type RevealFacts interface {
-	Facts
+	BackendFacts
 	Transaction() selfupdate.Transaction
 }
 
@@ -44,6 +44,7 @@ type RevealHost interface {
 // Reveal is one admitted request to show a retained recovery tool.
 type Reveal struct {
 	task        binding
+	backend     Backend
 	transaction selfupdate.Transaction
 }
 
@@ -68,14 +69,15 @@ func (c *RevealController) PrepareReveal(h RevealFacts) (*Reveal, error) {
 	if err != nil {
 		return nil, err
 	}
-	if task.backend == nil || task.backend.RecoveryRevealer() == nil || task.backend.RecoveryRevealer().Target() != task.scope.Metadata().Target {
+	backend := h.Backend()
+	if backend == nil || backend.RecoveryRevealer() == nil || backend.RecoveryRevealer().Target() != task.scope.Metadata().Target {
 		return nil, fmt.Errorf("缺少原应用的恢复定位执行器")
 	}
-	return &Reveal{task: task, transaction: h.Transaction()}, nil
+	return &Reveal{task: task, backend: backend, transaction: h.Transaction()}, nil
 }
 
 func (c *RevealController) ValidReveal(h RevealFacts, v *Reveal) bool {
-	return v != nil && h.Transaction() == v.transaction && v.task.valid(h, c.current == v)
+	return v != nil && h.Transaction() == v.transaction && h.Backend() == v.backend && v.task.valid(h, c.current == v)
 }
 
 func (c *RevealController) ApplyReveal(h RevealHost, v *Reveal) error {
@@ -84,7 +86,7 @@ func (c *RevealController) ApplyReveal(h RevealHost, v *Reveal) error {
 	}
 	v.task.started = true
 	c.current = v
-	manager, scope, transaction, revealer := v.task.manager, v.task.scope, v.transaction, v.task.backend.RecoveryRevealer()
+	manager, scope, transaction, revealer := v.task.manager, v.task.scope, v.transaction, v.backend.RecoveryRevealer()
 	h.Start(func(ctx context.Context) (func(Run[RevealFact, RevealFact]), error) {
 		var metadata selfupdate.RecoveryMetadata
 		var outcome updateexec.RevealResult
@@ -153,4 +155,5 @@ func (c *RevealController) ReleaseReveal(v *Reveal) {
 		c.current = nil
 	}
 	v.task.release()
+	v.backend = nil
 }

@@ -18,8 +18,13 @@ type Facts interface {
 	Closing() bool
 	ProjectionToken() string
 	Manager() *selfupdate.Manager
-	Backend() Backend
 	Job() (generation uint64, busy bool)
+}
+
+// BackendFacts add the executor for tasks that call it directly.
+type BackendFacts interface {
+	Facts
+	Backend() Backend
 }
 
 // Run is the admitted command's own task, with F recorded in its receipts and
@@ -32,12 +37,10 @@ type Run[F, R any] interface {
 	Fail(code, message string)
 }
 
-// binding ties a task to the manager, backend and generation it was prepared
-// for.
+// binding ties a task to the manager and generation it was prepared for.
 type binding struct {
 	manager     *selfupdate.Manager
 	scope       selfupdate.Scope
-	backend     Backend
 	beforeToken string
 	generation  uint64
 	started     bool
@@ -50,13 +53,13 @@ func bind(h Facts) (binding, error) {
 		return binding{}, err
 	}
 	generation, _ := h.Job()
-	return binding{manager: manager, scope: scope, backend: h.Backend(), beforeToken: h.ProjectionToken(), generation: generation + 1}, nil
+	return binding{manager: manager, scope: scope, beforeToken: h.ProjectionToken(), generation: generation + 1}, nil
 }
 
 // valid takes whether the task is the controller's current one, which only
 // matters after it has started.
 func (b *binding) valid(h Facts, current bool) bool {
-	if h.Closing() || b.manager == nil || h.Manager() != b.manager || h.Backend() != b.backend || !b.scope.Current() {
+	if h.Closing() || b.manager == nil || h.Manager() != b.manager || !b.scope.Current() {
 		return false
 	}
 	generation, busy := h.Job()
@@ -70,6 +73,5 @@ func (b *binding) owns(generation uint64) bool { return b.started && b.generatio
 
 func (b *binding) release() {
 	b.manager = nil
-	b.backend = nil
 	b.scope = selfupdate.Scope{}
 }

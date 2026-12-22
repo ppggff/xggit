@@ -143,8 +143,8 @@ func TestCheckPublishesOfferAndNoUpdateClearsIt(t *testing.T) {
 	client.offer = candidate{updateexec.Summary{Version: "1.1.0", Build: "7"}}
 	check(t, c, h)
 	wantCalls(t, h, "update.checked", "recorded", "report")
-	offer, ok := c.InstallableOffer()
-	if !ok || offer.InstallCapability() == nil || offer.Summary().Build != "7" || !c.HoldsOffer(offer) || !c.Checked() {
+	offer, ok := c.installableOffer()
+	if !ok || offer.capability == nil || offer.summary.Build != "7" || !c.holdsOffer(offer) || !c.Checked() {
 		t.Fatal(offer, ok)
 	}
 	if h.before.Available || !h.after.Available || h.after.OfferVersion != 1 || h.result != (Result{Checked: true, Available: true, Version: "1.1.0", Build: "7"}) {
@@ -152,7 +152,7 @@ func TestCheckPublishesOfferAndNoUpdateClearsIt(t *testing.T) {
 	}
 	client.offer = nil
 	check(t, c, h)
-	if _, ok := c.Available(); ok || c.HoldsOffer(offer) || c.OfferVersion() != 2 {
+	if _, ok := c.Available(); ok || c.holdsOffer(offer) || c.OfferVersion() != 2 {
 		t.Fatal("no-update result kept the old offer")
 	}
 }
@@ -200,7 +200,7 @@ func TestRefusedCommitLeavesStateAndReportsNothingElse(t *testing.T) {
 	client.err = nil
 	check(t, c, h)
 	wantCalls(t, h, "update.checked")
-	if _, ok := c.InstallableOffer(); !ok || c.OfferVersion() != 1 {
+	if _, ok := c.installableOffer(); !ok || c.OfferVersion() != 1 {
 		t.Fatal("refused commit changed the offer")
 	}
 }
@@ -277,15 +277,15 @@ func TestCancelMarkEndsWithItsCheck(t *testing.T) {
 	h, _ := fixture(t)
 	c := &Controller{}
 	v := start(t, c, h)
-	if !c.CurrentCheck(v) || c.CurrentCheck(nil) || !v.Owns(h.seq) || v.Owns(h.seq+1) || c.CheckCancelRequested() {
+	if !c.CurrentCheck(v) || c.CurrentCheck(nil) || !v.Owns(h.seq) || v.Owns(h.seq+1) || c.CancelRequested() {
 		t.Fatal("started check has the wrong identity")
 	}
 	c.RequestCheckCancel(v)
-	if !c.CheckCancelRequested() {
+	if !c.CancelRequested() {
 		t.Fatal("cancel request was lost")
 	}
 	c.ReleaseCheck(v)
-	if c.CheckCancelRequested() || c.CurrentCheck(v) || v.task != (binding{beforeToken: "original", generation: 1, started: true}) {
+	if c.CancelRequested() || c.CurrentCheck(v) || v.backend != nil || v.task != (binding{beforeToken: "original", generation: 1, started: true}) {
 		t.Fatal("released check kept authority")
 	}
 	h.busy = false
@@ -301,20 +301,20 @@ func TestOfferRetirementOnlyDropsThatOffer(t *testing.T) {
 	c := &Controller{}
 	client.offer = candidate{updateexec.Summary{Version: "1.1.0"}}
 	check(t, c, h)
-	old, _ := c.InstallableOffer()
+	old, _ := c.installableOffer()
 	check(t, c, h)
-	c.RetireOffer(old)
-	c.RetireOffer(nil)
-	current, ok := c.InstallableOffer()
+	c.retireOffer(old)
+	c.retireOffer(nil)
+	current, ok := c.installableOffer()
 	if !ok || current == old || c.OfferVersion() != 2 {
 		t.Fatal("retiring an old offer touched the current one")
 	}
-	c.RetireOffer(current)
+	c.retireOffer(current)
 	if _, ok := c.Available(); ok || c.OfferVersion() != 3 {
 		t.Fatal("installed offer stayed available")
 	}
 	check(t, c, h)
-	c.RejectLocalOffer()
+	c.rejectLocalOffer()
 	if _, ok := c.Available(); ok || !c.LocalRejected() || c.OfferVersion() != 5 {
 		t.Fatal("rejected offer stayed available")
 	}
@@ -328,7 +328,7 @@ func TestInstallableOfferNeedsCapabilityVersionAndRevision(t *testing.T) {
 		"version":    {offer: &Offer{summary: updateexec.Summary{Version: "bad"}, capability: candidate{}, revision: 1}, offerVersion: 1},
 		"revision":   {offer: &Offer{summary: valid, capability: candidate{}, revision: 1}, offerVersion: 2},
 	} {
-		if _, ok := c.InstallableOffer(); ok {
+		if _, ok := c.installableOffer(); ok {
 			t.Fatal("offer without its contract is installable", name)
 		}
 	}

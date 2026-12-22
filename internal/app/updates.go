@@ -6,7 +6,6 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
-	"sync/atomic"
 
 	"github.com/egoist/mygo"
 	"xggit/internal/buildinfo"
@@ -18,28 +17,25 @@ import (
 )
 
 type updateState struct {
-	checks               updatecheck.Schedule
-	revealControl        updatecontrol.RevealController
-	revealJob            job
-	backend              *updateBackend
-	checkControl         updatecontrol.Controller
-	currentInstall       *updateInstallIntent
-	installationProgress *updateDownloadProgress
-	open                 bool
-	panelSession         uint64
-	actionErrorSession   uint64
-	actionError          string
-	job                  job
-	manager              *selfupdate.Manager
-	unavailable          string
-	stagedHere           string // transaction handed to MyGo by this process
-	transaction          selfupdate.Transaction
-	installing           bool
-	healthChecked        bool
-	health               *updateHealthLifetime
-	healthGeneration     uint64
-	healthError          string
-	downloaded, total    atomic.Int64
+	checks             updatecheck.Schedule
+	revealControl      updatecontrol.RevealController
+	revealJob          job
+	backend            *updateBackend
+	checkControl       updatecontrol.Controller
+	open               bool
+	panelSession       uint64
+	actionErrorSession uint64
+	actionError        string
+	job                job
+	manager            *selfupdate.Manager
+	unavailable        string
+	stagedHere         string // transaction handed to MyGo by this process
+	transaction        selfupdate.Transaction
+	installing         bool
+	healthChecked      bool
+	health             *updateHealthLifetime
+	healthGeneration   uint64
+	healthError        string
 }
 
 func (u *updateState) swapArmed() bool {
@@ -85,7 +81,7 @@ func (a *App) updateCommandDisabled(id string) string {
 			return a.tr("缺少原更新执行及任务合同")
 		}
 
-		done, total := a.updateProgressValues()
+		done, total := u.checkControl.Progress()
 		if u.installing && total > 0 && done >= total {
 			return a.tr("正在校验并安装，请稍候…")
 		}

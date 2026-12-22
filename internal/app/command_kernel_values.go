@@ -24,7 +24,7 @@ type commandKernelTarget struct {
 	SidebarInteraction     *commandKernelSidebarInteraction     `json:"sidebarInteraction,omitempty"`
 	Restart                *commandKernelRestart                `json:"restart,omitempty"`
 	Recovery               *updatecontrol.RevealFact            `json:"recovery,omitempty"`
-	Installation           *commandKernelInstallation           `json:"installation,omitempty"`
+	Installation           *updatecontrol.InstallFact           `json:"installation,omitempty"`
 	Update                 *updatecontrol.Fact                  `json:"update,omitempty"`
 	Titlebar               *titlebar.Configuration              `json:"titlebar,omitempty"`
 	ToolbarUse             *commandKernelToolbarUse             `json:"toolbarUse,omitempty"`

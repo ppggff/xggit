@@ -1,6 +1,6 @@
-// Package updatecontrol decides what an update check or a recovery reveal may
-// start and publish. It owns the checked offer; the application supplies the
-// task slots and their commits.
+// Package updatecontrol decides what an update check, an installation or a
+// recovery reveal may start and publish. It owns the checked offer; the
+// application supplies the task slots and their commits.
 package updatecontrol
 
 import (
@@ -21,11 +21,6 @@ type Offer struct {
 	capability updateexec.Candidate
 	revision   uint64
 }
-
-func (o *Offer) Summary() updateexec.Summary { return o.summary }
-
-// InstallCapability is for the admitted installation only.
-func (o *Offer) InstallCapability() updateexec.Candidate { return o.capability }
 
 // Fact is the copied state recorded in command receipts.
 type Fact struct {
@@ -52,7 +47,7 @@ type Result struct {
 
 // Host also runs the work of one admitted check in the application's task slot.
 type Host interface {
-	Facts
+	BackendFacts
 	Start(work func(context.Context) (publish func(Run[Fact, Result]), err error))
 	Recorded(version, build string, automatic bool)
 	Failed(automatic bool)
@@ -61,6 +56,7 @@ type Host interface {
 // Check is one admitted check.
 type Check struct {
 	task            binding
+	backend         Backend
 	cancelRequested bool
 	automatic       bool
 }
@@ -70,13 +66,17 @@ func (v *Check) Scope() selfupdate.Scope { return v.task.scope }
 // Owns reports whether generation is the task this check started.
 func (v *Check) Owns(generation uint64) bool { return v.task.owns(generation) }
 
-// Controller belongs to the application's owner goroutine.
+// Controller owns the update slot: the checked offer and the check or
+// installation in progress. It belongs to the application's owner goroutine.
 type Controller struct {
 	localRejected bool
 	checked       bool
 	offer         *Offer
 	offerVersion  uint64
 	current       *Check
+	install       *Install
+	// Numbers of the last installation, kept for display.
+	downloaded, total int64
 }
 
 func (c *Controller) LocalRejected() bool  { return c.localRejected }
@@ -99,48 +99,49 @@ func (c *Controller) Fact(m selfupdate.Metadata) Fact {
 	return f
 }
 
-// InstallableOffer returns the current offer only when it can be installed.
-func (c *Controller) InstallableOffer() (*Offer, bool) {
+// installableOffer returns the current offer only when it can be installed.
+func (c *Controller) installableOffer() (*Offer, bool) {
 	o := c.offer
-	if !c.HoldsOffer(o) || o.capability == nil || !selfupdate.ValidVersion(o.summary.Version) {
+	if !c.holdsOffer(o) || o.capability == nil || !selfupdate.ValidVersion(o.summary.Version) {
 		return nil, false
 	}
 	return o, true
 }
 
-// HoldsOffer reports whether o is still the offer from the latest check.
-func (c *Controller) HoldsOffer(o *Offer) bool {
+// holdsOffer reports whether o is still the offer from the latest check.
+func (c *Controller) holdsOffer(o *Offer) bool {
 	return o != nil && c.offer == o && o.revision == c.offerVersion
 }
 
-// RetireOffer drops o once it is installed or staged. A newer offer stays.
-func (c *Controller) RetireOffer(o *Offer) {
+// retireOffer drops o once it is installed or staged. A newer offer stays.
+func (c *Controller) retireOffer(o *Offer) {
 	if o != nil && c.offer == o {
 		c.offer = nil
 		c.offerVersion++
 	}
 }
 
-// RejectLocalOffer drops the offer after its local build failed verification.
-func (c *Controller) RejectLocalOffer() {
+// rejectLocalOffer drops the offer after its local build failed verification.
+func (c *Controller) rejectLocalOffer() {
 	c.localRejected = true
 	c.offer = nil
 	c.offerVersion++
 }
 
-func (c *Controller) PrepareCheck(h Facts, automatic bool) (*Check, error) {
+func (c *Controller) PrepareCheck(h BackendFacts, automatic bool) (*Check, error) {
 	task, err := bind(h)
 	if err != nil {
 		return nil, err
 	}
-	if task.backend == nil || task.backend.UpdateChecker() == nil || task.backend.UpdateChecker().Target() != task.scope.Metadata().Target {
+	backend := h.Backend()
+	if backend == nil || backend.UpdateChecker() == nil || backend.UpdateChecker().Target() != task.scope.Metadata().Target {
 		return nil, fmt.Errorf("缺少原应用的更新执行器")
 	}
-	return &Check{task: task, automatic: automatic}, nil
+	return &Check{task: task, backend: backend, automatic: automatic}, nil
 }
 
-func (c *Controller) ValidCheck(h Facts, v *Check) bool {
-	return v != nil && v.task.valid(h, c.current == v)
+func (c *Controller) ValidCheck(h BackendFacts, v *Check) bool {
+	return v != nil && h.Backend() == v.backend && v.task.valid(h, c.current == v)
 }
 
 func (c *Controller) ApplyCheck(h Host, v *Check) error {
@@ -149,7 +150,7 @@ func (c *Controller) ApplyCheck(h Host, v *Check) error {
 	}
 	v.task.started = true
 	c.current = v
-	scope, checker := v.task.scope, v.task.backend.UpdateChecker()
+	scope, checker := v.task.scope, v.backend.UpdateChecker()
 	h.Start(func(ctx context.Context) (func(Run[Fact, Result]), error) {
 		ctx, release, err := scope.Bind(ctx)
 		if err != nil {
@@ -227,7 +228,11 @@ func (c *Controller) publish(h Host, r Run[Fact, Result], v *Check, offered *Off
 // CurrentCheck reports whether v is the check that has been started.
 func (c *Controller) CurrentCheck(v *Check) bool { return v != nil && c.current == v }
 
-func (c *Controller) CheckCancelRequested() bool {
+// CancelRequested covers whichever task occupies the update slot.
+func (c *Controller) CancelRequested() bool {
+	if c.install != nil {
+		return c.install.cancelRequested
+	}
 	return c.current != nil && c.current.cancelRequested
 }
 
@@ -240,4 +245,5 @@ func (c *Controller) ReleaseCheck(v *Check) {
 		c.current = nil
 	}
 	v.task.release()
+	v.backend = nil
 }

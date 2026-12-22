@@ -104,7 +104,7 @@ func TestActivityUsesRuntimeJobsAndManualUpdateOnly(t *testing.T) {
 			t.Fatal("query advances animation")
 		}
 	}
-	if a.updates.job.busy || a.updates.installing || a.updates.downloaded.Load() != 0 {
+	if done, _ := a.updates.checkControl.Progress(); a.updates.job.busy || a.updates.installing || done != 0 {
 		t.Fatal("query starts download")
 	}
 	a.updates.job.busy = true

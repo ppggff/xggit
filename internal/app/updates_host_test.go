@@ -138,7 +138,7 @@ func TestUpdatesUICheckUsesActualOfferAndFailureWithoutQueryExecution(t *testing
 					t.Fatal("failure became success", result.Status, result.Error)
 				}
 			} else {
-				_, installable := a.updates.checkControl.InstallableOffer()
+				installable := updateInstallable(a)
 				if result.Status != "completed" || !tt.HasText("owned UI release notes") || !tt.HasText("Rendered changelog entry") || tt.HasText("## owned UI release notes") || !installable || len(presentationFacts(result, "update.checked")) != 1 {
 					t.Fatal("Markdown missing from the actual offer", result.Status, result.Error, tt.Texts())
 				}
@@ -215,7 +215,7 @@ func TestUpdatesUIInstallAndSnapshotRestoreKeepActualTransactions(t *testing.T) 
 	b.restorePanels()
 	roots = len(b.commands.order)
 	_ = ui.NewTester(b.updatesView, 800, 800)
-	if !b.updates.open || b.updates.job.busy || b.updates.currentInstall != nil || updateCandidateVersion(b) != "" || len(b.commands.order) != roots {
+	if !b.updates.open || b.updates.job.busy || b.updateCancellationPending() || updateCandidateVersion(b) != "" || len(b.commands.order) != roots {
 		t.Fatal("restoration replayed update")
 	}
 }
@@ -228,14 +228,14 @@ func TestUpdatesUIPendingCancelCannotCancelVerificationAndThenFreshCancelSettles
 		t.Fatal("missing cancel")
 	}
 	tt.Press(bounds.X+bounds.W/2, bounds.Y+bounds.H/2)
-	a.updates.installationProgress.report(10, 10)
+	reportInstallProgress(a, 10, 10)
 	roots := len(a.commands.order)
 	tt.Release(bounds.X+bounds.W/2, bounds.Y+bounds.H/2)
 	tt.Frame()
 	if len(a.commands.order) != roots || a.updateCancellationPending() {
 		t.Fatal("pending cancellation entered verification", a.error)
 	}
-	a.updates.installationProgress.report(2, 10)
+	reportInstallProgress(a, 2, 10)
 	tt.Frame()
 	if err := tt.Click("取消下载"); err != nil {
 		t.Fatal(err)

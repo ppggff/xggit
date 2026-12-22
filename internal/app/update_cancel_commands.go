@@ -12,16 +12,12 @@ type updateCancelTarget struct {
 	scope     selfupdate.Scope
 	execution *uiCommandExecution
 	check     *updatecontrol.Check
-	install   *updateInstallIntent
-	progress  *updateDownloadProgress
+	install   *updatecontrol.Install
 	fact      updatecontrol.Fact
 }
 
 func (a *App) updateCancellationPending() bool {
-	if p := a.updates.currentInstall; p != nil {
-		return p.cancelRequested
-	}
-	return a.updates.checkControl.CheckCancelRequested()
+	return a.updates.checkControl.CancelRequested()
 }
 func (a *App) updateCancelToken() string {
 	u := &a.updates
@@ -29,7 +25,7 @@ func (a *App) updateCancelToken() string {
 		return ""
 	}
 	root := u.job.command.execution
-	done, total := a.updateProgressValues()
+	done, total := u.checkControl.Progress()
 	return "update-task:" + a.commandRun() + ":" + preferenceKey(struct {
 		Execution, Projection             string
 		Generation                        uint64
@@ -67,12 +63,11 @@ func (a *App) prepareUpdateCancelTarget() (*taskCancelIntent, error) {
 		p.check = original.auxiliary.updateCheck
 		p.scope = p.check.Scope()
 	case "updates.install":
-		if original.auxiliary == nil || original.auxiliary.updateInstall == nil || original.auxiliary.updateInstall != u.currentInstall {
+		if original.auxiliary == nil || !u.checkControl.CurrentInstall(original.auxiliary.updateInstall) {
 			return nil, fmt.Errorf("缺少原正式安装合同")
 		}
 		p.install = original.auxiliary.updateInstall
-		p.scope = p.install.scope
-		p.progress = p.install.progress
+		p.scope = p.install.Scope()
 		name = "update-install"
 	default:
 		return nil, fmt.Errorf("不是可取消的正式更新任务")
@@ -98,8 +93,8 @@ func (a *App) updateCancelValid(v *taskCancelIntent) bool {
 		return v.ref.name == "update-check" && !u.installing && u.checkControl.CurrentCheck(p.check) && a.updateCheckValid(p.check)
 	}
 	if p.install != nil && p.check == nil {
-		done, total := a.updateProgressValues()
-		return v.ref.name == "update-install" && u.installing && p.progress != nil && p.progress == p.install.progress && a.updateInstallValid(p.install) && !(total > 0 && done >= total)
+		done, total := u.checkControl.Progress()
+		return v.ref.name == "update-install" && u.installing && a.updateInstallValid(p.install) && !(total > 0 && done >= total)
 	}
 	return false
 }
@@ -117,9 +112,8 @@ func (a *App) lockUpdateCancellation(v *taskCancelIntent) (func(), error) {
 		return nil, fmt.Errorf("缺少原更新取消合同")
 	}
 	unlock := func() {}
-	if p := v.updateCancel.progress; p != nil {
-		p.mu.Lock()
-		unlock = p.mu.Unlock
+	if p := v.updateCancel.install; p != nil {
+		unlock = p.LockProgress()
 	}
 	if !a.updateCancelValid(v) {
 		unlock()
@@ -130,8 +124,7 @@ func (a *App) lockUpdateCancellation(v *taskCancelIntent) (func(), error) {
 func (a *App) applyUpdateCancelRequest(v *taskCancelIntent, requestID string) {
 	p := v.updateCancel
 	if p.install != nil {
-		p.install.cancelRequested = true
-		p.install.cancelRequestID = requestID
+		a.updates.checkControl.RequestInstallCancel(p.install, requestID)
 		v.ref.job.cancel()
 		return
 	}
@@ -145,7 +138,6 @@ func releaseUpdateCancel(v *taskCancelIntent) {
 		p.execution = nil
 		p.check = nil
 		p.install = nil
-		p.progress = nil
 	}
 	v.updateCancel = nil
 }
