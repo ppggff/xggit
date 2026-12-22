@@ -12,6 +12,7 @@ import (
 	"testing"
 	"xggit/internal/selfupdate"
 	"xggit/internal/updatecheck"
+	"xggit/internal/updatecontrol"
 	"xggit/internal/updateexec"
 	"xggit/internal/updatesui"
 	"xggit/internal/updatesview"
@@ -137,7 +138,8 @@ func TestUpdatesUICheckUsesActualOfferAndFailureWithoutQueryExecution(t *testing
 					t.Fatal("failure became success", result.Status, result.Error)
 				}
 			} else {
-				if result.Status != "completed" || !tt.HasText("owned UI release notes") || !tt.HasText("Rendered changelog entry") || tt.HasText("## owned UI release notes") || a.updates.candidate.capability == nil || len(presentationFacts(result, "update.checked")) != 1 {
+				_, installable := a.updates.checkControl.InstallableOffer()
+				if result.Status != "completed" || !tt.HasText("owned UI release notes") || !tt.HasText("Rendered changelog entry") || tt.HasText("## owned UI release notes") || !installable || len(presentationFacts(result, "update.checked")) != 1 {
 					t.Fatal("Markdown missing from the actual offer", result.Status, result.Error, tt.Texts())
 				}
 				if err := tt.Click("Release page"); err != nil || len(a.commands.order) != roots+1 {
@@ -174,7 +176,7 @@ func TestUpdatesUIPendingCheckAndCloseCannotAdoptNewPanelOrBackend(t *testing.T)
 				t.Fatal(err)
 			}
 			awaitDiagnosticOwner(t, q)()
-			if !a.updates.checked {
+			if !a.updates.checkControl.Checked() {
 				t.Fatal("fresh check failed", a.error)
 			}
 		})
@@ -213,7 +215,7 @@ func TestUpdatesUIInstallAndSnapshotRestoreKeepActualTransactions(t *testing.T) 
 	b.restorePanels()
 	roots = len(b.commands.order)
 	_ = ui.NewTester(b.updatesView, 800, 800)
-	if !b.updates.open || b.updates.job.busy || b.updates.currentInstall != nil || b.updates.candidate != nil || len(b.commands.order) != roots {
+	if !b.updates.open || b.updates.job.busy || b.updates.currentInstall != nil || updateCandidateVersion(b) != "" || len(b.commands.order) != roots {
 		t.Fatal("restoration replayed update")
 	}
 }
@@ -268,7 +270,7 @@ func TestUpdatesUILocalRejectionDoesNotHideRemoteResult(t *testing.T) {
 		awaitDiagnosticOwner(t, q)()
 		got := mustUICommandResult(t, a, r.RequestID)
 		facts := presentationFacts(got, "update.checked")
-		data, ok := got.Data.(updateCheckResult)
+		data, ok := got.Data.(updatecontrol.Result)
 		state := a.updateUIState()
 		if got.Status != "completed" || len(facts) != 1 || !ok || !data.Available || data.LocalRejected != rejected || facts[0].After.Update.LocalRejected != rejected || state.Candidate != "1.1.0" || state.LocalRejected != rejected {
 			t.Fatal(got.Status, got.Data, state)

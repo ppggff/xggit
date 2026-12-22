@@ -4,26 +4,24 @@ import (
 	"fmt"
 
 	"xggit/internal/selfupdate"
+	"xggit/internal/updatecontrol"
 )
 
 type updateCancelTarget struct {
 	manager   *selfupdate.Manager
 	scope     selfupdate.Scope
 	execution *uiCommandExecution
-	check     *updateCheckIntent
+	check     *updatecontrol.Check
 	install   *updateInstallIntent
 	progress  *updateDownloadProgress
-	fact      commandKernelUpdate
+	fact      updatecontrol.Fact
 }
 
 func (a *App) updateCancellationPending() bool {
 	if p := a.updates.currentInstall; p != nil {
 		return p.cancelRequested
 	}
-	if p := a.updates.currentCheck; p != nil {
-		return p.cancelRequested
-	}
-	return false
+	return a.updates.checkControl.CheckCancelRequested()
 }
 func (a *App) updateCancelToken() string {
 	u := &a.updates
@@ -63,11 +61,11 @@ func (a *App) prepareUpdateCancelTarget() (*taskCancelIntent, error) {
 	name := "update-check"
 	switch original.result.CommandID {
 	case "updates.check":
-		if original.auxiliary == nil || original.auxiliary.updateCheck == nil || original.auxiliary.updateCheck != u.currentCheck {
+		if original.auxiliary == nil || !u.checkControl.CurrentCheck(original.auxiliary.updateCheck) {
 			return nil, fmt.Errorf("缺少原正式检查合同")
 		}
 		p.check = original.auxiliary.updateCheck
-		p.scope = p.check.scope
+		p.scope = p.check.Scope()
 	case "updates.install":
 		if original.auxiliary == nil || original.auxiliary.updateInstall == nil || original.auxiliary.updateInstall != u.currentInstall {
 			return nil, fmt.Errorf("缺少原正式安装合同")
@@ -79,7 +77,7 @@ func (a *App) prepareUpdateCancelTarget() (*taskCancelIntent, error) {
 	default:
 		return nil, fmt.Errorf("不是可取消的正式更新任务")
 	}
-	p.fact = a.updateExecutionFact(p.scope.Metadata())
+	p.fact = u.checkControl.Fact(p.scope.Metadata())
 	v := &taskCancelIntent{updateCancel: p, ref: commandJobRef{job: &u.job, name: name}, generation: u.job.seq}
 	v.guard = commandKernelGuard{Requests: []commandKernelRequestFence{{Lane: "update-cancel:" + original.result.RequestID, Generation: v.generation}, {Lane: "update-manager:" + p.fact.Target, Generation: p.scope.Metadata().Generation}}}
 	if !a.updateCancelValid(v) {
@@ -97,7 +95,7 @@ func (a *App) updateCancelValid(v *taskCancelIntent) bool {
 		return false
 	}
 	if p.check != nil && p.install == nil {
-		return v.ref.name == "update-check" && !u.installing && u.currentCheck == p.check && a.updateCheckValid(p.check)
+		return v.ref.name == "update-check" && !u.installing && u.checkControl.CurrentCheck(p.check) && a.updateCheckValid(p.check)
 	}
 	if p.install != nil && p.check == nil {
 		done, total := a.updateProgressValues()
@@ -137,7 +135,7 @@ func (a *App) applyUpdateCancelRequest(v *taskCancelIntent, requestID string) {
 		v.ref.job.cancel()
 		return
 	}
-	p.check.cancelRequested = true
+	a.updates.checkControl.RequestCheckCancel(p.check)
 	v.ref.job.stop()
 }
 func releaseUpdateCancel(v *taskCancelIntent) {

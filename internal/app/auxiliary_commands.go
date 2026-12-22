@@ -14,6 +14,7 @@ import (
 	"xggit/internal/logconsole"
 	"xggit/internal/repocatalog"
 	"xggit/internal/selfupdate"
+	"xggit/internal/updatecontrol"
 )
 
 type commandFormField struct {
@@ -74,7 +75,7 @@ type auxiliaryIntent struct {
 	restart        *restartIntent
 	updateRecovery *updateRecoveryIntent
 	updateInstall  *updateInstallIntent
-	updateCheck    *updateCheckIntent
+	updateCheck    *updatecontrol.Check
 	titlebar       *titlebarSettingsIntent
 	logMaintenance *diagnosticMaintenanceIntent
 	logRead        *diagnosticReadIntent
@@ -461,12 +462,7 @@ func (a *App) newAuxiliaryExecution(result UICommandResult, v *auxiliaryIntent) 
 		v.afterApply = nil
 		v.persist = nil
 		if p := v.updateCheck; p != nil {
-			if a.updates.currentCheck == p {
-				a.updates.currentCheck = nil
-			}
-			p.manager = nil
-			p.backend = nil
-			p.scope = selfupdate.Scope{}
+			a.updates.checkControl.ReleaseCheck(p)
 		}
 		v.updateCheck = nil
 		if p := v.updateInstall; p != nil {

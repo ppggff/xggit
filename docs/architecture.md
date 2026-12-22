@@ -43,10 +43,12 @@ flowchart TD
 | 本机连接 | `automation`、`address`、`agentguide` | 连接与请求校验、对象地址、离线指南 |
 | 存储 | `sessionstate`、`collaboration`、`repocatalog`、`commanddefs`、`operation`、`diagnostic` | 各自管理一类持久数据，见[存储位置](#存储位置) |
 | 文件原语 | `durablefile`、`filelock` | 可靠写入和文件锁 |
-| 更新与进程 | `updatecheck`、`selfupdate`、`updateexec`、`appexec`、`buildinfo` | 检查计划、安装与恢复、更新执行能力、应用进程、构建信息 |
+| 更新与进程 | `updatecheck`、`updatecontrol`、`selfupdate`、`updateexec`、`appexec`、`buildinfo` | 检查计划、检查过程与可用候选、安装与恢复、更新执行能力、应用进程、构建信息 |
 | 源码检查 | `commandaudit`、`appsource` | 静态检查命令入口、写入权限和包边界，不参与应用运行 |
 
-其余小包的职责见各自的包注释。`app` 仍是最大的包。命令内核（下节的执行与发布部分）是它的私有实现，直接使用内核的功能目前也留在 `app`。
+其余小包的职责见各自的包注释。`app` 仍是最大的包。命令内核（下节的执行与发布部分）是它的私有实现。
+
+功能逻辑移出 `app` 时，内核留在原处。功能包用小接口声明需要的应用事实、任务启动和提交，由 `app` 的适配器接到任务槽和内核，构造守卫、效果和状态令牌。功能包不导入 `app` 或界面包，状态字段不导出，只有 `app` 可以导入它。目前更新检查按这种方式放在 `updatecontrol`，适配器在 `internal/app/update_commands.go`。更新的安装、恢复和取消仍在 `app`。
 
 ## 命令路径
 

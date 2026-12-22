@@ -67,21 +67,22 @@ func (a *App) updatesProjection(c *ui.Context) updatesFrame {
 	} else if state.Phase == "healthy" && runningUpdate {
 		add(updatesview.Status, t("新版本已启动，会话已恢复"), false, true, false)
 	}
-	if u.candidate != nil && !ready {
+	offer, offered := u.checkControl.Available()
+	if offered && !ready {
 		label := "可用版本"
-		if u.candidate.Build != "" {
+		if offer.Build != "" {
 			label = "本地更新已就绪"
 		}
 		add(updatesview.Status, t(label)+" · "+updatecheck.DisplayVersion(state.Candidate, state.CandidateBuild), false, false, true)
-		v.NotesRevision = u.candidate.version
-		v.Notes = u.candidate.Notes
+		v.NotesRevision = u.checkControl.OfferVersion()
+		v.Notes = offer.Notes
 		if len(v.Notes) > 64<<10 {
 			v.Notes = strings.ToValidUTF8(v.Notes[:64<<10], "�")
 			v.NotesNotice = t("更新说明过长，已截断")
 		}
 	} else if state.AvailableVersion != "" && !ready {
 		add(updatesview.Status, fmt.Sprintf(t("上次发现可用版本 %s，请检查更新"), state.AvailableVersion), false, false, true)
-	} else if u.checked && state.LatestCheckOutcome == updatecheck.UpToDate && !state.Pending && !ready && !u.job.busy && u.job.err == "" {
+	} else if u.checkControl.Checked() && state.LatestCheckOutcome == updatecheck.UpToDate && !state.Pending && !ready && !u.job.busy && u.job.err == "" {
 		add(updatesview.Status, t("当前已是最新版本"), false, false, false)
 	}
 	if state.LatestCheckOutcome == updatecheck.Failed && !state.Pending && !ready && !u.job.busy && u.job.err == "" {
@@ -138,9 +139,9 @@ func (a *App) updatesProjection(c *ui.Context) updatesFrame {
 	v.Check = button(updatesview.Check, "updates.check", "检查更新", uiCommandArgs{ProjectionToken: state.Token}, false)
 	if ready && !runningUpdate {
 		v.Primary = button(updatesview.Restart, "app.restart", "重启并使用新版本", uiCommandArgs{ProjectionToken: a.restartProjectionToken()}, true)
-	} else if u.candidate != nil && !ready {
+	} else if offered && !ready {
 		label := "下载并安装"
-		if u.candidate.Build != "" {
+		if offer.Build != "" {
 			label = "安装本地更新"
 		}
 		v.Primary = button(updatesview.Install, "updates.install", label, uiCommandArgs{ProjectionToken: state.Token}, true)

@@ -997,12 +997,26 @@ func TestUpdateCapabilitiesCannotEnterUIStateHelpersOrRestoration(t *testing.T) 
 	for _, body := range []string{
 		`func helper(){f:=a.updates.manager.Capture;_ = f}`,
 		`func helper(){f:=a.resolveUpdateCheck;_ = f}`,
-		`func helper(){ f:=func(){a.publishUpdateCheck(e,v,nil,nil)};_ = f}`,
+		`func helper(){ f:=func(){a.updates.checkControl.ApplyCheck(h,v)};_ = f}`,
 		`func restorePanels(){_ = a.applyUpdateCheck}`,
 		`func view(c *u.Context){_ = a.updates.backend}`,
-		`func view(c *u.Context){_ = a.updates.currentCheck}`,
-		`type Alias = updateCheckIntent`,
-		`type Projection map[string]*updateOffer`,
+		`func view(c *u.Context){_ = a.updates.checkControl.CurrentCheck(v)}`,
+		`type Alias = control.Check`,
+		`type Projection map[string]*control.Offer`,
+		`type Projection struct{ control.Controller }`,
+		`type Projection struct{ Run func()control.Run }`,
+		`type Alias = updateCheckHost`,
+		`type Projection struct{ updateHost }`,
+		`var leaked control.Controller`,
+		`func helper(){a.updates.checkControl = control.Controller{}}`,
+		`func helper(){f:=a.updates.checkControl.PrepareCheck;_ = f}`,
+		`func helper(){a.updates.checkControl.RequestCheckCancel(v)}`,
+		`func helper(){a.updates.checkControl.ReleaseCheck(v)}`,
+		`func helper(){a.updates.checkControl.RetireOffer(o)}`,
+		`func helper(){a.updates.checkControl.RejectLocalOffer()}`,
+		`func view(c *u.Context){_, _ = a.updates.checkControl.InstallableOffer()}`,
+		`func view(c *u.Context){_ = o.InstallCapability()}`,
+		`func restorePanels(){_ = updateHost{a}}`,
 		`type Projection struct{ Build func()*updateBackend }`,
 		`func helper(){f:=scope.Bind;_ = f}`,
 		`func view(c *u.Context){_ = exec.NewNative}`,
@@ -1019,7 +1033,7 @@ func TestUpdateCapabilitiesCannotEnterUIStateHelpersOrRestoration(t *testing.T) 
 		root := t.TempDir()
 		// Imports belong before fixture declarations in valid Go source.
 		source := fixture + "\n" + body
-		source = strings.Replace(source, "package app", "package app\nimport exec \"xggit/internal/updateexec\"\nimport store \"xggit/internal/selfupdate\"", 1)
+		source = strings.Replace(source, "package app", "package app\nimport exec \"xggit/internal/updateexec\"\nimport store \"xggit/internal/selfupdate\"\nimport control \"xggit/internal/updatecontrol\"", 1)
 		writeSource(t, root, "view.go", source)
 		r, err := Scan(root)
 		if err != nil {
@@ -1139,7 +1153,6 @@ func TestUpdateInstallationCannotLeakToUIHelpersSnapshotsOrOldExecution(t *testi
 		`var leaked *updateInstallIntent`,
 		`var leaked = a.resolveUpdateInstall`,
 		`type commandKernelInstallation struct{ Run func() }`,
-		`type commandKernelUpdate struct{ Offers []string }`,
 		`type UIUpdateState struct{ Values map[string]string }`,
 		`func (a *App) installUpdate(){}`,
 		`func helper(){a.applyUpdateCancellation(tx)}`,

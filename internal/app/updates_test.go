@@ -66,7 +66,7 @@ func TestUpdateCommandsCancelWaitsAndStateRestoreDoesNotReplay(t *testing.T) {
 	}
 	b := &App{prefs: defaults(), resume: &workspaceRuntime{panels: &saved.Panels}}
 	b.restorePanels()
-	if !b.updates.open || b.updates.job.busy || b.updates.installing || b.updates.candidate != nil || b.updates.job.cancel != nil || b.updateUIState().CancelRequested || b.updateUIState().CancelToken != "" {
+	if !b.updates.open || b.updates.job.busy || b.updates.installing || updateCandidateVersion(b) != "" || b.updates.job.cancel != nil || b.updateUIState().CancelRequested || b.updateUIState().CancelToken != "" {
 		t.Fatal("restore replayed update")
 	}
 	if v := b.UIState().Updates; v.Downloaded != 0 || v.Total != 0 {
@@ -84,7 +84,7 @@ func TestUpdatePersistentFailureIsVisibleAndBlocksResidualCandidate(t *testing.T
 		a := &App{prefs: defaults()}
 		a.updates.open = true
 		a.updates.manager = &selfupdate.Manager{}
-		a.updates.candidate = &updateOffer{Summary: updateexec.Summary{Version: "1.1.0"}}
+		seedUpdateOffer(t, a, updateexec.Summary{Version: "1.1.0"})
 		a.updates.transaction = selfupdate.Transaction{ID: strings.Repeat("a", 32), Phase: phase, From: "1.0.0", Version: "1.1.0", Error: "fixture disk failure"}
 		tt := ui.NewTester(func(c *ui.Context) { a.updatesView(c) }, 800, 800)
 		if !tt.HasText("fixture disk failure") {

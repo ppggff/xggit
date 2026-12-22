@@ -12,6 +12,7 @@ import (
 	"xggit/internal/buildinfo"
 	"xggit/internal/selfupdate"
 	"xggit/internal/sessionstate"
+	"xggit/internal/updatecontrol"
 )
 
 // Each worker gets its own progress object. It never borrows updateState;
@@ -23,7 +24,7 @@ type updateDownloadProgress struct {
 type updateInstallIntent struct {
 	manager         *selfupdate.Manager
 	scope           selfupdate.Scope
-	offer           *updateOffer
+	offer           *updatecontrol.Offer
 	workspace       *workspaceRuntime
 	store           *sessionstate.Store
 	transaction     selfupdate.Transaction
@@ -97,15 +98,16 @@ func (a *App) resolveUpdateInstall(args uiCommandArgs) (*auxiliaryIntent, error)
 	if scope.Metadata().StateDir != filepath.Clean(filepath.Dir(prefPath())) {
 		return nil, fmt.Errorf("更新管理器不属于原应用状态目录")
 	}
-	if u.candidate == nil || u.candidate.capability == nil || !selfupdate.ValidVersion(u.candidate.Version) || u.candidate.version != u.offerVersion {
+	offer, ok := u.checkControl.InstallableOffer()
+	if !ok {
 		return nil, fmt.Errorf("缺少原检查结果的有效更新候选")
 	}
-	v := &updateInstallIntent{manager: u.manager, scope: scope, offer: u.candidate, workspace: a.resume, store: a.resume.store, transaction: u.transaction, beforeKey: a.updateProjectionToken(), generation: u.job.seq + 1, progress: &updateDownloadProgress{}}
-	v.result = commandKernelInstallation{Target: scope.Metadata().Target, Identity: scope.Metadata().Identity, CurrentVersion: scope.Metadata().Version, Generation: scope.Metadata().Generation, Version: v.offer.Version, Build: v.offer.Build}
+	v := &updateInstallIntent{manager: u.manager, scope: scope, offer: offer, workspace: a.resume, store: a.resume.store, transaction: u.transaction, beforeKey: a.updateProjectionToken(), generation: u.job.seq + 1, progress: &updateDownloadProgress{}}
+	v.result = commandKernelInstallation{Target: scope.Metadata().Target, Identity: scope.Metadata().Identity, CurrentVersion: scope.Metadata().Version, Generation: scope.Metadata().Generation, Version: offer.Summary().Version, Build: offer.Summary().Build}
 	return &auxiliaryIntent{updateInstall: v, before: commandKernelTarget{Installation: &v.result}, after: commandKernelTarget{Installation: &v.result}}, nil
 }
 func (a *App) updateInstallValid(v *updateInstallIntent) bool {
-	if v == nil || a.closing || v.manager == nil || a.updates.manager != v.manager || a.updates.transaction != v.transaction || !v.scope.Current() || a.resume != v.workspace || v.workspace == nil || v.workspace.blocked || v.workspace.store == nil || v.workspace.store != v.store || a.updates.candidate != v.offer || v.offer == nil || v.offer.version != a.updates.offerVersion {
+	if v == nil || a.closing || v.manager == nil || a.updates.manager != v.manager || a.updates.transaction != v.transaction || !v.scope.Current() || a.resume != v.workspace || v.workspace == nil || v.workspace.blocked || v.workspace.store == nil || v.workspace.store != v.store || !a.updates.checkControl.HoldsOffer(v.offer) {
 		return false
 	}
 	if !v.started {
@@ -176,10 +178,10 @@ func (a *App) applyUpdateInstall(e *uiCommandExecution, v *updateInstallIntent) 
 	u.installing = true
 	u.downloaded.Store(0)
 	u.total.Store(0)
-	scope, manager, candidate, target, version, progress := v.scope, v.manager, v.offer.capability, v.scope.Metadata().Target, v.offer.Version, v.progress
-	fromBuild, build := buildinfo.Build, v.offer.Build
+	scope, manager, candidate, target, version, progress := v.scope, v.manager, v.offer.InstallCapability(), v.scope.Metadata().Target, v.offer.Summary().Version, v.progress
+	fromBuild, build := buildinfo.Build, v.offer.Summary().Build
 	install := manager.Install
-	if v.offer.SwapOnExit {
+	if v.offer.Summary().SwapOnExit {
 		install = manager.StageOnExit
 	}
 	a.runTask(e, a.commands.activeTask, &u.job, "", "install-update", taskResources{}, settleCanceledTransaction, func(ctx context.Context) (func(), error) {
@@ -251,7 +253,7 @@ func (a *App) finishUpdateInstall(e *uiCommandExecution, v *updateInstallIntent,
 	if o.Started {
 		next.Started = true
 		next.LastSavedPhase = "installing"
-		if v.offer.SwapOnExit {
+		if v.offer.Summary().SwapOnExit {
 			next.LastSavedPhase = "staging"
 		}
 		if err := a.publishUpdateInstallation(e, v, "update.transaction.started", next, nil); err != nil {
@@ -292,9 +294,7 @@ func (a *App) finishUpdateInstall(e *uiCommandExecution, v *updateInstallIntent,
 	} else if c.localInvalid {
 		next.OfferInvalidated = true
 		if err := a.publishUpdateInstallation(e, v, "update.offer.invalidated", next, func() {
-			a.updates.localRejected = true
-			a.updates.candidate = nil
-			a.updates.offerVersion++
+			a.updates.checkControl.RejectLocalOffer()
 			a.installUpdateSettlement(v, c, next)
 		}); err != nil {
 			a.commandContentFailure(err)
@@ -325,9 +325,8 @@ func (a *App) installUpdateSettlement(v *updateInstallIntent, c updateInstallCom
 	if next.Phase == "staged" {
 		a.updates.stagedHere = next.TransactionID
 	}
-	if (next.Installed || next.Phase == "staged") && a.updates.candidate == v.offer {
-		a.updates.candidate = nil
-		a.updates.offerVersion++
+	if next.Installed || next.Phase == "staged" {
+		a.updates.checkControl.RetireOffer(v.offer)
 	}
 	if c.err != nil {
 		a.updates.job.completed = false

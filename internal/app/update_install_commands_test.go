@@ -121,7 +121,7 @@ func TestUpdateInstallManagedFixtureHasRealSignedOwnedTarget(t *testing.T) {
 	if err := selfupdate.VerifyBundle(t.Context(), m.Metadata().Target, m.Metadata().Identity, "1.0.0", m.Metadata().Architecture); err != nil {
 		t.Fatal(err)
 	}
-	if a.updates.candidate == nil || a.updates.candidate.capability == nil || a.updates.candidate.version != a.updates.offerVersion {
+	if _, ok := a.updates.checkControl.InstallableOffer(); !ok {
 		t.Fatal("public check did not retain original offer")
 	}
 }
@@ -374,7 +374,7 @@ func TestUpdateInstallPublishesRealOwnedBundleAndIndependentProgress(t *testing.
 	if err := selfupdate.VerifyBundle(t.Context(), m.Metadata().Target, m.Metadata().Identity, "1.1.0", m.Metadata().Architecture); err != nil {
 		t.Fatal(err)
 	}
-	if a.updates.currentInstall != nil || a.updates.installationProgress != nil || a.commands.executions[r.RequestID].auxiliary.updateInstall != nil || a.updates.candidate != nil || a.updates.installing {
+	if a.updates.currentInstall != nil || a.updates.installationProgress != nil || a.commands.executions[r.RequestID].auxiliary.updateInstall != nil || updateCandidateVersion(a) != "" || a.updates.installing {
 		t.Fatal("terminal retained installation authority")
 	}
 	before := a.updateUIState()
@@ -531,7 +531,7 @@ func TestUpdateInstallLateResultCannotPublishIntoReplacement(t *testing.T) {
 			}
 			late := awaitDiagnosticOwner(t, q)
 			sentinel := selfupdate.Transaction{ID: "replacement", Phase: "healthy", Version: "8.0.0"}
-			replacement := &updateOffer{Summary: updateexec.Summary{Version: "8.1.0"}, version: 9}
+			replacement := updateexec.Summary{Version: "8.1.0"}
 			progress := &updateDownloadProgress{}
 			progress.downloaded.Store(3)
 			progress.total.Store(10)
@@ -539,12 +539,11 @@ func TestUpdateInstallLateResultCannotPublishIntoReplacement(t *testing.T) {
 			case "manager":
 				a.updates.manager = &selfupdate.Manager{}
 				a.updates.transaction = sentinel
-				a.updates.candidate = replacement
+				seedUpdateOffer(t, a, replacement)
 			case "transaction":
 				a.updates.transaction = sentinel
 			case "offer":
-				a.updates.candidate = replacement
-				a.updates.offerVersion = 9
+				seedUpdateOffer(t, a, replacement)
 			case "progress":
 				a.updates.installationProgress = progress
 			case "workspace":
@@ -565,7 +564,7 @@ func TestUpdateInstallLateResultCannotPublishIntoReplacement(t *testing.T) {
 			if (mode == "manager" || mode == "transaction") && a.updates.transaction != sentinel {
 				t.Fatal("late journal replaced current transaction")
 			}
-			if (mode == "manager" || mode == "offer") && a.updates.candidate != replacement {
+			if (mode == "manager" || mode == "offer") && updateCandidateVersion(a) != replacement.Version {
 				t.Fatal("late installation consumed replacement offer")
 			}
 			if mode == "progress" && (a.updates.installationProgress != progress || a.updateUIState().Downloaded != 3) {
@@ -580,9 +579,9 @@ func TestUpdateInstallRejectsOldProjectionAndMissingContracts(t *testing.T) {
 	if got := a.ExecuteUICommand(a.pageCommandRequest("updates.install", `{"projectionToken":"old"}`)); got.Status != "rejected" || a.updates.job.busy {
 		t.Fatal("old projection started installation", got)
 	}
-	a.updates.candidate.capability = nil
+	a.updates.checkControl.RejectLocalOffer()
 	if got := a.ExecuteUICommand(a.pageCommandRequest("updates.install", `{}`)); got.Status != "rejected" || a.updates.job.busy {
-		t.Fatal("missing candidate capability started installation", got)
+		t.Fatal("missing offer started installation", got)
 	}
 	if err := a.applyAuxiliary(&uiCommandExecution{result: UICommandResult{CommandID: "updates.install"}}); err == nil {
 		t.Fatal("missing formal installation contract accepted")
@@ -687,7 +686,7 @@ func TestUpdateInstallSnapshotRestoresPanelAndDraftWithoutRuntimeOrReplay(t *tes
 		b.resume.panels = &saved.Panels
 		b.restorePanels()
 		b.UIState()
-		if !b.updates.open || b.updates.job.busy || b.updates.installing || b.updates.candidate != nil || b.updates.currentInstall != nil || b.updates.installationProgress != nil || b.settingsDraft.GitExecutable != "owned unapplied input" || len(b.commands.executions) != 0 || checks.Load() != 0 {
+		if !b.updates.open || b.updates.job.busy || b.updates.installing || updateCandidateVersion(b) != "" || b.updates.currentInstall != nil || b.updates.installationProgress != nil || b.settingsDraft.GitExecutable != "owned unapplied input" || len(b.commands.executions) != 0 || checks.Load() != 0 {
 			t.Fatal("snapshot replayed update or applied draft", i, b.updateUIState(), checks.Load())
 		}
 	}

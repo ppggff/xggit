@@ -14,6 +14,7 @@ import (
 	"xggit/internal/buildinfo"
 	"xggit/internal/gitread"
 	"xggit/internal/selfupdate"
+	"xggit/internal/updatecontrol"
 	"xggit/internal/updateexec"
 	"xggit/internal/workspacenav"
 )
@@ -93,7 +94,7 @@ func TestActivityUsesRuntimeJobsAndManualUpdateOnly(t *testing.T) {
 	q := newPage(s.repo, "Other page", "blame")
 	s.pages.Append(q)
 	q.historyJob.busy = true
-	a.updates.candidate = &updateOffer{Summary: updateexec.Summary{Version: "99.1.0"}}
+	seedUpdateOffer(t, a, updateexec.Summary{Version: "99.1.0"})
 	v := a.UIState()
 	if v.Activity.Mode != "tasks" || !v.Activity.UpdateAvailable || len(v.Activity.Jobs) != 3 {
 		t.Fatal(v.Activity)
@@ -463,7 +464,7 @@ func TestActivityUpdateBadgeLeavesTitleBarGeometryAndParticlesInPlace(t *testing
 			}
 		}
 
-		a.updates.candidate = &updateOffer{Summary: updateexec.Summary{Version: "9.1.0"}}
+		seedUpdateOffer(t, a, updateexec.Summary{Version: "9.1.0"})
 		tt.Frame()
 		checkGeometry()
 		available := tt.Image()
@@ -490,7 +491,7 @@ func TestActivityUpdateBadgeLeavesTitleBarGeometryAndParticlesInPlace(t *testing
 			}
 		}
 
-		a.updates.candidate = nil
+		a.updates.checkControl = updatecontrol.Controller{}
 		a.updates.transaction = selfupdate.Transaction{}
 		tt.Frame()
 		checkGeometry()
