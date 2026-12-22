@@ -219,13 +219,12 @@ func sshChannelCommandOptions(ctx context.Context, s SSHConfig, remote string, s
 		ctx = s.transport.commandContext(ctx)
 	}
 	cmd := exec.CommandContext(ctx, client, args...)
-	cmd.WaitDelay = 250 * time.Millisecond
 	if err := s.Validate(); err != nil {
 		cmd.Err = err
 	} else if s.transport != nil && s.transport.closed.Load() {
 		cmd.Err = context.Canceled
 	}
-	return &readCommand{Cmd: cmd, sshContext: ctx}
+	return &readCommand{Cmd: cmd, ctx: ctx, sshContext: ctx}
 }
 func validRequestEncoding(request remoteRequest) bool {
 	for _, value := range append([]string{request.Root, request.Relative, request.Git}, request.Args...) {

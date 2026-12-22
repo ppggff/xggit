@@ -180,7 +180,6 @@ func command(ctx context.Context, dir string, args ...string) *readCommand {
 		fixed = append(fixed, "--no-replace-objects")
 	}
 	cmd := exec.CommandContext(ctx, executableFor(ctx), append(fixed, args...)...)
-	cmd.WaitDelay = 250 * time.Millisecond
 	if _, err := NormalizeExecutable(ExecutorFromContext(ctx).Executable); err != nil {
 		cmd.Err = err
 	}
@@ -190,7 +189,7 @@ func command(ctx context.Context, dir string, args ...string) *readCommand {
 		}
 	}
 	cmd.Env = append(cmd.Env, "GIT_OPTIONAL_LOCKS=0", "GIT_NO_LAZY_FETCH=1", "GIT_TERMINAL_PROMPT=0", "GIT_CONFIG_NOSYSTEM=1", "GIT_CONFIG_GLOBAL="+os.DevNull, "GIT_ATTR_NOSYSTEM=1", "GIT_PAGER=cat", "LC_ALL=C")
-	return &readCommand{Cmd: cmd}
+	return &readCommand{Cmd: cmd, ctx: ctx}
 }
 func readOnlyGitArgs(dir string, args ...string) []string {
 	fixed := []string{"--no-pager", "--no-optional-locks", "--no-lazy-fetch", "--literal-pathspecs", "-c", "core.fsmonitor=false", "-c", "core.untrackedCache=false", "-c", "diff.external=", "-c", "core.quotePath=false", "-c", "color.ui=false", "-C", dir}

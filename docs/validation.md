@@ -1,5 +1,17 @@
 # 验证与已知问题
 
+## Git 命令输出收尾的回归
+
+2026-12-22，Go 1.27.3，基线 `2615694`。[实现边界](development.md#git-命令的输出收尾--2026-12-22)。
+
+**原因复现。** 在 `87fc669` 上保持原有的 250 毫秒时限，反复暂停测试进程 300 毫秒，120 次中失败 1 次。当时 `git diff` 退出码为 0，上下文未取消，错误为 `WaitDelay expired before I/O complete`，特征与先前全量中的偶发失败一致。
+
+**稳定用例。** [新用例](../internal/gitread/read_command_test.go)同时运行本机和 SSH 两条路径，覆盖读取方停顿、命令退出后仍有输出、取消后残留子进程占住管道、调用方在自己的管道上等待，以及复制错误与退出码。正常退出后的读取用例在旧实现上稳定失败。去掉调用方管道的取消兜底后，对应用例失败。SSH 路径使用本地脚本充当客户端。
+
+**全量。** `internal/app` 的 2,010 个顶层用例中 1,964 个通过，46 个按环境条件跳过，零失败。`commandaudit` 的 137 个用例和其余包通过。同样的暂停方法重跑 240 次无失败，因原失败率低，只作旁证。命令审计、注册合同和 `go vet` 通过，`gitread` 另以 Linux 和 Windows 目标通过 `go vet`。
+
+**未执行。** 没有连接真实 SSH 主机，没有在 Linux 或 Windows 上运行，没有构建 QA 包或做 macOS 原生验收。
+
 ## 更新检查计划拆分的回归
 
 2026-12-22，Go 1.27.3，基线 `87fc669`。[实现边界](development.md#更新检查计划的包边界--2026-12-22)。
@@ -8,7 +20,7 @@
 
 **命令边界。** 逐项复核 12 个变化的审查项，新增 2 项审查移入新包的提醒去重和清单比较。命令审计、注册合同和 `go vet` 通过。
 
-**未定位的偶发失败。** 首轮全量中 `TestCommandRecordBackgroundOpenSnapshotsActualRepository` 和 `TestCopyTargetsDiscoveryDoesNotChangeUIModelToken` 各失败一次，都发生在共用夹具读取提交详情时（`load-commit` 返回 `content-error`）。定向重复运行，新版 1,076 次中再失败 1 次，基线 1,508 次未出现。这条读取路径不调用新包，但失败时没有取得错误文本，原因仍未确定。
+**偶发失败。** 首轮全量中 `TestCommandRecordBackgroundOpenSnapshotsActualRepository` 和 `TestCopyTargetsDiscoveryDoesNotChangeUIModelToken` 各失败一次，都发生在共用夹具读取提交详情时（`load-commit` 返回 `content-error`）。定向重复运行，新版 1,076 次中再失败 1 次，基线 1,508 次未出现。这条读取路径不调用新包。后续排查定位到 Git 命令的输出等待时限，见[后续修复](#git-命令输出收尾的回归)。
 
 **未执行。** 本轮没有构建 QA 包，没有做 macOS 原生验收和真实更新源验证。
 
