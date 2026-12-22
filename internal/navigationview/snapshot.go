@@ -63,7 +63,9 @@ type Candidate struct {
 	ID, Key, Title, Subtitle, Description, KindLabel, Icon, Mark string
 	Disabled, Recent, ShowKind                                   bool
 	Highlight                                                    []int
-	Menu                                                         []MenuItem
+	// Lead counts the characters of a short commit ID at the start of Title.
+	Lead int
+	Menu []MenuItem
 }
 type Reading struct {
 	Position stdwidgets.ListPosition

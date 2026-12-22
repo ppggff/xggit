@@ -2,6 +2,7 @@ package navigationui
 
 import (
 	"github.com/egoist/mygo/ui"
+	"strings"
 	"testing"
 	"xggit/internal/navigationview"
 )
@@ -56,5 +57,34 @@ func TestNavigationSpansPreserveUnicode(t *testing.T) {
 	}
 	if combined != text {
 		t.Fatal("highlight corrupted unicode")
+	}
+}
+
+func TestNavigatorRowsShareOneHeightAndKeepWholeRows(t *testing.T) {
+	rows := []navigationview.Candidate{}
+	for i, subtitle := range []string{"Ann", "", strings.Repeat("long/path/", 40), "", "", "", "", "", "", "", "", "", "", ""} {
+		id := string(rune('a' + i))
+		rows = append(rows, navigationview.Candidate{ID: id, Key: id, Title: "abc1234 subject " + id, Lead: 7, Subtitle: subtitle, KindLabel: "kind", ShowKind: true, Highlight: []int{1, 8}})
+	}
+	value := navigationview.Values{Navigator: navigationview.Navigator{Open: true, Scene: "scene", Token: "token", QueryLifetime: "input", Category: "all", Rows: rows}}
+	for _, size := range [][2]int{{1000, 700}, {340, 420}} {
+		runtime := New()
+		tt := ui.NewTester(func(c *ui.Context) { runtime.Navigator(c, navigationview.New(value, nil, nil)) }, size[0], size[1])
+		tt.Frame()
+		list, ok := tt.Find("跳转候选")
+		if !ok || list.H < navigatorRowHeight || int(list.H)%int(navigatorRowHeight) != 0 || list.Y+list.H > float32(size[1]) {
+			t.Fatal("list cuts a row", size, list)
+		}
+		last := list.Y - navigatorRowHeight
+		for _, row := range rows[:3] {
+			got, ok := tt.Find(row.Title + " · kind")
+			if !ok || got.H != navigatorRowHeight || got.Y != last+navigatorRowHeight {
+				t.Fatal("uneven row", size, row.ID, got)
+			}
+			if !tt.HasText("abc1234") || !tt.HasText("subject "+row.ID) {
+				t.Fatal("commit ID is not separate from its subject", tt.Texts())
+			}
+			last = got.Y
+		}
 	}
 }

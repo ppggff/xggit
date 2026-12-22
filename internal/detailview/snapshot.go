@@ -47,7 +47,13 @@ type ComparisonInfo struct {
 	Parents      []string
 	Info         CommitInfo
 }
-type IdentityLine struct{ Role, Name, Date, Full string }
+
+// IdentityLine is one person of a commit. Text holds the name and address and
+// Date the time, both with their search marks.
+type IdentityLine struct {
+	Role, Name, Email, Full string
+	Text, Date              []ui.Span
+}
 type CommitInfo struct {
 	Compact                         [2]IdentityLine
 	Combined                        bool
@@ -57,6 +63,9 @@ type CommitInfo struct {
 }
 
 func (v CommitInfo) clone() CommitInfo {
+	for i, line := range v.Compact {
+		v.Compact[i].Text, v.Compact[i].Date = slices.Clone(line.Text), slices.Clone(line.Date)
+	}
 	v.OID = slices.Clone(v.OID)
 	v.Author = slices.Clone(v.Author)
 	v.Committer = slices.Clone(v.Committer)

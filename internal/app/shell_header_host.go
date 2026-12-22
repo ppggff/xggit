@@ -174,7 +174,7 @@ func (a *App) projectShellHeader(c *ui.Context, width float32) shellHeaderFrame 
 		menu = append(menu, shellview.MenuItem{Control: control(entry.label, "", entry.id, args, (entry.id == "repo.close" || entry.id == "todo.open") && f.owner == nil)})
 	}
 	icons := []shellview.Icon{}
-	for _, name := range []string{"panel", "restore-detail", "close", "plus", "search", "more", "folder", "terminal", "gear", "recent", "toc", "remote", "export", "detail"} {
+	for _, name := range []string{"panel", "restore-detail", "close", "plus", "search", "more", "folder", "diagnostics", "gear", "recent", "toc", "remote", "export", "detail"} {
 		icons = append(icons, shellview.Icon{Name: name, SVG: appIcons[name]})
 	}
 	labels := []shellview.Label{}

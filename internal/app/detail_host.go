@@ -401,20 +401,34 @@ func (a *App) projectCommitInfo(c *ui.Context, p *page, commit gitread.Commit, i
 	}
 	combined := query.Kind == "提交"
 	metadata := commit.Identity()
-	var compact [2]detailview.IdentityLine
-	// Keep the original selectable spans during search so even email and
-	// precise timestamp matches stay visible.
-	if locate == nil && (filter == nil || query.Kind == "提交信息") {
-		line := func(role, name, email string, unix int64) detailview.IdentityLine {
-			stamp := time.Unix(unix, 0)
-			full := fmt.Sprintf("%s <%s> · %s", name, email, stamp.Format(time.RFC3339))
-			if name == "" {
-				name = email
-			}
-			return detailview.IdentityLine{Role: tr(c, role), Name: name, Date: stamp.Format("2006-01-02 15:04"), Full: full}
+	line := func(role, name, email string, unix int64, filtered bool) detailview.IdentityLine {
+		stamp := time.Unix(unix, 0)
+		date := spans(stamp.Format("2006-01-02 15:04"), combined)
+		// Show the seconds and zone only when the search matches there.
+		if full := spans(stamp.Format(time.RFC3339), combined); len(date) == 1 && len(full) > 1 {
+			date = full
 		}
-		compact[0] = line("作者", commit.Author, metadata.Email, commit.Time)
-		compact[1] = line("提交者", metadata.Committer, metadata.CommitterEmail, metadata.CommitTime)
+		text := strings.TrimSpace(fmt.Sprintf("%s <%s>", name, email))
+		plain, address := viewui.SplitSpans(spans(text, filtered), len(text)-len(email)-2)
+		for i := range plain {
+			plain[i].Weight = 600
+		}
+		for i := range address {
+			address[i].Size = 11
+			if address[i].Background.A == 0 {
+				address[i].Color = c.Theme().TextMuted
+			}
+		}
+		return detailview.IdentityLine{Role: tr(c, role), Name: name, Email: email, Full: text + " · " + stamp.Format(time.RFC3339), Text: append(plain, address...), Date: date}
+	}
+	compact := [2]detailview.IdentityLine{
+		line("作者", commit.Author, metadata.Email, commit.Time, combined || query.Kind == "作者"),
+		line("提交者", metadata.Committer, metadata.CommitterEmail, metadata.CommitTime, combined || query.Kind == "提交者"),
+	}
+	message := spans(commit.Message, combined || query.Kind == "提交信息")
+	subject, body := viewui.SplitSpans(message, len(strings.SplitN(commit.Message, "\n", 2)[0]))
+	for i := range subject {
+		subject[i].Weight = 600
 	}
 	return detailview.CommitInfo{
 		Compact: compact, Combined: commit.Author == metadata.Committer && metadata.Email == metadata.CommitterEmail && commit.Time == metadata.CommitTime,
@@ -422,7 +436,7 @@ func (a *App) projectCommitInfo(c *ui.Context, p *page, commit gitread.Commit, i
 		OID:       spans(commit.OID, combined),
 		Author:    identity("作者", commit.Author, metadata.Email, commit.Time, combined || query.Kind == "作者"),
 		Committer: identity("提交者", metadata.Committer, metadata.CommitterEmail, metadata.CommitTime, combined || query.Kind == "提交者"),
-		Message:   spans(commit.Message, combined || query.Kind == "提交信息"),
+		Message:   append(subject, body...),
 	}
 }
 

@@ -26,6 +26,14 @@ type Report struct {
 // Slots are native elements of this frame only. The host attaches already
 // isolated renderers through immediate Element.Children, never a UI callback.
 type Slots struct{ Header, Content, History, Detail, Files, Body, Comments ui.Element }
+
+const (
+	headerAvatarSize float32 = 18
+	infoAvatarSize   float32 = 30
+	// Below this width the version line moves under the people.
+	infoWideMinWidth float32 = 760
+)
+
 type nativeInfo struct {
 	scene, document string
 	version         uint64
@@ -268,6 +276,57 @@ func comparisonSwapButton(c *ui.Context, v detailview.Values, report *Report) {
 	}
 }
 
+// identity shows one person of the open commit on two lines beside the avatar.
+// A combined identity names both roles, each with its own context menu.
+func (r *Runtime) identity(c *ui.Context, frame detailview.Snapshot, index int, report *Report) {
+	v := frame.Values()
+	info := v.CommitInfo
+	line, role := info.Compact[index], []string{"author", "committer"}[index]
+	ui.Row(c.Key(struct{ Token, Role string }{v.Token, role})).MinWidth(0).Gap(9).AlignItems(ui.Center).Children(func() {
+		v.Avatars.Draw(c, line.Name, line.Email, infoAvatarSize)
+		ui.Column(c).MinWidth(0).Gap(2).Children(func() {
+			viewui.Typeface(ui.RichText(c, line.Text...).FontSize(13), v.Font, v.FontSize).SingleLine().Ellipsis("…").MinWidth(0).Tooltip(line.Full).ContextMenu(func(m *ui.Menu) {
+				r.menu(c, m, frame, role, report)
+				if info.Combined {
+					m.Submenu(info.Compact[1].Role, func(sub *ui.Menu) { r.menu(c, sub, frame, "committer", report) })
+				}
+			})
+			ui.Row(c).Gap(4).AlignItems(ui.Center).Children(func() {
+				for i, person := range info.Compact {
+					if i != index && !info.Combined {
+						continue
+					}
+					if i == 1 && info.Combined {
+						ui.Text(c, "/").FontSize(11).TextColor(c.Theme().TextMuted)
+					}
+					key := []string{"author", "committer"}[i]
+					ui.Text(c, person.Role).FontSize(11).TextColor(c.Theme().TextMuted).Tooltip(person.Full).ContextMenu(func(m *ui.Menu) { r.menu(c, m, frame, key, report) })
+				}
+				ui.RichText(c, line.Date...).FontSize(11).TextColor(c.Theme().TextMuted).Margin(0, 0, 0, 4).SingleLine().Tooltip(line.Full)
+			})
+		})
+	})
+}
+
+func (r *Runtime) parentLinks(c *ui.Context, frame detailview.Snapshot, report *Report) {
+	v := frame.Values()
+	for _, parent := range frame.Parents() {
+		link := ui.ButtonBase(c.Key(struct{ Token, Key string }{v.Token, parent.Key})).Role(ui.RoleLink).Label(parent.Label).Gap(5).Cursor(ui.CursorPointer).Tooltip(parent.Tooltip).Disabled(v.Disabled).ContextMenu(func(m *ui.Menu) { r.menu(c, m, frame, parent.MenuKey, report) })
+		link.Children(func() {
+			text := ui.Text(c, parent.Display).Font("monospace").FontSize(11).TextColor(viewui.CommitLinkColor(c.Theme().Dark, false))
+			if link.Hovered() || link.FocusVisible() {
+				text.Underline()
+			}
+			if parent.Current != "" {
+				ui.Text(c, parent.Current).FontSize(11).TextColor(c.Theme().TextMuted)
+			}
+		})
+		if link.Clicked() {
+			emit(report, parent.Key, "button")
+		}
+	}
+}
+
 func (r *Runtime) RenderDetail(c *ui.Context, frame detailview.Snapshot) (Slots, Report) {
 	v := frame.Values()
 	s := Slots{}
@@ -369,12 +428,13 @@ func (r *Runtime) RenderDetail(c *ui.Context, frame detailview.Snapshot) (Slots,
 						}
 					}
 				})
-				if area.Bounds().W >= 850 {
-					v.Avatars.Draw(c, v.Author, v.AuthorEmail, 14)
-					viewui.Typeface(ui.Text(c.Key("author-compact"), v.Author).FontSize(10), v.Font, v.FontSize).Selectable().ContextMenu(func(m *ui.Menu) { m.EditItems(); m.Separator(); r.menu(c, m, frame, "author", &report) }).SingleLine().MaxWidth(100).TextColor(c.Theme().TextMuted).Tooltip(v.AuthorTooltip)
+				// The open information below already shows the author and time.
+				if area.Bounds().W >= 850 && !v.InfoOpen {
+					v.Avatars.Draw(c, v.Author, v.AuthorEmail, headerAvatarSize)
+					viewui.Typeface(ui.Text(c.Key("author-compact"), v.Author).FontSize(11), v.Font, v.FontSize).Selectable().ContextMenu(func(m *ui.Menu) { m.EditItems(); m.Separator(); r.menu(c, m, frame, "author", &report) }).SingleLine().Ellipsis("…").MaxWidth(120).TextColor(c.Theme().TextMuted).Tooltip(v.AuthorTooltip)
 				}
-				if area.Bounds().W >= 620 {
-					viewui.Typeface(ui.Text(c.Key("date"), v.Date).Selectable().FontSize(10), v.Font, v.FontSize).TextColor(c.Theme().TextMuted).Tooltip(v.DateTooltip)
+				if area.Bounds().W >= 620 && !v.InfoOpen {
+					viewui.Typeface(ui.Text(c.Key("date"), v.Date).Selectable().FontSize(11), v.Font, v.FontSize).Margin(0, 6, 0, 4).TextColor(c.Theme().TextMuted).Tooltip(v.DateTooltip)
 				}
 			} else if !compactStash {
 				ui.Box(c).Grow(1)
@@ -463,7 +523,7 @@ func (r *Runtime) RenderDetail(c *ui.Context, frame detailview.Snapshot) (Slots,
 			infoSlot, bodySlot = split(c, "commit-info", v.Scene, v.Token, height, v.CommitInfoHeight, true, &report)
 		}
 		infoSlot.Children(func() {
-			ui.Scroll(c.Key(v.DocumentID)).Label(frame.Text("info-body")).TrackScroll(&p.scroll).Fill().MinHeight(0).Padding(5, 8).Selectable().Children(func() {
+			ui.Scroll(c.Key(v.DocumentID)).Label(frame.Text("info-body")).TrackScroll(&p.scroll).Fill().MinHeight(0).Padding(8, 10).Selectable().Children(func() {
 				if v.Swap.Key != "" {
 					// Keep both summaries together before the selectable, unabridged records.
 					for i, item := range v.ComparedInfo {
@@ -518,64 +578,29 @@ func (r *Runtime) RenderDetail(c *ui.Context, frame detailview.Snapshot) (Slots,
 					return
 				}
 				info := v.CommitInfo
-				ui.RichText(c, info.OID...).Font(info.Font).FontSize(info.FontSize).TextColor(c.Theme().TextMuted).FillWidth()
-				if info.Compact[0].Role == "" {
-					for i, role := range []string{"author", "committer"} {
-						spans := [][]ui.Span{info.Author, info.Committer}[i]
-						ui.RichText(c.Key(struct{ Token, Role string }{v.Token, role}), spans...).Font(info.Font).FontSize(info.FontSize).FillWidth().ContextMenu(func(m *ui.Menu) { r.menu(c, m, frame, role, &report) })
-					}
-				} else {
-					for i, line := range info.Compact {
-						if i == 1 && info.Combined {
-							break
-						}
-						role := []string{"author", "committer"}[i]
-						ui.Row(c.Key(struct{ Token, Role string }{v.Token, role})).FillWidth().Gap(6).AlignItems(ui.Center).Children(func() {
-							roles := ui.Row(c).Shrink(0).Gap(4)
-							if !info.Combined {
-								w, _ := c.MeasureText(0, ui.Span{Text: info.Compact[1].Role, Size: 11})
-								roles.Width(w + 2)
-							}
-							roles.Children(func() {
-								for j, identity := range info.Compact {
-									if !info.Combined && j != i {
-										continue
-									}
-									if info.Combined && j == 1 {
-										ui.Text(c, "/").FontSize(11).TextColor(c.Theme().TextMuted)
-									}
-									key := []string{"author", "committer"}[j]
-									ui.Text(c, identity.Role).FontSize(11).TextColor(c.Theme().TextMuted).Tooltip(identity.Full).ContextMenu(func(m *ui.Menu) { r.menu(c, m, frame, key, &report) })
-								}
-							})
-							ui.Text(c, line.Name).Font(info.Font).FontSize(info.FontSize).SingleLine().Ellipsis("…").MinWidth(0).Grow(1).Shrink(1).Tooltip(line.Full).ContextMenu(func(m *ui.Menu) {
-								r.menu(c, m, frame, role, &report)
-								if info.Combined {
-									m.Submenu(info.Compact[1].Role, func(sub *ui.Menu) { r.menu(c, sub, frame, "committer", &report) })
-								}
-							})
-							ui.Text(c, line.Date).FontSize(11).Shrink(0).TextColor(c.Theme().TextMuted).Tooltip(line.Full)
-						})
-					}
+				versions := func(align ui.Align) {
+					ui.Column(c.Key("versions")).Shrink(0).MaxWidth(measuredWidth).Gap(3).AlignItems(align).Children(func() {
+						ui.RichText(c, info.OID...).Font("monospace").FontSize(11).TextColor(c.Theme().TextMuted)
+						ui.Row(c).Gap(12).Wrap().Children(func() { r.parentLinks(c, frame, &report) })
+					})
 				}
-				ui.Row(c).FillWidth().Gap(12).Wrap().Children(func() {
-					for _, parent := range frame.Parents() {
-						link := ui.ButtonBase(c.Key(struct{ Token, Key string }{v.Token, parent.Key})).Role(ui.RoleLink).Label(parent.Label).Gap(5).Cursor(ui.CursorPointer).Tooltip(parent.Tooltip).Disabled(v.Disabled).ContextMenu(func(m *ui.Menu) { r.menu(c, m, frame, parent.MenuKey, &report) })
-						link.Children(func() {
-							text := ui.Text(c, parent.Display).Font("monospace").FontSize(11).TextColor(viewui.CommitLinkColor(c.Theme().Dark, false))
-							if link.Hovered() || link.FocusVisible() {
-								text.Underline()
-							}
-							if parent.Current != "" {
-								ui.Text(c, parent.Current).FontSize(11).TextColor(c.Theme().TextMuted)
-							}
-						})
-						if link.Clicked() {
-							emit(&report, parent.Key, "button")
+				wide := area.Bounds().W >= infoWideMinWidth
+				ui.Row(c).FillWidth().Gap(16).AlignItems(ui.Center).Children(func() {
+					ui.Row(c).Grow(1).MinWidth(0).Gap(20).Wrap().AlignItems(ui.Center).Children(func() {
+						r.identity(c, frame, 0, &report)
+						if !info.Combined {
+							r.identity(c, frame, 1, &report)
 						}
+					})
+					if wide {
+						versions(ui.End)
 					}
 				})
-				ui.Box(c).Height(1).FillWidth().Margin(5, 0).Background(c.Theme().Border)
+				if !wide {
+					ui.Box(c).Height(6)
+					versions(ui.Start)
+				}
+				ui.Box(c).Height(1).FillWidth().Margin(8, 0).Background(c.Theme().Border)
 				ui.RichText(c, info.Message...).Font(info.Font).FontSize(info.FontSize).FillWidth()
 			})
 		})

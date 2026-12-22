@@ -49,6 +49,7 @@ func detailUISource(r *Report, rel string, file *ast.File) {
 		fields = map[string]map[string]string{
 			"Icon": {"SVG": "*ui.SVG"}, "Choice": {"Control": "Control"}, "MenuItem": {"Control": "Control"}, "Workspace": {"MarkLayers": "[]int"}, "Values": {"Avatars": "viewui.Avatars", "CommitInfo": "CommitInfo", "Reading": "Reading", "ParentMenu": "Control", "Info": "Control", "Comments": "Control", "CopyHash": "Control", "CopyMessage": "Control", "Expand": "Control", "Swap": "Control", "Metadata": "Control", "Compared": "[2]ComparisonRow", "ComparedInfo": "[2]ComparisonInfo"},
 			"ComparisonInfo": {"Parents": "[]string", "Info": "CommitInfo"},
+			"IdentityLine":   {"Text": "[]ui.Span", "Date": "[]ui.Span"},
 			"CommitInfo":     {"Compact": "[2]IdentityLine", "OID": "[]ui.Span", "Author": "[]ui.Span", "Committer": "[]ui.Span", "Message": "[]ui.Span"},
 			"Snapshot":       {"values": "Values", "choices": "[]Choice", "menus": "[]MenuItem", "parents": "[]Parent", "icons": "[]Icon", "labels": "[]Label"},
 		}
@@ -66,7 +67,7 @@ func detailUISource(r *Report, rel string, file *ast.File) {
 			if renderer {
 				guards = map[string][]string{"RenderDetail": {"p.version != v.ReadingVersion", "TrackScroll(&p.scroll)", "v.ReadingVersion", "if v.Disabled {\n\t\treport.Actions = nil"}, "Reading": {"Version: p.version"}, "menu": {"r.opening[key] = frame", "original.Menu(name)", "Token: scope.Token"}, "split": {"draft.token != token", "!stdwidgets.PointerHeld(c) && draft.pending", "Panel: panel"}}
 			} else {
-				guards = map[string][]string{"Values": {"cloneValues(s.values)"}, "cloneValues": {"v.CommitInfo = v.CommitInfo.clone()", "item.Info.clone()", "slices.Clone(item.Parents)"}, "clone": {"slices.Clone(v.OID)", "slices.Clone(v.Author)", "slices.Clone(v.Committer)", "slices.Clone(v.Message)"}, "New": {"cloneValues(values)", "slices.Clone(choices)", "slices.Clone(menus)", "slices.Clone(parents)", "slices.Clone(icons)", "slices.Clone(labels)"}, "Choices": {"out := []Control{}", "out = append(out, item.Control)"}, "Menu": {"out := []MenuItem{}", "out = append(out, item)"}, "Parents": {"slices.Clone(s.parents)"}}
+				guards = map[string][]string{"Values": {"cloneValues(s.values)"}, "cloneValues": {"v.CommitInfo = v.CommitInfo.clone()", "item.Info.clone()", "slices.Clone(item.Parents)"}, "clone": {"slices.Clone(line.Text)", "slices.Clone(line.Date)", "slices.Clone(v.OID)", "slices.Clone(v.Author)", "slices.Clone(v.Committer)", "slices.Clone(v.Message)"}, "New": {"cloneValues(values)", "slices.Clone(choices)", "slices.Clone(menus)", "slices.Clone(parents)", "slices.Clone(icons)", "slices.Clone(labels)"}, "Choices": {"out := []Control{}", "out = append(out, item.Control)"}, "Menu": {"out := []MenuItem{}", "out = append(out, item)"}, "Parents": {"slices.Clone(s.parents)"}}
 			}
 			for _, guard := range guards[fn.Name.Name] {
 				if !strings.Contains(nodePublicationText(fn.Body), guard) {
@@ -109,7 +110,7 @@ func detailUISource(r *Report, rel string, file *ast.File) {
 				}
 				if id, ok := x.X.(*ast.Ident); renderer && ok && imports[id.Name] == "xggit/internal/viewui" {
 					fn, _ := decl.(*ast.FuncDecl)
-					if fn == nil || !(fn.Name.Name == "RenderWorkspace" && x.Sel.Name == "PaintOutline" || fn.Name.Name == "RenderDetail" && slices.Contains([]string{"CommitLinkColor", "Typeface", "ToolbarRow"}, x.Sel.Name)) {
+					if fn == nil || !(fn.Name.Name == "RenderWorkspace" && x.Sel.Name == "PaintOutline" || slices.Contains([]string{"RenderDetail", "identity", "parentLinks"}, fn.Name.Name) && slices.Contains([]string{"CommitLinkColor", "Typeface", "ToolbarRow"}, x.Sel.Name)) {
 						issue("unreviewed passive renderer capability")
 					}
 				}

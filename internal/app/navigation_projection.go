@@ -208,6 +208,9 @@ func (a *App) navigatorProjection(c *ui.Context) navigationFrame {
 		if candidate.Kind == "commit" && len(candidate.Target) >= 40 {
 			row.Summary = strings.Replace(row.Summary, " · "+candidate.Target+" · ", " · "+a.short(candidate.Target)+" · ", 1)
 		}
+		if short := a.short(candidate.Target); candidate.Kind == "commit" && strings.HasPrefix(candidate.Title, short+" ") {
+			row.Lead = len(short)
+		}
 		row.ActionHint = navAction(candidate, c.Locale())
 		row.Description = candidate.Detail + "\n" + row.ActionHint
 		if candidate.Star {

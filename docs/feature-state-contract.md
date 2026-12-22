@@ -26,6 +26,8 @@
 | --- | --- | --- |
 | 仓库标签的右键菜单 | 组件的临时状态，不保存。关闭右键点到的仓库，窄窗下拉按钮的右键菜单关闭当前仓库 | `repo.close`，查 `repositories` |
 | 搜索模式、条件行 | 模式和条件行显隐属于历史页，随页面恢复 | `history.find`、`layout.panel` 的 `conditions`。查 `historySearch`、`inputDrafts.ConditionsHidden` |
+| 提交详情的人员、哈希和父提交 | 布局由当前提交和窗口宽度派生，不保存。展开状态与高度沿用原有恢复 | `layout.panel` 的 `commit-info`，查 `commitInfoOpen`、`commitInfoHeight` |
+| 快速跳转的候选行 | 属于当次面板，行数由窗口高度派生，不保存 | `navigation.input`、`navigation.select`，查 `navigator` |
 | 历史信息卡、正文浮层 | 组件的临时状态，默认关闭，换行、切页或重启后关闭 | 复制用 `clipboard.copy`，展开详情用 `layout.panel` 的 `commit-info` |
 | 文件菜单中的全文和收起上下文 | 属于当前文件的阅读状态，沿用原有恢复 | `diff.expand`，查页面 `reading` |
 | 评论区高度 | 由讨论内容派生。少于 128 条评论且没有待恢复的讨论位置时按内容取高，不超过原上限，否则用固定高度 | `layout.panel`，查 `collaboration` |

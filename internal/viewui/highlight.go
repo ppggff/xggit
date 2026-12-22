@@ -69,6 +69,24 @@ func HighlightedSpans(text string, ranges []TextRange, background, foreground ui
 	return spans
 }
 
+// SplitSpans divides text at a byte offset without changing its marks.
+func SplitSpans(spans []ui.Span, at int) (before, after []ui.Span) {
+	for _, span := range spans {
+		switch {
+		case at <= 0:
+			after = append(after, span)
+		case at >= len(span.Text):
+			before = append(before, span)
+		default:
+			head, tail := span, span
+			head.Text, tail.Text = span.Text[:at], span.Text[at:]
+			before, after = append(before, head), append(after, tail)
+		}
+		at -= len(span.Text)
+	}
+	return before, after
+}
+
 // MatchedText keeps the query visible when an identifying path is shortened.
 func MatchedText(c *ui.Context, text, query string, size float32, middle bool) ui.Element {
 	box := ui.Row(c).MinWidth(0).Clip().Tooltip(text)

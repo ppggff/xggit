@@ -49,6 +49,9 @@ func (a Avatars) Draw(c *ui.Context, name, email string, size float32) {
 	if size >= 16 {
 		radius = 4
 	}
+	if size >= 24 {
+		radius = 6
+	}
 	if a.Round {
 		radius = size / 2
 	}

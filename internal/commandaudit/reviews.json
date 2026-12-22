@@ -5383,8 +5383,8 @@
     },
     "internal/activityui/view.go:*Runtime.panel": {
       "kind": "execution",
-      "digest": "f083e7d79e1209c210767a979a875a981041fa319416c3ab5d89d8ed63c8a4f2",
-      "reason": "补全动作按钮仅按活动行的键发布 CancelJob 意图，实际请求由宿主从冻结表中核对。 诊断入口改用终端图标，仍报告原 OpenDiagnostics 意图和标签。"
+      "digest": "24e407c1166c0ebbc0380ed271f150ce3f4dfaf393d7955b81a3d59ecdf19321",
+      "reason": "补全动作按钮仅按活动行的键发布 CancelJob 意图，实际请求由宿主从冻结表中核对。 诊断入口改用脉搏图标，仍报告原 OpenDiagnostics 意图和标签。"
     },
     "internal/activityui/view.go:*Runtime.updateRow": {
       "digest": "fa8a07e1163c88e2cda32fc82ad29b2924df0ad5a54d6afeae6f8e575d84e119",
@@ -5483,8 +5483,8 @@
     },
     "internal/app/activity_host.go:*App.activityProjection": {
       "kind": "execution",
-      "digest": "a09c9119812ff1f05ff703400cb0c264d4fc4906a70d551447764df5e2d4e5f0",
-      "reason": "传入纯文本动作名，继续、暂停及重试命令保留在宿主原请求表。 诊断入口图标改名为终端，投影的数据与命令绑定不变。"
+      "digest": "0de71851e4c56c805483b52fa6e14f8d91b9e14d42e38567a4d2a4eee87f255a",
+      "reason": "传入纯文本动作名，继续、暂停及重试命令保留在宿主原请求表。 诊断入口图标改名为 diagnostics，投影的数据与命令绑定不变。"
     },
     "internal/app/activity_host.go:*App.activityUpdateProjection": {
       "digest": "fdd57df63efd4e978174131c40d06c4cea0059a629db4752e1fd75086dba3ea3",
@@ -6963,8 +6963,8 @@
     },
     "internal/app/navigation_projection.go:*App.navigatorProjection": {
       "kind": "execution",
-      "digest": "5066c85c286d7290f9578912a6a4bc1f8d90c3c4362d5c23effd2c26fcf844a3",
-      "reason": "按现有类别和命中数准备本帧的列表与候选查询表，保留完整无障碍描述、可搜索来源、候选身份和菜单请求。投影不执行跳转或改变选择。"
+      "digest": "3b34a945c7265f0667a3eda8cacab4d5bb1c4b1778c27932bde64d077b2dab7a",
+      "reason": "按现有类别和命中数准备本帧的列表与候选查询表，保留完整无障碍描述、可搜索来源、候选身份和菜单请求。投影不执行跳转或改变选择。 为提交候选给出标题开头短哈希的长度，只供分段显示。"
     },
     "internal/app/navigation_projection.go:*App.navigatorScene": {
       "digest": "cc0f2e84856b07c39133a36e82245ce373bbcb3abdcc048abb3722eff68a3537",
@@ -7098,8 +7098,8 @@
     },
     "internal/navigationui/navigator.go:*Runtime.Navigator": {
       "kind": "component",
-      "digest": "97023b979b18b7ce2deccd55d33359ff9b47ca96d5ab2459ad939cd5c48a69d3",
-      "reason": "两条单行说明与快捷键分区，完整描述保留在候选和提示中，不改变键盘提交、选择或滚动锚点。"
+      "digest": "a77f0d423b7c651afff321552c7dfc4d4725c7564043398f24f6e01acf56a4f9",
+      "reason": "候选统一为单行，列表高度取整行。回车动作与目标摘要合为一行，与快捷键分区，完整描述保留在候选和提示中，不改变键盘提交、选择或滚动锚点。"
     },
     "internal/navigationui/navigator.go:*nativePane.navigatorCategories": {
       "digest": "bd340d34fc16ef61a2ff81b53cf87d7395dae412d44ff07a57b9e610d4d369af",
@@ -10308,8 +10308,8 @@
     },
     "internal/detailui/runtime.go:*Runtime.RenderDetail": {
       "kind": "component",
-      "digest": "6ec681bf20e4c84a5535868d3ca606a466f0da098257e1be5af6d62548935599",
-      "reason": "窄 Stash 工具栏保留最大化，范围菜单按原会话令牌和冻结选项提交 comparison.configure。布局不写栏数或侧栏设置。 父链接定位及复制、身份角色菜单均回传原快照动作键，不持有仓库和剪贴板。 等待与比较摘要只读显示，完整记录与空提交快捷入口只回报不可变控件键，禁用态不派发。 摘要悬停只由原生指针位置决定。标题旁复用原 Info 图标与无障碍名称，清空其悬停提示，以正在显示的文档及阅读代次挂载，只报告同一 Info 控件键，宿主仍校验帧和可用性。 详情工具栏共用行高和间距，保持原分隔布局与控件回报。 短讨论按内容取高并保留原上限，长讨论仍用固定视口。作者头像只作装饰，信息按钮沿用原控件键。"
+      "digest": "8c7b8e130a6af66587adf4c51ba83b6338816a441df806099e2b7faad538c225",
+      "reason": "窄 Stash 工具栏保留最大化，范围菜单按原会话令牌和冻结选项提交 comparison.configure。布局不写栏数或侧栏设置。 父链接定位及复制、身份角色菜单均回传原快照动作键，不持有仓库和剪贴板。 等待与比较摘要只读显示，完整记录与空提交快捷入口只回报不可变控件键，禁用态不派发。 摘要悬停只由原生指针位置决定。标题旁复用原 Info 图标与无障碍名称，清空其悬停提示，以正在显示的文档及阅读代次挂载，只报告同一 Info 控件键，宿主仍校验帧和可用性。 详情工具栏共用行高和间距，保持原分隔布局与控件回报。 短讨论按内容取高并保留原上限，长讨论仍用固定视口。作者头像只作装饰，信息按钮沿用原控件键。 展开信息时标题栏不再重复作者和日期。人员与父提交的绘制移到 identity 和 parentLinks，菜单和控件键不变。"
     },
     "internal/detailview/snapshot.go:New": {
       "kind": "execution",
@@ -10363,8 +10363,8 @@
     },
     "internal/app/shell_header_host.go:*App.projectShellHeader": {
       "kind": "execution",
-      "digest": "d9ea5212317ca98f09c305e57026f4282c1d487da1b87f348dd72f29534780e6",
-      "reason": "固定生成详情按钮，从当前页发布 layout.panel 请求，不可用时保留无请求的按钮。 标题栏向仓库标签投影可选字体、字号，原动作、预测宽度和令牌来源保持。 加号首项沿原 repo.open，每个登记项绑定已保存的默认来源并使用 catalog.activate。 保留原标题栏打开控件的可访问名称和焦点身份。 标题栏使用同一次参数编码生成控件身份和请求，保留所属仓库及原场景检查，不注册禁用项。 复用已编码的命令参数，在详情最大化时发出还原请求，否则按原侧栏开关处理。 每个仓库标签绑定各自的 repo.close 请求与仓库标识，由标签的右键菜单使用。"
+      "digest": "047a034864e84b65968e74779dcb09f1bc4cb9ae42ec683ee290f384997d8208",
+      "reason": "固定生成详情按钮，从当前页发布 layout.panel 请求，不可用时保留无请求的按钮。 标题栏向仓库标签投影可选字体、字号，原动作、预测宽度和令牌来源保持。 加号首项沿原 repo.open，每个登记项绑定已保存的默认来源并使用 catalog.activate。 保留原标题栏打开控件的可访问名称和焦点身份。 标题栏使用同一次参数编码生成控件身份和请求，保留所属仓库及原场景检查，不注册禁用项。 复用已编码的命令参数，在详情最大化时发出还原请求，否则按原侧栏开关处理。 每个仓库标签绑定各自的 repo.close 请求与仓库标识，由标签的右键菜单使用。 诊断入口的图标名改为 diagnostics，命令不变。"
     },
     "internal/app/shell_header_host.go:*App.consumeShellHeader": {
       "digest": "7d7e2666cd8a7861b560c6d0826ddcab6e1a77a9cd152aa7694eda28e76db5f2",
@@ -13533,8 +13533,8 @@
     },
     "internal/app/detail_host.go:*App.projectCommitInfo": {
       "kind": "component",
-      "digest": "df70738b83667e6d72fdce4e25bfc61ada7eec7f51bddd79a16f8aa58e90f681",
-      "reason": "组合条件按消息正向匹配生成正文高亮，详情菜单及原提交身份保持不变。 匹配规则移到 commitTextMatchers，结果与原规则相同，仍只生成高亮片段。"
+      "digest": "48b60c5ddae5eb84ec3a14a3a8196cd3dc8834620a48efe06760fa43d06154ef",
+      "reason": "组合条件按消息正向匹配生成正文高亮，详情菜单及原提交身份保持不变。 匹配规则移到 commitTextMatchers，结果与原规则相同，仍只生成高亮片段。 作者与提交者的姓名、邮箱、时间按同一匹配规则生成片段，只在命中秒或时区时显示完整时间。"
     },
     "internal/viewui/commit_link.go:CommitLinkColor": {
       "kind": "execution",
@@ -13553,8 +13553,8 @@
     },
     "internal/detailview/snapshot.go:CommitInfo.clone": {
       "kind": "execution",
-      "digest": "37d1e9dce32dda4273c3e37b5288e1ba4b2fdb537829f56b2db0b0676e7ddfb2",
-      "reason": "复制展开详情的四组跨度，组件与原数组分离。"
+      "digest": "199a987c6e6fecc90ca2a126db6909a0ef76adf222770ddb44171ffdf90fc1a4",
+      "reason": "复制展开详情的四组跨度，组件与原数组分离。 另复制两行人员的姓名与时间跨度。"
     },
     "internal/historyread/loaded_filter.go:*LoadedFilter.Read": {
       "kind": "execution",
@@ -14643,8 +14643,8 @@
     },
     "internal/viewui/avatar.go:Avatars.Draw": {
       "kind": "component",
-      "digest": "0432d1487c5cd8860935503ad92ec4f551a3a777950d258aefba806dfe651003",
-      "reason": "绘制已读取的图片或首字母，不接收点击，不发起读取。 缩写头像使用投影的底色和文字色，不再使用固定颜色。 下移半点与旁边的文字对齐。"
+      "digest": "ffe3510bc05acb54756b2e46ca189d75239c107de20f19e64c00cecd61b93489",
+      "reason": "绘制已读取的图片或首字母，不接收点击，不发起读取。 缩写头像使用投影的底色和文字色，不再使用固定颜色。 下移半点与旁边的文字对齐。 24 点以上的头像使用较大的圆角。"
     },
     "internal/viewui/avatar.go:avatarLetter": {
       "kind": "component",
@@ -14680,6 +14680,21 @@
       "kind": "component",
       "digest": "c96faea6fab80d83318ac0e31bc8b99d318ed3b70dc4f93ef5f51aed7d7b1912",
       "reason": "关闭右键点到的仓库，按菜单打开时的场景与令牌报告该仓库的 repo.close 键，过期菜单由宿主拒绝。"
+    },
+    "internal/detailui/runtime.go:*Runtime.identity": {
+      "kind": "component",
+      "digest": "f78ef34635a53e99372070fd5675b7b93923211ebdd9be685294c4c250ead97b",
+      "reason": "绘制一位作者或提交者的头像、姓名和时间，右键菜单按打开时的帧与令牌回报原角色的动作键，不持有仓库或剪贴板。"
+    },
+    "internal/detailui/runtime.go:*Runtime.parentLinks": {
+      "kind": "component",
+      "digest": "123c080873b0d638b1274f29c4696d0a1b7334d0fad1383ab6351a9b3740be6a",
+      "reason": "绘制父提交链接，点击与右键均回报原快照的控件键，禁用态不派发。"
+    },
+    "internal/viewui/highlight.go:SplitSpans": {
+      "kind": "component",
+      "digest": "4c6a11ba1e4e58ec465aaa79f36c79effcfa1483febdc987a02ddba3c6e8bb19",
+      "reason": "按字节位置切分文字片段并保留标记，只处理传入的值。"
     }
   },
   "commands": {

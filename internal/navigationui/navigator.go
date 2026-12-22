@@ -8,6 +8,12 @@ import (
 	"xggit/internal/viewui"
 )
 
+const (
+	navigatorWidth     float32 = 620
+	navigatorRowHeight float32 = 28
+	navigatorRows      float32 = 12
+)
+
 func (p *nativePane) openNavigatorCategories() {
 	p.categoryOpen, p.categoryFocus, p.categoryFilter, p.categoryRow = true, true, "", 0
 }
@@ -126,8 +132,8 @@ func (r *Runtime) Navigator(c *ui.Context, frame navigationview.Snapshot) Report
 	c = c.Key(n.Scene)
 	ui.DialogBase(c, &open, func(back, panel ui.Element) {
 		back.Background(ui.RGBA(0, 0, 0, .35)).Padding(64, 16, 16).Justify(ui.Start).AlignItems(ui.Center)
-		panel.Width(min(float32(544), width-32)).MaxHeight(height-80).Background(c.Theme().Background).Border(1, c.Theme().Border).Radius(11).Shadow(0, 8, 24, 0, ui.RGBA(0, 0, 0, .3)).Label(frame.Text("快速跳转"))
-		ui.Row(c).FillWidth().Padding(7, 9).Children(func() {
+		panel.Width(min(navigatorWidth, width-32)).MaxHeight(height-80).Background(c.Theme().Background).Border(1, c.Theme().Border).Radius(11).Shadow(0, 8, 24, 0, ui.RGBA(0, 0, 0, .3)).Label(frame.Text("快速跳转"))
+		ui.Row(c).FillWidth().Padding(10, 10, 7).Children(func() {
 			decoration := viewui.TextDecoration{Decorated: v.Style.InputDecorated, Border: v.Style.InputBorder}
 			group := viewui.SearchFieldGroup(c.Key("search-group"), decoration)
 			group.Children(func() {
@@ -192,12 +198,12 @@ func (r *Runtime) Navigator(c *ui.Context, frame navigationview.Snapshot) Report
 		if len(n.Rows) == 0 {
 			ui.Text(c, frame.Text("没有匹配的目标 · 试试其他文字或类型")).TextColor(c.Theme().TextMuted).Padding(16, 10)
 		} else {
-			listHeight := float32(len(n.Rows) * 29)
-			for _, candidate := range n.Rows {
-				if candidate.Subtitle != "" {
-					listHeight += 12
-				}
+			// Whole rows only, so the last visible target is never cut.
+			room := height - 190
+			if n.Error != "" {
+				room -= 24
 			}
+			visible := min(navigatorRows, float32(len(n.Rows)), max(1, float32(int(room/navigatorRowHeight))))
 			selectedRow := n.Selected
 			p.list.Selected = &selectedRow
 			p.list.Key = func(i int) any { return n.Scene + ":" + n.Rows[i].ID }
@@ -206,11 +212,7 @@ func (r *Runtime) Navigator(c *ui.Context, frame navigationview.Snapshot) Report
 				list = ui.List(c, &p.list, len(n.Rows), func(i int) {
 					p.anchor.Row(c, i)
 					candidate := n.Rows[i]
-					height := float32(29)
-					if candidate.Subtitle != "" {
-						height = 41
-					}
-					row := ui.Column(c.Key(candidate.Key)).FillWidth().MinWidth(0).Height(height).Padding(3, 9).Gap(1).Label(candidate.Title + " · " + candidate.KindLabel).Description(candidate.Description)
+					row := ui.Row(c.Key(candidate.Key)).FillWidth().MinWidth(0).Height(navigatorRowHeight).Padding(0, 10).Gap(8).AlignItems(ui.Center).Label(candidate.Title + " · " + candidate.KindLabel).Description(candidate.Description)
 					row.OnClick(func() { p.action(base, navigationview.Activate, "", "", candidate.ID, "", "palette", false) })
 					row.HandleInput(func(event ui.InputEvent) bool {
 						if !n.NoRowHover && event.Kind == ui.InputPointerMove && !candidate.Disabled {
@@ -232,22 +234,31 @@ func (r *Runtime) Navigator(c *ui.Context, frame navigationview.Snapshot) Report
 						fg, highlight = c.Theme().TextMuted, c.Theme().TextMuted
 					}
 					row.Children(func() {
-						ui.Row(c).FillWidth().MinWidth(0).Gap(7).Children(func() {
-							p.icon(c, candidate.Icon).TextColor(secondary)
-							ui.RichText(c, navigationSpans(candidate.Title, candidate.Highlight, fg, highlight)...).FontSize(12).SingleLine().Ellipsis("…").MinWidth(0).Shrink(1).Grow(1)
-							ui.Text(c, candidate.Mark).FontSize(10).TextColor(secondary).Shrink(0)
-							if candidate.Recent {
-								p.icon(c, "recent").TextColor(secondary).Tooltip(frame.Text("最近"))
+						p.icon(c, candidate.Icon).TextColor(secondary).Shrink(0)
+						lead := min(candidate.Lead, utf8.RuneCountInString(candidate.Title))
+						title, marks := []rune(candidate.Title), candidate.Highlight
+						if lead > 0 {
+							ui.RichText(c, navigationSpans(string(title[:lead]), marks, secondary, highlight)...).Font("monospace").FontSize(11).SingleLine().Shrink(0)
+							title = title[min(lead+1, len(title)):]
+							shifted := make([]int, 0, len(marks))
+							for _, mark := range marks {
+								if mark > lead {
+									shifted = append(shifted, mark-lead-1)
+								}
 							}
-							if candidate.ShowKind {
-								ui.Text(c, candidate.KindLabel).FontSize(10).TextColor(secondary).Shrink(0)
-							}
-						})
-						if candidate.Subtitle != "" {
-							ui.Text(c, candidate.Subtitle).Padding(0, 0, 0, 19).FontSize(10).TextColor(secondary).SingleLine().Ellipsis("…").MinWidth(0).FillWidth()
+							marks = shifted
+						}
+						ui.RichText(c, navigationSpans(string(title), marks, fg, highlight)...).FontSize(12).SingleLine().Ellipsis("…").MinWidth(0).Shrink(1)
+						ui.Text(c, candidate.Subtitle).FontSize(11).TextColor(secondary).SingleLine().Ellipsis("…").MinWidth(0).Basis(0).Grow(1).Shrink(1)
+						ui.Text(c, candidate.Mark).FontSize(10).TextColor(secondary).Shrink(0)
+						if candidate.Recent {
+							p.icon(c, "recent").TextColor(secondary).Tooltip(frame.Text("最近")).Shrink(0)
+						}
+						if candidate.ShowKind {
+							ui.Text(c, candidate.KindLabel).FontSize(10).TextColor(secondary).Shrink(0)
 						}
 					})
-				}).Height(min(listHeight, 336, max(29, height-200))).FillWidth().Label(frame.Text("跳转候选"))
+				}).Height(visible * navigatorRowHeight).FillWidth().Label(frame.Text("跳转候选"))
 			})
 
 			p.anchor.Track(c, &p.list, list)
@@ -255,11 +266,13 @@ func (r *Runtime) Navigator(c *ui.Context, frame navigationview.Snapshot) Report
 			if n.Selected >= 0 && n.Selected < len(n.Rows) {
 				current = n.Rows[n.Selected]
 			}
-			// Keep the two description lines separate from the keyboard footer.
 			ui.Box(c).Height(1).FillWidth().Background(c.Theme().Border)
-			ui.Column(c.Key("selected-description")).FillWidth().MinWidth(0).Height(36).Shrink(0).Padding(3, 9).Gap(2).Clip().Tooltip(current.Description).Children(func() {
-				ui.Text(c, viewui.MiddleFit(c, current.Summary, min(float32(544), width-32)-20, 11)).FontSize(11).FillWidth().SingleLine().Ellipsis("…").Description(current.Description)
-				ui.Text(c, current.ActionHint).SingleLine().Ellipsis("…").FontSize(11).FillWidth().MinWidth(0).TextColor(c.Theme().TextMuted)
+			hintWidth, _ := c.MeasureText(0, ui.Span{Text: current.ActionHint, Size: 11})
+			inner := min(navigatorWidth, width-32) - 20
+			hintWidth = min(hintWidth+1, inner*.6)
+			ui.Row(c.Key("selected-description")).FillWidth().MinWidth(0).Height(24).Shrink(0).Margin(3, 0, 0, 0).Padding(0, 10).Gap(12).AlignItems(ui.Center).Clip().Tooltip(current.Description).Children(func() {
+				ui.Text(c, current.ActionHint).SingleLine().Ellipsis("…").FontSize(11).Width(hintWidth).Shrink(0)
+				ui.Text(c, viewui.MiddleFit(c, current.Summary, inner-hintWidth-12, 11)).FontSize(11).SingleLine().Ellipsis("…").MinWidth(0).Grow(1).TextColor(c.Theme().TextMuted).Description(current.Description)
 			})
 			if list.Changed() && selectedRow >= 0 && selectedRow < len(n.Rows) {
 				p.action(base, navigationview.Select, "", "", n.Rows[selectedRow].ID, "", "shortcut", false)
@@ -268,7 +281,7 @@ func (r *Runtime) Navigator(c *ui.Context, frame navigationview.Snapshot) Report
 				p.submit = true
 			}
 		}
-		ui.Row(c).FillWidth().Padding(6, 9).Gap(10).Children(func() {
+		ui.Row(c).FillWidth().Padding(3, 10, 7).Gap(10).Children(func() {
 			ui.Text(c, frame.Text("/ 类型 · ↑↓ 选择 · ↵ 打开 · Esc 关闭")).FontSize(10).TextColor(c.Theme().TextMuted).MinWidth(0).Shrink(1).Grow(1).SingleLine().Ellipsis("…")
 			ui.Text(c, n.Context).FontSize(10).TextColor(c.Theme().TextMuted).SingleLine().Ellipsis("…").MinWidth(0).Shrink(1).Tooltip(n.ContextTip)
 			ui.Text(c, n.Count).FontSize(10).TextColor(c.Theme().TextMuted).Shrink(0)

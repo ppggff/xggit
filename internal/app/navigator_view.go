@@ -2,10 +2,12 @@ package app
 
 func navIcon(kind string) string {
 	switch kind {
-	case "repo", "worktree", "page":
+	case "repo":
+		return "folder"
+	case "worktree", "page":
 		return "worktree"
 	case "command":
-		return "recent"
+		return "run"
 	case "blame", "file", "version-files":
 		return "file"
 	default:

@@ -68,7 +68,7 @@ func TestExpandedCommitHighlightsAppliedFilterAndLiveLocate(t *testing.T) {
 		}
 		hits = nil
 		for _, run := range value.Message {
-			if run.Weight == 600 {
+			if run.Background.A != 0 {
 				hits = append(hits, run.Text)
 			}
 		}
