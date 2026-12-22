@@ -34,14 +34,8 @@ func (a *App) historyView(c *ui.Context, s *session, p *page) {
 		a.historyUI = historyui.New()
 	}
 	frame := a.projectHistory(c, s, p)
-	if a.historyMounted != p {
-		a.historyMounted.captureHistoryComponentPose()
-	}
-	a.historyUI.ReleaseScenes([]string{frame.scene})
-	a.historyMounted = p
-	a.historyRendered = true
-	p.historySource = a.historyUI.Source(frame.scene)
-	p.historySourceOwner, p.historySourceScene = p, frame.scene
+	a.historyMount.show(p, frame.scene, (*page).captureHistoryComponentPose, a.historyUI.ReleaseScenes)
+	p.historySource = pageSource[historyui.ReadingSource]{native: a.historyUI.Source(frame.scene), owner: p, scene: frame.scene}
 	bridge, commands := a.bindHistoryCommands(frame)
 	report := a.historyUI.Render(c, frame.model, commands)
 	if err := a.consumeHistoryReport(frame, bridge, report); err != nil {
@@ -56,11 +50,11 @@ func (a *App) historyView(c *ui.Context, s *session, p *page) {
 // Only final primitive pose is overlaid; applied column preferences and
 // business selection always remain the Core-owned values.
 func (p *page) historyComponentPose() (historyui.Report, bool) {
-	if p.historySourceOwner != p {
+	if p.historySource.owner != p {
 		return historyui.Report{}, false
 	}
-	report, ok := p.historySource.Read()
-	if !ok || report.Scene != p.historySourceScene || report.Rows != historyReadingRowsToken(p) || len(p.graph.Rows) == 0 && (p.restore != nil || p.restoreIdentity != nil || p.restoreDetail != nil) {
+	report, ok := p.historySource.native.Read()
+	if !ok || report.Scene != p.historySource.scene || report.Rows != historyReadingRowsToken(p) || len(p.graph.Rows) == 0 && (p.restore != nil || p.restoreIdentity != nil || p.restoreDetail != nil) {
 		return historyui.Report{}, false
 	}
 	if report.Reading.Position.Row < 0 || !validHistoryCoordinate(report.Reading.Position.Offset) || !validHistoryCoordinate(float64(report.Reading.GraphX)) || !validHistoryCoordinate(float64(report.Reading.ConditionX)) || !validHistoryCoordinate(float64(report.Reading.ConditionY)) {

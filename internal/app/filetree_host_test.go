@@ -63,7 +63,7 @@ func TestFileTreeColumnsFactsSaveFailureRetryAndSnapshotInstallation(t *testing.
 	restorePageReading(next, saved.Sessions[0].Pages[0].Reading)
 	restarted := &App{}
 	restarted.restoreTabLayouts(saved.TabLayouts, saved.ActiveRepo, saved.Sessions, saved.SourceReadings)
-	if !reflect.DeepEqual(a.filesColumnsState(p), restarted.filesColumnsState(next)) || next.conditionFocus != "" || next.filesSourceOwner != nil {
+	if !reflect.DeepEqual(a.filesColumnsState(p), restarted.filesColumnsState(next)) || next.conditionFocus != "" || next.filesSource.owner != nil {
 		t.Fatal("restore replay or lost columns")
 	}
 	for _, layout := range []ui.TableLayout{{Order: []string{"", "行数", "状态"}, Widths: map[string]float32{"": 180}}, {Order: []string{"", "Lines", "Status"}, Widths: map[string]float32{"": 180}}} {

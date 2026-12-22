@@ -77,7 +77,7 @@ func (a *App) pruneHistoryRows() {
 					if p.commandInstance != entry.owner.instance {
 						continue
 					}
-					if entry.model.Count() <= historyRowsCacheRows || a.historyMounted == p {
+					if entry.model.Count() <= historyRowsCacheRows || a.historyMount.page == p {
 						return false
 					}
 					return session != active || entry.parkedProjection == 0 || entry.parkedProjection != p.historyProjection.projection ||

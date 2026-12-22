@@ -21,7 +21,7 @@ func (a *App) consumeFileBodyReport(f fileBodyFrame, report filebodyui.Report) e
 	// Discard only its passive report, before registering inputs or consuming
 	// reading delivery. Explicit actions and provisional source folds still fail.
 	loading := f.page != nil && f.page.loadingSnapshot && f.owner != nil && a.current() == f.owner && f.owner.current() != nil && renderedDetailPage(f.owner.current()) == f.page && f.scene == a.fileBodyScene(f.owner, f.page) && f.token == a.fileBodyFrameToken(f.owner, f.page)
-	if (!loading && !a.fileBodyFrameValid(f)) || !f.page.bodySource.Owns(report.Mount) || report.ReadingVersion != f.page.bodyReadingVersion {
+	if (!loading && !a.fileBodyFrameValid(f)) || !f.page.bodySource.native.Owns(report.Mount) || report.ReadingVersion != f.page.bodyReadingVersion {
 		if len(report.Actions) == 0 && len(report.Comments) == 0 && report.DiffSplitPercent == 0 && !(values.TextAvailable && values.Kind == "source" && !reflect.DeepEqual(report.Reading.Code.Folds, f.model.Reading().Code.Folds)) {
 			return nil
 		}
@@ -204,11 +204,7 @@ func (a *App) fileView(c *ui.Context, s *session, p *page) {
 	if a.fileBodyUI == nil {
 		a.fileBodyUI = filebodyui.New()
 	}
-	if a.fileBodyMounted != p {
-		a.fileBodyMounted.captureBodyComponentPose()
-	}
-	a.fileBodyUI.ReleaseScenes([]string{frame.scene})
-	a.fileBodyMounted, a.fileBodyRendered = p, true
+	a.fileBodyMount.show(p, frame.scene, (*page).captureBodyComponentPose, a.fileBodyUI.ReleaseScenes)
 	a.inlineCommentMounts = frame.comments
 	report := a.fileBodyUI.Render(c, frame.model)
 	a.bindFileBodySource(frame)
@@ -220,7 +216,7 @@ func (a *App) fileView(c *ui.Context, s *session, p *page) {
 	}
 
 	if err := a.consumeFileBodyReport(frame, report); err != nil {
-		if p.bodySource.Owns(report.Mount) && a.fileBodyFrameValid(frame) {
+		if p.bodySource.native.Owns(report.Mount) && a.fileBodyFrameValid(frame) {
 			a.fileBodyUI.Reject(frame.scene)
 		}
 		a.error = err.Error()
@@ -236,7 +232,7 @@ func (a *App) fileView(c *ui.Context, s *session, p *page) {
 
 func (a *App) bindFileBodySource(f fileBodyFrame) {
 	p := f.page
-	p.bodySource = a.fileBodyUI.Source(f.scene)
-	p.bodySourceOwner, p.bodySourceScene, p.bodySourceDocument, p.bodySourceModel = p, f.scene, f.document, p.body
+	p.bodySource = pageSource[filebodyui.Source]{native: a.fileBodyUI.Source(f.scene), owner: p, scene: f.scene, document: f.document}
+	p.bodySourceModel = p.body
 	p.bodyRepoLifetime, p.bodyPageLifetime = f.repoLifetime, f.pageLifetime
 }

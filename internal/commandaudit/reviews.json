@@ -802,9 +802,9 @@
       "reason": "Reviewed command dispatcher/predicate/entry adapter; route classification and compatibility limitations are listed in command-boundary-audit-2026-11-07.md."
     },
     "internal/app/workspace_state.go:*App.endWorkspaceFrame": {
-      "digest": "3749513bb61988d16dd3781d9ae0d70ed5a2a7fb0e9e279e2d09cb1c4e544d77",
+      "digest": "eb03087d34ed646a2677c4c6ad1dfb9b6c2111031786c79f8cdaf4c131c8fd74",
       "kind": "lifecycle",
-      "reason": "对本帧隐藏的 Markdown 释放派生位图，原工作区读姿捕获和检查点仍在 UI 线程。"
+      "reason": "对本帧隐藏的 Markdown 释放派生位图，原工作区读姿捕获和检查点仍在 UI 线程。 七个阅读组件经 readingMount 释放本帧未绘制的场景，正文和文件树仅在实际释放时清除附属状态。"
     },
     "internal/app/auxiliary_commands.go:*App.applyAuxiliary": {
       "digest": "87f336cdd63735909986fbb8d77205f21c50b0b360a39a33beac40e4c2812a92",
@@ -7202,7 +7202,7 @@
       "reason": "侧栏投影只克隆可显示的纯值，不携带逐行菜单与动作。快速跳转菜单仍深拷贝。"
     },
     "internal/app/workspace_state.go:*App.beginWorkspaceFrame": {
-      "digest": "7d191e55d6226c4bb8db1b4c872ddf3bba5d506282898851fd689815686da1f6",
+      "digest": "09ec1b41c16a11617f8660a95afe8da1b857de41700063d4578a22dd7cc3be62",
       "kind": "lifecycle",
       "reason": "清除当前帧的组件展示标记，保留上个文档供帧末释放。 工作区帧在页面装配前协调前台固定比较的派生读取；原操作由正式 layout.panel 安装。"
     },
@@ -7432,9 +7432,9 @@
       "reason": "只为标签、本地和远程引用投影图标名，保留引用键、上游关系、菜单及主题颜色。"
     },
     "internal/app/history_reading.go:*App.historyView": {
-      "digest": "2305b242dc181a43a6a2cb1d83fed8df55928dee5d9eb83a9f82f7f0a5c7f1d0",
+      "digest": "22db2ece46ae4b3558cf3751a1493b850b2e54144e81d3a2c2835af38aea9a2b",
       "kind": "execution",
-      "reason": "H15：生产唯一有限project/render/consume装配；UI只得Snapshot及有限Client，不捕获业务闭包，列结果只确认真实应用前缀。 H15布局后快照复核：Core给原page绑定只读scene ReadingSource及self-owner标识，UI仍只接DTO/有限Client；不将page或写回调传入组件。 H15场景释放复核：替换mounted page前先捕获旧组件最终primitive pose，然后释放旧scene；新Source只按新page绑定，不释放仍待layout的当前帧。 比较释放报告与该类型实际已应用的列宽，沿用原生预览的接受与恢复流程。"
+      "reason": "H15：生产唯一有限project/render/consume装配；UI只得Snapshot及有限Client，不捕获业务闭包，列结果只确认真实应用前缀。 H15布局后快照复核：Core给原page绑定只读scene ReadingSource及self-owner标识，UI仍只接DTO/有限Client；不将page或写回调传入组件。 H15场景释放复核：替换mounted page前先捕获旧组件最终primitive pose，然后释放旧scene；新Source只按新page绑定，不释放仍待layout的当前帧。 比较释放报告与该类型实际已应用的列宽，沿用原生预览的接受与恢复流程。 场景切换交给 readingMount，先保存旧页位置再释放；来源、归属和场景一次装入 pageSource。"
     },
     "internal/historycommand/client.go:Bind": {
       "digest": "1d2a22d21c3b46024bb92de8b6abdacb9d7c7b12e48c6897a0dfb551c03cc107",
@@ -7712,7 +7712,7 @@
       "reason": "H15：仅场景字符串，减少重复复制大选择集合。"
     },
     "internal/app/history_reading.go:*page.historyComponentPose": {
-      "digest": "1613dcdcd1665558a63f25ddf59c69618730d66502588579d1c8ddabbbfc95ce",
+      "digest": "ed26d4e6a6626c37bdd0fea27843c939763eada046c9d50d17dd1669e401fabc",
       "kind": "execution",
       "reason": " H15布局后快照：只读Source返回最终primitive pose，验证self-owner/scene/投影/有限位置，空待恢复表拒覆盖；不发布选择/列偏好或用户动作。 H15最终阅读围栏：Source读pose按实际Rows token验证，job代次改变而未换行仍有效，graph替换/instance变化拒旧native位置。"
     },
@@ -7948,8 +7948,8 @@
     },
     "internal/app/filetree_reading.go:*App.filesView": {
       "kind": "execution",
-      "digest": "99af9dcf03174734c55293e12a4be73cdb7ced4004f9025d9274a1c74ebe0996",
-      "reason": "原生文件树切换场景前向旧页归还阅读锚点，按已保存的页状态安装新场景，保留报告过滤。"
+      "digest": "3c641f0bfc5b86dfda5c5cb87cce0708afd2754448c5e1b893d93b1e1f56fa35",
+      "reason": "原生文件树切换场景前向旧页归还阅读锚点，按已保存的页状态安装新场景，保留报告过滤。 场景切换交给 readingMount，先保存旧页位置再释放；来源、归属和场景一次装入 pageSource。同一页换场景时先单独保存位置，保留原有行为。"
     },
     "internal/app/filetree_reading.go:*page.captureFilesComponentPose": {
       "digest": "faf0e1a217bb34c8a361d651dd2e7dad9e2cd8d50c8f52d869e8cdeee105f0df",
@@ -7962,7 +7962,7 @@
       "reason": "H16：读取本实例/本代组件最终pose，或保留已安装标量。 文件树页接收和恢复值类型行锚点；恢复不触发选行。"
     },
     "internal/app/filetree_reading.go:*page.filesComponentPose": {
-      "digest": "1426d72d3df3b1aaac439956d160da69186c3adefeba90533c70c8c47888fbba",
+      "digest": "2918882a20180fff1616eb8322f8cad7ff567c029835c394497dff99f2fc22c7",
       "kind": "execution",
       "reason": "H16：自owner/scene/实际flattened数据及展开版本/恢复/坐标围栏，拷贝page不能借原native状态。 H16终审：最终primitive读取在roots空且restoreReading待安装时拒绝native零位置，原行80/anchor在metadata加载后仍直接恢复。"
     },
@@ -8377,14 +8377,14 @@
       "reason": "兼容已有调用者的严格读取和大小上限，经同一载荷缓存及文档准备路径生成值。"
     },
     "internal/app/filebody_host.go:*App.consumeFileBodyReport": {
-      "digest": "87781d15af53d5c66f8d304fb1c5cf118d36042402ef100f70800659da146db6",
+      "digest": "4e52316264f093f921f0f077ee7312f61cb251f81b5e05f5bd61166aedc4f210",
       "kind": "command-entry",
       "reason": "旧挂载的被动错误与滚动先按挂载、正文及阅读版本过滤。有效报告继续沿原命令入口提交。 快照必须与当前展示对象和阅读代次一致，只允许报告可见渲染错误，随后在注册输入或执行业务前返回。 Diff 调宽携带原场景、文档及挂载，复核可用的双栏投影后进入 layout.resize；快照和旧报告不能改动布局。"
     },
     "internal/app/filebody_host.go:*App.fileView": {
-      "digest": "a01376292c510ce11e579bc3006a3011fe0a03a01f32a3a883c7cb1a6bf026d9",
+      "digest": "5960c93f265b70d3fa760011f5893b19f812708b61daa7b9e10a94f19e6d5052",
       "kind": "command-entry",
-      "reason": "渲染后绑定实际创建的阅读器。拒绝旧回报时仅当前有效挂载可以撤销原生临时变化。"
+      "reason": "渲染后绑定实际创建的阅读器。拒绝旧回报时仅当前有效挂载可以撤销原生临时变化。 场景切换交给 readingMount，来源仍在渲染后由 bindFileBodySource 绑定。"
     },
     "internal/app/filebody_projection.go:*App.fileBodyDocumentIdentity": {
       "digest": "7492d09dd0cb2d711a21f43595d0662ff448d2040edd59959dd4bc1179c808ca",
@@ -8432,7 +8432,7 @@
       "reason": "H17: Strips component scroll/origin geometry from semantic reader facts and records the actual applied Find/GoTo state and line count."
     },
     "internal/app/filebody_reading.go:*App.capturePageBodyReading": {
-      "digest": "069477201cdbac2acd8e5f6228498593244ec7eeffd3aeb320477b15e615eac3",
+      "digest": "8b2e08c50fc1847ef7d013fa086fbe39268b92711abc408fd990befc3cffb89e",
       "kind": "lifecycle",
       "reason": "仅对有效挂载校验场景和采集姿态，后台显式命令使用本页已保存状态。"
     },
@@ -8447,7 +8447,7 @@
       "reason": "读取原挂载的单份快照并交给有限的阅读位置安装入口。"
     },
     "internal/app/filebody_reading.go:*page.fileBodyComponentPose": {
-      "digest": "c09e10a830b85e5a9d3b4c4087277b9110d8eb105c14f1f8ef336423e5e4e7f9",
+      "digest": "3a987267d96f20c7f11ee10db3e36a3ee5b3acd6e84d463b2bd27518b0b6622c",
       "kind": "lifecycle",
       "reason": "只从连续有效的原生句柄读取一次，交由页校验其文档与姿态。"
     },
@@ -9057,9 +9057,9 @@
       "reason": "H18: Pure validation requires original Blame page and optional layout token; delegates bounded column algorithm without new execution layer. 按原页准入并验证当前共享布局令牌，只构建已校验的 Blame 列候选。"
     },
     "internal/app/blame_host.go:*App.blameView": {
-      "digest": "ffeceac720307382554aa852abb462f530177999a0b14cfa787201619f8fec7b",
+      "digest": "3ab7947b9e89717e0222224b4a9bc2eed8585bab3d0206d3538938d0925cd72d",
       "kind": "execution",
-      "reason": "H18: Assembly projects immutable Blame, mounts UI-owned list, archives old bounded pose and maps a finite report; no native table or business mutation callback. Binds host diagnostic clipboard service for the formal copy handler; no service capability is passed to blameui."
+      "reason": "H18: Assembly projects immutable Blame, mounts UI-owned list, archives old bounded pose and maps a finite report; no native table or business mutation callback. Binds host diagnostic clipboard service for the formal copy handler; no service capability is passed to blameui. 场景切换交给 readingMount，先保存旧页位置再释放；来源、归属、场景和文档一次装入 pageSource。"
     },
     "internal/app/blame_host.go:*App.consumeBlameReport": {
       "digest": "b6f6158854497884853db9b7233e5d78d27bbc6ef919dd929a717385622630a6",
@@ -9097,7 +9097,7 @@
       "reason": "H18: Dedup includes original OID and identity role, preserving actual clipboard target even for equal names across commits."
     },
     "internal/app/blame_reading.go:*page.blameComponentPose": {
-      "digest": "375630eb30f69ee1bfbe0e5aa810cd5b3f6d934a68751a15119a9c202891e96e",
+      "digest": "69b73e3a06fff8e4bee64a217291409e5451fc67c207d200995ec585262016a6",
       "kind": "execution",
       "reason": "H18: Finite posture port verifies source owner, scene, current result identity, accepted reading revision, ready state and finite coordinates; pending reveal requires actual paint ack."
     },
@@ -9432,7 +9432,7 @@
       "reason": "H19：派生已有result/rev/row/path/job/ready身份，仅用于上下文native姿态失效，不另建同步计数。"
     },
     "internal/app/search_component_reading.go:*page.searchComponentPose": {
-      "digest": "462c39c692b844ad214abc7924a5895adcebc28b54c83f932d2c45976cb4710a",
+      "digest": "24bfc7e74ad0a925df4b9d279c06ee4cf4c473a7f76a584a35ee8a79472de950",
       "kind": "execution",
       "reason": "H19：原page Source/scene/document/ReadingVersion及有限坐标校验；未消费reveal拒归档旧姿态。"
     },
@@ -9507,9 +9507,9 @@
       "reason": "H23：原Search字段/scene/已接受读取守卫保持，原生输入姿态交UI，不触发query提交。 先验证搜索控件所在的原页、文档和挂载，再交接输入、读取位置及语义意图。 原页面及结果身份照旧校验，列宽和分隔提交沿正式命令更新共享布局。"
     },
     "internal/app/search_host.go:*App.matchesView": {
-      "digest": "de10db50b8b6a7b6c75937131d5900a7a61e24470f32a36ae9582a2154fb11bd",
+      "digest": "d993d685e5df9485809a6de79a252f607be681303f17ab3bf64cd7d61ad47509",
       "kind": "command-entry",
-      "reason": "H23：旧search-context Core focus闭包删除；typed UI场景注册与当前页目标匹配后由global registry消费，Grep/Blob生命周期保持。"
+      "reason": "H23：旧search-context Core focus闭包删除；typed UI场景注册与当前页目标匹配后由global registry消费，Grep/Blob生命周期保持。 场景切换交给 readingMount，先保存旧页位置再释放；来源、归属、场景和文档一次装入 pageSource。"
     },
     "internal/app/search_projection.go:*App.searchScene": {
       "digest": "d9c7fa7b24d277c3d62d660a860d124491019fe68686fd1674f7d19804fad0c1",
@@ -9947,7 +9947,7 @@
       "reason": "H20：复用固定object/name与原historyJob代次定义数据文档，不冒充阅读安装版本。"
     },
     "internal/app/tag_component_reading.go:*page.tagReadingValue": {
-      "digest": "480d7b1db1cd8ab8d96597a83ee9c2bf6dab751c5a6b6dd8489b50fd22cfaf4c",
+      "digest": "b836a02dacd49f2a5a1cb9ee05eac984107e87c34fe2a8bc10a91a939f48aeec",
       "kind": "execution",
       "reason": "H20：原self-owner/scene/document/单ReadingVersion及finite坐标共同限定pose，旧组件不能覆盖新快照位置。"
     },
@@ -9977,9 +9977,9 @@
       "reason": "H20：原当前owner/page/guard/scene/document/Token验证后才转已知正式命令；姿态只有限归档。"
     },
     "internal/app/tag_host.go:*App.tagView": {
-      "digest": "8aa80cb4ed76e8294cd9e3263b80373cb1d0ab77c711d16d87dac7214ee43c09",
+      "digest": "8a6c84a359206a4ea1b3b17ee80409103c331b854b33d1b70aca8e7639a1a4f3",
       "kind": "execution",
-      "reason": "H20：整个Tag UI在独立包；旧scene先归档再释放，Source仅有限pose，无旧App renderer。"
+      "reason": "H20：整个Tag UI在独立包；旧scene先归档再释放，Source仅有限pose，无旧App renderer。 场景切换交给 readingMount，先保存旧页位置再释放；来源、归属、场景和文档一次装入 pageSource。"
     },
     "internal/app/tag_read_result.go:*App.prepareTagRead": {
       "digest": "fe980cb29e2e48c46ab03b5e79788aecd79b60fed85319561a093e4749831e1d",
@@ -10177,7 +10177,7 @@
       "reason": "H21：固定已接受Commit值确定info文档；不混入原生坐标、运行命令或新计数器。 比较详情以两个已显示端点及其文档值作为阅读身份，交换后原详情滚动报告失效。"
     },
     "internal/app/detail_component_reading.go:*page.infoReadingValue": {
-      "digest": "36b7aa9022a8e836b9f2fb0416da044f0ec4874b180c8c651329dba1d0db3f50",
+      "digest": "0d115e94d07c5f3cf07e8120d551f1d5f669bb819e54b1eca4ec98cbc08b1ccc",
       "kind": "execution",
       "reason": "H21：self-owner/原scene/文档/安装版及有限坐标全部匹配才读取最终pose；否则保留已安装标量。"
     },
@@ -10187,7 +10187,7 @@
       "reason": "H21：只归档当前已接受文档的最终X/Y，不执行动作或回写原生ScrollState。"
     },
     "internal/app/detail_component_reading.go:*page.archiveDisplayedInfoPose": {
-      "digest": "c30208d238225e5d636ce72aa3d9d0516d9743c67e048e9e3d553bea9ccf0038",
+      "digest": "b219db85fb530c2b021fbcdc2302ca676bd64acf3fb2a7629a7603a7d9211303",
       "kind": "execution",
       "reason": "H21：目标已切但旧快照仍显示时，严格按原source self-owner/scene/文档/同安装版回收至原display快照；不把旧pose写给新live提交。"
     },
@@ -10228,8 +10228,8 @@
     },
     "internal/app/detail_host.go:*App.detailView": {
       "kind": "component",
-      "digest": "880faa8f912af7b854202db3b7b977ab67e7fccbb98a7317f3af4e1354597e90",
-      "reason": "详情从本帧投影直接挂载评论，不二次读取或改变草稿。原生插槽仍限当帧，文件与正文共用等待状态。 空变更只挂载详情组件的提示，文件树和正文使用同一空态判断，原有命令消费点不变。"
+      "digest": "d15af3cbed78f016b03439e5a873288b33f6965d6a50acd4c8f2bf05d83894d6",
+      "reason": "详情从本帧投影直接挂载评论，不二次读取或改变草稿。原生插槽仍限当帧，文件与正文共用等待状态。 空变更只挂载详情组件的提示，文件树和正文使用同一空态判断，原有命令消费点不变。 场景切换交给 readingMount，先保存旧页位置再释放；来源、归属、场景和文档一次装入 pageSource。挂载对象仍是实际显示的详情页。"
     },
     "internal/app/page_restore_read.go:*App.maintainPageRestores": {
       "digest": "7f778cd5b2f1d6ad4170da665fc4c11a7998c62f70029ecade4f761dbd2a52c1",
@@ -12137,7 +12137,7 @@
       "reason": "Indexes location-only worktree and scope as part of the displayed discussion identity without conflating fixed or legacy targets."
     },
     "internal/app/collaboration_handoff.go:*App.captureCollaborationInput": {
-      "digest": "f6523171a128bdfcfda72ad6e4c3533f11f8123ef186ea2959192f64fdfe4028",
+      "digest": "b4a058afd468168f376897073d9764d84c0b22f81be2ab310d6124f58aa62d5e",
       "kind": "component",
       "reason": "将当前原生文本观测按场景匹配原宿主，验证导航代次和文档后还原原草稿请求。"
     },
@@ -12367,12 +12367,12 @@
       "reason": "只读取显式路径缺少的祖先目录，拒绝目录和无效路径，不选择其它条目。"
     },
     "internal/app/filebody_host.go:*App.bindFileBodySource": {
-      "digest": "81352be27a8e2c2915f2dbd2d806d57fb1541cb5306d9b31dfa8c6cc2ad02049",
+      "digest": "8e629cbba64b731734f219805b1b978892087d06fc60f302e22d5d8baa3099e9",
       "kind": "execution",
       "reason": "只把渲染出的阅读器句柄和投影时捕获的两级前台寿命装回原页。"
     },
     "internal/app/filebody_reading.go:*page.acceptsBodyPose": {
-      "digest": "5739a5d0a9b2404fde913d885e1fd7e0b146ef2eec9d66deaabe3be3f7bbe106",
+      "digest": "f3b022a622053d41a80146d9c6e11bdad1303a7c4ed8b1cedef07f766ddab946",
       "kind": "execution",
       "reason": "检查原页、文档模型、前台寿命、运行期阅读器、阅读版次及有限坐标。"
     },

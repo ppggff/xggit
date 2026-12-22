@@ -347,7 +347,7 @@ func TestFileBodyCompareWorkingMountLifetime(t *testing.T) {
 			if err := a.consumeFileBodyReport(frame, failed); err == nil || err.Error() != failed.Error {
 				t.Fatal("lost current renderer error", err)
 			}
-			staleFrame, stale, oldSource := frame, report, working.bodySource
+			staleFrame, stale, oldSource := frame, report, working.bodySource.native
 			readRun(t, a, wait, "page.activate", uiCommandArgs{Page: compare.id})
 			if _, ok := working.fileBodyComponentPose(); ok {
 				t.Fatal("background page still reads previous mount")
@@ -376,7 +376,7 @@ func TestFileBodyCompareWorkingMountLifetime(t *testing.T) {
 				t.Fatal("old semantic action dispatched")
 			}
 			// A hidden/recreated surface can have the same logical scene and document.
-			staleFrame, stale, oldSource = frame, report, working.bodySource
+			staleFrame, stale, oldSource = frame, report, working.bodySource.native
 			a.fileBodyUI.ReleaseScenes(nil)
 			tester.Frame()
 			if _, ok := oldSource.Read(); ok || report.Mount == stale.Mount {
@@ -467,7 +467,7 @@ func TestCurrentRendererFailureDelivery(t *testing.T) {
 		if got.Error == "" {
 			t.Fatal("missing real renderer failure")
 		}
-		if !a.fileBodyFrameValid(f) || !p.bodySource.Owns(got.Mount) {
+		if !a.fileBodyFrameValid(f) || !p.bodySource.native.Owns(got.Mount) {
 			t.Fatal("frame not current")
 		}
 		accepted = a.consumeFileBodyReport(f, got)

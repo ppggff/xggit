@@ -87,7 +87,7 @@ func (a *App) captureCollaborationInput(s *session, p *page) (collaborationInput
 	mount := a.collaborationInputMount
 	input, ok := a.collaborationUI.ReadInput()
 	if !ok || input.Scene != mount.scene || !mount.live(a) {
-		if a.fileBodyMounted != p || a.fileBodyUI == nil {
+		if a.fileBodyMount.page != p || a.fileBodyUI == nil {
 			return collaborationInput{}, false
 		}
 		input, ok = a.fileBodyUI.ReadCommentInput(a.fileBodyScene(s, p))

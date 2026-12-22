@@ -165,17 +165,13 @@ type App struct {
 	inlineCommentMounts                              map[string]collaborationMount
 	collaborationInputRendered                       bool
 	searchUI                                         *searchui.Runtime
-	searchMounted                                    *page
-	searchRendered                                   bool
+	searchMount                                      readingMount
 	blameUI                                          *blameui.Runtime
-	blameMounted                                     *page
-	blameRendered                                    bool
+	blameMount                                       readingMount
 	fileBodyUI                                       *filebodyui.Runtime
-	fileBodyMounted                                  *page
-	fileBodyRendered                                 bool
+	fileBodyMount                                    readingMount
 	fileTreeUI                                       *filetreeui.Runtime
-	fileTreeMounted                                  *page
-	fileTreeRendered                                 bool
+	fileTreeMount                                    readingMount
 	historyReportKey                                 string
 	navigationFilePickerScene                        string
 	navigationSidebarRows                            sidebarFrameRows
@@ -183,8 +179,7 @@ type App struct {
 	historyUI                                        *historyui.Runtime
 	historyRows                                      historyRowsCache
 	fileTreeRows                                     fileTreeRowsProjection
-	historyMounted                                   *page
-	historyRendered                                  bool
+	historyMount                                     readingMount
 	navigationSidebarScene, navigationNavigatorScene string
 	commandUI                                        *commandui.Runtime
 	operationsUI                                     *operationsui.Runtime
@@ -234,11 +229,9 @@ type App struct {
 	clipboardGeneration                              uint64
 	messageSession                                   uint64
 	pageUI                                           *pageui.Runtime
-	tagMounted                                       *page
-	tagRendered                                      bool
+	tagMount                                         readingMount
 	detailUI                                         *detailui.Runtime
-	detailMounted                                    *page
-	detailRendered                                   bool
+	detailMount                                      readingMount
 	numberDrafts                                     map[string]*viewstate.NumberInput
 	resume                                           *workspaceRuntime
 	actions                                          *operation.Store
@@ -372,14 +365,10 @@ type page struct {
 	bodyDocumentVersion                      uint64
 	bodyReadingVersion                       uint64
 	bodyDelivery                             filebodyview.Delivery
-	bodySource                               filebodyui.Source
+	bodySource                               pageSource[filebodyui.Source]
 	bodyRepoLifetime, bodyPageLifetime       workspacenav.Lifetime
-	bodySourceOwner                          *page
 	bodySourceModel                          *filereading.Model
-	bodySourceScene, bodySourceDocument      string
-	filesSource                              filetreeui.ReadingSource
-	filesSourceOwner                         *page
-	filesSourceScene                         string
+	filesSource                              pageSource[filetreeui.ReadingSource]
 	filesPosition                            stdwidgets.ListPosition
 	filesAnchor                              string
 	filesPositionKnown                       bool
@@ -393,9 +382,7 @@ type page struct {
 	comparisonFileHistory                    bool
 	comparisonHistory                        *comparisonHistoryResult
 	filesReadingVersion, filesRevealSerial   uint64
-	historySource                            historyui.ReadingSource
-	historySourceOwner                       *page
-	historySourceScene                       string
+	historySource                            pageSource[historyui.ReadingSource]
 	primaryReady                             bool // Actual primary history/blame data, including a valid empty result; runtime only.
 	filesViewVersion                         uint64
 	openDirs                                 directoryExpansion
@@ -409,9 +396,7 @@ type page struct {
 	imageX, imageY                           float32
 	infoX, infoY                             float32
 	infoReadingVersion                       uint64
-	infoSource                               detailui.Source
-	infoSourceOwner                          *page
-	infoSourceScene, infoSourceDocument      string
+	infoSource                               pageSource[detailui.Source]
 	restoreSearch                            *savedPage
 	inputsRestored                           bool
 	id                                       string
@@ -463,57 +448,51 @@ type page struct {
 	fileMap                                  map[string]gitread.File
 	fileFilter                               string
 
-	raw                                     []byte
-	module                                  *gitread.SubmoduleInfo
-	tag                                     *gitread.TagInfo
-	tagX, tagY                              float32
-	tagReadingVersion                       uint64
-	tagSource                               pageui.Source
-	tagSourceOwner                          *page
-	tagSourceScene, tagSourceDocument       string
-	largeFile                               bool
-	fileSize                                int64
-	diffSize                                int64
-	markdownInstance                        uint64
-	md                                      *markdownui.Runtime
-	previewResources                        *previewexec.Lifetime
-	previewResourceError                    string
-	toc                                     *markdownTOC
-	diagramModes                            map[string]string
-	message                                 string
-	blameTokens                             [][]editor.Token
-	blame                                   []gitread.BlameLine
-	blameDocument                           blameview.Document
-	blamePosition                           stdwidgets.ListPosition
-	blameReadingVersion                     uint64
-	blameDelivery                           blameview.Delivery
-	blameSource                             blameui.Source
-	blameSourceOwner                        *page
-	blameSourceScene, blameSourceDocument   string
-	blameRow                                int
-	resultIdentity                          resultProjectionIdentity
-	searchDocument                          searchview.Document
-	searchPosition                          stdwidgets.ListPosition
-	searchContextX, searchContextY          float32
-	searchReadingVersion                    uint64
-	searchDelivery                          searchview.Delivery
-	searchSource                            searchui.Source
-	searchSourceOwner                       *page
-	searchSourceScene, searchSourceDocument string
-	searchReading                           searchReading
-	matches                                 []gitread.Match
-	matchRow                                int
-	matchSelected                           resultSelected
-	searchSubset                            []searchread.Target
-	searchAdvance                           bool
-	recordSearch                            bool
-	recordHistoryVisit                      bool // explicit new revision-page read; never persisted
-	searchRecords                           searchRecordPanel
-	artifactKind                            string
-	artifactName                            string
-	compareA, compareB                      string
-	pendingComment                          *collaboration.Anchor
-	pendingLine                             int
+	raw                            []byte
+	module                         *gitread.SubmoduleInfo
+	tag                            *gitread.TagInfo
+	tagX, tagY                     float32
+	tagReadingVersion              uint64
+	tagSource                      pageSource[pageui.Source]
+	largeFile                      bool
+	fileSize                       int64
+	diffSize                       int64
+	markdownInstance               uint64
+	md                             *markdownui.Runtime
+	previewResources               *previewexec.Lifetime
+	previewResourceError           string
+	toc                            *markdownTOC
+	diagramModes                   map[string]string
+	message                        string
+	blameTokens                    [][]editor.Token
+	blame                          []gitread.BlameLine
+	blameDocument                  blameview.Document
+	blamePosition                  stdwidgets.ListPosition
+	blameReadingVersion            uint64
+	blameDelivery                  blameview.Delivery
+	blameSource                    pageSource[blameui.Source]
+	blameRow                       int
+	resultIdentity                 resultProjectionIdentity
+	searchDocument                 searchview.Document
+	searchPosition                 stdwidgets.ListPosition
+	searchContextX, searchContextY float32
+	searchReadingVersion           uint64
+	searchDelivery                 searchview.Delivery
+	searchSource                   pageSource[searchui.Source]
+	searchReading                  searchReading
+	matches                        []gitread.Match
+	matchRow                       int
+	matchSelected                  resultSelected
+	searchSubset                   []searchread.Target
+	searchAdvance                  bool
+	recordSearch                   bool
+	recordHistoryVisit             bool // explicit new revision-page read; never persisted
+	searchRecords                  searchRecordPanel
+	artifactKind                   string
+	artifactName                   string
+	compareA, compareB             string
+	pendingComment                 *collaboration.Anchor
+	pendingLine                    int
 }
 
 func newPage(r *gitread.Repo, title, kind string) *page {

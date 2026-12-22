@@ -470,7 +470,7 @@ func objectViewportRows(p *page, side string) []int {
 	if _, ok := p.fileBodyComponentPose(); !ok {
 		return nil
 	}
-	rows := p.bodySource.ViewportRows(side, automation.CLISourceLines+1)
+	rows := p.bodySource.native.ViewportRows(side, automation.CLISourceLines+1)
 	var coords []int
 	if side != "source" {
 		coords = filebodyview.CommentLines(p.bodyDocumentValue(), side == "old")

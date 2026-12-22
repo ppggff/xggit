@@ -242,12 +242,12 @@ func TestHistoryRowsCacheLimitsAndPrunesOwners(t *testing.T) {
 		t.Fatal("retained pages must fit the total row budget")
 	}
 	appendEntry(owner, historyRowsCacheRows+1)
-	a.historyMounted = p
+	a.historyMount.page = p
 	a.pruneHistoryRows()
 	if len(a.historyRows.entries) != 1 {
 		t.Fatal("oversized current history should still reuse its own frames")
 	}
-	a.historyMounted = nil
+	a.historyMount.page = nil
 	a.pruneHistoryRows()
 	if len(a.historyRows.entries) != 0 {
 		t.Fatal("oversized history must be released when unmounted")

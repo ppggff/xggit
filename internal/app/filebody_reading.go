@@ -36,12 +36,12 @@ func (p *page) fileBodyComponentPose() (filebodyui.Report, bool) {
 	if p == nil || !p.bodyRepoLifetime.Current() || !p.bodyPageLifetime.Current() {
 		return filebodyui.Report{}, false
 	}
-	report, ok := p.bodySource.Read()
+	report, ok := p.bodySource.native.Read()
 	return report, ok && p.acceptsBodyPose(report)
 }
 
 func (p *page) acceptsBodyPose(report filebodyui.Report) bool {
-	if p.bodySourceOwner != p || p.bodySourceModel != p.body || !p.bodyRepoLifetime.Current() || !p.bodyPageLifetime.Current() || !p.bodySource.Owns(report.Mount) || report.Scene != p.bodySourceScene || report.DocumentID != p.bodySourceDocument || report.ReadingVersion != p.bodyReadingVersion {
+	if p.bodySource.owner != p || p.bodySourceModel != p.body || !p.bodyRepoLifetime.Current() || !p.bodyPageLifetime.Current() || !p.bodySource.native.Owns(report.Mount) || report.Scene != p.bodySource.scene || report.DocumentID != p.bodySource.document || report.ReadingVersion != p.bodyReadingVersion {
 		return false
 	}
 	if p.hasSource() && !validFileBodyPose(report.Reading.Code, bodyLength(p, "source")) {
@@ -95,7 +95,7 @@ func (a *App) capturePageBodyReading(args uiCommandArgs) error {
 	if err != nil {
 		return err
 	}
-	if p.bodySourceOwner == p && p.bodyRepoLifetime.Current() && p.bodyPageLifetime.Current() && p.bodySourceScene != a.fileBodyScene(owner, p) {
+	if p.bodySource.owner == p && p.bodyRepoLifetime.Current() && p.bodyPageLifetime.Current() && p.bodySource.scene != a.fileBodyScene(owner, p) {
 		return fmt.Errorf("文件正文阅读实例已变化")
 	}
 	p.captureBodyComponentPose()

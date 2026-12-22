@@ -59,7 +59,7 @@ func blameHostSource(r *Report, rel string, file *ast.File) {
 			"blameReadCurrent":   {"plan.resources.binding == nil", "plan.guard.matches(a.liveOpenPageGuard(plan.owner, p))", "sameReadRepository(p.repo, plan.repo)", "p.sourceRev == plan.revision", "p.currentPath == plan.path", "p.historyJob.seq == plan.generation", "a.commands.active == plan.execution", "a.commands.activeTask == plan.task", "a.taskBinding == plan.resources.binding"},
 			"publishBlameResult": {"!a.blameReadCurrent(plan)", "plan.task.kernel.commit", "selected.Reading = &pageReading{Blame: p.blameViewport()}", "installBlameData"},
 			"loadBlame":          {"e.lifecycle == nil", "p.captureBlameComponentPose()", "a.repositoryTaskResources", "a.runTask", "plan.repo.Blame", "a.publishBlameResult", "plan.generation, plan.task = p.historyJob.seq, p.historyJob.command"},
-			"blameComponentPose": {"p.blameSourceOwner != p", "p.blameSource.Read()", "report.Scene != p.blameSourceScene", "report.DocumentID != resultProjectionToken(p)", "report.ReadingVersion != p.blameReadingVersion", "validHistoryCoordinate", "report.DeliveryConsumed != p.blameDelivery.Version"},
+			"blameComponentPose": {"p.blameSource.owner != p", "p.blameSource.native.Read()", "report.Scene != p.blameSource.scene", "report.DocumentID != resultProjectionToken(p)", "report.ReadingVersion != p.blameReadingVersion", "validHistoryCoordinate", "report.DeliveryConsumed != p.blameDelivery.Version"},
 		}
 		for _, guard := range required[fn.Name.Name] {
 			if !strings.Contains(nodePublicationText(fn.Body), guard) {

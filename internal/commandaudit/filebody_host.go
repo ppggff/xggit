@@ -79,10 +79,10 @@ func fileBodyHostSource(r *Report, rel string, file *ast.File) {
 		}
 		if strings.HasPrefix(rel, "internal/app/filebody_") {
 			required := map[string][]string{
-				"consumeFileBodyReport":   {"report.Token != f.token", "!f.page.bodySource.Owns(report.Mount)", "!f.page.acceptsBodyPose(report)", "report.Scene != f.scene", "report.DocumentID != f.document", "!a.fileBodyFrameValid(f)", "action.Token != original", "f.requests[action.Key]", "a.ExecuteUICommand"},
+				"consumeFileBodyReport":   {"report.Token != f.token", "!f.page.bodySource.native.Owns(report.Mount)", "!f.page.acceptsBodyPose(report)", "report.Scene != f.scene", "report.DocumentID != f.document", "!a.fileBodyFrameValid(f)", "action.Token != original", "f.requests[action.Key]", "a.ExecuteUICommand"},
 				"bindFileBodySource":      {"f.repoLifetime, f.pageLifetime", "a.fileBodyUI.Source(f.scene)"},
-				"fileBodyComponentPose":   {"p.bodySource.Read()", "p.acceptsBodyPose(report)"},
-				"acceptsBodyPose":         {"p.bodySourceOwner != p", "p.bodySourceModel != p.body", "!p.bodyRepoLifetime.Current()", "!p.bodyPageLifetime.Current()", "!p.bodySource.Owns(report.Mount)", "report.Scene != p.bodySourceScene", "report.DocumentID != p.bodySourceDocument", "report.ReadingVersion != p.bodyReadingVersion", "validFileBodyPose"},
+				"fileBodyComponentPose":   {"p.bodySource.native.Read()", "p.acceptsBodyPose(report)"},
+				"acceptsBodyPose":         {"p.bodySource.owner != p", "p.bodySourceModel != p.body", "!p.bodyRepoLifetime.Current()", "!p.bodyPageLifetime.Current()", "!p.bodySource.native.Owns(report.Mount)", "report.Scene != p.bodySource.scene", "report.DocumentID != p.bodySource.document", "report.ReadingVersion != p.bodyReadingVersion", "validFileBodyPose"},
 				"fileBodyReadCurrent":     {"plan.resources.binding == nil", "plan.guard.matches(a.liveOpenPageGuard(plan.owner, p))", "sameReadComparison(p.repo, plan.repo, plan.comparison, plan.scope)", "fileBodyPoseKey(p) == plan.sourceKey", "p.fileJob.seq == plan.generation", "a.commands.active == plan.execution", "a.commands.activeTask == plan.task", "a.taskBinding == plan.resources.binding"},
 				"publishCommandFileBody":  {"!a.fileBodyReadCurrent(plan)", "plan.execution == nil", "plan.task == nil", "!fileBodyResultMatches(plan, result)", "plan.task.kernel.commit"},
 				"readSnapshotFileBody":    {"origin.execution != nil", "origin.task != nil", "!a.pageRestoreContinuationCurrent(origin)", "plan.snapshot, plan.resources = origin.snapshot, origin.resources"},
@@ -95,7 +95,7 @@ func fileBodyHostSource(r *Report, rel string, file *ast.File) {
 			}
 		}
 		if rel == "internal/app/filebody_host.go" && fn.Name.Name == "consumeFileBodyReport" {
-			guard := strings.Index(body, "!f.page.bodySource.Owns(report.Mount)")
+			guard := strings.Index(body, "!f.page.bodySource.native.Owns(report.Mount)")
 			for _, effect := range []string{"a.registerNativeInput(", "a.keyboardUI.RegisterOverlay(", "f.page.installBodyComponentPose("} {
 				at := strings.Index(body, effect)
 				if at >= 0 && (guard < 0 || at < guard) {

@@ -493,17 +493,12 @@ func (a *App) detailView(c *ui.Context, s *session, p *page) {
 	}
 	p.archiveDisplayedInfoPose(p.detailSnapshot)
 	f := a.projectDetail(c, s, p, true)
-	if f.display != p && (a.fileBodyMounted == p || a.fileTreeMounted == p) {
+	if f.display != p && (a.fileBodyMount.page == p || a.fileTreeMount.page == p) {
 		p.archiveDisplayedFilePose(f.display)
 	}
 	v := f.model.Values()
-	if a.detailMounted != f.display {
-		a.detailMounted.captureInfoComponentPose()
-	}
-	a.detailUI.Release([]string{v.Scene})
-	a.detailMounted, a.detailRendered = f.display, true
-	f.display.infoSource = a.detailUI.Source(v.Scene)
-	f.display.infoSourceOwner, f.display.infoSourceScene, f.display.infoSourceDocument = f.display, v.Scene, v.DocumentID
+	a.detailMount.show(f.display, v.Scene, (*page).captureInfoComponentPose, a.detailUI.Release)
+	f.display.infoSource = pageSource[detailui.Source]{native: a.detailUI.Source(v.Scene), owner: f.display, scene: v.Scene, document: v.DocumentID}
 	slots, report := a.detailUI.RenderDetail(c, f.model)
 	if v.CommentsOpen {
 		slots.Comments.Children(func() { a.renderCollaborationModel(c, s, p, f.comments) })

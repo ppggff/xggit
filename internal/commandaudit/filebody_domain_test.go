@@ -10,7 +10,7 @@ import (
 func TestFileBodyDomainAndHostRejectRetainedAuthorityAndSnapshotReplay(t *testing.T) {
 	for _, tc := range []struct{ path, source, want string }{
 		{"internal/app/filebody_reading.go", `func(p *page)acceptsBodyPose(report Report)bool{return true}`, "source or result guard missing"},
-		{"internal/app/filebody_host.go", `func(a *App)consumeFileBodyReport(f Frame, report Report){a.registerNativeInput(input.Key,input.Element);if !f.page.bodySource.Owns(report.Mount){return}}`, "registers input or reading before mount validation"},
+		{"internal/app/filebody_host.go", `func(a *App)consumeFileBodyReport(f Frame, report Report){a.registerNativeInput(input.Key,input.Element);if !f.page.bodySource.native.Owns(report.Mount){return}}`, "registers input or reading before mount validation"},
 		{"internal/app/other.go", `func(p *page)writePose(r Report){p.installBodyComponentPose(r)}`, "result capability escapes concrete owner"},
 		{"internal/readingcontrol/helper.go", `import "github.com/egoist/mygo/ui/editor";type Text struct{state *editor.State}`, "retains native component state"},
 		{"internal/readingcontrol/helper.go", `import "github.com/egoist/mygo/ui/editor";type Text struct{reading editor.ReadingState}`, "text index retains reading or native authority"},

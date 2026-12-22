@@ -72,7 +72,7 @@ func TestBlameColumnsFactsSaveFailureRetryAndSnapshotInstallation(t *testing.T) 
 	restorePageReading(next, saved.Sessions[0].Pages[1].Reading)
 	restarted := &App{}
 	restarted.restoreTabLayouts(saved.TabLayouts, saved.ActiveRepo, saved.Sessions, saved.SourceReadings)
-	if !reflect.DeepEqual(a.blameColumnsState(p), restarted.blameColumnsState(next)) || next.blameDelivery.Version != 0 || next.blameSourceOwner != nil {
+	if !reflect.DeepEqual(a.blameColumnsState(p), restarted.blameColumnsState(next)) || next.blameDelivery.Version != 0 || next.blameSource.owner != nil {
 		t.Fatal("restoration replayed or lost columns")
 	}
 	for _, layout := range []ui.TableLayout{{Order: []string{"提交", "作者", "行", "内容"}, Widths: map[string]float32{"作者": 160}}, {Order: []string{"Commit", "Author", "Line", "Content"}, Widths: map[string]float32{"Author": 160}}} {

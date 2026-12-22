@@ -80,11 +80,11 @@ func (p *page) resetFilesReading() {
 	p.filesPositionKnown = false
 }
 func (p *page) filesComponentPose() (filetreeui.Report, bool) {
-	if p == nil || p.filesSourceOwner != p {
+	if p == nil || p.filesSource.owner != p {
 		return filetreeui.Report{}, false
 	}
-	report, ok := p.filesSource.Read()
-	if !ok || report.Scene != p.filesSourceScene || report.Rows != fileTreeRowsToken(p) || len(p.roots) == 0 && (p.restore != nil || p.restoreIdentity != nil || p.restoreDetail != nil || p.restoreReading != nil) || report.Reading.Version != p.filesReadingVersion || report.Reading.Position.Row < 0 || !validHistoryCoordinate(report.Reading.Position.Offset) {
+	report, ok := p.filesSource.native.Read()
+	if !ok || report.Scene != p.filesSource.scene || report.Rows != fileTreeRowsToken(p) || len(p.roots) == 0 && (p.restore != nil || p.restoreIdentity != nil || p.restoreDetail != nil || p.restoreReading != nil) || report.Reading.Version != p.filesReadingVersion || report.Reading.Position.Row < 0 || !validHistoryCoordinate(report.Reading.Position.Offset) {
 		return filetreeui.Report{}, false
 	}
 	return report, true
@@ -115,14 +115,12 @@ func (a *App) filesView(c *ui.Context, p *page) {
 		a.fileTreeUI = filetreeui.New()
 	}
 	frame := a.projectFileTree(c, s, p)
-	if a.fileTreeMounted != p || p.filesSourceScene != frame.scene {
-		a.fileTreeMounted.captureFilesComponentPose()
+	// The same page can move to another scene, which also releases its old one.
+	if a.fileTreeMount.page == p && p.filesSource.scene != frame.scene {
+		p.captureFilesComponentPose()
 	}
-	a.fileTreeUI.ReleaseScenes([]string{frame.scene})
-	a.fileTreeMounted = p
-	a.fileTreeRendered = true
-	p.filesSource = a.fileTreeUI.Source(frame.scene)
-	p.filesSourceOwner, p.filesSourceScene = p, frame.scene
+	a.fileTreeMount.show(p, frame.scene, (*page).captureFilesComponentPose, a.fileTreeUI.ReleaseScenes)
+	p.filesSource = pageSource[filetreeui.ReadingSource]{native: a.fileTreeUI.Source(frame.scene), owner: p, scene: frame.scene}
 	menus := filetreecommand.NewMenuReader(func(path string) []filetreeview.MenuItem {
 		items, _ := a.fileTreeRowMenu(frame, path)
 		return items

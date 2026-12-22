@@ -88,13 +88,8 @@ func (a *App) tagView(c *ui.Context, s *session, p *page) {
 		a.pageUI = pageui.New()
 	}
 	frame := a.projectTag(c, s, p)
-	if a.tagMounted != p {
-		a.tagMounted.captureTagComponentPose()
-	}
-	a.pageUI.ReleaseTags([]string{frame.scene})
-	a.tagMounted, a.tagRendered = p, true
-	p.tagSource = a.pageUI.TagSource(frame.scene)
-	p.tagSourceOwner, p.tagSourceScene, p.tagSourceDocument = p, frame.scene, frame.document
+	a.tagMount.show(p, frame.scene, (*page).captureTagComponentPose, a.pageUI.ReleaseTags)
+	p.tagSource = pageSource[pageui.Source]{native: a.pageUI.TagSource(frame.scene), owner: p, scene: frame.scene, document: frame.document}
 	report := a.pageUI.RenderTag(c, frame.model)
 	if err := a.consumeTagReport(frame, report); err != nil {
 		a.error = err.Error()

@@ -111,13 +111,8 @@ func (a *App) matchesView(c *ui.Context, s *session, p *page) {
 	if a.searchUI == nil {
 		a.searchUI = searchui.New()
 	}
-	if a.searchMounted != p {
-		a.searchMounted.captureSearchComponentPose()
-	}
-	a.searchUI.ReleaseScenes([]string{f.scene})
-	a.searchMounted, a.searchRendered = p, true
-	p.searchSource = a.searchUI.Source(f.scene)
-	p.searchSourceOwner, p.searchSourceScene, p.searchSourceDocument = p, f.scene, f.document
+	a.searchMount.show(p, f.scene, (*page).captureSearchComponentPose, a.searchUI.ReleaseScenes)
+	p.searchSource = pageSource[searchui.Source]{native: a.searchUI.Source(f.scene), owner: p, scene: f.scene, document: f.document}
 	port, commands := a.bindSearchCommands(f)
 	report := a.searchUI.Render(c, f.model, commands)
 	if err := a.consumeSearchReport(port, report); err != nil {

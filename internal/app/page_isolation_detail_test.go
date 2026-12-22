@@ -22,7 +22,7 @@ func TestDetailSnapshotRetainsOnlyDisplayState(t *testing.T) {
 	if d.detailDisplayOwner != p || !d.loadingSnapshot || d.currentPath != p.currentPath || d.body == p.body || d.commit.OID != p.commit.OID {
 		t.Fatal("lost displayed document")
 	}
-	if len(d.commits) != 0 || len(d.graph.Rows) != 0 || d.historyIndex != nil || d.query.Exact != nil || d.restoreDetail != nil || d.matches != nil || d.bodySourceOwner != nil || d.detailSnapshot != nil {
+	if len(d.commits) != 0 || len(d.graph.Rows) != 0 || d.historyIndex != nil || d.query.Exact != nil || d.restoreDetail != nil || d.matches != nil || d.bodySource.owner != nil || d.detailSnapshot != nil {
 		t.Fatal("snapshot captured unrelated page or mount data")
 	}
 	for _, ref := range d.jobRefs(nil) {
@@ -54,7 +54,7 @@ func TestPageIsolationDetailTargetDuringReadAndRecovery(t *testing.T) {
 	if tt.HasText("读取当前目标…") {
 		t.Fatal("detail inserted a duplicate progress label")
 	}
-	if _, ok := tt.Find("文件工具栏分隔线"); !ok || a.fileTreeMounted != old || a.fileBodyMounted != old ||
+	if _, ok := tt.Find("文件工具栏分隔线"); !ok || a.fileTreeMount.page != old || a.fileBodyMount.page != old ||
 		!old.loadingSnapshot || bodyTextForTest(t, old, "new") != oldText {
 		t.Fatal("file list or Diff was cleared while preparing the new target")
 	}
@@ -80,7 +80,7 @@ func TestPageIsolationDetailTargetDuringReadAndRecovery(t *testing.T) {
 		t.Fatal("new target failed to install", result.Error)
 	}
 	tt.Frame()
-	if _, ok := tt.Find("文件工具栏分隔线"); !ok || a.fileTreeMounted != p || a.fileBodyMounted != p ||
+	if _, ok := tt.Find("文件工具栏分隔线"); !ok || a.fileTreeMount.page != p || a.fileBodyMount.page != p ||
 		bodyTextForTest(t, p, "new") == oldText || a.error != "" {
 		t.Fatal("file list and Diff did not switch together", a.error)
 	}

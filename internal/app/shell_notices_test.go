@@ -126,7 +126,7 @@ func TestUpdatesToolbarKeepsBackgroundFileBodyWithoutFalseNotice(t *testing.T) {
 	tester := ui.NewTester(a.view, 1380, 920)
 	tester.SetTitleBar(ui.TitleBar{Left: 69, Height: 38})
 	settleKeyboard(tester)
-	body := a.fileBodyMounted
+	body := a.fileBodyMount.page
 	original := p.fileBodyReadingValue()
 	if body != p {
 		t.Fatal("file body not mounted")
@@ -135,7 +135,7 @@ func TestUpdatesToolbarKeepsBackgroundFileBodyWithoutFalseNotice(t *testing.T) {
 		t.Fatal(err)
 	}
 	settleKeyboard(tester)
-	if !a.updates.open || a.fileBodyMounted != body || a.error != "" || a.UIState().Notifications.Count != 0 {
+	if !a.updates.open || a.fileBodyMount.page != body || a.error != "" || a.UIState().Notifications.Count != 0 {
 		t.Fatal("opening updates failed or invalidated the background reader", a.updates.open, a.error)
 	}
 	result := a.ExecuteUICommand(a.pageExportRequest("reader.control", uiCommandArgs{Scope: "page", Mode: "find.open"}))
@@ -146,7 +146,7 @@ func TestUpdatesToolbarKeepsBackgroundFileBodyWithoutFalseNotice(t *testing.T) {
 		t.Fatal(err)
 	}
 	settleKeyboard(tester)
-	if a.updates.open || a.fileBodyMounted != body || p.fileBodyReadingValue().Diff.Y != original.Diff.Y {
+	if a.updates.open || a.fileBodyMount.page != body || p.fileBodyReadingValue().Diff.Y != original.Diff.Y {
 		t.Fatal("closing updates changed the file reader")
 	}
 }

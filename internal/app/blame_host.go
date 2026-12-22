@@ -105,13 +105,8 @@ func (a *App) blameView(c *ui.Context, s *session, p *page) {
 	if a.blameUI == nil {
 		a.blameUI = blameui.New()
 	}
-	if a.blameMounted != p {
-		a.blameMounted.captureBlameComponentPose()
-	}
-	a.blameUI.ReleaseScenes([]string{f.scene})
-	a.blameMounted, a.blameRendered = p, true
-	p.blameSource = a.blameUI.Source(f.scene)
-	p.blameSourceOwner, p.blameSourceScene, p.blameSourceDocument = p, f.scene, f.document
+	a.blameMount.show(p, f.scene, (*page).captureBlameComponentPose, a.blameUI.ReleaseScenes)
+	p.blameSource = pageSource[blameui.Source]{native: a.blameUI.Source(f.scene), owner: p, scene: f.scene, document: f.document}
 	report := a.blameUI.Render(c, f.model)
 	if err := a.consumeBlameReport(f, report); err != nil {
 		a.blameUI.Reject(f.scene)

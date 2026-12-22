@@ -68,7 +68,7 @@ func fileTreeHostSource(r *Report, rel string, file *ast.File) {
 			"execute":                     {"!m.app.fileTreeFrameValid(m.frame)", "request.Source = m.source", "m.app.ExecuteUICommand(request)"},
 			"submit":                      {"m.frame.guard.Owner.PageID", "m.frame.guard.Owner.RepoIdentity", "m.execute(UICommandRequest{"},
 			"Choose":                      {"requests[key]", "m.app.fileTreeRowMenu(m.frame, row)", "m.execute(request)"},
-			"filesComponentPose":          {"p.restoreReading != nil", "p.filesSourceOwner != p", "p.filesSource.Read()", "report.Scene != p.filesSourceScene", "report.Rows != fileTreeRowsToken(p)", "report.Reading.Version != p.filesReadingVersion", "validHistoryCoordinate"},
+			"filesComponentPose":          {"p.restoreReading != nil", "p.filesSource.owner != p", "p.filesSource.native.Read()", "report.Scene != p.filesSource.scene", "report.Rows != fileTreeRowsToken(p)", "report.Reading.Version != p.filesReadingVersion", "validHistoryCoordinate"},
 			"directoryDerivedCurrent":     {"read.run == a.commandRun()", "p.directoryRead == read", "p.treeJob.seq == read.generation", "a.foregroundPage(v.owner, p)", "read.focus == a.navigationFocus()", "directoryExpanded(p, read.dir)", "v.guard.matches(a.directoryGuard(v, nil))", "read.configuration == a.directoryConfiguration(p)"},
 			"installDirectoryDerivedRead": {"!a.directoryDerivedCurrent(read)", "p.treeJob.seq == read.generation", "p.directoryRead = nil", "p.publishDirectory(next)"},
 			"maintainDirectoryReads":      {"!a.directoryDerivedCurrent(read)", "p.treeJob.stop()", "a.snapshotReadResources", "resources.err = nil", "resources.binding == nil", "a.runTask(nil, nil, &p.treeJob", "a.installDirectoryDerivedRead(read, nil, preparationErr)", "a.installDirectoryDerivedRead(read, entries, err)", "read.generation = p.treeJob.seq"},
@@ -103,12 +103,6 @@ func fileTreeHostSource(r *Report, rel string, file *ast.File) {
 		}
 		if rel == "internal/app/restore.go" && fn.Name.Name == "capturePage" && (strings.Contains(body, "reading.Files = stdwidgets.ListPosition{}") || strings.Contains(body, "reading.Files = ui.ListPosition{}")) && !strings.Contains(body, `reading.FilesAnchor = ""`) {
 			issue("pending snapshot retains former anchor")
-		}
-		if fn.Name.Name == "filesView" && rel == "internal/app/filetree_reading.go" || fn.Name.Name == "endWorkspaceFrame" && rel == "internal/app/workspace_state.go" {
-			release, capture := strings.Index(body, "a.fileTreeUI.ReleaseScenes("), strings.Index(body, "a.fileTreeMounted.captureFilesComponentPose()")
-			if release >= 0 && (capture < 0 || capture > release) {
-				issue("native release precedes primitive capture")
-			}
 		}
 	}
 }

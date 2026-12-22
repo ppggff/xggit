@@ -554,6 +554,7 @@ func Scan(root string) (Report, error) {
 		fileBodyHostSource(&r, rel, file)
 		historyHostSource(&r, rel, file)
 		fileTreeHostSource(&r, rel, file)
+		readingMountSource(&r, rel, file)
 		focusComponentSource(&r, rel, file)
 		sshOpenCompletionSource(&r, rel, file)
 		if strings.HasPrefix(rel, "internal/workspacesnapshot/") {

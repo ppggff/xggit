@@ -16,9 +16,9 @@ func infoDocumentIdentity(p *page) string {
 	return preferenceKey(p.commit)
 }
 func (p *page) infoReadingValue() detailview.Reading {
-	if p != nil && p.infoSourceOwner == p {
-		pose, ok := p.infoSource.Read()
-		if ok && pose.Ready && pose.Version == p.infoReadingVersion && pose.Scene == p.infoSourceScene && pose.DocumentID == p.infoSourceDocument && pose.DocumentID == infoDocumentIdentity(p) && validHistoryCoordinate(float64(pose.X)) && validHistoryCoordinate(float64(pose.Y)) {
+	if p != nil && p.infoSource.owner == p {
+		pose, ok := p.infoSource.native.Read()
+		if ok && pose.Ready && pose.Version == p.infoReadingVersion && pose.Scene == p.infoSource.scene && pose.DocumentID == p.infoSource.document && pose.DocumentID == infoDocumentIdentity(p) && validHistoryCoordinate(float64(pose.X)) && validHistoryCoordinate(float64(pose.Y)) {
 			return detailview.Reading{X: pose.X, Y: pose.Y}
 		}
 	}
@@ -38,11 +38,11 @@ func (p *page) captureInfoComponentPose() {
 // A target may already have changed while its old, consistent snapshot is
 // still displayed. Archive the last native pose to that exact document only.
 func (p *page) archiveDisplayedInfoPose(display *page) {
-	if p == nil || display == nil || p == display || p.infoSourceOwner != p || p.infoReadingVersion != display.infoReadingVersion {
+	if p == nil || display == nil || p == display || p.infoSource.owner != p || p.infoReadingVersion != display.infoReadingVersion {
 		return
 	}
-	pose, ok := p.infoSource.Read()
-	if ok && pose.Ready && pose.Version == display.infoReadingVersion && pose.Scene == p.infoSourceScene && pose.DocumentID == p.infoSourceDocument && pose.DocumentID == infoDocumentIdentity(display) && validHistoryCoordinate(float64(pose.X)) && validHistoryCoordinate(float64(pose.Y)) {
+	pose, ok := p.infoSource.native.Read()
+	if ok && pose.Ready && pose.Version == display.infoReadingVersion && pose.Scene == p.infoSource.scene && pose.DocumentID == p.infoSource.document && pose.DocumentID == infoDocumentIdentity(display) && validHistoryCoordinate(float64(pose.X)) && validHistoryCoordinate(float64(pose.Y)) {
 		display.infoX, display.infoY = pose.X, pose.Y
 	}
 }

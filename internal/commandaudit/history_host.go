@@ -51,7 +51,7 @@ func historyHostSource(r *Report, rel string, file *ast.File) {
 			"selectionAcknowledged":          {"result.Sequence != intent.Sequence", "result.Proposal != preferenceKey(intent)", "hmac.Equal"},
 		}
 		if rel == "internal/app/history_reading.go" && fn.Name.Name == "historyComponentPose" {
-			for _, guard := range []string{"p.historySourceOwner != p", "p.historySource.Read()", "report.Scene != p.historySourceScene", "report.Rows != historyReadingRowsToken(p)", "len(p.graph.Rows) == 0", "validHistoryCoordinate"} {
+			for _, guard := range []string{"p.historySource.owner != p", "p.historySource.native.Read()", "report.Scene != p.historySource.scene", "report.Rows != historyReadingRowsToken(p)", "len(p.graph.Rows) == 0", "validHistoryCoordinate"} {
 				if !strings.Contains(body, guard) {
 					issue("snapshot primitive source guard missing")
 				}
@@ -99,13 +99,6 @@ func historyHostSource(r *Report, rel string, file *ast.File) {
 				return true
 			})
 		}
-		if rel == "internal/app/history_reading.go" && fn.Name.Name == "historyView" || rel == "internal/app/workspace_state.go" && fn.Name.Name == "endWorkspaceFrame" {
-			release := strings.Index(body, "a.historyUI.ReleaseScenes(")
-			capture := strings.Index(body, "a.historyMounted.captureHistoryComponentPose()")
-			if release >= 0 && (capture < 0 || capture > release) {
-				issue("assembly releases native reading before capture")
-			}
-		}
 		if rel == "internal/app/history_reading.go" && fn.Name.Name == "historyView" {
 			ast.Inspect(fn.Body, func(n ast.Node) bool {
 				switch x := n.(type) {
@@ -113,12 +106,12 @@ func historyHostSource(r *Report, rel string, file *ast.File) {
 					issue("assembly captures business closure")
 				case *ast.CallExpr:
 					call := callName(x.Fun)
-					if !slices.Contains([]string{"a.bindDiagnosticServices", "historyui.New", "a.projectHistory", "a.historyUI.ReleaseScenes", "a.historyMounted.captureHistoryComponentPose", "a.historyUI.Source", "a.bindHistoryCommands", "a.historyUI.Render", "a.consumeHistoryReport", "err.Error", "historyColumnValues", "a.historyUI.ColumnsOutcome", "a.historyFrameValid", "slices.Equal"}, call) {
+					if !slices.Contains([]string{"a.bindDiagnosticServices", "historyui.New", "a.projectHistory", "a.historyMount.show", "a.historyUI.Source", "a.bindHistoryCommands", "a.historyUI.Render", "a.consumeHistoryReport", "err.Error", "historyColumnValues", "a.historyUI.ColumnsOutcome", "a.historyFrameValid", "slices.Equal"}, call) {
 						issue("assembly calls unbounded helper")
 					}
 				case *ast.AssignStmt:
 					for _, lhs := range x.Lhs {
-						if strings.HasPrefix(nodePublicationText(lhs), "p.") && !slices.Contains([]string{"p.historySource", "p.historySourceOwner", "p.historySourceScene"}, nodePublicationText(lhs)) {
+						if strings.HasPrefix(nodePublicationText(lhs), "p.") && !slices.Contains([]string{"p.historySource"}, nodePublicationText(lhs)) {
 							issue("assembly writes business state")
 						}
 					}

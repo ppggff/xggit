@@ -47,7 +47,6 @@ func TestHistoryBoundaryRejectsWritableProjectionCallbacksAndReceiptBypass(t *te
 
 		{"internal/app/workspace_state.go", `func captureReading(p *page){v.Columns=native.Reading.Columns}`, "snapshot saves native business preview"},
 		{"internal/app/history_reading.go", `func(p *page)captureHistoryComponentPose(){p.queryText="hidden"}`, "release primitive writes business state"},
-		{"internal/app/workspace_state.go", `func(a *App)endWorkspaceFrame(){a.historyUI.ReleaseScenes(nil);a.historyMounted.captureHistoryComponentPose()}`, "assembly releases native reading before capture"},
 		{"internal/app/history_reading.go", `func(a *App)historyView(){helper(a)}`, "assembly calls unbounded helper"},
 		{"internal/app/history_reading.go", `func(a *App)historyView(){p.queryText="hidden"}`, "assembly writes business state"},
 		{"internal/app/history_reading.go", `func(a *App)historyView(){ui.Button(c,"x").OnClick(func(){a.invokeCommand(id,source,args)})}`, "assembly captures business closure"},

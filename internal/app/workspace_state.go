@@ -494,14 +494,14 @@ func (a *App) discardReplacedPickerRestore() {
 
 func (a *App) beginWorkspaceFrame() {
 	a.collaborationInputRendered = false
-	a.historyRendered = false
-	a.fileTreeRendered = false
+	a.historyMount.rendered = false
+	a.fileTreeMount.rendered = false
 	a.markdownRendered = false
-	a.fileBodyRendered = false
-	a.blameRendered = false
-	a.searchRendered = false
-	a.tagRendered = false
-	a.detailRendered = false
+	a.fileBodyMount.rendered = false
+	a.blameMount.rendered = false
+	a.searchMount.rendered = false
+	a.tagMount.rendered = false
+	a.detailMount.rendered = false
 	a.beginKeyboardInputs()
 	a.restorePanels()
 	a.maintainCommandPanelResult(time.Now())
@@ -524,42 +524,26 @@ func (a *App) endWorkspaceFrame(c *ui.Context) {
 		a.collaborationUI.Clear()
 		a.collaborationInputMount = collaborationMount{}
 	}
-	if !a.detailRendered && a.detailUI != nil {
-		a.detailMounted.captureInfoComponentPose()
-		a.detailUI.Release(nil)
-		a.detailMounted = nil
+	if a.detailUI != nil {
+		a.detailMount.releaseHidden((*page).captureInfoComponentPose, a.detailUI.Release)
 	}
-	if !a.tagRendered && a.pageUI != nil {
-		a.tagMounted.captureTagComponentPose()
-		a.pageUI.ReleaseTags(nil)
-		a.tagMounted = nil
+	if a.pageUI != nil {
+		a.tagMount.releaseHidden((*page).captureTagComponentPose, a.pageUI.ReleaseTags)
 	}
-	if !a.fileBodyRendered && a.fileBodyUI != nil {
-		a.fileBodyMounted.captureBodyComponentPose()
-		a.fileBodyUI.ReleaseScenes(nil)
-		a.fileBodyMounted = nil
+	if a.fileBodyUI != nil && a.fileBodyMount.releaseHidden((*page).captureBodyComponentPose, a.fileBodyUI.ReleaseScenes) {
 		a.inlineCommentMounts = nil
 	}
-	if !a.searchRendered && a.searchUI != nil {
-		a.searchMounted.captureSearchComponentPose()
-		a.searchUI.ReleaseScenes(nil)
-		a.searchMounted = nil
+	if a.searchUI != nil {
+		a.searchMount.releaseHidden((*page).captureSearchComponentPose, a.searchUI.ReleaseScenes)
 	}
-	if !a.blameRendered && a.blameUI != nil {
-		a.blameMounted.captureBlameComponentPose()
-		a.blameUI.ReleaseScenes(nil)
-		a.blameMounted = nil
+	if a.blameUI != nil {
+		a.blameMount.releaseHidden((*page).captureBlameComponentPose, a.blameUI.ReleaseScenes)
 	}
-	if !a.fileTreeRendered && a.fileTreeUI != nil {
-		a.fileTreeMounted.captureFilesComponentPose()
-		a.fileTreeUI.ReleaseScenes(nil)
-		a.fileTreeMounted = nil
+	if a.fileTreeUI != nil && a.fileTreeMount.releaseHidden((*page).captureFilesComponentPose, a.fileTreeUI.ReleaseScenes) {
 		a.fileTreeRows = fileTreeRowsProjection{}
 	}
-	if !a.historyRendered && a.historyUI != nil {
-		a.historyMounted.captureHistoryComponentPose()
-		a.historyUI.ReleaseScenes(nil)
-		a.historyMounted = nil
+	if a.historyUI != nil {
+		a.historyMount.releaseHidden((*page).captureHistoryComponentPose, a.historyUI.ReleaseScenes)
 	}
 	a.pruneHistoryRows()
 	defer a.updateKeyboardFocus(c)

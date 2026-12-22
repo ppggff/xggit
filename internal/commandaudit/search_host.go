@@ -36,7 +36,7 @@ func searchHostSource(r *Report, rel string, file *ast.File) {
 			"bindSearchCommands":           {"searchcommand.Bind(p.selectIntent, p.describeMenu, p.chooseMenu)"},
 			"searchFrameValid":             {"!a.closing", "a.current() == f.owner", "f.owner.current() == f.page", "f.guard.matches(a.liveOpenPageGuard(f.owner, f.page))", "f.document == resultProjectionToken(f.page)"},
 			"consumeSearchReport":          {"report.Scene != f.scene", "report.DocumentID != f.document", "port.check()", "action.Token != original", "!port.valid()", "f.requests[action.Key]", "a.ExecuteUICommand"},
-			"searchComponentPose":          {"p.searchSourceOwner != p", "p.searchSource.Read()", "report.DocumentID != resultProjectionToken(p)", "report.Version != p.searchReadingVersion", "validHistoryCoordinate"},
+			"searchComponentPose":          {"p.searchSource.owner != p", "p.searchSource.native.Read()", "report.DocumentID != resultProjectionToken(p)", "report.Version != p.searchReadingVersion", "validHistoryCoordinate"},
 			"searchReadCurrent":            {"a.closing", "plan.resources.binding == nil", "plan.guard.matches(a.liveOpenPageGuard(plan.owner, p))", "sameReadRepository(p.repo, plan.repo)", "p.sourceRev == plan.query.Revision", "p.historyJob.seq == plan.generation", "a.commands.active == plan.execution", "a.commands.activeTask == plan.task", "a.taskBinding == plan.resources.binding"},
 			"publishCommandSearchResult":   {"!a.searchReadCurrent(plan)", "plan.execution == nil", "plan.task == nil", "plan.task.kernel.commit", "Owner: plan.task.kernel.guard.Owner"},
 			"installSnapshotSearchResult":  {"!a.searchReadCurrent(plan)", "plan.execution != nil", "plan.task != nil", "!plan.restoring", "plan.saved == nil", "installSearchResult"},

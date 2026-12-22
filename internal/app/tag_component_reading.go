@@ -6,9 +6,9 @@ func tagDocumentIdentity(p *page) string {
 	return preferenceKey([]any{p.sourceRev, p.queryText, p.historyJob.seq})
 }
 func (p *page) tagReadingValue() pageview.Reading {
-	if p != nil && p.kind == "tag" && p.tagSourceOwner == p {
-		pose, ok := p.tagSource.Read()
-		if ok && pose.Ready && pose.Version == p.tagReadingVersion && pose.Scene == p.tagSourceScene && pose.DocumentID == p.tagSourceDocument && pose.DocumentID == tagDocumentIdentity(p) && validHistoryCoordinate(float64(pose.X)) && validHistoryCoordinate(float64(pose.Y)) {
+	if p != nil && p.kind == "tag" && p.tagSource.owner == p {
+		pose, ok := p.tagSource.native.Read()
+		if ok && pose.Ready && pose.Version == p.tagReadingVersion && pose.Scene == p.tagSource.scene && pose.DocumentID == p.tagSource.document && pose.DocumentID == tagDocumentIdentity(p) && validHistoryCoordinate(float64(pose.X)) && validHistoryCoordinate(float64(pose.Y)) {
 			return pageview.Reading{X: pose.X, Y: pose.Y}
 		}
 	}

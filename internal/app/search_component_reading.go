@@ -40,11 +40,11 @@ func displayedSearchContext(p *page) searchContextDisplay {
 	return p.searchReading.previous
 }
 func (p *page) searchComponentPose() (searchui.Report, bool) {
-	if p == nil || p.searchSourceOwner != p {
+	if p == nil || p.searchSource.owner != p {
 		return searchui.Report{}, false
 	}
-	report, ok := p.searchSource.Read()
-	if !ok || !report.Ready || report.Scene != p.searchSourceScene || report.DocumentID != p.searchSourceDocument || report.DocumentID != resultProjectionToken(p) || report.Version != p.searchReadingVersion || report.Position.Row < 0 || !validHistoryCoordinate(report.Position.Offset) {
+	report, ok := p.searchSource.native.Read()
+	if !ok || !report.Ready || report.Scene != p.searchSource.scene || report.DocumentID != p.searchSource.document || report.DocumentID != resultProjectionToken(p) || report.Version != p.searchReadingVersion || report.Position.Row < 0 || !validHistoryCoordinate(report.Position.Offset) {
 		return searchui.Report{}, false
 	}
 	if p.searchDelivery.Version != 0 && report.DeliveryConsumed != p.searchDelivery.Version {

@@ -37,11 +37,11 @@ func requestBlameReveal(p *page, row int) {
 	p.blameDelivery = blameview.Delivery{Version: p.blameReadingVersion, Row: row}
 }
 func (p *page) blameComponentPose() (blameui.Report, bool) {
-	if p == nil || p.blameSourceOwner != p {
+	if p == nil || p.blameSource.owner != p {
 		return blameui.Report{}, false
 	}
-	report, ok := p.blameSource.Read()
-	if !ok || !report.Ready || report.Scene != p.blameSourceScene || report.DocumentID != p.blameSourceDocument || report.DocumentID != resultProjectionToken(p) || report.ReadingVersion != p.blameReadingVersion || report.Position.Row < 0 || !validHistoryCoordinate(report.Position.Offset) {
+	report, ok := p.blameSource.native.Read()
+	if !ok || !report.Ready || report.Scene != p.blameSource.scene || report.DocumentID != p.blameSource.document || report.DocumentID != resultProjectionToken(p) || report.ReadingVersion != p.blameReadingVersion || report.Position.Row < 0 || !validHistoryCoordinate(report.Position.Offset) {
 		return blameui.Report{}, false
 	}
 	// An unpainted reveal must not overwrite the last durable viewport.
