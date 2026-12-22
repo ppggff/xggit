@@ -14,13 +14,11 @@ type Avatars struct {
 	Images      map[string]ui.ImageSource
 	// Emails maps an author name to an address for rows that carry only a name.
 	Emails map[string]string
+	Colors [5]AvatarColor
 }
 
-// White text keeps a contrast of at least 4.5 on every color here.
-var avatarColors = []ui.Color{
-	ui.RGB(0x2f, 0x5f, 0x8f), ui.RGB(0x7a, 0x4a, 0x86), ui.RGB(0x2f, 0x6b, 0x4a), ui.RGB(0x8a, 0x53, 0x20),
-	ui.RGB(0x8a, 0x3f, 0x4a), ui.RGB(0x3f, 0x65, 0x70), ui.RGB(0x5a, 0x54, 0x9a), ui.RGB(0x66, 0x62, 0x2a),
-}
+// AvatarColor is one tint of the current theme and a letter readable on it.
+type AvatarColor struct{ Text, Background ui.Color }
 
 func avatarLetter(name string) string {
 	for _, r := range name {
@@ -31,12 +29,12 @@ func avatarLetter(name string) string {
 	return "?"
 }
 
-func avatarColor(name string) ui.Color {
+func (a Avatars) color(name string) AvatarColor {
 	hash := uint32(2166136261)
 	for _, b := range []byte(strings.TrimSpace(name)) {
 		hash = (hash ^ uint32(b)) * 16777619
 	}
-	return avatarColors[hash%uint32(len(avatarColors))]
+	return a.Colors[hash%uint32(len(a.Colors))]
 }
 
 // Draw adds the avatar as a decoration. The name beside it carries the label.
@@ -59,7 +57,8 @@ func (a Avatars) Draw(c *ui.Context, name, email string, size float32) {
 		box.Children(func() { ui.Image(c, image).Size(size, size).Fit(ui.Cover).Radius(radius).PassThrough() })
 		return
 	}
-	box.Background(avatarColor(name)).Children(func() {
-		ui.Text(c, avatarLetter(name)).FontSize(size * .62).Bold().TextColor(ui.RGB(255, 255, 255)).SingleLine().PassThrough()
+	color := a.color(name)
+	box.Background(color.Background).Children(func() {
+		ui.Text(c, avatarLetter(name)).FontSize(size * .62).Bold().TextColor(color.Text).SingleLine().PassThrough()
 	})
 }

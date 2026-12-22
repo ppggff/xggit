@@ -442,7 +442,7 @@ func (a *App) projectHistory(c *ui.Context, s *session, p *page) historyFrame {
 		v.TableMenu = []historyview.MenuItem{f.item(f.tr("全部折叠（当前已加载区域）"), "history.fold", uiCommandArgs{Mode: "collapse-all", ProjectionToken: projection}, false, false), f.item(f.tr("全部展开"), "history.fold", uiCommandArgs{Mode: "expand-all", ProjectionToken: projection}, false, false)}
 	}
 	highlightBG, highlightFG := searchThemeColors(c.Theme().Dark)
-	style := historyview.Style{Avatars: a.avatarProjection(p), GraphFocus: paletteIcon(c, "branch", a), GraphFocusText: c.Theme().AccentText, GraphFocusBackground: c.Theme().Accent, HighlightBackground: a.themeColor("search.match.background", highlightBG), GraphBackground: c.Theme().Background, Highlight: a.themeColor("search.match.text", highlightFG), InputDecorated: widgetDecorated(c, "input.border", a), InputBorder: paletteWidget(c, "input.border", a), MenuDecorated: widgetDecorated(c, "action.border", a), MenuBorder: paletteWidget(c, "action.border", a)}
+	style := historyview.Style{Avatars: a.avatarProjection(c, p), GraphFocus: paletteIcon(c, "branch", a), GraphFocusText: c.Theme().AccentText, GraphFocusBackground: c.Theme().Accent, HighlightBackground: a.themeColor("search.match.background", highlightBG), GraphBackground: c.Theme().Background, Highlight: a.themeColor("search.match.text", highlightFG), InputDecorated: widgetDecorated(c, "input.border", a), InputBorder: paletteWidget(c, "input.border", a), MenuDecorated: widgetDecorated(c, "action.border", a), MenuBorder: paletteWidget(c, "action.border", a)}
 	style.Font, style.FontSize = a.prefs.regionFont("history", "", 0)
 	icons := []historyview.Icon{}
 	for name, image := range appIcons {

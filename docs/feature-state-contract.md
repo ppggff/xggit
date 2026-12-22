@@ -14,7 +14,7 @@
 | `avatarShape` | `rounded`、`circle` | `rounded` |
 | `avatarDirectory` | 本地图片文件夹的绝对路径，来源为 `local` 时使用 | 空 |
 
-用 `settings.apply` 保存后生效，缺省或未知的值按默认处理。`layout.avatarSource` 和 `layout.avatarShape` 返回生效值，草稿从 `inputDrafts.settings` 查询。切换来源保留已填的文件夹。
+用 `settings.apply` 保存后生效，缺省或未知的值按默认处理。`layout.avatarSource` 和 `layout.avatarShape` 返回生效值，草稿从 `inputDrafts.settings` 查询。切换来源保留已填的文件夹。姓名缩写的颜色从当前主题的五个分支图颜色派生，换主题或编辑主题后重新计算，不保存。同一主题下同名作者颜色不变。
 
 图片、作者邮箱对照和读取任务只属于当前运行。`none` 和 `letters` 不启动读取。其余来源只请求阅读位置附近的作者，关闭仓库、切换来源或关闭窗口时取消，读取失败后隔 5 分钟才重试。网络图片缓存在 `avatars/`，找到的保留 30 天，未找到的保留 7 天。
 

@@ -7423,8 +7423,8 @@
     },
     "internal/app/history_projection.go:*App.projectHistory": {
       "kind": "execution",
-      "digest": "9be9fc67b947b96d3e83656e782a6350f470f689edc3ab0f369cabd1fc38ef17",
-      "reason": "表格和 CLI 共用行序、位置与定位模型。高亮来自同一完整结果及正文，日期与组合在扫描前不预标。按钮共用移动准入，滚动按现有行索引查找，投影不启动任务。普通历史按筛选模型设置输入禁用与失败重试，定位模式下仍保留原筛选的独立重试入口。 侧栏隐藏时投影当前范围名称与说明。头像取已读取的图片快照，绘制前不发起读取。去掉只切换条件行的旧按钮。"
+      "digest": "a5724c82cf869e7821a23ae301eb2b68b54969f2d063e22456a51082833841c7",
+      "reason": "表格和 CLI 共用行序、位置与定位模型。高亮来自同一完整结果及正文，日期与组合在扫描前不预标。按钮共用移动准入，滚动按现有行索引查找，投影不启动任务。普通历史按筛选模型设置输入禁用与失败重试，定位模式下仍保留原筛选的独立重试入口。 侧栏隐藏时投影当前范围名称与说明。头像取已读取的图片快照，绘制前不发起读取。去掉只切换条件行的旧按钮。 头像颜色随当前主题投影。"
     },
     "internal/app/history_projection_details.go:*App.historyDetails": {
       "kind": "execution",
@@ -10213,8 +10213,8 @@
     },
     "internal/app/detail_host.go:*App.projectDetail": {
       "kind": "execution",
-      "digest": "7581f61df5e3853f28888dd66f6acfa472af0e8072bdec6313bcdeeb7ada3671",
-      "reason": "查看比较行时保留历史与详情分栏，按实际显示的目标投影单提交信息或比较端点；旧快照继续冻结操作。 向提交详情标题和元数据投影本区域的可选显示覆盖，原比较端点、操作及正文插槽保持。 详情区仍核对页面与仓库目标，同一次编码生成控件键和独立命令参数。禁用项不注册请求。 从详情提交中按原角色选择姓名和邮箱，仍生成相同的身份动作，不读取其他页面或触发 Git。 比较详情沿用只读身份投影的合并判断。父链接冻结目标 ID，工作范围和详情最大化仍用原命令参数及帧守卫。 仅从当前读取与快照投影等待提示和空态，完整记录经原页面的 layout.panel 控制，文件树仍用 detail.mode。 将同一投影已核对的评论开关同步给工作区布局，不重建评论模型，不增加命令或修改分隔偏好。 延时提示只在任务已有起始时刻且超过阈值时出现，保留上次已显示内容和原选择守卫。 信息收起且正文有命中时为原 layout.panel 按钮加底色和提示，命令参数不变。头像值来自只读投影。评论区按内容取高只传布尔值。"
+      "digest": "c06497860754adc62d42ccb5b3f710eb07715768e01c63583629da5e92a4f1af",
+      "reason": "查看比较行时保留历史与详情分栏，按实际显示的目标投影单提交信息或比较端点；旧快照继续冻结操作。 向提交详情标题和元数据投影本区域的可选显示覆盖，原比较端点、操作及正文插槽保持。 详情区仍核对页面与仓库目标，同一次编码生成控件键和独立命令参数。禁用项不注册请求。 从详情提交中按原角色选择姓名和邮箱，仍生成相同的身份动作，不读取其他页面或触发 Git。 比较详情沿用只读身份投影的合并判断。父链接冻结目标 ID，工作范围和详情最大化仍用原命令参数及帧守卫。 仅从当前读取与快照投影等待提示和空态，完整记录经原页面的 layout.panel 控制，文件树仍用 detail.mode。 将同一投影已核对的评论开关同步给工作区布局，不重建评论模型，不增加命令或修改分隔偏好。 延时提示只在任务已有起始时刻且超过阈值时出现，保留上次已显示内容和原选择守卫。 信息收起且正文有命中时为原 layout.panel 按钮加底色和提示，命令参数不变。头像值来自只读投影。评论区按内容取高只传布尔值。 头像颜色随当前主题投影。"
     },
     "internal/app/detail_host.go:*App.detailFrameValid": {
       "digest": "af9148bb35e84d4d7fa5450d68345702a5ed21bcf220de31323bace594cc8cb3",
@@ -14648,13 +14648,8 @@
     },
     "internal/viewui/avatar.go:Avatars.Draw": {
       "kind": "component",
-      "digest": "0a5122d055d32b276cbac29ee9e4e9a5f5f8da63f45c043a9a4bf5befa986a2e",
-      "reason": "绘制已读取的图片或首字母，不接收点击，不发起读取。"
-    },
-    "internal/viewui/avatar.go:avatarColor": {
-      "kind": "component",
-      "digest": "21ec3503e240788fc13a812615723a1ce3ff2f59ceed127c6bec5f22650c97eb",
-      "reason": "按姓名稳定选择底色，纯计算。"
+      "digest": "174b13006a810d24d2f5388228a94752eb9d3ca49e0a515b51497fee0adc18bc",
+      "reason": "绘制已读取的图片或首字母，不接收点击，不发起读取。 缩写头像使用投影的底色和文字色，不再使用固定颜色。"
     },
     "internal/viewui/avatar.go:avatarLetter": {
       "kind": "component",
@@ -14680,6 +14675,16 @@
       "kind": "component",
       "digest": "40f658fa20ffbdf054357204f57146a322cf5ac43833ba58e24de9f6d5a6d0b3",
       "reason": "返回固定大小的居中格，不含交互。"
+    },
+    "internal/app/avatars.go:*App.avatarProjection": {
+      "kind": "execution",
+      "digest": "6c4a8224f40949fd7aabfeb2d2593e14bf0ab2441c00f3438eb744798293bdfb",
+      "reason": "传入当前主题的分支图配色派生的缩写头像颜色，仍只读取已完成的图片。"
+    },
+    "internal/viewui/avatar.go:Avatars.color": {
+      "kind": "component",
+      "digest": "596f1bcb0f677646c5ec539eef5fd546f35d980e46b8668728d222412521d3ac",
+      "reason": "按姓名从投影的五组颜色中稳定选取，纯计算。"
     }
   },
   "commands": {

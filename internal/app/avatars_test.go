@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/egoist/mygo/ui"
 	"xggit/internal/avatar"
 )
 
@@ -79,7 +80,7 @@ func TestLocalAvatarsAreReadForVisibleAuthors(t *testing.T) {
 	a.prefs.AvatarSource, a.prefs.AvatarDirectory = avatar.Local, directory
 	defer a.stopAvatars()
 	deadline := time.After(20 * time.Second)
-	for a.avatarProjection(p).Images[email] == nil {
+	for a.avatarLoader().Images(p.avatars.host)[email] == nil {
 		a.requestAvatars(p)
 		select {
 		case fn := <-updates:
@@ -96,7 +97,35 @@ func TestLocalAvatarsAreReadForVisibleAuthors(t *testing.T) {
 		t.Fatal("a source without pictures kept reading")
 	}
 	a.prefs.AvatarSource = avatar.Local
-	if v := a.avatarProjection(p); v.Emails[commits[0].Author] != email && p.graph.Rows[0].Commit.Identity().Email == "" {
-		t.Fatal("summary author has no address", v.Emails)
+	if v := p.avatars; v.emails[commits[0].Author] != email && p.graph.Rows[0].Commit.Identity().Email == "" {
+		t.Fatal("summary author has no address", v.emails)
+	}
+}
+
+func TestAvatarLettersFollowTheThemeAndStayReadable(t *testing.T) {
+	check := func(name string, theme *ui.Theme, palette historyLanePalette) (backgrounds [5]ui.Color) {
+		for i, color := range avatarColors(theme, palette) {
+			backgrounds[i] = color.Background
+			if ratio := themeContrast(color.Text, color.Background); ratio < 4.5 {
+				t.Errorf("%s color %d has contrast %.2f", name, i, ratio)
+			}
+		}
+		return backgrounds
+	}
+	drawn := map[string][5]ui.Color{}
+	for _, choice := range themeChoices {
+		a := &App{prefs: defaults()}
+		a.prefs.Theme = choice.id
+		a.refreshTheme()
+		var palette historyLanePalette
+		ui.NewTester(func(c *ui.Context) { c.SetTheme(a.theme); palette = a.historyLaneColors(c) }, 100, 100)
+		drawn[choice.id] = check(choice.id, a.theme, palette)
+	}
+	if drawn["macos-light"] == drawn["macos-dark"] || drawn["ocean"] == drawn["plum"] {
+		t.Error("tints did not follow the theme")
+	}
+	for _, gray := range []uint8{0, 118, 128, 255} {
+		color := ui.RGB(gray, gray, gray)
+		check("custom", &ui.Theme{Background: color}, historyLanePalette{color, color, color, color, color})
 	}
 }

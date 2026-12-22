@@ -140,7 +140,7 @@ func uiValueSource(r *Report, rel string, file *ast.File) {
 				highlightSpan := rel == "internal/viewui/highlight.go" && (sel.Sel.Name == "Span" || sel.Sel.Name == "RichText")
 				// Author pictures and the mode switch only draw values; the switch
 				// returns an index and never receives a command.
-				avatarPrimitive := rel == "internal/viewui/avatar.go" && slices.Contains([]string{"Cover", "Image", "ImageSource", "RGB", "Text"}, sel.Sel.Name)
+				avatarPrimitive := rel == "internal/viewui/avatar.go" && slices.Contains([]string{"Cover", "Image", "ImageSource", "Text"}, sel.Sel.Name)
 				modeSwitchPrimitive := rel == "internal/viewui/mode_switch.go" && slices.Contains([]string{"ButtonBase", "RoleButton", "Span", "Text"}, sel.Sel.Name)
 				linkColor := rel == "internal/viewui/commit_link.go" && sel.Sel.Name == "Hex"
 				hoverTheme := rel == "internal/viewui/theme.go" && slices.Contains([]string{"Themed", "Transparent"}, sel.Sel.Name)
