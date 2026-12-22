@@ -184,23 +184,20 @@ func headerMenuItems(frame shellview.Header, name string) []shellview.MenuItem {
 	return frame.Menu()
 }
 
-// repositoryClose appears with the pointer in the space after the title. It is
-// always mounted, so it never changes a tab's width or identity.
-func (r *Runtime) repositoryClose(c *ui.Context, frame shellview.Header, repo shellview.Repository, tab ui.Element, textRight float32, report *Report) {
-	b := ui.ButtonBase(c.Key("close-repository")).Role(ui.RoleButton).Label(repo.Close.Label).Tooltip(repo.Close.Label + " · " + repo.Title).Disabled(repo.Close.Disabled).
-		Absolute().Left(textRight).Top(0).Bottom(0).Width(repositoryCloseWidth).AlignItems(ui.Center).Justify(ui.Center)
-	b.Hidden(!tab.Hovered() && !b.Hovered() && !b.Pressed())
-	ink := c.Theme().TextMuted
-	if b.Hovered() {
-		ink = c.Theme().Text
+// repositoryMenu closes the tab under the pointer, which may not be the active
+// repository. The choice belongs to the header the menu was opened from.
+func (r *Runtime) repositoryMenu(m *ui.Menu, frame shellview.Header, repo shellview.Repository, report *Report) {
+	if !m.Item(repo.Close.Label).Disabled(repo.Close.Disabled).Chosen() {
+		r.opening["repository"] = frame
+		return
 	}
-	b.Children(func() { ui.Icon(c, frame.Icon(repo.Close.Icon)).Size(11, 11).Shrink(0).TextColor(ink) })
-	if stdwidgets.GuardedClick(b, frame.Values().Token+":"+repo.Close.Key, !repo.Close.Disabled) {
-		emit(report, repo.Close.Key, "button")
+	original, ok := r.opening["repository"]
+	delete(r.opening, "repository")
+	if ok && !repo.Close.Disabled {
+		scope := original.Values()
+		report.Actions = append(report.Actions, Action{Scene: scope.Scene, Token: scope.Token, Key: repo.Close.Key, Source: "menu"})
 	}
 }
-
-const repositoryCloseWidth float32 = 14
 
 func (r *Runtime) RenderHeader(c *ui.Context, frame shellview.Header) (Slots, Report) {
 	v := frame.Values()
@@ -265,6 +262,7 @@ func (r *Runtime) RenderHeader(c *ui.Context, frame shellview.Header) (Slots, Re
 				key := struct{ Scene, Roster string }{v.Scene, v.Roster}
 				if available < viewui.WideTabBarMinWidth && compact(c, repos, available-extra-60, ui.TitleBar{Right: bar.Right}, v.Font, v.FontSize) {
 					tabs = ui.MenuButton(c.Key(key), names[selected], func(m *ui.Menu) { r.menu(m, frame, "repos", &report) }).Label(names[selected]).Height(max(24, v.FontSize+10)).Padding(2, menuPadding).Gap(gap).AlignItems(ui.Center).MaxWidth(min(float32(200), max(float32(40), available-extra-bar.Right-2*padding-5*actionWidth-6*gap))).MinWidth(0).Shrink(1).Clip()
+					tabs.ContextMenu(func(m *ui.Menu) { r.menu(m, frame, "close", &report) })
 					viewui.Typeface(tabs, v.Font, v.FontSize)
 					if v.MenuDecorated {
 						tabs.Border(1, v.MenuBorder)
@@ -273,8 +271,7 @@ func (r *Runtime) RenderHeader(c *ui.Context, frame shellview.Header) (Slots, Re
 				} else {
 					slot := viewui.TypefaceColumn(c.Key("repo-tabs-scroll"), v.Font, v.FontSize).Grow(1).Basis(0).FillHeight().MinWidth(0).Shrink(1)
 					control, candidate, _ := viewui.ScrollingTabs(c, slot, v.Roster, selected, names, false, func(tab ui.Element, i int) {
-						textRight := viewui.TabTextRight(c, names[i], i == selected)
-						tab.Children(func() { r.repositoryClose(c, frame, repos[i], tab, textRight, &report) })
+						tab.ContextMenu(func(m *ui.Menu) { r.repositoryMenu(m, frame, repos[i], &report) })
 					})
 					tabs = control.FillHeight().MinHeight(0)
 					if tabs.Changed() && candidate >= 0 && candidate < len(repos) {
@@ -282,7 +279,6 @@ func (r *Runtime) RenderHeader(c *ui.Context, frame shellview.Header) (Slots, Re
 					}
 				}
 				tabs.Tooltip(locations)
-				tabs.ContextMenu(func(m *ui.Menu) { r.menu(m, frame, "close", &report) })
 			}
 			button(c, v.Open, frame.Icon(v.Open.Icon), "open").Width(actionWidth).Menu(func(m *ui.Menu) { r.menu(m, frame, "open", &report) })
 			if !v.HasRepository {

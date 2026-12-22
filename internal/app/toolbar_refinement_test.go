@@ -12,6 +12,7 @@ import (
 	"github.com/egoist/mygo/ui"
 	"xggit/internal/gitread"
 	"xggit/internal/titlebar"
+	"xggit/internal/workspacenav"
 )
 
 func TestToolbarUsageSettingsAndRestoreDoNotReplay(t *testing.T) {
@@ -140,36 +141,42 @@ func TestToolbarOnlyLearnsEligibleCommandsAndStaysFixed(t *testing.T) {
 	}
 }
 
-func hoverRepositoryTab(tt *ui.Tester, name string) {
-	r, _ := tt.Find(name)
-	tt.Move(r.X+r.W/2, r.Y+r.H/2)
-	tt.Frame()
-}
-
-func TestRepoTabHoverCloseUsesCommand(t *testing.T) {
-	a, _, _ := operationFixture(t)
+func TestRepoTabMenuClosesTheClickedRepository(t *testing.T) {
+	a, first, _ := operationFixture(t)
 	a.loadWorkspace()
 	defer a.resume.store.Close()
-	tt := ui.NewTester(func(c *ui.Context) { a.titleBarView(c, 1000) }, 1000, 80)
-	bar := func(label string) ui.Rect { r, _ := tt.Find(label); return r }
-	name := repoName(a.current())
-	before, tab := bar("打开"), bar(name)
-	if _, ok := tt.Find("关闭当前仓库"); ok {
-		t.Fatal("close is visible without the pointer")
+	r := &gitread.Repo{Path: "/second", Common: "/second/.git"}
+	second := &session{repo: r, pages: workspacenav.Of(newPage(r, "history", "history")), commandEpoch: historyCommandIdentity.Add(1)}
+	a.sessions.Append(second)
+	tt := ui.NewTester(func(c *ui.Context) { a.titleBarView(c, 1100) }, 1100, 80)
+	tab, _ := tt.Find(repoName(second))
+	tt.Move(tab.X+tab.W/2, tab.Y+tab.H/2)
+	tt.Frame()
+	for _, label := range []string{"关闭仓库", "关闭当前仓库"} {
+		if _, ok := tt.Find(label); ok {
+			t.Fatal("tab shows a close button", label)
+		}
 	}
-	hoverRepositoryTab(tt, name)
-	closing, ok := tt.Find("关闭当前仓库")
-	if !ok || closing.X < tab.X+tab.W || bar("打开") != before || bar(name) != tab {
-		t.Fatal("close covers the title or moves the bar", closing, tab)
+	if err := tt.RightClick(repoName(second)); err != nil {
+		t.Fatal(err)
 	}
-	if err := tt.Click("关闭当前仓库"); err != nil {
+	if err := tt.ChooseMenuItem("关闭仓库"); err != nil {
+		t.Fatal(err)
+	}
+	if a.current() != first || a.sessions.Len() != 1 {
+		t.Fatal("menu closed the active repository instead of the clicked one", a.error)
+	}
+	if err := tt.RightClick(repoName(first)); err != nil {
+		t.Fatal(err)
+	}
+	if err := tt.ChooseMenuItem("关闭当前仓库"); err != nil {
 		t.Fatal(err)
 	}
 	if a.current() != nil {
 		t.Fatal("repo remained open")
 	}
 	records := a.actions.Snapshot()
-	if len(records) != 1 || records[0].Command == nil || records[0].Command.ID != "repo.close" {
+	if len(records) != 2 || records[0].Command == nil || records[0].Command.ID != "repo.close" || records[1].Command == nil || records[1].Command.ID != "repo.close" {
 		t.Fatal(records)
 	}
 }

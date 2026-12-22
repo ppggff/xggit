@@ -13,7 +13,8 @@ const (
 	cardAvatarSize   float32 = 18
 	// A subject column narrower than this keeps only the match label.
 	matchExcerptMinWidth float32 = 400
-	matchTitleShare      float32 = .55
+	matchTitleShare      float32 = .4
+	matchTitleMinWidth   float32 = 200
 )
 
 // matchDetail explains a match outside the visible title.
@@ -61,7 +62,7 @@ func (p *pane) subjectCell(c *ui.Context, v historyview.Values, row historyview.
 		title := ui.Row(c.Key("title")).Opacity(opacity).MinWidth(0).Gap(5).AlignItems(ui.Center)
 		titleWidth := cellWidth
 		if excerpt {
-			titleWidth = cellWidth * matchTitleShare
+			titleWidth = max(matchTitleMinWidth, cellWidth*matchTitleShare)
 			title.Width(titleWidth).Shrink(0)
 		} else {
 			for _, detail := range details {

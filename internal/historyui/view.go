@@ -216,8 +216,10 @@ func (r *Runtime) Render(c *ui.Context, frame historyview.Snapshot, commands his
 func (p *pane) toolbar(c *ui.Context, v historyview.Values, width float32) {
 	primary := func() {
 		modes := make([]viewui.ModeOption, len(v.SearchMode))
+		icons := []string{"filter", "locate"}
+		tips := []string{p.frame.Text("过滤：只显示匹配项"), p.frame.Text("定位：列表不变，跳到匹配项")}
 		for i, mode := range v.SearchMode {
-			modes[i] = viewui.ModeOption{Key: v.TargetKey + ":search-mode:" + fmt.Sprint(i), Label: mode.Label, Accessible: p.frame.Text("搜索模式") + " · " + mode.Label, Selected: mode.Checked, Disabled: mode.Disabled}
+			modes[i] = viewui.ModeOption{Key: v.TargetKey + ":search-mode:" + fmt.Sprint(i), Icon: icons[i], Tooltip: tips[i], Accessible: p.frame.Text("搜索模式") + " · " + mode.Label, Selected: mode.Checked, Disabled: mode.Disabled}
 		}
 		if i := viewui.ModeSwitch(c.Key("search-mode"), p.frame.Text("搜索模式"), modes); i >= 0 {
 			p.action(v, historyview.MenuAction, v.SearchMode[i].Key, "", "", "", "button", false)

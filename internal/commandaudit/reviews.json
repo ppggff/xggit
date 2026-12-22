@@ -7423,8 +7423,8 @@
     },
     "internal/app/history_projection.go:*App.projectHistory": {
       "kind": "execution",
-      "digest": "a5724c82cf869e7821a23ae301eb2b68b54969f2d063e22456a51082833841c7",
-      "reason": "表格和 CLI 共用行序、位置与定位模型。高亮来自同一完整结果及正文，日期与组合在扫描前不预标。按钮共用移动准入，滚动按现有行索引查找，投影不启动任务。普通历史按筛选模型设置输入禁用与失败重试，定位模式下仍保留原筛选的独立重试入口。 侧栏隐藏时投影当前范围名称与说明。头像取已读取的图片快照，绘制前不发起读取。去掉只切换条件行的旧按钮。 头像颜色随当前主题投影。"
+      "digest": "6458abf015142a6e15e9fd488e28d15790ec6efa6288b880b3265fae1e9d4c9b",
+      "reason": "表格和 CLI 共用行序、位置与定位模型。高亮来自同一完整结果及正文，日期与组合在扫描前不预标。按钮共用移动准入，滚动按现有行索引查找，投影不启动任务。普通历史按筛选模型设置输入禁用与失败重试，定位模式下仍保留原筛选的独立重试入口。 侧栏隐藏时投影当前范围名称与说明。头像取已读取的图片快照，绘制前不发起读取。去掉只切换条件行的旧按钮。 头像颜色随当前主题投影。 过滤与定位图标的悬停说明只作本地化文字投影，命令不变。"
     },
     "internal/app/history_projection_details.go:*App.historyDetails": {
       "kind": "execution",
@@ -7588,8 +7588,8 @@
     },
     "internal/historyui/view.go:*pane.toolbar": {
       "kind": "component",
-      "digest": "899b3f1951548067b8e362af3ef2a8c525c109b666c3d58ef17bd314b06fb082",
-      "reason": "在输入框中显示未完成提示，沿用原搜索、进度和定位控件，不提交无效查询。重置定位类型也遵守输入禁用状态。 模式切换直接报告原搜索模式菜单项，结果操作移入更多菜单，命中数固定在更多之前。"
+      "digest": "543f2cc118e43520e3b82ee963a420430eda42857afc1439b40f4057abd6f205",
+      "reason": "在输入框中显示未完成提示，沿用原搜索、进度和定位控件，不提交无效查询。重置定位类型也遵守输入禁用状态。 模式切换直接报告原搜索模式菜单项，结果操作移入更多菜单，命中数固定在更多之前。 模式切换改用图标，报告的菜单项不变。"
     },
     "internal/historyui/view.go:*pane.filters": {
       "digest": "125651126c8fbf91b8811d841993b80ae4d4d6b492878d8784b34a920536404c",
@@ -10364,7 +10364,7 @@
     "internal/app/shell_header_host.go:*App.projectShellHeader": {
       "kind": "execution",
       "digest": "d9ea5212317ca98f09c305e57026f4282c1d487da1b87f348dd72f29534780e6",
-      "reason": "固定生成详情按钮，从当前页发布 layout.panel 请求，不可用时保留无请求的按钮。 标题栏向仓库标签投影可选字体、字号，原动作、预测宽度和令牌来源保持。 加号首项沿原 repo.open，每个登记项绑定已保存的默认来源并使用 catalog.activate。 保留原标题栏打开控件的可访问名称和焦点身份。 标题栏使用同一次参数编码生成控件身份和请求，保留所属仓库及原场景检查，不注册禁用项。 复用已编码的命令参数，在详情最大化时发出还原请求，否则按原侧栏开关处理。 每个仓库标签绑定各自的 repo.close 请求与仓库标识，关闭控件和右键菜单使用同一命令。"
+      "reason": "固定生成详情按钮，从当前页发布 layout.panel 请求，不可用时保留无请求的按钮。 标题栏向仓库标签投影可选字体、字号，原动作、预测宽度和令牌来源保持。 加号首项沿原 repo.open，每个登记项绑定已保存的默认来源并使用 catalog.activate。 保留原标题栏打开控件的可访问名称和焦点身份。 标题栏使用同一次参数编码生成控件身份和请求，保留所属仓库及原场景检查，不注册禁用项。 复用已编码的命令参数，在详情最大化时发出还原请求，否则按原侧栏开关处理。 每个仓库标签绑定各自的 repo.close 请求与仓库标识，由标签的右键菜单使用。"
     },
     "internal/app/shell_header_host.go:*App.consumeShellHeader": {
       "digest": "7d7e2666cd8a7861b560c6d0826ddcab6e1a77a9cd152aa7694eda28e76db5f2",
@@ -10473,8 +10473,8 @@
     },
     "internal/shellui/runtime.go:*Runtime.RenderHeader": {
       "kind": "component",
-      "digest": "73a3d098db95124df12045a33f6c33a314dc354f61867e11b5aaadd80cc8b2ad",
-      "reason": "始终渲染投影的详情按钮，按钮仍按当前标题栏令牌报告，禁用时无动作。 可用性和原仓库或页面属于原投影，标题栏按固定动作槽位挂载并通过手势核验。 仓库标签与标题栏按局部字体和原生按钮空间排版，继续复用拖动区域、菜单动作与标签身份。 加号在原标题栏位置挂载原生菜单，选择经冻结来源报告。 仓库标签的关闭控件在标签内绝对定位，不改变标签宽度，切换仍按原候选报告。"
+      "digest": "be721b5aa35b5cc22ddc3fbc9edd81b5651db9f0262d7a70aa5324cb2b1e8762",
+      "reason": "始终渲染投影的详情按钮，按钮仍按当前标题栏令牌报告，禁用时无动作。 可用性和原仓库或页面属于原投影，标题栏按固定动作槽位挂载并通过手势核验。 仓库标签与标题栏按局部字体和原生按钮空间排版，继续复用拖动区域、菜单动作与标签身份。 加号在原标题栏位置挂载原生菜单，选择经冻结来源报告。 仓库标签不带关闭控件，每个标签挂各自的右键菜单，切换仍按原候选报告。"
     },
     "internal/shellui/runtime.go:RenderStatus": {
       "kind": "component",
@@ -12657,9 +12657,9 @@
       "reason": "只把当前编号和字节区间转换成原生文字段，无状态写入。"
     },
     "internal/collaborationui/todo_search.go:todoSearch": {
-      "digest": "f483720fb410c8e1b69941e201ef1888e3c7f29481c121f47621ab335e7cf395",
+      "digest": "953aa0deecbe0fb08827a2b9e132c9f82b7e498fb5674de2077840633164cd8f",
       "kind": "component",
-      "reason": "本地化模式、输入、匹配计数及导航控件。搜索词仍归原 Todo 页，过滤、定位和上下项继续提交原协作命令。 仅查询当前输入缓冲区组合态和已确认文字，导航仍走 Todo 页面命令。 模式菜单改为两段切换，只在选择另一项时提交原 find-mode 意图。"
+      "reason": "本地化模式、输入、匹配计数及导航控件。搜索词仍归原 Todo 页，过滤、定位和上下项继续提交原协作命令。 仅查询当前输入缓冲区组合态和已确认文字，导航仍走 Todo 页面命令。 模式菜单改为两段切换，只在选择另一项时提交原 find-mode 意图。 两段改为图标并带悬停说明，仍提交原 find-mode 意图。"
     },
     "internal/viewui/highlight.go:HighlightedSpans": {
       "digest": "98c3725c92c63f604fb8b988ba2c8fbf99c3388d8b8fae3177a4e2e8213f85d5",
@@ -14598,8 +14598,8 @@
     },
     "internal/historyui/subject.go:*pane.subjectCell": {
       "kind": "component",
-      "digest": "1fa0a7fdb180369650b6394430fd5659d5c8000f0ae5ab4219fd15cc52195cb7",
-      "reason": "单行绘制标题、标记和命中详情，定位标记不占宽度，行点击仍归表格。"
+      "digest": "c8c7c6a28338902cffdab743d5b62346b89cf80e712fa9576f10694eb3d9f773",
+      "reason": "单行绘制标题、标记和命中详情，定位标记不占宽度，行点击仍归表格。 摘录改从标题列宽度的 40% 处开始，标题至少保留 200 点。"
     },
     "internal/historyui/subject.go:*pane.subjectTitle": {
       "kind": "component",
@@ -14641,15 +14641,10 @@
       "digest": "cde9f36411214def1c523705e3cd70526dba53fe8c0bbc9d6265891b0b016839",
       "reason": "把筛选字段映射为显示名称。"
     },
-    "internal/shellui/runtime.go:*Runtime.repositoryClose": {
-      "kind": "component",
-      "digest": "65dc9a098c2c2946c2d6257f74b4b9b8918d79618db30fb12b748a8919e5111a",
-      "reason": "仅悬停时显示，点击按标题栏令牌和该仓库的关闭键核验后报告，不触发标签切换。"
-    },
     "internal/viewui/avatar.go:Avatars.Draw": {
       "kind": "component",
-      "digest": "174b13006a810d24d2f5388228a94752eb9d3ca49e0a515b51497fee0adc18bc",
-      "reason": "绘制已读取的图片或首字母，不接收点击，不发起读取。 缩写头像使用投影的底色和文字色，不再使用固定颜色。"
+      "digest": "0432d1487c5cd8860935503ad92ec4f551a3a777950d258aefba806dfe651003",
+      "reason": "绘制已读取的图片或首字母，不接收点击，不发起读取。 缩写头像使用投影的底色和文字色，不再使用固定颜色。 下移半点与旁边的文字对齐。"
     },
     "internal/viewui/avatar.go:avatarLetter": {
       "kind": "component",
@@ -14663,13 +14658,8 @@
     },
     "internal/viewui/mode_switch.go:ModeSwitch": {
       "kind": "component",
-      "digest": "b1a269517bb242f9f69dd2edfb67fb941e4b3b2c2337bcac1cb8dd4d331a9e04",
-      "reason": "返回本帧新选中的序号，当前项再次点击不报告，不接收命令。 按粗体文字预留固定宽度，并报告选中状态。"
-    },
-    "internal/viewui/scrolling_tabs.go:TabTextRight": {
-      "kind": "component",
-      "digest": "b018186cce1050ffba4f1940a2cfb67f3ad1a9a7b4bbc25357242a53f90c6458",
-      "reason": "测量标签标题右边界，供内边距中的浮层定位。"
+      "digest": "4e7f4733918621f8ba90bc5f916482773f87b282f8a8917eb3f8d04b60820a83",
+      "reason": "返回本帧新选中的序号，当前项再次点击不报告，不接收命令。 按粗体文字预留固定宽度，并报告选中状态。 图标为包内固定图形，由名称选择，不接收绘制回调。"
     },
     "internal/viewui/tree_grid.go:TreeSlot": {
       "kind": "component",
@@ -14685,6 +14675,11 @@
       "kind": "component",
       "digest": "596f1bcb0f677646c5ec539eef5fd546f35d980e46b8668728d222412521d3ac",
       "reason": "按姓名从投影的五组颜色中稳定选取，纯计算。"
+    },
+    "internal/shellui/runtime.go:*Runtime.repositoryMenu": {
+      "kind": "component",
+      "digest": "c96faea6fab80d83318ac0e31bc8b99d318ed3b70dc4f93ef5f51aed7d7b1912",
+      "reason": "关闭右键点到的仓库，按菜单打开时的场景与令牌报告该仓库的 repo.close 键，过期菜单由宿主拒绝。"
     }
   },
   "commands": {

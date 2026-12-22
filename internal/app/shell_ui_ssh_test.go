@@ -82,8 +82,10 @@ func TestShellUIRealSSHOpeningFailureCancelAndExplicitRepositoryClose(t *testing
 	if opened.Status != "completed" || a.current() == nil {
 		t.Fatal("root retry", opened.Status, opened.Error)
 	}
-	hoverRepositoryTab(tt, repoName(a.current()))
-	if err := tt.Click("关闭当前仓库"); err != nil {
+	if err := tt.RightClick(repoName(a.current())); err != nil {
+		t.Fatal(err)
+	}
+	if err := tt.ChooseMenuItem("关闭当前仓库"); err != nil {
 		t.Fatal(err)
 	}
 	closed := mustUICommandResult(t, a, a.commands.order[len(a.commands.order)-1])

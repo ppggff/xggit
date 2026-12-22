@@ -21,8 +21,8 @@ func todoSearch(c *ui.Context, m Model, runtime *InputRuntime) []Action {
 	}
 	prefix := m.Text("搜索模式 · ")
 	switch viewui.ModeSwitch(c.Key("todo-search-mode"), strings.TrimSuffix(prefix, " · "), []viewui.ModeOption{
-		{Key: "filter", Label: m.Text("过滤"), Accessible: prefix + m.Text("过滤"), Selected: !m.LocateMode},
-		{Key: "locate", Label: m.Text("定位"), Accessible: prefix + m.Text("定位"), Selected: m.LocateMode},
+		{Key: "filter", Icon: "filter", Tooltip: m.Text("过滤：只显示匹配项"), Accessible: prefix + m.Text("过滤"), Selected: !m.LocateMode},
+		{Key: "locate", Icon: "locate", Tooltip: m.Text("定位：列表不变，跳到匹配项"), Accessible: prefix + m.Text("定位"), Selected: m.LocateMode},
 	}) {
 	case 0:
 		emit(Input{Kind: "find-mode", Target: "filter"})

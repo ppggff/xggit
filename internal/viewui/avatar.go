@@ -52,7 +52,8 @@ func (a Avatars) Draw(c *ui.Context, name, email string, size float32) {
 	if a.Round {
 		radius = size / 2
 	}
-	box := ui.Row(c.Key("avatar")).Size(size, size).Shrink(0).Radius(radius).Clip().AlignItems(ui.Center).Justify(ui.Center).PassThrough()
+	// Capitals and CJK glyphs sit half a point below the center of their line.
+	box := ui.Row(c.Key("avatar")).Size(size, size).Margin(1, 0, 0, 0).Shrink(0).Radius(radius).Clip().AlignItems(ui.Center).Justify(ui.Center).PassThrough()
 	if image := a.Images[strings.ToLower(strings.TrimSpace(email))]; image != nil {
 		box.Children(func() { ui.Image(c, image).Size(size, size).Fit(ui.Cover).Radius(radius).PassThrough() })
 		return

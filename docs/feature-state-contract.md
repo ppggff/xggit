@@ -24,7 +24,7 @@
 
 | 界面 | 状态、默认和恢复 | 命令与查询 |
 | --- | --- | --- |
-| 仓库标签的关闭键 | 悬停由组件持有，默认隐藏，不保存，不改变标签宽度 | `repo.close`，查 `repositories` |
+| 仓库标签的右键菜单 | 组件的临时状态，不保存。关闭右键点到的仓库，窄窗下拉按钮的右键菜单关闭当前仓库 | `repo.close`，查 `repositories` |
 | 搜索模式、条件行 | 模式和条件行显隐属于历史页，随页面恢复 | `history.find`、`layout.panel` 的 `conditions`。查 `historySearch`、`inputDrafts.ConditionsHidden` |
 | 历史信息卡、正文浮层 | 组件的临时状态，默认关闭，换行、切页或重启后关闭 | 复制用 `clipboard.copy`，展开详情用 `layout.panel` 的 `commit-info` |
 | 文件菜单中的全文和收起上下文 | 属于当前文件的阅读状态，沿用原有恢复 | `diff.expand`，查页面 `reading` |

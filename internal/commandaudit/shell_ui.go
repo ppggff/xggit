@@ -50,7 +50,7 @@ func shellUISource(r *Report, rel string, file *ast.File) {
 			}
 			guards := map[string][]string{}
 			if renderer {
-				guards = map[string][]string{"RenderHeader": {"selected := 0", "viewui.ScrollingTabs(c, slot, v.Roster, selected, names, false,", "r.repositoryClose(c, frame, repos[i], tab, textRight, &report)", "emit(&report, repos[candidate].Activate, \"button\")", "r.order = frame.Order()", ".DragWindow()"}, "repositoryClose": {"stdwidgets.GuardedClick(b, frame.Values().Token+\":\"+repo.Close.Key, !repo.Close.Disabled)", "emit(report, repo.Close.Key, \"button\")"}, "menu": {"r.opening[name] = frame", "original.Repositories()", "headerMenuItems(original, name)", "Token: scope.Token"}, "RenderLayout": {"draft.token != v.Token", "element.Changed()", "!stdwidgets.PointerHeld(c) && draft.pending"}}
+				guards = map[string][]string{"RenderHeader": {"selected := 0", "viewui.ScrollingTabs(c, slot, v.Roster, selected, names, false,", "r.repositoryMenu(m, frame, repos[i], &report)", "emit(&report, repos[candidate].Activate, \"button\")", "r.order = frame.Order()", ".DragWindow()"}, "repositoryMenu": {"r.opening[\"repository\"] = frame", "Token: scope.Token", "Key: repo.Close.Key"}, "menu": {"r.opening[name] = frame", "original.Repositories()", "headerMenuItems(original, name)", "Token: scope.Token"}, "RenderLayout": {"draft.token != v.Token", "element.Changed()", "!stdwidgets.PointerHeld(c) && draft.pending"}}
 			} else {
 				guards = map[string][]string{"NewHeader": {"slices.Clone(repositories)", "slices.Clone(order)", "slices.Clone(toolbar)", "slices.Clone(openMenu)", "slices.Clone(menu)", "slices.Clone(icons)", "slices.Clone(labels)"}, "Repositories": {"slices.Clone(h.repositories)"}, "Order": {"slices.Clone(h.order)"}, "Menu": {"slices.Clone(h.menu)"}, "OpenMenu": {"slices.Clone(h.openMenu)"}}
 			}
@@ -100,7 +100,7 @@ func shellUISource(r *Report, rel string, file *ast.File) {
 					}
 				}
 				if pkg, ok := x.X.(*ast.Ident); renderer && ok && pkg.Name == "viewui" &&
-					!slices.Contains([]string{"ScrollingTabs", "TabTextRight", "WideTabBarMinWidth", "Typeface", "TypefaceColumn", "MiddleText"}, x.Sel.Name) {
+					!slices.Contains([]string{"ScrollingTabs", "WideTabBarMinWidth", "Typeface", "TypefaceColumn", "MiddleText"}, x.Sel.Name) {
 					issue("unreviewed shared UI entry " + x.Sel.Name)
 				}
 				if renderer && x.Sel.Name == "PointerPosition" {

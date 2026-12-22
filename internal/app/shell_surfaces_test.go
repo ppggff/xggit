@@ -157,9 +157,9 @@ func TestShellNativeRepoPressCannotAcquireRebuiltSameIdentity(t *testing.T) {
 	}
 }
 
-func TestShellFrozenCompactMenuAndClosePressRejectDifferentOwner(t *testing.T) {
+func TestShellFrozenRepositoryMenusRejectDifferentOwner(t *testing.T) {
 	for _, menu := range []bool{false, true} {
-		t.Run(map[bool]string{false: "button", true: "menu"}[menu], func(t *testing.T) {
+		t.Run(map[bool]string{false: "close", true: "switch"}[menu], func(t *testing.T) {
 			a, first, _ := operationFixture(t)
 			r := &gitread.Repo{Path: "/second", Common: "/second/.git"}
 			second := &session{repo: r, pages: workspacenav.Of(newPage(r, "history", "history")), commandEpoch: historyCommandIdentity.Add(1)}
@@ -171,7 +171,6 @@ func TestShellFrozenCompactMenuAndClosePressRejectDifferentOwner(t *testing.T) {
 				r.Common = r.Path + "/.git"
 			}
 			tt := ui.NewTester(func(c *ui.Context) { a.titleBarView(c, float32(width)) }, width, 100)
-			var x, y float32
 			if menu {
 				if err := tt.Click(repoName(first)); err != nil {
 					t.Fatal(err)
@@ -180,13 +179,12 @@ func TestShellFrozenCompactMenuAndClosePressRejectDifferentOwner(t *testing.T) {
 					t.Fatal("missing compact repo menu")
 				}
 			} else {
-				hoverRepositoryTab(tt, repoName(first))
-				button, ok := tt.Find("关闭当前仓库")
-				if !ok {
-					t.Fatal("missing repo close")
+				if err := tt.RightClick(repoName(first)); err != nil {
+					t.Fatal(err)
 				}
-				x, y = button.X+button.W/2, button.Y+button.H/2
-				tt.Press(x, y)
+				if len(tt.Menu()) != 1 {
+					t.Fatal("missing repo close menu")
+				}
 			}
 			result := a.ExecuteUICommand(a.pageExportRequest("repo.activate", uiCommandArgs{Repository: a.repositoryCommandKey(second)}))
 			if result.Status != "completed" {
@@ -198,8 +196,8 @@ func TestShellFrozenCompactMenuAndClosePressRejectDifferentOwner(t *testing.T) {
 				if err := tt.ChooseMenuItem(repoName(first)); err != nil {
 					t.Fatal(err)
 				}
-			} else {
-				tt.Release(x, y)
+			} else if err := tt.ChooseMenuItem("关闭当前仓库"); err != nil {
+				t.Fatal(err)
 			}
 			if a.current() != second || a.sessions.Len() != 2 || len(a.commands.order) != roots {
 				t.Fatal("old title control affected different owner", a.error)
