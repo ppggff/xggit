@@ -140,7 +140,7 @@ var executionAnchors = map[string]bool{
 	"*App.load":       true,
 	"applyTaskResult": true, "taskWithExecutor": true,
 	"updateReadCommand": true, "updateProjectionToken": true, "resolveUpdateCheck": true, "updateExecutionFact": true, "updateCheckValid": true, "updateCheckTaskGuard": true, "applyUpdateCheck": true, "publishUpdateCheck": true, "updateUIState": true, "updateCommandDisabled": true, "initUpdates": true,
-	"maintainLocalUpdateInbox": true, "recordUpdateCheck": true,
+	"maintainLocalUpdateInbox": true, "recordUpdateCheck": true, "*Schedule.RecordSuccess": true, "*Schedule.InboxChange": true,
 	"titlebarSettingsCommand": true, "titlebarConfiguration": true, "withTitlebarConfiguration": true, "titlebarSettingsToken": true, "resolveTitlebarSettings": true, "applyTitlebarSettings": true, "toolbarUseEffect": true, "coordinateToolbarUse": true, "toolbarCommandIDs": true, "rankedToolbarActions": true, "toolbarActionStates": true, "readingSettings": true,
 	"resolveDiagnosticMaintenance": true, "diagnosticMaintenanceSceneCurrent": true, "diagnosticMaintenanceValid": true, "diagnosticMaintenanceTaskGuard": true, "applyDiagnosticMaintenance": true, "failDiagnosticMaintenance": true, "commitDiagnosticMaintenance": true, "installDiagnosticMaintenance": true, "publishDiagnosticMaintenanceRead": true,
 	"diagnosticExportOwned": true, "resolveDiagnosticCancel": true, "diagnosticCancelValid": true, "diagnosticCancelToken": true, "commandJobRefs": true, "taskCancelRequest": true, "jobCancelRequest": true, "resolveTaskCancel": true, "resolvePageCancel": true, "taskCancelGuard": true, "taskCancelFact": true, "newTaskCancelExecution": true, "applyTaskCancel": true, "cancelArguments": true, "cancelJobFromUI": true, "cancelTaskFromUI": true,
@@ -465,7 +465,7 @@ func Scan(root string) (Report, error) {
 		}
 		paths = append(paths, more...)
 	}
-	for _, pattern := range []string{"internal/selfupdate/*.go", "internal/updateexec/*.go", "internal/appexec/*.go", "internal/sessionstate/*.go", "internal/workspacesnapshot/*.go"} {
+	for _, pattern := range []string{"internal/selfupdate/*.go", "internal/updatecheck/*.go", "internal/updateexec/*.go", "internal/appexec/*.go", "internal/sessionstate/*.go", "internal/workspacesnapshot/*.go"} {
 		more, err := filepath.Glob(filepath.Join(root, pattern))
 		if err != nil {
 			return r, err
@@ -498,6 +498,7 @@ func Scan(root string) (Report, error) {
 		pathDomain := strings.HasPrefix(rel, "internal/repopath/")
 		processSource(&r, rel, file)
 		undoSource(&r, rel, file)
+		updateCheckSource(&r, rel, file)
 		sidebarSource(&r, rel, file)
 		retiredDispatchSource(&r, rel, file)
 		registrySource(&r, rel, file)

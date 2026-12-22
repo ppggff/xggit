@@ -11,6 +11,7 @@ import (
 
 	"xggit/internal/historyview"
 	"xggit/internal/settingsview"
+	"xggit/internal/updatecheck"
 	"xggit/internal/viewstate"
 	"xggit/internal/workspacesnapshot"
 )
@@ -311,7 +312,7 @@ func (a *App) resolveSettingsFields(args settingsEditRequest, requireOpen bool) 
 			invalid = be
 			d.AutoUpdateChecks = &b
 		case "autoUpdateCheckIntervalHours":
-			invalid = ne != nil || !slices.Contains(updateCheckIntervals, n)
+			invalid = ne != nil || !slices.Contains(updatecheck.Intervals(), n)
 			d.AutoUpdateCheckIntervalHours = n
 		case "toolbarSlots":
 			invalid = ne != nil || n < 0 || n > 5

@@ -237,7 +237,7 @@ func TestLocalUpdateDetectsAndInstallsSignedSameVersionBuild(t *testing.T) {
 				return selfupdate.InstallLocalRelease(ctx, metadata.StateDir, target, running, *offer, progress, transact)
 			}}, nil
 	}
-	a.updates.checks.started = true
+	a.updates.checks.Start(time.Now())
 	a.maintainLocalUpdateInbox()
 	awaitDiagnosticOwner(t, queue)()
 	if a.updateUIState().CandidateBuild != "2" || !a.activityHasUpdate() {

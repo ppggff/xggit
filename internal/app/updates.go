@@ -12,12 +12,13 @@ import (
 	"xggit/internal/buildinfo"
 	"xggit/internal/collaboration"
 	"xggit/internal/selfupdate"
+	"xggit/internal/updatecheck"
 	"xggit/internal/updateexec"
 )
 
 type updateState struct {
 	localRejected          bool
-	checks                 automaticUpdateChecks
+	checks                 updatecheck.Schedule
 	currentRecovery        *updateRecoveryIntent
 	revealJob              job
 	backend                *updateBackend
@@ -71,7 +72,7 @@ func (a *App) initUpdates() {
 		return
 	}
 	a.updates.transaction = t
-	a.loadUpdateChecks(m.Metadata().StateDir)
+	a.updates.checks.Load(m.Metadata().StateDir)
 }
 func (a *App) updateCommandDisabled(id string) string {
 	u := &a.updates

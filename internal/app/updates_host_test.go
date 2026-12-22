@@ -11,6 +11,7 @@ import (
 	"sync/atomic"
 	"testing"
 	"xggit/internal/selfupdate"
+	"xggit/internal/updatecheck"
 	"xggit/internal/updateexec"
 	"xggit/internal/updatesui"
 	"xggit/internal/updatesview"
@@ -313,7 +314,7 @@ func TestAutomaticFailureSupersedesUpToDateInPanel(t *testing.T) {
 			latest = latest || strings.Contains(line.Text, "当前已是最新版本")
 			retry = retry || strings.Contains(line.Text, "上次检查失败")
 		}
-		if latest == offline || retry != offline || a.updates.job.err != "" || (a.updateUIState().LatestCheckOutcome == updateCheckFailed) != offline || a.updateCommandDisabled("updates.check") != "" {
+		if latest == offline || retry != offline || a.updates.job.err != "" || (a.updateUIState().LatestCheckOutcome == updatecheck.Failed) != offline || a.updateCommandDisabled("updates.check") != "" {
 			t.Fatal(offline, frame.model.Lines(), a.updateUIState())
 		}
 	}

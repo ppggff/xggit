@@ -180,7 +180,7 @@ func (a *App) publishUpdateCheck(e *uiCommandExecution, v *updateCheckIntent, of
 		if v.automatic {
 			a.updates.job.err = ""
 		}
-		a.recordUpdateCheckFailure(time.Now())
+		a.updates.checks.RecordFailure(time.Now())
 		e.fail("update_check_failed", readErr.Error())
 		return
 	}
@@ -199,7 +199,7 @@ func (a *App) publishUpdateCheck(e *uiCommandExecution, v *updateCheckIntent, of
 		a.updates.checked = true
 		a.updates.candidate = offered
 		a.updates.offerVersion = after.OfferVersion
-		a.recordUpdateCheck(time.Now(), after.Version, !v.automatic || !a.prefs.AutoUpdateChecksDisabled)
+		a.recordUpdateCheck(time.Now(), after.Version, after.Build, !v.automatic || !a.prefs.AutoUpdateChecksDisabled)
 		v.result = updateCheckResult{LocalRejected: after.LocalRejected, Checked: true, Available: offered != nil, Version: after.Version, Build: after.Build}
 		e.result.Data = v.result
 		return a.uiStateToken()

@@ -6,6 +6,7 @@ import (
 	"strings"
 	"xggit/internal/buildinfo"
 	"xggit/internal/selfupdate"
+	"xggit/internal/updatecheck"
 	"xggit/internal/updatesview"
 )
 
@@ -62,7 +63,7 @@ func (a *App) updatesProjection(c *ui.Context) updatesFrame {
 				label = "新版本尚未通过健康确认"
 			}
 		}
-		add(updatesview.Status, t(label)+" · "+updateDisplayVersion(state.Version, state.Build), false, false, true)
+		add(updatesview.Status, t(label)+" · "+updatecheck.DisplayVersion(state.Version, state.Build), false, false, true)
 	} else if state.Phase == "healthy" && runningUpdate {
 		add(updatesview.Status, t("新版本已启动，会话已恢复"), false, true, false)
 	}
@@ -71,7 +72,7 @@ func (a *App) updatesProjection(c *ui.Context) updatesFrame {
 		if u.candidate.Build != "" {
 			label = "本地更新已就绪"
 		}
-		add(updatesview.Status, t(label)+" · "+updateDisplayVersion(state.Candidate, state.CandidateBuild), false, false, true)
+		add(updatesview.Status, t(label)+" · "+updatecheck.DisplayVersion(state.Candidate, state.CandidateBuild), false, false, true)
 		v.NotesRevision = u.candidate.version
 		v.Notes = u.candidate.Notes
 		if len(v.Notes) > 64<<10 {
@@ -80,10 +81,10 @@ func (a *App) updatesProjection(c *ui.Context) updatesFrame {
 		}
 	} else if state.AvailableVersion != "" && !ready {
 		add(updatesview.Status, fmt.Sprintf(t("上次发现可用版本 %s，请检查更新"), state.AvailableVersion), false, false, true)
-	} else if u.checked && state.LatestCheckOutcome == updateCheckUpToDate && !state.Pending && !ready && !u.job.busy && u.job.err == "" {
+	} else if u.checked && state.LatestCheckOutcome == updatecheck.UpToDate && !state.Pending && !ready && !u.job.busy && u.job.err == "" {
 		add(updatesview.Status, t("当前已是最新版本"), false, false, false)
 	}
-	if state.LatestCheckOutcome == updateCheckFailed && !state.Pending && !ready && !u.job.busy && u.job.err == "" {
+	if state.LatestCheckOutcome == updatecheck.Failed && !state.Pending && !ready && !u.job.busy && u.job.err == "" {
 		add(updatesview.Status, t("上次检查失败，请点击“检查更新”重试"), false, false, true)
 	}
 	if u.job.busy {

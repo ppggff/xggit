@@ -8,6 +8,7 @@ import (
 	"strings"
 	"xggit/internal/gitread"
 	"xggit/internal/settingsview"
+	"xggit/internal/updatecheck"
 )
 
 type settingsFrame struct {
@@ -17,17 +18,17 @@ type settingsFrame struct {
 	updateCheckToken string
 }
 
-func updateCheckDescription(last updateCheckSummary, t func(string) string) string {
+func updateCheckDescription(last updatecheck.Summary, t func(string) string) string {
 	if last.At.IsZero() {
 		return t("尚未检查更新")
 	}
 	var result string
 	switch last.Outcome {
-	case updateCheckUpToDate:
+	case updatecheck.UpToDate:
 		result = t("当前已是最新版本")
-	case updateCheckAvailable:
+	case updatecheck.Available:
 		result = fmt.Sprintf(t("发现新版本 %s"), last.Version)
-	case updateCheckFailed:
+	case updatecheck.Failed:
 		result = t("检查失败")
 	default:
 		return t("尚未检查更新")
@@ -161,7 +162,7 @@ func (a *App) settingsProjection(c *ui.Context) settingsFrame {
 	if interval == 0 {
 		interval = a.prefs.AutoUpdateCheckIntervalHours
 	}
-	interval = updateCheckIntervalHours(interval)
+	interval = updatecheck.Hours(interval)
 	intervalLabel := func(hours int) string {
 		if hours == 1 {
 			return t("1 小时")
@@ -171,13 +172,14 @@ func (a *App) settingsProjection(c *ui.Context) settingsFrame {
 		}
 		return fmt.Sprintf(t("%d 小时"), hours)
 	}
-	intervals := make([]settingsview.Choice, 0, len(updateCheckIntervals))
-	for _, hours := range updateCheckIntervals {
+	supported := updatecheck.Intervals()
+	intervals := make([]settingsview.Choice, 0, len(supported))
+	for _, hours := range supported {
 		intervals = append(intervals, choice(strconv.Itoa(hours), intervalLabel(hours)))
 	}
 	menu("autoUpdateCheckIntervalHours", "自动检查更新间隔", strconv.Itoa(interval), intervalLabel(interval), intervals, false)
 	checkCommand, _ := findCommand("updates.check")
-	v.UpdateResult = updateCheckDescription(a.updates.checks.saved.latestCheck(), t)
+	v.UpdateResult = updateCheckDescription(a.updates.checks.Latest(), t)
 	v.UpdateCheckLabel = t("立即检查")
 	v.UpdateCheckReason = a.commandDisabled(checkCommand)
 	if a.updates.job.busy && !a.updates.installing {

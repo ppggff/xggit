@@ -9,6 +9,7 @@ import (
 	"xggit/internal/gitread"
 	"xggit/internal/historyview"
 	"xggit/internal/titlebar"
+	"xggit/internal/updatecheck"
 	"xggit/internal/workspacesnapshot"
 
 	"github.com/egoist/mygo"
@@ -71,7 +72,7 @@ func settingsDraftFor(p prefs) readingPrefs {
 	draft.CLIUsageRecording = &p.CLIUsageRecording
 	draft.autoLimitText = autoLimitText(draft.AutoHistoryLimit, p.Language)
 	draft.AutoUpdateChecks = &autoUpdateChecks
-	draft.AutoUpdateCheckIntervalHours = updateCheckIntervalHours(p.AutoUpdateCheckIntervalHours)
+	draft.AutoUpdateCheckIntervalHours = updatecheck.Hours(p.AutoUpdateCheckIntervalHours)
 	draft.Typefaces = normalizeInterfaceFonts(p.Typefaces)
 	draft.ListHoverDisabled = append([]string{}, p.ListHoverDisabled...)
 	return draft
@@ -81,7 +82,7 @@ func readingSettings(base prefs, d readingPrefs) prefs {
 		base.AutoUpdateChecksDisabled = !*d.AutoUpdateChecks
 	}
 	if d.AutoUpdateCheckIntervalHours != 0 {
-		base.AutoUpdateCheckIntervalHours = updateCheckIntervalHours(d.AutoUpdateCheckIntervalHours)
+		base.AutoUpdateCheckIntervalHours = updatecheck.Hours(d.AutoUpdateCheckIntervalHours)
 	}
 	if d.Typefaces != nil {
 		base.Typefaces = normalizeInterfaceFonts(d.Typefaces)

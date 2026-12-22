@@ -567,7 +567,7 @@
       "reason": "统一管理对话框：Dismisses both open sections through existing formal close commands and stops on failure."
     },
     "internal/app/app.go:Run": {
-      "digest": "43fe00b2a4581af4c1015730fbff73f310147a8801a8ec6213f08eee65d0983e",
+      "digest": "f54d20ca51bca62102d4ad38f85b884325332254829d4845a07dcd12d1dffd18",
       "kind": "lifecycle",
       "reason": "Todo/comment phase A: Open/close isolated collaboration store with application lifetime; prevent normal close while failed-save draft candidates remain. 按导航顺序只读枚举仓库和页面，任务仍归原实例。 应用退出时取消页面所属的行数统计。 窗口启动后启动独立的自动检查定时器，关闭窗口时停止旧计时器。恢复面板仍只安装保存状态。 启动时读取正在运行的应用包发布说明，安装原生关于菜单和系统链接服务。 关闭窗口时取消当前比较历史只读任务，发布仍校验已打开页面和比较目标。 挂载带固定缩放命令的原生视图菜单，现有窗口与工作区启动顺序保持。 将原系统浏览器服务安装到应用，供关于和 SSH 说明共用。启动或恢复时不发起交接。 关闭时撤销定位定时器，已入队回调按原身份丢弃。"
     },
@@ -1123,7 +1123,7 @@
     },
     "internal/app/reading.go:settingsDraftFor": {
       "kind": "command-entry",
-      "digest": "8cb98190eb37a6f66477d26fed227e95979b0467697b2d16ae71550ecf0acbc9",
+      "digest": "feb48ee7b2843c25192b206400939d748687ec75b8dc92b47cde9388ade37cd9",
       "reason": "为打开设置创建独立的悬停类型草稿，空列表表示全部启用，不共享设置切片。 从已生效的自动检查间隔创建草稿，未保存过间隔时沿用 24 小时默认值。 从应用设置创建独立字体草稿，空映射表示继承，避免草稿共享应用状态。 使用记录草稿从独立的偏好副本初始化，不访问调用记录。 反馈草稿来自已保存开关，不带任何记录。"
     },
     "internal/app/workspace_state.go:*App.restorePanels": {
@@ -3018,7 +3018,7 @@
     },
     "internal/app/reading.go:readingSettings": {
       "kind": "execution",
-      "digest": "cbeea4c32af45bebb5b89a0658cca5870eba8a68b2bae9041bfaaa4e4e47894d",
+      "digest": "a40d7a33c0d0e48fd515b5b3804e6a6fec7519495505a7de20b1c50500359006",
       "reason": "保存统一连接开关时同步可读正文，旧版启用状态不自动继承。 记录开关作为独立偏好，仅由已校验的草稿合入候选设置，缺省保留原值。 主动反馈独立保存，缺少该字段的草稿不会改变当前选择。"
     },
     "internal/app/titlebar_commands.go:*App.applyTitlebarSettings": {
@@ -3236,6 +3236,16 @@
       "kind": "execution",
       "reason": "D5基础: 只取已捕获独立值，不重新发现当前应用/状态目录，不返执行能力。"
     },
+    "internal/updatecheck/schedule.go:*Schedule.InboxChange": {
+      "digest": "91a586e9a791981a2b8dc7896804bd6052206f3ffce716e143c42831d395b983",
+      "kind": "execution",
+      "reason": "只读比较固定清单的文件身份、大小和修改时间。读取失败不算变化，命令未受理前重复报告，不自行记下清单或提交检查。"
+    },
+    "internal/updatecheck/schedule.go:*Schedule.RecordSuccess": {
+      "digest": "b1196c60e12bb17fdf8a280b40453ef1a05be9f5bc9bd08b7c16420629fea5b9",
+      "kind": "execution",
+      "reason": "保存成功时间和提醒去重后返回需提醒的版本。写盘失败时本次不提醒，留待下次检查。本地构建只留检查历史，不保存可用标记。"
+    },
     "internal/updateexec/native.go:NewNative": {
       "digest": "d2e147c1360bacadf4163c35cb6581f7354169c36bd12a8c0697461692b8dec1",
       "kind": "execution",
@@ -3272,9 +3282,9 @@
       "reason": "D5检查: owner先真实撤销旧候选；原scope/backend worker只检查不读App/Git，20秒内层期限结束后优先ctx错误，实际结果沿原根发布。 2026-11-12：逐项核对：此发布/协调入口只把a.UIState().Token换成等价a.uiStateToken()；原目标、guard、实际效果、失败和任务归属均保持。 手动和定时启动同一个检查任务。启动不清除上一份候选，不发起下载，原工作作用域与 20 秒期限仍适用。 同一任务接收本地拒绝标志和远程结果，继续沿原上下文及取消检查回交。"
     },
     "internal/app/update_commands.go:*App.publishUpdateCheck": {
-      "digest": "b6685e5dde12f18e41b5a276657f26dfbe35ae9df0d2a77253848e2eae2fe9dd",
+      "digest": "10a20bb9ccbe0121fffb4d5316270c93494b548ce66b252c3f55ecacdf2e07d0",
       "kind": "command-entry",
-      "reason": "核对原任务槽、执行代次和作用域。成功发布检查结果、拒绝提示和候选。失败时沿原任务守卫撤销过期本地候选，保留远程候选和上次成功时间，单独记录失败。取消与过期任务不发布。"
+      "reason": "核对原任务槽、执行代次和作用域。成功发布检查结果、拒绝提示和候选。失败时沿原任务守卫撤销过期本地候选，保留远程候选和上次成功时间，单独记录失败。取消与过期任务不发布。 失败记录直接写入 updatecheck，成功时把同一候选的版本和构建号一起传入。"
     },
     "internal/app/update_commands.go:*App.resolveUpdateCheck": {
       "digest": "415d7285a6a569a4d661118879facd96275c782f674ea74ba6182c0a3acc79df",
@@ -3307,14 +3317,14 @@
       "reason": "D5检查: 唯一正式检查ID，安装/取消/揭示仍未迁移，不通过改分类提前销项。"
     },
     "internal/app/update_state.go:*App.updateUIState": {
-      "digest": "e189f79945d8fdc01d28ff24ef8669b522173014c548ffd69dd0e2fa7092e665",
+      "digest": "d38622052776decde431e64009bd907f6779f894c00bcf52ad75a1f7db148421",
       "kind": "command-entry",
       "reason": "只读投影更新事务、恢复能力、检查间隔及最新完成的结果。保留最后成功时间和已知新版字段的原含义，candidate 仍为本进程候选。 仅投影本进程可用候选的构建号，无更新执行能力。 查询返回最近检查的本地拒绝标志，生命周期限于本次运行。"
     },
     "internal/app/updates.go:*App.initUpdates": {
-      "digest": "a8826b195b4b52c48b6079263a51e52b8d977e5ac7426014d1f8b6295d5b8c08",
+      "digest": "7369351099c0a8c7389f858d5d2359c16dd561d4107e3b528cf47fc48f7ce59a",
       "kind": "command-entry",
-      "reason": "D5定位：启动执行所有者创建原目标Native并提供check/reveal两个受限能力，UI仅用查询和稳定命令；读取原交易不自动定位或重放更新。 在已取得原更新锁并加载事务后读取该渠道及更新源的检查记录。仅恢复值，窗口生命周期独立调度。 将管理器捕获的同一状态目录交给受限检查器，启动只安装配置与已落盘状态。"
+      "reason": "D5定位：启动执行所有者创建原目标Native并提供check/reveal两个受限能力，UI仅用查询和稳定命令；读取原交易不自动定位或重放更新。 在已取得原更新锁并加载事务后读取该渠道及更新源的检查记录。仅恢复值，窗口生命周期独立调度。 将管理器捕获的同一状态目录交给受限检查器，启动只安装配置与已落盘状态。 检查记录由 updatecheck 按状态目录读取。"
     },
     "internal/app/updates.go:*App.updateCommandDisabled": {
       "digest": "058609f1987d9813d310b7bed3ba850211b37c018a456a26de161ed25fd23c80",
@@ -3322,14 +3332,14 @@
       "reason": "待退出换包、首次启动确认或需恢复时阻止重复更新，保留恢复工具入口。"
     },
     "internal/app/update_check_schedule.go:*App.maintainLocalUpdateInbox": {
-      "digest": "857b07aa9e348ca8a3bea8d07948b950c7a44e78c45af3951440e40d88a3aaa1",
+      "digest": "930aa2fbacfe97cf4d816e2d1a4cd610614b09cd50fc2bddda2fe49473444455",
       "kind": "command-entry",
-      "reason": "窗口生命周期仅按固定清单的文件身份和修改变化提交原 updates.check。尊重自动检查开关、任务与重启准入，无安装能力。"
+      "reason": "窗口生命周期仅在固定清单的文件身份或修改变化时提交原 updates.check，命令受理后才记下该清单。变化判断由 updatecheck 完成，开关、任务与重启准入仍在应用侧，无安装能力。"
     },
     "internal/app/update_check_schedule.go:*App.recordUpdateCheck": {
-      "digest": "c61bc242531ef2bb1a535f2eab842a98d32d69b64db9e999c4a0defbcce285d6",
+      "digest": "431df3fc4dee0bae72f58c84fdcb9546eccb3ddbc5e8e0b7b376b58fe5366519",
       "kind": "command-entry",
-      "reason": "沿原检查结算记录成功时间和通知去重。本地通知使用版本及构建号，仅保存检查历史，不缓存本地可用标记或执行能力。"
+      "reason": "沿原检查结算把版本和构建号交给 updatecheck 保存，由它返回需要提醒的版本。应用侧仅重设已有定时器并发布通知，不缓存本地可用标记或执行能力。"
     },
     "internal/selfupdate/local_install.go:InstallLocalRelease": {
       "digest": "3c095d4bececadc47ace151b0164ec5fab09a8f6441a9e167c01c7370b2a7df5",
@@ -4758,7 +4768,7 @@
     },
     "internal/app/settings_draft_commands.go:*App.resolveSettingsFields": {
       "kind": "execution",
-      "digest": "a9d046aea054693f9889944b0fb26b92a39e52f0b1d7eac19b61da77fdc08043",
+      "digest": "984415bc36c98a89026f308cfaf00c40de0fe4e2704578b0bbcfe76f8b6b8288",
       "reason": "唯一连接开关写入草稿，拒绝旧正文开关，不在编辑时启动服务。 cliUsageRecording 仅接受布尔草稿，提交设置前不生效。 cliFeedback 只校验并设置布尔草稿，未保存不改变接收能力。"
     },
     "internal/app/settings_draft_commands.go:*App.settingsDraftKey": {
@@ -5503,12 +5513,12 @@
     },
     "internal/app/settings_projection.go:*App.settingsProjection": {
       "kind": "execution",
-      "digest": "5b1630bc9b6088efb5d96573c61582d597964865111c780662638aa541a24350",
+      "digest": "4d31bc215574341d5e833a5aff7dbad82f455a6d75df9b8e64283f2e37a1b0ed",
       "reason": "投影连接开关、状态和本地化的本机及 SSH 提示，移除独立正文开关及安装结果。 记录字段展示草稿，状态和计数仅从生效服务读取，不读取记录明细。 仅本机当前预览展示不可信摘要和主动反馈；计数不改变设置表单令牌。 更新本地化提示，区分调用摘要窗口与不限条数的主动反馈，沿用原设置投影。"
     },
     "internal/app/settings_projection.go:updateCheckDescription": {
       "kind": "execution",
-      "digest": "41b586523e6fa1462ee20aa13b1a527e01b0a0df122011346e4b2033074650f8",
+      "digest": "e34128c8995e2a3e9a4c92dc0595c3728cca1ecf9724c5f9a05b30d1b4e01d1b",
       "reason": "只格式化保存的检查时间、结果与版本，无操作或状态写入。"
     },
     "internal/app/settings_projection.go:*App.settingsReadingValue": {
@@ -6302,7 +6312,7 @@
       "reason": "更新宿主投影和接收原面板有限事件，更新动作反馈留在原面板。"
     },
     "internal/app/updates_projection.go:*App.updatesProjection": {
-      "digest": "ef3a3a35c95f59ca0a92848d886aa6cf493ba394003ce632af8a2da0b78cf31d",
+      "digest": "3a2559bba6efb7af36135eda885385c659b0158222261dad5ae53788e344d1b0",
       "kind": "execution",
       "reason": "只读当前会话候选和最近检查结果，静默失败显示重试提示。检查、安装、重启和恢复入口继续使用原会话冻结的命令请求。"
     },

@@ -1019,7 +1019,7 @@ func Run(paths []string) error {
 			a.updates.job.stop()
 			a.updates.revealJob.stop()
 			a.stopUpdateHealth()
-			a.stopAutomaticUpdateChecks()
+			a.updates.checks.Stop()
 			a.git.job.stop()
 			a.sshProbe.stop()
 			a.catalog.job.stop()

@@ -5,20 +5,21 @@ import (
 	"encoding/json"
 	"errors"
 	"os"
+	"reflect"
 	"testing"
 	"time"
 
 	"github.com/egoist/mygo/ui"
 	"xggit/internal/buildinfo"
+	"xggit/internal/updatecheck"
 	"xggit/internal/updateexec"
 )
 
 func TestAutomaticUpdateCheckScheduleAndSilentFailure(t *testing.T) {
 	a, manager, queue, client := updateCommandFixture(t)
-	a.loadUpdateChecks(manager.Metadata().StateDir)
+	a.updates.checks.Load(manager.Metadata().StateDir)
 	now := time.Now()
-	a.updates.checks.started = true
-	a.updates.checks.startAfter = now.Add(updateStartupWait)
+	a.updates.checks.Start(now)
 	client.check = func(context.Context) (updateexec.Candidate, error) {
 		return &updateCheckFixtureCandidate{info: updateexec.Summary{Version: "9.1.0"}}, nil
 	}
@@ -27,7 +28,7 @@ func TestAutomaticUpdateCheckScheduleAndSilentFailure(t *testing.T) {
 		t.Fatal("checked before startup wait")
 	}
 	a.prefs.AutoUpdateChecksDisabled = true
-	due := now.Add(updateStartupWait)
+	due := now.Add(updatecheck.StartupWait)
 	a.runAutomaticUpdateCheck(due)
 	if a.updates.job.busy {
 		t.Fatal("checked while automatic checks were disabled")
@@ -41,7 +42,7 @@ func TestAutomaticUpdateCheckScheduleAndSilentFailure(t *testing.T) {
 	awaitDiagnosticOwner(t, queue)()
 	state := a.UIState()
 	if !state.Updates.AutomaticChecks || state.Updates.LastCheckedAt == "" || state.Updates.Candidate != "9.1.0" ||
-		state.Updates.LatestCheckAt != state.Updates.LastCheckedAt || state.Updates.LatestCheckOutcome != updateCheckAvailable || state.Updates.LatestCheckVersion != "9.1.0" ||
+		state.Updates.LatestCheckAt != state.Updates.LastCheckedAt || state.Updates.LatestCheckOutcome != updatecheck.Available || state.Updates.LatestCheckVersion != "9.1.0" ||
 		!state.Activity.UpdateAvailable || state.Updates.Installing || state.Notifications.Unread != 1 || state.Notifications.HasUnreadError ||
 		mustUICommandResult(t, a, first).Status != "completed" {
 		t.Fatal(state.Updates, state.Activity, state.Notifications)
@@ -50,7 +51,7 @@ func TestAutomaticUpdateCheckScheduleAndSilentFailure(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	next := last.Add(defaultUpdateCheckHours * time.Hour)
+	next := last.Add(updatecheck.DefaultHours * time.Hour)
 	a.runAutomaticUpdateCheck(next.Add(-time.Second))
 	if a.updates.job.busy {
 		t.Fatal("checked again within the period")
@@ -63,21 +64,21 @@ func TestAutomaticUpdateCheckScheduleAndSilentFailure(t *testing.T) {
 	awaitDiagnosticOwner(t, queue)()
 	state = a.UIState()
 	if state.Updates.Candidate != "9.1.0" || state.Updates.Error != "" ||
-		state.Updates.LastCheckedAt != last.Format(time.RFC3339Nano) || state.Updates.LatestCheckAt == "" || state.Updates.LatestCheckOutcome != updateCheckFailed ||
+		state.Updates.LastCheckedAt != last.Format(time.RFC3339Nano) || state.Updates.LatestCheckAt == "" || state.Updates.LatestCheckOutcome != updatecheck.Failed ||
 		state.Notifications.Count != 1 || mustUICommandResult(t, a, second).Status != "failed" ||
-		a.automaticUpdateDelay(next) != updateRetryWait {
+		a.updates.checks.Delay(next, 0) != updatecheck.RetryWait {
 		t.Fatal(state.Updates, state.Notifications)
 	}
-	a.updates.checks.saved = savedUpdateCheck{}
-	a.loadUpdateChecks(manager.Metadata().StateDir)
-	if got := a.updateUIState(); got.LatestCheckAt == "" || got.LatestCheckOutcome != updateCheckFailed || got.AvailableVersion != "9.1.0" {
+	a.updates.checks.Restore(updatecheck.Record{})
+	a.updates.checks.Load(manager.Metadata().StateDir)
+	if got := a.updateUIState(); got.LatestCheckAt == "" || got.LatestCheckOutcome != updatecheck.Failed || got.AvailableVersion != "9.1.0" {
 		t.Fatal("failed check summary or previous availability was lost on reload", got)
 	}
 }
 
 func TestUpdateReminderRestoresAsDisplayAndDeduplicatesAcrossRestart(t *testing.T) {
 	a, manager, queue, client := updateCommandFixture(t)
-	a.loadUpdateChecks(manager.Metadata().StateDir)
+	a.updates.checks.Load(manager.Metadata().StateDir)
 	a.prefs.AutoUpdateChecksDisabled = true
 	var version string
 	client.check = func(context.Context) (updateexec.Candidate, error) {
@@ -105,10 +106,10 @@ func TestUpdateReminderRestoresAsDisplayAndDeduplicatesAcrossRestart(t *testing.
 	}
 	a.notices.read("")
 	a.notices.clearRead()
-	a.updates.checks = automaticUpdateChecks{}
+	a.updates.checks = updatecheck.Schedule{}
 	a.updates.candidate = nil
 	a.updates.checked = false
-	a.loadUpdateChecks(manager.Metadata().StateDir)
+	a.updates.checks.Load(manager.Metadata().StateDir)
 	state := a.UIState()
 	if state.Updates.AvailableVersion != version || state.Updates.Candidate != "" || !state.Activity.UpdateAvailable ||
 		a.updateCommandDisabled("updates.install") == "" || state.Notifications.Count != 0 || a.updates.job.busy {
@@ -132,7 +133,7 @@ func TestUpdateReminderRestoresAsDisplayAndDeduplicatesAcrossRestart(t *testing.
 
 func TestUpdateReminderRestoredActivityDoesNotReplayAnimation(t *testing.T) {
 	a, _, _ := operationFixture(t)
-	a.updates.checks.saved = savedUpdateCheck{RunningVersion: buildinfo.Version, AvailableVersion: "9.1.0"}
+	a.updates.checks.Restore(updatecheck.Record{RunningVersion: buildinfo.Version, AvailableVersion: "9.1.0"})
 	tt := ui.NewTester(func(c *ui.Context) { a.titleBarView(c, 1000) }, 1000, 300)
 	tt.SetTitleBar(ui.TitleBar{Left: 69, Height: 32})
 	settleKeyboard(tt)
@@ -180,13 +181,17 @@ func TestAutomaticUpdateSettingDraftAndPersistence(t *testing.T) {
 
 func TestAutomaticUpdateIntervalReschedulesOnlyAfterApply(t *testing.T) {
 	a, _, queue, _ := updateCommandFixture(t)
-	t.Cleanup(a.stopAutomaticUpdateChecks)
+	t.Cleanup(a.updates.checks.Stop)
 	schedule := &a.updates.checks
-	schedule.started = true
 	now := time.Now()
-	schedule.saved = savedUpdateCheck{LastSuccess: now.Add(-2 * time.Hour), RunningVersion: buildinfo.Version}
+	schedule.Start(now.Add(-time.Minute))
+	schedule.Restore(updatecheck.Record{LastSuccess: now.Add(-2 * time.Hour), RunningVersion: buildinfo.Version})
 	a.reconcileAutomaticUpdateChecks()
-	initial := schedule.timer
+	delay := func(at time.Time) time.Duration { return schedule.Delay(at, a.prefs.AutoUpdateCheckIntervalHours) }
+	if hours, armed := schedule.Armed(); !armed || hours != 24 {
+		t.Fatal("default interval did not start the timer", hours, armed)
+	}
+	before := *schedule
 	for _, command := range []UICommandRequest{
 		commandRequest("settings.open", `{}`),
 		commandRequest("settings.edit", `{"fields":[{"name":"autoUpdateCheckIntervalHours","value":"48"}]}`),
@@ -195,13 +200,13 @@ func TestAutomaticUpdateIntervalReschedulesOnlyAfterApply(t *testing.T) {
 			t.Fatal(result)
 		}
 	}
-	if schedule.timer != initial || a.automaticUpdateDelay(now) != 22*time.Hour {
+	if !reflect.DeepEqual(*schedule, before) || delay(now) != 22*time.Hour {
 		t.Fatal("interval draft affected the running schedule")
 	}
 	if result := a.ExecuteUICommand(commandRequest("settings.apply", `{}`)); result.Status != "completed" {
 		t.Fatal(result)
 	}
-	if schedule.timer == initial || schedule.timerHours != 48 || a.automaticUpdateDelay(now) != 46*time.Hour {
+	if hours, armed := schedule.Armed(); !armed || hours != 48 || delay(now) != 46*time.Hour {
 		t.Fatal("longer interval did not replace the timer")
 	}
 	auxiliaryRun(t, a, "settings.open", uiCommandArgs{})
@@ -215,15 +220,15 @@ func TestAutomaticUpdateIntervalReschedulesOnlyAfterApply(t *testing.T) {
 		t.Fatal("shorter interval did not trigger the overdue check")
 	}
 	awaitDiagnosticOwner(t, queue)()
-	if got := a.updateUIState(); got.LatestCheckAt == "" || got.LatestCheckOutcome != updateCheckUpToDate || got.CheckIntervalHours != 1 ||
-		a.automaticUpdateDelay(schedule.saved.LastSuccess) != time.Hour {
+	if got := a.updateUIState(); got.LatestCheckAt == "" || got.LatestCheckOutcome != updatecheck.UpToDate || got.CheckIntervalHours != 1 ||
+		delay(schedule.LastSuccess()) != time.Hour {
 		t.Fatal("success did not resume the saved interval", got)
 	}
 }
 
 func TestUpdateSettingsShowMostRecentCheck(t *testing.T) {
 	a, manager, queue, client := updateCommandFixture(t)
-	a.loadUpdateChecks(manager.Metadata().StateDir)
+	a.updates.checks.Load(manager.Metadata().StateDir)
 	a.prefs.AutoUpdateChecksDisabled = true
 	installSettingsViewFixture(a)
 	tt := ui.NewTester(a.settingsView, 900, 720)
@@ -239,11 +244,11 @@ func TestUpdateSettingsShowMostRecentCheck(t *testing.T) {
 	if a.settingsDraft.AutoUpdateCheckIntervalHours != 6 || a.updateUIState().CheckIntervalHours != 24 {
 		t.Fatal("interval dropdown did not edit only the draft")
 	}
-	var legacy savedUpdateCheck
+	var legacy updatecheck.Record
 	if err := json.Unmarshal([]byte(`{"lastSuccess":"2026-12-01T09:30:00Z","availableVersion":"9.1.0"}`), &legacy); err != nil {
 		t.Fatal(err)
 	}
-	a.updates.checks.saved = legacy
+	a.updates.checks.Restore(legacy)
 	tt.Frame()
 	if !tt.HasText("发现新版本 9.1.0") {
 		t.Fatal("legacy success was not shown")
@@ -285,7 +290,7 @@ func TestUpdateSettingsShowMostRecentCheck(t *testing.T) {
 	check()
 	recent := a.updateUIState()
 	at, err := time.Parse(time.RFC3339Nano, recent.LatestCheckAt)
-	if err != nil || recent.LatestCheckOutcome != updateCheckUpToDate || !tt.HasText(at.Local().Format("2006-01-02 15:04")+" · 当前已是最新版本") {
+	if err != nil || recent.LatestCheckOutcome != updatecheck.UpToDate || !tt.HasText(at.Local().Format("2006-01-02 15:04")+" · 当前已是最新版本") {
 		t.Fatal("settings did not show the recent successful result and time", recent)
 	}
 }
