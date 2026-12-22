@@ -233,13 +233,16 @@ func (a *App) projectHistory(c *ui.Context, s *session, p *page) historyFrame {
 	v.ClearQuery = f.control(f.tr("清除历史搜索"), "close", clearID, uiCommandArgs{Query: uiText("")}, false, false)
 	v.RegexpControl = f.control(f.tr("正则表达式"), "regex", "search.input", uiCommandArgs{Regexp: uiBool(!p.searchRegexp)}, false, p.searchRegexp)
 	v.Records = f.control(f.tr("搜索记录与收藏"), "clock", "layout.panel", uiCommandArgs{Panel: "search-records", Visible: uiBool(!p.searchRecords.open)}, false, false)
-	v.Filters = f.control(f.tr("筛选"), "", "layout.panel", uiCommandArgs{Panel: "filters", Visible: uiBool(!p.filtersOpen)}, false, false)
 	v.AddFilter = f.control(f.tr("添加筛选"), "", "history.filter.add", uiCommandArgs{Path: p.filterDraft.Path, Since: p.filterDraft.Since, Until: p.filterDraft.Until}, p.filterDraft == (gitread.HistoryFilter{}), false)
 	v.CloseFilters = f.control(f.tr("关闭筛选条"), "close", "layout.panel", uiCommandArgs{Panel: "filters", Visible: uiBool(false)}, false, false)
 	v.OnlyFileControl = f.control(f.tr("详情仅看此文件"), "", "file.history.configure", uiCommandArgs{OnlyFile: uiBool(!p.onlyFile)}, false, p.onlyFile)
 	v.FollowControl = f.control(f.tr("追溯改名前的历史"), "", "file.history.configure", uiCommandArgs{Follow: uiBool(!p.follow)}, false, p.follow)
-	v.More = []historyview.MenuItem{f.item(f.tr("日期优先（保持父子顺序）"), "history.order", uiCommandArgs{Sort: "date"}, false, p.query.Order != "topo"), f.item(f.tr("拓扑分组（连续展示支线）"), "history.order", uiCommandArgs{Sort: "topo"}, false, p.query.Order == "topo"), {Separator: true}, f.item(f.tr("清除历史条件"), "history.filters.clear", uiCommandArgs{}, false, false)}
+	v.More = []historyview.MenuItem{f.item(f.tr("日期优先（保持父子顺序）"), "history.order", uiCommandArgs{Sort: "date"}, false, p.query.Order != "topo"), f.item(f.tr("拓扑分组（连续展示支线）"), "history.order", uiCommandArgs{Sort: "topo"}, false, p.query.Order == "topo"), {Separator: true}, f.item(f.tr("路径与日期…"), "layout.panel", uiCommandArgs{Panel: "filters", Visible: uiBool(!p.filtersOpen)}, false, p.filtersOpen), f.item(f.tr("清除历史条件"), "history.filters.clear", uiCommandArgs{}, false, false)}
 	v.ResultMenu = a.historyResultMenu(&f)
+	if a.sidebarHidden() && s.current() == p {
+		scope, explanation := historyScope(s, c.Locale())
+		v.ScopeLabel, v.ScopeTip = scope, f.tr("历史：")+scope+"\n"+explanation
+	}
 	find := display.find
 	var locate historyLocateState
 	if !v.LocalSearch {
@@ -439,7 +442,7 @@ func (a *App) projectHistory(c *ui.Context, s *session, p *page) historyFrame {
 		v.TableMenu = []historyview.MenuItem{f.item(f.tr("全部折叠（当前已加载区域）"), "history.fold", uiCommandArgs{Mode: "collapse-all", ProjectionToken: projection}, false, false), f.item(f.tr("全部展开"), "history.fold", uiCommandArgs{Mode: "expand-all", ProjectionToken: projection}, false, false)}
 	}
 	highlightBG, highlightFG := searchThemeColors(c.Theme().Dark)
-	style := historyview.Style{GraphFocus: paletteIcon(c, "branch", a), GraphFocusText: c.Theme().AccentText, GraphFocusBackground: c.Theme().Accent, HighlightBackground: a.themeColor("search.match.background", highlightBG), GraphBackground: c.Theme().Background, Highlight: a.themeColor("search.match.text", highlightFG), InputDecorated: widgetDecorated(c, "input.border", a), InputBorder: paletteWidget(c, "input.border", a), MenuDecorated: widgetDecorated(c, "action.border", a), MenuBorder: paletteWidget(c, "action.border", a)}
+	style := historyview.Style{Avatars: a.avatarProjection(p), GraphFocus: paletteIcon(c, "branch", a), GraphFocusText: c.Theme().AccentText, GraphFocusBackground: c.Theme().Accent, HighlightBackground: a.themeColor("search.match.background", highlightBG), GraphBackground: c.Theme().Background, Highlight: a.themeColor("search.match.text", highlightFG), InputDecorated: widgetDecorated(c, "input.border", a), InputBorder: paletteWidget(c, "input.border", a), MenuDecorated: widgetDecorated(c, "action.border", a), MenuBorder: paletteWidget(c, "action.border", a)}
 	style.Font, style.FontSize = a.prefs.regionFont("history", "", 0)
 	icons := []historyview.Icon{}
 	for name, image := range appIcons {
@@ -449,7 +452,7 @@ func (a *App) projectHistory(c *ui.Context, s *session, p *page) historyFrame {
 	for _, label := range []string{"↑↓ 选择 · ↵ 执行搜索", "确认清除本仓库全部未收藏记录", "没有匹配的记录", "含当前选择", "范围", "当前文件", "共同提交", "返回", "收起", "正文命中", "过滤", "定位", "搜索模式", "分支图", "调整「%s」列宽", "自定义间距", "间距（点）", "请输入 16–48 点的整数", "取消", "应用"} {
 		labels[label] = f.tr(label)
 	}
-	for _, label := range []string{"恢复综合搜索", "移除类型，保留搜索草稿", "综合", "提交者", "选择分组，右键编辑", "选择搜索类型", "/ 选择类型；默认综合搜索", "筛选搜索类型", "输入类型名称…", "综合：提交、作者、日期、ID、分支", "没有匹配的搜索类型", "调整列布局", "提交", "作者", "日期", "历史列表", "分支图横向滚动", "横向滚动查看分支图", "调整分支图列宽", "点击折叠支线", "已折叠 %d 条 · 点击展开", "仅此文件", "跟随重命名", "浅克隆", "仅显示本地已有历史；更早提交未包含在此克隆中", "结果", "结果操作", "更多", "没有搜索记录", "搜索记录与收藏", "当前筛选条件", "起", "止", "复制提交号", "复制提交信息", "或", "完整提交信息", "提交信息浮层", "提交信息正文", "复制完整 hash", "复制完整 message", "查看此提交的全部引用", "引用详情浮层", "此提交的引用", "引用列表", "⇄ 本地分支与上游指向同一提交，已合并显示"} {
+	for _, label := range []string{"恢复综合搜索", "移除类型，保留搜索草稿", "综合", "提交者", "选择分组，右键编辑", "选择搜索类型", "/ 选择类型；默认综合搜索", "筛选搜索类型", "输入类型名称…", "综合：提交、作者、日期、ID、分支", "没有匹配的搜索类型", "调整列布局", "提交", "作者", "日期", "历史列表", "分支图横向滚动", "横向滚动查看分支图", "调整分支图列宽", "点击折叠支线", "已折叠 %d 条 · 点击展开", "仅此文件", "跟随重命名", "浅克隆", "仅显示本地已有历史；更早提交未包含在此克隆中", "结果", "结果操作", "更多", "没有搜索记录", "搜索记录与收藏", "当前筛选条件", "起", "止", "复制提交号", "复制提交信息", "或", "完整提交信息", "提交信息浮层", "提交信息正文", "复制完整 hash", "复制完整 message", "查看此提交的全部引用", "引用详情浮层", "此提交的引用", "引用列表", "⇄ 本地分支与上游指向同一提交，已合并显示", "正文", "作者", "查看正文命中", "提交正文 · 命中 %d 处", "关闭", "正文命中内容"} {
 		labels[label] = f.tr(label)
 	}
 	model := cached.focused

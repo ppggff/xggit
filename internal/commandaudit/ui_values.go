@@ -138,10 +138,14 @@ func uiValueSource(r *Report, rel string, file *ast.File) {
 				referencePrimitive := rel == "internal/viewui/reference_text.go" && sel.Sel.Name == "Span"
 				scrollingTabsPrimitive := rel == "internal/viewui/scrolling_tabs.go" && slices.Contains([]string{"ScrollHorizontal", "ScrollState", "Span", "Tabs", "TabsBase", "Text", "LinearGradient"}, sel.Sel.Name)
 				highlightSpan := rel == "internal/viewui/highlight.go" && (sel.Sel.Name == "Span" || sel.Sel.Name == "RichText")
+				// Author pictures and the mode switch only draw values; the switch
+				// returns an index and never receives a command.
+				avatarPrimitive := rel == "internal/viewui/avatar.go" && slices.Contains([]string{"Cover", "Image", "ImageSource", "RGB", "Text"}, sel.Sel.Name)
+				modeSwitchPrimitive := rel == "internal/viewui/mode_switch.go" && slices.Contains([]string{"ButtonBase", "RoleButton", "Span", "Text"}, sel.Sel.Name)
 				linkColor := rel == "internal/viewui/commit_link.go" && sel.Sel.Name == "Hex"
 				hoverTheme := rel == "internal/viewui/theme.go" && slices.Contains([]string{"Themed", "Transparent"}, sel.Sel.Name)
 				fontTheme := rel == "internal/viewui/typeface.go" && slices.Contains([]string{"Column", "Themed", "Transparent"}, sel.Sel.Name)
-				if id, ok := sel.X.(*ast.Ident); ok && aliases[id.Name] && !choicePrimitive && !referencePrimitive && !middleTextPrimitive && !panelHeadingPrimitive && !scrollingTabsPrimitive && !highlightSpan && !linkColor && !hoverTheme && !fontTheme && !slices.Contains([]string{"Alt", "Box", "Color", "Context", "Element", "FocusedValue", "Local", "Modifiers", "NumberInputState", "NumberInputWithState", "Painter", "Rect", "Shift", "Button", "Center", "Row", "KeyUp", "KeyDown", "TextInput", "Theme"}, sel.Sel.Name) {
+				if id, ok := sel.X.(*ast.Ident); ok && aliases[id.Name] && !choicePrimitive && !referencePrimitive && !middleTextPrimitive && !panelHeadingPrimitive && !scrollingTabsPrimitive && !highlightSpan && !linkColor && !hoverTheme && !fontTheme && !avatarPrimitive && !modeSwitchPrimitive && !slices.Contains([]string{"Alt", "Box", "Color", "Context", "Element", "FocusedValue", "Local", "Modifiers", "NumberInputState", "NumberInputWithState", "Painter", "Rect", "Shift", "Button", "Center", "Row", "KeyUp", "KeyDown", "TextInput", "Theme"}, sel.Sel.Name) {
 					r.Violations = append(r.Violations, "UI component reaches unreviewed native capability: "+rel+":"+sel.Sel.Name)
 				}
 			}

@@ -368,31 +368,14 @@ func TestReferenceScopeCommandFormOnlySendsApplicableArguments(t *testing.T) {
 	}
 }
 
-func TestRemoveLastBranchChipRestoresEntireGitHistoryAndLaneColor(t *testing.T) {
+func TestRemoveLastBranchScopeRestoresEntireGitHistory(t *testing.T) {
 	a, p, wait, main, topic := referenceFixture(t)
 	readRun(t, a, wait, "history.condition.remove", uiCommandArgs{Target: "all"})
 	runScope(t, a, wait, "only", topic, nil)
 	ui.NewTester(func(c *ui.Context) {
-		f := a.projectHistory(c, a.current(), p)
-		found := false
-		for _, chip := range f.model.Values().Conditions {
-			if chip.Tooltip != topic {
-				continue
-			}
-			found = true
-			var oid string
-			for _, ref := range a.current().refs {
-				if ref.Name == topic {
-					oid = ref.OID
-				}
-			}
-			i, ok := historyProjection(p).index.Lookup(oid)
-			if !ok || chip.LaneColor.A == 0 || f.model.Row(i).Color != chip.LaneColor {
-				t.Fatal("chip lost graph color")
-			}
-		}
-		if !found {
-			t.Fatal("branch chip missing")
+		v := a.projectHistory(c, a.current(), p).model.Values()
+		if len(v.Conditions) != 0 || len(v.ScopeMenu) != 1 {
+			t.Fatal("scope is not separate from conditions", v.Conditions, v.ScopeMenu)
 		}
 	}, 900, 650)
 	readRun(t, a, wait, "history.condition.remove", uiCommandArgs{Target: "include:" + topic})

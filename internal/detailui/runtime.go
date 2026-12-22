@@ -110,6 +110,8 @@ func button(c *ui.Context, control detailview.Control, icon *ui.SVG, scope strin
 	b := ui.ButtonBase(c.Key(key)).Role(ui.RoleButton).Label(control.Label).Tooltip(control.Tooltip).Disabled(control.Disabled).Selected(control.Selected).Size(26, 24).Shrink(0).Radius(3)
 	if b.Hovered() || b.FocusVisible() {
 		b.Background(c.Theme().SurfaceHover)
+	} else if control.Marker.A != 0 {
+		b.Background(control.Marker)
 	}
 	b.Children(func() { ui.Icon(c, icon).Size(14, 14).Shrink(0).TextColor(control.IconColor) })
 	return b
@@ -368,6 +370,7 @@ func (r *Runtime) RenderDetail(c *ui.Context, frame detailview.Snapshot) (Slots,
 					}
 				})
 				if area.Bounds().W >= 850 {
+					v.Avatars.Draw(c, v.Author, v.AuthorEmail, 14)
 					viewui.Typeface(ui.Text(c.Key("author-compact"), v.Author).FontSize(10), v.Font, v.FontSize).Selectable().ContextMenu(func(m *ui.Menu) { m.EditItems(); m.Separator(); r.menu(c, m, frame, "author", &report) }).SingleLine().MaxWidth(100).TextColor(c.Theme().TextMuted).Tooltip(v.AuthorTooltip)
 				}
 				if area.Bounds().W >= 620 {
@@ -401,7 +404,12 @@ func (r *Runtime) RenderDetail(c *ui.Context, frame detailview.Snapshot) (Slots,
 			if v.CommentsHeaderOnly {
 				height = 36
 			}
-			s.Comments = ui.Column(c).FillWidth().Height(height).Shrink(0)
+			s.Comments = ui.Column(c).FillWidth().Shrink(0)
+			if v.CommentsFit && !v.CommentsHeaderOnly {
+				s.Comments.MaxHeight(height)
+			} else {
+				s.Comments.Height(height)
+			}
 		}
 		body := func() {
 			if v.Error != "" {

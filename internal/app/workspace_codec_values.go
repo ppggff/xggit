@@ -769,6 +769,7 @@ func encodeAppReadingPrefs(v readingPrefs) workspacesnapshot.AppReadingPrefs {
 	out.Layout = v.Layout
 	out.Theme = v.Theme
 	out.HoverModifier = v.HoverModifier
+	out.AvatarSource, out.AvatarDirectory, out.AvatarShape = v.AvatarSource, v.AvatarDirectory, v.AvatarShape
 	out.DiffMarkerPosition = v.DiffMarkerPosition
 	if v.ListHoverDisabled != nil {
 		disabled := slices.Clone(v.ListHoverDisabled)
@@ -810,6 +811,7 @@ func decodeAppReadingPrefs(v workspacesnapshot.AppReadingPrefs) readingPrefs {
 	out.Layout = v.Layout
 	out.Theme = v.Theme
 	out.HoverModifier = v.HoverModifier
+	out.AvatarSource, out.AvatarDirectory, out.AvatarShape = v.AvatarSource, v.AvatarDirectory, v.AvatarShape
 	out.DiffMarkerPosition = v.DiffMarkerPosition
 	if v.ListHoverDisabled != nil {
 		out.ListHoverDisabled = slices.Clone(*v.ListHoverDisabled)

@@ -13,64 +13,32 @@ func (a *App) historyDetails(f *historyFrame, c *ui.Context, v *historyview.Valu
 	var refs *navigationReferences
 	for _, condition := range historyConditions(s, p, c.Locale()) {
 		if condition.key == "text" && p.query.Kind == "组合" {
-			first := len(v.Conditions)
 			f.termChips(v, p.query.Terms(), false)
-			for _, chip := range v.Conditions[first:] {
-				v.FilterMenu = append(v.FilterMenu, historyview.MenuItem{Key: chip.Remove.Key, Label: chip.Remove.Label, Disabled: chip.Remove.Disabled})
-			}
 			continue
 		}
-		target := conditionReference(condition)
-		icon, label, tip := "search", condition.label, condition.label
-		var menus []historyview.MenuItem
-		var laneColor ui.Color
-		clickID := "search.input"
-		args := uiCommandArgs{Target: condition.key}
-		if target != "" {
-			icon = "branch"
-			if strings.HasPrefix(target, "refs/tags/") {
-				icon = "tag"
-			}
-			if strings.HasPrefix(target, "refs/remotes/") {
-				icon = "remote"
-			}
-			label = condition.label
-			tip = target
-			kind := "commit"
+		remove := f.control(f.tr("移除筛选条件：")+condition.label, "close", "history.condition.remove", uiCommandArgs{Target: condition.key}, false, false)
+		menus := []historyview.MenuItem{f.item(f.tr("复制条件"), "clipboard.copy", uiCommandArgs{Kind: "condition", Target: condition.key}, false, false), f.item(f.tr("移除此条件"), "history.condition.remove", uiCommandArgs{Target: condition.key}, false, false)}
+		if target := conditionReference(condition); target != "" {
+			// References are the page scope, shown by the sidebar, not a condition.
 			if refs == nil {
 				refs = s.referenceLookup()
 			}
+			kind := "commit"
 			if i, ok := refs.byName[target]; ok {
-				ref := refs.refs[i]
-				kind = ref.Kind
-				if strings.HasPrefix(target, "refs/heads/") || strings.HasPrefix(target, "refs/remotes/") {
-					key := ref.OID
-					if row, ok := historyProjection(p).index.Lookup(ref.OID); ok {
-						key = p.graph.Rows[row].ColorKey()
-					}
-					laneColor = palette.color(key)
-				}
+				kind = refs.refs[i].Kind
 			}
-			menus = historyMenuValues(a.navigationReferenceMenu(f.plan, sideRow{Kind: kind, Target: target, Label: refLabel(target)}))
-			clickID = "history.locate"
-			args.Target = target
+			items := []historyview.MenuItem{f.item(f.tr("定位"), "history.locate", uiCommandArgs{Target: target}, false, false)}
+			items = append(items, historyMenuValues(a.navigationReferenceMenu(f.plan, sideRow{Kind: kind, Target: target, Label: refLabel(target)}))...)
+			items = append(append(items, historyview.MenuItem{Separator: true}), menus...)
+			v.ScopeMenu = append(v.ScopeMenu, historyview.MenuItem{Label: condition.label, Children: items})
+			continue
 		}
-		click := f.control(condition.label, icon, clickID, args, false, false)
-		remove := f.control(f.tr("移除筛选条件：")+condition.label, "close", "history.condition.remove", uiCommandArgs{Target: condition.key}, false, false)
-		menus = append(menus, historyview.MenuItem{Separator: true}, f.item(f.tr("复制条件"), "clipboard.copy", uiCommandArgs{Kind: "condition", Target: condition.key}, false, false), f.item(f.tr("移除此条件"), "history.condition.remove", uiCommandArgs{Target: condition.key}, false, false))
-		v.Conditions = append(v.Conditions, historyview.Condition{IsPath: condition.key == "path", Key: click.Key, Label: label, Accessible: condition.label, Tooltip: tip, Icon: icon, LaneColor: laneColor, Remove: remove, Alternative: strings.HasPrefix(condition.key, "filter:"), Applied: condition.key == "text" && !v.LocateMode && !v.LocalSearch && p.query.Kind == p.queryKind && p.query.Text == v.Query.Value && p.query.Regexp == p.searchRegexp, Menu: menus})
-		v.FilterMenu = append(v.FilterMenu, f.item(f.tr("移除 · ")+condition.label, "history.condition.remove", uiCommandArgs{Target: condition.key}, false, false))
+		click := f.control(condition.label, "search", "search.input", uiCommandArgs{Target: condition.key}, false, false)
+		v.Conditions = append(v.Conditions, historyview.Condition{IsPath: condition.key == "path", Key: click.Key, Label: condition.label, Accessible: condition.label, Tooltip: condition.label, Icon: "search", Remove: remove, Alternative: strings.HasPrefix(condition.key, "filter:"), Applied: condition.key == "text" && !v.LocateMode && !v.LocalSearch && p.query.Kind == p.queryKind && p.query.Text == v.Query.Value && p.query.Regexp == p.searchRegexp, Menu: menus})
 	}
 	if len(v.Conditions) > 0 {
-		v.Filters.Label = fmt.Sprintf(f.tr("条件 · %d"), len(v.Conditions))
-		label := f.tr("收起已应用条件")
-		if p.conditionsHidden {
-			label = f.tr("展开已应用条件")
-		}
-		if len(v.Conditions) > 1 || !v.Conditions[0].Applied {
-			v.FilterMenu = append(v.FilterMenu, f.item(label, "layout.panel", uiCommandArgs{Panel: "conditions", Visible: uiBool(p.conditionsHidden)}, false, false))
-		}
-		v.FilterMenu = append(v.FilterMenu, historyview.MenuItem{Separator: true}, f.item(f.tr("清除以上条件"), "history.condition.remove", uiCommandArgs{Target: "all"}, false, false), historyview.MenuItem{Separator: true}, f.item(f.tr("路径与日期…"), "layout.panel", uiCommandArgs{Panel: "filters", Visible: uiBool(!p.filtersOpen)}, false, false))
+		v.ClearConditions = f.control(f.tr("全部清除"), "", "history.filters.clear", uiCommandArgs{}, false, false)
+		v.ClearConditions.Tooltip = f.tr("清除全部过滤条件，保留历史范围")
 	}
 	for _, field := range []struct{ name, value, label string }{{"path", p.filterDraft.Path, "清除路径过滤"}, {"since", p.filterDraft.Since, "清除起始日期"}, {"until", p.filterDraft.Until, "清除结束日期"}, {"search-records", p.searchRecords.filter, "清除搜索记录过滤"}} {
 		if field.value != "" {

@@ -30,7 +30,7 @@ type Field struct {
 	AccessibleLabel                                                                                 string
 	Region, Name, Label, Caption, Value, Selected, InputKey, Lifetime, Placeholder, Tooltip, Header string
 	Kind                                                                                            Kind
-	Standalone, Invalid, Disabled, Fill                                                             bool
+	Standalone, Invalid, Disabled, Fill, Inline, Hidden                                             bool
 	NumberValue, Low, High                                                                          float64
 	NumberKey                                                                                       string
 	NumberState                                                                                     viewstate.NumberInput

@@ -64,6 +64,7 @@ type Choice struct {
 }
 type Field struct {
 	Invalid                                                                           bool
+	Error                                                                             string
 	Name, Label, Value, Caption, Accessible, Placeholder, InputKey, Lifetime, Tooltip string
 	Kind                                                                              FieldKind
 	Fill, Standalone, Disabled, Browse                                                bool

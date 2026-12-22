@@ -14,8 +14,8 @@ type toolbarAction struct {
 
 var toolbarPool = []toolbarAction{
 	{ID: "catalog.open", Icon: "folder", Title: "仓库管理", Panel: "catalog"},
-	{ID: "diagnostics.open", Icon: "code", Title: "诊断控制台", Panel: "diagnostics"},
-	{ID: "settings.open", Icon: "settings", Title: "设置", Panel: "settings"},
+	{ID: "diagnostics.open", Icon: "terminal", Title: "诊断控制台", Panel: "diagnostics"},
+	{ID: "settings.open", Icon: "gear", Title: "设置", Panel: "settings"},
 	{ID: "operations.open", Icon: "recent", Title: "操作历史", Panel: "operations"},
 	{ID: "commands.open", Icon: "toc", Title: "命令与状态", Panel: "commands"},
 	{ID: "repo.ssh.dialog", Icon: "remote", Title: "打开 SSH 仓库…", Panel: "ssh"},

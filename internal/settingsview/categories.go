@@ -29,7 +29,7 @@ func FieldCategory(name string) string {
 	switch name {
 	case "historyRowHover", "filesRowHover", "sidebarRowHover", "searchRowHover", "blameRowHover", "todoRowHover", "navigatorRowHover", "versionFilesRowHover", "repositoriesRowHover", "operationsRowHover", "diagnosticsRowHover", "searchRecordsRowHover", "recentRowHover", "commandLibraryRowHover", "draftsRowHover", "settingsResultsRowHover":
 		return "list-hover"
-	case "font", "fontSize", "tabWidth", "hashLength", "graphLaneSpacing", "diffContext", "diffMarkerPosition", "columns", "wrap", "diffWrap", "sourceWrap", "blameWrap", "searchContextWrap", "markdownCodeWrap", "commandOutputWrap", "showWhitespace", "hoverModifier":
+	case "font", "fontSize", "tabWidth", "hashLength", "graphLaneSpacing", "diffContext", "diffMarkerPosition", "columns", "wrap", "diffWrap", "sourceWrap", "blameWrap", "searchContextWrap", "markdownCodeWrap", "commandOutputWrap", "showWhitespace", "hoverModifier", "avatarSource", "avatarDirectory", "avatarShape":
 		return "reading"
 	case "historyBatch", "autoHistoryLimit", "gitExecutable":
 		return "repository"

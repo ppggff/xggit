@@ -154,13 +154,15 @@ func TestDiscoveryConditionPanelPreservesFilters(t *testing.T) {
 	s := a.current()
 	p := s.current()
 	p.filterDraft.Path = "unsent"
+	p.query.Path, p.query.Since = "src", "2026-01-01"
 	tt := ui.NewTester(func(c *ui.Context) { a.historyView(c, s, p) }, 500, 322)
 	settleKeyboard(tt)
 	for _, label := range []string{"收起已应用条件", "展开已应用条件"} {
-		if err := tt.Click("条件 · 2"); err != nil {
-			t.Fatal(err)
+		target := label
+		if p.conditionsHidden {
+			target = "条件 · 2"
 		}
-		if err := tt.ChooseMenuItem(label); err != nil {
+		if err := tt.Click(target); err != nil {
 			t.Fatal(err)
 		}
 		settleKeyboard(tt)

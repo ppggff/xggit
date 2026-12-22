@@ -6,6 +6,7 @@ import "xggit/internal/stdwidgets"
 import (
 	"github.com/egoist/mygo/ui"
 	"slices"
+	"time"
 	"xggit/internal/historycommand"
 	"xggit/internal/historyview"
 )
@@ -37,6 +38,8 @@ type Report struct {
 	FocusConsumed      uint64
 }
 type pane struct {
+	hoverOwner                   string
+	hoverSeen                    time.Time
 	columnsPending, resetColumns bool
 	showColumns                  bool
 	columnResize                 stdwidgets.ColumnResize
@@ -52,8 +55,8 @@ type pane struct {
 	spacingError                 string
 	spacingFocus                 bool
 
-	focusAfter string
- focusQuery                                                                bool
+	focusAfter                                                                string
+	focusQuery                                                                bool
 	submitKey                                                                 string
 	composing                                                                 map[string]bool
 	queryObservation                                                          stdwidgets.Observation

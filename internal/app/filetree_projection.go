@@ -28,7 +28,7 @@ type fileTreeRowsKey struct {
 
 type fileTreeRowsProjection struct {
 	fileTreeRowsKey
-	widest string
+	widest [2]string
 	model  filetreeview.Snapshot
 }
 
@@ -145,7 +145,7 @@ func (a *App) projectFileTree(c *ui.Context, s *session, p *page) fileTreeFrame 
 		cached = fileTreeRowsProjection{fileTreeRowsKey: rowsKey, widest: widest, model: model}
 		a.fileTreeRows = cached
 	}
-	v.StatsWidest = cached.widest
+	v.AddedWidest, v.DeletedWidest = cached.widest[0], cached.widest[1]
 	icons := []filetreeview.Icon{}
 	for name, image := range appIcons {
 		icons = append(icons, filetreeview.Icon{Name: name, Image: image, Color: paletteIcon(c, name, a)})
@@ -160,9 +160,9 @@ func (a *App) projectFileTree(c *ui.Context, s *session, p *page) fileTreeFrame 
 	return f
 }
 
-func (a *App) projectFileTreeRows(c *ui.Context, list fileList) (filetreeview.Snapshot, string) {
+func (a *App) projectFileTreeRows(c *ui.Context, list fileList) (filetreeview.Snapshot, [2]string) {
 	p := list.page
-	widest := "+0−0"
+	var widest [2]string
 	nodes := make([]filetreeview.Node, 0, len(p.fileMap)+len(p.children))
 	for _, key := range fileTreeNodeKeys(p) {
 		path := fileRowPath(key)
@@ -185,9 +185,10 @@ func (a *App) projectFileTreeRows(c *ui.Context, list fileList) (filetreeview.Sn
 			node.DeletedColor, node.SelectedDeletedColor = fileStatusForeground(c, "D", false, a), fileStatusForeground(c, "D", true, a)
 			if stats := file.Stats; stats != nil {
 				node.Stats = filetreeview.Stats{Known: true, Binary: stats.Binary, Added: stats.Added, Deleted: stats.Deleted}
-				n := fmt.Sprintf("+%d−%d", stats.Added, stats.Deleted)
-				if len(n) > len(widest) {
-					widest = n
+				for i, count := range []int{stats.Added, stats.Deleted} {
+					if n := fmt.Sprintf([]string{"+%d", "−%d"}[i], count); count != 0 && len(n) > len(widest[i]) {
+						widest[i] = n
+					}
 				}
 			}
 		}

@@ -113,7 +113,7 @@ func (a *App) projectDetail(c *ui.Context, s *session, p *page, includeCommitInf
 		w.Restoring, w.RestorePath, w.RestoreError = true, tr(c, "恢复页面：")+p.restoreIdentity.Path, jobErrorFor(c, &p.historyJob)
 	}
 	disabled := detailTargetPending(p) || d.loadingSnapshot || p.restoreDetail != nil || p.restoreIdentity != nil || p.restore != nil
-	v := detailview.Values{Scene: f.scene, Token: f.token, DocumentID: infoDocumentIdentity(d), ReadingVersion: d.infoReadingVersion, Reading: d.infoReadingValue(), HasHistory: w.HasHistory, Empty: hasHistory(d) && d.commit.OID == "", Disabled: disabled, Working: d.kind == "working", FilesHidden: p.filesHidden, InfoOpen: p.infoOpen, Files: a.prefs.Files, CommitInfoHeight: a.layoutSize("commit-info", p), Background: a.customThemeRegion(c.Theme(), "detail"), MenuBorder: paletteWidget(c, "action.border", a), MenuDecorated: widgetDecorated(c, "action.border", a), Comparison: comparisonLabel(a, d), ComparisonTooltip: comparisonIdentity(d), OID: d.commit.OID, Subject: d.commit.Subject(), Message: d.commit.Message, Author: d.commit.Author, AuthorTooltip: personTooltip(d.commit, c.Locale()), Date: time.Unix(d.commit.Time, 0).Format("2006-01-02"), DateTooltip: dateTooltip(d.commit, time.Now(), c.Locale()), Error: jobErrorFor(c, &p.detailJob)}
+	v := detailview.Values{Scene: f.scene, Token: f.token, DocumentID: infoDocumentIdentity(d), ReadingVersion: d.infoReadingVersion, Reading: d.infoReadingValue(), HasHistory: w.HasHistory, Empty: hasHistory(d) && d.commit.OID == "", Disabled: disabled, Working: d.kind == "working", FilesHidden: p.filesHidden, InfoOpen: p.infoOpen, Files: a.prefs.Files, CommitInfoHeight: a.layoutSize("commit-info", p), Background: a.customThemeRegion(c.Theme(), "detail"), MenuBorder: paletteWidget(c, "action.border", a), MenuDecorated: widgetDecorated(c, "action.border", a), Comparison: comparisonLabel(a, d), ComparisonTooltip: comparisonIdentity(d), OID: d.commit.OID, Subject: d.commit.Subject(), Message: d.commit.Message, Author: d.commit.Author, AuthorEmail: d.commit.Identity().Email, Avatars: a.avatarProjection(p), AuthorTooltip: personTooltip(d.commit, c.Locale()), Date: time.Unix(d.commit.Time, 0).Format("2006-01-02"), DateTooltip: dateTooltip(d.commit, time.Now(), c.Locale()), Error: jobErrorFor(c, &p.detailJob)}
 	v.Font, v.FontSize = a.prefs.regionFont("detail", "", 0)
 	if detailTargetPending(p) && d == p && !p.detailJob.busy {
 		v.BodyPlaceholder = tr(c, "当前目标尚未载入")
@@ -234,6 +234,12 @@ func (a *App) projectDetail(c *ui.Context, s *session, p *page, includeCommitInf
 		infoLabel = "收起信息"
 	}
 	v.Info = control(infoLabel, "info", "layout.panel", uiCommandArgs{Panel: "commit-info", Visible: uiBool(!p.infoOpen)}, disabled || v.OID == "")
+	bodyMatch := !p.infoOpen && p.commitBodyMatches(d.commit)
+	if bodyMatch {
+		background, foreground := searchThemeColors(c.Theme().Dark)
+		v.Info.Marker = a.themeColor("search.match.background", background)
+		v.Info.IconColor = a.themeColor("search.match.text", foreground)
+	}
 	if (!disabled || v.Frozen) && (v.Working || fixedFileRevision(d.commit.OID) || fixedFileRevision(d.comparison.New)) {
 		raw, _ := json.Marshal(collaboration.Request{Repository: a.repositoryCommandKey(s), Page: p.id, Kind: "toggle"})
 		if !disabled {
@@ -248,10 +254,13 @@ func (a *App) projectDetail(c *ui.Context, s *session, p *page, includeCommitInf
 		f.workspace.CommentsOpen = v.CommentsOpen
 		if v.CommentsOpen && includeCommitInfo {
 			f.comments = a.collaborationModel(s, p, true, nil, c.Locale())
-			v.CommentsHeaderOnly = f.comments.HeaderOnly()
+			v.CommentsHeaderOnly, v.CommentsFit = f.comments.HeaderOnly(), f.comments.FitsContent()
 		}
 	}
 	v.Info.Tooltip = tr(c, "展开/收起完整 commit message、作者、提交者和父版本")
+	if bodyMatch {
+		v.Info.Tooltip = tr(c, "提交正文有命中，展开查看")
+	}
 	if d.commit.OID != "" {
 		v.CopyHash = control("复制默认短 hash", "hash", "clipboard.copy", uiCommandArgs{Kind: "short-hash", Target: d.commit.OID}, disabled)
 		v.CopyHash.Tooltip = fmt.Sprintf(tr(c, "复制 hash · 默认 %d 位；完整 hash 见提交菜单"), hashLength(a.prefs.HashLength))
@@ -319,6 +328,38 @@ func (a *App) projectDetail(c *ui.Context, s *session, p *page, includeCommitInf
 	f.model = detailview.New(v, choices, menus, parents, icons, labels)
 	return f
 }
+
+// commitTextMatchers returns what the selected commit's text is marked with:
+// the current locate query and the applied history query.
+func (p *page) commitTextMatchers() (query gitread.Query, locate, filter *regexp.Regexp) {
+	query = p.query
+	if find := p.activeHistoryFind(); find.Enabled {
+		locate = displaySearchMatcher(strings.TrimSpace(find.Query), false)
+	}
+	filter = displaySearchMatcher(query.Text, query.Regexp)
+	if query.Kind == gitread.ExpressionKind {
+		filter = historyHighlights(query.Terms())["subject"]
+		query.Kind = "提交信息"
+	}
+	if find := p.activeHistoryFind(); find.Enabled && (find.Pinned != "" || find.Kind != "" || find.Regexp) {
+		locate = historyHighlights(findTerms(*find))["subject"]
+	}
+	return query, locate, filter
+}
+
+// commitBodyMatches reports a match that the one-line subject does not show.
+func (p *page) commitBodyMatches(commit gitread.Commit) bool {
+	_, body, ok := strings.Cut(commit.Message, "\n")
+	if !ok {
+		return false
+	}
+	query, locate, filter := p.commitTextMatchers()
+	if locate != nil && locate.MatchString(body) {
+		return true
+	}
+	return filter != nil && query.Kind == "提交信息" && filter.MatchString(body)
+}
+
 func (a *App) projectCommitInfo(c *ui.Context, p *page, commit gitread.Commit, id string) detailview.CommitInfo {
 	font, size := a.prefs.regionFont("detail", a.prefs.Font, a.prefs.FontSize)
 	if commit.OID == "" {
@@ -327,19 +368,7 @@ func (a *App) projectCommitInfo(c *ui.Context, p *page, commit gitread.Commit, i
 	highlightBG, highlightFG := searchThemeColors(c.Theme().Dark)
 	background := a.themeColor("search.match.background", highlightBG)
 	foreground := a.themeColor("search.match.text", highlightFG)
-	query := p.query
-	var locate *regexp.Regexp
-	if find := p.activeHistoryFind(); find.Enabled {
-		locate = displaySearchMatcher(strings.TrimSpace(find.Query), false)
-	}
-	filter := displaySearchMatcher(query.Text, query.Regexp)
-	if query.Kind == gitread.ExpressionKind {
-		filter = historyHighlights(query.Terms())["subject"]
-		query.Kind = "提交信息"
-	}
-	if find := p.activeHistoryFind(); find.Enabled && (find.Pinned != "" || find.Kind != "" || find.Regexp) {
-		locate = historyHighlights(findTerms(*find))["subject"]
-	}
+	query, locate, filter := p.commitTextMatchers()
 	spans := func(text string, applied bool) []ui.Span {
 		var ranges []viewui.TextRange
 		for _, matcher := range []*regexp.Regexp{locate, filter} {

@@ -32,7 +32,8 @@ func historyUISource(r *Report, rel string, file *ast.File) {
 		}
 		pureFindImport := findModel && slices.Contains([]string{"regexp", "strings", "unicode", "unicode/utf8", "xggit/internal/viewui"}, path)
 		rowImport := rowModel && slices.Contains([]string{"strings", "time"}, path) || (rowModel || rel == "internal/historyview/snapshot.go") && path == "xggit/internal/historyrow"
-		if !slices.Contains(allowed, path) && !pureFindImport && !rowImport || name == "." || name == "_" {
+		avatarImport := rel == "internal/historyview/snapshot.go" && path == "xggit/internal/viewui"
+		if !slices.Contains(allowed, path) && !pureFindImport && !rowImport && !avatarImport || name == "." || name == "_" {
 			issue("UI imports authority")
 		}
 	}
@@ -64,6 +65,7 @@ func historyUISource(r *Report, rel string, file *ast.File) {
 			if findModel {
 				contracts["NewFindMatcher"] = [2][]string{{"string"}, {"FindMatcher"}}
 				contracts["Matches"] = [2][]string{{"string", "string", "string", "string"}, {"bool"}}
+				contracts["MessageMatches"] = [2][]string{{"Row"}, {"[]TextRange"}}
 			}
 			if !view && fn.Name.Name == "Values" && nodePublicationText(fn.Recv.List[0].Type) == "MenuSnapshot" {
 				contracts["Values"] = [2][]string{{}, {"MenuValues"}}
@@ -134,6 +136,7 @@ func historyUISource(r *Report, rel string, file *ast.File) {
 								allowed = allowed || x.Name.Name == "GraphFocus" && name.Name == "Edges" && typ == "[]bool" || x.Name.Name == "Icon" && name.Name == "Image" && typ == "*ui.SVG" || x.Name.Name == "MenuSnapshot" && !name.IsExported() && map[string]string{"scope": "string", "failure": "string", "items": "[]MenuItem"}[name.Name] == typ || x.Name.Name == "Snapshot" && !name.IsExported() && map[string]string{"doc": "historyrow.Document", "commitStyle": "CommitStyle", "badges": "map[string][]Badge", "rowByOID": "map[string]int", "firstFocusedChild": "[]int", "parentLinks": "[]parentLink", "commitFocus": "[]uint8", "focus": "[]GraphFocus", "find": "FindMatcher", "values": "Values", "rows": "[]Row", "style": "Style", "icons": "[]Icon", "labels": "map[string]string"}[name.Name] == typ
 								allowed = allowed || rowModel && x.Name.Name == "CommitStyle" && map[string]string{"Text": "historyrow.Format", "Now": "time.Time", "Palette": "[5]ui.Color", "Shared": "map[string]bool"}[name.Name] == typ
 								allowed = allowed || findModel && x.Name.Name == "FindMatcher" && name.Name == "pattern" && typ == "*regexp.Regexp"
+								allowed = allowed || x.Name.Name == "Style" && name.Name == "Avatars" && typ == "viewui.Avatars"
 							}
 						} else {
 							allowed = allowed || slices.Contains([]string{"historyview.IntentKind", "historyview.Selection", "historyview.Reading", "[]Action", "[]Input", "historycommand.SelectionResult", "historycommand.Result"}, typ)
@@ -142,6 +145,7 @@ func historyUISource(r *Report, rel string, file *ast.File) {
 								if !name.IsExported() {
 									native := map[string]map[string]string{"ReadingSource": {"runtime": "*Runtime", "scene": "string"}, "Runtime": {"panes": "map[string]*pane"}, "pane": {"frame": "historyview.Snapshot", "values": "historyview.Values", "commands": "historycommand.Client", "menuCommands": "historycommand.Client", "spacingCommands": "historycommand.Client", "menu": "historyview.MenuSnapshot", "list": "ui.ListState", "anchor": "stdwidgets.ListAnchor", "columnResize": "stdwidgets.ColumnResize", "selected": "ui.Selection[string]", "graphScroll": "ui.ScrollState", "conditionScroll": "ui.ScrollState", "report": "Report", "composing": "map[string]bool", "queryObservation": "stdwidgets.Observation"}}
 									allowed = allowed || native[x.Name.Name][name.Name] == typ || x.Name.Name == "hoverState" && slices.Contains([]string{"since", "away"}, name.Name) && typ == "time.Time"
+									allowed = allowed || x.Name.Name == "pane" && name.Name == "hoverSeen" && typ == "time.Time" || x.Name.Name == "matchDetail" && name.Name == "matches" && typ == "[]historyview.TextRange"
 								}
 							}
 						}
@@ -158,12 +162,15 @@ func historyUISource(r *Report, rel string, file *ast.File) {
 				}
 			case *ast.StarExpr:
 				text := settingsType(x.X, aliases)
-				if !(model && text == "ui.SVG" || findModel && text == "regexp.Regexp" || view && slices.Contains([]string{"Runtime", "pane", "ui.Context", "ui.Menu", "ui.Painter", "hoverState", "ReadingSource"}, text)) {
+				if !(model && text == "ui.SVG" || findModel && text == "regexp.Regexp" || view && slices.Contains([]string{"Runtime", "pane", "ui.Context", "ui.Menu", "ui.Painter", "hoverState", "ReadingSource"}, text) || rel == "internal/historyui/subject.go" && nodePublicationText(x) == "*state") {
 					issue("UI exposes writable pointer")
 				}
 			case *ast.SelectorExpr:
-				if pkg, ok := x.X.(*ast.Ident); ok && findModel && aliases[pkg.Name] == "xggit/internal/viewui" && !slices.Contains([]string{"MatchExcerpt", "TextRange"}, x.Sel.Name) {
+				if pkg, ok := x.X.(*ast.Ident); ok && findModel && aliases[pkg.Name] == "xggit/internal/viewui" && !slices.Contains([]string{"MatchExcerptAround", "TextRange"}, x.Sel.Name) {
 					issue("find model uses unreviewed view primitive")
+				}
+				if pkg, ok := x.X.(*ast.Ident); ok && rel == "internal/historyview/snapshot.go" && aliases[pkg.Name] == "xggit/internal/viewui" && x.Sel.Name != "Avatars" {
+					issue("projection uses unreviewed view primitive")
 				}
 				if view {
 					if pkg, ok := x.X.(*ast.Ident); ok && aliases[pkg.Name] == "xggit/internal/historycommand" && x.Sel.Name == "Bind" {

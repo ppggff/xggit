@@ -45,10 +45,7 @@ func TestHistoryListFindRevealsCompleteMatchesAndRestoresWithoutMoving(t *testin
 		}
 	}
 	tt := ui.NewTester(func(c *ui.Context) { a.historyView(c, s, p) }, 1100, 650)
-	if err := tt.Click("搜索模式 · 过滤"); err != nil {
-		t.Fatal(err)
-	}
-	if err := tt.ChooseMenuItem("定位"); err != nil {
+	if err := tt.Click("搜索模式 · 定位"); err != nil {
 		t.Fatal(err)
 	}
 	if err := tt.Click("定位历史匹配项"); err != nil {
@@ -110,10 +107,7 @@ func TestTodoListFindHighlightsAndScrollsWithoutChangingSelection(t *testing.T) 
 	selection := p.todo.Selected
 	collabRun(t, a, p, "collaboration.view", collaboration.Request{Kind: "filter", Title: "Task"})
 	tt := ui.NewTester(a.view, 1100, 780)
-	if err := tt.Click("搜索模式 · 过滤"); err != nil {
-		t.Fatal(err)
-	}
-	if err := tt.ChooseMenuItem("定位"); err != nil {
+	if err := tt.Click("搜索模式 · 定位"); err != nil {
 		t.Fatal(err)
 	}
 	if err := tt.Click("定位 Todo 与评论"); err != nil {

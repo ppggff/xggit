@@ -49,21 +49,31 @@ func (p *pane) hover(c *ui.Context, anchor ui.Element, row historyview.Row, badg
 		}
 		if !state.open && !state.dismissed {
 			state.x, state.y = anchor.LocalToWindow(px, py)
-			if wait := 600*time.Millisecond - now.Sub(state.since); wait > 0 {
+			delay := 600 * time.Millisecond
+			if now.Sub(p.hoverSeen) < 400*time.Millisecond {
+				delay = 150 * time.Millisecond
+			}
+			if wait := delay - now.Sub(state.since); wait > 0 {
 				c.After(wait)
 			} else {
 				state.open = true
+				p.hoverOwner = identity
 			}
 		}
 	} else if !state.open {
 		state.since = time.Time{}
 		state.dismissed = false
 	}
+	if state.open && p.hoverOwner != identity {
+		// Another row took over within the grace period.
+		state.open, state.since = false, time.Time{}
+	}
 	if !state.open {
 		return
 	}
+	p.hoverSeen = now
 	w, h := c.Size()
-	width := min(float32(680), max(float32(120), w-24))
+	width := min(float32(460), max(float32(120), w-24))
 	height := float32(460)
 	label := p.frame.Text("提交信息浮层")
 	if !message {
@@ -75,15 +85,30 @@ func (p *pane) hover(c *ui.Context, anchor ui.Element, row historyview.Row, badg
 			height += n + 5
 		}
 	} else {
-		_, body := c.MeasureText(width-28, ui.Span{Text: row.MessageTooltip, Size: 12})
-		_, person := c.MeasureText(width-28, ui.Span{Text: row.AuthorTooltip, Size: 11})
-		height = min(height, max(float32(118), body+min(float32(60), person)+87))
+		subject, body := splitMessage(row.MessageTooltip)
+		_, title := c.MeasureText(width-24, ui.Span{Text: subject, Size: 13, Weight: 600})
+		height = title + cardFooterHeight + 22
+		if row.Committer != "" && row.Committer != row.Author {
+			height += 20
+		}
+		if body != "" {
+			_, n := c.MeasureText(width-24, ui.Span{Text: body, Size: 12})
+			height += n + 6
+		}
+		height = min(height, 460)
 	}
-	height = min(height, max(float32(100), h-24))
-	x := max(float32(12), min(state.x+12, w-width-12))
-	y := state.y + 12
+	height = min(height, max(float32(80), h-24))
+	x, y := state.x+12, state.y+12
+	above := state.y - height - 12
+	if message {
+		// Stay below the row and in line with its title.
+		left, top := anchor.LocalToWindow(0, 0)
+		x, y = left, top+anchor.Bounds().H+4
+		above = top - height - 4
+	}
+	x = max(float32(12), min(x, w-width-12))
 	if y+height > h-12 {
-		y = state.y - height - 12
+		y = above
 	}
 	y = max(float32(12), min(y, h-height-12))
 	ui.Overlay(c, func() {
@@ -91,28 +116,8 @@ func (p *pane) hover(c *ui.Context, anchor ui.Element, row historyview.Row, badg
 		keyboard := false
 		panel.Children(func() {
 			if message {
-				copyButton := func(kind, icon, label string) {
-					button := ui.ButtonBase(c.Key(kind)).Role(ui.RoleButton).Label(p.frame.Text(label)).Size(26, 24).Shrink(0).Radius(3).Tooltip(p.frame.Text(label))
-					if button.Hovered() || button.FocusVisible() {
-						button.Background(c.Theme().SurfaceHover)
-					}
-					button.Children(func() { p.icon(c, icon).Size(14, 14) })
-					if button.Clicked() {
-						p.action(p.values, historyview.Copy, "", kind, "", row.OID, "button", false)
-					}
-					keyboard = keyboard || button.FocusVisible()
-				}
-				panel.Gap(4)
-				ui.Row(c).FillWidth().MinWidth(0).Gap(6).AlignItems(ui.Center).Children(func() {
-					ui.Text(c, p.frame.Text("完整提交信息")).Bold().MinWidth(0).Shrink(1).Grow(1)
-					copyButton("message", "copy", "复制提交信息")
-				})
-				ui.Row(c).FillWidth().MinWidth(0).Gap(6).AlignItems(ui.Center).Children(func() {
-					ui.Text(c, row.OID).Font("monospace").FontSize(11).SingleLine().Ellipsis("…").Tooltip(row.OID).Grow(1).Shrink(1).MinWidth(0)
-					copyButton("hash", "hash", "复制提交号")
-				})
-				ui.Text(c, row.AuthorTooltip).FontSize(11).FillWidth().MaxHeight(60).Clip().TextColor(c.Theme().TextMuted)
-				ui.Scroll(c).Grow(1).MinHeight(0).FillWidth().Selectable().Label(p.frame.Text("提交信息正文")).Children(func() { ui.Text(c, row.MessageTooltip).FillWidth().FontSize(12) })
+				panel.Padding(0).Gap(0)
+				keyboard = p.messageCard(c, row)
 			} else {
 				ui.Text(c, p.frame.Text("此提交的引用")).Bold()
 				paired := false
@@ -152,6 +157,52 @@ func (p *pane) hover(c *ui.Context, anchor ui.Element, row historyview.Row, badg
 			c.After(0)
 		}
 	})
+}
+
+const cardFooterHeight float32 = 31
+
+func splitMessage(message string) (subject, body string) {
+	subject, body, _ = strings.Cut(strings.TrimSpace(message), "\n")
+	return strings.TrimSpace(subject), strings.TrimSpace(body)
+}
+
+// messageCard draws the title and body first, then one line about the commit.
+func (p *pane) messageCard(c *ui.Context, row historyview.Row) (keyboard bool) {
+	t := p.frame.Text
+	copyButton := func(kind, icon, label string) {
+		button := ui.ButtonBase(c.Key(kind)).Role(ui.RoleButton).Label(t(label)).Size(26, 24).Shrink(0).Radius(3).Tooltip(t(label))
+		if button.Hovered() || button.FocusVisible() {
+			button.Background(c.Theme().SurfaceHover)
+		}
+		button.Children(func() { p.icon(c, icon).Size(14, 14) })
+		if button.Clicked() {
+			p.action(p.values, historyview.Copy, "", kind, "", row.OID, "button", false)
+		}
+		keyboard = keyboard || button.FocusVisible()
+	}
+	subject, body := splitMessage(row.MessageTooltip)
+	ui.Scroll(c).Grow(1).MinHeight(0).FillWidth().Selectable().Label(t("提交信息正文")).Children(func() {
+		ui.Column(c).FillWidth().Padding(10, 12).Gap(6).Children(func() {
+			ui.Text(c, subject).Bold().FontSize(13).FillWidth()
+			if body != "" {
+				ui.Text(c, body).FillWidth().FontSize(12)
+			}
+			if row.Committer != "" && row.Committer != row.Author {
+				ui.Text(c, t("提交者")+" "+row.Committer).FontSize(11).TextColor(c.Theme().TextMuted).SingleLine().Ellipsis("…").FillWidth().Tooltip(row.AuthorTooltip)
+			}
+		})
+	})
+	ui.Box(c).FillWidth().Height(1).Shrink(0).Background(c.Theme().Border)
+	ui.Row(c).FillWidth().Height(cardFooterHeight-1).Shrink(0).Padding(0, 8, 0, 12).Gap(7).AlignItems(ui.Center).Children(func() {
+		p.frame.Style().Avatars.Draw(c, row.Author, row.AuthorEmail, cardAvatarSize)
+		ui.Text(c, row.Author).FontSize(12).SingleLine().Ellipsis("…").MinWidth(0).Shrink(1).Tooltip(row.AuthorTooltip)
+		ui.Text(c, row.CardDate).FontSize(11).TextColor(c.Theme().TextMuted).SingleLine().Ellipsis("…").MinWidth(0).Shrink(1).Tooltip(row.DateTooltip)
+		ui.Box(c).Grow(1)
+		ui.Text(c, row.Hash).Font("monospace").FontSize(11).TextColor(c.Theme().TextMuted).SingleLine().Shrink(0).Tooltip(row.OID)
+		copyButton("hash", "hash", "复制提交号")
+		copyButton("message", "copy", "复制提交信息")
+	})
+	return keyboard
 }
 func (p *pane) badges(c *ui.Context, row historyview.Row, title string, width float32) {
 	if len(row.Badges) == 0 {

@@ -1,6 +1,7 @@
 package historyui
 
 import (
+	"fmt"
 	"github.com/egoist/mygo/ui"
 
 	"xggit/internal/historycommand"
@@ -214,15 +215,19 @@ func (r *Runtime) Render(c *ui.Context, frame historyview.Snapshot, commands his
 }
 func (p *pane) toolbar(c *ui.Context, v historyview.Values, width float32) {
 	primary := func() {
-		mode := p.frame.Text("过滤")
-		if v.LocateMode {
-			mode = p.frame.Text("定位")
+		modes := make([]viewui.ModeOption, len(v.SearchMode))
+		for i, mode := range v.SearchMode {
+			modes[i] = viewui.ModeOption{Key: v.TargetKey + ":search-mode:" + fmt.Sprint(i), Label: mode.Label, Accessible: p.frame.Text("搜索模式") + " · " + mode.Label, Selected: mode.Checked, Disabled: mode.Disabled}
 		}
-		p.menuButton(c, v, v.TargetKey+":search-mode", mode, v.SearchMode).
-			Label(p.frame.Text("搜索模式") + " · " + mode)
+		if i := viewui.ModeSwitch(c.Key("search-mode"), p.frame.Text("搜索模式"), modes); i >= 0 {
+			p.action(v, historyview.MenuAction, v.SearchMode[i].Key, "", "", "", "button", false)
+		}
 		style := p.frame.Style()
 		group := viewui.SearchFieldGroup(c.Key("search-group"), viewui.TextDecoration{Decorated: style.InputDecorated, Border: style.InputBorder})
 		group.Background(c.Theme().Surface).Children(func() {
+			if v.ScopeLabel != "" {
+				p.scopeLabel(c, v, width)
+			}
 			if !v.LocalSearch && len(v.Kinds) > 0 {
 				p.searchKinds(c, v)
 			}
@@ -278,38 +283,31 @@ func (p *pane) toolbar(c *ui.Context, v historyview.Values, width float32) {
 			for _, control := range v.ResultControls {
 				p.control(c, v, control)
 			}
-			if len(v.ResultMenu) > 0 {
-				p.menuButton(c, v, v.TargetKey+":results", p.frame.Text("结果"), v.ResultMenu).Label(p.frame.Text("结果操作")).Border(0, c.Theme().Border)
-			}
 			if !v.LocateMode {
-				if width >= 760 {
-					ui.Text(c, v.Count).FontSize(11).TextColor(c.Theme().TextMuted).SingleLine().Ellipsis("…").MaxWidth(145).Tooltip(v.CountTooltip)
-				}
 				for _, control := range v.Navigation {
 					p.control(c, v, control)
 				}
 			}
-			if len(v.FilterMenu) > 0 {
-				p.menuButton(c, v, v.Filters.Key, v.Filters.Label, v.FilterMenu)
-			} else {
-				p.control(c, v, v.Filters)
+			if v.ConditionsHidden && v.HideConditions.Key != "" {
+				p.control(c, v, v.HideConditions)
 			}
 		}
+		if v.Shallow {
+			ui.Text(c, p.frame.Text("浅克隆")).FontSize(10).TextColor(c.Theme().Warning).Tooltip(p.frame.Text("仅显示本地已有历史；更早提交未包含在此克隆中"))
+		}
+		ui.Text(c, v.Count).FontSize(11).TextColor(c.Theme().TextMuted).SingleLine().Ellipsis("…").MaxWidth(145).Tooltip(v.CountTooltip)
 		ui.ButtonBase(c.Key(v.TargetKey+":more")).Menu(func(menu *ui.Menu) {
 			if !v.LocalSearch {
 				p.menuItems(menu, v, v.More)
 				menu.Separator()
+				if len(v.ResultMenu) > 0 {
+					menu.Submenu(p.frame.Text("结果"), func(child *ui.Menu) { p.menuItems(child, v, v.ResultMenu) })
+				}
 			}
 			if menu.Item(p.frame.Text("调整列布局")).Checked(p.showColumns).Chosen() {
 				p.showColumns = !p.showColumns
 			}
 		}).Radius(3).Size(26, 24).Label(p.frame.Text("更多")).Tooltip(p.frame.Text("更多")).Children(func() { p.icon(c, "more").Size(16, 16) })
-		if v.Shallow {
-			ui.Text(c, p.frame.Text("浅克隆")).FontSize(10).TextColor(c.Theme().Warning).Tooltip(p.frame.Text("仅显示本地已有历史；更早提交未包含在此克隆中"))
-		}
-		if width < 760 || v.LocalSearch || v.LocateMode {
-			ui.Text(c, v.Count).FontSize(11).TextColor(c.Theme().TextMuted).Tooltip(v.CountTooltip)
-		}
 	}
 	if width < 760 && !v.LocalSearch {
 		viewui.ToolbarRow(c.Key("primary")).Children(primary)
@@ -443,7 +441,21 @@ func (p *pane) clearField(c *ui.Context, v historyview.Values, name string) {
 }
 func (p *pane) conditions(c *ui.Context, v historyview.Values, width float32) {
 	const height = viewui.SearchFieldButtonHeight
-	ui.Scroll(c).TrackScroll(&p.conditionScroll).FillWidth().MinWidth(0).MaxHeight(90).Label(p.frame.Text("当前筛选条件")).Children(func() {
+	ui.Row(c.Key("conditions")).FillWidth().MinWidth(0).AlignItems(ui.Start).Children(func() {
+		p.conditionList(c, v, width-110)
+		ui.Row(c).Shrink(0).Height(height+4).Padding(0, 5).Gap(2).AlignItems(ui.Center).Children(func() {
+			if v.ClearConditions.Key != "" {
+				p.control(c, v, v.ClearConditions).Height(height)
+			}
+			if v.HideConditions.Key != "" {
+				p.control(c, v, v.HideConditions).Height(height)
+			}
+		})
+	})
+}
+func (p *pane) conditionList(c *ui.Context, v historyview.Values, width float32) {
+	const height = viewui.SearchFieldButtonHeight
+	ui.Scroll(c).TrackScroll(&p.conditionScroll).Grow(1).MinWidth(0).MaxHeight(90).Label(p.frame.Text("当前筛选条件")).Children(func() {
 		ui.Row(c).FillWidth().Wrap().AlignItems(ui.Center).Gap(4).Padding(2, 5).Children(func() {
 			seen := false
 			for _, condition := range v.Conditions {
@@ -471,10 +483,7 @@ func (p *pane) conditions(c *ui.Context, v historyview.Values, width float32) {
 						b.Background(c.Theme().SurfaceHover)
 					}
 					b.Children(func() {
-						icon := p.icon(c, condition.Icon)
-						if condition.LaneColor.A != 0 {
-							icon.TextColor(condition.LaneColor)
-						}
+						p.icon(c, condition.Icon)
 						label := condition.Label
 						if condition.IsPath {
 							label = viewui.MiddleFit(c, label, max(50, width-86), 11)
@@ -530,4 +539,16 @@ func (p *pane) logicText(c *ui.Context, v historyview.Values, key, label, tip st
 	if hit.Clicked() {
 		p.action(v, historyview.Button, key, "", "", "", "button", false)
 	}
+}
+
+// scopeLabel stands in for the sidebar row while the sidebar is collapsed.
+func (p *pane) scopeLabel(c *ui.Context, v historyview.Values, width float32) {
+	label := ui.ButtonBase(c.Key("scope")).Label(v.ScopeLabel).Tooltip(v.ScopeTip).Height(viewui.SearchFieldButtonHeight).MaxWidth(min(float32(180), width*.25)).MinWidth(0).Shrink(0).Padding(0, 6).AlignItems(ui.Center)
+	if len(v.ScopeMenu) > 0 {
+		label.Role(ui.RoleButton).Menu(func(menu *ui.Menu) { p.menuItems(menu, v, v.ScopeMenu) })
+	}
+	label.Children(func() {
+		ui.Text(c, v.ScopeLabel).FontSize(11).TextColor(c.Theme().TextMuted).SingleLine().Ellipsis("…").MinWidth(0).PassThrough()
+	})
+	ui.Box(c).Width(1).Height(14).Shrink(0).Background(c.Theme().Border)
 }

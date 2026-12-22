@@ -38,6 +38,7 @@ func (a *App) historyView(c *ui.Context, s *session, p *page) {
 	p.historySource = pageSource[historyui.ReadingSource]{native: a.historyUI.Source(frame.scene), owner: p, scene: frame.scene}
 	bridge, commands := a.bindHistoryCommands(frame)
 	report := a.historyUI.Render(c, frame.model, commands)
+	a.requestAvatars(p)
 	if err := a.consumeHistoryReport(frame, bridge, report); err != nil {
 		a.error = err.Error()
 	}

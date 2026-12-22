@@ -39,6 +39,7 @@ flowchart TD
 | 原生组件 | `*ui`、`stdwidgets`、`stdreader`、`viewui` | 绘制、布局和临时手势，向宿主报告用户意图 |
 | 语义动作 | `historycommand`、`filetreecommand`、`navigationcommand`、`searchcommand`、`keyboardcommand` | 组件可以提出的有限动作，由宿主解析成稳定命令 |
 | 阅读计算 | `filereading`、`diffreading`、`readingcontrol`、`patchread`、`graph`、`fuzzymatch`、`versionfiles` | 查找、折叠、补丁解析、提交图和候选排序 |
+| 作者头像 | `avatar` | 在后台读取本地图片或下载头像并缓存，只向宿主交付解码后的图片 |
 | 预览 | `previewresource`、`previewexec`、`previewrender` | 组件侧的请求协议、执行归属和离屏渲染 |
 | 本机连接 | `automation`、`address`、`agentguide` | 连接与请求校验、对象地址、离线指南 |
 | 存储 | `sessionstate`、`collaboration`、`repocatalog`、`commanddefs`、`operation`、`diagnostic` | 各自管理一类持久数据，见[存储位置](#存储位置) |
@@ -101,6 +102,7 @@ CLI 请求先由 `automation` 校验，再由 `App.queryAutomation` 分发。读
 | 路径 | 内容 | 负责的包 |
 | --- | --- | --- |
 | `settings.json` | 应用设置 | `app` |
+| `avatars/` | 从网络取得的作者头像，文件名为哈希，可随时删除 | `avatar` |
 | `workspace/session.json` | 工作区快照。平时由后台队列写入，关闭前和部分命令同步保存 | `sessionstate`，内容由 `app` 编码 |
 | `workspace/window.json` | 窗口位置 | `app` |
 | `catalog.json` | 仓库目录和访问配置 | `repocatalog` |

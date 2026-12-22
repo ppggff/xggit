@@ -67,7 +67,7 @@ type Values struct {
 	Reading                                                              Reading
 	Clear, Scope, Toggle, Retry                                          Control
 	Arrange                                                              []MenuItem
-	Error, FilterHint, StatsWidest, StatisticsHint                       string
+	Error, FilterHint, AddedWidest, DeletedWidest, StatisticsHint        string
 }
 type Style struct {
 	Font                                  string

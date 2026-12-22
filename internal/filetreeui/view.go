@@ -156,16 +156,16 @@ func (p *pane) filePrefix(c *ui.Context, r ui.OutlineRow) {
 	if p.values.Flat {
 		return
 	}
-	const indent, arrowSlot, arrowSize = 14, 22, 12
-	const inset = (arrowSlot - arrowSize) / 2
-	start := float32(r.Depth)*indent + 1 - c.Theme().Space(2.5)
+	const arrowSize, iconSize, gap = 12, 14, 4
+	const inset, between = (viewui.TreeStep - arrowSize) / 2, viewui.TreeStep - (arrowSize+iconSize)/2
+	start := float32(r.Depth)*viewui.TreeStep + 1 - c.Theme().Space(2.5)
 	if !r.Branch {
-		r.Arrow().Width(arrowSlot).MarginStart(start)
+		r.Arrow().Width(viewui.TreeStep).MarginStart(start)
 		return
 	}
 	pad := c.Theme().Space(1.5)
 	height := max(16, p.frame.Style().FontSize+4)
-	hit := r.Arrow().Row().AlignItems(ui.Center).Size(arrowSlot+14+4, height+2*pad).MarginY(-pad).MarginStart(start).PaddingStart(inset).Gap(inset)
+	hit := r.Arrow().Row().AlignItems(ui.Center).Size(2*viewui.TreeStep+gap, height+2*pad).MarginY(-pad).MarginStart(start).PaddingStart(inset).Gap(between)
 	name := "forward"
 	if r.Open {
 		name = "down"
@@ -219,10 +219,10 @@ func (p *pane) outline(c *ui.Context, showStats bool, menus filetreecommand.Clie
 		columns = append(columns, ui.TableColumn{ID: "status", Title: frame.Text("状态"), Width: max(28, statusWidth+12), Align: ui.Center, Fixed: true})
 	}
 	if showStats {
-		numbers, _ := c.MeasureText(0, ui.Span{Text: v.StatsWidest, Font: "monospace", Size: 10.5})
+		numbers := p.statsWidth(c)
 		binary, _ := c.MeasureText(0, ui.Span{Text: frame.Text("二进制"), Size: 10.5})
 		header, _ := c.MeasureText(0, ui.Span{Text: frame.Text("行数"), Size: c.Theme().FontSize, Weight: 600})
-		columns = append(columns, ui.TableColumn{ID: "stats", Title: frame.Text("行数"), Width: max(numbers+5, binary, header) + 12, Align: ui.End, Fixed: true})
+		columns = append(columns, ui.TableColumn{ID: "stats", Title: frame.Text("行数"), Width: max(numbers, binary, header) + 12, Align: ui.End, Fixed: true})
 	}
 	var tree ui.Element
 	viewui.ListTypeface(c, v.NoRowHover, frame.Style().Font, frame.Style().FontSize).Grow(1).FillWidth().Children(func() {
@@ -269,9 +269,11 @@ func (p *pane) outline(c *ui.Context, showStats bool, menus filetreecommand.Clie
 					if selected {
 						color = node.SelectedStatusColor
 					}
-					ui.Text(c, node.Status).Width(14).Shrink(0).Font("monospace").FontSize(10.5).TextColor(color).Tooltip(node.StatusTooltip)
+					viewui.TreeSlot(c).Children(func() {
+						ui.Text(c, node.Status).Font("monospace").FontSize(10.5).TextColor(color).Tooltip(node.StatusTooltip)
+					})
 				} else if !node.Folder {
-					p.icon(c, node.Icon, selected)
+					viewui.TreeSlot(c).Children(func() { p.icon(c, node.Icon, selected) })
 				}
 				name := ui.Row(c).Grow(1).Basis(0).MinWidth(0).Clip()
 				name.Children(func() {
@@ -354,17 +356,50 @@ func (p *pane) stats(c *ui.Context, node filetreeview.Node, selected bool) {
 	if selected {
 		added, deleted = node.SelectedAddedColor, node.SelectedDeletedColor
 	}
-	ui.Row(c).Gap(5).Shrink(0).AlignItems(ui.Center).Tooltip(p.frame.Text("文件行数 · 按当前比较与忽略空白设置统计；与单栏/双栏和上下文展开无关")).Children(func() {
-		if node.Stats.Added != 0 {
-			ui.Text(c, fmt.Sprintf("+%d", node.Stats.Added)).Font("monospace").FontSize(10.5).TextColor(added).Tooltip(fmt.Sprintf(p.frame.Text("新增 %d 行"), node.Stats.Added))
-		}
-		if node.Stats.Deleted != 0 {
-			ui.Text(c, fmt.Sprintf("−%d", node.Stats.Deleted)).Font("monospace").FontSize(10.5).TextColor(deleted).Tooltip(fmt.Sprintf(p.frame.Text("删除 %d 行"), node.Stats.Deleted))
-		}
+	widths := p.statsWidths(c)
+	ui.Row(c).Gap(statsGap).Shrink(0).AlignItems(ui.Center).Tooltip(p.frame.Text("文件行数 · 按当前比较与忽略空白设置统计；与单栏/双栏和上下文展开无关")).Children(func() {
 		if node.Stats.Added == 0 && node.Stats.Deleted == 0 {
 			ui.Text(c, "0").Font("monospace").FontSize(10.5).TextColor(secondary)
+			return
+		}
+		for i, count := range []int{node.Stats.Added, node.Stats.Deleted} {
+			if widths[i] == 0 && count == 0 {
+				continue
+			}
+			cell := ui.Row(c).MinWidth(widths[i]).Shrink(0).Justify(ui.End)
+			if count == 0 {
+				continue
+			}
+			sign, tip, color := "+%d", "新增 %d 行", added
+			if i == 1 {
+				sign, tip, color = "−%d", "删除 %d 行", deleted
+			}
+			cell.Children(func() {
+				ui.Text(c, fmt.Sprintf(sign, count)).SingleLine().Font("monospace").FontSize(10.5).TextColor(color).Tooltip(fmt.Sprintf(p.frame.Text(tip), count))
+			})
 		}
 	})
+}
+
+const statsGap float32 = 8
+
+// Additions and deletions keep one column each, as wide as the longest number.
+func (p *pane) statsWidths(c *ui.Context) (widths [2]float32) {
+	for i, text := range []string{p.values.AddedWidest, p.values.DeletedWidest} {
+		if text != "" {
+			w, _ := c.MeasureText(0, ui.Span{Text: text, Font: "monospace", Size: 10.5})
+			widths[i] = float32(int(w) + 1)
+		}
+	}
+	return widths
+}
+
+func (p *pane) statsWidth(c *ui.Context) float32 {
+	widths := p.statsWidths(c)
+	if widths[0] > 0 && widths[1] > 0 {
+		return widths[0] + statsGap + widths[1]
+	}
+	return widths[0] + widths[1]
 }
 func (p *pane) expansionChanges() []filetreeview.Expansion {
 	before := map[string]bool{}
@@ -524,12 +559,8 @@ func (p *pane) inlineStats(c *ui.Context, node filetreeview.Node, selected bool,
 			parts = append(parts, fmt.Sprintf("−%d", node.Stats.Deleted))
 		}
 		text := strings.Join(parts, " ")
-		measured, _ := c.MeasureText(0, ui.Span{Text: text, Font: "monospace", Size: 10.5})
-		reserve := float32(90)
-		if len(parts) == 1 {
-			reserve = 56
-		}
-		if measured > max(float32(16), width-reserve) {
+		measured := p.statsWidth(c)
+		if measured > max(float32(16), width-90) {
 			sign := "±"
 			if len(parts) == 1 {
 				sign = "+"

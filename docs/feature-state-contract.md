@@ -1,5 +1,38 @@
 # 功能状态与命令约定
 
+## 界面优化的状态归属
+
+2026-12-22。只有作者头像新增了设置，其余沿用原有命令和存档。以下查询相对 `ui.state`，页面字段位于 `repositories[].pages[]`。恢复时只安装状态，不重放操作。
+
+### 作者头像
+
+来源、文件夹和形状属于应用设置，切换页面、文件和仓库时不变，重启从 `settings.json` 恢复。
+
+| `settings.edit` 字段 | 取值 | 默认 |
+| --- | --- | --- |
+| `avatarSource` | `none`、`letters`、`local`、`gravatar`、`platform` | `letters` |
+| `avatarShape` | `rounded`、`circle` | `rounded` |
+| `avatarDirectory` | 本地图片文件夹的绝对路径，来源为 `local` 时使用 | 空 |
+
+用 `settings.apply` 保存后生效，缺省或未知的值按默认处理。`layout.avatarSource` 和 `layout.avatarShape` 返回生效值，草稿从 `inputDrafts.settings` 查询。切换来源保留已填的文件夹。
+
+图片、作者邮箱对照和读取任务只属于当前运行。`none` 和 `letters` 不启动读取。其余来源只请求阅读位置附近的作者，关闭仓库、切换来源或关闭窗口时取消，读取失败后隔 5 分钟才重试。网络图片缓存在 `avatars/`，找到的保留 30 天，未找到的保留 7 天。
+
+`platform` 支持 github.com、gitlab.com 和域名以 `gitlab.` 开头的自建站点，按仓库的远端地址选择。邮箱只发给该站点，拒绝跳转到其他站点。GitLab 返回的图片地址可能指向 Gravatar，此时按该地址下载。历史摘要只有作者姓名，因此同一页中同名的作者共用一张头像。
+
+### 其他界面
+
+| 界面 | 状态、默认和恢复 | 命令与查询 |
+| --- | --- | --- |
+| 仓库标签的关闭键 | 悬停由组件持有，默认隐藏，不保存，不改变标签宽度 | `repo.close`，查 `repositories` |
+| 搜索模式、条件行 | 模式和条件行显隐属于历史页，随页面恢复 | `history.find`、`layout.panel` 的 `conditions`。查 `historySearch`、`inputDrafts.ConditionsHidden` |
+| 历史信息卡、正文浮层 | 组件的临时状态，默认关闭，换行、切页或重启后关闭 | 复制用 `clipboard.copy`，展开详情用 `layout.panel` 的 `commit-info` |
+| 文件菜单中的全文和收起上下文 | 属于当前文件的阅读状态，沿用原有恢复 | `diff.expand`，查页面 `reading` |
+| 评论区高度 | 由讨论内容派生。少于 128 条评论且没有待恢复的讨论位置时按内容取高，不超过原上限，否则用固定高度 | `layout.panel`，查 `collaboration` |
+| 文件树的行数列、树形缩进 | 由当前清单派生，不保存 | `files.layout`、`tree.expand`，查 `filesView`、`expandedDirectories` |
+| SSH 端口错误 | 由表单草稿派生，草稿随工作区恢复 | `repo.draft`，查 `inputDrafts.ssh` |
+| 诊断控制台的条件 | 属于诊断面板，沿用原有恢复。运行范围单独选择，不计入条件数 | `diagnostics.filter`，查 `diagnostics` |
+
 ## 历史筛选进行中的编辑
 
 普通历史页拥有已应用列表、提交的筛选请求和独立的定位输入。默认无待处理请求。切文件保留，切页随原页面保留。可编辑性、进度按钮和任务代次只在运行时派生，不进设置。重启按已生效条件装入列表，恢复的未完成请求标为中断。只有显式重试才重新提交。
@@ -427,7 +460,7 @@ Diff 行级现场标记的细线覆盖正文与行号槽，颜色随窗口主题
 
 ## 历史分支条件与预览资源
 
-分支条件属于当前历史页。图标按本页图线及当前主题取色；若尖端不在已加载的图中，则以尖端提交为颜色键。标签和路径、日期、文本条件沿用原有图标。颜色随引用尖端、布局和主题重新计算。
+引用范围属于当前历史页，不作为条件显示。侧栏顶部显示范围，侧栏收起时在搜索框左端显示，菜单用 `history.locate`、`clipboard.copy` 和 `history.condition.remove` 定位、复制或移除其中的引用，侧栏用 `history.scope` 修改范围。查询 `includedRefs`、`hiddenRefs` 和 `referenceScope`，重启由页面恢复。
 
 「设置 → 阅读与 Diff → 分支图横向间距」属于应用偏好，单位为逻辑点，范围 16–48，默认 24。用 `settings.edit` 的 `graphLaneSpacing` 字段编辑草稿，`settings.apply` 保存，取消丢弃草稿。保存后当前及其他仓库、页面共用同一间距，切换文件不改变它。横向滚动保留在新图幅的有效范围内。重启从设置恢复，旧版设置文件缺省时使用 24，旧版设置草稿缺省时继承已保存的值。`ui.state.layout.graphLaneSpacing` 返回生效值，打开设置时 `ui.state.inputDrafts.settings.GraphLaneSpacing` 返回草稿有效值，`ui.state.settingsNumbers.graphLaneSpacing` 返回当前输入文本和有效性。
 

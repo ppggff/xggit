@@ -3,6 +3,7 @@ package filebodyui
 import (
 	"fmt"
 	"github.com/egoist/mygo/ui"
+	"slices"
 	"strings"
 	"xggit/internal/filebodyview"
 	"xggit/internal/viewui"
@@ -70,7 +71,7 @@ func (n *native) menuButton(c *ui.Context, icon, label string, items []filebodyv
 	key := struct{ Icon, Label, Document, Token string }{icon, label, values.DocumentID, values.Token}
 	b := ui.ButtonBase(c.Key(key)).Role(ui.RoleButton).Label(label).Tooltip(label).Padding(3, 5).Radius(3).Shrink(0).Menu(func(m *ui.Menu) {
 		n.menu(m, items, values)
-		if icon == "file" && n.kind == "diff" && n.diff != nil {
+		if icon == "more" && n.kind == "diff" && n.diff != nil {
 			line, ok := n.diff.SelectedLines()
 			m.Separator()
 			if m.Item(n.frame.Options().DiffLabels.CommentSelection).Disabled(!ok).Chosen() {
@@ -217,21 +218,21 @@ func (r *Runtime) Render(c *ui.Context, frame filebodyview.Snapshot) Report {
 			if surface.TOC {
 				toolbar = ui.Row(c).Shrink(0)
 			}
-			n.menuButton(c, "file", surface.FileMenuLabel, surface.FileMenu)
 			n.control(c, surface.Ignore)
-			n.control(c, surface.Full)
-			n.control(c, surface.Collapse)
-			options := []filebodyview.MenuItem{}
+			items := slices.Clone(surface.FileMenu)
+			if len(items) > 0 && len(surface.Options) > 0 {
+				items = append(items, filebodyview.MenuItem{Separator: true})
+			}
 			for _, item := range surface.Options {
 				if item.Key != "copy-path" {
-					options = append(options, item)
+					items = append(items, item)
 				}
 			}
 			if !compact && surface.Columns.Key != "" {
 				toolbarDivider(c)
 			}
 			n.control(c, surface.Columns)
-			n.menuButton(c, "settings", surface.OptionsLabel, options)
+			n.menuButton(c, "more", surface.FileMenuLabel, items)
 			if len(surface.Sides) != 4 {
 				n.choices(c, surface.Sides, true, surface.SidesLabel)
 			}

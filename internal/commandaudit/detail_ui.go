@@ -22,7 +22,8 @@ func detailUISource(r *Report, rel string, file *ast.File) {
 		imports[path[strings.LastIndex(path, "/")+1:]] = path
 		allowed := []string{"github.com/egoist/mygo/ui"}
 		if view {
-			allowed = append(allowed, "slices")
+			// viewui supplies only the Avatars value here.
+			allowed = append(allowed, "slices", "xggit/internal/viewui")
 		} else {
 			allowed = append(allowed, "xggit/internal/detailview", "xggit/internal/viewui")
 		}
@@ -46,7 +47,7 @@ func detailUISource(r *Report, rel string, file *ast.File) {
 			"New": {{"Values", "[]Choice", "[]MenuItem", "[]Parent", "[]Icon", "[]Label"}, {"Snapshot"}}, "Values": {{}, {"Values"}}, "Choices": {{"string"}, {"[]Control"}}, "Menu": {{"string"}, {"[]MenuItem"}}, "Parents": {{}, {"[]Parent"}}, "Icon": {{"string"}, {"*ui.SVG"}}, "Text": {{"string"}, {"string"}},
 		}
 		fields = map[string]map[string]string{
-			"Icon": {"SVG": "*ui.SVG"}, "Choice": {"Control": "Control"}, "MenuItem": {"Control": "Control"}, "Workspace": {"MarkLayers": "[]int"}, "Values": {"CommitInfo": "CommitInfo", "Reading": "Reading", "ParentMenu": "Control", "Info": "Control", "Comments": "Control", "CopyHash": "Control", "CopyMessage": "Control", "Expand": "Control", "Swap": "Control", "Metadata": "Control", "Compared": "[2]ComparisonRow", "ComparedInfo": "[2]ComparisonInfo"},
+			"Icon": {"SVG": "*ui.SVG"}, "Choice": {"Control": "Control"}, "MenuItem": {"Control": "Control"}, "Workspace": {"MarkLayers": "[]int"}, "Values": {"Avatars": "viewui.Avatars", "CommitInfo": "CommitInfo", "Reading": "Reading", "ParentMenu": "Control", "Info": "Control", "Comments": "Control", "CopyHash": "Control", "CopyMessage": "Control", "Expand": "Control", "Swap": "Control", "Metadata": "Control", "Compared": "[2]ComparisonRow", "ComparedInfo": "[2]ComparisonInfo"},
 			"ComparisonInfo": {"Parents": "[]string", "Info": "CommitInfo"},
 			"CommitInfo":     {"Compact": "[2]IdentityLine", "OID": "[]ui.Span", "Author": "[]ui.Span", "Committer": "[]ui.Span", "Message": "[]ui.Span"},
 			"Snapshot":       {"values": "Values", "choices": "[]Choice", "menus": "[]MenuItem", "parents": "[]Parent", "icons": "[]Icon", "labels": "[]Label"},
@@ -103,6 +104,9 @@ func detailUISource(r *Report, rel string, file *ast.File) {
 					}
 				}
 			case *ast.SelectorExpr:
+				if id, ok := x.X.(*ast.Ident); view && ok && imports[id.Name] == "xggit/internal/viewui" && x.Sel.Name != "Avatars" {
+					issue("projection uses unreviewed view primitive")
+				}
 				if id, ok := x.X.(*ast.Ident); renderer && ok && imports[id.Name] == "xggit/internal/viewui" {
 					fn, _ := decl.(*ast.FuncDecl)
 					if fn == nil || !(fn.Name.Name == "RenderWorkspace" && x.Sel.Name == "PaintOutline" || fn.Name.Name == "RenderDetail" && slices.Contains([]string{"CommitLinkColor", "Typeface", "ToolbarRow"}, x.Sel.Name)) {

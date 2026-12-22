@@ -5,6 +5,7 @@ import (
 	"testing"
 	"xggit/internal/filetreecommand"
 	"xggit/internal/filetreeview"
+	"xggit/internal/viewui"
 )
 
 func TestFileTreeNativeExpansionAndFileCursorOnlyReportSemanticCandidates(t *testing.T) {
@@ -86,7 +87,7 @@ func TestInlineFileStatsKeepNamesFlexibleInBothModes(t *testing.T) {
 	for _, treeMode := range []bool{false, true} {
 		for _, width := range []int{240, 400, 720} {
 			runtime := New()
-			values := filetreeview.Values{Scene: "stats", Token: "v1", TreeMode: treeMode, Input: filetreeview.Field{Key: "input", Lifetime: "life", Label: "filter"}}
+			values := filetreeview.Values{Scene: "stats", Token: "v1", AddedWidest: "+12345", DeletedWidest: "−6789", TreeMode: treeMode, Input: filetreeview.Field{Key: "input", Lifetime: "life", Label: "filter"}}
 			nodes := []filetreeview.Node{
 				{Key: "small", Label: "small_long_filename.go", Status: "M", Stats: filetreeview.Stats{Known: true, Added: 2}},
 				{Key: "large", Label: "large_long_filename.go", Status: "M", Stats: filetreeview.Stats{Known: true, Added: 12345, Deleted: 6789}},
@@ -107,11 +108,12 @@ func TestInlineFileStatsKeepNamesFlexibleInBothModes(t *testing.T) {
 			if !ok {
 				t.Fatal("deletions hidden")
 			}
-			if name.X+name.W > plus.X || bigger.X+bigger.W > minus.X || name.W <= bigger.W || name.W <= 40 {
-				t.Fatal("stats overlap or reserve widest width", treeMode, width, name, bigger, plus, minus)
+			if name.X+name.W > plus.X || bigger.X+bigger.W > minus.X || name.W != bigger.W || name.W <= 40 {
+				t.Fatal("stats overlap or names end apart", treeMode, width, name, bigger, plus, minus)
 			}
-			if plus.X+plus.W != minus.X+minus.W {
-				t.Fatal("row stats not right aligned", plus, minus)
+			largest, _ := tt.Find("+12345")
+			if d := plus.X + plus.W - largest.X - largest.W; d < -.5 || d > .5 || minus.X < largest.X+largest.W {
+				t.Fatal("additions and deletions do not keep their columns", plus, largest, minus)
 			}
 			if _, ok := tt.Find("—"); !ok {
 				t.Fatal("unknown shown as zero")
@@ -125,7 +127,7 @@ func TestInlineFileStatsKeepNamesFlexibleInBothModes(t *testing.T) {
 
 func TestNarrowFileStatsPreserveNameAndColumnEditorSkipsUnchanged(t *testing.T) {
 	runtime := New()
-	values := filetreeview.Values{Scene: "narrow", Token: "v", Input: filetreeview.Field{Key: "input", Lifetime: "life"}}
+	values := filetreeview.Values{Scene: "narrow", Token: "v", AddedWidest: "+123456789", DeletedWidest: "−987654321", Input: filetreeview.Field{Key: "input", Lifetime: "life"}}
 	nodes := []filetreeview.Node{{Key: "changed", Label: "long_name.go", Status: "M", Stats: filetreeview.Stats{Known: true, Added: 123456789, Deleted: 987654321}}, {Key: "plain", Label: "unchanged.go"}}
 	frame := filetreeview.New(values, []string{"changed", "plain"}, nodes, filetreeview.Style{}, nil, nil)
 	tt := ui.NewTester(func(c *ui.Context) { runtime.Render(c, frame, filetreecommand.Client{}) }, 100, 300)
@@ -148,7 +150,7 @@ func TestFileTreeDisclosureHitArea(t *testing.T) {
 		name string
 		x, y float32
 	}{
-		{"arrow", -29, 0}, {"folder", -11, 0}, {"left", -38, 0}, {"right", -2, 0},
+		{"arrow", -29, 0}, {"folder", -11, 0}, {"left", -34, 0}, {"right", -2, 0},
 		{"top", -28, -1}, {"bottom", -12, 1},
 	} {
 		t.Run(pos.name, func(t *testing.T) {
@@ -179,7 +181,7 @@ func TestFileTreeDisclosureHitArea(t *testing.T) {
 			tt.Frame()
 			expanded, ok := tt.Find("src")
 			child, childOK := tt.Find("a.go")
-			if !ok || !childOK || expanded.X != r.X || expanded.Y != r.Y || child.X != r.X+14 {
+			if !ok || !childOK || expanded.X != r.X || expanded.Y != r.Y || child.X != r.X+viewui.TreeStep {
 				t.Fatalf("disclosure alignment changed: closed=%v open=%v child=%v", r, expanded, child)
 			}
 			count := 0

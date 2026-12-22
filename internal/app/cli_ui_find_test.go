@@ -177,10 +177,10 @@ func TestCLIUIFindRejectsTokensAfterNativeListChanges(t *testing.T) {
 	}
 	selectMode := func(current, next string) {
 		t.Helper()
-		if err := tt.Click("搜索模式 · " + current); err != nil {
-			t.Fatal(err)
+		if !tt.HasText("搜索模式 · " + current) {
+			t.Fatal("missing current mode", current)
 		}
-		if err := tt.ChooseMenuItem(next); err != nil {
+		if err := tt.Click("搜索模式 · " + next); err != nil {
 			t.Fatal(err)
 		}
 	}

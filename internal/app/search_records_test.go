@@ -176,7 +176,7 @@ func TestSearchToolbarAndGeneratedTitlesAcrossLocalesAndWidths(t *testing.T) {
 			p.queryText = "Alice"
 			tt := ui.NewTester(func(c *ui.Context) { a.historyView(c, s, p) }, width, 500)
 			tt.SetLocale(locale)
-			for _, label := range []string{"历史搜索", "搜索记录与收藏", "结果操作"} {
+			for _, label := range []string{"历史搜索", "搜索记录与收藏", "更多"} {
 				b, ok := tt.Find(localize(locale, label))
 				if !ok || b.X < 0 || b.X+b.W > float32(width)+1 || b.W < 18 {
 					t.Fatal(locale, width, label, b)

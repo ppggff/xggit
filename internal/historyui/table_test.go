@@ -12,7 +12,7 @@ func TestReleasedHistoryTableDropsRowsAndRejectsOldMenu(t *testing.T) {
 	r := New()
 	v := historyview.Values{Scene: "history", Token: "first", Projection: "initial", TargetKey: "table", Cursor: "one",
 		Query:  historyview.Field{Key: "query", Lifetime: "input", Label: "query"},
-		Search: historyview.Control{Key: "search"}, Records: historyview.Control{Key: "records"}, Filters: historyview.Control{Key: "filters"}}
+		Search: historyview.Control{Key: "search"}, Records: historyview.Control{Key: "records"}}
 	snapshot := func(id string) historyview.Snapshot {
 		return historyview.New(v, []historyview.Row{{Key: id, OID: id, Subject: id}}, historyview.Style{}, nil, nil)
 	}
@@ -57,7 +57,7 @@ func TestReleasedHistoryTableDropsRowsAndRejectsOldMenu(t *testing.T) {
 
 func TestHistoryNativeSelectionIsOnlyARejectableFrozenCandidate(t *testing.T) {
 	runtime := New()
-	values := historyview.Values{Scene: "scene", Token: "original", TargetKey: "target", Projection: "rows", SelectionToken: "selection", Selected: []string{"one"}, Cursor: "one", Query: historyview.Field{Key: "query", Lifetime: "input", Label: "history query"}, Search: historyview.Control{Key: "search", Label: "search"}, Records: historyview.Control{Key: "records", Label: "records"}, Filters: historyview.Control{Key: "filters", Label: "filters"}}
+	values := historyview.Values{Scene: "scene", Token: "original", TargetKey: "target", Projection: "rows", SelectionToken: "selection", Selected: []string{"one"}, Cursor: "one", Query: historyview.Field{Key: "query", Lifetime: "input", Label: "history query"}, Search: historyview.Control{Key: "search", Label: "search"}, Records: historyview.Control{Key: "records", Label: "records"}}
 	snapshot := historyview.New(values, []historyview.Row{{OID: "one", Key: "one", Subject: "first"}, {OID: "two", Key: "two", Subject: "second"}}, historyview.Style{}, nil, nil)
 	var selections []historyview.Selection
 	tt := ui.NewTester(func(c *ui.Context) {

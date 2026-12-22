@@ -128,7 +128,7 @@ func TestPreviewCapabilitiesRetainVersionAndComparison(t *testing.T) {
 	}
 }
 
-func TestReferenceOnlyFilterUsesToolbarMenu(t *testing.T) {
+func TestReferenceScopeIsNotACondition(t *testing.T) {
 	a := navFixture()
 	s := a.current()
 	p := s.pages.At(0)
@@ -136,7 +136,10 @@ func TestReferenceOnlyFilterUsesToolbarMenu(t *testing.T) {
 		a.bindDiagnosticServices(c)
 		ui.Column(c).Fill().Children(func() { a.historyView(c, s, p) })
 	}, 500, 300)
-	if err := tt.Click("条件 · 2"); err != nil {
+	if tt.HasText("当前筛选条件") || tt.HasText("条件 · 2") {
+		t.Fatal("scope alone used a condition row or count")
+	}
+	if err := tt.Click("更多"); err != nil {
 		t.Fatal(err)
 	}
 	if err := tt.ChooseMenuItem("路径与日期…"); err != nil {
@@ -145,13 +148,16 @@ func TestReferenceOnlyFilterUsesToolbarMenu(t *testing.T) {
 	if !p.filtersOpen || len(s.current().included) != 1 || len(s.current().hidden) != 1 {
 		t.Fatal("filter entry changed scope")
 	}
-	if _, ok := tt.Find("显示：other"); !ok {
-		t.Fatal("reference condition not visible")
+	scope, _ := historyScope(s, "zh-Hans")
+	if tt.HasText(scope) {
+		t.Fatal("scope repeated beside a visible sidebar")
 	}
-	if err := tt.RightClick("显示：other"); err != nil {
+	a.prefs.SidebarHidden = true
+	tt.Frame()
+	if err := tt.Click(scope); err != nil {
 		t.Fatal(err)
 	}
-	if err := tt.ChooseMenuItem("复制条件"); err != nil {
+	if err := tt.ChooseMenuItem("显示：other", "复制条件"); err != nil {
 		t.Fatal(err)
 	}
 	if tt.Clipboard() != "other" {

@@ -16,7 +16,7 @@ func TestGraphPaintKeepsColumnInsetsAndCrossingLines(t *testing.T) {
 	v := historyview.Values{
 		Scene: "graph", TargetKey: "list", Lanes: 32, GraphLaneSpacing: 24,
 		Query:  historyview.Field{Key: "query", Lifetime: "graph", Label: "query"},
-		Search: historyview.Control{Key: "search"}, Records: historyview.Control{Key: "records"}, Filters: historyview.Control{Key: "filters"},
+		Search: historyview.Control{Key: "search"}, Records: historyview.Control{Key: "records"},
 		Reading: historyview.Reading{Columns: historyview.ColumnLayout{Widths: []historyview.ColumnWidth{{ID: "graph", Width: 146}}}},
 	}
 	snap := historyview.New(v, nil, historyview.Style{FontSize: 12}, nil, nil)
@@ -64,7 +64,7 @@ func TestGraphButtonsReportTheMountedFrame(t *testing.T) {
 	v := historyview.Values{
 		Scene: "page", Token: "first", Projection: "rows", SelectionToken: "base", TargetKey: "list", Lanes: 2,
 		Query:  historyview.Field{Key: "query", Lifetime: "graph", Label: "query"},
-		Search: historyview.Control{Key: "search"}, Records: historyview.Control{Key: "records"}, Filters: historyview.Control{Key: "filters"},
+		Search: historyview.Control{Key: "search"}, Records: historyview.Control{Key: "records"},
 	}
 	rows := []historyview.Row{{Key: "target", OID: "commit-a", Hash: "a", CanFold: true}, {Key: "other", OID: "commit-b", Hash: "b"}}
 	labels := map[string]string{"提交": "Commit", "点击折叠支线": "Fold"}

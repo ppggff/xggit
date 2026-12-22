@@ -189,7 +189,7 @@ func TestLogUIAssociationClearOneRootAndStaleStoreRejected(t *testing.T) {
 	diagnosticExecute(t, a, "filter", `{"action":"action-A","task":"`+diagnostic.Default.Run()+`/1"}`)
 	tt := ui.NewTester(a.diagnosticsView, 1100, 800)
 	before := len(a.commands.order)
-	label := "#1 @" + shortRun(diagnostic.Default.Run()) + " ×"
+	label := "移除筛选条件：#1 @" + shortRun(diagnostic.Default.Run())
 	if err := tt.Click(label); err != nil {
 		t.Fatal(err)
 	}

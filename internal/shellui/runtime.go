@@ -184,6 +184,24 @@ func headerMenuItems(frame shellview.Header, name string) []shellview.MenuItem {
 	return frame.Menu()
 }
 
+// repositoryClose appears with the pointer in the space after the title. It is
+// always mounted, so it never changes a tab's width or identity.
+func (r *Runtime) repositoryClose(c *ui.Context, frame shellview.Header, repo shellview.Repository, tab ui.Element, textRight float32, report *Report) {
+	b := ui.ButtonBase(c.Key("close-repository")).Role(ui.RoleButton).Label(repo.Close.Label).Tooltip(repo.Close.Label + " · " + repo.Title).Disabled(repo.Close.Disabled).
+		Absolute().Left(textRight).Top(0).Bottom(0).Width(repositoryCloseWidth).AlignItems(ui.Center).Justify(ui.Center)
+	b.Hidden(!tab.Hovered() && !b.Hovered() && !b.Pressed())
+	ink := c.Theme().TextMuted
+	if b.Hovered() {
+		ink = c.Theme().Text
+	}
+	b.Children(func() { ui.Icon(c, frame.Icon(repo.Close.Icon)).Size(11, 11).Shrink(0).TextColor(ink) })
+	if stdwidgets.GuardedClick(b, frame.Values().Token+":"+repo.Close.Key, !repo.Close.Disabled) {
+		emit(report, repo.Close.Key, "button")
+	}
+}
+
+const repositoryCloseWidth float32 = 14
+
 func (r *Runtime) RenderHeader(c *ui.Context, frame shellview.Header) (Slots, Report) {
 	v := frame.Values()
 	report := Report{Scene: v.Scene, Token: v.Token}
@@ -254,7 +272,10 @@ func (r *Runtime) RenderHeader(c *ui.Context, frame shellview.Header) (Slots, Re
 					ui.Box(c).Grow(1).MinWidth(0)
 				} else {
 					slot := viewui.TypefaceColumn(c.Key("repo-tabs-scroll"), v.Font, v.FontSize).Grow(1).Basis(0).FillHeight().MinWidth(0).Shrink(1)
-					control, candidate, _ := viewui.ScrollingTabs(c, slot, v.Roster, selected, names, false)
+					control, candidate, _ := viewui.ScrollingTabs(c, slot, v.Roster, selected, names, false, func(tab ui.Element, i int) {
+						textRight := viewui.TabTextRight(c, names[i], i == selected)
+						tab.Children(func() { r.repositoryClose(c, frame, repos[i], tab, textRight, &report) })
+					})
 					tabs = control.FillHeight().MinHeight(0)
 					if tabs.Changed() && candidate >= 0 && candidate < len(repos) {
 						emit(&report, repos[candidate].Activate, "button")
@@ -262,9 +283,6 @@ func (r *Runtime) RenderHeader(c *ui.Context, frame shellview.Header) (Slots, Re
 				}
 				tabs.Tooltip(locations)
 				tabs.ContextMenu(func(m *ui.Menu) { r.menu(m, frame, "close", &report) })
-			}
-			if v.HasRepository && headerClick(c, frame, v.Close, "close", actionWidth) {
-				emit(&report, v.Close.Key, "button")
 			}
 			button(c, v.Open, frame.Icon(v.Open.Icon), "open").Width(actionWidth).Menu(func(m *ui.Menu) { r.menu(m, frame, "open", &report) })
 			if !v.HasRepository {

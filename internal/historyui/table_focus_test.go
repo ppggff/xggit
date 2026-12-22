@@ -15,7 +15,7 @@ func TestRetiredHistoryPanesReleasedWithWindowOpen(t *testing.T) {
 	r := New()
 	v := historyview.Values{Scene: "sample", Token: "t", Projection: "p", TargetKey: "table", Cursor: "one",
 		Query:  historyview.Field{Key: "query", Lifetime: "input", Label: "query"},
-		Search: historyview.Control{Key: "search"}, Records: historyview.Control{Key: "records"}, Filters: historyview.Control{Key: "filters"}}
+		Search: historyview.Control{Key: "search"}, Records: historyview.Control{Key: "records"}}
 	var refs []weak.Pointer[pane]
 	draw := true
 	tt := ui.NewTester(func(c *ui.Context) {
@@ -57,7 +57,7 @@ func TestHistoryFocusFollowsCurrentTableOnly(t *testing.T) {
 	r := New()
 	v := historyview.Values{Scene: "A", Token: "t", Projection: "p", SelectionToken: "selection", Selected: []string{"one"}, TargetKey: "table", Cursor: "one",
 		Query:  historyview.Field{Key: "query", Lifetime: "input", Label: "query"},
-		Search: historyview.Control{Key: "search"}, Records: historyview.Control{Key: "records"}, Filters: historyview.Control{Key: "filters"}}
+		Search: historyview.Control{Key: "search"}, Records: historyview.Control{Key: "records"}}
 	var focused, activate bool
 	var choices []historyview.Selection
 	tt := ui.NewTester(func(c *ui.Context) {

@@ -180,6 +180,7 @@ func TestShellFrozenCompactMenuAndClosePressRejectDifferentOwner(t *testing.T) {
 					t.Fatal("missing compact repo menu")
 				}
 			} else {
+				hoverRepositoryTab(tt, repoName(first))
 				button, ok := tt.Find("关闭当前仓库")
 				if !ok {
 					t.Fatal("missing repo close")

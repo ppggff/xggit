@@ -60,25 +60,30 @@ func TestDiffSeparatorWheelAndSymmetricInsets(t *testing.T) {
 	}
 }
 
-func TestDiffFullFileIconUsesCommands(t *testing.T) {
+func TestDiffFullFileMenuUsesCommands(t *testing.T) {
 	a, _, p := operationFixture(t)
 	setBodyDiffFixture(p, &stdreader.DiffState{DiffState: editor.DiffState{}})
 	setBodyFullPatchFixture(p, fullDiffFixture(t))
 	a.configurePageDiff(p)
 	installFileBodyFixture(p, fullDiffFixture(t), compactDiffFixture(t))
 	tt := ui.NewTester(func(c *ui.Context) { a.fileView(c, a.current(), p) }, 700, 400)
-	if err := tt.Click("全文"); err != nil {
-		t.Fatal(err)
+	toggle := func() {
+		t.Helper()
+		if err := tt.Click("文件操作"); err != nil {
+			t.Fatal(err)
+		}
+		if err := tt.ChooseMenuItem("全文"); err != nil {
+			t.Fatal(err)
+		}
 	}
+	toggle()
 	if !a.diffUIState(p).Expanded {
-		t.Fatal("full-file icon did not dispatch")
+		t.Fatal("full-file item did not dispatch")
 	}
 	tt.Frame()
-	if err := tt.Click("收起全文"); err != nil {
-		t.Fatal(err)
-	}
+	toggle()
 	if a.diffUIState(p).Expanded {
-		t.Fatal("collapse icon did not dispatch")
+		t.Fatal("collapse item did not dispatch")
 	}
 }
 
@@ -92,7 +97,7 @@ func TestDiffContextMovedToViewMenu(t *testing.T) {
 	if _, ok := tt.Find("3 行"); ok {
 		t.Fatal("context selector still in toolbar")
 	}
-	if err := tt.Click("本页查看选项"); err != nil {
+	if err := tt.Click("文件操作"); err != nil {
 		t.Fatal(err)
 	}
 	if err := tt.ChooseMenuItem("Diff 上下文", "20 行"); err != nil {

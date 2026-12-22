@@ -47,7 +47,7 @@ func (a *App) projectFileBodySurface(c *ui.Context, s *session, p *page) (fileBo
 		return a.projectArtifactSurface(c, f), nil
 	}
 	text := func(key string) string { return tr(c, key) }
-	v := filebodyview.Surface{Path: p.currentPath, PathHint: p.pathHints[p.currentPath], BasePath: filepath.Base(p.currentPath), Loading: p.loadingSnapshot, FileMenuLabel: text("文件操作"), OptionsLabel: text("本页查看选项"), SeparatorLabel: text("文件工具栏分隔线"), Zoom: p.zoom, ImageX: p.imageX, ImageY: p.imageY, Markdown: p.preview == 2 && p.md != nil && strings.EqualFold(filepath.Ext(p.currentPath), ".md"), TOC: p.preview == 2 && p.md != nil && strings.EqualFold(filepath.Ext(p.currentPath), ".md"), HasImage: p.preview == 2 && p.hasImage()}
+	v := filebodyview.Surface{Path: p.currentPath, PathHint: p.pathHints[p.currentPath], BasePath: filepath.Base(p.currentPath), Loading: p.loadingSnapshot, FileMenuLabel: text("文件操作"), SeparatorLabel: text("文件工具栏分隔线"), Zoom: p.zoom, ImageX: p.imageX, ImageY: p.imageY, Markdown: p.preview == 2 && p.md != nil && strings.EqualFold(filepath.Ext(p.currentPath), ".md"), TOC: p.preview == 2 && p.md != nil && strings.EqualFold(filepath.Ext(p.currentPath), ".md"), HasImage: p.preview == 2 && p.hasImage()}
 	if v.Path == "" {
 		v.BasePath = ""
 	}
@@ -105,13 +105,13 @@ func (a *App) projectFileBodySurface(c *ui.Context, s *session, p *page) (fileBo
 		}
 		v.Columns = f.control(label, tip, icon, "editor.configure", uiCommandArgs{Columns: columns}, false, columns == "1")
 		full := a.pageDiffContext(p) == "full"
-		direction, label, icon := "all", text("全文"), "diff-full"
+		direction := "all"
 		if full {
-			direction, label, icon = "collapse", text("收起全文"), "diff-collapse"
+			direction = "collapse"
 		}
-		v.Full = f.control(label, label, icon, "diff.expand", uiCommandArgs{Direction: direction, ProjectionToken: a.diffReadingToken(p)}, false, full)
+		v.Options = append(v.Options, f.item(text("全文"), "diff.expand", uiCommandArgs{Direction: direction, ProjectionToken: a.diffReadingToken(p)}, false, full))
 		if !full && len(p.fileBodyReadingValue().Diff.Revealed) > 0 {
-			v.Collapse = f.control(text("收起展开的上下文"), text("收起展开的上下文"), "diff-collapse", "diff.expand", uiCommandArgs{Direction: "collapse", ProjectionToken: a.diffReadingToken(p)}, false, false)
+			v.Options = append(v.Options, f.item(text("收起展开的上下文"), "diff.expand", uiCommandArgs{Direction: "collapse", ProjectionToken: a.diffReadingToken(p)}, false, false))
 		}
 		contexts := []filebodyview.MenuItem{}
 		for _, context := range diffContextChoices {

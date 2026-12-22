@@ -77,7 +77,7 @@ func TestUITrialHistorySearchOnlyCombinesMatchingDraft(t *testing.T) {
 	var merged bool
 	tt := ui.NewTester(func(c *ui.Context) {
 		v := a.projectHistory(c, a.current(), p).model.Values()
-		merged = len(v.Conditions) == 1 && v.Conditions[0].Applied && len(v.FilterMenu) > 0
+		merged = len(v.Conditions) == 1 && v.Conditions[0].Applied && v.ClearConditions.Key != ""
 	}, 950, 500)
 	tt.Frame()
 	if !merged {

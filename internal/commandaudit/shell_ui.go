@@ -37,7 +37,7 @@ func shellUISource(r *Report, rel string, file *ast.File) {
 		fields = map[string]map[string]string{"Slots": {"Header": "ui.Element", "Status": "ui.Element", "Content": "ui.Element", "Sidebar": "ui.Element", "Workspace": "ui.Element", "Activity": "ui.Element"}, "Runtime": {"order": "[]shellview.Order", "opening": "map[string]shellview.Header"}, "Report": {"Actions": "[]Action"}}
 	} else {
 		api = map[string][2][]string{"NewHeader": {{"HeaderValues", "[]Repository", "[]Order", "[]Toolbar", "[]MenuItem", "[]MenuItem", "[]Icon", "[]Label"}, {"Header"}}, "Values": {{}, {"HeaderValues"}}, "Repositories": {{}, {"[]Repository"}}, "Order": {{}, {"[]Order"}}, "Toolbar": {{"string"}, {"Control"}}, "Menu": {{}, {"[]MenuItem"}}, "OpenMenu": {{}, {"[]MenuItem"}}, "Icon": {{"string"}, {"*ui.SVG"}}, "Text": {{"string"}, {"string"}}}
-		fields = map[string]map[string]string{"Header": {"values": "HeaderValues", "repositories": "[]Repository", "order": "[]Order", "toolbar": "[]Toolbar", "openMenu": "[]MenuItem", "menu": "[]MenuItem", "icons": "[]Icon", "labels": "[]Label"}, "HeaderValues": {"Toggle": "Control", "Details": "Control", "Close": "Control", "Open": "Control", "Navigate": "Control", "Menu": "Control"}, "Toolbar": {"Control": "Control"}, "MenuItem": {"Control": "Control"}, "Icon": {"SVG": "*ui.SVG"}, "Notice": {"Copy": "Control", "Action": "Control"}, "Status": {"Background": "Control", "HideProgress": "Control", "ReadHistory": "Control", "ClearRead": "Control", "CopyIcon": "*ui.SVG", "DetailsClosedIcon": "*ui.SVG", "DetailsOpenIcon": "*ui.SVG", "BellIcon": "*ui.SVG", "CloseIcon": "*ui.SVG", "Cancel": "Control", "Close": "Control", "Active": "Notice", "History": "[]Notice"}, "Layout": {"Retry": "Control"}}
+		fields = map[string]map[string]string{"Header": {"values": "HeaderValues", "repositories": "[]Repository", "order": "[]Order", "toolbar": "[]Toolbar", "openMenu": "[]MenuItem", "menu": "[]MenuItem", "icons": "[]Icon", "labels": "[]Label"}, "HeaderValues": {"Toggle": "Control", "Details": "Control", "Close": "Control", "Open": "Control", "Navigate": "Control", "Menu": "Control"}, "Repository": {"Close": "Control"}, "Toolbar": {"Control": "Control"}, "MenuItem": {"Control": "Control"}, "Icon": {"SVG": "*ui.SVG"}, "Notice": {"Copy": "Control", "Action": "Control"}, "Status": {"Background": "Control", "HideProgress": "Control", "ReadHistory": "Control", "ClearRead": "Control", "CopyIcon": "*ui.SVG", "DetailsClosedIcon": "*ui.SVG", "DetailsOpenIcon": "*ui.SVG", "BellIcon": "*ui.SVG", "CloseIcon": "*ui.SVG", "Cancel": "Control", "Close": "Control", "Active": "Notice", "History": "[]Notice"}, "Layout": {"Retry": "Control"}}
 	}
 	for _, decl := range file.Decls {
 		if gen, ok := decl.(*ast.GenDecl); ok && gen.Tok == token.VAR {
@@ -50,7 +50,7 @@ func shellUISource(r *Report, rel string, file *ast.File) {
 			}
 			guards := map[string][]string{}
 			if renderer {
-				guards = map[string][]string{"RenderHeader": {"selected := 0", "viewui.ScrollingTabs(c, slot, v.Roster, selected, names, false)", "emit(&report, repos[candidate].Activate, \"button\")", "r.order = frame.Order()", ".DragWindow()"}, "menu": {"r.opening[name] = frame", "original.Repositories()", "headerMenuItems(original, name)", "Token: scope.Token"}, "RenderLayout": {"draft.token != v.Token", "element.Changed()", "!stdwidgets.PointerHeld(c) && draft.pending"}}
+				guards = map[string][]string{"RenderHeader": {"selected := 0", "viewui.ScrollingTabs(c, slot, v.Roster, selected, names, false,", "r.repositoryClose(c, frame, repos[i], tab, textRight, &report)", "emit(&report, repos[candidate].Activate, \"button\")", "r.order = frame.Order()", ".DragWindow()"}, "repositoryClose": {"stdwidgets.GuardedClick(b, frame.Values().Token+\":\"+repo.Close.Key, !repo.Close.Disabled)", "emit(report, repo.Close.Key, \"button\")"}, "menu": {"r.opening[name] = frame", "original.Repositories()", "headerMenuItems(original, name)", "Token: scope.Token"}, "RenderLayout": {"draft.token != v.Token", "element.Changed()", "!stdwidgets.PointerHeld(c) && draft.pending"}}
 			} else {
 				guards = map[string][]string{"NewHeader": {"slices.Clone(repositories)", "slices.Clone(order)", "slices.Clone(toolbar)", "slices.Clone(openMenu)", "slices.Clone(menu)", "slices.Clone(icons)", "slices.Clone(labels)"}, "Repositories": {"slices.Clone(h.repositories)"}, "Order": {"slices.Clone(h.order)"}, "Menu": {"slices.Clone(h.menu)"}, "OpenMenu": {"slices.Clone(h.openMenu)"}}
 			}
@@ -100,7 +100,7 @@ func shellUISource(r *Report, rel string, file *ast.File) {
 					}
 				}
 				if pkg, ok := x.X.(*ast.Ident); renderer && ok && pkg.Name == "viewui" &&
-					!slices.Contains([]string{"ScrollingTabs", "WideTabBarMinWidth", "Typeface", "TypefaceColumn", "MiddleText"}, x.Sel.Name) {
+					!slices.Contains([]string{"ScrollingTabs", "TabTextRight", "WideTabBarMinWidth", "Typeface", "TypefaceColumn", "MiddleText"}, x.Sel.Name) {
 					issue("unreviewed shared UI entry " + x.Sel.Name)
 				}
 				if renderer && x.Sel.Name == "PointerPosition" {

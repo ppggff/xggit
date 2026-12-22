@@ -93,7 +93,7 @@ func (r *Runtime) menu(c *ui.Context, key, label string, kind logview.ActionKind
 				r.report.Actions = append(r.report.Actions, Action{Kind: kind, Scene: v.Scene, Token: v.Token, DetailScene: d.Scene, ReaderToken: d.ReaderToken, Name: name, Value: choice.Value, Source: "menu"})
 			}
 		}
-	}).Label(label).Height(24).Padding(2, 7).Gap(4).AlignItems(ui.Center)
+	}).Label(label).Height(24).Padding(2, 7).Gap(4).AlignItems(ui.Center).Justify(ui.SpaceBetween)
 	if v.Style.MenuDecorated {
 		b.Border(1, v.Style.MenuBorder)
 	}
@@ -116,12 +116,16 @@ func (r *Runtime) filter(c *ui.Context, name string) {
 func (r *Runtime) level(c *ui.Context, level string, color ui.Color) {
 	ui.Text(c, level).Width(52).TextAlign(ui.Center).Font("monospace").FontSize(10).Bold().Padding(2, 3).Radius(3).TextColor(color).Background(ui.RGBA(color.R, color.G, color.B, .12))
 }
-func (r *Runtime) compactFilters(c *ui.Context) {
+func activeFilter(f logview.FilterField) bool {
+	return f.Name != "source" && len(f.Choices) > 0 && f.Value != f.Choices[0].Value
+}
+
+func (r *Runtime) filterMenu(c *ui.Context) {
 	v := r.frame.Values()
 	fields := r.frame.Filters()
 	n := 0
 	for _, f := range fields {
-		if (f.Name == "kind" || f.Name == "operation" || f.Name == "result") && f.Value != f.Choices[0].Value {
+		if activeFilter(f) {
 			n++
 		}
 	}
@@ -129,9 +133,9 @@ func (r *Runtime) compactFilters(c *ui.Context) {
 	if n > 0 {
 		label = fmt.Sprintf(r.frame.Text("筛选 · %d"), n)
 	}
-	ui.MenuButton(c.Key(v.Token+":more-filters"), label, func(menu *ui.Menu) {
+	b := ui.MenuButton(c.Key(v.Token+":filters"), label, func(menu *ui.Menu) {
 		for _, f := range fields {
-			if f.Name != "kind" && f.Name != "operation" && f.Name != "result" {
+			if f.Name == "source" {
 				continue
 			}
 			menu.Submenu(f.Accessible+" · "+f.Label, func(child *ui.Menu) {
@@ -142,7 +146,109 @@ func (r *Runtime) compactFilters(c *ui.Context) {
 				}
 			})
 		}
-	}).Height(24).Padding(2, 7).Label(r.frame.Text("筛选"))
+		menu.Separator()
+		if menu.Item(r.frame.Text("清除全部日志条件")).Disabled(!v.Filtered).Chosen() {
+			r.emit(logview.ClearFilters, "", "", "menu", false)
+		}
+	}).Height(24).MinWidth(64).Shrink(0).Padding(2, 7).Justify(ui.SpaceBetween).Label(r.frame.Text("筛选"))
+	if v.Style.MenuDecorated {
+		b.Border(1, v.Style.MenuBorder)
+	}
+}
+
+func filterName(field string) string {
+	switch field {
+	case "repository":
+		return "仓库"
+	case "kind":
+		return "类型"
+	case "operation":
+		return "任务"
+	case "result":
+		return "结果"
+	}
+	return "级别"
+}
+
+type filterChip struct {
+	name, label, tooltip string
+	width                float32
+}
+
+// The search field keeps this much room for typing beside the conditions.
+const queryMinWidth = 120
+
+// searchField holds the chosen conditions and the query in one fixed-height frame.
+func (r *Runtime) searchField(c *ui.Context) {
+	v := r.frame.Values()
+	var chips []filterChip
+	add := func(name, label, tooltip string) {
+		w, _ := c.MeasureText(0, ui.Span{Text: label, Size: 11})
+		chips = append(chips, filterChip{name, label, tooltip, min(float32(180), w+30)})
+	}
+	for _, f := range r.frame.Filters() {
+		if activeFilter(f) {
+			add(f.Name, r.frame.Text(filterName(f.Name))+" "+f.Label, f.Accessible+" · "+f.Label)
+		}
+	}
+	if v.Association != "" {
+		add("association", v.Association, v.Association)
+	}
+	field := ui.Row(c.Key("log-search")).Height(26).MinWidth(0).Grow(1).Padding(0, 3).Gap(4).AlignItems(ui.Center).
+		Radius(c.Theme().Radius).Background(c.Theme().Surface).Border(1, c.Theme().Border)
+	if v.Style.InputDecorated {
+		field.Border(1, v.Style.InputBorder)
+	}
+	total := float32(0)
+	for _, chip := range chips {
+		total += chip.width + 4
+	}
+	merged := len(chips) > 0 && field.Bounds().W > 0 && total > field.Bounds().W-queryMinWidth
+	remove := func(name string) {
+		if name == "association" {
+			r.emit(logview.ClearAssociation, "", "", "button", false)
+			return
+		}
+		for _, f := range r.frame.Filters() {
+			if f.Name == name {
+				r.emit(logview.Filter, name, f.Choices[0].Value, "button", false)
+			}
+		}
+	}
+	field.Children(func() {
+		if merged {
+			ui.MenuButton(c.Key(v.Token+":merged"), fmt.Sprintf(r.frame.Text("%d 项条件"), len(chips)), func(menu *ui.Menu) {
+				for _, chip := range chips {
+					if menu.Item(r.frame.Text("移除筛选条件：") + chip.tooltip).Chosen() {
+						remove(chip.name)
+					}
+				}
+			}).Height(20).Padding(0, 6).Shrink(0)
+		} else {
+			for _, chip := range chips {
+				ui.Row(c.Key("chip/"+chip.name)).Height(20).Width(chip.width).Shrink(0).Padding(0, 2, 0, 6).Gap(2).AlignItems(ui.Center).
+					Radius(3).Background(c.Theme().SurfaceHover).Tooltip(chip.tooltip).Children(func() {
+					ui.Text(c, chip.label).FontSize(11).SingleLine().Ellipsis("…").MinWidth(0).Grow(1).Shrink(1)
+					label := r.frame.Text("移除筛选条件：") + chip.tooltip
+					if r.button(c.Key(chip.name), "close", label).Size(18, 18).Clicked() {
+						remove(chip.name)
+					}
+				})
+			}
+		}
+		edit := viewui.TextInput(c, "diagnostic/query", v.QueryLifetime, v.Query, viewui.TextDecoration{})
+		input := edit.Element.Height(22).Padding(0, 6).Border(0, c.Theme().Border).MinWidth(0).Grow(1).Placeholder(r.frame.Text("搜索任务、仓库或结果…")).Label(r.frame.Text("搜索诊断日志"))
+		if input.FocusVisible() {
+			field.Border(1, c.Theme().Focus)
+		}
+		r.report.Inputs = append(r.report.Inputs, Input{"diagnostic/query", input})
+		if input.Changed() {
+			r.emit(logview.Filter, "query", edit.Value, "button", false)
+		}
+		if v.Query != "" && r.button(c, "close", r.frame.Text("清除日志搜索")).Size(22, 22).Clicked() {
+			r.emit(logview.Filter, "query", "", "button", false)
+		}
+	})
 }
 func (r *Runtime) listView(c *ui.Context, compact bool) {
 	v := r.frame.Values()
@@ -263,7 +369,7 @@ func (r *Runtime) Console(c *ui.Context, frame logview.Snapshot) Report {
 			r.report.Actions = append(r.report.Actions, Action{Kind: logview.OpenCommands, Scene: v.Scene, Token: v.Token, DetailScene: d.Scene, ReaderToken: d.ReaderToken, Source: "shortcut"})
 		})
 		w, h := c.Size()
-		ui.Column(c).Width(min(float32(1080), max(float32(240), w-40))).Height(min(float32(650), max(float32(200), h-40))).Gap(8).Children(func() {
+		ui.Column(c).Width(min(float32(1080), max(float32(240), w-80))).Height(min(float32(650), max(float32(200), h-80))).Gap(8).Children(func() {
 			ui.Row(c).FillWidth().MinWidth(0).Gap(6).AlignItems(ui.Center).Children(func() {
 				ui.Text(c, frame.Text("诊断控制台")).FontSize(15).Bold().MinWidth(0).Shrink(1).Grow(1)
 				if r.button(c, "code", frame.Text("命令与状态")).Tooltip(frame.Text("命令与状态") + " · ⌘⇧K").Clicked() {
@@ -282,48 +388,27 @@ func (r *Runtime) Console(c *ui.Context, frame logview.Snapshot) Report {
 					r.emit(logview.Close, "", "", "button", false)
 				}
 			})
-			ui.Row(c).FillWidth().Gap(6).Children(func() {
-				r.filter(c, "repository")
-				if w < 740 {
-					r.compactFilters(c)
-				} else {
-					r.filter(c, "kind")
-					r.filter(c, "operation")
-					r.filter(c, "result")
-				}
+			ui.Row(c).FillWidth().MinWidth(0).Gap(6).AlignItems(ui.Center).Children(func() {
+				r.searchField(c)
+				r.filterMenu(c)
 				if r.button(c, "settings", frame.Text("日志设置")).Clicked() {
 					r.emit(logview.OpenSettings, "", "", "button", false)
 				}
 			})
-			ui.Row(c).FillWidth().MinWidth(0).Gap(6).Wrap().AlignItems(ui.Center).Children(func() {
-				r.filter(c, "level")
-				edit := viewui.TextInput(c, "diagnostic/query", v.QueryLifetime, v.Query, viewui.TextDecoration{Decorated: v.Style.InputDecorated, Border: v.Style.InputBorder})
-				input := edit.Element.MinWidth(0).Grow(1).Placeholder(frame.Text("搜索任务、仓库或结果…")).Label(frame.Text("搜索诊断日志"))
-				r.report.Inputs = append(r.report.Inputs, Input{"diagnostic/query", input})
-				if input.Changed() {
-					r.emit(logview.Filter, "query", edit.Value, "button", false)
-				}
-				if v.Query != "" && r.button(c, "close", frame.Text("清除日志搜索")).Clicked() {
-					r.emit(logview.Filter, "query", "", "button", false)
+			ui.Row(c).FillWidth().MinWidth(0).Height(22).Gap(10).AlignItems(ui.Center).Children(func() {
+				ui.Text(c, v.Warning).FontSize(11).TextColor(c.Theme().Warning).SingleLine().Ellipsis("…").MinWidth(0).Shrink(1).Tooltip(v.Warning)
+				ui.Text(c, v.Status).FontSize(11).TextColor(c.Theme().TextMuted).SingleLine().Ellipsis("…").MinWidth(0).Shrink(1).Grow(1).TextAlign(ui.End).Tooltip(v.Status)
+				if v.FromOperations && ui.Button(c.Key(v.Token+":operations"), frame.Text("返回操作历史")).Height(22).Padding(0, 7).Shrink(0).Clicked() {
+					r.emit(logview.OpenOperations, "", "", "button", false)
 				}
 				following := stdwidgets.SnapshotPosition(&r.list).Following
 				if first {
 					following = v.Following
 				}
-				if ui.Checkbox(c.Key(v.Token+":follow"), &following, frame.Text("跟随最新")).Changed() {
+				if ui.Checkbox(c.Key(v.Token+":follow"), &following, frame.Text("跟随最新")).Shrink(0).Changed() {
 					r.emit(logview.Follow, "", "", "button", following)
 				}
-				if v.Association != "" && ui.Button(c.Key(v.Token+":association"), v.Association+" ×").Clicked() {
-					r.emit(logview.ClearAssociation, "", "", "button", false)
-				}
-				if v.FromOperations && ui.Button(c.Key(v.Token+":operations"), frame.Text("返回操作历史")).Clicked() {
-					r.emit(logview.OpenOperations, "", "", "button", false)
-				}
 			})
-			if v.Warning != "" {
-				ui.Text(c, v.Warning).FontSize(11).TextColor(c.Theme().Warning).FillWidth()
-			}
-			ui.Text(c, v.Status).FontSize(11).TextColor(c.Theme().TextMuted).FillWidth()
 			if len(frame.Rows()) == 0 && !v.ReadBusy {
 				ui.Column(c).FillWidth().Grow(1).MinHeight(0).Justify(ui.Center).AlignItems(ui.Center).Gap(8).Children(func() {
 					if !v.Filtered {

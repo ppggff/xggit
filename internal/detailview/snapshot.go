@@ -4,6 +4,7 @@ package detailview
 import (
 	"github.com/egoist/mygo/ui"
 	"slices"
+	"xggit/internal/viewui"
 )
 
 type Reading struct{ X, Y float32 }
@@ -11,6 +12,7 @@ type Control struct {
 	Count                     string
 	Key, Label, Tooltip, Icon string
 	IconColor                 ui.Color
+	Marker                    ui.Color // Background that points at a match inside the closed panel.
 	Disabled, Selected        bool
 }
 type Choice struct {
@@ -63,25 +65,26 @@ func (v CommitInfo) clone() CommitInfo {
 }
 
 type Values struct {
-	Metadata                                                                                              Control
-	PendingLabel, EmptyChanges                                                                            string
-	Font                                                                                                  string
-	FontSize                                                                                              float32
-	CommitInfo                                                                                            CommitInfo
-	ComparedInfo                                                                                          [2]ComparisonInfo
-	Compared                                                                                              [2]ComparisonRow
-	Swap                                                                                                  Control
-	BodyPlaceholder                                                                                       string
-	Scene, Token, DocumentID                                                                              string
-	ReadingVersion                                                                                        uint64
-	Reading                                                                                               Reading
-	Background, MenuBorder                                                                                ui.Color
-	MenuDecorated                                                                                         bool
-	CommentsHeaderOnly, CommentsOpen                                                                      bool
-	HasHistory, Empty, Disabled, Frozen, Working, FilesHidden, InfoOpen, ListOnly                         bool
-	Files, CommitInfoHeight                                                                               float32
-	Comparison, ComparisonTooltip, Subject, Message, OID, Author, AuthorTooltip, Date, DateTooltip, Error string
-	ParentMenu, Info, Comments, CopyHash, CopyMessage, Expand                                             Control
+	Metadata                                                                                                           Control
+	PendingLabel, EmptyChanges                                                                                         string
+	Font                                                                                                               string
+	FontSize                                                                                                           float32
+	CommitInfo                                                                                                         CommitInfo
+	ComparedInfo                                                                                                       [2]ComparisonInfo
+	Compared                                                                                                           [2]ComparisonRow
+	Swap                                                                                                               Control
+	BodyPlaceholder                                                                                                    string
+	Scene, Token, DocumentID                                                                                           string
+	ReadingVersion                                                                                                     uint64
+	Reading                                                                                                            Reading
+	Background, MenuBorder                                                                                             ui.Color
+	MenuDecorated                                                                                                      bool
+	CommentsHeaderOnly, CommentsFit, CommentsOpen                                                                      bool
+	HasHistory, Empty, Disabled, Frozen, Working, FilesHidden, InfoOpen, ListOnly                                      bool
+	Files, CommitInfoHeight                                                                                            float32
+	Comparison, ComparisonTooltip, Subject, Message, OID, Author, AuthorEmail, AuthorTooltip, Date, DateTooltip, Error string
+	Avatars                                                                                                            viewui.Avatars
+	ParentMenu, Info, Comments, CopyHash, CopyMessage, Expand                                                          Control
 }
 type Snapshot struct {
 	values  Values

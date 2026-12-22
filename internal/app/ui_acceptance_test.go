@@ -43,7 +43,7 @@ func TestRepositoryOverflowKeepsAppActionsInsideWindow(t *testing.T) {
 		tt.Scroll(first.X+first.W/2, first.Y+first.H/2, 5000, 0)
 		const last = "repo-7-with-a-long-descriptive-name"
 		r, ok := tt.Find(last)
-		close, _ := tt.Find("关闭当前仓库")
+		close, _ := tt.Find("打开")
 		if !ok || r.X < 69 || r.X+r.W > close.X {
 			t.Fatalf("scrolling did not reveal the last repository: %v, close=%v", r, close)
 		}
@@ -140,9 +140,9 @@ func TestReadingLayoutMatrixKeepsControlsReachable(t *testing.T) {
 						if a.prefs.History != 290 {
 							t.Fatal("resize rewrote preferred history height", a.prefs.History)
 						}
-						labels := []string{"历史搜索", "刷新", "文件操作", "本页查看选项", "应用菜单"}
+						labels := []string{"历史搜索", "刷新", "文件操作", "应用菜单"}
 						if locale == "en" {
-							labels = []string{"History search", "Refresh", "File actions", "Page view options", "Application menu"}
+							labels = []string{"History search", "Refresh", "File actions", "Application menu"}
 						}
 						for _, label := range labels {
 							r, ok := tt.Find(label)

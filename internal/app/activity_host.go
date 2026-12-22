@@ -74,7 +74,7 @@ func (a *App) activityProjection(c *ui.Context, jobs []UIActivityJob) activityFr
 	rows := []activityview.Job{}
 	recentRows := []activityview.Recent{}
 	icons := []activityview.Icon{}
-	names := map[string]bool{"code": true, "close": true, "check": true, "recent": true, "stop": true, "update": true, "update-arrow": true, "refresh": true}
+	names := map[string]bool{"terminal": true, "close": true, "check": true, "recent": true, "stop": true, "update": true, "update-arrow": true, "refresh": true}
 	for _, j := range jobs {
 		key := j.Identity
 		rows = append(rows, activityview.Job{Action: j.Action, Key: key, Icon: j.Icon, Title: j.Title, Context: j.Context, Cancel: j.Cancel != nil})

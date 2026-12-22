@@ -113,7 +113,7 @@ func (a *App) historySearchBar(f *historyFrame, v *historyview.Values, locate hi
 		terms, _ := gitread.DecodeTerms(find.Pinned)
 		f.termChips(v, terms, true)
 		if len(locate.terms) > 0 {
-			v.SearchMode = append(v.SearchMode, f.item(f.tr("将定位条件转为过滤"), "history.search", uiCommandArgs{Mode: "convert"}, locate.draftErr != nil, false))
+			v.More = append(v.More, f.item(f.tr("将定位条件转为过滤"), "history.search", uiCommandArgs{Mode: "convert"}, locate.draftErr != nil, false))
 		}
 		switch locate.action {
 		case "retry":
@@ -198,8 +198,15 @@ func (a *App) historySearchBar(f *historyFrame, v *historyview.Values, locate hi
 	if v.Kind == "path" {
 		v.Query.Placeholder = f.tr("文件路径")
 	}
-	if len(v.Conditions) > 0 {
-		v.Filters.Label = fmt.Sprintf(f.tr("条件 · %d"), len(v.Conditions))
+	if n := len(v.Conditions); n > 1 || n == 1 && !v.Conditions[0].Applied {
+		label, icon := f.tr("收起已应用条件"), "up"
+		if p.conditionsHidden {
+			label, icon = fmt.Sprintf(f.tr("条件 · %d"), n), ""
+		}
+		v.HideConditions = f.control(label, icon, "layout.panel", uiCommandArgs{Panel: "conditions", Visible: uiBool(p.conditionsHidden)}, false, false)
+		if p.conditionsHidden {
+			v.HideConditions.Tooltip = f.tr("展开已应用条件")
+		}
 	}
 }
 

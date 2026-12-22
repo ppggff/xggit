@@ -173,6 +173,8 @@ func logUISource(r *Report, rel string, file *ast.File) {
 							name := field.Names[0].Name
 							allowed = allowed || x.Name.Name == "Input" && name == "Element" && text == "ui.Element" || x.Name.Name == "Runtime" && !field.Names[0].IsExported() && map[string]string{"frame": "logview.Snapshot", "report": "Report", "list": "ui.ListState", "editors": "map[string]*stdreader.State", "readerVersion": "map[string]uint64", "bodyFocus": "map[string]uint64", "consoleRows": "[]logview.Row"}[name] == text
 						}
+						// Presentation of one condition; it never leaves this package.
+						allowed = allowed || x.Name.Name == "filterChip" && text == "float32"
 						if !allowed {
 							issue("component report leaks native authority")
 						}
@@ -193,7 +195,7 @@ func logUISource(r *Report, rel string, file *ast.File) {
 					if path == "github.com/egoist/mygo/ui" {
 						allowed := []string{"Color", "SVG", "ListPosition"}
 						if view {
-							allowed = []string{"Button", "ButtonBase", "Color", "ListPosition", "Center", "Checkbox", "Column", "Context", "Element", "End", "Font", "Icon", "InputEvent", "InputKeyDown", "List", "ListState", "Local", "Menu", "MenuButton", "Modal", "Modifiers", "Tabs", "RGBA", "RoleButton", "RoleDialog", "RoleStatus", "RoleToolbar", "Row", "Spacer", "Text", "ToggleBase", "Stretch", "Start", "Cmd", "Ctrl", "Shift", "Alt", "Key", "KeyEscape", "KeyEnter", "KeyF", "KeyG", "KeyE", "KeyH", "KeyL", "KeyK"}
+							allowed = []string{"SpaceBetween", "Span", "Button", "ButtonBase", "Color", "ListPosition", "Center", "Checkbox", "Column", "Context", "Element", "End", "Font", "Icon", "InputEvent", "InputKeyDown", "List", "ListState", "Local", "Menu", "MenuButton", "Modal", "Modifiers", "Tabs", "RGBA", "RoleButton", "RoleDialog", "RoleStatus", "RoleToolbar", "Row", "Spacer", "Text", "ToggleBase", "Stretch", "Start", "Cmd", "Ctrl", "Shift", "Alt", "Key", "KeyEscape", "KeyEnter", "KeyF", "KeyG", "KeyE", "KeyH", "KeyL", "KeyK"}
 						}
 						if !slices.Contains(allowed, x.Sel.Name) {
 							issue("renderer uses unreviewed SDK entry " + x.Sel.Name)

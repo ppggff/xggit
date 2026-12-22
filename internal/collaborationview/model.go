@@ -71,6 +71,15 @@ func (m Model) HeaderOnly() bool {
 		len(m.Threads) == 0 && len(m.Comments) == 0 && len(m.TodoReferences) == 0 && m.SelectedEntry == nil
 }
 
+// WindowedThreshold is the comment count from which rows are drawn on demand.
+const WindowedThreshold = 128
+
+// FitsContent lets a short discussion take only the height it needs. A long
+// one keeps a fixed viewport for its virtual rows.
+func (m Model) FitsContent() bool {
+	return m.Compact && (!m.VirtualDiscussion || m.DiscussionReading.RowKey == "" && len(m.Comments) < WindowedThreshold)
+}
+
 func (m Model) Text(key string) string {
 	if value := m.Labels[key]; value != "" {
 		return value

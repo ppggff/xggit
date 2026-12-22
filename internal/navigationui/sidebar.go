@@ -143,21 +143,23 @@ func (r *Runtime) Sidebar(c *ui.Context, frame navigationview.Snapshot, commands
 				}
 				row.ContextMenu(func(menu *ui.Menu) { p.sidebarMenu(menu, commands, target, base) })
 				row.Children(func() {
-					ui.Box(c).Width(float32(min(item.Depth, 4)) * 12).Shrink(0)
+					ui.Box(c).Width(float32(min(item.Depth, 4)) * viewui.TreeStep).Shrink(0)
 					button := ui.ButtonBase(c.Key(item.NativeKey)).Justify(ui.Start).Role(ui.RoleButton).Label(item.Label).Grow(1).MinWidth(0).Shrink(1).Tooltip(item.Tooltip)
 					button = p.focus.Bind(c, button, "row:"+item.Key, true)
 					button.Children(func() {
 						ui.Row(c).FillWidth().MinWidth(0).Gap(4).AlignItems(ui.Center).Children(func() {
-							if item.Header || item.Folder {
-								icon := "disclosure-open"
-								if item.Closed {
-									icon = "disclosure-closed"
-								}
-								p.icon(c, icon).Size(12, 12).Shrink(0).TextColor(c.Theme().TextMuted)
-							} else {
-								ui.Box(c).Size(12, 12).Shrink(0)
-							}
-							p.icon(c, item.Icon)
+							ui.Row(c).Shrink(0).Children(func() {
+								viewui.TreeSlot(c).Children(func() {
+									if item.Header || item.Folder {
+										icon := "disclosure-open"
+										if item.Closed {
+											icon = "disclosure-closed"
+										}
+										p.icon(c, icon).Size(12, 12).TextColor(c.Theme().TextMuted)
+									}
+								})
+								viewui.TreeSlot(c).Children(func() { p.icon(c, item.Icon) })
+							})
 							if item.Reference {
 								name := ui.Row(c).MinWidth(0).Shrink(1).Grow(1).Gap(0).Clip()
 								name.Children(func() {

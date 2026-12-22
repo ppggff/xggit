@@ -166,10 +166,18 @@ func (f FindMatcher) decorate(row Row) Row {
 }
 
 func (row Row) withMatch(field string, start, end int) Row {
-	excerpt, span := viewui.MatchExcerpt(field, viewui.TextRange{Start: start, End: end})
+	excerpt, span := viewui.MatchExcerptAround(field, viewui.TextRange{Start: start, End: end}, 12, 80)
 	row.FindPreview = excerpt
 	row.FindPreviewMatches = []TextRange{TextRange(span)}
 	return row
+}
+
+// MessageMatches returns every visible match in a full commit message.
+func (s Snapshot) MessageMatches(row Row) []TextRange {
+	if s.values.LocateMode && s.find.pattern != nil {
+		return s.find.ranges(row.MessageTooltip)
+	}
+	return nonemptyRanges(s.doc.Matches(row.MessageTooltip, true))
 }
 
 func (row Row) revealHash() Row {

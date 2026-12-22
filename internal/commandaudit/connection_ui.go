@@ -142,7 +142,7 @@ func connectionUISource(r *Report, rel string, file *ast.File) {
 				if pkg, ok := x.X.(*ast.Ident); ok && aliases[pkg.Name] == "github.com/egoist/mygo/ui" {
 					allowed := []string{"Color", "SVG", "ListPosition"}
 					if view {
-						allowed = []string{"Button", "ButtonBase", "Box", "Center", "Checkbox", "Column", "Context", "Element", "End", "Icon", "List", "ListState", "Menu", "MenuButton", "Modal", "PrimaryButton", "RoleButton", "Row", "Scroll", "ScrollState", "Stretch", "Tabs", "Text", "Start"}
+						allowed = []string{"Button", "ButtonBase", "Box", "Center", "Checkbox", "Column", "Context", "Element", "End", "Icon", "List", "ListState", "Menu", "MenuButton", "Modal", "PrimaryButton", "RoleButton", "Row", "Scroll", "ScrollState", "Stretch", "Tabs", "Text", "Start", "Span", "SpaceBetween", "RoleStatus"}
 					}
 					browserCursor := rel == "internal/connectionui/browser.go" && slices.Contains([]string{"KeyDown", "KeyUp"}, x.Sel.Name)
 					if !slices.Contains(allowed, x.Sel.Name) && !linkCalls[x] && !browserCursor {

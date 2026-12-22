@@ -181,7 +181,7 @@ func (p *native) toolbar(c *ui.Context, width float32) {
 		p.control(c, "next", v.Next)
 		p.control(c, "open-results", v.OpenResults)
 		b := ui.MenuButton(c.Key("result-actions"), actionLabel, func(m *ui.Menu) { p.menu(m) }).Label(frame.Text("actions")).Tooltip(frame.Text("actions")).Height(24)
-		if icon := frame.Icon("toc"); icon != nil {
+		if icon := frame.Icon("toc"); icon != nil && actionLabel == "" {
 			b.Children(func() { ui.Icon(c, icon).Size(14, 14) })
 		}
 	})

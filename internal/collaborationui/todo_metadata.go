@@ -75,6 +75,19 @@ func entryNumber(c *ui.Context, m Model, e collaboration.Entry, highlighted ...u
 	return numberButton(c, m, e.PublicNumber, "Todo", "todo-number", e.ID, false, highlighted...)
 }
 
+// todoNumberWidth keeps every title at one start, whatever its number length.
+func todoNumberWidth(c *ui.Context, rows []collaboration.Entry) float32 {
+	widest := uint64(0)
+	for _, row := range rows {
+		widest = max(widest, row.PublicNumber)
+	}
+	if widest == 0 {
+		return 0
+	}
+	width, _ := c.MeasureText(0, ui.Span{Text: "#" + strings.Repeat("0", len(fmt.Sprint(widest))), Size: 11})
+	return float32(int(width)+1) + 6
+}
+
 func numberButton(c *ui.Context, m Model, number uint64, label, kind, id string, showKind bool, highlighted ...ui.Span) (Action, bool) {
 	if number == 0 {
 		return Action{}, false

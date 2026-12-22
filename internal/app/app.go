@@ -14,6 +14,7 @@ import (
 	"sync"
 	"time"
 	"xggit/assets"
+	"xggit/internal/avatar"
 	"xggit/internal/blameui"
 	"xggit/internal/blameview"
 	"xggit/internal/buildinfo"
@@ -118,6 +119,9 @@ type prefs struct {
 	Theme                    string
 	SidebarHidden            bool
 	HoverModifier            string
+	AvatarSource             string `json:",omitempty"`
+	AvatarDirectory          string `json:",omitempty"`
+	AvatarShape              string `json:",omitempty"`
 	Language                 string
 	FontSize                 float32
 	TabSize                  int
@@ -151,6 +155,7 @@ type prefs struct {
 }
 type App struct {
 	historyWake                                      *historyScanWake
+	avatars                                          *avatar.Loader
 	branchBudget                                     *historyread.BranchBudget
 	comparisonHistoryRead                            comparisonHistoryRun
 	tabLayouts                                       map[string]tabLayout
@@ -325,6 +330,7 @@ type page struct {
 	readingSession
 	pageQueryState
 	historyPageState
+	avatars pageAvatars
 
 	collaborationRows       collaborationRowsCache
 	collaborationList       collaborationListCache
@@ -515,7 +521,7 @@ func newPage(r *gitread.Repo, title, kind string) *page {
 }
 func defaults() prefs {
 	cfg := diagnostic.Defaults()
-	return prefs{DiffMarkerPosition: diffMarkerFixed, ToolbarOrder: toolbarCommandIDs(), ToolbarSlots: 3, Diagnostics: &cfg, HoverModifier: "shift", Font: "monospace", FontSize: 13, TabSize: 4, HashLength: 9, GraphLaneSpacing: historyview.DefaultGraphLaneSpacing, HistoryBatch: 200, AutoHistoryLimit: 100000, Sidebar: 235, History: 290, Files: 270, Stars: map[string][]Bookmark{}, Recent: map[string][]Bookmark{}}
+	return prefs{DiffMarkerPosition: diffMarkerFixed, ToolbarOrder: toolbarCommandIDs(), ToolbarSlots: 3, Diagnostics: &cfg, HoverModifier: "shift", AvatarSource: avatar.Letters, AvatarShape: avatarRounded, Font: "monospace", FontSize: 13, TabSize: 4, HashLength: 9, GraphLaneSpacing: historyview.DefaultGraphLaneSpacing, HistoryBatch: 200, AutoHistoryLimit: 100000, Sidebar: 235, History: 290, Files: 270, Stars: map[string][]Bookmark{}, Recent: map[string][]Bookmark{}}
 }
 func prefPath() string {
 	if d := buildinfo.FixedStateDirectory; d != "" {
@@ -574,6 +580,8 @@ func (a *App) load() {
 	a.prefs.ToolbarOrder = titlebar.FixedOrder(toolbarCommandIDs(), a.prefs.ToolbarOrder, a.prefs.ToolbarUsage, a.prefs.ToolbarSlots)
 	a.prefs.DiffMarkerPosition = normalizedDiffMarkerPosition(a.prefs.DiffMarkerPosition)
 	a.prefs.HoverModifier = normalizeHoverModifier(a.prefs.HoverModifier)
+	a.prefs.AvatarSource = normalizeAvatarSource(a.prefs.AvatarSource)
+	a.prefs.AvatarShape = normalizeAvatarShape(a.prefs.AvatarShape)
 	a.prefs.HashLength = hashLength(a.prefs.HashLength)
 	a.prefs.GraphLaneSpacing = historyview.NormalizeGraphLaneSpacing(a.prefs.GraphLaneSpacing)
 	a.prefs.HistoryBatch = historyBatch(a.prefs.HistoryBatch)
@@ -1004,6 +1012,7 @@ func Run(paths []string) error {
 			a.renderer.Close()
 			a.closing = true
 			a.stopHistoryWake()
+			a.stopAvatars()
 			a.resume.stopCheckpoint()
 			a.stopAllPreviewResources()
 			a.beginRestartShutdown()

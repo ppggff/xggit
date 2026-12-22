@@ -156,11 +156,12 @@ func (a *App) connectionProjection(c *ui.Context, origin string) connectionFrame
 		candidate, _, probeErr := sshArguments(args)
 		v.ProbeDisabled = probeErr != nil || a.sshProbe.busy || a.openJob.busy
 		if err != nil && err.Error() == "SSH 端口无效" {
-			v.Validation = t("SSH 端口无效，请输入 1–65535")
+			v.Validation = ""
 			for i := range fields {
 				if fields[i].Name == "port" {
 					fields[i].Invalid = true
-					fields[i].Tooltip = v.Validation
+					fields[i].Error = t("请输入 1–65535")
+					fields[i].Tooltip = t("SSH 端口无效，请输入 1–65535")
 				}
 			}
 		}

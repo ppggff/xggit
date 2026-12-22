@@ -5,12 +5,13 @@ import "xggit/internal/stdwidgets"
 import (
 	"maps"
 	"strings"
+	"xggit/internal/collaborationview"
 
 	"github.com/egoist/mygo/ui"
 	"xggit/internal/collaboration"
 )
 
-const virtualDiscussionThreshold = 128
+const virtualDiscussionThreshold = collaborationview.WindowedThreshold
 
 type discussionMode uint8
 

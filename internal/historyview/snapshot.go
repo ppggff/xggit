@@ -8,6 +8,7 @@ import (
 	"github.com/egoist/mygo/ui"
 	"xggit/internal/historyrow"
 	"xggit/internal/stdwidgets"
+	"xggit/internal/viewui"
 )
 
 const DefaultGraphLaneSpacing = 24
@@ -87,6 +88,7 @@ type Badge struct {
 	Menu                []MenuItem
 }
 type Row struct {
+	AuthorEmail, CardDate                                                                        string
 	CommitterMatches                                                                             []TextRange
 	ComparisonSide                                                                               string
 	BodyMatch, IndirectMatch                                                                     bool
@@ -132,7 +134,6 @@ type Condition struct {
 	Highlighted             bool
 	Prefix                  string
 	IsPath                  bool
-	LaneColor               ui.Color
 	Accessible, Icon        string
 	Remove                  Control
 	Alternative             bool
@@ -164,44 +165,48 @@ type Reading struct {
 	RevealAlign                                             uint8
 }
 type Values struct {
-	Expression                                                                                                            bool
-	SyntaxHint                                                                                                            string
-	Pin, LastTerm, ProgressAction                                                                                         Control
-	Progress                                                                                                              string
-	ScopeControls                                                                                                         []Control
-	HiddenOwner, FilterCount, ComparisonCount, ComparisonPath, ComparisonNotice                                           string
-	Compact                                                                                                               Control
-	FixedComparison                                                                                                       bool
-	NoRecordHover, NoRowHover                                                                                             bool
-	ComparisonOld, ComparisonNew, OldLabel, NewLabel                                                                      string
-	ComparisonOpen                                                                                                        bool
-	ComparisonView                                                                                                        string
-	LocateMode, LocalSearch, FindInputDisabled                                                                            bool
-	SearchMode                                                                                                            []MenuItem
-	FindStatus, FindTarget, FindScope, LocateHint                                                                         string
-	ColumnsToken, Scene, Token, TargetKey, Projection, SelectionToken, Cursor, FocusField                                 string
-	FocusSerial                                                                                                           uint64
-	Query, Path, Since, Until, RecordFilter                                                                               Field
-	Kind                                                                                                                  string
-	Kinds                                                                                                                 []Choice
-	Regexp, OnlyFile, Follow, FileHistory, FiltersOpen, ConditionsHidden, RecordsOpen                                     bool
-	Shallow, ShowRegexp                                                                                                   bool
-	Empty, CodeRevision, Count, CountTooltip, Scope, JobError, SelectionWarning                                           string
-	Search, ClearQuery, RegexpControl, Records, Filters, AddFilter, CloseFilters, OnlyFileControl, FollowControl, Compare Control
-	JobControls, Navigation, ResultControls, LoadControls                                                                 []Control
-	FilterMenu, More, ResultMenu, TableMenu                                                                               []MenuItem
-	Conditions                                                                                                            []Condition
-	ClearFields                                                                                                           []NamedControl
-	HoverAllowed                                                                                                          bool
-	RecordsList                                                                                                           []Record
-	RecordsCount                                                                                                          string
-	RecordsClear                                                                                                          Control
-	Selected                                                                                                              []string
-	Reading                                                                                                               Reading
-	HashWidth                                                                                                             float32
-	Lanes, GraphLaneSpacing                                                                                               int
+	Expression                                                                                                   bool
+	SyntaxHint                                                                                                   string
+	Pin, LastTerm, ProgressAction                                                                                Control
+	Progress                                                                                                     string
+	ScopeControls                                                                                                []Control
+	HiddenOwner, FilterCount, ComparisonCount, ComparisonPath, ComparisonNotice                                  string
+	Compact                                                                                                      Control
+	FixedComparison                                                                                              bool
+	NoRecordHover, NoRowHover                                                                                    bool
+	ComparisonOld, ComparisonNew, OldLabel, NewLabel                                                             string
+	ComparisonOpen                                                                                               bool
+	ComparisonView                                                                                               string
+	LocateMode, LocalSearch, FindInputDisabled                                                                   bool
+	ScopeLabel, ScopeTip                                                                                         string
+	ScopeMenu                                                                                                    []MenuItem
+	ClearConditions, HideConditions                                                                              Control
+	SearchMode                                                                                                   []MenuItem
+	FindStatus, FindTarget, FindScope, LocateHint                                                                string
+	ColumnsToken, Scene, Token, TargetKey, Projection, SelectionToken, Cursor, FocusField                        string
+	FocusSerial                                                                                                  uint64
+	Query, Path, Since, Until, RecordFilter                                                                      Field
+	Kind                                                                                                         string
+	Kinds                                                                                                        []Choice
+	Regexp, OnlyFile, Follow, FileHistory, FiltersOpen, ConditionsHidden, RecordsOpen                            bool
+	Shallow, ShowRegexp                                                                                          bool
+	Empty, CodeRevision, Count, CountTooltip, Scope, JobError, SelectionWarning                                  string
+	Search, ClearQuery, RegexpControl, Records, AddFilter, CloseFilters, OnlyFileControl, FollowControl, Compare Control
+	JobControls, Navigation, ResultControls, LoadControls                                                        []Control
+	More, ResultMenu, TableMenu                                                                                  []MenuItem
+	Conditions                                                                                                   []Condition
+	ClearFields                                                                                                  []NamedControl
+	HoverAllowed                                                                                                 bool
+	RecordsList                                                                                                  []Record
+	RecordsCount                                                                                                 string
+	RecordsClear                                                                                                 Control
+	Selected                                                                                                     []string
+	Reading                                                                                                      Reading
+	HashWidth                                                                                                    float32
+	Lanes, GraphLaneSpacing                                                                                      int
 }
 type Style struct {
+	Avatars                                                                               viewui.Avatars
 	Font                                                                                  string
 	FontSize                                                                              float32
 	GraphFocusText, GraphFocusBackground                                                  ui.Color
@@ -259,7 +264,7 @@ func cloneValues(v Values) Values {
 	v.LoadControls = slices.Clone(v.LoadControls)
 	v.ScopeControls = slices.Clone(v.ScopeControls)
 	v.More = cloneMenu(v.More)
-	v.FilterMenu = cloneMenu(v.FilterMenu)
+	v.ScopeMenu = cloneMenu(v.ScopeMenu)
 	v.ClearFields = slices.Clone(v.ClearFields)
 	v.ResultMenu = cloneMenu(v.ResultMenu)
 	v.TableMenu = cloneMenu(v.TableMenu)

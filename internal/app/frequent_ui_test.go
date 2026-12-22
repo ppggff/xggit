@@ -62,7 +62,7 @@ func TestFrequentUIKeyboardFlowMatrix(t *testing.T) {
 					}
 					readRun(t, a, wait, "file.select", uiCommandArgs{Path: "other.txt"})
 					settleKeyboard(tt)
-					for _, label := range []string{"历史搜索", "刷新", "文件操作", "本页查看选项", "应用菜单"} {
+					for _, label := range []string{"历史搜索", "刷新", "文件操作", "应用菜单"} {
 						r, ok := tt.Find(a.tr(label))
 						if !ok || r.W < 12 || r.H < 12 || r.X < 0 || r.Y < 0 || r.X+r.W > float32(width)+1 || r.Y+r.H > 480 {
 							t.Fatalf("%s unreachable: %v found=%v", label, r, ok)

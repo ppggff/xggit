@@ -11,7 +11,10 @@ type Control struct {
 	Color                     ui.Color
 	Disabled                  bool
 }
-type Repository struct{ Key, Title, Location, Activate string }
+type Repository struct {
+	Key, Title, Location, Activate string
+	Close                          Control
+}
 type Order struct {
 	ID     string
 	Recent bool

@@ -40,13 +40,15 @@ func (s Snapshot) commitRow(i int) Row {
 	_, lane, hidden, boundary, can, folded := d.Lane(i)
 	row := Row{
 		OID: id, Key: style.Projection + ":" + id, Subject: co.Subject(), MessageTooltip: co.Message,
-		Author: co.Author, Committer: co.Identity().Committer, AuthorTooltip: style.Text.Person(co),
+		Author: co.Author, Committer: co.Identity().Committer, AuthorTooltip: style.Text.Person(co), AuthorEmail: co.Identity().Email,
 		Date: time.Unix(co.Time, 0).Format("2006-01-02"), DateTooltip: style.Text.Date(co, style.Now),
 		Hash: id[:min(len(id), style.Short)], Lane: lane, Hidden: hidden, Color: style.Palette[d.ColorSlot(i)],
 		Boundary: boundary, CanFold: can, Folded: folded, Head: id == style.Head, Badges: slices.Clone(s.badges[id]),
 	}
 	if co.Time == 0 && co.Author == "" && co.Message == "" {
 		row.Date, row.DateTooltip = "", ""
+	} else {
+		row.CardDate = time.Unix(co.Time, 0).Format("2006-01-02 15:04") + " · " + style.Text.RelativeTime(co.Time, style.Now)
 	}
 	if i < len(style.Sides) {
 		row.ComparisonSide = style.Sides[i]

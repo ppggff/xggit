@@ -130,6 +130,9 @@ func (a *App) resolveExecutionConfiguration(id string, args uiCommandArgs) (*exe
 		if _, ok := parseAutoLimit(a.settingsDraft.autoLimitText, a.prefs.Language); !ok {
 			return nil, fmt.Errorf("提交上限格式无效")
 		}
+		if !avatarDirectoryValid(a.settingsDraft) {
+			return nil, fmt.Errorf("请填写头像文件夹的绝对路径")
+		}
 		for _, number := range a.numberDrafts {
 			if number != nil && number.Initialized && !number.Valid {
 				return nil, fmt.Errorf("请完成数字输入，并保持在允许范围内")

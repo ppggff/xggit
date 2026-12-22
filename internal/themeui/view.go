@@ -41,12 +41,12 @@ func (r *Runtime) emit(kind themeview.ActionKind, name, value, role, source stri
 }
 func (r *Runtime) quiet(c *ui.Context, label, key string) ui.Element {
 	v := r.frame.Values()
-	b := ui.ButtonBase(c.Key(v.Token+":"+key)).Role(ui.RoleButton).Padding(3, 5).Radius(3).Label(label)
+	b := ui.ButtonBase(c.Key(v.Token+":"+key)).Role(ui.RoleButton).Padding(3, 5).Radius(3).Label(label).TextColor(c.Theme().TextMuted)
 	if b.Hovered() || b.FocusVisible() {
 		b.Background(c.Theme().SurfaceHover)
 	}
 	return b.Children(func() {
-		ui.Text(c, label).SingleLine().Ellipsis("…").MinWidth(0).Shrink(1).FontSize(11).TextColor(c.Theme().TextMuted)
+		ui.Text(c, label).SingleLine().Ellipsis("…").MinWidth(0).Shrink(1).FontSize(11)
 	})
 }
 func (r *Runtime) menu(c *ui.Context, key, label string, kind themeview.ActionKind, choices []themeview.Choice) ui.Element {
@@ -193,7 +193,12 @@ func (r *Runtime) Render(c *ui.Context, frame themeview.Snapshot) Report {
 						ui.Text(c, frame.Text("没有匹配的颜色")).TextColor(safe.TextMuted)
 					}
 					for _, row := range rows {
-						entry := ui.Row(c.Key(row.ID)).FillWidth().Gap(6).AlignItems(ui.Center)
+						entry := ui.Row(c.Key(row.ID)).FillWidth().Gap(6).PaddingEnd(5).Radius(3).AlignItems(ui.Center)
+						muted := safe.TextMuted
+						if row.Selected {
+							muted = safe.AccentText
+							entry.Background(safe.Accent)
+						}
 						if row.Selected && reveal {
 							entry.ScrollIntoView()
 						}
@@ -212,10 +217,10 @@ func (r *Runtime) Render(c *ui.Context, frame themeview.Snapshot) Report {
 								}
 								r.emit(themeview.Edit, "hex", hex, row.ID, "button", false)
 							}
-							if r.quiet(c, row.Label, "role:"+row.ID).Grow(1).MinWidth(0).Justify(ui.Start).Selected(row.Selected).Label(row.ID).Tooltip(row.ID).Clicked() {
+							if r.quiet(c, row.Label, "role:"+row.ID).Grow(1).MinWidth(0).Justify(ui.Start).TextColor(muted).Selected(row.Selected).Label(row.ID).Tooltip(row.ID).Clicked() {
 								r.emit(themeview.SelectRole, "", "", row.ID, "button", false)
 							}
-							ui.Text(c, row.Hex).Font("monospace").TextColor(safe.TextMuted)
+							ui.Text(c, row.Hex).Font("monospace").TextColor(muted)
 						})
 					}
 				})

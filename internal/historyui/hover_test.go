@@ -24,15 +24,17 @@ func testMessageTooltip(c *ui.Context, anchor ui.Element, row historyview.Row) {
 	p.report = Report{}
 }
 func TestCommitTooltipWideAndBounded(t *testing.T) {
-	co := historyview.Row{MessageTooltip: strings.Repeat("Long commit body with details and words. ", 200)}
+	text := strings.Repeat("Long commit body with details and words. ", 200)
+	co := historyview.Row{MessageTooltip: "Title\n\n" + text}
 	tt := ui.NewTester(func(c *ui.Context) {
 		ui.Column(c).Padding(20).Children(func() { anchor := ui.Text(c, "subject"); testMessageTooltip(c, anchor, co) })
 	}, 900, 700)
 	r, _ := tt.Find("subject")
 	tt.Move(r.X+3, r.Y+3)
 	tt.Advance(time.Second)
-	body, ok := tt.Find(co.MessageTooltip)
-	if !ok || body.W < 600 || body.W > 680 || body.H > 380 {
+	body, ok := tt.Find(strings.TrimSpace(text))
+	card, _ := tt.Find("提交信息浮层")
+	if !ok || card.W != 460 || card.H > 460 || body.W > card.W || body.H > card.H {
 		t.Fatalf("tooltip bounds %v found %v", body, ok)
 	}
 	if !tt.HasText("复制提交信息") || !tt.HasText("复制提交号") {
@@ -110,7 +112,7 @@ func TestCommitHoverCardCanEnterScrollCopyAndDismiss(t *testing.T) {
 	}
 }
 
-func TestCommitHoverCardFollowsOpeningPointerAndStaysInWindow(t *testing.T) {
+func TestCommitHoverCardStaysInWindow(t *testing.T) {
 	for _, size := range [][2]float32{{900, 700}, {360, 300}} {
 		co := historyview.Row{OID: "a", MessageTooltip: "Subject\nBody"}
 		tt := ui.NewTester(func(c *ui.Context) {
@@ -143,8 +145,8 @@ func TestCommitHoverOpeningPositionAndRecycledIdentity(t *testing.T) {
 	tt.Move(r.X+85, r.Y+4)
 	tt.Advance(time.Second)
 	second, ok := tt.Find("提交信息浮层")
-	if !ok || second.X <= first.X {
-		t.Fatal("opening position ignored pointer", first, second)
+	if !ok || second != first || first.X != r.X || first.Y < r.Y+r.H {
+		t.Fatal("card is not fixed below its title", r, first, second)
 	}
 	co = historyview.Row{OID: "second", MessageTooltip: "Other commit"}
 	tt.Frame()
@@ -224,4 +226,26 @@ func clickCommitTitle(tt *ui.Tester, label string, mods ui.Modifiers, menu bool)
 		tt.ClickAtWith(mods, x, y)
 	}
 	return nil
+}
+
+func TestCommitHoverMovesToAnotherRowQuickly(t *testing.T) {
+	rows := []historyview.Row{{OID: "a", MessageTooltip: "first message"}, {OID: "b", MessageTooltip: "second message"}}
+	tt := ui.NewTester(func(c *ui.Context) {
+		ui.Row(c).Padding(20).Gap(100).Children(func() {
+			for _, row := range rows {
+				anchor := ui.Text(c.Key(row.OID), "row "+row.OID)
+				testMessageTooltip(c, anchor, row)
+			}
+		})
+	}, 900, 500)
+	a, _ := tt.Find("row a")
+	b, _ := tt.Find("row b")
+	tt.Move(a.X+2, a.Y+2)
+	tt.Advance(700 * time.Millisecond)
+	tt.Move(b.X+2, b.Y+2)
+	tt.Advance(200 * time.Millisecond)
+	tt.Frame()
+	if tt.HasText("first message") || !tt.HasText("second message") {
+		t.Fatal("card did not hand over to the next row", tt.Texts())
+	}
 }

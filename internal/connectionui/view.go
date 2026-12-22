@@ -101,7 +101,7 @@ func (r *Runtime) menu(c *ui.Context, key, label string, kind connectionview.Act
 				r.report.Actions = append(r.report.Actions, Action{kind, v.Scene, v.PanelToken, v.DraftToken, name, choice.Value, "menu"})
 			}
 		}
-	}).Label(label).Height(24).Padding(2, 7).Gap(4).AlignItems(ui.Center)
+	}).Label(label).Height(24).Padding(2, 7).Gap(4).AlignItems(ui.Center).Justify(ui.SpaceBetween)
 	if v.Style.MenuDecorated {
 		b.Border(1, v.Style.MenuBorder)
 	}
@@ -114,6 +114,9 @@ func (r *Runtime) field(c *ui.Context, field connectionview.Field) {
 		input := r.input(c, field).MinWidth(0).Grow(1)
 		if field.Invalid {
 			input.Border(1, c.Theme().Danger)
+			if field.Error != "" {
+				r.fieldError(c, input, field.Error)
+			}
 		}
 		if input.Focused() {
 			if r.focusedField != field.InputKey {
@@ -145,6 +148,24 @@ func (r *Runtime) field(c *ui.Context, field connectionview.Field) {
 			r.emit(connectionview.EditField, field.Name, strconv.FormatBool(value))
 		}
 	}
+}
+
+func (r *Runtime) invalidField() bool {
+	for _, field := range r.frame.Fields() {
+		if field.Invalid {
+			return true
+		}
+	}
+	return false
+}
+
+// fieldError puts the reason inside its field, so no row moves when it appears.
+func (r *Runtime) fieldError(c *ui.Context, input ui.Element, message string) {
+	width, _ := c.MeasureText(0, ui.Span{Text: message, Size: 11})
+	width = min(float32(int(width)+1)+1, input.Bounds().W*.6)
+	input.PaddingEnd(width + 12)
+	ui.Text(c, message).Absolute().Right(8).Top(4).Width(width).FontSize(11).SingleLine().Ellipsis("…").
+		TextAlign(ui.End).TextColor(c.Theme().Danger).PassThrough().Role(ui.RoleStatus)
 }
 func (r *Runtime) fields(c *ui.Context) {
 	for _, field := range r.frame.Fields() {
@@ -210,7 +231,7 @@ func (r *Runtime) SSH(c *ui.Context, frame connectionview.Snapshot) Report {
 			r.job(c, v.OpenJob)
 			if v.Validation != "" {
 				ui.Text(c, v.Validation).FontSize(11).TextColor(c.Theme().Danger).FillWidth().SingleLine().Ellipsis("…").Tooltip(v.Validation)
-			} else if !v.ProbeJob.Busy && !v.OpenJob.Busy && v.OpenDisabled {
+			} else if !v.ProbeJob.Busy && !v.OpenJob.Busy && v.OpenDisabled && !r.invalidField() {
 				hint := frame.Text("填写远程绝对路径后可打开仓库")
 				if v.ProbeDisabled {
 					hint = frame.Text("输入主机后可测试连接")

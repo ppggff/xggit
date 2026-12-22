@@ -11,7 +11,7 @@ import (
 
 func TestCompactHistoryHeaderAndOverlayKeepReading(t *testing.T) {
 	r := New()
-	v := historyview.Values{Scene: "test", TargetKey: "table", Lanes: 100, Query: historyview.Field{Key: "query", Lifetime: "test", Label: "query"}, Search: historyview.Control{Key: "search"}, Records: historyview.Control{Key: "records"}, Filters: historyview.Control{Key: "filters"}, Reading: historyview.Reading{Position: stdwidgets.ListPosition{Row: 2, Offset: 3}, Columns: historyview.ColumnLayout{Widths: []historyview.ColumnWidth{{ID: "graph", Width: 90}}}}}
+	v := historyview.Values{Scene: "test", TargetKey: "table", Lanes: 100, Query: historyview.Field{Key: "query", Lifetime: "test", Label: "query"}, Search: historyview.Control{Key: "search"}, Records: historyview.Control{Key: "records"}, Reading: historyview.Reading{Position: stdwidgets.ListPosition{Row: 2, Offset: 3}, Columns: historyview.ColumnLayout{Widths: []historyview.ColumnWidth{{ID: "graph", Width: 90}}}}}
 	rows := make([]historyview.Row, 100)
 	for i := range rows {
 		rows[i] = historyview.Row{OID: string(rune(1000 + i)), Key: string(rune(1000 + i)), Subject: "commit", Lane: 0}
@@ -74,7 +74,7 @@ func TestGraphLaneSpacingMovesNodesAndClampsHorizontalScroll(t *testing.T) {
 		Query:   historyview.Field{Key: "query", Lifetime: "test", Label: "query"},
 		Search:  historyview.Control{Key: "search"},
 		Records: historyview.Control{Key: "records"},
-		Filters: historyview.Control{Key: "filters"},
+
 		Reading: historyview.Reading{Columns: historyview.ColumnLayout{Widths: []historyview.ColumnWidth{{ID: "graph", Width: 150}}}}}
 	rows := []historyview.Row{{OID: "a", Key: "a", Hash: "a", Lane: 0}, {OID: "b", Key: "b", Hash: "b", Lane: 2}}
 	snap := historyview.New(v, rows, historyview.Style{}, nil, map[string]string{"提交": "Commit"})

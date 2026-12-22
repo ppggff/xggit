@@ -288,6 +288,7 @@ func Render(c *ui.Context, m Model, inputs ...*InputRuntime) []Action {
 					matchRow = i
 				}
 			}
+			numberWidth := todoNumberWidth(c, rows)
 			headerHeight := c.Theme().Space(8)
 			rowHeight := max(headerHeight, float32(18)+2*c.Theme().Space(1.5))
 			state := ui.Local(root, "todo-table", func() todoListReading { return todoListReading{reported: -1} })
@@ -337,10 +338,14 @@ func Render(c *ui.Context, m Model, inputs ...*InputRuntime) []Action {
 						case 1:
 							ui.Row(c).Height(18).FillWidth().Gap(4).AlignItems(ui.Center).Children(func() {
 								if e.ID == m.LocateTarget {
-									ui.Box(c.Key("current-match")).Width(3).Height(14).Shrink(0).Radius(1).Background(c.Theme().Focus).PassThrough()
+									ui.Box(c.Key("current-match")).Absolute().Left(-6).Top(2).Width(3).Height(14).Radius(1).Background(c.Theme().Focus).PassThrough()
 								}
-								if copy, clicked := entryNumber(c, m, e, todoNumberHighlight(m, e, match)...); clicked {
-									actions = append(actions, copy)
+								if numberWidth > 0 {
+									ui.Row(c).Width(numberWidth).Shrink(0).Children(func() {
+										if copy, clicked := entryNumber(c, m, e, todoNumberHighlight(m, e, match)...); clicked {
+											actions = append(actions, copy)
+										}
+									})
 								}
 								title, ranges := e.Title, match.Title
 								if match.Snippet != "" {

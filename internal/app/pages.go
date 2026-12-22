@@ -245,6 +245,7 @@ func (s *session) stop() {
 		p.fileJob.stop()
 		p.treeJob.stop()
 		p.searchReading.job.stop()
+		p.avatars.job.stop()
 	}
 	for _, p := range s.pages.All() {
 		stop(p)

@@ -331,10 +331,10 @@ func TestExportButtonsAndMenusShareStableCommands(t *testing.T) {
 	tt = ui.NewTester(func(c *ui.Context) {
 		a.historyView(c, a.current(), p)
 	}, 1000, 600)
-	if err := tt.Click("结果操作"); err != nil {
+	if err := tt.Click("更多"); err != nil {
 		t.Fatal(err)
 	}
-	if err := tt.ChooseMenuItem("导出全部结果 · JSON…"); err != nil {
+	if err := tt.ChooseMenuItem("结果", "导出全部结果 · JSON…"); err != nil {
 		t.Fatal(err)
 	}
 	records = a.operationStore().Snapshot()

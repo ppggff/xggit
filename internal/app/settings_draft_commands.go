@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"xggit/internal/avatar"
 	"xggit/internal/historyview"
 	"xggit/internal/settingsview"
 	"xggit/internal/updatecheck"
@@ -31,7 +32,7 @@ func settingsDraftRoute() commandRoute {
 		func(*auxiliaryIntent, settingsEditRequest) commandInvocation { return commandInvocation{} })
 }
 
-var settingsDraftFields = slices.Concat([]string{"automationEnabled", "cliUsageRecording", "cliFeedback", "autoUpdateChecks", "autoUpdateCheckIntervalHours", "font", "fontSize", "tabWidth", "hashLength", "graphLaneSpacing", "historyBatch", "autoHistoryLimit", "diffContext", "diffMarkerPosition", "columns", "diffWrap", "sourceWrap", "blameWrap", "searchContextWrap", "markdownCodeWrap", "commandOutputWrap", "showWhitespace", "theme", "language", "hoverModifier", "activityMotion", "toolbarSlots", "gitExecutable", "recordOperations", "logLevel", "logSave", "logCaptureGit", "logFileMiB", "logFiles", "logDays", "logOutputKiB"}, listHoverFields(), interfaceFontFields())
+var settingsDraftFields = slices.Concat([]string{"automationEnabled", "cliUsageRecording", "cliFeedback", "autoUpdateChecks", "autoUpdateCheckIntervalHours", "font", "fontSize", "tabWidth", "hashLength", "graphLaneSpacing", "historyBatch", "autoHistoryLimit", "diffContext", "diffMarkerPosition", "columns", "diffWrap", "sourceWrap", "blameWrap", "searchContextWrap", "markdownCodeWrap", "commandOutputWrap", "showWhitespace", "theme", "language", "hoverModifier", "avatarSource", "avatarDirectory", "avatarShape", "activityMotion", "toolbarSlots", "gitExecutable", "recordOperations", "logLevel", "logSave", "logCaptureGit", "logFileMiB", "logFiles", "logDays", "logOutputKiB"}, listHoverFields(), interfaceFontFields())
 
 // Keep the shared wrap field callable by older commands. The form displays the separate fields.
 var settingsEditNames = append(slices.Clone(settingsDraftFields), "wrap")
@@ -296,6 +297,14 @@ func (a *App) resolveSettingsFields(args settingsEditRequest, requireOpen bool) 
 		case "hoverModifier":
 			invalid = !slices.Contains([]string{"shift", "alt", "always"}, f.Value)
 			d.HoverModifier = f.Value
+		case "avatarSource":
+			invalid = !slices.Contains(avatar.Sources(), f.Value)
+			d.AvatarSource = f.Value
+		case "avatarDirectory":
+			d.AvatarDirectory = f.Value
+		case "avatarShape":
+			invalid = f.Value != avatarRounded && f.Value != avatarCircle
+			d.AvatarShape = f.Value
 		case "cliFeedback":
 			invalid = be
 			d.CLIFeedback = &b

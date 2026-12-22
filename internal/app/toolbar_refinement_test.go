@@ -140,11 +140,28 @@ func TestToolbarOnlyLearnsEligibleCommandsAndStaysFixed(t *testing.T) {
 	}
 }
 
-func TestRepoTabTrailingCloseUsesCommand(t *testing.T) {
+func hoverRepositoryTab(tt *ui.Tester, name string) {
+	r, _ := tt.Find(name)
+	tt.Move(r.X+r.W/2, r.Y+r.H/2)
+	tt.Frame()
+}
+
+func TestRepoTabHoverCloseUsesCommand(t *testing.T) {
 	a, _, _ := operationFixture(t)
 	a.loadWorkspace()
 	defer a.resume.store.Close()
 	tt := ui.NewTester(func(c *ui.Context) { a.titleBarView(c, 1000) }, 1000, 80)
+	bar := func(label string) ui.Rect { r, _ := tt.Find(label); return r }
+	name := repoName(a.current())
+	before, tab := bar("打开"), bar(name)
+	if _, ok := tt.Find("关闭当前仓库"); ok {
+		t.Fatal("close is visible without the pointer")
+	}
+	hoverRepositoryTab(tt, name)
+	closing, ok := tt.Find("关闭当前仓库")
+	if !ok || closing.X < tab.X+tab.W || bar("打开") != before || bar(name) != tab {
+		t.Fatal("close covers the title or moves the bar", closing, tab)
+	}
 	if err := tt.Click("关闭当前仓库"); err != nil {
 		t.Fatal(err)
 	}
@@ -341,7 +358,7 @@ func TestToolbarSlotGeometryAndBlameFontRange(t *testing.T) {
 			tt.SetLocale("en")
 			tt.SetTitleBar(ui.TitleBar{Left: 90, Right: 120, Height: 42})
 			settleKeyboard(tt)
-			for _, label := range []string{"Close repository", "Open", "Quick navigation", "Application menu"} {
+			for _, label := range []string{"Open", "Quick navigation", "Application menu"} {
 				r, ok := tt.Find(label)
 				if !ok || r.X < 90 || r.X+r.W > float32(width-120) {
 					t.Fatal(width, slots, label, r)

@@ -11,7 +11,7 @@ func TestHistoryEmptyFooterReleasesSpaceAndKeepsRealControls(t *testing.T) {
 	for _, mode := range []string{"empty", "load", "graph", "compare", "warning"} {
 		withControl := mode != "empty"
 		r := New()
-		v := historyview.Values{Scene: "test", TargetKey: "table", Query: historyview.Field{Key: "query", Lifetime: "test", Label: "query"}, Search: historyview.Control{Key: "search"}, Records: historyview.Control{Key: "records"}, Filters: historyview.Control{Key: "filters"}}
+		v := historyview.Values{Scene: "test", TargetKey: "table", Query: historyview.Field{Key: "query", Lifetime: "test", Label: "query"}, Search: historyview.Control{Key: "search"}, Records: historyview.Control{Key: "records"}}
 		if mode == "load" {
 			v.LoadControls = []historyview.Control{{Key: "load", Label: "load-more"}}
 		}

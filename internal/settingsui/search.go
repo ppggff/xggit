@@ -79,7 +79,7 @@ func (r *Runtime) searchResults(c *ui.Context, query, key string) {
 	for _, cat := range settingsview.Categories() {
 		desc := strings.ToLower(r.frame.Text(cat.Tooltip))
 		for _, field := range fields {
-			if settingsview.FieldCategory(field.Name) == cat.Value && matchesSettingsSearch(field, words, desc) {
+			if !field.Hidden && settingsview.FieldCategory(field.Name) == cat.Value && matchesSettingsSearch(field, words, desc) {
 				results = append(results, result{field, r.frame.Text(cat.Label)})
 			}
 		}

@@ -44,6 +44,7 @@ const (
 	pageTreeSlot
 	pageSearchSlot
 	pageStatisticsSlot
+	pageAvatarsSlot
 	pageJobCount
 )
 
@@ -59,6 +60,7 @@ func (p *page) jobRefs(s *session) [pageJobCount]commandJobRef {
 		pageTreeSlot:       {&p.treeJob, s, p, "tree"},
 		pageSearchSlot:     {&p.searchReading.job, s, p, "search-context"},
 		pageStatisticsSlot: {&p.statsJob, s, p, "file-statistics"},
+		pageAvatarsSlot:    {&p.avatars.job, s, p, "avatars"},
 	}
 }
 

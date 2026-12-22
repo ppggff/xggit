@@ -14,9 +14,15 @@ type TextRange struct{ Start, End int }
 
 // MatchExcerpt starts at the match to keep it visible in narrow columns.
 func MatchExcerpt(text string, first TextRange) (string, TextRange) {
-	prefix := ""
-	if first.Start > 0 {
-		prefix = "…"
+	return MatchExcerptAround(text, first, 0, 18)
+}
+
+// MatchExcerptAround keeps up to before and after runes beside the match.
+func MatchExcerptAround(text string, first TextRange, before, after int) (string, TextRange) {
+	start := first.Start
+	for ; before > 0 && start > 0; before-- {
+		_, size := utf8.DecodeLastRuneInString(text[:start])
+		start -= size
 	}
 	singleLine := func(text string) string {
 		return strings.Map(func(r rune) rune {
@@ -26,10 +32,14 @@ func MatchExcerpt(text string, first TextRange) (string, TextRange) {
 			return r
 		}, text)
 	}
+	prefix := strings.TrimLeft(singleLine(text[start:first.Start]), " ")
+	if start > 0 {
+		prefix = "…" + prefix
+	}
 	match := singleLine(text[first.Start:first.End])
 	tail := text[first.End:]
 	suffix := ""
-	remaining := 18
+	remaining := after
 	for i := range tail {
 		if remaining == 0 {
 			tail, suffix = tail[:i], "…"

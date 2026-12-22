@@ -233,8 +233,8 @@ func (r *Runtime) readingFields(c *ui.Context, frame settingsview.Snapshot, wide
 			if wrap && wide {
 				preview()
 			}
-			for _, f := range fields {
-				if settingsview.FieldCategory(f.Name) != "reading" || strings.HasSuffix(f.Name, "Wrap") != wrap {
+			for i, f := range fields {
+				if f.Inline || f.Hidden || settingsview.FieldCategory(f.Name) != "reading" || strings.HasSuffix(f.Name, "Wrap") != wrap {
 					continue
 				}
 				if f.Header != "" {
@@ -244,9 +244,17 @@ func (r *Runtime) readingFields(c *ui.Context, frame settingsview.Snapshot, wide
 				if wrap || f.Label == "" {
 					row = ui.Column(c.Key(f.Name + ":row")).FillWidth().Children(func() { r.field(c, f) })
 				} else {
-					row = r.row(c.Key(f.Name+":row"), f.Label, func() { r.field(c, f) })
+					row = r.row(c.Key(f.Name+":row"), f.Label, func() {
+						r.field(c, f)
+						if i+1 < len(fields) && fields[i+1].Inline {
+							r.field(c, fields[i+1])
+						}
+					})
 				}
 				r.highlight(c, row, f.Name, v)
+				if i+1 < len(fields) && fields[i+1].Inline {
+					r.highlight(c, row, fields[i+1].Name, v)
+				}
 				if f.Kind == settingsview.Number && f.Invalid {
 					ui.Text(c, f.Tooltip).FontSize(11).TextColor(c.Theme().Danger).FillWidth().Padding(0, 0, 0, widthForLabel(c)+10)
 				}

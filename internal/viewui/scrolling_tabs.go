@@ -4,6 +4,16 @@ import "github.com/egoist/mygo/ui"
 
 const WideTabBarMinWidth = 800
 
+// TabTextRight is where a tab's title ends, for an overlay in its padding.
+func TabTextRight(c *ui.Context, name string, active bool) float32 {
+	span := ui.Span{Text: name}
+	if active {
+		span.Weight = 600
+	}
+	w, _ := c.MeasureText(0, span)
+	return c.Theme().Space(3) + w + 1
+}
+
 // ScrollingTabs fits the existing SDK tabs into a horizontal viewport. Changes
 // to the active tab, roster or viewport size may reveal the current tab.
 // Scrolling by itself never changes the selection.
@@ -73,7 +83,7 @@ func ScrollingTabs(c *ui.Context, slot ui.Element, roster string, active int, na
 				c.Invalidate()
 			}
 		}).Children(func() {
-			if !reportDoubleClick {
+			if !reportDoubleClick && len(decorate) == 0 {
 				tabs = ui.Tabs(c.Key(roster), &active, names...)
 				return
 			}
@@ -88,7 +98,7 @@ func ScrollingTabs(c *ui.Context, slot ui.Element, roster string, active int, na
 						decorate[0](tab, i)
 					}
 					if i == active {
-						if !tabs.Changed() && tab.DoubleClicked() {
+						if reportDoubleClick && !tabs.Changed() && tab.DoubleClicked() {
 							doubleClick = i
 						}
 						tab.TextColor(t.Text).FontWeight(600).DrawOver(func(p *ui.Painter, r ui.Rect) {

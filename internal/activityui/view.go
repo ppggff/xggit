@@ -158,7 +158,7 @@ func (r *Runtime) panel(c *ui.Context, jobs []activityview.Job) {
 	ui.Column(c).Width(min(float32(348), max(float32(200), w-24))).MaxHeight(max(float32(120), h-64)).Padding(8).Gap(6).Children(func() {
 		ui.Row(c).FillWidth().AlignItems(ui.Center).Children(func() {
 			ui.Text(c, r.frame.Text("当前事项")).FontSize(11).TextColor(c.Theme().TextMuted).Grow(1)
-			if r.iconButton(c, "code", r.frame.Text("诊断控制台"), r.frame.Text("诊断控制台")).Clicked() {
+			if r.iconButton(c, "terminal", r.frame.Text("诊断控制台"), r.frame.Text("诊断控制台")).Clicked() {
 				r.actions = append(r.actions, Action{Kind: OpenDiagnostics})
 			}
 			if r.iconButton(c, "close", r.frame.Text("关闭活动面板"), r.frame.Text("关闭")).Clicked() {

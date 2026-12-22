@@ -395,6 +395,9 @@ type AppReadingPrefs struct {
 	Layout                int
 	Theme                 string
 	HoverModifier         string
+	AvatarSource          string `json:",omitempty"`
+	AvatarDirectory       string `json:",omitempty"`
+	AvatarShape           string `json:",omitempty"`
 	HashLength            int
 	Language              string
 	HistoryBatch          int

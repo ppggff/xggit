@@ -59,8 +59,13 @@ func (a *App) projectShellHeader(c *ui.Context, width float32) shellHeaderFrame 
 	repoLabels := repositoryLabels(a.sessions)
 	for _, s := range a.sessions.All() {
 		key := fmt.Sprintf("%p:%d", s, s.commandEpoch)
+		label := "关闭当前仓库"
+		if s != a.current() {
+			label = "关闭仓库"
+		}
+		closing := control(label, "close", "repo.close", uiCommandArgs{Repository: a.repositoryCommandKey(s)}, false)
 		activate := control("", "", "repo.activate", uiCommandArgs{Repository: a.repositoryCommandKey(s)}, false)
-		repos = append(repos, shellview.Repository{Key: key, Title: repoLabels[s], Location: s.repo.Location(), Activate: activate.Key})
+		repos = append(repos, shellview.Repository{Key: key, Title: repoLabels[s], Location: s.repo.Location(), Activate: activate.Key, Close: closing})
 		if s == a.current() {
 			v.Active = key
 		}
@@ -169,7 +174,7 @@ func (a *App) projectShellHeader(c *ui.Context, width float32) shellHeaderFrame 
 		menu = append(menu, shellview.MenuItem{Control: control(entry.label, "", entry.id, args, (entry.id == "repo.close" || entry.id == "todo.open") && f.owner == nil)})
 	}
 	icons := []shellview.Icon{}
-	for _, name := range []string{"panel", "restore-detail", "close", "plus", "search", "more", "folder", "code", "settings", "recent", "toc", "remote", "export", "detail"} {
+	for _, name := range []string{"panel", "restore-detail", "close", "plus", "search", "more", "folder", "terminal", "gear", "recent", "toc", "remote", "export", "detail"} {
 		icons = append(icons, shellview.Icon{Name: name, SVG: appIcons[name]})
 	}
 	labels := []shellview.Label{}

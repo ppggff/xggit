@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"path"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -537,6 +538,28 @@ func (r *Repo) CommitObjects(ctx context.Context, ids []string) ([]Commit, error
 		commits[i].Shallow = r.shallowIDs[commits[i].OID]
 	}
 	return commits, err
+}
+
+// RemoteURLs lists configured fetch addresses, origin first. They may contain
+// credentials, so callers must not show or log them.
+func (r *Repo) RemoteURLs(ctx context.Context) []string {
+	b, err := run(r.Context(ctx), r.Path, 64<<10, "config", "--includes", "--null", "--get-regexp", `^remote\..*\.url$`)
+	if err != nil {
+		return nil
+	}
+	var urls []string
+	for item := range strings.SplitSeq(string(b), "\x00") {
+		key, value, ok := strings.Cut(item, "\n")
+		if !ok || value == "" {
+			continue
+		}
+		if key == "remote.origin.url" {
+			urls = slices.Insert(urls, 0, value)
+		} else {
+			urls = append(urls, value)
+		}
+	}
+	return urls
 }
 
 // Zero rejects the byte. Canonical lowercase hex digits use their value
