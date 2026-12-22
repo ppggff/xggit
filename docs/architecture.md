@@ -1,0 +1,128 @@
+# 架构
+
+本页只描述当前实现。结构变化时直接改写对应段落，改动经过和测量写入[开发记录](development-log.md)。单个功能的状态与命令见[功能状态约定](feature-state-contract.md)，构建和检查命令见[开发文档](development.md)。
+
+## 进程与入口
+
+| 入口 | 职责 |
+| --- | --- |
+| `main.go` | 先处理升级恢复参数和更新后的重新启动，再调用 `app.Run` 启动 GUI |
+| `cmd/xggitctl` | 终端客户端。解析参数，经本机连接向运行中的 GUI 发请求。指南与帮助可离线使用 |
+| `cmd/localupgrade`、`cmd/releasectl` | 本地升级和发布工具，供脚本调用 |
+
+GUI 使用 MyGo。`App` 的状态只在 UI 线程读写。后台 goroutine 不访问 `App` 状态，负责读取、计算，以及写入工作区快照、操作历史和安装更新等事务。需要改变界面状态的结果交回 UI 线程安装。
+
+## 包职责
+
+```mermaid
+flowchart TD
+    CLI["cmd/xggitctl"] -->|本机连接| AUTO["automation"]
+    MAIN["main.go"] --> APP["app"]
+    APP --> AUTO
+    APP --> UI["*ui 原生组件"]
+    UI --> VIEW["*view 显示值"]
+    UI --> CMD["*command 语义动作"]
+    APP --> READ["*read 读取准备"]
+    READ --> GIT["gitread"]
+    APP --> GIT
+    APP --> STORE["存储包"]
+```
+
+箭头表示主要的依赖或调用方向，未画出全部依赖。
+
+| 分组 | 包 | 职责 |
+| --- | --- | --- |
+| 宿主 | `app` | 持有应用、仓库、页面状态，注册并执行命令，管理任务，把状态投影给组件 |
+| Git 读取 | `gitread` | 通过已绑定的执行环境只读访问本地或 SSH 仓库 |
+| 读取准备 | `historyread`、`detailread`、`searchread`、`blameread`、`sourceread`、`workingcommentread` | 把 Git 数据整理成页面、CLI 或评论需要的结果，不依赖 `app` |
+| 显示值 | `*view`、`historyrow` | 与宿主状态分离的显示数据 |
+| 原生组件 | `*ui`、`stdwidgets`、`stdreader`、`viewui` | 绘制、布局和临时手势，向宿主报告用户意图 |
+| 语义动作 | `historycommand`、`filetreecommand`、`navigationcommand`、`searchcommand`、`keyboardcommand` | 组件可以提出的有限动作，由宿主解析成稳定命令 |
+| 阅读计算 | `filereading`、`diffreading`、`readingcontrol`、`patchread`、`graph`、`fuzzymatch`、`versionfiles` | 查找、折叠、补丁解析、提交图和候选排序 |
+| 预览 | `previewresource`、`previewexec`、`previewrender` | 组件侧的请求协议、执行归属和离屏渲染 |
+| 本机连接 | `automation`、`address`、`agentguide` | 连接与请求校验、对象地址、离线指南 |
+| 存储 | `sessionstate`、`collaboration`、`repocatalog`、`commanddefs`、`operation`、`diagnostic` | 各自管理一类持久数据，见[存储位置](#存储位置) |
+| 文件原语 | `durablefile`、`filelock` | 可靠写入和文件锁 |
+| 更新与进程 | `updatecheck`、`selfupdate`、`updateexec`、`appexec`、`buildinfo` | 检查计划、安装与恢复、更新执行能力、应用进程、构建信息 |
+| 源码检查 | `commandaudit`、`appsource` | 静态检查命令入口、写入权限和包边界，不参与应用运行 |
+
+其余小包的职责见各自的包注释。`app` 仍是最大的包。命令内核（下节的执行与发布部分）是它的私有实现，直接使用内核的功能目前也留在 `app`。
+
+## 命令路径
+
+按钮、菜单、快捷键、快速跳转和组合命令都提交稳定命令 ID。CLI 的导航、查找、标记和讨论动作也走同一入口。
+
+```mermaid
+flowchart LR
+    E["组件意图 / CLI 动作"] --> X["ExecuteUICommand"]
+    X --> A["查定义 · 解析参数 · 准入"]
+    A -->|查询| Q["返回数据"]
+    A -->|动作| P["prepare 解析目标"]
+    P --> K["start 建立执行"]
+    K --> Y["apply"]
+    Y -->|需要读取| T["runTask 后台任务"]
+    T --> D["completeTask"]
+    Y --> C["commit 核对并发布"]
+    D --> C
+```
+
+1. **定义**。`buildCommandDefinitions`（`internal/app/ui_commands.go`）汇总各领域的命令定义，包括参数、准入方式、状态合同、结果合同和撤销方式。处理器标识在 `command_registry.go` 声明，对应 `buildFormalCommandRoutes`（`internal/app/command_routes.go`）中的一条路由，没有兜底执行器。
+2. **准入**。`executeUICommand`（`internal/app/ui_command_execution.go`）依次核对协议版本、命令、期望的状态令牌、参数和可用性。拒绝时返回错误码，不开始执行。查询在这里直接返回，不建立执行。
+3. **准备与执行**。`prepare` 把参数解析为具体目标，`start` 用该目标建立带身份的执行，`apply` 应用改动或启动读取。
+4. **任务**。`runTask`（`internal/app/app.go`）替换同一任务槽中的旧任务，固定 Git 绑定，在后台读取。`completeTask` 回到 UI 线程，按任务代次和目标守卫丢弃过期结果。取消策略有两种：读取被取消后丢弃结果，事务类任务以实际返回的结果为准。
+5. **发布**。`commit`（`internal/app/command_kernel_execution.go`）核对来源、仓库、工作树、页面实例和请求代次，以及效果是否在结果合同内，再一次性替换状态并留下回执。
+
+用户自定义的组合命令逐步调用同一入口，每一步有自己的执行身份。恢复工作区只安装保存的状态，不重放命令。
+
+CLI 请求先由 `automation` 校验，再由 `App.queryAutomation` 分发。读取可变状态的部分切回 UI 线程，Git 读取使用独立的查询快照。
+
+当前全部命令见自动生成的[命令合同](command-contracts.md)。入口、分派和写入位置由 `internal/commandaudit` 检查，人工审查的原因保存在 `reviews.json`。
+
+## 状态归属
+
+| 归属 | 主要类型 | 内容 | 保存位置 |
+| --- | --- | --- | --- |
+| 应用设置 | `prefs` | 主题、字体、布局、语言、历史上限等。收藏、最近访问和搜索记录也在这里，按仓库分组 | `settings.json` |
+| 仓库 | `session` | Git 仓库、引用、工作树、打开的页面、访问轨迹、撤销记录 | 可恢复部分写入工作区快照 |
+| 页面 | `page` | 查询条件、列表、选择、面板布局和各任务槽 | 可恢复部分写入工作区快照 |
+| 当前文件 | `page` 内的 `readingSession` | 阅读目标、已安装的正文、侧别和位置 | 目标和位置随页面保存，正文重新读取 |
+| 运行时 | `job`、`uiCommandExecution`、各 `*Mount` | 任务、命令执行、组件挂载和令牌 | 不保存。组合命令的运行记录和命令面板的表单例外，随工作区快照保存，恢复后不续跑 |
+
+`internal/app/ui_state.go` 从这些状态生成公开的 `ui.state` 和状态令牌。
+
+### 绘制与组件
+
+`App.view` 每帧先调用 `beginWorkspaceFrame`，再绘制，最后调用 `endWorkspaceFrame`。宿主把状态投影成 `*view` 值交给 `*ui`。组件只保留焦点、滚动和手势等临时状态。七个阅读组件用 `readingMount` 记录当前挂载的页面，切页或隐藏时先取回阅读位置，再释放原生场景。
+
+### 存储位置
+
+状态目录依次取构建时固定的目录、`XGGIT_STATE_DIR`、构建默认目录，最后是系统用户配置目录下的 `xggit`。
+
+| 路径 | 内容 | 负责的包 |
+| --- | --- | --- |
+| `settings.json` | 应用设置 | `app` |
+| `workspace/session.json` | 工作区快照。平时由后台队列写入，关闭前和部分命令同步保存 | `sessionstate`，内容由 `app` 编码 |
+| `workspace/window.json` | 窗口位置 | `app` |
+| `catalog.json` | 仓库目录和访问配置 | `repocatalog` |
+| `collaboration.json`、`collaboration/` | Todo、讨论和草稿 | `collaboration` |
+| `commands/definitions.json` | 自定义命令 | `commanddefs` |
+| `operations/` | 操作历史 | `operation` |
+| `logs/` | 诊断日志 | `diagnostic` |
+| `updates/` | 检查计划、安装事务和回退材料 | `updatecheck`、`selfupdate` |
+| `automation/endpoint.json` | 本次运行的 CLI 连接信息 | `automation` |
+
+## Git 读取
+
+`gitread.Executor` 是可保存的执行配置，`gitread.Binding` 是由它生成的不可变运行时快照，包含命令执行方式和文件访问方式。任务通过 context 携带绑定，读取途中修改 Git 或 SSH 设置不影响已开始的任务。本地与 SSH 使用相同的上层读取接口。
+
+Git 子进程正常退出后会读完全部输出。取消时等待 250 毫秒，仍未结束则关闭管道。
+
+## 修改时从哪里开始
+
+| 目标 | 起点 |
+| --- | --- |
+| 新增命令 | `ui_commands.go` 或对应领域文件的定义、`command_registry.go` 的处理器标识、`command_routes.go` 的路由、对应的 `*_commands.go`，再更新合同和审查记录 |
+| 新增组件 | `*view` 的显示值、`*ui` 的绘制、`app` 中的 `*_projection.go` 与 `*_host.go`。阅读组件的挂载使用 `readingMount` |
+| 新增 Git 读取 | `gitread` 的命令，按需在 `*read` 整理结果，由 `app` 的任务安装 |
+| 新增持久字段 | 先在[功能状态约定](feature-state-contract.md)确定归属，再改对应类型和恢复逻辑 |
+| 新增 CLI 能力 | `cmd/xggitctl` 的语法、`automation` 的校验、`app` 中的 `cli_*.go` 或 `object*.go` |

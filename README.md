@@ -99,7 +99,7 @@ Use Git, Go 1.27.3, Python 3, and the Apple Command Line Tools. From a checkout 
 open build/xggit.app
 ```
 
-The build includes both the GUI and CLI and uses ad-hoc signing. If you only have the Command Line Tools or an older Xcode, use `XGGIT_ICON_MODE=legacy ./scripts/build-macos.sh` to build the classic ICNS icon. Source builds leave the release update feed disabled. [Build dependencies](docs/dependencies.md) · [Development and tests](docs/development.md)
+The build includes both the GUI and CLI and uses ad-hoc signing. If you only have the Command Line Tools or an older Xcode, use `XGGIT_ICON_MODE=legacy ./scripts/build-macos.sh` to build the classic ICNS icon. Source builds leave the release update feed disabled. [Build dependencies](docs/dependencies.md) · [Architecture](docs/architecture.md) · [Development and tests](docs/development.md)
 
 ## License
 
