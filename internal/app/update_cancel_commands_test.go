@@ -8,8 +8,17 @@ import (
 	"time"
 
 	"xggit/internal/selfupdate"
+	"xggit/internal/updatecontrol"
 	"xggit/internal/updateexec"
 )
+
+// installProgress keeps each blocked worker's own progress callback.
+var installProgress sync.Map
+
+func reportInstallProgress(a *App, done, total int64) {
+	report, _ := installProgress.Load(a)
+	report.(func(int64, int64))(done, total)
+}
 
 func blockingManagedInstall(t *testing.T) (*App, chan func(), UICommandResult, func()) {
 	t.Helper()
@@ -18,8 +27,10 @@ func blockingManagedInstall(t *testing.T) (*App, chan func(), UICommandResult, f
 	var once sync.Once
 	finish := func() { once.Do(func() { close(release) }) }
 	t.Cleanup(finish)
+	t.Cleanup(func() { installProgress.Delete(a) })
 	candidate.install = func(ctx context.Context, _ string, progress func(int64, int64)) error {
 		progress(1, 10)
+		installProgress.Store(a, progress)
 		close(entered)
 		<-ctx.Done()
 		<-release
@@ -60,7 +71,7 @@ func TestUpdateCancelBindsOriginalExecutionAndWaitsForSettlement(t *testing.T) {
 	finish()
 	awaitDiagnosticOwner(t, q)()
 	got := mustUICommandResult(t, a, original.RequestID)
-	data, ok := got.Data.(commandKernelInstallation)
+	data, ok := got.Data.(updatecontrol.InstallFact)
 	if got.Status != "canceled" || !ok || data.CancelRequestID != result.RequestID || a.updateUIState().CancelRequested || a.updates.job.busy {
 		t.Fatal("original settlement lost cancellation link", got.Status, got.Error, got.Data)
 	}
@@ -96,7 +107,7 @@ func TestUpdateCancelCheckingDropsLateOfferAndCannotUseGenericSlot(t *testing.T)
 	}
 	finish()
 	awaitDiagnosticOwner(t, q)()
-	if a.updates.candidate != nil || a.updates.checked || a.updateUIState().LatestCheckAt != "" ||
+	if updateCandidateVersion(a) != "" || a.updates.checkControl.Checked() || a.updateUIState().LatestCheckAt != "" ||
 		len(presentationFacts(mustUICommandResult(t, a, original.RequestID), "update.checked")) != 0 {
 		t.Fatal("late canceled check published")
 	}
@@ -112,7 +123,7 @@ func TestUpdateCancelOldControlAndStageCannotReachNewTask(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	a.updates.installationProgress.report(10, 10)
+	reportInstallProgress(a, 10, 10)
 	if got := a.ExecuteUICommand(a.pageCommandRequest("updates.cancel", `{}`)); got.Status != "rejected" {
 		t.Fatal("verification stage accepted cancel", got)
 	}
@@ -120,7 +131,7 @@ func TestUpdateCancelOldControlAndStageCannotReachNewTask(t *testing.T) {
 	if err == nil {
 		t.Fatal("stale prepared cancel survived critical-stage boundary", execution)
 	}
-	a.updates.installationProgress.report(1, 10)
+	reportInstallProgress(a, 1, 10)
 	if got := a.ExecuteUICommand(a.pageCommandRequest("updates.cancel", `{}`)); got.Status != "completed" {
 		t.Fatal(got)
 	}
@@ -207,13 +218,13 @@ func TestUpdateCancelMissingOriginalContractOrWrongCommandFails(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	a.updates.installationProgress.report(10, 10)
+	reportInstallProgress(a, 10, 10)
 	err = a.applyTaskCancel(proper)
 	proper.kernel.finishBody(err)
 	if err == nil || a.updateCancellationPending() || len(proper.snapshot().Receipts) != 0 || !a.updates.job.busy {
 		t.Fatal("prepared cancel crossed actual critical boundary", proper.snapshot(), err)
 	}
-	a.updates.installationProgress.report(1, 10)
+	reportInstallProgress(a, 1, 10)
 	if got := a.ExecuteUICommand(a.pageCommandRequest("updates.cancel", `{}`)); got.Status != "completed" {
 		t.Fatal(got)
 	}
@@ -249,7 +260,7 @@ func TestUpdateCancelRequestCannotHideActualRacingFailure(t *testing.T) {
 	}
 	awaitDiagnosticOwner(t, q)()
 	got := mustUICommandResult(t, a, original.RequestID)
-	data, ok := got.Data.(commandKernelInstallation)
+	data, ok := got.Data.(updatecontrol.InstallFact)
 	if got.Status != "failed" || got.Error == nil || got.Error.Code != "update_install_failed" || !ok || data.CancelRequestID != requested.RequestID || !data.PreviousVerified || !data.TerminalSaved || data.Phase != "failed" || a.updates.installing || a.updates.job.busy {
 		t.Fatal("cancel hid actual transaction failure", got.Status, got.Error, got.Data)
 	}

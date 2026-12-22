@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 	"xggit/internal/selfupdate"
+	"xggit/internal/updatecontrol"
 	"xggit/internal/updateexec"
 )
 
@@ -20,7 +21,7 @@ func TestUpdateInstallSnapshotFailureReportsFailedCommand(t *testing.T) {
 		t.Fatal(err)
 	}
 	result := a.ExecuteUICommand(a.pageCommandRequest("updates.install", `{}`))
-	data, ok := result.Data.(commandKernelInstallation)
+	data, ok := result.Data.(updatecontrol.InstallFact)
 	tx, err := m.Load()
 	if result.Status != "failed" || result.Error == nil || result.Error.Code != "update_snapshot_failed" || !ok || !data.Checkpointed || data.Prepared || called || a.updates.job.busy || a.updates.installing || tx.ID != "" || err != nil {
 		t.Fatal(result.Status, result.Error, result.Data, tx, err)
@@ -37,15 +38,15 @@ func TestUpdateCommandsCancelWaitsAndStateRestoreDoesNotReplay(t *testing.T) {
 	originalCancel := a.updates.job.cancel
 	a.updates.job.cancel = func() { canceled++; originalCancel() }
 	before := a.UIState()
-	a.updates.installationProgress.report(2, 10)
+	reportInstallProgress(a, 2, 10)
 	if a.UIState().Token == before.Token {
 		t.Fatal("update progress absent from token")
 	}
-	a.updates.installationProgress.report(10, 10)
+	reportInstallProgress(a, 10, 10)
 	if result := a.ExecuteUICommand(a.pageCommandRequest("updates.cancel", `{}`)); result.Status != "rejected" || canceled != 0 {
 		t.Fatal("verification could be canceled", result)
 	}
-	a.updates.installationProgress.report(2, 10)
+	reportInstallProgress(a, 2, 10)
 	result := a.ExecuteUICommand(a.pageCommandRequest("updates.cancel", `{}`))
 	if result.Status != "completed" || canceled != 1 || !a.updates.job.busy || !a.UIState().Updates.Installing || !a.UIState().Updates.CancelRequested {
 		t.Fatal(result, canceled)
@@ -66,7 +67,7 @@ func TestUpdateCommandsCancelWaitsAndStateRestoreDoesNotReplay(t *testing.T) {
 	}
 	b := &App{prefs: defaults(), resume: &workspaceRuntime{panels: &saved.Panels}}
 	b.restorePanels()
-	if !b.updates.open || b.updates.job.busy || b.updates.installing || b.updates.candidate != nil || b.updates.job.cancel != nil || b.updateUIState().CancelRequested || b.updateUIState().CancelToken != "" {
+	if !b.updates.open || b.updates.job.busy || b.updates.installing || updateCandidateVersion(b) != "" || b.updates.job.cancel != nil || b.updateUIState().CancelRequested || b.updateUIState().CancelToken != "" {
 		t.Fatal("restore replayed update")
 	}
 	if v := b.UIState().Updates; v.Downloaded != 0 || v.Total != 0 {
@@ -84,7 +85,7 @@ func TestUpdatePersistentFailureIsVisibleAndBlocksResidualCandidate(t *testing.T
 		a := &App{prefs: defaults()}
 		a.updates.open = true
 		a.updates.manager = &selfupdate.Manager{}
-		a.updates.candidate = &updateOffer{Summary: updateexec.Summary{Version: "1.1.0"}}
+		seedUpdateOffer(t, a, updateexec.Summary{Version: "1.1.0"})
 		a.updates.transaction = selfupdate.Transaction{ID: strings.Repeat("a", 32), Phase: phase, From: "1.0.0", Version: "1.1.0", Error: "fixture disk failure"}
 		tt := ui.NewTester(func(c *ui.Context) { a.updatesView(c) }, 800, 800)
 		if !tt.HasText("fixture disk failure") {

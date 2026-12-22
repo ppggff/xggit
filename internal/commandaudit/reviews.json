@@ -1082,9 +1082,9 @@
       "reason": "2026-11-13 UI第三阶段：workspace面板快照添加可选SettingsCategory，草稿/数字/页面/范围原字段保持；不是应用偏好。 附带工作区内按标签类型唯一保存的布局，避免逐页复制已提交的列宽或比例。 保存副本移除未激活或关闭仓库页面中的旧列宽和分隔字段，保持阅读快照、还原输入与逆向记录原样。 直接调用原工作区 v2 编码器，避免再次复制和扫描。捕获及恢复的字段和字节保持一致，不触发用户命令。 只在当前工作区运行时记录上次成功编码的字节数，用于预分配。仍从同一 v2 数据结构独立编码，不保存缓冲区或重放操作。"
     },
     "internal/app/auxiliary_commands.go:*App.newAuxiliaryExecution": {
-      "digest": "b159d5a56a207cc29141f5b8a8f1a0a061350cef42cc0280eabb61214799bf83",
+      "digest": "d3e9f91b04efbed6c5247ee5622a1f1fecd6156aeeedfdebc58e5eb1e5da3d7b",
       "kind": "command-entry",
-      "reason": "H10：终态除原日志Store外同时释放operations source Store；计划/原闭包照原规则释放，运行身份不保存。 2026-11-12：仅将重启释放后的AfterToken计算替换为等价轻量观察，任务和资源释放不变。命令终态解除消息读取对仓库、页面及提交的引用。"
+      "reason": "H10：终态除原日志Store外同时释放operations source Store；计划/原闭包照原规则释放，运行身份不保存。 2026-11-12：仅将重启释放后的AfterToken计算替换为等价轻量观察，任务和资源释放不变。命令终态解除消息读取对仓库、页面及提交的引用。 更新检查的终态清理改由 ReleaseCheck 完成：只在仍为当前检查时清除当前引用，并清空 manager、backend 和 scope。其余释放顺序不变。 恢复定位的终态清理改由 ReleaseReveal 完成，只在仍为当前请求时清除当前引用，并清空 manager、backend 和 scope。 安装的终态清理改由 ReleaseInstall 完成。只有它是当前安装且 manager 未被替换时才清除安装标志，与原条件相同。"
     },
     "internal/app/auxiliary_commands.go:*App.panelAux": {
       "digest": "b4a866e8ff5fa142c82521d039f77e3677fbd00770bcce2a4cbee33b06d4a714",
@@ -3272,39 +3272,29 @@
       "reason": "先校验上下文、候选和当前目标。原事务内再次核对应用目标并调用框架安装，进度和回调仅属于执行层。"
     },
     "internal/app/update_commands.go:*App.applyUpdateCheck": {
-      "digest": "ab81669106cc85436394f11a37331b5ade83ff6ab1c5d520fc2cd3c533b25f4b",
+      "digest": "44d3f7342f5bc47d519c94229d91cfe52ba87dd4b4ac2fb02603d855b1874160",
       "kind": "command-entry",
-      "reason": "D5检查: owner先真实撤销旧候选；原scope/backend worker只检查不读App/Git，20秒内层期限结束后优先ctx错误，实际结果沿原根发布。 2026-11-12：逐项核对：此发布/协调入口只把a.UIState().Token换成等价a.uiStateToken()；原目标、guard、实际效果、失败和任务归属均保持。 手动和定时启动同一个检查任务。启动不清除上一份候选，不发起下载，原工作作用域与 20 秒期限仍适用。 同一任务接收本地拒绝标志和远程结果，继续沿原上下文及取消检查回交。"
-    },
-    "internal/app/update_commands.go:*App.publishUpdateCheck": {
-      "digest": "10a20bb9ccbe0121fffb4d5316270c93494b548ce66b252c3f55ecacdf2e07d0",
-      "kind": "command-entry",
-      "reason": "核对原任务槽、执行代次和作用域。成功发布检查结果、拒绝提示和候选。失败时沿原任务守卫撤销过期本地候选，保留远程候选和上次成功时间，单独记录失败。取消与过期任务不发布。 失败记录直接写入 updatecheck，成功时把同一候选的版本和构建号一起传入。"
+      "reason": "D5检查: 原scope/backend worker只检查不读App/Git，20秒内层期限结束后优先ctx错误，实际结果沿原根发布。 2026-11-12：逐项核对：此发布/协调入口只把a.UIState().Token换成等价a.uiStateToken()；原目标、guard、实际效果、失败和任务归属均保持。 手动和定时启动同一个检查任务。启动不清除上一份候选，不发起下载，原工作作用域与 20 秒期限仍适用。 同一任务接收本地拒绝标志和远程结果，继续沿原上下文及取消检查回交。 此处只核对正式命令执行，已启动与有效性由 ApplyCheck 拒绝，任务由 updateCheckHost.Start 启动。 应用事实另带原更新槽，检查只能使用该槽。"
     },
     "internal/app/update_commands.go:*App.resolveUpdateCheck": {
-      "digest": "415d7285a6a569a4d661118879facd96275c782f674ea74ba6182c0a3acc79df",
+      "digest": "62e923d17a181f94fdd3b65158a34ef734f9d1fb6c3f8908daeefa269ccce054",
       "kind": "command-entry",
-      "reason": "D5检查: 纯可用性/原manager Capture及原target执行器校验，可选旧token拒绝，应用任务不捕获仓库。 只携带内部调度来源的布尔值，执行仍绑定原 manager、scope、backend、令牌和任务代次。"
+      "reason": "D5检查: 纯可用性/原manager Capture及原target执行器校验，可选旧token拒绝，应用任务不捕获仓库。 只携带内部调度来源的布尔值，执行仍绑定原 manager、scope、backend、令牌和任务代次。 关闭、可用性、窗口和旧令牌仍在此拒绝，manager Capture 与执行器目标核对移到 PrepareCheck，顺序不变。 应用事实另带原更新槽，代次与忙碌状态从该槽读取。"
     },
     "internal/app/update_commands.go:*App.updateCheckTaskGuard": {
-      "digest": "58debd8c78c36b832af5874d0bd7e22806199971ced5077ccd62d235bf51a763",
+      "digest": "acce1158307e570b8697213b661421a45df69c4ae90e462bacca7908a1433fa0",
       "kind": "command-entry",
-      "reason": "D5检查: 只允许原updates job和原代次，scope关闭、manager/backend替换使原任务失效；不借通用task.cancel绕过更新取消合同。"
+      "reason": "D5检查: 只允许原updates job和原代次，scope关闭、manager/backend替换使原任务失效；不借通用task.cancel绕过更新取消合同。 代次与已启动状态改由 Owns 核对，仍要求原 updates job 和有效检查。"
     },
     "internal/app/update_commands.go:*App.updateCheckValid": {
-      "digest": "001200179bd26a8cab9162ac08246b19256ab2af9e6d2910ea608de7016184af",
+      "digest": "5bcfd84d9c6a953edfe059fb3927e30bb9e2c44e0e7328b12a3c3817ca4fb079",
       "kind": "command-entry",
-      "reason": "D5检查: 启动前校验准备版本/空闲/下代次，启动后校验原currentCheck及job代次，scope生命周期关闭立即失效。"
-    },
-    "internal/app/update_commands.go:*App.updateExecutionFact": {
-      "digest": "69b764ed36389e51e85206aac5456f90fff89240213dd92cefe4bea0317f5f4a",
-      "kind": "command-entry",
-      "reason": "D5检查: 只投影原应用target/identity/版本/代次与已应用候选摘要，禁止共享执行能力/manifest进入收据。 事实增加候选构建号标量，无执行能力泄露。 检查回执附带本地拒绝标志，不携带路径或清单。"
+      "reason": "D5检查: 启动前校验准备版本/空闲/下代次，启动后校验原currentCheck及job代次，scope生命周期关闭立即失效。 判断移到 ValidCheck，此处只提供当前应用事实。 应用事实另带原更新槽，判断不变。"
     },
     "internal/app/update_commands.go:*App.updateProjectionToken": {
-      "digest": "31c22fa75698bd38df83c77d3b6af03d91bcb969a358c3d80c2c90e52664ae31",
+      "digest": "4200b1318bedcfaa8c323ac382c8df50d5a730dfb59eac001877020e61530322",
       "kind": "command-entry",
-      "reason": "D5定位：运行投影版本增加独立revealJob代次和忙碌状态，旧按钮不能提交替换后的定位目标；token不保存。"
+      "reason": "D5定位：运行投影版本增加独立revealJob代次和忙碌状态，旧按钮不能提交替换后的定位目标；token不保存。 候选版本和检查标志改由 updatecontrol 查询，令牌的组成与字段不变。"
     },
     "internal/app/update_commands.go:updateReadCommand": {
       "digest": "98d1224f909815063c7138dd677053a328eb342ae2d02ff04e2bf9462e75b61f",
@@ -3312,9 +3302,9 @@
       "reason": "D5检查: 唯一正式检查ID，安装/取消/揭示仍未迁移，不通过改分类提前销项。"
     },
     "internal/app/update_state.go:*App.updateUIState": {
-      "digest": "d38622052776decde431e64009bd907f6779f894c00bcf52ad75a1f7db148421",
+      "digest": "aba31a3eb29ecd77c97eb592f3f1feb736e13846b9814ecafcbf7ed043934809",
       "kind": "command-entry",
-      "reason": "只读投影更新事务、恢复能力、检查间隔及最新完成的结果。保留最后成功时间和已知新版字段的原含义，candidate 仍为本进程候选。 仅投影本进程可用候选的构建号，无更新执行能力。 查询返回最近检查的本地拒绝标志，生命周期限于本次运行。"
+      "reason": "只读投影更新事务、恢复能力、检查间隔及最新完成的结果。保留最后成功时间和已知新版字段的原含义，candidate 仍为本进程候选。 仅投影本进程可用候选的构建号，无更新执行能力。 查询返回最近检查的本地拒绝标志，生命周期限于本次运行。 拒绝标志和候选摘要改为按值查询，字段与取值不变。 下载数字改经 Progress 读取，字段与取值不变。"
     },
     "internal/app/updates.go:*App.initUpdates": {
       "digest": "7369351099c0a8c7389f858d5d2359c16dd561d4107e3b528cf47fc48f7ce59a",
@@ -3322,9 +3312,9 @@
       "reason": "D5定位：启动执行所有者创建原目标Native并提供check/reveal两个受限能力，UI仅用查询和稳定命令；读取原交易不自动定位或重放更新。 在已取得原更新锁并加载事务后读取该渠道及更新源的检查记录。仅恢复值，窗口生命周期独立调度。 将管理器捕获的同一状态目录交给受限检查器，启动只安装配置与已落盘状态。 检查记录由 updatecheck 按状态目录读取。"
     },
     "internal/app/updates.go:*App.updateCommandDisabled": {
-      "digest": "058609f1987d9813d310b7bed3ba850211b37c018a456a26de161ed25fd23c80",
+      "digest": "45ee722e989138d9fd33213cb12d18720961c972b8747c027c3d227d86a32571",
       "kind": "command-entry",
-      "reason": "待退出换包、首次启动确认或需恢复时阻止重复更新，保留恢复工具入口。"
+      "reason": "待退出换包、首次启动确认或需恢复时阻止重复更新，保留恢复工具入口。 安装是否缺少候选改用按值查询，提示与判断顺序不变。 下载数字改经 Progress 读取，判断不变。"
     },
     "internal/app/update_check_schedule.go:*App.maintainLocalUpdateInbox": {
       "digest": "930aa2fbacfe97cf4d816e2d1a4cd610614b09cd50fc2bddda2fe49473444455",
@@ -3462,49 +3452,24 @@
       "reason": "D5任务结算: 仅settleCanceledTransaction允许在原任务围栏后应用已取消事务的实际清理/还原事实，普通读取保持丢弃；不自行结束根或执行恢复。"
     },
     "internal/app/update_install_commands.go:*App.applyUpdateInstall": {
-      "digest": "9ba77af5a357f0b9b182e9300c572d16b3938ee76362cb8291e66370f237d94a",
+      "digest": "b23adb70cd8033ee5bf537cc5efe8b23da61a617606836d3c95af86ff1a4a691",
       "kind": "execution",
-      "reason": "安装命令冻结现场和候选能力。通过同步回调在本地复核完成后进入 PrepareLocal，远程仍在原事务内下载安装。沿原作用域和任务回交结算。"
-    },
-    "internal/app/update_install_commands.go:*App.finishUpdateInstall": {
-      "digest": "2411db608a70fcd926c9d84b96c7971779c983a1bcb7a3b25a639cf26aa2751a",
-      "kind": "execution",
-      "reason": "按原任务守卫发布实际准备、安装、验证或回退事实。复核失败单独发布候选失效，保留旧事务，不伪造准备或安装成功。"
-    },
-    "internal/app/update_install_commands.go:*App.installUpdateSettlement": {
-      "digest": "efa1e54f9c50c52710cdb051a9be5e3c8c0f8bf9b8d66676379ec1f586562105",
-      "kind": "execution",
-      "reason": "结算本次事务和真实下载结果。交接成功消费原候选并仅在内存中记住已交付的事务 ID。"
-    },
-    "internal/app/update_install_commands.go:*App.publishUpdateInstallation": {
-      "digest": "7934286dd997e9b7cb2b72b7cced74895340648bc1560bb4860fee304e5e145d",
-      "kind": "execution",
-      "reason": "D5安装: 同原执行同步准备或原安装任务提交标量实际收据与状态，不创建无关根；任务发布必须匹配原slot/代次，完成prefix不借当前页面。 2026-11-12：逐项核对：此发布/协调入口只把a.UIState().Token换成等价a.uiStateToken()；原目标、guard、实际效果、失败和任务归属均保持。"
+      "reason": "安装命令冻结现场和候选能力。通过同步回调在本地复核完成后进入 PrepareLocal，远程仍在原事务内下载安装。沿原作用域和任务回交结算。 安装能力、版本、构建号和退出后换包标志改从已准入的原候选方法读取，工作内容与取消策略不变。 此处只核对正式命令执行。执行上下文、已启动与有效性由 ApplyInstall 拒绝，保存与启动经两个适配器完成。"
     },
     "internal/app/update_install_commands.go:*App.resolveUpdateInstall": {
-      "digest": "b030289ced4b249877c51396d2debc1a6aeb104b0e7e99746f19d73eb25148aa",
+      "digest": "a57014ca0239e7d400252552517031ba859e2cfb71a381b0470d9a9ad58a5e26",
       "kind": "execution",
-      "reason": "D5安装: 纯可用性/可选token、原manager开放scope及准确状态目录/候选版本校验，捕获原workspace/store、transaction和下一任务代次，不执行保存或下载。 原候选准入后记录构建号标量，仍只捕获原候选和任务作用域。"
+      "reason": "D5安装: 纯可用性/可选token、原manager开放scope及准确状态目录/候选版本校验，捕获原workspace/store、transaction和下一任务代次，不执行保存或下载。 原候选准入后记录构建号标量，仍只捕获原候选和任务作用域。 候选、安装能力、版本格式和候选版本四项检查合并到 InstallableOffer，任一不满足即拒绝。 关闭、可用性、窗口和旧令牌仍在此拒绝。scope 捕获、状态目录和候选核对及原目标的固定移到 PrepareInstall，顺序不变。"
     },
     "internal/app/update_install_commands.go:*App.updateInstallTaskGuard": {
-      "digest": "600caad0b32567a868ce103c56900cc0ecea2d8a52985369ad84e2eadee7b03f",
+      "digest": "191d61375778bbf739f0dd329af10c1ddd7bfcf1d6d9410009f8efabc966303b",
       "kind": "execution",
-      "reason": "D5安装: 只对原更新slot和原代次签发安装lane，任一manager/txn/offer/workspace-store/progress变化均失效，关闭/重建不能接收旧结果。"
+      "reason": "D5安装: 只对原更新slot和原代次签发安装lane，任一manager/txn/offer/workspace-store/progress变化均失效，关闭/重建不能接收旧结果。 代次与已启动状态改由 Owns 核对，围栏的名称和取值不变。"
     },
     "internal/app/update_install_commands.go:*App.updateInstallValid": {
-      "digest": "4d902892266ddf31c148816691b1f16308c0ff57715d92a13a025e915157045d",
+      "digest": "a22103d5c21552ee185fbf41353e7748700f101c86a8e29365fb343f00a673a8",
       "kind": "execution",
-      "reason": "D5安装: 启动前比较准备token/空闲/下一代次，执行后固定原currentInstall、scope、transaction、候选、workspace/store及独立进度对象；不重新解析当前Git目标。"
-    },
-    "internal/app/update_install_commands.go:*App.updateProgressValues": {
-      "digest": "ceecd29fe2e2ee7688680cb1fc7aa9fd848d309bc7ff21e64647d55b71705962",
-      "kind": "execution",
-      "reason": "D5安装: 纯读当前执行独立原子进度或owner已结算的标量，UI只收数字，迟到旧progress不再连到新运行；不保存或触发执行。"
-    },
-    "internal/app/update_install_commands.go:updateInstallCompletion.safelyCanceled": {
-      "digest": "68cc8910caacfc1a583394a01be90a847550484a4f40fa61bc7ff7a53a25120b",
-      "kind": "execution",
-      "reason": "D5安装: 仅取消错误且Load成功，并未启动或原包已验证/实际还原且终态确实保存，才判安全取消；还原/journal/读取失败保持业务失败。"
+      "reason": "D5安装: 启动前比较准备token/空闲/下一代次，执行后固定原currentInstall、scope、transaction、候选、workspace/store及独立进度对象；不重新解析当前Git目标。 候选身份与版本比较改经 HoldsOffer，空候选仍无效。 判断移到 ValidInstall，此处只提供当前应用事实。"
     },
     "internal/app/updates.go:*App.captureUpdateStateFiles": {
       "digest": "41f78cd4f441f704df9e15ccc81a6d7eba3604d9e2ff95a631cc024dcd5f8273",
@@ -3512,19 +3477,19 @@
       "reason": "Todo/comment phase A: Capture exact collaboration bytes for dedicated durable backup sidecar. 2026-11-17: Capture the current immutable collaboration revision for a separately archived worker export. Refuse to proceed when an existing store cannot be backed up; UI recovery does not install this export. 使用公开窗口边界及全屏、最大化标志；在特殊窗口状态优先保留上次保存的普通窗口几何。"
     },
     "internal/app/update_cancel_commands.go:*App.applyUpdateCancelRequest": {
-      "digest": "9ea95cbe036db10a6eac8fb367d2c5c831703ab50053f027b23c6ea127da1b71",
+      "digest": "91adfebbd49f7f63610f1e5b711b4a6548c0a32da3d14a486da22e6f1fa14522",
       "kind": "execution",
-      "reason": "D5取消: 仅在原TaskCancel提交及短锁保护内标记实际请求；安装记录cancelRequestID并只取消原ctx等待ack，检查stop原槽丢迟到候选，不把请求称已取消。"
+      "reason": "D5取消: 仅在原TaskCancel提交及短锁保护内标记实际请求；安装记录cancelRequestID并只取消原ctx等待ack，检查stop原槽丢迟到候选，不把请求称已取消。 检查分支先由 RequestCheckCancel 标记请求，再停止原槽，先后不变。 安装分支改由 RequestInstallCancel 记录请求和请求 ID，再取消原 ctx，先后不变。"
     },
     "internal/app/update_cancel_commands.go:*App.lockUpdateCancellation": {
-      "digest": "9765d7b56c51e27b17d13a5575ef4ad667eb08471313c634ba3f6aceea7049cc",
+      "digest": "0f10b6535029a8709700a5b654224cdb3fd773025a9e28a2f25efd6d9074bb44",
       "kind": "execution",
-      "reason": "D5取消: 原进度对象短锁与report互斥，锁内再验原scope/root/代次/阶段，跨下载完成边界不发送请求；无IO且UI查询只读原子数，避免死锁。"
+      "reason": "D5取消: 原进度对象短锁与report互斥，锁内再验原scope/root/代次/阶段，跨下载完成边界不发送请求；无IO且UI查询只读原子数，避免死锁。 短锁改由原安装的 LockProgress 取得，锁内仍重新核对。安装释放后不再有锁可取，随后的核对必定失败。"
     },
     "internal/app/update_cancel_commands.go:*App.prepareUpdateCancelTarget": {
-      "digest": "c0185778cca8661d7b49963a906c0d3b1a213a0e88892f5195dd9ba32f3f2fc1",
+      "digest": "6a376346d90920bc93f1cd4a8bbb48646d5f5715d0790cc258eec0e9e8ab0d22",
       "kind": "execution",
-      "reason": "D5取消: 纯解析共享可用性与执行准备，要求原正式check/install plan、当前真实job及kernel，固定manager scope/RootID/代次，不接收无主旧job或重解析新目标。"
+      "reason": "D5取消: 纯解析共享可用性与执行准备，要求原正式check/install plan、当前真实job及kernel，固定manager scope/RootID/代次，不接收无主旧job或重解析新目标。 原检查须经 CurrentCheck 确认为当前检查，空值同样拒绝。scope 和事实由 updatecontrol 按值给出。 原安装须经 CurrentInstall 确认为当前安装，空值同样拒绝。进度对象归安装私有，不再单独携带。"
     },
     "internal/app/update_cancel_commands.go:*App.resolveUpdateCancel": {
       "digest": "1097340a715b5eaee3d88592abad6b297fc768093ee8dab0a5d3ac2a3f3789aa",
@@ -3537,29 +3502,24 @@
       "reason": "D5取消: 原更新root/plan/scope/代次或阶段变化即失效，不能取消替换后的manager、候选或任务。"
     },
     "internal/app/update_cancel_commands.go:*App.updateCancelToken": {
-      "digest": "9dd27b745fe95c60a238888e252eb1f8b8dec5ffd95cbe35625e0ea578ca0948",
+      "digest": "8f6a2e28bb29859ced85591b1ed7936af89052d6295c1b1e17b335c2dd0313d4",
       "kind": "execution",
-      "reason": "D5取消: 纯值token覆盖原执行、run、任务代次、检查/安装、完成边界和请求状态；不随每字节抖动，不泄漏cap或写存储。"
+      "reason": "D5取消: 纯值token覆盖原执行、run、任务代次、检查/安装、完成边界和请求状态；不随每字节抖动，不泄漏cap或写存储。 进度数字改经 Progress 读取，令牌的组成不变。"
     },
     "internal/app/update_cancel_commands.go:*App.updateCancelValid": {
-      "digest": "b5ee003ebd3bebdd315ba46840c82d7a74aeee969ad2c49997048791155c4dd6",
+      "digest": "3b7ec81f8cc1b527b4da7e0181be63b7903d1583629c444a167cb0d0ec46d2e3",
       "kind": "execution",
-      "reason": "D5取消: 明确原job、root/kernel、manager scope、原check/install、工作区/候选/进度与代次；重复请求/终态/关闭/越过阶段均拒绝，不走兜底。"
+      "reason": "D5取消: 明确原job、root/kernel、manager scope、原check/install、工作区/候选/进度与代次；重复请求/终态/关闭/越过阶段均拒绝，不走兜底。 当前检查的身份比较改经 CurrentCheck，仍与 updateCheckValid 同时成立才可取消。 进度归当前安装私有，不能单独替换，原进度对象的身份比较由 ValidInstall 对当前安装的比较接替。下载完成后仍不可取消。"
     },
     "internal/app/update_cancel_commands.go:*App.updateCancellationPending": {
-      "digest": "2effdb3a92fa3c82b7a9b17fb92d2d87ac1b10b67799a81942f487749d2b6e86",
+      "digest": "790ae74cb952edb2582e4b480f4b08e8376b62866817202f905dcaa52d058e32",
       "kind": "execution",
-      "reason": "D5取消: 仅投影当前执行的请求标志，默认false、终态释放后false，不触发IO或恢复动作。"
+      "reason": "D5取消: 仅投影当前执行的请求标志，默认false、终态释放后false，不触发IO或恢复动作。 安装仍优先，检查的请求标志改由 updatecontrol 查询，无当前检查时为 false。 安装与检查的请求标志合并由 CancelRequested 查询，安装仍优先。"
     },
     "internal/app/update_cancel_commands.go:releaseUpdateCancel": {
-      "digest": "acf54a770592835bbf1fddd795c7979930ef93b08066708a88307928c15fd702",
+      "digest": "330983b1567945caef6a51bfbb6015ac8b4b88e1483db86b5d2525e93fed0dcc",
       "kind": "execution",
-      "reason": "D5取消: 同根终态清manager/scope/原execution/plan/progress引用，纯元数据已复制到收据；不关闭别的manager或取消其它工作。"
-    },
-    "internal/app/update_install_commands.go:*updateDownloadProgress.report": {
-      "digest": "4711cb6424fde41bcb0cb3326f44bdbbcf015eb711397ff7f24c798bda4fb9e9",
-      "kind": "execution",
-      "reason": "D5取消: worker仅在短锁内写自己两原子数；无App、IO或发布回调，取消在相同边界验阶段，旧对象终态后不能写新进度。"
+      "reason": "D5取消: 同根终态清manager/scope/原execution/plan/progress引用，纯元数据已复制到收据；不关闭别的manager或取消其它工作。 取消目标不再持有进度对象，其余引用照旧清除。"
     },
     "internal/selfupdate/bundle.go:CopyBundle": {
       "digest": "91a2a3e5ef1ec2f41498f19f1c328a5057b27eaf581180b0c734b205cd94d70e",
@@ -3608,28 +3568,23 @@
     },
     "internal/app/update_recovery_commands.go:*App.resolveUpdateRecovery": {
       "kind": "execution",
-      "digest": "e438c56fc327c2ef2d83e17c48b06e9df4364614c5eee92e01b49df9457b0197",
-      "reason": "D5定位：只捕获原Manager Scope/backend/事务/任务代次并检查可用条件和原帧token，不从当前Git或恢复草稿解析目标，不进行文件或原生执行。"
+      "digest": "550bfb549ed7579fb573bea62257a39678f599fe598c19695788da48c2f4078f",
+      "reason": "D5定位：只捕获原Manager Scope/backend/事务/任务代次并检查可用条件和原帧token，不从当前Git或恢复草稿解析目标，不进行文件或原生执行。 关闭、可用性、窗口和旧令牌仍在此拒绝。scope 捕获、执行器目标核对及事务和代次的固定移到 PrepareReveal，顺序不变。"
     },
     "internal/app/update_recovery_commands.go:*App.updateRecoveryValid": {
       "kind": "execution",
-      "digest": "887f4a270655afe3c4bc3b5ea6b28308153a937dc617c6732af693849ce35dbb",
-      "reason": "D5定位：原manager/backend/确切事务/Scope及任务代次和原意图身份必须仍匹配；关闭或替换即失效。"
+      "digest": "2624da87d23bb92574fdecbfd920f9fb3c5c38a7cc23825eed70701f73956c89",
+      "reason": "D5定位：原manager/backend/确切事务/Scope及任务代次和原意图身份必须仍匹配；关闭或替换即失效。 判断移到 ValidReveal，此处只提供当前应用事实和恢复槽。"
     },
     "internal/app/update_recovery_commands.go:*App.updateRecoveryTaskGuard": {
       "kind": "execution",
-      "digest": "984d907ff979d43198311466d56be8864efb1dc206f72a155a0fdc0f068f9ca6",
-      "reason": "D5定位：原事务定位lane及管理器代次成为统一内核请求围栏；只给原独立定位槽发布。"
+      "digest": "20fb99ebe81cc991dd5af33c87b8563eda05f989c791c27e7d18e6181d83fe82",
+      "reason": "D5定位：原事务定位lane及管理器代次成为统一内核请求围栏；只给原独立定位槽发布。 代次与已启动状态改由 Owns 核对，两条围栏的名称和取值不变。"
     },
     "internal/app/update_recovery_commands.go:*App.applyUpdateRecovery": {
-      "digest": "028d41e4f5a9782f36b82fd7bfc3c08a6a1c63292dc0e6647aceec819c18e624",
+      "digest": "92496c6a688d267c9b6a7984111103670fdfc9cd6921d0c27d726ee1723454b7",
       "kind": "execution",
-      "reason": "H3b2a：恢复工具启动事务显式原e与父任务，实际pid/接受事实及settle取消合同保持，不扩为恢复重放动作。"
-    },
-    "internal/app/update_recovery_commands.go:*App.publishUpdateRecovery": {
-      "kind": "execution",
-      "digest": "5c81b0cbc393000cd1c3b212dec58df3021410f82e5a035cbbd457c2493b85b7",
-      "reason": "D5定位：在原执行/槽/manager/事务围栏下发布实际started或accepted标量事实，失败和取消独立终态；accepted只代表系统定位请求接收，不能视为脚本执行或恢复成功。 2026-11-12：逐项核对：此发布/协调入口只把a.UIState().Token换成等价a.uiStateToken()；原目标、guard、实际效果、失败和任务归属均保持。"
+      "reason": "H3b2a：恢复工具启动事务显式原e与父任务，实际pid/接受事实及settle取消合同保持，不扩为恢复重放动作。 此处只核对正式命令执行，已启动与有效性由 ApplyReveal 拒绝，任务由 updateRevealHost.Start 启动。"
     },
     "internal/selfupdate/recovery_location.go:*Manager.CaptureRecovery": {
       "kind": "execution",
@@ -5427,9 +5382,9 @@
       "reason": "H5：返回全标量可见/动画/更新行值，不泄漏容器/业务写对象。"
     },
     "internal/app/activity.go:*App.activityHasUpdate": {
-      "digest": "b1b0dce3cf5e6fe03f149b0d98ad009da10712a7e9ee66be676feb13a61fc8ef",
+      "digest": "9bd45fa34d68bc45b87aebedcda4744d5fe8617607e0068dedb646228c2cb7f8",
       "kind": "execution",
-      "reason": "活动面板只读取本进程交给 MyGo 的事务或现有安装结果，提示对应候选版本。 更新标记只观察当前候选、事务和已保存版本摘要。恢复摘要没有执行能力。 比较事务或候选携带的构建号，同版本的新构建也点亮入口，仍由面板命令打开。"
+      "reason": "活动面板只读取本进程交给 MyGo 的事务或现有安装结果，提示对应候选版本。 更新标记只观察当前候选、事务和已保存版本摘要。恢复摘要没有执行能力。 比较事务或候选携带的构建号，同版本的新构建也点亮入口，仍由面板命令打开。 候选摘要改从 updatecontrol 按值读取，判断条件不变。"
     },
     "internal/app/activity.go:*App.activityJobs": {
       "digest": "cc2bae924f4873e2e96148608af572a9a311e6355d5ce716a215d433cf3f4cc0",
@@ -6307,9 +6262,9 @@
       "reason": "更新宿主投影和接收原面板有限事件，更新动作反馈留在原面板。"
     },
     "internal/app/updates_projection.go:*App.updatesProjection": {
-      "digest": "3a2559bba6efb7af36135eda885385c659b0158222261dad5ae53788e344d1b0",
+      "digest": "f2258095c270711b3476003a8a5975b0af36d212a03fe5432e2bc7b317ae947d",
       "kind": "execution",
-      "reason": "只读当前会话候选和最近检查结果，静默失败显示重试提示。检查、安装、重启和恢复入口继续使用原会话冻结的命令请求。"
+      "reason": "只读当前会话候选和最近检查结果，静默失败显示重试提示。检查、安装、重启和恢复入口继续使用原会话冻结的命令请求。 候选摘要只读取一次并按值使用。说明版本取候选版本号，与当前候选的版本相同。"
     },
     "internal/app/updates_projection.go:*App.updatesScene": {
       "digest": "438562359ea4d7f57f1feaf13a00c414a30f29a6d49fd491835d32279b3a270b",
@@ -14536,6 +14491,411 @@
       "digest": "f43e533566c7c2244e73a40e4353d4ca6d2c2389708c2ab953c08a483c40b2b3",
       "reason": "只读检查原失败请求、任务、恢复和页面匹配，不复制条件或发起重试。"
     },
+    "internal/app/update_commands.go:*updateBackend.UpdateChecker": {
+      "digest": "8652a1830d3ab81b4c294793e0699253449a5a5331e00b3e78478c494c737e97",
+      "kind": "execution",
+      "reason": "只向检查控制器交出检查能力，不含恢复定位能力。"
+    },
+    "internal/app/update_commands.go:updateHost.Closing": {
+      "digest": "029cf1d52a0f260a0d48ebd4e3891eb86af8d18f220cd545c03220e11a6888a2",
+      "kind": "execution",
+      "reason": "只读返回应用是否正在关闭。"
+    },
+    "internal/app/update_commands.go:updateHost.ProjectionToken": {
+      "digest": "5092d5e5a55962b2cc9361a781bc30e84be94ee4ea55abdee63203a74c3c196e",
+      "kind": "execution",
+      "reason": "只读返回当前更新状态令牌，供启动前比较。"
+    },
+    "internal/app/update_commands.go:updateHost.Manager": {
+      "digest": "f0874fd9f68288b6bbc46b8723b4efc7e0d1d424fe5f595d4646315b53646ca1",
+      "kind": "execution",
+      "reason": "返回当前 manager，供检查和恢复定位核对身份、捕获 scope。updatecontrol 的门禁禁止安装和恢复执行，只有恢复定位可以读取保留的工具位置。"
+    },
+    "internal/app/update_commands.go:updateHost.Job": {
+      "digest": "e3f721610d11e9bba46af7f64e2ac465ff98f3bfb07cf9247970a84a0d430e23",
+      "kind": "execution",
+      "reason": "只读返回所绑定任务槽的代次和忙碌状态，检查用更新槽，恢复定位用独立的恢复槽。"
+    },
+    "internal/app/update_commands.go:updateHost.Backend": {
+      "digest": "aa4a370d66f3e5a5593bf35779e86db970f499054dd6cc4fad76a44fe8a6595e",
+      "kind": "execution",
+      "reason": "返回当前 backend 作为身份。空指针转换为空接口，避免被当作有效执行器。检查和恢复定位各自只能取用自己的能力。"
+    },
+    "internal/app/update_commands.go:updateCheckHost.Start": {
+      "digest": "691d57cf9f93898ba39566fb28a5b1398a5c6a822057344b13dcfdee90f524f8",
+      "kind": "execution",
+      "reason": "在原 updates job 上以只读任务启动检查。先清除安装标志，并把本次执行的返回数据设为空结果。没有发布函数时只交回错误。 发布对象绑定原执行、原槽和本次检查的守卫。"
+    },
+    "internal/app/update_commands.go:updateCheckHost.Recorded": {
+      "digest": "4c750967544279471621af19e3d60c5a48e88430be5892836189b6fa710867d4",
+      "kind": "execution",
+      "reason": "检查提交成功时记录结果。自动检查关闭后不再提醒，手动检查不受影响。沿用原实现，在提交内同步写检查记录。"
+    },
+    "internal/app/update_commands.go:updateCheckHost.Failed": {
+      "digest": "27ea5ba1c6e3f41f99ebe3ea82a410e2dac9b66fbc9df527db0852160c58b18f",
+      "kind": "execution",
+      "reason": "自动检查失败时不显示任务错误，两种来源都记录失败时间。 错误清除作用于所绑定的更新槽，与原槽相同。"
+    },
+    "internal/updatecontrol/check.go:*Check.Scope": {
+      "digest": "e79917bcf00d76d77847aaa4c2add151c4cf90dda66851f409e508c2eac7fe3f",
+      "kind": "execution",
+      "reason": "返回检查捕获的 scope，供守卫和取消核对目标。 scope 保存在共用的 binding 中。"
+    },
+    "internal/updatecontrol/check.go:*Check.Owns": {
+      "digest": "419ee28b1207c56cbae4d5c80a8119c29d5fdec3a82df54475b76389ba9ca195",
+      "kind": "execution",
+      "reason": "已启动且代次相同才算原任务。 代次比较由检查和恢复定位共用的 binding 完成。"
+    },
+    "internal/updatecontrol/check.go:*Controller.LocalRejected": {
+      "digest": "0d7bf71369649fd1bb5804a03f85f9558438773d9cf48ce4666c1a409fd792e6",
+      "kind": "execution",
+      "reason": "只读返回最近检查的本地拒绝标志。"
+    },
+    "internal/updatecontrol/check.go:*Controller.Checked": {
+      "digest": "2a33dbfe2d870631b14af3464be375813180c9b376245af73a7b4625ba873295",
+      "kind": "execution",
+      "reason": "只读返回本进程是否有过成功检查。"
+    },
+    "internal/updatecontrol/check.go:*Controller.OfferVersion": {
+      "digest": "7cdc1cb73eb536e261408c3ca010eb8684a506e2d2ec8dee30b7dfe0145787ee",
+      "kind": "execution",
+      "reason": "只读返回候选版本号。"
+    },
+    "internal/updatecontrol/check.go:*Controller.Available": {
+      "digest": "05befc1625717766987876a0c23989e506db6420ce2b472992de14ece3d5f70f",
+      "kind": "execution",
+      "reason": "按值返回当前候选摘要，界面不能由此取得候选指针。"
+    },
+    "internal/updatecontrol/check.go:*Controller.Fact": {
+      "digest": "c840fba6dd925f6aed9595b990d3ca06c60b83aa90fb0a0133cfc33b3630d825",
+      "kind": "execution",
+      "reason": "把应用元数据和候选摘要复制为回执标量，不含路径清单或执行能力。"
+    },
+    "internal/updatecontrol/check.go:*Controller.PrepareCheck": {
+      "digest": "574e16e233a90ef3db781a1cba4e79c5b4c460d9a18c307d1362d8fe8c86cba9",
+      "kind": "execution",
+      "reason": "捕获当前 manager 的 scope，核对执行器目标，固定 backend、令牌和下一代次。不启动任务。 目标固定由共用的 bind 完成，此处核对检查执行器。 backend 改由检查自己固定，核对不变。"
+    },
+    "internal/updatecontrol/check.go:*Controller.ValidCheck": {
+      "digest": "b8725fb21b5227f3929b28324173db24659ce1baa92f706a0a26c9a94fe46150",
+      "kind": "execution",
+      "reason": "每次核对关闭状态、manager、backend 身份和 scope。启动前另比较令牌、空闲和下一代次，启动后比较当前检查和代次。 上述比较由共用的 binding 执行，此处提供是否为当前检查。 backend 身份在此比较，其余比较仍由 binding 执行。"
+    },
+    "internal/updatecontrol/check.go:*Controller.ApplyCheck": {
+      "digest": "566b9d5c37a98009a43e52f794bf84319aeadac6d9672d0d1f41e7edfd8f176d",
+      "kind": "execution",
+      "reason": "重复启动或已失效时拒绝。工作只在绑定的 scope 内检查，期限 20 秒，到期或取消时丢弃候选。 启动标志、scope 和 backend 改存于共用的 binding，工作内容不变。 backend 改由检查自己保存，不再放在共用的 binding。"
+    },
+    "internal/updatecontrol/check.go:*Controller.publish": {
+      "digest": "83fff0318f71cabaa3bb7cc4e08b13d94e3eef43781479e28b723f11494f9762",
+      "kind": "execution",
+      "reason": "先核对原任务和原目标。失败时只撤销本地候选，保留远程候选，提交被拒绝即停止。成功时在一次提交内替换候选、记录并返回结果。 改用带类型参数的 Run，判断与提交次序不变。"
+    },
+    "internal/updatecontrol/check.go:*Controller.CurrentCheck": {
+      "digest": "45a091853e2100f448d7cb3627ff4ea37f1a93dad2f5d79782d6315816e0f479",
+      "kind": "execution",
+      "reason": "只比较传入检查是否为已启动的当前检查，不返回检查本身。"
+    },
+    "internal/updatecontrol/check.go:*Controller.RequestCheckCancel": {
+      "digest": "afc3dede937e40da71fc1c2c34dae59b08a6663d81083bd81d4354c60ca47556",
+      "kind": "execution",
+      "reason": "只标记传入检查，停止任务仍由正式取消命令完成。"
+    },
+    "internal/updatecontrol/check.go:*Controller.ReleaseCheck": {
+      "digest": "df022186b45ad96fe544d137716d20b46ecc8b6bf70d83eb54a65779d8484beb",
+      "kind": "execution",
+      "reason": "终态清除执行引用。旧检查的清理不影响新的当前检查。 引用清理由共用的 release 完成。 backend 由检查自己清除。"
+    },
+    "internal/app/update_commands.go:*updateBackend.RecoveryRevealer": {
+      "digest": "5784bc4364085047683bf28c49e4967d4648459ec0e0ba2dbe4d719227e535b3",
+      "kind": "execution",
+      "reason": "只向恢复定位控制器交出定位能力，不含检查能力。"
+    },
+    "internal/app/update_commands.go:updateHost.Transaction": {
+      "digest": "5e4220ef2b5e326365bad18179e2a5f68851edee5e6c5e61a851397d3e19bbd8",
+      "kind": "execution",
+      "reason": "按值返回当前更新事务，供恢复定位核对。"
+    },
+    "internal/app/update_commands.go:updateRun[F, R].Live": {
+      "digest": "16c35b20a999e2c678e9366c2349bc7665457d691f4023871f335535b2173799",
+      "kind": "execution",
+      "reason": "要求原命令上下文有效，且当前任务属于原执行和所绑定的任务槽。"
+    },
+    "internal/app/update_commands.go:updateRun[F, R].Commit": {
+      "digest": "2a8b809fff21ee297d54cb4d658a5423877f1a28b5379c3ad227004c841b67f7",
+      "kind": "execution",
+      "reason": "由应用用原请求的守卫构造提交，经原任务内核发布。提交被拒绝时报告内容错误并返回，控制器不再继续。"
+    },
+    "internal/app/update_commands.go:updateRun[F, R].Report": {
+      "digest": "d071c752d27d5136080f70b63b991be8b88ada203e35c99509a0220bc5f50a78",
+      "kind": "execution",
+      "reason": "只写原执行的返回数据。"
+    },
+    "internal/app/update_commands.go:updateRun[F, R].Fail": {
+      "digest": "40c0fd28132a328b473a808b66965b3faee531ed0aafa56f704e5c23496fde9c",
+      "kind": "execution",
+      "reason": "把控制器给出的失败写入原执行。"
+    },
+    "internal/app/update_recovery_commands.go:updateRevealHost.Start": {
+      "digest": "73c192ee730dfb0aacbdae382edfbb8dca43b694d84211cb2306c9ac662c2a78",
+      "kind": "execution",
+      "reason": "以原执行和父任务在恢复槽启动，采用结算型取消策略，已启动的定位请求在取消后仍如实结算。没有发布函数时只交回错误。"
+    },
+    "internal/updatecontrol/reveal.go:*Reveal.Scope": {
+      "digest": "e39776ae4df39ce7d12f161a15aa8ab70b6b53132eb36f5cda6d17017d03b7ad",
+      "kind": "execution",
+      "reason": "返回请求捕获的 scope，供守卫读取 manager 目标和代次。"
+    },
+    "internal/updatecontrol/reveal.go:*Reveal.TransactionID": {
+      "digest": "e9d08964645b881f5196cb8dd264257efc523f715d8a0055475bce2cb1d07b8b",
+      "kind": "execution",
+      "reason": "返回请求固定的事务 ID，供守卫使用。"
+    },
+    "internal/updatecontrol/reveal.go:*Reveal.Owns": {
+      "digest": "e2889a48c270821f3fb998533d2b2e26116b6926411fbf0ac599f4cf33fa952e",
+      "kind": "execution",
+      "reason": "已启动且代次相同才算原任务。"
+    },
+    "internal/updatecontrol/reveal.go:*Reveal.Fact": {
+      "digest": "2cc96f16a35e77b2e97067271ba5fc37247a321474af357e2d7fa50a09ee59b7",
+      "kind": "execution",
+      "reason": "复制目标、事务和任务代次标量，不含文件位置能力。"
+    },
+    "internal/updatecontrol/reveal.go:*RevealController.PrepareReveal": {
+      "digest": "63909486dee69008d5fc8f061db628207e87f0afa703f2e3708631115b0a57dc",
+      "kind": "execution",
+      "reason": "固定 manager、scope、backend、令牌、下一代次和当前事务，核对定位执行器目标。不读取恢复文件，不启动任务。 backend 改由请求自己固定，核对不变。"
+    },
+    "internal/updatecontrol/reveal.go:*RevealController.ValidReveal": {
+      "digest": "ad5ea25f9bcfffe0aa128347c86c3f5daa23457c9a5e59a457faec0288815b84",
+      "kind": "execution",
+      "reason": "在共用的 binding 核对之外，要求当前事务与原事务完全相同。 backend 身份也在此比较。"
+    },
+    "internal/updatecontrol/reveal.go:*RevealController.ApplyReveal": {
+      "digest": "6b1013b20dcc6ba7c9e800a2109bc6e62c0569a9ff2c3414da9653bce951d1a3",
+      "kind": "execution",
+      "reason": "重复启动或已失效时拒绝。工作在绑定的 scope 内进行，期限 15 秒，先核对保留的工具再请求系统定位。矛盾的接收结果和缺少进程身份都按失败处理。 backend 改由请求自己保存，工作内容不变。"
+    },
+    "internal/updatecontrol/reveal.go:*RevealController.publish": {
+      "digest": "6be3772161d41850c683612ec0c406e2c9743c0f9c58bc28f30c35f60ade24e6",
+      "kind": "execution",
+      "reason": "先核对原任务和原目标。只有实际启动才提交 started 或 accepted，未启动时仅返回数据。取消不另报失败，提交被拒绝即停止。"
+    },
+    "internal/updatecontrol/reveal.go:*RevealController.ReleaseReveal": {
+      "digest": "ac24bd1f1727ab05ce3a1ca3b2723541a831800378b2ff26000cd5e25f809c33",
+      "kind": "execution",
+      "reason": "终态清除执行引用。旧请求的清理不影响新的当前请求。 backend 由请求自己清除。"
+    },
+    "internal/updatecontrol/task.go:bind": {
+      "digest": "65eece99f658d49c7964936a93687cfdf4fa2688ead3b4db9d702c5fd1946982",
+      "kind": "execution",
+      "reason": "捕获当前 manager 的 scope，按值固定令牌和下一代次。不启动任务。"
+    },
+    "internal/updatecontrol/task.go:*binding.valid": {
+      "digest": "a64935a6b446731f6b67d6fa4b609c3b91466548b10e4481231f01f549198e4e",
+      "kind": "execution",
+      "reason": "核对关闭状态、manager 和 scope。启动前另比较空闲、令牌和下一代次，启动后要求仍为当前任务且代次相同。安装不使用 backend，因此 backend 身份由检查和恢复定位各自比较。"
+    },
+    "internal/updatecontrol/task.go:*binding.owns": {
+      "digest": "90cbc66e0d8e2224c4e56b084f33486d268c4d954f8a5c0c8774c9496f1092d1",
+      "kind": "execution",
+      "reason": "已启动且代次相同才成立。"
+    },
+    "internal/updatecontrol/task.go:*binding.release": {
+      "digest": "7dea55958b9a6bfbe36caa6e466f30693d7629dbff816cc6f089da4d2f79781c",
+      "kind": "execution",
+      "reason": "清空 manager 和 scope，此后核对必定失败。backend 由使用它的任务自行清除。"
+    },
+    "internal/app/update_commands.go:updateHost.Workspace": {
+      "digest": "8547e567578eca322d96d7e999bc40fea9c94676e35dd546f8d878dcf41ac2a6",
+      "kind": "execution",
+      "reason": "返回工作区运行时与存储组成的可比较身份。不存在、已阻止或没有存储时报告不可用。不向控制器提供工作区内容。"
+    },
+    "internal/app/update_install_commands.go:updateInstallAdmission.Live": {
+      "digest": "9aed1b3057163beb7b3cc7c0486579e1080ae34c62346219d2d7a1046c0c1e7a",
+      "kind": "execution",
+      "reason": "要求原命令上下文有效，此时任务尚未创建。"
+    },
+    "internal/app/update_install_commands.go:updateInstallAdmission.Commit": {
+      "digest": "e9f6f46200ffa42061f169ba299461fd894efbc6f2b9e5433c657d31f5fcd82d",
+      "kind": "execution",
+      "reason": "任务创建前的提交。存在活动任务或原目标已变化时拒绝，否则直接提交到原执行，状态令牌在发布后取得。"
+    },
+    "internal/app/update_install_commands.go:updateInstallAdmission.Report": {
+      "digest": "a6391e4447f3b9d71272eae7cd922b69397098e9fdc47ccf5a1697fde13cc38d",
+      "kind": "execution",
+      "reason": "只写原执行的返回数据，在提交内调用。"
+    },
+    "internal/app/update_install_commands.go:updateInstallAdmission.Fail": {
+      "digest": "983440013d2bba65d43022704b50f8ea8ee8283f655d297fdc46fd2f3c6c9ed8",
+      "kind": "execution",
+      "reason": "保存现场失败时把错误写入更新槽和原执行，此时没有任务可以结算。"
+    },
+    "internal/app/update_install_commands.go:updateInstallHost.Checkpoint": {
+      "digest": "35a9869a02eae76ddbc09c632a89221954fc77f853eee10adddee2eb4e3ac228",
+      "kind": "execution",
+      "reason": "同步保存工作区，沿用原检查点实现。"
+    },
+    "internal/app/update_install_commands.go:updateInstallHost.Snapshot": {
+      "digest": "a0b4c26d5f4abf5c95f706c0b480209d017b1c717f59ad308cb20d3a6b1e39b6",
+      "kind": "execution",
+      "reason": "收集更新前的状态文件并计算快照标识，失败时不返回部分文件。"
+    },
+    "internal/app/update_install_commands.go:updateInstallHost.Start": {
+      "digest": "95ded597bfbaba72cff290e77824c14633525c081831f0de0425c7116cc173b0",
+      "kind": "execution",
+      "reason": "设置安装标志，以原执行和父任务在更新槽启动，采用结算型取消策略，已发生的替换在取消后仍如实结算。"
+    },
+    "internal/app/update_install_commands.go:updateInstallHost.Settled": {
+      "digest": "a579a5192a3e51ef1bcef907af2b22451a39d340a44445183afbaf126bde3de6",
+      "kind": "execution",
+      "reason": "在安装的终态发布中写当前事务、安装标志、已交付的事务和任务结果。安全取消、失败和完成互斥，其他情况保留任务原结果。"
+    },
+    "internal/updatecontrol/check.go:*Controller.CancelRequested": {
+      "digest": "aded101374a4150fd29006d7626e0e1a75299c4f7c9613eaf00c19a2261be8f9",
+      "kind": "execution",
+      "reason": "只读返回占用更新槽的任务是否已请求取消，安装优先，没有任务时为否。"
+    },
+    "internal/updatecontrol/check.go:*Controller.holdsOffer": {
+      "digest": "08711616ecde14ffe3ca809680d9f68d0058e83a5027634a55e997ed2c56d14e",
+      "kind": "execution",
+      "reason": "同时比较候选身份与版本号，空候选返回否。"
+    },
+    "internal/updatecontrol/check.go:*Controller.installableOffer": {
+      "digest": "b8fa7c039be773caad3bb797787e69703fd88e9a7b93ebc3d09a4e0fdb0e369c",
+      "kind": "execution",
+      "reason": "候选须为当前版本、带安装能力且版本格式有效，否则不返回。仅包内可用。"
+    },
+    "internal/updatecontrol/check.go:*Controller.rejectLocalOffer": {
+      "digest": "15ad0d89add87ea89291c8619b5f3f653d0ef33293a70a067fba694350a2da88",
+      "kind": "execution",
+      "reason": "记录本地拒绝、清除候选并递增版本。只在安装作废本地候选的提交内执行。"
+    },
+    "internal/updatecontrol/check.go:*Controller.retireOffer": {
+      "digest": "2855968714113829855d994b2596cd9db767d52998e8d222a3a6ffdc46953d7c",
+      "kind": "execution",
+      "reason": "只移除传入的原候选并递增版本，新候选不受影响。只在安装结算时执行。"
+    },
+    "internal/updatecontrol/install.go:*Controller.PrepareInstall": {
+      "digest": "5ee2854d59ad92c2aa99074bc01e4dad375abdda0d9c40e54e2f98ae5b11c465",
+      "kind": "execution",
+      "reason": "固定 manager、scope、令牌、下一代次、当前事务、候选和工作区身份，核对状态目录与候选。不保存、不下载。"
+    },
+    "internal/updatecontrol/install.go:*Controller.ValidInstall": {
+      "digest": "ad3078df80ed027fa5b0c362968473c5385967d8456a7af5120102e1b4b0fabc",
+      "kind": "execution",
+      "reason": "每次核对事务、候选、可用的原工作区，以及 manager、scope 和代次。启动后要求仍为当前安装。"
+    },
+    "internal/updatecontrol/install.go:*Controller.ApplyInstall": {
+      "digest": "382568b9927b0e81a6ecb429aa99521ba6cb87c13b7e5ff58817be70bf02e291",
+      "kind": "execution",
+      "reason": "重复启动、执行失效或目标变化时拒绝。先保存工作区并提交，再收集快照并提交，两步都成功才启动任务。未安全结算的取消按失败返回。"
+    },
+    "internal/updatecontrol/install.go:runInstall": {
+      "digest": "1c78fde16bdfabbab7bf14d5fb872521c8db9d88b49ee29e46ec3600c17067a5",
+      "kind": "execution",
+      "reason": "唯一可以准备事务并替换或暂存应用的函数，在绑定的 scope 内运行，期限 5 分钟。候选复核通过后才进入事务。结束时重新读取日志，不以内存状态代替。"
+    },
+    "internal/updatecontrol/install.go:*Controller.commit": {
+      "digest": "d1e91c6aee134da47cb335f4b7ee3bc00b508157d1ba5b8b1385ddc3cc78df7d",
+      "kind": "execution",
+      "reason": "每个阶段在一次提交内更新安装事实和返回数据，终态结算也在同一次提交内。"
+    },
+    "internal/updatecontrol/install.go:*Controller.publishInstall": {
+      "digest": "fcea7ccfff6791f52f407129893df261921581be59d62fce9f8828f29a05146f",
+      "kind": "execution",
+      "reason": "先核对原任务和原目标，再按实际发生的次序发布准备、启动、验证或还原以及终态。任一提交被拒绝即停止。本地候选未进入事务就失败时单独发布作废。"
+    },
+    "internal/updatecontrol/install.go:*Controller.settle": {
+      "digest": "3fed54f9abc73ddb586865ad693e32b1cfbd95684caffb87f17c90cf3c7113a2",
+      "kind": "execution",
+      "reason": "选取实际读到、最后保存或已准备的事务，记录下载数字，安装或暂存完成时移除原候选，再把结果交给应用。"
+    },
+    "internal/updatecontrol/install.go:*Controller.CurrentInstall": {
+      "digest": "3935ce5d316b3d63b3c3b75fc62175200adf5752f8a61635f3cff1594f4220c1",
+      "kind": "execution",
+      "reason": "只读比较是否为已启动的当前安装，空值返回否。"
+    },
+    "internal/updatecontrol/install.go:*Controller.Progress": {
+      "digest": "32ad6b12a7bda7b195e2aa9a8ca821b32bda0ea6bdc80dd8ff4be7f83abff859",
+      "kind": "execution",
+      "reason": "返回当前安装的进度，没有安装时返回上一次的数字。只读。"
+    },
+    "internal/updatecontrol/install.go:*Controller.RequestInstallCancel": {
+      "digest": "1026648f7db139adf7dab236189af07a81d555b823fedf6652a9b5e0757ca1de",
+      "kind": "execution",
+      "reason": "只标记取消请求和请求 ID，取消由应用随后执行。"
+    },
+    "internal/updatecontrol/install.go:*Controller.ReleaseInstall": {
+      "digest": "dab1f0c703d3fa408ca1b6f3b29f9fb7f91eadcf275978fcb53670c223ce10b8",
+      "kind": "execution",
+      "reason": "终态清除执行引用。旧安装的清理不影响新的当前安装。返回它是否为该 manager 的当前安装。"
+    },
+    "internal/updatecontrol/install.go:*Install.Fact": {
+      "digest": "94704a643b177732abb492805f6c76f771c75ec6cc5e9c95d2e271d606e6112e",
+      "kind": "execution",
+      "reason": "按值返回安装事实，不含能力。"
+    },
+    "internal/updatecontrol/install.go:*Install.LockProgress": {
+      "digest": "d70c4e1317fe6cbf4d3045837c2f19aec8305f8f5ddbc90483fa9e24ccdf5d71",
+      "kind": "execution",
+      "reason": "取得进度短锁，使取消核对与下载完成互斥。已释放的安装返回空操作。"
+    },
+    "internal/updatecontrol/install.go:*Install.Owns": {
+      "digest": "c0161f76ed6527cf3e5495c2e6cd36abd2e8fe02348cdd0363dd8192a896c26f",
+      "kind": "execution",
+      "reason": "已启动且代次相同才算原任务。"
+    },
+    "internal/updatecontrol/install.go:*Install.Scope": {
+      "digest": "5c103bc609b3fec2eb2b77969c4a0175fef737793a5bfd9b1b0be5d8d9456a04",
+      "kind": "execution",
+      "reason": "返回安装捕获的 scope，供守卫和取消核对目标。"
+    },
+    "internal/updatecontrol/install.go:*progress.report": {
+      "digest": "03864ec4a571f038d455456a6fefa8b0f6f86988cfe313790e1493e3516235d1",
+      "kind": "execution",
+      "reason": "工作协程只在短锁内写两个原子数，没有 IO 和发布。"
+    },
+    "internal/updatecontrol/install.go:*progress.values": {
+      "digest": "8f06a081f7bc01ed32b61466b210b46a25b63e29d2f57c188a0a7b0e5c049195",
+      "kind": "execution",
+      "reason": "只读原子数。"
+    },
+    "internal/updatecontrol/install.go:Settlement.Transaction": {
+      "digest": "8860f1e1b085cc6228514bb90df8596f53514915c054c0f2dd05d2d91199d4d0",
+      "kind": "execution",
+      "reason": "按值返回应当显示的事务，没有读到时说明未知。"
+    },
+    "internal/updatecontrol/install.go:Settlement.Staged": {
+      "digest": "6e48be518c43c5ad1d372067bfb6e49ece632ee43dd05934d93a9405a2d5f77e",
+      "kind": "execution",
+      "reason": "只读返回是否已暂存，等待退出后替换。"
+    },
+    "internal/updatecontrol/install.go:Settlement.Completed": {
+      "digest": "1c641f12eeb794bd3facd6c23ba75cd6c9d8fba44a2eaca46daac6698718ad5a",
+      "kind": "execution",
+      "reason": "只读返回是否已安装或暂存。"
+    },
+    "internal/updatecontrol/install.go:Settlement.Canceled": {
+      "digest": "34dc5f0e061c4ada6e9fbbcd5a869934a24b8b56abcdeaf19eb71533062e29d5",
+      "kind": "execution",
+      "reason": "只读返回是否安全取消。"
+    },
+    "internal/updatecontrol/install.go:Settlement.Err": {
+      "digest": "3616c15cba0f56153f8d72a058854ea6f7a0632bc7c4c38efb276add7f1287d7",
+      "kind": "execution",
+      "reason": "只读返回安装错误。"
+    },
+    "internal/updatecontrol/install.go:installOutcome.safelyCanceled": {
+      "digest": "ee92c7e8117fbfd227a62007b7e08eeab5a2dc1fb737e95a84bfdb65af8b99e7",
+      "kind": "execution",
+      "reason": "只有取消错误、日志可读，并且未启动或已确认原应用且终态已保存，才算安全取消。"
+    },
+    "internal/app/avatars.go:*App.avatarProjection": {
+      "kind": "execution",
+      "digest": "6c4a8224f40949fd7aabfeb2d2593e14bf0ab2441c00f3438eb744798293bdfb",
+      "reason": "传入当前主题的分支图配色派生的缩写头像颜色，仍只读取已完成的图片。"
+    },
     "internal/app/detail_host.go:*page.commitBodyMatches": {
       "kind": "execution",
       "digest": "1350eb253609eb96e3e789866713b5c853ee582e89db2b9d97d0e0670cdd1f56",
@@ -14560,6 +14920,16 @@
       "kind": "component",
       "digest": "7abde90d169bc3a1799461975786585b11076550b52f5bef5693b4292844f658",
       "reason": "检查本帧投影的字段是否有错误，只读，不做校验。"
+    },
+    "internal/detailui/runtime.go:*Runtime.identity": {
+      "kind": "component",
+      "digest": "f78ef34635a53e99372070fd5675b7b93923211ebdd9be685294c4c250ead97b",
+      "reason": "绘制一位作者或提交者的头像、姓名和时间，右键菜单按打开时的帧与令牌回报原角色的动作键，不持有仓库或剪贴板。"
+    },
+    "internal/detailui/runtime.go:*Runtime.parentLinks": {
+      "kind": "component",
+      "digest": "123c080873b0d638b1274f29c4696d0a1b7334d0fad1383ab6351a9b3740be6a",
+      "reason": "绘制父提交链接，点击与右键均回报原快照的控件键，禁用态不派发。"
     },
     "internal/filetreeui/view.go:*pane.statsWidth": {
       "kind": "component",
@@ -14641,10 +15011,20 @@
       "digest": "cde9f36411214def1c523705e3cd70526dba53fe8c0bbc9d6265891b0b016839",
       "reason": "把筛选字段映射为显示名称。"
     },
+    "internal/shellui/runtime.go:*Runtime.repositoryMenu": {
+      "kind": "component",
+      "digest": "c96faea6fab80d83318ac0e31bc8b99d318ed3b70dc4f93ef5f51aed7d7b1912",
+      "reason": "关闭右键点到的仓库，按菜单打开时的场景与令牌报告该仓库的 repo.close 键，过期菜单由宿主拒绝。"
+    },
     "internal/viewui/avatar.go:Avatars.Draw": {
       "kind": "component",
       "digest": "ffe3510bc05acb54756b2e46ca189d75239c107de20f19e64c00cecd61b93489",
       "reason": "绘制已读取的图片或首字母，不接收点击，不发起读取。 缩写头像使用投影的底色和文字色，不再使用固定颜色。 下移半点与旁边的文字对齐。 24 点以上的头像使用较大的圆角。"
+    },
+    "internal/viewui/avatar.go:Avatars.color": {
+      "kind": "component",
+      "digest": "596f1bcb0f677646c5ec539eef5fd546f35d980e46b8668728d222412521d3ac",
+      "reason": "按姓名从投影的五组颜色中稳定选取，纯计算。"
     },
     "internal/viewui/avatar.go:avatarLetter": {
       "kind": "component",
@@ -14656,6 +15036,11 @@
       "digest": "f7d1eb4f165eb4eadb76c2d3508005ce538aff79be3fc369ba5a0d6735503239",
       "reason": "按给定前后长度截取命中片段并换算范围，只处理文字。"
     },
+    "internal/viewui/highlight.go:SplitSpans": {
+      "kind": "component",
+      "digest": "4c6a11ba1e4e58ec465aaa79f36c79effcfa1483febdc987a02ddba3c6e8bb19",
+      "reason": "按字节位置切分文字片段并保留标记，只处理传入的值。"
+    },
     "internal/viewui/mode_switch.go:ModeSwitch": {
       "kind": "component",
       "digest": "4e7f4733918621f8ba90bc5f916482773f87b282f8a8917eb3f8d04b60820a83",
@@ -14665,36 +15050,6 @@
       "kind": "component",
       "digest": "40f658fa20ffbdf054357204f57146a322cf5ac43833ba58e24de9f6d5a6d0b3",
       "reason": "返回固定大小的居中格，不含交互。"
-    },
-    "internal/app/avatars.go:*App.avatarProjection": {
-      "kind": "execution",
-      "digest": "6c4a8224f40949fd7aabfeb2d2593e14bf0ab2441c00f3438eb744798293bdfb",
-      "reason": "传入当前主题的分支图配色派生的缩写头像颜色，仍只读取已完成的图片。"
-    },
-    "internal/viewui/avatar.go:Avatars.color": {
-      "kind": "component",
-      "digest": "596f1bcb0f677646c5ec539eef5fd546f35d980e46b8668728d222412521d3ac",
-      "reason": "按姓名从投影的五组颜色中稳定选取，纯计算。"
-    },
-    "internal/shellui/runtime.go:*Runtime.repositoryMenu": {
-      "kind": "component",
-      "digest": "c96faea6fab80d83318ac0e31bc8b99d318ed3b70dc4f93ef5f51aed7d7b1912",
-      "reason": "关闭右键点到的仓库，按菜单打开时的场景与令牌报告该仓库的 repo.close 键，过期菜单由宿主拒绝。"
-    },
-    "internal/detailui/runtime.go:*Runtime.identity": {
-      "kind": "component",
-      "digest": "f78ef34635a53e99372070fd5675b7b93923211ebdd9be685294c4c250ead97b",
-      "reason": "绘制一位作者或提交者的头像、姓名和时间，右键菜单按打开时的帧与令牌回报原角色的动作键，不持有仓库或剪贴板。"
-    },
-    "internal/detailui/runtime.go:*Runtime.parentLinks": {
-      "kind": "component",
-      "digest": "123c080873b0d638b1274f29c4696d0a1b7334d0fad1383ab6351a9b3740be6a",
-      "reason": "绘制父提交链接，点击与右键均回报原快照的控件键，禁用态不派发。"
-    },
-    "internal/viewui/highlight.go:SplitSpans": {
-      "kind": "component",
-      "digest": "4c6a11ba1e4e58ec465aaa79f36c79effcfa1483febdc987a02ddba3c6e8bb19",
-      "reason": "按字节位置切分文字片段并保留标记，只处理传入的值。"
     }
   },
   "commands": {

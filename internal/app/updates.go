@@ -6,42 +6,36 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
-	"sync/atomic"
 
 	"github.com/egoist/mygo"
 	"xggit/internal/buildinfo"
 	"xggit/internal/collaboration"
 	"xggit/internal/selfupdate"
 	"xggit/internal/updatecheck"
+	"xggit/internal/updatecontrol"
 	"xggit/internal/updateexec"
 )
 
 type updateState struct {
-	localRejected          bool
-	checks                 updatecheck.Schedule
-	currentRecovery        *updateRecoveryIntent
-	revealJob              job
-	backend                *updateBackend
-	currentCheck           *updateCheckIntent
-	currentInstall         *updateInstallIntent
-	installationProgress   *updateDownloadProgress
-	offerVersion           uint64
-	open                   bool
-	panelSession           uint64
-	actionErrorSession     uint64
-	actionError            string
-	job                    job
-	manager                *selfupdate.Manager
-	unavailable            string
-	candidate              *updateOffer
-	stagedHere             string // transaction handed to MyGo by this process
-	transaction            selfupdate.Transaction
-	installing             bool
-	checked, healthChecked bool
-	health                 *updateHealthLifetime
-	healthGeneration       uint64
-	healthError            string
-	downloaded, total      atomic.Int64
+	checks             updatecheck.Schedule
+	revealControl      updatecontrol.RevealController
+	revealJob          job
+	backend            *updateBackend
+	checkControl       updatecontrol.Controller
+	open               bool
+	panelSession       uint64
+	actionErrorSession uint64
+	actionError        string
+	job                job
+	manager            *selfupdate.Manager
+	unavailable        string
+	stagedHere         string // transaction handed to MyGo by this process
+	transaction        selfupdate.Transaction
+	installing         bool
+	healthChecked      bool
+	health             *updateHealthLifetime
+	healthGeneration   uint64
+	healthError        string
 }
 
 func (u *updateState) swapArmed() bool {
@@ -87,7 +81,7 @@ func (a *App) updateCommandDisabled(id string) string {
 			return a.tr("缺少原更新执行及任务合同")
 		}
 
-		done, total := a.updateProgressValues()
+		done, total := u.checkControl.Progress()
 		if u.installing && total > 0 && done >= total {
 			return a.tr("正在校验并安装，请稍候…")
 		}
@@ -126,7 +120,7 @@ func (a *App) updateCommandDisabled(id string) string {
 	if buildinfo.Feed == "" || buildinfo.PublicKey == "" {
 		return a.tr("此构建尚未配置更新源")
 	}
-	if id == "updates.install" && u.candidate == nil {
+	if _, ok := u.checkControl.Available(); id == "updates.install" && !ok {
 		return a.tr("请先检查可用更新")
 	}
 	if id == "updates.install" && (a.resume == nil || a.resume.blocked || a.resume.store == nil) {

@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"os"
+	"slices"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -13,6 +14,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"xggit/internal/selfupdate"
+	"xggit/internal/updatecontrol"
 	"xggit/internal/updateexec"
 )
 
@@ -72,7 +74,7 @@ func TestUpdateRecoveryPublishesOriginalRetainedToolAndRequest(t *testing.T) {
 	}
 	awaitDiagnosticOwner(t, q)()
 	got := mustUICommandResult(t, a, r.RequestID)
-	fact, ok := got.Data.(commandKernelRecovery)
+	fact, ok := got.Data.(updatecontrol.RevealFact)
 	location, err := m.CaptureRecovery(tx)
 	expected := location.Metadata()
 	if got.Status != "completed" || !ok || err != nil || !fact.Started || !fact.Accepted || fact.ProcessID != 234 || fact.TransactionID != tx.ID || fact.Target != expected.Target || fact.Path != expected.Path || fact.SHA256 != expected.SHA256 || fact.Bytes != expected.Bytes || fact.TaskGeneration == 0 || len(presentationFacts(got, "update.recovery.reveal.accepted")) != 1 || called.Load() != 1 {
@@ -83,12 +85,44 @@ func TestUpdateRecoveryPublishesOriginalRetainedToolAndRequest(t *testing.T) {
 	if presentationFacts(mustUICommandResult(t, a, r.RequestID), "update.recovery.reveal.accepted")[0].After.Recovery.Path != expected.Path {
 		t.Fatal("receipt projection leaked writable target")
 	}
-	if a.updates.currentRecovery != nil || a.updates.revealJob.busy || a.updateUIState().RecoveryRevealing || a.commands.executions[r.RequestID].auxiliary.updateRecovery != nil {
+	if a.updates.revealControl != (updatecontrol.RevealController{}) || a.updates.revealJob.busy || a.updateUIState().RecoveryRevealing || a.commands.executions[r.RequestID].auxiliary.updateRecovery != nil {
 		t.Fatal("terminal retained recovery authority")
 	}
 	actual, err := m.Load()
 	if err != nil || actual != tx {
 		t.Fatal("reveal changed journal", actual, err)
+	}
+}
+
+func TestUpdateRecoveryPublicationIsBoundToItsTask(t *testing.T) {
+	a, m, q, _ := installedRecoveryFixture(t)
+	r := a.ExecuteUICommand(a.pageCommandRequest("updates.recovery.reveal", `{}`))
+	if r.Status != "accepted" {
+		t.Fatal(r.Status, r.Error)
+	}
+	slot := &a.updates.revealJob
+	e := a.commands.executions[r.RequestID]
+	v := e.auxiliary.updateRecovery
+	want := []commandKernelRequestFence{
+		{Lane: "update-recovery:" + a.updates.transaction.ID, Generation: slot.seq},
+		{Lane: "update-manager:" + m.Metadata().Target, Generation: m.Metadata().Generation},
+	}
+	if got := a.updateRecoveryTaskGuard(v, slot, slot.seq).Requests; !slices.Equal(got, want) {
+		t.Fatal("reveal guard lost a fence", got)
+	}
+	prior := a.commands.activeTask
+	a.commands.activeTask = &uiCommandTask{slot: slot, generation: slot.seq, execution: e}
+	run := func(e *uiCommandExecution, slot *job) bool {
+		return updateRun[updatecontrol.RevealFact, updatecontrol.RevealFact]{updateHost: updateHost{a, slot}, e: e}.Live()
+	}
+	own, otherSlot, otherExecution := run(e, slot), run(e, &a.updates.job), run(&uiCommandExecution{kernel: e.kernel}, slot)
+	a.commands.activeTask = prior
+	if !own || otherSlot || otherExecution {
+		t.Fatal("update run accepted another task", own, otherSlot, otherExecution)
+	}
+	awaitDiagnosticOwner(t, q)()
+	if got := mustUICommandResult(t, a, r.RequestID); got.Status != "completed" {
+		t.Fatal(got.Status, got.Error)
 	}
 }
 
@@ -296,7 +330,7 @@ func TestUpdateRecoveryRejectsMissingContractsAndRestorationDoesNotReplay(t *tes
 		b.resume.panels = &saved.Panels
 		b.restorePanels()
 		b.UIState()
-		if b.updates.revealJob.busy || b.updates.currentRecovery != nil || b.updateUIState().RecoveryRevealing || b.updateUIState().RecoveryError != "" || !b.updates.open || len(b.commands.executions) != 0 || b.settingsDraft.GitExecutable != "unsubmitted recovery draft" || called.Load() != before {
+		if b.updates.revealJob.busy || b.updates.revealControl != (updatecontrol.RevealController{}) || b.updateUIState().RecoveryRevealing || b.updateUIState().RecoveryError != "" || !b.updates.open || len(b.commands.executions) != 0 || b.settingsDraft.GitExecutable != "unsubmitted recovery draft" || called.Load() != before {
 			t.Fatal("restoration replayed reveal or submitted input")
 		}
 	}

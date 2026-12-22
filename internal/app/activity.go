@@ -150,7 +150,7 @@ func (a *App) activityHasUpdate() bool {
 	if u.transaction.Phase == "installed" || u.swapArmed() {
 		return !u.transaction.MatchesRunning(buildinfo.Version, buildinfo.Build)
 	}
-	if u.candidate != nil && u.candidate.Build != "" {
+	if offer, ok := u.checkControl.Available(); ok && offer.Build != "" {
 		return true
 	}
 	version := a.updateAvailableVersion()

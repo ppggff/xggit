@@ -997,12 +997,26 @@ func TestUpdateCapabilitiesCannotEnterUIStateHelpersOrRestoration(t *testing.T) 
 	for _, body := range []string{
 		`func helper(){f:=a.updates.manager.Capture;_ = f}`,
 		`func helper(){f:=a.resolveUpdateCheck;_ = f}`,
-		`func helper(){ f:=func(){a.publishUpdateCheck(e,v,nil,nil)};_ = f}`,
+		`func helper(){ f:=func(){a.updates.checkControl.ApplyCheck(h,v)};_ = f}`,
 		`func restorePanels(){_ = a.applyUpdateCheck}`,
 		`func view(c *u.Context){_ = a.updates.backend}`,
-		`func view(c *u.Context){_ = a.updates.currentCheck}`,
-		`type Alias = updateCheckIntent`,
-		`type Projection map[string]*updateOffer`,
+		`func view(c *u.Context){_ = a.updates.checkControl.CurrentCheck(v)}`,
+		`type Alias = control.Check`,
+		`type Projection map[string]*control.Offer`,
+		`type Projection struct{ control.Controller }`,
+		`type Projection struct{ Run func()control.Run }`,
+		`type Alias = updateCheckHost`,
+		`type Projection struct{ updateHost }`,
+		`var leaked control.Controller`,
+		`func helper(){a.updates.checkControl = control.Controller{}}`,
+		`func helper(){f:=a.updates.checkControl.PrepareCheck;_ = f}`,
+		`func helper(){a.updates.checkControl.RequestCheckCancel(v)}`,
+		`func helper(){a.updates.checkControl.ReleaseCheck(v)}`,
+		`func helper(){a.updates.checkControl.ReleaseInstall(v, m)}`,
+		`func helper(){a.updates.checkControl.RequestInstallCancel(v, "")}`,
+		`func view(c *u.Context){_, _ = a.updates.checkControl.PrepareInstall(h, "", "")}`,
+		`func view(c *u.Context){a.updates.checkControl.ApplyInstall(h, r, v)}`,
+		`func restorePanels(){_ = updateHost{a}}`,
 		`type Projection struct{ Build func()*updateBackend }`,
 		`func helper(){f:=scope.Bind;_ = f}`,
 		`func view(c *u.Context){_ = exec.NewNative}`,
@@ -1019,7 +1033,7 @@ func TestUpdateCapabilitiesCannotEnterUIStateHelpersOrRestoration(t *testing.T) 
 		root := t.TempDir()
 		// Imports belong before fixture declarations in valid Go source.
 		source := fixture + "\n" + body
-		source = strings.Replace(source, "package app", "package app\nimport exec \"xggit/internal/updateexec\"\nimport store \"xggit/internal/selfupdate\"", 1)
+		source = strings.Replace(source, "package app", "package app\nimport exec \"xggit/internal/updateexec\"\nimport store \"xggit/internal/selfupdate\"\nimport control \"xggit/internal/updatecontrol\"", 1)
 		writeSource(t, root, "view.go", source)
 		r, err := Scan(root)
 		if err != nil {
@@ -1129,17 +1143,15 @@ func TestReadSchedulerCannotCastAliasOrCaptureTransactionPolicy(t *testing.T) {
 
 func TestUpdateInstallationCannotLeakToUIHelpersSnapshotsOrOldExecution(t *testing.T) {
 	for _, body := range []string{
-		`func view(c *u.Context){_ = a.updates.currentInstall}`,
+		`func view(c *u.Context){_ = a.updates.checkControl.CurrentInstall(v)}`,
 		`func helper(){f:=a.applyUpdateInstall;_ = f}`,
-		`func helper(){_ = func(){a.finishUpdateInstall(e,v,result)}}`,
+		`func helper(){_ = func(){updateInstallHost{h,e,v}.Start(work)}}`,
 		`func restorePanels(){_ = a.captureUpdateStateFiles}`,
-		`type Alias = updateInstallIntent`,
-		`type Projection map[string]*updateDownloadProgress`,
-		`type Projection struct{ Result func()updateInstallCompletion }`,
-		`var leaked *updateInstallIntent`,
+		`type Alias = control.Install`, `type Alias = updateInstallHost`,
+		`type Projection map[string]*control.Install`,
+		`type Projection struct{ Result func()updateInstallAdmission }`,
+		`var leaked *control.Install`,
 		`var leaked = a.resolveUpdateInstall`,
-		`type commandKernelInstallation struct{ Run func() }`,
-		`type commandKernelUpdate struct{ Offers []string }`,
 		`type UIUpdateState struct{ Values map[string]string }`,
 		`func (a *App) installUpdate(){}`,
 		`func helper(){a.applyUpdateCancellation(tx)}`,
@@ -1148,7 +1160,8 @@ func TestUpdateInstallationCannotLeakToUIHelpersSnapshotsOrOldExecution(t *testi
 		`func (a *App) applyUICommand(id string){switch id{case "updates.install":helper()}}`,
 	} {
 		root := t.TempDir()
-		writeSource(t, root, "update_install_commands.go", fixture+"\n"+body)
+		source := strings.Replace(fixture, "package app", "package app\nimport control \"xggit/internal/updatecontrol\"", 1)
+		writeSource(t, root, "update_install_commands.go", source+"\n"+body)
 		r, err := Scan(root)
 		if err != nil {
 			t.Fatal(err)
@@ -1167,7 +1180,7 @@ func TestInstallTaskCannotDropItsSettlementOrCaptureScheduler(t *testing.T) {
 		`runner:=a.runTask;runner(j,"","install",resources,settleCanceledTransaction,work)`,
 	} {
 		root := t.TempDir()
-		writeSource(t, root, "update_install_commands.go", fixture+"\nfunc (a *App) applyUpdateInstall(){"+body+"}")
+		writeSource(t, root, "update_install_commands.go", fixture+"\nfunc (h updateInstallHost) Start(){"+body+"}")
 		r, err := Scan(root)
 		if err != nil {
 			t.Fatal(err)
@@ -1235,7 +1248,7 @@ func TestRecoveryRevealCannotLeakAuthorityOrReenterOldExecution(t *testing.T) {
 	for _, body := range []string{
 		`func view(c *u.Context){_ = a.resolveUpdateRecovery}`,
 		`func helper(){_ = func(){a.applyUpdateRecovery(e,v)}}`,
-		`func helper(){_ = a.updates.currentRecovery}`,
+		`func helper(){_ = a.updates.revealControl}`,
 		`func helper(){_ = a.updates.backend.revealer}`,
 		`func helper(){_ = manager.CaptureRecovery}`,
 		`func restorePanels(){_ = a.resolveUpdateRecovery}`,
@@ -1244,17 +1257,17 @@ func TestRecoveryRevealCannotLeakAuthorityOrReenterOldExecution(t *testing.T) {
 		`func helper(){a.revealUpdateRecovery()}`,
 		`func (a *App) updateRecoveryAvailable(){}`,
 		`func (a *App) applyUICommand(id string){switch id{case "updates.recovery.reveal":helper()}}`,
-		`type Alias = updateRecoveryIntent`,
-		`type Projection struct{Recovery *updateRecoveryIntent}`,
-		`type Projection map[string]updateRecoveryIntent`,
+		`type Alias = control.Reveal`, `type Alias = updateRevealHost`,
+		`type Projection struct{Recovery *control.Reveal}`,
+		`type Projection map[string]control.RevealController`,
 		`type Projection struct{Location store.RecoveryLocation}`,
 		`type Projection struct{Port exec.Revealer}`,
-		`var shared *updateRecoveryIntent`,
+		`var shared *control.Reveal`,
 		`var send = a.applyUpdateRecovery`,
 		`func (a *App) applyUpdateRecovery(c *u.Context){_ = scope.Bind}`,
 	} {
 		root := t.TempDir()
-		source := strings.Replace(fixture, "package app", "package app\nimport store \"xggit/internal/selfupdate\"\nimport exec \"xggit/internal/updateexec\"", 1)
+		source := strings.Replace(fixture, "package app", "package app\nimport store \"xggit/internal/selfupdate\"\nimport exec \"xggit/internal/updateexec\"\nimport control \"xggit/internal/updatecontrol\"", 1)
 		writeSource(t, root, "update_recovery_commands.go", source+"\n"+body)
 		r, err := Scan(root)
 		if err != nil {
@@ -1274,7 +1287,7 @@ func TestRecoveryRevealTaskCannotHideOrDropActualSettlement(t *testing.T) {
 		`runner:=a.runTask;runner(j,"","reveal",resources,settleCanceledTransaction,work)`,
 	} {
 		root := t.TempDir()
-		writeSource(t, root, "update_recovery_commands.go", fixture+"\nfunc (a *App) applyUpdateRecovery(){"+body+"}")
+		writeSource(t, root, "update_recovery_commands.go", fixture+"\nfunc (h updateRevealHost) Start(){"+body+"}")
 		r, err := Scan(root)
 		if err != nil {
 			t.Fatal(err)
@@ -1337,8 +1350,9 @@ func TestNewUpdateDomainFilesAndRecoveryProjectionCannotHideAuthority(t *testing
 	for _, tc := range []struct{ file, source string }{
 		{"internal/selfupdate/new_lifecycle.go", `package selfupdate;import "github.com/egoist/mygo/ui";func run(c *ui.Context){}`},
 		{"internal/selfupdate/new_lifecycle.go", `package selfupdate;import "xggit/internal/app";type State struct{Owner *app.App}`},
-		{"internal/app/new_view.go", `package app;type commandKernelRecovery struct{Bytes []byte}`},
-		{"internal/app/new_view.go", `package app;type commandKernelRecovery struct{Run func()}`},
+		{"internal/updatecontrol/new_fact.go", `package updatecontrol;type RevealFact struct{Bytes []byte}`},
+		{"internal/updatecontrol/new_fact.go", `package updatecontrol;type RevealFact struct{Run func()}`},
+		{"internal/updatecontrol/new_fact.go", `package updatecontrol;type InstallFact struct{Run func()}`},
 		{"internal/app/new_view.go", `package app;import exec "xggit/internal/updateexec";var shared exec.Revealer`},
 		{"internal/app/new_view.go", `package app;import store "xggit/internal/selfupdate";var shared store.RecoveryLocation`},
 	} {

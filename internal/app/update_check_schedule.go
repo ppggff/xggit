@@ -9,7 +9,7 @@ import (
 )
 
 func (a *App) updateAvailableVersion() string {
-	if offer := a.updates.candidate; offer != nil {
+	if offer, ok := a.updates.checkControl.Available(); ok {
 		return offer.Version
 	}
 	return a.updates.checks.AvailableVersion()

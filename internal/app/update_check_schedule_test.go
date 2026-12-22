@@ -12,6 +12,7 @@ import (
 	"github.com/egoist/mygo/ui"
 	"xggit/internal/buildinfo"
 	"xggit/internal/updatecheck"
+	"xggit/internal/updatecontrol"
 	"xggit/internal/updateexec"
 )
 
@@ -107,8 +108,7 @@ func TestUpdateReminderRestoresAsDisplayAndDeduplicatesAcrossRestart(t *testing.
 	a.notices.read("")
 	a.notices.clearRead()
 	a.updates.checks = updatecheck.Schedule{}
-	a.updates.candidate = nil
-	a.updates.checked = false
+	a.updates.checkControl = updatecontrol.Controller{}
 	a.updates.checks.Load(manager.Metadata().StateDir)
 	state := a.UIState()
 	if state.Updates.AvailableVersion != version || state.Updates.Candidate != "" || !state.Activity.UpdateAvailable ||

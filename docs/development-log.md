@@ -22,6 +22,83 @@
 
 [状态与恢复](feature-state-contract.md#界面优化的状态归属) · [验证记录](validation.md#界面优化的验证)
 
+## 更新安装移入 updatecontrol · 2026-12-22
+
+`updates.install` 的目标核对、安装过程和结果处理移入 [updatecontrol](../internal/updatecontrol/install.go)，与检查同属一个 `Controller`，因为两者共用更新任务槽和候选。候选的安装能力、作废和移除不再导出，应用只能准备、核对、启动、请求取消和释放一次安装。
+
+准入检查、守卫、保存工作区、收集状态文件和任务启动留在[应用侧适配器](../internal/app/update_install_commands.go)。当前事务、任务结果和安装标志仍由应用持有，控制器在终态提交内把结果交给它。取消命令和启动后的健康确认也留在应用侧。
+
+与[前两步](#恢复工具定位移入-updatecontrol--2026-12-22)不同的地方：
+
+- 安装不调用 backend，原实现也不核对它，因此 backend 身份从共用的目标核对中拆出，由检查和恢复定位各自比较。
+- 保存工作区和收集快照的两次提交发生在任务创建之前，由第二个 `Run` 适配器直接提交到原执行，接口不变。
+- 下载进度归当前安装私有，不能再单独替换。
+
+门禁规则的去向：
+
+| 原规则 | 现在由什么接替 |
+| --- | --- |
+| 其他应用类型不得保存安装意图、进度和完成结果，其他函数不得使用当前安装 | 改查 `updatecontrol` 的安装类型和结算结果。结算结果只能由适配器的 `Settled` 接收，控制器的准备、核对、启动、取消和释放各限定给一个函数 |
+| 安装能力和候选的作废、移除各限定给一个应用函数 | 方法不再导出，由编译器保证。包内的安装能力只有候选核对和安装工作函数可以读取 |
+| `updatecontrol` 不得准备事务、安装、暂存或读取日志 | 只有安装工作函数可以调用，它只能由安装的启动调用。备份、恢复和健康确认仍然禁止 |
+| `commandKernelInstallation` 只含标量 | 对 `InstallFact` 执行同样的检查 |
+| `applyUpdateInstall` 须用结算型取消策略 | 改查 `updateInstallHost.Start`，按接收者和方法名匹配 |
+
+应用侧不再需要直接准备或执行安装，门禁因此新增一条：应用代码不得用更新 manager 调用 `Install`、`Prepare`、`PrepareLocal` 或 `StageOnExit`。前两个名称较通用，只在直接经 `manager` 字段调用时识别。
+
+命令、参数、查询字段、回执、设置、存档和恢复方式均无变化。
+
+[验证记录](validation.md#更新安装移入-updatecontrol-的回归)
+
+## 恢复工具定位移入 updatecontrol · 2026-12-22
+
+`updates.recovery.reveal` 的目标核对、定位请求和结果处理移入 [updatecontrol](../internal/updatecontrol/reveal.go)，由独立的 `RevealController` 持有当前请求。准入检查、守卫和任务启动留在[应用侧适配器](../internal/app/update_recovery_commands.go)。
+
+这一步检验[上一步](#更新检查移入-updatecontrol--2026-12-22)的接口能否用于第二条命令。结果如下：
+
+- 应用事实、backend 身份和目标核对可以共用，放在 [task.go](../internal/updatecontrol/task.go)。检查和定位各用自己的任务槽。定位只多需要当前事务。
+- 提交接口的形状相同，差别只在回执和返回数据的类型，因此 `Run` 改为带两个类型参数，应用侧只保留一个 `updateRun` 适配器。
+- 任务启动不能共用。检查取消后丢弃结果，定位请求可能已经交给系统，取消后仍要如实结算，两者分别声明启动接口。
+
+两条命令共用一个 backend，门禁按函数限制各自能取用的能力：检查执行器只给检查的准备和启动，定位执行器只给定位的准备和启动，读取保留工具和发出定位请求只在定位启动中进行。原有门禁规则的去向：
+
+| 原规则 | 现在由什么接替 |
+| --- | --- |
+| `updateRecoveryIntent` 不得出现在其他应用类型中，其他函数不得使用 `currentRecovery` | 同一规则改查 `updatecontrol` 的定位类型。`revealControl` 与检查控制器一样只能作为方法调用的接收者 |
+| `commandKernelRecovery` 只含标量 | 对 `updatecontrol` 的 `RevealFact` 执行同样的检查 |
+| `applyUpdateRecovery` 须用结算型取消策略 | 改查 `updateRevealHost.Start`，按接收者和方法名匹配，并禁止它和安装命令改用会丢弃结果的任务入口 |
+| 恢复命令文件中的函数可以使用全部更新能力 | 控制器的准备、核对、启动和释放各限定给一个函数，检查命令同样处理。应用命令函数不再能直接取用检查或定位执行器、读取保留工具或发出定位请求 |
+
+命令、参数、查询字段、回执、设置、存档和恢复方式均无变化。
+
+[验证记录](validation.md#恢复工具定位移入-updatecontrol-的回归)
+
+## 更新检查移入 updatecontrol · 2026-12-22
+
+[updatecontrol](../internal/updatecontrol/check.go) 持有检查得到的候选、候选版本、检查标志和当前检查，负责目标核对、执行检查和结果处理。字段都不导出，应用只能通过方法读取摘要或改变候选。读取安装能力、撤销候选和移除已安装的候选，各限定给安装命令中的一个函数。
+
+[应用侧适配器](../internal/app/update_commands.go)提供关闭状态、状态令牌、manager、backend 和任务槽，并把提交接到原命令内核。准入检查、守卫、回执和状态令牌仍由应用负责。取消命令直接核对原执行和任务，因此留在应用侧，只向 `updatecontrol` 标记请求。
+
+[上一条拆分记录](#更新检查计划的包边界--2026-12-22)认为要先为命令内核确定独立边界，才能继续拆分。实际做法不需要移动或导出内核，功能包声明小接口即可。整体移出内核要一次改动 100 多个文件，而功能逻辑仍然依赖 `App`，因此没有采用。
+
+backend 的身份必须单独传递。只比较 checker 时，更换 backend 但沿用同一 checker，迟到的结果会被装入新状态。
+
+原有门禁规则的去向：
+
+| 原规则 | 现在由什么接替 |
+| --- | --- |
+| `updateCheckIntent`、`updateOffer` 不得出现在其他应用类型中 | 同一规则改查 `updatecontrol` 的 `Controller`、`Check`、`Offer` 和接口，另查三个适配类型 |
+| 其他函数不得使用 `currentCheck`、`capability` 等字段 | 字段已不可见，规则改查对应的方法名。控制器只能作为方法调用的接收者，不能复制、取地址或整体替换。新增的导出方法须先归入受限或只读，否则用例失败 |
+| 只有列出的函数可以接触检查执行能力 | 应用侧保留函数名单，适配器另按接收者和方法名逐个列出各自可用的能力 |
+| `commandKernelUpdate` 只含标量 | 对 `updatecontrol` 的 `Fact` 和 `Result` 执行同样的检查 |
+| 检查函数逐项审查 | `updatecontrol` 和适配器文件的全部函数都进入审查 |
+
+[新包门禁](../internal/commandaudit/updatecontrol.go)另外限制导入和可用的 `selfupdate`、`updateexec` 名称，禁止导出或嵌入状态字段、包级变量、自建 goroutine 或延时回调，以及安装和恢复调用。
+
+检查成功时，提交函数内会同步写检查记录。这是原有做法，本次未改。命令、参数、查询字段、回执、设置、存档和恢复方式均无变化。
+
+[验证记录](validation.md#更新检查移入-updatecontrol-的回归)
+
 ## Git 命令的输出收尾 · 2026-12-22
 
 [readCommand](../internal/gitread/read_command.go) 自行建立并复制本机 Git 和 SSH 命令的管道，按是否取消决定何时停止等待。命令正常退出后读完全部输出，最长等到该次查询的超时。取消或超时后，最多再等 250 毫秒便关闭所有管道，包括调用方用 `StdoutPipe` 和 `StdinPipe` 取得的一端。这样，残留的子进程占住管道也不会拖住读取。

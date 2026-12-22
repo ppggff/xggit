@@ -5,6 +5,7 @@ import (
 	"slices"
 	"xggit/internal/logconsole"
 	"xggit/internal/titlebar"
+	"xggit/internal/updatecontrol"
 )
 
 // These values belong to the application-command kernel. Migrated commands
@@ -22,9 +23,9 @@ type commandKernelTarget struct {
 	HistoryInputs          *commandKernelHistoryInputs          `json:"historyInputs,omitempty"`
 	SidebarInteraction     *commandKernelSidebarInteraction     `json:"sidebarInteraction,omitempty"`
 	Restart                *commandKernelRestart                `json:"restart,omitempty"`
-	Recovery               *commandKernelRecovery               `json:"recovery,omitempty"`
-	Installation           *commandKernelInstallation           `json:"installation,omitempty"`
-	Update                 *commandKernelUpdate                 `json:"update,omitempty"`
+	Recovery               *updatecontrol.RevealFact            `json:"recovery,omitempty"`
+	Installation           *updatecontrol.InstallFact           `json:"installation,omitempty"`
+	Update                 *updatecontrol.Fact                  `json:"update,omitempty"`
 	Titlebar               *titlebar.Configuration              `json:"titlebar,omitempty"`
 	ToolbarUse             *commandKernelToolbarUse             `json:"toolbarUse,omitempty"`
 	LogMaintenance         *commandKernelLogMaintenance         `json:"logMaintenance,omitempty"`

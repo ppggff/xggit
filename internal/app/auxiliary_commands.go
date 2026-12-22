@@ -13,7 +13,7 @@ import (
 	"xggit/internal/diagnostic"
 	"xggit/internal/logconsole"
 	"xggit/internal/repocatalog"
-	"xggit/internal/selfupdate"
+	"xggit/internal/updatecontrol"
 )
 
 type commandFormField struct {
@@ -72,9 +72,9 @@ type auxiliaryIntent struct {
 	messageRead    *historyMetadataRequest
 	aboutLink      *aboutLinkIntent
 	restart        *restartIntent
-	updateRecovery *updateRecoveryIntent
-	updateInstall  *updateInstallIntent
-	updateCheck    *updateCheckIntent
+	updateRecovery *updatecontrol.Reveal
+	updateInstall  *updatecontrol.Install
+	updateCheck    *updatecontrol.Check
 	titlebar       *titlebarSettingsIntent
 	logMaintenance *diagnosticMaintenanceIntent
 	logRead        *diagnosticReadIntent
@@ -461,41 +461,17 @@ func (a *App) newAuxiliaryExecution(result UICommandResult, v *auxiliaryIntent) 
 		v.afterApply = nil
 		v.persist = nil
 		if p := v.updateCheck; p != nil {
-			if a.updates.currentCheck == p {
-				a.updates.currentCheck = nil
-			}
-			p.manager = nil
-			p.backend = nil
-			p.scope = selfupdate.Scope{}
+			a.updates.checkControl.ReleaseCheck(p)
 		}
 		v.updateCheck = nil
 		if p := v.updateInstall; p != nil {
-			u := &a.updates
-			if u.currentInstall == p {
-				u.currentInstall = nil
-				if u.manager == p.manager {
-					u.installing = false
-				}
+			if u := &a.updates; u.checkControl.ReleaseInstall(p, u.manager) {
+				u.installing = false
 			}
-			if u.installationProgress == p.progress {
-				u.installationProgress = nil
-			}
-			p.manager = nil
-			p.scope = selfupdate.Scope{}
-			p.offer = nil
-			p.workspace = nil
-			p.store = nil
-			p.progress = nil
-			p.transaction = selfupdate.Transaction{}
 		}
 		v.updateInstall = nil
 		if p := v.updateRecovery; p != nil {
-			if a.updates.currentRecovery == p {
-				a.updates.currentRecovery = nil
-			}
-			p.manager = nil
-			p.scope = selfupdate.Scope{}
-			p.backend = nil
+			a.updates.revealControl.ReleaseReveal(p)
 		}
 		v.updateRecovery = nil
 		if t := v.titlebar; t != nil {
