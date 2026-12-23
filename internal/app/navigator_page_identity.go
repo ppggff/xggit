@@ -306,7 +306,7 @@ func recentTargetDetail(v navVisit) string {
 		parts = append(parts, t.Comparison.Old+" → "+t.Comparison.New, t.Comparison.Scope)
 	}
 	if t.Query != nil {
-		parts = append(parts, t.Query.Text, t.Query.Path, t.Query.Since, t.Query.Until)
+		parts = append(parts, recordedSearchLabel(*t.Query), t.Query.Path, t.Query.Since, t.Query.Until)
 		parts = append(parts, t.Query.Tips...)
 	}
 	out := []string{}

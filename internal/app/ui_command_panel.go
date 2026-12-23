@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"xggit/internal/commandview"
+	"xggit/internal/gitread"
 )
 
 type uiCommandPanel struct {
@@ -69,6 +70,9 @@ func (a *App) commandFormDefaults(id string) map[string]string {
 			p.values["query"] = page.draft.Text()
 			p.values["kind"] = commandSearchKindID(page.draft.Kind())
 			p.values["regexp"] = strconv.FormatBool(page.draft.Regexp())
+			if page.draft.Kind() == gitread.ExpressionKind { // as in the search bar: a new condition starts empty
+				p.values["query"], p.values["regexp"] = "", "false"
+			}
 			p.values["path"] = page.currentPath
 			p.values["revision"] = codeSearchRevision(s, page)
 			if id == "file.history" || id == "file.blame" {

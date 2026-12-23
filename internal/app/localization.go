@@ -83,21 +83,25 @@ func (a *App) pageTitle(p *page) string {
 	if p.kind == "search" && p.title == "搜索" {
 		return a.tr("代码搜索")
 	}
-	// Translate only a generated prefix for this page kind. The suffix can
-	// itself be a catalog key or contain another separator.
-	prefix, suffix, ok := strings.Cut(p.title, " · ")
+	return localizedPageTitle(p.kind, p.title, a.prefs.Language)
+}
+
+// localizedPageTitle translates only a generated prefix for this page kind. The
+// suffix can itself be a catalog key or contain another separator.
+func localizedPageTitle(kind, title, locale string) string {
+	prefix, suffix, ok := strings.Cut(title, " · ")
 	if ok {
-		if label := pageTitlePrefixes[p.kind][prefix]; label != "" {
-			return a.tr(label) + " · " + suffix
+		if label := pageTitlePrefixes[kind][prefix]; label != "" {
+			return localize(locale, label) + " · " + suffix
 		}
 	}
-	return p.title
+	return title
 }
 
 // Includes labels stored in older workspaces and recent visits.
 var pageTitlePrefixes = map[string]map[string]string{
 	"history":  {"评论位置": "评论位置", "相关分支": "相关分支", "Containing references": "相关分支"},
-	"file":     {"file": "文件历史", "文件历史": "文件历史", "文件": "文件历史", "历史": "文件历史", "File history": "文件历史", "作者": "作者", "提交者": "提交者"},
+	"file":     {"file": "文件历史", "文件历史": "文件历史", "文件": "文件历史", "历史": "文件历史", "File history": "文件历史", "作者": "作者", "提交者": "提交者", "组合": searchKindLabel(gitread.ExpressionKind)},
 	"blame":    {"blame": "Blame", "Blame": "Blame"},
 	"tag":      {"Tag": "标签", "标签": "标签", "Tags": "标签"},
 	"working":  {"未提交": "未提交", "Uncommitted": "未提交"},

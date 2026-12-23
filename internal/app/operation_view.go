@@ -108,7 +108,7 @@ func operationSummary(data json.RawMessage, locale string) string {
 	}
 	if state.Page != nil {
 		v := state.Page
-		title := v.Title
+		title := localizedPageTitle(v.Kind, v.Title, locale)
 		kind := localize(locale, navPageType(v.Kind))
 		if title != kind {
 			title = kind + " · " + title
@@ -123,11 +123,7 @@ func operationSummary(data json.RawMessage, locale string) string {
 			lines = append(lines, v.CurrentPath)
 		}
 		if v.Query.Text != "" {
-			label := v.Query.SearchLabel()
-			if label == "" {
-				label = "…" // a combined condition cut short when it was recorded
-			}
-			lines = append(lines, localize(locale, searchKindLabel(v.Query.Kind))+": "+label)
+			lines = append(lines, localize(locale, searchKindLabel(v.Query.Kind))+": "+recordedSearchLabel(v.Query))
 		}
 		for _, f := range v.Query.Filters {
 			lines = append(lines, historyFilterLabel(f, locale))
@@ -143,6 +139,14 @@ func operationSummary(data json.RawMessage, locale string) string {
 		lines = append(lines, localize(locale, "此状态仅保存了部分参数"))
 	}
 	return strings.Join(lines, "\n")
+}
+
+// recordedSearchLabel marks a combined condition cut short when it was recorded.
+func recordedSearchLabel(q gitread.Query) string {
+	if label := q.SearchLabel(); label != "" || q.Text == "" {
+		return label
+	}
+	return "…"
 }
 func actionTaskLabel(kind, locale string) string {
 	if kind == "configure-files" {

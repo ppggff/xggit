@@ -20,15 +20,34 @@ func TestCombinedConditionsAreShownAsText(t *testing.T) {
 	if got := a.pageTitle(page); got != "Combined · "+q.SearchLabel() {
 		t.Error("page title", got)
 	}
+	record.FileHistory, record.Query.Path = true, "a.go"
+	if got := a.pageTitle(prepareRecordedSearch(p.repo, record)); got != "Combined · "+q.SearchLabel() {
+		t.Error("file history title", got)
+	}
+	visit := navVisit{TargetVersion: 1, PageTarget: &navPageTarget{Query: &q}}
+	if got := recentTargetDetail(visit); got != q.SearchLabel() {
+		t.Error("recent page", got)
+	}
+	draft := p.draft
+	p.draft = p.draft.Show(q)
+	if form := a.commandFormDefaults("history.search"); form["query"] != "" || form["regexp"] != "false" {
+		t.Error("command form starts with", form["query"], form["regexp"])
+	}
+	p.draft = draft
 
 	state, _ := json.Marshal(operationState{Page: &savedPage{Title: page.title, Kind: page.kind, Query: q}})
 	if got := operationSummary(state, "en"); !strings.Contains(got, "\nCombined: "+q.SearchLabel()) || strings.Contains(got, "{") {
 		t.Error("operation summary", got)
+	} else if strings.Contains(got, "组合") {
+		t.Error("untranslated title", got)
 	}
 	q.Text = q.Text[:len(q.Text)-1]
 	state, _ = json.Marshal(operationState{Page: &savedPage{Title: "x", Kind: page.kind, Query: q}})
 	if got := operationSummary(state, "en"); !strings.Contains(got, "\nCombined: …") {
 		t.Error("summary of a condition cut short", got)
+	}
+	if got := recentTargetDetail(visit); got != "…" {
+		t.Error("recent page cut short", got)
 	}
 
 	p.searchRecords.open = true
