@@ -44,7 +44,7 @@ func (a *App) preparePageCreation(id string, args uiCommandArgs, s *session, p *
 	if (id == "results.open" || id == "search.open") && p.historyJob.busy {
 		return args, nil, fmt.Errorf("请等待读取完成")
 	}
-	if id != "todo.open" && id != "workspace.open" && id != "stash.open" && id != "submodule.open" && id != "search.replay" && (p.restore != nil || p.restoreIdentity != nil) {
+	if id != "todo.open" && id != "workspace.open" && id != "stash.open" && id != "submodule.open" && id != "search.replay" && p.restorePending() {
 		return args, nil, fmt.Errorf("请等待读取完成")
 	}
 	switch id {

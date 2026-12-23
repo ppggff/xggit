@@ -89,7 +89,7 @@ func (a *App) resolveWorkspace(id string, args uiCommandArgs) (*workspaceIntent,
 			return nil, fmt.Errorf("没有可关闭的页面")
 		}
 	}
-	if (id == "page.activate" || id == "repo.activate") && s.unavailable == nil && p.restore != nil && a.win == nil && a.uiPost == nil {
+	if (id == "page.activate" || id == "repo.activate") && s.unavailable == nil && p.restoreParked() && a.win == nil && a.uiPost == nil {
 		return nil, fmt.Errorf("此命令需要应用窗口")
 	}
 	current := a.current()
@@ -202,7 +202,7 @@ func (a *App) applyWorkspace(e *uiCommandExecution) error {
 	}
 	if v.id == "repo.activate" || v.id == "page.activate" {
 		a.bindCommandRepository(s)
-		if p.restore != nil && s.unavailable == nil {
+		if p.restoreParked() && s.unavailable == nil {
 			// Selection is applied. Read-only recovery is not another execution
 			// of this navigation command, nor a replay of saved actions.
 			a.readRestoredPage(s, p)

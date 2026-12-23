@@ -33,7 +33,7 @@ type historyLoadIntent struct {
 }
 
 func historyLoadDisabled(p *page, mode string) string {
-	if !hasHistory(p) || p.restore != nil || p.restoreIdentity != nil || p.restoreDetail != nil {
+	if !hasHistory(p) || p.restorePending() || p.restoreDetail != nil {
 		return "当前页面不支持加载历史"
 	}
 	if p.historyJob.busy {

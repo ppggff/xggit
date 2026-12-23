@@ -196,7 +196,7 @@ func TestRevisitColdRecentLoadsExistingPageWithoutReplaying(t *testing.T) {
 			readRun(t, a, wait, "page.activate", uiCommandArgs{Page: origin.id})
 			cold := newPage(origin.repo, loaded.title, loaded.kind)
 			applyPageInputs(cold, saved)
-			cold.restore = &saved
+			cold.awaitRestore(&saved)
 			s.pages.Replace(s.pages.IndexOf(loaded), cold)
 			q := fileSelectionQueue(a)
 			r := a.ExecuteUICommand(a.pageExportRequest("navigation.recent.open", uiCommandArgs{Target: recentPageID(v)}))

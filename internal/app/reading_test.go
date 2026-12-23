@@ -181,8 +181,8 @@ func TestBlameNarrowHeaderAndMetadata(t *testing.T) {
 	p := newPage(&gitread.Repo{}, "blame", "blame")
 	p.currentPath = "src/very-long-directory/历史文件/a.go"
 	p.sourceRev = "1234567890abcdef"
-	p.blame = []gitread.BlameLine{{Line: 1, OID: "1234567890abcdef", Author: "Alice", Text: "package demo"}}
-	p.blameTokens = blameread.Tokens(p.currentPath, p.blame)
+	showBlameLines(p, []gitread.BlameLine{{Line: 1, OID: "1234567890abcdef", Author: "Alice", Text: "package demo"}})
+	p.blame.content.tokens = blameread.Tokens(p.currentPath, p.blameLines())
 	s := &session{repo: p.repo, pages: workspacenav.Of(p)}
 	a.sessions = workspacenav.Of(s)
 	tt := ui.NewTester(func(c *ui.Context) { a.blameView(c, s, p) }, 450, 500)

@@ -121,7 +121,7 @@ func (a *App) prepareFilesView(target filesTarget) (*filesViewIntent, error) {
 	if s.unavailable != nil {
 		return nil, fmt.Errorf("仓库暂不可用，请重试")
 	}
-	if p.loadingSnapshot || p.restore != nil || p.restoreIdentity != nil || p.restoreDetail != nil || p.pendingDetailMode != nil || p.detailJob.busy || p.selectionPending {
+	if p.loadingSnapshot || p.restorePending() || p.restoreDetail != nil || p.pendingDetailMode != nil || p.detailJob.busy || p.selectionPending {
 		return nil, fmt.Errorf("请等待读取完成")
 	}
 	if target.ProjectionToken != "" && target.ProjectionToken != fileTreeToken(p) {

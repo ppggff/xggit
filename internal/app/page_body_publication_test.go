@@ -91,7 +91,7 @@ func TestPageBodyFailureAndRetiredPublication(t *testing.T) {
 	// Closing a source/target retires the worker before its queued publication.
 	readRun(t, a, waitReadQueue(a, queue, t), "page.close", uiCommandArgs{Page: q.id})
 	r = waitReadLifecycle(t, a, queue, r)
-	if r.Status != "canceled" || len(bodyFacts(r)) != 0 || len(q.blame) != 0 {
+	if r.Status != "canceled" || len(bodyFacts(r)) != 0 || len(q.blameLines()) != 0 {
 		t.Fatal("retired body published", r.Status, bodyFacts(r))
 	}
 }

@@ -75,7 +75,7 @@ func TestVersionFilesFormalEmptyBlameAndRetainedSuccessfulRefreshCache(t *testin
 	readRun(t, a, wait, "navigation.files.load", uiCommandArgs{})
 	readRun(t, a, wait, "navigation.files.activate", uiCommandArgs{Path: "empty.txt", Kind: "blame"})
 	p := s.current()
-	if p == origin || len(p.blame) != 0 || !primaryPageReady(p) || !p.primaryReady || p.historyJob.completed {
+	if p == origin || len(p.blameLines()) != 0 || !primaryPageReady(p) || !p.primaryReady || p.historyJob.completed {
 		t.Fatal("valid empty primary data mistaken for missing task data")
 	}
 	// Preserve the actual successful empty snapshot despite a later refresh
@@ -119,7 +119,7 @@ func TestVersionFilesFormalFailedOrLoadingEmptyCacheRequiresPrimaryRead(t *testi
 			} else {
 				// A real read owns the completion that the second request joins.
 				saved := capturePage(cached)
-				cached.restore = &saved
+				cached.awaitRestore(&saved)
 				a.readRestoredPage(s, cached)
 				if !cached.historyJob.busy {
 					t.Fatal("fixture did not start a snapshot read")
@@ -162,7 +162,7 @@ func TestFixedRecentCachedRestoreCannotOverrideLaterCommitSelection(t *testing.T
 	readRun(t, a, wait, "page.close", uiCommandArgs{})
 	placeholder := newPage(s.repo, opened.title, opened.kind)
 	applyPageInputs(placeholder, saved)
-	placeholder.restore = &saved
+	placeholder.awaitRestore(&saved)
 	s.pages.Append(placeholder)
 	q := fileSelectionQueue(a)
 	r := a.ExecuteUICommand(a.pageExportRequest("navigation.recent.open", uiCommandArgs{Target: recentID}))
@@ -276,7 +276,7 @@ func TestVersionFilesFormalCachedSnapshotRestoresBeforeActivation(t *testing.T) 
 			// Install an inactive saved placeholder directly, as startup does.
 			placeholder := newPage(s.repo, opened.title, opened.kind)
 			applyPageInputs(placeholder, saved)
-			placeholder.restore = &saved
+			placeholder.awaitRestore(&saved)
 			s.pages.Append(placeholder)
 			readRun(t, a, wait, "navigation.files.open", uiCommandArgs{})
 			q := fileSelectionQueue(a)
@@ -294,7 +294,7 @@ func TestVersionFilesFormalCachedSnapshotRestoresBeforeActivation(t *testing.T) 
 			if r.Status != "completed" || s.current() != placeholder || a.versionFiles.Open || s.pages.Len() != 2 || placeholder.restore != nil || placeholder.restoreIdentity != nil || placeholder.restoreDetail != nil || placeholder.queryText != "unsubmitted snapshot input" {
 				t.Fatal("cached snapshot not restored before activation", r.Status, s.current() == placeholder, s.pages.Len(), placeholder.restore != nil, placeholder.restoreIdentity != nil, placeholder.restoreDetail != nil, placeholder.queryText)
 			}
-			if kind == "history" && len(placeholder.commits) == 0 || kind == "blame" && len(placeholder.blame) == 0 {
+			if kind == "history" && len(placeholder.commits) == 0 || kind == "blame" && len(placeholder.blameLines()) == 0 {
 				t.Fatal("empty restored primary content")
 			}
 			if len(presentationFacts(r, "version-files.activated")) != 1 {

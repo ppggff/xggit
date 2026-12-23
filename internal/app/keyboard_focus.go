@@ -67,7 +67,7 @@ func (a *App) workspaceFocusKey(target string) (string, error) {
 		return pageFocusKey(s.current(), "sidebar"), nil
 	}
 	p := s.current()
-	if p == nil || p.restore != nil || p.restoreIdentity != nil {
+	if p == nil || p.restorePending() {
 		return "", fmt.Errorf("没有可操作的页面")
 	}
 	switch target {

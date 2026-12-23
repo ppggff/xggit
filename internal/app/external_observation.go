@@ -218,7 +218,7 @@ func (a *App) maintainExternalReads() {
 			s.external.next = s.external.checked.Add(externalEventDebounce)
 		}
 	}
-	if p == nil || p.restore != nil || p.restoreIdentity != nil || p.historyJob.busy || p.detailJob.busy || p.fileJob.busy || p.treeJob.busy {
+	if p == nil || p.restorePending() || p.historyJob.busy || p.detailJob.busy || p.fileJob.busy || p.treeJob.busy {
 		return
 	}
 	if s.external == nil {

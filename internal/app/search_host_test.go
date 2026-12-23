@@ -221,7 +221,7 @@ func TestSearchSnapshotRepeatedPendingRestoreKeepsDraftAnchorAndAppliedQuery(t *
 		owner := &session{repo: p.repo, pages: workspacenav.Of(dest)}
 		b.sessions = workspacenav.Of(owner)
 		q := fileSelectionQueue(b)
-		dest.restore = &saved
+		dest.awaitRestore(&saved)
 		b.readRestoredPage(owner, dest)
 		for dest.restoreSearch == nil && dest.historyJob.busy {
 			fileSelectionApply(t, q)
@@ -289,7 +289,7 @@ func TestSearchSnapshotMissingSelectedTargetDoesNotReuseOtherFileContextPose(t *
 	s := &session{repo: p.repo, pages: workspacenav.Of(next)}
 	b.sessions = workspacenav.Of(s)
 	q := fileSelectionQueue(b)
-	next.restore = &saved
+	next.awaitRestore(&saved)
 	b.readRestoredPage(s, next)
 	for next.historyJob.busy || next.searchReading.job.busy {
 		fileSelectionApply(t, q)
@@ -346,7 +346,7 @@ func TestSearchFailedSnapshotRefreshRetriesAppliedQueryWithoutSubmittingDraft(t 
 	s := &session{repo: p.repo, pages: workspacenav.Of(dest)}
 	b.sessions = workspacenav.Of(s)
 	q := fileSelectionQueue(b)
-	dest.restore = &saved
+	dest.awaitRestore(&saved)
 	b.readRestoredPage(s, dest)
 	for dest.restoreSearch == nil && dest.historyJob.busy {
 		fileSelectionApply(t, q)
@@ -470,7 +470,7 @@ func TestSearchLoadedEmptyResultHasReadyFactsAndDirectSnapshot(t *testing.T) {
 	s := &session{repo: p.repo, pages: workspacenav.Of(dest)}
 	b.sessions = workspacenav.Of(s)
 	q := fileSelectionQueue(b)
-	dest.restore = &saved
+	dest.awaitRestore(&saved)
 	b.readRestoredPage(s, dest)
 	for dest.historyJob.busy {
 		fileSelectionApply(t, q)
@@ -510,8 +510,8 @@ func TestCatalogReloadConcreteBodiesKeepTaskAuthorityAndActualPageTarget(t *test
 					actual = true
 				}
 			}
-			if !actual || kind == "blame" && len(p.blame) != 3 || kind == "file-body" && (len(p.raw) == 0 || string(p.raw) != original) {
-				t.Fatal("lost concrete payload/actual lifecycle", kind, actual, len(p.blame), len(p.raw))
+			if !actual || kind == "blame" && len(p.blameLines()) != 3 || kind == "file-body" && (len(p.raw) == 0 || string(p.raw) != original) {
+				t.Fatal("lost concrete payload/actual lifecycle", kind, actual, len(p.blameLines()), len(p.raw))
 			}
 		})
 	}

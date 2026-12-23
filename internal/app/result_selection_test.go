@@ -208,13 +208,13 @@ func TestBlameSelectionCandidateCommandsAndCancelPendingOpen(t *testing.T) {
 	readRun(t, a, wait, "file.blame", uiCommandArgs{Path: "README.md", Revision: source.comparison.New})
 	p := a.current().current()
 	s := a.current()
-	old := p.blameRow
+	old := p.blameRow()
 	frame := blameFrame{}
 	tt := ui.NewTester(func(c *ui.Context) { frame = a.projectBlame(c, s, p) }, 800, 400)
 	_ = tt
 	row, _ := frame.model.Document().Row(2)
 	args := uiCommandArgs{Page: p.id, ProjectionToken: frame.document, SelectionToken: frame.model.Values().SelectionToken, Line: strconv.Itoa(row.Line), Target: row.OID, Reveal: uiBool(false)}
-	if p.blameRow != old {
+	if p.blameRow() != old {
 		t.Fatal("projection mutated Blame")
 	}
 	r := readRun(t, a, wait, "blame.select", args)
@@ -270,7 +270,7 @@ func TestResultSelectionRestorationAndExplicitOwner(t *testing.T) {
 			owner := &session{repo: p.repo, pages: workspacenav.Of(dest)}
 			b.sessions = workspacenav.Of(owner)
 			rq := fileSelectionQueue(b)
-			dest.restore = &saved
+			dest.awaitRestore(&saved)
 			b.readRestoredPage(owner, dest)
 			for dest.historyJob.busy || dest.detailJob.busy || dest.fileJob.busy || dest.searchReading.job.busy {
 				fileSelectionApply(t, rq)

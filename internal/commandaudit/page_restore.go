@@ -10,7 +10,7 @@ func pageRestoreSource(r *Report, rel string, file *ast.File) {
 	if !strings.HasPrefix(rel, "internal/app/") {
 		return
 	}
-	const owner = "internal/app/page_restore_read.go"
+	const owner, blameOwner = "internal/app/page_restore_read.go", "internal/app/blame_result.go"
 	allowed := map[string][]string{
 		"maintainPageRestores":           {"internal/app/workspace_state.go:beginWorkspaceFrame"},
 		"readRestoredPage":               {"internal/app/workspace_commands.go:applyWorkspace", "internal/app/read_lifecycle.go:activateLifecyclePage", "internal/app/reading_reuse.go:whenReadingReady", owner + ":maintainPageRestores"},
@@ -26,6 +26,10 @@ func pageRestoreSource(r *Report, rel string, file *ast.File) {
 		"publishSnapshotPageRead":        {owner + ":beginPageRestore"},
 		"publishCommandPageRestore":      {owner + ":beginPageRestore"},
 		"continueRestoredPageRead":       {owner + ":beginPageRestore"},
+		"beginBlameRead":                 {blameOwner + ":loadBlame", owner + ":beginPageRestore"},
+		"readBlame":                      {blameOwner + ":beginBlameRead"},
+		"publishBlameResult":             {blameOwner + ":beginBlameRead"},
+		"showBlame":                      {blameOwner + ":publishBlameResult", "internal/app/fixed_file_commands.go:applyFixedFileNavigation"},
 		"configuredExecutionForLocation": {"internal/app/collaboration_index.go:collaborationIndexKeyForProjection", "internal/app/collaboration_index.go:maintainCollaborationIndex", "internal/app/directory_derived_read.go:directoryConfiguration", "internal/app/comparison_history.go:comparisonHistoryQuery", owner + ":snapshotReadResources", "internal/app/navigation_menus.go:navigationMenuToken", "internal/app/sidebar_reference_read.go:sidebarReferenceKey", "internal/app/file_picker_host.go:filePickerExecutionKey"},
 		"newExecutionBinding":            {owner + ":snapshotReadResources", "internal/app/execution_binding.go:bindingForTask", "internal/app/sidebar_reference_read.go:maintainSidebarReferenceReads", "internal/app/cli_source.go:queryCLISource", "internal/app/object_git.go:planObjectGit", "internal/app/cli_ui_show.go:prepareShowIntent", "internal/app/cli_composite.go:queryCLICompositeExcerpt"},
 	}
@@ -33,15 +37,15 @@ func pageRestoreSource(r *Report, rel string, file *ast.File) {
 		"configuredExecutionForLocation": {"a.catalogLookup", "a.catalog.store.Snapshot", "a.gitExecutor", "catalogSourceExecutor", "gitread.ParseLocation", "endpoint.ID"},
 		"newExecutionBinding":            {"gitread.NewBindingFactory", "a.bindingFactory.Bind", "a.bindingFactory.Transport"},
 		"snapshotReadResources":          {"a.catalogLookup", "a.configuredExecutionForLocation", "a.newExecutionBinding", "r.binding.Executor"},
-		"readRestoredPage":               {"a.beginPageRestore", "a.snapshotReadResources", "err.Error"},
-		"restoreCommandPage":             {"a.taskOwnerAllowed", "a.catalogLookup", "a.snapshotReadResources", "a.beginPageRestore", "resources.binding.Executor", "e.fail", "err.Error"},
-		"beginPageRestore":               {"cloneCatalogPageReading", "fmt.Errorf", "applyPageInputs", "saved.target", "saved.target().headScopedTarget", "a.historyOwnerGuard", "s.repo.Identity", "a.runTask", "historyread.Restore", "blameread.Tokens", "a.publishSnapshotPageRead", "a.publishCommandPageRestore", "a.continueRestoredPageRead"},
+		"readRestoredPage":               {"a.beginPageRestore", "a.snapshotReadResources", "err.Error", "p.restoreParked", "p.restoreLocation"},
+		"restoreCommandPage":             {"a.taskOwnerAllowed", "a.catalogLookup", "a.snapshotReadResources", "a.beginPageRestore", "resources.binding.Executor", "e.fail", "err.Error", "p.restorePending", "p.restoreLocation"},
+		"beginPageRestore":               {"cloneCatalogPageReading", "fmt.Errorf", "applyPageInputs", "saved.target", "saved.target().headScopedTarget", "a.historyOwnerGuard", "s.repo.Identity", "a.runTask", "historyread.Restore", "p.blameRestore", "a.beginBlameRead", "a.publishSnapshotPageRead", "a.publishCommandPageRestore", "a.continueRestoredPageRead"},
 		"pageRestoreReadCurrent":         {"a.pageRestoreContextCurrent"},
 		"pageRestoreContextCurrent":      {"plan.guard.matches", "a.liveOpenPageGuard"},
 		"pageRestoreContinuationCurrent": {"a.pageRestoreContextCurrent", "sameReadComparison"},
 		"pageRestoreResultMatches":       {"result.Repo.Identity"},
 		"discardPageRestoreRead":         {},
-		"installRestoredPageRead":        {"applyRestoredPageInputs", "installBlameData", "a.historyOwnerGuard"},
+		"installRestoredPageRead":        {"applyRestoredPageInputs", "a.historyOwnerGuard"},
 		"publishSnapshotPageRead":        {"a.pageRestoreReadCurrent", "discardPageRestoreRead", "pageRestoreResultMatches", "a.installRestoredPageRead", "hasHistory", "a.reconcileNavigationPage"},
 		"publishCommandPageRestore":      {"a.pageRestoreReadCurrent", "discardPageRestoreRead", "pageRestoreResultMatches", "plan.execution.fail", "a.lifecycleValue", "a.typedTaskGuard", "len", "plan.task.kernel.commit", "a.installRestoredPageRead", "a.uiStateToken", "e.fail", "err.Error"},
 		"continueRestoredPageRead":       {"a.pageRestoreContinuationCurrent", "discardPageRestoreRead", "a.prepareArtifactName", "a.readSnapshotFileBody", "func() {\n\tplan.installedRepo = nil\n}", "a.readRestoredHistory", "a.readRestoredTag", "a.loadArtifact", "restoreCodeSearch", "p.matchSelected.Clear", "a.readRestoredSearch", "p.readingTarget.standaloneWorktreeFile", "p.buildTree", "a.loadFile", "a.readRestoredDetail"},
@@ -80,7 +84,7 @@ func pageRestoreSource(r *Report, rel string, file *ast.File) {
 			switch v := n.(type) {
 			case *ast.SelectorExpr:
 				if x, ok := v.X.(*ast.Ident); ok && aliases[x.Name] && v.Sel.Name == "Restore" {
-					if key != owner+":beginPageRestore" || calls[v] == nil {
+					if key != owner+":beginPageRestore" && key != blameOwner+":readBlame" || calls[v] == nil {
 						r.Violations = append(r.Violations, "page restore reader escapes owned worker: "+key)
 					}
 				}
@@ -187,11 +191,17 @@ func pageRestoreSource(r *Report, rel string, file *ast.File) {
 			if slices.Contains([]string{"configuredExecutionForLocation", "newExecutionBinding"}, fn.Name.Name) {
 				expected = "internal/app/execution_binding.go"
 			}
+			if slices.Contains([]string{"beginBlameRead", "readBlame", "publishBlameResult"}, fn.Name.Name) {
+				expected = blameOwner
+			}
+			if fn.Name.Name == "showBlame" {
+				expected = "internal/app/blame_state.go"
+			}
 			if rel != expected {
 				r.Violations = append(r.Violations, "page restore authority declared outside owner: "+key)
 			}
 		}
-		if slices.Contains([]string{"snapshotReadResources", "readRestoredPage", "restoreCommandPage", "beginPageRestore", "configuredExecutionForLocation", "newExecutionBinding"}, fn.Name.Name) {
+		if slices.Contains([]string{"snapshotReadResources", "readRestoredPage", "restoreCommandPage", "beginPageRestore", "beginBlameRead", "readBlame", "configuredExecutionForLocation", "newExecutionBinding"}, fn.Name.Name) {
 			ast.Inspect(fn, func(n ast.Node) bool {
 				if id, ok := n.(*ast.Ident); ok && slices.Contains([]string{"active", "activeTask", "taskExecutor", "taskBinding", "taskSourceID"}, id.Name) {
 					r.Violations = append(r.Violations, "page restore preparation borrows ambient execution: "+key)
@@ -200,7 +210,7 @@ func pageRestoreSource(r *Report, rel string, file *ast.File) {
 			})
 		}
 		if slices.Contains([]string{"publishSnapshotPageRead", "publishCommandPageRestore", "installRestoredPageRead"}, fn.Name.Name) {
-			if fn.Type.Params == nil || len(fn.Type.Params.List) != 3 || nodePublicationText(fn.Type.Params.List[0].Type) != "*pageRestoreRead" || nodePublicationText(fn.Type.Params.List[1].Type) != "historyread.RestoreResult" || nodePublicationText(fn.Type.Params.List[2].Type) != "[][]editor.Token" {
+			if fn.Type.Params == nil || len(fn.Type.Params.List) != 2 || nodePublicationText(fn.Type.Params.List[0].Type) != "*pageRestoreRead" || nodePublicationText(fn.Type.Params.List[1].Type) != "historyread.RestoreResult" {
 				r.Violations = append(r.Violations, "page restore publication loses concrete payload: "+key)
 			}
 		}

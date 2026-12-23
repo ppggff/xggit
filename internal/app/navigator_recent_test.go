@@ -73,7 +73,7 @@ func TestRecentPagesRealGitReopenReuseAndPersistence(t *testing.T) {
 				if p.kind != kind || navPageLocator(p) != rev || p.queryPath != "other.txt" || s.pages.Len() != before+1 {
 					t.Fatal("reopened another target", p.kind, navPageLocator(p), p.queryPath)
 				}
-				if kind == "blame" && (len(p.blame) != 1 || p.blame[0].OID != rev) || kind == "file" && (len(p.commits) != 2 || !p.hasDiff()) {
+				if kind == "blame" && (len(p.blameLines()) != 1 || p.blameLines()[0].OID != rev) || kind == "file" && (len(p.commits) != 2 || !p.hasDiff()) {
 					t.Fatal("primary reading data missing")
 				}
 				// The same stable command reuses the page and keeps its reading.

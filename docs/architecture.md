@@ -96,6 +96,8 @@ CLI 请求先由 `automation` 校验，再由 `App.queryAutomation` 分发。读
 
 文件列表的显示选项是 `page.fileOptions` 一个值（`filelist.Options`）。命令准备好 `filelist.Change`，发布时应用到当前选项得到新值，回执的前后描述和安装使用同一对值。状态令牌直接包含该值，它的 JSON 编码必须覆盖每个字段。存档仍使用原来的平铺字段名。
 
+Blame 页的内容放在一个槽位 `page.blame`（`contentSlot`，见 `content_slot.go`）里，分「已显示」和「等待中」两格。已显示的状态与内容成对替换，等待中只有目标状态和读取它的任务代次。打开、刷新和重启恢复都由 `beginBlameRead` 启动，由 `publishBlameResult` 发布，成功后整体换上，失败或取消只丢掉等待格。槽位为空时保留目标，供存档和重试使用，但不自动重读。滚动位置由组件报告，单独保存。其他页面仍用 `page.restore`、`restoreIdentity` 和 `restoreDetail` 表示恢复阶段。需要判断页面是否在等待恢复时，用 `restorePending`、`restoreParked` 等方法，写入存档用 `awaitRestore`，不直接读写这些字段。
+
 `internal/app/ui_state.go` 从这些状态生成公开的 `ui.state` 和状态令牌。
 
 ### 绘制与组件

@@ -64,7 +64,7 @@ func (a *App) resolveFileExport(id string, args uiCommandArgs) (*fileExportInten
 	if err != nil {
 		return nil, err
 	}
-	if p.restore != nil || p.restoreIdentity != nil || p.restoreDetail != nil {
+	if p.restorePending() || p.restoreDetail != nil {
 		return nil, fmt.Errorf("请等待页面恢复完成")
 	}
 	v := &fileExportIntent{owner: s, generation: a.exportJob.seq + 1, location: p.repo.Location(), handoff: &exportHandoff{}}

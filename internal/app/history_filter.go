@@ -18,7 +18,7 @@ type historyFilterState struct {
 // A manual refresh discovers repository metadata before it starts the list
 // job. The same source slot can also serve unrelated file or comment reads.
 func (p *page) historySourcePending() bool {
-	return p.restore != nil || p.restoreIdentity != nil || p.restoreDetail != nil || p.loadingSnapshot ||
+	return p.restorePending() || p.restoreDetail != nil || p.loadingSnapshot ||
 		p.sourceJob.busy && p.sourceJob.operation == "refresh-repository"
 }
 

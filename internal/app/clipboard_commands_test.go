@@ -178,7 +178,7 @@ func TestClipboardBlamePersonAndRestoredMessageSnapshot(t *testing.T) {
 	a, p, tt := clipboardFixture(t)
 	oid := strings.Repeat("b", 40)
 	p.kind = "blame"
-	p.blame = []gitread.BlameLine{{OID: oid, Line: 2, Author: "Line author", Email: "line@example.test", Committer: "Line committer", CommitterEmail: "line-commit@example.test"}}
+	showBlameLines(p, []gitread.BlameLine{{OID: oid, Line: 2, Author: "Line author", Email: "line@example.test", Committer: "Line committer", CommitterEmail: "line-commit@example.test"}})
 	for kind, want := range map[string]string{"author-name": "Line author", "author-email": "line@example.test", "committer-name": "Line committer", "committer-email": "line-commit@example.test"} {
 		copyRun(t, a, uiCommandArgs{Kind: kind, Target: oid})
 		if tt.Clipboard() != want {

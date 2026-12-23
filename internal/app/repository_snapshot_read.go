@@ -137,7 +137,7 @@ func (a *App) publishRepositorySnapshotRead(v *repositorySnapshotRead, result hi
 				a.selectRepository(old)
 			}
 			a.loadModules(old)
-			if changedWorktree && hasHistory(p) && len(p.commits) == 0 && p.restore == nil {
+			if changedWorktree && hasHistory(p) && len(p.commits) == 0 && !p.restoreParked() {
 				a.readRepositoryHistory(v, old, p)
 			}
 			return true
@@ -161,7 +161,7 @@ func (a *App) publishRepositorySnapshotRead(v *repositorySnapshotRead, result hi
 	}
 	a.syncCatalogNames()
 	a.loadModules(s)
-	if mergedFocus == nil && s.pages.At(0).restore == nil {
+	if mergedFocus == nil && !s.pages.At(0).restoreParked() {
 		a.readRepositoryHistory(v, s, s.pages.At(0))
 	}
 	return true

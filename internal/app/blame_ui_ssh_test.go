@@ -39,7 +39,7 @@ func TestBlameUIRealSSHRefreshFailureCancelLateReleaseAndSnapshot(t *testing.T) 
 	s := a.current()
 	got := waitReadLifecycle(t, a, q, a.ExecuteUICommand(a.pageExportRequest("file.blame", uiCommandArgs{Path: "blame.txt", Revision: s.repo.Head})))
 	p := s.current()
-	if got.Status != "completed" || len(p.blame) != 180 {
+	if got.Status != "completed" || len(p.blameLines()) != 180 {
 		t.Fatal(got.Status, got.Error)
 	}
 	tt := ui.NewTester(func(c *ui.Context) { a.blameView(c, s, p) }, 850, 350)
@@ -56,7 +56,7 @@ func TestBlameUIRealSSHRefreshFailureCancelLateReleaseAndSnapshot(t *testing.T) 
 	f.remote(t, "printf fail > "+owned+"/mode")
 	failed := waitReadLifecycle(t, a, q, a.ExecuteUICommand(a.pageExportRequest("page.refresh", uiCommandArgs{})))
 	tt.Frame()
-	if failed.Status != "failed" || len(presentationFacts(failed, "page.body.failed")) != 1 || len(presentationFacts(failed, "page.body.ready")) != 0 || len(p.blame) != 180 || p.blameViewport() != wanted {
+	if failed.Status != "failed" || len(presentationFacts(failed, "page.body.failed")) != 1 || len(presentationFacts(failed, "page.body.ready")) != 0 || len(p.blameLines()) != 180 || p.blameViewport() != wanted {
 		t.Fatal("remote failure lost actual rows/pose/fact", failed.Status, failed.Error, p.blameViewport())
 	}
 	f.remote(t, "printf normal > "+owned+"/mode")
@@ -94,7 +94,7 @@ func TestBlameUIRealSSHRefreshFailureCancelLateReleaseAndSnapshot(t *testing.T) 
 	clickShellProgressCancel(t, a, "history")
 	canceled := waitReadLifecycle(t, a, q, pending)
 	tt.Frame()
-	if canceled.Status != "canceled" || len(presentationFacts(canceled, "page.body.ready")) != 0 || p.historyJob.busy || len(p.blame) != 180 || p.blameViewport() != wanted {
+	if canceled.Status != "canceled" || len(presentationFacts(canceled, "page.body.ready")) != 0 || p.historyJob.busy || len(p.blameLines()) != 180 || p.blameViewport() != wanted {
 		t.Fatal("cancel accepted late Blame", canceled.Status, canceled.Error, a.error)
 	}
 	for _, pid := range pids {
@@ -108,14 +108,14 @@ func TestBlameUIRealSSHRefreshFailureCancelLateReleaseAndSnapshot(t *testing.T) 
 	f.remote(t, "printf normal > "+owned+"/mode")
 	saved := capturePage(p)
 	dest := newPage(p.repo, "restored", "blame")
-	dest.restore = &saved
+	dest.awaitRestore(&saved)
 	s.pages.Append(dest)
 	roots := len(a.commands.order)
 	a.readRestoredPage(s, dest)
 	for dest.historyJob.busy {
 		fileSelectionApply(t, q)
 	}
-	if len(dest.blame) != 180 || dest.blameViewport() != wanted || len(a.commands.order) != roots || dest.historyJob.command != nil || dest.blameDelivery.Version != 0 {
+	if len(dest.blameLines()) != 180 || dest.blameViewport() != wanted || len(a.commands.order) != roots || dest.historyJob.command != nil || dest.blameDelivery.Version != 0 {
 		t.Fatal("snapshot replayed or lost remote state", dest.historyJob.err, a.error)
 	}
 	t.Log("headless SDK Blame + owned real OpenSSH/native Git: actual refresh failure/ready receipts, original Binding, scroll preservation, frozen task cancel/late rejection/PID release, direct snapshot without command replay; original shared fixture Git fingerprint retained")

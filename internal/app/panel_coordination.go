@@ -49,7 +49,7 @@ func navigationPanelCommand(id string) bool {
 }
 
 func panelNavigationReady(p *page) bool {
-	if p == nil || p.restore != nil || p.restoreIdentity != nil || p.restoreDetail != nil || p.historyJob.err != "" || p.detailJob.err != "" {
+	if p == nil || p.restorePending() || p.restoreDetail != nil || p.historyJob.err != "" || p.detailJob.err != "" {
 		return false
 	}
 	switch p.kind {
@@ -58,7 +58,7 @@ func panelNavigationReady(p *page) bool {
 	case "history", "file", "revision":
 		return len(p.commits) > 0 || p.historyJob.completed
 	case "blame":
-		return len(p.blame) > 0 || p.historyJob.completed
+		return p.blame.shown
 	case "tag":
 		return p.tag != nil
 	case "artifact":

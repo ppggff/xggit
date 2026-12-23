@@ -29,7 +29,7 @@ func (a *App) shellProgress(now time.Time) (shellProgressTask, time.Duration) {
 		if p := s.current(); p != nil {
 			history := "读取历史"
 			switch {
-			case p.restoreIdentity != nil:
+			case p.restoring():
 				history = "恢复页面"
 			case p.kind == "search":
 				history = "代码搜索"

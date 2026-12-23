@@ -99,7 +99,7 @@ func capturePage(p *page) savedPage {
 	if p.filterTreeActive {
 		openDirs = append([]string(nil), p.filterTreeOpen...)
 	}
-	v := savedPage{Collaboration: p.savedCollaborationView(), RelatedOrigin: p.relatedOrigin, RequestedQuery: savedRequestedQuery(p), AppliedFilter: cloneFilterState(p.appliedFilter), ReadingOptions: encodePageReadingOptions(p.readingOptions), Sidebar: capturePageSidebar(p), ReferenceMode: p.referenceMode, Included: cloneFlags(p.included), Hidden: cloneFlags(p.hidden), FailedQuery: failedQuery(p), BlameLine: selectedBlameLine(p), DetailFocus: p.detailFocus, DiffContext: p.diffContext, SearchApplied: p.searchReading.index != nil, LoadedCount: len(p.commits), AppliedSearch: p.searchReading.text, AppliedSearchRegexp: p.searchReading.regexp, Inputs: captureInputs(p), Reading: reading, PageID: p.id, ArtifactKind: p.artifactKind, SearchSubset: slices.Clone(p.searchSubset), SearchRegexp: p.searchRegexp, FilesHidden: p.filesHidden, DetailsHidden: p.detailsHidden, TreeCollapsed: p.treeCollapsed, Notice: p.notice, SearchKind: p.queryKind, SearchText: p.queryText, Selected: slices.Collect(p.selected.All()), OpenDirs: openDirs, TopCommit: top, Path: p.repo.Location(), Title: p.title, Kind: p.kind, Query: q, Commit: p.commit.OID, CurrentPath: p.currentPath, SourceRev: p.sourceRev, Mode: p.mode, Preview: p.preview, Parent: p.parent, StashPart: p.stashPart, BlameRow: p.blameRow, OnlyFile: p.onlyFile, FullContext: p.fullContext, InfoOpen: p.infoOpen, Folds: maps.Clone(p.folds)}
+	v := savedPage{Collaboration: p.savedCollaborationView(), RelatedOrigin: p.relatedOrigin, RequestedQuery: savedRequestedQuery(p), AppliedFilter: cloneFilterState(p.appliedFilter), ReadingOptions: encodePageReadingOptions(p.readingOptions), Sidebar: capturePageSidebar(p), ReferenceMode: p.referenceMode, Included: cloneFlags(p.included), Hidden: cloneFlags(p.hidden), FailedQuery: failedQuery(p), BlameLine: selectedBlameLine(p), DetailFocus: p.detailFocus, DiffContext: p.diffContext, SearchApplied: p.searchReading.index != nil, LoadedCount: len(p.commits), AppliedSearch: p.searchReading.text, AppliedSearchRegexp: p.searchReading.regexp, Inputs: captureInputs(p), Reading: reading, PageID: p.id, ArtifactKind: p.artifactKind, SearchSubset: slices.Clone(p.searchSubset), SearchRegexp: p.searchRegexp, FilesHidden: p.filesHidden, DetailsHidden: p.detailsHidden, TreeCollapsed: p.treeCollapsed, Notice: p.notice, SearchKind: p.queryKind, SearchText: p.queryText, Selected: slices.Collect(p.selected.All()), OpenDirs: openDirs, TopCommit: top, Path: p.repo.Location(), Title: p.title, Kind: p.kind, Query: q, Commit: p.commit.OID, CurrentPath: p.currentPath, SourceRev: p.sourceRev, Mode: p.mode, Preview: p.preview, Parent: p.parent, StashPart: p.stashPart, BlameRow: p.blameRow(), OnlyFile: p.onlyFile, FullContext: p.fullContext, InfoOpen: p.infoOpen, Folds: maps.Clone(p.folds)}
 	p.persistentTarget().save(&v)
 	v.FileFilter, v.AppFilesLayout, v.AppFilesOrder = p.fileOptions.Saved()
 	v.OtherFilesMode = p.savedOtherFilesMode(1 - p.mode)
@@ -184,12 +184,13 @@ func applyPageInputs(p *page, v savedPage) {
 	}
 	p.onlyFile, p.fullContext, p.infoOpen = v.OnlyFile, v.FullContext, v.InfoOpen
 	p.sourceRev, p.currentPath = v.SourceRev, v.CurrentPath
-	p.stashPart, p.blameRow = v.StashPart, v.BlameRow
+	p.stashPart = v.StashPart
+	p.selectBlameRow(v.BlameRow)
 	applyInputs(p, v.Inputs)
 	restorePageReading(p, v.Reading)
 	p.restoreFile = v.CurrentPath
 	p.restoreReading = nil
-	// Blame restores its own lines and viewport in installBlameData. Its
+	// Blame restores its own lines through its content slot. Its
 	// path identifies the annotation target, with no file body to await.
 	if v.Kind == "blame" {
 		p.restoreFile = ""
@@ -358,4 +359,54 @@ func normalizeLegacySearch(v *savedPage) {
 		}
 		v.SearchApplied = v.AppliedSearch != ""
 	}
+}
+
+// awaitRestore replaces what a page shows with a saved reading that has yet to
+// be read. Nothing starts until the page is in front or a command asks.
+func (p *page) awaitRestore(saved *savedPage) {
+	p.restore, p.restoreIdentity, p.restoreDetail = nil, nil, nil
+	if p.kind == "blame" {
+		p.awaitBlame(*saved)
+		return
+	}
+	p.restore = saved
+}
+
+// restoreParked reports a saved reading whose read has not started.
+func (p *page) restoreParked() bool {
+	_, waiting := p.blameRestore()
+	return p.restore != nil || waiting && p.blame.phase == slotParked
+}
+
+// restoring reports a saved reading being read, or whose read ended without a result.
+func (p *page) restoring() bool {
+	_, waiting := p.blameRestore()
+	return p.restoreIdentity != nil || waiting && p.blame.phase != slotParked
+}
+func (p *page) restorePending() bool { return p.restoreParked() || p.restoring() }
+
+func (p *page) restoreLocation() string {
+	if p.restore != nil {
+		return p.restore.Path
+	}
+	if p.restoreIdentity != nil {
+		return p.restoreIdentity.Path
+	}
+	next, _ := p.blameRestore()
+	return next.Location
+}
+
+// restoreSnapshot returns the saved reading a page still waits for.
+func (p *page) restoreSnapshot() *savedPage {
+	if p.restore != nil {
+		return p.restore
+	}
+	if p.restoreIdentity != nil {
+		return p.restoreIdentity
+	}
+	if _, waiting := p.blameRestore(); waiting {
+		v := pageSnapshot(p)
+		return &v
+	}
+	return nil
 }

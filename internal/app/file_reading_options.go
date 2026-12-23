@@ -6,7 +6,7 @@ func validateFileReadingOptions(id string, args uiCommandArgs, p *page) error {
 	if id != "file.history.configure" && id != "file.load" {
 		return nil
 	}
-	if p.restore != nil || p.restoreIdentity != nil || p.restoreDetail != nil || p.historyJob.busy || p.detailJob.busy || p.fileJob.busy {
+	if p.restorePending() || p.restoreDetail != nil || p.historyJob.busy || p.detailJob.busy || p.fileJob.busy {
 		return fmt.Errorf("请等待读取完成")
 	}
 	if id == "file.load" {

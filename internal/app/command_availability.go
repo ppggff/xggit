@@ -236,7 +236,7 @@ func buildCommandAvailabilityProfiles() map[commandAvailability]availabilityProf
 				return "当前页面不支持历史筛选"
 			}
 			p := a.page
-			if p.restore != nil || p.restoreIdentity != nil || p.restoreDetail != nil {
+			if p.restorePending() || p.restoreDetail != nil {
 				return "请等待本页历史恢复完成"
 			}
 			return ""

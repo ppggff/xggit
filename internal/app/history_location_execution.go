@@ -43,7 +43,7 @@ func (a *App) liveLocationOrigin(v *historyLocationIntent) commandKernelGuard {
 	if !v.originGuard.matches(live) || v.source.repo.Location() != v.history.repo.Location() {
 		return commandKernelGuard{}
 	}
-	if v.blame && (p.sourceRev != v.revision || p.currentPath != v.path || p.historyJob.seq != v.sourceGeneration || v.row >= len(p.blame) || p.blame[v.row].OID != v.oid || p.blame[v.row].Line != v.line) {
+	if v.blame && (p.sourceRev != v.revision || p.currentPath != v.path || p.historyJob.seq != v.sourceGeneration || v.row >= len(p.blameLines()) || p.blameLines()[v.row].OID != v.oid || p.blameLines()[v.row].Line != v.line) {
 		return commandKernelGuard{}
 	}
 	return live
@@ -202,10 +202,10 @@ func (a *App) applyHistoryLocation(e *uiCommandExecution) error {
 		before := e.kernel.result.Target.clone()
 		before.Line = selectedBlameLine(v.source)
 		before.ObjectIDs = nil
-		if v.source.blameRow >= 0 && v.source.blameRow < len(v.source.blame) {
-			before.ObjectIDs = []string{v.source.blame[v.source.blameRow].OID}
+		if line, ok := v.source.selectedBlame(); ok {
+			before.ObjectIDs = []string{line.OID}
 		}
-		err := e.kernel.commit(a.liveLocationOrigin(v), []commandKernelEffect{{Kind: "blame.line.selected", Before: before, After: e.kernel.result.Target}}, func() UIStateToken { v.source.blameRow = v.row; return a.uiStateToken() })
+		err := e.kernel.commit(a.liveLocationOrigin(v), []commandKernelEffect{{Kind: "blame.line.selected", Before: before, After: e.kernel.result.Target}}, func() UIStateToken { v.source.selectBlameRow(v.row); return a.uiStateToken() })
 		if err != nil {
 			return err
 		}

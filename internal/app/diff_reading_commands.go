@@ -37,7 +37,7 @@ func (a *App) diffReadingToken(p *page) string {
 }
 
 func (a *App) prepareDiffReading(id string, args uiCommandArgs, p *page) (*diffReadingIntent, error) {
-	if p == nil || !p.hasDiff() || p.preview != 0 || p.fileJob.busy || p.detailJob.busy || p.restore != nil || p.restoreIdentity != nil || p.restoreDetail != nil {
+	if p == nil || !p.hasDiff() || p.preview != 0 || p.fileJob.busy || p.detailJob.busy || p.restorePending() || p.restoreDetail != nil {
 		return nil, fmt.Errorf("请先打开文本Diff并等待读取完成")
 	}
 	token := a.diffReadingToken(p)

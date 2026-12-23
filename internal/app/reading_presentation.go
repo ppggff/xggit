@@ -91,7 +91,7 @@ func (a *App) readingPresentationPlan(id string, args uiCommandArgs, p *page) (b
 		if args.Scope != "page" && args.Scope != "defaults" {
 			return fail("请选择本页或新页默认值")
 		}
-		if args.Scope == "page" && (p == nil || p.restore != nil || p.restoreIdentity != nil) {
+		if args.Scope == "page" && (p == nil || p.restorePending()) {
 			return fail("目标页面不可用或正在恢复")
 		}
 		if args.Scope == "page" && args.TabWidth != "" {
@@ -175,7 +175,7 @@ func (a *App) readingPresentationPlan(id string, args uiCommandArgs, p *page) (b
 		if args.Panel == "diff-sides" && (!contentAvailable(p) || p.preview != 0 || a.effectiveReadingOptions(p).Layout != 0) {
 			return fail("当前页面没有可用的双栏 Diff")
 		}
-		if args.Panel == "commit-info" && (!readingPage(p) || !p.infoOpen || p.commit.OID == "" || p.detailsHidden || detailTargetPending(p) || p.restore != nil || p.restoreIdentity != nil || p.restoreDetail != nil) {
+		if args.Panel == "commit-info" && (!readingPage(p) || !p.infoOpen || p.commit.OID == "" || p.detailsHidden || detailTargetPending(p) || p.restorePending() || p.restoreDetail != nil) {
 			return fail("请先打开已载入的完整提交信息")
 		}
 		before = commandKernelPresentation{Kind: "layout-size", Field: args.Panel, Size: a.layoutSize(args.Panel, p)}
@@ -232,7 +232,7 @@ func (a *App) readingPresentationPlan(id string, args uiCommandArgs, p *page) (b
 	if p != nil && id == "history.background" {
 		return p.backgroundPlan(a.sessionForPage(p), args)
 	}
-	if p == nil || p.restore != nil || p.restoreIdentity != nil || p.restoreDetail != nil {
+	if p == nil || p.restorePending() || p.restoreDetail != nil {
 		return fail("请等待页面恢复完成")
 	}
 	switch id {

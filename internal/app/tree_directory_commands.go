@@ -138,7 +138,7 @@ func (a *App) resolveFileDirectoryExpansion(args uiCommandArgs) (*treeDirectoryI
 		return nil, fmt.Errorf("仓库暂不可用，请重试")
 	}
 	v := &treeDirectoryIntent{owner: s, page: p}
-	if args.Tree == "files" && (p.loadingSnapshot || p.detailJob.busy || p.selectionPending || p.restore != nil || p.restoreIdentity != nil || p.restoreDetail != nil || p.pendingDetailMode != nil) {
+	if args.Tree == "files" && (p.loadingSnapshot || p.detailJob.busy || p.selectionPending || p.restorePending() || p.restoreDetail != nil || p.pendingDetailMode != nil) {
 		return nil, fmt.Errorf("请等待读取完成")
 	}
 	if args.Target == "" {

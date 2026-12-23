@@ -30,19 +30,20 @@ func (a *App) projectBlame(c *ui.Context, s *session, p *page) blameFrame {
 	document := resultProjectionToken(p)
 	f := blameFrame{owner: s, page: p, guard: a.historyOwnerGuard(s, p), scene: a.blameScene(s, p), document: document, requests: map[string]UICommandRequest{}}
 	f.token = a.blameFrameToken(s, p)
+	lines, tokens, row := p.blameLines(), p.blame.content.tokens, p.blameRow()
 	if p.blameDocument.Values().ID != document {
-		rows := make([]blameview.Row, len(p.blame))
-		for i, line := range p.blame {
+		rows := make([]blameview.Row, len(lines))
+		for i, line := range lines {
 			rows[i] = blameview.Row{Line: line.Line, OID: line.OID, Author: line.Author, Email: line.Email, Committer: line.Committer, CommitterEmail: line.CommitterEmail, Text: line.Text, Navigable: navigableBlameOID(line.OID), AuthorMenu: blamePersonKey(line.OID, "author"), CommitterMenu: blamePersonKey(line.OID, "committer")}
-			if i < len(p.blameTokens) {
-				rows[i].Tokens = p.blameTokens[i]
+			if i < len(tokens) {
+				rows[i].Tokens = tokens[i]
 			}
 		}
 		p.blameDocument = blameview.NewDocument(blameview.DocumentValues{ID: document, Path: p.currentPath, Revision: p.sourceRev}, rows)
 	}
-	values := blameview.Values{NoRowHover: a.prefs.noListHover("blame"), Scene: f.scene, Token: f.token, ProjectionToken: document, SelectionToken: resultSelectionToken(p), Selected: p.blameRow, Disabled: p.loadingSnapshot || p.historyJob.busy || p.restoreIdentity != nil, Ready: primaryPageReady(p), PreviousDisabled: p.blameRow < 0 || blameGroupRow(p, -1) == p.blameRow, NextDisabled: len(p.blame) == 0 || blameGroupRow(p, 1) == p.blameRow, OpenDisabled: p.blameRow < 0 || p.blameRow >= len(p.blame)}
+	values := blameview.Values{NoRowHover: a.prefs.noListHover("blame"), Scene: f.scene, Token: f.token, ProjectionToken: document, SelectionToken: resultSelectionToken(p), Selected: row, Disabled: p.loadingSnapshot || p.historyJob.busy || p.restoring(), Ready: primaryPageReady(p), PreviousDisabled: row < 0 || blameGroupRow(p, -1) == row, NextDisabled: len(lines) == 0 || blameGroupRow(p, 1) == row, OpenDisabled: row < 0 || row >= len(lines)}
 	if !values.OpenDisabled {
-		values.OpenDisabled = !navigableBlameOID(p.blame[p.blameRow].OID)
+		values.OpenDisabled = !navigableBlameOID(lines[row].OID)
 	}
 	if p.blameDelivery.Version == p.blameReadingVersion {
 		values.Delivery = p.blameDelivery
@@ -60,7 +61,7 @@ func (a *App) projectBlame(c *ui.Context, s *session, p *page) blameFrame {
 	}
 	seen := map[string]bool{}
 	menus := []blameview.PersonMenu{}
-	for _, line := range p.blame {
+	for _, line := range lines {
 		for _, role := range []string{"author", "committer"} {
 			key := blamePersonKey(line.OID, role)
 			if seen[key] {

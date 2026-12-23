@@ -73,7 +73,7 @@ func validateReadingConfiguration(id string, args uiCommandArgs, s *session, p *
 			return fmt.Errorf("%s", reason)
 		}
 	case "history.order", "history.condition.remove":
-		if !hasHistory(p) || p.restore != nil || p.restoreIdentity != nil || p.restoreDetail != nil {
+		if !hasHistory(p) || p.restorePending() || p.restoreDetail != nil {
 			return fmt.Errorf("当前页面不支持历史筛选")
 		}
 		if id == "history.condition.remove" && args.Target != "all" {

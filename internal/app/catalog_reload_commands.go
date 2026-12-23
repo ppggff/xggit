@@ -60,7 +60,7 @@ func (a *App) startCatalogReload(e *uiCommandExecution, v *catalogReloadIntent, 
 }
 
 func (a *App) beginCatalogReloadReading(e *uiCommandExecution, v *catalogReloadIntent, target *catalogReloadTarget) error {
-	if e == nil || e.kernel == nil || !e.kernel.running() || e.kernel.applying || e.lifecycle == nil || e.lifecycle.catalogReload != v || !a.catalogReloadTargetValid(v, target) || !target.prepared || target.page.restore == nil {
+	if e == nil || e.kernel == nil || !e.kernel.running() || e.kernel.applying || e.lifecycle == nil || e.lifecycle.catalogReload != v || !a.catalogReloadTargetValid(v, target) || !target.prepared || !target.page.restoreParked() {
 		return fmt.Errorf("缺少已安装的目录阅读快照")
 	}
 	a.loadModules(target.owner)
@@ -131,7 +131,7 @@ func (a *App) installCatalogReload(e *uiCommandExecution, target *catalogReloadT
 	if !a.publishReadLifecycle(e, "repository.reloaded", before, after, func() {
 		s.updateWorktreeRepository(prepared.Repo)
 		s.refs, s.worktrees, s.stashes = prepared.Refs, prepared.Worktrees, prepared.Stashes
-		p.restore, p.restoreIdentity, p.restoreDetail = &saved, nil, nil
+		p.awaitRestore(&saved)
 		target.prepared = true
 		target.emptySearch = p.kind == "search" && !restoreCodeSearch(saved)
 	}) {

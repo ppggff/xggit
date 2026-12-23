@@ -94,7 +94,8 @@ func (a *App) resolveUndoReplay(id string, args uiCommandArgs) (*undoReplayInten
 		r.Common, r.Endpoint = s.repo.Common, s.repo.Endpoint
 		v.page = newPage(r, saved.Title, saved.Kind)
 		applyPageInputs(v.page, saved)
-		v.page.restore, v.creating = &saved, true
+		v.page.awaitRestore(&saved)
+		v.creating = true
 	}
 	if v.page == nil {
 		return nil, fmt.Errorf("原逆向页面已关闭")

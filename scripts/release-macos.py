@@ -221,8 +221,7 @@ def prepare(args, profile, notes, base, inputs):
         (source / ".cache").mkdir()
         (source / ".cache/macos-build-number").write_text(f"{args.build - 1}\n")
         env = {**os.environ, "XGGIT_RELEASE_CONFIG": str(work / "profile.json"),
-               "XGGIT_RELEASE_NOTES": str(work / "notes.md"), "XGGIT_REGISTER_APP": "0",
-               "GOCACHE": os.environ.get("GOCACHE", str(ROOT / ".cache/go-build"))}
+               "XGGIT_RELEASE_NOTES": str(work / "notes.md"), "XGGIT_REGISTER_APP": "0"}
         env.pop("XGGIT_TEST_STATE_DIR", None)
         if args.test_state:
             env["XGGIT_TEST_STATE_DIR"] = str(args.test_state)

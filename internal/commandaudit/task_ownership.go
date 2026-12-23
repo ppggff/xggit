@@ -18,7 +18,7 @@ func taskOwnershipSource(r *Report, rel string, file *ast.File) {
 	independentSnapshotCalls := map[*ast.CallExpr]bool{}
 	bodyReadCalls := map[*ast.CallExpr]bool{}
 	for _, decl := range file.Decls {
-		if fn, ok := decl.(*ast.FuncDecl); ok && (rel == "internal/app/history_read_result.go" && fn.Name.Name == "beginHistoryRead" || rel == "internal/app/detail_read_result.go" && fn.Name.Name == "beginDetailRead" || rel == "internal/app/filebody_result.go" && fn.Name.Name == "beginFileBodyRead" || rel == "internal/app/blame_result.go" && fn.Name.Name == "loadBlame" || rel == "internal/app/search_read_result.go" && fn.Name.Name == "beginSearchRead" || rel == "internal/app/search_context_result.go" && fn.Name.Name == "beginSearchContextRead" || rel == "internal/app/tag_read_result.go" && fn.Name.Name == "beginTagRead") {
+		if fn, ok := decl.(*ast.FuncDecl); ok && (rel == "internal/app/history_read_result.go" && fn.Name.Name == "beginHistoryRead" || rel == "internal/app/detail_read_result.go" && fn.Name.Name == "beginDetailRead" || rel == "internal/app/filebody_result.go" && fn.Name.Name == "beginFileBodyRead" || rel == "internal/app/blame_result.go" && fn.Name.Name == "beginBlameRead" || rel == "internal/app/search_read_result.go" && fn.Name.Name == "beginSearchRead" || rel == "internal/app/search_context_result.go" && fn.Name.Name == "beginSearchContextRead" || rel == "internal/app/tag_read_result.go" && fn.Name.Name == "beginTagRead") {
 			ast.Inspect(fn.Body, func(n ast.Node) bool {
 				if call, ok := n.(*ast.CallExpr); ok {
 					bodyReadCalls[call] = true
@@ -107,7 +107,7 @@ func taskOwnershipSource(r *Report, rel string, file *ast.File) {
 		if bodyReadCalls[call] && s.Sel.Name == "runTask" && call != nil && len(call.Args) == 8 && !call.Ellipsis.IsValid() {
 			valid = nodePublicationText(call.Args[0]) == "plan.execution" && nodePublicationText(call.Args[1]) == "parent" && nodePublicationText(call.Args[2]) == "&plan.page.fileJob" && nodePublicationText(call.Args[3]) == "plan.repo.Location()" && nodePublicationText(call.Args[4]) == "operation" && nodePublicationText(call.Args[5]) == "plan.resources" && nodePublicationText(call.Args[6]) == "discardCanceledRead"
 			if rel == "internal/app/blame_result.go" {
-				valid = nodePublicationText(call.Args[0]) == "e" && nodePublicationText(call.Args[1]) == "parent" && nodePublicationText(call.Args[2]) == "&p.historyJob" && nodePublicationText(call.Args[3]) == "plan.repo.Location()" && nodePublicationText(call.Args[4]) == `"load-blame"` && nodePublicationText(call.Args[5]) == "plan.resources" && nodePublicationText(call.Args[6]) == "discardCanceledRead"
+				valid = nodePublicationText(call.Args[0]) == "e" && nodePublicationText(call.Args[1]) == "parent" && nodePublicationText(call.Args[2]) == "&p.historyJob" && nodePublicationText(call.Args[3]) == "next.Location" && nodePublicationText(call.Args[4]) == "operation" && nodePublicationText(call.Args[5]) == "resources" && nodePublicationText(call.Args[6]) == "discardCanceledRead"
 			}
 
 		}

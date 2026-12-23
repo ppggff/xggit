@@ -243,7 +243,7 @@ func (a *App) navigatorLocated(s *session, target string) {
 
 func (a *App) rememberLoadedReadingPage(p *page) {
 	for _, s := range a.sessions.All() {
-		if s.current() != p || p.restore != nil || p.restoreIdentity != nil {
+		if s.current() != p || p.restorePending() {
 			continue
 		}
 		if p.historyJob.busy || p.detailJob.busy || p.historyJob.err != "" || p.detailJob.err != "" {
@@ -255,7 +255,7 @@ func (a *App) rememberLoadedReadingPage(p *page) {
 		if (p.kind == "file" || p.kind == "revision") && len(p.commits) == 0 && !p.historyJob.completed {
 			return
 		}
-		if p.kind == "blame" && len(p.blame) == 0 && !p.historyJob.completed {
+		if p.kind == "blame" && !p.blame.shown {
 			return
 		}
 		if p.kind == "history" {

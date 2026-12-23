@@ -1,7 +1,6 @@
 #!/bin/sh
 set -eu
 cd "$(dirname "$0")/.."
-export GOCACHE="${GOCACHE:-$PWD/.cache/go-build}"
 export CGO_ENABLED=0
 if [ -n "${XGGIT_GO:-}" ]; then
   exec "$XGGIT_GO" "$@"

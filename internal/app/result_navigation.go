@@ -1,7 +1,5 @@
 package app
 
-import "xggit/internal/stdwidgets"
-
 import (
 	"context"
 	"fmt"
@@ -57,18 +55,19 @@ func navigableBlameOID(id string) bool {
 	return nonzero
 }
 func blameGroupRow(p *page, delta int) int {
-	if len(p.blame) == 0 {
+	lines := p.blameLines()
+	if len(lines) == 0 {
 		return -1
 	}
-	row := p.blameRow
-	if row < 0 || row >= len(p.blame) {
+	row := p.blameRow()
+	if row < 0 || row >= len(lines) {
 		return 0
 	}
-	oid := p.blame[row].OID
-	for i := row + delta; i >= 0 && i < len(p.blame); i += delta {
-		if p.blame[i].OID != oid {
+	oid := lines[row].OID
+	for i := row + delta; i >= 0 && i < len(lines); i += delta {
+		if lines[i].OID != oid {
 			if delta < 0 {
-				for i > 0 && p.blame[i-1].OID == p.blame[i].OID {
+				for i > 0 && lines[i-1].OID == lines[i].OID {
 					i--
 				}
 			}
@@ -79,8 +78,8 @@ func blameGroupRow(p *page, delta int) int {
 }
 func blameRowForLine(p *page, line string) (int, error) {
 	if line == "" {
-		if p.blameRow >= 0 && p.blameRow < len(p.blame) {
-			return p.blameRow, nil
+		if _, ok := p.selectedBlame(); ok {
+			return p.blameRow(), nil
 		}
 		return -1, fmt.Errorf("请先选择 Blame 行")
 	}
@@ -88,7 +87,7 @@ func blameRowForLine(p *page, line string) (int, error) {
 	if err != nil || n < 1 {
 		return -1, fmt.Errorf("请输入有效的行号")
 	}
-	for i, l := range p.blame {
+	for i, l := range p.blameLines() {
 		if l.Line == n {
 			return i, nil
 		}
@@ -117,14 +116,14 @@ func searchRowForTarget(p *page, args uiCommandArgs) (int, error) {
 	return -1, fmt.Errorf("此路径和行号不在当前搜索结果中")
 }
 func resultPageDisabled(s *session, p *page, id string) string {
-	if p.restore != nil || p.restoreIdentity != nil || p.restoreDetail != nil || p.restoreSearch != nil || p.historyJob.busy {
+	if p.restorePending() || p.restoreDetail != nil || p.restoreSearch != nil || p.historyJob.busy {
 		return "请等待读取完成"
 	}
 	if strings.HasPrefix(id, "blame.") {
 		if p.kind != "blame" {
 			return "请先打开 Blame 页面"
 		}
-		if len(p.blame) == 0 {
+		if len(p.blameLines()) == 0 {
 			return "当前 Blame 没有可操作的行"
 		}
 		if id == "blame.open" && s.pages.Len() > 0 && p.repo.Location() != s.pages.At(0).repo.Location() {
@@ -217,17 +216,18 @@ func blameNavigationState(p *page) *UIBlameNavigation {
 	if p.kind != "blame" {
 		return nil
 	}
-	v := &UIBlameNavigation{Count: len(p.blame), ProjectionToken: resultProjectionToken(p), SelectionToken: resultSelectionToken(p)}
-	if row := p.blameRow; row >= 0 && row < len(p.blame) {
-		v.Line = p.blame[row].Line
-		v.Commit = p.blame[row].OID
+	lines := p.blameLines()
+	v := &UIBlameNavigation{Count: len(lines), ProjectionToken: resultProjectionToken(p), SelectionToken: resultSelectionToken(p)}
+	if row := p.blameRow(); row >= 0 && row < len(lines) {
+		v.Line = lines[row].Line
+		v.Commit = lines[row].OID
 		v.CanOpen = navigableBlameOID(v.Commit)
 		prev, next := blameGroupRow(p, -1), blameGroupRow(p, 1)
 		if prev != row {
-			v.PreviousGroupLine = p.blame[prev].Line
+			v.PreviousGroupLine = lines[prev].Line
 		}
 		if next != row {
-			v.NextGroupLine = p.blame[next].Line
+			v.NextGroupLine = lines[next].Line
 		}
 	}
 	return v
@@ -252,30 +252,6 @@ func resultNavigationState(p *page) *UIResultNavigation {
 	return nil
 }
 
-func selectedBlameLine(p *page) int {
-	if p.kind == "blame" && p.blameRow >= 0 && p.blameRow < len(p.blame) {
-		return p.blame[p.blameRow].Line
-	}
-	return 0
-}
-func restoreBlameSelection(p *page, saved savedPage) {
-	p.blameRow = -1
-	if saved.BlameLine > 0 {
-		for i, l := range p.blame {
-			if l.Line == saved.BlameLine {
-				p.blameRow = i
-				break
-			}
-		}
-	} else if saved.BlameRow >= 0 && saved.BlameRow < len(p.blame) {
-		p.blameRow = saved.BlameRow
-	}
-	// A saved viewport may deliberately be far from the selected line. Only
-	// supply the selected-line default when no reading snapshot was installed.
-	if p.blameRow >= 0 && saved.Reading == nil {
-		p.restoreBlamePosition(stdwidgets.ListPosition{Row: p.blameRow})
-	}
-}
 func restoreResultSelection(p *page, saved *savedPage) {
 	if len(p.matches) == 0 {
 		return

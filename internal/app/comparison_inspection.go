@@ -32,7 +32,7 @@ func (p *page) comparisonListFile() (string, string) {
 
 func prepareComparisonInspection(p *page, target string) (gitread.Commit, error) {
 	_, _, paired := p.comparisonListPair()
-	if !paired || p.kind != "compare" && !p.comparisonOnly || p.restore != nil || p.restoreIdentity != nil || p.restoreDetail != nil {
+	if !paired || p.kind != "compare" && !p.comparisonOnly || p.restorePending() || p.restoreDetail != nil {
 		return gitread.Commit{}, fmt.Errorf("当前页面没有可查看的比较提交")
 	}
 	if target == "" {

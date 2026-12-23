@@ -31,7 +31,7 @@ func (a *App) resolveMessageOpen(args uiCommandArgs) (*auxiliaryIntent, error) {
 	if !s.pages.Contains(p) {
 		return nil, fmt.Errorf("页面目标已变化，请重新选择")
 	}
-	if s.unavailable != nil || p.restore != nil || p.restoreIdentity != nil || !fixedFileRevision(args.Target) {
+	if s.unavailable != nil || p.restorePending() || !fixedFileRevision(args.Target) {
 		return nil, fmt.Errorf("提交尚未读取或已不在该页面")
 	}
 	co := historyRowForMetadata(p, args.Target)

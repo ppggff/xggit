@@ -158,7 +158,7 @@ func (a *App) restoreSession(s *session, snapshots ...savedSession) {
 				p := newPage(s.repo, v.Title, v.Kind)
 				applyPageInputs(p, v)
 				snapshot := v
-				p.restore = &snapshot
+				p.awaitRestore(&snapshot)
 				pages[i] = p
 			}
 			mains := map[string]*page{}
@@ -176,7 +176,7 @@ func (a *App) restoreSession(s *session, snapshots ...savedSession) {
 				p := newPage(s.repo, v.Title, v.Kind)
 				applyPageInputs(p, v)
 				snapshot := v
-				p.restore = &snapshot
+				p.awaitRestore(&snapshot)
 				key := gitread.Placeholder(v.Path).Path
 				if key != "" && key != s.repo.Path {
 					mains[key] = p
@@ -242,5 +242,7 @@ func pageSnapshot(p *page) savedPage {
 		}
 		return v
 	}
-	return capturePage(p)
+	v := capturePage(p)
+	p.saveWaitingBlame(&v)
+	return v
 }

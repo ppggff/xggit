@@ -1,27 +1,11 @@
 package app
 
-import "xggit/internal/stdwidgets"
-
 import (
-	"github.com/egoist/mygo/ui/editor"
 	"xggit/internal/blameui"
 	"xggit/internal/blameview"
-	"xggit/internal/gitread"
+	"xggit/internal/stdwidgets"
 )
 
-// Canonical rows and selection belong to Core. Native lists and provisional
-// candidates live exclusively in blameui; only bounded posture is archived.
-func installBlameData(p *page, lines []gitread.BlameLine, tokens [][]editor.Token, saved savedPage) {
-	p.captureBlameComponentPose()
-	p.blame, p.blameTokens, p.primaryReady = lines, tokens, true
-	p.blameDocument = blameview.Document{}
-	p.blameReadingVersion++
-	p.blameDelivery = blameview.Delivery{}
-	if saved.Reading != nil {
-		p.restoreBlamePosition(saved.Reading.Blame)
-	}
-	restoreBlameSelection(p, saved)
-}
 func (p *page) restoreBlamePosition(position stdwidgets.ListPosition) {
 	position.Row = max(0, position.Row)
 	if !validHistoryCoordinate(position.Offset) {

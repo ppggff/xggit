@@ -158,7 +158,12 @@ func navigationReadException(info *types.Info, owner string, expr ast.Expr, stac
 		}
 		return (hostMethod(info, parent.Fun) == "App.lifecycleValue" || hostMethod(info, parent.Fun) == "App.allowCommentPublication" || hostMethod(info, parent.Fun) == "App.history") && len(parent.Args) > 1 && parent.Args[1] == call
 	case *ast.SelectorExpr:
-		return owner == "App.openConfigured" && parent.Sel.Name == "restore" && len(stack) >= 3 && isEquality(stack[len(stack)-3])
+		if owner != "App.openConfigured" || parent.Sel.Name != "restoreParked" || len(stack) < 4 {
+			return false
+		}
+		query, ok := stack[len(stack)-3].(*ast.CallExpr)
+		not, ok2 := stack[len(stack)-4].(*ast.UnaryExpr)
+		return ok && ok2 && query.Fun == parent && not.Op == token.NOT
 	}
 	return false
 }

@@ -199,8 +199,8 @@ func (a *App) prepareHistoryRead(s *session, p *page, execution *uiCommandExecut
 	if more && !replaceWindow {
 		previous = slices.Clone(p.commits)
 	}
-	refresh := execution != nil && execution.result.CommandID == "page.refresh" && p.primaryReady && p.restoreDetail != nil && p.restore == nil && p.restoreIdentity == nil
-	live := !more && !advance && p.primaryReady && p.restore == nil && p.restoreIdentity == nil && (p.restoreDetail == nil || refresh)
+	refresh := execution != nil && execution.result.CommandID == "page.refresh" && p.primaryReady && p.restoreDetail != nil && !p.restorePending()
+	live := !more && !advance && p.primaryReady && !p.restorePending() && (p.restoreDetail == nil || refresh)
 	if !continuing && !live {
 		stopHistoryDetailReads(p)
 	}
@@ -239,7 +239,7 @@ func (a *App) readRestoredHistory(origin *pageRestoreRead) {
 	a.beginHistoryRead(plan, origin.task)
 }
 func (a *App) readRepositoryHistory(origin *repositorySnapshotRead, s *session, p *page) {
-	if origin == nil || origin.resources.binding == nil || origin.generation == 0 || origin.generation != a.openJob.seq || a.commands.active != nil || a.commands.activeTask != nil || a.taskBinding != origin.resources.binding || s == nil || s.pages.Len() == 0 || s.pages.At(0) != p || p.repo != s.repo || p.restore != nil || p.restoreIdentity != nil {
+	if origin == nil || origin.resources.binding == nil || origin.generation == 0 || origin.generation != a.openJob.seq || a.commands.active != nil || a.commands.activeTask != nil || a.taskBinding != origin.resources.binding || s == nil || s.pages.Len() == 0 || s.pages.At(0) != p || p.repo != s.repo || p.restorePending() {
 		a.error = "首屏历史缺少原仓库快照安装合同"
 		return
 	}

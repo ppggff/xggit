@@ -2392,6 +2392,10 @@ func TestPageRestoreCannotReintroduceAmbientBridgeOrLeakReaderAuthority(t *testi
 		{"helper.go", `func helper(){a.readRestoredPage(s,p)}`, "page restore capability"},
 		{"ui_state.go", `type Projection struct{Read *pageRestoreRead}`, "page restore runtime leaks"},
 		{"helper.go", `import hr "xggit/internal/historyread";var read=hr.Restore`, "page restore reader escapes"},
+		{"blame_result.go", `import "xggit/internal/historyread";func(a *App) publishBlameResult(){historyread.Restore(ctx,request)}`, "page restore reader escapes"},
+		{"helper.go", `func helper(){a.beginBlameRead(e,parent,s,p,next,resources)}`, "page restore capability"},
+		{"helper.go", `func helper(){p.showBlame(next,content)}`, "page restore capability"},
+		{"helper.go", `func helper(){readBlame(ctx,plan)}`, "page restore capability"},
 		{"page_restore_read.go", `func(a *App) snapshotReadResources(){a.bindingForTask(executor)}`, "unbounded authority helper"},
 		{"execution_binding.go", `func(a *App) configuredExecutionForLocation(){a.executionForLocation(path)}`, "unbounded authority helper"},
 		{"execution_binding.go", `func(a *App) configuredExecutionForLocation(){b:=a;b.settings=true}`, "writes App state"},
@@ -2400,8 +2404,8 @@ func TestPageRestoreCannotReintroduceAmbientBridgeOrLeakReaderAuthority(t *testi
 		{"execution_binding.go", `func(a *App) configuredExecutionForLocation(){b:=a.prefs;b.Stars["x"]=true}`, "writes App state"},
 		{"execution_binding.go", `func(a *App) configuredExecutionForLocation(){func(){a.settings=true}()}`, "unbounded authority helper"},
 		{"page_restore_read.go", `func(a *App) publishSnapshotPageRead(plan *pageRestoreRead,apply func()){apply()}`, "concrete payload"},
-		{"page_restore_read.go", `func(a *App) publishSnapshotPageRead(plan *pageRestoreRead,result historyread.RestoreResult,tokens [][]editor.Token)bool{a.installRestoredPageRead(plan,result,tokens);return true}`, "lacks origin"},
-		{"page_restore_read.go", `func(a *App) publishSnapshotPageRead(plan *pageRestoreRead,result historyread.RestoreResult,tokens [][]editor.Token)bool{if plan==nil||plan.execution!=nil||plan.task!=nil||!a.pageRestoreReadCurrent(plan){return false};if !pageRestoreResultMatches(plan,result){return false};a.borrowState();return true}`, "unbounded authority helper"},
+		{"page_restore_read.go", `func(a *App) publishSnapshotPageRead(plan *pageRestoreRead,result historyread.RestoreResult)bool{a.installRestoredPageRead(plan,result);return true}`, "lacks origin"},
+		{"page_restore_read.go", `func(a *App) publishSnapshotPageRead(plan *pageRestoreRead,result historyread.RestoreResult)bool{if plan==nil||plan.execution!=nil||plan.task!=nil||!a.pageRestoreReadCurrent(plan){return false};if !pageRestoreResultMatches(plan,result){return false};a.borrowState();return true}`, "unbounded authority helper"},
 	} {
 		root := t.TempDir()
 		writeSource(t, root, item.file, "package app\n"+item.source)
@@ -2416,7 +2420,7 @@ func TestPageRestoreCannotReintroduceAmbientBridgeOrLeakReaderAuthority(t *testi
 }
 
 func TestPageSnapshotValueInstallersCannotReplayCommands(t *testing.T) {
-	for _, name := range []string{"applyPageInputs", "applyRestoredPageInputs", "restoreBlameSelection", "restorePageReading", "restoreHistoryReading", "restoreResultSelection"} {
+	for _, name := range []string{"applyPageInputs", "applyRestoredPageInputs", "awaitRestore", "awaitBlame", "showBlame", "restorePageReading", "restoreHistoryReading", "restoreResultSelection"} {
 		root := t.TempDir()
 		writeSource(t, root, "restore.go", "package app\nfunc "+name+"(){a.invokeCommand(\"history.search\",\"restore\",args)}")
 		r, err := Scan(root)

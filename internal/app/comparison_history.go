@@ -39,7 +39,7 @@ func (a *App) comparisonHistoryQuery(p *page) comparisonHistoryQuery {
 }
 
 func comparisonHistoryVisible(p *page) bool {
-	return p != nil && p.kind == "compare" && p.comparisonHistoryOpen && (p.comparisonInspection != nil || p.explicitCommitComparison() && !detailTargetPending(p)) && p.restore == nil && p.restoreIdentity == nil && p.restoreDetail == nil
+	return p != nil && p.kind == "compare" && p.comparisonHistoryOpen && (p.comparisonInspection != nil || p.explicitCommitComparison() && !detailTargetPending(p)) && !p.restorePending() && p.restoreDetail == nil
 }
 
 // The timeline is read-only data derived from a visible, applied panel choice.

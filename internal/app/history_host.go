@@ -22,7 +22,7 @@ func (a *App) installHistoryComponentReading(frame historyFrame, report historyu
 		model.ComparisonView == "" && reading.Rows != historyReadingRowsToken(p) {
 		return nil
 	}
-	if frame.model.Count() == 0 && (p.restore != nil || p.restoreIdentity != nil || p.restoreDetail != nil) {
+	if frame.model.Count() == 0 && (p.restorePending() || p.restoreDetail != nil) {
 		return nil
 	}
 	// An upward scroll can produce a negative inset before the native list

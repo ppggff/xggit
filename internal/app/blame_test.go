@@ -4,7 +4,6 @@ import "xggit/internal/stdwidgets"
 
 import (
 	"github.com/egoist/mygo/ui"
-	"xggit/internal/blameview"
 
 	"testing"
 	"xggit/internal/gitread"
@@ -33,10 +32,9 @@ func TestBlameSnapshotRestorationKeepsAppliedViewportAwayFromSelection(t *testin
 			a, source, wait := readingFixture(t)
 			readRun(t, a, wait, "file.blame", uiCommandArgs{Path: "README.md", Revision: source.comparison.New})
 			p := a.current().current()
-			p.blame = make([]gitread.BlameLine, 400)
-			p.blameDocument = blameview.Document{}
-			for i := range p.blame {
-				p.blame[i].Line = i + 1
+			lines := make([]gitread.BlameLine, 400)
+			for i := range lines {
+				lines[i].Line = i + 1
 			}
 			position := stdwidgets.ListPosition{Row: 261, Offset: 9.5}
 			p.restoreBlamePosition(position)
@@ -44,19 +42,21 @@ func TestBlameSnapshotRestorationKeepsAppliedViewportAwayFromSelection(t *testin
 			if hasReading {
 				saved.Reading = &pageReading{Blame: position}
 			}
-			restoreBlameSelection(p, saved)
+			saved.Path, saved.SourceRev, saved.CurrentPath = p.repo.Location(), p.sourceRev, p.currentPath
+			p.awaitRestore(&saved)
+			showWaitingBlame(p, lines)
 			tt := ui.NewTester(func(c *ui.Context) {
 				a.blameView(c, a.current(), p)
 			}, 500, 400)
 			tt.Frame()
 			got := p.blameViewport()
-			if p.blameRow != 19 {
-				t.Fatal("saved semantic line was lost", p.blameRow)
+			if p.blameRow() != 19 {
+				t.Fatal("saved semantic line was lost", p.blameRow())
 			}
 			if hasReading && got != position {
 				t.Fatal("restoring selection scrolled away from saved viewport", got, position)
 			}
-			if !hasReading && got.Row > p.blameRow {
+			if !hasReading && got.Row > p.blameRow() {
 				t.Fatal("missing reading did not use default selected-line viewport", got)
 			}
 		})

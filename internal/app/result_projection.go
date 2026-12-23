@@ -27,9 +27,9 @@ func resultProjection(p *page) *resultProjectionIdentity {
 	n := len(p.matches)
 	row := p.matchRow
 	if p.kind == "blame" {
-		n, row = len(p.blame), p.blameRow
+		n, row = len(p.blameLines()), p.blameRow()
 		if n > 0 {
-			b = &p.blame[0]
+			b = &p.blameLines()[0]
 		}
 	} else if n > 0 {
 		m = &p.matches[0]

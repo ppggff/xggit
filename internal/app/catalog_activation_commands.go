@@ -239,12 +239,9 @@ func (a *App) applyCatalogActivation(e *uiCommandExecution) error {
 		if !a.allowCommentPublication(v.owner, p) {
 			return fmt.Errorf("评论输入尚未交接")
 		}
-		if p.restore == nil && p.restoreIdentity == nil && p.restoreDetail == nil {
+		if !p.restoreParked() {
 			saved := pageSnapshot(p)
-			p.restore = &saved
-		} else if p.restore == nil {
-			saved := pageSnapshot(p)
-			p.restore, p.restoreIdentity, p.restoreDetail = &saved, nil, nil
+			p.awaitRestore(&saved)
 		}
 		p.historyJob.stop()
 		p.detailJob.stop()
@@ -334,7 +331,7 @@ func (a *App) installCatalogActivation(e *uiCommandExecution, prepared historyre
 	}
 	a.bindCommandRepository(s)
 	a.loadModules(s)
-	if v.page.restore != nil {
+	if v.page.restoreParked() {
 		a.restoreCommandPage(e, a.commands.activeTask, s, v.page)
 	} else {
 		a.history(s, v.page, false)

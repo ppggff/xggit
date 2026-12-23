@@ -104,9 +104,10 @@ func selectedResultRows(p *page) []int {
 func resultSelectionValue(p *page, row int, ids []int) commandKernelResultSelection {
 	v := commandKernelResultSelection{Kind: p.kind, Revision: p.sourceRev}
 	if p.kind == "blame" {
-		v.Path, v.Count = p.currentPath, len(p.blame)
-		if row >= 0 && row < len(p.blame) {
-			v.Line, v.Commit, v.Index, v.SelectedCount = p.blame[row].Line, p.blame[row].OID, row+1, 1
+		lines := p.blameLines()
+		v.Path, v.Count = p.currentPath, len(lines)
+		if row >= 0 && row < len(lines) {
+			v.Line, v.Commit, v.Index, v.SelectedCount = lines[row].Line, lines[row].OID, row+1, 1
 		}
 	} else {
 		v.Kind, v.Count, v.SelectedCount = "code", len(p.matches), len(ids)
@@ -146,7 +147,7 @@ func prepareResultSelection(id string, args uiCommandArgs, s *session, p *page) 
 	}
 	v := &resultSelectionIntent{projection: projection, beforeToken: token, row: p.matchRow, reveal: args.Reveal == nil || *args.Reveal}
 	if p.kind == "blame" {
-		v.row = p.blameRow
+		v.row = p.blameRow()
 		if id == "blame.select" {
 			row, err := blameRowForLine(p, args.Line)
 			if err != nil {
@@ -162,21 +163,21 @@ func prepareResultSelection(id string, args uiCommandArgs, s *session, p *page) 
 			case "first":
 				v.row = 0
 			case "last":
-				v.row = len(p.blame) - 1
+				v.row = len(p.blameLines()) - 1
 			case "previous-commit":
 				v.row = blameGroupRow(p, -1)
 			case "next-commit":
 				v.row = blameGroupRow(p, 1)
 			}
-			if p.blameRow < 0 {
+			if p.blameRow() < 0 {
 				v.row = 0
 			}
-			v.row = max(0, min(len(p.blame)-1, v.row))
+			v.row = max(0, min(len(p.blameLines())-1, v.row))
 		}
-		if args.Target != "" && args.Target != p.blame[v.row].OID {
+		if args.Target != "" && args.Target != p.blameLines()[v.row].OID {
 			return nil, fmt.Errorf("Blame 行的提交已变化，请重新查询")
 		}
-		v.before, v.after = resultSelectionValue(p, p.blameRow, nil), resultSelectionValue(p, v.row, nil)
+		v.before, v.after = resultSelectionValue(p, p.blameRow(), nil), resultSelectionValue(p, v.row, nil)
 		return v, nil
 	}
 	ids := selectedResultRows(p)
@@ -305,7 +306,7 @@ func (v *resultSelectionIntent) matches(p *page) bool {
 	if p.kind == "search" {
 		return p.matchRow == v.row
 	}
-	return p.blameRow == v.row
+	return p.blameRow() == v.row
 }
 func (v *resultSelectionIntent) needsContext(p *page) bool {
 	return p.kind == "search" && v.row >= 0 && v.row < len(p.matches) && p.searchReading.row != v.row && !(p.sourceRev != "WORKTREE" && p.searchReading.path == p.matches[v.row].Path && p.searchReading.lines != nil)
@@ -315,7 +316,7 @@ func (a *App) applyResultSelection(l *readLifecycleIntent) error {
 	if !l.guard.matches(a.liveOpenPageGuard(l.owner, p)) || v.projection != resultProjectionToken(p) || v.beforeToken != resultSelectionToken(p) {
 		return fmt.Errorf("结果选择已变化，请重新查询")
 	}
-	if p.kind == "blame" && v.row != p.blameRow {
+	if p.kind == "blame" && v.row != p.blameRow() {
 		for _, e := range a.commands.executions {
 			if e.locate != nil && e.locate.blame && e.locate.source == p && e.kernel.running() {
 				a.cancelLocationExecution(e, "superseded", "Blame selection changed")
@@ -336,7 +337,7 @@ func (a *App) applyResultSelection(l *readLifecycleIntent) error {
 		}
 		if !a.publishReadModel(a.commands.active, kind, commandKernelTarget{ResultSelection: &v.before}, commandKernelTarget{ResultSelection: &v.after}, func() {
 			if p.kind == "blame" {
-				p.blameRow = v.row
+				p.selectBlameRow(v.row)
 				if v.reveal {
 					requestBlameReveal(p, v.row)
 				}

@@ -3,8 +3,6 @@ package app
 import (
 	"context"
 	"fmt"
-	"github.com/egoist/mygo/ui/editor"
-	"xggit/internal/blameread"
 	"xggit/internal/gitread"
 	"xggit/internal/historyread"
 )
@@ -46,7 +44,7 @@ func (a *App) snapshotReadResources(location string) taskResources {
 // Renderers and projections cannot start restore reads.
 func (a *App) maintainPageRestores() {
 	s := a.current()
-	if s != nil && s.unavailable == nil && s.current() != nil && s.current().restore != nil {
+	if s != nil && s.unavailable == nil && s.current() != nil && s.current().restoreParked() {
 		a.readRestoredPage(s, s.current())
 	}
 }
@@ -54,10 +52,10 @@ func (a *App) maintainPageRestores() {
 // Direct snapshot installation has already retained the page's saved values.
 // Its content rebuild is an independent read, even inside a workspace command.
 func (a *App) readRestoredPage(s *session, p *page) {
-	if a.closing || p == nil || p.restore == nil {
+	if a.closing || p == nil || !p.restoreParked() {
 		return
 	}
-	if err := a.beginPageRestore(nil, nil, s, p, a.snapshotReadResources(p.restore.Path)); err != nil {
+	if err := a.beginPageRestore(nil, nil, s, p, a.snapshotReadResources(p.restoreLocation())); err != nil {
 		a.error = err.Error()
 	}
 }
@@ -73,7 +71,7 @@ func (a *App) restoreCommandPage(e *uiCommandExecution, parent *uiCommandTask, s
 	if !a.taskOwnerAllowed(e, parent) || a.closing {
 		return
 	}
-	if s == nil || p == nil || p.restore == nil {
+	if s == nil || p == nil || !p.restorePending() {
 		e.fail("missing_restore_contract", "缺少恢复页面快照")
 		return
 	}
@@ -82,11 +80,11 @@ func (a *App) restoreCommandPage(e *uiCommandExecution, parent *uiCommandTask, s
 		resources.binding, resources.sourceID = e.undo.binding, e.undo.guard.Owner.SourceID
 	} else if e.lifecycle != nil && e.lifecycle.binding != nil {
 		resources.binding = e.lifecycle.binding
-		if ref, ok := a.catalogLookup(p.restore.Path); ok {
+		if ref, ok := a.catalogLookup(p.restoreLocation()); ok {
 			resources.sourceID = ref.SourceID
 		}
 	} else {
-		resources = a.snapshotReadResources(p.restore.Path)
+		resources = a.snapshotReadResources(p.restoreLocation())
 		if resources.err == nil && e.lifecycle != nil {
 			e.lifecycle.binding = resources.binding
 		}
@@ -100,7 +98,14 @@ func (a *App) restoreCommandPage(e *uiCommandExecution, parent *uiCommandTask, s
 }
 
 func (a *App) beginPageRestore(e *uiCommandExecution, parent *uiCommandTask, s *session, p *page, resources taskResources) error {
-	if s == nil || s.repo == nil || p == nil || p.restore == nil {
+	if s == nil || s.repo == nil || p == nil {
+		return fmt.Errorf("缺少恢复页面快照")
+	}
+	if next, waiting := p.blameRestore(); waiting {
+		a.beginBlameRead(e, parent, s, p, next, resources)
+		return nil
+	}
+	if p.restore == nil {
 		return fmt.Errorf("缺少恢复页面快照")
 	}
 	saved, err := cloneCatalogPageReading(*p.restore)
@@ -128,16 +133,12 @@ func (a *App) beginPageRestore(e *uiCommandExecution, parent *uiCommandTask, s *
 		if err != nil {
 			return nil, err
 		}
-		var tokens [][]editor.Token
-		if request.Kind == "blame" {
-			tokens = blameread.Tokens(request.Path, result.Blame)
-		}
 		return func() {
 			accepted := false
 			if plan.execution == nil {
-				accepted = a.publishSnapshotPageRead(plan, result, tokens)
+				accepted = a.publishSnapshotPageRead(plan, result)
 			} else {
-				accepted = a.publishCommandPageRestore(plan, result, tokens)
+				accepted = a.publishCommandPageRestore(plan, result)
 			}
 			if accepted {
 				a.continueRestoredPageRead(plan)
@@ -178,16 +179,13 @@ func discardPageRestoreRead(plan *pageRestoreRead) {
 	}
 }
 
-func (a *App) installRestoredPageRead(plan *pageRestoreRead, result historyread.RestoreResult, tokens [][]editor.Token) {
+func (a *App) installRestoredPageRead(plan *pageRestoreRead, result historyread.RestoreResult) {
 	p, v := plan.page, plan.snapshot
 	p.restoreIdentity = nil
 	p.repo = result.Repo
 	plan.installedRepo = result.Repo
 	applyRestoredPageInputs(p, *v)
 	p.commit, p.stashParts = result.Commit, result.StashParts
-	if v.Kind == "blame" {
-		installBlameData(p, result.Blame, tokens, *v)
-	}
 	// A validated identity result may move the page to a linked worktree.
 	// Advance only this consumed read plan, never the execution/task kernel.
 	plan.guard = a.historyOwnerGuard(plan.owner, p)
@@ -195,7 +193,7 @@ func (a *App) installRestoredPageRead(plan *pageRestoreRead, result historyread.
 
 // A concrete page-reading publication has no permission to create a user root,
 // a recent visit, or to install an arbitrary caller-provided state callback.
-func (a *App) publishSnapshotPageRead(plan *pageRestoreRead, result historyread.RestoreResult, tokens [][]editor.Token) bool {
+func (a *App) publishSnapshotPageRead(plan *pageRestoreRead, result historyread.RestoreResult) bool {
 	if plan == nil || plan.execution != nil || plan.task != nil || !a.pageRestoreReadCurrent(plan) {
 		discardPageRestoreRead(plan)
 		return false
@@ -205,14 +203,14 @@ func (a *App) publishSnapshotPageRead(plan *pageRestoreRead, result historyread.
 		plan.page.historyJob.err = "恢复读取结果与请求不匹配"
 		return false
 	}
-	a.installRestoredPageRead(plan, result, tokens)
+	a.installRestoredPageRead(plan, result)
 	if !hasHistory(plan.page) {
 		a.reconcileNavigationPage(plan.page, true)
 	}
 	return true
 }
 
-func (a *App) publishCommandPageRestore(plan *pageRestoreRead, result historyread.RestoreResult, tokens [][]editor.Token) bool {
+func (a *App) publishCommandPageRestore(plan *pageRestoreRead, result historyread.RestoreResult) bool {
 	if plan == nil || plan.execution == nil || plan.task == nil || !a.pageRestoreReadCurrent(plan) {
 		discardPageRestoreRead(plan)
 		return false
@@ -228,11 +226,8 @@ func (a *App) publishCommandPageRestore(plan *pageRestoreRead, result historyrea
 	before.Operation, after.Operation = e.result.CommandID, e.result.CommandID
 	guard := a.typedTaskGuard(e, &p.historyJob, plan.generation)
 	b, z := commandKernelTarget{Owner: guard.Owner, Lifecycle: &before}, commandKernelTarget{Owner: guard.Owner, Lifecycle: &after}
-	if plan.snapshot.Kind == "blame" {
-		z.Body = &commandKernelBody{Kind: "blame", Status: "ready", Revision: plan.snapshot.SourceRev, Path: plan.snapshot.CurrentPath, Count: len(result.Blame)}
-	}
 	err := plan.task.kernel.commit(guard, []commandKernelEffect{{Kind: "page.restored", Before: b, After: z}}, func() UIStateToken {
-		a.installRestoredPageRead(plan, result, tokens)
+		a.installRestoredPageRead(plan, result)
 		if e.lifecycle != nil {
 			e.lifecycle.state = after
 		}
@@ -260,7 +255,6 @@ func (a *App) continueRestoredPageRead(plan *pageRestoreRead) {
 		a.readRestoredHistory(plan)
 	case "tag":
 		a.readRestoredTag(plan)
-	case "blame":
 	case "artifact":
 		a.prepareArtifactName(p)
 		if plan.execution == nil {

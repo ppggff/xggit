@@ -22,7 +22,7 @@ func dormantMain(t *testing.T, a *App, main *page) *page {
 	saved := capturePage(main)
 	p := newPage(s.repo, saved.Title, saved.Kind)
 	applyPageInputs(p, saved)
-	p.restore = &saved
+	p.awaitRestore(&saved)
 	s.installSourcePages([]*page{p, reader}, 1, map[string]*page{})
 	a.maintainPageRestores()
 	if p.restore == nil || p.historyJob.busy {
@@ -181,7 +181,7 @@ func TestRestoredBlameReportsReadyBeforeLocation(t *testing.T) {
 	saved.BlameLine = 3
 	reader := newPage(s.repo, saved.Title, saved.Kind)
 	applyPageInputs(reader, saved)
-	reader.restore = &saved
+	reader.awaitRestore(&saved)
 	s.installSourcePages([]*page{main, reader}, 1, map[string]*page{})
 	queue := fileSelectionQueue(a)
 	main = dormantMain(t, a, main)
@@ -237,7 +237,7 @@ func dormantReader(t *testing.T, a *App, origin, reader *page) *page {
 	saved := decodeAppSavedPage(encodeAppSavedPage(capturePage(reader)))
 	p := newPage(s.repo, saved.Title, saved.Kind)
 	applyPageInputs(p, saved)
-	p.restore = &saved
+	p.awaitRestore(&saved)
 	s.installSourcePages([]*page{origin, p}, 0, map[string]*page{})
 	if p.body != nil || p.id != reader.id {
 		t.Fatal("invalid dormant fixture")

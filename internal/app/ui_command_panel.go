@@ -220,8 +220,8 @@ func (a *App) commandFormDefaults(id string) map[string]string {
 	}
 	if s := a.current(); s != nil && s.current() != nil {
 		page := s.current()
-		if strings.HasPrefix(id, "blame.") && page.blameRow >= 0 && page.blameRow < len(page.blame) {
-			p.values["line"] = strconv.Itoa(page.blame[page.blameRow].Line)
+		if line, ok := page.selectedBlame(); ok && strings.HasPrefix(id, "blame.") {
+			p.values["line"] = strconv.Itoa(line.Line)
 		}
 		if strings.HasPrefix(id, "search.") && page.kind == "search" && page.matchRow >= 0 && page.matchRow < len(page.matches) {
 			p.values["path"] = page.matches[page.matchRow].Path

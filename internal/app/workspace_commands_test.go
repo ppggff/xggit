@@ -84,7 +84,7 @@ func TestWorkspaceActivationRestoresReadonlyWithoutCommandReplay(t *testing.T) {
 	saved := capturePage(p)
 	q := newPage(p.repo, "restored", "history")
 	saved.PageID = q.id
-	q.restore = &saved
+	q.awaitRestore(&saved)
 	s.pages.Append(q)
 	queue := fileSelectionQueue(a)
 	count := len(a.commands.order)
@@ -214,7 +214,7 @@ func TestWorkspaceColdActivationFailureCanRefreshOriginalTarget(t *testing.T) {
 	saved := capturePage(p)
 	saved.PageID = q.id
 	saved.Inputs.Text = "unsubmitted cold-page query"
-	q.restore = &saved
+	q.awaitRestore(&saved)
 	s.pages.Append(q)
 	queue := fileSelectionQueue(a)
 	count := len(a.commands.order)

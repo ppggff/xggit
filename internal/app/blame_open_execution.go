@@ -13,14 +13,14 @@ func (a *App) resolveBlameOpen(args uiCommandArgs) (*historyLocationIntent, erro
 	if err != nil {
 		return nil, err
 	}
-	if s.unavailable != nil || p.restore != nil || p.restoreIdentity != nil || p.historyJob.busy {
+	if s.unavailable != nil || p.restorePending() || p.historyJob.busy {
 		return nil, fmt.Errorf("请等待读取完成")
 	}
 	row, err := blameRowForLine(p, args.Line)
 	if err != nil {
 		return nil, err
 	}
-	l := p.blame[row]
+	l := p.blameLines()[row]
 	if !navigableBlameOID(l.OID) {
 		return nil, fmt.Errorf("该行尚无可定位的提交")
 	}

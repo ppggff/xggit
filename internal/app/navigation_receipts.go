@@ -228,10 +228,7 @@ func (a *App) projectTrail(n *navigationProjection, s *session, p *page) {
 // target while loading instead of inventing an empty commit stop.
 func navigationSnapshot(p *page) visit {
 	v := currentVisit(p)
-	saved := p.restore
-	if saved == nil {
-		saved = p.restoreIdentity
-	}
+	saved := p.restoreSnapshot()
 	if saved == nil {
 		return v
 	}
@@ -251,7 +248,7 @@ func navigationSnapshot(p *page) visit {
 // if focus moved. An eviction or intervening replacement retires that visit.
 func (a *App) updateNavigationReading(origin *navigationProjection, s *session, p *page) {
 	if s == nil || p == nil || s.undo.busy || origin.reading == nil || origin.owner != s ||
-		origin.origin.page != p || p.restore != nil || p.restoreIdentity != nil {
+		origin.origin.page != p || p.restorePending() {
 		return
 	}
 	n := &s.navigation
@@ -265,7 +262,7 @@ func (a *App) updateNavigationReading(origin *navigationProjection, s *session, 
 
 func (a *App) reconcileNavigationPage(p *page, windowChanged ...bool) {
 	s := a.sessionForPage(p)
-	if !a.foregroundPage(s, p) || p.restore != nil || p.restoreIdentity != nil {
+	if !a.foregroundPage(s, p) || p.restorePending() {
 		return
 	}
 	n := &s.navigation

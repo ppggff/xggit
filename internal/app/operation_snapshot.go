@@ -111,7 +111,7 @@ func (a *App) operationState(s *session, target ...*page) []byte {
 			v.DetailsHidden = p.detailsHidden
 			v.TreeCollapsed = p.treeCollapsed
 			v.StashPart = p.stashPart
-			v.BlameRow = p.blameRow
+			v.BlameRow = p.blameRow()
 			v.SearchSubset = p.searchSubset
 			v.Folds = p.folds
 			if p.selected.Len() <= 256 {
@@ -128,7 +128,7 @@ func (a *App) operationState(s *session, target ...*page) []byte {
 				}
 				v.OpenDirs = append(v.OpenDirs, dir)
 			}
-			if p.restore != nil || p.restoreIdentity != nil {
+			if p.restorePending() {
 				v = pageSnapshot(p)
 			}
 			v.PageID = p.id

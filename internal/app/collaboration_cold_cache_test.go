@@ -32,7 +32,7 @@ func TestCollaborationColdCachePublication(t *testing.T) {
 						closePageForTest(t, a, s)
 						cold := newPage(s.repo, opened.title, opened.kind)
 						applyPageInputs(cold, saved)
-						cold.restore = &saved
+						cold.awaitRestore(&saved)
 						s.pages.Append(cold)
 						args = uiCommandArgs{Target: recentPageID(visit)}
 						command = "navigation.recent.open"

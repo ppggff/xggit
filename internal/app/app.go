@@ -46,7 +46,6 @@ import (
 
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
-	"github.com/egoist/mygo/ui/editor"
 	"xggit/internal/connectionui"
 	"xggit/internal/filelist"
 	"xggit/internal/gitread"
@@ -390,7 +389,7 @@ type page struct {
 	comparisonHistory                        *comparisonHistoryResult
 	filesReadingVersion, filesRevealSerial   uint64
 	historySource                            pageSource[historyui.ReadingSource]
-	primaryReady                             bool // Actual primary history/blame data, including a valid empty result; runtime only.
+	primaryReady                             bool // Actual primary history data, including a valid empty result; runtime only.
 	filesViewVersion                         uint64
 	openDirs                                 directoryExpansion
 	treeProjection                           uint64
@@ -468,14 +467,12 @@ type page struct {
 	toc                            *markdownTOC
 	diagramModes                   map[string]string
 	message                        string
-	blameTokens                    [][]editor.Token
-	blame                          []gitread.BlameLine
+	blame                          contentSlot[blameState, blameContent]
 	blameDocument                  blameview.Document
 	blamePosition                  stdwidgets.ListPosition
 	blameReadingVersion            uint64
 	blameDelivery                  blameview.Delivery
 	blameSource                    pageSource[blameui.Source]
-	blameRow                       int
 	resultIdentity                 resultProjectionIdentity
 	searchDocument                 searchview.Document
 	searchPosition                 stdwidgets.ListPosition
@@ -502,7 +499,8 @@ type page struct {
 func newPage(r *gitread.Repo, title, kind string) *page {
 	p := &page{
 		id: operation.Token(), commandInstance: historyCommandIdentity.Add(1), repo: r, title: title, kind: kind,
-		onlyFile: true, zoom: 1, blameRow: -1, matchRow: -1,
+		onlyFile: true, zoom: 1, matchRow: -1,
+		blame:          contentSlot[blameState, blameContent]{state: blameState{Row: -1}},
 		pageQueryState: pageQueryState{queryKind: "提交"}, historyPageState: historyPageState{row: -1},
 	}
 	if h := p.historyState(); h != nil {
@@ -1306,7 +1304,7 @@ func (a *App) openConfigured(e *uiCommandExecution, path string, endpoint *gitre
 				a.rememberRepo(r.Location())
 			}
 			a.loadModules(s)
-			if mergedFocus == nil && s.pages.At(0).restore == nil {
+			if mergedFocus == nil && !s.pages.At(0).restoreParked() {
 				a.history(s, s.pages.At(0), false)
 			}
 		}, nil
@@ -1432,9 +1430,9 @@ func (a *App) switchWorktree(s *session, path string, activation ...bool) {
 			a.bindCommandRepository(s)
 			a.navigatorArrived(s, "worktree", path)
 			a.loadModules(s)
-			if p.restore != nil && activate {
+			if p.restoreParked() && activate {
 				a.restoreCommandPage(a.commands.active, a.commands.activeTask, s, p)
-			} else if len(p.commits) == 0 && p.restore == nil {
+			} else if len(p.commits) == 0 && !p.restoreParked() {
 				a.history(s, p, false)
 			}
 		}, nil

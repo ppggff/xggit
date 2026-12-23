@@ -45,7 +45,7 @@ func (a *App) refreshPage(e *uiCommandExecution, s *session, p *page) {
 		a.openConfigured(e, s.repo.Location(), nil)
 		return
 	}
-	if p.restore != nil || p.restoreIdentity != nil {
+	if p.restorePending() {
 		if !a.allowCommentPublication(s, p) {
 			return
 		}

@@ -110,7 +110,7 @@ func readingPending(p *page) bool {
 // of the reader, canceling it, or replaying a command on completion.
 func (a *App) whenReadingReady(v *readLifecycleIntent, dest *page, ready func()) {
 	e := a.commands.active
-	if dest.restore != nil && readingJob(dest) == nil {
+	if dest.restoreParked() && readingJob(dest) == nil {
 		if a.win == nil && a.uiPost == nil {
 			e.fail("target_unavailable", a.tr("此命令需要应用窗口"))
 			return

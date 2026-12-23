@@ -246,7 +246,7 @@ func (a *App) installCatalogSource(e *uiCommandExecution, p *catalogSourceInstal
 			if p.page.repo.Location() == p.runtime.repo.Location() {
 				p.page.repo = p.runtime.repo
 			}
-			p.page.restore, p.page.restoreIdentity, p.page.restoreDetail = &p.reading, nil, nil
+			p.page.awaitRestore(&p.reading)
 			p.page.selectionPending = false
 			v.owner, v.page, v.installed = p.target, p.page, true
 			v.navigation = kind != "repository.reloaded"

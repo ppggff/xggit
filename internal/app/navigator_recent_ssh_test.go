@@ -84,7 +84,7 @@ func TestRecentPagesRealSSH(t *testing.T) {
 		if opened.kind != kind || opened.repo.Identity() != r.Identity() || opened.repo.Path != r.Path || navPageLocator(opened) != r.Head || opened.queryPath != "README.md" {
 			t.Fatal("SSH reopened another source, worktree or revision")
 		}
-		if kind == "file" && len(opened.commits) == 0 || kind == "blame" && len(opened.blame) == 0 {
+		if kind == "file" && len(opened.commits) == 0 || kind == "blame" && len(opened.blameLines()) == 0 {
 			t.Fatal("SSH primary data missing")
 		}
 		t.Logf("reopened %s @ %s via %s", kind, r.Head, cfg.EffectiveAdapter())

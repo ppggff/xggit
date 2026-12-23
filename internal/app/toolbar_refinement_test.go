@@ -251,7 +251,7 @@ func TestBlameMatchesCodeDensityTabsAndWhitespace(t *testing.T) {
 	a.refreshTheme()
 	p.kind = "blame"
 	p.currentPath = "sample.go"
-	p.blame = []gitread.BlameLine{{Line: 1, Text: "\tfirst", Author: "A"}, {Line: 2, Text: "\tsecond", Author: "B"}, {Line: 3, Text: "tail"}}
+	showBlameLines(p, []gitread.BlameLine{{Line: 1, Text: "\tfirst", Author: "A"}, {Line: 2, Text: "\tsecond", Author: "B"}, {Line: 3, Text: "tail"}})
 	tt := ui.NewTester(func(c *ui.Context) { c.SetTheme(a.theme); a.blameView(c, s, p) }, 900, 400)
 	settleKeyboard(tt)
 	one, ok := tt.Find("    first")
@@ -260,7 +260,7 @@ func TestBlameMatchesCodeDensityTabsAndWhitespace(t *testing.T) {
 		t.Fatal("blame density does not match editor", one, two, ok, ok2)
 	}
 	// Presentation expansion never modifies attribution source bytes.
-	if p.blame[0].Text != "\tfirst" {
+	if p.blameLines()[0].Text != "\tfirst" {
 		t.Fatal("source changed")
 	}
 }
@@ -379,7 +379,7 @@ func TestToolbarSlotGeometryAndBlameFontRange(t *testing.T) {
 		a.prefs.FontSize = size
 		p.kind = "blame"
 		p.currentPath = "range.go"
-		p.blame = []gitread.BlameLine{{Line: 1, Text: "first", Author: "Author"}, {Line: 2, Text: "second", Author: "Author"}}
+		showBlameLines(p, []gitread.BlameLine{{Line: 1, Text: "first", Author: "Author"}, {Line: 2, Text: "second", Author: "Author"}})
 		tt := ui.NewTester(func(c *ui.Context) { c.SetTheme(a.theme); a.blameView(c, s, p) }, 900, 400)
 		settleKeyboard(tt)
 		one, ok := tt.Find("first")

@@ -71,8 +71,8 @@ func TestSHA256ReadingCommandsAndRestoration(t *testing.T) {
 	readRun(t, a, wait, "file.blame", uiCommandArgs{Path: "other.txt", Revision: tip})
 	blame := a.current().current()
 	readRun(t, a, wait, "blame.select", uiCommandArgs{Line: "1"})
-	if len(blame.blame) != 1 || blame.blame[0].OID != tip || blame.blame[0].Text != "new" {
-		t.Fatal("blame lost attribution", blame.blame)
+	if len(blame.blameLines()) != 1 || blame.blameLines()[0].OID != tip || blame.blameLines()[0].Text != "new" {
+		t.Fatal("blame lost attribution", blame.blameLines())
 	}
 	// The workspace records the displayed visit each frame, as in the native UI.
 	frame = ui.NewTester(a.view, 1100, 800)
@@ -125,8 +125,8 @@ func TestSHA256ReadingCommandsAndRestoration(t *testing.T) {
 			t.Fatal("restore timed out")
 		}
 	}
-	if p.historyJob.err != "" || p.sourceRev != tip || len(p.blame) != 1 || p.blame[0].OID != tip || selectedBlameLine(p) != 1 || len(b.commands.order) != 0 {
-		t.Fatal("restore lost identity or replayed a command", p.historyJob.err, p.sourceRev, p.blame, len(b.commands.order))
+	if p.historyJob.err != "" || p.sourceRev != tip || len(p.blameLines()) != 1 || p.blameLines()[0].OID != tip || selectedBlameLine(p) != 1 || len(b.commands.order) != 0 {
+		t.Fatal("restore lost identity or replayed a command", p.historyJob.err, p.sourceRev, p.blameLines(), len(b.commands.order))
 	}
 	if !reflect.DeepEqual(before, fingerprint()) {
 		t.Fatal("read chain changed repository files")

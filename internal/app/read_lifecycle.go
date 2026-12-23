@@ -254,14 +254,11 @@ func (a *App) resolveReadLifecycle(id string, args uiCommandArgs) (*readLifecycl
 				return nil, err
 			}
 		}
-		saved := p.restore
-		if saved == nil {
-			saved = p.restoreIdentity
+		restore := p.restorePending()
+		if restore {
+			v.location = p.restoreLocation()
 		}
-		if saved != nil {
-			v.location = saved.Path
-		}
-		if s.unavailable != nil || saved != nil && saved.Path != p.repo.Location() {
+		if s.unavailable != nil || restore && p.restoreLocation() != p.repo.Location() {
 			// A saved cross-worktree page still has its placeholder repo until
 			// discovery succeeds. Coordinate that requested source explicitly.
 			v.application = true
@@ -804,14 +801,14 @@ func (a *App) activateLifecyclePage(s *session, p *page) {
 	}
 	before, after := a.lifecycleValue(s, origin, origin.repo, "reading"), a.lifecycleValue(s, p, p.repo, "activated")
 	if a.publishReadLifecycle(a.commands.active, "page.activated", before, after, plan.install) {
-		if p.restore != nil && (a.win != nil || a.uiPost != nil) {
+		if p.restoreParked() && (a.win != nil || a.uiPost != nil) {
 			a.readRestoredPage(s, p)
 		}
 	}
 }
 
 func validateWorktreeActivation(s *session, p *page, args uiCommandArgs) error {
-	if p.restore != nil || p.restoreIdentity != nil || p.restoreDetail != nil {
+	if p.restorePending() || p.restoreDetail != nil {
 		return fmt.Errorf("请等待页面恢复完成")
 	}
 	for _, w := range s.worktrees {

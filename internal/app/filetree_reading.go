@@ -84,7 +84,7 @@ func (p *page) filesComponentPose() (filetreeui.Report, bool) {
 		return filetreeui.Report{}, false
 	}
 	report, ok := p.filesSource.native.Read()
-	if !ok || report.Scene != p.filesSource.scene || report.Rows != fileTreeRowsToken(p) || len(p.roots) == 0 && (p.restore != nil || p.restoreIdentity != nil || p.restoreDetail != nil || p.restoreReading != nil) || report.Reading.Version != p.filesReadingVersion || report.Reading.Position.Row < 0 || !validHistoryCoordinate(report.Reading.Position.Offset) {
+	if !ok || report.Scene != p.filesSource.scene || report.Rows != fileTreeRowsToken(p) || len(p.roots) == 0 && (p.restorePending() || p.restoreDetail != nil || p.restoreReading != nil) || report.Reading.Version != p.filesReadingVersion || report.Reading.Position.Row < 0 || !validHistoryCoordinate(report.Reading.Position.Offset) {
 		return filetreeui.Report{}, false
 	}
 	return report, true

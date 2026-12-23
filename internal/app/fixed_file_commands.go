@@ -27,14 +27,14 @@ type fixedFileNavigationIntent struct {
 }
 
 func primaryPageReady(p *page) bool {
-	if p == nil || p.restore != nil || p.restoreIdentity != nil || p.restoreDetail != nil {
+	if p == nil || p.restorePending() || p.restoreDetail != nil {
 		return false
 	}
 	switch p.kind {
 	case "history", "file", "revision":
 		return p.primaryReady || len(p.commits) > 0 || p.historyIndex != nil
 	case "blame":
-		return p.primaryReady || len(p.blame) > 0
+		return p.blame.shown
 	case "tag":
 		return tagPayloadReady(p)
 	case "search":
@@ -74,7 +74,7 @@ func (a *App) beginCachedFixedFileRestore(e *uiCommandExecution, cached *page) e
 			saved = *cached.restoreDetail
 			cached.restoreDetail = nil
 		}
-		cached.restore = &saved
+		cached.awaitRestore(&saved)
 	}
 	cached.detailJob.stop()
 	cached.statsJob.stop()
@@ -228,7 +228,7 @@ func (a *App) applyFixedFileNavigation(e *uiCommandExecution) error {
 			p.sourceRev, p.currentPath, p.queryPath = request.Revision, request.Path, request.Path
 			p.query = prepared.Query
 			if request.Kind == "blame" {
-				installBlameData(p, prepared.Lines, tokens, savedPage{BlameRow: p.blameRow})
+				p.showBlame(blameState{Location: prepared.Repo.Location(), Revision: request.Revision, Path: request.Path, Row: -1}, blameContent{lines: prepared.Lines, tokens: tokens})
 			}
 			p.commits, p.historyIndex, p.graph, p.more, p.canFold = prepared.Commits, prepared.Index, prepared.Layout, prepared.More, prepared.CanFold
 			if len(p.commits) > 0 {
@@ -276,7 +276,7 @@ func (a *App) publishFixedFileNavigation(e *uiCommandExecution, p *page, created
 		count := len(p.commits)
 		if p.kind == "blame" {
 			bodyKind = "blame"
-			count = len(p.blame)
+			count = len(p.blameLines())
 		}
 		base.After.Body = &commandKernelBody{Kind: bodyKind, Status: "ready", Revision: v.target.Target, Path: v.target.Path, Count: count}
 		if len(p.commits) > 0 {

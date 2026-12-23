@@ -44,7 +44,7 @@ func (a *App) sidebarReferenceKey(owner *session) (string, gitread.Executor, err
 	return preferenceKey([]any{a.commandRun(), fmt.Sprintf("%p:%d:%p:%d:%p", owner, owner.commandEpoch, p, p.commandInstance, p.repo), p.repo.Location(), query, owner.refs, executor, errorKey}), executor, err
 }
 func (a *App) sidebarReferenceReadCurrent(read *sidebarReferenceRead) bool {
-	if read == nil || read.page == nil || read.owner == nil || a.closing || !a.foregroundPage(read.owner, read.page) || read.focus != a.navigationFocus() || a.commandRun() != read.run || read.owner.commandEpoch != read.epoch || sidebarMode(read.owner) != "仅引用" || sidebarReferenceTarget(read.owner) != read.page || read.page.commandInstance != read.instance || read.page.repo != read.repository || read.page.restore != nil || read.page.restoreIdentity != nil || read.page.referenceJob.seq != read.generation || read.page.referenceKey != read.key {
+	if read == nil || read.page == nil || read.owner == nil || a.closing || !a.foregroundPage(read.owner, read.page) || read.focus != a.navigationFocus() || a.commandRun() != read.run || read.owner.commandEpoch != read.epoch || sidebarMode(read.owner) != "仅引用" || sidebarReferenceTarget(read.owner) != read.page || read.page.commandInstance != read.instance || read.page.repo != read.repository || read.page.restorePending() || read.page.referenceJob.seq != read.generation || read.page.referenceKey != read.key {
 		return false
 	}
 	key, _, _ := a.sidebarReferenceKey(read.owner)
@@ -89,13 +89,13 @@ func (a *App) maintainSidebarReferenceReads() {
 			continue
 		}
 		key, executor, configurationErr := a.sidebarReferenceKey(owner)
-		if p.restore != nil || p.restoreIdentity != nil || owner.current().referenceKey != "" && owner.current().referenceKey != key {
+		if p.restorePending() || owner.current().referenceKey != "" && owner.current().referenceKey != key {
 			owner.current().referenceJob.stop()
 			owner.current().referenceKey = ""
 			owner.current().scopeRefs = nil
 			owner.current().referenceJob.err = ""
 		}
-		if p.historyJob.busy || p.restore != nil || p.restoreIdentity != nil {
+		if p.historyJob.busy || p.restorePending() {
 			continue
 		}
 		if key == owner.current().referenceKey || a.win == nil && a.uiPost == nil {

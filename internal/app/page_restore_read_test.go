@@ -180,7 +180,7 @@ func TestRestoredPageReadPortsRejectMissingOrForeignPayloadAndStaleGeneration(t 
 	defer func() { a.taskBinding = nil }()
 	before := p.commit
 	for _, result := range []historyread.RestoreResult{{}, {Repo: p.repo, Request: plan.request, Commit: gitread.Commit{OID: "foreign"}}} {
-		if a.publishSnapshotPageRead(plan, result, nil) || p.restoreIdentity != &saved || !reflect.DeepEqual(p.commit, before) || p.historyJob.result != "failed" {
+		if a.publishSnapshotPageRead(plan, result) || p.restoreIdentity != &saved || !reflect.DeepEqual(p.commit, before) || p.historyJob.result != "failed" {
 			t.Fatal("missing/foreign result installed")
 		}
 	}
@@ -188,10 +188,10 @@ func TestRestoredPageReadPortsRejectMissingOrForeignPayloadAndStaleGeneration(t 
 	p.historyJob.result = "running"
 	p.historyJob.completed = false
 	result := historyread.RestoreResult{Request: plan.request, Repo: p.repo, Commit: p.commit}
-	if a.publishSnapshotPageRead(plan, result, nil) || p.historyJob.result != "running" || p.historyJob.completed || p.restoreIdentity != &saved {
+	if a.publishSnapshotPageRead(plan, result) || p.historyJob.result != "running" || p.historyJob.completed || p.restoreIdentity != &saved {
 		t.Fatal("old generation relabeled replacement job")
 	}
-	if a.publishCommandPageRestore(plan, result, nil) || p.historyJob.result != "running" {
+	if a.publishCommandPageRestore(plan, result) || p.historyJob.result != "running" {
 		t.Fatal("wrong publication port changed replacement job")
 	}
 	s.stop()

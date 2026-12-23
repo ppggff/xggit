@@ -141,7 +141,7 @@ const largeVisitCommits = 2_000
 // applyVisit. Keep its anchors and explicit selection, not the old traversal.
 // Leave same-context visits warm and never require a new SSH read to go back.
 func (n *navigation) releaseSupersededWindows(p *page) {
-	if p.repo == nil || p.repo.Endpoint.Host != "" || !hasHistory(p) || p.restore != nil || p.restoreIdentity != nil || p.comparisonInspection != nil {
+	if p.repo == nil || p.repo.Endpoint.Host != "" || !hasHistory(p) || p.restorePending() || p.comparisonInspection != nil {
 		return
 	}
 	for i := range n.visits {
@@ -266,7 +266,7 @@ func (s *session) isWorktreeMain(p *page) bool {
 	if p == nil || p.repo == nil {
 		return false
 	}
-	return s.workPages[p.repo.Path] == p || p.restore != nil && s.workPages[gitread.Placeholder(p.restore.Path).Path] == p
+	return s.workPages[p.repo.Path] == p || p.restoreParked() && s.workPages[gitread.Placeholder(p.restoreLocation()).Path] == p
 }
 
 func (a *App) stepVisit(e *uiCommandExecution, s *session, delta int) error {
@@ -281,8 +281,8 @@ func (a *App) stepVisit(e *uiCommandExecution, s *session, delta int) error {
 	}
 	// A dormant main has only its saved location. Validate the linked worktree
 	// inside this execution before moving the cursor or replacing the first slot.
-	if !s.pages.Contains(v.page) && v.page.restore != nil && v.page.restore.Path != v.page.repo.Location() {
-		location, identity := v.page.restore.Path, s.repo.Identity()
+	if !s.pages.Contains(v.page) && v.page.restoreParked() && v.page.restoreLocation() != v.page.repo.Location() {
+		location, identity := v.page.restoreLocation(), s.repo.Identity()
 		index, focus := n.index, a.navigationFocus()
 		a.taskNamed(&s.workJob, location, "restore-worktree", func(ctx context.Context) (func(), error) {
 			r, err := gitread.Open(ctx, location)
@@ -409,7 +409,7 @@ func (a *App) applyVisit(e *uiCommandExecution, s *session, next int, v visit, v
 			copy.FailedQuery = failedQuery(p)
 			copy.RequestedQuery = savedRequestedQuery(p)
 			applyPageInputs(p, copy)
-			p.restore = &copy
+			p.awaitRestore(&copy)
 			return
 		}
 		if same {
