@@ -70,11 +70,12 @@ type Kernel struct{ s session }
 func (k *Kernel) Pick() *Page { return k.s.current() }
 func Pick(k *Kernel) *Page { return k.s.current() }
 func Bound(p *Page) *Page { return p }
+var PickVar = func(k *Kernel) *Page { return k.s.current() }
 `
 	for _, test := range []struct {
 		call string
 		want bool
-	}{{"k.Pick()", true}, {"cmdkernel.Pick(k)", true}, {"held(k)", true}, {"cmdkernel.Bound(p)", false}} {
+	}{{"k.Pick()", true}, {"cmdkernel.Pick(k)", true}, {"held(k)", true}, {"cmdkernel.PickVar(k)", true}, {"again(k)", true}, {"cmdkernel.Bound(p)", false}} {
 		issues := violations(t, map[string]string{
 			"internal/cmdkernel/k.go": kernel,
 			"internal/feature/sample/f.go": `package sample
@@ -82,11 +83,26 @@ import (
 	"xggit/internal/cmdkernel"
 	"xggit/internal/exampleui"
 )
-var held = cmdkernel.Pick
+var held, again = cmdkernel.Pick, cmdkernel.PickVar
 func dispatch(k *cmdkernel.Kernel, p *cmdkernel.Page, r exampleui.Report) { ` + test.call + `.Body = r.Actions[0].Value }`,
 		})
 		if got := strings.Contains(issues, "unbound page target: internal/cmdkernel/k.go"); got != test.want {
 			t.Errorf("%s reported %v: %s", test.call, got, issues)
+		}
+	}
+}
+
+// Command arguments of a page event stay bound to the page in every package.
+func TestEventRoutesCoverFeatures(t *testing.T) {
+	for args, want := range map[string]bool{"[]byte(r.Actions[0].Value)": true, "commandArguments(r.Actions[0].Value)": false} {
+		issues := violations(t, map[string]string{"internal/feature/sample/f.go": `package sample
+import "xggit/internal/exampleui"
+type App struct{}
+func (a *App) invokeRawCommand(id string, args []byte) {}
+func commandArguments(v any) []byte { return nil }
+func (a *App) dispatch(r exampleui.Report) { a.invokeRawCommand("file.select", ` + args + `) }`})
+		if got := strings.Contains(issues, "event supplies command Arguments"); got != want {
+			t.Errorf("%s reported %v: %s", args, got, issues)
 		}
 	}
 }

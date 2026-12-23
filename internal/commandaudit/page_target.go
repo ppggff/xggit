@@ -234,6 +234,22 @@ func targetKey(fn *types.Func) string {
 	return fn.Pkg().Path() + ":" + rosterFunction(fn)
 }
 
+// targetValue returns the variable that an expression reads, also one of
+// another package.
+func targetValue(info *types.Info, expr ast.Expr) *types.Var {
+	switch n := ast.Unparen(expr).(type) {
+	case *ast.Ident:
+		v, _ := info.ObjectOf(n).(*types.Var)
+		return v
+	case *ast.SelectorExpr:
+		if info.Selections[n] == nil {
+			v, _ := info.Uses[n.Sel].(*types.Var)
+			return v
+		}
+	}
+	return nil
+}
+
 func checkPageTargets(r *Report, packages []*appsource.Package) {
 	functions := map[string]targetFunction{}
 	var graph []*targetPackage
@@ -248,6 +264,18 @@ func checkPageTargets(r *Report, packages []*appsource.Package) {
 			}
 		}
 	}
+	// values lists what is assigned to a variable, with the package to read it in.
+	values := func(pkg *targetPackage, v *types.Var) (*targetPackage, []ast.Expr) {
+		if v == nil || v.Pkg() == nil || v.Pkg().Path() == pkg.Path {
+			return pkg, pkg.defs[v]
+		}
+		for _, other := range graph {
+			if other.Path == v.Pkg().Path() {
+				return other, other.defs[other.Host.Scope().Lookup(v.Name())]
+			}
+		}
+		return pkg, nil
+	}
 	// Walk the call graph from event handlers and read workers to the
 	// reviewed ports. Visit an event path even if a worker reached it first.
 	type inspection struct {
@@ -259,7 +287,7 @@ func checkPageTargets(r *Report, packages []*appsource.Package) {
 	var inspect func(*targetPackage, ast.Node, string, bool)
 	var callback func(*targetPackage, ast.Expr, string, bool)
 	callback = func(pkg *targetPackage, expr ast.Expr, owner string, event bool) {
-		info, defs := pkg.Info, pkg.defs
+		info := pkg.Info
 		expr = ast.Unparen(expr)
 		if seenCallbacks[inspection{expr, event}] {
 			return
@@ -278,11 +306,10 @@ func checkPageTargets(r *Report, packages []*appsource.Package) {
 				inspect(f.pkg, f.decl, rosterFunction(fn), event)
 				return
 			}
-			if id, ok := expr.(*ast.Ident); ok {
-				seenCallbacks[inspection{id, event}] = true
-				for _, v := range defs[info.ObjectOf(id)] {
-					callback(pkg, v, owner, event)
-				}
+			seenCallbacks[inspection{expr, event}] = true
+			from, assigned := values(pkg, targetValue(info, expr))
+			for _, v := range assigned {
+				callback(from, v, owner, event)
 			}
 		}
 	}
@@ -300,8 +327,8 @@ func checkPageTargets(r *Report, packages []*appsource.Package) {
 			}
 			switch n := node.(type) {
 			case *ast.CallExpr:
-				if id, ok := ast.Unparen(n.Fun).(*ast.Ident); ok && len(defs[info.ObjectOf(id)]) > 0 {
-					callback(pkg, id, owner, event)
+				if v := targetValue(info, n.Fun); v != nil {
+					callback(pkg, n.Fun, owner, event)
 				}
 			case *ast.ReturnStmt:
 				for _, v := range n.Results {

@@ -50,6 +50,9 @@ func functions(t *testing.T, sources map[string]string) []commandaudit.Function 
 		}
 		for _, decl := range file.Decls {
 			if fn, ok := decl.(*ast.FuncDecl); ok {
+				if fn.Name.Name == "unchecked" { // stands for one the gate does not select
+					continue
+				}
 				digest, err := commandaudit.Digest(fset, fn)
 				if err != nil {
 					t.Fatal(err)
@@ -137,13 +140,14 @@ func TestCarryAcceptsRenamesOnly(t *testing.T) {
 // a name in it stands for something else.
 func TestCarryComparesDeclarations(t *testing.T) {
 	const app, kernel, feature, other = "internal/app/a.go", "internal/kernel/k.go", "internal/feature/f/f.go", "internal/other/o.go"
+	const useKernel = "import \"xggit/internal/kernel\"\n"
 	to := func(pkg string, names map[string]string) Move {
 		return Move{From: "xggit/internal/app", To: "xggit/internal/" + pkg, Names: names}
 	}
 	for _, test := range []struct {
 		name     string
 		was, now map[string]string
-		open     string // must need a review
+		open     string // must need a review; "" if the record is refused
 		moves    []Move
 	}{
 		{"unrecorded declaration of the new package",
@@ -198,6 +202,54 @@ func TestCarryComparesDeclarations(t *testing.T) {
 			map[string]string{app: "package app\ntype rec struct{ from int }\nfunc source(r rec) int { return r.from }\n"},
 			map[string]string{app: "package app\nimport \"xggit/internal/kernel\"\nfunc source(r kernel.Rec) int { return r.From }\n", kernel: "package kernel\ntype Rec struct{ From int }\n"},
 			app + ":source", []Move{to("kernel", map[string]string{"Rec": "rec", "Rec.From": "from"})}},
+		{"method joins an interface",
+			map[string]string{app: "package app\nimport \"fmt\"\ntype rec struct{ n int }\nfunc (r rec) string() string { return \"x\" }\nfunc show(r rec) string { return fmt.Sprint(r) }\n"},
+			map[string]string{app: "package app\nimport \"fmt\"\n" + useKernel + "func show(r kernel.Rec) string { return fmt.Sprint(r) }\n", kernel: "package kernel\ntype Rec struct{ n int }\nfunc (r Rec) String() string { return \"x\" }\n"},
+			"method now called through interfaces xggit/internal/app.rec.string", []Move{to("kernel", map[string]string{"Rec": "rec", "Rec.String": "string", "Rec.n": "n"})}},
+		{"second field name exported",
+			map[string]string{app: "package app\nimport \"encoding/json\"\ntype rec struct{ a, b int }\nfunc save(r rec) ([]byte, error) { return json.Marshal(r) }\n"},
+			map[string]string{app: "package app\nimport \"encoding/json\"\n" + useKernel + "func save(r kernel.Rec) ([]byte, error) { return json.Marshal(r) }\n", kernel: "package kernel\ntype Rec struct{ a, B int }\n"},
+			app + ":save", []Move{to("kernel", map[string]string{"Rec": "rec", "Rec.a": "a", "Rec.B": "b"})}},
+		{"encoded field renamed",
+			map[string]string{app: "package app\nimport \"encoding/json\"\ntype rec struct{ RecPath string }\nfunc save(r rec) ([]byte, error) { return json.Marshal(r) }\n"},
+			map[string]string{app: "package app\nimport \"encoding/json\"\n" + useKernel + "func save(r kernel.Rec) ([]byte, error) { return json.Marshal(r) }\n", kernel: "package kernel\ntype Rec struct{ Path string }\n"},
+			app + ":save", []Move{to("kernel", map[string]string{"Rec": "rec", "Rec.Path": "RecPath"})}},
+		{"embedded field now encoded",
+			map[string]string{app: "package app\nimport \"encoding/json\"\ntype kind int\ntype rec struct{ kind }\nfunc helper() {}\nfunc save(r rec) ([]byte, error) { helper(); return json.Marshal(r) }\n"},
+			map[string]string{app: "package app\nimport \"encoding/json\"\n" + useKernel + "type rec struct{ kernel.Kind }\nfunc save(r rec) ([]byte, error) { kernel.Helper(); return json.Marshal(r) }\n", kernel: "package kernel\ntype Kind int\nfunc Helper() {}\n"},
+			"declaration xggit/internal/app.rec", []Move{to("kernel", map[string]string{"Kind": "kind", "Helper": "helper"})}},
+		{"changed type in an embedded field",
+			map[string]string{app: "package app\ntype exec struct{ n int }\ntype App struct{ *exec }\nfunc helper() {}\nfunc (a *App) dump() any { helper(); return a.exec }\n"},
+			map[string]string{app: "package app\n" + useKernel + "type App struct{ *kernel.Exec }\nfunc (a *App) dump() any { kernel.Helper(); return a.Exec }\n", kernel: "package kernel\ntype Exec struct{ n int; Secret string }\nfunc Helper() {}\n"},
+			app + ":*App.dump", []Move{to("kernel", map[string]string{"Exec": "exec", "Exec.n": "n", "Helper": "helper"})}},
+		{"changed type in a field",
+			map[string]string{app: "package app\ntype exec struct{ n int }\ntype App struct{ last *exec }\nfunc helper() {}\nfunc (a *App) dump() any { helper(); return a.last }\n"},
+			map[string]string{app: "package app\n" + useKernel + "type App struct{ last *kernel.Exec }\nfunc (a *App) dump() any { kernel.Helper(); return a.last }\n", kernel: "package kernel\ntype Exec struct{ n int; Secret string }\nfunc Helper() {}\n"},
+			app + ":*App.dump", []Move{to("kernel", map[string]string{"Exec": "exec", "Exec.n": "n", "Helper": "helper"})}},
+		{"type of a repeated constant",
+			map[string]string{app: "package app\nimport \"fmt\"\ntype kind int\ntype other int\nfunc (other) String() string { return \"other\" }\nconst (\n a kind = iota\n b\n)\nfunc label() string { return fmt.Sprint(b) }\n"},
+			map[string]string{app: "package app\nimport \"fmt\"\n" + useKernel + "func label() string { return fmt.Sprint(kernel.B) }\n", kernel: "package kernel\ntype Kind int\ntype Other int\nfunc (Other) String() string { return \"other\" }\nconst (\n A Other = iota\n B\n)\n"},
+			app + ":label", []Move{to("kernel", map[string]string{"Kind": "kind", "Other": "other", "Other.String": "String", "A": "a", "B": "b"})}},
+		{"parameter becomes a field name",
+			map[string]string{app: "package app\nimport \"fmt\"\ntype T = map[string]int\nfunc helper() {}\nfunc run(x string) string { helper(); return fmt.Sprint(T{x: 1}) }\n"},
+			map[string]string{app: "package app\nimport \"fmt\"\n" + useKernel + "type T = struct{ x int }\nfunc run(x string) string { kernel.Helper(); return fmt.Sprint(T{x: 1}) }\n", kernel: "package kernel\nfunc Helper() {}\n"},
+			app + ":run", []Move{to("kernel", map[string]string{"Helper": "helper"})}},
+		{"moved helper changed",
+			map[string]string{app: "package app\nfunc unchecked() bool { return false }\nfunc start() bool { return unchecked() }\n"},
+			map[string]string{kernel: "package kernel\nfunc unchecked() bool { return true }\nfunc Start() bool { return unchecked() }\n", app: "package app\n"},
+			kernel + ":Start", []Move{to("kernel", map[string]string{"unchecked": "unchecked", "Start": "start"})}},
+		{"change deep inside another type",
+			map[string]string{app: "package app\ntype a struct{ x b }\ntype b struct{ x c }\ntype c struct{ x d }\ntype d struct{ x e }\ntype e struct{ x f }\ntype f struct{ x g }\ntype g struct{ x int }\nfunc dump(v a) any { return v }\n"},
+			map[string]string{app: "package app\n", kernel: "package kernel\ntype a struct{ x b }\ntype b struct{ x c }\ntype c struct{ x d }\ntype d struct{ x e }\ntype e struct{ x f }\ntype f struct{ x g }\ntype g struct{ x, y int }\nfunc Dump(v a) any { return v }\n"},
+			kernel + ":Dump", []Move{to("kernel", map[string]string{"a": "a", "a.x": "x", "b": "b", "b.x": "x", "c": "c", "c.x": "x", "d": "d", "d.x": "x", "e": "e", "e.x": "x", "f": "f", "f.x": "x", "g": "g", "g.x": "x", "Dump": "dump"})}},
+		{"variable left behind",
+			map[string]string{app: "package app\nvar busy bool\nfunc begin() { busy = true }\nfunc helper() {}\nfunc idle() bool { helper(); return !busy }\n"},
+			map[string]string{app: "package app\n" + useKernel + "var busy bool\nfunc idle() bool { kernel.Helper(); return !busy }\n", kernel: "package kernel\nvar Busy bool\nfunc Begin() { Busy = true }\nfunc Helper() {}\n"},
+			"", []Move{to("kernel", map[string]string{"Busy": "busy", "Begin": "begin", "Helper": "helper"})}},
+		{"type left behind",
+			map[string]string{app: "package app\ntype note struct{}\nfunc make1() any { return note{} }\nfunc helper() {}\nfunc is(v any) bool { helper(); _, ok := v.(note); return ok }\n"},
+			map[string]string{app: "package app\n" + useKernel + "type note struct{}\nfunc is(v any) bool { kernel.Helper(); _, ok := v.(note); return ok }\n", kernel: "package kernel\ntype Note struct{}\nfunc Make1() any { return Note{} }\nfunc Helper() {}\n"},
+			"", []Move{to("kernel", map[string]string{"Note": "note", "Make1": "make1", "Helper": "helper"})}},
 		{"variadic call",
 			map[string]string{app: "package app\nfunc put(v ...any) int { return len(v) }\nfunc all(v []any) int { return put(v...) }\n"},
 			map[string]string{app: "package app\nfunc put(v ...any) int { return len(v) }\nfunc all(v []any) int { return put(v) }\n"},
@@ -206,6 +258,12 @@ func TestCarryComparesDeclarations(t *testing.T) {
 		t.Run(test.name, func(t *testing.T) {
 			t.Parallel()
 			carried, open, _, err := carryFrom(t, test.was, test.now, test.moves...)
+			if test.open == "" {
+				if err == nil {
+					t.Errorf("open %q, carried %q", open, carried)
+				}
+				return
+			}
 			if err != nil {
 				t.Fatal(err)
 			}

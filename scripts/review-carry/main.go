@@ -7,6 +7,7 @@
 package main
 
 import (
+	"cmp"
 	"encoding/json"
 	"errors"
 	"flag"
@@ -20,7 +21,9 @@ import (
 	"path"
 	"path/filepath"
 	"reflect"
+	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 
 	"xggit/internal/appsource"
@@ -91,6 +94,9 @@ func main() {
 			fail(err)
 		}
 	}
+	if len(open) > 0 {
+		os.Exit(1)
+	}
 }
 
 func fail(err error) {
@@ -127,30 +133,28 @@ func Carry(base, root string, report commandaudit.Report, policy commandaudit.Po
 	var carried []Carried
 	var open, lost []string
 	kept := map[string]bool{}
-	if len(pending) > 0 {
-		was, err := load(base, paths, nil)
-		if err != nil {
-			return nil, nil, nil, err
+	was, err := load(base, paths, nil)
+	if err != nil {
+		return nil, nil, nil, err
+	}
+	now, err := load(root, paths, moves)
+	if err != nil {
+		return nil, nil, nil, err
+	}
+	same := comparison{was: was, now: now, changed: map[string]bool{}}
+	open = same.declarations(scanned)
+	for key, f := range pending {
+		fn := now.functions[key]
+		if fn == nil {
+			continue
 		}
-		now, err := load(root, paths, moves)
-		if err != nil {
-			return nil, nil, nil, err
+		old := was.byID[fn.id]
+		if old == nil || kept[old.key] || policy.Functions[old.key].Digest != old.digest || !same.equal(old.decl, fn.decl) {
+			continue
 		}
-		same := comparison{was: was, now: now, changed: map[string]bool{}}
-		open = same.declarations()
-		for key, f := range pending {
-			fn := now.functions[key]
-			if fn == nil {
-				continue
-			}
-			old := was.byID[fn.id]
-			if old == nil || kept[old.key] || policy.Functions[old.key].Digest != old.digest || !same.equal(old.decl, fn.decl) {
-				continue
-			}
-			carried = append(carried, Carried{old.key, key, old.digest, f.Digest})
-			kept[old.key] = true
-			delete(pending, key)
-		}
+		carried = append(carried, Carried{old.key, key, old.digest, f.Digest})
+		kept[old.key] = true
+		delete(pending, key)
 	}
 	slices.SortFunc(carried, func(a, b Carried) int { return strings.Compare(a.NewKey, b.NewKey) })
 	for key := range pending {
@@ -220,8 +224,16 @@ func load(root string, paths []string, moves []Move) (*sources, error) {
 		}
 		s.moves[m.To] = m
 	}
+	declared := map[string]bool{}
 	for _, p := range packages {
 		s.infos = append(s.infos, p.Info)
+		for _, name := range p.Host.Scope().Names() {
+			id := s.id(p.Host.Scope().Lookup(name))
+			if declared[id] {
+				return nil, fmt.Errorf("%s is declared twice", id)
+			}
+			declared[id] = true
+		}
 		for _, file := range p.Files {
 			name := p.File(p.FileSet.Position(file.Pos()).Filename)
 			for _, decl := range file.Decls {
@@ -232,6 +244,9 @@ func load(root string, paths []string, moves []Move) (*sources, error) {
 						return nil, err
 					}
 					s.functions[f.key] = f
+					if s.byID[f.id] != nil {
+						return nil, fmt.Errorf("%s is declared twice", f.id)
+					}
 					if f.id != "" { // init and blank functions have no identity
 						s.byID[f.id] = f
 					}
@@ -270,13 +285,13 @@ func (s *sources) object(id *ast.Ident) types.Object {
 	return nil
 }
 
-func (s *sources) value(e ast.Expr) constant.Value {
+func (s *sources) typed(e ast.Expr) types.TypeAndValue {
 	for _, info := range s.infos {
 		if v, ok := info.Types[e]; ok {
-			return v.Value
+			return v
 		}
 	}
-	return nil
+	return types.TypeAndValue{}
 }
 
 // embedded is the path of embedded fields that a selection goes through.
@@ -384,31 +399,62 @@ type comparison struct {
 }
 
 // declarations compares every type, variable and constant that both versions
-// have, and lists those that differ. A moved one must also be found.
-func (c *comparison) declarations() []string {
-	var differ []string
+// have, and every moved function that the command gate does not check, and
+// lists those that differ. A moved one must also be found.
+func (c *comparison) declarations(checked map[string]bool) []string {
 	moved := map[string]bool{}
 	for _, m := range c.now.moves {
-		for _, was := range m.Names {
+		for now, was := range m.Names {
+			if owner, _, member := strings.Cut(now, "."); member {
+				was = cmp.Or(m.Names[owner], owner) + "." + was
+			}
 			moved[m.From+"."+was] = true
 		}
 	}
-	for id, spec := range c.now.specs {
-		old := c.was.specs[id]
-		if old == nil && !moved[id] || old != nil && c.equal(old, spec) {
-			continue
-		}
-		differ = append(differ, "declaration "+id)
-		if moved[id] {
-			c.changed[id] = true
-			if v, ok := spec.(*ast.ValueSpec); ok {
-				for _, name := range v.Names {
-					c.changed[c.now.id(c.now.object(name))] = true
+	differ := map[string]bool{}
+	// A changed declaration also changes those that mention it.
+	for before := -1; before != len(differ); {
+		before = len(differ)
+		for id, spec := range c.now.specs {
+			old := c.was.specs[id]
+			if differ[id] || old == nil && !moved[id] || old != nil && c.equal(old, spec) {
+				continue
+			}
+			differ[id] = true
+			if moved[id] {
+				c.changed[id] = true
+				if v, ok := spec.(*ast.ValueSpec); ok {
+					for _, name := range v.Names {
+						c.changed[c.now.id(c.now.object(name))] = true
+					}
 				}
 			}
 		}
+		for id, f := range c.now.byID {
+			old := c.was.byID[id]
+			if differ[id] || !moved[id] || checked[f.key] || old != nil && c.equal(old.decl, f.decl) {
+				continue
+			}
+			differ[id], c.changed[id] = true, true
+		}
 	}
-	return differ
+	var list []string
+	for id := range differ {
+		list = append(list, "declaration "+id)
+	}
+	for id, f := range c.now.byID {
+		if old := c.was.byID[id]; old != nil && !old.decl.Name.IsExported() && f.decl.Recv != nil && implicitCalls[f.decl.Name.Name] {
+			list = append(list, "method now called through interfaces "+id)
+		}
+	}
+	return list
+}
+
+// implicitCalls are methods that the standard library looks for by name.
+var implicitCalls = map[string]bool{
+	"String": true, "GoString": true, "Format": true, "Error": true, "Unwrap": true, "Is": true, "As": true,
+	"MarshalJSON": true, "UnmarshalJSON": true, "MarshalText": true, "UnmarshalText": true, "MarshalBinary": true, "UnmarshalBinary": true,
+	"IsZero": true, "Read": true, "Write": true, "Close": true, "Flush": true, "WriteTo": true, "ReadFrom": true, "WriteString": true, "LogValue": true,
 }
 
 func (c *comparison) equal(was, now ast.Node) bool {
@@ -427,7 +473,8 @@ func (c *comparison) same(a, b reflect.Value) bool {
 			x, y := a.Interface(), b.Interface()
 			if e, ok := x.(ast.Expr); ok {
 				f := y.(ast.Expr)
-				if !sameValue(c.was.value(e), c.now.value(f)) {
+				old, new := c.was.typed(e), c.now.typed(f)
+				if !sameValue(old.Value, new.Value) || !c.sameType(old.Type, new.Type) {
 					return false
 				}
 				x, y = c.was.unqualified(e), c.now.unqualified(f)
@@ -473,16 +520,19 @@ func (c *comparison) same(a, b reflect.Value) bool {
 	}
 }
 
-// sameFields compares struct fields. A field that a move exports must opt out
-// of JSON, which used to skip it.
+// sameFields compares struct fields. A renamed field must keep its place in
+// JSON: one that the move exports opts out, one already exported keeps its key.
 func (c *comparison) sameFields(was, now []*ast.Field) bool {
 	if len(was) != len(now) {
 		return false
 	}
 	for i, old := range was {
 		field := *now[i]
-		if len(old.Names) > 0 && len(field.Names) > 0 && !old.Names[0].IsExported() && field.Names[0].IsExported() {
-			if old.Tag != nil || field.Tag == nil || field.Tag.Value != "`json:\"-\"`" {
+		if !slices.Equal(c.was.jsonKeys(old), c.now.jsonKeys(&field)) {
+			return false
+		}
+		if old.Tag == nil && field.Tag != nil {
+			if tag, _ := strconv.Unquote(field.Tag.Value); !onlyJSON.MatchString(tag) {
 				return false
 			}
 			field.Tag = nil
@@ -492,6 +542,122 @@ func (c *comparison) sameFields(was, now []*ast.Field) bool {
 		}
 	}
 	return true
+}
+
+var onlyJSON = regexp.MustCompile(`^json:"[^"]*"$`)
+
+// jsonKeys returns the key of each name in a field declaration, or "" where
+// encoding skips it. An embedded struct without a key has its fields encoded.
+func (s *sources) jsonKeys(f *ast.Field) []string {
+	tag := ""
+	if f.Tag != nil {
+		text, _ := strconv.Unquote(f.Tag.Value)
+		tag = reflect.StructTag(text).Get("json")
+	}
+	if tag == "-" {
+		return make([]string, max(1, len(f.Names)))
+	}
+	key, options, _ := strings.Cut(tag, ",")
+	names := f.Names
+	if len(names) == 0 {
+		t := types.Unalias(s.typed(f.Type).Type)
+		if p, ok := t.(*types.Pointer); ok {
+			t = types.Unalias(p.Elem())
+		}
+		if _, ok := t.Underlying().(*types.Struct); ok {
+			return []string{"embedded " + tag}
+		}
+		if named, ok := t.(*types.Named); ok {
+			names = []*ast.Ident{ast.NewIdent(named.Obj().Name())}
+		}
+	}
+	var keys []string
+	for _, name := range names {
+		if !name.IsExported() {
+			keys = append(keys, "")
+			continue
+		}
+		keys = append(keys, cmp.Or(key, name.Name)+","+options)
+	}
+	return keys
+}
+
+// sameType compares types by the declarations they name.
+func (c *comparison) sameType(a, b types.Type) bool {
+	if a == nil || b == nil {
+		return a == b
+	}
+	a, b = types.Unalias(a), types.Unalias(b)
+	if reflect.TypeOf(a) != reflect.TypeOf(b) {
+		return false
+	}
+	switch x := a.(type) {
+	case *types.Named:
+		y := b.(*types.Named)
+		id := c.was.id(x.Obj())
+		if id != c.now.id(y.Obj()) || c.changed[id] || id == "" && x.Obj().Name() != y.Obj().Name() || x.TypeArgs().Len() != y.TypeArgs().Len() {
+			return false
+		}
+		for i := range x.TypeArgs().Len() {
+			if !c.sameType(x.TypeArgs().At(i), y.TypeArgs().At(i)) {
+				return false
+			}
+		}
+		return true
+	case *types.Pointer:
+		return c.sameType(x.Elem(), b.(*types.Pointer).Elem())
+	case *types.Slice:
+		return c.sameType(x.Elem(), b.(*types.Slice).Elem())
+	case *types.Array:
+		y := b.(*types.Array)
+		return x.Len() == y.Len() && c.sameType(x.Elem(), y.Elem())
+	case *types.Map:
+		y := b.(*types.Map)
+		return c.sameType(x.Key(), y.Key()) && c.sameType(x.Elem(), y.Elem())
+	case *types.Chan:
+		y := b.(*types.Chan)
+		return x.Dir() == y.Dir() && c.sameType(x.Elem(), y.Elem())
+	case *types.Signature:
+		y := b.(*types.Signature)
+		return x.Variadic() == y.Variadic() && c.sameType(x.Params(), y.Params()) && c.sameType(x.Results(), y.Results())
+	case *types.Tuple:
+		y := b.(*types.Tuple)
+		if x.Len() != y.Len() {
+			return false
+		}
+		for i := range x.Len() {
+			if !c.sameType(x.At(i).Type(), y.At(i).Type()) {
+				return false
+			}
+		}
+		return true
+	case *types.Struct:
+		y := b.(*types.Struct)
+		if x.NumFields() != y.NumFields() {
+			return false
+		}
+		for i := range x.NumFields() {
+			if x.Field(i).Embedded() != y.Field(i).Embedded() || !c.sameType(x.Field(i).Type(), y.Field(i).Type()) {
+				return false
+			}
+		}
+		return true
+	case *types.Interface:
+		y := b.(*types.Interface)
+		if x.NumMethods() != y.NumMethods() {
+			return false
+		}
+		for i := range x.NumMethods() {
+			if x.Method(i).Name() != y.Method(i).Name() || !c.sameType(x.Method(i).Type(), y.Method(i).Type()) {
+				return false
+			}
+		}
+		return true
+	case *types.TypeParam:
+		return x.Index() == b.(*types.TypeParam).Index()
+	default:
+		return a.String() == b.String()
+	}
 }
 
 // unqualified drops the package from a qualified name: a move adds and removes it.
@@ -514,11 +680,16 @@ func (c *comparison) sameName(a, b *ast.Ident) bool {
 	if reflect.TypeOf(x) != reflect.TypeOf(y) {
 		return false
 	}
+	if v, ok := x.(*types.Var); ok && v.IsField() != y.(*types.Var).IsField() {
+		return false
+	}
 	id := c.was.id(x)
 	if other := c.now.id(y); id != "" || other != "" {
 		return id == other && !c.changed[id] && !c.changed[id[:strings.LastIndex(id, ".")]]
 	}
-	return a.Name == b.Name // local: equal syntax gives equal scopes
+	// Equal syntax gives equal scopes, so equal names are the same local
+	// variable, or the same member of an unnamed type.
+	return a.Name == b.Name
 }
 
 func sameValue(a, b constant.Value) bool {
