@@ -1,0 +1,205 @@
+package structure
+
+import (
+	_ "embed"
+	"fmt"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+
+	"xggit/internal/appsource"
+)
+
+//go:embed files.txt
+var filesText string
+
+//go:embed fields.txt
+var fieldsText string
+
+// Files that still have to move into a feature package. Lower it with every
+// file that leaves; it reaches zero when the division is complete.
+const unsplit = 381
+
+const root = "../.."
+
+func hostFiles(t *testing.T) []string {
+	t.Helper()
+	paths, err := filepath.Glob(filepath.Join(root, "internal/app/*.go"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var names []string
+	for _, path := range paths {
+		if !strings.HasSuffix(path, "_test.go") {
+			names = append(names, filepath.Base(path))
+		}
+	}
+	return names
+}
+
+func tables(t *testing.T) ([]File, []Field) {
+	t.Helper()
+	files, err := ParseFiles(filesText)
+	if err != nil {
+		t.Fatal(err)
+	}
+	fields, err := ParseFields(fieldsText)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return files, fields
+}
+
+func TestImportDirections(t *testing.T) {
+	graph, err := Imports(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, issue := range CheckImports(graph) {
+		t.Error(issue)
+	}
+}
+
+func TestEveryHostFileHasAnOwner(t *testing.T) {
+	files, _ := tables(t)
+	for _, issue := range CheckFiles(files, hostFiles(t)) {
+		t.Error(issue)
+	}
+	n := 0
+	for _, f := range files {
+		if f.Kind == "split" {
+			n++
+		}
+	}
+	if n != unsplit {
+		t.Errorf("%d files still have to move, want %d", n, unsplit)
+	}
+}
+
+// XGGIT_STRUCTURE_LOWER=1 records counts that went down. It never raises one.
+func TestEverySharedFieldHasAnOwner(t *testing.T) {
+	files, fields := tables(t)
+	host, err := appsource.Load(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if os.Getenv("XGGIT_STRUCTURE_LOWER") == "1" {
+		lower(t, files, fields, host)
+		return
+	}
+	for _, issue := range CheckFields(fields, files, host) {
+		t.Error(issue)
+	}
+}
+
+func lower(t *testing.T, files []File, fields []Field, host *appsource.Package) {
+	owners := map[string]string{}
+	for _, f := range files {
+		owners[f.Name] = f.Owner
+	}
+	found := Outside(fields, owners, host)
+	text := fieldsText
+	for _, f := range fields {
+		id := f.Struct + "." + f.Name
+		if n := found[id]; n < f.Outside {
+			row := fmt.Sprintf("%s %s %s %s ", id, f.Owner, f.Class, f.Saved)
+			text = strings.Replace(text, fmt.Sprintf("%s%d\n", row, f.Outside), fmt.Sprintf("%s%d\n", row, n), 1)
+		}
+	}
+	if err := os.WriteFile("fields.txt", []byte(text), 0o644); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestImportRules(t *testing.T) {
+	graph := map[string][]string{
+		"xggit/internal/app":            {"xggit/internal/feature/tag", "xggit/internal/cmdkernel"},
+		"xggit/internal/feature/tag":    {"xggit/internal/feature", "xggit/internal/cmdkernel", "xggit/internal/gitread", "xggit/internal/feature/tag/part"},
+		"xggit/internal/feature":        {"xggit/internal/cmdkernel"},
+		"xggit/internal/gitread":        {"strings"},
+		"xggit/internal/feature/blame":  {"xggit/internal/feature/tag"},
+		"xggit/internal/feature/search": {"xggit/internal/app"},
+		"xggit/internal/cmdkernel":      {"xggit/internal/feature", "xggit/internal/cmdkernel/part"},
+		"xggit/internal/historyread":    {"xggit/internal/cmdkernel"},
+		"xggit/internal/viewstate":      {"xggit/internal/cmdkernel/part"},
+	}
+	want := []string{
+		"xggit/internal/cmdkernel must not import xggit/internal/feature",
+		"xggit/internal/feature/blame must not import xggit/internal/feature/tag",
+		"xggit/internal/feature/search must not import xggit/internal/app",
+		"xggit/internal/historyread must not import xggit/internal/cmdkernel",
+		"xggit/internal/viewstate must not import xggit/internal/cmdkernel/part",
+	}
+	if got := CheckImports(graph); !slices.Equal(got, want) {
+		t.Errorf("got %q", got)
+	}
+}
+
+func TestNewFilesFieldsAndWritesAreRefused(t *testing.T) {
+	files := []File{{"tag.go", "tag", "split"}, {"app.go", "app", "coordination"}}
+	if got := CheckFiles(files, []string{"tag.go", "app.go", "extra.go"}); !slices.Equal(got, []string{"new host file has no owner: extra.go"}) {
+		t.Errorf("files %q", got)
+	}
+	dir := t.TempDir()
+	write := func(name, source string) {
+		t.Helper()
+		path := filepath.Join(dir, name)
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte(source), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write("go.mod", "module xggit\n\ngo 1.27\n")
+	write("internal/app/tag.go", `package app
+type version int
+func (v *version) next() { *v++ }
+type page struct { tag []string; tagVersion version }
+type savedPage struct { Tag []string; Reading *reading }
+type reading struct { TagX float32 }
+func (p *page) openTag(name string) { p.tag = append(p.tag, name); p.tagVersion.next() }
+`)
+	table := []Field{{"page", "tag", "tag", "state", "Tag,Reading.TagX", 0}, {"page", "tagVersion", "tag", "runtime", "-", 0}}
+	check := func(source string) []string {
+		t.Helper()
+		write("internal/app/app.go", source)
+		host, err := appsource.Load(dir)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return CheckFields(table, files, host)
+	}
+	for source, want := range map[string]string{
+		"package app\nfunc read(p *page) int { return len(p.tag) + int(p.tagVersion) }\n":           "",
+		"package app\nfunc f(p *page) { p.tag = nil }\n":                                            "page.tag is written 1 times outside tag, was 0",
+		"package app\nfunc f(p *page) { p.tag[0] = \"\" }\n":                                        "page.tag is written 1 times outside tag, was 0",
+		"package app\nfunc f(p *page) *[]string { return &p.tag }\n":                                "page.tag is written 1 times outside tag, was 0",
+		"package app\nfunc f(p *page) { p.tagVersion.next() }\n":                                    "page.tagVersion is written 1 times outside tag, was 0",
+		"package app\nfunc f(p *page) { for _, p.tag[0] = range []string{} {} }\n":                  "page.tag is written 1 times outside tag, was 0",
+		"package app\nfunc f() *page { return &page{tag: nil} }\n":                                  "page.tag is written 1 times outside tag, was 0",
+		"package app\nfunc f(p *page) { clear(p.tag) }\n":                                           "page.tag is written 1 times outside tag, was 0",
+		"package app\nfunc f(p *page) { copy([]string{}, p.tag) }\n":                                "",
+		"package app\ntype session struct { extra int }\n":                                          "new shared field has no owner: session.extra",
+		"package app\nfunc f(p *page) { p.tag = nil }\nfunc g(p *page) { p.tag, _ = nil, false }\n": "page.tag is written 2 times outside tag, was 0",
+	} {
+		got := strings.Join(check(source), "; ")
+		if got != want {
+			t.Errorf("%s got %q, want %q", source, got, want)
+		}
+	}
+	table[1].Saved, table[1].Owner = "Reading.Missing", "tags"
+	table[0].Class = "derived"
+	got := check("package app\n")
+	want := []string{
+		"no such saved field: page.tagVersion Reading.Missing",
+		"page.tagVersion is written 1 times outside tags, was 0",
+		"saves what a computation provides: page.tag",
+		"unknown owner: page.tagVersion tags",
+	}
+	if !slices.Equal(got, want) {
+		t.Errorf("table errors %q", got)
+	}
+}

@@ -1,0 +1,752 @@
+AppliedFilter.Context
+  tag,blame,search,compare,working,stash,todo: -
+  history,file: AppliedFilter.Context=["changed"]
+AppliedFilter.Hidden
+  tag,blame,search,compare,working,stash,todo: -
+  history,file: AppliedFilter.Hidden.changed=true
+AppliedFilter.Included
+  tag,blame,search,compare,working,stash,todo: -
+  history,file: AppliedFilter.Included.changed=true
+AppliedFilter.Query.Exact
+  tag,blame,search,compare,working,stash,todo: -
+  history,file: AppliedFilter.Query.Exact=["changed"]
+AppliedFilter.Query.Filters
+  tag,blame,search,compare,working,stash,todo: -
+  history,file: AppliedFilter.Query.Filters=[{"Path":"changed","Since":"changed","Until":"changed"}]
+AppliedFilter.Query.Follow
+  tag,blame,search,compare,working,stash,todo: -
+  history,file: AppliedFilter.Query.Follow=true
+AppliedFilter.Query.Kind
+  tag,blame,search,compare,working,stash,todo: -
+  history,file: AppliedFilter.Query.Kind="changed"
+AppliedFilter.Query.Limit
+  tag,blame,search,compare,working,stash,todo: -
+  history,file: AppliedFilter.Query.Limit=1
+AppliedFilter.Query.Order
+  tag,blame,search,compare,working,stash,todo: -
+  history,file: AppliedFilter.Query.Order="changed"
+AppliedFilter.Query.Path
+  tag,blame,search,compare,working,stash,todo: -
+  history,file: AppliedFilter.Query.Path="changed"
+AppliedFilter.Query.Regexp
+  tag,blame,search,compare,working,stash,todo: -
+  history,file: AppliedFilter.Query.Regexp=true
+AppliedFilter.Query.Since
+  tag,blame,search,compare,working,stash,todo: -
+  history,file: AppliedFilter.Query.Since="changed"
+AppliedFilter.Query.Skip
+  tag,blame,search,compare,working,stash,todo: -
+  history,file: AppliedFilter.Query.Skip=1
+AppliedFilter.Query.Text
+  tag,blame,search,compare,working,stash,todo: -
+  history,file: AppliedFilter.Query.Text="changed"
+AppliedFilter.Query.Tips
+  tag,blame,search,compare,working,stash,todo: -
+  history,file: AppliedFilter.Query.Tips=["changed"]
+AppliedFilter.Query.Until
+  tag,blame,search,compare,working,stash,todo: -
+  history,file: AppliedFilter.Query.Until="changed"
+AppliedFilter.ReferenceMode
+  tag,blame,search,compare,working,stash,todo: -
+  history,file: AppliedFilter.ReferenceMode="changed"
+AppliedSearch
+  history,tag,file,blame,search,compare,working,stash,todo: -
+AppliedSearchRegexp
+  history,tag,file,blame,search,compare,working,stash,todo: -
+ArtifactKind
+  history,tag,file,blame,search,compare,working,stash,todo: ArtifactKind="changed"
+BlameLine
+  history,tag,file,blame,search,compare,working,stash,todo: -
+BlameRow
+  history,tag,file,search,compare,working,stash,todo: BlameRow=
+  blame: BlameRow=30
+Collaboration.Branch
+  history,tag,file,blame,search,compare,working,stash,todo: Collaboration.Branch="changed"
+Collaboration.Collapsed
+  history,tag,file,blame,search,compare,working,stash,todo: Collaboration.Collapsed.changed=true
+Collaboration.DiscussionReading
+  history,tag,file,blame,search,compare,working,stash,todo: Collaboration.DiscussionReading.changed.Offset=1.5 Collaboration.DiscussionReading.changed.Ordinal=1 Collaboration.DiscussionReading.changed.RowKey="changed"
+Collaboration.Editing
+  history,tag,file,blame,search,compare,working,stash,todo: Collaboration.Editing="changed"
+Collaboration.Expanded
+  history,tag,file,blame,search,compare,working,stash,todo: Collaboration.Expanded.changed=true
+Collaboration.Filter
+  history,tag,file,blame,search,compare,working,stash,todo: Collaboration.Filter="changed"
+Collaboration.Find.Current
+  history,tag,file,blame,search,compare,working,stash: -
+  todo: Collaboration.Find.current="changed"
+Collaboration.Find.Editing
+  history,tag,file,blame,search,compare,working,stash: -
+  todo: Collaboration.Find.editing="changed"
+Collaboration.Find.Enabled
+  history,tag,file,blame,search,compare,working,stash: -
+  todo: Collaboration.Find.enabled=true
+Collaboration.Find.Kind
+  history,tag,file,blame,search,compare,working,stash: -
+  todo: Collaboration.Find.kind="changed"
+Collaboration.Find.Pinned
+  history,tag,file,blame,search,compare,working,stash: -
+  todo: Collaboration.Find.pinned="changed"
+Collaboration.Find.PreviousTerms
+  history,tag,file,blame,search,compare,working,stash: -
+  todo: Collaboration.Find.previousTerms="changed"
+Collaboration.Find.Query
+  history,tag,file,blame,search,compare,working,stash: -
+  todo: Collaboration.Find.query="changed"
+Collaboration.Find.Regexp
+  history,tag,file,blame,search,compare,working,stash: -
+  todo: Collaboration.Find.regexp=true
+Collaboration.ListScroll
+  history,tag,file,blame,search,compare,working,stash,todo: Collaboration.ListScroll=1.5
+Collaboration.Open
+  history,tag,file,blame,search,compare,working,stash,todo: Collaboration.Open=true
+Collaboration.Positions
+  history,tag,file,blame,search,compare,working,stash,todo: Collaboration.Positions.changed=1.5
+Collaboration.Query
+  history,tag,file,blame,search,compare,working,stash,todo: Collaboration.Query="changed"
+Collaboration.Scroll
+  history,tag,file,blame,search,compare,working,stash,todo: Collaboration.Scroll=1.5
+Collaboration.Selected
+  history,tag,file,blame,search,compare,working,stash,todo: Collaboration.Selected="changed"
+Collaboration.Split
+  history,tag,file,blame,search,compare,working,stash,todo: -
+Collaboration.Tag
+  history,tag,file,blame,search,compare,working,stash,todo: Collaboration.Tag="changed"
+Collaboration.Thread
+  history,tag,file,blame,search,compare,working,stash,todo: Collaboration.Thread="changed"
+Commit
+  history,tag,file,blame,search,compare,working,stash,todo: -
+Comparison.IgnoreSpace
+  history,tag,file,blame,search,compare,working,stash,todo: Comparison.IgnoreSpace=true
+Comparison.New
+  history,tag,file,blame,search,compare,working,stash,todo: Comparison.New="changed"
+Comparison.Old
+  history,tag,file,blame,search,compare,working,stash,todo: Comparison.Old="changed"
+Comparison.Scope
+  history,tag,file,blame,search,compare,working,stash,todo: Comparison.Scope="changed"
+ComparisonCommon
+  history,tag,file,blame,search,compare,working,stash,todo: ComparisonCommon=true
+ComparisonCompact
+  history,tag,file,blame,search,working,stash,todo: -
+  compare: ComparisonCompact=true
+ComparisonFileHistory
+  history,tag,file,blame,search,compare,working,stash,todo: ComparisonFileHistory=true
+ComparisonHistoryOpen
+  history,tag,file,blame,search,compare,working,stash,todo: ComparisonHistoryOpen=true
+ComparisonMetadata
+  history,tag,file,blame,search,compare,working,stash,todo: ComparisonMetadata=true
+ComparisonOnly
+  tag,file,blame,search,compare,working,stash,todo: -
+  history: ComparisonOnly=true
+CurrentPath
+  history,tag,file,search,compare,working,stash,todo: CurrentPath="changed"
+  blame: CurrentPath="changed" Inputs.Path="changed"
+DetailFocus
+  history,tag,file,blame,search,compare,working,stash,todo: DetailFocus=true
+DetailsHidden
+  history,tag,file,blame,search,compare,working,stash,todo: DetailsHidden=true
+DiffContext
+  tag,file,blame,search,compare,working,stash,todo: -
+  history: DiffContext=
+FailedQuery.All
+  history,tag,file,blame,search,compare,working,stash,todo: FailedQuery.all=true
+FailedQuery.Error
+  history,tag,file,blame,search,compare,working,stash,todo: FailedQuery.error="changed"
+FailedQuery.Kind
+  history,tag,file,blame,search,compare,working,stash,todo: FailedQuery.kind="changed"
+FailedQuery.Query.Exact
+  history,tag,file,blame,search,compare,working,stash,todo: FailedQuery.query.Exact=["changed"]
+FailedQuery.Query.Filters
+  history,tag,file,blame,search,compare,working,stash,todo: FailedQuery.query.Filters=[{"Path":"changed","Since":"changed","Until":"changed"}]
+FailedQuery.Query.Follow
+  history,tag,file,blame,search,compare,working,stash,todo: FailedQuery.query.Follow=true
+FailedQuery.Query.Kind
+  history,tag,file,blame,search,compare,working,stash,todo: FailedQuery.query.Kind="changed"
+FailedQuery.Query.Limit
+  history,tag,file,blame,search,compare,working,stash,todo: FailedQuery.query.Limit=1
+FailedQuery.Query.Order
+  history,tag,file,blame,search,compare,working,stash,todo: FailedQuery.query.Order="changed"
+FailedQuery.Query.Path
+  history,tag,file,blame,search,compare,working,stash,todo: FailedQuery.query.Path="changed"
+FailedQuery.Query.Regexp
+  history,tag,file,blame,search,compare,working,stash,todo: FailedQuery.query.Regexp=true
+FailedQuery.Query.Since
+  history,tag,file,blame,search,compare,working,stash,todo: FailedQuery.query.Since="changed"
+FailedQuery.Query.Skip
+  history,tag,file,blame,search,compare,working,stash,todo: FailedQuery.query.Skip=1
+FailedQuery.Query.Text
+  history,tag,file,blame,search,compare,working,stash,todo: FailedQuery.query.Text="changed"
+FailedQuery.Query.Tips
+  history,tag,file,blame,search,compare,working,stash,todo: FailedQuery.query.Tips=["changed"]
+FailedQuery.Query.Until
+  history,tag,file,blame,search,compare,working,stash,todo: FailedQuery.query.Until="changed"
+FailedQuery.Revision
+  history,tag,file,blame,search,compare,working,stash,todo: FailedQuery.revision="changed"
+FailedQuery.Scope.Context
+  history,tag,file,blame,search,compare,working,stash,todo: FailedQuery.scope.Context=["changed"]
+FailedQuery.Scope.Hidden
+  history,tag,file,blame,search,compare,working,stash,todo: FailedQuery.scope.Hidden.changed=true
+FailedQuery.Scope.Included
+  history,tag,file,blame,search,compare,working,stash,todo: FailedQuery.scope.Included.changed=true
+FailedQuery.Scope.Query.Exact
+  history,tag,file,blame,search,compare,working,stash,todo: FailedQuery.scope.Query.Exact=["changed"]
+FailedQuery.Scope.Query.Filters
+  history,tag,file,blame,search,compare,working,stash,todo: FailedQuery.scope.Query.Filters=[{"Path":"changed","Since":"changed","Until":"changed"}]
+FailedQuery.Scope.Query.Follow
+  history,tag,file,blame,search,compare,working,stash,todo: FailedQuery.scope.Query.Follow=true
+FailedQuery.Scope.Query.Kind
+  history,tag,file,blame,search,compare,working,stash,todo: FailedQuery.scope.Query.Kind="changed"
+FailedQuery.Scope.Query.Limit
+  history,tag,file,blame,search,compare,working,stash,todo: FailedQuery.scope.Query.Limit=1
+FailedQuery.Scope.Query.Order
+  history,tag,file,blame,search,compare,working,stash,todo: FailedQuery.scope.Query.Order="changed"
+FailedQuery.Scope.Query.Path
+  history,tag,file,blame,search,compare,working,stash,todo: FailedQuery.scope.Query.Path="changed"
+FailedQuery.Scope.Query.Regexp
+  history,tag,file,blame,search,compare,working,stash,todo: FailedQuery.scope.Query.Regexp=true
+FailedQuery.Scope.Query.Since
+  history,tag,file,blame,search,compare,working,stash,todo: FailedQuery.scope.Query.Since="changed"
+FailedQuery.Scope.Query.Skip
+  history,tag,file,blame,search,compare,working,stash,todo: FailedQuery.scope.Query.Skip=1
+FailedQuery.Scope.Query.Text
+  history,tag,file,blame,search,compare,working,stash,todo: FailedQuery.scope.Query.Text="changed"
+FailedQuery.Scope.Query.Tips
+  history,tag,file,blame,search,compare,working,stash,todo: FailedQuery.scope.Query.Tips=["changed"]
+FailedQuery.Scope.Query.Until
+  history,tag,file,blame,search,compare,working,stash,todo: FailedQuery.scope.Query.Until="changed"
+FailedQuery.Scope.ReferenceMode
+  history,tag,file,blame,search,compare,working,stash,todo: FailedQuery.scope.ReferenceMode="changed"
+FailedQuery.Status
+  history,tag,file,blame,search,compare,working,stash,todo: FailedQuery.status="changed"
+FileFilter
+  history,tag,file,blame,search,compare,working,stash,todo: -
+FileSort
+  history,tag,file,blame,search,compare,working,stash,todo: -
+FilesFoldersFirst
+  history,tag,file,blame,search,compare,working,stash,todo: FilesFoldersFirst=true
+FilesHidden
+  history,tag,file,blame,search,compare,working,stash,todo: FilesHidden=true
+FlatFiles
+  history,tag,file,blame,search,compare,working,stash,todo: FlatFiles=true
+Folds
+  tag,blame,search,compare,working,stash,todo: -
+  history,file: Folds.changed=true
+FullContext
+  history,tag,file,blame,search,compare,working,stash,todo: FullContext=true
+Hidden
+  tag,blame,search,compare,working,stash,todo: -
+  history,file: Hidden.changed=true
+Included
+  tag,blame,search,compare,working,stash,todo: -
+  history,file: Included.changed=true
+InfoOpen
+  history,tag,file,blame,search,compare,working,stash,todo: InfoOpen=true
+Inputs.CompareA
+  history,tag,file,blame,search,compare,working,stash,todo: Inputs.CompareA="changed"
+Inputs.CompareB
+  history,tag,file,blame,search,compare,working,stash,todo: Inputs.CompareB="changed"
+Inputs.ComparisonFind.Current
+  history,tag,file,blame,search,compare,working,stash,todo: Inputs.ComparisonFind.current="changed"
+Inputs.ComparisonFind.Editing
+  history,tag,file,blame,search,compare,working,stash,todo: Inputs.ComparisonFind.editing="changed"
+Inputs.ComparisonFind.Enabled
+  history,tag,file,blame,search,compare,working,stash,todo: Inputs.ComparisonFind.enabled=true
+Inputs.ComparisonFind.Kind
+  history,tag,file,blame,search,compare,working,stash,todo: Inputs.ComparisonFind.kind="changed"
+Inputs.ComparisonFind.Pinned
+  history,tag,file,blame,search,compare,working,stash,todo: Inputs.ComparisonFind.pinned="changed"
+Inputs.ComparisonFind.PreviousTerms
+  history,tag,file,blame,search,compare,working,stash,todo: Inputs.ComparisonFind.previousTerms="changed"
+Inputs.ComparisonFind.Query
+  history,tag,file,blame,search,compare,working,stash,todo: Inputs.ComparisonFind.query="changed"
+Inputs.ComparisonFind.Regexp
+  history,tag,file,blame,search,compare,working,stash,todo: Inputs.ComparisonFind.regexp=true
+Inputs.ConditionsHidden
+  history,tag,file,blame,search,compare,working,stash,todo: Inputs.ConditionsHidden=true
+Inputs.EditingTerm
+  history,tag,file,blame,search,compare,working,stash,todo: Inputs.EditingTerm="changed"
+Inputs.FileFilter
+  history,tag,file,blame,search,compare,working,stash,todo: FileFilter="changed" Inputs.FileFilter="changed"
+Inputs.FilterDraft.Path
+  history,tag,file,blame,search,compare,working,stash,todo: Inputs.FilterDraft.Path="changed"
+Inputs.FilterDraft.Since
+  history,tag,file,blame,search,compare,working,stash,todo: Inputs.FilterDraft.Since="changed"
+Inputs.FilterDraft.Until
+  history,tag,file,blame,search,compare,working,stash,todo: Inputs.FilterDraft.Until="changed"
+Inputs.Filters
+  history,tag,file,blame,search,compare,working,stash,todo: -
+Inputs.FiltersOpen
+  history,tag,file,blame,search,compare,working,stash,todo: Inputs.FiltersOpen=true
+Inputs.Find.Current
+  history,tag,file,blame,search,compare,working,stash,todo: Inputs.Find.current="changed"
+Inputs.Find.Editing
+  history,tag,file,blame,search,compare,working,stash,todo: Inputs.Find.editing="changed"
+Inputs.Find.Enabled
+  history,tag,file,blame,search,compare,working,stash,todo: Inputs.Find.enabled=true
+Inputs.Find.Kind
+  history,tag,file,blame,search,compare,working,stash,todo: Inputs.Find.kind="changed"
+Inputs.Find.Pinned
+  history,tag,file,blame,search,compare,working,stash,todo: Inputs.Find.pinned="changed"
+Inputs.Find.PreviousTerms
+  history,tag,file,blame,search,compare,working,stash,todo: Inputs.Find.previousTerms="changed"
+Inputs.Find.Query
+  history,tag,file,blame,search,compare,working,stash,todo: Inputs.Find.query="changed"
+Inputs.Find.Regexp
+  history,tag,file,blame,search,compare,working,stash,todo: Inputs.Find.regexp=true
+Inputs.Follow
+  history,tag,file,blame,search,compare,working,stash,todo: Inputs.Follow=true
+Inputs.Kind
+  history,tag,file,blame,search,compare,working,stash,todo: Inputs.Kind="changed" SearchKind="changed"
+Inputs.Path
+  tag,file,blame,search,compare,working,stash,todo: -
+  history: Inputs.FilterDraft.Path="changed"
+Inputs.Regexp
+  history,tag,file,blame,search,compare,working,stash,todo: Inputs.Regexp=true SearchRegexp=true
+Inputs.SearchRecordsFilter
+  history,tag,file,blame,search,compare,working,stash,todo: Inputs.SearchRecordsFilter="changed"
+Inputs.SearchRecordsOpen
+  history,tag,file,blame,search,compare,working,stash,todo: Inputs.SearchRecordsOpen=true
+Inputs.Since
+  tag,blame,search,compare,working,stash,todo: -
+  history,file: Inputs.FilterDraft.Since="changed"
+Inputs.Text
+  history,tag,file,blame,search,compare,working,stash,todo: Inputs.Text="changed" SearchText="changed"
+Inputs.Until
+  tag,blame,search,compare,working,stash,todo: -
+  history,file: Inputs.FilterDraft.Until="changed"
+LoadedCount
+  history,tag,file,blame,search,compare,working,stash,todo: -
+Mode
+  tag,file,blame,search,working,stash,todo: Mode=1
+  compare: Mode=2
+  history: Mode=2 OtherFilesMode.OpenDirs= OtherFilesMode.Path=
+Notice
+  history,tag,file,blame,search,compare,working,stash,todo: Notice="changed"
+OnlyFile
+  history,tag,file,blame,search,compare,working,stash,todo: OnlyFile=
+OpenDirs
+  history,tag,file,blame,search,compare,working,stash,todo: OpenDirs=["changed"]
+OtherFilesMode.Anchor
+  tag,file,blame,search,working,stash,todo: -
+  history,compare: OtherFilesMode.Anchor="changed"
+OtherFilesMode.Collapsed
+  tag,file,blame,search,working,stash,todo: -
+  history,compare: OtherFilesMode.Collapsed=true
+OtherFilesMode.Mode
+  compare: -
+  tag,file,blame,search,working,stash,todo: OtherFilesMode.Mode=1
+  history: OtherFilesMode.OpenDirs= OtherFilesMode.Path=
+OtherFilesMode.OpenDirs
+  tag,file,blame,search,working,stash,todo: -
+  history,compare: OtherFilesMode.OpenDirs=["changed"]
+OtherFilesMode.Path
+  tag,file,blame,search,working,stash,todo: -
+  history,compare: OtherFilesMode.Path="changed"
+OtherFilesMode.Position.Following
+  tag,file,blame,search,working,stash,todo: -
+  history,compare: OtherFilesMode.Position.Following=true
+OtherFilesMode.Position.Offset
+  tag,file,blame,search,working,stash,todo: -
+  history,compare: OtherFilesMode.Position.Offset=1.5
+OtherFilesMode.Position.Row
+  tag,file,blame,search,working,stash,todo: -
+  history,compare: OtherFilesMode.Position.Row=1
+PageID
+  history,tag,file,blame,search,compare,working,stash,todo: PageID="changed"
+Parent
+  history,tag,file,blame,search,compare,working,stash,todo: Parent=1
+Preview
+  tag,file,blame,search,working,stash,todo: Preview=1
+  history,compare: Preview=2
+Query.Exact
+  history,tag,file,blame,search,compare,working,stash,todo: Query.Exact=["changed"]
+Query.Filters
+  history,tag,file,blame,search,compare,working,stash,todo: Inputs.Filters=[{"Path":"changed","Since":"changed","Until":"changed"}] Query.Filters=[{"Path":"changed","Since":"changed","Until":"changed"}]
+Query.Follow
+  history,tag,file,blame,search,compare,working,stash,todo: Query.Follow=true
+Query.Kind
+  history,tag,file,blame,search,compare,working,stash,todo: Query.Kind="changed"
+Query.Limit
+  tag,blame,search,compare,working,stash,todo: Query.Limit=1
+  history,file: Query.Limit=201
+Query.Order
+  history,tag,file,blame,search,compare,working,stash,todo: Query.Order="changed"
+Query.Path
+  history,tag,file,search,compare,working,stash,todo: Inputs.Path="changed" Query.Path="changed"
+  blame: Query.Path="changed"
+Query.Regexp
+  history,tag,file,blame,search,compare,working,stash,todo: Query.Regexp=true
+Query.Since
+  history,tag,file,blame,search,compare,working,stash,todo: Inputs.Since="changed" Query.Since="changed"
+Query.Skip
+  tag,blame,search,compare,working,stash,todo: -
+  history,file: Query.Skip=1
+Query.Text
+  history,tag,file,blame,search,compare,working,stash,todo: Query.Text="changed"
+Query.Tips
+  history,tag,file,blame,search,compare,working,stash,todo: Query.Tips=["changed"]
+Query.Until
+  history,tag,file,blame,search,compare,working,stash,todo: Inputs.Until="changed" Query.Until="changed"
+Reading.Blame.Following
+  history,tag,file,blame,search,compare,working,stash,todo: Reading.Blame.Following=true
+Reading.Blame.Offset
+  history,tag,file,search,compare,working,stash,todo: Reading.Blame.Offset=1.5
+  blame: Reading.Blame.Offset=8
+Reading.Blame.Row
+  history,tag,file,search,compare,working,stash,todo: Reading.Blame.Row=1
+  blame: Reading.Blame.Row=45
+Reading.BlameColumnVersion
+  history,tag,file,blame,search,compare,working,stash,todo: -
+Reading.BlameColumns.Order
+  history,tag,file,blame,search,compare,working,stash,todo: -
+Reading.BlameColumns.Widths
+  history,tag,file,blame,search,compare,working,stash,todo: -
+Reading.Code.AnchorLine
+  tag,blame,search,todo: -
+  history,file,working,stash: Reading.Code.AnchorLine=1
+  compare: Reading.Code.AnchorLine=18
+Reading.Code.AnchorOffset
+  tag,blame,search,todo: -
+  history,file,working,stash: Reading.Code.AnchorOffset=1.5
+  compare: Reading.Code.AnchorOffset=18.5
+Reading.Code.CaseSensitive
+  tag,blame,search,todo: -
+  history,file,compare,working,stash: Reading.Code.CaseSensitive=true
+Reading.Code.Find
+  tag,blame,search,todo: -
+  history,file,compare,working,stash: Reading.Code.Find="changed"
+Reading.Code.FindOpen
+  tag,blame,search,todo: -
+  history,file,compare,working,stash: Reading.Code.FindOpen=true
+Reading.Code.FindScope
+  tag,blame,search,todo: -
+  history,file,compare,working,stash: Reading.Code.FindScope=[{"Anchor":1,"Head":1}]
+Reading.Code.Folds
+  tag,blame,search,todo: -
+  history,file,compare,working,stash: Reading.Code.Folds=[[0,0]]
+Reading.Code.GoToOpen
+  tag,blame,search,todo: -
+  history,file,compare,working,stash: Reading.Code.GoToOpen=true
+Reading.Code.GoToOrigin.X
+  tag,blame,search,todo: -
+  history,file,compare,working,stash: Reading.Code.GoToOrigin.X=1.5
+Reading.Code.GoToOrigin.Y
+  tag,blame,search,todo: -
+  history,file,compare,working,stash: Reading.Code.GoToOrigin.Y=1.5
+Reading.Code.GoToText
+  tag,blame,search,todo: -
+  history,file,compare,working,stash: Reading.Code.GoToText="changed"
+Reading.Code.InSelection
+  tag,blame,search,todo: -
+  history,file,compare,working,stash: Reading.Code.InSelection=true
+Reading.Code.Regex
+  tag,blame,search,todo: -
+  history,file,compare,working,stash: Reading.Code.Regex=true
+Reading.Code.Replace
+  tag,blame,search,todo: -
+  history,file,compare,working,stash: Reading.Code.Replace="changed"
+Reading.Code.ReplaceOpen
+  tag,blame,search,todo: -
+  history,file,compare,working,stash: Reading.Code.ReplaceOpen=true
+Reading.Code.Selections
+  tag,blame,search,todo: -
+  history,file,compare,working,stash: Reading.Code.Selections=[{"Anchor":1,"Head":1}]
+Reading.Code.WholeWord
+  tag,blame,search,todo: -
+  history,file,compare,working,stash: Reading.Code.WholeWord=true
+Reading.Code.X
+  tag,blame,search,todo: -
+  history,file,compare,working,stash: Reading.Code.X=1.5
+Reading.Code.Y
+  tag,blame,search,todo: -
+  history,file,working,stash: Reading.Code.Y=1.5
+  compare: Reading.Code.Y=358.5
+Reading.Columns.Order
+  history,tag,file,blame,search,compare,working,stash,todo: -
+Reading.Columns.Widths
+  history,tag,file,blame,search,compare,working,stash,todo: -
+Reading.ConditionX
+  tag,blame,search,compare,working,stash,todo: -
+  history,file: Reading.ConditionX=1.5
+Reading.ConditionY
+  tag,blame,search,compare,working,stash,todo: -
+  history,file: Reading.ConditionY=1.5
+Reading.DiagramModes
+  tag,blame,search,todo: -
+  history,file,compare,working,stash: Reading.DiagramModes.changed="changed"
+Reading.Diff.ExpandUnchanged
+  tag,blame,search,todo: -
+  file,working,stash: Reading.Diff.ExpandUnchanged=true
+  history,compare: Reading.Diff.ExpandUnchanged=true Reading.Diff.Sides=[{"AnchorLine":0,"AnchorOffset":0,"CaseSensitive":false,"Find":"","FindOpen":false,"FindScope":null,"Folds":null,"GoToOpen":false,"GoToText":"","InSelection":false,"Regex":false,"Replace":"","ReplaceOpen":false,"Selections":null,"WholeWord":false,"X":0,"Y":0},{"AnchorLine":0,"AnchorOffset":0,"CaseSensitive":false,"Find":"","FindOpen":false,"FindScope":null,"Folds":null,"GoToOpen":false,"GoToText":"","InSelection":false,"Regex":false,"Replace":"","ReplaceOpen":false,"Selections":null,"WholeWord":false,"X":0,"Y":0}]
+Reading.Diff.HasSelection
+  tag,blame,search,todo: -
+  file,working,stash: Reading.Diff.HasSelection=true
+  history,compare: Reading.Diff.HasSelection=true Reading.Diff.Sides=[{"AnchorLine":0,"AnchorOffset":0,"CaseSensitive":false,"Find":"","FindOpen":false,"FindScope":null,"Folds":null,"GoToOpen":false,"GoToText":"","InSelection":false,"Regex":false,"Replace":"","ReplaceOpen":false,"Selections":null,"WholeWord":false,"X":0,"Y":0},{"AnchorLine":0,"AnchorOffset":0,"CaseSensitive":false,"Find":"","FindOpen":false,"FindScope":null,"Folds":null,"GoToOpen":false,"GoToText":"","InSelection":false,"Regex":false,"Replace":"","ReplaceOpen":false,"Selections":null,"WholeWord":false,"X":0,"Y":0}]
+Reading.Diff.OldActive
+  tag,blame,search,todo: -
+  file,working,stash: Reading.Diff.OldActive=true
+  history,compare: Reading.Diff.OldActive=true Reading.Diff.Sides=[{"AnchorLine":0,"AnchorOffset":0,"CaseSensitive":false,"Find":"","FindOpen":false,"FindScope":null,"Folds":null,"GoToOpen":false,"GoToText":"","InSelection":false,"Regex":false,"Replace":"","ReplaceOpen":false,"Selections":null,"WholeWord":false,"X":0,"Y":0},{"AnchorLine":0,"AnchorOffset":0,"CaseSensitive":false,"Find":"","FindOpen":false,"FindScope":null,"Folds":null,"GoToOpen":false,"GoToText":"","InSelection":false,"Regex":false,"Replace":"","ReplaceOpen":false,"Selections":null,"WholeWord":false,"X":0,"Y":0}]
+Reading.Diff.Revealed
+  tag,blame,search,todo: -
+  file,working,stash: Reading.Diff.Revealed=[[0,0]]
+  history,compare: Reading.Diff.Revealed=[[0,0]] Reading.Diff.Sides=[{"AnchorLine":0,"AnchorOffset":0,"CaseSensitive":false,"Find":"","FindOpen":false,"FindScope":null,"Folds":null,"GoToOpen":false,"GoToText":"","InSelection":false,"Regex":false,"Replace":"","ReplaceOpen":false,"Selections":null,"WholeWord":false,"X":0,"Y":0},{"AnchorLine":0,"AnchorOffset":0,"CaseSensitive":false,"Find":"","FindOpen":false,"FindScope":null,"Folds":null,"GoToOpen":false,"GoToText":"","InSelection":false,"Regex":false,"Replace":"","ReplaceOpen":false,"Selections":null,"WholeWord":false,"X":0,"Y":0}]
+Reading.Diff.Selected.End
+  tag,blame,search,todo: -
+  file,working,stash: Reading.Diff.Selected.End=1
+  history,compare: Reading.Diff.Selected.End=1 Reading.Diff.Sides=[{"AnchorLine":0,"AnchorOffset":0,"CaseSensitive":false,"Find":"","FindOpen":false,"FindScope":null,"Folds":null,"GoToOpen":false,"GoToText":"","InSelection":false,"Regex":false,"Replace":"","ReplaceOpen":false,"Selections":null,"WholeWord":false,"X":0,"Y":0},{"AnchorLine":0,"AnchorOffset":0,"CaseSensitive":false,"Find":"","FindOpen":false,"FindScope":null,"Folds":null,"GoToOpen":false,"GoToText":"","InSelection":false,"Regex":false,"Replace":"","ReplaceOpen":false,"Selections":null,"WholeWord":false,"X":0,"Y":0}]
+Reading.Diff.Selected.Side
+  tag,blame,search,todo: -
+  file,working,stash: Reading.Diff.Selected.Side=1
+  history,compare: Reading.Diff.Selected.Side=1 Reading.Diff.Sides=[{"AnchorLine":0,"AnchorOffset":0,"CaseSensitive":false,"Find":"","FindOpen":false,"FindScope":null,"Folds":null,"GoToOpen":false,"GoToText":"","InSelection":false,"Regex":false,"Replace":"","ReplaceOpen":false,"Selections":null,"WholeWord":false,"X":0,"Y":0},{"AnchorLine":0,"AnchorOffset":0,"CaseSensitive":false,"Find":"","FindOpen":false,"FindScope":null,"Folds":null,"GoToOpen":false,"GoToText":"","InSelection":false,"Regex":false,"Replace":"","ReplaceOpen":false,"Selections":null,"WholeWord":false,"X":0,"Y":0}]
+Reading.Diff.Selected.Start
+  tag,blame,search,todo: -
+  file,working,stash: Reading.Diff.Selected.Start=1
+  history,compare: Reading.Diff.Selected.Start=1 Reading.Diff.Sides=[{"AnchorLine":0,"AnchorOffset":0,"CaseSensitive":false,"Find":"","FindOpen":false,"FindScope":null,"Folds":null,"GoToOpen":false,"GoToText":"","InSelection":false,"Regex":false,"Replace":"","ReplaceOpen":false,"Selections":null,"WholeWord":false,"X":0,"Y":0},{"AnchorLine":0,"AnchorOffset":0,"CaseSensitive":false,"Find":"","FindOpen":false,"FindScope":null,"Folds":null,"GoToOpen":false,"GoToText":"","InSelection":false,"Regex":false,"Replace":"","ReplaceOpen":false,"Selections":null,"WholeWord":false,"X":0,"Y":0}]
+Reading.Diff.Sides
+  tag,file,blame,search,working,stash,todo: -
+  history,compare: Reading.Diff.Sides=[{"AnchorLine":0,"AnchorOffset":0,"CaseSensitive":false,"Find":"","FindOpen":false,"FindScope":null,"Folds":null,"GoToOpen":false,"GoToText":"","InSelection":false,"Regex":false,"Replace":"","ReplaceOpen":false,"Selections":null,"WholeWord":false,"X":0,"Y":0},{"AnchorLine":0,"AnchorOffset":0,"CaseSensitive":false,"Find":"","FindOpen":false,"FindScope":null,"Folds":null,"GoToOpen":false,"GoToText":"","InSelection":false,"Regex":false,"Replace":"","ReplaceOpen":false,"Selections":null,"WholeWord":false,"X":0,"Y":0}]
+Reading.Diff.Y
+  tag,blame,search,todo: -
+  history,compare: Reading.Diff.Sides=[{"AnchorLine":0,"AnchorOffset":0,"CaseSensitive":false,"Find":"","FindOpen":false,"FindScope":null,"Folds":null,"GoToOpen":false,"GoToText":"","InSelection":false,"Regex":false,"Replace":"","ReplaceOpen":false,"Selections":null,"WholeWord":false,"X":0,"Y":0},{"AnchorLine":0,"AnchorOffset":0,"CaseSensitive":false,"Find":"","FindOpen":false,"FindScope":null,"Folds":null,"GoToOpen":false,"GoToText":"","InSelection":false,"Regex":false,"Replace":"","ReplaceOpen":false,"Selections":null,"WholeWord":false,"X":0,"Y":0}] Reading.Diff.Y=1.5
+  working,stash: Reading.Diff.Y=1.5
+  file: Reading.Diff.Y=301.5
+Reading.DiffDigest
+  tag,blame,search,todo: -
+  history,file,compare,working,stash: Reading.DiffDigest="changed"
+Reading.DiffSplitPercent
+  history,tag,file,blame,search,compare,working,stash,todo: -
+Reading.Files.Following
+  history,tag,file,blame,search,compare,working,stash,todo: Reading.Files.Following=true
+Reading.Files.Offset
+  history,tag,file,blame,search,compare,working,stash,todo: Reading.Files.Offset=1.5
+Reading.Files.Row
+  history,tag,file,blame,search,compare,working,stash,todo: Reading.Files.Row=1
+Reading.FilesAnchor
+  history,tag,file,blame,search,compare,working,stash,todo: Reading.FilesAnchor="changed"
+Reading.FilesColumnVersion
+  history,tag,file,blame,search,compare,working,stash,todo: -
+Reading.FilesColumns.Order
+  history,tag,file,blame,search,compare,working,stash,todo: -
+Reading.FilesColumns.Widths
+  history,tag,file,blame,search,compare,working,stash,todo: -
+Reading.GraphX
+  tag,blame,search,compare,working,stash,todo: -
+  history,file: Reading.GraphX=1.5
+Reading.History.Following
+  tag,blame,search,compare,working,stash,todo: -
+  history,file: Reading.History.Following=true
+Reading.History.Offset
+  tag,blame,search,compare,working,stash,todo: -
+  history,file: Reading.History.Offset=1.5
+Reading.History.Row
+  tag,blame,search,compare,working,stash,todo: -
+  file: Reading.History.Row=1
+  history: Reading.History.Row=11
+Reading.HistoryColumnVersion
+  history,tag,file,blame,search,compare,working,stash,todo: -
+Reading.HistoryCursor
+  history,tag,file,blame,search,compare,working,stash,todo: -
+Reading.ImageFit
+  history,tag,file,blame,search,compare,working,stash,todo: Reading.ImageFit=true
+Reading.ImageX
+  history,tag,file,blame,search,compare,working,stash,todo: Reading.ImageX=1.5
+Reading.ImageY
+  history,tag,file,blame,search,compare,working,stash,todo: Reading.ImageY=1.5
+Reading.InfoX
+  history,tag,file,blame,search,compare,working,stash,todo: Reading.InfoX=1.5
+Reading.InfoY
+  history,tag,file,blame,search,compare,working,stash,todo: Reading.InfoY=1.5
+Reading.MarkdownX
+  tag,blame,search,todo: -
+  history,file,compare,working,stash: Reading.MarkdownX=1.5
+Reading.MarkdownY
+  tag,blame,search,todo: -
+  history,file,compare,working,stash: Reading.MarkdownY=1.5
+Reading.MatchRow
+  history,tag,file,blame,search,compare,working,stash,todo: -
+Reading.MatchSelected
+  history,tag,file,blame,search,compare,working,stash,todo: -
+Reading.MatchSelectedTargets
+  history,tag,file,blame,search,compare,working,stash,todo: -
+Reading.MatchTarget.Line
+  history,tag,file,blame,search,compare,working,stash,todo: -
+Reading.MatchTarget.Path
+  history,tag,file,blame,search,compare,working,stash,todo: -
+Reading.Matches.Following
+  history,tag,file,blame,search,compare,working,stash,todo: Reading.Matches.Following=true
+Reading.Matches.Offset
+  history,tag,file,blame,search,compare,working,stash,todo: Reading.Matches.Offset=1.5
+Reading.Matches.Row
+  history,tag,file,blame,compare,working,stash,todo: Reading.Matches.Row=1
+  search: Reading.Matches.Row=24
+Reading.MatchesAnchor.Line
+  history,tag,file,blame,search,compare,working,stash,todo: -
+Reading.MatchesAnchor.Path
+  history,tag,file,blame,search,compare,working,stash,todo: -
+Reading.MatchesColumnVersion
+  history,tag,file,blame,search,compare,working,stash,todo: -
+Reading.MatchesColumns.Order
+  history,tag,file,blame,search,compare,working,stash,todo: -
+Reading.MatchesColumns.Widths
+  history,tag,file,blame,search,compare,working,stash,todo: -
+Reading.SearchSplit
+  history,tag,file,blame,search,compare,working,stash,todo: -
+Reading.SearchX
+  search: -
+  history,tag,file,blame,compare,working,stash,todo: Reading.SearchX=1.5
+Reading.SearchY
+  search: -
+  history,tag,file,blame,compare,working,stash,todo: Reading.SearchY=1.5
+Reading.SourceDigest
+  tag,blame,search,todo: -
+  history,file,compare,working,stash: Reading.SourceDigest="changed"
+Reading.TOCFilter
+  tag,blame,search,todo: -
+  history,file,compare,working,stash: Reading.TOCFilter="changed"
+Reading.TOCOpen
+  tag,blame,search,todo: -
+  history,file,compare,working,stash: Reading.TOCOpen=true
+Reading.TagX
+  history,tag,file,blame,search,compare,working,stash,todo: Reading.TagX=1.5
+Reading.TagY
+  history,tag,file,blame,search,compare,working,stash,todo: Reading.TagY=1.5
+Reading.Zoom
+  history,tag,file,blame,search,compare,working,stash,todo: Reading.Zoom=2.5
+ReadingOptions.Context
+  history,tag,file,blame,search,compare,working,stash,todo: ReadingOptions.Context="changed"
+ReadingOptions.Layout
+  history,tag,file,blame,search,compare,working,stash,todo: ReadingOptions.Layout=1
+ReadingOptions.ShowWhitespace
+  history,tag,file,blame,search,compare,working,stash,todo: ReadingOptions.ShowWhitespace=true
+ReadingOptions.SourceWrap
+  history,tag,file,blame,search,compare,working,stash,todo: ReadingOptions.SourceWrap=true
+ReadingOptions.Wrap
+  history,tag,file,blame,search,compare,working,stash,todo: ReadingOptions.Wrap=true
+ReferenceMode
+  tag,blame,search,compare,working,stash,todo: -
+  history,file: ReferenceMode="changed"
+RelatedOrigin
+  history,tag,file,blame,search,compare,working,stash,todo: RelatedOrigin="changed"
+RequestedQuery.All
+  history,tag,file,blame,search,compare,working,stash,todo: RequestedQuery.all=true
+RequestedQuery.Error
+  history,tag,file,blame,search,compare,working,stash,todo: RequestedQuery.error="changed"
+RequestedQuery.Kind
+  history,tag,file,blame,search,compare,working,stash,todo: RequestedQuery.kind="changed"
+RequestedQuery.Query.Exact
+  history,tag,file,blame,search,compare,working,stash,todo: RequestedQuery.query.Exact=["changed"]
+RequestedQuery.Query.Filters
+  history,tag,file,blame,search,compare,working,stash,todo: RequestedQuery.query.Filters=[{"Path":"changed","Since":"changed","Until":"changed"}]
+RequestedQuery.Query.Follow
+  history,tag,file,blame,search,compare,working,stash,todo: RequestedQuery.query.Follow=true
+RequestedQuery.Query.Kind
+  history,tag,file,blame,search,compare,working,stash,todo: RequestedQuery.query.Kind="changed"
+RequestedQuery.Query.Limit
+  tag,blame,search,compare,working,stash,todo: RequestedQuery.query.Limit=1
+  history,file: RequestedQuery.query.Limit=201
+RequestedQuery.Query.Order
+  history,tag,file,blame,search,compare,working,stash,todo: RequestedQuery.query.Order="changed"
+RequestedQuery.Query.Path
+  history,tag,file,blame,search,compare,working,stash,todo: RequestedQuery.query.Path="changed"
+RequestedQuery.Query.Regexp
+  history,tag,file,blame,search,compare,working,stash,todo: RequestedQuery.query.Regexp=true
+RequestedQuery.Query.Since
+  history,tag,file,blame,search,compare,working,stash,todo: RequestedQuery.query.Since="changed"
+RequestedQuery.Query.Skip
+  history,tag,file,blame,search,compare,working,stash,todo: RequestedQuery.query.Skip=1
+RequestedQuery.Query.Text
+  history,tag,file,blame,search,compare,working,stash,todo: RequestedQuery.query.Text="changed"
+RequestedQuery.Query.Tips
+  history,tag,file,blame,search,compare,working,stash,todo: RequestedQuery.query.Tips=["changed"]
+RequestedQuery.Query.Until
+  history,tag,file,blame,search,compare,working,stash,todo: RequestedQuery.query.Until="changed"
+RequestedQuery.Revision
+  history,tag,file,blame,search,compare,working,stash,todo: RequestedQuery.revision="changed"
+RequestedQuery.Scope.Context
+  history,tag,file,blame,search,compare,working,stash,todo: RequestedQuery.scope.Context=["changed"]
+RequestedQuery.Scope.Hidden
+  history,tag,file,blame,search,compare,working,stash,todo: RequestedQuery.scope.Hidden.changed=true
+RequestedQuery.Scope.Included
+  history,tag,file,blame,search,compare,working,stash,todo: RequestedQuery.scope.Included.changed=true
+RequestedQuery.Scope.Query.Exact
+  history,tag,file,blame,search,compare,working,stash,todo: RequestedQuery.scope.Query.Exact=["changed"]
+RequestedQuery.Scope.Query.Filters
+  history,tag,file,blame,search,compare,working,stash,todo: RequestedQuery.scope.Query.Filters=[{"Path":"changed","Since":"changed","Until":"changed"}]
+RequestedQuery.Scope.Query.Follow
+  history,tag,file,blame,search,compare,working,stash,todo: RequestedQuery.scope.Query.Follow=true
+RequestedQuery.Scope.Query.Kind
+  history,tag,file,blame,search,compare,working,stash,todo: RequestedQuery.scope.Query.Kind="changed"
+RequestedQuery.Scope.Query.Limit
+  history,tag,file,blame,search,compare,working,stash,todo: RequestedQuery.scope.Query.Limit=1
+RequestedQuery.Scope.Query.Order
+  history,tag,file,blame,search,compare,working,stash,todo: RequestedQuery.scope.Query.Order="changed"
+RequestedQuery.Scope.Query.Path
+  history,tag,file,blame,search,compare,working,stash,todo: RequestedQuery.scope.Query.Path="changed"
+RequestedQuery.Scope.Query.Regexp
+  history,tag,file,blame,search,compare,working,stash,todo: RequestedQuery.scope.Query.Regexp=true
+RequestedQuery.Scope.Query.Since
+  history,tag,file,blame,search,compare,working,stash,todo: RequestedQuery.scope.Query.Since="changed"
+RequestedQuery.Scope.Query.Skip
+  history,tag,file,blame,search,compare,working,stash,todo: RequestedQuery.scope.Query.Skip=1
+RequestedQuery.Scope.Query.Text
+  history,tag,file,blame,search,compare,working,stash,todo: RequestedQuery.scope.Query.Text="changed"
+RequestedQuery.Scope.Query.Tips
+  history,tag,file,blame,search,compare,working,stash,todo: RequestedQuery.scope.Query.Tips=["changed"]
+RequestedQuery.Scope.Query.Until
+  history,tag,file,blame,search,compare,working,stash,todo: RequestedQuery.scope.Query.Until="changed"
+RequestedQuery.Scope.ReferenceMode
+  history,tag,file,blame,search,compare,working,stash,todo: RequestedQuery.scope.ReferenceMode="changed"
+RequestedQuery.Status
+  history,tag,file,blame,search,compare,working,stash,todo: RequestedQuery.status="changed"
+Scope
+  history,tag,file,blame,search,compare,working,stash,todo: Scope="changed"
+SearchApplied
+  history,tag,file,blame,search,compare,working,stash,todo: -
+SearchKind
+  history,tag,file,blame,search,compare,working,stash,todo: -
+SearchRegexp
+  history,tag,file,blame,search,compare,working,stash,todo: -
+SearchSubset
+  history,tag,file,blame,search,compare,working,stash,todo: SearchSubset=[{"Line":1,"Path":"changed"}]
+SearchText
+  history,tag,file,blame,search,compare,working,stash,todo: -
+Selected
+  tag,blame,search,compare,working,stash,todo: -
+  history,file: Selected=["changed"]
+Side
+  tag,file,blame,search,compare,working,stash,todo: Side=1
+  history: Side=2
+Sidebar.Collapsed
+  history,tag,file,blame,search,compare,working,stash,todo: Sidebar.Collapsed.changed=true
+Sidebar.Cursor
+  history,tag,file,blame,search,compare,working,stash,todo: Sidebar.Cursor="changed"
+Sidebar.Filter
+  history,tag,file,blame,search,compare,working,stash,todo: Sidebar.Filter="changed"
+Sidebar.FilterCollapsed
+  history,tag,file,blame,search,compare,working,stash,todo: Sidebar.FilterCollapsed.changed=true
+Sidebar.GroupSort
+  history,tag,file,blame,search,compare,working,stash,todo: Sidebar.GroupSort.changed.FoldersFirst=true Sidebar.GroupSort.changed.Order="changed" Sidebar.GroupSort.changed.StarredFirst=true
+Sidebar.Mode
+  history,tag,file,blame,search,compare,working,stash,todo: Sidebar.Mode="changed"
+Sidebar.Position.Following
+  history,tag,file,blame,search,compare,working,stash,todo: Sidebar.Position.Following=true
+Sidebar.Position.Offset
+  history,tag,file,blame,search,compare,working,stash,todo: Sidebar.Position.Offset=1.5
+Sidebar.Position.Row
+  history,tag,file,blame,search,compare,working,stash,todo: Sidebar.Position.Row=1
+Sidebar.Sort
+  history,tag,file,blame,search,compare,working,stash,todo: Sidebar.Sort="changed"
+SinglePath
+  history,tag,file,blame,search,compare,working,stash,todo: SinglePath="changed"
+SourceRev
+  history,tag,file,blame,search,compare,working,stash,todo: SourceRev="changed"
+StashPart
+  history,tag,file,blame,search,compare,working,stash,todo: StashPart=1
+Title
+  history,tag,file,blame,search,compare,working,stash,todo: Title="changed"
+TopCommit
+  history,tag,file,blame,search,compare,working,stash,todo: -
+TreeCollapsed
+  history,tag,file,blame,search,compare,working,stash,todo: TreeCollapsed=true
+WholeTree
+  history,tag,file,blame,search,compare,working,stash,todo: WholeTree=true

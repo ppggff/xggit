@@ -47,7 +47,9 @@ flowchart TD
 | 存储 | `sessionstate`、`collaboration`、`repocatalog`、`commanddefs`、`operation`、`diagnostic` | 各自管理一类持久数据，见[存储位置](#存储位置) |
 | 文件原语 | `durablefile`、`filelock` | 可靠写入和文件锁 |
 | 更新与进程 | `updatecheck`、`updatecontrol`、`selfupdate`、`updateexec`、`appexec`、`buildinfo` | 检查计划、更新的检查、安装过程与恢复工具定位、更新事务与恢复、更新执行能力、应用进程、构建信息 |
-| 源码检查 | `commandaudit`、`appsource` | 静态检查命令入口、写入权限和包边界，不参与应用运行 |
+| 源码检查 | `commandaudit`、`appsource`、`structure` | 静态检查命令入口、写入权限、包边界和共享字段的归属，不参与应用运行 |
+
+`app` 正在按功能拆成 `internal/feature/` 下的独立包。[files.txt](../internal/structure/files.txt) 列出每个文件归哪个功能、是否还要搬走，[fields.txt](../internal/structure/fields.txt) 列出 `App`、`page`、`session` 每个字段的归属、类别和对应的存档字段。
 
 其余小包的职责见各自的包注释。`app` 仍是最大的包。命令内核（下节的执行与发布部分）是它的私有实现。
 

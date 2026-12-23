@@ -34,6 +34,24 @@ python3 scripts/test-release-profile.py
 
 搬走的字段改名后，JSON 里的键必须不变：原来不导出的字段导出时带 `json:"-"`，原来导出的字段改名时写明旧键。一个声明在新旧两处都存在时直接报错。
 
+拆分 `app` 期间由 `internal/structure` 的测试守住三件事：包的依赖方向，每个文件有归属且待搬文件数与记录相等，共享字段在归属功能之外的写入次数与记录相等。数字只能变小。减少后更新记录。搬走一个文件，还要删掉 `files.txt` 里它那一行，并把 `structure_test.go` 的 `unsplit` 改小：
+
+```sh
+XGGIT_STRUCTURE_LOWER=1 ./scripts/go.sh test ./internal/structure -run SharedField
+```
+
+`TestRecorded*` 执行固定的命令序列，把回执、`ui.state` 和存档与 `internal/app/testdata/behavior/` 中的录制逐字节比较，也包括旧存档的恢复。只搬代码时录制不能变。有意改变行为时重新录制，并像代码一样审查差异（`git diff --text`）。`old/` 里的存档是拆分前写下的，不重新生成：
+
+```sh
+XGGIT_RECORD=1 ./scripts/go.sh test ./internal/app -run 'TestRecorded(History|Reading|Files|Workspace|Discussion|OldWorkspace|PageRestore)$'
+```
+
+`BenchmarkLargeRepository` 在 5 万个提交和 5 万行文件的临时仓库上测量读取和滚动一帧：
+
+```sh
+./scripts/go.sh test ./internal/app -run '^$' -bench LargeRepository -benchtime 1s -count 5
+```
+
 控件、CLI 和恢复行为的要求见[功能状态约定](feature-state-contract.md)。
 
 真实仓库测量可在终端设置 `XGGIT_BENCH_REPO` 指向测试仓库，`XGGIT_BENCH_TERM` 指定搜索词。版本文件规模测量还需显式设置 `XGGIT_VERSION_FILES_MEASURE=1`。远端恢复与工作区评论的实机测试读取 `XGGIT_APP_SSH_FIXTURE`，并要求清单的主机等于显式配置的 `XGGIT_TEST_SSH_HOST`。夹具使用专用临时根、受控 Git 和所有者标记。

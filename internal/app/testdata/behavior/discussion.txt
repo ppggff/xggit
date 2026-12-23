@@ -1,0 +1,3477 @@
+
+== todo.create {"title":"Write it down","body":"First body"}
+receipt
++ {
++  "target": {
++   "selectionCount": 0,
++   "revision": "0",
++   "owner": {
++    "sourceId": "source-ID28",
++    "repository": "REPO/.git",
++    "worktree": "REPO",
++    "pageId": "ID29"
++   },
++   "path": "entry-ID28"
++  },
++  "receipts": [
++   {
++    "executionId": "ID44",
++    "sequence": 1,
++    "committedToken": {
++     "run": "ID3",
++     "revision": R1
++    },
++    "effects": [
++     {
++      "kind": "collaboration.applied",
++      "before": {
++       "selectionCount": 0,
++       "revision": "0",
++       "owner": {
++        "sourceId": "source-ID28",
++        "repository": "REPO/.git",
++        "worktree": "REPO",
++        "pageId": "ID29"
++       },
++       "path": "entry-ID28"
++      },
++      "after": {
++       "selectionCount": 0,
++       "revision": "1",
++       "owner": {
++        "sourceId": "source-ID28",
++        "repository": "REPO/.git",
++        "worktree": "REPO",
++        "pageId": "ID29"
++       },
++       "commits": [
++        "ID45"
++       ],
++       "path": "entry-ID28"
++      }
++     }
++    ]
++   }
++  ],
++  "committedToken": {
++   "run": "ID3",
++   "revision": R1
++  },
++  "originContext": {
++   "sourceId": "source-ID28",
++   "repository": "REPO/.git",
++   "worktree": "REPO",
++   "pageId": "ID29"
++  },
++  "version": 1,
++  "requestId": "ID44",
++  "commandId": "todo.create",
++  "status": "completed",
++  "before": {
++   "run": "ID3",
++   "revision": R2
++  },
++  "after": {
++   "run": "ID3",
++   "revision": later
++  },
++  "actionId": "ID46-1",
++  "data": {
++   "id": "ID45",
++   "revision": 1,
++   "kind": "todo"
++  }
++ }
+state
+@ .collaboration
+-   "revision": 0,
+@ .collaboration
++   "revision": 1,
+@ .collaboration
+-   "todoCount": 0
+@ .collaboration
++   "todoCount": 1
+@ .operations
+-   "token": "operations:ID3:0:ID8:0:ID9:ID10",
+@ .operations
++   "token": "operations:ID3:0:ID8:6:ID9:ID10",
+@ .operations
+-   "retainedCount": 0,
+@ .operations
++   "retainedCount": 1,
+saved
+
+== todo.update {"target":"<last.id>","title":"Write it all down","body":"Second body","expectedRevision":"<last.revision>"}
+receipt
+@ .target
+-   "revision": "0",
+@ .target
++   "revision": "1",
+@ .receipts[0]
+-    "executionId": "ID44",
+@ .receipts[0]
++    "executionId": "ID47",
+@ .receipts[0].effects[0].before
+-       "revision": "0",
+@ .receipts[0].effects[0].before
++       "revision": "1",
+@ .receipts[0].effects[0].after
+-       "revision": "1",
+@ .receipts[0].effects[0].after
++       "revision": "2",
+-  "requestId": "ID44",
+-  "commandId": "todo.create",
++  "requestId": "ID47",
++  "commandId": "todo.update",
+-  "actionId": "ID46-1",
++  "actionId": "ID46-2",
+@ .data
+-   "revision": 1,
+@ .data
++   "revision": 2,
+state
+@ .collaboration
+-   "revision": 1,
+@ .collaboration
++   "revision": 2,
+@ .operations
+-   "token": "operations:ID3:0:ID8:6:ID9:ID10",
+@ .operations
++   "token": "operations:ID3:0:ID8:12:ID9:ID10",
+@ .operations
+-   "retainedCount": 1,
+@ .operations
++   "retainedCount": 2,
+saved
+
+== todo.status {"target":"<last.id>","status":"done","expectedRevision":"<last.revision>"}
+receipt
+@ .target
+-   "revision": "1",
+@ .target
++   "revision": "2",
+@ .receipts[0]
+-    "executionId": "ID47",
+@ .receipts[0]
++    "executionId": "ID48",
+@ .receipts[0].effects[0].before
+-       "revision": "1",
+@ .receipts[0].effects[0].before
++       "revision": "2",
+@ .receipts[0].effects[0].after
+-       "revision": "2",
+@ .receipts[0].effects[0].after
++       "revision": "3",
+-  "requestId": "ID47",
+-  "commandId": "todo.update",
++  "requestId": "ID48",
++  "commandId": "todo.status",
+-  "actionId": "ID46-2",
++  "actionId": "ID46-3",
+@ .data
+-   "revision": 2,
+@ .data
++   "revision": 3,
+state
+@ .collaboration
+-   "revision": 2,
+@ .collaboration
++   "revision": 3,
+@ .operations
+-   "token": "operations:ID3:0:ID8:12:ID9:ID10",
+@ .operations
++   "token": "operations:ID3:0:ID8:18:ID9:ID10",
+@ .operations
+-   "retainedCount": 2,
+@ .operations
++   "retainedCount": 3,
+saved
+
+== todo.archive {"target":"<last.id>","expectedRevision":"<last.revision>"}
+receipt
+@ .target
+-   "revision": "2",
+@ .target
++   "revision": "3",
+@ .receipts[0]
+-    "executionId": "ID48",
+@ .receipts[0]
++    "executionId": "ID49",
+@ .receipts[0].effects[0].before
+-       "revision": "2",
+@ .receipts[0].effects[0].before
++       "revision": "3",
+@ .receipts[0].effects[0].after
+-       "revision": "3",
+@ .receipts[0].effects[0].after
++       "revision": "4",
+-  "requestId": "ID48",
+-  "commandId": "todo.status",
++  "requestId": "ID49",
++  "commandId": "todo.archive",
+-  "actionId": "ID46-3",
++  "actionId": "ID46-4",
+@ .data
+-   "revision": 3,
+@ .data
++   "revision": 4,
+state
+@ .collaboration
+-   "revision": 3,
+@ .collaboration
++   "revision": 4,
+@ .operations
+-   "token": "operations:ID3:0:ID8:18:ID9:ID10",
+@ .operations
++   "token": "operations:ID3:0:ID8:24:ID9:ID10",
+@ .operations
+-   "retainedCount": 3,
+@ .operations
++   "retainedCount": 4,
+saved
+
+== todo.restore {"target":"<last.id>","expectedRevision":"<last.revision>"}
+receipt
+@ .target
+-   "revision": "3",
+@ .target
++   "revision": "4",
+@ .receipts[0]
+-    "executionId": "ID49",
+@ .receipts[0]
++    "executionId": "ID50",
+@ .receipts[0].effects[0].before
+-       "revision": "3",
+@ .receipts[0].effects[0].before
++       "revision": "4",
+@ .receipts[0].effects[0].after
+-       "revision": "4",
+@ .receipts[0].effects[0].after
++       "revision": "5",
+-  "requestId": "ID49",
+-  "commandId": "todo.archive",
++  "requestId": "ID50",
++  "commandId": "todo.restore",
+-  "actionId": "ID46-4",
++  "actionId": "ID46-5",
+@ .data
+-   "revision": 4,
+@ .data
++   "revision": 5,
+state
+@ .collaboration
+-   "revision": 4,
+@ .collaboration
++   "revision": 5,
+@ .operations
+-   "token": "operations:ID3:0:ID8:24:ID9:ID10",
+@ .operations
++   "token": "operations:ID3:0:ID8:30:ID9:ID10",
+@ .operations
+-   "retainedCount": 4,
+@ .operations
++   "retainedCount": 5,
+saved
+
+== todo.open {"target":"<last.id>"}
+receipt
+@ .target
++   "lifecycle": {
++    "operation": "todo.open",
++    "phase": "requested",
++    "location": "REPO",
++    "referenceCount": 0,
++    "worktreeCount": 0,
++    "stashCount": 0
++   },
+@ .target
+-   "revision": "4",
+@ .target
+-   },
+-   "path": "entry-ID28"
+@ .target
++   }
+@ .receipts[0]
+-    "executionId": "ID50",
+@ .receipts[0]
++    "executionId": "ID51",
+@ .receipts[0].effects[0]
+-      "kind": "collaboration.applied",
+@ .receipts[0].effects[0]
++      "kind": "page.created",
+@ .receipts[0].effects[0].before
+-       "selectionCount": 0,
+-       "revision": "4",
+-       "owner": {
+@ .receipts[0].effects[0].before
++       "lifecycle": {
++        "operation": "todo.open",
++        "phase": "open",
++        "location": "REPO",
+@ .receipts[0].effects[0].before.owner
+-        "pageId": "ID29"
+@ .receipts[0].effects[0].before.lifecycle
++        "pageId": "ID29",
++        "pageKind": "history",
++        "head": "f42352744778dcc50451571f2f51200569025cc4",
++        "revision": "f42352744778dcc50451571f2f51200569025cc4",
++        "path": "topic.txt",
++        "referenceCount": 3,
++        "worktreeCount": 1,
++        "stashCount": 1
+@ .receipts[0].effects[0].before
+-       "path": "entry-ID28"
+-      },
+-      "after": {
+@ .receipts[0].effects[0].after
+-       "revision": "5",
+@ .receipts[0].effects[0].before
++       }
++      },
++      "after": {
++       "lifecycle": {
++        "operation": "todo.open",
++        "phase": "created",
++        "location": "REPO",
++        "sourceId": "source-ID28",
++        "repository": "REPO/.git",
++        "worktree": "REPO",
++        "pageId": "ID52",
++        "pageKind": "todo",
++        "head": "f42352744778dcc50451571f2f51200569025cc4",
++        "referenceCount": 3,
++        "worktreeCount": 1,
++        "stashCount": 1
+@ .receipts[0].effects[0].after
+-       "commits": [
+-        "ID45"
+-       ],
+-       "path": "entry-ID28"
+@ .receipts[0].effects[0].after
++       "selectionCount": 0,
++       "owner": {
++        "sourceId": "source-ID28",
++        "repository": "REPO/.git",
++        "worktree": "REPO",
++        "pageId": "ID29"
++       }
+-  "requestId": "ID50",
+-  "commandId": "todo.restore",
++  "requestId": "ID51",
++  "commandId": "todo.open",
+-  "actionId": "ID46-5",
+-  "data": {
+-   "id": "ID45",
+-   "revision": 5,
+-   "kind": "todo"
+-  }
++  "actionId": "ID46-6"
+state
+-  "readers": [
+-   {
+-    "scope": "page",
+-    "source": "ID5",
+-    "side": "old",
+-    "token": "ID6",
+-    "lineCount": 1,
+-    "cursor": {
+-     "line": 1,
+-     "columnByte": 1
+-    },
+-    "find": {
+-     "open": false,
+-     "query": "",
+-     "caseSensitive": false,
+-     "wholeWord": false,
+-     "regexp": false,
+-     "inSelection": false,
+-     "matches": 0,
+-     "current": -1
+-    },
+-    "goto": {
+-     "open": false,
+-     "draft": "",
+-     "valid": false
+-    }
+-   },
+-   {
+-    "scope": "page",
+-    "source": "ID5",
+-    "side": "new",
+-    "token": "ID7",
+-    "lineCount": 1,
+-    "cursor": {
+-     "line": 1,
+-     "columnByte": 1
+-    },
+-    "find": {
+-     "open": false,
+-     "query": "",
+-     "caseSensitive": false,
+-     "wholeWord": false,
+-     "regexp": false,
+-     "inSelection": false,
+-     "matches": 0,
+-     "current": -1
+-    },
+-    "goto": {
+-     "open": false,
+-     "draft": "",
+-     "valid": false
+-    }
+-   }
+-  ],
++  "readers": [],
+@ .operations
+-   "token": "operations:ID3:0:ID8:30:ID9:ID10",
+@ .operations
++   "token": "operations:ID3:0:ID8:36:ID9:ID10",
+@ .operations
+-   "retainedCount": 5,
+@ .operations
++   "retainedCount": 6,
+@ .navigator
+-   "token": "navigator:ID3:0:2:1:ID16",
+@ .navigator
++   "token": "navigator:ID3:0:2:40:ID16",
+@ .focus.targets[1]
+-     "shortcut": "⌘2"
+@ .focus.targets[1]
++     "shortcut": "⌘2",
++     "disabledReason": "当前页面没有历史列表"
+@ .focus.targets[3]
+-     "shortcut": "⌘4"
+@ .focus.targets[3]
++     "shortcut": "⌘4",
++     "disabledReason": "请先打开文本内容"
+@ .focus.targets[4]
+-     "shortcut": "⌘F"
+@ .focus.targets[4]
++     "shortcut": "⌘F",
++     "disabledReason": "当前页面没有历史列表"
+-  "activePage": "ID29",
++  "activePage": "ID52",
+@ .repositories[0]
+-    "referenceScope": {
+-     "input": {
+-      "mode": "all",
+-      "included": [],
+-      "hidden": [],
+-      "includedCount": 0,
+-      "hiddenCount": 0,
+-      "includedOmitted": 0,
+-      "hiddenOmitted": 0,
+-      "key": "ID31"
+-     },
+-     "applied": {
+-      "mode": "all",
+-      "included": [],
+-      "hidden": [],
+-      "includedCount": 0,
+-      "hiddenCount": 0,
+-      "includedOmitted": 0,
+-      "hiddenOmitted": 0,
+-      "key": "ID31"
+-     },
+-     "historyPageId": "ID29",
+-     "loading": false
+-    },
+@ .repositories[0]
+-    "sidebarToken": "ID32",
+@ .repositories[0]
++    "sidebarToken": "ID53",
+@ .repositories[0].navigation
+-     "index": 0,
+-     "count": 0
+@ .repositories[0].navigation
++     "index": 1,
++     "count": 2,
++     "back": "[\"ID29\",\"f42352744778dcc50451571f2f51200569025cc4\",\"acfb4ddf660510f951447b47a3996d5bf59204ab\",\"f42352744778dcc50451571f2f51200569025cc4\",\"0\"]"
+@ .repositories[0].pages[0]
+-      "active": true,
+@ .repositories[0].pages[0]
++      "active": false,
+@ .repositories[0].pages[0]
++      "detailsVisible": true,
++      "detailsAvailable": true,
++      "filesVisible": true,
++      "treeCollapsed": false
++     },
++     {
++      "collaboration": {
++       "Tag": "",
++       "Branch": "",
++       "Split": 0,
++       "Expanded": null,
++       "Positions": null,
++       "Collapsed": null,
++       "Open": false,
++       "Selected": "ID45",
++       "Thread": "",
++       "Query": "",
++       "Filter": "",
++       "Editing": "",
++       "Scroll": 0,
++       "ListScroll": 0
++      },
++      "refreshPending": false,
++      "effectiveOptions": {
++       "Layout": 0,
++       "Wrap": false,
++       "SourceWrap": false,
++       "ShowWhitespace": false,
++       "Context": "3"
++      },
++      "sidebar": {
++       "token": "ID53",
++       "filter": "",
++       "preferences": {
++        "order": "name",
++        "foldersFirst": false,
++        "sort": "name",
++        "mode": "all",
++        "key": "ID30",
++        "groups": [
++         {
++          "id": "branches",
++          "order": "name",
++          "override": false,
++          "foldersFirst": false,
++          "starredFirst": false,
++          "orders": [
++           "name",
++           "recent"
++          ]
++         },
++         {
++          "id": "favorites",
++          "order": "custom",
++          "override": false,
++          "foldersFirst": false,
++          "starredFirst": false,
++          "orders": [
++           "custom",
++           "name",
++           "type",
++           "recent"
++          ]
++         },
++         {
++          "id": "recent",
++          "order": "recent",
++          "override": false,
++          "foldersFirst": false,
++          "starredFirst": false,
++          "orders": [
++           "recent",
++           "name",
++           "type"
++          ]
++         },
++         {
++          "id": "submodules",
++          "order": "path",
++          "override": false,
++          "foldersFirst": false,
++          "starredFirst": false,
++          "orders": [
++           "path",
++           "name"
++          ]
++         },
++         {
++          "id": "tags",
++          "order": "name",
++          "override": false,
++          "foldersFirst": false,
++          "starredFirst": false,
++          "orders": [
++           "name",
++           "recent"
++          ]
++         },
++         {
++          "id": "worktrees",
++          "order": "default",
++          "override": false,
++          "foldersFirst": false,
++          "starredFirst": false,
++          "orders": [
++           "default",
++           "name",
++           "path",
++           "current"
++          ]
++         }
++        ],
++        "groupCount": 6,
++        "groupsOmitted": 0
++       },
++       "collapsed": [],
++       "filteredCollapsed": [],
++       "requestedCursor": "",
++       "cursor": ""
++      },
++      "copyTargets": [],
++      "primaryReady": false,
++      "commitInfoOpen": false,
++      "onlyFile": true,
++      "followRenames": false,
++      "imageZoom": 1,
++      "directoryReadPaused": false,
++      "fileDirectories": [],
++      "fileDirectoryCount": 0,
++      "fileDirectoriesOmitted": 0,
++      "availableFileViews": [],
++      "expandedDirectories": [],
++      "detailFocused": false,
++      "reading": {
++       "mode": "changes",
++       "side": "new"
++      },
++      "availableFileSides": [],
++      "detailMode": "changes",
++      "id": "ID52",
++      "kind": "todo",
++      "title": "Todo",
++      "worktree": "REPO",
++      "active": true,
++      "comparison": {
++       "Old": "",
++       "New": "",
++       "Scope": "",
++       "IgnoreSpace": false
++      },
++      "fileMode": "diff",
++      "appliedQuery": {
++       "Filters": null,
++       "Order": "",
++       "Tips": null,
++       "Exact": null,
++       "Skip": 0,
++       "Limit": 0,
++       "Text": "",
++       "Kind": "",
++       "Path": "",
++       "Since": "",
++       "Until": "",
++       "Follow": false,
++       "Regexp": false
++      },
++      "inputDrafts": {
++       "Text": "",
++       "Kind": "提交",
++       "Path": "",
++       "Since": "",
++       "Until": "",
++       "FileFilter": "",
++       "Regexp": false,
++       "Follow": false,
++       "Filters": null,
++       "FilterDraft": {
++        "Path": "",
++        "Since": "",
++        "Until": ""
++       },
++       "FiltersOpen": false,
++       "CompareA": "",
++       "CompareB": "",
++       "SearchRecordsOpen": false,
++       "SearchRecordsFilter": ""
++      },
++      "historyState": "unloaded",
++      "detailState": "unloaded",
++      "fileState": "unloaded",
++      "treeState": "unloaded",
++      "loadedCommitCount": 0,
++      "hasMoreHistory": false,
++      "loadedFileCount": 0,
+@ .jobs[8]
+-    "generation": 0,
+@ .jobs[8]
++    "generation": 1,
+@ .jobs[9]
+-    "generation": 0,
+@ .jobs[9]
++    "generation": 1,
+@ .jobs[10]
+-    "generation": 0,
+@ .jobs[10]
++    "generation": 2,
+@ .jobs[11]
+-    "generation": 0,
+@ .jobs[11]
++    "generation": 2,
+@ .jobs[22]
++    "generation": 0,
++    "loading": false
++   },
++   {
++    "gitExecutor": {
++     "ssh": {
++      "host": ""
++     },
++     "executable": ""
++    },
++    "name": "page-source",
++    "owner": "ID52",
++    "generation": 0,
++    "loading": false
++   },
++   {
++    "gitExecutor": {
++     "ssh": {
++      "host": ""
++     },
++     "executable": ""
++    },
++    "name": "page-location",
++    "owner": "ID52",
++    "generation": 0,
++    "loading": false
++   },
++   {
++    "gitExecutor": {
++     "ssh": {
++      "host": ""
++     },
++     "executable": ""
++    },
++    "name": "references",
++    "owner": "ID52",
++    "generation": 0,
++    "loading": false
++   },
++   {
++    "gitExecutor": {
++     "ssh": {
++      "host": ""
++     },
++     "executable": ""
++    },
++    "name": "history",
++    "owner": "ID52",
++    "generation": 0,
++    "loading": false
++   },
++   {
++    "gitExecutor": {
++     "ssh": {
++      "host": ""
++     },
++     "executable": ""
++    },
++    "name": "detail",
++    "owner": "ID52",
++    "generation": 0,
++    "loading": false
++   },
++   {
++    "gitExecutor": {
++     "ssh": {
++      "host": ""
++     },
++     "executable": ""
++    },
++    "name": "commit-info",
++    "owner": "ID52",
++    "generation": 0,
++    "loading": false
++   },
++   {
++    "gitExecutor": {
++     "ssh": {
++      "host": ""
++     },
++     "executable": ""
++    },
++    "name": "file",
++    "owner": "ID52",
++    "generation": 0,
++    "loading": false
++   },
++   {
++    "gitExecutor": {
++     "ssh": {
++      "host": ""
++     },
++     "executable": ""
++    },
++    "name": "tree",
++    "owner": "ID52",
++    "generation": 0,
++    "loading": false
++   },
++   {
++    "gitExecutor": {
++     "ssh": {
++      "host": ""
++     },
++     "executable": ""
++    },
++    "name": "search-context",
++    "owner": "ID52",
++    "generation": 0,
++    "loading": false
++   },
++   {
++    "gitExecutor": {
++     "ssh": {
++      "host": ""
++     },
++     "executable": ""
++    },
++    "name": "avatars",
++    "owner": "ID52",
+@ .commands[35]
++    "disabledReason": "当前页面不支持折叠历史图",
+@ .commands[60]
+-    "disabledReason": "主历史页面不能关闭",
+@ .commands[65]
++    "disabledReason": "当前页面不支持历史筛选",
+@ .commands[66]
++    "disabledReason": "当前页面没有历史列表",
+@ .commands[67]
++    "disabledReason": "当前页面没有历史列表",
+@ .commands[70]
++    "disabledReason": "当前页面不支持历史筛选",
+@ .commands[71]
++    "disabledReason": "当前页面不支持历史筛选",
+@ .commands[72]
++    "disabledReason": "当前页面不支持历史筛选",
+@ .commands[74]
+-    "disabledReason": "当前范围已全部加载",
+@ .commands[74]
++    "disabledReason": "当前页面不支持加载历史",
+@ .commands[76]
++    "disabledReason": "当前页面不支持此阅读操作",
+@ .commands[84]
+-    "disabledReason": "没有可返回的位置",
+@ .commands[92]
+-    "disabledReason": "请先打开代码搜索结果",
+@ .commands[92]
++    "disabledReason": "当前页面没有搜索结果",
+@ .commands[93]
+-    "disabledReason": "请先执行历史搜索",
+@ .commands[93]
++    "disabledReason": "当前页面没有搜索结果",
+@ .commands[94]
++    "disabledReason": "当前页面没有搜索结果",
+@ .commands[95]
++    "disabledReason": "当前页面不支持此阅读操作",
+@ .commands[96]
++    "disabledReason": "当前页面不支持此阅读操作",
+@ .commands[97]
++    "disabledReason": "当前页面不支持此阅读操作",
+@ .commands[98]
++    "disabledReason": "当前页面不支持此阅读操作",
+@ .commands[99]
++    "disabledReason": "当前页面不支持此阅读操作",
+@ .commands[100]
++    "disabledReason": "当前页面不支持此阅读操作",
+@ .commands[101]
+-    "disabledReason": "请先切换到文件树",
+@ .commands[101]
++    "disabledReason": "当前页面不支持此阅读操作",
+@ .commands[102]
++    "disabledReason": "当前页面不支持此阅读操作",
+@ .commands[103]
++    "disabledReason": "当前页面不支持此阅读操作",
+@ .commands[105]
++    "disabledReason": "请先打开文本 Diff",
+@ .commands[106]
++    "disabledReason": "请先打开文本 Diff",
+@ .commands[109]
++    "disabledReason": "当前页面没有搜索输入",
+@ .commands[115]
++    "disabledReason": "当前页面不支持此阅读操作",
+@ .commands[214]
++    "disabledReason": "请先打开已加载的文本源码或 Diff",
+@ .commands[215]
++    "disabledReason": "请先打开已加载的文本源码或 Diff",
+@ .commands[216]
++    "disabledReason": "请先打开已加载的文本源码或 Diff",
+@ .commands[217]
++    "disabledReason": "请先打开已加载的文本源码或 Diff",
+@ .commands[218]
++    "disabledReason": "请先打开已加载的文本源码或 Diff",
+@ .commands[219]
++    "disabledReason": "请先打开已加载的文本源码或 Diff",
+@ .commands[234]
++    "disabledReason": "缺少完整比较版本",
+@ .commands[235]
++    "disabledReason": "请先选择搜索结果",
+saved
+@ .Sessions[0].Trail
+-     "Visits": null,
+-     "Index": 0
+@ .Sessions[0].Trail
++     "Visits": [
++      {
++       "RequestedQuery": {
++        "status": "applied",
++        "scope": {
++         "ReferenceMode": "all",
++         "Context": [
++          "history",
++          "REPO",
++          ""
++         ],
++         "Query": {
++          "Filters": null,
++          "Order": "",
++          "Tips": null,
++          "Exact": null,
++          "Skip": 0,
++          "Limit": 0,
++          "Text": "",
++          "Kind": "提交",
++          "Path": "",
++          "Since": "",
++          "Until": "",
++          "Follow": false,
++          "Regexp": false
++         },
++         "Included": {},
++         "Hidden": {}
++        },
++        "kind": "history",
++        "query": {
++         "Filters": null,
++         "Order": "",
++         "Tips": [
++          "f42352744778dcc50451571f2f51200569025cc4",
++          "89706ef26d2b9dfa630f96e6744fe679f730f732",
++          "ecdd04d6d321843172698473705c825addfb0d82"
++         ],
++         "Exact": null,
++         "Skip": 0,
++         "Limit": 200,
++         "Text": "",
++         "Kind": "提交",
++         "Path": "",
++         "Since": "",
++         "Until": "",
++         "Follow": false,
++         "Regexp": false
++        },
++        "all": false,
++        "error": ""
++       },
++       "AppliedFilter": {
++        "ReferenceMode": "all",
++        "Context": [
++         "history",
++         "REPO",
++         ""
++        ],
++        "Query": {
++         "Filters": null,
++         "Order": "",
++         "Tips": null,
++         "Exact": null,
++         "Skip": 0,
++         "Limit": 0,
++         "Text": "",
++         "Kind": "提交",
++         "Path": "",
++         "Since": "",
++         "Until": "",
++         "Follow": false,
++         "Regexp": false
++        },
++        "Included": {},
++        "Hidden": {}
++       },
++       "ReadingOptions": {
++        "Layout": 0,
++        "Wrap": false,
++        "ShowWhitespace": false,
++        "Context": "3"
++       },
++       "Sidebar": {
++        "Filter": "",
++        "Sort": "名称",
++        "Mode": "",
++        "Cursor": "",
++        "Collapsed": null,
++        "FilterCollapsed": null,
++        "GroupSort": null,
++        "Position": {
++         "Row": 0,
++         "Offset": 0,
++         "Following": false
++        }
++       },
++       "ReferenceMode": "all",
++       "Included": {},
++       "Hidden": {},
++       "BlameLine": 0,
++       "DetailFocus": false,
++       "SearchApplied": false,
++       "LoadedCount": 29,
++       "AppliedSearch": "",
++       "AppliedSearchRegexp": false,
++       "Reading": {
++        "ImageX": 0,
++        "ImageY": 0,
++        "InfoX": 0,
++        "InfoY": 0,
++        "ConditionX": 0,
++        "ConditionY": 0,
++        "History": {
++         "Row": 0,
++         "Offset": 0,
++         "Following": false
++        },
++        "Files": {
++         "Row": 0,
++         "Offset": 0,
++         "Following": false
++        },
++        "Blame": {
++         "Row": 0,
++         "Offset": 0,
++         "Following": false
++        },
++        "Matches": {
++         "Row": 0,
++         "Offset": 0,
++         "Following": false
++        },
++        "GraphX": 0,
++        "HistoryCursor": "f42352744778dcc50451571f2f51200569025cc4",
++        "Code": {
++         "Selections": null,
++         "FindScope": null,
++         "X": 0,
++         "Y": 0,
++         "AnchorLine": 0,
++         "AnchorOffset": 0,
++         "Folds": null,
++         "FindOpen": false,
++         "ReplaceOpen": false,
++         "CaseSensitive": false,
++         "WholeWord": false,
++         "Regex": false,
++         "InSelection": false,
++         "Find": "",
++         "Replace": "",
++         "GoToOpen": false,
++         "GoToText": ""
++        },
++        "Diff": {
++         "Sides": [
++          {
++           "Selections": null,
++           "FindScope": null,
++           "X": 0,
++           "Y": 0,
++           "AnchorLine": 0,
++           "AnchorOffset": 0,
++           "Folds": null,
++           "FindOpen": false,
++           "ReplaceOpen": false,
++           "CaseSensitive": false,
++           "WholeWord": false,
++           "Regex": false,
++           "InSelection": false,
++           "Find": "",
++           "Replace": "",
++           "GoToOpen": false,
++           "GoToText": ""
++          },
++          {
++           "Selections": null,
++           "FindScope": null,
++           "X": 0,
++           "Y": 0,
++           "AnchorLine": 0,
++           "AnchorOffset": 0,
++           "Folds": null,
++           "FindOpen": false,
++           "ReplaceOpen": false,
++           "CaseSensitive": false,
++           "WholeWord": false,
++           "Regex": false,
++           "InSelection": false,
++           "Find": "",
++           "Replace": "",
++           "GoToOpen": false,
++           "GoToText": ""
++          }
++         ],
++         "Y": 0,
++         "OldActive": false,
++         "Revealed": null,
++         "Selected": {
++          "Side": 0,
++          "Start": 0,
++          "End": 0
++         },
++         "HasSelection": false,
++         "ExpandUnchanged": false
++        },
++        "MarkdownX": 0,
++        "MarkdownY": 0,
++        "TOCOpen": false,
++        "TOCFilter": "",
++        "SearchX": 0,
++        "SearchY": 0,
++        "MatchSelected": null,
++        "MatchRow": -1,
++        "MatchTarget": null,
++        "MatchSelectedTargets": null,
++        "Zoom": 1
++       },
++       "PageID": "ID29",
++       "ArtifactKind": "",
++       "SearchSubset": null,
++       "SearchRegexp": false,
++       "DiffContext": "",
++       "Notice": "",
++       "SearchKind": "提交",
++       "SearchText": "",
++       "Selected": [
++        "f42352744778dcc50451571f2f51200569025cc4"
++       ],
++       "OpenDirs": null,
++       "TopCommit": "f42352744778dcc50451571f2f51200569025cc4",
++       "Path": "REPO",
++       "Title": "历史",
++       "Kind": "history",
++       "Query": {
++        "Filters": null,
++        "Order": "",
++        "Tips": [
++         "f42352744778dcc50451571f2f51200569025cc4",
++         "89706ef26d2b9dfa630f96e6744fe679f730f732",
++         "ecdd04d6d321843172698473705c825addfb0d82"
++        ],
++        "Exact": null,
++        "Skip": 0,
++        "Limit": 200,
++        "Text": "",
++        "Kind": "提交",
++        "Path": "",
++        "Since": "",
++        "Until": "",
++        "Follow": false,
++        "Regexp": false
++       },
++       "Commit": "f42352744778dcc50451571f2f51200569025cc4",
++       "Comparison": {
++        "Old": "acfb4ddf660510f951447b47a3996d5bf59204ab",
++        "New": "f42352744778dcc50451571f2f51200569025cc4",
++        "Scope": "",
++        "IgnoreSpace": false
++       },
++       "CurrentPath": "topic.txt",
++       "SourceRev": "f42352744778dcc50451571f2f51200569025cc4",
++       "Scope": "",
++       "FileFilter": "",
++       "Mode": 0,
++       "Preview": 0,
++       "Side": 0,
++       "Parent": 0,
++       "StashPart": 0,
++       "BlameRow": -1,
++       "OnlyFile": true,
++       "FullContext": false,
++       "InfoOpen": false,
++       "WholeTree": false,
++       "FlatFiles": false,
++       "FilesHidden": false,
++       "DetailsHidden": false,
++       "TreeCollapsed": false,
++       "Folds": {}
++      },
++      {
++       "Collaboration": {
++        "Tag": "",
++        "Branch": "",
++        "Split": 0,
++        "Expanded": null,
++        "Positions": null,
++        "Collapsed": null,
++        "Open": false,
++        "Selected": "ID45",
++        "Thread": "",
++        "Query": "",
++        "Filter": "",
++        "Editing": "",
++        "Scroll": 0,
++        "ListScroll": 0
++       },
++       "ReadingOptions": {
++        "Layout": 0,
++        "Wrap": false,
++        "ShowWhitespace": false,
++        "Context": "3"
++       },
++       "Sidebar": {
++        "Filter": "",
++        "Sort": "名称",
++        "Mode": "",
++        "Cursor": "",
++        "Collapsed": null,
++        "FilterCollapsed": null,
++        "GroupSort": null,
++        "Position": {
++         "Row": 0,
++         "Offset": 0,
++         "Following": false
++        }
++       },
++       "Included": {},
++       "Hidden": {},
++       "BlameLine": 0,
++       "DetailFocus": false,
++       "SearchApplied": false,
++       "LoadedCount": 0,
++       "AppliedSearch": "",
++       "AppliedSearchRegexp": false,
++       "Reading": {
++        "ImageX": 0,
++        "ImageY": 0,
++        "InfoX": 0,
++        "InfoY": 0,
++        "ConditionX": 0,
++        "ConditionY": 0,
++        "History": {
++         "Row": 0,
++         "Offset": 0,
++         "Following": false
++        },
++        "Files": {
++         "Row": 0,
++         "Offset": 0,
++         "Following": false
++        },
++        "Blame": {
++         "Row": 0,
++         "Offset": 0,
++         "Following": false
++        },
++        "Matches": {
++         "Row": 0,
++         "Offset": 0,
++         "Following": false
++        },
++        "GraphX": 0,
++        "Code": null,
++        "Diff": null,
++        "MarkdownX": 0,
++        "MarkdownY": 0,
++        "TOCOpen": false,
++        "TOCFilter": "",
++        "SearchX": 0,
++        "SearchY": 0,
++        "MatchSelected": null,
++        "MatchRow": -1,
++        "MatchTarget": null,
++        "MatchSelectedTargets": null,
++        "Zoom": 1
++       },
++       "PageID": "ID52",
++       "ArtifactKind": "",
++       "SearchSubset": null,
++       "SearchRegexp": false,
++       "DiffContext": "",
++       "Notice": "",
++       "SearchKind": "提交",
++       "SearchText": "",
++       "Selected": null,
++       "OpenDirs": null,
++       "TopCommit": "",
++       "Path": "REPO",
++       "Title": "Todo",
++       "Kind": "todo",
++       "Query": {
++        "Filters": null,
++        "Order": "",
++        "Tips": null,
++        "Exact": null,
++        "Skip": 0,
++        "Limit": 0,
++        "Text": "",
++        "Kind": "",
++        "Path": "",
++        "Since": "",
++        "Until": "",
++        "Follow": false,
++        "Regexp": false
++       },
++       "Commit": "",
++       "Comparison": {
++        "Old": "",
++        "New": "",
++        "Scope": "",
++        "IgnoreSpace": false
++       },
++       "CurrentPath": "",
++       "SourceRev": "",
++       "Scope": "",
++       "FileFilter": "",
++       "Mode": 0,
++       "Preview": 0,
++       "Side": 0,
++       "Parent": 0,
++       "StashPart": 0,
++       "BlameRow": -1,
++       "OnlyFile": true,
++       "FullContext": false,
++       "InfoOpen": false,
++       "WholeTree": false,
++       "FlatFiles": false,
++       "FilesHidden": false,
++       "DetailsHidden": false,
++       "TreeCollapsed": false,
++       "Folds": null
++      }
++     ],
++     "Index": 1
+@ .Sessions[0].Pages
++     },
++     {
++      "Collaboration": {
++       "Tag": "",
++       "Branch": "",
++       "Split": 0,
++       "Expanded": null,
++       "Positions": null,
++       "Collapsed": null,
++       "Open": false,
++       "Selected": "ID45",
++       "Thread": "",
++       "Query": "",
++       "Filter": "",
++       "Editing": "",
++       "Scroll": 0,
++       "ListScroll": 0
++      },
++      "ReadingOptions": {
++       "Layout": 0,
++       "Wrap": false,
++       "ShowWhitespace": false,
++       "Context": "3"
++      },
++      "Sidebar": {
++       "Filter": "",
++       "Sort": "名称",
++       "Mode": "",
++       "Cursor": "",
++       "Collapsed": null,
++       "FilterCollapsed": null,
++       "GroupSort": null,
++       "Position": {
++        "Row": 0,
++        "Offset": 0,
++        "Following": false
++       }
++      },
++      "Included": {},
++      "Hidden": {},
++      "BlameLine": 0,
++      "DetailFocus": false,
++      "SearchApplied": false,
++      "LoadedCount": 0,
++      "AppliedSearch": "",
++      "AppliedSearchRegexp": false,
++      "Inputs": {
++       "Text": "",
++       "Kind": "提交",
++       "Path": "",
++       "Since": "",
++       "Until": "",
++       "FileFilter": "",
++       "Regexp": false,
++       "Follow": false,
++       "Filters": null,
++       "FilterDraft": {
++        "Path": "",
++        "Since": "",
++        "Until": ""
++       },
++       "FiltersOpen": false,
++       "CompareA": "",
++       "CompareB": "",
++       "SearchRecordsOpen": false,
++       "SearchRecordsFilter": ""
++      },
++      "Reading": {
++       "ImageX": 0,
++       "ImageY": 0,
++       "InfoX": 0,
++       "InfoY": 0,
++       "ConditionX": 0,
++       "ConditionY": 0,
++       "History": {
++        "Row": 0,
++        "Offset": 0,
++        "Following": false
++       },
++       "Files": {
++        "Row": 0,
++        "Offset": 0,
++        "Following": false
++       },
++       "Blame": {
++        "Row": 0,
++        "Offset": 0,
++        "Following": false
++       },
++       "Matches": {
++        "Row": 0,
++        "Offset": 0,
++        "Following": false
++       },
++       "GraphX": 0,
++       "Code": null,
++       "Diff": null,
++       "MarkdownX": 0,
++       "MarkdownY": 0,
++       "TOCOpen": false,
++       "TOCFilter": "",
++       "SearchX": 0,
++       "SearchY": 0,
++       "MatchSelected": null,
++       "MatchRow": -1,
++       "MatchTarget": null,
++       "MatchSelectedTargets": null,
++       "Zoom": 1
++      },
++      "PageID": "ID52",
++      "ArtifactKind": "",
++      "SearchSubset": null,
++      "SearchRegexp": false,
++      "DiffContext": "",
++      "Notice": "",
++      "SearchKind": "提交",
++      "SearchText": "",
++      "Selected": null,
++      "OpenDirs": null,
++      "TopCommit": "",
++      "Path": "REPO",
++      "Title": "Todo",
++      "Kind": "todo",
++      "Query": {
++       "Filters": null,
++       "Order": "",
++       "Tips": null,
++       "Exact": null,
++       "Skip": 0,
++       "Limit": 0,
++       "Text": "",
++       "Kind": "",
++       "Path": "",
++       "Since": "",
++       "Until": "",
++       "Follow": false,
++       "Regexp": false
++      },
++      "Commit": "",
++      "Comparison": {
++       "Old": "",
++       "New": "",
++       "Scope": "",
++       "IgnoreSpace": false
++      },
++      "CurrentPath": "",
++      "SourceRev": "",
++      "Scope": "",
++      "FileFilter": "",
++      "Mode": 0,
++      "Preview": 0,
++      "Side": 0,
++      "Parent": 0,
++      "StashPart": 0,
++      "BlameRow": -1,
++      "OnlyFile": true,
++      "FullContext": false,
++      "InfoOpen": false,
++      "WholeTree": false,
++      "FlatFiles": false,
++      "FilesHidden": false,
++      "DetailsHidden": false,
++      "TreeCollapsed": false,
++      "Folds": null
+@ .Sessions[0]
+-    "Active": 0,
+@ .Sessions[0]
++    "Active": 1,
+
+== collaboration.view {"kind":"filter","status":"open"}
+receipt
+@ .target
+-   "lifecycle": {
+-    "operation": "todo.open",
+-    "phase": "requested",
+-    "location": "REPO",
+-    "referenceCount": 0,
+-    "worktreeCount": 0,
+-    "stashCount": 0
+-   },
+@ .target
++   "revision": "5",
+@ .target.owner
+-    "pageId": "ID29"
+-   }
+@ .target.owner
++    "pageId": "ID52"
++   },
++   "path": "entry-ID28"
+@ .receipts[0]
+-    "executionId": "ID51",
+@ .receipts[0]
++    "executionId": "ID54",
+@ .receipts[0].effects[0]
+-      "kind": "page.created",
+@ .receipts[0].effects[0]
++      "kind": "collaboration.applied",
+@ .receipts[0].effects[0].before
+-       "lifecycle": {
+-        "operation": "todo.open",
+-        "phase": "open",
+-        "location": "REPO",
+-        "sourceId": "source-ID28",
+-        "repository": "REPO/.git",
+-        "worktree": "REPO",
+-        "pageId": "ID29",
+-        "pageKind": "history",
+-        "head": "f42352744778dcc50451571f2f51200569025cc4",
+-        "revision": "f42352744778dcc50451571f2f51200569025cc4",
+-        "path": "topic.txt",
+-        "referenceCount": 3,
+-        "worktreeCount": 1,
+-        "stashCount": 1
+-       },
+-       "selectionCount": 0,
+-       "owner": {
+-        "sourceId": "source-ID28",
+-        "repository": "REPO/.git",
+-        "worktree": "REPO",
+-        "pageId": "ID29"
+-       }
+-      },
+-      "after": {
+-       "lifecycle": {
+-        "operation": "todo.open",
+-        "phase": "created",
+-        "location": "REPO",
+-        "sourceId": "source-ID28",
+-        "repository": "REPO/.git",
+-        "worktree": "REPO",
+-        "pageId": "ID52",
+-        "pageKind": "todo",
+-        "head": "f42352744778dcc50451571f2f51200569025cc4",
+-        "referenceCount": 3,
+-        "worktreeCount": 1,
+-        "stashCount": 1
+-       },
+@ .receipts[0].effects[0].before
++       "revision": "5",
+@ .receipts[0].effects[0].after.owner
+-        "pageId": "ID29"
+-       }
+@ .receipts[0].effects[0].before.owner
++        "pageId": "ID52"
++       },
++       "path": "entry-ID28"
++      },
++      "after": {
++       "selectionCount": 0,
++       "revision": "5",
++       "owner": {
++        "sourceId": "source-ID28",
++        "repository": "REPO/.git",
++        "worktree": "REPO",
++        "pageId": "ID52"
++       },
++       "path": "entry-ID28"
+@ .originContext
+-   "pageId": "ID29"
+@ .originContext
++   "pageId": "ID52"
+-  "requestId": "ID51",
+-  "commandId": "todo.open",
++  "requestId": "ID54",
++  "commandId": "collaboration.view",
+-  "actionId": "ID46-6"
++  "actionId": "ID46-7",
++  "data": {
++   "id": "",
++   "revision": 0,
++   "kind": ""
++  }
+state
+@ .operations
+-   "token": "operations:ID3:0:ID8:36:ID9:ID10",
+@ .operations
++   "token": "operations:ID3:0:ID8:42:ID9:ID10",
+@ .operations
+-   "retainedCount": 6,
+@ .operations
++   "retainedCount": 7,
+@ .repositories[0].pages[1].collaboration
+-       "Filter": "",
+@ .repositories[0].pages[1].collaboration
++       "Filter": "open",
+saved
+@ .Sessions[0].Pages[1].Collaboration
+-       "Filter": "",
+@ .Sessions[0].Pages[1].Collaboration
++       "Filter": "open",
+
+== collaboration.view {"kind":"edit","target":"todo:new"}
+receipt
+@ .receipts[0]
+-    "executionId": "ID54",
+@ .receipts[0]
++    "executionId": "ID55",
+@ .receipts[0].effects[0].after
+-       "revision": "5",
+@ .receipts[0].effects[0].after
++       "revision": "6",
+@ .receipts[0].effects[0].after
++       "commits": [
++        ""
++       ],
+-  "requestId": "ID54",
++  "requestId": "ID55",
+-  "actionId": "ID46-7",
++  "actionId": "ID46-8",
+state
+@ .collaboration
+-   "draftCount": 0,
+@ .collaboration
++   "draftCount": 1,
+@ .collaboration
+-   "revision": 5,
+@ .collaboration
++   "revision": 6,
+@ .operations
+-   "token": "operations:ID3:0:ID8:42:ID9:ID10",
+@ .operations
++   "token": "operations:ID3:0:ID8:48:ID9:ID10",
+@ .operations
+-   "retainedCount": 7,
+@ .operations
++   "retainedCount": 8,
+@ .repositories[0].pages[1].collaboration
+-       "Expanded": null,
+@ .repositories[0].pages[1].collaboration
++       "Expanded": {
++        "todo:ID45": true
++       },
+@ .repositories[0].pages[1].collaboration
+-       "Editing": "",
+@ .repositories[0].pages[1].collaboration
++       "Editing": "todo:new",
+@ .repositories[0].pages[1]
+-      "detailsAvailable": true,
+@ .repositories[0].pages[1]
++      "detailsAvailable": false,
+saved
+@ .Sessions[0].Pages[1].Collaboration
+-       "Expanded": null,
+@ .Sessions[0].Pages[1].Collaboration
++       "Expanded": {
++        "todo:ID45": true
++       },
+@ .Sessions[0].Pages[1].Collaboration
+-       "Editing": "",
+@ .Sessions[0].Pages[1].Collaboration
++       "Editing": "todo:new",
+
+== collaboration.draft {"kind":"todo:new","draftId":"<draft>","title":"Unsent","body":"Unsent text"}
+receipt
+@ .target
+-   "revision": "5",
+@ .target
++   "revision": "6",
+@ .receipts[0]
+-    "executionId": "ID55",
+@ .receipts[0]
++    "executionId": "ID56",
+@ .receipts[0].effects[0].before
+-       "revision": "5",
+@ .receipts[0].effects[0].before
++       "revision": "6",
+@ .receipts[0].effects[0].after
+-       "revision": "6",
+@ .receipts[0].effects[0].after
++       "revision": "7",
+@ .receipts[0].effects[0].after.commits[0]
+-        ""
+@ .receipts[0].effects[0].after.commits[0]
++        "ID52/todo:new"
+-  "requestId": "ID55",
+-  "commandId": "collaboration.view",
++  "requestId": "ID56",
++  "commandId": "collaboration.draft",
+-  "actionId": "ID46-8",
++  "actionId": "ID46-9",
+@ .data
+-   "id": "",
+-   "revision": 0,
+-   "kind": ""
+@ .data
++   "id": "ID52/todo:new",
++   "revision": 1,
++   "kind": "draft"
+state
+@ .collaboration
+-   "revision": 6,
+@ .collaboration
++   "revision": 7,
+@ .operations
+-   "token": "operations:ID3:0:ID8:48:ID9:ID10",
+@ .operations
++   "token": "operations:ID3:0:ID8:54:ID9:ID10",
+@ .operations
+-   "retainedCount": 8,
+@ .operations
++   "retainedCount": 9,
+saved
+
+== history.main {}
+receipt
+@ .target
++   "lifecycle": {
++    "operation": "history.main",
++    "phase": "requested",
++    "location": "REPO",
++    "referenceCount": 0,
++    "worktreeCount": 0,
++    "stashCount": 0
++   },
+@ .target
+-   "revision": "6",
+@ .target
+-   },
+-   "path": "entry-ID28"
+@ .target
++   }
+@ .receipts[0]
+-    "executionId": "ID56",
+@ .receipts[0]
++    "executionId": "ID57",
+@ .receipts[0].effects[0]
+-      "kind": "collaboration.applied",
+@ .receipts[0].effects[0]
++      "kind": "page.activated",
+@ .receipts[0].effects[0].before
+-       "selectionCount": 0,
+-       "revision": "6",
+-       "owner": {
+@ .receipts[0].effects[0].before
++       "lifecycle": {
++        "operation": "history.main",
++        "phase": "reading",
++        "location": "REPO",
+@ .receipts[0].effects[0].before.owner
+-        "pageId": "ID52"
+@ .receipts[0].effects[0].before.lifecycle
++        "pageId": "ID52",
++        "pageKind": "todo",
++        "head": "f42352744778dcc50451571f2f51200569025cc4",
++        "referenceCount": 3,
++        "worktreeCount": 1,
++        "stashCount": 1
+@ .receipts[0].effects[0].before
+-       "path": "entry-ID28"
+-      },
+-      "after": {
+@ .receipts[0].effects[0].after
+-       "revision": "7",
+@ .receipts[0].effects[0].before
++       }
++      },
++      "after": {
++       "lifecycle": {
++        "operation": "history.main",
++        "phase": "activated",
++        "location": "REPO",
++        "sourceId": "source-ID28",
++        "repository": "REPO/.git",
++        "worktree": "REPO",
++        "pageId": "ID29",
++        "pageKind": "history",
++        "head": "f42352744778dcc50451571f2f51200569025cc4",
++        "revision": "f42352744778dcc50451571f2f51200569025cc4",
++        "path": "topic.txt",
++        "referenceCount": 3,
++        "worktreeCount": 1,
++        "stashCount": 1
+@ .receipts[0].effects[0].after
+-       "commits": [
+-        "ID52/todo:new"
+-       ],
+-       "path": "entry-ID28"
+@ .receipts[0].effects[0].after
++       "selectionCount": 0,
++       "owner": {
++        "sourceId": "source-ID28",
++        "repository": "REPO/.git",
++        "worktree": "REPO",
++        "pageId": "ID52"
++       }
+-  "requestId": "ID56",
+-  "commandId": "collaboration.draft",
++  "requestId": "ID57",
++  "commandId": "history.main",
+-  "actionId": "ID46-9",
+-  "data": {
+-   "id": "ID52/todo:new",
+-   "revision": 1,
+-   "kind": "draft"
+-  }
++  "actionId": "ID46-10"
+state
+-  "readers": [],
++  "readers": [
++   {
++    "scope": "page",
++    "source": "ID5",
++    "side": "old",
++    "token": "ID6",
++    "lineCount": 1,
++    "cursor": {
++     "line": 1,
++     "columnByte": 1
++    },
++    "find": {
++     "open": false,
++     "query": "",
++     "caseSensitive": false,
++     "wholeWord": false,
++     "regexp": false,
++     "inSelection": false,
++     "matches": 0,
++     "current": -1
++    },
++    "goto": {
++     "open": false,
++     "draft": "",
++     "valid": false
++    }
++   },
++   {
++    "scope": "page",
++    "source": "ID5",
++    "side": "new",
++    "token": "ID7",
++    "lineCount": 1,
++    "cursor": {
++     "line": 1,
++     "columnByte": 1
++    },
++    "find": {
++     "open": false,
++     "query": "",
++     "caseSensitive": false,
++     "wholeWord": false,
++     "regexp": false,
++     "inSelection": false,
++     "matches": 0,
++     "current": -1
++    },
++    "goto": {
++     "open": false,
++     "draft": "",
++     "valid": false
++    }
++   }
++  ],
+@ .operations
+-   "token": "operations:ID3:0:ID8:54:ID9:ID10",
+@ .operations
++   "token": "operations:ID3:0:ID8:60:ID9:ID10",
+@ .operations
+-   "retainedCount": 9,
+@ .operations
++   "retainedCount": 10,
+@ .navigator
+-   "token": "navigator:ID3:0:2:40:ID16",
+@ .navigator
++   "token": "navigator:ID3:0:2:84:ID16",
+@ .activity
+-   "recent": []
+@ .activity
++   "recent": [
++    {
++     "icon": "commit",
++     "summary": "提交 · f42352744",
++     "id": "[\"activity-recent\",\"commit\",\"[\\\"recent-page\\\",\\\"REPO/.git\\\",\\\"source-ID28\\\",\\\"REPO\\\",\\\"\\\",\\\"f42352744778dcc50451571f2f51200569025cc4\\\",\\\"\\\"]\"]",
++     "kind": "commit",
++     "title": "Merge topic",
++     "detail": "提交 · f42352744778dcc50451571f2f51200569025cc4",
++     "commandId": "history.locate",
++     "arguments": {
++      "worktree": "REPO",
++      "repository": "REPO/.git",
++      "page": "ID29",
++      "target": "f42352744778dcc50451571f2f51200569025cc4"
++     }
++    }
++   ]
+@ .focus.targets[1]
+-     "shortcut": "⌘2",
+-     "disabledReason": "当前页面没有历史列表"
+@ .focus.targets[1]
++     "shortcut": "⌘2"
+@ .focus.targets[3]
+-     "shortcut": "⌘4",
+-     "disabledReason": "请先打开文本内容"
+@ .focus.targets[3]
++     "shortcut": "⌘4"
+@ .focus.targets[4]
+-     "shortcut": "⌘F",
+-     "disabledReason": "当前页面没有历史列表"
+@ .focus.targets[4]
++     "shortcut": "⌘F"
+-  "activePage": "ID52",
++  "activePage": "ID29",
+@ .repositories[0]
++    "referenceScope": {
++     "input": {
++      "mode": "all",
++      "included": [],
++      "hidden": [],
++      "includedCount": 0,
++      "hiddenCount": 0,
++      "includedOmitted": 0,
++      "hiddenOmitted": 0,
++      "key": "ID31"
++     },
++     "applied": {
++      "mode": "all",
++      "included": [],
++      "hidden": [],
++      "includedCount": 0,
++      "hiddenCount": 0,
++      "includedOmitted": 0,
++      "hiddenOmitted": 0,
++      "key": "ID31"
++     },
++     "historyPageId": "ID29",
++     "loading": false
++    },
+@ .repositories[0]
+-    "sidebarToken": "ID53",
+@ .repositories[0]
++    "sidebarToken": "ID32",
+@ .repositories[0].navigation
+-     "index": 1,
+-     "count": 2,
+-     "back": "[\"ID29\",\"f42352744778dcc50451571f2f51200569025cc4\",\"acfb4ddf660510f951447b47a3996d5bf59204ab\",\"f42352744778dcc50451571f2f51200569025cc4\",\"0\"]"
+@ .repositories[0].navigation
++     "index": 2,
++     "count": 3,
++     "back": "[\"ID52\",\"\",\"\",\"\",\"0\"]"
+@ .repositories[0].pages[0]
+-      "active": false,
+@ .repositories[0].pages[0]
++      "active": true,
+@ .repositories[0].pages[1]
+-      "active": true,
+@ .repositories[0].pages[1]
++      "active": false,
+@ .jobs[0]
+-    "generation": 1,
+@ .jobs[0]
++    "generation": 2,
+@ .jobs[8]
+-    "generation": 1,
+@ .jobs[8]
++    "generation": 2,
+@ .jobs[9]
+-    "generation": 1,
+@ .jobs[9]
++    "generation": 2,
+@ .jobs[10]
+-    "generation": 2,
+@ .jobs[10]
++    "generation": 4,
+@ .jobs[11]
+-    "generation": 2,
+@ .jobs[11]
++    "generation": 4,
+@ .commands[35]
+-    "disabledReason": "当前页面不支持折叠历史图",
+@ .commands[60]
++    "disabledReason": "主历史页面不能关闭",
+@ .commands[65]
+-    "disabledReason": "当前页面不支持历史筛选",
+@ .commands[66]
+-    "disabledReason": "当前页面没有历史列表",
+@ .commands[67]
+-    "disabledReason": "当前页面没有历史列表",
+@ .commands[70]
+-    "disabledReason": "当前页面不支持历史筛选",
+@ .commands[71]
+-    "disabledReason": "当前页面不支持历史筛选",
+@ .commands[72]
+-    "disabledReason": "当前页面不支持历史筛选",
+@ .commands[74]
+-    "disabledReason": "当前页面不支持加载历史",
+@ .commands[74]
++    "disabledReason": "当前范围已全部加载",
+@ .commands[76]
+-    "disabledReason": "当前页面不支持此阅读操作",
+@ .commands[92]
+-    "disabledReason": "当前页面没有搜索结果",
+@ .commands[92]
++    "disabledReason": "请先打开代码搜索结果",
+@ .commands[93]
+-    "disabledReason": "当前页面没有搜索结果",
+@ .commands[93]
++    "disabledReason": "请先执行历史搜索",
+@ .commands[94]
+-    "disabledReason": "当前页面没有搜索结果",
+@ .commands[95]
+-    "disabledReason": "当前页面不支持此阅读操作",
+@ .commands[96]
+-    "disabledReason": "当前页面不支持此阅读操作",
+@ .commands[97]
+-    "disabledReason": "当前页面不支持此阅读操作",
+@ .commands[98]
+-    "disabledReason": "当前页面不支持此阅读操作",
+@ .commands[99]
+-    "disabledReason": "当前页面不支持此阅读操作",
+@ .commands[100]
+-    "disabledReason": "当前页面不支持此阅读操作",
+@ .commands[101]
+-    "disabledReason": "当前页面不支持此阅读操作",
+@ .commands[101]
++    "disabledReason": "请先切换到文件树",
+@ .commands[102]
+-    "disabledReason": "当前页面不支持此阅读操作",
+@ .commands[103]
+-    "disabledReason": "当前页面不支持此阅读操作",
+@ .commands[105]
+-    "disabledReason": "请先打开文本 Diff",
+@ .commands[106]
+-    "disabledReason": "请先打开文本 Diff",
+@ .commands[109]
+-    "disabledReason": "当前页面没有搜索输入",
+@ .commands[115]
+-    "disabledReason": "当前页面不支持此阅读操作",
+@ .commands[214]
+-    "disabledReason": "请先打开已加载的文本源码或 Diff",
+@ .commands[215]
+-    "disabledReason": "请先打开已加载的文本源码或 Diff",
+@ .commands[216]
+-    "disabledReason": "请先打开已加载的文本源码或 Diff",
+@ .commands[217]
+-    "disabledReason": "请先打开已加载的文本源码或 Diff",
+@ .commands[218]
+-    "disabledReason": "请先打开已加载的文本源码或 Diff",
+@ .commands[219]
+-    "disabledReason": "请先打开已加载的文本源码或 Diff",
+@ .commands[234]
+-    "disabledReason": "缺少完整比较版本",
+@ .commands[235]
+-    "disabledReason": "请先选择搜索结果",
+saved
+@ .Sessions[0].Trail.Visits
++      },
++      {
++       "RequestedQuery": {
++        "status": "applied",
++        "scope": {
++         "ReferenceMode": "all",
++         "Context": [
++          "history",
++          "REPO",
++          ""
++         ],
++         "Query": {
++          "Filters": null,
++          "Order": "",
++          "Tips": null,
++          "Exact": null,
++          "Skip": 0,
++          "Limit": 0,
++          "Text": "",
++          "Kind": "提交",
++          "Path": "",
++          "Since": "",
++          "Until": "",
++          "Follow": false,
++          "Regexp": false
++         },
++         "Included": {},
++         "Hidden": {}
++        },
++        "kind": "history",
++        "query": {
++         "Filters": null,
++         "Order": "",
++         "Tips": [
++          "f42352744778dcc50451571f2f51200569025cc4",
++          "89706ef26d2b9dfa630f96e6744fe679f730f732",
++          "ecdd04d6d321843172698473705c825addfb0d82"
++         ],
++         "Exact": null,
++         "Skip": 0,
++         "Limit": 200,
++         "Text": "",
++         "Kind": "提交",
++         "Path": "",
++         "Since": "",
++         "Until": "",
++         "Follow": false,
++         "Regexp": false
++        },
++        "all": false,
++        "error": ""
++       },
++       "AppliedFilter": {
++        "ReferenceMode": "all",
++        "Context": [
++         "history",
++         "REPO",
++         ""
++        ],
++        "Query": {
++         "Filters": null,
++         "Order": "",
++         "Tips": null,
++         "Exact": null,
++         "Skip": 0,
++         "Limit": 0,
++         "Text": "",
++         "Kind": "提交",
++         "Path": "",
++         "Since": "",
++         "Until": "",
++         "Follow": false,
++         "Regexp": false
++        },
++        "Included": {},
++        "Hidden": {}
++       },
++       "ReadingOptions": {
++        "Layout": 0,
++        "Wrap": false,
++        "ShowWhitespace": false,
++        "Context": "3"
++       },
++       "Sidebar": {
++        "Filter": "",
++        "Sort": "名称",
++        "Mode": "",
++        "Cursor": "",
++        "Collapsed": null,
++        "FilterCollapsed": null,
++        "GroupSort": null,
++        "Position": {
++         "Row": 0,
++         "Offset": 0,
++         "Following": false
++        }
++       },
++       "ReferenceMode": "all",
++       "Included": {},
++       "Hidden": {},
++       "BlameLine": 0,
++       "DetailFocus": false,
++       "SearchApplied": false,
++       "LoadedCount": 29,
++       "AppliedSearch": "",
++       "AppliedSearchRegexp": false,
++       "Reading": {
++        "ImageX": 0,
++        "ImageY": 0,
++        "InfoX": 0,
++        "InfoY": 0,
++        "ConditionX": 0,
++        "ConditionY": 0,
++        "History": {
++         "Row": 0,
++         "Offset": 0,
++         "Following": false
++        },
++        "Files": {
++         "Row": 0,
++         "Offset": 0,
++         "Following": false
++        },
++        "Blame": {
++         "Row": 0,
++         "Offset": 0,
++         "Following": false
++        },
++        "Matches": {
++         "Row": 0,
++         "Offset": 0,
++         "Following": false
++        },
++        "GraphX": 0,
++        "HistoryCursor": "f42352744778dcc50451571f2f51200569025cc4",
++        "Code": {
++         "Selections": null,
++         "FindScope": null,
++         "X": 0,
++         "Y": 0,
++         "AnchorLine": 0,
++         "AnchorOffset": 0,
++         "Folds": null,
++         "FindOpen": false,
++         "ReplaceOpen": false,
++         "CaseSensitive": false,
++         "WholeWord": false,
++         "Regex": false,
++         "InSelection": false,
++         "Find": "",
++         "Replace": "",
++         "GoToOpen": false,
++         "GoToText": ""
++        },
++        "Diff": {
++         "Sides": [
++          {
++           "Selections": null,
++           "FindScope": null,
++           "X": 0,
++           "Y": 0,
++           "AnchorLine": 0,
++           "AnchorOffset": 0,
++           "Folds": null,
++           "FindOpen": false,
++           "ReplaceOpen": false,
++           "CaseSensitive": false,
++           "WholeWord": false,
++           "Regex": false,
++           "InSelection": false,
++           "Find": "",
++           "Replace": "",
++           "GoToOpen": false,
++           "GoToText": ""
++          },
++          {
++           "Selections": null,
++           "FindScope": null,
++           "X": 0,
++           "Y": 0,
++           "AnchorLine": 0,
++           "AnchorOffset": 0,
++           "Folds": null,
++           "FindOpen": false,
++           "ReplaceOpen": false,
++           "CaseSensitive": false,
++           "WholeWord": false,
++           "Regex": false,
++           "InSelection": false,
++           "Find": "",
++           "Replace": "",
++           "GoToOpen": false,
++           "GoToText": ""
++          }
++         ],
++         "Y": 0,
++         "OldActive": false,
++         "Revealed": null,
++         "Selected": {
++          "Side": 0,
++          "Start": 0,
++          "End": 0
++         },
++         "HasSelection": false,
++         "ExpandUnchanged": false
++        },
++        "MarkdownX": 0,
++        "MarkdownY": 0,
++        "TOCOpen": false,
++        "TOCFilter": "",
++        "SearchX": 0,
++        "SearchY": 0,
++        "MatchSelected": null,
++        "MatchRow": -1,
++        "MatchTarget": null,
++        "MatchSelectedTargets": null,
++        "Zoom": 1
++       },
++       "PageID": "ID29",
++       "ArtifactKind": "",
++       "SearchSubset": null,
++       "SearchRegexp": false,
++       "DiffContext": "",
++       "Notice": "",
++       "SearchKind": "提交",
++       "SearchText": "",
++       "Selected": [
++        "f42352744778dcc50451571f2f51200569025cc4"
++       ],
++       "OpenDirs": null,
++       "TopCommit": "f42352744778dcc50451571f2f51200569025cc4",
++       "Path": "REPO",
++       "Title": "历史",
++       "Kind": "history",
++       "Query": {
++        "Filters": null,
++        "Order": "",
++        "Tips": [
++         "f42352744778dcc50451571f2f51200569025cc4",
++         "89706ef26d2b9dfa630f96e6744fe679f730f732",
++         "ecdd04d6d321843172698473705c825addfb0d82"
++        ],
++        "Exact": null,
++        "Skip": 0,
++        "Limit": 200,
++        "Text": "",
++        "Kind": "提交",
++        "Path": "",
++        "Since": "",
++        "Until": "",
++        "Follow": false,
++        "Regexp": false
++       },
++       "Commit": "f42352744778dcc50451571f2f51200569025cc4",
++       "Comparison": {
++        "Old": "acfb4ddf660510f951447b47a3996d5bf59204ab",
++        "New": "f42352744778dcc50451571f2f51200569025cc4",
++        "Scope": "",
++        "IgnoreSpace": false
++       },
++       "CurrentPath": "topic.txt",
++       "SourceRev": "f42352744778dcc50451571f2f51200569025cc4",
++       "Scope": "",
++       "FileFilter": "",
++       "Mode": 0,
++       "Preview": 0,
++       "Side": 0,
++       "Parent": 0,
++       "StashPart": 0,
++       "BlameRow": -1,
++       "OnlyFile": true,
++       "FullContext": false,
++       "InfoOpen": false,
++       "WholeTree": false,
++       "FlatFiles": false,
++       "FilesHidden": false,
++       "DetailsHidden": false,
++       "TreeCollapsed": false,
++       "Folds": {}
+@ .Sessions[0].Trail
+-     "Index": 1
+@ .Sessions[0].Trail
++     "Index": 2
+@ .Sessions[0]
+-    "Active": 1,
+@ .Sessions[0]
++    "Active": 0,
+
+== todo.list {}
+receipt
+-  "target": {
+-   "lifecycle": {
+-    "operation": "history.main",
+-    "phase": "requested",
+-    "location": "REPO",
+-    "referenceCount": 0,
+-    "worktreeCount": 0,
+-    "stashCount": 0
+-   },
+-   "selectionCount": 0,
+-   "owner": {
+-    "sourceId": "source-ID28",
+-    "repository": "REPO/.git",
+-    "worktree": "REPO",
+-    "pageId": "ID52"
+-   }
+-  },
+-  "receipts": [
+-   {
+-    "executionId": "ID57",
+-    "sequence": 1,
+-    "committedToken": {
+-     "run": "ID3",
+-     "revision": R1
+-    },
+-    "effects": [
+-     {
+-      "kind": "page.activated",
+-      "before": {
+-       "lifecycle": {
+-        "operation": "history.main",
+-        "phase": "reading",
+-        "location": "REPO",
+-        "sourceId": "source-ID28",
+-        "repository": "REPO/.git",
+-        "worktree": "REPO",
+-        "pageId": "ID52",
+-        "pageKind": "todo",
+-        "head": "f42352744778dcc50451571f2f51200569025cc4",
+-        "referenceCount": 3,
+-        "worktreeCount": 1,
+-        "stashCount": 1
+-       },
+-       "selectionCount": 0,
+-       "owner": {
+-        "sourceId": "source-ID28",
+-        "repository": "REPO/.git",
+-        "worktree": "REPO",
+-        "pageId": "ID52"
+-       }
+-      },
+-      "after": {
+-       "lifecycle": {
+-        "operation": "history.main",
+-        "phase": "activated",
+-        "location": "REPO",
+-        "sourceId": "source-ID28",
+-        "repository": "REPO/.git",
+-        "worktree": "REPO",
+-        "pageId": "ID29",
+-        "pageKind": "history",
+-        "head": "f42352744778dcc50451571f2f51200569025cc4",
+-        "revision": "f42352744778dcc50451571f2f51200569025cc4",
+-        "path": "topic.txt",
+-        "referenceCount": 3,
+-        "worktreeCount": 1,
+-        "stashCount": 1
+-       },
+-       "selectionCount": 0,
+-       "owner": {
+-        "sourceId": "source-ID28",
+-        "repository": "REPO/.git",
+-        "worktree": "REPO",
+-        "pageId": "ID52"
+-       }
+-      }
+-     }
+-    ]
+-   }
+-  ],
+-  "committedToken": {
+-   "run": "ID3",
+-   "revision": R1
+-  },
+@ .originContext
+-   "pageId": "ID52"
+@ .originContext
++   "pageId": "ID29"
+-  "requestId": "ID57",
+-  "commandId": "history.main",
++  "requestId": "ID58",
++  "commandId": "todo.list",
+@ .before
+-   "revision": R2
+@ .before
++   "revision": R1
+@ .after
+-   "revision": later
+@ .after
++   "revision": R1
+-  "actionId": "ID46-10"
++  "data": {
++   "items": [
++    {
++     "ID": "ID45",
++     "Space": "entry-ID28",
++     "Title": "Write it all down",
++     "Body": "",
++     "Status": "done",
++     "publicNumber": 1,
++     "ThreadIDs": null,
++     "Anchor": {
++      "kind": "repo"
++     },
++     "Actor": {
++      "id": "local-user",
++      "name": "你",
++      "kind": "user"
++     },
++     "Revision": 5,
++     "Created": TIME,
++     "Updated": TIME,
++     "Archived": false,
++     "ChangeRevision": 5
++    }
++   ],
++   "nextCursor": "",
++   "revision": 7
++  }
+state
+saved
+
+== thread.create {"kind":"commit","oid":"<repo.head>","body":"A remark"}
+receipt
++  "target": {
++   "selectionCount": 0,
++   "revision": "7",
++   "owner": {
++    "sourceId": "source-ID28",
++    "repository": "REPO/.git",
++    "worktree": "REPO",
++    "pageId": "ID29"
++   },
++   "path": "entry-ID28"
++  },
++  "receipts": [
++   {
++    "executionId": "ID59",
++    "sequence": 1,
++    "committedToken": {
++     "run": "ID3",
++     "revision": R1
++    },
++    "effects": [
++     {
++      "kind": "collaboration.applied",
++      "before": {
++       "selectionCount": 0,
++       "revision": "7",
++       "owner": {
++        "sourceId": "source-ID28",
++        "repository": "REPO/.git",
++        "worktree": "REPO",
++        "pageId": "ID29"
++       },
++       "path": "entry-ID28"
++      },
++      "after": {
++       "selectionCount": 0,
++       "revision": "8",
++       "owner": {
++        "sourceId": "source-ID28",
++        "repository": "REPO/.git",
++        "worktree": "REPO",
++        "pageId": "ID29"
++       },
++       "commits": [
++        "ID60"
++       ],
++       "path": "entry-ID28"
++      }
++     }
++    ]
++   }
++  ],
++  "committedToken": {
++   "run": "ID3",
++   "revision": R1
++  },
+-  "requestId": "ID58",
+-  "commandId": "todo.list",
++  "requestId": "ID59",
++  "commandId": "thread.create",
+@ .before
+-   "revision": R1
+@ .before
++   "revision": R2
+@ .after
+-   "revision": R1
+@ .after
++   "revision": later
++  "actionId": "ID46-11",
+@ .data
+-   "items": [
+-    {
+-     "ID": "ID45",
+-     "Space": "entry-ID28",
+-     "Title": "Write it all down",
+-     "Body": "",
+-     "Status": "done",
+-     "publicNumber": 1,
+-     "ThreadIDs": null,
+-     "Anchor": {
+-      "kind": "repo"
+-     },
+-     "Actor": {
+-      "id": "local-user",
+-      "name": "你",
+-      "kind": "user"
+-     },
+-     "Revision": 5,
+-     "Created": TIME,
+-     "Updated": TIME,
+-     "Archived": false,
+-     "ChangeRevision": 5
+-    }
+-   ],
+-   "nextCursor": "",
+-   "revision": 7
+@ .data
++   "id": "ID60",
++   "revision": 1,
++   "kind": "thread"
+state
+@ .collaboration
+-   "revision": 7,
+-   "threadCount": 0,
+@ .collaboration
++   "revision": 8,
++   "threadCount": 1,
+@ .operations
+-   "token": "operations:ID3:0:ID8:60:ID9:ID10",
+@ .operations
++   "token": "operations:ID3:0:ID8:66:ID9:ID10",
+@ .operations
+-   "retainedCount": 10,
+@ .operations
++   "retainedCount": 11,
+saved
+
+== thread.list {}
+receipt
+-  "target": {
+-   "selectionCount": 0,
+-   "revision": "7",
+-   "owner": {
+-    "sourceId": "source-ID28",
+-    "repository": "REPO/.git",
+-    "worktree": "REPO",
+-    "pageId": "ID29"
+-   },
+-   "path": "entry-ID28"
+-  },
+-  "receipts": [
+-   {
+-    "executionId": "ID59",
+-    "sequence": 1,
+-    "committedToken": {
+-     "run": "ID3",
+-     "revision": R1
+-    },
+-    "effects": [
+-     {
+-      "kind": "collaboration.applied",
+-      "before": {
+-       "selectionCount": 0,
+-       "revision": "7",
+-       "owner": {
+-        "sourceId": "source-ID28",
+-        "repository": "REPO/.git",
+-        "worktree": "REPO",
+-        "pageId": "ID29"
+-       },
+-       "path": "entry-ID28"
+-      },
+-      "after": {
+-       "selectionCount": 0,
+-       "revision": "8",
+-       "owner": {
+-        "sourceId": "source-ID28",
+-        "repository": "REPO/.git",
+-        "worktree": "REPO",
+-        "pageId": "ID29"
+-       },
+-       "commits": [
+-        "ID60"
+-       ],
+-       "path": "entry-ID28"
+-      }
+-     }
+-    ]
+-   }
+-  ],
+-  "committedToken": {
+-   "run": "ID3",
+-   "revision": R1
+-  },
+-  "requestId": "ID59",
+-  "commandId": "thread.create",
++  "requestId": "ID61",
++  "commandId": "thread.list",
+@ .before
+-   "revision": R2
+@ .before
++   "revision": R1
+@ .after
+-   "revision": later
+@ .after
++   "revision": R1
+-  "actionId": "ID46-11",
+@ .data
+-   "id": "ID60",
+-   "revision": 1,
+-   "kind": "thread"
+@ .data
++   "items": [
++    {
++     "ID": "ID60",
++     "Space": "entry-ID28",
++     "publicNumber": 3,
++     "Root": "ID62",
++     "Anchor": {
++      "kind": "commit",
++      "oid": "f42352744778dcc50451571f2f51200569025cc4"
++     },
++     "Resolved": false,
++     "TodoIDs": null,
++     "Revision": 1,
++     "Created": TIME,
++     "ChangeRevision": 8
++    }
++   ],
++   "nextCursor": "",
++   "revision": 8
+state
+saved
+
+== settings.open {"target":"drafts"}
+receipt
++  "target": {
++   "auxiliary": {
++    "mode": "drafts",
++    "panel": "settings",
++    "visible": true,
++    "key": "ID63",
++    "settingsSession": 1
++   },
++   "selectionCount": 0,
++   "owner": {}
++  },
++  "receipts": [
++   {
++    "executionId": "ID64",
++    "sequence": 1,
++    "committedToken": {
++     "run": "ID3",
++     "revision": R1
++    },
++    "effects": [
++     {
++      "kind": "panel.opened",
++      "before": {
++       "auxiliary": {
++        "panel": "settings",
++        "visible": false,
++        "key": "ID15"
++       },
++       "selectionCount": 0,
++       "owner": {}
++      },
++      "after": {
++       "auxiliary": {
++        "mode": "drafts",
++        "panel": "settings",
++        "visible": true,
++        "key": "ID63",
++        "settingsSession": 1
++       },
++       "selectionCount": 0,
++       "owner": {}
++      }
++     }
++    ]
++   },
++   {
++    "executionId": "ID64",
++    "sequence": 2,
++    "committedToken": {
++     "run": "ID3",
++     "revision": R2
++    },
++    "effects": [
++     {
++      "kind": "titlebar.usage.saved",
++      "before": {
++       "toolbarUse": {
++        "commandId": "settings.open",
++        "count": 0,
++        "last": 0,
++        "key": "ID20"
++       },
++       "selectionCount": 0,
++       "owner": {}
++      },
++      "after": {
++       "toolbarUse": {
++        "commandId": "settings.open",
++        "count": 1,
++        "last": 1,
++        "key": "ID65"
++       },
++       "selectionCount": 0,
++       "owner": {}
++      }
++     }
++    ]
++   }
++  ],
++  "committedToken": {
++   "run": "ID3",
++   "revision": R2
++  },
+-  "requestId": "ID61",
+-  "commandId": "thread.list",
++  "requestId": "ID64",
++  "commandId": "settings.open",
+@ .before
+-   "revision": R1
+@ .before
++   "revision": R3
+@ .after
+-   "revision": R1
+@ .after
++   "revision": later
+-  "data": {
+-   "items": [
+-    {
+-     "ID": "ID60",
+-     "Space": "entry-ID28",
+-     "publicNumber": 3,
+-     "Root": "ID62",
+-     "Anchor": {
+-      "kind": "commit",
+-      "oid": "f42352744778dcc50451571f2f51200569025cc4"
+-     },
+-     "Resolved": false,
+-     "TodoIDs": null,
+-     "Revision": 1,
+-     "Created": TIME,
+-     "ChangeRevision": 8
+-    }
+-   ],
+-   "nextCursor": "",
+-   "revision": 8
+-  }
++  "actionId": "ID46-12"
+state
+@ .operations
+-   "token": "operations:ID3:0:ID8:66:ID9:ID10",
+@ .operations
++   "token": "operations:ID3:0:ID8:73:ID9:ID10",
+@ .operations
+-   "retainedCount": 11,
+@ .operations
++   "retainedCount": 12,
++  "managementRepository": "entry-ID28",
++  "managementSection": "drafts",
+@ .settingsForm
+-   "token": "settings:ID3:0:general:ID15:0",
+-   "key": "ID15",
+@ .settingsForm
++   "token": "settings:ID3:1:general:ID63:0",
++   "key": "ID63",
++  },
++  "settingsNumbers": {
++   "fontSize": {
++    "text": "13",
++    "valid": true
++   },
++   "graphLaneSpacing": {
++    "text": "24",
++    "valid": true
++   },
++   "hashLength": {
++    "text": "9",
++    "valid": true
++   },
++   "logFiles": {
++    "text": "3",
++    "valid": true
++   },
++   "tabWidth": {
++    "text": "4",
++    "valid": true
++   }
++  "settingsSession": 1,
+@ .focus.targets[0]
+-     "shortcut": "⌘1"
+@ .focus.targets[0]
++     "shortcut": "⌘1",
++     "disabledReason": "请先关闭当前面板"
+@ .focus.targets[1]
+-     "shortcut": "⌘2"
+@ .focus.targets[1]
++     "shortcut": "⌘2",
++     "disabledReason": "请先关闭当前面板"
+@ .focus.targets[2]
+-     "shortcut": "⌘3"
+@ .focus.targets[2]
++     "shortcut": "⌘3",
++     "disabledReason": "请先关闭当前面板"
+@ .focus.targets[3]
+-     "shortcut": "⌘4"
+@ .focus.targets[3]
++     "shortcut": "⌘4",
++     "disabledReason": "请先关闭当前面板"
+@ .focus.targets[4]
+-     "shortcut": "⌘F"
+@ .focus.targets[4]
++     "shortcut": "⌘F",
++     "disabledReason": "请先关闭当前面板"
+@ .focus.targets[5]
+-     "shortcut": "⌘⇧F"
+@ .focus.targets[5]
++     "shortcut": "⌘⇧F",
++     "disabledReason": "请先关闭当前面板"
+@ .focus.targets[6]
+-     "label": "侧边栏过滤"
+@ .focus.targets[6]
++     "label": "侧边栏过滤",
++     "disabledReason": "请先关闭当前面板"
+@ .focus.targets[7]
+-     "disabledReason": "请先打开 Blame 页面"
+@ .focus.targets[7]
++     "disabledReason": "请先关闭当前面板"
+@ .focus.targets[8]
+-     "disabledReason": "请先打开代码搜索结果"
+@ .focus.targets[8]
++     "disabledReason": "请先关闭当前面板"
+@ .focus.targets[9]
+-     "disabledReason": "请先打开代码搜索结果"
+@ .focus.targets[9]
++     "disabledReason": "请先关闭当前面板"
+@ .focus.targets[10]
+-     "disabledReason": "请先打开代码搜索结果"
+@ .focus.targets[10]
++     "disabledReason": "请先关闭当前面板"
+@ .layout
+-   "toolbarRecentActions": [],
+@ .layout
++   "toolbarRecentActions": [
++    {
++     "commandId": "settings.open",
++     "recent": true
++    }
++   ],
+@ .layout.toolbarCandidates[2]
+-     "recent": false
+@ .layout.toolbarCandidates[2]
++     "recent": true
+@ .panels
+-   "settings": false,
+@ .panels
++   "settings": true,
+@ .inputDrafts
++   "settings": {
++    "localCLIEnabled": false,
++    "cliFeedback": false,
++    "cliUsageRecording": false,
++    "AutomationContentRead": false,
++    "ActivityMotion": true,
++    "AutoUpdateChecks": true,
++    "ToolbarSlots": 3,
++    "GitExecutable": "",
++    "RecordOperations": true,
++    "Diagnostics": {
++     "Level": "info",
++     "Save": true,
++     "CaptureGit": false,
++     "FileMiB": 1,
++     "Files": 3,
++     "Days": 7,
++     "OutputKiB": 64
++    },
++    "Font": "monospace",
++    "FontSize": 13,
++    "TabSize": 4,
++    "DiffContext": "3",
++    "DiffMarkerPosition": "fixed",
++    "ShowWhitespace": false,
++    "Wrap": false,
++    "Layout": 0,
++    "Theme": "",
++    "HoverModifier": "shift",
++    "AvatarSource": "letters",
++    "AvatarShape": "rounded",
++    "HashLength": 9,
++    "GraphLaneSpacing": 24,
++    "Language": "zh-Hans",
++    "HistoryBatch": 200,
++    "AutoHistoryLimit": 100000,
++    "AutoUpdateCheckIntervalHours": 24,
++    "Typefaces": {}
++   },
++   "settingsHistoryLimitText": "100000",
+@ .commands[41]
++    "disabledReason": "请先关闭当前面板",
+@ .commands[82]
+-    "disabledReason": "没有可重试的失败查询",
+@ .commands[82]
++    "disabledReason": "请先关闭当前面板",
+@ .commands[89]
+-    "disabledReason": "请先打开 Blame 页面",
+@ .commands[89]
++    "disabledReason": "请先关闭当前面板",
+@ .commands[90]
+-    "disabledReason": "请先打开 Blame 页面",
+@ .commands[90]
++    "disabledReason": "请先关闭当前面板",
+@ .commands[91]
+-    "disabledReason": "请先打开 Blame 页面",
+@ .commands[91]
++    "disabledReason": "请先关闭当前面板",
+@ .commands[92]
+-    "disabledReason": "请先打开代码搜索结果",
+@ .commands[92]
++    "disabledReason": "请先关闭当前面板",
+@ .commands[93]
+-    "disabledReason": "请先执行历史搜索",
+@ .commands[93]
++    "disabledReason": "请先关闭当前面板",
+@ .commands[94]
++    "disabledReason": "请先关闭当前面板",
+@ .commands[138]
+-    "disabledReason": "请先打开设置",
+@ .commands[214]
++    "disabledReason": "请先关闭当前面板",
+@ .commands[215]
++    "disabledReason": "请先关闭当前面板",
+@ .commands[216]
++    "disabledReason": "请先关闭当前面板",
+@ .commands[217]
++    "disabledReason": "请先关闭当前面板",
+@ .commands[218]
++    "disabledReason": "请先关闭当前面板",
+@ .commands[219]
++    "disabledReason": "请先关闭当前面板",
+saved
+@ .Panels
+-   "Numbers": null,
+@ .Panels
++   "Numbers": {
++    "Tab 宽度": {
++     "Valid": true,
++     "Draft": "4",
++     "Initialized": true,
++     "Anchor": 0,
++     "Caret": 0,
++     "Focused": false
++    },
++    "font-size": {
++     "Valid": true,
++     "Draft": "13",
++     "Initialized": true,
++     "Anchor": 0,
++     "Caret": 0,
++     "Focused": false
++    },
++    "graph-lane-spacing": {
++     "Valid": true,
++     "Draft": "24",
++     "Initialized": true,
++     "Anchor": 0,
++     "Caret": 0,
++     "Focused": false
++    },
++    "保留文件数": {
++     "Valid": true,
++     "Draft": "3",
++     "Initialized": true,
++     "Anchor": 0,
++     "Caret": 0,
++     "Focused": false
++    },
++    "短 hash 长度": {
++     "Valid": true,
++     "Draft": "9",
++     "Initialized": true,
++     "Anchor": 0,
++     "Caret": 0,
++     "Focused": false
++    }
++   },
+@ .Panels
+-   "Settings": false,
+@ .Panels
++   "Settings": true,
+@ .Panels.SettingsDraft
+-    "AutomationContentRead": null,
+-    "ActivityMotion": null,
+-    "ToolbarSlots": null,
+@ .Panels.SettingsDraft
++    "localCLIEnabled": false,
++    "cliFeedback": false,
++    "cliUsageRecording": false,
++    "AutomationContentRead": false,
++    "ActivityMotion": true,
++    "AutoUpdateChecks": true,
++    "ToolbarSlots": 3,
+@ .Panels.SettingsDraft
+-    "RecordOperations": false,
+@ .Panels.SettingsDraft
++    "RecordOperations": true,
+@ .Panels.SettingsDraft.Diagnostics
+-     "Level": "",
+-     "Save": false,
+@ .Panels.SettingsDraft.Diagnostics
++     "Level": "info",
++     "Save": true,
+@ .Panels.SettingsDraft.Diagnostics
+-     "FileMiB": 0,
+-     "Files": 0,
+-     "Days": 0,
+-     "OutputKiB": 0
+@ .Panels.SettingsDraft.Diagnostics
++     "FileMiB": 1,
++     "Files": 3,
++     "Days": 7,
++     "OutputKiB": 64
+@ .Panels.SettingsDraft
+-    "Font": "",
+-    "FontSize": 0,
+-    "TabSize": 0,
+-    "DiffContext": "",
+@ .Panels.SettingsDraft
++    "Font": "monospace",
++    "FontSize": 13,
++    "TabSize": 4,
++    "DiffContext": "3",
++    "DiffMarkerPosition": "fixed",
++    "ListHoverDisabled": [],
+@ .Panels.SettingsDraft
+-    "HoverModifier": "",
+-    "HashLength": 0,
+-    "Language": "",
+-    "HistoryBatch": 0,
+-    "AutoHistoryLimit": 0
+@ .Panels.SettingsDraft
++    "HoverModifier": "shift",
++    "AvatarSource": "letters",
++    "AvatarShape": "rounded",
++    "HashLength": 9,
++    "Language": "zh-Hans",
++    "HistoryBatch": 200,
++    "AutoHistoryLimit": 100000,
++    "GraphLaneSpacing": 24,
++    "AutoUpdateCheckIntervalHours": 24,
++    "Typefaces": {}
+@ .Panels
+-   "AutoLimitText": "",
+@ .Panels
++   "AutoLimitText": "100000",
+
+== collaboration.management {"kind":"drafts"}
+receipt
+@ .target
+-   "auxiliary": {
+-    "mode": "drafts",
+-    "panel": "settings",
+-    "visible": true,
+-    "key": "ID63",
+-    "settingsSession": 1
+-   },
+@ .target
+-   "owner": {}
+@ .target
++   "revision": "8",
++   "owner": {},
++   "path": "source-ID28"
+@ .receipts[0]
+-    "executionId": "ID64",
+@ .receipts[0]
++    "executionId": "ID66",
+@ .receipts[0].effects[0]
+-      "kind": "panel.opened",
+-      "before": {
+-       "auxiliary": {
+-        "panel": "settings",
+-        "visible": false,
+-        "key": "ID15"
+-       },
+-       "selectionCount": 0,
+-       "owner": {}
+-      },
+-      "after": {
+-       "auxiliary": {
+-        "mode": "drafts",
+-        "panel": "settings",
+-        "visible": true,
+-        "key": "ID63",
+-        "settingsSession": 1
+-       },
+-       "selectionCount": 0,
+-       "owner": {}
+-      }
+-     }
+-    ]
+-   },
+-   {
+-    "executionId": "ID64",
+-    "sequence": 2,
+-    "committedToken": {
+-     "run": "ID3",
+-     "revision": R2
+-    },
+-    "effects": [
+-     {
+-      "kind": "titlebar.usage.saved",
+@ .receipts[0].effects[0]
++      "kind": "collaboration.applied",
+@ .receipts[1].effects[0].before
+-       "toolbarUse": {
+-        "commandId": "settings.open",
+-        "count": 0,
+-        "last": 0,
+-        "key": "ID20"
+-       },
+@ .receipts[1].effects[0].before
+-       "owner": {}
+@ .receipts[0].effects[0].before
++       "revision": "8",
++       "owner": {},
++       "path": "source-ID28"
+@ .receipts[1].effects[0].after
+-       "toolbarUse": {
+-        "commandId": "settings.open",
+-        "count": 1,
+-        "last": 1,
+-        "key": "ID65"
+-       },
+@ .receipts[1].effects[0].after
+-       "owner": {}
+@ .receipts[0].effects[0].after
++       "revision": "8",
++       "owner": {},
++       "path": "source-ID28"
+@ .committedToken
+-   "revision": R2
+@ .committedToken
++   "revision": R1
+-  "requestId": "ID64",
+-  "commandId": "settings.open",
++  "requestId": "ID66",
++  "commandId": "collaboration.management",
+@ .before
+-   "revision": R3
+@ .before
++   "revision": R2
+-  "actionId": "ID46-12"
++  "actionId": "ID46-13",
++  "data": {
++   "id": "",
++   "revision": 0,
++   "kind": ""
++  }
+state
+@ .operations
+-   "token": "operations:ID3:0:ID8:73:ID9:ID10",
+@ .operations
++   "token": "operations:ID3:0:ID8:79:ID9:ID10",
+@ .operations
+-   "retainedCount": 12,
+@ .operations
++   "retainedCount": 13,
+-  "managementRepository": "entry-ID28",
+saved
+
+== restart
+state
+@ .restart
+-   "token": "restart:ID20x0:ID3:ID4",
+@ .restart
++   "token": "restart:ID20x0:ID67:ID68",
+@ .readers[0]
+-    "token": "ID6",
+@ .readers[0]
++    "token": "ID69",
+@ .readers[1]
+-    "token": "ID7",
+@ .readers[1]
++    "token": "ID70",
+@ .automation
+-   "runId": "ID3",
+@ .automation
++   "runId": "ID67",
+@ .operations
+-   "token": "operations:ID3:0:ID8:79:ID9:ID10",
+@ .operations
++   "token": "operations:ID67:1:ID71:0:ID9:ID10",
+@ .operations
+-   "retainedCount": 13,
+@ .operations
++   "retainedCount": 0,
+@ .draftForms.catalog
+-    "token": "draft:ID3:catalog:new:ID11",
+@ .draftForms.catalog
++    "token": "draft:ID67:catalog:new:ID11",
+@ .draftForms.profile
+-    "token": "draft:ID3:profile:execution/new:ID12",
+@ .draftForms.profile
++    "token": "draft:ID67:profile:execution/new:ID12",
+@ .draftForms.repository
+-    "token": "draft:ID3:repository:local:ID10",
+@ .draftForms.repository
++    "token": "draft:ID67:repository:local:ID10",
+@ .draftForms.ssh
+-    "token": "draft:ID3:ssh:ssh:ID13",
+@ .draftForms.ssh
++    "token": "draft:ID67:ssh:ssh:ID13",
+@ .draftForms.theme
+-    "token": "draft:ID3:theme::ID14:0",
+-    "key": "ID14",
+@ .draftForms.theme
++    "token": "draft:ID67:theme::ID72:0",
++    "key": "ID72",
+-  "managementSection": "drafts",
++  "managementSection": "settings",
+@ .settingsForm
+-   "token": "settings:ID3:1:general:ID63:0",
+@ .settingsForm
++   "token": "settings:ID67:0:general:ID63:0",
+@ .navigator
+-   "token": "navigator:ID3:0:2:84:ID16",
+@ .navigator
++   "token": "navigator:ID67:1:137:136:ID73",
+@ .commandForm
+-   "token": "form:ID3:0:ID17",
+@ .commandForm
++   "token": "form:ID67:0:ID17",
+@ .commandLibrary
+-   "token": "library:ID3:ID19:0:0:0:ID20:ID21",
+@ .commandLibrary
++   "token": "library:ID67:ID74:1:1:1:ID20:ID75",
+@ .notifications
+-   "historyToken": "ID3:0"
+@ .notifications
++   "historyToken": "ID67:1"
+-  "settingsSession": 1,
+@ .versionFiles
+-   "token": "version-files:ID3:0:ID22",
+@ .versionFiles
++   "token": "version-files:ID67:1:ID76",
+@ .versionFiles
+-   "kind": "",
+@ .versionFiles
++   "kind": "history",
+@ .diagnostics
+-   "readCancelToken": "log-read:ID3:ID23",
+-   "exportCancelToken": "log-export:ID3:ID24",
+@ .diagnostics
++   "readCancelToken": "log-read:ID67:ID77",
++   "exportCancelToken": "log-export:ID67:ID24",
+@ .diagnostics
+-   "token": "log-console:ID3:ID25",
+@ .diagnostics
++   "token": "log-console:ID67:ID78",
+@ .updates
+-   "token": "updates:ID3:ID26",
+@ .updates
++   "token": "updates:ID67:ID26",
+@ .catalog
+-   "token": "catalog-panel:ID27",
+@ .catalog
++   "token": "catalog-panel:ID79",
+@ .token
+-   "run": "ID3",
+@ .token
++   "run": "ID67",
+@ .repositories[0]
+-    "sidebarToken": "ID32",
+@ .repositories[0]
++    "sidebarToken": "ID80",
+@ .repositories[0].undo
+-     "token": "ID34"
+@ .repositories[0].undo
++     "token": "ID81"
+@ .repositories[0].pages[0].sidebar
+-       "token": "ID32",
+@ .repositories[0].pages[0].sidebar
++       "token": "ID80",
+@ .repositories[0].pages[0].copyTargets[3]
+-        "target": "ID37",
+@ .repositories[0].pages[0].copyTargets[3]
++        "target": "ID82",
+@ .repositories[0].pages[0]
+-      "previewResourceRead": "resource:1",
+@ .repositories[0].pages[0]
++      "previewResourceRead": "resource:2",
+@ .repositories[0].pages[0].graph
+-       "projectionToken": "projection:P1:1",
+@ .repositories[0].pages[0].graph
++       "projectionToken": "projection:P2:1",
+@ .repositories[0].pages[0]
+-      "fileTreeToken": "tree:P1:1:0",
+@ .repositories[0].pages[0]
++      "fileTreeToken": "tree:P2:1:0",
+@ .repositories[0].pages[0].selectionState
+-       "projectionToken": "projection:P1:1",
+-       "selectionToken": "selection:P1:1",
+@ .repositories[0].pages[0].selectionState
++       "projectionToken": "projection:P2:1",
++       "selectionToken": "selection:P2:3",
+@ .repositories[0].pages[0].diff
+-       "projectionToken": "diff:ID41",
+@ .repositories[0].pages[0].diff
++       "projectionToken": "diff:ID83",
+@ .repositories[0].pages[1].sidebar
+-       "token": "ID53",
+@ .repositories[0].pages[1].sidebar
++       "token": "ID84",
+@ .layout
+-   "titlebarToken": "titlebar:ID3:ID42",
+@ .layout
++   "titlebarToken": "titlebar:ID67:ID42",
+@ .jobs[0]
++    "sourceId": "source-ID28",
+@ .jobs[0].executionBinding
+-     "generation": 2,
+@ .jobs[0].executionBinding
++     "generation": 12,
+@ .jobs[0]
+-    "generation": 2,
+@ .jobs[0]
++    "generation": 1,
+@ .jobs[6]
+-    "generation": 0,
+@ .jobs[6]
++    "generation": 1,
+@ .jobs[8]
+-    "generation": 2,
+@ .jobs[8]
++    "generation": 0,
+@ .jobs[9]
+-    "generation": 2,
+@ .jobs[9]
++    "generation": 0,
+@ .jobs[10]
+-    "generation": 4,
+@ .jobs[10]
++    "generation": 0,
+@ .jobs[11]
+-    "generation": 4,
+@ .jobs[11]
++    "generation": 0,
+@ .jobs[12].executionBinding
+-     "generation": 2,
+@ .jobs[12].executionBinding
++     "generation": 12,
+@ .jobs[16]
++    "sourceId": "source-ID28",
+@ .jobs[16].executionBinding
+-     "generation": 2,
+@ .jobs[16].executionBinding
++     "generation": 13,
+@ .jobs[16]
+-    "generation": 1,
+@ .jobs[16]
++    "generation": 2,
+@ .jobs[17]
++    "sourceId": "source-ID28",
+@ .jobs[17].executionBinding
+-     "generation": 2,
+@ .jobs[17].executionBinding
++     "generation": 13,
+@ .jobs[17]
+-    "generation": 5,
+@ .jobs[17]
++    "generation": 4,
+@ .jobs[19]
+-    "generation": 4,
+@ .jobs[19]
++    "generation": 3,
+@ .jobs[20]
+-    "generation": 4,
+@ .jobs[20]
++    "generation": 3,
+saved
+@ .Panels.VersionFiles
+-    "Kind": "",
+@ .Panels.VersionFiles
++    "Kind": "history",
+@ .Panels.ThemeEditor.draft
+-     "colors": null
+@ .Panels.ThemeEditor.draft
++     "colors": {}
+@ .Panels
+-   "NavigatorCategory": "",
+@ .Panels
++   "NavigatorCategory": "全部",

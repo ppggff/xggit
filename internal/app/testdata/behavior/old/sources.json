@@ -1,0 +1,61 @@
+{
+  "managed": true,
+  "version": 2,
+  "revision": 2,
+  "entries": {
+    "entry-fc2ba014cadfb1017726f521910a2936": {
+      "managed": false,
+      "lastOpened": 0,
+      "id": "entry-fc2ba014cadfb1017726f521910a2936",
+      "name": "repo",
+      "favorite": false,
+      "archived": false,
+      "order": 0,
+      "defaultSourceId": "source-fc2ba014cadfb1017726f521910a2936",
+      "sources": {
+        "source-fc2ba014cadfb1017726f521910a2936": {
+          "id": "source-fc2ba014cadfb1017726f521910a2936",
+          "kind": "local-git",
+          "local": {
+            "path": "REPO"
+          },
+          "executionId": "execution-local-default",
+          "canonicalIdentity": "REPO/.git",
+          "targetObserved": true,
+          "worktreeLocations": [
+            "REPO",
+            "REPO"
+          ]
+        }
+      }
+    }
+  },
+  "connections": {},
+  "executions": {
+    "execution-local-default": {
+      "id": "execution-local-default",
+      "name": "Local Git",
+      "backend": "local-git",
+      "adapter": "local"
+    }
+  },
+  "aliases": {
+    "REPO": {
+      "entryId": "entry-fc2ba014cadfb1017726f521910a2936",
+      "sourceId": "source-fc2ba014cadfb1017726f521910a2936"
+    },
+    "REPO/.git": {
+      "entryId": "entry-fc2ba014cadfb1017726f521910a2936",
+      "sourceId": "source-fc2ba014cadfb1017726f521910a2936"
+    },
+    "REPO": {
+      "entryId": "entry-fc2ba014cadfb1017726f521910a2936",
+      "sourceId": "source-fc2ba014cadfb1017726f521910a2936"
+    },
+    "xggit://repo": {
+      "entryId": "entry-fc2ba014cadfb1017726f521910a2936",
+      "sourceId": "source-fc2ba014cadfb1017726f521910a2936"
+    }
+  },
+  "legacyImported": true
+}
