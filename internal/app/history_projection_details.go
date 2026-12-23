@@ -49,14 +49,14 @@ func (a *App) historyDetails(f *historyFrame, c *ui.Context, v *historyview.Valu
 	for _, starred := range []bool{true, false} {
 		for _, record := range records {
 			detail := recordScope(record, c.Locale())
-			if record.Starred != starred || !strings.Contains(strings.ToLower(f.tr(record.Query.Kind)+" "+record.Query.Kind+" "+record.Query.SearchLabel()+" "+detail), strings.ToLower(p.searchRecords.filter)) {
+			if record.Starred != starred || !strings.Contains(strings.ToLower(f.tr(searchKindLabel(record.Query.Kind))+" "+record.Query.Kind+" "+record.Query.SearchLabel()+" "+detail), strings.ToLower(p.searchRecords.filter)) {
 				continue
 			}
 			mode, label := "star", "收藏搜索"
 			if record.Starred {
 				mode, label = "unstar", "取消收藏搜索"
 			}
-			v.RecordsList = append(v.RecordsList, historyview.Record{Key: record.ID, Title: f.tr(record.Query.Kind) + " · " + record.Query.SearchLabel(), Detail: detail, Tooltip: detail, Replay: f.control(f.tr("执行搜索：")+record.Query.SearchLabel(), "", "search.replay", uiCommandArgs{Target: record.ID}, false, false), Star: f.control(f.tr(label), "star", "search.record.manage", uiCommandArgs{Target: record.ID, Mode: mode}, false, record.Starred), Delete: f.control(f.tr("删除搜索记录"), "trash", "search.record.manage", uiCommandArgs{Target: record.ID, Mode: "delete"}, false, false)})
+			v.RecordsList = append(v.RecordsList, historyview.Record{Key: record.ID, Title: f.tr(searchKindLabel(record.Query.Kind)) + " · " + record.Query.SearchLabel(), Detail: detail, Tooltip: detail, Replay: f.control(f.tr("执行搜索：")+record.Query.SearchLabel(), "", "search.replay", uiCommandArgs{Target: record.ID}, false, false), Star: f.control(f.tr(label), "star", "search.record.manage", uiCommandArgs{Target: record.ID, Mode: mode}, false, record.Starred), Delete: f.control(f.tr("删除搜索记录"), "trash", "search.record.manage", uiCommandArgs{Target: record.ID, Mode: "delete"}, false, false)})
 		}
 	}
 	count := 0

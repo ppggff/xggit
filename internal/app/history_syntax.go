@@ -9,6 +9,14 @@ import (
 	"xggit/internal/gitread"
 )
 
+// The catalog entry "组合" names a command sequence.
+func searchKindLabel(kind string) string {
+	if kind == gitread.ExpressionKind {
+		return "组合条件"
+	}
+	return kind
+}
+
 // Only explicit expression syntax opts into tokenization. A normal message,
 // regular expression or file path keeps its original spaces and punctuation.
 func historyAlias(kind string) string {

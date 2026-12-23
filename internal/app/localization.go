@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/egoist/mygo/ui"
+	"xggit/internal/gitread"
 )
 
 // Catalog keys are UI text only. Repository content and persisted navigation
@@ -102,6 +103,6 @@ var pageTitlePrefixes = map[string]map[string]string{
 	"working":  {"未提交": "未提交", "Uncommitted": "未提交"},
 	"compare":  {"文件": "文件", "比较": "比较", "Submodule": "子模块", "File": "文件", "Compare": "比较", "子模块": "子模块"},
 	"search":   {"搜索": "代码搜索", "Search": "代码搜索", "代码搜索": "代码搜索", "Code search": "代码搜索", "结果选集": "结果选集"},
-	"revision": {"筛选外": "筛选外", "作者": "作者", "提交者": "提交者", "提交": "提交", "提交信息": "提交信息", "代码变更": "代码变更", "结果选集": "结果选集"},
+	"revision": {"筛选外": "筛选外", "作者": "作者", "提交者": "提交者", "提交": "提交", "提交信息": "提交信息", "代码变更": "代码变更", "组合": searchKindLabel(gitread.ExpressionKind), "结果选集": "结果选集"},
 	"artifact": {"提交 Patch": "提交 Patch", "Commit Patch": "提交 Patch"},
 }

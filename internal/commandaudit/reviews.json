@@ -7368,8 +7368,8 @@
     },
     "internal/app/history_projection_details.go:*App.historyDetails": {
       "kind": "execution",
-      "digest": "6a2445e16159dde1797a5c145b113b677eea7239f2a8554983061f3adadf9ec1",
-      "reason": "组合查询逐项投影编辑与移除命令，历史记录展示可读条件组，保留引用与日期原菜单。移除菜单复用本次条件投影及其禁用状态，不重新解析条件。 引用范围不再作为条件显示，改为范围菜单，定位、复制和移除仍用原命令与目标。全部清除提交 history.filters.clear。 2026-12-23：正在替换的条件和清除按钮从 draft 判断，提交的命令不变。"
+      "digest": "6cb25d505a4e48e345b0fe3c87d41611c9828e26e1f6c7622617b1dde4351540",
+      "reason": "组合查询逐项投影编辑与移除命令，历史记录展示可读条件组，保留引用与日期原菜单。移除菜单复用本次条件投影及其禁用状态，不重新解析条件。 引用范围不再作为条件显示，改为范围菜单，定位、复制和移除仍用原命令与目标。全部清除提交 history.filters.clear。 2026-12-23：正在替换的条件和清除按钮从 draft 判断，提交的命令不变。 2026-12-24：搜索记录的标题和过滤文字把组合类别显示为「组合条件」，重放、收藏和删除仍提交记录 ID。"
     },
     "internal/app/history_projection_details.go:*App.historyBadgeValues": {
       "digest": "0c4e86ccefd2868f4596aaca2fb7125d271ddaf45f6132361f784b57289752b9",
@@ -9468,8 +9468,8 @@
     },
     "internal/app/search_projection.go:*App.projectSearch": {
       "kind": "execution",
-      "digest": "e2f14fdbafa1ec9d651a4d75a275f5712c497ee55a69398d7ba249df148faca2",
-      "reason": "预览行号取实际显示的命中，清除数量取仓库记录。列宽、选择和查询仍由已有命令维护。 在结果文档发布时按路径区分同名文件；分别投影草稿、失败请求及已用查询。空态聚焦和搜索记录沿 ui.focus 与原面板命令，不发起查询。 2026-12-23：禁用条件仍为身份读取中或已停下，只改查询写法。 2026-12-23：输入框、正则和重试文案从 draft 取，结果与命中仍来自已生效搜索。"
+      "digest": "192fa63e116b0d6602ac0f2eff3f2639ece2c85fce1c7a2af59c7d94f6b73b47",
+      "reason": "预览行号取实际显示的命中，清除数量取仓库记录。列宽、选择和查询仍由已有命令维护。 在结果文档发布时按路径区分同名文件；分别投影草稿、失败请求及已用查询。空态聚焦和搜索记录沿 ui.focus 与原面板命令，不发起查询。 2026-12-23：禁用条件仍为身份读取中或已停下，只改查询写法。 2026-12-23：输入框、正则和重试文案从 draft 取，结果与命中仍来自已生效搜索。 2026-12-24：搜索记录显示可读条件，不再显示内部编码；过滤匹配同一文字，重放、收藏和删除仍提交记录 ID。"
     },
     "internal/app/search_read_result.go:*App.search": {
       "kind": "execution",

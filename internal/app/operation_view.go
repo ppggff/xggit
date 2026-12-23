@@ -123,7 +123,11 @@ func operationSummary(data json.RawMessage, locale string) string {
 			lines = append(lines, v.CurrentPath)
 		}
 		if v.Query.Text != "" {
-			lines = append(lines, v.Query.Kind+": "+v.Query.Text)
+			label := v.Query.SearchLabel()
+			if label == "" {
+				label = "…" // a combined condition cut short when it was recorded
+			}
+			lines = append(lines, localize(locale, searchKindLabel(v.Query.Kind))+": "+label)
 		}
 		for _, f := range v.Query.Filters {
 			lines = append(lines, historyFilterLabel(f, locale))
