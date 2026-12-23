@@ -7,7 +7,7 @@ import (
 )
 
 func taskOwnershipSource(r *Report, rel string, file *ast.File) {
-	if !strings.HasPrefix(rel, "internal/app/") {
+	if !application(rel) {
 		return
 	}
 	calls := map[*ast.SelectorExpr]*ast.CallExpr{}

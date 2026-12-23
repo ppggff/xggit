@@ -46,7 +46,30 @@ func exampleCommandDefinitions() []definition {
 
 func writeSource(t *testing.T, root, name, source string) {
 	t.Helper()
-	path := filepath.Join(root, "internal/app", name)
+	if path := samplePath(name); path != "internal/app/"+name {
+		writeFile(t, filepath.Join(root, "internal/app", name), "package app\n")
+		writeFile(t, filepath.Join(root, path), source)
+		return
+	}
+	writeFile(t, filepath.Join(root, "internal/app", name), source)
+}
+
+func samplePath(name string) string {
+	if dir := os.Getenv(movedSources); dir != "" && !hostFile(name) {
+		return dir + "/" + name
+	}
+	return "internal/app/" + name
+}
+
+// hostFile reports whether a sample stands for a real file. Rules about that
+// file name it, and change together with its place.
+func hostFile(name string) bool {
+	_, err := os.Stat(filepath.Join("../app", name))
+	return err == nil || strings.HasPrefix(name, "../")
+}
+
+func writeFile(t *testing.T, path, source string) {
+	t.Helper()
 	if err := os.MkdirAll(filepath.Dir(path), 0755); err != nil {
 		t.Fatal(err)
 	}

@@ -83,7 +83,7 @@ flowchart LR
 
 CLI 请求先由 `automation` 校验，再由 `App.queryAutomation` 分发。读取可变状态的部分切回 UI 线程，Git 读取使用独立的查询快照。
 
-当前全部命令见自动生成的[命令合同](command-contracts.md)。入口、分派和写入位置由 `internal/commandaudit` 检查，人工审查的原因保存在 `reviews.json`。
+当前全部命令见自动生成的[命令合同](command-contracts.md)。入口、分派和写入位置由 `internal/commandaudit` 检查，人工审查的原因保存在 `reviews.json`。规则适用于 `app`、`internal/cmdkernel` 和 `internal/feature/` 下的功能包，范围由 `appsource.Owns` 决定。
 
 ## 状态归属
 

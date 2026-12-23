@@ -14,10 +14,13 @@ import (
 	"go/token"
 	"io"
 	"os"
+	"path"
 	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
+
+	"xggit/internal/appsource"
 )
 
 type Function struct {
@@ -244,6 +247,25 @@ func rendered(fset *token.FileSet, n ast.Node) string {
 	return b.String()
 }
 
+// FunctionName is the function part of a review key.
+func FunctionName(fset *token.FileSet, fn *ast.FuncDecl) string {
+	if fn.Recv == nil {
+		return fn.Name.Name
+	}
+	return rendered(fset, fn.Recv.List[0].Type) + "." + fn.Name.Name
+}
+
+// Digest identifies the reviewed text of a function. Positional whitespace is
+// stripped by a second parse: moving a function must not require re-approval.
+func Digest(fset *token.FileSet, fn *ast.FuncDecl) (string, error) {
+	cleanSet := token.NewFileSet()
+	clean, err := parser.ParseFile(cleanSet, "function.go", "package app\n"+rendered(fset, fn), 0)
+	if err != nil {
+		return "", err
+	}
+	return fmt.Sprintf("%x", sha256.Sum256([]byte(rendered(cleanSet, clean)))), nil
+}
+
 func literal(e ast.Expr) string {
 	if v, ok := e.(*ast.BasicLit); ok && v.Kind == token.STRING {
 		s, _ := strconv.Unquote(v.Value)
@@ -395,6 +417,12 @@ func branchCacheResult(fn *ast.FuncDecl, result ast.Expr) bool {
 		receiver == "*BranchWindows" && fn.Name.Name == "budget" && nodePublicationText(result) == "*BranchBudget"
 }
 
+// application reports whether rel may hold commands, page state or tasks. Rules
+// about them follow the code when it moves from the host into its own package.
+func application(rel string) bool {
+	return appsource.Owns("xggit/" + path.Dir(rel))
+}
+
 // Scan is syntax based, not a type checker or a proof of runtime reachability.
 // All UI Context/Menu/InputEvent functions (including nested callbacks) and
 // recognized event producers are reviewed, even if they only render content.
@@ -414,7 +442,7 @@ func Scan(root string) (Report, error) {
 	}
 	r.Violations = append(r.Violations, dependencyViolations...)
 
-	for _, valueRoot := range []string{"internal/stdwidgets", "internal/stdreader", "internal/managementui", "internal/collaborationview", "internal/collaborationui", "internal/detailread", "internal/viewui", "internal/viewstate", "internal/previewresource", "internal/previewexec", "internal/markdownui", "internal/markdownview", "internal/activityui", "internal/activityview", "internal/settingsui", "internal/settingsview", "internal/connectionui", "internal/connectionview", "internal/logui", "internal/logview", "internal/themeui", "internal/themeview", "internal/operationsui", "internal/operationsview", "internal/updatesui", "internal/updatesview", "internal/commandui", "internal/commandview", "internal/navigationui", "internal/navigationview", "internal/navigationcommand", "internal/historyui", "internal/historyrow", "internal/historyview", "internal/historycommand", "internal/filetreeui", "internal/filetreeview", "internal/filetreecommand", "internal/filebodyview", "internal/filebodyui", "internal/filereading", "internal/readingcontrol", "internal/blameui", "internal/blameview", "internal/blameread", "internal/searchui", "internal/searchview", "internal/searchcommand", "internal/searchread", "internal/pageui", "internal/pageview", "internal/detailui", "internal/detailview", "internal/shellui", "internal/shellview", "internal/keyboardui", "internal/keyboardview", "internal/keyboardcommand"} {
+	for _, valueRoot := range []string{"internal/cmdkernel", "internal/feature", "internal/stdwidgets", "internal/stdreader", "internal/managementui", "internal/collaborationview", "internal/collaborationui", "internal/detailread", "internal/viewui", "internal/viewstate", "internal/previewresource", "internal/previewexec", "internal/markdownui", "internal/markdownview", "internal/activityui", "internal/activityview", "internal/settingsui", "internal/settingsview", "internal/connectionui", "internal/connectionview", "internal/logui", "internal/logview", "internal/themeui", "internal/themeview", "internal/operationsui", "internal/operationsview", "internal/updatesui", "internal/updatesview", "internal/commandui", "internal/commandview", "internal/navigationui", "internal/navigationview", "internal/navigationcommand", "internal/historyui", "internal/historyrow", "internal/historyview", "internal/historycommand", "internal/filetreeui", "internal/filetreeview", "internal/filetreecommand", "internal/filebodyview", "internal/filebodyui", "internal/filereading", "internal/readingcontrol", "internal/blameui", "internal/blameview", "internal/blameread", "internal/searchui", "internal/searchview", "internal/searchcommand", "internal/searchread", "internal/pageui", "internal/pageview", "internal/detailui", "internal/detailview", "internal/shellui", "internal/shellview", "internal/keyboardui", "internal/keyboardview", "internal/keyboardcommand"} {
 		if err := filepath.WalkDir(filepath.Join(root, valueRoot), func(path string, entry os.DirEntry, err error) error {
 			if os.IsNotExist(err) {
 				return nil
@@ -518,7 +546,7 @@ func Scan(root string) (Report, error) {
 		uiValueSource(&r, rel, file)
 		appUIHostSource(&r, rel, file)
 		workspaceResultSource(&r, rel, file)
-		if strings.HasPrefix(rel, "internal/app/") && !hasNavigationImport {
+		if application(rel) && !hasNavigationImport {
 			for _, imp := range file.Imports {
 				if literal(imp.Path) == navigationPackage {
 					hasNavigationImport = true
@@ -579,10 +607,10 @@ func Scan(root string) (Report, error) {
 				}
 			}
 		}
-		if strings.HasPrefix(rel, "internal/app/") {
+		if application(rel) {
 			registrationDecls = append(registrationDecls, file.Decls...)
 		}
-		if strings.HasPrefix(rel, "internal/app/") {
+		if application(rel) {
 			collectRegisteredValues(availabilityValues, file, "commandAvailability")
 			collectRegisteredValues(stateValues, file, "commandStateContract")
 			collectRegisteredValues(resultValues, file, "commandResultContract")
@@ -595,7 +623,7 @@ func Scan(root string) (Report, error) {
 		updateIOPackage := strings.HasPrefix(rel, "internal/updateexec/") || strings.HasPrefix(rel, "internal/selfupdate/") || strings.HasPrefix(rel, "internal/appexec/")
 		if updateIOPackage {
 			for _, imp := range file.Imports {
-				if slices.Contains([]string{"github.com/egoist/mygo/ui", "xggit/internal/app"}, literal(imp.Path)) {
+				if path := literal(imp.Path); path == "github.com/egoist/mygo/ui" || appsource.Owns(path) {
 					r.Violations = append(r.Violations, "update execution package imports UI authority: "+rel)
 				}
 			}
@@ -812,7 +840,7 @@ func Scan(root string) (Report, error) {
 			if imp.Name != nil && imp.Name.Name == "." && slices.Contains(updateAuthorityPackages, literal(imp.Path)) {
 				r.Violations = append(r.Violations, "dot import hides update authority: "+rel)
 			}
-			if literal(imp.Path) == "xggit/internal/diagnostic" && strings.HasPrefix(rel, "internal/app/") {
+			if literal(imp.Path) == "xggit/internal/diagnostic" && application(rel) {
 				alias := "diagnostic"
 				if imp.Name != nil {
 					alias = imp.Name.Name
@@ -851,7 +879,7 @@ func Scan(root string) (Report, error) {
 				})
 			}
 		}
-		if strings.HasPrefix(rel, "internal/app/") {
+		if application(rel) {
 			for _, decl := range file.Decls {
 				if gen, ok := decl.(*ast.GenDecl); ok && gen.Tok == token.TYPE {
 					checkMaintenanceTypes(&r, rel, gen, logAliases)
@@ -919,15 +947,12 @@ func Scan(root string) (Report, error) {
 			if fn.Body == nil {
 				continue
 			}
-			name := fn.Name.Name
-			if fn.Recv != nil {
-				name = rendered(fset, fn.Recv.List[0].Type) + "." + name
-			}
+			name := FunctionName(fset, fn)
 			key := rel + ":" + name
 			checkFileTreeFrameLifetime(&r, rel, fn)
 			logMaintenanceDomain := strings.HasPrefix(rel, "internal/diagnostic/maintenance") || rel == "internal/diagnostic/retention.go" || rel == "internal/app/log_maintenance_commands.go"
 			updateExecutionDomain := strings.HasPrefix(rel, "internal/updateexec/") || strings.HasPrefix(rel, "internal/selfupdate/") || strings.HasPrefix(rel, "internal/appexec/")
-			if strings.HasPrefix(rel, "internal/diagnostic/") && (name == "*Store.Clear" || name == "*Store.Clean" || name == "*Store.archive" || fn.Name.Name == "cleanLogs") || strings.HasPrefix(rel, "internal/gitread/") && fn.Name.Name == "ClearDiagnostics" || strings.HasPrefix(rel, "internal/app/") && name == "*App.diagnosticCommand" {
+			if strings.HasPrefix(rel, "internal/diagnostic/") && (name == "*Store.Clear" || name == "*Store.Clean" || name == "*Store.archive" || fn.Name.Name == "cleanLogs") || strings.HasPrefix(rel, "internal/gitread/") && fn.Name.Name == "ClearDiagnostics" || application(rel) && name == "*App.diagnosticCommand" {
 				r.Violations = append(r.Violations, "retired log execution declaration: "+key)
 			}
 			snapshotInstaller := rel == "internal/app/app.go" && name == "*App.load" || slices.Contains([]string{"loadWorkspace", "pageSnapshot", "capturePage", "captureReading", "restoreReadingPreview", "restoreLogView", "restoreCommandPanel", "workspaceSnapshot", "restorePanels", "restoreVersionFiles", "verifyStartupGit", "installCatalogPanelSnapshot", "restoreSession", "catalogPrepareRestore", "restoreCollaborationView", "savedCollaborationView", "applyPageInputs", "applyRestoredPageInputs", "awaitRestore", "awaitBlame", "showBlame", "restorePageReading", "restoreHistoryReading", "restoreResultSelection"}, fn.Name.Name)
@@ -952,7 +977,7 @@ func Scan(root string) (Report, error) {
 					return true
 				})
 			}
-			if strings.HasPrefix(rel, "internal/app/") {
+			if application(rel) {
 				ast.Inspect(fn.Body, func(n ast.Node) bool {
 					if call, ok := n.(*ast.CallExpr); ok {
 						if id, ok := call.Fun.(*ast.Ident); ok && id.Name == "def" && len(call.Args) > 0 && literal(call.Args[0]) != "" {
@@ -1246,17 +1271,17 @@ func Scan(root string) (Report, error) {
 					r.Violations = append(r.Violations, "UI receives internal snapshot capability: "+key+":"+name)
 				}
 			}
-			if strings.HasPrefix(rel, "internal/app/") && (snapshotInstaller || boundary == "interaction" || !maintenanceExecutionOwner(rel, fn.Name.Name)) {
+			if application(rel) && (snapshotInstaller || boundary == "interaction" || !maintenanceExecutionOwner(rel, fn.Name.Name)) {
 				for name := range maintenanceUses {
 					r.Violations = append(r.Violations, "outside execution captures log maintenance authority: "+key+":"+name)
 				}
 			}
-			if strings.HasPrefix(rel, "internal/app/") && (snapshotInstaller || boundary == "interaction" || !titlebarExecutionOwner(rel, fn.Name.Name)) {
+			if application(rel) && (snapshotInstaller || boundary == "interaction" || !titlebarExecutionOwner(rel, fn.Name.Name)) {
 				for name := range titlebarUses {
 					r.Violations = append(r.Violations, "outside execution captures titlebar writing authority: "+key+":"+name)
 				}
 			}
-			if strings.HasPrefix(rel, "internal/app/") {
+			if application(rel) {
 				for name := range taskSettlementUses {
 					if snapshotInstaller || boundary == "interaction" || !taskSettlementOwner(rel, fn.Name.Name, key, name) {
 						r.Violations = append(r.Violations, "outside task owner captures settlement authority: "+key+":"+name)
@@ -1264,7 +1289,7 @@ func Scan(root string) (Report, error) {
 				}
 			}
 			updateAuthorityOwner := updateExecutionOwner(rel, fn.Name.Name)
-			if strings.HasPrefix(rel, "internal/app/") {
+			if application(rel) {
 				for capability := range updateCapabilityUses {
 					if updateHealthCapability(capability) {
 						if snapshotInstaller || !updateHealthOwner(rel, fn.Name.Name, capability) || boundary == "interaction" && !(rel == "internal/app/app.go" && fn.Name.Name == "Run" && capability == "stopUpdateHealth") {
@@ -1276,19 +1301,14 @@ func Scan(root string) (Report, error) {
 				}
 			}
 			if boundary != "" {
-				// Strip positional whitespace from a second parse: moving a
-				// function in the file must not require re-approval.
-				source := "package app\n" + rendered(fset, fn)
-				cleanSet := token.NewFileSet()
-				clean, err := parser.ParseFile(cleanSet, "function.go", source, 0)
+				digest, err := Digest(fset, fn)
 				if err != nil {
 					return r, err
 				}
-				digest := fmt.Sprintf("%x", sha256.Sum256([]byte(rendered(cleanSet, clean))))
 				r.Functions = append(r.Functions, Function{Key: key, Line: fset.Position(fn.Pos()).Line, Digest: digest, Boundary: boundary, Calls: sorted(calls), Writes: sorted(writes)})
 			}
 			prefix := ""
-			if strings.HasPrefix(rel, "internal/app/") {
+			if application(rel) {
 				// Read the actual local def constructor, including ID prefixes.
 				ast.Inspect(fn.Body, func(n ast.Node) bool {
 					assign, ok := n.(*ast.AssignStmt)
@@ -1354,7 +1374,7 @@ func Scan(root string) (Report, error) {
 				}
 			}
 			// Typed command declarations are discovered by syntax, independent of factory names.
-			if strings.HasPrefix(rel, "internal/app/") {
+			if application(rel) {
 				ast.Inspect(fn.Body, func(n ast.Node) bool {
 					lit, ok := n.(*ast.CompositeLit)
 					if !ok {

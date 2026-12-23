@@ -107,7 +107,7 @@ func boundRoute(info *types.Info, expr ast.Expr, field string, defs localTargetV
 	case *ast.CallExpr:
 		fn := resolvedTargetFunc(info, n.Fun)
 		if field == "Arguments" {
-			if fn != nil && fn.Pkg() != nil && fn.Pkg().Path() == appsource.Path && rosterFunction(fn) == "commandArguments" {
+			if fn != nil && fn.Pkg() != nil && appsource.Owns(fn.Pkg().Path()) && rosterFunction(fn) == "commandArguments" {
 				return true
 			}
 			// A literal marshaled payload is also checked field by field. A
@@ -141,7 +141,7 @@ func boundRoute(info *types.Info, expr ast.Expr, field string, defs localTargetV
 		if fn == nil || fn.Pkg() == nil {
 			return false
 		}
-		return field == "Repository" && (fn.Pkg().Path() == appsource.Path && (rosterFunction(fn) == "App.repositoryCommandKey" || rosterFunction(fn) == "App.collaborationSpace") || fn.Pkg().Path() == "xggit/internal/gitread" && fn.Name() == "Identity")
+		return field == "Repository" && (appsource.Owns(fn.Pkg().Path()) && (rosterFunction(fn) == "App.repositoryCommandKey" || rosterFunction(fn) == "App.collaborationSpace") || fn.Pkg().Path() == "xggit/internal/gitread" && fn.Name() == "Identity")
 	case *ast.Ident:
 		obj := info.ObjectOf(n)
 		if visiting[obj] || len(defs[obj]) == 0 {
@@ -167,7 +167,7 @@ func commandRouteType(t types.Type) bool {
 	if !ok || n.Obj().Pkg() == nil {
 		return false
 	}
-	return n.Obj().Pkg().Path() == appsource.Path && n.Obj().Name() == "uiCommandArgs" || n.Obj().Pkg().Path() == "xggit/internal/collaboration" && n.Obj().Name() == "Request"
+	return appsource.Owns(n.Obj().Pkg().Path()) && n.Obj().Name() == "uiCommandArgs" || n.Obj().Pkg().Path() == "xggit/internal/collaboration" && n.Obj().Name() == "Request"
 }
 
 func checkEventRoutes(info *types.Info, n ast.Node, defs localTargetValues, issue func(ast.Node, string)) {
@@ -194,7 +194,7 @@ func checkEventRoutes(info *types.Info, n ast.Node, defs localTargetValues, issu
 		}
 	case *ast.CallExpr:
 		fn := resolvedTargetFunc(info, n.Fun)
-		if fn == nil || fn.Pkg() == nil || fn.Pkg().Path() != appsource.Path {
+		if fn == nil || fn.Pkg() == nil || !appsource.Owns(fn.Pkg().Path()) {
 			return
 		}
 		switch rosterFunction(fn) {

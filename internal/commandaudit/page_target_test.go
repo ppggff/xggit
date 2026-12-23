@@ -11,6 +11,10 @@ func TestPageEventAndReadTargetAudit(t *testing.T) {
 	root := t.TempDir()
 	write := func(name, src string) {
 		t.Helper()
+		if file, ok := strings.CutPrefix(name, "internal/app/"); ok {
+			writeSource(t, root, file, src)
+			return
+		}
 		path := filepath.Join(root, name)
 		if err := os.MkdirAll(filepath.Dir(path), 0700); err != nil {
 			t.Fatal(err)

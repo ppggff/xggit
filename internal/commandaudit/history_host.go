@@ -7,7 +7,7 @@ import (
 )
 
 func historyHostSource(r *Report, rel string, file *ast.File) {
-	if !strings.HasPrefix(rel, "internal/app/") && !strings.HasPrefix(rel, "internal/historycommand/") {
+	if !application(rel) && !strings.HasPrefix(rel, "internal/historycommand/") {
 		return
 	}
 	issue := func(reason string) { r.Violations = append(r.Violations, "history "+reason+": "+rel) }

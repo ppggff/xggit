@@ -10,7 +10,7 @@ import (
 // Workspace reads carry concrete data to one command publication or one
 // installed-snapshot port. No arbitrary apply closure or ambient nil fallback.
 func workspaceResultSource(r *Report, rel string, file *ast.File) {
-	app := strings.HasPrefix(rel, "internal/app/")
+	app := application(rel)
 	history := rel == "internal/app/history_read_result.go"
 	historyRange := rel == "internal/app/history_range.go"
 	detail := rel == "internal/app/detail_read_result.go"

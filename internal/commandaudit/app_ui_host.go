@@ -10,7 +10,7 @@ import (
 // Core owns business state. Native widget creation, retained Local state and
 // event registration belong to independent UI packages, including tagged QA.
 func appUIHostSource(r *Report, rel string, file *ast.File) {
-	if !strings.HasPrefix(rel, "internal/app/") {
+	if !application(rel) {
 		return
 	}
 	issue := func(reason string) { r.Violations = append(r.Violations, "App UI host "+reason+": "+rel) }

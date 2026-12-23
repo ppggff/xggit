@@ -7,6 +7,8 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+
+	"xggit/internal/appsource"
 )
 
 // Package dependencies, rather than view-function naming, protect application
@@ -73,7 +75,7 @@ func applicationProcessDependencies(root string) ([]string, error) {
 			slices.Sort(dependencies)
 			for _, dependency := range dependencies {
 				path := append(append([]string(nil), chain...), dependency)
-				if dependency == "github.com/egoist/mygo/ui" || strings.HasPrefix(dependency, "github.com/egoist/mygo/ui/") || dependency == "xggit/internal/app" || strings.HasPrefix(dependency, "xggit/internal/app/") {
+				if dependency == "github.com/egoist/mygo/ui" || strings.HasPrefix(dependency, "github.com/egoist/mygo/ui/") || appsource.Owns(dependency) || strings.HasPrefix(dependency, "xggit/internal/app/") {
 					violations = append(violations, "execution dependency reaches UI authority: "+strings.Join(path, " -> "))
 					continue
 				}

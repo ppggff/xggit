@@ -145,7 +145,7 @@ func processTypes(r *Report, rel string, gen *ast.GenDecl, aliases map[string]st
 	})
 }
 func processSource(r *Report, rel string, file *ast.File) {
-	if !strings.HasPrefix(rel, "internal/app/") {
+	if !application(rel) {
 		return
 	}
 	aliases := map[string]string{}

@@ -30,7 +30,7 @@ func blameHostSource(r *Report, rel string, file *ast.File) {
 		})
 		return
 	}
-	if !strings.HasPrefix(rel, "internal/app/") {
+	if !application(rel) {
 		return
 	}
 	changes := map[string][]string{

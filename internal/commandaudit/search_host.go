@@ -9,7 +9,7 @@ func searchCommandBind(rel string, fn *ast.FuncDecl, selector *ast.SelectorExpr)
 	return fn != nil && rel == "internal/app/search_command_port.go" && fn.Name.Name == "bindSearchCommands" && nodePublicationText(selector) == "searchcommand.Bind"
 }
 func searchHostSource(r *Report, rel string, file *ast.File) {
-	if !strings.HasPrefix(rel, "internal/app/") {
+	if !application(rel) {
 		return
 	}
 	issue := func(reason string) { r.Violations = append(r.Violations, "Search boundary "+reason+": "+rel) }

@@ -205,7 +205,7 @@ func collectRegisteredValues(out map[string]string, file *ast.File, kind string)
 
 func registrySource(r *Report, rel string, file *ast.File) {
 	commandRouteSource(r, rel, file)
-	if !strings.HasPrefix(rel, "internal/app/") {
+	if !application(rel) {
 		return
 	}
 	for _, decl := range file.Decls {

@@ -3,13 +3,12 @@ package commandaudit
 import (
 	"go/ast"
 	"slices"
-	"strings"
 )
 
 // Function values are execution capabilities. The registered typed binding is
 // their sole owner; UI, restoration and new Core helpers cannot retain a route.
 func commandRouteSource(r *Report, rel string, file *ast.File) {
-	if !strings.HasPrefix(rel, "internal/app/") {
+	if !application(rel) {
 		return
 	}
 	routes := rel == "internal/app/command_routes.go"

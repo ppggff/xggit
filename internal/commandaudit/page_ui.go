@@ -135,7 +135,7 @@ func pageUISource(r *Report, rel string, file *ast.File) {
 	}
 }
 func pageHostSource(r *Report, rel string, file *ast.File) {
-	if !strings.HasPrefix(rel, "internal/app/") {
+	if !application(rel) {
 		return
 	}
 	issue := func(reason string) { r.Violations = append(r.Violations, "page UI "+reason+": "+rel) }

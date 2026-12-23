@@ -13,7 +13,7 @@ func sidebarExecutionOwner(rel, name string) bool {
 	return rel == "internal/app/sidebar_commands.go" && slices.Contains(sidebarPublishers, name) || rel == "internal/app/command_routes.go" && slices.Contains([]string{"prepareSidebarCommand", "prepareTreeCommand"}, name)
 }
 func sidebarSource(r *Report, rel string, file *ast.File) {
-	if !strings.HasPrefix(rel, "internal/app/") {
+	if !application(rel) {
 		return
 	}
 	for _, decl := range file.Decls {

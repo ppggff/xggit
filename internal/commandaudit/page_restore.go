@@ -7,7 +7,7 @@ import (
 )
 
 func pageRestoreSource(r *Report, rel string, file *ast.File) {
-	if !strings.HasPrefix(rel, "internal/app/") {
+	if !application(rel) {
 		return
 	}
 	const owner, blameOwner = "internal/app/page_restore_read.go", "internal/app/blame_result.go"

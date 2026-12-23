@@ -5,7 +5,6 @@ import (
 	"go/ast"
 	"go/token"
 	"go/types"
-	"path/filepath"
 	"slices"
 
 	"xggit/internal/appsource"
@@ -61,6 +60,8 @@ func resolvedTargetFunc(info *types.Info, expr ast.Expr) *types.Func {
 			if f != nil {
 				return f.Origin()
 			}
+		} else if f, _ := info.Uses[n.Sel].(*types.Func); f != nil {
+			return f // qualified by its package
 		}
 	}
 	return nil
@@ -99,9 +100,8 @@ func comparedSelection(expr ast.Expr, stack []ast.Node) bool {
 // can be shadowed and a callback can be defined outside its worker literal.
 type localTargetValues map[types.Object][]ast.Expr
 
-func targetDefinitions(info *types.Info, files []*ast.File) (localTargetValues, map[*types.Func]*ast.FuncDecl) {
+func targetDefinitions(info *types.Info, files []*ast.File) localTargetValues {
 	values := localTargetValues{}
-	functions := map[*types.Func]*ast.FuncDecl{}
 	add := func(names, exprs []ast.Expr) {
 		if len(exprs) == 0 || (len(names) != len(exprs) && len(exprs) != 1) {
 			return
@@ -116,8 +116,6 @@ func targetDefinitions(info *types.Info, files []*ast.File) (localTargetValues, 
 	for _, file := range files {
 		ast.Inspect(file, func(n ast.Node) bool {
 			switch x := n.(type) {
-			case *ast.FuncDecl:
-				functions[info.Defs[x.Name].(*types.Func)] = x
 			case *ast.AssignStmt:
 				add(x.Lhs, x.Rhs)
 			case *ast.ValueSpec:
@@ -130,7 +128,7 @@ func targetDefinitions(info *types.Info, files []*ast.File) (localTargetValues, 
 			return true
 		})
 	}
-	return values, functions
+	return values
 }
 
 // A navigation command sometimes needs the current selection for handoff or
@@ -154,7 +152,7 @@ func navigationReadException(info *types.Info, owner string, expr ast.Expr, stac
 	case *ast.CallExpr:
 		if owner == "App.consumeFileBodyReport" {
 			fn := resolvedTargetFunc(info, parent.Fun)
-			return fn != nil && fn.Pkg() != nil && fn.Pkg().Path() == appsource.Path && rosterFunction(fn) == "renderedDetailPage" && len(stack) >= 3 && isEquality(stack[len(stack)-3])
+			return fn != nil && fn.Pkg() != nil && appsource.Owns(fn.Pkg().Path()) && rosterFunction(fn) == "renderedDetailPage" && len(stack) >= 3 && isEquality(stack[len(stack)-3])
 		}
 		return (hostMethod(info, parent.Fun) == "App.lifecycleValue" || hostMethod(info, parent.Fun) == "App.allowCommentPublication" || hostMethod(info, parent.Fun) == "App.history") && len(parent.Args) > 1 && parent.Args[1] == call
 	case *ast.SelectorExpr:
@@ -216,14 +214,41 @@ func deliveryBoundary(owner, target string) bool {
 	return slices.Contains(deliveryPorts[owner], target)
 }
 
-func checkPageTargets(r *Report, pkg *appsource.Package) {
-	info := pkg.Info
-	defs, functions := targetDefinitions(info, pkg.Files)
-	diagnose := func(n ast.Node, reason string) {
-		pos := pkg.FileSet.PositionFor(n.Pos(), false)
-		r.Violations = append(r.Violations, fmt.Sprintf("unbound page target: internal/app/%s:%d: %s", filepath.Base(pos.Filename), pos.Line, reason))
+// targetPackage is one package of the call graph.
+type targetPackage struct {
+	*appsource.Package
+	defs localTargetValues
+}
+
+type targetFunction struct {
+	pkg  *targetPackage
+	decl *ast.FuncDecl
+}
+
+// targetKey names a function alike from its own and from an importing package,
+// where the compiler gives it another object.
+func targetKey(fn *types.Func) string {
+	if fn == nil || fn.Pkg() == nil {
+		return ""
 	}
-	// Walk the host call graph from event handlers and read workers to the
+	return fn.Pkg().Path() + ":" + rosterFunction(fn)
+}
+
+func checkPageTargets(r *Report, packages []*appsource.Package) {
+	functions := map[string]targetFunction{}
+	var graph []*targetPackage
+	for _, p := range packages {
+		pkg := &targetPackage{p, targetDefinitions(p.Info, p.Files)}
+		graph = append(graph, pkg)
+		for _, file := range p.Files {
+			for _, decl := range file.Decls {
+				if f, ok := decl.(*ast.FuncDecl); ok {
+					functions[targetKey(p.Info.Defs[f.Name].(*types.Func))] = targetFunction{pkg, f}
+				}
+			}
+		}
+	}
+	// Walk the call graph from event handlers and read workers to the
 	// reviewed ports. Visit an event path even if a worker reached it first.
 	type inspection struct {
 		root  ast.Node
@@ -231,34 +256,39 @@ func checkPageTargets(r *Report, pkg *appsource.Package) {
 	}
 	seen := map[inspection]bool{}
 	seenCallbacks := map[inspection]bool{}
-	var inspect func(ast.Node, string, bool)
-	var callback func(ast.Expr, string, bool)
-	callback = func(expr ast.Expr, owner string, event bool) {
+	var inspect func(*targetPackage, ast.Node, string, bool)
+	var callback func(*targetPackage, ast.Expr, string, bool)
+	callback = func(pkg *targetPackage, expr ast.Expr, owner string, event bool) {
+		info, defs := pkg.Info, pkg.defs
 		expr = ast.Unparen(expr)
 		if seenCallbacks[inspection{expr, event}] {
 			return
 		}
 		switch x := expr.(type) {
 		case *ast.FuncLit:
-			inspect(x, owner, event)
+			inspect(pkg, x, owner, event)
 		case *ast.CallExpr:
-			if fn := resolvedTargetFunc(info, x.Fun); functions[fn] != nil {
-				inspect(functions[fn], rosterFunction(fn), event)
+			fn := resolvedTargetFunc(info, x.Fun)
+			if f, ok := functions[targetKey(fn)]; ok {
+				inspect(f.pkg, f.decl, rosterFunction(fn), event)
 			}
 		default:
-			if fn := resolvedTargetFunc(info, expr); functions[fn] != nil {
-				inspect(functions[fn], rosterFunction(fn), event)
+			fn := resolvedTargetFunc(info, expr)
+			if f, ok := functions[targetKey(fn)]; ok {
+				inspect(f.pkg, f.decl, rosterFunction(fn), event)
 				return
 			}
 			if id, ok := expr.(*ast.Ident); ok {
 				seenCallbacks[inspection{id, event}] = true
 				for _, v := range defs[info.ObjectOf(id)] {
-					callback(v, owner, event)
+					callback(pkg, v, owner, event)
 				}
 			}
 		}
 	}
-	inspect = func(root ast.Node, owner string, event bool) {
+	inspect = func(pkg *targetPackage, root ast.Node, owner string, event bool) {
+		info, defs := pkg.Info, pkg.defs
+		diagnose := func(n ast.Node, reason string) { pkg.diagnose(r, n, reason) }
 		key := inspection{root, event}
 		if seen[key] {
 			return
@@ -271,12 +301,12 @@ func checkPageTargets(r *Report, pkg *appsource.Package) {
 			switch n := node.(type) {
 			case *ast.CallExpr:
 				if id, ok := ast.Unparen(n.Fun).(*ast.Ident); ok && len(defs[info.ObjectOf(id)]) > 0 {
-					callback(id, owner, event)
+					callback(pkg, id, owner, event)
 				}
 			case *ast.ReturnStmt:
 				for _, v := range n.Results {
 					if sig, ok := info.TypeOf(v).Underlying().(*types.Signature); ok && sig.Params().Len() == 0 && sig.Results().Len() == 0 {
-						callback(v, owner, event)
+						callback(pkg, v, owner, event)
 					}
 				}
 			case *ast.SelectorExpr, *ast.Ident:
@@ -286,9 +316,9 @@ func checkPageTargets(r *Report, pkg *appsource.Package) {
 					if !comparedSelection(expr, stack) && !navigationReadException(info, owner, expr, stack) {
 						diagnose(expr, owner+" obtains "+rosterFunction(fn))
 					}
-				} else if functions[fn] != nil {
+				} else if f, ok := functions[targetKey(fn)]; ok {
 					if !deliveryBoundary(owner, rosterFunction(fn)) {
-						inspect(functions[fn], rosterFunction(fn), event)
+						inspect(f.pkg, f.decl, rosterFunction(fn), event)
 					}
 				}
 			}
@@ -296,37 +326,44 @@ func checkPageTargets(r *Report, pkg *appsource.Package) {
 		})
 	}
 
-	for _, file := range pkg.Files {
-		for _, decl := range file.Decls {
-			owner := "<package>"
-			if f, ok := decl.(*ast.FuncDecl); ok {
-				owner = rosterFunction(info.Defs[f.Name].(*types.Func))
-			}
-			ast.Inspect(decl, func(n ast.Node) bool {
-				var sig *types.Signature
-				switch n := n.(type) {
-				case *ast.FuncDecl:
-					sig = info.Defs[n.Name].(*types.Func).Signature()
-				case *ast.FuncLit:
-					sig = info.TypeOf(n).(*types.Signature)
-				default:
-					return true
+	for _, pkg := range graph {
+		for _, file := range pkg.Files {
+			for _, decl := range file.Decls {
+				owner := "<package>"
+				if f, ok := decl.(*ast.FuncDecl); ok {
+					owner = rosterFunction(pkg.Info.Defs[f.Name].(*types.Func))
 				}
-				var pageEvent bool
-				for param := range sig.Params().Variables() {
-					t := param.Type()
-					if isPageEvent(t) {
-						pageEvent = true
-						if route := eventRoute(t, map[types.Type]bool{}); route != "" {
-							diagnose(n, "page event carries route "+route)
+				ast.Inspect(decl, func(n ast.Node) bool {
+					var sig *types.Signature
+					switch n := n.(type) {
+					case *ast.FuncDecl:
+						sig = pkg.Info.Defs[n.Name].(*types.Func).Signature()
+					case *ast.FuncLit:
+						sig = pkg.Info.TypeOf(n).(*types.Signature)
+					default:
+						return true
+					}
+					var pageEvent bool
+					for param := range sig.Params().Variables() {
+						t := param.Type()
+						if isPageEvent(t) {
+							pageEvent = true
+							if route := eventRoute(t, map[types.Type]bool{}); route != "" {
+								pkg.diagnose(r, n, "page event carries route "+route)
+							}
 						}
 					}
-				}
-				if pageEvent || isReadWorker(sig) {
-					inspect(n, owner, pageEvent)
-				}
-				return true
-			})
+					if pageEvent || isReadWorker(sig) {
+						inspect(pkg, n, owner, pageEvent)
+					}
+					return true
+				})
+			}
 		}
 	}
+}
+
+func (p *targetPackage) diagnose(r *Report, n ast.Node, reason string) {
+	pos := p.FileSet.PositionFor(n.Pos(), false)
+	r.Violations = append(r.Violations, fmt.Sprintf("unbound page target: %s:%d: %s", p.File(pos.Filename), pos.Line, reason))
 }

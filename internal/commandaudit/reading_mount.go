@@ -20,7 +20,7 @@ var readingMounts = map[string][2]string{
 // readingMountSource keeps native reading scenes behind readingMount, which
 // captures the outgoing page's position before the scene is dropped.
 func readingMountSource(r *Report, rel string, file *ast.File) {
-	if !strings.HasPrefix(rel, "internal/app/") {
+	if !application(rel) {
 		return
 	}
 	issue := func(reason string) { r.Violations = append(r.Violations, "reading mount "+reason+": "+rel) }

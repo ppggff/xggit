@@ -83,7 +83,7 @@ func collaborationUISource(r *Report, rel string, file *ast.File) {
 // Page writes must go through the owner so its mount version and the input
 // handoff cannot disagree. Follow only the assigned path, not index operands.
 func checkPageCollaborationWrites(r *Report, rel string, file *ast.File) {
-	if !strings.HasPrefix(rel, "internal/app/") || rel == "internal/app/page_collaboration_state.go" {
+	if !application(rel) || rel == "internal/app/page_collaboration_state.go" {
 		return
 	}
 	for _, decl := range file.Decls {

@@ -10,7 +10,7 @@ import (
 // The waiting halves of a page's primary and detail slots decide which read may
 // publish and what a restart resumes, so every writer is listed.
 func pageSlotSource(r *Report, rel string, file *ast.File) {
-	if !strings.HasPrefix(rel, "internal/app/") {
+	if !application(rel) {
 		return
 	}
 	issue := func(text string) { r.Violations = append(r.Violations, "Page slot "+text+": "+rel) }

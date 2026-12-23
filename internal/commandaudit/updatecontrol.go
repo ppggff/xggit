@@ -115,7 +115,7 @@ func updateStepOwner(key, capability string) bool {
 // receiver of a call. Private fields do not stop a copy or a replacement. The
 // application holds the update manager but never installs with it.
 func updateControlUse(r *Report, rel string, file *ast.File) {
-	if !strings.HasPrefix(rel, "internal/app/") {
+	if !application(rel) {
 		return
 	}
 	receivers := map[*ast.SelectorExpr]bool{}

@@ -3,7 +3,6 @@ package commandaudit
 import (
 	"go/ast"
 	"slices"
-	"strings"
 )
 
 // Names are retired authority, including captured method values and aliases.
@@ -28,7 +27,7 @@ func retiredDispatchSource(r *Report, rel string, file *ast.File) {
 			return true
 		})
 	}
-	if !strings.HasPrefix(rel, "internal/app/") {
+	if !application(rel) {
 		return
 	}
 	commandRootSource(r, rel, file)

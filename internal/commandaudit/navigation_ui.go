@@ -34,7 +34,7 @@ func navigationUISource(r *Report, rel string, file *ast.File) {
 		return
 	}
 	navigationSidebarFactory(r, rel, file)
-	if strings.HasPrefix(rel, "internal/app/") {
+	if application(rel) {
 		for _, decl := range file.Decls {
 			fn, _ := decl.(*ast.FuncDecl)
 			if fn == nil {

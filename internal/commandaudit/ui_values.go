@@ -8,7 +8,7 @@ import (
 )
 
 func uiValueSource(r *Report, rel string, file *ast.File) {
-	app := strings.HasPrefix(rel, "internal/app/")
+	app := application(rel)
 	view := strings.HasPrefix(rel, "internal/viewui/")
 	model := strings.HasPrefix(rel, "internal/viewstate/")
 	if !app && !view && !model {

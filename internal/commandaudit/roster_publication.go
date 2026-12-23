@@ -81,7 +81,7 @@ func hostMethod(info *types.Info, expr ast.Expr) string {
 		return ""
 	}
 	fn := selection.Obj().(*types.Func)
-	if fn.Pkg() == nil || fn.Pkg().Path() != appsource.Path {
+	if fn.Pkg() == nil || !appsource.Owns(fn.Pkg().Path()) {
 		return ""
 	}
 	return rosterFunction(fn)

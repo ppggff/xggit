@@ -1,0 +1,118 @@
+package commandaudit
+
+import (
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+// movedSources makes writeSource put the samples into another directory.
+const movedSources = "XGGIT_AUDIT_SAMPLE_DIR"
+
+// These tests read the repository itself.
+var hostFileRules = []string{
+	"TestMarkdownCompilerRejectsMutableProjectionAndBusinessAPIArguments",
+	"TestRepositoryCommandBoundariesReviewed",
+}
+
+func TestRulesFollowMovedCode(t *testing.T) {
+	if os.Getenv(movedSources) != "" {
+		t.Skip("already running on moved samples")
+	}
+	for _, dir := range []string{"internal/feature/sample", "internal/cmdkernel"} {
+		t.Run(dir, func(t *testing.T) {
+			t.Parallel()
+			cmd := exec.Command(os.Args[0], "-test.skip=^("+strings.Join(hostFileRules, "|")+")$")
+			cmd.Env = append(os.Environ(), movedSources+"="+dir)
+			if out, err := cmd.CombinedOutput(); err != nil {
+				t.Fatalf("%v\n%s", err, out)
+			}
+		})
+	}
+}
+
+func violations(t *testing.T, files map[string]string) string {
+	t.Helper()
+	root := t.TempDir()
+	tabs, err := os.ReadFile("../workspacenav/tabs.go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	writeFile(t, filepath.Join(root, "go.mod"), "module xggit\n\ngo 1.27\n")
+	writeFile(t, filepath.Join(root, "internal/workspacenav/tabs.go"), string(tabs))
+	writeFile(t, filepath.Join(root, "internal/exampleui/action.go"), "package exampleui\ntype Action struct{ Value string }\ntype Report struct{ Actions []Action }")
+	writeFile(t, filepath.Join(root, "internal/app/host.go"), `package app
+import nav "xggit/internal/workspacenav"
+type page struct{ body string }
+type session struct{ pages nav.Tabs[*page] }
+type App struct{ sessions nav.Tabs[*session] }
+func (a *App) current() *session { return a.sessions.Current() }
+`)
+	for name, source := range files {
+		writeFile(t, filepath.Join(root, name), source)
+	}
+	r, err := Scan(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return strings.Join(Check(r, reviewed(r)), "\n")
+}
+
+// An event handler stays responsible for what it reaches in another package.
+func TestPageTargetsFollowCallsAcrossPackages(t *testing.T) {
+	kernel := `package cmdkernel
+type Page struct{ Body string }
+type session struct{ page *Page }
+func (s *session) current() *Page { return s.page }
+type Kernel struct{ s session }
+func (k *Kernel) Pick() *Page { return k.s.current() }
+func Pick(k *Kernel) *Page { return k.s.current() }
+func Bound(p *Page) *Page { return p }
+`
+	for _, test := range []struct {
+		call string
+		want bool
+	}{{"k.Pick()", true}, {"cmdkernel.Pick(k)", true}, {"held(k)", true}, {"cmdkernel.Bound(p)", false}} {
+		issues := violations(t, map[string]string{
+			"internal/cmdkernel/k.go": kernel,
+			"internal/feature/sample/f.go": `package sample
+import (
+	"xggit/internal/cmdkernel"
+	"xggit/internal/exampleui"
+)
+var held = cmdkernel.Pick
+func dispatch(k *cmdkernel.Kernel, p *cmdkernel.Page, r exampleui.Report) { ` + test.call + `.Body = r.Actions[0].Value }`,
+		})
+		if got := strings.Contains(issues, "unbound page target: internal/cmdkernel/k.go"); got != test.want {
+			t.Errorf("%s reported %v: %s", test.call, got, issues)
+		}
+	}
+}
+
+func TestRulesCoverEveryOwnedDirectory(t *testing.T) {
+	for _, dir := range []string{"internal/cmdkernel", "internal/cmdkernel/sub", "internal/feature", "internal/feature/f", "internal/feature/f/sub"} {
+		if issues := violations(t, map[string]string{dir + "/x.go": "package x\ntype App struct{}\nfunc (a *App) loadFiles(int) {}\nfunc helper(a *App) { a.loadFiles(1) }\n"}); !strings.Contains(issues, "workspace result") {
+			t.Errorf("%s is not checked: %s", dir, issues)
+		}
+	}
+}
+
+func TestServicesCannotImportOwnedPackages(t *testing.T) {
+	for _, owned := range []string{"internal/cmdkernel", "internal/feature/f"} {
+		for name, want := range map[string]string{
+			"sessionstate": "snapshot storage imports application/UI authority",
+			"updateexec":   "update execution package imports UI authority",
+			"appexec":      "execution dependency reaches UI authority",
+		} {
+			issues := violations(t, map[string]string{
+				owned + "/x.go":                "package x\n",
+				"internal/" + name + "/bad.go": "package " + name + "\nimport _ \"xggit/" + owned + "\"\n",
+			})
+			if !strings.Contains(issues, want) {
+				t.Errorf("%s may import %s: %s", name, owned, issues)
+			}
+		}
+	}
+}

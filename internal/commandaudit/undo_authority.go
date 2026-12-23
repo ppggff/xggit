@@ -5,6 +5,8 @@ import (
 	"go/token"
 	"slices"
 	"strings"
+
+	"xggit/internal/appsource"
 )
 
 var undoExecutionFunctions = []string{"resolveUndoReplay", "undoReplayGuard", "newUndoReplayExecution", "undoReplayTaskGuard", "prepareUndoMove", "persistUndoPublication", "applyUndoReplay", "prepareUndoHistoryPublication", "installUndoHistoryState", "persistUndoFavorite"}
@@ -33,12 +35,12 @@ func undoSource(r *Report, rel string, file *ast.File) {
 	if strings.HasPrefix(rel, "internal/sessionstate/") {
 		for _, imp := range file.Imports {
 			path := literal(imp.Path)
-			if path == "xggit/internal/app" || strings.HasPrefix(path, "github.com/egoist/mygo") {
+			if appsource.Owns(path) || strings.HasPrefix(path, "github.com/egoist/mygo") {
 				r.Violations = append(r.Violations, "snapshot storage imports application/UI authority: "+rel)
 			}
 		}
 	}
-	if !strings.HasPrefix(rel, "internal/app/") {
+	if !application(rel) {
 		return
 	}
 	for _, decl := range file.Decls {
@@ -164,7 +166,7 @@ func undoSource(r *Report, rel string, file *ast.File) {
 // publication swap. Only the receipt consumer and detached pair candidate may
 // insert a payload; neither an ambient App helper nor a restore may do so.
 func undoStagingSource(r *Report, rel string, file *ast.File) {
-	if !strings.HasPrefix(rel, "internal/app/") {
+	if !application(rel) {
 		return
 	}
 	for _, decl := range file.Decls {
@@ -221,7 +223,7 @@ func undoStagingSource(r *Report, rel string, file *ast.File) {
 // The pair is detached recovery data held only during the two concrete favorite
 // publishers. It grants no UI, restore or arbitrary helper a storage capability.
 func pairedPreferenceSource(r *Report, rel string, file *ast.File) {
-	if !strings.HasPrefix(rel, "internal/app/") {
+	if !application(rel) {
 		return
 	}
 	const owner = "internal/app/paired_preferences.go"

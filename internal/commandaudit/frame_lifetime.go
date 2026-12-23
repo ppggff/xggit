@@ -2,14 +2,13 @@ package commandaudit
 
 import (
 	"go/ast"
-	"strings"
 )
 
 // An already-mounted OutlineState contains a frame still read by native AX
 // until the next draw. Only the explicitly detached detail copy may replace
 // that state wholesale. In-place component resets are separately reviewed.
 func checkFileTreeFrameLifetime(r *Report, rel string, fn *ast.FuncDecl) {
-	if !strings.HasPrefix(rel, "internal/app/") {
+	if !application(rel) {
 		return
 	}
 	ast.Inspect(fn.Body, func(n ast.Node) bool {

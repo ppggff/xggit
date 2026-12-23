@@ -19,7 +19,16 @@ python3 scripts/test-release-profile.py
 ./scripts/go.sh test ./internal/app -run 'Test(ReviewedCommandRoutes|NavigatorKindsHaveStableCommandMappings)$'
 ```
 
-命令合同变更后运行 `./scripts/go.sh run ./scripts/command-contracts -write` 生成清单并审查差异。受检查的事件入口和执行路径还需逐项更新 `internal/commandaudit/reviews.json`。控件、CLI 和恢复行为的要求见[功能状态约定](feature-state-contract.md)。
+命令合同变更后运行 `./scripts/go.sh run ./scripts/command-contracts -write` 生成清单并审查差异。受检查的事件入口和执行路径还需逐项更新 `internal/commandaudit/reviews.json`。代码搬到新包时，先用 `review-carry` 核对，再审查其余函数：
+
+```sh
+./scripts/go.sh run ./scripts/review-carry -move names.json          # 列出需要重新审查的函数
+./scripts/go.sh run ./scripts/review-carry -move names.json -write   # 更新只改了名字的条目
+```
+
+`names.json` 记录原来的包、新包，以及每个新名字对应的旧名字。工具取出搬移前的提交（默认 `HEAD`，用 `-base` 指定），对两边做类型检查后成对比较：语法相同、每个名字指向同一个声明、常量值相同的函数才沿用原来的审查，其余列为需要审查。搬走的类型、变量和常量也要比较，内容变了就列为「declaration」，用到它们的函数不能沿用。原来不导出的字段搬走后若要导出，必须带 `json:"-"`，否则编码结果会变。规则没有跟上而不再被检查的函数会列为「gone or no longer checked」，需要先改规则。
+
+控件、CLI 和恢复行为的要求见[功能状态约定](feature-state-contract.md)。
 
 真实仓库测量可在终端设置 `XGGIT_BENCH_REPO` 指向测试仓库，`XGGIT_BENCH_TERM` 指定搜索词。版本文件规模测量还需显式设置 `XGGIT_VERSION_FILES_MEASURE=1`。远端恢复与工作区评论的实机测试读取 `XGGIT_APP_SSH_FIXTURE`，并要求清单的主机等于显式配置的 `XGGIT_TEST_SSH_HOST`。夹具使用专用临时根、受控 Git 和所有者标记。
 

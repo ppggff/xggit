@@ -12,7 +12,7 @@
 
 交互审查同时遵循 docs/command-contracts.md。语义事件提交稳定命令或沿原执行协调发布；UI不要直接写业务状态，也不要调用userOperation兜底冒充命令。组件原语和恢复安装保持明确例外，不重放用户动作。
 
-提交前运行 `./scripts/go.sh test ./internal/commandaudit` 和 `./scripts/go.sh test ./internal/app -run 'Test(ReviewedCommandRoutes|NavigatorKindsHaveStableCommandMappings)$'`。新增/变更受检查入口、分派或注册项，逐项审查并维护 internal/commandaudit/reviews.json 的原因和状态合同；不得批量刷新摘要来掩盖绕行。known-bypass是待修债务，不能作为新增功能的模板。新事件API/新UI包/注册风格需同步扩门禁。
+提交前运行 `./scripts/go.sh test ./internal/commandaudit` 和 `./scripts/go.sh test ./internal/app -run 'Test(ReviewedCommandRoutes|NavigatorKindsHaveStableCommandMappings)$'`。新增/变更受检查入口、分派或注册项，逐项审查并维护 internal/commandaudit/reviews.json 的原因和状态合同；不得批量刷新摘要来掩盖绕行。唯一的例外是代码搬包：`scripts/review-carry` 核对过语法和每个名字所指的声明都没变的函数沿用原审查，见 docs/development.md。known-bypass是待修债务，不能作为新增功能的模板。新事件API/新UI包/注册风格需同步扩门禁。
 
 ## 公开主线与推送
 

@@ -3,11 +3,10 @@ package commandaudit
 import (
 	"go/ast"
 	"slices"
-	"strings"
 )
 
 func repositorySnapshotSource(r *Report, rel string, file *ast.File) {
-	if !strings.HasPrefix(rel, "internal/app/") {
+	if !application(rel) {
 		return
 	}
 	const owner = "internal/app/repository_snapshot_read.go"

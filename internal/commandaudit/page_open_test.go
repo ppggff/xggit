@@ -85,8 +85,9 @@ func(a *App) openConfigured(s *session){a.selectRepository(s)}
 		}
 		// The other audits expect full production implementations for these
 		// named publication functions. This module supplies only their signatures.
+		// Moved samples also break the rule that only the host holds navigation.
 		for _, issue := range Check(r, reviewed(r)) {
-			if strings.Contains(issue, "workspace navigation") {
+			if strings.Contains(issue, "workspace navigation") && !strings.Contains(issue, "used outside the application host") {
 				t.Fatal(issue)
 			}
 		}
@@ -172,7 +173,7 @@ func(a *App) activateLifecyclePage(p pageOpenPlan){attach(p.install)}
 	wantIssue := func(file, name, operation string) {
 		t.Helper()
 		if !slices.ContainsFunc(issues, func(v string) bool {
-			return strings.HasPrefix(v, "unreviewed workspace navigation: internal/app/"+file+":") && strings.HasSuffix(v, ": "+name+": "+operation)
+			return strings.HasPrefix(v, "unreviewed workspace navigation: "+samplePath(file)+":") && strings.HasSuffix(v, ": "+name+": "+operation)
 		}) {
 			t.Errorf("missing diagnostic for %s / %s in %s", name, operation, file)
 		}
@@ -191,7 +192,7 @@ func(a *App) activateLifecyclePage(p pageOpenPlan){attach(p.install)}
 			detached++
 		}
 	}
-	if detached != 3 || !slices.Contains(issues, "workspace navigation build coverage missing: internal/app/future_choice.go") {
+	if detached != 3 || !slices.Contains(issues, "workspace navigation build coverage missing: "+samplePath("future_choice.go")) {
 		t.Fatal("detached calls or unchecked build escaped", issues)
 	}
 	wantIssue("original_swap.go", "App.applyUndoReplay", "workspaceTabs.install")

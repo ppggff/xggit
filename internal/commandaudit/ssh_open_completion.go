@@ -7,7 +7,7 @@ import (
 )
 
 func sshOpenCompletionSource(r *Report, rel string, file *ast.File) {
-	if !strings.HasPrefix(rel, "internal/app/") {
+	if !application(rel) {
 		return
 	}
 	for _, decl := range file.Decls {

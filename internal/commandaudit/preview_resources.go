@@ -9,7 +9,7 @@ import (
 
 func previewResourceSource(r *Report, rel string, file *ast.File) {
 	protocol := strings.HasPrefix(rel, "internal/previewresource/")
-	app := strings.HasPrefix(rel, "internal/app/")
+	app := application(rel)
 	aliases := map[string]string{}
 	for _, imp := range file.Imports {
 		path := literal(imp.Path)

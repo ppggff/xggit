@@ -6,11 +6,10 @@ import (
 	"go/format"
 	"go/token"
 	"slices"
-	"strings"
 )
 
 func auxiliaryPublicationSource(r *Report, rel string, file *ast.File) {
-	if !strings.HasPrefix(rel, "internal/app/") {
+	if !application(rel) {
 		return
 	}
 	calls := map[*ast.SelectorExpr]*ast.CallExpr{}

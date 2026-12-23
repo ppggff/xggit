@@ -5,7 +5,6 @@ import (
 	"go/ast"
 	"go/token"
 	"go/types"
-	"path/filepath"
 	"slices"
 	"strings"
 
@@ -41,12 +40,9 @@ func rosterTypeName(t types.Type) string {
 		return ""
 	}
 	obj := named.Obj()
-	switch obj.Pkg().Path() {
-	case navigationPackage:
-		if obj.Name() == "Tabs" {
-			return "workspacenav.Tabs"
-		}
-	case appsource.Path:
+	if path := obj.Pkg().Path(); path == navigationPackage && obj.Name() == "Tabs" {
+		return "workspacenav.Tabs"
+	} else if appsource.Owns(path) {
 		return obj.Name()
 	}
 	return ""
@@ -143,12 +139,12 @@ func checkRosterDecl(r *Report, pkg *appsource.Package, shapes rosterShapes, dec
 			return
 		}
 		pos := pkg.FileSet.PositionFor(node.Pos(), false)
-		r.Violations = append(r.Violations, fmt.Sprintf("unreviewed workspace navigation: internal/app/%s:%d: %s: %s", filepath.Base(pos.Filename), pos.Line, owner, operation))
+		r.Violations = append(r.Violations, fmt.Sprintf("unreviewed workspace navigation: %s:%d: %s: %s", pkg.File(pos.Filename), pos.Line, owner, operation))
 	}
 	calls := map[ast.Expr]bool{}
 	receiptCallbacks := map[ast.Expr]bool{}
 	checkInstaller := func(expr ast.Expr, fn *types.Func, stack []ast.Node) {
-		if fn.Pkg() == nil || fn.Pkg().Path() != appsource.Path {
+		if fn.Pkg() == nil || !appsource.Owns(fn.Pkg().Path()) {
 			return
 		}
 		target := rosterFunction(fn)
@@ -205,41 +201,48 @@ func checkRosterDecl(r *Report, pkg *appsource.Package, shapes rosterShapes, dec
 }
 
 func checkAppRosters(r *Report, root string) error {
-	pkg, err := appsource.Load(root, "")
+	packages, err := appsource.LoadOwned(root)
 	if err != nil {
 		return err
 	}
 	covered := map[string]bool{}
 	start := len(r.Violations)
 	inspect := func(pkg *appsource.Package) {
-		checkPageTargets(r, pkg)
 		shapes := workspaceRosterShapes(pkg)
 		for _, file := range pkg.Files {
-			name := filepath.Base(pkg.FileSet.PositionFor(file.Pos(), false).Filename)
+			name := pkg.File(pkg.FileSet.PositionFor(file.Pos(), false).Filename)
 			covered[name] = true
 			for _, decl := range file.Decls {
 				checkRosterDecl(r, pkg, shapes, decl)
 			}
 		}
 	}
-	inspect(pkg)
+	checkPageTargets(r, packages)
+	for _, pkg := range packages {
+		inspect(pkg)
+	}
 	// The native soak build substitutes one host source. Require coverage for
 	// future build-specific files too, rather than silently skipping new writes.
 	var omitted []string
-	for _, name := range pkg.IgnoredGoFiles {
-		if !strings.HasSuffix(name, "_test.go") {
-			omitted = append(omitted, name)
+	for _, pkg := range packages {
+		for _, name := range pkg.IgnoredGoFiles {
+			if !strings.HasSuffix(name, "_test.go") {
+				omitted = append(omitted, pkg.File(name))
+			}
 		}
 	}
 	if len(omitted) > 0 {
-		soak, err := appsource.Load(root, "xggit_log_soak")
+		packages, err := appsource.LoadOwned(root, "xggit_log_soak")
 		if err != nil {
 			return err
 		}
-		inspect(soak)
+		checkPageTargets(r, packages)
+		for _, pkg := range packages {
+			inspect(pkg)
+		}
 		for _, name := range omitted {
 			if !covered[name] {
-				r.Violations = append(r.Violations, "workspace navigation build coverage missing: internal/app/"+name)
+				r.Violations = append(r.Violations, "workspace navigation build coverage missing: "+name)
 			}
 		}
 	}
