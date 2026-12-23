@@ -25,6 +25,8 @@ type fileSelectionIntent struct {
 	ready           bool
 }
 
+func fileOf(e *uiCommandExecution) *fileSelectionIntent { return valueOf[fileSelectionIntent](e) }
+
 func (a *App) commandOwnerPageByID(args uiCommandArgs, accepts func(*page) bool) (*session, *page, error) {
 	if args.Page == "" {
 		return nil, nil, fmt.Errorf("请明确指定页面 ID")
@@ -157,13 +159,13 @@ func (a *App) newFileSelectionExecution(result UICommandResult, v *fileSelection
 	if err != nil {
 		return nil, err
 	}
-	e := &uiCommandExecution{result: result, kernel: k, file: v}
+	e := &uiCommandExecution{result: result, kernel: k, intent: v}
 	k.OnTerminal = func() { v.repo, v.owner, v.page = nil, nil, nil }
 	return e, nil
 }
 
 func (a *App) applyFileSelection(e *uiCommandExecution) error {
-	v := e.file
+	v := fileOf(e)
 	if !v.guard.Matches(a.fileSelectionGuard(v, nil)) {
 		return fmt.Errorf("历史目标已失效")
 	}
@@ -210,10 +212,10 @@ func (a *App) applyFileSelection(e *uiCommandExecution) error {
 // Only this execution can publish its selected file. Failure and cancellation
 // leave the previously installed directory, document, and reading pose intact.
 func (a *App) commitFileSelection(e *uiCommandExecution, result *selectedFileResult) error {
-	if e == nil || e.file == nil || a.commands.active != e {
+	if e == nil || fileOf(e) == nil || a.commands.active != e {
 		return fmt.Errorf("文件选择缺少原执行")
 	}
-	v := e.file
+	v := fileOf(e)
 	if !v.guard.Matches(a.fileSelectionGuard(v, nil)) {
 		return fmt.Errorf("文件选择目标已变化")
 	}
@@ -286,10 +288,10 @@ type UIFileRequest struct {
 func (a *App) fileRequestState(s *session, p *page) *UIFileRequest {
 	for i := len(a.commands.order) - 1; i >= 0; i-- {
 		e := a.commands.executions[a.commands.order[i]]
-		if e == nil || e.file == nil || !e.file.matches(p) || !e.file.guard.Matches(a.historyOwnerGuard(s, p)) {
+		if e == nil || fileOf(e) == nil || !fileOf(e).matches(p) || !fileOf(e).guard.Matches(a.historyOwnerGuard(s, p)) {
 			continue
 		}
-		return &UIFileRequest{RequestID: e.result.RequestID, Path: e.file.path, Status: e.kernel.Result.Status}
+		return &UIFileRequest{RequestID: e.result.RequestID, Path: fileOf(e).path, Status: e.kernel.Result.Status}
 	}
 	return nil
 }

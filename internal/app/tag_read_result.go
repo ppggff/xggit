@@ -35,7 +35,7 @@ func (a *App) prepareTagRead(p *page, e *uiCommandExecution) (*tagRead, error) {
 }
 func (a *App) loadTag(p *page, remember ...bool) {
 	e := a.commands.active
-	if e == nil || e.kernel == nil || (e.tag == nil || e.tag.destination != p) && e.lifecycle == nil && e.undo == nil {
+	if e == nil || e.kernel == nil || (tagOf(e) == nil || tagOf(e).destination != p) && lifecycleOf(e) == nil && undoOf(e) == nil {
 		a.error = "Tag读取缺少正式执行合同"
 		if e != nil {
 			e.fail("missing_tag_contract", a.error)
@@ -109,7 +109,7 @@ func (a *App) publishCommandTagResult(plan *tagRead, result tagReadResult) bool 
 		return false
 	}
 	e, p := plan.execution, plan.page
-	if result.failure == nil && e.tag != nil && e.tag.destination == p {
+	if result.failure == nil && tagOf(e) != nil && tagOf(e).destination == p {
 		p.captureTagComponentPose()
 		if err := a.commitTagLoaded(e, result.info); err != nil {
 			e.fail("publication_failed", err.Error())
@@ -135,8 +135,8 @@ func (a *App) publishCommandTagResult(plan *tagRead, result tagReadResult) bool 
 			if result.failure == nil {
 				installTagResult(plan, result)
 			}
-			if e.lifecycle != nil {
-				e.lifecycle.state = after
+			if lifecycleOf(e) != nil {
+				lifecycleOf(e).state = after
 			}
 			return a.uiStateToken()
 		})

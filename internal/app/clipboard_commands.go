@@ -25,6 +25,8 @@ type clipboardIntent struct {
 	text     string
 }
 
+func clipboardOf(e *uiCommandExecution) *clipboardIntent { return valueOf[clipboardIntent](e) }
+
 func clipboardCommand(id string) bool { return id == "clipboard.copy" || id == "diagnostics.copy" }
 
 func (a *App) resolveClipboard(args uiCommandArgs) (*clipboardIntent, error) {
@@ -277,7 +279,7 @@ func (a *App) newClipboardExecution(result UICommandResult, v *clipboardIntent) 
 	if err != nil {
 		return nil, err
 	}
-	e := &uiCommandExecution{result: result, kernel: k, clipboard: v}
+	e := &uiCommandExecution{result: result, kernel: k, intent: v}
 	k.OnTerminal = func() {
 		v.text = ""
 		v.summary = gitread.Commit{}
@@ -288,7 +290,7 @@ func (a *App) newClipboardExecution(result UICommandResult, v *clipboardIntent) 
 	return e, nil
 }
 func (a *App) applyClipboard(e *uiCommandExecution) error {
-	v := e.clipboard
+	v := clipboardOf(e)
 	a.clipboardGeneration++
 	generation := a.clipboardGeneration
 	if v.summary.SummaryOnly {
@@ -314,7 +316,7 @@ func (a *App) applyClipboard(e *uiCommandExecution) error {
 	return a.writeClipboardIntent(e)
 }
 func (a *App) writeClipboardIntent(e *uiCommandExecution) error {
-	v := e.clipboard
+	v := clipboardOf(e)
 	live := cmdkernel.Guard{}
 	if v.owner != nil {
 		live = a.liveHistoryGuard(&historySelectionIntent{owner: v.owner, page: v.page})

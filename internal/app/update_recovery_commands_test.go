@@ -86,7 +86,7 @@ func TestUpdateRecoveryPublishesOriginalRetainedToolAndRequest(t *testing.T) {
 	if presentationFacts(mustUICommandResult(t, a, r.RequestID), "update.recovery.reveal.accepted")[0].After.Recovery.Path != expected.Path {
 		t.Fatal("receipt projection leaked writable target")
 	}
-	if a.updates.revealControl != (updatecontrol.RevealController{}) || a.updates.revealJob.busy || a.updateUIState().RecoveryRevealing || a.commands.executions[r.RequestID].auxiliary.updateRecovery != nil {
+	if a.updates.revealControl != (updatecontrol.RevealController{}) || a.updates.revealJob.busy || a.updateUIState().RecoveryRevealing || auxiliaryOf(a.commands.executions[r.RequestID]).updateRecovery != nil {
 		t.Fatal("terminal retained recovery authority")
 	}
 	actual, err := m.Load()
@@ -103,7 +103,7 @@ func TestUpdateRecoveryPublicationIsBoundToItsTask(t *testing.T) {
 	}
 	slot := &a.updates.revealJob
 	e := a.commands.executions[r.RequestID]
-	v := e.auxiliary.updateRecovery
+	v := auxiliaryOf(e).updateRecovery
 	want := []cmdkernel.RequestFence{
 		{Lane: "update-recovery:" + a.updates.transaction.ID, Generation: slot.seq},
 		{Lane: "update-manager:" + m.Metadata().Target, Generation: m.Metadata().Generation},

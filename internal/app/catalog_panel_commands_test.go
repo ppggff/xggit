@@ -58,7 +58,7 @@ func TestCatalogPanelFormalTargetsActualSortAndDetachedProjection(t *testing.T) 
 	if a.catalog.panel.Drafts[source].Name == "external mutation" {
 		t.Fatal("draft projection leaked writable state")
 	}
-	if a.commands.executions[r.RequestID].auxiliary.catalogPanel != nil {
+	if auxiliaryOf(a.commands.executions[r.RequestID]).catalogPanel != nil {
 		t.Fatal("terminal retained catalog snapshot/drafts")
 	}
 	raw, err := a.workspaceSnapshot()

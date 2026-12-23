@@ -25,7 +25,7 @@ func TestLogConsolePublicSelectionOwnsExactBodyAndPublishesActualFields(t *testi
 	if x, _ := a.UICommandResult(r.RequestID); x.Receipts[0].Effects[0].After.LogConsole.Detail.Key != key {
 		t.Fatal("result returned shared command metadata")
 	}
-	if a.commands.executions[r.RequestID].auxiliary.logConsole != nil {
+	if auxiliaryOf(a.commands.executions[r.RequestID]).logConsole != nil {
 		t.Fatal("terminal kept detached body authority")
 	}
 }

@@ -46,12 +46,12 @@ func primaryPageReady(p *page) bool {
 }
 
 func (a *App) beginCachedFixedFileRestore(e *uiCommandExecution, cached *page) error {
-	v := e.lifecycle.fixedFile
+	v := lifecycleOf(e).fixedFile
 	if !a.fixedFileFence(v) {
 		return fmt.Errorf("版本文件上下文已变化，请重新加载")
 	}
 	if readingJob(cached) != nil {
-		a.whenReadingReady(e.lifecycle, cached, func() {
+		a.whenReadingReady(lifecycleOf(e), cached, func() {
 			if !primaryPageReady(cached) || recentPageMatch(v.owner, v.target) != cached {
 				e.fail("target_changed", a.tr("页面目标已变化，请重新选择"))
 				return
@@ -173,7 +173,7 @@ func (a *App) fixedFileReadGuard(v *fixedFileNavigationIntent, generation uint64
 }
 
 func (a *App) applyFixedFileNavigation(e *uiCommandExecution) error {
-	v := e.lifecycle.fixedFile
+	v := lifecycleOf(e).fixedFile
 	if !a.fixedFileFence(v) {
 		return fmt.Errorf("版本文件上下文已变化，请重新加载")
 	}
@@ -248,7 +248,7 @@ func (a *App) applyFixedFileNavigation(e *uiCommandExecution) error {
 }
 
 func (a *App) publishFixedFileNavigation(e *uiCommandExecution, p *page, created bool) error {
-	v := e.lifecycle.fixedFile
+	v := lifecycleOf(e).fixedFile
 	if !a.fixedFileFence(v) {
 		return fmt.Errorf("版本文件上下文已变化，请重新加载")
 	}
@@ -317,7 +317,7 @@ func (a *App) publishFixedFileNavigation(e *uiCommandExecution, p *page, created
 			a.versionFiles.epoch, a.versionFiles.readEpoch = pickerAfter.Epoch, pickerAfter.ReadEpoch
 			a.versionFiles.focusQuery, a.versionFiles.focusRevision = false, false
 		}
-		e.lifecycle.state = after
+		lifecycleOf(e).state = after
 		return a.uiStateToken()
 	}
 	if task := a.commands.activeTask; task != nil {

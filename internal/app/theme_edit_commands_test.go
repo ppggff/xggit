@@ -32,7 +32,7 @@ func TestThemeFormalPublishesActualPaletteAndDetachedFacts(t *testing.T) {
 	if !a.settings || a.themeEditor.Open || a.settingsDraft.Font != "unsubmitted font" || a.prefs.Font == "unsubmitted font" || a.settingsDraft.Theme != a.prefs.Theme || len(a.prefs.CustomThemes) != 1 {
 		t.Fatal("save did not coordinate original settings draft", r)
 	}
-	aux := a.commands.executions[r.RequestID].auxiliary
+	aux := auxiliaryOf(a.commands.executions[r.RequestID])
 	if aux.themeEdit != nil || aux.before.Theme != nil || aux.after.Theme != nil || canceled != 0 {
 		t.Fatal("terminal retained plan or canceled unrelated Undo")
 	}

@@ -22,6 +22,8 @@ type themeImportIntent struct {
 	palettes   map[string]themeedit.Palette
 }
 
+func themeImportOf(e *uiCommandExecution) *themeImportIntent { return valueOf[themeImportIntent](e) }
+
 func themeFileCommand(id string) bool { return id == "theme.import" || id == "theme.export" }
 
 func (a *App) themeFileDisabled(id string) string {
@@ -75,13 +77,13 @@ func (a *App) newThemeImportExecution(result UICommandResult, v *themeImportInte
 	if err != nil {
 		return nil, err
 	}
-	e := &uiCommandExecution{result: result, kernel: k, themeImport: v}
+	e := &uiCommandExecution{result: result, kernel: k, intent: v}
 	k.OnTerminal = func() { v.original = themeEditorState{}; v.palettes = nil; v.path = "" }
 	return e, nil
 }
 
 func (a *App) applyThemeImport(e *uiCommandExecution) error {
-	v := e.themeImport
+	v := themeImportOf(e)
 	if a.closing || a.chooseJob.busy || a.chooseJob.seq+1 != v.generation || a.themeImportIdentity() != v.key {
 		return fmt.Errorf("主题编辑会话已变化，请重新查询")
 	}
@@ -157,7 +159,7 @@ func readThemeFile(ctx context.Context, path string) ([]byte, error) {
 }
 
 func (a *App) commitThemeImport(e *uiCommandExecution, editor themeEditorState, path string, size int, key string) {
-	v, task := e.themeImport, a.commands.activeTask
+	v, task := themeImportOf(e), a.commands.activeTask
 	if task == nil || task.execution != e {
 		return
 	}

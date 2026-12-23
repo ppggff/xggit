@@ -65,7 +65,7 @@ func (a *App) history(s *session, p *page, more bool) {
 }
 func (a *App) historyMode(s *session, p *page, more, all bool, applied ...gitread.Query) {
 	execution := a.commands.active
-	if execution == nil || execution.kernel == nil || execution.lifecycle == nil && execution.undo == nil || !a.taskOwnerAllowed(execution, a.commands.activeTask) {
+	if execution == nil || execution.kernel == nil || lifecycleOf(execution) == nil && undoOf(execution) == nil || !a.taskOwnerAllowed(execution, a.commands.activeTask) {
 		a.error = "历史读取缺少正式执行合同"
 		if execution != nil && execution.kernel != nil {
 			execution.fail("missing_history_contract", a.error)
@@ -92,20 +92,20 @@ func (a *App) prepareHistoryRead(s *session, p *page, execution *uiCommandExecut
 	if p.restorePending() {
 		return nil, fmt.Errorf("请等待页面恢复完成")
 	}
-	continuing := more && execution != nil && execution.lifecycle != nil && execution.lifecycle.load != nil
+	continuing := more && execution != nil && lifecycleOf(execution) != nil && lifecycleOf(execution).load != nil
 	recordUndo := !more && !s.undo.busy && execution != nil && (execution.operationKind == "filter" || execution.operationKind == "scope" || execution.operationKind == "search")
 	undoKind := "filter"
 	if execution != nil && execution.operationKind == "scope" {
 		undoKind = "scope"
 	}
-	if e := execution; e != nil && e.lifecycle != nil && e.lifecycle.referenceScope != nil && e.lifecycle.referenceScope.onlyReferences {
+	if e := execution; e != nil && lifecycleOf(e) != nil && lifecycleOf(e).referenceScope != nil && lifecycleOf(e).referenceScope.onlyReferences {
 		undoKind = "scope"
 	}
 	recordUndo = recordUndo && p.appliedFilter != nil
 	beforeFilter := p.historyBaseline(s)
 	// Editing text, paths or the order is not a request to retry a branch
 	// change. Only an explicit scope command supplies new reference names.
-	edit := execution != nil && execution.lifecycle != nil && execution.lifecycle.origin == p && execution.lifecycle.referenceScope == nil
+	edit := execution != nil && lifecycleOf(execution) != nil && lifecycleOf(execution).origin == p && lifecycleOf(execution).referenceScope == nil
 	var requestedFilter filterState
 	switch {
 	case more:
@@ -115,19 +115,19 @@ func (a *App) prepareHistoryRead(s *session, p *page, execution *uiCommandExecut
 	default:
 		requestedFilter = currentFilter(s, p)
 	}
-	if e := execution; e != nil && e.undo != nil && e.undo.page == p && !e.undo.applied {
-		if e.undo.command.kind == "filter" {
-			requestedFilter = e.undo.target
+	if e := execution; e != nil && undoOf(e) != nil && undoOf(e).page == p && !undoOf(e).applied {
+		if undoOf(e).command.kind == "filter" {
+			requestedFilter = undoOf(e).target
 		} else {
-			requestedFilter.ReferenceMode = e.undo.target.ReferenceMode
-			requestedFilter.Included, requestedFilter.Hidden = cloneFlags(e.undo.target.Included), cloneFlags(e.undo.target.Hidden)
+			requestedFilter.ReferenceMode = undoOf(e).target.ReferenceMode
+			requestedFilter.Included, requestedFilter.Hidden = cloneFlags(undoOf(e).target.Included), cloneFlags(undoOf(e).target.Hidden)
 		}
 	}
 	record := p.recordSearch
 	p.recordSearch = false
 	advance := p.searchAdvance
 	p.searchAdvance = false
-	if e := execution; e == nil || e.lifecycle == nil || s.current() == p {
+	if e := execution; e == nil || lifecycleOf(e) == nil || s.current() == p {
 		p.locationJob.stop()
 		p.locationJob.err = ""
 	}
@@ -135,9 +135,9 @@ func (a *App) prepareHistoryRead(s *session, p *page, execution *uiCommandExecut
 	if q.Kind == "" {
 		q.Kind = "提交"
 	}
-	if edit && execution.lifecycle.id == "history.order" {
+	if edit && lifecycleOf(execution).id == "history.order" {
 		q = p.conditionBase()
-		q.Order = execution.lifecycle.args.Sort
+		q.Order = lifecycleOf(execution).args.Sort
 	}
 	q.Skip, q.Limit, q.Follow = 0, a.historyBatchSize(), p.follow
 	var anchors []string
@@ -281,7 +281,7 @@ func (a *App) beginHistoryRead(plan *historyReadPlan, parent *uiCommandTask) {
 	var windows *historyread.BranchWindows
 	large := len(plan.owner.refs) >= 128 || p.historyIndex != nil && p.historyIndex.Len() >= historyread.LargeBranchCommits
 	messageSearch := plan.execution != nil && plan.execution.result.CommandID == "history.search" && plan.read.Query.MessageTraversal()
-	if e := plan.execution; e != nil && e.lifecycle != nil && (e.lifecycle.referenceScope != nil || messageSearch) && plan.saved == nil && plan.external == nil && !p.externalDirty && large {
+	if e := plan.execution; e != nil && lifecycleOf(e) != nil && (lifecycleOf(e).referenceScope != nil || messageSearch) && plan.saved == nil && plan.external == nil && !p.externalDirty && large {
 		if plan.owner.branchWindows == nil {
 			if a.branchBudget == nil {
 				a.branchBudget = &historyread.BranchBudget{}
@@ -488,7 +488,7 @@ func (a *App) publishCommandHistoryResult(plan *historyReadPlan, result historyR
 		fact.After.HistoryWindow = &next.window
 	}
 	effects := []cmdkernel.Effect{fact}
-	if result.failure == nil && !plan.more && (e.result.CommandID == "history.order" || e.result.CommandID == "history.condition.remove" && e.lifecycle.referenceScope == nil) {
+	if result.failure == nil && !plan.more && (e.result.CommandID == "history.order" || e.result.CommandID == "history.condition.remove" && lifecycleOf(e).referenceScope == nil) {
 		old := readingConfiguration(p)
 		ordered := old
 		ordered.Order = plan.read.Query.Order
@@ -500,7 +500,7 @@ func (a *App) publishCommandHistoryResult(plan *historyReadPlan, result historyR
 	}
 	var forward *undoCommand
 	if result.failure == nil && plan.recordUndo {
-		if e.undoProjection == nil || plan.undoKind != "filter" && plan.undoKind != "scope" {
+		if undoProjectionOf(e) == nil || plan.undoKind != "filter" && plan.undoKind != "scope" {
 			e.fail("missing_undo_contract", "缺少原历史撤销发布合同")
 			return false
 		}
@@ -510,7 +510,7 @@ func (a *App) publishCommandHistoryResult(plan *historyReadPlan, result historyR
 		}
 	}
 	var inverse func()
-	if e.undo != nil && !e.undo.applied && result.failure == nil {
+	if undoOf(e) != nil && !undoOf(e).applied && result.failure == nil {
 		effect, move, err := a.prepareUndoHistoryPublication(e, p)
 		if err != nil {
 			e.fail("undo_failed", err.Error())
@@ -521,7 +521,7 @@ func (a *App) publishCommandHistoryResult(plan *historyReadPlan, result historyR
 	var follow historyFollowup
 	err := plan.task.kernel.Commit(guard, effects, func() cmdkernel.StateToken {
 		if inverse != nil {
-			installUndoHistoryState(e.undo)
+			installUndoHistoryState(undoOf(e))
 		}
 		follow = a.installHistoryResult(plan, next)
 		if forward != nil {
@@ -530,8 +530,8 @@ func (a *App) publishCommandHistoryResult(plan *historyReadPlan, result historyR
 		if inverse != nil {
 			inverse()
 		}
-		if e.lifecycle != nil {
-			e.lifecycle.state = after
+		if lifecycleOf(e) != nil {
+			lifecycleOf(e).state = after
 		}
 		return a.uiStateToken()
 	})

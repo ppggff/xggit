@@ -106,7 +106,7 @@ func TestDiagnosticMaintenanceAllCommitsRealEffectsAndKeepsOtherState(t *testing
 		t.Fatal("clear lost preferences or retained stale detail/association")
 	}
 	after, _ := json.Marshal(a.prefs)
-	if !bytes.Equal(prefs, after) || len(a.actions.Snapshot()) == 0 || a.commands.executions[r.RequestID].auxiliary.logMaintenance != nil {
+	if !bytes.Equal(prefs, after) || len(a.actions.Snapshot()) == 0 || auxiliaryOf(a.commands.executions[r.RequestID]).logMaintenance != nil {
 		t.Fatal("maintenance changed settings/history or retained authority")
 	}
 	got.Target.LogMaintenance.StoreRun = "mutated"
@@ -254,7 +254,7 @@ func TestDiagnosticMaintenancePreparedCancellationAndChangedTargetsNeverCommit(t
 			}
 			late()
 			got := mustUICommandResult(t, a, r.RequestID)
-			if got.Status != "canceled" || len(presentationFacts(got, "log.memory.cleared")) != 0 || len(presentationFacts(got, "log.file.removed")) != 0 || a.commands.executions[r.RequestID].auxiliary.logMaintenance != nil {
+			if got.Status != "canceled" || len(presentationFacts(got, "log.memory.cleared")) != 0 || len(presentationFacts(got, "log.file.removed")) != 0 || auxiliaryOf(a.commands.executions[r.RequestID]).logMaintenance != nil {
 				t.Fatal("stale preparation committed or retained lease", got.Status, got.Error)
 			}
 			after, err := os.ReadFile(retained)

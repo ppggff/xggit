@@ -36,7 +36,7 @@ func (a *App) search(p *page, remember ...bool) {
 // searchText reads an explicit search. The page's field may hold other text.
 func (a *App) searchText(p *page, text string, regexp, record bool) {
 	e := a.commands.active
-	if e == nil || e.kernel == nil || e.lifecycle == nil && e.undo == nil {
+	if e == nil || e.kernel == nil || lifecycleOf(e) == nil && undoOf(e) == nil {
 		a.error = "Search读取缺少正式执行合同"
 		if e != nil {
 			e.fail("missing_search_contract", a.error)
@@ -188,8 +188,8 @@ func (a *App) publishCommandSearchResult(plan *searchReadPlan, result searchRead
 		if result.failure == nil {
 			installSearchResult(plan, result)
 		}
-		if e.lifecycle != nil {
-			e.lifecycle.state = after
+		if lifecycleOf(e) != nil {
+			lifecycleOf(e).state = after
 		}
 		return a.uiStateToken()
 	})

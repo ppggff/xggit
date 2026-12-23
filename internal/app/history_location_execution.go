@@ -35,6 +35,8 @@ type historyLocationIntent struct {
 	sourceGeneration                    uint64
 }
 
+func locateOf(e *uiCommandExecution) *historyLocationIntent { return valueOf[historyLocationIntent](e) }
+
 func (a *App) liveLocationOrigin(v *historyLocationIntent) cmdkernel.Guard {
 	if v == nil || v.owner == nil || v.source == nil {
 		return cmdkernel.Guard{}
@@ -57,8 +59,8 @@ type guardedIntent interface {
 }
 
 func (a *App) typedTaskGuard(e *uiCommandExecution, j *job, generation uint64) cmdkernel.Guard {
-	if e.collaboration != nil {
-		v := e.collaboration
+	if collaborationOf(e) != nil {
+		v := collaborationOf(e)
 		if j != &v.page.sourceJob {
 			return cmdkernel.Guard{}
 		}
@@ -66,14 +68,14 @@ func (a *App) typedTaskGuard(e *uiCommandExecution, j *job, generation uint64) c
 		g.Requests = []cmdkernel.RequestFence{{Lane: "collaboration-source", Generation: generation}}
 		return g
 	}
-	if e.undo != nil {
-		return a.undoReplayTaskGuard(e.undo, j, generation)
+	if undoOf(e) != nil {
+		return a.undoReplayTaskGuard(undoOf(e), j, generation)
 	}
-	if e.sharedProfile != nil {
-		return a.sharedProfileTaskGuard(e.sharedProfile, j, generation)
+	if sharedProfileOf(e) != nil {
+		return a.sharedProfileTaskGuard(sharedProfileOf(e), j, generation)
 	}
-	if e.configuration != nil {
-		v := e.configuration
+	if configurationOf(e) != nil {
+		v := configurationOf(e)
 		expected := &a.git.job
 		if v.id == "repo.ssh.probe" {
 			expected = &a.sshProbe
@@ -83,52 +85,52 @@ func (a *App) typedTaskGuard(e *uiCommandExecution, j *job, generation uint64) c
 		}
 		return a.executionConfigurationGuard(v)
 	}
-	if e.themeImport != nil {
-		return a.themeImportGuard(e.themeImport)
+	if themeImportOf(e) != nil {
+		return a.themeImportGuard(themeImportOf(e))
 	}
-	if e.auxiliary != nil {
-		if v := e.auxiliary.updateRecovery; v != nil {
+	if auxiliaryOf(e) != nil {
+		if v := auxiliaryOf(e).updateRecovery; v != nil {
 			return a.updateRecoveryTaskGuard(v, j, generation)
 		}
-		if v := e.auxiliary.updateInstall; v != nil {
+		if v := auxiliaryOf(e).updateInstall; v != nil {
 			return a.updateInstallTaskGuard(v, j, generation)
 		}
-		if v := e.auxiliary.updateCheck; v != nil {
+		if v := auxiliaryOf(e).updateCheck; v != nil {
 			return a.updateCheckTaskGuard(v, j, generation)
 		}
-		if v := e.auxiliary.logMaintenance; v != nil {
+		if v := auxiliaryOf(e).logMaintenance; v != nil {
 			return a.diagnosticMaintenanceTaskGuard(v, j, generation)
 		}
-		if v := e.auxiliary.logRead; v != nil {
+		if v := auxiliaryOf(e).logRead; v != nil {
 			return a.diagnosticReadTaskGuard(v, j, generation)
 		}
 		return cmdkernel.Guard{Requests: []cmdkernel.RequestFence{{Lane: "auxiliary-job", Generation: generation}}}
 	}
-	if v := e.clipboard; v != nil {
+	if v := clipboardOf(e); v != nil {
 		guard := a.liveOpenPageGuard(v.owner, v.page)
 		guard.Requests = []cmdkernel.RequestFence{{Lane: "commit-info", Generation: generation}}
 		return guard
 	}
-	if e.export != nil {
-		return a.fileExportGuard(e.export)
+	if exportOf(e) != nil {
+		return a.fileExportGuard(exportOf(e))
 	}
-	if e.lifecycle != nil {
+	if lifecycleOf(e) != nil {
 		return a.readLifecycleGuard(e, j, generation)
 	}
-	if e.tag != nil {
-		return a.tagReadGuard(e.tag, &generation)
+	if tagOf(e) != nil {
+		return a.tagReadGuard(tagOf(e), &generation)
 	}
-	if e.directory != nil {
-		return a.directoryGuard(e.directory, &generation)
+	if directoryOf(e) != nil {
+		return a.directoryGuard(directoryOf(e), &generation)
 	}
 	if v, ok := e.intent.(guardedIntent); ok {
 		return v.taskGuard(a, generation)
 	}
-	if e.file != nil {
-		return a.fileSelectionGuard(e.file, &generation)
+	if fileOf(e) != nil {
+		return a.fileSelectionGuard(fileOf(e), &generation)
 	}
-	if e.locate != nil {
-		v := e.locate
+	if locateOf(e) != nil {
+		v := locateOf(e)
 		if !v.originGuard.Matches(a.liveLocationOrigin(v)) {
 			return cmdkernel.Guard{}
 		}
@@ -157,14 +159,14 @@ func (a *App) newHistoryLocationExecution(result UICommandResult, v *historyLoca
 	if err != nil {
 		return nil, err
 	}
-	e := &uiCommandExecution{result: result, kernel: k, locate: v}
+	e := &uiCommandExecution{result: result, kernel: k, intent: v}
 	k.OnTerminal = func() {
 		// Invalidating the source stops its in-flight destination read. Keep
 		// the applied selection, but retire the old-version waiting snapshot.
 		// This is cancellation cleanup, not a successful publication receipt.
-		if k.Result.Status == "canceled" && e.selection != nil {
-			p := e.selection.page
-			if p != nil && p.detail.next.selected && historySelectionToken(p) == e.selection.target.SelectionKey {
+		if k.Result.Status == "canceled" && selectionOf(e) != nil {
+			p := selectionOf(e).page
+			if p != nil && p.detail.next.selected && historySelectionToken(p) == selectionOf(e).target.SelectionKey {
 				commit, comparison := p.commit, p.comparison
 				p.clearCommitDetailsState("")
 				setFileIdentity(p, gitread.File{})
@@ -177,12 +179,12 @@ func (a *App) newHistoryLocationExecution(result UICommandResult, v *historyLoca
 		v.origin = nil
 		v.history = nil
 		v.searchInputs = nil
-		if e.selection != nil {
-			e.selection.owner = nil
-			e.selection.page = nil
-			e.selection.ids = nil
-			e.selection.chosen = nil
-			e.selection.reuse = nil
+		if selectionOf(e) != nil {
+			selectionOf(e).owner = nil
+			selectionOf(e).page = nil
+			selectionOf(e).ids = nil
+			selectionOf(e).chosen = nil
+			selectionOf(e).reuse = nil
 		}
 	}
 	return e, nil
@@ -197,7 +199,7 @@ func (a *App) withLocationBinding(e *uiCommandExecution, fn func()) {
 }
 
 func (a *App) applyHistoryLocation(e *uiCommandExecution) error {
-	v := e.locate
+	v := locateOf(e)
 	s, p := v.owner, v.history
 	if v.blame {
 		before := e.kernel.Result.Target.Clone()
@@ -257,7 +259,7 @@ func (a *App) applyHistoryLocation(e *uiCommandExecution) error {
 		a.navPending = nil
 	}
 	for _, old := range a.commands.executions {
-		if old != e && old.locate != nil && old.locate.owner == s && old.locate.source == v.source && old.kernel.Running() {
+		if old != e && locateOf(old) != nil && locateOf(old).owner == s && locateOf(old).source == v.source && old.kernel.Running() {
 			a.cancelLocationExecution(old, "superseded", "new location requested")
 		}
 	}
@@ -388,7 +390,7 @@ func (a *App) locationCommitTask(e *uiCommandExecution, p *page, kind string, fn
 }
 
 func (a *App) publishHistoryLocation(e *uiCommandExecution, prepared locatedHistory, outside bool) error {
-	v := e.locate
+	v := locateOf(e)
 	s, p := v.owner, v.history
 	if !v.originGuard.Matches(a.liveLocationOrigin(v)) || !v.historyGuard.Matches(a.liveHistoryGuard(&historySelectionIntent{owner: s, page: p})) {
 		return fmt.Errorf("历史目标已失效")
@@ -439,7 +441,7 @@ func (a *App) publishHistoryLocation(e *uiCommandExecution, prepared locatedHist
 	}
 	// A location task is guarded by the original history page even when it
 	// creates a separate filtered-out page. Its Effect names that destination.
-	e.selection = &historySelectionIntent{owner: s, page: p}
+	e.attach(&historySelectionIntent{owner: s, page: p})
 	err = a.locationCommitTask(e, p, "publish-location", func(task *uiCommandTask) error {
 		before := a.historyTarget(s, p)
 		after := before.Clone()
@@ -499,8 +501,8 @@ func (a *App) publishHistoryLocation(e *uiCommandExecution, prepared locatedHist
 	// A history.select producer has a different command/root target from
 	// blame.open. Its reuse candidate is not an admitted cross-command lease.
 	intent.reuse = nil
-	e.selection = intent
-	err = a.locationCommitTask(e, destination, "select-located-commit", func(*uiCommandTask) error { return a.applyHistorySelection(e, e.selection) })
+	e.attach(intent)
+	err = a.locationCommitTask(e, destination, "select-located-commit", func(*uiCommandTask) error { return a.applyHistorySelection(e, selectionOf(e)) })
 	if err == nil {
 		destination.revealHistoryRow(intent.row, ui.Center)
 	}
@@ -509,7 +511,7 @@ func (a *App) publishHistoryLocation(e *uiCommandExecution, prepared locatedHist
 
 func (a *App) cancelLocationPageCommands(p *page) {
 	for _, e := range a.commands.executions {
-		if e.locate == nil || (e.locate.source != p && e.locate.origin != p) || !e.kernel.Running() {
+		if locateOf(e) == nil || (locateOf(e).source != p && locateOf(e).origin != p) || !e.kernel.Running() {
 			continue
 		}
 		a.cancelLocationExecution(e, "page_closed", "source page closed")
@@ -517,10 +519,10 @@ func (a *App) cancelLocationPageCommands(p *page) {
 }
 
 func (a *App) cancelLocationExecution(e *uiCommandExecution, code, message string) {
-	source := e.locate.source
+	source := locateOf(e).source
 	var destination *page
-	if e.selection != nil {
-		destination = e.selection.page
+	if selectionOf(e) != nil {
+		destination = selectionOf(e).page
 	}
 	e.kernel.Cancel(code, message)
 	if source.locationJob.command != nil && source.locationJob.command.execution == e {
@@ -536,7 +538,7 @@ func (a *App) cancelLocationExecution(e *uiCommandExecution, code, message strin
 }
 
 func stopLegacyLocation(s *session) {
-	if s.locateJob.command == nil || s.locateJob.command.execution.locate == nil {
+	if s.locateJob.command == nil || locateOf(s.locateJob.command.execution) == nil {
 		s.locateJob.stop()
 	}
 }

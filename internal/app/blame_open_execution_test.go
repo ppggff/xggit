@@ -82,7 +82,7 @@ func TestBlameExecutionLoadedSelectionEffectsAndRequiredDetail(t *testing.T) {
 					t.Fatal(x)
 				}
 			}
-			if a.commands.executions[r.RequestID].locate.source != nil || a.commands.executions[r.RequestID].selection.page != nil {
+			if locateOf(a.commands.executions[r.RequestID]).source != nil || selectionOf(a.commands.executions[r.RequestID]).page != nil {
 				t.Fatal("closed execution retains page")
 			}
 		})

@@ -16,10 +16,12 @@ type commandRecord struct {
 	tasks       map[uint64]int
 }
 
+func recordOf(e *uiCommandExecution) *commandRecord { return valueOf[commandRecord](e) }
+
 func (a *App) beginCommandRecord(e *uiCommandExecution, kind, label string, owner *session, req UICommandRequest, revision uint64) {
 	// A transient settings filter neither edits preferences nor belongs in
 	// persisted operation history, where typed search text would be retained.
-	if e.auxiliary != nil && e.auxiliary.kind == "settings.search.applied" {
+	if auxiliaryOf(e) != nil && auxiliaryOf(e).kind == "settings.search.applied" {
 		return
 	}
 	store := a.operationStore()
@@ -31,9 +33,9 @@ func (a *App) beginCommandRecord(e *uiCommandExecution, kind, label string, owne
 	id := store.Begin(kind, label, repo, path, before)
 	e.result.ActionID = id
 	if id != "" {
-		e.recordObserver = &commandRecord{store: store, id: id, after: before, tasks: map[uint64]int{}}
+		e.attach(&commandRecord{store: store, id: id, after: before, tasks: map[uint64]int{}})
 		args := req.Arguments
-		if e.collaboration != nil {
+		if collaborationOf(e) != nil {
 			args = nil
 		}
 
@@ -46,7 +48,7 @@ func (a *App) beginCommandRecord(e *uiCommandExecution, kind, label string, owne
 		store.Capture(id, e.kernel.Result.ExecutionID, e.result.CommandID, "dedicated")
 	}
 	e.kernel.OnTask = func(task cmdkernel.TaskState) {
-		if record := e.recordObserver; record != nil {
+		if record := recordOf(e); record != nil {
 			if index, ok := record.tasks[task.ID]; ok {
 				record.store.TaskResult(record.id, index, task.Status)
 			}
@@ -62,10 +64,10 @@ func (a *App) beginCommandRecord(e *uiCommandExecution, kind, label string, owne
 }
 
 func (a *App) observeCommandTask(e *uiCommandExecution, task uint64, kind, run string, trace uint64) {
-	if e == nil || e.recordObserver == nil {
+	if e == nil || recordOf(e) == nil {
 		return
 	}
-	record := e.recordObserver
+	record := recordOf(e)
 	if _, exists := record.tasks[task]; exists {
 		return
 	}
@@ -75,7 +77,7 @@ func (a *App) observeCommandTask(e *uiCommandExecution, task uint64, kind, run s
 }
 
 func (a *App) finishCommandRecord(e *uiCommandExecution) {
-	record := e.recordObserver
+	record := recordOf(e)
 	if record == nil {
 		return
 	}
@@ -92,18 +94,18 @@ func (a *App) finishCommandRecord(e *uiCommandExecution) {
 	record.after = nil
 	record.tasks = nil
 	record.store = nil
-	e.recordObserver = nil
+	detachValue[commandRecord](e)
 }
 
 func (a *App) recordCommandRepository(e *uiCommandExecution, s *session) {
-	if record := e.recordObserver; record != nil {
+	if record := recordOf(e); record != nil {
 		record.store.Repository(record.id, repoName(s), s.repo.Location())
 	}
 }
 
 func (a *App) retainCommandPublication(e *uiCommandExecution, receipt cmdkernel.Receipt, snapshot []byte) {
 	observers := []*uiCommandExecution{e}
-	if run := e.sequenceOwner; run != nil && !run.stopped {
+	if run := sequenceOwnerOf(e); run != nil && !run.stopped {
 		for i := len(run.stack) - 1; i >= 0; i-- {
 			observers = append(observers, run.stack[i].execution)
 		}
@@ -111,7 +113,7 @@ func (a *App) retainCommandPublication(e *uiCommandExecution, receipt cmdkernel.
 	var recipient *commandRecord
 	var ancestors []string
 	for _, observer := range observers {
-		record := observer.recordObserver
+		record := recordOf(observer)
 		if record == nil {
 			continue
 		}
@@ -138,7 +140,7 @@ func (a *App) retainCommandPublication(e *uiCommandExecution, receipt cmdkernel.
 // Bind the display snapshot to the actual publication target. The foreground
 // repository/page is not a substitute for an original background owner.
 func (a *App) commandPublicationState(e *uiCommandExecution, receipt cmdkernel.Receipt) []byte {
-	owner := e.domainOwner
+	owner := domainOwnerOf(e)
 	identity := e.kernel.Guard.Owner
 	for _, effect := range receipt.Effects {
 		target := effect.After
@@ -187,8 +189,8 @@ func (a *App) commandPublicationState(e *uiCommandExecution, receipt cmdkernel.R
 				}
 			}
 		}
-		if page == nil && e.workspace != nil && e.workspace.page != nil && e.workspace.page.id == identity.PageID {
-			page = e.workspace.page
+		if page == nil && workspaceOf(e) != nil && workspaceOf(e).page != nil && workspaceOf(e).page.id == identity.PageID {
+			page = workspaceOf(e).page
 		}
 		return a.operationState(owner, page)
 	}

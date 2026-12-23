@@ -15,7 +15,7 @@ func (a *App) resolveSSHHelp() (*auxiliaryIntent, error) {
 }
 
 func (a *App) applySSHHelp(e *uiCommandExecution) error {
-	target := e.auxiliary.after
+	target := auxiliaryOf(e).after
 	if a.closing || !a.ssh.Open || target.Auxiliary == nil || target.Auxiliary.Session != a.sshDialogSession || !e.kernel.CheckContext() {
 		return fmt.Errorf("%s", a.tr("SSH 窗口已变化"))
 	}

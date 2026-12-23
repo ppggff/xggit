@@ -10,7 +10,7 @@ import (
 // Identity is independent of whether the reader has been materialized. Prefer
 // the foreground page and then already loaded tabs over dormant duplicates.
 func (a *App) findReadingPage(s *session, repo *gitread.Repo, matches func(*page) bool) *page {
-	v := a.commands.active.lifecycle
+	v := lifecycleOf(a.commands.active)
 	if v == nil || v.owner != s || !a.canActivateDestination(v) || !v.originGuard.Matches(a.liveOpenPageGuard(s, v.origin)) {
 		return nil
 	}

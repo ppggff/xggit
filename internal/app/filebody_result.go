@@ -69,7 +69,7 @@ func (a *App) prepareFileBodyRead(p *page, kind string, f gitread.File, limit in
 }
 func (a *App) readCommandFileBody(p *page, kind string, f gitread.File, limit int) {
 	e, parent := a.commands.active, a.commands.activeTask
-	if e == nil || e.kernel == nil || e.lifecycle == nil && e.undo == nil {
+	if e == nil || e.kernel == nil || lifecycleOf(e) == nil && undoOf(e) == nil {
 		a.error = "正文读取缺少正式执行合同"
 		if e != nil && e.kernel != nil {
 			e.fail("missing_body_contract", a.error)
@@ -191,8 +191,8 @@ func (a *App) publishCommandFileBody(plan *fileBodyRead, result fileBodyResult) 
 	// fileBodyReadCurrent additionally proves its concrete page/document target.
 	err := plan.task.kernel.Commit(plan.task.kernel.Guard, []cmdkernel.Effect{fact}, func() cmdkernel.StateToken {
 		a.installFileBodyResult(plan, result)
-		if e.lifecycle != nil {
-			e.lifecycle.state = after
+		if lifecycleOf(e) != nil {
+			lifecycleOf(e).state = after
 		}
 		return a.uiStateToken()
 	})

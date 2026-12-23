@@ -439,7 +439,7 @@ func TestHistoryInputsRejectAChangeAfterAdmission(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		e := &uiCommandExecution{lifecycle: &readLifecycleIntent{id: "history.filter.add", owner: s, origin: p, originGuard: a.liveOpenPageGuard(s, p), inputs: inputs}}
+		e := &uiCommandExecution{intent: &readLifecycleIntent{id: "history.filter.add", owner: s, origin: p, originGuard: a.liveOpenPageGuard(s, p), inputs: inputs}}
 		a.commands.active = e
 		change(p)
 		err = a.applyHistoryInputs(e)

@@ -170,7 +170,7 @@ func (a *App) executeUICommand(req UICommandRequest) UICommandResult {
 	resultContract := d.contract.info().Result
 	execution.kernel.EffectContract = &resultContract
 	if req.sequence != nil {
-		execution.sequenceOwner = req.sequence.run
+		execution.attach(&sequenceParent{req.sequence.run})
 	}
 	execution.applicationControl = invocation.applicationControl || featureDismissCommand(req.ID, args)
 	a.rememberCommandExecution(execution)
@@ -182,9 +182,9 @@ func (a *App) executeUICommand(req UICommandRequest) UICommandResult {
 	a.prepareCommandInvocation(execution, d.action, owner)
 	a.beginCommandRecord(execution, d.action, req.ID, owner, req, 0)
 	// Actual effects and their consumers do not depend on history recording.
-	execution.dismissNavigator = req.Source == "palette" && invocation.dismissNavigator
+	execution.dismissSource = req.Source == "palette" && invocation.dismissNavigator
 	a.captureExecutionReceipts(execution)
-	if a.win == nil && a.uiPost == nil && (execution.file != nil || execution.selection != nil) {
+	if a.win == nil && a.uiPost == nil && (fileOf(execution) != nil || selectionOf(execution) != nil) {
 		execution.localReadCompletions = []func(){}
 	}
 	applyErr := prepared.apply(a, execution)
@@ -194,7 +194,7 @@ func (a *App) executeUICommand(req UICommandRequest) UICommandResult {
 			execution.fail("execution_failed", err.Error())
 		}
 	}
-	if req.Source == "palette" && req.ID != "navigation.open" && (!execution.dismissNavigator || execution.kernel.Pending == 0) && applyErr == nil && execution.kernel.Result.Error == nil {
+	if req.Source == "palette" && req.ID != "navigation.open" && (!execution.dismissSource || execution.kernel.Pending == 0) && applyErr == nil && execution.kernel.Result.Error == nil {
 		a.coordinatePanelClose(execution, "navigator")
 	}
 	a.startPreviewResources()
@@ -224,8 +224,8 @@ func (e *uiCommandExecution) snapshot() UICommandResult {
 	v := e.result
 	if frozen, ok := e.result.Data.(UISequenceRun); ok {
 		v.Data = cloneSequenceRun(frozen)
-	} else if e.sequence != nil {
-		v.Data = cloneSequenceRun(e.sequence.view)
+	} else if sequenceOf(e) != nil {
+		v.Data = cloneSequenceRun(sequenceOf(e).view)
 	}
 	v.Tasks = append([]UICommandTaskState(nil), v.Tasks...)
 	if v.Error != nil {

@@ -101,6 +101,8 @@ type filesViewIntent struct {
 	version    uint64
 }
 
+func filesViewOf(e *uiCommandExecution) *filesViewIntent { return valueOf[filesViewIntent](e) }
+
 func (v *filesViewIntent) taskGuard(a *App, generation uint64) cmdkernel.Guard {
 	return a.filesViewGuard(v, &generation)
 }
@@ -269,7 +271,7 @@ func (p *page) relistFiles() {
 }
 
 func (a *App) applyFilesView(e *uiCommandExecution) error {
-	v := e.intent.(*filesViewIntent)
+	v := filesViewOf(e)
 	p := v.page
 	if !v.guard.Matches(a.filesViewGuard(v, nil)) {
 		return fmt.Errorf("历史目标已失效")
@@ -379,7 +381,7 @@ func (a *App) filesViewState(p *page) *UIFilesViewState {
 			if e == nil || !e.kernel.Running() {
 				continue
 			}
-			if v, ok := e.intent.(*filesViewIntent); !ok || v.page != p || !v.read || !v.matches(p) {
+			if v := filesViewOf(e); v == nil || v.page != p || !v.read || !v.matches(p) {
 				continue
 			}
 			t := e.kernel.Result.Target.FileTree

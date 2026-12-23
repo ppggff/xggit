@@ -20,6 +20,8 @@ type undoProjection struct {
 	pending      []stagedUndo
 }
 
+func undoProjectionOf(e *uiCommandExecution) *undoProjection { return valueOf[undoProjection](e) }
+
 func undoPayloadKey(c undoCommand) string { return cmdkernel.Key(cmdState(c)) }
 func undoReference(e *uiCommandExecution, r cmdkernel.Receipt, effect string, c undoCommand) *cmdkernel.UndoReceiptReference {
 	return &cmdkernel.UndoReceiptReference{Version: 1, OperationID: e.result.ActionID, ExecutionID: r.ExecutionID, CommandID: e.result.CommandID, Sequence: r.Sequence, Effect: effect, Token: r.CommittedToken, PayloadKey: undoPayloadKey(c)}
@@ -42,11 +44,11 @@ func validUndoReference(v *cmdkernel.UndoReceiptReference, c undoCommand) bool {
 	return v.Version == 1 && undoIdentity(v.ExecutionID, 80) && undoIdentity(v.CommandID, 128) && undoIdentity(v.Effect, 128) && undoIdentity(v.Token.Run, 80) && v.Sequence > 0 && (v.OperationID == "" || undoIdentity(v.OperationID, 80)) && v.PayloadKey == undoPayloadKey(c)
 }
 func (a *App) prepareUndoProjection(e *uiCommandExecution) {
-	e.undoProjection = &undoProjection{}
+	e.attach(&undoProjection{})
 	terminal := e.kernel.OnTerminal
 	e.kernel.OnTerminal = func() {
-		e.undoProjection = nil
-		e.sequenceOwner = nil
+		detachValue[undoProjection](e)
+		detachValue[sequenceParent](e)
 		if terminal != nil {
 			terminal()
 		}
@@ -56,13 +58,13 @@ func (a *App) prepareUndoProjection(e *uiCommandExecution) {
 // Called inside a prepared swap. Admission or a failed/canceled read cannot
 // enqueue inverse data; installation waits until that exact receipt commits.
 func (e *uiCommandExecution) stageUndo(s *session, c undoCommand) bool {
-	if e == nil || e.kernel == nil || !e.kernel.Applying || e.undoProjection == nil || s == nil {
+	if e == nil || e.kernel == nil || !e.kernel.Applying || undoProjectionOf(e) == nil || s == nil {
 		if e != nil && e.kernel != nil {
 			e.fail("missing_undo_contract", "缺少原撤销发布合同")
 		}
 		return false
 	}
-	e.undoProjection.pending = append(e.undoProjection.pending, stagedUndo{owner: s, command: c, sequence: uint64(len(e.kernel.Result.Receipts) + 1)})
+	undoProjectionOf(e).pending = append(undoProjectionOf(e).pending, stagedUndo{owner: s, command: c, sequence: uint64(len(e.kernel.Result.Receipts) + 1)})
 	return true
 }
 func undoOriginEffect(kind string, f cmdkernel.Effect) bool {
@@ -77,7 +79,7 @@ func undoOriginEffect(kind string, f cmdkernel.Effect) bool {
 	return false
 }
 func (a *App) consumeUndoReceipt(e *uiCommandExecution, r cmdkernel.Receipt) {
-	n := e.undoProjection
+	n := undoProjectionOf(e)
 	if n == nil || r.ExecutionID != e.result.RequestID || r.Sequence == 0 || r.Sequence <= n.through {
 		return
 	}

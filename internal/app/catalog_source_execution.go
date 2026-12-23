@@ -26,10 +26,10 @@ func (a *App) catalogSourceTaskGuard(v *catalogSourceIntent, j *job, generation 
 }
 
 func (a *App) applyCatalogSource(e *uiCommandExecution) error {
-	if e == nil || e.kernel == nil || !e.kernel.Running() || e.lifecycle == nil || e.lifecycle.catalogSource == nil {
+	if e == nil || e.kernel == nil || !e.kernel.Running() || lifecycleOf(e) == nil || lifecycleOf(e).catalogSource == nil {
 		return fmt.Errorf("缺少正式来源执行合同")
 	}
-	v := e.lifecycle.catalogSource
+	v := lifecycleOf(e).catalogSource
 	if !catalogSourceCommand(v.id) || v.id != e.result.CommandID || v.saved || e.kernel.Binding != v.binding || v.binding == nil {
 		return fmt.Errorf("来源执行合同不完整或已结算")
 	}
@@ -54,11 +54,11 @@ func (a *App) applyCatalogSource(e *uiCommandExecution) error {
 }
 
 func (a *App) acceptCatalogSource(e *uiCommandExecution, prepared historyread.Repository) error {
-	v := e.lifecycle.catalogSource
+	v := lifecycleOf(e).catalogSource
 	if err := a.catalogSourceValid(v); err != nil {
 		return err
 	}
-	before, after := e.lifecycle.state, a.lifecycleValue(nil, nil, prepared.Repo, "validated")
+	before, after := lifecycleOf(e).state, a.lifecycleValue(nil, nil, prepared.Repo, "validated")
 	after.References, after.Worktrees, after.Stashes = len(prepared.Refs), len(prepared.Worktrees), len(prepared.Stashes)
 	if !a.publishReadLifecycle(e, "repository.validated", before, after, func() {
 		v.validatedIdentity, v.result.Validated = prepared.Repo.Identity(), true
@@ -117,10 +117,10 @@ func (a *App) acceptCatalogSource(e *uiCommandExecution, prepared historyread.Re
 }
 
 func (a *App) publishCatalogSourceBinding(e *uiCommandExecution, next repocatalog.Catalog, ref repocatalog.Reference) error {
-	if e == nil || e.lifecycle == nil || e.lifecycle.catalogSource == nil || a.commands.activeTask == nil || a.commands.activeTask.execution != e || a.commands.activeTask.slot != &a.catalog.job {
+	if e == nil || lifecycleOf(e) == nil || lifecycleOf(e).catalogSource == nil || a.commands.activeTask == nil || a.commands.activeTask.execution != e || a.commands.activeTask.slot != &a.catalog.job {
 		return fmt.Errorf("缺少来源验证任务合同")
 	}
-	v, task := e.lifecycle.catalogSource, a.commands.activeTask
+	v, task := lifecycleOf(e).catalogSource, a.commands.activeTask
 	if err := a.catalogSourceValid(v); err != nil {
 		return err
 	}
@@ -190,7 +190,7 @@ func (a *App) prepareCatalogSourcePanel(v *catalogSourceIntent, p *catalogSource
 }
 
 func (a *App) installCatalogSource(e *uiCommandExecution, p *catalogSourceInstallation) error {
-	v := e.lifecycle.catalogSource
+	v := lifecycleOf(e).catalogSource
 	if err := a.catalogSourceValid(v); err != nil {
 		return err
 	}
@@ -253,7 +253,7 @@ func (a *App) installCatalogSource(e *uiCommandExecution, p *catalogSourceInstal
 			v.navigation = kind != "repository.reloaded"
 			v.result.Installed, v.result.ReusedSession, v.result.Retired = true, p.reused, len(p.retired)
 			reading := &catalogReloadTarget{owner: p.target, page: p.page, guard: a.historyOwnerGuard(p.target, p.page), prepared: true, emptySearch: p.page.kind == "search" && !restoreCodeSearch(p.reading)}
-			e.lifecycle.catalogReload = &catalogReloadIntent{store: v.store, ref: v.target, sourceKey: catalogActivationSourceKey(v.store.Snapshot(), v.target), targets: []*catalogReloadTarget{reading}}
+			lifecycleOf(e).catalogReload = &catalogReloadIntent{store: v.store, ref: v.target, sourceKey: catalogActivationSourceKey(v.store.Snapshot(), v.target), targets: []*catalogReloadTarget{reading}}
 			a.fileCache.clear()
 			a.navigator.dirty = true
 		}
@@ -280,16 +280,16 @@ func (a *App) installCatalogSource(e *uiCommandExecution, p *catalogSourceInstal
 		return nil
 	}
 	a.bindCommandRepository(p.target)
-	reading := e.lifecycle.catalogReload
+	reading := lifecycleOf(e).catalogReload
 	return a.beginCatalogReloadReading(e, reading, reading.targets[0])
 }
 
 func (a *App) coordinateCatalogSource(e *uiCommandExecution) {
-	if e.lifecycle == nil || e.lifecycle.catalogSource == nil {
+	if lifecycleOf(e) == nil || lifecycleOf(e).catalogSource == nil {
 		return
 	}
-	v := e.lifecycle.catalogSource
-	if reading := e.lifecycle.catalogReload; reading != nil {
+	v := lifecycleOf(e).catalogSource
+	if reading := lifecycleOf(e).catalogReload; reading != nil {
 		v.result.ReadingReady = len(reading.targets) > 0 && reading.completed == len(reading.targets)
 	}
 	e.result.Data = v.result

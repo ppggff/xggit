@@ -53,7 +53,7 @@ func TestForwardInversePayloadMissingPublicationContractFailsClosed(t *testing.T
 				}
 				apply := prepared.apply
 				prepared.apply = func(a *App, e *uiCommandExecution) error {
-					e.undoProjection = nil
+					detachValue[undoProjection](e)
 					return apply(a, e)
 				}
 				return prepared, nil
@@ -143,7 +143,7 @@ func TestUndoReceiptAllOriginalPayloadsBindOnlyCommittedEffects(t *testing.T) {
 			for _, receipt := range r.Receipts {
 				a.consumeUndoReceipt(e, receipt)
 			}
-			if e.undoProjection != nil || len(s.undo.past) != count {
+			if undoProjectionOf(e) != nil || len(s.undo.past) != count {
 				t.Fatal("terminal re-observation pushed a duplicate inverse")
 			}
 		})

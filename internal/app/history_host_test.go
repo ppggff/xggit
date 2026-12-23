@@ -139,7 +139,7 @@ func TestHistoryExplicitArtifactRowUsesFrozenLoadedCommit(t *testing.T) {
 		t.Fatal("row artifact used ambient comparison", artifact.comparison, artifact.commit.OID, r.Error)
 	}
 	r = wait(r)
-	if a.commands.executions[r.RequestID].lifecycle.artifact != nil {
+	if lifecycleOf(a.commands.executions[r.RequestID]).artifact != nil {
 		t.Fatal("terminal artifact execution retained frozen repository source")
 	}
 	if r.Status != "completed" || r.Target.Revision != target.OID || len(artifact.raw) == 0 || len(a.commands.order) != before+1 {

@@ -66,7 +66,7 @@ func TestDiagnosticReadCorePublishesActualOwnedStoreSnapshotAndReleases(t *testi
 	a.diagnostic.open = false
 	e, v, q := startDiagnosticReadCore(t, a, "diagnostics.open")
 	r := waitReadLifecycle(t, a, q, e.snapshot())
-	if r.Status != "completed" || len(a.diagnostic.entries) == 0 || a.diagnostic.snapshotRun != store.Run() || !a.diagnostic.snapshotComplete || len(presentationFacts(r, "log.console.opened")) != 1 || len(presentationFacts(r, "log.snapshot.loaded")) != 1 || !r.Data.(diagnosticReadResult).Complete || v.store != nil || e.auxiliary.logRead != nil {
+	if r.Status != "completed" || len(a.diagnostic.entries) == 0 || a.diagnostic.snapshotRun != store.Run() || !a.diagnostic.snapshotComplete || len(presentationFacts(r, "log.console.opened")) != 1 || len(presentationFacts(r, "log.snapshot.loaded")) != 1 || !r.Data.(diagnosticReadResult).Complete || v.store != nil || auxiliaryOf(e).logRead != nil {
 		t.Fatal("read core did not own and publish actual Store snapshot", r.Status, r.Error, r.Data)
 	}
 	for _, task := range r.Tasks {

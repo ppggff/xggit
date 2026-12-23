@@ -145,7 +145,7 @@ func TestTaskCancelPendingUndoAndRedoPreserveOnlyMatchedReplay(t *testing.T) {
 					id = "history.redo"
 				}
 				r := a.ExecuteUICommand(a.pageCommandRequest(id, `{}`))
-				if r.Status != "accepted" || !s.undo.busy || s.undo.current == nil || p.historyJob.command == nil || p.historyJob.command.execution.undo != s.undo.current {
+				if r.Status != "accepted" || !s.undo.busy || s.undo.current == nil || p.historyJob.command == nil || undoOf(p.historyJob.command.execution) != s.undo.current {
 					t.Fatal("no pending replay", r)
 				}
 				if command == "task.cancel" {

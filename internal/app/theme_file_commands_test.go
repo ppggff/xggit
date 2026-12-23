@@ -55,7 +55,7 @@ func TestThemeImportAtomicActualFactSettingsAndSnapshotRestore(t *testing.T) {
 	if stored.History == nil || len(stored.History.Executions) != 1 || stored.History.Executions[0].Route != "dedicated" {
 		t.Fatal(stored)
 	}
-	v := a.commands.executions[r.RequestID].themeImport
+	v := themeImportOf(a.commands.executions[r.RequestID])
 	if v.palettes != nil || v.original.Open || v.path != "" {
 		t.Fatal("terminal retained draft plan")
 	}

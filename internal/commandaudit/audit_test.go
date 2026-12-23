@@ -2201,7 +2201,7 @@ func TestRecordObserverCannotEscapeOrAcquireBusinessExecution(t *testing.T) {
 		{"helpers.go", `func helper(){f:=a.beginCommandRecord;_ = f}`},
 		{"helpers.go", `var hidden=(*App).prepareCommandInvocation`},
 		{"helpers.go", `func helper(){_ = func(){a.observeCommandTask(e,1,"","",0)}}`},
-		{"helpers.go", `func helper(){_ = e.recordObserver}`},
+		{"helpers.go", `func helper(){_ = recordOf(e)}`},
 		{"helpers.go", `type Projection struct{Record *commandRecord}`},
 		{"helpers.go", `func restoreSession(){a.retainCommandPublication(e,r,b)}`},
 		{"helpers.go", `func helper(){_ = store.ObservePublication}`},
@@ -2214,9 +2214,9 @@ func TestRecordObserverCannotEscapeOrAcquireBusinessExecution(t *testing.T) {
 		{"command_record.go", `func(a *App) beginCommandRecord(){a.updates.manager.Capture(target)}`},
 		{"command_record.go", `func(a *App) beginCommandRecord(){store:=a.updates.manager;store.Capture(target)}`},
 		{"command_record.go", `func(a *App) beginCommandRecord(){var store=a.updates.manager;store.Capture(target)}`},
-		{"command_record.go", `func helper(e *uiCommandExecution)*commandRecord{return e.recordObserver}`},
-		{"command_record.go", `var retained = e.recordObserver`},
-		{"ui_command_types.go", `type Fake struct{recordObserver *commandRecord}`},
+		{"command_record.go", `func helper(e *uiCommandExecution)*commandRecord{return recordOf(e)}`},
+		{"command_record.go", `var retained = recordOf(e)`},
+		{"ui_command_types.go", `type Fake struct{record *commandRecord}`},
 	} {
 		root := t.TempDir()
 		writeSource(t, root, example.path, "package app\n"+example.source)
@@ -2514,7 +2514,7 @@ func TestRepositorySnapshotAndReadPublicationCannotRegainFallbackAuthority(t *te
 		{"repository_snapshot_read.go", `func(a *App) repositorySnapshotReadCurrent(v *repositorySnapshotRead)bool{return true}`, "loses instance"},
 		{"read_lifecycle.go", `func(a *App) publishReadModel(kind string,apply func())bool{apply();return true}`, "original execution"},
 		{"read_lifecycle.go", `func(a *App) publishReadModel(e *uiCommandExecution,apply func())bool{if e==nil{apply();return true};return true}`, "mandatory original contract"},
-		{"read_lifecycle.go", `func(a *App) publishReadModel(e *uiCommandExecution,apply func())bool{if e==nil||e.kernel==nil||e.lifecycle==nil&&e.undo==nil||a.commands.active!=e||!a.taskOwnerAllowed(e,a.commands.activeTask){apply();return false};return true}`, "rejection performs business work"},
+		{"read_lifecycle.go", `func(a *App) publishReadModel(e *uiCommandExecution,apply func())bool{if e==nil||e.kernel==nil||lifecycleOf(e)==nil&&undoOf(e)==nil||a.commands.active!=e||!a.taskOwnerAllowed(e,a.commands.activeTask){apply();return false};return true}`, "rejection performs business work"},
 		{"app.go", `func(a *App) open(path string){a.openConfigured(nil,path,nil)}`, "retired repository open bridge"},
 		{"app.go", `func(a *App) openConfigured(e *uiCommandExecution,path string,ep *Endpoint){run()}`, "mandatory original contract"},
 		{"session.go", `func(a *App) nextOpen(){a.commands.active,a.commands.activeTask=nil,nil}`, "startup queue manipulates"},
@@ -2578,6 +2578,31 @@ defer func(){if command!=nil{command.finish(appliedTaskResult(j,id,err))};a.comm
 		issues := strings.Join(Check(r, reviewed(r)), "\n")
 		if strings.Contains(issues, "task completion") == tc.valid {
 			t.Fatal(tc, issues)
+		}
+	}
+}
+
+func TestExecutionValuesHaveOneLookupAndNamedWriters(t *testing.T) {
+	for _, item := range []struct{ file, source, want string }{
+		{"theme_file_commands.go", `func themeImportOf(e *uiCommandExecution) *themeImportIntent { return valueOf[themeImportIntent](e) }`, ""},
+		{"helper.go", `func themeImportOf(e *uiCommandExecution) *themeImportIntent { return valueOf[themeImportIntent](e) }`, "lookup does more than read"},
+		{"theme_file_commands.go", `func themeImportOf(e *uiCommandExecution) *themeImportIntent { run(e); return valueOf[themeImportIntent](e) }`, "lookup does more than read"},
+		{"helper.go", `func helper(e *uiCommandExecution) { _ = valueOf[themeImportIntent](e) }`, "read outside its lookup"},
+		{"helper.go", `func helper(e *uiCommandExecution) { e.attach(&themeImportIntent{}) }`, "changed outside its owner"},
+		{"helper.go", `func helper(e *uiCommandExecution) { keep := e.attach; keep(nil) }`, "changed outside its owner"},
+		{"helper.go", `func helper(e *uiCommandExecution) { e.attached = nil }`, "changed outside its owner"},
+		{"helper.go", `func helper(e *uiCommandExecution) { detachValue[panelCoordination](e) }`, "changed outside its owner"},
+		{"helper.go", `func helper(e *uiCommandExecution) { e.intent = &themeImportIntent{} }`, "target replaced"},
+	} {
+		root := t.TempDir()
+		writeSource(t, root, item.file, "package app\n"+item.source)
+		r, err := Scan(root)
+		if err != nil {
+			t.Fatal(err)
+		}
+		found := strings.Join(Check(r, reviewed(r)), "\n")
+		if item.want == "" && strings.Contains(found, "execution ") || !strings.Contains(found, item.want) {
+			t.Error(item.source, found)
 		}
 	}
 }

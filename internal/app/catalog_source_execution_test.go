@@ -38,7 +38,7 @@ func TestCatalogSourcePublicProgramReloadKeepsLivePagesInverseAndOneRoot(t *test
 		}
 	}
 	e := a.commands.executions[r.RequestID]
-	if e.lifecycle.catalogSource != nil || e.lifecycle.catalogReload != nil || e.lifecycle.binding != nil {
+	if lifecycleOf(e).catalogSource != nil || lifecycleOf(e).catalogReload != nil || lifecycleOf(e).binding != nil {
 		t.Fatal("terminal source kept writable authority or task owners")
 	}
 	// The fixture waiter owns its original queue; use the explicit queue again.
@@ -247,7 +247,7 @@ func TestCatalogSourcePublicClosedChoiceDoesNotOpenAndMissingContractFails(t *te
 	if r.Status != "completed" || !data.CatalogSaved || data.Installed || data.PreviousSnapshotSaved || a.sessions.Len() != 0 || len(presentationFacts(r, "repository.reconfigured")) != 0 {
 		t.Fatal("closed source choice opened a session", r.Status, r.Error, data)
 	}
-	if err := a.applyReadLifecycle(&uiCommandExecution{lifecycle: &readLifecycleIntent{id: "repo.source.configure"}}); err == nil {
+	if err := a.applyReadLifecycle(&uiCommandExecution{intent: &readLifecycleIntent{id: "repo.source.configure"}}); err == nil {
 		t.Fatal("missing source contract accepted")
 	}
 

@@ -6,7 +6,7 @@ import (
 	"slices"
 )
 
-var commandRecordOwners = []string{"beginCommandRecord", "commandPublicationState", "finishCommandRecord", "observeCommandTask", "recordCommandRepository", "retainCommandPublication"}
+var commandRecordOwners = []string{"recordOf", "beginCommandRecord", "commandPublicationState", "finishCommandRecord", "observeCommandTask", "recordCommandRepository", "retainCommandPublication"}
 
 // Each observer hook has a named owner. Matching reviews cannot give a UI
 // helper, snapshot installer, method value or global another execution root.
@@ -17,7 +17,7 @@ func commandObserverOwner(rel, name, capability string) bool {
 		return key == "internal/app/command_steering.go:prepareCommandSteering" || key == "internal/app/ui_command_execution.go:executeUICommand"
 	case "prepareCommandInvocation", "beginCommandRecord":
 		return key == "internal/app/command_steering.go:prepareCommandInvocation" || key == "internal/app/command_record.go:beginCommandRecord" || key == "internal/app/ui_command_execution.go:executeUICommand" || key == "internal/app/command_sequence_execution.go:newSequenceFrame"
-	case "finishCommandRecord", "recordCommandRepository", "recordObserver", "commandRecord":
+	case "finishCommandRecord", "recordCommandRepository", "recordOf", "commandRecord":
 		return rel == "internal/app/command_record.go" && slices.Contains(commandRecordOwners, name) || capability == "recordCommandRepository" && key == "internal/app/command_steering.go:bindCommandRepository"
 	case "ObservePublication":
 		return key == "internal/app/command_record.go:retainCommandPublication"
@@ -41,7 +41,7 @@ func commandObserverSource(r *Report, rel string, file *ast.File) {
 			}
 		}
 	}
-	capabilities := []string{"prepareCommandSteering", "prepareCommandInvocation", "beginCommandRecord", "finishCommandRecord", "recordCommandRepository", "recordObserver", "commandRecord", "retainCommandPublication", "commandPublicationState", "observeCommandTask", "OnTask", "bindCommandRepository", "ObservePublication"}
+	capabilities := []string{"prepareCommandSteering", "prepareCommandInvocation", "beginCommandRecord", "finishCommandRecord", "recordCommandRepository", "recordOf", "commandRecord", "retainCommandPublication", "commandPublicationState", "observeCommandTask", "OnTask", "bindCommandRepository", "ObservePublication"}
 	observerCalls := []string{"operationStore", "repoName", "Location", "operationState", "Begin", "Command", "commandSource", "LinkCommand", "Capture", "TaskResult", "finishCommandRecord", "terminal", "Task", "Finish", "Repository", "append", "len", "Marshal", "ObservePublication", "Identity", "catalogSessionMatches"}
 	for _, declaration := range file.Decls {
 		fn, _ := declaration.(*ast.FuncDecl)
@@ -67,7 +67,7 @@ func commandObserverSource(r *Report, rel string, file *ast.File) {
 							}
 						}
 					}
-					if rel == "internal/app/ui_command_types.go" || rel == "internal/cmdkernel/execution.go" {
+					if rel == "internal/cmdkernel/execution.go" {
 						for _, spec := range gen.Specs {
 							t, _ := spec.(*ast.TypeSpec)
 							if t == nil {
@@ -81,7 +81,7 @@ func commandObserverSource(r *Report, rel string, file *ast.File) {
 								if len(field.Names) != 1 {
 									continue
 								}
-								if !kernelSource(rel) && t.Name.Name == "uiCommandExecution" && field.Names[0].Name == "recordObserver" || kernelSource(rel) && t.Name.Name == "Execution" && field.Names[0].Name == "OnTask" {
+								if t.Name.Name == "Execution" && field.Names[0].Name == "OnTask" {
 									ast.Inspect(field, func(x ast.Node) bool { allowedType = allowedType || x == n; return true })
 								}
 							}
@@ -138,7 +138,7 @@ func commandObserverSource(r *Report, rel string, file *ast.File) {
 						}
 					}
 					tabOrderRead := name == "commandPublicationState" && slices.Contains([]string{"a.sessions.All", "owner.pages.All"}, nodePublicationText(call.Fun))
-					if !tabOrderRead && !slices.Contains(observerCalls, callee) {
+					if !tabOrderRead && !executionLookupCall(call) && !slices.Contains(observerCalls, callee) && !slices.Contains([]string{"e.attach", "detachValue[commandRecord]", "valueOf[commandRecord]"}, nodePublicationText(call.Fun)) {
 						r.Violations = append(r.Violations, "record observer acquires business execution: "+rel+":"+name+":"+callee)
 					}
 				}

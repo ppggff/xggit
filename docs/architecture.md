@@ -84,7 +84,7 @@ flowchart LR
 4. **任务**。`runTask`（`internal/app/app.go`）替换同一任务槽中的旧任务，固定 Git 绑定，在后台读取。`completeTask` 回到 UI 线程，按任务代次和目标守卫丢弃过期结果。取消策略有两种：读取被取消后丢弃结果，事务类任务以实际返回的结果为准。
 5. **发布**。`Commit`（`internal/cmdkernel/execution.go`）核对来源、仓库、工作树、页面实例和请求代次，以及效果是否在结果合同内，再一次性替换状态并留下回执。
 
-命令的参数有两种写法。多数命令共用 `uiCommandArgs`。较新的命令用 `requestCommandRoute`（`internal/app/command_domain_route.go`）声明自己的请求类型，注册时核对它与公开参数是否一致。准备好的目标放在 `uiCommandExecution` 的对应字段中，或统一放进 `intent`，后者不需要再加字段，需要后台读取的目标实现 `guardedIntent`。目前只有四条 `files.*` 命令使用 `intent`。页面经任务可以引用到 `uiCommandExecution`，因此它和组合命令的运行记录都不引用 `App`。
+命令的参数有两种写法。多数命令共用 `uiCommandArgs`。较新的命令用 `requestCommandRoute`（`internal/app/command_domain_route.go`）声明自己的请求类型，注册时核对它与公开参数是否一致。`uiCommandExecution` 不写死任何功能：准备好的目标放在 `intent`，执行过程中由协调代码附加的值（操作记录、面板协调、撤销和导航投影等）按类型各存一份。每个功能在自己的类型旁提供一个取值函数，例如 `lifecycleOf(e)`，除读取外不做别的事，附加和取下只允许在登记过的几处。需要后台读取的目标可以实现 `guardedIntent`。页面经任务可以引用到 `uiCommandExecution`，因此它和组合命令的运行记录都不引用 `App`。
 
 用户自定义的组合命令逐步调用同一入口，每一步有自己的执行身份。恢复工作区只安装保存的状态，不重放命令。
 

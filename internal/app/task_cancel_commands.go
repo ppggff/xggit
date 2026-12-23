@@ -27,6 +27,8 @@ type taskCancelIntent struct {
 	cascade      bool
 }
 
+func cancelOf(e *uiCommandExecution) *taskCancelIntent { return valueOf[taskCancelIntent](e) }
+
 type taskCancelTarget struct {
 	ref        commandJobRef
 	generation uint64
@@ -353,7 +355,7 @@ func (a *App) newTaskCancelExecution(result UICommandResult, v *taskCancelIntent
 	if err != nil {
 		return nil, err
 	}
-	e := &uiCommandExecution{result: result, kernel: k, cancel: v}
+	e := &uiCommandExecution{result: result, kernel: k, intent: v}
 	k.OnTerminal = func() {
 		releaseUpdateCancel(v)
 		v.ref.job = nil
@@ -367,10 +369,10 @@ func (a *App) newTaskCancelExecution(result UICommandResult, v *taskCancelIntent
 }
 
 func (a *App) applyTaskCancel(e *uiCommandExecution) error {
-	if e == nil || e.kernel == nil || e.cancel == nil || e.cancel.updateCancel != nil && e.result.CommandID != "updates.cancel" || len(e.cancel.related) > 0 && e.cancel.logScope != "read" || e.result.CommandID == "diagnostics.cancel" && !a.diagnosticCancelValid(e.cancel) || e.result.CommandID == "updates.cancel" && !a.updateCancelValid(e.cancel) {
+	if e == nil || e.kernel == nil || cancelOf(e) == nil || cancelOf(e).updateCancel != nil && e.result.CommandID != "updates.cancel" || len(cancelOf(e).related) > 0 && cancelOf(e).logScope != "read" || e.result.CommandID == "diagnostics.cancel" && !a.diagnosticCancelValid(cancelOf(e)) || e.result.CommandID == "updates.cancel" && !a.updateCancelValid(cancelOf(e)) {
 		return fmt.Errorf("缺少正式任务取消合同")
 	}
-	v := e.cancel
+	v := cancelOf(e)
 	if v.updateCancel != nil {
 		unlock, err := a.lockUpdateCancellation(v)
 		if err != nil {

@@ -35,7 +35,7 @@ type blameReadResult struct {
 func (a *App) loadBlame(p *page) {
 	e := a.commands.active
 	s := a.sessionForPage(p)
-	if e == nil || e.kernel == nil || e.lifecycle == nil || s == nil || p.repo == nil || p.kind != "blame" {
+	if e == nil || e.kernel == nil || lifecycleOf(e) == nil || s == nil || p.repo == nil || p.kind != "blame" {
 		a.error = "Blame读取缺少正式执行合同"
 		if e != nil {
 			e.fail("missing_blame_contract", a.error)
@@ -136,8 +136,8 @@ func (a *App) publishBlameResult(plan *blameRead, result blameReadResult) bool {
 	fact := cmdkernel.Effect{Kind: kind, Before: cmdkernel.Target{Owner: plan.task.kernel.Guard.Owner, Lifecycle: &before}, After: cmdkernel.Target{Owner: plan.task.kernel.Guard.Owner, Lifecycle: &after, Body: &body}}
 	err := plan.task.kernel.Commit(plan.task.kernel.Guard, []cmdkernel.Effect{fact}, func() cmdkernel.StateToken {
 		install()
-		if e.lifecycle != nil {
-			e.lifecycle.state = after
+		if lifecycleOf(e) != nil {
+			lifecycleOf(e).state = after
 		}
 		return a.uiStateToken()
 	})

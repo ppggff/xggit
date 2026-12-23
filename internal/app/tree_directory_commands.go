@@ -92,6 +92,8 @@ type treeDirectoryIntent struct {
 	read, all, retry bool
 }
 
+func directoryOf(e *uiCommandExecution) *treeDirectoryIntent { return valueOf[treeDirectoryIntent](e) }
+
 func (a *App) resolveFileDirectoryExpansion(args uiCommandArgs) (*treeDirectoryIntent, error) {
 	if len(args.TreeChanges) > 0 {
 		if args.Tree != "files" || args.Expanded != nil || args.Target != "" || args.Mode != "" || args.Recursive != nil {

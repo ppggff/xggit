@@ -81,7 +81,7 @@ func (a *App) maintainDirectoryReads() {
 			}
 			if p.treeJob.busy {
 				if !p.directoryReadFull && !directoryExpanded(p, p.directoryLoading) {
-					if command := p.treeJob.command; command == nil || command.execution.directory == nil || !command.execution.directory.retry {
+					if command := p.treeJob.command; command == nil || directoryOf(command.execution) == nil || !directoryOf(command.execution).retry {
 						p.treeJob.stop()
 						p.directoryLoading = ""
 						p.directoryRead = nil

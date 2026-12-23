@@ -4,6 +4,8 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"reflect"
+	"slices"
 	"sync"
 
 	"xggit/internal/cmdkernel"
@@ -83,50 +85,53 @@ type UICommandTaskState struct {
 	Status            string               `json:"status"`
 }
 
+// uiCommandExecution is one invocation of a command. It names no feature: the
+// prepared target and what coordinators keep with it are looked up by type.
 type uiCommandExecution struct {
-	// intent is the prepared target of a command without a field of its own.
-	// Pages reach this type through their jobs, so it must not name App.
-	intent any
+	// intent is the prepared target of the command, a pointer to its feature's
+	// own type. Pages reach this type through their jobs, so it must not name App.
+	intent   any
+	attached []any // One value of each type, kept until detached.
 	// A non-nil queue delivers this command's reads on its calling goroutine
 	// when neither a window nor an owner-thread dispatcher is present.
 	localReadCompletions []func()
-	collaboration        *collaborationIntent
-	domainOwner          *session       // Original prepared owner; released with the formal execution.
-	operationKind        string         // Semantic purpose of this formal invocation; independent of recording.
-	recordObserver       *commandRecord // Observer only; cannot execute or settle business work.
-	observation          bool           // A sequence query result can be inspected but owns no business task.
+	operationKind        string // Semantic purpose of this formal invocation; independent of recording.
+	observation          bool   // A sequence query result can be inspected but owns no business task.
 	admission            uint64
-	sharedProfile        *sharedProfileIntent
-	configuration        *executionConfigurationIntent
-	themeImport          *themeImportIntent
-	dismissNavigator     bool
-	panels               *panelCoordination
-	reader               *readerIntent
-	sequenceOwner        *commandSequenceRun
-	sequence             *commandSequenceRun
-	undoProjection       *undoProjection
-	undo                 *undoReplayIntent
-	sidebar              *sidebarInteractionIntent
-	navigation           *navigationProjection
+	dismissSource        bool // The panel that submitted this command closes once it is accepted.
 	applicationControl   bool // Panel dismissal cannot cancel workspace Undo/read work.
-	auxiliary            *auxiliaryIntent
-	export               *fileExportIntent
-	clipboard            *clipboardIntent
-	preferences          *repositoryPreferenceIntent
-	lifecycle            *readLifecycleIntent
-	workspace            *workspaceIntent
-	cancel               *taskCancelIntent
-	tag                  *tagOpenIntent
-	directory            *treeDirectoryIntent
-	file                 *fileSelectionIntent
-	locate               *historyLocationIntent
-	selection            *historySelectionIntent
 	result               UICommandResult
 	kernel               *cmdkernel.Execution
 }
 
-func (e *uiCommandExecution) typed() bool {
-	return e.intent != nil || e.collaboration != nil || e.sidebar != nil || e.undo != nil || e.sharedProfile != nil || e.configuration != nil || e.themeImport != nil || e.sequence != nil || e.reader != nil || e.auxiliary != nil || e.export != nil || e.clipboard != nil || e.preferences != nil || e.lifecycle != nil || e.workspace != nil || e.cancel != nil || e.tag != nil || e.directory != nil || e.file != nil || e.selection != nil || e.locate != nil
+func (e *uiCommandExecution) typed() bool { return e.intent != nil }
+
+// attach keeps v, a pointer, with the execution in place of a value of its type.
+func (e *uiCommandExecution) attach(v any) {
+	for i, old := range e.attached {
+		if reflect.TypeOf(old) == reflect.TypeOf(v) {
+			e.attached[i] = v
+			return
+		}
+	}
+	e.attached = append(e.attached, v)
+}
+
+// valueOf returns the T an execution was prepared with or was given, if any.
+func valueOf[T any](e *uiCommandExecution) *T {
+	if v, ok := e.intent.(*T); ok {
+		return v
+	}
+	for _, v := range e.attached {
+		if v, ok := v.(*T); ok {
+			return v
+		}
+	}
+	return nil
+}
+
+func detachValue[T any](e *uiCommandExecution) {
+	e.attached = slices.DeleteFunc(e.attached, func(v any) bool { _, ok := v.(*T); return ok })
 }
 
 type uiCommandTask struct {

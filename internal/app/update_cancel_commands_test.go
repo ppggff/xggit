@@ -65,7 +65,7 @@ func TestUpdateCancelBindsOriginalExecutionAndWaitsForSettlement(t *testing.T) {
 	if result := mustUICommandResult(t, a, original.RequestID); result.Status != "accepted" {
 		t.Fatal("request ended original before acknowledgment", result.Status)
 	}
-	if a.commands.executions[result.RequestID].cancel.updateCancel != nil {
+	if cancelOf(a.commands.executions[result.RequestID]).updateCancel != nil {
 		t.Fatal("cancel root retained execution capability")
 	}
 	finish()

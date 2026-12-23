@@ -113,7 +113,7 @@ func (a *App) applyHistoryInputs(e *uiCommandExecution) error {
 	if e == nil || a.commands.active != e {
 		return fmt.Errorf("缺少原正式历史输入执行")
 	}
-	v := e.lifecycle
+	v := lifecycleOf(e)
 	if v == nil || v.inputs == nil || !v.originGuard.Matches(a.liveOpenPageGuard(v.owner, v.origin)) || v.origin.draft != v.inputs.draft || cmdkernel.Key(v.origin.query) != v.inputs.applied {
 		return fmt.Errorf("历史输入已变化，请重新执行")
 	}

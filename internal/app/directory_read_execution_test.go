@@ -54,7 +54,7 @@ func TestDirectoryReadContinuationsRetainOwnerBindingAndFacts(t *testing.T) {
 	if !actual.Target.Directory.Expanded || !actual.Receipts[1].Effects[0].After.Directory.Loaded {
 		t.Fatal("directory result aliases kernel")
 	}
-	if a.commands.executions[r.RequestID].directory.page != nil {
+	if directoryOf(a.commands.executions[r.RequestID]).page != nil {
 		t.Fatal("terminal execution retained live page")
 	}
 	b := &App{prefs: defaults()}

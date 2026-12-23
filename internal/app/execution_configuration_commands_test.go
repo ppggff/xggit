@@ -36,7 +36,7 @@ func TestExecutionConfigurationActualFactsAndDetachedProjection(t *testing.T) {
 	if presentationFacts(again, "git.configured")[0].After.ExecutionConfiguration.Configured != value {
 		t.Fatal("receipt target aliases caller")
 	}
-	if a.commands.executions[r.RequestID].configuration.binding != nil {
+	if configurationOf(a.commands.executions[r.RequestID]).binding != nil {
 		t.Fatal("terminal retained binding")
 	}
 }

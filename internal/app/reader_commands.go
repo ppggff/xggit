@@ -27,6 +27,9 @@ type readerIntent struct {
 	guard           cmdkernel.Guard
 	before, after   cmdkernel.Target
 }
+
+func readerOf(e *uiCommandExecution) *readerIntent { return valueOf[readerIntent](e) }
+
 type readerMount struct {
 	file     *filereading.Model
 	text     *readingcontrol.Text
@@ -211,7 +214,7 @@ func (a *App) newReaderExecution(result UICommandResult, v *readerIntent) (*uiCo
 	if err != nil {
 		return nil, err
 	}
-	e := &uiCommandExecution{result: result, kernel: k, reader: v, applicationControl: true}
+	e := &uiCommandExecution{result: result, kernel: k, intent: v, applicationControl: true}
 	k.OnTerminal = func() {
 		v.file = nil
 		v.text = nil
@@ -223,7 +226,7 @@ func (a *App) newReaderExecution(result UICommandResult, v *readerIntent) (*uiCo
 }
 
 func (a *App) applyReader(e *uiCommandExecution) error {
-	v := e.reader
+	v := readerOf(e)
 	if v.file != nil {
 		return a.applyFileReader(e)
 	}

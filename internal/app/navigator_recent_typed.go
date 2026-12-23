@@ -107,7 +107,7 @@ func (a *App) rebuildRecentTypedPage(e *uiCommandExecution, s *session, v navVis
 			}
 		}
 		return func() {
-			if _, err := a.recentPageVisit(s, originalID); err != nil || !a.readingStillCurrent(e.lifecycle) {
+			if _, err := a.recentPageVisit(s, originalID); err != nil || !a.readingStillCurrent(lifecycleOf(e)) {
 				s.recentJob.result = "canceled"
 				return
 			}

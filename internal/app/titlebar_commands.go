@@ -89,12 +89,12 @@ func toolbarUseEffect(id string, effect cmdkernel.Effect) bool {
 }
 
 func (a *App) coordinateToolbarUse(e *uiCommandExecution, effect cmdkernel.Effect) {
-	if e == nil || e.panels == nil || e.panels.toolbarRecorded || !e.kernel.CheckContext() || !toolbarUseEffect(e.result.CommandID, effect) {
+	if e == nil || panelsOf(e) == nil || panelsOf(e).toolbarRecorded || !e.kernel.CheckContext() || !toolbarUseEffect(e.result.CommandID, effect) {
 		return
 	}
 	// Arm before persistence/publication: nested companion receipts cannot learn
 	// twice, and later callbacks cannot retry a failed save without user intent.
-	e.panels.toolbarRecorded = true
+	panelsOf(e).toolbarRecorded = true
 	uses, ok := titlebar.Learn(toolbarCommandIDs(), a.prefs.ToolbarUsage, e.result.CommandID)
 	if !ok {
 		return

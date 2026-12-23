@@ -71,6 +71,8 @@ type auxiliaryIntent struct {
 	persist        func() error
 }
 
+func auxiliaryOf(e *uiCommandExecution) *auxiliaryIntent { return valueOf[auxiliaryIntent](e) }
+
 func auxiliaryCommand(id string) bool {
 	if id == "notification.history" || id == "ui.mark.set" || id == "ui.mark.clear" || id == "about.link" || id == "repo.ssh.help" {
 		return true
@@ -426,7 +428,7 @@ func (a *App) newAuxiliaryExecution(result UICommandResult, v *auxiliaryIntent) 
 	if err != nil {
 		return nil, err
 	}
-	e := &uiCommandExecution{result: result, kernel: k, auxiliary: v}
+	e := &uiCommandExecution{result: result, kernel: k, intent: v}
 	k.OnTerminal = func() {
 		if p := v.restart; p != nil {
 			a.releaseRestart(p)
@@ -489,98 +491,98 @@ func (a *App) newAuxiliaryExecution(result UICommandResult, v *auxiliaryIntent) 
 	return e, nil
 }
 func (a *App) applyAuxiliary(e *uiCommandExecution) error {
-	if e.result.CommandID == "app.restart" && (e.auxiliary == nil || e.auxiliary.restart == nil) {
+	if e.result.CommandID == "app.restart" && (auxiliaryOf(e) == nil || auxiliaryOf(e).restart == nil) {
 		return fmt.Errorf("缺少正式重启合同")
 	}
-	if e.result.CommandID == "updates.recovery.reveal" && (e.auxiliary == nil || e.auxiliary.updateRecovery == nil) {
+	if e.result.CommandID == "updates.recovery.reveal" && (auxiliaryOf(e) == nil || auxiliaryOf(e).updateRecovery == nil) {
 		return fmt.Errorf("缺少正式恢复定位合同")
 	}
-	if e.result.CommandID == "updates.install" && (e.auxiliary == nil || e.auxiliary.updateInstall == nil) {
+	if e.result.CommandID == "updates.install" && (auxiliaryOf(e) == nil || auxiliaryOf(e).updateInstall == nil) {
 		return fmt.Errorf("缺少正式更新安装合同")
 	}
-	if updateReadCommand(e.result.CommandID) && (e.auxiliary == nil || e.auxiliary.updateCheck == nil) {
+	if updateReadCommand(e.result.CommandID) && (auxiliaryOf(e) == nil || auxiliaryOf(e).updateCheck == nil) {
 		return fmt.Errorf("缺少正式更新检查合同")
 	}
-	if titlebarSettingsCommand(e.result.CommandID) && (e.auxiliary == nil || e.auxiliary.titlebar == nil) {
+	if titlebarSettingsCommand(e.result.CommandID) && (auxiliaryOf(e) == nil || auxiliaryOf(e).titlebar == nil) {
 		return fmt.Errorf("缺少正式标题栏设置合同")
 	}
-	if e.result.CommandID == "diagnostics.clean" && (e.auxiliary == nil || e.auxiliary.logMaintenance == nil) {
+	if e.result.CommandID == "diagnostics.clean" && (auxiliaryOf(e) == nil || auxiliaryOf(e).logMaintenance == nil) {
 		return fmt.Errorf("缺少正式日志清理合同")
 	}
-	if (diagnosticReadCommand(e.result.CommandID) || e.result.CommandID == "operations.diagnostics") && (e.auxiliary == nil || e.auxiliary.logRead == nil) {
+	if (diagnosticReadCommand(e.result.CommandID) || e.result.CommandID == "operations.diagnostics") && (auxiliaryOf(e) == nil || auxiliaryOf(e).logRead == nil) {
 		return fmt.Errorf("缺少正式日志读取合同")
 	}
-	if diagnosticConsoleCommand(e.result.CommandID) && (e.auxiliary == nil || e.auxiliary.logConsole == nil) {
+	if diagnosticConsoleCommand(e.result.CommandID) && (auxiliaryOf(e) == nil || auxiliaryOf(e).logConsole == nil) {
 		return fmt.Errorf("缺少正式日志控制台合同")
 	}
-	if catalogClosureCommand(e.result.CommandID) && (e.auxiliary == nil || e.auxiliary.catalogClosure == nil) {
+	if catalogClosureCommand(e.result.CommandID) && (auxiliaryOf(e) == nil || auxiliaryOf(e).catalogClosure == nil) {
 		return fmt.Errorf("缺少正式目录关闭合同")
 	}
-	if catalogPanelCommand(e.result.CommandID) && (e.auxiliary == nil || e.auxiliary.catalogPanel == nil) {
+	if catalogPanelCommand(e.result.CommandID) && (auxiliaryOf(e) == nil || auxiliaryOf(e).catalogPanel == nil) {
 		return fmt.Errorf("缺少正式目录面板合同")
 	}
 	if !e.kernel.Running() {
 		return fmt.Errorf("命令已结束")
 	}
 	if e.result.CommandID == "about.link" {
-		return a.applyAboutLink(e, e.auxiliary.aboutLink)
+		return a.applyAboutLink(e, auxiliaryOf(e).aboutLink)
 	}
 	if e.result.CommandID == "repo.ssh.help" {
 		return a.applySSHHelp(e)
 	}
-	if v := e.auxiliary.restart; v != nil {
+	if v := auxiliaryOf(e).restart; v != nil {
 		return a.applyRestart(e, v)
 	}
-	if v := e.auxiliary.updateRecovery; v != nil {
+	if v := auxiliaryOf(e).updateRecovery; v != nil {
 		return a.applyUpdateRecovery(e, v)
 	}
-	if v := e.auxiliary.updateInstall; v != nil {
+	if v := auxiliaryOf(e).updateInstall; v != nil {
 		return a.applyUpdateInstall(e, v)
 	}
-	if v := e.auxiliary.updateCheck; v != nil {
+	if v := auxiliaryOf(e).updateCheck; v != nil {
 		return a.applyUpdateCheck(e, v)
 	}
-	if v := e.auxiliary.titlebar; v != nil {
+	if v := auxiliaryOf(e).titlebar; v != nil {
 		return a.applyTitlebarSettings(e, v)
 	}
-	if v := e.auxiliary.logMaintenance; v != nil {
+	if v := auxiliaryOf(e).logMaintenance; v != nil {
 		return a.applyDiagnosticMaintenance(e, v)
 	}
-	if v := e.auxiliary.logRead; v != nil {
+	if v := auxiliaryOf(e).logRead; v != nil {
 		return a.applyDiagnosticRead(e, v)
 	}
-	if v := e.auxiliary.logConsole; v != nil {
+	if v := auxiliaryOf(e).logConsole; v != nil {
 		return a.applyDiagnosticConsole(e, v)
 	}
-	if v := e.auxiliary.catalogClosure; v != nil {
+	if v := auxiliaryOf(e).catalogClosure; v != nil {
 		return a.applyCatalogClosure(e, v)
 	}
-	if v := e.auxiliary.catalogPanel; v != nil {
+	if v := auxiliaryOf(e).catalogPanel; v != nil {
 		return a.applyCatalogPanel(e, v)
 	}
-	if v := e.auxiliary.versionFiles; v != nil {
+	if v := auxiliaryOf(e).versionFiles; v != nil {
 		return a.applyVersionFilesState(e, v)
 	}
-	if v := e.auxiliary.themeEdit; v != nil {
+	if v := auxiliaryOf(e).themeEdit; v != nil {
 		return a.applyThemeEdit(e, v)
 	}
-	if v := e.auxiliary.panelOpen; v != nil {
+	if v := auxiliaryOf(e).panelOpen; v != nil {
 		return a.applyPanelOpen(e, v)
 	}
 	if e.result.CommandID == "operations.clear" {
 		// The transient clear intent is included: clearing removes its own
 		// descriptive record too. Finish() never recreates a removed record.
 		_, n, _, failure := a.operationStore().Metadata()
-		e.auxiliary.before.Auxiliary.Count = n
-		e.auxiliary.changed = n > 0 || a.actionView.expanded != "" || failure != ""
+		auxiliaryOf(e).before.Auxiliary.Count = n
+		auxiliaryOf(e).changed = n > 0 || a.actionView.expanded != "" || failure != ""
 	}
-	if e.auxiliary.messageRead != nil {
-		return a.loadMessageIntent(e, e.auxiliary)
+	if auxiliaryOf(e).messageRead != nil {
+		return a.loadMessageIntent(e, auxiliaryOf(e))
 	}
-	if err := a.publishAuxiliary(e, e.auxiliary); err != nil {
+	if err := a.publishAuxiliary(e, auxiliaryOf(e)); err != nil {
 		return err
 	}
-	closeCommands := e.result.CommandID == "activity.panel" && e.auxiliary.after.Auxiliary.Visible || e.result.CommandID == "navigation.open" || e.result.CommandID == "message.open" || e.result.CommandID == "commands.library.open" || e.result.CommandID == "commands.definition.new" || e.result.CommandID == "commands.definition.edit"
+	closeCommands := e.result.CommandID == "activity.panel" && auxiliaryOf(e).after.Auxiliary.Visible || e.result.CommandID == "navigation.open" || e.result.CommandID == "message.open" || e.result.CommandID == "commands.library.open" || e.result.CommandID == "commands.definition.new" || e.result.CommandID == "commands.definition.edit"
 	if closeCommands {
 		if err := a.coordinatePanelClose(e, "commands"); err != nil {
 			return err
@@ -591,7 +593,7 @@ func (a *App) applyAuxiliary(e *uiCommandExecution) error {
 			return err
 		}
 	}
-	if start := e.auxiliary.afterApply; start != nil {
+	if start := auxiliaryOf(e).afterApply; start != nil {
 		start()
 	}
 	return nil

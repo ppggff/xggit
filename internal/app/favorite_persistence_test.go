@@ -52,7 +52,7 @@ func TestFavoriteForwardPairedColdInstallKeepsPayloadOrderAndDraft(t *testing.T)
 			if err != nil {
 				t.Fatal(err)
 			}
-			e := &uiCommandExecution{preferences: v, result: UICommandResult{Version: UICommandSchema, RequestID: newCommandRequestID(), CommandID: id}}
+			e := &uiCommandExecution{intent: v, result: UICommandResult{Version: UICommandSchema, RequestID: newCommandRequestID(), CommandID: id}}
 			roots := len(a.commands.order)
 			// Process loss at the real external-file boundary, before model/receipt.
 			if err = a.persistForwardFavorite(e, plan); err != nil {
@@ -234,7 +234,7 @@ func TestFavoriteSequencePairRetainsInterruptedExternalPrefixWithoutReceipt(t *t
 			return nil, err
 		}
 		prepared.apply = func(a *App, e *uiCommandExecution) error {
-			plan, err := a.repositoryPreferencePlan(e.preferences)
+			plan, err := a.repositoryPreferencePlan(preferencesOf(e))
 			if err != nil {
 				return err
 			}

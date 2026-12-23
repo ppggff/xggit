@@ -25,7 +25,7 @@ func TestDraftThemeRawTextValidPreviewAndAtomicRejection(t *testing.T) {
 	if a.themeEditor.Draft.Name != "" || a.themeEditor.Hex != "#12" || a.themeEditor.Error == "" || a.themeEditor.Draft.Colors[role] != color || !a.themeEditor.ReturnSettings || a.UIState().Drafts.ThemeEditor.Valid {
 		t.Fatal("incomplete draft/last valid color lost", a.themeEditor)
 	}
-	if len(presentationFacts(r, "theme.draft.applied")) != 1 || a.commands.executions[r.RequestID].auxiliary.swap != nil {
+	if len(presentationFacts(r, "theme.draft.applied")) != 1 || auxiliaryOf(a.commands.executions[r.RequestID]).swap != nil {
 		t.Fatal("missing fact or retained closure", r)
 	}
 	before := a.themeEditorSnapshot()

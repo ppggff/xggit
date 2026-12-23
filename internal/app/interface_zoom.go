@@ -56,7 +56,7 @@ func (a *App) applyInterfaceZoom(e *uiCommandExecution) error {
 	if err := e.kernel.RequireEffects(interfaceZoomSaved); err != nil {
 		return err
 	}
-	return a.publishAuxiliary(e, e.auxiliary)
+	return a.publishAuxiliary(e, auxiliaryOf(e))
 }
 
 func (a *App) interfaceViewMenu() *mygo.MenuItem {

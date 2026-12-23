@@ -168,7 +168,7 @@ func TestDiagnosticPublicReadUsesFormalContractAndOptionalFence(t *testing.T) {
 		}
 	}
 	result, _ := a.UICommandResult(request)
-	if result.Status != "completed" || len(presentationFacts(result, "log.snapshot.loaded")) != 1 || a.commands.executions[request].auxiliary.logRead != nil {
+	if result.Status != "completed" || len(presentationFacts(result, "log.snapshot.loaded")) != 1 || auxiliaryOf(a.commands.executions[request]).logRead != nil {
 		t.Fatal("public read lacked actual snapshot fact or retained authority", result.Status, result.Error)
 	}
 	before := a.diagnosticConsoleState()

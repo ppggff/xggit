@@ -15,7 +15,7 @@ func (a *App) rememberNavigator(v navCandidate) {
 	if v.Kind == "command" {
 		return
 	}
-	if e := a.commands.active; e != nil && e.navigation != nil {
+	if e := a.commands.active; e != nil && navigationOf(e) != nil {
 		return
 	}
 	b, ok := a.navigatorVisit(v)

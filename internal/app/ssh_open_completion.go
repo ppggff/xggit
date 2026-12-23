@@ -29,7 +29,7 @@ func (a *App) prepareSSHOpenCompletion(e *uiCommandExecution, location string, c
 		return nil
 	}
 	v := &sshOpenCompletion{requestedLocation: location, cfg: cleanSSHConnection(cfg), dialog: dialog, dialogSession: dialogSession}
-	e.lifecycle.sshOpen = v
+	lifecycleOf(e).sshOpen = v
 	prior := e.kernel.OnTerminal
 	e.kernel.OnTerminal = func() {
 		if prior != nil {
@@ -37,8 +37,8 @@ func (a *App) prepareSSHOpenCompletion(e *uiCommandExecution, location string, c
 		}
 		v.owner = nil
 		v.page = nil
-		if e.lifecycle != nil {
-			e.lifecycle.sshOpen = nil
+		if lifecycleOf(e) != nil {
+			lifecycleOf(e).sshOpen = nil
 		}
 	}
 	return v
@@ -52,10 +52,10 @@ func sshConnectionFact(values map[string]gitread.SSHConfig, id string) cmdkernel
 	return cmdkernel.SSHConnection{Endpoint: id, Key: key, Exists: exists}
 }
 func (a *App) coordinateSSHOpenCompletion(e *uiCommandExecution) {
-	if e.lifecycle == nil || e.lifecycle.sshOpen == nil || e.kernel.Result.Error != nil {
+	if lifecycleOf(e) == nil || lifecycleOf(e).sshOpen == nil || e.kernel.Result.Error != nil {
 		return
 	}
-	v := e.lifecycle.sshOpen
+	v := lifecycleOf(e).sshOpen
 	if v.saving || v.repository == "" || a.openJob.seq != v.generation || a.openJob.location != v.requestedLocation {
 		return
 	}

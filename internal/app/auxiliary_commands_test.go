@@ -45,7 +45,7 @@ func TestAuxiliaryFormSelectionBatchDraftAndDetachedFacts(t *testing.T) {
 	if a.commands.panel.resultJSON != output || a.commands.panel.output != editor || p.historyJob.seq != seq || !reflect.DeepEqual(p.query, original) || cancelled != 0 {
 		t.Fatal("editing executed/replaced output/canceled undo")
 	}
-	if a.commands.executions[r.RequestID].auxiliary.swap != nil {
+	if auxiliaryOf(a.commands.executions[r.RequestID]).swap != nil {
 		t.Fatal("terminal retained draft closure")
 	}
 	raw, _ := json.Marshal(r)

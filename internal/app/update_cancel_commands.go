@@ -58,16 +58,16 @@ func (a *App) prepareUpdateCancelTarget() (*taskCancelIntent, error) {
 	name := "update-check"
 	switch original.result.CommandID {
 	case "updates.check":
-		if original.auxiliary == nil || !u.checkControl.CurrentCheck(original.auxiliary.updateCheck) {
+		if auxiliaryOf(original) == nil || !u.checkControl.CurrentCheck(auxiliaryOf(original).updateCheck) {
 			return nil, fmt.Errorf("缺少原正式检查合同")
 		}
-		p.check = original.auxiliary.updateCheck
+		p.check = auxiliaryOf(original).updateCheck
 		p.scope = p.check.Scope()
 	case "updates.install":
-		if original.auxiliary == nil || !u.checkControl.CurrentInstall(original.auxiliary.updateInstall) {
+		if auxiliaryOf(original) == nil || !u.checkControl.CurrentInstall(auxiliaryOf(original).updateInstall) {
 			return nil, fmt.Errorf("缺少原正式安装合同")
 		}
-		p.install = original.auxiliary.updateInstall
+		p.install = auxiliaryOf(original).updateInstall
 		p.scope = p.install.Scope()
 		name = "update-install"
 	default:

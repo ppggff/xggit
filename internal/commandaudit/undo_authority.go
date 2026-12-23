@@ -16,7 +16,7 @@ var retiredUndoFunctions = []string{"replayUndo", "finishFilterReplay", "replayR
 // Shared UI/application coupling is still tracked separately by phase H.
 func undoAuthorityOwner(rel, name string) bool {
 	if rel == "internal/app/undo_commands.go" {
-		return slices.Contains(undoExecutionFunctions, name)
+		return name == "undoOf" || slices.Contains(undoExecutionFunctions, name)
 	}
 	switch rel {
 	case "internal/app/command_routes.go":
@@ -62,7 +62,7 @@ func undoSource(r *Report, rel string, file *ast.File) {
 								if owned && ast.IsExported(name.Name) {
 									r.Violations = append(r.Violations, "inverse intent exposes state: "+rel)
 								}
-								if rel == "internal/app/undo.go" && typ.Name.Name == "undoHistory" && name.Name == "current" || rel == "internal/app/ui_command_types.go" && typ.Name.Name == "uiCommandExecution" && name.Name == "undo" {
+								if rel == "internal/app/undo.go" && typ.Name.Name == "undoHistory" && name.Name == "current" {
 									ast.Inspect(field.Type, func(n ast.Node) bool {
 										if id, ok := n.(*ast.Ident); ok && id.Name == "undoReplayIntent" {
 											allowed[id] = true

@@ -58,7 +58,7 @@ func (a *App) applyGraphSpacing(e *uiCommandExecution) error {
 	if err := e.kernel.RequireEffects(graphSpacingSaved); err != nil {
 		return err
 	}
-	return a.publishAuxiliary(e, e.auxiliary)
+	return a.publishAuxiliary(e, auxiliaryOf(e))
 }
 
 func (a *App) rebaseGraphSpacingDraft(before, spacing int) {

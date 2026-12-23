@@ -52,7 +52,7 @@ func TestCatalogClosureFormalArchiveRestoreAndNoopFacts(t *testing.T) {
 		t.Fatal("already closed source fabricated business success")
 	}
 	e := a.commands.executions[r.RequestID]
-	if e.auxiliary.catalogClosure != nil || e.auxiliary.after.Catalog != nil {
+	if auxiliaryOf(e).catalogClosure != nil || auxiliaryOf(e).after.Catalog != nil {
 		t.Fatal("terminal retained closure state")
 	}
 }

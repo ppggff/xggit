@@ -71,7 +71,7 @@ func installSearchContextTarget(plan *searchContextRead) {
 }
 func (a *App) searchContext(p *page) {
 	e := a.commands.active
-	if e == nil || e.kernel == nil || e.lifecycle == nil && e.undo == nil {
+	if e == nil || e.kernel == nil || lifecycleOf(e) == nil && undoOf(e) == nil {
 		a.error = "搜索上下文缺少正式执行合同"
 		return
 	}
@@ -188,8 +188,8 @@ func (a *App) publishCommandSearchContext(plan *searchContextRead, result search
 	fact := cmdkernel.Effect{Kind: "page.body." + status, Before: cmdkernel.Target{Owner: plan.task.kernel.Guard.Owner, Lifecycle: &before}, After: cmdkernel.Target{Owner: plan.task.kernel.Guard.Owner, Lifecycle: &after, Body: &body}}
 	err := plan.task.kernel.Commit(plan.task.kernel.Guard, []cmdkernel.Effect{fact}, func() cmdkernel.StateToken {
 		installSearchContextResult(plan, result)
-		if e.lifecycle != nil {
-			e.lifecycle.state = after
+		if lifecycleOf(e) != nil {
+			lifecycleOf(e).state = after
 		}
 		return a.uiStateToken()
 	})

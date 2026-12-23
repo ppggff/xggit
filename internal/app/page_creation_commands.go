@@ -333,7 +333,7 @@ func (a *App) resolveSidebarPageCreation(args uiCommandArgs) (*readLifecycleInte
 }
 
 func (a *App) applyPageSidebarCursor(e *uiCommandExecution) error {
-	v := e.lifecycle
+	v := lifecycleOf(e)
 	if !v.originGuard.Matches(a.liveOpenPageGuard(v.owner, v.origin)) {
 		return fmt.Errorf("页面目标已变化，请重新选择")
 	}

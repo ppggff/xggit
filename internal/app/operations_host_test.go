@@ -278,9 +278,9 @@ func TestOperationsUITaskDiagnosticsUsesOriginalRunAndSameRootClose(t *testing.T
 		t.Fatal("task diagnostics created detached roots")
 	}
 	execution := a.commands.executions[a.commands.order[len(a.commands.order)-1]]
-	intent := execution.auxiliary.logRead
+	intent := auxiliaryOf(execution).logRead
 	r := wait(execution.result.RequestID)
-	if intent.operationStore != nil || execution.auxiliary.logRead != nil {
+	if intent.operationStore != nil || auxiliaryOf(execution).logRead != nil {
 		t.Fatal("terminal diagnostics retained source capability")
 	}
 	if r.Status != "completed" || a.actionView.open || !a.diagnostic.fromOperations || a.diagnostic.actionID != record.ID || a.diagnostic.taskRun != "older-run" || a.diagnostic.taskID != 7 || len(presentationFacts(r, "operations.diagnostics.opened")) != 1 {

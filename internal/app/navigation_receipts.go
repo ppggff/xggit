@@ -17,23 +17,27 @@ type navigationProjection struct {
 	recent     map[string]bool
 }
 
+func navigationOf(e *uiCommandExecution) *navigationProjection {
+	return valueOf[navigationProjection](e)
+}
+
 func (a *App) prepareNavigationProjection(e *uiCommandExecution) {
-	if !catalogClosureCommand(e.result.CommandID) && e.selection == nil && e.locate == nil && e.lifecycle == nil && e.workspace == nil && e.tag == nil && e.file == nil {
+	if !catalogClosureCommand(e.result.CommandID) && selectionOf(e) == nil && locateOf(e) == nil && lifecycleOf(e) == nil && workspaceOf(e) == nil && tagOf(e) == nil && fileOf(e) == nil {
 		return
 	}
 	n := &navigationProjection{owner: a.current(), recent: map[string]bool{}}
 	if n.owner != nil && n.owner.current() != nil {
 		n.origin = navigationSnapshot(n.owner.current())
 		trail := &n.owner.navigation
-		if e.lifecycle != nil && e.lifecycle.reading != nil && trail.index >= 0 && trail.index < len(trail.visits) &&
+		if lifecycleOf(e) != nil && lifecycleOf(e).reading != nil && trail.index >= 0 && trail.index < len(trail.visits) &&
 			sameVisit(trail.visits[trail.index], n.origin) {
 			n.reading = trail.visits[trail.index].saved
 		}
 	}
-	e.navigation = n
+	e.attach(n)
 	terminal := e.kernel.OnTerminal
 	e.kernel.OnTerminal = func() {
-		e.navigation = nil
+		detachValue[navigationProjection](e)
 		if terminal != nil {
 			terminal()
 		}
@@ -43,7 +47,7 @@ func (a *App) prepareNavigationProjection(e *uiCommandExecution) {
 // All user-command MRU/trail writes enter here after an actual guarded swap.
 // It is independent of operation recording, persistence budgets and UI paint.
 func (a *App) consumeNavigationReceipt(e *uiCommandExecution, r cmdkernel.Receipt) {
-	n := e.navigation
+	n := navigationOf(e)
 	if n == nil || r.ExecutionID != e.result.RequestID || r.Sequence == 0 || r.Sequence <= n.through {
 		return
 	}
@@ -72,9 +76,9 @@ func (a *App) consumeNavigationReceipt(e *uiCommandExecution, r cmdkernel.Receip
 			if len(f.After.ObjectIDs) == 1 && p.commit.OID == f.After.ObjectIDs[0] && p.selected.Len() == 1 && p.selected.Has(p.commit.OID) {
 				co := p.commit
 				v := navCandidate{Kind: "commit", Target: co.OID, Title: co.Subject(), Owner: s, Common: p.repo.Identity(), Worktree: p.repo.Path}
-				if e.locate != nil && e.locate.refKind != "" {
-					v.Kind = e.locate.refKind
-					v.Target = e.locate.reference
+				if locateOf(e) != nil && locateOf(e).refKind != "" {
+					v.Kind = locateOf(e).refKind
+					v.Target = locateOf(e).reference
 					v.Title = refLabel(v.Target)
 				}
 				a.projectRecent(n, v)
@@ -85,12 +89,12 @@ func (a *App) consumeNavigationReceipt(e *uiCommandExecution, r cmdkernel.Receip
 			}
 		case "history.detail.ready":
 			a.reconcileNavigationPage(p)
-			if e.selection != nil && len(e.selection.chosen) == 2 {
+			if selectionOf(e) != nil && len(selectionOf(e).chosen) == 2 {
 				a.projectComparison(n, s, p)
 			}
 		case "page.created", "page.rebuilt", "page.activated", "tag.page.created", "tag.page.activated", "tag.page.reused":
 			a.projectTrail(n, s, p)
-			if f.Kind == "page.rebuilt" && e.lifecycle != nil && e.lifecycle.fixedFile != nil && len(f.After.ObjectIDs) == 1 && p.kind == "file" && p.commit.OID == f.After.ObjectIDs[0] {
+			if f.Kind == "page.rebuilt" && lifecycleOf(e) != nil && lifecycleOf(e).fixedFile != nil && len(f.After.ObjectIDs) == 1 && p.kind == "file" && p.commit.OID == f.After.ObjectIDs[0] {
 				co := p.commit
 				a.projectRecent(n, navCandidate{Kind: "commit", Target: co.OID, Title: co.Subject(), Owner: s, Common: p.repo.Identity(), Worktree: p.repo.Path})
 				a.installRecent(s, Bookmark{Kind: "commit", Target: co.OID, Label: co.Subject()})
@@ -118,7 +122,7 @@ func (a *App) consumeNavigationReceipt(e *uiCommandExecution, r cmdkernel.Receip
 			a.reconcileNavigationPage(p)
 			a.projectRecentPage(n, s, p)
 		case "page.body.ready":
-			if navigationRebuildOnly(e.result.CommandID) || e.lifecycle != nil && e.lifecycle.catalogSource != nil && !e.lifecycle.catalogSource.navigation {
+			if navigationRebuildOnly(e.result.CommandID) || lifecycleOf(e) != nil && lifecycleOf(e).catalogSource != nil && !lifecycleOf(e).catalogSource.navigation {
 				a.reconcileNavigationPage(p, true)
 				continue
 			}
@@ -159,10 +163,10 @@ func (a *App) consumeNavigationReceipt(e *uiCommandExecution, r cmdkernel.Receip
 // An asynchronous range result can update its page after navigation. Its
 // appearance in the current tab does not turn that result into a new visit.
 func (a *App) navigationReadVisible(e *uiCommandExecution) bool {
-	if v := e.locate; v != nil {
+	if v := locateOf(e); v != nil {
 		return v.activate && v.focus == a.navigationFocus()
 	}
-	if v := e.lifecycle; v != nil {
+	if v := lifecycleOf(e); v != nil {
 		switch v.id {
 		case "repo.open", "repo.ssh.open", "worktree.activate":
 			return v.startFocus == a.navigationFocus() && (v.id != "worktree.activate" || v.activate)
@@ -171,7 +175,7 @@ func (a *App) navigationReadVisible(e *uiCommandExecution) bool {
 			return !c.focusCanceled && c.focus == a.navigationFocus()
 		}
 	}
-	if v := e.lifecycle; v != nil && (v.referenceScope != nil || v.id == "page.refresh") {
+	if v := lifecycleOf(e); v != nil && (v.referenceScope != nil || v.id == "page.refresh") {
 		return v.activate && v.startFocus == a.navigationFocus()
 	}
 	return true

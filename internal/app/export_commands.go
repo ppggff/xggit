@@ -28,6 +28,8 @@ type fileExportIntent struct {
 	target         cmdkernel.Target
 }
 
+func exportOf(e *uiCommandExecution) *fileExportIntent { return valueOf[fileExportIntent](e) }
+
 func fileExportCommand(id string) bool {
 	return id == "results.export" || id == "artifact.export" || id == "theme.export" || id == "diagnostics.export"
 }
@@ -179,12 +181,12 @@ func (a *App) newFileExportExecution(result UICommandResult, v *fileExportIntent
 	if err != nil {
 		return nil, err
 	}
-	e := &uiCommandExecution{result: result, kernel: k, export: v}
+	e := &uiCommandExecution{result: result, kernel: k, intent: v}
 	k.OnTerminal = func() { v.handoff.discard(); v.produce = nil; v.stream = nil; v.owner = nil; v.binding = nil }
 	return e, nil
 }
 func (a *App) applyFileExport(e *uiCommandExecution) error {
-	v := e.export
+	v := exportOf(e)
 	if v == nil || v.handoff == nil || (v.produce == nil) == (v.stream == nil) {
 		return fmt.Errorf("缺少正式导出内容合同")
 	}
@@ -244,7 +246,7 @@ func (a *App) applyFileExport(e *uiCommandExecution) error {
 	return nil
 }
 func (a *App) commitFileExport(e *uiCommandExecution) {
-	v := e.export
+	v := exportOf(e)
 	p := v.handoff.take()
 	if p == nil {
 		return

@@ -36,7 +36,7 @@ func TestSettingsEditAtomicDraftsPersistenceAndFacts(t *testing.T) {
 	if strings.Contains(string(raw), "Unsubmitted font") {
 		t.Fatal("full draft retained in fact")
 	}
-	if a.commands.executions[r.RequestID].auxiliary.swap != nil {
+	if auxiliaryOf(a.commands.executions[r.RequestID]).swap != nil {
 		t.Fatal("terminal retained draft map")
 	}
 	bad := a.ExecuteUICommand(a.pageCommandRequest("settings.apply", "{}"))

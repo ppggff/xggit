@@ -383,7 +383,7 @@ func TestUpdateInstallPublishesRealOwnedBundleAndIndependentProgress(t *testing.
 	if err := selfupdate.VerifyBundle(t.Context(), m.Metadata().Target, m.Metadata().Identity, "1.1.0", m.Metadata().Architecture); err != nil {
 		t.Fatal(err)
 	}
-	if a.commands.executions[r.RequestID].auxiliary.updateInstall != nil || updateCandidateVersion(a) != "" || a.updates.installing {
+	if auxiliaryOf(a.commands.executions[r.RequestID]).updateInstall != nil || updateCandidateVersion(a) != "" || a.updates.installing {
 		t.Fatal("terminal retained installation authority")
 	}
 	before := a.updateUIState()
@@ -656,7 +656,7 @@ func TestUpdateInstallLateResultCannotPublishIntoReplacement(t *testing.T) {
 
 func TestUpdateInstallFencesItsSlotAndDownload(t *testing.T) {
 	a, q, r, finish := blockingManagedInstall(t)
-	v, j := a.commands.executions[r.RequestID].auxiliary.updateInstall, &a.updates.job
+	v, j := auxiliaryOf(a.commands.executions[r.RequestID]).updateInstall, &a.updates.job
 	want := cmdkernel.Guard{Requests: []cmdkernel.RequestFence{{Lane: "update-install:" + a.updates.manager.Metadata().Target, Generation: j.seq}}}
 	if got := a.updateInstallTaskGuard(v, j, j.seq); !reflect.DeepEqual(got, want) {
 		t.Fatal("installation lost its fence", got)

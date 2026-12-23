@@ -34,10 +34,10 @@ type catalogReloadTarget struct {
 }
 
 func (a *App) startCatalogReload(e *uiCommandExecution, v *catalogReloadIntent, binding *gitread.Binding) error {
-	if e == nil || e.kernel == nil || !e.kernel.Running() || e.kernel.Applying || e.lifecycle == nil || e.lifecycle.catalogReload != nil || v == nil || v.store == nil || v.sourceKey == "" || len(v.targets) == 0 || binding == nil {
+	if e == nil || e.kernel == nil || !e.kernel.Running() || e.kernel.Applying || lifecycleOf(e) == nil || lifecycleOf(e).catalogReload != nil || v == nil || v.store == nil || v.sourceKey == "" || len(v.targets) == 0 || binding == nil {
 		return fmt.Errorf("缺少正式目录重载合同")
 	}
-	e.lifecycle.catalogReload, e.lifecycle.binding = v, binding
+	lifecycleOf(e).catalogReload, lifecycleOf(e).binding = v, binding
 	for _, target := range v.targets {
 		if !a.catalogReloadTargetValid(v, target) {
 			e.fail("catalog_reload_target_changed", "目录已保存，原页面已变化，未重载该页面")
@@ -61,7 +61,7 @@ func (a *App) startCatalogReload(e *uiCommandExecution, v *catalogReloadIntent, 
 }
 
 func (a *App) beginCatalogReloadReading(e *uiCommandExecution, v *catalogReloadIntent, target *catalogReloadTarget) error {
-	if e == nil || e.kernel == nil || !e.kernel.Running() || e.kernel.Applying || e.lifecycle == nil || e.lifecycle.catalogReload != v || !a.catalogReloadTargetValid(v, target) || !target.prepared || !target.page.restoreParked() {
+	if e == nil || e.kernel == nil || !e.kernel.Running() || e.kernel.Applying || lifecycleOf(e) == nil || lifecycleOf(e).catalogReload != v || !a.catalogReloadTargetValid(v, target) || !target.prepared || !target.page.restoreParked() {
 		return fmt.Errorf("缺少已安装的目录阅读快照")
 	}
 	a.loadModules(target.owner)
@@ -97,10 +97,10 @@ func catalogReloadTaskTarget(v *catalogReloadIntent, j *job) *catalogReloadTarge
 }
 
 func (a *App) trackCatalogReloadTask(e *uiCommandExecution, j *job) {
-	if e.lifecycle == nil || e.lifecycle.catalogReload == nil {
+	if lifecycleOf(e) == nil || lifecycleOf(e).catalogReload == nil {
 		return
 	}
-	if target := catalogReloadTaskTarget(e.lifecycle.catalogReload, j); target != nil {
+	if target := catalogReloadTaskTarget(lifecycleOf(e).catalogReload, j); target != nil {
 		if target.tasks == nil {
 			target.tasks = map[*job]*uiCommandTask{}
 		}
@@ -111,7 +111,7 @@ func (a *App) trackCatalogReloadTask(e *uiCommandExecution, j *job) {
 // Reload metadata and the active reading in place. Undo payloads, all page
 // identities, unrelated pages and raw draft input remain owned by the session.
 func (a *App) installCatalogReload(e *uiCommandExecution, target *catalogReloadTarget, prepared historyread.Repository) error {
-	v := e.lifecycle.catalogReload
+	v := lifecycleOf(e).catalogReload
 	if !a.catalogReloadTargetValid(v, target) || target.prepared || prepared.Repo == nil || prepared.Repo.Identity() != target.owner.repo.Identity() {
 		return fmt.Errorf("目录已保存，原页面重载目标已变化")
 	}
@@ -152,10 +152,10 @@ func cloneCatalogPageReading(reading savedPage) (savedPage, error) {
 }
 
 func (a *App) coordinateCatalogReload(e *uiCommandExecution) {
-	if e.lifecycle == nil || e.lifecycle.catalogReload == nil {
+	if lifecycleOf(e) == nil || lifecycleOf(e).catalogReload == nil {
 		return
 	}
-	v := e.lifecycle.catalogReload
+	v := lifecycleOf(e).catalogReload
 	for _, target := range v.targets {
 		if !target.prepared || target.completed || !a.catalogReloadTargetValid(v, target) {
 			continue
@@ -175,10 +175,10 @@ func (a *App) coordinateCatalogReload(e *uiCommandExecution) {
 // that intermediate moment is not a completed target reload.
 func (a *App) settleCatalogReloads(e *uiCommandExecution) {
 	a.coordinateCatalogReload(e)
-	if e.lifecycle == nil || e.lifecycle.catalogReload == nil {
+	if lifecycleOf(e) == nil || lifecycleOf(e).catalogReload == nil {
 		return
 	}
-	v := e.lifecycle.catalogReload
+	v := lifecycleOf(e).catalogReload
 	for _, target := range v.targets {
 		if target.completed || !target.ready || !a.catalogReloadTargetValid(v, target) || !panelNavigationReady(target.page) {
 			continue

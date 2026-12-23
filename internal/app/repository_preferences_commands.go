@@ -22,6 +22,11 @@ type repositoryPreferenceIntent struct {
 	guard  cmdkernel.Guard
 	target cmdkernel.Target
 }
+
+func preferencesOf(e *uiCommandExecution) *repositoryPreferenceIntent {
+	return valueOf[repositoryPreferenceIntent](e)
+}
+
 type repositoryPreferencePlan struct {
 	before, after cmdkernel.Target
 	kind          string
@@ -101,7 +106,7 @@ func (a *App) newRepositoryPreferenceExecution(result UICommandResult, v *reposi
 	if err != nil {
 		return nil, err
 	}
-	e := &uiCommandExecution{result: result, kernel: k, preferences: v}
+	e := &uiCommandExecution{result: result, kernel: k, intent: v}
 	k.OnTerminal = func() { v.owner = nil; v.args = uiCommandArgs{}; v.target = cmdkernel.Target{} }
 	return e, nil
 }
@@ -379,7 +384,7 @@ func (a *App) repositoryPreferencePlan(v *repositoryPreferenceIntent) (*reposito
 }
 
 func (a *App) applyRepositoryPreference(e *uiCommandExecution) error {
-	v := e.preferences
+	v := preferencesOf(e)
 	live := a.liveRepositoryPreferenceGuard(v.owner)
 	if v.page != nil {
 		live = a.liveOpenPageGuard(v.owner, v.page)
@@ -396,7 +401,7 @@ func (a *App) applyRepositoryPreference(e *uiCommandExecution) error {
 	if !p.changed {
 		return nil
 	}
-	if p.undo != nil && e.undoProjection == nil {
+	if p.undo != nil && undoProjectionOf(e) == nil {
 		return fmt.Errorf("缺少原收藏撤销发布合同")
 	}
 	if err = e.kernel.RequireEffects(p.kind); err != nil {
@@ -434,7 +439,7 @@ func (a *App) applyRepositoryPreference(e *uiCommandExecution) error {
 }
 
 func (a *App) persistForwardFavorite(e *uiCommandExecution, plan *repositoryPreferencePlan) error {
-	v := e.preferences
+	v := preferencesOf(e)
 	if v == nil || plan == nil || plan.stored == nil || plan.kind != "favorite.applied" || v.id != "favorite.set" && v.id != "favorite.move" {
 		return fmt.Errorf("缺少原收藏保存合同")
 	}

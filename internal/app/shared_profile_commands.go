@@ -26,6 +26,10 @@ type sharedProfileIntent struct {
 	fact                            cmdkernel.Profile
 }
 
+func sharedProfileOf(e *uiCommandExecution) *sharedProfileIntent {
+	return valueOf[sharedProfileIntent](e)
+}
+
 func sharedProfileCommand(id string) bool {
 	switch id {
 	case "connection.probe", "connection.configure", "connection.remove", "execution.configure", "execution.remove":
@@ -212,7 +216,7 @@ func (a *App) newSharedProfileExecution(result UICommandResult, v *sharedProfile
 	if err != nil {
 		return nil, err
 	}
-	e := &uiCommandExecution{result: result, kernel: k, sharedProfile: v}
+	e := &uiCommandExecution{result: result, kernel: k, intent: v}
 	k.OnTerminal = func() {
 		v.store = nil
 		v.steps = nil
@@ -224,7 +228,7 @@ func (a *App) newSharedProfileExecution(result UICommandResult, v *sharedProfile
 	return e, nil
 }
 func (a *App) applySharedProfile(e *uiCommandExecution) error {
-	v := e.sharedProfile
+	v := sharedProfileOf(e)
 	if v == nil || !sharedProfileCommand(e.result.CommandID) {
 		return fmt.Errorf("缺少正式共享配置合同")
 	}
@@ -239,7 +243,7 @@ func (a *App) applySharedProfile(e *uiCommandExecution) error {
 	return a.startSharedProfileVerification(e)
 }
 func (a *App) startSharedProfileVerification(e *uiCommandExecution) error {
-	v := e.sharedProfile
+	v := sharedProfileOf(e)
 	if len(a.sharedProfileGuard(v).Requests) == 0 {
 		e.kernel.Cancel("superseded", "共享配置或草稿已变化")
 		return nil
@@ -307,7 +311,7 @@ func (a *App) commitSharedProfile(e *uiCommandExecution, live cmdkernel.Guard, e
 	return e.kernel.Commit(live, effects, swap)
 }
 func (a *App) publishSharedProfile(e *uiCommandExecution) error {
-	v := e.sharedProfile
+	v := sharedProfileOf(e)
 	if v.id == "connection.probe" {
 		return nil
 	}
@@ -390,7 +394,7 @@ func (a *App) publishSharedProfile(e *uiCommandExecution) error {
 }
 func (a *App) retireSharedProfiles(current *uiCommandExecution) {
 	for _, e := range a.commands.executions {
-		if e == current || e.sharedProfile == nil || !e.kernel.Running() || len(a.sharedProfileGuard(e.sharedProfile).Requests) > 0 {
+		if e == current || sharedProfileOf(e) == nil || !e.kernel.Running() || len(a.sharedProfileGuard(sharedProfileOf(e)).Requests) > 0 {
 			continue
 		}
 		e.kernel.Cancel("superseded", "共享配置或草稿已变化")

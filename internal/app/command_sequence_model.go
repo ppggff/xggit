@@ -106,6 +106,18 @@ type commandSequenceRun struct {
 	waitingIndex             int
 	queued, driving, stopped bool
 }
+
+// sequenceParent marks a command as a step of a running sequence.
+type sequenceParent struct{ run *commandSequenceRun }
+
+func sequenceOwnerOf(e *uiCommandExecution) *commandSequenceRun {
+	if v := valueOf[sequenceParent](e); v != nil {
+		return v.run
+	}
+	return nil
+}
+func sequenceOf(e *uiCommandExecution) *commandSequenceRun { return valueOf[commandSequenceRun](e) }
+
 type sequenceInvocation struct {
 	run                *commandSequenceRun
 	parent, root, step string

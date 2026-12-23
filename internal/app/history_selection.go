@@ -122,6 +122,10 @@ type historySelectionIntent struct {
 	reveal       bool
 }
 
+func selectionOf(e *uiCommandExecution) *historySelectionIntent {
+	return valueOf[historySelectionIntent](e)
+}
+
 func (a *App) historySelectionPage(args uiCommandArgs) (*session, *page, error) {
 	return a.commandOwnerPageByID(args, func(p *page) bool { return p.historyState() != nil })
 }
@@ -357,7 +361,7 @@ func (a *App) resolveHistorySelection(args uiCommandArgs) (*historySelectionInte
 		for _, j := range []*job{&p.detailJob, &p.fileJob} {
 			if j.busy && j.command != nil {
 				old := j.command.execution
-				if old.selection != nil && !old.kernel.Reused && old.kernel.Running() && old.kernel.Result.Target.Equal(intent.target) && old.kernel.Guard.Matches(a.historyOwnerGuard(s, p)) {
+				if selectionOf(old) != nil && !old.kernel.Reused && old.kernel.Running() && old.kernel.Result.Target.Equal(intent.target) && old.kernel.Guard.Matches(a.historyOwnerGuard(s, p)) {
 					intent.reuse = old
 					break
 				}

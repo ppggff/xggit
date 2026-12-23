@@ -495,7 +495,7 @@ func (a *App) observeState(mode uiObservationMode) uiStateObservation {
 		if j.command != nil {
 			state.ExecutionID = j.command.execution.result.RequestID
 			state.ExecutionTaskID = j.command.kernel.State.ID
-			if v := j.command.execution.lifecycle; v != nil {
+			if v := lifecycleOf(j.command.execution); v != nil {
 				value := v.state
 				state.Lifecycle = &value
 			}
@@ -639,8 +639,8 @@ func (a *App) observeState(mode uiObservationMode) uiStateObservation {
 			}
 			if page.BlameNavigation != nil {
 				for _, e := range a.commands.executions {
-					if e.locate != nil && e.locate.blame && e.locate.source == p && e.kernel.Running() {
-						page.BlameNavigation.OpeningCommit = e.locate.oid
+					if locateOf(e) != nil && locateOf(e).blame && locateOf(e).source == p && e.kernel.Running() {
+						page.BlameNavigation.OpeningCommit = locateOf(e).oid
 						page.BlameNavigation.OpenRequestID = e.result.RequestID
 						break
 					}

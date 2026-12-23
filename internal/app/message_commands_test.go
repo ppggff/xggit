@@ -37,7 +37,7 @@ func TestMessageOpenExplicitSnapshotFactsAndNoSteering(t *testing.T) {
 			t.Fatal("wrong fixed target fact", r)
 		}
 		raw, _ := json.Marshal(r)
-		if strings.Contains(string(raw), "Full body") || a.commands.executions[r.RequestID].auxiliary.swap != nil || a.commands.executions[r.RequestID].auxiliary.validate != nil {
+		if strings.Contains(string(raw), "Full body") || auxiliaryOf(a.commands.executions[r.RequestID]).swap != nil || auxiliaryOf(a.commands.executions[r.RequestID]).validate != nil {
 			t.Fatal("receipt retained body/closures")
 		}
 		state := a.UIState().CommitMessage

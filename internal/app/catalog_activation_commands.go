@@ -228,7 +228,7 @@ func (a *App) catalogActivationValid(v *catalogActivationIntent) bool {
 }
 
 func (a *App) applyCatalogActivation(e *uiCommandExecution) error {
-	v := e.lifecycle.catalogActivation
+	v := lifecycleOf(e).catalogActivation
 	if !a.catalogActivationValid(v) {
 		return fmt.Errorf("仓库来源已变化，请重新选择")
 	}
@@ -266,11 +266,11 @@ func (a *App) applyCatalogActivation(e *uiCommandExecution) error {
 }
 
 func (a *App) installCatalogActivation(e *uiCommandExecution, prepared historyread.Repository) error {
-	v := e.lifecycle.catalogActivation
+	v := lifecycleOf(e).catalogActivation
 	if !a.catalogActivationValid(v) || v.owner != nil || prepared.Repo == nil {
 		return fmt.Errorf("仓库来源已变化，请重新选择")
 	}
-	beforeRead := e.lifecycle.state
+	beforeRead := lifecycleOf(e).state
 	afterRead := a.lifecycleValue(nil, nil, prepared.Repo, "discovered")
 	afterRead.SourceID = v.ref.SourceID
 	afterRead.References, afterRead.Worktrees, afterRead.Stashes = len(prepared.Refs), len(prepared.Worktrees), len(prepared.Stashes)
@@ -350,10 +350,10 @@ func newRepositorySession(prepared historyread.Repository) *session {
 // Read completion coordinates its original activation and optional dismissal.
 // Snapshot installation and merely invoking a handler cannot arm this step.
 func (a *App) coordinateCatalogActivation(e *uiCommandExecution) {
-	if e.lifecycle == nil || e.lifecycle.catalogActivation == nil || e.kernel.Result.Error != nil {
+	if lifecycleOf(e) == nil || lifecycleOf(e).catalogActivation == nil || e.kernel.Result.Error != nil {
 		return
 	}
-	v := e.lifecycle.catalogActivation
+	v := lifecycleOf(e).catalogActivation
 	if v.settled || !a.catalogActivationValid(v) || v.page == nil {
 		return
 	}
@@ -378,7 +378,7 @@ func (a *App) coordinateCatalogActivation(e *uiCommandExecution) {
 }
 
 func (a *App) finishCatalogActivation(e *uiCommandExecution) error {
-	v := e.lifecycle.catalogActivation
+	v := lifecycleOf(e).catalogActivation
 	if !a.catalogActivationValid(v) || !v.ready || !panelNavigationReady(v.page) {
 		return fmt.Errorf("仓库阅读尚未完成")
 	}
@@ -439,16 +439,16 @@ func (a *App) observeCatalogActivationSteering(current *uiCommandExecution, rece
 		return
 	}
 	for _, e := range a.commands.executions {
-		if e == current || e.admission >= current.admission || e.lifecycle == nil || !e.kernel.Running() {
+		if e == current || e.admission >= current.admission || lifecycleOf(e) == nil || !e.kernel.Running() {
 			continue
 		}
-		if v := e.lifecycle.catalogActivation; v != nil {
+		if v := lifecycleOf(e).catalogActivation; v != nil {
 			v.focusCanceled = true
 		}
-		if v := e.lifecycle.catalogWrite; v != nil {
+		if v := lifecycleOf(e).catalogWrite; v != nil {
 			v.focusCanceled = true
 		}
-		if v := e.lifecycle.catalogSource; v != nil {
+		if v := lifecycleOf(e).catalogSource; v != nil {
 			v.focusCanceled = true
 		}
 	}

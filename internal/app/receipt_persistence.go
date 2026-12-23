@@ -15,8 +15,8 @@ func (a *App) captureExecutionReceipts(e *uiCommandExecution) {
 		a.consumeUndoReceipt(e, r)
 		a.consumeNavigationReceipt(e, r)
 		a.observeCatalogActivationSteering(e, r)
-		if e.sequenceOwner != nil {
-			a.captureSequenceContext(e.sequenceOwner, r, e.result)
+		if sequenceOwnerOf(e) != nil {
+			a.captureSequenceContext(sequenceOwnerOf(e), r, e.result)
 		}
 	}
 }

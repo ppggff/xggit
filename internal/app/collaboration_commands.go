@@ -69,6 +69,10 @@ type collaborationIntent struct {
 	managementSection string
 }
 
+func collaborationOf(e *uiCommandExecution) *collaborationIntent {
+	return valueOf[collaborationIntent](e)
+}
+
 func (a *App) loadCollaboration() {
 	if prefPath() == "" || a.resume != nil && a.resume.blocked {
 		a.collaboration.err = "会话存储不可用"
@@ -686,7 +690,7 @@ func (a *App) newCollaborationExecution(result UICommandResult, v *collaboration
 			return nil, err
 		}
 		k.OnTerminal = func() { v.next = collaboration.State{}; v.before = collaboration.State{}; v.secret = "" }
-		return &uiCommandExecution{result: result, kernel: k, collaboration: v}, nil
+		return &uiCommandExecution{result: result, kernel: k, intent: v}, nil
 	}
 	binding, err := a.bindingForTask(a.executionForLocation(v.page.repo.Location()))
 	if err != nil {
@@ -696,12 +700,12 @@ func (a *App) newCollaborationExecution(result UICommandResult, v *collaboration
 	if e != nil {
 		return nil, e
 	}
-	x := &uiCommandExecution{result: result, kernel: k, collaboration: v}
+	x := &uiCommandExecution{result: result, kernel: k, intent: v}
 	k.OnTerminal = func() { v.next = collaboration.State{}; v.before = collaboration.State{}; v.secret = "" }
 	return x, nil
 }
 func (a *App) applyCollaboration(e *uiCommandExecution) error {
-	v := e.collaboration
+	v := collaborationOf(e)
 	if v == nil || a.closing || v.store != a.collaboration.store {
 		return fmt.Errorf("协作执行目标已失效")
 	}

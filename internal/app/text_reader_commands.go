@@ -43,7 +43,7 @@ func (a *App) resolveTextReader(m *readerMount, args uiCommandArgs) (*readerInte
 }
 
 func (a *App) applyTextReader(e *uiCommandExecution) error {
-	v := e.reader
+	v := readerOf(e)
 	if v.args.Scope != "diagnostic" && v.args.Scope != "definition" && v.args.Scope != "command-output" {
 		return fmt.Errorf("未知文本阅读发布合同")
 	}

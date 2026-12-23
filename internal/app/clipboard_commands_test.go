@@ -41,7 +41,7 @@ func TestClipboardCommandFrozenOwnerMetadataAndNoPayloadRetention(t *testing.T) 
 			t.Fatal(kind, r)
 		}
 		e := a.commands.executions[r.RequestID]
-		if e.clipboard.text != "" || e.clipboard.owner != nil || e.clipboard.page != nil {
+		if clipboardOf(e).text != "" || clipboardOf(e).owner != nil || clipboardOf(e).page != nil {
 			t.Fatal("terminal payload retained")
 		}
 		facts[0].After.Clipboard.Kind = "mutated"

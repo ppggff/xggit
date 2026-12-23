@@ -1,13 +1,17 @@
 package app
 
+// domainOwnerOf returns the repository a command was prepared for, or the one it
+// has moved to since.
+func domainOwnerOf(e *uiCommandExecution) *session { return valueOf[session](e) }
+
 func (a *App) prepareCommandSteering(e *uiCommandExecution, kind string, owner *session) {
 	if e == nil || e.kernel == nil || !e.kernel.Running() || a.commands.active != e {
 		return
 	}
 	// Admission owns steering. Background continuations never reenter this
 	// coordinator and cannot veto their original requested navigation.
-	steering := e.workspace == nil
-	if e.lifecycle != nil && e.lifecycle.owner != nil && !e.lifecycle.activate {
+	steering := workspaceOf(e) == nil
+	if lifecycleOf(e) != nil && lifecycleOf(e).owner != nil && !lifecycleOf(e).activate {
 		steering = false
 	}
 	if steering {
@@ -21,16 +25,16 @@ func (a *App) prepareCommandSteering(e *uiCommandExecution, kind string, owner *
 		}
 	}
 	// Copy and export observe fixed data and must not steer or roll back reads.
-	if e.cancel == nil && e.clipboard == nil && e.export == nil && e.auxiliary == nil && !e.applicationControl {
+	if cancelOf(e) == nil && clipboardOf(e) == nil && exportOf(e) == nil && auxiliaryOf(e) == nil && !e.applicationControl {
 		for _, s := range a.sessions.All() {
-			if e.preferences != nil && s != e.preferences.owner {
+			if preferencesOf(e) != nil && s != preferencesOf(e).owner {
 				continue
 			}
-			if e.lifecycle != nil && !e.lifecycle.application && s != e.lifecycle.owner {
+			if lifecycleOf(e) != nil && !lifecycleOf(e).application && s != lifecycleOf(e).owner {
 				continue
 			}
-			if e.workspace != nil {
-				v := e.workspace
+			if workspaceOf(e) != nil {
+				v := workspaceOf(e)
 				affected := s == v.owner
 				if v.id == "repo.activate" || v.id == "page.activate" {
 					affected = affected || s == a.current()
@@ -48,14 +52,14 @@ func (a *App) prepareCommandSteering(e *uiCommandExecution, kind string, owner *
 
 func (a *App) prepareCommandInvocation(e *uiCommandExecution, kind string, owner *session) {
 	e.operationKind = kind
-	e.domainOwner = owner
+	e.attach(owner)
 	terminal := e.kernel.OnTerminal
 	e.kernel.OnTerminal = func() {
 		if terminal != nil {
 			terminal()
 		}
 		e.operationKind = ""
-		e.domainOwner = nil
+		detachValue[session](e)
 	}
 }
 
@@ -65,6 +69,6 @@ func (a *App) bindCommandRepository(s *session) {
 	if e == nil || s == nil || s.repo == nil {
 		return
 	}
-	e.domainOwner = s
+	e.attach(s)
 	a.recordCommandRepository(e, s)
 }

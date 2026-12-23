@@ -54,7 +54,7 @@ func TestSharedProfileActualVerificationSaveAndRemoval(t *testing.T) {
 	if !installed.Exists || installed.AppliedKey != installed.Key || a.catalog.store.Snapshot().Revision <= before.Revision {
 		t.Fatal("save fact missing", installed)
 	}
-	if a.commands.executions[r.RequestID].sharedProfile.steps != nil || a.commands.executions[r.RequestID].sharedProfile.store != nil {
+	if sharedProfileOf(a.commands.executions[r.RequestID]).steps != nil || sharedProfileOf(a.commands.executions[r.RequestID]).store != nil {
 		t.Fatal("terminal retained capabilities")
 	}
 	installed.Key = "mutated"

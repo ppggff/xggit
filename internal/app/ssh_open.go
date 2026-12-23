@@ -55,10 +55,10 @@ func (a *App) stopSSHDialogJobs() {
 	// belongs to that same open execution rather than the now-finished open slot.
 	// An attached success close sets closed before arriving here.
 	for _, execution := range a.commands.executions {
-		if execution.lifecycle == nil || execution.lifecycle.sshOpen == nil {
+		if lifecycleOf(execution) == nil || lifecycleOf(execution).sshOpen == nil {
 			continue
 		}
-		v := execution.lifecycle.sshOpen
+		v := lifecycleOf(execution).sshOpen
 		if !v.dialog || v.closed || v.dialogSession != a.sshDialogSession {
 			continue
 		}

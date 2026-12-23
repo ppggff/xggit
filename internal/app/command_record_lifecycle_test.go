@@ -60,7 +60,7 @@ func TestCommandRecordRealReadContinuationUsesOneKernelTerminal(t *testing.T) {
 		}
 	}
 	e := a.commands.executions[r.RequestID]
-	if e.recordObserver != nil || e.operationKind != "" || e.kernel.OnTask != nil {
+	if recordOf(e) != nil || e.operationKind != "" || e.kernel.OnTask != nil {
 		t.Fatal("terminal retained record/business admission context")
 	}
 }

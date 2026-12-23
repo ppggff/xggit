@@ -22,14 +22,16 @@ type panelCoordination struct {
 	sourceFilter      string
 }
 
+func panelsOf(e *uiCommandExecution) *panelCoordination { return valueOf[panelCoordination](e) }
+
 func (a *App) preparePanelCoordination(e *uiCommandExecution) {
-	v := &panelCoordination{navigator: e.dismissNavigator && a.palette, navigatorRevision: a.navigator.revision, navigatorQuery: a.navigator.query, navigatorCategory: a.navigator.category, activity: a.activity.open, activityRevision: a.activity.panelRevision, settings: a.settings, settingsSession: a.settingsSession}
-	if e.result.CommandID == "search.replay" && e.lifecycle != nil && e.lifecycle.origin != nil && e.lifecycle.origin.searchRecords.open {
-		v.sourceOwner, v.source = e.lifecycle.owner, e.lifecycle.origin
+	v := &panelCoordination{navigator: e.dismissSource && a.palette, navigatorRevision: a.navigator.revision, navigatorQuery: a.navigator.query, navigatorCategory: a.navigator.category, activity: a.activity.open, activityRevision: a.activity.panelRevision, settings: a.settings, settingsSession: a.settingsSession}
+	if e.result.CommandID == "search.replay" && lifecycleOf(e) != nil && lifecycleOf(e).origin != nil && lifecycleOf(e).origin.searchRecords.open {
+		v.sourceOwner, v.source = lifecycleOf(e).owner, lifecycleOf(e).origin
 		v.sourceGuard = a.historyOwnerGuard(v.sourceOwner, v.source)
 		v.sourceRevision, v.sourceFilter = v.source.searchRecords.revision, v.source.searchRecords.filter
 	}
-	e.panels = v
+	e.attach(v)
 	e.kernel.AfterCommit = func() { a.coordinateCommittedPanels(e) }
 	prior := e.kernel.OnTerminal
 	e.kernel.OnTerminal = func() {
@@ -38,7 +40,7 @@ func (a *App) preparePanelCoordination(e *uiCommandExecution) {
 		}
 		v.source = nil
 		v.sourceOwner = nil
-		e.panels = nil
+		detachValue[panelCoordination](e)
 	}
 }
 
@@ -73,7 +75,7 @@ func panelNavigationReady(p *page) bool {
 }
 
 func (a *App) coordinateCommittedPanels(e *uiCommandExecution) {
-	v := e.panels
+	v := panelsOf(e)
 	if v == nil || a.commands.active != e {
 		return
 	}
@@ -94,7 +96,7 @@ func (a *App) coordinateCommittedPanels(e *uiCommandExecution) {
 		r := e.kernel.Result.Receipts[v.through]
 		v.through++
 		for _, effect := range r.Effects {
-			if v.navigator && (e.themeImport != nil && effect.Kind == "theme.imported" || e.export != nil && effect.Kind == "file.exported") {
+			if v.navigator && (themeImportOf(e) != nil && effect.Kind == "theme.imported" || exportOf(e) != nil && effect.Kind == "file.exported") {
 				v.navigator = false
 				if a.palette && a.navigator.revision == v.navigatorRevision && a.navigator.query == v.navigatorQuery && a.navigator.category == v.navigatorCategory {
 					a.coordinatePanelClose(e, "navigator")

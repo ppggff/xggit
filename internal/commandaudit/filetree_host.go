@@ -72,7 +72,7 @@ func fileTreeHostSource(r *Report, rel string, file *ast.File) {
 			"directoryDerivedCurrent":     {"read.run == a.commandRun()", "p.directoryRead == read", "p.treeJob.seq == read.generation", "a.foregroundPage(v.owner, p)", "read.focus == a.navigationFocus()", "directoryExpanded(p, read.dir)", "v.guard.Matches(a.directoryGuard(v, nil))", "read.configuration == a.directoryConfiguration(p)"},
 			"installDirectoryDerivedRead": {"!a.directoryDerivedCurrent(read)", "p.treeJob.seq == read.generation", "p.directoryRead = nil", "p.publishDirectory(next)"},
 			"maintainDirectoryReads":      {"!a.directoryDerivedCurrent(read)", "p.treeJob.stop()", "a.snapshotReadResources", "resources.err = nil", "resources.binding == nil", "a.runTask(nil, nil, &p.treeJob", "a.installDirectoryDerivedRead(read, nil, preparationErr)", "a.installDirectoryDerivedRead(read, entries, err)", "read.generation = p.treeJob.seq"},
-			"startDirectoryRead":          {"e == nil || e.directory != v || e.kernel == nil", "a.withLocationBinding(e,", `a.commitDirectory(e, "directory.metadata.loaded"`, `a.commitDirectory(e, "directory.metadata.failed"`},
+			"startDirectoryRead":          {"e == nil || directoryOf(e) != v || e.kernel == nil", "a.withLocationBinding(e,", `a.commitDirectory(e, "directory.metadata.loaded"`, `a.commitDirectory(e, "directory.metadata.failed"`},
 		}
 		if slices.Contains([]string{"internal/app/filetree_reading.go", "internal/app/filetree_projection.go", "internal/app/filetree_host.go", "internal/app/directory_derived_read.go", "internal/app/directory_read_execution.go"}, rel) {
 			for _, guard := range required[fn.Name.Name] {

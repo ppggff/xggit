@@ -270,7 +270,7 @@ func prepareHistorySelectionCommand(a *App, _ UICommandRequest, args uiCommandAr
 	if len(v.chosen) == 2 {
 		x.action = "compare-commits"
 	}
-	return prepareTypedCommand(a, v, (*App).newHistorySelectionExecution, func(a *App, e *uiCommandExecution) error { return a.applyHistorySelection(e, e.selection) }, x)
+	return prepareTypedCommand(a, v, (*App).newHistorySelectionExecution, func(a *App, e *uiCommandExecution) error { return a.applyHistorySelection(e, selectionOf(e)) }, x)
 }
 func prepareLocationCommand(a *App, req UICommandRequest, args uiCommandArgs) (*preparedCommand, error) {
 	var v *historyLocationIntent

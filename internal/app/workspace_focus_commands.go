@@ -80,7 +80,7 @@ func (a *App) prepareWorkspaceFocus(v *readLifecycleIntent) (*workspaceFocusInte
 }
 
 func (a *App) applyWorkspaceFocus(e *uiCommandExecution, v *readLifecycleIntent) error {
-	if e == nil || e.kernel == nil || e.lifecycle != v || a.commands.active != e || !e.kernel.Running() {
+	if e == nil || e.kernel == nil || lifecycleOf(e) != v || a.commands.active != e || !e.kernel.Running() {
 		return fmt.Errorf("焦点请求缺少原执行")
 	}
 	plan, p := v.focusRequest, v.origin

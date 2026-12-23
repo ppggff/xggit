@@ -16,7 +16,7 @@ func TestVersionFilesFormalFactsTargetsAndDetachedData(t *testing.T) {
 	if len(facts) != 1 || facts[0].After.VersionFiles.Common != origin.repo.Identity() || !facts[0].After.VersionFiles.Open {
 		t.Fatal(r)
 	}
-	aux := a.commands.executions[r.RequestID].auxiliary
+	aux := auxiliaryOf(a.commands.executions[r.RequestID])
 	if aux.versionFiles != nil || aux.before.VersionFiles != nil || aux.after.VersionFiles != nil {
 		t.Fatal("terminal retained picker plan")
 	}
@@ -25,7 +25,7 @@ func TestVersionFilesFormalFactsTargetsAndDetachedData(t *testing.T) {
 	if len(ready) != 1 || !ready[0].After.VersionFiles.Loaded || ready[0].After.VersionFiles.Revision != origin.repo.Head || ready[0].After.VersionFiles.Count != 4 || len(r.Tasks) != 1 || r.Tasks[0].Binding == nil || r.Target == nil || r.Target.VersionFiles == nil {
 		t.Fatal("missing actual fixed tree", r)
 	}
-	if a.commands.executions[r.RequestID].lifecycle.versionFilesLoad != nil {
+	if lifecycleOf(a.commands.executions[r.RequestID]).versionFilesLoad != nil {
 		t.Fatal("terminal retained tree intent")
 	}
 	copy := ready[0].After.Clone()

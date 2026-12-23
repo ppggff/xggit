@@ -98,7 +98,7 @@ func TestSequenceWaitsForAsyncReadsAndUsesFrozenDefinition(t *testing.T) {
 	if result.Status != "completed" || p.query.Text != "First" || view.Definitions[child] != 1 || a.commands.definitions.entry(child).record.Revision != 2 || p.historyJob.busy || p.detailJob.busy || p.fileJob.busy {
 		t.Fatal("definition drift or early task barrier", result, p.query.Text)
 	}
-	run := a.commands.executions[result.RequestID].sequence
+	run := sequenceOf(a.commands.executions[result.RequestID])
 	if run.plan != nil || run.sources != nil || run.stack != nil || run.active != nil {
 		t.Fatal("terminal run retained plan/binding/page references")
 	}

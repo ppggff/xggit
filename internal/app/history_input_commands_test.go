@@ -27,7 +27,7 @@ func TestHistoryInputPreparationOwnsTargetAndDoesNotPublish(t *testing.T) {
 	if _, err := a.resolveReadLifecycle("future.unhandled", uiCommandArgs{}); err == nil {
 		t.Fatal("missing reader contract admitted")
 	}
-	if err := a.applyReadLifecycle(&uiCommandExecution{lifecycle: &readLifecycleIntent{route: "future.unhandled"}}); err == nil {
+	if err := a.applyReadLifecycle(&uiCommandExecution{intent: &readLifecycleIntent{route: "future.unhandled"}}); err == nil {
 		t.Fatal("missing reader handler silently succeeded")
 	}
 }
@@ -89,7 +89,7 @@ func TestHistoryInputsFailureCancellationAndReplacementKeepActualPrefix(t *testi
 			if replacement != nil && (len(replacement.commits) != 0 || len(replacement.query.Filters) != 0) {
 				t.Fatal("late result changed replacement")
 			}
-			if a.commands.executions[r.RequestID].lifecycle.inputs != nil {
+			if lifecycleOf(a.commands.executions[r.RequestID]).inputs != nil {
 				t.Fatal("terminal retained input candidate")
 			}
 		})

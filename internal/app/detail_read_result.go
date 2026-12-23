@@ -131,7 +131,7 @@ func (a *App) prepareDetailRead(p *page, e *uiCommandExecution) (*detailReadPlan
 	return plan, nil
 }
 func (a *App) readCommandDetail(e *uiCommandExecution, p *page) {
-	if e == nil || e.kernel == nil || e.lifecycle == nil && e.selection == nil && e.undo == nil || a.commands.active != e || !a.taskOwnerAllowed(e, a.commands.activeTask) {
+	if e == nil || e.kernel == nil || lifecycleOf(e) == nil && selectionOf(e) == nil && undoOf(e) == nil || a.commands.active != e || !a.taskOwnerAllowed(e, a.commands.activeTask) {
 		a.error = "详情读取缺少正式执行合同"
 		if e != nil && e.kernel != nil {
 			e.fail("missing_detail_contract", a.error)
@@ -182,7 +182,7 @@ func (a *App) readSnapshotHistoryDetail(origin *historyReadPlan) {
 	a.beginDetailRead(plan, nil)
 }
 func (a *App) readFileSide(e *uiCommandExecution, p *page, v *readingTransitionIntent) {
-	if e == nil || e.kernel == nil || e.lifecycle == nil || v == nil || e.lifecycle.reading != v || e.lifecycle.origin != p || a.commands.active != e || !a.taskOwnerAllowed(e, a.commands.activeTask) || !v.matches(p) {
+	if e == nil || e.kernel == nil || lifecycleOf(e) == nil || v == nil || lifecycleOf(e).reading != v || lifecycleOf(e).origin != p || a.commands.active != e || !a.taskOwnerAllowed(e, a.commands.activeTask) || !v.matches(p) {
 		if e != nil {
 			e.fail("missing_detail_contract", "文件版本缺少原阅读执行")
 		}
@@ -207,7 +207,7 @@ func (a *App) beginDetailRead(plan *detailReadPlan, parent *uiCommandTask) {
 		return
 	}
 	p := plan.page
-	stageMerge := plan.execution != nil && plan.execution.selection != nil && plan.execution.selection.page == p
+	stageMerge := plan.execution != nil && selectionOf(plan.execution) != nil && selectionOf(plan.execution).page == p
 	localMerge := plan.kind == detailChanges && p.kind == "history" && len(p.commit.Parents) > 1 &&
 		p.selected.Len() == 1 && plan.mode == 0 && plan.scope == "" && plan.files.RestorePath == "" && plan.repo.Endpoint.Host == ""
 	if plan.mergeStats == nil && localMerge {
@@ -388,7 +388,7 @@ func (a *App) detailReadCurrent(plan *detailReadPlan) bool {
 	direct := plan.kind == detailShallow && !plan.snapshot && plan.task == nil
 	poseCurrent := fileBodyPoseKey(p) == plan.sourceKey && p.detail.next.mode == plan.pendingMode && p.detail.next.side == plan.pendingSide && p.fullContext == plan.full
 	if plan.mergeStats != nil {
-		poseCurrent = plan.mode == p.mode && p.detail.next.mode == nil && plan.execution != nil && plan.execution.selection != nil && plan.job == &p.statsJob
+		poseCurrent = plan.mode == p.mode && p.detail.next.mode == nil && plan.execution != nil && selectionOf(plan.execution) != nil && plan.job == &p.statsJob
 	}
 	owned := plan.job != &p.detailJob || p.detail.owns(plan.generation)
 	return owned && a.externalPageReadCurrent(plan.external, plan.owner, p) && sameReadComparison(p.repo, plan.repo, plan.comparison, plan.scope) && plan.guard.Matches(a.liveOpenPageGuard(plan.owner, p)) && plan.job.seq == plan.generation && poseCurrent && p.selected.revision == plan.selection && a.commands.active == plan.execution && a.commands.activeTask == plan.task && (direct || a.taskBinding == plan.resources.binding)
@@ -430,8 +430,8 @@ func (a *App) publishCommandDetailResult(plan *detailReadPlan, result detailRead
 		return false
 	}
 	if plan.mergeStats == nil && (result.failure == nil || plan.kind != detailSide && plan.pendingMode == nil) && !a.allowCommentPublication(plan.owner, p) {
-		if e.lifecycle != nil && e.lifecycle.reading != nil {
-			e.lifecycle.reading.clearPending(p)
+		if lifecycleOf(e) != nil && lifecycleOf(e).reading != nil {
+			lifecycleOf(e).reading.clearPending(p)
 		}
 		return false
 	}
@@ -447,7 +447,7 @@ func (a *App) publishCommandDetailResult(plan *detailReadPlan, result detailRead
 	}
 	var fact cmdkernel.Effect
 	var lifecycle *cmdkernel.ReadLifecycle
-	if e.lifecycle != nil && e.lifecycle.reading != nil && e.lifecycle.origin == p {
+	if lifecycleOf(e) != nil && lifecycleOf(e).reading != nil && lifecycleOf(e).origin == p {
 		before := readingValue(p)
 		after := before
 		name := "reading.failed"
@@ -461,10 +461,10 @@ func (a *App) publishCommandDetailResult(plan *detailReadPlan, result detailRead
 			after.PendingMode, after.PendingSide = "", ""
 		}
 		fact = cmdkernel.Effect{Kind: name, Before: cmdkernel.Target{Owner: guard.Owner, Reading: &before}, After: cmdkernel.Target{Owner: guard.Owner, Reading: &after}}
-	} else if e.selection != nil && e.selection.page == p {
-		before := a.historyTarget(e.selection.owner, p)
+	} else if selectionOf(e) != nil && selectionOf(e).page == p {
+		before := a.historyTarget(selectionOf(e).owner, p)
 		before.Path = p.currentPath
-		after := e.selection.target.Clone()
+		after := selectionOf(e).target.Clone()
 		after.Path = result.chosen.Path
 		if plan.mergeStats != nil {
 			after.Path = p.currentPath
@@ -475,7 +475,7 @@ func (a *App) publishCommandDetailResult(plan *detailReadPlan, result detailRead
 		}
 		fact = cmdkernel.Effect{Kind: kind, Before: before, After: after}
 	} else {
-		if e.lifecycle == nil && e.undo == nil {
+		if lifecycleOf(e) == nil && undoOf(e) == nil {
 			e.fail("missing_detail_contract", "详情缺少业务发布合同")
 			return false
 		}
@@ -489,8 +489,8 @@ func (a *App) publishCommandDetailResult(plan *detailReadPlan, result detailRead
 	}
 	swap := func() cmdkernel.StateToken {
 		a.installDetailResult(plan, result)
-		if lifecycle != nil && e.lifecycle != nil {
-			e.lifecycle.state = *lifecycle
+		if lifecycle != nil && lifecycleOf(e) != nil {
+			lifecycleOf(e).state = *lifecycle
 		}
 		return a.uiStateToken()
 	}
@@ -510,7 +510,7 @@ func (a *App) publishCommandDetailResult(plan *detailReadPlan, result detailRead
 	if result.failure == nil && result.contentError != nil {
 		a.commandContentFailure(result.contentError)
 	}
-	if result.failure == nil && result.contentError == nil && e.selection == nil && plan.kind == detailChanges {
+	if result.failure == nil && result.contentError == nil && selectionOf(e) == nil && plan.kind == detailChanges {
 		a.rememberExplicitComparison(p)
 	}
 	return true

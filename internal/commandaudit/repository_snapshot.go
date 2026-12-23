@@ -82,9 +82,9 @@ func repositorySnapshotSource(r *Report, rel string, file *ast.File) {
 			}
 		}
 		if fn.Name.Name == "publishReadModel" || fn.Name.Name == "openConfigured" || fn.Name.Name == "choose" {
-			condition := "e == nil || e.kernel == nil || e.lifecycle == nil || a.commands.active != e || !a.taskOwnerAllowed(e, a.commands.activeTask)"
+			condition := "e == nil || e.kernel == nil || lifecycleOf(e) == nil || a.commands.active != e || !a.taskOwnerAllowed(e, a.commands.activeTask)"
 			if fn.Name.Name == "publishReadModel" {
-				condition = "e == nil || e.kernel == nil || e.lifecycle == nil && e.undo == nil || a.commands.active != e || !a.taskOwnerAllowed(e, a.commands.activeTask)"
+				condition = "e == nil || e.kernel == nil || lifecycleOf(e) == nil && undoOf(e) == nil || a.commands.active != e || !a.taskOwnerAllowed(e, a.commands.activeTask)"
 			}
 			valid := fn.Body != nil && len(fn.Body.List) > 0
 			var guard *ast.IfStmt

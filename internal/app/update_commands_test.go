@@ -137,7 +137,7 @@ func TestUpdateCheckPublishesOriginalApplicationAndOfferWithoutGit(t *testing.T)
 	if r.Status != "accepted" || a.updates.job.binding != nil || !a.updates.job.busy {
 		t.Fatal(r.Status, r.Error)
 	}
-	check := a.commands.executions[r.RequestID].auxiliary.updateCheck
+	check := auxiliaryOf(a.commands.executions[r.RequestID]).updateCheck
 	if !a.updates.checkControl.CurrentCheck(check) {
 		t.Fatal("admitted check is not current")
 	}
@@ -149,7 +149,7 @@ func TestUpdateCheckPublishesOriginalApplicationAndOfferWithoutGit(t *testing.T)
 	if got.Status != "completed" || len(facts) != 1 || !ok || !data.Checked || !data.Available || data.Version != "1.1.0" || a.updateUIState().Candidate != "1.1.0" || facts[0].After.Update.Target != m.Metadata().Target || facts[0].After.Update.Identity != "test.xggit" || !installable {
 		t.Fatal(got.Status, got.Error, got.Data)
 	}
-	if a.commands.executions[r.RequestID].auxiliary.updateCheck != nil || a.updates.checkControl.CurrentCheck(check) {
+	if auxiliaryOf(a.commands.executions[r.RequestID]).updateCheck != nil || a.updates.checkControl.CurrentCheck(check) {
 		t.Fatal("terminal retained execution authority")
 	}
 	facts[0].After.Update.Version = "mutated"

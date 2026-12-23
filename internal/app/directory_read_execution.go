@@ -138,13 +138,13 @@ func (a *App) newDirectoryExecution(result UICommandResult, v *treeDirectoryInte
 	if err != nil {
 		return nil, err
 	}
-	e := &uiCommandExecution{result: result, kernel: k, directory: v}
+	e := &uiCommandExecution{result: result, kernel: k, intent: v}
 	k.OnTerminal = func() { v.owner = nil; v.page = nil; v.paths = nil; v.changes = nil }
 	return e, nil
 }
 
 func (a *App) commitDirectory(e *uiCommandExecution, kind, dir string, after *cmdkernel.Directory, swap func()) error {
-	v, p := e.directory, e.directory.page
+	v, p := directoryOf(e), directoryOf(e).page
 	before := e.kernel.Result.Target.Clone()
 	before.Path, before.Directory = dir, directoryValue(p, dir)
 	next := before.Clone()
@@ -167,7 +167,7 @@ func (a *App) commitDirectory(e *uiCommandExecution, kind, dir string, after *cm
 // already published expansion/metadata stays applied. The new execution owns
 // every serial continuation and retains its admission-time Binding.
 func (a *App) applyDirectoryCommand(e *uiCommandExecution) error {
-	v, p := e.directory, e.directory.page
+	v, p := directoryOf(e), directoryOf(e).page
 	if !v.guard.Matches(a.directoryGuard(v, nil)) {
 		return fmt.Errorf("目录目标已失效")
 	}
@@ -317,7 +317,7 @@ func (a *App) continueDirectoryRead(v *treeDirectoryIntent, e *uiCommandExecutio
 }
 
 func (a *App) startDirectoryRead(v *treeDirectoryIntent, e *uiCommandExecution, dir string) {
-	if e == nil || e.directory != v || e.kernel == nil {
+	if e == nil || directoryOf(e) != v || e.kernel == nil {
 		a.error = "目录读取缺少原执行合同"
 		return
 	}
@@ -410,7 +410,7 @@ func directoryReadState(p *page) *UIDirectoryRead {
 	}
 	v := &UIDirectoryRead{Path: p.directoryLoading, Kind: "rebuild"}
 	if c := p.treeJob.command; c != nil {
-		if c.execution.directory == nil {
+		if directoryOf(c.execution) == nil {
 			return nil // filesView.pending describes the other full-tree owner.
 		}
 		v.RequestID, v.Kind = c.execution.result.RequestID, c.kind

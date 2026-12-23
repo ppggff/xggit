@@ -62,7 +62,7 @@ func TestDiagnosticCancelUIReferenceOwnsReadGroupAndLateResult(t *testing.T) {
 	}
 	done.Target.Jobs[1].Name = "mutate returned target"
 	cached, _ := a.UICommandResult(done.RequestID)
-	if cached.Target.Jobs[1].Name != "diagnostics-live" || a.commands.executions[done.RequestID].cancel.related != nil || a.commands.executions[done.RequestID].cancel.logLifetime != nil {
+	if cached.Target.Jobs[1].Name != "diagnostics-live" || cancelOf(a.commands.executions[done.RequestID]).related != nil || cancelOf(a.commands.executions[done.RequestID]).logLifetime != nil {
 		t.Fatal("result shared targets or terminal retained job authority")
 	}
 }

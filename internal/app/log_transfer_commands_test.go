@@ -45,7 +45,7 @@ func TestDiagnosticClipboardUsesActualFrozenContentAndReleasesPayload(t *testing
 	}
 	public := diagnosticExecute(t, a, "copy", `{"scope":"filtered"}`)
 	facts := presentationFacts(public, "clipboard.written")
-	if len(facts) != 1 || tt.Clipboard() != a.diagnosticReport() || facts[0].After.Clipboard.Key != clipboardKey(tt.Clipboard()) || a.commands.executions[public.RequestID].clipboard.text != "" {
+	if len(facts) != 1 || tt.Clipboard() != a.diagnosticReport() || facts[0].After.Clipboard.Key != clipboardKey(tt.Clipboard()) || clipboardOf(a.commands.executions[public.RequestID]).text != "" {
 		t.Fatal("public copy lacked actual content fact or retained payload")
 	}
 
@@ -55,7 +55,7 @@ func TestDiagnosticTransferMissingFormalContentCannotStartAJob(t *testing.T) {
 	a := diagnosticCommandFixture(t)
 	fileSelectionQueue(a)
 	for _, v := range []*fileExportIntent{nil, {handoff: &exportHandoff{}}, {handoff: &exportHandoff{}, produce: func(context.Context) ([]byte, error) { return nil, nil }, stream: func(context.Context, io.Writer) error { return nil }}} {
-		if err := a.applyFileExport(&uiCommandExecution{export: v}); err == nil || a.exportJob.busy {
+		if err := a.applyFileExport(&uiCommandExecution{intent: v}); err == nil || a.exportJob.busy {
 			t.Fatal("missing or ambiguous export producer started work")
 		}
 	}
@@ -105,7 +105,7 @@ func TestDiagnosticExportLateCommitOwnsDestinationAndFrozenSection(t *testing.T)
 					t.Fatal("closed source lost captured export or actual physical fact", done.Status, err)
 				}
 			}
-			if e.export.stream != nil || e.export.produce != nil || e.export.binding != nil {
+			if exportOf(e).stream != nil || exportOf(e).produce != nil || exportOf(e).binding != nil {
 				t.Fatal("terminal retained source authority")
 			}
 			if leftovers, _ := filepath.Glob(filepath.Join(filepath.Dir(path), ".xggit-export-*")); len(leftovers) > 0 {

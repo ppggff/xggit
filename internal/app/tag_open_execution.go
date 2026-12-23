@@ -17,6 +17,8 @@ type tagOpenIntent struct {
 	created, activate      bool
 }
 
+func tagOf(e *uiCommandExecution) *tagOpenIntent { return valueOf[tagOpenIntent](e) }
+
 func (a *App) resolveTagIntent(args uiCommandArgs) (*tagOpenIntent, error) {
 	s, object, err := a.resolveTagOpen(args)
 	if err != nil {
@@ -110,13 +112,13 @@ func (a *App) newTagExecution(result UICommandResult, v *tagOpenIntent) (*uiComm
 	if err != nil {
 		return nil, err
 	}
-	e := &uiCommandExecution{result: result, kernel: k, tag: v}
+	e := &uiCommandExecution{result: result, kernel: k, intent: v}
 	k.OnTerminal = func() { v.owner = nil; v.origin = nil; v.destination = nil }
 	return e, nil
 }
 
 func (a *App) applyTagOpen(e *uiCommandExecution) error {
-	v := e.tag
+	v := tagOf(e)
 	live := a.liveHistoryGuard(&historySelectionIntent{owner: v.owner, page: v.origin})
 	if !v.originGuard.Matches(live) || v.origin.repo.Location() != v.location {
 		return fmt.Errorf("标签目标已失效")
@@ -182,7 +184,7 @@ func (a *App) applyTagOpen(e *uiCommandExecution) error {
 }
 
 func (a *App) commitTagLoaded(e *uiCommandExecution, info gitread.TagInfo) error {
-	v, p := e.tag, e.tag.destination
+	v, p := tagOf(e), tagOf(e).destination
 	before := e.kernel.Result.Target.Clone()
 	before.Owner, before.Object = v.pageGuard.Owner, tagObjectValue(p.tag)
 	after := before.Clone()
@@ -210,7 +212,7 @@ func tagUIState(p *page) *UITagState {
 		return nil
 	}
 	v := &UITagState{Name: p.draft.Text(), Revision: p.sourceRev, Loaded: p.tag != nil, Object: tagObjectValue(p.tag)}
-	if c := p.historyJob.command; p.historyJob.busy && c != nil && c.execution.tag != nil && c.execution.tag.destination == p && c.execution.kernel.Running() {
+	if c := p.historyJob.command; p.historyJob.busy && c != nil && tagOf(c.execution) != nil && tagOf(c.execution).destination == p && c.execution.kernel.Running() {
 		v.RequestID = c.execution.result.RequestID
 	}
 	return v

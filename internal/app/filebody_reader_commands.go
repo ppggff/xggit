@@ -38,7 +38,7 @@ func (a *App) resolveFileReader(m *readerMount, args uiCommandArgs) (*readerInte
 	return v, nil
 }
 func (a *App) applyFileReader(e *uiCommandExecution) error {
-	v := e.reader
+	v := readerOf(e)
 	mounted, err := a.readerMount(v.mountArgs)
 	if err != nil {
 		return err

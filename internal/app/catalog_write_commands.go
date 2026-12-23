@@ -305,17 +305,17 @@ func catalogWriteTarget(c repocatalog.Catalog, ref repocatalog.Reference, v *cat
 // The storage CAS succeeds before the non-failing business swap. Only a draft
 // this submission actually owns may be cleared; unrelated/hidden raw input stays.
 func (a *App) publishCatalogWrite(e *uiCommandExecution, next repocatalog.Catalog, ref repocatalog.Reference) error {
-	if e == nil || e.lifecycle == nil || e.lifecycle.catalogWrite == nil || e.kernel == nil || !e.kernel.Running() || e.kernel.Applying {
+	if e == nil || lifecycleOf(e) == nil || lifecycleOf(e).catalogWrite == nil || e.kernel == nil || !e.kernel.Running() || e.kernel.Applying {
 		return fmt.Errorf("缺少正式目录保存合同")
 	}
-	v := e.lifecycle.catalogWrite
+	v := lifecycleOf(e).catalogWrite
 	if !catalogWriteCommand(v.id) || e.result.CommandID != v.id || v.saved {
 		return fmt.Errorf("目录保存合同已结算或不匹配")
 	}
 	if err := a.catalogWriteValid(v); err != nil {
 		return err
 	}
-	g := e.lifecycle.guard
+	g := lifecycleOf(e).guard
 	task := a.commands.activeTask
 	if task != nil && task.execution == e {
 		g = a.typedTaskGuard(e, task.slot, task.generation)
@@ -410,7 +410,7 @@ func (a *App) catalogWriteTaskGuard(v *catalogWriteIntent, j *job, generation ui
 }
 
 func (a *App) applyCatalogWrite(e *uiCommandExecution) error {
-	v := e.lifecycle.catalogWrite
+	v := lifecycleOf(e).catalogWrite
 	if err := a.catalogWriteValid(v); err != nil {
 		return err
 	}
@@ -428,7 +428,7 @@ func (a *App) applyCatalogWrite(e *uiCommandExecution) error {
 			return nil, errSourceChanged()
 		}
 		return func() {
-			before, after := e.lifecycle.state, a.lifecycleValue(nil, nil, r, "validated")
+			before, after := lifecycleOf(e).state, a.lifecycleValue(nil, nil, r, "validated")
 			if !a.publishReadLifecycle(e, "repository.validated", before, after, func() {
 				v.validatedIdentity, v.result.Validated = r.Identity(), true
 				e.result.Data = v.result
@@ -453,7 +453,7 @@ func (a *App) applyCatalogWrite(e *uiCommandExecution) error {
 // Each read phase captures the persisted source choice. A late validation may
 // discover an alias, but it cannot redirect the validation task already run.
 func (a *App) continueCatalogWrite(e *uiCommandExecution) error {
-	v := e.lifecycle.catalogWrite
+	v := lifecycleOf(e).catalogWrite
 	if !v.saved {
 		return fmt.Errorf("缺少已保存目录事实")
 	}
@@ -465,7 +465,7 @@ func (a *App) continueCatalogWrite(e *uiCommandExecution) error {
 		activation.foreground, activation.origin = v.foreground, v.origin
 		activation.panelKey, activation.panelEpoch = v.dismissKey, v.dismissEpoch
 		activation.focusCanceled = v.focusCanceled
-		e.lifecycle.catalogActivation, e.lifecycle.binding = activation, binding
+		lifecycleOf(e).catalogActivation, lifecycleOf(e).binding = activation, binding
 		return a.applyCatalogActivation(e)
 	}
 	if len(v.reloads) == 0 {
@@ -494,14 +494,14 @@ func (a *App) continueCatalogWrite(e *uiCommandExecution) error {
 }
 
 func (a *App) coordinateCatalogWrite(e *uiCommandExecution) {
-	if e.lifecycle == nil || e.lifecycle.catalogWrite == nil {
+	if lifecycleOf(e) == nil || lifecycleOf(e).catalogWrite == nil {
 		return
 	}
-	v := e.lifecycle.catalogWrite
-	if reading := e.lifecycle.catalogReload; reading != nil {
+	v := lifecycleOf(e).catalogWrite
+	if reading := lifecycleOf(e).catalogReload; reading != nil {
 		v.result.Reloaded = reading.completed
 	}
-	if activation := e.lifecycle.catalogActivation; activation != nil {
+	if activation := lifecycleOf(e).catalogActivation; activation != nil {
 		v.result.Opened, v.result.ReadingReady = activation.installed, activation.ready
 		for _, receipt := range e.kernel.Result.Receipts {
 			for _, effect := range receipt.Effects {

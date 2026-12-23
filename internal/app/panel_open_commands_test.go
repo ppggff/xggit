@@ -214,7 +214,7 @@ func TestPanelDiagnosticTransitionsKeepRootAndCancelOwnedReads(t *testing.T) {
 		if a.diagnostic.open || a.diagnostic.detailOpen || canceled != 2 || a.diagnostic.job.seq != 4 || a.diagnostic.liveJob.seq != 5 || !a.exportJob.busy || len(presentationFacts(r, "panel.closed")) != 1 || len(presentationFacts(r, "panel.task.cancel.requested")) != 2 {
 			t.Fatal("diagnostic transition lost original effects or canceled unrelated export", r)
 		}
-		aux := a.commands.executions[r.RequestID].auxiliary
+		aux := auxiliaryOf(a.commands.executions[r.RequestID])
 		if aux.panelOpen != nil || aux.before.Auxiliary != nil || aux.after.Auxiliary != nil {
 			t.Fatal("terminal kept prepared owners and drafts")
 		}

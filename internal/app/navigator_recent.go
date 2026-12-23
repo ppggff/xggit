@@ -101,7 +101,7 @@ func (a *App) openRecentPage(e *uiCommandExecution, s *session, target navVisit)
 }
 
 func (a *App) activateRecentReader(e *uiCommandExecution, p *page, target navVisit) {
-	v := e.lifecycle
+	v := lifecycleOf(e)
 	a.whenReadingReady(v, p, func() {
 		if recentPageMatch(v.owner, target) != p {
 			e.fail("target_changed", a.tr("页面目标已变化，请重新选择"))

@@ -88,7 +88,7 @@ func TestFileExportArtifactFrozenBytesFactAndPostCommitCancel(t *testing.T) {
 		t.Fatal("wrong effect", f)
 	}
 	e := a.commands.executions[r.RequestID]
-	if e.export.produce != nil || e.export.owner != nil || !e.export.handoff.closed {
+	if exportOf(e).produce != nil || exportOf(e).owner != nil || !exportOf(e).handoff.closed {
 		t.Fatal("terminal retained producer/owner")
 	}
 	facts[0].After.Export.Destination = "changed"
@@ -220,7 +220,7 @@ func TestResultsExportAllUsesImmutableIndexAndAppliedQuery(t *testing.T) {
 	}
 	<-entered
 	e := a.commands.executions[r.RequestID]
-	if e.export.binding != p.historyIndex.Binding() {
+	if exportOf(e).binding != p.historyIndex.Binding() {
 		t.Fatal("index binding lost")
 	}
 	p.query.Text = "later query"

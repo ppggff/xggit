@@ -18,7 +18,7 @@ func TestSSHOpenCompletionSavesAndClosesOnlyAlongActualExecution(t *testing.T) {
 	if result.Status != "completed" || a.ssh.Open || len(a.prefs.SSHProfiles) != 1 || len(a.commands.order) != before+1 || len(presentationFacts(result, "ssh.connection.saved")) != 1 || len(presentationFacts(result, "panel.closed")) != 1 {
 		t.Fatal("SSH completion lacks original-root actual facts", result.Status, result.Error)
 	}
-	if a.commands.executions[result.RequestID].lifecycle.sshOpen != nil {
+	if lifecycleOf(a.commands.executions[result.RequestID]).sshOpen != nil {
 		t.Fatal("terminal retained endpoint/owner completion plan")
 	}
 	fact := presentationFacts(result, "ssh.connection.saved")[0].After.SSHConnection

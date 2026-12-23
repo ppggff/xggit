@@ -17,6 +17,8 @@ type workspaceIntent struct {
 	close []*page
 }
 
+func workspaceOf(e *uiCommandExecution) *workspaceIntent { return valueOf[workspaceIntent](e) }
+
 func closingPageTargets(s *session, p *page, mode string) []*page {
 	index := s.pages.IndexOf(p)
 	if index < 0 {
@@ -125,13 +127,13 @@ func (a *App) newWorkspaceExecution(result UICommandResult, v *workspaceIntent) 
 	if err != nil {
 		return nil, err
 	}
-	e := &uiCommandExecution{result: result, kernel: k, workspace: v}
+	e := &uiCommandExecution{result: result, kernel: k, intent: v}
 	k.OnTerminal = func() { v.owner = nil; v.page = nil; v.close = nil }
 	return e, nil
 }
 
 func (a *App) applyWorkspace(e *uiCommandExecution) error {
-	v := e.workspace
+	v := workspaceOf(e)
 	s, p := v.owner, v.page
 	live := a.liveHistoryGuard(&historySelectionIntent{owner: s, page: p})
 	if !v.guard.Matches(live) || !a.sessions.Contains(s) || !s.pages.Contains(p) || v.id == "repo.activate" && s.current() != p {
@@ -150,7 +152,7 @@ func (a *App) applyWorkspace(e *uiCommandExecution) error {
 	effects := []cmdkernel.Effect{{Kind: kinds[v.id], Before: before, After: after}}
 	var undo []undoCommand
 	if v.id == "page.close" && !s.undo.busy {
-		if e.undoProjection == nil {
+		if undoProjectionOf(e) == nil {
 			return fmt.Errorf("缺少原关闭页面撤销发布合同")
 		}
 		if a.current() == s && slices.Contains(v.close, s.current()) {

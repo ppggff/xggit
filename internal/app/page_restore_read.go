@@ -62,7 +62,7 @@ func (a *App) readRestoredPage(s *session, p *page) {
 }
 
 func (a *App) restoreCommandPage(e *uiCommandExecution, parent *uiCommandTask, s *session, p *page) {
-	if e == nil || e.kernel == nil || e.lifecycle == nil && e.undo == nil {
+	if e == nil || e.kernel == nil || lifecycleOf(e) == nil && undoOf(e) == nil {
 		a.error = "恢复读取缺少原执行合同"
 		if e != nil && e.kernel != nil {
 			e.fail("missing_restore_contract", a.error)
@@ -77,17 +77,17 @@ func (a *App) restoreCommandPage(e *uiCommandExecution, parent *uiCommandTask, s
 		return
 	}
 	resources := taskResources{}
-	if e.undo != nil && e.undo.binding != nil {
-		resources.binding, resources.sourceID = e.undo.binding, e.undo.guard.Owner.SourceID
-	} else if e.lifecycle != nil && e.lifecycle.binding != nil {
-		resources.binding = e.lifecycle.binding
+	if undoOf(e) != nil && undoOf(e).binding != nil {
+		resources.binding, resources.sourceID = undoOf(e).binding, undoOf(e).guard.Owner.SourceID
+	} else if lifecycleOf(e) != nil && lifecycleOf(e).binding != nil {
+		resources.binding = lifecycleOf(e).binding
 		if ref, ok := a.catalogLookup(p.restoreLocation()); ok {
 			resources.sourceID = ref.SourceID
 		}
 	} else {
 		resources = a.snapshotReadResources(p.restoreLocation())
-		if resources.err == nil && e.lifecycle != nil {
-			e.lifecycle.binding = resources.binding
+		if resources.err == nil && lifecycleOf(e) != nil {
+			lifecycleOf(e).binding = resources.binding
 		}
 	}
 	if resources.binding != nil {
@@ -233,8 +233,8 @@ func (a *App) publishCommandPageRestore(plan *pageRestoreRead, result historyrea
 	b, z := cmdkernel.Target{Owner: guard.Owner, Lifecycle: &before}, cmdkernel.Target{Owner: guard.Owner, Lifecycle: &after}
 	err := plan.task.kernel.Commit(guard, []cmdkernel.Effect{{Kind: "page.restored", Before: b, After: z}}, func() cmdkernel.StateToken {
 		a.installRestoredPageRead(plan, result)
-		if e.lifecycle != nil {
-			e.lifecycle.state = after
+		if lifecycleOf(e) != nil {
+			lifecycleOf(e).state = after
 		}
 		return a.uiStateToken()
 	})

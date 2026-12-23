@@ -657,22 +657,22 @@ func (a *App) gitTaskResources(e *uiCommandExecution, j *job, path string, expli
 	if explicit != nil {
 		r.executor = *explicit
 	}
-	if e != nil && e.undo != nil && e.undo.binding != nil {
-		r.binding, r.sourceID = e.undo.binding, e.undo.guard.Owner.SourceID
-	} else if e != nil && e.selection != nil && e.kernel.Binding != nil {
+	if e != nil && undoOf(e) != nil && undoOf(e).binding != nil {
+		r.binding, r.sourceID = undoOf(e).binding, undoOf(e).guard.Owner.SourceID
+	} else if e != nil && selectionOf(e) != nil && e.kernel.Binding != nil {
 		r.binding, r.sourceID = e.kernel.Binding, e.kernel.Guard.Owner.SourceID
-	} else if e != nil && e.lifecycle != nil && e.lifecycle.binding != nil && j != &a.chooseJob {
+	} else if e != nil && lifecycleOf(e) != nil && lifecycleOf(e).binding != nil && j != &a.chooseJob {
 		// Catalog registration must not redirect an admitted continuation.
-		r.binding = e.lifecycle.binding
-	} else if e != nil && e.export != nil && e.export.binding != nil {
-		r.binding = e.export.binding
+		r.binding = lifecycleOf(e).binding
+	} else if e != nil && exportOf(e) != nil && exportOf(e).binding != nil {
+		r.binding = exportOf(e).binding
 	} else {
 		r.binding, r.err = a.bindingForTask(r.executor)
 	}
 	if r.err == nil {
 		r.executor = r.binding.Executor()
-		if e != nil && e.lifecycle != nil && j != &a.chooseJob {
-			e.lifecycle.binding = r.binding
+		if e != nil && lifecycleOf(e) != nil && j != &a.chooseJob {
+			lifecycleOf(e).binding = r.binding
 		}
 	}
 	return r
@@ -828,7 +828,7 @@ func (a *App) completeTask(j *job, id uint64, apply func(), err error, policy cm
 		resultCallback(err)
 	}
 	applyTaskResult(j, apply, err, policy)
-	if command != nil && command.execution.lifecycle != nil && command.execution.lifecycle.catalogReload != nil {
+	if command != nil && lifecycleOf(command.execution) != nil && lifecycleOf(command.execution).catalogReload != nil {
 		a.settleCatalogReloads(command.execution)
 	}
 	a.startPreviewResources()
@@ -1051,7 +1051,7 @@ func (s *session) current() *page {
 	return s.pages.Current()
 }
 func (a *App) choose(e *uiCommandExecution) {
-	if e == nil || e.kernel == nil || e.lifecycle == nil || a.commands.active != e || !a.taskOwnerAllowed(e, a.commands.activeTask) {
+	if e == nil || e.kernel == nil || lifecycleOf(e) == nil || a.commands.active != e || !a.taskOwnerAllowed(e, a.commands.activeTask) {
 		a.error = "选择仓库缺少原执行合同"
 		if e != nil && e.kernel != nil {
 			e.fail("missing_open_contract", a.error)
@@ -1074,7 +1074,7 @@ func (a *App) choose(e *uiCommandExecution) {
 }
 
 func (a *App) openConfigured(e *uiCommandExecution, path string, endpoint *gitread.SSHConfig) {
-	if e == nil || e.kernel == nil || e.lifecycle == nil || a.commands.active != e || !a.taskOwnerAllowed(e, a.commands.activeTask) {
+	if e == nil || e.kernel == nil || lifecycleOf(e) == nil || a.commands.active != e || !a.taskOwnerAllowed(e, a.commands.activeTask) {
 		a.error = "打开仓库缺少原执行合同"
 		if e != nil && e.kernel != nil {
 			e.fail("missing_open_contract", a.error)
@@ -1174,11 +1174,11 @@ func (a *App) openConfigured(e *uiCommandExecution, path string, endpoint *gitre
 					return
 				}
 			}
-			activate := a.navigationFocus() == e.lifecycle.startFocus && a.current() == foreground && (foreground == nil || foreground.current() == foregroundPage)
-			refreshPlaceholder := e.lifecycle.id == "page.refresh"
+			activate := a.navigationFocus() == lifecycleOf(e).startFocus && a.current() == foreground && (foreground == nil || foreground.current() == foregroundPage)
+			refreshPlaceholder := lifecycleOf(e).id == "page.refresh"
 			if refreshPlaceholder {
 				// A page-addressed retry restores its placeholder even from another repo.
-				activate = a.foregroundPage(e.lifecycle.owner, e.lifecycle.origin) && a.navigationReadVisible(e)
+				activate = a.foregroundPage(lifecycleOf(e).owner, lifecycleOf(e).origin) && a.navigationReadVisible(e)
 			}
 			// Discovery may finish after more native input. A same-repository
 			// metadata refresh keeps the editor; actual activation/replacement does not.
@@ -1219,7 +1219,7 @@ func (a *App) openConfigured(e *uiCommandExecution, path string, endpoint *gitre
 						if !a.publishReadLifecycle(a.commands.active, "repository.activated", before, after, func() {
 							if activate {
 								a.selectRepository(s)
-								e.lifecycle.startFocus = a.navigationFocus()
+								lifecycleOf(e).startFocus = a.navigationFocus()
 							}
 							s.updateWorktreeRepository(r)
 							s.refs, s.worktrees, s.stashes = refs, ws, st
@@ -1235,7 +1235,7 @@ func (a *App) openConfigured(e *uiCommandExecution, path string, endpoint *gitre
 							after = a.lifecycleValue(s, s.current(), s.repo, "activated")
 							if !a.publishReadLifecycle(e, "repository.activated", before, after, func() {
 								a.selectRepository(s)
-								e.lifecycle.startFocus = a.navigationFocus()
+								lifecycleOf(e).startFocus = a.navigationFocus()
 							}) {
 								return
 							}
@@ -1266,7 +1266,7 @@ func (a *App) openConfigured(e *uiCommandExecution, path string, endpoint *gitre
 				a.installSessionState(s, path, restoring, activate)
 				if activate {
 					// Carry this request’s foreground eligibility into its installed session.
-					e.lifecycle.startFocus = a.navigationFocus()
+					lifecycleOf(e).startFocus = a.navigationFocus()
 				}
 				if mergedFocus != nil {
 					preserveMergedReading(s, mergedFocus)
@@ -1294,7 +1294,7 @@ func (a *App) openConfigured(e *uiCommandExecution, path string, endpoint *gitre
 	}
 }
 func (a *App) rememberRepo(path string) {
-	if e := a.commands.active; e != nil && e.navigation != nil {
+	if e := a.commands.active; e != nil && navigationOf(e) != nil {
 		return
 	}
 	a.installRecentRepo(path)
@@ -1311,7 +1311,7 @@ func (a *App) installRecentRepo(path string) {
 	a.save()
 }
 func (a *App) recent(s *session, b Bookmark) {
-	if e := a.commands.active; e != nil && e.navigation != nil {
+	if e := a.commands.active; e != nil && navigationOf(e) != nil {
 		return
 	}
 	a.installRecent(s, b)
@@ -1398,7 +1398,7 @@ func (a *App) switchWorktree(s *session, path string, activation ...bool) {
 			if !a.publishReadLifecycle(a.commands.active, "repository.worktree.applied", before, after, func() {
 				s.installWorktreeMain(r, p, activate)
 				if activate {
-					a.commands.active.lifecycle.startFocus = a.navigationFocus()
+					lifecycleOf(a.commands.active).startFocus = a.navigationFocus()
 				}
 			}) {
 				return
@@ -1420,8 +1420,8 @@ func (a *App) switchWorktree(s *session, path string, activation ...bool) {
 func (a *App) addPage(s *session, p *page) bool {
 	activate := true
 	var origin *page
-	if e := a.commands.active; e != nil && e.lifecycle != nil {
-		v := e.lifecycle
+	if e := a.commands.active; e != nil && lifecycleOf(e) != nil {
+		v := lifecycleOf(e)
 		if v.owner != s || !v.originGuard.Matches(a.liveOpenPageGuard(s, v.origin)) {
 			e.fail("invalid_target", a.tr("目标仓库或页面已关闭，请重新选择"))
 			return false
@@ -1451,7 +1451,7 @@ func (a *App) working(s *session, source *page) {
 		return
 	}
 
-	if v := a.commands.active.lifecycle; a.canActivateDestination(v) {
+	if v := lifecycleOf(a.commands.active); a.canActivateDestination(v) {
 		if source.kind == "working" {
 			a.activateLifecyclePage(s, source)
 			return

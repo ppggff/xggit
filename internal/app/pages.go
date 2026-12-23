@@ -108,7 +108,7 @@ func (a *App) refreshPage(e *uiCommandExecution, s *session, p *page) {
 // Return true only when the caller needs to start a new page's initial read.
 func (a *App) addReadingPage(s *session, candidate *page) bool {
 	if existing := a.matchingReadingPage(s, candidate, nil); existing != nil {
-		v := a.commands.active.lifecycle
+		v := lifecycleOf(a.commands.active)
 		a.whenReadingReady(v, existing, func() {
 			if !sameReadingTarget(existing, candidate, nil) {
 				a.commands.active.fail("target_changed", a.tr("页面目标已变化，请重新选择"))

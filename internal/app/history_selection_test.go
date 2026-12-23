@@ -61,7 +61,7 @@ func TestHistorySelectionLargeSHA256CommandsStayCompact(t *testing.T) {
 	if encoded, _ := json.Marshal(r); len(encoded) > 8<<10 {
 		t.Fatal("result retained full selected set", len(encoded))
 	}
-	if a.commands.executions[r.RequestID].selection.page != nil {
+	if selectionOf(a.commands.executions[r.RequestID]).page != nil {
 		t.Fatal("completed result retained page graph")
 	}
 	toggle := selectHistory(t, a, p, uiCommandArgs{Mode: "toggle", Target: p.commits[500].OID})

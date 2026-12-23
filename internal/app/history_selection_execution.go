@@ -24,7 +24,7 @@ func (a *App) newHistorySelectionExecution(result UICommandResult, intent *histo
 	if err != nil {
 		return nil, err
 	}
-	e := &uiCommandExecution{result: result, kernel: kernel, selection: intent}
+	e := &uiCommandExecution{result: result, kernel: kernel, intent: intent}
 	kernel.OnTerminal = func() {
 		intent.owner = nil
 		intent.page = nil
@@ -37,18 +37,18 @@ func (a *App) newHistorySelectionExecution(result UICommandResult, intent *histo
 
 func (a *App) activeHistorySelection(p *page) *uiCommandExecution {
 	e := a.commands.active
-	if e != nil && e.selection != nil && e.selection.page == p && e.kernel.Running() {
+	if e != nil && selectionOf(e) != nil && selectionOf(e).page == p && e.kernel.Running() {
 		return e
 	}
 	return nil
 }
 
 func (a *App) historyReadGuard(e *uiCommandExecution, generation uint64) cmdkernel.Guard {
-	g := a.liveHistoryGuard(e.selection)
+	g := a.liveHistoryGuard(selectionOf(e))
 	if g.Owner.PageID == "" {
 		return g
 	}
-	g.Requests = []cmdkernel.RequestFence{{Lane: "selection", Generation: e.selection.page.selected.revision}, {Lane: "job", Generation: generation}}
+	g.Requests = []cmdkernel.RequestFence{{Lane: "selection", Generation: selectionOf(e).page.selected.revision}, {Lane: "job", Generation: generation}}
 	return g
 }
 
@@ -72,11 +72,11 @@ func (a *App) applyHistorySelection(e *uiCommandExecution, intent *historySelect
 	}
 	s, p := intent.owner, intent.page
 	live := a.liveHistoryGuard(intent)
-	if live.PageIncarnation == 0 || e.locate == nil && !e.kernel.Guard.Matches(live) {
+	if live.PageIncarnation == 0 || locateOf(e) == nil && !e.kernel.Guard.Matches(live) {
 		return fmt.Errorf("历史目标已失效")
 	}
 	s.workJob.stop()
-	if e.locate == nil {
+	if locateOf(e) == nil {
 		p.locationJob.stop()
 	}
 	if intent.reuse == nil && !intent.ready {

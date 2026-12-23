@@ -146,6 +146,10 @@ type sidebarInteractionIntent struct {
 	filtered      bool
 }
 
+func sidebarOf(e *uiCommandExecution) *sidebarInteractionIntent {
+	return valueOf[sidebarInteractionIntent](e)
+}
+
 func (a *App) resolveSidebarInteraction(id string, args uiCommandArgs) (*sidebarInteractionIntent, error) {
 	if a.closing {
 		return nil, fmt.Errorf("应用正在关闭")
@@ -253,7 +257,7 @@ func (a *App) newSidebarInteractionExecution(result UICommandResult, v *sidebarI
 	if err != nil {
 		return nil, err
 	}
-	e := &uiCommandExecution{result: result, kernel: k, sidebar: v}
+	e := &uiCommandExecution{result: result, kernel: k, intent: v}
 	k.OnTerminal = func() {
 		v.owner, v.workspace, v.store = nil, nil, nil
 		v.page = nil
@@ -264,7 +268,7 @@ func (a *App) newSidebarInteractionExecution(result UICommandResult, v *sidebarI
 	return e, nil
 }
 func (a *App) applySidebarInteraction(e *uiCommandExecution) error {
-	v := e.sidebar
+	v := sidebarOf(e)
 	if v == nil || a.commands.active != e || !v.guard.Matches(a.sidebarInteractionGuard(v)) {
 		return fmt.Errorf("侧栏目标已变化，请重新选择")
 	}

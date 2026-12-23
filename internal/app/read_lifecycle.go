@@ -54,6 +54,8 @@ type readLifecycleIntent struct {
 	state                               cmdkernel.ReadLifecycle
 }
 
+func lifecycleOf(e *uiCommandExecution) *readLifecycleIntent { return valueOf[readLifecycleIntent](e) }
+
 func readLifecycleCommand(id string) bool {
 	if catalogWriteCommand(id) || catalogSourceCommand(id) {
 		return true
@@ -346,7 +348,7 @@ func (a *App) newReadLifecycleExecution(result UICommandResult, v *readLifecycle
 	if err != nil {
 		return nil, err
 	}
-	e := &uiCommandExecution{result: result, kernel: k, lifecycle: v}
+	e := &uiCommandExecution{result: result, kernel: k, intent: v}
 	k.OnTerminal = func() {
 		if source := v.catalogSource; source != nil {
 			source.store, source.binding = nil, nil
@@ -414,7 +416,7 @@ func (a *App) newReadLifecycleExecution(result UICommandResult, v *readLifecycle
 }
 
 func (a *App) applyReadLifecycle(e *uiCommandExecution) error {
-	v := e.lifecycle
+	v := lifecycleOf(e)
 	if v == nil {
 		return fmt.Errorf("missing formal reading execution contract")
 	}
@@ -547,7 +549,7 @@ func (a *App) applyReadLifecycle(e *uiCommandExecution) error {
 // are intentionally excluded by commandJobRefs. Foreground selection is not an
 // ownership check: background reads can finish without taking focus.
 func (a *App) readLifecycleGuard(e *uiCommandExecution, j *job, generation uint64) cmdkernel.Guard {
-	v := e.lifecycle
+	v := lifecycleOf(e)
 	if v != nil && v.catalogSource != nil {
 		source := v.catalogSource
 		if !source.installed {
@@ -731,7 +733,7 @@ func (a *App) publishReadLifecycle(e *uiCommandExecution, kind string, before, a
 }
 
 func (a *App) publishReadModel(e *uiCommandExecution, kind string, b, z cmdkernel.Target, apply func()) bool {
-	if e == nil || e.kernel == nil || e.lifecycle == nil && e.undo == nil || a.commands.active != e || !a.taskOwnerAllowed(e, a.commands.activeTask) {
+	if e == nil || e.kernel == nil || lifecycleOf(e) == nil && undoOf(e) == nil || a.commands.active != e || !a.taskOwnerAllowed(e, a.commands.activeTask) {
 		a.error = "阅读发布缺少原执行合同"
 		if e != nil && e.kernel != nil {
 			e.fail("missing_read_contract", a.error)
@@ -739,8 +741,8 @@ func (a *App) publishReadModel(e *uiCommandExecution, kind string, b, z cmdkerne
 		return false
 	}
 	g := e.kernel.Guard
-	if e.lifecycle != nil {
-		g = e.lifecycle.guard
+	if lifecycleOf(e) != nil {
+		g = lifecycleOf(e).guard
 	}
 	task := a.commands.activeTask
 	if task != nil {
@@ -755,8 +757,8 @@ func (a *App) publishReadModel(e *uiCommandExecution, kind string, b, z cmdkerne
 	}
 	commit := func() cmdkernel.StateToken {
 		apply()
-		if z.Lifecycle != nil && e.lifecycle != nil {
-			e.lifecycle.state = *z.Lifecycle
+		if z.Lifecycle != nil && lifecycleOf(e) != nil {
+			lifecycleOf(e).state = *z.Lifecycle
 		}
 		return a.uiStateToken()
 	}

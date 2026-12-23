@@ -11,7 +11,7 @@ var sidebarPublishers = []string{"resolveSidebarInteraction", "sidebarInteractio
 var retiredSidebar = []string{"sideAction", "setSidebarClosed", "setSidebarExpanded", "activateSidebarRow", "moveSidebarCursor", "sidebarNavigation", "applyTreeExpansion", "applySidebarDirectory", "resolveTreeExpansion"}
 
 func sidebarExecutionOwner(rel, name string) bool {
-	return rel == "internal/app/sidebar_commands.go" && slices.Contains(sidebarPublishers, name) || rel == "internal/app/command_routes.go" && slices.Contains([]string{"prepareSidebarCommand", "prepareTreeCommand"}, name)
+	return rel == "internal/app/sidebar_commands.go" && (name == "sidebarOf" || slices.Contains(sidebarPublishers, name)) || rel == "internal/app/command_routes.go" && slices.Contains([]string{"prepareSidebarCommand", "prepareTreeCommand"}, name)
 }
 
 // changedValue reports whether expr is owner.With…(…), once or in a chain.
@@ -80,20 +80,6 @@ func sidebarSource(r *Report, rel string, file *ast.File) {
 					if typ, ok := spec.(*ast.TypeSpec); ok {
 						if rel == "internal/app/sidebar_commands.go" && typ.Name.Name == "sidebarInteractionIntent" {
 							allowedIntent[typ.Name] = true
-						}
-						if rel == "internal/app/ui_command_types.go" && typ.Name.Name == "uiCommandExecution" {
-							if st, ok := typ.Type.(*ast.StructType); ok {
-								for _, field := range st.Fields.List {
-									if len(field.Names) == 1 && field.Names[0].Name == "sidebar" {
-										ast.Inspect(field.Type, func(n ast.Node) bool {
-											if id, ok := n.(*ast.Ident); ok && id.Name == "sidebarInteractionIntent" {
-												allowedIntent[id] = true
-											}
-											return true
-										})
-									}
-								}
-							}
 						}
 					}
 				}

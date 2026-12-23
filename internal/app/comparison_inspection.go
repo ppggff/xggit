@@ -49,7 +49,7 @@ func prepareComparisonInspection(p *page, target string) (gitread.Commit, error)
 }
 
 func (a *App) applyComparisonInspection(e *uiCommandExecution) error {
-	v := e.lifecycle
+	v := lifecycleOf(e)
 	s, p := v.owner, v.origin
 	if !a.foregroundPage(s, p) || !v.originGuard.Matches(a.liveOpenPageGuard(s, p)) {
 		return fmt.Errorf("原比较页面已变化")

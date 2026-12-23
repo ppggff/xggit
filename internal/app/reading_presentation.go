@@ -739,7 +739,7 @@ func (a *App) applyReadingPresentation(e *uiCommandExecution, v *readLifecycleIn
 	// Other pages may own the repository's newer locate and remain untouched.
 	if v.id == "search.input" && v.origin != nil && v.origin.draft.Kind() == "提交 ID / 引用" && v.args.Query != nil && *v.args.Query == "" && (v.args.Target == "" || v.args.Target == "text") {
 		for _, old := range a.commands.executions {
-			if old.locate != nil && old.kernel.Running() && old.locate.source == v.origin {
+			if locateOf(old) != nil && old.kernel.Running() && locateOf(old).source == v.origin {
 				a.cancelLocationExecution(old, "superseded", "Reference input cleared")
 			}
 		}

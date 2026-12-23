@@ -63,7 +63,7 @@ func (a *App) versionFilesLoadGuard(v *versionFilesLoadIntent, generation uint64
 }
 
 func (a *App) applyVersionFilesLoad(e *uiCommandExecution) error {
-	v := e.lifecycle.versionFilesLoad
+	v := lifecycleOf(e).versionFilesLoad
 	if a.versionFilesIdentity() != v.key || !v.guard.Matches(a.liveOpenPageGuard(v.owner, v.origin)) {
 		return fmt.Errorf("版本文件选择已变化，请重新查询")
 	}
@@ -98,7 +98,7 @@ func (a *App) applyVersionFilesLoad(e *uiCommandExecution) error {
 }
 
 func (a *App) commitVersionFilesLoad(e *uiCommandExecution, snapshot versionfiles.Snapshot) {
-	v, task := e.lifecycle.versionFilesLoad, a.commands.activeTask
+	v, task := lifecycleOf(e).versionFilesLoad, a.commands.activeTask
 	if task == nil || task.execution != e {
 		return
 	}

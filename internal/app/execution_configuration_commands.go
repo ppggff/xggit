@@ -21,6 +21,10 @@ type executionConfigurationIntent struct {
 	before           cmdkernel.ExecutionConfiguration
 }
 
+func configurationOf(e *uiCommandExecution) *executionConfigurationIntent {
+	return valueOf[executionConfigurationIntent](e)
+}
+
 type configurationWriteError struct {
 	code  string
 	cause error
@@ -192,12 +196,12 @@ func (a *App) newExecutionConfigurationExecution(result UICommandResult, v *exec
 	if err != nil {
 		return nil, err
 	}
-	e := &uiCommandExecution{result: result, kernel: k, configuration: v}
+	e := &uiCommandExecution{result: result, kernel: k, intent: v}
 	k.OnTerminal = func() { v.draft = readingPrefs{}; v.binding = nil; v.cfg = gitread.SSHConfig{} }
 	return e, nil
 }
 func (a *App) applyExecutionConfiguration(e *uiCommandExecution) error {
-	v := e.configuration
+	v := configurationOf(e)
 	if a.executionConfigurationKey(v) != v.key || a.closing {
 		return fmt.Errorf("执行配置或草稿已变化，请重新查询")
 	}
@@ -271,7 +275,7 @@ func (a *App) executionConfigurationFailure(e *uiCommandExecution, j *job, err e
 // A successful probe is a real prefix even if a later settings write fails.
 // Publishing it never implies that the candidate configuration was applied.
 func (a *App) publishExecutionConfiguration(e *uiCommandExecution, info *gitread.Executor, remote *gitread.Capabilities) error {
-	v := e.configuration
+	v := configurationOf(e)
 	live := a.executionConfigurationGuard(v)
 	if len(live.Requests) == 0 {
 		e.kernel.Cancel("superseded", "执行配置或草稿已变化")
@@ -415,7 +419,7 @@ func (a *App) commitExecutionConfiguration(e *uiCommandExecution, live cmdkernel
 }
 func (a *App) retireExecutionConfiguration(current *uiCommandExecution) {
 	for _, e := range a.commands.executions {
-		if e == current || e.configuration == nil || !e.kernel.Running() || a.executionConfigurationKey(e.configuration) == e.configuration.key {
+		if e == current || configurationOf(e) == nil || !e.kernel.Running() || a.executionConfigurationKey(configurationOf(e)) == configurationOf(e).key {
 			continue
 		}
 		e.kernel.Cancel("superseded", "执行配置或草稿已变化")

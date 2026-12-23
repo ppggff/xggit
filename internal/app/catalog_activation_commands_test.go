@@ -49,7 +49,7 @@ func TestCatalogActivationCachedNoopAndOriginalPanelClose(t *testing.T) {
 	if a.catalog.panel.Open || len(presentationFacts(r, "panel.closed")) != 1 || len(presentationFacts(r, "repository.activated")) != 0 || len(a.commands.executions) != before+1 {
 		t.Fatal("cached activation did not coordinate original panel only", r.Status, r.Error)
 	}
-	if e := a.commands.executions[r.RequestID]; e.lifecycle.catalogActivation != nil || e.lifecycle.binding != nil {
+	if e := a.commands.executions[r.RequestID]; lifecycleOf(e).catalogActivation != nil || lifecycleOf(e).binding != nil {
 		t.Fatal("terminal retained owner or binding")
 	}
 }
@@ -342,7 +342,7 @@ func TestCatalogActivationObservedRegistrationSaveFailureHasActualReadPrefix(t *
 
 func TestCatalogActivationMissingPlanFailsClosed(t *testing.T) {
 	a, _, _, _ := catalogActivationFixture(t)
-	e := &uiCommandExecution{lifecycle: &readLifecycleIntent{id: "catalog.activate"}}
+	e := &uiCommandExecution{intent: &readLifecycleIntent{id: "catalog.activate"}}
 	if err := a.applyReadLifecycle(e); err == nil {
 		t.Fatal("missing activation plan fell through")
 	}

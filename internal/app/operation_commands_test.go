@@ -181,7 +181,7 @@ func TestOperationControlsDiagnosticsUsesRecordedRunAndRejectsForeignTask(t *tes
 		t.Fatal("wrong association")
 	}
 	result, _ := a.UICommandResult(r.RequestID)
-	if len(presentationFacts(result, "operations.diagnostics.opened")) != 1 || a.commands.executions[r.RequestID].auxiliary.afterApply != nil {
+	if len(presentationFacts(result, "operations.diagnostics.opened")) != 1 || auxiliaryOf(a.commands.executions[r.RequestID]).afterApply != nil {
 		t.Fatal("lost fact or retained closure", result)
 	}
 }

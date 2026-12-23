@@ -111,7 +111,7 @@ func TestTagTypedObjectsFixedBindingAndDetachedFacts(t *testing.T) {
 				if actual.Receipts[1].Effects[0].After.Object.OID != object || p.tag.OID != object {
 					t.Fatal("object result aliases kernel/model")
 				}
-				if a.commands.executions[r.RequestID].tag.destination != nil || a.commands.executions[r.RequestID].tag.owner != nil {
+				if tagOf(a.commands.executions[r.RequestID]).destination != nil || tagOf(a.commands.executions[r.RequestID]).owner != nil {
 					t.Fatal("terminal tag retained live owner/page")
 				}
 				if !reflect.DeepEqual(before, viewerFingerprint(t, origin.repo.Path)) {

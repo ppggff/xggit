@@ -179,7 +179,7 @@ func TestRestartFormalCommandRetainsOriginalRootUntilActualLaunchAndPersistsIt(t
 		t.Fatal("result exposed writable target")
 	}
 	callback()
-	if service.calls != 1 || host.removed != 1 || a.commands.executions[r.RequestID].auxiliary.restart != nil {
+	if service.calls != 1 || host.removed != 1 || auxiliaryOf(a.commands.executions[r.RequestID]).restart != nil {
 		t.Fatal("late callback replayed retained authority", service.calls, host.removed)
 	}
 	records = a.actions.Snapshot()

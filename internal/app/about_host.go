@@ -171,5 +171,5 @@ func (a *App) applyAboutLink(e *uiCommandExecution, v *aboutLinkIntent) error {
 	if err := a.openExternal(v.url); err != nil {
 		return fmt.Errorf("%s: %w", a.tr("无法打开浏览器"), err)
 	}
-	return e.kernel.CommitGuard(cmdkernel.Guard{}, cmdkernel.Guard{}, []cmdkernel.Effect{{Kind: effect, After: e.auxiliary.after}}, a.uiStateToken)
+	return e.kernel.CommitGuard(cmdkernel.Guard{}, cmdkernel.Guard{}, []cmdkernel.Effect{{Kind: effect, After: auxiliaryOf(e).after}}, a.uiStateToken)
 }

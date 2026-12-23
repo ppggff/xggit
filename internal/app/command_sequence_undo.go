@@ -48,7 +48,7 @@ func reversibleSequencePlan(plan *sequencePlan) error {
 	return nil
 }
 func (a *App) collectSequenceUndo(e *uiCommandExecution, s *session, id string) {
-	r := e.sequenceOwner
+	r := sequenceOwnerOf(e)
 	if r == nil || r.groupOwner != s {
 		return
 	}

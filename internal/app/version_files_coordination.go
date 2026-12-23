@@ -50,10 +50,10 @@ func (a *App) coordinateVersionFilesContext(e *uiCommandExecution) {
 
 func (a *App) retireVersionFileActivations(current *uiCommandExecution) {
 	for _, e := range a.commands.executions {
-		if e == current || e.lifecycle == nil || e.lifecycle.fixedFile == nil || !e.kernel.Running() {
+		if e == current || lifecycleOf(e) == nil || lifecycleOf(e).fixedFile == nil || !e.kernel.Running() {
 			continue
 		}
-		v := e.lifecycle.fixedFile
+		v := lifecycleOf(e).fixedFile
 		if v.published || a.fixedFileFence(v) {
 			continue
 		}
@@ -71,10 +71,10 @@ func (a *App) retireFixedFileSource(owner *session, current *uiCommandExecution)
 		return
 	}
 	for _, e := range a.commands.executions {
-		if e == current || !e.kernel.Running() || e.lifecycle == nil || e.lifecycle.fixedFile == nil {
+		if e == current || !e.kernel.Running() || lifecycleOf(e) == nil || lifecycleOf(e).fixedFile == nil {
 			continue
 		}
-		v := e.lifecycle.fixedFile
+		v := lifecycleOf(e).fixedFile
 		if v.owner != owner || v.published {
 			continue
 		}
@@ -91,10 +91,10 @@ func (a *App) retireFixedFileSource(owner *session, current *uiCommandExecution)
 // has restored actual content. The explicit activation owns that continuation;
 // no public command is replayed and no additional user root is created.
 func (a *App) coordinateFixedFileRestore(e *uiCommandExecution) {
-	if e.lifecycle == nil || e.lifecycle.fixedFile == nil || e.kernel.Result.Error != nil {
+	if lifecycleOf(e) == nil || lifecycleOf(e).fixedFile == nil || e.kernel.Result.Error != nil {
 		return
 	}
-	v := e.lifecycle.fixedFile
+	v := lifecycleOf(e).fixedFile
 	p := v.cached
 	if p == nil || v.published || !a.fixedFileFence(v) {
 		return
