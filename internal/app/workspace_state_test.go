@@ -145,7 +145,7 @@ func TestCheckpointDuringRestoreKeepsLatestDraftAndPendingFocus(t *testing.T) {
 	p.queryText = "original draft"
 	v := capturePage(p)
 	applyPageInputs(p, v)
-	p.restoreIdentity = &v
+	p.primary.begin(primaryTarget{saved: &v, unverified: true}, p.historyJob.seq)
 	p.queryText = "new draft while loading"
 	a.resume.restoreFocus = "page/" + p.id + "/code"
 	a.resume.focus = ""
@@ -197,7 +197,7 @@ func TestLegacyLazySearchKeepsAppliedQueryWhenAddingDraftState(t *testing.T) {
 	p.kind = "search"
 	v := savedPage{Kind: "search", SearchText: "legacy applied", SearchKind: "版本代码"}
 	applyPageInputs(p, v)
-	p.restore = &v
+	p.awaitRestore(&v)
 	p.queryText = "new unsubmitted draft"
 	snapshot := pageSnapshot(p)
 	if snapshot.AppliedSearch != "legacy applied" || snapshot.Inputs.Text != "new unsubmitted draft" || !restoreCodeSearch(snapshot) {

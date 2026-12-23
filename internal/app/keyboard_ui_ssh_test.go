@@ -79,7 +79,7 @@ func TestKeyboardUIRealSSHRefreshFocusDraftAndIndependentRestore(t *testing.T) {
 	roots := len(a.commands.order)
 	rebuilt := newPage(p.repo, p.title, p.kind)
 	applyPageInputs(rebuilt, saved)
-	rebuilt.restore = &saved
+	rebuilt.awaitRestore(&saved)
 	s.pages.Replace(s.pages.Index(), rebuilt)
 	a.resume.restoreFocus = focus
 	a.resume.restoreInputs = positions

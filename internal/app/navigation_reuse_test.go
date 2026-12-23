@@ -25,7 +25,7 @@ func dormantMain(t *testing.T, a *App, main *page) *page {
 	p.awaitRestore(&saved)
 	s.installSourcePages([]*page{p, reader}, 1, map[string]*page{})
 	a.maintainPageRestores()
-	if p.restore == nil || p.historyJob.busy {
+	if p.parkedReading() == nil || p.historyJob.busy {
 		t.Fatal("inactive main was preloaded")
 	}
 	return p
@@ -43,7 +43,7 @@ func TestLocationFromRestoredReader(t *testing.T) {
 			s := a.current()
 			reader := s.current()
 			main := dormantMain(t, a, p)
-			snapshot := main.restore
+			snapshot := main.parkedReading()
 			command, arg := "history.locate", target
 			switch target {
 			case "latest":
@@ -67,14 +67,14 @@ func TestLocationFromRestoredReader(t *testing.T) {
 				}
 				current := s.current()
 				got := wait(pending)
-				if got.Status == "completed" || s.current() != current || current == main || main.restore != snapshot || main.primaryReady {
+				if got.Status == "completed" || s.current() != current || current == main || main.parkedReading() != snapshot || main.primaryReady {
 					t.Fatal("late location took over restored page", got.Status, got.Error)
 				}
 				return
 			}
 			got := wait(pending)
 			if target == "missing" {
-				if got.Error == nil || s.current() != reader || main.restore != snapshot {
+				if got.Error == nil || s.current() != reader || main.parkedReading() != snapshot {
 					t.Fatal("failed navigation changed saved page", got.Error)
 				}
 				return
@@ -83,7 +83,7 @@ func TestLocationFromRestoredReader(t *testing.T) {
 				t.Fatal(got.Error)
 			}
 			if target == "outside" {
-				if s.current().kind != "revision" || s.current().commit.Subject() != "Second" || main.restore != snapshot || main.query.Text != "First" {
+				if s.current().kind != "revision" || s.current().commit.Subject() != "Second" || main.parkedReading() != snapshot || main.query.Text != "First" {
 					t.Fatal("outside location lost saved scope", s.current().kind, main.query)
 				}
 				return
@@ -92,7 +92,7 @@ func TestLocationFromRestoredReader(t *testing.T) {
 			if target == "HEAD" {
 				want = "Second"
 			}
-			if s.current() != main || !main.primaryReady || main.restore != nil || main.restoreReading != nil || main.commit.Subject() != want || main.selected.Len() != 1 || s.pages.Len() != 2 {
+			if s.current() != main || !main.primaryReady || main.parkedReading() != nil || main.restoreReading != nil || main.commit.Subject() != want || main.selected.Len() != 1 || s.pages.Len() != 2 {
 				t.Fatalf("wrong restored selection: %s, ready %v, %s", s.current().kind, main.primaryReady, main.commit.Subject())
 			}
 			if target == "latest" && main.query.Text != "First" {
@@ -192,7 +192,7 @@ func TestRestoredBlameReportsReadyBeforeLocation(t *testing.T) {
 		fileSelectionApply(t, queue)
 	}
 	v := cliUIViewFor(t, a, req)
-	if v.Readiness != "ready" || selectedBlameLine(reader) != 3 || main.restore == nil || reader.restoreReading != nil {
+	if v.Readiness != "ready" || selectedBlameLine(reader) != 3 || main.parkedReading() == nil || reader.restoreReading != nil {
 		t.Fatal(v.Readiness, v.Reason, selectedBlameLine(reader), reader.historyJob.err)
 	}
 	readRun(t, a, waitReadQueue(a, queue, t), "history.latest", uiCommandArgs{})

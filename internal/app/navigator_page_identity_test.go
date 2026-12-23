@@ -152,16 +152,16 @@ func TestSearchTargetAppliedFailedDraftAndPendingRestore(t *testing.T) {
 	saved := capturePage(p)
 	q := newPage(r, "search", "search")
 	applyPageInputs(q, saved)
-	q.restore = &saved
+	q.awaitRestore(&saved)
 	if navPageLocator(q) != subset {
 		t.Fatal("lazy restore lost applied target")
 	}
-	q.restore = nil
-	q.restoreIdentity = &saved
+	q.primary.clear()
+	q.primary.begin(primaryTarget{saved: &saved, unverified: true}, q.historyJob.seq)
 	if navPageLocator(q) != subset {
 		t.Fatal("identity restore changed target")
 	}
-	q.restoreIdentity = nil
+	q.primary.clear()
 	q.restoreSearch = &saved
 	if navPageLocator(q) != subset {
 		t.Fatal("search restore changed target")

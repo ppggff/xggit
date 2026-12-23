@@ -71,7 +71,7 @@ func TestCollaborationFileCompletionProtectsLateInput(t *testing.T) {
 					if done.Status != "failed" || p.currentPath != "other.txt" {
 						t.Fatal("late composition detached", done, p.currentPath)
 					}
-					if p.pendingDetailMode != nil || p.pendingFileSide != nil || p.restoreFile != "" {
+					if p.detail.next.mode != nil || p.pendingFileSide != nil || p.detail.next.path != "" {
 						t.Fatal("blocked request leaked pending reading")
 					}
 					tt.Type(" confirmed")
@@ -248,7 +248,7 @@ func TestCollaborationPendingSameTargetKeepsEditor(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt.Compose("候选", 2)
-	p.selectionPending = true
+	p.detail.next.selected = true
 	p.detailJob.busy = true
 	tt.Frame()
 	if displayedDetailPage(p) != p {
@@ -258,7 +258,7 @@ func TestCollaborationPendingSameTargetKeepsEditor(t *testing.T) {
 		t.Fatal("same-target reread lost candidate")
 	}
 	p.detailJob.busy = false
-	p.selectionPending = false
+	p.detail.next.selected = false
 	// Projection safety: a new comparison paired with an old patch may not
 	// expose editable line anchors while its replacement is loading.
 	p.comparison.New = p.comparison.Old

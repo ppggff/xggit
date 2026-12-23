@@ -105,10 +105,10 @@ func (a *App) beginPageRestore(e *uiCommandExecution, parent *uiCommandTask, s *
 		a.beginBlameRead(e, parent, s, p, next, resources)
 		return nil
 	}
-	if p.restore == nil {
+	if !p.primary.next.unverified {
 		return fmt.Errorf("缺少恢复页面快照")
 	}
-	saved, err := cloneCatalogPageReading(*p.restore)
+	saved, err := cloneCatalogPageReading(*p.primary.next.saved)
 	if err != nil {
 		return fmt.Errorf("恢复页面快照无效：%w", err)
 	}
@@ -121,13 +121,12 @@ func (a *App) beginPageRestore(e *uiCommandExecution, parent *uiCommandTask, s *
 		saved.Notice = "此页显示目标提交及其祖先；原历史筛选条件已保留。"
 		p.kind = saved.Kind
 	}
-	p.restoreIdentity = &saved
-	p.restore = nil
 	request := historyread.RestoreRequest{Location: saved.Path, Common: s.repo.Identity(), Kind: saved.Kind, Commit: saved.Commit, Revision: saved.SourceRev, Path: saved.CurrentPath}
 	if _, live := saved.target().headScopedTarget(); live {
 		request.Commit = "" // The previously displayed HEAD need not still exist.
 	}
 	plan := &pageRestoreRead{owner: s, page: p, snapshot: &saved, guard: a.historyOwnerGuard(s, p), resources: resources, execution: e, request: request}
+	previous := p.historyJob.seq
 	a.runTask(e, parent, &p.historyJob, saved.Path, "restore-page", resources, discardCanceledRead, func(ctx context.Context) (func(), error) {
 		result, err := historyread.Restore(ctx, request)
 		if err != nil {
@@ -143,14 +142,19 @@ func (a *App) beginPageRestore(e *uiCommandExecution, parent *uiCommandTask, s *
 			if accepted {
 				a.continueRestoredPageRead(plan)
 			}
+			p.endPrimary(plan.generation)
 		}, nil
 	})
+	if p.historyJob.seq == previous {
+		return nil // Not admitted: the page keeps waiting.
+	}
 	plan.generation, plan.task = p.historyJob.seq, p.historyJob.command
+	p.beginPrimary(primaryTarget{saved: &saved, unverified: true}, nil)
 	return nil
 }
 
 func (a *App) pageRestoreReadCurrent(plan *pageRestoreRead) bool {
-	return a.pageRestoreContextCurrent(plan) && plan.page.restoreIdentity == plan.snapshot
+	return a.pageRestoreContextCurrent(plan) && plan.page.primary.reading(plan.generation)
 }
 
 func (a *App) pageRestoreContextCurrent(plan *pageRestoreRead) bool {
@@ -166,7 +170,7 @@ func (a *App) pageRestoreContinuationCurrent(plan *pageRestoreRead) bool {
 		return false
 	}
 	p, saved := plan.page, plan.snapshot
-	return p.restoreIdentity == nil && sameReadComparison(p.repo, plan.installedRepo, saved.Comparison, saved.Scope) && p.kind == saved.Kind && p.comparison == saved.Comparison && p.currentPath == saved.CurrentPath && p.sourceRev == saved.SourceRev && p.mode == saved.Mode && p.side == saved.Side && p.scope == saved.Scope && p.artifactKind == saved.ArtifactKind
+	return !p.restorePending() && sameReadComparison(p.repo, plan.installedRepo, saved.Comparison, saved.Scope) && p.kind == saved.Kind && p.comparison == saved.Comparison && p.currentPath == saved.CurrentPath && p.sourceRev == saved.SourceRev && p.mode == saved.Mode && p.side == saved.Side && p.scope == saved.Scope && p.artifactKind == saved.ArtifactKind
 }
 
 func pageRestoreResultMatches(plan *pageRestoreRead, result historyread.RestoreResult) bool {
@@ -181,7 +185,7 @@ func discardPageRestoreRead(plan *pageRestoreRead) {
 
 func (a *App) installRestoredPageRead(plan *pageRestoreRead, result historyread.RestoreResult) {
 	p, v := plan.page, plan.snapshot
-	p.restoreIdentity = nil
+	p.primary.clear()
 	p.repo = result.Repo
 	plan.installedRepo = result.Repo
 	applyRestoredPageInputs(p, *v)

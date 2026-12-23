@@ -218,10 +218,11 @@ func pageSnapshot(p *page) savedPage {
 	// A history read is still reconstructing an already-installed snapshot.
 	// Do not save an empty reader/selection if exit or a periodic checkpoint
 	// happens between repository identity, history and file completions.
-	for _, saved := range []*savedPage{p.restore, p.restoreIdentity, p.restoreDetail, p.restoreSearch} {
-		if saved == nil {
-			continue
-		}
+	saved := p.primary.next.saved
+	if saved == nil {
+		saved = p.restoreSearch
+	}
+	if saved != nil {
 		v := *saved
 		normalizeLegacySearch(&v)
 		v.PageID = p.id
@@ -230,7 +231,7 @@ func pageSnapshot(p *page) savedPage {
 		v.FailedQuery = failedQuery(p)
 		v.Sidebar = capturePageSidebar(p)
 		v.ReadingOptions = encodePageReadingOptions(p.readingOptions)
-		if p.inputsRestored || p.restoreDetail != nil {
+		if p.inputsRestored || p.listTarget() != nil {
 			v.Collaboration = p.savedCollaborationView()
 			v.Reading = saved.readingWithPageContext(p)
 			v.DiffContext, v.FullContext = p.diffContext, p.fullContext

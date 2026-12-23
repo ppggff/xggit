@@ -163,7 +163,7 @@ func (a *App) newHistoryLocationExecution(result UICommandResult, v *historyLoca
 		// This is cancellation cleanup, not a successful publication receipt.
 		if k.result.Status == "canceled" && e.selection != nil {
 			p := e.selection.page
-			if p != nil && p.selectionPending && historySelectionToken(p) == e.selection.target.SelectionKey {
+			if p != nil && p.detail.next.selected && historySelectionToken(p) == e.selection.target.SelectionKey {
 				commit, comparison := p.commit, p.comparison
 				p.clearCommitDetailsState("")
 				setFileIdentity(p, gitread.File{})
@@ -412,7 +412,7 @@ func (a *App) publishHistoryLocation(e *uiCommandExecution, prepared locatedHist
 	// result, but ends the original request's permission to move focus.
 	originActive := v.activate && a.current() == s && s.current() == v.origin &&
 		a.navigationFocus() == v.focus
-	if v.refreshScope && (!originActive || a.workspacePanelOpen() || p.restore != v.dormant || p.historyJob.busy) {
+	if v.refreshScope && (!originActive || a.workspacePanelOpen() || p.parkedReading() != v.dormant || p.historyJob.busy) {
 		return fmt.Errorf("view_changed")
 	}
 	if v.refreshScope && p.historyRefsVersion(s) != v.refsVersion {
@@ -483,10 +483,8 @@ func (a *App) publishHistoryLocation(e *uiCommandExecution, prepared locatedHist
 			}
 			destination.graph = detached.graph
 			destination.folds = detached.folds
-			destination.restore = nil
-			destination.restoreIdentity = nil
-			destination.restoreDetail = nil
-			destination.restoreFile = ""
+			destination.primary.clear()
+			destination.reopenFile("")
 			return a.uiStateToken()
 		})
 	})

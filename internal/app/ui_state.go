@@ -608,9 +608,9 @@ func (a *App) observeState(mode uiObservationMode) uiStateObservation {
 			}
 			sort.Strings(directories)
 			pendingMode := ""
-			if p.pendingDetailMode != nil {
+			if p.detail.next.mode != nil {
 				pendingMode = "changes"
-				if *p.pendingDetailMode == 1 {
+				if *p.detail.next.mode == 1 {
 					pendingMode = "tree"
 				}
 			}

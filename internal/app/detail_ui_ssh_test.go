@@ -109,7 +109,7 @@ func TestDetailUIRealSSHModeFailureRetryCancelAndOriginalMetadata(t *testing.T) 
 	clickShellProgressCancel(t, a, "detail")
 	canceled := waitReadLifecycle(t, a, q, pending)
 	tt.Frame()
-	if canceled.Status != "canceled" || p.mode != 0 || p.pendingDetailMode != nil || p.currentPath != oldPath {
+	if canceled.Status != "canceled" || p.mode != 0 || p.detail.next.mode != nil || p.currentPath != oldPath {
 		t.Fatal("cancel or late result acquired replacement", canceled.Status, canceled.Error)
 	}
 	for _, pid := range pids {
@@ -125,14 +125,14 @@ func TestDetailUIRealSSHModeFailureRetryCancelAndOriginalMetadata(t *testing.T) 
 	roots := len(a.commands.order)
 	rebuilt := newPage(p.repo, p.title, p.kind)
 	applyPageInputs(rebuilt, saved)
-	rebuilt.restore = &saved
+	rebuilt.awaitRestore(&saved)
 	s.pages.Replace(s.pages.Index(), rebuilt)
 	tt.Frame()
 	for rebuilt.historyJob.busy || rebuilt.detailJob.busy || rebuilt.fileJob.busy {
 		fileSelectionApply(t, q)
 		tt.Frame()
 	}
-	if rebuilt.restore != nil || rebuilt.restoreIdentity != nil || rebuilt.commit.OID != saved.Commit || len(a.commands.order) != roots {
+	if rebuilt.parkedReading() != nil || rebuilt.restoring() || rebuilt.commit.OID != saved.Commit || len(a.commands.order) != roots {
 		t.Fatal("independent remote snapshot replayed or lost target", rebuilt.commit.OID, saved.Commit, a.error)
 	}
 	t.Log("actual workspace/detail SDK + owned real SSH: mode failure/retry, original Binding, metadata copy, cancellation/late rejection/PID release, independent snapshot without user roots; original remote Git unchanged")

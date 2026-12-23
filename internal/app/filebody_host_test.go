@@ -279,7 +279,7 @@ func TestFileBodyNavigationDiscardsOnlyPassiveOldReport(t *testing.T) {
 func TestFileBodyCurrentLoadingSnapshotKeepsPreviousContract(t *testing.T) {
 	a, p, _ := readingFixture(t)
 	rememberDetail(p)
-	p.selectionPending = true
+	p.detail.next.selected = true
 	d := displayedDetailPage(p)
 	if d == p || !d.loadingSnapshot {
 		t.Fatal("no displayed snapshot")

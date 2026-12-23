@@ -87,6 +87,9 @@ func (a *App) prepareHistoryRead(s *session, p *page, execution *uiCommandExecut
 	if guard.PageIncarnation == 0 {
 		return nil, fmt.Errorf("历史读取缺少已安装原页面")
 	}
+	if p.restorePending() {
+		return nil, fmt.Errorf("请等待页面恢复完成")
+	}
 	continuing := more && execution != nil && execution.lifecycle != nil && execution.lifecycle.load != nil
 	recordUndo := !more && !s.undo.busy && execution != nil && (execution.operationKind == "filter" || execution.operationKind == "scope" || execution.operationKind == "search")
 	undoKind := "filter"
@@ -134,7 +137,8 @@ func (a *App) prepareHistoryRead(s *session, p *page, execution *uiCommandExecut
 	}
 	var anchors []string
 	restoreCount := 0
-	restoringQuery := p.restoreDetail != nil
+	saved := p.listTarget()
+	restoringQuery := saved != nil
 	recordQuery := execution != nil && execution.operationKind != "refresh" && execution.operationKind != "navigate-history" && execution.operationKind != "undo" && execution.operationKind != "redo"
 	recordPage := !more && !restoringQuery && !s.undo.busy && (p.kind == "revision" && (p.recordHistoryVisit || recordQuery) || p.kind == "file" && p.recordReadingVisit)
 	p.recordReadingVisit = false
@@ -158,13 +162,13 @@ func (a *App) prepareHistoryRead(s *session, p *page, execution *uiCommandExecut
 			requestedFilter = *cloneFilterState(retry.Scope)
 			q = p.historyRangeFor(q, retry.Scope).resolve(s, p.repo)
 		}
-	case p.restoreDetail != nil:
-		q = restoreHistoryQuery(s, p, *p.restoreDetail, a.historyBatchSize())
-		if p.restoreDetail.AppliedFilter != nil {
-			requestedFilter = *cloneFilterState(p.restoreDetail.AppliedFilter)
+	case saved != nil:
+		q = restoreHistoryQuery(s, p, *saved, a.historyBatchSize())
+		if saved.AppliedFilter != nil {
+			requestedFilter = *cloneFilterState(saved.AppliedFilter)
 		}
-		restoreCount = p.restoreDetail.LoadedCount
-		anchors = append([]string{p.restoreDetail.TopCommit, p.restoreDetail.Commit}, p.restoreDetail.Selected...)
+		restoreCount = saved.LoadedCount
+		anchors = append([]string{saved.TopCommit, saved.Commit}, saved.Selected...)
 	default:
 		if edit && execution.lifecycle.id == "history.order" {
 			q = p.query
@@ -199,18 +203,19 @@ func (a *App) prepareHistoryRead(s *session, p *page, execution *uiCommandExecut
 	if more && !replaceWindow {
 		previous = slices.Clone(p.commits)
 	}
-	refresh := execution != nil && execution.result.CommandID == "page.refresh" && p.primaryReady && p.restoreDetail != nil && !p.restorePending()
-	live := !more && !advance && p.primaryReady && !p.restorePending() && (p.restoreDetail == nil || refresh)
+	refresh := execution != nil && execution.result.CommandID == "page.refresh" && p.primaryReady && saved != nil
+	live := !more && !advance && p.primaryReady && (saved == nil || refresh)
 	if !continuing && !live {
 		stopHistoryDetailReads(p)
 	}
 	if refresh {
 		// The saved descriptor supplied the applied query and window anchors.
 		// This page is already live and does not need cold detail restoration.
-		p.restoreDetail = nil
+		saved = nil
+		p.primary.clear()
 	}
-	return &historyReadPlan{owner: s, page: p, repo: r, guard: guard, execution: execution, saved: p.restoreDetail,
-		read:         historyread.WindowRequest{WithinAutoLimit: !more && p.restoreDetail == nil && p.historyIndex.WithinAutoLimit(q, autoLimit), Query: cloneUIQuery(q), All: all, Index: snapshot, AutoLimit: autoLimit, Anchors: anchors, RestoreCount: restoreCount, Prefix: previous, Folds: folds},
+	return &historyReadPlan{owner: s, page: p, repo: r, guard: guard, execution: execution, saved: saved,
+		read:         historyread.WindowRequest{WithinAutoLimit: !more && saved == nil && p.historyIndex.WithinAutoLimit(q, autoLimit), Query: cloneUIQuery(q), All: all, Index: snapshot, AutoLimit: autoLimit, Anchors: anchors, RestoreCount: restoreCount, Prefix: previous, Folds: folds},
 		observedTips: observedTips,
 		more:         more, replaceWindow: replaceWindow, continuing: continuing, refresh: refresh, live: live, record: record, recordPage: recordPage, advance: advance, recordUndo: recordUndo, undoKind: undoKind, requestedFilter: requestedFilter, beforeFilter: beforeFilter, recordValue: intent, selectedID: selectedID, restoredCommit: restoredCommit}, nil
 }
@@ -218,16 +223,16 @@ func (a *App) prepareHistoryRead(s *session, p *page, execution *uiCommandExecut
 func stopHistoryDetailReads(p *page) {
 	p.detailJob.stop()
 	p.statsJob.stop()
-	p.pendingDetailMode = nil
 	p.fileJob.stop()
 	p.treeJob.stop()
+	p.retargetDetail(p.detail.next.selected)
 }
 func (a *App) readRestoredHistory(origin *pageRestoreRead) {
 	if origin == nil || !a.pageRestoreContinuationCurrent(origin) {
 		a.error = "历史恢复缺少原快照读取合同"
 		return
 	}
-	origin.page.restoreDetail = origin.snapshot
+	origin.page.awaitList(origin.snapshot)
 	plan, err := a.prepareHistoryRead(origin.owner, origin.page, origin.execution, false, a.prefs.HistoryBatch == 0)
 	if err != nil {
 		a.error = err.Error()
@@ -305,6 +310,7 @@ func (a *App) beginHistoryRead(plan *historyReadPlan, parent *uiCommandTask) {
 	}
 	progress := gitread.NewHistoryProgress(len(plan.read.Query.Terms()))
 	p.filterProgress = progress
+	previous := p.historyJob.seq
 	a.runTask(plan.execution, parent, &p.historyJob, plan.repo.Location(), "load-history", plan.resources, discardCanceledRead, func(ctx context.Context) (func(), error) {
 		ctx = progress.WithContext(ctx)
 		var data historyread.WindowResult
@@ -345,6 +351,7 @@ func (a *App) beginHistoryRead(plan *historyReadPlan, parent *uiCommandTask) {
 			} else {
 				published = a.publishCommandHistoryResult(plan, result)
 			}
+			p.endPrimary(plan.generation)
 			if next != nil && published && plan.installed && err == nil {
 				fill := *plan
 				fill.installed, fill.more, fill.continuing, fill.replaceWindow = false, true, true, true
@@ -371,16 +378,19 @@ func (a *App) beginHistoryRead(plan *historyReadPlan, parent *uiCommandTask) {
 			}
 		}, err
 	})
+	if p.historyJob.seq == previous {
+		return // Not admitted: another read may still own the job.
+	}
 	plan.generation, plan.task = p.historyJob.seq, p.historyJob.command
 	if p.historyJob.busy && !plan.more && plan.saved == nil && !plan.refresh {
 		plan.queryAttempt = beginQuery(p, QueryFailure{Scope: &plan.requestedFilter, Kind: "history", Query: plan.read.Query, All: plan.read.All})
-		// Binding errors and explicit cancellation can finish without a publication.
-		p.historyJob.onResult = func(err error) {
-			if err != nil {
-				settleQuery(p, plan.queryAttempt, err)
-			}
-		}
 	}
+	next := primaryTarget{}
+	if plan.external == nil {
+		next.saved = plan.saved
+	}
+	// Binding errors and explicit cancellation can finish without a publication.
+	p.beginPrimary(next, func(err error) { settleQuery(p, plan.queryAttempt, err) })
 }
 
 // The query already owns its fixed OIDs. Dynamic scopes additionally depend on
@@ -419,7 +429,7 @@ func (a *App) historyReadCurrent(plan *historyReadPlan) bool {
 		return false
 	}
 	p := plan.page
-	return a.externalPageReadCurrent(plan.external, plan.owner, p) && plan.sourceCurrent() && plan.guard.matches(a.liveOpenPageGuard(plan.owner, p)) && p.historyJob.seq == plan.generation && (plan.external != nil && p.restoreDetail == nil || plan.external == nil && p.restoreDetail == plan.saved) && a.commands.active == plan.execution && a.commands.activeTask == plan.task && a.taskBinding == plan.resources.binding
+	return a.externalPageReadCurrent(plan.external, plan.owner, p) && plan.sourceCurrent() && plan.guard.matches(a.liveOpenPageGuard(plan.owner, p)) && p.historyJob.seq == plan.generation && p.primary.owns(plan.generation) && a.commands.active == plan.execution && a.commands.activeTask == plan.task && a.taskBinding == plan.resources.binding
 }
 func (a *App) prepareHistoryInstallation(plan *historyReadPlan, result historyReadResult) historyInstallation {
 	p := plan.page
@@ -544,7 +554,6 @@ func (a *App) installSnapshotHistoryResult(plan *historyReadPlan, result history
 	if plan.external != nil && result.failure != nil {
 		plan.owner.external.failed(plan.repo, result.failure)
 		plan.page.externalDirty = true
-		plan.page.restoreDetail = nil
 		return false
 	}
 	next := a.prepareHistoryInstallation(plan, result)
@@ -583,7 +592,9 @@ func (a *App) installHistoryResult(plan *historyReadPlan, next historyInstallati
 	selectedID, restoredCommit := plan.selectedID, plan.restoredCommit
 	position, top, cursor := next.position, next.top, next.cursor
 	p.primaryReady = true
-	if saved := p.restoreDetail; saved != nil {
+	saved := p.listTarget()
+	p.primary.clear()
+	if saved != nil {
 		defer func() { restoreHistoryReading(p, *saved) }()
 	}
 	if !more || replaceWindow {
@@ -677,18 +688,16 @@ func (a *App) installHistoryResult(plan *historyReadPlan, next historyInstallati
 		}
 		return
 	}
-	if p.restoreDetail != nil {
-		saved := *p.restoreDetail
-		p.restoreDetail = nil
+	if saved != nil {
 		// Restore the detail and selection cleared above. Keep the query and
 		// filter installed with the index: dynamic tips may have advanced
 		// since the checkpoint, while fixed revisions already kept theirs.
 		p.historyPageState.selected.replace(saved.Selected)
 		p.comparison, p.currentPath = saved.Comparison, saved.CurrentPath
-		p.restoreFile = saved.CurrentPath
+		p.reopenFile(saved.CurrentPath)
 		p.restoreReading = nil
 		if saved.CurrentPath != "" {
-			p.restoreReading = &saved
+			p.restoreReading = saved
 		}
 		if saved.Commit != "" {
 			p.commit = restoredCommit
@@ -752,8 +761,8 @@ func (a *App) installHistoryReading(p *page, next historyInstallation, refresh b
 		}
 	}
 	sameTarget := chosen.OID == p.commit.OID && chosen.Shallow == p.commit.Shallow && slices.Equal(chosen.Parents, p.commit.Parents)
-	ready := detailMatchesSnapshot(p) && !p.selectionPending && !p.fileListPartial &&
-		(p.kind != "file" || !p.follow || slices.Equal(p.query.Tips, p.detailSnapshot.query.Tips))
+	ready := detailMatchesSnapshot(p) && !p.detail.next.selected && !p.fileListPartial &&
+		(p.kind != "file" || !p.follow || slices.Equal(p.query.Tips, p.detail.shown.query.Tips))
 	pair := refresh && chosen.OID == p.commit.OID && p.selected.Len() == 2 && p.explicitCommitComparison()
 	if (sameTarget || pair) && p.selected.Has(chosen.OID) && p.selected.Len() <= 2 && selectedInWindow == p.selected.Len() {
 		remapHistoryGraphCursor(p, next.cursor)
@@ -762,10 +771,11 @@ func (a *App) installHistoryReading(p *page, next historyInstallation, refresh b
 		}
 		restoreHistoryReadingAnchor(p, next)
 		keepDetail := !refresh && (ready || p.detailJob.busy || p.fileJob.busy || p.statsJob.busy)
-		if !keepDetail && p.detailSnapshot != nil && detailFileBelongsToSelection(p) && !p.selectionPending {
+		if !keepDetail && p.detail.shown != nil && detailFileBelongsToSelection(p) && !p.detail.next.selected {
 			saved := capturePage(p)
 			rememberDetail(p)
-			p.restoreFile, p.restoreReading = saved.CurrentPath, &saved
+			p.reopenFile(saved.CurrentPath)
+			p.restoreReading = &saved
 		}
 		// Freeze the last complete metadata before handing a summary to the
 		// next read. A refresh must also reload same-OID, body-only changes.
@@ -780,7 +790,7 @@ func (a *App) installHistoryReading(p *page, next historyInstallation, refresh b
 		}
 		return historyFollowup{needsFiles: true}
 	}
-	if p.detailSnapshot != nil && detailFileBelongsToSelection(p) && !p.selectionPending {
+	if p.detail.shown != nil && detailFileBelongsToSelection(p) && !p.detail.next.selected {
 		// Include the last live file filter, open directories and reader pose in
 		// the frame that stays visible while the replacement selection is read.
 		rememberDetail(p)
@@ -794,7 +804,7 @@ func (a *App) installHistoryReading(p *page, next historyInstallation, refresh b
 		p.revealHistoryRow(p.row, ui.Center)
 	}
 	a.applySelectedCommitState(p, chosen)
-	p.selectionPending = true
+	p.retargetDetail(true)
 	return historyFollowup{chosenRecent: &chosen, needsFiles: next.result.next == nil || chosen.SummaryOnly}
 }
 
@@ -847,9 +857,6 @@ func discardHistoryRead(plan *historyReadPlan) {
 		plan.page.historyJob.result, plan.page.historyJob.completed, plan.page.historyJob.err = "canceled", false, ""
 		if plan.external != nil {
 			plan.page.externalDirty = true
-			if plan.page.restoreDetail == plan.saved {
-				plan.page.restoreDetail = nil
-			}
 		}
 	}
 }

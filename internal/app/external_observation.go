@@ -236,7 +236,8 @@ func (a *App) maintainExternalReads() {
 		}
 		state.location = observedRepo.Location()
 	}
-	if p.externalDirty && !p.refreshPending && !state.job.busy && state.issue == "" {
+	// A saved list that could not be read keeps its target for a refresh.
+	if p.externalDirty && p.listTarget() == nil && !p.refreshPending && !state.job.busy && state.issue == "" {
 		// A blocked body remains dirty, but must not start another Git read on
 		// every frame while the same native input still prevents publication.
 		if input, ok := a.captureCollaborationInput(s, p); ok {
@@ -355,7 +356,7 @@ func (a *App) readExternalPage(s *session, p *page) {
 		return
 	}
 	if externalWorkingPage(p) {
-		p.restoreFile = p.currentPath
+		p.reopenFile(p.currentPath)
 		// A worktree directory cache is not immutable across external edits.
 		p.directoryCache = nil
 		plan, err := a.prepareDetailRead(p, nil)

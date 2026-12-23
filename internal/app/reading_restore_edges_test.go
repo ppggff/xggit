@@ -77,7 +77,7 @@ func TestSearchSelectionDuringReadingRestore(t *testing.T) {
 			readRun(t, a, wait, "search.select", uiCommandArgs{Path: "README.md", Line: "3"})
 			cold := newPage(s.repo, saved.Title, saved.Kind)
 			applyPageInputs(cold, saved)
-			cold.restore = &saved
+			cold.awaitRestore(&saved)
 			s.pages.Replace(s.pages.IndexOf(q), cold)
 			queue := fileSelectionQueue(a)
 			opening := a.ExecuteUICommand(a.pageExportRequest("search.open", uiCommandArgs{Page: origin.id}))

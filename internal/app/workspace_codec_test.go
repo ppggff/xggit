@@ -328,17 +328,17 @@ func TestTabBoundaryFrozenV2Restart(t *testing.T) {
 		}
 		for j, expected := range saved.Pages {
 			p := s.pages.At(j)
-			if p.restore == nil {
+			if p.parkedReading() == nil {
 				t.Fatalf("missing cold descriptor on %s", expected.PageID)
 			}
 			var actualInputs, expectedInputs pageInputs
-			if p.restore.Inputs != nil {
-				actualInputs = *p.restore.Inputs
+			if p.parkedReading().Inputs != nil {
+				actualInputs = *p.parkedReading().Inputs
 			}
 			if expected.Inputs != nil {
 				expectedInputs = *expected.Inputs
 			}
-			if p.id != expected.PageID || p.restore.TopCommit != expected.TopCommit || p.restore.Query.Text != expected.Query.Text ||
+			if p.id != expected.PageID || p.parkedReading().TopCommit != expected.TopCommit || p.parkedReading().Query.Text != expected.Query.Text ||
 				!reflect.DeepEqual(actualInputs, expectedInputs) || p.collaboration.Editing != expected.Collaboration.Editing ||
 				p.todoListValue() != expected.Collaboration.todoListValue() {
 				t.Fatalf("lost cold reading or draft on %s, got input %q, editing %q, list %+v", expected.PageID, p.queryText, p.collaboration.Editing, p.todoListValue())
@@ -352,7 +352,7 @@ func TestTabBoundaryFrozenV2Restart(t *testing.T) {
 		}
 		for _, expected := range saved.WorkPages {
 			p := s.workPages[expected.Path]
-			if p == nil || p.restore == nil || p.id != expected.PageID || p.restore.TopCommit != expected.TopCommit || p.queryText != expected.Inputs.Text {
+			if p == nil || p.parkedReading() == nil || p.id != expected.PageID || p.parkedReading().TopCommit != expected.TopCommit || p.queryText != expected.Inputs.Text {
 				t.Fatalf("hidden worktree page lost: %s", expected.PageID)
 			}
 		}

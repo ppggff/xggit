@@ -148,7 +148,7 @@ func TestSidebarReferenceLoadingOrRestoringTargetImmediatelyCancelsOldLifetime(t
 			cancel := owner.current().referenceJob.cancel
 			owner.current().referenceJob.cancel = func() { stopped = true; cancel() }
 			if restoring {
-				p.restore = &savedPage{}
+				p.awaitRestore(&savedPage{})
 			} else {
 				replacement := newPage(p.repo, "replacement", "history")
 				replacement.historyJob.busy = true

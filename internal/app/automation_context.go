@@ -16,7 +16,7 @@ const automationContextLines = 200
 // Contexts are views over already-published UI payloads. This code has no Git,
 // filesystem, renderer, clipboard or command-execution path.
 func contextPageReady(p *page) bool {
-	return p != nil && !p.selectionPending && !p.loadingSnapshot && !p.historyJob.busy && !p.detailJob.busy && !p.fileJob.busy && p.historyJob.err == "" && p.detailJob.err == "" && p.fileJob.err == "" && !p.restorePending() && p.restoreDetail == nil && p.restoreReading == nil
+	return p != nil && !p.detail.next.selected && !p.loadingSnapshot && !p.historyJob.busy && !p.detailJob.busy && !p.fileJob.busy && p.historyJob.err == "" && p.detailJob.err == "" && p.fileJob.err == "" && !p.restoreUnfinished() && p.restoreReading == nil
 }
 func contextBuffer(p *page, kind string) *editor.Buffer {
 	if p.largeFile || p.module != nil {

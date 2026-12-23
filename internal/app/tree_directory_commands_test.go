@@ -131,7 +131,7 @@ func TestDirectoryRestoreUsesPublishedStateAndDraftDoesNotReplay(t *testing.T) {
 	s := &session{repo: p.repo, pages: workspacenav.Of(dest)}
 	b.sessions = workspacenav.Of(s)
 	q := fileSelectionQueue(b)
-	dest.restore = &decoded
+	dest.awaitRestore(&decoded)
 	b.readRestoredPage(s, dest)
 	for dest.historyJob.busy || dest.detailJob.busy || dest.fileJob.busy {
 		fileSelectionApply(t, q)

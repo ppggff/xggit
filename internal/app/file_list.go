@@ -37,8 +37,8 @@ func (a *App) displayedFiles(s *session, p *page) fileList {
 	} else if p.fileJob.busy {
 		if request := a.fileRequestState(s, p); request != nil && request.Status == "accepted" {
 			list.selected = request.Path
-		} else if p.restoreFile != "" {
-			list.selected = p.restoreFile
+		} else if p.detail.next.path != "" {
+			list.selected = p.detail.next.path
 		}
 	}
 	return list

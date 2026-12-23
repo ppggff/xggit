@@ -125,7 +125,7 @@ func restorePresentationPage(t *testing.T, p *page) *page {
 	s := &session{repo: p.repo, pages: workspacenav.Of(q)}
 	b.sessions = workspacenav.Of(s)
 	queue := fileSelectionQueue(b)
-	q.restore = &saved
+	q.awaitRestore(&saved)
 	b.readRestoredPage(s, q)
 	for q.historyJob.busy || q.detailJob.busy || q.fileJob.busy || q.treeJob.busy {
 		fileSelectionApply(t, queue)

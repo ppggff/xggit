@@ -137,7 +137,7 @@ func (a *App) projectFileBodyText(c *ui.Context, owner *session, p *page) (fileB
 	}
 	reading := p.fileBodyReadingValue()
 	frame.model = filebodyview.New(values, options, reading, document).WithMarks(a.cliBodyMarks(owner, p))
-	if values.Kind == "diff" && !p.loadingSnapshot && (!values.Disabled || detailMatchesSnapshot(p) && p.currentPath == p.detailSnapshot.currentPath) && a.collaboration.store != nil {
+	if values.Kind == "diff" && !p.loadingSnapshot && (!values.Disabled || detailMatchesSnapshot(p) && p.currentPath == p.detail.shown.currentPath) && a.collaboration.store != nil {
 		anchors := map[string]collaboration.Anchor{}
 		locations := map[string]workingcommentread.Location{}
 		published, _ := a.collaborationViewState(owner)

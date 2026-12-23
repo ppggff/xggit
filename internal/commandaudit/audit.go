@@ -551,6 +551,7 @@ func Scan(root string) (Report, error) {
 		fileBodyUISource(&r, rel, file)
 		blameUISource(&r, rel, file)
 		blameHostSource(&r, rel, file)
+		pageSlotSource(&r, rel, file)
 		nativeKeySource(&r, rel, file)
 		searchSource(&r, rel, file)
 		searchHostSource(&r, rel, file)

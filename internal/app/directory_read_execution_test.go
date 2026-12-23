@@ -62,7 +62,7 @@ func TestDirectoryReadContinuationsRetainOwnerBindingAndFacts(t *testing.T) {
 	owner := &session{repo: p.repo, pages: workspacenav.Of(dest)}
 	b.sessions = workspacenav.Of(owner)
 	queue := fileSelectionQueue(b)
-	dest.restore = &pendingSaved
+	dest.awaitRestore(&pendingSaved)
 	b.readRestoredPage(owner, dest)
 	for dest.historyJob.busy || dest.detailJob.busy || dest.fileJob.busy {
 		fileSelectionApply(t, queue)
@@ -233,7 +233,7 @@ func TestDirectoryReplacementExplicitOwnerAndRestoreWithoutReplay(t *testing.T) 
 		t.Fatal("retry form restore ran the command or lost draft")
 	}
 	queue := fileSelectionQueue(b)
-	dest.restore = &saved
+	dest.awaitRestore(&saved)
 	b.readRestoredPage(owner, dest)
 	for dest.historyJob.busy || dest.detailJob.busy || dest.fileJob.busy {
 		fileSelectionApply(t, queue)

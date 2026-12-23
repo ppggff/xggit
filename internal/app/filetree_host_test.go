@@ -286,7 +286,7 @@ func TestFileTreeOptionDragsFilenameEdgeWithoutHeader(t *testing.T) {
 func TestFileTreePendingNewSelectionDoesNotPersistPreviousAnchor(t *testing.T) {
 	_, p, _ := readingFixture(t)
 	p.restoreFilesPosition(stdwidgets.ListPosition{Row: 40}, "old-file.go")
-	p.selectionPending = true
+	p.detail.next.selected = true
 	saved := capturePage(p)
 	if saved.CurrentPath != "" || saved.Reading.Files.Row != 0 || saved.Reading.FilesAnchor != "" {
 		t.Fatal("pending new source retained previous file anchor", saved.CurrentPath, saved.Reading.Files, saved.Reading.FilesAnchor)

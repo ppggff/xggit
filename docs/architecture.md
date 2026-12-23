@@ -96,7 +96,16 @@ CLI 请求先由 `automation` 校验，再由 `App.queryAutomation` 分发。读
 
 文件列表的显示选项是 `page.fileOptions` 一个值（`filelist.Options`）。命令准备好 `filelist.Change`，发布时应用到当前选项得到新值，回执的前后描述和安装使用同一对值。状态令牌直接包含该值，它的 JSON 编码必须覆盖每个字段。存档仍使用原来的平铺字段名。
 
-Blame 页的内容放在一个槽位 `page.blame`（`contentSlot`，见 `content_slot.go`）里，分「已显示」和「等待中」两格。已显示的状态与内容成对替换，等待中只有目标状态和读取它的任务代次。打开、刷新和重启恢复都由 `beginBlameRead` 启动，由 `publishBlameResult` 发布，成功后整体换上，失败或取消只丢掉等待格。槽位为空时保留目标，供存档和重试使用，但不自动重读。滚动位置由组件报告，单独保存。其他页面仍用 `page.restore`、`restoreIdentity` 和 `restoreDetail` 表示恢复阶段。需要判断页面是否在等待恢复时，用 `restorePending`、`restoreParked` 等方法，写入存档用 `awaitRestore`，不直接读写这些字段。
+Blame 页的内容放在一个槽位 `page.blame`（`contentSlot`，见 `content_slot.go`）里，分「已显示」和「等待中」两格。已显示的状态与内容成对替换，等待中只有目标状态和读取它的任务代次。打开、刷新和重启恢复都由 `beginBlameRead` 启动，由 `publishBlameResult` 发布，成功后整体换上，失败或取消只丢掉等待格。槽位为空时保留目标，供存档和重试使用，但不自动重读。滚动位置由组件报告，单独保存。需要判断页面是否在等待恢复时，用 `restorePending`、`restoreParked`、`restoreUnfinished` 等方法，写入存档用 `awaitRestore`，不直接读写槽位。
+
+其他页面有两个槽位，定义在 `page_slots.go`。它们只有「等待中」一格由 `slotWait` 管理，已显示的内容仍在 `page` 原来的字段里，由各自唯一的安装函数替换。
+
+| 槽位 | 任务 | 等待中的目标 | 已显示 |
+| --- | --- | --- | --- |
+| `page.primary` | `historyJob` | 待恢复的存档，以及仓库身份是否已核对。普通读取没有存档，条件记在 `requestedQuery` | 列表字段与 `primaryReady` |
+| `page.detail` | `detailJob` | 是否已选中新提交、请求的模式、要打开的文件 | `detail.shown` 快照与详情字段 |
+
+详情依赖首层内容。首层换了选中目标时，用 `retargetDetail` 等方法放入新的详情目标，旧的详情读取随即不能再发布。目标没变时，正在进行的详情读取继续有效。读取由任务代次认领，任务启动后才登记，成功、失败、取消或结果被拒都会结束它。有存档目标时失败会保留目标，供保存和刷新重试，不自动重读。正文的版本侧和待恢复位置（`pendingFileSide`、`restoreReading`）还没有放进槽位。
 
 `internal/app/ui_state.go` 从这些状态生成公开的 `ui.state` 和状态令牌。
 

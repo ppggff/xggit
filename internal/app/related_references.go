@@ -45,7 +45,7 @@ func (a *App) openRelatedReferences(s *session, source *page, oid string) {
 			}
 			saved.Selected = []string{oid}
 			saved.Query.Tips = s.tips(p)
-			p.restoreDetail = &saved
+			p.awaitList(&saved)
 			a.history(s, p, false)
 		}, nil
 	})

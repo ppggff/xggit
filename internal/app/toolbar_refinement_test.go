@@ -198,11 +198,11 @@ func TestDetailModePendingRetainsAppliedReadingAndCancel(t *testing.T) {
 	if saved.Mode != 0 {
 		t.Fatal("saved unapplied mode")
 	}
-	if r := a.ExecuteUICommand(a.pageCommandRequest("page.cancel", `{}`)); r.Status != "completed" || p.pendingDetailMode != nil || p.mode != 0 || p.currentPath != oldPath {
+	if r := a.ExecuteUICommand(a.pageCommandRequest("page.cancel", `{}`)); r.Status != "completed" || p.detail.next.mode != nil || p.mode != 0 || p.currentPath != oldPath {
 		t.Fatal(r)
 	}
 	readRun(t, a, wait, "detail.mode", uiCommandArgs{Mode: "tree"})
-	if p.mode != 1 || p.directory == nil || p.pendingDetailMode != nil || p.currentPath != oldPath {
+	if p.mode != 1 || p.directory == nil || p.detail.next.mode != nil || p.currentPath != oldPath {
 		t.Fatal("tree not committed atomically")
 	}
 	readRun(t, a, wait, "detail.mode", uiCommandArgs{Mode: "changes"})
@@ -217,7 +217,7 @@ func TestDetailModePendingRetainsAppliedReadingAndCancel(t *testing.T) {
 	if failed.Error == nil || len(presentationFacts(failed, "reading.failed")) != 1 {
 		t.Fatal("missing actual mode failure", failed.Status, failed.Error)
 	}
-	if p.pendingDetailMode != nil || p.currentPath != oldPath || p.body != oldBody || p.mode != 0 {
+	if p.detail.next.mode != nil || p.currentPath != oldPath || p.body != oldBody || p.mode != 0 {
 		t.Fatal("mode failure erased last success")
 	}
 }
@@ -310,7 +310,7 @@ func TestDetailModeShallowAndExecutorBindingCancellation(t *testing.T) {
 	oldPath, oldBody := p.currentPath, p.body
 	a.bindingFactory.Close()
 	r := wait(a.ExecuteUICommand(a.pageCommandRequest("detail.mode", `{"mode":"tree"}`)))
-	if r.Status != "canceled" || p.pendingDetailMode != nil || p.mode != 0 || p.currentPath != oldPath || p.body != oldBody {
+	if r.Status != "canceled" || p.detail.next.mode != nil || p.mode != 0 || p.currentPath != oldPath || p.body != oldBody {
 		t.Fatal("binding cancellation left pending mode", r)
 	}
 	a.bindingFactory = nil
@@ -318,11 +318,11 @@ func TestDetailModeShallowAndExecutorBindingCancellation(t *testing.T) {
 	p.comparison.Old = ""
 	readRun(t, a, wait, "detail.mode", uiCommandArgs{Mode: "tree"})
 	readRun(t, a, wait, "detail.mode", uiCommandArgs{Mode: "changes"})
-	if p.mode != 0 || p.pendingDetailMode != nil || !strings.Contains(p.message, "浅克隆边界") {
+	if p.mode != 0 || p.detail.next.mode != nil || !strings.Contains(p.message, "浅克隆边界") {
 		t.Fatal("shallow boundary kept pending mode")
 	}
 	readRun(t, a, wait, "detail.mode", uiCommandArgs{Mode: "tree"})
-	if p.mode != 1 || p.directory == nil || p.pendingDetailMode != nil {
+	if p.mode != 1 || p.directory == nil || p.detail.next.mode != nil {
 		t.Fatal("shallow file tree no longer opens")
 	}
 }
@@ -348,7 +348,7 @@ func TestDetailModeNavigationCancelsPendingMode(t *testing.T) {
 	}
 	nav := a.ExecuteUICommand(a.pageCommandRequest("navigation.back", `{}`))
 	nav = wait(nav)
-	if nav.Status != "completed" || p.pendingDetailMode != nil || p.mode != 0 || p.commit.OID != cs[1].OID {
+	if nav.Status != "completed" || p.detail.next.mode != nil || p.mode != 0 || p.commit.OID != cs[1].OID {
 		t.Fatal("navigation replayed mode request", nav, p.mode, p.commit.OID)
 	}
 }

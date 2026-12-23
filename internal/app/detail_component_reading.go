@@ -3,7 +3,7 @@ package app
 import "xggit/internal/detailview"
 
 func detailMountPage(display *page) *page {
-	if live := display.detailDisplayOwner; display.loadingSnapshot && live != nil && live.detailSnapshot == display {
+	if live := display.detailDisplayOwner; display.loadingSnapshot && live != nil && live.detail.shown == display {
 		return live
 	}
 	return display
@@ -50,7 +50,7 @@ func (p *page) archiveDisplayedInfoPose(display *page) {
 // The previous document and rows remain on screen while the next selection
 // reads. Keep their last native positions with their original snapshot.
 func (p *page) archiveDisplayedFilePose(display *page) {
-	if display == nil || display != p.detailSnapshot || !display.loadingSnapshot ||
+	if display == nil || display != p.detail.shown || !display.loadingSnapshot ||
 		p.currentPath != display.currentPath || p.bodyDocumentVersion != display.bodyDocumentVersion {
 		return
 	}

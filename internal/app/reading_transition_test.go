@@ -55,7 +55,7 @@ func TestReadingTransitionRequestedAppliedAndDetachedFacts(t *testing.T) {
 				fileSelectionApply(t, q)
 				done, _ := a.UICommandResult(r.RequestID)
 				facts := readingFacts(done, "reading.applied")
-				if done.Status != "completed" || len(facts) != 1 || p.mode != tc.mode || p.side != tc.side || string(p.raw) != tc.raw || p.pendingFileSide != nil || p.pendingDetailMode != nil {
+				if done.Status != "completed" || len(facts) != 1 || p.mode != tc.mode || p.side != tc.side || string(p.raw) != tc.raw || p.pendingFileSide != nil || p.detail.next.mode != nil {
 					t.Fatal("publication", done, readingValue(p), string(p.raw))
 				}
 				if *facts[0].After.Reading != readingValue(p) || done.Tasks[0].Binding == nil {
@@ -99,7 +99,7 @@ func TestReadingTransitionFailureRetainsLastSuccessfulContent(t *testing.T) {
 			r := a.ExecuteUICommand(a.pageCommandRequest(id, args))
 			fileSelectionApply(t, q)
 			r, _ = a.UICommandResult(r.RequestID)
-			if r.Status != "failed" || p.body != oldCode || string(p.raw) != oldRaw || p.mode != 0 || p.side != 0 || p.pendingFileSide != nil || p.pendingDetailMode != nil || len(readingFacts(r, "reading.applied")) != 0 || len(readingFacts(r, "reading.failed")) != 1 {
+			if r.Status != "failed" || p.body != oldCode || string(p.raw) != oldRaw || p.mode != 0 || p.side != 0 || p.pendingFileSide != nil || p.detail.next.mode != nil || len(readingFacts(r, "reading.applied")) != 0 || len(readingFacts(r, "reading.failed")) != 1 {
 				t.Fatal("failed request published", r, readingValue(p))
 			}
 		})
@@ -146,7 +146,7 @@ func TestReadingTransitionCancellationStaleAndBackground(t *testing.T) {
 				} else if done.Status != "canceled" || p.body != oldCode || len(readingFacts(done, "reading.applied")) != 0 {
 					t.Fatal("stale publication", done)
 				}
-				if p.pendingFileSide != nil || p.pendingDetailMode != nil {
+				if p.pendingFileSide != nil || p.detail.next.mode != nil {
 					t.Fatal("orphan pending request")
 				}
 			})
@@ -180,12 +180,12 @@ func TestReadingTransitionRestoreAppliedAndPendingWithoutReplay(t *testing.T) {
 			owner := &session{repo: p.repo, pages: workspacenav.Of(dest)}
 			b.sessions = workspacenav.Of(owner)
 			rq := fileSelectionQueue(b)
-			dest.restore = &saved
+			dest.awaitRestore(&saved)
 			b.readRestoredPage(owner, dest)
 			for dest.historyJob.busy || dest.detailJob.busy || dest.fileJob.busy {
 				fileSelectionApply(t, rq)
 			}
-			if dest.mode != 1 || dest.side != 1 || dest.currentPath != "other.txt" || string(dest.raw) != "old\n" || dest.queryText != p.queryText || len(b.commands.executions) != 0 || dest.pendingFileSide != nil || dest.pendingDetailMode != nil {
+			if dest.mode != 1 || dest.side != 1 || dest.currentPath != "other.txt" || string(dest.raw) != "old\n" || dest.queryText != p.queryText || len(b.commands.executions) != 0 || dest.pendingFileSide != nil || dest.detail.next.mode != nil {
 				t.Fatal("restore lost reading/replayed request", readingValue(dest))
 			}
 			owner.stop()

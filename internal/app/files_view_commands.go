@@ -107,7 +107,7 @@ func (v *filesViewIntent) taskGuard(a *App, generation uint64) commandKernelGuar
 func fileTreeValue(p *page) filelist.Summary { return p.fileOptions.Summary(p.mode == 1) }
 
 func (v *filesViewIntent) matches(p *page) bool {
-	return p.pendingDetailMode == nil && !p.selectionPending && !p.detailJob.busy && v.comparison == p.comparison && v.mode == p.mode && v.side == p.side && v.scope == p.scope && v.selection == p.selected.revision
+	return p.detail.next.mode == nil && !p.detail.next.selected && !p.detailJob.busy && v.comparison == p.comparison && v.mode == p.mode && v.side == p.side && v.scope == p.scope && v.selection == p.selected.revision
 }
 
 func (a *App) prepareFilesView(target filesTarget) (*filesViewIntent, error) {
@@ -121,7 +121,7 @@ func (a *App) prepareFilesView(target filesTarget) (*filesViewIntent, error) {
 	if s.unavailable != nil {
 		return nil, fmt.Errorf("仓库暂不可用，请重试")
 	}
-	if p.loadingSnapshot || p.restorePending() || p.restoreDetail != nil || p.pendingDetailMode != nil || p.detailJob.busy || p.selectionPending {
+	if p.loadingSnapshot || p.restoreUnfinished() || p.detail.next.mode != nil || p.detailJob.busy || p.detail.next.selected {
 		return nil, fmt.Errorf("请等待读取完成")
 	}
 	if target.ProjectionToken != "" && target.ProjectionToken != fileTreeToken(p) {

@@ -49,7 +49,7 @@ func TestFileStatsFollowLoadedIdentityAndSnapshot(t *testing.T) {
 	p.file.Stats = &fileChangeStats{Added: 12, Deleted: 5}
 	rememberDetail(p)
 	setFileIdentity(p, gitread.File{Path: "b"})
-	if p.file.Stats != nil || p.detailSnapshot.file.Stats.Added != 12 {
+	if p.file.Stats != nil || p.detail.shown.file.Stats.Added != 12 {
 		t.Fatal("stale stats or snapshot lost")
 	}
 	p.file.Stats = &fileChangeStats{Added: 1}

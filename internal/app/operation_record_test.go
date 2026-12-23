@@ -82,7 +82,7 @@ func TestRepoSwitchFromCompactMenuIsRecordedAndFilterable(t *testing.T) {
 }
 func TestLegacyLazyPagesAcquireStableSavedPageIdentity(t *testing.T) {
 	_, _, p := operationFixture(t)
-	p.restore = &savedPage{Kind: "history", Title: "历史", Path: "/repo"}
+	p.awaitRestore(&savedPage{Kind: "history", Title: "历史", Path: "/repo"})
 	captured := pageSnapshot(p)
 	if captured.PageID == "" || captured.PageID != p.id {
 		t.Fatal(captured.PageID, p.id)
@@ -178,7 +178,7 @@ func TestScopedRefMenuCapturesStateBeforeMutation(t *testing.T) {
 
 func TestLazyClosedPageKeepsItsSavedDescriptor(t *testing.T) {
 	a, s, p := operationFixture(t)
-	p.restore = &savedPage{PageID: p.id, Kind: "search", Title: "results", Path: s.repo.Path, Commit: "saved-commit", SourceRev: "saved-revision", SearchSubset: []searchread.Target{{Path: "file.go", Line: 3}}, Selected: []string{"saved-commit"}, DetailsHidden: true}
+	p.awaitRestore(&savedPage{PageID: p.id, Kind: "search", Title: "results", Path: s.repo.Path, Commit: "saved-commit", SourceRev: "saved-revision", SearchSubset: []searchread.Target{{Path: "file.go", Line: 3}}, Selected: []string{"saved-commit"}, DetailsHidden: true})
 	var state operationState
 	_ = json.Unmarshal(a.operationState(s), &state)
 	if state.Page.Commit != "saved-commit" || len(state.Page.SearchSubset) != 1 || !state.Page.DetailsHidden {

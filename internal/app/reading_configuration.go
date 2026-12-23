@@ -73,7 +73,7 @@ func validateReadingConfiguration(id string, args uiCommandArgs, s *session, p *
 			return fmt.Errorf("%s", reason)
 		}
 	case "history.order", "history.condition.remove":
-		if !hasHistory(p) || p.restorePending() || p.restoreDetail != nil {
+		if !hasHistory(p) || p.restoreUnfinished() {
 			return fmt.Errorf("当前页面不支持历史筛选")
 		}
 		if id == "history.condition.remove" && args.Target != "all" {
@@ -170,12 +170,12 @@ func (a *App) applyReadingConfiguration(v *readLifecycleIntent) error {
 			}
 		case "comparison.configure", "comparison.swap":
 			if v.id == "comparison.swap" && p.explicitCommitComparison() || p.kind == "working" && old.Scope != next.Scope {
-				p.selectionPending = true
+				p.detail.next.selected = true
 			}
 			p.configureReading(next, v.id == "comparison.swap")
 			p.stashPart, p.parent = next.Part, next.Parent-1
-			p.pendingDetailMode = nil
-			p.restoreFile, p.restoreReading = p.currentPath, nil
+			p.detail.park(detailTarget{selected: p.detail.next.selected, path: p.currentPath})
+			p.restoreReading = nil
 		}
 	}, old, next) {
 		return nil

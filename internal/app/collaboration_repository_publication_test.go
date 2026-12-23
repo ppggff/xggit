@@ -144,7 +144,7 @@ func TestCollaborationRepositoryPublication(t *testing.T) {
 						}
 					}
 					if mode == "save-failed" {
-						if done.Status != "failed" || done.Error == nil || done.Error.Code != "input_blocked" || a.current().current() != p || p.restoreDetail != nil || a.collaboration.pending[draftID].Body != "saved late" {
+						if done.Status != "failed" || done.Error == nil || done.Error.Code != "input_blocked" || a.current().current() != p || p.listTarget() != nil || a.collaboration.pending[draftID].Body != "saved late" {
 							t.Fatal("save failure detached input", done)
 						}
 						restore()
@@ -157,7 +157,7 @@ func TestCollaborationRepositoryPublication(t *testing.T) {
 							t.Fatal("save retry failed", retry)
 						}
 					} else if composing {
-						if capture, ok := a.captureCollaborationInput(s, p); !ok || !capture.Composing || p.restoreDetail != nil {
+						if capture, ok := a.captureCollaborationInput(s, p); !ok || !capture.Composing || p.listTarget() != nil {
 							t.Fatal("editor was detached during publication")
 						}
 						if done.Status != "failed" || done.Error == nil || done.Error.Code != "input_blocked" || a.current().current() != p || s.pages.At(0) != p {

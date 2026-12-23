@@ -126,7 +126,7 @@ func prepareReferenceScope(id string, args uiCommandArgs, s *session, p *page) (
 	} else if id != "history.scope" {
 		return nil, nil
 	}
-	if !p.dynamicReferences() || p.restorePending() || p.restoreDetail != nil {
+	if !p.dynamicReferences() || p.restoreUnfinished() {
 		return nil, fmt.Errorf("此页面没有可编辑的引用范围，或仍在恢复")
 	}
 	if args.Enabled != nil && mode != "include" && mode != "hide" {

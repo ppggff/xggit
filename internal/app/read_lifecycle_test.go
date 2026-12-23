@@ -229,7 +229,7 @@ func TestReadLifecycleReadonlyRecoveryAndPanelDoNotReplay(t *testing.T) {
 	s := a.current()
 	saved := capturePage(p)
 	q := newPage(p.repo, "cold", "history")
-	q.restore = &saved
+	q.awaitRestore(&saved)
 	s.pages.Append(q)
 	queue := fileSelectionQueue(a)
 	count := len(a.commands.order)
@@ -238,7 +238,7 @@ func TestReadLifecycleReadonlyRecoveryAndPanelDoNotReplay(t *testing.T) {
 	s.pages = workspacenav.Restore(s.pages.Snapshot()[:1], 0)
 	s.workPages = map[string]*page{"retired": q}
 	fileSelectionApply(t, queue)
-	if q.restoreIdentity == nil || q.repo != p.repo || len(a.commands.order) != count {
+	if !q.restoring() || q.repo != p.repo || len(a.commands.order) != count {
 		t.Fatal("retired restoration published or dispatched")
 	}
 	openTestPanel(t, a, "commands.open", uiCommandArgs{Target: "page.refresh"})
@@ -268,11 +268,11 @@ func TestReadLifecycleRefreshColdCrossWorktreePage(t *testing.T) {
 	saved.PageID, saved.Kind, saved.Path = q.id, "file", dir
 	saved.Query.Tips, saved.Query.Path = []string{p.repo.Head}, "README.md"
 	saved.SourceRev, saved.CurrentPath = p.repo.Head, "README.md"
-	q.restore = &saved
+	q.awaitRestore(&saved)
 	s.pages.Append(q)
 	queue := fileSelectionQueue(a)
 	r := waitReadLifecycle(t, a, queue, a.ExecuteUICommand(a.pageCommandRequest("page.refresh", string(commandArguments(uiCommandArgs{Page: q.id})))))
-	if r.Status != "completed" || q.repo.Path != dir || q.restoreIdentity != nil || len(q.commits) == 0 || !reflect.DeepEqual(lifecycleFacts(r), []string{"page.restored"}) {
+	if r.Status != "completed" || q.repo.Path != dir || q.restoring() || len(q.commits) == 0 || !reflect.DeepEqual(lifecycleFacts(r), []string{"page.restored"}) {
 		t.Fatal("cross-worktree restoration lost its continuation", r)
 	}
 	s.stop()

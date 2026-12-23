@@ -55,7 +55,7 @@ func (p *page) historyComponentPose() (historyui.Report, bool) {
 		return historyui.Report{}, false
 	}
 	report, ok := p.historySource.native.Read()
-	if !ok || report.Scene != p.historySource.scene || report.Rows != historyReadingRowsToken(p) || len(p.graph.Rows) == 0 && (p.restorePending() || p.restoreDetail != nil) {
+	if !ok || report.Scene != p.historySource.scene || report.Rows != historyReadingRowsToken(p) || len(p.graph.Rows) == 0 && p.restoreUnfinished() {
 		return historyui.Report{}, false
 	}
 	if report.Reading.Position.Row < 0 || !validHistoryCoordinate(report.Reading.Position.Offset) || !validHistoryCoordinate(float64(report.Reading.GraphX)) || !validHistoryCoordinate(float64(report.Reading.ConditionX)) || !validHistoryCoordinate(float64(report.Reading.ConditionY)) {

@@ -240,7 +240,7 @@ func TestNavigationReceiptColdPageActivationKeepsSavedDestination(t *testing.T) 
 	cold := newPage(p.repo, "cold blame", "blame")
 	saved := savedPage{PageID: cold.id, Kind: "blame", Path: p.repo.Location(), SourceRev: p.repo.Head, CurrentPath: "README.md"}
 	applyPageInputs(cold, saved)
-	cold.restore = &saved
+	cold.awaitRestore(&saved)
 	s.pages.Append(cold)
 	r := auxiliaryRun(t, a, "page.activate", uiCommandArgs{Page: cold.id})
 	n := &s.navigation
@@ -271,7 +271,7 @@ func TestNavigationReceiptColdIdentityKeepsSnapshotUntilHistoryBody(t *testing.T
 	saved.PageID = cold.id
 	saved.Kind = "revision"
 	applyPageInputs(cold, saved)
-	cold.restore = &saved
+	cold.awaitRestore(&saved)
 	s.pages.Append(cold)
 	auxiliaryRun(t, a, "page.activate", uiCommandArgs{Page: cold.id})
 	select {
@@ -280,7 +280,7 @@ func TestNavigationReceiptColdIdentityKeepsSnapshotUntilHistoryBody(t *testing.T
 	case <-time.After(10 * time.Second):
 		t.Fatal("missing restore identity")
 	}
-	if cold.restoreDetail == nil || s.navigation.visits[s.navigation.index].saved == nil {
+	if cold.listTarget() == nil || s.navigation.visits[s.navigation.index].saved == nil {
 		t.Fatal("identity phase discarded cold history snapshot")
 	}
 	var late func()
@@ -295,7 +295,7 @@ func TestNavigationReceiptColdIdentityKeepsSnapshotUntilHistoryBody(t *testing.T
 	fwd := a.ExecuteUICommand(a.pageCommandRequest("navigation.forward", `{}`))
 	late() // Superseded history must not unblock or override the new recovery.
 	done := waitReadLifecycle(t, a, q, fwd)
-	if done.Status != "completed" || s.current() != cold || len(cold.commits) == 0 || cold.restoreDetail != nil || len(s.navigation.visits) != count {
-		t.Fatal("cold round trip stopped recovery", done.Status, len(cold.commits), cold.restoreDetail, len(s.navigation.visits))
+	if done.Status != "completed" || s.current() != cold || len(cold.commits) == 0 || cold.listTarget() != nil || len(s.navigation.visits) != count {
+		t.Fatal("cold round trip stopped recovery", done.Status, len(cold.commits), cold.listTarget(), len(s.navigation.visits))
 	}
 }

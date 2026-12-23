@@ -150,7 +150,7 @@ func detailHostSource(r *Report, rel string, file *ast.File) {
 		"consumeDetailReport":      {"!a.detailFrameValid(f)", "action.Token != f.token", "f.requests[action.Key]", "a.ExecuteUICommand", "action.Size > 10000", `if action.Panel == "commit-info"`, `!values.InfoOpen || values.Disabled || values.OID == "" || f.display != f.page`, "args.Repository, args.Page = a.repositoryCommandKey(f.owner), f.page.id"},
 		"infoReadingValue":         {"p.infoSource.owner == p", "pose.Version == p.infoReadingVersion", "pose.DocumentID == infoDocumentIdentity(p)", "validHistoryCoordinate"},
 		"archiveDisplayedInfoPose": {"p.infoSource.owner != p", "p.infoReadingVersion != display.infoReadingVersion", "pose.DocumentID == infoDocumentIdentity(display)", "display.infoX, display.infoY = pose.X, pose.Y"},
-		"detailView":               {"p.archiveDisplayedInfoPose(p.detailSnapshot)", "a.projectDetail", "a.detailUI.RenderDetail", "slots.Files.Children", "slots.Body.Children"},
+		"detailView":               {"p.archiveDisplayedInfoPose(p.detail.shown)", "a.projectDetail", "a.detailUI.RenderDetail", "slots.Files.Children", "slots.Body.Children"},
 	}
 	for _, decl := range file.Decls {
 		fn, ok := decl.(*ast.FuncDecl)

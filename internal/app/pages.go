@@ -49,9 +49,6 @@ func (a *App) refreshPage(e *uiCommandExecution, s *session, p *page) {
 		if !a.allowCommentPublication(s, p) {
 			return
 		}
-		if p.restore == nil {
-			p.restore = p.restoreIdentity
-		}
 		a.restoreCommandPage(e, a.commands.activeTask, s, p)
 		return
 	}
@@ -94,7 +91,7 @@ func (a *App) refreshPage(e *uiCommandExecution, s *session, p *page) {
 				if refreshesSingleFile(p) {
 					a.loadFile(p, p.file)
 				} else {
-					p.restoreFile = p.currentPath
+					p.reopenFile(p.currentPath)
 					a.readCommandDetail(a.commands.active, p)
 				}
 			}
@@ -277,5 +274,5 @@ func refreshesSingleFile(p *page) bool {
 // Capture reading intent now. The read plan resolves saved names once.
 func prepareHistoryRefresh(p *page) {
 	saved := capturePage(p)
-	p.restoreDetail = &saved
+	p.awaitList(&saved)
 }

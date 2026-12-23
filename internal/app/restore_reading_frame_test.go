@@ -142,7 +142,7 @@ func TestRestoredCodeReadingThroughWorkspaceStartup(t *testing.T) {
 			saved := checkpoint.Sessions[0].Pages[0]
 			if saved.Commit != p.commit.OID || saved.Reading == nil || saved.Reading.Code == nil || saved.Reading.Code.AnchorLine != 46 {
 				q := b.current().current()
-				t.Fatalf("checkpoint during restoration lost installed snapshot: commit=%s reading=%+v restoreDetail=%v restoreReading=%v", saved.Commit, saved.Reading, q.restoreDetail != nil, q.restoreReading != nil)
+				t.Fatalf("checkpoint during restoration lost installed snapshot: commit=%s reading=%+v listTarget=%v restoreReading=%v", saved.Commit, saved.Reading, q.listTarget() != nil, q.restoreReading != nil)
 			}
 		}
 		fileSelectionApply(t, queue)

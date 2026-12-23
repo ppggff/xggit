@@ -21,7 +21,7 @@ func (a *App) locationRequestState(s *session) *UILocationRequest {
 			state.DestinationPageID = e.selection.page.id
 			state.Commit = e.selection.chosen[0].OID
 			state.Phase = "reading"
-			if !e.selection.page.selectionPending && !e.selection.page.detailJob.busy && !e.selection.page.fileJob.busy {
+			if !e.selection.page.detail.next.selected && !e.selection.page.detailJob.busy && !e.selection.page.fileJob.busy {
 				state.Phase = "ready"
 			}
 		}

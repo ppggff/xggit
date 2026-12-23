@@ -92,12 +92,13 @@ func canonicalPageQuery(q gitread.Query) gitread.Query {
 	return q
 }
 func pendingPageTarget(p *page) *savedPage {
-	for _, v := range []*savedPage{p.restoreSnapshot(), p.restoreSearch, p.restoreDetail} {
-		if v != nil {
-			return v
-		}
+	if v := p.restoreSnapshot(); v != nil {
+		return v
 	}
-	return nil
+	if p.restoreSearch != nil {
+		return p.restoreSearch
+	}
+	return p.listTarget()
 }
 
 func buildPageTarget(p *page) *navPageTarget {

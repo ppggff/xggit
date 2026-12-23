@@ -144,7 +144,7 @@ func TestSearchUIRealSSHFailureCancelContextAndSnapshotRetry(t *testing.T) {
 	saved.Inputs.Regexp = true
 	dest := newPage(p.repo, "restored", "search")
 	saved.PageID = dest.id
-	dest.restore = &saved
+	dest.awaitRestore(&saved)
 	s.pages.Append(dest)
 	roots := len(a.commands.order)
 	f.remote(t, "printf grep-fail > "+owned+"/mode")

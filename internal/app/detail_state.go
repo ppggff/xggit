@@ -12,7 +12,7 @@ import (
 // Keep the previous, internally consistent detail while the next selection is
 // read. Its action toolbars are disabled while shown; code stays at full opacity.
 func rememberDetail(p *page) {
-	p.selectionPending = false
+	p.detail.next.selected = false
 	p.captureInfoComponentPose()
 	// Use the same display adapter as a live page, but capture only the
 	// inputs to the three detail surfaces. A future page field must opt in.
@@ -58,7 +58,7 @@ func rememberDetail(p *page) {
 		snapshot.selected.Add(id)
 	}
 	snapshot.filesPosition, snapshot.filesAnchor = p.fileTreeViewport()
-	p.detailSnapshot = snapshot
+	p.detail.shown = snapshot
 }
 func setFileIdentity(p *page, f gitread.File) {
 	p.captureFilesComponentPose()
@@ -102,7 +102,7 @@ func installFileIdentity(p *page, f gitread.File) {
 	p.message = ""
 }
 func detailMatchesSnapshot(p *page) bool {
-	old := p.detailSnapshot
+	old := p.detail.shown
 	return old != nil && p.commit.OID == old.commit.OID && p.comparison == old.comparison && p.mode == old.mode && p.scope == old.scope && p.side == old.side && p.fullContext == old.fullContext && (p.kind != "file" || p.onlyFile == old.onlyFile && p.follow == old.follow && p.queryPath == old.queryPath)
 }
 
@@ -110,7 +110,7 @@ func detailMatchesSnapshot(p *page) bool {
 // which commit owns the current file. Do not discard completed reading for
 // those options merely because the presentation snapshot differs.
 func detailFileBelongsToSelection(p *page) bool {
-	old := p.detailSnapshot
+	old := p.detail.shown
 	return old == nil || p.commit.OID == old.commit.OID && p.comparison == old.comparison && p.scope == old.scope && p.mode == old.mode
 }
 
@@ -120,8 +120,8 @@ func hasDisplayedFile(p *page) bool {
 
 // A mode request is not an applied reading state until its data is ready.
 func requestedDetailMode(p *page) int {
-	if p.pendingDetailMode != nil {
-		return *p.pendingDetailMode
+	if p.detail.next.mode != nil {
+		return *p.detail.next.mode
 	}
 	return p.mode
 }

@@ -145,7 +145,7 @@ func TestCommandQueryFilterAdmissionDuringLoad(t *testing.T) {
 				saved := roundTripFindPage(t, capturePage(p))
 				p = newPage(p.repo, p.title, p.kind)
 				applyPageInputs(p, saved)
-				p.restoreIdentity = &saved
+				p.primary.begin(primaryTarget{saved: &saved, unverified: true}, p.historyJob.seq)
 				s := a.current()
 				s.pages.Replace(s.pages.Index(), p)
 				f.page = p
@@ -243,7 +243,7 @@ func TestCommandQueryFilterFailureRecovery(t *testing.T) {
 				s := a.current()
 				p = newPage(p.repo, p.title, p.kind)
 				applyPageInputs(p, saved)
-				p.restoreIdentity = &saved
+				p.primary.begin(primaryTarget{saved: &saved, unverified: true}, p.historyJob.seq)
 				s.pages.Replace(s.pages.Index(), p)
 				f.page = p
 				roots = len(a.commands.order)

@@ -127,7 +127,7 @@ func TestFileTreeUIRealSSHMetadataFailureRetryDerivedCancelAndRestore(t *testing
 	dest := newPage(p.repo, "restored", "history")
 	s.pages.Append(dest)
 	s.pages.SelectAt(s.pages.Len() - 1)
-	dest.restore = &saved
+	dest.awaitRestore(&saved)
 	roots = len(a.commands.order)
 	a.readRestoredPage(s, dest)
 	for dest.historyJob.busy || dest.detailJob.busy || dest.fileJob.busy {

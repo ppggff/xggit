@@ -191,7 +191,7 @@ func TestBlameExecutionCancelAndCloseSourceRejectLatePublication(t *testing.T) {
 			if frozen.Status != "canceled" || frozen.Error.Code != "page_closed" {
 				t.Fatal(frozen)
 			}
-			if stage == "detail" && (destination.selectionPending || destination.currentPath != "" || destination.detailSnapshot != nil || destination.commit.OID == "") {
+			if stage == "detail" && (destination.detail.next.selected || destination.currentPath != "" || destination.detail.shown != nil || destination.commit.OID == "") {
 				t.Fatal("canceled source left stale pending content")
 			}
 			select {

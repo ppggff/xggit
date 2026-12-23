@@ -93,7 +93,7 @@ func (a *App) directoryGuard(v *treeDirectoryIntent, generation *uint64) command
 		return commandKernelGuard{}
 	}
 	p := v.page
-	if p.loadingSnapshot || p.detailJob.busy || p.selectionPending || p.pendingDetailMode != nil || v.comparison != p.comparison || v.mode != p.mode || v.side != p.side || v.scope != p.scope || v.selection != p.selected.revision || v.key != "" && (p.directory == nil || p.directory.key != v.key) {
+	if p.loadingSnapshot || p.detailJob.busy || p.detail.next.selected || p.detail.next.mode != nil || v.comparison != p.comparison || v.mode != p.mode || v.side != p.side || v.scope != p.scope || v.selection != p.selected.revision || v.key != "" && (p.directory == nil || p.directory.key != v.key) {
 		return commandKernelGuard{}
 	}
 	g := a.liveHistoryGuard(&historySelectionIntent{owner: v.owner, page: p})

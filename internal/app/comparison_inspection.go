@@ -32,7 +32,7 @@ func (p *page) comparisonListFile() (string, string) {
 
 func prepareComparisonInspection(p *page, target string) (gitread.Commit, error) {
 	_, _, paired := p.comparisonListPair()
-	if !paired || p.kind != "compare" && !p.comparisonOnly || p.restorePending() || p.restoreDetail != nil {
+	if !paired || p.kind != "compare" && !p.comparisonOnly || p.restoreUnfinished() {
 		return gitread.Commit{}, fmt.Errorf("当前页面没有可查看的比较提交")
 	}
 	if target == "" {
@@ -73,8 +73,8 @@ func (a *App) applyComparisonInspection(e *uiCommandExecution) error {
 	}
 	if published := a.publishReadLifecycle(e, "reading.configuration.applied", before, after, func() {
 		p.detailsHidden = false
-		p.pendingDetailMode, p.pendingFileSide = nil, nil
-		p.restoreFile, p.restoreReading = "", nil
+		p.pendingFileSide, p.restoreReading = nil, nil
+		next := detailTarget{selected: true}
 		p.openDirs.Clear()
 		p.fileOptions = p.fileOptions.WithView("", workspacesnapshot.AppFilesLayout{})
 		p.filterTreeOpen, p.filterTreeActive, p.treeCollapsed = nil, false, false
@@ -98,12 +98,12 @@ func (a *App) applyComparisonInspection(e *uiCommandExecution) error {
 			if saved.OtherFilesMode != nil {
 				p.otherFilesMode = &otherFilesModeReading{comparison: saved.Comparison, value: *cloneFilesModeReading(saved.OtherFilesMode)}
 			}
-			p.restoreFile = saved.CurrentPath
-			if p.restoreFile != "" {
+			next.path = saved.CurrentPath
+			if next.path != "" {
 				p.restoreReading = saved
 			}
 		}
-		p.selectionPending = true
+		p.detail.park(next)
 	}); !published {
 		return nil
 	}

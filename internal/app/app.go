@@ -395,7 +395,6 @@ type page struct {
 	treeProjection                           uint64
 	fileStatsProjection                      uint64
 	commandInstance                          uint64
-	selectionPending                         bool
 	recordReadingVisit                       bool // explicit file/history/blame entry, runtime only
 	failedQuery, retryHistory                *QueryFailure
 	diffHeaders                              *diffHeaderMetadata
@@ -415,9 +414,7 @@ type page struct {
 	directoryReadFull                        bool // A real directory named "*" is not a full-tree request.
 	treeJob                                  job
 	expandAllPending                         bool
-	detailSnapshot                           *page
 	loadingSnapshot                          bool
-	pendingDetailMode                        *int
 	pendingFileSide                          *int
 	notice                                   string
 	detailFocus                              bool
@@ -429,9 +426,8 @@ type page struct {
 	treeLabels                               map[string]string
 	pathHints                                map[string]string
 	workingCounts                            map[string]int
-	restoreIdentity                          *savedPage
-	restore, restoreDetail                   *savedPage
-	restoreFile                              string
+	primary                                  slotWait[primaryTarget] // runs on historyJob
+	detail                                   detailSlot              // runs on detailJob
 	restoreReading                           *savedPage
 	stashParts                               []gitread.Comparison
 	stashPart                                int
@@ -1304,7 +1300,7 @@ func (a *App) openConfigured(e *uiCommandExecution, path string, endpoint *gitre
 				a.rememberRepo(r.Location())
 			}
 			a.loadModules(s)
-			if mergedFocus == nil && !s.pages.At(0).restoreParked() {
+			if mergedFocus == nil && !s.pages.At(0).restorePending() {
 				a.history(s, s.pages.At(0), false)
 			}
 		}, nil
@@ -1430,9 +1426,11 @@ func (a *App) switchWorktree(s *session, path string, activation ...bool) {
 			a.bindCommandRepository(s)
 			a.navigatorArrived(s, "worktree", path)
 			a.loadModules(s)
-			if p.restoreParked() && activate {
-				a.restoreCommandPage(a.commands.active, a.commands.activeTask, s, p)
-			} else if len(p.commits) == 0 && !p.restoreParked() {
+			if p.restorePending() {
+				if activate {
+					a.restoreCommandPage(a.commands.active, a.commands.activeTask, s, p)
+				}
+			} else if len(p.commits) == 0 {
 				a.history(s, p, false)
 			}
 		}, nil
@@ -1577,9 +1575,8 @@ func (p *page) clearCommitDetailsState(message string) {
 	stopPreviewResources(p)
 	p.md, p.toc = nil, nil
 	p.previewResourceError = ""
-	p.pendingDetailMode = nil
-	p.selectionPending = false
-	p.detailSnapshot = nil
+	p.detail.shown = nil
+	p.retargetDetail(false)
 	p.commit = gitread.Commit{}
 	p.comparison = gitread.Comparison{}
 	p.currentPath = ""

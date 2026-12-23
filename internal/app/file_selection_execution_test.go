@@ -161,7 +161,7 @@ func TestFileSelectionFailureAndPendingRestartDoNotReplay(t *testing.T) {
 	owner := &session{repo: p.repo, pages: workspacenav.Of(dest)}
 	b.sessions = workspacenav.Of(owner)
 	rq := fileSelectionQueue(b)
-	dest.restore = &restored
+	dest.awaitRestore(&restored)
 	b.readRestoredPage(owner, dest)
 	for dest.historyJob.busy || dest.detailJob.busy || dest.fileJob.busy {
 		fileSelectionApply(t, rq)

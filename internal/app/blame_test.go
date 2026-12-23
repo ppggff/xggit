@@ -13,12 +13,12 @@ func TestExplicitBlameLocationSupersedesSavedHistorySelection(t *testing.T) {
 	p := newPage(&gitread.Repo{}, "history", "history")
 	p.query = gitread.Query{Tips: []string{"root"}, Text: "keep"}
 	saved := &savedPage{Commit: "old", CurrentPath: "old.go"}
-	p.restore, p.restoreIdentity, p.restoreDetail = saved, saved, saved
-	p.restoreFile = "old.go"
+	p.awaitRestore(saved)
+	p.detail.next.path = "old.go"
 	canceled := false
 	p.historyJob.cancel = func() { canceled = true }
 	clearRestoreForLocatedCommit(p)
-	if !canceled || p.restore != nil || p.restoreIdentity != nil || p.restoreDetail != nil || p.restoreFile != "" {
+	if !canceled || p.parkedReading() != nil || p.restoring() || p.listTarget() != nil || p.detail.next.path != "" {
 		t.Fatal("saved selection can override explicit location")
 	}
 	if p.query.Text != "keep" || p.query.Tips[0] != "root" {

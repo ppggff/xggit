@@ -132,7 +132,7 @@ func TestPendingDetailKeepsGeometryAndPriorContent(t *testing.T) {
 	}
 	p.commit = gitread.Commit{OID: "new", Message: "New selection"}
 	p.detailJob.busy = true
-	p.selectionPending = true
+	p.detail.next.selected = true
 	tt.Frame()
 	if !tt.HasText("Old selection") || tt.HasText("New selection") || tt.HasText("读取当前目标…") {
 		t.Fatal("pending detail lost the displayed commit or showed a premature selection or inline progress")
@@ -142,7 +142,7 @@ func TestPendingDetailKeepsGeometryAndPriorContent(t *testing.T) {
 		t.Fatal("pending status changed geometry")
 	}
 	p.detailJob.busy = false
-	p.selectionPending = false
+	p.detail.next.selected = false
 	p.files = []gitread.File{{Path: "src/new.go", Status: "A"}}
 	p.buildTree()
 	setFileIdentity(p, p.files[0])

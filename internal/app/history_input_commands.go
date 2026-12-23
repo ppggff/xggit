@@ -60,7 +60,7 @@ func prepareHistoryInputs(id string, args uiCommandArgs, p *page) (*historyInput
 		if err := p.historyFilter().checkEdit(); err != nil {
 			return nil, err
 		}
-	} else if id != "history.search" || p.kind != "search" || p.restorePending() || p.restoreDetail != nil {
+	} else if id != "history.search" || p.kind != "search" || p.restoreUnfinished() {
 		return nil, fmt.Errorf("当前页面不支持历史筛选")
 	}
 	before := historyInputSnapshot(p)

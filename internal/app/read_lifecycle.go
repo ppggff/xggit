@@ -808,7 +808,7 @@ func (a *App) activateLifecyclePage(s *session, p *page) {
 }
 
 func validateWorktreeActivation(s *session, p *page, args uiCommandArgs) error {
-	if p.restorePending() || p.restoreDetail != nil {
+	if p.restoreUnfinished() {
 		return fmt.Errorf("请等待页面恢复完成")
 	}
 	for _, w := range s.worktrees {

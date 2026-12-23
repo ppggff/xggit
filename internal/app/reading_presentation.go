@@ -169,13 +169,13 @@ func (a *App) readingPresentationPlan(id string, args uiCommandArgs, p *page) (b
 		if e != nil {
 			return fail(e.Error())
 		}
-		if args.Panel == "search-results" && (p == nil || p.kind != "search" || p.restore != nil) {
+		if args.Panel == "search-results" && (p == nil || p.kind != "search" || p.restoreParked()) {
 			return fail("当前页面没有搜索结果分隔区")
 		}
 		if args.Panel == "diff-sides" && (!contentAvailable(p) || p.preview != 0 || a.effectiveReadingOptions(p).Layout != 0) {
 			return fail("当前页面没有可用的双栏 Diff")
 		}
-		if args.Panel == "commit-info" && (!readingPage(p) || !p.infoOpen || p.commit.OID == "" || p.detailsHidden || detailTargetPending(p) || p.restorePending() || p.restoreDetail != nil) {
+		if args.Panel == "commit-info" && (!readingPage(p) || !p.infoOpen || p.commit.OID == "" || p.detailsHidden || detailTargetPending(p) || p.restoreUnfinished()) {
 			return fail("请先打开已载入的完整提交信息")
 		}
 		before = commandKernelPresentation{Kind: "layout-size", Field: args.Panel, Size: a.layoutSize(args.Panel, p)}
@@ -232,7 +232,7 @@ func (a *App) readingPresentationPlan(id string, args uiCommandArgs, p *page) (b
 	if p != nil && id == "history.background" {
 		return p.backgroundPlan(a.sessionForPage(p), args)
 	}
-	if p == nil || p.restorePending() || p.restoreDetail != nil {
+	if p == nil || p.restoreUnfinished() {
 		return fail("请等待页面恢复完成")
 	}
 	switch id {

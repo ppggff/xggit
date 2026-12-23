@@ -107,7 +107,7 @@ func capturePage(p *page) savedPage {
 	v.ComparisonCompact = p.comparisonCompact
 	v.ComparisonMetadata = p.comparisonMetadata
 	v.ComparisonHistoryOpen, v.ComparisonCommon, v.ComparisonFileHistory = p.comparisonHistoryOpen, p.comparisonCommon, p.comparisonFileHistory
-	if p.selectionPending || !detailFileBelongsToSelection(p) {
+	if p.detail.next.selected || !detailFileBelongsToSelection(p) {
 		v.CurrentPath, v.SourceRev, v.Preview = "", "", 0
 		if v.Reading != nil {
 			reading := *v.Reading
@@ -144,8 +144,7 @@ func applyPageInputs(p *page, v savedPage) {
 		}
 		h.selected.replace(v.Selected)
 	}
-	p.selectionPending = false
-	p.pendingDetailMode = nil
+	p.detail.clear()
 	p.pendingFileSide = nil
 	p.inputsRestored = true
 	p.failedQuery = cloneQueryFailure(v.FailedQuery)
@@ -188,13 +187,11 @@ func applyPageInputs(p *page, v savedPage) {
 	p.selectBlameRow(v.BlameRow)
 	applyInputs(p, v.Inputs)
 	restorePageReading(p, v.Reading)
-	p.restoreFile = v.CurrentPath
 	p.restoreReading = nil
 	// Blame restores its own lines through its content slot. Its
 	// path identifies the annotation target, with no file body to await.
-	if v.Kind == "blame" {
-		p.restoreFile = ""
-	} else if v.CurrentPath != "" || v.Kind == "artifact" {
+	if v.Kind != "blame" && (v.CurrentPath != "" || v.Kind == "artifact") {
+		p.reopenFile(v.CurrentPath)
 		reading := v
 		p.restoreReading = &reading
 	}
@@ -359,54 +356,4 @@ func normalizeLegacySearch(v *savedPage) {
 		}
 		v.SearchApplied = v.AppliedSearch != ""
 	}
-}
-
-// awaitRestore replaces what a page shows with a saved reading that has yet to
-// be read. Nothing starts until the page is in front or a command asks.
-func (p *page) awaitRestore(saved *savedPage) {
-	p.restore, p.restoreIdentity, p.restoreDetail = nil, nil, nil
-	if p.kind == "blame" {
-		p.awaitBlame(*saved)
-		return
-	}
-	p.restore = saved
-}
-
-// restoreParked reports a saved reading whose read has not started.
-func (p *page) restoreParked() bool {
-	_, waiting := p.blameRestore()
-	return p.restore != nil || waiting && p.blame.phase == slotParked
-}
-
-// restoring reports a saved reading being read, or whose read ended without a result.
-func (p *page) restoring() bool {
-	_, waiting := p.blameRestore()
-	return p.restoreIdentity != nil || waiting && p.blame.phase != slotParked
-}
-func (p *page) restorePending() bool { return p.restoreParked() || p.restoring() }
-
-func (p *page) restoreLocation() string {
-	if p.restore != nil {
-		return p.restore.Path
-	}
-	if p.restoreIdentity != nil {
-		return p.restoreIdentity.Path
-	}
-	next, _ := p.blameRestore()
-	return next.Location
-}
-
-// restoreSnapshot returns the saved reading a page still waits for.
-func (p *page) restoreSnapshot() *savedPage {
-	if p.restore != nil {
-		return p.restore
-	}
-	if p.restoreIdentity != nil {
-		return p.restoreIdentity
-	}
-	if _, waiting := p.blameRestore(); waiting {
-		v := pageSnapshot(p)
-		return &v
-	}
-	return nil
 }

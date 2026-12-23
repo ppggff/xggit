@@ -306,7 +306,7 @@ func TestTagPendingAndLoadedRestoreFrozenObjectWithoutReplay(t *testing.T) {
 			b.sessions = workspacenav.Of(owner)
 			queue := fileSelectionQueue(b)
 			b.restoreCommandPanel(panel)
-			dest.restore = &decoded
+			dest.awaitRestore(&decoded)
 			b.readRestoredPage(owner, dest)
 			for dest.historyJob.busy || dest.detailJob.busy || dest.fileJob.busy {
 				fileSelectionApply(t, queue)

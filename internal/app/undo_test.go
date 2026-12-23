@@ -109,7 +109,7 @@ func TestClosePageUndoDescriptorIsIndependent(t *testing.T) {
 	}
 	reopened := newPage(s.repo, p.title, p.kind)
 	reopened.id = p.id
-	reopened.restore = cmd.closed
+	reopened.awaitRestore(cmd.closed)
 	s.pages.Append(reopened)
 	s.pages.SelectAt(1)
 	s.undo.future = s.undo.past
@@ -119,7 +119,7 @@ func TestClosePageUndoDescriptorIsIndependent(t *testing.T) {
 	}
 	changed := *cmd.closed
 	changed.Commit = "different"
-	reopened.restore = &changed
+	reopened.awaitRestore(&changed)
 	if _, reason := a.undoReady(s, true); reason == "" {
 		t.Fatal("modified page could be closed")
 	}

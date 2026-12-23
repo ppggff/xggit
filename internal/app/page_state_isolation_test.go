@@ -17,7 +17,7 @@ func TestLegacyCommitPagePreservesRangeWhileWaitingForRestore(t *testing.T) {
 	old.Hidden = map[string]bool{"refs/heads/other": true}
 	page := newPage(history.repo, old.Title, old.Kind)
 	old.PageID = page.id
-	page.restore = &old
+	page.awaitRestore(&old)
 	applyPageInputs(page, old)
 	got := pageSnapshot(page)
 	if got.Kind != "commit" || got.Commit != old.Commit || got.ReferenceMode != old.ReferenceMode ||

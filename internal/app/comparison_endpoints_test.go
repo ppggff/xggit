@@ -270,7 +270,7 @@ func TestComparisonInspectionSupersedesPendingReads(t *testing.T) {
 		t.Fatal("comparison inspection accepted a foreign row", rejected)
 	}
 	first := inspect(old)
-	if first.Status != "accepted" || !p.selectionPending || !renderedDetailPage(p).explicitCommitComparison() {
+	if first.Status != "accepted" || !p.detail.next.selected || !renderedDetailPage(p).explicitCommitComparison() {
 		t.Fatal("first read did not retain the comparison while loading", first)
 	}
 	second := inspect(next)

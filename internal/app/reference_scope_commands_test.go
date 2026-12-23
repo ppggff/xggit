@@ -250,13 +250,13 @@ func TestReferenceScopeConditionRemovalAndBackgroundSource(t *testing.T) {
 	s.workJob.stop()
 	s.locateJob.stop()
 	// Restoration must finish before reference scope can replace its query.
-	p.restoreDetail = &savedPage{}
+	p.awaitList(&savedPage{})
 	before := a.UIState().Token
 	r = a.ExecuteUICommand(a.pageCommandRequest("history.scope", string(commandArguments(uiCommandArgs{Page: a.current().current().id, Mode: "all"}))))
 	if r.Status != "rejected" || a.UIState().Token != before {
 		t.Fatal("restore rejection mutated state")
 	}
-	p.restoreDetail = nil
+	p.primary.clear()
 }
 
 func TestReferenceScopeDelayedBackgroundAndRetirement(t *testing.T) {

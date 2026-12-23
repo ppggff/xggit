@@ -135,7 +135,7 @@ func auditReadingFunc(name string, fn *ast.FuncDecl) []string {
 		case *ast.SelectorExpr:
 			if name == "cli_find_guard.go" || name == "cli_ui_find.go" {
 				switch x.Sel.Name {
-				case "cliViewToken", "fileBodyScene", "fileBodyDocumentIdentity", "displayedReading", "detailJob", "fileJob", "selectionPending", "currentPath", "preview", "treeProjection":
+				case "cliViewToken", "fileBodyScene", "fileBodyDocumentIdentity", "displayedReading", "detailJob", "fileJob", "detail", "currentPath", "preview", "treeProjection":
 					bad = append(bad, "list search depends on reader state: "+x.Sel.Name)
 				}
 			}

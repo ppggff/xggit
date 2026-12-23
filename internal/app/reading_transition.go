@@ -52,8 +52,8 @@ func availableFileSides(p *page) []string {
 }
 func readingValue(p *page) commandKernelReading {
 	v := commandKernelReading{Mode: detailModeName(p.mode), Side: fileSideName(p.scope, p.side), Path: p.currentPath, SourceRevision: p.sourceRev, SourcePath: p.sourcePath}
-	if p.pendingDetailMode != nil {
-		v.PendingMode = detailModeName(*p.pendingDetailMode)
+	if p.detail.next.mode != nil {
+		v.PendingMode = detailModeName(*p.detail.next.mode)
 	}
 	if p.pendingFileSide != nil {
 		v.PendingSide = fileSideName(p.scope, *p.pendingFileSide)
@@ -95,8 +95,8 @@ func (v *readingTransitionIntent) clearPending(p *page) {
 	if p == nil {
 		return
 	}
-	if p.pendingDetailMode == &v.nextMode {
-		p.pendingDetailMode, p.restoreFile = nil, ""
+	if p.detail.next.mode == &v.nextMode {
+		p.dropDetailMode()
 	}
 	if p.pendingFileSide == &v.nextSide {
 		p.pendingFileSide = nil
@@ -124,8 +124,7 @@ func (a *App) applyReadingTransition(l *readLifecycleIntent) error {
 		p.detailsHidden = false
 		p.restoreReading = nil
 		if l.id == "detail.mode" {
-			p.pendingDetailMode = &v.nextMode
-			p.restoreFile = p.currentPath
+			p.detail.park(detailTarget{selected: p.detail.next.selected, mode: &v.nextMode, path: p.currentPath})
 		} else {
 			p.pendingFileSide = &v.nextSide
 		}

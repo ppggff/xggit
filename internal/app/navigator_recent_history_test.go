@@ -251,7 +251,7 @@ func TestRecentHistoryOrdinaryEntriesRecordOnlySuccess(t *testing.T) {
 				}
 			}
 			reading := capturePage(p)
-			p.restore = &reading
+			p.awaitRestore(&reading)
 			a.readRestoredPage(s, p) // Explicit snapshot reload is not another visit.
 			for p.historyJob.busy || p.detailJob.busy || p.fileJob.busy || p.treeJob.busy {
 				select {

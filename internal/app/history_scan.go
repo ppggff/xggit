@@ -167,7 +167,7 @@ func (a *App) reconcileHistoryScan() (*session, *page) {
 		return nil, nil
 	}
 	p := s.current()
-	if p == nil || !hasHistory(p) || p.repo == nil || p.historyJob.busy || p.historyIndex == nil || p.hasComparisonTable() || p.restore != nil || p.restoreDetail != nil {
+	if p == nil || !hasHistory(p) || p.repo == nil || p.historyJob.busy || p.historyIndex == nil || p.hasComparisonTable() || p.restoreUnfinished() {
 		a.stopHistoryWake()
 		return nil, nil
 	}

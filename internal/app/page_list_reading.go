@@ -7,7 +7,7 @@ import (
 )
 
 func (p *page) pageListTopDisabled() string {
-	if p == nil || p.restorePending() || p.restoreDetail != nil || p.restoreSearch != nil {
+	if p == nil || p.restoreUnfinished() || p.restoreSearch != nil {
 		return "请等待页面恢复完成"
 	}
 	switch p.kind {

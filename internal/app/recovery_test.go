@@ -87,7 +87,7 @@ func TestRealConflictSourcesAbsentStagesAndRestore(t *testing.T) {
 			}
 			restored := newPage(r, "conflict", "working")
 			applyPageInputs(restored, capturePage(p))
-			if restored.scope != "conflicts" || restored.side != side || restored.restoreFile != f.Path {
+			if restored.scope != "conflicts" || restored.side != side || restored.detail.next.path != f.Path {
 				t.Fatal("conflict identity lost")
 			}
 		}

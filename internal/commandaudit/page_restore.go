@@ -39,13 +39,13 @@ func pageRestoreSource(r *Report, rel string, file *ast.File) {
 		"snapshotReadResources":          {"a.catalogLookup", "a.configuredExecutionForLocation", "a.newExecutionBinding", "r.binding.Executor"},
 		"readRestoredPage":               {"a.beginPageRestore", "a.snapshotReadResources", "err.Error", "p.restoreParked", "p.restoreLocation"},
 		"restoreCommandPage":             {"a.taskOwnerAllowed", "a.catalogLookup", "a.snapshotReadResources", "a.beginPageRestore", "resources.binding.Executor", "e.fail", "err.Error", "p.restorePending", "p.restoreLocation"},
-		"beginPageRestore":               {"cloneCatalogPageReading", "fmt.Errorf", "applyPageInputs", "saved.target", "saved.target().headScopedTarget", "a.historyOwnerGuard", "s.repo.Identity", "a.runTask", "historyread.Restore", "p.blameRestore", "a.beginBlameRead", "a.publishSnapshotPageRead", "a.publishCommandPageRestore", "a.continueRestoredPageRead"},
-		"pageRestoreReadCurrent":         {"a.pageRestoreContextCurrent"},
+		"beginPageRestore":               {"cloneCatalogPageReading", "fmt.Errorf", "applyPageInputs", "saved.target", "saved.target().headScopedTarget", "a.historyOwnerGuard", "s.repo.Identity", "a.runTask", "historyread.Restore", "p.blameRestore", "a.beginBlameRead", "p.beginPrimary", "p.endPrimary", "a.publishSnapshotPageRead", "a.publishCommandPageRestore", "a.continueRestoredPageRead"},
+		"pageRestoreReadCurrent":         {"a.pageRestoreContextCurrent", "plan.page.primary.reading"},
 		"pageRestoreContextCurrent":      {"plan.guard.matches", "a.liveOpenPageGuard"},
-		"pageRestoreContinuationCurrent": {"a.pageRestoreContextCurrent", "sameReadComparison"},
+		"pageRestoreContinuationCurrent": {"a.pageRestoreContextCurrent", "p.restorePending", "sameReadComparison"},
 		"pageRestoreResultMatches":       {"result.Repo.Identity"},
 		"discardPageRestoreRead":         {},
-		"installRestoredPageRead":        {"applyRestoredPageInputs", "a.historyOwnerGuard"},
+		"installRestoredPageRead":        {"applyRestoredPageInputs", "a.historyOwnerGuard", "p.primary.clear"},
 		"publishSnapshotPageRead":        {"a.pageRestoreReadCurrent", "discardPageRestoreRead", "pageRestoreResultMatches", "a.installRestoredPageRead", "hasHistory", "a.reconcileNavigationPage"},
 		"publishCommandPageRestore":      {"a.pageRestoreReadCurrent", "discardPageRestoreRead", "pageRestoreResultMatches", "plan.execution.fail", "a.lifecycleValue", "a.typedTaskGuard", "len", "plan.task.kernel.commit", "a.installRestoredPageRead", "a.uiStateToken", "e.fail", "err.Error"},
 		"continueRestoredPageRead":       {"a.pageRestoreContinuationCurrent", "discardPageRestoreRead", "a.prepareArtifactName", "a.readSnapshotFileBody", "func() {\n\tplan.installedRepo = nil\n}", "a.readRestoredHistory", "a.readRestoredTag", "a.loadArtifact", "restoreCodeSearch", "p.matchSelected.Clear", "a.readRestoredSearch", "p.readingTarget.standaloneWorktreeFile", "p.buildTree", "a.loadFile", "a.readRestoredDetail"},
@@ -117,9 +117,9 @@ func pageRestoreSource(r *Report, rel string, file *ast.File) {
 		if rel == owner {
 			body := nodePublicationText(fn.Body)
 			required := map[string][]string{
-				"pageRestoreReadCurrent":         {"a.pageRestoreContextCurrent(plan)", "plan.page.restoreIdentity == plan.snapshot"},
+				"pageRestoreReadCurrent":         {"a.pageRestoreContextCurrent(plan)", "plan.page.primary.reading(plan.generation)"},
 				"pageRestoreContextCurrent":      {"plan.resources.binding == nil", "plan.generation == 0", "a.closing", "p.historyJob.seq == plan.generation", "plan.guard.matches(a.liveOpenPageGuard(plan.owner, p))", "a.commands.active == plan.execution", "a.commands.activeTask == plan.task", "a.taskBinding == plan.resources.binding"},
-				"pageRestoreContinuationCurrent": {"!a.pageRestoreContextCurrent(plan)", "plan.installedRepo == nil", "p.restoreIdentity == nil", "sameReadComparison(p.repo, plan.installedRepo, saved.Comparison, saved.Scope)", "p.kind == saved.Kind", "p.comparison == saved.Comparison", "p.currentPath == saved.CurrentPath", "p.sourceRev == saved.SourceRev", "p.mode == saved.Mode", "p.side == saved.Side", "p.scope == saved.Scope", "p.artifactKind == saved.ArtifactKind"},
+				"pageRestoreContinuationCurrent": {"!a.pageRestoreContextCurrent(plan)", "plan.installedRepo == nil", "!p.restorePending()", "sameReadComparison(p.repo, plan.installedRepo, saved.Comparison, saved.Scope)", "p.kind == saved.Kind", "p.comparison == saved.Comparison", "p.currentPath == saved.CurrentPath", "p.sourceRev == saved.SourceRev", "p.mode == saved.Mode", "p.side == saved.Side", "p.scope == saved.Scope", "p.artifactKind == saved.ArtifactKind"},
 				"continueRestoredPageRead":       {"!a.pageRestoreContinuationCurrent(plan)", "plan.installedRepo = nil", "v.Kind == \"compare\" && p.readingTarget.standaloneWorktreeFile(v.CurrentPath)"},
 			}
 			for _, guard := range required[fn.Name.Name] {

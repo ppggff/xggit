@@ -43,7 +43,7 @@ func TestFileBodyIndependentArtifactAndWorktreeSnapshotContinuation(t *testing.T
 				saved.Mode, saved.Side, saved.Scope, saved.Preview = 1, 0, "", 1
 			}
 			q := newPage(p.repo, "restored", saved.Kind)
-			q.restore = &saved
+			q.awaitRestore(&saved)
 			s.pages.Append(q)
 			queue := fileSelectionQueue(a)
 			count := len(a.commands.order)
@@ -60,7 +60,7 @@ func TestFileBodyIndependentArtifactAndWorktreeSnapshotContinuation(t *testing.T
 			if !q.hasSource() || !bytes.Equal(q.raw, want) || bodyTextForTest(t, q, "source") != string(want) || q.fileJob.result != "ok" {
 				t.Fatal("installed identity did not continue actual body", q.fileJob.result, q.fileJob.err, a.error)
 			}
-			if q.restoreIdentity != nil || q.fileJob.command != nil || len(a.commands.order) != count || q.bodyDelivery.Kind != "" {
+			if q.restoring() || q.fileJob.command != nil || len(a.commands.order) != count || q.bodyDelivery.Kind != "" {
 				t.Fatal("snapshot continuation replayed a command or navigation")
 			}
 			if kind == "artifact" {
@@ -85,7 +85,7 @@ func TestFileBodySnapshotLateSuccessAndFailureRejectReplacementPage(t *testing.T
 				saved.Comparison.New = "missing-revision"
 			}
 			q := newPage(p.repo, "restored", "artifact")
-			q.restore = &saved
+			q.awaitRestore(&saved)
 			s.pages.Append(q)
 			queue := fileSelectionQueue(a)
 			count := len(a.commands.order)

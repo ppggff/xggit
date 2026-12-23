@@ -243,14 +243,14 @@ func TestCollaborationTodoSnapshotRestoresWithoutDetailOrReplay(t *testing.T) {
 	original.restoreCollaborationView(collaborationView{Filter: "doing", Query: "独立筛选", Editing: "todo:new", Scroll: 24, ListScroll: 12})
 	saved := capturePage(original)
 	q := newPage(p.repo, "Todo", "todo")
-	q.restore = &saved
+	q.awaitRestore(&saved)
 	s := a.current()
 	s.pages.Append(q)
 	queue := fileSelectionQueue(a)
 	count := len(a.commands.order)
 	a.readRestoredPage(s, q)
 	deadline := time.After(10 * time.Second)
-	for q.restoreIdentity != nil || q.historyJob.busy {
+	for q.restoring() || q.historyJob.busy {
 		select {
 		case fn := <-queue:
 			fn()
@@ -258,7 +258,7 @@ func TestCollaborationTodoSnapshotRestoresWithoutDetailOrReplay(t *testing.T) {
 			t.Fatal("Todo restore timed out", q.historyJob.err)
 		}
 	}
-	if q.historyJob.err != "" || q.restore != nil || !reflect.DeepEqual(q.collaborationValue(), original.collaborationValue()) || q.detailJob.busy || q.fileJob.busy || len(a.commands.order) != count {
+	if q.historyJob.err != "" || q.parkedReading() != nil || !reflect.DeepEqual(q.collaborationValue(), original.collaborationValue()) || q.detailJob.busy || q.fileJob.busy || len(a.commands.order) != count {
 		t.Fatal("Todo restoration changed view, failed or replayed work", q.historyJob.err, q.collaboration)
 	}
 }

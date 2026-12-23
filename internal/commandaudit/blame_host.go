@@ -37,8 +37,10 @@ func blameHostSource(r *Report, rel string, file *ast.File) {
 		"park":           {"blame_state.go:awaitBlame"},
 		"show":           {"blame_state.go:showBlame"},
 		"begin":          {"blame_result.go:beginBlameRead"},
+		"stop":           nil,
+		"clear":          nil,
 		"drop":           {"blame_result.go:beginBlameRead", "blame_result.go:publishBlameResult"},
-		"awaitBlame":     {"restore.go:awaitRestore"},
+		"awaitBlame":     {"page_slots.go:awaitRestore"},
 		"selectBlameRow": {"restore.go:applyPageInputs", "result_selection.go:applyResultSelection", "history_location_execution.go:applyHistoryLocation"},
 		"awaitRestore":   {"catalog_activation_commands.go:applyCatalogActivation", "catalog_reload_commands.go:installCatalogReload", "catalog_source_execution.go:installCatalogSource", "fixed_file_commands.go:beginCachedFixedFileRestore", "navigation.go:applyVisit", "session.go:restoreSession", "undo_commands.go:resolveUndoReplay"},
 	}
@@ -51,8 +53,8 @@ func blameHostSource(r *Report, rel string, file *ast.File) {
 			switch x := n.(type) {
 			case *ast.SelectorExpr:
 				owners, protected := slotOwners[x.Sel.Name]
-				if slices.Contains([]string{"park", "show", "begin", "drop"}, x.Sel.Name) {
-					protected = strings.HasSuffix(nodePublicationText(x.X), ".blame")
+				if slices.Contains([]string{"park", "show", "begin", "stop", "drop", "clear"}, x.Sel.Name) {
+					protected = strings.HasSuffix(strings.TrimSuffix(nodePublicationText(x.X), ".slotWait"), ".blame")
 				}
 				if protected && !slices.Contains(owners, where) {
 					issue("content slot changes outside its owner " + where)

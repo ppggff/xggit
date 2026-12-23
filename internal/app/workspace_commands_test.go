@@ -228,8 +228,8 @@ func TestWorkspaceColdActivationFailureCanRefreshOriginalTarget(t *testing.T) {
 	for q.historyJob.busy || q.detailJob.busy || q.fileJob.busy {
 		fileSelectionApply(t, queue)
 	}
-	if q.historyJob.err == "" || q.restoreIdentity == nil || s.current() != q || q.queryText != saved.Inputs.Text {
-		t.Fatalf("lost retry state on cold failure: error=%q restore=%v", q.historyJob.err, q.restoreIdentity != nil)
+	if q.historyJob.err == "" || !q.restoring() || s.current() != q || q.queryText != saved.Inputs.Text {
+		t.Fatalf("lost retry state on cold failure: error=%q restore=%v", q.historyJob.err, q.restoring())
 	}
 	a.prefs.GitExecutable = git
 	refresh := waitReadLifecycle(t, a, queue, a.ExecuteUICommand(commandRequest("page.refresh", args)))

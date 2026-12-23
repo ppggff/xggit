@@ -37,7 +37,7 @@ func TestConsistencyLocateRestoresInstalledHistoryRange(t *testing.T) {
 				want = []string{old}
 			}
 			cold := newPage(p.repo, v.Title, v.Kind)
-			cold.restore = &v
+			cold.awaitRestore(&v)
 			s := &session{repo: p.repo, refs: a.current().refs, pages: workspacenav.Of(cold)}
 			b := &App{prefs: defaults(), sessions: workspacenav.Of(s)}
 			t.Cleanup(func() {

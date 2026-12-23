@@ -52,8 +52,7 @@ func (a *App) historyReadGuard(e *uiCommandExecution, generation uint64) command
 }
 
 func (a *App) applySelectedCommitState(p *page, c gitread.Commit) {
-	p.pendingDetailMode = nil
-	p.selectionPending = false
+	p.retargetDetail(false)
 	a.revealGraphLane(p)
 	p.commit, p.parent, p.mode, p.side, p.scope = c, 0, 0, 0, ""
 	old := p.repo.EmptyTree
@@ -104,13 +103,11 @@ func (a *App) applyHistorySelection(e *uiCommandExecution, intent *historySelect
 		switch len(intent.chosen) {
 		case 1:
 			if intent.ready || intent.reuse != nil {
-				p.pendingDetailMode = nil
 				a.revealGraphLane(p)
 			} else {
 				a.applySelectedCommitState(p, intent.chosen[0])
 			}
 		case 2:
-			p.pendingDetailMode = nil
 			p.commit = intent.chosen[0]
 			p.mode = 0
 			p.scope = ""
@@ -122,7 +119,12 @@ func (a *App) applyHistorySelection(e *uiCommandExecution, intent *historySelect
 		if len(intent.chosen) != 2 {
 			p.comparisonOnly = false
 		}
-		p.selectionPending = len(intent.chosen) > 0 && !intent.ready
+		if intent.reuse != nil {
+			// The running read already waits for this very selection.
+			p.detail.next.selected, p.detail.next.mode = true, nil
+		} else {
+			p.retargetDetail(len(intent.chosen) > 0 && !intent.ready)
+		}
 		return a.uiStateToken()
 	}
 	var err error
@@ -152,18 +154,18 @@ func (a *App) applyHistorySelection(e *uiCommandExecution, intent *historySelect
 }
 
 func historyReadReplacesDetail(p *page) bool {
-	return p.historyJob.busy && (p.historyState() == nil || p.restoreDetail != nil)
+	return p.historyJob.busy && (p.historyState() == nil || p.listTarget() != nil)
 }
 
 func displayedDetailPage(p *page) *page {
 	// A same-target read must not remount a live composer under a snapshot's
 	// identity. The old immutable body remains installed until publication.
-	if p.collaboration.Editing != "" && detailMatchesSnapshot(p) && p.currentPath == p.detailSnapshot.currentPath && !p.loadingSnapshot {
+	if p.collaboration.Editing != "" && detailMatchesSnapshot(p) && p.currentPath == p.detail.shown.currentPath && !p.loadingSnapshot {
 		return p
 	}
-	pending := (p.selectionPending || p.detailJob.busy || historyReadReplacesDetail(p) || p.fileJob.busy && !detailMatchesSnapshot(p)) && p.detailSnapshot != nil
-	if pending && detailMatchesSnapshot(p) && p.currentPath == p.detailSnapshot.currentPath && p.pendingDetailMode == nil {
-		return p.detailSnapshot
+	pending := (p.detail.next.selected || p.detailJob.busy || historyReadReplacesDetail(p) || p.fileJob.busy && !detailMatchesSnapshot(p)) && p.detail.shown != nil
+	if pending && detailMatchesSnapshot(p) && p.currentPath == p.detail.shown.currentPath && p.detail.next.mode == nil {
+		return p.detail.shown
 	}
 	return p
 }
@@ -171,12 +173,12 @@ func displayedDetailPage(p *page) *page {
 // The selected target has no installed details yet. Commands that operate on
 // the selection must wait even when the previous snapshot is visible.
 func detailTargetPending(p *page) bool {
-	return p.selectionPending && !detailMatchesSnapshot(p)
+	return p.detail.next.selected && !detailMatchesSnapshot(p)
 }
 
 func renderedDetailPage(p *page) *page {
-	if detailTargetPending(p) && p.detailSnapshot != nil {
-		return p.detailSnapshot
+	if detailTargetPending(p) && p.detail.shown != nil {
+		return p.detail.shown
 	}
 	return displayedDetailPage(p)
 }

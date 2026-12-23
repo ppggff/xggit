@@ -115,7 +115,7 @@ func TestTagUIRealSSHReadFailureCancelPoseAndIndependentSnapshot(t *testing.T) {
 	saved := capturePage(p)
 	dest := newPage(p.repo, "restored", "tag")
 	saved.PageID = dest.id
-	dest.restore = &saved
+	dest.awaitRestore(&saved)
 	s.pages.Append(dest)
 	roots := len(a.commands.order)
 	a.readRestoredPage(s, dest)

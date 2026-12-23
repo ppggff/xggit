@@ -106,7 +106,7 @@ func TestPendingMarkdownDetailSnapshotIsReadOnlyWithoutGlobalError(t *testing.T)
 	a, p, _ := readingFixture(t)
 	p.preview = 2
 	rememberDetail(p)
-	p.selectionPending = true
+	p.detail.next.selected = true
 	display := displayedDetailPage(p)
 	if display == p || !display.loadingSnapshot {
 		t.Fatal("fixture is not pending detail")

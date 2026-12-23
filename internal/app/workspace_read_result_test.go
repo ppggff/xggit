@@ -42,7 +42,7 @@ func TestHistorySnapshotDiscardsRuntimeIntentWithoutReplayOrMRU(t *testing.T) {
 	roots, visits, index := len(a.commands.order), len(owner.navigation.visits), owner.navigation.index
 	// Runtime continuation intent is never saved or resumed with a reading.
 	p.searchAdvance, p.recordSearch, p.recordReadingVisit, p.recordHistoryVisit = true, true, true, true
-	p.restore = &saved
+	p.awaitRestore(&saved)
 	q := fileSelectionQueue(a)
 	a.readRestoredPage(owner, p)
 	deadline := time.After(15 * time.Second)
@@ -55,7 +55,7 @@ func TestHistorySnapshotDiscardsRuntimeIntentWithoutReplayOrMRU(t *testing.T) {
 		}
 	}
 	after, _ := json.Marshal([]any{a.prefs.NavigatorRecent, a.prefs.Recent, a.prefs.Searches})
-	if len(a.commands.order) != roots || !reflect.DeepEqual(before, after) || len(owner.navigation.visits) != visits || owner.navigation.index != index || p.commit.OID != saved.Commit || p.currentPath != saved.CurrentPath || p.restoreDetail != nil || p.queryText != "unsubmitted restored draft" || p.filterDraft.Path != "unsubmitted/path" || p.searchAdvance {
+	if len(a.commands.order) != roots || !reflect.DeepEqual(before, after) || len(owner.navigation.visits) != visits || owner.navigation.index != index || p.commit.OID != saved.Commit || p.currentPath != saved.CurrentPath || p.listTarget() != nil || p.queryText != "unsubmitted restored draft" || p.filterDraft.Path != "unsubmitted/path" || p.searchAdvance {
 		t.Fatal("snapshot continued an old intent, lost reading/draft, or recorded a new visit", a.error, p.commit.OID, p.currentPath)
 	}
 }
@@ -113,6 +113,7 @@ func snapshotDetailCandidateForTest(t *testing.T, a *App, p *page) (*detailReadP
 		t.Fatal("missing actual fixture binding", plan.resources.err)
 	}
 	plan.generation = plan.job.seq
+	p.detail.begin(p.detail.next, plan.generation)
 	a.taskBinding = plan.resources.binding // Simulate only the original accepted completion context.
 	ctx := gitread.WithBinding(t.Context(), plan.resources.binding)
 	data, err := detailread.Files(ctx, plan.repo, plan.files)
@@ -154,7 +155,7 @@ func TestDetailSnapshotResultRejectsLateTargetsAndConsumesOnlyOnce(t *testing.T)
 				p.selected.revision++
 			case "pending":
 				mode := 1
-				p.pendingDetailMode = &mode
+				p.detail.next.mode = &mode
 			case "generation":
 				plan.job.seq++
 			case "binding":

@@ -136,11 +136,11 @@ func TestHistoryFoldCommandRejectsNoopAndBackgroundOwner(t *testing.T) {
 	if a.applyHistoryFold(v) == nil {
 		t.Fatal("prepared plan overwrote later fold")
 	}
-	p.restore = &savedPage{}
+	p.awaitRestore(&savedPage{})
 	if _, err := a.resolveReadLifecycle("history.fold", uiCommandArgs{Mode: "expand-all", Page: p.id}); err == nil {
 		t.Fatal("restoring page accepted folding")
 	}
-	p.restore = nil
+	p.primary.clear()
 	s.pages = workspacenav.Of(other)
 	if _, err := a.resolveReadLifecycle("history.fold", uiCommandArgs{Mode: "expand-all", Page: p.id}); err == nil {
 		t.Fatal("closed page accepted folding")
@@ -198,7 +198,7 @@ func TestHistoryFoldSavedTrailHasItsOwnCursorAndLegacyReading(t *testing.T) {
 	b.sessions = workspacenav.Of(s)
 	queue := fileSelectionQueue(b)
 	saved := trail.Visits[0]
-	q.restore = &saved
+	q.awaitRestore(&saved)
 	b.readRestoredPage(s, q)
 	for q.historyJob.busy || q.detailJob.busy || q.fileJob.busy || q.treeJob.busy {
 		fileSelectionApply(t, queue)

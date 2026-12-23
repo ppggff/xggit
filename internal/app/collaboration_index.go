@@ -212,7 +212,7 @@ func (a *App) openCollaborationLocation(v *readLifecycleIntent) error {
 			view.Thread = strings.TrimPrefix(target, "thread:")
 			q.installCollaborationView(view)
 			saved.Collaboration = q.savedCollaborationView()
-			q.restoreDetail = &saved
+			q.awaitList(&saved)
 			a.history(s, q, false)
 		}, nil
 	})

@@ -100,7 +100,7 @@ func TestFileBodyUIRealSSHReadingArtifactFailureCancelAndSnapshot(t *testing.T) 
 	}
 	f.remote(t, "printf normal > "+owned+"/mode")
 	q := newPage(p.repo, "restored", "artifact")
-	q.restore = &saved
+	q.awaitRestore(&saved)
 	s.pages.Append(q)
 	count := len(a.commands.order)
 	a.readRestoredPage(s, q)

@@ -289,7 +289,7 @@ func prepareLocationCommand(a *App, req UICommandRequest, args uiCommandArgs) (*
 			}
 			// A dormant tab already owns its saved query. Let the location
 			// read rebuild it once, without activating the old selection first.
-			if saved := main.restore; saved != nil {
+			if saved := main.parkedReading(); saved != nil {
 				if !main.inputsRestored || saved.Kind != main.kind || saved.Path != main.repo.Location() {
 					return nil, fmt.Errorf("主历史尚未就绪")
 				}

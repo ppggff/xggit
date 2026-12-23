@@ -102,7 +102,7 @@ func readingJob(p *page) *job {
 }
 
 func readingPending(p *page) bool {
-	return pendingPageTarget(p) != nil || p.restoreReading != nil || readingJob(p) != nil || p.selectionPending || p.loadingSnapshot
+	return pendingPageTarget(p) != nil || p.restoreReading != nil || readingJob(p) != nil || p.detail.next.selected || p.loadingSnapshot
 }
 
 // A snapshot read can serve multiple consumers. Only the original command

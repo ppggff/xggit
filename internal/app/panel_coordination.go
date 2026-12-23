@@ -49,7 +49,7 @@ func navigationPanelCommand(id string) bool {
 }
 
 func panelNavigationReady(p *page) bool {
-	if p == nil || p.restorePending() || p.restoreDetail != nil || p.historyJob.err != "" || p.detailJob.err != "" {
+	if p == nil || p.restoreUnfinished() || p.historyJob.err != "" || p.detailJob.err != "" {
 		return false
 	}
 	switch p.kind {

@@ -52,7 +52,7 @@ func TestMergeStatsPublicationKeepsFileSelectionAndRejectsSupersededTarget(t *te
 	queue := fileSelectionQueue(a)
 	r := selectID(merge)
 	fileSelectionApply(t, queue)
-	if !p.statsJob.busy || p.selectionPending || !a.filesViewState(p).PartialList || len(p.files) != 1 || p.currentPath != "file0000" || !p.hasDiff() {
+	if !p.statsJob.busy || p.detail.next.selected || !a.filesViewState(p).PartialList || len(p.files) != 1 || p.currentPath != "file0000" || !p.hasDiff() {
 		t.Fatal("first file was not independently readable", p.currentPath, len(p.files))
 	}
 	body := p.body
@@ -61,7 +61,7 @@ func TestMergeStatsPublicationKeepsFileSelectionAndRejectsSupersededTarget(t *te
 	if p.body != body || p.bodyDocumentVersion != version || p.fileListPartial {
 		t.Fatal("full list replaced the displayed document or stayed partial")
 	}
-	if !p.statsJob.busy || p.detailJob.busy || p.selectionPending || len(p.files) != added+1 || !a.filesViewState(p).StatisticsLoading {
+	if !p.statsJob.busy || p.detailJob.busy || p.detail.next.selected || len(p.files) != added+1 || !a.filesViewState(p).StatisticsLoading {
 		t.Fatal("file list was not usable ahead of statistics", p.statsJob.result)
 	}
 	other := p.files[len(p.files)/2].Path

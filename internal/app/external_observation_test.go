@@ -70,7 +70,7 @@ func TestExternalHistoryRejectsLateDraftAndPanelChange(t *testing.T) {
 			p.externalDirty = true
 			original := p.body
 			a.maintainExternalReads()
-			if !p.historyJob.busy || p.restoreDetail != nil {
+			if !p.historyJob.busy || p.listTarget() != nil {
 				t.Fatal("auto read interfered with command restore state")
 			}
 			if change == "draft" {

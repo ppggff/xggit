@@ -67,7 +67,7 @@ func (a *App) cliViewToken(s *session, p *page) string {
 	// A newly loaded directory can change file.next without changing the
 	// selected file, sort or filter. Scrolling and folding keep this order.
 	return preferenceKey([]any{a.fileBodyScene(s, p), a.fileBodyDocumentIdentity(p), p.preview, p.displayedReading().side, p.commit.OID, p.selected.revision, rows, p.row,
-		p.fileJob.seq, p.fileJob.busy, p.detailJob.seq, p.detailJob.busy, p.historyJob.seq, p.historyJob.busy, p.selectionPending,
+		p.fileJob.seq, p.fileJob.busy, p.detailJob.seq, p.detailJob.busy, p.historyJob.seq, p.historyJob.busy, p.detail.next.selected,
 		p.treeProjection, p.fileOptions, p.todoListValue().Selected, a.automation.ui.steering, p.detailsHidden, p.filesHidden, a.workspaceModalOpen()})
 }
 
@@ -134,7 +134,7 @@ func (a *App) cliUIState(req automation.Request, r automation.UIRequest, g cliSc
 	switch {
 	case s.unavailable != nil:
 		v.Readiness, v.Reason = "unavailable", "repository_unavailable"
-	case p.historyJob.busy || p.detailJob.busy || p.fileJob.busy || p.selectionPending || p.historySourcePending() || p.restoreReading != nil:
+	case p.historyJob.busy || p.detailJob.busy || p.fileJob.busy || p.detail.next.selected || p.historySourcePending() || p.restoreReading != nil:
 		v.Readiness, v.Reason = "loading", "reading_pending"
 	case p.historyJob.err != "" || p.detailJob.err != "" || p.fileJob.err != "":
 		v.Readiness, v.Reason = "failed", "reading_failed"

@@ -16,13 +16,13 @@ func TestDetailSnapshotRetainsOnlyDisplayState(t *testing.T) {
 	p.diagramModes = map[string]string{"diagram": "source"}
 	p.matches = []gitread.Match{{Text: "background"}}
 	p.searchReading.job.busy, p.metadataJob.busy = true, true
-	p.restoreDetail = &savedPage{}
+	p.awaitList(&savedPage{})
 	rememberDetail(p)
-	d := p.detailSnapshot
+	d := p.detail.shown
 	if d.detailDisplayOwner != p || !d.loadingSnapshot || d.currentPath != p.currentPath || d.body == p.body || d.commit.OID != p.commit.OID {
 		t.Fatal("lost displayed document")
 	}
-	if len(d.commits) != 0 || len(d.graph.Rows) != 0 || d.historyIndex != nil || d.query.Exact != nil || d.restoreDetail != nil || d.matches != nil || d.bodySource.owner != nil || d.detailSnapshot != nil {
+	if len(d.commits) != 0 || len(d.graph.Rows) != 0 || d.historyIndex != nil || d.query.Exact != nil || d.listTarget() != nil || d.matches != nil || d.bodySource.owner != nil || d.detail.shown != nil {
 		t.Fatal("snapshot captured unrelated page or mount data")
 	}
 	for _, ref := range d.jobRefs(nil) {
@@ -42,7 +42,7 @@ func TestDetailSnapshotRetainsOnlyDisplayState(t *testing.T) {
 func TestPageIsolationDetailTargetDuringReadAndRecovery(t *testing.T) {
 	a, p, queue := historyReadFixture(t)
 	s := a.current()
-	old := p.detailSnapshot
+	old := p.detail.shown
 	oldText := bodyTextForTest(t, p, "new")
 	tt := ui.NewTester(func(c *ui.Context) { a.detailView(c, s, p) }, 1000, 550)
 	target := p.commits[1].OID
@@ -88,8 +88,8 @@ func TestPageIsolationDetailTargetDuringReadAndRecovery(t *testing.T) {
 		t.Fatal("displayed target differs from selection")
 	}
 	rememberDetail(p)
-	p.selectionPending = true
-	if detailTargetPending(p) || displayedDetailPage(p) != p.detailSnapshot {
+	p.detail.next.selected = true
+	if detailTargetPending(p) || displayedDetailPage(p) != p.detail.shown {
 		t.Fatal("same-target refresh did not retain existing display")
 	}
 }

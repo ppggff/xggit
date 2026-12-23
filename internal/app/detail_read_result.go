@@ -82,13 +82,13 @@ func (a *App) prepareDetailRead(p *page, e *uiCommandExecution) (*detailReadPlan
 	p.treeJob.stop()
 	p.expandAllPending = false
 	p.directoryLoading = ""
-	modeChange := p.pendingDetailMode != nil
-	plan := &detailReadPlan{owner: s, page: p, repo: p.repo, guard: guard, execution: e, job: &p.detailJob, kind: detailChanges, sourceKey: fileBodyPoseKey(p), selection: p.selected.revision, pendingMode: p.pendingDetailMode, pendingSide: p.pendingFileSide, readingTarget: p.readingTarget, mode: requestedDetailMode(p), preview: p.preview, full: p.fullContext, preserveOnFileError: modeChange}
+	modeChange := p.detail.next.mode != nil
+	plan := &detailReadPlan{owner: s, page: p, repo: p.repo, guard: guard, execution: e, job: &p.detailJob, kind: detailChanges, sourceKey: fileBodyPoseKey(p), selection: p.selected.revision, pendingMode: p.detail.next.mode, pendingSide: p.pendingFileSide, readingTarget: p.readingTarget, mode: requestedDetailMode(p), preview: p.preview, full: p.fullContext, preserveOnFileError: modeChange}
 	plan.pair = p.explicitCommitComparison()
 	if plan.pair {
 		plan.endpoints = p.comparisonCommitPair()
 	}
-	path := p.restoreFile
+	path := p.detail.next.path
 	if modeChange && path == "" {
 		if other := p.savedOtherFilesMode(plan.mode); other != nil {
 			path = other.Path
@@ -223,12 +223,14 @@ func (a *App) beginDetailRead(plan *detailReadPlan, parent *uiCommandTask) {
 	selected := p.commit
 	if plan.kind == detailShallow && !selected.SummaryOnly {
 		plan.generation, plan.task = p.detailJob.seq, parent
+		p.detail.begin(p.detail.next, plan.generation)
 		result := detailReadResult{}
 		if plan.snapshot {
 			a.installSnapshotDetailResult(plan, result)
 		} else {
 			a.publishCommandDetailResult(plan, result)
 		}
+		p.detail.stop(plan.generation)
 		return
 	}
 	operation := "load-commit"
@@ -255,6 +257,7 @@ func (a *App) beginDetailRead(plan *detailReadPlan, parent *uiCommandTask) {
 	reader, repo := a.fileReader(), plan.repo
 	file := plan.fileRequest(plan.mode, plan.kind == detailSide)
 	preserveOnFileError, key := plan.preserveOnFileError, plan.treeKey
+	previous := plan.job.seq
 	a.runTask(plan.execution, parent, plan.job, plan.repo.Location(), operation, plan.resources, discardCanceledRead, func(ctx context.Context) (func(), error) {
 		readTarget := plan.readingTarget
 		var base *workingReadingBase
@@ -341,12 +344,26 @@ func (a *App) beginDetailRead(plan *detailReadPlan, parent *uiCommandTask) {
 				fill.job = &p.statsJob
 				a.beginDetailRead(&fill, plan.task)
 			}
+			if plan.job == &p.detailJob {
+				p.detail.stop(plan.generation)
+			}
 		}, result.failure
 	})
+	if plan.job.seq == previous {
+		return // Not admitted: another read may still own the job.
+	}
 	plan.generation, plan.task = plan.job.seq, plan.job.command
-	if plan.external != nil && plan.job.busy {
+	if plan.job == &p.detailJob {
+		p.detail.begin(p.detail.next, plan.generation)
+		if !plan.job.busy {
+			p.detail.stop(plan.generation)
+			return
+		}
 		plan.job.onResult = func(err error) {
-			if errors.Is(err, gitread.ErrReadHeadChanged) && a.detailReadCurrent(plan) {
+			if err != nil {
+				p.detail.stop(plan.generation)
+			}
+			if plan.external != nil && errors.Is(err, gitread.ErrReadHeadChanged) && a.detailReadCurrent(plan) {
 				p.externalDirty, p.refreshPending = false, true
 			}
 		}
@@ -368,11 +385,12 @@ func (a *App) detailReadCurrent(plan *detailReadPlan) bool {
 	// executor or scheduler callback. Task and snapshot ports still require the
 	// exact binding installed by their original completion.
 	direct := plan.kind == detailShallow && !plan.snapshot && plan.task == nil
-	poseCurrent := fileBodyPoseKey(p) == plan.sourceKey && p.pendingDetailMode == plan.pendingMode && p.pendingFileSide == plan.pendingSide && p.fullContext == plan.full
+	poseCurrent := fileBodyPoseKey(p) == plan.sourceKey && p.detail.next.mode == plan.pendingMode && p.pendingFileSide == plan.pendingSide && p.fullContext == plan.full
 	if plan.mergeStats != nil {
-		poseCurrent = plan.mode == p.mode && p.pendingDetailMode == nil && plan.execution != nil && plan.execution.selection != nil && plan.job == &p.statsJob
+		poseCurrent = plan.mode == p.mode && p.detail.next.mode == nil && plan.execution != nil && plan.execution.selection != nil && plan.job == &p.statsJob
 	}
-	return a.externalPageReadCurrent(plan.external, plan.owner, p) && sameReadComparison(p.repo, plan.repo, plan.comparison, plan.scope) && plan.guard.matches(a.liveOpenPageGuard(plan.owner, p)) && plan.job.seq == plan.generation && poseCurrent && p.selected.revision == plan.selection && a.commands.active == plan.execution && a.commands.activeTask == plan.task && (direct || a.taskBinding == plan.resources.binding)
+	owned := plan.job != &p.detailJob || p.detail.owns(plan.generation)
+	return owned && a.externalPageReadCurrent(plan.external, plan.owner, p) && sameReadComparison(p.repo, plan.repo, plan.comparison, plan.scope) && plan.guard.matches(a.liveOpenPageGuard(plan.owner, p)) && plan.job.seq == plan.generation && poseCurrent && p.selected.revision == plan.selection && a.commands.active == plan.execution && a.commands.activeTask == plan.task && (direct || a.taskBinding == plan.resources.binding)
 }
 func (a *App) detailResultMatches(plan *detailReadPlan, result detailReadResult) bool {
 	if result.failure != nil {
@@ -586,7 +604,7 @@ func (a *App) installDetailResult(plan *detailReadPlan, result detailReadResult)
 		if plan.kind == detailSide {
 			p.pendingFileSide = nil
 		} else if plan.pendingMode != nil {
-			p.pendingDetailMode, p.restoreFile = nil, ""
+			p.detail.clear()
 		} else if plan.kind != detailSide {
 			if plan.kind == detailTree {
 				p.directory = nil
@@ -596,10 +614,11 @@ func (a *App) installDetailResult(plan *detailReadPlan, result detailReadResult)
 			if plan.kind != detailTree {
 				p.resetFilesReading()
 			}
-			p.detailSnapshot = nil
+			p.detail.shown = nil
+			p.retargetDetail(false)
 			setFileIdentity(p, gitread.File{})
 		}
-		p.selectionPending = false
+		p.detail.next.selected = false
 		return
 	}
 	if plan.kind != detailSide {
@@ -625,20 +644,25 @@ func (a *App) installDetailResult(plan *detailReadPlan, result detailReadResult)
 			}
 		}
 	}
+	reopen := p.detail.next.path
+	if plan.job == &p.detailJob {
+		p.detail.clear()
+	}
 	switch plan.kind {
 	case detailShallow:
-		p.mode, p.pendingDetailMode = plan.mode, nil
+		p.detail.next.path = reopen // No file was read; keep it for a later one.
+		p.mode = plan.mode
 		p.detailJob.err, p.fileJob.err, p.treeJob.err = "", "", ""
 		p.directory, p.files, p.roots, p.children, p.fileMap = nil, nil, nil, nil, nil
 		setFileIdentity(p, gitread.File{})
 		p.message = "浅克隆边界：父提交不在本地，无法计算此提交的变更；可查看文件树"
 	case detailChanges:
-		p.mode, p.pendingDetailMode, p.directory = plan.mode, nil, nil
+		p.mode, p.directory = plan.mode, nil
 		p.workingCounts = result.workingCounts
 		p.fileStatisticsError = result.statisticsError
 		p.resetFilesReading()
 		p.installReadingList(result.files)
-		p.restoreFile, p.fileJob.err = "", ""
+		p.fileJob.err = ""
 		installIdentity(p, result.chosen)
 		if result.content != nil {
 			result.content.install(a, p)
@@ -652,10 +676,9 @@ func (a *App) installDetailResult(plan *detailReadPlan, result detailReadResult)
 			p.message = "当前文件在此视图中不可见"
 		}
 	case detailTree:
-		p.mode, p.pendingDetailMode, p.side = 1, nil, plan.side
+		p.mode, p.side = 1, plan.side
 		p.fileOptions = p.fileOptions.WithWhole(plan.whole)
 		p.publishDirectory(result.directory)
-		p.restoreFile = ""
 		installIdentity(p, result.chosen)
 		if result.chosen.Path == "" {
 			p.preview = 1
@@ -682,7 +705,6 @@ func (a *App) installDetailResult(plan *detailReadPlan, result detailReadResult)
 			p.preview = 2
 		}
 	}
-	p.selectionPending = false
 	rememberDetail(p)
 }
 func discardDetailRead(plan *detailReadPlan) {

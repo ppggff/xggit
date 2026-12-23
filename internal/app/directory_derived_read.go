@@ -75,7 +75,7 @@ func (a *App) maintainDirectoryReads() {
 				}
 				p.directoryRead = nil
 			}
-			if a.closing || owner != a.current() || owner.current() != p || p.loadingSnapshot || p.mode != 1 || p.directory == nil || p.fileOptions.Whole() || p.detailJob.busy || p.selectionPending || p.restorePending() || p.restoreDetail != nil || p.filesHidden || p.detailsHidden {
+			if a.closing || owner != a.current() || owner.current() != p || p.loadingSnapshot || p.mode != 1 || p.directory == nil || p.fileOptions.Whole() || p.detailJob.busy || p.detail.next.selected || p.restoreUnfinished() || p.filesHidden || p.detailsHidden {
 				continue
 			}
 			if p.treeJob.busy {

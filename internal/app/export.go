@@ -87,17 +87,16 @@ func (a *App) artifactView(c *ui.Context, p *page) {
 
 func cancelPageHistoryRead(p *page) {
 	p.historyJob.stop()
-	if p.restoring() || p.restoreDetail != nil || p.restoreSearch != nil {
+	if p.restoring() || p.listTarget() != nil || p.restoreSearch != nil {
 		p.historyJob.err = "读取已取消，请刷新重试"
 	}
 }
 
 func cancelPageRead(p *page) {
-	if p.pendingDetailMode != nil {
+	if p.detail.next.mode != nil {
 		p.detailJob.stop()
 		p.statsJob.stop()
-		p.pendingDetailMode = nil
-		p.restoreFile = ""
+		p.dropDetailMode()
 		return
 	}
 	if p.treeJob.busy && !p.detailJob.busy && !p.fileJob.busy {

@@ -56,8 +56,6 @@ func revealCommit(p *page, id string) bool {
 // Clear it before activation, so workspace cannot start a second restoration.
 func clearRestoreForLocatedCommit(p *page) {
 	p.historyJob.stop()
-	p.restore = nil
-	p.restoreIdentity = nil
-	p.restoreDetail = nil
-	p.restoreFile = ""
+	p.primary.clear()
+	p.reopenFile("")
 }

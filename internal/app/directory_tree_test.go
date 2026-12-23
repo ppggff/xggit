@@ -25,7 +25,7 @@ func TestDirectoryModelIsShallowAndSnapshotsStayIndependent(t *testing.T) {
 		t.Fatal("unloaded directory lost disclosure", p.roots, p.files)
 	}
 	rememberDetail(p)
-	old := p.detailSnapshot
+	old := p.detail.shown
 	next := p.directory.copy()
 	next.dirs["src"] = []gitread.File{{Path: "src/nested", Mode: "040000"}, {Path: "src/one.go", Mode: "100644"}}
 	p.publishDirectory(next)
@@ -95,7 +95,7 @@ func TestDirectoryInputsSurvivePageRestore(t *testing.T) {
 	saved := capturePage(p)
 	q := newPage(p.repo, "history", "history")
 	applyPageInputs(q, saved)
-	if q.side != 1 || !q.fileOptions.Whole() || !q.fileOptions.Flat() || q.fileOptions.Filter() != "needle" || q.restoreFile != "src/deep/file" || !reflect.DeepEqual(saved.OpenDirs, capturePage(q).OpenDirs) {
+	if q.side != 1 || !q.fileOptions.Whole() || !q.fileOptions.Flat() || q.fileOptions.Filter() != "needle" || q.detail.next.path != "src/deep/file" || !reflect.DeepEqual(saved.OpenDirs, capturePage(q).OpenDirs) {
 		t.Fatal("restored tree intent changed", saved, capturePage(q))
 	}
 	if q.directory != nil {
@@ -140,13 +140,13 @@ func TestHistoryRefreshPreservesDirectoryReadingIntent(t *testing.T) {
 	p.fileOptions = filelist.LayoutChange(true, false).Apply(p.fileOptions)
 	p.openDirs.Add("src")
 	prepareHistoryRefresh(p)
-	if p.restoreDetail == nil {
+	if p.listTarget() == nil {
 		t.Fatal("refresh discarded detail")
 	}
 	q := newPage(p.repo, "history", "history")
-	applyPageInputs(q, *p.restoreDetail)
-	if q.mode != 1 || q.side != 1 || q.restoreFile != "src/file.go" || !q.fileOptions.Whole() || !q.fileOptions.Flat() || !q.openDirs.Has("src") {
-		t.Fatal("refresh reset directory state", p.restoreDetail)
+	applyPageInputs(q, *p.listTarget())
+	if q.mode != 1 || q.side != 1 || q.detail.next.path != "src/file.go" || !q.fileOptions.Whole() || !q.fileOptions.Flat() || !q.openDirs.Has("src") {
+		t.Fatal("refresh reset directory state", p.listTarget())
 	}
 }
 

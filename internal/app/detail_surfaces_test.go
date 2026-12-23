@@ -191,8 +191,8 @@ func TestDetailSnapshotPreferencesAreProjectedWithoutMutatingDisplayedState(t *t
 	a, p, _ := readingFixture(t)
 	s := a.current()
 	rememberDetail(p)
-	d := p.detailSnapshot
-	p.selectionPending = true
+	d := p.detail.shown
+	p.detail.next.selected = true
 	p.infoOpen = true
 	p.filesHidden = true
 	p.detailFocus = true
@@ -230,7 +230,7 @@ func TestDetailPendingSelectionArchivesLatestPoseToOriginalDisplayedDocument(t *
 	if wanted < 100 {
 		t.Fatal("native info did not scroll")
 	}
-	old := p.detailSnapshot
+	old := p.detail.shown
 	r := selectHistory(t, a, p, uiCommandArgs{Mode: "replace", Commits: []string{p.commits[1].OID}})
 	if r.Status != "accepted" || displayedDetailPage(p) != p || !detailTargetPending(p) {
 		t.Fatal("fixture did not enter new-target placeholder")
@@ -462,7 +462,7 @@ func TestDetailInfoCloseUndoAndFailedCheckpointRetainFinalNativePose(t *testing.
 	saved := capturePage(p)
 	q := newPage(p.repo, p.title, p.kind)
 	applyPageInputs(q, saved)
-	q.restore = &saved
+	q.awaitRestore(&saved)
 	s.pages.Replace(s.pages.Index(), q)
 	queue := fileSelectionQueue(a)
 	tt.Frame()

@@ -37,7 +37,7 @@ func restoreQueryFixture(t *testing.T, a *App, p *page, wait func(UICommandResul
 	}
 	q := newPage(p.repo, p.title, p.kind)
 	applyPageInputs(q, saved)
-	q.restoreIdentity = &saved
+	q.primary.begin(primaryTarget{saved: &saved, unverified: true}, q.historyJob.seq)
 	a.current().pages.Replace(a.current().pages.Index(), q)
 	readRun(t, a, wait, "page.refresh", uiCommandArgs{})
 	return q

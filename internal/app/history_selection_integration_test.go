@@ -116,7 +116,7 @@ func TestHistorySelectionRealGitPendingReuseAndActualEffects(t *testing.T) {
 	parent := p.commits[1]
 	oldCommit, oldPath := p.commit.OID, p.currentPath
 	r := selectHistory(t, a, p, uiCommandArgs{Mode: "replace", Commits: []string{parent.OID}})
-	if r.Status != "accepted" || len(r.Receipts) != 1 || !p.selectionPending {
+	if r.Status != "accepted" || len(r.Receipts) != 1 || !p.detail.next.selected {
 		t.Fatal(r)
 	}
 	state := a.UIState().Repositories[0].Pages[0]
@@ -138,7 +138,7 @@ func TestHistorySelectionRealGitPendingReuseAndActualEffects(t *testing.T) {
 	if got.Status != "completed" || len(got.Receipts) != 2 || got.Receipts[1].Effects[0].Kind != "history.detail.ready" || second.Status != "completed" || len(second.Receipts) != 1 {
 		t.Fatal("reuse duplicated/lost publication", got, second)
 	}
-	if p.selectionPending || p.commit.OID != parent.OID || p.currentPath == "" {
+	if p.detail.next.selected || p.commit.OID != parent.OID || p.currentPath == "" {
 		t.Fatal("detail not installed")
 	}
 	state = a.UIState().Repositories[0].Pages[0]
@@ -195,7 +195,7 @@ func TestHistorySelectionNewTargetCancelsQueuedReadAndClosedPageRejects(t *testi
 	case <-time.After(5 * time.Second):
 		t.Fatal("missing canceled callback")
 	}
-	if p.commit.OID != "" || p.selected.Len() != 0 || p.selectionPending {
+	if p.commit.OID != "" || p.selected.Len() != 0 || p.detail.next.selected {
 		t.Fatal("late callback overrode clear")
 	}
 	got, _ := a.UICommandResult(r.RequestID)
@@ -286,7 +286,7 @@ func TestHistorySelectionRestoreSelectedBDoesNotReplayOrUseAReading(t *testing.T
 	owner := &session{repo: p.repo, pages: workspacenav.Of(q)}
 	b.sessions = workspacenav.Of(owner)
 	restoredQueue, _ := gitSettingQueue(t, b)
-	q.restore = &decoded
+	q.awaitRestore(&decoded)
 	b.readRestoredPage(owner, q)
 	deadline := time.After(10 * time.Second)
 	for q.historyJob.busy || q.detailJob.busy || q.fileJob.busy {

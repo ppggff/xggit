@@ -159,7 +159,7 @@ func TestTagNativePoseSameDocumentInstallationAndIndependentSnapshot(t *testing.
 	owner := &session{repo: p.repo, pages: workspacenav.Of(dest)}
 	b.sessions = workspacenav.Of(owner)
 	q := fileSelectionQueue(b)
-	dest.restore = &saved
+	dest.awaitRestore(&saved)
 	b.readRestoredPage(owner, dest)
 	for dest.historyJob.busy {
 		fileSelectionApply(t, q)

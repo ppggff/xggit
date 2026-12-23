@@ -268,14 +268,14 @@ func TestReadingMissingBlobPreservesPreviousFileAndRejectsRestorePending(t *test
 	if result.Status != "failed" || p.currentPath != oldPath || p.body != oldCode || p.directory != oldModel {
 		t.Fatal("missing object replaced prior content", result)
 	}
-	p.restoreDetail = &savedPage{Mode: 0}
+	p.awaitList(&savedPage{Mode: 0})
 	for _, id := range []string{"layout.detail", "detail.mode", "file.view", "file.select"} {
 		d, _ := findCommand(id)
 		if a.commandDisabled(d) == "" {
 			t.Fatal("restoring detail accepts mutating reading command", id)
 		}
 	}
-	p.restoreDetail = nil
+	p.primary.clear()
 	p.historyJob.busy = true
 	d, _ := findCommand("detail.mode")
 	if a.commandDisabled(d) == "" {

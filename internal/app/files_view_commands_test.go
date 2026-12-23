@@ -112,7 +112,7 @@ func TestFilesViewFailureCancellationAndReplacementKeepAppliedLayout(t *testing.
 				a.current().pages = workspacenav.Tabs[*page]{}
 			case "mode":
 				next := 0
-				p.pendingDetailMode = &next
+				p.detail.next.mode = &next
 			}
 			fileSelectionApply(t, q)
 			done, _ := a.UICommandResult(r.RequestID)
@@ -153,7 +153,7 @@ func TestFilesViewPendingSaveAndAppliedViewRestoreDoNotReplay(t *testing.T) {
 		owner := &session{repo: p.repo, pages: workspacenav.Of(dest)}
 		b.sessions = workspacenav.Of(owner)
 		queue := fileSelectionQueue(b)
-		dest.restore = &decoded
+		dest.awaitRestore(&decoded)
 		b.readRestoredPage(owner, dest)
 		for dest.historyJob.busy || dest.detailJob.busy || dest.fileJob.busy {
 			fileSelectionApply(t, queue)

@@ -6,7 +6,7 @@ func validateFileReadingOptions(id string, args uiCommandArgs, p *page) error {
 	if id != "file.history.configure" && id != "file.load" {
 		return nil
 	}
-	if p.restorePending() || p.restoreDetail != nil || p.historyJob.busy || p.detailJob.busy || p.fileJob.busy {
+	if p.restoreUnfinished() || p.historyJob.busy || p.detailJob.busy || p.fileJob.busy {
 		return fmt.Errorf("请等待读取完成")
 	}
 	if id == "file.load" {
@@ -48,7 +48,8 @@ func (a *App) applyFileReadingOptions(v *readLifecycleIntent) error {
 	}
 	if !a.publishReadModel(a.commands.active, "reading.options.applied", commandKernelTarget{Presentation: &before}, commandKernelTarget{Presentation: &after}, func() {
 		p.onlyFile, p.follow = after.OnlyFile, after.Follow
-		p.restoreFile, p.restoreReading = p.currentPath, nil
+		p.reopenFile(p.currentPath)
+		p.restoreReading = nil
 	}) {
 		return fmt.Errorf("阅读操作已失效")
 	}

@@ -22,7 +22,7 @@ func TestDetailSnapshotOwnsTreeRowsAndExpansion(t *testing.T) {
 	p.openDirs.Add("old")
 	tt := ui.NewTester(func(c *ui.Context) { a.filesView(c, p) }, 300, 400)
 	rememberDetail(p)
-	snapshot := p.detailSnapshot
+	snapshot := p.detail.shown
 	p.files = []gitread.File{{Path: "new/file.go"}}
 	p.buildTree()
 	tt.Frame()
@@ -54,7 +54,7 @@ func TestTreeScopeTransitionsWithDeepScroll(t *testing.T) {
 	tt := ui.NewTester(func(c *ui.Context) { a.filesView(c, display) }, 280, 400)
 	for cycle := 0; cycle < 3; cycle++ {
 		rememberDetail(p)
-		display = p.detailSnapshot
+		display = p.detail.shown
 		tt.Frame()
 		p.files = large
 		p.buildTree()
@@ -63,7 +63,7 @@ func TestTreeScopeTransitionsWithDeepScroll(t *testing.T) {
 		p.restoreFilesPosition(stdwidgets.ListPosition{Row: 15000}, "")
 		tt.Frame()
 		rememberDetail(p)
-		display = p.detailSnapshot
+		display = p.detail.shown
 		tt.Frame()
 		p.files = small
 		p.buildTree()

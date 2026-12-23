@@ -120,7 +120,7 @@ func TestMountedFileTreeCannotBeResetByRefreshingReviews(t *testing.T) {
 	}
 	root := t.TempDir()
 	writeSource(t, root, "detail_state.go", `package app
-func rememberDetail(p *page) { snapshot := *p; snapshot.tree = u.OutlineState[string]{}; p.detailSnapshot = &snapshot }
+func rememberDetail(p *page) { snapshot := *p; snapshot.tree = u.OutlineState[string]{}; p.detail.shown = &snapshot }
 `)
 	r, err := Scan(root)
 	if err != nil || len(Check(r, reviewed(r))) != 0 {

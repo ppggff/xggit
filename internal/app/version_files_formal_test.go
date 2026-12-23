@@ -291,8 +291,8 @@ func TestVersionFilesFormalCachedSnapshotRestoresBeforeActivation(t *testing.T) 
 				}
 			}
 			r = waitExport(t, a, q, r)
-			if r.Status != "completed" || s.current() != placeholder || a.versionFiles.Open || s.pages.Len() != 2 || placeholder.restore != nil || placeholder.restoreIdentity != nil || placeholder.restoreDetail != nil || placeholder.queryText != "unsubmitted snapshot input" {
-				t.Fatal("cached snapshot not restored before activation", r.Status, s.current() == placeholder, s.pages.Len(), placeholder.restore != nil, placeholder.restoreIdentity != nil, placeholder.restoreDetail != nil, placeholder.queryText)
+			if r.Status != "completed" || s.current() != placeholder || a.versionFiles.Open || s.pages.Len() != 2 || placeholder.parkedReading() != nil || placeholder.restoring() || placeholder.listTarget() != nil || placeholder.queryText != "unsubmitted snapshot input" {
+				t.Fatal("cached snapshot not restored before activation", r.Status, s.current() == placeholder, s.pages.Len(), placeholder.parkedReading() != nil, placeholder.restoring(), placeholder.listTarget() != nil, placeholder.queryText)
 			}
 			if kind == "history" && len(placeholder.commits) == 0 || kind == "blame" && len(placeholder.blameLines()) == 0 {
 				t.Fatal("empty restored primary content")

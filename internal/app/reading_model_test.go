@@ -89,7 +89,7 @@ func TestNavigationRestoresDistinctSidesInOneComparisonTab(t *testing.T) {
 	target := p.readingTarget
 	target.side = 1
 	p.installTarget(target)
-	p.restoreFile = r.Path
+	p.detail.next.path = r.Path
 	readRun(t, a, wait, "page.refresh", uiCommandArgs{})
 	trail := navigation{}
 	trail.push(first)

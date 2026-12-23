@@ -27,7 +27,7 @@ type fixedFileNavigationIntent struct {
 }
 
 func primaryPageReady(p *page) bool {
-	if p == nil || p.restorePending() || p.restoreDetail != nil {
+	if p == nil || p.restoreUnfinished() {
 		return false
 	}
 	switch p.kind {
@@ -65,14 +65,10 @@ func (a *App) beginCachedFixedFileRestore(e *uiCommandExecution, cached *page) e
 	}
 	v.cached = cached
 	v.cachedPrimaryPublished = false
-	if cached.restore == nil {
+	if cached.parkedReading() == nil {
 		saved := pageSnapshot(cached)
-		if cached.restoreIdentity != nil {
-			saved = *cached.restoreIdentity
-			cached.restoreIdentity = nil
-		} else if cached.restoreDetail != nil {
-			saved = *cached.restoreDetail
-			cached.restoreDetail = nil
+		if v := cached.primary.next.saved; v != nil {
+			saved = *v
 		}
 		cached.awaitRestore(&saved)
 	}

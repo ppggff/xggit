@@ -420,11 +420,11 @@ func (a *App) applyVisit(e *uiCommandExecution, s *session, next int, v visit, v
 			p.historyStart, p.more = window.historyStart, window.more
 			p.graph, p.canFold, p.folds = window.graph, window.canFold, window.folds
 		}
-		p.pendingDetailMode = nil
+		p.retargetDetail(p.detail.next.selected)
 		p.installTarget(v.readingTarget)
 		if comparisonReading != nil {
 			p.mode = comparisonReading.Mode
-			p.restoreFile = comparisonReading.CurrentPath
+			p.reopenFile(comparisonReading.CurrentPath)
 			p.restoreReading = comparisonReading
 		}
 		p.commit, p.parent = v.commit, v.parent

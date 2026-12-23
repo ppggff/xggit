@@ -173,7 +173,7 @@ func TestRevisitColdTrailCompletionKeepsNewFocus(t *testing.T) {
 				recents := slices.Clone(a.prefs.NavigatorRecent)
 				done := waitReadLifecycle(t, a, q, r)
 				if done.Status != "completed" || len(presentationFacts(done, "navigation.applied")) != 1 || a.current() != front || front.current() != active ||
-					!slices.Equal(order, trailPageIDs(s)) || nav != navState(s) || !slices.Equal(recents, a.prefs.NavigatorRecent) || dest.restoreIdentity != nil {
+					!slices.Equal(order, trailPageIDs(s)) || nav != navState(s) || !slices.Equal(recents, a.prefs.NavigatorRecent) || dest.restoring() {
 					t.Fatal("cold restore changed newer navigation", done.Status, nav, navState(s))
 				}
 			})

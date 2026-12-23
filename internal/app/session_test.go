@@ -60,7 +60,7 @@ func TestSavedPagesRetainVersionsAndWorktree(t *testing.T) {
 	if fresh.pages.Index() != 1 || fresh.pages.Len() != 2 {
 		t.Fatal("tab order lost")
 	}
-	v := fresh.pages.At(1).restore
+	v := fresh.pages.At(1).parkedReading()
 	if v == nil || v.Path != "/other" || v.Comparison.Old != "old" || v.Comparison.New != "new" || v.CurrentPath != "src/renamed.go" || v.Side != 1 {
 		t.Fatalf("identity lost: %+v", v)
 	}
@@ -101,7 +101,7 @@ func TestInactiveWorktreeHistorySurvivesRestart(t *testing.T) {
 	s := &session{repo: r, pages: workspacenav.Of(newPage(r, "history", "history"))}
 	a.restore = a.prefs.OpenSessions
 	a.restoreSession(s)
-	if s.workPages["/secondary"] == nil || s.workPages["/secondary"].restore.Path != "/secondary" || s.workPages["/secondary"].queryText != "retained query" {
+	if s.workPages["/secondary"] == nil || s.workPages["/secondary"].parkedReading().Path != "/secondary" || s.workPages["/secondary"].queryText != "retained query" {
 		t.Fatal("inactive worktree state lost")
 	}
 }

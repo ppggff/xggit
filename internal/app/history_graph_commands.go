@@ -121,7 +121,7 @@ type historyFoldIntent struct {
 }
 
 func historyFoldDisabled(p *page) string {
-	if p == nil || !hasHistory(p) || p.restorePending() || p.restoreDetail != nil {
+	if p == nil || !hasHistory(p) || p.restoreUnfinished() {
 		return "当前页面不支持折叠历史图"
 	}
 	return ""

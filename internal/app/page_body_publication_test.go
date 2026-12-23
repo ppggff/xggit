@@ -222,12 +222,12 @@ func TestReadingConfigurationMergeParentAndBackgroundOwnership(t *testing.T) {
 	q := newPage(p.repo, "cold merge", "history")
 	saved.PageID = q.id
 	applyPageInputs(q, saved)
-	q.restore = &saved
+	q.awaitRestore(&saved)
 	s.pages.Append(q)
 	count := len(a.commands.order)
 	queue := fileSelectionQueue(a)
 	a.readRestoredPage(s, q)
-	for q.historyJob.busy || q.detailJob.busy || q.fileJob.busy || q.restore != nil {
+	for q.historyJob.busy || q.detailJob.busy || q.fileJob.busy || q.parkedReading() != nil {
 		fileSelectionApply(t, queue)
 	}
 	if len(a.commands.order) != count || q.parent != 1 || !q.comparison.IgnoreSpace || q.queryText != saved.SearchText {
@@ -245,7 +245,7 @@ func TestPageBodyEmptyHistoryClearsModelAndRestoringConfigRejects(t *testing.T) 
 	if last.After.Body == nil || last.After.Body.Kind != "history" || last.After.Lifecycle.Revision != "" || last.After.Lifecycle.Path != "" {
 		t.Fatal("empty body fact retained old identity", last)
 	}
-	p.restoreDetail = new(savedPage)
+	p.awaitList(new(savedPage))
 	before, generation := a.UIState().Token, p.historyJob.seq
 	for _, request := range []UICommandRequest{commandRequest("history.order", `{"sort":"topo"}`), commandRequest("history.condition.remove", `{"target":"all"}`)} {
 		r := a.ExecuteUICommand(request)
@@ -253,5 +253,5 @@ func TestPageBodyEmptyHistoryClearsModelAndRestoringConfigRejects(t *testing.T) 
 			t.Fatal("restoring inputs were changed", r)
 		}
 	}
-	p.restoreDetail = nil
+	p.primary.clear()
 }

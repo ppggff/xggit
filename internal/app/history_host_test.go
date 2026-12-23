@@ -221,7 +221,7 @@ func TestHistoryEmptyNativeFrameCannotReplacePendingSnapshotPosition(t *testing.
 	a.refreshTheme()
 	saved := savedPage{Reading: &pageReading{History: stdwidgets.ListPosition{Row: 80, Offset: 3}, GraphX: 200}}
 	applyPageInputs(p, saved)
-	p.restoreIdentity = &saved
+	p.primary.begin(primaryTarget{saved: &saved, unverified: true}, p.historyJob.seq)
 	_ = ui.NewTester(func(c *ui.Context) { a.historyView(c, s, p) }, 1100, 500)
 	snapshot := capturePage(p)
 	if snapshot.Reading.History.Row != 80 || snapshot.Reading.History.Offset != 3 || snapshot.Reading.GraphX != 200 || len(a.commands.order) != 0 {

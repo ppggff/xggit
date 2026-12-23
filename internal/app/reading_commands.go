@@ -17,7 +17,7 @@ func readingPageKind(kind string) bool {
 	return false
 }
 func readingPageDisabled(p *page, id string) string {
-	if !readingPage(p) || p.restorePending() || p.restoreDetail != nil {
+	if !readingPage(p) || p.restoreUnfinished() {
 		return "当前页面不支持此阅读操作"
 	}
 	if hasHistory(p) && p.commit.OID == "" && !(id == "layout.detail" && p.detailFocus) {

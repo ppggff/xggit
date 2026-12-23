@@ -217,7 +217,7 @@ func (a *App) openWorkingCommentLocation(v *readLifecycleIntent) {
 			if row.Status == "history" || row.Status == "legacy" {
 				view.HistoryOpen, view.HistoryThread = true, thread
 			} else if anchor.Kind == "line" {
-				q.restoreFile = row.Path
+				q.reopenFile(row.Path)
 				q.pendingComment = &location
 				q.fullContext = true
 				view.Expanded = map[string]bool{anchorEditor(anchor): true}

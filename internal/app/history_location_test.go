@@ -270,7 +270,7 @@ func TestHistoryLocationOutsideFilterSupersessionAndRestore(t *testing.T) {
 	owner := &session{repo: p.repo, pages: workspacenav.Of(target)}
 	b.sessions = workspacenav.Of(owner)
 	queue, _ := gitSettingQueue(t, b)
-	target.restore = &saved
+	target.awaitRestore(&saved)
 	before := slices.Clone(b.prefs.NavigatorRecent)
 	b.readRestoredPage(owner, target)
 	deadline := time.After(10 * time.Second)

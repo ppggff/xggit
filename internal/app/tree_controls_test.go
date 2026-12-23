@@ -172,7 +172,7 @@ func TestPendingFirstTreeSwitchKeepsRequestedSegmentAndPreviousContent(t *testin
 	p.mode = 1
 	p.detailJob.busy = true
 	tt := ui.NewTester(func(c *ui.Context) { c.SetTheme(appTheme("")); a.detailView(c, s, p) }, 900, 500)
-	if !tt.HasText("previous file remains visible") || p.detailSnapshot.mode != 0 {
+	if !tt.HasText("previous file remains visible") || p.detail.shown.mode != 0 {
 		t.Fatal("pending read discarded consistent old content")
 	}
 	faceBrightness := func(label string) int {
