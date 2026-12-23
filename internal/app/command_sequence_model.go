@@ -92,7 +92,6 @@ type commandSequenceRun struct {
 	groupIncomplete          bool
 	groupOwner               *session
 	groupEntries             []string
-	app                      *App
 	view                     UISequenceRun
 	plan                     *sequencePlan
 	stack                    []*sequenceFrame

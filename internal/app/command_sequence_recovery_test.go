@@ -64,7 +64,7 @@ func TestSequenceInverseCheckpointKeepsLaterDraftAndUnpublishedFields(t *testing
 			if pending.Status != "accepted" {
 				t.Fatal(pending)
 			}
-			p.queryText, p.fileFilter = "later unsubmitted draft", "later file filter"
+			p.queryText, p.fileOptions = "later unsubmitted draft", p.fileOptions.WithFilter("later file filter")
 			p.filterDraft = gitread.HistoryFilter{Path: "later condition"}
 			live := *captureInputs(p)
 			raw, err := a.workspaceSnapshot()

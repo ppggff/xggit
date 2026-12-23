@@ -5,6 +5,7 @@ import (
 	"github.com/egoist/mygo/ui"
 	"reflect"
 	"testing"
+	"xggit/internal/filelist"
 	"xggit/internal/gitread"
 	"xggit/internal/workspacenav"
 )
@@ -34,7 +35,7 @@ func TestDirectoryModelIsShallowAndSnapshotsStayIndependent(t *testing.T) {
 	if len(old.files) != 1 || len(old.children["src"]) != 0 || len(old.directory.dirs) != 1 {
 		t.Fatal("snapshot mutated")
 	}
-	p.fileFilter = "one"
+	p.fileOptions = p.fileOptions.WithFilter("one")
 	p.buildTree()
 	if _, ok := p.fileMap["src/one.go"]; !ok {
 		t.Fatal("loaded filter lost file")
@@ -45,14 +46,14 @@ func TestDirectoryModelIsShallowAndSnapshotsStayIndependent(t *testing.T) {
 	next = p.directory.copy()
 	next.full = []gitread.File{{Path: "other/unloaded.go", Mode: "100644"}, {Path: "src/one.go", Mode: "100644"}}
 	next.fullLoaded = true
-	p.wholeTree = true
-	p.fileFilter = "unloaded"
+	p.fileOptions = p.fileOptions.WithWhole(true)
+	p.fileOptions = p.fileOptions.WithFilter("unloaded")
 	p.publishDirectory(next)
 	if _, ok := p.fileMap["other/unloaded.go"]; !ok || len(p.fileMap) != 1 {
 		t.Fatal("whole-tree result missing")
 	}
-	p.wholeTree = false
-	p.fileFilter = ""
+	p.fileOptions = p.fileOptions.WithWhole(false)
+	p.fileOptions = p.fileOptions.WithFilter("")
 	p.publishDirectory(next)
 	if len(p.files) != 2 {
 		t.Fatal("clearing global mode did not return to loaded directories")
@@ -85,16 +86,16 @@ func TestDirectoryCacheVersionIsolationAndBound(t *testing.T) {
 }
 func TestDirectoryInputsSurvivePageRestore(t *testing.T) {
 	p := directoryFixture()
-	p.wholeTree = true
-	p.flatFiles = true
-	p.fileFilter = "needle"
+	p.fileOptions = p.fileOptions.WithWhole(true)
+	p.fileOptions = filelist.LayoutChange(true, false).Apply(p.fileOptions)
+	p.fileOptions = p.fileOptions.WithFilter("needle")
 	p.currentPath = "src/deep/file"
 	p.side = 1
 	p.openDirs.Add("src")
 	saved := capturePage(p)
 	q := newPage(p.repo, "history", "history")
 	applyPageInputs(q, saved)
-	if q.side != 1 || !q.wholeTree || !q.flatFiles || q.fileFilter != "needle" || q.restoreFile != "src/deep/file" || !reflect.DeepEqual(saved.OpenDirs, capturePage(q).OpenDirs) {
+	if q.side != 1 || !q.fileOptions.Whole() || !q.fileOptions.Flat() || q.fileOptions.Filter() != "needle" || q.restoreFile != "src/deep/file" || !reflect.DeepEqual(saved.OpenDirs, capturePage(q).OpenDirs) {
 		t.Fatal("restored tree intent changed", saved, capturePage(q))
 	}
 	if q.directory != nil {
@@ -135,8 +136,8 @@ func TestHistoryRefreshPreservesDirectoryReadingIntent(t *testing.T) {
 	p.commit = gitread.Commit{OID: "one"}
 	p.currentPath = "src/file.go"
 	p.side = 1
-	p.wholeTree = true
-	p.flatFiles = true
+	p.fileOptions = p.fileOptions.WithWhole(true)
+	p.fileOptions = filelist.LayoutChange(true, false).Apply(p.fileOptions)
 	p.openDirs.Add("src")
 	prepareHistoryRefresh(p)
 	if p.restoreDetail == nil {
@@ -144,7 +145,7 @@ func TestHistoryRefreshPreservesDirectoryReadingIntent(t *testing.T) {
 	}
 	q := newPage(p.repo, "history", "history")
 	applyPageInputs(q, *p.restoreDetail)
-	if q.mode != 1 || q.side != 1 || q.restoreFile != "src/file.go" || !q.wholeTree || !q.flatFiles || !q.openDirs.Has("src") {
+	if q.mode != 1 || q.side != 1 || q.restoreFile != "src/file.go" || !q.fileOptions.Whole() || !q.fileOptions.Flat() || !q.openDirs.Has("src") {
 		t.Fatal("refresh reset directory state", p.restoreDetail)
 	}
 }

@@ -178,7 +178,7 @@ func (a *App) projectFileBodySurface(c *ui.Context, s *session, p *page) (fileBo
 		v.Markdown = false
 		v.TOC = false
 	}
-	if p.kind == "working" && p.fileFilter != "" && len(p.roots) == 0 && len(p.files) > 0 && !p.loadingSnapshot && v.Error == "" && !p.detailJob.busy && !p.fileJob.busy {
+	if p.kind == "working" && p.fileOptions.Filter() != "" && len(p.roots) == 0 && len(p.files) > 0 && !p.loadingSnapshot && v.Error == "" && !p.detailJob.busy && !p.fileJob.busy {
 		v.EmptyTitle = text("没有匹配的文件")
 		v.EmptyAction = f.control(text("清除文件过滤"), text("清除文件过滤"), "", "files.filter", uiCommandArgs{Query: uiText("")}, false, false)
 		v.HideContent = true

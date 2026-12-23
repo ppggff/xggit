@@ -219,15 +219,13 @@ type AppSavedPage struct {
 	OnlyFile            bool
 	FullContext         bool
 	InfoOpen            bool
-	WholeTree           bool
-	FlatFiles           bool
-	SinglePath          string `json:",omitempty"`
-	FileSort            string `json:",omitempty"`
-	FilesFoldersFirst   bool   `json:",omitempty"`
-	FilesHidden         bool
-	DetailsHidden       bool
-	TreeCollapsed       bool
-	Folds               map[string]bool
+	AppFilesLayout
+	SinglePath string `json:",omitempty"`
+	AppFilesOrder
+	FilesHidden   bool
+	DetailsHidden bool
+	TreeCollapsed bool
+	Folds         map[string]bool
 
 	OtherFilesMode        *AppFilesModeReading `json:",omitempty"`
 	ComparisonOnly        bool                 `json:",omitempty"`
@@ -236,6 +234,17 @@ type AppSavedPage struct {
 	ComparisonHistoryOpen bool                 `json:",omitempty"`
 	ComparisonCommon      bool                 `json:",omitempty"`
 	ComparisonFileHistory bool                 `json:",omitempty"`
+}
+
+// AppFilesLayout and AppFilesOrder are embedded so the encoded page keeps its
+// original flat fields and their order.
+type AppFilesLayout struct {
+	WholeTree bool
+	FlatFiles bool
+}
+type AppFilesOrder struct {
+	FileSort          string `json:",omitempty"`
+	FilesFoldersFirst bool   `json:",omitempty"`
 }
 
 type AppFilesModeReading struct {

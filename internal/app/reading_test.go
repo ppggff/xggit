@@ -7,6 +7,7 @@ import (
 	"reflect"
 	"testing"
 	"xggit/internal/blameread"
+	"xggit/internal/filelist"
 	"xggit/internal/workspacenav"
 
 	"xggit/internal/gitread"
@@ -59,13 +60,13 @@ func TestCompressedTreeRetainsFileIdentity(t *testing.T) {
 	if p.fileMap["src/backend/kv/b.go"].Status != "D" {
 		t.Fatal("lost original file identity")
 	}
-	p.flatFiles = true
+	p.fileOptions = filelist.LayoutChange(true, false).Apply(p.fileOptions)
 	p.buildTree()
 	if len(p.roots) != 3 || len(p.children) != 0 || p.treeLabels["src/backend/kv/a.go"] != "src/backend/kv/a.go" {
 		t.Fatal("flat list changed identity")
 	}
-	p.flatFiles = false
-	p.fileFilter = "a.go"
+	p.fileOptions = filelist.LayoutChange(false, false).Apply(p.fileOptions)
+	p.fileOptions = p.fileOptions.WithFilter("a.go")
 	p.buildTree()
 	if len(p.roots) != 1 || p.roots[0] != "src/backend/kv" || len(p.fileMap) != 1 {
 		t.Fatal("filter broke compression")
@@ -161,7 +162,7 @@ func TestFileArrangementMenuKeepsSourceIdentity(t *testing.T) {
 	if err := tt.ChooseMenuItem("路径列表"); err != nil {
 		t.Fatal(err)
 	}
-	if !p.flatFiles || len(p.roots) != 2 || p.currentPath != "src/deep/a.go" {
+	if !p.fileOptions.Flat() || len(p.roots) != 2 || p.currentPath != "src/deep/a.go" {
 		t.Fatal("arrangement changed file identity")
 	}
 	if err := tt.Click("排列"); err != nil {
@@ -170,7 +171,7 @@ func TestFileArrangementMenuKeepsSourceIdentity(t *testing.T) {
 	if err := tt.ChooseMenuItem("目录树"); err != nil {
 		t.Fatal(err)
 	}
-	if p.flatFiles || len(p.roots) != 1 || p.roots[0] != "src/deep" {
+	if p.fileOptions.Flat() || len(p.roots) != 1 || p.roots[0] != "src/deep" {
 		t.Fatal("tree was not restored")
 	}
 }

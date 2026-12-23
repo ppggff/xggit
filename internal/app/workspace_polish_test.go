@@ -72,8 +72,8 @@ func TestWorkspacePolishCountsAndActions(t *testing.T) {
 	run("files.filter", uiCommandArgs{Query: uiText("missing-a-file")})
 	tt = ui.NewTester(func(c *ui.Context) { a.fileView(c, s, working) }, 510, 350)
 	click("清除文件过滤", "files.filter")
-	if working.fileFilter != "" {
-		t.Fatal(working.fileFilter)
+	if working.fileOptions.Filter() != "" {
+		t.Fatal(working.fileOptions.Filter())
 	}
 	// Cancel the staged change in the working tree. The combined count is
 	// the actual HEAD diff plus the new file, not the union of both lists.

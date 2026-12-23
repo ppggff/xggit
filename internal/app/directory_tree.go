@@ -56,7 +56,7 @@ func (p *page) publishDirectory(t *directoryTree) {
 	}
 	p.directoryCache[t.key] = t
 	p.files = nil
-	if p.wholeTree && t.fullLoaded {
+	if p.fileOptions.Whole() && t.fullLoaded {
 		p.files = t.full
 	} else {
 		keys := make([]string, 0, len(t.dirs))
@@ -79,7 +79,7 @@ func (p *page) buildDirectoryTree() {
 	p.children = map[string][]string{}
 	p.fileMap = map[string]gitread.File{}
 	p.treeLabels = map[string]string{}
-	needle := strings.ToLower(p.fileFilter)
+	needle := strings.ToLower(p.fileOptions.Filter())
 	var add func(string) bool
 	add = func(dir string) bool {
 		entries, loaded := p.directory.dirs[dir]

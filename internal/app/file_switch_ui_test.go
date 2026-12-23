@@ -28,7 +28,7 @@ func TestFileSwitchPendingKeepsLiveDetailPixels(t *testing.T) {
 			rememberDetail(p)
 			// A subsequent user filter and summary choice must not jump back
 			// to the last successful file's snapshot during another file read.
-			p.fileFilter, p.infoOpen = "src", true
+			p.fileOptions, p.infoOpen = p.fileOptions.WithFilter("src"), true
 			tt := ui.NewTester(func(c *ui.Context) { c.SetTheme(a.theme); a.detailView(c, s, p) }, 900, 400)
 			settleKeyboard(tt)
 			before := append([]byte(nil), tt.Image().Pix...)
@@ -54,7 +54,7 @@ func TestFileSwitchPendingKeepsLiveDetailPixels(t *testing.T) {
 			p.preview = 1
 			rememberDetail(p)
 			settleKeyboard(tt)
-			if !tt.HasText("b.go") || tt.HasText("更新详情…") || p.fileFilter != "src" {
+			if !tt.HasText("b.go") || tt.HasText("更新详情…") || p.fileOptions.Filter() != "src" {
 				t.Fatal("new file not applied atomically or filter changed")
 			}
 		})

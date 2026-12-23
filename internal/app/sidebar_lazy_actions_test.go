@@ -73,7 +73,7 @@ func TestSidebarScopePublishesHistoryWithoutFlashingInstalledDetail(t *testing.T
 	readRun(t, a, wait, "history.search", uiCommandArgs{Query: uiText("")})
 	runScope(t, a, wait, "only", main, nil)
 	readRun(t, a, wait, "file.select", uiCommandArgs{Path: "other.txt"})
-	p.fileFilter = "other"
+	p.fileOptions = p.fileOptions.WithFilter("other")
 	tt := ui.NewTester(a.view, 1200, 720)
 	settleKeyboard(tt)
 	old, file, version := p.commit.OID, p.currentPath, p.bodyDocumentVersion
@@ -144,7 +144,7 @@ func TestSidebarScopePublishesHistoryWithoutFlashingInstalledDetail(t *testing.T
 			assertOldDiff()
 		}
 		result := mustUICommandResult(t, a, id)
-		if result.Status != "completed" || p.detailJob.busy || p.commit.OID != old || p.currentPath != file || p.bodyDocumentVersion != version || p.fileFilter != "other" {
+		if result.Status != "completed" || p.detailJob.busy || p.commit.OID != old || p.currentPath != file || p.bodyDocumentVersion != version || p.fileOptions.Filter() != "other" {
 			t.Fatal("scope edit restarted the current reading", label, result.Status, p.commit.OID, p.currentPath)
 		}
 	}

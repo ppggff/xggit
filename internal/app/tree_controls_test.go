@@ -5,6 +5,7 @@ import (
 	"image/color"
 	"reflect"
 	"testing"
+	"xggit/internal/filelist"
 	"xggit/internal/gitread"
 	"xggit/internal/workspacenav"
 )
@@ -42,8 +43,8 @@ func TestSidebarBulkCollapseIncludesNestedFoldersAndWorksDuringFilter(t *testing
 func TestWholeTreeSearchPreservesTreeAndFlatChoice(t *testing.T) {
 	for _, flat := range []bool{false, true} {
 		p := directoryFixture()
-		p.flatFiles = flat
-		p.fileFilter = "match"
+		p.fileOptions = filelist.LayoutChange(flat, false).Apply(p.fileOptions)
+		p.fileOptions = p.fileOptions.WithFilter("match")
 		d := p.directory.copy()
 		d.fullLoaded = true
 		d.full = []gitread.File{{Path: "src/nested/match.go", Mode: "100644"}, {Path: "other/no.go", Mode: "100644"}}
@@ -53,8 +54,8 @@ func TestWholeTreeSearchPreservesTreeAndFlatChoice(t *testing.T) {
 		if r.Status != "completed" {
 			t.Fatal(r)
 		}
-		if !p.wholeTree || p.flatFiles != flat {
-			t.Fatal("search changed layout", flat, p.flatFiles)
+		if !p.fileOptions.Whole() || p.fileOptions.Flat() != flat {
+			t.Fatal("search changed layout", flat, p.fileOptions.Flat())
 		}
 		if flat {
 			if !reflect.DeepEqual(p.roots, []string{"src/nested/match.go"}) {
@@ -73,7 +74,7 @@ func TestFilteringRestoresExpansionAndNeverLoadsUnqueriedDirectories(t *testing.
 	next.dirs["src"] = []gitread.File{{Path: "src/one.go", Mode: "100644"}}
 	p.publishDirectory(next)
 	p.openDirs.Clear()
-	p.fileFilter = "one"
+	p.fileOptions = p.fileOptions.WithFilter("one")
 	p.buildTree()
 	if !p.openDirs.Has("src") || p.openDirs.Has("other") {
 		t.Fatal("filter opened unrelated unloaded folder")
@@ -82,7 +83,7 @@ func TestFilteringRestoresExpansionAndNeverLoadsUnqueriedDirectories(t *testing.
 	if p.treeJob.busy {
 		t.Fatal("local filter started directory reads")
 	}
-	p.fileFilter = ""
+	p.fileOptions = p.fileOptions.WithFilter("")
 	p.buildTree()
 	if p.openDirs.Has("src") {
 		t.Fatal("clearing filter lost original collapse state")
@@ -204,8 +205,8 @@ func TestFilteredCollapseSurvivesModelRefreshAndMenuCanExpand(t *testing.T) {
 	d := p.directory.copy()
 	d.fullLoaded = true
 	d.full = []gitread.File{{Path: "src/deep/one.go", Mode: "100644"}}
-	p.fileFilter = "one"
-	p.wholeTree = true
+	p.fileOptions = p.fileOptions.WithFilter("one")
+	p.fileOptions = p.fileOptions.WithWhole(true)
 	p.publishDirectory(d)
 	collapseFileTree(p)
 	p.publishDirectory(d)

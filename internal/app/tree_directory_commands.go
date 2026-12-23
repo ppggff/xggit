@@ -163,10 +163,10 @@ func (a *App) resolveFileDirectoryExpansion(args uiCommandArgs) (*treeDirectoryI
 		return nil, fmt.Errorf("目录视图已变化，请重新查询")
 	}
 	v.paths = fileDirectoryPaths(p, args.Target, args.Recursive != nil && *args.Recursive)
-	if len(v.paths) == 0 || p.flatFiles {
+	if len(v.paths) == 0 || p.fileOptions.Flat() {
 		return nil, fmt.Errorf("目录已不可见，请重新选择")
 	}
-	if *args.Expanded && p.directory != nil && !p.wholeTree && a.win == nil && a.uiPost == nil {
+	if *args.Expanded && p.directory != nil && !p.fileOptions.Whole() && a.win == nil && a.uiPost == nil {
 		for _, dir := range v.paths {
 			if _, loaded := p.directory.dirs[dir]; !loaded {
 				return nil, fmt.Errorf("此命令需要应用窗口")
@@ -205,7 +205,7 @@ func fileDirectoriesState(p *page) []UIFileDirectory {
 	out := make([]UIFileDirectory, 0, len(keys))
 	for _, k := range keys {
 		v := UIFileDirectory{Path: k, Expanded: p.openDirs.Has(k), Loaded: true}
-		if p.directory != nil && !p.wholeTree {
+		if p.directory != nil && !p.fileOptions.Whole() {
 			_, v.Loaded = p.directory.dirs[k]
 			v.Error = p.directory.failed[k]
 		}

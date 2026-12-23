@@ -22,8 +22,8 @@ func TestFilesViewFilterCandidateAndNativeSubmitUseCommands(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt.Type("你好")
-	if p.fileFilter != "你好" || p.flatFiles || p.wholeTree {
-		t.Fatal("filter did not preserve local tree", p.fileFilter)
+	if p.fileOptions.Filter() != "你好" || p.fileOptions.Flat() || p.fileOptions.Whole() {
+		t.Fatal("filter did not preserve local tree", p.fileOptions.Filter())
 	}
 	r, _ := a.UICommandResult(a.commands.order[len(a.commands.order)-1])
 	if r.CommandID != "files.filter" || r.Status != "completed" || r.Receipts[0].Effects[0].After.FileTree.Filter != "你好" {
@@ -38,13 +38,13 @@ func TestFilesViewFilterCandidateAndNativeSubmitUseCommands(t *testing.T) {
 		t.Fatal(got)
 	}
 	tt.Frame()
-	if !p.wholeTree || p.flatFiles {
+	if !p.fileOptions.Whole() || p.fileOptions.Flat() {
 		t.Fatal("whole path search changed layout")
 	}
 	if err := tt.Click("清除文件过滤"); err != nil {
 		t.Fatal(err)
 	}
-	if p.wholeTree || p.flatFiles || p.fileFilter != "" {
+	if p.fileOptions.Whole() || p.fileOptions.Flat() || p.fileOptions.Filter() != "" {
 		t.Fatal("clear did not return to directory browsing")
 	}
 }
@@ -56,7 +56,7 @@ func TestFilesViewPreparedLayoutUsesLatestFilterAndCapturedBinding(t *testing.T)
 	q := fileSelectionQueue(a)
 	r := a.ExecuteUICommand(a.pageCommandRequest("files.layout", `{"mode":"list"}`))
 	state := a.UIState().Repositories[0].Pages[0].FilesView
-	if r.Status != "accepted" || p.flatFiles || p.wholeTree || p.directory != model || state.Pending == nil || state.Layout != "tree" || state.Pending.Layout != "list" {
+	if r.Status != "accepted" || p.fileOptions.Flat() || p.fileOptions.Whole() || p.directory != model || state.Pending == nil || state.Layout != "tree" || state.Pending.Layout != "list" {
 		t.Fatal("requested layout published before metadata", r, state)
 	}
 	readRun(t, a, wait, "files.filter", uiCommandArgs{Query: uiText("你好")})
@@ -64,7 +64,7 @@ func TestFilesViewPreparedLayoutUsesLatestFilterAndCapturedBinding(t *testing.T)
 	a.prefs.GitExecutable = "/missing/git-after-files-admission"
 	fileSelectionApply(t, q)
 	done, _ := a.UICommandResult(r.RequestID)
-	if done.Status != "completed" || !p.flatFiles || !p.wholeTree || p.fileFilter != "你好" || p.currentPath != oldFile || p.body != oldCode || *done.Tasks[0].Binding != bound {
+	if done.Status != "completed" || !p.fileOptions.Flat() || !p.fileOptions.Whole() || p.fileOptions.Filter() != "你好" || p.currentPath != oldFile || p.body != oldCode || *done.Tasks[0].Binding != bound {
 		t.Fatal("prepared view lost filter/reader/binding", done)
 	}
 	effect := done.Receipts[0].Effects[0]
@@ -120,7 +120,7 @@ func TestFilesViewFailureCancellationAndReplacementKeepAppliedLayout(t *testing.
 			if kind == "failure" {
 				want = "failed"
 			}
-			if done.Status != want || p.flatFiles || p.wholeTree || p.currentPath != oldFile || p.body != oldCode || p.directory != oldModel || len(done.Receipts) != 0 || p.directoryLoading != "" {
+			if done.Status != want || p.fileOptions.Flat() || p.fileOptions.Whole() || p.currentPath != oldFile || p.body != oldCode || p.directory != oldModel || len(done.Receipts) != 0 || p.directoryLoading != "" {
 				t.Fatal("failed/canceled view partially applied", done)
 			}
 		})
@@ -158,7 +158,7 @@ func TestFilesViewPendingSaveAndAppliedViewRestoreDoNotReplay(t *testing.T) {
 		for dest.historyJob.busy || dest.detailJob.busy || dest.fileJob.busy {
 			fileSelectionApply(t, queue)
 		}
-		if dest.fileFilter != snapshot.FileFilter || dest.flatFiles != snapshot.FlatFiles || dest.wholeTree != snapshot.WholeTree || dest.currentPath != snapshot.CurrentPath || len(b.commands.executions) != 0 || b.filesViewState(dest).Pending != nil {
+		if dest.fileOptions.Filter() != snapshot.FileFilter || dest.fileOptions.Flat() != snapshot.FlatFiles || dest.fileOptions.Whole() != snapshot.WholeTree || dest.currentPath != snapshot.CurrentPath || len(b.commands.executions) != 0 || b.filesViewState(dest).Pending != nil {
 			t.Fatal("restore replayed or lost successful view", b.filesViewState(dest))
 		}
 		owner.stop()
@@ -177,7 +177,7 @@ func TestFilesViewExplicitOwnerCASAndCommandFormRecovery(t *testing.T) {
 	a.sessions.SelectAt(1)
 	readRun(t, a, wait, "files.filter", uiCommandArgs{Page: p.id, Query: uiText("你好")})
 	readRun(t, a, wait, "files.layout", uiCommandArgs{Page: p.id, Mode: "list"})
-	if a.current() == owner || !p.flatFiles || !p.wholeTree {
+	if a.current() == owner || !p.fileOptions.Flat() || !p.fileOptions.Whole() {
 		t.Fatal("explicit owner stole foreground")
 	}
 	before := a.UIState().Token
@@ -189,7 +189,7 @@ func TestFilesViewExplicitOwnerCASAndCommandFormRecovery(t *testing.T) {
 	}
 	a.sessions.SelectAt(0)
 	openTestPanel(t, a, "commands.open", uiCommandArgs{Target: "files.filter"})
-	if a.commands.panel.values["query"] != p.fileFilter {
+	if a.commands.panel.values["query"] != p.fileOptions.Filter() {
 		t.Fatal("form default used history query")
 	}
 	a.commands.panel.values["query"] = "unsubmitted file filter D"
@@ -201,10 +201,10 @@ func TestFilesViewExplicitOwnerCASAndCommandFormRecovery(t *testing.T) {
 	}
 	// The existing return-to-directory action canonicalizes a list to tree.
 	readRun(t, a, wait, "files.scope", uiCommandArgs{Scope: "loaded"})
-	if p.flatFiles || p.wholeTree {
+	if p.fileOptions.Flat() || p.fileOptions.Whole() {
 		t.Fatal("loaded scope left a partial path-list layout")
 	}
-	if !reflect.DeepEqual(captureInputs(p).FileFilter, p.fileFilter) {
+	if !reflect.DeepEqual(captureInputs(p).FileFilter, p.fileOptions.Filter()) {
 		t.Fatal("filter input not saved")
 	}
 }
@@ -227,7 +227,7 @@ func TestShellProgressDirectoryCancelLeavesConcurrentFileReadRunning(t *testing.
 	if err := tt.Click("取消"); err != nil {
 		t.Fatal(err)
 	}
-	if p.treeJob.busy || !p.fileJob.busy || p.flatFiles {
+	if p.treeJob.busy || !p.fileJob.busy || p.fileOptions.Flat() {
 		t.Fatal("directory cancel stopped the wrong read")
 	}
 	for p.fileJob.busy {
@@ -245,7 +245,7 @@ func TestFilesViewRejectedFilterSubmitDoesNotSearchOldText(t *testing.T) {
 	readRun(t, a, wait, "detail.mode", uiCommandArgs{Mode: "tree"})
 	seq, count := p.treeJob.seq, len(a.commands.order)
 	a.ExecuteUICommand(a.pageCommandRequest("files.scope", string(commandArguments(uiCommandArgs{Scope: "all", Query: uiText(strings.Repeat("x", 20000))}))))
-	if p.treeJob.busy || p.treeJob.seq != seq || p.fileFilter != "" || p.wholeTree || p.flatFiles || len(a.commands.order) != count {
+	if p.treeJob.busy || p.treeJob.seq != seq || p.fileOptions.Filter() != "" || p.fileOptions.Whole() || p.fileOptions.Flat() || len(a.commands.order) != count {
 		t.Fatal("rejected filter was followed by a different scope operation")
 	}
 }

@@ -55,7 +55,7 @@ func (a *App) resolveDirectoryRead(id string, args uiCommandArgs) (*treeDirector
 		}
 		v.read = true
 	} else if len(v.changes) > 0 {
-		if p.directory != nil && !p.wholeTree {
+		if p.directory != nil && !p.fileOptions.Whole() {
 			for _, change := range v.changes {
 				if change.expanded {
 					for _, dir := range change.paths {
@@ -69,7 +69,7 @@ func (a *App) resolveDirectoryRead(id string, args uiCommandArgs) (*treeDirector
 	} else if p.directory != nil && *args.Expanded && args.Mode != "loaded" {
 		v.all = args.Target == ""
 		v.read = v.all && !p.directory.fullLoaded
-		if !v.all && !p.wholeTree {
+		if !v.all && !p.fileOptions.Whole() {
 			for _, dir := range v.paths {
 				if _, loaded := p.directory.dirs[dir]; !loaded && p.directory.failed[dir] == "" {
 					v.read = true
@@ -307,7 +307,7 @@ func (a *App) continueDirectoryRead(v *treeDirectoryIntent, e *uiCommandExecutio
 		if len(v.paths) > 0 {
 			dir, v.paths = v.paths[0], v.paths[1:]
 		}
-	} else if !v.page.wholeTree {
+	} else if !v.page.fileOptions.Whole() {
 		dir = pendingDirectory(v.page)
 	}
 	if dir != "" {

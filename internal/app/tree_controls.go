@@ -33,7 +33,7 @@ func expandLoadedFileTree(p *page) {
 	p.filesRevealSerial++
 	p.treeCollapsed = false
 	for dir := range p.children {
-		if p.directory != nil && !p.wholeTree {
+		if p.directory != nil && !p.fileOptions.Whole() {
 			if _, known := p.directory.dirs[dir]; !known {
 				continue
 			}
@@ -46,10 +46,10 @@ func expandLoadedFileTree(p *page) {
 	rememberDetail(p)
 }
 func (p *page) beginTreeFilter() {
-	if p.fileFilter != "" && !p.filterTreeActive {
+	if p.fileOptions.Filter() != "" && !p.filterTreeActive {
 		p.filterTreeOpen = slices.Collect(p.openDirs.All())
 		p.filterTreeActive = true
-	} else if p.fileFilter == "" && p.filterTreeActive {
+	} else if p.fileOptions.Filter() == "" && p.filterTreeActive {
 		p.openDirs.Clear()
 		for _, dir := range p.filterTreeOpen {
 			p.openDirs.Add(dir)
@@ -59,7 +59,7 @@ func (p *page) beginTreeFilter() {
 	}
 }
 func (p *page) revealTreeFilter() {
-	if p.fileFilter == "" || p.flatFiles || p.treeCollapsed {
+	if p.fileOptions.Filter() == "" || p.fileOptions.Flat() || p.treeCollapsed {
 		return
 	}
 	// Reveal only matching files' known parents; do not open unloaded folders

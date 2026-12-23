@@ -154,10 +154,10 @@ func TestReadingCommandsRealGitModesStrictPathsAndFailure(t *testing.T) {
 	if _, ok := p.directory.dirs["deep"]; ok {
 		t.Fatal("fixture is not lazy")
 	}
-	p.fileFilter = "README"
+	p.fileOptions = p.fileOptions.WithFilter("README")
 	p.buildTree()
 	readRun(t, a, wait, "file.select", uiCommandArgs{Path: "deep/nested/你好 file.go"})
-	if p.currentPath != "deep/nested/你好 file.go" || string(p.raw) != "package main\n" || p.fileFilter != "README" {
+	if p.currentPath != "deep/nested/你好 file.go" || string(p.raw) != "package main\n" || p.fileOptions.Filter() != "README" {
 		t.Fatal("deep path/filter", p.currentPath)
 	}
 	for _, name := range []string{"deep/missing.go", "deep", "linked/no.go"} {

@@ -89,7 +89,11 @@ type UICommandTaskState struct {
 	Generation        uint64               `json:"generation"`
 	Status            string               `json:"status"`
 }
+
 type uiCommandExecution struct {
+	// intent is the prepared target of a command without a field of its own.
+	// Pages reach this type through their jobs, so it must not name App.
+	intent any
 	// A non-nil queue delivers this command's reads on its calling goroutine
 	// when neither a window nor an owner-thread dispatcher is present.
 	localReadCompletions []func()
@@ -122,7 +126,6 @@ type uiCommandExecution struct {
 	cancel               *taskCancelIntent
 	tag                  *tagOpenIntent
 	directory            *treeDirectoryIntent
-	files                *filesViewIntent
 	file                 *fileSelectionIntent
 	locate               *historyLocationIntent
 	selection            *historySelectionIntent
@@ -131,7 +134,7 @@ type uiCommandExecution struct {
 }
 
 func (e *uiCommandExecution) typed() bool {
-	return e.collaboration != nil || e.sidebar != nil || e.undo != nil || e.sharedProfile != nil || e.configuration != nil || e.themeImport != nil || e.sequence != nil || e.reader != nil || e.auxiliary != nil || e.export != nil || e.clipboard != nil || e.preferences != nil || e.lifecycle != nil || e.workspace != nil || e.cancel != nil || e.tag != nil || e.directory != nil || e.files != nil || e.file != nil || e.selection != nil || e.locate != nil
+	return e.intent != nil || e.collaboration != nil || e.sidebar != nil || e.undo != nil || e.sharedProfile != nil || e.configuration != nil || e.themeImport != nil || e.sequence != nil || e.reader != nil || e.auxiliary != nil || e.export != nil || e.clipboard != nil || e.preferences != nil || e.lifecycle != nil || e.workspace != nil || e.cancel != nil || e.tag != nil || e.directory != nil || e.file != nil || e.selection != nil || e.locate != nil
 }
 
 type uiCommandTask struct {

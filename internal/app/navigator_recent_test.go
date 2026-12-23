@@ -77,9 +77,9 @@ func TestRecentPagesRealGitReopenReuseAndPersistence(t *testing.T) {
 					t.Fatal("primary reading data missing")
 				}
 				// The same stable command reuses the page and keeps its reading.
-				p.fileFilter = "unsubmitted filter"
+				p.fileOptions = p.fileOptions.WithFilter("unsubmitted filter")
 				readRun(t, a, wait, "navigation.recent.open", uiCommandArgs{Target: recentPageID(a.prefs.NavigatorRecent[0])})
-				if s.current() != p || s.pages.Len() != before+1 || p.fileFilter != "unsubmitted filter" {
+				if s.current() != p || s.pages.Len() != before+1 || p.fileOptions.Filter() != "unsubmitted filter" {
 					t.Fatal("reuse duplicated/reset the page")
 				}
 			})

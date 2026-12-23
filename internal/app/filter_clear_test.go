@@ -35,11 +35,11 @@ func TestTrailingClearOnlyClearsItsFieldAndDisappears(t *testing.T) {
 }
 func TestFileQuickClearCancelsSearchAndRestoresTreeExpansion(t *testing.T) {
 	p := directoryFixture()
-	p.fileFilter = "needle"
+	p.fileOptions = p.fileOptions.WithFilter("needle")
 	d := p.directory.copy()
 	d.fullLoaded = true
 	d.full = []gitread.File{{Path: "src/needle.go", Mode: "100644"}}
-	p.wholeTree = true
+	p.fileOptions = p.fileOptions.WithWhole(true)
 	p.publishDirectory(d)
 	canceled := false
 	p.directoryLoading = "*"
@@ -49,7 +49,7 @@ func TestFileQuickClearCancelsSearchAndRestoresTreeExpansion(t *testing.T) {
 	if err := tt.Click("清除文件过滤"); err != nil {
 		t.Fatal(err)
 	}
-	if p.fileFilter != "" || p.wholeTree || p.flatFiles || !canceled || p.directoryLoading != "" {
+	if p.fileOptions.Filter() != "" || p.fileOptions.Whole() || p.fileOptions.Flat() || !canceled || p.directoryLoading != "" {
 		t.Fatal("clear did not restore directory mode")
 	}
 	if p.openDirs.Has("src") {

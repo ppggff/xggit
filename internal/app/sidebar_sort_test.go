@@ -4,6 +4,7 @@ import (
 	"github.com/egoist/mygo/ui"
 	"reflect"
 	"testing"
+	"xggit/internal/filelist"
 	"xggit/internal/gitread"
 	"xggit/internal/navigationcommand"
 	"xggit/internal/workspacenav"
@@ -149,7 +150,7 @@ func TestSidebarDefaultSortMenuKeepsFolderPriority(t *testing.T) {
 		}
 		settleKeyboard(tt)
 		v := a.UIState().Repositories[0].SidebarPreferences
-		if v.Order != order || v.FoldersFirst != folders || p.filesFoldersFirst || p.fileSort != "" {
+		if v.Order != order || v.FoldersFirst != folders || p.fileOptions != (filelist.Options{}) {
 			t.Fatal(item, v)
 		}
 		var frame navigationFrame

@@ -127,7 +127,26 @@ func buildFormalCommandRoutes() map[commandHandler]commandRoute {
 		handleWorkspace:     candidateCommandRoute(typedCommandRoute(workspaceCommand, []commandResultContract{resultRepository}, (*App).resolveWorkspace, (*App).newWorkspaceExecution, (*App).applyWorkspace, func(v *workspaceIntent, _ uiCommandArgs) commandInvocation { return commandInvocation{owner: v.owner} })),
 		handleCancel:        {results: []commandResultContract{resultCancel}, accepts: commandIDs("task.cancel", "page.cancel", "diagnostics.cancel", "updates.cancel"), prepare: prepareCancelCommand},
 		handleTag:           argumentCommandRoute(commandIDs("tag.open"), []commandResultContract{resultRepository}, (*App).resolveTagIntent, (*App).newTagExecution, (*App).applyTagOpen, func(v *tagOpenIntent, _ uiCommandArgs) commandInvocation { return commandInvocation{owner: v.owner} }),
-		handleFiles:         typedCommandRoute(commandIDs("files.filter", "files.layout", "files.scope", "files.sort"), []commandResultContract{resultReading}, (*App).resolveFilesView, (*App).newFilesViewExecution, (*App).applyFilesView, func(v *filesViewIntent, _ uiCommandArgs) commandInvocation { return commandInvocation{owner: v.owner} }),
+		handleFilesFilter: requestCommandRoute(commandIDs("files.filter"), []commandResultContract{resultReading},
+			(*App).resolveFilesFilter, (*App).newFilesViewExecution, (*App).applyFilesView,
+			func(v *filesViewIntent, _ filesFilterRequest) commandInvocation {
+				return commandInvocation{owner: v.owner}
+			}),
+		handleFilesScope: requestCommandRoute(commandIDs("files.scope"), []commandResultContract{resultReading},
+			(*App).resolveFilesScope, (*App).newFilesViewExecution, (*App).applyFilesView,
+			func(v *filesViewIntent, _ filesScopeRequest) commandInvocation {
+				return commandInvocation{owner: v.owner}
+			}),
+		handleFilesSort: requestCommandRoute(commandIDs("files.sort"), []commandResultContract{resultReading},
+			(*App).resolveFilesSort, (*App).newFilesViewExecution, (*App).applyFilesView,
+			func(v *filesViewIntent, _ filesSortRequest) commandInvocation {
+				return commandInvocation{owner: v.owner}
+			}),
+		handleFilesLayout: requestCommandRoute(commandIDs("files.layout"), []commandResultContract{resultReading},
+			(*App).resolveFilesLayout, (*App).newFilesViewExecution, (*App).applyFilesView,
+			func(v *filesViewIntent, _ filesLayoutRequest) commandInvocation {
+				return commandInvocation{owner: v.owner}
+			}),
 		handleFileSelection: argumentCommandRoute(commandIDs("file.select"), []commandResultContract{resultSelection}, (*App).resolveFileSelection, (*App).newFileSelectionExecution, (*App).applyFileSelection, func(v *fileSelectionIntent, _ uiCommandArgs) commandInvocation {
 			return commandInvocation{owner: v.owner}
 		}),

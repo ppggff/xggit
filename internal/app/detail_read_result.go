@@ -116,7 +116,7 @@ func (a *App) prepareDetailRead(p *page, e *uiCommandExecution) (*detailReadPlan
 		if chosen == "" {
 			chosen = p.currentPath
 		}
-		plan.whole = p.wholeTree || p.flatFiles
+		plan.whole = p.fileOptions.Whole() || p.fileOptions.Flat()
 		plan.treeRequest = detailread.TreeRequest{Revision: plan.comparison.New, Path: chosen, Dirs: model.dirs, Full: model.full, FullLoaded: model.fullLoaded, Whole: plan.whole, ExactPath: modeChange}
 		if plan.comparison.Old != "" || plan.comparison.Scope != "" {
 			comparison := plan.comparison
@@ -652,7 +652,8 @@ func (a *App) installDetailResult(plan *detailReadPlan, result detailReadResult)
 			p.message = "当前文件在此视图中不可见"
 		}
 	case detailTree:
-		p.mode, p.pendingDetailMode, p.side, p.wholeTree = 1, nil, plan.side, plan.whole
+		p.mode, p.pendingDetailMode, p.side = 1, nil, plan.side
+		p.fileOptions = p.fileOptions.WithWhole(plan.whole)
 		p.publishDirectory(result.directory)
 		p.restoreFile = ""
 		installIdentity(p, result.chosen)

@@ -1,6 +1,7 @@
 package app
 
 import (
+	"encoding/json"
 	"fmt"
 	"xggit/internal/filetreeui"
 	"xggit/internal/filetreeview"
@@ -86,6 +87,15 @@ func (m mountedFileTreeCommands) submit(id string, args uiCommandArgs) error {
 	return m.execute(UICommandRequest{Version: UICommandSchema, ID: id, Arguments: commandArguments(args)})
 }
 
+func (m mountedFileTreeCommands) filesTarget() filesTarget {
+	return filesTarget{Repository: m.frame.guard.Owner.RepoIdentity, Page: m.frame.guard.Owner.PageID}
+}
+
+func (m mountedFileTreeCommands) submitFiles(id string, args any) error {
+	raw, _ := json.Marshal(args)
+	return m.execute(UICommandRequest{Version: UICommandSchema, ID: id, Arguments: raw})
+}
+
 func (m mountedFileTreeCommands) execute(request UICommandRequest) error {
 	if !m.app.fileTreeFrameValid(m.frame) {
 		return fmt.Errorf("文件树意图已失效")
@@ -99,10 +109,10 @@ func (m mountedFileTreeCommands) execute(request UICommandRequest) error {
 }
 
 func (m mountedFileTreeCommands) Filter(value string) error {
-	return m.submit("files.filter", uiCommandArgs{Query: uiText(value)})
+	return m.submitFiles("files.filter", filesFilterRequest{filesTarget: m.filesTarget(), Query: uiText(value)})
 }
 func (m mountedFileTreeCommands) SearchAll(value string) error {
-	return m.submit("files.scope", uiCommandArgs{Scope: "all", Query: uiText(value)})
+	return m.submitFiles("files.scope", filesScopeRequest{filesTarget: m.filesTarget(), Scope: "all", Query: uiText(value)})
 }
 func (m mountedFileTreeCommands) SelectFile(path string) error {
 	node, ok := m.frame.model.Node(path)

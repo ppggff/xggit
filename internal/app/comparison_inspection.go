@@ -4,6 +4,7 @@ import (
 	"fmt"
 
 	"xggit/internal/gitread"
+	"xggit/internal/workspacesnapshot"
 )
 
 // Inspecting a row takes over the detail pane. The list and workspace
@@ -75,8 +76,8 @@ func (a *App) applyComparisonInspection(e *uiCommandExecution) error {
 		p.pendingDetailMode, p.pendingFileSide = nil, nil
 		p.restoreFile, p.restoreReading = "", nil
 		p.openDirs.Clear()
-		p.fileFilter, p.filterTreeOpen, p.filterTreeActive = "", nil, false
-		p.wholeTree, p.flatFiles, p.treeCollapsed = false, false, false
+		p.fileOptions = p.fileOptions.WithView("", workspacesnapshot.AppFilesLayout{})
+		p.filterTreeOpen, p.filterTreeActive, p.treeCollapsed = nil, false, false
 		p.otherFilesMode = nil
 		if chosen.OID != "" {
 			a.applySelectedCommitState(p, chosen)
@@ -90,7 +91,7 @@ func (a *App) applyComparisonInspection(e *uiCommandExecution) error {
 			p.commit, p.comparisonEndpoints = view.commit, view.endpoints
 			p.mode, p.parent = saved.Mode, saved.Parent
 			p.infoOpen, p.fullContext, p.diffContext = saved.InfoOpen, saved.FullContext, saved.DiffContext
-			p.wholeTree, p.flatFiles, p.treeCollapsed, p.fileFilter = saved.WholeTree, saved.FlatFiles, saved.TreeCollapsed, saved.FileFilter
+			p.fileOptions, p.treeCollapsed = p.fileOptions.WithView(saved.FileFilter, saved.AppFilesLayout), saved.TreeCollapsed
 			for _, dir := range saved.OpenDirs {
 				p.openDirs.Add(dir)
 			}

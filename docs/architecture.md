@@ -39,6 +39,7 @@ flowchart TD
 | 原生组件 | `*ui`、`stdwidgets`、`stdreader`、`viewui` | 绘制、布局和临时手势，向宿主报告用户意图 |
 | 语义动作 | `historycommand`、`filetreecommand`、`navigationcommand`、`searchcommand`、`keyboardcommand` | 组件可以提出的有限动作，由宿主解析成稳定命令 |
 | 阅读计算 | `filereading`、`diffreading`、`readingcontrol`、`patchread`、`graph`、`fuzzymatch`、`versionfiles` | 查找、折叠、补丁解析、提交图和候选排序 |
+| 页面显示选项 | `filelist` | 文件列表的过滤、范围、形态和排序，是不可变的值，负责修改规则、存档分组和公开描述，不依赖 `app` |
 | 作者头像 | `avatar` | 在后台读取本地图片或下载头像并缓存，只向宿主交付解码后的图片 |
 | 预览 | `previewresource`、`previewexec`、`previewrender` | 组件侧的请求协议、执行归属和离屏渲染 |
 | 本机连接 | `automation`、`address`、`agentguide` | 连接与请求校验、对象地址、离线指南 |
@@ -75,6 +76,8 @@ flowchart LR
 4. **任务**。`runTask`（`internal/app/app.go`）替换同一任务槽中的旧任务，固定 Git 绑定，在后台读取。`completeTask` 回到 UI 线程，按任务代次和目标守卫丢弃过期结果。取消策略有两种：读取被取消后丢弃结果，事务类任务以实际返回的结果为准。
 5. **发布**。`commit`（`internal/app/command_kernel_execution.go`）核对来源、仓库、工作树、页面实例和请求代次，以及效果是否在结果合同内，再一次性替换状态并留下回执。
 
+命令的参数有两种写法。多数命令共用 `uiCommandArgs`。较新的命令用 `requestCommandRoute`（`internal/app/command_domain_route.go`）声明自己的请求类型，注册时核对它与公开参数是否一致。准备好的目标放在 `uiCommandExecution` 的对应字段中，或统一放进 `intent`，后者不需要再加字段，需要后台读取的目标实现 `guardedIntent`。目前只有四条 `files.*` 命令使用 `intent`。页面经任务可以引用到 `uiCommandExecution`，因此它和组合命令的运行记录都不引用 `App`。
+
 用户自定义的组合命令逐步调用同一入口，每一步有自己的执行身份。恢复工作区只安装保存的状态，不重放命令。
 
 CLI 请求先由 `automation` 校验，再由 `App.queryAutomation` 分发。读取可变状态的部分切回 UI 线程，Git 读取使用独立的查询快照。
@@ -90,6 +93,8 @@ CLI 请求先由 `automation` 校验，再由 `App.queryAutomation` 分发。读
 | 页面 | `page` | 查询条件、列表、选择、面板布局和各任务槽 | 可恢复部分写入工作区快照 |
 | 当前文件 | `page` 内的 `readingSession` | 阅读目标、已安装的正文、侧别和位置 | 目标和位置随页面保存，正文重新读取 |
 | 运行时 | `job`、`uiCommandExecution`、各 `*Mount` | 任务、命令执行、组件挂载和令牌 | 不保存。组合命令的运行记录和命令面板的表单例外，随工作区快照保存，恢复后不续跑 |
+
+文件列表的显示选项是 `page.fileOptions` 一个值（`filelist.Options`）。命令准备好 `filelist.Change`，发布时应用到当前选项得到新值，回执的前后描述和安装使用同一对值。状态令牌直接包含该值，它的 JSON 编码必须覆盖每个字段。存档仍使用原来的平铺字段名。
 
 `internal/app/ui_state.go` 从这些状态生成公开的 `ui.state` 和状态令牌。
 
@@ -126,6 +131,7 @@ Git 子进程正常退出后会读完全部输出。取消时等待 250 毫秒�
 | 目标 | 起点 |
 | --- | --- |
 | 新增命令 | `ui_commands.go` 或对应领域文件的定义、`command_registry.go` 的处理器标识、`command_routes.go` 的路由、对应的 `*_commands.go`，再更新合同和审查记录 |
+| 新增文件列表显示选项 | `filelist` 的值与修改规则、`workspacesnapshot` 的存档分组、`files_view_commands.go` 的请求与定义、`filetree_projection.go` 的控件，以及使用它的列表代码 |
 | 新增组件 | `*view` 的显示值、`*ui` 的绘制、`app` 中的 `*_projection.go` 与 `*_host.go`。阅读组件的挂载使用 `readingMount` |
 | 新增 Git 读取 | `gitread` 的命令，按需在 `*read` 整理结果，由 `app` 的任务安装 |
 | 新增持久字段 | 先在[功能状态约定](feature-state-contract.md)确定归属，再改对应类型和恢复逻辑 |

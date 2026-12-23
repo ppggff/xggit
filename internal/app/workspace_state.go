@@ -597,14 +597,14 @@ func (w *workspaceRuntime) stopCheckpoint() {
 	}
 }
 func captureInputs(p *page) *pageInputs {
-	return &pageInputs{EditingTerm: p.editingTerm, Find: p.historyFind, ComparisonFind: p.comparisonFind, FileFilter: p.fileFilter, Text: p.queryText, Kind: p.queryKind, Path: p.queryPath, Since: p.since, Until: p.until, Regexp: p.searchRegexp, Follow: p.follow, Filters: slices.Clone(p.historyFilters), FilterDraft: p.filterDraft, FiltersOpen: p.filtersOpen, ConditionsHidden: p.conditionsHidden, CompareA: p.compareA, CompareB: p.compareB, SearchRecordsOpen: p.searchRecords.open, SearchRecordsFilter: p.searchRecords.filter}
+	return &pageInputs{EditingTerm: p.editingTerm, Find: p.historyFind, ComparisonFind: p.comparisonFind, FileFilter: p.fileOptions.Filter(), Text: p.queryText, Kind: p.queryKind, Path: p.queryPath, Since: p.since, Until: p.until, Regexp: p.searchRegexp, Follow: p.follow, Filters: slices.Clone(p.historyFilters), FilterDraft: p.filterDraft, FiltersOpen: p.filtersOpen, ConditionsHidden: p.conditionsHidden, CompareA: p.compareA, CompareB: p.compareB, SearchRecordsOpen: p.searchRecords.open, SearchRecordsFilter: p.searchRecords.filter}
 }
 func applyInputs(p *page, v *pageInputs) {
 	if v == nil {
 		return
 	}
 	p.editingTerm = v.EditingTerm
-	p.fileFilter = v.FileFilter
+	p.fileOptions = p.fileOptions.WithFilter(v.FileFilter)
 	p.historyFind, p.comparisonFind = v.Find, v.ComparisonFind
 	p.queryText, p.queryKind, p.queryPath, p.since, p.until = v.Text, v.Kind, v.Path, v.Since, v.Until
 	p.searchRegexp, p.follow = v.Regexp, v.Follow

@@ -748,6 +748,34 @@ func TestLogConsoleDomainCannotGainWritableAuthority(t *testing.T) {
 	}
 }
 
+func TestFileListDomainCannotGainWritableAuthority(t *testing.T) {
+	for _, source := range []string{
+		`package filelist; import "os"; func read(){os.ReadFile("state")}`,
+		`package filelist; import "xggit/internal/gitread"; type Options struct{ Repo gitread.Repo }`,
+		`package filelist; type Options struct{ Owner *Owner };type Owner struct{Value int}`,
+		`package filelist; type Change struct{Commit func()}`,
+		`package filelist; var mutable = 1`,
+		`package filelist; import "xggit/internal/workspacesnapshot"; func save(v workspacesnapshot.Workspace){}`,
+	} {
+		root := t.TempDir()
+		writeSource(t, root, "view.go", fixture)
+		dir := filepath.Join(root, "internal/filelist")
+		if err := os.MkdirAll(dir, 0700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(dir, "options.go"), []byte(source), 0600); err != nil {
+			t.Fatal(err)
+		}
+		r, err := Scan(root)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if issues := Check(r, reviewed(r)); len(issues) == 0 {
+			t.Fatal("file list authority was blessed by fresh manifest", source)
+		}
+	}
+}
+
 func TestLogConsoleStateCannotRegainLegacyOrSnapshotExecution(t *testing.T) {
 	for _, body := range []string{
 		`func(a *App) helperView(c *u.Context){plan:=a.resolveDiagnosticConsole;button.OnClick(func(){plan(id,args)})}`,

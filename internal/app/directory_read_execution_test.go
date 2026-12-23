@@ -130,7 +130,7 @@ func TestDirectoryBulkPreparedPublicationFailureAndCancellation(t *testing.T) {
 			if mode == "failure" {
 				want = "failed"
 			}
-			if done.Status != want || p.directoryLoading != "" || p.expandAllPending || p.currentPath != oldPath || p.body != oldCode || p.wholeTree || p.flatFiles {
+			if done.Status != want || p.directoryLoading != "" || p.expandAllPending || p.currentPath != oldPath || p.body != oldCode || p.fileOptions.Whole() || p.fileOptions.Flat() {
 				t.Fatal("bulk result/context/reader", done)
 			}
 			if want == "completed" {

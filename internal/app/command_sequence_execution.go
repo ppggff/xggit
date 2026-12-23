@@ -69,7 +69,7 @@ func (a *App) startSequencePlan(req UICommandRequest, result UICommandResult, pl
 	if a.closing || len(a.commands.sequences.live) >= sequenceLiveLimit {
 		return reject("unavailable", fmt.Errorf("组合执行当前不可用"))
 	}
-	r := &commandSequenceRun{app: a, plan: plan, sources: map[*session]*sequenceSource{}, pages: map[*page]uint64{}, waitingIndex: -1,
+	r := &commandSequenceRun{plan: plan, sources: map[*session]*sequenceSource{}, pages: map[*page]uint64{}, waitingIndex: -1,
 		view: UISequenceRun{RequestID: result.RequestID, DefinitionID: root.ID, Name: root.Name, Revision: root.Revision, Status: "accepted", Started: time.Now(), Total: plan.leaves, Definitions: map[string]uint64{}, Steps: []UISequenceStep{}}}
 	if root.Undo == "group" {
 		r.groupOwner = a.current()
@@ -463,6 +463,6 @@ func (a *App) finishSequenceRun(r *commandSequenceRun, status string, reason *UI
 		a.commands.sequences.history = slices.Clone(a.commands.sequences.history[len(a.commands.sequences.history)-sequenceHistoryLimit:])
 	}
 	r.plan, r.sources, r.pages, r.stack, r.active = nil, nil, nil, nil, nil
-	r.owner, r.page, r.app = nil, nil, nil
+	r.owner, r.page = nil, nil
 	r.groupOwner, r.groupEntries = nil, nil
 }

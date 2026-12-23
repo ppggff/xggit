@@ -395,10 +395,9 @@ func encodeAppSavedPage(v savedPage) workspacesnapshot.AppSavedPage {
 	out.OnlyFile = v.OnlyFile
 	out.FullContext = v.FullContext
 	out.InfoOpen = v.InfoOpen
-	out.WholeTree = v.WholeTree
-	out.FlatFiles = v.FlatFiles
+	out.AppFilesLayout = v.AppFilesLayout
 	out.SinglePath = v.SinglePath
-	out.FileSort, out.FilesFoldersFirst = v.FileSort, v.FilesFoldersFirst
+	out.AppFilesOrder = v.AppFilesOrder
 	out.FilesHidden = v.FilesHidden
 	out.DetailsHidden = v.DetailsHidden
 	out.TreeCollapsed = v.TreeCollapsed
@@ -460,10 +459,9 @@ func decodeAppSavedPage(v workspacesnapshot.AppSavedPage) savedPage {
 	out.OnlyFile = v.OnlyFile
 	out.FullContext = v.FullContext
 	out.InfoOpen = v.InfoOpen
-	out.WholeTree = v.WholeTree
-	out.FlatFiles = v.FlatFiles
+	out.AppFilesLayout = v.AppFilesLayout
 	out.SinglePath = v.SinglePath
-	out.FileSort, out.FilesFoldersFirst = v.FileSort, v.FilesFoldersFirst
+	out.AppFilesOrder = v.AppFilesOrder
 	out.FilesHidden = v.FilesHidden
 	out.DetailsHidden = v.DetailsHidden
 	out.TreeCollapsed = v.TreeCollapsed

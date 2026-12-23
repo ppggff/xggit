@@ -64,14 +64,14 @@ func TestCatalogWritePublicGitReloadRetainsSessionPagesRawAndInversePayloads(t *
 	other.queryText = "foreign raw text"
 	s.pages.Append(other)
 	p.queryText = "unsubmitted current raw text"
-	p.fileFilter = "keep reading filter"
+	p.fileOptions = p.fileOptions.WithFilter("keep reading filter")
 	past, future := slices.Clone(s.undo.past), slices.Clone(s.undo.future)
 	before := pageSnapshot(p)
 	count := len(a.commands.executions)
 	q := fileSelectionQueue(a)
 	r := waitReadLifecycle(t, a, q, a.ExecuteUICommand(a.pageExportRequest("catalog.edit", uiCommandArgs{Repository: ref.SourceID, Git: "/usr/bin/git"})))
 	data := r.Data.(catalogWriteResult)
-	if r.Status != "completed" || !data.Validated || !data.CatalogChanged || data.ReloadTotal != 1 || data.Reloaded != 1 || len(a.commands.executions) != count+1 || len(presentationFacts(r, "repository.reloaded")) != 1 || a.current() != s || s.current() != p || s.pages.Len() != 2 || s.pages.At(1) != other || other.queryText != "foreign raw text" || p.queryText != before.Inputs.Text || p.fileFilter != "keep reading filter" || p.commit.OID != before.Commit {
+	if r.Status != "completed" || !data.Validated || !data.CatalogChanged || data.ReloadTotal != 1 || data.Reloaded != 1 || len(a.commands.executions) != count+1 || len(presentationFacts(r, "repository.reloaded")) != 1 || a.current() != s || s.current() != p || s.pages.Len() != 2 || s.pages.At(1) != other || other.queryText != "foreign raw text" || p.queryText != before.Inputs.Text || p.fileOptions.Filter() != "keep reading filter" || p.commit.OID != before.Commit {
 		t.Fatal("formal reload lost the actual source/reading/progress", r.Status, r.Error, data)
 	}
 	if !reflect.DeepEqual(s.undo.past, past) || !reflect.DeepEqual(s.undo.future, future) {

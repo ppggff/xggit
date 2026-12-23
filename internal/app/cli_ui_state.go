@@ -68,7 +68,7 @@ func (a *App) cliViewToken(s *session, p *page) string {
 	// selected file, sort or filter. Scrolling and folding keep this order.
 	return preferenceKey([]any{a.fileBodyScene(s, p), a.fileBodyDocumentIdentity(p), p.preview, p.displayedReading().side, p.commit.OID, p.selected.revision, rows, p.row,
 		p.fileJob.seq, p.fileJob.busy, p.detailJob.seq, p.detailJob.busy, p.historyJob.seq, p.historyJob.busy, p.selectionPending,
-		p.treeProjection, p.wholeTree, p.fileSort, p.filesFoldersFirst, p.fileFilter, p.flatFiles, p.todoListValue().Selected, a.automation.ui.steering, p.detailsHidden, p.filesHidden, a.workspaceModalOpen()})
+		p.treeProjection, p.fileOptions, p.todoListValue().Selected, a.automation.ui.steering, p.detailsHidden, p.filesHidden, a.workspaceModalOpen()})
 }
 
 func (a *App) cliUIPage(g cliScope, id string) (*session, *page, string) {

@@ -218,7 +218,7 @@ func TestDirectoryFilteredGestureKeepsUnrelatedTemporaryExpansionOutOfSave(t *te
 	readRun(t, a, wait, "tree.expand", uiCommandArgs{Tree: "files", Expanded: uiBool(true)})
 	readRun(t, a, wait, "tree.expand", uiCommandArgs{Tree: "files", Expanded: uiBool(false)})
 	p.treeCollapsed = false // Permit automatic filter reveal after the explicit bulk collapse.
-	p.fileFilter = "file.go"
+	p.fileOptions = p.fileOptions.WithFilter("file.go")
 	p.buildTree()
 	if !p.openDirs.Has("deep") || len(p.filterTreeOpen) != 0 {
 		t.Fatal("fixture did not temporarily reveal filter matches")
@@ -227,13 +227,13 @@ func TestDirectoryFilteredGestureKeepsUnrelatedTemporaryExpansionOutOfSave(t *te
 	if len(capturePage(p).OpenDirs) != 0 {
 		t.Fatal("unrelated auto-expanded parent persisted")
 	}
-	p.fileFilter = ""
+	p.fileOptions = p.fileOptions.WithFilter("")
 	p.buildTree()
 	if p.openDirs.Has("deep") {
 		t.Fatal("clearing filter retained temporary parent expansion")
 	}
 	// Explicit expansion is remembered independently of automatic parents.
-	p.fileFilter = "file.go"
+	p.fileOptions = p.fileOptions.WithFilter("file.go")
 	p.buildTree()
 	readRun(t, a, wait, "tree.expand", uiCommandArgs{Tree: "files", Target: "deep/nested", Expanded: uiBool(true)})
 	saved := capturePage(p)

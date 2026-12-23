@@ -48,6 +48,7 @@ import (
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/editor"
 	"xggit/internal/connectionui"
+	"xggit/internal/filelist"
 	"xggit/internal/gitread"
 	"xggit/internal/historyread"
 	"xggit/internal/logui"
@@ -414,7 +415,6 @@ type page struct {
 	directoryReadPaused                      bool // Runtime demand cancellation; never saved or replayed.
 	directoryReadFull                        bool // A real directory named "*" is not a full-tree request.
 	treeJob                                  job
-	wholeTree                                bool
 	expandAllPending                         bool
 	detailSnapshot                           *page
 	loadingSnapshot                          bool
@@ -422,9 +422,8 @@ type page struct {
 	pendingFileSide                          *int
 	notice                                   string
 	detailFocus                              bool
-	filesHidden, flatFiles                   bool
-	fileSort                                 string
-	filesFoldersFirst                        bool
+	filesHidden                              bool
+	fileOptions                              filelist.Options
 	detailsHidden, treeCollapsed             bool
 	filterTreeActive                         bool
 	filterTreeOpen                           []string
@@ -452,7 +451,6 @@ type page struct {
 	roots                                    []string
 	children                                 map[string][]string
 	fileMap                                  map[string]gitread.File
-	fileFilter                               string
 
 	raw                            []byte
 	module                         *gitread.SubmoduleInfo
@@ -1504,10 +1502,10 @@ func (p *page) rebuildFileTree(revealMatches bool) {
 	p.treeProjection++
 	p.beginTreeFilter()
 	p.pathHints = nil
-	if p.mode == 0 || p.flatFiles {
+	if p.mode == 0 || p.fileOptions.Flat() {
 		p.pathHints = distinguishingPaths(p.files)
 	}
-	if p.mode == 1 && p.directory != nil && !p.wholeTree && !p.flatFiles {
+	if p.mode == 1 && p.directory != nil && !p.fileOptions.Whole() && !p.fileOptions.Flat() {
 		p.buildDirectoryTree()
 		p.sortFileTree()
 		if revealMatches {
@@ -1520,7 +1518,7 @@ func (p *page) rebuildFileTree(revealMatches bool) {
 	seen := map[string]bool{}
 	p.roots = nil
 	for _, f := range p.files {
-		if p.fileFilter != "" && !strings.Contains(strings.ToLower(f.Path), strings.ToLower(p.fileFilter)) {
+		if p.fileOptions.Filter() != "" && !strings.Contains(strings.ToLower(f.Path), strings.ToLower(p.fileOptions.Filter())) {
 			continue
 		}
 		p.fileMap[f.Path] = f

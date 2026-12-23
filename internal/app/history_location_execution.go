@@ -49,6 +49,12 @@ func (a *App) liveLocationOrigin(v *historyLocationIntent) commandKernelGuard {
 	return live
 }
 
+// guardedIntent is a prepared target whose command reads in the background.
+type guardedIntent interface {
+	// taskGuard describes the live state a result must still match.
+	taskGuard(a *App, generation uint64) commandKernelGuard
+}
+
 func (a *App) typedTaskGuard(e *uiCommandExecution, j *job, generation uint64) commandKernelGuard {
 	if e.collaboration != nil {
 		v := e.collaboration
@@ -114,8 +120,8 @@ func (a *App) typedTaskGuard(e *uiCommandExecution, j *job, generation uint64) c
 	if e.directory != nil {
 		return a.directoryGuard(e.directory, &generation)
 	}
-	if e.files != nil {
-		return a.filesViewGuard(e.files, &generation)
+	if v, ok := e.intent.(guardedIntent); ok {
+		return v.taskGuard(a, generation)
 	}
 	if e.file != nil {
 		return a.fileSelectionGuard(e.file, &generation)

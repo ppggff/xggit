@@ -12,6 +12,7 @@ import (
 	"reflect"
 	"slices"
 	"testing"
+	"xggit/internal/filelist"
 	"xggit/internal/gitread"
 )
 
@@ -100,7 +101,7 @@ func TestFileTreeNativePendingClickCannotSelectSamePathFromReplacementComparison
 }
 func TestFileTreeFinalLayoutCaptureReleaseAndRestoreVersion(t *testing.T) {
 	a, p, _ := readingFixture(t)
-	p.flatFiles = true
+	p.fileOptions = filelist.LayoutChange(true, false).Apply(p.fileOptions)
 	p.currentPath = ""
 	p.files = make([]gitread.File, 200)
 	for i := range p.files {
@@ -172,7 +173,7 @@ func TestFileTreeEmptyPendingSnapshotCannotOverwriteSavedViewport(t *testing.T) 
 	if saved.Files.Row != 80 || saved.Files.Offset != 3 || saved.FilesAnchor != "file-080.go" {
 		t.Fatal("empty pending native table discarded saved pose", saved.Files, saved.FilesAnchor)
 	}
-	p.flatFiles = true
+	p.fileOptions = filelist.LayoutChange(true, false).Apply(p.fileOptions)
 	p.currentPath = ""
 	p.files = make([]gitread.File, 200)
 	for i := range p.files {

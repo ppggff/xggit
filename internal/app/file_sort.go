@@ -5,6 +5,7 @@ import (
 	"slices"
 	"strings"
 
+	"xggit/internal/filelist"
 	"xggit/internal/gitread"
 )
 
@@ -20,20 +21,11 @@ func (p *page) fileRowKey(path string) string {
 
 func fileRowPath(key string) string { return strings.TrimPrefix(key, "/") }
 
-func fileSortID(sort string) string {
-	switch sort {
-	case "name", "name-desc":
-		return sort
-	default:
-		return "default"
-	}
-}
-
 // Sort only the newly projected siblings, never the repository's cached
 // change records or directory entries. Equal names have a stable byte tie-break.
 func (p *page) sortFileTree() {
-	byName := fileSortID(p.fileSort) != "default"
-	folders := p.filesFoldersFirst && !p.flatFiles
+	sort := p.fileOptions.Order().Sort
+	byName, folders := sort != filelist.SortDefault, p.fileOptions.FoldersFirst()
 	if !byName && !folders {
 		return
 	}
@@ -69,7 +61,7 @@ func (p *page) sortFileTree() {
 			if n == 0 {
 				n = strings.Compare(a.path, b.path)
 			}
-			if p.fileSort == "name-desc" {
+			if sort == filelist.SortNameDescending {
 				return -n
 			}
 			return n

@@ -42,7 +42,7 @@ func TestFileFoldToggleExpandsCompleteCachedTreeWithoutChangingSearchScope(t *te
 	if !p.openDirs.Has("src/nested") || !p.openDirs.Has("other") {
 		t.Fatal("expand-all missed initially unloaded folder")
 	}
-	if p.wholeTree || p.flatFiles || p.currentPath != "top" || p.message != "preview" {
+	if p.fileOptions.Whole() || p.fileOptions.Flat() || p.currentPath != "top" || p.message != "preview" {
 		t.Fatal("expanding changed reading intent")
 	}
 	if _, oldChanged := next.dirs["src/nested"]; oldChanged {

@@ -187,7 +187,7 @@ func sideGroupLabel(label string) string {
 // File identities and actions always use the original repository path.
 func (p *page) compactTree() {
 	p.treeLabels = map[string]string{}
-	if p.flatFiles {
+	if p.fileOptions.Flat() {
 		p.roots = nil
 		p.children = map[string][]string{}
 		for k := range p.fileMap {

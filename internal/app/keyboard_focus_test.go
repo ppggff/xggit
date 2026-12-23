@@ -54,7 +54,7 @@ func TestKeyboardRegionCommandsAndShortcuts(t *testing.T) {
 		}
 	}
 	tt.Type("unsubmitted")
-	if p.fileFilter != "unsubmitted" || p.query.Text != "" {
+	if p.fileOptions.Filter() != "unsubmitted" || p.query.Text != "" {
 		t.Fatal("focus executed a search or lost input")
 	}
 	p.preview = 1

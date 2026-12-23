@@ -1,9 +1,11 @@
 package app
 
 import (
+	"encoding/json"
 	"fmt"
 	"github.com/egoist/mygo/ui"
 	"slices"
+	"xggit/internal/filelist"
 	"xggit/internal/filetreeview"
 )
 
@@ -36,14 +38,23 @@ func (a *App) fileTreeScene(s *session, p *page) string {
 	return a.pageMountScene("files", s, detailMountPage(p))
 }
 func (a *App) fileTreeFrameToken(s *session, p *page) string {
-	return preferenceKey([]any{a.fileTreeScene(s, p), a.navigationMenuToken(s), fileTreeToken(p), p.comparison, p.mode, p.side, p.scope, p.currentPath, p.fileFilter, p.wholeTree, p.flatFiles, p.loadingSnapshot, p.detailJob.seq, p.detailJob.busy, p.fileJob.seq, p.fileJob.busy, p.treeJob.seq, p.treeJob.busy, p.treeJob.err, p.directoryLoading, p.directoryReadPaused, a.tabLayouts[p.kind].revision, p.filesReadingVersion})
+	return preferenceKey([]any{a.fileTreeScene(s, p), a.navigationMenuToken(s), fileTreeToken(p), p.comparison, p.mode, p.side, p.scope, p.currentPath, p.fileOptions, p.loadingSnapshot, p.detailJob.seq, p.detailJob.busy, p.fileJob.seq, p.fileJob.busy, p.treeJob.seq, p.treeJob.busy, p.treeJob.err, p.directoryLoading, p.directoryReadPaused, a.tabLayouts[p.kind].revision, p.filesReadingVersion})
 }
 func (a *App) fileTreeFrameValid(f fileTreeFrame) bool {
 	return !a.closing && f.owner != nil && f.page != nil && a.current() == f.owner && f.owner.current() == f.page && f.guard.matches(a.historyOwnerGuard(f.owner, f.page)) && f.token == a.fileTreeFrameToken(f.owner, f.page)
 }
 func (f *fileTreeFrame) item(label, id string, args uiCommandArgs, disabled, checked bool) filetreeview.MenuItem {
 	args.Repository, args.Page = f.page.repo.Identity(), f.page.id
-	request := UICommandRequest{Version: UICommandSchema, ID: id, Arguments: commandArguments(args), Source: "menu"}
+	return f.rawItem(label, id, commandArguments(args), disabled, checked)
+}
+
+// filesItem submits one of the files.* requests, which carry their own target.
+func (f *fileTreeFrame) filesItem(label, id string, args any, disabled, checked bool) filetreeview.MenuItem {
+	raw, _ := json.Marshal(args)
+	return f.rawItem(label, id, raw, disabled, checked)
+}
+func (f *fileTreeFrame) rawItem(label, id string, args json.RawMessage, disabled, checked bool) filetreeview.MenuItem {
+	request := UICommandRequest{Version: UICommandSchema, ID: id, Arguments: args, Source: "menu"}
 	key := id + ":" + preferenceKey(request.Arguments)
 	if !disabled {
 		f.requests[key] = request
@@ -51,8 +62,10 @@ func (f *fileTreeFrame) item(label, id string, args uiCommandArgs, disabled, che
 	return filetreeview.MenuItem{Key: key, Label: label, Disabled: disabled, Checked: checked}
 }
 func (f *fileTreeFrame) control(label, tip, icon, id string, args uiCommandArgs, disabled, selected bool) filetreeview.Control {
-	item := f.item(label, id, args, disabled, selected)
-	return filetreeview.Control{Key: item.Key, Label: label, Tooltip: tip, Icon: icon, Disabled: disabled, Selected: selected}
+	return itemControl(f.item(label, id, args, disabled, selected), tip, icon)
+}
+func itemControl(v filetreeview.MenuItem, tip, icon string) filetreeview.Control {
+	return filetreeview.Control{Key: v.Key, Label: v.Label, Tooltip: tip, Icon: icon, Disabled: v.Disabled, Selected: v.Checked}
 }
 func (a *App) projectFileTree(c *ui.Context, s *session, p *page) fileTreeFrame {
 	guard := a.historyOwnerGuard(s, p)
@@ -61,19 +74,19 @@ func (a *App) projectFileTree(c *ui.Context, s *session, p *page) fileTreeFrame 
 	text := func(key string) string { return tr(c, key) }
 	list := a.displayedFiles(s, p)
 	path := p.fileRowKey(list.selected)
-	v := filetreeview.Values{NoRowHover: a.prefs.noListHover("files"), Scene: f.scene, Token: f.token, TargetKey: preferenceKey([]any{f.scene, p.repo.Location(), p.comparison, p.mode, p.side, p.scope, p.fileSort, p.filesFoldersFirst}), SelectionToken: path, CurrentPath: path, Loading: p.loadingSnapshot, Directory: p.directory != nil, TreeMode: p.mode == 1, Whole: p.wholeTree, Flat: p.flatFiles, Collapsed: p.treeCollapsed, PendingRestore: p.restore != nil || p.restoreIdentity != nil || p.restoreDetail != nil || p.restoreReading != nil, Expanded: slices.Collect(p.openDirs.All())}
+	v := filetreeview.Values{NoRowHover: a.prefs.noListHover("files"), Scene: f.scene, Token: f.token, TargetKey: preferenceKey([]any{f.scene, p.repo.Location(), p.comparison, p.mode, p.side, p.scope, p.fileOptions.Order()}), SelectionToken: path, CurrentPath: path, Loading: p.loadingSnapshot, Directory: p.directory != nil, TreeMode: p.mode == 1, Whole: p.fileOptions.Whole(), Flat: p.fileOptions.Flat(), Collapsed: p.treeCollapsed, PendingRestore: p.restore != nil || p.restoreIdentity != nil || p.restoreDetail != nil || p.restoreReading != nil, Expanded: slices.Collect(p.openDirs.All())}
 	slices.Sort(v.Expanded)
 	placeholder := fmt.Sprintf(text("过滤 %d 个文件"), len(p.files))
 	if p.fileListPartial {
 		placeholder = text("过滤已加载路径")
 	} else if p.directory != nil {
 		placeholder = text("过滤已加载路径 · 回车搜索全部")
-		if p.wholeTree {
+		if p.fileOptions.Whole() {
 			placeholder = text("过滤全部路径")
 		}
 	}
 	key := pageFocusKey(p, "file-filter")
-	v.Input = filetreeview.Field{Key: key, Lifetime: a.textLifetime(key), Value: p.fileFilter, Label: text("文件过滤"), Placeholder: placeholder, Short: fmt.Sprintf(text("过滤 %d"), len(p.files)), Minimal: text("过滤"), Tooltip: text("输入只过滤当前路径范围；回车或搜索图标查找整个提交的文件路径，不搜索代码内容")}
+	v.Input = filetreeview.Field{Key: key, Lifetime: a.textLifetime(key), Value: p.fileOptions.Filter(), Label: text("文件过滤"), Placeholder: placeholder, Short: fmt.Sprintf(text("过滤 %d"), len(p.files)), Minimal: text("过滤"), Tooltip: text("输入只过滤当前路径范围；回车或搜索图标查找整个提交的文件路径，不搜索代码内容")}
 	if p.directory != nil || p.fileListPartial {
 		v.Input.Short = v.Input.Minimal
 	}
@@ -89,30 +102,32 @@ func (a *App) projectFileTree(c *ui.Context, s *session, p *page) fileTreeFrame 
 	} else if p.mode == 0 && len(p.files) > 0 && p.fileStatisticsError != "" {
 		v.Error = text("未能取得改动行数") + " · " + p.fileStatisticsError
 	}
-	v.Clear = f.control(text("清除文件过滤"), text("清除文件过滤"), "close", "files.filter", uiCommandArgs{Query: uiText("")}, false, false)
+	target := filesTarget{Repository: p.repo.Identity(), Page: p.id}
+	v.Clear = itemControl(f.filesItem(text("清除文件过滤"), "files.filter", filesFilterRequest{filesTarget: target, Query: uiText("")}, false, false), text("清除文件过滤"), "close")
 	scope, label, tip := "all", text("查找整个提交"), text("搜索整个提交的文件路径 · 回车；不会搜索代码内容")
-	if p.wholeTree {
+	if p.fileOptions.Whole() {
 		scope, label = "loaded", text("返回目录浏览")
 		tip = label
 	}
-	v.Scope = f.control(label, tip, "search", "files.scope", uiCommandArgs{Scope: scope}, p.treeJob.busy, p.wholeTree)
+	v.Scope = itemControl(f.filesItem(label, "files.scope", filesScopeRequest{filesTarget: target, Scope: scope}, p.treeJob.busy, p.fileOptions.Whole()), tip, "search")
 	expand := fileTreeAllCollapsed(p) && !p.expandAllPending
 	label, tip, icon := text("折叠文件目录"), text("折叠全部目录"), "collapse"
 	if expand {
 		label, tip, icon = text("展开文件目录"), text("展开全部目录"), "expand"
 	}
 	v.Toggle = f.control(label, tip, icon, "tree.expand", uiCommandArgs{Tree: "files", Expanded: uiBool(expand)}, !fileTreeHasFolders(p), false)
+	order := p.fileOptions.Order()
 	v.Arrange = []filetreeview.MenuItem{
 		f.item(text("折叠全部目录"), "tree.expand", uiCommandArgs{Tree: "files", Expanded: uiBool(false)}, false, false),
 		f.item(text("展开全部目录"), "tree.expand", uiCommandArgs{Tree: "files", Expanded: uiBool(true)}, false, false),
 		f.item(text("展开已加载目录"), "tree.expand", uiCommandArgs{Tree: "files", Expanded: uiBool(true), Mode: "loaded"}, false, false),
 		f.item(text("收起文件栏"), "layout.panel", uiCommandArgs{Panel: "files", Visible: uiBool(false)}, false, false), {Separator: true},
-		f.item(text("目录树"), "files.layout", uiCommandArgs{Mode: "tree"}, false, !p.flatFiles),
-		f.item(text("路径列表"), "files.layout", uiCommandArgs{Mode: "list"}, false, p.flatFiles), {Separator: true},
-		f.item(text("默认顺序"), "files.sort", uiCommandArgs{Sort: "default"}, false, fileSortID(p.fileSort) == "default"),
-		f.item(text("名称升序"), "files.sort", uiCommandArgs{Sort: "name"}, false, p.fileSort == "name"),
-		f.item(text("名称降序"), "files.sort", uiCommandArgs{Sort: "name-desc"}, false, p.fileSort == "name-desc"),
-		{Separator: true}, f.item(text("文件夹优先"), "files.sort", uiCommandArgs{FoldersFirst: uiBool(!p.filesFoldersFirst)}, p.flatFiles, p.filesFoldersFirst)}
+		f.filesItem(text("目录树"), "files.layout", filesLayoutRequest{filesTarget: target, Mode: "tree"}, false, !p.fileOptions.Flat()),
+		f.filesItem(text("路径列表"), "files.layout", filesLayoutRequest{filesTarget: target, Mode: "list"}, false, p.fileOptions.Flat()), {Separator: true},
+		f.filesItem(text("默认顺序"), "files.sort", filesSortRequest{filesTarget: target, Sort: "default"}, false, order.Sort == filelist.SortDefault),
+		f.filesItem(text("名称升序"), "files.sort", filesSortRequest{filesTarget: target, Sort: "name"}, false, order.Sort == filelist.SortName),
+		f.filesItem(text("名称降序"), "files.sort", filesSortRequest{filesTarget: target, Sort: "name-desc"}, false, order.Sort == filelist.SortNameDescending),
+		{Separator: true}, f.filesItem(text("文件夹优先"), "files.sort", filesSortRequest{filesTarget: target, FoldersFirst: uiBool(!order.FoldersFirst)}, p.fileOptions.Flat(), order.FoldersFirst)}
 	if p.mode == 1 && p.directory != nil {
 		v.Error = p.treeJob.err
 		if len(p.directory.failed) > 0 {

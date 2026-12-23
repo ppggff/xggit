@@ -3,6 +3,7 @@ package app
 import (
 	"fmt"
 	"slices"
+	"xggit/internal/filelist"
 	"xggit/internal/logconsole"
 	"xggit/internal/titlebar"
 	"xggit/internal/updatecontrol"
@@ -58,7 +59,7 @@ type commandKernelTarget struct {
 	Task                   *commandKernelJob                    `json:"task,omitempty"`
 	Object                 *commandKernelObject                 `json:"object,omitempty"`
 	Directory              *commandKernelDirectory              `json:"directory,omitempty"`
-	FileTree               *commandKernelFileTree               `json:"fileTree,omitempty"`
+	FileTree               *filelist.Summary                    `json:"fileTree,omitempty"`
 	Reference              string                               `json:"reference,omitempty"`
 	SelectionCount         int                                  `json:"selectionCount"`
 	SelectionKey           string                               `json:"selectionKey,omitempty"`
@@ -118,14 +119,6 @@ type commandKernelDirectory struct {
 	LoadedCount int    `json:"loadedCount"`
 	FullLoaded  bool   `json:"fullLoaded"`
 	Error       string `json:"error,omitempty"`
-}
-
-type commandKernelFileTree struct {
-	Sort         string `json:"sort"`
-	FoldersFirst bool   `json:"foldersFirst"`
-	Filter       string `json:"filter"`
-	Scope        string `json:"scope"`
-	Layout       string `json:"layout"`
 }
 
 func (t commandKernelTarget) clone() commandKernelTarget {

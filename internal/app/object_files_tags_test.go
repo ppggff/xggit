@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"xggit/internal/automation"
+	"xggit/internal/filelist"
 	"xggit/internal/gitread"
 )
 
@@ -103,14 +104,13 @@ func TestObjectFileListPages(t *testing.T) {
 	p.currentPath = "bulk/001.txt"
 	expired(uri, cursor)
 	p.currentPath = "bulk/232.txt"
-	p.fileSort = "name-desc"
-	p.filesFoldersFirst = true
+	p.fileOptions = filelist.OrderChange(filelist.Order{Sort: "name-desc", FoldersFirst: true}).Apply(p.fileOptions)
 	p.buildTree()
 	expired(uri, cursor)
 	check(uri, 200)
 	cursor = contextData(t, read(uri, "", 200))["nextCursor"].(string)
-	p.flatFiles = true
-	p.fileFilter = "bulk/2"
+	p.fileOptions = filelist.LayoutChange(true, false).Apply(p.fileOptions)
+	p.fileOptions = p.fileOptions.WithFilter("bulk/2")
 	p.buildTree()
 	expired(uri, cursor)
 	check(uri, 10)
@@ -118,7 +118,7 @@ func TestObjectFileListPages(t *testing.T) {
 	p.files[200].Path = "bulk/299.txt"
 	p.buildTree()
 	expired(uri, cursor)
-	p.fileFilter = "no matches"
+	p.fileOptions = p.fileOptions.WithFilter("no matches")
 	p.buildTree()
 	check(uri, 10)
 }

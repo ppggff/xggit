@@ -89,7 +89,7 @@ func (a *App) operationState(s *session, target ...*page) []byte {
 				state.AppliedQuery.Tips = nil
 				state.Complete = false
 			}
-			v := savedPage{PageID: p.id, Title: p.title, Kind: p.kind, Path: p.repo.Location(), Query: state.AppliedQuery, Commit: p.commit.OID, Comparison: p.comparison, CurrentPath: p.currentPath, SourceRev: p.sourceRev, Scope: p.scope, Mode: p.mode, Preview: p.preview, Side: p.side, Parent: p.parent, OnlyFile: p.onlyFile, FullContext: p.fullContext, SearchText: p.queryText, SearchKind: p.queryKind, SearchRegexp: p.searchRegexp, ArtifactKind: p.artifactKind, FileFilter: p.fileFilter}
+			v := savedPage{PageID: p.id, Title: p.title, Kind: p.kind, Path: p.repo.Location(), Query: state.AppliedQuery, Commit: p.commit.OID, Comparison: p.comparison, CurrentPath: p.currentPath, SourceRev: p.sourceRev, Scope: p.scope, Mode: p.mode, Preview: p.preview, Side: p.side, Parent: p.parent, OnlyFile: p.onlyFile, FullContext: p.fullContext, SearchText: p.queryText, SearchKind: p.queryKind, SearchRegexp: p.searchRegexp, ArtifactKind: p.artifactKind}
 			if len(p.historyFilters) <= 128 {
 				v.Query.Filters = p.historyFilters
 			} else {
@@ -106,9 +106,7 @@ func (a *App) operationState(s *session, target ...*page) []byte {
 				}
 			}
 			v.InfoOpen = p.infoOpen
-			v.WholeTree = p.wholeTree
-			v.FlatFiles = p.flatFiles
-			v.FileSort, v.FilesFoldersFirst = p.fileSort, p.filesFoldersFirst
+			v.FileFilter, v.AppFilesLayout, v.AppFilesOrder = p.fileOptions.Saved()
 			v.FilesHidden = p.filesHidden
 			v.DetailsHidden = p.detailsHidden
 			v.TreeCollapsed = p.treeCollapsed

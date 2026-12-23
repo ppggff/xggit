@@ -300,6 +300,16 @@ func pureDataType(t ast.Expr) bool {
 	return false
 }
 
+// fileListDataType also admits the two saved-page groups that a file list value
+// reads and writes. They are plain stored fields without behavior.
+func fileListDataType(t ast.Expr) bool {
+	if sel, ok := t.(*ast.SelectorExpr); ok {
+		id, ok := sel.X.(*ast.Ident)
+		return ok && id.Name == "workspacesnapshot" && slices.Contains([]string{"AppFilesLayout", "AppFilesOrder"}, sel.Sel.Name)
+	}
+	return pureDataType(t)
+}
+
 // Read preparation may receive the command's context and frozen repository
 // read handles. It must not receive arbitrary callbacks, UI/app authority, or
 // an implicit interface hidden in otherwise data-only request/result fields.
@@ -431,7 +441,7 @@ func Scan(root string) (Report, error) {
 		return r, err
 	}
 	paths = append(paths, themePaths...)
-	for _, domain := range []string{"operation", "sidebarstate", "titlebar", "versionfiles", "fuzzymatch", "repopath", "historyread", "repocatalog", "catalogstate", "logconsole"} {
+	for _, domain := range []string{"operation", "sidebarstate", "titlebar", "versionfiles", "fuzzymatch", "repopath", "historyread", "repocatalog", "catalogstate", "logconsole", "filelist"} {
 		more, err := filepath.Glob(filepath.Join(root, "internal", domain, "*.go"))
 		if err != nil {
 			return r, err
@@ -635,8 +645,13 @@ func Scan(root string) (Report, error) {
 		readDomain := strings.HasPrefix(rel, "internal/historyread/")
 		catalogDomain := strings.HasPrefix(rel, "internal/catalogstate/")
 		catalogDataPlanner := rel == "internal/repocatalog/execution_targets.go" || rel == "internal/repocatalog/order_plan.go"
-		pureDomain := strings.HasPrefix(rel, "internal/sidebarstate/") || strings.HasPrefix(rel, "internal/titlebar/") || strings.HasPrefix(rel, "internal/logconsole/") || catalogDataPlanner || catalogDomain || strings.HasPrefix(rel, "internal/diffreading/") || themeDomain || fileDomain || fuzzyDomain || pathDomain
+		listDomain := strings.HasPrefix(rel, "internal/filelist/")
+		pureDomain := listDomain || strings.HasPrefix(rel, "internal/sidebarstate/") || strings.HasPrefix(rel, "internal/titlebar/") || strings.HasPrefix(rel, "internal/logconsole/") || catalogDataPlanner || catalogDomain || strings.HasPrefix(rel, "internal/diffreading/") || themeDomain || fileDomain || fuzzyDomain || pathDomain
 		if pureDomain {
+			dataType := pureDataType
+			if listDomain {
+				dataType = fileListDataType
+			}
 			// This domain accepts detached data only: neither imported authority
 			// nor callback/interface/pointer capabilities can smuggle an App,
 			// executor or shared mutable owner into the reading planner.
@@ -652,6 +667,9 @@ func Scan(root string) (Report, error) {
 				for _, name := range []string{"crypto/sha256", "encoding/json", "strings", "xggit/internal/fuzzymatch", "xggit/internal/repopath"} {
 					allowed[name] = true
 				}
+			}
+			if listDomain {
+				allowed["encoding/json"], allowed["xggit/internal/workspacesnapshot"] = true, true
 			}
 			if fuzzyDomain {
 				allowed["strings"], allowed["unicode"] = true, true
@@ -691,7 +709,7 @@ func Scan(root string) (Report, error) {
 					}
 					if signature.Params != nil {
 						for _, p := range signature.Params.List {
-							if !pureDataType(p.Type) {
+							if !dataType(p.Type) {
 								r.Violations = append(r.Violations, "state domain accepts indirect authority: "+rel)
 							}
 						}
@@ -702,7 +720,7 @@ func Scan(root string) (Report, error) {
 							if plainError && id.Name == "error" {
 								continue
 							}
-							if !pureDataType(p.Type) {
+							if !dataType(p.Type) {
 								r.Violations = append(r.Violations, "state domain returns indirect authority: "+rel)
 							}
 						}

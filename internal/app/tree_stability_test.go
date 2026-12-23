@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"github.com/egoist/mygo/ui"
 	"testing"
+	"xggit/internal/filelist"
 	"xggit/internal/gitread"
 	"xggit/internal/workspacenav"
 )
@@ -46,7 +47,7 @@ func TestTreeScopeTransitionsWithDeepScroll(t *testing.T) {
 	for i := range large {
 		large[i] = gitread.File{Path: fmt.Sprintf("files/%05d.go", i)}
 	}
-	p.flatFiles = true
+	p.fileOptions = filelist.LayoutChange(true, false).Apply(p.fileOptions)
 	p.files = small
 	p.buildTree()
 	display := p

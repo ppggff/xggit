@@ -7,6 +7,7 @@ import (
 	"crypto/sha256"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"slices"
 	"sort"
 	"strconv"
@@ -136,26 +137,12 @@ func (a *App) commandFormDefaults(id string) map[string]string {
 		p.values["mode"], p.values["kind"], p.values["query"], p.values["name"] = "new", "author", "", ""
 	case "artifact.open":
 		p.values["kind"] = "diff"
-	case "files.filter":
-		if s := a.current(); s != nil && s.current() != nil {
-			p.values["query"] = s.current().fileFilter
+	case "files.filter", "files.scope", "files.sort", "files.layout":
+		var page *page
+		if s := a.current(); s != nil {
+			page = s.current()
 		}
-	case "files.scope":
-		p.values["query"] = ""
-		if s := a.current(); s != nil && s.current() != nil {
-			p.values["query"] = s.current().fileFilter
-		}
-		p.values["scope"] = "all"
-	case "files.sort":
-		if s := a.current(); s != nil && s.current() != nil {
-			p.values["sort"] = fileSortID(s.current().fileSort)
-			p.values["foldersFirst"] = strconv.FormatBool(s.current().filesFoldersFirst)
-		}
-	case "files.layout":
-		p.values["mode"] = "tree"
-		if s := a.current(); s != nil && s.current() != nil && s.current().flatFiles {
-			p.values["mode"] = "list"
-		}
+		maps.Copy(p.values, filesFormDefaults(id, page))
 	case "history.locate", "tag.open":
 		// revision is an optional reference CAS, not the file-reading version.
 		p.values["revision"] = ""
