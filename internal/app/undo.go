@@ -4,6 +4,7 @@ import (
 	"maps"
 	"reflect"
 	"slices"
+	"xggit/internal/cmdkernel"
 	"xggit/internal/gitread"
 	"xggit/internal/operation"
 	"xggit/internal/workspacesnapshot"
@@ -25,7 +26,7 @@ type undoHistory struct {
 type undoCommand struct {
 	group            *undoGroup
 	id               string
-	origin, latest   *undoReceiptReference
+	origin, latest   *cmdkernel.UndoReceiptReference
 	kind             string
 	pageID, worktree string
 	before, after    filterState

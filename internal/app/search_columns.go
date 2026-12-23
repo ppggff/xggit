@@ -5,6 +5,7 @@ import (
 	"github.com/egoist/mygo/ui"
 	"slices"
 	"strconv"
+	"xggit/internal/cmdkernel"
 	"xggit/internal/searchview"
 )
 
@@ -25,7 +26,7 @@ func (a *App) searchColumnsState(p *page) *UIHistoryColumns {
 		return nil
 	}
 	v := historyColumnValues(a.tabLayouts[p.kind].Primary)
-	out := &UIHistoryColumns{Version: 1, Token: preferenceKey(v), Order: slices.Clone(v.Order), Widths: []historyColumnWidth{}}
+	out := &UIHistoryColumns{Version: 1, Token: cmdkernel.Key(v), Order: slices.Clone(v.Order), Widths: []historyColumnWidth{}}
 	for _, w := range v.Widths {
 		out.Widths = append(out.Widths, historyColumnWidth{ID: w.ID, Width: strconv.FormatFloat(float64(w.Width), 'f', -1, 32)})
 	}
@@ -43,7 +44,7 @@ func (a *App) prepareSearchColumns(p *page, args uiCommandArgs) (ui.TableLayout,
 	}
 	return prepareTableColumns(a.tabLayouts[p.kind].Primary, args, searchColumnID)
 }
-func searchColumnsPresentation(layout ui.TableLayout) commandKernelPresentation {
+func searchColumnsPresentation(layout ui.TableLayout) cmdkernel.Presentation {
 	v := historyColumnsPresentation(layout)
 	v.Kind = "search-columns"
 	return v

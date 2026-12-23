@@ -5,6 +5,7 @@ import (
 	"slices"
 	"sort"
 	"strings"
+	"xggit/internal/cmdkernel"
 	"xggit/internal/gitread"
 	"xggit/internal/navigationview"
 )
@@ -54,7 +55,7 @@ type navigationReferences struct {
 func (s *session) referenceLookup() *navigationReferences {
 	cached := &s.navigationReferences
 	if cached.token == "" || !slices.Equal(cached.refs, s.refs) || !slices.Equal(cached.worktrees, s.worktrees) {
-		next := navigationReferences{refs: slices.Clone(s.refs), worktrees: slices.Clone(s.worktrees), token: preferenceKey([]any{s.refs, s.worktrees}), byName: make(map[string]int, len(s.refs))}
+		next := navigationReferences{refs: slices.Clone(s.refs), worktrees: slices.Clone(s.worktrees), token: cmdkernel.Key([]any{s.refs, s.worktrees}), byName: make(map[string]int, len(s.refs))}
 		groups := map[string]bool{}
 		for i, r := range s.refs {
 			next.byName[r.Name] = i
@@ -81,7 +82,7 @@ func (a *App) navigationMenuToken(owner *session) string {
 		current = a.pageMountScene("menu", owner, p)
 	}
 	primary := ""
-	query := preferenceKey(nil)
+	query := cmdkernel.Key(nil)
 	if owner.pages.Len() > 0 {
 		p := owner.pages.At(0)
 		primary = fmt.Sprintf("%p:%d", p, p.commandInstance)
@@ -94,7 +95,7 @@ func (a *App) navigationMenuToken(owner *session) string {
 	}
 	// Recent observations and keyboard cursor do not alter these menu intents.
 	// Applied scope, original target/ref, source and relevant preferences do.
-	return preferenceKey([]any{a.commandRun(), fmt.Sprintf("%p:%d", owner, owner.commandEpoch), owner.repo.Location(), current, primary, query, owner.navigationReferencesToken(), owner.current().sidebar.Filter(), owner.current().sidebar.Sort(), owner.current().sidebar.Mode(), owner.current().sidebar.Orders(), owner.current().sidebar.Collapsed(), owner.current().sidebar.FilterCollapsed(), owner.current().included, owner.current().hidden, owner.current().scopeRefs, a.prefs.Stars[owner.repo.Identity()], executor, errorKey})
+	return cmdkernel.Key([]any{a.commandRun(), fmt.Sprintf("%p:%d", owner, owner.commandEpoch), owner.repo.Location(), current, primary, query, owner.navigationReferencesToken(), owner.current().sidebar.Filter(), owner.current().sidebar.Sort(), owner.current().sidebar.Mode(), owner.current().sidebar.Orders(), owner.current().sidebar.Collapsed(), owner.current().sidebar.FilterCollapsed(), owner.current().included, owner.current().hidden, owner.current().scopeRefs, a.prefs.Stars[owner.repo.Identity()], executor, errorKey})
 }
 func (a *App) navigationMenuValid(plan *navigationMenuPlan) bool {
 	if plan == nil || a.closing || plan.owner == nil || plan.run != a.commandRun() || a.current() != plan.owner || plan.owner.commandEpoch != plan.epoch || plan.owner.current() != plan.page || plan.page != nil && plan.page.commandInstance != plan.pageInstance || plan.owner.pages.Len() == 0 || plan.owner.pages.At(0) != plan.primary || plan.primary.commandInstance != plan.primaryInstance {
@@ -107,7 +108,7 @@ func (p *navigationMenuPlan) item(label, id string, args uiCommandArgs, disabled
 		args.Page = p.page.id
 	}
 	request := UICommandRequest{Version: UICommandSchema, ID: id, Arguments: commandArguments(args), Source: "menu"}
-	key := p.token + ":" + id + ":" + preferenceKey(request.Arguments)
+	key := p.token + ":" + id + ":" + cmdkernel.Key(request.Arguments)
 	p.requests[key] = request
 	return navigationview.MenuItem{Key: key, Label: label, Disabled: disabled, Checked: checked}
 }

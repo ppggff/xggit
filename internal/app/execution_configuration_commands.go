@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 
+	"xggit/internal/cmdkernel"
 	"xggit/internal/gitread"
 	"xggit/internal/repocatalog"
 )
@@ -17,20 +18,7 @@ type executionConfigurationIntent struct {
 	draft            readingPrefs
 	cfg              gitread.SSHConfig
 	binding          *gitread.Binding
-	before           commandKernelExecutionConfiguration
-}
-
-type commandKernelExecutionConfiguration struct {
-	Configured      string `json:"configuredExecutable"`
-	Candidate       string `json:"candidateExecutable"`
-	Path            string `json:"verifiedPath,omitempty"`
-	Version         string `json:"verifiedVersion,omitempty"`
-	Endpoint        string `json:"endpoint,omitempty"`
-	AppliedKey      string `json:"appliedSettingsKey,omitempty"`
-	DraftKey        string `json:"draftKey,omitempty"`
-	SettingsSession uint64 `json:"settingsSession"`
-	DialogSession   uint64 `json:"dialogSession"`
-	SettingsVisible bool   `json:"settingsVisible"`
+	before           cmdkernel.ExecutionConfiguration
 }
 
 type configurationWriteError struct {
@@ -40,22 +28,8 @@ type configurationWriteError struct {
 
 func (e *configurationWriteError) Error() string { return e.cause.Error() }
 
-type commandKernelCatalog struct {
-	EntryName          string `json:"entryName,omitempty"`
-	EntryGroup         string `json:"entryGroup,omitempty"`
-	EntryFavorite      bool   `json:"entryFavorite,omitempty"`
-	ExecutionProfileID string `json:"executionProfileId,omitempty"`
-	EntryID            string `json:"entryId,omitempty"`
-	SourceID           string `json:"sourceId,omitempty"`
-	Archived           bool   `json:"archived,omitempty"`
-	Key                string `json:"key"`
-	Revision           uint64 `json:"revision"`
-	ApplicationGit     string `json:"applicationGit"`
-	Sort               string `json:"sort"`
-}
-
-func catalogExecutionFact(c repocatalog.Catalog) commandKernelCatalog {
-	return commandKernelCatalog{Key: preferenceKey(c), Revision: c.Revision, ApplicationGit: c.Executions[repocatalog.LocalDefaultExecution].Git, Sort: c.Sort}
+func catalogExecutionFact(c repocatalog.Catalog) cmdkernel.Catalog {
+	return cmdkernel.Catalog{Key: cmdkernel.Key(c), Revision: c.Revision, ApplicationGit: c.Executions[repocatalog.LocalDefaultExecution].Git, Sort: c.Sort}
 }
 
 func executionConfigurationCommand(id string) bool {
@@ -89,8 +63,8 @@ func (a *App) executionConfigurationDisabled(id string) string {
 	}
 	return ""
 }
-func (a *App) executionConfigurationFact() commandKernelExecutionConfiguration {
-	f := commandKernelExecutionConfiguration{Configured: a.prefs.GitExecutable, Candidate: a.git.candidate, AppliedKey: preferenceKey(settingsDraftFor(a.prefs)), DraftKey: a.settingsDraftKey(a.settingsDraft, a.numberDrafts), SettingsSession: a.settingsSession, DialogSession: a.sshDialogSession, SettingsVisible: a.settings}
+func (a *App) executionConfigurationFact() cmdkernel.ExecutionConfiguration {
+	f := cmdkernel.ExecutionConfiguration{Configured: a.prefs.GitExecutable, Candidate: a.git.candidate, AppliedKey: cmdkernel.Key(settingsDraftFor(a.prefs)), DraftKey: a.settingsDraftKey(a.settingsDraft, a.numberDrafts), SettingsSession: a.settingsSession, DialogSession: a.sshDialogSession, SettingsVisible: a.settings}
 	if a.git.probe != nil {
 		f.Path, f.Version = a.git.probe.Path, a.git.probe.Version
 	}
@@ -99,7 +73,7 @@ func (a *App) executionConfigurationFact() commandKernelExecutionConfiguration {
 func (a *App) executionConfigurationKey(v *executionConfigurationIntent) string {
 	if v.id == "repo.ssh.probe" {
 		if v.dialog {
-			return preferenceKey(struct {
+			return cmdkernel.Key(struct {
 				Run     string
 				Session uint64
 				Draft   sshOpenState
@@ -117,9 +91,9 @@ func (a *App) executionConfigurationKey(v *executionConfigurationIntent) string 
 	}
 	f.DialogSession = 0
 	f.Candidate, f.Path, f.Version = "", "", ""
-	return preferenceKey(struct {
+	return cmdkernel.Key(struct {
 		Run  string
-		Fact commandKernelExecutionConfiguration
+		Fact cmdkernel.ExecutionConfiguration
 	}{a.commandRun(), f})
 }
 func (a *App) resolveExecutionConfiguration(id string, args uiCommandArgs) (*executionConfigurationIntent, error) {
@@ -191,21 +165,21 @@ func (a *App) resolveExecutionConfiguration(id string, args uiCommandArgs) (*exe
 	v.key = a.executionConfigurationKey(v)
 	return v, nil
 }
-func (a *App) executionConfigurationGuard(v *executionConfigurationIntent) commandKernelGuard {
+func (a *App) executionConfigurationGuard(v *executionConfigurationIntent) cmdkernel.Guard {
 	if v == nil || a.closing || a.executionConfigurationKey(v) != v.key {
-		return commandKernelGuard{}
+		return cmdkernel.Guard{}
 	}
 	j := &a.git.job
 	if v.id == "repo.ssh.probe" {
 		j = &a.sshProbe
 	}
 	if j.seq != v.generation {
-		return commandKernelGuard{}
+		return cmdkernel.Guard{}
 	}
 	return executionConfigurationFence(v.generation)
 }
-func executionConfigurationFence(generation uint64) commandKernelGuard {
-	return commandKernelGuard{Requests: []commandKernelRequestFence{{Lane: "execution-configuration", Generation: generation}}}
+func executionConfigurationFence(generation uint64) cmdkernel.Guard {
+	return cmdkernel.Guard{Requests: []cmdkernel.RequestFence{{Lane: "execution-configuration", Generation: generation}}}
 }
 func (a *App) newExecutionConfigurationExecution(result UICommandResult, v *executionConfigurationIntent) (*uiCommandExecution, error) {
 	target := v.before
@@ -214,12 +188,12 @@ func (a *App) newExecutionConfigurationExecution(result UICommandResult, v *exec
 	} else {
 		target.Endpoint = v.cfg.ID()
 	}
-	k, err := startCommandKernel(context.Background(), commandKernelStart{ExecutionID: result.RequestID, CommandID: result.CommandID, Target: commandKernelTarget{ExecutionConfiguration: &target}, Guard: executionConfigurationFence(v.generation), Binding: v.binding})
+	k, err := cmdkernel.New(context.Background(), cmdkernel.Start{ExecutionID: result.RequestID, CommandID: result.CommandID, Target: cmdkernel.Target{ExecutionConfiguration: &target}, Guard: executionConfigurationFence(v.generation), Binding: v.binding})
 	if err != nil {
 		return nil, err
 	}
 	e := &uiCommandExecution{result: result, kernel: k, configuration: v}
-	k.onTerminal = func() { v.draft = readingPrefs{}; v.binding = nil; v.cfg = gitread.SSHConfig{} }
+	k.OnTerminal = func() { v.draft = readingPrefs{}; v.binding = nil; v.cfg = gitread.SSHConfig{} }
 	return e, nil
 }
 func (a *App) applyExecutionConfiguration(e *uiCommandExecution) error {
@@ -256,7 +230,7 @@ func (a *App) applyExecutionConfiguration(e *uiCommandExecution) error {
 		return fmt.Errorf("探测任务已变化，请重新查询")
 	}
 	binding, value, cfg := v.binding, v.value, v.cfg
-	a.runTask(e, a.commands.activeTask, j, location, operation, taskResources{binding: binding, executor: binding.Executor()}, discardCanceledRead, func(ctx context.Context) (func(), error) {
+	a.runTask(e, a.commands.activeTask, j, location, operation, taskResources{binding: binding, executor: binding.Executor()}, cmdkernel.DiscardCanceledRead, func(ctx context.Context) (func(), error) {
 		if v.id == "repo.ssh.probe" {
 			info, err := gitread.ProbeSSH(ctx, cfg)
 			if err != nil {
@@ -300,7 +274,7 @@ func (a *App) publishExecutionConfiguration(e *uiCommandExecution, info *gitread
 	v := e.configuration
 	live := a.executionConfigurationGuard(v)
 	if len(live.Requests) == 0 {
-		e.kernel.cancel("superseded", "执行配置或草稿已变化")
+		e.kernel.Cancel("superseded", "执行配置或草稿已变化")
 		return nil
 	}
 	before := a.executionConfigurationFact()
@@ -324,7 +298,7 @@ func (a *App) publishExecutionConfiguration(e *uiCommandExecution, info *gitread
 			kind = "ssh.probed"
 			observed.Endpoint, observed.Version = v.cfg.ID(), remote.GitVersion
 		}
-		err := a.commitExecutionConfiguration(e, live, []commandKernelEffect{{Kind: kind, Before: commandKernelTarget{ExecutionConfiguration: &before}, After: commandKernelTarget{ExecutionConfiguration: &observed}}}, func() UIStateToken {
+		err := a.commitExecutionConfiguration(e, live, []cmdkernel.Effect{{Kind: kind, Before: cmdkernel.Target{ExecutionConfiguration: &before}, After: cmdkernel.Target{ExecutionConfiguration: &observed}}}, func() cmdkernel.StateToken {
 			if info != nil {
 				x := *info
 				a.git.probe = &x
@@ -366,7 +340,7 @@ func (a *App) publishExecutionConfiguration(e *uiCommandExecution, info *gitread
 	if a.catalog.store != nil {
 		required = append(required, "catalog.execution.synced")
 	}
-	if err := e.kernel.requireEffects(required...); err != nil {
+	if err := e.kernel.RequireEffects(required...); err != nil {
 		return err
 	}
 	if err := a.persistPrefs(candidate); err != nil {
@@ -374,16 +348,16 @@ func (a *App) publishExecutionConfiguration(e *uiCommandExecution, info *gitread
 	}
 	after := observed
 	after.Configured = v.value
-	after.AppliedKey = preferenceKey(settingsDraftFor(candidate))
+	after.AppliedKey = cmdkernel.Key(settingsDraftFor(candidate))
 	if v.id == "settings.apply" {
 		after.SettingsVisible = false
 		after.SettingsSession++
 	}
-	effects := []commandKernelEffect{{Kind: kind, Before: commandKernelTarget{ExecutionConfiguration: &observed}, After: commandKernelTarget{ExecutionConfiguration: &after}}}
+	effects := []cmdkernel.Effect{{Kind: kind, Before: cmdkernel.Target{ExecutionConfiguration: &observed}, After: cmdkernel.Target{ExecutionConfiguration: &after}}}
 	if v.id == "settings.apply" {
-		effects = append(effects, commandKernelEffect{Kind: "settings.closed", Before: commandKernelTarget{Auxiliary: &commandKernelAuxiliary{Panel: "settings", Visible: true, SettingsSession: v.before.SettingsSession}}, After: commandKernelTarget{Auxiliary: &commandKernelAuxiliary{Panel: "settings", Visible: false, SettingsSession: after.SettingsSession}}})
+		effects = append(effects, cmdkernel.Effect{Kind: "settings.closed", Before: cmdkernel.Target{Auxiliary: &cmdkernel.Auxiliary{Panel: "settings", Visible: true, SettingsSession: v.before.SettingsSession}}, After: cmdkernel.Target{Auxiliary: &cmdkernel.Auxiliary{Panel: "settings", Visible: false, SettingsSession: after.SettingsSession}}})
 	}
-	err := a.commitExecutionConfiguration(e, live, effects, func() UIStateToken {
+	err := a.commitExecutionConfiguration(e, live, effects, func() cmdkernel.StateToken {
 		if v.id == "settings.apply" {
 			for _, s := range a.sessions.All() {
 				a.initializeSessionReadingOptions(s)
@@ -425,7 +399,7 @@ func (a *App) publishExecutionConfiguration(e *uiCommandExecution, info *gitread
 			b, z := catalogExecutionFact(beforeCatalog), catalogExecutionFact(afterCatalog)
 			// This completion follows our own saved preference swap. Its target is the
 			// same task lane; it must not re-evaluate the pre-swap settings identity.
-			if err := a.commitExecutionConfiguration(e, live, []commandKernelEffect{{Kind: "catalog.execution.synced", Before: commandKernelTarget{Catalog: &b}, After: commandKernelTarget{Catalog: &z}}}, func() UIStateToken { return a.uiStateToken() }); err != nil {
+			if err := a.commitExecutionConfiguration(e, live, []cmdkernel.Effect{{Kind: "catalog.execution.synced", Before: cmdkernel.Target{Catalog: &b}, After: cmdkernel.Target{Catalog: &z}}}, func() cmdkernel.StateToken { return a.uiStateToken() }); err != nil {
 				return err
 			}
 		}
@@ -433,18 +407,18 @@ func (a *App) publishExecutionConfiguration(e *uiCommandExecution, info *gitread
 
 	return nil
 }
-func (a *App) commitExecutionConfiguration(e *uiCommandExecution, live commandKernelGuard, effects []commandKernelEffect, swap func() UIStateToken) error {
+func (a *App) commitExecutionConfiguration(e *uiCommandExecution, live cmdkernel.Guard, effects []cmdkernel.Effect, swap func() cmdkernel.StateToken) error {
 	if task := a.commands.activeTask; task != nil && task.execution == e {
-		return task.kernel.commit(live, effects, swap)
+		return task.kernel.Commit(live, effects, swap)
 	}
-	return e.kernel.commit(live, effects, swap)
+	return e.kernel.Commit(live, effects, swap)
 }
 func (a *App) retireExecutionConfiguration(current *uiCommandExecution) {
 	for _, e := range a.commands.executions {
-		if e == current || e.configuration == nil || !e.kernel.running() || a.executionConfigurationKey(e.configuration) == e.configuration.key {
+		if e == current || e.configuration == nil || !e.kernel.Running() || a.executionConfigurationKey(e.configuration) == e.configuration.key {
 			continue
 		}
-		e.kernel.cancel("superseded", "执行配置或草稿已变化")
+		e.kernel.Cancel("superseded", "执行配置或草稿已变化")
 		for _, ref := range a.commandJobRefs() {
 			if ref.job.command != nil && ref.job.command.execution == e {
 				ref.job.stop()

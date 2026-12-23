@@ -1,5 +1,7 @@
 package app
 
+import "xggit/internal/cmdkernel"
+
 // Optional UI consequences are armed at admission. Reopening the panel or
 // editing its input after admission revokes that old dismissal intent.
 type panelCoordination struct {
@@ -15,7 +17,7 @@ type panelCoordination struct {
 	activityRevision  uint64
 	sourceOwner       *session
 	source            *page
-	sourceGuard       commandKernelGuard
+	sourceGuard       cmdkernel.Guard
 	sourceRevision    uint64
 	sourceFilter      string
 }
@@ -28,9 +30,9 @@ func (a *App) preparePanelCoordination(e *uiCommandExecution) {
 		v.sourceRevision, v.sourceFilter = v.source.searchRecords.revision, v.source.searchRecords.filter
 	}
 	e.panels = v
-	e.kernel.afterCommit = func() { a.coordinateCommittedPanels(e) }
-	prior := e.kernel.onTerminal
-	e.kernel.onTerminal = func() {
+	e.kernel.AfterCommit = func() { a.coordinateCommittedPanels(e) }
+	prior := e.kernel.OnTerminal
+	e.kernel.OnTerminal = func() {
 		if prior != nil {
 			prior()
 		}
@@ -85,11 +87,11 @@ func (a *App) coordinateCommittedPanels(e *uiCommandExecution) {
 	a.coordinateCatalogReload(e)
 	a.coordinateCatalogWrite(e)
 	a.coordinateCatalogSource(e)
-	if e.kernel.result.Error != nil {
+	if e.kernel.Result.Error != nil {
 		return
 	}
-	for v.through < uint64(len(e.kernel.result.Receipts)) {
-		r := e.kernel.result.Receipts[v.through]
+	for v.through < uint64(len(e.kernel.Result.Receipts)) {
+		r := e.kernel.Result.Receipts[v.through]
 		v.through++
 		for _, effect := range r.Effects {
 			if v.navigator && (e.themeImport != nil && effect.Kind == "theme.imported" || e.export != nil && effect.Kind == "file.exported") {
@@ -136,13 +138,13 @@ func (a *App) closeReplayedSearchRecords(e *uiCommandExecution, v *panelCoordina
 		return
 	}
 	live := a.liveHistoryGuard(&historySelectionIntent{owner: s, page: p})
-	if !v.sourceGuard.matches(live) {
+	if !v.sourceGuard.Matches(live) {
 		return
 	}
-	before := commandKernelTarget{Owner: v.sourceGuard.Owner, Presentation: &commandKernelPresentation{Kind: "panel", Field: "search-records", Visible: true}}
-	after := before.clone()
+	before := cmdkernel.Target{Owner: v.sourceGuard.Owner, Presentation: &cmdkernel.Presentation{Kind: "panel", Field: "search-records", Visible: true}}
+	after := before.Clone()
 	after.Presentation.Visible = false
-	if err := e.kernel.commitGuard(v.sourceGuard, live, []commandKernelEffect{{Kind: "panel.closed", Before: before, After: after}}, func() UIStateToken {
+	if err := e.kernel.CommitGuard(v.sourceGuard, live, []cmdkernel.Effect{{Kind: "panel.closed", Before: before, After: after}}, func() cmdkernel.StateToken {
 		p.searchRecords.open = false
 		p.searchRecords.revision++
 		return a.uiStateToken()

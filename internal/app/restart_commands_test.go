@@ -13,6 +13,7 @@ import (
 
 	"xggit/internal/appexec"
 	"xggit/internal/buildinfo"
+	"xggit/internal/cmdkernel"
 	"xggit/internal/operation"
 	"xggit/internal/selfupdate"
 )
@@ -102,7 +103,7 @@ func restartCommandFixture(t *testing.T) (*App, *restartFixtureHost, *restartFix
 	a.restarts.authority = &restartAuthority{service: service, host: host}
 	t.Cleanup(func() {
 		if v := a.restarts.current; v != nil && v.root != nil {
-			v.root.kernel.cancel("test_cleanup", "test ended")
+			v.root.kernel.Cancel("test_cleanup", "test ended")
 		}
 	})
 	return a, host, service, q, output
@@ -161,7 +162,7 @@ func TestRestartFormalCommandRetainsOriginalRootUntilActualLaunchAndPersistsIt(t
 	}
 	callback()
 	got := mustUICommandResult(t, a, r.RequestID)
-	fact, ok := got.Data.(commandKernelRestart)
+	fact, ok := got.Data.(cmdkernel.Restart)
 	if got.Status != "completed" || !ok || !fact.CheckpointSaved || !fact.SettingsSaved || !fact.CloseSaved || !fact.WorkspaceReleased || !fact.ProcessStarted || fact.ProcessID != 4242 || fact.ResumeFingerprint != hex.EncodeToString(sum[:]) || fact.Executable != service.Metadata().Executable || fact.StateDir != service.Metadata().StateDir || fact.Version != buildinfo.Version || len(presentationFacts(got, "app.restart.process.created")) != 1 || service.calls != 1 || a.restartPending() {
 		t.Fatal("missing actual final launch facts", got.Status, got.Error, got.Data)
 	}
@@ -344,7 +345,7 @@ func TestRestartCanceledOrReplacedRequestCannotLaunchFromLateQuit(t *testing.T) 
 			late := host.callback
 			switch mode {
 			case "cancel":
-				a.commands.executions[r.RequestID].kernel.cancel("test_cancel", "original canceled")
+				a.commands.executions[r.RequestID].kernel.Cancel("test_cancel", "original canceled")
 			case "workspace":
 				a.resume = &workspaceRuntime{store: a.resume.store}
 			case "store":
@@ -484,7 +485,7 @@ func TestRestartCanceledContextAtQuitReleasesWithoutCallingLauncher(t *testing.T
 	}
 	callback := host.callback
 	closeRestartFixture(t, a)
-	a.commands.executions[r.RequestID].kernel.cancelCtx()
+	a.commands.executions[r.RequestID].kernel.CancelCtx()
 	callback()
 	got := mustUICommandResult(t, a, r.RequestID)
 	if got.Status != "canceled" || service.calls != 0 || a.restartPending() || len(presentationFacts(got, "app.restart.workspace.released")) != 1 {
@@ -525,7 +526,7 @@ func TestRestartStagedUpdateDelegatesAfterCheckpoint(t *testing.T) {
 	closeRestartFixture(t, a)
 	callback()
 	got := mustUICommandResult(t, a, r.RequestID)
-	fact := got.Data.(commandKernelRestart)
+	fact := got.Data.(cmdkernel.Restart)
 	if got.Status != "completed" || !fact.UpdateRelaunchRequested || !fact.WorkspaceReleased || fact.TargetVersion != "9.9.9" || fact.ProcessStarted || service.calls != 0 || len(presentationFacts(got, "app.restart.process.created")) != 0 {
 		t.Fatal(got.Status, fact, service.calls)
 	}
@@ -541,10 +542,10 @@ func TestRestartCanceledAfterNativeUpdateRequestRetainsHandoffFact(t *testing.T)
 	}
 	callback := host.callback
 	closeRestartFixture(t, a)
-	a.commands.executions[r.RequestID].kernel.cancelCtx()
+	a.commands.executions[r.RequestID].kernel.CancelCtx()
 	callback()
 	got := mustUICommandResult(t, a, r.RequestID)
-	fact := got.Data.(commandKernelRestart)
+	fact := got.Data.(cmdkernel.Restart)
 	if got.Status != "canceled" || !fact.UpdateRelaunchRequested || fact.ProcessStarted || service.calls != 0 {
 		t.Fatal(got.Status, fact, service.calls)
 	}

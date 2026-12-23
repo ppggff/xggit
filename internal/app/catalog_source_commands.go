@@ -5,6 +5,7 @@ import (
 	"maps"
 	"slices"
 
+	"xggit/internal/cmdkernel"
 	"xggit/internal/gitread"
 	"xggit/internal/repocatalog"
 )
@@ -62,7 +63,7 @@ type catalogSourceOwner struct {
 }
 
 type catalogSourcePageFence struct {
-	guard commandKernelGuard
+	guard cmdkernel.Guard
 	key   string
 }
 
@@ -73,7 +74,7 @@ func catalogSourceCommand(id string) bool {
 func errSourceChanged() error { return fmt.Errorf("仓库身份已变化，原配置和页面保持") }
 
 func catalogSourcePageKey(p *page) string {
-	return preferenceKey(struct {
+	return cmdkernel.Key(struct {
 		Kind, Revision, Path string
 		Comparison           gitread.Comparison
 		Mode, Side, Parent   int
@@ -222,7 +223,7 @@ func (a *App) catalogSourceOwnersValid(v *catalogSourceIntent) bool {
 			return false
 		}
 		for p, fence := range original.fences {
-			if !fence.guard.matches(a.historyOwnerGuard(s, p)) || fence.key != catalogSourcePageKey(p) {
+			if !fence.guard.Matches(a.historyOwnerGuard(s, p)) || fence.key != catalogSourcePageKey(p) {
 				return false
 			}
 		}
@@ -290,7 +291,7 @@ func catalogSourceChoiceKey(c repocatalog.Catalog, ref repocatalog.Reference) st
 			return ""
 		}
 	}
-	return preferenceKey(struct {
+	return cmdkernel.Key(struct {
 		Source     repocatalog.Source
 		Execution  repocatalog.ExecutionProfile
 		Connection repocatalog.ConnectionProfile

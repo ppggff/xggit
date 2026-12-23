@@ -8,6 +8,7 @@ import (
 	"sort"
 	"strings"
 	"xggit/internal/automation"
+	"xggit/internal/cmdkernel"
 	"xggit/internal/collaboration"
 )
 
@@ -178,16 +179,16 @@ func (a *App) collaborationUIState() map[string]any {
 	return out
 }
 
-func (a *App) queryCollaborationCommand(id string, raw json.RawMessage) (any, *UICommandError) {
+func (a *App) queryCollaborationCommand(id string, raw json.RawMessage) (any, *cmdkernel.Error) {
 	var r collaboration.Request
 	decoder := json.NewDecoder(bytes.NewReader(raw))
 	decoder.DisallowUnknownFields()
 	if decoder.Decode(&r) != nil {
-		return nil, &UICommandError{Code: "invalid_arguments", Message: "无效查询参数"}
+		return nil, &cmdkernel.Error{Code: "invalid_arguments", Message: "无效查询参数"}
 	}
 	s, _, err := a.collaborationOwner(r.Repository, r.Page)
 	if err != nil || a.collaboration.store == nil {
-		return nil, &UICommandError{Code: "invalid_target", Message: "仓库或协作存储不可用"}
+		return nil, &cmdkernel.Error{Code: "invalid_target", Message: "仓库或协作存储不可用"}
 	}
 	r.Repository = a.collaborationSpace(s)
 	var state collaboration.State
@@ -204,7 +205,7 @@ func (a *App) queryCollaborationCommand(id string, raw json.RawMessage) (any, *U
 	}
 	value, err := collaborationQuery(state, id, r)
 	if err != nil {
-		return nil, &UICommandError{Code: "not_found", Message: err.Error()}
+		return nil, &cmdkernel.Error{Code: "not_found", Message: err.Error()}
 	}
 	return value, nil
 }

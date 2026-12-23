@@ -4,6 +4,7 @@ import (
 	"github.com/egoist/mygo/ui"
 	"reflect"
 	"testing"
+	"xggit/internal/cmdkernel"
 	"xggit/internal/settingsui"
 	"xggit/internal/settingsview"
 	"xggit/internal/viewstate"
@@ -14,14 +15,14 @@ func TestSettingsNumberDefaultOwnershipAndPaintDoesNotPublish(t *testing.T) {
 	auxiliaryRun(t, a, "settings.open", uiCommandArgs{})
 	before := a.settingsNumbers()
 	roots := len(a.commands.order)
-	prefs := preferenceKey(a.prefs)
+	prefs := cmdkernel.Key(a.prefs)
 	token := a.settingsFormState().Token
 	if len(before) != 5 {
 		t.Fatal("opener omitted default drafts", before)
 	}
 	tt := ui.NewTester(func(c *ui.Context) { renderSettingsNumberFixture(t, c, a, "fontSize") }, 520, 350)
 	tt.Frame()
-	if !reflect.DeepEqual(before, a.settingsNumbers()) || len(a.commands.order) != roots || preferenceKey(a.prefs) != prefs || a.settingsFormState().Token != token {
+	if !reflect.DeepEqual(before, a.settingsNumbers()) || len(a.commands.order) != roots || cmdkernel.Key(a.prefs) != prefs || a.settingsFormState().Token != token {
 		t.Fatal("paint initialized business state or published a command")
 	}
 }

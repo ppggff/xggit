@@ -1,6 +1,8 @@
 // Explicit workspace v2 conversions keep runtime/SDK fields out of the wire schema.
 package app
 
+import "xggit/internal/cmdkernel"
+
 import "xggit/internal/stdreader"
 
 import "slices"
@@ -286,10 +288,10 @@ func encodeAppSavedUndo(v savedUndo) workspacesnapshot.AppSavedUndo {
 	var out workspacesnapshot.AppSavedUndo
 	out.Group = snapshotPointer(v.Group, func(v0 undoGroup) workspacesnapshot.AppUndoGroup { return encodeAppUndoGroup(v0) })
 	out.ID = v.ID
-	out.Origin = snapshotPointer(v.Origin, func(v0 undoReceiptReference) workspacesnapshot.AppUndoReceiptReference {
+	out.Origin = snapshotPointer(v.Origin, func(v0 cmdkernel.UndoReceiptReference) workspacesnapshot.AppUndoReceiptReference {
 		return encodeAppUndoReceiptReference(v0)
 	})
-	out.Latest = snapshotPointer(v.Latest, func(v0 undoReceiptReference) workspacesnapshot.AppUndoReceiptReference {
+	out.Latest = snapshotPointer(v.Latest, func(v0 cmdkernel.UndoReceiptReference) workspacesnapshot.AppUndoReceiptReference {
 		return encodeAppUndoReceiptReference(v0)
 	})
 	out.Kind = v.Kind
@@ -308,10 +310,10 @@ func decodeAppSavedUndo(v workspacesnapshot.AppSavedUndo) savedUndo {
 	var out savedUndo
 	out.Group = snapshotPointer(v.Group, func(v0 workspacesnapshot.AppUndoGroup) undoGroup { return decodeAppUndoGroup(v0) })
 	out.ID = v.ID
-	out.Origin = snapshotPointer(v.Origin, func(v0 workspacesnapshot.AppUndoReceiptReference) undoReceiptReference {
+	out.Origin = snapshotPointer(v.Origin, func(v0 workspacesnapshot.AppUndoReceiptReference) cmdkernel.UndoReceiptReference {
 		return decodeAppUndoReceiptReference(v0)
 	})
-	out.Latest = snapshotPointer(v.Latest, func(v0 workspacesnapshot.AppUndoReceiptReference) undoReceiptReference {
+	out.Latest = snapshotPointer(v.Latest, func(v0 workspacesnapshot.AppUndoReceiptReference) cmdkernel.UndoReceiptReference {
 		return decodeAppUndoReceiptReference(v0)
 	})
 	out.Kind = v.Kind
@@ -501,7 +503,7 @@ func encodeAppUISequenceRun(v UISequenceRun) workspacesnapshot.AppUISequenceRun 
 	out.HasEffects = v.HasEffects
 	out.Completed = v.Completed
 	out.Total = v.Total
-	out.Error = snapshotPointer(v.Error, func(v0 UICommandError) workspacesnapshot.AppUICommandError { return encodeAppUICommandError(v0) })
+	out.Error = snapshotPointer(v.Error, func(v0 cmdkernel.Error) workspacesnapshot.AppUICommandError { return encodeAppUICommandError(v0) })
 	out.Definitions = snapshotMap(v.Definitions, func(v0 uint64) uint64 { return v0 })
 	out.Steps = snapshotSlice(v.Steps, func(v0 UISequenceStep) workspacesnapshot.AppUISequenceStep { return encodeAppUISequenceStep(v0) })
 	return out
@@ -523,7 +525,7 @@ func decodeAppUISequenceRun(v workspacesnapshot.AppUISequenceRun) UISequenceRun 
 	out.HasEffects = v.HasEffects
 	out.Completed = v.Completed
 	out.Total = v.Total
-	out.Error = snapshotPointer(v.Error, func(v0 workspacesnapshot.AppUICommandError) UICommandError { return decodeAppUICommandError(v0) })
+	out.Error = snapshotPointer(v.Error, func(v0 workspacesnapshot.AppUICommandError) cmdkernel.Error { return decodeAppUICommandError(v0) })
 	out.Definitions = snapshotMap(v.Definitions, func(v0 uint64) uint64 { return v0 })
 	out.Steps = snapshotSlice(v.Steps, func(v0 workspacesnapshot.AppUISequenceStep) UISequenceStep { return decodeAppUISequenceStep(v0) })
 	return out
@@ -871,7 +873,7 @@ func decodeAppUndoGroup(v workspacesnapshot.AppUndoGroup) undoGroup {
 	out.Count = v.Count
 	return out
 }
-func encodeAppUndoReceiptReference(v undoReceiptReference) workspacesnapshot.AppUndoReceiptReference {
+func encodeAppUndoReceiptReference(v cmdkernel.UndoReceiptReference) workspacesnapshot.AppUndoReceiptReference {
 	var out workspacesnapshot.AppUndoReceiptReference
 	out.Version = v.Version
 	out.OperationID = v.OperationID
@@ -883,8 +885,8 @@ func encodeAppUndoReceiptReference(v undoReceiptReference) workspacesnapshot.App
 	out.PayloadKey = v.PayloadKey
 	return out
 }
-func decodeAppUndoReceiptReference(v workspacesnapshot.AppUndoReceiptReference) undoReceiptReference {
-	var out undoReceiptReference
+func decodeAppUndoReceiptReference(v workspacesnapshot.AppUndoReceiptReference) cmdkernel.UndoReceiptReference {
+	var out cmdkernel.UndoReceiptReference
 	out.Version = v.Version
 	out.OperationID = v.OperationID
 	out.ExecutionID = v.ExecutionID
@@ -1205,14 +1207,14 @@ func decodeAppDefinitionDraft(v workspacesnapshot.AppDefinitionDraft) definition
 	})
 	return out
 }
-func encodeAppUICommandError(v UICommandError) workspacesnapshot.AppUICommandError {
+func encodeAppUICommandError(v cmdkernel.Error) workspacesnapshot.AppUICommandError {
 	var out workspacesnapshot.AppUICommandError
 	out.Code = v.Code
 	out.Message = v.Message
 	return out
 }
-func decodeAppUICommandError(v workspacesnapshot.AppUICommandError) UICommandError {
-	var out UICommandError
+func decodeAppUICommandError(v workspacesnapshot.AppUICommandError) cmdkernel.Error {
+	var out cmdkernel.Error
 	out.Code = v.Code
 	out.Message = v.Message
 	return out
@@ -1226,7 +1228,7 @@ func encodeAppUISequenceStep(v UISequenceStep) workspacesnapshot.AppUISequenceSt
 	out.Status = v.Status
 	out.Revision = v.Revision
 	out.Effect = v.Effect
-	out.Error = snapshotPointer(v.Error, func(v0 UICommandError) workspacesnapshot.AppUICommandError { return encodeAppUICommandError(v0) })
+	out.Error = snapshotPointer(v.Error, func(v0 cmdkernel.Error) workspacesnapshot.AppUICommandError { return encodeAppUICommandError(v0) })
 	out.Outputs = snapshotMap(v.Outputs, func(v0 string) string { return v0 })
 	return out
 }
@@ -1239,7 +1241,7 @@ func decodeAppUISequenceStep(v workspacesnapshot.AppUISequenceStep) UISequenceSt
 	out.Status = v.Status
 	out.Revision = v.Revision
 	out.Effect = v.Effect
-	out.Error = snapshotPointer(v.Error, func(v0 workspacesnapshot.AppUICommandError) UICommandError { return decodeAppUICommandError(v0) })
+	out.Error = snapshotPointer(v.Error, func(v0 workspacesnapshot.AppUICommandError) cmdkernel.Error { return decodeAppUICommandError(v0) })
 	out.Outputs = snapshotMap(v.Outputs, func(v0 string) string { return v0 })
 	return out
 }
@@ -1457,14 +1459,14 @@ func decodeDiagnosticConfig(v workspacesnapshot.DiagnosticConfig) diagnostic.Con
 	out.OutputKiB = v.OutputKiB
 	return out
 }
-func encodeAppUIStateToken(v UIStateToken) workspacesnapshot.AppUIStateToken {
+func encodeAppUIStateToken(v cmdkernel.StateToken) workspacesnapshot.AppUIStateToken {
 	var out workspacesnapshot.AppUIStateToken
 	out.Run = v.Run
 	out.Revision = v.Revision
 	return out
 }
-func decodeAppUIStateToken(v workspacesnapshot.AppUIStateToken) UIStateToken {
-	var out UIStateToken
+func decodeAppUIStateToken(v workspacesnapshot.AppUIStateToken) cmdkernel.StateToken {
+	var out cmdkernel.StateToken
 	out.Run = v.Run
 	out.Revision = v.Revision
 	return out

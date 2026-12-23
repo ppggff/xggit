@@ -8,6 +8,7 @@ import (
 
 	"github.com/egoist/mygo/ui"
 	"xggit/internal/automation"
+	"xggit/internal/cmdkernel"
 )
 
 // Exercise the local protocol on the same owner queue as the UI. Never wait
@@ -117,7 +118,7 @@ func (f queryFixture) open(t *testing.T, uri, token, command string) {
 func queryCheckpoint(p *page) string {
 	v := capturePage(p)
 	slices.Sort(v.OpenDirs)
-	return preferenceKey(v)
+	return cmdkernel.Key(v)
 }
 
 func TestCommandQueryHistorySelection(t *testing.T) {

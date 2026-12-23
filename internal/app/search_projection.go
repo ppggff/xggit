@@ -4,13 +4,14 @@ import (
 	"fmt"
 	"github.com/egoist/mygo/ui"
 	"strings"
+	"xggit/internal/cmdkernel"
 	"xggit/internal/searchview"
 )
 
 type searchFrame struct {
 	owner                  *session
 	page                   *page
-	guard                  commandKernelGuard
+	guard                  cmdkernel.Guard
 	scene, document, token string
 	locale                 string
 	model                  searchview.Snapshot
@@ -21,10 +22,10 @@ func (a *App) searchScene(s *session, p *page) string {
 	return a.pageMountScene("search", s, p)
 }
 func (a *App) searchFrameToken(s *session, p *page) string {
-	return preferenceKey([]any{a.searchScene(s, p), resultProjectionToken(p), resultSelectionToken(p), p.searchReadingVersion, a.tabLayouts[p.kind].revision, p.draft.Text(), p.draft.Regexp(), p.historyJob.seq, p.historyJob.busy, p.historyJob.err, p.failedQuery, p.searchRecords, a.exportJob.seq, a.exportJob.busy, p.fileJob.seq, p.fileJob.busy, p.fileJob.err, a.prefs.Searches[recordKey(p.repo)], p.loadingSnapshot, a.prefs.SearchContextWrap})
+	return cmdkernel.Key([]any{a.searchScene(s, p), resultProjectionToken(p), resultSelectionToken(p), p.searchReadingVersion, a.tabLayouts[p.kind].revision, p.draft.Text(), p.draft.Regexp(), p.historyJob.seq, p.historyJob.busy, p.historyJob.err, p.failedQuery, p.searchRecords, a.exportJob.seq, a.exportJob.busy, p.fileJob.seq, p.fileJob.busy, p.fileJob.err, a.prefs.Searches[recordKey(p.repo)], p.loadingSnapshot, a.prefs.SearchContextWrap})
 }
 func (a *App) searchFrameValid(f searchFrame) bool {
-	return !a.closing && f.owner != nil && f.page != nil && a.current() == f.owner && f.owner.current() == f.page && f.guard.matches(a.liveOpenPageGuard(f.owner, f.page)) && f.document == resultProjectionToken(f.page)
+	return !a.closing && f.owner != nil && f.page != nil && a.current() == f.owner && f.owner.current() == f.page && f.guard.Matches(a.liveOpenPageGuard(f.owner, f.page)) && f.document == resultProjectionToken(f.page)
 }
 func (f *searchFrame) control(label, icon, id string, args uiCommandArgs, disabled, selected bool) searchview.Control {
 	if definition, ok := findCommand(id); ok {
@@ -38,7 +39,7 @@ func (f *searchFrame) control(label, icon, id string, args uiCommandArgs, disabl
 		}
 	}
 	request := UICommandRequest{Version: UICommandSchema, ID: id, Arguments: commandArguments(args), Source: "button"}
-	key := id + ":" + preferenceKey(request.Arguments)
+	key := id + ":" + cmdkernel.Key(request.Arguments)
 	f.requests[key] = request
 	return searchview.Control{Key: key, Label: label, Tooltip: label, Icon: icon, Disabled: disabled, Selected: selected}
 }
@@ -205,7 +206,7 @@ func (a *App) projectSearch(c *ui.Context, s *session, p *page) searchFrame {
 		}
 	}
 	v.ClearRecords = f.control(fmt.Sprintf("%s (%d)", text("清除未收藏记录"), recent), "", "search.record.manage", uiCommandArgs{Mode: "clear-recent"}, !v.CanClearRecords, false)
-	v.ClearRecords.Scope = preferenceKey(a.prefs.Searches[recordKey(p.repo)])
+	v.ClearRecords.Scope = cmdkernel.Key(a.prefs.Searches[recordKey(p.repo)])
 	bg, fg := searchThemeColors(c.Theme().Dark)
 	style := searchview.Style{WrapContext: a.prefs.SearchContextWrap, HashLength: hashLength(a.prefs.HashLength), ContextFont: a.prefs.Font, ContextFontSize: a.prefs.FontSize, InputDecorated: widgetDecorated(c, "input.border", a), InputBorder: paletteWidget(c, "input.border", a), MatchBackground: a.themeColor("search.match.background", bg), MatchText: a.themeColor("search.match.text", fg)}
 	reading := searchview.Reading{Version: p.searchReadingVersion, LayoutVersion: a.tabLayouts[p.kind].revision, Position: p.searchPosition, ContextX: p.searchContextX, ContextY: p.searchContextY, Split: a.layoutSize("search-results", p)}

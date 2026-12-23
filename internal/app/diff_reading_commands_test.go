@@ -10,13 +10,14 @@ import (
 
 	"github.com/egoist/mygo/ui/editor"
 
+	"xggit/internal/cmdkernel"
 	"xggit/internal/workspacenav"
 )
 
 func TestDiffReadingPublishesActualTargetAndDetachedFacts(t *testing.T) {
 	a, p := dynamicFixture(t, editor.DiffUnified)
 	p.currentPath, p.sourceRev = "sample.txt", "fixed-revision"
-	prefsBefore := preferenceKey(a.prefs)
+	prefsBefore := cmdkernel.Key(a.prefs)
 	projection := a.diffUIState(p)
 	region := projection.Regions[0]
 	r := a.invokeDiffReading(p, "diff.expand", "test", uiCommandArgs{Region: strconv.Itoa(region.Start), Direction: "up", Edge: "above"})
@@ -25,10 +26,10 @@ func TestDiffReadingPublishesActualTargetAndDetachedFacts(t *testing.T) {
 		t.Fatal("missing actual diff execution", r)
 	}
 	after := facts[0].After.Presentation
-	if after.Path != p.currentPath || after.Revision != p.sourceRev || after.TextKey != preferenceKey(diffReadingState(p)) || bodyDiffViewForTest(t, a, p).Regions[0].HiddenLines != region.HiddenLines-20 {
+	if after.Path != p.currentPath || after.Revision != p.sourceRev || after.TextKey != cmdkernel.Key(diffReadingState(p)) || bodyDiffViewForTest(t, a, p).Regions[0].HiddenLines != region.HiddenLines-20 {
 		t.Fatal("receipt differs from applied expansion", after, p.fileBodyReadingValue().Diff)
 	}
-	if projection.ProjectionToken == a.diffUIState(p).ProjectionToken || projection.Regions[0] != region || preferenceKey(a.prefs) != prefsBefore {
+	if projection.ProjectionToken == a.diffUIState(p).ProjectionToken || projection.Regions[0] != region || cmdkernel.Key(a.prefs) != prefsBefore {
 		t.Fatal("projection mutated or page operation saved global preferences")
 	}
 	after.Value = "corrupted returned result"
@@ -88,12 +89,12 @@ func TestDiffReadingPreparedExecutionCannotWriteAfterInvalidation(t *testing.T) 
 			case "closed-page":
 				a.current().pages = workspacenav.Tabs[*page]{}
 			case "canceled":
-				e.kernel.cancel("canceled", "test cancellation")
+				e.kernel.Cancel("canceled", "test cancellation")
 			case "shutdown":
 				a.closing = true
 			}
 			before := diffReadingState(p)
-			if err := a.applyDiffReading(v); err == nil || len(e.kernel.snapshot().Receipts) != 0 || !reflect.DeepEqual(before, diffReadingState(p)) {
+			if err := a.applyDiffReading(v); err == nil || len(e.kernel.Snapshot().Receipts) != 0 || !reflect.DeepEqual(before, diffReadingState(p)) {
 				t.Fatal("invalidated execution published", scenario, err)
 			}
 		})

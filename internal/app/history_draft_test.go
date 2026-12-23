@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"xggit/internal/cmdkernel"
 	"xggit/internal/gitread"
 	"xggit/internal/historyread"
 )
@@ -596,7 +597,7 @@ func TestUndoReceiptDescribesTheList(t *testing.T) {
 			if len(facts) != 1 || facts[0].Before.Undo == nil || facts[0].Before.Undo.Kind != kind {
 				t.Fatal(facts)
 			}
-			want := preferenceKey(applied)
+			want := cmdkernel.Key(applied)
 			if kind == "scope" {
 				want = referenceScopeValue(applied.Included, applied.Hidden, applied.ReferenceMode).Key
 			}

@@ -12,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	"xggit/internal/cmdkernel"
 	"xggit/internal/diagnostic"
 )
 
@@ -90,7 +91,7 @@ func TestDiagnosticMaintenanceAllCommitsRealEffectsAndKeepsOtherState(t *testing
 		t.Fatal(got.Status, got.Error, got.Data)
 	}
 	facts := presentationFacts(got, "log.file.removed")
-	if len(facts) != result.Files || len(presentationFacts(got, "log.snapshot.loaded")) != 1 || got.Target.Owner != (commandKernelOwner{}) {
+	if len(facts) != result.Files || len(presentationFacts(got, "log.snapshot.loaded")) != 1 || got.Target.Owner != (cmdkernel.Owner{}) {
 		t.Fatal("missing actual file/snapshot facts")
 	}
 	for _, fact := range facts {

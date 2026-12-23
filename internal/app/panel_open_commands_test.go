@@ -7,6 +7,7 @@ import (
 	"reflect"
 	"testing"
 
+	"xggit/internal/cmdkernel"
 	"xggit/internal/selfupdate"
 )
 
@@ -152,11 +153,11 @@ func TestPanelPreparedOpenRejectsChangedDraftSourceCancelAndShutdown(t *testing.
 		case "source":
 			s.commandEpoch++
 		case "cancel":
-			e.kernel.cancel("canceled", "test")
+			e.kernel.Cancel("canceled", "test")
 		case "shutdown":
 			a.closing = true
 		}
-		if err := a.applyAuxiliary(e); err == nil || len(e.kernel.snapshot().Receipts) != 0 || a.settings {
+		if err := a.applyAuxiliary(e); err == nil || len(e.kernel.Snapshot().Receipts) != 0 || a.settings {
 			t.Fatal("invalidated opener published", scenario, err)
 		}
 	}
@@ -218,8 +219,8 @@ func TestPanelDiagnosticTransitionsKeepRootAndCancelOwnedReads(t *testing.T) {
 			t.Fatal("terminal kept prepared owners and drafts")
 		}
 		late := 0
-		a.completeTask(&a.diagnostic.job, 3, func() { late++ }, nil, discardCanceledRead)
-		a.completeTask(&a.diagnostic.liveJob, 4, func() { late++ }, nil, discardCanceledRead)
+		a.completeTask(&a.diagnostic.job, 3, func() { late++ }, nil, cmdkernel.DiscardCanceledRead)
+		a.completeTask(&a.diagnostic.liveJob, 4, func() { late++ }, nil, cmdkernel.DiscardCanceledRead)
 		if late != 0 {
 			t.Fatal("dismissed diagnostic generation accepted late result")
 		}
@@ -250,14 +251,14 @@ func TestPanelCancellationDoesNotReachReplacementGeneration(t *testing.T) {
 	a.commands.active = e
 	// Publication observers may mount another generation before cancellation is
 	// consumed. The old request must not cancel that replacement job.
-	e.kernel.afterCommit = func() { a.catalog.job = job{busy: true, seq: 8, cancel: func() { newCanceled++ }} }
+	e.kernel.AfterCommit = func() { a.catalog.job = job{busy: true, seq: 8, cancel: func() { newCanceled++ }} }
 	if err := a.applyAuxiliary(e); err != nil {
 		t.Fatal(err)
 	}
 	if oldCanceled != 0 || newCanceled != 0 || a.catalog.job.seq != 8 || !a.catalog.job.busy {
 		t.Fatal("cancellation reached replacement task")
 	}
-	facts := e.kernel.snapshot().Receipts[0].Effects
+	facts := e.kernel.Snapshot().Receipts[0].Effects
 	found := false
 	for _, f := range facts {
 		if f.Kind == "panel.task.cancel.requested" {
@@ -267,7 +268,7 @@ func TestPanelCancellationDoesNotReachReplacementGeneration(t *testing.T) {
 	if !found {
 		t.Fatal("missing fixed cancellation request")
 	}
-	e.kernel.finishBody(nil)
+	e.kernel.FinishBody(nil)
 }
 
 func TestPanelSnapshotInstallationPreservesDraftsWithoutOpeningCommands(t *testing.T) {

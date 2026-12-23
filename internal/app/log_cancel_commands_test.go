@@ -89,14 +89,14 @@ func TestDiagnosticCancelRejectsOldPairedGenerationAndMissingContract(t *testing
 					t.Fatal("old button canceled newer pair", result.Status, result.Error)
 				}
 			} else {
-				if err := a.applyTaskCancel(e); err == nil || len(e.kernel.result.Receipts) != 0 {
+				if err := a.applyTaskCancel(e); err == nil || len(e.kernel.Result.Receipts) != 0 {
 					t.Fatal("prepared plan canceled replacement")
 				}
 			}
 			if !a.diagnostic.job.busy || !a.diagnostic.liveJob.busy || a.diagnostic.liveJob.seq != 10 || a.diagnostic.lifetime == nil {
 				t.Fatal("stale cancellation touched live tasks")
 			}
-			e.kernel.cancel("fixture_done", "done")
+			e.kernel.Cancel("fixture_done", "done")
 		})
 	}
 	a := diagnosticCommandFixture(t)

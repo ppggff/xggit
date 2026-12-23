@@ -35,8 +35,8 @@ func TestDiagnosticClipboardUsesActualFrozenContentAndReleasesPayload(t *testing
 	if err = a.applyClipboard(e); err != nil {
 		t.Fatal(err)
 	}
-	e.kernel.finishBody(nil)
-	if tt.Clipboard() != want || prepared.text != "" || len(e.kernel.result.Receipts) != 1 || e.kernel.result.Receipts[0].Effects[0].Kind != "clipboard.written" || e.kernel.result.Receipts[0].Effects[0].After.Clipboard.Bytes != len(want) || e.kernel.result.Receipts[0].Effects[0].After.Clipboard.Key != clipboardKey(want) {
+	e.kernel.FinishBody(nil)
+	if tt.Clipboard() != want || prepared.text != "" || len(e.kernel.Result.Receipts) != 1 || e.kernel.Result.Receipts[0].Effects[0].Kind != "clipboard.written" || e.kernel.Result.Receipts[0].Effects[0].After.Clipboard.Bytes != len(want) || e.kernel.Result.Receipts[0].Effects[0].After.Clipboard.Key != clipboardKey(want) {
 		t.Fatal("copy used live mutable body or retained payload")
 	}
 	before := tt.Clipboard()

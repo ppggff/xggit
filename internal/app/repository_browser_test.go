@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/egoist/mygo/ui"
+	"xggit/internal/cmdkernel"
 	"xggit/internal/gitread"
 	"xggit/internal/repocatalog"
 )
@@ -178,7 +179,7 @@ func TestRepositoryBrowserFillsOnlyTheOriginalCatalogDraft(t *testing.T) {
 	installCatalogPanelFixture(t, a)
 	catalogRun(t, a, "catalog.select", map[string]any{"repository": "new"})
 	catalogRun(t, a, "catalog.draft", map[string]any{"repository": "new", "name": "Unsubmitted name"})
-	storeBefore := preferenceKey(a.catalog.store.Snapshot())
+	storeBefore := cmdkernel.Key(a.catalog.store.Snapshot())
 	run := func(mode string, args uiCommandArgs) UICommandResult {
 		t.Helper()
 		args.Mode = mode
@@ -217,7 +218,7 @@ func TestRepositoryBrowserFillsOnlyTheOriginalCatalogDraft(t *testing.T) {
 	if draft.Kind != "ssh-git" || draft.Connection != "remote" || draft.Host != "host-a" || filepath.Base(draft.Path) != "repository" || draft.Name != "Unsubmitted name" {
 		t.Fatal("selected SSH source was not returned with its path", draft)
 	}
-	if preferenceKey(a.catalog.store.Snapshot()) != storeBefore || a.sessions.Len() != 0 {
+	if cmdkernel.Key(a.catalog.store.Snapshot()) != storeBefore || a.sessions.Len() != 0 {
 		t.Fatal("the chooser saved or opened a repository")
 	}
 	run("catalog", uiCommandArgs{Repository: "new"})

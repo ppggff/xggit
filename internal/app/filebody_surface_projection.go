@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/egoist/mygo/ui"
+	"xggit/internal/cmdkernel"
 	"xggit/internal/filebodyview"
 	"xggit/internal/gitread"
 )
@@ -27,7 +28,7 @@ func (f *fileBodyFrame) item(label, id string, args uiCommandArgs, disabled, che
 		}
 	}
 	request := UICommandRequest{Version: UICommandSchema, ID: id, Arguments: commandArguments(args), Source: "menu"}
-	key := id + ":" + preferenceKey(request.Arguments)
+	key := id + ":" + cmdkernel.Key(request.Arguments)
 	if !disabled {
 		f.requests[key] = request
 	}

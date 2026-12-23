@@ -96,7 +96,7 @@ func (a *App) selectedHistoryTab(s *session, p *page) {
 	a.history(s, q, false)
 }
 func (a *App) stepHistory(e *uiCommandExecution, s *session, p *page, delta int) error {
-	if e == nil || e.kernel == nil || e.lifecycle == nil || e.lifecycle.route != "search.navigate" || e.lifecycle.owner != s || e.lifecycle.origin != p || a.commands.active != e || !a.taskOwnerAllowed(e, a.commands.activeTask) || !e.lifecycle.originGuard.matches(a.liveOpenPageGuard(s, p)) {
+	if e == nil || e.kernel == nil || e.lifecycle == nil || e.lifecycle.route != "search.navigate" || e.lifecycle.owner != s || e.lifecycle.origin != p || a.commands.active != e || !a.taskOwnerAllowed(e, a.commands.activeTask) || !e.lifecycle.originGuard.Matches(a.liveOpenPageGuard(s, p)) {
 		return fmt.Errorf("历史导航缺少原执行目标")
 	}
 	if len(p.graph.Rows) == 0 {

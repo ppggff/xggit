@@ -8,13 +8,14 @@ import (
 	"testing"
 
 	"github.com/egoist/mygo/ui"
+	"xggit/internal/cmdkernel"
 	"xggit/internal/gitread"
 	"xggit/internal/searchview"
 	"xggit/internal/workspacenav"
 )
 
-func resultFacts(r UICommandResult, kind string) []commandKernelEffect {
-	var out []commandKernelEffect
+func resultFacts(r UICommandResult, kind string) []cmdkernel.Effect {
+	var out []cmdkernel.Effect
 	for _, rec := range r.Receipts {
 		for _, f := range rec.Effects {
 			if f.Kind == kind {

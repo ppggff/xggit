@@ -4,6 +4,7 @@ import (
 	"github.com/egoist/mygo/ui"
 	"reflect"
 	"testing"
+	"xggit/internal/cmdkernel"
 	"xggit/internal/navigationcommand"
 	"xggit/internal/navigationui"
 	"xggit/internal/navigationview"
@@ -107,7 +108,7 @@ func TestNavigationFrozenMenuCannotRetargetLaterReferenceOrPage(t *testing.T) {
 				a.prefs.GitExecutable = "missing-new-executor"
 			}
 			roots := len(a.commands.order)
-			before := preferenceKey(a.prefs.Stars)
+			before := cmdkernel.Key(a.prefs.Stars)
 			if err := tt.ChooseMenuItem("收藏 / 取消收藏"); err != nil {
 				t.Fatal(err)
 			}
@@ -115,7 +116,7 @@ func TestNavigationFrozenMenuCannotRetargetLaterReferenceOrPage(t *testing.T) {
 				if len(a.commands.order) != roots+1 || !a.isStarred(s, row) {
 					t.Fatal("real menu did not publish favorite")
 				}
-			} else if a.navigationMenuValid(frame.plan) || len(a.commands.order) != roots || preferenceKey(a.prefs.Stars) != before {
+			} else if a.navigationMenuValid(frame.plan) || len(a.commands.order) != roots || cmdkernel.Key(a.prefs.Stars) != before {
 				t.Fatal("old native menu retargeted current state")
 			}
 		})

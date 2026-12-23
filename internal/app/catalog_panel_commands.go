@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"xggit/internal/catalogstate"
+	"xggit/internal/cmdkernel"
 	"xggit/internal/repocatalog"
 )
 
@@ -16,7 +17,7 @@ type catalogPanelIntent struct {
 	drafts                map[string]*catalogDraft
 	profiles              map[string]*profileDraft
 	renames               []catalogInputRename
-	beforeFact, afterFact commandKernelAuxiliary
+	beforeFact, afterFact cmdkernel.Auxiliary
 	storeBefore           repocatalog.Catalog
 	sort                  string
 	persistSort, stopJob  bool
@@ -57,7 +58,7 @@ func (a *App) catalogPanelKey() string {
 	if a.catalog.store != nil {
 		revision = a.catalog.store.Snapshot().Revision
 	}
-	return preferenceKey(struct {
+	return cmdkernel.Key(struct {
 		Run             string
 		State           catalogstate.State
 		Drafts          map[string]*catalogDraft
@@ -86,8 +87,8 @@ func cloneProfileDrafts(in map[string]*profileDraft) map[string]*profileDraft {
 	}
 	return out
 }
-func catalogPanelFact(state catalogstate.State, drafts map[string]*catalogDraft, profiles map[string]*profileDraft, epoch uint64) commandKernelAuxiliary {
-	return commandKernelAuxiliary{Panel: "catalog", Visible: state.Open, Category: state.Section, Selected: state.Selected, ProfileSelected: state.ProfileSelected, Mode: state.Mode, Session: epoch, Count: len(drafts) + len(profiles), Key: preferenceKey(struct {
+func catalogPanelFact(state catalogstate.State, drafts map[string]*catalogDraft, profiles map[string]*profileDraft, epoch uint64) cmdkernel.Auxiliary {
+	return cmdkernel.Auxiliary{Panel: "catalog", Visible: state.Open, Category: state.Section, Selected: state.Selected, ProfileSelected: state.ProfileSelected, Mode: state.Mode, Session: epoch, Count: len(drafts) + len(profiles), Key: cmdkernel.Key(struct {
 		State    catalogstate.State
 		Drafts   map[string]*catalogDraft
 		Profiles map[string]*profileDraft
@@ -187,7 +188,7 @@ func (a *App) resolveCatalogPanel(id string, args uiCommandArgs) (*auxiliaryInte
 		after.Session = v.epoch
 	}
 	v.beforeFact, v.afterFact = before, after
-	out := &auxiliaryIntent{catalogPanel: v, before: commandKernelTarget{Auxiliary: &v.beforeFact}, after: commandKernelTarget{Auxiliary: &v.afterFact}}
+	out := &auxiliaryIntent{catalogPanel: v, before: cmdkernel.Target{Auxiliary: &v.beforeFact}, after: cmdkernel.Target{Auxiliary: &v.afterFact}}
 	if args.Sort != "" {
 		before := catalogExecutionFact(c)
 		after := before
@@ -205,7 +206,7 @@ func (a *App) applyCatalogPanel(e *uiCommandExecution, v *catalogPanelIntent) er
 	if a.closing || a.catalogPanelKey() != v.key || a.catalog.job.seq != v.jobGeneration {
 		return fmt.Errorf("仓库管理状态已变化，请重新查询")
 	}
-	effects := []commandKernelEffect{}
+	effects := []cmdkernel.Effect{}
 	if v.persistSort {
 		if a.catalog.store == nil {
 			return fmt.Errorf("仓库目录不可用")
@@ -214,7 +215,7 @@ func (a *App) applyCatalogPanel(e *uiCommandExecution, v *catalogPanelIntent) er
 			return err
 		}
 		b, z := catalogExecutionFact(v.storeBefore), catalogExecutionFact(a.catalog.store.Snapshot())
-		effects = append(effects, commandKernelEffect{Kind: "catalog.sorted", Before: commandKernelTarget{Catalog: &b}, After: commandKernelTarget{Catalog: &z}})
+		effects = append(effects, cmdkernel.Effect{Kind: "catalog.sorted", Before: cmdkernel.Target{Catalog: &b}, After: cmdkernel.Target{Catalog: &z}})
 	}
 	focusCatalog := v.id == "catalog.open" && v.after.Open && a.managementSection != "catalog"
 	if v.beforeFact != v.afterFact || focusCatalog {
@@ -227,16 +228,16 @@ func (a *App) applyCatalogPanel(e *uiCommandExecution, v *catalogPanelIntent) er
 				kind = "panel.opened"
 			}
 		}
-		effects = append(effects, commandKernelEffect{Kind: kind, Before: commandKernelTarget{Auxiliary: &v.beforeFact}, After: commandKernelTarget{Auxiliary: &after}})
+		effects = append(effects, cmdkernel.Effect{Kind: kind, Before: cmdkernel.Target{Auxiliary: &v.beforeFact}, After: cmdkernel.Target{Auxiliary: &after}})
 	}
 	if v.stopJob {
-		before := commandKernelJob{Name: "catalog", Generation: v.jobGeneration}
+		before := cmdkernel.Job{Name: "catalog", Generation: v.jobGeneration}
 		after := before
 		after.Requested = true
-		effects = append(effects, commandKernelEffect{Kind: "task.cancel.requested", Before: commandKernelTarget{Task: &before}, After: commandKernelTarget{Task: &after}})
+		effects = append(effects, cmdkernel.Effect{Kind: "task.cancel.requested", Before: cmdkernel.Target{Task: &before}, After: cmdkernel.Target{Task: &after}})
 	}
 	if len(effects) > 0 {
-		if err := e.kernel.commitGuard(commandKernelGuard{}, commandKernelGuard{}, effects, func() UIStateToken {
+		if err := e.kernel.CommitGuard(cmdkernel.Guard{}, cmdkernel.Guard{}, effects, func() cmdkernel.StateToken {
 			a.installCatalogPanelPlan(v)
 			if focusCatalog {
 				a.managementSection = "catalog"

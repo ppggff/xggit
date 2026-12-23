@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"testing"
+	"xggit/internal/cmdkernel"
 	"xggit/internal/themeui"
 	"xggit/internal/themeview"
 )
@@ -29,7 +30,7 @@ func TestThemeUIActualSaveAndFailureKeepDraftAndAppliedSeparate(t *testing.T) {
 			tt.Key(ui.Cmd, ui.KeyA)
 			tt.Type("#123456")
 			role := a.themeEditor.Role
-			before := preferenceKey(a.prefs)
+			before := cmdkernel.Key(a.prefs)
 			if failure {
 				if err := os.MkdirAll(prefPath(), 0700); err != nil {
 					t.Fatal(err)
@@ -40,7 +41,7 @@ func TestThemeUIActualSaveAndFailureKeepDraftAndAppliedSeparate(t *testing.T) {
 			}
 			r, _ := a.UICommandResult(a.commands.order[len(a.commands.order)-1])
 			if failure {
-				if r.Status != "failed" || !a.themeEditor.Open || preferenceKey(a.prefs) != before || a.themeEditor.Hex != "#123456" || a.themeEditorSnapshot().Error == "" || len(presentationFacts(r, "theme.state.applied")) != 0 {
+				if r.Status != "failed" || !a.themeEditor.Open || cmdkernel.Key(a.prefs) != before || a.themeEditor.Hex != "#123456" || a.themeEditorSnapshot().Error == "" || len(presentationFacts(r, "theme.state.applied")) != 0 {
 					t.Fatal("save failure changed applied theme or lost draft", r.Status, r.Error, a.error)
 				}
 			} else {

@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"fmt"
+	"xggit/internal/cmdkernel"
 	"xggit/internal/gitread"
 	"xggit/internal/historyread"
 	"xggit/internal/repocatalog"
@@ -22,7 +23,7 @@ type catalogReloadIntent struct {
 type catalogReloadTarget struct {
 	owner           *session
 	page            *page
-	guard           commandKernelGuard
+	guard           cmdkernel.Guard
 	selection       uint64
 	queryKey        string
 	generation      uint64
@@ -33,7 +34,7 @@ type catalogReloadTarget struct {
 }
 
 func (a *App) startCatalogReload(e *uiCommandExecution, v *catalogReloadIntent, binding *gitread.Binding) error {
-	if e == nil || e.kernel == nil || !e.kernel.running() || e.kernel.applying || e.lifecycle == nil || e.lifecycle.catalogReload != nil || v == nil || v.store == nil || v.sourceKey == "" || len(v.targets) == 0 || binding == nil {
+	if e == nil || e.kernel == nil || !e.kernel.Running() || e.kernel.Applying || e.lifecycle == nil || e.lifecycle.catalogReload != nil || v == nil || v.store == nil || v.sourceKey == "" || len(v.targets) == 0 || binding == nil {
 		return fmt.Errorf("缺少正式目录重载合同")
 	}
 	e.lifecycle.catalogReload, e.lifecycle.binding = v, binding
@@ -44,7 +45,7 @@ func (a *App) startCatalogReload(e *uiCommandExecution, v *catalogReloadIntent, 
 		}
 		target.generation = target.owner.workJob.seq + 1
 		location, identity := target.owner.repo.Location(), target.owner.repo.Identity()
-		a.runTask(e, a.commands.activeTask, &target.owner.workJob, location, "catalog-reload", taskResources{executor: binding.Executor(), binding: binding, sourceID: v.ref.SourceID}, discardCanceledRead, func(ctx context.Context) (func(), error) {
+		a.runTask(e, a.commands.activeTask, &target.owner.workJob, location, "catalog-reload", taskResources{executor: binding.Executor(), binding: binding, sourceID: v.ref.SourceID}, cmdkernel.DiscardCanceledRead, func(ctx context.Context) (func(), error) {
 			prepared, err := historyread.Discover(ctx, location, identity)
 			if err != nil {
 				return nil, err
@@ -60,7 +61,7 @@ func (a *App) startCatalogReload(e *uiCommandExecution, v *catalogReloadIntent, 
 }
 
 func (a *App) beginCatalogReloadReading(e *uiCommandExecution, v *catalogReloadIntent, target *catalogReloadTarget) error {
-	if e == nil || e.kernel == nil || !e.kernel.running() || e.kernel.applying || e.lifecycle == nil || e.lifecycle.catalogReload != v || !a.catalogReloadTargetValid(v, target) || !target.prepared || !target.page.restoreParked() {
+	if e == nil || e.kernel == nil || !e.kernel.Running() || e.kernel.Applying || e.lifecycle == nil || e.lifecycle.catalogReload != v || !a.catalogReloadTargetValid(v, target) || !target.prepared || !target.page.restoreParked() {
 		return fmt.Errorf("缺少已安装的目录阅读快照")
 	}
 	a.loadModules(target.owner)
@@ -77,7 +78,7 @@ func (a *App) catalogReloadTargetValid(v *catalogReloadIntent, target *catalogRe
 		return false
 	}
 	if !target.prepared {
-		return target.guard.matches(a.liveOpenPageGuard(s, p)) && target.selection == p.selected.revision && target.queryKey == preferenceKey(p.query)
+		return target.guard.Matches(a.liveOpenPageGuard(s, p)) && target.selection == p.selected.revision && target.queryKey == cmdkernel.Key(p.query)
 	}
 	return true
 }
@@ -135,7 +136,7 @@ func (a *App) installCatalogReload(e *uiCommandExecution, target *catalogReloadT
 		target.prepared = true
 		target.emptySearch = p.kind == "search" && !restoreCodeSearch(saved)
 	}) {
-		return errCommandKernelClosed
+		return cmdkernel.ErrClosed
 	}
 	return a.beginCatalogReloadReading(e, v, target)
 }
@@ -159,7 +160,7 @@ func (a *App) coordinateCatalogReload(e *uiCommandExecution) {
 		if !target.prepared || target.completed || !a.catalogReloadTargetValid(v, target) {
 			continue
 		}
-		for _, receipt := range e.kernel.result.Receipts {
+		for _, receipt := range e.kernel.Result.Receipts {
 			for _, effect := range receipt.Effects {
 				if effect.After.Lifecycle != nil && effect.After.Lifecycle.PageID == target.page.id && (effect.After.Body != nil && effect.After.Body.Status == "ready" || effect.Kind == "page.restored" && (target.emptySearch || target.page.kind == "todo")) {
 					target.ready = true
@@ -191,7 +192,7 @@ func (a *App) settleCatalogReloads(e *uiCommandExecution) {
 				finished = false
 				break
 			}
-			if task.done && task.kernel.state.Status != "ok" || !task.done && task != a.commands.activeTask {
+			if task.done && task.kernel.State.Status != "ok" || !task.done && task != a.commands.activeTask {
 				finished = false
 				break
 			}

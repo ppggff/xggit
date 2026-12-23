@@ -64,7 +64,7 @@ func TestClipboardCommandFrozenOwnerMetadataAndNoPayloadRetention(t *testing.T) 
 	if err = a.applyClipboard(e); err != nil || tt.Clipboard() != co.Message {
 		t.Fatal("retargeted", err)
 	}
-	e.kernel.finishBody(nil)
+	e.kernel.FinishBody(nil)
 	v, err = a.resolveClipboard(uiCommandArgs{Kind: "hash"})
 	if err != nil {
 		t.Fatal(err)

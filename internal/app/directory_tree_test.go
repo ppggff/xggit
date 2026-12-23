@@ -5,6 +5,7 @@ import (
 	"github.com/egoist/mygo/ui"
 	"reflect"
 	"testing"
+	"xggit/internal/cmdkernel"
 	"xggit/internal/filelist"
 	"xggit/internal/gitread"
 	"xggit/internal/workspacenav"
@@ -74,12 +75,12 @@ func TestDirectoryCacheVersionIsolationAndBound(t *testing.T) {
 	j := &p.treeJob
 	j.seq = 4
 	j.busy = true
-	a.completeTask(j, 3, func() { p.publishDirectory(one) }, nil, discardCanceledRead)
+	a.completeTask(j, 3, func() { p.publishDirectory(one) }, nil, cmdkernel.DiscardCanceledRead)
 	if p.directory != before {
 		t.Fatal("late directory installed")
 	}
 	j.stop()
-	a.completeTask(j, 4, func() { p.publishDirectory(one) }, nil, discardCanceledRead)
+	a.completeTask(j, 4, func() { p.publishDirectory(one) }, nil, cmdkernel.DiscardCanceledRead)
 	if p.directory != before {
 		t.Fatal("canceled directory installed")
 	}

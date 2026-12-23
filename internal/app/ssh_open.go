@@ -62,7 +62,7 @@ func (a *App) stopSSHDialogJobs() {
 		if !v.dialog || v.closed || v.dialogSession != a.sshDialogSession {
 			continue
 		}
-		execution.kernel.cancel("panel_closed", "SSH 对话框已关闭")
+		execution.kernel.Cancel("panel_closed", "SSH 对话框已关闭")
 		for _, ref := range a.commandJobRefs() {
 			if ref.job.busy && ref.job.command != nil && ref.job.command.execution == execution {
 				ref.job.stop()

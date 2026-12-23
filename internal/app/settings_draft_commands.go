@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"xggit/internal/avatar"
+	"xggit/internal/cmdkernel"
 	"xggit/internal/historyview"
 	"xggit/internal/settingsview"
 	"xggit/internal/updatecheck"
@@ -134,7 +135,7 @@ func (a *App) settingsFormState() UISettingsFormState {
 		SearchQuery: navigation.query, RevealedField: navigation.reveal, Typefaces: cloneInterfaceFonts(a.settingsDraft.Typefaces)}
 }
 func (a *App) settingsDraftKey(d readingPrefs, numbers map[string]*viewstate.NumberInput) string {
-	return preferenceKey(struct {
+	return cmdkernel.Key(struct {
 		Draft   readingPrefs
 		Limit   string
 		Numbers map[string]UISettingsNumberState
@@ -361,7 +362,7 @@ func (a *App) resolveSettingsFields(args settingsEditRequest, requireOpen bool) 
 	before := a.settingsFormState()
 	nextKey := a.settingsDraftKey(d, numbers)
 	v := &auxiliaryIntent{kind: "settings.draft.applied", changed: before.Key != nextKey}
-	v.before.Auxiliary = &commandKernelAuxiliary{Panel: "settings", Visible: a.settings, Key: before.Key, Fields: len(settingsDraftFields), SettingsSession: a.settingsSession}
+	v.before.Auxiliary = &cmdkernel.Auxiliary{Panel: "settings", Visible: a.settings, Key: before.Key, Fields: len(settingsDraftFields), SettingsSession: a.settingsSession}
 	x := *v.before.Auxiliary
 	x.Key = nextKey
 	v.after.Auxiliary = &x
@@ -419,7 +420,7 @@ func (a *App) resolveSettingsNavigation(args settingsEditRequest) (*auxiliaryInt
 		nextCategory, next.query, next.reveal = args.Category, "", ""
 	}
 	v := &auxiliaryIntent{kind: kind, changed: next != before || category != nextCategory}
-	v.before.Auxiliary = &commandKernelAuxiliary{Panel: "settings", Visible: a.settings, Key: category, Selected: before.reveal, SettingsSession: a.settingsSession}
+	v.before.Auxiliary = &cmdkernel.Auxiliary{Panel: "settings", Visible: a.settings, Key: category, Selected: before.reveal, SettingsSession: a.settingsSession}
 	after := *v.before.Auxiliary
 	after.Key, after.Selected = nextCategory, next.reveal
 	v.after.Auxiliary = &after

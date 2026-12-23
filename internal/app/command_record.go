@@ -2,6 +2,7 @@ package app
 
 import (
 	"encoding/json"
+	"xggit/internal/cmdkernel"
 	"xggit/internal/operation"
 )
 
@@ -42,17 +43,17 @@ func (a *App) beginCommandRecord(e *uiCommandExecution, kind, label string, owne
 			parent, root, step = call.parent, call.root, call.step
 		}
 		store.LinkCommand(id, parent, root, step, revision)
-		store.Capture(id, e.kernel.result.ExecutionID, e.result.CommandID, "dedicated")
+		store.Capture(id, e.kernel.Result.ExecutionID, e.result.CommandID, "dedicated")
 	}
-	e.kernel.onTask = func(task commandKernelTaskState) {
+	e.kernel.OnTask = func(task cmdkernel.TaskState) {
 		if record := e.recordObserver; record != nil {
 			if index, ok := record.tasks[task.ID]; ok {
 				record.store.TaskResult(record.id, index, task.Status)
 			}
 		}
 	}
-	terminal := e.kernel.onTerminal
-	e.kernel.onTerminal = func() {
+	terminal := e.kernel.OnTerminal
+	e.kernel.OnTerminal = func() {
 		a.finishCommandRecord(e)
 		if terminal != nil {
 			terminal()
@@ -78,7 +79,7 @@ func (a *App) finishCommandRecord(e *uiCommandExecution) {
 	if record == nil {
 		return
 	}
-	status := e.kernel.result.Status
+	status := e.kernel.Result.Status
 	if status == "accepted" {
 		return
 	}
@@ -100,7 +101,7 @@ func (a *App) recordCommandRepository(e *uiCommandExecution, s *session) {
 	}
 }
 
-func (a *App) retainCommandPublication(e *uiCommandExecution, receipt commandKernelReceipt, snapshot []byte) {
+func (a *App) retainCommandPublication(e *uiCommandExecution, receipt cmdkernel.Receipt, snapshot []byte) {
 	observers := []*uiCommandExecution{e}
 	if run := e.sequenceOwner; run != nil && !run.stopped {
 		for i := len(run.stack) - 1; i >= 0; i-- {
@@ -136,9 +137,9 @@ func (a *App) retainCommandPublication(e *uiCommandExecution, receipt commandKer
 
 // Bind the display snapshot to the actual publication target. The foreground
 // repository/page is not a substitute for an original background owner.
-func (a *App) commandPublicationState(e *uiCommandExecution, receipt commandKernelReceipt) []byte {
+func (a *App) commandPublicationState(e *uiCommandExecution, receipt cmdkernel.Receipt) []byte {
 	owner := e.domainOwner
-	identity := e.kernel.guard.Owner
+	identity := e.kernel.Guard.Owner
 	for _, effect := range receipt.Effects {
 		target := effect.After
 		if target.Owner.RepoIdentity != "" {
@@ -148,7 +149,7 @@ func (a *App) commandPublicationState(e *uiCommandExecution, receipt commandKern
 			identity.PageID = target.DestinationPageID
 		}
 		if value := target.Lifecycle; value != nil && value.Repository != "" {
-			identity = commandKernelOwner{SourceID: value.SourceID, RepoIdentity: value.Repository, Worktree: value.Worktree, PageID: value.PageID}
+			identity = cmdkernel.Owner{SourceID: value.SourceID, RepoIdentity: value.Repository, Worktree: value.Worktree, PageID: value.PageID}
 		}
 	}
 	if owner != nil && identity.RepoIdentity != "" && (owner.repo.Identity() != identity.RepoIdentity || identity.Worktree != "" && owner.repo.Path != identity.Worktree) {

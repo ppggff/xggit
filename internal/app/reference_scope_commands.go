@@ -8,32 +8,13 @@ import (
 	"slices"
 	"sort"
 	"strings"
+	"xggit/internal/cmdkernel"
 )
 
 const referenceScopeSummaryLimit = 128
 const referenceScopeSummaryBytes = 8 << 10
 
-type commandKernelReferenceScope struct {
-	Mode            string   `json:"mode"`
-	Included        []string `json:"included"`
-	Hidden          []string `json:"hidden"`
-	IncludedCount   int      `json:"includedCount"`
-	HiddenCount     int      `json:"hiddenCount"`
-	IncludedOmitted int      `json:"includedOmitted"`
-	HiddenOmitted   int      `json:"hiddenOmitted"`
-	Key             string   `json:"key"`
-}
-
-func (v commandKernelReferenceScope) clone() commandKernelReferenceScope {
-	v.Included, v.Hidden = slices.Clone(v.Included), slices.Clone(v.Hidden)
-	return v
-}
-func (v commandKernelReferenceScope) equal(other commandKernelReferenceScope) bool {
-	return v.Mode == other.Mode && v.Key == other.Key && v.IncludedCount == other.IncludedCount && v.HiddenCount == other.HiddenCount &&
-		v.IncludedOmitted == other.IncludedOmitted && v.HiddenOmitted == other.HiddenOmitted &&
-		slices.Equal(v.Included, other.Included) && slices.Equal(v.Hidden, other.Hidden)
-}
-func referenceScopeValue(included, hidden map[string]bool, modes ...string) commandKernelReferenceScope {
+func referenceScopeValue(included, hidden map[string]bool, modes ...string) cmdkernel.ReferenceScope {
 	keys := func(values map[string]bool) []string {
 		out := []string{}
 		for name, enabled := range values {
@@ -54,7 +35,7 @@ func referenceScopeValue(included, hidden map[string]bool, modes ...string) comm
 	i, h := keys(included), keys(hidden)
 	data, _ := json.Marshal([]any{mode, i, h})
 	hash := sha256.Sum256(data)
-	v := commandKernelReferenceScope{Mode: mode, IncludedCount: len(i), HiddenCount: len(h), Key: hex.EncodeToString(hash[:])}
+	v := cmdkernel.ReferenceScope{Mode: mode, IncludedCount: len(i), HiddenCount: len(h), Key: hex.EncodeToString(hash[:])}
 	bounded := func(names []string) []string {
 		count, size := 0, 0
 		for count < len(names) && count < referenceScopeSummaryLimit && size+len(names[count]) <= referenceScopeSummaryBytes {
@@ -69,11 +50,11 @@ func referenceScopeValue(included, hidden map[string]bool, modes ...string) comm
 }
 
 type UIReferenceScopeState struct {
-	Input         commandKernelReferenceScope  `json:"input"`
-	Applied       *commandKernelReferenceScope `json:"applied,omitempty"`
-	HistoryPageID string                       `json:"historyPageId"`
-	Loading       bool                         `json:"loading"`
-	Error         string                       `json:"error,omitempty"`
+	Input         cmdkernel.ReferenceScope  `json:"input"`
+	Applied       *cmdkernel.ReferenceScope `json:"applied,omitempty"`
+	HistoryPageID string                    `json:"historyPageId"`
+	Loading       bool                      `json:"loading"`
+	Error         string                    `json:"error,omitempty"`
 }
 
 func referenceScopeState(s *session) *UIReferenceScopeState {
@@ -96,7 +77,7 @@ type referenceScopeIntent struct {
 	target           string
 	mode             string
 	included, hidden map[string]bool
-	before, after    commandKernelReferenceScope
+	before, after    cmdkernel.ReferenceScope
 	conditions       []string
 	onlyReferences   bool
 }
@@ -220,8 +201,8 @@ func (a *App) applyReferenceScope(v *readLifecycleIntent) error {
 		s.workJob.stop()
 	}
 	before, after := a.lifecycleValue(s, p, p.repo, "reading"), a.lifecycleValue(s, p, p.repo, "scope-applied")
-	b := commandKernelTarget{Lifecycle: &before, Reference: scope.target, ReferenceScope: &scope.before}
-	z := commandKernelTarget{Lifecycle: &after, Reference: scope.target, ReferenceScope: &scope.after}
+	b := cmdkernel.Target{Lifecycle: &before, Reference: scope.target, ReferenceScope: &scope.before}
+	z := cmdkernel.Target{Lifecycle: &after, Reference: scope.target, ReferenceScope: &scope.after}
 	if !a.publishReadModel(a.commands.active, "history.scope.applied", b, z, func() {
 		p.included, p.hidden = scope.included, scope.hidden
 		p.referenceMode = scope.mode

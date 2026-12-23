@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	"xggit/internal/cmdkernel"
 	"xggit/internal/gitread"
 	"xggit/internal/repocatalog"
 )
@@ -14,7 +15,7 @@ func TestExecutionConfigurationActualFactsAndDetachedProjection(t *testing.T) {
 	_, wait := gitSettingQueue(t, a)
 	value := appGitWrapper(t)
 	r := a.ExecuteUICommand(a.pageExportRequest("git.configure", uiCommandArgs{Executable: uiText(value)}))
-	if r.Status != "accepted" || r.Target == nil || r.Target.ExecutionConfiguration == nil || r.Target.Owner != (commandKernelOwner{}) {
+	if r.Status != "accepted" || r.Target == nil || r.Target.ExecutionConfiguration == nil || r.Target.Owner != (cmdkernel.Owner{}) {
 		t.Fatal("missing application target", r.Status)
 	}
 	r = wait(r.RequestID)
@@ -104,14 +105,14 @@ func TestExecutionConfigurationMergesUnrelatedNavigationDuringProbe(t *testing.T
 	}
 }
 func TestExecutionConfigurationFactCloneAndEquality(t *testing.T) {
-	f := commandKernelExecutionConfiguration{Configured: "old", Candidate: "candidate", Version: "git version fixture", SettingsSession: 9}
-	x := commandKernelTarget{ExecutionConfiguration: &f}
-	y := x.clone()
-	if !x.equal(y) || y.ExecutionConfiguration == x.ExecutionConfiguration {
+	f := cmdkernel.ExecutionConfiguration{Configured: "old", Candidate: "candidate", Version: "git version fixture", SettingsSession: 9}
+	x := cmdkernel.Target{ExecutionConfiguration: &f}
+	y := x.Clone()
+	if !x.Equal(y) || y.ExecutionConfiguration == x.ExecutionConfiguration {
 		t.Fatal("configuration clone not independent")
 	}
 	y.ExecutionConfiguration.SettingsSession++
-	if x.equal(y) {
+	if x.Equal(y) {
 		t.Fatal("configuration session missing from equality")
 	}
 }

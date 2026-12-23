@@ -7,6 +7,7 @@ import (
 	"sort"
 
 	"github.com/egoist/mygo/ui"
+	"xggit/internal/cmdkernel"
 	"xggit/internal/gitread"
 )
 
@@ -88,23 +89,23 @@ func (a *App) resolveDirectoryRead(id string, args uiCommandArgs) (*treeDirector
 	return v, nil
 }
 
-func (a *App) directoryGuard(v *treeDirectoryIntent, generation *uint64) commandKernelGuard {
+func (a *App) directoryGuard(v *treeDirectoryIntent, generation *uint64) cmdkernel.Guard {
 	if v == nil || v.page == nil || v.owner == nil {
-		return commandKernelGuard{}
+		return cmdkernel.Guard{}
 	}
 	p := v.page
 	if p.loadingSnapshot || p.detailJob.busy || p.detail.next.selected || p.detail.next.mode != nil || v.comparison != p.comparison || v.mode != p.mode || v.side != p.side || v.scope != p.scope || v.selection != p.selected.revision || v.key != "" && (p.directory == nil || p.directory.key != v.key) {
-		return commandKernelGuard{}
+		return cmdkernel.Guard{}
 	}
 	g := a.liveHistoryGuard(&historySelectionIntent{owner: v.owner, page: p})
 	if generation != nil {
-		g.Requests = []commandKernelRequestFence{{Lane: "tree-job", Generation: *generation}}
+		g.Requests = []cmdkernel.RequestFence{{Lane: "tree-job", Generation: *generation}}
 	}
 	return g
 }
 
-func directoryValue(p *page, dir string) *commandKernelDirectory {
-	v := &commandKernelDirectory{Expanded: !p.treeCollapsed, Loaded: p.directory == nil}
+func directoryValue(p *page, dir string) *cmdkernel.Directory {
+	v := &cmdkernel.Directory{Expanded: !p.treeCollapsed, Loaded: p.directory == nil}
 	if dir != "" {
 		v.Expanded = p.openDirs.Has(dir)
 	}
@@ -129,32 +130,32 @@ func (a *App) newDirectoryExecution(result UICommandResult, v *treeDirectoryInte
 			return nil, err
 		}
 	}
-	target := commandKernelTarget{Owner: v.guard.Owner, ObjectIDs: []string{v.comparison.Old, v.comparison.New}, Path: v.args.Target, Directory: directoryValue(v.page, v.args.Target)}
+	target := cmdkernel.Target{Owner: v.guard.Owner, ObjectIDs: []string{v.comparison.Old, v.comparison.New}, Path: v.args.Target, Directory: directoryValue(v.page, v.args.Target)}
 	if !v.retry && v.args.Expanded != nil {
 		target.Directory.Expanded = *v.args.Expanded
 	}
-	k, err := startCommandKernel(context.Background(), commandKernelStart{ExecutionID: result.RequestID, CommandID: result.CommandID, Guard: v.guard, Binding: binding, Target: target})
+	k, err := cmdkernel.New(context.Background(), cmdkernel.Start{ExecutionID: result.RequestID, CommandID: result.CommandID, Guard: v.guard, Binding: binding, Target: target})
 	if err != nil {
 		return nil, err
 	}
 	e := &uiCommandExecution{result: result, kernel: k, directory: v}
-	k.onTerminal = func() { v.owner = nil; v.page = nil; v.paths = nil; v.changes = nil }
+	k.OnTerminal = func() { v.owner = nil; v.page = nil; v.paths = nil; v.changes = nil }
 	return e, nil
 }
 
-func (a *App) commitDirectory(e *uiCommandExecution, kind, dir string, after *commandKernelDirectory, swap func()) error {
+func (a *App) commitDirectory(e *uiCommandExecution, kind, dir string, after *cmdkernel.Directory, swap func()) error {
 	v, p := e.directory, e.directory.page
-	before := e.kernel.result.Target.clone()
+	before := e.kernel.Result.Target.Clone()
 	before.Path, before.Directory = dir, directoryValue(p, dir)
-	next := before.clone()
+	next := before.Clone()
 	next.Directory = after
-	facts := []commandKernelEffect{{Kind: kind, Before: before, After: next}}
-	apply := func() UIStateToken { swap(); return a.uiStateToken() }
+	facts := []cmdkernel.Effect{{Kind: kind, Before: before, After: next}}
+	apply := func() cmdkernel.StateToken { swap(); return a.uiStateToken() }
 	var err error
 	if task := a.commands.activeTask; task != nil {
-		err = task.kernel.commit(a.directoryGuard(v, &p.treeJob.seq), facts, apply)
+		err = task.kernel.Commit(a.directoryGuard(v, &p.treeJob.seq), facts, apply)
 	} else {
-		err = e.kernel.commit(a.directoryGuard(v, nil), facts, apply)
+		err = e.kernel.Commit(a.directoryGuard(v, nil), facts, apply)
 	}
 	if err == nil {
 		rememberDetail(p)
@@ -167,7 +168,7 @@ func (a *App) commitDirectory(e *uiCommandExecution, kind, dir string, after *co
 // every serial continuation and retains its admission-time Binding.
 func (a *App) applyDirectoryCommand(e *uiCommandExecution) error {
 	v, p := e.directory, e.directory.page
-	if !v.guard.matches(a.directoryGuard(v, nil)) {
+	if !v.guard.Matches(a.directoryGuard(v, nil)) {
 		return fmt.Errorf("目录目标已失效")
 	}
 	args := v.args
@@ -182,15 +183,15 @@ func (a *App) applyDirectoryCommand(e *uiCommandExecution) error {
 		return nil
 	}
 	if len(v.changes) > 0 {
-		facts := []commandKernelEffect{}
+		facts := []cmdkernel.Effect{}
 		for _, change := range v.changes {
-			before := e.kernel.result.Target.clone()
+			before := e.kernel.Result.Target.Clone()
 			before.Path, before.Directory = change.target, directoryValue(p, change.target)
-			after := before.clone()
+			after := before.Clone()
 			after.Directory.Expanded = change.expanded
-			facts = append(facts, commandKernelEffect{Kind: "directory.expansion.applied", Before: before, After: after})
+			facts = append(facts, cmdkernel.Effect{Kind: "directory.expansion.applied", Before: before, After: after})
 		}
-		if err := e.kernel.commit(a.directoryGuard(v, nil), facts, func() UIStateToken {
+		if err := e.kernel.Commit(a.directoryGuard(v, nil), facts, func() cmdkernel.StateToken {
 			for _, change := range v.changes {
 				applyFileDirectoryExpansion(p, change.paths, change.expanded)
 			}
@@ -299,7 +300,7 @@ func pendingDirectory(p *page) string {
 }
 
 func (a *App) continueDirectoryRead(v *treeDirectoryIntent, e *uiCommandExecution) {
-	if !v.guard.matches(a.directoryGuard(v, nil)) {
+	if !v.guard.Matches(a.directoryGuard(v, nil)) {
 		return
 	}
 	dir := ""
@@ -338,7 +339,7 @@ func (a *App) startDirectoryRead(v *treeDirectoryIntent, e *uiCommandExecution, 
 				entries, err = r.TreeDirectory(ctx, rev, dir)
 			}
 			return func() {
-				if !v.guard.matches(a.directoryGuard(v, nil)) {
+				if !v.guard.Matches(a.directoryGuard(v, nil)) {
 					return
 				}
 				next := p.directory.copy()

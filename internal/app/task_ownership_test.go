@@ -5,6 +5,7 @@ import (
 	"errors"
 	"testing"
 	"time"
+	"xggit/internal/cmdkernel"
 	"xggit/internal/gitread"
 )
 
@@ -20,12 +21,12 @@ func TestCommandTaskOwnershipUsesExplicitRootAndSealedParent(t *testing.T) {
 		t.Fatal("original task rejected")
 	}
 	parent := first.command
-	original.kernel.finishBody(nil)
+	original.kernel.FinishBody(nil)
 	second := job{}
 	defer first.stop()
 	defer second.stop()
 	applied := false
-	a.runTask(original, parent, &second, "", "second", taskResources{}, discardCanceledRead, func(context.Context) (func(), error) {
+	a.runTask(original, parent, &second, "", "second", taskResources{}, cmdkernel.DiscardCanceledRead, func(context.Context) (func(), error) {
 		return func() {
 			applied = true
 			if a.commands.active != original || a.commands.activeTask == nil || a.commands.activeTask.execution != original {
@@ -33,10 +34,10 @@ func TestCommandTaskOwnershipUsesExplicitRootAndSealedParent(t *testing.T) {
 			}
 		}, nil
 	})
-	if second.command == nil || second.command.execution != original || len(unrelated.snapshot().Tasks) != 0 || original.kernel.pending != 2 {
+	if second.command == nil || second.command.execution != original || len(unrelated.snapshot().Tasks) != 0 || original.kernel.Pending != 2 {
 		t.Fatal("registration borrowed unrelated root")
 	}
-	a.completeTask(&first, first.seq, nil, nil, discardCanceledRead)
+	a.completeTask(&first, first.seq, nil, nil, cmdkernel.DiscardCanceledRead)
 	if original.snapshot().Status != "accepted" {
 		t.Fatal("sealed root ended before continuation")
 	}
@@ -67,7 +68,7 @@ func TestCommandTaskOwnershipRejectsForeignParentBeforeReplacingJob(t *testing.T
 			case "missing-root":
 				target = nil
 			case "terminal":
-				original.kernel.finishBody(nil)
+				original.kernel.FinishBody(nil)
 				parent = nil
 			case "sealed-without-parent":
 				hold := job{busy: true}
@@ -75,12 +76,12 @@ func TestCommandTaskOwnershipRejectsForeignParentBeforeReplacingJob(t *testing.T
 					t.Fatal("fixture")
 				}
 				defer hold.stop()
-				original.kernel.finishBody(nil)
+				original.kernel.FinishBody(nil)
 				parent = nil
 			}
 			canceled, called := false, false
 			j := job{busy: true, seq: 42, cancel: func() { canceled = true }}
-			a.runTask(target, parent, &j, "", "rejected", taskResources{}, discardCanceledRead, func(context.Context) (func(), error) { called = true; return nil, nil })
+			a.runTask(target, parent, &j, "", "rejected", taskResources{}, cmdkernel.DiscardCanceledRead, func(context.Context) (func(), error) { called = true; return nil, nil })
 			if canceled || called || !j.busy || j.seq != 42 || j.command != nil || len(foreign.snapshot().Tasks) != 1 {
 				t.Fatal("rejected owner replaced existing job")
 			}
@@ -98,13 +99,13 @@ func TestIndependentTaskDoesNotBorrowAmbientExecution(t *testing.T) {
 	j := job{}
 	defer j.stop()
 	applied := false
-	a.runTask(nil, nil, &j, "", "independent", taskResources{}, discardCanceledRead, func(ctx context.Context) (func(), error) {
+	a.runTask(nil, nil, &j, "", "independent", taskResources{}, cmdkernel.DiscardCanceledRead, func(ctx context.Context) (func(), error) {
 		close(entered)
 		<-release
 		return func() { applied = true }, ctx.Err()
 	})
 	<-entered
-	ambient.kernel.cancel("fixture_cancel", "cancel unrelated root")
+	ambient.kernel.Cancel("fixture_cancel", "cancel unrelated root")
 	close(release)
 	select {
 	case apply := <-q:
@@ -134,7 +135,7 @@ func TestIndependentCompletionKeepsOwnBindingAcrossContinuationAndRestoresAmbien
 	defer second.stop()
 	onResult, applied, continued := false, false, false
 
-	a.runTask(nil, nil, &first, p.repo.Location(), "independent-first", taskResources{executor: originalBinding.Executor(), binding: originalBinding, sourceID: "restore-source"}, discardCanceledRead, func(ctx context.Context) (func(), error) {
+	a.runTask(nil, nil, &first, p.repo.Location(), "independent-first", taskResources{executor: originalBinding.Executor(), binding: originalBinding, sourceID: "restore-source"}, cmdkernel.DiscardCanceledRead, func(ctx context.Context) (func(), error) {
 		if gitread.BindingFromContext(ctx) != originalBinding {
 			return nil, errors.New("worker lost original binding")
 		}

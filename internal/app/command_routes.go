@@ -3,6 +3,7 @@ package app
 import (
 	"fmt"
 	"reflect"
+	"xggit/internal/cmdkernel"
 	"xggit/internal/collaboration"
 )
 
@@ -14,7 +15,7 @@ type commandRoute struct {
 	results   []commandResultContract
 	accepts   func(string) bool
 	prepare   func(*App, UICommandRequest, uiCommandArgs) (*preparedCommand, error)
-	query     func(*App, UIStateSnapshot, uiCommandArgs) (any, *UICommandError)
+	query     func(*App, UIStateSnapshot, uiCommandArgs) (any, *cmdkernel.Error)
 	candidate bool
 }
 type commandInvocation struct {
@@ -76,16 +77,16 @@ var formalCommandRoutes map[commandHandler]commandRoute
 func buildFormalCommandRoutes() map[commandHandler]commandRoute {
 	return map[commandHandler]commandRoute{
 		handleCollaboration: collaborationRoute(),
-		handleQueryTodoList: {arguments: reflect.TypeFor[collaboration.Request](), results: []commandResultContract{resultObservation}, accepts: commandIDs("todo.list"), query: func(a *App, _ UIStateSnapshot, args uiCommandArgs) (any, *UICommandError) {
+		handleQueryTodoList: {arguments: reflect.TypeFor[collaboration.Request](), results: []commandResultContract{resultObservation}, accepts: commandIDs("todo.list"), query: func(a *App, _ UIStateSnapshot, args uiCommandArgs) (any, *cmdkernel.Error) {
 			return a.queryCollaborationCommand("todo.list", args.domainRaw)
 		}},
-		handleQueryTodoGet: {arguments: reflect.TypeFor[collaboration.Request](), results: []commandResultContract{resultObservation}, accepts: commandIDs("todo.get"), query: func(a *App, _ UIStateSnapshot, args uiCommandArgs) (any, *UICommandError) {
+		handleQueryTodoGet: {arguments: reflect.TypeFor[collaboration.Request](), results: []commandResultContract{resultObservation}, accepts: commandIDs("todo.get"), query: func(a *App, _ UIStateSnapshot, args uiCommandArgs) (any, *cmdkernel.Error) {
 			return a.queryCollaborationCommand("todo.get", args.domainRaw)
 		}},
-		handleQueryThreadList: {arguments: reflect.TypeFor[collaboration.Request](), results: []commandResultContract{resultObservation}, accepts: commandIDs("thread.list"), query: func(a *App, _ UIStateSnapshot, args uiCommandArgs) (any, *UICommandError) {
+		handleQueryThreadList: {arguments: reflect.TypeFor[collaboration.Request](), results: []commandResultContract{resultObservation}, accepts: commandIDs("thread.list"), query: func(a *App, _ UIStateSnapshot, args uiCommandArgs) (any, *cmdkernel.Error) {
 			return a.queryCollaborationCommand("thread.list", args.domainRaw)
 		}},
-		handleQueryThreadGet: {arguments: reflect.TypeFor[collaboration.Request](), results: []commandResultContract{resultObservation}, accepts: commandIDs("thread.get"), query: func(a *App, _ UIStateSnapshot, args uiCommandArgs) (any, *UICommandError) {
+		handleQueryThreadGet: {arguments: reflect.TypeFor[collaboration.Request](), results: []commandResultContract{resultObservation}, accepts: commandIDs("thread.get"), query: func(a *App, _ UIStateSnapshot, args uiCommandArgs) (any, *cmdkernel.Error) {
 			return a.queryCollaborationCommand("thread.get", args.domainRaw)
 		}},
 		handleSettingsDraft: settingsDraftRoute(),
@@ -155,45 +156,45 @@ func buildFormalCommandRoutes() map[commandHandler]commandRoute {
 		handleHistorySearch:    {results: []commandResultContract{resultSelection}, accepts: commandIDs("history.search"), prepare: prepareHistorySearchCommand},
 		handleSidebar:          {results: []commandResultContract{resultRepository}, accepts: commandIDs("sidebar.navigate"), prepare: prepareSidebarCommand},
 		handleTree:             {results: []commandResultContract{resultReading}, accepts: commandIDs("tree.expand", "tree.retry"), prepare: prepareTreeCommand},
-		handleQueryUiState:     {results: []commandResultContract{resultObservation}, accepts: commandIDs("ui.state"), query: func(_ *App, before UIStateSnapshot, _ uiCommandArgs) (any, *UICommandError) { return before, nil }},
-		handleQueryUiCommands: {results: []commandResultContract{resultObservation}, accepts: commandIDs("ui.commands"), query: func(a *App, _ UIStateSnapshot, _ uiCommandArgs) (any, *UICommandError) {
+		handleQueryUiState:     {results: []commandResultContract{resultObservation}, accepts: commandIDs("ui.state"), query: func(_ *App, before UIStateSnapshot, _ uiCommandArgs) (any, *cmdkernel.Error) { return before, nil }},
+		handleQueryUiCommands: {results: []commandResultContract{resultObservation}, accepts: commandIDs("ui.commands"), query: func(a *App, _ UIStateSnapshot, _ uiCommandArgs) (any, *cmdkernel.Error) {
 			return a.UICommands(), nil
 		}},
-		handleQueryAutomationStatus: {results: []commandResultContract{resultObservation}, accepts: commandIDs("automation.status"), query: func(a *App, _ UIStateSnapshot, _ uiCommandArgs) (any, *UICommandError) {
+		handleQueryAutomationStatus: {results: []commandResultContract{resultObservation}, accepts: commandIDs("automation.status"), query: func(a *App, _ UIStateSnapshot, _ uiCommandArgs) (any, *cmdkernel.Error) {
 			return a.automationState(), nil
 		}},
-		handleQueryAutomationContext: {results: []commandResultContract{resultObservation}, accepts: commandIDs("automation.context"), query: func(a *App, _ UIStateSnapshot, args uiCommandArgs) (any, *UICommandError) {
+		handleQueryAutomationContext: {results: []commandResultContract{resultObservation}, accepts: commandIDs("automation.context"), query: func(a *App, _ UIStateSnapshot, args uiCommandArgs) (any, *cmdkernel.Error) {
 			v := a.commandAutomationContext(args)
 			if v.Error != nil {
-				return nil, &UICommandError{v.Error.Code, v.Error.Message}
+				return nil, &cmdkernel.Error{Code: v.Error.Code, Message: v.Error.Message}
 			}
 			return v, nil
 		}},
-		handleQueryUiResult: {results: []commandResultContract{resultObservation}, accepts: commandIDs("ui.result"), query: func(a *App, _ UIStateSnapshot, args uiCommandArgs) (any, *UICommandError) {
+		handleQueryUiResult: {results: []commandResultContract{resultObservation}, accepts: commandIDs("ui.result"), query: func(a *App, _ UIStateSnapshot, args uiCommandArgs) (any, *cmdkernel.Error) {
 			if v, ok := a.UICommandResult(args.RequestID); ok {
 				return v, nil
 			}
-			return nil, &UICommandError{"unknown_request", "命令结果已不存在"}
+			return nil, &cmdkernel.Error{Code: "unknown_request", Message: "命令结果已不存在"}
 		}},
-		handleQueryOperationsReceipts: {results: []commandResultContract{resultObservation}, accepts: commandIDs("operations.receipts"), query: func(a *App, _ UIStateSnapshot, args uiCommandArgs) (any, *UICommandError) {
+		handleQueryOperationsReceipts: {results: []commandResultContract{resultObservation}, accepts: commandIDs("operations.receipts"), query: func(a *App, _ UIStateSnapshot, args uiCommandArgs) (any, *cmdkernel.Error) {
 			if a.actions != nil {
 				if v, ok := a.actions.ReceiptSnapshot(args.Target); ok {
 					return UIOperationReceipts{OperationID: args.Target, Summary: v.Summary(), History: v}, nil
 				}
 			}
-			return nil, &UICommandError{"unknown_operation", "操作记录已不再保留"}
+			return nil, &cmdkernel.Error{Code: "unknown_operation", Message: "操作记录已不再保留"}
 		}},
-		handleQueryCommandsSequenceResult: {results: []commandResultContract{resultObservation}, accepts: commandIDs("commands.sequence.result"), query: func(a *App, _ UIStateSnapshot, args uiCommandArgs) (any, *UICommandError) {
+		handleQueryCommandsSequenceResult: {results: []commandResultContract{resultObservation}, accepts: commandIDs("commands.sequence.result"), query: func(a *App, _ UIStateSnapshot, args uiCommandArgs) (any, *cmdkernel.Error) {
 			if v, ok := a.sequenceResult(args.Target); ok {
 				return v, nil
 			}
-			return nil, &UICommandError{"unknown_request", "组合运行摘要已不存在"}
+			return nil, &cmdkernel.Error{Code: "unknown_request", Message: "组合运行摘要已不存在"}
 		}},
-		handleQueryCommandsDefinitionValidate: {results: []commandResultContract{resultObservation}, accepts: commandIDs("commands.definition.validate"), query: func(a *App, _ UIStateSnapshot, args uiCommandArgs) (any, *UICommandError) {
+		handleQueryCommandsDefinitionValidate: {results: []commandResultContract{resultObservation}, accepts: commandIDs("commands.definition.validate"), query: func(a *App, _ UIStateSnapshot, args uiCommandArgs) (any, *cmdkernel.Error) {
 			if v, ok := a.definitionValidation(args.Target); ok {
 				return v, nil
 			}
-			return nil, &UICommandError{"unknown_definition", "用户定义不存在"}
+			return nil, &cmdkernel.Error{Code: "unknown_definition", Message: "用户定义不存在"}
 		}},
 	}
 

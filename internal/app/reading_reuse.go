@@ -11,7 +11,7 @@ import (
 // the foreground page and then already loaded tabs over dormant duplicates.
 func (a *App) findReadingPage(s *session, repo *gitread.Repo, matches func(*page) bool) *page {
 	v := a.commands.active.lifecycle
-	if v == nil || v.owner != s || !a.canActivateDestination(v) || !v.originGuard.matches(a.liveOpenPageGuard(s, v.origin)) {
+	if v == nil || v.owner != s || !a.canActivateDestination(v) || !v.originGuard.Matches(a.liveOpenPageGuard(s, v.origin)) {
 		return nil
 	}
 	return chooseReadingPage(s, repo, matches)
@@ -147,7 +147,7 @@ func (a *App) whenReadingReady(v *readLifecycleIntent, dest *page, ready func())
 			}
 		}
 		return func() {
-			if !a.readingStillCurrent(v) || !guard.matches(a.liveOpenPageGuard(v.owner, dest)) {
+			if !a.readingStillCurrent(v) || !guard.Matches(a.liveOpenPageGuard(v.owner, dest)) {
 				e.fail("view_changed", a.tr("前台现场已变化"))
 				return
 			}

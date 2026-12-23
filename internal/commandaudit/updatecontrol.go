@@ -2,7 +2,11 @@ package commandaudit
 
 import (
 	"go/ast"
+	"go/parser"
 	"go/token"
+	"os"
+	"path"
+	"path/filepath"
 	"slices"
 	"strings"
 )
@@ -10,6 +14,39 @@ import (
 const updateControlPackage = "xggit/internal/updatecontrol"
 
 // Types from these packages can start, publish or install an update.
+// reservedPackageNames keeps the names that rules read as text for the packages
+// they mean. Another package of that name would pass for the kernel.
+func reservedPackageNames(root string) ([]string, error) {
+	var issues []string
+	err := filepath.WalkDir(filepath.Join(root, "internal"), func(file string, entry os.DirEntry, err error) error {
+		if err != nil || entry.IsDir() || !strings.HasSuffix(file, ".go") {
+			return err
+		}
+		parsed, err := parser.ParseFile(token.NewFileSet(), file, nil, parser.ImportsOnly)
+		if err != nil {
+			return err
+		}
+		rel, err := filepath.Rel(root, file)
+		if err != nil {
+			return err
+		}
+		rel = filepath.ToSlash(rel)
+		for _, own := range []string{kernelPackage, updateControlPackage} {
+			name := path.Base(own)
+			if strings.TrimSuffix(parsed.Name.Name, "_test") == name && "xggit/"+path.Dir(rel) != own {
+				issues = append(issues, "package takes the reviewed name "+name+": "+rel)
+			}
+			for _, imp := range parsed.Imports {
+				if imp.Name != nil && imp.Name.Name == name && literal(imp.Path) != own {
+					issues = append(issues, "import takes the reviewed name "+name+": "+rel)
+				}
+			}
+		}
+		return nil
+	})
+	return issues, err
+}
+
 var updateAuthorityPackages = []string{"xggit/internal/selfupdate", "xggit/internal/updateexec", updateControlPackage}
 
 func updateAuthorityType(name string) bool {

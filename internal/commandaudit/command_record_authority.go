@@ -25,8 +25,8 @@ func commandObserverOwner(rel, name, capability string) bool {
 		return key == "internal/app/command_record.go:"+capability || key == "internal/app/receipt_persistence.go:captureExecutionReceipts"
 	case "observeCommandTask":
 		return key == "internal/app/command_record.go:observeCommandTask" || key == "internal/app/ui_command_execution.go:trackUICommandTask" || key == "internal/app/history_selection_execution.go:applyHistorySelection" || key == "internal/app/restart_commands.go:applyRestart"
-	case "onTask":
-		return key == "internal/app/command_record.go:beginCommandRecord" || rel == "internal/app/command_kernel_execution.go" && slices.Contains([]string{"close", "terminate"}, name)
+	case "OnTask":
+		return key == "internal/app/command_record.go:beginCommandRecord" || rel == "internal/cmdkernel/execution.go" && slices.Contains([]string{"Close", "Terminate"}, name)
 	case "bindCommandRepository":
 		return key == "internal/app/command_steering.go:bindCommandRepository" || key == "internal/app/app.go:openConfigured" || key == "internal/app/app.go:switchWorktree" || key == "internal/app/catalog_source_execution.go:installCatalogSource" || key == "internal/app/workspace_commands.go:applyWorkspace" || key == "internal/app/catalog_activation_commands.go:installCatalogActivation" || key == "internal/app/catalog_activation_commands.go:finishCatalogActivation"
 	}
@@ -36,12 +36,12 @@ func commandObserverOwner(rel, name, capability string) bool {
 func commandObserverSource(r *Report, rel string, file *ast.File) {
 	if rel == "internal/app/command_record.go" {
 		for _, imp := range file.Imports {
-			if !slices.Contains([]string{"encoding/json", "xggit/internal/operation"}, literal(imp.Path)) || imp.Name != nil {
+			if !slices.Contains([]string{"encoding/json", kernelPackage, "xggit/internal/operation"}, literal(imp.Path)) || imp.Name != nil {
 				r.Violations = append(r.Violations, "record observer imports unrelated capability: "+rel)
 			}
 		}
 	}
-	capabilities := []string{"prepareCommandSteering", "prepareCommandInvocation", "beginCommandRecord", "finishCommandRecord", "recordCommandRepository", "recordObserver", "commandRecord", "retainCommandPublication", "commandPublicationState", "observeCommandTask", "onTask", "bindCommandRepository", "ObservePublication"}
+	capabilities := []string{"prepareCommandSteering", "prepareCommandInvocation", "beginCommandRecord", "finishCommandRecord", "recordCommandRepository", "recordObserver", "commandRecord", "retainCommandPublication", "commandPublicationState", "observeCommandTask", "OnTask", "bindCommandRepository", "ObservePublication"}
 	observerCalls := []string{"operationStore", "repoName", "Location", "operationState", "Begin", "Command", "commandSource", "LinkCommand", "Capture", "TaskResult", "finishCommandRecord", "terminal", "Task", "Finish", "Repository", "append", "len", "Marshal", "ObservePublication", "Identity", "catalogSessionMatches"}
 	for _, declaration := range file.Decls {
 		fn, _ := declaration.(*ast.FuncDecl)
@@ -67,7 +67,7 @@ func commandObserverSource(r *Report, rel string, file *ast.File) {
 							}
 						}
 					}
-					if rel == "internal/app/ui_command_types.go" || rel == "internal/app/command_kernel_execution.go" {
+					if rel == "internal/app/ui_command_types.go" || rel == "internal/cmdkernel/execution.go" {
 						for _, spec := range gen.Specs {
 							t, _ := spec.(*ast.TypeSpec)
 							if t == nil {
@@ -81,7 +81,7 @@ func commandObserverSource(r *Report, rel string, file *ast.File) {
 								if len(field.Names) != 1 {
 									continue
 								}
-								if t.Name.Name == "uiCommandExecution" && field.Names[0].Name == "recordObserver" || t.Name.Name == "commandKernelExecution" && field.Names[0].Name == "onTask" {
+								if !kernelSource(rel) && t.Name.Name == "uiCommandExecution" && field.Names[0].Name == "recordObserver" || kernelSource(rel) && t.Name.Name == "Execution" && field.Names[0].Name == "OnTask" {
 									ast.Inspect(field, func(x ast.Node) bool { allowedType = allowedType || x == n; return true })
 								}
 							}

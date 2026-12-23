@@ -3,6 +3,7 @@ package app
 import (
 	"slices"
 	"strings"
+	"xggit/internal/cmdkernel"
 )
 
 type UIFavoriteState struct {
@@ -39,7 +40,7 @@ type UISidebarPreferences struct {
 
 func (a *App) favoritesState(s *session) *UIFavoritesState {
 	xs := a.prefs.Stars[s.repo.Identity()]
-	v := &UIFavoritesState{Count: len(xs), Key: preferenceKey(xs), Items: make([]UIFavoriteState, 0, min(128, len(xs)))}
+	v := &UIFavoritesState{Count: len(xs), Key: cmdkernel.Key(xs), Items: make([]UIFavoriteState, 0, min(128, len(xs)))}
 	for i, b := range xs {
 		if i == 128 {
 			break

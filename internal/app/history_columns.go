@@ -7,6 +7,7 @@ import (
 	"math"
 	"slices"
 	"strconv"
+	"xggit/internal/cmdkernel"
 	"xggit/internal/historyview"
 )
 
@@ -39,7 +40,7 @@ func (a *App) historyColumnsState(p *page) *UIHistoryColumns {
 		return nil
 	}
 	v := historyColumnValues(a.tabLayouts[p.kind].Primary)
-	out := &UIHistoryColumns{Version: 1, Token: preferenceKey(v), Order: slices.Clone(v.Order), Widths: []historyColumnWidth{}}
+	out := &UIHistoryColumns{Version: 1, Token: cmdkernel.Key(v), Order: slices.Clone(v.Order), Widths: []historyColumnWidth{}}
 	for _, column := range v.Widths {
 		out.Widths = append(out.Widths, historyColumnWidth{column.ID, strconv.FormatFloat(float64(column.Width), 'f', -1, 32)})
 	}
@@ -91,9 +92,9 @@ func prepareTableColumns(current ui.TableLayout, args uiCommandArgs, valid func(
 	}
 	return layout, nil
 }
-func historyColumnsPresentation(layout ui.TableLayout) commandKernelPresentation {
+func historyColumnsPresentation(layout ui.TableLayout) cmdkernel.Presentation {
 	raw, _ := json.Marshal(historyColumnValues(layout))
-	return commandKernelPresentation{Kind: "history-columns", Field: "columns", Value: string(raw)}
+	return cmdkernel.Presentation{Kind: "history-columns", Field: "columns", Value: string(raw)}
 }
 
 // The installed workspace v2 predates stable table column IDs. Convert only
@@ -139,13 +140,13 @@ func historyColumnArguments(v historyview.ColumnLayout) uiCommandArgs {
 	return args
 }
 
-func (a *App) saveReadingColumns(e *uiCommandExecution, after commandKernelPresentation) error {
+func (a *App) saveReadingColumns(e *uiCommandExecution, after cmdkernel.Presentation) error {
 	if err := a.checkpoint(true); err != nil {
 		e.fail("columns_save_failed", err.Error())
 		return fmt.Errorf("列布局已应用，会话保存失败：%w", err)
 	}
 	if a.resume != nil {
-		if !a.publishReadModel(e, e.result.CommandID+".saved", commandKernelTarget{}, commandKernelTarget{Presentation: &after}, func() {}) {
+		if !a.publishReadModel(e, e.result.CommandID+".saved", cmdkernel.Target{}, cmdkernel.Target{Presentation: &after}, func() {}) {
 			return fmt.Errorf("列布局保存结算已失效")
 		}
 	}

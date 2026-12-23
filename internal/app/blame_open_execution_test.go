@@ -107,7 +107,7 @@ func TestBlameExecutionAsyncFrozenLineAndBackgroundCompletion(t *testing.T) {
 	a.current().pages.Append(other)
 	a.invokeCommand("page.activate", "test", uiCommandArgs{Page: a.current().pages.At(2).id})
 	// Configuration changes cannot redirect continuation reads.
-	binding := a.commands.executions[r.RequestID].kernel.binding
+	binding := a.commands.executions[r.RequestID].kernel.Binding
 	a.prefs.GitExecutable = "/missing/new-git"
 	got := finishHistorySelection(t, a, q, r)
 	if got.Status != "completed" || a.current().pages.At(a.current().pages.Len()-1).commit.OID != p.blame.Lines()[0].OID || a.current().current() != other || p.blame.SelectedLine() != 2 {

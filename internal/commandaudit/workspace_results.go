@@ -167,7 +167,7 @@ func workspaceResultSource(r *Report, rel string, file *ast.File) {
 				issue("file publisher declared outside owner")
 			}
 			body := nodePublicationText(fn.Body)
-			for _, term := range []string{"e == nil || e.file == nil || a.commands.active != e", "!v.guard.matches(a.fileSelectionGuard(v, nil))", "task.execution != e", "task.slot != &p.fileJob", "task.generation != p.fileJob.seq", "a.taskBinding != e.kernel.binding", "chosen.Path != v.path", "content.repo != v.repo", "content.binding != e.kernel.binding", "content.revision != rev", "content.path != path", "task.kernel.commit", "e.kernel.commit"} {
+			for _, term := range []string{"e == nil || e.file == nil || a.commands.active != e", "!v.guard.Matches(a.fileSelectionGuard(v, nil))", "task.execution != e", "task.slot != &p.fileJob", "task.generation != p.fileJob.seq", "a.taskBinding != e.kernel.Binding", "chosen.Path != v.path", "content.repo != v.repo", "content.binding != e.kernel.Binding", "content.revision != rev", "content.path != path", "task.kernel.Commit", "e.kernel.Commit"} {
 				if !strings.Contains(body, term) {
 					issue("file publication loses original target: " + term)
 				}
@@ -233,25 +233,25 @@ func workspaceResultSource(r *Report, rel string, file *ast.File) {
 		body := nodePublicationText(fn.Body)
 		guards := map[string][]string{
 			"historyMode":                   {"execution == nil", "execution.lifecycle == nil && execution.undo == nil", "missing_history_contract"},
-			"beginHistoryRead":              {"(plan.execution == nil) != plan.snapshot", "plan.snapshot && parent != nil", "plan.resources", "discardCanceledRead", "next != nil && published && plan.installed && err == nil", "a.beginHistoryRead(&fill, plan.task)"},
+			"beginHistoryRead":              {"(plan.execution == nil) != plan.snapshot", "plan.snapshot && parent != nil", "plan.resources", "cmdkernel.DiscardCanceledRead", "next != nil && published && plan.installed && err == nil", "a.beginHistoryRead(&fill, plan.task)"},
 			"sourceCurrent":                 {"sameReadRepository(plan.page.repo, plan.repo)", "plan.page.historyRangeFor(plan.read.Query, &plan.requestedFilter)", "scope.resolve(plan.owner, plan.page.repo)", "plan.read.Query.Tips", "plan.page.historyIndex != plan.read.Index", "slices.Equal(plan.page.query.Tips, tips)", "plan.observedTips"},
 			"historyRangeFor":               {"scope.ReferenceMode", "scope.Included", "scope.Hidden"},
 			"resolve":                       {"s.referenceTips(repo, r.mode, r.included, r.hidden)"},
 			"installHistoryRange":           {"installedFilterState(q, scope)", "p.query, p.historyIndex, p.appliedFilter = q, index, &applied"},
 			"installPageMetadata":           {"s.repo.Path == fresh.Repo.Path", "s.refs, s.worktrees, s.stashes = fresh.Refs, fresh.Worktrees, fresh.Stashes", "p.repo = fresh.Repo"},
-			"historyReadCurrent":            {"plan.installed", "a.closing", "plan.sourceCurrent()", "plan.guard.matches(a.liveOpenPageGuard(plan.owner, p))", "p.historyJob.seq == plan.generation", "p.primary.owns(plan.generation)", "a.commands.active == plan.execution", "a.commands.activeTask == plan.task", "a.taskBinding == plan.resources.binding"},
+			"historyReadCurrent":            {"plan.installed", "a.closing", "plan.sourceCurrent()", "plan.guard.Matches(a.liveOpenPageGuard(plan.owner, p))", "p.historyJob.seq == plan.generation", "p.primary.owns(plan.generation)", "a.commands.active == plan.execution", "a.commands.activeTask == plan.task", "a.taskBinding == plan.resources.binding"},
 			"readRestoredHistory":           {"!a.pageRestoreContinuationCurrent(origin)", "plan.resources = origin.resources"},
 			"readRepositoryHistory":         {"origin.generation != a.openJob.seq", "a.taskBinding != origin.resources.binding", "s.pages.At(0) != p", "plan.snapshot = true"},
-			"publishCommandHistoryResult":   {"!a.historyReadCurrent(plan)", "plan.snapshot", "plan.task == nil", "plan.task.kernel.commit", "a.prepareUndoHistoryPublication", "a.persistUndoPublication"},
+			"publishCommandHistoryResult":   {"!a.historyReadCurrent(plan)", "plan.snapshot", "plan.task == nil", "plan.task.kernel.Commit", "a.prepareUndoHistoryPublication", "a.persistUndoPublication"},
 			"installSnapshotHistoryResult":  {"!a.historyReadCurrent(plan)", "!plan.snapshot", "plan.execution != nil", "plan.task != nil", "a.installHistoryResult"},
 			"continueCommandHistoryResult":  {"plan.snapshot", "plan.execution == nil", "a.commands.active != plan.execution"},
 			"continueSnapshotHistoryResult": {"plan.snapshot", "plan.execution == nil", "a.readSnapshotHistoryDetail"},
 			"readCommandDetail":             {"e == nil", "e.lifecycle == nil && e.selection == nil && e.undo == nil", "a.commands.active != e", "missing_detail_contract"},
-			"beginDetailRead":               {"(plan.execution == nil) != plan.snapshot", "plan.snapshot && parent != nil", "discardCanceledRead", "published && pending != nil && result.failure == nil && result.contentError == nil", "fill.job = &p.statsJob", "a.beginDetailRead(&fill, plan.task)", "mergeSelection = plan.execution.kernel.ctx", "plan.mergeStats.Expand(ctx, repo, file.Comparison)", "plan.mergeCache.Complete(ctx, repo, file.Comparison, plan.mergeStats)"},
-			"detailReadCurrent":             {"plan.installed", "a.closing", "sameReadComparison(p.repo, plan.repo, plan.comparison, plan.scope)", "plan.guard.matches(a.liveOpenPageGuard(plan.owner, p))", "plan.job.seq == plan.generation", "fileBodyPoseKey(p) == plan.sourceKey", "p.selected.revision == plan.selection", "p.detail.next.mode == plan.pendingMode", "plan.job != &p.detailJob || p.detail.owns(plan.generation)", "return owned && ", "p.detail.next.side == plan.pendingSide", "a.commands.active == plan.execution", "a.commands.activeTask == plan.task", "direct || a.taskBinding == plan.resources.binding"},
+			"beginDetailRead":               {"(plan.execution == nil) != plan.snapshot", "plan.snapshot && parent != nil", "cmdkernel.DiscardCanceledRead", "published && pending != nil && result.failure == nil && result.contentError == nil", "fill.job = &p.statsJob", "a.beginDetailRead(&fill, plan.task)", "mergeSelection = plan.execution.kernel.Ctx", "plan.mergeStats.Expand(ctx, repo, file.Comparison)", "plan.mergeCache.Complete(ctx, repo, file.Comparison, plan.mergeStats)"},
+			"detailReadCurrent":             {"plan.installed", "a.closing", "sameReadComparison(p.repo, plan.repo, plan.comparison, plan.scope)", "plan.guard.Matches(a.liveOpenPageGuard(plan.owner, p))", "plan.job.seq == plan.generation", "fileBodyPoseKey(p) == plan.sourceKey", "p.selected.revision == plan.selection", "p.detail.next.mode == plan.pendingMode", "plan.job != &p.detailJob || p.detail.owns(plan.generation)", "return owned && ", "p.detail.next.side == plan.pendingSide", "a.commands.active == plan.execution", "a.commands.activeTask == plan.task", "direct || a.taskBinding == plan.resources.binding"},
 			"readRestoredDetail":            {"!a.pageRestoreContinuationCurrent(origin)", "plan.resources = origin.resources"},
-			"readSnapshotHistoryDetail":     {"!origin.sourceCurrent()", "!origin.snapshot", "!origin.installed", "origin.execution != nil", "origin.task != nil", "origin.page.historyJob.seq != origin.generation", "origin.guard.matches(a.liveOpenPageGuard(origin.owner, origin.page))"},
-			"publishCommandDetailResult":    {"!a.detailReadCurrent(plan)", "plan.snapshot", "!a.detailResultMatches(plan, result)", "plan.task.kernel.commit", "e.kernel.commit(guard"},
+			"readSnapshotHistoryDetail":     {"!origin.sourceCurrent()", "!origin.snapshot", "!origin.installed", "origin.execution != nil", "origin.task != nil", "origin.page.historyJob.seq != origin.generation", "origin.guard.Matches(a.liveOpenPageGuard(origin.owner, origin.page))"},
+			"publishCommandDetailResult":    {"!a.detailReadCurrent(plan)", "plan.snapshot", "!a.detailResultMatches(plan, result)", "plan.task.kernel.Commit", "e.kernel.Commit(guard"},
 			"installSnapshotDetailResult":   {"!a.detailReadCurrent(plan)", "!plan.snapshot", "plan.execution != nil", "plan.task != nil", "!a.detailResultMatches(plan, result)"},
 		}
 		for _, required := range guards[fn.Name.Name] {

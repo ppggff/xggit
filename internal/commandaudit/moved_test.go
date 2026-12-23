@@ -21,7 +21,7 @@ func TestRulesFollowMovedCode(t *testing.T) {
 	if os.Getenv(movedSources) != "" {
 		t.Skip("already running on moved samples")
 	}
-	for _, dir := range []string{"internal/feature/sample", "internal/cmdkernel"} {
+	for _, dir := range []string{"internal/feature/sample", "internal/cmdkernel/sample"} {
 		t.Run(dir, func(t *testing.T) {
 			t.Parallel()
 			cmd := exec.Command(os.Args[0], "-test.skip=^("+strings.Join(hostFileRules, "|")+")$")
@@ -130,5 +130,37 @@ func TestServicesCannotImportOwnedPackages(t *testing.T) {
 				t.Errorf("%s may import %s: %s", name, owned, issues)
 			}
 		}
+	}
+}
+
+func TestKernelKeepsReviewedNamesAndPlainValues(t *testing.T) {
+	control := "package updatecontrol\ntype Fact struct{}\ntype Controller struct{}\n"
+	for _, test := range []struct{ file, source, want string }{
+		{"internal/cmdkernel/values.go", "package cmdkernel\nimport \"xggit/internal/updatecontrol\"\ntype Target struct{ Update *updatecontrol.Fact }\n", ""},
+		{"internal/cmdkernel/values.go", "package cmdkernel\nimport \"xggit/internal/updatecontrol\"\ntype Target struct{ Update *updatecontrol.Controller }\n", "command kernel reaches update control"},
+		{"internal/cmdkernel/values.go", "package cmdkernel\nimport control \"xggit/internal/updatecontrol\"\ntype Target struct{ Update *control.Controller }\n", "package is reviewed by its own name"},
+		{"internal/app/other.go", "package app\nimport k \"xggit/internal/cmdkernel\"\nvar _ k.Policy\n", "package is reviewed by its own name"},
+		{"internal/cmdkernel/facts.go", "package cmdkernel\ntype ResultContract struct{ Effects []string }\n", ""},
+		{"internal/cmdkernel/facts.go", "package cmdkernel\ntype ResultContract struct{ Allow func(string) bool }\n", "leaks mutable or callable shape"},
+		{"internal/cmdkernel/facts.go", "package cmdkernel\ntype ResultContract struct{ Extra Extra }\ntype Extra struct{ Allow func(string) bool }\n", "leaks mutable or callable shape"},
+		{"internal/app/ui_command_types.go", "package app\ntype Execution struct{ OnTask func() }\n", "command observer authority escapes owner"},
+		{"internal/feature/copy/policy.go", "package cmdkernel\nconst DiscardCanceledRead = 2\n", "package takes the reviewed name cmdkernel"},
+		{"internal/copy/policy.go", "package cmdkernel\nconst DiscardCanceledRead = 2\n", "package takes the reviewed name cmdkernel"},
+		{"internal/app/other.go", "package app\nimport cmdkernel \"xggit/internal/workspacenav\"\nvar _ cmdkernel.Tabs[int]\n", "import takes the reviewed name cmdkernel"},
+	} {
+		got := violations(t, map[string]string{
+			"internal/updatecontrol/control.go": control,
+			"internal/cmdkernel/policy.go":      "package cmdkernel\ntype Policy int\n",
+			test.file:                           test.source,
+		})
+		found := strings.Contains(got, "registered route")
+		if test.want == "" && found || !strings.Contains(got, test.want) {
+			t.Errorf("%s got %s, want %q", test.source, got, test.want)
+		}
+	}
+	// The shape rule looks for the contract by name.
+	facts, err := os.ReadFile("../cmdkernel/facts.go")
+	if err != nil || !strings.Contains(string(facts), "\ntype ResultContract struct {") {
+		t.Error("the kernel no longer declares ResultContract", err)
 	}
 }

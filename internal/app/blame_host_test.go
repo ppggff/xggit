@@ -14,6 +14,7 @@ import (
 
 	"github.com/egoist/mygo/ui"
 	"xggit/internal/blameui"
+	"xggit/internal/cmdkernel"
 	"xggit/internal/gitread"
 	"xggit/internal/workspacenav"
 )
@@ -82,10 +83,10 @@ func TestBlameColumnsFactsSaveFailureRetryAndSnapshotInstallation(t *testing.T) 
 			t.Fatal("valid current layout lost")
 		}
 	}
-	original, roots := preferenceKey(capturePage(p)), len(a.commands.order)
+	original, roots := cmdkernel.Key(capturePage(p)), len(a.commands.order)
 	for _, bad := range []uiCommandArgs{{ColumnWidths: []historyColumnWidth{{ID: "author", Width: "NaN"}}}, {ColumnOrder: []string{"author", "author"}}, {ColumnOrder: []string{"unknown"}}, {ColumnOrder: []string{"author"}, ProjectionToken: "stale"}} {
 		r := a.ExecuteUICommand(a.pageCommandRequest("blame.columns", string(commandArguments(bad))))
-		if r.Status != "rejected" || preferenceKey(capturePage(p)) != original || len(a.commands.order) != roots {
+		if r.Status != "rejected" || cmdkernel.Key(capturePage(p)) != original || len(a.commands.order) != roots {
 			t.Fatal("invalid layout changed state", r)
 		}
 	}

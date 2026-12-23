@@ -6,6 +6,7 @@ import (
 	"reflect"
 	"strconv"
 	"strings"
+	"xggit/internal/cmdkernel"
 	"xggit/internal/readingcontrol"
 )
 
@@ -134,8 +135,8 @@ func (a *App) resolveDefinitionEditor(d *definitionDraft, args uiCommandArgs) (*
 	}
 	records := r.rawRecords()
 	v := &auxiliaryIntent{kind: "definition.editor.applied", changed: nextText != text || !reflect.DeepEqual(reading, &after) || focus,
-		before: commandKernelTarget{Auxiliary: definitionAux(records, d, r.editing, a.commands.library.open, a.commands.library.panelSession)},
-		after:  commandKernelTarget{Auxiliary: definitionAux(records, next, r.editing, a.commands.library.open, a.commands.library.panelSession)}}
+		before: cmdkernel.Target{Auxiliary: definitionAux(records, d, r.editing, a.commands.library.open, a.commands.library.panelSession)},
+		after:  cmdkernel.Target{Auxiliary: definitionAux(records, next, r.editing, a.commands.library.open, a.commands.library.panelSession)}}
 	v.swap = func() {
 		next.epoch++
 		next.readerEpoch++

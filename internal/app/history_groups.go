@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"strconv"
 	"strings"
+	"xggit/internal/cmdkernel"
 	"xggit/internal/gitread"
 )
 
@@ -209,5 +210,5 @@ func (v termSelection) rangeTarget() string {
 	return strconv.Itoa(min(v.anchor, v.end)) + ":" + strconv.Itoa(max(v.anchor, v.end))
 }
 func (v termSelection) token() string {
-	return preferenceKey([]any{v.scope, v.key, v.anchor, v.end, v.pair})
+	return cmdkernel.Key([]any{v.scope, v.key, v.anchor, v.end, v.pair})
 }

@@ -6,6 +6,7 @@ import (
 	"sort"
 	"strings"
 	"time"
+	"xggit/internal/cmdkernel"
 	"xggit/internal/diagnostic"
 	"xggit/internal/logview"
 	"xggit/internal/readingcontrol"
@@ -26,7 +27,7 @@ func (a *App) logProjection(c *ui.Context) logFrame {
 	f := logFrame{run: a.commandRun(), store: diagnostic.Default, consoleEpoch: d.consoleEpoch, detailEpoch: d.detailEpoch}
 	state := a.diagnosticConsoleState()
 	native := a.diagnosticConsoleReadingValue()
-	v := logview.Values{NoRowHover: a.prefs.noListHover("diagnostics"), Scene: fmt.Sprintf("%s:log:%d:%s", f.run, d.consoleEpoch, preferenceKey(fmt.Sprintf("%p", f.store))), Token: a.diagnosticConsoleToken(), Open: d.open, Query: d.query, QueryLifetime: a.textLifetime("diagnostic/query"), FromOperations: d.fromOperations, Follow: state.Follow, Following: native.Position.Following, ReadBusy: d.job.busy, ExportBusy: a.exportJob.busy, ConsoleVersion: d.readingVersion, FollowEpoch: d.followEpoch, ListPosition: native.Position, ListAnchor: d.restoreAnchor, RestorePending: d.restoreAnchor != ""}
+	v := logview.Values{NoRowHover: a.prefs.noListHover("diagnostics"), Scene: fmt.Sprintf("%s:log:%d:%s", f.run, d.consoleEpoch, cmdkernel.Key(fmt.Sprintf("%p", f.store))), Token: a.diagnosticConsoleToken(), Open: d.open, Query: d.query, QueryLifetime: a.textLifetime("diagnostic/query"), FromOperations: d.fromOperations, Follow: state.Follow, Following: native.Position.Following, ReadBusy: d.job.busy, ExportBusy: a.exportJob.busy, ConsoleVersion: d.readingVersion, FollowEpoch: d.followEpoch, ListPosition: native.Position, ListAnchor: d.restoreAnchor, RestorePending: d.restoreAnchor != ""}
 	v.Style = logview.Style{MenuDecorated: widgetDecorated(c, "action.border", a), InputDecorated: widgetDecorated(c, "input.border", a), MenuBorder: paletteWidget(c, "action.border", a), InputBorder: paletteWidget(c, "input.border", a)}
 	if d.actionID != "" || d.taskID != 0 {
 		v.Association = t("正在查看此操作的关联诊断")

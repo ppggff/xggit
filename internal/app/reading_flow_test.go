@@ -9,6 +9,7 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+	"xggit/internal/cmdkernel"
 	"xggit/internal/gitread"
 	"xggit/internal/workspacenav"
 )
@@ -20,23 +21,23 @@ func TestCompletionRejectsCanceledAndReorderedResults(t *testing.T) {
 	applied := 0
 	j.stop()
 	j.busy = true
-	a.completeTask(j, old, func() { applied += 100 }, errors.New("old error"), discardCanceledRead)
+	a.completeTask(j, old, func() { applied += 100 }, errors.New("old error"), cmdkernel.DiscardCanceledRead)
 	if applied != 0 || !j.busy || j.err != "" {
 		t.Fatal("stale result changed new request", j)
 	}
-	a.completeTask(j, j.seq, func() { applied++ }, nil, discardCanceledRead)
+	a.completeTask(j, j.seq, func() { applied++ }, nil, cmdkernel.DiscardCanceledRead)
 	if applied != 1 || j.busy {
 		t.Fatal("current result missing")
 	}
 	j.busy = true
 	generation := j.seq
 	j.stop()
-	a.completeTask(j, generation, func() { applied += 100 }, errors.New("late cleanup"), discardCanceledRead)
+	a.completeTask(j, generation, func() { applied += 100 }, errors.New("late cleanup"), cmdkernel.DiscardCanceledRead)
 	if applied != 1 || j.err != "" {
 		t.Fatal("canceled cleanup applied")
 	}
 	a.closing = true
-	a.completeTask(j, j.seq, func() { applied += 100 }, nil, discardCanceledRead)
+	a.completeTask(j, j.seq, func() { applied += 100 }, nil, cmdkernel.DiscardCanceledRead)
 	if applied != 1 {
 		t.Fatal("closed application updated")
 	}

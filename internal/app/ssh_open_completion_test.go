@@ -6,6 +6,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"testing"
+	"xggit/internal/cmdkernel"
 )
 
 func TestSSHOpenCompletionSavesAndClosesOnlyAlongActualExecution(t *testing.T) {
@@ -106,7 +107,7 @@ func TestSSHOpenCompletionWaitsForRequestedWorktree(t *testing.T) {
 			}
 			late := commandRecordCallback(t, queue)
 			if fail {
-				a.completeTask(&owner.workJob, owner.workJob.seq, nil, errors.New("controlled requested worktree failure"), discardCanceledRead)
+				a.completeTask(&owner.workJob, owner.workJob.seq, nil, errors.New("controlled requested worktree failure"), cmdkernel.DiscardCanceledRead)
 			}
 			late()
 			r = wait(r.RequestID)

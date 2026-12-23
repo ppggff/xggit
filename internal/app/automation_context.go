@@ -7,6 +7,7 @@ import (
 
 	"github.com/egoist/mygo/ui/editor"
 	"xggit/internal/automation"
+	"xggit/internal/cmdkernel"
 	"xggit/internal/detailread"
 )
 
@@ -74,7 +75,7 @@ func (a *App) readAutomationContext(req automation.Request) automation.Response 
 		rev, path := automationDiffSource(p, kind == "diff-old")
 		sources[kind] = map[string]string{"revision": rev, "path": path}
 	}
-	key := preferenceKey(map[string]any{"run": req.Run, "repository": req.Repository, "page": req.Page, "pageInstance": fmt.Sprintf("%p", p), "commit": p.commit.OID, "file": p.currentPath, "sources": sources, "scope": p.scope, "comparison": p.comparison, "history": p.historyJob.seq, "detail": p.detailJob.seq, "fileGeneration": p.fileJob.seq, "ready": ready, "buffers": buffers})
+	key := cmdkernel.Key(map[string]any{"run": req.Run, "repository": req.Repository, "page": req.Page, "pageInstance": fmt.Sprintf("%p", p), "commit": p.commit.OID, "file": p.currentPath, "sources": sources, "scope": p.scope, "comparison": p.comparison, "history": p.historyJob.seq, "detail": p.detailJob.seq, "fileGeneration": p.fileJob.seq, "ready": ready, "buffers": buffers})
 
 	descriptor := map[string]any{"run": req.Run, "repository": req.Repository, "page": req.Page, "revision": key, "ready": ready, "commit": p.commit.OID, "file": p.currentPath, "sourceRevision": p.sourceRev, "sourcePath": p.sourcePath, "comparison": p.comparison, "textIsUntrusted": true, "sources": sources, "snapshotOnly": true, "available": available, "contentRead": a.prefs.AutomationContentRead, "maxLines": automationContextLines, "maxBytes": automationContextBytes, "readOnly": true}
 	if req.Kind == "summary" {

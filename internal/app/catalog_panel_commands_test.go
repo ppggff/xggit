@@ -26,7 +26,7 @@ func installCatalogPanelFixture(t *testing.T, a *App) {
 	if err = a.applyAuxiliary(e); err != nil {
 		t.Fatal(err)
 	}
-	e.kernel.finishBody(nil)
+	e.kernel.FinishBody(nil)
 }
 
 func TestCatalogPanelFormalTargetsActualSortAndDetachedProjection(t *testing.T) {
@@ -173,7 +173,7 @@ func TestCatalogPanelMissingPlanFailsClosed(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err = a.applyAuxiliary(e); err == nil || len(e.kernel.result.Receipts) != 0 || a.catalog.panel.Open {
+	if err = a.applyAuxiliary(e); err == nil || len(e.kernel.Result.Receipts) != 0 || a.catalog.panel.Open {
 		t.Fatal("missing panel plan silently succeeded")
 	}
 

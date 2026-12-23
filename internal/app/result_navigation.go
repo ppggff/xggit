@@ -142,7 +142,7 @@ func (a *App) validateResultCommand(id string, args uiCommandArgs) error {
 // read between validation and page publication.
 func (a *App) openMatchedFile(v *readLifecycleIntent, hit gitread.Match) error {
 	e := a.commands.active
-	if v == nil || v.owner == nil || v.origin == nil || v.route != "search.open" || e == nil || e.lifecycle != v || !e.kernel.running() {
+	if v == nil || v.owner == nil || v.origin == nil || v.route != "search.open" || e == nil || e.lifecycle != v || !e.kernel.Running() {
 		return fmt.Errorf("missing formal search result execution")
 	}
 	p := v.origin

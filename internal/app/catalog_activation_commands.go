@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"slices"
 
+	"xggit/internal/cmdkernel"
 	"xggit/internal/gitread"
 	"xggit/internal/historyread"
 	"xggit/internal/repocatalog"
@@ -122,7 +123,7 @@ func catalogActivationSourceKey(c repocatalog.Catalog, ref repocatalog.Reference
 			return ""
 		}
 	}
-	return preferenceKey(struct {
+	return cmdkernel.Key(struct {
 		Source     repocatalog.Source
 		Execution  repocatalog.ExecutionProfile
 		Connection repocatalog.ConnectionProfile
@@ -208,7 +209,7 @@ func (a *App) resolveCatalogActivation(args uiCommandArgs) (*readLifecycleIntent
 	if err != nil {
 		return nil, err
 	}
-	state := commandKernelReadLifecycle{Phase: "requested", SourceID: v.ref.SourceID, Location: v.location, Repository: v.expectedIdentity}
+	state := cmdkernel.ReadLifecycle{Phase: "requested", SourceID: v.ref.SourceID, Location: v.location, Repository: v.expectedIdentity}
 	if v.owner != nil {
 		state = a.lifecycleValue(v.owner, v.page, v.page.repo, "requested")
 	}
@@ -274,7 +275,7 @@ func (a *App) installCatalogActivation(e *uiCommandExecution, prepared historyre
 	afterRead.SourceID = v.ref.SourceID
 	afterRead.References, afterRead.Worktrees, afterRead.Stashes = len(prepared.Refs), len(prepared.Worktrees), len(prepared.Stashes)
 	if !a.publishReadLifecycle(e, "repository.discovered", beforeRead, afterRead, func() {}) {
-		return errCommandKernelClosed
+		return cmdkernel.ErrClosed
 	}
 	c := v.store.Snapshot()
 	source := c.Entries[v.ref.EntryID].Sources[v.ref.SourceID]
@@ -291,7 +292,7 @@ func (a *App) installCatalogActivation(e *uiCommandExecution, prepared historyre
 	if err != nil {
 		return err
 	}
-	if preferenceKey(c) != preferenceKey(next) {
+	if cmdkernel.Key(c) != cmdkernel.Key(next) {
 		if err := v.store.Update(c.Revision, nil, func(c *repocatalog.Catalog) error { *c = next.Clone(); return nil }); err != nil {
 			e.fail("catalog_save_failed", err.Error())
 			return err
@@ -299,7 +300,7 @@ func (a *App) installCatalogActivation(e *uiCommandExecution, prepared historyre
 		before := catalogClosureTarget(c, v.ref, e.result.CommandID, "registered")
 		after := catalogClosureTarget(v.store.Snapshot(), ref, e.result.CommandID, "observed")
 		if !a.publishReadModel(e, "catalog.source.observed", before, after, func() { a.navigator.dirty = true }) {
-			return errCommandKernelClosed
+			return cmdkernel.ErrClosed
 		}
 	}
 	v.ref = ref
@@ -327,7 +328,7 @@ func (a *App) installCatalogActivation(e *uiCommandExecution, prepared historyre
 		a.navigator.dirty = true
 		a.forgetClosedCatalogReading(v.location)
 	}) {
-		return errCommandKernelClosed
+		return cmdkernel.ErrClosed
 	}
 	a.bindCommandRepository(s)
 	a.loadModules(s)
@@ -349,7 +350,7 @@ func newRepositorySession(prepared historyread.Repository) *session {
 // Read completion coordinates its original activation and optional dismissal.
 // Snapshot installation and merely invoking a handler cannot arm this step.
 func (a *App) coordinateCatalogActivation(e *uiCommandExecution) {
-	if e.lifecycle == nil || e.lifecycle.catalogActivation == nil || e.kernel.result.Error != nil {
+	if e.lifecycle == nil || e.lifecycle.catalogActivation == nil || e.kernel.Result.Error != nil {
 		return
 	}
 	v := e.lifecycle.catalogActivation
@@ -357,7 +358,7 @@ func (a *App) coordinateCatalogActivation(e *uiCommandExecution) {
 		return
 	}
 	if !v.ready {
-		for _, receipt := range e.kernel.result.Receipts {
+		for _, receipt := range e.kernel.Result.Receipts {
 			for _, effect := range receipt.Effects {
 				if effect.After.Lifecycle == nil || effect.After.Lifecycle.PageID != v.page.id {
 					continue
@@ -400,7 +401,7 @@ func (a *App) finishCatalogActivation(e *uiCommandExecution) error {
 		before := a.lifecycleValue(a.current(), v.origin, previous, "open")
 		after := a.lifecycleValue(v.owner, v.page, v.page.repo, "activated")
 		if !a.publishReadLifecycle(e, "repository.activated", before, after, func() { a.selectRepository(v.owner); v.focus = a.navigationFocus() }) {
-			return errCommandKernelClosed
+			return cmdkernel.ErrClosed
 		}
 		a.bindCommandRepository(v.owner)
 	}
@@ -414,7 +415,7 @@ func (a *App) finishCatalogActivation(e *uiCommandExecution) error {
 // Observe actual publications independently of logging/MRU. Older read results,
 // queries, failed commands and this activation's own continuations cannot revoke
 // its intent. The admission order and revocation are never persisted.
-func (a *App) observeCatalogActivationSteering(current *uiCommandExecution, receipt commandKernelReceipt) {
+func (a *App) observeCatalogActivationSteering(current *uiCommandExecution, receipt cmdkernel.Receipt) {
 	steered := false
 	for _, effect := range receipt.Effects {
 		if b, z := effect.Before.Workspace, effect.After.Workspace; b != nil && z != nil {
@@ -438,7 +439,7 @@ func (a *App) observeCatalogActivationSteering(current *uiCommandExecution, rece
 		return
 	}
 	for _, e := range a.commands.executions {
-		if e == current || e.admission >= current.admission || e.lifecycle == nil || !e.kernel.running() {
+		if e == current || e.admission >= current.admission || e.lifecycle == nil || !e.kernel.Running() {
 			continue
 		}
 		if v := e.lifecycle.catalogActivation; v != nil {

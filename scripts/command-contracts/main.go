@@ -12,6 +12,7 @@ import (
 	"strings"
 
 	"xggit/internal/app"
+	"xggit/internal/cmdkernel"
 	"xggit/internal/commandaudit"
 )
 
@@ -66,7 +67,7 @@ func render(root string) ([]byte, error) {
 	specs := (&app.App{}).UICommands()
 	byID := map[string]app.UICommandSpec{}
 	states := map[string]app.UICommandStateContract{}
-	results := map[string]app.UICommandResultContract{}
+	results := map[string]cmdkernel.ResultContract{}
 	for _, spec := range specs {
 		byID[spec.ID] = spec
 		c := spec.Definition.Contract

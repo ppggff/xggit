@@ -4,6 +4,7 @@ import (
 	"maps"
 	"slices"
 	"sort"
+	"xggit/internal/cmdkernel"
 	"xggit/internal/collaboration"
 	"xggit/internal/collaborationui"
 )
@@ -69,7 +70,7 @@ func (c *collaborationProjection) listEntries() []collaboration.Entry {
 			keys = append(keys, oid)
 		}
 		sort.Strings(keys)
-		c.anchorKey = preferenceKey(keys)
+		c.anchorKey = cmdkernel.Key(keys)
 	}
 	return c.entries
 }

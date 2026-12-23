@@ -105,9 +105,9 @@ func taskOwnershipSource(r *Report, rel string, file *ast.File) {
 			valid = true
 		}
 		if bodyReadCalls[call] && s.Sel.Name == "runTask" && call != nil && len(call.Args) == 8 && !call.Ellipsis.IsValid() {
-			valid = nodePublicationText(call.Args[0]) == "plan.execution" && nodePublicationText(call.Args[1]) == "parent" && nodePublicationText(call.Args[2]) == "&plan.page.fileJob" && nodePublicationText(call.Args[3]) == "plan.repo.Location()" && nodePublicationText(call.Args[4]) == "operation" && nodePublicationText(call.Args[5]) == "plan.resources" && nodePublicationText(call.Args[6]) == "discardCanceledRead"
+			valid = nodePublicationText(call.Args[0]) == "plan.execution" && nodePublicationText(call.Args[1]) == "parent" && nodePublicationText(call.Args[2]) == "&plan.page.fileJob" && nodePublicationText(call.Args[3]) == "plan.repo.Location()" && nodePublicationText(call.Args[4]) == "operation" && nodePublicationText(call.Args[5]) == "plan.resources" && nodePublicationText(call.Args[6]) == "cmdkernel.DiscardCanceledRead"
 			if rel == "internal/app/blame_result.go" {
-				valid = nodePublicationText(call.Args[0]) == "e" && nodePublicationText(call.Args[1]) == "parent" && nodePublicationText(call.Args[2]) == "&p.historyJob" && nodePublicationText(call.Args[3]) == "next.Location" && nodePublicationText(call.Args[4]) == "operation" && nodePublicationText(call.Args[5]) == "resources" && nodePublicationText(call.Args[6]) == "discardCanceledRead"
+				valid = nodePublicationText(call.Args[0]) == "e" && nodePublicationText(call.Args[1]) == "parent" && nodePublicationText(call.Args[2]) == "&p.historyJob" && nodePublicationText(call.Args[3]) == "next.Location" && nodePublicationText(call.Args[4]) == "operation" && nodePublicationText(call.Args[5]) == "resources" && nodePublicationText(call.Args[6]) == "cmdkernel.DiscardCanceledRead"
 			}
 
 		}
@@ -116,11 +116,11 @@ func taskOwnershipSource(r *Report, rel string, file *ast.File) {
 			if rel == "internal/app/search_context_result.go" {
 				slot, operation = "&plan.page.searchReading.job", `"load-search-result"`
 			}
-			valid = nodePublicationText(call.Args[0]) == "plan.execution" && nodePublicationText(call.Args[1]) == "parent" && nodePublicationText(call.Args[2]) == slot && nodePublicationText(call.Args[3]) == "plan.repo.Location()" && nodePublicationText(call.Args[4]) == operation && nodePublicationText(call.Args[5]) == "plan.resources" && nodePublicationText(call.Args[6]) == "discardCanceledRead"
+			valid = nodePublicationText(call.Args[0]) == "plan.execution" && nodePublicationText(call.Args[1]) == "parent" && nodePublicationText(call.Args[2]) == slot && nodePublicationText(call.Args[3]) == "plan.repo.Location()" && nodePublicationText(call.Args[4]) == operation && nodePublicationText(call.Args[5]) == "plan.resources" && nodePublicationText(call.Args[6]) == "cmdkernel.DiscardCanceledRead"
 		}
 
 		if bodyReadCalls[call] && s.Sel.Name == "runTask" && call != nil && len(call.Args) == 8 && rel == "internal/app/tag_read_result.go" {
-			valid = nodePublicationText(call.Args[0]) == "plan.execution" && nodePublicationText(call.Args[1]) == "parent" && nodePublicationText(call.Args[2]) == "&plan.page.historyJob" && nodePublicationText(call.Args[3]) == "plan.repo.Location()" && nodePublicationText(call.Args[4]) == `"load-tags"` && nodePublicationText(call.Args[5]) == "plan.resources" && nodePublicationText(call.Args[6]) == "discardCanceledRead"
+			valid = nodePublicationText(call.Args[0]) == "plan.execution" && nodePublicationText(call.Args[1]) == "parent" && nodePublicationText(call.Args[2]) == "&plan.page.historyJob" && nodePublicationText(call.Args[3]) == "plan.repo.Location()" && nodePublicationText(call.Args[4]) == `"load-tags"` && nodePublicationText(call.Args[5]) == "plan.resources" && nodePublicationText(call.Args[6]) == "cmdkernel.DiscardCanceledRead"
 		}
 
 		if bodyReadCalls[call] && s.Sel.Name == "runTask" && call != nil && len(call.Args) == 8 && !call.Ellipsis.IsValid() && (rel == "internal/app/history_read_result.go" || rel == "internal/app/detail_read_result.go") {
@@ -128,18 +128,18 @@ func taskOwnershipSource(r *Report, rel string, file *ast.File) {
 			if rel == "internal/app/detail_read_result.go" {
 				slot, operation = "plan.job", "operation"
 			}
-			valid = nodePublicationText(call.Args[0]) == "plan.execution" && nodePublicationText(call.Args[1]) == "parent" && nodePublicationText(call.Args[2]) == slot && nodePublicationText(call.Args[3]) == "plan.repo.Location()" && nodePublicationText(call.Args[4]) == operation && nodePublicationText(call.Args[5]) == "plan.resources" && nodePublicationText(call.Args[6]) == "discardCanceledRead"
+			valid = nodePublicationText(call.Args[0]) == "plan.execution" && nodePublicationText(call.Args[1]) == "parent" && nodePublicationText(call.Args[2]) == slot && nodePublicationText(call.Args[3]) == "plan.repo.Location()" && nodePublicationText(call.Args[4]) == operation && nodePublicationText(call.Args[5]) == "plan.resources" && nodePublicationText(call.Args[6]) == "cmdkernel.DiscardCanceledRead"
 		}
 
 		if independentReferenceCalls[call] && s.Sel.Name == "runTask" && call != nil && len(call.Args) == 8 && !call.Ellipsis.IsValid() {
-			valid = nodePublicationText(call.Args[0]) == "nil" && nodePublicationText(call.Args[1]) == "nil" && nodePublicationText(call.Args[2]) == "&p.referenceJob" && nodePublicationText(call.Args[4]) == `"load-ref-scope"` && nodePublicationText(call.Args[5]) == "resources" && nodePublicationText(call.Args[6]) == "discardCanceledRead"
+			valid = nodePublicationText(call.Args[0]) == "nil" && nodePublicationText(call.Args[1]) == "nil" && nodePublicationText(call.Args[2]) == "&p.referenceJob" && nodePublicationText(call.Args[4]) == `"load-ref-scope"` && nodePublicationText(call.Args[5]) == "resources" && nodePublicationText(call.Args[6]) == "cmdkernel.DiscardCanceledRead"
 		}
 
 		if independentDirectoryCalls[call] && s.Sel.Name == "runTask" && call != nil && len(call.Args) == 8 && !call.Ellipsis.IsValid() {
-			valid = nodePublicationText(call.Args[0]) == "nil" && nodePublicationText(call.Args[1]) == "nil" && nodePublicationText(call.Args[2]) == "&p.treeJob" && nodePublicationText(call.Args[4]) == `"rebuild-directory"` && nodePublicationText(call.Args[5]) == "resources" && nodePublicationText(call.Args[6]) == "discardCanceledRead"
+			valid = nodePublicationText(call.Args[0]) == "nil" && nodePublicationText(call.Args[1]) == "nil" && nodePublicationText(call.Args[2]) == "&p.treeJob" && nodePublicationText(call.Args[4]) == `"rebuild-directory"` && nodePublicationText(call.Args[5]) == "resources" && nodePublicationText(call.Args[6]) == "cmdkernel.DiscardCanceledRead"
 		}
 		if independentComparisonCalls[call] && s.Sel.Name == "runTask" && call != nil && len(call.Args) == 8 && !call.Ellipsis.IsValid() {
-			valid = nodePublicationText(call.Args[0]) == "nil" && nodePublicationText(call.Args[1]) == "nil" && nodePublicationText(call.Args[2]) == "&active.job" && nodePublicationText(call.Args[3]) == "repo.Location()" && nodePublicationText(call.Args[4]) == `"comparison-history"` && nodePublicationText(call.Args[5]) == "resources" && nodePublicationText(call.Args[6]) == "discardCanceledRead"
+			valid = nodePublicationText(call.Args[0]) == "nil" && nodePublicationText(call.Args[1]) == "nil" && nodePublicationText(call.Args[2]) == "&active.job" && nodePublicationText(call.Args[3]) == "repo.Location()" && nodePublicationText(call.Args[4]) == `"comparison-history"` && nodePublicationText(call.Args[5]) == "resources" && nodePublicationText(call.Args[6]) == "cmdkernel.DiscardCanceledRead"
 		}
 
 		if !valid {
@@ -175,15 +175,15 @@ func taskOwnershipSource(r *Report, rel string, file *ast.File) {
 		if fn.Type.Params == nil || len(fn.Type.Params.List) < 2 || nodePublicationText(fn.Type.Params.List[1].Type) != "*uiCommandTask" {
 			r.Violations = append(r.Violations, "task scheduler loses typed parent: "+rel)
 		}
-		allowed := []string{"execution.fail", "execution.kernel.running", "execution.typed"}
+		allowed := []string{"execution.fail", "execution.kernel.Running", "execution.typed"}
 		switch fn.Name.Name {
 		case "runTask":
-			allowed = []string{"append", "read", "post", "a.completeTask", "a.taskOwnerAllowed", "a.trackUICommandTask", "a.uiPost", "a.win.Update", "cancel", "context.Background", "context.WithCancel", "context.WithValue", "ctx.Err", "diagnostic.Default.Begin", "diagnostic.Identity", "diagnostic.WithAction", "execution.fail", "execution.kernel.effectContract.allowsTask", "finish", "gitread.ClassifyDiagnosticError", "gitread.WithBinding", "j.stop", "time.Now", "work"}
+			allowed = []string{"append", "read", "post", "a.completeTask", "a.taskOwnerAllowed", "a.trackUICommandTask", "a.uiPost", "a.win.Update", "cancel", "context.Background", "context.WithCancel", "context.WithValue", "ctx.Err", "diagnostic.Default.Begin", "diagnostic.Identity", "diagnostic.WithAction", "execution.fail", "execution.kernel.EffectContract.AllowsTask", "finish", "gitread.ClassifyDiagnosticError", "gitread.WithBinding", "j.stop", "time.Now", "work"}
 			if !taskOwnerCheck(fn.Body, 1, "!a.taskOwnerAllowed(execution, parentTask)", "") {
 				r.Violations = append(r.Violations, "task scheduler lacks owner admission before replacing job: "+rel)
 			}
 		case "trackUICommandTask":
-			allowed = []string{"a.observeCommandTask", "a.taskOwnerAllowed", "a.trackCatalogReloadTask", "a.typedTaskGuard", "append", "err.Error", "execution.fail", "execution.kernel.beginTask", "j.binding.Info", "kindOrBackground", "len", "parent.kernel.continueTask"}
+			allowed = []string{"a.observeCommandTask", "a.taskOwnerAllowed", "a.trackCatalogReloadTask", "a.typedTaskGuard", "append", "err.Error", "execution.fail", "execution.kernel.BeginTask", "j.binding.Info", "kindOrBackground", "len", "parent.kernel.ContinueTask"}
 			if !taskOwnerCheck(fn.Body, 0, "!a.taskOwnerAllowed(execution, parent)", "false") {
 				r.Violations = append(r.Violations, "task registration lacks owner admission: "+rel)
 			}
@@ -195,7 +195,7 @@ func taskOwnershipSource(r *Report, rel string, file *ast.File) {
 				}
 				return true
 			})
-			for _, term := range []string{"execution != nil && (execution.kernel == nil || execution.observation || !execution.typed())", "execution != nil && (!execution.kernel.running() || execution.kernel.applying || execution.kernel.sealed && parent == nil)", "parent != nil && (execution == nil || parent.execution != execution || parent.kernel == nil || parent.kernel.owner != execution.kernel || parent.done || parent.kernel.done)"} {
+			for _, term := range []string{"execution != nil && (execution.kernel == nil || execution.observation || !execution.typed())", "execution != nil && (!execution.kernel.Running() || execution.kernel.Applying || execution.kernel.Sealed && parent == nil)", "parent != nil && (execution == nil || parent.execution != execution || parent.kernel == nil || parent.kernel.Owner != execution.kernel || parent.done || parent.kernel.Done)"} {
 				if !terms[term] {
 					r.Violations = append(r.Violations, "task owner validation loses root or parent contract: "+rel)
 				}
@@ -250,7 +250,7 @@ func taskCompletionOrigin(r *Report, rel string, fn *ast.FuncDecl) {
 	if capture == 0 || clear <= capture || owned <= clear || restore <= owned || resources == 0 || resources >= clear {
 		r.Violations = append(r.Violations, "task completion lacks unconditional origin installation or restoration: "+rel)
 	}
-	allowed := []string{"a.nextOpen", "a.startPreviewResources", "a.settleCatalogReloads", "a.typedTaskGuard", "appliedTaskResult", "applyTaskResult", "command.execution.kernel.checkContext", "command.finish", "command.kernel.guard.matches", "fmt.Errorf", "gitread.ClassifyDiagnosticError", "j.stop", "resultCallback"}
+	allowed := []string{"a.nextOpen", "a.startPreviewResources", "a.settleCatalogReloads", "a.typedTaskGuard", "appliedTaskResult", "applyTaskResult", "command.execution.kernel.CheckContext", "command.finish", "command.kernel.Guard.Matches", "fmt.Errorf", "gitread.ClassifyDiagnosticError", "j.stop", "resultCallback"}
 	for i, stmt := range fn.Body.List {
 		ast.Inspect(stmt, func(n ast.Node) bool {
 			call, ok := n.(*ast.CallExpr)

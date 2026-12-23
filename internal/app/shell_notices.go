@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"slices"
 	"time"
+	"xggit/internal/cmdkernel"
 )
 
 const noticeHistoryLimit = 50
@@ -113,7 +114,7 @@ func (a *App) resolveNoticeHistory(args uiCommandArgs) (*auxiliaryIntent, error)
 	if args.ProjectionToken != token {
 		return nil, fmt.Errorf("通知记录已变化")
 	}
-	before := commandKernelAuxiliary{Panel: "notification", Key: token, Count: len(a.notices.history)}
+	before := cmdkernel.Auxiliary{Panel: "notification", Key: token, Count: len(a.notices.history)}
 	after := before
 	unread, _ := a.notices.unread()
 	v := &auxiliaryIntent{}

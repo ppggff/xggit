@@ -254,9 +254,9 @@ func TestWorkspaceRepositoryActivationRejectsChangedRememberedPage(t *testing.T)
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer e.kernel.cancelCtx()
+	defer e.kernel.CancelCtx()
 	other.pages.Select(second)
-	if a.applyWorkspace(e) == nil || a.current().current() != original || other.current() != second || len(e.kernel.result.Receipts) != 0 {
+	if a.applyWorkspace(e) == nil || a.current().current() != original || other.current() != second || len(e.kernel.Result.Receipts) != 0 {
 		t.Fatal("a superseded repository activation changed selection or published a receipt")
 	}
 }

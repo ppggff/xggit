@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"xggit/internal/cmdkernel"
 	"xggit/internal/gitread"
 	"xggit/internal/repocatalog"
 )
@@ -33,7 +34,7 @@ func TestSharedProfileActualVerificationSaveAndRemoval(t *testing.T) {
 	a, _, wait := sharedProfileFixture(t)
 	before := a.catalog.store.Snapshot()
 	r := a.ExecuteUICommand(a.pageCommandRequest("execution.configure", `{"name":"formal local","kind":"local-git","git":"git"}`))
-	if r.Status != "accepted" || r.Target == nil || r.Target.Profile == nil || r.Target.Profile.Exists || r.Target.Profile.AppliedKey != "" || r.Target.Owner != (commandKernelOwner{}) {
+	if r.Status != "accepted" || r.Target == nil || r.Target.Profile == nil || r.Target.Profile.Exists || r.Target.Profile.AppliedKey != "" || r.Target.Owner != (cmdkernel.Owner{}) {
 		t.Fatal("missing detached application candidate", r)
 	}
 	id := r.Target.Profile.ID
@@ -76,7 +77,7 @@ func TestSharedProfileSaveFailureRetainsProbeAndDraft(t *testing.T) {
 	catalogRun(t, a, "catalog.open", map[string]any{})
 	catalogRun(t, a, "catalog.section", map[string]any{"mode": "executions"})
 	catalogRun(t, a, "catalog.profile.draft", map[string]any{"kind": "execution", "target": "new", "name": "unsent", "git": "git"})
-	before := preferenceKey(a.catalog.store.Snapshot())
+	before := cmdkernel.Key(a.catalog.store.Snapshot())
 	draft := a.profileDraftValue("execution", "new")
 	r := a.ExecuteUICommand(a.pageCommandRequest("execution.configure", `{"name":"candidate","kind":"local-git","git":"git"}`))
 	fn := receiveProfileCallback(t, q)
@@ -97,7 +98,7 @@ func TestSharedProfileSaveFailureRetainsProbeAndDraft(t *testing.T) {
 	if r.Status != "failed" || r.Error == nil || r.Error.Code != "catalog_save_failed" || len(presentationFacts(r, "execution.probed")) != 1 || len(presentationFacts(r, "execution.configured")) != 0 {
 		t.Fatal("failed save lost real verification prefix", r.Status, r.Error)
 	}
-	if preferenceKey(a.catalog.store.Snapshot()) != before || a.profileDraftValue("execution", "new") != draft || a.catalog.check == nil {
+	if cmdkernel.Key(a.catalog.store.Snapshot()) != before || a.profileDraftValue("execution", "new") != draft || a.catalog.check == nil {
 		t.Fatal("save failure replaced state")
 	}
 	record := retainedCommandRecord(t, a, r.ActionID)
@@ -111,12 +112,12 @@ func TestSharedProfilePanelCloseABAAndLateCallback(t *testing.T) {
 	catalogRun(t, a, "catalog.section", map[string]any{"mode": "executions"})
 	r := a.ExecuteUICommand(a.pageCommandRequest("execution.configure", `{"name":"old","kind":"local-git"}`))
 	fn := receiveProfileCallback(t, q)
-	before := preferenceKey(a.catalog.store.Snapshot())
+	before := cmdkernel.Key(a.catalog.store.Snapshot())
 	catalogRun(t, a, "catalog.open", map[string]any{"visible": false})
 	catalogRun(t, a, "catalog.open", map[string]any{})
 	fn()
 	r = wait(r.RequestID)
-	if r.Status != "canceled" || len(r.Receipts) != 0 || preferenceKey(a.catalog.store.Snapshot()) != before || a.catalog.check != nil {
+	if r.Status != "canceled" || len(r.Receipts) != 0 || cmdkernel.Key(a.catalog.store.Snapshot()) != before || a.catalog.check != nil {
 		t.Fatal("old result entered reopened panel", r.Status)
 	}
 }
@@ -159,10 +160,10 @@ func TestSharedProfileCatalogRevisionAndDraftChangeRejectOldResult(t *testing.T)
 					t.Fatal(err)
 				}
 			}
-			before := preferenceKey(a.catalog.store.Snapshot())
+			before := cmdkernel.Key(a.catalog.store.Snapshot())
 			fn()
 			r = wait(r.RequestID)
-			if r.Status != "canceled" || len(r.Receipts) != 0 || preferenceKey(a.catalog.store.Snapshot()) != before {
+			if r.Status != "canceled" || len(r.Receipts) != 0 || cmdkernel.Key(a.catalog.store.Snapshot()) != before {
 				t.Fatal("superseded callback wrote business state", r.Status)
 			}
 		})
@@ -212,7 +213,7 @@ func TestSharedProfilePreparedVerificationPrefixSurvivesLaterFailure(t *testing.
 		t.Fatal(err)
 	}
 	a.commands.active = prior
-	e.kernel.finishBody(nil)
+	e.kernel.FinishBody(nil)
 	r := wait(result.RequestID)
 	if r.Status != "failed" || len(presentationFacts(r, "execution.probed")) != 1 || len(presentationFacts(r, "execution.configured")) != 0 || len(r.Tasks) != 2 || r.Tasks[0].Status != "ok" || r.Tasks[1].Status != "error" {
 		t.Fatal("serial failure lost actual prefix", r.Status, r.Error, r.Tasks)
@@ -234,14 +235,14 @@ func TestSharedProfileMissingContractAndFactClone(t *testing.T) {
 	if err := a.applySharedProfile(&uiCommandExecution{result: UICommandResult{CommandID: "connection.configure"}}); err == nil {
 		t.Fatal("missing contract accepted")
 	}
-	f := commandKernelProfile{Kind: "execution", ID: "target", Key: "candidate", AppliedKey: "old", Completed: 1, Total: 2}
-	x := commandKernelTarget{Profile: &f}
-	y := x.clone()
-	if !x.equal(y) || x.Profile == y.Profile {
+	f := cmdkernel.Profile{Kind: "execution", ID: "target", Key: "candidate", AppliedKey: "old", Completed: 1, Total: 2}
+	x := cmdkernel.Target{Profile: &f}
+	y := x.Clone()
+	if !x.Equal(y) || x.Profile == y.Profile {
 		t.Fatal("profile clone aliases")
 	}
 	y.Profile.Completed++
-	if x.equal(y) {
+	if x.Equal(y) {
 		t.Fatal("progress missing from identity")
 	}
 }

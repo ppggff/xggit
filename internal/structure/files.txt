@@ -75,8 +75,6 @@ command_definition_source.go palette split
 command_definition_view.go palette split
 command_domain_route.go kernel split
 command_host.go palette split
-command_kernel_execution.go kernel split
-command_kernel_values.go kernel split
 command_library.go palette split
 command_library_view.go palette split
 command_metadata.go palette split

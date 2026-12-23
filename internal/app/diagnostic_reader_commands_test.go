@@ -19,8 +19,8 @@ func TestLogPreparedReaderRejectsLaterReadingAndReopenedDetail(t *testing.T) {
 		t.Fatal(err)
 	}
 	applyError := a.applyReader(e)
-	e.kernel.finishBody(applyError)
-	if applyError == nil || !reflect.DeepEqual(before, diagnosticReadingForTest(a)) || len(e.kernel.snapshot().Receipts) != 0 {
+	e.kernel.FinishBody(applyError)
+	if applyError == nil || !reflect.DeepEqual(before, diagnosticReadingForTest(a)) || len(e.kernel.Snapshot().Receipts) != 0 {
 		t.Fatal("prepared reader overwrote a later actual reading", applyError)
 	}
 	b := a.bindReader(uiCommandArgs{Scope: "diagnostic", Target: "source"})

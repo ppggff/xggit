@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"time"
 
+	"xggit/internal/cmdkernel"
 	"xggit/internal/selfupdate"
 	"xggit/internal/sessionstate"
 	"xggit/internal/updatecontrol"
@@ -24,7 +25,7 @@ func (b *updateBackend) RecoveryRevealer() updateexec.Revealer { return b.reveal
 func updateReadCommand(id string) bool { return id == "updates.check" }
 func (a *App) updateProjectionToken() string {
 	u := &a.updates
-	return "updates:" + a.commandRun() + ":" + preferenceKey(struct {
+	return "updates:" + a.commandRun() + ":" + cmdkernel.Key(struct {
 		Manager, Backend                           string
 		Offer, Job, Reveal                         uint64
 		Busy, RevealBusy, Checked, CancelRequested bool
@@ -50,21 +51,21 @@ func (a *App) resolveUpdateCheck(args uiCommandArgs) (*auxiliaryIntent, error) {
 		return nil, err
 	}
 	fact := a.updates.checkControl.Fact(v.Scope().Metadata())
-	return &auxiliaryIntent{updateCheck: v, before: commandKernelTarget{Update: &fact}, after: commandKernelTarget{Update: &fact}}, nil
+	return &auxiliaryIntent{updateCheck: v, before: cmdkernel.Target{Update: &fact}, after: cmdkernel.Target{Update: &fact}}, nil
 }
 
 func (a *App) updateCheckValid(v *updatecontrol.Check) bool {
 	return a.updates.checkControl.ValidCheck(updateHost{a, &a.updates.job}, v)
 }
-func (a *App) updateCheckTaskGuard(v *updatecontrol.Check, j *job, generation uint64) commandKernelGuard {
+func (a *App) updateCheckTaskGuard(v *updatecontrol.Check, j *job, generation uint64) cmdkernel.Guard {
 	if !a.updateCheckValid(v) || j != &a.updates.job || !v.Owns(generation) {
 		return invalidLifecycleGuard()
 	}
-	return commandKernelGuard{Requests: []commandKernelRequestFence{{Lane: "update-check:" + v.Scope().Metadata().Target, Generation: generation}}}
+	return cmdkernel.Guard{Requests: []cmdkernel.RequestFence{{Lane: "update-check:" + v.Scope().Metadata().Target, Generation: generation}}}
 }
 
 func (a *App) applyUpdateCheck(e *uiCommandExecution, v *updatecontrol.Check) error {
-	if e == nil || e.kernel == nil || !e.kernel.checkContext() || e.result.CommandID != "updates.check" {
+	if e == nil || e.kernel == nil || !e.kernel.CheckContext() || e.result.CommandID != "updates.check" {
 		return fmt.Errorf("缺少有效的正式更新检查合同")
 	}
 	return a.updates.checkControl.ApplyCheck(updateCheckHost{updateHost{a, &a.updates.job}, e, v}, v)
@@ -109,18 +110,18 @@ func (h updateHost) Workspace() (any, bool) {
 type updateRun[F, R any] struct {
 	updateHost
 	e      *uiCommandExecution
-	guard  func(*job, uint64) commandKernelGuard
-	target func(*F) commandKernelTarget
+	guard  func(*job, uint64) cmdkernel.Guard
+	target func(*F) cmdkernel.Target
 }
 
 func (r updateRun[F, R]) Live() bool {
 	task := r.a.commands.activeTask
-	return r.e != nil && r.e.kernel.checkContext() && task != nil && task.execution == r.e && task.slot == r.slot
+	return r.e != nil && r.e.kernel.CheckContext() && task != nil && task.execution == r.e && task.slot == r.slot
 }
 func (r updateRun[F, R]) Commit(kind string, before, after F, apply func()) error {
 	task := r.a.commands.activeTask
-	effect := commandKernelEffect{Kind: kind, Before: r.target(&before), After: r.target(&after)}
-	err := task.kernel.commit(r.guard(task.slot, task.generation), []commandKernelEffect{effect}, func() UIStateToken {
+	effect := cmdkernel.Effect{Kind: kind, Before: r.target(&before), After: r.target(&after)}
+	err := task.kernel.Commit(r.guard(task.slot, task.generation), []cmdkernel.Effect{effect}, func() cmdkernel.StateToken {
 		apply()
 		return r.a.uiStateToken()
 	})
@@ -144,10 +145,10 @@ func (h updateCheckHost) Start(work func(context.Context) (func(updatecontrol.Ru
 	h.e.result.Data = updatecontrol.Result{}
 	run := updateRun[updatecontrol.Fact, updatecontrol.Result]{
 		updateHost: h.updateHost, e: h.e,
-		guard: func(j *job, generation uint64) commandKernelGuard {
+		guard: func(j *job, generation uint64) cmdkernel.Guard {
 			return h.a.updateCheckTaskGuard(h.check, j, generation)
 		},
-		target: func(fact *updatecontrol.Fact) commandKernelTarget { return commandKernelTarget{Update: fact} },
+		target: func(fact *updatecontrol.Fact) cmdkernel.Target { return cmdkernel.Target{Update: fact} },
 	}
 	h.a.fileTask(h.slot, "check-update", func(ctx context.Context) (func(), error) {
 		publish, err := work(ctx)

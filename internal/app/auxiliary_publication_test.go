@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"testing"
+	"xggit/internal/cmdkernel"
 )
 
 func TestAuxiliaryPublicationRejectsMissingTerminalAndForeignExecutionBeforeCallbacks(t *testing.T) {
@@ -18,7 +19,7 @@ func TestAuxiliaryPublicationRejectsMissingTerminalAndForeignExecutionBeforeCall
 			if err != nil {
 				t.Fatal(err)
 			}
-			defer e.kernel.cancel("fixture_done", "done")
+			defer e.kernel.Cancel("fixture_done", "done")
 			calls := 0
 			v.changed = true
 			v.validate = func() error { calls++; return nil }
@@ -31,9 +32,9 @@ func TestAuxiliaryPublicationRejectsMissingTerminalAndForeignExecutionBeforeCall
 			case "missing-kernel":
 				target = &uiCommandExecution{}
 			case "terminal":
-				e.kernel.finishBody(nil)
+				e.kernel.FinishBody(nil)
 			case "canceled":
-				e.kernel.cancel("user_canceled", "canceled")
+				e.kernel.Cancel("user_canceled", "canceled")
 			case "wrong-request":
 				e.result.RequestID = "foreign"
 			case "wrong-command":
@@ -47,7 +48,7 @@ func TestAuxiliaryPublicationRejectsMissingTerminalAndForeignExecutionBeforeCall
 			case "closing":
 				a.closing = true
 			}
-			if err := a.publishAuxiliary(target, v); err == nil || calls != 0 || a.messageOpen || len(e.kernel.result.Receipts) != 0 {
+			if err := a.publishAuxiliary(target, v); err == nil || calls != 0 || a.messageOpen || len(e.kernel.Result.Receipts) != 0 {
 				t.Fatal("invalid publication executed callbacks", scenario, err, calls)
 			}
 		})
@@ -66,7 +67,7 @@ func TestAuxiliaryPublicationKeepsPreparationAndSaveFailureBeforeStateSwap(t *te
 			if err != nil {
 				t.Fatal(err)
 			}
-			defer e.kernel.cancel("fixture_done", "done")
+			defer e.kernel.Cancel("fixture_done", "done")
 			v.changed = true
 			persisted, swapped := false, false
 			v.validate = func() error {
@@ -77,7 +78,7 @@ func TestAuxiliaryPublicationKeepsPreparationAndSaveFailureBeforeStateSwap(t *te
 			}
 			v.persist = func() error { persisted = true; return errors.New("save failed") }
 			v.swap = func() { swapped = true }
-			if err := a.publishAuxiliary(e, v); err == nil || swapped || len(e.kernel.result.Receipts) != 0 || persisted != (stage == "save") {
+			if err := a.publishAuxiliary(e, v); err == nil || swapped || len(e.kernel.Result.Receipts) != 0 || persisted != (stage == "save") {
 				t.Fatal("failed publication changed model or fabricated effects", stage, err)
 			}
 		})
@@ -87,14 +88,14 @@ func TestAuxiliaryPublicationKeepsPreparationAndSaveFailureBeforeStateSwap(t *te
 func TestAuxiliaryAttachedCloseNeedsExplicitExecutionEvenWhenUnrelatedRootIsActive(t *testing.T) {
 	a, _, _ := operationFixture(t)
 	a.messageOpen = true
-	k, err := startCommandKernel(context.Background(), commandKernelStart{ExecutionID: "unrelated-root", CommandID: "unrelated"})
+	k, err := cmdkernel.New(context.Background(), cmdkernel.Start{ExecutionID: "unrelated-root", CommandID: "unrelated"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer k.cancel("fixture_done", "done")
+	defer k.Cancel("fixture_done", "done")
 	a.commands.active = &uiCommandExecution{kernel: k, result: UICommandResult{RequestID: "unrelated-root", CommandID: "unrelated"}}
 	defer func() { a.commands.active = nil }()
-	if err := a.coordinatePanelClose(nil, "message"); err == nil || !a.messageOpen || len(k.result.Receipts) != 0 {
+	if err := a.coordinatePanelClose(nil, "message"); err == nil || !a.messageOpen || len(k.Result.Receipts) != 0 {
 		t.Fatal("missing original execution borrowed active root", err)
 	}
 }

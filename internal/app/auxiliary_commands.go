@@ -10,6 +10,7 @@ import (
 	"maps"
 	"reflect"
 	"slices"
+	"xggit/internal/cmdkernel"
 	"xggit/internal/diagnostic"
 	"xggit/internal/logconsole"
 	"xggit/internal/repocatalog"
@@ -45,29 +46,6 @@ type UICommandFormState struct {
 	Fields int    `json:"fieldCount"`
 	Bytes  int    `json:"bytes"`
 }
-type commandKernelAuxiliary struct {
-	ProfileSelected           string `json:"profileSelected,omitempty"`
-	Mode                      string `json:"mode,omitempty"`
-	TaskGeneration            uint64 `json:"taskGeneration,omitempty"`
-	TaskCancellationRequested bool   `json:"taskCancellationRequested,omitempty"`
-	DetailVisible             bool   `json:"detailVisible,omitempty"`
-	OutputExpanded            bool   `json:"outputExpanded,omitempty"`
-	OutputBytes               int    `json:"outputBytes,omitempty"`
-	Panel                     string `json:"panel"`
-	Visible                   bool   `json:"visible"`
-	CommandID                 string `json:"commandId,omitempty"`
-	Key                       string `json:"key,omitempty"`
-	Fields                    int    `json:"fieldCount,omitempty"`
-	Bytes                     int    `json:"bytes,omitempty"`
-	SettingsSession           uint64 `json:"settingsSession,omitempty"`
-	Session                   uint64 `json:"session,omitempty"`
-	ProbeGeneration           uint64 `json:"probeGeneration,omitempty"`
-	ProbeRunning              bool   `json:"probeRunning,omitempty"`
-	Category                  string `json:"category,omitempty"`
-	Selected                  string `json:"selected,omitempty"`
-	Count                     int    `json:"count,omitempty"`
-	FocusRequested            bool   `json:"focusRequested,omitempty"`
-}
 type auxiliaryIntent struct {
 	messageRead    *historyMetadataRequest
 	aboutLink      *aboutLinkIntent
@@ -84,7 +62,7 @@ type auxiliaryIntent struct {
 	versionFiles   *versionFilesStateIntent
 	themeEdit      *themeEditIntent
 	panelOpen      *panelOpenIntent
-	before, after  commandKernelTarget
+	before, after  cmdkernel.Target
 	kind           string
 	changed        bool
 	swap           func()
@@ -100,7 +78,7 @@ func auxiliaryCommand(id string) bool {
 	return id == "app.restart" || id == "updates.recovery.reveal" || id == "updates.install" || updateReadCommand(id) || titlebarSettingsCommand(id) || id == "diagnostics.clean" || diagnosticReadCommand(id) || diagnosticConsoleCommand(id) || catalogClosureCommand(id) || catalogPanelCommand(id) || versionFilesStateCommand(id) || themeEditCommand(id) || panelOpenCommand(id) || id == "commands.output" || id == "automation.configure" || id == "automation.report" || id == "commands.sequence.cancel" || id == "message.open" || id == "commands.form" || id == "panel.close" || definitionCommand(id) || commandLibraryCommand(id) || navigatorInputCommand(id) || draftCommand(id) || operationControlCommand(id)
 }
 func formState(id string, values map[string]string) UICommandFormState {
-	v := UICommandFormState{ID: id, Key: preferenceKey(values), Fields: len(values)}
+	v := UICommandFormState{ID: id, Key: cmdkernel.Key(values), Fields: len(values)}
 	for k, s := range values {
 		v.Bytes += len(k) + len(s)
 	}
@@ -109,15 +87,15 @@ func formState(id string, values map[string]string) UICommandFormState {
 func (a *App) commandFormState() UICommandFormState {
 	p := &a.commands.panel
 	v := formState(p.id, p.values)
-	v.Token = fmt.Sprintf("form:%s:%d:%s", a.commandRun(), p.formRevision, preferenceKey(struct{ ID, Key string }{v.ID, v.Key}))
+	v.Token = fmt.Sprintf("form:%s:%d:%s", a.commandRun(), p.formRevision, cmdkernel.Key(struct{ ID, Key string }{v.ID, v.Key}))
 	return v
 }
-func formAux(id string, values map[string]string, visible bool) *commandKernelAuxiliary {
+func formAux(id string, values map[string]string, visible bool) *cmdkernel.Auxiliary {
 	v := formState(id, values)
-	return &commandKernelAuxiliary{Panel: "commands", Visible: visible, CommandID: v.ID, Key: v.Key, Fields: v.Fields, Bytes: v.Bytes}
+	return &cmdkernel.Auxiliary{Panel: "commands", Visible: visible, CommandID: v.ID, Key: v.Key, Fields: v.Fields, Bytes: v.Bytes}
 }
-func (a *App) panelAux(panel string) (*commandKernelAuxiliary, error) {
-	v := &commandKernelAuxiliary{Panel: panel}
+func (a *App) panelAux(panel string) (*cmdkernel.Auxiliary, error) {
+	v := &cmdkernel.Auxiliary{Panel: panel}
 	switch panel {
 	case "activity":
 		v.Visible = a.activity.open
@@ -145,7 +123,7 @@ func (a *App) panelAux(panel string) (*commandKernelAuxiliary, error) {
 		}
 	case "ssh":
 		v.Visible, v.Session = a.ssh.Open, a.sshDialogSession
-		v.Key = preferenceKey(a.ssh)
+		v.Key = cmdkernel.Key(a.ssh)
 	case "message":
 		v.Visible, v.Session = a.messageOpen, a.messageSession
 		v.Selected, v.Key = a.messageCommit.OID, a.commitMessageState().Key
@@ -153,7 +131,7 @@ func (a *App) panelAux(panel string) (*commandKernelAuxiliary, error) {
 		v.Visible, v.Session = a.actionView.open, a.actionView.session
 	case "updates":
 		v.Visible, v.Session = a.updates.open, a.updates.panelSession
-		v.Key = preferenceKey(a.updates.transaction)
+		v.Key = cmdkernel.Key(a.updates.transaction)
 	case "about":
 		v.Visible, v.Session = a.about.open, a.about.session
 	case "navigator":
@@ -163,7 +141,7 @@ func (a *App) panelAux(panel string) (*commandKernelAuxiliary, error) {
 		v.Key, v.Visible = active.ID, active.ID != ""
 	case "export-notice":
 		v.Visible = a.exportNotice != ""
-		v.Key = preferenceKey(a.exportNotice)
+		v.Key = cmdkernel.Key(a.exportNotice)
 		v.Bytes = len(a.exportNotice)
 	default:
 		return nil, fmt.Errorf("辅助面板无效")
@@ -249,8 +227,8 @@ func (a *App) resolveAuxiliary(id string, args uiCommandArgs) (*auxiliaryIntent,
 			}
 			return nil, fmt.Errorf("组合已结束或运行摘要已不存在")
 		}
-		return &auxiliaryIntent{kind: "sequence.cancel.requested", changed: true, after: commandKernelTarget{Auxiliary: &commandKernelAuxiliary{Panel: "command-sequence", CommandID: args.Target}}, swap: func() {
-			a.stopSequence(r, "canceled", &UICommandError{Code: "canceled", Message: a.tr("用户取消了组合")})
+		return &auxiliaryIntent{kind: "sequence.cancel.requested", changed: true, after: cmdkernel.Target{Auxiliary: &cmdkernel.Auxiliary{Panel: "command-sequence", CommandID: args.Target}}, swap: func() {
+			a.stopSequence(r, "canceled", &cmdkernel.Error{Code: "canceled", Message: a.tr("用户取消了组合")})
 		}}, nil
 	}
 	if commandLibraryCommand(id) {
@@ -308,7 +286,7 @@ func (a *App) resolveAuxiliary(id string, args uiCommandArgs) (*auxiliaryIntent,
 			after.Session++
 		}
 		if args.Panel == "export-notice" {
-			after.Key = preferenceKey("")
+			after.Key = cmdkernel.Key("")
 			after.Bytes = 0
 		}
 		if args.Panel == "settings" && (before.Visible || before.ProbeRunning) {
@@ -322,7 +300,7 @@ func (a *App) resolveAuxiliary(id string, args uiCommandArgs) (*auxiliaryIntent,
 			after.Session++
 			closed := a.ssh
 			closed.Open = false
-			after.Key = preferenceKey(closed)
+			after.Key = cmdkernel.Key(closed)
 		}
 		v.before.Auxiliary, v.after.Auxiliary = before, &after
 		v.kind, v.changed = "panel.closed", *before != after
@@ -444,12 +422,12 @@ func (a *App) resolveAuxiliary(id string, args uiCommandArgs) (*auxiliaryIntent,
 	return v, nil
 }
 func (a *App) newAuxiliaryExecution(result UICommandResult, v *auxiliaryIntent) (*uiCommandExecution, error) {
-	k, err := startCommandKernel(context.Background(), commandKernelStart{ExecutionID: result.RequestID, CommandID: result.CommandID, Target: v.after})
+	k, err := cmdkernel.New(context.Background(), cmdkernel.Start{ExecutionID: result.RequestID, CommandID: result.CommandID, Target: v.after})
 	if err != nil {
 		return nil, err
 	}
 	e := &uiCommandExecution{result: result, kernel: k, auxiliary: v}
-	k.onTerminal = func() {
+	k.OnTerminal = func() {
 		if p := v.restart; p != nil {
 			a.releaseRestart(p)
 			v.restart = nil
@@ -506,7 +484,7 @@ func (a *App) newAuxiliaryExecution(result UICommandResult, v *auxiliaryIntent) 
 		v.catalogClosure = nil
 		// A target may point at a field inside a prepared plan. Clear both
 		// descriptors too; interior pointers must not retain draft maps/closures.
-		v.before, v.after = commandKernelTarget{}, commandKernelTarget{}
+		v.before, v.after = cmdkernel.Target{}, cmdkernel.Target{}
 	}
 	return e, nil
 }
@@ -541,7 +519,7 @@ func (a *App) applyAuxiliary(e *uiCommandExecution) error {
 	if catalogPanelCommand(e.result.CommandID) && (e.auxiliary == nil || e.auxiliary.catalogPanel == nil) {
 		return fmt.Errorf("缺少正式目录面板合同")
 	}
-	if !e.kernel.running() {
+	if !e.kernel.Running() {
 		return fmt.Errorf("命令已结束")
 	}
 	if e.result.CommandID == "about.link" {
@@ -622,7 +600,7 @@ func (a *App) applyAuxiliary(e *uiCommandExecution) error {
 // Internal coordination contributes application effects to the existing
 // execution, without creating another intent or replacing its operation ID.
 func (a *App) publishAuxiliary(e *uiCommandExecution, v *auxiliaryIntent) error {
-	if e == nil || e.kernel == nil || v == nil || a.closing || !e.kernel.running() || e.result.RequestID != e.kernel.result.ExecutionID || e.result.CommandID != e.kernel.result.CommandID {
+	if e == nil || e.kernel == nil || v == nil || a.closing || !e.kernel.Running() || e.result.RequestID != e.kernel.Result.ExecutionID || e.result.CommandID != e.kernel.Result.CommandID {
 		return fmt.Errorf("辅助状态发布缺少有效原执行")
 	}
 	if v.logConsole != nil {
@@ -647,7 +625,7 @@ func (a *App) publishAuxiliary(e *uiCommandExecution, v *auxiliaryIntent) error 
 			return err
 		}
 	}
-	return e.kernel.commitGuard(commandKernelGuard{}, commandKernelGuard{}, []commandKernelEffect{{Kind: v.kind, Before: v.before, After: v.after}}, func() UIStateToken { v.swap(); return a.uiStateToken() })
+	return e.kernel.CommitGuard(cmdkernel.Guard{}, cmdkernel.Guard{}, []cmdkernel.Effect{{Kind: v.kind, Before: v.before, After: v.after}}, func() cmdkernel.StateToken { v.swap(); return a.uiStateToken() })
 }
 func (a *App) coordinatePanelClose(e *uiCommandExecution, panel string) error {
 	v, err := a.resolveAuxiliary("panel.close", uiCommandArgs{Panel: panel})

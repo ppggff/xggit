@@ -12,7 +12,7 @@ type UILocationRequest struct {
 func (a *App) locationRequestState(s *session) *UILocationRequest {
 	for i := len(a.commands.order) - 1; i >= 0; i-- {
 		e := a.commands.executions[a.commands.order[i]]
-		if e == nil || e.locate == nil || e.locate.owner != s || !e.kernel.running() {
+		if e == nil || e.locate == nil || e.locate.owner != s || !e.kernel.Running() {
 			continue
 		}
 		v := e.locate

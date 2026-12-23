@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 
 	"xggit/internal/buildinfo"
+	"xggit/internal/cmdkernel"
 	"xggit/internal/selfupdate"
 	"xggit/internal/updatecontrol"
 )
@@ -28,16 +29,16 @@ func (a *App) resolveUpdateInstall(args uiCommandArgs) (*auxiliaryIntent, error)
 		return nil, err
 	}
 	fact := v.Fact()
-	return &auxiliaryIntent{updateInstall: v, before: commandKernelTarget{Installation: &fact}, after: commandKernelTarget{Installation: &fact}}, nil
+	return &auxiliaryIntent{updateInstall: v, before: cmdkernel.Target{Installation: &fact}, after: cmdkernel.Target{Installation: &fact}}, nil
 }
 func (a *App) updateInstallValid(v *updatecontrol.Install) bool {
 	return a.updates.checkControl.ValidInstall(updateHost{a, &a.updates.job}, v)
 }
-func (a *App) updateInstallTaskGuard(v *updatecontrol.Install, j *job, generation uint64) commandKernelGuard {
+func (a *App) updateInstallTaskGuard(v *updatecontrol.Install, j *job, generation uint64) cmdkernel.Guard {
 	if !a.updateInstallValid(v) || j != &a.updates.job || !v.Owns(generation) {
 		return invalidLifecycleGuard()
 	}
-	return commandKernelGuard{Requests: []commandKernelRequestFence{{Lane: "update-install:" + v.Scope().Metadata().Target, Generation: generation}}}
+	return cmdkernel.Guard{Requests: []cmdkernel.RequestFence{{Lane: "update-install:" + v.Scope().Metadata().Target, Generation: generation}}}
 }
 func (a *App) applyUpdateInstall(e *uiCommandExecution, v *updatecontrol.Install) error {
 	if e == nil || e.kernel == nil || e.result.CommandID != "updates.install" {
@@ -51,7 +52,7 @@ func (a *App) applyUpdateInstall(e *uiCommandExecution, v *updatecontrol.Install
 // before its task exists.
 type updateInstallAdmission struct{ updateInstallHost }
 
-func (r updateInstallAdmission) Live() bool { return r.e.kernel.checkContext() }
+func (r updateInstallAdmission) Live() bool { return r.e.kernel.CheckContext() }
 func (r updateInstallAdmission) Commit(kind string, before, after updatecontrol.InstallFact, apply func()) error {
 	if r.a.commands.activeTask != nil {
 		return fmt.Errorf("缺少原安装任务发布合同")
@@ -59,8 +60,8 @@ func (r updateInstallAdmission) Commit(kind string, before, after updatecontrol.
 	if !r.a.updateInstallValid(r.install) {
 		return fmt.Errorf("原安装目标已变化")
 	}
-	effect := commandKernelEffect{Kind: kind, Before: commandKernelTarget{Installation: &before}, After: commandKernelTarget{Installation: &after}}
-	return r.e.kernel.commitGuard(commandKernelGuard{}, commandKernelGuard{}, []commandKernelEffect{effect}, func() UIStateToken {
+	effect := cmdkernel.Effect{Kind: kind, Before: cmdkernel.Target{Installation: &before}, After: cmdkernel.Target{Installation: &after}}
+	return r.e.kernel.CommitGuard(cmdkernel.Guard{}, cmdkernel.Guard{}, []cmdkernel.Effect{effect}, func() cmdkernel.StateToken {
 		apply()
 		return r.a.uiStateToken()
 	})
@@ -86,21 +87,21 @@ func (h updateInstallHost) Snapshot() ([]selfupdate.StateFile, string, error) {
 	if err != nil {
 		return nil, "", err
 	}
-	return files, preferenceKey(files), nil
+	return files, cmdkernel.Key(files), nil
 }
 func (h updateInstallHost) Start(work func(context.Context) (func(updatecontrol.Run[updatecontrol.InstallFact, updatecontrol.InstallFact]), error)) {
 	a, e := h.a, h.e
 	a.updates.installing = true
 	run := updateRun[updatecontrol.InstallFact, updatecontrol.InstallFact]{
 		updateHost: h.updateHost, e: e,
-		guard: func(j *job, generation uint64) commandKernelGuard {
+		guard: func(j *job, generation uint64) cmdkernel.Guard {
 			return a.updateInstallTaskGuard(h.install, j, generation)
 		},
-		target: func(fact *updatecontrol.InstallFact) commandKernelTarget {
-			return commandKernelTarget{Installation: fact}
+		target: func(fact *updatecontrol.InstallFact) cmdkernel.Target {
+			return cmdkernel.Target{Installation: fact}
 		},
 	}
-	a.runTask(e, a.commands.activeTask, h.slot, "", "install-update", taskResources{}, settleCanceledTransaction, func(ctx context.Context) (func(), error) {
+	a.runTask(e, a.commands.activeTask, h.slot, "", "install-update", taskResources{}, cmdkernel.SettleCanceledTransaction, func(ctx context.Context) (func(), error) {
 		publish, err := work(ctx)
 		return func() { publish(run) }, err
 	})

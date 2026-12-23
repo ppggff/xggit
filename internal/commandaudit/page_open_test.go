@@ -27,6 +27,10 @@ func TestTypedWorkspaceNavigation(t *testing.T) {
 	if err = os.WriteFile(filepath.Join(dir, "tabs.go"), source, 0600); err != nil {
 		t.Fatal(err)
 	}
+	writeFile(t, filepath.Join(root, "internal/cmdkernel/execution.go"), `package cmdkernel
+type Execution struct{}
+func(*Execution) Commit(x,y int, apply func()){apply()}
+`)
 	writeSource(t, root, "owners.go", `package app
 import nav "xggit/internal/workspacenav"
 type page struct{}
@@ -37,8 +41,6 @@ func(a *App) selectRepository(s *session){a.sessions.Select(s)}
 func(a *App) installRepositoryOrder(){}
 type workspaceTabs struct{}
 func(workspaceTabs) install(*App){}
-type commandKernelExecution struct{}
-func(*commandKernelExecution) commit(x,y int, apply func()){apply()}
 type pageOpenPlan struct{owner *session; destination *page}
 func(p pageOpenPlan) install(){p.owner.pages.Select(p.destination)}
 func(a *App) publishReadLifecycle(_ int,_ string,_ int,_ int,apply func()){apply()}
@@ -93,16 +95,18 @@ func(a *App) openConfigured(s *session){a.selectRepository(s)}
 		}
 	}
 	const originalSwap = `package app
-func(a *App) applyUndoReplay(plan workspaceTabs,k *commandKernelExecution) {
+import "xggit/internal/cmdkernel"
+func(a *App) applyUndoReplay(plan workspaceTabs,k *cmdkernel.Execution) {
  apply := func() { plan.install(a) }
- k.commit(0,0,apply)
+ k.Commit(0,0,apply)
 }
 `
 	writeSource(t, root, "original_swap.go", originalSwap)
 	const catalogSwap = `package app
-func(a *App) installCatalogSource(effects int,k *commandKernelExecution) {
+import "xggit/internal/cmdkernel"
+func(a *App) installCatalogSource(effects int,k *cmdkernel.Execution) {
  apply := func() { a.installRepositoryOrder() }
- if effects > 0 { k.commit(0,effects,apply) } else { apply() }
+ if effects > 0 { k.Commit(0,effects,apply) } else { apply() }
 }
 `
 	writeSource(t, root, "catalog_swap.go", catalogSwap)
@@ -129,7 +133,7 @@ func(a *App) installCatalogSource(effects int,k *commandKernelExecution) {
 		{"callInstaller", "a.selectRepository(s)", "App.selectRepository"},
 		{"captureInstaller", "attach((pageOpenPlan{s,p}).install)", "pageOpenPlan.install"},
 	}
-	writeSource(t, root, "original_swap.go", strings.Replace(originalSwap, "k.commit", "attach(apply); k.commit", 1))
+	writeSource(t, root, "original_swap.go", strings.Replace(originalSwap, "k.Commit", "attach(apply); k.Commit", 1))
 	writeSource(t, root, "catalog_swap.go", strings.Replace(catalogSwap, "else { apply()", "else { go apply()", 1))
 	var contents strings.Builder
 	contents.WriteString("package app\nimport nav \"xggit/internal/workspacenav\"\nfunc pass(*nav.Tabs[*session]){}\n")

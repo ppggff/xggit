@@ -3,6 +3,7 @@ package app
 import (
 	"fmt"
 
+	"xggit/internal/cmdkernel"
 	"xggit/internal/selfupdate"
 	"xggit/internal/updatecontrol"
 )
@@ -26,7 +27,7 @@ func (a *App) updateCancelToken() string {
 	}
 	root := u.job.command.execution
 	done, total := u.checkControl.Progress()
-	return "update-task:" + a.commandRun() + ":" + preferenceKey(struct {
+	return "update-task:" + a.commandRun() + ":" + cmdkernel.Key(struct {
 		Execution, Projection             string
 		Generation                        uint64
 		Installing, Completing, Requested bool
@@ -49,7 +50,7 @@ func (a *App) resolveUpdateCancel(args uiCommandArgs) (*taskCancelIntent, error)
 }
 func (a *App) prepareUpdateCancelTarget() (*taskCancelIntent, error) {
 	u := &a.updates
-	if u.job.command == nil || u.job.command.execution == nil || u.job.command.kernel == nil || u.job.command.execution.kernel == nil || u.job.command.done || u.job.command.kernel.done {
+	if u.job.command == nil || u.job.command.execution == nil || u.job.command.kernel == nil || u.job.command.execution.kernel == nil || u.job.command.done || u.job.command.kernel.Done {
 		return nil, fmt.Errorf("缺少原更新执行及任务合同")
 	}
 	original := u.job.command.execution
@@ -74,7 +75,7 @@ func (a *App) prepareUpdateCancelTarget() (*taskCancelIntent, error) {
 	}
 	p.fact = u.checkControl.Fact(p.scope.Metadata())
 	v := &taskCancelIntent{updateCancel: p, ref: commandJobRef{job: &u.job, name: name}, generation: u.job.seq}
-	v.guard = commandKernelGuard{Requests: []commandKernelRequestFence{{Lane: "update-cancel:" + original.result.RequestID, Generation: v.generation}, {Lane: "update-manager:" + p.fact.Target, Generation: p.scope.Metadata().Generation}}}
+	v.guard = cmdkernel.Guard{Requests: []cmdkernel.RequestFence{{Lane: "update-cancel:" + original.result.RequestID, Generation: v.generation}, {Lane: "update-manager:" + p.fact.Target, Generation: p.scope.Metadata().Generation}}}
 	if !a.updateCancelValid(v) {
 		return nil, fmt.Errorf("原更新任务已变化，请重新查询")
 	}
@@ -86,7 +87,7 @@ func (a *App) updateCancelValid(v *taskCancelIntent) bool {
 	}
 	u, p := &a.updates, v.updateCancel
 	command := u.job.command
-	if p.manager == nil || u.manager != p.manager || !p.scope.Current() || !u.job.busy || u.job.cancel == nil || u.job.seq != v.generation || command == nil || command.kernel == nil || command.done || command.kernel.done || command.execution != p.execution || p.execution == nil || p.execution.kernel == nil || !p.execution.kernel.running() || p.execution.kernel.ctx.Err() != nil || a.updateCancellationPending() {
+	if p.manager == nil || u.manager != p.manager || !p.scope.Current() || !u.job.busy || u.job.cancel == nil || u.job.seq != v.generation || command == nil || command.kernel == nil || command.done || command.kernel.Done || command.execution != p.execution || p.execution == nil || p.execution.kernel == nil || !p.execution.kernel.Running() || p.execution.kernel.Ctx.Err() != nil || a.updateCancellationPending() {
 		return false
 	}
 	if p.check != nil && p.install == nil {
@@ -98,11 +99,11 @@ func (a *App) updateCancelValid(v *taskCancelIntent) bool {
 	}
 	return false
 }
-func (a *App) updateCancelGuard(v *taskCancelIntent) commandKernelGuard {
+func (a *App) updateCancelGuard(v *taskCancelIntent) cmdkernel.Guard {
 	if !a.updateCancelValid(v) {
 		return invalidLifecycleGuard()
 	}
-	return v.guard.clone()
+	return v.guard.Clone()
 }
 
 // Progress reports and the cancel admission share only this short mutex. The

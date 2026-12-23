@@ -1,9 +1,11 @@
 package app
 
+import "xggit/internal/cmdkernel"
+
 import "xggit/internal/pageview"
 
 func tagDocumentIdentity(p *page) string {
-	return preferenceKey([]any{p.sourceRev, p.draft.Text(), p.historyJob.seq})
+	return cmdkernel.Key([]any{p.sourceRev, p.draft.Text(), p.historyJob.seq})
 }
 func (p *page) tagReadingValue() pageview.Reading {
 	if p != nil && p.kind == "tag" && p.tagSource.owner == p {

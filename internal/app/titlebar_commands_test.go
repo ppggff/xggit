@@ -8,6 +8,7 @@ import (
 	"reflect"
 	"testing"
 
+	"xggit/internal/cmdkernel"
 	"xggit/internal/titlebar"
 )
 
@@ -77,10 +78,10 @@ func TestTitlebarPreparedSettingsCannotReplaceNewPreferences(t *testing.T) {
 		t.Fatal(err)
 	}
 	a.prefs.FontSize++
-	if err = a.applyAuxiliary(e); err == nil || a.prefs.ActivityMotionDisabled || len(e.kernel.result.Receipts) != 0 {
+	if err = a.applyAuxiliary(e); err == nil || a.prefs.ActivityMotionDisabled || len(e.kernel.Result.Receipts) != 0 {
 		t.Fatal("old prepared preferences replaced newer value")
 	}
-	e.kernel.cancel("fixture_done", "done")
+	e.kernel.Cancel("fixture_done", "done")
 	if v.titlebar != nil {
 		t.Fatal("terminal retained whole writable preferences")
 	}
@@ -146,7 +147,7 @@ func TestTitlebarUsageSaveFailureKeepsPrimaryFactAndDoesNotRetry(t *testing.T) {
 	}
 	// A later effect/query cannot silently retry the failed companion save.
 	e := a.commands.executions[r.RequestID]
-	a.coordinateToolbarUse(e, commandKernelEffect{Kind: "panel.opened", After: commandKernelTarget{Auxiliary: &commandKernelAuxiliary{Panel: "operations", Visible: true}}})
+	a.coordinateToolbarUse(e, cmdkernel.Effect{Kind: "panel.opened", After: cmdkernel.Target{Auxiliary: &cmdkernel.Auxiliary{Panel: "operations", Visible: true}}})
 	if len(a.prefs.ToolbarUsage) != 0 || len(a.commands.order) != 1 {
 		t.Fatal("terminal callback retried companion")
 	}

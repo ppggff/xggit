@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 
 	"strings"
+	"xggit/internal/cmdkernel"
 	"xggit/internal/gitread"
 	"xggit/internal/operation"
 )
@@ -197,7 +198,7 @@ func operationRecordSummary(r operation.Record, before bool, locale string) stri
 						payload = effect.Before
 					}
 					var target struct {
-						Favorite *commandKernelFavorite `json:"favorite"`
+						Favorite *cmdkernel.Favorite `json:"favorite"`
 					}
 					if json.Unmarshal(payload, &target) == nil && target.Favorite != nil && (present == nil || !before) {
 						value := target.Favorite.Present

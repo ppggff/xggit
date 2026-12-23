@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/egoist/mygo/ui"
+	"xggit/internal/cmdkernel"
 	"xggit/internal/gitread"
 	"xggit/internal/searchread"
 	"xggit/internal/workspacenav"
@@ -127,10 +128,10 @@ func TestSearchColumnsSaveFailurePrefixRetryConversionAndDetachedQuery(t *testin
 			t.Fatal("current layout lost")
 		}
 	}
-	original, roots := preferenceKey(capturePage(p)), len(a.commands.order)
+	original, roots := cmdkernel.Key(capturePage(p)), len(a.commands.order)
 	for _, bad := range []uiCommandArgs{{ColumnOrder: []string{"path", "path"}}, {ColumnWidths: []historyColumnWidth{{ID: "text", Width: "NaN"}}}, {ColumnOrder: []string{"unknown"}}, {ColumnOrder: []string{"path"}, ProjectionToken: "stale"}} {
 		got := a.ExecuteUICommand(a.pageCommandRequest("search.columns", string(commandArguments(bad))))
-		if got.Status != "rejected" || len(a.commands.order) != roots || preferenceKey(capturePage(p)) != original {
+		if got.Status != "rejected" || len(a.commands.order) != roots || cmdkernel.Key(capturePage(p)) != original {
 			t.Fatal("invalid columns changed", got)
 		}
 	}

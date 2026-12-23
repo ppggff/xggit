@@ -10,6 +10,7 @@ import (
 	"slices"
 
 	"github.com/egoist/mygo/ui"
+	"xggit/internal/cmdkernel"
 	"xggit/internal/gitread"
 	"xggit/internal/graph"
 	"xggit/internal/historyread"
@@ -20,7 +21,7 @@ type historyReadPlan struct {
 	owner                                   *session
 	page                                    *page
 	repo                                    *gitread.Repo
-	guard                                   commandKernelGuard
+	guard                                   cmdkernel.Guard
 	execution                               *uiCommandExecution
 	task                                    *uiCommandTask
 	resources                               taskResources
@@ -52,7 +53,7 @@ type historyInstallation struct {
 	result      historyReadResult
 	position    stdwidgets.ListPosition
 	top, cursor string
-	window      UIHistoryWindow
+	window      cmdkernel.UIHistoryWindow
 }
 type historyFollowup struct {
 	needsFiles   bool
@@ -316,7 +317,7 @@ func (a *App) beginHistoryRead(plan *historyReadPlan, parent *uiCommandTask) {
 	progress := gitread.NewHistoryProgress(len(plan.read.Query.Terms()))
 	p.filterProgress = progress
 	previous := p.historyJob.seq
-	a.runTask(plan.execution, parent, &p.historyJob, plan.repo.Location(), "load-history", plan.resources, discardCanceledRead, func(ctx context.Context) (func(), error) {
+	a.runTask(plan.execution, parent, &p.historyJob, plan.repo.Location(), "load-history", plan.resources, cmdkernel.DiscardCanceledRead, func(ctx context.Context) (func(), error) {
 		ctx = progress.WithContext(ctx)
 		var data historyread.WindowResult
 		var err error
@@ -434,14 +435,14 @@ func (a *App) historyReadCurrent(plan *historyReadPlan) bool {
 		return false
 	}
 	p := plan.page
-	return a.externalPageReadCurrent(plan.external, plan.owner, p) && plan.sourceCurrent() && plan.guard.matches(a.liveOpenPageGuard(plan.owner, p)) && p.historyJob.seq == plan.generation && p.primary.owns(plan.generation) && a.commands.active == plan.execution && a.commands.activeTask == plan.task && a.taskBinding == plan.resources.binding
+	return a.externalPageReadCurrent(plan.external, plan.owner, p) && plan.sourceCurrent() && plan.guard.Matches(a.liveOpenPageGuard(plan.owner, p)) && p.historyJob.seq == plan.generation && p.primary.owns(plan.generation) && a.commands.active == plan.execution && a.commands.activeTask == plan.task && a.taskBinding == plan.resources.binding
 }
 func (a *App) prepareHistoryInstallation(plan *historyReadPlan, result historyReadResult) historyInstallation {
 	p := plan.page
 	if result.failure == nil && !maps.Equal(p.folds, plan.read.Folds) {
 		result.data.Graph = graph.BuildIndexed(result.data.Commits, p.folds)
 	}
-	next := historyInstallation{result: result, position: p.historyViewportPosition(), cursor: plan.selectedID, window: UIHistoryWindow{Start: p.historyStart, Loaded: len(result.data.Commits), HasMore: result.data.More, TotalKnown: result.data.Index.TotalKnown()}}
+	next := historyInstallation{result: result, position: p.historyViewportPosition(), cursor: plan.selectedID, window: cmdkernel.UIHistoryWindow{Start: p.historyStart, Loaded: len(result.data.Commits), HasMore: result.data.More, TotalKnown: result.data.Index.TotalKnown()}}
 	if plan.more || plan.saved == nil {
 		if next.position.Row >= 0 && next.position.Row < len(p.graph.Rows) {
 			next.top = p.graph.Rows[next.position.Row].Commit.OID
@@ -479,23 +480,23 @@ func (a *App) publishCommandHistoryResult(plan *historyReadPlan, result historyR
 	}
 	before.Operation, after.Operation = e.result.CommandID, e.result.CommandID
 	after.Phase, after.Revision, after.Path = "body-"+status, "", ""
-	body := commandKernelBody{Kind: "history", Status: status, Count: len(result.data.Commits)}
-	guard := plan.task.kernel.guard
-	fact := commandKernelEffect{Kind: "page.body." + status, Before: commandKernelTarget{Owner: guard.Owner, Lifecycle: &before}, After: commandKernelTarget{Owner: guard.Owner, Lifecycle: &after, Body: &body}}
+	body := cmdkernel.Body{Kind: "history", Status: status, Count: len(result.data.Commits)}
+	guard := plan.task.kernel.Guard
+	fact := cmdkernel.Effect{Kind: "page.body." + status, Before: cmdkernel.Target{Owner: guard.Owner, Lifecycle: &before}, After: cmdkernel.Target{Owner: guard.Owner, Lifecycle: &after, Body: &body}}
 	if result.failure == nil {
 		fact.Before.HistoryWindow = historyWindow(p)
 		fact.After.HistoryWindow = &next.window
 	}
-	effects := []commandKernelEffect{fact}
+	effects := []cmdkernel.Effect{fact}
 	if result.failure == nil && !plan.more && (e.result.CommandID == "history.order" || e.result.CommandID == "history.condition.remove" && e.lifecycle.referenceScope == nil) {
 		old := readingConfiguration(p)
 		ordered := old
 		ordered.Order = plan.read.Query.Order
 		configured := before
 		configured.Phase = "configured"
-		effects = append(effects, commandKernelEffect{Kind: "reading.configuration.applied",
-			Before: commandKernelTarget{Owner: guard.Owner, Lifecycle: &before, Configuration: &old},
-			After:  commandKernelTarget{Owner: guard.Owner, Lifecycle: &configured, Configuration: &ordered}})
+		effects = append(effects, cmdkernel.Effect{Kind: "reading.configuration.applied",
+			Before: cmdkernel.Target{Owner: guard.Owner, Lifecycle: &before, Configuration: &old},
+			After:  cmdkernel.Target{Owner: guard.Owner, Lifecycle: &configured, Configuration: &ordered}})
 	}
 	var forward *undoCommand
 	if result.failure == nil && plan.recordUndo {
@@ -518,7 +519,7 @@ func (a *App) publishCommandHistoryResult(plan *historyReadPlan, result historyR
 		effects, inverse = append(effects, effect), move
 	}
 	var follow historyFollowup
-	err := plan.task.kernel.commit(guard, effects, func() UIStateToken {
+	err := plan.task.kernel.Commit(guard, effects, func() cmdkernel.StateToken {
 		if inverse != nil {
 			installUndoHistoryState(e.undo)
 		}

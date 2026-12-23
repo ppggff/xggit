@@ -5,6 +5,7 @@ import (
 	"slices"
 	"strings"
 
+	"xggit/internal/cmdkernel"
 	"xggit/internal/navigationcommand"
 	"xggit/internal/navigationui"
 	"xggit/internal/navigationview"
@@ -84,7 +85,7 @@ func (a *App) describeSidebarMenu(frame navigationFrame, target navigationcomman
 	// A different native menu or an intervening command (including A→B→A)
 	// cannot reuse a scope. Hash the ordered descriptions because native
 	// choices are delivered by index and label.
-	scope := preferenceKey([]any{frame.token, target, plan.token, a.commands.admission, frame.page.historyJob.seq, items})
+	scope := cmdkernel.Key([]any{frame.token, target, plan.token, a.commands.admission, frame.page.historyJob.seq, items})
 	return navigationcommand.Description{Scope: scope, Items: items}, plan
 }
 

@@ -10,6 +10,7 @@ import (
 
 	"xggit/internal/address"
 	"xggit/internal/automation"
+	"xggit/internal/cmdkernel"
 	"xggit/internal/gitread"
 	"xggit/internal/sourceread"
 )
@@ -37,7 +38,7 @@ func textPosition(cursor string) (int, int, error) {
 
 // A fragment does not advance the completed line count until its last byte.
 func (p *objectGitPlan) publishTextPage(data objectData, target address.Address, src sourceread.Result, key string, start int) error {
-	prefix := preferenceKey([]any{p.repo.Source, target.String(), key}) + ":"
+	prefix := cmdkernel.Key([]any{p.repo.Source, target.String(), key}) + ":"
 	if p.request.Cursor != "" && !strings.HasPrefix(p.request.Cursor, prefix) {
 		return fmt.Errorf("cursor_expired")
 	}
@@ -54,7 +55,7 @@ func (p *objectGitPlan) publishTextPage(data objectData, target address.Address,
 }
 
 func filePageKey(src sourceread.Result) string {
-	return preferenceKey([]any{src.Object, src.ContentDigest, src.Head})
+	return cmdkernel.Key([]any{src.Object, src.ContentDigest, src.Head})
 }
 
 func (p *objectGitPlan) readFiles(ctx context.Context, repo *gitread.Repo, data objectData, rev string) (objectData, error) {

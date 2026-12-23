@@ -27,7 +27,7 @@ func commandReadingSource(r *Report, rel string, file *ast.File) {
 		"commandText":       {"index": "*readingcontrol.Text", "lifetime": "string", "identity": "string"},
 		"definitionRuntime": {"revision": "uint64", "store": "*commanddefs.Store", "entries": "[]definitionEntry", "key": "string", "status": "string", "drafts": "map[string]*definitionDraft", "editing": "string", "texts": "map[string]*commandText"},
 		"readerMount":       {"file": "*filereading.Model", "text": "*readingcontrol.Text", "document": "*commandText", "reading": "stdreader.ReadingState", "lifetime": "string", "args": "uiCommandArgs", "owner": "*session", "page": "*page", "identity": "string"},
-		"readerIntent":      {"file": "*fileReaderIntent", "text": "*textReaderIntent", "args": "uiCommandArgs", "mountArgs": "uiCommandArgs", "owner": "*session", "page": "*page", "guard": "commandKernelGuard", "before": "commandKernelTarget", "after": "commandKernelTarget"},
+		"readerIntent":      {"file": "*fileReaderIntent", "text": "*textReaderIntent", "args": "uiCommandArgs", "mountArgs": "uiCommandArgs", "owner": "*session", "page": "*page", "guard": "cmdkernel.Guard", "before": "cmdkernel.Target", "after": "cmdkernel.Target"},
 		"textReaderIntent":  {"text": "*readingcontrol.Text", "beforeKey": "string", "after": "stdreader.ReadingState", "failure": "error"},
 		"commandFrame":      {"model": "commandview.Snapshot", "run": "string", "library": "bool", "session": "uint64", "store": "*commanddefs.Store", "draft": "*definitionDraft", "source": "*commandText", "output": "*commandText", "execute": "UICommandRequest"},
 		"uiCommandPanel":    {},

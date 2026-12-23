@@ -3,6 +3,7 @@ package app
 import (
 	"fmt"
 
+	"xggit/internal/cmdkernel"
 	"xggit/internal/historyread"
 	"xggit/internal/workspacesnapshot"
 )
@@ -11,7 +12,7 @@ import (
 // and returning to the page, including between frames. The page's reader
 // token separately protects show, marks and relative file navigation.
 type cliFindOwner struct {
-	Source             commandKernelOwner
+	Source             cmdkernel.Owner
 	Scene              string
 	Revision, Steering uint64
 }
@@ -40,7 +41,7 @@ func (a *App) cliFindGuard(s *session, p *page, g cliScope, registered bool) cli
 		todo := p.todoListValue()
 		v.input = todo.Find
 		v.todos, v.indexKey = a.todoFindProjection(s, p, todo)
-		v.token = preferenceKey([]any{owner, a.todoFindSerial, v.todos.generation, v.indexKey,
+		v.token = cmdkernel.Key([]any{owner, a.todoFindSerial, v.todos.generation, v.indexKey,
 			p.todoFindRevision, todo.Find, todo.Query, todo.Filter, todo.Tag, todo.Branch, todo.Selected})
 		return v
 	}
@@ -54,7 +55,7 @@ func (a *App) cliFindGuard(s *session, p *page, g cliScope, registered bool) cli
 	}
 	if v.rows.mode != "" {
 		// Comparison rows already identify their endpoints, gap and path.
-		v.token = preferenceKey([]any{table, p.comparisonInspection != nil})
+		v.token = cmdkernel.Key([]any{table, p.comparisonInspection != nil})
 		return v
 	}
 	if v.input.Enabled {
@@ -74,7 +75,7 @@ type cliCommitFindVersion struct {
 func (p *page) cliHistoryFindToken(table cliCommitFindVersion, locateStatus string) string {
 	// The same visible rows may be installed over a different full index.
 	// Use its identity inside the digest, without traversing its commits.
-	return preferenceKey(struct {
+	return cmdkernel.Key(struct {
 		Table                    cliCommitFindVersion
 		Index, Query             string
 		WindowStart              int

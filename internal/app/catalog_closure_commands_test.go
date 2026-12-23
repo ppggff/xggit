@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"xggit/internal/cmdkernel"
 	"xggit/internal/gitread"
 	"xggit/internal/repocatalog"
 	"xggit/internal/workspacenav"
@@ -60,7 +61,7 @@ func TestCatalogClosureFailedCatalogSaveDoesNotCloseOrCancel(t *testing.T) {
 	cancel := 0
 	p.fileJob.busy = true
 	p.fileJob.cancel = func() { cancel++ }
-	before := preferenceKey(a.catalog.store.Snapshot())
+	before := cmdkernel.Key(a.catalog.store.Snapshot())
 	path := filepath.Join(filepath.Dir(prefPath()), "catalog.json")
 	raw, err := os.ReadFile(path)
 	if err != nil {
@@ -74,7 +75,7 @@ func TestCatalogClosureFailedCatalogSaveDoesNotCloseOrCancel(t *testing.T) {
 	}
 	t.Cleanup(func() { os.Remove(path); os.WriteFile(path, raw, 0600) })
 	r := a.ExecuteUICommand(a.pageCommandRequest("catalog.remove", `{"repository":"`+ref.EntryID+`"}`))
-	if r.Status != "failed" || r.Error.Code != "catalog_save_failed" || len(r.Receipts) != 0 || r.Data.(catalogClosureResult).CatalogSaved || a.sessions.Len() != 1 || preferenceKey(a.catalog.store.Snapshot()) != before || cancel != 0 {
+	if r.Status != "failed" || r.Error.Code != "catalog_save_failed" || len(r.Receipts) != 0 || r.Data.(catalogClosureResult).CatalogSaved || a.sessions.Len() != 1 || cmdkernel.Key(a.catalog.store.Snapshot()) != before || cancel != 0 {
 		t.Fatal("failed archive saved/closed/canceled", r.Status, r.Error)
 	}
 }
@@ -136,9 +137,9 @@ func TestCatalogClosureCheckpointFailurePreventsArchiveDecision(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { os.Remove(path) })
-	before := preferenceKey(a.catalog.store.Snapshot())
+	before := cmdkernel.Key(a.catalog.store.Snapshot())
 	r := a.ExecuteUICommand(a.pageCommandRequest("catalog.remove", `{"repository":"`+ref.EntryID+`"}`))
-	if r.Status != "failed" || r.Error.Code != "workspace_save_failed" || len(r.Receipts) != 0 || preferenceKey(a.catalog.store.Snapshot()) != before || a.sessions.Len() != 1 {
+	if r.Status != "failed" || r.Error.Code != "workspace_save_failed" || len(r.Receipts) != 0 || cmdkernel.Key(a.catalog.store.Snapshot()) != before || a.sessions.Len() != 1 {
 		t.Fatal("archive persisted before its reading checkpoint", r.Status, r.Error)
 	}
 }

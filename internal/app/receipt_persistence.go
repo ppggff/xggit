@@ -1,6 +1,7 @@
 package app
 
 import (
+	"xggit/internal/cmdkernel"
 	"xggit/internal/operation"
 )
 
@@ -8,7 +9,7 @@ func (a *App) captureExecutionReceipts(e *uiCommandExecution) {
 	a.preparePanelCoordination(e)
 	a.prepareNavigationProjection(e)
 	a.prepareUndoProjection(e)
-	e.kernel.onReceipt = func(r commandKernelReceipt) {
+	e.kernel.OnReceipt = func(r cmdkernel.Receipt) {
 		snapshot := a.commandPublicationState(e, r)
 		a.retainCommandPublication(e, r, snapshot)
 		a.consumeUndoReceipt(e, r)

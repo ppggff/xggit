@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"xggit/internal/cmdkernel"
 	"xggit/internal/workspacenav"
 )
 
@@ -64,7 +65,7 @@ func TestExecutionConfigurationRealSSHProbeCancellation(t *testing.T) {
 			a.bindingFactory.Close()
 		}
 	})
-	profiles := preferenceKey(a.prefs.SSHProfiles)
+	profiles := cmdkernel.Key(a.prefs.SSHProfiles)
 	args := uiCommandArgs{Host: f.Host, Git: probeDir + "/git", Adapter: "ssh-native"}
 	run := func() UICommandResult { return a.ExecuteUICommand(a.pageExportRequest("repo.ssh.probe", args)) }
 	openTestPanel(t, a, "repo.ssh.dialog", uiCommandArgs{})
@@ -79,7 +80,7 @@ func TestExecutionConfigurationRealSSHProbeCancellation(t *testing.T) {
 	}
 	r, _ := a.UICommandResult(a.commands.order[len(a.commands.order)-1])
 	r = wait(r.RequestID)
-	if r.Status != "completed" || len(presentationFacts(r, "ssh.probed")) != 1 || a.sshProbeInfo == nil || a.sshProbeInfo.GitVersion == "" || a.sessions.Len() != 0 || preferenceKey(a.prefs.SSHProfiles) != profiles {
+	if r.Status != "completed" || len(presentationFacts(r, "ssh.probed")) != 1 || a.sshProbeInfo == nil || a.sshProbeInfo.GitVersion == "" || a.sessions.Len() != 0 || cmdkernel.Key(a.prefs.SSHProfiles) != profiles {
 		t.Fatal("real SSH verification did not publish isolated success", r.Status, r.Error)
 	}
 	mode("slow")
@@ -117,7 +118,7 @@ func TestExecutionConfigurationRealSSHProbeCancellation(t *testing.T) {
 	mode("normal")
 	r = run()
 	r = wait(r.RequestID)
-	if r.Status != "completed" || a.sshProbeInfo == nil || a.sessions.Len() != 0 || preferenceKey(a.prefs.SSHProfiles) != profiles {
+	if r.Status != "completed" || a.sshProbeInfo == nil || a.sessions.Len() != 0 || cmdkernel.Key(a.prefs.SSHProfiles) != profiles {
 		t.Fatal("explicit probe retry changed repositories or saved connections", r.Status)
 	}
 	for _, pid := range pids {

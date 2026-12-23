@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/egoist/mygo/ui"
+	"xggit/internal/cmdkernel"
 	"xggit/internal/collaboration"
 	"xggit/internal/gitread"
 	"xggit/internal/workspacenav"
@@ -169,7 +170,7 @@ func TestRealAppSSHDisconnectRetryCancelAndCurrentRestore(t *testing.T) {
 	if content == "" {
 		t.Fatal("remote file body not loaded")
 	}
-	profiles := preferenceKey(a.prefs.SSHProfiles)
+	profiles := cmdkernel.Key(a.prefs.SSHProfiles)
 	checkDraft := func(store *collaboration.Store) {
 		t.Helper()
 		state := store.Snapshot()
@@ -186,7 +187,7 @@ func TestRealAppSSHDisconnectRetryCancelAndCurrentRestore(t *testing.T) {
 			t.Fatalf("%s changed the search draft, applied query or comment editor", stage)
 		}
 		checkDraft(a.collaboration.store)
-		if profiles != preferenceKey(a.prefs.SSHProfiles) {
+		if profiles != cmdkernel.Key(a.prefs.SSHProfiles) {
 			t.Fatalf("%s changed the saved connection", stage)
 		}
 	}

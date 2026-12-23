@@ -332,20 +332,20 @@ func TestHistorySearchOpenFreezesMessageAtPreparationAndReleasesIt(t *testing.T)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if e.kernel.result.Target.Revision != p.commits[0].OID {
+	if e.kernel.Result.Target.Revision != p.commits[0].OID {
 		t.Fatal("root target did not expose frozen message")
 	}
 	// A later native row change cannot replace the already prepared target.
 	p.row = 1
 	a.commands.active = e
-	defer func() { a.commands.active = nil; e.kernel.cancel("fixture_done", "done") }()
+	defer func() { a.commands.active = nil; e.kernel.Cancel("fixture_done", "done") }()
 	if err := a.applyReadLifecycle(e); err != nil {
 		t.Fatal(err)
 	}
 	if a.messageCommit.OID != p.commits[0].OID || p.row != 1 || len(presentationFacts(e.snapshot(), "message.opened")) != 1 {
 		t.Fatal("message execution reread mutable row")
 	}
-	e.kernel.finishBody(nil)
+	e.kernel.FinishBody(nil)
 	if v.message != nil || v.owner != nil || v.origin != nil || e.snapshot().Status != "completed" {
 		t.Fatal("terminal retained message owner or callback")
 	}
@@ -362,11 +362,11 @@ func TestPreparedMessageFailureDoesNotDismissCommandSource(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer e.kernel.cancel("fixture_done", "done")
+	defer e.kernel.Cancel("fixture_done", "done")
 	s.pages = workspacenav.Tabs[*page]{}
 	a.commands.active = e
 	defer func() { a.commands.active = nil }()
-	if err := a.applyAuxiliary(e); err == nil || !a.commands.panel.open || a.messageOpen || len(e.kernel.result.Receipts) != 0 {
+	if err := a.applyAuxiliary(e); err == nil || !a.commands.panel.open || a.messageOpen || len(e.kernel.Result.Receipts) != 0 {
 		t.Fatal("failed primary message dismissed its source", err)
 	}
 }

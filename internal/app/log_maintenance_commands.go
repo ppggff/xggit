@@ -6,6 +6,7 @@ import (
 	"sync"
 	"time"
 
+	"xggit/internal/cmdkernel"
 	"xggit/internal/diagnostic"
 	"xggit/internal/logconsole"
 )
@@ -23,22 +24,6 @@ type diagnosticMaintenanceIntent struct {
 	installed, committed       bool
 	outcome                    diagnostic.MaintenanceOutcome
 	result                     diagnosticMaintenanceResult
-}
-
-type commandKernelLogMaintenance struct {
-	StoreRun      string `json:"storeRun"`
-	Mode          string `json:"mode"`
-	Version       uint64 `json:"version"`
-	Epoch         uint64 `json:"epoch"`
-	Generation    uint64 `json:"generation"`
-	Cut           uint64 `json:"cutId"`
-	Disk          bool   `json:"disk"`
-	MemoryRecords int    `json:"memoryRecords"`
-	File          string `json:"file,omitempty"`
-	BeforeBytes   int64  `json:"beforeBytes"`
-	AfterBytes    int64  `json:"afterBytes"`
-	Phase         string `json:"phase"`
-	Complete      bool   `json:"complete"`
 }
 
 // Scalars only: cached results cannot expose a live lease, Store or file list.
@@ -112,11 +97,11 @@ func (a *App) resolveDiagnosticMaintenance(args uiCommandArgs) (*auxiliaryIntent
 	v := &diagnosticMaintenanceIntent{store: diagnostic.Default, scope: scope, metadata: scope.Metadata(), handoff: &diagnosticMaintenanceHandoff{}, before: a.diagnosticConsoleState(), generation: a.diagnostic.job.seq + 1, liveGeneration: a.diagnostic.liveJob.seq}
 	v.result = diagnosticMaintenanceResult{StoreRun: v.metadata.Run, Mode: args.Mode, Phase: "preparing"}
 	fact := v.fact("prepared")
-	return &auxiliaryIntent{logMaintenance: v, before: commandKernelTarget{LogMaintenance: &fact}, after: commandKernelTarget{LogMaintenance: &fact}}, nil
+	return &auxiliaryIntent{logMaintenance: v, before: cmdkernel.Target{LogMaintenance: &fact}, after: cmdkernel.Target{LogMaintenance: &fact}}, nil
 }
 
-func (v *diagnosticMaintenanceIntent) fact(phase string) commandKernelLogMaintenance {
-	return commandKernelLogMaintenance{StoreRun: v.metadata.Run, Mode: v.metadata.Mode, Version: v.metadata.Version, Epoch: v.metadata.Epoch, Generation: v.metadata.Generation, Disk: v.metadata.Disk, Phase: phase}
+func (v *diagnosticMaintenanceIntent) fact(phase string) cmdkernel.LogMaintenance {
+	return cmdkernel.LogMaintenance{StoreRun: v.metadata.Run, Mode: v.metadata.Mode, Version: v.metadata.Version, Epoch: v.metadata.Epoch, Generation: v.metadata.Generation, Disk: v.metadata.Disk, Phase: phase}
 }
 func (a *App) diagnosticMaintenanceSceneCurrent(v *diagnosticMaintenanceIntent) bool {
 	return v != nil && !a.closing && v.store != nil && diagnostic.Default == v.store && a.diagnostic.consoleEpoch == v.before.Epoch && (a.diagnostic.open || a.diagnostic.detailOpen)
@@ -136,15 +121,15 @@ func (a *App) diagnosticMaintenanceValid(v *diagnosticMaintenanceIntent) bool {
 	}
 	return v.scope.Current()
 }
-func (a *App) diagnosticMaintenanceTaskGuard(v *diagnosticMaintenanceIntent, j *job, generation uint64) commandKernelGuard {
+func (a *App) diagnosticMaintenanceTaskGuard(v *diagnosticMaintenanceIntent, j *job, generation uint64) cmdkernel.Guard {
 	if !a.diagnosticMaintenanceValid(v) || !v.installed || j != &a.diagnostic.job || generation != v.generation {
 		return invalidLifecycleGuard()
 	}
-	return commandKernelGuard{Requests: []commandKernelRequestFence{{Lane: "log-maintenance:" + v.metadata.Run, Generation: generation}, {Lane: "log-console", Generation: v.before.Epoch}}}
+	return cmdkernel.Guard{Requests: []cmdkernel.RequestFence{{Lane: "log-maintenance:" + v.metadata.Run, Generation: generation}, {Lane: "log-console", Generation: v.before.Epoch}}}
 }
 
 func (a *App) applyDiagnosticMaintenance(e *uiCommandExecution, v *diagnosticMaintenanceIntent) error {
-	if e == nil || e.kernel == nil || !e.kernel.running() || e.result.CommandID != "diagnostics.clean" || v == nil || v.installed || v.handoff == nil || !a.diagnosticMaintenanceValid(v) {
+	if e == nil || e.kernel == nil || !e.kernel.Running() || e.result.CommandID != "diagnostics.clean" || v == nil || v.installed || v.handoff == nil || !a.diagnosticMaintenanceValid(v) {
 		return fmt.Errorf("缺少有效的正式日志清理合同")
 	}
 	v.installed = true
@@ -176,7 +161,7 @@ func (a *App) failDiagnosticMaintenance(e *uiCommandExecution, v *diagnosticMain
 
 func (a *App) commitDiagnosticMaintenance(e *uiCommandExecution, v *diagnosticMaintenanceIntent, prepareErr error) {
 	task := a.commands.activeTask
-	if e == nil || !e.kernel.checkContext() || task == nil || task.execution != e || task.slot != &a.diagnostic.job || !a.diagnosticMaintenanceValid(v) {
+	if e == nil || !e.kernel.CheckContext() || task == nil || task.execution != e || task.slot != &a.diagnostic.job || !a.diagnosticMaintenanceValid(v) {
 		return
 	}
 	if prepareErr != nil {
@@ -197,22 +182,22 @@ func (a *App) commitDiagnosticMaintenance(e *uiCommandExecution, v *diagnosticMa
 	}
 	v.committed, v.outcome = true, outcome
 	v.result.Phase, v.result.MemoryCleared, v.result.MemoryRecords, v.result.Files, v.result.Complete = "committed", outcome.MemoryCleared, outcome.MemoryRecords, len(outcome.Files), outcome.Complete
-	effects := []commandKernelEffect{}
+	effects := []cmdkernel.Effect{}
 	before, after := v.fact("prepared"), v.fact("committed")
 	after.Version, after.Epoch, after.Cut, after.MemoryRecords, after.Complete = outcome.Version, outcome.Epoch, outcome.Cut, outcome.MemoryRecords, outcome.Complete
 	if outcome.MemoryCleared {
-		effects = append(effects, commandKernelEffect{Kind: "log.memory.cleared", Before: commandKernelTarget{LogMaintenance: &before}, After: commandKernelTarget{LogMaintenance: &after}})
+		effects = append(effects, cmdkernel.Effect{Kind: "log.memory.cleared", Before: cmdkernel.Target{LogMaintenance: &before}, After: cmdkernel.Target{LogMaintenance: &after}})
 	}
 	for _, f := range outcome.Files {
 		b, n := before, after
 		b.File, b.BeforeBytes, b.AfterBytes = f.Name, f.BeforeBytes, f.BeforeBytes
 		n.File, n.BeforeBytes, n.AfterBytes = f.Name, f.BeforeBytes, f.AfterBytes
-		effects = append(effects, commandKernelEffect{Kind: "log.file." + f.Kind, Before: commandKernelTarget{LogMaintenance: &b}, After: commandKernelTarget{LogMaintenance: &n}})
+		effects = append(effects, cmdkernel.Effect{Kind: "log.file." + f.Kind, Before: cmdkernel.Target{LogMaintenance: &b}, After: cmdkernel.Target{LogMaintenance: &n}})
 	}
 	// This is the guard validated immediately before the serialized metadata
 	// operations. Their facts survive our own epoch/version change and later
 	// external policy changes; only the subsequent view read needs a new fence.
-	swap := func() UIStateToken {
+	swap := func() cmdkernel.StateToken {
 		e.result.Data = v.result
 		if a.diagnosticMaintenanceSceneCurrent(v) {
 			a.installDiagnosticMaintenance(outcome)
@@ -220,7 +205,7 @@ func (a *App) commitDiagnosticMaintenance(e *uiCommandExecution, v *diagnosticMa
 		return a.uiStateToken()
 	}
 	if len(effects) > 0 {
-		if failure := task.kernel.commit(live, effects, swap); failure != nil {
+		if failure := task.kernel.Commit(live, effects, swap); failure != nil {
 			a.commandContentFailure(failure)
 			return
 		}
@@ -233,7 +218,7 @@ func (a *App) commitDiagnosticMaintenance(e *uiCommandExecution, v *diagnosticMa
 		a.failDiagnosticMaintenance(e, v, err)
 	}
 	if !a.diagnosticMaintenanceValid(v) {
-		e.kernel.cancel("log_target_changed", "原日志存储已变化")
+		e.kernel.Cancel("log_target_changed", "原日志存储已变化")
 		return
 	}
 	v.result.Phase = "reading"
@@ -264,16 +249,16 @@ func (a *App) installDiagnosticMaintenance(outcome diagnostic.MaintenanceOutcome
 
 func (a *App) publishDiagnosticMaintenanceRead(e *uiCommandExecution, v *diagnosticMaintenanceIntent, snapshot diagnosticReadSnapshot, readErr error) {
 	task := a.commands.activeTask
-	if e == nil || !e.kernel.checkContext() || task == nil || task.execution != e || task.slot != &a.diagnostic.job || !a.diagnosticMaintenanceValid(v) {
+	if e == nil || !e.kernel.CheckContext() || task == nil || task.execution != e || task.slot != &a.diagnostic.job || !a.diagnosticMaintenanceValid(v) {
 		return
 	}
 	before := a.diagnosticSnapshotFact("reading")
-	after := commandKernelLogSnapshot{StoreRun: v.metadata.Run, Version: before.Version + 1, Records: len(snapshot.cache.entries), Complete: readErr == nil, Captured: snapshot.captured.Format(time.RFC3339Nano), Phase: "loaded"}
+	after := cmdkernel.LogSnapshot{StoreRun: v.metadata.Run, Version: before.Version + 1, Records: len(snapshot.cache.entries), Complete: readErr == nil, Captured: snapshot.captured.Format(time.RFC3339Nano), Phase: "loaded"}
 	kind := "log.snapshot.loaded"
 	if readErr != nil {
 		after.Phase, kind = "partial", "log.snapshot.partial"
 	}
-	if err := task.kernel.commit(a.diagnosticMaintenanceTaskGuard(v, task.slot, task.generation), []commandKernelEffect{{Kind: kind, Before: commandKernelTarget{LogSnapshot: &before}, After: commandKernelTarget{LogSnapshot: &after}}}, func() UIStateToken {
+	if err := task.kernel.Commit(a.diagnosticMaintenanceTaskGuard(v, task.slot, task.generation), []cmdkernel.Effect{{Kind: kind, Before: cmdkernel.Target{LogSnapshot: &before}, After: cmdkernel.Target{LogSnapshot: &after}}}, func() cmdkernel.StateToken {
 		a.installDiagnosticReadSnapshot(snapshot, v.metadata.Run, readErr == nil)
 		if !v.outcome.Complete {
 			a.diagnostic.failure = "cleanup-failed"
@@ -289,7 +274,7 @@ func (a *App) publishDiagnosticMaintenanceRead(e *uiCommandExecution, v *diagnos
 		return
 	}
 	if readErr != nil {
-		if e.kernel.result.Error == nil {
+		if e.kernel.Result.Error == nil {
 			e.fail("log_read_failed", readErr.Error())
 		}
 		a.commandContentFailure(readErr)

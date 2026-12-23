@@ -203,7 +203,7 @@ func processSource(r *Report, rel string, file *ast.File) {
 				r.Violations = append(r.Violations, "UI/helper/restore captures process authority: "+key+":"+capability)
 			}
 			if rel == "internal/app/restart_commands.go" && processQueryFunction(fn.Name.Name) {
-				if sel, ok := node.(*ast.SelectorExpr); ok && slices.Contains([]string{"invokeCommand", "ExecuteUICommand", "executeUICommand", "userOperation", "runTask", "fileTask", "save", "persistPrefs", "checkpoint", "commit"}, sel.Sel.Name) {
+				if sel, ok := node.(*ast.SelectorExpr); ok && slices.Contains([]string{"invokeCommand", "ExecuteUICommand", "executeUICommand", "userOperation", "runTask", "fileTask", "save", "persistPrefs", "checkpoint", "Commit", "CommitGuard"}, sel.Sel.Name) {
 					r.Violations = append(r.Violations, "process state query invokes business publication: "+key)
 				}
 				checkWrite := func(expression ast.Expr) {

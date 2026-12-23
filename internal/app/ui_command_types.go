@@ -6,16 +6,13 @@ import (
 	"encoding/json"
 	"sync"
 
+	"xggit/internal/cmdkernel"
 	"xggit/internal/gitread"
 	"xggit/internal/operation"
 )
 
 const UICommandSchema = 1
 
-type UIStateToken struct {
-	Run      string `json:"run"`
-	Revision uint64 `json:"revision"`
-}
 type UIParameter struct {
 	Fields   []UIParameter `json:"fields,omitempty"`
 	Name     string        `json:"name"`
@@ -33,39 +30,35 @@ type UICommandSpec struct {
 	Undoable   bool                    `json:"undoable"`
 }
 type UICommandRequest struct {
-	Version   int             `json:"version"`
-	ID        string          `json:"id"`
-	Arguments json.RawMessage `json:"arguments,omitempty"`
-	Expected  *UIStateToken   `json:"expected,omitempty"`
-	Source    string          `json:"source,omitempty"`
+	Version   int                   `json:"version"`
+	ID        string                `json:"id"`
+	Arguments json.RawMessage       `json:"arguments,omitempty"`
+	Expected  *cmdkernel.StateToken `json:"expected,omitempty"`
+	Source    string                `json:"source,omitempty"`
 	candidate *navCandidate
 	sequence  *sequenceInvocation
 
 	automaticUpdate bool
 }
-type UICommandError struct {
-	Code    string `json:"code"`
-	Message string `json:"message"`
-}
 type UICommandResult struct {
-	ParentRequestID string                 `json:"parentRequestId,omitempty"`
-	RootRequestID   string                 `json:"rootRequestId,omitempty"`
-	StepID          string                 `json:"stepId,omitempty"`
-	Target          *commandKernelTarget   `json:"target,omitempty"`
-	Receipts        []commandKernelReceipt `json:"receipts,omitempty"`
-	CommittedToken  *UIStateToken          `json:"committedToken,omitempty"`
-	OriginContext   UICommandContext       `json:"originContext"`
-	OmittedTasks    int                    `json:"omittedTasks,omitempty"`
-	Version         int                    `json:"version"`
-	RequestID       string                 `json:"requestId"`
-	CommandID       string                 `json:"commandId"`
-	Status          string                 `json:"status"`
-	BeforeToken     UIStateToken           `json:"before"`
-	AfterToken      UIStateToken           `json:"after"`
-	ActionID        string                 `json:"actionId,omitempty"`
-	Tasks           []UICommandTaskState   `json:"tasks,omitempty"`
-	Error           *UICommandError        `json:"error,omitempty"`
-	Data            any                    `json:"data,omitempty"`
+	ParentRequestID string                `json:"parentRequestId,omitempty"`
+	RootRequestID   string                `json:"rootRequestId,omitempty"`
+	StepID          string                `json:"stepId,omitempty"`
+	Target          *cmdkernel.Target     `json:"target,omitempty"`
+	Receipts        []cmdkernel.Receipt   `json:"receipts,omitempty"`
+	CommittedToken  *cmdkernel.StateToken `json:"committedToken,omitempty"`
+	OriginContext   UICommandContext      `json:"originContext"`
+	OmittedTasks    int                   `json:"omittedTasks,omitempty"`
+	Version         int                   `json:"version"`
+	RequestID       string                `json:"requestId"`
+	CommandID       string                `json:"commandId"`
+	Status          string                `json:"status"`
+	BeforeToken     cmdkernel.StateToken  `json:"before"`
+	AfterToken      cmdkernel.StateToken  `json:"after"`
+	ActionID        string                `json:"actionId,omitempty"`
+	Tasks           []UICommandTaskState  `json:"tasks,omitempty"`
+	Error           *cmdkernel.Error      `json:"error,omitempty"`
+	Data            any                   `json:"data,omitempty"`
 }
 
 // OriginContext describes the UI at admission, not a normalized command target.
@@ -129,7 +122,7 @@ type uiCommandExecution struct {
 	locate               *historyLocationIntent
 	selection            *historySelectionIntent
 	result               UICommandResult
-	kernel               *commandKernelExecution
+	kernel               *cmdkernel.Execution
 }
 
 func (e *uiCommandExecution) typed() bool {
@@ -139,7 +132,7 @@ func (e *uiCommandExecution) typed() bool {
 type uiCommandTask struct {
 	slot       *job
 	generation uint64
-	kernel     *commandKernelTask
+	kernel     *cmdkernel.Task
 	override   string
 	kind       string
 	execution  *uiCommandExecution
@@ -289,7 +282,7 @@ func encodeCommandArguments(v uiCommandArgs, control bool) (json.RawMessage, str
 		// Control keys still hash the ordinary encoding with line omitted.
 		data, _ = json.Marshal(buf)
 		if control {
-			key = preferenceKey(&buf.uiCommandArgs)
+			key = cmdkernel.Key(&buf.uiCommandArgs)
 		}
 	} else {
 		data, _ = json.Marshal(&buf.uiCommandArgs)

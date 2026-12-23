@@ -3,6 +3,7 @@ package app
 import (
 	"encoding/json"
 	"fmt"
+	"xggit/internal/cmdkernel"
 )
 
 type activityPanelRequest struct {
@@ -28,7 +29,7 @@ func (a *App) resolveActivityPanel(_ string, args activityPanelRequest) (*auxili
 	if before.Visible != after.Visible {
 		after.Session++
 	}
-	return &auxiliaryIntent{before: commandKernelTarget{Auxiliary: before}, after: commandKernelTarget{Auxiliary: &after}, kind: "panel.changed", changed: before.Visible != after.Visible, swap: func() {
+	return &auxiliaryIntent{before: cmdkernel.Target{Auxiliary: before}, after: cmdkernel.Target{Auxiliary: &after}, kind: "panel.changed", changed: before.Visible != after.Visible, swap: func() {
 		a.activity.open = after.Visible
 		a.activity.panelRevision = after.Session
 	}}, nil

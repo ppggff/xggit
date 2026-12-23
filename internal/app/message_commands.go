@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"slices"
 
+	"xggit/internal/cmdkernel"
 	"xggit/internal/gitread"
 )
 
@@ -18,7 +19,7 @@ type UICommitMessageState struct {
 func (a *App) commitMessageState() UICommitMessageState {
 	v := UICommitMessageState{Open: a.messageOpen, Commit: a.messageCommit.OID}
 	if v.Commit != "" {
-		v.Key = preferenceKey(a.messageCommit)
+		v.Key = cmdkernel.Key(a.messageCommit)
 	}
 	return v
 }
@@ -50,17 +51,17 @@ func (a *App) messageIntent(s *session, p *page, co gitread.Commit) *auxiliaryIn
 	a.captureMessageComponentPose()
 	before, _ := a.panelAux("message")
 	after := *before
-	after.Visible, after.Selected, after.Key = true, co.OID, preferenceKey(co)
+	after.Visible, after.Selected, after.Key = true, co.OID, cmdkernel.Key(co)
 	if !before.Visible || before.Key != after.Key {
 		after.Session++
 	}
 	guard := a.historyOwnerGuard(s, p)
 	return &auxiliaryIntent{
-		before: commandKernelTarget{Auxiliary: before},
-		after:  commandKernelTarget{Revision: co.OID, Auxiliary: &after},
+		before: cmdkernel.Target{Auxiliary: before},
+		after:  cmdkernel.Target{Revision: co.OID, Auxiliary: &after},
 		kind:   "message.opened", changed: *before != after,
 		validate: func() error {
-			if !guard.matches(a.liveOpenPageGuard(s, p)) {
+			if !guard.Matches(a.liveOpenPageGuard(s, p)) {
 				return fmt.Errorf("页面目标已变化，请重新选择")
 			}
 			return nil

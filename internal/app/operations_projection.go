@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"github.com/egoist/mygo/ui"
 	"time"
+	"xggit/internal/cmdkernel"
 	"xggit/internal/diagnostic"
 	"xggit/internal/operation"
 	"xggit/internal/operationsview"
@@ -18,7 +19,7 @@ type operationsFrame struct {
 }
 
 func (a *App) operationsScene() string {
-	return fmt.Sprintf("%s:operations:%d:%s", a.commandRun(), a.actionView.session, preferenceKey(fmt.Sprintf("%p", a.actions)))
+	return fmt.Sprintf("%s:operations:%d:%s", a.commandRun(), a.actionView.session, cmdkernel.Key(fmt.Sprintf("%p", a.actions)))
 }
 
 func (a *App) operationsReadingValue() operationsview.Reading {

@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strconv"
 
+	"xggit/internal/cmdkernel"
 	"xggit/internal/commanddefs"
 	"xggit/internal/operation"
 	"xggit/internal/readingcontrol"
@@ -53,12 +54,12 @@ func (r *definitionRuntime) rawRecords() []json.RawMessage {
 	}
 	return out
 }
-func definitionAux(records []json.RawMessage, d *definitionDraft, editing string, open bool, session uint64) *commandKernelAuxiliary {
+func definitionAux(records []json.RawMessage, d *definitionDraft, editing string, open bool, session uint64) *cmdkernel.Auxiliary {
 	id := editing
 	if d != nil {
 		id = d.ID
 	}
-	return &commandKernelAuxiliary{Panel: "command-library", Session: session, CommandID: id, Visible: open, Selected: editing, Key: preferenceKey(struct {
+	return &cmdkernel.Auxiliary{Panel: "command-library", Session: session, CommandID: id, Visible: open, Selected: editing, Key: cmdkernel.Key(struct {
 		Records []json.RawMessage
 		Draft   *definitionDraft
 	}{records, d}), Count: len(records)}
@@ -228,7 +229,7 @@ func (a *App) resolveDefinition(id string, args uiCommandArgs) (*auxiliaryIntent
 			return nil, fmt.Errorf("用户定义存储不可用，草稿已保留")
 		}
 		e := r.entry(current.ID)
-		if e != nil && (e.record == nil || current.BaseRevision != e.record.Revision || current.BaseKey != preferenceKey(e.record)) || e == nil && current.BaseRevision != 0 {
+		if e != nil && (e.record == nil || current.BaseRevision != e.record.Revision || current.BaseKey != cmdkernel.Key(e.record)) || e == nil && current.BaseRevision != 0 {
 			return nil, fmt.Errorf("已保存定义已变化，草稿未覆盖")
 		}
 		value, issues := a.checkDefinitionDraft(next)
@@ -259,7 +260,7 @@ func (a *App) resolveDefinition(id string, args uiCommandArgs) (*auxiliaryIntent
 			records = append(records, raw)
 		}
 		next.BaseRevision = value.Revision
-		next.BaseKey = preferenceKey(value)
+		next.BaseKey = cmdkernel.Key(value)
 		return a.definitionSaveIntent(records, next, "definition.saved", next.ID), nil
 	}
 	if id == "commands.definition.discard" {
@@ -478,7 +479,7 @@ func (a *App) definitionSaveIntent(records []json.RawMessage, next *definitionDr
 	if afterDraft == nil {
 		afterDraft = r.drafts[target]
 	}
-	v := &auxiliaryIntent{kind: kind, changed: true, before: commandKernelTarget{Auxiliary: definitionAux(old, r.drafts[target], r.editing, p.open, p.panelSession)}, after: commandKernelTarget{Auxiliary: definitionAux(records, afterDraft, r.editing, p.open, p.panelSession)}}
+	v := &auxiliaryIntent{kind: kind, changed: true, before: cmdkernel.Target{Auxiliary: definitionAux(old, r.drafts[target], r.editing, p.open, p.panelSession)}, after: cmdkernel.Target{Auxiliary: definitionAux(records, afterDraft, r.editing, p.open, p.panelSession)}}
 	v.before.Auxiliary.CommandID, v.after.Auxiliary.CommandID = target, target
 	v.persist = func() error {
 		if r.store == nil {

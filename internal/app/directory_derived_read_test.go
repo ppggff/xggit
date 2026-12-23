@@ -3,6 +3,7 @@ package app
 import (
 	"fmt"
 	"testing"
+	"xggit/internal/cmdkernel"
 	"xggit/internal/gitread"
 	"xggit/internal/workspacenav"
 )
@@ -67,10 +68,10 @@ func TestDirectoryBatchExpansionPublishesOneRootAndActualTargets(t *testing.T) {
 		}
 	}
 	// Overlapping recursive targets reject atomically, before any publication.
-	beforeState := preferenceKey(capturePage(p))
+	beforeState := cmdkernel.Key(capturePage(p))
 	roots := len(a.commands.order)
 	bad := a.ExecuteUICommand(a.pageCommandRequest("tree.expand", string(commandArguments(uiCommandArgs{Tree: "files", TreeChanges: []directoryChange{{Target: "deep", Expanded: true, Recursive: true}, {Target: "deep/nested", Expanded: true}}}))))
-	if bad.Status != "rejected" || len(a.commands.order) != roots || preferenceKey(capturePage(p)) != beforeState {
+	if bad.Status != "rejected" || len(a.commands.order) != roots || cmdkernel.Key(capturePage(p)) != beforeState {
 		t.Fatal("overlapping batch partly applied", bad)
 	}
 }

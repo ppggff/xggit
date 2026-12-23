@@ -3,6 +3,7 @@ package app
 import (
 	"fmt"
 	"github.com/egoist/mygo/ui"
+	"xggit/internal/cmdkernel"
 	"xggit/internal/pageui"
 	"xggit/internal/pageview"
 )
@@ -16,7 +17,7 @@ type messageFrame struct {
 func (a *App) messageScene() string {
 	return fmt.Sprintf("message:%s:%d", a.commandRun(), a.messageSession)
 }
-func (a *App) messageToken() string { return preferenceKey(a.commitMessageState()) }
+func (a *App) messageToken() string { return cmdkernel.Key(a.commitMessageState()) }
 func (a *App) messageReadingValue() pageview.Reading {
 	if a.pageUI != nil && a.messageOpen {
 		pose, ok := a.pageUI.MessageReading()
@@ -33,7 +34,7 @@ func (a *App) captureMessageComponentPose() {
 func (a *App) projectMessage(c *ui.Context) messageFrame {
 	f := messageFrame{scene: a.messageScene(), token: a.messageToken(), requests: map[string]UICommandRequest{}}
 	control := func(label, icon, id string, args uiCommandArgs) pageview.Control {
-		key := id + ":" + preferenceKey(args)
+		key := id + ":" + cmdkernel.Key(args)
 		f.requests[key] = UICommandRequest{Version: UICommandSchema, ID: id, Arguments: commandArguments(args), Source: "button"}
 		color := paletteIcon(c, icon, a)
 		if widgetDecorated(c, "icon", a) {

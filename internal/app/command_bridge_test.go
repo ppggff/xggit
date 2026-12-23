@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 	"time"
+	"xggit/internal/cmdkernel"
 )
 
 func TestCommandBridgeVersionTokensAndIdentityWithoutLogging(t *testing.T) {
@@ -69,10 +70,10 @@ func TestRequiredSiblingCancellationClosesOriginalExecution(t *testing.T) {
 			a.trackUICommandTask(a.commands.active, a.commands.activeTask, &first, "first", "", 0, 0)
 			a.trackUICommandTask(a.commands.active, a.commands.activeTask, &second, "second", "", 0, 0)
 			a.commands.active = nil
-			e.kernel.finishBody(nil)
+			e.kernel.FinishBody(nil)
 			before := p.draft.Text()
 			first.stop()
-			if e.snapshot().Status != "canceled" || e.kernel.pending != 0 || !second.command.kernel.done {
+			if e.snapshot().Status != "canceled" || e.kernel.Pending != 0 || !second.command.kernel.Done {
 				t.Fatal("required cancellation did not seal the original root", e.snapshot().Status)
 			}
 			var err error
@@ -81,13 +82,13 @@ func TestRequiredSiblingCancellationClosesOriginalExecution(t *testing.T) {
 			} else if outcome == "cancel" {
 				err = context.Canceled
 			}
-			a.completeTask(&second, 0, func() { t.Error("late sibling applied after required cancellation") }, err, discardCanceledRead)
+			a.completeTask(&second, 0, func() { t.Error("late sibling applied after required cancellation") }, err, cmdkernel.DiscardCanceledRead)
 			if e.snapshot().Status != "canceled" || p.draft.Text() != before {
 				t.Fatal("late sibling changed terminal fact")
 			}
 
 			frozen := e.snapshot()
-			a.completeTask(&first, 0, func() { t.Fatal("canceled sibling late apply") }, nil, discardCanceledRead)
+			a.completeTask(&first, 0, func() { t.Fatal("canceled sibling late apply") }, nil, cmdkernel.DiscardCanceledRead)
 			if !reflect.DeepEqual(frozen, e.snapshot()) {
 				t.Fatal("late sibling rewrote terminal result")
 			}
@@ -107,7 +108,7 @@ func TestCommandBridgeWorkerIgnoringCancelCannotPublish(t *testing.T) {
 		return func() { t.Fatal("worker ignored cancellation and published") }, nil
 	})
 	a.commands.active = nil
-	e.kernel.finishBody(nil)
+	e.kernel.FinishBody(nil)
 	<-started
 	p.historyJob.cancel() // No seq bump: test the context boundary, not job.stop.
 	select {
@@ -127,14 +128,14 @@ func TestCommandBridgeCancellationCleanupPreservesRacingFailure(t *testing.T) {
 	e := testUICommandExecution(t, "updates.install")
 	a.commands.active = e
 	a.updates.installing = true
-	a.runTask(a.commands.active, a.commands.activeTask, &a.updates.job, "", "install-update", taskResources{}, settleCanceledTransaction, func(ctx context.Context) (func(), error) {
+	a.runTask(a.commands.active, a.commands.activeTask, &a.updates.job, "", "install-update", taskResources{}, cmdkernel.SettleCanceledTransaction, func(ctx context.Context) (func(), error) {
 		<-ctx.Done()
 		// The transaction failed, then the user's cancel arrived while the
 		// worker was loading its final state. Its cleanup must still publish.
 		return func() { a.updates.installing = false }, errors.New("installation failed before cancel")
 	})
 	a.commands.active = nil
-	e.kernel.finishBody(nil)
+	e.kernel.FinishBody(nil)
 	// This synthetic bridge task exercises only the scheduler primitive. Public
 	// updates.cancel intentionally rejects tasks without a formal update intent.
 	a.updates.job.cancel()
@@ -162,7 +163,7 @@ func TestCommandBridgeTaskIdentityAndGenerationStayWithProducer(t *testing.T) {
 		}, nil
 	})
 	a.commands.active = nil
-	e.kernel.finishBody(nil)
+	e.kernel.FinishBody(nil)
 	before := e.snapshot()
 	jobState := a.UIState()
 	var found bool
@@ -206,15 +207,15 @@ func TestCommandBridgeTaskDisplayBudgetDoesNotEndExecution(t *testing.T) {
 		a.trackUICommandTask(a.commands.active, a.commands.activeTask, &jobs[i], "read", "", 0, 0)
 	}
 	a.commands.active = nil
-	e.kernel.finishBody(nil)
+	e.kernel.FinishBody(nil)
 	for i := range jobs[:139] {
-		a.completeTask(&jobs[i], 0, nil, nil, discardCanceledRead)
+		a.completeTask(&jobs[i], 0, nil, nil, cmdkernel.DiscardCanceledRead)
 	}
 	v := e.snapshot()
 	if v.Status != "accepted" || len(v.Tasks) != 128 || v.OmittedTasks != 12 {
 		t.Fatal("omitted task no longer mandatory", v)
 	}
-	a.completeTask(&jobs[139], 0, nil, nil, discardCanceledRead)
+	a.completeTask(&jobs[139], 0, nil, nil, cmdkernel.DiscardCanceledRead)
 	if e.snapshot().Status != "completed" {
 		t.Fatal(e.snapshot())
 	}
@@ -229,13 +230,13 @@ func TestCommandBridgeCloseFreezesExecutionBeforeLateCallbacks(t *testing.T) {
 	a.trackUICommandTask(a.commands.active, a.commands.activeTask, &p.historyJob, "history", "", 0, 0)
 	a.trackUICommandTask(a.commands.active, a.commands.activeTask, &p.fileJob, "file", "", 0, 0)
 	a.commands.active = nil
-	e.kernel.finishBody(nil)
+	e.kernel.FinishBody(nil)
 	a.closing = true
 	a.cancelUICommands()
 	frozen := e.snapshot()
 	p.historyJob.stop()
 	p.fileJob.stop()
-	a.completeTask(&p.historyJob, 0, func() { t.Fatal("closed app published") }, nil, discardCanceledRead)
+	a.completeTask(&p.historyJob, 0, func() { t.Fatal("closed app published") }, nil, cmdkernel.DiscardCanceledRead)
 	if frozen.Status != "canceled" || frozen.Error.Code != "app_closed" || frozen.Tasks[0].Status != "canceled" || !reflect.DeepEqual(frozen, e.snapshot()) {
 		t.Fatal("shutdown did not freeze execution", frozen, e.snapshot())
 	}
@@ -252,7 +253,7 @@ func TestCommandBridgeRestoreDoesNotSaveOrReplayExecution(t *testing.T) {
 	j := job{busy: true}
 	a.trackUICommandTask(a.commands.active, a.commands.activeTask, &j, "pending-only", "", 0, 0)
 	a.commands.active = nil
-	e.kernel.finishBody(nil)
+	e.kernel.FinishBody(nil)
 	data, err := a.workspaceSnapshot()
 	if err != nil || strings.Contains(string(data), e.result.RequestID) || strings.Contains(string(data), "pending-only") {
 		t.Fatal("execution leaked into saved workspace", err)
@@ -280,8 +281,8 @@ func TestQueryObservationAndUnpreparedExecutionCannotOwnOrReplaceTasks(t *testin
 		a.commands.active = e
 		j := job{seq: 7, busy: true}
 		called := false
-		a.runTask(a.commands.active, a.commands.activeTask, &j, "", "forbidden-query-task", taskResources{}, discardCanceledRead, func(context.Context) (func(), error) { called = true; return nil, nil })
-		if called || !j.busy || j.seq != 7 || len(e.kernel.result.Tasks) != 0 || e.kernel.result.Error == nil || e.kernel.result.Error.Code != "missing_task_contract" {
+		a.runTask(a.commands.active, a.commands.activeTask, &j, "", "forbidden-query-task", taskResources{}, cmdkernel.DiscardCanceledRead, func(context.Context) (func(), error) { called = true; return nil, nil })
+		if called || !j.busy || j.seq != 7 || len(e.kernel.Result.Tasks) != 0 || e.kernel.Result.Error == nil || e.kernel.Result.Error.Code != "missing_task_contract" {
 			t.Fatal("unprepared/query execution replaced job", observation)
 		}
 		if a.trackUICommandTask(a.commands.active, a.commands.activeTask, &j, "forbidden-query-task", "", 0, 7) {

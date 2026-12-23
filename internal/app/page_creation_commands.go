@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"strings"
 
+	"xggit/internal/cmdkernel"
 	"xggit/internal/gitread"
 	"xggit/internal/historyread"
 )
@@ -333,7 +334,7 @@ func (a *App) resolveSidebarPageCreation(args uiCommandArgs) (*readLifecycleInte
 
 func (a *App) applyPageSidebarCursor(e *uiCommandExecution) error {
 	v := e.lifecycle
-	if !v.originGuard.matches(a.liveOpenPageGuard(v.owner, v.origin)) {
+	if !v.originGuard.Matches(a.liveOpenPageGuard(v.owner, v.origin)) {
 		return fmt.Errorf("页面目标已变化，请重新选择")
 	}
 	rows, _ := a.sidebarRowsSnapshot(v.owner)
@@ -341,10 +342,10 @@ func (a *App) applyPageSidebarCursor(e *uiCommandExecution) error {
 		if sidebarRowKey(row) != v.sideKey {
 			continue
 		}
-		before := commandKernelTarget{Owner: v.guard.Owner, Reference: v.owner.current().sidebar.Cursor()}
+		before := cmdkernel.Target{Owner: v.guard.Owner, Reference: v.owner.current().sidebar.Cursor()}
 		after := before
 		after.Reference = v.sideKey
-		return e.kernel.commit(v.guard, []commandKernelEffect{{Kind: "sidebar.cursor.applied", Before: before, After: after}}, func() UIStateToken {
+		return e.kernel.Commit(v.guard, []cmdkernel.Effect{{Kind: "sidebar.cursor.applied", Before: before, After: after}}, func() cmdkernel.StateToken {
 			v.owner.current().sidebarRows = rows
 			v.owner.current().sideCursor = i
 			v.owner.current().sidebar = v.owner.current().sidebar.WithCursor(v.sideKey)

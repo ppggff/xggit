@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"testing"
+	"xggit/internal/cmdkernel"
 )
 
 func TestLogConsolePublicSelectionOwnsExactBodyAndPublishesActualFields(t *testing.T) {
@@ -71,10 +72,10 @@ func TestLogConsolePreparedIntentRejectsChangedOwnerAndMissingContract(t *testin
 		t.Fatal(err)
 	}
 	a.diagnostic.consoleEpoch++
-	if err = a.applyAuxiliary(e); err == nil || a.diagnostic.query != "" || len(e.kernel.result.Receipts) != 0 {
+	if err = a.applyAuxiliary(e); err == nil || a.diagnostic.query != "" || len(e.kernel.Result.Receipts) != 0 {
 		t.Fatal("changed console accepted stale intent")
 	}
-	e.kernel.cancel("fixture_done", "done")
+	e.kernel.Cancel("fixture_done", "done")
 	if err = a.applyAuxiliary(&uiCommandExecution{result: UICommandResult{CommandID: "diagnostics.filter"}}); err == nil {
 		t.Fatal("missing log contract accepted")
 	}
@@ -106,29 +107,29 @@ func TestLogConsoleAttachedClosePublishesUnderOriginalPageExecution(t *testing.T
 	a := diagnosticCommandFixture(t)
 	s := a.current()
 	g := a.historyOwnerGuard(s, s.current())
-	k, err := startCommandKernel(context.Background(), commandKernelStart{ExecutionID: "original-page-execution", CommandID: "page.refresh", Guard: g, Target: commandKernelTarget{Owner: g.Owner}})
+	k, err := cmdkernel.New(context.Background(), cmdkernel.Start{ExecutionID: "original-page-execution", CommandID: "page.refresh", Guard: g, Target: cmdkernel.Target{Owner: g.Owner}})
 	if err != nil {
 		t.Fatal(err)
 	}
 	e := &uiCommandExecution{kernel: k, result: UICommandResult{RequestID: "original-page-execution", CommandID: "page.refresh"}}
-	otherKernel, err := startCommandKernel(context.Background(), commandKernelStart{ExecutionID: "unrelated", CommandID: "other"})
+	otherKernel, err := cmdkernel.New(context.Background(), cmdkernel.Start{ExecutionID: "unrelated", CommandID: "other"})
 	if err != nil {
 		t.Fatal(err)
 	}
 	a.commands.active = &uiCommandExecution{kernel: otherKernel, result: UICommandResult{RequestID: "unrelated", CommandID: "other"}}
 	defer func() {
 		a.commands.active = nil
-		k.cancel("fixture_done", "done")
-		otherKernel.cancel("fixture_done", "done")
+		k.Cancel("fixture_done", "done")
+		otherKernel.Cancel("fixture_done", "done")
 	}()
 	count := len(a.commands.executions)
 	if err := a.coordinatePanelClose(e, "diagnostics"); err != nil {
 		t.Fatal(err)
 	}
-	if len(otherKernel.result.Receipts) != 0 {
+	if len(otherKernel.Result.Receipts) != 0 {
 		t.Fatal("attached close borrowed another active root")
 	}
-	if a.diagnostic.open || len(k.result.Receipts) != 1 || k.result.Receipts[0].ExecutionID != "original-page-execution" || k.result.Receipts[0].Effects[0].Kind != "log.console.closed" || len(a.commands.executions) != count {
+	if a.diagnostic.open || len(k.Result.Receipts) != 1 || k.Result.Receipts[0].ExecutionID != "original-page-execution" || k.Result.Receipts[0].Effects[0].Kind != "log.console.closed" || len(a.commands.executions) != count {
 		t.Fatal("attached close lost original scope or invented another root", a.error)
 	}
 }

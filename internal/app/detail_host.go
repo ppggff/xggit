@@ -11,6 +11,7 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
+	"xggit/internal/cmdkernel"
 	"xggit/internal/collaboration"
 	"xggit/internal/collaborationview"
 	"xggit/internal/detailui"
@@ -24,7 +25,7 @@ type detailFrame struct {
 	comments      collaborationview.Model
 	owner         *session
 	page, display *page
-	guard         commandKernelGuard
+	guard         cmdkernel.Guard
 	scene, token  string
 	model         detailview.Snapshot
 	workspace     detailview.Workspace
@@ -55,7 +56,7 @@ func detailsPanelAvailable(p *page) bool {
 }
 func (a *App) detailFrameToken(s *session, p *page) string {
 	d := renderedDetailPage(p)
-	return preferenceKey([]any{a.detailScene(s, p), p.selected.revision, p.commit.OID, p.comparison, p.comparisonOnly, p.comparisonHistoryObservation(), p.scope, p.parent, p.stashPart, requestedDetailMode(p), p.currentPath, p.infoOpen, p.comparisonMetadata, p.collaboration.Open, p.filesHidden, p.detailsHidden, p.detailFocus, p.infoReadingVersion, p.restoreParked(), p.restoring(), p.listTarget() != nil, p.detail.next.selected, p.detailJob.seq, p.detailJob.busy, p.fileJob.seq, p.fileJob.busy, p.historyJob.seq, p.historyJob.busy, infoDocumentIdentity(d), d.loadingSnapshot, a.prefs.History, a.prefs.Files, a.layoutSize("commit-info", p), a.prefs.HashLength, bookmarkIndex(a.prefs.Stars[s.repo.Identity()], Bookmark{Kind: "commit", Target: d.commit.OID})})
+	return cmdkernel.Key([]any{a.detailScene(s, p), p.selected.revision, p.commit.OID, p.comparison, p.comparisonOnly, p.comparisonHistoryObservation(), p.scope, p.parent, p.stashPart, requestedDetailMode(p), p.currentPath, p.infoOpen, p.comparisonMetadata, p.collaboration.Open, p.filesHidden, p.detailsHidden, p.detailFocus, p.infoReadingVersion, p.restoreParked(), p.restoring(), p.listTarget() != nil, p.detail.next.selected, p.detailJob.seq, p.detailJob.busy, p.fileJob.seq, p.fileJob.busy, p.historyJob.seq, p.historyJob.busy, infoDocumentIdentity(d), d.loadingSnapshot, a.prefs.History, a.prefs.Files, a.layoutSize("commit-info", p), a.prefs.HashLength, bookmarkIndex(a.prefs.Stars[s.repo.Identity()], Bookmark{Kind: "commit", Target: d.commit.OID})})
 }
 func (a *App) parentShort(id string, parents []string) string {
 	n := len(a.short(id))
@@ -441,7 +442,7 @@ func (a *App) projectCommitInfo(c *ui.Context, p *page, commit gitread.Commit, i
 }
 
 func (a *App) detailFrameValid(f detailFrame) bool {
-	return !a.closing && a.current() == f.owner && f.owner.current() == f.page && f.display == renderedDetailPage(f.page) && f.guard.matches(a.liveOpenPageGuard(f.owner, f.page)) && f.token == a.detailFrameToken(f.owner, f.page)
+	return !a.closing && a.current() == f.owner && f.owner.current() == f.page && f.display == renderedDetailPage(f.page) && f.guard.Matches(a.liveOpenPageGuard(f.owner, f.page)) && f.token == a.detailFrameToken(f.owner, f.page)
 }
 func (a *App) consumeDetailReport(f detailFrame, report detailui.Report) error {
 	scene := f.scene

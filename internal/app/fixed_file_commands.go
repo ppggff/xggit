@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"xggit/internal/blameread"
 	"xggit/internal/blamestate"
+	"xggit/internal/cmdkernel"
 	"xggit/internal/gitread"
 	"xggit/internal/historyread"
 	"xggit/internal/versionfiles"
@@ -20,7 +21,7 @@ type fixedFileNavigationIntent struct {
 	target                 navVisit
 	request                historyread.FixedFileRequest
 	recentID               string
-	picker                 *commandKernelVersionFiles
+	picker                 *cmdkernel.VersionFiles
 	published              bool
 	cached                 *page
 	steering               uint64
@@ -114,7 +115,7 @@ func (a *App) resolveFixedFileNavigation(id string, args uiCommandArgs, target n
 	} else {
 		f.recentID = args.Target
 	}
-	return &readLifecycleIntent{id: id, route: id, args: args, location: s.repo.Location(), owner: s, origin: p, guard: guard, originGuard: guard, binding: binding, fixedFile: f, state: commandKernelReadLifecycle{Operation: id, Phase: "requested", Location: s.repo.Location(), Revision: target.Target, Path: target.Path}}, nil
+	return &readLifecycleIntent{id: id, route: id, args: args, location: s.repo.Location(), owner: s, origin: p, guard: guard, originGuard: guard, binding: binding, fixedFile: f, state: cmdkernel.ReadLifecycle{Operation: id, Phase: "requested", Location: s.repo.Location(), Revision: target.Target, Path: target.Path}}, nil
 }
 
 func (a *App) resolveVersionFileActivation(args uiCommandArgs) (*readLifecycleIntent, error) {
@@ -159,14 +160,14 @@ func (a *App) fixedFileFence(v *fixedFileNavigationIntent) bool {
 	return err == nil && recentPageID(target) == recentPageID(v.target)
 }
 
-func (a *App) fixedFileReadGuard(v *fixedFileNavigationIntent, generation uint64) commandKernelGuard {
+func (a *App) fixedFileReadGuard(v *fixedFileNavigationIntent, generation uint64) cmdkernel.Guard {
 	if !a.fixedFileFence(v) || v.owner.recentJob.seq != generation {
 		return invalidLifecycleGuard()
 	}
 	g := a.liveOpenPageGuard(v.owner, v.origin)
-	g.Requests = []commandKernelRequestFence{{Lane: "fixed-file-read", Generation: generation}}
+	g.Requests = []cmdkernel.RequestFence{{Lane: "fixed-file-read", Generation: generation}}
 	if v.picker != nil {
-		g.Requests = append(g.Requests, commandKernelRequestFence{Lane: "version-files-choice", Generation: a.versionFiles.epoch})
+		g.Requests = append(g.Requests, cmdkernel.RequestFence{Lane: "version-files-choice", Generation: a.versionFiles.epoch})
 	}
 	return g
 }
@@ -267,7 +268,7 @@ func (a *App) publishFixedFileNavigation(e *uiCommandExecution, p *page, created
 		kind = "page.rebuilt"
 		after.Phase = "rebuilt"
 	}
-	base := commandKernelEffect{Kind: kind, Before: commandKernelTarget{Owner: live.Owner, Lifecycle: &before}, After: commandKernelTarget{Owner: live.Owner, Lifecycle: &after, Revision: v.target.Target, Path: v.target.Path}}
+	base := cmdkernel.Effect{Kind: kind, Before: cmdkernel.Target{Owner: live.Owner, Lifecycle: &before}, After: cmdkernel.Target{Owner: live.Owner, Lifecycle: &after, Revision: v.target.Target, Path: v.target.Path}}
 	if created {
 		bodyKind := "history"
 		count := len(p.commits)
@@ -275,17 +276,17 @@ func (a *App) publishFixedFileNavigation(e *uiCommandExecution, p *page, created
 			bodyKind = "blame"
 			count = len(p.blame.Lines())
 		}
-		base.After.Body = &commandKernelBody{Kind: bodyKind, Status: "ready", Revision: v.target.Target, Path: v.target.Path, Count: count}
+		base.After.Body = &cmdkernel.Body{Kind: bodyKind, Status: "ready", Revision: v.target.Target, Path: v.target.Path, Count: count}
 		if len(p.commits) > 0 {
 			base.After.ObjectIDs = []string{p.commits[0].OID}
 		}
 	}
-	effects := []commandKernelEffect{}
+	effects := []cmdkernel.Effect{}
 	if p != origin || created {
 		effects = append(effects, base)
 	}
 	var pickerPlan *versionfiles.Plan
-	var pickerAfter commandKernelVersionFiles
+	var pickerAfter cmdkernel.VersionFiles
 	if v.picker != nil {
 		plan, err := versionfiles.Prepare(a.versionFiles.State, versionfiles.Environment{}, versionfiles.Request{ID: "navigation.files.close"})
 		if err != nil {
@@ -298,7 +299,7 @@ func (a *App) publishFixedFileNavigation(e *uiCommandExecution, p *page, created
 		pickerPlan = &plan
 		b := a.versionFilesFact()
 		pickerAfter = versionFilesDataFact(versionFileState{State: plan.State, restoreList: a.versionFiles.restoreList, epoch: a.versionFiles.epoch + 1, readEpoch: a.versionFiles.readEpoch + 1})
-		effects = append(effects, commandKernelEffect{Kind: "version-files.activated", Before: commandKernelTarget{Owner: live.Owner, VersionFiles: &b, Path: v.target.Path, Revision: v.target.Target}, After: commandKernelTarget{Owner: live.Owner, VersionFiles: &pickerAfter, Path: v.target.Path, Revision: v.target.Target}})
+		effects = append(effects, cmdkernel.Effect{Kind: "version-files.activated", Before: cmdkernel.Target{Owner: live.Owner, VersionFiles: &b, Path: v.target.Path, Revision: v.target.Target}, After: cmdkernel.Target{Owner: live.Owner, VersionFiles: &pickerAfter, Path: v.target.Path, Revision: v.target.Target}})
 	}
 	if len(effects) == 0 {
 		return nil
@@ -307,7 +308,7 @@ func (a *App) publishFixedFileNavigation(e *uiCommandExecution, p *page, created
 	if err != nil {
 		return err
 	}
-	swap := func() UIStateToken {
+	swap := func() cmdkernel.StateToken {
 		opening.install()
 		v.published = true
 		if pickerPlan != nil {
@@ -320,9 +321,9 @@ func (a *App) publishFixedFileNavigation(e *uiCommandExecution, p *page, created
 		return a.uiStateToken()
 	}
 	if task := a.commands.activeTask; task != nil {
-		err = task.kernel.commit(live, effects, swap)
+		err = task.kernel.Commit(live, effects, swap)
 	} else {
-		err = e.kernel.commit(live, effects, swap)
+		err = e.kernel.Commit(live, effects, swap)
 	}
 	if err == nil {
 		a.coordinatePanelClose(e, "commands")

@@ -5,6 +5,7 @@ import (
 	"fmt"
 
 	"github.com/egoist/mygo/ui"
+	"xggit/internal/cmdkernel"
 	"xggit/internal/gitread"
 )
 
@@ -12,19 +13,19 @@ func (a *App) newHistorySelectionExecution(result UICommandResult, intent *histo
 	var binding *gitread.Binding
 	var err error
 	if intent.reuse != nil {
-		binding = intent.reuse.kernel.binding
+		binding = intent.reuse.kernel.Binding
 	} else if len(intent.chosen) > 0 && !intent.ready {
 		binding, err = a.bindingForTask(a.executionForLocation(intent.page.repo.Location()))
 		if err != nil {
 			return nil, err
 		}
 	}
-	kernel, err := startCommandKernel(context.Background(), commandKernelStart{ExecutionID: result.RequestID, CommandID: result.CommandID, Target: intent.target, Guard: a.historyOwnerGuard(intent.owner, intent.page), Binding: binding})
+	kernel, err := cmdkernel.New(context.Background(), cmdkernel.Start{ExecutionID: result.RequestID, CommandID: result.CommandID, Target: intent.target, Guard: a.historyOwnerGuard(intent.owner, intent.page), Binding: binding})
 	if err != nil {
 		return nil, err
 	}
 	e := &uiCommandExecution{result: result, kernel: kernel, selection: intent}
-	kernel.onTerminal = func() {
+	kernel.OnTerminal = func() {
 		intent.owner = nil
 		intent.page = nil
 		intent.ids = nil
@@ -36,18 +37,18 @@ func (a *App) newHistorySelectionExecution(result UICommandResult, intent *histo
 
 func (a *App) activeHistorySelection(p *page) *uiCommandExecution {
 	e := a.commands.active
-	if e != nil && e.selection != nil && e.selection.page == p && e.kernel.running() {
+	if e != nil && e.selection != nil && e.selection.page == p && e.kernel.Running() {
 		return e
 	}
 	return nil
 }
 
-func (a *App) historyReadGuard(e *uiCommandExecution, generation uint64) commandKernelGuard {
+func (a *App) historyReadGuard(e *uiCommandExecution, generation uint64) cmdkernel.Guard {
 	g := a.liveHistoryGuard(e.selection)
 	if g.Owner.PageID == "" {
 		return g
 	}
-	g.Requests = []commandKernelRequestFence{{Lane: "selection", Generation: e.selection.page.selected.revision}, {Lane: "job", Generation: generation}}
+	g.Requests = []cmdkernel.RequestFence{{Lane: "selection", Generation: e.selection.page.selected.revision}, {Lane: "job", Generation: generation}}
 	return g
 }
 
@@ -71,7 +72,7 @@ func (a *App) applyHistorySelection(e *uiCommandExecution, intent *historySelect
 	}
 	s, p := intent.owner, intent.page
 	live := a.liveHistoryGuard(intent)
-	if live.PageIncarnation == 0 || e.locate == nil && !e.kernel.guard.matches(live) {
+	if live.PageIncarnation == 0 || e.locate == nil && !e.kernel.Guard.Matches(live) {
 		return fmt.Errorf("历史目标已失效")
 	}
 	s.workJob.stop()
@@ -84,15 +85,15 @@ func (a *App) applyHistorySelection(e *uiCommandExecution, intent *historySelect
 		p.fileJob.stop()
 		p.treeJob.stop()
 	}
-	after := intent.target.clone()
-	before := intent.before.clone()
+	after := intent.target.Clone()
+	before := intent.before.Clone()
 	before.CursorOID = historyGraphCursor(p)
 	after.CursorOID = intent.hiddenCursor
 	if intent.row >= 0 && intent.row < len(p.graph.Rows) {
 		after.CursorOID = p.graph.Rows[intent.row].Commit.OID
 	}
-	facts := []commandKernelEffect{{Kind: "history.selection.applied", Before: before, After: after}}
-	swap := func() UIStateToken {
+	facts := []cmdkernel.Effect{{Kind: "history.selection.applied", Before: before, After: after}}
+	swap := func() cmdkernel.StateToken {
 		p.comparisonInspection = nil
 		p.selected.replace(intent.ids)
 		p.row = intent.row
@@ -129,21 +130,21 @@ func (a *App) applyHistorySelection(e *uiCommandExecution, intent *historySelect
 	}
 	var err error
 	if task := a.commands.activeTask; task != nil {
-		err = task.kernel.commit(a.typedTaskGuard(e, task.slot, task.generation), facts, swap)
+		err = task.kernel.Commit(a.typedTaskGuard(e, task.slot, task.generation), facts, swap)
 	} else {
-		err = e.kernel.commit(a.liveHistoryGuard(intent), facts, swap)
+		err = e.kernel.Commit(a.liveHistoryGuard(intent), facts, swap)
 	}
 	intent.ids = nil // The cache retains bounded semantic targets, not a 100k-key set.
 	if err != nil {
 		return err
 	}
 	if intent.reuse != nil {
-		var task *commandKernelTask
-		task, err = e.kernel.reuseRead(intent.reuse.kernel)
+		var task *cmdkernel.Task
+		task, err = e.kernel.ReuseRead(intent.reuse.kernel)
 		if err == nil {
-			info := e.kernel.binding.Info()
-			e.result.Tasks = append(e.result.Tasks, UICommandTaskState{ExecutionID: e.result.RequestID, ExecutionTaskID: task.state.ID, ReusedExecutionID: intent.reuse.result.RequestID, Kind: "reused-read", Status: "running", Location: p.repo.Location(), SourceID: e.kernel.guard.Owner.SourceID, Binding: &info})
-			a.observeCommandTask(e, task.state.ID, "reused-read", "", 0)
+			info := e.kernel.Binding.Info()
+			e.result.Tasks = append(e.result.Tasks, UICommandTaskState{ExecutionID: e.result.RequestID, ExecutionTaskID: task.State.ID, ReusedExecutionID: intent.reuse.result.RequestID, Kind: "reused-read", Status: "running", Location: p.repo.Location(), SourceID: e.kernel.Guard.Owner.SourceID, Binding: &info})
+			a.observeCommandTask(e, task.State.ID, "reused-read", "", 0)
 		}
 		return err
 	}

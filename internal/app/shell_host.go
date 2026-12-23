@@ -5,6 +5,7 @@ import (
 	"github.com/egoist/mygo/ui"
 	"strconv"
 	"time"
+	"xggit/internal/cmdkernel"
 	"xggit/internal/navigationui"
 	"xggit/internal/shellui"
 	"xggit/internal/shellview"
@@ -19,7 +20,7 @@ type shellStatusFrame struct {
 }
 
 func (a *App) shellStatusToken() string {
-	return preferenceKey([]any{a.shellScene(), a.notices.active(time.Now()).ID, a.notices.revision})
+	return cmdkernel.Key([]any{a.shellScene(), a.notices.active(time.Now()).ID, a.notices.revision})
 }
 func (a *App) projectShellStatus(c *ui.Context) shellStatusFrame {
 	f := shellStatusFrame{scene: a.shellScene(), token: a.shellStatusToken(), requests: map[string]UICommandRequest{}}
@@ -173,7 +174,7 @@ func (a *App) shellLayoutToken() string {
 	if s := a.current(); s != nil {
 		owner = fmt.Sprintf("%p:%d:%t:%s", s, s.commandEpoch, s.unavailable != nil, s.unavailableError)
 	}
-	return preferenceKey([]any{a.shellScene(), owner, a.prefs.Sidebar, a.sidebarHidden(), a.openJob.seq, a.openJob.busy})
+	return cmdkernel.Key([]any{a.shellScene(), owner, a.prefs.Sidebar, a.sidebarHidden(), a.openJob.seq, a.openJob.busy})
 }
 func (a *App) projectShellLayout(c *ui.Context) shellLayoutFrame {
 	f := shellLayoutFrame{owner: a.current(), scene: a.shellScene(), token: a.shellLayoutToken(), requests: map[string]UICommandRequest{}}

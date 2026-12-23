@@ -5,6 +5,7 @@ import (
 	"fmt"
 
 	"xggit/internal/catalogstate"
+	"xggit/internal/cmdkernel"
 	"xggit/internal/historyread"
 	"xggit/internal/repocatalog"
 )
@@ -14,22 +15,22 @@ func (a *App) resolveCatalogSourceLifecycle(id string, args uiCommandArgs) (*rea
 	if err != nil {
 		return nil, err
 	}
-	return &readLifecycleIntent{id: id, route: id, args: v.args, application: true, location: v.location, binding: v.binding, catalogSource: v, state: commandKernelReadLifecycle{Operation: id, Phase: "prepared", SourceID: v.target.SourceID, Location: v.location, Repository: v.expected}}, nil
+	return &readLifecycleIntent{id: id, route: id, args: v.args, application: true, location: v.location, binding: v.binding, catalogSource: v, state: cmdkernel.ReadLifecycle{Operation: id, Phase: "prepared", SourceID: v.target.SourceID, Location: v.location, Repository: v.expected}}, nil
 }
 
-func (a *App) catalogSourceTaskGuard(v *catalogSourceIntent, j *job, generation uint64) commandKernelGuard {
+func (a *App) catalogSourceTaskGuard(v *catalogSourceIntent, j *job, generation uint64) cmdkernel.Guard {
 	if a.catalogSourceValid(v) != nil || j != &a.catalog.job || generation != v.firstGeneration {
 		return invalidLifecycleGuard()
 	}
-	return commandKernelGuard{Requests: []commandKernelRequestFence{{Lane: fmt.Sprintf("catalog-source:%s:%d", v.base.EntryID, v.before.Revision), Generation: generation}}}
+	return cmdkernel.Guard{Requests: []cmdkernel.RequestFence{{Lane: fmt.Sprintf("catalog-source:%s:%d", v.base.EntryID, v.before.Revision), Generation: generation}}}
 }
 
 func (a *App) applyCatalogSource(e *uiCommandExecution) error {
-	if e == nil || e.kernel == nil || !e.kernel.running() || e.lifecycle == nil || e.lifecycle.catalogSource == nil {
+	if e == nil || e.kernel == nil || !e.kernel.Running() || e.lifecycle == nil || e.lifecycle.catalogSource == nil {
 		return fmt.Errorf("缺少正式来源执行合同")
 	}
 	v := e.lifecycle.catalogSource
-	if !catalogSourceCommand(v.id) || v.id != e.result.CommandID || v.saved || e.kernel.binding != v.binding || v.binding == nil {
+	if !catalogSourceCommand(v.id) || v.id != e.result.CommandID || v.saved || e.kernel.Binding != v.binding || v.binding == nil {
 		return fmt.Errorf("来源执行合同不完整或已结算")
 	}
 	if err := a.catalogSourceValid(v); err != nil {
@@ -38,7 +39,7 @@ func (a *App) applyCatalogSource(e *uiCommandExecution) error {
 	a.catalog.fromPanel = v.fromPanel
 	e.result.Data = v.result
 	location, expected := v.location, v.expected
-	a.runTask(e, a.commands.activeTask, &a.catalog.job, location, "catalog-source-validate", taskResources{executor: v.binding.Executor(), binding: v.binding, sourceID: v.target.SourceID}, discardCanceledRead, func(ctx context.Context) (func(), error) {
+	a.runTask(e, a.commands.activeTask, &a.catalog.job, location, "catalog-source-validate", taskResources{executor: v.binding.Executor(), binding: v.binding, sourceID: v.target.SourceID}, cmdkernel.DiscardCanceledRead, func(ctx context.Context) (func(), error) {
 		prepared, err := historyread.Discover(ctx, location, expected)
 		if err != nil {
 			return func() { e.fail("source_validation_failed", err.Error()) }, err
@@ -63,7 +64,7 @@ func (a *App) acceptCatalogSource(e *uiCommandExecution, prepared historyread.Re
 		v.validatedIdentity, v.result.Validated = prepared.Repo.Identity(), true
 		e.result.Data = v.result
 	}) {
-		return errCommandKernelClosed
+		return cmdkernel.ErrClosed
 	}
 	next, ref, err := a.prepareObservedCatalogSource(v, prepared.Repo)
 	if err != nil {
@@ -128,7 +129,7 @@ func (a *App) publishCatalogSourceBinding(e *uiCommandExecution, next repocatalo
 		return fmt.Errorf("来源绑定缺少确切验证及选择合同")
 	}
 	g := a.catalogSourceTaskGuard(v, task.slot, task.generation)
-	changed := preferenceKey(v.before) != preferenceKey(next)
+	changed := cmdkernel.Key(v.before) != cmdkernel.Key(next)
 	if changed {
 		if err := v.store.Update(v.before.Revision, nil, func(c *repocatalog.Catalog) error { *c = next.Clone(); return nil }); err != nil {
 			e.fail("catalog_save_failed", err.Error())
@@ -136,7 +137,7 @@ func (a *App) publishCatalogSourceBinding(e *uiCommandExecution, next repocatalo
 		}
 	}
 	current := v.store.Snapshot()
-	swap := func() UIStateToken {
+	swap := func() cmdkernel.StateToken {
 		v.target, v.saved, v.choiceKey = ref, true, catalogSourceChoiceKey(current, ref)
 		v.result.SourceID, v.result.CatalogSaved = ref.SourceID, changed
 		e.result.Data = v.result
@@ -148,7 +149,7 @@ func (a *App) publishCatalogSourceBinding(e *uiCommandExecution, next repocatalo
 		return nil
 	}
 	b, z := catalogClosureTarget(v.before, v.base, v.id, "registered"), catalogClosureTarget(current, ref, v.id, "saved")
-	return task.kernel.commit(g, []commandKernelEffect{{Kind: "catalog.source.bound", Before: b, After: z}}, swap)
+	return task.kernel.Commit(g, []cmdkernel.Effect{{Kind: "catalog.source.bound", Before: b, After: z}}, swap)
 }
 
 func (a *App) prepareCatalogSourcePanel(v *catalogSourceIntent, p *catalogSourceInstallation) error {
@@ -197,7 +198,7 @@ func (a *App) installCatalogSource(e *uiCommandExecution, p *catalogSourceInstal
 	if task == nil || task.execution != e || task.slot != &a.catalog.job || p == nil {
 		return fmt.Errorf("缺少来源快照安装任务合同")
 	}
-	effects := []commandKernelEffect{}
+	effects := []cmdkernel.Effect{}
 	kind := ""
 	if p.target != nil {
 		prior := v.owners[0].owner
@@ -217,12 +218,12 @@ func (a *App) installCatalogSource(e *uiCommandExecution, p *catalogSourceInstal
 		b, z := a.lifecycleValue(prior, prior.current(), prior.repo, "open"), a.lifecycleValue(p.target, p.page, p.runtime.repo, "installed")
 		z.SourceID = v.target.SourceID
 		z.References, z.Worktrees, z.Stashes = len(p.runtime.refs), len(p.runtime.worktrees), len(p.runtime.stashes)
-		effects = append(effects, commandKernelEffect{Kind: kind, Before: commandKernelTarget{Lifecycle: &b}, After: commandKernelTarget{Lifecycle: &z}})
+		effects = append(effects, cmdkernel.Effect{Kind: kind, Before: cmdkernel.Target{Lifecycle: &b}, After: cmdkernel.Target{Lifecycle: &z}})
 		for _, old := range p.retired {
 			before := a.lifecycleValue(old, old.current(), old.repo, "open")
 			after := before
 			after.Phase = "closed"
-			effects = append(effects, commandKernelEffect{Kind: "repository.closed", Before: commandKernelTarget{Lifecycle: &before}, After: commandKernelTarget{Lifecycle: &after}})
+			effects = append(effects, cmdkernel.Effect{Kind: "repository.closed", Before: cmdkernel.Target{Lifecycle: &before}, After: cmdkernel.Target{Lifecycle: &after}})
 		}
 		if p.reused {
 			for _, j := range []*job{&p.page.historyJob, &p.page.detailJob, &p.page.fileJob, &p.page.treeJob, &p.page.searchReading.job} {
@@ -231,9 +232,9 @@ func (a *App) installCatalogSource(e *uiCommandExecution, p *catalogSourceInstal
 		}
 	}
 	if p.panelBefore != p.panelAfter {
-		effects = append(effects, commandKernelEffect{Kind: "catalog.panel.changed", Before: commandKernelTarget{Auxiliary: &p.panelBefore}, After: commandKernelTarget{Auxiliary: &p.panelAfter}})
+		effects = append(effects, cmdkernel.Effect{Kind: "catalog.panel.changed", Before: cmdkernel.Target{Auxiliary: &p.panelBefore}, After: cmdkernel.Target{Auxiliary: &p.panelAfter}})
 	}
-	swap := func() UIStateToken {
+	swap := func() cmdkernel.StateToken {
 		if p.target != nil {
 			if p.reused {
 				p.target.repo, p.target.refs, p.target.worktrees, p.target.stashes = p.runtime.repo, p.runtime.refs, p.runtime.worktrees, p.runtime.stashes
@@ -266,7 +267,7 @@ func (a *App) installCatalogSource(e *uiCommandExecution, p *catalogSourceInstal
 		return a.uiStateToken()
 	}
 	if len(effects) > 0 {
-		if err := task.kernel.commit(task.kernel.guard, effects, swap); err != nil {
+		if err := task.kernel.Commit(task.kernel.Guard, effects, swap); err != nil {
 			return err
 		}
 	} else {

@@ -7,18 +7,11 @@ import (
 	"fmt"
 	"strings"
 
+	"xggit/internal/cmdkernel"
 	"xggit/internal/filebodyview"
 	"xggit/internal/filereading"
 	"xggit/internal/readingcontrol"
 )
-
-// Reader targets are mounted presentations, never a pointer supplied by a
-// caller. The ephemeral token changes when its document or editor is replaced.
-type commandKernelReader struct {
-	Scope, Source, Side, Identity, Mode, StateKey string
-	FindOpen, GoToOpen                            bool
-	LineCount                                     int
-}
 
 type fileReaderIntent struct {
 	model   *filereading.Model
@@ -31,8 +24,8 @@ type readerIntent struct {
 	args, mountArgs uiCommandArgs
 	owner           *session
 	page            *page
-	guard           commandKernelGuard
-	before, after   commandKernelTarget
+	guard           cmdkernel.Guard
+	before, after   cmdkernel.Target
 }
 type readerMount struct {
 	file     *filereading.Model
@@ -99,7 +92,7 @@ func (a *App) readerMount(args uiCommandArgs) (*readerMount, error) {
 		v.owner, v.page = s, p
 		v.file = p.body
 		v.args.Repository, v.args.Page = a.repositoryCommandKey(s), p.id
-		v.args.Source = preferenceKey(struct {
+		v.args.Source = cmdkernel.Key(struct {
 			Path, Revision, Old, New string
 			Mode, Side               int
 		}{p.currentPath, p.sourceRev, p.comparison.Old, p.comparison.New, p.mode, p.side})
@@ -112,7 +105,7 @@ func (a *App) readerMount(args uiCommandArgs) (*readerMount, error) {
 			}
 			return nil, fmt.Errorf("目标 Diff 文本侧在当前布局不可用")
 		}
-		v.identity = preferenceKey([]any{a.commandRun(), v.args.Scope, v.args.Repository, v.args.Page, v.args.Source, args.Target, a.fileBodyDocumentIdentity(p)})
+		v.identity = cmdkernel.Key([]any{a.commandRun(), v.args.Scope, v.args.Repository, v.args.Page, v.args.Source, args.Target, a.fileBodyDocumentIdentity(p)})
 		if args.ProjectionToken != "" && args.ProjectionToken != v.identity {
 			return nil, fmt.Errorf("阅读内容已变化，请重新查询")
 		}
@@ -128,7 +121,7 @@ func (a *App) readerMount(args uiCommandArgs) (*readerMount, error) {
 		if args.Source != "" && args.Source != v.args.Source {
 			return nil, fmt.Errorf("日志正文已变化，请重新查询")
 		}
-		v.identity = preferenceKey([]any{a.commandRun(), "diagnostic", v.args.Source, d.detailEpoch, fmt.Sprintf("%p", v.text)})
+		v.identity = cmdkernel.Key([]any{a.commandRun(), "diagnostic", v.args.Source, d.detailEpoch, fmt.Sprintf("%p", v.text)})
 		if args.ProjectionToken != "" && args.ProjectionToken != v.identity {
 			return nil, fmt.Errorf("阅读内容已变化，请重新查询")
 		}
@@ -162,7 +155,7 @@ func (a *App) readerMount(args uiCommandArgs) (*readerMount, error) {
 	if args.Scope == "definition" {
 		scene = a.commandLibraryScene()
 	}
-	v.identity = preferenceKey([]any{a.commandRun(), scene, v.args.Scope, v.args.Source, args.Target, v.document.identity})
+	v.identity = cmdkernel.Key([]any{a.commandRun(), scene, v.args.Scope, v.args.Source, args.Target, v.document.identity})
 	v.lifetime = fmt.Sprintf("%s:%s:%s", a.commandRun(), args.Scope, v.document.lifetime)
 	if args.ProjectionToken != "" && args.ProjectionToken != v.identity {
 		return nil, fmt.Errorf("阅读内容已变化，请重新查询")
@@ -214,12 +207,12 @@ func (a *App) newReaderExecution(result UICommandResult, v *readerIntent) (*uiCo
 	if v == nil || v.file == nil && v.text == nil || v.after.Reader == nil {
 		return nil, fmt.Errorf("阅读执行缺少必要正文合同")
 	}
-	k, err := startCommandKernel(context.Background(), commandKernelStart{ExecutionID: result.RequestID, CommandID: result.CommandID, Guard: v.guard, Target: v.after})
+	k, err := cmdkernel.New(context.Background(), cmdkernel.Start{ExecutionID: result.RequestID, CommandID: result.CommandID, Guard: v.guard, Target: v.after})
 	if err != nil {
 		return nil, err
 	}
 	e := &uiCommandExecution{result: result, kernel: k, reader: v, applicationControl: true}
-	k.onTerminal = func() {
+	k.OnTerminal = func() {
 		v.file = nil
 		v.text = nil
 		v.args, v.mountArgs = uiCommandArgs{}, uiCommandArgs{}
@@ -282,7 +275,7 @@ func (b readerBinding) send(mode, source string, edit func(*uiCommandArgs)) UICo
 }
 
 func (b readerBinding) fieldKey(kind string) string {
-	key := preferenceKey(struct{ Scope, Repository, Page, Source, Side, Kind string }{b.args.Scope, b.args.Repository, b.args.Page, b.args.Source, b.args.Target, kind})
+	key := cmdkernel.Key(struct{ Scope, Repository, Page, Source, Side, Kind string }{b.args.Scope, b.args.Repository, b.args.Page, b.args.Source, b.args.Target, kind})
 	if b.args.Scope == "page" {
 		region := "code"
 		if b.args.Target == "old" || b.args.Target == "new" {

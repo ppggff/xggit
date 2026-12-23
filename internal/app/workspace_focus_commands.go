@@ -1,9 +1,11 @@
 package app
 
+import "xggit/internal/cmdkernel"
+
 import "fmt"
 
 type workspaceFocusIntent struct {
-	before, after commandKernelPresentation
+	before, after cmdkernel.Presentation
 	key, identity string
 	stored        *prefs
 }
@@ -31,16 +33,16 @@ func (a *App) workspaceFocusIdentity(target, key string) string {
 				File, Detail uint64
 				Preview      int
 			}{Document: a.fileBodyDocumentIdentity(p), File: p.fileJob.seq, Detail: p.detailJob.seq, Preview: p.preview}
-			value.Document = preferenceKey(doc)
+			value.Document = cmdkernel.Key(doc)
 		}
 		if target == "search-context" {
-			value.Document = preferenceKey(struct {
+			value.Document = cmdkernel.Key(struct {
 				Row, File string
 				Seq       uint64
 			}{fmt.Sprint(p.matchRow), p.currentPath, p.searchReading.job.seq})
 		}
 	}
-	return preferenceKey(value)
+	return cmdkernel.Key(value)
 }
 
 func (a *App) prepareWorkspaceFocus(v *readLifecycleIntent) (*workspaceFocusIntent, error) {
@@ -52,7 +54,7 @@ func (a *App) prepareWorkspaceFocus(v *readLifecycleIntent) (*workspaceFocusInte
 		return nil, err
 	}
 	p := v.origin
-	before := commandKernelPresentation{Kind: "focus-request", Field: a.keyboard.pending, Value: a.keyboard.pendingTarget, Serial: a.keyboard.serial, Visible: !a.sidebarHidden(), DetailsVisible: !p.detailsHidden, FilesVisible: !p.filesHidden, Focused: p.detailFocus}
+	before := cmdkernel.Presentation{Kind: "focus-request", Field: a.keyboard.pending, Value: a.keyboard.pendingTarget, Serial: a.keyboard.serial, Visible: !a.sidebarHidden(), DetailsVisible: !p.detailsHidden, FilesVisible: !p.filesHidden, Focused: p.detailFocus}
 	after := before
 	after.Field, after.Value, after.Serial = key, v.args.Target, before.Serial+1
 	plan := &workspaceFocusIntent{before: before, key: key, identity: a.workspaceFocusIdentity(v.args.Target, key)}
@@ -78,11 +80,11 @@ func (a *App) prepareWorkspaceFocus(v *readLifecycleIntent) (*workspaceFocusInte
 }
 
 func (a *App) applyWorkspaceFocus(e *uiCommandExecution, v *readLifecycleIntent) error {
-	if e == nil || e.kernel == nil || e.lifecycle != v || a.commands.active != e || !e.kernel.running() {
+	if e == nil || e.kernel == nil || e.lifecycle != v || a.commands.active != e || !e.kernel.Running() {
 		return fmt.Errorf("焦点请求缺少原执行")
 	}
 	plan, p := v.focusRequest, v.origin
-	if plan == nil || a.closing || v.owner != a.current() || p == nil || p != v.owner.current() || !v.guard.matches(a.liveOpenPageGuard(v.owner, p)) {
+	if plan == nil || a.closing || v.owner != a.current() || p == nil || p != v.owner.current() || !v.guard.Matches(a.liveOpenPageGuard(v.owner, p)) {
 		return fmt.Errorf("焦点目标已变化，请重新选择")
 	}
 	key, err := a.workspaceFocusKey(v.args.Target)
@@ -94,7 +96,7 @@ func (a *App) applyWorkspaceFocus(e *uiCommandExecution, v *readLifecycleIntent)
 			return fmt.Errorf("保存设置失败：%w", err)
 		}
 	}
-	if !a.publishReadModel(e, "focus.requested", commandKernelTarget{Presentation: &plan.before}, commandKernelTarget{Presentation: &plan.after}, func() {
+	if !a.publishReadModel(e, "focus.requested", cmdkernel.Target{Presentation: &plan.before}, cmdkernel.Target{Presentation: &plan.after}, func() {
 		if plan.stored != nil {
 			a.prefs = *plan.stored
 		}

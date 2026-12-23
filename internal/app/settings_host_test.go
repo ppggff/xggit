@@ -7,6 +7,7 @@ import (
 	"reflect"
 	"slices"
 	"testing"
+	"xggit/internal/cmdkernel"
 	"xggit/internal/settingsui"
 )
 
@@ -88,11 +89,11 @@ func TestSettingsNativePendingSaveCannotApplyReplacementDraft(t *testing.T) {
 		t.Fatal("save absent")
 	}
 	before := len(a.commands.order)
-	prefs := preferenceKey(a.prefs)
+	prefs := cmdkernel.Key(a.prefs)
 	tt.Press(bounds.X+bounds.W/2, bounds.Y+bounds.H/2)
 	replace = true
 	tt.Release(bounds.X+bounds.W/2, bounds.Y+bounds.H/2)
-	if !a.settings || a.settingsDraft.Font != "replacement font" || preferenceKey(a.prefs) != prefs || len(a.commands.order) != before+1 {
+	if !a.settings || a.settingsDraft.Font != "replacement font" || cmdkernel.Key(a.prefs) != prefs || len(a.commands.order) != before+1 {
 		t.Fatal("old pending click applied a new draft")
 	}
 }
@@ -142,7 +143,7 @@ func TestSettingsNativeSaveAndFailurePreserveDraftAndRestart(t *testing.T) {
 			a, _, _ := operationFixture(t)
 			auxiliaryRun(t, a, "settings.open", uiCommandArgs{})
 			a.editSetting("font", "native saved font", "test")
-			before := preferenceKey(a.prefs)
+			before := cmdkernel.Key(a.prefs)
 			if fail {
 				if err := os.Remove(prefPath()); err != nil && !os.IsNotExist(err) {
 					t.Fatal(err)
@@ -162,7 +163,7 @@ func TestSettingsNativeSaveAndFailurePreserveDraftAndRestart(t *testing.T) {
 			}
 			result, _ := a.UICommandResult(a.commands.order[len(a.commands.order)-1])
 			if fail {
-				if result.Status != "failed" || !a.settings || preferenceKey(a.prefs) != before || a.settingsDraft.Font != "native saved font" {
+				if result.Status != "failed" || !a.settings || cmdkernel.Key(a.prefs) != before || a.settingsDraft.Font != "native saved font" {
 					t.Fatal("save failure lost state", result.Status, result.Error)
 				}
 			} else {

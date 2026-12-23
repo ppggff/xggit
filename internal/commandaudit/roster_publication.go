@@ -32,12 +32,12 @@ var rosterContinuations = map[string]string{
 	"App.installCatalogSource":       "swap",
 	"App.publishFixedFileNavigation": "swap",
 	"App.applyUndoReplay":            "swap",
-	"App.publishHistoryLocation":     "App.locationCommitTask/commandKernelTask.commit",
+	"App.publishHistoryLocation":     "App.locationCommitTask/cmdkernel.Task.Commit",
 	"App.applyVisit":                 "App.publishReadLifecycle",
 	"App.openTodoPageDestination":    "App.publishReadLifecycle",
 	"App.activateReadingTarget":      "App.publishReadLifecycle",
-	"App.applyTagOpen":               "commandKernelExecution.commit",
-	"App.applyWorkspace":             "commandKernelExecution.commit",
+	"App.applyTagOpen":               "cmdkernel.Execution.Commit",
+	"App.applyWorkspace":             "cmdkernel.Execution.Commit",
 	"App.rebuildRecentTypedPage":     "App.taskRepo/return",
 }
 
@@ -110,7 +110,7 @@ func localPublications(info *types.Info, decl ast.Decl, owner string) map[types.
 				return true
 			}
 		case *ast.CallExpr:
-			port := len(parent.Args) == 3 && parent.Args[2] == id && slices.Contains([]string{"commandKernelExecution.commit", "commandKernelTask.commit", "App.prepareUndoMove"}, hostMethod(info, parent.Fun))
+			port := len(parent.Args) == 3 && parent.Args[2] == id && slices.Contains([]string{"cmdkernel.Execution.Commit", "cmdkernel.Task.Commit", "App.prepareUndoMove"}, hostMethod(info, parent.Fun))
 			inline := owner == "App.installCatalogSource" && parent.Fun == id && len(parent.Args) == 0
 			if port || inline {
 				for _, ancestor := range stack {

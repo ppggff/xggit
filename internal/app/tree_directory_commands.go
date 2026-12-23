@@ -6,6 +6,7 @@ import (
 	"slices"
 
 	"github.com/egoist/mygo/ui"
+	"xggit/internal/cmdkernel"
 	"xggit/internal/gitread"
 )
 
@@ -83,7 +84,7 @@ type treeDirectoryIntent struct {
 	page             *page
 	paths            []string
 	args             uiCommandArgs
-	guard            commandKernelGuard
+	guard            cmdkernel.Guard
 	comparison       gitread.Comparison
 	mode, side       int
 	scope, key       string

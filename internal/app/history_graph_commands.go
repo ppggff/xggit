@@ -8,19 +8,10 @@ import (
 	"strings"
 
 	"github.com/egoist/mygo/ui"
+	"xggit/internal/cmdkernel"
 	"xggit/internal/gitread"
 	"xggit/internal/graph"
 )
-
-// Detached counts and identity, never the fold map, graph or an Undo payload.
-type UIHistoryGraphSummary struct {
-	CollapsedCount int    `json:"collapsedCount"`
-	VisibleCount   int    `json:"visibleCount"`
-	HiddenCount    int    `json:"hiddenCount"`
-	FoldsKey       string `json:"foldsKey"`
-	Cursor         string `json:"cursor,omitempty"`
-	CursorVisible  bool   `json:"cursorVisible"`
-}
 
 type UIHistoryGraphCandidate struct {
 	Commit    string `json:"commit"`
@@ -30,7 +21,7 @@ type UIHistoryGraphCandidate struct {
 }
 
 type UIHistoryGraphState struct {
-	UIHistoryGraphSummary
+	cmdkernel.UIHistoryGraphSummary
 	ProjectionToken string                    `json:"projectionToken"`
 	FoldableCount   int                       `json:"foldableCount"`
 	Candidates      []UIHistoryGraphCandidate `json:"candidates"`
@@ -73,9 +64,9 @@ func historyFoldsKey(folds map[string]bool) (string, int) {
 	return fmt.Sprintf("%x", sha256.Sum256([]byte(strings.Join(ids, "\x00")))), len(ids)
 }
 
-func historyGraphSummary(p *page) UIHistoryGraphSummary {
+func historyGraphSummary(p *page) cmdkernel.UIHistoryGraphSummary {
 	key, count := historyFoldsKey(p.folds)
-	return UIHistoryGraphSummary{CollapsedCount: count, VisibleCount: len(p.graph.Rows), HiddenCount: len(p.commits) - len(p.graph.Rows), FoldsKey: key, Cursor: historyGraphCursor(p), CursorVisible: p.row >= 0 && p.row < len(p.graph.Rows)}
+	return cmdkernel.UIHistoryGraphSummary{CollapsedCount: count, VisibleCount: len(p.graph.Rows), HiddenCount: len(p.commits) - len(p.graph.Rows), FoldsKey: key, Cursor: historyGraphCursor(p), CursorVisible: p.row >= 0 && p.row < len(p.graph.Rows)}
 }
 
 func historyGraphState(p *page) *UIHistoryGraphState {
@@ -172,7 +163,7 @@ func (a *App) applyHistoryFold(v *readLifecycleIntent) error {
 	if err != nil {
 		return err
 	}
-	if !v.originGuard.matches(a.liveOpenPageGuard(v.owner, p)) || *now != *v.fold {
+	if !v.originGuard.Matches(a.liveOpenPageGuard(v.owner, p)) || *now != *v.fold {
 		return fmt.Errorf("历史图已变化，请重新查询")
 	}
 	folds := maps.Clone(p.folds)
@@ -233,7 +224,7 @@ func (a *App) applyHistoryFold(v *readLifecycleIntent) error {
 	model := page{historyPageState: historyPageState{commits: p.commits, graph: layout, folds: folds, row: -1}}
 	remapHistoryGraphCursor(&model, before.Cursor)
 	after := historyGraphSummary(&model)
-	if !a.publishReadModel(a.commands.active, "history.graph.applied", commandKernelTarget{Graph: &before}, commandKernelTarget{Graph: &after}, func() {
+	if !a.publishReadModel(a.commands.active, "history.graph.applied", cmdkernel.Target{Graph: &before}, cmdkernel.Target{Graph: &after}, func() {
 		p.folds, p.graph = folds, layout
 		p.row, p.hiddenGraphCursor = model.row, model.hiddenGraphCursor
 		p.restoreHistoryPosition(position)

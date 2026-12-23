@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"math"
 
+	"xggit/internal/cmdkernel"
 	"xggit/internal/filebodyui"
 	"xggit/internal/filebodyview"
 )
@@ -19,7 +20,7 @@ func (p *page) bodyDocumentValue() filebodyview.Document {
 	return p.body.Document()
 }
 func fileBodyPoseKey(p *page) string {
-	return preferenceKey([]any{p.commandInstance, p.bodyDocumentVersion, p.currentPath, p.sourceRev, p.sourcePath, p.comparison, p.mode, p.side, p.scope, fmt.Sprintf("%p", p.body)})
+	return cmdkernel.Key([]any{p.commandInstance, p.bodyDocumentVersion, p.currentPath, p.sourceRev, p.sourcePath, p.comparison, p.mode, p.side, p.scope, fmt.Sprintf("%p", p.body)})
 }
 func validFileBodyPose(reading stdreader.ReadingState, length int) bool {
 	if length < 0 || reading.X < 0 || reading.Y < 0 || reading.AnchorLine < 0 || math.IsNaN(float64(reading.X)) || math.IsInf(float64(reading.X), 0) || math.IsNaN(reading.Y) || math.IsInf(reading.Y, 0) || math.IsNaN(reading.AnchorOffset) || math.IsInf(reading.AnchorOffset, 0) {

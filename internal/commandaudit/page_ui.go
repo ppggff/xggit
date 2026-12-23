@@ -150,12 +150,12 @@ func pageHostSource(r *Report, rel string, file *ast.File) {
 		"tagFrameToken":            {"p.tagReadingVersion"},
 		"messageReadingValue":      {"pose.Scene == a.messageScene()", "pose.DocumentID == a.messageToken()", "validHistoryCoordinate"},
 		"consumeMessageReport":     {"report.Scene != frame.scene", "report.Token != frame.token", "frame.scene != a.messageScene()", "frame.token != a.messageToken()", "frame.requests[action.Key]", "a.ExecuteUICommand"},
-		"consumePageHeaderReport":  {"a.current() != frame.owner", "frame.owner.current() != frame.page", "frame.guard.matches(a.liveOpenPageGuard", "frame.token != a.pageHeaderToken", "action.Token != frame.token", "frame.requests[action.Key]"},
-		"consumeTagReport":         {"a.current() != frame.owner", "frame.owner.current() != frame.page", "frame.guard.matches(a.liveOpenPageGuard", "report.DocumentID != frame.document", "frame.token != a.tagFrameToken", "frame.requests[action.Key]"},
+		"consumePageHeaderReport":  {"a.current() != frame.owner", "frame.owner.current() != frame.page", "frame.guard.Matches(a.liveOpenPageGuard", "frame.token != a.pageHeaderToken", "action.Token != frame.token", "frame.requests[action.Key]"},
+		"consumeTagReport":         {"a.current() != frame.owner", "frame.owner.current() != frame.page", "frame.guard.Matches(a.liveOpenPageGuard", "report.DocumentID != frame.document", "frame.token != a.tagFrameToken", "frame.requests[action.Key]"},
 		"tagReadingValue":          {"p.tagSource.owner == p", "pose.Version == p.tagReadingVersion", "pose.DocumentID == tagDocumentIdentity(p)", "validHistoryCoordinate"},
-		"tagReadCurrent":           {"a.closing", "plan.resources.binding == nil", "plan.guard.matches(a.liveOpenPageGuard", "sameReadRepository(p.repo, plan.repo)", "p.sourceRev == plan.object", "p.draft.Text() == plan.name", "p.historyJob.seq == plan.generation", "a.commands.active == plan.execution", "a.commands.activeTask == plan.task", "a.taskBinding == plan.resources.binding"},
+		"tagReadCurrent":           {"a.closing", "plan.resources.binding == nil", "plan.guard.Matches(a.liveOpenPageGuard", "sameReadRepository(p.repo, plan.repo)", "p.sourceRev == plan.object", "p.draft.Text() == plan.name", "p.historyJob.seq == plan.generation", "a.commands.active == plan.execution", "a.commands.activeTask == plan.task", "a.taskBinding == plan.resources.binding"},
 		"readRestoredTag":          {"!a.pageRestoreContinuationCurrent(origin)", "origin.resources", "origin.snapshot", "a.beginTagRead"},
-		"publishCommandTagResult":  {"!a.tagReadCurrent(plan)", "plan.execution == nil", "plan.task == nil", "plan.task.kernel.guard.Owner", "plan.task.kernel.commit"},
+		"publishCommandTagResult":  {"!a.tagReadCurrent(plan)", "plan.execution == nil", "plan.task == nil", "plan.task.kernel.Guard.Owner", "plan.task.kernel.Commit"},
 		"installSnapshotTagResult": {"!a.tagReadCurrent(plan)", "plan.execution != nil", "plan.task != nil", "plan.snapshot == nil", "installTagResult"},
 	}
 	for _, decl := range file.Decls {

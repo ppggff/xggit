@@ -91,10 +91,10 @@ func boundRoute(info *types.Info, expr ast.Expr, field string, defs localTargetV
 		key := rosterField(info, n)
 		// The file tree's host port copies the owner captured in the projected
 		// frame. A free-standing command or event owner has no such authority.
-		if owner, ok := n.X.(*ast.SelectorExpr); ok && rosterField(info, owner) == "commandKernelGuard.Owner" {
+		if owner, ok := n.X.(*ast.SelectorExpr); ok && rosterField(info, owner) == "cmdkernel.Guard.Owner" {
 			if guard, ok := owner.X.(*ast.SelectorExpr); ok && rosterField(info, guard) == "fileTreeFrame.guard" {
-				return field == "Page" && key == "commandKernelOwner.PageID" ||
-					field == "Repository" && key == "commandKernelOwner.RepoIdentity"
+				return field == "Page" && key == "cmdkernel.Owner.PageID" ||
+					field == "Repository" && key == "cmdkernel.Owner.RepoIdentity"
 			}
 		}
 		if field == "Arguments" {

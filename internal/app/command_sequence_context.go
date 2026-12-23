@@ -3,6 +3,7 @@ package app
 import (
 	"encoding/json"
 	"fmt"
+	"xggit/internal/cmdkernel"
 )
 
 func (a *App) sequenceLeafOwner(r *commandSequenceRun, def commandDefinition, values map[string]json.RawMessage) (*session, *page, error) {
@@ -117,13 +118,13 @@ func sequenceOutputs(result UICommandResult) map[string]string {
 }
 
 // Capture context at actual publication, before unrelated UI input can run.
-func (a *App) captureSequenceContext(r *commandSequenceRun, receipt commandKernelReceipt, request UICommandResult) {
+func (a *App) captureSequenceContext(r *commandSequenceRun, receipt cmdkernel.Receipt, request UICommandResult) {
 	if r.stopped {
 		return
 	}
 	// Inverse groups count only actual stack movement. A failed body read is
 	// still an inspectable child receipt, not a partially applied inverse.
-	if sequenceStepHasEffects(r, UICommandResult{Receipts: []commandKernelReceipt{receipt}}) {
+	if sequenceStepHasEffects(r, UICommandResult{Receipts: []cmdkernel.Receipt{receipt}}) {
 		markSequenceStepEffect(&r.view, request)
 		for _, frame := range r.stack {
 			frame.effect = true
@@ -201,8 +202,8 @@ func markSequenceStepEffect(r *UISequenceRun, request UICommandResult) {
 	}
 }
 
-func sequenceEffects(result UICommandResult) []commandKernelEffect {
-	effects := []commandKernelEffect{}
+func sequenceEffects(result UICommandResult) []cmdkernel.Effect {
+	effects := []cmdkernel.Effect{}
 	for _, receipt := range result.Receipts {
 		effects = append(effects, receipt.Effects...)
 	}

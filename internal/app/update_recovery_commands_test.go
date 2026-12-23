@@ -13,6 +13,7 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
+	"xggit/internal/cmdkernel"
 	"xggit/internal/selfupdate"
 	"xggit/internal/updatecontrol"
 	"xggit/internal/updateexec"
@@ -103,7 +104,7 @@ func TestUpdateRecoveryPublicationIsBoundToItsTask(t *testing.T) {
 	slot := &a.updates.revealJob
 	e := a.commands.executions[r.RequestID]
 	v := e.auxiliary.updateRecovery
-	want := []commandKernelRequestFence{
+	want := []cmdkernel.RequestFence{
 		{Lane: "update-recovery:" + a.updates.transaction.ID, Generation: slot.seq},
 		{Lane: "update-manager:" + m.Metadata().Target, Generation: m.Metadata().Generation},
 	}

@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"slices"
+	"xggit/internal/cmdkernel"
 	"xggit/internal/gitread"
 	"xggit/internal/searchread"
 )
@@ -12,7 +13,7 @@ type searchContextRead struct {
 	owner                *session
 	page                 *page
 	repo                 *gitread.Repo
-	guard                commandKernelGuard
+	guard                cmdkernel.Guard
 	execution            *uiCommandExecution
 	task                 *uiCommandTask
 	resources            taskResources
@@ -83,8 +84,8 @@ func (a *App) searchContext(p *page) {
 		return
 	}
 	plan.resources = a.repositoryTaskResources(e, &p.searchReading.job, p.repo)
-	before := commandKernelBody{Kind: "search-context", Revision: p.sourceRev, Path: p.searchReading.path, Count: len(p.searchReading.lines)}
-	after := commandKernelBody{Kind: "search-context", Revision: plan.revision, Path: plan.hit.Path, Status: "pending"}
+	before := cmdkernel.Body{Kind: "search-context", Revision: p.sourceRev, Path: p.searchReading.path, Count: len(p.searchReading.lines)}
+	after := cmdkernel.Body{Kind: "search-context", Revision: plan.revision, Path: plan.hit.Path, Status: "pending"}
 	if plan.cached {
 		after.Status, after.Count = "ready", len(p.searchReading.lines)
 	} else if plan.hit.Line == 0 {
@@ -94,7 +95,7 @@ func (a *App) searchContext(p *page) {
 	afterTarget := beforeTarget
 	beforeTarget.Revision, beforeTarget.Path = p.sourceRev, p.searchReading.path
 	afterTarget.Phase, afterTarget.Revision, afterTarget.Path = "context-requested", plan.revision, plan.hit.Path
-	if !a.publishReadModel(e, "search.context.target.applied", commandKernelTarget{Body: &before, Lifecycle: &beforeTarget}, commandKernelTarget{Body: &after, Lifecycle: &afterTarget}, func() { installSearchContextTarget(plan) }) {
+	if !a.publishReadModel(e, "search.context.target.applied", cmdkernel.Target{Body: &before, Lifecycle: &beforeTarget}, cmdkernel.Target{Body: &after, Lifecycle: &afterTarget}, func() { installSearchContextTarget(plan) }) {
 		return
 	}
 	if plan.hit.Line > 0 && !plan.cached {
@@ -102,7 +103,7 @@ func (a *App) searchContext(p *page) {
 	}
 }
 func (a *App) readSnapshotSearchContext(origin *searchReadPlan) {
-	if origin == nil || !origin.installed || origin.execution != nil || origin.saved == nil || !origin.restoring || origin.resources.binding == nil || a.commands.active != nil || a.commands.activeTask != nil || a.taskBinding != origin.resources.binding || origin.page.historyJob.seq != origin.generation || !origin.guard.matches(a.liveOpenPageGuard(origin.owner, origin.page)) {
+	if origin == nil || !origin.installed || origin.execution != nil || origin.saved == nil || !origin.restoring || origin.resources.binding == nil || a.commands.active != nil || a.commands.activeTask != nil || a.taskBinding != origin.resources.binding || origin.page.historyJob.seq != origin.generation || !origin.guard.Matches(a.liveOpenPageGuard(origin.owner, origin.page)) {
 		a.error = "搜索上下文恢复缺少已安装的原快照合同"
 		return
 	}
@@ -128,7 +129,7 @@ func (a *App) beginSearchContextRead(plan *searchContextRead, parent *uiCommandT
 		}
 		return
 	}
-	a.runTask(plan.execution, parent, &plan.page.searchReading.job, plan.repo.Location(), "load-search-result", plan.resources, discardCanceledRead, func(ctx context.Context) (func(), error) {
+	a.runTask(plan.execution, parent, &plan.page.searchReading.job, plan.repo.Location(), "load-search-result", plan.resources, cmdkernel.DiscardCanceledRead, func(ctx context.Context) (func(), error) {
 		result := searchContextResult{}
 		data, err := plan.repo.Blob(ctx, plan.revision, plan.hit.Path, gitread.MaxBlob)
 		if err == nil {
@@ -150,7 +151,7 @@ func (a *App) searchContextReadCurrent(plan *searchContextRead) bool {
 		return false
 	}
 	p := plan.page
-	if !plan.guard.matches(a.liveOpenPageGuard(plan.owner, p)) || !sameReadRepository(p.repo, plan.repo) || p.sourceRev != plan.revision || resultProjectionToken(p) != plan.projection || p.searchReading.job.seq != plan.generation || p.matchRow != plan.row || p.searchReading.row != plan.row || plan.row < 0 || plan.row >= len(p.matches) || a.commands.active != plan.execution || a.commands.activeTask != plan.task || a.taskBinding != plan.resources.binding {
+	if !plan.guard.Matches(a.liveOpenPageGuard(plan.owner, p)) || !sameReadRepository(p.repo, plan.repo) || p.sourceRev != plan.revision || resultProjectionToken(p) != plan.projection || p.searchReading.job.seq != plan.generation || p.matchRow != plan.row || p.searchReading.row != plan.row || plan.row < 0 || plan.row >= len(p.matches) || a.commands.active != plan.execution || a.commands.activeTask != plan.task || a.taskBinding != plan.resources.binding {
 		return false
 	}
 	hit := p.matches[plan.row]
@@ -183,9 +184,9 @@ func (a *App) publishCommandSearchContext(plan *searchContextRead, result search
 	after := before
 	before.Operation, after.Operation = e.result.CommandID, e.result.CommandID
 	after.Phase, after.Revision, after.Path = "body-"+status, plan.revision, plan.hit.Path
-	body := commandKernelBody{Kind: "search-context", Status: status, Revision: plan.revision, Path: plan.hit.Path, Count: count}
-	fact := commandKernelEffect{Kind: "page.body." + status, Before: commandKernelTarget{Owner: plan.task.kernel.guard.Owner, Lifecycle: &before}, After: commandKernelTarget{Owner: plan.task.kernel.guard.Owner, Lifecycle: &after, Body: &body}}
-	err := plan.task.kernel.commit(plan.task.kernel.guard, []commandKernelEffect{fact}, func() UIStateToken {
+	body := cmdkernel.Body{Kind: "search-context", Status: status, Revision: plan.revision, Path: plan.hit.Path, Count: count}
+	fact := cmdkernel.Effect{Kind: "page.body." + status, Before: cmdkernel.Target{Owner: plan.task.kernel.Guard.Owner, Lifecycle: &before}, After: cmdkernel.Target{Owner: plan.task.kernel.Guard.Owner, Lifecycle: &after, Body: &body}}
+	err := plan.task.kernel.Commit(plan.task.kernel.Guard, []cmdkernel.Effect{fact}, func() cmdkernel.StateToken {
 		installSearchContextResult(plan, result)
 		if e.lifecycle != nil {
 			e.lifecycle.state = after

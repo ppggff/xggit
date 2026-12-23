@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strings"
 	"time"
+	"xggit/internal/cmdkernel"
 	"xggit/internal/gitread"
 	"xggit/internal/graph"
 	"xggit/internal/historyrow"
@@ -59,7 +60,7 @@ func (a *App) historyFrameTokenForMenu(s *session, p *page, menuToken string) st
 	if p.historyFind.Enabled && !p.hasComparisonTable() {
 		locate = p.historyLocate()
 	}
-	return preferenceKey([]any{a.historyScene(s, p), menuToken, historyProjectionToken(p), historySelectionToken(p), captureInputs(p), p.failedQuery, p.historyJob.seq, p.historyFilter().editable, p.draft.Term(), p.termSelection.token(), locate.status, locate.failure, p.historyFindRevision, locate.generation, p.historyJob.busy, p.historyJob.err, a.exportJob.seq, a.exportJob.busy, a.prefs.HashLength, a.prefs.GraphLaneSpacing, a.prefs.Searches[recordKey(p.repo)], p.searchRecords, p.onlyFile, p.follow, p.historyReadingVersion, p.historyGraphReadingVersion, p.historyConditionReadingVersion, a.tabLayouts[p.kind].revision, p.comparison, p.comparisonOnly, p.comparisonHistoryObservation()})
+	return cmdkernel.Key([]any{a.historyScene(s, p), menuToken, historyProjectionToken(p), historySelectionToken(p), captureInputs(p), p.failedQuery, p.historyJob.seq, p.historyFilter().editable, p.draft.Term(), p.termSelection.token(), locate.status, locate.failure, p.historyFindRevision, locate.generation, p.historyJob.busy, p.historyJob.err, a.exportJob.seq, a.exportJob.busy, a.prefs.HashLength, a.prefs.GraphLaneSpacing, a.prefs.Searches[recordKey(p.repo)], p.searchRecords, p.onlyFile, p.follow, p.historyReadingVersion, p.historyGraphReadingVersion, p.historyConditionReadingVersion, a.tabLayouts[p.kind].revision, p.comparison, p.comparisonOnly, p.comparisonHistoryObservation()})
 }
 func historyMenuValues(items []navigationview.MenuItem) []historyview.MenuItem {
 	out := make([]historyview.MenuItem, len(items))
@@ -367,7 +368,7 @@ func (a *App) projectHistory(c *ui.Context, s *session, p *page) historyFrame {
 		}
 	}
 	now := time.Now()
-	rowKey := preferenceKey([]any{v.Reading.Rows, s.repo.Location(), p.repo.Location(), s.repo.Head, p.query.Kind, p.query.Text, p.query.Regexp, s.navigationReferencesToken(), s.repo.Branch, a.prefs.HashLength, a.displayTheme(), c.Theme().Dark, c.Locale(), now.Format("2006-01-02 15:04")})
+	rowKey := cmdkernel.Key([]any{v.Reading.Rows, s.repo.Location(), p.repo.Location(), s.repo.Head, p.query.Kind, p.query.Text, p.query.Regexp, s.navigationReferencesToken(), s.repo.Branch, a.prefs.HashLength, a.displayTheme(), c.Theme().Dark, c.Locale(), now.Format("2006-01-02 15:04")})
 	owner := historyRowsOwner{epoch: f.epoch, instance: f.instance, comparison: comparing}
 	cached := a.historyRows.slot(owner)
 	rebuildRows := cached.key != rowKey || !p.historyJob.busy && cached.generation != p.historyJob.seq

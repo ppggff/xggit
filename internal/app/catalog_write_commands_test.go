@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/egoist/mygo/ui"
+	"xggit/internal/cmdkernel"
 	"xggit/internal/gitread"
 	"xggit/internal/historyread"
 	"xggit/internal/repocatalog"
@@ -29,7 +30,7 @@ func TestCatalogWritePreparationMetadataIsOfflineAndPreservesOmittedFields(t *te
 		t.Fatal(err)
 	}
 	a.prefs.GitExecutable = "/missing/offline-metadata-program"
-	before := preferenceKey(a.catalog.store.Snapshot())
+	before := cmdkernel.Key(a.catalog.store.Snapshot())
 	commands := len(a.commands.executions)
 	v, err := a.resolveCatalogWrite("catalog.edit", uiCommandArgs{Repository: ref.SourceID, Group: "", present: map[string]bool{"repository": true, "group": true}})
 	if err != nil {
@@ -40,7 +41,7 @@ func TestCatalogWritePreparationMetadataIsOfflineAndPreservesOmittedFields(t *te
 	if entry.Name != name || entry.Group != "" || !entry.Favorite || v.binding != nil || plan.verify || len(plan.reloads) != 0 || v.state.SourceID != ref.SourceID || v.location != s.repo.Location() {
 		t.Fatal("offline metadata lost an omitted field or prepared execution authority")
 	}
-	if preferenceKey(a.catalog.store.Snapshot()) != before || a.catalog.job.busy || a.openJob.busy || len(a.commands.executions) != commands {
+	if cmdkernel.Key(a.catalog.store.Snapshot()) != before || a.catalog.job.busy || a.openJob.busy || len(a.commands.executions) != commands {
 		t.Fatal("preparation published or executed")
 	}
 	// Mutating a prepared candidate cannot mutate the durable owner's source.
@@ -48,7 +49,7 @@ func TestCatalogWritePreparationMetadataIsOfflineAndPreservesOmittedFields(t *te
 	source.Local.Path = "/changed/candidate-only"
 	entry.Sources[ref.SourceID] = source
 	plan.next.Entries[ref.EntryID] = entry
-	if preferenceKey(a.catalog.store.Snapshot()) != before {
+	if cmdkernel.Key(a.catalog.store.Snapshot()) != before {
 		t.Fatal("candidate borrowed source pointer")
 	}
 }
@@ -199,7 +200,7 @@ func TestCatalogWritePublicSaveFailureKeepsValidatedFactAndRawDraft(t *testing.T
 	d := a.initialCatalogDraft(ref.SourceID)
 	d.Git, d.Name = "/usr/bin/git", "raw must survive failed save"
 	a.catalog.panel.Selected, a.catalog.panel.Drafts[ref.SourceID] = ref.SourceID, &d
-	before := preferenceKey(a.catalog.store.Snapshot())
+	before := cmdkernel.Key(a.catalog.store.Snapshot())
 	target := filepath.Join(filepath.Dir(prefPath()), "catalog.json")
 	if err := os.Rename(target, target+".owned-test-backup"); err != nil {
 		t.Fatal(err)
@@ -210,7 +211,7 @@ func TestCatalogWritePublicSaveFailureKeepsValidatedFactAndRawDraft(t *testing.T
 	q := fileSelectionQueue(a)
 	r := waitReadLifecycle(t, a, q, a.ExecuteUICommand(a.pageExportRequest("catalog.edit", uiCommandArgs{Repository: ref.SourceID, Git: d.Git, Name: d.Name})))
 	data := r.Data.(catalogWriteResult)
-	if r.Status != "failed" || r.Error.Code != "catalog_save_failed" || !data.Validated || data.CatalogChanged || len(presentationFacts(r, "repository.validated")) != 1 || len(presentationFacts(r, "catalog.entry.configured")) != 0 || preferenceKey(a.catalog.store.Snapshot()) != before || a.current().current() != p || a.catalog.panel.Drafts[ref.SourceID].Name != d.Name {
+	if r.Status != "failed" || r.Error.Code != "catalog_save_failed" || !data.Validated || data.CatalogChanged || len(presentationFacts(r, "repository.validated")) != 1 || len(presentationFacts(r, "catalog.entry.configured")) != 0 || cmdkernel.Key(a.catalog.store.Snapshot()) != before || a.current().current() != p || a.catalog.panel.Drafts[ref.SourceID].Name != d.Name {
 		t.Fatal("save failure erased actual validation or applied unpersisted state", r.Status, r.Error, data)
 	}
 }
@@ -390,7 +391,7 @@ func publishCatalogWriteCore(t *testing.T, a *App, v *readLifecycleIntent, next 
 	a.commands.active = e
 	defer func() { a.commands.active = prior }()
 	err = a.publishCatalogWrite(e, next, ref)
-	e.kernel.finishBody(err)
+	e.kernel.FinishBody(err)
 	return e, err
 }
 
@@ -412,7 +413,7 @@ func TestCatalogWriteCoreMetadataPersistsRealFieldsAndPreservesForeignRawDraft(t
 		t.Fatal(err)
 	}
 	after := a.catalog.store.Snapshot()
-	snapshot := e.kernel.snapshot()
+	snapshot := e.kernel.Snapshot()
 	if snapshot.Status != "completed" || after.Revision != before.Revision+1 || after.Entries[ref.EntryID].Group != "New saved group" || after.Entries[ref.EntryID].Name != before.Entries[ref.EntryID].Name || s != a.current() || a.catalog.panel.Drafts[ref.SourceID].Name != "keep unsubmitted name" || len(snapshot.Receipts) != 1 || snapshot.Receipts[0].Effects[0].Kind != "catalog.entry.configured" || snapshot.Receipts[0].Effects[0].After.Catalog.EntryGroup != "New saved group" {
 		t.Fatal("metadata core invented success or discarded omitted/raw fields")
 	}
@@ -423,7 +424,7 @@ func TestCatalogWriteCoreMetadataPersistsRealFieldsAndPreservesForeignRawDraft(t
 
 func TestCatalogWriteCoreCatalogSaveFailureKeepsAllBusinessState(t *testing.T) {
 	a, s, p, ref := catalogClosureFixture(t)
-	before := preferenceKey(a.catalog.store.Snapshot())
+	before := cmdkernel.Key(a.catalog.store.Snapshot())
 	name := repoName(s)
 	v, err := a.resolveCatalogWrite("catalog.edit", uiCommandArgs{Repository: ref.SourceID, Name: "Must not publish", present: map[string]bool{"repository": true, "name": true}})
 	if err != nil {
@@ -443,7 +444,7 @@ func TestCatalogWriteCoreCatalogSaveFailureKeepsAllBusinessState(t *testing.T) {
 	}
 	t.Cleanup(func() { os.Remove(path); os.WriteFile(path, raw, 0600) })
 	e, err := publishCatalogWriteCore(t, a, v, plan.next, ref)
-	if err == nil || e.kernel.result.Status != "failed" || e.kernel.result.Error.Code != "catalog_save_failed" || len(e.kernel.result.Receipts) != 0 || preferenceKey(a.catalog.store.Snapshot()) != before || a.current() != s || s.current() != p || repoName(s) != name {
+	if err == nil || e.kernel.Result.Status != "failed" || e.kernel.Result.Error.Code != "catalog_save_failed" || len(e.kernel.Result.Receipts) != 0 || cmdkernel.Key(a.catalog.store.Snapshot()) != before || a.current() != s || s.current() != p || repoName(s) != name {
 		t.Fatal("failed metadata save changed the owner or fabricated a fact")
 	}
 }
@@ -478,7 +479,7 @@ func TestCatalogWriteObservedAliasPlanPreservesManagedChoicesAndOmittedMetadata(
 		t.Fatal(err)
 	}
 	entry := next.Entries[actual.EntryID]
-	if actual != ref || entry.Name != name || entry.Group != group || !entry.Favorite || entry.Sources[ref.SourceID].ExecutionID != chosen || next.Executions[repocatalog.LocalDefaultExecution] != before.Executions[repocatalog.LocalDefaultExecution] || preferenceKey(a.catalog.store.Snapshot()) != preferenceKey(before) {
+	if actual != ref || entry.Name != name || entry.Group != group || !entry.Favorite || entry.Sources[ref.SourceID].ExecutionID != chosen || next.Executions[repocatalog.LocalDefaultExecution] != before.Executions[repocatalog.LocalDefaultExecution] || cmdkernel.Key(a.catalog.store.Snapshot()) != cmdkernel.Key(before) {
 		t.Fatal("observed alias plan overwrote valid managed/default state")
 	}
 }
@@ -486,13 +487,13 @@ func TestCatalogWriteObservedAliasPlanPreservesManagedChoicesAndOmittedMetadata(
 func TestCatalogWriteCoreRejectsUnverifiedOrWrongTarget(t *testing.T) {
 	t.Run("unverified", func(t *testing.T) {
 		a, p, ref, _ := catalogActivationFixture(t)
-		before := preferenceKey(a.catalog.store.Snapshot())
+		before := cmdkernel.Key(a.catalog.store.Snapshot())
 		v, err := a.resolveCatalogWrite("catalog.add", uiCommandArgs{Kind: "local-git", Path: p.repo.Path, present: map[string]bool{"kind": true, "path": true}})
 		if err != nil {
 			t.Fatal(err)
 		}
 		e, err := publishCatalogWriteCore(t, a, v, a.catalog.store.Snapshot(), ref)
-		if err == nil || len(e.kernel.result.Receipts) != 0 || preferenceKey(a.catalog.store.Snapshot()) != before {
+		if err == nil || len(e.kernel.Result.Receipts) != 0 || cmdkernel.Key(a.catalog.store.Snapshot()) != before {
 			t.Fatal("existing UI/source observation substituted for this execution's validation")
 		}
 	})
@@ -508,13 +509,13 @@ func TestCatalogWriteCoreRejectsUnverifiedOrWrongTarget(t *testing.T) {
 		if !ok {
 			t.Fatal("other source missing")
 		}
-		before := preferenceKey(a.catalog.store.Snapshot())
+		before := cmdkernel.Key(a.catalog.store.Snapshot())
 		v, err := a.resolveCatalogWrite("catalog.edit", uiCommandArgs{Repository: ref.SourceID, Name: "original target", present: map[string]bool{"repository": true, "name": true}})
 		if err != nil {
 			t.Fatal(err)
 		}
 		e, err := publishCatalogWriteCore(t, a, v, v.catalogWrite.next, other)
-		if err == nil || len(e.kernel.result.Receipts) != 0 || preferenceKey(a.catalog.store.Snapshot()) != before {
+		if err == nil || len(e.kernel.Result.Receipts) != 0 || cmdkernel.Key(a.catalog.store.Snapshot()) != before {
 			t.Fatal("wrong source accepted as actual save target")
 		}
 	})

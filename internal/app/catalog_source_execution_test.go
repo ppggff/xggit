@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"xggit/internal/cmdkernel"
 	"xggit/internal/repocatalog"
 )
 
@@ -21,14 +22,14 @@ func TestCatalogSourcePublicProgramReloadKeepsLivePagesInverseAndOneRoot(t *test
 	s.pages.Append(other)
 	p.fileOptions = p.fileOptions.WithFilter("keep reading filter")
 	past, future := slices.Clone(s.undo.past), slices.Clone(s.undo.future)
-	before, visits, roots := pageSnapshot(p), preferenceKey(s.navigation), len(a.commands.executions)
+	before, visits, roots := pageSnapshot(p), cmdkernel.Key(s.navigation), len(a.commands.executions)
 	q := fileSelectionQueue(a)
 	r := waitReadLifecycle(t, a, q, a.ExecuteUICommand(a.pageExportRequest("repo.source.configure", uiCommandArgs{Repository: ref.SourceID, Git: "/usr/bin/git"})))
 	data := r.Data.(catalogSourceResult)
 	if r.Status != "completed" || !data.Validated || !data.CatalogSaved || !data.PreviousSnapshotSaved || !data.SnapshotSaved || !data.Installed || !data.ReadingReady || !data.ReusedSession || data.Retired != 0 || a.current() != s || s.current() != p || s.pages.At(1) != other || p.draft.Text() != before.Inputs.Text || p.fileOptions.Filter() != "keep reading filter" || p.commit.OID != before.Commit || other.draft.Text() != "secondary raw" || len(a.commands.executions) != roots+1 || len(presentationFacts(r, "repository.reloaded")) != 1 || len(presentationFacts(r, "repository.reconfigured")) != 0 {
 		t.Fatal("formal source program reload lost actual state/progress", r.Status, r.Error, data)
 	}
-	if !reflect.DeepEqual(s.undo.past, past) || !reflect.DeepEqual(s.undo.future, future) || preferenceKey(s.navigation) != visits {
+	if !reflect.DeepEqual(s.undo.past, past) || !reflect.DeepEqual(s.undo.future, future) || cmdkernel.Key(s.navigation) != visits {
 		t.Fatal("program-only source reload replaced inverse payload or created a navigation")
 	}
 	for _, task := range r.Tasks {
@@ -131,7 +132,7 @@ func TestCatalogSourcePublicPersistenceFailuresKeepExactCompletedPrefix(t *testi
 	for _, stage := range []string{"checkpoint", "settings", "catalog", "installation"} {
 		t.Run(stage, func(t *testing.T) {
 			a, p, ref, _ := catalogActivationFixture(t)
-			s, before := a.current(), preferenceKey(a.catalog.store.Snapshot())
+			s, before := a.current(), cmdkernel.Key(a.catalog.store.Snapshot())
 			p.draft = p.draft.WithText("retain unsaved source text")
 			q := fileSelectionQueue(a)
 			path := filepath.Join(workspacePath(), "session.json")
@@ -155,12 +156,12 @@ func TestCatalogSourcePublicPersistenceFailuresKeepExactCompletedPrefix(t *testi
 			r := a.ExecuteUICommand(a.pageExportRequest("repo.source.configure", uiCommandArgs{Repository: ref.SourceID, Path: secondSourceRepo(t)}))
 			if stage == "installation" {
 				e := a.commands.executions[r.RequestID]
-				observe := e.kernel.afterCommit
-				e.kernel.afterCommit = func() {
+				observe := e.kernel.AfterCommit
+				e.kernel.AfterCommit = func() {
 					observe()
 					if len(presentationFacts(e.snapshot(), "catalog.source.bound")) > 0 {
 						block()
-						e.kernel.afterCommit = observe
+						e.kernel.AfterCommit = observe
 					}
 				}
 			}
@@ -177,7 +178,7 @@ func TestCatalogSourcePublicPersistenceFailuresKeepExactCompletedPrefix(t *testi
 				t.Fatal("source save failure hid real prefix or retired original", r.Status, r.Error, data)
 			}
 			saved := stage == "installation"
-			if data.CatalogSaved != saved || (preferenceKey(a.catalog.store.Snapshot()) != before) != saved || (len(presentationFacts(r, "catalog.source.bound")) == 1) != saved || data.PreviousSnapshotSaved != (stage != "checkpoint") {
+			if data.CatalogSaved != saved || (cmdkernel.Key(a.catalog.store.Snapshot()) != before) != saved || (len(presentationFacts(r, "catalog.source.bound")) == 1) != saved || data.PreviousSnapshotSaved != (stage != "checkpoint") {
 				t.Fatal("durable prefix does not match the actual saved state", data)
 			}
 		})
@@ -188,7 +189,7 @@ func TestCatalogSourcePublicLateValidationCannotReplaceOrCancelNewTargets(t *tes
 	for _, change := range []string{"cancel", "close", "selection", "page-replacement", "catalog", "navigation-aba"} {
 		t.Run(change, func(t *testing.T) {
 			a, p, ref, _ := catalogActivationFixture(t)
-			before := preferenceKey(a.catalog.store.Snapshot())
+			before := cmdkernel.Key(a.catalog.store.Snapshot())
 			q := fileSelectionQueue(a)
 			r := a.ExecuteUICommand(a.pageExportRequest("repo.source.configure", uiCommandArgs{Repository: ref.SourceID, Path: secondSourceRepo(t)}))
 			var late func()
@@ -216,7 +217,7 @@ func TestCatalogSourcePublicLateValidationCannotReplaceOrCancelNewTargets(t *tes
 				if err := a.catalog.store.Update(c.Revision, nil, func(c *repocatalog.Catalog) error { c.Sort = "name"; return nil }); err != nil {
 					t.Fatal(err)
 				}
-				before = preferenceKey(a.catalog.store.Snapshot())
+				before = cmdkernel.Key(a.catalog.store.Snapshot())
 			case "navigation-aba":
 				other := newPage(p.repo, "later navigation", "history")
 				s.pages.Append(other)
@@ -230,7 +231,7 @@ func TestCatalogSourcePublicLateValidationCannotReplaceOrCancelNewTargets(t *tes
 			late()
 			r, _ = a.UICommandResult(r.RequestID)
 			r = waitReadLifecycle(t, a, q, r)
-			if r.Status == "completed" || len(r.Receipts) != 0 || preferenceKey(a.catalog.store.Snapshot()) != before || (change != "close" && a.current() != s) {
+			if r.Status == "completed" || len(r.Receipts) != 0 || cmdkernel.Key(a.catalog.store.Snapshot()) != before || (change != "close" && a.current() != s) {
 				t.Fatal("late validation published into a replaced source scope", r.Status, r.Error)
 			}
 		})
@@ -260,10 +261,10 @@ func TestCatalogSourcePublicSavedChoiceFailureRestoresDescriptorsWithoutReplayAn
 	q := fileSelectionQueue(a)
 	r := a.ExecuteUICommand(a.pageExportRequest("repo.source.configure", uiCommandArgs{Repository: ref.SourceID, Path: target}))
 	e := a.commands.executions[r.RequestID]
-	observe := e.kernel.afterCommit
+	observe := e.kernel.AfterCommit
 	path := filepath.Join(workspacePath(), "session.json")
 	var previous []byte
-	e.kernel.afterCommit = func() {
+	e.kernel.AfterCommit = func() {
 		observe()
 		if len(presentationFacts(e.snapshot(), "catalog.source.bound")) > 0 {
 			var err error
@@ -277,7 +278,7 @@ func TestCatalogSourcePublicSavedChoiceFailureRestoresDescriptorsWithoutReplayAn
 			if err = os.Mkdir(path, 0700); err != nil {
 				t.Fatal(err)
 			}
-			e.kernel.afterCommit = observe
+			e.kernel.AfterCommit = observe
 		}
 	}
 	r = waitReadLifecycle(t, a, q, r)

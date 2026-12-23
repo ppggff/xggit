@@ -5,17 +5,18 @@ import (
 	"fmt"
 
 	"xggit/internal/automation"
+	"xggit/internal/cmdkernel"
 	"xggit/internal/collaboration"
 )
 
 type cliUIFindView struct {
-	Scope        string           `json:"scope,omitempty"`
-	LocateStatus string           `json:"locateStatus,omitempty"`
-	Status       string           `json:"status,omitempty"`
-	Background   objectData       `json:"background,omitempty"`
-	Window       *UIHistoryWindow `json:"window,omitempty"`
-	CanRetry     bool             `json:"canRetry,omitempty"`
-	Error        string           `json:"error,omitempty"`
+	Scope        string                     `json:"scope,omitempty"`
+	LocateStatus string                     `json:"locateStatus,omitempty"`
+	Status       string                     `json:"status,omitempty"`
+	Background   objectData                 `json:"background,omitempty"`
+	Window       *cmdkernel.UIHistoryWindow `json:"window,omitempty"`
+	CanRetry     bool                       `json:"canRetry,omitempty"`
+	Error        string                     `json:"error,omitempty"`
 
 	Incomplete   bool             `json:"incomplete,omitempty"`
 	Availability string           `json:"availability"`

@@ -11,26 +11,10 @@ import (
 	"time"
 
 	"github.com/egoist/mygo"
+	"xggit/internal/cmdkernel"
 	"xggit/internal/gitread"
 )
 
-type commandKernelExport struct {
-	StoreRun     string             `json:"storeRun,omitempty"`
-	CutID        uint64             `json:"cutId,omitempty"`
-	Captured     string             `json:"captured,omitempty"`
-	Kind         string             `json:"kind"`
-	Mode         string             `json:"mode"`
-	Format       string             `json:"format"`
-	Source       commandKernelOwner `json:"source"`
-	QueryKey     string             `json:"queryKey,omitempty"`
-	SelectionKey string             `json:"selectionKey,omitempty"`
-	Revision     string             `json:"revision,omitempty"`
-	CountPending bool               `json:"countPending,omitempty"`
-	Count        int                `json:"count"`
-	Destination  string             `json:"destination,omitempty"`
-	Bytes        int64              `json:"bytes"`
-	Key          string             `json:"key,omitempty"`
-}
 type fileExportIntent struct {
 	owner          *session
 	generation     uint64
@@ -41,7 +25,7 @@ type fileExportIntent struct {
 	produce        func(context.Context) ([]byte, error)
 	stream         func(context.Context, io.Writer) error
 	handoff        *exportHandoff
-	target         commandKernelTarget
+	target         cmdkernel.Target
 }
 
 func fileExportCommand(id string) bool {
@@ -68,7 +52,7 @@ func (a *App) resolveFileExport(id string, args uiCommandArgs) (*fileExportInten
 		return nil, fmt.Errorf("请等待页面恢复完成")
 	}
 	v := &fileExportIntent{owner: s, generation: a.exportJob.seq + 1, location: p.repo.Location(), handoff: &exportHandoff{}}
-	meta := &commandKernelExport{Kind: p.kind, Mode: args.Mode, Format: args.Format, Source: a.historyOwner(s, p)}
+	meta := &cmdkernel.Export{Kind: p.kind, Mode: args.Mode, Format: args.Format, Source: a.historyOwner(s, p)}
 	v.target.Export = meta // The export is application-owned; its frozen source may close.
 	if id == "artifact.export" {
 		if p.kind != "artifact" || p.fileJob.busy || !p.hasSource() {
@@ -102,11 +86,11 @@ func (a *App) resolveFileExport(id string, args uiCommandArgs) (*fileExportInten
 			}
 			repo, rev, text, re := p.repo.Path, p.sourceRev, p.searchReading.text, p.searchReading.regexp
 			meta.Count, meta.Revision = len(hits), rev
-			meta.QueryKey = preferenceKey(struct {
+			meta.QueryKey = cmdkernel.Key(struct {
 				Revision, Text string
 				Regexp         bool
 			}{rev, text, re})
-			meta.SelectionKey = preferenceKey(hits)
+			meta.SelectionKey = cmdkernel.Key(hits)
 			v.name = exportName("code-search", args.Format)
 			v.produce = func(context.Context) ([]byte, error) { return searchExport(repo, rev, text, re, hits, args.Format) }
 		} else if hasHistory(p) {
@@ -132,9 +116,9 @@ func (a *App) resolveFileExport(id string, args uiCommandArgs) (*fileExportInten
 				}
 				v.binding = index.Binding()
 			}
-			meta.QueryKey = preferenceKey(q)
+			meta.QueryKey = cmdkernel.Key(q)
 			if args.Mode == "selected" {
-				meta.SelectionKey = preferenceKey(commitIDs(commits))
+				meta.SelectionKey = cmdkernel.Key(commitIDs(commits))
 			}
 			v.name = exportName("commits", args.Format)
 			originalRepo, count := p.repo, v.resolvedCount
@@ -183,20 +167,20 @@ func commitIDs(cs []gitread.Commit) []string {
 	}
 	return ids
 }
-func (a *App) fileExportGuard(v *fileExportIntent) commandKernelGuard {
+func (a *App) fileExportGuard(v *fileExportIntent) cmdkernel.Guard {
 	if v == nil || a.closing || a.exportJob.seq != v.generation {
-		return commandKernelGuard{}
+		return cmdkernel.Guard{}
 	}
-	return commandKernelGuard{Requests: []commandKernelRequestFence{{Lane: "export", Generation: v.generation}}}
+	return cmdkernel.Guard{Requests: []cmdkernel.RequestFence{{Lane: "export", Generation: v.generation}}}
 }
 func (a *App) newFileExportExecution(result UICommandResult, v *fileExportIntent) (*uiCommandExecution, error) {
-	g := commandKernelGuard{Requests: []commandKernelRequestFence{{Lane: "export", Generation: v.generation}}}
-	k, err := startCommandKernel(context.Background(), commandKernelStart{ExecutionID: result.RequestID, CommandID: result.CommandID, Target: v.target, Guard: g, Binding: v.binding})
+	g := cmdkernel.Guard{Requests: []cmdkernel.RequestFence{{Lane: "export", Generation: v.generation}}}
+	k, err := cmdkernel.New(context.Background(), cmdkernel.Start{ExecutionID: result.RequestID, CommandID: result.CommandID, Target: v.target, Guard: g, Binding: v.binding})
 	if err != nil {
 		return nil, err
 	}
 	e := &uiCommandExecution{result: result, kernel: k, export: v}
-	k.onTerminal = func() { v.handoff.discard(); v.produce = nil; v.stream = nil; v.owner = nil; v.binding = nil }
+	k.OnTerminal = func() { v.handoff.discard(); v.produce = nil; v.stream = nil; v.owner = nil; v.binding = nil }
 	return e, nil
 }
 func (a *App) applyFileExport(e *uiCommandExecution) error {
@@ -267,7 +251,7 @@ func (a *App) commitFileExport(e *uiCommandExecution) {
 	}
 	defer p.discard()
 	live := a.fileExportGuard(v)
-	if !e.kernel.guard.matches(live) || !e.kernel.checkContext() || a.commands.activeTask == nil || a.commands.activeTask.execution != e {
+	if !e.kernel.Guard.Matches(live) || !e.kernel.CheckContext() || a.commands.activeTask == nil || a.commands.activeTask.execution != e {
 		return
 	}
 	// One small final metadata operation is serialized on the UI owner. No UI
@@ -278,8 +262,8 @@ func (a *App) commitFileExport(e *uiCommandExecution) {
 		a.commandContentFailure(err)
 		return
 	}
-	before := v.target.clone()
-	after := before.clone()
+	before := v.target.Clone()
+	after := before.Clone()
 	after.Export.Destination = p.destination
 	after.Export.Bytes = p.bytes
 	if v.resolvedCount != nil {
@@ -287,7 +271,7 @@ func (a *App) commitFileExport(e *uiCommandExecution) {
 		after.Export.CountPending = false
 	}
 	after.Export.Key = p.key
-	err := a.commands.activeTask.kernel.commit(live, []commandKernelEffect{{Kind: "file.exported", Before: before, After: after}}, func() UIStateToken {
+	err := a.commands.activeTask.kernel.Commit(live, []cmdkernel.Effect{{Kind: "file.exported", Before: before, After: after}}, func() cmdkernel.StateToken {
 		a.exportNotice = p.destination
 		a.notices.observeExport(p.destination, time.Now())
 		return a.uiStateToken()

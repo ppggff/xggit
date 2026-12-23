@@ -40,8 +40,8 @@ func (a *App) readHistoryMetadata(e *uiCommandExecution, request historyMetadata
 			return nil, err
 		}
 		return func() {
-			if a.commands.active != e || !guard.matches(a.liveOpenPageGuard(s, p)) || p.repo != repo || full.OID != request.row.OID {
-				e.kernel.cancel("superseded", "页面目标已变化，请重新选择")
+			if a.commands.active != e || !guard.Matches(a.liveOpenPageGuard(s, p)) || p.repo != repo || full.OID != request.row.OID {
+				e.kernel.Cancel("superseded", "页面目标已变化，请重新选择")
 				return
 			}
 			if err := apply(full); err != nil {

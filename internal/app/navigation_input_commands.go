@@ -3,6 +3,7 @@ package app
 import (
 	"fmt"
 	"slices"
+	"xggit/internal/cmdkernel"
 )
 
 var navigatorCategories = []string{"all", "repositories", "worktrees", "branches", "remotes", "tags", "commits", "pages", "favorites", "recent", "commands"}
@@ -43,7 +44,7 @@ func (a *App) navigatorToken() string {
 		ids = append(ids, v.Item.ID+":"+v.Item.Disabled+":"+a.navigatorCandidateIdentity(v.Item))
 	}
 	focus := a.navigationFocus()
-	return fmt.Sprintf("navigator:%s:%d:%d:%d:%s", a.commandRun(), n.revision, focus.repository, focus.page, preferenceKey(struct {
+	return fmt.Sprintf("navigator:%s:%d:%d:%d:%s", a.commandRun(), n.revision, focus.repository, focus.page, cmdkernel.Key(struct {
 		Query, Category string
 		IDs             []string
 	}{n.query, n.category, ids}))
@@ -85,8 +86,8 @@ func navigatorEffectiveSelection(n *navigatorState) string {
 	}
 	return ""
 }
-func navAux(n *navigatorState, open bool) *commandKernelAuxiliary {
-	return &commandKernelAuxiliary{Panel: "navigator", Visible: open, Key: preferenceKey(struct{ Query, Category string }{n.query, n.category}), Category: navigatorCategoryID(n.category), Selected: n.selectedID, Count: len(n.results), FocusRequested: n.focus}
+func navAux(n *navigatorState, open bool) *cmdkernel.Auxiliary {
+	return &cmdkernel.Auxiliary{Panel: "navigator", Visible: open, Key: cmdkernel.Key(struct{ Query, Category string }{n.query, n.category}), Category: navigatorCategoryID(n.category), Selected: n.selectedID, Count: len(n.results), FocusRequested: n.focus}
 }
 func (a *App) resolveNavigatorInput(id string, args uiCommandArgs) (*auxiliaryIntent, error) {
 	n := &a.navigator

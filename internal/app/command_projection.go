@@ -8,6 +8,7 @@ import (
 
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/editor"
+	"xggit/internal/cmdkernel"
 	"xggit/internal/commanddefs"
 	"xggit/internal/commandview"
 )
@@ -45,13 +46,13 @@ func (a *App) commandPanelObservation() (string, commandObservation) {
 	}
 	run, form, result := a.commandRun(), a.commandFormState().Token, p.resultKey+":"+p.result.Status
 	context, choices := a.commandExecutionContext()
-	return preferenceKey(struct {
+	return cmdkernel.Key(struct {
 		Run, Form, Result, Source, Context string
 		Session                            uint64
 	}{run, form, result, source, context, p.panelSession}), choices
 }
 func commandReaderFieldKey(args uiCommandArgs, kind string) string {
-	return "reader/" + preferenceKey(struct{ Scope, Repository, Page, Source, Side, Kind string }{args.Scope, args.Repository, args.Page, args.Source, args.Target, kind})
+	return "reader/" + cmdkernel.Key(struct{ Scope, Repository, Page, Source, Side, Kind string }{args.Scope, args.Repository, args.Page, args.Source, args.Target, kind})
 }
 func (a *App) projectCommandBody(c *ui.Context, ed *commandText, args uiCommandArgs, readingVersion, focus, reset uint64, reveal bool) commandview.Body {
 	if ed == nil || ed.index == nil {
@@ -336,12 +337,12 @@ func (a *App) commandExecutionContext() (string, commandObservation) {
 	// selection hashes stand in for the same potentially large collections.
 	observed := a.observeState(observeForPanel)
 	state := &observed.State
-	state.Token = UIStateToken{}
+	state.Token = cmdkernel.StateToken{}
 	state.Focus = UIFocusState{}
 	state.Error = ""
 	state.CommandOutput = UICommandOutputState{}
 	state.Readers = slices.DeleteFunc(slices.Clone(state.Readers), func(reader UIReaderState) bool { return reader.Scope == "command-output" })
 	operations := state.Operations
 	state.Operations = UIOperationsState{Open: operations.Open, Query: operations.Query, Scope: operations.Scope, Result: operations.Result, Expanded: a.actionView.expanded, Recording: operations.Recording}
-	return preferenceKey(observed), commandObservation{builtins: observed.Builtins, users: state.Commands}
+	return cmdkernel.Key(observed), commandObservation{builtins: observed.Builtins, users: state.Commands}
 }

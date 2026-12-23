@@ -8,6 +8,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/egoist/mygo/ui"
+	"xggit/internal/cmdkernel"
 	"xggit/internal/gitread"
 	"xggit/internal/graph"
 	"xggit/internal/historyview"
@@ -200,11 +201,11 @@ func (p *page) filteredHistoryList(list historyListProjection, find workspacesna
 		rows = append(rows, *list.layout.Rows[hit.row].Commit)
 	}
 	list.layout = graph.Build(rows, nil)
-	list.key = preferenceKey([]string{list.key, results.query})
+	list.key = cmdkernel.Key([]string{list.key, results.query})
 	return list
 }
 
-func (p *page) historyFindPlan(args uiCommandArgs, focus navigationFocus) (before, after commandKernelPresentation, swap func(), stored *prefs, err error) {
+func (p *page) historyFindPlan(args uiCommandArgs, focus navigationFocus) (before, after cmdkernel.Presentation, swap func(), stored *prefs, err error) {
 	swap = func() {}
 	if !p.hasCommitTable() {
 		err = fmt.Errorf("当前页面没有历史列表")
@@ -223,7 +224,7 @@ func (p *page) historyFindPlan(args uiCommandArgs, focus navigationFocus) (befor
 	before.Visible, before.Revision, before.Serial = old.Enabled, old.Current, p.historyRevealSerial
 	after = before
 	row := -1
-	before.Value = preferenceKey(old)
+	before.Value = cmdkernel.Key(old)
 	if !local && (args.Direction != "" || args.Mode == "cancel" || args.Mode == "retry") {
 		after, swap, err = p.historyLocateAction(args, focus, before)
 		return
@@ -349,7 +350,7 @@ func (p *page) historyFindPlan(args uiCommandArgs, focus navigationFocus) (befor
 	}
 	after = textPresentation("history-find", "query", next.Query)
 	after.Visible, after.Revision, after.Serial = next.Enabled, next.Current, before.Serial
-	after.Value = preferenceKey(next)
+	after.Value = cmdkernel.Key(next)
 	if row >= 0 {
 		after.Serial++
 	}

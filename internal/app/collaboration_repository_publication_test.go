@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"xggit/internal/cmdkernel"
 	"xggit/internal/collaboration"
 	"xggit/internal/gitread"
 )
@@ -57,7 +58,7 @@ func TestCollaborationRepositoryPublication(t *testing.T) {
 					} else if route == "repo.source.select" {
 						args = uiCommandArgs{Repository: ref.EntryID, Target: ref.SourceID}
 					}
-					beforeCatalog := preferenceKey(a.catalog.store.Snapshot())
+					beforeCatalog := cmdkernel.Key(a.catalog.store.Snapshot())
 
 					target := "thread:commit:" + p.commit.OID
 					if inline {
@@ -126,7 +127,7 @@ func TestCollaborationRepositoryPublication(t *testing.T) {
 							t.Fatal("refusal left partially installed source", data)
 						}
 					}
-					if mode != "confirmed" && route != "catalog.edit" && route != "catalog.activate" && beforeCatalog != preferenceKey(a.catalog.store.Snapshot()) {
+					if mode != "confirmed" && route != "catalog.edit" && route != "catalog.activate" && beforeCatalog != cmdkernel.Key(a.catalog.store.Snapshot()) {
 						t.Fatal("input refusal persisted source change")
 					}
 					if mode != "confirmed" {
@@ -258,7 +259,7 @@ func TestCollaborationInputFailureDoesNotMaskOtherTask(t *testing.T) {
 	e.fail("input_blocked", "another target blocked")
 	task.slot.result = "ok"
 	a.commandContentFailure(fmt.Errorf("different target install failed"))
-	if task.override != "content-error" || e.kernel.result.Error.Code != "input_blocked" {
+	if task.override != "content-error" || e.kernel.Result.Error.Code != "input_blocked" {
 		t.Fatal("masked other task or overwrote root")
 	}
 	task.override = ""

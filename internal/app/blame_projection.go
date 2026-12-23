@@ -6,12 +6,13 @@ import (
 	"strings"
 	"xggit/internal/blamestate"
 	"xggit/internal/blameview"
+	"xggit/internal/cmdkernel"
 )
 
 type blameFrame struct {
 	owner                  *session
 	page                   *page
-	guard                  commandKernelGuard
+	guard                  cmdkernel.Guard
 	scene, document, token string
 	model                  blameview.Snapshot
 	requests               map[string]UICommandRequest
@@ -21,10 +22,10 @@ func (a *App) blameScene(s *session, p *page) string {
 	return a.pageMountScene("blame", s, p)
 }
 func (a *App) blameFrameToken(s *session, p *page) string {
-	return preferenceKey([]any{a.blameScene(s, p), resultProjectionToken(p), resultSelectionToken(p), p.blame.Version(), a.tabLayouts[p.kind].revision, p.historyJob.busy, p.historyJob.err, p.loadingSnapshot, a.navigationMenuToken(s), a.prefs.Font, a.prefs.FontSize, a.prefs.Typefaces["blame"], a.prefs.TabSize, a.prefs.HashLength, a.effectiveReadingOptions(p).ShowWhitespace, a.prefs.BlameWrap})
+	return cmdkernel.Key([]any{a.blameScene(s, p), resultProjectionToken(p), resultSelectionToken(p), p.blame.Version(), a.tabLayouts[p.kind].revision, p.historyJob.busy, p.historyJob.err, p.loadingSnapshot, a.navigationMenuToken(s), a.prefs.Font, a.prefs.FontSize, a.prefs.Typefaces["blame"], a.prefs.TabSize, a.prefs.HashLength, a.effectiveReadingOptions(p).ShowWhitespace, a.prefs.BlameWrap})
 }
 func (a *App) blameFrameValid(f blameFrame) bool {
-	return !a.closing && f.owner != nil && f.page != nil && a.current() == f.owner && f.owner.current() == f.page && f.guard.matches(a.liveOpenPageGuard(f.owner, f.page)) && f.document == resultProjectionToken(f.page) && f.token == a.blameFrameToken(f.owner, f.page)
+	return !a.closing && f.owner != nil && f.page != nil && a.current() == f.owner && f.owner.current() == f.page && f.guard.Matches(a.liveOpenPageGuard(f.owner, f.page)) && f.document == resultProjectionToken(f.page) && f.token == a.blameFrameToken(f.owner, f.page)
 }
 func (a *App) projectBlame(c *ui.Context, s *session, p *page) blameFrame {
 	// Initializing the existing result identity does not execute a user action.
@@ -74,7 +75,7 @@ func (a *App) projectBlame(c *ui.Context, s *session, p *page) blameFrame {
 func (f *blameFrame) item(label, id string, args uiCommandArgs, disabled bool) blameview.MenuItem {
 	args.Repository, args.Page = f.owner.repo.Identity(), f.page.id
 	request := UICommandRequest{Version: UICommandSchema, ID: id, Arguments: commandArguments(args), Source: "menu"}
-	key := id + ":" + preferenceKey(request.Arguments)
+	key := id + ":" + cmdkernel.Key(request.Arguments)
 	f.requests[key] = request
 	return blameview.MenuItem{Key: key, Label: label, Disabled: disabled}
 }

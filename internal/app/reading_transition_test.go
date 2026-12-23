@@ -8,11 +8,12 @@ import (
 	"strings"
 	"testing"
 
+	"xggit/internal/cmdkernel"
 	"xggit/internal/workspacenav"
 )
 
-func readingFacts(r UICommandResult, kind string) []commandKernelEffect {
-	var out []commandKernelEffect
+func readingFacts(r UICommandResult, kind string) []cmdkernel.Effect {
+	var out []cmdkernel.Effect
 	for _, receipt := range r.Receipts {
 		for _, fact := range receipt.Effects {
 			if fact.Kind == kind {

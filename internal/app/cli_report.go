@@ -3,6 +3,7 @@ package app
 import (
 	"fmt"
 	"strings"
+	"xggit/internal/cmdkernel"
 )
 
 func (a *App) cliReportVisible() bool {
@@ -66,8 +67,8 @@ func (a *App) resolveCLIReport(args uiCommandArgs) (*auxiliaryIntent, error) {
 		return nil, fmt.Errorf("%s", a.tr("请先打开使用报告"))
 	}
 	session := a.settingsSession
-	state := func(open bool) commandKernelTarget {
-		return commandKernelTarget{Auxiliary: &commandKernelAuxiliary{Panel: "cli-report", Visible: open, SettingsSession: session}}
+	state := func(open bool) cmdkernel.Target {
+		return cmdkernel.Target{Auxiliary: &cmdkernel.Auxiliary{Panel: "cli-report", Visible: open, SettingsSession: session}}
 	}
 	v := &auxiliaryIntent{before: state(visible), after: state(show), kind: "automation.report." + args.Kind, changed: clear || visible != show}
 	v.validate = func() error {

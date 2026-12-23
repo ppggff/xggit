@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"fmt"
+	"xggit/internal/cmdkernel"
 	"xggit/internal/gitread"
 )
 
@@ -21,7 +22,7 @@ func (a *App) directoryConfiguration(p *page) string {
 	if err != nil {
 		message = err.Error()
 	}
-	return preferenceKey([]any{fmt.Sprintf("%p", p.repo), p.repo.Location(), executor, message})
+	return cmdkernel.Key([]any{fmt.Sprintf("%p", p.repo), p.repo.Location(), executor, message})
 }
 func (a *App) directoryDerivedCurrent(read *directoryDerivedRead) bool {
 	if read == nil || read.intent == nil {
@@ -29,7 +30,7 @@ func (a *App) directoryDerivedCurrent(read *directoryDerivedRead) bool {
 	}
 	v := read.intent
 	p := v.page
-	return p != nil && !a.closing && read.run == a.commandRun() && p.directoryRead == read && p.treeJob.seq == read.generation && read.focus == a.navigationFocus() && a.foregroundPage(v.owner, p) && p.mode == 1 && p.directory != nil && !p.fileOptions.Whole() && !p.directoryReadPaused && !p.filesHidden && !p.detailsHidden && directoryExpanded(p, read.dir) && v.guard.matches(a.directoryGuard(v, nil)) && read.configuration == a.directoryConfiguration(p)
+	return p != nil && !a.closing && read.run == a.commandRun() && p.directoryRead == read && p.treeJob.seq == read.generation && read.focus == a.navigationFocus() && a.foregroundPage(v.owner, p) && p.mode == 1 && p.directory != nil && !p.fileOptions.Whole() && !p.directoryReadPaused && !p.filesHidden && !p.detailsHidden && directoryExpanded(p, read.dir) && v.guard.Matches(a.directoryGuard(v, nil)) && read.configuration == a.directoryConfiguration(p)
 }
 func (a *App) installDirectoryDerivedRead(read *directoryDerivedRead, entries []gitread.File, err error) {
 	if read == nil || read.intent == nil {
@@ -106,7 +107,7 @@ func (a *App) maintainDirectoryReads() {
 			p.directoryLoading = dir
 			p.directoryReadFull = false
 			repo, revision := p.repo, p.comparison.New
-			a.runTask(nil, nil, &p.treeJob, repo.Location(), "rebuild-directory", resources, discardCanceledRead, func(ctx context.Context) (func(), error) {
+			a.runTask(nil, nil, &p.treeJob, repo.Location(), "rebuild-directory", resources, cmdkernel.DiscardCanceledRead, func(ctx context.Context) (func(), error) {
 				if preparationErr != nil {
 					return func() { a.installDirectoryDerivedRead(read, nil, preparationErr) }, preparationErr
 				}

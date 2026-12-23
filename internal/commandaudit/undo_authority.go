@@ -183,7 +183,7 @@ func undoStagingSource(r *Report, rel string, file *ast.File) {
 					}
 					sel, ok := call.Fun.(*ast.SelectorExpr)
 					swap, literal := call.Args[2].(*ast.FuncLit)
-					if !ok || sel.Sel.Name != "commit" || !literal {
+					if !ok || sel.Sel.Name != "Commit" || !literal {
 						return true
 					}
 					ast.Inspect(swap.Body, func(child ast.Node) bool {

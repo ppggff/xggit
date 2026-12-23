@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"github.com/egoist/mygo/ui"
 	"strings"
+	"xggit/internal/cmdkernel"
 	"xggit/internal/pageui"
 	"xggit/internal/pageview"
 )
@@ -11,7 +12,7 @@ import (
 type tagFrame struct {
 	owner                  *session
 	page                   *page
-	guard                  commandKernelGuard
+	guard                  cmdkernel.Guard
 	scene, document, token string
 	model                  pageview.Tag
 	requests               map[string]UICommandRequest
@@ -21,14 +22,14 @@ func (a *App) tagScene(s *session, p *page) string {
 	return a.pageMountScene("tag", s, p)
 }
 func (a *App) tagFrameToken(s *session, p *page) string {
-	return preferenceKey([]any{a.tagScene(s, p), tagDocumentIdentity(p), p.tagReadingVersion, p.tag, p.historyJob.busy, p.historyJob.err})
+	return cmdkernel.Key([]any{a.tagScene(s, p), tagDocumentIdentity(p), p.tagReadingVersion, p.tag, p.historyJob.busy, p.historyJob.err})
 }
 func (a *App) projectTag(c *ui.Context, s *session, p *page) tagFrame {
 	f := tagFrame{owner: s, page: p, guard: a.historyOwnerGuard(s, p), scene: a.tagScene(s, p), document: tagDocumentIdentity(p), requests: map[string]UICommandRequest{}}
 	f.token = a.tagFrameToken(s, p)
 	control := func(label, icon, id string, args uiCommandArgs) pageview.Control {
 		args.Repository, args.Page = s.repo.Identity(), p.id
-		key := id + ":" + preferenceKey(args)
+		key := id + ":" + cmdkernel.Key(args)
 		f.requests[key] = UICommandRequest{Version: UICommandSchema, ID: id, Arguments: commandArguments(args), Source: "button"}
 		color := paletteIcon(c, icon, a)
 		if widgetDecorated(c, "icon", a) {
@@ -63,7 +64,7 @@ func (a *App) projectTag(c *ui.Context, s *session, p *page) tagFrame {
 	return f
 }
 func (a *App) consumeTagReport(frame tagFrame, report pageui.Report) error {
-	if a.closing || a.current() != frame.owner || frame.owner.current() != frame.page || !frame.guard.matches(a.liveOpenPageGuard(frame.owner, frame.page)) || report.Scene != frame.scene || report.DocumentID != frame.document || report.Token != frame.token || frame.token != a.tagFrameToken(frame.owner, frame.page) {
+	if a.closing || a.current() != frame.owner || frame.owner.current() != frame.page || !frame.guard.Matches(a.liveOpenPageGuard(frame.owner, frame.page)) || report.Scene != frame.scene || report.DocumentID != frame.document || report.Token != frame.token || frame.token != a.tagFrameToken(frame.owner, frame.page) {
 		return fmt.Errorf("Tag场景已变化")
 	}
 	frame.page.captureTagComponentPose()

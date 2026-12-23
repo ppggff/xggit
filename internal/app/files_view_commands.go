@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"strconv"
 
+	"xggit/internal/cmdkernel"
 	"xggit/internal/filelist"
 	"xggit/internal/gitread"
 	"xggit/internal/stdwidgets"
@@ -90,7 +91,7 @@ func filesFormDefaults(id string, p *page) map[string]string {
 type filesViewIntent struct {
 	owner      *session
 	page       *page
-	guard      commandKernelGuard
+	guard      cmdkernel.Guard
 	comparison gitread.Comparison
 	mode, side int
 	scope      string
@@ -100,7 +101,7 @@ type filesViewIntent struct {
 	version    uint64
 }
 
-func (v *filesViewIntent) taskGuard(a *App, generation uint64) commandKernelGuard {
+func (v *filesViewIntent) taskGuard(a *App, generation uint64) cmdkernel.Guard {
 	return a.filesViewGuard(v, &generation)
 }
 
@@ -199,16 +200,16 @@ func (a *App) prepareFilesRead(v *filesViewIntent, change filelist.Change) (*fil
 	return v, nil
 }
 
-func (a *App) filesViewGuard(v *filesViewIntent, generation *uint64) commandKernelGuard {
+func (a *App) filesViewGuard(v *filesViewIntent, generation *uint64) cmdkernel.Guard {
 	if v.page == nil || !v.matches(v.page) {
-		return commandKernelGuard{}
+		return cmdkernel.Guard{}
 	}
 	if generation != nil && v.page.filesViewVersion != v.version {
-		return commandKernelGuard{}
+		return cmdkernel.Guard{}
 	}
 	g := a.liveHistoryGuard(&historySelectionIntent{owner: v.owner, page: v.page})
 	if generation != nil {
-		g.Requests = []commandKernelRequestFence{{Lane: "files-view", Generation: v.page.filesViewVersion}, {Lane: "tree-job", Generation: *generation}}
+		g.Requests = []cmdkernel.RequestFence{{Lane: "files-view", Generation: v.page.filesViewVersion}, {Lane: "tree-job", Generation: *generation}}
 	}
 	return g
 }
@@ -223,13 +224,13 @@ func (a *App) newFilesViewExecution(result UICommandResult, v *filesViewIntent) 
 		}
 	}
 	desired := v.change.Apply(v.page.fileOptions).Summary(v.mode == 1)
-	target := commandKernelTarget{Owner: v.guard.Owner, ObjectIDs: []string{v.comparison.Old, v.comparison.New}, FileTree: &desired}
-	k, err := startCommandKernel(context.Background(), commandKernelStart{ExecutionID: result.RequestID, CommandID: result.CommandID, Guard: v.guard, Binding: binding, Target: target})
+	target := cmdkernel.Target{Owner: v.guard.Owner, ObjectIDs: []string{v.comparison.Old, v.comparison.New}, FileTree: &desired}
+	k, err := cmdkernel.New(context.Background(), cmdkernel.Start{ExecutionID: result.RequestID, CommandID: result.CommandID, Guard: v.guard, Binding: binding, Target: target})
 	if err != nil {
 		return nil, err
 	}
 	e := &uiCommandExecution{result: result, kernel: k, intent: v}
-	k.onTerminal = func() { v.owner = nil; v.page = nil }
+	k.OnTerminal = func() { v.owner = nil; v.page = nil }
 	return e, nil
 }
 
@@ -238,20 +239,20 @@ func (a *App) commitFilesView(e *uiCommandExecution, v *filesViewIntent, kind st
 	p := v.page
 	current := p.fileOptions
 	next := change.Apply(current)
-	before, after := e.kernel.result.Target.clone(), e.kernel.result.Target.clone()
+	before, after := e.kernel.Result.Target.Clone(), e.kernel.Result.Target.Clone()
 	from, to := current.Summary(p.mode == 1), next.Summary(p.mode == 1)
 	before.FileTree, after.FileTree = &from, &to
-	swap := func() UIStateToken {
+	swap := func() cmdkernel.StateToken {
 		p.fileOptions = next
 		relist()
 		return a.uiStateToken()
 	}
-	facts := []commandKernelEffect{{Kind: kind, Before: before, After: after}}
+	facts := []cmdkernel.Effect{{Kind: kind, Before: before, After: after}}
 	var err error
 	if task := a.commands.activeTask; task != nil {
-		err = task.kernel.commit(a.filesViewGuard(v, &p.treeJob.seq), facts, swap)
+		err = task.kernel.Commit(a.filesViewGuard(v, &p.treeJob.seq), facts, swap)
 	} else {
-		err = e.kernel.commit(a.filesViewGuard(v, nil), facts, swap)
+		err = e.kernel.Commit(a.filesViewGuard(v, nil), facts, swap)
 	}
 	if err == nil {
 		rememberDetail(p)
@@ -270,7 +271,7 @@ func (p *page) relistFiles() {
 func (a *App) applyFilesView(e *uiCommandExecution) error {
 	v := e.intent.(*filesViewIntent)
 	p := v.page
-	if !v.guard.matches(a.filesViewGuard(v, nil)) {
+	if !v.guard.Matches(a.filesViewGuard(v, nil)) {
 		return fmt.Errorf("历史目标已失效")
 	}
 	a.cancelKeyboardTransfer()
@@ -375,13 +376,13 @@ func (a *App) filesViewState(p *page) *UIFilesViewState {
 	if p.treeJob.busy {
 		for i := len(a.commands.order) - 1; i >= 0; i-- {
 			e := a.commands.executions[a.commands.order[i]]
-			if e == nil || !e.kernel.running() {
+			if e == nil || !e.kernel.Running() {
 				continue
 			}
 			if v, ok := e.intent.(*filesViewIntent); !ok || v.page != p || !v.read || !v.matches(p) {
 				continue
 			}
-			t := e.kernel.result.Target.FileTree
+			t := e.kernel.Result.Target.FileTree
 			out.Pending = &UIFilesViewPending{RequestID: e.result.RequestID, Scope: t.Scope, Layout: t.Layout}
 			break
 		}

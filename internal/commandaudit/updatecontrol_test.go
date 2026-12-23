@@ -194,7 +194,7 @@ func TestUpdateTasksKeepToTheirOwnCapability(t *testing.T) {
 }
 
 func TestRevealTaskKeepsSettlementPolicy(t *testing.T) {
-	body := `func (h updateRevealHost) Start(){a, e := h.a, h.e; a.runTask(e, a.commands.activeTask, h.slot, "", "reveal-recovery", taskResources{}, settleCanceledTransaction, work)}`
+	body := `func (h updateRevealHost) Start(){a, e := h.a, h.e; a.runTask(e, a.commands.activeTask, h.slot, "", "reveal-recovery", taskResources{}, cmdkernel.SettleCanceledTransaction, work)}`
 	if issues := scanAppViolations(t, "update_recovery_commands.go", body); issues != "" {
 		t.Fatal("reveal task was refused", issues)
 	}
@@ -202,7 +202,7 @@ func TestRevealTaskKeepsSettlementPolicy(t *testing.T) {
 		strings.Replace(body, "h updateRevealHost", "a *App", 1),
 		strings.Replace(body, "Start()", "Retry()", 1),
 		`func (h updateRevealHost) Start(){h.a.fileTask(h.slot, "reveal-recovery", work)}`,
-		strings.Replace(body, "settleCanceledTransaction", "discardCanceledRead", 1),
+		strings.Replace(body, "cmdkernel.SettleCanceledTransaction", "cmdkernel.DiscardCanceledRead", 1),
 	} {
 		if scanAppViolations(t, "update_recovery_commands.go", other) == "" {
 			t.Fatal("reveal settlement policy was not kept", other)
@@ -211,7 +211,7 @@ func TestRevealTaskKeepsSettlementPolicy(t *testing.T) {
 }
 
 func TestInstallTaskKeepsSettlementPolicy(t *testing.T) {
-	body := `func (h updateInstallHost) Start(){a, e := h.a, h.e; a.runTask(e, a.commands.activeTask, h.slot, "", "install-update", taskResources{}, settleCanceledTransaction, work)}`
+	body := `func (h updateInstallHost) Start(){a, e := h.a, h.e; a.runTask(e, a.commands.activeTask, h.slot, "", "install-update", taskResources{}, cmdkernel.SettleCanceledTransaction, work)}`
 	if issues := scanAppViolations(t, "update_install_commands.go", body); issues != "" {
 		t.Fatal("install task was refused", issues)
 	}

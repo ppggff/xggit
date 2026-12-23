@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"xggit/internal/cmdkernel"
 	"xggit/internal/collaboration"
 	"xggit/internal/gitread"
 	"xggit/internal/workingcommentread"
@@ -118,7 +119,7 @@ func (a *App) workingCommentLocationKey(s *session, p *page) string {
 	if s.external != nil {
 		observed = s.external.observed.Worktree
 	}
-	return preferenceKey([]any{p.repo.Location(), p.repo.Head, p.detailJob.seq, observed, projection.generation})
+	return cmdkernel.Key([]any{p.repo.Location(), p.repo.Head, p.detailJob.seq, observed, projection.generation})
 }
 
 func (a *App) workingCommentRow(s *session, p *page, id string) workingcommentread.Location {

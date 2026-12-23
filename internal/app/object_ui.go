@@ -7,6 +7,7 @@ import (
 	"xggit/internal/address"
 	"xggit/internal/automation"
 
+	"xggit/internal/cmdkernel"
 	"xggit/internal/filebodyview"
 )
 
@@ -16,7 +17,7 @@ func (a *App) selectionToken(s *session, p *page) string {
 		return ""
 	}
 	r := pose.Reading
-	return preferenceKey([]any{a.fileBodyScene(s, p), a.fileBodyDocumentIdentity(p), r.Code.Selections, r.Diff.Selected, r.Diff.HasSelection, r.Diff.Sides[0].Selections, r.Diff.Sides[1].Selections})
+	return cmdkernel.Key([]any{a.fileBodyScene(s, p), a.fileBodyDocumentIdentity(p), r.Code.Selections, r.Diff.Selected, r.Diff.HasSelection, r.Diff.Sides[0].Selections, r.Diff.Sides[1].Selections})
 }
 func (a *App) checkObjectView(r automation.ObjectRequest) *automation.Response {
 	fail := func(code string) *automation.Response { x := automationError(code); return &x }
@@ -300,7 +301,7 @@ func (a *App) objectUI(req automation.Request, r automation.ObjectRequest, t add
 		} else {
 			// A new highlight changes row output even before body delivery.
 			// Changing the viewer alone no longer changes the list.
-			key := preferenceKey([]any{req.Run, repo.Source, repo.Location, t.String(), p.id, p.commandInstance,
+			key := cmdkernel.Key([]any{req.Run, repo.Source, repo.Location, t.String(), p.id, p.commandInstance,
 				p.comparison, p.mode, p.side, p.scope, p.treeProjection, fileTreeValue(p), list.selected})
 			from, end, err = objectListPage(out, r, list.count(), 50, key)
 			if err != nil {

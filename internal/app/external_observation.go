@@ -5,6 +5,7 @@ import (
 	"maps"
 	"slices"
 	"time"
+	"xggit/internal/cmdkernel"
 	"xggit/internal/gitread"
 	"xggit/internal/historyread"
 )
@@ -263,7 +264,7 @@ func (a *App) maintainExternalReads() {
 		state.failed(observedRepo, read.resources.err)
 		return
 	}
-	a.runTask(nil, nil, &state.job, s.repo.Location(), "observe-repository", read.resources, discardCanceledRead, func(ctx context.Context) (func(), error) {
+	a.runTask(nil, nil, &state.job, s.repo.Location(), "observe-repository", read.resources, cmdkernel.DiscardCanceledRead, func(ctx context.Context) (func(), error) {
 		ctx, cancel := context.WithTimeout(ctx, max(10*time.Second, externalInterval(read.repo)))
 		defer cancel()
 		var finger gitread.RepositoryObservation
@@ -302,7 +303,7 @@ func (a *App) installExternalObservation(read *externalRead, fingerprint gitread
 			return
 		}
 		if !state.ready {
-			refsChanged = preferenceKey(s.refs) != preferenceKey(fresh.Refs) || read.repo.Head != fresh.Repo.Head || read.repo.Branch != fresh.Repo.Branch
+			refsChanged = cmdkernel.Key(s.refs) != cmdkernel.Key(fresh.Refs) || read.repo.Head != fresh.Repo.Head || read.repo.Branch != fresh.Repo.Branch
 		}
 		s.updateWorktreeRepository(fresh.Repo)
 		s.refs, s.worktrees, s.stashes = fresh.Refs, fresh.Worktrees, fresh.Stashes
@@ -332,7 +333,7 @@ func externalPageKey(s *session, p *page) string {
 	saved := capturePage(p)
 	slices.Sort(saved.Selected)
 	slices.Sort(saved.OpenDirs)
-	return preferenceKey([]any{saved, p.included, p.hidden})
+	return cmdkernel.Key([]any{saved, p.included, p.hidden})
 }
 
 func (a *App) readExternalPage(s *session, p *page) {
@@ -380,7 +381,7 @@ func (a *App) readExternalPage(s *session, p *page) {
 
 func (a *App) externalCommandPending() bool {
 	for _, e := range a.commands.executions {
-		if e.kernel != nil && e.kernel.running() {
+		if e.kernel != nil && e.kernel.Running() {
 			return true
 		}
 	}

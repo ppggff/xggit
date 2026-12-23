@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"strings"
 
+	"xggit/internal/cmdkernel"
 	"xggit/internal/readingcontrol"
 )
 
@@ -16,11 +17,11 @@ type textReaderIntent struct {
 	failure   error
 }
 
-func textReaderFact(m *readerMount, view readingcontrol.TextView, mode string) *commandKernelReader {
+func textReaderFact(m *readerMount, view readingcontrol.TextView, mode string) *cmdkernel.Reader {
 	r := readingcontrol.CloneReading(view.Reading)
 	r.X, r.Y, r.AnchorLine, r.AnchorOffset = 0, 0, 0, 0
 	r.GoToOrigin = nil
-	return &commandKernelReader{Scope: m.args.Scope, Source: m.args.Source, Side: m.args.Target, Identity: m.identity, Mode: mode, StateKey: preferenceKey(r), FindOpen: r.FindOpen, GoToOpen: r.GoToOpen, LineCount: view.LineCount}
+	return &cmdkernel.Reader{Scope: m.args.Scope, Source: m.args.Source, Side: m.args.Target, Identity: m.identity, Mode: mode, StateKey: cmdkernel.Key(r), FindOpen: r.FindOpen, GoToOpen: r.GoToOpen, LineCount: view.LineCount}
 }
 
 func (a *App) resolveTextReader(m *readerMount, args uiCommandArgs) (*readerIntent, error) {
@@ -29,12 +30,12 @@ func (a *App) resolveTextReader(m *readerMount, args uiCommandArgs) (*readerInte
 	}
 	before := m.reading
 	after, failure := m.text.Plan(before, preparedReaderRequest(args))
-	if failure != nil && !(args.Mode == "goto.apply" && (args.Line != "" || args.present["line"]) && preferenceKey(before) != preferenceKey(after)) {
+	if failure != nil && !(args.Mode == "goto.apply" && (args.Line != "" || args.present["line"]) && cmdkernel.Key(before) != cmdkernel.Key(after)) {
 		return nil, failure
 	}
-	v := &readerIntent{args: args, text: &textReaderIntent{text: m.text, beforeKey: preferenceKey(before), after: after, failure: failure}}
-	v.before = commandKernelTarget{Reader: textReaderFact(m, m.text.View(before), args.Mode)}
-	v.after = commandKernelTarget{Reader: textReaderFact(m, m.text.View(after), args.Mode)}
+	v := &readerIntent{args: args, text: &textReaderIntent{text: m.text, beforeKey: cmdkernel.Key(before), after: after, failure: failure}}
+	v.before = cmdkernel.Target{Reader: textReaderFact(m, m.text.View(before), args.Mode)}
+	v.after = cmdkernel.Target{Reader: textReaderFact(m, m.text.View(after), args.Mode)}
 	frozen := m.args
 	frozen.ProjectionToken = m.identity
 	v.mountArgs = frozen
@@ -50,11 +51,11 @@ func (a *App) applyTextReader(e *uiCommandExecution) error {
 	if err != nil {
 		return err
 	}
-	if mounted.text != v.text.text || preferenceKey(mounted.reading) != v.text.beforeKey {
+	if mounted.text != v.text.text || cmdkernel.Key(mounted.reading) != v.text.beforeKey {
 		return fmt.Errorf("文本阅读状态已变化")
 	}
 	failure := v.text.failure
-	err = e.kernel.commit(commandKernelGuard{}, []commandKernelEffect{{Kind: "reader.changed", Before: v.before, After: v.after}}, func() UIStateToken {
+	err = e.kernel.Commit(cmdkernel.Guard{}, []cmdkernel.Effect{{Kind: "reader.changed", Before: v.before, After: v.after}}, func() cmdkernel.StateToken {
 		reveal := v.text.failure == nil && (v.args.Mode == "find.selection" || v.args.Mode == "find" || v.args.Mode == "find.edit" || v.args.Mode == "find.move" || v.args.Mode == "find.all" || v.args.Mode == "goto.apply")
 		switch v.args.Scope {
 		case "diagnostic":

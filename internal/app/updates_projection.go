@@ -5,6 +5,7 @@ import (
 	"github.com/egoist/mygo/ui"
 	"strings"
 	"xggit/internal/buildinfo"
+	"xggit/internal/cmdkernel"
 	"xggit/internal/selfupdate"
 	"xggit/internal/updatecheck"
 	"xggit/internal/updatesview"
@@ -35,7 +36,7 @@ func (a *App) updatesProjection(c *ui.Context) updatesFrame {
 	}
 	button := func(kind updatesview.ActionKind, id, label string, args uiCommandArgs, primary bool) updatesview.Button {
 		request := UICommandRequest{Version: UICommandSchema, ID: id, Arguments: commandArguments(args), Source: "button"}
-		key := v.Scene + ":" + id + ":" + preferenceKey(request.Arguments)
+		key := v.Scene + ":" + id + ":" + cmdkernel.Key(request.Arguments)
 		f.requests[kind], f.keys[kind] = request, key
 		definition, _ := findCommand(id)
 		return updatesview.Button{Kind: kind, Key: key, Label: t(label), Reason: a.commandDisabled(definition), Primary: primary}

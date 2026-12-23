@@ -5,6 +5,7 @@ import (
 	"path"
 	"path/filepath"
 	"strings"
+	"xggit/internal/cmdkernel"
 )
 
 // UICopyTarget describes a finite, already loaded value, never copied text.
@@ -67,7 +68,7 @@ func (a *App) copyHeaderValues(p *page) []copyValue {
 		}
 	}
 	for _, header := range headers {
-		target := preferenceKey([]string{a.fileBodyDocumentIdentity(p), header})
+		target := cmdkernel.Key([]string{a.fileBodyDocumentIdentity(p), header})
 		values = append(values, copyValue{"hunk-header", target, "复制完整段落标题", header})
 		if _, section, ok := strings.Cut(strings.TrimPrefix(header, "@@"), "@@ "); ok && section != "" {
 			values = append(values, copyValue{"hunk-section", target, "复制函数上下文", section})

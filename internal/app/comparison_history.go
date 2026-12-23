@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 
+	"xggit/internal/cmdkernel"
 	"xggit/internal/gitread"
 	"xggit/internal/graph"
 )
@@ -31,7 +32,7 @@ func (a *App) comparisonHistoryQuery(p *page) comparisonHistoryQuery {
 	executor, err := a.configuredExecutionForLocation(p.repo.Location())
 	pair, _, _ := p.comparisonListPair()
 	query := comparisonHistoryQuery{old: pair.Old, next: pair.New,
-		configuration: preferenceKey([]any{p.repo.Location(), executor, fmt.Sprint(err)})}
+		configuration: cmdkernel.Key([]any{p.repo.Location(), executor, fmt.Sprint(err)})}
 	if p.comparisonFileHistory {
 		query.path, query.oldPath = p.comparisonListFile()
 	}
@@ -78,7 +79,7 @@ func (a *App) maintainComparisonHistoryRead() {
 	resources := a.snapshotReadResources(repo.Location())
 	resourceErr := resources.err
 	resources.err = nil
-	a.runTask(nil, nil, &active.job, repo.Location(), "comparison-history", resources, discardCanceledRead, func(ctx context.Context) (func(), error) {
+	a.runTask(nil, nil, &active.job, repo.Location(), "comparison-history", resources, cmdkernel.DiscardCanceledRead, func(ctx context.Context) (func(), error) {
 		result := &comparisonHistoryResult{query: query}
 		err := resourceErr
 		if err == nil {

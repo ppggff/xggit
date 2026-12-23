@@ -5,19 +5,20 @@ import (
 	"strings"
 	"xggit/internal/filebodyview"
 
+	"xggit/internal/cmdkernel"
 	"xggit/internal/filereading"
 )
 
-func fileReaderFact(m *readerMount, view filereading.View, mode string) *commandKernelReader {
+func fileReaderFact(m *readerMount, view filereading.View, mode string) *cmdkernel.Reader {
 	reading := view.Reading
 	reading.X, reading.Y, reading.AnchorLine, reading.AnchorOffset = 0, 0, 0, 0
 	reading.GoToOrigin = nil
-	return &commandKernelReader{Scope: m.args.Scope, Source: m.args.Source, Side: m.args.Target, Identity: m.identity, Mode: mode, StateKey: preferenceKey(reading), FindOpen: reading.FindOpen, GoToOpen: reading.GoToOpen, LineCount: view.LineCount}
+	return &cmdkernel.Reader{Scope: m.args.Scope, Source: m.args.Source, Side: m.args.Target, Identity: m.identity, Mode: mode, StateKey: cmdkernel.Key(reading), FindOpen: reading.FindOpen, GoToOpen: reading.GoToOpen, LineCount: view.LineCount}
 }
 func (a *App) resolveFileReader(m *readerMount, args uiCommandArgs) (*readerIntent, error) {
 	before := m.page.fileBodyReadingValue()
 	after, actionError := m.file.PlanReader(args.Target, preparedReaderRequest(args), before, a.fileBodyDiffOptions(m.page))
-	if actionError != nil && !(args.Mode == "goto.apply" && (args.Line != "" || args.present["line"]) && preferenceKey(before) != preferenceKey(after)) {
+	if actionError != nil && !(args.Mode == "goto.apply" && (args.Line != "" || args.present["line"]) && cmdkernel.Key(before) != cmdkernel.Key(after)) {
 		return nil, actionError
 	}
 	beforeView, err := m.file.ReaderView(args.Target, before)
@@ -29,8 +30,8 @@ func (a *App) resolveFileReader(m *readerMount, args uiCommandArgs) (*readerInte
 		return nil, err
 	}
 	v := &readerIntent{args: args, owner: m.owner, page: m.page, guard: a.historyOwnerGuard(m.owner, m.page), file: &fileReaderIntent{model: m.file, after: after, failure: actionError}}
-	v.before = commandKernelTarget{Owner: v.guard.Owner, Reader: fileReaderFact(m, beforeView, args.Mode)}
-	v.after = commandKernelTarget{Owner: v.guard.Owner, Reader: fileReaderFact(m, afterView, args.Mode)}
+	v.before = cmdkernel.Target{Owner: v.guard.Owner, Reader: fileReaderFact(m, beforeView, args.Mode)}
+	v.after = cmdkernel.Target{Owner: v.guard.Owner, Reader: fileReaderFact(m, afterView, args.Mode)}
 	frozen := m.args
 	frozen.ProjectionToken = m.identity
 	v.mountArgs = frozen
@@ -47,7 +48,7 @@ func (a *App) applyFileReader(e *uiCommandExecution) error {
 	}
 	live := a.liveOpenPageGuard(v.owner, v.page)
 	var actionError error
-	err = e.kernel.commit(live, []commandKernelEffect{{Kind: "reader.changed", Before: v.before, After: v.after}}, func() UIStateToken {
+	err = e.kernel.Commit(live, []cmdkernel.Effect{{Kind: "reader.changed", Before: v.before, After: v.after}}, func() cmdkernel.StateToken {
 		p := v.page
 		p.body.Install(v.file.after)
 		p.bodyReadingVersion++
@@ -72,7 +73,7 @@ func (a *App) applyFileReader(e *uiCommandExecution) error {
 }
 
 // Other Core scopes still use transient facts from their own canonical work.
-func fileReaderActualFact(m *readerMount, mode string) *commandKernelReader {
+func fileReaderActualFact(m *readerMount, mode string) *cmdkernel.Reader {
 	view, err := m.file.ReaderView(m.args.Target, m.page.fileBodyReadingValue())
 	if err != nil {
 		return nil

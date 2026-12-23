@@ -31,6 +31,11 @@ var rosterWrites = map[string][]string{
 	"workspaceTabs.install":           {"App.sessions.assign", "session.pages.assign"},
 }
 
+const kernelPackage = "xggit/internal/cmdkernel"
+
+// Kernel types that rules name.
+var kernelTypes = []string{"Execution", "Guard", "Owner", "Task"}
+
 func rosterTypeName(t types.Type) string {
 	if t == nil {
 		return ""
@@ -42,6 +47,8 @@ func rosterTypeName(t types.Type) string {
 	obj := named.Obj()
 	if path := obj.Pkg().Path(); path == navigationPackage && obj.Name() == "Tabs" {
 		return "workspacenav.Tabs"
+	} else if path == kernelPackage && slices.Contains(kernelTypes, obj.Name()) {
+		return "cmdkernel." + obj.Name()
 	} else if appsource.Owns(path) {
 		return obj.Name()
 	}

@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"testing"
+	"xggit/internal/cmdkernel"
 )
 
 func TestHistoryColumnsCommandActualFactsRestoreAndSaveFailure(t *testing.T) {
@@ -39,16 +40,16 @@ func TestHistoryColumnsCommandActualFactsRestoreAndSaveFailure(t *testing.T) {
 	if a.tabLayouts[p.kind].Primary.Order[0] != "subject" || a.tabLayouts[p.kind].Primary.Widths["author"] != 140 {
 		t.Fatal("query leaked writable columns")
 	}
-	before := preferenceKey(capturePage(p))
+	before := cmdkernel.Key(capturePage(p))
 	roots := len(a.commands.order)
 	args.ProjectionToken = "stale"
-	if r = a.ExecuteUICommand(a.pageCommandRequest("history.columns", string(commandArguments(args)))); r.Status != "rejected" || preferenceKey(capturePage(p)) != before || len(a.commands.order) != roots {
+	if r = a.ExecuteUICommand(a.pageCommandRequest("history.columns", string(commandArguments(args)))); r.Status != "rejected" || cmdkernel.Key(capturePage(p)) != before || len(a.commands.order) != roots {
 		t.Fatal("stale column write", r)
 	}
 	for _, width := range []string{"NaN", "+Inf", "0", "-1", "10001", "bad"} {
 		args.ProjectionToken = ""
 		args.ColumnWidths = []historyColumnWidth{{"author", width}}
-		if r = a.ExecuteUICommand(a.pageCommandRequest("history.columns", string(commandArguments(args)))); r.Status != "rejected" || preferenceKey(capturePage(p)) != before {
+		if r = a.ExecuteUICommand(a.pageCommandRequest("history.columns", string(commandArguments(args)))); r.Status != "rejected" || cmdkernel.Key(capturePage(p)) != before {
 			t.Fatal("bad width installed", width, r)
 		}
 	}

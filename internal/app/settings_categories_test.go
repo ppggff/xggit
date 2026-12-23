@@ -5,13 +5,14 @@ import (
 	"github.com/egoist/mygo/ui"
 	"reflect"
 	"testing"
+	"xggit/internal/cmdkernel"
 	"xggit/internal/settingsview"
 )
 
 func TestSettingsCategorySwitchPreservesSharedDraftAndInvalidInput(t *testing.T) {
 	a, _, _ := operationFixture(t)
 	auxiliaryRun(t, a, "settings.open", uiCommandArgs{})
-	prefs := preferenceKey(a.prefs)
+	prefs := cmdkernel.Key(a.prefs)
 	tt := ui.NewTester(a.settingsView, 900, 700)
 	click := func(label string) {
 		t.Helper()
@@ -39,7 +40,7 @@ func TestSettingsCategorySwitchPreservesSharedDraftAndInvalidInput(t *testing.T)
 	}
 	click("通用与外观")
 	click("阅读与 Diff")
-	if a.settingsNumbers()["fontSize"].Text != "1e" || a.settingsDraft.Font != "待保存字体" || a.settingsDraft.Diagnostics.Days != 30 || preferenceKey(a.prefs) != prefs {
+	if a.settingsNumbers()["fontSize"].Text != "1e" || a.settingsDraft.Font != "待保存字体" || a.settingsDraft.Diagnostics.Days != 30 || cmdkernel.Key(a.prefs) != prefs {
 		t.Fatal("cross-category edits lost or applied")
 	}
 	a.editSetting("fontSize", "17", "test")

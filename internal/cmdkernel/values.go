@@ -1,8 +1,9 @@
-package app
+package cmdkernel
 
 import (
 	"fmt"
 	"slices"
+
 	"xggit/internal/filelist"
 	"xggit/internal/logconsole"
 	"xggit/internal/titlebar"
@@ -12,70 +13,70 @@ import (
 // These values belong to the application-command kernel. Migrated commands
 // expose detached targets/receipts through v1 results; none are persisted in
 // the workspace schema.
-type commandKernelOwner struct {
+type Owner struct {
 	SourceID     string `json:"sourceId,omitempty"`
 	RepoIdentity string `json:"repository,omitempty"`
 	Worktree     string `json:"worktree,omitempty"`
 	PageID       string `json:"pageId,omitempty"`
 }
 
-type commandKernelTarget struct {
-	SSHConnection          *commandKernelSSHConnection          `json:"sshConnection,omitempty"`
-	HistoryInputs          *commandKernelHistoryInputs          `json:"historyInputs,omitempty"`
-	SidebarInteraction     *commandKernelSidebarInteraction     `json:"sidebarInteraction,omitempty"`
-	Restart                *commandKernelRestart                `json:"restart,omitempty"`
-	Recovery               *updatecontrol.RevealFact            `json:"recovery,omitempty"`
-	Installation           *updatecontrol.InstallFact           `json:"installation,omitempty"`
-	Update                 *updatecontrol.Fact                  `json:"update,omitempty"`
-	Titlebar               *titlebar.Configuration              `json:"titlebar,omitempty"`
-	ToolbarUse             *commandKernelToolbarUse             `json:"toolbarUse,omitempty"`
-	LogMaintenance         *commandKernelLogMaintenance         `json:"logMaintenance,omitempty"`
-	Jobs                   []commandKernelJob                   `json:"jobs,omitempty"`
-	LogSnapshot            *commandKernelLogSnapshot            `json:"logSnapshot,omitempty"`
-	LogConsole             *logconsole.State                    `json:"logConsole,omitempty"`
-	Profile                *commandKernelProfile                `json:"profile,omitempty"`
-	Catalog                *commandKernelCatalog                `json:"catalog,omitempty"`
-	ExecutionConfiguration *commandKernelExecutionConfiguration `json:"executionConfiguration,omitempty"`
-	VersionFiles           *commandKernelVersionFiles           `json:"versionFiles,omitempty"`
-	Theme                  *commandKernelTheme                  `json:"theme,omitempty"`
-	Reader                 *commandKernelReader                 `json:"reader,omitempty"`
-	Undo                   *commandKernelUndo                   `json:"undo,omitempty"`
-	Auxiliary              *commandKernelAuxiliary              `json:"auxiliary,omitempty"`
-	Export                 *commandKernelExport                 `json:"export,omitempty"`
-	Clipboard              *commandKernelClipboard              `json:"clipboard,omitempty"`
-	Favorite               *commandKernelFavorite               `json:"favorite,omitempty"`
-	SearchRecord           *commandKernelSearchRecord           `json:"searchRecord,omitempty"`
-	Sidebar                *commandKernelSidebar                `json:"sidebar,omitempty"`
-	Graph                  *UIHistoryGraphSummary               `json:"graph,omitempty"`
-	HistoryWindow          *UIHistoryWindow                     `json:"historyWindow,omitempty"`
-	Presentation           *commandKernelPresentation           `json:"presentation,omitempty"`
-	ResultSelection        *commandKernelResultSelection        `json:"resultSelection,omitempty"`
-	Reading                *commandKernelReading                `json:"reading,omitempty"`
-	ReferenceScope         *commandKernelReferenceScope         `json:"referenceScope,omitempty"`
-	Configuration          *commandKernelReadingConfiguration   `json:"configuration,omitempty"`
-	Body                   *commandKernelBody                   `json:"body,omitempty"`
-	Lifecycle              *commandKernelReadLifecycle          `json:"lifecycle,omitempty"`
-	Workspace              *commandKernelWorkspace              `json:"workspace,omitempty"`
-	Task                   *commandKernelJob                    `json:"task,omitempty"`
-	Object                 *commandKernelObject                 `json:"object,omitempty"`
-	Directory              *commandKernelDirectory              `json:"directory,omitempty"`
-	FileTree               *filelist.Summary                    `json:"fileTree,omitempty"`
-	Reference              string                               `json:"reference,omitempty"`
-	SelectionCount         int                                  `json:"selectionCount"`
-	SelectionKey           string                               `json:"selectionKey,omitempty"`
-	CursorOID              string                               `json:"cursor,omitempty"`
-	Line                   int                                  `json:"line,omitempty"`
-	Revision               string                               `json:"revision,omitempty"`
-	DestinationPageID      string                               `json:"destinationPageId,omitempty"`
-	Owner                  commandKernelOwner                   `json:"owner"`
-	ObjectIDs              []string                             `json:"commits,omitempty"`
-	Path                   string                               `json:"path,omitempty"`
-	Side                   string                               `json:"side,omitempty"`
+type Target struct {
+	SSHConnection          *SSHConnection             `json:"sshConnection,omitempty"`
+	HistoryInputs          *HistoryInputs             `json:"historyInputs,omitempty"`
+	SidebarInteraction     *SidebarInteraction        `json:"sidebarInteraction,omitempty"`
+	Restart                *Restart                   `json:"restart,omitempty"`
+	Recovery               *updatecontrol.RevealFact  `json:"recovery,omitempty"`
+	Installation           *updatecontrol.InstallFact `json:"installation,omitempty"`
+	Update                 *updatecontrol.Fact        `json:"update,omitempty"`
+	Titlebar               *titlebar.Configuration    `json:"titlebar,omitempty"`
+	ToolbarUse             *ToolbarUse                `json:"toolbarUse,omitempty"`
+	LogMaintenance         *LogMaintenance            `json:"logMaintenance,omitempty"`
+	Jobs                   []Job                      `json:"jobs,omitempty"`
+	LogSnapshot            *LogSnapshot               `json:"logSnapshot,omitempty"`
+	LogConsole             *logconsole.State          `json:"logConsole,omitempty"`
+	Profile                *Profile                   `json:"profile,omitempty"`
+	Catalog                *Catalog                   `json:"catalog,omitempty"`
+	ExecutionConfiguration *ExecutionConfiguration    `json:"executionConfiguration,omitempty"`
+	VersionFiles           *VersionFiles              `json:"versionFiles,omitempty"`
+	Theme                  *Theme                     `json:"theme,omitempty"`
+	Reader                 *Reader                    `json:"reader,omitempty"`
+	Undo                   *Undo                      `json:"undo,omitempty"`
+	Auxiliary              *Auxiliary                 `json:"auxiliary,omitempty"`
+	Export                 *Export                    `json:"export,omitempty"`
+	Clipboard              *Clipboard                 `json:"clipboard,omitempty"`
+	Favorite               *Favorite                  `json:"favorite,omitempty"`
+	SearchRecord           *SearchRecord              `json:"searchRecord,omitempty"`
+	Sidebar                *Sidebar                   `json:"sidebar,omitempty"`
+	Graph                  *UIHistoryGraphSummary     `json:"graph,omitempty"`
+	HistoryWindow          *UIHistoryWindow           `json:"historyWindow,omitempty"`
+	Presentation           *Presentation              `json:"presentation,omitempty"`
+	ResultSelection        *ResultSelection           `json:"resultSelection,omitempty"`
+	Reading                *Reading                   `json:"reading,omitempty"`
+	ReferenceScope         *ReferenceScope            `json:"referenceScope,omitempty"`
+	Configuration          *ReadingConfiguration      `json:"configuration,omitempty"`
+	Body                   *Body                      `json:"body,omitempty"`
+	Lifecycle              *ReadLifecycle             `json:"lifecycle,omitempty"`
+	Workspace              *Workspace                 `json:"workspace,omitempty"`
+	Task                   *Job                       `json:"task,omitempty"`
+	Object                 *Object                    `json:"object,omitempty"`
+	Directory              *Directory                 `json:"directory,omitempty"`
+	FileTree               *filelist.Summary          `json:"fileTree,omitempty"`
+	Reference              string                     `json:"reference,omitempty"`
+	SelectionCount         int                        `json:"selectionCount"`
+	SelectionKey           string                     `json:"selectionKey,omitempty"`
+	CursorOID              string                     `json:"cursor,omitempty"`
+	Line                   int                        `json:"line,omitempty"`
+	Revision               string                     `json:"revision,omitempty"`
+	DestinationPageID      string                     `json:"destinationPageId,omitempty"`
+	Owner                  Owner                      `json:"owner"`
+	ObjectIDs              []string                   `json:"commits,omitempty"`
+	Path                   string                     `json:"path,omitempty"`
+	Side                   string                     `json:"side,omitempty"`
 }
 
 // Applied content identity/counts only. Never retain code, matches or errors in
 // the result cache, nor treat a ready model as a persistence/Undo payload.
-type commandKernelBody struct {
+type Body struct {
 	SourceRevision string `json:"sourceRevision,omitempty"`
 	SourcePath     string `json:"sourcePath,omitempty"`
 	Kind           string `json:"kind"`
@@ -86,7 +87,7 @@ type commandKernelBody struct {
 	Bytes          int    `json:"bytes,omitempty"`
 }
 
-type commandKernelWorkspace struct {
+type Workspace struct {
 	ActiveRepository string `json:"activeRepository"`
 	ActiveSourceID   string `json:"activeSourceId,omitempty"`
 	ActivePage       string `json:"activePage"`
@@ -94,7 +95,7 @@ type commandKernelWorkspace struct {
 	PageOpen         bool   `json:"pageOpen"`
 }
 
-type commandKernelJob struct {
+type Job struct {
 	Name        string `json:"name"`
 	Owner       string `json:"owner,omitempty"`
 	Generation  uint64 `json:"generation"`
@@ -103,7 +104,7 @@ type commandKernelJob struct {
 }
 
 // Bounded object identity, never an annotation/body or an Undo payload.
-type commandKernelObject struct {
+type Object struct {
 	OID        string `json:"oid"`
 	Type       string `json:"type"`
 	Target     string `json:"target"`
@@ -113,7 +114,7 @@ type commandKernelObject struct {
 
 // Directory facts describe applied expansion/metadata, not an in-flight read.
 // Counts keep bulk results bounded; Path on the target identifies a single dir.
-type commandKernelDirectory struct {
+type Directory struct {
 	Expanded    bool   `json:"expanded"`
 	Loaded      bool   `json:"loaded"`
 	LoadedCount int    `json:"loadedCount"`
@@ -121,7 +122,7 @@ type commandKernelDirectory struct {
 	Error       string `json:"error,omitempty"`
 }
 
-func (t commandKernelTarget) clone() commandKernelTarget {
+func (t Target) Clone() Target {
 	if t.SSHConnection != nil {
 		v := *t.SSHConnection
 		t.SSHConnection = &v
@@ -283,7 +284,7 @@ func (t commandKernelTarget) clone() commandKernelTarget {
 	return t
 }
 
-func (t commandKernelTarget) equal(other commandKernelTarget) bool {
+func (t Target) Equal(other Target) bool {
 	if (t.SSHConnection == nil) != (other.SSHConnection == nil) || t.SSHConnection != nil && *t.SSHConnection != *other.SSHConnection {
 		return false
 	}
@@ -335,7 +336,7 @@ func (t commandKernelTarget) equal(other commandKernelTarget) bool {
 	if (t.Theme == nil) != (other.Theme == nil) || t.Theme != nil && *t.Theme != *other.Theme {
 		return false
 	}
-	if (t.Undo == nil) != (other.Undo == nil) || t.Undo != nil && preferenceKey(t.Undo) != preferenceKey(other.Undo) {
+	if (t.Undo == nil) != (other.Undo == nil) || t.Undo != nil && Key(t.Undo) != Key(other.Undo) {
 		return false
 	}
 	if (t.Auxiliary == nil) != (other.Auxiliary == nil) || t.Auxiliary != nil && *t.Auxiliary != *other.Auxiliary {
@@ -404,26 +405,26 @@ func (t commandKernelTarget) equal(other commandKernelTarget) bool {
 	return t.Owner == other.Owner && t.Reference == other.Reference && t.Path == other.Path && t.Side == other.Side && t.Line == other.Line && t.Revision == other.Revision && t.DestinationPageID == other.DestinationPageID && t.SelectionCount == other.SelectionCount && t.SelectionKey == other.SelectionKey && t.CursorOID == other.CursorOID && slices.Equal(t.ObjectIDs, other.ObjectIDs)
 }
 
-type commandKernelRequestFence struct {
+type RequestFence struct {
 	Lane       string
 	Generation uint64
 }
 
 // A guard is captured after a request claims its lanes. Configuration versions
 // and global UI revisions deliberately do not participate in this guard.
-type commandKernelGuard struct {
-	Owner           commandKernelOwner
+type Guard struct {
+	Owner           Owner
 	SourceEpoch     uint64
 	PageIncarnation uint64
-	Requests        []commandKernelRequestFence
+	Requests        []RequestFence
 }
 
-func (g commandKernelGuard) clone() commandKernelGuard {
+func (g Guard) Clone() Guard {
 	g.Requests = slices.Clone(g.Requests)
 	return g
 }
 
-func (g commandKernelGuard) validate() error {
+func (g Guard) validate() error {
 	if (g.Owner.SourceID != "" || g.Owner.RepoIdentity != "" || g.Owner.Worktree != "") && g.SourceEpoch == 0 {
 		return fmt.Errorf("missing source identity epoch")
 	}
@@ -442,7 +443,7 @@ func (g commandKernelGuard) validate() error {
 
 // The caller supplies a live snapshot on the state-owner thread. Missing lanes
 // fail closed; extra, unrelated lanes do not invalidate this publication.
-func (g commandKernelGuard) matches(live commandKernelGuard) bool {
+func (g Guard) Matches(live Guard) bool {
 	if g.Owner != live.Owner || g.SourceEpoch != live.SourceEpoch || g.PageIncarnation != live.PageIncarnation || live.validate() != nil {
 		return false
 	}
@@ -454,25 +455,25 @@ func (g commandKernelGuard) matches(live commandKernelGuard) bool {
 	return true
 }
 
-type commandKernelEffect struct {
-	Kind   string              `json:"kind"`
-	Before commandKernelTarget `json:"before"`
-	After  commandKernelTarget `json:"after"`
+type Effect struct {
+	Kind   string `json:"kind"`
+	Before Target `json:"before"`
+	After  Target `json:"after"`
 }
 
-func (e commandKernelEffect) clone() commandKernelEffect {
-	e.Before, e.After = e.Before.clone(), e.After.clone()
+func (e Effect) clone() Effect {
+	e.Before, e.After = e.Before.Clone(), e.After.Clone()
 	return e
 }
 
-type commandKernelReceipt struct {
-	ExecutionID    string                `json:"executionId"`
-	Sequence       uint64                `json:"sequence"`
-	CommittedToken UIStateToken          `json:"committedToken"`
-	Effects        []commandKernelEffect `json:"effects"`
+type Receipt struct {
+	ExecutionID    string     `json:"executionId"`
+	Sequence       uint64     `json:"sequence"`
+	CommittedToken StateToken `json:"committedToken"`
+	Effects        []Effect   `json:"effects"`
 }
 
-func (r commandKernelReceipt) clone() commandKernelReceipt {
+func (r Receipt) Clone() Receipt {
 	r.Effects = slices.Clone(r.Effects)
 	for i := range r.Effects {
 		r.Effects[i] = r.Effects[i].clone()
@@ -480,23 +481,23 @@ func (r commandKernelReceipt) clone() commandKernelReceipt {
 	return r
 }
 
-type commandKernelTaskState struct {
+type TaskState struct {
 	ID                uint64
 	Kind, Status      string
 	Required          bool
 	ReusedExecutionID string
 }
 
-type commandKernelResult struct {
+type Result struct {
 	ExecutionID, CommandID, Status string
-	Target                         commandKernelTarget
-	Error                          *UICommandError
-	Receipts                       []commandKernelReceipt
-	Tasks                          []commandKernelTaskState
+	Target                         Target
+	Error                          *Error
+	Receipts                       []Receipt
+	Tasks                          []TaskState
 	OmittedTasks                   int
 }
 
-func cloneKernelError(err *UICommandError) *UICommandError {
+func CloneError(err *Error) *Error {
 	if err == nil {
 		return nil
 	}

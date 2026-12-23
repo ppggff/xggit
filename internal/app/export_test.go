@@ -14,6 +14,7 @@ import (
 	"xggit/internal/workspacenav"
 
 	"github.com/egoist/mygo/ui"
+	"xggit/internal/cmdkernel"
 	"xggit/internal/gitread"
 )
 
@@ -172,7 +173,7 @@ func TestCancelArtifactPreservesRefreshAndRestoreDescriptor(t *testing.T) {
 	p.fileJob.busy = true
 	stale := p.fileJob.seq
 	cancelPageRead(p)
-	(&App{}).completeTask(&p.fileJob, stale, func() { p.artifactKind = "wrong" }, nil, discardCanceledRead)
+	(&App{}).completeTask(&p.fileJob, stale, func() { p.artifactKind = "wrong" }, nil, cmdkernel.DiscardCanceledRead)
 	q := newPage(r, "", "artifact")
 	saved := capturePage(p)
 	applyPageInputs(q, saved)
@@ -217,7 +218,7 @@ func TestCancelSingleFileCommandKeepsReadingAndRejectsLateResult(t *testing.T) {
 	if result.Status != "completed" || !canceled || p.fileJob.busy || len(p.files) != 1 || p.currentPath != "kept.txt" || string(p.raw) != "kept content" || !p.largeFile || p.comparison.Scope != "unstaged" {
 		t.Fatal(result, p.currentPath, p.comparison)
 	}
-	a.completeTask(&p.fileJob, stale, func() { p.raw = []byte("late wrong content") }, nil, discardCanceledRead)
+	a.completeTask(&p.fileJob, stale, func() { p.raw = []byte("late wrong content") }, nil, cmdkernel.DiscardCanceledRead)
 	if string(p.raw) != "kept content" {
 		t.Fatal("late canceled file applied")
 	}

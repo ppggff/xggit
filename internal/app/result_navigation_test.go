@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"xggit/internal/cmdkernel"
 	"xggit/internal/gitread"
 )
 
@@ -182,7 +183,7 @@ func TestResultTableMoveAndLocateCancelPendingOpen(t *testing.T) {
 		t.Fatal(got)
 	}
 	n := s.pages.Len()
-	a.completeTask(&p.fileJob, old, func() { a.addPage(s, newPage(p.repo, "wrong", "compare")) }, nil, discardCanceledRead)
+	a.completeTask(&p.fileJob, old, func() { a.addPage(s, newPage(p.repo, "wrong", "compare")) }, nil, cmdkernel.DiscardCanceledRead)
 	if s.pages.Len() != n {
 		t.Fatal("old callback published a page")
 	}
@@ -194,7 +195,7 @@ func TestResultTableMoveAndLocateCancelPendingOpen(t *testing.T) {
 	if got.Status != "canceled" || p.fileJob.seq == old {
 		t.Fatal("new locate did not cancel the old open", got)
 	}
-	a.completeTask(&p.fileJob, old, func() { a.addPage(s, newPage(p.repo, "wrong2", "compare")) }, nil, discardCanceledRead)
+	a.completeTask(&p.fileJob, old, func() { a.addPage(s, newPage(p.repo, "wrong2", "compare")) }, nil, cmdkernel.DiscardCanceledRead)
 	if s.pages.Len() != n {
 		t.Fatal("old open overtook the new locate")
 	}

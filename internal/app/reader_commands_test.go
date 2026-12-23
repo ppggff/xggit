@@ -10,11 +10,12 @@ import (
 
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/editor"
+	"xggit/internal/cmdkernel"
 	"xggit/internal/readingcontrol"
 	"xggit/internal/workspacenav"
 )
 
-func readerFactForTest(m *readerMount, mode string) *commandKernelReader {
+func readerFactForTest(m *readerMount, mode string) *cmdkernel.Reader {
 	if m.file != nil {
 		return fileReaderActualFact(m, mode)
 	}

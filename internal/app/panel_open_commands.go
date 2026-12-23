@@ -3,6 +3,7 @@ package app
 import (
 	"fmt"
 
+	"xggit/internal/cmdkernel"
 	"xggit/internal/operation"
 	"xggit/internal/selfupdate"
 	"xggit/internal/viewstate"
@@ -14,8 +15,8 @@ type panelOpenIntent struct {
 	operationStore                                     *operation.Store
 	panel, key, settingsSection                        string
 	close                                              []string
-	before                                             *commandKernelAuxiliary
-	after                                              commandKernelAuxiliary
+	before                                             *cmdkernel.Auxiliary
+	after                                              cmdkernel.Auxiliary
 	form                                               *auxiliaryIntent
 	settings                                           *readingPrefs
 	numbers                                            map[string]*viewstate.NumberInput
@@ -37,20 +38,20 @@ func panelOpenCommand(id string) bool {
 }
 
 func (a *App) panelOpenKey(v *panelOpenIntent) string {
-	panels := []commandKernelAuxiliary{}
+	panels := []cmdkernel.Auxiliary{}
 	for _, name := range append([]string{v.panel}, v.close...) {
 		p, _ := a.panelAux(name)
 		panels = append(panels, *p)
 	}
 	key := struct {
-		Panels                           []commandKernelAuxiliary
+		Panels                           []cmdkernel.Auxiliary
 		Draft, Defaults, Source, Catalog string
 		Revision                         uint64
 		DiagnosticJobs                   string
 	}{Panels: panels}
 	for _, name := range v.close {
 		if name == "diagnostics" {
-			key.DiagnosticJobs = preferenceKey(struct {
+			key.DiagnosticJobs = cmdkernel.Key(struct {
 				Read, Live         uint64
 				Reading, Following bool
 			}{a.diagnostic.job.seq, a.diagnostic.liveJob.seq, a.diagnostic.job.busy, a.diagnostic.liveJob.busy})
@@ -59,20 +60,20 @@ func (a *App) panelOpenKey(v *panelOpenIntent) string {
 	switch v.panel {
 	case "settings":
 		key.Draft = a.settingsDraftKey(a.settingsDraft, a.numberDrafts)
-		key.Defaults = preferenceKey(a.prefs)
+		key.Defaults = cmdkernel.Key(a.prefs)
 	case "ssh":
-		key.Draft = preferenceKey(a.ssh)
+		key.Draft = cmdkernel.Key(a.ssh)
 	case "commands":
 		key.Revision = a.commands.panel.formRevision
-		key.Catalog = preferenceKey(struct {
+		key.Catalog = cmdkernel.Key(struct {
 			FromPanel, Busy, Focus, Open, Loaded bool
 			Seq                                  uint64
 		}{a.catalog.fromPanel, a.catalog.job.busy, a.versionFiles.focusQuery, a.versionFiles.Open, a.versionFiles.Loaded, a.catalog.job.seq})
 		if s := a.current(); s != nil && s.repo != nil {
-			key.Source = fmt.Sprintf("%p:%d:%s", s, s.commandEpoch, preferenceKey(a.liveOpenPageGuard(s, s.current())))
+			key.Source = fmt.Sprintf("%p:%d:%s", s, s.commandEpoch, cmdkernel.Key(a.liveOpenPageGuard(s, s.current())))
 		}
 	case "updates":
-		key.Defaults = preferenceKey(struct {
+		key.Defaults = cmdkernel.Key(struct {
 			Manager          string
 			Transaction      selfupdate.Transaction
 			Seq              uint64
@@ -82,7 +83,7 @@ func (a *App) panelOpenKey(v *panelOpenIntent) string {
 	if v.operationStore != nil {
 		key.Catalog += fmt.Sprintf(":operation-store:%p:%t", v.operationStore, a.actions == v.operationStore)
 	}
-	return preferenceKey(key)
+	return cmdkernel.Key(key)
 }
 
 func (a *App) resolvePanelOpen(id string, args uiCommandArgs) (*auxiliaryIntent, error) {
@@ -187,7 +188,7 @@ func (a *App) resolvePanelOpen(id string, args uiCommandArgs) (*auxiliaryIntent,
 		if !v.before.Visible {
 			v.after.Session++
 		}
-		v.after.Key = preferenceKey(v.ssh)
+		v.after.Key = cmdkernel.Key(v.ssh)
 	}
 	if v.form != nil {
 		v.after = *v.form.after.Auxiliary
@@ -204,11 +205,11 @@ func (a *App) resolvePanelOpen(id string, args uiCommandArgs) (*auxiliaryIntent,
 			v.catalogClose = closed.catalogPanel
 		}
 	}
-	return &auxiliaryIntent{before: commandKernelTarget{Auxiliary: v.before}, after: commandKernelTarget{Auxiliary: &v.after}, panelOpen: v}, nil
+	return &auxiliaryIntent{before: cmdkernel.Target{Auxiliary: v.before}, after: cmdkernel.Target{Auxiliary: &v.after}, panelOpen: v}, nil
 }
 
 func (a *App) applyPanelOpen(e *uiCommandExecution, v *panelOpenIntent) error {
-	valid := func() bool { return !a.closing && e.kernel.running() && v.key == a.panelOpenKey(v) }
+	valid := func() bool { return !a.closing && e.kernel.Running() && v.key == a.panelOpenKey(v) }
 	if !valid() {
 		return fmt.Errorf("面板目标或草稿已变化，请重新选择")
 	}
@@ -228,17 +229,17 @@ func (a *App) applyPanelOpen(e *uiCommandExecution, v *panelOpenIntent) error {
 			return fmt.Errorf("更新恢复记录无法读取：%w", err)
 		}
 		v.transaction = t
-		v.after.Key = preferenceKey(t)
+		v.after.Key = cmdkernel.Key(t)
 	}
 	if !valid() {
 		return fmt.Errorf("面板目标或草稿已变化，请重新选择")
 	}
-	effects := []commandKernelEffect{}
+	effects := []cmdkernel.Effect{}
 	requestCancel := func(panel string, j *job) {
-		b := commandKernelAuxiliary{Panel: panel, TaskGeneration: j.seq}
+		b := cmdkernel.Auxiliary{Panel: panel, TaskGeneration: j.seq}
 		z := b
 		z.TaskCancellationRequested = true
-		effects = append(effects, commandKernelEffect{Kind: "panel.task.cancel.requested", Before: commandKernelTarget{Auxiliary: &b}, After: commandKernelTarget{Auxiliary: &z}})
+		effects = append(effects, cmdkernel.Effect{Kind: "panel.task.cancel.requested", Before: cmdkernel.Target{Auxiliary: &b}, After: cmdkernel.Target{Auxiliary: &z}})
 	}
 	if v.catalogClose != nil && v.catalogClose.stopJob {
 		requestCancel("catalog", &a.catalog.job)
@@ -254,10 +255,10 @@ func (a *App) applyPanelOpen(e *uiCommandExecution, v *panelOpenIntent) error {
 		}
 	}
 	if v.panel == "commands" && a.versionFiles.Open && a.versionFiles.Loaded && !a.versionFiles.focusQuery {
-		effects = append(effects, commandKernelEffect{Kind: "panel.focus.deferred", Before: commandKernelTarget{Auxiliary: &commandKernelAuxiliary{Panel: "version-files", Visible: true}}, After: commandKernelTarget{Auxiliary: &commandKernelAuxiliary{Panel: "version-files", Visible: true, FocusRequested: true}}})
+		effects = append(effects, cmdkernel.Effect{Kind: "panel.focus.deferred", Before: cmdkernel.Target{Auxiliary: &cmdkernel.Auxiliary{Panel: "version-files", Visible: true}}, After: cmdkernel.Target{Auxiliary: &cmdkernel.Auxiliary{Panel: "version-files", Visible: true, FocusRequested: true}}})
 	}
 	if v.form != nil && v.form.changed {
-		effects = append(effects, commandKernelEffect{Kind: "command.form.applied", Before: v.form.before, After: v.form.after})
+		effects = append(effects, cmdkernel.Effect{Kind: "command.form.applied", Before: v.form.before, After: v.form.after})
 	}
 	before := *v.before
 	if v.form != nil {
@@ -268,7 +269,7 @@ func (a *App) applyPanelOpen(e *uiCommandExecution, v *panelOpenIntent) error {
 		if before.Visible {
 			kind = "panel.refreshed"
 		}
-		effects = append(effects, commandKernelEffect{Kind: kind, Before: commandKernelTarget{Auxiliary: &before}, After: commandKernelTarget{Auxiliary: &v.after}})
+		effects = append(effects, cmdkernel.Effect{Kind: kind, Before: cmdkernel.Target{Auxiliary: &before}, After: cmdkernel.Target{Auxiliary: &v.after}})
 	}
 	for _, panel := range v.close {
 		b, _ := a.panelAux(panel)
@@ -281,11 +282,11 @@ func (a *App) applyPanelOpen(e *uiCommandExecution, v *panelOpenIntent) error {
 			z.Session++
 		}
 		if *b != z {
-			effects = append(effects, commandKernelEffect{Kind: "panel.closed", Before: commandKernelTarget{Auxiliary: b}, After: commandKernelTarget{Auxiliary: &z}})
+			effects = append(effects, cmdkernel.Effect{Kind: "panel.closed", Before: cmdkernel.Target{Auxiliary: b}, After: cmdkernel.Target{Auxiliary: &z}})
 		}
 	}
 	if len(effects) != 0 {
-		if err := e.kernel.commitGuard(commandKernelGuard{}, commandKernelGuard{}, effects, func() UIStateToken {
+		if err := e.kernel.CommitGuard(cmdkernel.Guard{}, cmdkernel.Guard{}, effects, func() cmdkernel.StateToken {
 			for _, panel := range v.close {
 				switch panel {
 				case "operations":

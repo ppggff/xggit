@@ -14,6 +14,7 @@ import (
 	"strings"
 	"time"
 
+	"xggit/internal/cmdkernel"
 	"xggit/internal/commandview"
 	"xggit/internal/gitread"
 )
@@ -812,7 +813,7 @@ func (a *App) executePanelRequest(req UICommandRequest) {
 		if err == nil && commandNeedsPage(d, args) && a.commands.panel.pageTarget != 0 {
 			_, p, e := a.commandOwnerPage(args, func(p *page) bool { return p != nil })
 			if e != nil || p.commandInstance != a.commands.panel.pageTarget {
-				a.setCommandPanelResult(UICommandResult{Version: UICommandSchema, CommandID: req.ID, Status: "rejected", Error: &UICommandError{Code: "invalid_target", Message: "原页面已关闭或重建，请重新选择命令目标"}})
+				a.setCommandPanelResult(UICommandResult{Version: UICommandSchema, CommandID: req.ID, Status: "rejected", Error: &cmdkernel.Error{Code: "invalid_target", Message: "原页面已关闭或重建，请重新选择命令目标"}})
 				return
 			}
 		}

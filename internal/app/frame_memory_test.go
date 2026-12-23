@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"xggit/internal/cmdkernel"
 	"xggit/internal/gitread"
 	"xggit/internal/repocatalog"
 )
@@ -68,7 +69,7 @@ func TestFramePreferenceKeyMatchesOriginalEncoding(t *testing.T) {
 		[]any{strings.Repeat("long", 64<<10), math.NaN()},
 	} {
 		b, _ := json.Marshal(value)
-		if got := preferenceKey(value); got != fmt.Sprintf("%x", sha256.Sum256(b)) {
+		if got := cmdkernel.Key(value); got != fmt.Sprintf("%x", sha256.Sum256(b)) {
 			t.Fatalf("changed key for %T", value)
 		}
 	}

@@ -33,7 +33,7 @@ func TestNavigationReceiptDedupNoPaintInferenceAndTerminalRelease(t *testing.T) 
 	e := a.commands.executions[r.RequestID]
 	before := navigationJSON(t, a)
 	a.consumeNavigationReceipt(e, r.Receipts[0])
-	wrong := r.Receipts[0].clone()
+	wrong := r.Receipts[0].Clone()
 	wrong.ExecutionID = "other"
 	wrong.Sequence++
 	a.consumeNavigationReceipt(e, wrong)
@@ -41,7 +41,7 @@ func TestNavigationReceiptDedupNoPaintInferenceAndTerminalRelease(t *testing.T) 
 		t.Fatal("duplicate/foreign receipt changed projection")
 	}
 	done := finishHistorySelection(t, a, q, r)
-	if done.Status != "completed" || e.navigation != nil || e.kernel.onReceipt != nil {
+	if done.Status != "completed" || e.navigation != nil || e.kernel.OnReceipt != nil {
 		t.Fatal("terminal projection retained page snapshots")
 	}
 	before = navigationJSON(t, a)

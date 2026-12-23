@@ -8,6 +8,7 @@ import (
 	"reflect"
 	"slices"
 	"testing"
+	"xggit/internal/cmdkernel"
 	"xggit/internal/operation"
 	"xggit/internal/workspacenav"
 )
@@ -167,11 +168,11 @@ func TestSidebarIntentRejectsReplacedOwnersAndChangedProjection(t *testing.T) {
 				next := *a.resume
 				a.resume = &next
 			}
-			before := preferenceKey(captureSessionReading(s))
-			if err = a.applySidebarInteraction(e); err == nil || len(e.kernel.result.Receipts) != 0 || preferenceKey(captureSessionReading(s)) != before {
+			before := cmdkernel.Key(captureSessionReading(s))
+			if err = a.applySidebarInteraction(e); err == nil || len(e.kernel.Result.Receipts) != 0 || cmdkernel.Key(captureSessionReading(s)) != before {
 				t.Fatal("prepared state reached a replaced owner or projection")
 			}
-			e.kernel.cancel("superseded", "test owner changed")
+			e.kernel.Cancel("superseded", "test owner changed")
 			if v.owner != nil || v.store != nil || v.plan.Closed != nil {
 				t.Fatal("terminal inverse retained authority")
 			}
@@ -192,9 +193,9 @@ func TestSidebarUnknownLeafAndMissingAuthorityNeverFallBack(t *testing.T) {
 			key = sidebarRowKey(row)
 		}
 	}
-	before := preferenceKey(captureSessionReading(s))
+	before := cmdkernel.Key(captureSessionReading(s))
 	r := a.ExecuteUICommand(a.pageExportRequest("sidebar.navigate", uiCommandArgs{Direction: "activate", Target: key}))
-	if key == "" || r.Status != "rejected" || len(r.Receipts) != 0 || a.bindingFactory != nil || preferenceKey(captureSessionReading(s)) != before {
+	if key == "" || r.Status != "rejected" || len(r.Receipts) != 0 || a.bindingFactory != nil || cmdkernel.Key(captureSessionReading(s)) != before {
 		t.Fatal("unknown leaf entered implicit navigation", r.Status, r.Error)
 	}
 	a.resume.blocked = true

@@ -5,12 +5,13 @@ import (
 	"encoding/json"
 	"fmt"
 	"slices"
+	"xggit/internal/cmdkernel"
 )
 
 type workspaceIntent struct {
 	owner *session
 	page  *page
-	guard commandKernelGuard
+	guard cmdkernel.Guard
 	id    string
 	mode  string
 	close []*page
@@ -119,13 +120,13 @@ func (a *App) newWorkspaceExecution(result UICommandResult, v *workspaceIntent) 
 		return nil, fmt.Errorf("目标仓库或页面已关闭，请重新选择")
 	}
 	current := a.workspaceTabs(v.owner)
-	target := commandKernelTarget{Owner: v.guard.Owner, DestinationPageID: v.page.id, Workspace: current.after(v).value(a, v.owner, v.page)}
-	k, err := startCommandKernel(context.Background(), commandKernelStart{ExecutionID: result.RequestID, CommandID: result.CommandID, Guard: v.guard, Target: target})
+	target := cmdkernel.Target{Owner: v.guard.Owner, DestinationPageID: v.page.id, Workspace: current.after(v).value(a, v.owner, v.page)}
+	k, err := cmdkernel.New(context.Background(), cmdkernel.Start{ExecutionID: result.RequestID, CommandID: result.CommandID, Guard: v.guard, Target: target})
 	if err != nil {
 		return nil, err
 	}
 	e := &uiCommandExecution{result: result, kernel: k, workspace: v}
-	k.onTerminal = func() { v.owner = nil; v.page = nil; v.close = nil }
+	k.OnTerminal = func() { v.owner = nil; v.page = nil; v.close = nil }
 	return e, nil
 }
 
@@ -133,20 +134,20 @@ func (a *App) applyWorkspace(e *uiCommandExecution) error {
 	v := e.workspace
 	s, p := v.owner, v.page
 	live := a.liveHistoryGuard(&historySelectionIntent{owner: s, page: p})
-	if !v.guard.matches(live) || !a.sessions.Contains(s) || !s.pages.Contains(p) || v.id == "repo.activate" && s.current() != p {
+	if !v.guard.Matches(live) || !a.sessions.Contains(s) || !s.pages.Contains(p) || v.id == "repo.activate" && s.current() != p {
 		return fmt.Errorf("目标仓库或页面已关闭，请重新选择")
 	}
 	if v.id == "page.close" && !slices.Equal(v.close, closingPageTargets(s, p, v.mode)) {
 		return fmt.Errorf("原关闭范围已变化")
 	}
-	before := e.kernel.result.Target.clone()
+	before := e.kernel.Result.Target.Clone()
 	current := a.workspaceTabs(s)
 	next := current.after(v)
 	before.Workspace = current.value(a, s, p)
-	after := before.clone()
+	after := before.Clone()
 	after.Workspace = next.value(a, s, p)
 	kinds := map[string]string{"repo.activate": "repository.activated", "repo.close": "repository.closed", "page.activate": "page.activated", "page.close": "page.closed"}
-	effects := []commandKernelEffect{{Kind: kinds[v.id], Before: before, After: after}}
+	effects := []cmdkernel.Effect{{Kind: kinds[v.id], Before: before, After: after}}
 	var undo []undoCommand
 	if v.id == "page.close" && !s.undo.busy {
 		if e.undoProjection == nil {
@@ -164,13 +165,13 @@ func (a *App) applyWorkspace(e *uiCommandExecution) error {
 	if v.id == "page.close" {
 		effects = effects[:0]
 		for _, target := range v.close {
-			from, to := before.clone(), after.clone()
+			from, to := before.Clone(), after.Clone()
 			from.DestinationPageID, to.DestinationPageID = target.id, target.id
 			from.Workspace, to.Workspace = current.value(a, s, target), next.value(a, s, target)
-			effects = append(effects, commandKernelEffect{Kind: kinds[v.id], Before: from, After: to})
+			effects = append(effects, cmdkernel.Effect{Kind: kinds[v.id], Before: from, After: to})
 		}
 	}
-	err := e.kernel.commit(live, effects, func() UIStateToken {
+	err := e.kernel.Commit(live, effects, func() cmdkernel.StateToken {
 		switch v.id {
 		case "repo.activate", "page.activate":
 			cancelResultOpen(a.current())

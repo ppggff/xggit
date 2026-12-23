@@ -6,6 +6,7 @@ import (
 	"maps"
 	"slices"
 
+	"xggit/internal/cmdkernel"
 	"xggit/internal/gitread"
 	"xggit/internal/operation"
 	"xggit/internal/sessionstate"
@@ -20,9 +21,9 @@ type undoReplayIntent struct {
 	workspace  *workspaceRuntime
 	store      *sessionstate.Store
 	binding    *gitread.Binding
-	guard      commandKernelGuard
+	guard      cmdkernel.Guard
 	command    undoCommand
-	before     commandKernelTarget
+	before     cmdkernel.Target
 	target     filterState
 	query      gitread.Query
 	redo       bool
@@ -33,7 +34,7 @@ type undoReplayIntent struct {
 }
 
 func cloneUndoPayload(c undoCommand) (undoCommand, error) {
-	c.origin, c.latest, c.group = cloneUndoReference(c.origin), cloneUndoReference(c.latest), cloneUndoGroup(c.group)
+	c.origin, c.latest, c.group = cmdkernel.CloneUndoReference(c.origin), cmdkernel.CloneUndoReference(c.latest), cloneUndoGroup(c.group)
 	clone := func(v filterState) filterState {
 		v.Context = slices.Clone(v.Context)
 		v.Query = cloneUIQuery(v.Query)
@@ -53,7 +54,7 @@ func cloneUndoPayload(c undoCommand) (undoCommand, error) {
 
 func (a *App) undoState(s *session) UIUndoState {
 	v := undoState(s)
-	v.Token = preferenceKey([]any{a.commands.run, s.repo.Identity(), s.commandEpoch, s.undo.generation, v.Digest, v.Busy})
+	v.Token = cmdkernel.Key([]any{a.commands.run, s.repo.Identity(), s.commandEpoch, s.undo.generation, v.Digest, v.Busy})
 	return v
 }
 
@@ -145,34 +146,34 @@ func (a *App) resolveUndoReplay(id string, args uiCommandArgs) (*undoReplayInten
 	return v, nil
 }
 
-func (a *App) undoReplayGuard(v *undoReplayIntent) commandKernelGuard {
+func (a *App) undoReplayGuard(v *undoReplayIntent) cmdkernel.Guard {
 	if v == nil || v.owner == nil || a.closing || a.resume != v.workspace || a.resume.store != v.store || a.resume.blocked || !a.sessions.Contains(v.owner) {
-		return commandKernelGuard{}
+		return cmdkernel.Guard{}
 	}
 	s := v.owner
 	if v.command.kind == "close-page" && !v.applied {
 		if a.navigationFocus() != v.focus || v.creating && findUndoPage(s, v.command.pageID) != nil {
-			return commandKernelGuard{}
+			return cmdkernel.Guard{}
 		}
 	}
 	g := a.historyOwnerGuard(s, v.page)
 	if v.command.kind == "favorite" {
 		g.Owner.PageID, g.PageIncarnation = "", 0
 	} else if !(v.creating && !v.applied) && findUndoPage(s, v.page.id) != v.page {
-		return commandKernelGuard{}
+		return cmdkernel.Guard{}
 	}
-	if !v.guard.matches(g) || v.generation != 0 && s.undo.current != v {
-		return commandKernelGuard{}
+	if !v.guard.Matches(g) || v.generation != 0 && s.undo.current != v {
+		return cmdkernel.Guard{}
 	}
 	stack := s.undo.past
 	if v.redo != v.applied {
 		stack = s.undo.future
 	}
 	if len(stack) == 0 || !sameUndoPayload(stack[len(stack)-1], v.command) || !sameUndoGroup(stack[len(stack)-1].group, v.command.group) {
-		return commandKernelGuard{}
+		return cmdkernel.Guard{}
 	}
 	if !v.applied && a.undoBusinessTarget(s, v.command).Undo.StateKey != v.before.Undo.StateKey {
-		return commandKernelGuard{}
+		return cmdkernel.Guard{}
 	}
 	return g
 }
@@ -182,46 +183,46 @@ func sameUndoGroup(a, b *undoGroup) bool {
 }
 
 func (a *App) newUndoReplayExecution(result UICommandResult, v *undoReplayIntent) (*uiCommandExecution, error) {
-	k, err := startCommandKernel(context.Background(), commandKernelStart{ExecutionID: result.RequestID, CommandID: result.CommandID, Guard: v.guard, Target: v.before, Binding: v.binding})
+	k, err := cmdkernel.New(context.Background(), cmdkernel.Start{ExecutionID: result.RequestID, CommandID: result.CommandID, Guard: v.guard, Target: v.before, Binding: v.binding})
 	if err != nil {
 		return nil, err
 	}
 	e := &uiCommandExecution{result: result, kernel: k, undo: v}
-	k.onTerminal = func() {
+	k.OnTerminal = func() {
 		if s := v.owner; s != nil && s.undo.current == v {
 			s.undo.current, s.undo.cancel, s.undo.busy = nil, nil, false
-			if k.result.Status != "completed" {
+			if k.Result.Status != "completed" {
 				s.undo.notice = "逆向执行未完成，已发布的实际效果已保留"
 			}
 		}
 		v.owner, v.page, v.workspace, v.store, v.binding = nil, nil, nil, nil, nil
-		v.command, v.before, v.target, v.query = undoCommand{}, commandKernelTarget{}, filterState{}, gitread.Query{}
+		v.command, v.before, v.target, v.query = undoCommand{}, cmdkernel.Target{}, filterState{}, gitread.Query{}
 	}
 	return e, nil
 }
 
-func (a *App) undoReplayTaskGuard(v *undoReplayIntent, j *job, generation uint64) commandKernelGuard {
+func (a *App) undoReplayTaskGuard(v *undoReplayIntent, j *job, generation uint64) cmdkernel.Guard {
 	g := a.undoReplayGuard(v)
 	if g.SourceEpoch == 0 || j.seq != generation {
-		return commandKernelGuard{}
+		return cmdkernel.Guard{}
 	}
 	for _, ref := range a.commandJobRefs() {
 		if ref.owner == v.owner && ref.page == v.page && ref.job == j {
 			g = a.historyOwnerGuard(v.owner, v.page)
-			g.Requests = []commandKernelRequestFence{{Lane: "inverse", Generation: v.generation}, {Lane: ref.name, Generation: generation}}
+			g.Requests = []cmdkernel.RequestFence{{Lane: "inverse", Generation: v.generation}, {Lane: ref.name, Generation: generation}}
 			return g
 		}
 	}
-	return commandKernelGuard{}
+	return cmdkernel.Guard{}
 }
 
 // Prepare the complete stack transition before a single model commit. A
 // history publication includes the inverse in that same commit, so no handler
 // invocation or intermediate input mutation can masquerade as inverse success.
-func (a *App) prepareUndoMove(e *uiCommandExecution, after commandKernelTarget, swap func()) (commandKernelEffect, func(), error) {
+func (a *App) prepareUndoMove(e *uiCommandExecution, after cmdkernel.Target, swap func()) (cmdkernel.Effect, func(), error) {
 	v := e.undo
-	if v == nil || v.applied || !v.guard.matches(a.undoReplayGuard(v)) || a.commands.active != e || !e.kernel.checkContext() {
-		return commandKernelEffect{}, nil, fmt.Errorf("原逆向目标或载荷已变化")
+	if v == nil || v.applied || !v.guard.Matches(a.undoReplayGuard(v)) || a.commands.active != e || !e.kernel.CheckContext() {
+		return cmdkernel.Effect{}, nil, fmt.Errorf("原逆向目标或载荷已变化")
 	}
 	s, c := v.owner, v.command
 	if c.id == "" {
@@ -230,10 +231,10 @@ func (a *App) prepareUndoMove(e *uiCommandExecution, after commandKernelTarget, 
 		}
 		c.id = v.outputID
 	}
-	before := v.before.clone()
+	before := v.before.Clone()
 	after.Owner, before.Owner = v.guard.Owner, v.guard.Owner
 	before.Undo.EntryID, after.Undo.EntryID = c.id, c.id
-	before.Undo.Origin, after.Undo.Origin = cloneUndoReference(c.origin), cloneUndoReference(c.origin)
+	before.Undo.Origin, after.Undo.Origin = cmdkernel.CloneUndoReference(c.origin), cmdkernel.CloneUndoReference(c.origin)
 	before.Undo.Past, before.Undo.Future = len(s.undo.past), len(s.undo.future)
 	after.Undo.Past, after.Undo.Future = before.Undo.Past-1, before.Undo.Future+1
 	before.Undo.Position, after.Undo.Position = "past", "future"
@@ -243,7 +244,7 @@ func (a *App) prepareUndoMove(e *uiCommandExecution, after commandKernelTarget, 
 		before.Undo.Position, after.Undo.Position = "future", "past"
 		after.Undo.Past, after.Undo.Future = before.Undo.Past+1, before.Undo.Future-1
 	}
-	e.undoProjection.moveOwner, e.undoProjection.moveSequence = s, uint64(len(e.kernel.result.Receipts)+1)
+	e.undoProjection.moveOwner, e.undoProjection.moveSequence = s, uint64(len(e.kernel.Result.Receipts)+1)
 	move := func() {
 		swap()
 		if v.redo {
@@ -256,7 +257,7 @@ func (a *App) prepareUndoMove(e *uiCommandExecution, after commandKernelTarget, 
 		v.command, v.applied = c, true
 		s.undo.busy, s.undo.cancel, s.undo.notice = false, nil, ""
 	}
-	return commandKernelEffect{Kind: kind, Before: before, After: after}, move, nil
+	return cmdkernel.Effect{Kind: kind, Before: before, After: after}, move, nil
 }
 
 func (a *App) persistUndoPublication(e *uiCommandExecution) error {
@@ -273,7 +274,7 @@ func (a *App) persistUndoPublication(e *uiCommandExecution) error {
 
 func (a *App) applyUndoReplay(e *uiCommandExecution) error {
 	v := e.undo
-	if v == nil || !v.guard.matches(a.undoReplayGuard(v)) || e.undoProjection == nil {
+	if v == nil || !v.guard.Matches(a.undoReplayGuard(v)) || e.undoProjection == nil {
 		return fmt.Errorf("缺少正式逆向执行合同")
 	}
 	s, p, c := v.owner, v.page, v.command
@@ -285,7 +286,7 @@ func (a *App) applyUndoReplay(e *uiCommandExecution) error {
 		a.historyMode(s, p, false, a.prefs.HistoryBatch == 0, v.query)
 		return nil
 	}
-	after := v.before.clone()
+	after := v.before.Clone()
 	swap := func() {}
 	switch c.kind {
 	case "favorite":
@@ -293,7 +294,7 @@ func (a *App) applyUndoReplay(e *uiCommandExecution) error {
 		if v.redo {
 			kind = "redo.applied"
 		}
-		if err := e.kernel.requireEffects(kind); err != nil {
+		if err := e.kernel.RequireEffects(kind); err != nil {
 			return err
 		}
 		xs := slices.Clone(a.prefs.Stars[s.repo.Identity()])
@@ -323,7 +324,7 @@ func (a *App) applyUndoReplay(e *uiCommandExecution) error {
 			next = next.reopenPage(p, c.index)
 		}
 		after.Workspace = next.value(a, s, p)
-		after.Undo.StateKey = preferenceKey(after.Workspace.PageOpen)
+		after.Undo.StateKey = cmdkernel.Key(after.Workspace.PageOpen)
 		swap = func() {
 			if v.redo {
 				a.retirePage(s, p)
@@ -337,7 +338,7 @@ func (a *App) applyUndoReplay(e *uiCommandExecution) error {
 	if err != nil {
 		return err
 	}
-	if err := e.kernel.commit(a.undoReplayGuard(v), []commandKernelEffect{fact}, func() UIStateToken { move(); return a.uiStateToken() }); err != nil {
+	if err := e.kernel.Commit(a.undoReplayGuard(v), []cmdkernel.Effect{fact}, func() cmdkernel.StateToken { move(); return a.uiStateToken() }); err != nil {
 		return err
 	}
 	if err := a.persistUndoPublication(e); err != nil {
@@ -349,17 +350,17 @@ func (a *App) applyUndoReplay(e *uiCommandExecution) error {
 	return nil
 }
 
-func (a *App) prepareUndoHistoryPublication(e *uiCommandExecution, p *page) (commandKernelEffect, func(), error) {
+func (a *App) prepareUndoHistoryPublication(e *uiCommandExecution, p *page) (cmdkernel.Effect, func(), error) {
 	v := e.undo
 	if v == nil || v.page != p || v.applied || v.command.kind != "filter" && v.command.kind != "scope" {
-		return commandKernelEffect{}, nil, fmt.Errorf("缺少逆向历史发布合同")
+		return cmdkernel.Effect{}, nil, fmt.Errorf("缺少逆向历史发布合同")
 	}
-	after := v.before.clone()
+	after := v.before.Clone()
 	if v.command.kind == "scope" {
 		scope := referenceScopeValue(v.target.Included, v.target.Hidden, v.target.ReferenceMode)
 		after.ReferenceScope, after.Undo.StateKey = &scope, scope.Key
 	} else {
-		after.Undo.StateKey = preferenceKey(v.target)
+		after.Undo.StateKey = cmdkernel.Key(v.target)
 	}
 	return a.prepareUndoMove(e, after, func() {})
 }

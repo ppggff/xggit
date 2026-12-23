@@ -99,7 +99,7 @@ func sidebarSource(r *Report, rel string, file *ast.File) {
 				}
 			}
 			ast.Inspect(decl, func(n ast.Node) bool {
-				if t, ok := n.(*ast.TypeSpec); ok && t.Name.Name == "commandKernelSidebarInteraction" {
+				if t, ok := n.(*ast.TypeSpec); ok && kernelSource(rel) && t.Name.Name == "SidebarInteraction" {
 					if st, ok := t.Type.(*ast.StructType); !ok {
 						r.Violations = append(r.Violations, "sidebar interaction hides authority: "+rel)
 					} else {

@@ -11,7 +11,7 @@ func TestCommandRoutesCannotLeakToUIRestoreOrHelpers(t *testing.T) {
 		{"escape.go", `func helper(){run:=d.formalRoute.prepare;_ = run}`},
 		{"restore.go", `func restore(){prepareTypedCommand(a,intent,start,apply,invocation)}`},
 		{"escape.go", `type View struct{Prepared *preparedCommand}`},
-		{"escape.go", `func helper(){contract:=e.kernel.effectContract;_ = contract}`},
+		{"escape.go", `func helper(){contract:=e.kernel.EffectContract;_ = contract}`},
 		{"ui_command_execution.go", `func(a *App)executeUICommand(){switch d.handler{case handleAuxiliary:a.hidden()}}`},
 		{"ui_command_execution.go", `func(a *App)executeUICommand(){if d.handler==handleMissing{hidden()}}`},
 		{"escape.go", `func(a *App)validateCommandTarget(){}`},
@@ -29,7 +29,7 @@ func TestCommandRoutesCannotLeakToUIRestoreOrHelpers(t *testing.T) {
 		{"command_availability.go", `func buildCommandAvailabilityProfiles(){other.historyFilter()}`},
 		{"command_availability.go", `func buildCommandAvailabilityProfiles(){p.historyFilter(args)}`},
 		{"command_contracts.go", `type UICommandStateContract struct{Owner *App}`},
-		{"command_contracts.go", `type UICommandResultContract struct{Apply func()}`},
+		{"command_contracts.go", `type resultContracts struct{Apply func()}`},
 		{"command_contracts.go", `func info(){hiddenBusiness()}`},
 	} {
 		root := t.TempDir()
@@ -61,7 +61,7 @@ func TestRegisteredLifecycleContractsCannotBeOmittedBehindValidRoute(t *testing.
  `
 	route := `package app
  func buildFormalCommandRoutes()map[commandHandler]commandRoute{return map[commandHandler]commandRoute{
- handleQuery:{results:[]commandResultContract{resultObservation},accepts:commandIDs("demo.query"),query:func(a *App,before Snapshot,args arguments)(any,*UICommandError){return before,nil}},
+ handleQuery:{results:[]commandResultContract{resultObservation},accepts:commandIDs("demo.query"),query:func(a *App,before Snapshot,args arguments)(any,*cmdkernel.Error){return before,nil}},
  }}
  `
 	for _, declaration := range []string{

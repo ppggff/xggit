@@ -3,6 +3,7 @@ package commandaudit
 import (
 	"go/ast"
 	"slices"
+	"strings"
 )
 
 // Function values are execution capabilities. The registered typed binding is
@@ -18,6 +19,40 @@ func commandRouteSource(r *Report, rel string, file *ast.File) {
 	contracts := rel == "internal/app/command_contracts.go"
 	availability := rel == "internal/app/command_availability.go"
 	issue := func(message string) { r.Violations = append(r.Violations, "registered route "+message+": "+rel) }
+	for _, imp := range file.Imports {
+		if imp.Name != nil && (literal(imp.Path) == kernelPackage || kernelSource(rel) && literal(imp.Path) == updateControlPackage) {
+			issue("package is reviewed by its own name")
+		}
+	}
+	if kernelSource(rel) {
+		// Receipts hold what an update step reported, never its controller.
+		ast.Inspect(file, func(n ast.Node) bool {
+			if sel, ok := n.(*ast.SelectorExpr); ok && nodePublicationText(sel.X) == "updatecontrol" && !slices.Contains([]string{"Fact", "InstallFact", "RevealFact"}, sel.Sel.Name) {
+				issue("command kernel reaches update control")
+			}
+			return true
+		})
+		for _, decl := range file.Decls {
+			if gen, ok := decl.(*ast.GenDecl); ok {
+				for _, spec := range gen.Specs {
+					if typ, ok := spec.(*ast.TypeSpec); ok && typ.Name.Name == "ResultContract" {
+						contractShape(typ, issue)
+						// A named type could carry the same shape from another file.
+						ast.Inspect(typ.Type, func(n ast.Node) bool {
+							if field, ok := n.(*ast.Field); ok {
+								switch strings.TrimPrefix(nodePublicationText(field.Type), "[]") {
+								case "string", "bool", "int":
+								default:
+									issue("state/result contract leaks mutable or callable shape")
+								}
+							}
+							return true
+						})
+					}
+				}
+			}
+		}
+	}
 	globals := map[string][]string{
 		"formalCommandRoutes":         {"internal/app/command_routes.go", "internal/app/command_registry.go"},
 		"commandAvailabilityProfiles": {"internal/app/command_availability.go", "internal/app/command_registry.go", "internal/app/command_contracts.go"},
@@ -55,7 +90,7 @@ func commandRouteSource(r *Report, rel string, file *ast.File) {
 				if sel.Sel.Name == "formalRoute" && !registry && !execution {
 					issue("formal route escapes admitted invocation")
 				}
-				if sel.Sel.Name == "effectContract" && !(execution && fn != nil && slices.Contains([]string{"ExecuteUICommand", "executeUICommand"}, fn.Name.Name)) && rel != "internal/app/command_kernel_execution.go" && !(rel == "internal/app/app.go" && fn != nil && fn.Name.Name == "runTask") && !(rel == "internal/app/command_sequence_execution.go" && fn != nil && fn.Name.Name == "newSequenceFrame") {
+				if sel.Sel.Name == "EffectContract" && !(execution && fn != nil && slices.Contains([]string{"ExecuteUICommand", "executeUICommand"}, fn.Name.Name)) && rel != "internal/cmdkernel/execution.go" && !(rel == "internal/app/app.go" && fn != nil && fn.Name.Name == "runTask") && !(rel == "internal/app/command_sequence_execution.go" && fn != nil && fn.Name.Name == "newSequenceFrame") {
 					issue("helper captures result contract authority")
 				}
 			}
@@ -74,10 +109,10 @@ func commandRouteSource(r *Report, rel string, file *ast.File) {
 	}
 	if routes || typedBridge || availability || contracts {
 		allowed := map[string][]string{
-			"internal/app/command_routes.go":       {"fmt", "reflect", "xggit/internal/collaboration"},
+			"internal/app/command_routes.go":       {"fmt", "reflect", kernelPackage, "xggit/internal/collaboration"},
 			"internal/app/command_domain_route.go": {"bytes", "encoding/json", "fmt", "io", "reflect"},
 			"internal/app/command_availability.go": {"xggit/internal/gitread"},
-			"internal/app/command_contracts.go":    {"fmt", "reflect", "slices", "strings"},
+			"internal/app/command_contracts.go":    {"fmt", "reflect", "slices", "strings", kernelPackage},
 		}
 		for _, imp := range file.Imports {
 			if imp.Name != nil || !slices.Contains(allowed[rel], literal(imp.Path)) {
@@ -187,13 +222,7 @@ func commandRouteSource(r *Report, rel string, file *ast.File) {
 				issue("state/result metadata captures business authority")
 			}
 			if typ, ok := n.(*ast.TypeSpec); ok {
-				ast.Inspect(typ.Type, func(n ast.Node) bool {
-					switch n.(type) {
-					case *ast.FuncType, *ast.InterfaceType, *ast.ChanType, *ast.StarExpr, *ast.MapType:
-						issue("state/result contract leaks mutable or callable shape")
-					}
-					return true
-				})
+				contractShape(typ, issue)
 			}
 			return true
 		})
@@ -268,4 +297,14 @@ func commandRouteSource(r *Report, rel string, file *ast.File) {
 		}
 	}
 
+}
+
+func contractShape(typ *ast.TypeSpec, issue func(string)) {
+	ast.Inspect(typ.Type, func(n ast.Node) bool {
+		switch n.(type) {
+		case *ast.FuncType, *ast.InterfaceType, *ast.ChanType, *ast.StarExpr, *ast.MapType:
+			issue("state/result contract leaks mutable or callable shape")
+		}
+		return true
+	})
 }

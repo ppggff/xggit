@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"xggit/internal/cmdkernel"
 )
 
 func TestThemeFormalPublishesActualPaletteAndDetachedFacts(t *testing.T) {
@@ -18,13 +19,13 @@ func TestThemeFormalPublishesActualPaletteAndDetachedFacts(t *testing.T) {
 	}
 	r = themeRun(t, a, "theme.edit", uiCommandArgs{Role: "ui.Background", Color: "#102030"})
 	facts := presentationFacts(r, "theme.state.applied")
-	if len(facts) != 1 || facts[0].After.Theme.Color != "#102030" || facts[0].After.Theme.EditorKey != preferenceKey(a.themeEditor) || a.prefs.Theme != "" || len(a.prefs.CustomThemes) != 0 {
+	if len(facts) != 1 || facts[0].After.Theme.Color != "#102030" || facts[0].After.Theme.EditorKey != cmdkernel.Key(a.themeEditor) || a.prefs.Theme != "" || len(a.prefs.CustomThemes) != 0 {
 		t.Fatal("not actual unsaved palette fact", r)
 	}
-	copy := facts[0].After.clone()
+	copy := facts[0].After.Clone()
 	copy.Theme.Color = "#ffffff"
 	retained, _ := a.UICommandResult(r.RequestID)
-	if presentationFacts(retained, "theme.state.applied")[0].After.Theme.Color != "#102030" || copy.equal(facts[0].After) {
+	if presentationFacts(retained, "theme.state.applied")[0].After.Theme.Color != "#102030" || copy.Equal(facts[0].After) {
 		t.Fatal("theme target aliases or equality ignores palette")
 	}
 	r = themeRun(t, a, "theme.save", uiCommandArgs{})
@@ -50,7 +51,7 @@ func TestThemeFormalRejectsStalePlanCancelAndSaveFailureWithoutPublication(t *te
 	for _, scenario := range []string{"raw-draft", "settings", "cancel", "closing", "save"} {
 		a, _, _ := operationFixture(t)
 		themeRun(t, a, "theme.editor", uiCommandArgs{})
-		before := preferenceKey(a.prefs)
+		before := cmdkernel.Key(a.prefs)
 		v, err := a.resolveAuxiliary("theme.save", uiCommandArgs{})
 		if err != nil {
 			t.Fatal(err)
@@ -66,7 +67,7 @@ func TestThemeFormalRejectsStalePlanCancelAndSaveFailureWithoutPublication(t *te
 		case "settings":
 			a.settingsDraft.Font = "later edit"
 		case "cancel":
-			e.kernel.cancel("canceled", "test")
+			e.kernel.Cancel("canceled", "test")
 		case "closing":
 			a.closing = true
 		case "save":
@@ -76,7 +77,7 @@ func TestThemeFormalRejectsStalePlanCancelAndSaveFailureWithoutPublication(t *te
 			}
 			t.Setenv("XGGIT_STATE_DIR", file)
 		}
-		if err := a.applyAuxiliary(e); err == nil || len(e.kernel.snapshot().Receipts) != 0 || !a.themeEditor.Open || preferenceKey(a.prefs) != before {
+		if err := a.applyAuxiliary(e); err == nil || len(e.kernel.Snapshot().Receipts) != 0 || !a.themeEditor.Open || cmdkernel.Key(a.prefs) != before {
 			t.Fatal("invalidated or failed save published", scenario, err)
 		}
 	}

@@ -3,6 +3,7 @@ package app
 import (
 	"encoding/json"
 	"fmt"
+	"xggit/internal/cmdkernel"
 )
 
 func (a *App) commandOutputToken() string {
@@ -10,7 +11,7 @@ func (a *App) commandOutputToken() string {
 	if p.output == nil || p.output.index == nil || p.resultKey == "" {
 		return ""
 	}
-	return "output:" + preferenceKey(struct {
+	return "output:" + cmdkernel.Key(struct {
 		Run, Result, Buffer string
 		Expanded            bool
 	}{a.commandRun(), p.resultKey, p.output.identity, p.outputExpanded})
@@ -31,14 +32,14 @@ func (a *App) resolveCommandOutput(args uiCommandArgs) (*auxiliaryIntent, error)
 	if err := a.captureCommandNativeReading("command-output"); err != nil {
 		return nil, err
 	}
-	before := &commandKernelAuxiliary{Panel: "command-output", Visible: p.open, Key: p.resultKey, Bytes: len(p.resultJSON), OutputExpanded: p.outputExpanded, OutputBytes: p.output.index.Len()}
+	before := &cmdkernel.Auxiliary{Panel: "command-output", Visible: p.open, Key: p.resultKey, Bytes: len(p.resultJSON), OutputExpanded: p.outputExpanded, OutputBytes: p.output.index.Len()}
 	after := *before
 	after.OutputExpanded = *args.Expanded
 	reading := commandReadingValue(p.outputReading)
-	readingKey := preferenceKey(reading)
-	v := &auxiliaryIntent{before: commandKernelTarget{Auxiliary: before}, after: commandKernelTarget{Auxiliary: &after}, kind: "command.output.applied", changed: p.outputExpanded != after.OutputExpanded}
+	readingKey := cmdkernel.Key(reading)
+	v := &auxiliaryIntent{before: cmdkernel.Target{Auxiliary: before}, after: cmdkernel.Target{Auxiliary: &after}, kind: "command.output.applied", changed: p.outputExpanded != after.OutputExpanded}
 	v.validate = func() error {
-		if a.closing || a.commandOutputToken() != token || preferenceKey(commandReadingValue(p.outputReading)) != readingKey {
+		if a.closing || a.commandOutputToken() != token || cmdkernel.Key(commandReadingValue(p.outputReading)) != readingKey {
 			return fmt.Errorf("命令结果已变化，请重新查询")
 		}
 		return nil

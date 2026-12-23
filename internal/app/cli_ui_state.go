@@ -7,6 +7,7 @@ import (
 
 	"github.com/egoist/mygo/ui/editor"
 	"xggit/internal/automation"
+	"xggit/internal/cmdkernel"
 	"xggit/internal/collaboration"
 	"xggit/internal/filebodyview"
 	"xggit/internal/sourceread"
@@ -27,28 +28,28 @@ type cliUIViewTarget struct {
 }
 
 type cliUIView struct {
-	Search        objectData        `json:"search,omitempty"`
-	HistoryWindow *UIHistoryWindow  `json:"historyWindow,omitempty"`
-	HistoryResult string            `json:"historyResult,omitempty"`
-	SchemaVersion int               `json:"schemaVersion"`
-	Instance      string            `json:"instanceId"`
-	Run           string            `json:"runId"`
-	Repository    string            `json:"repository,omitempty"`
-	Page          string            `json:"page,omitempty"`
-	Kind          string            `json:"kind,omitempty"`
-	Readiness     string            `json:"readiness"`
-	Reason        string            `json:"reason,omitempty"`
-	View          string            `json:"viewToken,omitempty"`
-	Selected      *cliUIViewTarget  `json:"selectedTarget,omitempty"`
-	Displayed     *cliUIViewTarget  `json:"displayedTarget,omitempty"`
-	Selection     []cliUIViewTarget `json:"selection"`
-	Targets       []cliUIViewTarget `json:"targets,omitempty"`
-	Panels        map[string]bool   `json:"panels,omitempty"`
-	Focus         string            `json:"focus,omitempty"`
-	Jobs          []string          `json:"jobs,omitempty"`
-	Actions       map[string]string `json:"actions,omitempty"`
-	MarkCount     int               `json:"markCount"`
-	Find          *cliUIFindView    `json:"find,omitempty"`
+	Search        objectData                 `json:"search,omitempty"`
+	HistoryWindow *cmdkernel.UIHistoryWindow `json:"historyWindow,omitempty"`
+	HistoryResult string                     `json:"historyResult,omitempty"`
+	SchemaVersion int                        `json:"schemaVersion"`
+	Instance      string                     `json:"instanceId"`
+	Run           string                     `json:"runId"`
+	Repository    string                     `json:"repository,omitempty"`
+	Page          string                     `json:"page,omitempty"`
+	Kind          string                     `json:"kind,omitempty"`
+	Readiness     string                     `json:"readiness"`
+	Reason        string                     `json:"reason,omitempty"`
+	View          string                     `json:"viewToken,omitempty"`
+	Selected      *cliUIViewTarget           `json:"selectedTarget,omitempty"`
+	Displayed     *cliUIViewTarget           `json:"displayedTarget,omitempty"`
+	Selection     []cliUIViewTarget          `json:"selection"`
+	Targets       []cliUIViewTarget          `json:"targets,omitempty"`
+	Panels        map[string]bool            `json:"panels,omitempty"`
+	Focus         string                     `json:"focus,omitempty"`
+	Jobs          []string                   `json:"jobs,omitempty"`
+	Actions       map[string]string          `json:"actions,omitempty"`
+	MarkCount     int                        `json:"markCount"`
+	Find          *cliUIFindView             `json:"find,omitempty"`
 }
 
 func (a *App) cliViewToken(s *session, p *page) string {
@@ -59,14 +60,14 @@ func (a *App) cliViewToken(s *session, p *page) string {
 	// changed (a fold, comparison filter, gap read or inspection).
 	rows := ""
 	if p.hasComparisonTable() {
-		rows = preferenceKey([]any{p.historyListProjection().key, p.comparisonFind, p.comparisonInspection != nil})
+		rows = cmdkernel.Key([]any{p.historyListProjection().key, p.comparisonFind, p.comparisonInspection != nil})
 	} else if hasHistory(p) {
 		rows = historyReadingRowsToken(p)
 	}
 	// The active diff side belongs to the reader, independent of file.side.
 	// A newly loaded directory can change file.next without changing the
 	// selected file, sort or filter. Scrolling and folding keep this order.
-	return preferenceKey([]any{a.fileBodyScene(s, p), a.fileBodyDocumentIdentity(p), p.preview, p.displayedReading().side, p.commit.OID, p.selected.revision, rows, p.row,
+	return cmdkernel.Key([]any{a.fileBodyScene(s, p), a.fileBodyDocumentIdentity(p), p.preview, p.displayedReading().side, p.commit.OID, p.selected.revision, rows, p.row,
 		p.fileJob.seq, p.fileJob.busy, p.detailJob.seq, p.detailJob.busy, p.historyJob.seq, p.historyJob.busy, p.detail.next.selected,
 		p.treeProjection, p.fileOptions, p.todoListValue().Selected, a.automation.ui.steering, p.detailsHidden, p.filesHidden, a.workspaceModalOpen()})
 }
@@ -337,7 +338,7 @@ func (a *App) cliUISelection(instance, repo string, p *page) []cliUIViewTarget {
 			if !ok {
 				continue
 			}
-			key := preferenceKey([]any{repo, a.fileBodyDocumentIdentity(p), span})
+			key := cmdkernel.Key([]any{repo, a.fileBodyDocumentIdentity(p), span})
 			old := a.automation.selectionRefs[key]
 			if cached, ok := a.automation.sourceRefs[old]; ok && cached.binding == binding {
 				target.Ref = old

@@ -15,6 +15,7 @@ import (
 
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/editor"
+	"xggit/internal/cmdkernel"
 	"xggit/internal/diagnostic"
 	"xggit/internal/operation"
 )
@@ -162,7 +163,7 @@ func TestDiagnosticCleanupCannotBeOverwrittenByAnOlderLivePoll(t *testing.T) {
 	if got := wait(r.RequestID); got.Status != "completed" {
 		t.Fatal(got)
 	}
-	a.completeTask(&a.diagnostic.liveJob, oldSeq, func() { a.diagnostic.entries = ghost }, nil, discardCanceledRead)
+	a.completeTask(&a.diagnostic.liveJob, oldSeq, func() { a.diagnostic.entries = ghost }, nil, cmdkernel.DiscardCanceledRead)
 	for _, e := range a.diagnostic.entries {
 		if e.Run == "stale" && e.ID == 123 {
 			t.Fatal("old poll restored cleaned rows")

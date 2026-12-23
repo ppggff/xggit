@@ -293,7 +293,7 @@ func TestRepositoryPreferenceBackgroundOwnerCandidatesAndGuards(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer e.kernel.cancelCtx()
+	defer e.kernel.CancelCtx()
 	s.commandEpoch++
 	if a.applyRepositoryPreference(e) == nil || len(a.prefs.Stars[s.repo.Identity()]) != 2 {
 		t.Fatal("stale source accepted")

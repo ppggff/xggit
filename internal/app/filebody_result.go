@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/egoist/mygo/ui/editor"
+	"xggit/internal/cmdkernel"
 	"xggit/internal/detailread"
 	"xggit/internal/filebodyview"
 	"xggit/internal/filereading"
@@ -17,7 +18,7 @@ import (
 type fileBodyRead struct {
 	owner                             *session
 	page                              *page
-	guard                             commandKernelGuard
+	guard                             cmdkernel.Guard
 	execution                         *uiCommandExecution
 	task                              *uiCommandTask
 	snapshot                          *savedPage
@@ -32,7 +33,7 @@ type fileBodyRead struct {
 	file                              gitread.File
 }
 type fileBodyResult struct {
-	body     commandKernelBody
+	body     cmdkernel.Body
 	content  *fileContent
 	artifact []byte
 	model    *filereading.Model
@@ -109,8 +110,8 @@ func (a *App) beginFileBodyRead(plan *fileBodyRead, parent *uiCommandTask) {
 	repo, reader := plan.repo, a.fileReader()
 	kind, artifactKind, commit, snapshotPatch := plan.kind, plan.artifactKind, plan.commit, plan.snapshotPatch
 	req := detailread.FileRequest{Comparison: plan.comparison, Mode: plan.mode, Side: plan.side, Scope: plan.scope, File: plan.file, Limit: plan.limit}
-	a.runTask(plan.execution, parent, &plan.page.fileJob, plan.repo.Location(), operation, plan.resources, discardCanceledRead, func(ctx context.Context) (func(), error) {
-		result := fileBodyResult{body: commandKernelBody{Kind: kind, Revision: req.Comparison.New, Path: req.File.Path, Status: "ready"}}
+	a.runTask(plan.execution, parent, &plan.page.fileJob, plan.repo.Location(), operation, plan.resources, cmdkernel.DiscardCanceledRead, func(ctx context.Context) (func(), error) {
+		result := fileBodyResult{body: cmdkernel.Body{Kind: kind, Revision: req.Comparison.New, Path: req.File.Path, Status: "ready"}}
 		if kind == "file" {
 			result.content, result.failure = reader.read(ctx, repo, req)
 			if result.content != nil {
@@ -149,7 +150,7 @@ func (a *App) fileBodyReadCurrent(plan *fileBodyRead) bool {
 		return false
 	}
 	p := plan.page
-	return plan.guard.matches(a.liveOpenPageGuard(plan.owner, p)) && sameReadComparison(p.repo, plan.repo, plan.comparison, plan.scope) && fileBodyPoseKey(p) == plan.sourceKey && p.fileJob.seq == plan.generation && a.commands.active == plan.execution && a.commands.activeTask == plan.task && a.taskBinding == plan.resources.binding
+	return plan.guard.Matches(a.liveOpenPageGuard(plan.owner, p)) && sameReadComparison(p.repo, plan.repo, plan.comparison, plan.scope) && fileBodyPoseKey(p) == plan.sourceKey && p.fileJob.seq == plan.generation && a.commands.active == plan.execution && a.commands.activeTask == plan.task && a.taskBinding == plan.resources.binding
 }
 func (a *App) installFileBodyResult(plan *fileBodyRead, result fileBodyResult) {
 	if result.failure != nil {
@@ -185,10 +186,10 @@ func (a *App) publishCommandFileBody(plan *fileBodyRead, result fileBodyResult) 
 	after := before
 	before.Operation, after.Operation = e.result.CommandID, e.result.CommandID
 	after.Phase, after.Revision, after.Path = "body-"+result.body.Status, result.body.Revision, result.body.Path
-	fact := commandKernelEffect{Kind: "page.body." + result.body.Status, Before: commandKernelTarget{Owner: plan.task.kernel.guard.Owner, Lifecycle: &before}, After: commandKernelTarget{Owner: plan.task.kernel.guard.Owner, Lifecycle: &after, Body: &result.body}}
+	fact := cmdkernel.Effect{Kind: "page.body." + result.body.Status, Before: cmdkernel.Target{Owner: plan.task.kernel.Guard.Owner, Lifecycle: &before}, After: cmdkernel.Target{Owner: plan.task.kernel.Guard.Owner, Lifecycle: &after, Body: &result.body}}
 	// The scheduler has already validated this exact task's request fences;
 	// fileBodyReadCurrent additionally proves its concrete page/document target.
-	err := plan.task.kernel.commit(plan.task.kernel.guard, []commandKernelEffect{fact}, func() UIStateToken {
+	err := plan.task.kernel.Commit(plan.task.kernel.Guard, []cmdkernel.Effect{fact}, func() cmdkernel.StateToken {
 		a.installFileBodyResult(plan, result)
 		if e.lifecycle != nil {
 			e.lifecycle.state = after

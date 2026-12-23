@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 
+	"xggit/internal/cmdkernel"
 	"xggit/internal/detailread"
 	"xggit/internal/gitread"
 )
@@ -131,13 +132,13 @@ func sameReadComparison(current, original *gitread.Repo, comparison gitread.Comp
 		fixedFileRevision(comparison.New) && (comparison.Old == "" || fixedFileRevision(comparison.Old))
 }
 
-func (a *App) fileSelectionGuard(v *fileSelectionIntent, generation *uint64) commandKernelGuard {
+func (a *App) fileSelectionGuard(v *fileSelectionIntent, generation *uint64) cmdkernel.Guard {
 	if v.page == nil || !sameReadComparison(v.page.repo, v.repo, v.comparison, v.scope) || v.page.bodyDocumentVersion != v.documentVersion || !v.matches(v.page) {
-		return commandKernelGuard{}
+		return cmdkernel.Guard{}
 	}
 	g := a.liveOpenPageGuard(v.owner, v.page)
 	if generation != nil {
-		g.Requests = []commandKernelRequestFence{{Lane: "file", Generation: *generation}}
+		g.Requests = []cmdkernel.RequestFence{{Lane: "file", Generation: *generation}}
 	}
 	return g
 }
@@ -151,19 +152,19 @@ func (a *App) newFileSelectionExecution(result UICommandResult, v *fileSelection
 			return nil, err
 		}
 	}
-	target := commandKernelTarget{Owner: v.guard.Owner, ObjectIDs: []string{v.comparison.Old, v.comparison.New}, Path: v.path, Side: fmt.Sprintf("%d:%d:%s", v.mode, v.side, v.scope)}
-	k, err := startCommandKernel(context.Background(), commandKernelStart{ExecutionID: result.RequestID, CommandID: result.CommandID, Target: target, Guard: v.guard, Binding: binding})
+	target := cmdkernel.Target{Owner: v.guard.Owner, ObjectIDs: []string{v.comparison.Old, v.comparison.New}, Path: v.path, Side: fmt.Sprintf("%d:%d:%s", v.mode, v.side, v.scope)}
+	k, err := cmdkernel.New(context.Background(), cmdkernel.Start{ExecutionID: result.RequestID, CommandID: result.CommandID, Target: target, Guard: v.guard, Binding: binding})
 	if err != nil {
 		return nil, err
 	}
 	e := &uiCommandExecution{result: result, kernel: k, file: v}
-	k.onTerminal = func() { v.repo, v.owner, v.page = nil, nil, nil }
+	k.OnTerminal = func() { v.repo, v.owner, v.page = nil, nil, nil }
 	return e, nil
 }
 
 func (a *App) applyFileSelection(e *uiCommandExecution) error {
 	v := e.file
-	if !v.guard.matches(a.fileSelectionGuard(v, nil)) {
+	if !v.guard.Matches(a.fileSelectionGuard(v, nil)) {
 		return fmt.Errorf("历史目标已失效")
 	}
 	if a.current() == v.owner && v.owner.current() == v.page {
@@ -184,9 +185,9 @@ func (a *App) applyFileSelection(e *uiCommandExecution) error {
 	req.Blobs = v.owner.mergeChanges.BlobHint(repo, v.comparison, chosen)
 	reader := a.fileReader()
 	p.dropReading()
-	binding := e.kernel.binding
+	binding := e.kernel.Binding
 	resources := taskResources{binding: binding, executor: binding.Executor(), sourceID: v.guard.Owner.SourceID}
-	a.runTask(e, a.commands.activeTask, &p.fileJob, repo.Location(), "select-file", resources, discardCanceledRead, func(ctx context.Context) (func(), error) {
+	a.runTask(e, a.commands.activeTask, &p.fileJob, repo.Location(), "select-file", resources, cmdkernel.DiscardCanceledRead, func(ctx context.Context) (func(), error) {
 		result := reader.readSelection(ctx, repo, selection, req)
 		if result.failure != nil {
 			return nil, result.failure
@@ -213,13 +214,13 @@ func (a *App) commitFileSelection(e *uiCommandExecution, result *selectedFileRes
 		return fmt.Errorf("文件选择缺少原执行")
 	}
 	v := e.file
-	if !v.guard.matches(a.fileSelectionGuard(v, nil)) {
+	if !v.guard.Matches(a.fileSelectionGuard(v, nil)) {
 		return fmt.Errorf("文件选择目标已变化")
 	}
 	p := v.page
 	task := a.commands.activeTask
 	if result != nil {
-		if task == nil || task.execution != e || task.slot != &p.fileJob || task.generation != p.fileJob.seq || a.taskBinding != e.kernel.binding {
+		if task == nil || task.execution != e || task.slot != &p.fileJob || task.generation != p.fileJob.seq || a.taskBinding != e.kernel.Binding {
 			return fmt.Errorf("文件选择读取已失效")
 		}
 		chosen, content := result.selection.File, result.content
@@ -227,7 +228,7 @@ func (a *App) commitFileSelection(e *uiCommandExecution, result *selectedFileRes
 		if result.selection.Dirs != nil && (p.directory == nil || p.directory.key != treeKey(p)) {
 			return fmt.Errorf("原文件树已变化")
 		}
-		if chosen.Path != v.path || content == nil || content.repo != v.repo || content.binding != e.kernel.binding || content.revision != rev || content.path != path {
+		if chosen.Path != v.path || content == nil || content.repo != v.repo || content.binding != e.kernel.Binding || content.revision != rev || content.path != path {
 			return fmt.Errorf("文件内容与原请求不匹配")
 		}
 		if !a.allowCommentPublication(v.owner, p) {
@@ -236,10 +237,10 @@ func (a *App) commitFileSelection(e *uiCommandExecution, result *selectedFileRes
 	} else if !v.ready || task != nil {
 		return fmt.Errorf("缺少已读取的文件")
 	}
-	before := e.kernel.result.Target.clone()
+	before := e.kernel.Result.Target.Clone()
 	before.Path = p.currentPath
-	facts := []commandKernelEffect{{Kind: "file.selected", Before: before, After: e.kernel.result.Target.clone()}}
-	swap := func() UIStateToken {
+	facts := []cmdkernel.Effect{{Kind: "file.selected", Before: before, After: e.kernel.Result.Target.Clone()}}
+	swap := func() cmdkernel.StateToken {
 		if result != nil {
 			var merged *directoryTree
 			for dir, entries := range result.selection.Dirs {
@@ -271,9 +272,9 @@ func (a *App) commitFileSelection(e *uiCommandExecution, result *selectedFileRes
 		return a.uiStateToken()
 	}
 	if task != nil {
-		return task.kernel.commit(a.fileSelectionGuard(v, &task.generation), facts, swap)
+		return task.kernel.Commit(a.fileSelectionGuard(v, &task.generation), facts, swap)
 	}
-	return e.kernel.commit(a.fileSelectionGuard(v, nil), facts, swap)
+	return e.kernel.Commit(a.fileSelectionGuard(v, nil), facts, swap)
 }
 
 type UIFileRequest struct {
@@ -285,10 +286,10 @@ type UIFileRequest struct {
 func (a *App) fileRequestState(s *session, p *page) *UIFileRequest {
 	for i := len(a.commands.order) - 1; i >= 0; i-- {
 		e := a.commands.executions[a.commands.order[i]]
-		if e == nil || e.file == nil || !e.file.matches(p) || !e.file.guard.matches(a.historyOwnerGuard(s, p)) {
+		if e == nil || e.file == nil || !e.file.matches(p) || !e.file.guard.Matches(a.historyOwnerGuard(s, p)) {
 			continue
 		}
-		return &UIFileRequest{RequestID: e.result.RequestID, Path: e.file.path, Status: e.kernel.result.Status}
+		return &UIFileRequest{RequestID: e.result.RequestID, Path: e.file.path, Status: e.kernel.Result.Status}
 	}
 	return nil
 }

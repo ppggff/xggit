@@ -88,7 +88,7 @@ func TestHistoryLocationFreezesAcceptedRefAndBindingInBackground(t *testing.T) {
 	if r.Status != "accepted" || len(r.Receipts) != 0 {
 		t.Fatal(r)
 	}
-	binding := a.commands.executions[r.RequestID].kernel.binding.Info()
+	binding := a.commands.executions[r.RequestID].kernel.Binding.Info()
 	git(head) // The live ref moves after acceptance; this execution keeps parent.
 	other := newPage(p.repo, "other", "compare")
 	s.pages.Append(other)

@@ -6,6 +6,7 @@ import (
 	"sync/atomic"
 
 	"github.com/egoist/mygo/ui"
+	"xggit/internal/cmdkernel"
 	"xggit/internal/gitread"
 	"xggit/internal/graph"
 )
@@ -114,8 +115,8 @@ type historySelectionIntent struct {
 	chosen       []gitread.Commit // At most two, never retain a large selected set in results.
 	row          int
 	hiddenCursor string
-	before       commandKernelTarget
-	target       commandKernelTarget
+	before       cmdkernel.Target
+	target       cmdkernel.Target
 	reuse        *uiCommandExecution
 	ready        bool
 	reveal       bool
@@ -125,25 +126,25 @@ func (a *App) historySelectionPage(args uiCommandArgs) (*session, *page, error) 
 	return a.commandOwnerPageByID(args, func(p *page) bool { return p.historyState() != nil })
 }
 
-func (a *App) historyOwner(s *session, p *page) commandKernelOwner {
-	owner := commandKernelOwner{RepoIdentity: p.repo.Identity(), Worktree: p.repo.Path, PageID: p.id}
+func (a *App) historyOwner(s *session, p *page) cmdkernel.Owner {
+	owner := cmdkernel.Owner{RepoIdentity: p.repo.Identity(), Worktree: p.repo.Path, PageID: p.id}
 	if ref, ok := a.catalogLookup(p.repo.Location()); ok {
 		owner.SourceID = ref.SourceID
 	}
 	return owner
 }
 
-func (a *App) historyOwnerGuard(s *session, p *page) commandKernelGuard {
+func (a *App) historyOwnerGuard(s *session, p *page) cmdkernel.Guard {
 	if s.commandEpoch == 0 {
 		s.commandEpoch = historyCommandIdentity.Add(1)
 	}
 	if p.commandInstance == 0 {
 		historyProjection(p)
 	}
-	return commandKernelGuard{Owner: a.historyOwner(s, p), SourceEpoch: s.commandEpoch, PageIncarnation: p.commandInstance}
+	return cmdkernel.Guard{Owner: a.historyOwner(s, p), SourceEpoch: s.commandEpoch, PageIncarnation: p.commandInstance}
 }
 
-func (a *App) liveHistoryGuard(intent *historySelectionIntent) commandKernelGuard {
+func (a *App) liveHistoryGuard(intent *historySelectionIntent) cmdkernel.Guard {
 	for _, s := range a.sessions.All() {
 		if s == intent.owner {
 			for _, p := range s.pages.All() {
@@ -158,7 +159,7 @@ func (a *App) liveHistoryGuard(intent *historySelectionIntent) commandKernelGuar
 			}
 		}
 	}
-	return commandKernelGuard{}
+	return cmdkernel.Guard{}
 }
 
 // One or two visible commits are the common navigation case. Folded keys use
@@ -194,8 +195,8 @@ func smallHistorySelection(p *page, selected *ui.Selection[string]) ([]gitread.C
 	return commits, true
 }
 
-func (a *App) historyTarget(s *session, p *page) commandKernelTarget {
-	target := commandKernelTarget{Owner: a.historyOwner(s, p), SelectionCount: p.selected.Len(), SelectionKey: historySelectionToken(p)}
+func (a *App) historyTarget(s *session, p *page) cmdkernel.Target {
+	target := cmdkernel.Target{Owner: a.historyOwner(s, p), SelectionCount: p.selected.Len(), SelectionKey: historySelectionToken(p)}
 	if p.selected.Len() <= 2 {
 		for _, commit := range selectedHistory(p) {
 			target.ObjectIDs = append(target.ObjectIDs, commit.OID)
@@ -341,7 +342,7 @@ func (a *App) resolveHistorySelection(args uiCommandArgs) (*historySelectionInte
 	} else {
 		intent.row = -1
 	}
-	intent.target = commandKernelTarget{Owner: intent.before.Owner, SelectionCount: len(intent.ids)}
+	intent.target = cmdkernel.Target{Owner: intent.before.Owner, SelectionCount: len(intent.ids)}
 	if len(intent.ids) <= 2 {
 		intent.target.ObjectIDs = slices.Clone(intent.ids)
 	}
@@ -356,7 +357,7 @@ func (a *App) resolveHistorySelection(args uiCommandArgs) (*historySelectionInte
 		for _, j := range []*job{&p.detailJob, &p.fileJob} {
 			if j.busy && j.command != nil {
 				old := j.command.execution
-				if old.selection != nil && !old.kernel.reused && old.kernel.running() && old.kernel.result.Target.equal(intent.target) && old.kernel.guard.matches(a.historyOwnerGuard(s, p)) {
+				if old.selection != nil && !old.kernel.Reused && old.kernel.Running() && old.kernel.Result.Target.Equal(intent.target) && old.kernel.Guard.Matches(a.historyOwnerGuard(s, p)) {
 					intent.reuse = old
 					break
 				}

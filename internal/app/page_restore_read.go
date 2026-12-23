@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"fmt"
+	"xggit/internal/cmdkernel"
 	"xggit/internal/gitread"
 	"xggit/internal/historyread"
 )
@@ -13,7 +14,7 @@ type pageRestoreRead struct {
 	owner      *session
 	page       *page
 	snapshot   *savedPage
-	guard      commandKernelGuard
+	guard      cmdkernel.Guard
 	generation uint64
 	resources  taskResources
 	request    historyread.RestoreRequest
@@ -127,7 +128,7 @@ func (a *App) beginPageRestore(e *uiCommandExecution, parent *uiCommandTask, s *
 	}
 	plan := &pageRestoreRead{owner: s, page: p, snapshot: &saved, guard: a.historyOwnerGuard(s, p), resources: resources, execution: e, request: request}
 	previous := p.historyJob.seq
-	a.runTask(e, parent, &p.historyJob, saved.Path, "restore-page", resources, discardCanceledRead, func(ctx context.Context) (func(), error) {
+	a.runTask(e, parent, &p.historyJob, saved.Path, "restore-page", resources, cmdkernel.DiscardCanceledRead, func(ctx context.Context) (func(), error) {
 		result, err := historyread.Restore(ctx, request)
 		if err != nil {
 			return nil, err
@@ -162,7 +163,7 @@ func (a *App) pageRestoreContextCurrent(plan *pageRestoreRead) bool {
 		return false
 	}
 	p := plan.page
-	return p.historyJob.seq == plan.generation && plan.guard.matches(a.liveOpenPageGuard(plan.owner, p)) && a.commands.active == plan.execution && a.commands.activeTask == plan.task && a.taskBinding == plan.resources.binding
+	return p.historyJob.seq == plan.generation && plan.guard.Matches(a.liveOpenPageGuard(plan.owner, p)) && a.commands.active == plan.execution && a.commands.activeTask == plan.task && a.taskBinding == plan.resources.binding
 }
 
 func (a *App) pageRestoreContinuationCurrent(plan *pageRestoreRead) bool {
@@ -229,8 +230,8 @@ func (a *App) publishCommandPageRestore(plan *pageRestoreRead, result historyrea
 	after := a.lifecycleValue(s, p, result.Repo, "restored")
 	before.Operation, after.Operation = e.result.CommandID, e.result.CommandID
 	guard := a.typedTaskGuard(e, &p.historyJob, plan.generation)
-	b, z := commandKernelTarget{Owner: guard.Owner, Lifecycle: &before}, commandKernelTarget{Owner: guard.Owner, Lifecycle: &after}
-	err := plan.task.kernel.commit(guard, []commandKernelEffect{{Kind: "page.restored", Before: b, After: z}}, func() UIStateToken {
+	b, z := cmdkernel.Target{Owner: guard.Owner, Lifecycle: &before}, cmdkernel.Target{Owner: guard.Owner, Lifecycle: &after}
+	err := plan.task.kernel.Commit(guard, []cmdkernel.Effect{{Kind: "page.restored", Before: b, After: z}}, func() cmdkernel.StateToken {
 		a.installRestoredPageRead(plan, result)
 		if e.lifecycle != nil {
 			e.lifecycle.state = after

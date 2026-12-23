@@ -7,11 +7,12 @@ import (
 	"xggit/internal/filebodyview"
 
 	"slices"
+	"xggit/internal/cmdkernel"
 	"xggit/internal/filereading"
 )
 
 type diffReadingIntent struct {
-	before, after commandKernelPresentation
+	before, after cmdkernel.Presentation
 	state         diffreading.State
 	token         string
 	model         *filereading.Model
@@ -25,15 +26,15 @@ func diffReadingState(p *page) diffreading.State {
 }
 
 func (a *App) diffReadingIdentity(p *page) string {
-	return preferenceKey([]any{a.commandRun(), p.id, p.currentPath, p.sourceRev, p.comparison, p.bodyDocumentVersion, fmt.Sprintf("%p", p.body), p.fileJob.seq, p.detailJob.seq, p.mode, p.side})
+	return cmdkernel.Key([]any{a.commandRun(), p.id, p.currentPath, p.sourceRev, p.comparison, p.bodyDocumentVersion, fmt.Sprintf("%p", p.body), p.fileJob.seq, p.detailJob.seq, p.mode, p.side})
 }
 
-func (a *App) diffReadingPresentation(p *page, state diffreading.State) commandKernelPresentation {
-	return commandKernelPresentation{Kind: "diff-reading", Field: a.diffReadingIdentity(p), Path: p.currentPath, Revision: p.sourceRev, Value: state.EffectiveContext(defaultDiffContext(a.prefs.DiffContext)), Visible: state.EffectiveContext(defaultDiffContext(a.prefs.DiffContext)) == "full", TextKey: preferenceKey(state), Target: len(state.Revealed)}
+func (a *App) diffReadingPresentation(p *page, state diffreading.State) cmdkernel.Presentation {
+	return cmdkernel.Presentation{Kind: "diff-reading", Field: a.diffReadingIdentity(p), Path: p.currentPath, Revision: p.sourceRev, Value: state.EffectiveContext(defaultDiffContext(a.prefs.DiffContext)), Visible: state.EffectiveContext(defaultDiffContext(a.prefs.DiffContext)) == "full", TextKey: cmdkernel.Key(state), Target: len(state.Revealed)}
 }
 
 func (a *App) diffReadingToken(p *page) string {
-	return "diff:" + preferenceKey(a.diffReadingPresentation(p, diffReadingState(p)))
+	return "diff:" + cmdkernel.Key(a.diffReadingPresentation(p, diffReadingState(p)))
 }
 
 func (a *App) prepareDiffReading(id string, args uiCommandArgs, p *page) (*diffReadingIntent, error) {
@@ -70,13 +71,13 @@ func (a *App) prepareDiffReading(id string, args uiCommandArgs, p *page) (*diffR
 
 func (a *App) applyDiffReading(v *readLifecycleIntent) error {
 	plan, p := v.diff, v.origin
-	if plan == nil || a.closing || !v.guard.matches(a.liveOpenPageGuard(v.owner, p)) || p.body != plan.model || p.fileJob.busy || p.detailJob.busy || p.preview != 0 || a.diffReadingToken(p) != plan.token {
+	if plan == nil || a.closing || !v.guard.Matches(a.liveOpenPageGuard(v.owner, p)) || p.body != plan.model || p.fileJob.busy || p.detailJob.busy || p.preview != 0 || a.diffReadingToken(p) != plan.token {
 		return fmt.Errorf("Diff阅读目标已变化，请重新选择")
 	}
 	if plan.before == plan.after {
 		return nil
 	}
-	if !a.publishReadModel(a.commands.active, "reading.diff.applied", commandKernelTarget{Presentation: &plan.before}, commandKernelTarget{Presentation: &plan.after}, func() {
+	if !a.publishReadModel(a.commands.active, "reading.diff.applied", cmdkernel.Target{Presentation: &plan.before}, cmdkernel.Target{Presentation: &plan.after}, func() {
 		value := p.fileBodyReadingValue()
 		value.Diff.Revealed = slices.Clone(plan.state.Revealed)
 		p.body.Install(value)

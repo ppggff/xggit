@@ -9,6 +9,7 @@ import (
 	"unicode"
 
 	"github.com/egoist/mygo/ui"
+	"xggit/internal/cmdkernel"
 	"xggit/internal/gitread"
 )
 
@@ -19,12 +20,12 @@ func commandRequest(id, args string) UICommandRequest {
 func testUICommandExecution(t *testing.T, id string) *uiCommandExecution {
 	t.Helper()
 	result := UICommandResult{Version: 1, RequestID: newCommandRequestID(), CommandID: id}
-	k, err := startCommandKernel(context.Background(), commandKernelStart{ExecutionID: result.RequestID, CommandID: id})
+	k, err := cmdkernel.New(context.Background(), cmdkernel.Start{ExecutionID: result.RequestID, CommandID: id})
 	if err != nil {
 		t.Fatal(err)
 	}
 	e := &uiCommandExecution{result: result, kernel: k, auxiliary: &auxiliaryIntent{}}
-	t.Cleanup(func() { e.kernel.cancel("test_cleanup", "test ended") })
+	t.Cleanup(func() { e.kernel.Cancel("test_cleanup", "test ended") })
 	return e
 }
 func TestUIStateQueryIsStableDetachedAndSeparatesDraftFromApplied(t *testing.T) {
@@ -61,7 +62,7 @@ func TestUICommandRejectsStaleMalformedAndUnavailableWithoutEffects(t *testing.T
 		{Version: 2, ID: "layout.panel"}, commandRequest("unknown", "{}"), commandRequest("layout.panel", `{"panel":"sidebar","visible":"false"}`), commandRequest("layout.panel", `{"panel":"sidebar","visible":null}`), commandRequest("layout.panel", `{"panel":"sidebar","visible":false,"shell":"anything"}`), commandRequest("layout.panel", `{"panel":"unknown","visible":false}`), commandRequest("layout.panel", `{"panel":"sidebar"}`), commandRequest("navigation.back", "{}"),
 	}
 	stale := commandRequest("layout.panel", `{"panel":"sidebar","visible":false}`)
-	stale.Expected = &UIStateToken{Run: "old-run", Revision: token.Revision}
+	stale.Expected = &cmdkernel.StateToken{Run: "old-run", Revision: token.Revision}
 	requests = append(requests, stale)
 	for _, req := range requests {
 		r := a.ExecuteUICommand(req)
@@ -113,22 +114,22 @@ func TestCommandResultsTrackDependentJobsAndRejectLateCompletion(t *testing.T) {
 			first, second := job{busy: true}, job{busy: true}
 			a.trackUICommandTask(a.commands.active, a.commands.activeTask, &first, "first", "r", 1, 0)
 			a.commands.active = nil
-			e.kernel.finishBody(nil)
+			e.kernel.FinishBody(nil)
 			if e.snapshot().Status != "accepted" {
 				t.Fatal("running command reported completed")
 			}
-			a.completeTask(&first, 0, func() { a.trackUICommandTask(a.commands.active, a.commands.activeTask, &second, "second", "r", 2, 0) }, nil, discardCanceledRead)
+			a.completeTask(&first, 0, func() { a.trackUICommandTask(a.commands.active, a.commands.activeTask, &second, "second", "r", 2, 0) }, nil, cmdkernel.DiscardCanceledRead)
 			if e.snapshot().Status != "accepted" || len(e.result.Tasks) != 2 {
 				t.Fatal(e.snapshot())
 			}
 			switch finish {
 			case "ok":
-				a.completeTask(&second, 0, nil, nil, discardCanceledRead)
+				a.completeTask(&second, 0, nil, nil, cmdkernel.DiscardCanceledRead)
 			case "error":
-				a.completeTask(&second, 0, nil, errors.New("read failed"), discardCanceledRead)
+				a.completeTask(&second, 0, nil, errors.New("read failed"), cmdkernel.DiscardCanceledRead)
 			case "cancel":
 				second.stop()
-				a.completeTask(&second, 0, func() { t.Fatal("late apply") }, nil, discardCanceledRead)
+				a.completeTask(&second, 0, func() { t.Fatal("late apply") }, nil, cmdkernel.DiscardCanceledRead)
 			}
 			want := map[string]string{"ok": "completed", "error": "failed", "cancel": "canceled"}[finish]
 			if e.snapshot().Status != want {
@@ -147,7 +148,7 @@ func TestUIStateDistinguishesLoadedEmptyLoadingAndCancellation(t *testing.T) {
 	if state() != "loading" {
 		t.Fatal(state())
 	}
-	a.completeTask(&p.historyJob, p.historyJob.seq, nil, nil, discardCanceledRead)
+	a.completeTask(&p.historyJob, p.historyJob.seq, nil, nil, cmdkernel.DiscardCanceledRead)
 	if state() != "loaded" {
 		t.Fatal("successful empty read is not loaded", state())
 	}
@@ -216,12 +217,12 @@ func TestCommandKeepsLoadedListButReportsNestedContentError(t *testing.T) {
 	j := job{busy: true}
 	a.trackUICommandTask(a.commands.active, a.commands.activeTask, &j, "load-commit", "r", 1, 0)
 	a.commands.active = nil
-	e.kernel.finishBody(nil)
+	e.kernel.FinishBody(nil)
 	a.completeTask(&j, 0, func() {
 		p.files = []gitread.File{{Path: "broken.go"}}
 		p.fileJob.err = "blob missing"
 		a.commandContentFailure(errors.New("blob missing"))
-	}, nil, discardCanceledRead)
+	}, nil, cmdkernel.DiscardCanceledRead)
 	if len(p.files) != 1 || e.snapshot().Status != "failed" || e.result.Error.Code != "content_read_failed" || e.result.Tasks[0].Status != "content-error" {
 		t.Fatal(e.snapshot())
 	}

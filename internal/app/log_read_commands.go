@@ -6,6 +6,7 @@ import (
 	"reflect"
 	"time"
 
+	"xggit/internal/cmdkernel"
 	"xggit/internal/diagnostic"
 	"xggit/internal/logconsole"
 	"xggit/internal/operation"
@@ -21,18 +22,9 @@ type diagnosticReadIntent struct {
 	generation, liveGeneration uint64
 	installed                  bool
 	result                     diagnosticReadResult
-	panelBefore                commandKernelAuxiliary
+	panelBefore                cmdkernel.Auxiliary
 	operationStore             *operation.Store
-	operationBefore            commandKernelAuxiliary
-}
-
-type commandKernelLogSnapshot struct {
-	StoreRun string `json:"storeRun"`
-	Version  uint64 `json:"version"`
-	Records  int    `json:"records"`
-	Complete bool   `json:"complete"`
-	Captured string `json:"captured"`
-	Phase    string `json:"phase"`
+	operationBefore            cmdkernel.Auxiliary
 }
 
 type diagnosticReadResult struct {
@@ -56,8 +48,8 @@ func diagnosticReadCommand(id string) bool {
 }
 
 func diagnosticReadAuxiliary(v *diagnosticReadIntent) *auxiliaryIntent {
-	meta := commandKernelLogSnapshot{StoreRun: v.store.Run(), Phase: "prepared"}
-	return &auxiliaryIntent{logRead: v, before: commandKernelTarget{LogConsole: &v.plan.Before}, after: commandKernelTarget{LogConsole: &v.plan.After, LogSnapshot: &meta}}
+	meta := cmdkernel.LogSnapshot{StoreRun: v.store.Run(), Phase: "prepared"}
+	return &auxiliaryIntent{logRead: v, before: cmdkernel.Target{LogConsole: &v.plan.Before}, after: cmdkernel.Target{LogConsole: &v.plan.After, LogSnapshot: &meta}}
 }
 
 func (a *App) resolveDiagnosticRead(id string, args uiCommandArgs, origin logconsole.OpenContext) (*diagnosticReadIntent, error) {
@@ -121,11 +113,11 @@ func (a *App) diagnosticReadValid(v *diagnosticReadIntent) bool {
 	return a.diagnostic.consoleEpoch == v.plan.After.Epoch && (a.diagnostic.open || a.diagnostic.detailOpen) && a.diagnostic.job.seq == v.generation
 }
 
-func (a *App) diagnosticReadTaskGuard(v *diagnosticReadIntent, j *job, generation uint64) commandKernelGuard {
+func (a *App) diagnosticReadTaskGuard(v *diagnosticReadIntent, j *job, generation uint64) cmdkernel.Guard {
 	if !a.diagnosticReadValid(v) || !v.installed || j != &a.diagnostic.job || generation != v.generation {
 		return invalidLifecycleGuard()
 	}
-	return commandKernelGuard{Requests: []commandKernelRequestFence{{Lane: "log-read:" + v.store.Run(), Generation: v.generation}, {Lane: "log-console", Generation: v.plan.After.Epoch}}}
+	return cmdkernel.Guard{Requests: []cmdkernel.RequestFence{{Lane: "log-read:" + v.store.Run(), Generation: v.generation}, {Lane: "log-console", Generation: v.plan.After.Epoch}}}
 }
 
 // All IO and merge inputs belong to the captured Store. Workers never look up
@@ -138,24 +130,24 @@ func readDiagnosticSnapshot(ctx context.Context, store *diagnostic.Store) (diagn
 	return diagnosticReadSnapshot{archive: archive, cache: cache, policy: policy, dirty: err != nil || !reflect.DeepEqual(before, memory) || policy != store.Config(), captured: time.Now()}, err
 }
 
-func (a *App) diagnosticSnapshotFact(phase string) commandKernelLogSnapshot {
+func (a *App) diagnosticSnapshotFact(phase string) cmdkernel.LogSnapshot {
 	d := &a.diagnostic
-	return commandKernelLogSnapshot{StoreRun: d.snapshotRun, Version: d.snapshotEpoch, Records: len(d.entries), Complete: d.snapshotComplete, Captured: d.captured.Format(time.RFC3339Nano), Phase: phase}
+	return cmdkernel.LogSnapshot{StoreRun: d.snapshotRun, Version: d.snapshotEpoch, Records: len(d.entries), Complete: d.snapshotComplete, Captured: d.captured.Format(time.RFC3339Nano), Phase: phase}
 }
 
 func (a *App) applyDiagnosticRead(e *uiCommandExecution, v *diagnosticReadIntent) error {
-	if e == nil || e.kernel == nil || !e.kernel.running() || v == nil || v.installed || (!diagnosticReadCommand(v.id) && v.id != "operations.diagnostics") || v.id != e.result.CommandID || !a.diagnosticReadValid(v) {
+	if e == nil || e.kernel == nil || !e.kernel.Running() || v == nil || v.installed || (!diagnosticReadCommand(v.id) && v.id != "operations.diagnostics") || v.id != e.result.CommandID || !a.diagnosticReadValid(v) {
 		return fmt.Errorf("缺少有效的正式日志读取合同")
 	}
 	if v.plan.Before != v.plan.After {
-		before, after := commandKernelTarget{LogConsole: &v.plan.Before}, commandKernelTarget{LogConsole: &v.plan.After}
+		before, after := cmdkernel.Target{LogConsole: &v.plan.Before}, cmdkernel.Target{LogConsole: &v.plan.After}
 		kind := v.plan.Kind
 		if v.id == "operations.diagnostics" {
 			kind = "operations.diagnostics.opened"
-			afterPanel := commandKernelAuxiliary{Panel: "diagnostics", Visible: true, Session: v.plan.After.Epoch, Selected: v.plan.After.Action, Key: preferenceKey([]string{v.plan.After.Action, v.plan.After.Task})}
+			afterPanel := cmdkernel.Auxiliary{Panel: "diagnostics", Visible: true, Session: v.plan.After.Epoch, Selected: v.plan.After.Action, Key: cmdkernel.Key([]string{v.plan.After.Action, v.plan.After.Task})}
 			before.Auxiliary, after.Auxiliary = &v.panelBefore, &afterPanel
 		}
-		if err := e.kernel.commitGuard(commandKernelGuard{}, commandKernelGuard{}, []commandKernelEffect{{Kind: kind, Before: before, After: after}}, func() UIStateToken {
+		if err := e.kernel.CommitGuard(cmdkernel.Guard{}, cmdkernel.Guard{}, []cmdkernel.Effect{{Kind: kind, Before: before, After: after}}, func() cmdkernel.StateToken {
 			a.installDiagnosticConsole(&diagnosticConsoleIntent{plan: v.plan})
 			a.diagnostic.listInitialized = true
 			v.installed, v.result.Opened = true, true
@@ -193,7 +185,7 @@ func (a *App) applyDiagnosticRead(e *uiCommandExecution, v *diagnosticReadIntent
 }
 
 func (a *App) publishDiagnosticRead(e *uiCommandExecution, v *diagnosticReadIntent, snapshot diagnosticReadSnapshot, readErr error) error {
-	if e == nil || e.kernel == nil || !e.kernel.running() || v == nil || !v.installed {
+	if e == nil || e.kernel == nil || !e.kernel.Running() || v == nil || !v.installed {
 		return fmt.Errorf("缺少日志结果发布合同")
 	}
 	if !a.diagnosticReadValid(v) || a.commands.activeTask == nil || a.commands.activeTask.execution != e || a.commands.activeTask.slot != &a.diagnostic.job {
@@ -201,20 +193,20 @@ func (a *App) publishDiagnosticRead(e *uiCommandExecution, v *diagnosticReadInte
 	}
 
 	before := a.diagnosticSnapshotFact("reading")
-	after := commandKernelLogSnapshot{StoreRun: v.store.Run(), Version: before.Version + 1, Records: len(snapshot.cache.entries), Complete: readErr == nil, Captured: snapshot.captured.Format(time.RFC3339Nano), Phase: "loaded"}
+	after := cmdkernel.LogSnapshot{StoreRun: v.store.Run(), Version: before.Version + 1, Records: len(snapshot.cache.entries), Complete: readErr == nil, Captured: snapshot.captured.Format(time.RFC3339Nano), Phase: "loaded"}
 	kind := "log.snapshot.loaded"
 	if readErr != nil {
 		after.Phase, kind = "partial", "log.snapshot.partial"
 	}
-	swap := func() UIStateToken {
+	swap := func() cmdkernel.StateToken {
 		a.installDiagnosticReadSnapshot(snapshot, v.store.Run(), readErr == nil)
 		v.result.Refreshed, v.result.Complete, v.result.Records = true, readErr == nil, len(snapshot.cache.entries)
 		e.result.Data = v.result
 		return a.uiStateToken()
 	}
-	effects := []commandKernelEffect{{Kind: kind, Before: commandKernelTarget{LogSnapshot: &before}, After: commandKernelTarget{LogSnapshot: &after}}}
+	effects := []cmdkernel.Effect{{Kind: kind, Before: cmdkernel.Target{LogSnapshot: &before}, After: cmdkernel.Target{LogSnapshot: &after}}}
 	task := a.commands.activeTask
-	err := task.kernel.commit(a.diagnosticReadTaskGuard(v, task.slot, task.generation), effects, swap)
+	err := task.kernel.Commit(a.diagnosticReadTaskGuard(v, task.slot, task.generation), effects, swap)
 	if err != nil {
 		return err
 	}

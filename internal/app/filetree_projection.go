@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"github.com/egoist/mygo/ui"
 	"slices"
+	"xggit/internal/cmdkernel"
 	"xggit/internal/filelist"
 	"xggit/internal/filetreeview"
 )
@@ -13,7 +14,7 @@ import (
 type fileTreeFrame struct {
 	owner        *session
 	page         *page
-	guard        commandKernelGuard
+	guard        cmdkernel.Guard
 	scene, token string
 	locale       string
 	model        filetreeview.Snapshot
@@ -38,10 +39,10 @@ func (a *App) fileTreeScene(s *session, p *page) string {
 	return a.pageMountScene("files", s, detailMountPage(p))
 }
 func (a *App) fileTreeFrameToken(s *session, p *page) string {
-	return preferenceKey([]any{a.fileTreeScene(s, p), a.navigationMenuToken(s), fileTreeToken(p), p.comparison, p.mode, p.side, p.scope, p.currentPath, p.fileOptions, p.loadingSnapshot, p.detailJob.seq, p.detailJob.busy, p.fileJob.seq, p.fileJob.busy, p.treeJob.seq, p.treeJob.busy, p.treeJob.err, p.directoryLoading, p.directoryReadPaused, a.tabLayouts[p.kind].revision, p.filesReadingVersion})
+	return cmdkernel.Key([]any{a.fileTreeScene(s, p), a.navigationMenuToken(s), fileTreeToken(p), p.comparison, p.mode, p.side, p.scope, p.currentPath, p.fileOptions, p.loadingSnapshot, p.detailJob.seq, p.detailJob.busy, p.fileJob.seq, p.fileJob.busy, p.treeJob.seq, p.treeJob.busy, p.treeJob.err, p.directoryLoading, p.directoryReadPaused, a.tabLayouts[p.kind].revision, p.filesReadingVersion})
 }
 func (a *App) fileTreeFrameValid(f fileTreeFrame) bool {
-	return !a.closing && f.owner != nil && f.page != nil && a.current() == f.owner && f.owner.current() == f.page && f.guard.matches(a.historyOwnerGuard(f.owner, f.page)) && f.token == a.fileTreeFrameToken(f.owner, f.page)
+	return !a.closing && f.owner != nil && f.page != nil && a.current() == f.owner && f.owner.current() == f.page && f.guard.Matches(a.historyOwnerGuard(f.owner, f.page)) && f.token == a.fileTreeFrameToken(f.owner, f.page)
 }
 func (f *fileTreeFrame) item(label, id string, args uiCommandArgs, disabled, checked bool) filetreeview.MenuItem {
 	args.Repository, args.Page = f.page.repo.Identity(), f.page.id
@@ -55,7 +56,7 @@ func (f *fileTreeFrame) filesItem(label, id string, args any, disabled, checked 
 }
 func (f *fileTreeFrame) rawItem(label, id string, args json.RawMessage, disabled, checked bool) filetreeview.MenuItem {
 	request := UICommandRequest{Version: UICommandSchema, ID: id, Arguments: args, Source: "menu"}
-	key := id + ":" + preferenceKey(request.Arguments)
+	key := id + ":" + cmdkernel.Key(request.Arguments)
 	if !disabled {
 		f.requests[key] = request
 	}
@@ -74,7 +75,7 @@ func (a *App) projectFileTree(c *ui.Context, s *session, p *page) fileTreeFrame 
 	text := func(key string) string { return tr(c, key) }
 	list := a.displayedFiles(s, p)
 	path := p.fileRowKey(list.selected)
-	v := filetreeview.Values{NoRowHover: a.prefs.noListHover("files"), Scene: f.scene, Token: f.token, TargetKey: preferenceKey([]any{f.scene, p.repo.Location(), p.comparison, p.mode, p.side, p.scope, p.fileOptions.Order()}), SelectionToken: path, CurrentPath: path, Loading: p.loadingSnapshot, Directory: p.directory != nil, TreeMode: p.mode == 1, Whole: p.fileOptions.Whole(), Flat: p.fileOptions.Flat(), Collapsed: p.treeCollapsed, PendingRestore: p.restoreUnfinished() || p.placePending(), Expanded: slices.Collect(p.openDirs.All())}
+	v := filetreeview.Values{NoRowHover: a.prefs.noListHover("files"), Scene: f.scene, Token: f.token, TargetKey: cmdkernel.Key([]any{f.scene, p.repo.Location(), p.comparison, p.mode, p.side, p.scope, p.fileOptions.Order()}), SelectionToken: path, CurrentPath: path, Loading: p.loadingSnapshot, Directory: p.directory != nil, TreeMode: p.mode == 1, Whole: p.fileOptions.Whole(), Flat: p.fileOptions.Flat(), Collapsed: p.treeCollapsed, PendingRestore: p.restoreUnfinished() || p.placePending(), Expanded: slices.Collect(p.openDirs.All())}
 	slices.Sort(v.Expanded)
 	placeholder := fmt.Sprintf(text("过滤 %d 个文件"), len(p.files))
 	if p.fileListPartial {
@@ -151,7 +152,7 @@ func (a *App) projectFileTree(c *ui.Context, s *session, p *page) fileTreeFrame 
 	// decorations immediately, even when the loaded paths did not change.
 	rowsKey := fileTreeRowsKey{
 		instance: p.commandInstance, generation: p.treeProjection, stats: p.fileStatsProjection,
-		count: len(p.roots), palette: preferenceKey([]any{c.Locale(), c.Theme().Dark, a.displayTheme()}),
+		count: len(p.roots), palette: cmdkernel.Key([]any{c.Locale(), c.Theme().Dark, a.displayTheme()}),
 		decorated: list.changes != nil, showStats: list.showStats,
 	}
 	cached := a.fileTreeRows

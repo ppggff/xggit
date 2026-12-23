@@ -12,6 +12,7 @@ import (
 	"reflect"
 	"slices"
 	"testing"
+	"xggit/internal/cmdkernel"
 	"xggit/internal/filelist"
 	"xggit/internal/gitread"
 )
@@ -74,10 +75,10 @@ func TestFileTreeColumnsFactsSaveFailureRetryAndSnapshotInstallation(t *testing.
 			t.Fatal("current saved layout lost")
 		}
 	}
-	beforeState, roots := preferenceKey(capturePage(p)), len(a.commands.order)
+	beforeState, roots := cmdkernel.Key(capturePage(p)), len(a.commands.order)
 	for _, args := range []uiCommandArgs{{ColumnWidths: []historyColumnWidth{{ID: "name", Width: "NaN"}}}, {ColumnOrder: []string{"name", "name"}}, {ColumnOrder: []string{"unknown"}}, {ColumnOrder: []string{"name"}, ProjectionToken: "stale"}} {
 		result := a.ExecuteUICommand(a.pageCommandRequest("files.columns", string(commandArguments(args))))
-		if result.Status != "rejected" || preferenceKey(capturePage(p)) != beforeState || len(a.commands.order) != roots {
+		if result.Status != "rejected" || cmdkernel.Key(capturePage(p)) != beforeState || len(a.commands.order) != roots {
 			t.Fatal("invalid columns changed model", result)
 		}
 	}

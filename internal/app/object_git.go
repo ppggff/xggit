@@ -7,6 +7,7 @@ import (
 	"strings"
 	"xggit/internal/address"
 	"xggit/internal/automation"
+	"xggit/internal/cmdkernel"
 	"xggit/internal/collaboration"
 	"xggit/internal/gitread"
 	"xggit/internal/sourceread"
@@ -105,7 +106,7 @@ func (p *objectGitPlan) read(ctx context.Context) (objectData, error) {
 		return nil, fmt.Errorf("mark requires a line range")
 	}
 	page := func(total int, key string) (int, int, error) {
-		return objectListPage(data, r, total, 30, preferenceKey([]any{p.repo.Source, p.target.String(), key}))
+		return objectListPage(data, r, total, 30, cmdkernel.Key([]any{p.repo.Source, p.target.String(), key}))
 	}
 	switch kind {
 	case "", "info":
@@ -140,7 +141,7 @@ func (p *objectGitPlan) read(ctx context.Context) (objectData, error) {
 			}
 			rows = append(rows, row)
 		}
-		i, j, e := page(len(rows), preferenceKey(rows))
+		i, j, e := page(len(rows), cmdkernel.Key(rows))
 		if e != nil {
 			return nil, e
 		}
@@ -185,7 +186,7 @@ func (p *objectGitPlan) read(ctx context.Context) (objectData, error) {
 		if e != nil {
 			return nil, e
 		}
-		i, j, e := page(idx.Len(), preferenceKey(q))
+		i, j, e := page(idx.Len(), cmdkernel.Key(q))
 		if e != nil {
 			return nil, e
 		}
@@ -399,7 +400,7 @@ func (p *objectGitPlan) read(ctx context.Context) (objectData, error) {
 			key := c.Old + c.New
 			if g.Scope != "" {
 				c.Old, c.New = t.Get("old"), t.Get("new")
-				key = preferenceKey([]any{repo.Head, files})
+				key = cmdkernel.Key([]any{repo.Head, files})
 			}
 			i, j, e := page(len(files), key)
 			if e != nil {
@@ -472,7 +473,7 @@ func (p *objectGitPlan) read(ctx context.Context) (objectData, error) {
 			src.Patch = strings.Join(part, "")
 			src.Truncated = next.Line < len(lines)
 			src.LineByteOffset, src.PartialLine = page.ByteOffset, next.ByteOffset > 0
-			digest := preferenceKey([]any{src.Head, collaboration.Hash(raw)})
+			digest := cmdkernel.Key([]any{src.Head, collaboration.Hash(raw)})
 			if err := p.publishTextPage(data, p.target, src, digest, input.LineOffset); err != nil {
 				return nil, err
 			}

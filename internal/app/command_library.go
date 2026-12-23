@@ -7,6 +7,7 @@ import (
 	"slices"
 	"sort"
 	"strings"
+	"xggit/internal/cmdkernel"
 	"xggit/internal/commandview"
 )
 
@@ -107,7 +108,7 @@ func (a *App) commandLibraryToken() string {
 	for id, draft := range a.commands.definitions.drafts {
 		drafts[id] = a.definitionDraftToken(draft)
 	}
-	return fmt.Sprintf("library:%s:%p:%d:%d:%d:%s:%s", a.commandRun(), a.commands.definitions.store, p.panelSession, p.revision, a.commands.definitions.revision, preferenceKey(drafts), preferenceKey(struct {
+	return fmt.Sprintf("library:%s:%p:%d:%d:%d:%s:%s", a.commandRun(), a.commands.definitions.store, p.panelSession, p.revision, a.commands.definitions.revision, cmdkernel.Key(drafts), cmdkernel.Key(struct {
 		Open                          bool
 		Query, Kind, Selected, Source string
 	}{p.open, p.query, commandLibraryKind(p.kind), p.selected, commandLibrarySource(p.source)}))
@@ -178,8 +179,8 @@ func (a *App) matchCommandLibrary(specs commandObservation, withTitles bool) (UI
 	v.SelectedMissing = !a.libraryKnows(v.Selected)
 	return v, titles
 }
-func libraryAux(v savedCommandLibrary) *commandKernelAuxiliary {
-	return &commandKernelAuxiliary{Panel: "command-library", Visible: v.Open, Key: preferenceKey(struct{ Query, Kind, Source string }{v.Query, v.Kind, v.Source}), Category: v.Kind, Selected: v.Selected}
+func libraryAux(v savedCommandLibrary) *cmdkernel.Auxiliary {
+	return &cmdkernel.Auxiliary{Panel: "command-library", Visible: v.Open, Key: cmdkernel.Key(struct{ Query, Kind, Source string }{v.Query, v.Kind, v.Source}), Category: v.Kind, Selected: v.Selected}
 }
 func (a *App) resolveCommandLibrary(id string, args uiCommandArgs) (*auxiliaryIntent, error) {
 	p := &a.commands.library
@@ -233,7 +234,7 @@ func (a *App) resolveCommandLibrary(id string, args uiCommandArgs) (*auxiliaryIn
 	if !before.Open && after.Open {
 		afterFact.Session++
 	}
-	return &auxiliaryIntent{kind: effect, before: commandKernelTarget{Auxiliary: beforeFact}, after: commandKernelTarget{Auxiliary: afterFact}, changed: !reflect.DeepEqual(before, after), validate: func() error {
+	return &auxiliaryIntent{kind: effect, before: cmdkernel.Target{Auxiliary: beforeFact}, after: cmdkernel.Target{Auxiliary: afterFact}, changed: !reflect.DeepEqual(before, after), validate: func() error {
 		if a.commands.definitions.store != store || a.commandLibraryToken() != token {
 			return fmt.Errorf("原命令库目标已变化")
 		}

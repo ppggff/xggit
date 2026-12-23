@@ -316,7 +316,7 @@ func TestSequenceLaterReadsRetainCapturedGitExecutor(t *testing.T) {
 		t.Fatal("later step used live changed Git configuration", result)
 	}
 	for _, step := range sequenceView(t, result).Steps {
-		if child := a.commands.executions[step.RequestID]; child != nil && child.kernel.onReceipt != nil {
+		if child := a.commands.executions[step.RequestID]; child != nil && child.kernel.OnReceipt != nil {
 			t.Fatal("terminal child retained sequence observer")
 		}
 	}

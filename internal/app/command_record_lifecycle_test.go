@@ -10,6 +10,7 @@ import (
 	"strings"
 	"testing"
 	"time"
+	"xggit/internal/cmdkernel"
 	"xggit/internal/diagnostic"
 	"xggit/internal/operation"
 )
@@ -59,7 +60,7 @@ func TestCommandRecordRealReadContinuationUsesOneKernelTerminal(t *testing.T) {
 		}
 	}
 	e := a.commands.executions[r.RequestID]
-	if e.recordObserver != nil || e.operationKind != "" || e.kernel.onTask != nil {
+	if e.recordObserver != nil || e.operationKind != "" || e.kernel.OnTask != nil {
 		t.Fatal("terminal retained record/business admission context")
 	}
 }
@@ -169,14 +170,14 @@ func TestCommandTaskSuccessAndUIChangeCannotInventReceipt(t *testing.T) {
 		t.Fatal(err)
 	}
 	a.beginCommandRecord(e, "open-panel", "operations.open", nil, UICommandRequest{Source: "test"}, 0)
-	task, err := e.kernel.beginTask("observed-read", e.kernel.guard, true)
+	task, err := e.kernel.BeginTask("observed-read", e.kernel.Guard, true)
 	if err != nil {
 		t.Fatal(err)
 	}
-	a.observeCommandTask(e, task.state.ID, "observed-read", "run", 1)
-	e.kernel.finishBody(nil)
+	a.observeCommandTask(e, task.State.ID, "observed-read", "run", 1)
+	e.kernel.FinishBody(nil)
 	p.draft = p.draft.WithText("unrelated UI state")
-	task.finish(nil)
+	task.Finish(nil)
 	record := retainedCommandRecord(t, a, e.result.ActionID)
 	if record.Status != "succeeded" || record.AfterApplied || record.Receipts.Summary().Count != 0 || len(record.Tasks) != 1 || record.Tasks[0].Result != "ok" || strings.Contains(string(record.After), p.draft.Text()) {
 		t.Fatal("task counter or UI snapshot became business application", record.Status, record.AfterApplied)
@@ -184,7 +185,7 @@ func TestCommandTaskSuccessAndUIChangeCannotInventReceipt(t *testing.T) {
 	// The low-level kernel still cannot observe an invalid parent context as success.
 	canceled, cancel := context.WithCancel(context.Background())
 	cancel()
-	if _, err := startCommandKernel(canceled, commandKernelStart{ExecutionID: "canceled", CommandID: "test"}); err == nil {
+	if _, err := cmdkernel.New(canceled, cmdkernel.Start{ExecutionID: "canceled", CommandID: "test"}); err == nil {
 		t.Fatal("canceled admission accepted")
 	}
 }

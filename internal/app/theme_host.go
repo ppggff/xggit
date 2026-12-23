@@ -5,13 +5,14 @@ import (
 	"fmt"
 	"github.com/egoist/mygo/ui"
 	"math"
+	"xggit/internal/cmdkernel"
 	"xggit/internal/themeui"
 	"xggit/internal/themeview"
 )
 
 func (a *App) consumeThemeReport(f themeFrame, report themeui.Report) error {
 	v := f.model.Values()
-	if a.closing || a.commandRun() != f.run || preferenceKey(a.prefs) != f.prefsKey || !a.themeEditor.Open || a.themeInputSession != f.inputSession || a.draftFormState("theme", "").Token != v.Token || a.themeEditorScroll.Version != v.Reading.Version {
+	if a.closing || a.commandRun() != f.run || cmdkernel.Key(a.prefs) != f.prefsKey || !a.themeEditor.Open || a.themeInputSession != f.inputSession || a.draftFormState("theme", "").Token != v.Token || a.themeEditorScroll.Version != v.Reading.Version {
 		return fmt.Errorf("主题编辑会话已变化")
 	}
 	for _, input := range report.Inputs {
@@ -126,7 +127,7 @@ func (a *App) consumeThemeReport(f themeFrame, report themeui.Report) error {
 			id = "theme.delete"
 			args["target"] = action.Value
 		case themeview.CancelJob:
-			if f.cancel == nil || action.Value != f.cancelIdentity || preferenceKey(a.jobCancelRequest(&a.chooseJob)) != f.cancelIdentity {
+			if f.cancel == nil || action.Value != f.cancelIdentity || cmdkernel.Key(a.jobCancelRequest(&a.chooseJob)) != f.cancelIdentity {
 				return fmt.Errorf("主题任务已变化")
 			}
 			result := a.ExecuteUICommand(*f.cancel)

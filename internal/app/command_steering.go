@@ -1,7 +1,7 @@
 package app
 
 func (a *App) prepareCommandSteering(e *uiCommandExecution, kind string, owner *session) {
-	if e == nil || e.kernel == nil || !e.kernel.running() || a.commands.active != e {
+	if e == nil || e.kernel == nil || !e.kernel.Running() || a.commands.active != e {
 		return
 	}
 	// Admission owns steering. Background continuations never reenter this
@@ -49,8 +49,8 @@ func (a *App) prepareCommandSteering(e *uiCommandExecution, kind string, owner *
 func (a *App) prepareCommandInvocation(e *uiCommandExecution, kind string, owner *session) {
 	e.operationKind = kind
 	e.domainOwner = owner
-	terminal := e.kernel.onTerminal
-	e.kernel.onTerminal = func() {
+	terminal := e.kernel.OnTerminal
+	e.kernel.OnTerminal = func() {
 		if terminal != nil {
 			terminal()
 		}

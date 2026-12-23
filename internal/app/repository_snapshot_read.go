@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 
+	"xggit/internal/cmdkernel"
 	"xggit/internal/historyread"
 	"xggit/internal/repocatalog"
 )
@@ -61,7 +62,7 @@ func (a *App) readRepositorySnapshot(location string) {
 	if v.sourceKey == "" && v.ref.SourceID != "" {
 		v.resources.err = fmt.Errorf("仓库来源不可用或已归档")
 	}
-	a.runTask(nil, nil, &a.openJob, location, "restore-repository", v.resources, discardCanceledRead, func(ctx context.Context) (func(), error) {
+	a.runTask(nil, nil, &a.openJob, location, "restore-repository", v.resources, cmdkernel.DiscardCanceledRead, func(ctx context.Context) (func(), error) {
 		prepared, err := historyread.Discover(ctx, v.location, v.expected)
 		if err != nil {
 			return nil, err

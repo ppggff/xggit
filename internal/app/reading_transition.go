@@ -3,20 +3,9 @@ package app
 import (
 	"fmt"
 
+	"xggit/internal/cmdkernel"
 	"xggit/internal/gitread"
 )
-
-// Page-owned reading state. Requests are transient; only a successful swap is
-// saved. These bounded scalar facts never contain file bodies or native views.
-type commandKernelReading struct {
-	Mode           string `json:"mode"`
-	Side           string `json:"side"`
-	Path           string `json:"path,omitempty"`
-	SourceRevision string `json:"sourceRevision,omitempty"`
-	SourcePath     string `json:"sourcePath,omitempty"`
-	PendingMode    string `json:"pendingMode,omitempty"`
-	PendingSide    string `json:"pendingSide,omitempty"`
-}
 
 type readingTransitionIntent struct {
 	comparison                              gitread.Comparison
@@ -50,8 +39,8 @@ func availableFileSides(p *page) []string {
 	}
 	return []string{}
 }
-func readingValue(p *page) commandKernelReading {
-	v := commandKernelReading{Mode: detailModeName(p.mode), Side: fileSideName(p.scope, p.side), Path: p.currentPath, SourceRevision: p.sourceRev, SourcePath: p.sourcePath}
+func readingValue(p *page) cmdkernel.Reading {
+	v := cmdkernel.Reading{Mode: detailModeName(p.mode), Side: fileSideName(p.scope, p.side), Path: p.currentPath, SourceRevision: p.sourceRev, SourcePath: p.sourcePath}
 	if p.detail.next.mode != nil {
 		v.PendingMode = detailModeName(*p.detail.next.mode)
 	}
@@ -102,12 +91,12 @@ func (v *readingTransitionIntent) clearPending(p *page) {
 		p.detail.next.side = nil
 	}
 }
-func (v *readingTransitionIntent) target() commandKernelReading {
-	return commandKernelReading{Mode: detailModeName(v.nextMode), Side: fileSideName(v.scope, v.nextSide), Path: v.path}
+func (v *readingTransitionIntent) target() cmdkernel.Reading {
+	return cmdkernel.Reading{Mode: detailModeName(v.nextMode), Side: fileSideName(v.scope, v.nextSide), Path: v.path}
 }
 func (a *App) applyReadingTransition(l *readLifecycleIntent) error {
 	v, p := l.reading, l.origin
-	if !v.matches(p) || !l.guard.matches(a.liveOpenPageGuard(l.owner, p)) {
+	if !v.matches(p) || !l.guard.Matches(a.liveOpenPageGuard(l.owner, p)) {
 		return fmt.Errorf("阅读目标已变化，请重新选择")
 	}
 	if v.mode == v.nextMode && v.side == v.nextSide {
@@ -120,7 +109,7 @@ func (a *App) applyReadingTransition(l *readLifecycleIntent) error {
 	} else {
 		after.PendingSide = fileSideName(v.scope, v.nextSide)
 	}
-	if !a.publishReadModel(a.commands.active, "reading.requested", commandKernelTarget{Reading: &before}, commandKernelTarget{Reading: &after}, func() {
+	if !a.publishReadModel(a.commands.active, "reading.requested", cmdkernel.Target{Reading: &before}, cmdkernel.Target{Reading: &after}, func() {
 		p.detailsHidden = false
 		next := detailTarget{selected: p.detail.next.selected, path: p.detail.next.path, side: &v.nextSide}
 		if l.id == "detail.mode" {

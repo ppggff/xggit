@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"fmt"
+	"xggit/internal/cmdkernel"
 	"xggit/internal/gitread"
 	"xggit/internal/searchread"
 	"xggit/internal/searchview"
@@ -12,7 +13,7 @@ type searchReadPlan struct {
 	owner             *session
 	page              *page
 	repo              *gitread.Repo
-	guard             commandKernelGuard
+	guard             cmdkernel.Guard
 	execution         *uiCommandExecution
 	task              *uiCommandTask
 	resources         taskResources
@@ -108,7 +109,7 @@ func (a *App) beginSearchRead(plan *searchReadPlan, parent *uiCommandTask) {
 	p.fileJob.stop()
 	p.searchReading.job.stop()
 	previous := p.historyJob.seq
-	a.runTask(plan.execution, parent, &p.historyJob, plan.repo.Location(), "search-code", plan.resources, discardCanceledRead, func(ctx context.Context) (func(), error) {
+	a.runTask(plan.execution, parent, &p.historyJob, plan.repo.Location(), "search-code", plan.resources, cmdkernel.DiscardCanceledRead, func(ctx context.Context) (func(), error) {
 		data, err := searchread.Read(ctx, plan.repo, plan.query)
 		result := searchReadResult{data: data, failure: err}
 		return func() {
@@ -131,7 +132,7 @@ func (a *App) searchReadCurrent(plan *searchReadPlan) bool {
 		return false
 	}
 	p := plan.page
-	return p.primary.owns(plan.generation) && plan.guard.matches(a.liveOpenPageGuard(plan.owner, p)) && sameReadRepository(p.repo, plan.repo) && p.kind == "search" && p.sourceRev == plan.query.Revision && p.historyJob.seq == plan.generation && a.commands.active == plan.execution && a.commands.activeTask == plan.task && a.taskBinding == plan.resources.binding
+	return p.primary.owns(plan.generation) && plan.guard.Matches(a.liveOpenPageGuard(plan.owner, p)) && sameReadRepository(p.repo, plan.repo) && p.kind == "search" && p.sourceRev == plan.query.Revision && p.historyJob.seq == plan.generation && a.commands.active == plan.execution && a.commands.activeTask == plan.task && a.taskBinding == plan.resources.binding
 }
 func discardSearchRead(plan *searchReadPlan) {
 	if plan != nil && plan.page != nil && plan.page.historyJob.seq == plan.generation {
@@ -181,9 +182,9 @@ func (a *App) publishCommandSearchResult(plan *searchReadPlan, result searchRead
 	after := before
 	before.Operation, after.Operation = e.result.CommandID, e.result.CommandID
 	after.Phase, after.Revision, after.Path = "body-"+status, plan.query.Revision, ""
-	body := commandKernelBody{Kind: "search", Status: status, Revision: plan.query.Revision, Count: count}
-	fact := commandKernelEffect{Kind: "page.body." + status, Before: commandKernelTarget{Owner: plan.task.kernel.guard.Owner, Lifecycle: &before}, After: commandKernelTarget{Owner: plan.task.kernel.guard.Owner, Lifecycle: &after, Body: &body}}
-	err := plan.task.kernel.commit(plan.task.kernel.guard, []commandKernelEffect{fact}, func() UIStateToken {
+	body := cmdkernel.Body{Kind: "search", Status: status, Revision: plan.query.Revision, Count: count}
+	fact := cmdkernel.Effect{Kind: "page.body." + status, Before: cmdkernel.Target{Owner: plan.task.kernel.Guard.Owner, Lifecycle: &before}, After: cmdkernel.Target{Owner: plan.task.kernel.Guard.Owner, Lifecycle: &after, Body: &body}}
+	err := plan.task.kernel.Commit(plan.task.kernel.Guard, []cmdkernel.Effect{fact}, func() cmdkernel.StateToken {
 		if result.failure == nil {
 			installSearchResult(plan, result)
 		}

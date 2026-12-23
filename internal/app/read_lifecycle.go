@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 
+	"xggit/internal/cmdkernel"
 	"xggit/internal/gitread"
 	"xggit/internal/repocatalog"
 	"xggit/internal/versionfiles"
@@ -33,12 +34,12 @@ type readLifecycleIntent struct {
 	referenceScope                      *referenceScopeIntent
 	reading                             *readingTransitionIntent
 	result                              *resultSelectionIntent
-	presentation                        *commandKernelPresentation
+	presentation                        *cmdkernel.Presentation
 	diff                                *diffReadingIntent
 	focusRequest                        *workspaceFocusIntent
 	load                                *historyLoadIntent
 	fold                                *historyFoldIntent
-	swap                                *commandKernelReadingConfiguration
+	swap                                *cmdkernel.ReadingConfiguration
 	inspected                           gitread.Commit
 	activate                            bool
 	fence                               readingFence
@@ -47,28 +48,10 @@ type readLifecycleIntent struct {
 	owner                               *session
 	origin                              *page
 	focus                               *page
-	guard                               commandKernelGuard
-	originGuard                         commandKernelGuard
+	guard                               cmdkernel.Guard
+	originGuard                         cmdkernel.Guard
 	binding                             *gitread.Binding
-	state                               commandKernelReadLifecycle
-}
-
-// A bounded publication summary, never a payload, saved command or Undo state.
-type commandKernelReadLifecycle struct {
-	Operation  string `json:"operation"`
-	Phase      string `json:"phase"`
-	Location   string `json:"location,omitempty"`
-	SourceID   string `json:"sourceId,omitempty"`
-	Repository string `json:"repository,omitempty"`
-	Worktree   string `json:"worktree,omitempty"`
-	PageID     string `json:"pageId,omitempty"`
-	PageKind   string `json:"pageKind,omitempty"`
-	Head       string `json:"head,omitempty"`
-	Revision   string `json:"revision,omitempty"`
-	Path       string `json:"path,omitempty"`
-	References int    `json:"referenceCount"`
-	Worktrees  int    `json:"worktreeCount"`
-	Stashes    int    `json:"stashCount"`
+	state                               cmdkernel.ReadLifecycle
 }
 
 func readLifecycleCommand(id string) bool {
@@ -266,7 +249,7 @@ func (a *App) resolveReadLifecycle(id string, args uiCommandArgs) (*readLifecycl
 			v.guard = a.historyOwnerGuard(s, p)
 		}
 		if id == "worktree.activate" || id == "navigation.back" || id == "navigation.forward" || v.record != nil && v.record.Worktree != p.repo.Path {
-			v.application, v.guard = true, commandKernelGuard{}
+			v.application, v.guard = true, cmdkernel.Guard{}
 		}
 		if id == "comment.locate" {
 			v.commentLocation, err = a.prepareCommentLocation(s, p, v.args.Target)
@@ -309,12 +292,12 @@ func (a *App) resolveReadLifecycle(id string, args uiCommandArgs) (*readLifecycl
 			return nil, err
 		}
 	}
-	v.state = commandKernelReadLifecycle{Operation: id, Phase: "requested", Location: v.location}
+	v.state = cmdkernel.ReadLifecycle{Operation: id, Phase: "requested", Location: v.location}
 	return v, nil
 }
 
 func (a *App) newReadLifecycleExecution(result UICommandResult, v *readLifecycleIntent) (*uiCommandExecution, error) {
-	target := commandKernelTarget{Owner: v.guard.Owner, Lifecycle: &v.state, Presentation: v.presentation}
+	target := cmdkernel.Target{Owner: v.guard.Owner, Lifecycle: &v.state, Presentation: v.presentation}
 	if v.artifact != nil {
 		target.Revision = v.artifact.comparison.New
 	}
@@ -359,12 +342,12 @@ func (a *App) newReadLifecycleExecution(result UICommandResult, v *readLifecycle
 	if v.referenceScope != nil {
 		target.Reference = v.referenceScope.target
 	}
-	k, err := startCommandKernel(context.Background(), commandKernelStart{ExecutionID: result.RequestID, CommandID: result.CommandID, Target: target, Guard: v.guard, Binding: v.binding})
+	k, err := cmdkernel.New(context.Background(), cmdkernel.Start{ExecutionID: result.RequestID, CommandID: result.CommandID, Target: target, Guard: v.guard, Binding: v.binding})
 	if err != nil {
 		return nil, err
 	}
 	e := &uiCommandExecution{result: result, kernel: k, lifecycle: v}
-	k.onTerminal = func() {
+	k.OnTerminal = func() {
 		if source := v.catalogSource; source != nil {
 			source.store, source.binding = nil, nil
 			source.before = repocatalog.Catalog{}
@@ -563,7 +546,7 @@ func (a *App) applyReadLifecycle(e *uiCommandExecution) error {
 // Each actual job is resolved again on the owner thread. Cached worktree pages
 // are intentionally excluded by commandJobRefs. Foreground selection is not an
 // ownership check: background reads can finish without taking focus.
-func (a *App) readLifecycleGuard(e *uiCommandExecution, j *job, generation uint64) commandKernelGuard {
+func (a *App) readLifecycleGuard(e *uiCommandExecution, j *job, generation uint64) cmdkernel.Guard {
 	v := e.lifecycle
 	if v != nil && v.catalogSource != nil {
 		source := v.catalogSource
@@ -624,7 +607,7 @@ func (a *App) readLifecycleGuard(e *uiCommandExecution, j *job, generation uint6
 	if ref.owner == nil && !v.application || ref.name == "recent-page" {
 		ref.owner, ref.page = v.owner, v.origin
 	}
-	g := commandKernelGuard{Requests: []commandKernelRequestFence{{Lane: "lifecycle-job", Generation: generation}}}
+	g := cmdkernel.Guard{Requests: []cmdkernel.RequestFence{{Lane: "lifecycle-job", Generation: generation}}}
 	if ref.owner != nil {
 		s, p := ref.owner, ref.page
 		if p == nil {
@@ -638,7 +621,7 @@ func (a *App) readLifecycleGuard(e *uiCommandExecution, j *job, generation uint6
 			return invalidLifecycleGuard()
 		}
 		if ref.page == nil {
-			live.Owner = commandKernelOwner{RepoIdentity: s.repo.Identity(), Worktree: s.repo.Path}
+			live.Owner = cmdkernel.Owner{RepoIdentity: s.repo.Identity(), Worktree: s.repo.Path}
 			live.PageIncarnation = 0
 			if source, ok := a.catalogLookup(s.repo.Location()); ok {
 				live.Owner.SourceID = source.SourceID
@@ -658,9 +641,9 @@ func (a *App) readLifecycleGuard(e *uiCommandExecution, j *job, generation uint6
 		} else {
 			// This is an application publication into a discovered source, not
 			// permission to rebind a known-source kernel task to another source.
-			g.Requests = append(g.Requests, commandKernelRequestFence{Lane: "source:" + fmt.Sprint(live.Owner.SourceID, live.Owner.RepoIdentity, live.Owner.Worktree), Generation: live.SourceEpoch})
+			g.Requests = append(g.Requests, cmdkernel.RequestFence{Lane: "source:" + fmt.Sprint(live.Owner.SourceID, live.Owner.RepoIdentity, live.Owner.Worktree), Generation: live.SourceEpoch})
 			if ref.page != nil {
-				g.Requests = append(g.Requests, commandKernelRequestFence{Lane: "page:" + live.Owner.PageID, Generation: live.PageIncarnation})
+				g.Requests = append(g.Requests, cmdkernel.RequestFence{Lane: "page:" + live.Owner.PageID, Generation: live.PageIncarnation})
 			}
 		}
 		if ref.page != nil {
@@ -671,28 +654,28 @@ func (a *App) readLifecycleGuard(e *uiCommandExecution, j *job, generation uint6
 			if ref.name == "history" && j.operation == "load-history" && hasHistory(p) {
 				target = "history-target:" + p.kind + ":" + p.query.Path
 			}
-			g.Requests = append(g.Requests, commandKernelRequestFence{Lane: target})
+			g.Requests = append(g.Requests, cmdkernel.RequestFence{Lane: target})
 			if ref.name != "history" {
-				g.Requests = append(g.Requests, commandKernelRequestFence{Lane: fmt.Sprint("content:", p.currentPath, p.comparison, p.mode, p.side, p.parent)})
+				g.Requests = append(g.Requests, cmdkernel.RequestFence{Lane: fmt.Sprint("content:", p.currentPath, p.comparison, p.mode, p.side, p.parent)})
 			}
 		}
 	}
 	if v.catalogActivation != nil && v.catalogActivation.page != nil && ref.page != nil {
 		p := v.catalogActivation.page
-		g.Requests = append(g.Requests, commandKernelRequestFence{Lane: "catalog-reading-choice", Generation: p.selected.revision}, commandKernelRequestFence{Lane: "catalog-reading-query:" + preferenceKey(p.query)})
+		g.Requests = append(g.Requests, cmdkernel.RequestFence{Lane: "catalog-reading-choice", Generation: p.selected.revision}, cmdkernel.RequestFence{Lane: "catalog-reading-query:" + cmdkernel.Key(p.query)})
 	}
 	if v.catalogReload != nil && ref.page != nil {
 		p := ref.page
-		g.Requests = append(g.Requests, commandKernelRequestFence{Lane: "catalog-reload-choice", Generation: p.selected.revision}, commandKernelRequestFence{Lane: "catalog-reload-query:" + preferenceKey(p.query)})
+		g.Requests = append(g.Requests, cmdkernel.RequestFence{Lane: "catalog-reload-choice", Generation: p.selected.revision}, cmdkernel.RequestFence{Lane: "catalog-reload-query:" + cmdkernel.Key(p.query)})
 	}
 	return g
 }
 
-func invalidLifecycleGuard() commandKernelGuard {
-	return commandKernelGuard{Owner: commandKernelOwner{PageID: "unavailable"}}
+func invalidLifecycleGuard() cmdkernel.Guard {
+	return cmdkernel.Guard{Owner: cmdkernel.Owner{PageID: "unavailable"}}
 }
 
-func (a *App) liveOpenPageGuard(s *session, p *page) commandKernelGuard {
+func (a *App) liveOpenPageGuard(s *session, p *page) cmdkernel.Guard {
 	for _, candidate := range a.sessions.All() {
 		if candidate == s {
 			for _, q := range s.pages.All() {
@@ -702,11 +685,11 @@ func (a *App) liveOpenPageGuard(s *session, p *page) commandKernelGuard {
 			}
 		}
 	}
-	return commandKernelGuard{}
+	return cmdkernel.Guard{}
 }
 
-func (a *App) lifecycleValue(s *session, p *page, r *gitread.Repo, phase string) commandKernelReadLifecycle {
-	v := commandKernelReadLifecycle{Phase: phase}
+func (a *App) lifecycleValue(s *session, p *page, r *gitread.Repo, phase string) cmdkernel.ReadLifecycle {
+	v := cmdkernel.ReadLifecycle{Phase: phase}
 	if r != nil {
 		v.Location, v.Repository, v.Worktree, v.Head = r.Location(), r.Identity(), r.Path, r.Head
 		if ref, ok := a.catalogLookup(r.Location()); ok {
@@ -738,16 +721,16 @@ func (a *App) lifecycleValue(s *session, p *page, r *gitread.Repo, phase string)
 
 // Only the model swap belongs in apply. Callers prepare values and keep disk
 // writes, cancellation and required follow-on registration outside the commit.
-func (a *App) publishReadLifecycle(e *uiCommandExecution, kind string, before, after commandKernelReadLifecycle, apply func(), config ...commandKernelReadingConfiguration) bool {
-	b := commandKernelTarget{Lifecycle: &before}
-	z := commandKernelTarget{Lifecycle: &after}
+func (a *App) publishReadLifecycle(e *uiCommandExecution, kind string, before, after cmdkernel.ReadLifecycle, apply func(), config ...cmdkernel.ReadingConfiguration) bool {
+	b := cmdkernel.Target{Lifecycle: &before}
+	z := cmdkernel.Target{Lifecycle: &after}
 	if len(config) == 2 {
 		b.Configuration, z.Configuration = &config[0], &config[1]
 	}
 	return a.publishReadModel(e, kind, b, z, apply)
 }
 
-func (a *App) publishReadModel(e *uiCommandExecution, kind string, b, z commandKernelTarget, apply func()) bool {
+func (a *App) publishReadModel(e *uiCommandExecution, kind string, b, z cmdkernel.Target, apply func()) bool {
 	if e == nil || e.kernel == nil || e.lifecycle == nil && e.undo == nil || a.commands.active != e || !a.taskOwnerAllowed(e, a.commands.activeTask) {
 		a.error = "阅读发布缺少原执行合同"
 		if e != nil && e.kernel != nil {
@@ -755,13 +738,13 @@ func (a *App) publishReadModel(e *uiCommandExecution, kind string, b, z commandK
 		}
 		return false
 	}
-	g := e.kernel.guard
+	g := e.kernel.Guard
 	if e.lifecycle != nil {
 		g = e.lifecycle.guard
 	}
 	task := a.commands.activeTask
 	if task != nil {
-		g = task.kernel.guard
+		g = task.kernel.Guard
 	}
 	b.Owner, z.Owner = g.Owner, g.Owner
 	if b.Lifecycle != nil {
@@ -770,7 +753,7 @@ func (a *App) publishReadModel(e *uiCommandExecution, kind string, b, z commandK
 	if z.Lifecycle != nil {
 		z.Lifecycle.Operation = e.result.CommandID
 	}
-	commit := func() UIStateToken {
+	commit := func() cmdkernel.StateToken {
 		apply()
 		if z.Lifecycle != nil && e.lifecycle != nil {
 			e.lifecycle.state = *z.Lifecycle
@@ -779,9 +762,9 @@ func (a *App) publishReadModel(e *uiCommandExecution, kind string, b, z commandK
 	}
 	var err error
 	if task != nil {
-		err = task.kernel.commit(g, []commandKernelEffect{{Kind: kind, Before: b, After: z}}, commit)
+		err = task.kernel.Commit(g, []cmdkernel.Effect{{Kind: kind, Before: b, After: z}}, commit)
 	} else {
-		err = e.kernel.commit(g, []commandKernelEffect{{Kind: kind, Before: b, After: z}}, commit)
+		err = e.kernel.Commit(g, []cmdkernel.Effect{{Kind: kind, Before: b, After: z}}, commit)
 	}
 	if err != nil {
 		e.fail("publication_failed", err.Error())
@@ -794,7 +777,7 @@ func (a *App) activateLifecyclePage(s *session, p *page) {
 	origin := s.current()
 	plan, err := a.preparePageOpen(s, origin, pageOpenPlan{destination: p, activate: true})
 	if err != nil {
-		if e := a.commands.active; e != nil && e.kernel != nil && e.kernel.result.Error == nil {
+		if e := a.commands.active; e != nil && e.kernel != nil && e.kernel.Result.Error == nil {
 			e.fail("invalid_target", err.Error())
 		}
 		return

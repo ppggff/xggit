@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"xggit/internal/cmdkernel"
 	"xggit/internal/collaboration"
 )
 
@@ -351,7 +352,7 @@ func TestCollaborationWorkingReadRetainsFrozenDraft(t *testing.T) {
 				} else if outcome == "canceled" {
 					p.fileJob.stop()
 				} else {
-					a.completeTask(&p.fileJob, p.fileJob.seq, nil, fmt.Errorf("injected Git read failure"), discardCanceledRead)
+					a.completeTask(&p.fileJob, p.fileJob.seq, nil, fmt.Errorf("injected Git read failure"), cmdkernel.DiscardCanceledRead)
 				}
 				tt.Frame()
 				if c, ok := a.captureCollaborationInput(a.current(), p); !ok || !c.Composing {

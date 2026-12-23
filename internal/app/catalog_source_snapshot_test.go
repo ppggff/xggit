@@ -7,6 +7,7 @@ import (
 	"reflect"
 	"testing"
 
+	"xggit/internal/cmdkernel"
 	"xggit/internal/gitread"
 	"xggit/internal/historyread"
 )
@@ -29,7 +30,7 @@ func TestCatalogSourceReadingWorktreeChoiceKeepsOtherPagesRawAndInversePayloads(
 	if err != nil {
 		t.Fatal(err)
 	}
-	before := preferenceKey(saved)
+	before := cmdkernel.Key(saved)
 	v, err := prepareCatalogSourceReading(saved, &newRepo)
 	if err != nil {
 		t.Fatal(err)
@@ -38,7 +39,7 @@ func TestCatalogSourceReadingWorktreeChoiceKeepsOtherPagesRawAndInversePayloads(
 		t.Fatal("worktree source plan discarded or mixed existing reading/inverse state")
 	}
 	v.WorkPages[0].Inputs.Text = "mutate detached result"
-	if preferenceKey(saved) != before || p.draft.Text() != "latest original main input" {
+	if cmdkernel.Key(saved) != before || p.draft.Text() != "latest original main input" {
 		t.Fatal("prepared source snapshot borrowed original nested state")
 	}
 }
@@ -95,12 +96,12 @@ func TestCatalogSourceInstallationProposalKeepsLiveIdentityOrSeparateSourceReadi
 			if err != nil {
 				t.Fatal(err)
 			}
-			before := preferenceKey(a.catalog.store.Snapshot())
+			before := cmdkernel.Key(a.catalog.store.Snapshot())
 			plan, err := a.prepareCatalogSourceInstallation(v, prepared, next, ref)
 			if err != nil {
 				t.Fatal(err)
 			}
-			if a.current() != s || s.current() != p || s.repo != oldRepo || p.draft.Text() != "source proposal raw must survive" || preferenceKey(a.catalog.store.Snapshot()) != before || plan.state.Sessions[0].SourceID != ref.SourceID {
+			if a.current() != s || s.current() != p || s.repo != oldRepo || p.draft.Text() != "source proposal raw must survive" || cmdkernel.Key(a.catalog.store.Snapshot()) != before || plan.state.Sessions[0].SourceID != ref.SourceID {
 				t.Fatal("proposal published or mixed source identity")
 			}
 			if kind == "different-source" {

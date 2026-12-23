@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"xggit/internal/cmdkernel"
 	"xggit/internal/workspacenav"
 )
 
@@ -41,7 +42,7 @@ func TestForwardInversePayloadMissingPublicationContractFailsClosed(t *testing.T
 				args = uiCommandArgs{Path: "other.txt"}
 			}
 			before, oldQuery, pages := saveUndo(s.undo.past), cloneUIQuery(p.query), s.pages.Len()
-			stars, applied := preferenceKey(a.prefs.Stars), p.appliedFilter
+			stars, applied := cmdkernel.Key(a.prefs.Stars), p.appliedFilter
 			i := builtinCommandRegistry.byID[id]
 			d := builtinCommandRegistry.definitions[i]
 			defer func() { builtinCommandRegistry.definitions[i] = d }()
@@ -58,7 +59,7 @@ func TestForwardInversePayloadMissingPublicationContractFailsClosed(t *testing.T
 				return prepared, nil
 			}
 			r := wait(a.ExecuteUICommand(a.pageExportRequest(id, args)))
-			if r.Status != "failed" || r.Error == nil || len(presentationFacts(r, "favorite.applied")) != 0 || len(presentationFacts(r, "page.closed")) != 0 || len(presentationFacts(r, "page.body.ready")) != 0 || !reflect.DeepEqual(before, saveUndo(s.undo.past)) || s.pages.Len() != pages || !reflect.DeepEqual(oldQuery, p.query) || p.appliedFilter != applied || preferenceKey(a.prefs.Stars) != stars || a.resume.store.HasPairedSnapshot() {
+			if r.Status != "failed" || r.Error == nil || len(presentationFacts(r, "favorite.applied")) != 0 || len(presentationFacts(r, "page.closed")) != 0 || len(presentationFacts(r, "page.body.ready")) != 0 || !reflect.DeepEqual(before, saveUndo(s.undo.past)) || s.pages.Len() != pages || !reflect.DeepEqual(oldQuery, p.query) || p.appliedFilter != applied || cmdkernel.Key(a.prefs.Stars) != stars || a.resume.store.HasPairedSnapshot() {
 				t.Fatal("missing receipt contract published business state or inverse", r.Status, r.Error)
 			}
 		})
@@ -98,7 +99,7 @@ func makeLinkedUndo(t *testing.T, kind string) (*App, *session, *page, func(UICo
 	}
 	return a, s, p, wait, r
 }
-func assertUndoLink(t *testing.T, ref *undoReceiptReference, r UICommandResult, kind string, c undoCommand) {
+func assertUndoLink(t *testing.T, ref *cmdkernel.UndoReceiptReference, r UICommandResult, kind string, c undoCommand) {
 	t.Helper()
 	if ref == nil || ref.ExecutionID != r.RequestID || ref.CommandID != r.CommandID || ref.OperationID != r.ActionID || ref.Effect != kind || ref.PayloadKey != undoPayloadKey(c) {
 		t.Fatal("bad receipt association", ref, r.CommandID)
@@ -163,7 +164,7 @@ func TestUndoReceiptReplayAndRestartKeepOriginAndLatest(t *testing.T) {
 				t.Fatal("undo replaced original provenance")
 			}
 			assertUndoLink(t, c.latest, r, "undo.applied", c)
-			var fact *commandKernelUndo
+			var fact *cmdkernel.Undo
 			for _, receipt := range r.Receipts {
 				for _, effect := range receipt.Effects {
 					if effect.Kind == "undo.applied" {
@@ -367,7 +368,7 @@ func TestUndoReceiptInvalidLinksPreserveOriginalPayload(t *testing.T) {
 			case "effect":
 				saved.Origin.Effect = "file.selected"
 			case "latest":
-				saved.Latest = cloneUndoReference(saved.Origin)
+				saved.Latest = cmdkernel.CloneUndoReference(saved.Origin)
 				saved.Latest.CommandID = "history.redo"
 				saved.Latest.Effect = "undo.applied"
 			}

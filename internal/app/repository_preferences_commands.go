@@ -2,57 +2,28 @@ package app
 
 import (
 	"context"
-	"encoding/hex"
+
 	"fmt"
 	"maps"
 	"reflect"
 	"slices"
 	"strings"
 
+	"xggit/internal/cmdkernel"
 	"xggit/internal/operation"
 	"xggit/internal/workspacenav"
 )
 
-// Scalar facts describe applied preferences, never full search queries, lists,
-// session snapshots or executable Undo data.
-type commandKernelFavorite struct {
-	Kind    string `json:"kind"`
-	Target  string `json:"target"`
-	Path    string `json:"path,omitempty"`
-	Present bool   `json:"present"`
-	Index   int    `json:"index"`
-	Count   int    `json:"count"`
-	Key     string `json:"key"`
-}
-type commandKernelSearchRecord struct {
-	ID      string `json:"id,omitempty"`
-	Present bool   `json:"present"`
-	Starred bool   `json:"starred"`
-	Count   int    `json:"count"`
-	Key     string `json:"key"`
-}
-type commandKernelSidebar struct {
-	Sort         string `json:"sort"`
-	Mode         string `json:"mode"`
-	FilterKey    string `json:"filterKey"`
-	FilterBytes  int    `json:"filterBytes"`
-	Group        string `json:"group,omitempty"`
-	Order        string `json:"order,omitempty"`
-	Override     bool   `json:"override"`
-	FoldersFirst bool   `json:"foldersFirst"`
-	StarredFirst bool   `json:"starredFirst"`
-	Key          string `json:"key"`
-}
 type repositoryPreferenceIntent struct {
 	page   *page
 	id     string
 	args   uiCommandArgs
 	owner  *session
-	guard  commandKernelGuard
-	target commandKernelTarget
+	guard  cmdkernel.Guard
+	target cmdkernel.Target
 }
 type repositoryPreferencePlan struct {
-	before, after commandKernelTarget
+	before, after cmdkernel.Target
 	kind          string
 	stored        *prefs
 	swap          func()
@@ -64,25 +35,21 @@ type repositoryPreferencePlan struct {
 func repositoryPreferenceCommand(id string) bool {
 	return id == "favorite.set" || id == "favorite.move" || id == "search.record.manage" || id == "sidebar.configure"
 }
-func preferenceKey(v any) string {
-	sum := uiStateFingerprint(v)
-	return hex.EncodeToString(sum[:])
-}
-func (a *App) repositoryPreferenceGuard(s *session) commandKernelGuard {
+func (a *App) repositoryPreferenceGuard(s *session) cmdkernel.Guard {
 	if s.commandEpoch == 0 {
 		s.commandEpoch = historyCommandIdentity.Add(1)
 	}
-	owner := commandKernelOwner{RepoIdentity: s.repo.Identity(), Worktree: s.repo.Path}
+	owner := cmdkernel.Owner{RepoIdentity: s.repo.Identity(), Worktree: s.repo.Path}
 	if ref, ok := a.catalogRefForSession(s); ok {
 		owner.SourceID = ref.SourceID
 	}
-	return commandKernelGuard{Owner: owner, SourceEpoch: s.commandEpoch}
+	return cmdkernel.Guard{Owner: owner, SourceEpoch: s.commandEpoch}
 }
-func (a *App) liveRepositoryPreferenceGuard(s *session) commandKernelGuard {
+func (a *App) liveRepositoryPreferenceGuard(s *session) cmdkernel.Guard {
 	if s != nil && a.sessions.Contains(s) {
 		return a.repositoryPreferenceGuard(s)
 	}
-	return commandKernelGuard{}
+	return cmdkernel.Guard{}
 }
 func (a *App) resolveRepositoryPreference(id string, args uiCommandArgs) (*repositoryPreferenceIntent, error) {
 	if a.closing {
@@ -130,20 +97,20 @@ func (a *App) resolveRepositoryPreference(id string, args uiCommandArgs) (*repos
 	return v, nil
 }
 func (a *App) newRepositoryPreferenceExecution(result UICommandResult, v *repositoryPreferenceIntent) (*uiCommandExecution, error) {
-	k, err := startCommandKernel(context.Background(), commandKernelStart{ExecutionID: result.RequestID, CommandID: result.CommandID, Guard: v.guard, Target: v.target})
+	k, err := cmdkernel.New(context.Background(), cmdkernel.Start{ExecutionID: result.RequestID, CommandID: result.CommandID, Guard: v.guard, Target: v.target})
 	if err != nil {
 		return nil, err
 	}
 	e := &uiCommandExecution{result: result, kernel: k, preferences: v}
-	k.onTerminal = func() { v.owner = nil; v.args = uiCommandArgs{}; v.target = commandKernelTarget{} }
+	k.OnTerminal = func() { v.owner = nil; v.args = uiCommandArgs{}; v.target = cmdkernel.Target{} }
 	return e, nil
 }
-func favoriteSummary(xs []Bookmark, b Bookmark) *commandKernelFavorite {
+func favoriteSummary(xs []Bookmark, b Bookmark) *cmdkernel.Favorite {
 	i := bookmarkIndex(xs, b)
-	return &commandKernelFavorite{Kind: b.Kind, Target: b.Target, Path: b.Path, Present: i >= 0, Index: i, Count: len(xs), Key: preferenceKey(xs)}
+	return &cmdkernel.Favorite{Kind: b.Kind, Target: b.Target, Path: b.Path, Present: i >= 0, Index: i, Count: len(xs), Key: cmdkernel.Key(xs)}
 }
-func searchRecordSummary(xs []searchRecord, id string) *commandKernelSearchRecord {
-	v := &commandKernelSearchRecord{ID: id, Count: len(xs), Key: preferenceKey(xs)}
+func searchRecordSummary(xs []searchRecord, id string) *cmdkernel.SearchRecord {
+	v := &cmdkernel.SearchRecord{ID: id, Count: len(xs), Key: cmdkernel.Key(xs)}
 	for _, r := range xs {
 		if r.ID == id {
 			v.Present, v.Starred = true, r.Starred
@@ -189,14 +156,14 @@ func sidebarOrderID(order string) string {
 	}
 	return ""
 }
-func sidebarSummary(s *session, group string) *commandKernelSidebar {
-	v := &commandKernelSidebar{Sort: sidebarSortID(s.current().sidebar.Sort()), Order: sidebarBaseOrder(s.current().sidebar.Sort()), FoldersFirst: sidebarFoldersFirst(s.current().sidebar.Sort()), Mode: sidebarModeID(s), FilterBytes: len(s.current().sidebar.Filter()), FilterKey: preferenceKey(s.current().sidebar.Filter()), Group: sidebarGroupID(group)}
+func sidebarSummary(s *session, group string) *cmdkernel.Sidebar {
+	v := &cmdkernel.Sidebar{Sort: sidebarSortID(s.current().sidebar.Sort()), Order: sidebarBaseOrder(s.current().sidebar.Sort()), FoldersFirst: sidebarFoldersFirst(s.current().sidebar.Sort()), Mode: sidebarModeID(s), FilterBytes: len(s.current().sidebar.Filter()), FilterKey: cmdkernel.Key(s.current().sidebar.Filter()), Group: sidebarGroupID(group)}
 	if group != "" {
 		o := groupOrder(s, group)
 		_, v.Override = s.current().sidebar.Order(group)
 		v.Order, v.FoldersFirst, v.StarredFirst = sidebarOrderID(o.Order), o.FoldersFirst, o.StarredFirst
 	}
-	v.Key = preferenceKey(struct {
+	v.Key = cmdkernel.Key(struct {
 		Filter, Sort, Mode string
 		Groups             map[string]sidebarOrder
 		Filtered           map[string]bool
@@ -417,7 +384,7 @@ func (a *App) applyRepositoryPreference(e *uiCommandExecution) error {
 	if v.page != nil {
 		live = a.liveOpenPageGuard(v.owner, v.page)
 	}
-	if !v.guard.matches(live) {
+	if !v.guard.Matches(live) {
 		return fmt.Errorf("仓库目标已变化，请重新选择")
 	}
 	// Undo cleanup may have restored its prior state. Transform that actual
@@ -432,7 +399,7 @@ func (a *App) applyRepositoryPreference(e *uiCommandExecution) error {
 	if p.undo != nil && e.undoProjection == nil {
 		return fmt.Errorf("缺少原收藏撤销发布合同")
 	}
-	if err = e.kernel.requireEffects(p.kind); err != nil {
+	if err = e.kernel.RequireEffects(p.kind); err != nil {
 		return err
 	}
 	if p.stored != nil {
@@ -445,7 +412,7 @@ func (a *App) applyRepositoryPreference(e *uiCommandExecution) error {
 			return fmt.Errorf("保存设置失败：%w", err)
 		}
 	}
-	err = e.kernel.commit(live, []commandKernelEffect{{Kind: p.kind, Before: p.before, After: p.after}}, func() UIStateToken {
+	err = e.kernel.Commit(live, []cmdkernel.Effect{{Kind: p.kind, Before: p.before, After: p.after}}, func() cmdkernel.StateToken {
 		p.swap()
 		if p.undo != nil {
 			e.stageUndo(v.owner, *p.undo)

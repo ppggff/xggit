@@ -3,6 +3,7 @@ package app
 import (
 	"fmt"
 	"maps"
+	"xggit/internal/cmdkernel"
 	"xggit/internal/gitread"
 )
 
@@ -15,14 +16,9 @@ type sshOpenCompletion struct {
 	dialogSession, generation               uint64
 	owner                                   *session
 	page                                    *page
-	guard                                   commandKernelGuard
+	guard                                   cmdkernel.Guard
 	saving, persisted, closed               bool
 	through                                 int
-}
-type commandKernelSSHConnection struct {
-	Endpoint string `json:"endpoint"`
-	Key      string `json:"key"`
-	Exists   bool   `json:"exists"`
 }
 
 func cleanSSHConnection(cfg gitread.SSHConfig) gitread.SSHConfig {
@@ -34,8 +30,8 @@ func (a *App) prepareSSHOpenCompletion(e *uiCommandExecution, location string, c
 	}
 	v := &sshOpenCompletion{requestedLocation: location, cfg: cleanSSHConnection(cfg), dialog: dialog, dialogSession: dialogSession}
 	e.lifecycle.sshOpen = v
-	prior := e.kernel.onTerminal
-	e.kernel.onTerminal = func() {
+	prior := e.kernel.OnTerminal
+	e.kernel.OnTerminal = func() {
 		if prior != nil {
 			prior()
 		}
@@ -47,24 +43,24 @@ func (a *App) prepareSSHOpenCompletion(e *uiCommandExecution, location string, c
 	}
 	return v
 }
-func sshConnectionFact(values map[string]gitread.SSHConfig, id string) commandKernelSSHConnection {
+func sshConnectionFact(values map[string]gitread.SSHConfig, id string) cmdkernel.SSHConnection {
 	cfg, exists := values[id]
 	key := ""
 	if exists {
-		key = preferenceKey(cleanSSHConnection(cfg))
+		key = cmdkernel.Key(cleanSSHConnection(cfg))
 	}
-	return commandKernelSSHConnection{Endpoint: id, Key: key, Exists: exists}
+	return cmdkernel.SSHConnection{Endpoint: id, Key: key, Exists: exists}
 }
 func (a *App) coordinateSSHOpenCompletion(e *uiCommandExecution) {
-	if e.lifecycle == nil || e.lifecycle.sshOpen == nil || e.kernel.result.Error != nil {
+	if e.lifecycle == nil || e.lifecycle.sshOpen == nil || e.kernel.Result.Error != nil {
 		return
 	}
 	v := e.lifecycle.sshOpen
 	if v.saving || v.repository == "" || a.openJob.seq != v.generation || a.openJob.location != v.requestedLocation {
 		return
 	}
-	for v.through < len(e.kernel.result.Receipts) {
-		receipt := e.kernel.result.Receipts[v.through]
+	for v.through < len(e.kernel.Result.Receipts) {
+		receipt := e.kernel.Result.Receipts[v.through]
 		v.through++
 		for _, effect := range receipt.Effects {
 			if v.owner != nil || effect.After.Lifecycle == nil || effect.After.Lifecycle.Repository != v.repository || effect.After.Lifecycle.Location != v.location || effect.Kind != "repository.installed" && effect.Kind != "repository.activated" && effect.Kind != "repository.worktree.applied" {
@@ -83,7 +79,7 @@ func (a *App) coordinateSSHOpenCompletion(e *uiCommandExecution) {
 			}
 		}
 	}
-	if v.owner == nil || v.page == nil || !v.guard.matches(a.liveHistoryGuard(&historySelectionIntent{owner: v.owner, page: v.page})) {
+	if v.owner == nil || v.page == nil || !v.guard.Matches(a.liveHistoryGuard(&historySelectionIntent{owner: v.owner, page: v.page})) {
 		return
 	}
 	if !v.persisted {
@@ -102,7 +98,7 @@ func (a *App) coordinateSSHOpenCompletion(e *uiCommandExecution) {
 				e.fail("settings_save_failed", fmt.Sprintf("保存 SSH 连接失败：%v", err))
 				return
 			}
-			if err := e.kernel.commitGuard(commandKernelGuard{}, commandKernelGuard{}, []commandKernelEffect{{Kind: "ssh.connection.saved", Before: commandKernelTarget{SSHConnection: &before}, After: commandKernelTarget{SSHConnection: &after}}}, func() UIStateToken { a.prefs = candidate; return a.uiStateToken() }); err != nil {
+			if err := e.kernel.CommitGuard(cmdkernel.Guard{}, cmdkernel.Guard{}, []cmdkernel.Effect{{Kind: "ssh.connection.saved", Before: cmdkernel.Target{SSHConnection: &before}, After: cmdkernel.Target{SSHConnection: &after}}}, func() cmdkernel.StateToken { a.prefs = candidate; return a.uiStateToken() }); err != nil {
 				v.saving = false
 				e.fail("publication_failed", err.Error())
 				return

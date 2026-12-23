@@ -3,6 +3,7 @@ package app
 import (
 	"fmt"
 	"slices"
+	"xggit/internal/cmdkernel"
 	"xggit/internal/gitread"
 	"xggit/internal/historyread"
 )
@@ -12,14 +13,6 @@ type historyInputIntent struct {
 	draft, next   historyread.Draft
 	applied       string
 	request       gitread.Query
-}
-
-// A bounded fact identifies the exact accepted inputs, never a successful read.
-type commandKernelHistoryInputs struct {
-	Key     string `json:"key"`
-	Kind    string `json:"kind"`
-	Filters int    `json:"filterCount"`
-	Regexp  bool   `json:"regexp"`
 }
 
 func historyInputSnapshot(p *page) historyread.Inputs {
@@ -38,8 +31,8 @@ func (a *App) readHistoryQuery(s *session, p *page, q gitread.Query) {
 	q.Skip, q.Limit = 0, a.historyBatchSize()
 	a.historyMode(s, p, false, a.prefs.HistoryBatch == 0, q)
 }
-func historyInputFact(v historyread.Inputs) *commandKernelHistoryInputs {
-	return &commandKernelHistoryInputs{Key: preferenceKey(v), Kind: v.Kind, Filters: len(v.Filters), Regexp: v.Regexp}
+func historyInputFact(v historyread.Inputs) *cmdkernel.HistoryInputs {
+	return &cmdkernel.HistoryInputs{Key: cmdkernel.Key(v), Kind: v.Kind, Filters: len(v.Filters), Regexp: v.Regexp}
 }
 func prepareHistoryInputs(id string, args uiCommandArgs, p *page) (*historyInputIntent, error) {
 	change := historyread.InputChange{File: p.kind == "file"}
@@ -99,7 +92,7 @@ func prepareHistoryInputs(id string, args uiCommandArgs, p *page) (*historyInput
 	}
 	request.Path, request.Since, request.Until = after.Path, after.Since, after.Until
 	request.Filters = slices.Clone(after.Filters)
-	intent := &historyInputIntent{before: before, draft: p.draft, applied: preferenceKey(p.query)}
+	intent := &historyInputIntent{before: before, draft: p.draft, applied: cmdkernel.Key(p.query)}
 	if id == "history.filter.add" {
 		intent.after, intent.next, intent.request = after, p.draft.WithFilter(after.Draft), request
 		return intent, nil
@@ -121,13 +114,13 @@ func (a *App) applyHistoryInputs(e *uiCommandExecution) error {
 		return fmt.Errorf("缺少原正式历史输入执行")
 	}
 	v := e.lifecycle
-	if v == nil || v.inputs == nil || !v.originGuard.matches(a.liveOpenPageGuard(v.owner, v.origin)) || v.origin.draft != v.inputs.draft || preferenceKey(v.origin.query) != v.inputs.applied {
+	if v == nil || v.inputs == nil || !v.originGuard.Matches(a.liveOpenPageGuard(v.owner, v.origin)) || v.origin.draft != v.inputs.draft || cmdkernel.Key(v.origin.query) != v.inputs.applied {
 		return fmt.Errorf("历史输入已变化，请重新执行")
 	}
 	p := v.origin
 	next := v.inputs.after
-	b := commandKernelTarget{HistoryInputs: historyInputFact(v.inputs.before)}
-	z := commandKernelTarget{HistoryInputs: historyInputFact(next)}
+	b := cmdkernel.Target{HistoryInputs: historyInputFact(v.inputs.before)}
+	z := cmdkernel.Target{HistoryInputs: historyInputFact(next)}
 	if *b.HistoryInputs != *z.HistoryInputs {
 		if !a.publishReadModel(e, "history.inputs.applied", b, z, func() {
 			p.draft = v.inputs.next

@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strings"
 	"unicode/utf8"
+	"xggit/internal/cmdkernel"
 	"xggit/internal/navigationui"
 	"xggit/internal/navigationview"
 )
@@ -30,7 +31,7 @@ func (a *App) filePickerExecutionKey() string {
 		if err != nil {
 			errorKey = err.Error()
 		}
-		return preferenceKey([]any{executor, errorKey})
+		return cmdkernel.Key([]any{executor, errorKey})
 	}
 	return ""
 }
@@ -43,7 +44,7 @@ func (a *App) filePickerTargetKey() string {
 			pageKey = fmt.Sprintf("%p:%d", p, p.commandInstance)
 		}
 	}
-	return preferenceKey([]any{a.commandRun(), a.filePickerScene(), owner, pageKey, v.Common, v.Worktree, v.Source, v.RevisionDraft, v.Query, v.Kind, v.Revision, v.Snapshot, v.readEpoch, a.filePickerExecutionKey()})
+	return cmdkernel.Key([]any{a.commandRun(), a.filePickerScene(), owner, pageKey, v.Common, v.Worktree, v.Source, v.RevisionDraft, v.Query, v.Kind, v.Revision, v.Snapshot, v.readEpoch, a.filePickerExecutionKey()})
 }
 func (a *App) filePickerProjection(c *ui.Context) filePickerFrame {
 	v := &a.versionFiles

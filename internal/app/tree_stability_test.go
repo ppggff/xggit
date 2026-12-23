@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"github.com/egoist/mygo/ui"
 	"testing"
+	"xggit/internal/cmdkernel"
 	"xggit/internal/filelist"
 	"xggit/internal/gitread"
 	"xggit/internal/workspacenav"
@@ -80,11 +81,11 @@ func TestTaskFailureCleanupDoesNotApplyOnCancellation(t *testing.T) {
 	p.currentPath = "old.go"
 	cleanup := func() { p.currentPath = "" }
 	j := &job{}
-	applyTaskResult(j, cleanup, context.Canceled, discardCanceledRead)
+	applyTaskResult(j, cleanup, context.Canceled, cmdkernel.DiscardCanceledRead)
 	if p.currentPath != "old.go" || j.err != "" {
 		t.Fatal("canceled cleanup altered content")
 	}
-	applyTaskResult(j, cleanup, errors.New("missing tree"), discardCanceledRead)
+	applyTaskResult(j, cleanup, errors.New("missing tree"), cmdkernel.DiscardCanceledRead)
 	if p.currentPath != "" || j.err != "missing tree" {
 		t.Fatal("failed tree retained stale file identity")
 	}

@@ -3,6 +3,7 @@ package app
 import "xggit/internal/stdwidgets"
 
 import (
+	"xggit/internal/cmdkernel"
 	"xggit/internal/searchui"
 	"xggit/internal/searchview"
 )
@@ -22,7 +23,7 @@ func requestSearchReveal(p *page, row int) {
 	p.searchDelivery = searchview.Delivery{Version: p.searchReadingVersion, Row: row}
 }
 func searchContextIdentity(p *page) string {
-	return preferenceKey([]any{resultProjectionToken(p), p.sourceRev, p.searchReading.row, p.searchReading.path, p.searchReading.job.seq, p.searchReading.lines != nil})
+	return cmdkernel.Key([]any{resultProjectionToken(p), p.sourceRev, p.searchReading.row, p.searchReading.path, p.searchReading.job.seq, p.searchReading.lines != nil})
 }
 
 func installedSearchContext(p *page) searchContextDisplay {

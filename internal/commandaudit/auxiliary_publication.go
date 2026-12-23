@@ -51,12 +51,12 @@ func auxiliaryPublicationSource(r *Report, rel string, file *ast.File) {
 		}
 		allowed := []string{"a.resolveAuxiliary", "a.publishAuxiliary", "e.fail", "err.Error"}
 		if fn.Name.Name == "publishAuxiliary" {
-			allowed = []string{"fmt.Errorf", "e.kernel.running", "a.applyDiagnosticConsole", "a.applyCatalogPanel", "v.validate", "v.persist", "e.kernel.commitGuard", "v.swap", "a.uiStateToken"}
+			allowed = []string{"fmt.Errorf", "e.kernel.Running", "a.applyDiagnosticConsole", "a.applyCatalogPanel", "v.validate", "v.persist", "e.kernel.CommitGuard", "v.swap", "a.uiStateToken"}
 		}
 		guardedSwap := map[*ast.CallExpr]bool{}
 		ast.Inspect(fn.Body, func(n ast.Node) bool {
 			call, ok := n.(*ast.CallExpr)
-			if !ok || nodePublicationText(call.Fun) != "e.kernel.commitGuard" || len(call.Args) != 4 {
+			if !ok || nodePublicationText(call.Fun) != "e.kernel.CommitGuard" || len(call.Args) != 4 {
 				return true
 			}
 			if body, ok := call.Args[3].(*ast.FuncLit); ok {
@@ -131,7 +131,7 @@ func auxiliaryRootGuard(body *ast.BlockStmt) bool {
 		terms[nodePublicationText(expr)] = true
 	}
 	collect(guard.Cond)
-	for _, required := range []string{"e == nil", "e.kernel == nil", "v == nil", "a.closing", "!e.kernel.running()", "e.result.RequestID != e.kernel.result.ExecutionID", "e.result.CommandID != e.kernel.result.CommandID"} {
+	for _, required := range []string{"e == nil", "e.kernel == nil", "v == nil", "a.closing", "!e.kernel.Running()", "e.result.RequestID != e.kernel.Result.ExecutionID", "e.result.CommandID != e.kernel.Result.CommandID"} {
 		if !terms[required] {
 			return false
 		}

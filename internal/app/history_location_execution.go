@@ -9,6 +9,7 @@ import (
 	"xggit/internal/historyread"
 
 	"github.com/egoist/mygo/ui"
+	"xggit/internal/cmdkernel"
 	"xggit/internal/gitread"
 	"xggit/internal/graph"
 )
@@ -26,25 +27,25 @@ type historyLocationIntent struct {
 	owner                               *session
 	source, history                     *page
 	dormant                             *savedPage
-	originGuard                         commandKernelGuard
-	historyGuard                        commandKernelGuard
+	originGuard                         cmdkernel.Guard
+	historyGuard                        cmdkernel.Guard
 	revision, path, oid                 string
 	refsVersion                         string
 	row, line                           int
 	sourceGeneration                    uint64
 }
 
-func (a *App) liveLocationOrigin(v *historyLocationIntent) commandKernelGuard {
+func (a *App) liveLocationOrigin(v *historyLocationIntent) cmdkernel.Guard {
 	if v == nil || v.owner == nil || v.source == nil {
-		return commandKernelGuard{}
+		return cmdkernel.Guard{}
 	}
 	live := a.liveHistoryGuard(&historySelectionIntent{owner: v.owner, page: v.source})
 	p := v.source
-	if !v.originGuard.matches(live) || v.source.repo.Location() != v.history.repo.Location() {
-		return commandKernelGuard{}
+	if !v.originGuard.Matches(live) || v.source.repo.Location() != v.history.repo.Location() {
+		return cmdkernel.Guard{}
 	}
 	if v.blame && (p.sourceRev != v.revision || p.currentPath != v.path || p.historyJob.seq != v.sourceGeneration || v.row >= len(p.blame.Lines()) || p.blame.Lines()[v.row].OID != v.oid || p.blame.Lines()[v.row].Line != v.line) {
-		return commandKernelGuard{}
+		return cmdkernel.Guard{}
 	}
 	return live
 }
@@ -52,17 +53,17 @@ func (a *App) liveLocationOrigin(v *historyLocationIntent) commandKernelGuard {
 // guardedIntent is a prepared target whose command reads in the background.
 type guardedIntent interface {
 	// taskGuard describes the live state a result must still match.
-	taskGuard(a *App, generation uint64) commandKernelGuard
+	taskGuard(a *App, generation uint64) cmdkernel.Guard
 }
 
-func (a *App) typedTaskGuard(e *uiCommandExecution, j *job, generation uint64) commandKernelGuard {
+func (a *App) typedTaskGuard(e *uiCommandExecution, j *job, generation uint64) cmdkernel.Guard {
 	if e.collaboration != nil {
 		v := e.collaboration
 		if j != &v.page.sourceJob {
-			return commandKernelGuard{}
+			return cmdkernel.Guard{}
 		}
 		g := a.liveOpenPageGuard(v.owner, v.page)
-		g.Requests = []commandKernelRequestFence{{Lane: "collaboration-source", Generation: generation}}
+		g.Requests = []cmdkernel.RequestFence{{Lane: "collaboration-source", Generation: generation}}
 		return g
 	}
 	if e.undo != nil {
@@ -78,7 +79,7 @@ func (a *App) typedTaskGuard(e *uiCommandExecution, j *job, generation uint64) c
 			expected = &a.sshProbe
 		}
 		if j != expected || generation != v.generation {
-			return commandKernelGuard{}
+			return cmdkernel.Guard{}
 		}
 		return a.executionConfigurationGuard(v)
 	}
@@ -101,11 +102,11 @@ func (a *App) typedTaskGuard(e *uiCommandExecution, j *job, generation uint64) c
 		if v := e.auxiliary.logRead; v != nil {
 			return a.diagnosticReadTaskGuard(v, j, generation)
 		}
-		return commandKernelGuard{Requests: []commandKernelRequestFence{{Lane: "auxiliary-job", Generation: generation}}}
+		return cmdkernel.Guard{Requests: []cmdkernel.RequestFence{{Lane: "auxiliary-job", Generation: generation}}}
 	}
 	if v := e.clipboard; v != nil {
 		guard := a.liveOpenPageGuard(v.owner, v.page)
-		guard.Requests = []commandKernelRequestFence{{Lane: "commit-info", Generation: generation}}
+		guard.Requests = []cmdkernel.RequestFence{{Lane: "commit-info", Generation: generation}}
 		return guard
 	}
 	if e.export != nil {
@@ -128,15 +129,15 @@ func (a *App) typedTaskGuard(e *uiCommandExecution, j *job, generation uint64) c
 	}
 	if e.locate != nil {
 		v := e.locate
-		if !v.originGuard.matches(a.liveLocationOrigin(v)) {
-			return commandKernelGuard{}
+		if !v.originGuard.Matches(a.liveLocationOrigin(v)) {
+			return cmdkernel.Guard{}
 		}
 		if j == &v.source.locationJob {
 			g := a.liveHistoryGuard(&historySelectionIntent{owner: v.owner, page: v.history})
 			if g.Owner.PageID == "" {
 				return g
 			}
-			g.Requests = []commandKernelRequestFence{{Lane: "selection", Generation: v.history.selected.revision}, {Lane: "history", Generation: v.history.historyJob.seq}, {Lane: "job", Generation: generation}}
+			g.Requests = []cmdkernel.RequestFence{{Lane: "selection", Generation: v.history.selected.revision}, {Lane: "history", Generation: v.history.historyJob.seq}, {Lane: "job", Generation: generation}}
 			return g
 		}
 	}
@@ -148,20 +149,20 @@ func (a *App) newHistoryLocationExecution(result UICommandResult, v *historyLoca
 	if err != nil {
 		return nil, err
 	}
-	target := commandKernelTarget{Owner: v.originGuard.Owner, Path: v.path, Revision: v.revision, Line: v.line, Reference: v.reference}
+	target := cmdkernel.Target{Owner: v.originGuard.Owner, Path: v.path, Revision: v.revision, Line: v.line, Reference: v.reference}
 	if v.oid != "" {
 		target.ObjectIDs = []string{v.oid}
 	}
-	k, err := startCommandKernel(context.Background(), commandKernelStart{ExecutionID: result.RequestID, CommandID: result.CommandID, Target: target, Guard: v.originGuard, Binding: binding})
+	k, err := cmdkernel.New(context.Background(), cmdkernel.Start{ExecutionID: result.RequestID, CommandID: result.CommandID, Target: target, Guard: v.originGuard, Binding: binding})
 	if err != nil {
 		return nil, err
 	}
 	e := &uiCommandExecution{result: result, kernel: k, locate: v}
-	k.onTerminal = func() {
+	k.OnTerminal = func() {
 		// Invalidating the source stops its in-flight destination read. Keep
 		// the applied selection, but retire the old-version waiting snapshot.
 		// This is cancellation cleanup, not a successful publication receipt.
-		if k.result.Status == "canceled" && e.selection != nil {
+		if k.Result.Status == "canceled" && e.selection != nil {
 			p := e.selection.page
 			if p != nil && p.detail.next.selected && historySelectionToken(p) == e.selection.target.SelectionKey {
 				commit, comparison := p.commit, p.comparison
@@ -188,9 +189,9 @@ func (a *App) newHistoryLocationExecution(result UICommandResult, v *historyLoca
 }
 
 func (a *App) withLocationBinding(e *uiCommandExecution, fn func()) {
-	executor := e.kernel.binding.Executor()
+	executor := e.kernel.Binding.Executor()
 	oldExecutor, oldBinding, oldSource := a.taskExecutor, a.taskBinding, a.taskSourceID
-	a.taskExecutor, a.taskBinding, a.taskSourceID = &executor, e.kernel.binding, e.kernel.guard.Owner.SourceID
+	a.taskExecutor, a.taskBinding, a.taskSourceID = &executor, e.kernel.Binding, e.kernel.Guard.Owner.SourceID
 	defer func() { a.taskExecutor, a.taskBinding, a.taskSourceID = oldExecutor, oldBinding, oldSource }()
 	fn()
 }
@@ -199,18 +200,18 @@ func (a *App) applyHistoryLocation(e *uiCommandExecution) error {
 	v := e.locate
 	s, p := v.owner, v.history
 	if v.blame {
-		before := e.kernel.result.Target.clone()
+		before := e.kernel.Result.Target.Clone()
 		before.Line = v.source.blame.SelectedLine()
 		before.ObjectIDs = nil
 		if line, ok := v.source.blame.Selected(); ok {
 			before.ObjectIDs = []string{line.OID}
 		}
-		err := e.kernel.commit(a.liveLocationOrigin(v), []commandKernelEffect{{Kind: "blame.line.selected", Before: before, After: e.kernel.result.Target}}, func() UIStateToken { v.source.blame.Select(v.row); return a.uiStateToken() })
+		err := e.kernel.Commit(a.liveLocationOrigin(v), []cmdkernel.Effect{{Kind: "blame.line.selected", Before: before, After: e.kernel.Result.Target}}, func() cmdkernel.StateToken { v.source.blame.Select(v.row); return a.uiStateToken() })
 		if err != nil {
 			return err
 		}
 	} else if v.sideKey != "" || v.searchInputs != nil {
-		before, after := e.kernel.result.Target.clone(), e.kernel.result.Target.clone()
+		before, after := e.kernel.Result.Target.Clone(), e.kernel.Result.Target.Clone()
 		kind := "history.location.requested"
 		if v.sideKey != "" {
 			before.Reference = s.current().sidebar.Cursor()
@@ -219,7 +220,7 @@ func (a *App) applyHistoryLocation(e *uiCommandExecution) error {
 		} else {
 			before.Reference = v.source.draft.Text()
 		}
-		if err := e.kernel.commit(a.liveLocationOrigin(v), []commandKernelEffect{{Kind: kind, Before: before, After: after}}, func() UIStateToken {
+		if err := e.kernel.Commit(a.liveLocationOrigin(v), []cmdkernel.Effect{{Kind: kind, Before: before, After: after}}, func() cmdkernel.StateToken {
 			if v.sideKey != "" {
 				rows := a.sideRows(s)
 				s.current().sidebarRows = rows
@@ -256,7 +257,7 @@ func (a *App) applyHistoryLocation(e *uiCommandExecution) error {
 		a.navPending = nil
 	}
 	for _, old := range a.commands.executions {
-		if old != e && old.locate != nil && old.locate.owner == s && old.locate.source == v.source && old.kernel.running() {
+		if old != e && old.locate != nil && old.locate.owner == s && old.locate.source == v.source && old.kernel.Running() {
 			a.cancelLocationExecution(old, "superseded", "new location requested")
 		}
 	}
@@ -328,7 +329,7 @@ func (a *App) applyHistoryLocation(e *uiCommandExecution) error {
 				}
 				prepared := locatedHistory{metadata: metadata, commit: cs[0], index: index, query: q, commits: cs, layout: layout, canFold: can}
 				return func() {
-					if err := a.publishHistoryLocation(e, prepared, false); err != nil && e.kernel.result.Error == nil {
+					if err := a.publishHistoryLocation(e, prepared, false); err != nil && e.kernel.Result.Error == nil {
 						e.fail("location_failed", err.Error())
 					}
 				}, nil
@@ -357,7 +358,7 @@ func (a *App) applyHistoryLocation(e *uiCommandExecution) error {
 				prepared.metadata = metadata
 			}
 			return func() {
-				if err := a.publishHistoryLocation(e, prepared, outside); err != nil && e.kernel.result.Error == nil {
+				if err := a.publishHistoryLocation(e, prepared, outside); err != nil && e.kernel.Result.Error == nil {
 					e.fail("location_failed", err.Error())
 				}
 			}, nil
@@ -370,7 +371,7 @@ func (a *App) applyHistoryLocation(e *uiCommandExecution) error {
 // page under that page's guard, without nesting public commands or fake Effects.
 func (a *App) locationCommitTask(e *uiCommandExecution, p *page, kind string, fn func(*uiCommandTask) error) error {
 	prior := a.commands.activeTask
-	j := &job{location: p.repo.Location(), sourceID: e.kernel.guard.Owner.SourceID, binding: e.kernel.binding}
+	j := &job{location: p.repo.Location(), sourceID: e.kernel.Guard.Owner.SourceID, binding: e.kernel.Binding}
 	if !a.trackUICommandTask(e, prior, j, kind, "", 0, 0) {
 		return fmt.Errorf("无法登记定位提交")
 	}
@@ -389,7 +390,7 @@ func (a *App) locationCommitTask(e *uiCommandExecution, p *page, kind string, fn
 func (a *App) publishHistoryLocation(e *uiCommandExecution, prepared locatedHistory, outside bool) error {
 	v := e.locate
 	s, p := v.owner, v.history
-	if !v.originGuard.matches(a.liveLocationOrigin(v)) || !v.historyGuard.matches(a.liveHistoryGuard(&historySelectionIntent{owner: s, page: p})) {
+	if !v.originGuard.Matches(a.liveLocationOrigin(v)) || !v.historyGuard.Matches(a.liveHistoryGuard(&historySelectionIntent{owner: s, page: p})) {
 		return fmt.Errorf("历史目标已失效")
 	}
 	// Prepare reveal/fold geometry on a detached page before the model swap.
@@ -441,7 +442,7 @@ func (a *App) publishHistoryLocation(e *uiCommandExecution, prepared locatedHist
 	e.selection = &historySelectionIntent{owner: s, page: p}
 	err = a.locationCommitTask(e, p, "publish-location", func(task *uiCommandTask) error {
 		before := a.historyTarget(s, p)
-		after := before.clone()
+		after := before.Clone()
 		after.ObjectIDs = []string{prepared.commit.OID}
 		after.DestinationPageID = destination.id
 		live := a.typedTaskGuard(e, &job{}, 0)
@@ -454,7 +455,7 @@ func (a *App) publishHistoryLocation(e *uiCommandExecution, prepared locatedHist
 			fresh.References, fresh.Worktrees, fresh.Stashes = len(metadata.Refs), len(metadata.Worktrees), len(metadata.Stashes)
 			before.Lifecycle, after.Lifecycle = &old, &fresh
 		}
-		return task.kernel.commit(live, []commandKernelEffect{{Kind: "history.location.applied", Before: before, After: after}}, func() UIStateToken {
+		return task.kernel.Commit(live, []cmdkernel.Effect{{Kind: "history.location.applied", Before: before, After: after}}, func() cmdkernel.StateToken {
 			opening.install()
 			if originActive {
 				// Carry the explicit navigation into its destination's selection receipt.
@@ -508,7 +509,7 @@ func (a *App) publishHistoryLocation(e *uiCommandExecution, prepared locatedHist
 
 func (a *App) cancelLocationPageCommands(p *page) {
 	for _, e := range a.commands.executions {
-		if e.locate == nil || (e.locate.source != p && e.locate.origin != p) || !e.kernel.running() {
+		if e.locate == nil || (e.locate.source != p && e.locate.origin != p) || !e.kernel.Running() {
 			continue
 		}
 		a.cancelLocationExecution(e, "page_closed", "source page closed")
@@ -521,7 +522,7 @@ func (a *App) cancelLocationExecution(e *uiCommandExecution, code, message strin
 	if e.selection != nil {
 		destination = e.selection.page
 	}
-	e.kernel.cancel(code, message)
+	e.kernel.Cancel(code, message)
 	if source.locationJob.command != nil && source.locationJob.command.execution == e {
 		source.locationJob.stop()
 	}

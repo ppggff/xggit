@@ -1,6 +1,7 @@
 package app
 
 import (
+	"xggit/internal/cmdkernel"
 	"xggit/internal/versionfiles"
 )
 
@@ -20,17 +21,17 @@ func (a *App) coordinateVersionFilesContext(e *uiCommandExecution) {
 	state := versionfiles.Invalidate(v.State, removed)
 	after := versionFilesDataFact(versionFileState{State: state, restoreList: v.restoreList, epoch: v.epoch + 1, readEpoch: v.readEpoch + 1})
 	owner, generation, running := v.owner, v.owner.versionFilesJob.seq, v.owner.versionFilesJob.busy
-	effects := []commandKernelEffect{{Kind: "version-files.context.invalidated", Before: commandKernelTarget{VersionFiles: &before}, After: commandKernelTarget{VersionFiles: &after}}}
+	effects := []cmdkernel.Effect{{Kind: "version-files.context.invalidated", Before: cmdkernel.Target{VersionFiles: &before}, After: cmdkernel.Target{VersionFiles: &after}}}
 	if running {
-		b := commandKernelTarget{Task: &commandKernelJob{Name: "version-files", Generation: generation}}
+		b := cmdkernel.Target{Task: &cmdkernel.Job{Name: "version-files", Generation: generation}}
 		if c := owner.versionFilesJob.command; c != nil {
 			b.Task.ExecutionID = c.execution.result.RequestID
 		}
-		z := b.clone()
+		z := b.Clone()
 		z.Task.Requested = true
-		effects = append(effects, commandKernelEffect{Kind: "task.cancel.requested", Before: b, After: z})
+		effects = append(effects, cmdkernel.Effect{Kind: "task.cancel.requested", Before: b, After: z})
 	}
-	err := e.kernel.commitGuard(commandKernelGuard{}, commandKernelGuard{}, effects, func() UIStateToken {
+	err := e.kernel.CommitGuard(cmdkernel.Guard{}, cmdkernel.Guard{}, effects, func() cmdkernel.StateToken {
 		v.inputSession++
 		v.State, v.epoch, v.readEpoch = state, after.Epoch, after.ReadEpoch
 		v.focusQuery, v.focusRevision = false, false
@@ -49,14 +50,14 @@ func (a *App) coordinateVersionFilesContext(e *uiCommandExecution) {
 
 func (a *App) retireVersionFileActivations(current *uiCommandExecution) {
 	for _, e := range a.commands.executions {
-		if e == current || e.lifecycle == nil || e.lifecycle.fixedFile == nil || !e.kernel.running() {
+		if e == current || e.lifecycle == nil || e.lifecycle.fixedFile == nil || !e.kernel.Running() {
 			continue
 		}
 		v := e.lifecycle.fixedFile
 		if v.published || a.fixedFileFence(v) {
 			continue
 		}
-		e.kernel.cancel("superseded", "版本文件选择已变化")
+		e.kernel.Cancel("superseded", "版本文件选择已变化")
 		for _, ref := range a.commandJobRefs() {
 			if ref.job.command != nil && ref.job.command.execution == e {
 				ref.job.stop()
@@ -70,14 +71,14 @@ func (a *App) retireFixedFileSource(owner *session, current *uiCommandExecution)
 		return
 	}
 	for _, e := range a.commands.executions {
-		if e == current || !e.kernel.running() || e.lifecycle == nil || e.lifecycle.fixedFile == nil {
+		if e == current || !e.kernel.Running() || e.lifecycle == nil || e.lifecycle.fixedFile == nil {
 			continue
 		}
 		v := e.lifecycle.fixedFile
 		if v.owner != owner || v.published {
 			continue
 		}
-		e.kernel.cancel("superseded", "后续导航已替换固定文件打开请求")
+		e.kernel.Cancel("superseded", "后续导航已替换固定文件打开请求")
 		for _, ref := range a.commandJobRefs() {
 			if ref.job.command != nil && ref.job.command.execution == e {
 				ref.job.stop()
@@ -90,7 +91,7 @@ func (a *App) retireFixedFileSource(owner *session, current *uiCommandExecution)
 // has restored actual content. The explicit activation owns that continuation;
 // no public command is replayed and no additional user root is created.
 func (a *App) coordinateFixedFileRestore(e *uiCommandExecution) {
-	if e.lifecycle == nil || e.lifecycle.fixedFile == nil || e.kernel.result.Error != nil {
+	if e.lifecycle == nil || e.lifecycle.fixedFile == nil || e.kernel.Result.Error != nil {
 		return
 	}
 	v := e.lifecycle.fixedFile
@@ -98,8 +99,8 @@ func (a *App) coordinateFixedFileRestore(e *uiCommandExecution) {
 	if p == nil || v.published || !a.fixedFileFence(v) {
 		return
 	}
-	if !v.cachedPrimaryPublished && len(e.kernel.result.Receipts) > 0 {
-		last := e.kernel.result.Receipts[len(e.kernel.result.Receipts)-1]
+	if !v.cachedPrimaryPublished && len(e.kernel.Result.Receipts) > 0 {
+		last := e.kernel.Result.Receipts[len(e.kernel.Result.Receipts)-1]
 		for _, effect := range last.Effects {
 			if effect.After.Lifecycle == nil || effect.After.Lifecycle.PageID != p.id || effect.After.Body == nil {
 				continue

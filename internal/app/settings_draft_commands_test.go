@@ -9,19 +9,20 @@ import (
 	"testing"
 
 	"github.com/egoist/mygo/ui"
+	"xggit/internal/cmdkernel"
 )
 
 func TestSettingsEditAtomicDraftsPersistenceAndFacts(t *testing.T) {
 	a, _, _ := operationFixture(t)
 	installSettingsViewFixture(a)
-	pref := preferenceKey(a.prefs)
+	pref := cmdkernel.Key(a.prefs)
 	oldFont, oldSize := a.settingsDraft.Font, a.settingsDraft.FontSize
 	token := a.settingsFormState().Token
 	r := auxiliaryRun(t, a, "settings.edit", uiCommandArgs{ProjectionToken: token, Fields: []commandFormField{{"font", "Unsubmitted font"}, {"fontSize", "-"}, {"autoHistoryLimit", "unfinished limit"}, {"wrap", "true"}, {"theme", "accent-light"}, {"logFileMiB", "2"}, {"logOutputKiB", "256"}}})
 	if a.settingsDraft.Font != "Unsubmitted font" || a.settingsDraft.FontSize != oldSize || a.settingsNumbers()["fontSize"].Valid || a.settingsDraft.autoLimitText != "unfinished limit" || !a.settingsDraft.Wrap || a.settingsDraft.Diagnostics.OutputKiB != 256 {
 		t.Fatal("drafts not applied", a.settingsDraft, a.settingsNumbers())
 	}
-	if preferenceKey(a.prefs) != pref {
+	if cmdkernel.Key(a.prefs) != pref {
 		t.Fatal("editing persisted applied settings")
 	}
 	if _, err := os.Stat(prefPath()); !os.IsNotExist(err) {

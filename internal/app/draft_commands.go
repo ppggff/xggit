@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"xggit/internal/cmdkernel"
 )
 
 var themeDraftFields = []string{"name", "hex"}
@@ -23,7 +24,7 @@ func draftCommand(id string) bool {
 	return id == "theme.draft" || id == "repo.draft" || id == "catalog.draft" || id == "catalog.profile.draft"
 }
 func (a *App) draftForm(panel, target string, value any, fields []string) UIDraftFormState {
-	key := preferenceKey(value)
+	key := cmdkernel.Key(value)
 	return UIDraftFormState{target, fmt.Sprintf("draft:%s:%s:%s:%s", a.commandRun(), panel, target, key), key, slices.Clone(fields)}
 }
 func (a *App) catalogDraftValue(key string) (string, catalogDraft) {
@@ -110,10 +111,10 @@ func checkDraftFields(fields []commandFormField, allowed []string) error {
 	return nil
 }
 func draftIntent(panel, target, kind string, before, after any, visible bool, swap func()) *auxiliaryIntent {
-	b, n := preferenceKey(before), preferenceKey(after)
+	b, n := cmdkernel.Key(before), cmdkernel.Key(after)
 	return &auxiliaryIntent{kind: kind, changed: b != n, swap: swap,
-		before: commandKernelTarget{Auxiliary: &commandKernelAuxiliary{Panel: panel, Selected: target, Visible: visible, Key: b}},
-		after:  commandKernelTarget{Auxiliary: &commandKernelAuxiliary{Panel: panel, Selected: target, Visible: visible, Key: n}}}
+		before: cmdkernel.Target{Auxiliary: &cmdkernel.Auxiliary{Panel: panel, Selected: target, Visible: visible, Key: b}},
+		after:  cmdkernel.Target{Auxiliary: &cmdkernel.Auxiliary{Panel: panel, Selected: target, Visible: visible, Key: n}}}
 }
 func (a *App) resolveDraft(id string, args uiCommandArgs) (*auxiliaryIntent, error) {
 	switch id {

@@ -177,10 +177,10 @@ func TestFileExportDialogCancelProducerFailureAndRenameFailure(t *testing.T) {
 				a.commands.active = e
 				a.applyFileExport(e)
 				a.commands.active = nil
-				e.kernel.finishBody(nil)
+				e.kernel.FinishBody(nil)
 				fileSelectionApply(t, q)
-				if e.kernel.result.Status != "failed" || len(e.kernel.result.Receipts) != 0 {
-					t.Fatal(e.kernel.result)
+				if e.kernel.Result.Status != "failed" || len(e.kernel.Result.Receipts) != 0 {
+					t.Fatal(e.kernel.Result)
 				}
 				assertNoExportTemps(t, path)
 				return

@@ -1,5 +1,7 @@
 package app
 
+import "xggit/internal/cmdkernel"
+
 import "fmt"
 
 func validateFileReadingOptions(id string, args uiCommandArgs, p *page) error {
@@ -35,7 +37,7 @@ func (a *App) applyFileReadingOptions(v *readLifecycleIntent) error {
 		a.loadFileLimit(p, p.file, 32<<20)
 		return nil
 	}
-	before := commandKernelPresentation{Kind: "file-history", OnlyFile: p.onlyFile, Follow: p.follow}
+	before := cmdkernel.Presentation{Kind: "file-history", OnlyFile: p.onlyFile, Follow: p.follow}
 	after := before
 	if args.OnlyFile != nil {
 		after.OnlyFile = *args.OnlyFile
@@ -46,7 +48,7 @@ func (a *App) applyFileReadingOptions(v *readLifecycleIntent) error {
 	if before == after {
 		return nil
 	}
-	if !a.publishReadModel(a.commands.active, "reading.options.applied", commandKernelTarget{Presentation: &before}, commandKernelTarget{Presentation: &after}, func() {
+	if !a.publishReadModel(a.commands.active, "reading.options.applied", cmdkernel.Target{Presentation: &before}, cmdkernel.Target{Presentation: &after}, func() {
 		p.onlyFile, p.follow = after.OnlyFile, after.Follow
 		p.reopenFile(p.currentPath)
 		p.dropReading()

@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"github.com/egoist/mygo/ui"
 	"strings"
+	"xggit/internal/cmdkernel"
 	"xggit/internal/themeview"
 )
 
@@ -26,9 +27,9 @@ func (a *App) themeReadingValue() themeview.Reading {
 func (a *App) themeProjection(c *ui.Context) themeFrame {
 	e := a.themeEditor
 	t := func(key string) string { return localize(c.Locale(), key) }
-	f := themeFrame{run: a.commandRun(), prefsKey: preferenceKey(a.prefs), inputSession: a.themeInputSession, cancel: a.jobCancelRequest(&a.chooseJob)}
+	f := themeFrame{run: a.commandRun(), prefsKey: cmdkernel.Key(a.prefs), inputSession: a.themeInputSession, cancel: a.jobCancelRequest(&a.chooseJob)}
 	if f.cancel != nil {
-		f.cancelIdentity = preferenceKey(f.cancel)
+		f.cancelIdentity = cmdkernel.Key(f.cancel)
 	}
 	safe := appTheme("macos-dark")
 	if !c.Theme().Dark {

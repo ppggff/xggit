@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strconv"
 	"xggit/internal/blameview"
+	"xggit/internal/cmdkernel"
 )
 
 func blameColumnsDefinition() commandDefinition {
@@ -25,7 +26,7 @@ func (a *App) blameColumnsState(p *page) *UIHistoryColumns {
 		return nil
 	}
 	v := historyColumnValues(a.tabLayouts[p.kind].Primary)
-	out := &UIHistoryColumns{Version: 1, Token: preferenceKey(v), Order: slices.Clone(v.Order), Widths: []historyColumnWidth{}}
+	out := &UIHistoryColumns{Version: 1, Token: cmdkernel.Key(v), Order: slices.Clone(v.Order), Widths: []historyColumnWidth{}}
 	for _, w := range v.Widths {
 		out.Widths = append(out.Widths, historyColumnWidth{ID: w.ID, Width: strconv.FormatFloat(float64(w.Width), 'f', -1, 32)})
 	}
@@ -40,7 +41,7 @@ func (a *App) prepareBlameColumns(p *page, args uiCommandArgs) (ui.TableLayout, 
 	}
 	return prepareTableColumns(a.tabLayouts[p.kind].Primary, args, blameColumnID)
 }
-func blameColumnsPresentation(layout ui.TableLayout) commandKernelPresentation {
+func blameColumnsPresentation(layout ui.TableLayout) cmdkernel.Presentation {
 	v := historyColumnsPresentation(layout)
 	v.Kind = "blame-columns"
 	return v

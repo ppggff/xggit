@@ -28,9 +28,9 @@ func TestVersionFilesFormalFactsTargetsAndDetachedData(t *testing.T) {
 	if a.commands.executions[r.RequestID].lifecycle.versionFilesLoad != nil {
 		t.Fatal("terminal retained tree intent")
 	}
-	copy := ready[0].After.clone()
+	copy := ready[0].After.Clone()
 	copy.VersionFiles.Selected = "mutated"
-	if copy.equal(ready[0].After) {
+	if copy.Equal(ready[0].After) {
 		t.Fatal("picker equality ignores actual selected path")
 	}
 	queried, _ := a.UICommandResult(r.RequestID)

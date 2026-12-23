@@ -63,13 +63,13 @@ func fileTreeHostSource(r *Report, rel string, file *ast.File) {
 		})
 		required := map[string][]string{
 			"fileTreeRowMenu":             {"p.fileMap[target]", "!copyPathKnown(p, target)", "!a.fileTreeFrameValid(f)", "f.requests = map[string]UICommandRequest{}"},
-			"fileTreeFrameValid":          {"a.current() == f.owner", "f.owner.current() == f.page", "f.guard.matches", "f.token == a.fileTreeFrameToken"},
+			"fileTreeFrameValid":          {"a.current() == f.owner", "f.owner.current() == f.page", "f.guard.Matches", "f.token == a.fileTreeFrameToken"},
 			"consumeFileTreeReport":       {"report.Scene != f.scene", "!a.fileTreeFrameValid(f)", "action.Token != original", "action.Dispatch(port)", "source: action.Source"},
 			"execute":                     {"!m.app.fileTreeFrameValid(m.frame)", "request.Source = m.source", "m.app.ExecuteUICommand(request)"},
 			"submit":                      {"m.frame.guard.Owner.PageID", "m.frame.guard.Owner.RepoIdentity", "m.execute(UICommandRequest{"},
 			"Choose":                      {"requests[key]", "m.app.fileTreeRowMenu(m.frame, row)", "m.execute(request)"},
 			"filesComponentPose":          {"p.placePending()", "p.filesSource.owner != p", "p.filesSource.native.Read()", "report.Scene != p.filesSource.scene", "report.Rows != fileTreeRowsToken(p)", "report.Reading.Version != p.filesReadingVersion", "validHistoryCoordinate"},
-			"directoryDerivedCurrent":     {"read.run == a.commandRun()", "p.directoryRead == read", "p.treeJob.seq == read.generation", "a.foregroundPage(v.owner, p)", "read.focus == a.navigationFocus()", "directoryExpanded(p, read.dir)", "v.guard.matches(a.directoryGuard(v, nil))", "read.configuration == a.directoryConfiguration(p)"},
+			"directoryDerivedCurrent":     {"read.run == a.commandRun()", "p.directoryRead == read", "p.treeJob.seq == read.generation", "a.foregroundPage(v.owner, p)", "read.focus == a.navigationFocus()", "directoryExpanded(p, read.dir)", "v.guard.Matches(a.directoryGuard(v, nil))", "read.configuration == a.directoryConfiguration(p)"},
 			"installDirectoryDerivedRead": {"!a.directoryDerivedCurrent(read)", "p.treeJob.seq == read.generation", "p.directoryRead = nil", "p.publishDirectory(next)"},
 			"maintainDirectoryReads":      {"!a.directoryDerivedCurrent(read)", "p.treeJob.stop()", "a.snapshotReadResources", "resources.err = nil", "resources.binding == nil", "a.runTask(nil, nil, &p.treeJob", "a.installDirectoryDerivedRead(read, nil, preparationErr)", "a.installDirectoryDerivedRead(read, entries, err)", "read.generation = p.treeJob.seq"},
 			"startDirectoryRead":          {"e == nil || e.directory != v || e.kernel == nil", "a.withLocationBinding(e,", `a.commitDirectory(e, "directory.metadata.loaded"`, `a.commitDirectory(e, "directory.metadata.failed"`},

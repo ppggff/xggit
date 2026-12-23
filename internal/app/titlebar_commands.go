@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"strconv"
 
+	"xggit/internal/cmdkernel"
 	"xggit/internal/titlebar"
 )
 
@@ -11,12 +12,6 @@ type titlebarSettingsIntent struct {
 	id, key       string
 	before, after titlebar.Configuration
 	next          prefs
-}
-type commandKernelToolbarUse struct {
-	CommandID string `json:"commandId"`
-	Count     uint32 `json:"count"`
-	Last      uint64 `json:"last"`
-	Key       string `json:"key"`
 }
 
 func titlebarSettingsCommand(id string) bool {
@@ -31,7 +26,7 @@ func withTitlebarConfiguration(p prefs, v titlebar.Configuration) prefs {
 	return p
 }
 func (a *App) titlebarSettingsToken() string {
-	return "titlebar:" + a.commandRun() + ":" + preferenceKey(titlebarConfiguration(a.prefs))
+	return "titlebar:" + a.commandRun() + ":" + cmdkernel.Key(titlebarConfiguration(a.prefs))
 }
 
 func (a *App) resolveTitlebarSettings(id string, args uiCommandArgs) (*auxiliaryIntent, error) {
@@ -59,12 +54,12 @@ func (a *App) resolveTitlebarSettings(id string, args uiCommandArgs) (*auxiliary
 	if err != nil {
 		return nil, err
 	}
-	v := &titlebarSettingsIntent{id: id, key: preferenceKey(a.prefs), before: before, after: after, next: withTitlebarConfiguration(a.prefs, after)}
-	return &auxiliaryIntent{titlebar: v, before: commandKernelTarget{Titlebar: &v.before}, after: commandKernelTarget{Titlebar: &v.after}}, nil
+	v := &titlebarSettingsIntent{id: id, key: cmdkernel.Key(a.prefs), before: before, after: after, next: withTitlebarConfiguration(a.prefs, after)}
+	return &auxiliaryIntent{titlebar: v, before: cmdkernel.Target{Titlebar: &v.before}, after: cmdkernel.Target{Titlebar: &v.after}}, nil
 }
 
 func (a *App) applyTitlebarSettings(e *uiCommandExecution, v *titlebarSettingsIntent) error {
-	if e == nil || e.kernel == nil || !e.kernel.checkContext() || v == nil || !titlebarSettingsCommand(e.result.CommandID) || v.id != e.result.CommandID || v.key != preferenceKey(a.prefs) || v.before != titlebarConfiguration(a.prefs) {
+	if e == nil || e.kernel == nil || !e.kernel.CheckContext() || v == nil || !titlebarSettingsCommand(e.result.CommandID) || v.id != e.result.CommandID || v.key != cmdkernel.Key(a.prefs) || v.before != titlebarConfiguration(a.prefs) {
 		return fmt.Errorf("缺少有效的正式标题栏设置合同")
 	}
 	e.result.Data = v.before
@@ -75,12 +70,12 @@ func (a *App) applyTitlebarSettings(e *uiCommandExecution, v *titlebarSettingsIn
 		e.fail("settings_save_failed", fmt.Sprintf("保存设置失败：%s", err))
 		return err
 	}
-	return e.kernel.commitGuard(commandKernelGuard{}, commandKernelGuard{}, []commandKernelEffect{{Kind: "titlebar.settings.saved", Before: commandKernelTarget{Titlebar: &v.before}, After: commandKernelTarget{Titlebar: &v.after}}}, func() UIStateToken { a.prefs = v.next; e.result.Data = v.after; return a.uiStateToken() })
+	return e.kernel.CommitGuard(cmdkernel.Guard{}, cmdkernel.Guard{}, []cmdkernel.Effect{{Kind: "titlebar.settings.saved", Before: cmdkernel.Target{Titlebar: &v.before}, After: cmdkernel.Target{Titlebar: &v.after}}}, func() cmdkernel.StateToken { a.prefs = v.next; e.result.Data = v.after; return a.uiStateToken() })
 }
 
 // Only an actual eligible opening/refresh publication may request learning.
 // A handler call, acceptance, query, close or restoration is not a use fact.
-func toolbarUseEffect(id string, effect commandKernelEffect) bool {
+func toolbarUseEffect(id string, effect cmdkernel.Effect) bool {
 	for _, item := range toolbarPool {
 		if id != item.ID {
 			continue
@@ -93,8 +88,8 @@ func toolbarUseEffect(id string, effect commandKernelEffect) bool {
 	return false
 }
 
-func (a *App) coordinateToolbarUse(e *uiCommandExecution, effect commandKernelEffect) {
-	if e == nil || e.panels == nil || e.panels.toolbarRecorded || !e.kernel.checkContext() || !toolbarUseEffect(e.result.CommandID, effect) {
+func (a *App) coordinateToolbarUse(e *uiCommandExecution, effect cmdkernel.Effect) {
+	if e == nil || e.panels == nil || e.panels.toolbarRecorded || !e.kernel.CheckContext() || !toolbarUseEffect(e.result.CommandID, effect) {
 		return
 	}
 	// Arm before persistence/publication: nested companion receipts cannot learn
@@ -104,7 +99,7 @@ func (a *App) coordinateToolbarUse(e *uiCommandExecution, effect commandKernelEf
 	if !ok {
 		return
 	}
-	if err := e.kernel.requireEffects("titlebar.usage.saved"); err != nil {
+	if err := e.kernel.RequireEffects("titlebar.usage.saved"); err != nil {
 		e.fail("missing_effect_contract", err.Error())
 		a.commandContentFailure(err)
 		return
@@ -117,9 +112,9 @@ func (a *App) coordinateToolbarUse(e *uiCommandExecution, effect commandKernelEf
 		return
 	}
 	beforeUse, afterUse := a.prefs.ToolbarUsage[e.result.CommandID], uses[e.result.CommandID]
-	before := commandKernelToolbarUse{CommandID: e.result.CommandID, Count: beforeUse.Count, Last: beforeUse.Last, Key: preferenceKey(a.prefs.ToolbarUsage)}
-	after := commandKernelToolbarUse{CommandID: e.result.CommandID, Count: afterUse.Count, Last: afterUse.Last, Key: preferenceKey(uses)}
-	if err := e.kernel.commitGuard(commandKernelGuard{}, commandKernelGuard{}, []commandKernelEffect{{Kind: "titlebar.usage.saved", Before: commandKernelTarget{ToolbarUse: &before}, After: commandKernelTarget{ToolbarUse: &after}}}, func() UIStateToken { a.prefs = next; return a.uiStateToken() }); err != nil {
+	before := cmdkernel.ToolbarUse{CommandID: e.result.CommandID, Count: beforeUse.Count, Last: beforeUse.Last, Key: cmdkernel.Key(a.prefs.ToolbarUsage)}
+	after := cmdkernel.ToolbarUse{CommandID: e.result.CommandID, Count: afterUse.Count, Last: afterUse.Last, Key: cmdkernel.Key(uses)}
+	if err := e.kernel.CommitGuard(cmdkernel.Guard{}, cmdkernel.Guard{}, []cmdkernel.Effect{{Kind: "titlebar.usage.saved", Before: cmdkernel.Target{ToolbarUse: &before}, After: cmdkernel.Target{ToolbarUse: &after}}}, func() cmdkernel.StateToken { a.prefs = next; return a.uiStateToken() }); err != nil {
 		a.commandContentFailure(err)
 	}
 }

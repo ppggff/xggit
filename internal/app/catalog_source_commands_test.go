@@ -4,6 +4,7 @@ import (
 	"context"
 	"testing"
 
+	"xggit/internal/cmdkernel"
 	"xggit/internal/gitread"
 	"xggit/internal/repocatalog"
 )
@@ -17,7 +18,7 @@ func TestCatalogSourcePreparationOwnsParametersAndIgnoresForeignRawDraft(t *test
 	raw := a.initialCatalogDraft(ref.SourceID)
 	raw.Name = "unsubmitted source name"
 	a.catalog.panel.Drafts[ref.SourceID] = &raw
-	before := preferenceKey(a.catalog.store.Snapshot())
+	before := cmdkernel.Key(a.catalog.store.Snapshot())
 	roots := len(a.commands.executions)
 	favorite := true
 	args := uiCommandArgs{Repository: ref.SourceID, Path: "/owned-unobserved-source-target", Favorite: &favorite, present: map[string]bool{"repository": true, "path": true, "favorite": true}}
@@ -30,7 +31,7 @@ func TestCatalogSourcePreparationOwnsParametersAndIgnoresForeignRawDraft(t *test
 	if v.candidate.Name == raw.Name || !v.candidate.Favorite || v.ownsDraft || !v.fromPanel || !*v.args.Favorite || v.args.present["git"] || v.binding == nil || v.target.SourceID != "" || len(v.owners) != 1 || v.owners[0].owner != a.current() || v.owners[0].active != p || !a.catalogSourceOwnersValid(v) {
 		t.Fatal("preparation borrowed raw state or lost the original target")
 	}
-	if preferenceKey(a.catalog.store.Snapshot()) != before || len(a.commands.executions) != roots || a.catalog.job.busy || p.historyJob.busy {
+	if cmdkernel.Key(a.catalog.store.Snapshot()) != before || len(a.commands.executions) != roots || a.catalog.job.busy || p.historyJob.busy {
 		t.Fatal("preparation executed or published business state")
 	}
 }
@@ -142,7 +143,7 @@ func TestCatalogSourceObservedPlanRequiresActualValidationAndPreservesOmittedMet
 	if err != nil {
 		t.Fatal(err)
 	}
-	before := preferenceKey(a.catalog.store.Snapshot())
+	before := cmdkernel.Key(a.catalog.store.Snapshot())
 	if _, _, err := a.prepareObservedCatalogSource(v, r); err == nil {
 		t.Fatal("unvalidated observation accepted")
 	}
@@ -157,7 +158,7 @@ func TestCatalogSourceObservedPlanRequiresActualValidationAndPreservesOmittedMet
 		t.Fatal(err)
 	}
 	entry := next.Entries[ref.EntryID]
-	if selected.EntryID != ref.EntryID || selected.SourceID == ref.SourceID || entry.DefaultSourceID != selected.SourceID || len(entry.Sources) != 2 || entry.Name != name || entry.Group != group || !entry.Favorite || preferenceKey(a.catalog.store.Snapshot()) != before || next.Executions[repocatalog.LocalDefaultExecution] != v.before.Executions[repocatalog.LocalDefaultExecution] {
+	if selected.EntryID != ref.EntryID || selected.SourceID == ref.SourceID || entry.DefaultSourceID != selected.SourceID || len(entry.Sources) != 2 || entry.Name != name || entry.Group != group || !entry.Favorite || cmdkernel.Key(a.catalog.store.Snapshot()) != before || next.Executions[repocatalog.LocalDefaultExecution] != v.before.Executions[repocatalog.LocalDefaultExecution] {
 		t.Fatal("observed source plan merged entries, lost metadata/source, or wrote Store")
 	}
 }

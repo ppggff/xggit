@@ -7,6 +7,7 @@ import (
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
 	"xggit/internal/buildinfo"
+	"xggit/internal/cmdkernel"
 	"xggit/internal/updatesui"
 	"xggit/internal/updatesview"
 )
@@ -151,17 +152,17 @@ func (a *App) resolveAboutLink(args uiCommandArgs) (*auxiliaryIntent, error) {
 	default:
 		return nil, fmt.Errorf("%s", a.tr("未知的关于面板链接"))
 	}
-	panel := &commandKernelAuxiliary{Panel: "about", Visible: true, Session: a.about.session, Selected: args.Target}
-	target := commandKernelTarget{Auxiliary: panel}
+	panel := &cmdkernel.Auxiliary{Panel: "about", Visible: true, Session: a.about.session, Selected: args.Target}
+	target := cmdkernel.Target{Auxiliary: panel}
 	return &auxiliaryIntent{after: target, aboutLink: &aboutLinkIntent{token: token, url: url}}, nil
 }
 
 func (a *App) applyAboutLink(e *uiCommandExecution, v *aboutLinkIntent) error {
-	if v == nil || a.closing || v.token != a.aboutToken() || !e.kernel.checkContext() {
+	if v == nil || a.closing || v.token != a.aboutToken() || !e.kernel.CheckContext() {
 		return fmt.Errorf("%s", a.tr("原关于面板已变化"))
 	}
 	const effect = "about.link.opened"
-	if err := e.kernel.requireEffects(effect); err != nil {
+	if err := e.kernel.RequireEffects(effect); err != nil {
 		return err
 	}
 	if a.openExternal == nil {
@@ -170,5 +171,5 @@ func (a *App) applyAboutLink(e *uiCommandExecution, v *aboutLinkIntent) error {
 	if err := a.openExternal(v.url); err != nil {
 		return fmt.Errorf("%s: %w", a.tr("无法打开浏览器"), err)
 	}
-	return e.kernel.commitGuard(commandKernelGuard{}, commandKernelGuard{}, []commandKernelEffect{{Kind: effect, After: e.auxiliary.after}}, a.uiStateToken)
+	return e.kernel.CommitGuard(cmdkernel.Guard{}, cmdkernel.Guard{}, []cmdkernel.Effect{{Kind: effect, After: e.auxiliary.after}}, a.uiStateToken)
 }

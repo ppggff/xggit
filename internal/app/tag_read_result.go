@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"fmt"
+	"xggit/internal/cmdkernel"
 	"xggit/internal/gitread"
 )
 
@@ -10,7 +11,7 @@ type tagRead struct {
 	owner        *session
 	page         *page
 	repo         *gitread.Repo
-	guard        commandKernelGuard
+	guard        cmdkernel.Guard
 	execution    *uiCommandExecution
 	task         *uiCommandTask
 	resources    taskResources
@@ -71,7 +72,7 @@ func (a *App) beginTagRead(plan *tagRead, parent *uiCommandTask) {
 		}
 		return
 	}
-	a.runTask(plan.execution, parent, &plan.page.historyJob, plan.repo.Location(), "load-tags", plan.resources, discardCanceledRead, func(ctx context.Context) (func(), error) {
+	a.runTask(plan.execution, parent, &plan.page.historyJob, plan.repo.Location(), "load-tags", plan.resources, cmdkernel.DiscardCanceledRead, func(ctx context.Context) (func(), error) {
 		info, err := plan.repo.TagInfo(ctx, plan.object)
 		info.Name = plan.name
 		result := tagReadResult{info: info, failure: err}
@@ -90,7 +91,7 @@ func (a *App) tagReadCurrent(plan *tagRead) bool {
 		return false
 	}
 	p := plan.page
-	return plan.guard.matches(a.liveOpenPageGuard(plan.owner, p)) && sameReadRepository(p.repo, plan.repo) && p.kind == "tag" && p.sourceRev == plan.object && p.draft.Text() == plan.name && p.historyJob.seq == plan.generation && a.commands.active == plan.execution && a.commands.activeTask == plan.task && a.taskBinding == plan.resources.binding
+	return plan.guard.Matches(a.liveOpenPageGuard(plan.owner, p)) && sameReadRepository(p.repo, plan.repo) && p.kind == "tag" && p.sourceRev == plan.object && p.draft.Text() == plan.name && p.historyJob.seq == plan.generation && a.commands.active == plan.execution && a.commands.activeTask == plan.task && a.taskBinding == plan.resources.binding
 }
 func discardTagRead(plan *tagRead) {
 	if plan != nil && plan.page != nil && plan.page.historyJob.seq == plan.generation {
@@ -123,14 +124,14 @@ func (a *App) publishCommandTagResult(plan *tagRead, result tagReadResult) bool 
 		after := before
 		before.Operation, after.Operation = e.result.CommandID, e.result.CommandID
 		after.Phase, after.Revision, after.Path = "body-"+status, plan.object, ""
-		body := commandKernelBody{Kind: "tag", Status: status, Revision: plan.object}
-		owner := plan.task.kernel.guard.Owner
-		b := commandKernelTarget{Owner: owner, Lifecycle: &before, Object: tagObjectValue(p.tag)}
-		z := commandKernelTarget{Owner: owner, Lifecycle: &after, Body: &body}
+		body := cmdkernel.Body{Kind: "tag", Status: status, Revision: plan.object}
+		owner := plan.task.kernel.Guard.Owner
+		b := cmdkernel.Target{Owner: owner, Lifecycle: &before, Object: tagObjectValue(p.tag)}
+		z := cmdkernel.Target{Owner: owner, Lifecycle: &after, Body: &body}
 		if result.failure == nil {
 			z.Object = tagObjectValue(&result.info)
 		}
-		err := plan.task.kernel.commit(plan.task.kernel.guard, []commandKernelEffect{{Kind: "page.body." + status, Before: b, After: z}}, func() UIStateToken {
+		err := plan.task.kernel.Commit(plan.task.kernel.Guard, []cmdkernel.Effect{{Kind: "page.body." + status, Before: b, After: z}}, func() cmdkernel.StateToken {
 			if result.failure == nil {
 				installTagResult(plan, result)
 			}

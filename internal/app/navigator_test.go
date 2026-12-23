@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/egoist/mygo/ui"
+	"xggit/internal/cmdkernel"
 	"xggit/internal/gitread"
 	"xggit/internal/workspacenav"
 )
@@ -430,7 +431,7 @@ func TestWorkspaceNavigatorEnterMatchesExplicitPageActivation(t *testing.T) {
 	if a.palette || a.current() != s || s.current() != target {
 		t.Fatal("Enter did not activate the candidate page")
 	}
-	var keyboard *commandKernelEffect
+	var keyboard *cmdkernel.Effect
 	for _, id := range a.commands.order {
 		r, _ := a.UICommandResult(id)
 		if r.CommandID == "page.activate" && r.Status == "completed" {

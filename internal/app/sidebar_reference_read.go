@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"maps"
 	"slices"
+	"xggit/internal/cmdkernel"
 	"xggit/internal/gitread"
 )
 
@@ -41,7 +42,7 @@ func (a *App) sidebarReferenceKey(owner *session) (string, gitread.Executor, err
 	if err != nil {
 		errorKey = err.Error()
 	}
-	return preferenceKey([]any{a.commandRun(), fmt.Sprintf("%p:%d:%p:%d:%p", owner, owner.commandEpoch, p, p.commandInstance, p.repo), p.repo.Location(), query, owner.refs, executor, errorKey}), executor, err
+	return cmdkernel.Key([]any{a.commandRun(), fmt.Sprintf("%p:%d:%p:%d:%p", owner, owner.commandEpoch, p, p.commandInstance, p.repo), p.repo.Location(), query, owner.refs, executor, errorKey}), executor, err
 }
 func (a *App) sidebarReferenceReadCurrent(read *sidebarReferenceRead) bool {
 	if read == nil || read.page == nil || read.owner == nil || a.closing || !a.foregroundPage(read.owner, read.page) || read.focus != a.navigationFocus() || a.commandRun() != read.run || read.owner.commandEpoch != read.epoch || sidebarMode(read.owner) != "仅引用" || sidebarReferenceTarget(read.owner) != read.page || read.page.commandInstance != read.instance || read.page.repo != read.repository || read.page.restorePending() || read.page.referenceJob.seq != read.generation || read.page.referenceKey != read.key {
@@ -124,7 +125,7 @@ func (a *App) maintainSidebarReferenceReads() {
 		// worker failures. Generic job settlement writes err before invoking apply.
 		// The port must be the final owner guard for both successful and failed IO.
 		resources.err = nil
-		a.runTask(nil, nil, &p.referenceJob, p.repo.Location(), "load-ref-scope", resources, discardCanceledRead, func(ctx context.Context) (func(), error) {
+		a.runTask(nil, nil, &p.referenceJob, p.repo.Location(), "load-ref-scope", resources, cmdkernel.DiscardCanceledRead, func(ctx context.Context) (func(), error) {
 			if preparationErr != nil {
 				return func() { a.installSidebarReferenceRead(read, nil, preparationErr) }, preparationErr
 			}

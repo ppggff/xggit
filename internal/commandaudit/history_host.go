@@ -48,7 +48,7 @@ func historyHostSource(r *Report, rel string, file *ast.File) {
 			"selectIntent":                   {"!b.valid()", "intent.Projection != historyProjectionToken(b.frame.page)", "intent.Base != historySelectionToken(b.frame.page)", `ID: "history.select"`, `effect.Kind == "history.selection.applied"`, `effect.After.SelectionKey == historySelectionToken(b.frame.page)`},
 			"chooseMenu":                     {"scope.keys[choice.Key]", "!permitted", "!b.valid()", "scope.token != b.expected", "scope.selection != historySelectionToken(b.frame.page)", "b.app.navigationMenuValid(b.frame.plan)", "b.frame.plan.requests[choice.Key]", "input && choice.Key == historyview.GraphSpacingInputKey", "b.app.graphSpacingValue(choice.Value)", "b.app.ExecuteUICommand(request)"},
 			"consumeHistoryReport":           {"report.Scene != frame.scene", "a.verifyHistoryMenuResult(frame, report.MenuResult)", "bridge.selectionAcknowledged(report.Selection, report.SelectionResult)", "!bridge.valid()", "action.Scene != frame.scene", "action.Token != frame.token", "frame.plan.requests[action.Key]"},
-			"selectionAcknowledged":          {"result.Sequence != intent.Sequence", "result.Proposal != preferenceKey(intent)", "hmac.Equal"},
+			"selectionAcknowledged":          {"result.Sequence != intent.Sequence", "result.Proposal != cmdkernel.Key(intent)", "hmac.Equal"},
 		}
 		if rel == "internal/app/history_reading.go" && fn.Name.Name == "historyComponentPose" {
 			for _, guard := range []string{"p.historySource.owner != p", "p.historySource.native.Read()", "report.Scene != p.historySource.scene", "report.Rows != historyReadingRowsToken(p)", "len(p.graph.Rows) == 0", "validHistoryCoordinate"} {

@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"xggit/internal/automation"
+	"xggit/internal/cmdkernel"
 	"xggit/internal/collaboration"
 	"xggit/internal/gitread"
 	"xggit/internal/sourceread"
@@ -244,7 +245,7 @@ func (a *App) prepareShowIntent(command string, s *session, p *page, d *cliShowA
 	guard := a.historyOwnerGuard(s, p)
 	v := &readLifecycleIntent{id: command, route: command, cliShow: d, owner: s, origin: p,
 		focus: p, activate: true, guard: guard, originGuard: guard, startFocus: a.navigationFocus(), location: p.repo.Location(),
-		state: commandKernelReadLifecycle{Operation: command, Phase: "requested", Location: p.repo.Location()}}
+		state: cmdkernel.ReadLifecycle{Operation: command, Phase: "requested", Location: p.repo.Location()}}
 	if d.source && d.line.Start == 0 {
 		binding, err := a.newExecutionBinding(d.binding.executor)
 		if err != nil {
@@ -290,7 +291,7 @@ func (a *App) applyCLIShow(v *readLifecycleIntent) error {
 	reader := a.fileReader()
 	admitted := *d
 	a.runTask(e, parent, &p.sourceJob, d.binding.location, "cli-show-source",
-		taskResources{binding: v.binding}, discardCanceledRead, func(ctx context.Context) (func(), error) {
+		taskResources{binding: v.binding}, cmdkernel.DiscardCanceledRead, func(ctx context.Context) (func(), error) {
 			snapshot, err := readCLIShow(ctx, reader, v.binding, admitted)
 			sourceErr, precise := err.(*automation.Error)
 			if err != nil && !precise {

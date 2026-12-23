@@ -3,6 +3,7 @@ package app
 import (
 	"slices"
 	"sort"
+	"xggit/internal/cmdkernel"
 	"xggit/internal/gitread"
 )
 
@@ -41,7 +42,7 @@ func (c *pageObservationCache) observeQuery(p *page) {
 	c.bindPage(p)
 	if c.queryKey == "" || !sameObservedQuery(c.query, p.query) {
 		c.query = cloneUIQuery(p.query)
-		c.queryKey = preferenceKey(c.query)
+		c.queryKey = cmdkernel.Key(c.query)
 		c.menuKey = ""
 	}
 }
@@ -52,7 +53,7 @@ func (p *page) navigationQueryToken() string {
 	if c.menuKey == "" {
 		q := c.query
 		q.Skip, q.Limit = 0, 0
-		c.menuKey = preferenceKey(q)
+		c.menuKey = cmdkernel.Key(q)
 	}
 	return c.menuKey
 }
@@ -81,12 +82,12 @@ func (c *pageObservationCache) fingerprints(p *page) (string, string) {
 	c.observeQuery(p)
 	ids := c.selectedIDs(p)
 	if c.selectionKey == "" {
-		c.selectionKey = preferenceKey(ids)
+		c.selectionKey = cmdkernel.Key(ids)
 	}
 	return c.queryKey, c.selectionKey
 }
 
-func (a *App) uiStateToken() UIStateToken { return a.observeUIState(false).Token }
+func (a *App) uiStateToken() cmdkernel.StateToken { return a.observeUIState(false).Token }
 
 // Builtins contribute only these four fields, in registry order, to the
 // state fingerprint. User definitions retain their full dynamic schema.

@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"maps"
 
+	"xggit/internal/cmdkernel"
 	"xggit/internal/gitread"
 	"xggit/internal/repocatalog"
 )
@@ -54,7 +55,7 @@ func catalogWriteCommand(id string) bool {
 
 func (a *App) catalogWritePanelKey(key string) string {
 	d, exists := a.catalog.panel.Drafts[key]
-	return preferenceKey(struct {
+	return cmdkernel.Key(struct {
 		Open              bool
 		Section, Selected string
 		Exists            bool
@@ -132,7 +133,7 @@ func (a *App) resolveCatalogWrite(id string, args uiCommandArgs) (*readLifecycle
 					if p == nil {
 						return nil, fmt.Errorf("仓库页面合同不完整")
 					}
-					v.reloads = append(v.reloads, &catalogReloadTarget{owner: s, page: p, guard: a.historyOwnerGuard(s, p), selection: p.selected.revision, queryKey: preferenceKey(p.query)})
+					v.reloads = append(v.reloads, &catalogReloadTarget{owner: s, page: p, guard: a.historyOwnerGuard(s, p), selection: p.selected.revision, queryKey: cmdkernel.Key(p.query)})
 				}
 			}
 		}
@@ -216,7 +217,7 @@ func (a *App) resolveCatalogWrite(id string, args uiCommandArgs) (*readLifecycle
 	// An application write may discover an existing managed choice through a
 	// previously unknown alias. Validation and post-save reading each own their
 	// frozen Binding; the root must not pretend they necessarily use one program.
-	return &readLifecycleIntent{id: id, route: id, args: args, application: true, location: v.location, catalogWrite: v, state: commandKernelReadLifecycle{Operation: id, Phase: "prepared", SourceID: v.ref.SourceID, Location: v.location, Repository: v.expectedIdentity}}, nil
+	return &readLifecycleIntent{id: id, route: id, args: args, application: true, location: v.location, catalogWrite: v, state: cmdkernel.ReadLifecycle{Operation: id, Phase: "prepared", SourceID: v.ref.SourceID, Location: v.location, Repository: v.expectedIdentity}}, nil
 }
 
 func (a *App) catalogWriteValid(v *catalogWriteIntent) error {
@@ -291,20 +292,20 @@ func (a *App) prepareObservedCatalogWrite(v *catalogWriteIntent, r *gitread.Repo
 	return next, ref, nil
 }
 
-func catalogWriteTarget(c repocatalog.Catalog, ref repocatalog.Reference, v *catalogWriteIntent, phase string) commandKernelTarget {
+func catalogWriteTarget(c repocatalog.Catalog, ref repocatalog.Reference, v *catalogWriteIntent, phase string) cmdkernel.Target {
 	if entry, ok := c.Entries[ref.EntryID]; ok {
 		if _, ok := entry.Sources[ref.SourceID]; ok {
 			return catalogClosureTarget(c, ref, v.id, phase)
 		}
 	}
 	fact := catalogExecutionFact(c)
-	return commandKernelTarget{Catalog: &fact, Lifecycle: &commandKernelReadLifecycle{Operation: v.id, Phase: phase, SourceID: ref.SourceID, Location: v.location, Repository: v.expectedIdentity}}
+	return cmdkernel.Target{Catalog: &fact, Lifecycle: &cmdkernel.ReadLifecycle{Operation: v.id, Phase: phase, SourceID: ref.SourceID, Location: v.location, Repository: v.expectedIdentity}}
 }
 
 // The storage CAS succeeds before the non-failing business swap. Only a draft
 // this submission actually owns may be cleared; unrelated/hidden raw input stays.
 func (a *App) publishCatalogWrite(e *uiCommandExecution, next repocatalog.Catalog, ref repocatalog.Reference) error {
-	if e == nil || e.lifecycle == nil || e.lifecycle.catalogWrite == nil || e.kernel == nil || !e.kernel.running() || e.kernel.applying {
+	if e == nil || e.lifecycle == nil || e.lifecycle.catalogWrite == nil || e.kernel == nil || !e.kernel.Running() || e.kernel.Applying {
 		return fmt.Errorf("缺少正式目录保存合同")
 	}
 	v := e.lifecycle.catalogWrite
@@ -332,7 +333,7 @@ func (a *App) publishCatalogWrite(e *uiCommandExecution, next repocatalog.Catalo
 		}
 	}
 	before := v.store.Snapshot()
-	changed := preferenceKey(before) != preferenceKey(next)
+	changed := cmdkernel.Key(before) != cmdkernel.Key(next)
 	if changed {
 		if err := v.store.Update(v.before.Revision, nil, func(c *repocatalog.Catalog) error { *c = next.Clone(); return nil }); err != nil {
 			e.fail("catalog_save_failed", err.Error())
@@ -340,7 +341,7 @@ func (a *App) publishCatalogWrite(e *uiCommandExecution, next repocatalog.Catalo
 		}
 	}
 	after := v.store.Snapshot()
-	effects := []commandKernelEffect{}
+	effects := []cmdkernel.Effect{}
 	if changed {
 		kind := "catalog.entry.configured"
 		if v.id == "catalog.add" {
@@ -349,7 +350,7 @@ func (a *App) publishCatalogWrite(e *uiCommandExecution, next repocatalog.Catalo
 		if v.args.Direction != "" {
 			kind = "catalog.order.applied"
 		}
-		effects = append(effects, commandKernelEffect{Kind: kind, Before: catalogWriteTarget(before, v.ref, v, "registered"), After: catalogWriteTarget(after, ref, v, "saved")})
+		effects = append(effects, cmdkernel.Effect{Kind: kind, Before: catalogWriteTarget(before, v.ref, v, "registered"), After: catalogWriteTarget(after, ref, v, "saved")})
 	}
 	state := a.catalog.panel.State
 	drafts := cloneCatalogDrafts(a.catalog.panel.Drafts)
@@ -365,9 +366,9 @@ func (a *App) publishCatalogWrite(e *uiCommandExecution, next repocatalog.Catalo
 	afterPanel := catalogPanelFact(state, drafts, a.catalog.panel.ProfileDrafts, a.catalog.panelEpoch)
 	if beforePanel.Key != afterPanel.Key {
 		afterPanel.Session++
-		effects = append(effects, commandKernelEffect{Kind: "catalog.panel.changed", Before: commandKernelTarget{Auxiliary: &beforePanel}, After: commandKernelTarget{Auxiliary: &afterPanel}})
+		effects = append(effects, cmdkernel.Effect{Kind: "catalog.panel.changed", Before: cmdkernel.Target{Auxiliary: &beforePanel}, After: cmdkernel.Target{Auxiliary: &afterPanel}})
 	}
-	swap := func() UIStateToken {
+	swap := func() cmdkernel.StateToken {
 		v.saved, v.ref = true, ref
 		v.result.EntryID, v.result.SourceID, v.result.CatalogChanged = ref.EntryID, ref.SourceID, changed
 		e.result.Data = v.result
@@ -390,12 +391,12 @@ func (a *App) publishCatalogWrite(e *uiCommandExecution, next repocatalog.Catalo
 		return nil
 	}
 	if task != nil && task.execution == e {
-		return task.kernel.commit(g, effects, swap)
+		return task.kernel.Commit(g, effects, swap)
 	}
-	return e.kernel.commit(g, effects, swap)
+	return e.kernel.Commit(g, effects, swap)
 }
 
-func (a *App) catalogWriteTaskGuard(v *catalogWriteIntent, j *job, generation uint64) commandKernelGuard {
+func (a *App) catalogWriteTaskGuard(v *catalogWriteIntent, j *job, generation uint64) cmdkernel.Guard {
 	if a.catalogWriteValid(v) != nil {
 		return invalidLifecycleGuard()
 	}
@@ -403,9 +404,9 @@ func (a *App) catalogWriteTaskGuard(v *catalogWriteIntent, j *job, generation ui
 		if j != &a.catalog.job || generation != v.firstGeneration {
 			return invalidLifecycleGuard()
 		}
-		return commandKernelGuard{Requests: []commandKernelRequestFence{{Lane: "catalog-write:" + preferenceKey(v.before) + ":" + v.panelKey, Generation: generation}}}
+		return cmdkernel.Guard{Requests: []cmdkernel.RequestFence{{Lane: "catalog-write:" + cmdkernel.Key(v.before) + ":" + v.panelKey, Generation: generation}}}
 	}
-	return commandKernelGuard{}
+	return cmdkernel.Guard{}
 }
 
 func (a *App) applyCatalogWrite(e *uiCommandExecution) error {
@@ -418,7 +419,7 @@ func (a *App) applyCatalogWrite(e *uiCommandExecution) error {
 		return a.publishCatalogWrite(e, v.next, v.ref)
 	}
 	a.catalog.fromPanel = v.fromPanel
-	a.runTask(e, a.commands.activeTask, &a.catalog.job, v.location, "catalog-validate", taskResources{executor: v.executor, binding: v.validationBinding, sourceID: v.ref.SourceID}, discardCanceledRead, func(ctx context.Context) (func(), error) {
+	a.runTask(e, a.commands.activeTask, &a.catalog.job, v.location, "catalog-validate", taskResources{executor: v.executor, binding: v.validationBinding, sourceID: v.ref.SourceID}, cmdkernel.DiscardCanceledRead, func(ctx context.Context) (func(), error) {
 		r, err := gitread.Open(ctx, v.location)
 		if err != nil {
 			return nil, err
@@ -483,7 +484,7 @@ func (a *App) continueCatalogWrite(e *uiCommandExecution) error {
 	// Bound SSH transport handles are private runtime fields. Compare the
 	// explicit configuration value, then retain the already frozen handle when
 	// the persisted choice is the same; transport pointers cannot cause a rebind.
-	if binding == nil || preferenceKey(binding.Executor()) != preferenceKey(executor) {
+	if binding == nil || cmdkernel.Key(binding.Executor()) != cmdkernel.Key(executor) {
 		binding, err = a.bindingForTask(executor)
 		if err != nil {
 			return err
@@ -502,7 +503,7 @@ func (a *App) coordinateCatalogWrite(e *uiCommandExecution) {
 	}
 	if activation := e.lifecycle.catalogActivation; activation != nil {
 		v.result.Opened, v.result.ReadingReady = activation.installed, activation.ready
-		for _, receipt := range e.kernel.result.Receipts {
+		for _, receipt := range e.kernel.Result.Receipts {
 			for _, effect := range receipt.Effects {
 				if effect.Kind == "repository.activated" {
 					v.result.Activated = true

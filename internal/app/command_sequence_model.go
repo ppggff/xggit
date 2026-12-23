@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"xggit/internal/cmdkernel"
 	"xggit/internal/gitread"
 )
 
@@ -24,7 +25,7 @@ type UISequenceStep struct {
 	Status    string            `json:"status"`
 	Revision  uint64            `json:"revision,omitempty"`
 	Effect    bool              `json:"effect"`
-	Error     *UICommandError   `json:"error,omitempty"`
+	Error     *cmdkernel.Error  `json:"error,omitempty"`
 	Outputs   map[string]string `json:"outputs,omitempty"`
 }
 type UISequenceRun struct {
@@ -43,7 +44,7 @@ type UISequenceRun struct {
 	HasEffects     bool              `json:"hasEffects"`
 	Completed      int               `json:"completed"`
 	Total          int               `json:"total"`
-	Error          *UICommandError   `json:"error,omitempty"`
+	Error          *cmdkernel.Error  `json:"error,omitempty"`
 	Definitions    map[string]uint64 `json:"definitions"`
 	Steps          []UISequenceStep  `json:"steps"`
 }
@@ -81,7 +82,7 @@ type sequenceSource struct {
 type sequenceFrame struct {
 	definition *userCommandDefinition
 	execution  *uiCommandExecution
-	anchor     *commandKernelTask
+	anchor     *cmdkernel.Task
 	inputs     map[string]json.RawMessage
 	results    map[string]UISequenceStep
 	index      int
@@ -115,11 +116,11 @@ type sequenceRuntime struct {
 }
 
 func cloneSequenceRun(v UISequenceRun) UISequenceRun {
-	v.Error = cloneKernelError(v.Error)
+	v.Error = cmdkernel.CloneError(v.Error)
 	v.Definitions = maps.Clone(v.Definitions)
 	v.Steps = slices.Clone(v.Steps)
 	for i := range v.Steps {
-		v.Steps[i].Error = cloneKernelError(v.Steps[i].Error)
+		v.Steps[i].Error = cmdkernel.CloneError(v.Steps[i].Error)
 		v.Steps[i].Outputs = maps.Clone(v.Steps[i].Outputs)
 	}
 	return v

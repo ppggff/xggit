@@ -30,7 +30,7 @@ func TestFileTreeBoundaryRejectsOwnersExecutorsAndSharedValues(t *testing.T) {
 		{"internal/app/helper.go", `func(a *App)syncDirectories(p *page){}`, "retired tree authority returned"},
 		{"internal/app/helper.go", `type page struct{tree ui.OutlineState[string]}`, "page holds native writable tree"},
 		{"internal/app/filetree_reading.go", `func(p *page)captureFilesComponentPose(){p.fileFilter="hidden"}`, "primitive capture writes business state"},
-		{"internal/app/directory_derived_read.go", `func(a *App)maintainDirectoryReads(){a.runTask(a.commands.active,nil,&p.treeJob,location,"rebuild-directory",resources,discardCanceledRead,work)}`, "task scheduler omits explicit owner"},
+		{"internal/app/directory_derived_read.go", `func(a *App)maintainDirectoryReads(){a.runTask(a.commands.active,nil,&p.treeJob,location,"rebuild-directory",resources,cmdkernel.DiscardCanceledRead,work)}`, "task scheduler omits explicit owner"},
 	} {
 		t.Run(tc.want+"/"+tc.source, func(t *testing.T) {
 			root := t.TempDir()

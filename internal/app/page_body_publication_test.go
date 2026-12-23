@@ -6,10 +6,11 @@ import (
 	"path/filepath"
 	"reflect"
 	"testing"
+	"xggit/internal/cmdkernel"
 )
 
-func bodyFacts(r UICommandResult) []commandKernelBody {
-	var out []commandKernelBody
+func bodyFacts(r UICommandResult) []cmdkernel.Body {
+	var out []cmdkernel.Body
 	for _, receipt := range r.Receipts {
 		for _, effect := range receipt.Effects {
 			if effect.After.Body != nil {
@@ -78,7 +79,7 @@ func TestPageBodyPublicationsRealGitAndDetachedResults(t *testing.T) {
 func TestPageBodyFailureAndRetiredPublication(t *testing.T) {
 	a, p, wait := readingFixture(t)
 	r := wait(a.ExecuteUICommand(a.pageCommandRequest("code.search", `{"query":"[","regexp":true}`)))
-	if r.Status != "failed" || !reflect.DeepEqual(bodyFacts(r), []commandKernelBody{{Kind: "search", Status: "failed", Revision: p.repo.Head}}) {
+	if r.Status != "failed" || !reflect.DeepEqual(bodyFacts(r), []cmdkernel.Body{{Kind: "search", Status: "failed", Revision: p.repo.Head}}) {
 		t.Fatal("failed read was not an explicit body failure", r.Status, bodyFacts(r))
 	}
 	readRun(t, a, wait, "page.activate", uiCommandArgs{Page: p.id})

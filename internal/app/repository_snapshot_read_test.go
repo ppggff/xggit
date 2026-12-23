@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"xggit/internal/cmdkernel"
 	"xggit/internal/gitread"
 	"xggit/internal/historyread"
 	"xggit/internal/repocatalog"
@@ -47,7 +48,7 @@ func TestRepositorySnapshotReadDoesNotBorrowCommandAndDetachesSavedState(t *test
 		t.Fatal("startup first read borrowed command authority")
 	}
 	a.restore[0].Pages[0].Inputs.Text = "external mutation"
-	e.kernel.cancel("test_cancel", "unrelated root canceled")
+	e.kernel.Cancel("test_cancel", "unrelated root canceled")
 	for a.openJob.busy || a.current() != nil && a.current().moduleJob.busy {
 		fileSelectionApply(t, queue)
 	}
@@ -132,7 +133,7 @@ func TestReadPublicationAndRepositoryOpenRequireOriginalContract(t *testing.T) {
 	for _, original := range []*uiCommandExecution{nil, e} {
 		a.commands.active = original
 		applied := false
-		if a.publishReadModel(original, "history.inputs.applied", commandKernelTarget{}, commandKernelTarget{}, func() { applied = true; p.draft = p.draft.WithText("bad") }) || applied || p.draft.Text() != before {
+		if a.publishReadModel(original, "history.inputs.applied", cmdkernel.Target{}, cmdkernel.Target{}, func() { applied = true; p.draft = p.draft.WithText("bad") }) || applied || p.draft.Text() != before {
 			t.Fatal("missing read contract applied business state")
 		}
 		a.openConfigured(original, p.repo.Location(), nil)

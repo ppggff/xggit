@@ -40,7 +40,7 @@ func startDiagnosticReadCore(t *testing.T, a *App, id string) (*uiCommandExecuti
 	a.commands.executions = map[string]*uiCommandExecution{e.result.RequestID: e}
 	a.commands.active = e
 	err = a.applyAuxiliary(e)
-	e.kernel.finishBody(err)
+	e.kernel.FinishBody(err)
 	a.commands.active = nil
 	if err != nil {
 		t.Fatal(err)
@@ -49,7 +49,7 @@ func startDiagnosticReadCore(t *testing.T, a *App, id string) (*uiCommandExecuti
 		a.diagnostic.job.stop()
 		a.diagnostic.liveJob.stop()
 		a.releaseDiagnosticLifetime()
-		e.kernel.cancel("fixture_done", "done")
+		e.kernel.Cancel("fixture_done", "done")
 	})
 	return e, v, q
 }

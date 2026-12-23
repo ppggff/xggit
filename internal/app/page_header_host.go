@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"github.com/egoist/mygo/ui"
 	"strings"
+	"xggit/internal/cmdkernel"
 	"xggit/internal/collaboration"
 	"xggit/internal/pageui"
 	"xggit/internal/pageview"
@@ -13,7 +14,7 @@ import (
 type pageHeaderFrame struct {
 	owner        *session
 	page         *page
-	guard        commandKernelGuard
+	guard        cmdkernel.Guard
 	scene, token string
 	model        pageview.Header
 	requests     map[string]UICommandRequest
@@ -51,7 +52,7 @@ func (a *App) pageHeaderToken(s *session, p *page) string {
 	if len(marks) != 0 {
 		choices = a.markTodoChoices(s)
 	}
-	return preferenceKey([]any{a.pageHeaderScene(s), focus.repository, focus.page, p.id, p.commandInstance, p.detailsHidden, tabs, trail, s.navigation.index, pageHeaderRefreshBusy(s, p), p.locationJob.err, s.recentJob.err, marks, choices})
+	return cmdkernel.Key([]any{a.pageHeaderScene(s), focus.repository, focus.page, p.id, p.commandInstance, p.detailsHidden, tabs, trail, s.navigation.index, pageHeaderRefreshBusy(s, p), p.locationJob.err, s.recentJob.err, marks, choices})
 }
 func (a *App) projectPageHeader(c *ui.Context, s *session) pageHeaderFrame {
 	p := s.current()
@@ -144,7 +145,7 @@ func (a *App) projectPageHeader(c *ui.Context, s *session) pageHeaderFrame {
 	for _, tab := range tabs {
 		identities = append(identities, []any{tab.ID, tab.Title, tab.Incarnation})
 	}
-	v := pageview.HeaderValues{MenuDecorated: widgetDecorated(c, "action.border", a), MenuBorder: paletteWidget(c, "action.border", a), Scene: f.scene, Token: f.token, TabsIdentity: preferenceKey(identities), TabsScene: fmt.Sprintf("%s:tabs:%p:%d:%d", a.commandRun(), s, s.commandEpoch, a.sessions.Selection()), ActiveID: p.id, Notice: tr(c, p.notice), LocateError: jobErrorFor(c, &p.locationJob), RecentError: jobErrorFor(c, &s.recentJob)}
+	v := pageview.HeaderValues{MenuDecorated: widgetDecorated(c, "action.border", a), MenuBorder: paletteWidget(c, "action.border", a), Scene: f.scene, Token: f.token, TabsIdentity: cmdkernel.Key(identities), TabsScene: fmt.Sprintf("%s:tabs:%p:%d:%d", a.commandRun(), s, s.commandEpoch, a.sessions.Selection()), ActiveID: p.id, Notice: tr(c, p.notice), LocateError: jobErrorFor(c, &p.locationJob), RecentError: jobErrorFor(c, &s.recentJob)}
 	v.Font, v.FontSize = a.prefs.regionFont("chrome", "", 0)
 	v.Back = control("后退", "back", "navigation.back", uiCommandArgs{}, !s.navigation.can(-1), false)
 	v.Back.Tooltip = tr(c, "后退：页面与提交")
@@ -213,7 +214,7 @@ func (a *App) projectMarkTodoChoices(f pageHeaderFrame, choices []collaboration.
 	return menu
 }
 func (a *App) consumePageHeaderReport(frame pageHeaderFrame, report pageui.Report) error {
-	if a.closing || a.current() != frame.owner || frame.owner.current() != frame.page || !frame.guard.matches(a.liveOpenPageGuard(frame.owner, frame.page)) || frame.token != a.pageHeaderToken(frame.owner, frame.page) || report.Scene != frame.scene || report.Token != frame.token {
+	if a.closing || a.current() != frame.owner || frame.owner.current() != frame.page || !frame.guard.Matches(a.liveOpenPageGuard(frame.owner, frame.page)) || frame.token != a.pageHeaderToken(frame.owner, frame.page) || report.Scene != frame.scene || report.Token != frame.token {
 		return fmt.Errorf("页面工具条场景已变化")
 	}
 	for _, action := range report.Actions {

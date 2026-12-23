@@ -35,6 +35,7 @@ flowchart TD
 | 宿主 | `app` | 持有应用、仓库、页面状态，注册并执行命令，管理任务，把状态投影给组件 |
 | Git 读取 | `gitread` | 通过已绑定的执行环境只读访问本地或 SSH 仓库 |
 | 读取准备 | `historyread`、`detailread`、`searchread`、`blameread`、`sourceread`、`workingcommentread` | 把 Git 数据整理成页面、CLI 或评论需要的结果，不依赖 `app` |
+| 命令内核 | `cmdkernel` | 命令的执行、任务、守卫、提交和回执，只在 UI 线程上修改 |
 | 显示值 | `*view`、`historyrow` | 与宿主状态分离的显示数据 |
 | 原生组件 | `*ui`、`stdwidgets`、`stdreader`、`viewui` | 绘制、布局和临时手势，向宿主报告用户意图 |
 | 语义动作 | `historycommand`、`filetreecommand`、`navigationcommand`、`searchcommand`、`keyboardcommand` | 组件可以提出的有限动作，由宿主解析成稳定命令 |
@@ -53,9 +54,11 @@ flowchart TD
 
 已搬出的功能状态写成不可变的值：字段不导出，修改用 `With…` 方法返回新值，map 在出入时复制。`app` 只在命令提交时把新值装进页面。目前有 `feature/sidebar`（侧栏的过滤、排序、展开与选中）。
 
-其余小包的职责见各自的包注释。`app` 仍是最大的包。命令内核（下节的执行与发布部分）是它的私有实现。
+其余小包的职责见各自的包注释。`app` 仍是最大的包。
 
-功能逻辑移出 `app` 时，内核留在原处。功能包用小接口声明需要的应用事实、任务启动和提交，由 `app` 的适配器接到任务槽和内核，构造守卫、效果和状态令牌。功能包不导入 `app` 或界面包，状态字段不导出，只有 `app` 可以导入它。目前更新检查、安装和恢复工具定位按这种方式放在 `updatecontrol`，适配器在 `internal/app/update_commands.go`、`update_install_commands.go` 和 `update_recovery_commands.go`。更新的取消命令和启动后的健康确认仍在 `app`。
+命令内核在 `cmdkernel`：执行和任务的登记与结算、目标守卫、提交时的核对、回执，以及取消策略。它不依赖 `app`，也不认识按钮、页面和任务槽，这些由 `app` 接上。回执里各功能的事实类型暂时也放在内核里，之后随功能搬走。
+
+目前功能包不直接用内核。功能包用小接口声明需要的应用事实、任务启动和提交，由 `app` 的适配器接到任务槽和内核，构造守卫、效果和状态令牌。功能包不导入 `app` 或界面包，状态字段不导出，只有 `app` 可以导入它。目前更新检查、安装和恢复工具定位按这种方式放在 `updatecontrol`，适配器在 `internal/app/update_commands.go`、`update_install_commands.go` 和 `update_recovery_commands.go`。更新的取消命令和启动后的健康确认仍在 `app`。
 
 ## 命令路径
 
@@ -79,7 +82,7 @@ flowchart LR
 2. **准入**。`executeUICommand`（`internal/app/ui_command_execution.go`）依次核对协议版本、命令、期望的状态令牌、参数和可用性。拒绝时返回错误码，不开始执行。查询在这里直接返回，不建立执行。
 3. **准备与执行**。`prepare` 把参数解析为具体目标，`start` 用该目标建立带身份的执行，`apply` 应用改动或启动读取。
 4. **任务**。`runTask`（`internal/app/app.go`）替换同一任务槽中的旧任务，固定 Git 绑定，在后台读取。`completeTask` 回到 UI 线程，按任务代次和目标守卫丢弃过期结果。取消策略有两种：读取被取消后丢弃结果，事务类任务以实际返回的结果为准。
-5. **发布**。`commit`（`internal/app/command_kernel_execution.go`）核对来源、仓库、工作树、页面实例和请求代次，以及效果是否在结果合同内，再一次性替换状态并留下回执。
+5. **发布**。`Commit`（`internal/cmdkernel/execution.go`）核对来源、仓库、工作树、页面实例和请求代次，以及效果是否在结果合同内，再一次性替换状态并留下回执。
 
 命令的参数有两种写法。多数命令共用 `uiCommandArgs`。较新的命令用 `requestCommandRoute`（`internal/app/command_domain_route.go`）声明自己的请求类型，注册时核对它与公开参数是否一致。准备好的目标放在 `uiCommandExecution` 的对应字段中，或统一放进 `intent`，后者不需要再加字段，需要后台读取的目标实现 `guardedIntent`。目前只有四条 `files.*` 命令使用 `intent`。页面经任务可以引用到 `uiCommandExecution`，因此它和组合命令的运行记录都不引用 `App`。
 

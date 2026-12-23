@@ -4,6 +4,7 @@ import (
 	"fmt"
 
 	"github.com/egoist/mygo/ui"
+	"xggit/internal/cmdkernel"
 	"xggit/internal/shellui"
 	"xggit/internal/shellview"
 )
@@ -21,7 +22,7 @@ func (a *App) shellRoster() string {
 	for _, s := range a.sessions.All() {
 		rows = append(rows, []any{fmt.Sprintf("%p", s), s.commandEpoch, a.repositoryCommandKey(s), repoName(s)})
 	}
-	return preferenceKey(rows)
+	return cmdkernel.Key(rows)
 }
 func (a *App) shellHeaderToken(themes []themeSummary) string {
 	active := ""
@@ -36,7 +37,7 @@ func (a *App) shellHeaderToken(themes []themeSummary) string {
 	if a.catalog.store != nil {
 		catalogRevision = a.catalog.store.Revision()
 	}
-	return preferenceKey([]any{a.shellScene(), a.shellRoster(), a.sessions.Selection(), active, detailsAvailable, detailsHidden, a.prefs.Sidebar, a.prefs.SidebarHidden, a.maximizedDetail() != nil, a.prefs.ToolbarSlots, a.prefs.ToolbarOrder, a.prefs.ToolbarUsage, a.workspacePanelOpen(), a.prefs.Theme, a.themeEditor.Open, a.prefs.Language, themes, fmt.Sprintf("%p", a.catalog.store), catalogRevision, a.sharedProfileDisabled()})
+	return cmdkernel.Key([]any{a.shellScene(), a.shellRoster(), a.sessions.Selection(), active, detailsAvailable, detailsHidden, a.prefs.Sidebar, a.prefs.SidebarHidden, a.maximizedDetail() != nil, a.prefs.ToolbarSlots, a.prefs.ToolbarOrder, a.prefs.ToolbarUsage, a.workspacePanelOpen(), a.prefs.Theme, a.themeEditor.Open, a.prefs.Language, themes, fmt.Sprintf("%p", a.catalog.store), catalogRevision, a.sharedProfileDisabled()})
 }
 func (a *App) projectShellHeader(c *ui.Context, width float32) shellHeaderFrame {
 	themes := a.themeSummaries(c.Locale())

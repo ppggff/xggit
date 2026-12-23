@@ -41,7 +41,7 @@ func TestReceiptPersistenceDedicatedPanelQueryAndRestart(t *testing.T) {
 	if !dedicated.Summary.Available || dedicated.Summary.Count != 1 || dedicated.History.Items[0].ExecutionID != r.RequestID || dedicated.History.Items[0].Effects[0].Kind != "message.opened" || dedicated.History.Executions[0].Route != "dedicated" {
 		t.Fatal("dedicated fact not captured", dedicated)
 	}
-	if a.commands.executions[r.RequestID].kernel.onReceipt != nil {
+	if a.commands.executions[r.RequestID].kernel.OnReceipt != nil {
 		t.Fatal("terminal observer retained application")
 	}
 	panel := auxiliaryRun(t, a, "commands.open", uiCommandArgs{Target: "ui.state"})

@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"testing"
 	"time"
+	"xggit/internal/cmdkernel"
 	"xggit/internal/diagnostic"
 )
 
@@ -25,12 +26,12 @@ func TestTaskCancellationPolicyPreservesActualSettlementAndTrace(t *testing.T) {
 				t.Fatal(err)
 			}
 			var j job
-			t.Cleanup(func() { j.stop(); e.kernel.cancel("test_cleanup", "test ended") })
+			t.Cleanup(func() { j.stop(); e.kernel.Cancel("test_cleanup", "test ended") })
 			entered := make(chan struct{})
 			artifact := filepath.Join(t.TempDir(), "owned-result")
-			policy := settleCanceledTransaction
+			policy := cmdkernel.SettleCanceledTransaction
 			if mode == "read" {
-				policy = discardCanceledRead
+				policy = cmdkernel.DiscardCanceledRead
 			}
 			a.commands.active = e
 			published := false
@@ -58,7 +59,7 @@ func TestTaskCancellationPolicyPreservesActualSettlementAndTrace(t *testing.T) {
 						return
 					}
 					task := a.commands.activeTask
-					if err := task.kernel.commit(a.typedTaskGuard(e, &j, j.seq), []commandKernelEffect{{Kind: "fixture.transaction.settled", Before: commandKernelTarget{Reference: "prepared"}, After: commandKernelTarget{Reference: string(bytes)}}}, func() UIStateToken { published = true; e.result.Data = string(bytes); return a.UIState().Token }); err != nil {
+					if err := task.kernel.Commit(a.typedTaskGuard(e, &j, j.seq), []cmdkernel.Effect{{Kind: "fixture.transaction.settled", Before: cmdkernel.Target{Reference: "prepared"}, After: cmdkernel.Target{Reference: string(bytes)}}}, func() cmdkernel.StateToken { published = true; e.result.Data = string(bytes); return a.UIState().Token }); err != nil {
 						e.fail("fixture_publish_failed", err.Error())
 					}
 					if mode == "failed" {
@@ -67,7 +68,7 @@ func TestTaskCancellationPolicyPreservesActualSettlementAndTrace(t *testing.T) {
 				}, outcomeErr
 			})
 			a.commands.active = nil
-			e.kernel.finishBody(nil)
+			e.kernel.FinishBody(nil)
 			select {
 			case <-entered:
 			case <-time.After(5 * time.Second):
@@ -83,9 +84,9 @@ func TestTaskCancellationPolicyPreservesActualSettlementAndTrace(t *testing.T) {
 				j.stop()
 			case "closing":
 				a.closing = true
-				e.kernel.cancel("app_closing", "closing")
+				e.kernel.Cancel("app_closing", "closing")
 			case "kernel-canceled":
-				e.kernel.cancel("canceled", "explicit root cancellation")
+				e.kernel.Cancel("canceled", "explicit root cancellation")
 			}
 			late()
 			got := e.snapshot()
@@ -126,7 +127,7 @@ func TestTaskMissingCancellationContractRejectsBeforeReplacingExistingJob(t *tes
 	called := false
 	a.runTask(a.commands.active, a.commands.activeTask, &j, "", "invalid-contract", taskResources{}, 0, func(context.Context) (func(), error) { called = true; return nil, nil })
 	a.commands.active = nil
-	e.kernel.finishBody(nil)
+	e.kernel.FinishBody(nil)
 	got := e.snapshot()
 	if called || j.seq != 7 || !j.busy || got.Status != "failed" || got.Error.Code != "missing_task_contract" {
 		t.Fatal("missing contract started or superseded work", got, j.seq, j.busy, called)

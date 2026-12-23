@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/egoist/mygo/ui"
+	"xggit/internal/cmdkernel"
 	"xggit/internal/collaborationui"
 	"xggit/internal/filebodyui"
 	"xggit/internal/filebodyview"
@@ -141,10 +142,10 @@ func TestFileBodyRemountDoesNotReplayConsumedFocusOrNavigation(t *testing.T) {
 		t.Fatal("copied page borrowed native pose")
 	}
 	// Querying matches must not materialize semantic scope in the Core reader.
-	before := preferenceKey(p.fileBodyReadingValue().Code)
+	before := cmdkernel.Key(p.fileBodyReadingValue().Code)
 	_ = a.contentUIState(p)
 	_ = a.UIState()
-	if before != preferenceKey(p.fileBodyReadingValue().Code) {
+	if before != cmdkernel.Key(p.fileBodyReadingValue().Code) {
 		t.Fatal("query wrote Core reading")
 	}
 	data, err := json.Marshal(capturePage(p))

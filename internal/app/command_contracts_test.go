@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"xggit/internal/cmdkernel"
 )
 
 func TestRegisteredContractsRejectMissingLifecycleAndUnknownFamilyIDs(t *testing.T) {
@@ -98,11 +99,11 @@ func TestRegisteredActualEffectAndTaskContractPrecedeStateReplacement(t *testing
 	contract.TaskPolicies = []string{}
 	e := testUICommandExecution(t, "history.search")
 	e.lifecycle = &readLifecycleIntent{}
-	e.kernel.effectContract = &contract
+	e.kernel.EffectContract = &contract
 	canceled := false
 	j := job{busy: true, seq: 47, cancel: func() { canceled = true }}
-	a.runTask(e, nil, &j, "", "load-history", taskResources{}, discardCanceledRead, func(ctx context.Context) (func(), error) { t.Fatal("undeclared work started"); return nil, nil })
-	if canceled || !j.busy || j.seq != 47 || e.kernel.result.Error == nil || e.kernel.pending != 0 {
+	a.runTask(e, nil, &j, "", "load-history", taskResources{}, cmdkernel.DiscardCanceledRead, func(ctx context.Context) (func(), error) { t.Fatal("undeclared work started"); return nil, nil })
+	if canceled || !j.busy || j.seq != 47 || e.kernel.Result.Error == nil || e.kernel.Pending != 0 {
 		t.Fatal("missing task contract replaced existing job")
 	}
 }

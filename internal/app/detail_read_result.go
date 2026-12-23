@@ -7,6 +7,7 @@ import (
 	"maps"
 	"slices"
 
+	"xggit/internal/cmdkernel"
 	"xggit/internal/detailread"
 	"xggit/internal/gitread"
 )
@@ -26,7 +27,7 @@ type detailReadPlan struct {
 	owner                    *session
 	page                     *page
 	repo                     *gitread.Repo
-	guard                    commandKernelGuard
+	guard                    cmdkernel.Guard
 	execution                *uiCommandExecution
 	task                     *uiCommandTask
 	resources                taskResources
@@ -164,7 +165,7 @@ func (a *App) readRestoredDetail(origin *pageRestoreRead) {
 	a.beginDetailRead(plan, origin.task)
 }
 func (a *App) readSnapshotHistoryDetail(origin *historyReadPlan) {
-	if origin == nil || origin.page == nil || origin.owner == nil || origin.resources.binding == nil || !origin.snapshot || !origin.installed || origin.execution != nil || origin.task != nil || a.commands.active != nil || a.commands.activeTask != nil || !origin.sourceCurrent() || origin.page.historyJob.seq != origin.generation || !origin.guard.matches(a.liveOpenPageGuard(origin.owner, origin.page)) || a.taskBinding != origin.resources.binding {
+	if origin == nil || origin.page == nil || origin.owner == nil || origin.resources.binding == nil || !origin.snapshot || !origin.installed || origin.execution != nil || origin.task != nil || a.commands.active != nil || a.commands.activeTask != nil || !origin.sourceCurrent() || origin.page.historyJob.seq != origin.generation || !origin.guard.Matches(a.liveOpenPageGuard(origin.owner, origin.page)) || a.taskBinding != origin.resources.binding {
 		a.error = "历史详情缺少原快照安装合同"
 		return
 	}
@@ -252,13 +253,13 @@ func (a *App) beginDetailRead(plan *detailReadPlan, parent *uiCommandTask) {
 	}
 	var mergeSelection context.Context
 	if stageMerge {
-		mergeSelection = plan.execution.kernel.ctx
+		mergeSelection = plan.execution.kernel.Ctx
 	}
 	reader, repo := a.fileReader(), plan.repo
 	file := plan.fileRequest(plan.mode, plan.kind == detailSide)
 	preserveOnFileError, key := plan.preserveOnFileError, plan.treeKey
 	previous := plan.job.seq
-	a.runTask(plan.execution, parent, plan.job, plan.repo.Location(), operation, plan.resources, discardCanceledRead, func(ctx context.Context) (func(), error) {
+	a.runTask(plan.execution, parent, plan.job, plan.repo.Location(), operation, plan.resources, cmdkernel.DiscardCanceledRead, func(ctx context.Context) (func(), error) {
 		readTarget := plan.readingTarget
 		var base *workingReadingBase
 		if plan.kind == detailSide {
@@ -390,7 +391,7 @@ func (a *App) detailReadCurrent(plan *detailReadPlan) bool {
 		poseCurrent = plan.mode == p.mode && p.detail.next.mode == nil && plan.execution != nil && plan.execution.selection != nil && plan.job == &p.statsJob
 	}
 	owned := plan.job != &p.detailJob || p.detail.owns(plan.generation)
-	return owned && a.externalPageReadCurrent(plan.external, plan.owner, p) && sameReadComparison(p.repo, plan.repo, plan.comparison, plan.scope) && plan.guard.matches(a.liveOpenPageGuard(plan.owner, p)) && plan.job.seq == plan.generation && poseCurrent && p.selected.revision == plan.selection && a.commands.active == plan.execution && a.commands.activeTask == plan.task && (direct || a.taskBinding == plan.resources.binding)
+	return owned && a.externalPageReadCurrent(plan.external, plan.owner, p) && sameReadComparison(p.repo, plan.repo, plan.comparison, plan.scope) && plan.guard.Matches(a.liveOpenPageGuard(plan.owner, p)) && plan.job.seq == plan.generation && poseCurrent && p.selected.revision == plan.selection && a.commands.active == plan.execution && a.commands.activeTask == plan.task && (direct || a.taskBinding == plan.resources.binding)
 }
 func (a *App) detailResultMatches(plan *detailReadPlan, result detailReadResult) bool {
 	if result.failure != nil {
@@ -440,30 +441,30 @@ func (a *App) publishCommandDetailResult(plan *detailReadPlan, result detailRead
 	} else if result.contentError != nil {
 		status, kind = "content-failed", "history.detail.content-failed"
 	}
-	guard := e.kernel.guard
+	guard := e.kernel.Guard
 	if plan.task != nil {
-		guard = plan.task.kernel.guard
+		guard = plan.task.kernel.Guard
 	}
-	var fact commandKernelEffect
-	var lifecycle *commandKernelReadLifecycle
+	var fact cmdkernel.Effect
+	var lifecycle *cmdkernel.ReadLifecycle
 	if e.lifecycle != nil && e.lifecycle.reading != nil && e.lifecycle.origin == p {
 		before := readingValue(p)
 		after := before
 		name := "reading.failed"
 		if result.failure == nil {
 			name = "reading.applied"
-			after = commandKernelReading{Mode: detailModeName(plan.mode), Side: fileSideName(plan.scope, plan.side), Path: result.chosen.Path}
+			after = cmdkernel.Reading{Mode: detailModeName(plan.mode), Side: fileSideName(plan.scope, plan.side), Path: result.chosen.Path}
 			if result.chosen.Path != "" {
 				after.SourceRevision, after.SourcePath = fileSource(plan.repo, plan.comparison, result.chosen, plan.scope, plan.side)
 			}
 		} else {
 			after.PendingMode, after.PendingSide = "", ""
 		}
-		fact = commandKernelEffect{Kind: name, Before: commandKernelTarget{Owner: guard.Owner, Reading: &before}, After: commandKernelTarget{Owner: guard.Owner, Reading: &after}}
+		fact = cmdkernel.Effect{Kind: name, Before: cmdkernel.Target{Owner: guard.Owner, Reading: &before}, After: cmdkernel.Target{Owner: guard.Owner, Reading: &after}}
 	} else if e.selection != nil && e.selection.page == p {
 		before := a.historyTarget(e.selection.owner, p)
 		before.Path = p.currentPath
-		after := e.selection.target.clone()
+		after := e.selection.target.Clone()
 		after.Path = result.chosen.Path
 		if plan.mergeStats != nil {
 			after.Path = p.currentPath
@@ -472,7 +473,7 @@ func (a *App) publishCommandDetailResult(plan *detailReadPlan, result detailRead
 				kind = "history.detail.paths." + status
 			}
 		}
-		fact = commandKernelEffect{Kind: kind, Before: before, After: after}
+		fact = cmdkernel.Effect{Kind: kind, Before: before, After: after}
 	} else {
 		if e.lifecycle == nil && e.undo == nil {
 			e.fail("missing_detail_contract", "详情缺少业务发布合同")
@@ -482,11 +483,11 @@ func (a *App) publishCommandDetailResult(plan *detailReadPlan, result detailRead
 		after := before
 		before.Operation, after.Operation = e.result.CommandID, e.result.CommandID
 		after.Phase, after.Revision, after.Path = "body-"+status, plan.comparison.New, result.chosen.Path
-		body := commandKernelBody{Kind: "detail", Status: status, Revision: plan.comparison.New, Path: result.chosen.Path}
-		fact = commandKernelEffect{Kind: "page.body." + status, Before: commandKernelTarget{Owner: guard.Owner, Lifecycle: &before}, After: commandKernelTarget{Owner: guard.Owner, Lifecycle: &after, Body: &body}}
+		body := cmdkernel.Body{Kind: "detail", Status: status, Revision: plan.comparison.New, Path: result.chosen.Path}
+		fact = cmdkernel.Effect{Kind: "page.body." + status, Before: cmdkernel.Target{Owner: guard.Owner, Lifecycle: &before}, After: cmdkernel.Target{Owner: guard.Owner, Lifecycle: &after, Body: &body}}
 		lifecycle = &after
 	}
-	swap := func() UIStateToken {
+	swap := func() cmdkernel.StateToken {
 		a.installDetailResult(plan, result)
 		if lifecycle != nil && e.lifecycle != nil {
 			e.lifecycle.state = *lifecycle
@@ -495,12 +496,12 @@ func (a *App) publishCommandDetailResult(plan *detailReadPlan, result detailRead
 	}
 	var err error
 	if plan.task != nil {
-		err = plan.task.kernel.commit(guard, []commandKernelEffect{fact}, swap)
+		err = plan.task.kernel.Commit(guard, []cmdkernel.Effect{fact}, swap)
 	} else {
 		// The concrete plan already checks the original page incarnation.
 		// Application roots (for example Back across pages/worktrees) retain
 		// their admitted root guard rather than being rebound to that page.
-		err = e.kernel.commit(guard, []commandKernelEffect{fact}, swap)
+		err = e.kernel.Commit(guard, []cmdkernel.Effect{fact}, swap)
 	}
 	if err != nil {
 		e.fail("publication_failed", err.Error())

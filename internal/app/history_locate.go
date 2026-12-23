@@ -3,6 +3,7 @@ package app
 import (
 	"slices"
 
+	"xggit/internal/cmdkernel"
 	"xggit/internal/gitread"
 )
 
@@ -128,7 +129,7 @@ func (p *page) canStepHistoryFind() bool {
 
 // All entry points use this preparation before publication. Rejection must
 // leave the previous intent, result and timer intact.
-func (p *page) historyLocateAction(args uiCommandArgs, focus navigationFocus, after commandKernelPresentation) (commandKernelPresentation, func(), error) {
+func (p *page) historyLocateAction(args uiCommandArgs, focus navigationFocus, after cmdkernel.Presentation) (cmdkernel.Presentation, func(), error) {
 	if args.Query != nil || args.Kind != "" || args.Regexp != nil || args.Target != "" ||
 		args.Direction != "" && args.Mode != "" && args.Mode != "step" {
 		return after, nil, &commandPreparationError{code: "invalid_arguments", message: "请单独提交定位操作"}
@@ -156,7 +157,7 @@ func (p *page) historyLocateAction(args uiCommandArgs, focus navigationFocus, af
 		if move.hit.id != "" && move.hit.row >= 0 {
 			next := p.historyFind
 			next.Current = move.hit.id
-			after.Revision, after.Value = next.Current, preferenceKey(next)
+			after.Revision, after.Value = next.Current, cmdkernel.Key(next)
 		}
 	}
 	return after, func() {

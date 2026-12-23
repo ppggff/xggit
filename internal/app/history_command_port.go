@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"strconv"
+	"xggit/internal/cmdkernel"
 	"xggit/internal/historycommand"
 	"xggit/internal/historyui"
 	"xggit/internal/historyview"
@@ -42,7 +43,7 @@ func (a *App) verifyHistoryMenuResult(frame historyFrame, result historycommand.
 	return proof != "" && hmac.Equal([]byte(proof), []byte(a.historyResultProof(frame, "menu", result)))
 }
 func (b *historyCommandBridge) finishSelection(intent historyview.Selection, result historycommand.SelectionResult) historycommand.SelectionResult {
-	result.Proposal = preferenceKey(intent)
+	result.Proposal = cmdkernel.Key(intent)
 	result.Proof = ""
 	result.Proof = b.app.historyResultProof(b.frame, "selection", result)
 	if intent.Sequence != 0 {
@@ -214,7 +215,7 @@ func (b *historyCommandBridge) selectionAcknowledged(intent historyview.Selectio
 	}
 	plain := result
 	plain.Proof = ""
-	if result.Sequence != intent.Sequence || result.Proposal != preferenceKey(intent) || proof == "" || !hmac.Equal([]byte(proof), []byte(b.app.historyResultProof(b.frame, "selection", plain))) {
+	if result.Sequence != intent.Sequence || result.Proposal != cmdkernel.Key(intent) || proof == "" || !hmac.Equal([]byte(proof), []byte(b.app.historyResultProof(b.frame, "selection", plain))) {
 		return fmt.Errorf("历史原生选择确认不属于原执行")
 	}
 	return nil

@@ -115,7 +115,7 @@ func TestRestoredPageReadHasIndependentFirstBindingAndDetachedSnapshot(t *testin
 	if len(saved.Selected) > 0 {
 		saved.Selected[0] = "changed external saved selection"
 	}
-	ambient.kernel.cancel("test_cancel", "cancel unrelated root")
+	ambient.kernel.Cancel("test_cancel", "cancel unrelated root")
 	deadline := time.After(10 * time.Second)
 	for q.restoring() || q.historyJob.busy || q.detailJob.busy || q.fileJob.busy {
 		select {
@@ -242,11 +242,11 @@ func TestCommandRestoreMissingSnapshotDoesNotReplaceExistingRead(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer e.kernel.cancel("test_done", "done")
+	defer e.kernel.Cancel("test_done", "done")
 	canceled := false
 	p.historyJob = job{seq: 500, busy: true, cancel: func() { canceled = true }}
 	a.restoreCommandPage(e, nil, s, p)
-	if canceled || !p.historyJob.busy || p.historyJob.seq != 500 || e.kernel.result.Error == nil || e.kernel.result.Error.Code != "missing_restore_contract" || len(e.snapshot().Tasks) != 0 || len(e.snapshot().Receipts) != 0 || p.restoring() {
+	if canceled || !p.historyJob.busy || p.historyJob.seq != 500 || e.kernel.Result.Error == nil || e.kernel.Result.Error.Code != "missing_restore_contract" || len(e.snapshot().Tasks) != 0 || len(e.snapshot().Receipts) != 0 || p.restoring() {
 		t.Fatal("missing snapshot silently succeeded or replaced another read")
 	}
 	s.stop()

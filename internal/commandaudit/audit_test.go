@@ -1154,11 +1154,11 @@ func TestTaskSettlementCannotBecomeUIHelperOrRestoredExecution(t *testing.T) {
 	for _, body := range []string{
 		`func helper(){_ = a.runTask}`,
 		`func helper(){_ = a.taskNamedCancellationCleanup}`,
-		`func helper(){_ = func(){a.completeTask(j,1,publish,nil,settleCanceledTransaction)}}`,
+		`func helper(){_ = func(){a.completeTask(j,1,publish,nil,cmdkernel.SettleCanceledTransaction)}}`,
 		`func restorePanels(){_ = a.runTask}`,
 		`func (a *App) runTask(c *u.Context){_ = a.completeTask}`,
 		`func helper(){_ = applyTaskResult}`,
-		`func helper(){_ = settleCanceledTransaction}`,
+		`func helper(){_ = cmdkernel.SettleCanceledTransaction}`,
 	} {
 		root := t.TempDir()
 		writeSource(t, root, "app.go", fixture+"\n"+body)
@@ -1174,13 +1174,13 @@ func TestTaskSettlementCannotBecomeUIHelperOrRestoredExecution(t *testing.T) {
 
 func TestReadSchedulerCannotCastAliasOrCaptureTransactionPolicy(t *testing.T) {
 	for _, body := range []string{
-		`a.runTask(e,parent,j,"","read",resources,taskCancellationPolicy(2),work)`,
-		`policy:=taskCancellationPolicy(2);a.runTask(e,parent,j,"","read",resources,policy,work)`,
+		`a.runTask(e,parent,j,"","read",resources,cmdkernel.TaskCancellationPolicy(2),work)`,
+		`policy:=cmdkernel.TaskCancellationPolicy(2);a.runTask(e,parent,j,"","read",resources,policy,work)`,
 		`a.runTask(e,parent,j,"","read",resources,policyHelper(),work)`,
-		`runner:=a.runTask;runner(j,"","read",resources,taskCancellationPolicy(2),work)`,
+		`runner:=a.runTask;runner(j,"","read",resources,cmdkernel.TaskCancellationPolicy(2),work)`,
 	} {
 		root := t.TempDir()
-		source := fixture + "\nfunc policyHelper()taskCancellationPolicy{return 2}\nfunc (a *App) startCatalogReload(){" + body + "}"
+		source := fixture + "\nfunc policyHelper()cmdkernel.TaskCancellationPolicy{return 2}\nfunc (a *App) startCatalogReload(){" + body + "}"
 		writeSource(t, root, "catalog_reload_commands.go", source)
 		r, err := Scan(root)
 		if err != nil {
@@ -1225,10 +1225,10 @@ func TestUpdateInstallationCannotLeakToUIHelpersSnapshotsOrOldExecution(t *testi
 
 func TestInstallTaskCannotDropItsSettlementOrCaptureScheduler(t *testing.T) {
 	for _, body := range []string{
-		`a.runTask(e,parent,j,"","install",resources,discardCanceledRead,work)`,
-		`a.runTask(e,parent,j,"","install",resources,taskCancellationPolicy(2),work)`,
-		`policy:=settleCanceledTransaction;a.runTask(e,parent,j,"","install",resources,policy,work)`,
-		`runner:=a.runTask;runner(j,"","install",resources,settleCanceledTransaction,work)`,
+		`a.runTask(e,parent,j,"","install",resources,cmdkernel.DiscardCanceledRead,work)`,
+		`a.runTask(e,parent,j,"","install",resources,cmdkernel.TaskCancellationPolicy(2),work)`,
+		`policy:=cmdkernel.SettleCanceledTransaction;a.runTask(e,parent,j,"","install",resources,policy,work)`,
+		`runner:=a.runTask;runner(j,"","install",resources,cmdkernel.SettleCanceledTransaction,work)`,
 	} {
 		root := t.TempDir()
 		writeSource(t, root, "update_install_commands.go", fixture+"\nfunc (h updateInstallHost) Start(){"+body+"}")
@@ -1332,10 +1332,10 @@ func TestRecoveryRevealCannotLeakAuthorityOrReenterOldExecution(t *testing.T) {
 
 func TestRecoveryRevealTaskCannotHideOrDropActualSettlement(t *testing.T) {
 	for _, body := range []string{
-		`a.runTask(e,parent,j,"","reveal",resources,discardCanceledRead,work)`,
-		`a.runTask(e,parent,j,"","reveal",resources,taskCancellationPolicy(2),work)`,
-		`policy:=settleCanceledTransaction;a.runTask(e,parent,j,"","reveal",resources,policy,work)`,
-		`runner:=a.runTask;runner(j,"","reveal",resources,settleCanceledTransaction,work)`,
+		`a.runTask(e,parent,j,"","reveal",resources,cmdkernel.DiscardCanceledRead,work)`,
+		`a.runTask(e,parent,j,"","reveal",resources,cmdkernel.TaskCancellationPolicy(2),work)`,
+		`policy:=cmdkernel.SettleCanceledTransaction;a.runTask(e,parent,j,"","reveal",resources,policy,work)`,
+		`runner:=a.runTask;runner(j,"","reveal",resources,cmdkernel.SettleCanceledTransaction,work)`,
 	} {
 		root := t.TempDir()
 		writeSource(t, root, "update_recovery_commands.go", fixture+"\nfunc (h updateRevealHost) Start(){"+body+"}")
@@ -1554,9 +1554,13 @@ func TestRestartProjectionCannotPublishOrWriteBusinessState(t *testing.T) {
 		`func (a *App) restartDisabled(){a.prefs.Font="changed"}`,
 		`func (a *App) restartPending(){a.restarts.generation++}`,
 		`type UIRestartState struct{Plan *restartIntent}`,
-		`type commandKernelRestart struct{Environment []string}`,
+		`type Restart struct{Environment []string}`,
 	} {
 		root := t.TempDir()
+		if strings.HasPrefix(body, "type Restart ") {
+			writeFile(t, filepath.Join(root, "internal/cmdkernel/values.go"), "package cmdkernel\n"+body)
+			body = ""
+		}
 		writeSource(t, root, "restart_commands.go", fixture+"\n"+body)
 		r, err := Scan(root)
 		if err != nil {
@@ -1712,8 +1716,8 @@ func TestInversePayloadCannotBypassOriginalPublication(t *testing.T) {
 		{"undo.go", `func appliedHistoryFilter(){}`},
 		{"undo_receipts.go", `func helper(){s.pushUndo(payload)}`},
 		{"repository_preferences_commands.go", `func (a *App) applyRepositoryPreference(){e.stageUndo(s,payload)}`},
-		{"repository_preferences_commands.go", `func (a *App) applyRepositoryPreference(){e.kernel.commit(g,f,func(){go e.stageUndo(s,payload)})}`},
-		{"workspace_commands.go", `func (a *App) applyWorkspace(){e.kernel.commit(g,f,func(){x:=e.stageUndo;_ = x})}`},
+		{"repository_preferences_commands.go", `func (a *App) applyRepositoryPreference(){e.kernel.Commit(g,f,func(){go e.stageUndo(s,payload)})}`},
+		{"workspace_commands.go", `func (a *App) applyWorkspace(){e.kernel.Commit(g,f,func(){x:=e.stageUndo;_ = x})}`},
 	} {
 		root := t.TempDir()
 		writeSource(t, root, tc.file, fixture+"\n"+tc.body)
@@ -1789,7 +1793,7 @@ func TestSidebarStateCannotLeakThroughUIHelpersRestoreOrOldDispatch(t *testing.T
 		`func (a *App) applyUICommand(id string){switch id {case "sidebar.navigate":helper()}}`,
 		`func helper(){a.buildSidebarRows(s)}`,
 		`func (a *App) sidebar(c *u.Context){_ = func(i int){_ = s.sidebarRows[i]}}`,
-		`type commandKernelSidebarInteraction struct{State map[string]bool}`,
+		`type SidebarInteraction struct{State map[string]bool}`,
 		`func (a *App) sidebarRowsSnapshot(s *session) ([]Row,*session){return nil,s}`,
 		`func (a *App) sidebarRowsSnapshot(s *session){view:=s;a.buildSidebarRows(&view)}`,
 		`func (a *App) sidebarRowsSnapshot(s *session){view:=*s;view.sidebar=s.sidebar;a.buildSidebarRows(&view)}`,
@@ -1804,6 +1808,10 @@ func TestSidebarStateCannotLeakThroughUIHelpersRestoreOrOldDispatch(t *testing.T
 		`func sidebarEffectiveCursor(rows []sideRow, requested string)string{rows[0]=replacement;return ""}`,
 	} {
 		root := t.TempDir()
+		if strings.HasPrefix(body, "type SidebarInteraction ") {
+			writeFile(t, filepath.Join(root, "internal/cmdkernel/values.go"), "package cmdkernel\n"+body)
+			body = ""
+		}
 		writeSource(t, root, "sidebar_commands.go", fixture+"\n"+body)
 		report, err := Scan(root)
 		if err != nil {
@@ -1992,7 +2000,7 @@ func TestRegisteredCommandsRequireConcreteImplementedBindings(t *testing.T) {
 	dispatcher := `package app
  func buildFormalCommandRoutes()map[commandHandler]commandRoute{return map[commandHandler]commandRoute{
  handleAction:typedCommandRoute(workspaceCommand,[]commandResultContract{resultRepository},(*App).resolveWorkspace,(*App).newWorkspaceExecution,(*App).applyWorkspace,applicationInvocation[workspaceIntent]),
- handleQuery:{results:[]commandResultContract{resultObservation},accepts:commandIDs("demo.new"),query:func(a *App,before Snapshot,args arguments)(any,*UICommandError){return before,nil}},
+ handleQuery:{results:[]commandResultContract{resultObservation},accepts:commandIDs("demo.new"),query:func(a *App,before Snapshot,args arguments)(any,*cmdkernel.Error){return before,nil}},
  }}
  `
 	for _, source := range []string{
@@ -2197,11 +2205,11 @@ func TestRecordObserverCannotEscapeOrAcquireBusinessExecution(t *testing.T) {
 		{"helpers.go", `type Projection struct{Record *commandRecord}`},
 		{"helpers.go", `func restoreSession(){a.retainCommandPublication(e,r,b)}`},
 		{"helpers.go", `func helper(){_ = store.ObservePublication}`},
-		{"helpers.go", `func helper(){_ = kernel.onTask}`},
+		{"helpers.go", `func helper(){_ = kernel.OnTask}`},
 		{"command_record.go", `type commandRecord struct{Owner *session}`},
 		{"command_record.go", `type commandRecord struct{Publish func()}`},
 		{"command_record.go", `func(a *App) beginCommandRecord(){a.ExecuteUICommand(req)}`},
-		{"command_record.go", `func(a *App) finishCommandRecord(){e.kernel.finishBody(nil)}`},
+		{"command_record.go", `func(a *App) finishCommandRecord(){e.kernel.FinishBody(nil)}`},
 		{"command_record.go", `func(a *App) observeCommandTask(){hiddenExecutor()}`},
 		{"command_record.go", `func(a *App) beginCommandRecord(){a.updates.manager.Capture(target)}`},
 		{"command_record.go", `func(a *App) beginCommandRecord(){store:=a.updates.manager;store.Capture(target)}`},
@@ -2403,9 +2411,9 @@ func TestAuxiliaryPublisherCannotRegainAmbientOrFallbackExecution(t *testing.T) 
 
 func TestTaskOwnershipCannotBorrowAmbientRootParentOrHelper(t *testing.T) {
 	for _, item := range []struct{ file, source, want string }{
-		{"app.go", `func helper(){a.runTask(j,"","read",resources,discardCanceledRead,work)}`, "omits explicit owner"},
-		{"app.go", `func helper(){a.runTask(nil,nil,j,"","read",resources,discardCanceledRead,work)}`, "omits explicit owner"},
-		{"app.go", `func helper(){a.runTask(a.commands.active,nil,j,"","read",resources,discardCanceledRead,work)}`, "omits explicit owner"},
+		{"app.go", `func helper(){a.runTask(j,"","read",resources,cmdkernel.DiscardCanceledRead,work)}`, "omits explicit owner"},
+		{"app.go", `func helper(){a.runTask(nil,nil,j,"","read",resources,cmdkernel.DiscardCanceledRead,work)}`, "omits explicit owner"},
+		{"app.go", `func helper(){a.runTask(a.commands.active,nil,j,"","read",resources,cmdkernel.DiscardCanceledRead,work)}`, "omits explicit owner"},
 		{"app.go", `func helper(){_ = a.trackUICommandTask}`, "omits explicit owner"},
 		{"app.go", `func helper(){a.gitTaskResources(j,path,nil)}`, "omits explicit owner"},
 		{"app.go", `func(a *App) gitTaskResources(e *uiCommandExecution,j *job){_ = a.commands.active}`, "resources borrow ambient"},
@@ -2499,7 +2507,7 @@ func TestRepositorySnapshotAndReadPublicationCannotRegainFallbackAuthority(t *te
 		{"session.go", `func(a *App) restoreSession(){a.readRepositorySnapshot(path)}`, "repository read capability"},
 		{"helper.go", `func helper(){_ = a.readRepositorySnapshot}`, "repository read capability"},
 		{"helper.go", `type Projection struct{Read *repositorySnapshotRead}`, "plan leaks"},
-		{"repository_snapshot_read.go", `func(a *App) readRepositorySnapshot(){a.runTask(a.commands.active,a.commands.activeTask,job,path,name,resources,discardCanceledRead,work)}`, "borrows ambient origin"},
+		{"repository_snapshot_read.go", `func(a *App) readRepositorySnapshot(){a.runTask(a.commands.active,a.commands.activeTask,job,path,name,resources,cmdkernel.DiscardCanceledRead,work)}`, "borrows ambient origin"},
 		{"repository_snapshot_read.go", `func(a *App) readRepositorySnapshot(){a.openConfigured(exec,path,nil)}`, "repository read capability"},
 		{"repository_snapshot_read.go", `func(a *App) publishRepositorySnapshotRead(v *repositorySnapshotRead,apply func()){apply()}`, "concrete payload"},
 		{"repository_snapshot_read.go", `func(a *App) publishRepositorySnapshotRead(v *repositorySnapshotRead,r historyread.Repository,err error)bool{return true}`, "lacks original read"},

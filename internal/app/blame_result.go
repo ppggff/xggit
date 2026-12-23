@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"xggit/internal/blameread"
 	"xggit/internal/blamestate"
+	"xggit/internal/cmdkernel"
 	"xggit/internal/gitread"
 	"xggit/internal/historyread"
 )
@@ -17,7 +18,7 @@ type blameRead struct {
 	page       *page
 	repo       *gitread.Repo
 	common     string
-	guard      commandKernelGuard
+	guard      cmdkernel.Guard
 	execution  *uiCommandExecution
 	task       *uiCommandTask
 	resources  taskResources
@@ -54,7 +55,7 @@ func (a *App) beginBlameRead(e *uiCommandExecution, parent *uiCommandTask, s *se
 		operation = "restore-page"
 	}
 	previous := p.historyJob.seq
-	a.runTask(e, parent, &p.historyJob, next.Location, operation, resources, discardCanceledRead, func(ctx context.Context) (func(), error) {
+	a.runTask(e, parent, &p.historyJob, next.Location, operation, resources, cmdkernel.DiscardCanceledRead, func(ctx context.Context) (func(), error) {
 		result := readBlame(ctx, plan)
 		return func() { a.publishBlameResult(plan, result) }, result.failure
 	})
@@ -94,7 +95,7 @@ func (a *App) blameReadCurrent(plan *blameRead) bool {
 		return false
 	}
 	p := plan.page
-	return plan.guard.matches(a.liveOpenPageGuard(plan.owner, p)) && p.kind == "blame" && sameReadRepository(p.repo, plan.repo) && p.sourceRev == plan.next.Revision && p.currentPath == plan.next.Path && p.historyJob.seq == plan.generation && a.commands.active == plan.execution && a.commands.activeTask == plan.task && a.taskBinding == plan.resources.binding
+	return plan.guard.Matches(a.liveOpenPageGuard(plan.owner, p)) && p.kind == "blame" && sameReadRepository(p.repo, plan.repo) && p.sourceRev == plan.next.Revision && p.currentPath == plan.next.Path && p.historyJob.seq == plan.generation && a.commands.active == plan.execution && a.commands.activeTask == plan.task && a.taskBinding == plan.resources.binding
 }
 
 func (a *App) publishBlameResult(plan *blameRead, result blameReadResult) bool {
@@ -132,8 +133,8 @@ func (a *App) publishBlameResult(plan *blameRead, result blameReadResult) bool {
 	e, p := plan.execution, plan.page
 	kind, before, after, body := a.blameReadFact(plan, result)
 	before.Operation, after.Operation = e.result.CommandID, e.result.CommandID
-	fact := commandKernelEffect{Kind: kind, Before: commandKernelTarget{Owner: plan.task.kernel.guard.Owner, Lifecycle: &before}, After: commandKernelTarget{Owner: plan.task.kernel.guard.Owner, Lifecycle: &after, Body: &body}}
-	err := plan.task.kernel.commit(plan.task.kernel.guard, []commandKernelEffect{fact}, func() UIStateToken {
+	fact := cmdkernel.Effect{Kind: kind, Before: cmdkernel.Target{Owner: plan.task.kernel.Guard.Owner, Lifecycle: &before}, After: cmdkernel.Target{Owner: plan.task.kernel.Guard.Owner, Lifecycle: &after, Body: &body}}
+	err := plan.task.kernel.Commit(plan.task.kernel.Guard, []cmdkernel.Effect{fact}, func() cmdkernel.StateToken {
 		install()
 		if e.lifecycle != nil {
 			e.lifecycle.state = after
@@ -152,8 +153,8 @@ func (a *App) publishBlameResult(plan *blameRead, result blameReadResult) bool {
 }
 
 // Receipts keep telling a restored page from a page body that was read.
-func (a *App) blameReadFact(plan *blameRead, result blameReadResult) (string, commandKernelReadLifecycle, commandKernelReadLifecycle, commandKernelBody) {
-	body := commandKernelBody{Kind: "blame", Status: "ready", Revision: plan.next.Revision, Path: plan.next.Path, Count: len(result.content.Lines)}
+func (a *App) blameReadFact(plan *blameRead, result blameReadResult) (string, cmdkernel.ReadLifecycle, cmdkernel.ReadLifecycle, cmdkernel.Body) {
+	body := cmdkernel.Body{Kind: "blame", Status: "ready", Revision: plan.next.Revision, Path: plan.next.Path, Count: len(result.content.Lines)}
 	if plan.next.Unverified {
 		return "page.restored", a.lifecycleValue(plan.owner, plan.page, plan.page.repo, "restoring"), a.lifecycleValue(plan.owner, plan.page, result.repo, "restored"), body
 	}

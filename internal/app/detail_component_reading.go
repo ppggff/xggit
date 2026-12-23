@@ -1,5 +1,7 @@
 package app
 
+import "xggit/internal/cmdkernel"
+
 import "xggit/internal/detailview"
 
 func detailMountPage(display *page) *page {
@@ -11,9 +13,9 @@ func detailMountPage(display *page) *page {
 
 func infoDocumentIdentity(p *page) string {
 	if p.explicitCommitComparison() {
-		return preferenceKey(p.comparisonCommitPair()) + comparisonIdentity(p)
+		return cmdkernel.Key(p.comparisonCommitPair()) + comparisonIdentity(p)
 	}
-	return preferenceKey(p.commit)
+	return cmdkernel.Key(p.commit)
 }
 func (p *page) infoReadingValue() detailview.Reading {
 	if p != nil && p.infoSource.owner == p {

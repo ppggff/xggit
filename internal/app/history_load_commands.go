@@ -4,23 +4,15 @@ import (
 	"fmt"
 	"reflect"
 
+	"xggit/internal/cmdkernel"
 	"xggit/internal/gitread"
 )
 
-// A detached description of the displayed window, not its commits or index.
-type UIHistoryWindow struct {
-	Start      int  `json:"start"`
-	Loaded     int  `json:"loaded"`
-	Total      int  `json:"total"`
-	TotalKnown bool `json:"totalKnown"`
-	HasMore    bool `json:"hasMore"`
-}
-
-func historyWindow(p *page) *UIHistoryWindow {
+func historyWindow(p *page) *cmdkernel.UIHistoryWindow {
 	if !hasHistory(p) {
 		return nil
 	}
-	v := &UIHistoryWindow{Start: p.historyStart, Loaded: len(p.commits), HasMore: p.more}
+	v := &cmdkernel.UIHistoryWindow{Start: p.historyStart, Loaded: len(p.commits), HasMore: p.more}
 	if p.historyIndex.TotalKnown() {
 		v.TotalKnown, v.Total = true, p.historyIndex.Len()
 	}
@@ -28,7 +20,7 @@ func historyWindow(p *page) *UIHistoryWindow {
 }
 
 type historyLoadIntent struct {
-	window UIHistoryWindow
+	window cmdkernel.UIHistoryWindow
 	query  gitread.Query
 }
 
@@ -57,7 +49,7 @@ func (a *App) applyHistoryLoad(v *readLifecycleIntent) error {
 	if reason := historyLoadDisabled(p, v.args.Mode); reason != "" {
 		return fmt.Errorf("%s", reason)
 	}
-	if !v.originGuard.matches(a.liveOpenPageGuard(v.owner, p)) || *historyWindow(p) != v.load.window || !reflect.DeepEqual(p.query, v.load.query) {
+	if !v.originGuard.Matches(a.liveOpenPageGuard(v.owner, p)) || *historyWindow(p) != v.load.window || !reflect.DeepEqual(p.query, v.load.query) {
 		return fmt.Errorf("历史范围已变化，请重新加载")
 	}
 	// Continuations use p.query and its existing HistoryIndex. Input drafts are

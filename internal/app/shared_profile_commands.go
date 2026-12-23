@@ -4,22 +4,11 @@ import (
 	"context"
 	"fmt"
 
+	"xggit/internal/cmdkernel"
 	"xggit/internal/gitread"
 	"xggit/internal/repocatalog"
 )
 
-type commandKernelProfile struct {
-	Kind         string `json:"kind"`
-	ID           string `json:"id"`
-	Key          string `json:"key"`
-	AppliedKey   string `json:"appliedKey,omitempty"`
-	Endpoint     string `json:"endpoint,omitempty"`
-	ConnectionID string `json:"connectionId,omitempty"`
-	Version      string `json:"verifiedVersion,omitempty"`
-	Exists       bool   `json:"exists"`
-	Completed    int    `json:"completed"`
-	Total        int    `json:"total"`
-}
 type profileVerification struct {
 	connection string
 	binding    *gitread.Binding
@@ -34,7 +23,7 @@ type sharedProfileIntent struct {
 	execution                       repocatalog.ExecutionProfile
 	steps                           []profileVerification
 	completed                       int
-	fact                            commandKernelProfile
+	fact                            cmdkernel.Profile
 }
 
 func sharedProfileCommand(id string) bool {
@@ -62,7 +51,7 @@ func (a *App) sharedProfileDisabled() string {
 func (a *App) sharedProfilePanelKey(kind, target string) string {
 	// Query/sort/list geometry and drafts of other profiles do not own this work.
 	d, exists := a.catalog.panel.ProfileDrafts[profileKey(kind, target)]
-	return preferenceKey(struct {
+	return cmdkernel.Key(struct {
 		Open              bool
 		Section, Selected string
 		Exists            bool
@@ -78,18 +67,18 @@ func (a *App) sharedProfileKey(v *sharedProfileIntent) string {
 	if v.fromPanel {
 		panel = a.sharedProfilePanelKey(v.kind, v.target)
 	}
-	return preferenceKey(struct {
+	return cmdkernel.Key(struct {
 		Run, Panel string
 		Revision   uint64
 	}{a.commandRun(), panel, revision})
 }
-func sharedProfileFact(c repocatalog.Catalog, kind, id string) commandKernelProfile {
-	f := commandKernelProfile{Kind: kind, ID: id}
+func sharedProfileFact(c repocatalog.Catalog, kind, id string) cmdkernel.Profile {
+	f := cmdkernel.Profile{Kind: kind, ID: id}
 	if kind == "connection" {
 		p, ok := c.Connections[id]
 		f.Exists = ok
 		if ok {
-			f.Key = preferenceKey(p)
+			f.Key = cmdkernel.Key(p)
 			f.AppliedKey = f.Key
 			f.Endpoint = p.Endpoint()
 		}
@@ -97,7 +86,7 @@ func sharedProfileFact(c repocatalog.Catalog, kind, id string) commandKernelProf
 		p, ok := c.Executions[id]
 		f.Exists = ok
 		if ok {
-			f.Key = preferenceKey(p)
+			f.Key = cmdkernel.Key(p)
 			f.AppliedKey = f.Key
 		}
 	}
@@ -186,7 +175,7 @@ func (a *App) resolveSharedProfile(id string, args uiCommandArgs) (*sharedProfil
 	}
 	v.fact = sharedProfileFact(v.next, v.kind, idTarget)
 	if id == "connection.probe" {
-		v.fact = commandKernelProfile{Kind: v.kind, ID: idTarget, Endpoint: v.connection.Endpoint(), Key: preferenceKey(v.connection)}
+		v.fact = cmdkernel.Profile{Kind: v.kind, ID: idTarget, Endpoint: v.connection.Endpoint(), Key: cmdkernel.Key(v.connection)}
 	}
 	prior := sharedProfileFact(v.before, v.kind, idTarget)
 	v.fact.Exists = prior.Exists
@@ -196,21 +185,21 @@ func (a *App) resolveSharedProfile(id string, args uiCommandArgs) (*sharedProfil
 	v.key = a.sharedProfileKey(v)
 	return v, nil
 }
-func sharedProfileFence(v *sharedProfileIntent) commandKernelGuard {
-	return commandKernelGuard{Requests: []commandKernelRequestFence{{Lane: "shared-profile", Generation: v.firstGeneration}}}
+func sharedProfileFence(v *sharedProfileIntent) cmdkernel.Guard {
+	return cmdkernel.Guard{Requests: []cmdkernel.RequestFence{{Lane: "shared-profile", Generation: v.firstGeneration}}}
 }
-func (a *App) sharedProfileGuard(v *sharedProfileIntent) commandKernelGuard {
+func (a *App) sharedProfileGuard(v *sharedProfileIntent) cmdkernel.Guard {
 	if v == nil || a.closing || a.catalog.store == nil || a.catalog.store != v.store || a.sharedProfileKey(v) != v.key {
-		return commandKernelGuard{}
+		return cmdkernel.Guard{}
 	}
 	return sharedProfileFence(v)
 }
-func (a *App) sharedProfileTaskGuard(v *sharedProfileIntent, j *job, generation uint64) commandKernelGuard {
+func (a *App) sharedProfileTaskGuard(v *sharedProfileIntent, j *job, generation uint64) cmdkernel.Guard {
 	live := a.sharedProfileGuard(v)
 	if len(live.Requests) == 0 || j != &a.catalog.job || generation != v.generation || j.seq != generation {
-		return commandKernelGuard{}
+		return cmdkernel.Guard{}
 	}
-	live.Requests = append(live.Requests, commandKernelRequestFence{Lane: "shared-profile-job", Generation: generation})
+	live.Requests = append(live.Requests, cmdkernel.RequestFence{Lane: "shared-profile-job", Generation: generation})
 	return live
 }
 func (a *App) newSharedProfileExecution(result UICommandResult, v *sharedProfileIntent) (*uiCommandExecution, error) {
@@ -219,12 +208,12 @@ func (a *App) newSharedProfileExecution(result UICommandResult, v *sharedProfile
 		binding = v.steps[0].binding
 	}
 	c := catalogExecutionFact(v.before)
-	k, err := startCommandKernel(context.Background(), commandKernelStart{ExecutionID: result.RequestID, CommandID: result.CommandID, Target: commandKernelTarget{Catalog: &c, Profile: &v.fact}, Guard: sharedProfileFence(v), Binding: binding})
+	k, err := cmdkernel.New(context.Background(), cmdkernel.Start{ExecutionID: result.RequestID, CommandID: result.CommandID, Target: cmdkernel.Target{Catalog: &c, Profile: &v.fact}, Guard: sharedProfileFence(v), Binding: binding})
 	if err != nil {
 		return nil, err
 	}
 	e := &uiCommandExecution{result: result, kernel: k, sharedProfile: v}
-	k.onTerminal = func() {
+	k.OnTerminal = func() {
 		v.store = nil
 		v.steps = nil
 		v.before = repocatalog.Catalog{}
@@ -252,7 +241,7 @@ func (a *App) applySharedProfile(e *uiCommandExecution) error {
 func (a *App) startSharedProfileVerification(e *uiCommandExecution) error {
 	v := e.sharedProfile
 	if len(a.sharedProfileGuard(v).Requests) == 0 {
-		e.kernel.cancel("superseded", "共享配置或草稿已变化")
+		e.kernel.Cancel("superseded", "共享配置或草稿已变化")
 		return nil
 	}
 	if v.completed >= len(v.steps) {
@@ -265,7 +254,7 @@ func (a *App) startSharedProfileVerification(e *uiCommandExecution) error {
 	if exec.SSH.Host != "" {
 		location = exec.SSH.ID()
 	}
-	a.runTask(e, a.commands.activeTask, &a.catalog.job, location, "profile-verify", taskResources{binding: step.binding, executor: exec}, discardCanceledRead, func(ctx context.Context) (func(), error) {
+	a.runTask(e, a.commands.activeTask, &a.catalog.job, location, "profile-verify", taskResources{binding: step.binding, executor: exec}, cmdkernel.DiscardCanceledRead, func(ctx context.Context) (func(), error) {
 		version := ""
 		if exec.SSH.Host != "" {
 			info, err := gitread.ProbeSSH(ctx, exec.SSH)
@@ -288,7 +277,7 @@ func (a *App) startSharedProfileVerification(e *uiCommandExecution) error {
 			after.ConnectionID = step.connection
 			after.Endpoint = location
 			after.Completed = v.completed + 1
-			if err := a.commitSharedProfile(e, live, []commandKernelEffect{{Kind: v.kind + ".probed", Before: commandKernelTarget{Profile: &before}, After: commandKernelTarget{Profile: &after}}}, func() UIStateToken {
+			if err := a.commitSharedProfile(e, live, []cmdkernel.Effect{{Kind: v.kind + ".probed", Before: cmdkernel.Target{Profile: &before}, After: cmdkernel.Target{Profile: &after}}}, func() cmdkernel.StateToken {
 				v.completed++
 				v.fact = after
 				a.catalog.check = &profileCheck{Kind: v.kind, Target: after.ID, Version: version}
@@ -297,7 +286,7 @@ func (a *App) startSharedProfileVerification(e *uiCommandExecution) error {
 				a.executionConfigurationFailure(e, &a.catalog.job, err)
 				return
 			}
-			if !e.kernel.running() {
+			if !e.kernel.Running() {
 				return
 			}
 			if err := a.startSharedProfileVerification(e); err != nil {
@@ -307,15 +296,15 @@ func (a *App) startSharedProfileVerification(e *uiCommandExecution) error {
 	})
 	return nil
 }
-func (a *App) commitSharedProfile(e *uiCommandExecution, live commandKernelGuard, effects []commandKernelEffect, swap func() UIStateToken) error {
+func (a *App) commitSharedProfile(e *uiCommandExecution, live cmdkernel.Guard, effects []cmdkernel.Effect, swap func() cmdkernel.StateToken) error {
 	if len(live.Requests) == 0 {
-		e.kernel.cancel("superseded", "共享配置或草稿已变化")
+		e.kernel.Cancel("superseded", "共享配置或草稿已变化")
 		return nil
 	}
 	if task := a.commands.activeTask; task != nil && task.execution == e {
-		return task.kernel.commit(live, effects, swap)
+		return task.kernel.Commit(live, effects, swap)
 	}
-	return e.kernel.commit(live, effects, swap)
+	return e.kernel.Commit(live, effects, swap)
 }
 func (a *App) publishSharedProfile(e *uiCommandExecution) error {
 	v := e.sharedProfile
@@ -324,14 +313,14 @@ func (a *App) publishSharedProfile(e *uiCommandExecution) error {
 	}
 	live := a.sharedProfileGuard(v)
 	if len(live.Requests) == 0 {
-		e.kernel.cancel("superseded", "共享配置或草稿已变化")
+		e.kernel.Cancel("superseded", "共享配置或草稿已变化")
 		return nil
 	}
 	if task := a.commands.activeTask; task != nil && task.execution == e {
 		live = a.sharedProfileTaskGuard(v, &a.catalog.job, v.generation)
 	}
 	if len(live.Requests) == 0 {
-		e.kernel.cancel("superseded", "共享配置任务已变化")
+		e.kernel.Cancel("superseded", "共享配置任务已变化")
 		return nil
 	}
 	beforeCatalog := catalogExecutionFact(v.before)
@@ -351,9 +340,9 @@ func (a *App) publishSharedProfile(e *uiCommandExecution) error {
 		kind = v.kind + ".removed"
 		after = sharedProfileFact(v.next, v.kind, v.target)
 	}
-	effects := []commandKernelEffect{}
+	effects := []cmdkernel.Effect{}
 	if beforeCatalog != afterCatalog {
-		effects = append(effects, commandKernelEffect{Kind: kind, Before: commandKernelTarget{Catalog: &beforeCatalog, Profile: &before}, After: commandKernelTarget{Catalog: &afterCatalog, Profile: &after}})
+		effects = append(effects, cmdkernel.Effect{Kind: kind, Before: cmdkernel.Target{Catalog: &beforeCatalog, Profile: &before}, After: cmdkernel.Target{Catalog: &afterCatalog, Profile: &after}})
 	}
 	// Only the captured panel owns draft cleanup/selection. Background commands
 	// never submit or discard an unrelated management draft.
@@ -373,13 +362,13 @@ func (a *App) publishSharedProfile(e *uiCommandExecution) error {
 		panelAfter := catalogPanelFact(nextState, a.catalog.panel.Drafts, drafts, a.catalog.panelEpoch+1)
 		ownPanel = panelBefore.Key != panelAfter.Key
 		if ownPanel {
-			effects = append(effects, commandKernelEffect{Kind: "catalog.panel.changed", Before: commandKernelTarget{Auxiliary: &panelBefore}, After: commandKernelTarget{Auxiliary: &panelAfter}})
+			effects = append(effects, cmdkernel.Effect{Kind: "catalog.panel.changed", Before: cmdkernel.Target{Auxiliary: &panelBefore}, After: cmdkernel.Target{Auxiliary: &panelAfter}})
 		}
 	}
 	if len(effects) == 0 {
 		return nil
 	}
-	return a.commitSharedProfile(e, live, effects, func() UIStateToken {
+	return a.commitSharedProfile(e, live, effects, func() cmdkernel.StateToken {
 		if ownPanel {
 			a.catalog.inputSession++
 			delete(a.catalog.panel.ProfileDrafts, profileKey(v.kind, v.target))
@@ -401,10 +390,10 @@ func (a *App) publishSharedProfile(e *uiCommandExecution) error {
 }
 func (a *App) retireSharedProfiles(current *uiCommandExecution) {
 	for _, e := range a.commands.executions {
-		if e == current || e.sharedProfile == nil || !e.kernel.running() || len(a.sharedProfileGuard(e.sharedProfile).Requests) > 0 {
+		if e == current || e.sharedProfile == nil || !e.kernel.Running() || len(a.sharedProfileGuard(e.sharedProfile).Requests) > 0 {
 			continue
 		}
-		e.kernel.cancel("superseded", "共享配置或草稿已变化")
+		e.kernel.Cancel("superseded", "共享配置或草稿已变化")
 		if a.catalog.job.command != nil && a.catalog.job.command.execution == e {
 			a.catalog.job.stop()
 		}

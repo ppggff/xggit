@@ -3,6 +3,7 @@ package app
 import (
 	"fmt"
 	"github.com/egoist/mygo/ui"
+	"xggit/internal/cmdkernel"
 	"xggit/internal/keyboardcommand"
 	"xggit/internal/keyboardui"
 	"xggit/internal/keyboardview"
@@ -16,14 +17,14 @@ type shortcutFrame struct {
 	run      string
 	owner    *session
 	page     *page
-	guard    commandKernelGuard
+	guard    cmdkernel.Guard
 	model    keyboardview.Shortcuts
 	bindings map[string]shortcutBinding
 }
 
 func (a *App) shortcutSearchRows(p *page) string {
 	if p != nil && p.hasCommitTable() && (p.hasComparisonTable() || p.historyFind.Enabled) {
-		return preferenceKey([]any{p.historyListProjection().key, *p.activeHistoryFind()})
+		return cmdkernel.Key([]any{p.historyListProjection().key, *p.activeHistoryFind()})
 	}
 	if p == nil || p.kind != "search" {
 		return ""
@@ -32,7 +33,7 @@ func (a *App) shortcutSearchRows(p *page) string {
 	if len(p.matches) > 0 {
 		first = fmt.Sprintf("%p", &p.matches[0])
 	}
-	return preferenceKey([]any{p.commandInstance, p.historyJob.seq, p.sourceRev, first, len(p.matches), p.searchReading.text, p.searchReading.regexp})
+	return cmdkernel.Key([]any{p.commandInstance, p.historyJob.seq, p.sourceRev, first, len(p.matches), p.searchReading.text, p.searchReading.regexp})
 }
 func (a *App) projectShortcuts() shortcutFrame {
 	f := shortcutFrame{run: a.commandRun(), owner: a.current(), bindings: map[string]shortcutBinding{}}
@@ -117,7 +118,7 @@ func (a *App) projectShortcuts() shortcutFrame {
 			add(ui.Shift, ui.KeyF3, searchCommand, uiCommandArgs{Direction: "previous"}, "", rows, "")
 		}
 		shortcuts := a.userShortcutState()
-		definitions := preferenceKey(shortcuts)
+		definitions := cmdkernel.Key(shortcuts)
 		for _, binding := range shortcuts {
 			_, key, _ := definitionShortcut(binding.Chord)
 			target := binding.Target
@@ -134,7 +135,7 @@ func (a *App) consumeShortcut(f shortcutFrame, key string) bool {
 	if a.closing || f.run != a.commandRun() || f.owner != a.current() {
 		return false
 	}
-	if f.owner != nil && (f.page != f.owner.current() || f.page != nil && !f.guard.matches(a.liveOpenPageGuard(f.owner, f.page))) {
+	if f.owner != nil && (f.page != f.owner.current() || f.page != nil && !f.guard.Matches(a.liveOpenPageGuard(f.owner, f.page))) {
 		return false
 	}
 	binding, ok := f.bindings[key]
@@ -151,7 +152,7 @@ func (a *App) consumeShortcut(f shortcutFrame, key string) bool {
 	if binding.searchRows != "" && (a.workspaceModalOpen() || a.commands.panel.open || a.exportJob.busy || focusRegion(a.keyboardContext()) == "content" || binding.searchRows != a.shortcutSearchRows(f.page)) {
 		return false
 	}
-	if binding.definitions != "" && (a.workspaceModalOpen() || a.commands.panel.open || binding.definitions != preferenceKey(a.userShortcutState())) {
+	if binding.definitions != "" && (a.workspaceModalOpen() || a.commands.panel.open || binding.definitions != cmdkernel.Key(a.userShortcutState())) {
 		return false
 	}
 	result := a.ExecuteUICommand(binding.request)

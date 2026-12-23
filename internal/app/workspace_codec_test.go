@@ -12,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	"xggit/internal/cmdkernel"
 	"xggit/internal/collaboration"
 	"xggit/internal/gitread"
 	"xggit/internal/workspacenav"
@@ -228,7 +229,7 @@ func TestUndoReceiptKeyKeepsPreBoundaryPayloadShape(t *testing.T) {
 		Closed                 *savedPage
 		Index                  int
 	}{u.Kind, u.PageID, u.Worktree, u.Before, u.After, u.Bookmark, u.WasStarred, u.StarIndex, u.Closed, u.Index}
-	if undoPayloadKey(command) != preferenceKey(legacy) {
+	if undoPayloadKey(command) != cmdkernel.Key(legacy) {
 		t.Fatal("existing receipt association was invalidated")
 	}
 }

@@ -7,6 +7,7 @@ import (
 	"reflect"
 	"testing"
 
+	"xggit/internal/cmdkernel"
 	"xggit/internal/workspacenav"
 )
 
@@ -182,13 +183,13 @@ func TestUndoFavoritePreparationFailureAndPairedColdSnapshotInstall(t *testing.T
 			t.Fatal(err)
 		}
 		before := saveUndo(s.undo.past)
-		stars := preferenceKey(a.prefs.Stars)
+		stars := cmdkernel.Key(a.prefs.Stars)
 		if err := os.Chmod(workspacePath(), 0500); err != nil {
 			t.Fatal(err)
 		}
 		t.Cleanup(func() { os.Chmod(workspacePath(), 0700) })
 		result := wait(a.ExecuteUICommand(a.pageCommandRequest("history.undo", `{}`)))
-		if result.Status != "failed" || len(presentationFacts(result, "undo.applied")) != 0 || !reflect.DeepEqual(before, saveUndo(s.undo.past)) || preferenceKey(a.prefs.Stars) != stars || s.undo.busy {
+		if result.Status != "failed" || len(presentationFacts(result, "undo.applied")) != 0 || !reflect.DeepEqual(before, saveUndo(s.undo.past)) || cmdkernel.Key(a.prefs.Stars) != stars || s.undo.busy {
 			t.Fatal("failed pair preparation changed state", result.Status, result.Error)
 		}
 	})

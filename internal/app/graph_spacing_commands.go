@@ -6,6 +6,7 @@ import (
 	"strconv"
 	"strings"
 
+	"xggit/internal/cmdkernel"
 	"xggit/internal/historyview"
 	"xggit/internal/navigationview"
 )
@@ -22,8 +23,8 @@ func (a *App) resolveGraphSpacing(args uiCommandArgs) (*auxiliaryIntent, error) 
 	}
 	before := historyview.NormalizeGraphLaneSpacing(a.prefs.GraphLaneSpacing)
 	v := &auxiliaryIntent{kind: graphSpacingSaved, changed: before != spacing}
-	v.before.Auxiliary = &commandKernelAuxiliary{Panel: "history-graph", Key: strconv.Itoa(before)}
-	v.after.Auxiliary = &commandKernelAuxiliary{Panel: "history-graph", Key: strconv.Itoa(spacing)}
+	v.before.Auxiliary = &cmdkernel.Auxiliary{Panel: "history-graph", Key: strconv.Itoa(before)}
+	v.after.Auxiliary = &cmdkernel.Auxiliary{Panel: "history-graph", Key: strconv.Itoa(spacing)}
 	v.validate = func() error {
 		if historyview.NormalizeGraphLaneSpacing(a.prefs.GraphLaneSpacing) != before {
 			return fmt.Errorf("%s", a.tr("分支图间距已变化，请重新选择"))
@@ -54,7 +55,7 @@ func (a *App) graphSpacingValue(value string) (int, error) {
 }
 
 func (a *App) applyGraphSpacing(e *uiCommandExecution) error {
-	if err := e.kernel.requireEffects(graphSpacingSaved); err != nil {
+	if err := e.kernel.RequireEffects(graphSpacingSaved); err != nil {
 		return err
 	}
 	return a.publishAuxiliary(e, e.auxiliary)

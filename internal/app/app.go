@@ -48,6 +48,7 @@ import (
 
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
+	"xggit/internal/cmdkernel"
 	"xggit/internal/connectionui"
 	"xggit/internal/filelist"
 	"xggit/internal/gitread"
@@ -623,7 +624,7 @@ func (a *App) taskNamed(j *job, path, operation string, work func(context.Contex
 }
 func (a *App) taskRepo(j *job, r *gitread.Repo, operation string, work func(context.Context) (func(), error)) {
 	e, parent := a.commands.active, a.commands.activeTask
-	a.runTask(e, parent, j, r.Location(), operation, a.repositoryTaskResources(e, j, r), discardCanceledRead, work)
+	a.runTask(e, parent, j, r.Location(), operation, a.repositoryTaskResources(e, j, r), cmdkernel.DiscardCanceledRead, work)
 }
 func (a *App) repositoryTaskResources(e *uiCommandExecution, j *job, r *gitread.Repo) taskResources {
 	executor := a.executionForLocation(r.Location())
@@ -636,18 +637,8 @@ func (a *App) repositoryTaskResources(e *uiCommandExecution, j *job, r *gitread.
 	return a.gitTaskResources(e, j, r.Location(), &executor)
 }
 func (a *App) taskWithExecutor(j *job, path, operation string, explicit *gitread.Executor, work func(context.Context) (func(), error)) {
-	a.taskWithOptions(j, path, operation, explicit, discardCanceledRead, work)
+	a.taskWithOptions(j, path, operation, explicit, cmdkernel.DiscardCanceledRead, work)
 }
-
-// Cancellation is a task contract, independent of command routing. Reads drop
-// canceled results; a transaction must publish its actual verification/rollback
-// outcome before the original task and execution settle.
-type taskCancellationPolicy uint8
-
-const (
-	discardCanceledRead taskCancellationPolicy = iota + 1
-	settleCanceledTransaction
-)
 
 type taskResources struct {
 	executor gitread.Executor
@@ -668,8 +659,8 @@ func (a *App) gitTaskResources(e *uiCommandExecution, j *job, path string, expli
 	}
 	if e != nil && e.undo != nil && e.undo.binding != nil {
 		r.binding, r.sourceID = e.undo.binding, e.undo.guard.Owner.SourceID
-	} else if e != nil && e.selection != nil && e.kernel.binding != nil {
-		r.binding, r.sourceID = e.kernel.binding, e.kernel.guard.Owner.SourceID
+	} else if e != nil && e.selection != nil && e.kernel.Binding != nil {
+		r.binding, r.sourceID = e.kernel.Binding, e.kernel.Guard.Owner.SourceID
 	} else if e != nil && e.lifecycle != nil && e.lifecycle.binding != nil && j != &a.chooseJob {
 		// Catalog registration must not redirect an admitted continuation.
 		r.binding = e.lifecycle.binding
@@ -687,7 +678,7 @@ func (a *App) gitTaskResources(e *uiCommandExecution, j *job, path string, expli
 	return r
 }
 
-func (a *App) taskWithOptions(j *job, path, operation string, explicit *gitread.Executor, policy taskCancellationPolicy, work func(context.Context) (func(), error)) {
+func (a *App) taskWithOptions(j *job, path, operation string, explicit *gitread.Executor, policy cmdkernel.TaskCancellationPolicy, work func(context.Context) (func(), error)) {
 	execution, parent := a.commands.active, a.commands.activeTask
 	a.runTask(execution, parent, j, path, operation, a.gitTaskResources(execution, j, path, explicit), policy, work)
 }
@@ -696,11 +687,11 @@ func (a *App) taskWithOptions(j *job, path, operation string, explicit *gitread.
 // binding. Scheduling, task registration, cancellation and publication still
 // use the same runTask/completeTask lifecycle as repository reads.
 func (a *App) fileTask(j *job, operation string, work func(context.Context) (func(), error)) {
-	a.runTask(a.commands.active, a.commands.activeTask, j, "", operation, taskResources{}, discardCanceledRead, work)
+	a.runTask(a.commands.active, a.commands.activeTask, j, "", operation, taskResources{}, cmdkernel.DiscardCanceledRead, work)
 }
 
-func (a *App) runTask(execution *uiCommandExecution, parentTask *uiCommandTask, j *job, path, operation string, resources taskResources, policy taskCancellationPolicy, work func(context.Context) (func(), error)) {
-	if policy != discardCanceledRead && policy != settleCanceledTransaction {
+func (a *App) runTask(execution *uiCommandExecution, parentTask *uiCommandTask, j *job, path, operation string, resources taskResources, policy cmdkernel.TaskCancellationPolicy, work func(context.Context) (func(), error)) {
+	if policy != cmdkernel.DiscardCanceledRead && policy != cmdkernel.SettleCanceledTransaction {
 		if execution != nil && execution.kernel != nil {
 			execution.fail("missing_task_contract", "missing task cancellation contract")
 		} else {
@@ -711,7 +702,7 @@ func (a *App) runTask(execution *uiCommandExecution, parentTask *uiCommandTask, 
 	if !a.taskOwnerAllowed(execution, parentTask) {
 		return
 	}
-	if execution != nil && execution.kernel != nil && execution.kernel.effectContract != nil && !execution.kernel.effectContract.allowsTask(policy) {
+	if execution != nil && execution.kernel != nil && execution.kernel.EffectContract != nil && !execution.kernel.EffectContract.AllowsTask(policy) {
 		execution.fail("missing_task_contract", "task policy is absent from registered command contract")
 		return
 	}
@@ -722,7 +713,7 @@ func (a *App) runTask(execution *uiCommandExecution, parentTask *uiCommandTask, 
 	id := j.seq
 	parent := context.Background()
 	if execution != nil {
-		parent = execution.kernel.ctx
+		parent = execution.kernel.Ctx
 	}
 	ctx, cancel := context.WithCancel(parent)
 	j.executor, j.binding, j.sourceID = resources.executor, resources.binding, resources.sourceID
@@ -755,7 +746,7 @@ func (a *App) runTask(execution *uiCommandExecution, parentTask *uiCommandTask, 
 		if canceled := ctx.Err(); canceled != nil {
 			// A settling transaction's returned outcome is authoritative. A
 			// canceled work context cannot relabel an installed application.
-			if policy == discardCanceledRead {
+			if policy == cmdkernel.DiscardCanceledRead {
 				traceErr = canceled
 				if err == nil {
 					apply = nil // A worker that ignored cancellation is not a failure cleanup.
@@ -780,8 +771,8 @@ func (a *App) runTask(execution *uiCommandExecution, parentTask *uiCommandTask, 
 	go func() { post(read()) }()
 }
 
-func (a *App) completeTask(j *job, id uint64, apply func(), err error, policy taskCancellationPolicy) {
-	if policy != discardCanceledRead && policy != settleCanceledTransaction {
+func (a *App) completeTask(j *job, id uint64, apply func(), err error, policy cmdkernel.TaskCancellationPolicy) {
+	if policy != cmdkernel.DiscardCanceledRead && policy != cmdkernel.SettleCanceledTransaction {
 		apply = nil
 		err = fmt.Errorf("missing task cancellation contract")
 	}
@@ -789,11 +780,11 @@ func (a *App) completeTask(j *job, id uint64, apply func(), err error, policy ta
 		return
 	}
 	if command := j.command; command != nil {
-		if command.kernel.done || !command.execution.kernel.checkContext() {
+		if command.kernel.Done || !command.execution.kernel.CheckContext() {
 			j.stop()
 			return
 		}
-		if e := command.execution; !command.kernel.guard.matches(a.typedTaskGuard(e, j, j.seq)) {
+		if e := command.execution; !command.kernel.Guard.Matches(a.typedTaskGuard(e, j, j.seq)) {
 			j.stop()
 			return
 		}
@@ -855,8 +846,8 @@ func appliedTaskResult(j *job, id uint64, err error) string {
 
 // Failure results may carry a UI cleanup, guarded by the same task generation
 // as successes. Cancellation must never apply that cleanup to a newer view.
-func applyTaskResult(j *job, apply func(), err error, policy taskCancellationPolicy) {
-	if errors.Is(err, context.Canceled) && policy != settleCanceledTransaction {
+func applyTaskResult(j *job, apply func(), err error, policy cmdkernel.TaskCancellationPolicy) {
+	if errors.Is(err, context.Canceled) && policy != cmdkernel.SettleCanceledTransaction {
 		return
 	}
 	if err != nil {
@@ -1431,7 +1422,7 @@ func (a *App) addPage(s *session, p *page) bool {
 	var origin *page
 	if e := a.commands.active; e != nil && e.lifecycle != nil {
 		v := e.lifecycle
-		if v.owner != s || !v.originGuard.matches(a.liveOpenPageGuard(s, v.origin)) {
+		if v.owner != s || !v.originGuard.Matches(a.liveOpenPageGuard(s, v.origin)) {
 			e.fail("invalid_target", a.tr("目标仓库或页面已关闭，请重新选择"))
 			return false
 		}
@@ -1440,7 +1431,7 @@ func (a *App) addPage(s *session, p *page) bool {
 	}
 	plan, err := a.preparePageOpen(s, origin, pageOpenPlan{destination: p, create: true, activate: activate})
 	if err != nil {
-		if e := a.commands.active; e != nil && e.kernel != nil && e.kernel.result.Error == nil {
+		if e := a.commands.active; e != nil && e.kernel != nil && e.kernel.Result.Error == nil {
 			e.fail("invalid_target", err.Error())
 		}
 		return false

@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"slices"
 
+	"xggit/internal/cmdkernel"
 	"xggit/internal/repocatalog"
 )
 
@@ -43,14 +44,14 @@ func (a *App) catalogClosureTargets(id string, ref repocatalog.Reference) []*ses
 	}
 	return out
 }
-func catalogClosureTarget(c repocatalog.Catalog, ref repocatalog.Reference, id, phase string) commandKernelTarget {
+func catalogClosureTarget(c repocatalog.Catalog, ref repocatalog.Reference, id, phase string) cmdkernel.Target {
 	fact := catalogExecutionFact(c)
 	entry := c.Entries[ref.EntryID]
 	source := entry.Sources[ref.SourceID]
 	fact.EntryID, fact.SourceID, fact.Archived = ref.EntryID, ref.SourceID, entry.Archived
 	fact.EntryName, fact.EntryGroup, fact.EntryFavorite, fact.ExecutionProfileID = entry.Name, entry.Group, entry.Favorite, source.ExecutionID
-	lifecycle := commandKernelReadLifecycle{Operation: id, Phase: phase, SourceID: ref.SourceID, Repository: source.CanonicalIdentity, Location: catalogSourceLocation(c, source)}
-	return commandKernelTarget{Catalog: &fact, Lifecycle: &lifecycle}
+	lifecycle := cmdkernel.ReadLifecycle{Operation: id, Phase: phase, SourceID: ref.SourceID, Repository: source.CanonicalIdentity, Location: catalogSourceLocation(c, source)}
+	return cmdkernel.Target{Catalog: &fact, Lifecycle: &lifecycle}
 }
 func (a *App) resolveCatalogClosure(id string, args uiCommandArgs) (*auxiliaryIntent, error) {
 	if !catalogClosureCommand(id) {
@@ -112,7 +113,7 @@ func (a *App) applyCatalogClosure(e *uiCommandExecution, v *catalogClosureIntent
 		}
 	}
 	before := catalogClosureTarget(v.before, v.ref, v.id, "registered")
-	if preferenceKey(v.before) != preferenceKey(v.next) {
+	if cmdkernel.Key(v.before) != cmdkernel.Key(v.next) {
 		if err := a.catalog.store.Update(v.before.Revision, nil, func(c *repocatalog.Catalog) error { *c = v.next.Clone(); return nil }); err != nil {
 			return a.catalogClosureFailure(e, "catalog_save_failed", err)
 		}
@@ -122,7 +123,7 @@ func (a *App) applyCatalogClosure(e *uiCommandExecution, v *catalogClosureIntent
 			kind, phase = "catalog.archived", "archived"
 		}
 		after := catalogClosureTarget(current, v.ref, v.id, phase)
-		if err := e.kernel.commit(commandKernelGuard{}, []commandKernelEffect{{Kind: kind, Before: before, After: after}}, func() UIStateToken { a.navigator.dirty = true; return a.uiStateToken() }); err != nil {
+		if err := e.kernel.Commit(cmdkernel.Guard{}, []cmdkernel.Effect{{Kind: kind, Before: before, After: after}}, func() cmdkernel.StateToken { a.navigator.dirty = true; return a.uiStateToken() }); err != nil {
 			return err
 		}
 		outcome.CatalogSaved = true
@@ -145,7 +146,7 @@ func (a *App) applyCatalogClosure(e *uiCommandExecution, v *catalogClosureIntent
 		}
 		return a.catalogClosureFailure(e, code, err)
 	}
-	effects := make([]commandKernelEffect, 0, len(plan.closed))
+	effects := make([]cmdkernel.Effect, 0, len(plan.closed))
 	for _, s := range plan.closed {
 		ref, ok := a.catalogRefForSession(s)
 		if !ok {
@@ -157,23 +158,23 @@ func (a *App) applyCatalogClosure(e *uiCommandExecution, v *catalogClosureIntent
 		z := b
 		z.Phase = "closed"
 		z.PageID, z.PageKind = "", ""
-		before := commandKernelTarget{Lifecycle: &b, Workspace: a.workspaceTabs(nil).value(a, s, s.current())}
-		after := commandKernelTarget{Lifecycle: &z, Workspace: plan.tabs.value(a, s, s.current())}
-		effects = append(effects, commandKernelEffect{Kind: "repository.closed", Before: before, After: after})
+		before := cmdkernel.Target{Lifecycle: &b, Workspace: a.workspaceTabs(nil).value(a, s, s.current())}
+		after := cmdkernel.Target{Lifecycle: &z, Workspace: plan.tabs.value(a, s, s.current())}
+		effects = append(effects, cmdkernel.Effect{Kind: "repository.closed", Before: before, After: after})
 	}
 
 	previous := a.current()
 	successor := plan.tabs.repositories.Current()
 	if previous != successor && successor != nil {
-		b := commandKernelReadLifecycle{Phase: "open"}
+		b := cmdkernel.ReadLifecycle{Phase: "open"}
 		if previous != nil {
 			b = a.lifecycleValue(previous, previous.current(), previous.repo, "open")
 		}
 		z := a.lifecycleValue(successor, successor.current(), successor.repo, "activated")
 		b.Operation, z.Operation = v.id, v.id
-		effects = append(effects, commandKernelEffect{Kind: "repository.activated", Before: commandKernelTarget{Lifecycle: &b}, After: commandKernelTarget{Lifecycle: &z}})
+		effects = append(effects, cmdkernel.Effect{Kind: "repository.activated", Before: cmdkernel.Target{Lifecycle: &b}, After: cmdkernel.Target{Lifecycle: &z}})
 	}
-	if err = e.kernel.commit(commandKernelGuard{}, effects, func() UIStateToken { a.installCatalogClosingSnapshot(plan); return a.uiStateToken() }); err != nil {
+	if err = e.kernel.Commit(cmdkernel.Guard{}, effects, func() cmdkernel.StateToken { a.installCatalogClosingSnapshot(plan); return a.uiStateToken() }); err != nil {
 		return err
 	}
 	releaseCatalogClosedSessions(plan)

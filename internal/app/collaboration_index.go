@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"strings"
+	"xggit/internal/cmdkernel"
 	"xggit/internal/collaboration"
 	"xggit/internal/gitread"
 )
@@ -26,7 +27,7 @@ func (a *App) collaborationIndexKeyForProjection(s *session, p *page, projection
 	projection.listEntries()
 	executor, err := a.configuredExecutionForLocation(p.repo.Location())
 	ref, _ := a.catalogLookup(p.repo.Location())
-	return preferenceKey([]any{p.todo.Branch, s.refs, projection.anchorKey, p.repo.Location(), p.repo.Identity(), ref.SourceID, executor, fmt.Sprint(err), p.collaborationIndexEpoch})
+	return cmdkernel.Key([]any{p.todo.Branch, s.refs, projection.anchorKey, p.repo.Location(), p.repo.Identity(), ref.SourceID, executor, fmt.Sprint(err), p.collaborationIndexEpoch})
 }
 
 // Materializes a derived Git-read cache. It never changes saved view intent or
@@ -57,7 +58,7 @@ func (a *App) maintainCollaborationIndex(s *session, p *page) {
 		// Keep original task ownership, but never publish a captured old executor
 		// under the independently computed current configuration key.
 		binding := gitread.BindingFromContext(ctx)
-		if binding == nil || preferenceKey(binding.Executor()) != preferenceKey(expected) || ctx.Value(payloadSourceKey{}) != ref.SourceID {
+		if binding == nil || cmdkernel.Key(binding.Executor()) != cmdkernel.Key(expected) || ctx.Value(payloadSourceKey{}) != ref.SourceID {
 			return nil, nil
 		}
 		matches := map[string]bool{}
@@ -81,7 +82,7 @@ func (a *App) maintainCollaborationIndex(s *session, p *page) {
 			}
 		}
 		return func() {
-			if !guard.matches(a.liveOpenPageGuard(s, p)) || key != a.collaborationIndexKey(s, p) {
+			if !guard.Matches(a.liveOpenPageGuard(s, p)) || key != a.collaborationIndexKey(s, p) {
 				return
 			}
 			p.collaborationIndex = collaborationIndex{key: key, ready: true, err: issue, matches: matches}
@@ -128,7 +129,7 @@ func (a *App) prepareCommentLocation(s *session, p *page, target string) (*comme
 func (a *App) openCollaborationLocation(v *readLifecycleIntent) error {
 	s, p, target := v.owner, v.origin, v.args.Target
 	loc := v.commentLocation
-	if loc == nil || loc.page.repo != loc.repo || !v.guard.matches(a.liveOpenPageGuard(s, loc.page)) {
+	if loc == nil || loc.page.repo != loc.repo || !v.guard.Matches(a.liveOpenPageGuard(s, loc.page)) {
 		return fmt.Errorf("评论所属工作区已变化，请重新选择")
 	}
 	anchor := loc.anchor

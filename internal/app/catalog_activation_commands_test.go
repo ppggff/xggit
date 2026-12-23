@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/egoist/mygo/ui"
+	"xggit/internal/cmdkernel"
 	"xggit/internal/gitread"
 	"xggit/internal/historyread"
 	"xggit/internal/repocatalog"
@@ -325,7 +326,7 @@ func TestCatalogActivationObservedRegistrationSaveFailureHasActualReadPrefix(t *
 				t.Fatal("actual discovery omitted", r.Status, r.Error)
 			}
 			if saveFailure {
-				if r.Status != "failed" || r.Error.Code != "catalog_save_failed" || !a.catalog.panel.Open || a.sessions.Len() != 0 || preferenceKey(a.catalog.store.Snapshot()) != preferenceKey(before) || len(presentationFacts(r, "catalog.source.observed")) != 0 {
+				if r.Status != "failed" || r.Error.Code != "catalog_save_failed" || !a.catalog.panel.Open || a.sessions.Len() != 0 || cmdkernel.Key(a.catalog.store.Snapshot()) != cmdkernel.Key(before) || len(presentationFacts(r, "catalog.source.observed")) != 0 {
 					t.Fatal("failed observation save fabricated install or discarded read prefix", r.Status, r.Error)
 				}
 			} else {

@@ -12,6 +12,7 @@ import (
 
 	"github.com/egoist/mygo/ui"
 	"xggit/internal/buildinfo"
+	"xggit/internal/cmdkernel"
 	"xggit/internal/gitread"
 	"xggit/internal/selfupdate"
 	"xggit/internal/updatecontrol"
@@ -175,7 +176,7 @@ func TestRepositoryReadCancelBannerAndActivityRestore(t *testing.T) {
 			a.openJob = job{busy: true, seq: 6}
 			p.fileJob = job{busy: true, seq: 7}
 			a.activity.open = surface == "activity"
-			settings := preferenceKey(a.prefs)
+			settings := cmdkernel.Key(a.prefs)
 			tt := ui.NewTester(func(c *ui.Context) {
 				if surface == "banner" {
 					a.shellView(c)
@@ -191,7 +192,7 @@ func TestRepositoryReadCancelBannerAndActivityRestore(t *testing.T) {
 				t.Fatal(err)
 			}
 			last, _ := a.UICommandResult(a.commands.order[len(a.commands.order)-1])
-			if a.openJob.busy || !p.fileJob.busy || p.draft.Text() != "unsubmitted" || p.currentPath != "README.md" || preferenceKey(a.prefs) != settings || last.CommandID != "task.cancel" || last.Status != "completed" {
+			if a.openJob.busy || !p.fileJob.busy || p.draft.Text() != "unsubmitted" || p.currentPath != "README.md" || cmdkernel.Key(a.prefs) != settings || last.CommandID != "task.cancel" || last.Status != "completed" {
 				t.Fatal("cancel lost unrelated task, draft or setting", last)
 			}
 			if surface == "banner" && tt.HasText("正在读取仓库…") || surface == "activity" && tt.HasText(label) {

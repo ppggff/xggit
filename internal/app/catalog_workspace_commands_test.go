@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	"xggit/internal/cmdkernel"
 	"xggit/internal/workspacenav"
 )
 
@@ -20,7 +21,7 @@ func TestCatalogWorkspaceSnapshotPreparationDoesNotPublishSessionMirror(t *testi
 	p.draft = p.draft.WithText("unsubmitted current search")
 	a.prefs.OpenSessions = []savedSession{{Path: "/old/persisted/mirror"}}
 	a.prefs.ActiveRepo = "/old/persisted/mirror"
-	before := preferenceKey(a.prefs)
+	before := cmdkernel.Key(a.prefs)
 	data, err := a.workspaceSnapshot()
 	if err != nil {
 		t.Fatal(err)
@@ -32,7 +33,7 @@ func TestCatalogWorkspaceSnapshotPreparationDoesNotPublishSessionMirror(t *testi
 	if len(snapshot.Sessions) != 1 || snapshot.Sessions[0].Path != s.repo.Location() || snapshot.ActiveRepo != s.repo.Location() || snapshot.Sessions[0].Pages[0].Inputs.Text != p.draft.Text() {
 		t.Fatal("snapshot did not project current reading")
 	}
-	if preferenceKey(a.prefs) != before || len(a.commands.executions) != 0 {
+	if cmdkernel.Key(a.prefs) != before || len(a.commands.executions) != 0 {
 		t.Fatal("snapshot preparation published a session mirror or ran a command")
 	}
 	snapshot.Sessions[0].Pages[0].Inputs.Text = "external mutation"
@@ -42,7 +43,7 @@ func TestCatalogWorkspaceSnapshotPreparationDoesNotPublishSessionMirror(t *testi
 	if err = a.checkpoint(true); err != nil {
 		t.Fatal(err)
 	}
-	if preferenceKey(a.prefs) != before {
+	if cmdkernel.Key(a.prefs) != before {
 		t.Fatal("checkpoint preparation rewrote applied preferences")
 	}
 	a.resume.store.Close()
@@ -69,12 +70,12 @@ func TestCatalogClosingSnapshotPersistsBeforePublicationAndRestart(t *testing.T)
 	a.syncCatalog(s.repo)
 	p.draft = p.draft.WithText("closed but unsent reading")
 	ref, _ := a.catalog.store.Snapshot().Resolve(s.repo.Identity())
-	before := preferenceKey(a.prefs)
+	before := cmdkernel.Key(a.prefs)
 	plan, err := a.prepareCatalogClosingSnapshot([]*session{s})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if a.sessions.Len() != 1 || preferenceKey(a.prefs) != before || len(a.catalog.readings) != 0 {
+	if a.sessions.Len() != 1 || cmdkernel.Key(a.prefs) != before || len(a.catalog.readings) != 0 {
 		t.Fatal("close preparation published state")
 	}
 	if len(plan.state.Sessions) != 0 || plan.state.ActiveRepo != "" || plan.state.SourceReadings[catalogSessionKey(ref)].Pages[0].Inputs.Text != p.draft.Text() {
@@ -134,10 +135,10 @@ func TestCatalogClosingSnapshotSaveFailuresKeepOpenScene(t *testing.T) {
 				t.Fatal(err)
 			}
 			t.Cleanup(func() { os.Remove(path); os.WriteFile(path, original, 0600) })
-			before := preferenceKey(a.prefs)
+			before := cmdkernel.Key(a.prefs)
 			err = a.persistCatalogClosingSnapshot(plan)
 			failure, ok := err.(*configurationWriteError)
-			if !ok || failure.code != expected || a.sessions.Len() != 1 || a.current() != s || preferenceKey(a.prefs) != before || len(a.catalog.readings) != 0 {
+			if !ok || failure.code != expected || a.sessions.Len() != 1 || a.current() != s || cmdkernel.Key(a.prefs) != before || len(a.catalog.readings) != 0 {
 				t.Fatal("failed close changed the live scene", err)
 			}
 			// Restore the last-good file and prove it still describes the open scene.

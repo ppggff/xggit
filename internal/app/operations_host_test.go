@@ -11,6 +11,7 @@ import (
 	"strings"
 	"testing"
 	"time"
+	"xggit/internal/cmdkernel"
 	"xggit/internal/operation"
 	"xggit/internal/operationsui"
 	"xggit/internal/operationsview"
@@ -46,13 +47,13 @@ func TestOperationsUICopyInspectAndReceiptsRetainActualRoots(t *testing.T) {
 	if err := json.Unmarshal([]byte(tt.Clipboard()), &copied); err != nil || copied.ID != record.ID || copied.Command == nil || copied.Command.ID != "favorite.set" || !copied.Receipts.Summary().Available {
 		t.Fatal("copy not actual record", err)
 	}
-	before := preferenceKey(a.prefs.Stars)
+	before := cmdkernel.Key(a.prefs.Stars)
 	roots := len(a.commands.order)
 	if err := tt.Click("查看命令与状态"); err != nil {
 		t.Fatal(err)
 	}
 	result, _ := a.UICommandResult(a.commands.order[len(a.commands.order)-1])
-	if len(a.commands.order) != roots+1 || result.CommandID != "commands.open" || result.Status != "completed" || a.actionView.open || a.commands.panel.id != "favorite.set" || preferenceKey(a.prefs.Stars) != before || len(presentationFacts(result, "favorite.applied")) != 0 || len(presentationFacts(result, "panel.closed")) != 1 {
+	if len(a.commands.order) != roots+1 || result.CommandID != "commands.open" || result.Status != "completed" || a.actionView.open || a.commands.panel.id != "favorite.set" || cmdkernel.Key(a.prefs.Stars) != before || len(presentationFacts(result, "favorite.applied")) != 0 || len(presentationFacts(result, "panel.closed")) != 1 {
 		t.Fatal("record inspect replayed or detached close", result.Status, result.Error, a.error, result.CommandID, a.actionView.open, a.commands.panel.open, a.commands.panel.id, len(a.commands.order)-roots)
 	}
 	if tt.HasText("操作历史") {
@@ -127,10 +128,10 @@ func TestOperationsUIPendingUndoCannotRetargetNewOwner(t *testing.T) {
 				copy := *s
 				a.sessions.Replace(a.sessions.Index(), &copy)
 			}
-			roots, stars := len(a.commands.order), preferenceKey(a.prefs.Stars)
+			roots, stars := len(a.commands.order), cmdkernel.Key(a.prefs.Stars)
 			tt.Release(bounds.X+bounds.W/2, bounds.Y+bounds.H/2)
 			tt.Frame()
-			if len(a.commands.order) != roots || preferenceKey(a.prefs.Stars) != stars || len(s.undo.past) != 1 {
+			if len(a.commands.order) != roots || cmdkernel.Key(a.prefs.Stars) != stars || len(s.undo.past) != 1 {
 				t.Fatal("pending inverse adopted new owner", a.error)
 			}
 			if err := tt.Click(label); err != nil || len(a.current().undo.past) != 0 {

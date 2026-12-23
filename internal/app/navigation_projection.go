@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"xggit/internal/cmdkernel"
 	"xggit/internal/navigationview"
 )
 
@@ -270,5 +271,5 @@ func (a *App) navigatorCandidateIdentity(candidate navCandidate) string {
 			operation = fmt.Sprintf("%d:%d:%d:%d:%d", p.historyJob.seq, p.detailJob.seq, p.fileJob.seq, p.treeJob.seq, p.searchReading.job.seq)
 		}
 	}
-	return preferenceKey([]any{operation, a.commandRun(), a.navigator.query, a.navigator.category, source(a.current()), source(candidate.Owner), pageKey, refs, candidate.ID, candidate.Kind, candidate.Target, candidate.Path, candidate.Command, candidate.Disabled, a.commands.definitions.key})
+	return cmdkernel.Key([]any{operation, a.commandRun(), a.navigator.query, a.navigator.category, source(a.current()), source(candidate.Owner), pageKey, refs, candidate.ID, candidate.Kind, candidate.Target, candidate.Path, candidate.Command, candidate.Disabled, a.commands.definitions.key})
 }

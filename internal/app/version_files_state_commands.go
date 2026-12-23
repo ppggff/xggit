@@ -5,32 +5,13 @@ import "xggit/internal/stdwidgets"
 import (
 	"fmt"
 
+	"xggit/internal/cmdkernel"
 	"xggit/internal/versionfiles"
 )
 
-type commandKernelVersionFiles struct {
-	Common        string `json:"repository"`
-	Worktree      string `json:"worktree"`
-	Source        string `json:"sourceId"`
-	RevisionDraft string `json:"revisionDraft"`
-	Query         string `json:"query"`
-	Kind          string `json:"kind"`
-	Selected      string `json:"selectedPath"`
-	Revision      string `json:"revision"`
-	Snapshot      string `json:"snapshot"`
-	Open          bool   `json:"open"`
-	Loaded        bool   `json:"loaded"`
-	Restoring     bool   `json:"restoring"`
-	Count         int    `json:"pathCount"`
-	Matched       int    `json:"matchedCount"`
-	Row           int    `json:"row"`
-	Epoch         uint64 `json:"epoch"`
-	ReadEpoch     uint64 `json:"readEpoch"`
-}
-
 type versionFilesStateIntent struct {
 	plan             versionfiles.Plan
-	before, after    commandKernelVersionFiles
+	before, after    cmdkernel.VersionFiles
 	key              string
 	owner, stopOwner *session
 	stopGeneration   uint64
@@ -45,7 +26,7 @@ func versionFilesStateCommand(id string) bool {
 	return false
 }
 
-func (a *App) versionFilesFact() commandKernelVersionFiles {
+func (a *App) versionFilesFact() cmdkernel.VersionFiles {
 	return versionFilesDataFact(a.versionFiles)
 }
 
@@ -55,16 +36,16 @@ func (a *App) versionFilesToken() string {
 
 func (a *App) versionFilesIdentity() string {
 	v := &a.versionFiles
-	guard := commandKernelGuard{}
+	guard := cmdkernel.Guard{}
 	generation := uint64(0)
 	if v.owner != nil {
 		guard = a.liveOpenPageGuard(v.owner, v.owner.current())
 		generation = v.owner.versionFilesJob.seq
 	}
-	return preferenceKey(struct {
+	return cmdkernel.Key(struct {
 		Run           string
-		Fact          commandKernelVersionFiles
-		Guard         commandKernelGuard
+		Fact          cmdkernel.VersionFiles
+		Guard         cmdkernel.Guard
 		Generation    uint64
 		Configuration string
 	}{a.commandRun(), a.versionFilesFact(), guard, generation, a.filePickerExecutionKey()})
@@ -116,15 +97,15 @@ func (a *App) resolveVersionFilesState(id string, args uiCommandArgs) (*auxiliar
 	if p.before != p.after || plan.NewSession || p.stopRunning {
 		p.after.Epoch++
 	}
-	return &auxiliaryIntent{before: commandKernelTarget{VersionFiles: &p.before}, after: commandKernelTarget{VersionFiles: &p.after}, versionFiles: p}, nil
+	return &auxiliaryIntent{before: cmdkernel.Target{VersionFiles: &p.before}, after: cmdkernel.Target{VersionFiles: &p.after}, versionFiles: p}, nil
 }
 
-func versionFilesDataFact(v versionFileState) commandKernelVersionFiles {
-	return commandKernelVersionFiles{Common: v.Common, Worktree: v.Worktree, Source: v.Source, RevisionDraft: v.RevisionDraft, Query: v.Query, Kind: v.Kind, Selected: v.Selected, Revision: v.Revision, Snapshot: v.Snapshot, Open: v.Open, Loaded: v.Loaded, Restoring: v.restoreList, Count: v.CandidateCount(), Matched: v.Total, Row: v.Row, Epoch: v.epoch, ReadEpoch: v.readEpoch}
+func versionFilesDataFact(v versionFileState) cmdkernel.VersionFiles {
+	return cmdkernel.VersionFiles{Common: v.Common, Worktree: v.Worktree, Source: v.Source, RevisionDraft: v.RevisionDraft, Query: v.Query, Kind: v.Kind, Selected: v.Selected, Revision: v.Revision, Snapshot: v.Snapshot, Open: v.Open, Loaded: v.Loaded, Restoring: v.restoreList, Count: v.CandidateCount(), Matched: v.Total, Row: v.Row, Epoch: v.epoch, ReadEpoch: v.readEpoch}
 }
 
 func (a *App) applyVersionFilesState(e *uiCommandExecution, p *versionFilesStateIntent) error {
-	if a.closing || !e.kernel.running() || a.versionFilesIdentity() != p.key {
+	if a.closing || !e.kernel.Running() || a.versionFilesIdentity() != p.key {
 		return fmt.Errorf("版本文件选择已变化，请重新查询")
 	}
 	if p.before == p.after && !p.stopRunning {
@@ -134,17 +115,17 @@ func (a *App) applyVersionFilesState(e *uiCommandExecution, p *versionFilesState
 		}
 		return nil
 	}
-	effects := []commandKernelEffect{{Kind: "version-files.changed", Before: commandKernelTarget{VersionFiles: &p.before}, After: commandKernelTarget{VersionFiles: &p.after}}}
+	effects := []cmdkernel.Effect{{Kind: "version-files.changed", Before: cmdkernel.Target{VersionFiles: &p.before}, After: cmdkernel.Target{VersionFiles: &p.after}}}
 	if p.stopRunning {
-		before := commandKernelTarget{Task: &commandKernelJob{Name: "version-files", Generation: p.stopGeneration}}
+		before := cmdkernel.Target{Task: &cmdkernel.Job{Name: "version-files", Generation: p.stopGeneration}}
 		if c := p.stopOwner.versionFilesJob.command; c != nil {
 			before.Task.ExecutionID = c.execution.result.RequestID
 		}
-		after := before.clone()
+		after := before.Clone()
 		after.Task.Requested = true
-		effects = append(effects, commandKernelEffect{Kind: "task.cancel.requested", Before: before, After: after})
+		effects = append(effects, cmdkernel.Effect{Kind: "task.cancel.requested", Before: before, After: after})
 	}
-	err := e.kernel.commitGuard(commandKernelGuard{}, commandKernelGuard{}, effects, func() UIStateToken {
+	err := e.kernel.CommitGuard(cmdkernel.Guard{}, cmdkernel.Guard{}, effects, func() cmdkernel.StateToken {
 		if p.stopRunning && p.stopOwner.versionFilesJob.seq == p.stopGeneration {
 			p.stopOwner.versionFilesJob.stop()
 		}

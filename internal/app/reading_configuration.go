@@ -4,21 +4,13 @@ import (
 	"fmt"
 	"strconv"
 
-	"xggit/internal/gitread"
+	"xggit/internal/cmdkernel"
 )
 
 var stashPartNames = []string{"all", "staged", "unstaged", "untracked"}
 
-type commandKernelReadingConfiguration struct {
-	Comparison gitread.Comparison `json:"comparison"`
-	Scope      string             `json:"scope,omitempty"`
-	Part       int                `json:"stashPart"`
-	Parent     int                `json:"parent"`
-	Order      string             `json:"order,omitempty"`
-}
-
-func readingConfiguration(p *page) commandKernelReadingConfiguration {
-	return commandKernelReadingConfiguration{Comparison: p.comparison, Scope: p.scope, Part: p.stashPart, Parent: p.parent + 1, Order: p.query.Order}
+func readingConfiguration(p *page) cmdkernel.ReadingConfiguration {
+	return cmdkernel.ReadingConfiguration{Comparison: p.comparison, Scope: p.scope, Part: p.stashPart, Parent: p.parent + 1, Order: p.query.Order}
 }
 
 type UIComparisonOptions struct {
@@ -129,7 +121,7 @@ func (a *App) applyReadingConfiguration(v *readLifecycleIntent) error {
 		if err := validateReadingConfiguration(v.id, args, s, p); err != nil {
 			return err
 		}
-		if v.swap == nil || v.swap.Comparison != p.comparison || !v.originGuard.matches(a.liveOpenPageGuard(s, p)) {
+		if v.swap == nil || v.swap.Comparison != p.comparison || !v.originGuard.Matches(a.liveOpenPageGuard(s, p)) {
 			return fmt.Errorf("比较目标已变化，请重新选择")
 		}
 	}

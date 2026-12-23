@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"strconv"
+	"xggit/internal/cmdkernel"
 )
 
 type commandJobRef struct {
@@ -21,7 +22,7 @@ type taskCancelIntent struct {
 	logLifetime  *diagnosticReadLifetime
 	ref          commandJobRef
 	actor        *page
-	guard        commandKernelGuard
+	guard        cmdkernel.Guard
 	generation   uint64
 	cascade      bool
 }
@@ -212,7 +213,7 @@ func (a *App) resolveTaskCancel(args uiCommandArgs) (*taskCancelIntent, error) {
 		}
 		v.guard = a.historyOwnerGuard(ref.owner, v.actor)
 	}
-	v.guard.Requests = []commandKernelRequestFence{{Lane: "cancel-job", Generation: v.generation}}
+	v.guard.Requests = []cmdkernel.RequestFence{{Lane: "cancel-job", Generation: v.generation}}
 	return v, nil
 }
 
@@ -274,12 +275,12 @@ func (a *App) resolvePageCancel(args uiCommandArgs) (*taskCancelIntent, error) {
 	return v, err
 }
 
-func (a *App) taskCancelGuard(v *taskCancelIntent) commandKernelGuard {
+func (a *App) taskCancelGuard(v *taskCancelIntent) cmdkernel.Guard {
 	if v != nil && v.updateCancel != nil {
 		return a.updateCancelGuard(v)
 	}
 	if v == nil || v.ref.job == nil || !v.ref.job.busy || v.ref.job.seq != v.generation {
-		return commandKernelGuard{}
+		return cmdkernel.Guard{}
 	}
 	found := false
 	for _, ref := range a.commandJobRefs() {
@@ -289,16 +290,16 @@ func (a *App) taskCancelGuard(v *taskCancelIntent) commandKernelGuard {
 		}
 	}
 	if !found {
-		return commandKernelGuard{}
+		return cmdkernel.Guard{}
 	}
-	g := commandKernelGuard{}
+	g := cmdkernel.Guard{}
 	if v.ref.owner != nil {
 		g = a.liveHistoryGuard(&historySelectionIntent{owner: v.ref.owner, page: v.actor})
 	}
-	g.Requests = []commandKernelRequestFence{{Lane: "cancel-job", Generation: v.generation}}
+	g.Requests = []cmdkernel.RequestFence{{Lane: "cancel-job", Generation: v.generation}}
 	for _, target := range v.related {
 		if target.ref.job == nil || !target.ref.job.busy || target.ref.job.seq != target.generation {
-			return commandKernelGuard{}
+			return cmdkernel.Guard{}
 		}
 		found := false
 		for _, ref := range a.commandJobRefs() {
@@ -308,21 +309,21 @@ func (a *App) taskCancelGuard(v *taskCancelIntent) commandKernelGuard {
 			}
 		}
 		if !found {
-			return commandKernelGuard{}
+			return cmdkernel.Guard{}
 		}
-		g.Requests = append(g.Requests, commandKernelRequestFence{Lane: "cancel-job:" + target.ref.name, Generation: target.generation})
+		g.Requests = append(g.Requests, cmdkernel.RequestFence{Lane: "cancel-job:" + target.ref.name, Generation: target.generation})
 	}
 	if v.logScope == "read" {
 		if a.diagnostic.lifetime != v.logLifetime {
-			return commandKernelGuard{}
+			return cmdkernel.Guard{}
 		}
-		g.Requests = append(g.Requests, commandKernelRequestFence{Lane: "log-console", Generation: a.diagnostic.consoleEpoch})
+		g.Requests = append(g.Requests, cmdkernel.RequestFence{Lane: "log-console", Generation: a.diagnostic.consoleEpoch})
 	}
 	return g
 }
 
-func taskCancelFact(ref commandJobRef, generation uint64) commandKernelJob {
-	task := commandKernelJob{Name: ref.name, Generation: generation}
+func taskCancelFact(ref commandJobRef, generation uint64) cmdkernel.Job {
+	task := cmdkernel.Job{Name: ref.name, Generation: generation}
 	if ref.page != nil {
 		task.Owner = ref.page.id
 	} else if ref.owner != nil {
@@ -338,22 +339,22 @@ func (a *App) newTaskCancelExecution(result UICommandResult, v *taskCancelIntent
 	if v == nil || v.ref.job == nil || v.updateCancel != nil && result.CommandID != "updates.cancel" || len(v.related) > 0 && v.logScope != "read" || result.CommandID == "diagnostics.cancel" && !a.diagnosticCancelValid(v) || result.CommandID == "updates.cancel" && !a.updateCancelValid(v) {
 		return nil, fmt.Errorf("缺少正式任务取消合同")
 	}
-	facts := []commandKernelJob{taskCancelFact(v.ref, v.generation)}
+	facts := []cmdkernel.Job{taskCancelFact(v.ref, v.generation)}
 	for _, target := range v.related {
 		facts = append(facts, taskCancelFact(target.ref, target.generation))
 	}
 	task := facts[0]
-	target := commandKernelTarget{Owner: v.guard.Owner, Task: &task, Jobs: facts}
+	target := cmdkernel.Target{Owner: v.guard.Owner, Task: &task, Jobs: facts}
 	if v.updateCancel != nil {
 		fact := v.updateCancel.fact
 		target.Update = &fact
 	}
-	k, err := startCommandKernel(context.Background(), commandKernelStart{ExecutionID: result.RequestID, CommandID: result.CommandID, Guard: v.guard, Target: target})
+	k, err := cmdkernel.New(context.Background(), cmdkernel.Start{ExecutionID: result.RequestID, CommandID: result.CommandID, Guard: v.guard, Target: target})
 	if err != nil {
 		return nil, err
 	}
 	e := &uiCommandExecution{result: result, kernel: k, cancel: v}
-	k.onTerminal = func() {
+	k.OnTerminal = func() {
 		releaseUpdateCancel(v)
 		v.ref.job = nil
 		v.ref.page = nil
@@ -377,14 +378,14 @@ func (a *App) applyTaskCancel(e *uiCommandExecution) error {
 		}
 		defer unlock()
 	}
-	if len(e.kernel.result.Target.Jobs) != 1+len(v.related) {
+	if len(e.kernel.Result.Target.Jobs) != 1+len(v.related) {
 		return fmt.Errorf("缺少取消目标合同")
 	}
-	effects := make([]commandKernelEffect, 0, len(e.kernel.result.Target.Jobs))
-	for _, before := range e.kernel.result.Target.Jobs {
+	effects := make([]cmdkernel.Effect, 0, len(e.kernel.Result.Target.Jobs))
+	for _, before := range e.kernel.Result.Target.Jobs {
 		after := before
 		after.Requested = true
-		effect := commandKernelEffect{Kind: "task.cancel.requested", Before: commandKernelTarget{Owner: v.guard.Owner, Task: &before}, After: commandKernelTarget{Owner: v.guard.Owner, Task: &after}}
+		effect := cmdkernel.Effect{Kind: "task.cancel.requested", Before: cmdkernel.Target{Owner: v.guard.Owner, Task: &before}, After: cmdkernel.Target{Owner: v.guard.Owner, Task: &after}}
 		if v.updateCancel != nil {
 			fact := v.updateCancel.fact
 			effect.Before.Update = &fact
@@ -392,7 +393,7 @@ func (a *App) applyTaskCancel(e *uiCommandExecution) error {
 		}
 		effects = append(effects, effect)
 	}
-	return e.kernel.commit(a.taskCancelGuard(v), effects, func() UIStateToken {
+	return e.kernel.Commit(a.taskCancelGuard(v), effects, func() cmdkernel.StateToken {
 		if v.updateCancel != nil {
 			a.applyUpdateCancelRequest(v, e.result.RequestID)
 			return a.uiStateToken()
@@ -443,5 +444,5 @@ func jobBelongsToPage(j *job, p *page) bool {
 		return false
 	}
 	e := j.command.execution
-	return e.kernel != nil && e.kernel.result.Target.Owner.PageID == p.id
+	return e.kernel != nil && e.kernel.Result.Target.Owner.PageID == p.id
 }

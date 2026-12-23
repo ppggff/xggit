@@ -96,9 +96,9 @@ func TestFocusPreparedExecutionCannotPublishAfterCloseOrCancel(t *testing.T) {
 		if scenario == "close" {
 			s.pages = workspacenav.Tabs[*page]{}
 		} else {
-			e.kernel.cancel("canceled", "test")
+			e.kernel.Cancel("canceled", "test")
 		}
-		if err := a.applyWorkspaceFocus(e, v); err == nil || len(e.kernel.snapshot().Receipts) != 0 || a.keyboard.serial != 0 || a.keyboard.pending != "" {
+		if err := a.applyWorkspaceFocus(e, v); err == nil || len(e.kernel.Snapshot().Receipts) != 0 || a.keyboard.serial != 0 || a.keyboard.pending != "" {
 			t.Fatal("invalidated focus published", scenario, err)
 		}
 	}

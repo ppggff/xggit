@@ -1,5 +1,7 @@
 package app
 
+import "xggit/internal/cmdkernel"
+
 // Capture before dispatch, not after the first read has already completed.
 // This value holds no page or repository reference. A tab switch away and
 // back, a replaced source, or a new selection invalidates the old request.
@@ -11,7 +13,7 @@ type readingFence struct {
 // An explicit in-page read can finish in the background. It still has to match
 // the same page and selection before publishing.
 type readingSelectionFence struct {
-	guard     commandKernelGuard
+	guard     cmdkernel.Guard
 	selection uint64
 	result    string
 }
@@ -34,7 +36,7 @@ func (a *App) readingFence(s *session, p *page) readingFence {
 
 func (f readingFence) current(a *App, s *session, p *page) bool {
 	return !a.closing && a.foregroundPage(s, p) && f.focus == a.navigationFocus() &&
-		f.guard.matches(a.liveOpenPageGuard(s, p)) && f.matchesSelection(p)
+		f.guard.Matches(a.liveOpenPageGuard(s, p)) && f.matchesSelection(p)
 }
 
 func (a *App) canActivateDestination(v *readLifecycleIntent) bool {

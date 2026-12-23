@@ -6,6 +6,7 @@ import (
 	"strconv"
 	"strings"
 
+	"xggit/internal/cmdkernel"
 	"xggit/internal/logconsole"
 	"xggit/internal/operation"
 )
@@ -79,7 +80,7 @@ func (a *App) operationControlKey() string {
 	return operationControlKeyFor(a.actionView.filter, a.operationScopeID(), operationResultID(a.actionView.result), a.actionView.expanded)
 }
 func operationControlKeyFor(query, scope, result, expanded string) string {
-	return preferenceKey(struct{ Query, Scope, Result, Expanded string }{query, scope, result, expanded})
+	return cmdkernel.Key(struct{ Query, Scope, Result, Expanded string }{query, scope, result, expanded})
 }
 func (a *App) operationScopeID() string {
 	if a.actionView.repoOnly {
@@ -96,7 +97,7 @@ func (a *App) operationProjectionToken() string {
 	if a.actionView.repoOnly && a.current() != nil {
 		current = a.current().repo.Location()
 	}
-	return fmt.Sprintf("operations:%s:%d:%p:%d:%s:%s", a.commandRun(), a.actionView.session, a.actions, rev, a.operationControlKey(), preferenceKey(current))
+	return fmt.Sprintf("operations:%s:%d:%p:%d:%s:%s", a.commandRun(), a.actionView.session, a.actions, rev, a.operationControlKey(), cmdkernel.Key(current))
 }
 func (a *App) refreshOperationEntries() {
 	if a.actions == nil {
@@ -159,9 +160,9 @@ func (a *App) resolveOperationControl(id string, args uiCommandArgs) (*auxiliary
 	}
 	store := a.operationStore()
 	view := &a.actionView
-	before := &commandKernelAuxiliary{Session: view.session, Panel: "operations", Visible: view.open, Key: a.operationControlKey(), Selected: view.expanded}
+	before := &cmdkernel.Auxiliary{Session: view.session, Panel: "operations", Visible: view.open, Key: a.operationControlKey(), Selected: view.expanded}
 	after := *before
-	v := &auxiliaryIntent{before: commandKernelTarget{Auxiliary: before}, after: commandKernelTarget{Auxiliary: &after}, kind: "operations.view.applied", swap: func() {}}
+	v := &auxiliaryIntent{before: cmdkernel.Target{Auxiliary: before}, after: cmdkernel.Target{Auxiliary: &after}, kind: "operations.view.applied", swap: func() {}}
 	switch id {
 	case "operations.filter":
 		if args.Query == nil && !args.present["scope"] && !args.present["result"] {

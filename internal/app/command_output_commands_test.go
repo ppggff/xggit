@@ -63,11 +63,11 @@ func TestCommandOutputPreparedPublicationRejectsReplacementAndCancel(t *testing.
 			r.FindOpen, r.Find = true, "later input"
 			a.commands.panel.outputReading = cloneCommandReading(&r)
 		case "cancel":
-			e.kernel.cancel("canceled", "test")
+			e.kernel.Cancel("canceled", "test")
 		case "closing":
 			a.closing = true
 		}
-		if err := a.applyAuxiliary(e); err == nil || len(e.kernel.snapshot().Receipts) != 0 || a.commands.panel.outputExpanded {
+		if err := a.applyAuxiliary(e); err == nil || len(e.kernel.Snapshot().Receipts) != 0 || a.commands.panel.outputExpanded {
 			t.Fatal("old output request published", scenario, err)
 		}
 	}

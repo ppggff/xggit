@@ -11,6 +11,7 @@ import (
 	"strconv"
 	"strings"
 
+	"xggit/internal/cmdkernel"
 	"xggit/internal/commanddefs"
 	"xggit/internal/operation"
 )
@@ -181,7 +182,7 @@ func (a *App) definitionDraftToken(d *definitionDraft) string {
 		reading.X, reading.Y, reading.AnchorLine, reading.AnchorOffset = 0, 0, 0, 0
 	}
 	draft.Reading = nil
-	return fmt.Sprintf("definition:%s:%p:%d:%s", a.commandRun(), a.commands.definitions.store, d.epoch, preferenceKey(struct {
+	return fmt.Sprintf("definition:%s:%p:%d:%s", a.commandRun(), a.commands.definitions.store, d.epoch, cmdkernel.Key(struct {
 		Draft   *definitionDraft
 		Reading stdreader.ReadingState
 	}{draft, reading}))
@@ -219,7 +220,7 @@ func (d *definitionDraft) compileStructured() (*userCommandDefinition, []definit
 }
 func (a *App) checkDefinitionDraft(d *definitionDraft) (*userCommandDefinition, []definitionIssue) {
 	out, issues := d.compile()
-	if e := a.commands.definitions.entry(d.ID); e != nil && (e.record == nil || d.BaseKey != preferenceKey(e.record) || d.BaseRevision != e.record.Revision) {
+	if e := a.commands.definitions.entry(d.ID); e != nil && (e.record == nil || d.BaseKey != cmdkernel.Key(e.record) || d.BaseRevision != e.record.Revision) {
 		issues = append(issues, definitionIssue{"revision", "已保存定义已变化，请保留草稿或丢弃后重新编辑"})
 	}
 	catalog := definitionCatalog(a.commands.definitions.entries)
@@ -261,10 +262,10 @@ func (a *App) definitionDirty(d *definitionDraft) bool {
 		return true
 	}
 	value.Revision = e.record.Revision
-	return preferenceKey(value) != preferenceKey(e.record)
+	return cmdkernel.Key(value) != cmdkernel.Key(e.record)
 }
 func draftFromDefinition(d *userCommandDefinition) *definitionDraft {
-	out := &definitionDraft{ID: d.ID, Name: d.Name, Kind: d.Kind, BaseRevision: d.Revision, BaseKey: preferenceKey(d), Inputs: []definitionInputDraft{}, Steps: []definitionStepDraft{}}
+	out := &definitionDraft{ID: d.ID, Name: d.Name, Kind: d.Kind, BaseRevision: d.Revision, BaseKey: cmdkernel.Key(d), Inputs: []definitionInputDraft{}, Steps: []definitionStepDraft{}}
 	for _, p := range d.Parameters {
 		out.Inputs = append(out.Inputs, definitionInputDraft{operation.Token(), p.Name, p.Type, strings.Join(p.Enum, "\n"), p.Required})
 	}

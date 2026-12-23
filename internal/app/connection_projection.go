@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"xggit/internal/cmdkernel"
 	"xggit/internal/connectionview"
 	"xggit/internal/repocatalog"
 )
@@ -88,7 +89,7 @@ func (a *App) connectionProjection(c *ui.Context, origin string) connectionFrame
 			menus = append(menus, menu)
 		}
 	}
-	storeIdentity := preferenceKey(fmt.Sprintf("%s:%p", f.run, f.store))
+	storeIdentity := cmdkernel.Key(fmt.Sprintf("%s:%p", f.run, f.store))
 	catalog := repocatalog.New()
 	if a.catalog.store != nil {
 		catalog = a.catalog.store.Snapshot()

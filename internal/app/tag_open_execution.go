@@ -4,13 +4,14 @@ import (
 	"context"
 	"fmt"
 
+	"xggit/internal/cmdkernel"
 	"xggit/internal/gitread"
 )
 
 type tagOpenIntent struct {
 	owner                  *session
 	origin, destination    *page
-	originGuard, pageGuard commandKernelGuard
+	originGuard, pageGuard cmdkernel.Guard
 	name, object, location string
 	sideKey                string
 	created, activate      bool
@@ -65,22 +66,22 @@ func (a *App) resolveSidebarTag(args uiCommandArgs) (*tagOpenIntent, error) {
 	return nil, nil
 }
 
-func (a *App) tagReadGuard(v *tagOpenIntent, generation *uint64) commandKernelGuard {
+func (a *App) tagReadGuard(v *tagOpenIntent, generation *uint64) cmdkernel.Guard {
 	if v == nil || v.owner == nil || v.destination == nil || v.owner.unavailable != nil || v.origin.repo.Location() != v.location {
-		return commandKernelGuard{}
+		return cmdkernel.Guard{}
 	}
 	p := v.destination
 	if p.kind != "tag" || p.sourceRev != v.object || p.draft.Text() != v.name || p.repo.Location() != v.location {
-		return commandKernelGuard{}
+		return cmdkernel.Guard{}
 	}
 	g := a.liveHistoryGuard(&historySelectionIntent{owner: v.owner, page: p})
 	if generation != nil {
-		g.Requests = []commandKernelRequestFence{{Lane: "tag-read", Generation: *generation}}
+		g.Requests = []cmdkernel.RequestFence{{Lane: "tag-read", Generation: *generation}}
 	}
 	return g
 }
 
-func tagObjectValue(info *gitread.TagInfo) *commandKernelObject {
+func tagObjectValue(info *gitread.TagInfo) *cmdkernel.Object {
 	if info == nil {
 		return nil
 	}
@@ -88,7 +89,7 @@ func tagObjectValue(info *gitread.TagInfo) *commandKernelObject {
 	if info.Annotated {
 		typ = "tag"
 	}
-	return &commandKernelObject{OID: info.OID, Type: typ, Target: info.Target, TargetType: info.TargetType, Annotated: info.Annotated}
+	return &cmdkernel.Object{OID: info.OID, Type: typ, Target: info.Target, TargetType: info.TargetType, Annotated: info.Annotated}
 }
 
 func (a *App) newTagExecution(result UICommandResult, v *tagOpenIntent) (*uiCommandExecution, error) {
@@ -104,24 +105,24 @@ func (a *App) newTagExecution(result UICommandResult, v *tagOpenIntent) (*uiComm
 		v.destination.sourceRev, v.destination.draft = v.object, v.destination.draft.WithText(v.name)
 	}
 	v.pageGuard = a.historyOwnerGuard(v.owner, v.destination)
-	target := commandKernelTarget{Owner: v.originGuard.Owner, Reference: v.name, Revision: v.object, ObjectIDs: []string{v.object}, DestinationPageID: v.destination.id, Object: tagObjectValue(v.destination.tag)}
-	k, err := startCommandKernel(context.Background(), commandKernelStart{ExecutionID: result.RequestID, CommandID: result.CommandID, Guard: v.originGuard, Target: target, Binding: binding})
+	target := cmdkernel.Target{Owner: v.originGuard.Owner, Reference: v.name, Revision: v.object, ObjectIDs: []string{v.object}, DestinationPageID: v.destination.id, Object: tagObjectValue(v.destination.tag)}
+	k, err := cmdkernel.New(context.Background(), cmdkernel.Start{ExecutionID: result.RequestID, CommandID: result.CommandID, Guard: v.originGuard, Target: target, Binding: binding})
 	if err != nil {
 		return nil, err
 	}
 	e := &uiCommandExecution{result: result, kernel: k, tag: v}
-	k.onTerminal = func() { v.owner = nil; v.origin = nil; v.destination = nil }
+	k.OnTerminal = func() { v.owner = nil; v.origin = nil; v.destination = nil }
 	return e, nil
 }
 
 func (a *App) applyTagOpen(e *uiCommandExecution) error {
 	v := e.tag
 	live := a.liveHistoryGuard(&historySelectionIntent{owner: v.owner, page: v.origin})
-	if !v.originGuard.matches(live) || v.origin.repo.Location() != v.location {
+	if !v.originGuard.Matches(live) || v.origin.repo.Location() != v.location {
 		return fmt.Errorf("标签目标已失效")
 	}
 	s, p := v.owner, v.destination
-	if !v.created && !v.pageGuard.matches(a.tagReadGuard(v, nil)) {
+	if !v.created && !v.pageGuard.Matches(a.tagReadGuard(v, nil)) {
 		return fmt.Errorf("标签目标已失效")
 	}
 	opening, err := a.preparePageOpen(s, v.origin, pageOpenPlan{destination: p, create: v.created, activate: v.activate})
@@ -134,7 +135,7 @@ func (a *App) applyTagOpen(e *uiCommandExecution) error {
 		s.workJob.stop()
 		s.locateJob.stop()
 	}
-	before, after := e.kernel.result.Target.clone(), e.kernel.result.Target.clone()
+	before, after := e.kernel.Result.Target.Clone(), e.kernel.Result.Target.Clone()
 	if v.created {
 		before.DestinationPageID, before.Object = "", nil
 	}
@@ -145,13 +146,13 @@ func (a *App) applyTagOpen(e *uiCommandExecution) error {
 	} else if v.activate {
 		kind = "tag.page.activated"
 	}
-	facts := []commandKernelEffect{{Kind: kind, Before: before, After: after}}
+	facts := []cmdkernel.Effect{{Kind: kind, Before: before, After: after}}
 	if v.sideKey != "" {
-		old, next := before.clone(), before.clone()
+		old, next := before.Clone(), before.Clone()
 		old.Reference, next.Reference = v.origin.sidebar.Cursor(), v.sideKey
-		facts = append(facts, commandKernelEffect{Kind: "sidebar.cursor.applied", Before: old, After: next})
+		facts = append(facts, cmdkernel.Effect{Kind: "sidebar.cursor.applied", Before: old, After: next})
 	}
-	if err := e.kernel.commit(live, facts, func() UIStateToken {
+	if err := e.kernel.Commit(live, facts, func() cmdkernel.StateToken {
 		opening.install()
 		if v.sideKey != "" {
 			context := sidebarContext(s, v.origin)
@@ -182,26 +183,26 @@ func (a *App) applyTagOpen(e *uiCommandExecution) error {
 
 func (a *App) commitTagLoaded(e *uiCommandExecution, info gitread.TagInfo) error {
 	v, p := e.tag, e.tag.destination
-	before := e.kernel.result.Target.clone()
+	before := e.kernel.Result.Target.Clone()
 	before.Owner, before.Object = v.pageGuard.Owner, tagObjectValue(p.tag)
-	after := before.clone()
+	after := before.Clone()
 	after.Object = tagObjectValue(&info)
 	task := a.commands.activeTask
 	if task == nil || task.execution != e {
 		return fmt.Errorf("标签读取任务已失效")
 	}
-	return task.kernel.commit(a.tagReadGuard(v, &p.historyJob.seq), []commandKernelEffect{{Kind: "tag.loaded", Before: before, After: after}}, func() UIStateToken {
+	return task.kernel.Commit(a.tagReadGuard(v, &p.historyJob.seq), []cmdkernel.Effect{{Kind: "tag.loaded", Before: before, After: after}}, func() cmdkernel.StateToken {
 		p.tag = &info
 		return a.uiStateToken()
 	})
 }
 
 type UITagState struct {
-	Name      string               `json:"name"`
-	Revision  string               `json:"revision"`
-	Loaded    bool                 `json:"loaded"`
-	Object    *commandKernelObject `json:"object,omitempty"`
-	RequestID string               `json:"requestId,omitempty"`
+	Name      string            `json:"name"`
+	Revision  string            `json:"revision"`
+	Loaded    bool              `json:"loaded"`
+	Object    *cmdkernel.Object `json:"object,omitempty"`
+	RequestID string            `json:"requestId,omitempty"`
 }
 
 func tagUIState(p *page) *UITagState {
@@ -209,7 +210,7 @@ func tagUIState(p *page) *UITagState {
 		return nil
 	}
 	v := &UITagState{Name: p.draft.Text(), Revision: p.sourceRev, Loaded: p.tag != nil, Object: tagObjectValue(p.tag)}
-	if c := p.historyJob.command; p.historyJob.busy && c != nil && c.execution.tag != nil && c.execution.tag.destination == p && c.execution.kernel.running() {
+	if c := p.historyJob.command; p.historyJob.busy && c != nil && c.execution.tag != nil && c.execution.tag.destination == p && c.execution.kernel.Running() {
 		v.RequestID = c.execution.result.RequestID
 	}
 	return v

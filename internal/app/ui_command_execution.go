@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"fmt"
+	"xggit/internal/cmdkernel"
 )
 
 func commandOrigin(state UIStateSnapshot) UICommandContext {
@@ -17,9 +18,9 @@ func commandOrigin(state UIStateSnapshot) UICommandContext {
 }
 
 func (e *uiCommandExecution) fail(code, message string) {
-	reason := &UICommandError{Code: code, Message: message}
-	if e.kernel.markFailure(reason) {
-		e.result.Error = cloneKernelError(reason)
+	reason := &cmdkernel.Error{Code: code, Message: message}
+	if e.kernel.MarkFailure(reason) {
+		e.result.Error = cmdkernel.CloneError(reason)
 	}
 }
 
@@ -33,13 +34,13 @@ func (a *App) ExecuteUICommand(req UICommandRequest) UICommandResult {
 			// Standalone queries remain unrecorded; a query called by a sequence
 			// still receives an independently inspectable execution identity.
 			if d, ok := findCommand(result.CommandID); ok && commandDefinitionInfo(d).Kind == "query" {
-				kernel, err := startCommandKernel(context.Background(), commandKernelStart{ExecutionID: result.RequestID, CommandID: result.CommandID})
+				kernel, err := cmdkernel.New(context.Background(), cmdkernel.Start{ExecutionID: result.RequestID, CommandID: result.CommandID})
 				if err == nil {
 					resultContract := d.contract.info().Result
-					kernel.effectContract = &resultContract
+					kernel.EffectContract = &resultContract
 					e := &uiCommandExecution{result: result, kernel: kernel, observation: true}
 					a.rememberCommandExecution(e)
-					kernel.finishBody(nil)
+					kernel.FinishBody(nil)
 				}
 			}
 		}
@@ -57,7 +58,7 @@ func (a *App) executeUICommand(req UICommandRequest) UICommandResult {
 	}
 	reject := func(code, message string) UICommandResult {
 		result.Status = "rejected"
-		result.Error = &UICommandError{code, a.tr(message)}
+		result.Error = &cmdkernel.Error{Code: code, Message: a.tr(message)}
 		return result
 	}
 	if req.Version != UICommandSchema {
@@ -157,17 +158,17 @@ func (a *App) executeUICommand(req UICommandRequest) UICommandResult {
 	if err != nil {
 		return reject("execution_unavailable", err.Error())
 	}
-	if execution != nil && execution.kernel != nil && (execution.result.RequestID != result.RequestID || execution.result.CommandID != req.ID || execution.kernel.result.ExecutionID != result.RequestID || execution.kernel.result.CommandID != req.ID) {
+	if execution != nil && execution.kernel != nil && (execution.result.RequestID != result.RequestID || execution.result.CommandID != req.ID || execution.kernel.Result.ExecutionID != result.RequestID || execution.kernel.Result.CommandID != req.ID) {
 		return reject("missing_contract", "正式准备返回了其它执行身份")
 	}
 	if execution == nil || execution.kernel == nil || execution.observation || !execution.typed() {
 		if execution != nil && execution.kernel != nil {
-			execution.kernel.cancel("missing_contract", "missing formal command intent")
+			execution.kernel.Cancel("missing_contract", "missing formal command intent")
 		}
 		return reject("missing_contract", "命令缺少正式执行合同")
 	}
 	resultContract := d.contract.info().Result
-	execution.kernel.effectContract = &resultContract
+	execution.kernel.EffectContract = &resultContract
 	if req.sequence != nil {
 		execution.sequenceOwner = req.sequence.run
 	}
@@ -189,20 +190,20 @@ func (a *App) executeUICommand(req UICommandRequest) UICommandResult {
 	applyErr := prepared.apply(a, execution)
 	prepared = nil // Release the typed preparation capture; the original execution owns its intent.
 	if err := applyErr; err != nil {
-		if execution.kernel.result.Error == nil {
+		if execution.kernel.Result.Error == nil {
 			execution.fail("execution_failed", err.Error())
 		}
 	}
-	if req.Source == "palette" && req.ID != "navigation.open" && (!execution.dismissNavigator || execution.kernel.pending == 0) && applyErr == nil && execution.kernel.result.Error == nil {
+	if req.Source == "palette" && req.ID != "navigation.open" && (!execution.dismissNavigator || execution.kernel.Pending == 0) && applyErr == nil && execution.kernel.Result.Error == nil {
 		a.coordinatePanelClose(execution, "navigator")
 	}
 	a.startPreviewResources()
 	runtime.active, runtime.activeTask = prior, priorTask
-	if a.error != "" && a.error != oldError && execution.kernel.result.Error == nil {
+	if a.error != "" && a.error != oldError && execution.kernel.Result.Error == nil {
 		execution.fail("execution_failed", a.error)
 	}
 	execution.result.AfterToken = a.uiStateToken()
-	execution.kernel.finishBody(nil)
+	execution.kernel.FinishBody(nil)
 	// The task owner and generation have now been captured by the initiating
 	// port. Deliver through completeTask exactly as a window update would.
 	if execution.localReadCompletions != nil {
@@ -235,7 +236,7 @@ func (e *uiCommandExecution) snapshot() UICommandResult {
 		copy := *v.CommittedToken
 		v.CommittedToken = &copy
 	}
-	kernel := e.kernel.snapshot()
+	kernel := e.kernel.Snapshot()
 	if !e.observation {
 		target := kernel.Target
 		v.Target = &target
@@ -276,7 +277,7 @@ func (t *uiCommandTask) finish(result string) {
 		return
 	}
 	defer func() { t.slot = nil }()
-	if t.done || t.kernel.done || !t.execution.kernel.running() {
+	if t.done || t.kernel.Done || !t.execution.kernel.Running() {
 		return
 	}
 	t.done = true
@@ -287,21 +288,21 @@ func (t *uiCommandTask) finish(result string) {
 	if t.index >= 0 {
 		e.result.Tasks[t.index].Status = result
 	}
-	var reason *UICommandError
+	var reason *cmdkernel.Error
 	if result != "ok" && result != "canceled" {
-		reason = &UICommandError{"task_failed", fmt.Sprintf("%s: %s", t.kind, result)}
+		reason = &cmdkernel.Error{Code: "task_failed", Message: fmt.Sprintf("%s: %s", t.kind, result)}
 	}
-	t.kernel.finishResult(result, reason)
-	e.result.Error = cloneKernelError(e.kernel.result.Error)
+	t.kernel.FinishResult(result, reason)
+	e.result.Error = cmdkernel.CloneError(e.kernel.Result.Error)
 }
 
 func (a *App) taskOwnerAllowed(execution *uiCommandExecution, parent *uiCommandTask) bool {
 	message := ""
 	if execution != nil && (execution.kernel == nil || execution.observation || !execution.typed()) {
 		message = "query or unprepared execution cannot own business tasks"
-	} else if execution != nil && (!execution.kernel.running() || execution.kernel.applying || execution.kernel.sealed && parent == nil) {
+	} else if execution != nil && (!execution.kernel.Running() || execution.kernel.Applying || execution.kernel.Sealed && parent == nil) {
 		message = "execution is closed for task registration"
-	} else if parent != nil && (execution == nil || parent.execution != execution || parent.kernel == nil || parent.kernel.owner != execution.kernel || parent.done || parent.kernel.done) {
+	} else if parent != nil && (execution == nil || parent.execution != execution || parent.kernel == nil || parent.kernel.Owner != execution.kernel || parent.done || parent.kernel.Done) {
 		message = "task parent does not belong to the original execution"
 	}
 	if message == "" {
@@ -323,12 +324,12 @@ func (a *App) trackUICommandTask(execution *uiCommandExecution, parent *uiComman
 		return true
 	}
 	guard := a.typedTaskGuard(execution, j, generation)
-	var task *commandKernelTask
+	var task *cmdkernel.Task
 	var err error
 	if parent != nil {
-		task, err = parent.kernel.continueTask(kindOrBackground(kind), guard, true)
+		task, err = parent.kernel.ContinueTask(kindOrBackground(kind), guard, true)
 	} else {
-		task, err = execution.kernel.beginTask(kindOrBackground(kind), guard, true)
+		task, err = execution.kernel.BeginTask(kindOrBackground(kind), guard, true)
 	}
 	if err != nil {
 		execution.fail("task_registration_failed", err.Error())
@@ -343,7 +344,7 @@ func (a *App) trackUICommandTask(execution *uiCommandExecution, parent *uiComman
 		kind = "background"
 	}
 	if index >= 0 {
-		state := UICommandTaskState{ExecutionID: execution.result.RequestID, ExecutionTaskID: task.state.ID, SourceID: j.sourceID, Location: j.location, Run: run, ID: traceID, Kind: kind, Generation: generation, Status: "running"}
+		state := UICommandTaskState{ExecutionID: execution.result.RequestID, ExecutionTaskID: task.State.ID, SourceID: j.sourceID, Location: j.location, Run: run, ID: traceID, Kind: kind, Generation: generation, Status: "running"}
 		if j.binding != nil {
 			info := j.binding.Info()
 			state.Binding = &info
@@ -351,7 +352,7 @@ func (a *App) trackUICommandTask(execution *uiCommandExecution, parent *uiComman
 		execution.result.Tasks = append(execution.result.Tasks, state)
 	}
 	j.command = &uiCommandTask{execution: execution, kernel: task, index: index, kind: kind, slot: j, generation: generation}
-	a.observeCommandTask(execution, task.state.ID, kind, run, traceID)
+	a.observeCommandTask(execution, task.State.ID, kind, run, traceID)
 	a.trackCatalogReloadTask(execution, j)
 	return true
 }
@@ -366,13 +367,13 @@ func kindOrBackground(kind string) string {
 func (a *App) cancelUICommands() {
 	a.releaseDiagnosticLifetime()
 	for _, run := range a.commands.sequences.live {
-		a.stopSequence(run, "interrupted", &UICommandError{Code: "app_closed", Message: "application closed"})
+		a.stopSequence(run, "interrupted", &cmdkernel.Error{Code: "app_closed", Message: "application closed"})
 	}
 	for _, execution := range a.commands.executions {
 		if a.restartSurvivesShutdown(execution) {
 			continue
 		}
-		execution.kernel.cancel("app_closed", "application closed")
+		execution.kernel.Cancel("app_closed", "application closed")
 	}
 }
 
@@ -384,7 +385,7 @@ func (a *App) commandContentFailure(err error) {
 	if task := a.commands.activeTask; task != nil && task.execution == e && task.slot != nil && task.slot.seq == task.generation && task.slot.result == "input_blocked" {
 		return
 	}
-	if e.kernel.result.Error == nil {
+	if e.kernel.Result.Error == nil {
 		e.fail("content_read_failed", err.Error())
 	}
 	if task := a.commands.activeTask; task != nil {

@@ -2,6 +2,7 @@ package app
 
 import (
 	"fmt"
+	"xggit/internal/cmdkernel"
 	"xggit/internal/gitread"
 )
 
@@ -14,7 +15,7 @@ type resultProjectionIdentity struct {
 	projection, selection uint64
 	modelRow              int
 	modelRevision         uint64
-	value                 commandKernelResultSelection
+	value                 cmdkernel.ResultSelection
 }
 
 func resultProjection(p *page) *resultProjectionIdentity {

@@ -8,6 +8,7 @@ import (
 	"xggit/internal/activityui"
 	"xggit/internal/activityview"
 	"xggit/internal/buildinfo"
+	"xggit/internal/cmdkernel"
 )
 
 // The frame's executable targets stay in the host. Its component model contains
@@ -62,7 +63,7 @@ func (a *App) activityProjection(c *ui.Context, jobs []UIActivityJob) activityFr
 		f.epoch = f.source.commandEpoch
 		f.sourceKey = a.repositoryCommandKey(f.source)
 	}
-	identity := f.run + ":" + preferenceKey(struct {
+	identity := f.run + ":" + cmdkernel.Key(struct {
 		Panel  uint64
 		Open   bool
 		Source string
@@ -198,7 +199,7 @@ func (a *App) activityJobIdentity(ref commandJobRef) string {
 	if ref.job.command != nil && ref.job.command.execution != nil {
 		execution = ref.job.command.execution.result.RequestID
 	}
-	return a.commandRun() + ":" + preferenceKey(struct {
+	return a.commandRun() + ":" + cmdkernel.Key(struct {
 		Slot, Name, Execution   string
 		Epoch, Page, Generation uint64
 	}{fmt.Sprintf("%p", ref.job), ref.name, execution, epoch, instance, ref.job.seq})

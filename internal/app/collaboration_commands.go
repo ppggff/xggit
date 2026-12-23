@@ -9,6 +9,7 @@ import (
 	"reflect"
 	"strconv"
 	"strings"
+	"xggit/internal/cmdkernel"
 	"xggit/internal/collaboration"
 	"xggit/internal/workingcommentread"
 	"xggit/internal/workspacesnapshot"
@@ -679,24 +680,24 @@ func (a *App) resolveCollaboration(id string, r collaboration.Request) (*collabo
 }
 func (a *App) newCollaborationExecution(result UICommandResult, v *collaborationIntent) (*uiCommandExecution, error) {
 	if v.page == nil {
-		target := commandKernelTarget{Path: v.request.Repository, Revision: strconv.FormatUint(v.before.Revision, 10)}
-		k, err := startCommandKernel(context.Background(), commandKernelStart{ExecutionID: result.RequestID, CommandID: result.CommandID, Target: target})
+		target := cmdkernel.Target{Path: v.request.Repository, Revision: strconv.FormatUint(v.before.Revision, 10)}
+		k, err := cmdkernel.New(context.Background(), cmdkernel.Start{ExecutionID: result.RequestID, CommandID: result.CommandID, Target: target})
 		if err != nil {
 			return nil, err
 		}
-		k.onTerminal = func() { v.next = collaboration.State{}; v.before = collaboration.State{}; v.secret = "" }
+		k.OnTerminal = func() { v.next = collaboration.State{}; v.before = collaboration.State{}; v.secret = "" }
 		return &uiCommandExecution{result: result, kernel: k, collaboration: v}, nil
 	}
 	binding, err := a.bindingForTask(a.executionForLocation(v.page.repo.Location()))
 	if err != nil {
 		return nil, err
 	}
-	k, e := startCommandKernel(context.Background(), commandKernelStart{ExecutionID: result.RequestID, CommandID: result.CommandID, Binding: binding, Guard: a.historyOwnerGuard(v.owner, v.page), Target: commandKernelTarget{Owner: a.historyOwnerGuard(v.owner, v.page).Owner, Path: a.collaborationSpace(v.owner), Revision: strconv.FormatUint(v.before.Revision, 10)}})
+	k, e := cmdkernel.New(context.Background(), cmdkernel.Start{ExecutionID: result.RequestID, CommandID: result.CommandID, Binding: binding, Guard: a.historyOwnerGuard(v.owner, v.page), Target: cmdkernel.Target{Owner: a.historyOwnerGuard(v.owner, v.page).Owner, Path: a.collaborationSpace(v.owner), Revision: strconv.FormatUint(v.before.Revision, 10)}})
 	if e != nil {
 		return nil, e
 	}
 	x := &uiCommandExecution{result: result, kernel: k, collaboration: v}
-	k.onTerminal = func() { v.next = collaboration.State{}; v.before = collaboration.State{}; v.secret = "" }
+	k.OnTerminal = func() { v.next = collaboration.State{}; v.before = collaboration.State{}; v.secret = "" }
 	return x, nil
 }
 func (a *App) applyCollaboration(e *uiCommandExecution) error {
@@ -769,18 +770,18 @@ func (a *App) applyCollaboration(e *uiCommandExecution) error {
 			return fmt.Errorf("协作记录已变化，请重试")
 		}
 	}
-	guard := e.kernel.guard
+	guard := e.kernel.Guard
 	live := a.liveOpenPageGuard(v.owner, v.page)
-	if !guard.matches(live) {
+	if !guard.Matches(live) {
 		return fmt.Errorf("协作页面已变化，草稿保留")
 	}
-	before := commandKernelTarget{Owner: guard.Owner, Path: a.collaborationSpace(v.owner), Revision: strconv.FormatUint(v.before.Revision, 10)}
+	before := cmdkernel.Target{Owner: guard.Owner, Path: a.collaborationSpace(v.owner), Revision: strconv.FormatUint(v.before.Revision, 10)}
 	after := before
 	if v.changed {
 		if err = a.collaboration.store.Commit(v.before.Revision, v.next); err != nil {
 			if v.id == "collaboration.draft" {
 				d := v.next.Drafts[v.request.DraftID]
-				_ = e.kernel.commitGuard(guard, live, []commandKernelEffect{{Kind: "collaboration.draft.unsaved", Before: before, After: before}}, func() UIStateToken {
+				_ = e.kernel.CommitGuard(guard, live, []cmdkernel.Effect{{Kind: "collaboration.draft.unsaved", Before: before, After: before}}, func() cmdkernel.StateToken {
 					if a.collaboration.pending == nil {
 						a.collaboration.pending = map[string]collaboration.Draft{}
 					}
@@ -793,7 +794,7 @@ func (a *App) applyCollaboration(e *uiCommandExecution) error {
 		after.Revision = strconv.FormatUint(v.before.Revision+1, 10)
 		after.ObjectIDs = []string{v.result.ID}
 	}
-	err = e.kernel.commitGuard(guard, live, []commandKernelEffect{{Kind: "collaboration.applied", Before: before, After: after}}, func() UIStateToken {
+	err = e.kernel.CommitGuard(guard, live, []cmdkernel.Effect{{Kind: "collaboration.applied", Before: before, After: after}}, func() cmdkernel.StateToken {
 		if v.id == "thread.delete" {
 			view := v.page.collaborationValue()
 			view.HistoryConfirm, view.HistoryConfirmRevision = "", 0

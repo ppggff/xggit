@@ -8,6 +8,7 @@ import (
 	"slices"
 	"time"
 
+	"xggit/internal/cmdkernel"
 	"xggit/internal/diagnostic"
 )
 
@@ -53,7 +54,7 @@ func (a *App) resolveDiagnosticClipboard(args uiCommandArgs) (*clipboardIntent, 
 		text = a.diagnosticReport()
 	}
 	v := &clipboardIntent{text: text}
-	v.target.Clipboard = &commandKernelClipboard{Kind: "log-" + args.Scope, Target: target, Bytes: len(text), Key: clipboardKey(text)}
+	v.target.Clipboard = &cmdkernel.Clipboard{Kind: "log-" + args.Scope, Target: target, Bytes: len(text), Key: clipboardKey(text)}
 	return v, nil
 }
 
@@ -69,7 +70,7 @@ func (a *App) resolveDiagnosticExport(args uiCommandArgs) (*fileExportIntent, er
 	}
 	d := &a.diagnostic
 	v := &fileExportIntent{generation: a.exportJob.seq + 1, handoff: &exportHandoff{}}
-	meta := &commandKernelExport{Kind: "diagnostics", Mode: args.Scope, Format: "txt", QueryKey: preferenceKey(a.diagnosticConsoleState()), StoreRun: diagnostic.Default.Run(), Captured: d.captured.Format(time.RFC3339Nano)}
+	meta := &cmdkernel.Export{Kind: "diagnostics", Mode: args.Scope, Format: "txt", QueryKey: cmdkernel.Key(a.diagnosticConsoleState()), StoreRun: diagnostic.Default.Run(), Captured: d.captured.Format(time.RFC3339Nano)}
 	v.target.Export = meta
 	switch args.Scope {
 	case "record":

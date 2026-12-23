@@ -5,6 +5,7 @@ import (
 	"github.com/egoist/mygo/ui"
 	"slices"
 	"strconv"
+	"xggit/internal/cmdkernel"
 	"xggit/internal/filetreeview"
 )
 
@@ -24,7 +25,7 @@ func (a *App) filesColumnsState(p *page) *UIHistoryColumns {
 		return nil
 	}
 	v := historyColumnValues(a.tabLayouts[p.kind].Files)
-	out := &UIHistoryColumns{Version: 1, Token: preferenceKey(v), Order: slices.Clone(v.Order), Widths: []historyColumnWidth{}}
+	out := &UIHistoryColumns{Version: 1, Token: cmdkernel.Key(v), Order: slices.Clone(v.Order), Widths: []historyColumnWidth{}}
 	for _, width := range v.Widths {
 		out.Widths = append(out.Widths, historyColumnWidth{ID: width.ID, Width: strconv.FormatFloat(float64(width.Width), 'f', -1, 32)})
 	}
@@ -39,7 +40,7 @@ func (a *App) prepareFilesColumns(p *page, args uiCommandArgs) (ui.TableLayout, 
 	}
 	return prepareTableColumns(a.tabLayouts[p.kind].Files, args, filesColumnID)
 }
-func filesColumnsPresentation(layout ui.TableLayout) commandKernelPresentation {
+func filesColumnsPresentation(layout ui.TableLayout) cmdkernel.Presentation {
 	v := historyColumnsPresentation(layout)
 	v.Kind = "files-columns"
 	return v

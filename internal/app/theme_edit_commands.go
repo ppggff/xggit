@@ -3,35 +3,14 @@ package app
 import (
 	"fmt"
 
+	"xggit/internal/cmdkernel"
 	"xggit/internal/themeedit"
 )
-
-type commandKernelTheme struct {
-	FilePath        string  `json:"filePath,omitempty"`
-	FileBytes       int     `json:"fileBytes,omitempty"`
-	FileKey         string  `json:"fileKey,omitempty"`
-	EditorKey       string  `json:"editorKey"`
-	CatalogKey      string  `json:"catalogKey"`
-	Applied         string  `json:"applied"`
-	DraftID         string  `json:"draftId"`
-	Role            string  `json:"role"`
-	Color           string  `json:"color"`
-	SettingsKey     string  `json:"settingsKey"`
-	Open            bool    `json:"open"`
-	Preview         bool    `json:"preview"`
-	SettingsVisible bool    `json:"settingsVisible"`
-	Revision        uint64  `json:"revision"`
-	SettingsSession uint64  `json:"settingsSession"`
-	Themes          int     `json:"themeCount"`
-	Colors          int     `json:"colorCount"`
-	ScrollX         float32 `json:"scrollX"`
-	ScrollY         float32 `json:"scrollY"`
-}
 
 type themeEditIntent struct {
 	plan             themeedit.Plan
 	key              string
-	before, after    commandKernelTheme
+	before, after    cmdkernel.Theme
 	stored           *prefs
 	importGeneration uint64
 }
@@ -82,19 +61,19 @@ func themePaletteData(base, name string) themeedit.Palette {
 	return themeedit.Palette{Name: name, Defaults: defaults, Roles: roles, Search: search}
 }
 
-func (a *App) themeEditFact() commandKernelTheme {
+func (a *App) themeEditFact() cmdkernel.Theme {
 	e := a.themeEditor
 	reading := a.themeReadingValue()
-	return commandKernelTheme{EditorKey: preferenceKey(e), CatalogKey: preferenceKey(a.prefs.CustomThemes), Applied: a.prefs.Theme, DraftID: e.Draft.ID, Role: e.Role, Color: e.Draft.Colors[e.Role], SettingsKey: a.settingsDraftKey(a.settingsDraft, a.numberDrafts), Open: e.Open, Preview: e.Preview, SettingsVisible: a.settings, Revision: a.themeImportEpoch, SettingsSession: a.settingsSession, Themes: len(a.prefs.CustomThemes), Colors: len(e.Draft.Colors), ScrollX: reading.X, ScrollY: reading.Y}
+	return cmdkernel.Theme{EditorKey: cmdkernel.Key(e), CatalogKey: cmdkernel.Key(a.prefs.CustomThemes), Applied: a.prefs.Theme, DraftID: e.Draft.ID, Role: e.Role, Color: e.Draft.Colors[e.Role], SettingsKey: a.settingsDraftKey(a.settingsDraft, a.numberDrafts), Open: e.Open, Preview: e.Preview, SettingsVisible: a.settings, Revision: a.themeImportEpoch, SettingsSession: a.settingsSession, Themes: len(a.prefs.CustomThemes), Colors: len(e.Draft.Colors), ScrollX: reading.X, ScrollY: reading.Y}
 }
 
 func (a *App) themeEditKey() string {
-	return preferenceKey(struct {
-		Fact           commandKernelTheme
+	return cmdkernel.Key(struct {
+		Fact           cmdkernel.Theme
 		Run, Prefs     string
 		Choose, Import uint64
 		Choosing       bool
-	}{a.themeEditFact(), a.commandRun(), preferenceKey(a.prefs), a.chooseJob.seq, a.themeImportJob, a.chooseJob.busy})
+	}{a.themeEditFact(), a.commandRun(), cmdkernel.Key(a.prefs), a.chooseJob.seq, a.themeImportJob, a.chooseJob.busy})
 }
 
 func (a *App) resolveThemeEdit(id string, args uiCommandArgs) (*auxiliaryIntent, error) {
@@ -129,7 +108,7 @@ func (a *App) resolveThemeEdit(id string, args uiCommandArgs) (*auxiliaryIntent,
 	}
 	v := &themeEditIntent{plan: plan, key: a.themeEditKey(), before: a.themeEditFact(), importGeneration: a.themeImportJob}
 	v.after = v.before
-	v.after.EditorKey, v.after.CatalogKey, v.after.Applied = preferenceKey(plan.Editor), preferenceKey(plan.Saved), plan.Applied
+	v.after.EditorKey, v.after.CatalogKey, v.after.Applied = cmdkernel.Key(plan.Editor), cmdkernel.Key(plan.Saved), plan.Applied
 	v.after.Open, v.after.Preview, v.after.SettingsVisible = plan.Editor.Open, plan.Editor.Preview, plan.SettingsVisible
 	v.after.DraftID, v.after.Role, v.after.Color = plan.Editor.Draft.ID, plan.Editor.Role, plan.Editor.Draft.Colors[plan.Editor.Role]
 	v.after.Themes, v.after.Colors = len(plan.Saved), len(plan.Editor.Draft.Colors)
@@ -150,11 +129,11 @@ func (a *App) resolveThemeEdit(id string, args uiCommandArgs) (*auxiliaryIntent,
 		candidate.Theme, candidate.CustomThemes = plan.Applied, plan.Saved
 		v.stored = &candidate
 	}
-	return &auxiliaryIntent{before: commandKernelTarget{Theme: &v.before}, after: commandKernelTarget{Theme: &v.after}, themeEdit: v}, nil
+	return &auxiliaryIntent{before: cmdkernel.Target{Theme: &v.before}, after: cmdkernel.Target{Theme: &v.after}, themeEdit: v}, nil
 }
 
 func (a *App) applyThemeEdit(e *uiCommandExecution, v *themeEditIntent) error {
-	if a.closing || !e.kernel.running() || a.themeEditKey() != v.key {
+	if a.closing || !e.kernel.Running() || a.themeEditKey() != v.key {
 		return fmt.Errorf("主题编辑会话已变化，请重新查询")
 	}
 	if v.stored != nil {
@@ -163,7 +142,7 @@ func (a *App) applyThemeEdit(e *uiCommandExecution, v *themeEditIntent) error {
 		}
 	}
 	if v.before != v.after {
-		if err := e.kernel.commitGuard(commandKernelGuard{}, commandKernelGuard{}, []commandKernelEffect{{Kind: "theme.state.applied", Before: commandKernelTarget{Theme: &v.before}, After: commandKernelTarget{Theme: &v.after}}}, func() UIStateToken {
+		if err := e.kernel.CommitGuard(cmdkernel.Guard{}, cmdkernel.Guard{}, []cmdkernel.Effect{{Kind: "theme.state.applied", Before: cmdkernel.Target{Theme: &v.before}, After: cmdkernel.Target{Theme: &v.after}}}, func() cmdkernel.StateToken {
 			if v.stored != nil {
 				a.prefs = *v.stored
 			}

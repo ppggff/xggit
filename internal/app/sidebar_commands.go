@@ -6,6 +6,7 @@ import (
 	"maps"
 	"slices"
 
+	"xggit/internal/cmdkernel"
 	"xggit/internal/gitread"
 	"xggit/internal/sessionstate"
 	"xggit/internal/sidebarstate"
@@ -65,7 +66,7 @@ func (a *App) cachedSidebarRows(s *session, refs *navigationReferences) sidebarR
 			scope = s.current().referenceMode
 		}
 	}
-	key := preferenceKey([]any{refs.token, s.current().repo.Path, s.current().repo.Head, s.current().repo.Branch, s.current().repo.Capability(gitread.CapWorkingTree).Available,
+	key := cmdkernel.Key([]any{refs.token, s.current().repo.Path, s.current().repo.Head, s.current().repo.Branch, s.current().repo.Capability(gitread.CapWorkingTree).Available,
 		s.current().sidebar.WithCursor(""), // a move of the cursor keeps the rows
 		s.current().included, s.current().hidden, scope, a.prefs.Stars[s.repo.Identity()], a.prefs.Recent[s.repo.Identity()],
 		s.stashes, s.modules, a.prefs.HashLength})
@@ -111,7 +112,7 @@ func (a *App) sidebarPageTokenForRows(s *session, p *page, rowsKey string) strin
 	if s == nil || p == nil {
 		return ""
 	}
-	return preferenceKey([]any{a.commands.run, s.commandEpoch, fmt.Sprintf("%p:%p", s, p), p.commandInstance, p.repo.Identity(), p.repo.Path, p.repo.Head, rowsKey, p.sidebar.Cursor()})
+	return cmdkernel.Key([]any{a.commands.run, s.commandEpoch, fmt.Sprintf("%p:%p", s, p), p.commandInstance, p.repo.Identity(), p.repo.Path, p.repo.Head, rowsKey, p.sidebar.Cursor()})
 }
 func (a *App) sidebarPageToken(s *session, p *page) string {
 	if s == nil || p == nil {
@@ -121,16 +122,8 @@ func (a *App) sidebarPageToken(s *session, p *page) string {
 	return a.sidebarPageTokenForRows(s, p, a.cachedSidebarRows(&context, nil).key)
 }
 
-type commandKernelSidebarInteraction struct {
-	Cursor       string `json:"cursor"`
-	Filtered     bool   `json:"filtered"`
-	VisibleRows  int    `json:"visibleRows"`
-	ClosedCount  int    `json:"closedCount"`
-	ExpansionKey string `json:"expansionKey"`
-}
-
-func sidebarInteractionValue(cursor string, rows []sideRow, closed map[string]bool, filtered bool) *commandKernelSidebarInteraction {
-	value := &commandKernelSidebarInteraction{Cursor: cursor, Filtered: filtered, VisibleRows: len(rows), ExpansionKey: preferenceKey(closed)}
+func sidebarInteractionValue(cursor string, rows []sideRow, closed map[string]bool, filtered bool) *cmdkernel.SidebarInteraction {
+	value := &cmdkernel.SidebarInteraction{Cursor: cursor, Filtered: filtered, VisibleRows: len(rows), ExpansionKey: cmdkernel.Key(closed)}
 	for _, on := range closed {
 		if on {
 			value.ClosedCount++
@@ -145,9 +138,9 @@ type sidebarInteractionIntent struct {
 	owner         *session
 	workspace     *workspaceRuntime
 	store         *sessionstate.Store
-	guard         commandKernelGuard
+	guard         cmdkernel.Guard
 	projection    string
-	before, after commandKernelTarget
+	before, after cmdkernel.Target
 	plan          sidebarstate.Plan
 	rows          []sideRow
 	filtered      bool
@@ -245,42 +238,42 @@ func (a *App) resolveSidebarInteraction(id string, args uiCommandArgs) (*sidebar
 	plan.CursorChanged = plan.Cursor != s.current().sidebar.Cursor()
 	v := &sidebarInteractionIntent{foreground: id == "sidebar.navigate", page: target, owner: owner, workspace: a.resume, store: a.resume.store, guard: a.liveOpenPageGuard(owner, target), plan: plan, rows: nextRows, filtered: view.filtered}
 	v.projection = a.sidebarPageToken(owner, target)
-	v.before = commandKernelTarget{Owner: v.guard.Owner, Reference: args.Target, SidebarInteraction: sidebarInteractionValue(s.current().sidebar.Cursor(), rows, view.active(), view.filtered)}
-	v.after = commandKernelTarget{Owner: v.guard.Owner, Reference: args.Target, SidebarInteraction: sidebarInteractionValue(plan.Cursor, nextRows, plan.Closed, view.filtered)}
+	v.before = cmdkernel.Target{Owner: v.guard.Owner, Reference: args.Target, SidebarInteraction: sidebarInteractionValue(s.current().sidebar.Cursor(), rows, view.active(), view.filtered)}
+	v.after = cmdkernel.Target{Owner: v.guard.Owner, Reference: args.Target, SidebarInteraction: sidebarInteractionValue(plan.Cursor, nextRows, plan.Closed, view.filtered)}
 	return v, nil
 }
-func (a *App) sidebarInteractionGuard(v *sidebarInteractionIntent) commandKernelGuard {
+func (a *App) sidebarInteractionGuard(v *sidebarInteractionIntent) cmdkernel.Guard {
 	if v == nil || v.owner == nil || v.page == nil || v.foreground && (a.current() != v.owner || v.owner.current() != v.page) || a.closing || a.resume != v.workspace || a.resume.store != v.store || a.resume.blocked || v.owner.unavailable != nil || !a.sessions.Contains(v.owner) || a.sidebarPageToken(v.owner, v.page) != v.projection {
-		return commandKernelGuard{}
+		return cmdkernel.Guard{}
 	}
 	return a.liveOpenPageGuard(v.owner, v.page)
 }
 func (a *App) newSidebarInteractionExecution(result UICommandResult, v *sidebarInteractionIntent) (*uiCommandExecution, error) {
-	k, err := startCommandKernel(context.Background(), commandKernelStart{ExecutionID: result.RequestID, CommandID: result.CommandID, Guard: v.guard, Target: v.after})
+	k, err := cmdkernel.New(context.Background(), cmdkernel.Start{ExecutionID: result.RequestID, CommandID: result.CommandID, Guard: v.guard, Target: v.after})
 	if err != nil {
 		return nil, err
 	}
 	e := &uiCommandExecution{result: result, kernel: k, sidebar: v}
-	k.onTerminal = func() {
+	k.OnTerminal = func() {
 		v.owner, v.workspace, v.store = nil, nil, nil
 		v.page = nil
 		v.rows = nil
 		v.plan = sidebarstate.Plan{}
-		v.before, v.after = commandKernelTarget{}, commandKernelTarget{}
+		v.before, v.after = cmdkernel.Target{}, cmdkernel.Target{}
 	}
 	return e, nil
 }
 func (a *App) applySidebarInteraction(e *uiCommandExecution) error {
 	v := e.sidebar
-	if v == nil || a.commands.active != e || !v.guard.matches(a.sidebarInteractionGuard(v)) {
+	if v == nil || a.commands.active != e || !v.guard.Matches(a.sidebarInteractionGuard(v)) {
 		return fmt.Errorf("侧栏目标已变化，请重新选择")
 	}
-	facts := []commandKernelEffect{}
+	facts := []cmdkernel.Effect{}
 	if v.plan.CursorChanged {
-		facts = append(facts, commandKernelEffect{Kind: "sidebar.cursor.applied", Before: v.before, After: v.after})
+		facts = append(facts, cmdkernel.Effect{Kind: "sidebar.cursor.applied", Before: v.before, After: v.after})
 	}
 	if v.plan.ExpansionChanged {
-		facts = append(facts, commandKernelEffect{Kind: "sidebar.expansion.applied", Before: v.before, After: v.after})
+		facts = append(facts, cmdkernel.Effect{Kind: "sidebar.expansion.applied", Before: v.before, After: v.after})
 	}
 	if len(facts) == 0 {
 		if a.current() == v.owner && v.owner.current() == v.page {
@@ -288,7 +281,7 @@ func (a *App) applySidebarInteraction(e *uiCommandExecution) error {
 		}
 		return nil
 	}
-	if err := e.kernel.commit(a.sidebarInteractionGuard(v), facts, func() UIStateToken {
+	if err := e.kernel.Commit(a.sidebarInteractionGuard(v), facts, func() cmdkernel.StateToken {
 		if a.current() == v.owner && v.owner.current() == v.page {
 			a.cancelKeyboardTransfer()
 		}

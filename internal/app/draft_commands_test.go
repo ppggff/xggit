@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/egoist/mygo/ui"
+	"xggit/internal/cmdkernel"
 	"xggit/internal/repocatalog"
 	"xggit/internal/workspacenav"
 )
@@ -16,7 +17,7 @@ func TestDraftThemeRawTextValidPreviewAndAtomicRejection(t *testing.T) {
 	a, _, _ := operationFixture(t)
 	installSettingsViewFixture(a)
 	themeRun(t, a, "theme.editor", uiCommandArgs{Target: "accent-dark"})
-	prefsKey := preferenceKey(a.prefs)
+	prefsKey := cmdkernel.Key(a.prefs)
 	role := a.themeEditor.Role
 	color := a.themeEditor.Draft.Colors[role]
 	token := a.draftFormState("theme", "").Token
@@ -43,7 +44,7 @@ func TestDraftThemeRawTextValidPreviewAndAtomicRejection(t *testing.T) {
 	if a.themeEditor.Hex != "#AABBCC" || a.themeEditor.Draft.Colors["ui.Background"] != "#aabbcc" || a.theme.Background != ui.Hex("#aabbcc") || a.themeEditor.Error != "" {
 		t.Fatal("valid color did not preview independently of empty name")
 	}
-	if r := a.ExecuteUICommand(a.pageCommandRequest("theme.save", "{}")); r.Status != "rejected" || len(r.Receipts) != 0 || preferenceKey(a.prefs) != prefsKey {
+	if r := a.ExecuteUICommand(a.pageCommandRequest("theme.save", "{}")); r.Status != "rejected" || len(r.Receipts) != 0 || cmdkernel.Key(a.prefs) != prefsKey {
 		t.Fatal("empty name saved", r)
 	}
 	auxiliaryRun(t, a, "theme.draft", uiCommandArgs{Fields: []commandFormField{{"name", "New theme"}}})
@@ -72,8 +73,8 @@ func draftCatalogFixture(t *testing.T) (*App, string, string) {
 
 func TestDraftCatalogOwnerTransitionsDetachAndRejectedCandidate(t *testing.T) {
 	a, entry, source := draftCatalogFixture(t)
-	catalogKey := preferenceKey(a.catalog.store.Snapshot())
-	prefsKey := preferenceKey(a.prefs)
+	catalogKey := cmdkernel.Key(a.catalog.store.Snapshot())
+	prefsKey := cmdkernel.Key(a.prefs)
 	installCatalogPanelFixture(t, a)
 	catalogRun(t, a, "catalog.draft", map[string]any{"repository": entry, "name": "", "port": "2e", "kind": "ssh-git", "connection": "test-connection", "execution": "test-execution", "favorite": true})
 	d := a.catalog.panel.Drafts[source]
@@ -107,14 +108,14 @@ func TestDraftCatalogOwnerTransitionsDetachAndRejectedCandidate(t *testing.T) {
 	if d.Connection != "" || d.Execution != "" || d.Adapter != "local" || d.Port != "2e" {
 		t.Fatal("source transition not atomic/raw fields cleared", d)
 	}
-	if preferenceKey(a.catalog.store.Snapshot()) != catalogKey || preferenceKey(a.prefs) != prefsKey || a.catalog.job.busy || a.openJob.busy || a.sshProbe.busy {
+	if cmdkernel.Key(a.catalog.store.Snapshot()) != catalogKey || cmdkernel.Key(a.prefs) != prefsKey || a.catalog.job.busy || a.openJob.busy || a.sshProbe.busy {
 		t.Fatal("draft committed or probed")
 	}
 }
 
 func TestDraftProfilesRawValuesAndBackendCandidate(t *testing.T) {
 	a, _, _ := draftCatalogFixture(t)
-	key := preferenceKey(a.catalog.store.Snapshot())
+	key := cmdkernel.Key(a.catalog.store.Snapshot())
 	catalogRun(t, a, "catalog.profile.draft", map[string]any{"kind": "connection", "target": "test-connection", "name": "", "port": "-", "host": "unfinished host"})
 	d := a.profileDraftFor("connection", "test-connection")
 	if d.Name != "" || d.Port != "-" || d.Host != "unfinished host" {
@@ -131,7 +132,7 @@ func TestDraftProfilesRawValuesAndBackendCandidate(t *testing.T) {
 		t.Fatal("invalid candidate mutated profile", r)
 	}
 	catalogRun(t, a, "catalog.profile.draft", map[string]any{"kind": "execution", "mode": "local-git"})
-	if e.Adapter != "local" || e.Python != "unfinished python" || preferenceKey(a.catalog.store.Snapshot()) != key {
+	if e.Adapter != "local" || e.Python != "unfinished python" || cmdkernel.Key(a.catalog.store.Snapshot()) != key {
 		t.Fatal("backend edit saved/reset hidden text")
 	}
 	// The exposed form belongs to the visible section even if the last selected

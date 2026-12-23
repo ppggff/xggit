@@ -139,7 +139,7 @@ func (a *App) rebuildRecentTypedPage(e *uiCommandExecution, s *session, v navVis
 			}
 			opening, err := a.preparePageOpen(s, origin, pageOpenPlan{destination: p, create: true, activate: true})
 			if err != nil {
-				if e.kernel.result.Error == nil {
+				if e.kernel.Result.Error == nil {
 					e.fail("invalid_target", err.Error())
 				}
 				return

@@ -11,23 +11,17 @@ import (
 	"time"
 
 	"xggit/internal/agentguide"
+	"xggit/internal/cmdkernel"
 	"xggit/internal/gitread"
 )
 
-// Metadata only: the result cache and operation history never retain copied text.
-type commandKernelClipboard struct {
-	Kind   string `json:"kind"`
-	Target string `json:"target,omitempty"`
-	Bytes  int    `json:"bytes"`
-	Key    string `json:"key"`
-}
 type clipboardIntent struct {
 	summary  gitread.Commit
 	expected string
 	owner    *session
 	page     *page
-	guard    commandKernelGuard
-	target   commandKernelTarget
+	guard    cmdkernel.Guard
+	target   cmdkernel.Target
 	text     string
 }
 
@@ -163,7 +157,7 @@ func (a *App) resolveClipboard(args uiCommandArgs) (*clipboardIntent, error) {
 				if co.SummaryOnly && kind != "hash" && kind != "short-hash" && kind != "author-name" {
 					v.summary, v.expected = co, args.Revision
 					v.target.Revision = co.OID
-					v.target.Clipboard = &commandKernelClipboard{Kind: kind, Target: co.OID}
+					v.target.Clipboard = &cmdkernel.Clipboard{Kind: kind, Target: co.OID}
 					return v, nil
 				}
 				text = a.commitClipboardText(co, kind)
@@ -268,7 +262,7 @@ func (a *App) resolveClipboard(args uiCommandArgs) (*clipboardIntent, error) {
 		return nil, fmt.Errorf("复制内容已变化，请重新查询")
 	}
 	v.text = text
-	v.target.Clipboard = &commandKernelClipboard{Kind: kind, Target: target, Bytes: len(text), Key: key}
+	v.target.Clipboard = &cmdkernel.Clipboard{Kind: kind, Target: target, Bytes: len(text), Key: key}
 	return v, nil
 }
 
@@ -277,19 +271,19 @@ func (a *App) commitClipboardText(co gitread.Commit, kind string) string {
 	return map[string]string{"hash": co.OID, "short-hash": a.short(co.OID), "message": co.Message, "author-name": co.Author, "author-email": id.Email, "committer-name": id.Committer, "committer-email": id.CommitterEmail}[kind]
 }
 
-func clipboardKey(text string) string { return preferenceKey(text) }
+func clipboardKey(text string) string { return cmdkernel.Key(text) }
 func (a *App) newClipboardExecution(result UICommandResult, v *clipboardIntent) (*uiCommandExecution, error) {
-	k, err := startCommandKernel(context.Background(), commandKernelStart{ExecutionID: result.RequestID, CommandID: result.CommandID, Guard: v.guard, Target: v.target})
+	k, err := cmdkernel.New(context.Background(), cmdkernel.Start{ExecutionID: result.RequestID, CommandID: result.CommandID, Guard: v.guard, Target: v.target})
 	if err != nil {
 		return nil, err
 	}
 	e := &uiCommandExecution{result: result, kernel: k, clipboard: v}
-	k.onTerminal = func() {
+	k.OnTerminal = func() {
 		v.text = ""
 		v.summary = gitread.Commit{}
 		v.owner = nil
 		v.page = nil
-		v.target = commandKernelTarget{}
+		v.target = cmdkernel.Target{}
 	}
 	return e, nil
 }
@@ -300,7 +294,7 @@ func (a *App) applyClipboard(e *uiCommandExecution) error {
 	if v.summary.SummaryOnly {
 		return a.readHistoryMetadata(e, historyMetadataRequest{owner: v.owner, page: v.page, row: v.summary}, func(co gitread.Commit) error {
 			if generation != a.clipboardGeneration {
-				e.kernel.cancel("superseded", "已有新的复制操作")
+				e.kernel.Cancel("superseded", "已有新的复制操作")
 				return nil
 			}
 			kind := v.target.Clipboard.Kind
@@ -313,7 +307,7 @@ func (a *App) applyClipboard(e *uiCommandExecution) error {
 				return fmt.Errorf("复制内容已变化，请重新查询")
 			}
 			v.text = text
-			v.target.Clipboard = &commandKernelClipboard{Kind: kind, Target: co.OID, Bytes: len(text), Key: key}
+			v.target.Clipboard = &cmdkernel.Clipboard{Kind: kind, Target: co.OID, Bytes: len(text), Key: key}
 			return a.writeClipboardIntent(e)
 		})
 	}
@@ -321,14 +315,14 @@ func (a *App) applyClipboard(e *uiCommandExecution) error {
 }
 func (a *App) writeClipboardIntent(e *uiCommandExecution) error {
 	v := e.clipboard
-	live := commandKernelGuard{}
+	live := cmdkernel.Guard{}
 	if v.owner != nil {
 		live = a.liveHistoryGuard(&historySelectionIntent{owner: v.owner, page: v.page})
 	}
-	before := commandKernelTarget{Owner: v.guard.Owner}
+	before := cmdkernel.Target{Owner: v.guard.Owner}
 	// MyGo exposes a void, UI-thread write. The receipt means submitted to that
 	// window service, not an independent OS readback or an undoable clipboard.
-	return e.kernel.commitGuard(v.guard, live, []commandKernelEffect{{Kind: "clipboard.written", Before: before, After: v.target}}, func() UIStateToken {
+	return e.kernel.CommitGuard(v.guard, live, []cmdkernel.Effect{{Kind: "clipboard.written", Before: before, After: v.target}}, func() cmdkernel.StateToken {
 		a.diagnostic.services.WriteClipboard(v.text)
 		a.notices.feedback = a.notices.record("copied", "", time.Now())
 		return a.uiStateToken()

@@ -185,7 +185,7 @@ func keyboardHostSource(r *Report, rel string, file *ast.File) {
 		return true
 	})
 	guards := map[string][]string{
-		"consumeShortcut":              {"f.run != a.commandRun()", "f.owner != a.current()", "f.guard.matches(a.liveOpenPageGuard", "f.bindings[key]", "binding.identity != a.workspaceFocusIdentity", "binding.searchRows != a.shortcutSearchRows", "a.ExecuteUICommand(binding.request)"},
+		"consumeShortcut":              {"f.run != a.commandRun()", "f.owner != a.current()", "f.guard.Matches(a.liveOpenPageGuard", "f.bindings[key]", "binding.identity != a.workspaceFocusIdentity", "binding.searchRows != a.shortcutSearchRows", "a.ExecuteUICommand(binding.request)"},
 		"registerGlobalShortcuts":      {"keyboardcommand.NewClient", "a.consumeShortcut(f, key)", "keyboardui.RegisterShortcuts"},
 		"updateKeyboardFocus":          {"a.workspaceFocusIdentity(k.pendingTarget, k.pending) != k.pendingIdentity", "a.keyboardUI.FinishFocus", "report.Consumed == k.serial", "report.Identity == k.pendingIdentity"},
 		"installWorkspaceInputReading": {"keyboardview.NewInputInstall", "a.keyboardUI.InstallInputs", "w.inputs[pose.Key]"},

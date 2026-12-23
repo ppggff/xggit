@@ -8,6 +8,7 @@ import (
 	"xggit/internal/collaboration"
 
 	"github.com/egoist/mygo/ui"
+	"xggit/internal/cmdkernel"
 	"xggit/internal/filebodyui"
 	"xggit/internal/filebodyview"
 )
@@ -115,7 +116,7 @@ func (a *App) consumeFileBodyReport(f fileBodyFrame, report filebodyui.Report) e
 			if values.Kind != "diff" || (action.Target != "header" && action.Target != "section") {
 				return fmt.Errorf("未知段落复制目标")
 			}
-			target := preferenceKey([]string{f.document, action.Key})
+			target := cmdkernel.Key([]string{f.document, action.Key})
 			result = a.invokeCommand("clipboard.copy", action.Source, uiCommandArgs{Repository: f.owner.repo.Identity(), Page: f.page.id, Kind: "hunk-" + action.Target, Target: target})
 		case "diff.expand":
 			if !f.page.hasDiff() || values.Kind != "diff" {

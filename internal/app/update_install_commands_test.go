@@ -21,6 +21,7 @@ import (
 
 	"github.com/egoist/mygo/ui"
 	"xggit/internal/buildinfo"
+	"xggit/internal/cmdkernel"
 	"xggit/internal/diagnostic"
 	"xggit/internal/selfupdate"
 	"xggit/internal/sessionstate"
@@ -656,11 +657,11 @@ func TestUpdateInstallLateResultCannotPublishIntoReplacement(t *testing.T) {
 func TestUpdateInstallFencesItsSlotAndDownload(t *testing.T) {
 	a, q, r, finish := blockingManagedInstall(t)
 	v, j := a.commands.executions[r.RequestID].auxiliary.updateInstall, &a.updates.job
-	want := commandKernelGuard{Requests: []commandKernelRequestFence{{Lane: "update-install:" + a.updates.manager.Metadata().Target, Generation: j.seq}}}
+	want := cmdkernel.Guard{Requests: []cmdkernel.RequestFence{{Lane: "update-install:" + a.updates.manager.Metadata().Target, Generation: j.seq}}}
 	if got := a.updateInstallTaskGuard(v, j, j.seq); !reflect.DeepEqual(got, want) {
 		t.Fatal("installation lost its fence", got)
 	}
-	for _, got := range []commandKernelGuard{a.updateInstallTaskGuard(v, &a.updates.revealJob, j.seq), a.updateInstallTaskGuard(v, j, j.seq+1)} {
+	for _, got := range []cmdkernel.Guard{a.updateInstallTaskGuard(v, &a.updates.revealJob, j.seq), a.updateInstallTaskGuard(v, j, j.seq+1)} {
 		if !reflect.DeepEqual(got, invalidLifecycleGuard()) {
 			t.Fatal("installation fenced another task", got)
 		}

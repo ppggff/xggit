@@ -7,6 +7,7 @@ import (
 
 	"xggit/internal/activityui"
 	"xggit/internal/buildinfo"
+	"xggit/internal/cmdkernel"
 )
 
 // Only Open is session state. Particles and clocks are paint-only runtime data;
@@ -139,7 +140,7 @@ func (a *App) activityJobsFor(refs []commandJobRef) []UIActivityJob {
 			b := &p.enrich
 			if label, action, mode := b.status(s, time.Now(), a.prefs.Language); label != "" && b.index == p.historyIndex && !p.historyFilter().reading {
 				req := a.backgroundRequest(s, p, mode)
-				out = append(out, UIActivityJob{Identity: preferenceKey([]any{p.id, b.version, mode}), Icon: "refresh", Name: "history-enrich", Owner: p.id, Title: label, Context: repoName(s) + " · " + p.title + " " + b.failure, Generation: b.version, Cancel: &req, Action: action})
+				out = append(out, UIActivityJob{Identity: cmdkernel.Key([]any{p.id, b.version, mode}), Icon: "refresh", Name: "history-enrich", Owner: p.id, Title: label, Context: repoName(s) + " · " + p.title + " " + b.failure, Generation: b.version, Cancel: &req, Action: action})
 			}
 		}
 	}

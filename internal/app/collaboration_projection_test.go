@@ -5,6 +5,7 @@ import (
 	"reflect"
 	"testing"
 	"time"
+	"xggit/internal/cmdkernel"
 	"xggit/internal/collaboration"
 	"xggit/internal/gitread"
 )
@@ -201,12 +202,12 @@ func TestCollaborationSSHBindingUsesStableConfiguration(t *testing.T) {
 	if bound.Executor() == expected {
 		t.Fatal("test must include private runtime transport identity")
 	}
-	if preferenceKey(bound.Executor()) != preferenceKey(expected) {
+	if cmdkernel.Key(bound.Executor()) != cmdkernel.Key(expected) {
 		t.Fatal("equivalent SSH config rejected")
 	}
 	changed := expected
 	changed.SSH.Git = "/other/git"
-	if preferenceKey(bound.Executor()) == preferenceKey(changed) {
+	if cmdkernel.Key(bound.Executor()) == cmdkernel.Key(changed) {
 		t.Fatal("changed execution config accepted")
 	}
 }

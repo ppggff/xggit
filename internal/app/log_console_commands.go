@@ -5,6 +5,7 @@ import (
 	"strconv"
 	"strings"
 
+	"xggit/internal/cmdkernel"
 	"xggit/internal/diagnostic"
 	"xggit/internal/logconsole"
 )
@@ -32,7 +33,7 @@ func (a *App) diagnosticConsoleState() logconsole.State {
 }
 
 func (a *App) diagnosticConsoleToken() string {
-	return "log-console:" + a.commandRun() + ":" + preferenceKey(a.diagnosticConsoleState())
+	return "log-console:" + a.commandRun() + ":" + cmdkernel.Key(a.diagnosticConsoleState())
 }
 
 func (a *App) resolveDiagnosticConsole(id string, args uiCommandArgs) (*auxiliaryIntent, error) {
@@ -81,16 +82,16 @@ func (a *App) resolveDiagnosticConsole(id string, args uiCommandArgs) (*auxiliar
 	if id == "diagnostics.close" {
 		v.stopRead, v.stopLive = a.diagnostic.job.busy, a.diagnostic.liveJob.busy
 	}
-	return &auxiliaryIntent{logConsole: v, before: commandKernelTarget{LogConsole: &v.plan.Before}, after: commandKernelTarget{LogConsole: &v.plan.After}}, nil
+	return &auxiliaryIntent{logConsole: v, before: cmdkernel.Target{LogConsole: &v.plan.Before}, after: cmdkernel.Target{LogConsole: &v.plan.After}}, nil
 }
 
 func (a *App) applyDiagnosticConsole(e *uiCommandExecution, v *diagnosticConsoleIntent) error {
-	if e == nil || e.kernel == nil || !e.kernel.running() || v == nil || a.closing || a.diagnosticConsoleState() != v.plan.Before || a.diagnostic.job.seq != v.read || a.diagnostic.liveJob.seq != v.live {
+	if e == nil || e.kernel == nil || !e.kernel.Running() || v == nil || a.closing || a.diagnosticConsoleState() != v.plan.Before || a.diagnostic.job.seq != v.read || a.diagnostic.liveJob.seq != v.live {
 		return fmt.Errorf("日志控制台目标已变化")
 	}
-	effects := []commandKernelEffect{}
+	effects := []cmdkernel.Effect{}
 	if v.plan.Before != v.plan.After {
-		effects = append(effects, commandKernelEffect{Kind: v.plan.Kind, Before: commandKernelTarget{LogConsole: &v.plan.Before}, After: commandKernelTarget{LogConsole: &v.plan.After}})
+		effects = append(effects, cmdkernel.Effect{Kind: v.plan.Kind, Before: cmdkernel.Target{LogConsole: &v.plan.Before}, After: cmdkernel.Target{LogConsole: &v.plan.After}})
 	}
 	for _, target := range []struct {
 		stop       bool
@@ -100,15 +101,15 @@ func (a *App) applyDiagnosticConsole(e *uiCommandExecution, v *diagnosticConsole
 		if !target.stop {
 			continue
 		}
-		before := commandKernelJob{Name: target.name, Generation: target.generation}
+		before := cmdkernel.Job{Name: target.name, Generation: target.generation}
 		after := before
 		after.Requested = true
-		effects = append(effects, commandKernelEffect{Kind: "task.cancel.requested", Before: commandKernelTarget{Task: &before}, After: commandKernelTarget{Task: &after}})
+		effects = append(effects, cmdkernel.Effect{Kind: "task.cancel.requested", Before: cmdkernel.Target{Task: &before}, After: cmdkernel.Target{Task: &after}})
 	}
 	if len(effects) == 0 {
 		return nil
 	}
-	if err := e.kernel.commitGuard(commandKernelGuard{}, commandKernelGuard{}, effects, func() UIStateToken { a.installDiagnosticConsole(v); return a.uiStateToken() }); err != nil {
+	if err := e.kernel.CommitGuard(cmdkernel.Guard{}, cmdkernel.Guard{}, effects, func() cmdkernel.StateToken { a.installDiagnosticConsole(v); return a.uiStateToken() }); err != nil {
 		return err
 	}
 	if v.stopRead && a.diagnostic.job.seq == v.read {

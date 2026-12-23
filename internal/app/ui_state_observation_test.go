@@ -7,6 +7,7 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+	"xggit/internal/cmdkernel"
 )
 
 func TestUIStateFingerprintMatchesBufferedJSON(t *testing.T) {
@@ -19,7 +20,7 @@ func TestUIStateFingerprintMatchesBufferedJSON(t *testing.T) {
 		[]any{strings.Repeat("long", 64<<10), math.NaN()},
 	} {
 		data, _ := json.Marshal(v)
-		if got := uiStateFingerprint(v); got != sha256.Sum256(data) {
+		if got := cmdkernel.StateFingerprint(v); got != sha256.Sum256(data) {
 			t.Fatalf("state fingerprint changed for %T", v)
 		}
 	}

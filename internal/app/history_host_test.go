@@ -6,6 +6,7 @@ import (
 	"github.com/egoist/mygo/ui"
 	"testing"
 	"time"
+	"xggit/internal/cmdkernel"
 	"xggit/internal/historycommand"
 	"xggit/internal/historyui"
 	"xggit/internal/historyview"
@@ -46,7 +47,7 @@ func TestHistoryReadonlyRendererPublishesActualSelectionAndRejectsForgedAck(t *t
 	_ = ui.NewTester(func(c *ui.Context) { frame = a.projectHistory(c, s, p) }, 1100, 700)
 	bridge, _ := a.bindHistoryCommands(frame)
 	proposal := historyview.Selection{Sequence: 7, Projection: historyProjectionToken(p), Base: historySelectionToken(p), Mode: "clear"}
-	forged := historycommand.SelectionResult{Sequence: 7, Accepted: true, RequestID: result.RequestID, Proposal: preferenceKey(proposal)}
+	forged := historycommand.SelectionResult{Sequence: 7, Accepted: true, RequestID: result.RequestID, Proposal: cmdkernel.Key(proposal)}
 	if bridge.selectionAcknowledged(proposal, forged) == nil {
 		t.Fatal("unissued UI summary substituted for actual receipt")
 	}

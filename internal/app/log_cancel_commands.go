@@ -1,5 +1,7 @@
 package app
 
+import "xggit/internal/cmdkernel"
+
 import "fmt"
 
 func (a *App) diagnosticExportOwned() bool {
@@ -13,7 +15,7 @@ func (a *App) diagnosticCancelToken(scope string) string {
 		if c := a.exportJob.command; c != nil && c.execution != nil {
 			execution = c.execution.result.RequestID
 		}
-		return "log-export:" + a.commandRun() + ":" + preferenceKey(struct {
+		return "log-export:" + a.commandRun() + ":" + cmdkernel.Key(struct {
 			Generation, Owned uint64
 			Busy              bool
 			Execution         string
@@ -21,7 +23,7 @@ func (a *App) diagnosticCancelToken(scope string) string {
 	}
 	if scope == "read" {
 		d := &a.diagnostic
-		return "log-read:" + a.commandRun() + ":" + preferenceKey(struct {
+		return "log-read:" + a.commandRun() + ":" + cmdkernel.Key(struct {
 			Epoch, Read, Follow  uint64
 			ReadBusy, FollowBusy bool
 		}{d.consoleEpoch, d.job.seq, d.liveJob.seq, d.job.busy, d.liveJob.busy})
@@ -70,11 +72,11 @@ func (a *App) resolveDiagnosticCancel(args uiCommandArgs) (*taskCancelIntent, er
 	v.logScope = args.Target
 	for _, ref := range refs[1:] {
 		v.related = append(v.related, taskCancelTarget{ref: ref, generation: ref.job.seq})
-		v.guard.Requests = append(v.guard.Requests, commandKernelRequestFence{Lane: "cancel-job:" + ref.name, Generation: ref.job.seq})
+		v.guard.Requests = append(v.guard.Requests, cmdkernel.RequestFence{Lane: "cancel-job:" + ref.name, Generation: ref.job.seq})
 	}
 	if v.logScope == "read" {
 		v.logEpoch, v.logLifetime = a.diagnostic.consoleEpoch, a.diagnostic.lifetime
-		v.guard.Requests = append(v.guard.Requests, commandKernelRequestFence{Lane: "log-console", Generation: v.logEpoch})
+		v.guard.Requests = append(v.guard.Requests, cmdkernel.RequestFence{Lane: "log-console", Generation: v.logEpoch})
 	}
 	return v, nil
 }

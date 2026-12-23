@@ -5,6 +5,7 @@ import (
 	"reflect"
 	"slices"
 	"strings"
+	"xggit/internal/cmdkernel"
 )
 
 // These identifiers bind every declaration to a complete, reviewable state and
@@ -31,18 +32,11 @@ type UICommandStateContract struct {
 	SaveFailure string   `json:"saveFailure"`
 	Restore     string   `json:"restore"`
 }
-type UICommandResultContract struct {
-	ID           string   `json:"id"`
-	Effects      []string `json:"effects"`
-	TaskPolicies []string `json:"taskPolicies"`
-	Tasks        string   `json:"tasks"`
-	Notification string   `json:"notification"`
-}
 type UICommandContract struct {
 	Ancillary    []UICommandStateContract `json:"ancillary,omitempty"`
 	Availability string                   `json:"availability"`
 	State        UICommandStateContract   `json:"state"`
-	Result       UICommandResultContract  `json:"result"`
+	Result       cmdkernel.ResultContract `json:"result"`
 }
 
 const (
@@ -127,7 +121,7 @@ var commandStateContracts = map[commandStateContract]UICommandStateContract{
 	stateTasks:                 {ID: string(stateTasks), Owners: []string{"current-run"}, Fields: []string{"jobs", "updates", "diagnostics", "commandSequences"}, Default: "当前运行无旧任务；原execution/target/job代次/Binding限定寿命", Save: "不保存任务/取消意图为待执行动作；实际记录按原operation存储", SaveFailure: "保实际事实与原事务取消结算，不伪造业务成功", Restore: "不恢复旧执行/PID/取消请求；独立读取按保存目标重新取得资源"},
 	stateVersionFiles:          {ID: string(stateVersionFiles), Owners: []string{"page", "current-run"}, Fields: []string{"versionFiles", "repositories.pages"}, Default: "原文件候选默认类型/空筛选，原版本目标与草稿分离", Save: "原workspace候选面板目标、筛选/布局及阅读；cache/任务不保存", SaveFailure: "保原应用候选/旧快照及未提交输入，原执行失败", Restore: "直接装面板/目标，必要独立只读重建，不激活文件或续旧任务"},
 }
-var commandResultContracts = map[commandResultContract]UICommandResultContract{
+var commandResultContracts = map[commandResultContract]cmdkernel.ResultContract{
 	resultExecution:     {ID: string(resultExecution), Effects: []string{"git.*", "ssh.*", "settings.*", "catalog.execution.synced"}, TaskPolicies: []string{"read"}, Tasks: "原执行配置意图/设置scene与冻结探测资源；成功后同步真实catalog默认项", Notification: "git/ssh实际探测、settings已保存和catalog同步分步事实；失败保真实前缀"},
 	resultSequence:      {ID: string(resultSequence), Effects: []string{"sequence.*"}, TaskPolicies: []string{"sequence-barrier"}, Tasks: "原编译计划唯一sequence屏障；每个子步骤继续自己的完整注册合同，不借父级执行业务", Notification: "只汇总真实子收据/完成前缀和终态；根协调关闭沿原执行"},
 	resultObservation:   {ID: string(resultObservation), Effects: []string{}, TaskPolicies: []string{}, Tasks: "none:observation", Notification: "独立只读Data/查询错误；不生成业务成功收据"},
@@ -245,23 +239,6 @@ func validCommandEffectRule(rule string) bool {
 		rule = strings.TrimSuffix(rule, ".*")
 	}
 	return stableBuiltinCommandID(rule)
-}
-
-func (r UICommandResultContract) allowsEffect(kind string) bool {
-
-	for _, rule := range r.Effects {
-		if rule == kind || strings.HasSuffix(rule, ".*") && strings.HasPrefix(kind, strings.TrimSuffix(rule, "*")) {
-			return true
-		}
-	}
-	return false
-}
-func (r UICommandResultContract) allowsTask(policy taskCancellationPolicy) bool {
-	mode := "read"
-	if policy == settleCanceledTransaction {
-		mode = "transaction"
-	}
-	return slices.Contains(r.TaskPolicies, mode)
 }
 
 func (c commandContract) allowsAsync() bool {

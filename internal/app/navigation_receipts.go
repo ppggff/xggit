@@ -3,6 +3,7 @@ package app
 import (
 	"encoding/json"
 	"slices"
+	"xggit/internal/cmdkernel"
 )
 
 // Runtime consumer cursor. Saved MRU/trails are snapshots, never rebuilt by
@@ -30,8 +31,8 @@ func (a *App) prepareNavigationProjection(e *uiCommandExecution) {
 		}
 	}
 	e.navigation = n
-	terminal := e.kernel.onTerminal
-	e.kernel.onTerminal = func() {
+	terminal := e.kernel.OnTerminal
+	e.kernel.OnTerminal = func() {
 		e.navigation = nil
 		if terminal != nil {
 			terminal()
@@ -41,7 +42,7 @@ func (a *App) prepareNavigationProjection(e *uiCommandExecution) {
 
 // All user-command MRU/trail writes enter here after an actual guarded swap.
 // It is independent of operation recording, persistence budgets and UI paint.
-func (a *App) consumeNavigationReceipt(e *uiCommandExecution, r commandKernelReceipt) {
+func (a *App) consumeNavigationReceipt(e *uiCommandExecution, r cmdkernel.Receipt) {
 	n := e.navigation
 	if n == nil || r.ExecutionID != e.result.RequestID || r.Sequence == 0 || r.Sequence <= n.through {
 		return
@@ -183,7 +184,7 @@ func navigationRebuildOnly(id string) bool {
 	}
 	return readingPresentationCommand(id)
 }
-func (a *App) navigationEffectPage(t commandKernelTarget) (*session, *page) {
+func (a *App) navigationEffectPage(t cmdkernel.Target) (*session, *page) {
 	repository, source, worktree, pageID := t.Owner.RepoIdentity, t.Owner.SourceID, t.Owner.Worktree, t.Owner.PageID
 	if t.DestinationPageID != "" {
 		pageID = t.DestinationPageID

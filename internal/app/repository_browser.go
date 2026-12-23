@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"xggit/internal/cmdkernel"
 	"xggit/internal/gitread"
 )
 
@@ -180,8 +181,8 @@ func (a *App) repositoryBrowserState() UIRepositoryBrowser {
 		Selected: b.selected, ShowHidden: b.hidden, Sort: b.sortOrder(), History: a.repositoryBrowserHistory(b), Entries: entries, Names: names, Error: a.chooseJob.err, Token: a.repositoryBrowserToken()}
 }
 
-func (b repositoryBrowser) target() commandKernelTarget {
-	return commandKernelTarget{Auxiliary: &commandKernelAuxiliary{Panel: "repository-browser", Visible: b.open, Session: b.session, Selected: b.source, Count: len(b.directory.Entries)}}
+func (b repositoryBrowser) target() cmdkernel.Target {
+	return cmdkernel.Target{Auxiliary: &cmdkernel.Auxiliary{Panel: "repository-browser", Visible: b.open, Session: b.session, Selected: b.source, Count: len(b.directory.Entries)}}
 }
 
 func (a *App) loadRepositoryBrowser(e *uiCommandExecution, directory string) {
@@ -241,7 +242,7 @@ func (a *App) repositoryBrowserHistory(b repositoryBrowser) []string {
 
 func (a *App) recordRepositoryBrowserVisit(e *uiCommandExecution, b repositoryBrowser) error {
 	const effect = "repository.browse.visited"
-	if err := e.kernel.requireEffects(effect); err != nil {
+	if err := e.kernel.RequireEffects(effect); err != nil {
 		return err
 	}
 	visit := repositoryBrowserVisit{Source: b.historySource(), Path: b.directory.Path}
@@ -268,18 +269,18 @@ func (a *App) recordRepositoryBrowserVisit(e *uiCommandExecution, b repositoryBr
 	if err := a.persistPrefs(stored); err != nil {
 		return err
 	}
-	return e.kernel.commitGuard(commandKernelGuard{}, commandKernelGuard{}, []commandKernelEffect{{Kind: effect, After: b.target()}}, func() UIStateToken {
+	return e.kernel.CommitGuard(cmdkernel.Guard{}, cmdkernel.Guard{}, []cmdkernel.Effect{{Kind: effect, After: b.target()}}, func() cmdkernel.StateToken {
 		a.prefs.RepositoryBrowserHistory = history
 		return a.uiStateToken()
 	})
 }
 
 func (a *App) publishRepositoryBrowser(e *uiCommandExecution, kind string, next repositoryBrowser) error {
-	if !e.kernel.checkContext() {
+	if !e.kernel.CheckContext() {
 		return fmt.Errorf("仓库浏览窗口已变化")
 	}
-	effect := commandKernelEffect{Kind: kind, Before: a.repoBrowser.target(), After: next.target()}
-	return e.kernel.commitGuard(commandKernelGuard{}, commandKernelGuard{}, []commandKernelEffect{effect}, func() UIStateToken {
+	effect := cmdkernel.Effect{Kind: kind, Before: a.repoBrowser.target(), After: next.target()}
+	return e.kernel.CommitGuard(cmdkernel.Guard{}, cmdkernel.Guard{}, []cmdkernel.Effect{effect}, func() cmdkernel.StateToken {
 		a.repoBrowser = next
 		return a.uiStateToken()
 	})

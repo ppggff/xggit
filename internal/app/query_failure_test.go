@@ -13,6 +13,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/egoist/mygo/ui"
+	"xggit/internal/cmdkernel"
 	"xggit/internal/gitread"
 	"xggit/internal/operation"
 	"xggit/internal/workspacenav"
@@ -196,7 +197,7 @@ func TestQueryFailureDetachedStateTokenAndUI(t *testing.T) {
 	if p.historyJob.busy || p.commit.OID != commit {
 		t.Fatal("history query cancellation lost reading state")
 	}
-	a.completeTask(&p.historyJob, generation, func() { p.draft = p.draft.WithText("late result") }, errors.New("late error"), discardCanceledRead)
+	a.completeTask(&p.historyJob, generation, func() { p.draft = p.draft.WithText("late result") }, errors.New("late error"), cmdkernel.DiscardCanceledRead)
 	if p.draft.Text() != draft || failedQuery(p) == nil || failedQuery(p).Query.Text != "[" {
 		t.Fatal("late query replaced draft or saved failure")
 	}
@@ -257,7 +258,7 @@ func TestQueryFailureErrorBoundAndClone(t *testing.T) {
 	p.historyJob.result = "error"
 	trackQuery(p, QueryFailure{Kind: "code", Query: gitread.Query{Text: "a", Limit: 17, Tips: []string{"tip"}}})
 	a := &App{}
-	a.completeTask(&p.historyJob, p.historyJob.seq, nil, errors.New(p.historyJob.err), discardCanceledRead)
+	a.completeTask(&p.historyJob, p.historyJob.seq, nil, errors.New(p.historyJob.err), cmdkernel.DiscardCanceledRead)
 	f := failedQuery(p)
 	if len(f.Error) > 8200 || !utf8.ValidString(f.Error) || f.Query.Limit != 17 {
 		t.Fatal("bounded failure invalid", len(f.Error), f.Query.Limit)

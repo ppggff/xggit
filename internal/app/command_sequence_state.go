@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"slices"
 	"strings"
+	"xggit/internal/cmdkernel"
 )
 
 // Forms receive detached value schemas, never the registry's executable route.
@@ -34,7 +35,7 @@ func (a *App) snapshotSequences() []UISequenceRun {
 // and identities within a per-run budget; explicitly mark omitted long detail.
 func savedSequenceSummary(v UISequenceRun) UISequenceRun {
 	v = cloneSequenceRun(v)
-	trim := func(e *UICommandError) {
+	trim := func(e *cmdkernel.Error) {
 		if e != nil && len(e.Message) > 128 {
 			e.Message = string([]rune(e.Message)[:min(32, len([]rune(e.Message)))]) + "…"
 			v.DetailsOmitted = true
@@ -68,7 +69,7 @@ func (a *App) restoreSequences(saved []UISequenceRun) {
 		x.Historical = true
 		if x.Status == "accepted" {
 			x.Status, x.Cause = "interrupted", "interrupted"
-			x.Error = &UICommandError{Code: "interrupted", Message: a.tr("重启后未继续执行组合")}
+			x.Error = &cmdkernel.Error{Code: "interrupted", Message: a.tr("重启后未继续执行组合")}
 			for i := range x.Steps {
 				if x.Steps[i].Status == "accepted" {
 					x.Steps[i].Status = "interrupted"

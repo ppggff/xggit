@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/egoist/mygo/ui"
+	"xggit/internal/cmdkernel"
 	"xggit/internal/collaboration"
 	"xggit/internal/collaborationui"
 	"xggit/internal/connectionui"
@@ -269,7 +270,7 @@ func (a *App) projectManagementCollaboration(m *managementui.Model) collaboratio
 		}
 	}
 	// Native menus are rebuilt when chosen. Bind the visible order and current target.
-	m.MenuToken = preferenceKey([]any{m.OwnerKey, m.Section, m.RepoFilter, m.Repositories, m.SelectedClient, m.Grants})
+	m.MenuToken = cmdkernel.Key([]any{m.OwnerKey, m.Section, m.RepoFilter, m.Repositories, m.SelectedClient, m.Grants})
 	return state
 }
 

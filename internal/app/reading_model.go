@@ -4,6 +4,7 @@ import (
 	"path"
 	"strings"
 
+	"xggit/internal/cmdkernel"
 	"xggit/internal/gitread"
 )
 
@@ -187,7 +188,7 @@ func (a *App) comparisonVisitPage(p *page) *page {
 
 // Move the scope with the ordered pair before any asynchronous read starts.
 // The eventual change record remains authoritative for legacy checkpoints.
-func (p *page) configureReading(next commandKernelReadingConfiguration, swap bool) {
+func (p *page) configureReading(next cmdkernel.ReadingConfiguration, swap bool) {
 	t := p.readingTarget
 	t.comparison, t.scope = next.Comparison, next.Scope
 	if swap && t.singlePath != "" && p.file.Path == t.singlePath && p.file.OldPath != "" && strings.HasPrefix(p.file.Status, "R") {

@@ -11,6 +11,7 @@ import (
 	"reflect"
 	"testing"
 	"time"
+	"xggit/internal/cmdkernel"
 	"xggit/internal/gitread"
 )
 
@@ -214,12 +215,12 @@ func TestExternalObservationKeepsMultipleBranchScope(t *testing.T) {
 	p.query.Text = ""
 	p.query.Kind = ""
 	p.draft = p.draft.WithText("scope draft")
-	beforeIncluded, beforeHidden := preferenceKey(s.current().included), preferenceKey(s.current().hidden)
+	beforeIncluded, beforeHidden := cmdkernel.Key(s.current().included), cmdkernel.Key(s.current().hidden)
 	a.maintainExternalReads()
 	externalDrain(t, a, p, q)
 	a.maintainExternalReads()
 	externalDrain(t, a, p, q)
-	if preferenceKey(s.current().included) != beforeIncluded || preferenceKey(s.current().hidden) != beforeHidden || p.draft.Text() != "scope draft" || len(p.query.Tips) != 2 {
+	if cmdkernel.Key(s.current().included) != beforeIncluded || cmdkernel.Key(s.current().hidden) != beforeHidden || p.draft.Text() != "scope draft" || len(p.query.Tips) != 2 {
 		t.Fatal("observation changed branch range", p.query.Tips)
 	}
 }
