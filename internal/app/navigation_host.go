@@ -264,7 +264,7 @@ func (a *App) consumeSidebarReport(frame navigationFrame, report navigationui.Re
 }
 func (a *App) prepareSidebarPresentation(owner *session, rows []sideRow) {
 	owner.current().sidebarRows = rows
-	owner.current().sideCursor = sidebarCursorIndex(rows, owner.current().sideCursorKey)
+	owner.current().sideCursor = sidebarCursorIndex(rows, owner.current().sidebar.Cursor())
 }
 func (a *App) renderSidebar(c *ui.Context, owner *session) (navigationFrame, navigationui.Report) {
 	if a.navigationUI == nil {

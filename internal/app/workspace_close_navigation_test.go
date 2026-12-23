@@ -24,7 +24,7 @@ func TestWorkspaceCloseUndoRestoresMiddleSlotAndDraftBeforeRead(t *testing.T) {
 	}
 	draft.Title, draft.Body = "未提交的标题", "仅属于这个 Todo 页的正文"
 	collabRun(t, a, original, "collaboration.draft", draft)
-	original.sideFilter, original.draft = "unsent sidebar", original.draft.WithText("unsent query")
+	original.sidebar, original.draft = original.sidebar.WithFilter("unsent sidebar"), original.draft.WithText("unsent query")
 	last := newPage(s.repo, "last", "todo")
 	s.pages.Append(last)
 	checkFact := func(r UICommandResult, kind string, from, to *page, open bool) {
@@ -43,7 +43,7 @@ func TestWorkspaceCloseUndoRestoresMiddleSlotAndDraftBeforeRead(t *testing.T) {
 	if s.current() != main || s.pages.At(1) != last {
 		t.Fatal("active middle page did not give focus to its left neighbor")
 	}
-	original.sideFilter, original.draft = "retired sidebar", original.draft.WithText("retired input")
+	original.sidebar, original.draft = original.sidebar.WithFilter("retired sidebar"), original.draft.WithText("retired input")
 	serial := a.collaboration.store.Snapshot().Revision
 	count := len(a.commands.order)
 	r = a.ExecuteUICommand(a.pageCommandRequest("history.undo", `{}`))
@@ -62,8 +62,8 @@ func TestWorkspaceCloseUndoRestoresMiddleSlotAndDraftBeforeRead(t *testing.T) {
 		t.Fatal(err)
 	}
 	saved := state.Sessions[0]
-	if saved.Active != 1 || len(saved.Redo) != 1 || !reflect.DeepEqual(saved.Redo[0].Closed.Sidebar, saved.Pages[1].Sidebar) || saved.Pages[1].PageID != restored.id || saved.Pages[1].Inputs.Text != "unsent query" || restored.sideFilter != "unsent sidebar" || restored.draft.Text() != "unsent query" || restored.collaboration.Editing != "todo:new" {
-		t.Fatal("inverse checkpoint and live drafts diverged", saved.Pages[1].Sidebar, restored.sideFilter)
+	if saved.Active != 1 || len(saved.Redo) != 1 || !reflect.DeepEqual(saved.Redo[0].Closed.Sidebar, saved.Pages[1].Sidebar) || saved.Pages[1].PageID != restored.id || saved.Pages[1].Inputs.Text != "unsent query" || restored.sidebar.Filter() != "unsent sidebar" || restored.draft.Text() != "unsent query" || restored.collaboration.Editing != "todo:new" {
+		t.Fatal("inverse checkpoint and live drafts diverged", saved.Pages[1].Sidebar, restored.sidebar.Filter())
 	}
 	if r = wait(r); r.Status != "completed" {
 		t.Fatal("reopen failed", r.Error)

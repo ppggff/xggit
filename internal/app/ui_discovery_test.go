@@ -188,7 +188,7 @@ func TestDiscoveryReferenceFocus(t *testing.T) {
 	a := sidebarFixture(t)
 	s := a.current()
 	p := s.current()
-	p.collapsed = map[string]bool{}
+	p.sidebar = p.sidebar.WithCollapsed(map[string]bool{})
 	for _, name := range []string{"linux", "macos", "windows"} {
 		s.refs = append(s.refs, gitread.Ref{Name: "refs/heads/build-" + name + "-release-candidate-2026-12", Kind: "branch", OID: s.repo.Head})
 	}

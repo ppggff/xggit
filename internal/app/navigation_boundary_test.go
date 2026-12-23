@@ -57,14 +57,14 @@ func TestNavigationReportsRejectReplacedOriginalOwnersAndScenes(t *testing.T) {
 					auxiliaryRun(t, a, "panel.close", uiCommandArgs{Panel: "navigator"})
 					auxiliaryRun(t, a, "navigation.open", uiCommandArgs{})
 				}
-				roots, selected, filter := len(a.commands.order), a.navigator.selectedID, s.current().sideFilter
+				roots, selected, filter := len(a.commands.order), a.navigator.selectedID, s.current().sidebar.Filter()
 				var err error
 				if kind == "navigator" {
 					err = a.consumeNavigatorReport(frame, report)
 				} else {
 					err = a.consumeSidebarReport(frame, report)
 				}
-				if err == nil || len(a.commands.order) != roots || a.navigator.selectedID != selected || s.current().sideFilter != filter {
+				if err == nil || len(a.commands.order) != roots || a.navigator.selectedID != selected || s.current().sidebar.Filter() != filter {
 					t.Fatal("stale UI report published business state", err)
 				}
 			})
@@ -167,7 +167,7 @@ func TestSidebarGroupLayoutMenuUsesOriginalProjection(t *testing.T) {
 func TestNavigationMissingSelectionQueriesMatchDerivedUIWithoutInstalling(t *testing.T) {
 	a := sidebarFixture(t)
 	s := a.current()
-	s.current().sideCursorKey = "missing-saved-row"
+	s.current().sidebar = s.current().sidebar.WithCursor("missing-saved-row")
 	auxiliaryRun(t, a, "navigation.open", uiCommandArgs{})
 	a.navigator.selectedID = "missing-saved-candidate"
 	a.prepareNavigatorPresentation()
@@ -187,7 +187,7 @@ func TestNavigationMissingSelectionQueriesMatchDerivedUIWithoutInstalling(t *tes
 	if state.Navigator.Selected != nv.Rows[nv.Selected].ID || state.Navigator.RequestedSelection != "missing-saved-candidate" || state.Repositories[0].SidebarCursorKey != sv.Rows[sv.Cursor].Key || state.Repositories[0].SidebarRequestedCursorKey != "missing-saved-row" {
 		t.Fatal("query does not describe visible selection")
 	}
-	if a.navigator.selectedID != "missing-saved-candidate" || s.current().sideCursorKey != "missing-saved-row" || len(a.commands.order) != roots || !reflect.DeepEqual(a.UIState(), state) {
+	if a.navigator.selectedID != "missing-saved-candidate" || s.current().sidebar.Cursor() != "missing-saved-row" || len(a.commands.order) != roots || !reflect.DeepEqual(a.UIState(), state) {
 		t.Fatal("query installed selection or changed token")
 	}
 	row := sv.Rows[sv.Cursor]
@@ -197,7 +197,7 @@ func TestNavigationMissingSelectionQueriesMatchDerivedUIWithoutInstalling(t *tes
 	}
 	y := int(bounds.Y + bounds.H/2)
 	plain := tt.Image().At(4, y)
-	s.current().sideCursorKey = row.Key
+	s.current().sidebar = s.current().sidebar.WithCursor(row.Key)
 	tt.Frame()
 	if side.model.Values().Sidebar.CursorIsFallback || tt.Image().At(4, y) == plain {
 		t.Fatal("fallback row should gain an outline only when actually selected")

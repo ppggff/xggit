@@ -60,7 +60,7 @@ func TestWriteUpgradeAcceptanceFixture(t *testing.T) {
 	if s.current() == nil {
 		s.pages = workspacenav.Of(newPage(s.repo, "history", "history"))
 	}
-	s.current().collapsed = map[string]bool{}
+	s.current().sidebar = s.current().sidebar.WithCollapsed(map[string]bool{})
 	if s.current() == nil {
 		s.pages = workspacenav.Of(newPage(s.repo, "history", "history"))
 	}

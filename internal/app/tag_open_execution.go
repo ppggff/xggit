@@ -49,7 +49,7 @@ func (a *App) resolveSidebarTag(args uiCommandArgs) (*tagOpenIntent, error) {
 	}
 	key := args.Target
 	if key == "" {
-		key = s.current().sideCursorKey
+		key = s.current().sidebar.Cursor()
 	}
 	rows, _ := a.sidebarRowsSnapshot(s)
 	for _, row := range rows {
@@ -148,7 +148,7 @@ func (a *App) applyTagOpen(e *uiCommandExecution) error {
 	facts := []commandKernelEffect{{Kind: kind, Before: before, After: after}}
 	if v.sideKey != "" {
 		old, next := before.clone(), before.clone()
-		old.Reference, next.Reference = v.origin.sideCursorKey, v.sideKey
+		old.Reference, next.Reference = v.origin.sidebar.Cursor(), v.sideKey
 		facts = append(facts, commandKernelEffect{Kind: "sidebar.cursor.applied", Before: old, After: next})
 	}
 	if err := e.kernel.commit(live, facts, func() UIStateToken {
@@ -158,7 +158,8 @@ func (a *App) applyTagOpen(e *uiCommandExecution) error {
 			v.origin.sidebarRows = a.sideRows(&context)
 			for i, row := range v.origin.sidebarRows {
 				if sidebarRowKey(row) == v.sideKey {
-					v.origin.sideCursor, v.origin.sideCursorKey = i, v.sideKey
+					v.origin.sideCursor = i
+					v.origin.sidebar = v.origin.sidebar.WithCursor(v.sideKey)
 					break
 				}
 			}

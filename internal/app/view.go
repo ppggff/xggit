@@ -46,14 +46,13 @@ func refLabel(s string) string {
 }
 func (a *App) buildSidebarRows(s *session, refs []gitread.Ref) []sideRow {
 	p := s.current()
-	if p.collapsed == nil {
-		p.collapsed = map[string]bool{"最近": true, "BRANCHES": true, "TAGS": true, "REMOTES": true}
-	}
+	p.sidebar = p.sidebar.WithDefaults()
 	// Count matching children of a closed group without building rows for
 	// them. Empty groups still install the same detached collapse defaults.
 	var rows []sideRow
 	heading, count := -1, 0
 	closed := false
+	var unseen []string // remotes without a recorded state start closed
 	finish := func() {
 		if heading < 0 {
 			return
@@ -71,15 +70,14 @@ func (a *App) buildSidebarRows(s *session, refs []gitread.Ref) []sideRow {
 	}
 	header := func(group string) {
 		finish()
-		if strings.HasPrefix(group, "REMOTE / ") {
-			if _, ok := p.collapsed[group]; !ok {
-				p.collapsed[group] = true
-			}
-		}
 		heading, count, closed = len(rows), 0, sidebarClosed(s, group)
+		if strings.HasPrefix(group, "REMOTE / ") && !p.sidebar.Recorded(group) {
+			unseen = append(unseen, group)
+			closed = closed || p.sidebar.Filter() == ""
+		}
 		rows = append(rows, sideRow{Target: group, Header: true})
 	}
-	filter := strings.ToLower(p.sideFilter)
+	filter := strings.ToLower(p.sidebar.Filter())
 	add := func(label, kind, target, path string) bool {
 		if !sidebarAllows(s, kind, target) || filter != "" && !strings.Contains(strings.ToLower(label), filter) {
 			return false
@@ -171,6 +169,7 @@ func (a *App) buildSidebarRows(s *session, refs []gitread.Ref) []sideRow {
 		add(f.Path+" @ "+a.short(f.OID), "submodule", f.OID, f.Path)
 	}
 	finish()
+	p.sidebar = p.sidebar.WithGroups(unseen)
 	return treeSideRows(rows, s)
 }
 

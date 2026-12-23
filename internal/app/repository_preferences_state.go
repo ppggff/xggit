@@ -58,10 +58,11 @@ func sidebarPreferencesForRemotes(s *session, remote []string) *UISidebarPrefere
 	// Use one list for defaults, live remotes and saved overrides. An
 	// override can name a remote that no longer appears in the refs.
 	fixed := [...]string{"favorites", "recent", "worktrees", "branches", "tags", "submodules"}
-	keys := make([]string, 0, len(fixed)+len(remote)+len(s.current().groupSort))
+	orders := s.current().sidebar.Orders()
+	keys := make([]string, 0, len(fixed)+len(remote)+len(orders))
 	keys = append(keys, fixed[:]...)
 	keys = append(keys, remote...)
-	for group := range s.current().groupSort {
+	for group := range orders {
 		if id := sidebarGroupID(group); id != "" {
 			keys = append(keys, id)
 		}
@@ -76,7 +77,7 @@ func sidebarPreferencesForRemotes(s *session, remote []string) *UISidebarPrefere
 		}
 		group := sidebarGroupName(id)
 		o := groupOrder(s, group)
-		_, override := s.current().groupSort[group]
+		_, override := orders[group]
 		// groupOrders returns a fresh slice of names. Convert the names
 		// to their command IDs in this result's own storage.
 		choices := groupOrders(group)

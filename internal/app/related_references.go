@@ -32,7 +32,7 @@ func (a *App) openRelatedReferences(s *session, source *page, oid string) {
 			for _, name := range names {
 				p.included[name] = true
 			}
-			p.sideMode = "选定引用"
+			p.sidebar = p.sidebar.WithMode("选定引用")
 			if !a.addPage(s, p) {
 				return
 			}

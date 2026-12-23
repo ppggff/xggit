@@ -2,6 +2,7 @@ package commandaudit
 
 import (
 	"go/ast"
+	"go/token"
 	"slices"
 	"strings"
 )
@@ -12,6 +13,60 @@ var retiredSidebar = []string{"sideAction", "setSidebarClosed", "setSidebarExpan
 func sidebarExecutionOwner(rel, name string) bool {
 	return rel == "internal/app/sidebar_commands.go" && slices.Contains(sidebarPublishers, name) || rel == "internal/app/command_routes.go" && slices.Contains([]string{"prepareSidebarCommand", "prepareTreeCommand"}, name)
 }
+
+// changedValue reports whether expr is owner.With…(…), once or in a chain.
+func changedValue(expr ast.Expr, owner string) bool {
+	call, ok := expr.(*ast.CallExpr)
+	if !ok {
+		return false
+	}
+	change, ok := call.Fun.(*ast.SelectorExpr)
+	return ok && strings.HasPrefix(change.Sel.Name, "With") && (nodePublicationText(change.X) == owner || changedValue(change.X, owner))
+}
+
+// newMap reports whether name stands for one thing in fn, a map literal. A
+// second binding of any kind, or its address, could make it another map.
+func newMap(fn *ast.FuncDecl, name string) bool {
+	bound, literal := 0, false
+	bind := func(expr ast.Expr) bool {
+		id, ok := expr.(*ast.Ident)
+		if ok && id.Name == name {
+			bound++
+			return true
+		}
+		return false
+	}
+	ast.Inspect(fn, func(n ast.Node) bool {
+		switch v := n.(type) {
+		case *ast.AssignStmt:
+			for i, left := range v.Lhs {
+				if bind(ast.Unparen(left)) && len(v.Lhs) == len(v.Rhs) {
+					if value, ok := v.Rhs[i].(*ast.CompositeLit); ok {
+						_, literal = value.Type.(*ast.MapType)
+					}
+				}
+			}
+		case *ast.ValueSpec:
+			for _, id := range v.Names {
+				bind(id)
+			}
+		case *ast.Field:
+			for _, id := range v.Names {
+				bind(id)
+			}
+		case *ast.RangeStmt:
+			bind(v.Key)
+			bind(v.Value)
+		case *ast.UnaryExpr:
+			if v.Op == token.AND {
+				bind(ast.Unparen(v.X))
+			}
+		}
+		return true
+	})
+	return bound == 1 && literal
+}
+
 func sidebarSource(r *Report, rel string, file *ast.File) {
 	if !application(rel) {
 		return
@@ -161,12 +216,8 @@ func sidebarSource(r *Report, rel string, file *ast.File) {
 			if query {
 				safeWrite := func(left ast.Expr) bool {
 					if index, ok := left.(*ast.IndexExpr); ok {
-						if sel, ok := index.X.(*ast.SelectorExpr); ok {
-							if slices.Contains([]string{"view.current()", "expanded.current()"}, nodePublicationText(sel.X)) && slices.Contains([]string{"collapsed", "filterCollapsed"}, sel.Sel.Name) {
-								return true
-							}
-						}
-						return false
+						id, ok := index.X.(*ast.Ident)
+						return ok && newMap(fn, id.Name)
 					}
 					if sel, ok := left.(*ast.SelectorExpr); ok {
 						if base, ok := sel.X.(*ast.Ident); ok && base.Name == "value" && sel.Sel.Name == "ClosedCount" {
@@ -192,26 +243,13 @@ func sidebarSource(r *Report, rel string, file *ast.File) {
 						}
 						if sel, ok := left.(*ast.SelectorExpr); ok {
 							base := nodePublicationText(sel.X)
-							allowed := slices.Contains([]string{"view.current()", "expanded.current()"}, base) && slices.Contains([]string{"collapsed", "filterCollapsed"}, sel.Sel.Name) || base == "value" && slices.Contains([]string{"Cursor", "Filtered", "VisibleRows", "ClosedCount", "ExpansionKey"}, sel.Sel.Name)
+							allowed := slices.Contains([]string{"view.current()", "expanded.current()"}, base) && sel.Sel.Name == "sidebar" || base == "value" && slices.Contains([]string{"Cursor", "Filtered", "VisibleRows", "ClosedCount", "ExpansionKey"}, sel.Sel.Name)
 							cache := name == "cachedSidebarRows" && base == "s.current()" && sel.Sel.Name == "sidebarRowsProjection"
 							if !allowed && !cache {
 								r.Violations = append(r.Violations, "sidebar query writes business owner: "+key)
 							}
-							if allowed && base != "value" && i < len(assign.Rhs) {
-								safe := false
-								switch expr := assign.Rhs[i].(type) {
-								case *ast.CompositeLit:
-									safe = true
-								case *ast.CallExpr:
-									if selector, ok := expr.Fun.(*ast.SelectorExpr); ok {
-										if pkg, ok := selector.X.(*ast.Ident); ok && pkg.Name == "maps" && selector.Sel.Name == "Clone" {
-											safe = true
-										}
-									}
-								}
-								if !safe {
-									r.Violations = append(r.Violations, "sidebar query shares writable expansion map: "+key)
-								}
+							if allowed && base != "value" && (len(assign.Lhs) != len(assign.Rhs) || !changedValue(assign.Rhs[i], nodePublicationText(left))) {
+								r.Violations = append(r.Violations, "sidebar query replaces its detached state with another: "+key)
 							}
 						}
 					}

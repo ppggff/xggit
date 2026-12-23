@@ -20,7 +20,7 @@ func TestSidebarBranchHierarchyAndFilterExpansion(t *testing.T) {
 	if s.current() == nil {
 		s.pages = workspacenav.Of(newPage(s.repo, "history", "history"))
 	}
-	s.current().collapsed = map[string]bool{}
+	s.current().sidebar = s.current().sidebar.WithCollapsed(map[string]bool{})
 	if s.current() == nil {
 		s.pages = workspacenav.Of(newPage(s.repo, "history", "history"))
 	}
@@ -50,14 +50,14 @@ func TestSidebarBranchHierarchyAndFilterExpansion(t *testing.T) {
 	if folders != 2 || leaves != 2 {
 		t.Fatal(rows)
 	}
-	s.current().collapsed["dir:BRANCHES:topic"] = true
+	s.current().sidebar = s.current().sidebar.WithClosed("dir:BRANCHES:topic", true)
 	rows = a.sideRows(s)
 	for _, r := range rows {
 		if r.Group == "BRANCHES" && r.Kind == "branch" {
 			t.Fatal("collapsed descendant visible")
 		}
 	}
-	s.current().sideFilter = "pane"
+	s.current().sidebar = s.current().sidebar.WithFilter("pane")
 	rows = a.sideRows(s)
 	found := false
 	for _, r := range rows {
@@ -75,7 +75,7 @@ func TestSidebarBranchHierarchyAndFilterExpansion(t *testing.T) {
 func TestReferenceDropdownTypesAndReset(t *testing.T) {
 	a, _, wait := readingFixture(t)
 	s := a.current()
-	s.current().included, s.current().hidden, s.current().sideFilter = map[string]bool{"refs/heads/topic": true, "refs/tags/v1": true}, map[string]bool{"refs/remotes/origin/old": true}, "keep"
+	s.current().included, s.current().hidden, s.current().sidebar = map[string]bool{"refs/heads/topic": true, "refs/tags/v1": true}, map[string]bool{"refs/remotes/origin/old": true}, s.current().sidebar.WithFilter("keep")
 	roots := len(a.commands.order)
 	tt := ui.NewTester(func(c *ui.Context) {
 		plan := a.newNavigationMenuPlan(s)
@@ -107,7 +107,7 @@ func TestReferenceDropdownTypesAndReset(t *testing.T) {
 	if r = wait(r); r.Status != "completed" {
 		t.Fatal(r)
 	}
-	if len(s.current().included)+len(s.current().hidden) != 0 || s.current().sideFilter != "keep" || len(a.commands.order)-roots != 2 {
+	if len(s.current().included)+len(s.current().hidden) != 0 || s.current().sidebar.Filter() != "keep" || len(a.commands.order)-roots != 2 {
 		t.Fatal("reset changed name filter or failed")
 	}
 }

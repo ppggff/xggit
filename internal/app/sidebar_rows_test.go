@@ -10,8 +10,8 @@ import (
 func TestSidebarNestedGroupsKeepLabelsAndOrder(t *testing.T) {
 	a, s := sidebarScaleFixture(1)
 	p := s.current()
-	p.collapsed = map[string]bool{"REMOTE / origin": false, "REMOTE / next": false, "dir:BRANCHES:组": true}
-	p.sideSort = "文件夹优先 · 名称"
+	p.sidebar = p.sidebar.WithCollapsed(map[string]bool{"REMOTE / origin": false, "REMOTE / next": false, "dir:BRANCHES:组": true})
+	p.sidebar = p.sidebar.WithSort("文件夹优先 · 名称")
 	p.included = map[string]bool{"refs/heads/a": true, "refs/remotes/origin/dev": true}
 	p.hidden = map[string]bool{"refs/heads/组/工具/fix": true}
 	s.refs = []gitread.Ref{
@@ -36,17 +36,17 @@ func TestSidebarNestedGroupsKeepLabelsAndOrder(t *testing.T) {
 	if got := labels(); !slices.Equal(got, collapsed) {
 		t.Fatal(got)
 	}
-	p.collapsed["dir:BRANCHES:组"] = false
+	p.sidebar = p.sidebar.WithClosed("dir:BRANCHES:组", false)
 	want := append([]string{collapsed[0], "▾ 组", "▾ 工具", "隐藏 · fix", "topic"}, collapsed[2:]...)
 	if got := labels(); !slices.Equal(got, want) {
 		t.Fatal(got)
 	}
-	p.sideFilter = "fix"
-	p.filterCollapsed = map[string]bool{"dir:BRANCHES:组/工具": true}
+	p.sidebar = p.sidebar.WithFilter("fix")
+	p.sidebar = p.sidebar.WithFilterCollapsed(map[string]bool{"dir:BRANCHES:组/工具": true})
 	if got := labels(); !slices.Equal(got, []string{"▾ BRANCHES  1", "▾ 组", "▸ 工具"}) {
 		t.Fatal(got)
 	}
-	p.sideFilter = ""
+	p.sidebar = p.sidebar.WithFilter("")
 	if got := labels(); !slices.Equal(got, want) {
 		t.Fatal("filter changed unfiltered expansion", got)
 	}
@@ -55,8 +55,8 @@ func TestSidebarNestedGroupsKeepLabelsAndOrder(t *testing.T) {
 func TestSidebarDuplicateReferenceAndSiblingOrder(t *testing.T) {
 	a, s := sidebarScaleFixture(1)
 	p := s.current()
-	p.collapsed = map[string]bool{}
-	p.sideSort = "最近提交"
+	p.sidebar = p.sidebar.WithCollapsed(map[string]bool{})
+	p.sidebar = p.sidebar.WithSort("最近提交")
 	s.refs = []gitread.Ref{
 		{Kind: "branch", Name: "refs/heads/topic/nested", Time: 40},
 		{Kind: "branch", Name: "refs/heads/z", Time: 30},
@@ -77,9 +77,9 @@ func TestSidebarDuplicateReferenceAndSiblingOrder(t *testing.T) {
 func sidebarRebuildFixture(shape string) (*App, *session) {
 	a, s := sidebarScaleFixture(1)
 	p := s.current()
-	p.collapsed = map[string]bool{"REMOTE / origin": false}
+	p.sidebar = p.sidebar.WithCollapsed(map[string]bool{"REMOTE / origin": false})
 	if shape == "closed" {
-		p.collapsed = nil
+		p.sidebar = p.sidebar.WithCollapsed(nil)
 	}
 	if shape == "flat" || shape == "closed" {
 		return a, s
@@ -92,7 +92,7 @@ func sidebarRebuildFixture(shape string) (*App, *session) {
 		return a, s
 	}
 	if shape == "dirs" {
-		p.sideSort = "文件夹优先 · 名称"
+		p.sidebar = p.sidebar.WithSort("文件夹优先 · 名称")
 	}
 	s.refs = nil
 	for i := range 4000 {
@@ -105,7 +105,7 @@ func sidebarRebuildFixture(shape string) (*App, *session) {
 		}
 		s.refs = append(s.refs, gitread.Ref{Name: name, Kind: "branch"})
 		if shape == "folded" {
-			p.collapsed["dir:BRANCHES:"+fmt.Sprintf("team-%d", i%80)] = true
+			p.sidebar = p.sidebar.WithClosed("dir:BRANCHES:"+fmt.Sprintf("team-%d", i%80), true)
 		}
 	}
 	return a, s

@@ -1,9 +1,9 @@
 package app
 
 func sidebarMode(s *session) string {
-	switch s.current().sideMode {
+	switch s.current().sidebar.Mode() {
 	case "仅引用", "选定引用", "隐藏的":
-		return s.current().sideMode
+		return s.current().sidebar.Mode()
 	default:
 		return "全部"
 	}

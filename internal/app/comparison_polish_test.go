@@ -20,7 +20,7 @@ func TestComparisonPolishWorktreeSuffixes(t *testing.T) {
 	a, p, _ := readingFixture(t)
 	s := a.current()
 	s.worktrees = trees
-	p.sideFilter = "client-b"
+	p.sidebar = p.sidebar.WithFilter("client-b")
 	found := 0
 	for _, row := range a.buildSidebarRows(s, nil) {
 		if row.Kind == "worktree" {

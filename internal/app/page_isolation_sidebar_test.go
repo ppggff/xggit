@@ -12,8 +12,8 @@ func TestPageIsolationSidebarBackgroundQueryAndDurableState(t *testing.T) {
 	s := a.current()
 	other := newPage(p.repo, "other", "history")
 	s.pages.Append(other)
-	p.sideFilter = "foreground draft"
-	p.collapsed = map[string]bool{"BRANCHES": true}
+	p.sidebar = p.sidebar.WithFilter("foreground draft")
+	p.sidebar = p.sidebar.WithCollapsed(map[string]bool{"BRANCHES": true})
 	before := capturePageSidebar(p)
 	preferenceRun(t, a, "sidebar.configure", uiCommandArgs{Page: other.id, Query: uiText("background draft"), Sort: "folders-recent", Mode: "hidden"})
 	if s.current() != p || !reflect.DeepEqual(before, capturePageSidebar(p)) {
@@ -23,17 +23,17 @@ func TestPageIsolationSidebarBackgroundQueryAndDurableState(t *testing.T) {
 	if state.Repositories[0].Pages[0].Sidebar.Filter != "foreground draft" || state.Repositories[0].Pages[1].Sidebar.Filter != "background draft" {
 		t.Fatal("query used current sidebar for both pages")
 	}
-	other.collapsed = map[string]bool{"TAGS": true}
-	other.filterCollapsed = map[string]bool{"filtered": true}
-	other.sideCursorKey = "retained cursor"
+	other.sidebar = other.sidebar.WithCollapsed(map[string]bool{"TAGS": true})
+	other.sidebar = other.sidebar.WithFilterCollapsed(map[string]bool{"filtered": true})
+	other.sidebar = other.sidebar.WithCursor("retained cursor")
 	saved := decodeAppSavedPage(encodeAppSavedPage(capturePage(other)))
 	restored := newPage(p.repo, "restored", "history")
 	applyPageInputs(restored, saved)
 	if !reflect.DeepEqual(capturePageSidebar(other), capturePageSidebar(restored)) {
 		t.Fatal("sidebar durable roundtrip lost page state")
 	}
-	restored.collapsed["TAGS"] = false
-	if !other.collapsed["TAGS"] || !saved.Sidebar.Collapsed["TAGS"] {
+	restored.sidebar = restored.sidebar.WithClosed("TAGS", false)
+	if !other.sidebar.Collapsed()["TAGS"] || !saved.Sidebar.Collapsed["TAGS"] {
 		t.Fatal("restored sidebar aliases live or saved maps")
 	}
 	s.pages.SelectAt(1)

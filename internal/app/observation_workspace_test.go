@@ -87,12 +87,12 @@ func TestSidebarPreferenceGroupsIncludeSavedAndLimitDisplayedOrders(t *testing.T
 	a := multiRepositoryObservationFixture()
 	s := a.current()
 	p := s.current()
-	p.groupSort = map[string]sidebarOrder{
+	p.sidebar = p.sidebar.WithOrders(map[string]sidebarOrder{
 		"REMOTE / archived":   {Order: "最近提交"},
 		"REMOTE / upstream-1": {Order: "名称"},
 		"TAGS":                {Order: "最近更新"},
 		"ignored":             {},
-	}
+	})
 	v := sidebarPreferencesState(s)
 	if v.GroupCount != 19 || len(v.Groups) != 19 || v.GroupsOmitted != 0 {
 		t.Fatal(v.GroupCount, len(v.Groups))
@@ -110,7 +110,7 @@ func TestSidebarPreferenceGroupsIncludeSavedAndLimitDisplayedOrders(t *testing.T
 		t.Fatal(override)
 	}
 	for i := range 200 {
-		p.groupSort[fmt.Sprintf("REMOTE / extra-%03d", i)] = sidebarOrder{Order: "名称"}
+		p.sidebar = p.sidebar.WithOrder(fmt.Sprintf("REMOTE / extra-%03d", i), sidebarOrder{Order: "名称"})
 	}
 	v = sidebarPreferencesState(s)
 	if v.GroupCount != 219 || len(v.Groups) != 128 || v.GroupsOmitted != 91 {

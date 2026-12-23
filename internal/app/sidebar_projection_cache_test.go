@@ -17,10 +17,10 @@ func TestSidebarOrderSharesOnlyMatchingSnapshots(t *testing.T) {
 	src := slices.Clone(s.refs)
 	a.cachedSidebarRows(s, nil)
 	for _, p := range []*page{second, third, fourth} {
-		p.sideFilter = "a"
+		p.sidebar = p.sidebar.WithFilter("a")
 	}
-	third.sideSort = "最近提交"
-	fourth.groupSort = map[string]sidebarOrder{"BRANCHES": {Order: "名称", StarredFirst: true}}
+	third.sidebar = third.sidebar.WithSort("最近提交")
+	fourth.sidebar = fourth.sidebar.WithOrders(map[string]sidebarOrder{"BRANCHES": {Order: "名称", StarredFirst: true}})
 	key := s.repo.Identity()
 	favorite := Bookmark{Kind: "branch", Target: "refs/heads/dev-0399"}
 	a.prefs.Stars[key] = []Bookmark{favorite}
@@ -54,8 +54,8 @@ func TestSidebarOrderSharesOnlyMatchingSnapshots(t *testing.T) {
 func TestSidebarSelectedModeInvalidatesOnScopeChange(t *testing.T) {
 	a, s := sidebarScaleFixture(1)
 	p := s.current()
-	p.sideMode = "选定引用"
-	p.collapsed = map[string]bool{"REMOTE / origin": false}
+	p.sidebar = p.sidebar.WithMode("选定引用")
+	p.sidebar = p.sidebar.WithCollapsed(map[string]bool{"REMOTE / origin": false})
 	p.referenceMode = "all"
 	count := func() int {
 		n := 0
@@ -89,7 +89,7 @@ func TestSidebarSelectedModeInvalidatesOnScopeChange(t *testing.T) {
 	}
 
 	// This dependency is confined to the selected-only view.
-	p.sideMode = "全部"
+	p.sidebar = p.sidebar.WithMode("全部")
 	all := a.sidebarProjectionToken(s)
 	p.referenceMode = "all"
 	if a.sidebarProjectionToken(s) != all {
@@ -131,8 +131,8 @@ func TestSidebarSelectedModeFollowsHistoryScope(t *testing.T) {
 // against the repository without merging page-owned views or command identities.
 func TestSidebarObservationRechecksLiveReferences(t *testing.T) {
 	a, s := sidebarScaleFixture(3)
-	s.pages.At(1).sideFilter = "topic"
-	s.pages.At(2).groupSort = map[string]sidebarOrder{"REMOTE / saved": {Order: "名称"}}
+	s.pages.At(1).sidebar = s.pages.At(1).sidebar.WithFilter("topic")
+	s.pages.At(2).sidebar = s.pages.At(2).sidebar.WithOrders(map[string]sidebarOrder{"REMOTE / saved": {Order: "名称"}})
 	s.worktrees = []gitread.Worktree{{Path: "/tree", Head: s.repo.Head, Branch: "refs/heads/one"}}
 	prior := a.UIState()
 	assertChange := func() {
@@ -166,7 +166,7 @@ func TestSidebarObservationRechecksLiveReferences(t *testing.T) {
 	s.worktrees[0].Bare = true
 	assertChange()
 	before := prior.Repositories[0].Pages[0].Sidebar.Token
-	s.pages.At(1).sideFilter = "another"
+	s.pages.At(1).sidebar = s.pages.At(1).sidebar.WithFilter("another")
 	got := a.UIState()
 	if got.Repositories[0].Pages[0].Sidebar.Token != before || got.Repositories[0].Pages[1].Sidebar.Token == prior.Repositories[0].Pages[1].Sidebar.Token {
 		t.Fatal("filter changes crossed page boundaries")
@@ -199,9 +199,9 @@ func TestSidebarRowKeyExactFieldsAndEffectiveCursor(t *testing.T) {
 func TestSidebarClosedGroupsCountMatchesWithoutInstallingDefaults(t *testing.T) {
 	a, s := sidebarScaleFixture(1)
 	p := s.current()
-	p.collapsed = nil
-	p.filterCollapsed = map[string]bool{"最近": true, "TAGS": true, "REMOTE / origin": true, "BRANCHES": true}
-	p.sideFilter = "Dev"
+	p.sidebar = p.sidebar.WithCollapsed(nil)
+	p.sidebar = p.sidebar.WithFilterCollapsed(map[string]bool{"最近": true, "TAGS": true, "REMOTE / origin": true, "BRANCHES": true})
+	p.sidebar = p.sidebar.WithFilter("Dev")
 	for i := range 16 {
 		a.prefs.Recent[s.repo.Identity()] = append(a.prefs.Recent[s.repo.Identity()], Bookmark{Label: fmt.Sprintf("DeV%d", i), Kind: "branch", Target: fmt.Sprint(i)})
 	}
@@ -213,8 +213,8 @@ func TestSidebarClosedGroupsCountMatchesWithoutInstallingDefaults(t *testing.T) 
 		}
 		headers = append(headers, r.Label)
 	}
-	if !slices.Equal(headers, []string{"▸ 最近  8", "▸ BRANCHES  400", "▸ REMOTE / origin  400"}) || p.collapsed != nil || !view.closed("BRANCHES") {
-		t.Fatal(headers, p.collapsed, view)
+	if !slices.Equal(headers, []string{"▸ 最近  8", "▸ BRANCHES  400", "▸ REMOTE / origin  400"}) || p.sidebar.Collapsed() != nil || !view.closed("BRANCHES") {
+		t.Fatal(headers, p.sidebar.Collapsed(), view)
 	}
 	rows[0].Label = "mutated"
 	view.filterCollapsed["BRANCHES"] = false
@@ -222,14 +222,14 @@ func TestSidebarClosedGroupsCountMatchesWithoutInstallingDefaults(t *testing.T) 
 	if next[0].Label == "mutated" || !fresh.closed("BRANCHES") {
 		t.Fatal("public rows share writable data")
 	}
-	p.sideFilter = "missing-xyz"
+	p.sidebar = p.sidebar.WithFilter("missing-xyz")
 	none, empty := a.sidebarRowsSnapshot(s)
-	if len(none) != 0 || p.collapsed != nil || !empty.collapsed["REMOTE / origin"] {
+	if len(none) != 0 || p.sidebar.Collapsed() != nil || !empty.collapsed["REMOTE / origin"] {
 		t.Fatal("empty group or detached default changed", none, empty)
 	}
-	p.sideFilter = ""
-	p.collapsed = map[string]bool{"BRANCHES": false, "TAGS": false, "REMOTE / origin": false}
-	p.sideMode = "仅引用"
+	p.sidebar = p.sidebar.WithFilter("")
+	p.sidebar = p.sidebar.WithCollapsed(map[string]bool{"BRANCHES": false, "TAGS": false, "REMOTE / origin": false})
+	p.sidebar = p.sidebar.WithMode("仅引用")
 	p.scopeRefs = map[string]bool{s.refs[0].Name: true}
 	p.hidden = map[string]bool{s.refs[0].Name: true}
 	p.included = map[string]bool{s.refs[0].Name: true}

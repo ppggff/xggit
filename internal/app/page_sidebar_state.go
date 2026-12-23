@@ -1,9 +1,10 @@
 package app
 
+import "xggit/internal/feature/sidebar"
+
 import "xggit/internal/stdwidgets"
 
 import (
-	"maps"
 	"reflect"
 
 	"xggit/internal/workspacenav"
@@ -12,21 +13,18 @@ import (
 // Only durable view values belong in a page snapshot. Tasks and projections are
 // owned by the live page and are reconstructed, never serialized.
 type savedSidebar struct {
-	Filter, Sort, Mode, Cursor string
-	Collapsed, FilterCollapsed map[string]bool
-	GroupSort                  map[string]sidebarOrder
-	Position                   stdwidgets.ListPosition
+	sidebar.Saved
+	Position stdwidgets.ListPosition
 }
 
 func capturePageSidebar(p *page) *savedSidebar {
-	return &savedSidebar{Filter: p.sideFilter, Sort: p.sideSort, Mode: p.sideMode, Cursor: p.sideCursorKey, Collapsed: maps.Clone(p.collapsed), FilterCollapsed: maps.Clone(p.filterCollapsed), GroupSort: maps.Clone(p.groupSort), Position: p.sidePosition}
+	return &savedSidebar{p.sidebar.Save(), p.sidePosition}
 }
 func restorePageSidebar(p *page, v *savedSidebar) {
 	if v == nil {
 		return
 	}
-	p.sideFilter, p.sideSort, p.sideMode, p.sideCursorKey = v.Filter, v.Sort, v.Mode, v.Cursor
-	p.collapsed, p.filterCollapsed, p.groupSort = maps.Clone(v.Collapsed), maps.Clone(v.FilterCollapsed), maps.Clone(v.GroupSort)
+	p.sidebar = sidebar.Restore(v.Saved)
 	p.sidePosition = v.Position
 	p.sideReadingVersion++
 }
@@ -66,10 +64,10 @@ func (a *App) pageSidebarState(s *session, p *page, refs *navigationReferences) 
 	view := sidebarContext(s, p)
 	projection := a.cachedSidebarRows(&view, refs)
 	return &UIPageSidebarState{
-		Token: a.sidebarPageTokenForRows(s, p, projection.key), Filter: p.sideFilter,
+		Token: a.sidebarPageTokenForRows(s, p, projection.key), Filter: p.sidebar.Filter(),
 		Preferences: sidebarPreferencesForRemotes(&view, refs.remoteGroups),
-		Collapsed:   mapKeys(p.collapsed), FilteredCollapsed: mapKeys(p.filterCollapsed),
-		RequestedCursor: p.sideCursorKey, Cursor: sidebarEffectiveCursor(projection.rows, p.sideCursorKey),
+		Collapsed:   mapKeys(p.sidebar.Collapsed()), FilteredCollapsed: mapKeys(p.sidebar.FilterCollapsed()),
+		RequestedCursor: p.sidebar.Cursor(), Cursor: sidebarEffectiveCursor(projection.rows, p.sidebar.Cursor()),
 	}
 }
 

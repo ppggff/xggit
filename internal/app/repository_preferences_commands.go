@@ -190,17 +190,17 @@ func sidebarOrderID(order string) string {
 	return ""
 }
 func sidebarSummary(s *session, group string) *commandKernelSidebar {
-	v := &commandKernelSidebar{Sort: sidebarSortID(s.current().sideSort), Order: sidebarBaseOrder(s.current().sideSort), FoldersFirst: sidebarFoldersFirst(s.current().sideSort), Mode: sidebarModeID(s), FilterBytes: len(s.current().sideFilter), FilterKey: preferenceKey(s.current().sideFilter), Group: sidebarGroupID(group)}
+	v := &commandKernelSidebar{Sort: sidebarSortID(s.current().sidebar.Sort()), Order: sidebarBaseOrder(s.current().sidebar.Sort()), FoldersFirst: sidebarFoldersFirst(s.current().sidebar.Sort()), Mode: sidebarModeID(s), FilterBytes: len(s.current().sidebar.Filter()), FilterKey: preferenceKey(s.current().sidebar.Filter()), Group: sidebarGroupID(group)}
 	if group != "" {
 		o := groupOrder(s, group)
-		_, v.Override = s.current().groupSort[group]
+		_, v.Override = s.current().sidebar.Order(group)
 		v.Order, v.FoldersFirst, v.StarredFirst = sidebarOrderID(o.Order), o.FoldersFirst, o.StarredFirst
 	}
 	v.Key = preferenceKey(struct {
 		Filter, Sort, Mode string
 		Groups             map[string]sidebarOrder
 		Filtered           map[string]bool
-	}{s.current().sideFilter, normalizedSidebarSort(s.current().sideSort), sidebarMode(s), s.current().groupSort, s.current().filterCollapsed})
+	}{s.current().sidebar.Filter(), normalizedSidebarSort(s.current().sidebar.Sort()), sidebarMode(s), s.current().sidebar.Orders(), s.current().sidebar.FilterCollapsed()})
 	return v
 }
 
@@ -288,17 +288,12 @@ func (a *App) repositoryPreferencePlan(v *repositoryPreferenceIntent) (*reposito
 			p.favoriteOrder = order
 			p.before.Sidebar = sidebarSummary(s, "收藏")
 			model := &session{pages: workspacenav.Of(newPage(nil, "history", "history"))}
-			model.current().sideSort = s.current().sideSort
-			model.current().sideMode = s.current().sideMode
-			model.current().sideFilter = s.current().sideFilter
-			model.current().groupSort = maps.Clone(s.current().groupSort)
-			model.current().filterCollapsed = s.current().filterCollapsed
-			if model.current().groupSort == nil {
-				model.current().groupSort = map[string]sidebarOrder{}
-			}
-			model.current().groupSort["收藏"] = *order
+			model.current().sidebar = s.current().sidebar.WithOrder("收藏", *order)
 			p.after.Sidebar = sidebarSummary(model, "收藏")
-			p.swap = func() { a.prefs.Stars = stored.Stars; s.current().groupSort = model.current().groupSort }
+			p.swap = func() {
+				a.prefs.Stars = stored.Stars
+				s.current().sidebar = s.current().sidebar.WithOrders(model.current().sidebar.Orders())
+			}
 		} else {
 			p.swap = func() { a.prefs.Stars = stored.Stars }
 		}
@@ -337,11 +332,7 @@ func (a *App) repositoryPreferencePlan(v *repositoryPreferenceIntent) (*reposito
 			return fail()
 		}
 		model := &session{pages: workspacenav.Of(newPage(nil, "history", "history"))}
-		model.current().sideFilter = s.current().sideFilter
-		model.current().sideSort = s.current().sideSort
-		model.current().sideMode = s.current().sideMode
-		model.current().groupSort = maps.Clone(s.current().groupSort)
-		model.current().filterCollapsed = s.current().filterCollapsed
+		model.current().sidebar = s.current().sidebar
 		group := sidebarGroupName(args.Group)
 		if args.Group != "" {
 			if group == "" || args.Query != nil || args.Mode != "" {
@@ -351,11 +342,8 @@ func (a *App) repositoryPreferencePlan(v *repositoryPreferenceIntent) (*reposito
 				if args.Sort != "" || args.FoldersFirst != nil || args.StarredFirst != nil {
 					return fail()
 				}
-				delete(model.current().groupSort, group)
+				model.current().sidebar = model.current().sidebar.WithoutOrder(group)
 			} else {
-				if model.current().groupSort == nil {
-					model.current().groupSort = map[string]sidebarOrder{}
-				}
 				if args.Sort == "" && args.FoldersFirst == nil && args.StarredFirst == nil {
 					return fail()
 				}
@@ -385,16 +373,16 @@ func (a *App) repositoryPreferencePlan(v *repositoryPreferenceIntent) (*reposito
 					}
 					o.StarredFirst = *args.StarredFirst
 				}
-				model.current().groupSort[group] = o
+				model.current().sidebar = model.current().sidebar.WithOrder(group, o)
 			}
 		} else {
 			if args.Reset != nil || args.StarredFirst != nil {
 				return fail()
 			}
 			if args.Query != nil {
-				model.current().sideFilter = *args.Query
-				if model.current().sideFilter != s.current().sideFilter {
-					model.current().filterCollapsed = nil
+				model.current().sidebar = model.current().sidebar.WithFilter(*args.Query)
+				if model.current().sidebar.Filter() != s.current().sidebar.Filter() {
+					model.current().sidebar = model.current().sidebar.WithFilterCollapsed(nil)
 				}
 			}
 			if args.Mode != "" {
@@ -402,21 +390,20 @@ func (a *App) repositoryPreferencePlan(v *repositoryPreferenceIntent) (*reposito
 				if mode == "" {
 					return fail()
 				}
-				model.current().sideMode = mode
+				model.current().sidebar = model.current().sidebar.WithMode(mode)
 			}
 			if args.Sort != "" || args.FoldersFirst != nil {
-				order, ok := updatedSidebarSort(s.current().sideSort, args.Sort, args.FoldersFirst)
+				order, ok := updatedSidebarSort(s.current().sidebar.Sort(), args.Sort, args.FoldersFirst)
 				if !ok {
 					return fail()
 				}
-				model.current().sideSort = order
+				model.current().sidebar = model.current().sidebar.WithSort(order)
 			}
 		}
 		p.before.Sidebar, p.after.Sidebar = sidebarSummary(s, group), sidebarSummary(model, group)
 		p.kind, p.changed = "sidebar.preferences.applied", p.before.Sidebar.Key != p.after.Sidebar.Key
 		p.swap = func() {
-			s.current().sideFilter, s.current().sideSort, s.current().sideMode = model.current().sideFilter, model.current().sideSort, model.current().sideMode
-			s.current().groupSort, s.current().filterCollapsed = model.current().groupSort, model.current().filterCollapsed
+			s.current().sidebar = model.current().sidebar.WithCursor(s.current().sidebar.Cursor()).WithCollapsed(s.current().sidebar.Collapsed())
 		}
 	default:
 		return fail()

@@ -16,7 +16,7 @@ func TestSidebarBulkCollapseIncludesNestedFoldersAndWorksDuringFilter(t *testing
 	s.current().hidden = map[string]bool{}
 	s.refs = append(s.refs, gitread.Ref{Name: "refs/heads/topic/nested/one", Kind: "branch"})
 	for _, filter := range []string{"", "one"} {
-		s.current().sideFilter = filter
+		s.current().sidebar = s.current().sidebar.WithFilter(filter)
 		sidebarRun(t, a, "tree.expand", uiCommandArgs{Tree: "sidebar", Expanded: uiBool(true)})
 		rows := a.sideRows(s)
 		nested := false

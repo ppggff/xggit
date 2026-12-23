@@ -1,5 +1,7 @@
 package app
 
+import "xggit/internal/feature/sidebar"
+
 import (
 	"maps"
 	"path/filepath"
@@ -10,10 +12,7 @@ import (
 	"xggit/internal/gitread"
 )
 
-type sidebarOrder struct {
-	Order                      string
-	FoldersFirst, StarredFirst bool
-}
+type sidebarOrder = sidebar.Order
 type bookmarkKey struct{ Kind, Target, Path string }
 
 func bookmarkIdentity(b Bookmark) bookmarkKey { return bookmarkKey{b.Kind, b.Target, b.Path} }
@@ -52,7 +51,7 @@ func groupOrders(group string) []string {
 	return nil
 }
 func groupOrder(s *session, group string) sidebarOrder {
-	if v, ok := s.current().groupSort[group]; ok && slices.Contains(groupOrders(group), v.Order) {
+	if v, ok := s.current().sidebar.Order(group); ok && slices.Contains(groupOrders(group), v.Order) {
 		return v
 	}
 	switch group {
@@ -66,22 +65,19 @@ func groupOrder(s *session, group string) sidebarOrder {
 		return sidebarOrder{Order: "路径"}
 	}
 	order := "名称"
-	if sidebarSortRecent(s.current().sideSort) {
+	if sidebarSortRecent(s.current().sidebar.Sort()) {
 		order = "最近提交"
 		if group == "TAGS" {
 			order = "最近更新"
 		}
 	}
-	return sidebarOrder{Order: order, FoldersFirst: sidebarFoldersFirst(s.current().sideSort)}
+	return sidebarOrder{Order: order, FoldersFirst: sidebarFoldersFirst(s.current().sidebar.Sort())}
 }
 func (a *App) saveGroupOrder(s *session, group string, value *sidebarOrder) {
-	if s.current().groupSort == nil {
-		s.current().groupSort = map[string]sidebarOrder{}
-	}
 	if value == nil {
-		delete(s.current().groupSort, group)
+		s.current().sidebar = s.current().sidebar.WithoutOrder(group)
 	} else {
-		s.current().groupSort[group] = *value
+		s.current().sidebar = s.current().sidebar.WithOrder(group, *value)
 	}
 	a.captureSessions()
 	a.save()
@@ -299,7 +295,7 @@ func starPosition(xs []Bookmark, b Bookmark) int {
 func visibleStarIndices(s *session, xs []Bookmark) []int {
 	var out []int
 	for i, b := range xs {
-		if sidebarAllows(s, b.Kind, b.Target) && (s.current().sideFilter == "" || strings.Contains(strings.ToLower("★ "+b.Label), strings.ToLower(s.current().sideFilter))) {
+		if sidebarAllows(s, b.Kind, b.Target) && (s.current().sidebar.Filter() == "" || strings.Contains(strings.ToLower("★ "+b.Label), strings.ToLower(s.current().sidebar.Filter()))) {
 			out = append(out, i)
 		}
 	}

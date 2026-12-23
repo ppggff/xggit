@@ -80,7 +80,7 @@ func (a *App) sidebarProjection(c *ui.Context, owner *session) navigationFrame {
 	if !f.page.dynamicReferences() {
 		scopeLabel = localize(c.Locale(), "本页：") + scope
 	}
-	v := navigationview.Sidebar{NoRowHover: a.prefs.noListHover("sidebar"), Scene: f.scene, Token: f.token, RepositoryLabel: filepath.Base(f.page.repo.Path) + " · " + refLabel(f.page.repo.Branch), RepositoryTip: f.page.repo.Path + "\n" + f.page.repo.Head, Filter: owner.current().sideFilter, FilterKey: pageFocusKey(owner.current(), "sidebar"), Sort: sidebarBaseOrder(f.page.sideSort), FoldersFirst: sidebarFoldersFirst(f.page.sideSort), Mode: map[string]string{"全部": "all", "仅引用": "references", "选定引用": "selected", "隐藏的": "hidden"}[sidebarMode(owner)], ScopeLabel: scopeLabel, ScopeTip: scope + "\n" + explanation, Cursor: -1, AllClosed: sidebarAllCollapsed(rows, view), Reading: navigationview.Reading{Position: owner.current().sidePosition, Version: owner.current().sideReadingVersion}}
+	v := navigationview.Sidebar{NoRowHover: a.prefs.noListHover("sidebar"), Scene: f.scene, Token: f.token, RepositoryLabel: filepath.Base(f.page.repo.Path) + " · " + refLabel(f.page.repo.Branch), RepositoryTip: f.page.repo.Path + "\n" + f.page.repo.Head, Filter: owner.current().sidebar.Filter(), FilterKey: pageFocusKey(owner.current(), "sidebar"), Sort: sidebarBaseOrder(f.page.sidebar.Sort()), FoldersFirst: sidebarFoldersFirst(f.page.sidebar.Sort()), Mode: map[string]string{"全部": "all", "仅引用": "references", "选定引用": "selected", "隐藏的": "hidden"}[sidebarMode(owner)], ScopeLabel: scopeLabel, ScopeTip: scope + "\n" + explanation, Cursor: -1, AllClosed: sidebarAllCollapsed(rows, view), Reading: navigationview.Reading{Position: owner.current().sidePosition, Version: owner.current().sideReadingVersion}}
 	v.Font, v.FontSize = a.prefs.regionFont("sidebar", "", 0)
 	v.FilterLifetime = a.textLifetime(v.FilterKey)
 	v.RevealSerial, v.RevealIndex = owner.current().sideRevealSerial, owner.current().sideRevealIndex
@@ -101,7 +101,7 @@ func (a *App) sidebarProjection(c *ui.Context, owner *session) navigationFrame {
 	}
 	// The keyboard follows the first matching key. As in the original
 	// row loop, the visual outline follows the last one for duplicate keys.
-	if requested := f.page.sideCursorKey; requested != "" && len(rows) > 0 {
+	if requested := f.page.sidebar.Cursor(); requested != "" && len(rows) > 0 {
 		v.Cursor, v.CursorIsFallback = 0, true
 		for i := len(rows) - 1; i >= 0; i-- {
 			if sidebarKeyMatches(rows[i], requested) {
@@ -142,7 +142,7 @@ func (a *App) sidebarProjection(c *ui.Context, owner *session) navigationFrame {
 			value.LabelFocus = snapshot.labelFocus[i]
 		}
 		if row.Header {
-			if order, ok := owner.current().groupSort[row.Target]; ok {
+			if order, ok := owner.current().sidebar.Order(row.Target); ok {
 				value.CustomOrder = slices.Contains(groupOrders(row.Target), order.Order)
 			}
 		}

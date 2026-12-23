@@ -335,8 +335,8 @@ func (a *App) commandFormDefaults(id string) map[string]string {
 	if id == "sidebar.configure" {
 		p.values["group"], p.values["reset"] = "", "false"
 		if s := a.current(); s != nil {
-			p.values["sort"], p.values["mode"], p.values["query"] = sidebarBaseOrder(s.current().sideSort), sidebarModeID(s), s.current().sideFilter
-			p.values["foldersFirst"] = strconv.FormatBool(sidebarFoldersFirst(s.current().sideSort))
+			p.values["sort"], p.values["mode"], p.values["query"] = sidebarBaseOrder(s.current().sidebar.Sort()), sidebarModeID(s), s.current().sidebar.Filter()
+			p.values["foldersFirst"] = strconv.FormatBool(sidebarFoldersFirst(s.current().sidebar.Sort()))
 		}
 	}
 	a.diagnosticPanelValues(id, p)

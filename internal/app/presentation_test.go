@@ -20,7 +20,7 @@ func TestSidebarColumnsAndHoverActions(t *testing.T) {
 	if s.current() == nil {
 		s.pages = workspacenav.Of(newPage(s.repo, "history", "history"))
 	}
-	s.current().collapsed = map[string]bool{}
+	s.current().sidebar = s.current().sidebar.WithCollapsed(map[string]bool{})
 	if s.current() == nil {
 		s.pages = workspacenav.Of(newPage(s.repo, "history", "history"))
 	}
@@ -83,8 +83,8 @@ func TestRefsOnlyPreservesHistoryScope(t *testing.T) {
 		s.pages = workspacenav.Of(newPage(s.repo, "history", "history"))
 	}
 	s.current().scopeRefs = map[string]bool{"refs/heads/a": true}
-	s.current().sideMode = "仅引用"
-	s.current().collapsed = map[string]bool{}
+	s.current().sidebar = s.current().sidebar.WithMode("仅引用")
+	s.current().sidebar = s.current().sidebar.WithCollapsed(map[string]bool{})
 	if s.current() == nil {
 		s.pages = workspacenav.Of(newPage(s.repo, "history", "history"))
 	}
@@ -158,7 +158,7 @@ func TestSidebarActionsStayOutsideScrollTrack(t *testing.T) {
 	if s.current() == nil {
 		s.pages = workspacenav.Of(newPage(s.repo, "history", "history"))
 	}
-	s.current().collapsed = map[string]bool{}
+	s.current().sidebar = s.current().sidebar.WithCollapsed(map[string]bool{})
 	for i := 0; i < 100; i++ {
 		s.refs = append(s.refs, gitread.Ref{Name: fmt.Sprintf("refs/heads/branch-%03d", i), Kind: "branch"})
 	}
@@ -204,7 +204,7 @@ func TestMouseActionFocusDoesNotPinSidebarButtons(t *testing.T) {
 	if s.current() == nil {
 		s.pages = workspacenav.Of(newPage(s.repo, "history", "history"))
 	}
-	s.current().collapsed = map[string]bool{}
+	s.current().sidebar = s.current().sidebar.WithCollapsed(map[string]bool{})
 	a.sessions = workspacenav.Of(s)
 	tt := ui.NewTester(func(c *ui.Context) { a.sidebar(c, s) }, 300, 400)
 	r, _ := tt.Find("a")
@@ -241,7 +241,7 @@ func TestSidebarDisplayModesAndLegacyRestore(t *testing.T) {
 		{"仅引用", "branch", "inside", true}, {"仅引用", "tag", "outside", false}, {"仅引用", "branch", "hidden", false},
 		{"隐藏的", "tag", "hidden", true}, {"隐藏的", "remote", "inside", false}, {"隐藏的", "working", "", false},
 	} {
-		s.current().sideMode = tc.mode
+		s.current().sidebar = s.current().sidebar.WithMode(tc.mode)
 		if got := sidebarAllows(s, tc.kind, tc.target); got != tc.want {
 			t.Fatal(tc, got)
 		}
@@ -252,7 +252,7 @@ func TestSidebarDisplayModesAndLegacyRestore(t *testing.T) {
 	if sidebarMode(s) != "仅引用" {
 		t.Fatal("legacy mode lost")
 	}
-	s.current().sideMode = "隐藏的"
+	s.current().sidebar = s.current().sidebar.WithMode("隐藏的")
 	a.sessions = workspacenav.Of(s)
 	a.captureSessions()
 	if a.prefs.OpenSessions[0].Pages[0].Sidebar.Mode != "隐藏的" || a.prefs.OpenSessions[0].RefsOnly {
@@ -273,7 +273,7 @@ func TestSidebarSelectionAndFavoriteStayInTheirColumns(t *testing.T) {
 		}
 		p := newPage(s.repo, "history", "history")
 		s.pages = workspacenav.Of(p)
-		p.collapsed = map[string]bool{"收藏": true}
+		p.sidebar = p.sidebar.WithCollapsed(map[string]bool{"收藏": true})
 		p.included = map[string]bool{"refs/heads/main": true}
 		p.referenceMode = "selected"
 		a.prefs.Stars[s.repo.Identity()] = []Bookmark{{Kind: "branch", Target: "refs/heads/main", Label: "main"}}

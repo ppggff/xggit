@@ -228,7 +228,7 @@ func TestPageCreationSidebarAndNestedCodeSearchKeepOneCommand(t *testing.T) {
 	}
 	count := len(a.commands.order)
 	r := readRun(t, a, wait, "sidebar.navigate", uiCommandArgs{Direction: "activate", Target: key})
-	if len(a.commands.order) != count+1 || s.current().kind != "working" || !reflect.DeepEqual(lifecycleFacts(r), []string{"sidebar.cursor.applied", "page.created"}) || p.sideCursorKey != key {
+	if len(a.commands.order) != count+1 || s.current().kind != "working" || !reflect.DeepEqual(lifecycleFacts(r), []string{"sidebar.cursor.applied", "page.created"}) || p.sidebar.Cursor() != key {
 		t.Fatal("sidebar nested or bypassed creation", r)
 	}
 	a.ExecuteUICommand(a.pageCommandRequest("page.activate", string(commandArguments(uiCommandArgs{Page: p.id}))))

@@ -203,7 +203,7 @@ func TestDerivedDisplayReadsRestartAfterRoundTrip(t *testing.T) {
 				maintain := a.maintainSidebarReferenceReads
 				switch kind {
 				case "references":
-					p.sideMode = "仅引用"
+					p.sidebar = p.sidebar.WithMode("仅引用")
 					refs, err := p.repo.Refs(t.Context())
 					if err != nil {
 						t.Fatal(err)

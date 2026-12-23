@@ -6,10 +6,7 @@ import (
 )
 
 func sidebarClosed(s *session, key string) bool {
-	if s.current().sideFilter != "" {
-		return s.current().filterCollapsed[key]
-	}
-	return s.current().collapsed[key]
+	return s.current().sidebar.Closed(key)
 }
 func collapseFileTree(p *page) {
 	p.captureFilesComponentPose()

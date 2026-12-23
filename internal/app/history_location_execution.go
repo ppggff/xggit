@@ -213,7 +213,7 @@ func (a *App) applyHistoryLocation(e *uiCommandExecution) error {
 		before, after := e.kernel.result.Target.clone(), e.kernel.result.Target.clone()
 		kind := "history.location.requested"
 		if v.sideKey != "" {
-			before.Reference = s.current().sideCursorKey
+			before.Reference = s.current().sidebar.Cursor()
 			after.Reference = v.sideKey
 			kind = "sidebar.cursor.applied"
 		} else {
@@ -226,7 +226,7 @@ func (a *App) applyHistoryLocation(e *uiCommandExecution) error {
 				for i, r := range rows {
 					if sidebarRowKey(r) == v.sideKey {
 						s.current().sideCursor = i
-						s.current().sideCursorKey = v.sideKey
+						s.current().sidebar = s.current().sidebar.WithCursor(v.sideKey)
 						break
 					}
 				}

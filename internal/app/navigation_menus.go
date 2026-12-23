@@ -94,7 +94,7 @@ func (a *App) navigationMenuToken(owner *session) string {
 	}
 	// Recent observations and keyboard cursor do not alter these menu intents.
 	// Applied scope, original target/ref, source and relevant preferences do.
-	return preferenceKey([]any{a.commandRun(), fmt.Sprintf("%p:%d", owner, owner.commandEpoch), owner.repo.Location(), current, primary, query, owner.navigationReferencesToken(), owner.current().sideFilter, owner.current().sideSort, owner.current().sideMode, owner.current().groupSort, owner.current().collapsed, owner.current().filterCollapsed, owner.current().included, owner.current().hidden, owner.current().scopeRefs, a.prefs.Stars[owner.repo.Identity()], executor, errorKey})
+	return preferenceKey([]any{a.commandRun(), fmt.Sprintf("%p:%d", owner, owner.commandEpoch), owner.repo.Location(), current, primary, query, owner.navigationReferencesToken(), owner.current().sidebar.Filter(), owner.current().sidebar.Sort(), owner.current().sidebar.Mode(), owner.current().sidebar.Orders(), owner.current().sidebar.Collapsed(), owner.current().sidebar.FilterCollapsed(), owner.current().included, owner.current().hidden, owner.current().scopeRefs, a.prefs.Stars[owner.repo.Identity()], executor, errorKey})
 }
 func (a *App) navigationMenuValid(plan *navigationMenuPlan) bool {
 	if plan == nil || a.closing || plan.owner == nil || plan.run != a.commandRun() || a.current() != plan.owner || plan.owner.commandEpoch != plan.epoch || plan.owner.current() != plan.page || plan.page != nil && plan.page.commandInstance != plan.pageInstance || plan.owner.pages.Len() == 0 || plan.owner.pages.At(0) != plan.primary || plan.primary.commandInstance != plan.primaryInstance {
@@ -217,7 +217,7 @@ func (a *App) navigationGroupSortMenu(plan *navigationMenuPlan, group string) []
 	if group == "STASHES" {
 		children = append(children, navigationview.MenuItem{Label: a.tr("保持 Git stash 顺序"), Disabled: true})
 	} else if choices := groupOrders(group); len(choices) > 0 {
-		configured, custom := s.current().groupSort[group]
+		configured, custom := s.current().sidebar.Order(group)
 		custom = custom && slices.Contains(choices, configured.Order)
 		label := "恢复默认顺序"
 		if refSortGroup(group) {

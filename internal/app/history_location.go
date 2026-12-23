@@ -70,7 +70,7 @@ func (a *App) resolveSidebarLocation(args uiCommandArgs) (*historyLocationIntent
 	s := a.current()
 	key := args.Target
 	if key == "" {
-		key = s.current().sideCursorKey
+		key = s.current().sidebar.Cursor()
 	}
 	rows, _ := a.sidebarRowsSnapshot(s)
 	for _, r := range rows {

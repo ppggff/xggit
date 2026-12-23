@@ -17,8 +17,8 @@ func TestScopeLabelsKeepNativeFilterValueAndIndependentDraft(t *testing.T) {
 	}
 	tt.Type("topic")
 	settleKeyboard(tt)
-	if s.current().sideFilter != "topic" {
-		t.Fatalf("label entered input: %q", s.current().sideFilter)
+	if s.current().sidebar.Filter() != "topic" {
+		t.Fatalf("label entered input: %q", s.current().sidebar.Filter())
 	}
 	if !reflect.DeepEqual(scope, referenceScopeValue(s.current().included, s.current().hidden)) || !reflect.DeepEqual(draft, captureInputs(p)) {
 		t.Fatal("name filter changed history scope or draft")

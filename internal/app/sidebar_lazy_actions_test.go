@@ -184,7 +184,7 @@ func TestSidebarLazyMenuRejectsOldNativeChoiceAfterContextChanges(t *testing.T) 
 		t.Run(change, func(t *testing.T) {
 			a := sidebarFixture(t)
 			s, p := a.current(), a.current().current()
-			p.collapsed = map[string]bool{}
+			p.sidebar = p.sidebar.WithCollapsed(map[string]bool{})
 			s.refs = s.refs[:1]
 			s.refs[0].Name = "refs/heads/menu-target"
 			label := refLabel(s.refs[0].Name)
@@ -238,7 +238,7 @@ func TestSidebarLazyMenuRejectsOldNativeChoiceAfterContextChanges(t *testing.T) 
 func TestSidebarLazyQuickActionUsesOriginalPageAndReference(t *testing.T) {
 	a, p, wait := readingFixture(t)
 	s := a.current()
-	p.collapsed = map[string]bool{"收藏": true}
+	p.sidebar = p.sidebar.WithCollapsed(map[string]bool{"收藏": true})
 	name := "lazy-scope"
 	cmd := exec.Command("git", "-C", p.repo.Path, "branch", name)
 	if out, err := cmd.CombinedOutput(); err != nil {
@@ -248,11 +248,11 @@ func TestSidebarLazyQuickActionUsesOriginalPageAndReference(t *testing.T) {
 	ensureUndoStorage(t, a)
 	for _, row := range a.sideRows(s) {
 		if row.Kind == "worktree" && row.Path == s.repo.Path {
-			p.sideCursorKey = sidebarRowKey(row)
+			p.sidebar = p.sidebar.WithCursor(sidebarRowKey(row))
 			break
 		}
 	}
-	selectedKey := p.sideCursorKey
+	selectedKey := p.sidebar.Cursor()
 	if selectedKey == "" {
 		t.Fatal("missing selected worktree")
 	}
@@ -297,7 +297,7 @@ func TestSidebarLazyQuickActionUsesOriginalPageAndReference(t *testing.T) {
 		}
 		tt.Move(315, 645)
 		tt.Frame()
-		if p.sideCursorKey != selectedKey || pixel("当前工作区") != outline {
+		if p.sidebar.Cursor() != selectedKey || pixel("当前工作区") != outline {
 			t.Fatal("quick action moved or removed the selected worktree outline", action.label)
 		}
 	}

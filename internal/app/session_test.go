@@ -17,7 +17,7 @@ func TestSessionQueryRoundTrip(t *testing.T) {
 	if s.current() == nil {
 		s.pages = workspacenav.Of(newPage(s.repo, "history", "history"))
 	}
-	s.current().sideSort = "名称"
+	s.current().sidebar = s.current().sidebar.WithSort("名称")
 	if s.current() == nil {
 		s.pages = workspacenav.Of(newPage(s.repo, "history", "history"))
 	}

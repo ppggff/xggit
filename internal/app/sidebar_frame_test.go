@@ -15,7 +15,7 @@ func TestSidebarFrameRowsRefreshAndRelease(t *testing.T) {
 	a.refreshTheme()
 	p := s.current()
 	p.id = "main"
-	p.collapsed = map[string]bool{"REMOTE / origin": false}
+	p.sidebar = p.sidebar.WithCollapsed(map[string]bool{"REMOTE / origin": false})
 	other := s.pages.At(1)
 	other.id = "other"
 	s.refs = s.refs[:20]
@@ -39,7 +39,7 @@ func TestSidebarFrameRowsRefreshAndRelease(t *testing.T) {
 	if key.scene == "" || len(v.Rows) < 20 {
 		t.Fatal("not mounted")
 	}
-	p.sideCursorKey = v.Rows[5].Key
+	p.sidebar = p.sidebar.WithCursor(v.Rows[5].Key)
 	p.sideReadingVersion++
 	p.sideRevealIndex = 5
 	p.sideRevealSerial++
@@ -47,26 +47,26 @@ func TestSidebarFrameRowsRefreshAndRelease(t *testing.T) {
 	if a.navigationSidebarRows.key != key || v.Token == token || v.Cursor != 5 || v.CursorIsFallback || v.Reading.Version != p.sideReadingVersion || v.RevealIndex != 5 {
 		t.Fatal("cursor or reading did not follow current frame")
 	}
-	p.sideCursorKey = "removed"
+	p.sidebar = p.sidebar.WithCursor("removed")
 	tt.Frame()
 	if v.Cursor != 0 || !v.CursorIsFallback {
 		t.Fatal("missing fallback")
 	}
-	p.sideCursorKey = ""
-	p.sideFilter = "dev-00"
+	p.sidebar = p.sidebar.WithCursor("")
+	p.sidebar = p.sidebar.WithFilter("dev-00")
 	tt.Frame()
-	p.sideFilter = ""
+	p.sidebar = p.sidebar.WithFilter("")
 	p.hidden = map[string]bool{s.refs[0].Name: true}
 	tt.Frame()
 	p.included = map[string]bool{s.refs[2].Name: true}
 	tt.Frame()
 	a.prefs.Stars[s.repo.Identity()] = []Bookmark{{Kind: "branch", Target: s.refs[2].Name, Label: "favorite"}}
 	tt.Frame()
-	p.groupSort = map[string]sidebarOrder{"BRANCHES": {Order: "名称", StarredFirst: true}}
+	p.sidebar = p.sidebar.WithOrders(map[string]sidebarOrder{"BRANCHES": {Order: "名称", StarredFirst: true}})
 	tt.Frame()
-	p.collapsed["BRANCHES"] = true
+	p.sidebar = p.sidebar.WithClosed("BRANCHES", true)
 	tt.Frame()
-	p.collapsed["BRANCHES"] = false
+	p.sidebar = p.sidebar.WithClosed("BRANCHES", false)
 	s.refs[2].Name = "refs/heads/changed"
 	tt.Frame()
 	// A page may be looking at another worktree. The live HEAD marker is
@@ -124,9 +124,9 @@ func BenchmarkSidebarChanges(b *testing.B) {
 					i++
 					switch mode {
 					case "cursor":
-						p.sideCursorKey = keys[i%len(keys)]
+						p.sidebar = p.sidebar.WithCursor(keys[i%len(keys)])
 					case "filter":
-						p.sideFilter = []string{"dev", "0"}[i%2]
+						p.sidebar = p.sidebar.WithFilter([]string{"dev", "0"}[i%2])
 					case "branch":
 						s.repo.Branch = []string{"dev-0001", "dev-0012"}[i%2]
 					case "install":
@@ -144,7 +144,7 @@ func BenchmarkSidebarChanges(b *testing.B) {
 func TestSidebarFrameDuplicateRowKeysKeepLastOutline(t *testing.T) {
 	a, s := sidebarScaleFixture(1)
 	p := s.current()
-	p.collapsed = map[string]bool{}
+	p.sidebar = p.sidebar.WithCollapsed(map[string]bool{})
 	b := Bookmark{Kind: "branch", Target: s.refs[0].Name, Label: "duplicate"}
 	a.prefs.Stars[s.repo.Identity()] = []Bookmark{b, b}
 	var v navigationview.Sidebar
@@ -158,7 +158,7 @@ func TestSidebarFrameDuplicateRowKeysKeepLastOutline(t *testing.T) {
 	if len(matches) != 2 {
 		t.Fatal("missing duplicate fixture", matches)
 	}
-	p.sideCursorKey = v.Rows[matches[0]].Key
+	p.sidebar = p.sidebar.WithCursor(v.Rows[matches[0]].Key)
 	tt.Frame()
 	if v.Cursor != matches[1] || v.CursorIsFallback {
 		t.Fatal("changed duplicate outline")

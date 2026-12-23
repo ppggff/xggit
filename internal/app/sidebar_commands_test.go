@@ -48,7 +48,7 @@ func TestSidebarProjectionIsDetachedAndQueriesDoNotInstallDefaults(t *testing.T)
 	a.sideRows(s)
 	a.sidebarProjectionToken(s)
 	state := a.UIState()
-	if s.current().collapsed != nil || s.current().filterCollapsed != nil || s.current().sideCursorKey != "" || state.Token != before || len(a.commands.order) != 0 || a.bindingFactory != nil {
+	if s.current().sidebar.Collapsed() != nil || s.current().sidebar.FilterCollapsed() != nil || s.current().sidebar.Cursor() != "" || state.Token != before || len(a.commands.order) != 0 || a.bindingFactory != nil {
 		t.Fatal("query installed defaults, shared state, commands or an executor")
 	}
 	if !slices.Contains(state.Repositories[0].SidebarCollapsed, "BRANCHES") || state.Repositories[0].SidebarToken == "" {
@@ -75,7 +75,7 @@ func TestSidebarFormalFactsAndSavedValuesUseOriginalRepository(t *testing.T) {
 		t.Fatal("stale sidebar projection admitted")
 	}
 	r = sidebarRun(t, a, "sidebar.navigate", uiCommandArgs{Direction: "next", ProjectionToken: token})
-	if len(presentationFacts(r, "sidebar.cursor.applied")) != 1 || s.current().sideCursor != 0 || s.current().sideCursorKey != sidebarRowKey(s.current().sidebarRows[0]) {
+	if len(presentationFacts(r, "sidebar.cursor.applied")) != 1 || s.current().sideCursor != 0 || s.current().sidebar.Cursor() != sidebarRowKey(s.current().sidebarRows[0]) {
 		t.Fatal("formal first cursor skipped or lacked actual fact")
 	}
 	raw, err := os.ReadFile(filepath.Join(workspacePath(), "session.json"))
@@ -86,7 +86,7 @@ func TestSidebarFormalFactsAndSavedValuesUseOriginalRepository(t *testing.T) {
 	if err = json.Unmarshal(raw, &saved); err != nil {
 		t.Fatal(err)
 	}
-	if len(saved.Sessions) != 1 || saved.Sessions[0].Pages[0].Sidebar.Cursor != s.current().sideCursorKey || !reflect.DeepEqual(saved.Sessions[0].Pages[0].Sidebar.Collapsed, s.current().collapsed) {
+	if len(saved.Sessions) != 1 || saved.Sessions[0].Pages[0].Sidebar.Cursor != s.current().sidebar.Cursor() || !reflect.DeepEqual(saved.Sessions[0].Pages[0].Sidebar.Collapsed, s.current().sidebar.Collapsed()) {
 		t.Fatal("saved state did not consume actual publication")
 	}
 	result, _ := a.UICommandResult(r.RequestID)
@@ -162,7 +162,7 @@ func TestSidebarIntentRejectsReplacedOwnersAndChangedProjection(t *testing.T) {
 				next.commandEpoch = historyCommandIdentity.Add(1)
 				a.sessions = workspacenav.Of(&next)
 			case "projection":
-				s.current().sideFilter = "newer unsubmitted sidebar filter"
+				s.current().sidebar = s.current().sidebar.WithFilter("newer unsubmitted sidebar filter")
 			case "store":
 				next := *a.resume
 				a.resume = &next
@@ -199,7 +199,7 @@ func TestSidebarUnknownLeafAndMissingAuthorityNeverFallBack(t *testing.T) {
 	}
 	a.resume.blocked = true
 	r = a.ExecuteUICommand(a.pageExportRequest("sidebar.navigate", uiCommandArgs{Direction: "next"}))
-	if r.Status != "rejected" || s.current().sideCursorKey != "" {
+	if r.Status != "rejected" || s.current().sidebar.Cursor() != "" {
 		t.Fatal("missing necessary state authority was ignored")
 	}
 }
@@ -208,17 +208,17 @@ func TestSidebarFrameDoesNotPublishCursorRemapDuringRendering(t *testing.T) {
 	a := sidebarFixture(t)
 	s := a.current()
 	s.current().hidden = map[string]bool{}
-	s.current().collapsed = map[string]bool{}
-	s.current().sideCursorKey = "removed-row"
+	s.current().sidebar = s.current().sidebar.WithCollapsed(map[string]bool{})
+	s.current().sidebar = s.current().sidebar.WithCursor("removed-row")
 	tt := ui.NewTester(func(c *ui.Context) { a.sidebar(c, s) }, 300, 700)
-	if s.current().sideCursorKey != "removed-row" || s.current().sideCursor != 0 {
-		t.Fatal("rendering wrote business selection instead of deriving cursor", s.current().sideCursorKey, s.current().sideCursor)
+	if s.current().sidebar.Cursor() != "removed-row" || s.current().sideCursor != 0 {
+		t.Fatal("rendering wrote business selection instead of deriving cursor", s.current().sidebar.Cursor(), s.current().sideCursor)
 	}
 	if err := tt.Click("折叠侧栏分组"); err != nil {
 		t.Fatal(err)
 	}
 	rows, view := a.sidebarRowsSnapshot(s)
-	if !sidebarAllCollapsed(rows, view) || s.current().sideCursorKey == "removed-row" {
+	if !sidebarAllCollapsed(rows, view) || s.current().sidebar.Cursor() == "removed-row" {
 		t.Fatal("formal expansion did not publish actual cursor prefix", a.error)
 	}
 }

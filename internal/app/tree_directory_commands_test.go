@@ -262,15 +262,15 @@ func TestDirectoryRecursiveIntentAndStateBudget(t *testing.T) {
 func TestDirectorySidebarQueryAndRejectedCommandDoNotWriteDefaults(t *testing.T) {
 	a := navFixture()
 	s := a.current()
-	s.current().collapsed = nil
+	s.current().sidebar = s.current().sidebar.WithCollapsed(nil)
 	s.refs = append(s.refs, gitread.Ref{Name: "refs/remotes/new-server/topic", Kind: "remote"})
 	first := a.UIState()
 	second := a.UIState()
-	if s.current().collapsed != nil || first.Token != second.Token || !reflect.DeepEqual(first.Repositories[0].SidebarDirectories, second.Repositories[0].SidebarDirectories) {
+	if s.current().sidebar.Collapsed() != nil || first.Token != second.Token || !reflect.DeepEqual(first.Repositories[0].SidebarDirectories, second.Repositories[0].SidebarDirectories) {
 		t.Fatal("query wrote sidebar defaults")
 	}
 	r := a.ExecuteUICommand(a.pageCommandRequest("tree.expand", `{"tree":"sidebar","target":"missing","expanded":true}`))
-	if r.Status != "rejected" || s.current().collapsed != nil {
+	if r.Status != "rejected" || s.current().sidebar.Collapsed() != nil {
 		t.Fatal("pure admission initialized defaults", r)
 	}
 	for _, entry := range first.Repositories[0].SidebarDirectories {

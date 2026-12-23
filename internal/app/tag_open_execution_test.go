@@ -202,7 +202,7 @@ func TestTagSidebarPaletteAndMenuUseOneTypedExecution(t *testing.T) {
 	ensureUndoStorage(t, a)
 	name, object := typedTagFixture(t, a, "blob")
 	s := a.current()
-	s.current().collapsed["TAGS"] = false
+	s.current().sidebar = s.current().sidebar.WithClosed("TAGS", false)
 	rows, _ := a.sidebarRowsSnapshot(s)
 	key := ""
 	for _, row := range rows {
@@ -215,10 +215,10 @@ func TestTagSidebarPaletteAndMenuUseOneTypedExecution(t *testing.T) {
 	}
 	q := fileSelectionQueue(a)
 	s.current().sidebarRows = a.sideRows(s)
-	s.current().sideCursor = sidebarCursorIndex(s.current().sidebarRows, s.current().sideCursorKey)
+	s.current().sideCursor = sidebarCursorIndex(s.current().sidebarRows, s.current().sidebar.Cursor())
 	count := len(a.commands.order)
 	r := a.invokeCommand("sidebar.navigate", "shortcut", uiCommandArgs{Page: origin.id, Direction: "activate", Target: key})
-	if r.Status != "accepted" || r.CommandID != "sidebar.navigate" || origin.sideCursorKey != key || len(a.commands.order) != count+1 || len(r.Receipts[0].Effects) != 2 {
+	if r.Status != "accepted" || r.CommandID != "sidebar.navigate" || origin.sidebar.Cursor() != key || len(a.commands.order) != count+1 || len(r.Receipts[0].Effects) != 2 {
 		t.Fatal("sidebar nested/bypassed tag command", r)
 	}
 	p := s.current()
@@ -230,13 +230,13 @@ func TestTagSidebarPaletteAndMenuUseOneTypedExecution(t *testing.T) {
 	if origin.sideCursor < 0 || sidebarRowKey(origin.sidebarRows[origin.sideCursor]) != key {
 		t.Fatal("stable and numeric sidebar cursors diverged")
 	}
-	if p.sideCursorKey != "" {
+	if p.sidebar.Cursor() != "" {
 		t.Fatal("new tag page inherited source sidebar cursor")
 	}
 	a.invokeCommand("page.activate", "test", uiCommandArgs{Page: origin.id})
 	want := sidebarRowKey(s.current().sidebarRows[max(0, s.current().sideCursor-1)])
 	moved := a.invokeCommand("sidebar.navigate", "shortcut", uiCommandArgs{Page: origin.id, Direction: "previous"})
-	if moved.Status != "completed" || s.current().sideCursorKey != want {
+	if moved.Status != "completed" || s.current().sidebar.Cursor() != want {
 		t.Fatal("keyboard moved from old cursor", moved)
 	}
 	// Canonical palette parameters reproduce the same frozen object, with no

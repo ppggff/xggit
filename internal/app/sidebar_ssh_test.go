@@ -60,7 +60,7 @@ func TestSidebarRealSSHStateLeafAndOwnedCancellation(t *testing.T) {
 	count := len(a.commands.order)
 	result := a.ExecuteUICommand(a.pageExportRequest("sidebar.navigate", uiCommandArgs{Direction: "activate", Target: key, Repository: s.repo.Identity(), ProjectionToken: a.sidebarProjectionToken(s)}))
 	result = waitReadLifecycle(t, a, q, result)
-	if result.Status != "completed" || p.commit.OID != target || s.current().sideCursorKey != key || len(a.commands.order) != count+1 || len(presentationFacts(result, "sidebar.cursor.applied")) != 1 || len(result.Tasks) == 0 {
+	if result.Status != "completed" || p.commit.OID != target || s.current().sidebar.Cursor() != key || len(a.commands.order) != count+1 || len(presentationFacts(result, "sidebar.cursor.applied")) != 1 || len(result.Tasks) == 0 {
 		t.Fatal("remote leaf did not use one formal execution", result.Status, result.Error)
 	}
 	for _, task := range result.Tasks {
@@ -98,10 +98,10 @@ func TestSidebarRealSSHStateLeafAndOwnedCancellation(t *testing.T) {
 	if !found {
 		t.Fatal("original leaf task not addressable")
 	}
-	selected, cursor := p.commit.OID, s.current().sideCursorKey
+	selected, cursor := p.commit.OID, s.current().sidebar.Cursor()
 	receiveProfileCallback(t, q)()
 	canceled, _ := a.UICommandResult(pending.RequestID)
-	if canceled.Status != "canceled" || p.commit.OID != selected || s.current().sideCursorKey != cursor {
+	if canceled.Status != "canceled" || p.commit.OID != selected || s.current().sidebar.Cursor() != cursor {
 		t.Fatal("late remote leaf modified another result", canceled.Status, canceled.Error)
 	}
 	for _, pid := range pids {

@@ -54,8 +54,8 @@ func TestNavigatorSourcesMergeBookmarksAndIncludeHiddenRefs(t *testing.T) {
 	b := Bookmark{Kind: "branch", Target: s.refs[0].Name, Label: "old label"}
 	a.prefs.Stars[s.repo.Common] = []Bookmark{b}
 	a.prefs.Recent[s.repo.Common] = []Bookmark{b}
-	s.current().sideFilter = "never matches"
-	s.current().sideMode = "隐藏的"
+	s.current().sidebar = s.current().sidebar.WithFilter("never matches")
+	s.current().sidebar = s.current().sidebar.WithMode("隐藏的")
 	rows, _ := rankNavigator(a.navigatorSources(), "hbnxt", "全部")
 	branches := 0
 	for _, v := range rows {

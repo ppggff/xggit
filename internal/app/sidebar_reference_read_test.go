@@ -12,7 +12,7 @@ import (
 func TestSidebarProjectionDoesNotStartDerivedGitRead(t *testing.T) {
 	a, _, _ := readingFixture(t)
 	owner := a.current()
-	owner.current().sideMode = "仅引用"
+	owner.current().sidebar = owner.current().sidebar.WithMode("仅引用")
 	_ = fileSelectionQueue(a)
 	roots, generation := len(a.commands.order), owner.current().referenceJob.seq
 	_ = ui.NewTester(func(c *ui.Context) { a.sidebar(c, owner) }, 400, 700)
@@ -23,7 +23,7 @@ func TestSidebarProjectionDoesNotStartDerivedGitRead(t *testing.T) {
 func TestSidebarReferenceReadHasOwnBindingAndActualMembership(t *testing.T) {
 	a, p, _ := readingFixture(t)
 	owner := a.current()
-	owner.current().sideMode = "仅引用"
+	owner.current().sidebar = owner.current().sidebar.WithMode("仅引用")
 	q := fileSelectionQueue(a)
 	refs, readErr := p.repo.Refs(context.Background())
 	if readErr != nil {
@@ -62,7 +62,7 @@ func TestSidebarReferenceReadLateResultCannotReplaceChangedPageOrQuery(t *testin
 		t.Run(change, func(t *testing.T) {
 			a, p, _ := readingFixture(t)
 			owner := a.current()
-			owner.current().sideMode = "仅引用"
+			owner.current().sidebar = owner.current().sidebar.WithMode("仅引用")
 			q := fileSelectionQueue(a)
 			roots := len(a.commands.order)
 			a.maintainSidebarReferenceReads()
@@ -77,7 +77,7 @@ func TestSidebarReferenceReadLateResultCannotReplaceChangedPageOrQuery(t *testin
 			case "repository":
 				a.sessions = workspacenav.Tabs[*session]{}
 			case "mode":
-				owner.current().sideMode = "全部"
+				owner.current().sidebar = owner.current().sidebar.WithMode("全部")
 			}
 			callback()
 			if owner.current().scopeRefs != nil || len(a.commands.order) != roots {
@@ -89,18 +89,18 @@ func TestSidebarReferenceReadLateResultCannotReplaceChangedPageOrQuery(t *testin
 func TestSidebarReferenceReadCancellationRejectsQueuedResultAndRestartsExplicitLifetime(t *testing.T) {
 	a, _, _ := readingFixture(t)
 	owner := a.current()
-	owner.current().sideMode = "仅引用"
+	owner.current().sidebar = owner.current().sidebar.WithMode("仅引用")
 	q := fileSelectionQueue(a)
 	a.maintainSidebarReferenceReads()
 	late := receiveProfileCallback(t, q)
 	generation := owner.current().referenceJob.seq
-	owner.current().sideMode = "全部"
+	owner.current().sidebar = owner.current().sidebar.WithMode("全部")
 	a.maintainSidebarReferenceReads()
 	late()
 	if owner.current().referenceJob.busy || owner.current().referenceKey != "" || owner.current().scopeRefs != nil || owner.current().referenceJob.seq == generation {
 		t.Fatal("leaving reference mode retained old read")
 	}
-	owner.current().sideMode = "仅引用"
+	owner.current().sidebar = owner.current().sidebar.WithMode("仅引用")
 	a.maintainSidebarReferenceReads()
 	receiveProfileCallback(t, q)()
 	if owner.current().referenceJob.err != "" || owner.current().scopeRefs == nil {
@@ -113,7 +113,7 @@ func TestSidebarReferenceLateFailureCannotPublishIntoReplacement(t *testing.T) {
 		t.Run(change, func(t *testing.T) {
 			a, p, _ := readingFixture(t)
 			owner := a.current()
-			owner.current().sideMode = "仅引用"
+			owner.current().sidebar = owner.current().sidebar.WithMode("仅引用")
 			q := fileSelectionQueue(a)
 			a.prefs.GitExecutable = "/xggit-nonexistent-derived-git"
 			roots := len(a.commands.order)
@@ -139,7 +139,7 @@ func TestSidebarReferenceLoadingOrRestoringTargetImmediatelyCancelsOldLifetime(t
 		t.Run(map[bool]string{false: "loading", true: "restore"}[restoring], func(t *testing.T) {
 			a, p, _ := readingFixture(t)
 			owner := a.current()
-			owner.current().sideMode = "仅引用"
+			owner.current().sidebar = owner.current().sidebar.WithMode("仅引用")
 			q := fileSelectionQueue(a)
 			a.maintainSidebarReferenceReads()
 			late := receiveProfileCallback(t, q)

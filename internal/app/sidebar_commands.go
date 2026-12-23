@@ -66,29 +66,29 @@ func (a *App) cachedSidebarRows(s *session, refs *navigationReferences) sidebarR
 		}
 	}
 	key := preferenceKey([]any{refs.token, s.current().repo.Path, s.current().repo.Head, s.current().repo.Branch, s.current().repo.Capability(gitread.CapWorkingTree).Available,
-		s.current().sideFilter, s.current().sideSort, s.current().sideMode, s.current().groupSort, s.current().collapsed, s.current().filterCollapsed,
+		s.current().sidebar.WithCursor(""), // a move of the cursor keeps the rows
 		s.current().included, s.current().hidden, scope, a.prefs.Stars[s.repo.Identity()], a.prefs.Recent[s.repo.Identity()],
 		s.stashes, s.modules, a.prefs.HashLength})
 	if cached := s.current().sidebarRowsProjection; cached.key == key {
 		return cached
 	}
 	view := detachedSidebarContext(s)
-	view.current().collapsed, view.current().filterCollapsed = maps.Clone(s.current().collapsed), maps.Clone(s.current().filterCollapsed)
 	rows := a.buildSidebarRows(&view, a.sortedRefs(s))
-	s.current().sidebarRowsProjection = sidebarRowsProjection{key: key, rows: rows, labelFocus: branchLabelFocus(rows, s.current().sideFilter), view: sidebarRowsView{collapsed: view.current().collapsed, filterCollapsed: view.current().filterCollapsed, filtered: s.current().sideFilter != ""}}
+	s.current().sidebarRowsProjection = sidebarRowsProjection{key: key, rows: rows, labelFocus: branchLabelFocus(rows, s.current().sidebar.Filter()), view: sidebarRowsView{collapsed: view.current().sidebar.Collapsed(), filterCollapsed: view.current().sidebar.FilterCollapsed(), filtered: s.current().sidebar.Filter() != ""}}
 	return s.current().sidebarRowsProjection
 }
 func (a *App) sidebarContainerRows(s *session, rows []sideRow, view sidebarRowsView) []sidebarstate.Row {
-	expanded := detachedSidebarContext(s)
-	expanded.current().collapsed, expanded.current().filterCollapsed = map[string]bool{}, map[string]bool{}
+	open := map[string]bool{}
 	for key := range view.collapsed {
-		expanded.current().collapsed[key] = false
+		open[key] = false
 	}
 	for _, row := range rows {
 		if row.Header {
-			expanded.current().collapsed[row.Target] = false
+			open[row.Target] = false
 		}
 	}
+	expanded := detachedSidebarContext(s)
+	expanded.current().sidebar = expanded.current().sidebar.WithCollapsed(open).WithFilterCollapsed(nil)
 	all := a.buildSidebarRows(&expanded, a.sortedRefs(s))
 	var out []sidebarstate.Row
 	for _, row := range all {
@@ -111,7 +111,7 @@ func (a *App) sidebarPageTokenForRows(s *session, p *page, rowsKey string) strin
 	if s == nil || p == nil {
 		return ""
 	}
-	return preferenceKey([]any{a.commands.run, s.commandEpoch, fmt.Sprintf("%p:%p", s, p), p.commandInstance, p.repo.Identity(), p.repo.Path, p.repo.Head, rowsKey, p.sideCursorKey})
+	return preferenceKey([]any{a.commands.run, s.commandEpoch, fmt.Sprintf("%p:%p", s, p), p.commandInstance, p.repo.Identity(), p.repo.Path, p.repo.Head, rowsKey, p.sidebar.Cursor()})
 }
 func (a *App) sidebarPageToken(s *session, p *page) string {
 	if s == nil || p == nil {
@@ -198,7 +198,7 @@ func (a *App) resolveSidebarInteraction(id string, args uiCommandArgs) (*sidebar
 		return nil, fmt.Errorf("会话状态存储不可用，侧栏状态已保留")
 	}
 	rows, view := a.sidebarRowsSnapshot(s)
-	cursor := s.current().sideCursorKey
+	cursor := s.current().sidebar.Cursor()
 	if i := sidebarCursorIndex(rows, cursor); i >= 0 {
 		cursor = sidebarRowKey(rows[i])
 	}
@@ -218,16 +218,16 @@ func (a *App) resolveSidebarInteraction(id string, args uiCommandArgs) (*sidebar
 	if err != nil {
 		return nil, err
 	}
-	plan.CursorChanged = plan.CursorChanged || plan.Cursor != s.current().sideCursorKey
+	plan.CursorChanged = plan.CursorChanged || plan.Cursor != s.current().sidebar.Cursor()
 	// Rebuild the accepted projection without lending the candidate maps to the
 	// model. A collapse can hide the previous cursor; remap exactly as restore.
 	candidate := detachedSidebarContext(s)
-	candidate.current().collapsed, candidate.current().filterCollapsed = maps.Clone(view.collapsed), maps.Clone(view.filterCollapsed)
+	candidate.current().sidebar = candidate.current().sidebar.WithCollapsed(view.collapsed).WithFilterCollapsed(view.filterCollapsed)
 	if plan.ExpansionChanged {
 		if view.filtered {
-			candidate.current().filterCollapsed = maps.Clone(plan.Closed)
+			candidate.current().sidebar = candidate.current().sidebar.WithFilterCollapsed(plan.Closed)
 		} else {
-			candidate.current().collapsed = maps.Clone(plan.Closed)
+			candidate.current().sidebar = candidate.current().sidebar.WithCollapsed(plan.Closed)
 		}
 	}
 	nextRows, _ := a.sidebarRowsSnapshot(&candidate)
@@ -242,10 +242,10 @@ func (a *App) resolveSidebarInteraction(id string, args uiCommandArgs) (*sidebar
 			}
 		}
 	}
-	plan.CursorChanged = plan.Cursor != s.current().sideCursorKey
+	plan.CursorChanged = plan.Cursor != s.current().sidebar.Cursor()
 	v := &sidebarInteractionIntent{foreground: id == "sidebar.navigate", page: target, owner: owner, workspace: a.resume, store: a.resume.store, guard: a.liveOpenPageGuard(owner, target), plan: plan, rows: nextRows, filtered: view.filtered}
 	v.projection = a.sidebarPageToken(owner, target)
-	v.before = commandKernelTarget{Owner: v.guard.Owner, Reference: args.Target, SidebarInteraction: sidebarInteractionValue(s.current().sideCursorKey, rows, view.active(), view.filtered)}
+	v.before = commandKernelTarget{Owner: v.guard.Owner, Reference: args.Target, SidebarInteraction: sidebarInteractionValue(s.current().sidebar.Cursor(), rows, view.active(), view.filtered)}
 	v.after = commandKernelTarget{Owner: v.guard.Owner, Reference: args.Target, SidebarInteraction: sidebarInteractionValue(plan.Cursor, nextRows, plan.Closed, view.filtered)}
 	return v, nil
 }
@@ -294,13 +294,14 @@ func (a *App) applySidebarInteraction(e *uiCommandExecution) error {
 		}
 		if v.plan.ExpansionChanged {
 			if v.filtered {
-				v.page.filterCollapsed = maps.Clone(v.plan.Closed)
+				v.page.sidebar = v.page.sidebar.WithFilterCollapsed(v.plan.Closed)
 			} else {
-				v.page.collapsed = maps.Clone(v.plan.Closed)
+				v.page.sidebar = v.page.sidebar.WithCollapsed(v.plan.Closed)
 			}
 		}
 		v.page.sidebarRows = slices.Clone(v.rows)
-		v.page.sideCursor, v.page.sideCursorKey = v.plan.Index, v.plan.Cursor
+		v.page.sideCursor = v.plan.Index
+		v.page.sidebar = v.page.sidebar.WithCursor(v.plan.Cursor)
 		if v.plan.CursorChanged && v.plan.Index >= 0 {
 			v.page.sideRevealSerial++
 			v.page.sideRevealIndex = v.plan.Index

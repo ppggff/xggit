@@ -1,5 +1,7 @@
 package app
 
+import "xggit/internal/feature/sidebar"
+
 import "xggit/internal/stdwidgets"
 
 import (
@@ -345,10 +347,7 @@ type page struct {
 	sourceJob                            job
 	requestedQuery                       *QueryFailure
 	readingOptions                       *pageReadingOptions
-	collapsed                            map[string]bool
-	sideFilter, sideSort                 string
-	groupSort                            map[string]sidebarOrder
-	sideMode                             string
+	sidebar                              sidebar.State
 	referenceJob                         job
 	referenceKey                         string
 	scopeRefs                            map[string]bool
@@ -356,11 +355,9 @@ type page struct {
 	sideReadingVersion, sideRevealSerial uint64
 	sideRevealIndex                      int
 	sideCursor                           int
-	sideCursorKey                        string
 	sidebarRows                          []sideRow
 	sidebarRefOrder                      *sidebarRefOrder
 	sidebarRowsProjection                sidebarRowsProjection
-	filterCollapsed                      map[string]bool
 
 	fileListPartial                          bool
 	fileStatisticsError                      string // optional only-file tree metadata; runtime only

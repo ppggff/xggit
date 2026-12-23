@@ -221,7 +221,7 @@ func (a *App) validateSidebarNavigation(args uiCommandArgs) error {
 	rows, _ := a.sidebarRowsSnapshot(s)
 	key := args.Target
 	if key == "" {
-		if i := sidebarCursorIndex(rows, s.current().sideCursorKey); i >= 0 {
+		if i := sidebarCursorIndex(rows, s.current().sidebar.Cursor()); i >= 0 {
 			key = sidebarRowKey(rows[i])
 		}
 	}

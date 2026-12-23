@@ -19,14 +19,14 @@ func TestPageIsolationRelatedReferencesCreatesIndependentHistory(t *testing.T) {
 	}
 	readRun(t, a, wait, "history.scope", uiCommandArgs{Page: p.id, Mode: "only", Target: main})
 	p.draft = p.draft.WithText("unsubmitted draft")
-	p.sideFilter = "original"
+	p.sidebar = p.sidebar.WithFilter("original")
 	before := capturePage(p)
 	result := wait(a.ExecuteUICommand(commandRequest("history.related.open", string(commandArguments(uiCommandArgs{Page: p.id, Target: root})))))
 	q := s.current()
 	if result.Status != "completed" {
 		t.Fatalf("%s: error=%+v detail=%s comparison=%+v commit=%+v", result.Status, result.Error, q.detailJob.err, q.comparison, q.commit)
 	}
-	if q == p || q.kind != "history" || q.referenceMode != "selected" || !q.included[main] || !q.included[topic] || len(q.included) != 2 || q.relatedOrigin != root || q.sideFilter != "" || q.sideMode != "选定引用" || q.draft.Text() != "" || q.commit.OID != root {
+	if q == p || q.kind != "history" || q.referenceMode != "selected" || !q.included[main] || !q.included[topic] || len(q.included) != 2 || q.relatedOrigin != root || q.sidebar.Filter() != "" || q.sidebar.Mode() != "选定引用" || q.draft.Text() != "" || q.commit.OID != root {
 		t.Fatalf("wrong new page: kind=%s included=%v selected=%s result=%s", q.kind, q.included, q.commit.OID, result.Status)
 	}
 	if !reflect.DeepEqual(before, capturePage(p)) {
@@ -35,7 +35,7 @@ func TestPageIsolationRelatedReferencesCreatesIndependentHistory(t *testing.T) {
 	saved := decodeAppSavedPage(encodeAppSavedPage(capturePage(q)))
 	restored := newPage(q.repo, "restore", "history")
 	applyPageInputs(restored, saved)
-	if restored.relatedOrigin != root || restored.sideMode != "选定引用" || !reflect.DeepEqual(restored.included, q.included) {
+	if restored.relatedOrigin != root || restored.sidebar.Mode() != "选定引用" || !reflect.DeepEqual(restored.included, q.included) {
 		t.Fatal("related context not durable")
 	}
 	creationGit(t, p.repo.Path, "branch", "added-later", root)

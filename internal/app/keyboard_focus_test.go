@@ -17,7 +17,7 @@ func keyboardFixture(t *testing.T) (*App, *session, *page, *ui.Tester) {
 	a.loadWorkspace()
 	t.Cleanup(func() { a.resume.store.Close() })
 	a.refreshTheme()
-	s.current().collapsed = map[string]bool{}
+	s.current().sidebar = s.current().sidebar.WithCollapsed(map[string]bool{})
 	s.refs = []gitread.Ref{{Name: "refs/heads/main", Kind: "branch"}, {Name: "refs/heads/topic/one", Kind: "branch"}}
 	p.commit = gitread.Commit{OID: strings.Repeat("a", 40), Message: "fixture"}
 	p.files = []gitread.File{{Path: "test.go", Status: "M"}}
@@ -122,7 +122,7 @@ func TestKeyboardSidebarCursorIdentityAndCommands(t *testing.T) {
 	settleKeyboard(tt)
 	tt.Key(0, ui.KeyDown)
 	settleKeyboard(tt)
-	if s.current().sideCursor != 0 || s.current().sideCursorKey != sidebarRowKey(s.current().sidebarRows[0]) {
+	if s.current().sideCursor != 0 || s.current().sidebar.Cursor() != sidebarRowKey(s.current().sidebarRows[0]) {
 		t.Fatal("sidebar cursor did not move", s.current().sideCursor)
 	}
 	// Activate a group through the same stable command used by keyboard and clicks.
@@ -153,14 +153,14 @@ func TestKeyboardSidebarCursorIdentityAndCommands(t *testing.T) {
 	}
 	s.current().sidebarRows = []sideRow{{Kind: "branch", Target: "other"}, {Header: true, Target: "BRANCHES", Group: "BRANCHES"}}
 	key = sidebarRowKey(s.current().sidebarRows[1])
-	s.current().sideCursorKey = key
-	s.current().sideCursor = sidebarCursorIndex(s.current().sidebarRows, s.current().sideCursorKey)
+	s.current().sidebar = s.current().sidebar.WithCursor(key)
+	s.current().sideCursor = sidebarCursorIndex(s.current().sidebarRows, s.current().sidebar.Cursor())
 	if s.current().sideCursor != 1 {
 		t.Fatal("identity not restored after reorder")
 	}
-	before := s.current().sideCursorKey
+	before := s.current().sidebar.Cursor()
 	result := a.ExecuteUICommand(a.pageCommandRequest("sidebar.navigate", `{"direction":"activate","target":"missing"}`))
-	if result.Status != "rejected" || s.current().sideCursorKey != before {
+	if result.Status != "rejected" || s.current().sidebar.Cursor() != before {
 		t.Fatal("stale target mutated cursor")
 	}
 }
@@ -249,15 +249,15 @@ func TestKeyboardSidebarFallbackIdentityMatchesVisibleCursor(t *testing.T) {
 	if s.current() == nil {
 		s.pages = workspacenav.Of(newPage(s.repo, "history", "history"))
 	}
-	s.current().sideCursorKey = "deleted"
+	s.current().sidebar = s.current().sidebar.WithCursor("deleted")
 	s.current().sidebarRows = []sideRow{{Header: true, Group: "BRANCHES", Target: "BRANCHES"}}
-	s.current().sideCursor = sidebarCursorIndex(s.current().sidebarRows, s.current().sideCursorKey)
-	if s.current().sideCursor != 0 || s.current().sideCursorKey != "deleted" {
+	s.current().sideCursor = sidebarCursorIndex(s.current().sidebarRows, s.current().sidebar.Cursor())
+	if s.current().sideCursor != 0 || s.current().sidebar.Cursor() != "deleted" {
 		t.Fatal("derived fallback wrote requested business selection")
 	}
 	s.current().sidebarRows = nil
-	s.current().sideCursor = sidebarCursorIndex(s.current().sidebarRows, s.current().sideCursorKey)
-	if s.current().sideCursor != -1 || s.current().sideCursorKey != "deleted" {
+	s.current().sideCursor = sidebarCursorIndex(s.current().sidebarRows, s.current().sidebar.Cursor())
+	if s.current().sideCursor != -1 || s.current().sidebar.Cursor() != "deleted" {
 		t.Fatal("empty derived list changed requested selection")
 	}
 }
@@ -278,7 +278,7 @@ func TestKeyboardSidebarButtonEnterAndOtherInputRestoration(t *testing.T) {
 	}
 	// Keep the button focused while its keyboard-list cursor describes another row.
 	s.current().sideCursor = 0
-	s.current().sideCursorKey = sidebarRowKey(s.current().sidebarRows[0])
+	s.current().sidebar = s.current().sidebar.WithCursor(sidebarRowKey(s.current().sidebarRows[0]))
 	tt.Key(0, ui.KeyEnter)
 	settleKeyboard(tt)
 	if sidebarClosed(s, "BRANCHES") {

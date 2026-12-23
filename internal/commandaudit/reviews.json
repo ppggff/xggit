@@ -1913,8 +1913,8 @@
     },
     "internal/app/ui_command_panel.go:*App.commandFormDefaults": {
       "kind": "execution",
-      "digest": "28815f0df2dcecafb4600d19425f17115e752935e08bba84ebab9f5ddd4955bb",
-      "reason": "文件历史与 Blame 的预填参数分别绑定到原页面的历史起点和实际文件版本。 文件排序命令的默认参数从当前页面读取。 按页面默认引用顺序和文件夹优先分别填充侧栏命令草稿。 2026-12-23：四条 files.* 的预填值由 filesFormDefaults 给出，内容不变。 2026-12-23：Blame 命令的默认行号取自当前选中行，没有选中行时不预填。 2026-12-23：默认行号改从 State.Selected 取，没有内容的页面不预填。 2026-12-23：表单默认值从 draft 取，只读。"
+      "digest": "4c503ff5b7e7f2432143a9da14925b3aa6908694e4b570675cfc6486c977b175",
+      "reason": "文件历史与 Blame 的预填参数分别绑定到原页面的历史起点和实际文件版本。 文件排序命令的默认参数从当前页面读取。 按页面默认引用顺序和文件夹优先分别填充侧栏命令草稿。 2026-12-23：四条 files.* 的预填值由 filesFormDefaults 给出，内容不变。 2026-12-23：Blame 命令的默认行号取自当前选中行，没有选中行时不预填。 2026-12-23：默认行号改从 State.Selected 取，没有内容的页面不预填。 2026-12-23：表单默认值从 draft 取，只读。 2026-12-24：侧栏命令的预填值改从状态值读取，只读。"
     },
     "internal/catalogstate/state.go:Prepare": {
       "digest": "8a528893b2816185067b82623ad9ed670ddce823c35a1ebd49d20d83af154379",
@@ -2202,9 +2202,9 @@
       "reason": "目录激活的私有 JSON 复制仅在同页、同路径且逐项相同的长查询中省去重复起点。只从已解码的新访问记录回填，正常编码不同的请求、失败状态及其他字段。不引用旧容器，不发布不完整结果，磁盘工作区格式不变。"
     },
     "internal/app/catalog_activation_commands.go:newRepositorySession": {
-      "digest": "aa9d25bd2405dea1240519f8000d4e30b681104b8f629f581f43b0352ef1931d",
+      "digest": "39cea2ee0c6fed5d9d03dc09b46c573c47897928a8e819de6b6bb0a5e7915d20",
       "kind": "execution",
-      "reason": "F2：真实session拥有者创建时即分配非持久commandEpoch，同稳定仓库/页ID重建亦有新运行身份；查询不再需要为侧栏分配身份。 F1 2026-11-14: Move initial sidebar sort to its sole fresh main page; repository facts stay shared. 新会话仅安装一个可见主历史页，隐藏工作树另存。"
+      "reason": "F2：真实session拥有者创建时即分配非持久commandEpoch，同稳定仓库/页ID重建亦有新运行身份；查询不再需要为侧栏分配身份。 F1 2026-11-14: Move initial sidebar sort to its sole fresh main page; repository facts stay shared. 新会话仅安装一个可见主历史页，隐藏工作树另存。 2026-12-24：新页的默认排序经 WithSort 写入侧栏状态值，写入的页和时机不变。"
     },
     "internal/app/command_sequence_execution.go:*App.rememberCommandExecution": {
       "digest": "046f36285a0b845e461eb9a3ba4097f868cfb39d5a8e8c229d4ec7cfd545843c",
@@ -3977,14 +3977,14 @@
       "reason": "F2：纯准备稳定行cursor及单/bulk开合，未知/歧义/叶项activate拒绝；空游标从首项开始，隐藏key先按identity重映射，返回独立map而不执行导航。"
     },
     "internal/app/keyboard_focus.go:*App.validateSidebarNavigation": {
-      "digest": "d83340dce1ba199cdb61dba2064bfd81305890eb991008024f1e318989fdb97c",
+      "digest": "1b8bc788328a8df9683cf15e2c9292f11543e2297e1ce7a621565de7be1c69d9",
       "kind": "execution",
-      "reason": "H13：准入以纯rows和请求cursor派生有效下标，不从renderer安装默认ID；保持原仓库/投影/模态守卫。 F1 2026-11-14: Require current foreground page match as well as repository/projection identity."
+      "reason": "H13：准入以纯rows和请求cursor派生有效下标，不从renderer安装默认ID；保持原仓库/投影/模态守卫。 F1 2026-11-14: Require current foreground page match as well as repository/projection identity. 2026-12-24：请求游标改从侧栏状态值读取，仍是只读准入。"
     },
     "internal/app/sidebar_commands.go:*App.applySidebarInteraction": {
-      "digest": "a6c29e112ba9cd2a48cc3b280e13808d44be7f454fea4d26b4a7f9312cfe9d90",
+      "digest": "54ae068ee057e88f40d528690d616dcdc6f21de27629bb78dfe910ebbc84e09f",
       "kind": "execution",
-      "reason": "H13：实际cursor/展开发布后以reveal serial/index通知私有组件；原根目标/保存失败及叶项续链保持。 2026-11-12：逐项核对：此发布/协调入口只把a.UIState().Token换成等价a.uiStateToken()；原目标、guard、实际效果、失败和任务归属均保持。 F1 2026-11-14: Publish expansion/cursor into captured page; background edits do not cancel foreground keyboard transfer."
+      "reason": "H13：实际cursor/展开发布后以reveal serial/index通知私有组件；原根目标/保存失败及叶项续链保持。 2026-11-12：逐项核对：此发布/协调入口只把a.UIState().Token换成等价a.uiStateToken()；原目标、guard、实际效果、失败和任务归属均保持。 F1 2026-11-14: Publish expansion/cursor into captured page; background edits do not cancel foreground keyboard transfer. 2026-12-24：原提交内先写展开结果，再写可见行和序号，最后写游标，都装回目标页的状态值，回执和失败处理不变。"
     },
     "internal/app/sidebar_commands.go:*App.newSidebarInteractionExecution": {
       "digest": "5b0cf5d596205f4e241fdbfbad3eb50946ebb719263f376d45a097776e81f428",
@@ -3992,9 +3992,9 @@
       "reason": "F2：按固定仓库级guard/准备标量target建立正式根，终态释放session/Store/候选map/rows引用，无旧fallback、无异步读取合同。 F1 2026-11-14: Release captured page pointer with terminal execution alongside other owner handles."
     },
     "internal/app/sidebar_commands.go:*App.resolveSidebarInteraction": {
-      "digest": "4ba3126b1004ad6cd617dbe18749f90dc42e6f3a182cf0551f618d01a305f5ad",
+      "digest": "48815cf110fb8e5d8bf195d823528e1b1bf97383b56bad37b56b197543a6a6c3",
       "kind": "execution",
-      "reason": "H16：treeChanges只属于文件目录batch，sidebar明确拒绝，原展开合同保持。 F1 2026-11-14: Resolve explicit page, use detached speculative projection and page-specific token; navigation stays foreground-only."
+      "reason": "H16：treeChanges只属于文件目录batch，sidebar明确拒绝，原展开合同保持。 F1 2026-11-14: Resolve explicit page, use detached speculative projection and page-specific token; navigation stays foreground-only. 2026-12-24：候选展开状态写在脱离的页面副本上，状态值不可变，不会带动原页。"
     },
     "internal/app/sidebar_commands.go:*App.sideRows": {
       "digest": "8197fa5ccc30b990bd2d8d405cc679551b5d424a12e619e19105bc594e5ab6bb",
@@ -4002,9 +4002,9 @@
       "reason": "独立调用使用实时核对的引用与页面键读取 Core 派生行，调用方只读或整体替换展示引用。"
     },
     "internal/app/sidebar_commands.go:*App.sidebarContainerRows": {
-      "digest": "17546d7b570c25975bd159369e17a8236e9b68e6f3322d21b48313d99e9c4833",
+      "digest": "15d86d4a54091b22b3dec817d30370a5e0af35cd45961d06d9c2dbc547e8a230",
       "kind": "execution",
-      "reason": "展开态在脱离会话值上构建，借原会话已缓存的只读排序结果，只返回容器值。 F1 2026-11-14: Clone page/maps before expanding speculative container projection."
+      "reason": "展开态在脱离会话值上构建，借原会话已缓存的只读排序结果，只返回容器值。 F1 2026-11-14: Clone page/maps before expanding speculative container projection. 2026-12-24：先攒好全部展开的键，再一次写入脱离副本的状态值，避免逐行复制。返回值不变。"
     },
     "internal/app/sidebar_commands.go:*App.sidebarInteractionGuard": {
       "digest": "e8f66c659a235a743ceeec88402a78ef9ef70c667ec548f6e6e4652cea50872e",
@@ -4077,9 +4077,9 @@
       "reason": "后台来源错误仅创建或更新占位，只有请求激活时选中。 启动失败保留原来源快照，复用占位或经统一入口安装，较晚的前台优先。 返回本次创建或复用的来源占位，供打开任务按实例确认前台显示。"
     },
     "internal/app/view.go:*App.buildSidebarRows": {
-      "digest": "cfb6d49eb7a68f5878698463a9f4aefdfc9c1274e8af057e9f37b653b8c57a43",
+      "digest": "ff9039bdbf7ea3c65b70760aa16ee48bd08c89ed62f33d06ecaf80fc742f1648",
       "kind": "execution",
-      "reason": "已排序的连续引用组保留折叠计数优化，过滤按可见范围逐项计算。工作区用完整列表的后缀区分同名路径，分离 HEAD 不显示空分支。仅构建临时行，不改引用与选中项。"
+      "reason": "已排序的连续引用组保留折叠计数优化，过滤按可见范围逐项计算。工作区用完整列表的后缀区分同名路径，分离 HEAD 不显示空分支。仅构建临时行，不改引用与选中项。 2026-12-24：首次默认展开状态和新远端分组由状态值的方法给出，写在调用方传入的脱离副本上。 2026-12-24：新出现的远端先收集，行算完后一次记入脱离页面的副本；默认收起、计数和行内容不变。"
     },
     "internal/app/repository_browser.go:*App.finishRepositoryBrowserSelection": {
       "digest": "dabaef47023606c862f827b6b57ef59fe5d5141621df51910ac4d708130ede6e",
@@ -4637,9 +4637,9 @@
       "reason": "G2c2：支持一次多个record变化统一更新bytes/revision和持久队列，子receipt与祖先已应用快照不再分开入队。 同一锁内刷新本次变动的全部原始记录编码，沿用原字节预算，逐出时一并释放索引。一次更新仍只增加一次修订并入队一个完整版本。"
     },
     "internal/app/history_location_execution.go:*App.applyHistoryLocation": {
-      "digest": "3aa86b801f2a437610970b8132ca78f0e7cad2196c8c1c288a67a6911845fe98",
+      "digest": "3ae094ad60d212e0ee556920e67ed419e9d0addeb76bf75565396e55630dd8c6",
       "kind": "execution",
-      "reason": "首条定位与独立读取共用已生效的引用。异步前复制查询与引用名并固定原会话引用版本。独立读取不发布，范围内的定位携带生成索引的同一份元数据，筛选外新页只保留固定目标。 2026-12-23：归因来源的行、提交和任务代次从槽位核对；选中行仍在原提交内写入。 2026-12-23：来源行改从 State 查询，选中行经 State.Select 在原提交内写入。 2026-12-23：受理的引用文字、类型和正则在原提交内写入 draft，写入时机和页面核对不变，不改已生效查询。"
+      "reason": "首条定位与独立读取共用已生效的引用。异步前复制查询与引用名并固定原会话引用版本。独立读取不发布，范围内的定位携带生成索引的同一份元数据，筛选外新页只保留固定目标。 2026-12-23：归因来源的行、提交和任务代次从槽位核对；选中行仍在原提交内写入。 2026-12-23：来源行改从 State 查询，选中行经 State.Select 在原提交内写入。 2026-12-23：受理的引用文字、类型和正则在原提交内写入 draft，写入时机和页面核对不变，不改已生效查询。 2026-12-24：侧栏游标的前值从状态值读取，新值仍在原提交内写入同一页。"
     },
     "internal/app/identity_search.go:*App.applyIdentitySearch": {
       "digest": "38e08ce097271ec44172227cd7125add00bbadc13491ec97a7d1ca3751b6cf5c",
@@ -6797,9 +6797,9 @@
       "reason": "H13：按已安装的查询和分类刷新派生候选、行号和阅读缓存，关闭时释放会话候选。恢复从已保存草稿重建候选，渲染不写用户选择、查询或分类，也不重放命令。 面板关闭时随其余派生结果释放普通提交快照，渲染不写选择或输入。"
     },
     "internal/app/navigation_host.go:*App.prepareSidebarPresentation": {
-      "digest": "de2f66b3847787235c0606dd7a581eaa4d7936b841910b91ae8a225b84f1960b",
+      "digest": "702dcca85053384ee8609450d3f74c4b165d7ccbd70052c74b2f361a821b4c97",
       "kind": "execution",
-      "reason": "只从本次Core行投影更新派生行缓存和游标序号。业务选择键仍由正式命令写入。 F1 2026-11-14: Store derived ordinal/rows on current projection page; requested cursor still command-owned."
+      "reason": "只从本次Core行投影更新派生行缓存和游标序号。业务选择键仍由正式命令写入。 F1 2026-11-14: Store derived ordinal/rows on current projection page; requested cursor still command-owned. 2026-12-24：派生序号按状态值里的请求游标计算，不写状态值。"
     },
     "internal/app/navigation_host.go:*App.releaseAbsentNavigationComponents": {
       "digest": "14d82c2898153ac986aa99a7f1a1b18921ca8d25d03c2f158f2119549f4efc67",
@@ -6852,9 +6852,9 @@
       "reason": "复用本帧已经冻结的布局菜单。组内排序仍独立创建原sidebar.configure请求，布局操作沿同一原tree.expand请求。"
     },
     "internal/app/navigation_menus.go:*App.navigationGroupSortMenu": {
-      "digest": "98b7c06c31d197d209adbdab1cfb945144337a41f83387bc0ebba5d9f9a398e1",
+      "digest": "0aed1b433d0eca6c4f3f62a41fd2a303c26a3dd780634dbe6600b647a0a508f1",
       "kind": "execution",
-      "reason": "H13：原group候选和applied排序生成菜单，默认继承/收藏优先冻结，选择不回读后续状态。 F1 2026-11-14: Read per-page group sort checks; menu requests keep original captured frame target."
+      "reason": "H13：原group候选和applied排序生成菜单，默认继承/收藏优先冻结，选择不回读后续状态。 F1 2026-11-14: Read per-page group sort checks; menu requests keep original captured frame target. 2026-12-24：分组排序的勾选改从状态值查询，菜单请求不变。"
     },
     "internal/app/navigation_menus.go:*App.navigationLayoutMenu": {
       "digest": "b48d00166519359c55f79b5ef31611cd859d127a08625f7ebc650796ac8027c7",
@@ -6862,9 +6862,9 @@
       "reason": "整帧一次创建展开、折叠和收起请求。展开/折叠带原侧栏投影token，参数冻结在Core，菜单仍走正式执行。"
     },
     "internal/app/navigation_menus.go:*App.navigationMenuToken": {
-      "digest": "30cb6aa8cb9fe2347049d5edc20ce596a45b173eee18a18c28ae386f80f05345",
+      "digest": "25602cd6300efa13d0e6be56af74832eadc3f35c86e44553afd98877c44b0d82",
       "kind": "execution",
-      "reason": "引用和工作区用共享的当前值标识。原菜单仍绑定运行、目标、查询、执行配置与偏好，游标不参与。 F1 2026-11-14: Include current page range/sidebar values so menus invalidate on context change. 主槽、原页和原实例保持同一份菜单描述的有效条件。 菜单打开上下文含原页面连续挂载，回到同名同 ID 页面后重新描述菜单。 用与分页无关的已验证查询摘要校验原菜单。"
+      "reason": "引用和工作区用共享的当前值标识。原菜单仍绑定运行、目标、查询、执行配置与偏好，游标不参与。 F1 2026-11-14: Include current page range/sidebar values so menus invalidate on context change. 主槽、原页和原实例保持同一份菜单描述的有效条件。 菜单打开上下文含原页面连续挂载，回到同名同 ID 页面后重新描述菜单。 用与分页无关的已验证查询摘要校验原菜单。 2026-12-24：逐项列出的侧栏字段与原先相同，仍不含游标，只是改从状态值读取副本。"
     },
     "internal/app/navigation_menus.go:*App.navigationMenuValid": {
       "digest": "4b808fb434876bd9a4fd12e53b002d6d967b916797787721da6712b650559173",
@@ -6913,8 +6913,8 @@
     },
     "internal/app/navigation_projection.go:*App.sidebarProjection": {
       "kind": "execution",
-      "digest": "23f38d82b83c34b18da4e783986a6f6d3a397c32655238d86f9f14dfb4cdde73",
-      "reason": "重算页面键、命令令牌、光标、层级、提示和样式。仅同场景、行输入、语言和所属工作树标识一致时共享原快照的纯展示行。菜单与快捷操作仍由新帧核对原目标，派生记录不保留页面、执行器或命令。 默认引用排序拆成基础顺序和文件夹优先两个只读值，维持同一页面和事件版本。"
+      "digest": "eba2cb65cf8267d64f65ad1c9c038d3053182d50656f7a108d3ef2aeb32f8583",
+      "reason": "重算页面键、命令令牌、光标、层级、提示和样式。仅同场景、行输入、语言和所属工作树标识一致时共享原快照的纯展示行。菜单与快捷操作仍由新帧核对原目标，派生记录不保留页面、执行器或命令。 默认引用排序拆成基础顺序和文件夹优先两个只读值，维持同一页面和事件版本。 2026-12-24：过滤、排序、游标和分组排序改从状态值读取，投影不写页面。"
     },
     "internal/app/navigation_projection.go:*App.sidebarScene": {
       "digest": "1c5de9ce9d4d40d380176929de604cd4942e018acf9c598cea545893e0138b68",
@@ -7962,9 +7962,9 @@
       "reason": "H16：纯可见folder判定，未知/空模型不启动IO。"
     },
     "internal/app/tree_controls.go:sidebarClosed": {
-      "digest": "33448d9864fc0aef4ec8a8bd9b04d9eff70924c9579a9d12e952741562dd6f3b",
+      "digest": "e0cffc433124557d8872f8bbefc1c1684fe9c9a78801fe9444f2beae83b0143b",
       "kind": "execution",
-      "reason": "H16：原sidebar应用/过滤展开值纯查询，不参与文件派生读取。 F1 2026-11-14: Read expansion map from target projection page."
+      "reason": "H16：原sidebar应用/过滤展开值纯查询，不参与文件派生读取。 F1 2026-11-14: Read expansion map from target projection page. 2026-12-24：按有无过滤选择展开表的判断移入状态值的 Closed，仍是纯查询。"
     },
     "internal/app/tree_directory_commands.go:*directoryExpansion.Add": {
       "digest": "d0b7d7c4e2476476579123cc916d70b2d5370208ae7a51cda77ef57d26f43feb",
@@ -11242,9 +11242,9 @@
       "reason": " F1b逐项复核：原session commandEpoch及source/repo/worktree所有权，复用已有代次职责，无新增token/ack。"
     },
     "internal/app/repository_preferences_commands.go:*App.repositoryPreferencePlan": {
-      "digest": "782c93dffe9246737e3ada57f6bad60e98ef0b75a02c1f41943ad2974f93524a",
+      "digest": "927ecfb3fbe47d2102e4481fc819489756885c0d4b8a6af973a2519d7129ea12",
       "kind": "execution",
-      "reason": " F1b逐项复核：原完整偏好计算不执行；候选Stars/Searches/map脱离，favoriteOrder只本次plan的值，实际逆向载荷/无变化与可见排序原语义保持。 F1 2026-11-14: Plan sidebar settings against explicit page context, clone candidate maps, publish only target page values. 偏好预演用独立的单页导航值，不获取现场选择的写权限。 6a：收藏排序和侧栏配置在新建的单页临时会话上计算候选，变更前后均由原命令提交，投影无需获得活动会话的页面写权限。 sidebar.configure 可在页面默认级单改文件夹优先或排序。保持原分组覆盖、旧组合参数和命令发布边界。"
+      "reason": " F1b逐项复核：原完整偏好计算不执行；候选Stars/Searches/map脱离，favoriteOrder只本次plan的值，实际逆向载荷/无变化与可见排序原语义保持。 F1 2026-11-14: Plan sidebar settings against explicit page context, clone candidate maps, publish only target page values. 偏好预演用独立的单页导航值，不获取现场选择的写权限。 6a：收藏排序和侧栏配置在新建的单页临时会话上计算候选，变更前后均由原命令提交，投影无需获得活动会话的页面写权限。 sidebar.configure 可在页面默认级单改文件夹优先或排序。保持原分组覆盖、旧组合参数和命令发布边界。 2026-12-24：候选直接取当前页的状态值再改，原值不可变，因此无需逐字段复制。收藏排序提交时只换分组排序；配置提交时保留提交那一刻的游标和展开状态。提前返回的失败不留下候选。"
     },
     "internal/app/repository_preferences_commands.go:*App.resolveRepositoryPreference": {
       "digest": "ba4abeb429b533450bff784067a9e73be3fb313682c58e7f8e3f398169bcdb7c",
@@ -11292,9 +11292,9 @@
       "reason": " F1b逐项复核：原标准化排序的纯稳定ID投影，标准化不写业务。"
     },
     "internal/app/repository_preferences_commands.go:sidebarSummary": {
-      "digest": "12af8886bba1edc7b6e93575de0ce761dad28bfdc24ad83315a0cb1940aa2628",
+      "digest": "889142e830f9b7cba34f1d1a7bb3cf516dfcec01dbffff05abb4da95663a15fe",
       "kind": "execution",
-      "reason": " F1b逐项复核：原侧栏候选值投影/摘要，只标量和hash；不借出groupSort/filterCollapsed或保存/执行。 F1 2026-11-14: Summarize per-page sidebar preferences for guarded receipts. 默认排序回执保留组合标识并补充独立的顺序与文件夹优先，分组回执仍给出该组有效值。"
+      "reason": " F1b逐项复核：原侧栏候选值投影/摘要，只标量和hash；不借出groupSort/filterCollapsed或保存/执行。 F1 2026-11-14: Summarize per-page sidebar preferences for guarded receipts. 默认排序回执保留组合标识并补充独立的顺序与文件夹优先，分组回执仍给出该组有效值。 2026-12-24：摘要的字段和顺序不变，改从状态值读取，游标与展开状态仍不计入。"
     },
     "internal/app/undo.go:installedFilterState": {
       "digest": "4d3f5a5f25fc8a512bd196b54d2342f9be9c43ae70f64c50ecae7c2a4147a7e2",
@@ -11672,9 +11672,9 @@
       "reason": "F1 2026-11-14: Return immutable header frame/report for deferred semantic consumption."
     },
     "internal/app/related_references.go:*App.openRelatedReferences": {
-      "digest": "1a8a6806ba432b4165bf175778a8bdad9298541fec4d1c0ab4fe227e57340c33",
+      "digest": "747467b1879d0f6b4174bfaa2b40ef5dde21005fb3328da7f35537835f5161f7",
       "kind": "execution",
-      "reason": "F1 2026-11-14: Local contains query creates independent ordinary history only on nonempty result; fixed name set and source lifecycle guard. F1 follow-up: empty result publishes history.references.empty within the existing history result family; no broad effect-contract allowance added. 2026-12-23：新建历史页用 awaitList 写入待重建的列表目标，不启动身份核对。"
+      "reason": "F1 2026-11-14: Local contains query creates independent ordinary history only on nonempty result; fixed name set and source lifecycle guard. F1 follow-up: empty result publishes history.references.empty within the existing history result family; no broad effect-contract allowance added. 2026-12-23：新建历史页用 awaitList 写入待重建的列表目标，不启动身份核对。 2026-12-24：只改新建页自己的侧栏模式，加入会话之前写入。"
     },
     "internal/app/collaboration_commands.go:*App.applyCollaboration": {
       "kind": "execution",
@@ -12347,9 +12347,9 @@
       "reason": "只在原命令已通过校验的模型提交中安装，追加新实例、按调用意图选择目标并安装新页阅读选项。 5b：在命令原有回执内只应用本次追加、已验证的工作树首槽安装和活动页选择。 回访已登记主页时复用工作树首槽安装；常规建页和复用继续在原回执内进行。"
     },
     "internal/app/tag_open_execution.go:*App.applyTagOpen": {
-      "digest": "294f2896c1b180bdeb0ee4bbb54d4a42055dd5818019072643963c2c6b237e6c",
+      "digest": "3c308daf623fc7c91406b61b09f69ebc99c9a87931d34bd38ec117b31b1e555f",
       "kind": "execution",
-      "reason": "保持标签对象及源页守卫，在原标签回执内安装创建或复用。仅新页开始读取，失败和取消保留已发布步骤。 5b：标签页显式指定追加或复用，保持标签原回执与前台意图。"
+      "reason": "保持标签对象及源页守卫，在原标签回执内安装创建或复用。仅新页开始读取，失败和取消保留已发布步骤。 5b：标签页显式指定追加或复用，保持标签原回执与前台意图。 2026-12-24：来源页游标的前值与新值改经状态值读写，仍在原标签回执内。"
     },
     "internal/app/tag_open_execution.go:*App.resolveTagIntent": {
       "digest": "9ee0d71ec570467181aba94b85e21f48cccf7b42aab8098dd28aa41c9200fb95",
@@ -12382,9 +12382,9 @@
       "reason": "Todo 在身份就绪后直接读取本地协作数据，可作为仓库原活动页完成导航。 2026-12-23：Blame 以槽位的已显示标志判断能否导航，读取停下但已有内容时仍可用。 2026-12-23：等待恢复的判断合并为一个查询，条件不变。 2026-12-23：Blame 是否读到改问 State.Shown，条件不变。"
     },
     "internal/app/session.go:*App.restoreSession": {
-      "digest": "eb23b9773004d22f30729602606cdd7aec1ada4f090bf9f70277a0da362b0886",
+      "digest": "46d9a0db6d42501d515c38494e01aa0f9a3cfc7a6695606ae9183f89e657dbfe",
       "kind": "execution",
-      "reason": "从 v2 页序列和隐藏主页构建首槽，保留已有主页优先级、活动索引、访问站和 Undo，没有用户命令。 2026-12-23：启动恢复用 awaitRestore 写入每页存档，仍不启动读取。 2026-12-23：没有页面存档的旧格式把条件写入主历史查询、文字写入 draft，不提交命令。"
+      "reason": "从 v2 页序列和隐藏主页构建首槽，保留已有主页优先级、活动索引、访问站和 Undo，没有用户命令。 2026-12-23：启动恢复用 awaitRestore 写入每页存档，仍不启动读取。 2026-12-23：没有页面存档的旧格式把条件写入主历史查询、文字写入 draft，不提交命令。 2026-12-24：旧格式的侧栏字段按原顺序写入状态值，空模式和仅引用的兼容判断不变。没有执行命令。"
     },
     "internal/app/source_navigation.go:*App.installRepositoryOrder": {
       "digest": "8d9b9264a70471239460389a590dec82b3ca6314d01c35fdfd57d4246a3e9d68",
@@ -13698,8 +13698,8 @@
     },
     "internal/app/page_sidebar_state.go:*App.pageSidebarState": {
       "kind": "execution",
-      "reason": "指定页使用本次仓库观测的引用版本和远端分组，行值、令牌、有效光标与偏好仍来自该页。查询不切换页面或提交操作。",
-      "digest": "d82ecfbcf70fb56bf5ea9c65b7f8991c67712b92c0d8f3ad3a38ba552507239d"
+      "reason": "指定页使用本次仓库观测的引用版本和远端分组，行值、令牌、有效光标与偏好仍来自该页。查询不切换页面或提交操作。 2026-12-24：观察字段的来源换成状态值，map 为副本，公开字段不变。",
+      "digest": "163e77469eeb06355021586b394d5d90322e76f9f937f85d44e14cc7c2965cfc"
     },
     "internal/app/sidebar_commands.go:sidebarEffectiveCursor": {
       "kind": "execution",
@@ -13808,8 +13808,8 @@
     },
     "internal/app/ui_state.go:*App.observeState": {
       "kind": "execution",
-      "digest": "d6a07f91e32b293db6c1ce78e7921eaff514194ae50f211930a70815936317b4",
-      "reason": "页面历史搜索观察值只包含条件副本、读取状态和计数，不启动搜索或补全。 公开已生效的头像来源与形状，不包含文件夹、邮箱或图片。 2026-12-23：待恢复标志与归因摘要从查询方法取得，公开字段不变。 2026-12-23：待生效模式改从详情等待目标读取，公开字段不变。 2026-12-23：页面是否已有内容的判断改从 State.Lines 取归因行，公开字段不变。"
+      "digest": "4b00c5605de7e1e7d4095c917af79d7c9b3adbdfcc987b9703da2d11da64ea25",
+      "reason": "页面历史搜索观察值只包含条件副本、读取状态和计数，不启动搜索或补全。 公开已生效的头像来源与形状，不包含文件夹、邮箱或图片。 2026-12-23：待恢复标志与归因摘要从查询方法取得，公开字段不变。 2026-12-23：待生效模式改从详情等待目标读取，公开字段不变。 2026-12-23：页面是否已有内容的判断改从 State.Lines 取归因行，公开字段不变。 2026-12-24：侧栏观察字段改从状态值读取，公开字段不变。"
     },
     "internal/app/history_selection.go:historyProjection": {
       "kind": "execution",

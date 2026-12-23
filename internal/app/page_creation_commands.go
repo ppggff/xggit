@@ -289,7 +289,7 @@ func (a *App) resolveSidebarPageCreation(args uiCommandArgs) (*readLifecycleInte
 	}
 	key := args.Target
 	if key == "" {
-		key = s.current().sideCursorKey
+		key = s.current().sidebar.Cursor()
 	}
 	rows, _ := a.sidebarRowsSnapshot(s)
 	for _, row := range rows {
@@ -341,13 +341,13 @@ func (a *App) applyPageSidebarCursor(e *uiCommandExecution) error {
 		if sidebarRowKey(row) != v.sideKey {
 			continue
 		}
-		before := commandKernelTarget{Owner: v.guard.Owner, Reference: v.owner.current().sideCursorKey}
+		before := commandKernelTarget{Owner: v.guard.Owner, Reference: v.owner.current().sidebar.Cursor()}
 		after := before
 		after.Reference = v.sideKey
 		return e.kernel.commit(v.guard, []commandKernelEffect{{Kind: "sidebar.cursor.applied", Before: before, After: after}}, func() UIStateToken {
 			v.owner.current().sidebarRows = rows
 			v.owner.current().sideCursor = i
-			v.owner.current().sideCursorKey = v.sideKey
+			v.owner.current().sidebar = v.owner.current().sidebar.WithCursor(v.sideKey)
 			return a.uiStateToken()
 		})
 	}

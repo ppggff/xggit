@@ -51,6 +51,8 @@ flowchart TD
 
 `app` 正在按功能拆成 `internal/feature/` 下的独立包。[files.txt](../internal/structure/files.txt) 列出每个文件归哪个功能、是否还要搬走，[fields.txt](../internal/structure/fields.txt) 列出 `App`、`page`、`session` 每个字段的归属、类别和对应的存档字段。
 
+已搬出的功能状态写成不可变的值：字段不导出，修改用 `With…` 方法返回新值，map 在出入时复制。`app` 只在命令提交时把新值装进页面。目前有 `feature/sidebar`（侧栏的过滤、排序、展开与选中）。
+
 其余小包的职责见各自的包注释。`app` 仍是最大的包。命令内核（下节的执行与发布部分）是它的私有实现。
 
 功能逻辑移出 `app` 时，内核留在原处。功能包用小接口声明需要的应用事实、任务启动和提交，由 `app` 的适配器接到任务槽和内核，构造守卫、效果和状态令牌。功能包不导入 `app` 或界面包，状态字段不导出，只有 `app` 可以导入它。目前更新检查、安装和恢复工具定位按这种方式放在 `updatecontrol`，适配器在 `internal/app/update_commands.go`、`update_install_commands.go` 和 `update_recovery_commands.go`。更新的取消命令和启动后的健康确认仍在 `app`。

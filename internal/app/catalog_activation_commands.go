@@ -342,7 +342,7 @@ func (a *App) installCatalogActivation(e *uiCommandExecution, prepared historyre
 func newRepositorySession(prepared historyread.Repository) *session {
 	r := prepared.Repo
 	p := newPage(r, "历史", "history")
-	p.sideSort = "名称"
+	p.sidebar = p.sidebar.WithSort("名称")
 	return &session{commandEpoch: historyCommandIdentity.Add(1), repo: r, refs: prepared.Refs, worktrees: prepared.Worktrees, stashes: prepared.Stashes, pages: workspacenav.Of(p), workPages: map[string]*page{r.Path: p}}
 }
 

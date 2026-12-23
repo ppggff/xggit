@@ -148,7 +148,7 @@ func TestHistoryLocationSidebarAndPaletteAreSingleExecutions(t *testing.T) {
 			var result UICommandResult
 			if entry == "sidebar" {
 				result = a.ExecuteUICommand(a.pageCommandRequest("sidebar.navigate", string(commandArguments(uiCommandArgs{Direction: "activate", Target: sidebarRowKey(row)}))))
-				if s.current().sideCursorKey != sidebarRowKey(row) || result.Receipts[0].Effects[0].Kind != "sidebar.cursor.applied" {
+				if s.current().sidebar.Cursor() != sidebarRowKey(row) || result.Receipts[0].Effects[0].Kind != "sidebar.cursor.applied" {
 					t.Fatal(result)
 				}
 			} else {

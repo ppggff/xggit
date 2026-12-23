@@ -88,7 +88,7 @@ func TestPageIsolationCommandFormRetainsTargetUntilExplicitEdit(t *testing.T) {
 	replacement.id = p.id
 	s.pages.Replace(0, replacement)
 	a.executePanelRequest(commandRequest("sidebar.configure", string(commandArguments(uiCommandArgs{Page: p.id, Query: uiText("must reject")}))))
-	if a.commands.panel.result.Status != "rejected" || replacement.sideFilter != "" {
+	if a.commands.panel.result.Status != "rejected" || replacement.sidebar.Filter() != "" {
 		t.Fatal("stale form targeted recreated page")
 	}
 	auxiliaryRun(t, a, "commands.form", uiCommandArgs{Mode: "edit", Fields: []commandFormField{{Name: "page", Value: q.id}}})

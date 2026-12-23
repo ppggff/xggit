@@ -168,7 +168,7 @@ func TestRepositoryPreferenceSidebarOwnerSessionAndFormRestore(t *testing.T) {
 	other := &session{repo: p.repo, pages: workspacenav.Of(newPage(p.repo, "history", "history"))}
 	b.sessions = workspacenav.Of(other)
 	b.restoreSession(other)
-	if other.current().sideFilter != s.current().sideFilter || other.current().sideSort != s.current().sideSort || sidebarMode(other) != sidebarMode(s) || !reflect.DeepEqual(other.current().groupSort, s.current().groupSort) || len(b.commands.executions) != 0 {
+	if other.current().sidebar.Filter() != s.current().sidebar.Filter() || other.current().sidebar.Sort() != s.current().sidebar.Sort() || sidebarMode(other) != sidebarMode(s) || !reflect.DeepEqual(other.current().sidebar.Orders(), s.current().sidebar.Orders()) || len(b.commands.executions) != 0 {
 		t.Fatal("sidebar session not restored")
 	}
 	front := newPage(p.repo, "foreground", "tag")
@@ -178,7 +178,7 @@ func TestRepositoryPreferenceSidebarOwnerSessionAndFormRestore(t *testing.T) {
 	if s.current() != front {
 		t.Fatal("sidebar configuration moved focus")
 	}
-	if _, ok := s.current().groupSort["BRANCHES"]; ok {
+	if _, ok := s.current().sidebar.Orders()["BRANCHES"]; ok {
 		t.Fatal("reset did not inherit default")
 	}
 	for _, args := range []uiCommandArgs{{Group: "branches", Reset: uiBool(true), Sort: "name"}, {Mode: "invalid"}, {Group: "tags", FoldersFirst: uiBool(true)}, {Group: "favorites", Sort: "current"}} {
@@ -214,13 +214,13 @@ func TestRepositoryPreferenceUIAndBoundedQuery(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt.Type("filtered")
-	if s.current().sideFilter != "filtered" {
+	if s.current().sidebar.Filter() != "filtered" {
 		t.Fatal("filter candidate not applied")
 	}
 	if err := tt.Click("清除侧栏过滤"); err != nil {
 		t.Fatal(err)
 	}
-	if s.current().sideFilter != "" {
+	if s.current().sidebar.Filter() != "" {
 		t.Fatal("clear bypassed command")
 	}
 	if a.commands.executions[a.commands.order[len(a.commands.order)-1]].result.CommandID != "sidebar.configure" {
@@ -303,12 +303,12 @@ func TestRepositoryPreferenceBackgroundOwnerCandidatesAndGuards(t *testing.T) {
 func TestRepositoryPreferenceAbsentResetAndSearchSaveFailure(t *testing.T) {
 	a, p, _ := readingFixture(t)
 	s := a.current()
-	if s.current().groupSort != nil {
+	if s.current().sidebar.Orders() != nil {
 		t.Fatal("fixture unexpectedly configured")
 	}
 	before := a.UIState().Token
 	r := preferenceRun(t, a, "sidebar.configure", uiCommandArgs{Group: "branches", Reset: uiBool(true)})
-	if len(r.Receipts) != 0 || s.current().groupSort != nil || a.UIState().Token != before {
+	if len(r.Receipts) != 0 || s.current().sidebar.Orders() != nil || a.UIState().Token != before {
 		t.Fatal("reset published nil-to-empty change", r)
 	}
 	a.rememberSearch(p.repo, searchRecord{Mode: "history", Worktree: p.repo.Path, Query: gitread.Query{Text: "keep unchanged"}})
@@ -331,12 +331,12 @@ func TestRepositoryPreferenceSidebarDefaultFolderCompatibility(t *testing.T) {
 	set(uiCommandArgs{Sort: "folders-recent"})
 	set(uiCommandArgs{Group: "branches", Sort: "name", FoldersFirst: uiBool(false)})
 	set(uiCommandArgs{Sort: "name"})
-	if sidebarSortID(p.sideSort) != "folders-name" || groupOrder(s, "BRANCHES").FoldersFirst || !groupOrder(s, "REMOTE / origin").FoldersFirst {
-		t.Fatal(p.sideSort, p.groupSort)
+	if sidebarSortID(p.sidebar.Sort()) != "folders-name" || groupOrder(s, "BRANCHES").FoldersFirst || !groupOrder(s, "REMOTE / origin").FoldersFirst {
+		t.Fatal(p.sidebar.Sort(), p.sidebar.Orders())
 	}
 	set(uiCommandArgs{FoldersFirst: uiBool(false)})
-	if sidebarSortID(p.sideSort) != "name" {
-		t.Fatal(p.sideSort)
+	if sidebarSortID(p.sidebar.Sort()) != "name" {
+		t.Fatal(p.sidebar.Sort())
 	}
 	set(uiCommandArgs{Sort: "recent", FoldersFirst: uiBool(true)})
 	set(uiCommandArgs{Group: "branches", Reset: uiBool(true)})

@@ -15,7 +15,7 @@ func sidebarScaleFixture(tabs int) (*App, *session) {
 	a.sessions = workspacenav.Of(s)
 	for i := range tabs {
 		p := newPage(repo, fmt.Sprint("tab ", i), "history")
-		p.collapsed = nil
+		p.sidebar = p.sidebar.WithCollapsed(nil)
 		s.pages.Append(p)
 	}
 	for i := range 400 {
@@ -71,16 +71,16 @@ func BenchmarkSidebarReferencePages(b *testing.B) {
 	b.Run("expanded-cursor", func(b *testing.B) {
 		a, s := sidebarScaleFixture(1)
 		p := s.current()
-		p.collapsed = map[string]bool{"REMOTE / origin": false}
+		p.sidebar = p.sidebar.WithCollapsed(map[string]bool{"REMOTE / origin": false})
 		rows := a.cachedSidebarRows(s, nil).rows
 		if len(rows) < 2400 {
 			b.Fatal(len(rows))
 		}
-		p.sideCursorKey = sidebarRowKey(rows[len(rows)-1])
+		p.sidebar = p.sidebar.WithCursor(sidebarRowKey(rows[len(rows)-1]))
 		b.ReportAllocs()
 		for b.Loop() {
 			state := a.pageSidebarState(s, p, s.referenceLookup())
-			if state.Cursor != p.sideCursorKey {
+			if state.Cursor != p.sidebar.Cursor() {
 				b.Fatal("lost last item")
 			}
 		}

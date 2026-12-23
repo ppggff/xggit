@@ -1,5 +1,7 @@
 package app
 
+import "xggit/internal/feature/sidebar"
+
 import (
 	"github.com/egoist/mygo/ui"
 	"reflect"
@@ -11,7 +13,7 @@ import (
 )
 
 func TestSidebarFolderPriorityPreservesSiblingSort(t *testing.T) {
-	s := &session{pages: workspacenav.Of(&page{collapsed: map[string]bool{}}), repo: &gitread.Repo{Common: "repo"}, refs: []gitread.Ref{
+	s := &session{pages: workspacenav.Of(&page{sidebar: sidebar.State{}.WithCollapsed(map[string]bool{})}), repo: &gitread.Repo{Common: "repo"}, refs: []gitread.Ref{
 		{Name: "refs/heads/a", Kind: "branch", Time: 90},
 		{Name: "refs/heads/z/old", Kind: "branch", Time: 10},
 		{Name: "refs/heads/z/new", Kind: "branch", Time: 80},
@@ -29,7 +31,7 @@ func TestSidebarFolderPriorityPreservesSiblingSort(t *testing.T) {
 		{"文件夹优先 · 名称", []string{"b", "z", "a", "c"}, []string{"new", "old"}},
 		{"文件夹优先 · 最近提交", []string{"z", "b", "a", "c"}, []string{"new", "old"}},
 	} {
-		s.current().sideSort = tc.mode
+		s.current().sidebar = s.current().sidebar.WithSort(tc.mode)
 		var roots, z []string
 		for _, r := range a.sideRows(s) {
 			if r.Group != "BRANCHES" {
@@ -52,7 +54,7 @@ func TestSidebarReferenceOrderReusesSessionCacheAndTracksInputs(t *testing.T) {
 	a := &App{prefs: defaults()}
 	s := &session{
 		repo:  &gitread.Repo{Common: "repo"},
-		pages: workspacenav.Of(&page{collapsed: map[string]bool{}, groupSort: map[string]sidebarOrder{}}),
+		pages: workspacenav.Of(&page{sidebar: sidebar.State{}.WithCollapsed(map[string]bool{}).WithOrders(map[string]sidebarOrder{})}),
 		refs: []gitread.Ref{
 			{Name: "refs/heads/z", Kind: "branch", OID: "old-z", Time: 2},
 			{Name: "refs/heads/a", Kind: "branch", OID: "old-a", Time: 1},
@@ -68,14 +70,14 @@ func TestSidebarReferenceOrderReusesSessionCacheAndTracksInputs(t *testing.T) {
 		}
 	}
 	check("initial name sort", "refs/heads/a", false)
-	s.current().sideFilter = "z"
-	s.current().collapsed["BRANCHES"] = true
+	s.current().sidebar = s.current().sidebar.WithFilter("z")
+	s.current().sidebar = s.current().sidebar.WithClosed("BRANCHES", true)
 	s.refs = append([]gitread.Ref(nil), s.refs...)
 	check("filter, fold and identical refs refresh", "refs/heads/a", true)
 	if s.refs[0].Name != "refs/heads/z" {
 		t.Fatal("sorting mutated the original refs")
 	}
-	s.current().sideSort = "最近提交"
+	s.current().sidebar = s.current().sidebar.WithSort("最近提交")
 	check("default sort changed", "refs/heads/z", false)
 	s.refs[1].Time = 3
 	s.refs[1].OID = "new-a"
@@ -83,7 +85,7 @@ func TestSidebarReferenceOrderReusesSessionCacheAndTracksInputs(t *testing.T) {
 	if s.current().sidebarRefOrder.sorted[0].OID != "new-a" {
 		t.Fatal("updated order holds stale ref metadata")
 	}
-	s.current().groupSort["BRANCHES"] = sidebarOrder{Order: "最近提交", StarredFirst: true}
+	s.current().sidebar = s.current().sidebar.WithOrder("BRANCHES", sidebarOrder{Order: "最近提交", StarredFirst: true})
 	check("group enables favorite priority", "refs/heads/a", false)
 	repo := s.repo.Identity()
 	favorite := Bookmark{Kind: "branch", Target: "refs/heads/z"}
@@ -95,7 +97,7 @@ func TestSidebarReferenceOrderReusesSessionCacheAndTracksInputs(t *testing.T) {
 	check("bookmark label and panel order do not change reference order", "refs/heads/z", true)
 	a.prefs.Stars[repo] = []Bookmark{unrelated}
 	check("removing favorite restores recent order", "refs/heads/a", false)
-	s.current().groupSort["BRANCHES"] = sidebarOrder{Order: "名称"}
+	s.current().sidebar = s.current().sidebar.WithOrder("BRANCHES", sidebarOrder{Order: "名称"})
 	check("group overrides default order", "refs/heads/a", false)
 }
 
@@ -107,7 +109,7 @@ func TestSidebarGroupHoverExcludesGroupGap(t *testing.T) {
 	if s.current() == nil {
 		s.pages = workspacenav.Of(newPage(s.repo, "history", "history"))
 	}
-	s.current().collapsed = map[string]bool{}
+	s.current().sidebar = s.current().sidebar.WithCollapsed(map[string]bool{})
 	a := &App{prefs: defaults()}
 	theme := appTheme("accent-light")
 	label := ""

@@ -81,7 +81,7 @@ func TestRemoveAppliedConditionPreservesActionAndOtherScopes(t *testing.T) {
 	if s.current() == nil {
 		s.pages = workspacenav.Of(newPage(s.repo, "history", "history"))
 	}
-	s.current().sideFilter = "backup"
+	s.current().sidebar = s.current().sidebar.WithFilter("backup")
 	if s.current() == nil {
 		s.pages = workspacenav.Of(newPage(s.repo, "history", "history"))
 	}

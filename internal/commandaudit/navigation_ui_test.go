@@ -48,7 +48,7 @@ func TestNavigationBoundaryRejectsOwnersCallbacksAndStalePorts(t *testing.T) {
 		{"internal/navigationui/helper.go", `func helper(){p.list.Key=func(i int)any{return frame.SidebarRow(i).Key}}`, "native list key captures authority"},
 		{"internal/navigationview/helper.go", `func cloneValues(v Values)Values{return v}`, "projection clone or native identity missing"},
 		{"internal/app/navigation_host.go", `func(a *App)sidebar(c *Context,s *session){helper(a)}`, "assembly executes unbounded helper"},
-		{"internal/app/navigation_host.go", `func(a *App)sidebar(c *Context,s *session){s.sideFilter="hidden"}`, "assembly writes business state"},
+		{"internal/app/navigation_host.go", `func(a *App)sidebar(c *Context,s *session){s.sidebar=s.sidebar.WithFilter("hidden")}`, "assembly writes business state"},
 		{"internal/app/navigation_host.go", `func(a *App)paletteView(c *Context){ui.Button(c,"x").OnClick(func(){a.invokeCommand(id,source,args)})}`, "assembly captures business closure"},
 		{"internal/app/navigation_host.go", `func(a *App)paletteView(c *Context){a.navigationUI.Navigator(c,frame);a.navigationUI.Release(scene)}`, "assembly releases live native frame"},
 		{"internal/app/navigation_host.go", `func(a *App)prepareNavigatorPresentation(){helper(n)}`, "derived projection calls unbounded helper"},

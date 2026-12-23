@@ -558,12 +558,12 @@ func (a *App) observeState(mode uiObservationMode) uiStateObservation {
 			sidebarRefs = s.referenceLookup()
 			sidebar = a.cachedSidebarRows(s, sidebarRefs)
 			repo.SidebarPreferences = sidebarPreferencesForRemotes(s, sidebarRefs.remoteGroups)
-			if index := sidebarCursorIndex(sidebar.rows, p.sideCursorKey); index >= 0 {
+			if index := sidebarCursorIndex(sidebar.rows, p.sidebar.Cursor()); index >= 0 {
 				repo.SidebarCursorKey = sidebarRowKey(sidebar.rows[index])
 			}
-			repo.SidebarRequestedCursorKey = p.sideCursorKey
+			repo.SidebarRequestedCursorKey = p.sidebar.Cursor()
 			repo.Included, repo.Hidden = mapKeys(p.included), mapKeys(p.hidden)
-			repo.SidebarFilter, repo.SidebarMode = p.sideFilter, sidebarMode(s)
+			repo.SidebarFilter, repo.SidebarMode = p.sidebar.Filter(), sidebarMode(s)
 		}
 		repo.LocationRequest = a.locationRequestState(s)
 		repo.SearchRecords, repo.SearchRecordCount = a.searchRecordStates(s)

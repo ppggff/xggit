@@ -1792,11 +1792,11 @@ func TestSidebarStateCannotLeakThroughUIHelpersRestoreOrOldDispatch(t *testing.T
 		`type commandKernelSidebarInteraction struct{State map[string]bool}`,
 		`func (a *App) sidebarRowsSnapshot(s *session) ([]Row,*session){return nil,s}`,
 		`func (a *App) sidebarRowsSnapshot(s *session){view:=s;a.buildSidebarRows(&view)}`,
-		`func (a *App) sidebarRowsSnapshot(s *session){view:=*s;view.collapsed=s.collapsed;a.buildSidebarRows(&view)}`,
-		`func (a *App) sidebarProjectionToken(s *session){s.collapsed=map[string]bool{}}`,
+		`func (a *App) sidebarRowsSnapshot(s *session){view:=*s;view.sidebar=s.sidebar;a.buildSidebarRows(&view)}`,
+		`func (a *App) sidebarProjectionToken(s *session){s.current().sidebar=s.current().sidebar.WithCursor("")}`,
 		`func (a *App) sidebarProjectionToken(s *session){a.repositoryPreferenceGuard(s)}`,
 		`func (a *App) sidebarProjectionToken(s *session){s.sideCursor++}`,
-		`func (a *App) sidebarProjectionToken(s *session){s.collapsed[key]=true}`,
+		`func (a *App) sidebarProjectionToken(s *session){s.current().sidebar.Collapsed()[key]=true}`,
 		`func helper(){f:=a.buildSidebarRows;f(s)}`,
 		`func helper(){refs:=a.sortedRefs(s); refs[0]=replacement}`,
 		`func helper(){_ = s.sidebarRefOrder}`,
@@ -1817,7 +1817,7 @@ func TestSidebarStateCannotLeakThroughUIHelpersRestoreOrOldDispatch(t *testing.T
 
 func TestSidebarPageAndCursorQueriesCannotPublishState(t *testing.T) {
 	for _, tt := range []struct{ file, body string }{
-		{"page_sidebar_state.go", `func (a *App) pageSidebarState(s *session,p *page){p.sideCursorKey="x"}`},
+		{"page_sidebar_state.go", `func (a *App) pageSidebarState(s *session,p *page){p.sidebar=p.sidebar.WithCursor("x")}`},
 		{"keyboard_focus.go", `func sidebarCursorIndex(rows []sideRow,key string){rows[0]=replacement}`},
 		{"keyboard_focus.go", `func sidebarRowKey(r sideRow){a.save()}`},
 		{"keyboard_focus.go", `func sidebarKeyMatches(r sideRow,key string){s.sideCursor++}`},
@@ -1830,6 +1830,43 @@ func TestSidebarPageAndCursorQueriesCannotPublishState(t *testing.T) {
 		}
 		if len(Check(report, reviewed(report))) == 0 {
 			t.Fatal("sidebar query allowed to write or publish", tt.body)
+		}
+	}
+}
+
+func TestSidebarQueryChangesOnlyItsDetachedState(t *testing.T) {
+	for _, tt := range []struct {
+		change string
+		ok     bool
+	}{
+		{`expanded.current().sidebar = expanded.current().sidebar.WithClosed(key, false)`, true},
+		{`expanded.current().sidebar = expanded.current().sidebar.WithCollapsed(none).WithFilterCollapsed(none)`, true},
+		{`expanded.current().sidebar = other.current().sidebar.WithClosed(key, false)`, false},
+		{`open := map[string]bool{}; open[key] = false; expanded.current().sidebar = expanded.current().sidebar.WithCollapsed(open)`, true},
+		{`open := s.current().included; open[key] = false`, false},
+		{`open := map[string]bool{}; open = s.current().included; open[key] = false`, false},
+		{`open := []map[string]bool{s.current().included}; open[0][key] = false`, false},
+		{`s.current().included[key] = false`, false},
+		{`var open = s.current().included; if key != "" { open := map[string]bool{}; _ = open }; open[key] = false`, false},
+		{`for _, open := range []map[string]bool{s.current().included} { open[key] = false }; open := map[string]bool{}; _ = open`, false},
+		{`open := map[string]bool{}; for _, open = range all { open[key] = false }`, false},
+		{`open := map[string]bool{}; p := &open; *p = s.current().included; open[key] = false`, false},
+		{`open := map[string]bool{}; _ = open; func(open map[string]bool) { open[key] = false }(s.current().included)`, false},
+		{`expanded.current().sidebar = other.current().sidebar`, false},
+		{`expanded.current().sidebar = expanded.current().sidebar.Restore()`, false},
+		{`expanded.current().sidebar = replace(expanded.current().sidebar)`, false},
+		{`expanded.current().sidebar, key = pair()`, false},
+		{`s.current().sidebar = s.current().sidebar.WithClosed(key, false)`, false},
+		{`expanded.current().title = expanded.current().title.WithClosed(key, false)`, false},
+	} {
+		root := t.TempDir()
+		writeSource(t, root, "sidebar_commands.go", "package app;func (a *App) sidebarContainerRows(s *session){expanded := detachedSidebarContext(s);"+tt.change+"}")
+		r, err := Scan(root)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if found := Check(r, reviewed(r)); (len(found) == 0) != tt.ok {
+			t.Error(tt.change, found)
 		}
 	}
 }
@@ -2491,7 +2528,7 @@ func TestSidebarDetachedProjectionCannotBorrowLivePage(t *testing.T) {
 	for _, body := range []string{
 		`p:=s.current(); return sidebarContext(s,p)`,
 		`p:=*s.current(); return sidebarContext(s,&p)`,
-		`p:=*s.current(); restorePageSidebar(&p,capturePageSidebar(&p)); p.collapsed=s.current().collapsed; return sidebarContext(s,&p)`,
+		`p:=*s.current(); restorePageSidebar(&p,capturePageSidebar(&p)); p.sidebar=s.current().sidebar; return sidebarContext(s,&p)`,
 	} {
 		root := t.TempDir()
 		writeSource(t, root, "page_sidebar_state.go", "package app;func detachedSidebarContext(s *session) session {"+body+"}")
