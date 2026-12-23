@@ -324,7 +324,7 @@ func TestHistorySelectionPresentationChangesKeepCompletedFileReading(t *testing.
 		}
 		q := newPage(p.repo, "restored", "history")
 		applyPageInputs(q, saved)
-		if q.currentPath != "other.txt" || q.restoreReading == nil || q.restoreReading.Reading.Diff == nil {
+		if q.currentPath != "other.txt" || q.detail.next.reading == nil || q.detail.next.reading.Reading.Diff == nil {
 			t.Fatal("completed file reading not restorable")
 		}
 	}

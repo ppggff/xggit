@@ -76,7 +76,7 @@ func TestSavedRenderedPreviewRestoredAfterRealFileLoad(t *testing.T) {
 		p := newPage(r, "file", "compare")
 		applyPageInputs(p, saved)
 		if wrong {
-			p.restoreReading.CurrentPath = "other.md"
+			p.detail.next.reading.CurrentPath = "other.md"
 		}
 		f := gitread.File{Path: "README.md"}
 		apply, err := readFile(context.Background(), r, p.comparison, p.mode, p.side, p.scope, false, f)
@@ -89,18 +89,18 @@ func TestSavedRenderedPreviewRestoredAfterRealFileLoad(t *testing.T) {
 		if wrong {
 			want = 1
 		}
-		if p.preview != want || p.restoreReading != nil || p.md == nil || !strings.Contains(string(p.raw), "Heading") {
+		if p.preview != want || p.detail.next.reading != nil || p.md == nil || !strings.Contains(string(p.raw), "Heading") {
 			t.Fatalf("preview=%d want %d", p.preview, want)
 		}
 	}
 	p := newPage(r, "", "")
-	p.restoreReading = &savedPage{Preview: 2}
+	p.detail.next.reading = &savedPage{Preview: 2}
 	applyPageInputs(p, savedPage{})
-	if p.restoreReading != nil {
+	if p.detail.next.reading != nil {
 		t.Fatal("old restore intent leaked")
 	}
 	// Unsupported rendered files retain the readable fallback.
-	p = &page{readingSession: readingSession{preview: 1, currentPath: "file.txt"}, restoreReading: &savedPage{CurrentPath: "file.txt", Preview: 2}}
+	p = &page{readingSession: readingSession{preview: 1, currentPath: "file.txt"}, detail: detailSlot{slotWait: slotWait[detailTarget]{next: detailTarget{reading: &savedPage{CurrentPath: "file.txt", Preview: 2}}}}}
 	restoreReadingPreview(p)
 	if p.preview != 1 {
 		t.Fatal("unavailable renderer selected")

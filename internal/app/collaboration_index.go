@@ -234,7 +234,7 @@ func (a *App) reuseCommentPage(v *readLifecycleIntent, location collaboration.An
 		// line context after loading, before exposing the discussion.
 		saved := pendingPageTarget(q)
 		if saved == nil {
-			saved = q.restoreReading
+			saved = q.detail.next.reading
 		}
 		if saved == nil || location.Worktree != "" {
 			return false

@@ -2,7 +2,11 @@ package app
 
 import (
 	"errors"
+	"os"
+	"os/exec"
+	"path/filepath"
 	"reflect"
+	"strings"
 	"testing"
 	"xggit/internal/gitread"
 )
@@ -357,23 +361,32 @@ func TestReadThatIsNotAdmittedLeavesTheRunningOne(t *testing.T) {
 
 func TestVersionSideReadLeavesTheDetailTarget(t *testing.T) {
 	a, p, q := listedHistory(t)
+	p.reopenFile("other.txt")
+	r := runOnPage(t, a, q, p, "file.side", `{"side":"old"}`)
+	if r.Status != "completed" || p.side != 1 || p.detail.next.side != nil || p.detail.next.path != "other.txt" {
+		t.Fatal("version side changed the detail target", r.Status, r.Error, p.side, p.detail.next)
+	}
+}
+
+func TestReplacedDetailTargetWithdrawsAVersionSide(t *testing.T) {
+	a, p, q := listedHistory(t)
+	raw := string(p.raw)
 	r := a.ExecuteUICommand(a.pageCommandRequest("file.side", `{"side":"old"}`))
-	if r.Status != "accepted" || !p.fileJob.busy {
+	if r.Status != "accepted" || p.detail.next.side == nil {
 		t.Fatal(r.Status, r.Error)
 	}
-	p.detail.begin(detailTarget{path: "other.txt"}, 99)
-	if r = finishHistorySelection(t, a, q, r); r.Status != "completed" {
-		t.Fatal(r.Status, r.Error)
-	}
-	if !p.detail.reading(99) || p.detail.next.path != "other.txt" {
-		t.Fatal("version side ended the detail read", p.detail.phase, p.detail.next)
+	p.retargetDetail(false)
+	finishRead(t, q, &p.fileJob)
+	if p.side != 0 || string(p.raw) != raw || readingValue(p).PendingSide != "" {
+		t.Fatal("withdrawn version was installed", p.side, p.detail.next)
 	}
 }
 
 func TestShallowBoundaryKeepsTheFileToReopen(t *testing.T) {
 	a, p, _ := listedHistory(t)
 	p.commit.Shallow, p.comparison.Old = true, ""
-	p.reopenFile("other.txt")
+	saved := &savedPage{CurrentPath: "other.txt"}
+	p.reopenAt(saved)
 	plan, err := a.prepareDetailRead(p, nil)
 	if err != nil || plan.kind != detailShallow {
 		t.Fatal(err, plan)
@@ -382,7 +395,7 @@ func TestShallowBoundaryKeepsTheFileToReopen(t *testing.T) {
 	a.taskBinding = plan.resources.binding
 	defer func() { a.taskBinding = nil }()
 	a.beginDetailRead(plan, nil)
-	if !plan.installed || p.detail.phase != slotIdle || p.detail.next.path != "other.txt" || p.currentPath != "" {
+	if !plan.installed || p.detail.phase != slotIdle || p.detail.next.path != "other.txt" || p.detail.next.reading != saved || p.currentPath != "" {
 		t.Fatal("boundary lost the file to reopen", plan.installed, p.detail.phase, p.detail.next.path)
 	}
 }
@@ -444,5 +457,267 @@ func TestUndoWaitsForAStoppedRestore(t *testing.T) {
 	}
 	if r := runOnPage(t, a, q, p, "history.undo", `{}`); r.Status == "completed" || p.primary.next.saved == nil {
 		t.Fatal("undo replaced the saved page", r.Status)
+	}
+}
+
+func waitingCopy(t *testing.T, a *App, saved savedPage) *page {
+	t.Helper()
+	s := a.current()
+	dest := newPage(s.repo, saved.Title, saved.Kind)
+	saved.PageID = dest.id
+	dest.awaitRestore(&saved)
+	s.pages.Append(dest)
+	s.pages.Select(dest)
+	return dest
+}
+
+// Saved search results follow the same rules as a saved list, but the page
+// stays usable: a new search replaces them, and only once it has succeeded.
+func TestStoppedSearchRestoreIsKeptUntilASearchSucceeds(t *testing.T) {
+	stops := map[string]func(*App, *page){
+		"canceled": func(_ *App, p *page) { cancelPageHistoryRead(p) },
+		"refused":  func(a *App, _ *page) { a.current().commandEpoch++ },
+	}
+	for name, stop := range stops {
+		for _, next := range []string{"refresh", "search"} {
+			t.Run(name+" "+next, func(t *testing.T) {
+				a, source, _ := resultSearchFixture(t)
+				q := fileSelectionQueue(a)
+				saved := capturePage(source)
+				p := waitingCopy(t, a, saved)
+				reachRestoreStage(t, a, q, p, "list")
+				stop(a, p)
+				finishRead(t, q, &p.historyJob)
+				a.maintainPageRestores()
+				if p.historyJob.busy || p.primary.phase != slotStopped || p.listTarget() == nil || pageSnapshot(p).AppliedSearch != "e" {
+					t.Fatal("stopped search lost its target or restarted", p.primary.phase, p.historyJob.busy)
+				}
+				if next == "refresh" {
+					if r := runOnPage(t, a, q, p, "page.refresh", `{}`); r.Status != "completed" || len(p.matches) != len(source.matches) || p.listTarget() != nil {
+						t.Fatal("refresh did not restore the results", r.Status, r.Error, len(p.matches))
+					}
+					return
+				}
+				if r := runOnPage(t, a, q, p, "history.search", `{"kind":"code","query":"((","regexp":true}`); r.Status != "failed" || p.listTarget() == nil || len(p.matches) != 0 {
+					t.Fatal("failed search replaced the saved one", r.Status, r.Error)
+				}
+				if r := runOnPage(t, a, q, p, "history.search", `{"kind":"code","query":"e","regexp":false}`); r.Status != "completed" || len(p.matches) == 0 || p.primary.phase != slotIdle {
+					t.Fatal("new search did not replace the saved one", r.Status, r.Error, p.primary.phase)
+				}
+			})
+		}
+	}
+}
+
+func TestSearchReadEndsWithItsTarget(t *testing.T) {
+	a, source, _ := resultSearchFixture(t)
+	q := fileSelectionQueue(a)
+	p := waitingCopy(t, a, capturePage(source))
+	reachRestoreStage(t, a, q, p, "list")
+	read := p.primary
+	plan, err := a.prepareSearchRead(p, &uiCommandExecution{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	plan.resources = a.snapshotReadResources(p.repo.Location())
+	a.beginSearchRead(plan, nil)
+	if plan.generation != 0 || p.primary != read {
+		t.Fatal("refused search took over", plan.generation, p.primary.phase)
+	}
+	p.primary.park(p.primary.next)
+	finishRead(t, q, &p.historyJob)
+	if len(p.matches) != 0 || p.primary.phase != slotParked {
+		t.Fatal("search published for a target it no longer owns", len(p.matches), p.primary.phase)
+	}
+}
+
+func comparisonSnapshot(t *testing.T, a *App, p *page, q chan func()) savedPage {
+	t.Helper()
+	comparison := p.comparison
+	if comparison.Old == "" {
+		t.Fatal("fixture commit has no parent")
+	}
+	c := newPage(p.repo, "compare", "compare")
+	c.comparison = comparison
+	a.current().pages.Append(c)
+	a.current().pages.Select(c)
+	runOnPage(t, a, q, c, "page.refresh", `{}`)
+	if r := runOnPage(t, a, q, c, "file.select", `{"path":"other.txt"}`); r.Status != "completed" {
+		t.Fatal(r.Status, r.Error)
+	}
+	return capturePage(c)
+}
+
+// The place to return to waits only while its file can still be read.
+func TestSavedPlaceEndsWithTheRead(t *testing.T) {
+	a, home, _, req, _ := cliUIFixture(t)
+	q := fileSelectionQueue(a)
+	saved := comparisonSnapshot(t, a, home, q)
+	readiness := func() string { return cliUIViewFor(t, a, req).Readiness }
+	t.Run("nothing changed", func(t *testing.T) {
+		saved := saved
+		saved.Comparison.Old = saved.Comparison.New
+		p := waitingCopy(t, a, saved)
+		a.maintainPageRestores()
+		if readiness() != "loading" {
+			t.Fatal("restore is not reported", readiness())
+		}
+		settlePage(t, q, p)
+		if p.message == "" || p.detail.next.reading != nil || readingPending(p) || readiness() != "ready" {
+			t.Fatal("page still waits for a file it does not have", p.message, readiness())
+		}
+	})
+	t.Run("read failed", func(t *testing.T) {
+		saved := saved
+		saved.Comparison.New = strings.Repeat("1", 40)
+		p := waitingCopy(t, a, saved)
+		a.maintainPageRestores()
+		settlePage(t, q, p)
+		if p.detailJob.err == "" || p.detail.next.reading == nil || readiness() != "failed" {
+			t.Fatal("failed read is not reported or lost its place", p.detailJob.err, readiness())
+		}
+	})
+	t.Run("mode changed", func(t *testing.T) {
+		p := waitingCopy(t, a, saved)
+		a.maintainPageRestores()
+		settlePage(t, q, p)
+		p.detail.next.reading = &saved
+		r := a.ExecuteUICommand(a.pageCommandRequest("detail.mode", `{"mode":"tree"}`))
+		if r.Status != "accepted" || p.detail.next.reading != nil {
+			t.Fatal("another mode returns to the old place", r.Status, r.Error)
+		}
+		finishHistorySelection(t, a, q, r)
+		settlePage(t, q, p)
+	})
+	t.Run("canceled", func(t *testing.T) {
+		p := waitingCopy(t, a, saved)
+		reachRestoreStage(t, a, q, p, "detail")
+		cancelPageRead(p)
+		if readiness() == "ready" {
+			t.Fatal("canceled restore is reported as ready")
+		}
+		if r := runOnPage(t, a, q, p, "page.refresh", `{}`); r.Status != "completed" || p.currentPath != "other.txt" || p.detail.next.reading != nil {
+			t.Fatal("refresh did not return to the saved file", r.Status, r.Error, p.currentPath)
+		}
+	})
+}
+
+func TestCanceledWorktreeFileRestoreCanBeRefreshed(t *testing.T) {
+	a, home, q := listedHistory(t)
+	saved := comparisonSnapshot(t, a, home, q)
+	saved.Mode, saved.CurrentPath, saved.Comparison = 1, "README.md", gitread.Comparison{New: "WORKTREE"}
+	p := waitingCopy(t, a, saved)
+	a.maintainPageRestores()
+	finishRead(t, q, &p.historyJob)
+	if !p.fileJob.busy {
+		t.Fatal("file is not being read", p.historyJob.err)
+	}
+	cancelPageRead(p)
+	if r := runOnPage(t, a, q, p, "page.refresh", `{}`); r.Status != "completed" || p.currentPath != "README.md" || !p.hasSource() {
+		t.Fatal("refresh did not read the file", r.Status, r.Error, p.fileJob.err)
+	}
+}
+
+// A file too large to load only shows a notice. Its place waits for the file
+// to be loaded, without the page reporting a read.
+func TestLargeFileKeepsItsSavedPlaceUntilLoaded(t *testing.T) {
+	for _, kind := range []string{"compare", "working", "history", "history clear"} {
+		t.Run(kind, func(t *testing.T) {
+			a, home, q := listedHistory(t)
+			saved := comparisonSnapshot(t, a, home, q)
+			line := strings.Repeat("x", 99) + "\n"
+			if err := os.WriteFile(filepath.Join(home.repo.Path, "README.md"), []byte(strings.Repeat(line, gitread.MaxBlob/len(line)+10)), 0600); err != nil {
+				t.Fatal(err)
+			}
+			saved.Kind, saved.Mode, saved.CurrentPath, saved.Comparison = kind, 1, "README.md", gitread.Comparison{New: "WORKTREE"}
+			if strings.HasPrefix(kind, "history") {
+				cmd := exec.Command("git", "-C", home.repo.Path, "-c", "commit.gpgsign=false", "-c", "core.hooksPath=/dev/null", "commit", "-am", "large")
+				if out, err := cmd.CombinedOutput(); err != nil {
+					t.Fatal(err, string(out))
+				}
+				oid, err := exec.Command("git", "-C", home.repo.Path, "rev-parse", "HEAD").Output()
+				if err != nil {
+					t.Fatal(err)
+				}
+				a.current().pages.Select(home)
+				runOnPage(t, a, q, home, "page.refresh", `{}`)
+				runOnPage(t, a, q, home, "history.select", `{"mode":"replace","commits":["`+strings.TrimSpace(string(oid))+`"]}`)
+				runOnPage(t, a, q, home, "detail.mode", `{"mode":"tree"}`)
+				runOnPage(t, a, q, home, "file.select", `{"path":"README.md"}`)
+				saved = capturePage(home)
+			}
+			if kind == "working" {
+				saved.Mode, saved.Scope, saved.Comparison.Scope = 0, "unstaged", "unstaged"
+			}
+			p := waitingCopy(t, a, saved)
+			a.maintainPageRestores()
+			settlePage(t, q, p)
+			if !p.largeFile || p.detail.next.reading == nil || readingPending(p) {
+				t.Fatal("large file still waits or lost its place", p.message, p.fileJob.err, p.detail)
+			}
+			if strings.HasPrefix(kind, "history") {
+				args := `{"mode":"replace","commits":["` + p.commit.OID + `"]}`
+				if kind == "history clear" {
+					args = `{"mode":"clear"}`
+				}
+				// Neither reads a detail again, so nothing starts to wait.
+				if r := runOnPage(t, a, q, p, "history.select", args); r.Status != "completed" || p.detail.next.reading == nil || readingPending(p) || !contextPageReady(p) {
+					t.Fatal("selecting without a read starts to wait", r.Status, r.Error)
+				}
+				if kind == "history clear" {
+					return
+				}
+			}
+			if r := runOnPage(t, a, q, p, "file.load", `{}`); r.Status != "completed" || p.largeFile || p.detail.next.reading != nil {
+				t.Fatal("loaded file did not use the saved place", r.Status, r.Error)
+			}
+		})
+	}
+}
+
+func TestSettledFileEndsOnlyItsOwnWait(t *testing.T) {
+	saved, mode := &savedPage{CurrentPath: "a.txt"}, 1
+	for name, c := range map[string]struct {
+		next    detailTarget
+		stopped bool
+		reading bool
+		settles bool
+	}{
+		"parked file":     {next: detailTarget{path: "a.txt", reading: saved}, settles: true},
+		"stopped file":    {next: detailTarget{path: "a.txt", reading: saved}, stopped: true, settles: true},
+		"running detail":  {next: detailTarget{path: "a.txt", reading: saved}, reading: true},
+		"selected commit": {next: detailTarget{selected: true, reading: saved}, stopped: true},
+		"requested mode":  {next: detailTarget{mode: &mode, reading: saved}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			p := newPage(&gitread.Repo{}, "", "compare")
+			p.detail.park(c.next)
+			if c.stopped || c.reading {
+				p.detail.begin(c.next, 1)
+			}
+			if c.stopped {
+				p.detail.stop(1)
+			}
+			p.settleFile()
+			want := c.next
+			if c.settles {
+				want = detailTarget{reading: saved}
+			}
+			if p.detail.next != want || (p.detail.phase == slotIdle) != c.settles || p.placePending() == c.settles || contextPageReady(p) && !c.settles {
+				t.Fatal("unexpected wait", p.detail.phase, p.detail.next)
+			}
+		})
+	}
+}
+
+func TestOnlyANewSelectionMakesAShownDetailWait(t *testing.T) {
+	p := newPage(&gitread.Repo{}, "", "history")
+	p.retargetDetail(false)
+	if _, waiting := p.detail.waiting(); waiting {
+		t.Fatal("a shown detail started to wait")
+	}
+	p.retargetDetail(true)
+	if next, waiting := p.detail.waiting(); !waiting || !next.selected {
+		t.Fatal("a new selection does not wait", next)
 	}
 }

@@ -206,7 +206,7 @@ func TestReadingFileViewButtonsUseCommandAndRestore(t *testing.T) {
 	}
 	saved := capturePage(p)
 	p.preview = 0
-	p.restoreReading = &saved
+	p.detail.next.reading = &saved
 	restoreReadingPreview(p)
 	if p.preview != 2 {
 		t.Fatal("preview not restored")

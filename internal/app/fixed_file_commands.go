@@ -38,7 +38,7 @@ func primaryPageReady(p *page) bool {
 	case "tag":
 		return tagPayloadReady(p)
 	case "search":
-		return p.restoreSearch == nil && p.searchReading.index != nil
+		return p.listTarget() == nil && p.searchReading.index != nil
 	}
 	return false
 }

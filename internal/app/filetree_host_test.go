@@ -166,7 +166,7 @@ func TestFileTreeEmptyPendingSnapshotCannotOverwriteSavedViewport(t *testing.T) 
 	p.files = nil
 	p.buildTree()
 	p.restoreFilesPosition(stdwidgets.ListPosition{Row: 80, Offset: 3}, "file-080.go")
-	p.restoreReading = &savedPage{Reading: &pageReading{Files: p.filesPosition, FilesAnchor: p.filesAnchor}}
+	p.reopenAt(&savedPage{Reading: &pageReading{Files: p.filesPosition, FilesAnchor: p.filesAnchor}})
 	tt := ui.NewTester(func(c *ui.Context) { a.filesView(c, p) }, 500, 280)
 	tt.Frame()
 	saved := captureReading(p)
@@ -180,7 +180,7 @@ func TestFileTreeEmptyPendingSnapshotCannotOverwriteSavedViewport(t *testing.T) 
 		p.files[i] = gitread.File{Path: fmtFileTreePath(i)}
 	}
 	p.buildTree()
-	p.restoreReading = nil
+	p.detail.clear()
 	tt.Frame()
 	saved = captureReading(p)
 	if saved.Files.Row != 80 || saved.FilesAnchor != "file-080.go" {

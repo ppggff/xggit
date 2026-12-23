@@ -49,7 +49,7 @@ func (a *App) applyFileReadingOptions(v *readLifecycleIntent) error {
 	if !a.publishReadModel(a.commands.active, "reading.options.applied", commandKernelTarget{Presentation: &before}, commandKernelTarget{Presentation: &after}, func() {
 		p.onlyFile, p.follow = after.OnlyFile, after.Follow
 		p.reopenFile(p.currentPath)
-		p.restoreReading = nil
+		p.dropReading()
 	}) {
 		return fmt.Errorf("阅读操作已失效")
 	}

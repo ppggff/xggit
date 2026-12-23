@@ -116,7 +116,7 @@ func searchRowForTarget(p *page, args uiCommandArgs) (int, error) {
 	return -1, fmt.Errorf("此路径和行号不在当前搜索结果中")
 }
 func resultPageDisabled(s *session, p *page, id string) string {
-	if p.restoreUnfinished() || p.restoreSearch != nil || p.historyJob.busy {
+	if p.restoreUnfinished() || p.listTarget() != nil || p.historyJob.busy {
 		return "请等待读取完成"
 	}
 	if strings.HasPrefix(id, "blame.") {

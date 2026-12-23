@@ -87,7 +87,7 @@ func (a *App) artifactView(c *ui.Context, p *page) {
 
 func cancelPageHistoryRead(p *page) {
 	p.historyJob.stop()
-	if p.restoring() || p.listTarget() != nil || p.restoreSearch != nil {
+	if p.restoring() || p.listTarget() != nil {
 		p.historyJob.err = "读取已取消，请刷新重试"
 	}
 }

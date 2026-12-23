@@ -223,10 +223,10 @@ func TestSearchSnapshotRepeatedPendingRestoreKeepsDraftAnchorAndAppliedQuery(t *
 		q := fileSelectionQueue(b)
 		dest.awaitRestore(&saved)
 		b.readRestoredPage(owner, dest)
-		for dest.restoreSearch == nil && dest.historyJob.busy {
+		for dest.listTarget() == nil && dest.historyJob.busy {
 			fileSelectionApply(t, q)
 		}
-		if dest.restoreSearch == nil {
+		if dest.listTarget() == nil {
 			t.Fatal("no pending search snapshot", b.error)
 		}
 		// Rebuilding while the applied query has not returned must preserve original
@@ -348,10 +348,10 @@ func TestSearchFailedSnapshotRefreshRetriesAppliedQueryWithoutSubmittingDraft(t 
 	q := fileSelectionQueue(b)
 	dest.awaitRestore(&saved)
 	b.readRestoredPage(s, dest)
-	for dest.restoreSearch == nil && dest.historyJob.busy {
+	for dest.listTarget() == nil && dest.historyJob.busy {
 		fileSelectionApply(t, q)
 	}
-	if dest.restoreSearch == nil {
+	if dest.listTarget() == nil {
 		t.Fatal("missing pending snapshot", b.error)
 	}
 	// Retire the original worker; the installed snapshot remains retry data.
@@ -359,7 +359,7 @@ func TestSearchFailedSnapshotRefreshRetriesAppliedQueryWithoutSubmittingDraft(t 
 	dest.historyJob.err = "transient grep failure"
 	roots := len(b.commands.order)
 	got := waitReadLifecycle(t, b, q, b.ExecuteUICommand(b.pageCommandRequest("page.refresh", "{}")))
-	if got.Status != "completed" || len(dest.matches) != len(p.matches) || dest.searchReading.text != p.searchReading.text || dest.queryText != "unsubmitted [ draft" || dest.restoreSearch != nil || len(b.commands.order) != roots+1 || len(presentationFacts(got, "page.body.ready")) != 2 || len(b.prefs.Searches) != 0 {
+	if got.Status != "completed" || len(dest.matches) != len(p.matches) || dest.searchReading.text != p.searchReading.text || dest.queryText != "unsubmitted [ draft" || dest.listTarget() != nil || len(b.commands.order) != roots+1 || len(presentationFacts(got, "page.body.ready")) != 2 || len(b.prefs.Searches) != 0 {
 		t.Fatal("snapshot retry lost actual query/state", got.Status, got.Error, b.error, dest.queryText, len(dest.matches), len(got.Receipts))
 	}
 	s.stop()

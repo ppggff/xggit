@@ -175,7 +175,6 @@ func (a *App) applyReadingConfiguration(v *readLifecycleIntent) error {
 			p.configureReading(next, v.id == "comparison.swap")
 			p.stashPart, p.parent = next.Part, next.Parent-1
 			p.detail.park(detailTarget{selected: p.detail.next.selected, path: p.currentPath})
-			p.restoreReading = nil
 		}
 	}, old, next) {
 		return nil

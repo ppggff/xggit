@@ -83,7 +83,7 @@ func (a *App) prepareDetailRead(p *page, e *uiCommandExecution) (*detailReadPlan
 	p.expandAllPending = false
 	p.directoryLoading = ""
 	modeChange := p.detail.next.mode != nil
-	plan := &detailReadPlan{owner: s, page: p, repo: p.repo, guard: guard, execution: e, job: &p.detailJob, kind: detailChanges, sourceKey: fileBodyPoseKey(p), selection: p.selected.revision, pendingMode: p.detail.next.mode, pendingSide: p.pendingFileSide, readingTarget: p.readingTarget, mode: requestedDetailMode(p), preview: p.preview, full: p.fullContext, preserveOnFileError: modeChange}
+	plan := &detailReadPlan{owner: s, page: p, repo: p.repo, guard: guard, execution: e, job: &p.detailJob, kind: detailChanges, sourceKey: fileBodyPoseKey(p), selection: p.selected.revision, pendingMode: p.detail.next.mode, pendingSide: p.detail.next.side, readingTarget: p.readingTarget, mode: requestedDetailMode(p), preview: p.preview, full: p.fullContext, preserveOnFileError: modeChange}
 	plan.pair = p.explicitCommitComparison()
 	if plan.pair {
 		plan.endpoints = p.comparisonCommitPair()
@@ -385,7 +385,7 @@ func (a *App) detailReadCurrent(plan *detailReadPlan) bool {
 	// executor or scheduler callback. Task and snapshot ports still require the
 	// exact binding installed by their original completion.
 	direct := plan.kind == detailShallow && !plan.snapshot && plan.task == nil
-	poseCurrent := fileBodyPoseKey(p) == plan.sourceKey && p.detail.next.mode == plan.pendingMode && p.pendingFileSide == plan.pendingSide && p.fullContext == plan.full
+	poseCurrent := fileBodyPoseKey(p) == plan.sourceKey && p.detail.next.mode == plan.pendingMode && p.detail.next.side == plan.pendingSide && p.fullContext == plan.full
 	if plan.mergeStats != nil {
 		poseCurrent = plan.mode == p.mode && p.detail.next.mode == nil && plan.execution != nil && plan.execution.selection != nil && plan.job == &p.statsJob
 	}
@@ -542,7 +542,7 @@ func (a *App) installSnapshotDetailResult(plan *detailReadPlan, result detailRea
 		if v := plan.reading; v != nil && v.Reading != nil {
 			plan.page.restoreFilesPosition(v.Reading.Files, v.Reading.FilesAnchor)
 		}
-		plan.page.restoreReading = nil
+		plan.page.dropReading()
 	}
 	if plan.external == nil {
 		a.reconcileNavigationPage(plan.page, true)
@@ -602,7 +602,7 @@ func (a *App) installDetailResult(plan *detailReadPlan, result detailReadResult)
 	}
 	if result.failure != nil {
 		if plan.kind == detailSide {
-			p.pendingFileSide = nil
+			p.detail.next.side = nil
 		} else if plan.pendingMode != nil {
 			p.detail.clear()
 		} else if plan.kind != detailSide {
@@ -631,8 +631,8 @@ func (a *App) installDetailResult(plan *detailReadPlan, result detailReadResult)
 		p.commit = base.commit
 	}
 	if plan.reading != nil {
-		p.restoreReading = plan.reading
-		defer func() { p.restoreReading = nil }()
+		p.detail.next.reading = plan.reading
+		defer p.dropReading()
 	}
 	p.installComparisonEndpoints(result.endpoints)
 	installIdentity := setFileIdentity
@@ -644,13 +644,16 @@ func (a *App) installDetailResult(plan *detailReadPlan, result detailReadResult)
 			}
 		}
 	}
-	reopen := p.detail.next.path
+	waiting := p.detail.next
 	if plan.job == &p.detailJob {
 		p.detail.clear()
+		if plan.kind == detailShallow || result.chosen.Path != "" {
+			p.detail.next.reading = waiting.reading // Used once the file is shown.
+		}
 	}
 	switch plan.kind {
 	case detailShallow:
-		p.detail.next.path = reopen // No file was read; keep it for a later one.
+		p.detail.next.path = waiting.path // No file was read; keep it for a later one.
 		p.mode = plan.mode
 		p.detailJob.err, p.fileJob.err, p.treeJob.err = "", "", ""
 		p.directory, p.files, p.roots, p.children, p.fileMap = nil, nil, nil, nil, nil
@@ -695,7 +698,7 @@ func (a *App) installDetailResult(plan *detailReadPlan, result detailReadResult)
 			p.fileJob.err = result.contentError.Error()
 		}
 	case detailSide:
-		p.side, p.pendingFileSide = plan.side, nil
+		p.side, p.detail.next.side = plan.side, nil
 		setFileIdentity(p, result.chosen)
 		result.content.install(a, p)
 		if plan.preview == 1 && p.hasSource() {

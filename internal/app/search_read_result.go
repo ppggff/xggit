@@ -38,7 +38,7 @@ func (a *App) search(p *page, remember ...bool) {
 		}
 		return
 	}
-	if !record && p.searchReading.index == nil && p.restoreSearch == nil {
+	if !record && p.searchReading.index == nil && p.listTarget() == nil {
 		return
 	}
 	plan, err := a.prepareSearchRead(p, e)
@@ -53,8 +53,8 @@ func (a *App) search(p *page, remember ...bool) {
 	}
 	if !record || p.searchReading.index != nil && plan.query.Text == p.searchReading.text && plan.query.Regexp == p.searchReading.regexp {
 		plan.saved = &savedPage{Reading: captureReading(p)}
-		if !record && p.restoreSearch != nil {
-			plan.saved, plan.restoring = p.restoreSearch, true
+		if target := p.listTarget(); !record && target != nil {
+			plan.saved, plan.restoring = target, true
 			plan.query.Text, plan.query.Regexp = savedSearchQuery(plan.saved)
 		}
 	}
@@ -88,7 +88,7 @@ func (a *App) readRestoredSearch(origin *pageRestoreRead) {
 	}
 	plan.saved, plan.restoring, plan.resources = origin.snapshot, true, origin.resources
 	plan.query.Text, plan.query.Regexp = savedSearchQuery(origin.snapshot)
-	plan.page.restoreSearch = origin.snapshot
+	plan.page.awaitList(origin.snapshot)
 	a.beginSearchRead(plan, origin.task)
 }
 func (a *App) beginSearchRead(plan *searchReadPlan, parent *uiCommandTask) {
@@ -102,6 +102,7 @@ func (a *App) beginSearchRead(plan *searchReadPlan, parent *uiCommandTask) {
 	p := plan.page
 	p.fileJob.stop()
 	p.searchReading.job.stop()
+	previous := p.historyJob.seq
 	a.runTask(plan.execution, parent, &p.historyJob, plan.repo.Location(), "search-code", plan.resources, discardCanceledRead, func(ctx context.Context) (func(), error) {
 		data, err := searchread.Read(ctx, plan.repo, plan.query)
 		result := searchReadResult{data: data, failure: err}
@@ -111,16 +112,21 @@ func (a *App) beginSearchRead(plan *searchReadPlan, parent *uiCommandTask) {
 			} else {
 				a.publishCommandSearchResult(plan, result)
 			}
+			p.endPrimary(plan.generation)
 		}, err
 	})
+	if p.historyJob.seq == previous {
+		return // Not admitted: another read may still own the job.
+	}
 	plan.generation, plan.task = p.historyJob.seq, p.historyJob.command
+	p.beginPrimary(p.primary.next, nil)
 }
 func (a *App) searchReadCurrent(plan *searchReadPlan) bool {
 	if plan == nil || plan.owner == nil || plan.page == nil || plan.resources.binding == nil || plan.generation == 0 || a.closing {
 		return false
 	}
 	p := plan.page
-	return plan.guard.matches(a.liveOpenPageGuard(plan.owner, p)) && sameReadRepository(p.repo, plan.repo) && p.kind == "search" && p.sourceRev == plan.query.Revision && p.historyJob.seq == plan.generation && a.commands.active == plan.execution && a.commands.activeTask == plan.task && a.taskBinding == plan.resources.binding && (!plan.restoring || p.restoreSearch == plan.saved)
+	return p.primary.owns(plan.generation) && plan.guard.matches(a.liveOpenPageGuard(plan.owner, p)) && sameReadRepository(p.repo, plan.repo) && p.kind == "search" && p.sourceRev == plan.query.Revision && p.historyJob.seq == plan.generation && a.commands.active == plan.execution && a.commands.activeTask == plan.task && a.taskBinding == plan.resources.binding
 }
 func discardSearchRead(plan *searchReadPlan) {
 	if plan != nil && plan.page != nil && plan.page.historyJob.seq == plan.generation {
@@ -131,7 +137,7 @@ func installSearchResult(plan *searchReadPlan, result searchReadResult) {
 	p := plan.page
 	p.captureSearchComponentPose()
 	previous := displayedSearchContext(p)
-	p.restoreSearch = nil
+	p.primary.clear()
 	plan.installed = true
 	p.resetSearchResultState(result.data.Hits, result.data.Index, plan.query.Text, plan.query.Regexp)
 	restoreResultSelection(p, plan.saved)

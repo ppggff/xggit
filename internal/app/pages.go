@@ -89,9 +89,15 @@ func (a *App) refreshPage(e *uiCommandExecution, s *session, p *page) {
 				a.search(p, false)
 			default:
 				if refreshesSingleFile(p) {
-					a.loadFile(p, p.file)
+					file := p.file
+					if file.Path == "" {
+						file.Path = p.currentPath // A restore ended before the file was read.
+					}
+					a.loadFile(p, file)
 				} else {
-					p.reopenFile(p.currentPath)
+					if p.currentPath != "" {
+						p.reopenFile(p.currentPath)
+					}
 					a.readCommandDetail(a.commands.active, p)
 				}
 			}

@@ -162,7 +162,7 @@ func TestSearchTargetAppliedFailedDraftAndPendingRestore(t *testing.T) {
 		t.Fatal("identity restore changed target")
 	}
 	q.primary.clear()
-	q.restoreSearch = &saved
+	q.awaitList(&saved)
 	if navPageLocator(q) != subset {
 		t.Fatal("search restore changed target")
 	}
@@ -172,7 +172,7 @@ func TestSearchTargetAppliedFailedDraftAndPendingRestore(t *testing.T) {
 	legacy.AppliedSearch = ""
 	legacy.SearchText = "applied"
 	legacy.SearchRegexp = false
-	q.restoreSearch = &legacy
+	q.awaitList(&legacy)
 	if navPageLocator(q) != subset {
 		t.Fatal("legacy applied query changed target")
 	}

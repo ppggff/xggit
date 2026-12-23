@@ -424,8 +424,7 @@ func (a *App) applyVisit(e *uiCommandExecution, s *session, next int, v visit, v
 		p.installTarget(v.readingTarget)
 		if comparisonReading != nil {
 			p.mode = comparisonReading.Mode
-			p.reopenFile(comparisonReading.CurrentPath)
-			p.restoreReading = comparisonReading
+			p.reopenAt(comparisonReading)
 		}
 		p.commit, p.parent = v.commit, v.parent
 		p.comparisonInspection = nil

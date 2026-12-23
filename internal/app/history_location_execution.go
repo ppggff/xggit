@@ -479,7 +479,7 @@ func (a *App) publishHistoryLocation(e *uiCommandExecution, prepared locatedHist
 			}
 			destination.primaryReady = true
 			if v.dormant != nil && !outside {
-				destination.restoreReading = nil
+				destination.dropReading()
 			}
 			destination.graph = detached.graph
 			destination.folds = detached.folds

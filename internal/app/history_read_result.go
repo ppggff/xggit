@@ -694,10 +694,9 @@ func (a *App) installHistoryResult(plan *historyReadPlan, next historyInstallati
 		// since the checkpoint, while fixed revisions already kept theirs.
 		p.historyPageState.selected.replace(saved.Selected)
 		p.comparison, p.currentPath = saved.Comparison, saved.CurrentPath
-		p.reopenFile(saved.CurrentPath)
-		p.restoreReading = nil
-		if saved.CurrentPath != "" {
-			p.restoreReading = saved
+		p.reopenAt(saved)
+		if saved.CurrentPath == "" {
+			p.dropReading()
 		}
 		if saved.Commit != "" {
 			p.commit = restoredCommit
@@ -774,8 +773,7 @@ func (a *App) installHistoryReading(p *page, next historyInstallation, refresh b
 		if !keepDetail && p.detail.shown != nil && detailFileBelongsToSelection(p) && !p.detail.next.selected {
 			saved := capturePage(p)
 			rememberDetail(p)
-			p.reopenFile(saved.CurrentPath)
-			p.restoreReading = &saved
+			p.reopenAt(&saved)
 		}
 		// Freeze the last complete metadata before handing a summary to the
 		// next read. A refresh must also reload same-OID, body-only changes.

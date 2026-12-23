@@ -32,7 +32,7 @@ func (a *App) searchColumnsState(p *page) *UIHistoryColumns {
 	return out
 }
 func (a *App) prepareSearchColumns(p *page, args uiCommandArgs) (ui.TableLayout, error) {
-	if p.restoreSearch != nil {
+	if p.listTarget() != nil {
 		return ui.TableLayout{}, fmt.Errorf("请等待搜索恢复完成")
 	}
 	if p.kind != "search" {

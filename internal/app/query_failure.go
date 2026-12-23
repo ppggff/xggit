@@ -72,7 +72,7 @@ func retryQueryDisabled(p *page) string {
 		return "没有可重试的失败查询"
 	}
 	f := p.failedQuery
-	if p.historyJob.busy || p.detailJob.busy || p.fileJob.busy || p.restoreSearch != nil || p.historySourcePending() {
+	if p.historyJob.busy || p.detailJob.busy || p.fileJob.busy || p.listTarget() != nil || p.historySourcePending() {
 		return "请等待读取或恢复完成"
 	}
 	if f.Kind == "code" && (p.kind != "search" || f.Revision != p.sourceRev || len(p.searchSubset) > 0) || f.Kind == "history" && !hasHistory(p) {

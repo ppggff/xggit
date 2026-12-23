@@ -6,8 +6,8 @@ package app
 // and detail.shown. Replacing what the primary content selects parks a new
 // detail target, so a detail read for the old one can no longer publish.
 
-// primaryTarget is what a page rebuilds from a saved reading. An ordinary read
-// has none: its query is recorded by requestedQuery. Unverified marks a saved
+// primaryTarget is what a page rebuilds from a saved reading: a history list or
+// search results. An ordinary read has none. Unverified marks a saved
 // location whose repository has not been opened yet.
 type primaryTarget struct {
 	saved      *savedPage
@@ -16,11 +16,14 @@ type primaryTarget struct {
 
 // detailTarget is the detail a page has yet to show. Selected says that the
 // page already names the new commits while the old detail stays on screen; mode
-// is asked for while the page keeps its current one. Path is the file to open.
+// and side are asked for while the page keeps its current ones. Path is the
+// file to open, and reading the saved place to return to in it. A side is
+// read by fileJob, so only its pointer tells which request a result answers.
 type detailTarget struct {
-	selected bool
-	mode     *int
-	path     string
+	selected   bool
+	mode, side *int
+	path       string
+	reading    *savedPage
 }
 
 type detailSlot struct {
@@ -40,8 +43,8 @@ func (p *page) awaitRestore(saved *savedPage) {
 	p.primary.park(primaryTarget{saved: saved, unverified: true})
 }
 
-// awaitList makes the next history read rebuild a reading of a repository that
-// is already open.
+// awaitList makes the next history or search read rebuild a reading of a
+// repository that is already open.
 func (p *page) awaitList(saved *savedPage) { p.primary.park(primaryTarget{saved: saved}) }
 
 // beginPrimary follows the read that historyJob has just started. A saved
@@ -79,7 +82,7 @@ func (p *page) parkedReading() *savedPage {
 	return nil
 }
 
-// listTarget returns the saved reading a history list has yet to rebuild.
+// listTarget returns the saved reading a list has yet to rebuild.
 func (p *page) listTarget() *savedPage {
 	if p.primary.next.unverified {
 		return nil
@@ -102,8 +105,11 @@ func (p *page) restorePending() bool {
 	return p.primary.next.unverified || waiting
 }
 
-// restoreUnfinished also covers the list that is read after that.
-func (p *page) restoreUnfinished() bool { return p.restorePending() || p.listTarget() != nil }
+// restoreUnfinished also covers the history list that is read after that. A
+// search page stays usable then: a new search can replace the saved one.
+func (p *page) restoreUnfinished() bool {
+	return p.restorePending() || p.kind != "search" && p.listTarget() != nil
+}
 
 func (p *page) restoreLocation() string {
 	if v := p.primary.next; v.unverified {
@@ -132,10 +138,38 @@ func (p *page) reopenFile(path string) {
 	p.detail.park(next)
 }
 
-// retargetDetail waits for a detail in the current mode. The file to open is
-// kept: a canceled or failed restore can still be read again.
+// reopenAt also returns to the saved place in that file.
+func (p *page) reopenAt(saved *savedPage) {
+	p.reopenFile(saved.CurrentPath)
+	p.detail.next.reading = saved
+}
+
+// placePending reports a saved place whose file is still to be read. A file
+// that was read but only shows a notice, such as one too large to load, keeps
+// its place for a later read without waiting for one.
+func (p *page) placePending() bool {
+	return p.detail.next.reading != nil && p.detail.phase != slotIdle
+}
+
+// settleFile ends the wait for a file that was read on its own, by fileJob.
+func (p *page) settleFile() {
+	if next := p.detail.next; p.detail.phase != slotReading && !next.selected && next.mode == nil {
+		p.detail.clear()
+		p.detail.next.reading = next.reading
+	}
+}
+
+func (p *page) dropReading() { p.detail.next.reading = nil }
+
+// retargetDetail waits for a detail in the current mode. The file to open and
+// the place in it are kept: a canceled or failed restore can be read again. A
+// detail that is already shown does not start to wait.
 func (p *page) retargetDetail(selected bool) {
-	p.detail.park(detailTarget{selected: selected, path: p.detail.next.path})
+	settled := p.detail.phase == slotIdle && !selected
+	p.detail.park(detailTarget{selected: selected, path: p.detail.next.path, reading: p.detail.next.reading})
+	if settled {
+		p.detail.phase = slotIdle
+	}
 }
 
 // dropDetailMode withdraws a requested mode and the file it was asked for.

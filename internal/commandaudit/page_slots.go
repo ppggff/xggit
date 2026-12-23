@@ -14,31 +14,37 @@ func pageSlotSource(r *Report, rel string, file *ast.File) {
 		return
 	}
 	issue := func(text string) { r.Violations = append(r.Violations, "Page slot "+text+": "+rel) }
-	const slots, history, detail = "page_slots.go:", "history_read_result.go:", "detail_read_result.go:"
+	const slots, history, detail, search = "page_slots.go:", "history_read_result.go:", "detail_read_result.go:", "search_read_result.go:"
 	owners := map[string][]string{
 		".primary.park":  {slots + "awaitRestore", slots + "awaitList"},
 		".primary.begin": {slots + "beginPrimary"},
 		".primary.stop":  {slots + "endPrimary"},
 		".primary.drop":  {slots + "endPrimary"},
-		".primary.clear": {slots + "awaitRestore", history + "prepareHistoryRead", history + "installHistoryResult", "page_restore_read.go:installRestoredPageRead", "history_location_execution.go:publishHistoryLocation", "locate.go:clearRestoreForLocatedCommit"},
-		".awaitList":     {history + "readRestoredHistory", "pages.go:prepareHistoryRefresh", "collaboration_index.go:openCollaborationLocation", "related_references.go:openRelatedReferences"},
-		".beginPrimary":  {history + "beginHistoryRead", "page_restore_read.go:beginPageRestore"},
-		".endPrimary":    {slots + "beginPrimary", history + "beginHistoryRead", "page_restore_read.go:beginPageRestore"},
+		".primary.clear": {slots + "awaitRestore", history + "prepareHistoryRead", history + "installHistoryResult", "page_restore_read.go:installRestoredPageRead", "history_location_execution.go:publishHistoryLocation", "locate.go:clearRestoreForLocatedCommit", search + "installSearchResult"},
+		".awaitList":     {search + "readRestoredSearch", history + "readRestoredHistory", "pages.go:prepareHistoryRefresh", "collaboration_index.go:openCollaborationLocation", "related_references.go:openRelatedReferences"},
+		".beginPrimary":  {search + "beginSearchRead", history + "beginHistoryRead", "page_restore_read.go:beginPageRestore"},
+		".endPrimary":    {slots + "beginPrimary", search + "beginSearchRead", history + "beginHistoryRead", "page_restore_read.go:beginPageRestore"},
 
 		".detail.park":    {slots + "awaitRestore", slots + "reopenFile", slots + "retargetDetail", slots + "dropDetailMode", "comparison_inspection.go:applyComparisonInspection", "reading_configuration.go:applyReadingConfiguration", "reading_transition.go:applyReadingTransition"},
 		".detail.begin":   {detail + "beginDetailRead"},
 		".detail.stop":    {detail + "beginDetailRead"},
 		".detail.drop":    nil,
-		".detail.clear":   {detail + "installDetailResult", "restore.go:applyPageInputs"},
+		".detail.clear":   {slots + "settleFile", detail + "installDetailResult", "restore.go:applyPageInputs"},
 		".retargetDetail": {"app.go:clearCommitDetailsState", detail + "installDetailResult", history + "installHistoryReading", history + "stopHistoryDetailReads", "history_selection_execution.go:applyHistorySelection", "history_selection_execution.go:applySelectedCommitState", "navigation.go:applyVisit"},
+		".settleFile":     {"filebody_result.go:installFileBodyResult"},
 		".dropDetailMode": {"export.go:cancelPageRead", "reading_transition.go:clearPending"},
-		".reopenFile":     {"external_observation.go:readExternalPage", "file_reading_options.go:applyFileReadingOptions", "history_location_execution.go:publishHistoryLocation", history + "installHistoryReading", history + "installHistoryResult", "locate.go:clearRestoreForLocatedCommit", "navigation.go:applyVisit", "pages.go:refreshPage", "restore.go:applyPageInputs", "working_comment_locations.go:openWorkingCommentLocation"},
+		".reopenAt":       {history + "installHistoryReading", history + "installHistoryResult", "navigation.go:applyVisit", "restore.go:applyPageInputs"},
+		".dropReading":    {detail + "installDetailResult", detail + "installSnapshotDetailResult", history + "installHistoryResult", "file_reading_options.go:applyFileReadingOptions", "file_selection_execution.go:applyFileSelection", "history_location_execution.go:publishHistoryLocation", "restore.go:restoreReadingPreview"},
+		".reopenFile":     {slots + "reopenAt", "external_observation.go:readExternalPage", "file_reading_options.go:applyFileReadingOptions", "history_location_execution.go:publishHistoryLocation", "locate.go:clearRestoreForLocatedCommit", "pages.go:refreshPage", "working_comment_locations.go:openWorkingCommentLocation"},
 	}
 	writers := map[string][]string{
 		".detail.shown":         {"app.go:clearCommitDetailsState", detail + "installDetailResult", "detail_state.go:rememberDetail"},
+		".detail.phase":         {slots + "retargetDetail"},
 		".detail.next.selected": {detail + "installDetailResult", "detail_state.go:rememberDetail", "history_selection_execution.go:applyHistorySelection", "catalog_source_execution.go:installCatalogSource", "reading_configuration.go:applyReadingConfiguration"},
 		".detail.next.mode":     {"history_selection_execution.go:applyHistorySelection"},
 		".detail.next.path":     {detail + "installDetailResult"},
+		".detail.next.side":     {detail + "installDetailResult", "reading_transition.go:clearPending"},
+		".detail.next.reading":  {detail + "installDetailResult", slots + "reopenAt", slots + "settleFile", slots + "dropReading"},
 	}
 	// These assign fields of other types: a menu request, diagnostic entries and
 	// match details.
@@ -88,6 +94,7 @@ func pageSlotSource(r *Report, rel string, file *ast.File) {
 		for _, guard := range map[string][]string{
 			"beginPrimary":     {"read := p.historyJob.seq", "p.primary.begin(next, read)", "p.historyJob.onResult = func(err error)", "p.endPrimary(read)"},
 			"beginHistoryRead": {"p.historyJob.seq == previous", "p.endPrimary(plan.generation)"},
+			"beginSearchRead":  {"p.historyJob.seq == previous", "p.endPrimary(plan.generation)"},
 			"beginPageRestore": {"p.historyJob.seq == previous", "p.endPrimary(plan.generation)"},
 			"beginDetailRead":  {"plan.job.seq == previous", "p.detail.begin(p.detail.next, plan.generation)", "p.detail.stop(plan.generation)"},
 		}[fn.Name.Name] {

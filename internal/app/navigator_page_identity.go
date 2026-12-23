@@ -95,9 +95,6 @@ func pendingPageTarget(p *page) *savedPage {
 	if v := p.restoreSnapshot(); v != nil {
 		return v
 	}
-	if p.restoreSearch != nil {
-		return p.restoreSearch
-	}
 	return p.listTarget()
 }
 

@@ -402,7 +402,6 @@ type page struct {
 	infoX, infoY                             float32
 	infoReadingVersion                       uint64
 	infoSource                               pageSource[detailui.Source]
-	restoreSearch                            *savedPage
 	inputsRestored                           bool
 	id                                       string
 	directory                                *directoryTree
@@ -415,7 +414,6 @@ type page struct {
 	treeJob                                  job
 	expandAllPending                         bool
 	loadingSnapshot                          bool
-	pendingFileSide                          *int
 	notice                                   string
 	detailFocus                              bool
 	filesHidden                              bool
@@ -428,7 +426,6 @@ type page struct {
 	workingCounts                            map[string]int
 	primary                                  slotWait[primaryTarget] // runs on historyJob
 	detail                                   detailSlot              // runs on detailJob
-	restoreReading                           *savedPage
 	stashParts                               []gitread.Comparison
 	stashPart                                int
 	onlyFile                                 bool

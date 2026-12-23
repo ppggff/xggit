@@ -96,7 +96,7 @@ func TestResultIdentityRestoresCursorAndExactSelection(t *testing.T) {
 	if p.matchSelected.Len() != 0 || p.matchRow != 2 {
 		t.Fatal("explicit empty selection was not preserved")
 	}
-	p.restoreSearch = &saved
+	p.awaitList(&saved)
 	p.matches = nil
 	pending := captureReading(p)
 	if pending.MatchTarget == nil || *pending.MatchTarget != *saved.Reading.MatchTarget {

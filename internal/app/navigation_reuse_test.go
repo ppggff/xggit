@@ -92,7 +92,7 @@ func TestLocationFromRestoredReader(t *testing.T) {
 			if target == "HEAD" {
 				want = "Second"
 			}
-			if s.current() != main || !main.primaryReady || main.parkedReading() != nil || main.restoreReading != nil || main.commit.Subject() != want || main.selected.Len() != 1 || s.pages.Len() != 2 {
+			if s.current() != main || !main.primaryReady || main.parkedReading() != nil || main.detail.next.reading != nil || main.commit.Subject() != want || main.selected.Len() != 1 || s.pages.Len() != 2 {
 				t.Fatalf("wrong restored selection: %s, ready %v, %s", s.current().kind, main.primaryReady, main.commit.Subject())
 			}
 			if target == "latest" && main.query.Text != "First" {
@@ -192,7 +192,7 @@ func TestRestoredBlameReportsReadyBeforeLocation(t *testing.T) {
 		fileSelectionApply(t, queue)
 	}
 	v := cliUIViewFor(t, a, req)
-	if v.Readiness != "ready" || selectedBlameLine(reader) != 3 || main.parkedReading() == nil || reader.restoreReading != nil {
+	if v.Readiness != "ready" || selectedBlameLine(reader) != 3 || main.parkedReading() == nil || reader.detail.next.reading != nil {
 		t.Fatal(v.Readiness, v.Reason, selectedBlameLine(reader), reader.historyJob.err)
 	}
 	readRun(t, a, waitReadQueue(a, queue, t), "history.latest", uiCommandArgs{})

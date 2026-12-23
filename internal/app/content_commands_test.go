@@ -159,7 +159,7 @@ func TestContentCommandsGuardAndUIPath(t *testing.T) {
 	for _, reason := range []string{"loading", "preview", "restore", "modal", "unified-old"} {
 		p.preview = 1
 		p.fileJob.busy = false
-		p.restoreReading = nil
+		p.detail.clear()
 		a.settings = false
 		switch reason {
 		case "loading":
@@ -167,7 +167,7 @@ func TestContentCommandsGuardAndUIPath(t *testing.T) {
 		case "preview":
 			p.preview = 2
 		case "restore":
-			p.restoreReading = &savedPage{}
+			p.reopenAt(&savedPage{})
 		case "modal":
 			a.settings = true
 		case "unified-old":

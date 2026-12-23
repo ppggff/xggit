@@ -145,7 +145,6 @@ func applyPageInputs(p *page, v savedPage) {
 		h.selected.replace(v.Selected)
 	}
 	p.detail.clear()
-	p.pendingFileSide = nil
 	p.inputsRestored = true
 	p.failedQuery = cloneQueryFailure(v.FailedQuery)
 	p.relatedOrigin = v.RelatedOrigin
@@ -187,13 +186,11 @@ func applyPageInputs(p *page, v savedPage) {
 	p.selectBlameRow(v.BlameRow)
 	applyInputs(p, v.Inputs)
 	restorePageReading(p, v.Reading)
-	p.restoreReading = nil
 	// Blame restores its own lines through its content slot. Its
 	// path identifies the annotation target, with no file body to await.
 	if v.Kind != "blame" && (v.CurrentPath != "" || v.Kind == "artifact") {
-		p.reopenFile(v.CurrentPath)
 		reading := v
-		p.restoreReading = &reading
+		p.reopenAt(&reading)
 	}
 	p.openDirs.Clear()
 	for _, path := range v.OpenDirs {
@@ -225,11 +222,11 @@ func withoutTextPosition(r stdreader.ReadingState, liveViewport bool) stdreader.
 	return r
 }
 func restoreReadingPreview(p *page) {
-	saved := p.restoreReading
+	saved := p.detail.next.reading
 	if saved == nil {
 		return
 	}
-	p.restoreReading = nil
+	p.dropReading()
 	sameRevision := saved.SourceRev == "" || saved.SourceRev == p.sourceRev
 	sameLiveTarget := saved.target().sameHeadScopedTarget(p.readingTarget)
 	if !sameLiveTarget && (saved.Comparison != p.comparison || !sameRevision) || saved.CurrentPath != p.currentPath || saved.Mode != p.mode || saved.Side != p.side || saved.Scope != p.scope || saved.Kind == "artifact" && (p.kind != "artifact" || saved.ArtifactKind != p.artifactKind) {

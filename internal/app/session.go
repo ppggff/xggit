@@ -218,11 +218,7 @@ func pageSnapshot(p *page) savedPage {
 	// A history read is still reconstructing an already-installed snapshot.
 	// Do not save an empty reader/selection if exit or a periodic checkpoint
 	// happens between repository identity, history and file completions.
-	saved := p.primary.next.saved
-	if saved == nil {
-		saved = p.restoreSearch
-	}
-	if saved != nil {
+	if saved := p.primary.next.saved; saved != nil {
 		v := *saved
 		normalizeLegacySearch(&v)
 		v.PageID = p.id

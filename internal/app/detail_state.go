@@ -64,7 +64,7 @@ func setFileIdentity(p *page, f gitread.File) {
 	p.captureFilesComponentPose()
 	// Rebuilding the saved file is not a new selection. Keep a parent the user
 	// deliberately closed, even while the file's content remains on screen.
-	saved := p.restoreReading
+	saved := p.detail.next.reading
 	restoring := saved != nil && saved.Comparison == p.comparison && saved.CurrentPath == f.Path && saved.Mode == p.mode && saved.Side == p.side && saved.Scope == p.scope
 	if !restoring {
 		p.revealFileParents(f.Path)

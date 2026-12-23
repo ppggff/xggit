@@ -91,7 +91,7 @@ func TestMarkdownReadingRestoreInstallsWithoutSemanticEvents(t *testing.T) {
 	p.diagramModes = nil
 	installMarkdownViewFixture(p)
 	copy := saved
-	p.restoreReading = &copy
+	p.detail.next.reading = &copy
 	restoreReadingPreview(p)
 	if p.toc.target != -1 || p.toc.filter != "saved filter" || !p.toc.open || diagramMode(p, d.Index, d.Key) != "source" || p.toc.scroll.Y != 450 {
 		t.Fatal("reading snapshot lost")

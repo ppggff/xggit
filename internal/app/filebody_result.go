@@ -161,6 +161,7 @@ func (a *App) installFileBodyResult(plan *fileBodyRead, result fileBodyResult) {
 		setFileIdentity(p, plan.file)
 		result.content.install(a, p)
 		rememberDetail(p)
+		p.settleFile()
 	} else {
 		p.raw, p.body = result.artifact, result.model
 		p.bodyDocumentVersion++

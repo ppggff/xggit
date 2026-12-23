@@ -183,7 +183,7 @@ func (a *App) readingPresentationPlan(id string, args uiCommandArgs, p *page) (b
 		after.Size = value
 		switch args.Panel {
 		case "search-results":
-			if p.restoreSearch != nil {
+			if p.listTarget() != nil {
 				return fail("请等待搜索恢复完成")
 			}
 			layout := a.tabLayouts[p.kind]

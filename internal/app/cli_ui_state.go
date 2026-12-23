@@ -134,10 +134,12 @@ func (a *App) cliUIState(req automation.Request, r automation.UIRequest, g cliSc
 	switch {
 	case s.unavailable != nil:
 		v.Readiness, v.Reason = "unavailable", "repository_unavailable"
-	case p.historyJob.busy || p.detailJob.busy || p.fileJob.busy || p.detail.next.selected || p.historySourcePending() || p.restoreReading != nil:
+	case p.historyJob.busy || p.detailJob.busy || p.fileJob.busy || p.detail.next.selected || p.sourceRefreshing():
 		v.Readiness, v.Reason = "loading", "reading_pending"
 	case p.historyJob.err != "" || p.detailJob.err != "" || p.fileJob.err != "":
 		v.Readiness, v.Reason = "failed", "reading_failed"
+	case p.restoreUnfinished() || p.placePending():
+		v.Readiness, v.Reason = "loading", "reading_pending"
 	}
 	if a.prefs.AutomationContentRead && v.View != "" && v.Readiness == "ready" && !p.detailsHidden {
 		v.Selection = a.cliUISelection(req.Instance, v.Repository, p)

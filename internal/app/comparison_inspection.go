@@ -73,7 +73,6 @@ func (a *App) applyComparisonInspection(e *uiCommandExecution) error {
 	}
 	if published := a.publishReadLifecycle(e, "reading.configuration.applied", before, after, func() {
 		p.detailsHidden = false
-		p.pendingFileSide, p.restoreReading = nil, nil
 		next := detailTarget{selected: true}
 		p.openDirs.Clear()
 		p.fileOptions = p.fileOptions.WithView("", workspacesnapshot.AppFilesLayout{})
@@ -100,7 +99,7 @@ func (a *App) applyComparisonInspection(e *uiCommandExecution) error {
 			}
 			next.path = saved.CurrentPath
 			if next.path != "" {
-				p.restoreReading = saved
+				next.reading = saved
 			}
 		}
 		p.detail.park(next)

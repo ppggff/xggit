@@ -55,8 +55,8 @@ func readingValue(p *page) commandKernelReading {
 	if p.detail.next.mode != nil {
 		v.PendingMode = detailModeName(*p.detail.next.mode)
 	}
-	if p.pendingFileSide != nil {
-		v.PendingSide = fileSideName(p.scope, *p.pendingFileSide)
+	if p.detail.next.side != nil {
+		v.PendingSide = fileSideName(p.scope, *p.detail.next.side)
 	}
 	return v
 }
@@ -98,8 +98,8 @@ func (v *readingTransitionIntent) clearPending(p *page) {
 	if p.detail.next.mode == &v.nextMode {
 		p.dropDetailMode()
 	}
-	if p.pendingFileSide == &v.nextSide {
-		p.pendingFileSide = nil
+	if p.detail.next.side == &v.nextSide {
+		p.detail.next.side = nil
 	}
 }
 func (v *readingTransitionIntent) target() commandKernelReading {
@@ -122,12 +122,11 @@ func (a *App) applyReadingTransition(l *readLifecycleIntent) error {
 	}
 	if !a.publishReadModel(a.commands.active, "reading.requested", commandKernelTarget{Reading: &before}, commandKernelTarget{Reading: &after}, func() {
 		p.detailsHidden = false
-		p.restoreReading = nil
+		next := detailTarget{selected: p.detail.next.selected, path: p.detail.next.path, side: &v.nextSide}
 		if l.id == "detail.mode" {
-			p.detail.park(detailTarget{selected: p.detail.next.selected, mode: &v.nextMode, path: p.currentPath})
-		} else {
-			p.pendingFileSide = &v.nextSide
+			next.path, next.mode, next.side = p.currentPath, &v.nextMode, nil
 		}
+		p.detail.park(next)
 	}) {
 		return fmt.Errorf("阅读请求已失效")
 	}

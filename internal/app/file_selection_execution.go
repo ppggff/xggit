@@ -183,7 +183,7 @@ func (a *App) applyFileSelection(e *uiCommandExecution) error {
 	req := v.fileRequest(v.mode, true)
 	req.Blobs = v.owner.mergeChanges.BlobHint(repo, v.comparison, chosen)
 	reader := a.fileReader()
-	p.restoreReading = nil
+	p.dropReading()
 	binding := e.kernel.binding
 	resources := taskResources{binding: binding, executor: binding.Executor(), sourceID: v.guard.Owner.SourceID}
 	a.runTask(e, a.commands.activeTask, &p.fileJob, repo.Location(), "select-file", resources, discardCanceledRead, func(ctx context.Context) (func(), error) {

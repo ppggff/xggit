@@ -71,7 +71,7 @@ func TestCollaborationFileCompletionProtectsLateInput(t *testing.T) {
 					if done.Status != "failed" || p.currentPath != "other.txt" {
 						t.Fatal("late composition detached", done, p.currentPath)
 					}
-					if p.detail.next.mode != nil || p.pendingFileSide != nil || p.detail.next.path != "" {
+					if p.detail.next.mode != nil || p.detail.next.side != nil || p.detail.next.path != "" {
 						t.Fatal("blocked request leaked pending reading")
 					}
 					tt.Type(" confirmed")

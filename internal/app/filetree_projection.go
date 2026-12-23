@@ -74,7 +74,7 @@ func (a *App) projectFileTree(c *ui.Context, s *session, p *page) fileTreeFrame 
 	text := func(key string) string { return tr(c, key) }
 	list := a.displayedFiles(s, p)
 	path := p.fileRowKey(list.selected)
-	v := filetreeview.Values{NoRowHover: a.prefs.noListHover("files"), Scene: f.scene, Token: f.token, TargetKey: preferenceKey([]any{f.scene, p.repo.Location(), p.comparison, p.mode, p.side, p.scope, p.fileOptions.Order()}), SelectionToken: path, CurrentPath: path, Loading: p.loadingSnapshot, Directory: p.directory != nil, TreeMode: p.mode == 1, Whole: p.fileOptions.Whole(), Flat: p.fileOptions.Flat(), Collapsed: p.treeCollapsed, PendingRestore: p.restoreUnfinished() || p.restoreReading != nil, Expanded: slices.Collect(p.openDirs.All())}
+	v := filetreeview.Values{NoRowHover: a.prefs.noListHover("files"), Scene: f.scene, Token: f.token, TargetKey: preferenceKey([]any{f.scene, p.repo.Location(), p.comparison, p.mode, p.side, p.scope, p.fileOptions.Order()}), SelectionToken: path, CurrentPath: path, Loading: p.loadingSnapshot, Directory: p.directory != nil, TreeMode: p.mode == 1, Whole: p.fileOptions.Whole(), Flat: p.fileOptions.Flat(), Collapsed: p.treeCollapsed, PendingRestore: p.restoreUnfinished() || p.placePending(), Expanded: slices.Collect(p.openDirs.All())}
 	slices.Sort(v.Expanded)
 	placeholder := fmt.Sprintf(text("过滤 %d 个文件"), len(p.files))
 	if p.fileListPartial {

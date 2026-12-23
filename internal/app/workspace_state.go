@@ -649,8 +649,8 @@ func captureReading(p *page) *pageReading {
 	if p.matchRow >= 0 && p.matchRow < len(p.matches) {
 		v.MatchTarget = &searchread.Target{Path: p.matches[p.matchRow].Path, Line: p.matches[p.matchRow].Line}
 	}
-	if p.restoreSearch != nil && p.restoreSearch.Reading != nil && v.MatchTarget == nil {
-		saved := p.restoreSearch.Reading
+	if target := p.listTarget(); p.kind == "search" && target != nil && target.Reading != nil && v.MatchTarget == nil {
+		saved := target.Reading
 		v.MatchRow = saved.MatchRow
 		v.MatchSelected = slices.Clone(saved.MatchSelected)
 		v.MatchSelectedTargets = slices.Clone(saved.MatchSelectedTargets)
@@ -664,7 +664,7 @@ func captureReading(p *page) *pageReading {
 		}
 	}
 
-	if pending := p.restoreReading; pending != nil && pending.Reading != nil && pending.Comparison == p.comparison && pending.CurrentPath == p.currentPath && pending.Mode == p.mode && pending.Side == p.side && pending.Scope == p.scope && (p.sourceRev == "" || pending.SourceRev == "" || pending.SourceRev == p.sourceRev) {
+	if pending := p.detail.next.reading; pending != nil && pending.Reading != nil && pending.Comparison == p.comparison && pending.CurrentPath == p.currentPath && pending.Mode == p.mode && pending.Side == p.side && pending.Scope == p.scope && (p.sourceRev == "" || pending.SourceRev == "" || pending.SourceRev == p.sourceRev) {
 		// The file payload has not installed its readers yet. Preserve reading
 		// from the same installed snapshot; this is data, never a pending action.
 		saved := pending.readingWithPageContext(p)

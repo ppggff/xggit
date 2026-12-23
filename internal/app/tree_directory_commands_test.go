@@ -306,7 +306,7 @@ func TestDirectoryRestoreRevealRequiresSameComparison(t *testing.T) {
 	p.comparison = gitread.Comparison{Old: "parent", New: "B"}
 	saved := capturePage(p)
 	saved.CurrentPath = "deep/nested/file.go"
-	p.restoreReading = &saved
+	p.detail.next.reading = &saved
 	setFileIdentity(p, gitread.File{Path: saved.CurrentPath})
 	if p.openDirs.Len() != 0 {
 		t.Fatal("same-version restoration reopened a hidden parent")

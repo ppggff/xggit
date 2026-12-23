@@ -35,7 +35,7 @@ func TestDiagramModesCommandAndFileScopedRestore(t *testing.T) {
 	q.sourceRev = p.sourceRev
 	q.toc = newMarkdownTOC(source)
 	installMarkdownViewFixture(q)
-	q.restoreReading = &saved
+	q.detail.next.reading = &saved
 	before := len(a.commands.order)
 	restoreReadingPreview(q)
 	if markdownUIState(q).Diagrams[0].Mode != "source" || len(a.commands.order) != before {
@@ -43,7 +43,7 @@ func TestDiagramModesCommandAndFileScopedRestore(t *testing.T) {
 	}
 	changed := strings.ReplaceAll(source, "A --> B", "A --> X")
 	q.toc = newMarkdownTOC(changed)
-	q.restoreReading = &saved
+	q.detail.next.reading = &saved
 	restoreReadingPreview(q)
 	if markdownUIState(q).Diagrams[0].Mode != "graph" {
 		t.Fatal("mode applied to replaced block")
