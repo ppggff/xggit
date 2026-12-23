@@ -110,7 +110,7 @@ func TestUndoRealSSHAllPayloadsFrozenBindingFailureAndCancellation(t *testing.T)
 	pageID := s.current().id
 	run("page.close", uiCommandArgs{})
 	frozen("history.undo")
-	if s.pages.Len() != 2 || s.current().id != pageID || len(s.current().blameLines()) == 0 {
+	if s.pages.Len() != 2 || s.current().id != pageID || len(s.current().blame.Lines()) == 0 {
 		t.Fatal("closed actual SSH page did not restore original body")
 	}
 	run("history.redo", uiCommandArgs{})

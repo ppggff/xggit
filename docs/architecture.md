@@ -40,6 +40,7 @@ flowchart TD
 | 语义动作 | `historycommand`、`filetreecommand`、`navigationcommand`、`searchcommand`、`keyboardcommand` | 组件可以提出的有限动作，由宿主解析成稳定命令 |
 | 阅读计算 | `filereading`、`diffreading`、`readingcontrol`、`patchread`、`graph`、`fuzzymatch`、`versionfiles` | 查找、折叠、补丁解析、提交图和候选排序 |
 | 页面显示选项 | `filelist` | 文件列表的过滤、范围、形态和排序，是不可变的值，负责修改规则、存档分组和公开描述，不依赖 `app` |
+| 页面部件状态 | `blamestate`、`readwait` | 页面某一部分的状态和内容。字段私有，只能经方法修改。只存值，不读仓库，不启动任务。`readwait` 判断哪次读取可以换上内容 |
 | 作者头像 | `avatar` | 在后台读取本地图片或下载头像并缓存，只向宿主交付解码后的图片 |
 | 预览 | `previewresource`、`previewexec`、`previewrender` | 组件侧的请求协议、执行归属和离屏渲染 |
 | 本机连接 | `automation`、`address`、`agentguide` | 连接与请求校验、对象地址、离线指南 |
@@ -96,9 +97,13 @@ CLI 请求先由 `automation` 校验，再由 `App.queryAutomation` 分发。读
 
 文件列表的显示选项是 `page.fileOptions` 一个值（`filelist.Options`）。命令准备好 `filelist.Change`，发布时应用到当前选项得到新值，回执的前后描述和安装使用同一对值。状态令牌直接包含该值，它的 JSON 编码必须覆盖每个字段。存档仍使用原来的平铺字段名。
 
-Blame 页的内容放在一个槽位 `page.blame`（`contentSlot`，见 `content_slot.go`）里，分「已显示」和「等待中」两格。已显示的状态与内容成对替换，等待中只有目标状态和读取它的任务代次。打开、刷新和重启恢复都由 `beginBlameRead` 启动，由 `publishBlameResult` 发布，成功后整体换上，失败或取消只丢掉等待格。槽位为空时保留目标，供存档和重试使用，但不自动重读。滚动位置由组件报告，单独保存。需要判断页面是否在等待恢复时，用 `restorePending`、`restoreParked`、`restoreUnfinished` 等方法，写入存档用 `awaitRestore`，不直接读写槽位。
+Blame 页的状态和内容是一个值 `page.blame`（`blamestate.State`），分「已显示」和「等待中」两格。已显示的目标与内容成对替换，等待中只有目标和读取它的任务代次。打开、刷新和重启恢复都由 `beginBlameRead` 启动，由 `publishBlameResult` 发布，成功后整体换上，失败或取消只丢掉等待格。还没有显示过内容时保留目标，供存档和重试使用，但不自动重读。滚动位置由组件报告，`State` 单独保存，读取新内容时沿用。
 
-其他页面有两个槽位，定义在 `page_slots.go`。它们只有「等待中」一格由 `slotWait` 管理，已显示的内容仍在 `page` 原来的字段里，由各自唯一的安装函数替换。
+`blamestate` 负责选中行的查找、分组跳转、滚动请求和文档行的生成。文件路径和版本由页面给出，因为首次读取完成前就要显示。`app` 负责任务、准入、提交、存档字段的对应关系和组件挂载。
+
+需要判断页面是否在等待恢复时，用 `restorePending`、`restoreParked`、`restoreUnfinished` 等方法，写入存档用 `awaitRestore`，不直接读写槽位。
+
+其他页面有两个槽位，定义在 `page_slots.go`。它们只有「等待中」一格由 `slotWait` 管理，即一个目标加上与 Blame 共用的 `readwait.Wait`，已显示的内容仍在 `page` 原来的字段里，由各自唯一的安装函数替换。
 
 | 槽位 | 任务 | 等待中的目标 | 已显示 |
 | --- | --- | --- | --- |

@@ -441,7 +441,7 @@ func Scan(root string) (Report, error) {
 		return r, err
 	}
 	paths = append(paths, themePaths...)
-	for _, domain := range []string{"operation", "sidebarstate", "titlebar", "versionfiles", "fuzzymatch", "repopath", "historyread", "repocatalog", "catalogstate", "logconsole", "filelist"} {
+	for _, domain := range []string{"operation", "sidebarstate", "titlebar", "versionfiles", "fuzzymatch", "repopath", "historyread", "repocatalog", "catalogstate", "logconsole", "filelist", "readwait", "blamestate"} {
 		more, err := filepath.Glob(filepath.Join(root, "internal", domain, "*.go"))
 		if err != nil {
 			return r, err
@@ -551,6 +551,7 @@ func Scan(root string) (Report, error) {
 		fileBodyUISource(&r, rel, file)
 		blameUISource(&r, rel, file)
 		blameHostSource(&r, rel, file)
+		partStateSource(&r, rel, file)
 		pageSlotSource(&r, rel, file)
 		nativeKeySource(&r, rel, file)
 		searchSource(&r, rel, file)

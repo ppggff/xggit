@@ -82,7 +82,7 @@ func TestVersionFilesFixedRevisionOpenReuseAndRestore(t *testing.T) {
 			}
 			readRun(t, a, wait, "navigation.files.open", uiCommandArgs{})
 			readRun(t, a, wait, "navigation.files.activate", uiCommandArgs{Kind: "blame"})
-			if got := s.current(); got.kind != "blame" || got.sourceRev != tip || len(got.blameLines()) != 1 || got.blameLines()[0].Text != "new" {
+			if got := s.current(); got.kind != "blame" || got.sourceRev != tip || len(got.blame.Lines()) != 1 || got.blame.Lines()[0].Text != "new" {
 				t.Fatal("wrong blame")
 			}
 			readRun(t, a, wait, "navigation.files.open", uiCommandArgs{})

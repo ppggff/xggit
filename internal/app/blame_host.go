@@ -5,7 +5,6 @@ import (
 	"github.com/egoist/mygo/ui"
 	"strconv"
 	"xggit/internal/blameui"
-	"xggit/internal/blameview"
 )
 
 func (a *App) consumeBlameReport(f blameFrame, report blameui.Report) error {
@@ -91,8 +90,8 @@ func (a *App) consumeBlameReport(f blameFrame, report blameui.Report) error {
 		// coordinates selection and activation inside blame.open, without a new root.
 		return nil
 	}
-	if report.DeliveryConsumed != 0 && report.DeliveryConsumed == f.model.Values().Delivery.Version && f.page.blameDelivery.Version == report.DeliveryConsumed {
-		f.page.blameDelivery = blameview.Delivery{}
+	if report.DeliveryConsumed != 0 && report.DeliveryConsumed == f.model.Values().Delivery.Version {
+		f.page.blame.Delivered(report.DeliveryConsumed)
 	}
 	return nil
 }

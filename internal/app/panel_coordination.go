@@ -58,7 +58,7 @@ func panelNavigationReady(p *page) bool {
 	case "history", "file", "revision":
 		return len(p.commits) > 0 || p.historyJob.completed
 	case "blame":
-		return p.blame.shown
+		return p.blame.Shown()
 	case "tag":
 		return p.tag != nil
 	case "artifact":

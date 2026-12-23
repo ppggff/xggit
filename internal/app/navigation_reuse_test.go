@@ -192,8 +192,8 @@ func TestRestoredBlameReportsReadyBeforeLocation(t *testing.T) {
 		fileSelectionApply(t, queue)
 	}
 	v := cliUIViewFor(t, a, req)
-	if v.Readiness != "ready" || selectedBlameLine(reader) != 3 || main.parkedReading() == nil || reader.detail.next.reading != nil {
-		t.Fatal(v.Readiness, v.Reason, selectedBlameLine(reader), reader.historyJob.err)
+	if v.Readiness != "ready" || reader.blame.SelectedLine() != 3 || main.parkedReading() == nil || reader.detail.next.reading != nil {
+		t.Fatal(v.Readiness, v.Reason, reader.blame.SelectedLine(), reader.historyJob.err)
 	}
 	readRun(t, a, waitReadQueue(a, queue, t), "history.latest", uiCommandArgs{})
 	if s.current() != main || main.commit.Subject() != "Second" {

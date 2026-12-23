@@ -31,8 +31,8 @@ func (p *page) pageListTopPlan() (before, after commandKernelPresentation, swap 
 		before.Field, before.Target, before.Serial = "search", p.searchViewport().Row, p.searchReadingVersion
 		swap = func() { p.restoreSearchPosition(top) }
 	case "blame":
-		before.Field, before.Target, before.Serial = "blame", p.blameViewport().Row, p.blameReadingVersion
-		swap = func() { p.restoreBlamePosition(top) }
+		before.Field, before.Target, before.Serial = "blame", p.blameViewport().Row, p.blame.Version()
+		swap = func() { p.blame.MoveTo(top) }
 	case "working", "compare":
 		position, _ := p.fileTreeViewport()
 		before.Field, before.Target, before.Serial = "files", position.Row, p.filesReadingVersion

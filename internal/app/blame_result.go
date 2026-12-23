@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"xggit/internal/blameread"
+	"xggit/internal/blamestate"
 	"xggit/internal/gitread"
 	"xggit/internal/historyread"
 )
@@ -21,12 +22,12 @@ type blameRead struct {
 	task       *uiCommandTask
 	resources  taskResources
 	generation uint64
-	next       blameState
+	next       blamestate.Target
 	record     bool
 }
 type blameReadResult struct {
 	repo    *gitread.Repo
-	content blameContent
+	content blamestate.Content
 	failure error
 }
 
@@ -41,11 +42,11 @@ func (a *App) loadBlame(p *page) {
 		return
 	}
 	p.captureBlameComponentPose()
-	next := blameState{Location: p.repo.Location(), Revision: p.sourceRev, Path: p.currentPath, Line: selectedBlameLine(p), Row: p.blameRow()}
+	next := blamestate.Target{Location: p.repo.Location(), Revision: p.sourceRev, Path: p.currentPath, Line: p.blame.SelectedLine(), Row: p.blame.Row()}
 	a.beginBlameRead(e, a.commands.activeTask, s, p, next, a.repositoryTaskResources(e, &p.historyJob, p.repo))
 }
 
-func (a *App) beginBlameRead(e *uiCommandExecution, parent *uiCommandTask, s *session, p *page, next blameState, resources taskResources) {
+func (a *App) beginBlameRead(e *uiCommandExecution, parent *uiCommandTask, s *session, p *page, next blamestate.Target, resources taskResources) {
 	plan := &blameRead{owner: s, page: p, repo: p.repo, common: s.repo.Identity(), guard: a.historyOwnerGuard(s, p), execution: e, resources: resources, next: next, record: p.recordReadingVisit}
 	p.recordReadingVisit = false
 	operation := "load-blame"
@@ -61,14 +62,14 @@ func (a *App) beginBlameRead(e *uiCommandExecution, parent *uiCommandTask, s *se
 		return // Not admitted: another read may still own the job.
 	}
 	plan.generation, plan.task = p.historyJob.seq, p.historyJob.command
-	p.blame.begin(next, plan.generation)
+	p.blame.Begin(next, plan.generation)
 	if !p.historyJob.busy {
-		p.blame.drop(plan.generation)
+		p.blame.Drop(plan.generation)
 		return
 	}
 	p.historyJob.onResult = func(err error) {
 		if err != nil {
-			p.blame.drop(plan.generation)
+			p.blame.Drop(plan.generation)
 		}
 	}
 }
@@ -78,12 +79,12 @@ func readBlame(ctx context.Context, plan *blameRead) blameReadResult {
 	if next.Unverified {
 		var restored historyread.RestoreResult
 		restored, result.failure = historyread.Restore(ctx, historyread.RestoreRequest{Location: next.Location, Common: plan.common, Kind: "blame", Revision: next.Revision, Path: next.Path})
-		result.repo, result.content.lines = restored.Repo, restored.Blame
+		result.repo, result.content.Lines = restored.Repo, restored.Blame
 	} else {
-		result.content.lines, result.failure = plan.repo.Blame(ctx, next.Revision, next.Path)
+		result.content.Lines, result.failure = plan.repo.Blame(ctx, next.Revision, next.Path)
 	}
 	if result.failure == nil {
-		result.content.tokens = blameread.Tokens(next.Path, result.content.lines)
+		result.content.Tokens = blameread.Tokens(next.Path, result.content.Lines)
 	}
 	return result
 }
@@ -101,7 +102,7 @@ func (a *App) publishBlameResult(plan *blameRead, result blameReadResult) bool {
 		return false // The page has shown nothing, so there is no body to report on.
 	}
 	// A failed read has already left the slot; its receipt still belongs to it.
-	current := a.blameReadCurrent(plan) && (result.failure != nil || plan.page.blame.reading(plan.generation))
+	current := a.blameReadCurrent(plan) && (result.failure != nil || plan.page.blame.Reading(plan.generation))
 	if !current || plan.next.Unverified && (result.repo == nil || result.repo.Identity() != plan.common) {
 		if p := plan.page; p.historyJob.seq == plan.generation {
 			p.historyJob.result, p.historyJob.completed = "canceled", false
@@ -111,7 +112,7 @@ func (a *App) publishBlameResult(plan *blameRead, result blameReadResult) bool {
 					plan.execution.fail("invalid_restore_result", p.historyJob.err)
 				}
 			}
-			p.blame.drop(plan.generation)
+			p.blame.Drop(plan.generation)
 		}
 		return false
 	}
@@ -140,7 +141,7 @@ func (a *App) publishBlameResult(plan *blameRead, result blameReadResult) bool {
 		return a.uiStateToken()
 	})
 	if err != nil {
-		p.blame.drop(plan.generation)
+		p.blame.Drop(plan.generation)
 		e.fail("publication_failed", fmt.Sprint(err))
 		return false
 	}
@@ -152,7 +153,7 @@ func (a *App) publishBlameResult(plan *blameRead, result blameReadResult) bool {
 
 // Receipts keep telling a restored page from a page body that was read.
 func (a *App) blameReadFact(plan *blameRead, result blameReadResult) (string, commandKernelReadLifecycle, commandKernelReadLifecycle, commandKernelBody) {
-	body := commandKernelBody{Kind: "blame", Status: "ready", Revision: plan.next.Revision, Path: plan.next.Path, Count: len(result.content.lines)}
+	body := commandKernelBody{Kind: "blame", Status: "ready", Revision: plan.next.Revision, Path: plan.next.Path, Count: len(result.content.Lines)}
 	if plan.next.Unverified {
 		return "page.restored", a.lifecycleValue(plan.owner, plan.page, plan.page.repo, "restoring"), a.lifecycleValue(plan.owner, plan.page, result.repo, "restored"), body
 	}

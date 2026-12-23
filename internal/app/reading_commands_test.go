@@ -329,7 +329,7 @@ func TestFileHistoryAndBlameUseDisplayedRevision(t *testing.T) {
 	readRun(t, a, wait, "page.activate", uiCommandArgs{Page: source.id})
 	readRun(t, a, wait, "file.blame", uiCommandArgs{})
 	blame := s.current()
-	if blame.sourceRev != base || len(blame.blameLines()) == 0 {
-		t.Fatal("Blame did not use the last version containing the deleted file", blame.sourceRev, blame.blameLines())
+	if blame.sourceRev != base || len(blame.blame.Lines()) == 0 {
+		t.Fatal("Blame did not use the last version containing the deleted file", blame.sourceRev, blame.blame.Lines())
 	}
 }

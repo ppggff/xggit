@@ -732,7 +732,7 @@ func restorePageReading(p *page, v *pageReading) {
 		}
 	}
 	p.restoreFilesPosition(v.Files, v.FilesAnchor)
-	p.restoreBlamePosition(v.Blame)
+	p.blame.MoveTo(v.Blame)
 	p.restoreSearchPosition(v.Matches)
 	p.searchContextX, p.searchContextY = v.SearchX, v.SearchY
 	p.zoom, p.imageFit = v.Zoom, v.ImageFit

@@ -25,7 +25,7 @@ func TestPageTopCommandPreservesSelectedTargetsAndStoresReadingPosition(t *testi
 			s.pages.Append(q)
 			q.currentPath = "other.txt"
 			q.restoreSearchPosition(beyond)
-			q.restoreBlamePosition(beyond)
+			q.blame.MoveTo(beyond)
 			q.restoreFilesPosition(beyond, "other.txt")
 			q.tagX, q.tagY = 8, 90
 			if q.todo != nil {

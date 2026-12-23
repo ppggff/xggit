@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 	"xggit/internal/gitread"
+	"xggit/internal/readwait"
 )
 
 func TestSlotWaitFollowsOnlyItsOwnRead(t *testing.T) {
@@ -18,7 +19,7 @@ func TestSlotWaitFollowsOnlyItsOwnRead(t *testing.T) {
 	}
 	w.begin("a", 1)
 	w.stop(1)
-	if next, waiting := w.waiting(); next != "a" || !waiting || w.reading(1) || !w.owns(1) {
+	if next, waiting := w.next, w.wait.Pending(); next != "a" || !waiting || w.reading(1) || !w.owns(1) {
 		t.Fatal("a stopped read lost its target or its late receipt", w)
 	}
 	w.begin("b", 2)
@@ -28,13 +29,28 @@ func TestSlotWaitFollowsOnlyItsOwnRead(t *testing.T) {
 		t.Fatal("an old read ended the current one", w)
 	}
 	w.drop(2)
-	if next, waiting := w.waiting(); next != "" || waiting || !w.owns(2) {
+	if next, waiting := w.next, w.wait.Pending(); next != "" || waiting || !w.owns(2) {
 		t.Fatal("a dropped read kept its target or lost its late receipt", w)
 	}
 	w.begin("c", 3)
 	w.park("d")
-	if w.owns(3) || w.phase != slotParked || w.next != "d" {
+	if w.owns(3) || w.phase() != readwait.Parked || w.next != "d" {
 		t.Fatal("a replaced target still accepts its read", w)
+	}
+	w.replace("e")
+	if w.phase() != readwait.Parked || w.next != "e" {
+		t.Fatal("a waiting slot stopped waiting for its new target", w)
+	}
+	w.begin("f", 4)
+	w.replace("g")
+	if w.phase() != readwait.Parked || w.owns(4) || w.next != "g" {
+		t.Fatal("a replaced target still accepts its read", w)
+	}
+	w.begin("h", 5)
+	w.drop(5)
+	w.replace("i")
+	if w.phase() != readwait.Idle || w.owns(5) || w.next != "i" {
+		t.Fatal("an idle slot started to wait or kept an old read", w)
 	}
 }
 
@@ -124,8 +140,8 @@ func TestHistoryStoppedRestoreKeepsSavedPageAndRetries(t *testing.T) {
 			if r := a.ExecuteUICommand(a.pageCommandRequest("page.cancel", `{}`)); r.Status != "completed" {
 				t.Fatal(r.Status, r.Error)
 			}
-			if p.historyJob.busy || p.detailJob.busy || p.primary.phase == slotReading || p.detail.phase == slotReading {
-				t.Fatal("canceled read still runs", p.primary.phase, p.detail.phase)
+			if p.historyJob.busy || p.detailJob.busy || p.primary.phase() == readwait.Reading || p.detail.phase() == readwait.Reading {
+				t.Fatal("canceled read still runs", p.primary.phase(), p.detail.phase())
 			}
 			history, detail := p.historyJob.seq, p.detailJob.seq
 			a.maintainPageRestores()
@@ -133,7 +149,7 @@ func TestHistoryStoppedRestoreKeepsSavedPageAndRetries(t *testing.T) {
 				t.Fatal("canceled restore started again")
 			}
 			if stage != "detail" {
-				if got := p.primary.next.saved; got == nil || got.Commit != want.Commit || got.CurrentPath != want.CurrentPath || p.primary.phase != slotStopped || primaryPageReady(p) {
+				if got := p.primary.next.saved; got == nil || got.Commit != want.Commit || got.CurrentPath != want.CurrentPath || p.primary.phase() != readwait.Stopped || primaryPageReady(p) {
 					t.Fatal("saved target lost", got)
 				}
 			} else if p.detail.next.path != want.CurrentPath {
@@ -148,8 +164,8 @@ func TestHistoryStoppedRestoreKeepsSavedPageAndRetries(t *testing.T) {
 			if r.Status != "completed" || p.commit.OID != want.Commit || p.currentPath != "other.txt" || !primaryPageReady(p) || p.queryText != "draft" {
 				t.Fatal("retry did not restore the page", r.Status, r.Error, p.commit.OID, p.currentPath, p.queryText)
 			}
-			if p.primary.phase != slotIdle || p.detail.phase != slotIdle {
-				t.Fatal("a shown page still waits", p.primary.phase, p.detail.phase)
+			if p.primary.phase() != readwait.Idle || p.detail.phase() != readwait.Idle {
+				t.Fatal("a shown page still waits", p.primary.phase(), p.detail.phase())
 			}
 		})
 	}
@@ -163,15 +179,18 @@ func TestDetailReadEndsWithItsTarget(t *testing.T) {
 		keep   bool
 	}{
 		"unchanged":     {func(*page) {}, true},
-		"read stopped":  {func(p *page) { p.detail.stop(p.detail.read) }, true},
+		"read stopped":  {func(p *page) { p.detail.stop(p.detailJob.seq) }, true},
 		"target parked": {func(p *page) { p.retargetDetail(p.detail.next.selected) }, false},
-		"newer read":    {func(p *page) { p.detail.begin(p.detail.next, p.detail.read+1) }, false},
+		"newer read":    {func(p *page) { p.detail.begin(p.detail.next, p.detailJob.seq+1) }, false},
 		"list replaced": {stopHistoryDetailReads, false},
 		"page awaited":  {func(p *page) { saved := capturePage(p); p.awaitRestore(&saved) }, false},
 	} {
 		t.Run(name, func(t *testing.T) {
 			a, p, _ := readingFixture(t)
 			plan, result := snapshotDetailCandidateForTest(t, a, p)
+			if !p.detail.reading(p.detailJob.seq) {
+				t.Fatal("fixture has no running detail read", p.detail.phase())
+			}
 			tc.change(p)
 			plan.job.seq = plan.generation // Leave the slot as the only thing that knows.
 			body := p.body
@@ -195,7 +214,7 @@ func TestHistoryLateDetailNeverReplacesANewSelection(t *testing.T) {
 		return r
 	}
 	choose(older)
-	first := p.detail.read
+	first := p.detailJob.seq
 	late := <-q // The first result is ready but not delivered.
 	last := choose(newest)
 	if p.detail.owns(first) || !p.detail.reading(p.detailJob.seq) || !p.detail.next.selected {
@@ -209,8 +228,8 @@ func TestHistoryLateDetailNeverReplacesANewSelection(t *testing.T) {
 		t.Fatal(r.Error)
 	}
 	settlePage(t, q, p)
-	if p.commit.OID != newest || !detailMatchesSnapshot(p) || p.detail.phase != slotIdle {
-		t.Fatal("selection not shown", p.commit.OID, p.detail.phase)
+	if p.commit.OID != newest || !detailMatchesSnapshot(p) || p.detail.phase() != readwait.Idle {
+		t.Fatal("selection not shown", p.commit.OID, p.detail.phase())
 	}
 }
 
@@ -220,8 +239,8 @@ func TestFailedReadsEndTheirSlots(t *testing.T) {
 	a, p, q := listedHistory(t)
 	commits, detail := p.commits, p.detail.shown
 	r := runOnPage(t, a, q, p, "history.search", `{"query":"((","kind":"message","regexp":true}`)
-	if r.Status != "failed" || p.primary.phase != slotIdle || !reflect.DeepEqual(p.commits, commits) || p.detail.shown != detail {
-		t.Fatal("failed search left its read or changed the list", r.Status, p.primary.phase)
+	if r.Status != "failed" || p.primary.phase() != readwait.Idle || !reflect.DeepEqual(p.commits, commits) || p.detail.shown != detail {
+		t.Fatal("failed search left its read or changed the list", r.Status, p.primary.phase())
 	}
 	p.reopenFile("other.txt")
 	plan, err := a.prepareDetailRead(p, nil)
@@ -231,8 +250,8 @@ func TestFailedReadsEndTheirSlots(t *testing.T) {
 	plan.snapshot, plan.resources = true, taskResources{err: errors.New("no binding")}
 	a.beginDetailRead(plan, nil)
 	settlePage(t, q, p)
-	if p.detail.phase != slotStopped || p.detail.next.path != "other.txt" || p.detail.shown != detail {
-		t.Fatal("detail that could not start still reads", p.detail.phase, p.detail.next.path)
+	if p.detail.phase() != readwait.Stopped || p.detail.next.path != "other.txt" || p.detail.shown != detail {
+		t.Fatal("detail that could not start still reads", p.detail.phase(), p.detail.next.path)
 	}
 }
 
@@ -244,8 +263,8 @@ func TestExternalChangeLeavesAnUnfinishedListAlone(t *testing.T) {
 	reachRestoreStage(t, a, q, p, "list")
 	p.historyJob.stop()
 	saved := p.listTarget()
-	if saved == nil || p.primary.phase != slotStopped {
-		t.Fatal("list target lost", p.primary.phase)
+	if saved == nil || p.primary.phase() != readwait.Stopped {
+		t.Fatal("list target lost", p.primary.phase())
 	}
 	p.externalDirty = true
 	seq := p.historyJob.seq
@@ -265,14 +284,14 @@ func TestPrimaryReadThatDidNotStartKeepsWaiting(t *testing.T) {
 	p.awaitRestore(saved)
 	p.historyJob.seq++
 	p.beginPrimary(p.primary.next, nil) // The job ended before it could run.
-	if p.primary.phase != slotStopped || p.restoreSnapshot() != saved || p.restoreLocation() != "/repo" {
-		t.Fatal("saved page lost", p.primary.phase)
+	if p.primary.phase() != readwait.Stopped || p.restoreSnapshot() != saved || p.restoreLocation() != "/repo" {
+		t.Fatal("saved page lost", p.primary.phase())
 	}
 	p.primary.clear()
 	p.historyJob.seq++
 	p.beginPrimary(primaryTarget{}, nil)
-	if p.primary.phase != slotIdle || p.restoreUnfinished() {
-		t.Fatal("an ordinary read left a target behind", p.primary.phase)
+	if p.primary.phase() != readwait.Idle || p.restoreUnfinished() {
+		t.Fatal("an ordinary read left a target behind", p.primary.phase())
 	}
 }
 
@@ -295,8 +314,8 @@ func TestRestoreReadEndsWithItsTarget(t *testing.T) {
 			next := p.primary.next
 			p.primary.park(next)
 			finishRead(t, q, &p.historyJob)
-			if p.primary.next != next || p.primary.phase != slotParked || p.primaryReady || len(p.commits) != 0 {
-				t.Fatal("read published for a target it no longer owns", p.primary.phase, len(p.commits))
+			if p.primary.next != next || p.primary.phase() != readwait.Parked || p.primaryReady || len(p.commits) != 0 {
+				t.Fatal("read published for a target it no longer owns", p.primary.phase(), len(p.commits))
 			}
 		})
 	}
@@ -312,14 +331,14 @@ func TestRefusedResultsEndTheirSlots(t *testing.T) {
 			a.current().commandEpoch++
 			if stage == "detail" {
 				finishRead(t, q, &p.detailJob)
-				if p.detail.phase != slotStopped || p.detail.next.path != "other.txt" {
-					t.Fatal("refused detail still reads", p.detail.phase, p.detail.next.path)
+				if p.detail.phase() != readwait.Stopped || p.detail.next.path != "other.txt" {
+					t.Fatal("refused detail still reads", p.detail.phase(), p.detail.next.path)
 				}
 				return
 			}
 			finishRead(t, q, &p.historyJob)
-			if p.primary.phase != slotStopped || p.primary.next.saved == nil {
-				t.Fatal("refused restore still reads", p.primary.phase)
+			if p.primary.phase() != readwait.Stopped || p.primary.next.saved == nil {
+				t.Fatal("refused restore still reads", p.primary.phase())
 			}
 		})
 	}
@@ -333,14 +352,14 @@ func TestReadThatIsNotAdmittedLeavesTheRunningOne(t *testing.T) {
 	reachRestoreStage(t, a, q, p, "identity")
 	identity := p.primary
 	if err := a.beginPageRestore(&uiCommandExecution{}, nil, s, p, a.snapshotReadResources(p.repo.Location())); err != nil || p.primary != identity {
-		t.Fatal("refused restore took over", err, p.primary.phase)
+		t.Fatal("refused restore took over", err, p.primary.phase())
 	}
 	reachRestoreStage(t, a, q, p, "list")
-	saved, read := p.listTarget(), p.primary.read
+	saved, read := p.listTarget(), p.historyJob.seq
 	list := &historyReadPlan{owner: s, page: p, repo: p.repo, guard: a.historyOwnerGuard(s, p), execution: &uiCommandExecution{}, resources: a.snapshotReadResources(p.repo.Location())}
 	a.beginHistoryRead(list, nil)
 	if list.generation != 0 || p.listTarget() != saved || !p.primary.reading(read) {
-		t.Fatal("refused list read took over", list.generation, p.primary.phase)
+		t.Fatal("refused list read took over", list.generation, p.primary.phase())
 	}
 	reachRestoreStage(t, a, q, p, "detail")
 	detail, err := a.prepareDetailRead(source, nil)
@@ -348,10 +367,10 @@ func TestReadThatIsNotAdmittedLeavesTheRunningOne(t *testing.T) {
 		t.Fatal(err)
 	}
 	detail.page, detail.job, detail.execution, detail.resources = p, &p.detailJob, &uiCommandExecution{}, list.resources
-	read = p.detail.read
+	read = p.detailJob.seq
 	a.beginDetailRead(detail, nil)
 	if detail.generation != 0 || !p.detail.reading(read) {
-		t.Fatal("refused detail read took over", detail.generation, p.detail.phase)
+		t.Fatal("refused detail read took over", detail.generation, p.detail.phase())
 	}
 	settlePage(t, q, p)
 	if p.commit.OID != saved.Commit || p.currentPath != saved.CurrentPath {
@@ -395,8 +414,8 @@ func TestShallowBoundaryKeepsTheFileToReopen(t *testing.T) {
 	a.taskBinding = plan.resources.binding
 	defer func() { a.taskBinding = nil }()
 	a.beginDetailRead(plan, nil)
-	if !plan.installed || p.detail.phase != slotIdle || p.detail.next.path != "other.txt" || p.detail.next.reading != saved || p.currentPath != "" {
-		t.Fatal("boundary lost the file to reopen", plan.installed, p.detail.phase, p.detail.next.path)
+	if !plan.installed || p.detail.phase() != readwait.Idle || p.detail.next.path != "other.txt" || p.detail.next.reading != saved || p.currentPath != "" {
+		t.Fatal("boundary lost the file to reopen", plan.installed, p.detail.phase(), p.detail.next.path)
 	}
 }
 
@@ -436,10 +455,10 @@ func TestReturningToAWorktreeRetriesItsStoppedRestore(t *testing.T) {
 	cold.beginPrimary(cold.primary.next, nil) // Ends at once, as a failed read does.
 	s.workPages[path] = cold
 	if cold.restoreParked() || !cold.restorePending() {
-		t.Fatal("restore is not stopped", cold.primary.phase)
+		t.Fatal("restore is not stopped", cold.primary.phase())
 	}
 	if r := activate(path); r.Status != "completed" || s.current() != cold || !primaryPageReady(cold) || cold.commit.OID != saved.Commit {
-		t.Fatal("return did not restore the worktree", r.Status, r.Error, cold.primary.phase)
+		t.Fatal("return did not restore the worktree", r.Status, r.Error, cold.primary.phase())
 	}
 }
 
@@ -489,8 +508,8 @@ func TestStoppedSearchRestoreIsKeptUntilASearchSucceeds(t *testing.T) {
 				stop(a, p)
 				finishRead(t, q, &p.historyJob)
 				a.maintainPageRestores()
-				if p.historyJob.busy || p.primary.phase != slotStopped || p.listTarget() == nil || pageSnapshot(p).AppliedSearch != "e" {
-					t.Fatal("stopped search lost its target or restarted", p.primary.phase, p.historyJob.busy)
+				if p.historyJob.busy || p.primary.phase() != readwait.Stopped || p.listTarget() == nil || pageSnapshot(p).AppliedSearch != "e" {
+					t.Fatal("stopped search lost its target or restarted", p.primary.phase(), p.historyJob.busy)
 				}
 				if next == "refresh" {
 					if r := runOnPage(t, a, q, p, "page.refresh", `{}`); r.Status != "completed" || len(p.matches) != len(source.matches) || p.listTarget() != nil {
@@ -501,8 +520,8 @@ func TestStoppedSearchRestoreIsKeptUntilASearchSucceeds(t *testing.T) {
 				if r := runOnPage(t, a, q, p, "history.search", `{"kind":"code","query":"((","regexp":true}`); r.Status != "failed" || p.listTarget() == nil || len(p.matches) != 0 {
 					t.Fatal("failed search replaced the saved one", r.Status, r.Error)
 				}
-				if r := runOnPage(t, a, q, p, "history.search", `{"kind":"code","query":"e","regexp":false}`); r.Status != "completed" || len(p.matches) == 0 || p.primary.phase != slotIdle {
-					t.Fatal("new search did not replace the saved one", r.Status, r.Error, p.primary.phase)
+				if r := runOnPage(t, a, q, p, "history.search", `{"kind":"code","query":"e","regexp":false}`); r.Status != "completed" || len(p.matches) == 0 || p.primary.phase() != readwait.Idle {
+					t.Fatal("new search did not replace the saved one", r.Status, r.Error, p.primary.phase())
 				}
 			})
 		}
@@ -522,12 +541,12 @@ func TestSearchReadEndsWithItsTarget(t *testing.T) {
 	plan.resources = a.snapshotReadResources(p.repo.Location())
 	a.beginSearchRead(plan, nil)
 	if plan.generation != 0 || p.primary != read {
-		t.Fatal("refused search took over", plan.generation, p.primary.phase)
+		t.Fatal("refused search took over", plan.generation, p.primary.phase())
 	}
 	p.primary.park(p.primary.next)
 	finishRead(t, q, &p.historyJob)
-	if len(p.matches) != 0 || p.primary.phase != slotParked {
-		t.Fatal("search published for a target it no longer owns", len(p.matches), p.primary.phase)
+	if len(p.matches) != 0 || p.primary.phase() != readwait.Parked {
+		t.Fatal("search published for a target it no longer owns", len(p.matches), p.primary.phase())
 	}
 }
 
@@ -703,8 +722,8 @@ func TestSettledFileEndsOnlyItsOwnWait(t *testing.T) {
 			if c.settles {
 				want = detailTarget{reading: saved}
 			}
-			if p.detail.next != want || (p.detail.phase == slotIdle) != c.settles || p.placePending() == c.settles || contextPageReady(p) && !c.settles {
-				t.Fatal("unexpected wait", p.detail.phase, p.detail.next)
+			if p.detail.next != want || (p.detail.phase() == readwait.Idle) != c.settles || p.placePending() == c.settles || contextPageReady(p) && !c.settles {
+				t.Fatal("unexpected wait", p.detail.phase(), p.detail.next)
 			}
 		})
 	}
@@ -713,11 +732,11 @@ func TestSettledFileEndsOnlyItsOwnWait(t *testing.T) {
 func TestOnlyANewSelectionMakesAShownDetailWait(t *testing.T) {
 	p := newPage(&gitread.Repo{}, "", "history")
 	p.retargetDetail(false)
-	if _, waiting := p.detail.waiting(); waiting {
+	if p.detail.wait.Pending() {
 		t.Fatal("a shown detail started to wait")
 	}
 	p.retargetDetail(true)
-	if next, waiting := p.detail.waiting(); !waiting || !next.selected {
-		t.Fatal("a new selection does not wait", next)
+	if !p.detail.wait.Pending() || !p.detail.next.selected {
+		t.Fatal("a new selection does not wait", p.detail.next)
 	}
 }

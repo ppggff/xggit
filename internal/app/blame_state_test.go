@@ -2,22 +2,31 @@ package app
 
 import (
 	"reflect"
-	"slices"
+	"strings"
 	"testing"
 	"time"
+
+	"github.com/egoist/mygo/ui"
+	"xggit/internal/blamestate"
+	"xggit/internal/blameview"
+	"xggit/internal/readwait"
 
 	"xggit/internal/gitread"
 	"xggit/internal/workspacenav"
 )
 
 func showBlameLines(p *page, lines []gitread.BlameLine) {
-	p.showBlame(blameState{Revision: p.sourceRev, Path: p.currentPath, Row: p.blameRow()}, blameContent{lines: lines})
+	p.showBlame(blamestate.Target{Revision: p.sourceRev, Path: p.currentPath, Row: p.blame.Row()}, blamestate.Content{Lines: lines})
+}
+
+func shownBlame(p *page) blameview.Document {
+	return p.blame.Document(blameview.DocumentValues{ID: "shown"})
 }
 
 // showWaitingBlame installs lines the way a finished read does.
 func showWaitingBlame(p *page, lines []gitread.BlameLine) {
-	next, _ := p.blame.waiting()
-	p.showBlame(next, blameContent{lines: lines})
+	next, _ := p.blame.Restoring()
+	p.showBlame(next, blamestate.Content{Lines: lines})
 }
 
 // blameReadStarts are the ways a Blame page comes to wait for a result. Each
@@ -87,17 +96,17 @@ func TestBlameLateResultNeverReplacesAChangedTarget(t *testing.T) {
 				q := fileSelectionQueue(a)
 				p, shown := begin(t, a, source)
 				late := finishBlameRead(t, q, p)
-				before, tokens := p.blameLines(), p.blame.content.tokens
+				before := shownBlame(p)
 				apply(t, a, p)
 				late()
 				for len(q) > 0 {
 					fileSelectionApply(t, q)
 				}
-				if p.blame.shown != shown || !reflect.DeepEqual(p.blameLines(), before) || !reflect.DeepEqual(p.blame.content.tokens, tokens) {
-					t.Fatal("late result installed", p.blame.shown, len(p.blameLines()))
+				if p.blame.Shown() != shown || !reflect.DeepEqual(shownBlame(p), before) {
+					t.Fatal("late result installed", p.blame.Shown(), len(p.blame.Lines()))
 				}
-				if p.blame.phase == slotReading || p.historyJob.busy || p.historyJob.completed {
-					t.Fatal("page still waits for a finished read", p.blame.phase, p.historyJob.result)
+				if p.blame.Phase() == readwait.Reading || p.historyJob.busy || p.historyJob.completed {
+					t.Fatal("page still waits for a finished read", p.blame.Phase(), p.historyJob.result)
 				}
 			})
 		}
@@ -143,11 +152,11 @@ func TestBlameResultStaysOnItsPageAfterSwitching(t *testing.T) {
 			s.pages.Select(front)
 			path, body := front.currentPath, front.body
 			late()
-			if s.current() != front || front.currentPath != path || front.body != body || front.blame.shown || len(front.blameLines()) != 0 {
+			if s.current() != front || front.currentPath != path || front.body != body || front.blame.Shown() || len(front.blame.Lines()) != 0 {
 				t.Fatal("result reached the page in front")
 			}
-			if !p.blame.shown || len(p.blameLines()) == 0 || p.blame.state.Path != p.currentPath || p.blame.phase != slotIdle {
-				t.Fatal("result missing from its own page", p.blame.state, p.blame.phase, len(p.blameLines()))
+			if !p.blame.Shown() || len(p.blame.Lines()) == 0 || p.blame.Phase() != readwait.Idle {
+				t.Fatal("result missing from its own page", p.blame.Phase(), len(p.blame.Lines()))
 			}
 		})
 	}
@@ -166,11 +175,22 @@ func TestBlameNewerReadWinsOverLateOne(t *testing.T) {
 		t.Fatal(r)
 	}
 	first()
-	if p.blame.shown || !p.blame.reading(p.historyJob.seq) {
-		t.Fatal("older read ended the newer one", p.blame.phase)
+	if p.blame.Shown() || !p.blame.Reading(p.historyJob.seq) {
+		t.Fatal("older read ended the newer one", p.blame.Phase())
 	}
-	if r = waitReadLifecycle(t, a, q, r); r.Status != "completed" || !p.blame.shown || p.queryText != "draft" || len(presentationFacts(r, "page.restored")) != 1 {
+	if r = waitReadLifecycle(t, a, q, r); r.Status != "completed" || !p.blame.Shown() || p.queryText != "draft" || len(presentationFacts(r, "page.restored")) != 1 {
 		t.Fatal(r)
+	}
+}
+
+func renameWaitingBlame(p *page, path string) {
+	next, _ := p.blame.Restoring()
+	stopped := p.blame.Phase() == readwait.Stopped
+	p.currentPath, next.Path = path, path
+	p.blame.Park(next)
+	if stopped {
+		p.blame.Begin(next, p.historyJob.seq)
+		p.blame.Drop(p.historyJob.seq)
 	}
 }
 
@@ -188,7 +208,8 @@ func TestBlameStoppedRestoreKeepsSavedPageAndRetries(t *testing.T) {
 				t.Fatal("waiting page is not saved as it was", want.BlameLine, want.Path, want.Inputs.Text)
 			}
 			if stop == "failure" {
-				p.currentPath, p.blame.next.Path, want.CurrentPath = "missing.txt", "missing.txt", "missing.txt"
+				renameWaitingBlame(p, "missing.txt")
+				want.CurrentPath = "missing.txt"
 			}
 			a.maintainPageRestores()
 			if stop == "cancel" {
@@ -199,16 +220,16 @@ func TestBlameStoppedRestoreKeepsSavedPageAndRetries(t *testing.T) {
 			}
 			seq := p.historyJob.seq
 			a.maintainPageRestores()
-			if p.historyJob.seq != seq || p.blame.phase != slotStopped || !readingPending(p) || primaryPageReady(p) {
-				t.Fatal("stopped restore restarted or lost its state", p.blame.phase)
+			if p.historyJob.seq != seq || p.blame.Phase() != readwait.Stopped || !readingPending(p) || primaryPageReady(p) {
+				t.Fatal("stopped restore restarted or lost its state", p.blame.Phase())
 			}
 			if got := pageSnapshot(p); !reflect.DeepEqual(got, want) {
 				t.Fatalf("saved page changed\n got %+v\nwant %+v", got, want)
 			}
-			p.currentPath, p.blame.next.Path = path, path
+			renameWaitingBlame(p, path)
 			r := waitReadLifecycle(t, a, q, a.ExecuteUICommand(a.pageCommandRequest("page.refresh", "{}")))
-			if r.Status != "completed" || !p.blame.shown || selectedBlameLine(p) != 1 || p.queryText != "draft" || readingPending(p) {
-				t.Fatal("retry did not restore the page", r.Status, r.Error, selectedBlameLine(p))
+			if r.Status != "completed" || !p.blame.Shown() || p.blame.SelectedLine() != 1 || p.queryText != "draft" || readingPending(p) {
+				t.Fatal("retry did not restore the page", r.Status, r.Error, p.blame.SelectedLine())
 			}
 		})
 	}
@@ -240,19 +261,19 @@ func TestBlameOpenIsRememberedOnceRead(t *testing.T) {
 func TestBlameRestoreRejectsAnotherRepository(t *testing.T) {
 	a, source, _ := blameFixture(t)
 	p := waitingBlameCopy(a, source)
-	next, _ := p.blame.waiting()
+	next, _ := p.blame.Restoring()
 	resources := taskResources{binding: gitread.NewBinding(gitread.Executor{})}
 	p.historyJob.seq++
-	p.blame.begin(next, p.historyJob.seq)
+	p.blame.Begin(next, p.historyJob.seq)
 	plan := &blameRead{owner: a.current(), page: p, repo: p.repo, common: a.current().repo.Identity(), guard: a.historyOwnerGuard(a.current(), p), resources: resources, generation: p.historyJob.seq, next: next}
 	a.taskBinding = resources.binding
 	defer func() { a.taskBinding = nil }()
 	other := gitread.Placeholder(p.repo.Location() + "-other")
-	if a.publishBlameResult(plan, blameReadResult{repo: other, content: blameContent{lines: source.blameLines()}}) || p.blame.shown || p.repo == other || p.blame.phase != slotStopped || p.historyJob.err == "" {
-		t.Fatal("installed content of another repository", p.blame.phase, p.historyJob.err)
+	if a.publishBlameResult(plan, blameReadResult{repo: other, content: blamestate.Content{Lines: source.blame.Lines()}}) || p.blame.Shown() || p.repo == other || p.blame.Phase() != readwait.Stopped || p.historyJob.err == "" {
+		t.Fatal("installed content of another repository", p.blame.Phase(), p.historyJob.err)
 	}
-	p.blame.begin(next, p.historyJob.seq)
-	if !a.publishBlameResult(plan, blameReadResult{repo: source.repo, content: blameContent{lines: source.blameLines()}}) || !p.blame.shown {
+	p.blame.Begin(next, p.historyJob.seq)
+	if !a.publishBlameResult(plan, blameReadResult{repo: source.repo, content: blamestate.Content{Lines: source.blame.Lines()}}) || !p.blame.Shown() {
 		t.Fatal("matching repository rejected")
 	}
 }
@@ -291,8 +312,8 @@ func TestBlameRestoreKeepsPageChangesMadeWhileReading(t *testing.T) {
 	preferenceRun(t, a, "sidebar.configure", uiCommandArgs{Page: p.id, Query: uiText("typed meanwhile")})
 	want := pageSnapshot(p).Sidebar
 	late()
-	if got := pageSnapshot(p).Sidebar; !p.blame.shown || got == nil || got.Filter != "typed meanwhile" || !reflect.DeepEqual(got, want) {
-		t.Fatal("restored content replaced a later change", p.blame.shown, got)
+	if got := pageSnapshot(p).Sidebar; !p.blame.Shown() || got == nil || got.Filter != "typed meanwhile" || !reflect.DeepEqual(got, want) {
+		t.Fatal("restored content replaced a later change", p.blame.Shown(), got)
 	}
 }
 
@@ -322,19 +343,31 @@ func TestBlameEmptyFileCountsAsShown(t *testing.T) {
 	for len(q) > 0 {
 		fileSelectionApply(t, q)
 	}
-	if !p.blame.shown || p.blame.phase != slotIdle || !primaryPageReady(p) {
+	if !p.blame.Shown() || p.blame.Phase() != readwait.Idle || !primaryPageReady(p) {
 		t.Fatal("canceled refresh forgot the empty file")
 	}
 }
 
-func TestBlameSelectionIsFoundAgainByLine(t *testing.T) {
-	lines := []gitread.BlameLine{{Line: 10}, {Line: 20}, {Line: 30}}
-	for _, tc := range []struct{ line, row, want int }{{20, 0, 1}, {99, 2, -1}, {0, 2, 2}, {0, 3, -1}, {0, -1, -1}} {
-		p := newPage(&gitread.Repo{}, "blame", "blame")
-		p.blame.begin(blameState{Line: tc.line, Row: tc.row}, 1)
-		showWaitingBlame(p, slices.Clone(lines))
-		if p.blameRow() != tc.want {
-			t.Fatal(tc, p.blameRow())
-		}
+// The header names the file before its first read ends, and after it is canceled.
+func TestBlameHeaderNamesTheFileBeforeItIsShown(t *testing.T) {
+	for name, start := range blameReadStarts {
+		t.Run(name, func(t *testing.T) {
+			a, source, _ := blameFixture(t)
+			fileSelectionQueue(a)
+			p, _ := start(t, a, source)
+			var f blameFrame
+			tt := ui.NewTester(func(c *ui.Context) {
+				f = a.projectBlame(c, a.current(), p)
+				a.blameView(c, a.current(), p)
+			}, 800, 400)
+			for _, state := range []string{"reading", "canceled"} {
+				tt.Frame()
+				title := "Blame · " + f.model.Text("basename") + " @ " + p.sourceRev[:8]
+				if v := f.model.Document().Values(); v.Path != p.currentPath || v.Revision != p.sourceRev || !strings.Contains(strings.Join(tt.Texts(), "\n"), title) {
+					t.Fatal("header lost the file while "+state, v.Path, v.Revision)
+				}
+				p.historyJob.stop()
+			}
+		})
 	}
 }

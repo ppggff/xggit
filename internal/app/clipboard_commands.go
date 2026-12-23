@@ -146,7 +146,7 @@ func (a *App) resolveClipboard(args uiCommandArgs) (*clipboardIntent, error) {
 				}
 				if p.kind == "blame" && target != "" {
 					co = gitread.Commit{}
-					for _, line := range p.blameLines() {
+					for _, line := range p.blame.Lines() {
 						if line.OID == target {
 							co = gitread.Commit{OID: line.OID, Author: line.Author}.WithIdentity(gitread.CommitIdentity{Email: line.Email, Committer: line.Committer, CommitterEmail: line.CommitterEmail})
 							break
@@ -452,7 +452,7 @@ func (a *App) clipboardSuggestions(field string) []string {
 		return out
 	}
 	if p.kind == "blame" {
-		for _, line := range p.blameLines() {
+		for _, line := range p.blame.Lines() {
 			add(line.OID)
 		}
 		return out

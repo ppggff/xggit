@@ -101,7 +101,7 @@ func (a *App) beginPageRestore(e *uiCommandExecution, parent *uiCommandTask, s *
 	if s == nil || s.repo == nil || p == nil {
 		return fmt.Errorf("缺少恢复页面快照")
 	}
-	if next, waiting := p.blameRestore(); waiting {
+	if next, waiting := p.blame.Restoring(); waiting {
 		a.beginBlameRead(e, parent, s, p, next, resources)
 		return nil
 	}

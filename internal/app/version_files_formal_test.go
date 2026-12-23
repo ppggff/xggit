@@ -75,7 +75,7 @@ func TestVersionFilesFormalEmptyBlameAndRetainedSuccessfulRefreshCache(t *testin
 	readRun(t, a, wait, "navigation.files.load", uiCommandArgs{})
 	readRun(t, a, wait, "navigation.files.activate", uiCommandArgs{Path: "empty.txt", Kind: "blame"})
 	p := s.current()
-	if p == origin || len(p.blameLines()) != 0 || !primaryPageReady(p) || !p.primaryReady || p.historyJob.completed {
+	if p == origin || len(p.blame.Lines()) != 0 || !primaryPageReady(p) || !p.primaryReady || p.historyJob.completed {
 		t.Fatal("valid empty primary data mistaken for missing task data")
 	}
 	// Preserve the actual successful empty snapshot despite a later refresh
@@ -294,7 +294,7 @@ func TestVersionFilesFormalCachedSnapshotRestoresBeforeActivation(t *testing.T) 
 			if r.Status != "completed" || s.current() != placeholder || a.versionFiles.Open || s.pages.Len() != 2 || placeholder.parkedReading() != nil || placeholder.restoring() || placeholder.listTarget() != nil || placeholder.queryText != "unsubmitted snapshot input" {
 				t.Fatal("cached snapshot not restored before activation", r.Status, s.current() == placeholder, s.pages.Len(), placeholder.parkedReading() != nil, placeholder.restoring(), placeholder.listTarget() != nil, placeholder.queryText)
 			}
-			if kind == "history" && len(placeholder.commits) == 0 || kind == "blame" && len(placeholder.blameLines()) == 0 {
+			if kind == "history" && len(placeholder.commits) == 0 || kind == "blame" && len(placeholder.blame.Lines()) == 0 {
 				t.Fatal("empty restored primary content")
 			}
 			if len(presentationFacts(r, "version-files.activated")) != 1 {

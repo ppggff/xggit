@@ -7,6 +7,7 @@ import (
 	"github.com/egoist/mygo/ui/editor"
 	"path/filepath"
 	"xggit/internal/blameread"
+	"xggit/internal/blamestate"
 	"xggit/internal/gitread"
 	"xggit/internal/historyread"
 	"xggit/internal/versionfiles"
@@ -34,7 +35,7 @@ func primaryPageReady(p *page) bool {
 	case "history", "file", "revision":
 		return p.primaryReady || len(p.commits) > 0 || p.historyIndex != nil
 	case "blame":
-		return p.blame.shown
+		return p.blame.Shown()
 	case "tag":
 		return tagPayloadReady(p)
 	case "search":
@@ -224,7 +225,7 @@ func (a *App) applyFixedFileNavigation(e *uiCommandExecution) error {
 			p.sourceRev, p.currentPath, p.queryPath = request.Revision, request.Path, request.Path
 			p.query = prepared.Query
 			if request.Kind == "blame" {
-				p.showBlame(blameState{Location: prepared.Repo.Location(), Revision: request.Revision, Path: request.Path, Row: -1}, blameContent{lines: prepared.Lines, tokens: tokens})
+				p.showBlame(blamestate.Target{Location: prepared.Repo.Location(), Revision: request.Revision, Path: request.Path, Row: -1}, blamestate.Content{Lines: prepared.Lines, Tokens: tokens})
 			}
 			p.commits, p.historyIndex, p.graph, p.more, p.canFold = prepared.Commits, prepared.Index, prepared.Layout, prepared.More, prepared.CanFold
 			if len(p.commits) > 0 {
@@ -272,7 +273,7 @@ func (a *App) publishFixedFileNavigation(e *uiCommandExecution, p *page, created
 		count := len(p.commits)
 		if p.kind == "blame" {
 			bodyKind = "blame"
-			count = len(p.blameLines())
+			count = len(p.blame.Lines())
 		}
 		base.After.Body = &commandKernelBody{Kind: bodyKind, Status: "ready", Revision: v.target.Target, Path: v.target.Path, Count: count}
 		if len(p.commits) > 0 {

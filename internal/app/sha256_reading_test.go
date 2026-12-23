@@ -71,8 +71,8 @@ func TestSHA256ReadingCommandsAndRestoration(t *testing.T) {
 	readRun(t, a, wait, "file.blame", uiCommandArgs{Path: "other.txt", Revision: tip})
 	blame := a.current().current()
 	readRun(t, a, wait, "blame.select", uiCommandArgs{Line: "1"})
-	if len(blame.blameLines()) != 1 || blame.blameLines()[0].OID != tip || blame.blameLines()[0].Text != "new" {
-		t.Fatal("blame lost attribution", blame.blameLines())
+	if len(blame.blame.Lines()) != 1 || blame.blame.Lines()[0].OID != tip || blame.blame.Lines()[0].Text != "new" {
+		t.Fatal("blame lost attribution", blame.blame.Lines())
 	}
 	// The workspace records the displayed visit each frame, as in the native UI.
 	frame = ui.NewTester(a.view, 1100, 800)
@@ -80,7 +80,7 @@ func TestSHA256ReadingCommandsAndRestoration(t *testing.T) {
 	readRun(t, a, wait, "blame.open", uiCommandArgs{})
 	settleKeyboard(frame)
 	readRun(t, a, wait, "navigation.back", uiCommandArgs{})
-	if a.current().current() != blame || selectedBlameLine(blame) != 1 {
+	if a.current().current() != blame || blame.blame.SelectedLine() != 1 {
 		t.Fatal("return lost the source blame row")
 	}
 	query := "new"
@@ -125,8 +125,8 @@ func TestSHA256ReadingCommandsAndRestoration(t *testing.T) {
 			t.Fatal("restore timed out")
 		}
 	}
-	if p.historyJob.err != "" || p.sourceRev != tip || len(p.blameLines()) != 1 || p.blameLines()[0].OID != tip || selectedBlameLine(p) != 1 || len(b.commands.order) != 0 {
-		t.Fatal("restore lost identity or replayed a command", p.historyJob.err, p.sourceRev, p.blameLines(), len(b.commands.order))
+	if p.historyJob.err != "" || p.sourceRev != tip || len(p.blame.Lines()) != 1 || p.blame.Lines()[0].OID != tip || p.blame.SelectedLine() != 1 || len(b.commands.order) != 0 {
+		t.Fatal("restore lost identity or replayed a command", p.historyJob.err, p.sourceRev, p.blame.Lines(), len(b.commands.order))
 	}
 	if !reflect.DeepEqual(before, fingerprint()) {
 		t.Fatal("read chain changed repository files")

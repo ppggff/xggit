@@ -115,7 +115,7 @@ func TestFilePickerUIRealSSHFailureCancelAndFixedBlameActivation(t *testing.T) {
 	result := mustUICommandResult(t, a, a.commands.order[len(a.commands.order)-1])
 	result = waitReadLifecycle(t, a, q, result)
 	p := a.current().current()
-	if result.CommandID != "navigation.files.activate" || result.Status != "completed" || p.kind != "blame" || p.queryPath != "README.md" || p.sourceRev != revision || len(p.blameLines()) == 0 || a.versionFiles.Open {
+	if result.CommandID != "navigation.files.activate" || result.Status != "completed" || p.kind != "blame" || p.queryPath != "README.md" || p.sourceRev != revision || len(p.blame.Lines()) == 0 || a.versionFiles.Open {
 		t.Fatal("actual UI fixed blame target or same-root close lost", result.Status, result.Error, p.kind, p.sourceRev)
 	}
 	t.Log("headless SDK picker + real owned SSH: failure/retry, original cancel/late rejection/PID release, revision draft, bound fixed tree, kind/path selection and actual fixed blame activation/close; original remote Git fingerprint unchanged")

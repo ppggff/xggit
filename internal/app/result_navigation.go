@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"fmt"
+	"xggit/internal/blamestate"
 
 	"path/filepath"
 	"strconv"
@@ -41,45 +42,10 @@ type UIResultNavigation struct {
 	DisplayedContextLine int    `json:"displayedContextLine,omitempty"`
 }
 
-func navigableBlameOID(id string) bool {
-	if len(id) != 40 && len(id) != 64 {
-		return false
-	}
-	nonzero := false
-	for _, r := range id {
-		if !(r >= '0' && r <= '9' || r >= 'a' && r <= 'f' || r >= 'A' && r <= 'F') {
-			return false
-		}
-		nonzero = nonzero || r != '0'
-	}
-	return nonzero
-}
-func blameGroupRow(p *page, delta int) int {
-	lines := p.blameLines()
-	if len(lines) == 0 {
-		return -1
-	}
-	row := p.blameRow()
-	if row < 0 || row >= len(lines) {
-		return 0
-	}
-	oid := lines[row].OID
-	for i := row + delta; i >= 0 && i < len(lines); i += delta {
-		if lines[i].OID != oid {
-			if delta < 0 {
-				for i > 0 && lines[i-1].OID == lines[i].OID {
-					i--
-				}
-			}
-			return i
-		}
-	}
-	return row
-}
 func blameRowForLine(p *page, line string) (int, error) {
 	if line == "" {
-		if _, ok := p.selectedBlame(); ok {
-			return p.blameRow(), nil
+		if _, ok := p.blame.Selected(); ok {
+			return p.blame.Row(), nil
 		}
 		return -1, fmt.Errorf("请先选择 Blame 行")
 	}
@@ -87,10 +53,8 @@ func blameRowForLine(p *page, line string) (int, error) {
 	if err != nil || n < 1 {
 		return -1, fmt.Errorf("请输入有效的行号")
 	}
-	for i, l := range p.blameLines() {
-		if l.Line == n {
-			return i, nil
-		}
+	if row, ok := p.blame.RowOf(n); ok {
+		return row, nil
 	}
 	return -1, fmt.Errorf("该行号不在当前 Blame 中")
 }
@@ -123,7 +87,7 @@ func resultPageDisabled(s *session, p *page, id string) string {
 		if p.kind != "blame" {
 			return "请先打开 Blame 页面"
 		}
-		if len(p.blameLines()) == 0 {
+		if len(p.blame.Lines()) == 0 {
 			return "当前 Blame 没有可操作的行"
 		}
 		if id == "blame.open" && s.pages.Len() > 0 && p.repo.Location() != s.pages.At(0).repo.Location() {
@@ -216,13 +180,13 @@ func blameNavigationState(p *page) *UIBlameNavigation {
 	if p.kind != "blame" {
 		return nil
 	}
-	lines := p.blameLines()
+	lines := p.blame.Lines()
 	v := &UIBlameNavigation{Count: len(lines), ProjectionToken: resultProjectionToken(p), SelectionToken: resultSelectionToken(p)}
-	if row := p.blameRow(); row >= 0 && row < len(lines) {
+	if row := p.blame.Row(); row >= 0 && row < len(lines) {
 		v.Line = lines[row].Line
 		v.Commit = lines[row].OID
-		v.CanOpen = navigableBlameOID(v.Commit)
-		prev, next := blameGroupRow(p, -1), blameGroupRow(p, 1)
+		v.CanOpen = blamestate.Navigable(v.Commit)
+		prev, next := p.blame.GroupRow(-1), p.blame.GroupRow(1)
 		if prev != row {
 			v.PreviousGroupLine = lines[prev].Line
 		}

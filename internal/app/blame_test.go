@@ -37,7 +37,7 @@ func TestBlameSnapshotRestorationKeepsAppliedViewportAwayFromSelection(t *testin
 				lines[i].Line = i + 1
 			}
 			position := stdwidgets.ListPosition{Row: 261, Offset: 9.5}
-			p.restoreBlamePosition(position)
+			p.blame.MoveTo(position)
 			saved := savedPage{BlameLine: 20}
 			if hasReading {
 				saved.Reading = &pageReading{Blame: position}
@@ -50,13 +50,13 @@ func TestBlameSnapshotRestorationKeepsAppliedViewportAwayFromSelection(t *testin
 			}, 500, 400)
 			tt.Frame()
 			got := p.blameViewport()
-			if p.blameRow() != 19 {
-				t.Fatal("saved semantic line was lost", p.blameRow())
+			if p.blame.Row() != 19 {
+				t.Fatal("saved semantic line was lost", p.blame.Row())
 			}
 			if hasReading && got != position {
 				t.Fatal("restoring selection scrolled away from saved viewport", got, position)
 			}
-			if !hasReading && got.Row > p.blameRow() {
+			if !hasReading && got.Row > p.blame.Row() {
 				t.Fatal("missing reading did not use default selected-line viewport", got)
 			}
 		})

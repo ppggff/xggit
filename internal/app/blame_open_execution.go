@@ -1,6 +1,9 @@
 package app
 
-import "fmt"
+import (
+	"fmt"
+	"xggit/internal/blamestate"
+)
 
 func (a *App) resolveBlameOpen(args uiCommandArgs) (*historyLocationIntent, error) {
 	if a.workspaceModalOpen() {
@@ -20,8 +23,8 @@ func (a *App) resolveBlameOpen(args uiCommandArgs) (*historyLocationIntent, erro
 	if err != nil {
 		return nil, err
 	}
-	l := p.blameLines()[row]
-	if !navigableBlameOID(l.OID) {
+	l := p.blame.Lines()[row]
+	if !blamestate.Navigable(l.OID) {
 		return nil, fmt.Errorf("该行尚无可定位的提交")
 	}
 	if args.Target != "" && args.Target != l.OID {

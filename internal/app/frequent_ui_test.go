@@ -87,7 +87,7 @@ func TestFrequentUIKeyboardFlowMatrix(t *testing.T) {
 					settleKeyboard(tt)
 					readRun(t, a, wait, "navigation.back", uiCommandArgs{})
 					settleKeyboard(tt)
-					if a.current().current() != blame || selectedBlameLine(blame) != 1 {
+					if a.current().current() != blame || blame.blame.SelectedLine() != 1 {
 						t.Fatal("blame return lost page or line")
 					}
 					readRun(t, a, wait, "code.search", uiCommandArgs{Query: uiText("new")})

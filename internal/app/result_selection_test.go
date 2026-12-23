@@ -208,13 +208,13 @@ func TestBlameSelectionCandidateCommandsAndCancelPendingOpen(t *testing.T) {
 	readRun(t, a, wait, "file.blame", uiCommandArgs{Path: "README.md", Revision: source.comparison.New})
 	p := a.current().current()
 	s := a.current()
-	old := p.blameRow()
+	old := p.blame.Row()
 	frame := blameFrame{}
 	tt := ui.NewTester(func(c *ui.Context) { frame = a.projectBlame(c, s, p) }, 800, 400)
 	_ = tt
 	row, _ := frame.model.Document().Row(2)
 	args := uiCommandArgs{Page: p.id, ProjectionToken: frame.document, SelectionToken: frame.model.Values().SelectionToken, Line: strconv.Itoa(row.Line), Target: row.OID, Reveal: uiBool(false)}
-	if p.blameRow() != old {
+	if p.blame.Row() != old {
 		t.Fatal("projection mutated Blame")
 	}
 	r := readRun(t, a, wait, "blame.select", args)
@@ -231,7 +231,7 @@ func TestBlameSelectionCandidateCommandsAndCancelPendingOpen(t *testing.T) {
 	}
 	r = a.ExecuteUICommand(a.pageCommandRequest("blame.select", `{"line":"3"}`))
 	done, _ := a.UICommandResult(opening.RequestID)
-	if r.Status != "completed" || done.Status != "canceled" || selectedBlameLine(p) != 3 {
+	if r.Status != "completed" || done.Status != "canceled" || p.blame.SelectedLine() != 3 {
 		t.Fatal("selection failed to cancel old open", r.Status, done.Status)
 	}
 	fileSelectionApply(t, q)
@@ -282,7 +282,7 @@ func TestResultSelectionRestorationAndExplicitOwner(t *testing.T) {
 				if !reflect.DeepEqual(selectedMatches(p), selectedMatches(dest)) || p.matches[p.matchRow].Path != dest.matches[dest.matchRow].Path || p.matches[p.matchRow].Line != dest.matches[dest.matchRow].Line {
 					t.Fatal("selection identity restoration")
 				}
-			} else if selectedBlameLine(dest) != 3 {
+			} else if dest.blame.SelectedLine() != 3 {
 				t.Fatal("Blame line restoration")
 			}
 			owner.stop()

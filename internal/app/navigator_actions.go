@@ -255,7 +255,7 @@ func (a *App) rememberLoadedReadingPage(p *page) {
 		if (p.kind == "file" || p.kind == "revision") && len(p.commits) == 0 && !p.historyJob.completed {
 			return
 		}
-		if p.kind == "blame" && !p.blame.shown {
+		if p.kind == "blame" && !p.blame.Shown() {
 			return
 		}
 		if p.kind == "history" {

@@ -260,7 +260,7 @@ func TestBlameMatchesCodeDensityTabsAndWhitespace(t *testing.T) {
 		t.Fatal("blame density does not match editor", one, two, ok, ok2)
 	}
 	// Presentation expansion never modifies attribution source bytes.
-	if p.blameLines()[0].Text != "\tfirst" {
+	if p.blame.Lines()[0].Text != "\tfirst" {
 		t.Fatal("source changed")
 	}
 }

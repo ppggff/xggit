@@ -72,7 +72,7 @@ func TestBlameColumnsFactsSaveFailureRetryAndSnapshotInstallation(t *testing.T) 
 	restorePageReading(next, saved.Sessions[0].Pages[1].Reading)
 	restarted := &App{}
 	restarted.restoreTabLayouts(saved.TabLayouts, saved.ActiveRepo, saved.Sessions, saved.SourceReadings)
-	if !reflect.DeepEqual(a.blameColumnsState(p), restarted.blameColumnsState(next)) || next.blameDelivery.Version != 0 || next.blameSource.owner != nil {
+	if !reflect.DeepEqual(a.blameColumnsState(p), restarted.blameColumnsState(next)) || next.blame.Delivery().Version != 0 || next.blameSource.owner != nil {
 		t.Fatal("restoration replayed or lost columns")
 	}
 	for _, layout := range []ui.TableLayout{{Order: []string{"提交", "作者", "行", "内容"}, Widths: map[string]float32{"作者": 160}}, {Order: []string{"Commit", "Author", "Line", "Content"}, Widths: map[string]float32{"Author": 160}}} {
@@ -97,7 +97,7 @@ func TestBlameNativePendingRelativeGestureCannotAcquireNewSelection(t *testing.T
 			// Alternate groups preserve the intrinsic lines, but give both group buttons
 			// valid distinct semantic destinations without another Git read.
 			showBlameLines(p, []gitread.BlameLine{{Line: 1, OID: strings.Repeat("a", 40)}, {Line: 2, OID: strings.Repeat("b", 40)}, {Line: 3, OID: strings.Repeat("c", 40)}})
-			p.selectBlameRow(1)
+			p.blame.Select(1)
 			tt := ui.NewTester(func(c *ui.Context) { a.blameView(c, a.current(), p) }, 800, 400)
 			rect, ok := tt.Find(label)
 			if !ok {
@@ -109,7 +109,7 @@ func TestBlameNativePendingRelativeGestureCannotAcquireNewSelection(t *testing.T
 			roots := len(a.commands.order)
 			tt.Frame()
 			tt.Release(x, y)
-			if len(a.commands.order) != roots || p.blameRow() != 0 {
+			if len(a.commands.order) != roots || p.blame.Row() != 0 {
 				t.Fatal("pending gesture targeted replacement selection", a.error)
 			}
 		})
@@ -181,10 +181,10 @@ func TestBlameNativeScrollRefreshSuccessFailureAndSnapshotKeepViewport(t *testin
 	if wanted.Row <= 20 {
 		t.Fatal("actual native scroll did not move", wanted)
 	}
-	selected := p.blameRow()
+	selected := p.blame.Row()
 	readRun(t, a, wait, "page.refresh", uiCommandArgs{})
 	tt.Frame()
-	if p.blameViewport() != wanted || p.blameRow() != selected {
+	if p.blameViewport() != wanted || p.blame.Row() != selected {
 		t.Fatal("refresh lost current native pose", wanted, p.blameViewport())
 	}
 	// Ordinary scrolling remains a native primitive during an owned read.
@@ -213,7 +213,7 @@ func TestBlameNativeScrollRefreshSuccessFailureAndSnapshotKeepViewport(t *testin
 	p.currentPath = "missing.txt"
 	result := wait(a.ExecuteUICommand(a.pageCommandRequest("page.refresh", "{}")))
 	tt.Frame()
-	if result.Status != "failed" || len(presentationFacts(result, "page.body.failed")) != 1 || len(presentationFacts(result, "page.body.ready")) != 0 || len(p.blameLines()) != 300 || p.blameViewport() != wanted {
+	if result.Status != "failed" || len(presentationFacts(result, "page.body.failed")) != 1 || len(presentationFacts(result, "page.body.ready")) != 0 || len(p.blame.Lines()) != 300 || p.blameViewport() != wanted {
 		t.Fatal("failure replaced actual body/pose", result.Status, result.Error, p.blameViewport())
 	}
 	p.currentPath = "long.txt"
@@ -231,7 +231,7 @@ func TestBlameNativeScrollRefreshSuccessFailureAndSnapshotKeepViewport(t *testin
 		fileSelectionApply(t, q)
 	}
 	ui.NewTester(func(c *ui.Context) { b.blameView(c, owner, dest) }, 850, 330).Frame()
-	if dest.blameViewport() != wanted || dest.blameRow() != selected || len(b.commands.order) != roots || dest.blameDelivery.Version != 0 || dest.queryText != "unsubmitted blame draft" {
+	if dest.blameViewport() != wanted || dest.blame.Row() != selected || len(b.commands.order) != roots || dest.blame.Delivery().Version != 0 || dest.queryText != "unsubmitted blame draft" {
 		t.Fatal("cold snapshot lost state or replayed", dest.blameViewport(), dest.queryText, b.error)
 	}
 }
@@ -241,7 +241,7 @@ func TestBlameReadQueuedLateResultCannotReplaceClosedOrSupersededPage(t *testing
 			a, p, _ := blameFixture(t)
 			s := a.current()
 			q := fileSelectionQueue(a)
-			original := p.blameLines()
+			original := p.blame.Lines()
 			started := a.ExecuteUICommand(a.pageCommandRequest("page.refresh", "{}"))
 			if started.Status != "accepted" {
 				t.Fatal(started)
@@ -269,7 +269,7 @@ func TestBlameReadQueuedLateResultCannotReplaceClosedOrSupersededPage(t *testing
 			}
 			callback()
 			result := waitReadLifecycle(t, a, q, mustUICommandResult(t, a, started.RequestID))
-			if result.Status == "completed" || len(presentationFacts(result, "page.body.ready")) != 0 || !reflect.DeepEqual(p.blameLines(), original) {
+			if result.Status == "completed" || len(presentationFacts(result, "page.body.ready")) != 0 || !reflect.DeepEqual(p.blame.Lines(), original) {
 				t.Fatal("late read installed into replaced target", result.Status)
 			}
 			if change == "close" && s.current() == p {

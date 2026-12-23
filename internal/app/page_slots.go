@@ -1,10 +1,58 @@
 package app
 
+import "xggit/internal/readwait"
+
 // A page reads its primary content, such as the history list, before the
 // detail that depends on it. Each has a slot whose waiting half is a slotWait.
 // The shown half stays in the page's own fields: primaryReady with the list,
 // and detail.shown. Replacing what the primary content selects parks a new
 // detail target, so a detail read for the old one can no longer publish.
+
+// slotWait is the waiting half of a slot: the target that replaces what is
+// shown once its own read succeeds. Restoring a saved page is the same thing
+// with nothing shown yet.
+type slotWait[S any] struct {
+	next S
+	wait readwait.Wait
+}
+
+// park replaces any target without reading it.
+func (w *slotWait[S]) park(next S) {
+	w.next = next
+	w.wait.Park()
+}
+
+// replace changes the target, but content that waits for nothing does not start
+// to wait.
+func (w *slotWait[S]) replace(next S) {
+	if w.wait.Pending() {
+		w.park(next)
+	} else {
+		w.clear()
+		w.next = next
+	}
+}
+
+func (w *slotWait[S]) begin(next S, read uint64) {
+	w.next = next
+	w.wait.Begin(read)
+}
+
+func (w *slotWait[S]) phase() readwait.Phase    { return w.wait.Phase() }
+func (w *slotWait[S]) reading(read uint64) bool { return w.wait.Reading(read) }
+func (w *slotWait[S]) owns(read uint64) bool    { return w.wait.Owns(read) }
+
+func (w *slotWait[S]) stop(read uint64) { w.wait.Stop(read) }
+
+// drop ends a read together with its target.
+func (w *slotWait[S]) drop(read uint64) {
+	if w.wait.Drop(read) {
+		var none S
+		w.next = none
+	}
+}
+
+func (w *slotWait[S]) clear() { *w = slotWait[S]{} }
 
 // primaryTarget is what a page rebuilds from a saved reading: a history list or
 // search results. An ordinary read has none. Unverified marks a saved
@@ -76,7 +124,7 @@ func (p *page) endPrimary(read uint64) {
 
 // parkedReading returns a saved page whose read has not started.
 func (p *page) parkedReading() *savedPage {
-	if p.primary.phase == slotParked && p.primary.next.unverified {
+	if p.primary.phase() == readwait.Parked && p.primary.next.unverified {
 		return p.primary.next.saved
 	}
 	return nil
@@ -92,8 +140,8 @@ func (p *page) listTarget() *savedPage {
 
 // restoreParked reports a saved reading whose read has not started.
 func (p *page) restoreParked() bool {
-	_, waiting := p.blameRestore()
-	return p.parkedReading() != nil || waiting && p.blame.phase == slotParked
+	_, waiting := p.blame.Restoring()
+	return p.parkedReading() != nil || waiting && p.blame.Phase() == readwait.Parked
 }
 
 // restoring reports a saved reading being read, or whose read ended without a result.
@@ -101,7 +149,7 @@ func (p *page) restoring() bool { return p.restorePending() && !p.restoreParked(
 
 // restorePending reports a saved page whose repository is not confirmed yet.
 func (p *page) restorePending() bool {
-	_, waiting := p.blameRestore()
+	_, waiting := p.blame.Restoring()
 	return p.primary.next.unverified || waiting
 }
 
@@ -115,7 +163,7 @@ func (p *page) restoreLocation() string {
 	if v := p.primary.next; v.unverified {
 		return v.saved.Path
 	}
-	next, _ := p.blameRestore()
+	next, _ := p.blame.Restoring()
 	return next.Location
 }
 
@@ -124,7 +172,7 @@ func (p *page) restoreSnapshot() *savedPage {
 	if v := p.primary.next; v.unverified {
 		return v.saved
 	}
-	if _, waiting := p.blameRestore(); waiting {
+	if _, waiting := p.blame.Restoring(); waiting {
 		v := pageSnapshot(p)
 		return &v
 	}
@@ -148,12 +196,12 @@ func (p *page) reopenAt(saved *savedPage) {
 // that was read but only shows a notice, such as one too large to load, keeps
 // its place for a later read without waiting for one.
 func (p *page) placePending() bool {
-	return p.detail.next.reading != nil && p.detail.phase != slotIdle
+	return p.detail.next.reading != nil && p.detail.wait.Pending()
 }
 
 // settleFile ends the wait for a file that was read on its own, by fileJob.
 func (p *page) settleFile() {
-	if next := p.detail.next; p.detail.phase != slotReading && !next.selected && next.mode == nil {
+	if next := p.detail.next; p.detail.phase() != readwait.Reading && !next.selected && next.mode == nil {
 		p.detail.clear()
 		p.detail.next.reading = next.reading
 	}
@@ -165,10 +213,11 @@ func (p *page) dropReading() { p.detail.next.reading = nil }
 // the place in it are kept: a canceled or failed restore can be read again. A
 // detail that is already shown does not start to wait.
 func (p *page) retargetDetail(selected bool) {
-	settled := p.detail.phase == slotIdle && !selected
-	p.detail.park(detailTarget{selected: selected, path: p.detail.next.path, reading: p.detail.next.reading})
-	if settled {
-		p.detail.phase = slotIdle
+	next := detailTarget{selected: selected, path: p.detail.next.path, reading: p.detail.next.reading}
+	if selected {
+		p.detail.park(next)
+	} else {
+		p.detail.replace(next)
 	}
 }
 

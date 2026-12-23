@@ -15,8 +15,8 @@ import (
 	"time"
 	"xggit/assets"
 	"xggit/internal/avatar"
+	"xggit/internal/blamestate"
 	"xggit/internal/blameui"
-	"xggit/internal/blameview"
 	"xggit/internal/buildinfo"
 	"xggit/internal/collaboration"
 	"xggit/internal/collaborationui"
@@ -460,11 +460,7 @@ type page struct {
 	toc                            *markdownTOC
 	diagramModes                   map[string]string
 	message                        string
-	blame                          contentSlot[blameState, blameContent]
-	blameDocument                  blameview.Document
-	blamePosition                  stdwidgets.ListPosition
-	blameReadingVersion            uint64
-	blameDelivery                  blameview.Delivery
+	blame                          blamestate.State
 	blameSource                    pageSource[blameui.Source]
 	resultIdentity                 resultProjectionIdentity
 	searchDocument                 searchview.Document
@@ -493,7 +489,7 @@ func newPage(r *gitread.Repo, title, kind string) *page {
 	p := &page{
 		id: operation.Token(), commandInstance: historyCommandIdentity.Add(1), repo: r, title: title, kind: kind,
 		onlyFile: true, zoom: 1, matchRow: -1,
-		blame:          contentSlot[blameState, blameContent]{state: blameState{Row: -1}},
+		blame:          blamestate.New(),
 		pageQueryState: pageQueryState{queryKind: "提交"}, historyPageState: historyPageState{row: -1},
 	}
 	if h := p.historyState(); h != nil {

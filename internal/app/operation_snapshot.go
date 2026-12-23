@@ -111,7 +111,7 @@ func (a *App) operationState(s *session, target ...*page) []byte {
 			v.DetailsHidden = p.detailsHidden
 			v.TreeCollapsed = p.treeCollapsed
 			v.StashPart = p.stashPart
-			v.BlameRow = p.blameRow()
+			v.BlameRow = p.blame.Row()
 			v.SearchSubset = p.searchSubset
 			v.Folds = p.folds
 			if p.selected.Len() <= 256 {

@@ -4,6 +4,7 @@ import (
 	"github.com/egoist/mygo/ui"
 	"path/filepath"
 	"strings"
+	"xggit/internal/blamestate"
 	"xggit/internal/blameview"
 )
 
@@ -20,7 +21,7 @@ func (a *App) blameScene(s *session, p *page) string {
 	return a.pageMountScene("blame", s, p)
 }
 func (a *App) blameFrameToken(s *session, p *page) string {
-	return preferenceKey([]any{a.blameScene(s, p), resultProjectionToken(p), resultSelectionToken(p), p.blameReadingVersion, a.tabLayouts[p.kind].revision, p.historyJob.busy, p.historyJob.err, p.loadingSnapshot, a.navigationMenuToken(s), a.prefs.Font, a.prefs.FontSize, a.prefs.Typefaces["blame"], a.prefs.TabSize, a.prefs.HashLength, a.effectiveReadingOptions(p).ShowWhitespace, a.prefs.BlameWrap})
+	return preferenceKey([]any{a.blameScene(s, p), resultProjectionToken(p), resultSelectionToken(p), p.blame.Version(), a.tabLayouts[p.kind].revision, p.historyJob.busy, p.historyJob.err, p.loadingSnapshot, a.navigationMenuToken(s), a.prefs.Font, a.prefs.FontSize, a.prefs.Typefaces["blame"], a.prefs.TabSize, a.prefs.HashLength, a.effectiveReadingOptions(p).ShowWhitespace, a.prefs.BlameWrap})
 }
 func (a *App) blameFrameValid(f blameFrame) bool {
 	return !a.closing && f.owner != nil && f.page != nil && a.current() == f.owner && f.owner.current() == f.page && f.guard.matches(a.liveOpenPageGuard(f.owner, f.page)) && f.document == resultProjectionToken(f.page) && f.token == a.blameFrameToken(f.owner, f.page)
@@ -30,28 +31,15 @@ func (a *App) projectBlame(c *ui.Context, s *session, p *page) blameFrame {
 	document := resultProjectionToken(p)
 	f := blameFrame{owner: s, page: p, guard: a.historyOwnerGuard(s, p), scene: a.blameScene(s, p), document: document, requests: map[string]UICommandRequest{}}
 	f.token = a.blameFrameToken(s, p)
-	lines, tokens, row := p.blameLines(), p.blame.content.tokens, p.blameRow()
-	if p.blameDocument.Values().ID != document {
-		rows := make([]blameview.Row, len(lines))
-		for i, line := range lines {
-			rows[i] = blameview.Row{Line: line.Line, OID: line.OID, Author: line.Author, Email: line.Email, Committer: line.Committer, CommitterEmail: line.CommitterEmail, Text: line.Text, Navigable: navigableBlameOID(line.OID), AuthorMenu: blamePersonKey(line.OID, "author"), CommitterMenu: blamePersonKey(line.OID, "committer")}
-			if i < len(tokens) {
-				rows[i].Tokens = tokens[i]
-			}
-		}
-		p.blameDocument = blameview.NewDocument(blameview.DocumentValues{ID: document, Path: p.currentPath, Revision: p.sourceRev}, rows)
-	}
-	values := blameview.Values{NoRowHover: a.prefs.noListHover("blame"), Scene: f.scene, Token: f.token, ProjectionToken: document, SelectionToken: resultSelectionToken(p), Selected: row, Disabled: p.loadingSnapshot || p.historyJob.busy || p.restoring(), Ready: primaryPageReady(p), PreviousDisabled: row < 0 || blameGroupRow(p, -1) == row, NextDisabled: len(lines) == 0 || blameGroupRow(p, 1) == row, OpenDisabled: row < 0 || row >= len(lines)}
+	lines, row := p.blame.Lines(), p.blame.Row()
+	values := blameview.Values{NoRowHover: a.prefs.noListHover("blame"), Scene: f.scene, Token: f.token, ProjectionToken: document, SelectionToken: resultSelectionToken(p), Selected: row, Disabled: p.loadingSnapshot || p.historyJob.busy || p.restoring(), Ready: primaryPageReady(p), PreviousDisabled: row < 0 || p.blame.GroupRow(-1) == row, NextDisabled: len(lines) == 0 || p.blame.GroupRow(1) == row, OpenDisabled: row < 0 || row >= len(lines), Delivery: p.blame.Delivery()}
 	if !values.OpenDisabled {
-		values.OpenDisabled = !navigableBlameOID(lines[row].OID)
-	}
-	if p.blameDelivery.Version == p.blameReadingVersion {
-		values.Delivery = p.blameDelivery
+		values.OpenDisabled = !blamestate.Navigable(lines[row].OID)
 	}
 	font, size := a.prefs.regionFont("blame", a.prefs.Font, a.prefs.FontSize)
 	options := blameview.Options{Wrap: a.prefs.BlameWrap, Font: font, FontSize: size, TabSize: a.prefs.TabSize, HashLength: hashLength(a.prefs.HashLength), ShowWhitespace: a.effectiveReadingOptions(p).ShowWhitespace, Theme: *a.customCodeTheme(c), UpIcon: appIcons["up"], DownIcon: appIcons["down"]}
 	columns := historyColumnValues(a.tabLayouts[p.kind].Primary)
-	reading := blameview.Reading{Version: p.blameReadingVersion, LayoutVersion: a.tabLayouts[p.kind].revision, Position: p.blamePosition, Order: columns.Order}
+	reading := blameview.Reading{Version: p.blame.Version(), LayoutVersion: a.tabLayouts[p.kind].revision, Position: p.blame.Position(), Order: columns.Order}
 	for _, w := range columns.Widths {
 		reading.Widths = append(reading.Widths, blameview.ColumnWidth{ID: w.ID, Width: w.Width})
 	}
@@ -63,7 +51,7 @@ func (a *App) projectBlame(c *ui.Context, s *session, p *page) blameFrame {
 	menus := []blameview.PersonMenu{}
 	for _, line := range lines {
 		for _, role := range []string{"author", "committer"} {
-			key := blamePersonKey(line.OID, role)
+			key := blamestate.PersonKey(line.OID, role)
 			if seen[key] {
 				continue
 			}
@@ -80,10 +68,9 @@ func (a *App) projectBlame(c *ui.Context, s *session, p *page) blameFrame {
 			menus = append(menus, blameview.PersonMenu{Key: key, Items: items})
 		}
 	}
-	f.model = blameview.New(values, options, p.blameDocument, reading, labels, menus)
+	f.model = blameview.New(values, options, p.blame.Document(blameview.DocumentValues{ID: document, Path: p.currentPath, Revision: p.sourceRev}), reading, labels, menus)
 	return f
 }
-func blamePersonKey(oid, role string) string { return oid + ":" + role }
 func (f *blameFrame) item(label, id string, args uiCommandArgs, disabled bool) blameview.MenuItem {
 	args.Repository, args.Page = f.owner.repo.Identity(), f.page.id
 	request := UICommandRequest{Version: UICommandSchema, ID: id, Arguments: commandArguments(args), Source: "menu"}

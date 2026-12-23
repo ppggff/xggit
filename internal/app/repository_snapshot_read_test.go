@@ -152,7 +152,7 @@ func TestRepositorySnapshotReadInitialPathRestoresClosedCatalogReading(t *testin
 	p.queryText = "unsubmitted initial-path input"
 	other := newPage(p.repo, "Blame", "blame")
 	other.currentPath, other.sourceRev = p.currentPath, p.commit.OID
-	other.selectBlameRow(19)
+	other.blame.Select(19)
 	s.pages.Append(other)
 	s.pages.SelectAt(1)
 	catalogRun(t, a, "catalog.close", map[string]any{"repository": ref.SourceID})

@@ -912,9 +912,9 @@
       "reason": "捕获原页和文件的阅读位置，忽略现由工作区类型布局持有的列宽与分隔。 同时保存适合窗口选择和原手动倍率，不落盘临时几何。 2026-12-23：未重建的搜索选择和未显示的文件位置改从两个槽位读取，匹配条件不变；历史列表的存档不参与搜索选择。"
     },
     "internal/app/workspace_state.go:restorePageReading": {
-      "digest": "4859c8cc6a95a1d194c9f4c838ca3a2c493a4fc8a0987f80d46893aae6a6b529",
+      "digest": "07069166ac3c3f80f88f35f4f250f854840494efac40ab309e1345744a9280be",
       "kind": "lifecycle",
-      "reason": "按页安装滚动、光标、锚点等阅读姿态；共享列布局由加载工作区时独立安装。 直接安装页面 imageFit，旧快照默认 false，不提交缩放命令。"
+      "reason": "按页安装滚动、光标、锚点等阅读姿态；共享列布局由加载工作区时独立安装。 直接安装页面 imageFit，旧快照默认 false，不提交缩放命令。 2026-12-23：Blame 的滚动位置经 State.MoveTo 装入，坐标修正规则随之移到 State，不提交滚动命令。"
     },
     "internal/app/workspace_state.go:applyInputs": {
       "kind": "lifecycle",
@@ -923,8 +923,8 @@
     },
     "internal/app/restore.go:capturePage": {
       "kind": "lifecycle",
-      "digest": "0d0973c5684b2a96260db8a2419b100a1c5f378cc89e147bfa6465570113a5f7",
-      "reason": "临时查看持久化原目标，其他页面使用同一目标序列化规则，阅读位置独立保存。 2026-12-23：显示选项按存档分组整体取出，存档字段名和顺序不变。 2026-12-23：行号从槽位状态取出，存档字段不变。 2026-12-23：已选中标记改从详情等待目标读取，存档字段和取值不变。"
+      "digest": "ed9f50dd18942a59544dbade6189bc88ebc528a0996d6ee682a59adc214f2585",
+      "reason": "临时查看持久化原目标，其他页面使用同一目标序列化规则，阅读位置独立保存。 2026-12-23：显示选项按存档分组整体取出，存档字段名和顺序不变。 2026-12-23：行号从槽位状态取出，存档字段不变。 2026-12-23：已选中标记改从详情等待目标读取，存档字段和取值不变。 2026-12-23：行号改从 State.Row 取，存档字段不变。"
     },
     "internal/app/restore.go:restoreHistoryReading": {
       "digest": "2177473e3afa1b45e0dd85552e4155897bfdda663d9389db724b773d1d516279",
@@ -1412,9 +1412,9 @@
       "reason": "固定OID纯校验复用historyread.FixedRevision，SHA1/SHA256规则不变，无执行/写入或历史版本兼容分支。"
     },
     "internal/app/fixed_file_commands.go:*App.applyFixedFileNavigation": {
-      "digest": "e1c4023233e570b546e52c4fd6da60e6bb3e218d620b163413160c801c3f10fc",
+      "digest": "5dac260904d23761884f2d2a6e258901de5ebcd175ecc065e01b6f1dedc92bbb",
       "kind": "execution",
-      "reason": "H27：原固定版本文件发布保持，文件详情统一原execution具体结果端口，无兼容loadFiles。 初始提交沿用既有安装，自动定位使用已应用的分支间距。 2026-12-23：预读的归因行经 showBlame 装入新页面，状态含实际仓库位置、修订和路径，仍在同一次提交内。"
+      "reason": "H27：原固定版本文件发布保持，文件详情统一原execution具体结果端口，无兼容loadFiles。 初始提交沿用既有安装，自动定位使用已应用的分支间距。 2026-12-23：预读的归因行经 showBlame 装入新页面，状态含实际仓库位置、修订和路径，仍在同一次提交内。 2026-12-23：预读内容改用 blamestate 的类型装入，仍在同一次提交内。"
     },
     "internal/app/fixed_file_commands.go:*App.beginCachedFixedFileRestore": {
       "digest": "822dc2c6a0d506b9e97ec91f7e5a59542859e9d6ba8bd6e09ec1d3b69a1e50a9",
@@ -1432,9 +1432,9 @@
       "reason": "固定读取具体recentJob代次及原导航/选择身份，缺失或失效返回无效guard；不把当前页面指针相同当完整导航授权。"
     },
     "internal/app/fixed_file_commands.go:*App.publishFixedFileNavigation": {
-      "digest": "370a23d2bfa4649fd7177d276f0223f58abfb1e40447f402856ac1c94f73d1e0",
+      "digest": "d157724efe23966c2678c0b49fac28c000b7ba7c5556b6453ffc4a4cc221d910",
       "kind": "execution",
-      "reason": "完整候选和任务代次仍由原版本文件执行验证。页与选择器在同一次成功的回执里安装，已加载页复用保留当前阅读。 5b：按原创建或复用标志安装固定文件，并在同一回执处理版本选择器。 2026-12-23：正文行数取自槽位的已显示内容，回执字段不变。"
+      "reason": "完整候选和任务代次仍由原版本文件执行验证。页与选择器在同一次成功的回执里安装，已加载页复用保留当前阅读。 5b：按原创建或复用标志安装固定文件，并在同一回执处理版本选择器。 2026-12-23：正文行数取自槽位的已显示内容，回执字段不变。 2026-12-23：正文行数改从 State.Lines 取，回执不变。"
     },
     "internal/app/fixed_file_commands.go:*App.resolveFixedFileNavigation": {
       "digest": "07479dc07c65d2421a5245bfce20a930a0e6bde3606d773b69497692f365c41a",
@@ -1447,9 +1447,9 @@
       "reason": "从已加载不可变候选解析真实path/OID/kind，校验picker CAS与可用条件，不先应用Kind或关闭选择器；返回完整正式固定读取意图。"
     },
     "internal/app/fixed_file_commands.go:primaryPageReady": {
-      "digest": "df0f301905b0b5d0269d5ad855a88b35de2e99a91285e82ad79bbb0644c1af4a",
+      "digest": "06776bef3bee515122adbcdbaba4b6759e587595ce05d22c585c7d4bd9ff84ec",
       "kind": "execution",
-      "reason": "H20：Tag以实际固定对象/名称匹配的已加载payload报告ready，避免把identity成功当正文成功；原固定文件逻辑保持。 2026-12-23：Blame 是否就绪由槽位的已显示标志决定，空文件也算已读到。 2026-12-23：等待恢复的判断合并为一个查询，各类页面的就绪条件不变。 2026-12-23：搜索页未重建的存档改从首层槽位读取，就绪条件不变。"
+      "reason": "H20：Tag以实际固定对象/名称匹配的已加载payload报告ready，避免把identity成功当正文成功；原固定文件逻辑保持。 2026-12-23：Blame 是否就绪由槽位的已显示标志决定，空文件也算已读到。 2026-12-23：等待恢复的判断合并为一个查询，各类页面的就绪条件不变。 2026-12-23：搜索页未重建的存档改从首层槽位读取，就绪条件不变。 2026-12-23：Blame 是否读到改问 State.Shown，条件不变。"
     },
     "internal/app/navigation_receipts.go:*App.consumeNavigationReceipt": {
       "digest": "8e32b35c59b8fc18770a5f964a20686a9c213d6b87bbb23c4a518b6053a99a11",
@@ -1913,8 +1913,8 @@
     },
     "internal/app/ui_command_panel.go:*App.commandFormDefaults": {
       "kind": "execution",
-      "digest": "ad660d713324380dc4ba572d8aa508c12e3bf40c62efb95ff6a5e3d56f3f4145",
-      "reason": "文件历史与 Blame 的预填参数分别绑定到原页面的历史起点和实际文件版本。 文件排序命令的默认参数从当前页面读取。 按页面默认引用顺序和文件夹优先分别填充侧栏命令草稿。 2026-12-23：四条 files.* 的预填值由 filesFormDefaults 给出，内容不变。 2026-12-23：Blame 命令的默认行号取自当前选中行，没有选中行时不预填。"
+      "digest": "67d87b82cdead0fb983042c980c2f2f1882f552d27062bb2a693f4335d523166",
+      "reason": "文件历史与 Blame 的预填参数分别绑定到原页面的历史起点和实际文件版本。 文件排序命令的默认参数从当前页面读取。 按页面默认引用顺序和文件夹优先分别填充侧栏命令草稿。 2026-12-23：四条 files.* 的预填值由 filesFormDefaults 给出，内容不变。 2026-12-23：Blame 命令的默认行号取自当前选中行，没有选中行时不预填。 2026-12-23：默认行号改从 State.Selected 取，没有内容的页面不预填。"
     },
     "internal/catalogstate/state.go:Prepare": {
       "digest": "8a528893b2816185067b82623ad9ed670ddce823c35a1ebd49d20d83af154379",
@@ -4532,9 +4532,9 @@
       "reason": "回收页面时撤销正文补全及定位任务，原快照不保存运行中的工作。"
     },
     "internal/app/operation_snapshot.go:*App.operationState": {
-      "digest": "611b2c0806f9591c2a38ffa573fabe19c6f1c442182b7d62df76f5d27d2388eb",
+      "digest": "8afc8e0e789e595add4ce53fdf8d637f67d4a4f249573bf8a19b1d04acae1857",
       "kind": "execution",
-      "reason": "G2c2：有界值快照新增显式目标页，供原publication冻结及Before展示；不比较UI差异判成功、不泄漏map/slice，不存Git正文。 F1 2026-11-14: Bound operation receipt captures explicit target range, not foreground range; full durable save remains separate. 操作记录从同一导航集合读取活动下标和仓库顺序。 保存页面排序与文件夹优先，不记录点击。 2026-12-23：显示选项按存档分组整体写入，字段和值不变。 2026-12-23：操作前后状态的行号取自槽位；等待恢复时仍带出存档的阅读状态。"
+      "reason": "G2c2：有界值快照新增显式目标页，供原publication冻结及Before展示；不比较UI差异判成功、不泄漏map/slice，不存Git正文。 F1 2026-11-14: Bound operation receipt captures explicit target range, not foreground range; full durable save remains separate. 操作记录从同一导航集合读取活动下标和仓库顺序。 保存页面排序与文件夹优先，不记录点击。 2026-12-23：显示选项按存档分组整体写入，字段和值不变。 2026-12-23：操作前后状态的行号取自槽位；等待恢复时仍带出存档的阅读状态。 2026-12-23：选中行改从 State.Row 取，保存内容不变。"
     },
     "internal/app/operation_snapshot.go:*App.operationStore": {
       "digest": "3f676a37f35c46a3623e2de2a74923f558481df74d9963f35ba09f6fefbd68c2",
@@ -4647,9 +4647,9 @@
       "reason": "G2c2：支持一次多个record变化统一更新bytes/revision和持久队列，子receipt与祖先已应用快照不再分开入队。 同一锁内刷新本次变动的全部原始记录编码，沿用原字节预算，逐出时一并释放索引。一次更新仍只增加一次修订并入队一个完整版本。"
     },
     "internal/app/history_location_execution.go:*App.applyHistoryLocation": {
-      "digest": "34e444f89cd7d33a26d68b62fc1edb27bbbfbce551f52a0c0776619d1b72520a",
+      "digest": "664d181229a43b44cbe37b9921200c1ce32b0310129e18ed1a7c649c942e23de",
       "kind": "execution",
-      "reason": "首条定位与独立读取共用已生效的引用。异步前复制查询与引用名并固定原会话引用版本。独立读取不发布，范围内的定位携带生成索引的同一份元数据，筛选外新页只保留固定目标。 2026-12-23：归因来源的行、提交和任务代次从槽位核对；选中行仍在原提交内写入。"
+      "reason": "首条定位与独立读取共用已生效的引用。异步前复制查询与引用名并固定原会话引用版本。独立读取不发布，范围内的定位携带生成索引的同一份元数据，筛选外新页只保留固定目标。 2026-12-23：归因来源的行、提交和任务代次从槽位核对；选中行仍在原提交内写入。 2026-12-23：来源行改从 State 查询，选中行经 State.Select 在原提交内写入。"
     },
     "internal/app/identity_search.go:*App.applyIdentitySearch": {
       "digest": "490ef2f174df0e099b099ec740b19ad90396170e2b9399cafffa2a52ca363c68",
@@ -4672,9 +4672,9 @@
       "digest": "82cef0ce7e36e94335fbeabe0601f06ae702114bd83bb42c1286a5a9c08e93b2"
     },
     "internal/app/app.go:newPage": {
-      "digest": "1fe382fca09e1539e3929b1fde9af4ee3518377139620ce388b782b1e23f411f",
+      "digest": "2bd08ad942f4cc4c2d9dc35b12fffe6bed844b75cb090c95541e24c085a039e3",
       "kind": "execution",
-      "reason": "H16：页面不再创建native Outline或treeRow，默认仅领域/阅读值。 F1 2026-11-14: Allocate fresh range maps and all-mode only for history; no shared mutable page state. Creates a per-tab Todo list only for Todo; initializes history maps for history-view kinds and keeps page query input independent. 2026-12-23：未选中的初始行号写进 Blame 槽位的状态，取代单独字段，值仍为 -1。"
+      "reason": "H16：页面不再创建native Outline或treeRow，默认仅领域/阅读值。 F1 2026-11-14: Allocate fresh range maps and all-mode only for history; no shared mutable page state. Creates a per-tab Todo list only for Todo; initializes history maps for history-view kinds and keeps page query input independent. 2026-12-23：未选中的初始行号写进 Blame 槽位的状态，取代单独字段，值仍为 -1。 2026-12-23：Blame 的初值改由 blamestate.New 给出，仍是没有内容、未选中行。"
     },
     "internal/app/history_location.go:*App.resolveSearchLocation": {
       "kind": "execution",
@@ -4837,9 +4837,9 @@
       "reason": "H3b3a：唯一新Binding工厂拼装，不读取当前taskBinding；共享transport的实际owner保持，不创建Git任务或用户根。仅绑定入口/独立读取准备可调用。"
     },
     "internal/app/page_restore_read.go:*App.beginPageRestore": {
-      "digest": "fc6a69441fe07486f6811c0379826e8adc46269ec0cd8237dcacbed686fc8b33",
+      "digest": "331a60633ce70a1800da273b4701e329a03152d811486b00e7d0efbfaf505a08",
       "kind": "execution",
-      "reason": "工作区比较的已保存提交仅是上次显示值。身份恢复核对原工作树后，由详情读取装入当前基准，无需读取已过期的旧提交。 2026-12-23：Blame 的待恢复状态交给普通读取也使用的 beginBlameRead，带原执行、父任务和绑定；其他页面沿用原流程。 2026-12-23：身份读取启动后登记到首层槽位；未获准入时页面继续等待，失败、取消或被拒时停下并保留存档，不自动重来。"
+      "reason": "工作区比较的已保存提交仅是上次显示值。身份恢复核对原工作树后，由详情读取装入当前基准，无需读取已过期的旧提交。 2026-12-23：Blame 的待恢复状态交给普通读取也使用的 beginBlameRead，带原执行、父任务和绑定；其他页面沿用原流程。 2026-12-23：身份读取启动后登记到首层槽位；未获准入时页面继续等待，失败、取消或被拒时停下并保留存档，不自动重来。 2026-12-23：待恢复的 Blame 目标改问 State.Restoring，仍交给 beginBlameRead，参数不变。"
     },
     "internal/app/page_restore_read.go:*App.continueRestoredPageRead": {
       "digest": "721b1c7a4a5549974f56fe80cdc81ba6e247dd35b1e4c7951dd3f7f979331a05",
@@ -4893,8 +4893,8 @@
     },
     "internal/app/restore.go:applyPageInputs": {
       "kind": "lifecycle",
-      "digest": "7e5a0c8cf44e5871c30bd006db597a45c24b27da3b5cbe51e37fd1c4884839e1",
-      "reason": "由工作区目标值直接恢复范围、模式和侧别，不回放命令。 2026-12-23：显示选项一次装回，未知排序按默认处理，不提交命令。 2026-12-23：存档行号写进 Blame 槽位的状态，不提交命令。 2026-12-23：装入存档时重置详情等待目标，再写入要打开的文件；Blame 页不等待正文。 2026-12-23：存档的文件和位置由 reopenAt 一次写入，此前清空目标时已撤下版本侧请求；不启动读取。"
+      "digest": "a7fa691bd3a7e56a681694bf6e107ebcf5675d7d8924b8f7879f8717be6ce260",
+      "reason": "由工作区目标值直接恢复范围、模式和侧别，不回放命令。 2026-12-23：显示选项一次装回，未知排序按默认处理，不提交命令。 2026-12-23：存档行号写进 Blame 槽位的状态，不提交命令。 2026-12-23：装入存档时重置详情等待目标，再写入要打开的文件；Blame 页不等待正文。 2026-12-23：存档的文件和位置由 reopenAt 一次写入，此前清空目标时已撤下版本侧请求；不启动读取。 2026-12-23：存档行号经 State.Select 写入，不提交命令。"
     },
     "internal/app/restore.go:applyRestoredPageInputs": {
       "digest": "9d122150fa34b3eea7549a56623012b2964b1de68706b2c9cdb0e151ab9a05c5",
@@ -4967,9 +4967,9 @@
       "reason": "H3b3b1：验证原openJob代次/应用closing/Store对象/来源配置/Binding及无用户根环境，相同ID/摘要替换Store仍拒绝。"
     },
     "internal/app/result_selection.go:*App.applyResultSelection": {
-      "digest": "7b13c8c10731e91d3b93a0d4966b25dac190b7cc51800d7d180c3af3655504f6",
+      "digest": "ef76673145f18ddf0c357ce068a4a039093de25c6da9294fc3697f4d8ea74930",
       "kind": "execution",
-      "reason": "H19：Search业务选择改为Core自有集合replace；reveal有限投递，context仍沿接受选择原执行发布，native候选不入Core。 2026-12-23：选中行写进槽位的状态，仍在同一提交内。"
+      "reason": "H19：Search业务选择改为Core自有集合replace；reveal有限投递，context仍沿接受选择原执行发布，native候选不入Core。 2026-12-23：选中行写进槽位的状态，仍在同一提交内。 2026-12-23：选中行经 State.Select 写入，仍在同一提交内。"
     },
     "internal/app/app.go:*page.clearCommitDetailsState": {
       "digest": "2e7a589f2ac777fd3e2d0dc868c8b87468d80be6192cddbfabfad935afb17e7b",
@@ -5147,9 +5147,9 @@
       "reason": "原执行实际将内容提交给系统剪贴板后记录短时成功提示，提示不含复制载荷，不新建操作根。 2026-11-12：逐项核对：此发布/协调入口只把a.UIState().Token换成等价a.uiStateToken()；原目标、guard、实际效果、失败和任务归属均保持。摘要所缺字段按固定提交补读，复核内容摘要并拒绝晚到的旧复制请求。"
     },
     "internal/app/clipboard_commands.go:*App.clipboardSuggestions": {
-      "digest": "8175a2edaef58776f82d9e257cbd6757ee1e4834c31286aab0b72df4f854ef0f",
+      "digest": "9e1872778d2dbe5a71280122e6f85ab10ef443ef4678c6cde60e0852d053b480",
       "kind": "execution",
-      "reason": "Select/copy 2026-11-13: Describes bounded loaded metadata copy targets only; does not execute copy or initialize readers. Returns bounded notification IDs already observed by the application, without reading other sources. 2026-12-23：从槽位的已显示内容枚举归因行，读取中的新内容不会出现在建议里。"
+      "reason": "Select/copy 2026-11-13: Describes bounded loaded metadata copy targets only; does not execute copy or initialize readers. Returns bounded notification IDs already observed by the application, without reading other sources. 2026-12-23：从槽位的已显示内容枚举归因行，读取中的新内容不会出现在建议里。 2026-12-23：归因行改从 State.Lines 枚举，范围仍是已显示的内容。"
     },
     "internal/app/clipboard_commands.go:*App.newClipboardExecution": {
       "digest": "e9a2142ce6cfeb3226384892e9e0a8324adddcb39293d79f7455bd7952bc7a34",
@@ -5158,8 +5158,8 @@
     },
     "internal/app/clipboard_commands.go:*App.resolveClipboard": {
       "kind": "execution",
-      "digest": "83259de499ab09762d80058921ebc6b6054272312a68dd0c0544b31895ec3636",
-      "reason": "表达式复制只格式化已解析的过滤或定位条件，继续通过原剪贴板命令校验页面、冻结内容和交付结果。 2026-12-23：从槽位的已显示内容匹配归因行，找不到时的拒绝规则不变。"
+      "digest": "af533cf7933399258b3e58b784a9bd1ed2fed2c2478a068c2d535a67de6633ac",
+      "reason": "表达式复制只格式化已解析的过滤或定位条件，继续通过原剪贴板命令校验页面、冻结内容和交付结果。 2026-12-23：从槽位的已显示内容匹配归因行，找不到时的拒绝规则不变。 2026-12-23：归因行改从 State.Lines 匹配，拒绝规则不变。"
     },
     "internal/app/clipboard_commands.go:clipboardFormField": {
       "digest": "c5b2af732c31278d491ed38335f45daf798dad981895ccc14ad7c59b5d6a92ad",
@@ -6962,9 +6962,9 @@
       "reason": "仅在完成比较的当前会话用公共比较身份生成最近记录。"
     },
     "internal/app/navigator_actions.go:*App.rememberLoadedReadingPage": {
-      "digest": "fa8ca3637bcb9fffb29a1e2265b229d3788cccae04086df5f0437618f5382fe0",
+      "digest": "1b53277e5693f70b5fe1846365e15fb3ac3d1ead72d57aa3844d91cb26242176",
       "kind": "execution",
-      "reason": "H13：既有阅读结果完成且无restore/error/busy才记录真实页面；本批非改动，仍纳整文件审查。按原已打开来源枚举并记录稳定阅读目标。 2026-12-23：Blame 以槽位的已显示标志判断是否读到，取消过刷新的空文件也会记入最近阅读。"
+      "reason": "H13：既有阅读结果完成且无restore/error/busy才记录真实页面；本批非改动，仍纳整文件审查。按原已打开来源枚举并记录稳定阅读目标。 2026-12-23：Blame 以槽位的已显示标志判断是否读到，取消过刷新的空文件也会记入最近阅读。 2026-12-23：Blame 是否读到改问 State.Shown，条件不变。"
     },
     "internal/app/navigator_actions.go:*App.rememberNavigator": {
       "digest": "b877e7a858ddfcd5dd2084d65bf725c07d69e973ff23f25dfa3e88a211ba0e5b",
@@ -9012,14 +9012,14 @@
       "reason": "H18: Assembly projects immutable Blame, mounts UI-owned list, archives old bounded pose and maps a finite report; no native table or business mutation callback. Binds host diagnostic clipboard service for the formal copy handler; no service capability is passed to blameui. 场景切换交给 readingMount，先保存旧页位置再释放；来源、归属、场景和文档一次装入 pageSource。"
     },
     "internal/app/blame_host.go:*App.consumeBlameReport": {
-      "digest": "b6f6158854497884853db9b7233e5d78d27bbc6ef919dd929a717385622630a6",
+      "digest": "9299146e56f26b25e5949d05b136f586f55a87de86fe4eef5cd4c291474d19cc",
       "kind": "execution",
-      "reason": "先核对原 Blame 挂载，再采纳其错误和阅读反馈。迟到的被动报告不影响新页面。 移除页内取消分派。Blame 的行选择、定位、列位置和菜单仍核对原报告并发布既有命令。 挂载和原帧守卫保持，Blame 放开把手后请求读取共享列令牌。"
+      "reason": "先核对原 Blame 挂载，再采纳其错误和阅读反馈。迟到的被动报告不影响新页面。 移除页内取消分派。Blame 的行选择、定位、列位置和菜单仍核对原报告并发布既有命令。 挂载和原帧守卫保持，Blame 放开把手后请求读取共享列令牌。 2026-12-23：滚动请求的核销改由 State.Delivered 按版本判断，仍要求组件回报的正是本帧投递的那次。"
     },
     "internal/app/blame_projection.go:*App.blameFrameToken": {
-      "digest": "f92c1c4e48ed9fa7d7b8bdccb140edaf8e70fefc4317648006a9c77d29a1c32e",
+      "digest": "bd0ff8c5290400c1c7d0518b4c680cc9d6df4e29ae3dc6e142bc1b6db9b81661",
       "kind": "execution",
-      "reason": "H18: One frame digest covers result projection/selection, accepted reading revision, task/loading and relevant preferences; not persisted or used as a second write owner. F1 2026-11-14: Include effective page whitespace option in projection invalidation. Blame 的应用级折行值参与投影令牌，旧帧的动作仍须校验来源。 加入该类标签的布局版本，旧 Blame 原生报告随共享布局变更失效。 把会改变当前 Blame 正文显示的字体覆盖加入原报表令牌。"
+      "reason": "H18: One frame digest covers result projection/selection, accepted reading revision, task/loading and relevant preferences; not persisted or used as a second write owner. F1 2026-11-14: Include effective page whitespace option in projection invalidation. Blame 的应用级折行值参与投影令牌，旧帧的动作仍须校验来源。 加入该类标签的布局版本，旧 Blame 原生报告随共享布局变更失效。 把会改变当前 Blame 正文显示的字体覆盖加入原报表令牌。 2026-12-23：阅读版本改从 blamestate 读取，令牌的组成不变。"
     },
     "internal/app/blame_projection.go:*App.blameFrameValid": {
       "digest": "e49be77a2a4605561135df19da294354ffcc23345534f9a771f4bf5d9e0b8a51",
@@ -9033,43 +9033,33 @@
     },
     "internal/app/blame_projection.go:*App.projectBlame": {
       "kind": "execution",
-      "digest": "968edeeb1a521f3708903b614bb8fe26a779fa53136c08cf41fa682ff753f208",
-      "reason": "只投影 Blame 悬停偏好，保留源码定位、选择与菜单请求的文档校验。 Blame 正文从本区覆盖与原代码样式得到字体标量，原读取请求与作用域不受影响。 2026-12-23：行、着色和选中行从槽位的已显示内容取出；恢复读取中或停下后仍禁用操作，渲染不写状态。"
+      "digest": "f15de931f5adae37461de7a9e1586e76caf7d8e4f6ea304e0d36a2e0529015cd",
+      "reason": "只投影 Blame 悬停偏好，保留源码定位、选择与菜单请求的文档校验。 Blame 正文从本区覆盖与原代码样式得到字体标量，原读取请求与作用域不受影响。 2026-12-23：行、着色和选中行从槽位的已显示内容取出；恢复读取中或停下后仍禁用操作，渲染不写状态。 2026-12-23：文档行由 State.Document 按结果身份生成并缓存，路径和修订取自已显示的目标。投递的滚动请求原样带出，渲染仍不写状态。"
     },
     "internal/app/blame_projection.go:*blameFrame.item": {
       "digest": "d7ddded4ac189d4862b674d7fe2eecc658b14ec5d7c7a348157307e154dd8b68",
       "kind": "execution",
       "reason": "H18: Core-only menu registry freezes exact repository/page, role and original OID into stable command arguments; UI receives opaque string key only."
     },
-    "internal/app/blame_projection.go:blamePersonKey": {
-      "digest": "0c58d51bafd5ff657613ff11add9271cfa3534a9ba442d331c0e7d6daabf1867",
-      "kind": "execution",
-      "reason": "H18: Dedup includes original OID and identity role, preserving actual clipboard target even for equal names across commits."
-    },
     "internal/app/blame_reading.go:*page.blameComponentPose": {
-      "digest": "69b73e3a06fff8e4bee64a217291409e5451fc67c207d200995ec585262016a6",
+      "digest": "db446763bf47aa7de95ef7a233ca581509ed0dde3b725200eba3c1900066391c",
       "kind": "execution",
-      "reason": "H18: Finite posture port verifies source owner, scene, current result identity, accepted reading revision, ready state and finite coordinates; pending reveal requires actual paint ack."
+      "reason": "H18: Finite posture port verifies source owner, scene, current result identity, accepted reading revision, ready state and finite coordinates; pending reveal requires actual paint ack. 2026-12-23：阅读版本和未完成的滚动请求改从 blamestate 读取，来源、场景、结果身份和坐标的核对不变。"
     },
     "internal/app/blame_reading.go:*page.blameViewport": {
-      "digest": "71ee37e06d5c53134fdadbab919c49f2ff6ed001c63c090130a3d59fba7d3b73",
+      "digest": "333de9e7b177aa0d9e24456f760c1268751ec2a058b1f1506c881d9536587fc6",
       "kind": "execution",
-      "reason": "H18: Reads only validated native position or the Core archived snapshot; no candidate/columns/business selection consumed. Blame 的行锚点和阅读恢复为不带原生句柄的值。"
+      "reason": "H18: Reads only validated native position or the Core archived snapshot; no candidate/columns/business selection consumed. Blame 的行锚点和阅读恢复为不带原生句柄的值。 2026-12-23：组件位置不可用时取 State 保存的位置，规则不变。"
     },
     "internal/app/blame_reading.go:*page.captureBlameComponentPose": {
-      "digest": "1d01c4367960ed58bcd676b5f2b99b97b81123865f649f8184cc22774e5d0888",
+      "digest": "71d08bc9ceccb1457ed844b139c2061fd8d4781fde4cfd12afad67eedd844783",
       "kind": "execution",
-      "reason": "H18: Bounded archival of native list position before replacement/hide/checkpoint; does not publish a user semantic action."
-    },
-    "internal/app/blame_reading.go:*page.restoreBlamePosition": {
-      "digest": "3340e37ef01ba96ca64d620801445d6fe579566d68e12de0e5652cba428d9783",
-      "kind": "execution",
-      "reason": "H18: Direct snapshot position installation clamps coordinates, advances the single reading revision and clears transient delivery; no scroll command replay. Blame 的行锚点和阅读恢复为不带原生句柄的值。"
+      "reason": "H18: Bounded archival of native list position before replacement/hide/checkpoint; does not publish a user semantic action. 2026-12-23：组件报告的位置经 State.Scrolled 保存，不改变阅读版本，也不要求组件移动。"
     },
     "internal/app/blame_reading.go:requestBlameReveal": {
-      "digest": "86d1ffc2351850d85f9d355ac20f0ff8b85b98fae29123b3266c5a9baddae5d5",
+      "digest": "7b0e0e07886b70d859c3f12819060a4de0fd2e699cdc6f9cb820168beaa2e235",
       "kind": "execution",
-      "reason": "H18: Along accepted selection publication, archives current posture and creates one revision-bound row delivery; no independent root or extra serial."
+      "reason": "H18: Along accepted selection publication, archives current posture and creates one revision-bound row delivery; no independent root or extra serial. 2026-12-23：先记下当前位置，再由 State.Reveal 生成一次带版本的滚动请求，没有新增序号。"
     },
     "internal/app/blame_result.go:*App.blameReadCurrent": {
       "digest": "ee63bc7a6112a9f056acc2dd79c6242b0f641d27664fac4fd71fe82a63e1c487",
@@ -9077,19 +9067,19 @@
       "reason": "Blame 核对原来源与工作树，另验目标修订、文件、任务代次和绑定。 2026-12-23：恢复和普通读取共用这一核对：原页面实例、仓库、修订、路径、任务代次、执行与任务成对、绑定均需一致；没有命令执行时只接受存档恢复。"
     },
     "internal/app/blame_result.go:*App.loadBlame": {
-      "digest": "8ddcf7ebe5d248e6aed1419eb44f7107f44d3f3c56fcba79c97665242fb9ef3e",
+      "digest": "2efe2fabeef6735257b21c8a59cb9f840de277f43bb3032ea290afa7ed0a995b",
       "kind": "execution",
-      "reason": "H18: Requires formal lifecycle, archives latest posture before task generation changes, freezes original semantic row/source and original execution/Binding/task; removed unused full Reading copy from request to avoid a competing pose snapshot. 2026-12-23：仍要求正式生命周期并先记下最新滚动位置；目标写成一个状态值，读取交给恢复也使用的 beginBlameRead，绑定来自原执行。"
+      "reason": "H18: Requires formal lifecycle, archives latest posture before task generation changes, freezes original semantic row/source and original execution/Binding/task; removed unused full Reading copy from request to avoid a competing pose snapshot. 2026-12-23：仍要求正式生命周期并先记下最新滚动位置；目标写成一个状态值，读取交给恢复也使用的 beginBlameRead，绑定来自原执行。 2026-12-23：目标中的行号和选中行改从 State 查询，读取参数不变。"
     },
     "internal/app/blame_result.go:*App.publishBlameResult": {
-      "digest": "fa3508a66c4dc42e8c9c33ba875e0624d2f204bcd9df55ad61e79446039d8403",
+      "digest": "d8b53b3e4a18beb69b3d1f6ecdd9e49f98cada12b40ed8ac96dcd3c153e5bf64",
       "kind": "execution",
-      "reason": "H18: Concrete original-task commit publishes actual ready/failed body; on success preserves frozen semantic selection while installing the latest validated native position at acceptance. Direct saved-snapshot loading remains separate; later scrolling is not overwritten by old request-time posture. H19同结构复核：事实Owner采用原task guard权限，page guard仅限定实际目标；原实际Lifecycle/Count及Binding/任务围栏保持。 2026-11-12：逐项核对：此发布/协调入口只把a.UIState().Token换成等价a.uiStateToken()；原目标、guard、实际效果、失败和任务归属均保持。 2026-12-23：恢复和普通读取的唯一发布点：成功时还要求等待格属于本次读取，恢复另核对仓库身份；内容只由 showBlame 装入。恢复失败没有可报告的正文，不提交效果；普通失败仍提交 page.body.failed。提交使用任务自己的 guard；提交被拒时丢掉等待格，仓库身份不符时命令以 invalid_restore_result 结束。"
+      "reason": "H18: Concrete original-task commit publishes actual ready/failed body; on success preserves frozen semantic selection while installing the latest validated native position at acceptance. Direct saved-snapshot loading remains separate; later scrolling is not overwritten by old request-time posture. H19同结构复核：事实Owner采用原task guard权限，page guard仅限定实际目标；原实际Lifecycle/Count及Binding/任务围栏保持。 2026-11-12：逐项核对：此发布/协调入口只把a.UIState().Token换成等价a.uiStateToken()；原目标、guard、实际效果、失败和任务归属均保持。 2026-12-23：恢复和普通读取的唯一发布点：成功时还要求等待格属于本次读取，恢复另核对仓库身份；内容只由 showBlame 装入。恢复失败没有可报告的正文，不提交效果；普通失败仍提交 page.body.failed。提交使用任务自己的 guard；提交被拒时丢掉等待格，仓库身份不符时命令以 invalid_restore_result 结束。 2026-12-23：归属改问 State.Reading，仍先完成准入判断，内容仍只经 showBlame 装入。"
     },
     "internal/app/result_projection.go:resultProjection": {
-      "digest": "fa888d7f9efb1d59a9231b0cd1805973cd4adfe8584f5ed79941690341a049c8",
+      "digest": "8ef8e83e4b05f1231a83254eeb55ff33dc076f5da26e45699605006596c93f17",
       "kind": "execution",
-      "reason": "H18: Canonical result identity tracks backing rows/source/generation and accepted selection only; native candidate fields and binding removed. 2026-12-23：结果身份由槽位的已显示行和选中行计算，读取中的新内容不改变令牌。"
+      "reason": "H18: Canonical result identity tracks backing rows/source/generation and accepted selection only; native candidate fields and binding removed. 2026-12-23：结果身份由槽位的已显示行和选中行计算，读取中的新内容不改变令牌。 2026-12-23：结果身份仍由已显示行的首行地址、行数和选中行计算，改从 State 读取。"
     },
     "internal/app/result_projection.go:resultProjectionToken": {
       "digest": "ecb7da35360d02e2a46f86bf513f0c68018c7b2286b2cb07c80cd923af6e09f5",
@@ -12397,9 +12387,9 @@
       "reason": "将仓库打开、工作树切换及目录来源的访问投影绑定原导航资格，后台完成保留访问顺序。"
     },
     "internal/app/panel_coordination.go:panelNavigationReady": {
-      "digest": "a43cd4f655df3b5cead1d922d5142184c00e7c08832bd2838f68c3619d1c5920",
+      "digest": "5442a37ba91ee304f587ee605e535b2c8d9f00be78c8d295eafc21bb4728fc42",
       "kind": "execution",
-      "reason": "Todo 在身份就绪后直接读取本地协作数据，可作为仓库原活动页完成导航。 2026-12-23：Blame 以槽位的已显示标志判断能否导航，读取停下但已有内容时仍可用。 2026-12-23：等待恢复的判断合并为一个查询，条件不变。"
+      "reason": "Todo 在身份就绪后直接读取本地协作数据，可作为仓库原活动页完成导航。 2026-12-23：Blame 以槽位的已显示标志判断能否导航，读取停下但已有内容时仍可用。 2026-12-23：等待恢复的判断合并为一个查询，条件不变。 2026-12-23：Blame 是否读到改问 State.Shown，条件不变。"
     },
     "internal/app/session.go:*App.restoreSession": {
       "digest": "6fb313109f5736de4ab789704c0b14bbdf57cec243f3ff97c02df0d62e3164ac",
@@ -13828,8 +13818,8 @@
     },
     "internal/app/ui_state.go:*App.observeState": {
       "kind": "execution",
-      "digest": "2cada1de60c287d581e1c01506462f8227e520db74b7912ab3e5e65ff174bf21",
-      "reason": "页面历史搜索观察值只包含条件副本、读取状态和计数，不启动搜索或补全。 公开已生效的头像来源与形状，不包含文件夹、邮箱或图片。 2026-12-23：待恢复标志与归因摘要从查询方法取得，公开字段不变。 2026-12-23：待生效模式改从详情等待目标读取，公开字段不变。"
+      "digest": "d6a07f91e32b293db6c1ce78e7921eaff514194ae50f211930a70815936317b4",
+      "reason": "页面历史搜索观察值只包含条件副本、读取状态和计数，不启动搜索或补全。 公开已生效的头像来源与形状，不包含文件夹、邮箱或图片。 2026-12-23：待恢复标志与归因摘要从查询方法取得，公开字段不变。 2026-12-23：待生效模式改从详情等待目标读取，公开字段不变。 2026-12-23：页面是否已有内容的判断改从 State.Lines 取归因行，公开字段不变。"
     },
     "internal/app/history_selection.go:historyProjection": {
       "kind": "execution",
@@ -15237,29 +15227,29 @@
       "reason": "2026-12-23：让状态令牌包含全部字段，只编码自身的值。"
     },
     "internal/app/blame_result.go:*App.beginBlameRead": {
-      "digest": "d0a567cc3bf0fcfb18daebede227fb9874b521ce97478f024800ee0bf78158e2",
+      "digest": "8d3c12facdb919c70b8579665e8f80a98403c8f58dd2ab63c4aa04a88d49f5c2",
       "kind": "execution",
-      "reason": "2026-12-23：恢复与普通读取共用的任务入口：先冻结目标和守卫，再运行一个任务；未获准入时不动槽位，失败或取消只丢掉本次的等待格。"
+      "reason": "2026-12-23：恢复与普通读取共用的任务入口：先冻结目标和守卫，再运行一个任务；未获准入时不动槽位，失败或取消只丢掉本次的等待格。 2026-12-23：目标类型移到 blamestate，登记和结束读取的位置与条件不变。"
     },
     "internal/app/blame_result.go:*App.blameReadFact": {
-      "digest": "f949ee764f76deef8c36f29f06ac5f2c80cf493fc6cd416dc59d5546feb3e513",
+      "digest": "ca11f2d3250d159e5e42f7cbe116c5871387b99eeea064f54b7ad7f76ba15b23",
       "kind": "execution",
-      "reason": "2026-12-23：只计算回执内容：恢复报告 page.restored，普通读取报告 page.body.ready 或 failed，不写状态。"
+      "reason": "2026-12-23：只计算回执内容：恢复报告 page.restored，普通读取报告 page.body.ready 或 failed，不写状态。 2026-12-23：行数取自结果内容的公开字段，回执不变。"
     },
     "internal/app/blame_result.go:readBlame": {
-      "digest": "f58c80f18bdc249981c12b3140dd211fa148a71bf61282948cb267e561aefbc9",
+      "digest": "6c0637351389fabe63df86fa871a57cbb4fe3e4fc17664e12fead2e8cd62eb40",
       "kind": "execution",
-      "reason": "2026-12-23：在任务线程中运行，只用冻结的参数；未核对过身份的存档位置先验证仓库，不接触页面。"
+      "reason": "2026-12-23：在任务线程中运行，只用冻结的参数；未核对过身份的存档位置先验证仓库，不接触页面。 2026-12-23：目标和内容改用 blamestate 的类型，读取步骤不变，仍不接触页面。"
     },
     "internal/app/blame_state.go:*page.awaitBlame": {
-      "digest": "247f8bdc4857fdeac469d7b36330bbfa22ce7350090fb98eed6edb26b8717cc8",
+      "digest": "c75b19c258c8ded2cd7f2a31c228de400f6056e045cc5e9b4f04978b96b5acf9",
       "kind": "execution",
-      "reason": "2026-12-23：把存档装成等待状态，页面级输入立即生效；不启动读取，不提交命令。"
+      "reason": "2026-12-23：把存档装成等待状态，页面级输入立即生效；不启动读取，不提交命令。 2026-12-23：存档字段到目标的对应关系留在这里，等待状态由 State.Park 建立，不启动读取。"
     },
     "internal/app/blame_state.go:*page.showBlame": {
-      "digest": "66b40b37d462730617fa6ac7e14514015d82ab4f43765e78b13861129e5709f6",
+      "digest": "7e568fae8930e5c07da41189f99b70096dbd94c5f80c9d4555fa6d24633d5760",
       "kind": "execution",
-      "reason": "2026-12-23：内容进入页面的唯一入口：成对替换状态与内容，滚动位置沿用最新值，按行号重新找到选中行。"
+      "reason": "2026-12-23：内容进入页面的唯一入口：成对替换状态与内容，滚动位置沿用最新值，按行号重新找到选中行。 2026-12-23：先记下组件的滚动位置，再由 State.Show 成对替换目标与内容。找回选中行和沿用滚动位置的规则移到 State。"
     },
     "internal/app/page_slots.go:*page.awaitRestore": {
       "digest": "ef3e13b6287b6c98c6326b06797c1dc5810f66f543e98c43a278c30013621776",
@@ -15270,6 +15260,11 @@
       "digest": "82371bbb49947150cc830d9d9e759e8a07f2c8a193797a4eddc1c8bdb8d591b4",
       "kind": "execution",
       "reason": "2026-12-23：只读判断：快照正在载入，或手动刷新仓库的来源任务正在进行。不含恢复，供命令行查询区分失败与等待。"
+    },
+    "internal/blamestate/state.go:*State.Lines": {
+      "digest": "b8cd0432119d781182ebd5085041352d545b1020044b6824a69a36448bf63f72",
+      "kind": "execution",
+      "reason": "2026-12-23：只读查询：返回已显示的归因行，不复制，调用方不得修改。"
     }
   },
   "commands": {

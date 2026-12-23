@@ -32,20 +32,20 @@ func TestBlameCommandsGroupsIdentityAndFocus(t *testing.T) {
 	settleKeyboard(tt)
 	themeRun(t, a, "blame.select", uiCommandArgs{Line: "20"})
 	themeRun(t, a, "blame.move", uiCommandArgs{Direction: "next-commit"})
-	if selectedBlameLine(p) != 30 {
+	if p.blame.SelectedLine() != 30 {
 		t.Fatal("next attribution block")
 	}
 	themeRun(t, a, "blame.move", uiCommandArgs{Direction: "previous-commit"})
-	if selectedBlameLine(p) != 10 {
+	if p.blame.SelectedLine() != 10 {
 		t.Fatal("previous block must land at its first line")
 	}
 	themeRun(t, a, "blame.move", uiCommandArgs{Direction: "last"})
-	if selectedBlameLine(p) != 50 {
+	if p.blame.SelectedLine() != 50 {
 		t.Fatal("last line")
 	}
-	before := p.blameRow()
+	before := p.blame.Row()
 	r := a.ExecuteUICommand(a.pageCommandRequest("blame.select", `{"line":"999"}`))
-	if r.Status != "rejected" || p.blameRow() != before {
+	if r.Status != "rejected" || p.blame.Row() != before {
 		t.Fatal("bad line mutated cursor")
 	}
 	tt.Key(ui.Cmd, ui.Key2)
@@ -55,24 +55,24 @@ func TestBlameCommandsGroupsIdentityAndFocus(t *testing.T) {
 	}
 	tt.Key(ui.Alt, ui.KeyUp)
 	settleKeyboard(tt)
-	if selectedBlameLine(p) != 30 {
+	if p.blame.SelectedLine() != 30 {
 		t.Fatal("Option Up did not navigate block")
 	}
 	saved := capturePage(p)
 	data, _ := json.Marshal(saved)
 	var decoded savedPage
 	json.Unmarshal(data, &decoded)
-	lines := append([]gitread.BlameLine{{Line: 1}}, p.blameLines()...)
+	lines := append([]gitread.BlameLine{{Line: 1}}, p.blame.Lines()...)
 	p.awaitRestore(&decoded)
 	showWaitingBlame(p, lines)
-	if selectedBlameLine(p) != 30 || p.blameRow() != 3 {
+	if p.blame.SelectedLine() != 30 || p.blame.Row() != 3 {
 		t.Fatal("line identity not restored")
 	}
 	state := a.UIState().Repositories[0].Pages[0].BlameNavigation
 	if state.Line != 30 || state.Commit != strings.Repeat("b", 40) || !state.CanOpen {
 		t.Fatal(state)
 	}
-	p.blameLines()[p.blameRow()].OID = strings.Repeat("0", 40)
+	p.blame.Lines()[p.blame.Row()].OID = strings.Repeat("0", 40)
 	r = a.ExecuteUICommand(a.pageCommandRequest("blame.open", `{}`))
 	if r.Status != "rejected" {
 		t.Fatal("uncommitted line opened a fake commit")
@@ -260,12 +260,12 @@ func TestBlameOpenUsesLineCommitAndRetainsPageSelection(t *testing.T) {
 	s := a.current()
 	p := s.current()
 	readRun(t, a, wait, "blame.select", uiCommandArgs{Line: "3"})
-	oid := p.blameLines()[p.blameRow()].OID
+	oid := p.blame.Lines()[p.blame.Row()].OID
 	readRun(t, a, wait, "blame.open", uiCommandArgs{})
 	if s.current() == p || s.current().commit.OID != oid {
 		t.Fatal("Blame opened a different commit")
 	}
-	if selectedBlameLine(p) != 3 {
+	if p.blame.SelectedLine() != 3 {
 		t.Fatal("opening attribution lost source selection")
 	}
 	// Selection state remains independently queryable on the inactive source tab.

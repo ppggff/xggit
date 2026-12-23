@@ -39,7 +39,7 @@ func pageRestoreSource(r *Report, rel string, file *ast.File) {
 		"snapshotReadResources":          {"a.catalogLookup", "a.configuredExecutionForLocation", "a.newExecutionBinding", "r.binding.Executor"},
 		"readRestoredPage":               {"a.beginPageRestore", "a.snapshotReadResources", "err.Error", "p.restoreParked", "p.restoreLocation"},
 		"restoreCommandPage":             {"a.taskOwnerAllowed", "a.catalogLookup", "a.snapshotReadResources", "a.beginPageRestore", "resources.binding.Executor", "e.fail", "err.Error", "p.restorePending", "p.restoreLocation"},
-		"beginPageRestore":               {"cloneCatalogPageReading", "fmt.Errorf", "applyPageInputs", "saved.target", "saved.target().headScopedTarget", "a.historyOwnerGuard", "s.repo.Identity", "a.runTask", "historyread.Restore", "p.blameRestore", "a.beginBlameRead", "p.beginPrimary", "p.endPrimary", "a.publishSnapshotPageRead", "a.publishCommandPageRestore", "a.continueRestoredPageRead"},
+		"beginPageRestore":               {"cloneCatalogPageReading", "fmt.Errorf", "applyPageInputs", "saved.target", "saved.target().headScopedTarget", "a.historyOwnerGuard", "s.repo.Identity", "a.runTask", "historyread.Restore", "p.blame.Restoring", "a.beginBlameRead", "p.beginPrimary", "p.endPrimary", "a.publishSnapshotPageRead", "a.publishCommandPageRestore", "a.continueRestoredPageRead"},
 		"pageRestoreReadCurrent":         {"a.pageRestoreContextCurrent", "plan.page.primary.reading"},
 		"pageRestoreContextCurrent":      {"plan.guard.matches", "a.liveOpenPageGuard"},
 		"pageRestoreContinuationCurrent": {"a.pageRestoreContextCurrent", "p.restorePending", "sameReadComparison"},

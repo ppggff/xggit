@@ -510,8 +510,8 @@ func TestCatalogReloadConcreteBodiesKeepTaskAuthorityAndActualPageTarget(t *test
 					actual = true
 				}
 			}
-			if !actual || kind == "blame" && len(p.blameLines()) != 3 || kind == "file-body" && (len(p.raw) == 0 || string(p.raw) != original) {
-				t.Fatal("lost concrete payload/actual lifecycle", kind, actual, len(p.blameLines()), len(p.raw))
+			if !actual || kind == "blame" && len(p.blame.Lines()) != 3 || kind == "file-body" && (len(p.raw) == 0 || string(p.raw) != original) {
+				t.Fatal("lost concrete payload/actual lifecycle", kind, actual, len(p.blame.Lines()), len(p.raw))
 			}
 		})
 	}
