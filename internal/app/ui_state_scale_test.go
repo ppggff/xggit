@@ -13,7 +13,6 @@ import (
 func TestUIStateDetachedContainersAndProbe(t *testing.T) {
 	a, _, p := operationFixture(t)
 	p.query = gitread.Query{Tips: []string{"tip"}, Exact: []string{"exact"}, Filters: []gitread.HistoryFilter{{Path: "src"}}}
-	p.historyFilters = []gitread.HistoryFilter{{Path: "draft"}}
 	a.commands.panel.values = map[string]string{"query": "draft"}
 	a.sshProbeInfo = &gitread.Capabilities{GitVersion: "version"}
 	a.git.probe = &gitread.Executor{Path: "/git"}

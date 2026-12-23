@@ -261,7 +261,7 @@ func TestResultSelectionRestorationAndExplicitOwner(t *testing.T) {
 			} else {
 				readRun(t, a, wait, "blame.select", uiCommandArgs{Line: "3"})
 			}
-			p.queryText = "unsubmitted selection draft"
+			p.draft = p.draft.WithText("unsubmitted selection draft")
 			data, _ := json.Marshal(capturePage(p))
 			var saved savedPage
 			json.Unmarshal(data, &saved)
@@ -275,7 +275,7 @@ func TestResultSelectionRestorationAndExplicitOwner(t *testing.T) {
 			for dest.historyJob.busy || dest.detailJob.busy || dest.fileJob.busy || dest.searchReading.job.busy {
 				fileSelectionApply(t, rq)
 			}
-			if len(b.commands.executions) != 0 || dest.queryText != p.queryText {
+			if len(b.commands.executions) != 0 || dest.draft.Text() != p.draft.Text() {
 				t.Fatal("restore replayed/lost draft")
 			}
 			if kind == "search" {

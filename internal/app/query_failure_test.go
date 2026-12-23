@@ -68,10 +68,9 @@ func TestFailedQueriesRestoreRefreshAndRetryWithoutSubmittingDraft(t *testing.T)
 			if f == nil || f.Query.Text != "[" || !f.Query.Regexp || f.Error == "" {
 				t.Fatal("failed request missing", f)
 			}
-			p.queryText = "C draft 未提交"
-			p.searchRegexp = false
+			p.draft = p.draft.WithText("C draft 未提交").WithRegexp(false)
 			p = restoreQueryFixture(t, a, p, wait)
-			if p.queryText != "C draft 未提交" || p.searchRegexp || failedQuery(p) == nil || failedQuery(p).Query.Text != "[" {
+			if p.draft.Text() != "C draft 未提交" || p.draft.Regexp() || failedQuery(p) == nil || failedQuery(p).Query.Text != "[" {
 				t.Fatal("restore mixed draft/failure", capturePage(p))
 			}
 			if kind == "code" {
@@ -85,12 +84,12 @@ func TestFailedQueriesRestoreRefreshAndRetryWithoutSubmittingDraft(t *testing.T)
 				t.Fatal("last good history not restored", p.query, len(p.commits))
 			}
 			readRun(t, a, wait, "page.refresh", uiCommandArgs{})
-			if p.queryText != "C draft 未提交" || failedQuery(p) == nil {
+			if p.draft.Text() != "C draft 未提交" || failedQuery(p) == nil {
 				t.Fatal("refresh lost draft or failure")
 			}
 			// Explicit retry repeats B, not C; another failure remains editable/retryable.
 			failQueryCommand(t, a, wait, "page.query.retry", uiCommandArgs{})
-			if p.queryText != "C draft 未提交" || p.searchRegexp || failedQuery(p).Query.Text != "[" {
+			if p.draft.Text() != "C draft 未提交" || p.draft.Regexp() || failedQuery(p).Query.Text != "[" {
 				t.Fatal("retry submitted draft", capturePage(p))
 			}
 			// A new successful query clears the saved failure.
@@ -117,8 +116,7 @@ func submitRecoveryCodeUI(t *testing.T, a *App, p *page, text string, regex bool
 	queue := make(chan func(), 100)
 	a.uiPost = func(fn func()) { queue <- fn }
 	defer func() { a.uiPost = prior }()
-	p.queryText = text
-	p.searchRegexp = regex
+	p.draft = p.draft.WithText(text).WithRegexp(regex)
 	tt := ui.NewTester(a.view, 1100, 800)
 	tt.Frame()
 	if err := tt.Click(a.tr("搜索")); err != nil {
@@ -142,18 +140,17 @@ func TestFailedCodeQueryKeepsPreviousSuccessAcrossRestore(t *testing.T) {
 	if f := failedQuery(p); f == nil || f.Query.Text != "[" || p.searchReading.text != "new" || len(p.matches) == 0 {
 		t.Fatal("failure lost last results", f, p.searchReading)
 	}
-	p.queryText = "C draft 未提交"
-	p.searchRegexp = false
+	p.draft = p.draft.WithText("C draft 未提交").WithRegexp(false)
 	p = restoreQueryFixture(t, a, p, wait)
 	applied := appliedCodeQueryState(p)
 	if applied == nil || applied.Text != "new" || applied.Regexp || applied.Revision != p.sourceRev {
 		t.Fatal("applied code query not exposed independently", applied)
 	}
-	if p.searchReading.text != "new" || len(p.matches) == 0 || p.queryText != "C draft 未提交" || failedQuery(p) == nil {
+	if p.searchReading.text != "new" || len(p.matches) == 0 || p.draft.Text() != "C draft 未提交" || failedQuery(p) == nil {
 		t.Fatal("restore did not separate success/failure/draft", capturePage(p))
 	}
 	failQueryCommand(t, a, wait, "page.query.retry", uiCommandArgs{})
-	if p.queryText != "C draft 未提交" || p.searchReading.text != "new" {
+	if p.draft.Text() != "C draft 未提交" || p.searchReading.text != "new" {
 		t.Fatal("retry replaced draft or last results")
 	}
 }
@@ -163,10 +160,10 @@ func TestHistoryEmptySuccessRefreshKeepsAppliedQuery(t *testing.T) {
 	if len(p.commits) != 0 || p.commit.OID != "" {
 		t.Fatal("fixture not empty")
 	}
-	p.queryText = "Second"
+	p.draft = p.draft.WithText("Second")
 	readRun(t, a, wait, "page.refresh", uiCommandArgs{})
-	if p.query.Text != "NO_SUCH_COMMIT_MESSAGE" || p.queryText != "Second" || len(p.commits) != 0 {
-		t.Fatal("empty refresh submitted draft", p.query, p.queryText, len(p.commits))
+	if p.query.Text != "NO_SUCH_COMMIT_MESSAGE" || p.draft.Text() != "Second" || len(p.commits) != 0 {
+		t.Fatal("empty refresh submitted draft", p.query, p.draft.Text(), len(p.commits))
 	}
 }
 func TestQueryFailureDetachedStateTokenAndUI(t *testing.T) {
@@ -185,7 +182,7 @@ func TestQueryFailureDetachedStateTokenAndUI(t *testing.T) {
 	if _, ok := tt.Find(a.tr("重试失败查询")); !ok {
 		t.Fatal("retry button missing")
 	}
-	p.queryText = "typed later"
+	p.draft = p.draft.WithText("typed later")
 	if a.UIState().Token == two.Token {
 		t.Fatal("draft change absent")
 	}
@@ -194,13 +191,13 @@ func TestQueryFailureDetachedStateTokenAndUI(t *testing.T) {
 	p.historyJob.result = "running"
 	generation := p.historyJob.seq
 	commit := p.commit.OID
-	draft := p.queryText
+	draft := p.draft.Text()
 	themeRun(t, a, "page.cancel", uiCommandArgs{})
 	if p.historyJob.busy || p.commit.OID != commit {
 		t.Fatal("history query cancellation lost reading state")
 	}
-	a.completeTask(&p.historyJob, generation, func() { p.queryText = "late result" }, errors.New("late error"), discardCanceledRead)
-	if p.queryText != draft || failedQuery(p) == nil || failedQuery(p).Query.Text != "[" {
+	a.completeTask(&p.historyJob, generation, func() { p.draft = p.draft.WithText("late result") }, errors.New("late error"), discardCanceledRead)
+	if p.draft.Text() != draft || failedQuery(p) == nil || failedQuery(p).Query.Text != "[" {
 		t.Fatal("late query replaced draft or saved failure")
 	}
 }
@@ -240,13 +237,12 @@ func TestFailedQueryRetrySucceedsWithoutSubmittingNewDraft(t *testing.T) {
 	a.prefs.GitExecutable = script
 	failQueryCommand(t, a, wait, "code.search", uiCommandArgs{Query: uiText("new")})
 	p := a.current().current()
-	p.queryText = "C unsubmitted"
-	p.searchRegexp = true
+	p.draft = p.draft.WithText("C unsubmitted").WithRegexp(true)
 	if err = os.Remove(marker); err != nil {
 		t.Fatal(err)
 	}
 	readRun(t, a, wait, "page.query.retry", uiCommandArgs{})
-	if p.queryText != "C unsubmitted" || !p.searchRegexp || p.searchReading.text != "new" || p.searchReading.regexp || len(p.matches) == 0 || failedQuery(p) != nil {
+	if p.draft.Text() != "C unsubmitted" || !p.draft.Regexp() || p.searchReading.text != "new" || p.searchReading.regexp || len(p.matches) == 0 || failedQuery(p) != nil {
 		t.Fatal("retry did not apply original request independently", capturePage(p))
 	}
 	if got := a.ExecuteUICommand(a.pageCommandRequest("page.query.retry", "{}")); got.Status != "rejected" {
@@ -275,8 +271,7 @@ func TestQueryFailureErrorBoundAndClone(t *testing.T) {
 func TestFailedQueryTerminalStateSurvivesNavigation(t *testing.T) {
 	a, p, wait := readingFixture(t)
 	failQueryCommand(t, a, wait, "history.search", uiCommandArgs{Query: uiText("["), Kind: "message", Regexp: uiBool(true)})
-	p.queryText = "later draft"
-	p.searchRegexp = false
+	p.draft = p.draft.WithText("later draft").WithRegexp(false)
 	readRun(t, a, wait, "history.locate", uiCommandArgs{Target: p.commit.OID})
 	if failedQuery(p) == nil {
 		t.Fatal("location discarded completed failure")
@@ -294,12 +289,11 @@ func TestFailedSearchCloseUndoAndFreshAppRestore(t *testing.T) {
 	readRun(t, a, wait, "code.search", uiCommandArgs{Query: uiText("new")})
 	p := a.current().current()
 	submitRecoveryCodeUI(t, a, p, "[", true)
-	p.queryText = "C draft 未提交"
-	p.searchRegexp = false
+	p.draft = p.draft.WithText("C draft 未提交").WithRegexp(false)
 	closePageForTest(t, a, a.current())
 	readRun(t, a, wait, "history.undo", uiCommandArgs{})
 	p = a.current().current()
-	if p.kind != "search" || p.queryText != "C draft 未提交" || failedQuery(p) == nil || p.searchReading.text != "new" {
+	if p.kind != "search" || p.draft.Text() != "C draft 未提交" || failedQuery(p) == nil || p.searchReading.text != "new" {
 		t.Fatal("close undo lost query states", capturePage(p))
 	}
 	a.captureSessions()
@@ -325,7 +319,7 @@ func TestFailedSearchCloseUndoAndFreshAppRestore(t *testing.T) {
 			t.Fatal("fresh app restore did not finish")
 		}
 	}
-	if q.queryText != "C draft 未提交" || q.searchRegexp || q.searchReading.text != "new" || len(q.matches) == 0 || failedQuery(q) == nil || failedQuery(q).Query.Text != "[" || len(b.commands.order) != 0 || len(b.actions.Snapshot()) != 0 {
+	if q.draft.Text() != "C draft 未提交" || q.draft.Regexp() || q.searchReading.text != "new" || len(q.matches) == 0 || failedQuery(q) == nil || failedQuery(q).Query.Text != "[" || len(b.commands.order) != 0 || len(b.actions.Snapshot()) != 0 {
 		t.Fatal("fresh restore replayed failure or lost A/B/C", capturePage(q))
 	}
 }

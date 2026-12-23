@@ -33,14 +33,19 @@ func prepareIdentitySearch(s *session, source *page, co gitread.Commit, kind str
 			p.currentPath = source.query.Path
 			p.sourceRev = source.sourceRev
 		}
-		p.historyFilters = append([]gitread.HistoryFilter(nil), source.query.Filters...)
-		p.queryPath, p.since, p.until, p.follow = source.query.Path, source.query.Since, source.query.Until, source.query.Follow
+		p.follow = p.query.Follow
 	}
-	p.queryKind = kind
-	p.queryText = identityQuery(name, email)
-	p.searchRegexp = false
-	p.recordSearch = true
+	showIdentitySearch(p, kind, identityQuery(name, email))
 	return p
+}
+
+// showIdentitySearch fills the search field and returns the query to read.
+func showIdentitySearch(p *page, kind, text string) gitread.Query {
+	q := p.conditionBase()
+	q.Text, q.Kind, q.Regexp = text, kind, false
+	p.draft = p.draft.Show(q)
+	p.recordSearch = true
+	return q
 }
 func (a *App) applyIdentitySearch(s *session, source *page, args uiCommandArgs) {
 	kind := "作者"
@@ -49,9 +54,10 @@ func (a *App) applyIdentitySearch(s *session, source *page, args uiCommandArgs) 
 	}
 	co := gitread.Commit{Author: args.Name}.WithIdentity(gitread.CommitIdentity{Committer: args.Name})
 	var p *page
+	var q gitread.Query
 	if args.Mode != "current" {
 		p = prepareIdentitySearch(s, source, co, kind, true)
-		p.queryText = *args.Query
+		q = showIdentitySearch(p, kind, *args.Query)
 		p.recordHistoryVisit = p.kind == "revision"
 		if !a.addPage(s, p) {
 			return
@@ -62,10 +68,10 @@ func (a *App) applyIdentitySearch(s *session, source *page, args uiCommandArgs) 
 		after.Phase = "identity-search-requested"
 		if !a.publishReadLifecycle(a.commands.active, "history.inputs.applied", before, after, func() {
 			p = prepareIdentitySearch(s, source, co, kind, false)
-			p.queryText = *args.Query
+			q = showIdentitySearch(p, kind, *args.Query)
 		}) {
 			return
 		}
 	}
-	a.history(s, p, false)
+	a.readHistoryQuery(s, p, q)
 }

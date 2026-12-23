@@ -106,7 +106,7 @@ func TestCatalogSourcePreparationFencesRuntimeReplacementAndKeepsBusyUndo(t *tes
 	if err != nil {
 		t.Fatal(err)
 	}
-	p.queryText = "raw input after admission"
+	p.draft = p.draft.WithText("raw input after admission")
 	if !a.catalogSourceOwnersValid(v) {
 		t.Fatal("raw input was mistaken for target replacement")
 	}

@@ -138,8 +138,10 @@ func (a *App) restoreSession(s *session, snapshots ...savedSession) {
 		if saved.Folds != nil {
 			p.folds = saved.Folds
 		}
-		p.queryText, p.queryKind, p.queryPath = saved.Text, saved.Kind, saved.QueryPath
-		p.since, p.until = saved.Since, saved.Until
+		// Workspaces without saved pages kept only these inputs of the main list.
+		p.draft = p.draft.WithText(saved.Text).WithKind(saved.Kind)
+		p.query.Text, p.query.Kind, p.query.Regexp = shownHistorySearch(p)
+		p.query.Path, p.query.Since, p.query.Until = saved.QueryPath, saved.Since, saved.Until
 		s.current().sideFilter, s.current().sideSort = saved.SideFilter, normalizedSidebarSort(saved.SideSort)
 		s.current().sideCursorKey = saved.SideCursorKey
 		if len(saved.Pages) > 0 {
@@ -235,7 +237,7 @@ func pageSnapshot(p *page) savedPage {
 		v.ReferenceMode, v.Included, v.Hidden = p.referenceMode, cloneFlags(p.included), cloneFlags(p.hidden)
 		if p.inputsRestored {
 			v.Inputs = captureInputs(p)
-			v.SearchText, v.SearchKind, v.SearchRegexp = p.queryText, p.queryKind, p.searchRegexp
+			v.SearchText, v.SearchKind, v.SearchRegexp = p.draft.Text(), p.draft.Kind(), p.draft.Regexp()
 		}
 		return v
 	}

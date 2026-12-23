@@ -153,7 +153,7 @@ func TestNavigationFrozenTipsHistoryCommandsAfterRestore(t *testing.T) {
 	for _, oid := range []string{first, last} {
 		run("history.select", uiCommandArgs{Mode: "replace", Commits: []string{oid}, Cursor: oid})
 	}
-	p.queryText = "unsubmitted"
+	p.draft = p.draft.WithText("unsubmitted")
 	saved := (workspaceState{Version: 2, Sessions: []savedSession{captureSessionReading(s)}})
 	raw, err := saved.MarshalJSON()
 	if err != nil {
@@ -174,8 +174,8 @@ func TestNavigationFrozenTipsHistoryCommandsAfterRestore(t *testing.T) {
 		position        int
 	}{{"navigation.back", first, index - 1}, {"navigation.forward", last, index}} {
 		run(step.command, uiCommandArgs{})
-		if s.current() != p || p.commit.OID != step.target || p.commit.SummaryOnly || p.queryText != "unsubmitted" || !slices.Equal(p.query.Tips, tips) || s.navigation.index != step.position || len(s.navigation.visits) != n {
-			t.Fatalf("lost reading for %s, visits=%d current=%d tips=%d draft=%t detail=%t", step.command, len(s.navigation.visits), s.navigation.index, len(p.query.Tips), p.queryText == "unsubmitted", p.commit.OID == step.target)
+		if s.current() != p || p.commit.OID != step.target || p.commit.SummaryOnly || p.draft.Text() != "unsubmitted" || !slices.Equal(p.query.Tips, tips) || s.navigation.index != step.position || len(s.navigation.visits) != n {
+			t.Fatalf("lost reading for %s, visits=%d current=%d tips=%d draft=%t detail=%t", step.command, len(s.navigation.visits), s.navigation.index, len(p.query.Tips), p.draft.Text() == "unsubmitted", p.commit.OID == step.target)
 		}
 	}
 
@@ -191,7 +191,7 @@ func TestNavigationFrozenTipsHistoryCommandsAfterRestore(t *testing.T) {
 		for p.restoring() || p.historyJob.busy || p.detailJob.busy || p.fileJob.busy || p.statsJob.busy || s.moduleJob.busy {
 			fileSelectionApply(t, queue)
 		}
-		if !primaryPageReady(p) || p.commit.OID != last || p.commit.SummaryOnly || p.queryText != "unsubmitted" || !slices.Equal(tips, p.query.Tips) || s.navigation.index != index || len(s.navigation.visits) != n {
+		if !primaryPageReady(p) || p.commit.OID != last || p.commit.SummaryOnly || p.draft.Text() != "unsubmitted" || !slices.Equal(tips, p.query.Tips) || s.navigation.index != index || len(s.navigation.visits) != n {
 			t.Fatal("reopen lost the current destination or trail")
 		}
 		stops := s.navigation.visits

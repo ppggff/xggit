@@ -160,7 +160,7 @@ func TestReadingTransitionRestoreAppliedAndPendingWithoutReplay(t *testing.T) {
 			readRun(t, a, wait, "detail.mode", uiCommandArgs{Mode: "tree"})
 			readRun(t, a, wait, "file.select", uiCommandArgs{Path: "other.txt"})
 			readRun(t, a, wait, "file.side", uiCommandArgs{Side: "old"})
-			p.queryText = "unsubmitted detail draft"
+			p.draft = p.draft.WithText("unsubmitted detail draft")
 			q := fileSelectionQueue(a)
 			if pending {
 				a.ExecuteUICommand(a.pageCommandRequest("file.side", `{"side":"new"}`))
@@ -185,7 +185,7 @@ func TestReadingTransitionRestoreAppliedAndPendingWithoutReplay(t *testing.T) {
 			for dest.historyJob.busy || dest.detailJob.busy || dest.fileJob.busy {
 				fileSelectionApply(t, rq)
 			}
-			if dest.mode != 1 || dest.side != 1 || dest.currentPath != "other.txt" || string(dest.raw) != "old\n" || dest.queryText != p.queryText || len(b.commands.executions) != 0 || dest.detail.next.side != nil || dest.detail.next.mode != nil {
+			if dest.mode != 1 || dest.side != 1 || dest.currentPath != "other.txt" || string(dest.raw) != "old\n" || dest.draft.Text() != p.draft.Text() || len(b.commands.executions) != 0 || dest.detail.next.side != nil || dest.detail.next.mode != nil {
 				t.Fatal("restore lost reading/replayed request", readingValue(dest))
 			}
 			owner.stop()

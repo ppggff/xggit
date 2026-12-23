@@ -161,8 +161,8 @@ func TestHistoryStoppedRestoreKeepsSavedPageAndRetries(t *testing.T) {
 				t.Fatal("page is not saved as it was", got.Commit, got.CurrentPath, got.Inputs)
 			}
 			r := runOnPage(t, a, q, p, "page.refresh", `{}`)
-			if r.Status != "completed" || p.commit.OID != want.Commit || p.currentPath != "other.txt" || !primaryPageReady(p) || p.queryText != "draft" {
-				t.Fatal("retry did not restore the page", r.Status, r.Error, p.commit.OID, p.currentPath, p.queryText)
+			if r.Status != "completed" || p.commit.OID != want.Commit || p.currentPath != "other.txt" || !primaryPageReady(p) || p.draft.Text() != "draft" {
+				t.Fatal("retry did not restore the page", r.Status, r.Error, p.commit.OID, p.currentPath, p.draft.Text())
 			}
 			if p.primary.phase() != readwait.Idle || p.detail.phase() != readwait.Idle {
 				t.Fatal("a shown page still waits", p.primary.phase(), p.detail.phase())

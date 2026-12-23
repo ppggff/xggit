@@ -55,8 +55,7 @@ func TestWriteUpgradeAcceptanceFixture(t *testing.T) {
 	a.prefs.Language = "zh-Hans"
 	p := newPage(r, "history", "history")
 	p.query = gitread.Query{Text: "BASE", Kind: "提交信息", Limit: 200}
-	p.queryText = "UNSUBMITTED upgrade 草稿"
-	p.queryKind = "提交信息"
+	p.draft = p.draft.WithText("UNSUBMITTED upgrade 草稿").WithKind("提交信息")
 	s := &session{repo: r, pages: workspacenav.Of(p)}
 	if s.current() == nil {
 		s.pages = workspacenav.Of(newPage(s.repo, "history", "history"))

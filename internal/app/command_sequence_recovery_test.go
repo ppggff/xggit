@@ -64,8 +64,8 @@ func TestSequenceInverseCheckpointKeepsLaterDraftAndUnpublishedFields(t *testing
 			if pending.Status != "accepted" {
 				t.Fatal(pending)
 			}
-			p.queryText, p.fileOptions = "later unsubmitted draft", p.fileOptions.WithFilter("later file filter")
-			p.filterDraft = gitread.HistoryFilter{Path: "later condition"}
+			p.fileOptions, p.draft = p.fileOptions.WithFilter("later file filter"), p.draft.WithText("later unsubmitted draft")
+			p.draft = p.draft.WithFilter(gitread.HistoryFilter{Path: "later condition"})
 			live := *captureInputs(p)
 			raw, err := a.workspaceSnapshot()
 			if err != nil {
@@ -109,7 +109,7 @@ func TestSequenceScopeInverseCheckpointKeepsPublishedFlags(t *testing.T) {
 	if undo.Status != "accepted" || !reflect.DeepEqual(s.current().included, before) {
 		t.Fatal("scope inverse changed published flags", undo)
 	}
-	p.queryText = "keep scope draft"
+	p.draft = p.draft.WithText("keep scope draft")
 	raw, err := a.workspaceSnapshot()
 	if err != nil {
 		t.Fatal(err)
@@ -118,7 +118,7 @@ func TestSequenceScopeInverseCheckpointKeepsPublishedFlags(t *testing.T) {
 	if err = json.Unmarshal(raw, &saved); err != nil {
 		t.Fatal(err)
 	}
-	if !reflect.DeepEqual(saved.Sessions[0].Pages[0].Included, before) || saved.Sessions[0].Pages[0].Inputs.Text != p.queryText || !reflect.DeepEqual(s.current().included, before) {
+	if !reflect.DeepEqual(saved.Sessions[0].Pages[0].Included, before) || saved.Sessions[0].Pages[0].Inputs.Text != p.draft.Text() || !reflect.DeepEqual(s.current().included, before) {
 		t.Fatal("scope checkpoint saved candidate flags or changed draft")
 	}
 }

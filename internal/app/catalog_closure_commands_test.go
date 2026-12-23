@@ -26,7 +26,7 @@ func catalogClosureFixture(t *testing.T) (*App, *session, *page, repocatalog.Ref
 }
 func TestCatalogClosureFormalArchiveRestoreAndNoopFacts(t *testing.T) {
 	a, _, p, ref := catalogClosureFixture(t)
-	p.queryText = "source unsent reading"
+	p.draft = p.draft.WithText("source unsent reading")
 	cancel := 0
 	p.fileJob.busy = true
 	p.fileJob.cancel = func() { cancel++ }
@@ -39,7 +39,7 @@ func TestCatalogClosureFormalArchiveRestoreAndNoopFacts(t *testing.T) {
 		t.Fatal("archive did not apply actual effects", outcome)
 	}
 	saved, ok := a.catalogReading(ref)
-	if !ok || saved.Pages[0].Inputs.Text != p.queryText {
+	if !ok || saved.Pages[0].Inputs.Text != p.draft.Text() {
 		t.Fatal("archive lost unsubmitted reading")
 	}
 	r = catalogRun(t, a, "catalog.restore", map[string]any{"repository": ref.EntryID})
@@ -80,7 +80,7 @@ func TestCatalogClosureFailedCatalogSaveDoesNotCloseOrCancel(t *testing.T) {
 }
 func TestCatalogClosureSavedArchivePrefixSurvivesSettingsFailureAndRetry(t *testing.T) {
 	a, _, p, ref := catalogClosureFixture(t)
-	p.queryText = "keep partial archive reading"
+	p.draft = p.draft.WithText("keep partial archive reading")
 	cancel := 0
 	p.fileJob.busy = true
 	p.fileJob.cancel = func() { cancel++ }
@@ -124,13 +124,13 @@ func TestCatalogClosureSavedArchivePrefixSurvivesSettingsFailureAndRetry(t *test
 		t.Fatal("retry repeated saved effect or failed to close")
 	}
 	saved, ok := a.catalogReading(ref)
-	if !ok || saved.Pages[0].Inputs.Text != p.queryText {
+	if !ok || saved.Pages[0].Inputs.Text != p.draft.Text() {
 		t.Fatal("retry lost reading")
 	}
 }
 func TestCatalogClosureCheckpointFailurePreventsArchiveDecision(t *testing.T) {
 	a, _, p, ref := catalogClosureFixture(t)
-	p.queryText = "latest unpersisted reading"
+	p.draft = p.draft.WithText("latest unpersisted reading")
 	path := filepath.Join(workspacePath(), "session.json")
 	if err := os.Mkdir(path, 0700); err != nil {
 		t.Fatal(err)
@@ -165,10 +165,10 @@ func TestCatalogClosureTargetsResolvedSourceAndArchiveOwnsWholeEntry(t *testing.
 	for _, archive := range []bool{false, true} {
 		t.Run(map[bool]string{false: "source", true: "entry-archive"}[archive], func(t *testing.T) {
 			a, first, p, ref := catalogClosureFixture(t)
-			p.queryText = "first unsent"
+			p.draft = p.draft.WithText("first unsent")
 			otherRepo := &gitread.Repo{Path: "/other-source", Common: "/other-source/.git"}
 			otherPage := newPage(otherRepo, "历史", "history")
-			otherPage.queryText = "other unsent"
+			otherPage.draft = otherPage.draft.WithText("other unsent")
 			other := &session{repo: otherRepo, pages: workspacenav.Of(otherPage), workPages: map[string]*page{otherRepo.Path: otherPage}}
 			var second repocatalog.Reference
 			if err := a.catalog.store.Update(a.catalog.store.Snapshot().Revision, nil, func(c *repocatalog.Catalog) error {
@@ -201,7 +201,7 @@ func TestCatalogClosureTargetsResolvedSourceAndArchiveOwnsWholeEntry(t *testing.
 					t.Fatal("archive lost other source reading")
 				}
 			} else {
-				if a.sessions.Len() != 1 || a.current() != other || a.current() == first || other.current().queryText != "other unsent" || r.Data.(catalogClosureResult).Closed != 1 {
+				if a.sessions.Len() != 1 || a.current() != other || a.current() == first || other.current().draft.Text() != "other unsent" || r.Data.(catalogClosureResult).Closed != 1 {
 					t.Fatal("source closure changed unrelated foreground")
 				}
 			}
@@ -229,10 +229,10 @@ func TestCatalogClosurePublishesActualSuccessorActivation(t *testing.T) {
 
 func TestCatalogClosureRejectsSuccessfulReadCallbackQueuedBeforeClose(t *testing.T) {
 	a, _, p, ref := catalogClosureFixture(t)
-	p.queryText = "preserve closed reading"
+	p.draft = p.draft.WithText("preserve closed reading")
 	otherRepo := &gitread.Repo{Path: "/replacement-repo", Common: "/replacement-repo/.git"}
 	otherPage := newPage(otherRepo, "历史", "history")
-	otherPage.queryText = "replacement original"
+	otherPage.draft = otherPage.draft.WithText("replacement original")
 	other := &session{repo: otherRepo, pages: workspacenav.Of(otherPage), workPages: map[string]*page{otherRepo.Path: otherPage}}
 	a.syncCatalog(otherRepo)
 	a.sessions.Append(other)
@@ -245,13 +245,16 @@ func TestCatalogClosureRejectsSuccessfulReadCallbackQueuedBeforeClose(t *testing
 		if _, err := gitread.ProbeExecutable(ctx, "git"); err != nil {
 			return nil, err
 		}
-		return func() { applied++; a.current().current().queryText = "late replacement overwrite" }, nil
+		return func() {
+			applied++
+			a.current().current().draft = a.current().current().draft.WithText("late replacement overwrite")
+		}, nil
 	})
 	callback := receiveProfileCallback(t, q) // The real read succeeded; UI publication is delayed.
 	r := catalogRun(t, a, "catalog.close", map[string]any{"repository": ref.SourceID})
 	callback()
 	saved, ok := a.catalogReading(ref)
-	if r.Data.(catalogClosureResult).Closed != 1 || applied != 0 || a.current() != other || otherPage.queryText != "replacement original" || !ok || saved.Pages[0].Inputs.Text != "preserve closed reading" {
+	if r.Data.(catalogClosureResult).Closed != 1 || applied != 0 || a.current() != other || otherPage.draft.Text() != "replacement original" || !ok || saved.Pages[0].Inputs.Text != "preserve closed reading" {
 		t.Fatal("successful late callback changed replacement or stored closed reading")
 	}
 }

@@ -127,7 +127,7 @@ var executionAnchors = map[string]bool{
 	"addPage": true, "addReadingPage": true, "matchingReadingPage": true, "findReadingPage": true, "sameReadingTarget": true, "readingPending": true, "readingJob": true, "whenReadingReady": true, "reuseCommentPage": true, "matchesCommentContent": true, "installReadingComment": true, "activateRecentReader": true, "prepareDetailRead": true, "readCLIShow": true, "openPreparedReading": true, "activateReadingTarget": true, "planReadingPosition": true, "readingPosition.install": true, "matchesReadingContent": true, "installCLIShow": true, "revealCLILine": true, "activateLifecyclePage": true, "rebuildRecentTypedPage": true,
 	"taskOwnerAllowed": true, "locationCommitTask": true, "stepHistory": true,
 	"reconcileHistoryScan": true, "scheduleHistoryWake": true, "stopHistoryWake": true, "advanceHistoryScan": true,
-	"newMarkdownTOC": true, "selectPanelCommand": true, "newPage": true, "resolveSearchLocation": true, "submitFileFilter": true, "applyHistoryLocation": true, "identitySearch": true, "applyIdentitySearch": true, "prepareIdentitySearch": true, "openMatchedFile": true, "applyPageCreation": true, "captureSequenceContext": true, "finishSequenceFrame": true, "executeSequenceLeaf": true, "captureFilterReferences": true, "filterBaseline": true, "applyHistorySelection": true, "stepVisit": true, "selectedSearchTab": true, "selectedHistoryTab": true, "working": true, "replaySearch": true, "refreshPage": true, "filePage": true, "stashPage": true, "operationRecordSummary": true,
+	"newMarkdownTOC": true, "selectPanelCommand": true, "newPage": true, "resolveSearchLocation": true, "submitFileFilter": true, "applyHistoryLocation": true, "identitySearch": true, "applyIdentitySearch": true, "prepareIdentitySearch": true, "openMatchedFile": true, "applyPageCreation": true, "captureSequenceContext": true, "finishSequenceFrame": true, "executeSequenceLeaf": true, "applyHistorySelection": true, "stepVisit": true, "selectedSearchTab": true, "selectedHistoryTab": true, "working": true, "replaySearch": true, "refreshPage": true, "filePage": true, "stashPage": true, "operationRecordSummary": true,
 	"sidebarAllCollapsed": true, "sidebarDirectoriesState": true, "resolveFileDirectoryExpansion": true, "buildSidebarRows": true, "sideRows": true, "sidebarRowsSnapshot": true, "sidebarContainerRows": true, "sidebarProjectionToken": true, "sidebarInteractionValue": true, "sidebarRowsView.closed": true, "sidebarRowsView.active": true, "resolveSidebarInteraction": true, "sidebarInteractionGuard": true, "newSidebarInteractionExecution": true, "applySidebarInteraction": true, "addUnavailable": true, "validateSidebarNavigation": true,
 	"sortedRefs": true, "referenceSortRule": true, "*sidebarRefOrder.matches": true, "*sidebarRefOrder.matchingFavorites": true, "sidebarTokenForRows": true,
 	"persistPrefs": true, "preferenceData": true, "writePreferenceData": true, "loadWorkspace": true, "checkpoint": true, "persistUndoFavorite": true, "*Store.pairedPath": true, "*Store.PreparePairedSnapshot": true, "*Store.HasPairedSnapshot": true, "*Store.ClearPairedSnapshot": true, "*Store.clearPairedSnapshot": true, "*Store.RecoverPairedSnapshot": true, "beginQuery": true, "settleQuery": true, "*job.stop": true, "historyMode": true, "undoReady": true, "stopSequence": true, "cloneUndoPayload": true, "sameUndoGroup": true, "undoState": true, "resolveUndoReplay": true, "undoReplayGuard": true, "newUndoReplayExecution": true, "undoReplayTaskGuard": true, "prepareUndoMove": true, "persistUndoPublication": true, "applyUndoReplay": true, "prepareUndoHistoryPublication": true, "installUndoHistoryState": true, "sequenceStepHasEffects": true,
@@ -325,7 +325,7 @@ func repositoryReadType(t ast.Expr, contextParameter bool) bool {
 		if pkg.Name == "context" {
 			return contextParameter && v.Sel.Name == "Context"
 		}
-		return pkg.Name == "gitread" && slices.Contains([]string{"Repo", "HistoryIndex", "Query", "Commit", "Comparison", "BlameLine", "Ref", "Worktree", "HistoryFilter"}, v.Sel.Name) || pkg.Name == "graph" && v.Sel.Name == "Layout"
+		return pkg.Name == "gitread" && slices.Contains([]string{"Repo", "HistoryIndex", "Query", "Commit", "Comparison", "BlameLine", "Ref", "Worktree", "HistoryFilter", "HistoryTerm"}, v.Sel.Name) || pkg.Name == "graph" && v.Sel.Name == "Layout"
 	case *ast.StarExpr:
 		x, ok := v.X.(*ast.SelectorExpr)
 		if !ok {
@@ -744,7 +744,7 @@ func Scan(root string) (Report, error) {
 		}
 		if readDomain {
 			branchCache := rel == "internal/historyread/branch_cache.go"
-			allowed := map[string]bool{"context": true, "encoding/hex": true, "fmt": true, "slices": true, "strings": true, "xggit/internal/gitread": true, "xggit/internal/graph": true, "xggit/internal/repopath": true}
+			allowed := map[string]bool{"context": true, "encoding/hex": true, "fmt": true, "slices": true, "strconv": true, "strings": true, "xggit/internal/gitread": true, "xggit/internal/graph": true, "xggit/internal/repopath": true}
 			if branchCache {
 				allowed["sync"] = true
 			}

@@ -99,12 +99,12 @@ func (a *App) resolveSearchLocation(args uiCommandArgs) (*historyLocationIntent,
 	}
 	kind := commandSearchKind(args.Kind)
 	if kind == "" {
-		kind = p.queryKind
+		kind = p.draft.Kind()
 	}
 	if kind != "提交 ID / 引用" {
 		return nil, nil
 	}
-	text := p.queryText
+	text := p.draft.Text()
 	if args.Query != nil {
 		text = *args.Query
 	}

@@ -59,7 +59,7 @@ func TestTreeStatisticsFailureDoesNotBlockSourceBrowsing(t *testing.T) {
 
 func TestTreeStatisticsOnlyFileHistory(t *testing.T) {
 	a, p, wait := readingFixture(t)
-	p.kind, p.onlyFile, p.queryPath = "file", true, "README.md"
+	p.kind, p.onlyFile, p.query.Path = "file", true, "README.md"
 	result := wait(a.ExecuteUICommand(a.pageCommandRequest("detail.mode", `{"mode":"tree"}`)))
 	if result.Status != "completed" || len(p.files) != 1 {
 		t.Fatal("only-file tree changed scope", result, len(p.files))

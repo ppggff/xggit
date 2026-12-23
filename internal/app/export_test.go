@@ -84,7 +84,7 @@ func TestPreparedExportReplacesWholeFileAndCleansTemporaryFile(t *testing.T) {
 }
 func TestSelectedSearchResultsAndRestoreUseOnlyChosenRows(t *testing.T) {
 	p := newPage(&gitread.Repo{Path: "/repo"}, "", "search")
-	p.queryText = "needle"
+	p.draft = p.draft.WithText("needle")
 	p.sourceRev = strings.Repeat("a", 40)
 	p.matches = []gitread.Match{{Path: "a", Line: 1, Text: "needle"}, {Path: "a", Line: 3, Text: "needle again"}, {Path: "b", Line: 1, Text: "needle"}}
 	p.matchRow = 1
@@ -110,7 +110,7 @@ func TestSearchNextPreviousButtonsAndMultiSelection(t *testing.T) {
 	a := &App{prefs: defaults()}
 	p := newPage(&gitread.Repo{}, "", "search")
 	p.sourceRev = strings.Repeat("a", 40)
-	p.queryText = "hit"
+	p.draft = p.draft.WithText("hit")
 	p.matchRow = 0
 	p.matchSelected.Add(0)
 	p.matches = []gitread.Match{{Path: "a.go", Line: 1, Text: "hit"}, {Path: "a.go", Line: 2, Text: "hit"}}
@@ -208,7 +208,7 @@ func TestCancelSingleFileCommandKeepsReadingAndRejectsLateResult(t *testing.T) {
 	p.raw = []byte("kept content")
 	p.largeFile = true
 	p.fileSize = 16 << 20
-	p.queryText = "unsubmitted cancel draft"
+	p.draft = p.draft.WithText("unsubmitted cancel draft")
 	p.fileJob.busy = true
 	stale := p.fileJob.seq
 	canceled := false
@@ -224,7 +224,7 @@ func TestCancelSingleFileCommandKeepsReadingAndRejectsLateResult(t *testing.T) {
 	saved := pageSnapshot(p)
 	q := newPage(p.repo, "restore", "working")
 	applyPageInputs(q, saved)
-	if q.currentPath != p.currentPath || q.comparison != p.comparison || q.queryText != p.queryText {
+	if q.currentPath != p.currentPath || q.comparison != p.comparison || q.draft.Text() != p.draft.Text() {
 		t.Fatal("cancel lost restore identity", saved)
 	}
 	if result := a.ExecuteUICommand(a.pageCommandRequest("page.cancel", "{}")); result.Error == nil {

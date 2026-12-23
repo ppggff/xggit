@@ -341,7 +341,7 @@ func TestTabBoundaryFrozenV2Restart(t *testing.T) {
 			if p.id != expected.PageID || p.parkedReading().TopCommit != expected.TopCommit || p.parkedReading().Query.Text != expected.Query.Text ||
 				!reflect.DeepEqual(actualInputs, expectedInputs) || p.collaboration.Editing != expected.Collaboration.Editing ||
 				p.todoListValue() != expected.Collaboration.todoListValue() {
-				t.Fatalf("lost cold reading or draft on %s, got input %q, editing %q, list %+v", expected.PageID, p.queryText, p.collaboration.Editing, p.todoListValue())
+				t.Fatalf("lost cold reading or draft on %s, got input %q, editing %q, list %+v", expected.PageID, p.draft.Text(), p.collaboration.Editing, p.todoListValue())
 			}
 			if editing := p.collaboration.Editing; editing != "" {
 				draft := b.collaborationModel(s, p, false, nil).Draft
@@ -352,7 +352,7 @@ func TestTabBoundaryFrozenV2Restart(t *testing.T) {
 		}
 		for _, expected := range saved.WorkPages {
 			p := s.workPages[expected.Path]
-			if p == nil || p.parkedReading() == nil || p.id != expected.PageID || p.parkedReading().TopCommit != expected.TopCommit || p.queryText != expected.Inputs.Text {
+			if p == nil || p.parkedReading() == nil || p.id != expected.PageID || p.parkedReading().TopCommit != expected.TopCommit || p.draft.Text() != expected.Inputs.Text {
 				t.Fatalf("hidden worktree page lost: %s", expected.PageID)
 			}
 		}

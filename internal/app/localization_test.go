@@ -67,12 +67,12 @@ func TestLanguageSettingsPreserveNavigationAndPersist(t *testing.T) {
 		t.Fatal("draft changed live language")
 	}
 	s := a.current()
-	before := s.pages.At(0).queryKind
+	before := s.pages.At(0).draft.Kind()
 	a.applySettings()
 	a.save()
 	restored := &App{}
 	restored.load()
-	if restored.prefs.Language != "en" || s.pages.At(0).queryKind != before || !s.current().included["other"] {
+	if restored.prefs.Language != "en" || s.pages.At(0).draft.Kind() != before || !s.current().included["other"] {
 		t.Fatal("language lost or navigation changed")
 	}
 	if a.pageTitle(s.pages.At(0)) != "History" {

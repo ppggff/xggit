@@ -74,7 +74,7 @@ func restartCommandFixture(t *testing.T) (*App, *restartFixtureHost, *restartFix
 	})
 	a.settingsDraft = settingsDraftFor(a.prefs)
 	a.settingsDraft.GitExecutable = "unsubmitted restart draft"
-	p.queryText = "unsubmitted query"
+	p.draft = p.draft.WithText("unsubmitted query")
 	a.pathInput = "unsubmitted local path"
 	if err := a.checkpoint(true); err != nil {
 		t.Fatal(err)
@@ -260,7 +260,7 @@ func TestRestartClosingSaveFailureCancelsHandoffAndAllowsExplicitRetry(t *testin
 		t.Fatal(r.Status, r.Error)
 	}
 	late := host.callback
-	a.sessions.At(0).pages.At(0).queryText = "latest unsubmitted input"
+	a.sessions.At(0).pages.At(0).draft = a.sessions.At(0).pages.At(0).draft.WithText("latest unsubmitted input")
 	path := workspacePath()
 	if err := os.Chmod(path, 0500); err != nil {
 		t.Fatal(err)
@@ -270,7 +270,7 @@ func TestRestartClosingSaveFailureCancelsHandoffAndAllowsExplicitRetry(t *testin
 		t.Fatal("closing checkpoint failure ignored")
 	}
 	got := mustUICommandResult(t, a, r.RequestID)
-	if got.Status != "failed" || a.restartPending() || a.closing || service.calls != 0 || host.callback != nil || a.sessions.At(0).pages.At(0).queryText != "latest unsubmitted input" || len(presentationFacts(got, "app.restart.close.saved")) != 0 || len(presentationFacts(got, "app.restart.checkpoint.saved")) != 1 {
+	if got.Status != "failed" || a.restartPending() || a.closing || service.calls != 0 || host.callback != nil || a.sessions.At(0).pages.At(0).draft.Text() != "latest unsubmitted input" || len(presentationFacts(got, "app.restart.close.saved")) != 0 || len(presentationFacts(got, "app.restart.checkpoint.saved")) != 1 {
 		t.Fatal("close failure did not retain window and real prefix", got.Status, got.Error)
 	}
 	late()

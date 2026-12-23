@@ -204,11 +204,11 @@ func (a *App) consumeHistoryReport(frame historyFrame, bridge *historyCommandBri
 					return fmt.Errorf("原历史控件目标已变化")
 				}
 				request.Source = action.Source
-				if request.ID == "history.search" && meta.Kind != "ref" && meta.Kind != "code" && action.Key == meta.Search.Key && (frame.page.queryText == "" || frame.page.queryKind == "组合") {
+				if request.ID == "history.search" && meta.Kind != "ref" && meta.Kind != "code" && action.Key == meta.Search.Key && (frame.page.draft.Text() == "" || frame.page.draft.Kind() == "组合") {
 					return nil
 				}
 				if ownFilterDraft && request.ID == "history.filter.add" {
-					draft := frame.page.filterDraft
+					draft := frame.page.draft.Filter()
 					request.Arguments = commandArguments(uiCommandArgs{Repository: frame.ownerKey, Page: frame.page.id, Path: draft.Path, Since: draft.Since, Until: draft.Until})
 				}
 				result := a.ExecuteUICommand(request)

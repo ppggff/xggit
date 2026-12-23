@@ -9,6 +9,7 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+	"xggit/internal/gitread"
 )
 
 func referenceFixture(t *testing.T) (*App, *page, func(UICommandResult) UICommandResult, string, string) {
@@ -34,8 +35,7 @@ func TestReferenceScopeModesPreserveUnsubmittedInputsAndReadonly(t *testing.T) {
 	a, p, wait, main, topic := referenceFixture(t)
 	s := a.current()
 	applied := cloneUIQuery(p.query)
-	p.queryText, p.queryKind, p.searchRegexp = "unsubmitted scope draft", "作者", true
-	p.queryPath, p.since, p.until = "unsubmitted/path", "2031-01-01", "2032-01-01"
+	p.draft = p.draft.WithText("unsubmitted scope draft").WithKind("作者").WithRegexp(true).WithFilter(gitread.HistoryFilter{Path: "unsubmitted/path", Since: "2031-01-01", Until: "2032-01-01"})
 	draft := captureInputs(p)
 	baseline := viewerFingerprint(t, p.repo.Path)
 	r := runScope(t, a, wait, "only", topic, nil)
@@ -125,8 +125,7 @@ func TestReferenceScopePureRejectionStaleRemovalAndBoundedCopies(t *testing.T) {
 func TestReferenceScopeUndoRedoPreservesDraftAndSurvivesSave(t *testing.T) {
 	a, p, wait, _, topic := referenceFixture(t)
 	s := a.current()
-	p.queryText = "unsubmitted undo draft"
-	p.queryPath, p.since, p.searchRegexp = "draft/path", "2040-01-01", true
+	p.draft = p.draft.WithText("unsubmitted undo draft").WithRegexp(true).WithFilter(gitread.HistoryFilter{Path: "draft/path", Since: "2040-01-01"})
 	draft := captureInputs(p)
 	runScope(t, a, wait, "only", topic, nil)
 	cmd, reason := a.undoReady(s, false)
@@ -299,14 +298,14 @@ func TestReferenceScopeMixedConditionRemovalKeepsOneCommand(t *testing.T) {
 	readRun(t, a, wait, "history.filter.add", uiCommandArgs{Path: "README.md"})
 	count := len(a.commands.order)
 	r := readRun(t, a, wait, "history.condition.remove", uiCommandArgs{Target: "all"})
-	if r.CommandID != "history.condition.remove" || len(a.commands.order) != count+1 || r.Receipts[0].Effects[0].Kind != "history.scope.applied" || len(s.current().included)+len(s.current().hidden) != 0 || len(p.historyFilters) != 0 || p.query.Text != "" {
+	if r.CommandID != "history.condition.remove" || len(a.commands.order) != count+1 || r.Receipts[0].Effects[0].Kind != "history.scope.applied" || len(s.current().included)+len(s.current().hidden) != 0 || len(p.query.Filters) != 0 || p.query.Text != "" {
 		t.Fatal(r)
 	}
 	if s.undo.past[len(s.undo.past)-1].kind != "filter" {
 		t.Fatal("mixed condition undo lost its query ownership")
 	}
 	readRun(t, a, wait, "history.undo", uiCommandArgs{})
-	if !s.current().included[main] || len(p.historyFilters) != 1 || p.query.Text != "Second" {
+	if !s.current().included[main] || len(p.query.Filters) != 1 || p.query.Text != "Second" {
 		t.Fatal("mixed conditions not restored")
 	}
 }

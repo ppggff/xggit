@@ -48,11 +48,11 @@ func refreshHistoryLoadFixture(t *testing.T, a *App, p *page) {
 func TestHistoryLoadCommandContinuesIndexPreservesDraftAndRestores(t *testing.T) {
 	a, p, wait := historyLoadFixture(t)
 	index, selected, comparison := p.historyIndex, p.commit.OID, p.comparison
-	p.queryText, p.filterDraft = "unsubmitted load draft", gitread.HistoryFilter{Path: "draft/path"}
+	p.draft = p.draft.WithText("unsubmitted load draft").WithFilter(gitread.HistoryFilter{Path: "draft/path"})
 	p.folds["unused"] = false
 	beforeRepo := viewerFingerprint(t, p.repo.Path)
 	r := readRun(t, a, wait, "history.load", uiCommandArgs{Mode: "next"})
-	if p.historyIndex != index || len(p.commits) != 4 || p.commit.OID != selected || p.comparison != comparison || p.query.Text != "" || p.queryText != "unsubmitted load draft" || p.filterDraft.Path != "draft/path" {
+	if p.historyIndex != index || len(p.commits) != 4 || p.commit.OID != selected || p.comparison != comparison || p.query.Text != "" || p.draft.Text() != "unsubmitted load draft" || p.draft.Filter().Path != "draft/path" {
 		t.Fatal("continuation changed query/selection", r.Status)
 	}
 	facts := presentationFacts(r, "page.body.ready")
@@ -77,7 +77,7 @@ func TestHistoryLoadCommandContinuesIndexPreservesDraftAndRestores(t *testing.T)
 		t.Fatal("window aliases model/result")
 	}
 	fresh := restorePresentationPage(t, p)
-	if len(fresh.commits) != 7 || fresh.queryText != p.queryText || fresh.filterDraft != p.filterDraft || fresh.commit.OID != p.commit.OID || !reflect.DeepEqual(fresh.folds, p.folds) {
+	if len(fresh.commits) != 7 || fresh.draft.Text() != p.draft.Text() || fresh.draft.Filter() != p.draft.Filter() || fresh.commit.OID != p.commit.OID || !reflect.DeepEqual(fresh.folds, p.folds) {
 		t.Fatal("history window/drafts not restored")
 	}
 	if !reflect.DeepEqual(beforeRepo, viewerFingerprint(t, p.repo.Path)) {
@@ -280,16 +280,16 @@ func TestComparisonSwapCommandRestoresAndRejectsRootAndBusy(t *testing.T) {
 	a, p, wait := readingFixture(t)
 	old := p.comparison
 	file := p.currentPath
-	p.queryText = "unsubmitted swap draft"
+	p.draft = p.draft.WithText("unsubmitted swap draft")
 	r := readRun(t, a, wait, "comparison.swap", uiCommandArgs{})
-	if p.comparison.Old != old.New || p.comparison.New != old.Old || p.currentPath != file || p.queryText != "unsubmitted swap draft" || len(lifecycleFacts(r)) != 1 {
+	if p.comparison.Old != old.New || p.comparison.New != old.Old || p.currentPath != file || p.draft.Text() != "unsubmitted swap draft" || len(lifecycleFacts(r)) != 1 {
 		t.Fatal("swap", r.Status, p.comparison)
 	}
 	if !comparisonOptions(p).SwapAvailable {
 		t.Fatal("missing availability")
 	}
 	fresh := restorePresentationPage(t, p)
-	if fresh.comparison != p.comparison || fresh.currentPath != p.currentPath || fresh.queryText != p.queryText {
+	if fresh.comparison != p.comparison || fresh.currentPath != p.currentPath || fresh.draft.Text() != p.draft.Text() {
 		t.Fatal("swapped comparison did not restore")
 	}
 	front := newPage(p.repo, "foreground", "tag")

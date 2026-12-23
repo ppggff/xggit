@@ -54,7 +54,7 @@ func TestHistoryFoldCommandPreservesHiddenSelectionBodyAndRestores(t *testing.T)
 	a, p, merge, side, wait := historyGraphFixture(t)
 	readRun(t, a, wait, "history.select", uiCommandArgs{Mode: "replace", Commits: []string{side}, Cursor: side})
 	readRun(t, a, wait, "file.select", uiCommandArgs{Path: "side.txt"})
-	p.queryText, p.filterDraft.Path = "unsubmitted", "draft/path"
+	p.draft = p.draft.WithText("unsubmitted").WithFilter(gitread.HistoryFilter{Path: "draft/path"})
 	beforeRepo := viewerFingerprint(t, p.repo.Path)
 	detail, file, tree := p.detailJob.seq, p.fileJob.seq, p.treeJob.seq
 	body, selected := p.body, historySelectionToken(p)
@@ -88,7 +88,7 @@ func TestHistoryFoldCommandPreservesHiddenSelectionBodyAndRestores(t *testing.T)
 		t.Fatal("hidden selection missing from detached projection")
 	}
 	fresh := restorePresentationPage(t, p)
-	if fresh.row != -1 || historyGraphCursor(fresh) != side || fresh.commit.OID != side || fresh.currentPath != "side.txt" || !fresh.selected.Has(side) || fresh.queryText != "unsubmitted" || fresh.filterDraft.Path != "draft/path" || !fresh.folds[merge] {
+	if fresh.row != -1 || historyGraphCursor(fresh) != side || fresh.commit.OID != side || fresh.currentPath != "side.txt" || !fresh.selected.Has(side) || fresh.draft.Text() != "unsubmitted" || fresh.draft.Filter().Path != "draft/path" || !fresh.folds[merge] {
 		t.Fatal("fold/cursor/body/draft not restored", historyGraphState(fresh))
 	}
 	readRun(t, a, wait, "history.fold", uiCommandArgs{Mode: "expand", Target: merge})

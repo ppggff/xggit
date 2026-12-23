@@ -209,7 +209,7 @@ func TestResultsExportAllUsesImmutableIndexAndAppliedQuery(t *testing.T) {
 	}
 	original := cloneUIQuery(p.query)
 	p.commits = p.commits[:1]
-	p.queryText = "unsubmitted draft"
+	p.draft = p.draft.WithText("unsubmitted draft")
 	q := fileSelectionQueue(a)
 	path := filepath.Join(t.TempDir(), "history.json")
 	entered, release := make(chan struct{}), make(chan struct{})
@@ -234,7 +234,7 @@ func TestResultsExportAllUsesImmutableIndexAndAppliedQuery(t *testing.T) {
 	}
 	data, err := os.ReadFile(path)
 	json.Unmarshal(data, &out)
-	if err != nil || r.Status != "completed" || len(out.Commits) != 2 || !reflect.DeepEqual(out.Query, original) || p.queryText != "unsubmitted draft" {
+	if err != nil || r.Status != "completed" || len(out.Commits) != 2 || !reflect.DeepEqual(out.Query, original) || p.draft.Text() != "unsubmitted draft" {
 		t.Fatal("all export used loaded window/draft/new backend", r, out, err)
 	}
 	if r.Target.Export.Count != 2 || r.Target.Export.SelectionKey != "" {
@@ -246,7 +246,7 @@ func TestResultsExportSelectedFrozenSearchAndRestoreDraft(t *testing.T) {
 	p.kind = "search"
 	p.sourceRev = p.commit.OID
 	p.searchReading.text = "applied"
-	p.queryText = "unsubmitted"
+	p.draft = p.draft.WithText("unsubmitted")
 	p.searchReading.regexp = true
 	p.matches = []gitread.Match{{Path: "a.go", Line: 1, Text: "first"}, {Path: "b.go", Line: 2, Text: "selected\t你好"}}
 	p.matchSelected.Add(1)
@@ -260,7 +260,7 @@ func TestResultsExportSelectedFrozenSearchAndRestoreDraft(t *testing.T) {
 	}
 	p.matchSelected.Clear()
 	p.matches = nil
-	p.queryText = "later draft"
+	p.draft = p.draft.WithText("later draft")
 	r = waitExport(t, a, q, r)
 	data, err := os.ReadFile(path)
 	var out struct {

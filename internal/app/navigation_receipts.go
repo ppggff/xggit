@@ -127,11 +127,14 @@ func (a *App) consumeNavigationReceipt(e *uiCommandExecution, r commandKernelRec
 				if (body.Kind == "history" && (p.kind == "file" || p.kind == "revision")) || body.Kind == "blame" || body.Kind == "search" {
 					a.projectRecentPage(n, s, p)
 					if p.kind == "file" || p.kind == "blame" {
-						revision := p.sourceRev
+						revision, path := p.sourceRev, p.currentPath
 						if p.kind == "file" && len(p.query.Tips) > 0 {
 							revision = p.query.Tips[0]
 						}
-						a.installRecent(s, Bookmark{Kind: p.kind, Target: revision, Path: p.queryPath, Label: p.kind + " · " + p.queryPath})
+						if p.kind == "file" {
+							path = p.query.Path
+						}
+						a.installRecent(s, Bookmark{Kind: p.kind, Target: revision, Path: path, Label: p.kind + " · " + path})
 					}
 				}
 				if body.Kind == "history" && fixedFileRevision(p.commit.OID) {

@@ -223,7 +223,7 @@ func TestFileHistoryMissingBlobRetainsFileRow(t *testing.T) {
 	}
 	p.kind = "file"
 	p.onlyFile = true
-	p.queryPath = "README.md"
+	p.query.Path = "README.md"
 	p.follow = false
 	readRun(t, a, wait, "detail.mode", uiCommandArgs{Mode: "tree"})
 	if len(p.files) != 1 || p.currentPath != "README.md" || p.file.Mode != "100644" || !strings.Contains(p.message, "对象不可用") {

@@ -8,7 +8,7 @@ import (
 func TestScopeLabelsKeepNativeFilterValueAndIndependentDraft(t *testing.T) {
 	a, s, p, tt := keyboardFixture(t)
 	s.current().included = map[string]bool{"refs/heads/main": true}
-	p.queryText = "unsubmitted search"
+	p.draft = p.draft.WithText("unsubmitted search")
 	scope := referenceScopeValue(s.current().included, s.current().hidden)
 	draft := captureInputs(p)
 	settleKeyboard(tt)

@@ -26,8 +26,8 @@ func TestHistorySlashTypeChooserPreservesDraftAndUsesCommand(t *testing.T) {
 	tt.Type("作者")
 	tt.Key(0, ui.KeyEnter)
 	tt.Frame()
-	if p.queryKind != "作者" || p.queryText != "未提交草稿" || !reflect.DeepEqual(p.query, before) {
-		t.Fatal("type changed applied search or draft", p.queryKind, p.queryText, p.query)
+	if p.draft.Kind() != "作者" || p.draft.Text() != "未提交草稿" || !reflect.DeepEqual(p.query, before) {
+		t.Fatal("type changed applied search or draft", p.draft.Kind(), p.draft.Text(), p.query)
 	}
 	last := mustUICommandResult(t, a, a.commands.order[len(a.commands.order)-1])
 	if last.CommandID != "search.input" || last.Status != "completed" {
@@ -36,11 +36,11 @@ func TestHistorySlashTypeChooserPreservesDraftAndUsesCommand(t *testing.T) {
 	if err := tt.Click("恢复综合搜索"); err != nil {
 		t.Fatal(err)
 	}
-	if p.queryKind != "提交" || p.queryText != "未提交草稿" {
+	if p.draft.Kind() != "提交" || p.draft.Text() != "未提交草稿" {
 		t.Fatal("clear type lost draft")
 	}
 	fresh := restorePresentationPage(t, p)
-	if fresh.queryKind != p.queryKind || fresh.queryText != p.queryText {
+	if fresh.draft.Kind() != p.draft.Kind() || fresh.draft.Text() != p.draft.Text() {
 		t.Fatal("draft/type not restored")
 	}
 	// A slash at the start opens a transient chooser, without entering the draft.
@@ -53,7 +53,7 @@ func TestHistorySlashTypeChooserPreservesDraftAndUsesCommand(t *testing.T) {
 	if _, ok := tt.Find("筛选搜索类型"); !ok {
 		t.Fatal("slash did not open chooser")
 	}
-	if p.queryText != "" {
+	if p.draft.Text() != "" {
 		t.Fatal("slash leaked into draft")
 	}
 	tt.Key(0, ui.KeyEscape)
@@ -63,7 +63,7 @@ func TestHistorySlashTypeChooserPreservesDraftAndUsesCommand(t *testing.T) {
 	}
 	tt.Type("src")
 	tt.Type("/")
-	if p.queryText != "src/" {
-		t.Fatal("ordinary slash consumed", p.queryText)
+	if p.draft.Text() != "src/" {
+		t.Fatal("ordinary slash consumed", p.draft.Text())
 	}
 }

@@ -223,30 +223,23 @@ func (a *App) applyReferenceScope(v *readLifecycleIntent) error {
 	b := commandKernelTarget{Lifecycle: &before, Reference: scope.target, ReferenceScope: &scope.before}
 	z := commandKernelTarget{Lifecycle: &after, Reference: scope.target, ReferenceScope: &scope.after}
 	if !a.publishReadModel(a.commands.active, "history.scope.applied", b, z, func() {
-		for _, key := range scope.conditions {
-			removeHistoryCondition(s, p, key)
-		}
 		p.included, p.hidden = scope.included, scope.hidden
 		p.referenceMode = scope.mode
 	}) {
 		return nil
 	}
 	if changed {
-		if scope.onlyReferences {
-			a.historyReferenceScope(s, p)
-		} else {
-			// Removing mixed reference/text/path conditions retains the existing
-			// whole-filter action and Undo semantics.
-			a.history(s, p, false)
+		keys := scope.conditions
+		if v.args.Target == "all" {
+			keys = []string{"all"}
 		}
+		q := withoutHistoryConditions(p, p.conditionBase(), keys...)
+		q.Tips, q.Skip, q.Limit = s.tips(p), 0, a.historyBatchSize()
+		// Removing mixed reference/text/path conditions retains the existing
+		// whole-filter action and Undo semantics.
+		a.historyMode(s, p, false, !scope.onlyReferences && a.prefs.HistoryBatch == 0, q)
 	}
 	return nil
-}
-
-func (a *App) historyReferenceScope(s *session, p *page) {
-	q := cloneUIQuery(p.query)
-	q.Tips, q.Skip, q.Limit = s.tips(p), 0, a.historyBatchSize()
-	a.historyMode(s, p, false, false, q)
 }
 
 func referenceScopeFormField(mode, name string) bool {

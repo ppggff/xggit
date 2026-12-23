@@ -90,24 +90,20 @@ func TestRemoveAppliedConditionPreservesActionAndOtherScopes(t *testing.T) {
 	s.current().referenceMode = "selected"
 	p := s.current()
 	p.query = gitread.Query{Kind: "作者", Text: "Alice", Path: "src", Since: "2025-01-01"}
-	p.queryKind = "提交 ID / 引用"
-	p.queryText = "abc123"
-	p.queryPath = "src"
-	p.since = "2025-01-01"
+	p.draft = p.draft.WithKind("提交 ID / 引用").WithText("abc123")
 	conditions := historyConditions(s, p)
 	if len(conditions) != 5 {
 		t.Fatal(conditions)
 	}
-	removeHistoryCondition(s, p, "text")
-	if p.query.Text != "" || p.queryText != "abc123" || p.query.Path != "src" {
+	next := withoutHistoryConditions(p, p.query, "text")
+	if next.Text != "" || p.query.Text != "Alice" || p.draft.Text() != "abc123" || next.Path != "src" {
 		t.Fatal("cleared action or unrelated query")
 	}
-	removeHistoryCondition(s, p, "include:refs/heads/topic")
-	if len(s.current().included) != 0 || len(s.current().hidden) != 1 || s.current().sideFilter != "backup" {
+	if same := withoutHistoryConditions(p, next, "include:refs/heads/topic"); !reflect.DeepEqual(same, next) {
 		t.Fatal("cleared unrelated scope")
 	}
-	removeHistoryCondition(s, p, "path")
-	if p.queryPath != "" || p.query.Path != "" || p.since == "" {
+	next = withoutHistoryConditions(p, next, "path")
+	if next.Path != "" || next.Since == "" {
 		t.Fatal("path removal leaked")
 	}
 }

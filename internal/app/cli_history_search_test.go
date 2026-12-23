@@ -305,7 +305,7 @@ func TestCLIHistoryReplacementAndAccess(t *testing.T) {
 	a, p, wait, remote, _ := cliUIFixture(t)
 	readRun(t, a, wait, "history.filter.add", uiCommandArgs{Path: "other.txt"})
 	readRun(t, a, wait, "history.search", uiCommandArgs{Mode: "set", Query: uiText("/message First")})
-	if len(p.historyFilters) != 0 || len(p.query.Filters) != 0 || p.query.Path != "" || len(p.commits) != 1 || p.commits[0].Subject() != "First" {
+	if len(p.query.Filters) != 0 || p.query.Path != "" || len(p.commits) != 1 || p.commits[0].Subject() != "First" {
 		t.Fatal("inherited filters", p.query)
 	}
 	readRun(t, a, wait, "history.find", uiCommandArgs{Mode: "expression", Query: uiText("/author Reading")})

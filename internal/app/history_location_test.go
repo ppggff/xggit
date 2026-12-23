@@ -44,7 +44,7 @@ func TestHistoryLocationLoadedReferencesPreserveWindowAndVisitKind(t *testing.T)
 				p.more = true
 				p.historyStart = 17
 				p.query.Skip = 17
-				p.queryText = "unsent C"
+				p.draft = p.draft.WithText("unsent C")
 				r := runLocation(a, p, ref.Name)
 				if r.Status != "accepted" || r.Target.Reference != ref.Name || r.Target.ObjectIDs[0] != ref.OID || len(r.Receipts) != 2 || r.Receipts[0].Effects[0].Kind != "history.location.applied" {
 					t.Fatal(r)
@@ -54,7 +54,7 @@ func TestHistoryLocationLoadedReferencesPreserveWindowAndVisitKind(t *testing.T)
 					t.Fatal(state)
 				}
 				done := finishHistorySelection(t, a, q, r)
-				if done.Status != "completed" || len(done.Receipts) != 3 || !p.more || p.historyStart != 17 || p.query.Skip != 17 || p.queryText != "unsent C" {
+				if done.Status != "completed" || len(done.Receipts) != 3 || !p.more || p.historyStart != 17 || p.query.Skip != 17 || p.draft.Text() != "unsent C" {
 					t.Fatal(done)
 				}
 				if recent := a.prefs.NavigatorRecent[0]; recent.Kind != kind || recent.Target != ref.Name {
@@ -175,20 +175,20 @@ func TestHistoryLocationSidebarAndPaletteAreSingleExecutions(t *testing.T) {
 
 func TestHistoryLocationRefSearchKeepsAppliedQueryAndDraftContract(t *testing.T) {
 	a, p, q := locationFixture(t)
-	p.queryText = "old draft C"
+	p.draft = p.draft.WithText("old draft C")
 	applied := p.query
 	r := a.ExecuteUICommand(a.pageCommandRequest("history.search", `{"kind":"ref","query":"refs/heads/location"}`))
 	if r.Status != "accepted" || r.Receipts[0].Effects[0].Kind != "history.location.requested" || r.Receipts[0].Effects[0].Before.Reference != "old draft C" {
 		t.Fatal(r)
 	}
 	got := finishHistorySelection(t, a, q, r)
-	if got.Status != "completed" || p.queryKind != "提交 ID / 引用" || p.queryText != "refs/heads/location" || !reflect.DeepEqual(p.query, applied) {
+	if got.Status != "completed" || p.draft.Kind() != "提交 ID / 引用" || p.draft.Text() != "refs/heads/location" || !reflect.DeepEqual(p.query, applied) {
 		t.Fatal(got)
 	}
 	saved := capturePage(p)
 	restored := newPage(p.repo, "restored", "history")
 	applyPageInputs(restored, saved)
-	if restored.queryText != p.queryText || restored.queryKind != p.queryKind {
+	if restored.draft.Text() != p.draft.Text() || restored.draft.Kind() != p.draft.Kind() {
 		t.Fatal("input not restorable")
 	}
 }
@@ -262,7 +262,7 @@ func TestHistoryLocationOutsideFilterSupersessionAndRestore(t *testing.T) {
 		t.Fatal(canceled, latest)
 	}
 	// A snapshot installs the actual result and draft; no execution is saved.
-	p.queryText = "unsent C"
+	p.draft = p.draft.WithText("unsent C")
 	saved := capturePage(p)
 	b := &App{prefs: defaults()}
 	b.prefs.NavigatorRecent = slices.Clone(a.prefs.NavigatorRecent)
@@ -282,7 +282,7 @@ func TestHistoryLocationOutsideFilterSupersessionAndRestore(t *testing.T) {
 			t.Fatal("restore timed out")
 		}
 	}
-	if target.commit.OID != head || target.queryText != "unsent C" || len(b.commands.executions) != 0 || !reflect.DeepEqual(before, b.prefs.NavigatorRecent) {
+	if target.commit.OID != head || target.draft.Text() != "unsent C" || len(b.commands.executions) != 0 || !reflect.DeepEqual(before, b.prefs.NavigatorRecent) {
 		t.Fatal("restore replayed location")
 	}
 	owner.stop()

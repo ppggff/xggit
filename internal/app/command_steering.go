@@ -48,11 +48,6 @@ func (a *App) prepareCommandSteering(e *uiCommandExecution, kind string, owner *
 
 func (a *App) prepareCommandInvocation(e *uiCommandExecution, kind string, owner *session) {
 	e.operationKind = kind
-	if e.lifecycle != nil && e.lifecycle.origin != nil {
-		e.filterReferences = captureFilterReferences(e.lifecycle.origin)
-	} else if owner != nil {
-		e.filterReferences = captureFilterReferences(owner.current())
-	}
 	e.domainOwner = owner
 	terminal := e.kernel.onTerminal
 	e.kernel.onTerminal = func() {
@@ -60,7 +55,6 @@ func (a *App) prepareCommandInvocation(e *uiCommandExecution, kind string, owner
 			terminal()
 		}
 		e.operationKind = ""
-		e.filterReferences = nil
 		e.domainOwner = nil
 	}
 }

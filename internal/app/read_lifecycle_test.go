@@ -168,7 +168,7 @@ func TestReadLifecycleRefreshBackgroundAndRetiredTargets(t *testing.T) {
 		t.Run(mode, func(t *testing.T) {
 			a, p, _ := readingFixture(t)
 			s := a.current()
-			p.queryText, p.fileOptions = "unsubmitted query", p.fileOptions.WithFilter("unsubmitted filter")
+			p.fileOptions, p.draft = p.fileOptions.WithFilter("unsubmitted filter"), p.draft.WithText("unsubmitted query")
 			other := newPage(p.repo, "other", "tag")
 			s.pages.Append(other)
 			s.pages.SelectAt(1)
@@ -188,7 +188,7 @@ func TestReadLifecycleRefreshBackgroundAndRetiredTargets(t *testing.T) {
 			}
 			r = waitReadLifecycle(t, a, q, r)
 			if mode == "background" {
-				if r.Status != "completed" || s.current() != other || p.queryText != "unsubmitted query" || p.fileOptions.Filter() != "unsubmitted filter" || r.Receipts[0].Effects[0].Kind != "repository.refreshed" {
+				if r.Status != "completed" || s.current() != other || p.draft.Text() != "unsubmitted query" || p.fileOptions.Filter() != "unsubmitted filter" || r.Receipts[0].Effects[0].Kind != "repository.refreshed" {
 					t.Fatal(r)
 				}
 			} else if r.Status != "canceled" || p.repo != oldRepo || len(r.Receipts) != 0 {
@@ -214,9 +214,9 @@ func TestReadLifecycleRecentRebuildAndReuseFacts(t *testing.T) {
 			}
 			if kind == "search" {
 				applied := p.searchReading.text
-				p.queryText = "unsubmitted different search"
+				p.draft = p.draft.WithText("unsubmitted different search")
 				r = readRun(t, a, wait, "page.refresh", uiCommandArgs{})
-				if p.queryText != "unsubmitted different search" || p.searchReading.text != applied {
+				if p.draft.Text() != "unsubmitted different search" || p.searchReading.text != applied {
 					t.Fatal("refresh submitted a draft", r)
 				}
 			}

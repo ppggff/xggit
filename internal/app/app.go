@@ -490,7 +490,7 @@ func newPage(r *gitread.Repo, title, kind string) *page {
 		id: operation.Token(), commandInstance: historyCommandIdentity.Add(1), repo: r, title: title, kind: kind,
 		onlyFile: true, zoom: 1, matchRow: -1,
 		blame:          blamestate.New(),
-		pageQueryState: pageQueryState{queryKind: "提交"}, historyPageState: historyPageState{row: -1},
+		pageQueryState: pageQueryState{draft: historyread.NewDraft()}, historyPageState: historyPageState{row: -1},
 	}
 	if h := p.historyState(); h != nil {
 		h.included, h.hidden = map[string]bool{}, map[string]bool{}

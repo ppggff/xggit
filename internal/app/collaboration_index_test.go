@@ -48,7 +48,7 @@ func TestCollaborationTypedAnchorsIndexAndLocation(t *testing.T) {
 	if dest != p || !dest.collaboration.Open || dest.commit.OID != anchor.OID {
 		t.Fatal("source navigation failed")
 	}
-	if p.queryText != original.SearchText || p.currentPath != original.CurrentPath {
+	if p.draft.Text() != original.SearchText || p.currentPath != original.CurrentPath {
 		t.Fatal("source page changed")
 	}
 }

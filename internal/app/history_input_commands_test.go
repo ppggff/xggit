@@ -34,16 +34,16 @@ func TestHistoryInputPreparationOwnsTargetAndDoesNotPublish(t *testing.T) {
 func TestHistoryInputsActualFactsAreSeparateFromReadAndLaterDraft(t *testing.T) {
 	a, p, wait := readingFixture(t)
 	r := a.ExecuteUICommand(a.pageCommandRequest("history.search", `{"query":"First","kind":"message"}`))
-	if r.Status != "accepted" || p.queryText != "First" || p.query.Text != "Second" || len(presentationFacts(r, "history.inputs.applied")) != 1 || len(presentationFacts(r, "page.body.ready")) != 0 {
+	if r.Status != "accepted" || p.draft.Text() != "First" || p.query.Text != "Second" || len(presentationFacts(r, "history.inputs.applied")) != 1 || len(presentationFacts(r, "page.body.ready")) != 0 {
 		t.Fatal("input publication was confused with successful history", r.Status, r.Error)
 	}
 	fact := presentationFacts(r, "history.inputs.applied")[0]
 	if fact.After.HistoryInputs == nil || fact.After.Owner.PageID != p.id || fact.Before.HistoryInputs.Key == fact.After.HistoryInputs.Key {
 		t.Fatal("missing actual inputs/owner")
 	}
-	p.queryText = "later unsent draft"
+	p.draft = p.draft.WithText("later unsent draft")
 	got := wait(r)
-	if got.Status != "completed" || p.query.Text != "First" || p.queryText != "later unsent draft" || len(presentationFacts(got, "page.body.ready")) == 0 {
+	if got.Status != "completed" || p.query.Text != "First" || p.draft.Text() != "later unsent draft" || len(presentationFacts(got, "page.body.ready")) == 0 {
 		t.Fatal("read lost fixed intent or overwrote later input", got.Status, got.Error)
 	}
 	// Public targets/facts are detached scalar values.
@@ -63,7 +63,7 @@ func TestHistoryInputsFailureCancellationAndReplacementKeepActualPrefix(t *testi
 				a.prefs.GitExecutable = filepath.Join(t.TempDir(), "missing-git")
 			}
 			r := a.ExecuteUICommand(a.pageCommandRequest("history.filter.add", `{"path":"README.md"}`))
-			if r.Status != "accepted" || len(p.historyFilters) != 1 || len(presentationFacts(r, "history.inputs.applied")) != 1 {
+			if r.Status != "accepted" || len(p.requestedQuery.Query.Filters) != 1 || !reflect.DeepEqual(p.query, applied) || len(presentationFacts(r, "history.inputs.applied")) != 1 {
 				t.Fatal("missing accepted actual prefix", r.Status, r.Error)
 			}
 			var replacement *page
@@ -86,7 +86,7 @@ func TestHistoryInputsFailureCancellationAndReplacementKeepActualPrefix(t *testi
 			if got.Status != want || !reflect.DeepEqual(p.query, applied) || len(presentationFacts(got, "history.inputs.applied")) != 1 || len(presentationFacts(got, "page.body.ready")) != 0 {
 				t.Fatal("failed read claimed success or lost prefix", mode, got.Status, got.Error)
 			}
-			if replacement != nil && (len(replacement.commits) != 0 || len(replacement.historyFilters) != 0) {
+			if replacement != nil && (len(replacement.commits) != 0 || len(replacement.query.Filters) != 0) {
 				t.Fatal("late result changed replacement")
 			}
 			if a.commands.executions[r.RequestID].lifecycle.inputs != nil {
@@ -113,7 +113,7 @@ func TestHistoryInputSaveFailureKeepsOldDiskAndActualInput(t *testing.T) {
 	defer os.Chmod(workspace, 0700)
 	r := a.ExecuteUICommand(a.pageCommandRequest("history.search", `{"query":"First","kind":"message"}`))
 	after, err := os.ReadFile(path)
-	if r.Status != "failed" || r.Error == nil || r.Error.Code != "history_inputs_save_failed" || p.queryText != "First" || p.query.Text != "Second" || p.historyJob.busy || err != nil || !bytes.Equal(before, after) || len(presentationFacts(r, "history.inputs.applied")) != 1 {
+	if r.Status != "failed" || r.Error == nil || r.Error.Code != "history_inputs_save_failed" || p.draft.Text() != "First" || p.query.Text != "Second" || p.historyJob.busy || err != nil || !bytes.Equal(before, after) || len(presentationFacts(r, "history.inputs.applied")) != 1 {
 		t.Fatal("save failure lost actual input or ran read", r.Status, r.Error, err)
 	}
 	records := a.actions.Snapshot()

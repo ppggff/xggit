@@ -91,15 +91,8 @@ func (a *App) retryQuery(s *session, p *page) error {
 	if a.current() == s && s.current() == p {
 		s.locateJob.stop()
 	}
-	// The existing readers capture submitted inputs synchronously. Restore live
-	// drafts immediately; their asynchronous publication never submits those drafts.
-	live := captureInputs(p)
-	defer applyInputs(p, live)
-	p.queryText, p.queryKind, p.searchRegexp = f.Query.Text, f.Query.Kind, f.Query.Regexp
-	p.queryPath, p.since, p.until, p.follow = f.Query.Path, f.Query.Since, f.Query.Until, f.Query.Follow
-	p.historyFilters = append([]gitread.HistoryFilter(nil), f.Query.Filters...)
 	if f.Kind == "code" {
-		a.search(p)
+		a.searchText(p, f.Query.Text, f.Query.Regexp, true)
 	} else {
 		p.retryHistory = cloneQueryFailure(f)
 		p.recordSearch = true

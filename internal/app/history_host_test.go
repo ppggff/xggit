@@ -62,7 +62,7 @@ func TestHistoryNativeCheckboxPendingGestureCannotReplaceNewAppliedValue(t *test
 			s := a.current()
 			p.kind = "file"
 			p.query.Path = "README.md"
-			p.queryPath = "README.md"
+			p.query.Path = "README.md"
 			p.onlyFile = false
 			p.follow = false
 			tt := ui.NewTester(func(c *ui.Context) { a.historyView(c, s, p) }, 1100, 700)

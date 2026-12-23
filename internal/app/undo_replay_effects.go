@@ -30,7 +30,8 @@ func (a *App) undoBusinessTarget(s *session, c undoCommand) commandKernelTarget 
 		if p == nil {
 			return v
 		}
-		scope := pageReferenceScopeValue(p)
+		applied := p.historyBaseline(s)
+		scope := referenceScopeValue(applied.Included, applied.Hidden, applied.ReferenceMode)
 		v.ReferenceScope = &scope
 		v.Undo.StateKey = scope.Key
 	case "close-page":
@@ -38,7 +39,7 @@ func (a *App) undoBusinessTarget(s *session, c undoCommand) commandKernelTarget 
 		v.Undo.StateKey = preferenceKey(v.Workspace.PageOpen)
 	default:
 		if p := findUndoPage(s, c.pageID); p != nil {
-			v.Undo.StateKey = preferenceKey(currentFilter(s, p))
+			v.Undo.StateKey = preferenceKey(appliedFilter(s, p))
 		}
 	}
 	return v

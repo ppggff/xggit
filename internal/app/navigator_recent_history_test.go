@@ -47,8 +47,7 @@ func recentHistoryFixture(t *testing.T, a *App, kind string) navVisit {
 	}
 	init(p)
 	p.title = "提交信息 · stored query"
-	p.queryText = "unsubmitted closed draft"
-	p.filterDraft = gitread.HistoryFilter{Path: "../unsubmitted"}
+	p.draft = p.draft.WithText("unsubmitted closed draft").WithFilter(gitread.HistoryFilter{Path: "../unsubmitted"})
 	// A located/paged window is not part of the target.
 	p.query.Skip, p.query.Limit = 37, 1
 	s.pages.Append(p)
@@ -85,8 +84,8 @@ func TestRecentHistoryRebuildRealGit(t *testing.T) {
 					t.Fatal(got)
 				}
 				p := a.current().current()
-				if navPageLocator(p) != v.Target || !reflect.DeepEqual(canonicalPageQuery(p.query), *v.PageTarget.Query) || p.queryText != v.PageTarget.Query.Text || p.filterDraft != (gitread.HistoryFilter{}) || p.historyStart != 0 || p.title != v.Label {
-					t.Fatal("wrong applied query", p.query, p.queryText)
+				if navPageLocator(p) != v.Target || !reflect.DeepEqual(canonicalPageQuery(p.query), *v.PageTarget.Query) || p.draft.Text() != v.PageTarget.Query.Text || p.draft.Filter() != (gitread.HistoryFilter{}) || p.historyStart != 0 || p.title != v.Label {
+					t.Fatal("wrong applied query", p.query, p.draft.Text())
 				}
 				want := 1
 				switch kind {
@@ -107,9 +106,9 @@ func TestRecentHistoryRebuildRealGit(t *testing.T) {
 				if kind == "empty" && (p.row != -1 || p.commit.OID != "" || p.selected.Len() != 0) {
 					t.Fatal("empty query inherited selection")
 				}
-				p.queryText, p.fileOptions = "live draft", p.fileOptions.WithFilter("live filter")
+				p.fileOptions, p.draft = p.fileOptions.WithFilter("live filter"), p.draft.WithText("live draft")
 				again := readRun(t, a, wait, "navigation.recent.open", uiCommandArgs{Target: state.ID})
-				if len(again.Tasks) != 0 || a.current().current() != p || a.current().pages.Len() != 2 || p.queryText != "live draft" || p.fileOptions.Filter() != "live filter" {
+				if len(again.Tasks) != 0 || a.current().current() != p || a.current().pages.Len() != 2 || p.draft.Text() != "live draft" || p.fileOptions.Filter() != "live filter" {
 					t.Fatal("reuse reset reading")
 				}
 				if !reflect.DeepEqual(before, viewerFingerprint(t, origin.repo.Path)) {
@@ -278,12 +277,12 @@ func TestRecentHistoryFailedAndDraftQueriesDoNotReplaceAppliedTarget(t *testing.
 	if failed.Status != "failed" || navPageLocator(p) != v.Target || a.prefs.NavigatorRecent[0].Target != v.Target {
 		t.Fatal("failed predicate replaced applied target", failed)
 	}
-	p.queryText = "C draft not submitted"
+	p.draft = p.draft.WithText("C draft not submitted")
 	closePageForTest(t, a, a.current())
 	readRun(t, a, wait, "navigation.recent.open", uiCommandArgs{Target: recentPageID(v)})
 	q := a.current().current()
-	if q.queryText != "Second" || q.query.Regexp || len(q.commits) != 1 || q.failedQuery != nil {
-		t.Fatal("replayed failed query or draft", q.query, q.queryText)
+	if q.draft.Text() != "Second" || q.query.Regexp || len(q.commits) != 1 || q.failedQuery != nil {
+		t.Fatal("replayed failed query or draft", q.query, q.draft.Text())
 	}
 	readRun(t, a, wait, "history.search", uiCommandArgs{Query: uiText("Reading Fixture"), Kind: "author"})
 	if a.prefs.NavigatorRecent[0].Target != navPageLocator(q) || a.prefs.NavigatorRecent[0].Target == v.Target || a.prefs.NavigatorRecent[0].PageTarget.Query.Kind != "作者" {

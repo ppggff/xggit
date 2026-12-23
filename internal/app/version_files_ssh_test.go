@@ -74,7 +74,7 @@ func TestVersionFilesRealSSH(t *testing.T) {
 		}
 		readRun(t, a, wait, "navigation.files.activate", uiCommandArgs{Path: "README.md", Kind: kind})
 		page := s.current()
-		if navPageLocator(page) != r.Head || page.queryPath != "README.md" || kind == "history" && len(page.commits) == 0 || kind == "blame" && len(page.blame.Lines()) == 0 {
+		if navPageLocator(page) != r.Head || page.query.Path != "README.md" || kind == "history" && len(page.commits) == 0 || kind == "blame" && len(page.blame.Lines()) == 0 {
 			t.Fatal("wrong SSH open")
 		}
 		t.Log(kind, r.Head, a.versionFiles.CandidateCount())
@@ -189,7 +189,7 @@ func TestVersionFilesRealSSHCancelAndLateActivation(t *testing.T) {
 	}
 	mode("normal")
 	r := readRun(t, a, wait, "navigation.files.activate", uiCommandArgs{Path: "README.md"})
-	if s.current() == p || s.current().sourceRev != oid || s.current().queryPath != "README.md" || len(s.current().commits) == 0 || a.versionFiles.Open || len(presentationFacts(r, "page.rebuilt")) != 1 || len(presentationFacts(r, "version-files.activated")) != 1 {
+	if s.current() == p || s.current().sourceRev != oid || s.current().query.Path != "README.md" || len(s.current().commits) == 0 || a.versionFiles.Open || len(presentationFacts(r, "page.rebuilt")) != 1 || len(presentationFacts(r, "version-files.activated")) != 1 {
 		t.Fatal("explicit SSH retry lacks actual fixed-page success")
 	}
 	for _, pid := range append(loadPIDs, activationPIDs...) {

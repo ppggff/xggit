@@ -28,8 +28,7 @@ func TestSearchContextRejectsChangedFile(t *testing.T) {
 func TestHistoryDisplayHighlightUsesAppliedQuery(t *testing.T) {
 	p := newPage(nil, "", "history")
 	p.query = gitread.Query{Kind: "提交信息", Text: "a.b"}
-	p.queryText = "other"
-	p.searchRegexp = true
+	p.draft = p.draft.WithText("other").WithRegexp(true)
 	ranges := func(text, field string) [][]int {
 		if r := p.historyFieldMatcher(field); r != nil {
 			return r.FindAllStringIndex(text, -1)
@@ -111,7 +110,7 @@ func TestSearchResultAndContextBothRemainVisible(t *testing.T) {
 	a := &App{prefs: defaults()}
 	p := newPage(&gitread.Repo{}, "search", "search")
 	p.sourceRev = strings.Repeat("a", 40)
-	p.queryText = "target"
+	p.draft = p.draft.WithText("target")
 	p.matches = []gitread.Match{{Path: "a.go", Line: 2, Text: "target", Ranges: []gitread.MatchRange{{Start: 0, End: 6}}}}
 	p.matchRow = 0
 	p.searchReading = searchReading{row: 0, files: 1, text: "target", path: "a.go", lines: []string{"before", "target", "after"}, hits: map[int]gitread.Match{2: p.matches[0]}}

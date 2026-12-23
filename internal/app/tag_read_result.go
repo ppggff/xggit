@@ -30,7 +30,7 @@ func (a *App) prepareTagRead(p *page, e *uiCommandExecution) (*tagRead, error) {
 		return nil, fmt.Errorf("Tag读取缺少原固定对象页面")
 	}
 	p.captureTagComponentPose()
-	return &tagRead{owner: s, page: p, repo: p.repo, guard: a.historyOwnerGuard(s, p), execution: e, object: p.sourceRev, name: p.queryText}, nil
+	return &tagRead{owner: s, page: p, repo: p.repo, guard: a.historyOwnerGuard(s, p), execution: e, object: p.sourceRev, name: p.draft.Text()}, nil
 }
 func (a *App) loadTag(p *page, remember ...bool) {
 	e := a.commands.active
@@ -90,7 +90,7 @@ func (a *App) tagReadCurrent(plan *tagRead) bool {
 		return false
 	}
 	p := plan.page
-	return plan.guard.matches(a.liveOpenPageGuard(plan.owner, p)) && sameReadRepository(p.repo, plan.repo) && p.kind == "tag" && p.sourceRev == plan.object && p.queryText == plan.name && p.historyJob.seq == plan.generation && a.commands.active == plan.execution && a.commands.activeTask == plan.task && a.taskBinding == plan.resources.binding
+	return plan.guard.matches(a.liveOpenPageGuard(plan.owner, p)) && sameReadRepository(p.repo, plan.repo) && p.kind == "tag" && p.sourceRev == plan.object && p.draft.Text() == plan.name && p.historyJob.seq == plan.generation && a.commands.active == plan.execution && a.commands.activeTask == plan.task && a.taskBinding == plan.resources.binding
 }
 func discardTagRead(plan *tagRead) {
 	if plan != nil && plan.page != nil && plan.page.historyJob.seq == plan.generation {

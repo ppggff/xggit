@@ -63,7 +63,7 @@ func TestAppliedFilterBaselineAndDraftProtection(t *testing.T) {
 	initial := currentFilter(s, p)
 	applied := installedFilterState(initial.Query, initial)
 	p.appliedFilter = &applied
-	p.historyFilters = []gitread.HistoryFilter{{Path: "src"}}
+	p.query.Filters = []gitread.HistoryFilter{{Path: "src"}}
 	s.current().hidden = map[string]bool{"main": true}
 	requested := currentFilter(s, p)
 	before := *p.appliedFilter
@@ -77,13 +77,17 @@ func TestAppliedFilterBaselineAndDraftProtection(t *testing.T) {
 	if _, reason := a.undoReady(s, false); reason != "" {
 		t.Fatal(reason)
 	}
-	p.queryText = "unsubmitted"
-	if _, reason := a.undoReady(s, false); reason == "" {
-		t.Fatal("draft would be overwritten")
+	p.draft = p.draft.WithText("unsubmitted")
+	if _, reason := a.undoReady(s, false); reason != "" {
+		t.Fatal("unsubmitted text blocked undo", reason)
 	}
-	p.queryText = ""
+	p.query.Path = "elsewhere"
+	if _, reason := a.undoReady(s, false); reason == "" {
+		t.Fatal("changed conditions would be overwritten")
+	}
+	p.query.Path = ""
 	installFilter(s, p, initial)
-	if len(p.historyFilters) != 0 || len(s.current().hidden) != 0 {
+	if p.draft.Text() != "unsubmitted" || len(p.query.Filters) != 0 || len(s.current().hidden) != 0 {
 		t.Fatal("filter install failed")
 	}
 	// Snapshot must own its maps and filters.
@@ -125,29 +129,9 @@ func TestClosePageUndoDescriptorIsIndependent(t *testing.T) {
 	}
 }
 
-func TestFilterBaselineUsesIntentReferencesNotStalePage(t *testing.T) {
-	a, s, p := operationFixture(t)
-	initial := currentFilter(s, p)
-	p.appliedFilter = &initial
-	s.current().hidden = map[string]bool{"other-action": true}
-	execution := &uiCommandExecution{filterReferences: captureFilterReferences(s.current())}
-	s.current().hidden["this-action"] = true
-	baseline := filterBaseline(p, execution)
-	if !baseline.Hidden["other-action"] || baseline.Hidden["this-action"] {
-		t.Fatal(baseline)
-	}
-	a.actions.SetEnabled(false)
-	execution.filterReferences = captureFilterReferences(s.current())
-	delete(s.current().hidden, "other-action")
-	baseline = filterBaseline(p, execution)
-	if !baseline.Hidden["other-action"] {
-		t.Fatal("disabled recording lost invocation's detached baseline")
-	}
-
-}
 func TestUndoRefusesChangedRevisionScope(t *testing.T) {
 	a, s, p := operationFixture(t)
-	p.kind = "revision"
+	p.kind, p.referenceMode = "revision", ""
 	p.query.Tips = []string{"original"}
 	state := currentFilter(s, p)
 	s.pushUndo(undoCommand{kind: "filter", pageID: p.id, worktree: p.repo.Path, before: state, after: state})

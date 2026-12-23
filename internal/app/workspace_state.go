@@ -22,6 +22,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"xggit/internal/gitread"
+	"xggit/internal/historyread"
 	"xggit/internal/historyview"
 	"xggit/internal/sessionstate"
 	"xggit/internal/viewstate"
@@ -596,20 +597,24 @@ func (w *workspaceRuntime) stopCheckpoint() {
 		w.checkpointTimer = nil
 	}
 }
+
+// Path, Since, Until and Filters repeat the applied query so that older
+// versions can open the workspace. They are not inputs here.
 func captureInputs(p *page) *pageInputs {
-	return &pageInputs{EditingTerm: p.editingTerm, Find: p.historyFind, ComparisonFind: p.comparisonFind, FileFilter: p.fileOptions.Filter(), Text: p.queryText, Kind: p.queryKind, Path: p.queryPath, Since: p.since, Until: p.until, Regexp: p.searchRegexp, Follow: p.follow, Filters: slices.Clone(p.historyFilters), FilterDraft: p.filterDraft, FiltersOpen: p.filtersOpen, ConditionsHidden: p.conditionsHidden, CompareA: p.compareA, CompareB: p.compareB, SearchRecordsOpen: p.searchRecords.open, SearchRecordsFilter: p.searchRecords.filter}
+	d, path := p.draft, p.query.Path
+	if p.kind == "blame" {
+		path = p.currentPath
+	}
+	return &pageInputs{EditingTerm: d.Term(), Find: p.historyFind, ComparisonFind: p.comparisonFind, FileFilter: p.fileOptions.Filter(), Text: d.Text(), Kind: d.Kind(), Path: path, Since: p.query.Since, Until: p.query.Until, Regexp: d.Regexp(), Follow: p.follow, Filters: slices.Clone(p.query.Filters), FilterDraft: d.Filter(), FiltersOpen: p.filtersOpen, ConditionsHidden: p.conditionsHidden, CompareA: p.compareA, CompareB: p.compareB, SearchRecordsOpen: p.searchRecords.open, SearchRecordsFilter: p.searchRecords.filter}
 }
 func applyInputs(p *page, v *pageInputs) {
 	if v == nil {
 		return
 	}
-	p.editingTerm = v.EditingTerm
+	p.draft = historyread.RestoreDraft(v.Text, v.Kind, v.Regexp, v.EditingTerm, v.FilterDraft)
 	p.fileOptions = p.fileOptions.WithFilter(v.FileFilter)
 	p.historyFind, p.comparisonFind = v.Find, v.ComparisonFind
-	p.queryText, p.queryKind, p.queryPath, p.since, p.until = v.Text, v.Kind, v.Path, v.Since, v.Until
-	p.searchRegexp, p.follow = v.Regexp, v.Follow
-	p.historyFilters = slices.Clone(v.Filters)
-	p.filterDraft = v.FilterDraft
+	p.follow = v.Follow
 	p.filtersOpen = v.FiltersOpen
 	p.conditionsHidden = v.ConditionsHidden
 	p.compareA, p.compareB = v.CompareA, v.CompareB

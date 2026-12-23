@@ -64,13 +64,12 @@ func (a *App) selectedSearchTab(s *session, p *page) {
 	}
 	q := newPage(p.repo, "", "search")
 	q.sourceRev = p.sourceRev
-	q.queryText = p.searchReading.text
-	q.searchRegexp = p.searchReading.regexp
+	q.draft = q.draft.WithText(p.searchReading.text).WithRegexp(p.searchReading.regexp)
 	for i, m := range hits {
 		hits[i].Ranges = slices.Clone(m.Ranges)
 		q.searchSubset = append(q.searchSubset, searchread.Target{Path: m.Path, Line: m.Line})
 	}
-	q.resetSearchResults(hits, searchread.Index(hits), q.queryText, q.searchRegexp)
+	q.resetSearchResults(hits, searchread.Index(hits), p.searchReading.text, p.searchReading.regexp)
 	q.matchRow = 0
 	q.matchSelected.Add(0)
 	if !a.addPage(s, q) {

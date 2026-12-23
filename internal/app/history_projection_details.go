@@ -34,13 +34,13 @@ func (a *App) historyDetails(f *historyFrame, c *ui.Context, v *historyview.Valu
 			continue
 		}
 		click := f.control(condition.label, "search", "search.input", uiCommandArgs{Target: condition.key}, false, false)
-		v.Conditions = append(v.Conditions, historyview.Condition{IsPath: condition.key == "path", Key: click.Key, Label: condition.label, Accessible: condition.label, Tooltip: condition.label, Icon: "search", Remove: remove, Alternative: strings.HasPrefix(condition.key, "filter:"), Applied: condition.key == "text" && !v.LocateMode && !v.LocalSearch && p.query.Kind == p.queryKind && p.query.Text == v.Query.Value && p.query.Regexp == p.searchRegexp, Menu: menus})
+		v.Conditions = append(v.Conditions, historyview.Condition{IsPath: condition.key == "path", Key: click.Key, Label: condition.label, Accessible: condition.label, Tooltip: condition.label, Icon: "search", Remove: remove, Alternative: strings.HasPrefix(condition.key, "filter:"), Applied: condition.key == "text" && !v.LocateMode && !v.LocalSearch && p.query.Kind == p.draft.Kind() && p.query.Text == v.Query.Value && p.query.Regexp == p.draft.Regexp(), Menu: menus})
 	}
 	if len(v.Conditions) > 0 {
 		v.ClearConditions = f.control(f.tr("全部清除"), "", "history.filters.clear", uiCommandArgs{}, false, false)
 		v.ClearConditions.Tooltip = f.tr("清除全部过滤条件，保留历史范围")
 	}
-	for _, field := range []struct{ name, value, label string }{{"path", p.filterDraft.Path, "清除路径过滤"}, {"since", p.filterDraft.Since, "清除起始日期"}, {"until", p.filterDraft.Until, "清除结束日期"}, {"search-records", p.searchRecords.filter, "清除搜索记录过滤"}} {
+	for _, field := range []struct{ name, value, label string }{{"path", p.draft.Filter().Path, "清除路径过滤"}, {"since", p.draft.Filter().Since, "清除起始日期"}, {"until", p.draft.Filter().Until, "清除结束日期"}, {"search-records", p.searchRecords.filter, "清除搜索记录过滤"}} {
 		if field.value != "" {
 			v.ClearFields = append(v.ClearFields, historyview.NamedControl{Name: field.name, Control: f.control(f.tr(field.label), "close", "search.input", uiCommandArgs{Target: field.name, Query: uiText("")}, false, false)})
 		}

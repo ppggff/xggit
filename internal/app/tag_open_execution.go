@@ -70,7 +70,7 @@ func (a *App) tagReadGuard(v *tagOpenIntent, generation *uint64) commandKernelGu
 		return commandKernelGuard{}
 	}
 	p := v.destination
-	if p.kind != "tag" || p.sourceRev != v.object || p.queryText != v.name || p.repo.Location() != v.location {
+	if p.kind != "tag" || p.sourceRev != v.object || p.draft.Text() != v.name || p.repo.Location() != v.location {
 		return commandKernelGuard{}
 	}
 	g := a.liveHistoryGuard(&historySelectionIntent{owner: v.owner, page: p})
@@ -101,7 +101,7 @@ func (a *App) newTagExecution(result UICommandResult, v *tagOpenIntent) (*uiComm
 			return nil, err
 		}
 		v.destination = newPage(v.origin.repo, "Tag · "+refLabel(v.name), "tag")
-		v.destination.sourceRev, v.destination.queryText = v.object, v.name
+		v.destination.sourceRev, v.destination.draft = v.object, v.destination.draft.WithText(v.name)
 	}
 	v.pageGuard = a.historyOwnerGuard(v.owner, v.destination)
 	target := commandKernelTarget{Owner: v.originGuard.Owner, Reference: v.name, Revision: v.object, ObjectIDs: []string{v.object}, DestinationPageID: v.destination.id, Object: tagObjectValue(v.destination.tag)}
@@ -207,7 +207,7 @@ func tagUIState(p *page) *UITagState {
 	if p.kind != "tag" {
 		return nil
 	}
-	v := &UITagState{Name: p.queryText, Revision: p.sourceRev, Loaded: p.tag != nil, Object: tagObjectValue(p.tag)}
+	v := &UITagState{Name: p.draft.Text(), Revision: p.sourceRev, Loaded: p.tag != nil, Object: tagObjectValue(p.tag)}
 	if c := p.historyJob.command; p.historyJob.busy && c != nil && c.execution.tag != nil && c.execution.tag.destination == p && c.execution.kernel.running() {
 		v.RequestID = c.execution.result.RequestID
 	}

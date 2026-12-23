@@ -59,7 +59,7 @@ func (a *App) historyFrameTokenForMenu(s *session, p *page, menuToken string) st
 	if p.historyFind.Enabled && !p.hasComparisonTable() {
 		locate = p.historyLocate()
 	}
-	return preferenceKey([]any{a.historyScene(s, p), menuToken, historyProjectionToken(p), historySelectionToken(p), captureInputs(p), p.failedQuery, p.historyJob.seq, p.historyFilter().editable, p.editingTerm, p.termSelection.token(), locate.status, locate.failure, p.historyFindRevision, locate.generation, p.historyJob.busy, p.historyJob.err, a.exportJob.seq, a.exportJob.busy, a.prefs.HashLength, a.prefs.GraphLaneSpacing, a.prefs.Searches[recordKey(p.repo)], p.searchRecords, p.onlyFile, p.follow, p.historyReadingVersion, p.historyGraphReadingVersion, p.historyConditionReadingVersion, a.tabLayouts[p.kind].revision, p.comparison, p.comparisonOnly, p.comparisonHistoryObservation()})
+	return preferenceKey([]any{a.historyScene(s, p), menuToken, historyProjectionToken(p), historySelectionToken(p), captureInputs(p), p.failedQuery, p.historyJob.seq, p.historyFilter().editable, p.draft.Term(), p.termSelection.token(), locate.status, locate.failure, p.historyFindRevision, locate.generation, p.historyJob.busy, p.historyJob.err, a.exportJob.seq, a.exportJob.busy, a.prefs.HashLength, a.prefs.GraphLaneSpacing, a.prefs.Searches[recordKey(p.repo)], p.searchRecords, p.onlyFile, p.follow, p.historyReadingVersion, p.historyGraphReadingVersion, p.historyConditionReadingVersion, a.tabLayouts[p.kind].revision, p.comparison, p.comparisonOnly, p.comparisonHistoryObservation()})
 }
 func historyMenuValues(items []navigationview.MenuItem) []historyview.MenuItem {
 	out := make([]historyview.MenuItem, len(items))
@@ -184,11 +184,11 @@ func (a *App) projectHistory(c *ui.Context, s *session, p *page) historyFrame {
 		key := pageFocusKey(p, name)
 		return historyview.Field{Key: key, Lifetime: a.textLifetime(key), Value: value, Label: f.tr(label), Placeholder: f.tr(placeholder)}
 	}
-	v := historyview.Values{NoRowHover: a.prefs.noListHover("history"), NoRecordHover: a.prefs.noListHover("search-records"), ColumnsToken: a.historyColumnsState(p).Token, Scene: f.scene, Token: f.token, TargetKey: f.scene, Projection: projection, SelectionToken: selection, Kind: commandSearchKindID(p.queryKind), Regexp: p.searchRegexp, OnlyFile: p.onlyFile, Follow: p.follow, FileHistory: p.kind == "file", FiltersOpen: p.filtersOpen, ConditionsHidden: p.conditionsHidden, RecordsOpen: p.searchRecords.open, Shallow: p.repo.Shallow, ShowRegexp: p.queryKind != "提交 ID / 引用", Count: historyCount(p, c.Locale()), CountTooltip: historyCountDetail(p, c.Locale()), Scope: historySearchScope(s, p, c.Locale()), Lanes: p.graph.Lanes, GraphLaneSpacing: historyview.NormalizeGraphLaneSpacing(a.prefs.GraphLaneSpacing), HashWidth: float32(min(180, max(80, hashLength(a.prefs.HashLength)*7))), FocusField: p.conditionFocus, FocusSerial: p.historyFocusSerial, HoverAllowed: viewui.HoverAllowed(c)}
+	v := historyview.Values{NoRowHover: a.prefs.noListHover("history"), NoRecordHover: a.prefs.noListHover("search-records"), ColumnsToken: a.historyColumnsState(p).Token, Scene: f.scene, Token: f.token, TargetKey: f.scene, Projection: projection, SelectionToken: selection, Kind: commandSearchKindID(p.draft.Kind()), Regexp: p.draft.Regexp(), OnlyFile: p.onlyFile, Follow: p.follow, FileHistory: p.kind == "file", FiltersOpen: p.filtersOpen, ConditionsHidden: p.conditionsHidden, RecordsOpen: p.searchRecords.open, Shallow: p.repo.Shallow, ShowRegexp: p.draft.Kind() != "提交 ID / 引用", Count: historyCount(p, c.Locale()), CountTooltip: historyCountDetail(p, c.Locale()), Scope: historySearchScope(s, p, c.Locale()), Lanes: p.graph.Lanes, GraphLaneSpacing: historyview.NormalizeGraphLaneSpacing(a.prefs.GraphLaneSpacing), HashWidth: float32(min(180, max(80, hashLength(a.prefs.HashLength)*7))), FocusField: p.conditionFocus, FocusSerial: p.historyFocusSerial, HoverAllowed: viewui.HoverAllowed(c)}
 	if v.FocusField == "text" {
 		v.FocusField = "query"
 	}
-	v.Query = field("query", p.queryText, "历史搜索", "输入搜索内容，按 / 选择类型…")
+	v.Query = field("query", p.draft.Text(), "历史搜索", "输入搜索内容，按 / 选择类型…")
 	display := p.displayedHistory()
 	findState := *p.activeHistoryFind()
 	v.LocateMode, v.LocalSearch = findState.Enabled, display.mode != ""
@@ -199,16 +199,16 @@ func (a *App) projectHistory(c *ui.Context, s *session, p *page) historyFrame {
 		f.item(f.tr("过滤"), "history.find", uiCommandArgs{Mode: "filter"}, false, !v.LocateMode),
 		f.item(f.tr("定位"), "history.find", uiCommandArgs{Mode: "locate"}, false, v.LocateMode),
 	}
-	if p.queryKind == "提交 ID / 引用" {
+	if p.draft.Kind() == "提交 ID / 引用" {
 		v.Query.Placeholder = f.tr("提交 ID、分支或标签…")
 	}
-	if p.queryKind == "版本代码" {
+	if p.draft.Kind() == "版本代码" {
 		v.Query.Placeholder = f.tr("搜索版本代码…")
 		v.CodeRevision = a.short(codeSearchRevision(s, p))
 	}
-	v.Path = field("path", p.filterDraft.Path, "文件路径", "文件路径（可留空）")
-	v.Since = field("since", p.filterDraft.Since, "起始日期", "起始日期")
-	v.Until = field("until", p.filterDraft.Until, "结束日期", "结束日期")
+	v.Path = field("path", p.draft.Filter().Path, "文件路径", "文件路径（可留空）")
+	v.Since = field("since", p.draft.Filter().Since, "起始日期", "起始日期")
+	v.Until = field("until", p.draft.Filter().Until, "结束日期", "结束日期")
 	v.RecordFilter = field("search-records", p.searchRecords.filter, "筛选搜索记录", "筛选搜索记录…")
 	for _, kind := range []string{"提交", "提交信息", "作者", "提交者", "提交 ID", "分支或标签", "文件路径", "日期范围", "代码变更", "提交 ID / 引用", "版本代码"} {
 		if v.LocateMode && (kind == "提交 ID / 引用" || kind == "版本代码") {
@@ -227,13 +227,13 @@ func (a *App) projectHistory(c *ui.Context, s *session, p *page) historyFrame {
 	v.Reading = historyview.Reading{Rows: historyReadingRowsToken(p), Version: p.historyReadingVersion, ColumnsVersion: a.tabLayouts[p.kind].revision, GraphVersion: p.historyGraphReadingVersion, ConditionVersion: p.historyConditionReadingVersion, Position: p.historyPosition, Columns: historyColumnValues(a.tabLayouts[p.kind].Primary), GraphX: p.graphX, ConditionX: p.historyConditionX, ConditionY: p.historyConditionY, RevealSerial: p.historyRevealSerial, RevealIndex: p.historyRevealIndex, RevealAlign: uint8(p.historyRevealAlign)}
 	v.Search = f.control(f.tr("搜索"), "search", "history.search", uiCommandArgs{}, false, false)
 	clearID := "history.search"
-	if p.queryKind == "提交 ID / 引用" || p.queryKind == "版本代码" {
+	if p.draft.Kind() == "提交 ID / 引用" || p.draft.Kind() == "版本代码" {
 		clearID = "search.input"
 	}
 	v.ClearQuery = f.control(f.tr("清除历史搜索"), "close", clearID, uiCommandArgs{Query: uiText("")}, false, false)
-	v.RegexpControl = f.control(f.tr("正则表达式"), "regex", "search.input", uiCommandArgs{Regexp: uiBool(!p.searchRegexp)}, false, p.searchRegexp)
+	v.RegexpControl = f.control(f.tr("正则表达式"), "regex", "search.input", uiCommandArgs{Regexp: uiBool(!p.draft.Regexp())}, false, p.draft.Regexp())
 	v.Records = f.control(f.tr("搜索记录与收藏"), "clock", "layout.panel", uiCommandArgs{Panel: "search-records", Visible: uiBool(!p.searchRecords.open)}, false, false)
-	v.AddFilter = f.control(f.tr("添加筛选"), "", "history.filter.add", uiCommandArgs{Path: p.filterDraft.Path, Since: p.filterDraft.Since, Until: p.filterDraft.Until}, p.filterDraft == (gitread.HistoryFilter{}), false)
+	v.AddFilter = f.control(f.tr("添加筛选"), "", "history.filter.add", uiCommandArgs{Path: p.draft.Filter().Path, Since: p.draft.Filter().Since, Until: p.draft.Filter().Until}, p.draft.Filter() == (gitread.HistoryFilter{}), false)
 	v.CloseFilters = f.control(f.tr("关闭筛选条"), "close", "layout.panel", uiCommandArgs{Panel: "filters", Visible: uiBool(false)}, false, false)
 	v.OnlyFileControl = f.control(f.tr("详情仅看此文件"), "", "file.history.configure", uiCommandArgs{OnlyFile: uiBool(!p.onlyFile)}, false, p.onlyFile)
 	v.FollowControl = f.control(f.tr("追溯改名前的历史"), "", "file.history.configure", uiCommandArgs{Follow: uiBool(!p.follow)}, false, p.follow)

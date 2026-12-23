@@ -97,8 +97,8 @@ func TestDiscoveryShortCategoryLists(t *testing.T) {
 			h.Key(0, ui.KeyEnter)
 			settleKeyboard(h)
 			r := mustUICommandResult(t, b, b.commands.order[len(b.commands.order)-1])
-			if r.CommandID != "search.input" || r.Status != "completed" || p.queryKind != tc.kind || p.queryText != tc.query {
-				t.Fatal("history choice", r.CommandID, r.Status, p.queryKind, p.queryText)
+			if r.CommandID != "search.input" || r.Status != "completed" || p.draft.Kind() != tc.kind || p.draft.Text() != tc.query {
+				t.Fatal("history choice", r.CommandID, r.Status, p.draft.Kind(), p.draft.Text())
 			}
 		})
 	}
@@ -153,7 +153,7 @@ func TestDiscoveryConditionPanelPreservesFilters(t *testing.T) {
 	a := sidebarFixture(t)
 	s := a.current()
 	p := s.current()
-	p.filterDraft.Path = "unsent"
+	p.draft = p.draft.WithFilter(gitread.HistoryFilter{Path: "unsent"})
 	p.query.Path, p.query.Since = "src", "2026-01-01"
 	tt := ui.NewTester(func(c *ui.Context) { a.historyView(c, s, p) }, 500, 322)
 	settleKeyboard(tt)
@@ -167,7 +167,7 @@ func TestDiscoveryConditionPanelPreservesFilters(t *testing.T) {
 		}
 		settleKeyboard(tt)
 		hide := label == "收起已应用条件"
-		if p.conditionsHidden != hide || tt.HasText("当前筛选条件") == hide || p.filterDraft.Path != "unsent" || len(p.included) != 1 || len(p.hidden) != 1 {
+		if p.conditionsHidden != hide || tt.HasText("当前筛选条件") == hide || p.draft.Filter().Path != "unsent" || len(p.included) != 1 || len(p.hidden) != 1 {
 			t.Fatal(label, a.error, tt.Texts())
 		}
 		r := mustUICommandResult(t, a, a.commands.order[len(a.commands.order)-1])
@@ -178,7 +178,7 @@ func TestDiscoveryConditionPanelPreservesFilters(t *testing.T) {
 		state := decodeAppPageInputs(encodeAppPageInputs(*captureInputs(p)))
 		count := len(a.commands.order)
 		applyInputs(restored, &state)
-		if restored.conditionsHidden != hide || restored.filterDraft.Path != "unsent" || len(a.commands.order) != count {
+		if restored.conditionsHidden != hide || restored.draft.Filter().Path != "unsent" || len(a.commands.order) != count {
 			t.Fatal("condition visibility not restored")
 		}
 	}

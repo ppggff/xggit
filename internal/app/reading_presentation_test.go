@@ -73,13 +73,13 @@ func TestReadingPresentationPagePanelsInputsAndExplicitOwner(t *testing.T) {
 	readRun(t, a, wait, "layout.panel", uiCommandArgs{Panel: "filters", Visible: uiBool(true)})
 	readRun(t, a, wait, "layout.panel", uiCommandArgs{Panel: "conditions", Visible: uiBool(false)})
 	readRun(t, a, wait, "layout.panel", uiCommandArgs{Panel: "commit-info", Visible: uiBool(true)})
-	if !p.infoOpen || !p.filtersOpen || p.filterDraft.Path != "draft/path" || !reflect.DeepEqual(p.query, applied) || p.historyJob.busy {
+	if !p.infoOpen || !p.filtersOpen || p.draft.Filter().Path != "draft/path" || !reflect.DeepEqual(p.query, applied) || p.historyJob.busy {
 		t.Fatal("light controls executed a query")
 	}
 	saved := capturePage(p)
 	fresh := newPage(p.repo, p.title, p.kind)
 	applyPageInputs(fresh, saved)
-	if !fresh.infoOpen || !fresh.filtersOpen || !fresh.conditionsHidden || fresh.queryText != "unsubmitted" || fresh.filterDraft.Path != "draft/path" || !fresh.searchRegexp {
+	if !fresh.infoOpen || !fresh.filtersOpen || !fresh.conditionsHidden || fresh.draft.Text() != "unsubmitted" || fresh.draft.Filter().Path != "draft/path" || !fresh.draft.Regexp() {
 		t.Fatal("page controls not restored")
 	}
 	other := newPage(p.repo, "foreground", "tag")
@@ -161,9 +161,9 @@ func TestReadingPresentationImageAndMarkdownRestoreActualState(t *testing.T) {
 	readRun(t, a, wait, "file.select", uiCommandArgs{Path: "README.md"})
 	readRun(t, a, wait, "file.view", uiCommandArgs{Mode: "preview"})
 	readRun(t, a, wait, "markdown.toc", uiCommandArgs{Visible: uiBool(true), Query: uiText("Last")})
-	p.queryText = "unsubmitted preview draft"
+	p.draft = p.draft.WithText("unsubmitted preview draft")
 	fresh = restorePresentationPage(t, p)
-	if fresh.preview != 2 || fresh.toc == nil || !fresh.toc.open || fresh.toc.filter != "Last" || fresh.queryText != p.queryText {
+	if fresh.preview != 2 || fresh.toc == nil || !fresh.toc.open || fresh.toc.filter != "Last" || fresh.draft.Text() != p.draft.Text() {
 		t.Fatal("Markdown restore")
 	}
 	target := strconv.Itoa(p.toc.headings[1].start)
@@ -188,20 +188,19 @@ func TestFileHistoryReadingOptionsKeepAppliedQueryAndDrafts(t *testing.T) {
 	a, source, wait := readingFixture(t)
 	readRun(t, a, wait, "file.history", uiCommandArgs{Path: "README.md", Revision: source.comparison.New})
 	p := a.current().current()
-	p.queryText = "unsubmitted history"
-	p.filterDraft = gitread.HistoryFilter{Path: "unsubmitted/path"}
+	p.draft = p.draft.WithText("unsubmitted history").WithFilter(gitread.HistoryFilter{Path: "unsubmitted/path"})
 	oldQuery := cloneUIQuery(p.query)
 	r := readRun(t, a, wait, "file.history.configure", uiCommandArgs{OnlyFile: uiBool(false)})
-	if p.onlyFile || p.queryText != "unsubmitted history" || p.filterDraft.Path != "unsubmitted/path" || !reflect.DeepEqual(oldQuery, p.query) || len(presentationFacts(r, "reading.options.applied")) != 1 {
+	if p.onlyFile || p.draft.Text() != "unsubmitted history" || p.draft.Filter().Path != "unsubmitted/path" || !reflect.DeepEqual(oldQuery, p.query) || len(presentationFacts(r, "reading.options.applied")) != 1 {
 		t.Fatal("only-file changed query/drafts")
 	}
 	follow := !p.follow
 	r = readRun(t, a, wait, "file.history.configure", uiCommandArgs{Follow: uiBool(follow)})
-	if p.follow != follow || p.query.Follow != follow || p.query.Text != oldQuery.Text || p.queryText != "unsubmitted history" || p.filterDraft.Path != "unsubmitted/path" {
+	if p.follow != follow || p.query.Follow != follow || p.query.Text != oldQuery.Text || p.draft.Text() != "unsubmitted history" || p.draft.Filter().Path != "unsubmitted/path" {
 		t.Fatal("follow submitted draft", p.query)
 	}
 	fresh := restorePresentationPage(t, p)
-	if fresh.onlyFile || fresh.follow != follow || fresh.queryText != p.queryText {
+	if fresh.onlyFile || fresh.follow != follow || fresh.draft.Text() != p.draft.Text() {
 		t.Fatal("file options restore")
 	}
 	q := fileSelectionQueue(a)
@@ -296,7 +295,7 @@ func TestReadingPresentationClearReferenceCancelsOnlyItsOwnPendingLocate(t *test
 				source = newPage(p.repo, "background", "revision")
 				source.query.Tips = []string{p.repo.Head}
 				s.pages.Append(source)
-				p.queryKind, p.queryText = "提交 ID / 引用", "local draft"
+				p.draft = p.draft.WithKind("提交 ID / 引用").WithText("local draft")
 			}
 			q := fileSelectionQueue(a)
 			req := a.pageCommandRequest("history.search", `{"kind":"ref","query":"HEAD~1"}`)
@@ -308,7 +307,7 @@ func TestReadingPresentationClearReferenceCancelsOnlyItsOwnPendingLocate(t *test
 				t.Fatal("fixture not pending", opening.Status, opening.Error)
 			}
 			cleared := a.ExecuteUICommand(a.pageCommandRequest("search.input", string(commandArguments(uiCommandArgs{Page: p.id, Query: uiText("")}))))
-			if cleared.Status != "completed" || p.queryText != "" {
+			if cleared.Status != "completed" || p.draft.Text() != "" {
 				t.Fatal("clear", cleared.Status, cleared.Error)
 			}
 			old, _ := a.UICommandResult(opening.RequestID)
@@ -319,7 +318,7 @@ func TestReadingPresentationClearReferenceCancelsOnlyItsOwnPendingLocate(t *test
 				s.locateJob.stop()
 			}
 			fileSelectionApply(t, q)
-			if s.current() != p || p.queryText != "" {
+			if s.current() != p || p.draft.Text() != "" {
 				t.Fatal("late reference stole focus")
 			}
 		})

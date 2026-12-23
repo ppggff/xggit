@@ -2223,7 +2223,7 @@ func TestUIValueComponentsCannotAcquireBusinessAuthority(t *testing.T) {
 
 func TestBusinessTextPointersCannotReturnThroughAdapters(t *testing.T) {
 	for _, source := range []string{
-		`func helper(c *u.Context){u.TextInput(c,&p.queryText)}`,
+		`func helper(c *u.Context){u.TextInput(c,&p.titleDraft)}`,
 		`var input = u.TextInput`,
 		`func helper(){f:=a.inputKeys;_ = f}`,
 		`func(a *App) textEdit(c *u.Context,key string,value *string){}`,

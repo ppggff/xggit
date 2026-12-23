@@ -166,7 +166,7 @@ func TestKeyboardSidebarCursorIdentityAndCommands(t *testing.T) {
 }
 func TestKeyboardPendingFocusAndInputRestoreWithoutReplay(t *testing.T) {
 	a, _, p, tt := keyboardFixture(t)
-	p.queryText = "keep draft"
+	p.draft = p.draft.WithText("keep draft")
 	previousFocus := a.resume.focus
 	themeRun(t, a, "ui.focus", uiCommandArgs{Target: "history-search"})
 	data, err := a.workspaceSnapshot()
@@ -192,7 +192,7 @@ func TestKeyboardPendingFocusAndInputRestoreWithoutReplay(t *testing.T) {
 	a.resume.restoreFocus = saved.Focus
 	a.resume.restoreInputs = saved.Inputs
 	settleKeyboard(tt)
-	if !tt.Focused("历史搜索") || p.queryText != "draft2" || p.query.Text != "" || p.historyJob.busy {
+	if !tt.Focused("历史搜索") || p.draft.Text() != "draft2" || p.query.Text != "" || p.historyJob.busy {
 		t.Fatal("restoration submitted query")
 	}
 	state := a.UIState()

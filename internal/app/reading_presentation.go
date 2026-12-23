@@ -603,12 +603,11 @@ func (a *App) searchInputPlan(p *page, args uiCommandArgs) (before, after comman
 			return
 		}
 		term := terms[i]
-		before = textPresentation("search-input", "text", p.queryText)
+		before = textPresentation("search-input", "text", p.draft.Text())
 		after = textPresentation("search-input", "text", term.Text)
 		after.Serial = p.historyFocusSerial + 1
 		swap = func() {
-			p.queryText, p.queryKind, p.searchRegexp = term.Text, term.Kind, term.Regexp
-			p.editingTerm = target
+			p.draft = p.draft.EditTerm(target, term)
 			p.conditionFocus = "text"
 			p.historyFocusSerial++
 		}
@@ -630,13 +629,13 @@ func (a *App) searchInputPlan(p *page, args uiCommandArgs) (before, after comman
 		return
 	}
 	if field == "text" && args.Query != nil || args.Kind != "" || args.Regexp != nil {
-		before = textPresentation("search-input", "text", p.queryText)
-		before.Value = commandSearchKindID(p.queryKind)
-		before.Regexp = p.searchRegexp
+		before = textPresentation("search-input", "text", p.draft.Text())
+		before.Value = commandSearchKindID(p.draft.Kind())
+		before.Regexp = p.draft.Regexp()
 		after = before
-		text := p.queryText
-		kind := p.queryKind
-		regexp := p.searchRegexp
+		text := p.draft.Text()
+		kind := p.draft.Kind()
+		regexp := p.draft.Regexp()
 		if kind == gitread.ExpressionKind {
 			text, kind, regexp = "", "提交", false
 			after = textPresentation("search-input", "text", "")
@@ -660,9 +659,9 @@ func (a *App) searchInputPlan(p *page, args uiCommandArgs) (before, after comman
 			after.Regexp = regexp
 		}
 		swap = func() {
-			p.queryText, p.queryKind, p.searchRegexp = text, kind, regexp
+			p.draft = p.draft.WithText(text).WithKind(kind).WithRegexp(regexp)
 			if args.Query != nil && text == "" {
-				p.editingTerm = ""
+				p.draft = p.draft.StopTermEdit()
 			}
 		}
 		return
@@ -686,11 +685,11 @@ func (a *App) searchInputPlan(p *page, args uiCommandArgs) (before, after comman
 		old := ""
 		switch field {
 		case "path":
-			old = p.filterDraft.Path
+			old = p.draft.Filter().Path
 		case "since":
-			old = p.filterDraft.Since
+			old = p.draft.Filter().Since
 		case "until":
-			old = p.filterDraft.Until
+			old = p.draft.Filter().Until
 		default:
 			err = fmt.Errorf("未知筛选输入字段")
 			return
@@ -698,20 +697,22 @@ func (a *App) searchInputPlan(p *page, args uiCommandArgs) (before, after comman
 		before = textPresentation("filter-input", field, old)
 		after = textPresentation("filter-input", field, *args.Query)
 		swap = func() {
+			filter := p.draft.Filter()
 			switch field {
 			case "path":
-				p.filterDraft.Path = *args.Query
+				filter.Path = *args.Query
 			case "since":
-				p.filterDraft.Since = *args.Query
+				filter.Since = *args.Query
 			case "until":
-				p.filterDraft.Until = *args.Query
+				filter.Until = *args.Query
 			}
+			p.draft = p.draft.WithFilter(filter)
 		}
 		return
 	}
 	// Condition chips open/focus their existing applied value, without executing
 	// a query or submitting the unrelated search/path/date input drafts.
-	draft := p.filterDraft
+	draft := p.draft.Filter()
 	focus := field
 	if field != "text" && field != "path" && field != "since" && field != "until" {
 		found := false
@@ -741,7 +742,7 @@ func (a *App) searchInputPlan(p *page, args uiCommandArgs) (before, after comman
 	}
 	after.Target = 1
 	swap = func() {
-		p.filterDraft = draft
+		p.draft = p.draft.WithFilter(draft)
 		p.conditionFocus = focus
 		if focus != "" {
 			p.historyFocusSerial++
@@ -769,7 +770,7 @@ func (a *App) applyReadingPresentation(e *uiCommandExecution, v *readLifecycleIn
 	}
 	// Clearing a reference draft also revokes the pending locate it initiated.
 	// Other pages may own the repository's newer locate and remain untouched.
-	if v.id == "search.input" && v.origin != nil && v.origin.queryKind == "提交 ID / 引用" && v.args.Query != nil && *v.args.Query == "" && (v.args.Target == "" || v.args.Target == "text") {
+	if v.id == "search.input" && v.origin != nil && v.origin.draft.Kind() == "提交 ID / 引用" && v.args.Query != nil && *v.args.Query == "" && (v.args.Target == "" || v.args.Target == "text") {
 		for _, old := range a.commands.executions {
 			if old.locate != nil && old.kernel.running() && old.locate.source == v.origin {
 				a.cancelLocationExecution(old, "superseded", "Reference input cleared")

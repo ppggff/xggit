@@ -51,7 +51,7 @@ func TestRepositorySnapshotReadDoesNotBorrowCommandAndDetachesSavedState(t *test
 	for a.openJob.busy || a.current() != nil && a.current().moduleJob.busy {
 		fileSelectionApply(t, queue)
 	}
-	if a.current() == nil || a.current().current().id != p.id || a.current().current().queryText != want || len(a.commands.order) != count || a.commands.active != e || a.taskBinding != foreign || len(e.snapshot().Tasks) != 1 {
+	if a.current() == nil || a.current().current().id != p.id || a.current().current().draft.Text() != want || len(a.commands.order) != count || a.commands.active != e || a.taskBinding != foreign || len(e.snapshot().Tasks) != 1 {
 		t.Fatal("snapshot read lost saved values or borrowed root")
 	}
 	a.current().stop()
@@ -114,25 +114,25 @@ func TestRepositorySnapshotReadRejectsForeignPayloadAndReusesLiveReading(t *test
 		}
 	}
 	queue := fileSelectionQueue(a)
-	p.queryText = "live unsubmitted input"
+	p.draft = p.draft.WithText("live unsubmitted input")
 	a.readRepositorySnapshot(p.repo.Location())
 	for a.openJob.busy || s.moduleJob.busy {
 		fileSelectionApply(t, queue)
 	}
-	if a.current() != s || a.sessions.Len() != 1 || s.current() != p || p.queryText != "live unsubmitted input" {
+	if a.current() != s || a.sessions.Len() != 1 || s.current() != p || p.draft.Text() != "live unsubmitted input" {
 		t.Fatal("initial-path alias replaced existing live reading")
 	}
 }
 
 func TestReadPublicationAndRepositoryOpenRequireOriginalContract(t *testing.T) {
 	a, p, _ := readingFixture(t)
-	before := p.queryText
+	before := p.draft.Text()
 	count := len(a.commands.order)
 	e := testUICommandExecution(t, "wrong-family")
 	for _, original := range []*uiCommandExecution{nil, e} {
 		a.commands.active = original
 		applied := false
-		if a.publishReadModel(original, "history.inputs.applied", commandKernelTarget{}, commandKernelTarget{}, func() { applied = true; p.queryText = "bad" }) || applied || p.queryText != before {
+		if a.publishReadModel(original, "history.inputs.applied", commandKernelTarget{}, commandKernelTarget{}, func() { applied = true; p.draft = p.draft.WithText("bad") }) || applied || p.draft.Text() != before {
 			t.Fatal("missing read contract applied business state")
 		}
 		a.openConfigured(original, p.repo.Location(), nil)
@@ -141,7 +141,7 @@ func TestReadPublicationAndRepositoryOpenRequireOriginalContract(t *testing.T) {
 		}
 	}
 	a.commands.active = nil
-	if before != p.queryText {
+	if before != p.draft.Text() {
 		t.Fatal("state changed")
 	}
 }
@@ -149,7 +149,7 @@ func TestReadPublicationAndRepositoryOpenRequireOriginalContract(t *testing.T) {
 func TestRepositorySnapshotReadInitialPathRestoresClosedCatalogReading(t *testing.T) {
 	a, p, ref, _ := catalogActivationFixture(t)
 	s := a.current()
-	p.queryText = "unsubmitted initial-path input"
+	p.draft = p.draft.WithText("unsubmitted initial-path input")
 	other := newPage(p.repo, "Blame", "blame")
 	other.currentPath, other.sourceRev = p.currentPath, p.commit.OID
 	other.blame.Select(19)
@@ -184,7 +184,7 @@ func TestRepositorySnapshotReadSamePathDoesNotTurnCurrentSpecialPageIntoHistory(
 			a, p, _ := readingFixture(t)
 			s := a.current()
 			q := newPage(p.repo, kind, kind)
-			q.queryText = "special page raw input"
+			q.draft = q.draft.WithText("special page raw input")
 			q.currentPath, q.sourceRev = p.currentPath, p.commit.OID
 			s.pages.Append(q)
 			s.pages.SelectAt(1)
@@ -193,7 +193,7 @@ func TestRepositorySnapshotReadSamePathDoesNotTurnCurrentSpecialPageIntoHistory(
 			for a.openJob.busy || s.moduleJob.busy {
 				fileSelectionApply(t, queue)
 			}
-			if s.current() != q || q.kind != kind || q.queryText != "special page raw input" || q.commits != nil || q.historyJob.seq != 0 || q.historyJob.busy {
+			if s.current() != q || q.kind != kind || q.draft.Text() != "special page raw input" || q.commits != nil || q.historyJob.seq != 0 || q.historyJob.busy {
 				t.Fatal("startup duplicate started history in special page")
 			}
 		})

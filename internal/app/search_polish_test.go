@@ -144,7 +144,7 @@ func TestSearchPolishRetryAndDraft(t *testing.T) {
 	}
 	settleKeyboard(tt)
 	rr := wait(mustUICommandResult(t, a, a.commands.order[len(a.commands.order)-1]))
-	if rr.CommandID != "page.query.retry" || rr.Status != "failed" || p.queryText != "hello" || p.failedQuery.Query.Text != "[bad" {
+	if rr.CommandID != "page.query.retry" || rr.Status != "failed" || p.draft.Text() != "hello" || p.failedQuery.Query.Text != "[bad" {
 		t.Fatal("retry changed the draft")
 	}
 }
@@ -198,7 +198,7 @@ func TestFileHistoryTabNamesKeepQueryPathAndRevision(t *testing.T) {
 	s := a.current()
 	for _, name := range []string{"client/main.go", "server/main.go", "client/main.go"} {
 		tab := newPage(origin.repo, "file · main.go", "file")
-		tab.queryPath, tab.currentPath = name, "old.go"
+		tab.query.Path, tab.currentPath = name, "old.go"
 		tab.query.Tips = []string{strings.Repeat("a", 40)}
 		if s.pages.Len() == 3 {
 			tab.query.Tips = []string{strings.Repeat("b", 40)}

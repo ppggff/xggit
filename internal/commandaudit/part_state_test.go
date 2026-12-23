@@ -30,6 +30,8 @@ func TestPartStateHoldsOnlyValues(t *testing.T) {
 		{"internal/blamestate/x.go", `type State struct{ owner any }`, "holds a capability"},
 		{"internal/blamestate/x.go", `type State struct{ owner interface{ Read() } }`, "holds a capability"},
 		{"internal/blamestate/x.go", `func start(){ go start() }`, "holds a capability"},
+		{"internal/historyread/draft.go", `import "xggit/internal/gitread"; type Draft struct{ repo gitread.Repo }`, "uses authority gitread.Repo"},
+		{"internal/historyread/draft.go", `func (d *Draft) Edit(){}`, "changes Draft away from its fields"},
 		{"internal/readwait/x.go", `type Wait[S any] struct{ next S }`, "hides a type"},
 		{"internal/readwait/x.go", `func Begin[S comparable](next S){}`, "hides a type"},
 	} {

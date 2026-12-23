@@ -13,9 +13,9 @@ import (
 // Search text also serves code search and tag lookup. The applied query and
 // draft stay separate so restoring or refreshing a page never submits a draft.
 type pageQueryState struct {
-	query                                         gitread.Query
-	queryKind, queryText, queryPath, since, until string
-	searchRegexp, follow                          bool
+	query  gitread.Query
+	draft  historyread.Draft
+	follow bool
 }
 
 // Kept by value: navigation prepares detached page values and detail snapshots
@@ -23,7 +23,6 @@ type pageQueryState struct {
 type historyPageState struct {
 	termSelection       termSelection
 	filterProgress      *gitread.HistoryProgress
-	editingTerm         string
 	filterRunning       bool
 	enrich              historyEnrichment
 	scan                historyScan
@@ -37,8 +36,6 @@ type historyPageState struct {
 	appliedFilter       *filterState
 	included, hidden    map[string]bool
 	referenceMode       string
-	historyFilters      []gitread.HistoryFilter
-	filterDraft         gitread.HistoryFilter
 	filtersOpen         bool
 	conditionsHidden    bool
 	conditionFocus      string

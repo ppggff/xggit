@@ -7,7 +7,12 @@ import (
 	"xggit/internal/historyread"
 )
 
-type historyInputIntent struct{ before, after historyread.Inputs }
+type historyInputIntent struct {
+	before, after historyread.Inputs
+	draft, next   historyread.Draft
+	applied       string
+	request       gitread.Query
+}
 
 // A bounded fact identifies the exact accepted inputs, never a successful read.
 type commandKernelHistoryInputs struct {
@@ -18,7 +23,20 @@ type commandKernelHistoryInputs struct {
 }
 
 func historyInputSnapshot(p *page) historyread.Inputs {
-	return historyread.Inputs{Text: p.queryText, Kind: p.queryKind, Regexp: p.searchRegexp, Path: p.queryPath, Since: p.since, Until: p.until, Filters: slices.Clone(p.historyFilters), Draft: p.filterDraft}
+	return historyInputsFor(p, p.query)
+}
+func historyInputsFor(p *page, q gitread.Query) historyread.Inputs {
+	d := p.draft
+	return historyread.Inputs{Text: d.Text(), Kind: d.Kind(), Regexp: d.Regexp(), Path: q.Path, Since: q.Since, Until: q.Until, Filters: slices.Clone(q.Filters), Draft: d.Filter()}
+}
+
+// readHistoryQuery starts a new traversal of an explicit query over the
+// reference scope it builds on.
+func (a *App) readHistoryQuery(s *session, p *page, q gitread.Query) {
+	scope := p.scopeBase(s)
+	q = p.historyRangeFor(q, &scope).resolve(s, p.repo)
+	q.Skip, q.Limit = 0, a.historyBatchSize()
+	a.historyMode(s, p, false, a.prefs.HistoryBatch == 0, q)
 }
 func historyInputFact(v historyread.Inputs) *commandKernelHistoryInputs {
 	return &commandKernelHistoryInputs{Key: preferenceKey(v), Kind: v.Kind, Filters: len(v.Filters), Regexp: v.Regexp}
@@ -28,7 +46,7 @@ func prepareHistoryInputs(id string, args uiCommandArgs, p *page) (*historyInput
 	switch id {
 	case "history.search":
 		change.Mode = "search"
-		if args.Mode == "" && args.Query == nil && args.Kind == "" && expressionDraft(commandSearchKindID(p.queryKind), p.queryText, p.searchRegexp) {
+		if args.Mode == "" && args.Query == nil && args.Kind == "" && p.draftIsExpression() {
 			args.Mode = "append"
 		}
 		if args.Mode != "" {
@@ -63,7 +81,8 @@ func prepareHistoryInputs(id string, args uiCommandArgs, p *page) (*historyInput
 	} else if id != "history.search" || p.kind != "search" || p.restoreUnfinished() {
 		return nil, fmt.Errorf("当前页面不支持历史筛选")
 	}
-	before := historyInputSnapshot(p)
+	request := p.conditionBase()
+	before := historyInputsFor(p, request)
 	if id == "history.search" && args.Mode == "" && args.Query != nil && args.Kind == "" && before.Kind == gitread.ExpressionKind {
 		change.Kind, change.KindSet = "提交", true
 	}
@@ -78,6 +97,13 @@ func prepareHistoryInputs(id string, args uiCommandArgs, p *page) (*historyInput
 	if err != nil {
 		return nil, err
 	}
+	request.Path, request.Since, request.Until = after.Path, after.Since, after.Until
+	request.Filters = slices.Clone(after.Filters)
+	intent := &historyInputIntent{before: before, draft: p.draft, applied: preferenceKey(p.query)}
+	if id == "history.filter.add" {
+		intent.after, intent.next, intent.request = after, p.draft.WithFilter(after.Draft), request
+		return intent, nil
+	}
 	switch after.Kind {
 	case "文件路径", "日期范围", "提交 ID", "分支或标签":
 		if after.Text != "" {
@@ -85,14 +111,17 @@ func prepareHistoryInputs(id string, args uiCommandArgs, p *page) (*historyInput
 			after.Kind, after.Regexp = gitread.ExpressionKind, false
 		}
 	}
-	return &historyInputIntent{before: before, after: after}, nil
+	request.Text, request.Kind, request.Regexp = after.Text, after.Kind, after.Regexp
+	intent.after, intent.request = after, request
+	intent.next = historyread.RestoreDraft(after.Text, after.Kind, after.Regexp, "", after.Draft)
+	return intent, nil
 }
 func (a *App) applyHistoryInputs(e *uiCommandExecution) error {
 	if e == nil || a.commands.active != e {
 		return fmt.Errorf("缺少原正式历史输入执行")
 	}
 	v := e.lifecycle
-	if v == nil || v.inputs == nil || !v.originGuard.matches(a.liveOpenPageGuard(v.owner, v.origin)) || preferenceKey(historyInputSnapshot(v.origin)) != preferenceKey(v.inputs.before) {
+	if v == nil || v.inputs == nil || !v.originGuard.matches(a.liveOpenPageGuard(v.owner, v.origin)) || v.origin.draft != v.inputs.draft || preferenceKey(v.origin.query) != v.inputs.applied {
 		return fmt.Errorf("历史输入已变化，请重新执行")
 	}
 	p := v.origin
@@ -101,15 +130,12 @@ func (a *App) applyHistoryInputs(e *uiCommandExecution) error {
 	z := commandKernelTarget{HistoryInputs: historyInputFact(next)}
 	if *b.HistoryInputs != *z.HistoryInputs {
 		if !a.publishReadModel(e, "history.inputs.applied", b, z, func() {
-			p.queryText, p.queryKind, p.searchRegexp = next.Text, next.Kind, next.Regexp
-			p.editingTerm = ""
+			p.draft = v.inputs.next
 			p.termSelection = termSelection{}
 			if v.args.Mode == "convert" {
 				p.historyFind.Enabled = false
 				p.historyFindRevision++
 			}
-			p.queryPath, p.since, p.until = next.Path, next.Since, next.Until
-			p.historyFilters, p.filterDraft = slices.Clone(next.Filters), next.Draft
 		}) {
 			return fmt.Errorf("历史输入发布已失效")
 		}
@@ -126,7 +152,6 @@ func (a *App) applyHistoryInputs(e *uiCommandExecution) error {
 		return nil
 	}
 	p.recordSearch = v.id == "history.search"
-
-	a.history(v.owner, p, false)
+	a.readHistoryQuery(v.owner, p, v.inputs.request)
 	return nil
 }

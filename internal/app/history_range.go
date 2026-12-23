@@ -29,7 +29,9 @@ func (p *page) savedHistoryRange(v *savedPage) historyRange {
 	if scope == nil && v.ReferenceMode != "" {
 		scope = &filterState{ReferenceMode: v.ReferenceMode, Included: v.Included, Hidden: v.Hidden}
 	}
-	return p.historyRangeFor(v.Query, scope)
+	q := v.Query
+	q.Path = savedHistoryPath(*v)
+	return p.historyRangeFor(q, scope)
 }
 
 func (p *page) historyRangeFor(q gitread.Query, scope *filterState) historyRange {
@@ -84,8 +86,12 @@ func (r historyRange) refreshed(ctx context.Context, repo *gitread.Repo) (gitrea
 
 // Replacing or extending the window must not apply an unsuccessful scope edit.
 func (p *page) historyBaseline(s *session) filterState {
-	if p.appliedFilter != nil {
-		return *cloneFilterState(p.appliedFilter)
+	if p.appliedFilter == nil {
+		return currentFilter(s, p)
 	}
-	return currentFilter(s, p)
+	v := *cloneFilterState(p.appliedFilter)
+	if v.ReferenceMode == "" { // Older workspaces kept the mode only on the page.
+		v.ReferenceMode = p.referenceMode
+	}
+	return v
 }

@@ -84,8 +84,8 @@ func TestHistoryReloadKeepsDisplayedFileThroughPublication(t *testing.T) {
 			if result.Status != "completed" {
 				t.Fatal(result.Status, result.Error)
 			}
-			if checkDraft && (p.query.Text != "" || p.queryText != draft) {
-				t.Fatal("reload changed the applied search or discarded the draft", p.query.Text, p.queryText)
+			if checkDraft && (p.query.Text != "" || p.draft.Text() != draft) {
+				t.Fatal("reload changed the applied search or discarded the draft", p.query.Text, p.draft.Text())
 			}
 			switch {
 			case tc.replace:

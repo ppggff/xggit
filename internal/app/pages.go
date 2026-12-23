@@ -128,10 +128,12 @@ func (a *App) filePage(s *session, source *page, rev, path, kind string) {
 	}
 	r := source.repo
 	p := newPage(r, kind+" · "+filepath.Base(path), kind)
-	p.queryPath = path
 	p.query.Tips = []string{rev}
 	p.sourceRev = rev
 	p.currentPath = path
+	if kind == "file" {
+		p.query.Path = path
+	}
 	p.recordReadingVisit = true
 	if !a.addReadingPage(s, p) {
 		return
@@ -162,9 +164,8 @@ func codeSearchRevision(s *session, source *page) string {
 }
 func (a *App) codeSearch(s *session, source *page) {
 	rev := codeSearchRevision(s, source)
-	p := newPage(source.repo, "搜索 · "+source.queryText, "search")
-	p.queryText = source.queryText
-	p.searchRegexp = source.searchRegexp
+	p := newPage(source.repo, "搜索 · "+source.draft.Text(), "search")
+	p.draft = p.draft.WithText(source.draft.Text()).WithRegexp(source.draft.Regexp())
 	p.sourceRev = rev
 	if !a.addPage(s, p) {
 		return

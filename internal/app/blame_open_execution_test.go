@@ -127,7 +127,7 @@ func TestBlameExecutionOutsideFilterAndFailureKeepOriginalHistory(t *testing.T) 
 	a, h, p, q := blameOpenFixture(t)
 	h.query.Text = "does-not-exist"
 	h.query.Kind = "message"
-	h.queryText = h.query.Text
+	h.draft = h.draft.WithText(h.query.Text)
 	h.commits = nil
 	h.graph = graph.Layout{}
 	h.historyIndex = nil
@@ -222,8 +222,8 @@ func TestBlameExecutionCancelAndCloseSourceRejectLatePublication(t *testing.T) {
 func TestBlameExecutionDetailFailureKeepsAppliedSelectionAndRestoreSnapshot(t *testing.T) {
 	a, h, p, q := blameOpenFixture(t)
 	h.repo.EmptyTree = strings.Repeat("f", 40) // Root comparison intentionally lacks its base object.
-	p.queryText = "unsent source draft"
-	h.queryText = "unsent history draft"
+	p.draft = p.draft.WithText("unsent source draft")
+	h.draft = h.draft.WithText("unsent history draft")
 	r := openBlame(t, a, p, "1")
 	count := len(a.commands.executions)
 	fileSelectionApply(t, q)
@@ -238,7 +238,7 @@ func TestBlameExecutionDetailFailureKeepsAppliedSelectionAndRestoreSnapshot(t *t
 	restored := newPage(p.repo, "restored", "blame")
 	restored.awaitRestore(&saved)
 	showWaitingBlame(restored, slices.Clone(p.blame.Lines()))
-	if restored.blame.SelectedLine() != 1 || restored.queryText != "unsent source draft" {
+	if restored.blame.SelectedLine() != 1 || restored.draft.Text() != "unsent source draft" {
 		t.Fatal("source restoration lost row/draft")
 	}
 	got := finishHistorySelection(t, a, q, r)

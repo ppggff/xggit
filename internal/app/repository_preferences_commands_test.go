@@ -114,7 +114,7 @@ func TestRepositoryPreferenceSearchRecordsManageWithoutReplay(t *testing.T) {
 		a.rememberSearch(p.repo, searchRecord{Mode: "history", Worktree: p.repo.Path, Query: gitread.Query{Text: text, Kind: "提交信息", Tips: []string{p.commit.OID}}})
 	}
 	id := a.prefs.Searches[key][1].ID
-	beforeQuery, beforeGeneration, draft := cloneUIQuery(p.query), p.historyJob.seq, p.queryText
+	beforeQuery, beforeGeneration, draft := cloneUIQuery(p.query), p.historyJob.seq, p.draft.Text()
 	r := preferenceRun(t, a, "search.record.manage", uiCommandArgs{Mode: "star", Target: id})
 	facts := presentationFacts(r, "search.record.applied")
 	if len(facts) != 1 || facts[0].Before.SearchRecord.Starred || !facts[0].After.SearchRecord.Starred {
@@ -137,7 +137,7 @@ func TestRepositoryPreferenceSearchRecordsManageWithoutReplay(t *testing.T) {
 	}
 	preferenceRun(t, a, "search.record.manage", uiCommandArgs{Mode: "unstar", Target: id})
 	preferenceRun(t, a, "search.record.manage", uiCommandArgs{Mode: "delete", Target: id})
-	if len(a.prefs.Searches[key]) != 0 || !reflect.DeepEqual(p.query, beforeQuery) || p.historyJob.seq != beforeGeneration || p.queryText != draft {
+	if len(a.prefs.Searches[key]) != 0 || !reflect.DeepEqual(p.query, beforeQuery) || p.historyJob.seq != beforeGeneration || p.draft.Text() != draft {
 		t.Fatal("record management replayed search")
 	}
 	before := a.UIState().Token

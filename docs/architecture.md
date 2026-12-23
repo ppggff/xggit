@@ -40,7 +40,7 @@ flowchart TD
 | 语义动作 | `historycommand`、`filetreecommand`、`navigationcommand`、`searchcommand`、`keyboardcommand` | 组件可以提出的有限动作，由宿主解析成稳定命令 |
 | 阅读计算 | `filereading`、`diffreading`、`readingcontrol`、`patchread`、`graph`、`fuzzymatch`、`versionfiles` | 查找、折叠、补丁解析、提交图和候选排序 |
 | 页面显示选项 | `filelist` | 文件列表的过滤、范围、形态和排序，是不可变的值，负责修改规则、存档分组和公开描述，不依赖 `app` |
-| 页面部件状态 | `blamestate`、`readwait` | 页面某一部分的状态和内容。字段私有，只能经方法修改。只存值，不读仓库，不启动任务。`readwait` 判断哪次读取可以换上内容 |
+| 页面部件状态 | `blamestate`、`readwait`、`historyread.Draft` | 页面某一部分的状态和内容。字段私有，只能经方法修改。只存值，不读仓库，不启动任务。`readwait` 判断哪次读取可以换上内容，`Draft` 是历史和代码搜索的输入框内容 |
 | 作者头像 | `avatar` | 在后台读取本地图片或下载头像并缓存，只向宿主交付解码后的图片 |
 | 预览 | `previewresource`、`previewexec`、`previewrender` | 组件侧的请求协议、执行归属和离屏渲染 |
 | 本机连接 | `automation`、`address`、`agentguide` | 连接与请求校验、对象地址、离线指南 |
@@ -96,6 +96,22 @@ CLI 请求先由 `automation` 校验，再由 `App.queryAutomation` 分发。读
 | 运行时 | `job`、`uiCommandExecution`、各 `*Mount` | 任务、命令执行、组件挂载和令牌 | 不保存。组合命令的运行记录和命令面板的表单例外，随工作区快照保存，恢复后不续跑 |
 
 文件列表的显示选项是 `page.fileOptions` 一个值（`filelist.Options`）。命令准备好 `filelist.Change`，发布时应用到当前选项得到新值，回执的前后描述和安装使用同一对值。状态令牌直接包含该值，它的 JSON 编码必须覆盖每个字段。存档仍使用原来的平铺字段名。
+
+历史条件分三处，各有一个归属：
+
+| 含义 | 位置 | 何时改变 |
+| --- | --- | --- |
+| 正在输入 | `page.draft`（`historyread.Draft`）：文字、类型、正则、正在替换的条件序号、路径和日期输入 | 输入、提交、点选条件、撤销和恢复 |
+| 已提交、正在读 | 读取计划中的查询和 `page.requestedQuery` | 每次读取开始时 |
+| 已生效 | `page.query` 与 `page.appliedFilter`，描述当前列表 | 只在读取成功、安装已有结果或恢复存档时 |
+
+改条件的命令用 `conditionBase` 取得基础查询，加上本次改动算出完整查询，再交给 `readHistoryQuery`。基础是已生效的查询。页面上一次读取还没完成而这次要取代它时，基础是那次读取的查询，这样连续修改不会丢掉前一步。读取不看输入框。排序和范围修改同样从这个基础出发，刷新只重读已生效的查询。失败和取消留下 `failedQuery` 供重试，不改已生效的查询。
+
+条件序号属于选定它的那次查询。已生效的搜索一变，`installHistoryRange` 就经 `Draft.Follow` 结束替换。搜索被删除时，输入框若仍显示它就清空，读取开始后输入的文字保留。撤销经 `Draft.Restore` 处理：搜索没变时不动输入框；搜索变化时，输入框为空或仍显示原来的搜索就换成恢复的搜索，否则保留文字。能否撤销只看已生效的条件和引用范围。
+
+引用范围也分选择和已生效两份：`page.included`、`hidden`、`referenceMode` 是侧栏的选择，`appliedFilter` 是当前列表的范围。`history.scope` 先改选择再读取，失败或取消后选择保留。修改条件和排序用 `scopeBase` 取得范围，它与 `conditionBase` 对应：正在读的范围被取代时沿用，没有生效的选择不带入。撤销的核对、记录和回执都取 `appliedFilter`。
+
+存档仍按原字段名写出路径、日期和条件列表，值取自 `page.query`。旧版本可能存有输入过但没有生效的路径或日期，恢复时放进输入框，不自动提交。标签页的名称仍借用 `Draft` 的文字保存。
 
 Blame 页的状态和内容是一个值 `page.blame`（`blamestate.State`），分「已显示」和「等待中」两格。已显示的目标与内容成对替换，等待中只有目标和读取它的任务代次。打开、刷新和重启恢复都由 `beginBlameRead` 启动，由 `publishBlameResult` 发布，成功后整体换上，失败或取消只丢掉等待格。还没有显示过内容时保留目标，供存档和重试使用，但不自动重读。滚动位置由组件报告，`State` 单独保存，读取新内容时沿用。
 

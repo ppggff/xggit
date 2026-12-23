@@ -19,7 +19,7 @@ func TestCatalogActivationRealSSHFailureRetryAndOwnedCancellation(t *testing.T) 
 	a.save()
 	catalogLoadForTest(t, a)
 	a.syncCatalog(local.repo)
-	localPage.queryText = "keep local raw reading"
+	localPage.draft = localPage.draft.WithText("keep local raw reading")
 	cfg := gitread.SSHConfig{Host: f.Host, Git: dir + "/git", Adapter: "ssh-native"}
 	binding, err := a.bindingForTask(gitread.Executor{SSH: cfg})
 	if err != nil {
@@ -67,7 +67,7 @@ func TestCatalogActivationRealSSHFailureRetryAndOwnedCancellation(t *testing.T) 
 	}
 	r, _ := a.UICommandResult(a.commands.order[len(a.commands.order)-1])
 	r = waitReadLifecycle(t, a, q, r)
-	if r.Status != "failed" || a.current() != local || a.sessions.Len() != 1 || !a.catalog.panel.Open || localPage.queryText != "keep local raw reading" || len(r.Receipts) != 0 {
+	if r.Status != "failed" || a.current() != local || a.sessions.Len() != 1 || !a.catalog.panel.Open || localPage.draft.Text() != "keep local raw reading" || len(r.Receipts) != 0 {
 		t.Fatal("failed actual SSH discovery altered workspace", r.Status, r.Error)
 	}
 	f.remote(t, "printf normal > "+owned+"/mode")
@@ -113,7 +113,7 @@ func TestCatalogActivationRealSSHFailureRetryAndOwnedCancellation(t *testing.T) 
 	}
 	receiveProfileCallback(t, q)()
 	r, _ = a.UICommandResult(r.RequestID)
-	if r.Status != "canceled" || a.current() != local || a.sessions.Len() != 1 || !a.catalog.panel.Open || localPage.queryText != "keep local raw reading" || len(r.Receipts) != 0 {
+	if r.Status != "canceled" || a.current() != local || a.sessions.Len() != 1 || !a.catalog.panel.Open || localPage.draft.Text() != "keep local raw reading" || len(r.Receipts) != 0 {
 		t.Fatal("canceled SSH activation applied late", r.Status, r.Error)
 	}
 	for _, pid := range pids {

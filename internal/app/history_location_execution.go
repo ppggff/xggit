@@ -217,7 +217,7 @@ func (a *App) applyHistoryLocation(e *uiCommandExecution) error {
 			after.Reference = v.sideKey
 			kind = "sidebar.cursor.applied"
 		} else {
-			before.Reference = v.source.queryText
+			before.Reference = v.source.draft.Text()
 		}
 		if err := e.kernel.commit(a.liveLocationOrigin(v), []commandKernelEffect{{Kind: kind, Before: before, After: after}}, func() UIStateToken {
 			if v.sideKey != "" {
@@ -234,13 +234,13 @@ func (a *App) applyHistoryLocation(e *uiCommandExecution) error {
 			if v.searchInputs != nil {
 				args := v.searchInputs
 				if args.Query != nil {
-					v.source.queryText = *args.Query
+					v.source.draft = v.source.draft.WithText(*args.Query)
 				}
 				if args.Kind != "" {
-					v.source.queryKind = commandSearchKind(args.Kind)
+					v.source.draft = v.source.draft.WithKind(commandSearchKind(args.Kind))
 				}
 				if args.Regexp != nil {
-					v.source.searchRegexp = *args.Regexp
+					v.source.draft = v.source.draft.WithRegexp(*args.Regexp)
 				}
 			}
 			return a.uiStateToken()
@@ -467,7 +467,7 @@ func (a *App) publishHistoryLocation(e *uiCommandExecution, prepared locatedHist
 				if metadata != nil {
 					s.installPageMetadata(destination, *metadata)
 				}
-				destination.installHistoryRange(prepared.query, prepared.index, destination.historyBaseline(s))
+				destination.installHistoryRange(prepared.query, prepared.index, destination.historyBaseline(s), destination.draft)
 				destination.historyStart = prepared.query.Skip
 				destination.commits, destination.canFold = prepared.commits, prepared.canFold
 				destination.more = prepared.index != nil && prepared.query.Skip+len(prepared.commits) < prepared.index.Len()

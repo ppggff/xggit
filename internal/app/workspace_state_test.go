@@ -15,22 +15,20 @@ import (
 func TestWorkspaceAppliedQueryAndDraftAreIndependent(t *testing.T) {
 	_, _, p := operationFixture(t)
 	p.query = gitread.Query{Text: "A", Kind: "提交", Filters: []gitread.HistoryFilter{{Path: "applied"}}}
-	p.queryText = "B"
-	p.historyFilters = []gitread.HistoryFilter{{Path: "draft"}}
-	p.filterDraft = gitread.HistoryFilter{Since: "2026-01-01"}
+	p.draft = p.draft.WithText("B").WithFilter(gitread.HistoryFilter{Since: "2026-01-01"})
 	v := capturePage(p)
 	if v.Query.Text != "A" || v.Query.Filters[0].Path != "applied" || v.Inputs.Text != "B" {
 		t.Fatal(v)
 	}
 	restored := newPage(p.repo, p.title, p.kind)
 	applyPageInputs(restored, v)
-	if restored.query.Text != "A" || restored.queryText != "B" || restored.filterDraft.Since == "" {
+	if restored.query.Text != "A" || restored.draft.Text() != "B" || restored.draft.Filter().Since == "" {
 		t.Fatal("draft submitted or missing")
 	}
-	restored.queryText = "B2"
+	restored.draft = restored.draft.WithText("B2")
 	restored.fileOptions = restored.fileOptions.WithFilter("new path")
 	applyRestoredPageInputs(restored, v)
-	if restored.queryText != "B2" || restored.fileOptions.Filter() != "new path" || restored.query.Text != "A" {
+	if restored.draft.Text() != "B2" || restored.fileOptions.Filter() != "new path" || restored.query.Text != "A" {
 		t.Fatal("late load replaced user input")
 	}
 }
@@ -142,11 +140,11 @@ func TestCheckpointDuringRestoreKeepsLatestDraftAndPendingFocus(t *testing.T) {
 	a.loadWorkspace()
 	defer a.resume.store.Close()
 	p.query = gitread.Query{Text: "applied", Kind: "提交"}
-	p.queryText = "original draft"
+	p.draft = p.draft.WithText("original draft")
 	v := capturePage(p)
 	applyPageInputs(p, v)
 	p.primary.begin(primaryTarget{saved: &v, unverified: true}, p.historyJob.seq)
-	p.queryText = "new draft while loading"
+	p.draft = p.draft.WithText("new draft while loading")
 	a.resume.restoreFocus = "page/" + p.id + "/code"
 	a.resume.focus = ""
 	data, err := a.workspaceSnapshot()
@@ -179,7 +177,7 @@ func TestHistoryRestoreRefreshesRootTipsButKeepsRevisionScope(t *testing.T) {
 func TestClearedCodeSearchDoesNotExecuteUnsubmittedDraftOnRestore(t *testing.T) {
 	_, _, p := operationFixture(t)
 	p.kind = "search"
-	p.queryText = "not submitted"
+	p.draft = p.draft.WithText("not submitted")
 	v := capturePage(p)
 	if restoreCodeSearch(v) {
 		t.Fatal("empty/cleared result would execute draft")
@@ -198,7 +196,7 @@ func TestLegacyLazySearchKeepsAppliedQueryWhenAddingDraftState(t *testing.T) {
 	v := savedPage{Kind: "search", SearchText: "legacy applied", SearchKind: "版本代码"}
 	applyPageInputs(p, v)
 	p.awaitRestore(&v)
-	p.queryText = "new unsubmitted draft"
+	p.draft = p.draft.WithText("new unsubmitted draft")
 	snapshot := pageSnapshot(p)
 	if snapshot.AppliedSearch != "legacy applied" || snapshot.Inputs.Text != "new unsubmitted draft" || !restoreCodeSearch(snapshot) {
 		t.Fatal(snapshot)

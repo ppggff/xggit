@@ -26,7 +26,7 @@ func TestCollaborationColdCachePublication(t *testing.T) {
 						}
 						readRun(t, a, wait, open, uiCommandArgs{Revision: p.commit.OID, Path: "other.txt"})
 						opened := s.current()
-						opened.queryText = "retained cold search draft"
+						opened.draft = opened.draft.WithText("retained cold search draft")
 						saved := pageSnapshot(opened)
 						visit := rememberRecentPage(t, a, opened)
 						closePageForTest(t, a, s)
@@ -104,7 +104,7 @@ func TestCollaborationColdCachePublication(t *testing.T) {
 					if s.pages.Len() != 2 {
 						t.Fatal("cold cache duplicated page")
 					}
-					if mode == "confirmed" && s.current().queryText != "retained cold search draft" {
+					if mode == "confirmed" && s.current().draft.Text() != "retained cold search draft" {
 						t.Fatal("cold page draft lost")
 					}
 					if mode != "confirmed" {

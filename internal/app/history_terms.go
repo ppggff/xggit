@@ -227,7 +227,7 @@ func filterTermChange(p *page, args uiCommandArgs) (string, string, error) {
 		return "", "", fmt.Errorf("请指定新的筛选表达式")
 	}
 	if args.Mode == "expression" || args.Mode == "set" {
-		text := p.queryText
+		text := p.draft.Text()
 		if args.Query != nil {
 			text = *args.Query
 		}
@@ -259,7 +259,7 @@ func filterTermChange(p *page, args uiCommandArgs) (string, string, error) {
 			return "", "", err
 		}
 	} else {
-		kind, text, re := p.queryKind, p.queryText, p.searchRegexp
+		kind, text, re := p.draft.Kind(), p.draft.Text(), p.draft.Regexp()
 		if kind == gitread.ExpressionKind {
 			kind, text, re = "提交", "", false
 		}

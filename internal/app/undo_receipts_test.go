@@ -291,7 +291,7 @@ func TestUndoReceiptNoChangePersistenceFailureAndAsyncCancel(t *testing.T) {
 		auxiliaryRun(t, a, "search.input", uiCommandArgs{Query: uiText("unsubmitted newer draft")})
 		late()
 		got, _ := a.UICommandResult(r.RequestID)
-		if got.Status != "canceled" || len(s.undo.future) != 0 || len(s.undo.past) != 1 || !reflect.DeepEqual(original, s.undo.past[0]) || p.queryText != "unsubmitted newer draft" {
+		if got.Status != "canceled" || len(s.undo.future) != 0 || len(s.undo.past) != 1 || !reflect.DeepEqual(original, s.undo.past[0]) || p.draft.Text() != "unsubmitted newer draft" {
 			t.Fatal("late/canceled undo published", got.Status)
 		}
 	})
@@ -395,7 +395,7 @@ func TestUndoReceiptInvalidLinksPreserveOriginalPayload(t *testing.T) {
 func TestUndoReceiptWorkspaceRoundTripKeepsDraftWithoutReplay(t *testing.T) {
 	a, s, p, wait, _ := makeLinkedUndo(t, "favorite")
 	readRun(t, a, wait, "history.undo", uiCommandArgs{})
-	p.queryText = "unsubmitted undo draft"
+	p.draft = p.draft.WithText("unsubmitted undo draft")
 	a.commands.panel.open = true
 	a.commands.panel.id = "history.redo"
 	a.commands.panel.values = map[string]string{}
@@ -412,7 +412,7 @@ func TestUndoReceiptWorkspaceRoundTripKeepsDraftWithoutReplay(t *testing.T) {
 	s.undo.future = loadUndo(w.Sessions[0].Redo)
 	b := &App{prefs: a.prefs, sessions: workspacenav.Of(s), resume: &workspaceRuntime{panels: &w.Panels}}
 	b.restorePanels()
-	if !reflect.DeepEqual(before, saveUndo(s.undo.future)) || b.commands.panel.id != "history.redo" || len(b.commands.order) != 0 || p.queryText != "unsubmitted undo draft" {
+	if !reflect.DeepEqual(before, saveUndo(s.undo.future)) || b.commands.panel.id != "history.redo" || len(b.commands.order) != 0 || p.draft.Text() != "unsubmitted undo draft" {
 		t.Fatal("workspace restore replayed/lost undo or drafts")
 	}
 	// Schema and original input state are not converted into executable history.
@@ -421,7 +421,7 @@ func TestUndoReceiptWorkspaceRoundTripKeepsDraftWithoutReplay(t *testing.T) {
 	}
 }
 
-func TestUndoReceiptLegacyFilterContextIsDerivedButTipsAndDraftProtected(t *testing.T) {
+func TestUndoReceiptLegacyFilterContextIsDerivedButTipsAndQueryProtected(t *testing.T) {
 	a, p, _ := readingFixture(t)
 	s := a.current()
 	state := currentFilter(s, p)
@@ -430,11 +430,11 @@ func TestUndoReceiptLegacyFilterContextIsDerivedButTipsAndDraftProtected(t *test
 	if _, reason := a.undoReady(s, false); reason != "" {
 		t.Fatal("derived legacy blob version blocked same query", reason)
 	}
-	p.queryText = "unsubmitted"
+	p.query.Path = "elsewhere"
 	if _, reason := a.undoReady(s, false); reason == "" {
-		t.Fatal("derived compatibility bypassed draft protection")
+		t.Fatal("derived compatibility bypassed changed conditions")
 	}
-	p.queryText = state.Query.Text
+	p.query.Path = state.Query.Path
 	p.kind = "revision"
 	p.query.Tips = []string{"new-scope"}
 	if _, reason := a.undoReady(s, false); reason == "" {

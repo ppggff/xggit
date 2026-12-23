@@ -89,16 +89,8 @@ func (a *App) operationState(s *session, target ...*page) []byte {
 				state.AppliedQuery.Tips = nil
 				state.Complete = false
 			}
-			v := savedPage{PageID: p.id, Title: p.title, Kind: p.kind, Path: p.repo.Location(), Query: state.AppliedQuery, Commit: p.commit.OID, Comparison: p.comparison, CurrentPath: p.currentPath, SourceRev: p.sourceRev, Scope: p.scope, Mode: p.mode, Preview: p.preview, Side: p.side, Parent: p.parent, OnlyFile: p.onlyFile, FullContext: p.fullContext, SearchText: p.queryText, SearchKind: p.queryKind, SearchRegexp: p.searchRegexp, ArtifactKind: p.artifactKind}
-			if len(p.historyFilters) <= 128 {
-				v.Query.Filters = p.historyFilters
-			} else {
-				v.Query.Filters = nil
-				state.Complete = false
-			}
-			v.Query.Text, v.Query.Kind = historySearchInputs(p)
-			v.Query.Path, v.Query.Since, v.Query.Until = p.queryPath, p.since, p.until
-			v.Query.Regexp = historySearchRegexp(p)
+			v := savedPage{PageID: p.id, Title: p.title, Kind: p.kind, Path: p.repo.Location(), Query: state.AppliedQuery, Commit: p.commit.OID, Comparison: p.comparison, CurrentPath: p.currentPath, SourceRev: p.sourceRev, Scope: p.scope, Mode: p.mode, Preview: p.preview, Side: p.side, Parent: p.parent, OnlyFile: p.onlyFile, FullContext: p.fullContext, SearchText: p.draft.Text(), SearchKind: p.draft.Kind(), SearchRegexp: p.draft.Regexp(), ArtifactKind: p.artifactKind}
+			v.Query.Text, v.Query.Kind, v.Query.Regexp = shownHistorySearch(p)
 			for _, field := range []*string{&state.AppliedQuery.Text, &v.Query.Text, &v.SearchText} {
 				if len(*field) > 4096 {
 					*field = (*field)[:4096]
@@ -201,7 +193,7 @@ func (a *App) removeUserCondition(s *session, p *page, key string) {
 	a.invokePageCommand("history.condition.remove", "button", s, p, uiCommandArgs{Target: key})
 }
 func (a *App) userSearchCode(s *session, p *page) {
-	a.invokePageCommand("history.search", "button", s, p, uiCommandArgs{Kind: "code", Query: uiText(p.queryText), Regexp: uiBool(p.searchRegexp)})
+	a.invokePageCommand("history.search", "button", s, p, uiCommandArgs{Kind: "code", Query: uiText(p.draft.Text()), Regexp: uiBool(p.draft.Regexp())})
 }
 
 func (a *App) sessionForPage(p *page) *session {

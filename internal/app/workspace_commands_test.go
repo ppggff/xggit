@@ -13,7 +13,7 @@ func TestWorkspaceStableActivationCloseAndBackgroundTargets(t *testing.T) {
 	s := a.current()
 	q := newPage(p.repo, "Tag pending", "tag")
 	q.sourceRev = p.repo.Head
-	q.queryText = p.repo.Head
+	q.draft = q.draft.WithText(p.repo.Head)
 	s.pages.Append(q)
 	r2 := *p.repo
 	r2.Path = t.TempDir()
@@ -106,7 +106,7 @@ func TestWorkspacePageCloseUndoAndRecoveryKeepDrafts(t *testing.T) {
 	s := a.current()
 	readRun(t, a, wait, "file.blame", uiCommandArgs{Path: p.currentPath, Revision: p.repo.Head})
 	q := s.current()
-	q.queryText = "unsubmitted page draft"
+	q.draft = q.draft.WithText("unsubmitted page draft")
 	readRun(t, a, wait, "page.close", uiCommandArgs{})
 
 	if s.pages.Len() != 1 || len(s.undo.past) == 0 {
@@ -228,12 +228,12 @@ func TestWorkspaceColdActivationFailureCanRefreshOriginalTarget(t *testing.T) {
 	for q.historyJob.busy || q.detailJob.busy || q.fileJob.busy {
 		fileSelectionApply(t, queue)
 	}
-	if q.historyJob.err == "" || !q.restoring() || s.current() != q || q.queryText != saved.Inputs.Text {
+	if q.historyJob.err == "" || !q.restoring() || s.current() != q || q.draft.Text() != saved.Inputs.Text {
 		t.Fatalf("lost retry state on cold failure: error=%q restore=%v", q.historyJob.err, q.restoring())
 	}
 	a.prefs.GitExecutable = git
 	refresh := waitReadLifecycle(t, a, queue, a.ExecuteUICommand(commandRequest("page.refresh", args)))
-	if refresh.Status != "completed" || q.commit.OID != saved.Commit || q.currentPath != saved.CurrentPath || q.queryText != saved.Inputs.Text || q.id != saved.PageID || s.current() != q || len(a.commands.order) != count+2 {
+	if refresh.Status != "completed" || q.commit.OID != saved.Commit || q.currentPath != saved.CurrentPath || q.draft.Text() != saved.Inputs.Text || q.id != saved.PageID || s.current() != q || len(a.commands.order) != count+2 {
 		t.Fatal("refresh failed to recover the original page and draft", refresh, q.historyJob.err)
 	}
 }

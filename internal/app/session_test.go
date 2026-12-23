@@ -10,8 +10,8 @@ import (
 func TestSessionQueryRoundTrip(t *testing.T) {
 	r := &gitread.Repo{Path: "/fixture", Common: "/fixture/.git"}
 	p := newPage(r, "history", "history")
-	p.queryText = "needle"
-	p.queryPath = "src"
+	p.draft = p.draft.WithText("needle")
+	p.query.Path = "src"
 	p.folds["merge"] = true
 	s := &session{repo: r, pages: workspacenav.Of(p)}
 	if s.current() == nil {
@@ -37,7 +37,7 @@ func TestSessionQueryRoundTrip(t *testing.T) {
 	fresh := &session{repo: r, pages: workspacenav.Of(newPage(r, "history", "history"))}
 	a.restore = loaded.OpenSessions
 	a.restoreSession(fresh)
-	if fresh.pages.At(0).queryText != "needle" || fresh.pages.At(0).queryPath != "src" || !fresh.pages.At(0).folds["merge"] || !fresh.current().included["refs/heads/main"] {
+	if fresh.pages.At(0).draft.Text() != "needle" || fresh.pages.At(0).query.Path != "src" || !fresh.pages.At(0).folds["merge"] || !fresh.current().included["refs/heads/main"] {
 		t.Fatal("query state lost")
 	}
 }
@@ -95,13 +95,13 @@ func TestInactiveWorktreeHistorySurvivesRestart(t *testing.T) {
 	r := &gitread.Repo{Path: "/main", Common: "/common"}
 	main := newPage(r, "history", "history")
 	secondary := newPage(&gitread.Repo{Path: "/secondary", Common: r.Common}, "history", "history")
-	secondary.queryText = "retained query"
+	secondary.draft = secondary.draft.WithText("retained query")
 	a := &App{prefs: defaults(), sessions: workspacenav.Of(&session{repo: r, pages: workspacenav.Of(main), workPages: map[string]*page{r.Path: main, "/secondary": secondary}})}
 	a.captureSessions()
 	s := &session{repo: r, pages: workspacenav.Of(newPage(r, "history", "history"))}
 	a.restore = a.prefs.OpenSessions
 	a.restoreSession(s)
-	if s.workPages["/secondary"] == nil || s.workPages["/secondary"].parkedReading().Path != "/secondary" || s.workPages["/secondary"].queryText != "retained query" {
+	if s.workPages["/secondary"] == nil || s.workPages["/secondary"].parkedReading().Path != "/secondary" || s.workPages["/secondary"].draft.Text() != "retained query" {
 		t.Fatal("inactive worktree state lost")
 	}
 }

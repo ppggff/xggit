@@ -18,7 +18,7 @@ func TestPageIsolationRelatedReferencesCreatesIndependentHistory(t *testing.T) {
 		t.Fatal(err)
 	}
 	readRun(t, a, wait, "history.scope", uiCommandArgs{Page: p.id, Mode: "only", Target: main})
-	p.queryText = "unsubmitted draft"
+	p.draft = p.draft.WithText("unsubmitted draft")
 	p.sideFilter = "original"
 	before := capturePage(p)
 	result := wait(a.ExecuteUICommand(commandRequest("history.related.open", string(commandArguments(uiCommandArgs{Page: p.id, Target: root})))))
@@ -26,7 +26,7 @@ func TestPageIsolationRelatedReferencesCreatesIndependentHistory(t *testing.T) {
 	if result.Status != "completed" {
 		t.Fatalf("%s: error=%+v detail=%s comparison=%+v commit=%+v", result.Status, result.Error, q.detailJob.err, q.comparison, q.commit)
 	}
-	if q == p || q.kind != "history" || q.referenceMode != "selected" || !q.included[main] || !q.included[topic] || len(q.included) != 2 || q.relatedOrigin != root || q.sideFilter != "" || q.sideMode != "选定引用" || q.queryText != "" || q.commit.OID != root {
+	if q == p || q.kind != "history" || q.referenceMode != "selected" || !q.included[main] || !q.included[topic] || len(q.included) != 2 || q.relatedOrigin != root || q.sideFilter != "" || q.sideMode != "选定引用" || q.draft.Text() != "" || q.commit.OID != root {
 		t.Fatalf("wrong new page: kind=%s included=%v selected=%s result=%s", q.kind, q.included, q.commit.OID, result.Status)
 	}
 	if !reflect.DeepEqual(before, capturePage(p)) {
@@ -62,7 +62,7 @@ func TestPageIsolationRelatedReferencesBackgroundAndCancellation(t *testing.T) {
 			q := newPage(p.repo, "other", "history")
 			s.pages.Append(q)
 			s.pages.SelectAt(1)
-			p.queryText = "source draft"
+			p.draft = p.draft.WithText("source draft")
 			before := capturePage(p)
 			result := a.ExecuteUICommand(commandRequest("history.related.open", string(commandArguments(uiCommandArgs{Page: p.id, Target: p.repo.Head}))))
 			if result.Status != "accepted" {
@@ -94,7 +94,7 @@ func TestPageIsolationRelatedReferencesEmptyAndFailureKeepSource(t *testing.T) {
 		t.Run(fmt.Sprint(missing), func(t *testing.T) {
 			a, p, wait := readingFixture(t)
 			s := a.current()
-			p.queryText = "unsent"
+			p.draft = p.draft.WithText("unsent")
 			before := capturePage(p)
 			target := strings.Repeat("f", len(p.repo.Head))
 			if !missing {

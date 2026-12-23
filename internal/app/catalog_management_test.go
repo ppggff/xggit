@@ -80,7 +80,7 @@ func TestCatalogCloseArchiveRecoveryAndDraftsDoNotReplay(t *testing.T) {
 	catalogLoadForTest(t, a)
 	a.syncCatalog(s.repo)
 	ref, _ := a.catalog.store.Snapshot().Resolve("/repo")
-	p.queryText = "unsubmitted search"
+	p.draft = p.draft.WithText("unsubmitted search")
 	p.currentPath = "remember.go"
 	catalogRun(t, a, "catalog.draft", map[string]any{"repository": "new", "path": "/never/probe", "git": "/bad/candidate", "name": "unfinished"})
 	catalogRun(t, a, "catalog.filter", map[string]any{"query": "keep input", "mode": "all"})
@@ -159,10 +159,10 @@ func TestCatalogRealGitRegistrationConfigFailureAndReopen(t *testing.T) {
 	if result.Status != "failed" || a.catalog.store.Snapshot().Revision != before.Revision || a.current().current() != p {
 		t.Fatal("failed config modified state", result)
 	}
-	p.queryText = "keep reopening"
+	p.draft = p.draft.WithText("keep reopening")
 	catalogRun(t, a, "catalog.close", map[string]any{"repository": ref.EntryID})
 	result = run("catalog.activate", map[string]any{"repository": ref.EntryID})
-	if result.Status != "completed" || a.current().current().queryText != "keep reopening" || len(a.catalog.readings) != 0 {
+	if result.Status != "completed" || a.current().current().draft.Text() != "keep reopening" || len(a.catalog.readings) != 0 {
 		t.Fatal("reading reopen failed", result)
 	}
 	catalogRun(t, a, "catalog.close", map[string]any{"repository": ref.EntryID})

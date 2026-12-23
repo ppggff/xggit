@@ -6,6 +6,7 @@ import (
 	"context"
 	"fmt"
 	"maps"
+	"reflect"
 	"slices"
 
 	"github.com/egoist/mygo/ui"
@@ -31,9 +32,9 @@ type historyReadPlan struct {
 	refresh, live                           bool
 	record, recordPage, advance, recordUndo bool
 	undoKind                                string
-	requestedFilter                         filterState
+	requestedFilter, beforeFilter           filterState
+	draft                                   historyread.Draft
 	observedTips                            []string
-	beforeFilter                            *filterState
 	recordValue                             searchRecord
 	selectedID                              string
 	restoredCommit                          gitread.Commit
@@ -99,15 +100,18 @@ func (a *App) prepareHistoryRead(s *session, p *page, execution *uiCommandExecut
 	if e := execution; e != nil && e.lifecycle != nil && e.lifecycle.referenceScope != nil && e.lifecycle.referenceScope.onlyReferences {
 		undoKind = "scope"
 	}
-	beforeFilter := filterBaseline(p, execution)
-	recordUndo = recordUndo && beforeFilter != nil
+	recordUndo = recordUndo && p.appliedFilter != nil
+	beforeFilter := p.historyBaseline(s)
 	// Editing text, paths or the order is not a request to retry a branch
 	// change. Only an explicit scope command supplies new reference names.
 	edit := execution != nil && execution.lifecycle != nil && execution.lifecycle.origin == p && execution.lifecycle.referenceScope == nil
 	var requestedFilter filterState
-	if more || edit {
+	switch {
+	case more:
 		requestedFilter = p.historyBaseline(s)
-	} else {
+	case edit:
+		requestedFilter = p.scopeBase(s)
+	default:
 		requestedFilter = currentFilter(s, p)
 	}
 	if e := execution; e != nil && e.undo != nil && e.undo.page == p && !e.undo.applied {
@@ -126,15 +130,15 @@ func (a *App) prepareHistoryRead(s *session, p *page, execution *uiCommandExecut
 		p.locationJob.stop()
 		p.locationJob.err = ""
 	}
-	text, kind := historySearchInputs(p)
-	q := gitread.Query{Exact: p.query.Exact, Regexp: historySearchRegexp(p), Filters: h.historyFilters, Order: p.query.Order, Tips: p.query.Tips, Text: text, Kind: kind, Path: p.queryPath, Since: p.since, Until: p.until, Limit: a.historyBatchSize(), Follow: p.follow}
-	if execution != nil && execution.lifecycle != nil && execution.lifecycle.id == "history.search" && execution.lifecycle.inputs != nil {
-		next := execution.lifecycle.inputs.after
-		q.Text, q.Kind, q.Regexp = next.Text, next.Kind, next.Regexp
+	q := cloneUIQuery(p.query)
+	if q.Kind == "" {
+		q.Kind = "提交"
 	}
-	if execution != nil && execution.lifecycle != nil && execution.lifecycle.id == "history.filters.clear" {
-		q.Text, q.Kind, q.Regexp = "", "提交", false
+	if edit && execution.lifecycle.id == "history.order" {
+		q = p.conditionBase()
+		q.Order = execution.lifecycle.args.Sort
 	}
+	q.Skip, q.Limit, q.Follow = 0, a.historyBatchSize(), p.follow
 	var anchors []string
 	restoreCount := 0
 	saved := p.listTarget()
@@ -170,13 +174,14 @@ func (a *App) prepareHistoryRead(s *session, p *page, execution *uiCommandExecut
 		restoreCount = saved.LoadedCount
 		anchors = append([]string{saved.TopCommit, saved.Commit}, saved.Selected...)
 	default:
-		if edit && execution.lifecycle.id == "history.order" {
-			q = p.query
-			q.Order, q.Skip, q.Limit = execution.lifecycle.args.Sort, 0, a.historyBatchSize()
-		}
 		q = p.historyRangeFor(q, &requestedFilter).resolve(s, p.repo)
 	}
 	requestedFilter = installedFilterState(q, requestedFilter)
+	// A scope read also applies the edit it replaced. Scope undo restores only
+	// the references, so such a change is undone as a filter.
+	if recordUndo && !reflect.DeepEqual(beforeFilter.Query, requestedFilter.Query) {
+		undoKind = "filter"
+	}
 	intent := makeSearchRecord(s, p, q, false)
 	r := p.repo
 	snapshot := p.historyIndex
@@ -217,7 +222,7 @@ func (a *App) prepareHistoryRead(s *session, p *page, execution *uiCommandExecut
 	return &historyReadPlan{owner: s, page: p, repo: r, guard: guard, execution: execution, saved: saved,
 		read:         historyread.WindowRequest{WithinAutoLimit: !more && saved == nil && p.historyIndex.WithinAutoLimit(q, autoLimit), Query: cloneUIQuery(q), All: all, Index: snapshot, AutoLimit: autoLimit, Anchors: anchors, RestoreCount: restoreCount, Prefix: previous, Folds: folds},
 		observedTips: observedTips,
-		more:         more, replaceWindow: replaceWindow, continuing: continuing, refresh: refresh, live: live, record: record, recordPage: recordPage, advance: advance, recordUndo: recordUndo, undoKind: undoKind, requestedFilter: requestedFilter, beforeFilter: beforeFilter, recordValue: intent, selectedID: selectedID, restoredCommit: restoredCommit}, nil
+		more:         more, draft: p.draft, replaceWindow: replaceWindow, continuing: continuing, refresh: refresh, live: live, record: record, recordPage: recordPage, advance: advance, recordUndo: recordUndo, undoKind: undoKind, requestedFilter: requestedFilter, beforeFilter: beforeFilter, recordValue: intent, selectedID: selectedID, restoredCommit: restoredCommit}, nil
 }
 
 func stopHistoryDetailReads(p *page) {
@@ -482,7 +487,7 @@ func (a *App) publishCommandHistoryResult(plan *historyReadPlan, result historyR
 		fact.After.HistoryWindow = &next.window
 	}
 	effects := []commandKernelEffect{fact}
-	if result.failure == nil && !plan.more && e.result.CommandID == "history.order" {
+	if result.failure == nil && !plan.more && (e.result.CommandID == "history.order" || e.result.CommandID == "history.condition.remove" && e.lifecycle.referenceScope == nil) {
 		old := readingConfiguration(p)
 		ordered := old
 		ordered.Order = plan.read.Query.Order
@@ -494,13 +499,13 @@ func (a *App) publishCommandHistoryResult(plan *historyReadPlan, result historyR
 	}
 	var forward *undoCommand
 	if result.failure == nil && plan.recordUndo {
-		if e.undoProjection == nil || plan.beforeFilter == nil || plan.undoKind != "filter" && plan.undoKind != "scope" {
+		if e.undoProjection == nil || plan.undoKind != "filter" && plan.undoKind != "scope" {
 			e.fail("missing_undo_contract", "缺少原历史撤销发布合同")
 			return false
 		}
 		applied := installedFilterState(plan.read.Query, plan.requestedFilter)
-		if !sameFilterState(*plan.beforeFilter, applied) {
-			forward = &undoCommand{kind: plan.undoKind, pageID: p.id, worktree: p.repo.Path, before: *plan.beforeFilter, after: applied}
+		if !sameFilterState(plan.beforeFilter, applied) {
+			forward = &undoCommand{kind: plan.undoKind, pageID: p.id, worktree: p.repo.Path, before: plan.beforeFilter, after: applied}
 		}
 	}
 	var inverse func()
@@ -573,8 +578,10 @@ func (a *App) installSnapshotHistoryResult(plan *historyReadPlan, result history
 
 // Only the original history publication or a guarded location can replace
 // the installed range. Keep drafts and failure/retry state separate.
-func (p *page) installHistoryRange(q gitread.Query, index *gitread.HistoryIndex, scope filterState) {
+// started is the draft when the read began.
+func (p *page) installHistoryRange(q gitread.Query, index *gitread.HistoryIndex, scope filterState, started historyread.Draft) {
 	applied := installedFilterState(q, scope)
+	p.draft = p.draft.Follow(started, p.query, q)
 	p.query, p.historyIndex, p.appliedFilter = q, index, &applied
 }
 
@@ -604,7 +611,7 @@ func (a *App) installHistoryResult(plan *historyReadPlan, next historyInstallati
 			q.Skip = p.historyStart
 		}
 	}
-	p.installHistoryRange(q, snapshot, plan.requestedFilter)
+	p.installHistoryRange(q, snapshot, plan.requestedFilter, plan.draft)
 	if !plan.more || plan.replaceWindow || next.result.loadedFilter != nil {
 		p.loadedFilter = next.result.loadedFilter
 	}

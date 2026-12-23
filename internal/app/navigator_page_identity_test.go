@@ -17,7 +17,7 @@ func TestPageTargetsUseSemanticFields(t *testing.T) {
 	oid := strings.Repeat("a", 64)
 	other := strings.Repeat("b", 64)
 	p := newPage(r, "tag", "tag")
-	p.queryText = "refs/tags/a"
+	p.draft = p.draft.WithText("refs/tags/a")
 	p.sourceRev = oid
 	first := navPageLocator(p)
 	p.title = "renamed label"
@@ -26,11 +26,11 @@ func TestPageTargetsUseSemanticFields(t *testing.T) {
 	if navPageLocator(p) != first {
 		t.Fatal("reading changed tag")
 	}
-	p.queryText = "refs/tags/b"
+	p.draft = p.draft.WithText("refs/tags/b")
 	if navPageLocator(p) == first {
 		t.Fatal("tag aliases collided")
 	}
-	p.queryText = "refs/tags/a"
+	p.draft = p.draft.WithText("refs/tags/a")
 	p.sourceRev = other
 	if navPageLocator(p) == first {
 		t.Fatal("moved tag object collided")
@@ -87,8 +87,7 @@ func TestPageTargetsUseSemanticFields(t *testing.T) {
 	first = navPageLocator(p)
 	p.query.Skip = 100
 	p.query.Limit = 2000
-	p.queryText = "unsubmitted"
-	p.since = "draft"
+	p.draft = p.draft.WithText("unsubmitted").WithFilter(gitread.HistoryFilter{Since: "draft"})
 	p.query.Tips = []string{oid, other}
 	p.query.Filters = []gitread.HistoryFilter{{Path: "b"}, {Path: "a"}, {Path: "a"}}
 	if navPageLocator(p) != first {
@@ -129,16 +128,14 @@ func TestSearchTargetAppliedFailedDraftAndPendingRestore(t *testing.T) {
 	}
 	p.failedQuery = &QueryFailure{Kind: "code", Query: gitread.Query{Text: "[", Regexp: true}, Revision: p.sourceRev, Error: "first failure"}
 	first := navPageLocator(p)
-	p.queryText = "later draft"
-	p.searchRegexp = false
+	p.draft = p.draft.WithText("later draft").WithRegexp(false)
 	p.failedQuery.Error = "different failure"
 	if first == "" || navPageLocator(p) != first {
 		t.Fatal("first failed request followed draft")
 	}
 	p.resetSearchResults(nil, map[string]map[int]gitread.Match{}, "applied", false)
 	first = navPageLocator(p)
-	p.queryText = "changed draft"
-	p.searchRegexp = true
+	p.draft = p.draft.WithText("changed draft").WithRegexp(true)
 	p.failedQuery.Query.Text = "new failed"
 	if navPageLocator(p) != first {
 		t.Fatal("draft/failure replaced applied target")
@@ -185,7 +182,7 @@ func TestRecentTypedTargetsPersistDeduplicateAndExposeDetachedState(t *testing.T
 	for _, name := range []string{"a", "b"} {
 		p := newPage(s.repo, "Tag "+name, "tag")
 		p.sourceRev = oid
-		p.queryText = "refs/tags/" + name
+		p.draft = p.draft.WithText("refs/tags/" + name)
 		s.pages.Append(p)
 		rememberRecentPage(t, a, p)
 	}
@@ -236,7 +233,7 @@ func TestRecentLegacyUnknownAndMalformedTargetsNeverGuess(t *testing.T) {
 	a := navFixture()
 	s := a.current()
 	p := newPage(s.repo, "Tag", "tag")
-	p.queryText = "refs/tags/a"
+	p.draft = p.draft.WithText("refs/tags/a")
 	p.sourceRev = strings.Repeat("a", 40)
 	s.pages.Append(p)
 	rememberRecentPage(t, a, p)
@@ -279,9 +276,9 @@ func TestRecentTypedActivationAndStalePageGuardsRealGit(t *testing.T) {
 	p := a.current().current()
 	before := viewerFingerprint(t, p.repo.Path)
 	visit := rememberRecentPage(t, a, p)
-	p.queryText = "draft C"
+	p.draft = p.draft.WithText("draft C")
 	result := readRun(t, a, wait, "navigation.recent.open", uiCommandArgs{Target: recentPageID(visit)})
-	if len(result.Tasks) != 0 || a.current().current() != p || p.queryText != "draft C" {
+	if len(result.Tasks) != 0 || a.current().current() != p || p.draft.Text() != "draft C" {
 		t.Fatal("reuse rebuilt or submitted draft", result)
 	}
 	var captured navCandidate
@@ -297,7 +294,7 @@ func TestRecentTypedActivationAndStalePageGuardsRealGit(t *testing.T) {
 	visit = rememberRecentPage(t, a, p)
 	closePageForTest(t, a, a.current())
 	readRun(t, a, wait, "navigation.recent.open", uiCommandArgs{Target: recentPageID(visit)})
-	if reopened := a.current().current(); reopened == p || navPageLocator(reopened) != visit.Target || reopened.queryText != "package" {
+	if reopened := a.current().current(); reopened == p || navPageLocator(reopened) != visit.Target || reopened.draft.Text() != "package" {
 		t.Fatal("closed search did not rebuild its applied target")
 	}
 	if !reflect.DeepEqual(before, viewerFingerprint(t, p.repo.Path)) {

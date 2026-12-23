@@ -87,13 +87,13 @@ func TestSHA256ReadingCommandsAndRestoration(t *testing.T) {
 	readRun(t, a, wait, "code.search", uiCommandArgs{Query: &query})
 	search := a.current().current()
 	readRun(t, a, wait, "search.select", uiCommandArgs{Path: "other.txt", Line: "1"})
-	search.queryText = "unsubmitted SHA-256 draft"
+	search.draft = search.draft.WithText("unsubmitted SHA-256 draft")
 	readRun(t, a, wait, "search.open", uiCommandArgs{})
 	if opened := a.current().current(); opened.sourceRev != tip || opened.currentPath != "other.txt" || string(opened.raw) != "new\n" {
 		t.Fatal("search opened another version", opened.sourceRev, opened.currentPath)
 	}
 	readRun(t, a, wait, "navigation.back", uiCommandArgs{})
-	if a.current().current() != search || search.queryText != "unsubmitted SHA-256 draft" {
+	if a.current().current() != search || search.draft.Text() != "unsubmitted SHA-256 draft" {
 		t.Fatal("search draft did not survive return")
 	}
 	// Persist a real blame page, then re-read it in a fresh App. No user command

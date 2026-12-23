@@ -222,7 +222,7 @@ func (a *App) applyFixedFileNavigation(e *uiCommandExecution) error {
 			}
 			p := newPage(prepared.Repo, request.Kind+" · "+filepath.Base(request.Path), request.Kind)
 			p.primaryReady = true
-			p.sourceRev, p.currentPath, p.queryPath = request.Revision, request.Path, request.Path
+			p.sourceRev, p.currentPath = request.Revision, request.Path
 			p.query = prepared.Query
 			if request.Kind == "blame" {
 				p.showBlame(blamestate.Target{Location: prepared.Repo.Location(), Revision: request.Revision, Path: request.Path, Row: -1}, blamestate.Content{Lines: prepared.Lines, Tokens: tokens})

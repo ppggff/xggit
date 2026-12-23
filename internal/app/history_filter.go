@@ -1,5 +1,7 @@
 package app
 
+import "xggit/internal/gitread"
+
 const historyReadingReason = "历史列表正在读取"
 
 func historyReadNotReady() *commandPreparationError {
@@ -54,4 +56,37 @@ func (v historyFilterState) checkEdit() error {
 		return historyReadNotReady()
 	}
 	return nil
+}
+
+// runningHistoryQuery is the read an edit made now would replace.
+func (p *page) runningHistoryQuery() *QueryFailure {
+	if r := p.requestedQuery; r != nil && r.Kind == "history" && r.Status == "running" {
+		return r
+	}
+	return nil
+}
+
+// conditionBase is the query an edit changes: the one still being read, which
+// the edit replaces, or the last successful one. Text not yet submitted is
+// never part of it.
+func (p *page) conditionBase() gitread.Query {
+	q := p.query
+	if r := p.runningHistoryQuery(); r != nil {
+		q = r.Query
+	}
+	q = cloneUIQuery(q)
+	q.Follow = p.follow
+	if q.Kind == "" {
+		q.Kind = "提交"
+	}
+	return q
+}
+
+// scopeBase is the reference scope that goes with conditionBase. A selection
+// whose read failed or was canceled is not part of it.
+func (p *page) scopeBase(s *session) filterState {
+	if r := p.runningHistoryQuery(); r != nil && r.Scope != nil {
+		return *cloneFilterState(r.Scope)
+	}
+	return p.historyBaseline(s)
 }

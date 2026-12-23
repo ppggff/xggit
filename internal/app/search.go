@@ -2,16 +2,18 @@ package app
 
 import "xggit/internal/gitread"
 
-func historySearchInputs(p *page) (string, string) {
-	if expressionDraft(commandSearchKindID(p.queryKind), p.queryText, p.searchRegexp) || p.query.Kind == gitread.ExpressionKind && p.queryKind != gitread.ExpressionKind || p.queryKind == "提交 ID / 引用" || p.queryKind == "版本代码" {
-		return p.query.Text, p.query.Kind
-	}
-	return p.queryText, p.queryKind
+func (p *page) draftIsExpression() bool {
+	d := p.draft
+	return expressionDraft(commandSearchKindID(d.Kind()), d.Text(), d.Regexp())
 }
 
-func historySearchRegexp(p *page) bool {
-	if expressionDraft(commandSearchKindID(p.queryKind), p.queryText, p.searchRegexp) || p.query.Kind == gitread.ExpressionKind && p.queryKind != gitread.ExpressionKind || p.queryKind == "提交 ID / 引用" || p.queryKind == "版本代码" {
-		return p.query.Regexp
+// shownHistorySearch is the search the page displays: the field's text, or the
+// applied search while the field holds something that is not a plain search.
+// It describes the page for undo and snapshots. Reads never start from it.
+func shownHistorySearch(p *page) (text, kind string, regexp bool) {
+	d, q := p.draft, p.query
+	if p.draftIsExpression() || q.Kind == gitread.ExpressionKind && d.Kind() != gitread.ExpressionKind || d.Kind() == "提交 ID / 引用" || d.Kind() == "版本代码" {
+		return q.Text, q.Kind, q.Regexp
 	}
-	return p.searchRegexp
+	return d.Text(), d.Kind(), d.Regexp()
 }

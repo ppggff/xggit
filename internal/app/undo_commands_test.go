@@ -194,7 +194,7 @@ func TestUndoFavoritePreparationFailureAndPairedColdSnapshotInstall(t *testing.T
 	})
 	t.Run("cold-between-writes", func(t *testing.T) {
 		a, s, p, _, _ := makeLinkedUndo(t, "favorite")
-		p.queryText = "unsubmitted preserved paired snapshot"
+		p.draft = p.draft.WithText("unsubmitted preserved paired snapshot")
 		intent, err := a.resolveUndoReplay("history.undo", uiCommandArgs{})
 		if err != nil {
 			t.Fatal(err)
@@ -215,7 +215,7 @@ func TestUndoFavoritePreparationFailureAndPairedColdSnapshotInstall(t *testing.T
 			t.Fatal("paired recovery failed", b.error)
 		}
 		saved := b.prefs.OpenSessions[0]
-		if len(b.prefs.Stars[s.repo.Identity()]) != 0 || len(saved.Undo) != 0 || len(saved.Redo) != 1 || saved.Redo[0].Latest != nil || saved.Pages[0].Inputs.Text != p.queryText || len(b.commands.executions) != 0 || b.openJob.busy {
+		if len(b.prefs.Stars[s.repo.Identity()]) != 0 || len(saved.Undo) != 0 || len(saved.Redo) != 1 || saved.Redo[0].Latest != nil || saved.Pages[0].Inputs.Text != p.draft.Text() || len(b.commands.executions) != 0 || b.openJob.busy {
 			t.Fatal("paired installer lost payload/draft or replayed action")
 		}
 		if b.resume.store.HasPairedSnapshot() {
@@ -262,7 +262,7 @@ func TestUndoLateReadCannotModifyReplacementWithSameStableIDs(t *testing.T) {
 			late := receiveProfileCallback(t, q)
 			replacement := newPage(s.repo, "replacement", "history")
 			replacement.id = p.id
-			replacement.queryText = "replacement unpublished input"
+			replacement.draft = replacement.draft.WithText("replacement unpublished input")
 			if replace == "page" {
 				s.pages.Replace(0, replacement)
 			} else {
@@ -272,7 +272,7 @@ func TestUndoLateReadCannotModifyReplacementWithSameStableIDs(t *testing.T) {
 			}
 			late()
 			result, _ = a.UICommandResult(result.RequestID)
-			if result.Status != "canceled" || len(presentationFacts(result, "undo.applied")) != 0 || !reflect.DeepEqual(original, saveUndo(s.undo.past)) || !sameFilterState(before, currentFilter(s, p)) || replacement.queryText != "replacement unpublished input" || s.undo.busy || s.undo.current != nil {
+			if result.Status != "canceled" || len(presentationFacts(result, "undo.applied")) != 0 || !reflect.DeepEqual(original, saveUndo(s.undo.past)) || !sameFilterState(before, currentFilter(s, p)) || replacement.draft.Text() != "replacement unpublished input" || s.undo.busy || s.undo.current != nil {
 				t.Fatal("late inverse modified replaced owner or stack", result.Status, result.Error)
 			}
 		})

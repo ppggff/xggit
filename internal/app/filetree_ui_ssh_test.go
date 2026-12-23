@@ -75,7 +75,7 @@ func TestFileTreeUIRealSSHMetadataFailureRetryDerivedCancelAndRestore(t *testing
 	tt.Frame()
 	history := mustUICommandResult(t, a, a.commands.order[len(a.commands.order)-1])
 	history = waitReadLifecycle(t, a, q, history)
-	if history.CommandID != "file.history" || history.Status != "completed" || s.current() == p || s.current().queryPath != "tree-ui/file.go" {
+	if history.CommandID != "file.history" || history.Status != "completed" || s.current() == p || s.current().query.Path != "tree-ui/file.go" {
 		t.Fatal("original row menu lost remote path", history.Status, history.Error)
 	}
 	activated := a.ExecuteUICommand(a.pageExportRequest("page.activate", uiCommandArgs{Page: p.id}))

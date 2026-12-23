@@ -669,7 +669,7 @@ func (a *App) readLifecycleGuard(e *uiCommandExecution, j *job, generation uint6
 			// Keep the source revision fence for restores, search, blame and tags.
 			target := "page-target:" + p.kind + ":" + p.sourceRev
 			if ref.name == "history" && j.operation == "load-history" && hasHistory(p) {
-				target = "history-target:" + p.kind + ":" + p.queryPath
+				target = "history-target:" + p.kind + ":" + p.query.Path
 			}
 			g.Requests = append(g.Requests, commandKernelRequestFence{Lane: target})
 			if ref.name != "history" {
@@ -727,7 +727,7 @@ func (a *App) lifecycleValue(s *session, p *page, r *gitread.Repo, phase string)
 			v.Revision = p.comparison.New
 		}
 		if v.Path == "" {
-			v.Path = p.queryPath
+			v.Path = p.query.Path
 		}
 		if p.kind == "working" {
 			v.Revision = "WORKTREE"

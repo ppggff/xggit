@@ -68,7 +68,7 @@ func TestDefinitionPresetSaveValidateAndRestartNeverExecute(t *testing.T) {
 	if string(raw1) != string(raw2) {
 		t.Fatal("clean save bumped revision")
 	}
-	if p.historyJob.seq != seq || !reflect.DeepEqual(fp, viewerFingerprint(t, p.repo.Path)) || p.queryText == "not executed" {
+	if p.historyJob.seq != seq || !reflect.DeepEqual(fp, viewerFingerprint(t, p.repo.Path)) || p.draft.Text() == "not executed" {
 		t.Fatal("save executed a step")
 	}
 	a.commands.definitions.store.Close()

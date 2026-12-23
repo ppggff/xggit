@@ -100,7 +100,6 @@ type uiCommandExecution struct {
 	collaboration        *collaborationIntent
 	domainOwner          *session       // Original prepared owner; released with the formal execution.
 	operationKind        string         // Semantic purpose of this formal invocation; independent of recording.
-	filterReferences     *filterState   // Detached original reference scope for actual history inverses.
 	recordObserver       *commandRecord // Observer only; cannot execute or settle business work.
 	observation          bool           // A sequence query result can be inspected but owns no business task.
 	admission            uint64

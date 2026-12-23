@@ -59,7 +59,7 @@ func TestCommandRecordRealReadContinuationUsesOneKernelTerminal(t *testing.T) {
 		}
 	}
 	e := a.commands.executions[r.RequestID]
-	if e.recordObserver != nil || e.filterReferences != nil || e.operationKind != "" || e.kernel.onTask != nil {
+	if e.recordObserver != nil || e.operationKind != "" || e.kernel.onTask != nil {
 		t.Fatal("terminal retained record/business admission context")
 	}
 }
@@ -84,7 +84,7 @@ func TestCommandRecordCanceledReadRejectsLateCallbackAndNewerDraft(t *testing.T)
 	late()
 	done, _ := a.UICommandResult(r.RequestID)
 	after := retainedCommandRecord(t, a, r.ActionID)
-	if done.Status != "canceled" || len(done.Receipts) != 0 || after.Status != "canceled" || after.AfterApplied || p.queryText != "later unsubmitted draft" || !reflect.DeepEqual(before, after) {
+	if done.Status != "canceled" || len(done.Receipts) != 0 || after.Status != "canceled" || after.AfterApplied || p.draft.Text() != "later unsubmitted draft" || !reflect.DeepEqual(before, after) {
 		t.Fatal("late result relabeled a canceled execution", done.Status, after.Status, after.AfterApplied)
 	}
 }
@@ -99,7 +99,7 @@ func TestCommandRecordFailedReadKeepsItsActualInputPrefix(t *testing.T) {
 	}
 	done := waitReadLifecycle(t, a, q, r)
 	record := retainedCommandRecord(t, a, r.ActionID)
-	if done.Status != "failed" || record.Status != "partial" || !record.AfterApplied || record.Receipts.Summary().Count == 0 || p.queryText != "actual input prefix" {
+	if done.Status != "failed" || record.Status != "partial" || !record.AfterApplied || record.Receipts.Summary().Count == 0 || p.draft.Text() != "actual input prefix" {
 		t.Fatal("failed read lost or fabricated its actual prefix", done.Status, record.Status, record.AfterApplied)
 	}
 }
@@ -175,10 +175,10 @@ func TestCommandTaskSuccessAndUIChangeCannotInventReceipt(t *testing.T) {
 	}
 	a.observeCommandTask(e, task.state.ID, "observed-read", "run", 1)
 	e.kernel.finishBody(nil)
-	p.queryText = "unrelated UI state"
+	p.draft = p.draft.WithText("unrelated UI state")
 	task.finish(nil)
 	record := retainedCommandRecord(t, a, e.result.ActionID)
-	if record.Status != "succeeded" || record.AfterApplied || record.Receipts.Summary().Count != 0 || len(record.Tasks) != 1 || record.Tasks[0].Result != "ok" || strings.Contains(string(record.After), p.queryText) {
+	if record.Status != "succeeded" || record.AfterApplied || record.Receipts.Summary().Count != 0 || len(record.Tasks) != 1 || record.Tasks[0].Result != "ok" || strings.Contains(string(record.After), p.draft.Text()) {
 		t.Fatal("task counter or UI snapshot became business application", record.Status, record.AfterApplied)
 	}
 	// The low-level kernel still cannot observe an invalid parent context as success.
@@ -217,7 +217,7 @@ func TestCommandRecordNestedPartialFreezesActualPrefixBeforeLaterDraft(t *testin
 	}
 	auxiliaryRun(t, a, "commands.sequence.cancel", uiCommandArgs{Target: r.RequestID})
 	final, _ := a.UICommandResult(r.RequestID)
-	if final.Status != "partial" || !sequenceView(t, final).HasEffects || p.queryText != "newer unsubmitted draft" {
+	if final.Status != "partial" || !sequenceView(t, final).HasEffects || p.draft.Text() != "newer unsubmitted draft" {
 		t.Fatal("partial prefix lost", final.Status)
 	}
 	for _, original := range originals {

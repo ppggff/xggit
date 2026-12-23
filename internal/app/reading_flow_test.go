@@ -129,11 +129,11 @@ func TestNonCommitTagCannotBecomeHistoryRoot(t *testing.T) {
 	}
 	p := newPage(s.repo, "Tag · blob", "tag")
 	p.sourceRev = "object"
-	p.queryText = "refs/tags/blob"
+	p.draft = p.draft.WithText("refs/tags/blob")
 	saved := pageSnapshot(p)
 	q := newPage(s.repo, saved.Title, saved.Kind)
 	applyPageInputs(q, saved)
-	if q.sourceRev != "object" || q.queryText != "refs/tags/blob" {
+	if q.sourceRev != "object" || q.draft.Text() != "refs/tags/blob" {
 		t.Fatal("tag object identity lost")
 	}
 }
@@ -142,7 +142,7 @@ func TestTagAliasesAndFileOnlyRefreshIdentity(t *testing.T) {
 	r := &gitread.Repo{}
 	p := newPage(r, "Tag · first", "tag")
 	p.sourceRev = "same-object"
-	p.queryText = "refs/tags/first"
+	p.draft = p.draft.WithText("refs/tags/first")
 	s := &session{pages: workspacenav.Of(p)}
 	if tagPageIndex(s, "refs/tags/second", "same-object", r.Location()) != -1 {
 		t.Fatal("alias reused wrong tag name")

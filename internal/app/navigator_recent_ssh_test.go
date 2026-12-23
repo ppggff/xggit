@@ -81,7 +81,7 @@ func TestRecentPagesRealSSH(t *testing.T) {
 		closePageForTest(t, a, s)
 		readRun(t, a, wait, "navigation.recent.open", uiCommandArgs{Target: recentPageID(v)})
 		opened := s.current()
-		if opened.kind != kind || opened.repo.Identity() != r.Identity() || opened.repo.Path != r.Path || navPageLocator(opened) != r.Head || opened.queryPath != "README.md" {
+		if opened.kind != kind || opened.repo.Identity() != r.Identity() || opened.repo.Path != r.Path || navPageLocator(opened) != r.Head || opened.query.Path != "README.md" {
 			t.Fatal("SSH reopened another source, worktree or revision")
 		}
 		if kind == "file" && len(opened.commits) == 0 || kind == "blame" && len(opened.blame.Lines()) == 0 {

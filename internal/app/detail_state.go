@@ -21,7 +21,7 @@ func rememberDetail(p *page) {
 	snapshot := &page{
 		id: p.id, commandInstance: p.commandInstance, repo: p.repo, kind: p.kind, title: p.title,
 		loadingSnapshot: true, detailDisplayOwner: p,
-		pageQueryState: pageQueryState{queryPath: p.queryPath, follow: p.follow, query: gitread.Query{Tips: slices.Clone(p.query.Tips)}},
+		pageQueryState: pageQueryState{follow: p.follow, query: gitread.Query{Path: p.query.Path, Tips: slices.Clone(p.query.Tips)}},
 		readingSession: p.readingSession, parent: p.parent,
 		stashParts: p.stashParts, stashPart: p.stashPart, onlyFile: p.onlyFile,
 		infoX: p.infoX, infoY: p.infoY, infoReadingVersion: p.infoReadingVersion, infoOpen: p.infoOpen,
@@ -103,7 +103,7 @@ func installFileIdentity(p *page, f gitread.File) {
 }
 func detailMatchesSnapshot(p *page) bool {
 	old := p.detail.shown
-	return old != nil && p.commit.OID == old.commit.OID && p.comparison == old.comparison && p.mode == old.mode && p.scope == old.scope && p.side == old.side && p.fullContext == old.fullContext && (p.kind != "file" || p.onlyFile == old.onlyFile && p.follow == old.follow && p.queryPath == old.queryPath)
+	return old != nil && p.commit.OID == old.commit.OID && p.comparison == old.comparison && p.mode == old.mode && p.scope == old.scope && p.side == old.side && p.fullContext == old.fullContext && (p.kind != "file" || p.onlyFile == old.onlyFile && p.follow == old.follow && p.query.Path == old.query.Path)
 }
 
 // Context expansion, column layout and other display options do not change

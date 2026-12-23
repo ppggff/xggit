@@ -102,11 +102,11 @@ func TestFileBodySnapshotLateSuccessAndFailureRejectReplacementPage(t *testing.T
 			}
 			replacement := newPage(p.repo, "replacement", "artifact")
 			replacement.id = q.id
-			replacement.queryText = "unsubmitted replacement draft"
+			replacement.draft = replacement.draft.WithText("unsubmitted replacement draft")
 			s.pages.Replace(s.pages.Len()-1, replacement)
 			before := p.body
 			callback()
-			if q.body != nil || replacement.body != nil || p.body != before || replacement.queryText != "unsubmitted replacement draft" || q.fileJob.result != "canceled" || len(a.commands.order) != count {
+			if q.body != nil || replacement.body != nil || p.body != before || replacement.draft.Text() != "unsubmitted replacement draft" || q.fileJob.result != "canceled" || len(a.commands.order) != count {
 				t.Fatal("late snapshot body acquired replacement page", failed, q.fileJob.result)
 			}
 		})

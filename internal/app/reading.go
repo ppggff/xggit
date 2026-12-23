@@ -261,43 +261,40 @@ func historyConditions(s *session, p *page, locale ...string) []historyCondition
 	if p.query.Until != "" {
 		out = append(out, historyCondition{"until", t("结束：") + p.query.Until})
 	}
-	filters := p.historyFilters
-	if filters == nil {
-		filters = p.query.Filters
-	}
-	for _, filter := range filters {
+	for _, filter := range p.query.Filters {
 		data, _ := json.Marshal(filter)
 		out = append(out, historyCondition{"filter:" + string(data), historyFilterLabel(filter, locale...)})
 	}
 	return out
 }
-func removeHistoryCondition(s *session, p *page, key string) {
-	switch {
-	case strings.HasPrefix(key, "filter:"):
-		var f gitread.HistoryFilter
-		if json.Unmarshal([]byte(strings.TrimPrefix(key, "filter:")), &f) == nil {
-			p.historyFilters = withoutHistoryFilter(p.historyFilters, f)
-			p.query.Filters = withoutHistoryFilter(p.query.Filters, f)
+
+// withoutHistoryConditions returns the query to read next. The applied one
+// keeps describing the displayed list until that read succeeds.
+func withoutHistoryConditions(p *page, q gitread.Query, keys ...string) gitread.Query {
+	q = cloneUIQuery(q)
+	for _, key := range keys {
+		switch key {
+		case "all":
+			q.Text, q.Since, q.Until, q.Filters = "", "", "", nil
+			if p.kind != "file" {
+				q.Path = ""
+			}
+		case "text":
+			q.Text = ""
+		case "path":
+			q.Path = ""
+		case "since":
+			q.Since = ""
+		case "until":
+			q.Until = ""
+		default:
+			var f gitread.HistoryFilter
+			if value, ok := strings.CutPrefix(key, "filter:"); ok && json.Unmarshal([]byte(value), &f) == nil {
+				q.Filters = withoutHistoryFilter(q.Filters, f)
+			}
 		}
-	case strings.HasPrefix(key, "include:"):
-		delete(p.included, strings.TrimPrefix(key, "include:"))
-	case strings.HasPrefix(key, "hide:"):
-		delete(p.hidden, strings.TrimPrefix(key, "hide:"))
-	case key == "text":
-		p.query.Text = ""
-		if p.queryKind != "提交 ID / 引用" && p.queryKind != "版本代码" {
-			p.queryText = ""
-		}
-	case key == "path":
-		p.queryPath = ""
-		p.query.Path = ""
-	case key == "since":
-		p.since = ""
-		p.query.Since = ""
-	case key == "until":
-		p.until = ""
-		p.query.Until = ""
 	}
+	return q
 }
 func conditionReference(condition historyCondition) string {
 	for _, prefix := range []string{"include:", "hide:"} {

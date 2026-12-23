@@ -152,36 +152,36 @@ func TestHistoryLogicDraftAndLocate(t *testing.T) {
 	tt.Type("/")
 	tt.Type("(")
 	tt.Frame()
-	if !strings.Contains(p.queryText, "(") {
-		t.Fatal("open", p.queryText, tt.Texts())
+	if !strings.Contains(p.draft.Text(), "(") {
+		t.Fatal("open", p.draft.Text(), tt.Texts())
 	}
 	tt.Type("First ")
 	tt.Type("/")
 	if _, ok := tt.Find("筛选搜索类型"); !ok {
-		t.Fatal("missing chooser after value", p.queryText, tt.Texts())
+		t.Fatal("missing chooser after value", p.draft.Text(), tt.Texts())
 	}
 	tt.Type("or")
 	tt.Key(0, ui.KeySpace)
 	tt.Frame()
-	if !strings.Contains(p.queryText, "/or") {
-		t.Fatal("or", p.queryText, tt.Texts())
+	if !strings.Contains(p.draft.Text(), "/or") {
+		t.Fatal("or", p.draft.Text(), tt.Texts())
 	}
 	tt.Type("Second ")
 	tt.Key(0, ui.KeyEnter)
 	tt.Frame()
 	if p.query.Text != "" || p.historyJob.busy {
-		t.Fatal("unfinished draft submitted", p.query, p.queryText, p.historyJob.busy, a.error)
+		t.Fatal("unfinished draft submitted", p.query, p.draft.Text(), p.historyJob.busy, a.error)
 	}
 	tt.Type("/")
 	tt.Type(")")
 	tt.Frame()
-	if !strings.Contains(p.queryText, ")") {
-		t.Fatal("close", p.queryText, tt.Texts())
+	if !strings.Contains(p.draft.Text(), ")") {
+		t.Fatal("close", p.draft.Text(), tt.Texts())
 	}
 	tt.Key(0, ui.KeyEnter)
 	r := wait(mustUICommandResult(t, a, a.commands.order[len(a.commands.order)-1]))
 	if r.CommandID != "history.search" || r.Status != "completed" || len(p.query.Terms()) != 2 || len(p.commits) != 2 {
-		t.Fatal(r.CommandID, r.Error, p.query, p.queryText, a.error)
+		t.Fatal(r.CommandID, r.Error, p.query, p.draft.Text(), a.error)
 	}
 	readRun(t, a, wait, "history.find", uiCommandArgs{Mode: "locate", Query: uiText("First")})
 	readRun(t, a, wait, "history.find", uiCommandArgs{Query: uiText("/( ")})

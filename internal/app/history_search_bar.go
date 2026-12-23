@@ -133,7 +133,7 @@ func (a *App) historySearchBar(f *historyFrame, v *historyview.Values, locate hi
 			v.FindStatus = ""
 		}
 	} else {
-		if p.queryKind == gitread.ExpressionKind {
+		if p.draft.Kind() == gitread.ExpressionKind {
 			v.Query.Value = ""
 			v.Kind = "commit"
 			v.Regexp = false
@@ -148,10 +148,10 @@ func (a *App) historySearchBar(f *historyFrame, v *historyview.Values, locate hi
 			if p.query.Text != "" && p.query.Kind != gitread.ExpressionKind && !expressionDraft(v.Kind, v.Query.Value, v.Regexp) {
 				mode = ""
 			}
-			if p.editingTerm != "" {
+			if p.draft.Term() != "" {
 				mode = "replace"
 			}
-			v.Search = f.control(f.tr("搜索"), "search", "history.search", uiCommandArgs{Mode: mode, Target: p.editingTerm}, false, false)
+			v.Search = f.control(f.tr("搜索"), "search", "history.search", uiCommandArgs{Mode: mode, Target: p.draft.Term()}, false, false)
 			v.ClearQuery = f.control(f.tr("清除历史搜索"), "close", "search.input", uiCommandArgs{Query: uiText("")}, false, false)
 		}
 		filter := p.historyFilter()
@@ -169,7 +169,7 @@ func (a *App) historySearchBar(f *historyFrame, v *historyview.Values, locate hi
 		}
 	}
 	v.ShowRegexp = v.Kind != "ref" && v.Kind != "path" && v.Kind != "date"
-	v.Expression = expressionDraft(v.Kind, v.Query.Value, v.Regexp) && ((v.LocateMode && p.historyFind.Editing == "") || (!v.LocateMode && p.editingTerm == ""))
+	v.Expression = expressionDraft(v.Kind, v.Query.Value, v.Regexp) && ((v.LocateMode && p.historyFind.Editing == "") || (!v.LocateMode && p.draft.Term() == ""))
 	var syntax error
 	if v.LocateMode {
 		syntax = locate.draftErr
@@ -239,7 +239,7 @@ func historySearchState(s *session, p *page) *UIHistorySearch {
 	}
 	b := &p.enrich
 	filter := p.historyFilter()
-	v := &UIHistorySearch{CanEdit: filter.editable, FilterStatus: filter.status, FilterAction: filter.action, Terms: p.query.Terms(), Paused: s.enrichmentPaused, Edit: p.editingTerm, Hidden: b.hidden, Loaded: b.done, Total: b.total, Retry: b.attempt}
+	v := &UIHistorySearch{CanEdit: filter.editable, FilterStatus: filter.status, FilterAction: filter.action, Terms: p.query.Terms(), Paused: s.enrichmentPaused, Edit: p.draft.Term(), Hidden: b.hidden, Loaded: b.done, Total: b.total, Retry: b.attempt}
 	selected := p.selectionForTerms("filter", v.Terms)
 	find := p.historyFind
 	pinned, _ := gitread.DecodeTerms(find.Pinned)
@@ -260,8 +260,8 @@ func historySearchState(s *session, p *page) *UIHistorySearch {
 			v.SyntaxHint = l.draftErr.Error()
 		}
 	} else {
-		if expressionDraft(commandSearchKindID(p.queryKind), p.queryText, p.searchRegexp) {
-			if _, err := parseHistoryExpression(p.queryText, v.Terms); err != nil {
+		if expressionDraft(commandSearchKindID(p.draft.Kind()), p.draft.Text(), p.draft.Regexp()) {
+			if _, err := parseHistoryExpression(p.draft.Text(), v.Terms); err != nil {
 				v.SyntaxHint = err.Error()
 			}
 		}

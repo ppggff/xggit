@@ -23,11 +23,11 @@ func TestPageIsolationExternalFetchKeepsBothPageContexts(t *testing.T) {
 	p.referenceMode = "selected"
 	p.included = map[string]bool{"refs/remotes/fixture/tracked": true}
 	p.query.Text, p.query.Kind = "", ""
-	p.queryText = "foreground draft"
+	p.draft = p.draft.WithText("foreground draft")
 	other := newPage(p.repo, "other", "history")
 	other.referenceMode = "selected"
 	other.included = map[string]bool{"refs/heads/missing-but-retained": true}
-	other.queryText, other.sideFilter = "background draft", "own sidebar filter"
+	other.sideFilter, other.draft = "own sidebar filter", other.draft.WithText("background draft")
 	s.pages.Append(other)
 	for i := 0; i < 2; i++ {
 		a.maintainExternalReads()

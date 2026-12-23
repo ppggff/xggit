@@ -7,8 +7,8 @@ import (
 	"strings"
 )
 
-// Packages that hold the state of one part of a page. Each names everything it
-// may use from other packages.
+// Packages or files that hold the state of one part of a page. Each names
+// everything it may use from other packages.
 var partStates = map[string]map[string][]string{
 	"internal/readwait/": {},
 	"internal/blamestate/": {
@@ -18,6 +18,10 @@ var partStates = map[string]map[string][]string{
 		"xggit/internal/gitread":           {"BlameLine"},
 		"xggit/internal/readwait":          {"Wait", "Phase"},
 		"xggit/internal/stdwidgets":        {"ListPosition"},
+	},
+	"internal/historyread/draft.go": {
+		"strconv":                {"Atoi"},
+		"xggit/internal/gitread": {"HistoryFilter", "HistoryTerm", "Query"},
 	},
 }
 

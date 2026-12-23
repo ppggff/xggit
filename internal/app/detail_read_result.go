@@ -97,7 +97,7 @@ func (a *App) prepareDetailRead(p *page, e *uiCommandExecution) (*detailReadPlan
 	plan.files = plan.readingTarget.listRequest(plan.mode)
 	plan.files.RestorePath, plan.files.ExactPath = path, modeChange
 	if plan.singlePath == "" {
-		plan.files.FilterPath, plan.files.OnlyFile, plan.files.Follow = p.queryPath, p.kind == "file" && p.onlyFile, p.follow
+		plan.files.FilterPath, plan.files.OnlyFile, plan.files.Follow = p.query.Path, p.kind == "file" && p.onlyFile, p.follow
 		plan.files.Tips = append([]string(nil), p.query.Tips...)
 	}
 	if missingShallowParent(p) {

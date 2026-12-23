@@ -54,7 +54,7 @@ func (p commandUndo) info() UICommandUndoPolicy {
 	case undoCondition:
 		return UICommandUndoPolicy{"state", []string{"filter", "scope"}, "仅移除引用条件时撤销引用范围；其它条件变化撤销筛选，均等待主历史读取成功"}
 	case undoScope:
-		return UICommandUndoPolicy{"state", []string{"scope"}, "引用范围实际变化且主历史读取成功后"}
+		return UICommandUndoPolicy{"state", []string{"filter", "scope"}, "引用范围实际变化且主历史读取成功后；同时应用了被取代的筛选时撤销筛选"}
 	case undoClosePage:
 		return UICommandUndoPolicy{"state", []string{"close-page"}, "可恢复的非主历史页面实际关闭后"}
 	}

@@ -93,7 +93,7 @@ func TestCatalogMigrationKeepsThreeRepositoriesAndReadingInputs(t *testing.T) {
 	a.restore = a.prefs.OpenSessions
 	s := &session{repo: r, pages: workspacenav.Of(newPage(r, "历史", "history"))}
 	a.restoreSession(s)
-	if s.pages.Len() != 4 || s.pages.Index() != 2 || s.pages.At(0).queryText != "未提交搜索" || s.pages.At(3).restoreSnapshot().BlameLine != 9 || a.resume.panels.AutoLimitText != "unfinished" {
+	if s.pages.Len() != 4 || s.pages.Index() != 2 || s.pages.At(0).draft.Text() != "未提交搜索" || s.pages.At(3).restoreSnapshot().BlameLine != 9 || a.resume.panels.AutoLimitText != "unfinished" {
 		t.Fatal("reading/input restoration changed")
 	}
 	a.catalog.store.Close()

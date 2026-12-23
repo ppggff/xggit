@@ -138,7 +138,7 @@ func TestFileSelectionFailureAndPendingRestartDoNotReplay(t *testing.T) {
 		t.Fatal(request)
 	}
 	r := a.ExecuteUICommand(a.pageCommandRequest("file.select", `{"path":"deep/nested/你好 file.go"}`))
-	p.queryText = "unsubmitted search C"
+	p.draft = p.draft.WithText("unsubmitted search C")
 	saved := capturePage(p)
 	if saved.CurrentPath != "README.md" {
 		t.Fatal("pending path saved as displayed", saved.CurrentPath)
@@ -166,7 +166,7 @@ func TestFileSelectionFailureAndPendingRestartDoNotReplay(t *testing.T) {
 	for dest.historyJob.busy || dest.detailJob.busy || dest.fileJob.busy {
 		fileSelectionApply(t, rq)
 	}
-	if dest.currentPath != "README.md" || dest.queryText != p.queryText || len(b.commands.executions) != 0 || b.fileRequestState(owner, dest) != nil || !reflect.DeepEqual(before, b.prefs.NavigatorRecent) {
+	if dest.currentPath != "README.md" || dest.draft.Text() != p.draft.Text() || len(b.commands.executions) != 0 || b.fileRequestState(owner, dest) != nil || !reflect.DeepEqual(before, b.prefs.NavigatorRecent) {
 		t.Fatal("restoration replayed request or lost actual reading", dest.currentPath)
 	}
 	owner.stop()

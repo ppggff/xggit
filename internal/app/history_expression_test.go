@@ -42,7 +42,7 @@ func TestHistoryExpressionCommands(t *testing.T) {
 		t.Fatal("removing group head")
 	}
 	run("search.input", uiCommandArgs{Target: "term:1"})
-	if p.queryText != "First" || p.editingTerm != "1" {
+	if p.draft.Text() != "First" || p.draft.Term() != "1" {
 		t.Fatal("edit")
 	}
 	run("history.search", uiCommandArgs{Mode: "replace", Target: "1", Kind: "hash", Query: uiText(p.commits[0].OID[8:])})
@@ -308,8 +308,8 @@ func TestHistoryExpressionNativeSubmission(t *testing.T) {
 	if err := tt.Click("综合：Second"); err != nil {
 		t.Fatal(err, tt.Texts())
 	}
-	if p.editingTerm != "0" || p.queryText != "Second" {
-		t.Fatal(p.editingTerm, p.queryText)
+	if p.draft.Term() != "0" || p.draft.Text() != "Second" {
+		t.Fatal(p.draft.Term(), p.draft.Text())
 	}
 }
 

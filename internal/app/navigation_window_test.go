@@ -91,7 +91,7 @@ func TestNavigationLargeQueryBackForwardRestoresReading(t *testing.T) {
 	if n.index != start+1 || n.visits[start].commits != nil || !n.visits[start].needsRestore {
 		t.Fatalf("query retained old history: %d -> %d, rows=%d", start, n.index, len(n.visits[start].commits))
 	}
-	p.queryText = "unsent"
+	p.draft = p.draft.WithText("unsent")
 	count := len(n.visits)
 	readRun(t, a, wait, "navigation.back", uiCommandArgs{})
 	back := s.current()
@@ -101,7 +101,7 @@ func TestNavigationLargeQueryBackForwardRestoresReading(t *testing.T) {
 		t.Fatalf("restored rows=%d commit=%s cursor=%s file=%s anchor=%s offset=%v", len(back.commits), back.commit.OID, historyGraphCursor(back), back.currentPath, saved.TopCommit, saved.Reading.History.Offset)
 	}
 	readRun(t, a, wait, "navigation.forward", uiCommandArgs{})
-	if s.current() != p || p.queryText != "unsent" || len(p.commits) != 1 || len(n.visits) != count || n.index != start+1 {
+	if s.current() != p || p.draft.Text() != "unsent" || len(p.commits) != 1 || len(n.visits) != count || n.index != start+1 {
 		t.Fatal("forward changed the newer query, draft or trail")
 	}
 	readRun(t, a, wait, "navigation.back", uiCommandArgs{})

@@ -271,7 +271,7 @@ func TestHistorySelectionRestoreSelectedBDoesNotReplayOrUseAReading(t *testing.T
 	if r.Status != "accepted" {
 		t.Fatal(r)
 	}
-	p.queryText = "unsubmitted C"
+	p.draft = p.draft.WithText("unsubmitted C")
 	saved := capturePage(p)
 	data, _ := json.Marshal(saved)
 	var decoded savedPage
@@ -297,8 +297,8 @@ func TestHistorySelectionRestoreSelectedBDoesNotReplayOrUseAReading(t *testing.T
 			t.Fatal("restore timeout")
 		}
 	}
-	if q.commit.OID != saved.Commit || q.queryText != "unsubmitted C" || len(b.commands.executions) != 0 || len(b.prefs.NavigatorRecent) != 0 {
-		t.Fatal("restore replayed or restored wrong target", q.commit.OID, q.queryText)
+	if q.commit.OID != saved.Commit || q.draft.Text() != "unsubmitted C" || len(b.commands.executions) != 0 || len(b.prefs.NavigatorRecent) != 0 {
+		t.Fatal("restore replayed or restored wrong target", q.commit.OID, q.draft.Text())
 	}
 	if !reflect.DeepEqual(before, a.prefs.NavigatorRecent) {
 		t.Fatal("cancel changed MRU")

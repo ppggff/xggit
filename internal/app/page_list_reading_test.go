@@ -57,7 +57,7 @@ func TestExpandedCommitHighlightsAppliedFilterAndLiveLocate(t *testing.T) {
 	a, p, wait := readingFixture(t)
 	p.commit.Message = "subject\n\nBody Cache and 你好\nnext line"
 	p.query = gitread.Query{Kind: "提交信息", Text: "^Body Cache", Regexp: true}
-	p.queryText = "next line"
+	p.draft = p.draft.WithText("next line")
 	readRun(t, a, wait, "history.find", uiCommandArgs{Mode: "locate", Query: uiText("你好")})
 	readRun(t, a, wait, "layout.panel", uiCommandArgs{Panel: "commit-info", Visible: uiBool(true)})
 	var hits []string

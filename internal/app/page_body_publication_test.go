@@ -135,7 +135,7 @@ func TestReadingConfigurationCommandsRestoreAndRejectPurely(t *testing.T) {
 		t.Fatal("missing condition identity")
 	}
 	readRun(t, a, wait, "history.condition.remove", uiCommandArgs{Target: key})
-	if len(p.historyFilters) != 0 {
+	if len(p.query.Filters) != 0 {
 		t.Fatal("condition not removed")
 	}
 	for _, id := range []string{"comparison.configure", "history.order", "history.condition.remove"} {
@@ -230,8 +230,8 @@ func TestReadingConfigurationMergeParentAndBackgroundOwnership(t *testing.T) {
 	for q.historyJob.busy || q.detailJob.busy || q.fileJob.busy || q.parkedReading() != nil {
 		fileSelectionApply(t, queue)
 	}
-	if len(a.commands.order) != count || q.parent != 1 || !q.comparison.IgnoreSpace || q.queryText != saved.SearchText {
-		t.Fatalf("merge recovery: commands %d/%d parent %d ignore %t draft %q/%q", len(a.commands.order), count, q.parent, q.comparison.IgnoreSpace, q.queryText, saved.SearchText)
+	if len(a.commands.order) != count || q.parent != 1 || !q.comparison.IgnoreSpace || q.draft.Text() != saved.SearchText {
+		t.Fatalf("merge recovery: commands %d/%d parent %d ignore %t draft %q/%q", len(a.commands.order), count, q.parent, q.comparison.IgnoreSpace, q.draft.Text(), saved.SearchText)
 	}
 }
 

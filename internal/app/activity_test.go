@@ -170,7 +170,7 @@ func TestRepositoryReadCancelBannerAndActivityRestore(t *testing.T) {
 			a, _, p := operationFixture(t)
 			a.loadWorkspace()
 			defer a.resume.store.Close()
-			p.queryText = "unsubmitted"
+			p.draft = p.draft.WithText("unsubmitted")
 			p.currentPath = "README.md"
 			a.openJob = job{busy: true, seq: 6}
 			p.fileJob = job{busy: true, seq: 7}
@@ -191,7 +191,7 @@ func TestRepositoryReadCancelBannerAndActivityRestore(t *testing.T) {
 				t.Fatal(err)
 			}
 			last, _ := a.UICommandResult(a.commands.order[len(a.commands.order)-1])
-			if a.openJob.busy || !p.fileJob.busy || p.queryText != "unsubmitted" || p.currentPath != "README.md" || preferenceKey(a.prefs) != settings || last.CommandID != "task.cancel" || last.Status != "completed" {
+			if a.openJob.busy || !p.fileJob.busy || p.draft.Text() != "unsubmitted" || p.currentPath != "README.md" || preferenceKey(a.prefs) != settings || last.CommandID != "task.cancel" || last.Status != "completed" {
 				t.Fatal("cancel lost unrelated task, draft or setting", last)
 			}
 			if surface == "banner" && tt.HasText("正在读取仓库…") || surface == "activity" && tt.HasText(label) {
@@ -255,7 +255,7 @@ func TestRepositoryReadCancelDuringStartupKeepsPendingReading(t *testing.T) {
 	a, _, p := operationFixture(t)
 	a.loadWorkspace()
 	defer a.resume.store.Close()
-	p.queryText, p.currentPath = "pending draft", "README.md"
+	p.currentPath, p.draft = "README.md", p.draft.WithText("pending draft")
 	a.captureSessions()
 	first := a.prefs.OpenSessions[0]
 	second := first
@@ -504,7 +504,7 @@ func TestActivityUpdateBadgeLeavesTitleBarGeometryAndParticlesInPlace(t *testing
 func TestActivityPanelHasSemanticIconsAndRecentDetails(t *testing.T) {
 	a, s, p := operationFixture(t)
 	p.kind = "blame"
-	p.queryPath = "src/file.go"
+	p.query.Path = "src/file.go"
 	p.query.Tips = []string{strings.Repeat("a", 40)}
 	p.sourceRev = p.query.Tips[0]
 	rememberRecentPage(t, a, p)

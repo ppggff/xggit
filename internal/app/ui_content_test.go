@@ -164,15 +164,15 @@ func TestReferenceScopeIsNotACondition(t *testing.T) {
 		t.Fatal("condition did not copy canonical ref")
 	}
 	p.query.Path = "src"
-	p.queryPath = "src"
+	p.query.Path = "src"
 	tt.Frame()
 	if err := tt.Click("路径：src"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Key(ui.Cmd, ui.KeyA)
 	tt.Type("focused-path")
-	if !p.filtersOpen || p.filterDraft.Path != "focused-path" {
-		t.Fatal("condition did not focus actual path input", p.filterDraft.Path)
+	if !p.filtersOpen || p.draft.Filter().Path != "focused-path" {
+		t.Fatal("condition did not focus actual path input", p.draft.Filter().Path)
 	}
 
 }
@@ -183,23 +183,20 @@ func TestFilterChipsFocusEditableFields(t *testing.T) {
 		s := a.current()
 		p := s.pages.At(0)
 		p.query = gitread.Query{Kind: "作者", Text: "Alice", Path: "src", Since: "2026-01-01"}
-		p.queryKind = "作者"
-		p.queryText = "Alice"
-		p.queryPath = "src"
-		p.since = "2026-01-01"
+		p.draft = p.draft.WithKind("作者").WithText("Alice")
 		tt := ui.NewTester(func(c *ui.Context) { a.historyView(c, s, p) }, width, 500)
 		for _, field := range []struct {
 			label string
-			value *string
-		}{{"路径：src", &p.filterDraft.Path}, {"起始：2026-01-01", &p.filterDraft.Since}, {"作者：Alice", &p.queryText}} {
+			value func() string
+		}{{"路径：src", func() string { return p.draft.Filter().Path }}, {"起始：2026-01-01", func() string { return p.draft.Filter().Since }}, {"作者：Alice", func() string { return p.draft.Text() }}} {
 			if err := tt.Click(field.label); err != nil {
 				t.Fatal(err)
 			}
 			tt.Frame()
 			tt.Key(ui.Cmd, ui.KeyA)
 			tt.Type("edited")
-			if *field.value != "edited" {
-				t.Fatal("chip focused wrong field", width, field.label, *field.value)
+			if field.value() != "edited" {
+				t.Fatal("chip focused wrong field", width, field.label, field.value())
 			}
 		}
 	}

@@ -154,7 +154,7 @@ func TestTagCancellationInvalidationAndIndependentOrigin(t *testing.T) {
 			case "repo-closed":
 				a.sessions = workspacenav.Tabs[*session]{}
 			case "name":
-				p.queryText = "other name"
+				p.draft = p.draft.WithText("other name")
 			case "object":
 				p.sourceRev = p.repo.EmptyTree
 			case "worktree":

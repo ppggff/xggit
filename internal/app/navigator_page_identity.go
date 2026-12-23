@@ -108,7 +108,7 @@ func buildPageTarget(p *page) *navPageTarget {
 		q := canonicalPageQuery(p.query)
 		t.Query = &q
 	case "tag":
-		t.Name, t.Revision = p.queryText, p.sourceRev
+		t.Name, t.Revision = p.draft.Text(), p.sourceRev
 		if p.tag != nil && p.tag.OID != "" {
 			t.Revision = p.tag.OID
 		}
@@ -186,9 +186,9 @@ func pageIdentityFor(p *page) pageIdentity {
 		if len(p.query.Tips) == 1 {
 			rev = p.query.Tips[0]
 		}
-		return pageIdentity{key: rev, path: p.queryPath}
+		return pageIdentity{key: rev, path: p.query.Path}
 	case "blame":
-		return pageIdentity{key: p.sourceRev, path: p.queryPath}
+		return pageIdentity{key: p.sourceRev, path: p.currentPath}
 	}
 	t := buildPageTarget(p)
 	if t == nil {

@@ -46,7 +46,7 @@ func TestVersionFilesFormalFactsTargetsAndDetachedData(t *testing.T) {
 	p := a.current().current()
 	opened := presentationFacts(r, "page.rebuilt")
 	closed := presentationFacts(r, "version-files.activated")
-	if p == origin || p.sourceRev != origin.repo.Head || p.queryPath != "other.txt" || a.versionFiles.Open || len(opened) != 1 || len(closed) != 1 || closed[0].After.VersionFiles.Open || opened[0].After.Lifecycle.PageID != p.id || len(opened[0].After.ObjectIDs) != 1 || opened[0].After.ObjectIDs[0] != p.commit.OID {
+	if p == origin || p.sourceRev != origin.repo.Head || p.query.Path != "other.txt" || a.versionFiles.Open || len(opened) != 1 || len(closed) != 1 || closed[0].After.VersionFiles.Open || opened[0].After.Lifecycle.PageID != p.id || len(opened[0].After.ObjectIDs) != 1 || opened[0].After.ObjectIDs[0] != p.commit.OID {
 		t.Fatal("fixed navigation fact wrong", r)
 	}
 	if len(a.prefs.Recent[p.repo.Identity()]) == 0 || a.prefs.Recent[p.repo.Identity()][0].Target != p.commit.OID {
@@ -111,7 +111,7 @@ func TestVersionFilesFormalFailedOrLoadingEmptyCacheRequiresPrimaryRead(t *testi
 			readRun(t, a, wait, "navigation.files.open", uiCommandArgs{})
 			readRun(t, a, wait, "navigation.files.load", uiCommandArgs{})
 			cached := newPage(s.repo, "pending file", "file")
-			cached.sourceRev, cached.currentPath, cached.queryPath = s.repo.Head, "other.txt", "other.txt"
+			cached.sourceRev, cached.currentPath, cached.query.Path = s.repo.Head, "other.txt", "other.txt"
 			cached.query = gitread.Query{Tips: []string{s.repo.Head}, Path: "other.txt", Kind: "提交", Limit: 200}
 			s.pages.Append(cached)
 			if mode == "failed" {
@@ -267,7 +267,7 @@ func TestVersionFilesFormalCachedSnapshotRestoresBeforeActivation(t *testing.T) 
 			readRun(t, a, wait, "navigation.files.load", uiCommandArgs{})
 			readRun(t, a, wait, "navigation.files.activate", uiCommandArgs{Path: "other.txt", Kind: kind})
 			opened := s.current()
-			opened.queryText = "unsubmitted snapshot input"
+			opened.draft = opened.draft.WithText("unsubmitted snapshot input")
 			saved := pageSnapshot(opened)
 			readRun(t, a, wait, "page.close", uiCommandArgs{})
 			if s.current() != origin {
@@ -291,8 +291,8 @@ func TestVersionFilesFormalCachedSnapshotRestoresBeforeActivation(t *testing.T) 
 				}
 			}
 			r = waitExport(t, a, q, r)
-			if r.Status != "completed" || s.current() != placeholder || a.versionFiles.Open || s.pages.Len() != 2 || placeholder.parkedReading() != nil || placeholder.restoring() || placeholder.listTarget() != nil || placeholder.queryText != "unsubmitted snapshot input" {
-				t.Fatal("cached snapshot not restored before activation", r.Status, s.current() == placeholder, s.pages.Len(), placeholder.parkedReading() != nil, placeholder.restoring(), placeholder.listTarget() != nil, placeholder.queryText)
+			if r.Status != "completed" || s.current() != placeholder || a.versionFiles.Open || s.pages.Len() != 2 || placeholder.parkedReading() != nil || placeholder.restoring() || placeholder.listTarget() != nil || placeholder.draft.Text() != "unsubmitted snapshot input" {
+				t.Fatal("cached snapshot not restored before activation", r.Status, s.current() == placeholder, s.pages.Len(), placeholder.parkedReading() != nil, placeholder.restoring(), placeholder.listTarget() != nil, placeholder.draft.Text())
 			}
 			if kind == "history" && len(placeholder.commits) == 0 || kind == "blame" && len(placeholder.blame.Lines()) == 0 {
 				t.Fatal("empty restored primary content")

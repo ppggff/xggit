@@ -2,6 +2,6 @@ package app
 
 import "reflect"
 
-func scopeFlagsMatch(p *page, v filterState) bool {
-	return p.referenceMode == v.ReferenceMode && reflect.DeepEqual(cloneFlags(p.included), cloneFlags(v.Included)) && reflect.DeepEqual(cloneFlags(p.hidden), cloneFlags(v.Hidden))
+func sameReferences(a, b filterState) bool {
+	return a.ReferenceMode == b.ReferenceMode && reflect.DeepEqual(cloneFlags(a.Included), cloneFlags(b.Included)) && reflect.DeepEqual(cloneFlags(a.Hidden), cloneFlags(b.Hidden))
 }

@@ -16,10 +16,10 @@ func TestIdentitySearchKeepsAppliedScopeAndUsesLiteralEmail(t *testing.T) {
 	p.query = gitread.Query{Tips: []string{strings.Repeat("a", 40)}, Exact: []string{strings.Repeat("b", 40)}, Kind: "提交信息", Text: "old", Path: "src", Since: "2026-01-01", Filters: []gitread.HistoryFilter{{Path: "docs"}}, Regexp: true}
 	co := gitread.Commit{Author: "Same"}.WithIdentity(gitread.CommitIdentity{Email: "a+b@example.test", Committer: "Builder", CommitterEmail: "build@example.test"})
 	q := prepareIdentitySearch(s, p, co, "作者", true)
-	if q == p || q.queryText != "<a+b@example.test>" || q.searchRegexp || q.queryPath != "src" || q.since != "2026-01-01" || !reflect.DeepEqual(q.query.Exact, p.query.Exact) || len(q.historyFilters) != 1 {
+	if q == p || q.draft.Text() != "<a+b@example.test>" || q.draft.Regexp() || q.query.Path != "src" || q.query.Since != "2026-01-01" || !reflect.DeepEqual(q.query.Exact, p.query.Exact) || len(q.query.Filters) != 1 {
 		t.Fatal(q)
 	}
-	if p.queryText == q.queryText {
+	if p.draft.Text() == q.draft.Text() {
 		t.Fatal("new tab modified source")
 	}
 	q.query.Tips[0] = "changed"
@@ -27,7 +27,7 @@ func TestIdentitySearchKeepsAppliedScopeAndUsesLiteralEmail(t *testing.T) {
 		t.Fatal("shared scope")
 	}
 	q = prepareIdentitySearch(s, p, co, "提交者", false)
-	if q != p || q.queryText != "<build@example.test>" || q.queryKind != "提交者" || !q.recordSearch {
+	if q != p || q.draft.Text() != "<build@example.test>" || q.draft.Kind() != "提交者" || !q.recordSearch {
 		t.Fatal(q)
 	}
 	if identityQuery("Same", "") != "Same" {
@@ -109,7 +109,7 @@ func TestRecordedSearchReplaysFrozenQueryAndVersion(t *testing.T) {
 	p.query = gitread.Query{Tips: []string{"version"}, Exact: []string{"id"}, Text: "old", Kind: "作者", Regexp: true, Path: "src", Filters: []gitread.HistoryFilter{{Path: "docs", Since: "2026-01-01"}}}
 	v := makeSearchRecord(s, p, p.query, false)
 	q := prepareRecordedSearch(r, v)
-	if q.kind != "revision" || q.queryText != "old" || !q.searchRegexp || !reflect.DeepEqual(q.query.Filters, v.Query.Filters) || q.query.Tips[0] != "version" {
+	if q.kind != "revision" || q.draft.Text() != "old" || !q.draft.Regexp() || !reflect.DeepEqual(q.query.Filters, v.Query.Filters) || q.query.Tips[0] != "version" {
 		t.Fatal(q)
 	}
 	changed := v
@@ -119,11 +119,10 @@ func TestRecordedSearchReplaysFrozenQueryAndVersion(t *testing.T) {
 		t.Fatal("scope omitted from ID")
 	}
 	p.sourceRev = "WORKTREE"
-	p.queryText = "code"
-	p.searchRegexp = true
-	v = makeSearchRecord(s, p, gitread.Query{}, true)
+	p.draft = p.draft.WithText("code").WithRegexp(true)
+	v = makeSearchRecord(s, p, gitread.Query{Text: "code", Regexp: true}, true)
 	q = prepareRecordedSearch(r, v)
-	if q.kind != "search" || q.sourceRev != "WORKTREE" || q.queryText != "code" || !q.searchRegexp {
+	if q.kind != "search" || q.sourceRev != "WORKTREE" || q.draft.Text() != "code" || !q.draft.Regexp() {
 		t.Fatal(q)
 	}
 }
@@ -172,8 +171,7 @@ func TestSearchToolbarAndGeneratedTitlesAcrossLocalesAndWidths(t *testing.T) {
 			s := a.current()
 			p := s.current()
 			p.query = gitread.Query{Kind: "作者", Text: "Alice"}
-			p.queryKind = "作者"
-			p.queryText = "Alice"
+			p.draft = p.draft.WithKind("作者").WithText("Alice")
 			tt := ui.NewTester(func(c *ui.Context) { a.historyView(c, s, p) }, width, 500)
 			tt.SetLocale(locale)
 			for _, label := range []string{"历史搜索", "搜索记录与收藏", "更多"} {

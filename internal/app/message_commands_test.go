@@ -128,7 +128,7 @@ func TestMessageOpenRecoveryKeepsSnapshotAndUnsubmittedCommand(t *testing.T) {
 func TestUnavailableRetryButtonPreservesSavedSessionAcrossFailureAndSuccess(t *testing.T) {
 	a, p, _ := readingFixture(t)
 	s := a.current()
-	p.queryText = "unsubmitted retry draft"
+	p.draft = p.draft.WithText("unsubmitted retry draft")
 	a.captureSessions()
 	saved := a.prefs.OpenSessions[0]
 	s.stop()
@@ -167,8 +167,8 @@ func TestUnavailableRetryButtonPreservesSavedSessionAcrossFailureAndSuccess(t *t
 	if r.Error != nil {
 		t.Log("retry error", *r.Error, a.current().unavailableError, a.openJob.err)
 	}
-	if r.Status != "completed" || a.sessions.Len() != 1 || a.current().unavailable != nil || a.current().current().queryText != "unsubmitted retry draft" || a.current().current().id != saved.Pages[0].PageID {
-		t.Fatal("successful retry lost original page/draft", r, a.current().current().queryText)
+	if r.Status != "completed" || a.sessions.Len() != 1 || a.current().unavailable != nil || a.current().current().draft.Text() != "unsubmitted retry draft" || a.current().current().id != saved.Pages[0].PageID {
+		t.Fatal("successful retry lost original page/draft", r, a.current().current().draft.Text())
 	}
 	for _, task := range r.Tasks {
 		if task.ExecutionID != r.RequestID || task.Binding == nil {
@@ -253,7 +253,7 @@ func TestUnavailableRetryMergeKeepsLaterWorktreeAndPage(t *testing.T) {
 	}
 	main := newPage(rb, "B main", "history")
 	content := newPage(rb, "B comparison", "compare")
-	content.queryText = "later B draft"
+	content.draft = content.draft.WithText("later B draft")
 	b := &session{repo: rb, pages: workspacenav.Restore([]*page{main, content}, 1), workPages: map[string]*page{rb.Path: main}}
 	a.captureSessions()
 	saved := a.prefs.OpenSessions[0]
@@ -276,7 +276,7 @@ func TestUnavailableRetryMergeKeepsLaterWorktreeAndPage(t *testing.T) {
 	}
 	late()
 	r = waitReadLifecycle(t, a, q, r)
-	if r.Status != "completed" || a.sessions.Len() != 1 || a.current().repo.Path != linked || a.current().current() != content || content.queryText != "later B draft" || a.current().workPages[p.repo.Path] == nil {
+	if r.Status != "completed" || a.sessions.Len() != 1 || a.current().repo.Path != linked || a.current().current() != content || content.draft.Text() != "later B draft" || a.current().workPages[p.repo.Path] == nil {
 		t.Fatal("retry merge stole later reading", r.Status, a.current().repo.Path, a.current().current().title)
 	}
 	a.current().stop()
@@ -292,7 +292,7 @@ func TestUnavailableRetryMergePrefersLiveMainOverSavedCache(t *testing.T) {
 		t.Fatal(err)
 	}
 	main := newPage(rb, "live B main", "history")
-	main.queryText = "live B draft"
+	main.draft = main.draft.WithText("live B draft")
 	b := &session{repo: rb, pages: workspacenav.Of(main), workPages: map[string]*page{rb.Path: main}}
 	a.captureSessions()
 	saved := a.prefs.OpenSessions[0]
@@ -312,8 +312,8 @@ func TestUnavailableRetryMergePrefersLiveMainOverSavedCache(t *testing.T) {
 	auxiliaryRun(t, a, "repo.activate", uiCommandArgs{Repository: rb.Identity()})
 	late()
 	r = waitReadLifecycle(t, a, q, r)
-	if r.Status != "completed" || a.current().current() != main || a.current().pages.At(0) != main || a.current().workPages[linked] != main || main.queryText != "live B draft" {
-		t.Fatal("saved B cache replaced later live main", r.Status, a.current().current().title, a.current().current().queryText)
+	if r.Status != "completed" || a.current().current() != main || a.current().pages.At(0) != main || a.current().workPages[linked] != main || main.draft.Text() != "live B draft" {
+		t.Fatal("saved B cache replaced later live main", r.Status, a.current().current().title, a.current().current().draft.Text())
 	}
 	a.current().stop()
 }

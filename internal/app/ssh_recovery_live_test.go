@@ -182,7 +182,7 @@ func TestRealAppSSHDisconnectRetryCancelAndCurrentRestore(t *testing.T) {
 		if a.sessions.Len() != 1 || s.pages.Len() != 1 || a.current() != s || s.current() != p || p.id != pageID || p.commit.OID != selected || p.currentPath != path || body() != content {
 			t.Fatalf("%s changed the active repository, page or file content", stage)
 		}
-		if p.queryText != searchDraft || p.query.Text != "" || p.collaboration.Editing != editor {
+		if p.draft.Text() != searchDraft || p.query.Text != "" || p.collaboration.Editing != editor {
 			t.Fatalf("%s changed the search draft, applied query or comment editor", stage)
 		}
 		checkDraft(a.collaboration.store)

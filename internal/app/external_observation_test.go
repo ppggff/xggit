@@ -26,8 +26,7 @@ func TestExternalHistoryPreservesDraftSelectionBodyAndReading(t *testing.T) {
 	s := a.current()
 	p.query.Text = ""
 	p.query.Kind = ""
-	p.queryText = "unsent draft"
-	p.queryPath = "unsent path"
+	p.draft = p.draft.WithText("unsent draft").WithFilter(gitread.HistoryFilter{Path: "unsent path"})
 	p.restoreHistoryPosition(stdwidgets.ListPosition{Row: 1, Offset: 3})
 	originalBody := p.body
 	original := capturePage(p)
@@ -74,7 +73,7 @@ func TestExternalHistoryRejectsLateDraftAndPanelChange(t *testing.T) {
 				t.Fatal("auto read interfered with command restore state")
 			}
 			if change == "draft" {
-				p.queryText = "newer unsent"
+				p.draft = p.draft.WithText("newer unsent")
 			} else {
 				p.filesHidden = !p.filesHidden
 			}
@@ -82,7 +81,7 @@ func TestExternalHistoryRejectsLateDraftAndPanelChange(t *testing.T) {
 			if !p.externalDirty || p.body != original {
 				t.Fatal("late result published")
 			}
-			if change == "draft" && p.queryText != "newer unsent" {
+			if change == "draft" && p.draft.Text() != "newer unsent" {
 				t.Fatal("draft overwritten")
 			}
 		})
@@ -214,13 +213,13 @@ func TestExternalObservationKeepsMultipleBranchScope(t *testing.T) {
 	s.current().hidden = map[string]bool{"refs/heads/not-included": true}
 	p.query.Text = ""
 	p.query.Kind = ""
-	p.queryText = "scope draft"
+	p.draft = p.draft.WithText("scope draft")
 	beforeIncluded, beforeHidden := preferenceKey(s.current().included), preferenceKey(s.current().hidden)
 	a.maintainExternalReads()
 	externalDrain(t, a, p, q)
 	a.maintainExternalReads()
 	externalDrain(t, a, p, q)
-	if preferenceKey(s.current().included) != beforeIncluded || preferenceKey(s.current().hidden) != beforeHidden || p.queryText != "scope draft" || len(p.query.Tips) != 2 {
+	if preferenceKey(s.current().included) != beforeIncluded || preferenceKey(s.current().hidden) != beforeHidden || p.draft.Text() != "scope draft" || len(p.query.Tips) != 2 {
 		t.Fatal("observation changed branch range", p.query.Tips)
 	}
 }

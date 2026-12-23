@@ -114,14 +114,14 @@ func TestResultCommandsRealGitOpenAtFrozenRevisionAndBack(t *testing.T) {
 	if state.Path != "README.md" || state.Line != 3 || state.SelectedCount != 1 {
 		t.Fatal(state)
 	}
-	p.queryText = "unsubmitted different query"
+	p.draft = p.draft.WithText("unsubmitted different query")
 	readRun(t, a, wait, "search.open", uiCommandArgs{})
 	q := s.current()
 	if q == p || q.currentPath != "README.md" || q.sourceRev != rev || !q.hasSource() || bodyReaderViewForTest(t, q, "source").Cursor.Line != 2 {
 		t.Fatal("opened wrong revision or line", q.currentPath, q.sourceRev)
 	}
 	readRun(t, a, wait, "navigation.back", uiCommandArgs{})
-	if s.current() != p || p.matches[p.matchRow].Line != 3 || p.queryText != "unsubmitted different query" {
+	if s.current() != p || p.matches[p.matchRow].Line != 3 || p.draft.Text() != "unsubmitted different query" {
 		t.Fatal("back did not retain source result/draft")
 	}
 	readRun(t, a, wait, "search.select", uiCommandArgs{Path: "README.md", Line: "1"})
@@ -137,7 +137,7 @@ func TestResultCommandsRealGitOpenAtFrozenRevisionAndBack(t *testing.T) {
 	readRun(t, a, wait, "search.navigate", uiCommandArgs{Direction: "previous"})
 	// Refresh reuses the applied query, leaving the unsubmitted input untouched.
 	readRun(t, a, wait, "page.refresh", uiCommandArgs{})
-	if p.searchReading.text != "e" || p.queryText != "unsubmitted different query" {
+	if p.searchReading.text != "e" || p.draft.Text() != "unsubmitted different query" {
 		t.Fatal("refresh submitted input draft")
 	}
 }

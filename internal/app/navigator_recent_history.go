@@ -92,9 +92,7 @@ func readRecentHistoryPage(ctx context.Context, r *gitread.Repo, query gitread.Q
 	return func(p *page) {
 		p.title = "提交 · " + gitread.Short(q.Tips[0])
 		p.query = q
-		p.queryText, p.queryKind, p.searchRegexp = q.Text, q.Kind, q.Regexp
-		p.queryPath, p.since, p.until, p.follow = q.Path, q.Since, q.Until, q.Follow
-		p.historyFilters = append([]gitread.HistoryFilter(nil), q.Filters...)
+		p.draft, p.follow = p.draft.Show(q), q.Follow
 		p.commits, p.more, p.historyIndex, p.graph, p.canFold = commits, more, index, layout, can
 	}, nil
 }

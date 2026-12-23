@@ -11,8 +11,8 @@ func TestRemovingLastBranchRestoresAllHistoryOnItsOwnPage(t *testing.T) {
 	s := a.current()
 	other := newPage(p.repo, "independent", "history")
 	s.pages.Append(other)
-	p.queryText = "keep main draft"
-	other.queryText = "keep other draft"
+	p.draft = p.draft.WithText("keep main draft")
+	other.draft = other.draft.WithText("keep other draft")
 	before := captureInputs(p)
 	readRun(t, a, wait, "history.scope", uiCommandArgs{Page: other.id, Mode: "only", Target: topic})
 	if !other.included[topic] || len(p.included) != 0 || s.current() != p || !reflect.DeepEqual(before, captureInputs(p)) {
@@ -29,7 +29,7 @@ func TestRemovingLastBranchRestoresAllHistoryOnItsOwnPage(t *testing.T) {
 		t.Fatal("unrestricted history did not survive restore")
 	}
 	readRun(t, a, wait, "history.scope", uiCommandArgs{Page: p.id, Mode: "only", Target: main})
-	if len(other.included) != 0 || other.queryText != "keep other draft" {
+	if len(other.included) != 0 || other.draft.Text() != "keep other draft" {
 		t.Fatal("foreground command rewrote background")
 	}
 }

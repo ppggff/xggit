@@ -30,7 +30,7 @@ func testUICommandExecution(t *testing.T, id string) *uiCommandExecution {
 func TestUIStateQueryIsStableDetachedAndSeparatesDraftFromApplied(t *testing.T) {
 	a, _, p := operationFixture(t)
 	p.query = gitread.Query{Text: "applied", Tips: []string{"abc"}, Filters: []gitread.HistoryFilter{{Path: "src"}}}
-	p.queryText = "unsent draft"
+	p.draft = p.draft.WithText("unsent draft")
 	one := a.UIState()
 	two := a.UIState()
 	if one.Token != two.Token {
@@ -49,7 +49,7 @@ func TestUIStateQueryIsStableDetachedAndSeparatesDraftFromApplied(t *testing.T) 
 	if result.Status != "completed" || len(a.actions.Snapshot()) != 0 || a.UIState().Token != two.Token {
 		t.Fatal("state query mutated application", result)
 	}
-	p.queryText = "another draft"
+	p.draft = p.draft.WithText("another draft")
 	if a.UIState().Token == two.Token {
 		t.Fatal("draft changes missing from revision")
 	}
@@ -202,7 +202,7 @@ func TestCommandFileSourcePreservesRenameOldSideAndExplicitTargets(t *testing.T)
 }
 func TestRepeatedEmptyLocateSearchRemainsInvalid(t *testing.T) {
 	a, _, p := operationFixture(t)
-	p.queryKind = "提交 ID / 引用"
+	p.draft = p.draft.WithKind("提交 ID / 引用")
 	for i := 0; i < 2; i++ {
 		if _, err := prepareHistorySearchCommand(a, commandRequest("history.search", `{}`), uiCommandArgs{Query: uiText("")}); err == nil {
 			t.Fatal("empty locate accepted")

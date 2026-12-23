@@ -29,7 +29,11 @@ type searchReadResult struct {
 }
 
 func (a *App) search(p *page, remember ...bool) {
-	record := len(remember) == 0 || remember[0]
+	a.searchText(p, p.draft.Text(), p.draft.Regexp(), len(remember) == 0 || remember[0])
+}
+
+// searchText reads an explicit search. The page's field may hold other text.
+func (a *App) searchText(p *page, text string, regexp, record bool) {
 	e := a.commands.active
 	if e == nil || e.kernel == nil || e.lifecycle == nil && e.undo == nil {
 		a.error = "Search读取缺少正式执行合同"
@@ -46,8 +50,9 @@ func (a *App) search(p *page, remember ...bool) {
 		e.fail("missing_search_contract", err.Error())
 		return
 	}
+	plan.query.Text, plan.query.Regexp = text, regexp
 	plan.record = record
-	plan.recordValue = makeSearchRecord(&session{}, p, gitread.Query{}, true)
+	plan.recordValue = makeSearchRecord(&session{}, p, gitread.Query{Text: text, Regexp: regexp}, true)
 	if !record {
 		plan.query.Text, plan.query.Regexp = p.searchReading.text, p.searchReading.regexp
 	}
@@ -70,7 +75,7 @@ func (a *App) prepareSearchRead(p *page, e *uiCommandExecution) (*searchReadPlan
 		return nil, fmt.Errorf("Search读取缺少原页面")
 	}
 	p.captureSearchComponentPose()
-	plan := &searchReadPlan{owner: s, page: p, repo: p.repo, guard: a.historyOwnerGuard(s, p), execution: e, query: searchread.Query{Revision: p.sourceRev, Text: p.queryText, Regexp: p.searchRegexp}}
+	plan := &searchReadPlan{owner: s, page: p, repo: p.repo, guard: a.historyOwnerGuard(s, p), execution: e, query: searchread.Query{Revision: p.sourceRev}}
 	for _, key := range p.searchSubset {
 		plan.query.Subset = append(plan.query.Subset, searchread.Target{Path: key.Path, Line: key.Line})
 	}

@@ -39,10 +39,10 @@ func historyCountDetail(p *page, locale ...string) string {
 }
 func historySearchScope(s *session, p *page, locale ...string) string {
 	t := localeText(locale)
-	if p.queryKind == "版本代码" {
+	if p.draft.Kind() == "版本代码" {
 		return t("搜索版本：") + codeSearchRevision(s, p)
 	}
-	if p.queryKind == "提交 ID / 引用" {
+	if p.draft.Kind() == "提交 ID / 引用" {
 		return t("定位提交 ID、分支或 tag；保留历史筛选")
 	}
 	return t("搜索当前页面的历史范围 · 回车执行")
@@ -96,7 +96,7 @@ func (a *App) navigatorSubtitle(v navCandidate, context *session) string {
 			p := v.Page
 			path := p.currentPath
 			if path == "" {
-				path = p.queryPath
+				path = p.query.Path
 			}
 			rev := p.sourceRev
 			if rev == "" {

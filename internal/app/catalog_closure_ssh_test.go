@@ -19,7 +19,7 @@ func TestCatalogClosureRealSSHOwnedReadCancellationAndRestore(t *testing.T) {
 	a.save()
 	catalogLoadForTest(t, a)
 	a.syncCatalog(local.repo)
-	localPage.queryText = "keep replacement reading"
+	localPage.draft = localPage.draft.WithText("keep replacement reading")
 	t.Cleanup(func() {
 		a.cancelUICommands()
 		if a.bindingFactory != nil {
@@ -39,7 +39,7 @@ func TestCatalogClosureRealSSHOwnedReadCancellationAndRestore(t *testing.T) {
 		t.Fatal("actual SSH discovery failed", err)
 	}
 	p := newPage(repo, "历史", "history")
-	p.queryText = "remote unsent close reading"
+	p.draft = p.draft.WithText("remote unsent close reading")
 	s := &session{repo: repo, pages: workspacenav.Of(p), workPages: map[string]*page{repo.Path: p}}
 	if s.current() == nil {
 		s.pages = workspacenav.Of(newPage(s.repo, "history", "history"))
@@ -71,7 +71,7 @@ func TestCatalogClosureRealSSHOwnedReadCancellationAndRestore(t *testing.T) {
 		return func() {
 			lateApplied++
 			if current := a.current(); current != nil {
-				current.current().queryText = "late callback overwrite"
+				current.current().draft = current.current().draft.WithText("late callback overwrite")
 			}
 		}, err
 	})
@@ -93,11 +93,11 @@ func TestCatalogClosureRealSSHOwnedReadCancellationAndRestore(t *testing.T) {
 		t.Fatal("source closure failed to release its owned read", result.Status, result.Error)
 	}
 	receiveProfileCallback(t, q)()
-	if lateApplied != 0 || len(a.commands.executions) != beforeCommands+1 || a.sessions.Len() != 1 || a.current() != local || localPage.queryText != "keep replacement reading" {
+	if lateApplied != 0 || len(a.commands.executions) != beforeCommands+1 || a.sessions.Len() != 1 || a.current() != local || localPage.draft.Text() != "keep replacement reading" {
 		t.Fatal("late read changed closed state or cleanup created unrelated command roots")
 	}
 	saved, ok := a.catalogReading(ref)
-	if !ok || saved.Pages[0].Inputs.Text != p.queryText {
+	if !ok || saved.Pages[0].Inputs.Text != p.draft.Text() {
 		t.Fatal("actual remote reading was lost")
 	}
 	for _, pid := range pids {

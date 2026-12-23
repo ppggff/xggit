@@ -241,8 +241,8 @@ func TestSearchSnapshotRepeatedPendingRestoreKeepsDraftAnchorAndAppliedQuery(t *
 			fileSelectionApply(t, q)
 		}
 		ui.NewTester(func(c *ui.Context) { b.matchesView(c, owner, dest) }, 850, 330).Frame()
-		if len(dest.matches) != 300 || dest.matchRow != 1 || dest.searchViewport() != wanted || dest.searchReading.text != "target" || dest.queryText != "unsubmitted [ draft" || len(b.commands.order) != 0 || dest.searchDelivery.Version != 0 || len(b.prefs.Searches) != 0 {
-			t.Fatal("snapshot replayed or lost actual state", dest.searchViewport(), wanted, dest.queryText, b.error)
+		if len(dest.matches) != 300 || dest.matchRow != 1 || dest.searchViewport() != wanted || dest.searchReading.text != "target" || dest.draft.Text() != "unsubmitted [ draft" || len(b.commands.order) != 0 || dest.searchDelivery.Version != 0 || len(b.prefs.Searches) != 0 {
+			t.Fatal("snapshot replayed or lost actual state", dest.searchViewport(), wanted, dest.draft.Text(), b.error)
 		}
 		owner.stop()
 	}
@@ -359,8 +359,8 @@ func TestSearchFailedSnapshotRefreshRetriesAppliedQueryWithoutSubmittingDraft(t 
 	dest.historyJob.err = "transient grep failure"
 	roots := len(b.commands.order)
 	got := waitReadLifecycle(t, b, q, b.ExecuteUICommand(b.pageCommandRequest("page.refresh", "{}")))
-	if got.Status != "completed" || len(dest.matches) != len(p.matches) || dest.searchReading.text != p.searchReading.text || dest.queryText != "unsubmitted [ draft" || dest.listTarget() != nil || len(b.commands.order) != roots+1 || len(presentationFacts(got, "page.body.ready")) != 2 || len(b.prefs.Searches) != 0 {
-		t.Fatal("snapshot retry lost actual query/state", got.Status, got.Error, b.error, dest.queryText, len(dest.matches), len(got.Receipts))
+	if got.Status != "completed" || len(dest.matches) != len(p.matches) || dest.searchReading.text != p.searchReading.text || dest.draft.Text() != "unsubmitted [ draft" || dest.listTarget() != nil || len(b.commands.order) != roots+1 || len(presentationFacts(got, "page.body.ready")) != 2 || len(b.prefs.Searches) != 0 {
+		t.Fatal("snapshot retry lost actual query/state", got.Status, got.Error, b.error, dest.draft.Text(), len(dest.matches), len(got.Receipts))
 	}
 	s.stop()
 }
@@ -446,13 +446,13 @@ func TestSearchNativeRefreshPreservesLaterViewportAndFailedDraft(t *testing.T) {
 	}
 	failed := waitReadLifecycle(t, a, q, a.ExecuteUICommand(a.pageCommandRequest("history.search", string(commandArguments(uiCommandArgs{Kind: "code", Query: uiText("["), Regexp: uiBool(true)})))))
 	tt.Frame()
-	if failed.Status != "failed" || len(p.matches) != 300 || p.searchReading.text != "target" || p.queryText != "[" || p.searchViewport() != latest || len(presentationFacts(failed, "page.body.failed")) != 1 || len(presentationFacts(failed, "page.body.ready")) != 0 {
+	if failed.Status != "failed" || len(p.matches) != 300 || p.searchReading.text != "target" || p.draft.Text() != "[" || p.searchViewport() != latest || len(presentationFacts(failed, "page.body.failed")) != 1 || len(presentationFacts(failed, "page.body.ready")) != 0 {
 		t.Fatal("failed draft replaced accepted body", failed.Status, failed.Error, p.searchViewport(), latest)
 	}
 	retry := waitReadLifecycle(t, a, q, a.ExecuteUICommand(a.pageCommandRequest("page.refresh", "{}")))
 	tt.Frame()
-	if retry.Status != "completed" || p.queryText != "[" || !p.searchRegexp || p.searchReading.text != "target" || p.searchReading.regexp || p.searchViewport() != latest {
-		t.Fatal("refresh submitted draft or lost applied result", retry.Status, retry.Error, p.queryText, p.searchViewport())
+	if retry.Status != "completed" || p.draft.Text() != "[" || !p.draft.Regexp() || p.searchReading.text != "target" || p.searchReading.regexp || p.searchViewport() != latest {
+		t.Fatal("refresh submitted draft or lost applied result", retry.Status, retry.Error, p.draft.Text(), p.searchViewport())
 	}
 }
 

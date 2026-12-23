@@ -72,7 +72,7 @@ func TestVersionFilesFixedRevisionOpenReuseAndRestore(t *testing.T) {
 			}
 			readRun(t, a, wait, "navigation.files.activate", uiCommandArgs{})
 			p := s.current()
-			if p == origin || p.kind != "file" || navPageLocator(p) != tip || p.queryPath != "other.txt" || len(p.commits) != 2 {
+			if p == origin || p.kind != "file" || navPageLocator(p) != tip || p.query.Path != "other.txt" || len(p.commits) != 2 {
 				t.Fatal("opened moving HEAD or lost history", p.kind, navPageLocator(p))
 			}
 			readRun(t, a, wait, "navigation.files.open", uiCommandArgs{})
@@ -317,7 +317,7 @@ func TestVersionFilesKeyboardAndTypedFilter(t *testing.T) {
 	if got := wait(result); got.Status != "completed" {
 		t.Fatal(got)
 	}
-	if a.versionFiles.Open || a.current().current().queryPath != "other.txt" {
+	if a.versionFiles.Open || a.current().current().query.Path != "other.txt" {
 		t.Fatal("Enter did not open selected file")
 	}
 }

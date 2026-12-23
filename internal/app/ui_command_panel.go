@@ -66,9 +66,9 @@ func (a *App) commandFormDefaults(id string) map[string]string {
 		p.values["repository"] = s.repo.Identity()
 		if page := s.current(); page != nil {
 			p.values["page"] = page.id
-			p.values["query"] = page.queryText
-			p.values["kind"] = commandSearchKindID(page.queryKind)
-			p.values["regexp"] = strconv.FormatBool(page.searchRegexp)
+			p.values["query"] = page.draft.Text()
+			p.values["kind"] = commandSearchKindID(page.draft.Kind())
+			p.values["regexp"] = strconv.FormatBool(page.draft.Regexp())
 			p.values["path"] = page.currentPath
 			p.values["revision"] = codeSearchRevision(s, page)
 			if id == "file.history" || id == "file.blame" {

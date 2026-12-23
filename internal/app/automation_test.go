@@ -16,7 +16,7 @@ import (
 func TestAutomationProjectionsPureAndAllowlisted(t *testing.T) {
 	a, _, p := operationFixture(t)
 	a.pathInput = "PRIVATE-DRAFT"
-	p.queryText = "PRIVATE-DRAFT"
+	p.draft = p.draft.WithText("PRIVATE-DRAFT")
 	a.prefs.GitExecutable = "PRIVATE-PROGRAM"
 	r := auxiliaryRun(t, a, "layout.panel", uiCommandArgs{Panel: "sidebar", Visible: uiBool(false)})
 	a.commands.executions[r.RequestID].result.Data = "PRIVATE-BODY"

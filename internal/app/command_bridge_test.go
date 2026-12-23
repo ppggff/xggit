@@ -70,7 +70,7 @@ func TestRequiredSiblingCancellationClosesOriginalExecution(t *testing.T) {
 			a.trackUICommandTask(a.commands.active, a.commands.activeTask, &second, "second", "", 0, 0)
 			a.commands.active = nil
 			e.kernel.finishBody(nil)
-			before := p.queryText
+			before := p.draft.Text()
 			first.stop()
 			if e.snapshot().Status != "canceled" || e.kernel.pending != 0 || !second.command.kernel.done {
 				t.Fatal("required cancellation did not seal the original root", e.snapshot().Status)
@@ -82,7 +82,7 @@ func TestRequiredSiblingCancellationClosesOriginalExecution(t *testing.T) {
 				err = context.Canceled
 			}
 			a.completeTask(&second, 0, func() { t.Error("late sibling applied after required cancellation") }, err, discardCanceledRead)
-			if e.snapshot().Status != "canceled" || p.queryText != before {
+			if e.snapshot().Status != "canceled" || p.draft.Text() != before {
 				t.Fatal("late sibling changed terminal fact")
 			}
 

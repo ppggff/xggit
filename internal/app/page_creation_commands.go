@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"xggit/internal/gitread"
+	"xggit/internal/historyread"
 )
 
 func pageCreationDefinitions() []commandDefinition {
@@ -85,7 +86,7 @@ func (a *App) preparePageCreation(id string, args uiCommandArgs, s *session, p *
 			return args, nil, fmt.Errorf("请输入要查找的代码文本")
 		}
 		if args.Regexp == nil {
-			args.Regexp = uiBool(p.searchRegexp)
+			args.Regexp = uiBool(p.draft.Regexp())
 		}
 	case "search.open":
 		if p.kind == "search" {
@@ -189,7 +190,7 @@ func (a *App) applyPageCreation(v *readLifecycleIntent) error {
 	case "workspace.open":
 		a.working(s, p)
 	case "code.search":
-		a.codeSearch(s, &page{pageQueryState: pageQueryState{queryText: *args.Query, searchRegexp: *args.Regexp}, repo: p.repo, kind: p.kind, readingSession: readingSession{readingTarget: p.readingTarget, sourceRev: p.sourceRev}})
+		a.codeSearch(s, &page{pageQueryState: pageQueryState{draft: historyread.NewDraft().WithText(*args.Query).WithRegexp(*args.Regexp)}, repo: p.repo, kind: p.kind, readingSession: readingSession{readingTarget: p.readingTarget, sourceRev: p.sourceRev}})
 	case "search.open":
 		if p.kind == "search" {
 			row, _ := searchRowForTarget(p, args)
@@ -275,7 +276,7 @@ func (a *App) historySearchCreatesPage(args uiCommandArgs) bool {
 	if args.Kind != "" {
 		return commandSearchKind(args.Kind) == "版本代码"
 	}
-	return a.current() != nil && a.current().current() != nil && a.current().current().queryKind == "版本代码"
+	return a.current() != nil && a.current().current() != nil && a.current().current().draft.Kind() == "版本代码"
 }
 
 func (a *App) resolveSidebarPageCreation(args uiCommandArgs) (*readLifecycleIntent, error) {

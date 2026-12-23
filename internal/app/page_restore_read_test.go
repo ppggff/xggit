@@ -128,8 +128,8 @@ func TestRestoredPageReadHasIndependentFirstBindingAndDetachedSnapshot(t *testin
 			t.Fatal("reading completion failed to restore outer environment")
 		}
 	}
-	if q.commit.OID != p.commit.OID || q.currentPath != p.currentPath || q.queryText != originalText || q.query.Text == saved.Query.Text || s.current() != p || len(a.commands.order) != count || len(ambient.snapshot().Tasks) != 1 {
-		t.Fatal("snapshot restoration lost identity/draft or created an unrelated user root", q.commit.OID, q.currentPath, q.queryText)
+	if q.commit.OID != p.commit.OID || q.currentPath != p.currentPath || q.draft.Text() != originalText || q.query.Text == saved.Query.Text || s.current() != p || len(a.commands.order) != count || len(ambient.snapshot().Tasks) != 1 {
+		t.Fatal("snapshot restoration lost identity/draft or created an unrelated user root", q.commit.OID, q.currentPath, q.draft.Text())
 	}
 	s.stop()
 }
@@ -156,11 +156,11 @@ func TestRestoredPageReadRejectsClosedAndSameIDReplacement(t *testing.T) {
 			if replacement {
 				other = newPage(p.repo, "replacement", "history")
 				other.id = q.id
-				other.queryText = "keep replacement draft"
+				other.draft = other.draft.WithText("keep replacement draft")
 				s.pages.Append(other)
 			}
 			callback()
-			if !q.restoring() || q.commit.OID != "" || len(q.commits) != 0 || q.historyJob.result != "canceled" || other != nil && (other.queryText != "keep replacement draft" || other.restoring() || len(other.commits) != 0) {
+			if !q.restoring() || q.commit.OID != "" || len(q.commits) != 0 || q.historyJob.result != "canceled" || other != nil && (other.draft.Text() != "keep replacement draft" || other.restoring() || len(other.commits) != 0) {
 				t.Fatal("late restoration wrote closed/replacement page")
 			}
 			s.stop()

@@ -47,7 +47,7 @@ func recentTagFixture(t *testing.T, a *App, kind string) navVisit {
 	}
 	info.Name = "refs/tags/" + name
 	p := newPage(a.current().repo, "Tag · "+name, "tag")
-	p.queryText, p.sourceRev, p.tag = info.Name, object, &info
+	p.sourceRev, p.tag, p.draft = object, &info, p.draft.WithText(info.Name)
 	a.current().pages.Append(p)
 	v := rememberRecentPage(t, a, p)
 	closePageForTest(t, a, a.current())

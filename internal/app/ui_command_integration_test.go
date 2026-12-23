@@ -71,7 +71,7 @@ func TestUICommandsReadRealGitThroughUIQueueWithoutMouse(t *testing.T) {
 	if result.Status != "accepted" {
 		t.Fatal(result)
 	}
-	p.queryText = "unsent later draft"
+	p.draft = p.draft.WithText("unsent later draft")
 	finished := wait(result.RequestID)
 	if finished.Status != "completed" || len(finished.Tasks) < 2 || len(p.commits) != 1 || strings.TrimSpace(p.commits[0].Message) != "Second fixture" {
 		t.Fatal(finished, len(p.commits), p.commits)

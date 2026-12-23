@@ -43,9 +43,9 @@ func (a *App) validateHistorySearchTarget(args uiCommandArgs) error {
 		}
 		return nil
 	}
-	kind, text := commandSearchKind(args.Kind), p.queryText
+	kind, text := commandSearchKind(args.Kind), p.draft.Text()
 	if kind == "" {
-		kind = p.queryKind
+		kind = p.draft.Kind()
 	}
 	if args.Query != nil {
 		text = *args.Query

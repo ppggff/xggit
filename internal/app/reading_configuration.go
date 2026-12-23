@@ -115,10 +115,14 @@ func validateReadingConfiguration(id string, args uiCommandArgs, s *session, p *
 
 func (a *App) applyReadingConfiguration(v *readLifecycleIntent) error {
 	s, p, args := v.owner, v.origin, v.args
-	if v.id == "history.order" {
+	switch v.id {
+	case "history.order":
 		// The order is part of the index identity. Publish both together
 		// after Git succeeds, leaving the current window usable on failure.
 		a.history(s, p, false)
+		return nil
+	case "history.condition.remove":
+		a.readHistoryQuery(s, p, withoutHistoryConditions(p, p.conditionBase(), args.Target))
 		return nil
 	}
 	if v.id == "comparison.swap" {
@@ -160,14 +164,6 @@ func (a *App) applyReadingConfiguration(v *readLifecycleIntent) error {
 	}
 	if !a.publishReadLifecycle(a.commands.active, "reading.configuration.applied", before, after, func() {
 		switch v.id {
-		case "history.condition.remove":
-			if args.Target == "all" {
-				for _, c := range historyConditions(s, p) {
-					removeHistoryCondition(s, p, c.key)
-				}
-			} else {
-				removeHistoryCondition(s, p, args.Target)
-			}
 		case "comparison.configure", "comparison.swap":
 			if v.id == "comparison.swap" && p.explicitCommitComparison() || p.kind == "working" && old.Scope != next.Scope {
 				p.detail.next.selected = true
@@ -179,11 +175,7 @@ func (a *App) applyReadingConfiguration(v *readLifecycleIntent) error {
 	}, old, next) {
 		return nil
 	}
-	if v.id == "comparison.configure" || v.id == "comparison.swap" {
-		a.readCommandDetail(a.commands.active, p)
-	} else {
-		a.history(s, p, false)
-	}
+	a.readCommandDetail(a.commands.active, p)
 	return nil
 }
 
@@ -198,11 +190,4 @@ func comparisonSwapDisabled(p *page) string {
 		return "请选择两个可比较的提交版本"
 	}
 	return ""
-}
-
-// Preserve the old clear-history action: it does not remove reference scope.
-func clearHistoryInputs(p *page) {
-	p.queryKind, p.queryText, p.searchRegexp = "提交", "", false
-	p.historyFilters, p.filterDraft = nil, gitread.HistoryFilter{}
-	p.queryPath, p.since, p.until = "", "", ""
 }

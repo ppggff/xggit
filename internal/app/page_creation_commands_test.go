@@ -86,11 +86,11 @@ func TestPageCreationCommandsPublishAndKeepRepositoryReadonly(t *testing.T) {
 				args.Target = records[0].ID
 				want = "revision"
 			}
-			origin.queryText = "unsubmitted origin draft"
+			origin.draft = origin.draft.WithText("unsubmitted origin draft")
 			before := viewerFingerprint(t, origin.repo.Path)
 			r := readRun(t, a, wait, id, args)
 			p := s.current()
-			if p == origin || p.kind != want || len(r.Receipts) == 0 || r.Receipts[0].Effects[0].Kind != "page.created" || origin.queryText != "unsubmitted origin draft" {
+			if p == origin || p.kind != want || len(r.Receipts) == 0 || r.Receipts[0].Effects[0].Kind != "page.created" || origin.draft.Text() != "unsubmitted origin draft" {
 				t.Fatal(r)
 			}
 			created := r.Receipts[0].Effects[0].After.Lifecycle
@@ -102,7 +102,7 @@ func TestPageCreationCommandsPublishAndKeepRepositoryReadonly(t *testing.T) {
 					t.Fatal(task)
 				}
 			}
-			if id == "code.search" && (!p.searchRegexp || len(p.matches) == 0) {
+			if id == "code.search" && (!p.draft.Regexp() || len(p.matches) == 0) {
 				t.Fatal("lost regexp or matches")
 			}
 			if id == "artifact.open" && len(p.raw) == 0 || id == "file.blame" && len(p.blame.Lines()) == 0 {
@@ -242,17 +242,17 @@ func TestPageCreationSidebarAndNestedCodeSearchKeepOneCommand(t *testing.T) {
 func TestPageCreationIdentityRejectionRecoveryAndQueryPurity(t *testing.T) {
 	a, p, wait := readingFixture(t)
 	s := a.current()
-	p.queryText = "draft identity"
+	p.draft = p.draft.WithText("draft identity")
 	readRun(t, a, wait, "identity.search", uiCommandArgs{Kind: "author", Query: uiText("<reading@example.test>"), Name: "Reading", Mode: "current"})
-	if p.queryText != "<reading@example.test>" || p.query.Kind != "作者" {
+	if p.draft.Text() != "<reading@example.test>" || p.query.Kind != "作者" {
 		t.Fatal("current identity inputs not applied")
 	}
 	readRun(t, a, wait, "file.blame", uiCommandArgs{Path: "README.md", Revision: p.repo.Head})
 	blame := s.current()
 	before := a.UIState().Token
-	draft := blame.queryText
+	draft := blame.draft.Text()
 	r := a.ExecuteUICommand(a.pageCommandRequest("identity.search", string(commandArguments(uiCommandArgs{Kind: "author", Query: uiText("rejected"), Mode: "current"}))))
-	if r.Status != "rejected" || blame.queryText != draft || a.UIState().Token != before {
+	if r.Status != "rejected" || blame.draft.Text() != draft || a.UIState().Token != before {
 		t.Fatal("rejected identity changed model", r)
 	}
 	state := a.UIState()

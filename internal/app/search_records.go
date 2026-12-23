@@ -57,7 +57,7 @@ func makeSearchRecord(s *session, p *page, q gitread.Query, code bool) searchRec
 	if code {
 		v.Mode = "code"
 		v.Revision = p.sourceRev
-		v.Query = gitread.Query{Kind: "版本代码", Text: p.queryText, Regexp: p.searchRegexp}
+		v.Query = gitread.Query{Kind: "版本代码", Text: q.Text, Regexp: q.Regexp}
 		v.Scope = gitread.Short(v.Revision)
 	} else {
 		if v.FileHistory {
@@ -150,11 +150,7 @@ func prepareRecordedSearch(r *gitread.Repo, v searchRecord) *page {
 	}
 	p := newPage(r, v.Query.Kind+" · "+v.Query.SearchLabel(), kind)
 	p.query = cloneSearchQuery(v.Query)
-	p.queryKind = v.Query.Kind
-	p.queryText = v.Query.Text
-	p.searchRegexp = v.Query.Regexp
-	p.queryPath, p.since, p.until, p.follow = v.Query.Path, v.Query.Since, v.Query.Until, v.Query.Follow
-	p.historyFilters = slices.Clone(v.Query.Filters)
+	p.draft, p.follow = p.draft.Show(p.query), p.query.Follow
 	p.sourceRev = v.Revision
 	if v.FileHistory {
 		p.currentPath = v.Query.Path

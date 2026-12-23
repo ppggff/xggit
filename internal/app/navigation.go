@@ -416,7 +416,7 @@ func (a *App) applyVisit(e *uiCommandExecution, s *session, next int, v visit, v
 			return
 		}
 		if window != nil {
-			p.commits, p.query, p.historyFilters = window.commits, window.query, window.historyFilters
+			p.commits, p.query = window.commits, window.query
 			p.historyStart, p.more = window.historyStart, window.more
 			p.graph, p.canFold, p.folds = window.graph, window.canFold, window.folds
 		}
@@ -466,8 +466,6 @@ func restoreHistoryWindow(p *page, v visit) {
 	p.historyJob.stop()
 	p.commits = v.commits
 	p.query = cloneUIQuery(v.query)
-	p.historyFilters = append([]gitread.HistoryFilter(nil), v.query.Filters...)
-	p.queryPath, p.since, p.until = v.query.Path, v.query.Since, v.query.Until
 	p.historyStart = v.start
 	p.more = v.more
 	p.graph = graph.BuildIndexed(p.commits, p.folds)

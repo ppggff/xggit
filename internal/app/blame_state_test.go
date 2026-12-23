@@ -178,7 +178,7 @@ func TestBlameNewerReadWinsOverLateOne(t *testing.T) {
 	if p.blame.Shown() || !p.blame.Reading(p.historyJob.seq) {
 		t.Fatal("older read ended the newer one", p.blame.Phase())
 	}
-	if r = waitReadLifecycle(t, a, q, r); r.Status != "completed" || !p.blame.Shown() || p.queryText != "draft" || len(presentationFacts(r, "page.restored")) != 1 {
+	if r = waitReadLifecycle(t, a, q, r); r.Status != "completed" || !p.blame.Shown() || p.draft.Text() != "draft" || len(presentationFacts(r, "page.restored")) != 1 {
 		t.Fatal(r)
 	}
 }
@@ -209,7 +209,7 @@ func TestBlameStoppedRestoreKeepsSavedPageAndRetries(t *testing.T) {
 			}
 			if stop == "failure" {
 				renameWaitingBlame(p, "missing.txt")
-				want.CurrentPath = "missing.txt"
+				want.CurrentPath, want.Inputs.Path = "missing.txt", "missing.txt"
 			}
 			a.maintainPageRestores()
 			if stop == "cancel" {
@@ -228,7 +228,7 @@ func TestBlameStoppedRestoreKeepsSavedPageAndRetries(t *testing.T) {
 			}
 			renameWaitingBlame(p, path)
 			r := waitReadLifecycle(t, a, q, a.ExecuteUICommand(a.pageCommandRequest("page.refresh", "{}")))
-			if r.Status != "completed" || !p.blame.Shown() || p.blame.SelectedLine() != 1 || p.queryText != "draft" || readingPending(p) {
+			if r.Status != "completed" || !p.blame.Shown() || p.blame.SelectedLine() != 1 || p.draft.Text() != "draft" || readingPending(p) {
 				t.Fatal("retry did not restore the page", r.Status, r.Error, p.blame.SelectedLine())
 			}
 		})
@@ -321,13 +321,13 @@ func TestBlameAwaitedAgainKeepsAcceptedInputs(t *testing.T) {
 	p := newPage(&gitread.Repo{}, "blame", "blame")
 	saved := savedPage{Kind: "blame", CurrentPath: "file.go", Inputs: &pageInputs{Text: "saved draft"}}
 	p.awaitRestore(&saved)
-	if p.queryText != "saved draft" {
-		t.Fatal("first restore lost the saved draft", p.queryText)
+	if p.draft.Text() != "saved draft" {
+		t.Fatal("first restore lost the saved draft", p.draft.Text())
 	}
-	p.queryText = "edited since"
+	p.draft = p.draft.WithText("edited since")
 	p.awaitRestore(&saved)
-	if !p.inputsRestored || p.queryText != "edited since" {
-		t.Fatal("second restore replaced a later edit", p.inputsRestored, p.queryText)
+	if !p.inputsRestored || p.draft.Text() != "edited since" {
+		t.Fatal("second restore replaced a later edit", p.inputsRestored, p.draft.Text())
 	}
 }
 

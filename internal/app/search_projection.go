@@ -21,7 +21,7 @@ func (a *App) searchScene(s *session, p *page) string {
 	return a.pageMountScene("search", s, p)
 }
 func (a *App) searchFrameToken(s *session, p *page) string {
-	return preferenceKey([]any{a.searchScene(s, p), resultProjectionToken(p), resultSelectionToken(p), p.searchReadingVersion, a.tabLayouts[p.kind].revision, p.queryText, p.searchRegexp, p.historyJob.seq, p.historyJob.busy, p.historyJob.err, p.failedQuery, p.searchRecords, a.exportJob.seq, a.exportJob.busy, p.fileJob.seq, p.fileJob.busy, p.fileJob.err, a.prefs.Searches[recordKey(p.repo)], p.loadingSnapshot, a.prefs.SearchContextWrap})
+	return preferenceKey([]any{a.searchScene(s, p), resultProjectionToken(p), resultSelectionToken(p), p.searchReadingVersion, a.tabLayouts[p.kind].revision, p.draft.Text(), p.draft.Regexp(), p.historyJob.seq, p.historyJob.busy, p.historyJob.err, p.failedQuery, p.searchRecords, a.exportJob.seq, a.exportJob.busy, p.fileJob.seq, p.fileJob.busy, p.fileJob.err, a.prefs.Searches[recordKey(p.repo)], p.loadingSnapshot, a.prefs.SearchContextWrap})
 }
 func (a *App) searchFrameValid(f searchFrame) bool {
 	return !a.closing && f.owner != nil && f.page != nil && a.current() == f.owner && f.owner.current() == f.page && f.guard.matches(a.liveOpenPageGuard(f.owner, f.page)) && f.document == resultProjectionToken(f.page)
@@ -102,15 +102,15 @@ func (a *App) projectSearch(c *ui.Context, s *session, p *page) searchFrame {
 	}
 	text := func(key string) string { return tr(c, key) }
 	displayed := displayedSearchContext(p)
-	v := searchview.Values{NoRowHover: a.prefs.noListHover("search"), NoRecordHover: a.prefs.noListHover("search-records"), Scene: f.scene, Token: f.token, SelectionToken: resultSelectionToken(p), SelectedRow: p.matchRow, Files: p.searchReading.files, Disabled: p.loadingSnapshot || p.restoring(), Loading: p.historyJob.busy, Ready: p.searchReading.index != nil, Stale: p.queryText != p.searchReading.text || p.searchRegexp != p.searchReading.regexp, RecordsOpen: p.searchRecords.open, Delivery: p.searchDelivery, Error: jobErrorFor(c, &p.historyJob), ContextID: displayed.id, ContextReady: searchContextReady(p), ContextError: jobErrorFor(c, &p.searchReading.job), FileError: jobErrorFor(c, &p.fileJob)}
+	v := searchview.Values{NoRowHover: a.prefs.noListHover("search"), NoRecordHover: a.prefs.noListHover("search-records"), Scene: f.scene, Token: f.token, SelectionToken: resultSelectionToken(p), SelectedRow: p.matchRow, Files: p.searchReading.files, Disabled: p.loadingSnapshot || p.restoring(), Loading: p.historyJob.busy, Ready: p.searchReading.index != nil, Stale: p.draft.Text() != p.searchReading.text || p.draft.Regexp() != p.searchReading.regexp, RecordsOpen: p.searchRecords.open, Delivery: p.searchDelivery, Error: jobErrorFor(c, &p.historyJob), ContextID: displayed.id, ContextReady: searchContextReady(p), ContextError: jobErrorFor(c, &p.searchReading.job), FileError: jobErrorFor(c, &p.fileJob)}
 	v.DetailsHidden = p.detailsHidden
 	key := pageFocusKey(p, "query")
-	v.Query = searchview.Field{Key: key, Lifetime: a.textLifetime(key), Value: p.queryText, Label: text("代码搜索输入")}
+	v.Query = searchview.Field{Key: key, Lifetime: a.textLifetime(key), Value: p.draft.Text(), Label: text("代码搜索输入")}
 	key = pageFocusKey(p, "search-records")
 	v.RecordFilter = searchview.Field{Key: key, Lifetime: a.textLifetime(key), Value: p.searchRecords.filter, Label: text("筛选搜索记录"), Placeholder: text("筛选搜索记录…")}
-	v.Search = f.control(text("搜索"), "", "history.search", uiCommandArgs{Kind: "code", Query: uiText(p.queryText), Regexp: uiBool(p.searchRegexp)}, false, false)
-	v.ClearQuery = f.control(text("清除代码搜索"), "close", "history.search", uiCommandArgs{Kind: "code", Query: uiText(""), Regexp: uiBool(p.searchRegexp)}, false, false)
-	v.RegexpControl = f.control(text("正则表达式"), "", "search.input", uiCommandArgs{Regexp: uiBool(!p.searchRegexp)}, false, p.searchRegexp)
+	v.Search = f.control(text("搜索"), "", "history.search", uiCommandArgs{Kind: "code", Query: uiText(p.draft.Text()), Regexp: uiBool(p.draft.Regexp())}, false, false)
+	v.ClearQuery = f.control(text("清除代码搜索"), "close", "history.search", uiCommandArgs{Kind: "code", Query: uiText(""), Regexp: uiBool(p.draft.Regexp())}, false, false)
+	v.RegexpControl = f.control(text("正则表达式"), "", "search.input", uiCommandArgs{Regexp: uiBool(!p.draft.Regexp())}, false, p.draft.Regexp())
 	v.RegexpControl.Caption = ".*"
 	v.RegexpControl.Tooltip = text("正则表达式（POSIX ERE）；提交与身份忽略大小写，代码变更区分大小写，版本代码正则忽略大小写")
 	v.Records = f.control(text("搜索记录与收藏"), "clock", "layout.panel", uiCommandArgs{Panel: "search-records", Visible: uiBool(!p.searchRecords.open)}, false, p.searchRecords.open)
@@ -122,7 +122,7 @@ func (a *App) projectSearch(c *ui.Context, s *session, p *page) searchFrame {
 	for _, control := range []*searchview.Control{&v.Previous, &v.Next, &v.OpenResults} {
 		control.Scope = v.SelectionToken
 	}
-	v.ClearQuery.Scope = p.queryText
+	v.ClearQuery.Scope = p.draft.Text()
 	selected := selectedResultRows(p)
 	if n := len(selected); n > 1 {
 		files := v.Files
@@ -145,7 +145,7 @@ func (a *App) projectSearch(c *ui.Context, s *session, p *page) searchFrame {
 	}
 	if fquery := p.failedQuery; fquery != nil {
 		label := "重试"
-		if fquery.Query.Text != p.queryText || fquery.Query.Regexp != p.searchRegexp {
+		if fquery.Query.Text != p.draft.Text() || fquery.Query.Regexp != p.draft.Regexp() {
 			label = "重试原查询"
 		}
 		v.Retry = f.control(text(label), "", "page.query.retry", uiCommandArgs{}, retryQueryDisabled(p) != "", false)

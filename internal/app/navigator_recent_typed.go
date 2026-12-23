@@ -9,6 +9,7 @@ import (
 	"xggit/internal/searchread"
 
 	"xggit/internal/gitread"
+	"xggit/internal/historyread"
 )
 
 func safeRecentPath(p string) bool {
@@ -36,7 +37,7 @@ func recentTypedRebuildReason(v navVisit) string {
 		if !fixedFileRevision(t.Revision) || t.Name == "" || strings.ContainsRune(t.Name, 0) {
 			return "最近页面的版本或路径无效"
 		}
-		target = buildPageTarget(&page{pageQueryState: pageQueryState{queryText: t.Name}, kind: "tag", readingSession: readingSession{sourceRev: t.Revision}})
+		target = buildPageTarget(&page{pageQueryState: pageQueryState{draft: historyread.NewDraft().WithText(t.Name)}, kind: "tag", readingSession: readingSession{sourceRev: t.Revision}})
 	case "compare":
 		if t.Comparison == nil {
 			return "最近页面目标无效"
@@ -174,7 +175,7 @@ func (a *App) readRecentTypedPage(ctx context.Context, r *gitread.Repo, t *navPa
 		info.Name = t.Name
 		return func(p *page) {
 			p.title = "Tag · " + refLabel(t.Name)
-			p.sourceRev, p.queryText, p.tag = t.Revision, t.Name, &info
+			p.sourceRev, p.draft, p.tag = t.Revision, p.draft.WithText(t.Name), &info
 		}, nil
 	}
 	if t.Kind == "search" {
@@ -187,7 +188,7 @@ func (a *App) readRecentTypedPage(ctx context.Context, r *gitread.Repo, t *navPa
 			return nil, err
 		}
 		return func(p *page) {
-			p.sourceRev, p.queryText, p.searchRegexp = t.Revision, t.Text, t.Regexp
+			p.sourceRev, p.draft = t.Revision, p.draft.WithText(t.Text).WithRegexp(t.Regexp)
 			p.searchSubset = slices.Clone(t.Subset)
 			p.resetSearchResults(result.Hits, result.Index, t.Text, t.Regexp)
 			if len(result.Hits) > 0 {

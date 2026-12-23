@@ -33,7 +33,7 @@ func TestFavoriteForwardPairedColdInstallKeepsPayloadOrderAndDraft(t *testing.T)
 			for _, target := range []string{"a", "b"} {
 				preferenceRun(t, a, "favorite.set", uiCommandArgs{Kind: "branch", Target: target, Enabled: uiBool(true)})
 			}
-			p.queryText = "unsubmitted favorite 草稿"
+			p.draft = p.draft.WithText("unsubmitted favorite 草稿")
 			beforePage, beforeUndo, beforeStars := pageSnapshot(p), saveUndo(s.undo.past), preferenceKey(a.prefs.Stars)
 			id := "favorite.set"
 			args := uiCommandArgs{Kind: "branch", Target: "c", Enabled: uiBool(true)}
@@ -84,7 +84,7 @@ func TestFavoriteForwardPairedColdInstallKeepsPayloadOrderAndDraft(t *testing.T)
 				b.restoreSession(owner, saved)
 				b.refreshTheme()
 				r := b.ExecuteUICommand(b.pageCommandRequest("history.undo", `{}`))
-				if r.Status != "completed" || len(presentationFacts(r, "undo.applied")) != 1 || preferenceKey(b.prefs.Stars) != beforeStars || owner.current().queryText != p.queryText {
+				if r.Status != "completed" || len(presentationFacts(r, "undo.applied")) != 1 || preferenceKey(b.prefs.Stars) != beforeStars || owner.current().draft.Text() != p.draft.Text() {
 					t.Fatal("recovered real payload was not executable", r.Status, r.Error)
 				}
 			}
@@ -94,7 +94,7 @@ func TestFavoriteForwardPairedColdInstallKeepsPayloadOrderAndDraft(t *testing.T)
 			}
 			c := coldFavoriteState(t, b)
 			again, err := os.ReadFile(prefPath())
-			if err != nil || !bytes.Equal(settings, again) || c.prefs.OpenSessions[0].Pages[0].Inputs.Text != p.queryText {
+			if err != nil || !bytes.Equal(settings, again) || c.prefs.OpenSessions[0].Pages[0].Inputs.Text != p.draft.Text() {
 				t.Fatal("repeated installation replayed or lost draft", err)
 			}
 		})
@@ -109,7 +109,7 @@ func TestFavoriteForwardPersistenceFailuresAndMissingEffectKeepOldState(t *testi
 			preferenceRun(t, a, "favorite.set", uiCommandArgs{Kind: "branch", Target: "original", Enabled: uiBool(true)})
 			s := a.current()
 			before, _ := os.ReadFile(prefPath())
-			undo, stars, draft := saveUndo(s.undo.past), preferenceKey(a.prefs.Stars), p.queryText
+			undo, stars, draft := saveUndo(s.undo.past), preferenceKey(a.prefs.Stars), p.draft.Text()
 			switch mode {
 			case "missing-store":
 				a.resume = nil
@@ -130,7 +130,7 @@ func TestFavoriteForwardPersistenceFailuresAndMissingEffectKeepOldState(t *testi
 			}
 			r := a.ExecuteUICommand(a.pageExportRequest("favorite.set", uiCommandArgs{Kind: "branch", Target: "next", Enabled: uiBool(true)}))
 			after, _ := os.ReadFile(prefPath())
-			if r.Status != "failed" || len(r.Receipts) != 0 || !bytes.Equal(before, after) || !reflect.DeepEqual(undo, saveUndo(s.undo.past)) || stars != preferenceKey(a.prefs.Stars) || p.queryText != draft {
+			if r.Status != "failed" || len(r.Receipts) != 0 || !bytes.Equal(before, after) || !reflect.DeepEqual(undo, saveUndo(s.undo.past)) || stars != preferenceKey(a.prefs.Stars) || p.draft.Text() != draft {
 				t.Fatal("failed preparation/save/contract split actual state", mode, r.Status, r.Error)
 			}
 		})
@@ -143,7 +143,7 @@ func TestFavoriteForwardPublishedPrefixSurvivesWorkspaceSaveFailure(t *testing.T
 	dir := workspacePath()
 	t.Cleanup(func() { os.Chmod(dir, 0700) })
 	s := a.current()
-	p.queryText = "prefix preserved unsubmitted"
+	p.draft = p.draft.WithText("prefix preserved unsubmitted")
 	v, err := a.resolveRepositoryPreference("favorite.set", uiCommandArgs{Kind: "branch", Target: "actual", Enabled: uiBool(true)})
 	if err != nil {
 		t.Fatal(err)
@@ -178,7 +178,7 @@ func TestFavoriteForwardPublishedPrefixSurvivesWorkspaceSaveFailure(t *testing.T
 		t.Fatal(err)
 	}
 	b := coldFavoriteState(t, a)
-	if len(b.prefs.Stars[s.repo.Identity()]) != 1 || len(b.prefs.OpenSessions[0].Undo) != 1 || b.prefs.OpenSessions[0].Pages[0].Inputs.Text != p.queryText {
+	if len(b.prefs.Stars[s.repo.Identity()]) != 1 || len(b.prefs.OpenSessions[0].Undo) != 1 || b.prefs.OpenSessions[0].Pages[0].Inputs.Text != p.draft.Text() {
 		t.Fatal("post-publication failure lost recoverable actual prefix")
 	}
 }
