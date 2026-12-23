@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"math/bits"
 	"regexp"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"time"
@@ -103,6 +104,21 @@ func ValidateTerms(terms []HistoryTerm) error {
 		return fmt.Errorf("还需 %d 个右括号", depth)
 	}
 	return nil
+}
+
+// ValidSearch checks the kind, conditions and paths of a stored search.
+// Regular expressions and dates are checked when the query runs.
+func (q Query) ValidSearch() bool {
+	switch q.Kind {
+	case ExpressionKind:
+		terms, err := DecodeTerms(q.Text)
+		return err == nil && !slices.ContainsFunc(terms, func(t HistoryTerm) bool {
+			return t.Kind == "文件路径" && validPath(t.Text) != nil
+		})
+	case "提交", "提交信息", "作者", "提交者", "代码变更":
+		return !strings.ContainsRune(q.Text, 0)
+	}
+	return false
 }
 func (q Query) Terms() []HistoryTerm {
 	if q.Text == "" {

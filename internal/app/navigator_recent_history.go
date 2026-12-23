@@ -28,9 +28,7 @@ func validRecentHistoryQuery(q *gitread.Query) bool {
 	if q == nil || len(q.Tips) == 0 || q.Skip != 0 || q.Limit != 0 || q.Order != "date" && q.Order != "topo" {
 		return false
 	}
-	switch q.Kind {
-	case "提交", "提交信息", "作者", "提交者", "代码变更":
-	default:
+	if !q.ValidSearch() {
 		return false
 	}
 	for _, ids := range [][]string{q.Tips, q.Exact} {
@@ -40,7 +38,7 @@ func validRecentHistoryQuery(q *gitread.Query) bool {
 			}
 		}
 	}
-	if !validRecentHistoryPath(q.Path) || strings.ContainsRune(q.Text+q.Since+q.Until, 0) {
+	if !validRecentHistoryPath(q.Path) || strings.ContainsRune(q.Since+q.Until, 0) {
 		return false
 	}
 	for _, f := range q.Filters {

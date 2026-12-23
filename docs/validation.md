@@ -1,5 +1,9 @@
 # 验证与已知问题
 
+## 最近页面重开的回归
+
+2026-12-24，隔离测试加真实 Git 仓库。`TestRecentHistoryRebuildRealGit` 增加两个条件的组合和单独的路径条件，SHA-1 与 SHA-256 仓库都能重开，条件和读到的提交正确。`TestRecentHistoryInvalidTargetsAndReadFailuresKeepOrigin` 增加损坏的组合条件和指向仓库之外的路径条件，都被拒绝，原页面不变。没有在原生窗口操作。
+
 ## 历史条件只留一份的回归
 
 2026-12-23，Go 1.27.3，基线 `e420a52` 加上[搜索与正文槽位](#搜索与正文槽位的回归)和 [Blame 部件包](#blame-部件包的回归)的改动。[实现说明](development-log.md#历史条件只留一份--2026-12-23)。

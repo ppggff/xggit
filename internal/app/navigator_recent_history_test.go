@@ -36,6 +36,10 @@ func recentHistoryFixture(t *testing.T, a *App, kind string) navVisit {
 	case "filters":
 		q.Kind, q.Text = "提交", ""
 		q.Filters = []gitread.HistoryFilter{{Path: "README.md", Until: "2099-01-01"}, {Path: "other.txt", Since: "2000-01-01"}}
+	case "conditions":
+		q.Kind, q.Text = gitread.ExpressionKind, gitread.EncodeTerms([]gitread.HistoryTerm{{Kind: "作者", Text: "Reading Fixture"}, {Kind: "提交信息", Text: "Second"}})
+	case "path-condition":
+		q.Kind, q.Text = gitread.ExpressionKind, gitread.EncodeTerms([]gitread.HistoryTerm{{Kind: "文件路径", Text: "deep/nested/你好 file.go"}})
 	case "revision": // Common applied query used by shared interleaving/recovery tests.
 	default:
 		t.Fatal("unknown fixture", kind)
@@ -58,7 +62,7 @@ func recentHistoryFixture(t *testing.T, a *App, kind string) navVisit {
 
 func TestRecentHistoryRebuildRealGit(t *testing.T) {
 	for _, format := range []string{"sha1", "sha256"} {
-		for _, kind := range []string{"revision", "author", "committer", "pickaxe", "regexp", "empty", "exact", "follow", "legacy-path-date", "filters"} {
+		for _, kind := range []string{"revision", "author", "committer", "pickaxe", "regexp", "empty", "exact", "follow", "legacy-path-date", "filters", "conditions", "path-condition"} {
 			t.Run(format+"/"+kind, func(t *testing.T) {
 				a, origin, wait := readingFixture(t, format)
 				v := recentHistoryFixture(t, a, kind)
@@ -100,8 +104,8 @@ func TestRecentHistoryRebuildRealGit(t *testing.T) {
 				if want > 0 && (p.commit.OID != p.commits[0].OID || p.selected.Len() != 1 || p.row != 0 || p.appliedFilter == nil) {
 					t.Fatal("initial selection missing")
 				}
-				if kind == "exact" && p.commit.OID != origin.commit.Parents[0] {
-					t.Fatal("exact selection expanded")
+				if (kind == "exact" || kind == "path-condition") && p.commit.OID != origin.commit.Parents[0] {
+					t.Fatal("wrong selected commit")
 				}
 				if kind == "empty" && (p.row != -1 || p.commit.OID != "" || p.selected.Len() != 0) {
 					t.Fatal("empty query inherited selection")
@@ -150,7 +154,7 @@ func TestRecentHistoryUsesCurrentLoadPolicyAndFrozenTips(t *testing.T) {
 }
 
 func TestRecentHistoryInvalidTargetsAndReadFailuresKeepOrigin(t *testing.T) {
-	for _, mode := range []string{"no-query", "no-roots", "symbolic-tip", "bad-exact", "path-escape", "filter-escape", "bad-kind", "bad-order", "pagination", "extra-field", "summary", "missing-tip", "missing-exact-empty", "bad-regexp"} {
+	for _, mode := range []string{"no-query", "no-roots", "symbolic-tip", "bad-exact", "path-escape", "filter-escape", "bad-kind", "bad-conditions", "condition-escape", "bad-order", "pagination", "extra-field", "summary", "missing-tip", "missing-exact-empty", "bad-regexp"} {
 		t.Run(mode, func(t *testing.T) {
 			a, origin, wait := readingFixture(t)
 			v := recentHistoryFixture(t, a, "revision")
@@ -174,6 +178,10 @@ func TestRecentHistoryInvalidTargetsAndReadFailuresKeepOrigin(t *testing.T) {
 						q.Filters = []gitread.HistoryFilter{{Path: "/absolute"}}
 					case "bad-kind":
 						q.Kind = "unknown"
+					case "bad-conditions":
+						q.Kind, q.Text = gitread.ExpressionKind, "not conditions"
+					case "condition-escape":
+						q.Kind, q.Text = gitread.ExpressionKind, gitread.EncodeTerms([]gitread.HistoryTerm{{Kind: "文件路径", Text: "a/../../escape"}})
 					case "bad-order":
 						q.Order = "unknown"
 					case "pagination":
