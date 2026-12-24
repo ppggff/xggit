@@ -114,6 +114,11 @@ func (a *App) runWork(e *cmdexec.Execution, slot *cmdexec.Slot, w feature.Work) 
 			location = server.ID()
 		}
 	}
+	if w.Location != "" {
+		if ref, ok := a.catalogLookup(w.Location); ok {
+			resources.sourceID = ref.SourceID
+		}
+	}
 	a.runTask(e, a.commands.activeTask, slot, location, w.Name, resources, policy, func(ctx context.Context) (func(), error) {
 		publish, err := w.Do(ctx)
 		if publish == nil {

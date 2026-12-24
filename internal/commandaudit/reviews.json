@@ -15598,8 +15598,8 @@
     },
     "internal/app/feature_work.go:*App.runWork": {
       "kind": "execution",
-      "digest": "ba21a24149198241ed040ddb9222591cd974df8f0ce10b701bc3bd519def4efb",
-      "reason": "The only place where work of a feature enters the task runner. The policy follows what the work declares: a canceled read is dropped, work that may have changed something settles with its outcome. The result is published by an answer bound to the same command and slot. Work with a binding runs with its executor and shows its server as location, as the former tasks of the connections did; work without one is unchanged. Work may name what it reads, for the logs and the activity list. Without a name it is still the server of the binding."
+      "digest": "636d9fd49d548200a3b1382580a1e484df286c30b512247ae103e15f2706b9b6",
+      "reason": "The only place where work of a feature enters the task runner. The policy follows what the work declares: a canceled read is dropped, work that may have changed something settles with its outcome. The result is published by an answer bound to the same command and slot. Work with a binding runs with its executor and shows its server as location, as the former tasks of the connections did; work without one is unchanged. Work may name what it reads, for the logs and the activity list. Without a name it is still the server of the binding. The catalog, which owns the identity of a source, now names the source of the folder that a work reads, so that receipts and ui.state show it as they did before browsing moved out. Work that names nothing to read has no source."
     },
     "internal/feature/updates/cancel.go:*cancel.Start": {
       "kind": "execution",

@@ -10,7 +10,7 @@ import (
 func connectionUISource(r *Report, rel string, file *ast.File) {
 	view := strings.HasPrefix(rel, "internal/connectionui/")
 	model := strings.HasPrefix(rel, "internal/connectionview/")
-	host := rel == "internal/app/connection_host.go" || rel == "internal/app/catalog_host.go" || rel == "internal/app/repository_browser_host.go"
+	host := rel == "internal/app/connection_host.go" || rel == "internal/app/catalog_host.go" || rel == "internal/app/browse_host.go"
 	if !view && !model && !host {
 		return
 	}

@@ -181,6 +181,19 @@ func TestFoldersThatAreReadAreNamedInTheLogs(t *testing.T) {
 	}
 }
 
+func TestFolderOfTheCatalogIsReadAsItsSource(t *testing.T) {
+	a, p, ref, wait := catalogActivationFixture(t)
+	t.Setenv("HOME", t.TempDir())
+	wait(a.ExecuteUICommand(a.pageCommandRequest("repo.open", `{}`)))
+	for folder, want := range map[string]string{p.repo.Path: ref.SourceID, filepath.Dir(p.repo.Path): ""} {
+		auxiliaryRun(t, a, "repo.browse", cmdexec.Args{Mode: "address", Value: folder})
+		r := wait(a.ExecuteUICommand(a.pageCommandRequest("repo.browse", `{"mode":"go"}`)))
+		if r.Status != "completed" || len(r.Tasks) != 1 || r.Tasks[0].SourceID != want || a.chooseJob.SourceID != want {
+			t.Errorf("%s read as %q, not %q: %+v", folder, a.chooseJob.SourceID, want, r)
+		}
+	}
+}
+
 func TestOnlyWhatTheBrowserShowsIsOpenedFromIt(t *testing.T) {
 	a, repo, wait := appSSHFixture(t)
 	t.Setenv("HOME", filepath.Dir(repo))

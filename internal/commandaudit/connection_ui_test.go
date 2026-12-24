@@ -30,6 +30,8 @@ func TestConnectionBoundaryRejectsWritableAuthorityAndStaleNativeIdentity(t *tes
 		{"internal/connectionview/snapshot.go", `func(s Snapshot)Rows()[]Row{return s.rows}`, "shares container"},
 		{"internal/app/catalog_host.go", `func(a *App)welcome(c *Context){helper(a)}`, "assembly executes unbounded helper"},
 		{"internal/app/connection_host.go", `func(a *App)sshOpenView(c *Context){a.connections.State=next}`, "assembly writes business"},
+		{"internal/app/browse_host.go", `func(a *App)browseView(c *Context){a.browse.State=next}`, "assembly writes business"},
+		{"internal/app/browse_host.go", `func(a *App)browseView(c *Context){a.chooseJob.Stop()}`, "assembly executes unbounded helper"},
 		{"internal/app/connection_host.go", `func(a *App)welcome(c *Context){ui.Button(c,"open").OnClick(func(){a.invokeCommand(id,source,args)})}`, "assembly captures business closure"},
 		{"internal/app/old.go", `func(a *App)catalogDraftField(){}`, "retired business text binding"},
 		{"internal/app/helper.go", `func(a *App) helperView(c *Context){_=a.beginSSHOpening}`, "captures SSH opening"},

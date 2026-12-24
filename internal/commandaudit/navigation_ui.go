@@ -71,7 +71,7 @@ func navigationUISource(r *Report, rel string, file *ast.File) {
 	host := rel == "internal/app/navigation_host.go" || rel == "internal/app/file_picker_host.go"
 	navigatorSource := rel == "internal/app/navigator_sources.go"
 	port := rel == "internal/app/sidebar_reference_read.go"
-	menu := rel == "internal/app/navigation_external_menu.go" || rel == "internal/app/navigation_menus.go" || rel == "internal/app/sidebar_command_port.go"
+	menu := rel == "internal/app/navigation_menus.go" || rel == "internal/app/sidebar_command_port.go"
 	if !view && !model && !host && !navigatorSource && !port && !menu {
 		return
 	}
