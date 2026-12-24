@@ -230,6 +230,8 @@ func checkAppRosters(r *Report, root string) error {
 		}
 	}
 	checkPageTargets(r, packages)
+	checkFeatureExecutions(r, packages)
+	checkAboutLinks(r, packages)
 	for _, pkg := range packages {
 		inspect(pkg)
 	}
@@ -249,6 +251,8 @@ func checkAppRosters(r *Report, root string) error {
 			return err
 		}
 		checkPageTargets(r, packages)
+		checkFeatureExecutions(r, packages)
+		checkAboutLinks(r, packages)
 		for _, pkg := range packages {
 			inspect(pkg)
 		}

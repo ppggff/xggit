@@ -23,6 +23,7 @@ type Host interface {
 type Feature[H Host] struct {
 	Name     string
 	States   []StateContract
+	Rules    []Rule[H]
 	Commands []Command[H]
 	Parts    []Part
 }
@@ -38,26 +39,38 @@ type Definition struct {
 	ApplicationControl bool
 }
 
+// Rule says when the commands whose Availability names it can run. The
+// application first checks that it is not closing and that the command's
+// repository and page are there; the host it passes answers for that page.
+type Rule[H Host] struct {
+	ID          AvailabilityID
+	Unavailable func(H, Question) string // the reason, or ""
+}
+
+// Question asks about one command, with the arguments entered so far.
+type Question struct {
+	Command   string
+	Arguments cmdexec.Args
+}
+
 // Intent is one admitted command: the target its receipts name, and its work.
 type Intent[H Host] interface {
 	Target() cmdkernel.Target
 	Apply(H, *cmdexec.Execution) error
 }
 
-// Command is a definition with the feature's own rules. The application passes
-// the host when it asks or runs one, so a command keeps no application state.
+// Command joins a definition with the way the feature prepares it. The
+// application passes the host when it runs one, so a command keeps no
+// application state.
 type Command[H Host] struct {
-	Definition
-	arguments reflect.Type
-	available func(H) string
-	prepare   func(H, json.RawMessage) (Intent[H], error)
+	definition Definition
+	arguments  reflect.Type
+	prepare    func(H, json.RawMessage) (Intent[H], error)
 }
 
-// NewCommand declares a command that takes an A. available gives the reason it
-// cannot run now, or ""; without one the command uses the shared rules that its
-// Availability names.
-func NewCommand[H Host, A any](d Definition, available func(H) string, prepare func(H, A) (Intent[H], error)) Command[H] {
-	return Command[H]{Definition: d, arguments: reflect.TypeFor[A](), available: available, prepare: func(h H, raw json.RawMessage) (Intent[H], error) {
+// NewCommand declares a command that takes an A.
+func NewCommand[H Host, A any](d Definition, prepare func(H, A) (Intent[H], error)) Command[H] {
+	return Command[H]{definition: d, arguments: reflect.TypeFor[A](), prepare: func(h H, raw json.RawMessage) (Intent[H], error) {
 		args, err := Decode[A](raw)
 		if err != nil {
 			return nil, err
@@ -68,6 +81,6 @@ func NewCommand[H Host, A any](d Definition, available func(H) string, prepare f
 
 func (c Command[H]) Arguments() reflect.Type { return c.arguments }
 
-func (c Command[H]) Available() func(H) string { return c.available }
+func (c Command[H]) Definition() Definition { return c.definition }
 
 func (c Command[H]) Prepare(h H, raw json.RawMessage) (Intent[H], error) { return c.prepare(h, raw) }

@@ -36,35 +36,54 @@ func requestCommandRoute[A, T any](accepts func(string) bool, results []feature.
 	}}
 }
 
+// featureOwned reports a command that a feature declares.
+func featureOwned(id string) bool {
+	d, ok := findCommand(id)
+	return ok && d.handler == featureHandler(id)
+}
+
 // registeredFeature is a feature bound to the application. Its commands run
 // through the same routes as the application's own.
 type registeredFeature struct {
 	name     string
 	states   []feature.StateContract
+	rules    []featureRule
 	commands []featureCommand
 	parts    []feature.Part
 }
 
+type featureRule struct {
+	id          feature.AvailabilityID
+	unavailable func(availabilityContext, commandDefinition) string
+}
+
 type featureCommand struct {
 	feature.Definition
-	available func(*App) string // nil when the named shared rules are enough
-	route     commandRoute
+	route commandRoute
 }
 
 func featureHandler(id string) commandHandler { return commandHandler("feature:" + id) }
 
-func bindFeature[H feature.Host](f feature.Feature[H], host func(*App) H) registeredFeature {
+// bindFeature gives the feature's functions their host. The host is made for the
+// repository and page that a command names, or for the ones in front.
+func bindFeature[H feature.Host](f feature.Feature[H], host func(availabilityContext) H) registeredFeature {
 	out := registeredFeature{name: f.Name, states: f.States, parts: f.Parts}
+	for _, rule := range f.Rules {
+		out.rules = append(out.rules, featureRule{rule.ID, func(a availabilityContext, d commandDefinition) string {
+			return rule.Unavailable(host(a), feature.Question{Command: d.ID, Arguments: a.args})
+		}})
+	}
 	for _, c := range f.Commands {
-		bound := featureCommand{Definition: c.Definition}
-		if available := c.Available(); available != nil {
-			bound.available = func(a *App) string { return available(host(a)) }
-		}
-		bound.route = commandRoute{arguments: c.Arguments(), accepts: commandIDs(c.ID), results: []feature.ResultID{c.Result}, prepare: func(a *App, req UICommandRequest, _ cmdexec.Args) (*preparedCommand, error) {
+		d := c.Definition()
+		out.commands = append(out.commands, featureCommand{Definition: d, route: commandRoute{arguments: c.Arguments(), accepts: commandIDs(d.ID), results: []feature.ResultID{d.Result}, prepare: func(a *App, req UICommandRequest, args cmdexec.Args) (*preparedCommand, error) {
 			if a.closing {
 				return nil, fmt.Errorf("应用正在关闭")
 			}
-			h := host(a)
+			target, err := a.commandTarget(args)
+			if err != nil {
+				return nil, err
+			}
+			h := host(target)
 			intent, err := c.Prepare(h, req.Arguments)
 			if err != nil {
 				return nil, err
@@ -81,10 +100,23 @@ func bindFeature[H feature.Host](f feature.Feature[H], host func(*App) H) regist
 					return cmdexec.New(result, k, intent), nil
 				},
 				apply:      func(_ *App, e *cmdexec.Execution) error { return intent.Apply(h, e) },
-				invocation: commandInvocation{applicationControl: c.ApplicationControl},
+				invocation: commandInvocation{applicationControl: d.ApplicationControl},
 			}, nil
-		}}
-		out.commands = append(out.commands, bound)
+		}}})
 	}
 	return out
+}
+
+// commandTarget is what a feature's command acts on: the page or repository its
+// arguments name, or the foreground.
+func (a *App) commandTarget(args cmdexec.Args) (availabilityContext, error) {
+	if args.Page == "" && args.Repository == "" {
+		target := availabilityContext{App: a, owner: a.current(), args: args}
+		if target.owner != nil {
+			target.page = target.owner.current()
+		}
+		return target, nil
+	}
+	owner, page, err := a.commandOwnerPage(args, func(p *page) bool { return p != nil })
+	return availabilityContext{App: a, owner: owner, page: page, args: args}, err
 }

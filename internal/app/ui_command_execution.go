@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"errors"
 
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
@@ -133,10 +134,7 @@ func (a *App) executeUICommand(req UICommandRequest) cmdexec.Result {
 	}
 	prepared, err := route.prepare(a, req, args)
 	if err != nil {
-		if failure, ok := err.(*feature.Rejection); ok {
-			return reject(failure.Code, failure.Message)
-		}
-		return reject("invalid_target", err.Error())
+		return reject(rejectionCode(err), err.Error())
 	}
 	if prepared == nil || prepared.start == nil || prepared.apply == nil {
 		return reject("missing_contract", "命令缺少正式执行合同")
@@ -228,6 +226,14 @@ func executionResult(e *cmdexec.Execution) cmdexec.Result {
 	return v
 }
 
+// rejectionCode is the code a preparation gave for its refusal.
+func rejectionCode(err error) string {
+	if failure, ok := errors.AsType[*feature.Rejection](err); ok {
+		return failure.Code
+	}
+	return "invalid_target"
+}
+
 func (a *App) UICommandResult(requestID string) (cmdexec.Result, bool) {
 	e := a.commands.executions[requestID]
 	if e == nil {
@@ -246,6 +252,8 @@ func (a *App) taskOwnerAllowed(execution *cmdexec.Execution, parent *cmdexec.Tas
 		message = "execution is closed for task registration"
 	} else if parent != nil && (execution == nil || parent.Execution != execution || parent.Kernel == nil || parent.Kernel.Owner != execution.Kernel || parent.Done || parent.Kernel.Done) {
 		message = "task parent does not belong to the original execution"
+	} else if execution != nil && featureOwned(execution.Result.CommandID) {
+		message = "a feature's target does not say what its background work may still change"
 	}
 	if message == "" {
 		return true

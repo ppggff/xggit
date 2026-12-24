@@ -22,6 +22,7 @@ func Feature() feature.Feature[Host] {
 	return feature.Feature[Host]{
 		Name:   "about",
 		States: []feature.StateContract{contract},
+		Rules:  []feature.Rule[Host]{{ID: linkRules, Unavailable: linkUnavailable}},
 		Commands: []feature.Command[Host]{
 			feature.NewCommand(feature.Definition{
 				ID: "about.link", Title: "打开关于面板链接", Action: "open-link",
@@ -31,7 +32,7 @@ func Feature() feature.Feature[Host] {
 				},
 				Admission: feature.AdmitResolved, Availability: linkRules, State: StateID, Result: feature.ResultExternal,
 				ApplicationControl: true,
-			}, linkUnavailable, prepareLink),
+			}, prepareLink),
 		},
 	}
 }
@@ -49,7 +50,7 @@ type link struct {
 	target     cmdkernel.Target
 }
 
-func linkUnavailable(h Host) string {
+func linkUnavailable(h Host, _ feature.Question) string {
 	if !h.About().Open() {
 		return "请先打开关于 xggit"
 	}

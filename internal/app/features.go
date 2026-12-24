@@ -13,8 +13,8 @@ import (
 // application.
 func registeredFeatures() []registeredFeature {
 	return []registeredFeature{
-		bindFeature(about.Feature(), func(a *App) about.Host { return aboutHost{featureHost{a}} }),
-		bindFeature(sidebar.Feature(), func(a *App) feature.Host { return featureHost{a} }),
+		bindFeature(about.Feature(), func(t availabilityContext) about.Host { return aboutHost{featureHost{t.App}} }),
+		bindFeature(sidebar.Feature(), func(t availabilityContext) feature.Host { return featureHost{t.App} }),
 	}
 }
 

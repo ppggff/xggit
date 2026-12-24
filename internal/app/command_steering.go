@@ -27,7 +27,7 @@ func (a *App) prepareCommandSteering(e *cmdexec.Execution, kind string, owner *s
 		}
 	}
 	// Copy and export observe fixed data and must not steer or roll back reads.
-	if cancelOf(e) == nil && clipboardOf(e) == nil && exportOf(e) == nil && auxiliaryOf(e) == nil && !e.ApplicationControl {
+	if cancelOf(e) == nil && clipboardOf(e) == nil && exportOf(e) == nil && auxiliaryOf(e) == nil && !e.ApplicationControl && !featureOwned(e.Result.CommandID) {
 		for _, s := range a.sessions.All() {
 			if preferencesOf(e) != nil && s != preferencesOf(e).owner {
 				continue

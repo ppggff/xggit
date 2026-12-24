@@ -10,9 +10,6 @@ import (
 func updatesUISource(r *Report, rel string, file *ast.File) {
 	view, model, host := strings.HasPrefix(rel, "internal/updatesui/"), strings.HasPrefix(rel, "internal/updatesview/"), rel == "internal/app/updates_host.go"
 	aboutHost := rel == "internal/app/about_host.go"
-	if rel == "internal/feature/about/link.go" {
-		aboutLinkSource(r, rel, file)
-	}
 	if !view && !model && !host && !aboutHost {
 		return
 	}
@@ -200,28 +197,5 @@ func updatesUISource(r *Report, rel string, file *ast.File) {
 				}
 			}
 		}
-	}
-}
-
-// The About window opens two fixed pages, for the window that offered them.
-func aboutLinkSource(r *Report, rel string, file *ast.File) {
-	required := map[string][]string{
-		"prepareLink": {"args.Token != token", "v.url = buildinfo.RepositoryURL", "v.url = buildinfo.RepositoryURL + \"/releases\""},
-		"Apply":       {"v.token != h.About().Token(h.Run())", "open(v.url)", "e.Kernel.CommitGuard("},
-	}
-	for _, decl := range file.Decls {
-		fn, ok := decl.(*ast.FuncDecl)
-		if !ok {
-			continue
-		}
-		for _, text := range required[fn.Name.Name] {
-			if !strings.Contains(nodePublicationText(fn.Body), text) {
-				r.Violations = append(r.Violations, "updates About link or original action guard missing: "+rel)
-			}
-		}
-		delete(required, fn.Name.Name)
-	}
-	if len(required) != 0 {
-		r.Violations = append(r.Violations, "updates About link or original action guard missing: "+rel)
 	}
 }

@@ -1019,7 +1019,7 @@ func Scan(root string) (Report, error) {
 			if strings.HasPrefix(rel, "internal/detailread/") {
 				boundary = "execution"
 			}
-			if commandDeclarationUse || featureExecution(rel, file) || kernelSource(rel) || executionSource(rel) || rel == "internal/app/task_cancel_commands.go" && name == "*page.jobRefs" || rel == "internal/app/shell_progress.go" || rel == "internal/app/update_commands.go" || rel == "internal/app/update_install_commands.go" || rel == "internal/app/update_recovery_commands.go" || strings.HasPrefix(rel, "internal/updatecontrol/") {
+			if commandDeclarationUse || featureExecution(rel) || kernelSource(rel) || executionSource(rel) || rel == "internal/app/task_cancel_commands.go" && name == "*page.jobRefs" || rel == "internal/app/shell_progress.go" || rel == "internal/app/update_commands.go" || rel == "internal/app/update_install_commands.go" || rel == "internal/app/update_recovery_commands.go" || strings.HasPrefix(rel, "internal/updatecontrol/") {
 				boundary = "execution"
 			}
 			if slices.Contains([]string{"internal/app/command_result_observation.go", "internal/app/navigation_reference_projection.go", "internal/app/history_read_result.go", "internal/app/detail_read_result.go", "internal/historyread/window.go", "internal/app/command_routes.go", "internal/app/command_domain_route.go", "internal/app/activity_panel_commands.go", "internal/app/workspace_state.go", "internal/app/ui_state.go", "internal/app/ui_state_observation.go", "internal/app/command_availability.go", "internal/app/command_contracts.go", "internal/app/command_target_validation.go", "internal/app/repository_preferences_commands.go", "internal/app/paired_preferences.go", "internal/app/undo_commands.go", "internal/app/command_sequence_context.go"}, rel) {

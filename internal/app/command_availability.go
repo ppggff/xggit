@@ -332,26 +332,13 @@ func buildCommandAvailabilityProfiles() map[feature.AvailabilityID]availabilityP
 		p.allowUnavailable = true
 		profiles[id] = p
 	}
-	checks := map[feature.AvailabilityID]map[string]func(*App) string{}
 	for _, f := range registeredFeatures() {
-		for _, c := range f.commands {
-			if c.available == nil {
-				continue
+		for _, rule := range f.rules {
+			if _, exists := profiles[rule.id]; exists {
+				panic("duplicate availability rules: " + string(rule.id))
 			}
-			if checks[c.Availability] == nil {
-				checks[c.Availability] = map[string]func(*App) string{}
-			}
-			checks[c.Availability][c.ID] = c.available
+			profiles[rule.id] = base(availabilityCheck(rule.unavailable))
 		}
-	}
-	for id, byCommand := range checks {
-		if _, exists := profiles[id]; exists {
-			panic("duplicate availability rules: " + string(id))
-		}
-		profiles[id] = base(availabilityCheck(func(a availabilityContext, d commandDefinition) string {
-			available := byCommand[d.ID]
-			return available(a.App)
-		}))
 	}
 	return profiles
 }

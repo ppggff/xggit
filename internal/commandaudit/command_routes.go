@@ -303,8 +303,14 @@ func commandRouteSource(r *Report, rel string, file *ast.File) {
 
 func contractShape(typ *ast.TypeSpec, issue func(string)) {
 	ast.Inspect(typ.Type, func(n ast.Node) bool {
-		switch n.(type) {
+		leaks := false
+		switch v := n.(type) {
 		case *ast.FuncType, *ast.InterfaceType, *ast.ChanType, *ast.StarExpr, *ast.MapType:
+			leaks = true
+		case *ast.SelectorExpr:
+			leaks = !slices.Contains([]string{"feature.AvailabilityID", "feature.StateID", "feature.ResultID", "feature.StateContract", "cmdkernel.ResultContract"}, nodePublicationText(v))
+		}
+		if leaks {
 			issue("state/result contract leaks mutable or callable shape")
 		}
 		return true

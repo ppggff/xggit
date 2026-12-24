@@ -84,7 +84,7 @@ func TestLinkBelongsToTheWindowItWasPreparedIn(t *testing.T) {
 	}
 	h := newHost()
 	h.state = h.state.WithOpen(false, 4)
-	if _, err := prepareLink(h, LinkRequest{Target: "releases"}); err == nil || linkUnavailable(h) == "" {
+	if _, err := prepareLink(h, LinkRequest{Target: "releases"}); err == nil || linkUnavailable(h, feature.Question{}) == "" {
 		t.Fatal("a closed window still offers its links")
 	}
 }

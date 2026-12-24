@@ -757,9 +757,9 @@
       "reason": "先核对当前渲染主题与所属应用的一致性，沿用原有预览优先级和控件角色。只读当前配色，缺失或无效值沿用基础主题，不保存颜色表或发布操作。"
     },
     "internal/app/ui_command_execution.go:*App.executeUICommand": {
-      "digest": "4534e9c70842ec06fea5751ea4c11b00a8f44e2702bd678dfc16169b27b760dc",
+      "digest": "5e71d43b6e7051f45ffffcc5f368149eecdad43bc9c6b2e8bdbb499e3335c6c3",
       "kind": "execution",
-      "reason": "正式路由准备原执行。无窗口下文件或历史选择在命令根结束后投递已登记任务，返回最终状态令牌。 传递调度器内部来源位到同一个命令准备流程。来源位不从 JSON 解码，保留原准入、任务与事实发布。 变更命令结算后依据当前页面协调定位，涵盖取消筛选和切换页面。只读查询和拒绝的请求不调度。 2026-12-24：执行对象的方法和字段随内核改名，合同、取消、收尾的先后不变；拒绝时的错误写明字段名。 2026-12-24：所属组合命令按类型附加，关闭来源面板的标志改名为 dismissSource，判断同步读取的两个目标改用取值函数。准入、执行和收尾的先后不变。 2026-12-24：结果改由 executionResult 取得，内容不变。 只有准入方法和拒绝错误改名，错误码和文字的取法不变。"
+      "reason": "正式路由准备原执行。无窗口下文件或历史选择在命令根结束后投递已登记任务，返回最终状态令牌。 传递调度器内部来源位到同一个命令准备流程。来源位不从 JSON 解码，保留原准入、任务与事实发布。 变更命令结算后依据当前页面协调定位，涵盖取消筛选和切换页面。只读查询和拒绝的请求不调度。 2026-12-24：执行对象的方法和字段随内核改名，合同、取消、收尾的先后不变；拒绝时的错误写明字段名。 2026-12-24：所属组合命令按类型附加，关闭来源面板的标志改名为 dismissSource，判断同步读取的两个目标改用取值函数。准入、执行和收尾的先后不变。 2026-12-24：结果改由 executionResult 取得，内容不变。 只有准入方法和拒绝错误改名，错误码和文字的取法不变。 准备被拒绝时错误码由 rejectionCode 取得，包装过的拒绝也保留原码；文字不变。"
     },
     "internal/app/ui_command_execution.go:*App.trackUICommandTask": {
       "digest": "0caf9c7173c5262e26aea6f6c9d1c12a0d32861ba35b3d5b1565681b2d34855a",
@@ -4517,9 +4517,9 @@
       "reason": "G2c2：正式执行持有运行kind和深拷贝筛选引用基线/域owner，终态清理；观察器无业务引用，不保存、不恢复动作。 F1 2026-11-14: Capture reference baseline from lifecycle origin, so background operations do not borrow foreground scope. 筛选引用在命令准入处按生命周期来源页捕获，之后的读取可在后台交付。 2026-12-23：不再在准入处捕获引用选择。撤销基线改取原页面已生效的范围，与前台无关，因此后台交付同样正确。 2026-12-24：所属仓库按类型附加，执行结束时取下，时机不变。"
     },
     "internal/app/command_steering.go:*App.prepareCommandSteering": {
-      "digest": "9d642fa297158060eb6669d28e98ef6ad82b764f7db74544ede835c107fe7e62",
+      "digest": "72cf424baed639897d6a87b3a80a56658eda3bb36b4ff95ffb3b51ea508390ee",
       "kind": "execution",
-      "reason": "G2c2：从旧根提取显式admission协调取消旧导航/Undo；仅正式execute入口一次调用，不在异步回调重入，不接受通用执行callback。按可见仓库枚举原任务的取消范围。 2026-12-24：逐项核对：工作区、读取、取消任务、剪贴板、导出、辅助面板、仓库偏好改用按类型的取值函数读取，条件、写入和先后不变。"
+      "reason": "G2c2：从旧根提取显式admission协调取消旧导航/Undo；仅正式execute入口一次调用，不在异步回调重入，不接受通用执行callback。按可见仓库枚举原任务的取消范围。 2026-12-24：逐项核对：工作区、读取、取消任务、剪贴板、导出、辅助面板、仓库偏好改用按类型的取值函数读取，条件、写入和先后不变。 功能声明的命令默认不取消正在进行的撤销；原来的分类要靠 app 里的意图类型，功能包的类型不在其中。已有命令的范围不变。"
     },
     "internal/app/history_selection_execution.go:*App.applyHistorySelection": {
       "kind": "execution",
@@ -4802,9 +4802,9 @@
       "reason": "H3b2a：补入审查；同步跨页commit任务显式e和已捕获prior父任务，原owner guard/错误终态不变，不能借无关active根。"
     },
     "internal/app/ui_command_execution.go:*App.taskOwnerAllowed": {
-      "digest": "e9a232a5f219c8686a558cedbbd21ec6c1c88647f128aced1e012978344c89b7",
+      "digest": "bc6e1c1f36d04cd1d4f63a914f14a8d2b9f698b7d1500d1cca338e6367e7a49e",
       "kind": "execution",
-      "reason": "H3b2a：统一校验query/untyped/缺kernel、终态或applying、sealed缺parent、foreign/closed父任务；错误归显式原根或独立App错误，不取ambient。"
+      "reason": "H3b2a：统一校验query/untyped/缺kernel、终态或applying、sealed缺parent、foreign/closed父任务；错误归显式原根或独立App错误，不取ambient。 功能声明的命令还不能说明后台任务的守卫，登记任务时明确失败，不再走到空目标。目前没有这样的命令登记任务。"
     },
     "internal/app/execution_binding.go:*App.bindingForTask": {
       "digest": "477d4b0d9726ae597018a946ac8e564cd1fa644209fef89e6550220b00743d4b",
@@ -11003,8 +11003,8 @@
     },
     "internal/app/command_availability.go:buildCommandAvailabilityProfiles": {
       "kind": "execution",
-      "digest": "7fe7a731a1474d30b383c9e85d9d42ccc8b2640fdb0c90bee00d3c94e583fa77",
-      "reason": "以只读关闭范围计算判断指定标签是否有可关闭的目标，保护主历史并保持原命令准入。 SSH 帮助仅在当前 SSH 面板打开时可用，由同一规则供查询和执行检查。 浏览命令查询与执行共用面板打开条件。 登记模式复用仓库管理面板的草稿可用性观察。普通历史的筛选输入命令沿用页面编辑准入。 2026-12-23：历史筛选的不可用条件改用统一的等待恢复查询，提示文字不变。 2026-12-23：历史筛选的不可用条件合并为一个只读查询，提示不变。 关于面板的规则移到 about 包；功能提供的可用条件按命令接在原来的公共规则（关闭中、归属、窗口）之间，顺序不变，重名直接报错。"
+      "digest": "e9695815db8666df535bb85d0758b0952e83b0cd3d3f7f8f0331195639b89b4b",
+      "reason": "以只读关闭范围计算判断指定标签是否有可关闭的目标，保护主历史并保持原命令准入。 SSH 帮助仅在当前 SSH 面板打开时可用，由同一规则供查询和执行检查。 浏览命令查询与执行共用面板打开条件。 登记模式复用仓库管理面板的草稿可用性观察。普通历史的筛选输入命令沿用页面编辑准入。 2026-12-23：历史筛选的不可用条件改用统一的等待恢复查询，提示文字不变。 2026-12-23：历史筛选的不可用条件合并为一个只读查询，提示不变。 关于面板的规则移到 about 包；功能提供的可用条件按命令接在原来的公共规则（关闭中、归属、窗口）之间，顺序不变，重名直接报错。 功能的规则改为按规则标识登记一次，仍放在关闭中、归属之后和窗口之前；多条命令共用一条规则时不再可能缺条件，与已有规则重名直接报错。about-link 的结果逐项对照相同。"
     },
     "internal/app/command_contracts.go:UICommandContract.clone": {
       "digest": "5d978ca56d95461a53b0860c19ab7e680e68c4ab7c3885d11a40a9a6bc8f39f5",
@@ -15553,8 +15553,8 @@
     },
     "internal/app/command_domain_route.go:bindFeature": {
       "kind": "execution",
-      "digest": "2e3da7161873abd9fad5557c5221714ddc0efc1ac3dbce051f995a960c9cc40c",
-      "reason": "把功能的命令接到现有的正式路线：关闭中先拒绝，准备出目标后由 cmdexec.New 建立执行，再由功能执行；没有目标不能开始，也不建立第二套分派。"
+      "digest": "4521ab8503b089e247baaea37ccdff909125b51bad472d769531d7bdb81cfe39",
+      "reason": "把功能的命令接到现有的正式路线：关闭中先拒绝，准备出目标后由 cmdexec.New 建立执行，再由功能执行；没有目标不能开始，也不建立第二套分派。 规则和准备都用命令指向的仓库、页面取得接口；关闭中仍最先拒绝，目标无效时不进入功能。执行、登记和应用级标志不变。"
     },
     "internal/app/command_domain_route.go:featureHandler": {
       "kind": "execution",
@@ -15578,13 +15578,13 @@
     },
     "internal/feature/about/link.go:Feature": {
       "kind": "execution",
-      "digest": "807fd9fd8b16ffbcda263d60fb8747938f3b98e5c4f2fb16159de771cdb28a75",
-      "reason": "列出关于窗口的状态合同和 about.link，标题、参数、准入、合同与搬移前相同。"
+      "digest": "4aa171c60090755eb09fe32e2a15e2d360bafc0511bad22d134c7ab90a24f37f",
+      "reason": "列出关于窗口的状态合同和 about.link，标题、参数、准入、合同与搬移前相同。 窗口打开的条件改为单独登记的规则，命令内容不变。"
     },
     "internal/feature/about/link.go:linkUnavailable": {
       "kind": "execution",
-      "digest": "f6a279e7bcc31c55098e3e8eed519ecccd6ed931bd9790e92bc5aa6495a20bfa",
-      "reason": "窗口没有打开时说明原因，只读。"
+      "digest": "cd8d0afdd7b091c3b1491c9b86b251dde14b83176aa18b5b947a1cffad245c09",
+      "reason": "窗口没有打开时说明原因，只读。 签名带上询问的命令和参数，这里不用；条件不变。"
     },
     "internal/feature/about/link.go:prepareLink": {
       "kind": "execution",
@@ -15606,11 +15606,6 @@
       "digest": "9806b95e295a68fee59c2c010b13c9eaa1be77222964b2a13c6305716108c5cc",
       "reason": "返回参数类型，供登记时核对参数说明。"
     },
-    "internal/feature/feature.go:Command[H].Available": {
-      "kind": "execution",
-      "digest": "ef280d8af4e80cb466060c7dece9de25bae22f9b88801de7e590d6e866794e9f",
-      "reason": "返回功能自己的可用条件，没有时为 nil，由公共规则处理。"
-    },
     "internal/feature/feature.go:Command[H].Prepare": {
       "kind": "execution",
       "digest": "2ba89b440cd9ca8fa54548c4b96e704620ec09b101b811a54aa1a575384c0e26",
@@ -15618,8 +15613,8 @@
     },
     "internal/feature/feature.go:NewCommand": {
       "kind": "execution",
-      "digest": "8cc5be9ca176c2fbda16f767b6668daaa77720415500a07a341269c04f425b91",
-      "reason": "把定义、参数类型、可用条件和准备放在一起，解码失败不进入准备。"
+      "digest": "b56c947002dfd4f9ac6a58d445b842efd269a5adeaccf19a189cfcbdbdea9df5",
+      "reason": "把定义、参数类型、可用条件和准备放在一起，解码失败不进入准备。 可用条件移到功能的规则表；定义、参数类型和准备仍放在一起。"
     },
     "internal/feature/part.go:NewPart": {
       "kind": "execution",
@@ -15635,6 +15630,201 @@
       "kind": "execution",
       "digest": "8b53f992bab9b9761d978f2b0aa416c18464e63736e18053458b780bca380e92",
       "reason": "返回存档形式的类型，供核对字段归属。"
+    },
+    "internal/app/command_domain_route.go:*App.commandTarget": {
+      "kind": "execution",
+      "digest": "7ab40d0b36aa337daeabdb62800b7830fe945aa9e4c375d4cc052fbc52ed4beb",
+      "reason": "参数写明页面或仓库时用原有的归属查找，找不到就拒绝；没有写明时取前台仓库和页面。只读。"
+    },
+    "internal/app/command_domain_route.go:featureOwned": {
+      "kind": "execution",
+      "digest": "ca9893387ca1d878c538917225c916b7645070a6a3398db8acdbb84efd43854b",
+      "reason": "只按命令表里的处理器判断命令是否由功能声明。"
+    },
+    "internal/feature/about/state.go:New": {
+      "kind": "execution",
+      "digest": "82f25ab1ed2cabc7864139ea49d6a5d9ae961508112586b118ccd1ecd3848e02",
+      "reason": "保存本次运行的发布说明，其余为关闭状态。"
+    },
+    "internal/feature/about/state.go:State.Failure": {
+      "kind": "execution",
+      "digest": "48b30d26d499bbc7e538f819032531d99fe770a75ce941d81975c79f12b72fec",
+      "reason": "只读：上次窗口动作的失败原因。"
+    },
+    "internal/feature/about/state.go:State.HasNotes": {
+      "kind": "execution",
+      "digest": "e97cca6188187ad46c0c27070b1cf8e2f874f3b097f507a525bdffe652838aaa",
+      "reason": "只读：去掉空白后是否有发布说明。"
+    },
+    "internal/feature/about/state.go:State.Notes": {
+      "kind": "execution",
+      "digest": "3e3fb7f0ff994ede8e00ef2e8cb993908d9e0f593d892c79540ab15cd901329a",
+      "reason": "只读：发布说明原文。"
+    },
+    "internal/feature/about/state.go:State.Open": {
+      "kind": "execution",
+      "digest": "56f20ef0982d6230fb03173aa478dfeba131003f47c39147cbc3363b39cbaaf7",
+      "reason": "只读：窗口是否打开。"
+    },
+    "internal/feature/about/state.go:State.Session": {
+      "kind": "execution",
+      "digest": "30d78219530f6925778872bbd75f96f68d5e058b1470ba3867d2e30c1b775f97",
+      "reason": "只读：窗口这次打开的序号。"
+    },
+    "internal/feature/about/state.go:State.Token": {
+      "kind": "execution",
+      "digest": "4dc386621ed1dc949c11f31feca4732a709307ac10c85c14643bceb4bccd7e2d",
+      "reason": "窗口关闭时为空，打开时由运行标识和序号组成，旧窗口的动作因此不相符。"
+    },
+    "internal/feature/about/state.go:State.WithFailure": {
+      "kind": "execution",
+      "digest": "6dd556caa690c3fa10418e7277ad07b5ace2d1028ce02da07a788b177ac1a087",
+      "reason": "返回改了失败原因的副本，不提交命令。"
+    },
+    "internal/feature/about/state.go:State.WithOpen": {
+      "kind": "execution",
+      "digest": "2c6a1cbe732bf88929a1ba7447003497800612b095a9cdcc0c996c97dc9cfb32",
+      "reason": "返回新的打开状态和序号，并清掉上次的失败原因；序号由调用方给出。"
+    },
+    "internal/feature/feature.go:Command[H].Definition": {
+      "kind": "execution",
+      "digest": "ba8fcecd21df8437dba3a1cbaada7ad5c41168c157dd456c7b22c4dca4917669",
+      "reason": "返回定义的副本；命令登记后其他代码不能改它的定义。"
+    },
+    "internal/feature/sidebar/feature.go:Feature": {
+      "kind": "execution",
+      "digest": "36605e00ea97a79a929ff519359a95a2dd76c199e7cfadf0ec96ddb8bcd19354",
+      "reason": "只登记侧栏在页面存档中的部分，没有命令。"
+    },
+    "internal/feature/sidebar/state.go:Restore": {
+      "kind": "execution",
+      "digest": "e7556feb87d51ba0513cfa6ca5df66276a7c7494bbee82fa8b4ddf4ed8063aa7",
+      "reason": "由存档建立状态，复制全部映射，不启动工作。"
+    },
+    "internal/feature/sidebar/state.go:State.Closed": {
+      "kind": "execution",
+      "digest": "579fcaadd84f1bf3e62e1cd28ecbbc93ea7b12196ac1b8a380a0852321c5e277",
+      "reason": "只读：按是否在筛选，从对应映射查一组是否折叠。"
+    },
+    "internal/feature/sidebar/state.go:State.Collapsed": {
+      "kind": "execution",
+      "digest": "3ab5d4e4f4da462a01ff7d86e08812dea5495224e2638e9b75c1dcc5475ed0ed",
+      "reason": "返回映射的副本，调用方改不到状态。"
+    },
+    "internal/feature/sidebar/state.go:State.Cursor": {
+      "kind": "execution",
+      "digest": "3b7bb0c646df8980fcc1eb60fb028897b440a5bbfc19799284f8e637548340fa",
+      "reason": "只读取值。"
+    },
+    "internal/feature/sidebar/state.go:State.Filter": {
+      "kind": "execution",
+      "digest": "3807d997641cd50fd9c9a813c833ac89675b482a181fb2f3884a8c2c2cf86247",
+      "reason": "只读取值。"
+    },
+    "internal/feature/sidebar/state.go:State.FilterCollapsed": {
+      "kind": "execution",
+      "digest": "2b85405f4c202054613fc26b7cdd151ed16eb3dd1ac9ebbd46c0cff5bfd83229",
+      "reason": "返回筛选时折叠映射的副本。"
+    },
+    "internal/feature/sidebar/state.go:State.MarshalJSON": {
+      "kind": "execution",
+      "digest": "2496c19adb000d3f11132a3d69edcfeac6b0903422039e4b91f17c5b43f8dfb8",
+      "reason": "摘要用，包含全部字段；只序列化，不外借映射。"
+    },
+    "internal/feature/sidebar/state.go:State.Mode": {
+      "kind": "execution",
+      "digest": "1897f8273516733e417865fcf69afec5259d6851775f7a5b3afb019bc64ed070",
+      "reason": "只读取值。"
+    },
+    "internal/feature/sidebar/state.go:State.Order": {
+      "kind": "execution",
+      "digest": "e4005e4b0fa0bc4882a9d3d7f1b58fda5df23ed5ba1a4ed3aaa1fbeca7be32ec",
+      "reason": "只读：一组自己的排序及是否存在。"
+    },
+    "internal/feature/sidebar/state.go:State.Orders": {
+      "kind": "execution",
+      "digest": "e505417876290fcc0061992deba6c391ff4d4cf5f8b9d9c27d5290b482786de9",
+      "reason": "返回映射的副本。"
+    },
+    "internal/feature/sidebar/state.go:State.Recorded": {
+      "kind": "execution",
+      "digest": "7f90b6db0522592698bba8a619742679a33a3cf8dea15a012848ccbbb0e8f32b",
+      "reason": "只读：没有筛选的列表是否记过这一组。"
+    },
+    "internal/feature/sidebar/state.go:State.Save": {
+      "kind": "execution",
+      "digest": "93237581bebba14493606ddd8d0799c9c3708ddc4f03c5a3bd874beb252f920b",
+      "reason": "取出全部字段并复制映射，字段与存档一致。"
+    },
+    "internal/feature/sidebar/state.go:State.Sort": {
+      "kind": "execution",
+      "digest": "830f429d16ffe31460fa3988858dd3e94b6ded568e28ea675d8a75a23faf727c",
+      "reason": "只读取值。"
+    },
+    "internal/feature/sidebar/state.go:State.WithClosed": {
+      "kind": "execution",
+      "digest": "074d3df8c595ddceba96b9baa44ba2ff2def4112e33cf0596b9dea1dc0ff7654",
+      "reason": "复制映射后改一组，只改没有筛选时的列表；空映射先建立。"
+    },
+    "internal/feature/sidebar/state.go:State.WithCollapsed": {
+      "kind": "execution",
+      "digest": "bc86fc5c2cd8adc1e0c4e7c389e6fc9e57ab376c03e8b6dfd9e4c2542310c87f",
+      "reason": "复制传入的映射后返回新状态。"
+    },
+    "internal/feature/sidebar/state.go:State.WithCursor": {
+      "kind": "execution",
+      "digest": "8957303f0a22a49ee05c2a01f7eab35230b1303f88a1ee48dafd066276aebb40",
+      "reason": "返回改了选中行标识的副本。"
+    },
+    "internal/feature/sidebar/state.go:State.WithDefaults": {
+      "kind": "execution",
+      "digest": "cad5b7a60b375ca8817568762808baaf1729e21ec8b8756cc3b20a35dff713d2",
+      "reason": "只在没有记录时写入四个默认折叠组，已有记录不动。"
+    },
+    "internal/feature/sidebar/state.go:State.WithFilter": {
+      "kind": "execution",
+      "digest": "f275c56ab10ef9159dd663adaa7bd286f582cbdae8f8136ea0fdfdad67d44dab",
+      "reason": "返回改了筛选文字的副本。"
+    },
+    "internal/feature/sidebar/state.go:State.WithFilterCollapsed": {
+      "kind": "execution",
+      "digest": "c2618f373493bca4d5a31de07014d19338d4a4c2f2242f76efc5a29645b3ebdb",
+      "reason": "复制传入的映射后返回新状态。"
+    },
+    "internal/feature/sidebar/state.go:State.WithGroups": {
+      "kind": "execution",
+      "digest": "7363ae856e725c3d2a1f1d1b2f56346a2df902d01bb5aa7ecfa0d596b1cb65df",
+      "reason": "只把没有记过的组设为折叠；没有新组时返回原状态；复制后再改。"
+    },
+    "internal/feature/sidebar/state.go:State.WithMode": {
+      "kind": "execution",
+      "digest": "10dac96e965713b71ac4357892acbd436c7e9348c30924a55840432f815f43aa",
+      "reason": "返回改了显示方式的副本。"
+    },
+    "internal/feature/sidebar/state.go:State.WithOrder": {
+      "kind": "execution",
+      "digest": "028ae165bd8b307622c0de50a792628cb6763eacbf62fd1734243842b7a5b7d6",
+      "reason": "复制映射后设一组的排序。"
+    },
+    "internal/feature/sidebar/state.go:State.WithOrders": {
+      "kind": "execution",
+      "digest": "2ef6c0615518926bb2fe36cf154374323dc302385598b46b161c545bfe933223",
+      "reason": "复制传入的映射后返回新状态。"
+    },
+    "internal/feature/sidebar/state.go:State.WithSort": {
+      "kind": "execution",
+      "digest": "165f34c272e9c5f9d0c640c7de17a136df6e98a01b4a7c1e526fe5a44473a5c0",
+      "reason": "返回改了排序的副本。"
+    },
+    "internal/feature/sidebar/state.go:State.WithoutOrder": {
+      "kind": "execution",
+      "digest": "c9d3966a025500a06fea5d0bd74990ed801da9e3f7b0bb52cc91d7e1c5e338c4",
+      "reason": "复制映射后删一组的排序。"
+    },
+    "internal/feature/sidebar/state.go:State.shown": {
+      "kind": "execution",
+      "digest": "4cdc995b27e2432bfb642ceb4f881757742d70b95174529a48280a54ba47a590",
+      "reason": "包内使用，不外借：有筛选文字时用筛选映射，否则用平常的映射。"
     }
   },
   "commands": {
