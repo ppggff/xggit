@@ -96,7 +96,7 @@ func TestSequenceWaitsForAsyncReadsAndUsesFrozenDefinition(t *testing.T) {
 	auxiliaryRun(t, a, "commands.definition.save", cmdexec.Args{Target: child})
 	result = drainSequence(t, a, q, result)
 	view := sequenceView(t, result)
-	if result.Status != "completed" || p.query.Text != "First" || view.Definitions[child] != 1 || a.commands.definitions.entry(child).record.Revision != 2 || p.historyJob.Busy || p.detailJob.Busy || p.fileJob.Busy {
+	if result.Status != "completed" || p.query.Text != "First" || view.Definitions[child] != 1 || a.commands.definitions.entry(child).record.Revision != 2 || p.primaryJob.Busy || p.detailJob.Busy || p.fileJob.Busy {
 		t.Fatal("definition drift or early task barrier", result, p.query.Text)
 	}
 	run := sequenceOf(a.commands.executions[result.RequestID])
@@ -162,7 +162,7 @@ func TestSequenceCancelStopsOwnedReadAndNeverRunsFollowingStep(t *testing.T) {
 	if view.HasEffects && final.CommittedToken == nil {
 		t.Fatal("cancel lost actual child committed token")
 	}
-	if final.Status != "partial" && final.Status != "canceled" || view.Cause != "canceled" || p.historyJob.Busy || len(view.Steps) != 1 || a.prefs.Layout == 1 {
+	if final.Status != "partial" && final.Status != "canceled" || view.Cause != "canceled" || p.primaryJob.Busy || len(view.Steps) != 1 || a.prefs.Layout == 1 {
 		t.Fatal("cancel continued or failed to stop owned work", final)
 	}
 	for i := 0; i < 8; i++ {

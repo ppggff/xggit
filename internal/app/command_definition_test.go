@@ -45,7 +45,7 @@ func editDefinitionStep(t *testing.T, a *App, id, step string, fields ...cmdexec
 func TestDefinitionPresetSaveValidateAndRestartNeverExecute(t *testing.T) {
 	a, p, dir := definitionFixture(t)
 	fp := viewerFingerprint(t, p.repo.Path)
-	seq := p.historyJob.Seq
+	seq := p.primaryJob.Seq
 	d := createDefinition(t, a, "preset")
 	id := d.ID
 	auxiliaryRun(t, a, "commands.definition.draft", cmdexec.Args{Target: id, Fields: []cmdexec.FormField{{Name: "name", Value: "工作区概览"}}})
@@ -70,7 +70,7 @@ func TestDefinitionPresetSaveValidateAndRestartNeverExecute(t *testing.T) {
 	if string(raw1) != string(raw2) {
 		t.Fatal("clean save bumped revision")
 	}
-	if p.historyJob.Seq != seq || !reflect.DeepEqual(fp, viewerFingerprint(t, p.repo.Path)) || p.draft.Text() == "not executed" {
+	if p.primaryJob.Seq != seq || !reflect.DeepEqual(fp, viewerFingerprint(t, p.repo.Path)) || p.draft.Text() == "not executed" {
 		t.Fatal("save executed a step")
 	}
 	a.commands.definitions.store.Close()
@@ -221,10 +221,10 @@ func TestDefinitionWorkspacePreservesInvalidDraftAndSelectionWithoutReplay(t *te
 		t.Fatal(err)
 	}
 	b := &App{prefs: a.prefs, sessions: workspacenav.Restore(a.sessions.Snapshot(), 0), resume: &workspaceRuntime{panels: &saved.Panels, inputs: saved.Inputs}}
-	seq := p.historyJob.Seq
+	seq := p.primaryJob.Seq
 	b.restorePanels()
 	restored := b.commands.definitions.drafts[id]
-	if restored == nil || restored.Steps[0].Arguments != "{ unfinished" || restored.Steps[0].Version != "" || b.commands.definitions.editing != id || !b.commands.library.open || len(b.commands.order) != 0 || p.historyJob.Seq != seq {
+	if restored == nil || restored.Steps[0].Arguments != "{ unfinished" || restored.Steps[0].Version != "" || b.commands.definitions.editing != id || !b.commands.library.open || len(b.commands.order) != 0 || p.primaryJob.Seq != seq {
 		t.Fatal("invalid draft lost/executed")
 	}
 	if a.definitionDraftToken(a.commands.definitions.drafts[id]) == b.definitionDraftToken(restored) {

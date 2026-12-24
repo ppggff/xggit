@@ -8,6 +8,7 @@ import (
 	"time"
 	"xggit/internal/cmdexec"
 	"xggit/internal/gitread"
+	"xggit/internal/readtarget"
 )
 
 // Public admission freezes the object independently of the foreground page.
@@ -73,7 +74,7 @@ func (a *App) openSubmodulePage(s *session, source *page, revision, path string)
 			return nil, fmt.Errorf("该路径不是子模块")
 		}
 		return func() {
-			p := newReadingPage(r, "Submodule · "+path, readingLoad{readingTarget: readingTarget{comparison: gitread.Comparison{New: revision}}, mode: 1, files: []gitread.File{{Path: path, Mode: "160000", Status: "submodule"}}})
+			p := newReadingPage(r, "Submodule · "+path, readingLoad{ReadingTarget: readtarget.ReadingTarget{Comparison: gitread.Comparison{New: revision}}, mode: 1, files: []gitread.File{{Path: path, Mode: "160000", Status: "submodule"}}})
 			if !a.addReadingPage(s, p) {
 				return
 			}
@@ -100,7 +101,7 @@ func taggerLabel(raw string) string {
 
 func tagPageIndex(s *session, name, object, location string) int {
 	for i, p := range s.pages.All() {
-		if p.repo.Location() == location && p.kind == "tag" && p.sourceRev == object && p.draft.Text() == name {
+		if p.repo.Location() == location && p.kind == "tag" && p.sourceRev == object && p.tagName == name {
 			return i
 		}
 	}
@@ -108,5 +109,11 @@ func tagPageIndex(s *session, name, object, location string) int {
 }
 
 func tagPayloadReady(p *page) bool {
-	return p != nil && p.kind == "tag" && p.tag != nil && strings.EqualFold(p.tag.OID, p.sourceRev) && p.tag.Name == p.draft.Text()
+	return p != nil && p.kind == "tag" && p.tag != nil && strings.EqualFold(p.tag.OID, p.sourceRev) && p.tag.Name == p.tagName
+}
+
+// nameTag sets the tag a page shows. The search field starts with the same
+// text, and that is where the workspace file keeps the name.
+func (p *page) nameTag(name string) {
+	p.tagName, p.draft = name, p.draft.WithText(name)
 }

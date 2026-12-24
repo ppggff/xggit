@@ -188,7 +188,7 @@ func (a *App) startExternalMonitor() {
 }
 
 func externalWorkingPage(p *page) bool {
-	return p != nil && (p.kind == "working" || p.comparison.Scope != "" || p.comparison.New == "WORKTREE")
+	return p != nil && (p.kind == "working" || p.Comparison.Scope != "" || p.Comparison.New == "WORKTREE")
 }
 
 // Called by application lifecycle maintenance, never by a view projection.
@@ -220,7 +220,7 @@ func (a *App) maintainExternalReads() {
 			s.external.next = s.external.checked.Add(externalEventDebounce)
 		}
 	}
-	if p == nil || p.restorePending() || p.historyJob.Busy || p.detailJob.Busy || p.fileJob.Busy || p.treeJob.Busy {
+	if p == nil || p.restorePending() || p.primaryJob.Busy || p.detailJob.Busy || p.fileJob.Busy || p.treeJob.Busy {
 		return
 	}
 	if s.external == nil {
@@ -367,7 +367,7 @@ func (a *App) readExternalPage(s *session, p *page) {
 			return
 		}
 		plan.snapshot, plan.preserveOnFileError, plan.resources = true, true, resources
-		if p.kind == "compare" && p.readingTarget.standaloneWorktreeFile(p.currentPath) {
+		if p.kind == "compare" && p.ReadingTarget.StandaloneWorktreeFile(p.currentPath) {
 			plan.kind = detailSide
 			plan.file = p.file
 		}

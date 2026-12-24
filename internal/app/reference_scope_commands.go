@@ -89,7 +89,7 @@ func pageReferenceScopeState(p *page) *UIReferenceScopeState {
 	if p == nil || !p.dynamicReferences() {
 		return nil
 	}
-	v := &UIReferenceScopeState{Input: pageReferenceScopeValue(p), HistoryPageID: p.id, Loading: p.historyJob.Busy, Error: p.historyJob.Err}
+	v := &UIReferenceScopeState{Input: pageReferenceScopeValue(p), HistoryPageID: p.id, Loading: p.primaryJob.Busy, Error: p.primaryJob.Err}
 	if p.appliedFilter != nil {
 		scope := p.appliedHistoryRange()
 		applied := referenceScopeValue(scope.included, scope.hidden, scope.mode)

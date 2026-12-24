@@ -22,7 +22,7 @@ func TestHistoryInputPreparationOwnsTargetAndDoesNotPublish(t *testing.T) {
 		t.Fatal(err)
 	}
 	text = "changed external pointer"
-	if v.inputs == nil || v.inputs.after.Text != "First" || !reflect.DeepEqual(historyInputSnapshot(p), old) || a.UIState().Token != before || p.historyJob.Busy {
+	if v.inputs == nil || v.inputs.after.Text != "First" || !reflect.DeepEqual(historyInputSnapshot(p), old) || a.UIState().Token != before || p.primaryJob.Busy {
 		t.Fatal("preparation wrote live inputs or retained argument pointer")
 	}
 	if _, err := a.resolveReadLifecycle("future.unhandled", cmdexec.Args{}); err == nil {
@@ -114,7 +114,7 @@ func TestHistoryInputSaveFailureKeepsOldDiskAndActualInput(t *testing.T) {
 	defer os.Chmod(workspace, 0700)
 	r := a.ExecuteUICommand(a.pageCommandRequest("history.search", `{"query":"First","kind":"message"}`))
 	after, err := os.ReadFile(path)
-	if r.Status != "failed" || r.Error == nil || r.Error.Code != "history_inputs_save_failed" || p.draft.Text() != "First" || p.query.Text != "Second" || p.historyJob.Busy || err != nil || !bytes.Equal(before, after) || len(presentationFacts(r, "history.inputs.applied")) != 1 {
+	if r.Status != "failed" || r.Error == nil || r.Error.Code != "history_inputs_save_failed" || p.draft.Text() != "First" || p.query.Text != "Second" || p.primaryJob.Busy || err != nil || !bytes.Equal(before, after) || len(presentationFacts(r, "history.inputs.applied")) != 1 {
 		t.Fatal("save failure lost actual input or ran read", r.Status, r.Error, err)
 	}
 	records := a.actions.Snapshot()

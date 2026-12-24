@@ -97,7 +97,7 @@ func (a *App) searchContext(p *page) {
 	}
 }
 func (a *App) readSnapshotSearchContext(origin *searchReadPlan) {
-	if origin == nil || !origin.installed || origin.execution != nil || origin.saved == nil || !origin.restoring || origin.resources.binding == nil || a.commands.active != nil || a.commands.activeTask != nil || a.taskBinding != origin.resources.binding || origin.page.historyJob.Seq != origin.generation || !origin.guard.Matches(a.liveOpenPageGuard(origin.owner, origin.page)) {
+	if origin == nil || !origin.installed || origin.execution != nil || origin.saved == nil || !origin.restoring || origin.resources.binding == nil || a.commands.active != nil || a.commands.activeTask != nil || a.taskBinding != origin.resources.binding || origin.page.primaryJob.Seq != origin.generation || !origin.guard.Matches(a.liveOpenPageGuard(origin.owner, origin.page)) {
 		a.error = "搜索上下文恢复缺少已安装的原快照合同"
 		return
 	}

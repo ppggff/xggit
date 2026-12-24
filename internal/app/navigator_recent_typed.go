@@ -8,7 +8,7 @@ import (
 	"strings"
 	"xggit/internal/cmdexec"
 	"xggit/internal/gitread"
-	"xggit/internal/historyread"
+	"xggit/internal/readtarget"
 	"xggit/internal/searchread"
 )
 
@@ -37,7 +37,7 @@ func recentTypedRebuildReason(v navVisit) string {
 		if !fixedFileRevision(t.Revision) || t.Name == "" || strings.ContainsRune(t.Name, 0) {
 			return "最近页面的版本或路径无效"
 		}
-		target = buildPageTarget(&page{pageQueryState: pageQueryState{draft: historyread.NewDraft().WithText(t.Name)}, kind: "tag", readingSession: readingSession{sourceRev: t.Revision}})
+		target = buildPageTarget(&page{tagName: t.Name, kind: "tag", readingSession: readingSession{sourceRev: t.Revision}})
 	case "compare":
 		if t.Comparison == nil {
 			return "最近页面目标无效"
@@ -52,7 +52,7 @@ func recentTypedRebuildReason(v navVisit) string {
 		if t.Path != "" && !safeRecentPath(t.Path) || t.Side < 0 || t.Side > 1 || t.Side != 0 && t.Path == "" {
 			return "最近页面的版本或路径无效"
 		}
-		target = (readingTarget{comparison: c, singlePath: t.Path, side: t.Side}).navigation()
+		target = targetNavigation(readtarget.ReadingTarget{Comparison: c, SinglePath: t.Path, Side: t.Side})
 	case "search":
 		if t.Revision == "WORKTREE" || t.Revision == "INDEX" {
 			return "工作区目标暂不支持从最近记录重建"
@@ -175,7 +175,8 @@ func (a *App) readRecentTypedPage(ctx context.Context, r *gitread.Repo, t *navPa
 		info.Name = t.Name
 		return func(p *page) {
 			p.title = "Tag · " + refLabel(t.Name)
-			p.sourceRev, p.draft, p.tag = t.Revision, p.draft.WithText(t.Name), &info
+			p.sourceRev, p.tag = t.Revision, &info
+			p.nameTag(t.Name)
 		}, nil
 	}
 	if t.Kind == "search" {
@@ -197,20 +198,20 @@ func (a *App) readRecentTypedPage(ctx context.Context, r *gitread.Repo, t *navPa
 			}
 		}, nil
 	}
-	load := readingLoad{readingTarget: readingTarget{comparison: *t.Comparison, singlePath: t.Path, scope: t.Scope, side: t.Side}}
+	load := readingLoad{ReadingTarget: readtarget.ReadingTarget{Comparison: *t.Comparison, SinglePath: t.Path, Scope: t.Scope, Side: t.Side}}
 	if err := load.prepare(ctx, a.fileReader(), r, readingPolicy{}); err != nil {
 		return nil, err
 	}
-	if load.singlePath != t.Path {
-		if !safeRecentPath(load.singlePath) {
+	if load.SinglePath != t.Path {
+		if !safeRecentPath(load.SinglePath) {
 			return nil, fmt.Errorf("页面目标已变化，请重新选择")
 		}
-		t.Path = load.singlePath
+		t.Path = load.SinglePath
 	}
 	return func(p *page) {
-		p.title = "比较 · " + a.short(load.comparison.Old) + " → " + a.short(load.comparison.New)
-		if load.singlePath != "" {
-			p.title = path.Base(load.singlePath)
+		p.title = "比较 · " + a.short(load.Comparison.Old) + " → " + a.short(load.Comparison.New)
+		if load.SinglePath != "" {
+			p.title = path.Base(load.SinglePath)
 			if load.mode == 1 {
 				p.title = "文件 · " + p.title
 			}

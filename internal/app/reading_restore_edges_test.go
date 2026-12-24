@@ -28,10 +28,10 @@ func TestRenamedComparisonTreeKeepsOldSource(t *testing.T) {
 func TestComparisonRowsRefreshAfterEndpointLoad(t *testing.T) {
 	_, p, _, _, _ := cliUIFixture(t)
 	q := newPage(p.repo, "test", "compare")
-	q.comparison.Old, q.comparison.New = p.commit.Parents[0], p.commit.OID
+	q.Comparison.Old, q.Comparison.New = p.commit.Parents[0], p.commit.OID
 	q.commit = p.commit
 	before := q.historyListProjection()
-	old, err := p.repo.Commit(t.Context(), q.comparison.Old)
+	old, err := p.repo.Commit(t.Context(), q.Comparison.Old)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -55,12 +55,12 @@ func TestExplicitComparisonAfterInspect(t *testing.T) {
 	}
 	readRun(t, a, wait, "comparison.pin", cmdexec.Args{})
 	q := a.current().current()
-	pair := q.comparison
+	pair := q.Comparison
 	readRun(t, a, wait, "comparison.inspect", cmdexec.Args{Target: old})
 	readRun(t, a, wait, "page.activate", cmdexec.Args{Page: p.id})
 	reopen := showFile(t, a, req, wait)(automation.GitRequest{Old: pair.Old, New: pair.New})
 	checkComparisonEndpoints(t, reopen)
-	if reopen == q || q.comparisonInspection == nil || reopen.comparison != pair {
+	if reopen == q || q.comparisonInspection == nil || reopen.Comparison != pair {
 		t.Fatal("whole comparison must preserve the inspection and show the requested pair")
 	}
 }
@@ -86,8 +86,8 @@ func TestSearchSelectionDuringReadingRestore(t *testing.T) {
 				t.Fatal("preparation", opening.Status, opening.Error)
 			}
 			fileSelectionApply(t, queue)
-			if !origin.sourceJob.Busy || !cold.historyJob.Busy || s.current() != origin {
-				t.Fatalf("not waiting for dormant page: %v %v %s", origin.sourceJob.Busy, cold.historyJob.Busy, s.current().kind)
+			if !origin.sourceJob.Busy || !cold.primaryJob.Busy || s.current() != origin {
+				t.Fatalf("not waiting for dormant page: %v %v %s", origin.sourceJob.Busy, cold.primaryJob.Busy, s.current().kind)
 			}
 			var selection cmdexec.Result
 			if action != "keep" {
@@ -123,7 +123,7 @@ func TestSearchSelectionDuringReadingRestore(t *testing.T) {
 func checkComparisonEndpoints(t *testing.T, p *page) {
 	t.Helper()
 	for i, c := range p.comparisonCommitPair() {
-		id := [2]string{p.comparison.Old, p.comparison.New}[i]
+		id := [2]string{p.Comparison.Old, p.Comparison.New}[i]
 		want, err := p.repo.Commit(t.Context(), id)
 		if err != nil {
 			t.Fatal(err)

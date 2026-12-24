@@ -274,6 +274,26 @@ func TestCarryComparesDeclarations(t *testing.T) {
 	}
 }
 
+func TestCarryAcceptsRenamesInPlace(t *testing.T) {
+	const file, run = "internal/app/page.go", "internal/app/page.go:*page.run"
+	const before = "package app\ntype page struct { first, second, third int }\nfunc (p *page) run() int { return p.first }\n"
+	names := map[string]string{"page.main": "first"}
+	for _, test := range []struct{ name, after string }{
+		{"renamed", "package app\ntype page struct { main, second, third int }\nfunc (p *page) run() int { return p.main }\n"},
+		{"renamed beside a new field", "package app\ntype page struct { main, second, third, fourth int }\nfunc (p *page) run() int { return p.main }\n"},
+	} {
+		carried, open, _, err := carryFrom(t, map[string]string{file: before}, map[string]string{file: test.after}, Move{"xggit/internal/app", "xggit/internal/app", names})
+		if err != nil || !slices.Equal(carried, []string{run + " " + run}) || slices.Contains(open, run) {
+			t.Errorf("%s: carried %q, open %q, %v", test.name, carried, open, err)
+		}
+	}
+	after := "package app\ntype page struct { main, second, third int }\nfunc (p *page) run() int { return p.second }\n"
+	carried, open, _, err := carryFrom(t, map[string]string{file: before}, map[string]string{file: after}, Move{"xggit/internal/app", "xggit/internal/app", names})
+	if err != nil || len(carried) != 0 || !slices.Contains(open, run) {
+		t.Errorf("another field: carried %q, open %q, %v", carried, open, err)
+	}
+}
+
 func TestCarryRejectsAmbiguousRecords(t *testing.T) {
 	partial := kernelMove
 	partial.Names = map[string]string{"Execution": "execution", "New": "newExecution", "Make": "newExecution"}

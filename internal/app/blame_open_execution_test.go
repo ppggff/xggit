@@ -168,6 +168,32 @@ func TestBlameExecutionRejectsStaleOIDWithoutMutation(t *testing.T) {
 	}
 }
 
+func TestBlameOriginHoldsOnlyForTheSameLineOfTheSameResult(t *testing.T) {
+	a, _, p, _ := blameOpenFixture(t)
+	intent, err := a.resolveBlameOpen(cmdexec.Args{Page: p.id, Line: "1"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !intent.line.shownBy(p) || !a.liveLocationOrigin(intent).Matches(intent.originGuard) {
+		t.Fatal("the shown line was refused")
+	}
+	for name, change := range map[string]func(*blameOrigin){
+		"revision": func(v *blameOrigin) { v.revision = "other" },
+		"path":     func(v *blameOrigin) { v.path = "other" },
+		"commit":   func(v *blameOrigin) { v.oid = "other" },
+		"line":     func(v *blameOrigin) { v.line++ },
+		"row":      func(v *blameOrigin) { v.row = len(p.blame.Lines()) },
+		"read":     func(v *blameOrigin) { v.read++ },
+	} {
+		changed, next := *intent.line, *intent
+		change(&changed)
+		next.line = &changed
+		if a.liveLocationOrigin(&next).Matches(intent.originGuard) {
+			t.Error("accepted another", name)
+		}
+	}
+}
+
 func TestBlameExecutionCancelAndCloseSourceRejectLatePublication(t *testing.T) {
 	for _, stage := range []string{"locate", "detail"} {
 		t.Run(stage, func(t *testing.T) {

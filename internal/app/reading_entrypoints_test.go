@@ -63,7 +63,7 @@ func TestBackgroundFileSideUpdatesOnlyOriginalVisit(t *testing.T) {
 	if result := wait(change); result.Status != "completed" {
 		t.Fatal(result)
 	}
-	if s.current() != origin || s.navigation.visits[s.navigation.index].saved != latest || s.navigation.visits[i].side != 1 {
+	if s.current() != origin || s.navigation.visits[s.navigation.index].saved != latest || s.navigation.visits[i].Side != 1 {
 		t.Fatal("completion replaced the active visit or lost the originating side")
 	}
 	readRun(t, a, wait, "navigation.back", cmdexec.Args{})
@@ -269,9 +269,9 @@ func TestOpenCLISourceLineWithoutDiffRow(t *testing.T) {
 				p := a.current().current()
 				view := cliUIViewFor(t, a, req).Displayed
 				if view == nil || view.Kind != "source" || view.Version != wantRev || view.Path != wantPath ||
-					view.Old != old || view.New != newRev || p.singlePath != listPath || string(p.raw) != body ||
+					view.Old != old || view.New != newRev || p.SinglePath != listPath || string(p.raw) != body ||
 					bodyReaderViewForTest(t, p, "source").Cursor.Line != 1 || a.current().pages.Len() != 2 {
-					t.Fatalf("wrong source view (open %d): %+v path=%s text=%q", i, view, p.singlePath, p.raw)
+					t.Fatalf("wrong source view (open %d): %+v path=%s text=%q", i, view, p.SinglePath, p.raw)
 				}
 			}
 			// An anchor requiring a Diff coordinate cannot fall back to source.
@@ -333,9 +333,9 @@ func TestRestoreCLIWorktreeRenameAndStandaloneFile(t *testing.T) {
 				t.Helper()
 				view := cliUIViewFor(t, a, req).Displayed
 				if view == nil || view.Kind != wantKind || view.Path != wantPath || view.Version != wantVersion ||
-					p.singlePath != after || len(p.files) != 1 || string(p.raw) != body ||
+					p.SinglePath != after || len(p.files) != 1 || string(p.raw) != body ||
 					!standalone && (view.Side != "old" || view.Old != src.Old || view.New != src.New || p.file.OldPath != before) {
-					t.Fatalf("wrong reader: %+v path=%s file=%+v text=%q", view, p.singlePath, p.file, p.raw)
+					t.Fatalf("wrong reader: %+v path=%s file=%+v text=%q", view, p.SinglePath, p.file, p.raw)
 				}
 			}
 			open := a.current().current()
@@ -393,8 +393,8 @@ func TestWorkingComparisonRebuildsAgainstChangedHEAD(t *testing.T) {
 				anchor := collaborationAnchor(reader)
 				if reader != a.current().current() || view == nil || view.Kind != "source" ||
 					view.Old != head || view.Commit != head || view.Version != head || view.New != "WORKTREE" ||
-					view.Path != path || reader.file.OldPath != path || reader.singlePath != selected ||
-					reader.currentPath != selected || len(reader.files) != 1 || reader.side != 1 ||
+					view.Path != path || reader.file.OldPath != path || reader.SinglePath != selected ||
+					reader.currentPath != selected || len(reader.files) != 1 || reader.Side != 1 ||
 					string(reader.raw) != text+common || anchor.OID != head || anchor.Old != head {
 					t.Fatalf("inconsistent worktree reading: %+v anchor=%+v file=%+v", view, anchor, reader.file)
 				}

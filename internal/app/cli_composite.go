@@ -209,13 +209,13 @@ func (a *App) compositeMarkItem(s *session, p *page, group cliMarkGroup, mark cl
 			return item, cliTodoError("target_unavailable", "当前文件版本不可保存")
 		}
 		item = collaboration.TodoItem{Kind: "git", Source: source}
-	case mark.Target.Kind == "file-body" && fixedFileRevision(p.comparison.Old) && fixedFileRevision(p.comparison.New):
+	case mark.Target.Kind == "file-body" && fixedFileRevision(p.Comparison.Old) && fixedFileRevision(p.Comparison.New):
 		binding, e := a.cliSourceBinding(group.Repository)
 		if e != nil {
 			return item, e
 		}
 		item = collaboration.TodoItem{Kind: "git", Source: collaboration.TodoSource{
-			Identity: binding.identity, Old: p.comparison.Old, New: p.comparison.New, Path: p.currentPath}}
+			Identity: binding.identity, Old: p.Comparison.Old, New: p.Comparison.New, Path: p.currentPath}}
 	default:
 		return item, cliTodoError("target_unavailable", "请先标记可核实的工作区行段")
 	}

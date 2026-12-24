@@ -67,7 +67,7 @@ func TestKeyboardUIRealSSHRefreshFocusDraftAndIndependentRestore(t *testing.T) {
 	tt.Key(ui.Cmd, ui.KeyA)
 	tt.Type("unsubmitted remote draft")
 	settleKeyboard(tt)
-	if p.draft.Text() != "unsubmitted remote draft" || p.query.Text == p.draft.Text() || p.historyJob.Busy {
+	if p.draft.Text() != "unsubmitted remote draft" || p.query.Text == p.draft.Text() || p.primaryJob.Busy {
 		t.Fatal("focus/native edit submitted remote query", p.draft.Text(), p.query.Text, a.error)
 	}
 	if err := a.checkpoint(true); err != nil {
@@ -85,7 +85,7 @@ func TestKeyboardUIRealSSHRefreshFocusDraftAndIndependentRestore(t *testing.T) {
 	a.resume.restoreFocus = focus
 	a.resume.restoreInputs = positions
 	tt.Frame()
-	for rebuilt.historyJob.Busy || rebuilt.detailJob.Busy || rebuilt.fileJob.Busy {
+	for rebuilt.primaryJob.Busy || rebuilt.detailJob.Busy || rebuilt.fileJob.Busy {
 		fileSelectionApply(t, q)
 		tt.Frame()
 	}

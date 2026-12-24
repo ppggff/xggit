@@ -151,7 +151,7 @@ func TestSidebarReferenceLoadingOrRestoringTargetImmediatelyCancelsOldLifetime(t
 				p.awaitRestore(&savedPage{})
 			} else {
 				replacement := newPage(p.repo, "replacement", "history")
-				replacement.historyJob.Busy = true
+				replacement.primaryJob.Busy = true
 				owner.pages.Append(replacement)
 				owner.pages.SelectAt(owner.pages.Len() - 1)
 			}

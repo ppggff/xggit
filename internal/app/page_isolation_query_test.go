@@ -50,7 +50,7 @@ func TestPageIsolationPendingQueryRestoresAsRetryableIntent(t *testing.T) {
 	if restored.failedQuery == nil || restored.failedQuery.Query.Text != "submitted" || restored.draft.Text() != "new unsubmitted draft" || retryQueryDisabled(restored) != "" {
 		t.Fatal("cold restore lost retry or submitted live draft")
 	}
-	p.historyJob.Stop()
+	p.primaryJob.Stop()
 	if p.requestedQuery.Status != "interrupted" || p.failedQuery == nil {
 		t.Fatal("cancel silently discarded user intent")
 	}
@@ -64,10 +64,10 @@ func TestPageIsolationRefreshDefersRunningQuery(t *testing.T) {
 		t.Fatalf("query: %s %+v", query.Status, query.Error)
 	}
 	request := p.requestedQuery
-	generation := p.historyJob.Seq
+	generation := p.primaryJob.Seq
 	p.draft = p.draft.WithText("new unsubmitted draft")
 	refreshed := a.ExecuteUICommand(commandRequest("page.refresh", string(cmdexec.EncodeArgs(cmdexec.Args{Page: p.id}))))
-	if refreshed.Status != "completed" || !p.refreshPending || p.requestedQuery != request || p.historyJob.Seq != generation {
+	if refreshed.Status != "completed" || !p.refreshPending || p.requestedQuery != request || p.primaryJob.Seq != generation {
 		t.Fatalf("refresh interrupted pending query: %s %+v", refreshed.Status, refreshed.Error)
 	}
 	query = waitReadLifecycle(t, a, queue, query)

@@ -108,7 +108,7 @@ func (a *App) readerMount(args cmdexec.Args) (*readerMount, error) {
 		v.args.Source = cmdkernel.Key(struct {
 			Path, Revision, Old, New string
 			Mode, Side               int
-		}{p.currentPath, p.sourceRev, p.comparison.Old, p.comparison.New, p.mode, p.side})
+		}{p.currentPath, p.sourceRev, p.Comparison.Old, p.Comparison.New, p.mode, p.Side})
 		if args.Source != "" && args.Source != v.args.Source {
 			return nil, fmt.Errorf("文件内容已变化，请重新查询")
 		}

@@ -91,18 +91,18 @@ type UIDiffSource struct {
 }
 
 func (p *page) diffSources() []UIDiffSource {
-	if p.repo == nil || p.scope != "" || !fixedFileRevision(p.comparison.Old) || !fixedFileRevision(p.comparison.New) || p.currentPath == "" {
+	if p.repo == nil || p.Scope != "" || !fixedFileRevision(p.Comparison.Old) || !fixedFileRevision(p.Comparison.New) || p.currentPath == "" {
 		return nil
 	}
 	_, old := automationDiffSource(p, true)
 	_, next := automationDiffSource(p, false)
-	if strings.HasPrefix(p.file.Status, "A") || p.comparison.Old == p.repo.EmptyTree {
+	if strings.HasPrefix(p.file.Status, "A") || p.Comparison.Old == p.repo.EmptyTree {
 		old = ""
 	}
 	if strings.HasPrefix(p.file.Status, "D") {
 		next = ""
 	}
-	return []UIDiffSource{{Side: "old", Revision: p.comparison.Old, Path: old}, {Side: "new", Revision: p.comparison.New, Path: next}}
+	return []UIDiffSource{{Side: "old", Revision: p.Comparison.Old, Path: old}, {Side: "new", Revision: p.Comparison.New, Path: next}}
 }
 
 type UIDiffState struct {

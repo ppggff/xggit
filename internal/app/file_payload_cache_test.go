@@ -225,7 +225,7 @@ func TestFileCacheValidatesCurrentGitPatch(t *testing.T) {
 	t.Cleanup(func() { diagnostic.Default = oldStore; a.fileCache.close() })
 	read := func() filePayload {
 		t.Helper()
-		v, e := a.fileCache.load(ctx, p.repo, detailread.FileRequest{Comparison: p.comparison, Mode: 0, Side: 0, Scope: "", File: f, Limit: gitread.MaxBlob, Strict: true})
+		v, e := a.fileCache.load(ctx, p.repo, detailread.FileRequest{Comparison: p.Comparison, Mode: 0, Side: 0, Scope: "", File: f, Limit: gitread.MaxBlob, Strict: true})
 		if e != nil {
 			t.Fatal(e)
 		}
@@ -298,40 +298,40 @@ func TestFileCacheIdentityAndMutableBypass(t *testing.T) {
 	a, p, _ := readingFixture(t)
 	ctx := p.repo.Context(context.Background())
 	f := gitread.File{Path: "README.md", Status: "M"}
-	key, ok := payloadKey(ctx, p.repo, p.comparison, 0, 0, "", f, gitread.MaxBlob, false)
+	key, ok := payloadKey(ctx, p.repo, p.Comparison, 0, 0, "", f, gitread.MaxBlob, false)
 	if !ok {
 		t.Fatal("fixed comparison excluded")
 	}
 	for _, scope := range []string{"unstaged", "staged", "untracked", "conflicts"} {
-		if _, ok := payloadKey(ctx, p.repo, p.comparison, 0, 0, scope, f, gitread.MaxBlob, false); ok {
+		if _, ok := payloadKey(ctx, p.repo, p.Comparison, 0, 0, scope, f, gitread.MaxBlob, false); ok {
 			t.Fatal(scope)
 		}
 	}
 	for _, rev := range []string{"WORKTREE", "INDEX", "HEAD", "STAGE2"} {
-		comp := p.comparison
+		comp := p.Comparison
 		comp.New = rev
 		if _, ok := payloadKey(ctx, p.repo, comp, 1, 0, "", f, gitread.MaxBlob, false); ok {
 			t.Fatal(rev)
 		}
 	}
-	comp := p.comparison
+	comp := p.Comparison
 	comp.IgnoreSpace = !comp.IgnoreSpace
 	other, _ := payloadKey(ctx, p.repo, comp, 0, 0, "", f, gitread.MaxBlob, false)
 	if other == key {
 		t.Fatal("ignoreSpace shared")
 	}
 	for _, side := range []int{1, 2} {
-		other, _ := payloadKey(ctx, p.repo, p.comparison, 0, side, "", f, gitread.MaxBlob, false)
+		other, _ := payloadKey(ctx, p.repo, p.Comparison, 0, side, "", f, gitread.MaxBlob, false)
 		if other == key {
 			t.Fatal("sides shared")
 		}
 	}
-	other, _ = payloadKey(context.WithValue(ctx, payloadSourceKey{}, "another-source"), p.repo, p.comparison, 0, 0, "", f, gitread.MaxBlob, false)
+	other, _ = payloadKey(context.WithValue(ctx, payloadSourceKey{}, "another-source"), p.repo, p.Comparison, 0, 0, "", f, gitread.MaxBlob, false)
 	if other == key {
 		t.Fatal("source shared")
 	}
 	cfg := gitread.Executor{Executable: "/other/git"}
-	other, _ = payloadKey(gitread.WithExecutor(ctx, cfg), p.repo, p.comparison, 0, 0, "", f, gitread.MaxBlob, false)
+	other, _ = payloadKey(gitread.WithExecutor(ctx, cfg), p.repo, p.Comparison, 0, 0, "", f, gitread.MaxBlob, false)
 	if other == key {
 		t.Fatal("configuration shared")
 	}
@@ -487,7 +487,7 @@ func TestFileCacheMixedStrictSubscribersKeepErrorSemantics(t *testing.T) {
 	read := func(strict bool) <-chan payloadResult {
 		ch := make(chan payloadResult, 1)
 		go func() {
-			v, e := a.fileCache.load(ctx, p.repo, detailread.FileRequest{Comparison: p.comparison, Mode: 1, Side: 0, Scope: "", File: f, Limit: gitread.MaxBlob, Strict: strict})
+			v, e := a.fileCache.load(ctx, p.repo, detailread.FileRequest{Comparison: p.Comparison, Mode: 1, Side: 0, Scope: "", File: f, Limit: gitread.MaxBlob, Strict: strict})
 			ch <- payloadResult{v, e}
 		}()
 		return ch
@@ -548,7 +548,7 @@ func TestLocalDiffValidationJoinsCanceledReaders(t *testing.T) {
 	defer cancel()
 	done := make(chan error, 1)
 	go func() {
-		_, _, err := validateDiffPayload(ctx, p.repo, p.comparison, gitread.File{Path: "README.md"})
+		_, _, err := validateDiffPayload(ctx, p.repo, p.Comparison, gitread.File{Path: "README.md"})
 		done <- err
 	}()
 	deadline := time.Now().Add(4 * time.Second)

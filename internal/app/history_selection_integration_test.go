@@ -165,7 +165,7 @@ func TestHistorySelectionComparisonMRUWaitsForSuccessAndLogsCanBeOff(t *testing.
 			before := slices.Clone(a.prefs.NavigatorRecent)
 			// Reverse argument order; visible graph order still determines New/Old.
 			r := selectHistory(t, a, p, cmdexec.Args{Mode: "replace", Commits: []string{p.commits[1].OID, p.commits[0].OID}})
-			if r.Status != "accepted" || p.comparison.New != p.commits[0].OID || p.comparison.Old != p.commits[1].OID || !reflect.DeepEqual(before, a.prefs.NavigatorRecent) {
+			if r.Status != "accepted" || p.Comparison.New != p.commits[0].OID || p.Comparison.Old != p.commits[1].OID || !reflect.DeepEqual(before, a.prefs.NavigatorRecent) {
 				t.Fatal("comparison recorded before successful reading", r)
 			}
 			got := finishHistorySelection(t, a, queue, r)
@@ -290,7 +290,7 @@ func TestHistorySelectionRestoreSelectedBDoesNotReplayOrUseAReading(t *testing.T
 	q.awaitRestore(&decoded)
 	b.readRestoredPage(owner, q)
 	deadline := time.After(10 * time.Second)
-	for q.historyJob.Busy || q.detailJob.Busy || q.fileJob.Busy {
+	for q.primaryJob.Busy || q.detailJob.Busy || q.fileJob.Busy {
 		select {
 		case fn := <-restoredQueue:
 			fn()
@@ -342,7 +342,7 @@ func TestHistorySelectionTrailTracksExpandedWindow(t *testing.T) {
 	p.graph = graph.Build(all, nil)
 	p.query.Limit = 4
 	p.more = false
-	p.historyJob.Seq++
+	p.primaryJob.Seq++
 	if visitAlreadyObserved(&s.navigation, p) {
 		t.Fatal("expanded window considered unchanged")
 	}

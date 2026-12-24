@@ -14,6 +14,7 @@ import (
 	"xggit/internal/collaboration"
 	"xggit/internal/feature"
 	"xggit/internal/gitread"
+	"xggit/internal/readtarget"
 	"xggit/internal/sourceread"
 )
 
@@ -359,16 +360,16 @@ func readCLIShow(ctx context.Context, reader fileContentReader, binding *gitread
 	}
 	v.repo = repo
 
-	v.readingLoad = readingLoad{readingTarget: readingTarget{scope: source.Scope, comparison: gitread.Comparison{Old: source.Old, New: source.New, Scope: source.Scope}, singlePath: source.Path}}
+	v.readingLoad = readingLoad{ReadingTarget: readtarget.ReadingTarget{Scope: source.Scope, Comparison: gitread.Comparison{Old: source.Old, New: source.New, Scope: source.Scope}, SinglePath: source.Path}}
 	head := source.Head
 	if source.Kind == "file" {
 		if source.Version == "HEAD" {
 			source.Version = head
 		}
-		v.comparison = gitread.Comparison{Old: source.Version, New: source.Version}
+		v.Comparison = gitread.Comparison{Old: source.Version, New: source.Version}
 	}
-	if head == "" && fixedFileRevision(v.comparison.New) {
-		head = v.comparison.New
+	if head == "" && fixedFileRevision(v.Comparison.New) {
+		head = v.Comparison.New
 	}
 	if head != "" {
 		if v.commit, err = repo.Commit(ctx, head); err != nil {
@@ -380,7 +381,7 @@ func readCLIShow(ctx context.Context, reader fileContentReader, binding *gitread
 		v.line = d.target.Start
 	}
 	if source.Side == "old" {
-		v.side = 1
+		v.Side = 1
 	}
 	policy := readingPolicy{listOnly: source.Path == ""}
 	if source.Path != "" {
@@ -434,8 +435,8 @@ func readCLIShow(ctx context.Context, reader fileContentReader, binding *gitread
 
 func (a *App) installCLIShow(plan *readLifecycleIntent, v cliShowSnapshot) {
 	title := a.tr("代码位置")
-	if v.singlePath != "" {
-		title = path.Base(v.singlePath)
+	if v.SinglePath != "" {
+		title = path.Base(v.SinglePath)
 	}
 	p := newReadingPage(v.repo, title, v.readingLoad)
 	restorePageSidebar(p, capturePageSidebar(plan.origin))

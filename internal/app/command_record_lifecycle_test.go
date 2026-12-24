@@ -197,7 +197,7 @@ func TestCommandRecordNestedPartialFreezesActualPrefixBeforeLaterDraft(t *testin
 	root := saveSequence(t, a, fmt.Sprintf(`{"name":"parent","steps":[{"command":%q}]}`, child))
 	q := fileSelectionQueue(a)
 	r := a.ExecuteUICommand(a.pageCommandRequest(root, `{}`))
-	for !p.historyJob.Busy {
+	for !p.primaryJob.Busy {
 		commandRecordCallback(t, q)()
 	}
 	late := commandRecordCallback(t, q)

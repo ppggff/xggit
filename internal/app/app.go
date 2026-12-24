@@ -387,7 +387,7 @@ type page struct {
 	treeLabels                               map[string]string
 	pathHints                                map[string]string
 	workingCounts                            map[string]int
-	primary                                  slotWait[primaryTarget] // runs on historyJob
+	primary                                  slotWait[primaryTarget] // runs on primaryJob
 	detail                                   detailSlot              // runs on detailJob
 	stashParts                               []gitread.Comparison
 	stashPart                                int
@@ -399,7 +399,7 @@ type page struct {
 	imageFit                                 bool
 	repo                                     *gitread.Repo
 	title, kind                              string
-	historyJob, detailJob, statsJob, fileJob cmdexec.Slot
+	primaryJob, detailJob, statsJob, fileJob cmdexec.Slot
 	metadataJob                              cmdexec.Slot
 	parent                                   int
 	files                                    []gitread.File
@@ -410,6 +410,7 @@ type page struct {
 	raw                            []byte
 	module                         *gitread.SubmoduleInfo
 	tag                            *gitread.TagInfo
+	tagName                        string // Kept as the search text of a saved tag page.
 	tagX, tagY                     float32
 	tagReadingVersion              uint64
 	tagSource                      pageSource[pageui.Source]
@@ -975,7 +976,7 @@ func Run(paths []string) error {
 			for _, s := range a.sessions.All() {
 				s.stop()
 				for _, p := range s.pages.All() {
-					p.historyJob.Stop()
+					p.primaryJob.Stop()
 					p.detailJob.Stop()
 					p.statsJob.Stop()
 					p.fileJob.Stop()
@@ -1431,8 +1432,8 @@ func (a *App) working(s *session, source *page) {
 		}
 	}
 	p := newPage(source.repo, "未提交 · "+filepath.Base(source.repo.Path), "working")
-	p.scope = "unstaged"
-	p.comparison.Scope = p.scope
+	p.Scope = "unstaged"
+	p.Comparison.Scope = p.Scope
 	if !a.addPage(s, p) {
 		return
 	}
@@ -1526,7 +1527,7 @@ func (p *page) clearCommitDetailsState(message string) {
 	p.detail.shown = nil
 	p.retargetDetail(false)
 	p.commit = gitread.Commit{}
-	p.comparison = gitread.Comparison{}
+	p.Comparison = gitread.Comparison{}
 	p.currentPath = ""
 	p.file = gitread.File{}
 	p.directory = nil
@@ -1545,5 +1546,5 @@ func (p *page) clearCommitDetailsState(message string) {
 }
 
 func missingShallowParent(p *page) bool {
-	return requestedDetailMode(p) == 0 && p.scope == "" && p.commit.Shallow && p.comparison.Old == ""
+	return requestedDetailMode(p) == 0 && p.Scope == "" && p.commit.Shallow && p.Comparison.Old == ""
 }

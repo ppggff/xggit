@@ -120,7 +120,7 @@ func TestSearchUIRealSSHFailureCancelContextAndSnapshotRetry(t *testing.T) {
 	}
 	cancel("grep-slow", "history", func() cmdexec.Result {
 		return a.ExecuteUICommand(a.pageExportRequest("page.refresh", cmdexec.Args{}))
-	}, &p.historyJob)
+	}, &p.primaryJob)
 	if p.searchViewport() != wanted || len(p.matches) != 360 {
 		t.Fatal("cancel lost rows/pose")
 	}
@@ -150,11 +150,11 @@ func TestSearchUIRealSSHFailureCancelContextAndSnapshotRetry(t *testing.T) {
 	roots := len(a.commands.order)
 	f.remote(t, "printf grep-fail > "+owned+"/mode")
 	a.readRestoredPage(s, dest)
-	for dest.historyJob.Busy {
+	for dest.primaryJob.Busy {
 		fileSelectionApply(t, q)
 	}
-	if dest.listTarget() == nil || dest.historyJob.Err == "" || len(a.commands.order) != roots {
-		t.Fatal("snapshot failure discarded retry data", dest.historyJob.Err, a.error)
+	if dest.listTarget() == nil || dest.primaryJob.Err == "" || len(a.commands.order) != roots {
+		t.Fatal("snapshot failure discarded retry data", dest.primaryJob.Err, a.error)
 	}
 	f.remote(t, "printf normal > "+owned+"/mode")
 	restored := run("page.refresh", cmdexec.Args{Repository: p.repo.Identity(), Page: dest.id})

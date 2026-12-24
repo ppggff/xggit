@@ -69,7 +69,7 @@ func TestFileTypeTransitionSelection(t *testing.T) {
 				t.Fatal(p.currentPath)
 			}
 			for _, side := range []int{0, 1} {
-				content, err := readFilePolicy(t.Context(), p.repo, p.comparison, 0, side, "", false, f, gitread.MaxBlob, true, a)
+				content, err := readFilePolicy(t.Context(), p.repo, p.Comparison, 0, side, "", false, f, gitread.MaxBlob, true, a)
 				if err != nil {
 					t.Fatal(err)
 				}

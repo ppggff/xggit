@@ -26,7 +26,7 @@ func TestRestoredCodeReadingSurvivesFirstDetailFrames(t *testing.T) {
 		fmt.Fprintf(&body, "fixture line %03d version 8\n", i)
 	}
 	p.commit = gitread.Commit{OID: "selected-version", Message: "Restored selection"}
-	p.comparison = gitread.Comparison{Old: "parent", New: p.commit.OID}
+	p.Comparison = gitread.Comparison{Old: "parent", New: p.commit.OID}
 	p.files = []gitread.File{{Path: "fixture.txt", Status: "M"}}
 	p.buildTree()
 	setFileIdentity(p, p.files[0])
@@ -127,7 +127,7 @@ func TestRestoredCodeReadingThroughWorkspaceStartup(t *testing.T) {
 		}
 	})
 	tt := ui.NewTester(b.view, 1380, 920)
-	for b.openJob.Busy || len(b.openQueue) > 0 || b.current() != nil && (b.current().current().historyJob.Busy || b.current().current().detailJob.Busy || b.current().current().fileJob.Busy) {
+	for b.openJob.Busy || len(b.openQueue) > 0 || b.current() != nil && (b.current().current().primaryJob.Busy || b.current().current().detailJob.Busy || b.current().current().fileJob.Busy) {
 		if b.current() != nil {
 			if err := b.checkpoint(true); err != nil {
 				t.Fatal(err)
@@ -220,7 +220,7 @@ func TestRestoredWorkingDirectoryExpansionThroughWorkspaceStartup(t *testing.T) 
 		}
 	})
 	view := ui.NewTester(b.view, 1380, 920)
-	for b.openJob.Busy || len(b.openQueue) > 0 || b.current() != nil && (b.current().current().historyJob.Busy || b.current().current().detailJob.Busy || b.current().current().fileJob.Busy || b.current().current().statsJob.Busy) {
+	for b.openJob.Busy || len(b.openQueue) > 0 || b.current() != nil && (b.current().current().primaryJob.Busy || b.current().current().detailJob.Busy || b.current().current().fileJob.Busy || b.current().current().statsJob.Busy) {
 		fileSelectionApply(t, queue)
 		view.Frame()
 	}
@@ -267,11 +267,11 @@ func TestPendingRestoredReadingSnapshotIsDetachedAndTargetBound(t *testing.T) {
 		t.Fatal("capture aliases the pending installed snapshot")
 	}
 	for name, change := range map[string]func(*page){
-		"comparison": func(p *page) { p.comparison.New = "replacement" },
+		"comparison": func(p *page) { p.Comparison.New = "replacement" },
 		"path":       func(p *page) { p.currentPath = "other.txt" },
 		"mode":       func(p *page) { p.mode = 1 },
-		"side":       func(p *page) { p.side = 1 },
-		"scope":      func(p *page) { p.scope = "worktree" },
+		"side":       func(p *page) { p.Side = 1 },
+		"scope":      func(p *page) { p.Scope = "worktree" },
 		"revision":   func(p *page) { p.sourceRev = "replacement" },
 	} {
 		t.Run(name, func(t *testing.T) {

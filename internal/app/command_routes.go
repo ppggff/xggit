@@ -287,7 +287,7 @@ func prepareLocationCommand(a *App, req UICommandRequest, args cmdexec.Args) (*p
 		v, err = a.resolveHistoryLocation(args)
 		if err == nil && (latest || req.Source == "automation") {
 			main := v.owner.pages.At(0)
-			if !v.activate || main == nil || main.kind != "history" || main.repo.Location() != v.source.repo.Location() || main.historyJob.Busy {
+			if !v.activate || main == nil || main.kind != "history" || main.repo.Location() != v.source.repo.Location() || main.primaryJob.Busy {
 				return nil, fmt.Errorf("主历史尚未就绪")
 			}
 			// A dormant tab already owns its saved query. Let the location

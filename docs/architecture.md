@@ -41,6 +41,7 @@ flowchart TD
 | 原生组件 | `*ui`、`stdwidgets`、`stdreader`、`viewui` | 绘制、布局和临时手势，向宿主报告用户意图 |
 | 语义动作 | `historycommand`、`filetreecommand`、`navigationcommand`、`searchcommand`、`keyboardcommand` | 组件可以提出的有限动作，由宿主解析成稳定命令 |
 | 阅读计算 | `filereading`、`diffreading`、`readingcontrol`、`patchread`、`graph`、`fuzzymatch`、`versionfiles` | 查找、折叠、补丁解析、提交图和候选排序 |
+| 阅读目标 | `readtarget` | 一次改动阅读看的是哪个比较、哪个范围、哪个文件和哪一侧。是可以直接比较的值，页面、访问记录、读取计划和文件选择共用，并由它生成文件列表与正文的读取请求 |
 | 页面显示选项 | `filelist` | 文件列表的过滤、范围、形态和排序，是不可变的值，负责修改规则、存档分组和公开描述，不依赖 `app` |
 | 页面部件状态 | `blamestate`、`readwait`、`historyread.Draft` | 页面某一部分的状态和内容。字段私有，只能经方法修改。只存值，不读仓库，不启动任务。`readwait` 判断哪次读取可以换上内容，`Draft` 是历史和代码搜索的输入框内容 |
 | 作者头像 | `avatar` | 在后台读取本地图片或下载头像并缓存，只向宿主交付解码后的图片 |
@@ -127,7 +128,7 @@ CLI 请求先由 `automation` 校验，再由 `App.queryAutomation` 分发。读
 
 引用范围也分选择和已生效两份：`page.included`、`hidden`、`referenceMode` 是侧栏的选择，`appliedFilter` 是当前列表的范围。`history.scope` 先改选择再读取，失败或取消后选择保留。修改条件和排序用 `scopeBase` 取得范围，它与 `conditionBase` 对应：正在读的范围被取代时沿用，没有生效的选择不带入。撤销的核对、记录和回执都取 `appliedFilter`。
 
-存档仍按原字段名写出路径、日期和条件列表，值取自 `page.query`。旧版本可能存有输入过但没有生效的路径或日期，恢复时放进输入框，不自动提交。标签页的名称仍借用 `Draft` 的文字保存。
+存档仍按原字段名写出路径、日期和条件列表，值取自 `page.query`。旧版本可能存有输入过但没有生效的路径或日期，恢复时放进输入框，不自动提交。标签页的名称是页面自己的字段 `page.tagName`，与对象标识一起认定目标。存档仍把它写在搜索文字里，所以 `nameTag` 会同时填入输入框，格式不变。
 
 Blame 页的状态和内容是一个值 `page.blame`（`blamestate.State`），分「已显示」和「等待中」两格。已显示的目标与内容成对替换，等待中只有目标和读取它的任务代次。打开、刷新和重启恢复都由 `beginBlameRead` 启动，由 `publishBlameResult` 发布，成功后整体换上，失败或取消只丢掉等待格。还没有显示过内容时保留目标，供存档和重试使用，但不自动重读。滚动位置由组件报告，`State` 单独保存，读取新内容时沿用。
 
@@ -137,11 +138,13 @@ Blame 页的状态和内容是一个值 `page.blame`（`blamestate.State`），�
 
 tag、Blame、代码搜索、搜索上下文和单独读文件这五种读取共用 `pageRead`（`page_read.go`）。它在准备时取定页面、任务槽和守卫，负责启动、核对页面和任务是否还是原来那一组、提交回执和放弃过期结果。每种读取只写自己的目标核对和安装内容。历史、详情和页面恢复仍用各自的写法。
 
+历史、Blame、tag、搜索和页面恢复的首次读取共用一个任务槽 `page.primaryJob`，同一页面上后启动的取代先启动的。各种读取只用它的代次判断结果是否过期，目标由自己的值核对。从 Blame 行打开提交时，历史定位只问来源（`blameOrigin`）是否仍显示在原页面上，不直接读 Blame 的内容。
+
 其他页面有两个槽位，定义在 `page_slots.go`。它们只有「等待中」一格由 `slotWait` 管理，即一个目标加上与 Blame 共用的 `readwait.Wait`，已显示的内容仍在 `page` 原来的字段里，由各自唯一的安装函数替换。
 
 | 槽位 | 任务 | 等待中的目标 | 已显示 |
 | --- | --- | --- | --- |
-| `page.primary` | `historyJob` | 待恢复的存档，以及仓库身份是否已核对。存档重建的是历史列表或代码搜索结果。普通读取没有存档，条件记在 `requestedQuery` 或搜索输入 | 列表或匹配结果，以及 `primaryReady` |
+| `page.primary` | `primaryJob` | 待恢复的存档，以及仓库身份是否已核对。存档重建的是历史列表或代码搜索结果。普通读取没有存档，条件记在 `requestedQuery` 或搜索输入 | 列表或匹配结果，以及 `primaryReady` |
 | `page.detail` | `detailJob`，单独读文件和切换版本侧用 `fileJob` | 是否已选中新提交、请求的模式和版本侧、要打开的文件，以及在其中要回到的位置 | `detail.shown` 快照、详情字段与正文 |
 
 详情依赖首层内容。首层换了选中目标时，用 `retargetDetail` 等方法放入新的详情目标，旧的详情读取随即不能再发布。目标没变时，正在进行的详情读取继续有效。读取由任务代次认领，任务启动后才登记，成功、失败、取消或结果被拒都会结束它。有存档目标时失败会保留目标，供保存和刷新重试，不自动重读。

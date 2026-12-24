@@ -85,7 +85,7 @@ func (a *App) tagReadGuard(v *tagOpenIntent, generation *uint64) cmdkernel.Guard
 		return cmdkernel.Guard{}
 	}
 	p := v.destination
-	if p.kind != "tag" || p.sourceRev != v.object || p.draft.Text() != v.name || p.repo.Location() != v.location {
+	if p.kind != "tag" || p.sourceRev != v.object || p.tagName != v.name || p.repo.Location() != v.location {
 		return cmdkernel.Guard{}
 	}
 	g := a.liveHistoryGuard(&historySelectionIntent{owner: v.owner, page: p})
@@ -116,7 +116,8 @@ func (a *App) newTagExecution(result cmdexec.Result, v *tagOpenIntent) (*cmdexec
 			return nil, err
 		}
 		v.destination = newPage(v.origin.repo, "Tag · "+refLabel(v.name), "tag")
-		v.destination.sourceRev, v.destination.draft = v.object, v.destination.draft.WithText(v.name)
+		v.destination.sourceRev = v.object
+		v.destination.nameTag(v.name)
 	}
 	v.pageGuard = a.historyOwnerGuard(v.owner, v.destination)
 	target := cmdkernel.Target{Owner: v.originGuard.Owner, Reference: v.name, Revision: v.object, ObjectIDs: []string{v.object}, DestinationPageID: v.destination.id, Facts: cmdkernel.Facts{objectFact.Of(tagObjectValue(v.destination.tag))}}
@@ -207,7 +208,7 @@ func (a *App) commitTagLoaded(e *cmdexec.Execution, info gitread.TagInfo) error 
 	if task == nil || task.Execution != e {
 		return fmt.Errorf("标签读取任务已失效")
 	}
-	return task.Kernel.Commit(a.tagReadGuard(v, &p.historyJob.Seq), []cmdkernel.Effect{{Kind: "tag.loaded", Before: before, After: after}}, func() cmdkernel.StateToken {
+	return task.Kernel.Commit(a.tagReadGuard(v, &p.primaryJob.Seq), []cmdkernel.Effect{{Kind: "tag.loaded", Before: before, After: after}}, func() cmdkernel.StateToken {
 		p.tag = &info
 		return a.uiStateToken()
 	})
@@ -225,8 +226,8 @@ func tagUIState(p *page) *UITagState {
 	if p.kind != "tag" {
 		return nil
 	}
-	v := &UITagState{Name: p.draft.Text(), Revision: p.sourceRev, Loaded: p.tag != nil, Object: tagObjectValue(p.tag)}
-	if c := p.historyJob.Command; p.historyJob.Busy && c != nil && tagOf(c.Execution) != nil && tagOf(c.Execution).destination == p && c.Execution.Kernel.Running() {
+	v := &UITagState{Name: p.tagName, Revision: p.sourceRev, Loaded: p.tag != nil, Object: tagObjectValue(p.tag)}
+	if c := p.primaryJob.Command; p.primaryJob.Busy && c != nil && tagOf(c.Execution) != nil && tagOf(c.Execution).destination == p && c.Execution.Kernel.Running() {
 		v.RequestID = c.Execution.Result.RequestID
 	}
 	return v

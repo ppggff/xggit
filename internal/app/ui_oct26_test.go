@@ -117,7 +117,7 @@ func TestPendingDetailKeepsGeometryAndPriorContent(t *testing.T) {
 	r := &gitread.Repo{}
 	p := newPage(r, "history", "history")
 	p.commit = gitread.Commit{OID: "old", Message: "Old selection"}
-	p.comparison = gitread.Comparison{Old: "parent", New: "old"}
+	p.Comparison = gitread.Comparison{Old: "parent", New: "old"}
 	p.files = []gitread.File{{Path: "src/a.go", Status: "M"}}
 	p.buildTree()
 	setFileIdentity(p, p.files[0])
@@ -161,7 +161,7 @@ func TestWorktreePendingCanceledByUserNotObservation(t *testing.T) {
 	r.Path = "/same"
 	c := gitread.Commit{OID: strings.Repeat("a", 40), Message: "old"}
 	p.commit = c
-	p.comparison = gitread.Comparison{Old: r.EmptyTree, New: c.OID}
+	p.Comparison = gitread.Comparison{Old: r.EmptyTree, New: c.OID}
 	p.commits = []gitread.Commit{c}
 	p.graph = graph.Build(p.commits, nil)
 	p.selected.Add(c.OID)

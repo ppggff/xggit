@@ -22,7 +22,7 @@ var configurationFact = cmdkernel.NewFact[readingConfigurationSummary](330, "con
 var stashPartNames = []string{"all", "staged", "unstaged", "untracked"}
 
 func readingConfiguration(p *page) readingConfigurationSummary {
-	return readingConfigurationSummary{Comparison: p.comparison, Scope: p.scope, Part: p.stashPart, Parent: p.parent + 1, Order: p.query.Order}
+	return readingConfigurationSummary{Comparison: p.Comparison, Scope: p.Scope, Part: p.stashPart, Parent: p.parent + 1, Order: p.query.Order}
 }
 
 type UIComparisonOptions struct {
@@ -133,7 +133,7 @@ func (a *App) applyReadingConfiguration(v *readLifecycleIntent) error {
 		if err := validateReadingConfiguration(v.id, args, s, p); err != nil {
 			return err
 		}
-		if v.swap == nil || v.swap.Comparison != p.comparison || !v.originGuard.Matches(a.liveOpenPageGuard(s, p)) {
+		if v.swap == nil || v.swap.Comparison != p.Comparison || !v.originGuard.Matches(a.liveOpenPageGuard(s, p)) {
 			return fmt.Errorf("比较目标已变化，请重新选择")
 		}
 	}
@@ -190,7 +190,7 @@ func comparisonSwapDisabled(p *page) string {
 	if reason := readingPageDisabled(p, "comparison.swap"); reason != "" {
 		return reason
 	}
-	if p.comparison.Scope != "" || p.comparison.Old == "" || p.comparison.New == "" || p.comparison.Old == p.repo.EmptyTree || p.comparison.New == p.repo.EmptyTree {
+	if p.Comparison.Scope != "" || p.Comparison.Old == "" || p.Comparison.New == "" || p.Comparison.Old == p.repo.EmptyTree || p.Comparison.New == p.repo.EmptyTree {
 		return "请选择两个可比较的提交版本"
 	}
 	return ""

@@ -41,7 +41,7 @@ func (a *App) prepareFileBodyRead(p *page, kind string, f gitread.File, limit in
 	if kind != "file" && kind != "artifact" {
 		return nil, fmt.Errorf("未知正文读取类型")
 	}
-	plan := &fileBodyRead{pageRead: a.newPageRead(s, p, &p.fileJob, nil), sourceKey: fileBodyPoseKey(p), comparison: p.comparison, mode: p.mode, side: p.side, limit: limit, scope: p.scope, kind: kind, artifactKind: p.artifactKind, commit: p.commit.OID, file: f}
+	plan := &fileBodyRead{pageRead: a.newPageRead(s, p, &p.fileJob, nil), sourceKey: fileBodyPoseKey(p), comparison: p.Comparison, mode: p.mode, side: p.Side, limit: limit, scope: p.Scope, kind: kind, artifactKind: p.artifactKind, commit: p.commit.OID, file: f}
 	if p.artifactKind == "comment-snapshot" {
 		state := a.collaboration.snapshot()
 		th, ok := state.Threads[strings.TrimPrefix(p.collaboration.Thread, "thread:")]

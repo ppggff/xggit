@@ -251,16 +251,16 @@ func TestCollaborationTodoSnapshotRestoresWithoutDetailOrReplay(t *testing.T) {
 	count := len(a.commands.order)
 	a.readRestoredPage(s, q)
 	deadline := time.After(10 * time.Second)
-	for q.restoring() || q.historyJob.Busy {
+	for q.restoring() || q.primaryJob.Busy {
 		select {
 		case fn := <-queue:
 			fn()
 		case <-deadline:
-			t.Fatal("Todo restore timed out", q.historyJob.Err)
+			t.Fatal("Todo restore timed out", q.primaryJob.Err)
 		}
 	}
-	if q.historyJob.Err != "" || q.parkedReading() != nil || !reflect.DeepEqual(q.collaborationValue(), original.collaborationValue()) || q.detailJob.Busy || q.fileJob.Busy || len(a.commands.order) != count {
-		t.Fatal("Todo restoration changed view, failed or replayed work", q.historyJob.Err, q.collaboration)
+	if q.primaryJob.Err != "" || q.parkedReading() != nil || !reflect.DeepEqual(q.collaborationValue(), original.collaborationValue()) || q.detailJob.Busy || q.fileJob.Busy || len(a.commands.order) != count {
+		t.Fatal("Todo restoration changed view, failed or replayed work", q.primaryJob.Err, q.collaboration)
 	}
 }
 

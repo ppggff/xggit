@@ -93,7 +93,7 @@ func TestFileTreeNativePendingClickCannotSelectSamePathFromReplacementComparison
 	}
 	x, y := rect.X+rect.W/2, rect.Y+rect.H/2
 	tt.Press(x, y)
-	p.comparison = gitread.Comparison{Old: p.comparison.New, New: p.comparison.Old}
+	p.Comparison = gitread.Comparison{Old: p.Comparison.New, New: p.Comparison.Old}
 	p.buildTree()
 	roots := len(a.commands.order)
 	tt.Release(x, y)
@@ -328,8 +328,8 @@ func TestFileTreeRowCacheAndLazyMenuKeepOriginalComparison(t *testing.T) {
 	if !slices.Contains(tester.Menu(), "文件历史") {
 		t.Fatal("the original native row menu did not open", tester.Menu())
 	}
-	old := p.comparison
-	p.comparison.Old, p.comparison.New = old.New, old.Old
+	old := p.Comparison
+	p.Comparison.Old, p.Comparison.New = old.New, old.Old
 	p.buildTree()
 	roots := len(a.commands.order)
 	if err := tester.ChooseMenuItem("文件历史"); err != nil {
@@ -338,7 +338,7 @@ func TestFileTreeRowCacheAndLazyMenuKeepOriginalComparison(t *testing.T) {
 	if len(a.commands.order) != roots || s.current() != p {
 		t.Fatal("the old menu executed against a replacement comparison")
 	}
-	p.comparison = old
+	p.Comparison = old
 	p.buildTree()
 	tester.Frame()
 	if err := tester.RightClick("README.md"); err != nil {

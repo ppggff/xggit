@@ -67,8 +67,8 @@ func TestWorkspacePolishCountsAndActions(t *testing.T) {
 		}
 	}
 	click("查看全部 2 个文件", "comparison.configure")
-	if working.scope != "all" || len(working.files) != 2 {
-		t.Fatal(working.scope)
+	if working.Scope != "all" || len(working.files) != 2 {
+		t.Fatal(working.Scope)
 	}
 	run("files.filter", cmdexec.Args{Query: cmdexec.Text("missing-a-file")})
 	tt = ui.NewTester(func(c *ui.Context) { a.fileView(c, s, working) }, 510, 350)

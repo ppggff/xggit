@@ -18,7 +18,7 @@ const automationContextLines = 200
 // Contexts are views over already-published UI payloads. This code has no Git,
 // filesystem, renderer, clipboard or command-execution path.
 func contextPageReady(p *page) bool {
-	return p != nil && !p.detail.next.selected && !p.loadingSnapshot && !p.historyJob.Busy && !p.detailJob.Busy && !p.fileJob.Busy && p.historyJob.Err == "" && p.detailJob.Err == "" && p.fileJob.Err == "" && !p.restoreUnfinished() && !p.placePending()
+	return p != nil && !p.detail.next.selected && !p.loadingSnapshot && !p.primaryJob.Busy && !p.detailJob.Busy && !p.fileJob.Busy && p.primaryJob.Err == "" && p.detailJob.Err == "" && p.fileJob.Err == "" && !p.restoreUnfinished() && !p.placePending()
 }
 func contextBuffer(p *page, kind string) *editor.Buffer {
 	if p.largeFile || p.module != nil {
@@ -76,9 +76,9 @@ func (a *App) readAutomationContext(req automation.Request) automation.Response 
 		rev, path := automationDiffSource(p, kind == "diff-old")
 		sources[kind] = map[string]string{"revision": rev, "path": path}
 	}
-	key := cmdkernel.Key(map[string]any{"run": req.Run, "repository": req.Repository, "page": req.Page, "pageInstance": fmt.Sprintf("%p", p), "commit": p.commit.OID, "file": p.currentPath, "sources": sources, "scope": p.scope, "comparison": p.comparison, "history": p.historyJob.Seq, "detail": p.detailJob.Seq, "fileGeneration": p.fileJob.Seq, "ready": ready, "buffers": buffers})
+	key := cmdkernel.Key(map[string]any{"run": req.Run, "repository": req.Repository, "page": req.Page, "pageInstance": fmt.Sprintf("%p", p), "commit": p.commit.OID, "file": p.currentPath, "sources": sources, "scope": p.Scope, "comparison": p.Comparison, "history": p.primaryJob.Seq, "detail": p.detailJob.Seq, "fileGeneration": p.fileJob.Seq, "ready": ready, "buffers": buffers})
 
-	descriptor := map[string]any{"run": req.Run, "repository": req.Repository, "page": req.Page, "revision": key, "ready": ready, "commit": p.commit.OID, "file": p.currentPath, "sourceRevision": p.sourceRev, "sourcePath": p.sourcePath, "comparison": p.comparison, "textIsUntrusted": true, "sources": sources, "snapshotOnly": true, "available": available, "contentRead": a.prefs.AutomationContentRead, "maxLines": automationContextLines, "maxBytes": automationContextBytes, "readOnly": true}
+	descriptor := map[string]any{"run": req.Run, "repository": req.Repository, "page": req.Page, "revision": key, "ready": ready, "commit": p.commit.OID, "file": p.currentPath, "sourceRevision": p.sourceRev, "sourcePath": p.sourcePath, "comparison": p.Comparison, "textIsUntrusted": true, "sources": sources, "snapshotOnly": true, "available": available, "contentRead": a.prefs.AutomationContentRead, "maxLines": automationContextLines, "maxBytes": automationContextBytes, "readOnly": true}
 	if req.Kind == "summary" {
 		return automationResponse(descriptor, true)
 	}
@@ -201,9 +201,9 @@ func automationDiffSource(p *page, old bool) (string, string) {
 	if f.Path == "" {
 		f.Path = p.currentPath
 	}
-	revision, path := detailread.DiffSource(p.comparison, f, p.scope, old)
-	if revision == "HEAD" && fixedFileRevision(p.comparison.Old) {
-		revision = p.comparison.Old
+	revision, path := detailread.DiffSource(p.Comparison, f, p.Scope, old)
+	if revision == "HEAD" && fixedFileRevision(p.Comparison.Old) {
+		revision = p.Comparison.Old
 	}
 	return revision, path
 }

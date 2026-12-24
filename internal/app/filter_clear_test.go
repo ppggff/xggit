@@ -21,7 +21,7 @@ func TestTrailingClearOnlyClearsItsFieldAndDisappears(t *testing.T) {
 		if err := tt.Click(label); err != nil {
 			t.Fatal(err)
 		}
-		if p.draft.Text() != "" || p.query.Text != "applied query" || p.query.Path != "src" || p.query.Since != "2026-01-01" || p.historyJob.Busy || len(a.commands.order) != 1 {
+		if p.draft.Text() != "" || p.query.Text != "applied query" || p.query.Path != "src" || p.query.Since != "2026-01-01" || p.primaryJob.Busy || len(a.commands.order) != 1 {
 			t.Fatal("clear bypassed intent or touched applied filters")
 		}
 		r, _ := a.UICommandResult(a.commands.order[0])

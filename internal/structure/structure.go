@@ -320,6 +320,16 @@ func Outside(table []Field, fileOwner map[string]string, host *appsource.Package
 	for _, name := range shared {
 		for _, v := range structFields(host.Host, name) {
 			ids[v] = name + "." + v.Name()
+			// An embedded value from another package is written through its fields.
+			named, _ := types.Unalias(v.Type()).(*types.Named)
+			if !v.Embedded() || named == nil || named.Obj().Pkg() == host.Host {
+				continue
+			}
+			if t, ok := named.Underlying().(*types.Struct); ok {
+				for part := range t.Fields() {
+					ids[part] = ids[v]
+				}
+			}
 		}
 	}
 	counts := map[string]int{}

@@ -96,7 +96,7 @@ func (a *App) maintainSidebarReferenceReads() {
 			owner.current().scopeRefs = nil
 			owner.current().referenceJob.Err = ""
 		}
-		if p.historyJob.Busy || p.restorePending() {
+		if p.primaryJob.Busy || p.restorePending() {
 			continue
 		}
 		if key == owner.current().referenceKey || a.win == nil && a.uiPost == nil {

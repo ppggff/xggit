@@ -95,7 +95,7 @@ func TestActivityUsesRuntimeJobsAndManualUpdateOnly(t *testing.T) {
 	s.moduleJob.Busy = true
 	q := newPage(s.repo, "Other page", "blame")
 	s.pages.Append(q)
-	q.historyJob.Busy = true
+	q.primaryJob.Busy = true
 	seedUpdateOffer(t, a, updateexec.Summary{Version: "99.1.0"})
 	v := a.UIState()
 	if v.Activity.Mode != "tasks" || !v.Activity.UpdateAvailable || len(v.Activity.Jobs) != 3 {
@@ -351,7 +351,7 @@ func TestActivityRecentsUseStableCommandsAndSourceIsolation(t *testing.T) {
 	p.kind = "revision"
 	p.query = gitread.Query{Tips: []string{strings.Repeat("a", 40)}, Kind: "提交"}
 	// A reused empty result is loaded, rather than an unstarted placeholder.
-	p.historyJob.Completed = true
+	p.primaryJob.Completed = true
 	rememberRecentPage(t, a, p)
 	items := a.activityRecents()
 	if items[0].Command != "navigation.recent.open" || items[0].Disabled != "" {

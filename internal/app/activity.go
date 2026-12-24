@@ -118,7 +118,7 @@ func (a *App) activityJobsFor(refs []commandJobRef) []UIActivityJob {
 			owner = p.id
 			titlePart := p.title
 			if p.kind == "working" {
-				titlePart = a.tr(worktreeCommentScopeLabel(p.scope))
+				titlePart = a.tr(worktreeCommentScopeLabel(p.Scope))
 			}
 			if name == "file" && ref.owner != nil {
 				path := p.currentPath

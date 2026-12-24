@@ -124,12 +124,12 @@ func (a *App) beginPageRestore(e *cmdexec.Execution, parent *cmdexec.Task, s *se
 		p.kind = saved.Kind
 	}
 	request := historyread.RestoreRequest{Location: saved.Path, Common: s.repo.Identity(), Kind: saved.Kind, Commit: saved.Commit, Revision: saved.SourceRev, Path: saved.CurrentPath}
-	if _, live := saved.target().headScopedTarget(); live {
+	if _, live := saved.target().HeadScopedTarget(); live {
 		request.Commit = "" // The previously displayed HEAD need not still exist.
 	}
 	plan := &pageRestoreRead{owner: s, page: p, snapshot: &saved, guard: a.historyOwnerGuard(s, p), resources: resources, execution: e, request: request}
-	previous := p.historyJob.Seq
-	a.runTask(e, parent, &p.historyJob, saved.Path, "restore-page", resources, cmdkernel.DiscardCanceledRead, func(ctx context.Context) (func(), error) {
+	previous := p.primaryJob.Seq
+	a.runTask(e, parent, &p.primaryJob, saved.Path, "restore-page", resources, cmdkernel.DiscardCanceledRead, func(ctx context.Context) (func(), error) {
 		result, err := historyread.Restore(ctx, request)
 		if err != nil {
 			return nil, err
@@ -147,10 +147,10 @@ func (a *App) beginPageRestore(e *cmdexec.Execution, parent *cmdexec.Task, s *se
 			p.endPrimary(plan.generation)
 		}, nil
 	})
-	if p.historyJob.Seq == previous {
+	if p.primaryJob.Seq == previous {
 		return nil // Not admitted: the page keeps waiting.
 	}
-	plan.generation, plan.task = p.historyJob.Seq, p.historyJob.Command
+	plan.generation, plan.task = p.primaryJob.Seq, p.primaryJob.Command
 	p.beginPrimary(primaryTarget{saved: &saved, unverified: true}, nil)
 	return nil
 }
@@ -164,7 +164,7 @@ func (a *App) pageRestoreContextCurrent(plan *pageRestoreRead) bool {
 		return false
 	}
 	p := plan.page
-	return p.historyJob.Seq == plan.generation && plan.guard.Matches(a.liveOpenPageGuard(plan.owner, p)) && a.commands.active == plan.execution && a.commands.activeTask == plan.task && a.taskBinding == plan.resources.binding
+	return p.primaryJob.Seq == plan.generation && plan.guard.Matches(a.liveOpenPageGuard(plan.owner, p)) && a.commands.active == plan.execution && a.commands.activeTask == plan.task && a.taskBinding == plan.resources.binding
 }
 
 func (a *App) pageRestoreContinuationCurrent(plan *pageRestoreRead) bool {
@@ -172,7 +172,7 @@ func (a *App) pageRestoreContinuationCurrent(plan *pageRestoreRead) bool {
 		return false
 	}
 	p, saved := plan.page, plan.snapshot
-	return !p.restorePending() && sameReadComparison(p.repo, plan.installedRepo, saved.Comparison, saved.Scope) && p.kind == saved.Kind && p.comparison == saved.Comparison && p.currentPath == saved.CurrentPath && p.sourceRev == saved.SourceRev && p.mode == saved.Mode && p.side == saved.Side && p.scope == saved.Scope && p.artifactKind == saved.ArtifactKind
+	return !p.restorePending() && sameReadComparison(p.repo, plan.installedRepo, saved.Comparison, saved.Scope) && p.kind == saved.Kind && p.Comparison == saved.Comparison && p.currentPath == saved.CurrentPath && p.sourceRev == saved.SourceRev && p.mode == saved.Mode && p.Side == saved.Side && p.Scope == saved.Scope && p.artifactKind == saved.ArtifactKind
 }
 
 func pageRestoreResultMatches(plan *pageRestoreRead, result historyread.RestoreResult) bool {
@@ -180,8 +180,8 @@ func pageRestoreResultMatches(plan *pageRestoreRead, result historyread.RestoreR
 }
 
 func discardPageRestoreRead(plan *pageRestoreRead) {
-	if plan != nil && plan.page != nil && plan.page.historyJob.Seq == plan.generation {
-		plan.page.historyJob.Result, plan.page.historyJob.Completed = "canceled", false
+	if plan != nil && plan.page != nil && plan.page.primaryJob.Seq == plan.generation {
+		plan.page.primaryJob.Result, plan.page.primaryJob.Completed = "canceled", false
 	}
 }
 
@@ -205,8 +205,8 @@ func (a *App) publishSnapshotPageRead(plan *pageRestoreRead, result historyread.
 		return false
 	}
 	if !pageRestoreResultMatches(plan, result) {
-		plan.page.historyJob.Result, plan.page.historyJob.Completed = "failed", false
-		plan.page.historyJob.Err = "恢复读取结果与请求不匹配"
+		plan.page.primaryJob.Result, plan.page.primaryJob.Completed = "failed", false
+		plan.page.primaryJob.Err = "恢复读取结果与请求不匹配"
 		return false
 	}
 	a.installRestoredPageRead(plan, result)
@@ -222,7 +222,7 @@ func (a *App) publishCommandPageRestore(plan *pageRestoreRead, result historyrea
 		return false
 	}
 	if !pageRestoreResultMatches(plan, result) {
-		plan.page.historyJob.Result, plan.page.historyJob.Completed = "failed", false
+		plan.page.primaryJob.Result, plan.page.primaryJob.Completed = "failed", false
 		plan.execution.Fail("invalid_restore_result", "恢复读取结果与请求不匹配")
 		return false
 	}
@@ -230,7 +230,7 @@ func (a *App) publishCommandPageRestore(plan *pageRestoreRead, result historyrea
 	before := a.lifecycleValue(s, p, p.repo, "restoring")
 	after := a.lifecycleValue(s, p, result.Repo, "restored")
 	before.Operation, after.Operation = e.Result.CommandID, e.Result.CommandID
-	guard := a.typedTaskGuard(e, &p.historyJob, plan.generation)
+	guard := a.typedTaskGuard(e, &p.primaryJob, plan.generation)
 	b, z := cmdkernel.Target{Owner: guard.Owner, Facts: cmdkernel.Facts{lifecycleFact.Of(&before)}}, cmdkernel.Target{Owner: guard.Owner, Facts: cmdkernel.Facts{lifecycleFact.Of(&after)}}
 	err := plan.task.Kernel.Commit(guard, []cmdkernel.Effect{{Kind: "page.restored", Before: b, After: z}}, func() cmdkernel.StateToken {
 		a.installRestoredPageRead(plan, result)
@@ -277,7 +277,7 @@ func (a *App) continueRestoredPageRead(plan *pageRestoreRead) {
 		}
 		a.readRestoredSearch(plan)
 	default:
-		if v.Kind == "compare" && p.readingTarget.standaloneWorktreeFile(v.CurrentPath) {
+		if v.Kind == "compare" && p.ReadingTarget.StandaloneWorktreeFile(v.CurrentPath) {
 			p.files = []gitread.File{{Path: v.CurrentPath}}
 			p.buildTree()
 			if plan.execution == nil {

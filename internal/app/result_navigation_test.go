@@ -257,7 +257,7 @@ func TestResultF3DoesNotInterceptEditorFindOrModal(t *testing.T) {
 
 func TestBlameOpenUsesLineCommitAndRetainsPageSelection(t *testing.T) {
 	a, source, wait := readingFixture(t)
-	rev := source.comparison.New
+	rev := source.Comparison.New
 	readRun(t, a, wait, "file.blame", cmdexec.Args{Path: "README.md", Revision: rev})
 	s := a.current()
 	p := s.current()

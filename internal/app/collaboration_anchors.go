@@ -24,18 +24,18 @@ func parseAnchorEditor(editing string) (collaboration.Anchor, error) {
 // Frozen displayed context, not the ambient selection at publish time.
 func collaborationAnchor(p *page) collaboration.Anchor {
 	d := displayedDetailPage(p)
-	v := collaboration.Anchor{Kind: "commit", OID: d.commit.OID, Old: d.comparison.Old, New: d.comparison.New}
+	v := collaboration.Anchor{Kind: "commit", OID: d.commit.OID, Old: d.Comparison.Old, New: d.Comparison.New}
 	if externalWorkingPage(d) {
 		v.Kind, v.OID = "working", d.repo.Head
-		if _, live := d.readingTarget.headScopedTarget(); live && d.comparison.Old != "" {
+		if _, live := d.ReadingTarget.HeadScopedTarget(); live && d.Comparison.Old != "" {
 			v.OID = d.commit.OID
 		}
-		v.Worktree, v.Source = d.repo.Location(), d.scope
+		v.Worktree, v.Source = d.repo.Location(), d.Scope
 		if v.Source == "" {
-			v.Source = d.comparison.Scope
+			v.Source = d.Comparison.Scope
 		}
 	} else if d.selected.Len() == 2 || d.kind == "compare" {
-		v.Kind, v.OID = "comparison", d.comparison.New
+		v.Kind, v.OID = "comparison", d.Comparison.New
 	}
 	return v
 }
@@ -134,9 +134,9 @@ func collaborationLineAnchor(p *page, side string, start, end int) (collaboratio
 	}
 	v.Kind, v.Path, v.Side, v.Line, v.EndLine = "line", d.currentPath, side, start, end
 	if v.Worktree == "" && side == "old" {
-		v.OID = d.comparison.Old
-	} else if v.Worktree == "" && fixedFileRevision(d.comparison.New) {
-		v.OID = d.comparison.New
+		v.OID = d.Comparison.Old
+	} else if v.Worktree == "" && fixedFileRevision(d.Comparison.New) {
+		v.OID = d.Comparison.New
 	}
 	v.Context = collaboration.Hash(text)
 	return v, nil

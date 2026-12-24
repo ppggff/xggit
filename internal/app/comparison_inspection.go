@@ -19,9 +19,9 @@ type comparisonInspection struct {
 
 func (p *page) comparisonListPair() (gitread.Comparison, [2]gitread.Commit, bool) {
 	if view := p.comparisonInspection; view != nil {
-		return p.persistentTarget().comparison, view.endpoints, true
+		return p.persistentTarget().Comparison, view.endpoints, true
 	}
-	return p.comparison, p.comparisonCommitPair(), p.explicitCommitComparison()
+	return p.Comparison, p.comparisonCommitPair(), p.explicitCommitComparison()
 }
 
 func (p *page) comparisonListFile() (string, string) {

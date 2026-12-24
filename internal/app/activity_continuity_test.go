@@ -97,7 +97,7 @@ func TestActivityLegacyVisitsAndComparisonDoNotDisappear(t *testing.T) {
 	readRun(t, a, wait, "history.select", cmdexec.Args{Page: p.id, Mode: "replace", Commits: []string{p.commits[0].OID, p.commits[1].OID}})
 	readRun(t, a, wait, "comparison.pin", cmdexec.Args{})
 	p = s.current()
-	if len(a.prefs.NavigatorRecent) == 0 || a.prefs.NavigatorRecent[0].PageKind != "compare" || a.prefs.NavigatorRecent[0].PageTarget.Comparison.New != p.comparison.New {
+	if len(a.prefs.NavigatorRecent) == 0 || a.prefs.NavigatorRecent[0].PageKind != "compare" || a.prefs.NavigatorRecent[0].PageTarget.Comparison.New != p.Comparison.New {
 		t.Fatal("comparison identity lost")
 	}
 	before, _ := json.Marshal(a.prefs.NavigatorRecent)

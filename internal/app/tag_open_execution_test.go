@@ -54,7 +54,7 @@ func TestTagCancelButtonUsesTargetedCommandWithoutCancelingOtherReads(t *testing
 	s.recentJob = cmdexec.Slot{Busy: true, Cancel: func() { otherCanceled = true }}
 	clickShellProgressCancel(t, a, "history")
 	last, _ := a.UICommandResult(a.commands.order[len(a.commands.order)-1])
-	if last.CommandID != "task.cancel" || last.Status != "completed" || !s.recentJob.Busy || otherCanceled || p.historyJob.Busy || p.tag != nil {
+	if last.CommandID != "task.cancel" || last.Status != "completed" || !s.recentJob.Busy || otherCanceled || p.primaryJob.Busy || p.tag != nil {
 		t.Fatal("cancel bypassed command or stopped unrelated read", last)
 	}
 	fileSelectionApply(t, q)
@@ -155,7 +155,7 @@ func TestTagCancellationInvalidationAndIndependentOrigin(t *testing.T) {
 			case "repo-closed":
 				a.sessions = workspacenav.Tabs[*session]{}
 			case "name":
-				p.draft = p.draft.WithText("other name")
+				p.nameTag("other name")
 			case "object":
 				p.sourceRev = p.repo.EmptyTree
 			case "worktree":
@@ -309,12 +309,15 @@ func TestTagPendingAndLoadedRestoreFrozenObjectWithoutReplay(t *testing.T) {
 			b.restoreCommandPanel(panel)
 			dest.awaitRestore(&decoded)
 			b.readRestoredPage(owner, dest)
-			for dest.historyJob.Busy || dest.detailJob.Busy || dest.fileJob.Busy {
+			for dest.primaryJob.Busy || dest.detailJob.Busy || dest.fileJob.Busy {
 				fileSelectionApply(t, queue)
 			}
 			after, _ := json.Marshal(b.prefs.NavigatorRecent)
 			if dest.tag == nil || dest.tag.OID != object || dest.tag.Message != "Typed annotation annotated\n" || len(b.commands.executions) != 0 || !reflect.DeepEqual(mru, after) || b.commands.panel.values["revision"] != "unsubmitted object" || tagUIState(dest).RequestID != "" {
 				t.Fatal("restore followed moved ref/replayed/lost draft", dest.tag)
+			}
+			if again := capturePage(dest); tagUIState(dest).Name != name || again.SearchText != name || again.Inputs.Text != name {
+				t.Fatal("restore lost the tag name", tagUIState(dest).Name, again.SearchText)
 			}
 			if pending {
 				fileSelectionApply(t, q)

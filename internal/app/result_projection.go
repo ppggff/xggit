@@ -34,8 +34,8 @@ func resultProjection(p *page) *resultProjectionIdentity {
 	} else if n > 0 {
 		m = &p.matches[0]
 	}
-	if v.projection == 0 || v.blame != b || v.match != m || v.kind != p.kind || v.revision != p.sourceRev || v.path != p.currentPath || v.count != n || v.generation != p.historyJob.Seq {
-		v.blame, v.match, v.kind, v.revision, v.path, v.count, v.generation = b, m, p.kind, p.sourceRev, p.currentPath, n, p.historyJob.Seq
+	if v.projection == 0 || v.blame != b || v.match != m || v.kind != p.kind || v.revision != p.sourceRev || v.path != p.currentPath || v.count != n || v.generation != p.primaryJob.Seq {
+		v.blame, v.match, v.kind, v.revision, v.path, v.count, v.generation = b, m, p.kind, p.sourceRev, p.currentPath, n, p.primaryJob.Seq
 		v.projection++
 		v.selection = 0
 	}

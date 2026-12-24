@@ -227,7 +227,7 @@ func TestLazyDirectoryPendingDoesNotMoveOutline(t *testing.T) {
 	a, _, p := operationFixture(t)
 	a.refreshTheme()
 	p.mode = 1
-	p.comparison.New = "fixed"
+	p.Comparison.New = "fixed"
 	model := newDirectoryTree(treeKey(p))
 	model.dirs[""] = []gitread.File{{Path: "dir", Mode: "040000"}, {Path: "file.go"}}
 	p.publishDirectory(model)
@@ -316,7 +316,7 @@ func TestDetailModeShallowAndExecutorBindingCancellation(t *testing.T) {
 	}
 	a.bindingFactory = nil
 	p.commit.Shallow = true
-	p.comparison.Old = ""
+	p.Comparison.Old = ""
 	readRun(t, a, wait, "detail.mode", cmdexec.Args{Mode: "tree"})
 	readRun(t, a, wait, "detail.mode", cmdexec.Args{Mode: "changes"})
 	if p.mode != 0 || p.detail.next.mode != nil || !strings.Contains(p.message, "浅克隆边界") {

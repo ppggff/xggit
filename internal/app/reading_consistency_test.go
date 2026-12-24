@@ -50,7 +50,7 @@ func TestConsistencyLocateRestoresInstalledHistoryRange(t *testing.T) {
 			})
 			q := fileSelectionQueue(b)
 			b.readRestoredPage(s, cold)
-			for cold.historyJob.Busy || cold.detailJob.Busy || cold.fileJob.Busy || cold.treeJob.Busy || cold.historyLocate().status == "running" {
+			for cold.primaryJob.Busy || cold.detailJob.Busy || cold.fileJob.Busy || cold.treeJob.Busy || cold.historyLocate().status == "running" {
 				fileSelectionApply(t, q)
 			}
 			if !slices.Equal(cold.historyIndex.IDs(), want) || cold.commit.OID != old || cold.currentPath != v.CurrentPath {
@@ -309,7 +309,7 @@ func TestConsistencyTreeFileAddresses(t *testing.T) {
 			path := item["path"].(string)
 			link, _ := item["address"].(string)
 			loc, err := address.Parse(link)
-			if err != nil || loc.Path != "blob/"+path || loc.Get("rev") != p.comparison.New {
+			if err != nil || loc.Path != "blob/"+path || loc.Get("rev") != p.Comparison.New {
 				t.Fatalf("file %q has no fixed tree address: %q", path, link)
 			}
 			// A symlink is a Git blob, but the text reader must not follow it.
@@ -318,7 +318,7 @@ func TestConsistencyTreeFileAddresses(t *testing.T) {
 				wantErr = "capability_unavailable"
 			}
 			data := consistencyObject(t, a, automation.ObjectRequest{Action: "read", URI: link}, wantErr)
-			if wantErr == "" && (data["kind"] != "blob" || data["oid"] != p.comparison.New) {
+			if wantErr == "" && (data["kind"] != "blob" || data["oid"] != p.Comparison.New) {
 				t.Fatal("address did not read the listed version", path)
 			}
 			links[path] = link

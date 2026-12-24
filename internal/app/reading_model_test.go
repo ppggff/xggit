@@ -7,19 +7,20 @@ import (
 	"xggit/internal/automation"
 	"xggit/internal/cmdexec"
 	"xggit/internal/gitread"
+	"xggit/internal/readtarget"
 )
 
 func TestReadingKeyOwnerScopeAndAliases(t *testing.T) {
 	oid := strings.Repeat("1", 40)
 	other := strings.Repeat("2", 40)
 	r := &gitread.Repo{Path: "/a", Common: "/shared"}
-	source := readingTarget{comparison: gitread.Comparison{New: oid}, singlePath: "dir/a"}
-	pageFor := func(repo *gitread.Repo, target readingTarget) *page {
-		return newReadingPage(repo, "test", readingLoad{readingTarget: target, mode: 1})
+	source := readtarget.ReadingTarget{Comparison: gitread.Comparison{New: oid}, SinglePath: "dir/a"}
+	pageFor := func(repo *gitread.Repo, target readtarget.ReadingTarget) *page {
+		return newReadingPage(repo, "test", readingLoad{ReadingTarget: target, mode: 1})
 	}
 	p := pageFor(r, source)
 	legacy := source
-	legacy.comparison.Old = oid
+	legacy.Comparison.Old = oid
 	q := pageFor(r, legacy)
 	k := p.readingKey()
 	if !k.matches(q) || k != q.readingKey() || navPageLocator(p) == navPageLocator(q) {
@@ -30,12 +31,12 @@ func TestReadingKeyOwnerScopeAndAliases(t *testing.T) {
 			t.Fatal("matched a different repository or worktree")
 		}
 	}
-	for _, mutate := range []func(*readingTarget){
-		func(v *readingTarget) { v.singlePath = "dir/b" },
-		func(v *readingTarget) { v.singlePath = "" },
-		func(v *readingTarget) { v.comparison.Old = other },
-		func(v *readingTarget) { v.side = 1 },
-		func(v *readingTarget) { v.scope = "staged" },
+	for _, mutate := range []func(*readtarget.ReadingTarget){
+		func(v *readtarget.ReadingTarget) { v.SinglePath = "dir/b" },
+		func(v *readtarget.ReadingTarget) { v.SinglePath = "" },
+		func(v *readtarget.ReadingTarget) { v.Comparison.Old = other },
+		func(v *readtarget.ReadingTarget) { v.Side = 1 },
+		func(v *readtarget.ReadingTarget) { v.Scope = "staged" },
 	} {
 		value := source
 		mutate(&value)
@@ -53,14 +54,14 @@ func TestReadingSessionInspectionBoundaries(t *testing.T) {
 	run := func(id string, args cmdexec.Args) { t.Helper(); readRun(t, a, wait, id, args) }
 	run("comparison.inspect", cmdexec.Args{Target: g.Old})
 	saved := decodeAppSavedPage(encodeAppSavedPage(capturePage(q)))
-	if q.singlePath != "" || q.comparison.New != g.Old || q.displayedReading().new != g.Old {
+	if q.SinglePath != "" || q.Comparison.New != g.Old || q.displayedReading().new != g.Old {
 		t.Fatal("temporary detail inherited the file restriction or wrong version")
 	}
-	if q.persistentTarget() != target || q.readingKey() != key || currentVisit(q).readingTarget != target || saved.target() != target {
+	if q.persistentTarget() != target || q.readingKey() != key || currentVisit(q).ReadingTarget != target || saved.target() != target {
 		t.Fatal("navigation, workspace and reader disagree about the original target")
 	}
 	run("comparison.inspect", cmdexec.Args{})
-	if q.readingTarget != target || q.currentPath != g.Path || q.displayedReading().version != g.Old {
+	if q.ReadingTarget != target || q.currentPath != g.Path || q.displayedReading().version != g.Old {
 		t.Fatal("return lost single-file scope or old side")
 	}
 }
@@ -87,8 +88,8 @@ func TestNavigationRestoresDistinctSidesInOneComparisonTab(t *testing.T) {
 	first := currentVisit(p)
 	saved := capturePage(p)
 	first.saved = &saved
-	target := p.readingTarget
-	target.side = 1
+	target := p.ReadingTarget
+	target.Side = 1
 	p.installTarget(target)
 	p.detail.next.path = r.Path
 	readRun(t, a, wait, "page.refresh", cmdexec.Args{})
@@ -102,7 +103,7 @@ func TestNavigationRestoresDistinctSidesInOneComparisonTab(t *testing.T) {
 	} {
 		readRun(t, a, wait, step.command, cmdexec.Args{})
 		displayed := p.displayedReading()
-		if s.current() != p || p.singlePath != r.Path || displayed.side != step.side || displayed.version != step.version {
+		if s.current() != p || p.SinglePath != r.Path || displayed.side != step.side || displayed.version != step.version {
 			t.Fatalf("%s restored %+v on page %v", step.command, displayed, s.current() == p)
 		}
 	}

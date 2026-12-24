@@ -30,8 +30,10 @@ import (
 	"xggit/internal/commandaudit"
 )
 
-// Move records declarations that left From for To. Names maps each new name to
-// its old one; fields and methods are written Type.member with the new type name.
+// Move records declarations that left From for To, which may be the same package
+// when they were only renamed. Names maps each new name to its old one; fields and
+// methods are written Type.member with the new type name, which is listed as
+// well unless the type stayed.
 type Move struct {
 	From  string            `json:"from"`
 	To    string            `json:"to"`
@@ -175,9 +177,18 @@ func packagePath(key string) string {
 	return "xggit/" + path.Dir(file)
 }
 
+// owner returns the old name of a type, which a renamed member may not list when
+// the type itself stayed.
+func (m Move) owner(name string) string {
+	if was := m.Names[name]; was != "" || m.From != m.To {
+		return was
+	}
+	return name
+}
+
 // check rejects a record in which two new names stand for the same old one.
 func (m Move) check() error {
-	if m.From == "" || m.To == "" || m.From == m.To {
+	if m.From == "" || m.To == "" {
 		return errors.New("a move needs two packages")
 	}
 	seen := map[string]string{}
@@ -348,7 +359,7 @@ func (s *sources) id(o types.Object) string {
 			if was := m.Names[name]; was != "" {
 				from, name = m.From, was
 			}
-		} else if was := m.Names[owner]; was != "" {
+		} else if was := m.owner(owner); was != "" {
 			if member := m.Names[owner+"."+name]; member != "" {
 				name = member
 			}

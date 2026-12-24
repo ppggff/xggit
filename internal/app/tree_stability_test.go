@@ -95,13 +95,13 @@ func TestTaskFailureCleanupDoesNotApplyOnCancellation(t *testing.T) {
 func TestCanceledDetailIsNotTreatedAsLoaded(t *testing.T) {
 	p := newPage(&gitread.Repo{}, "history", "history")
 	p.commit = gitread.Commit{OID: "old"}
-	p.comparison = gitread.Comparison{Old: "parent", New: "old"}
+	p.Comparison = gitread.Comparison{Old: "parent", New: "old"}
 	rememberDetail(p)
 	if !detailMatchesSnapshot(p) {
 		t.Fatal("completed detail not recognized")
 	}
 	p.commit.OID = "new"
-	p.comparison.New = "new"
+	p.Comparison.New = "new"
 	p.detailJob.Busy = false
 	if detailMatchesSnapshot(p) {
 		t.Fatal("canceled new selection accepted old file contents")

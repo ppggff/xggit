@@ -110,7 +110,7 @@ func TestFileListTreeStatusDoesNotChangeSource(t *testing.T) {
 		}
 	}
 	check("M")
-	request := a.ExecuteUICommand(a.pageExportRequest("comparison.configure", cmdexec.Args{IgnoreSpace: cmdexec.Bool(!p.comparison.IgnoreSpace)}))
+	request := a.ExecuteUICommand(a.pageExportRequest("comparison.configure", cmdexec.Args{IgnoreSpace: cmdexec.Bool(!p.Comparison.IgnoreSpace)}))
 	if request.Status != "accepted" {
 		t.Fatal(request.Status, request.Error)
 	}
@@ -127,7 +127,7 @@ func TestFileListRenameAndSourceOnlyTargets(t *testing.T) {
 	f := newQueryFixture(t)
 	p := f.page
 	row := gitread.File{Path: "new name", OldPath: "old name", Status: "R100"}
-	p.side, p.preview, p.singlePath = 1, 1, row.Path
+	p.Side, p.preview, p.SinglePath = 1, 1, row.Path
 	check := func(path, rev string) {
 		t.Helper()
 		loc, ok := p.fileList().target(row).fixedAddress(objectRepo{}, p.repo.EmptyTree)
@@ -140,7 +140,7 @@ func TestFileListRenameAndSourceOnlyTargets(t *testing.T) {
 	}
 	check("diff/"+row.Path, "")
 	p.mode = 1
-	check("blob/"+row.OldPath, p.comparison.Old)
+	check("blob/"+row.OldPath, p.Comparison.Old)
 	p.directory = newDirectoryTree("fixture")
-	check("blob/"+row.Path, p.comparison.New)
+	check("blob/"+row.Path, p.Comparison.New)
 }

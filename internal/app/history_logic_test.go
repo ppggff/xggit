@@ -170,8 +170,8 @@ func TestHistoryLogicDraftAndLocate(t *testing.T) {
 	tt.Type("Second ")
 	tt.Key(0, ui.KeyEnter)
 	tt.Frame()
-	if p.query.Text != "" || p.historyJob.Busy {
-		t.Fatal("unfinished draft submitted", p.query, p.draft.Text(), p.historyJob.Busy, a.error)
+	if p.query.Text != "" || p.primaryJob.Busy {
+		t.Fatal("unfinished draft submitted", p.query, p.draft.Text(), p.primaryJob.Busy, a.error)
 	}
 	tt.Type("/")
 	tt.Type(")")

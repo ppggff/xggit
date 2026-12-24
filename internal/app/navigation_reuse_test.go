@@ -26,7 +26,7 @@ func dormantMain(t *testing.T, a *App, main *page) *page {
 	p.awaitRestore(&saved)
 	s.installSourcePages([]*page{p, reader}, 1, map[string]*page{})
 	a.maintainPageRestores()
-	if p.parkedReading() == nil || p.historyJob.Busy {
+	if p.parkedReading() == nil || p.primaryJob.Busy {
 		t.Fatal("inactive main was preloaded")
 	}
 	return p
@@ -100,7 +100,7 @@ func TestLocationFromRestoredReader(t *testing.T) {
 				t.Fatal("lost saved filter", main.query)
 			}
 			a.maintainPageRestores()
-			if main.historyJob.Busy || pageSnapshot(main).Commit != main.commit.OID {
+			if main.primaryJob.Busy || pageSnapshot(main).Commit != main.commit.OID {
 				t.Fatal("replayed old selection")
 			}
 		})
@@ -189,12 +189,12 @@ func TestRestoredBlameReportsReadyBeforeLocation(t *testing.T) {
 	if v := cliUIViewFor(t, a, req); v.Readiness != "loading" {
 		t.Fatal("early readiness", v.Readiness)
 	}
-	for reader.historyJob.Busy {
+	for reader.primaryJob.Busy {
 		fileSelectionApply(t, queue)
 	}
 	v := cliUIViewFor(t, a, req)
 	if v.Readiness != "ready" || reader.blame.SelectedLine() != 3 || main.parkedReading() == nil || reader.detail.next.reading != nil {
-		t.Fatal(v.Readiness, v.Reason, reader.blame.SelectedLine(), reader.historyJob.Err)
+		t.Fatal(v.Readiness, v.Reason, reader.blame.SelectedLine(), reader.primaryJob.Err)
 	}
 	readRun(t, a, waitReadQueue(a, queue, t), "history.latest", cmdexec.Args{})
 	if s.current() != main || main.commit.Subject() != "Second" {
@@ -268,7 +268,7 @@ func TestReadingTargetRestoresInPlace(t *testing.T) {
 		if g.Old == g.New && bodyReaderViewForTest(t, orig, "source").Cursor.Line != 2 {
 			t.Fatal("saved position lost")
 		}
-		if g.Path != "" && (orig.currentPath != g.Path || len(orig.files) != 1 || orig.singlePath != g.Path) {
+		if g.Path != "" && (orig.currentPath != g.Path || len(orig.files) != 1 || orig.SinglePath != g.Path) {
 			t.Fatal("single-file scope lost")
 		}
 		if g.Side != "" && cliDisplayedTarget(orig).Side != g.Side {
@@ -296,7 +296,7 @@ func TestReadingTargetWaitsWithoutStealingFocus(t *testing.T) {
 			q := fileSelectionQueue(a)
 			wait = waitReadQueue(a, q, t)
 			a.readRestoredPage(s, reader)
-			generation := reader.historyJob.Seq
+			generation := reader.primaryJob.Seq
 			var restore func()
 			select {
 			case restore = <-q:
@@ -312,7 +312,7 @@ func TestReadingTargetWaitsWithoutStealingFocus(t *testing.T) {
 			ref := a.rememberCLISource(req.Instance, cliSourcePlan{repository: repo, binding: b}, &sourceread.Reference{Target: sourceread.Target{GitRequest: g}})
 			id := cliUIOperationID(cliUICall(t, a, req, "show", automation.UIRequest{Target: ref, View: cliUIViewFor(t, a, req).View}, ""))
 			fileSelectionApply(t, q)
-			if s.current() != p || s.pages.Len() != 2 || !p.sourceJob.Busy || reader.historyJob.Seq != generation {
+			if s.current() != p || s.pages.Len() != 2 || !p.sourceJob.Busy || reader.primaryJob.Seq != generation {
 				t.Fatal("premature activation or restarted read")
 			}
 			if action == "switch" {
@@ -414,8 +414,8 @@ func TestReadingTargetRecentRebuild(t *testing.T) {
 	}
 	closePageForTest(t, a, s)
 	readRun(t, a, wait, "navigation.recent.open", args)
-	if q := s.current(); q == cold || q.singlePath != g.Path || q.currentPath != g.Path || q.side != 1 || cliDisplayedTarget(q).Side != "old" || q.sourceRev != g.Old || len(q.files) != 1 {
-		t.Fatal("lost side/path when rebuilding recent target", q.singlePath, q.sourceRev, cliDisplayedTarget(q).Side)
+	if q := s.current(); q == cold || q.SinglePath != g.Path || q.currentPath != g.Path || q.Side != 1 || cliDisplayedTarget(q).Side != "old" || q.sourceRev != g.Old || len(q.files) != 1 {
+		t.Fatal("lost side/path when rebuilding recent target", q.SinglePath, q.sourceRev, cliDisplayedTarget(q).Side)
 	}
 }
 
@@ -437,10 +437,10 @@ func TestReadingTargetFixedPageJoinsRestore(t *testing.T) {
 			cold := dormantReader(t, a, p, reader)
 			queue := fileSelectionQueue(a)
 			a.readRestoredPage(s, cold)
-			generation := cold.historyJob.Seq
+			generation := cold.primaryJob.Seq
 			readRun(t, a, waitReadQueue(a, queue, t), cmd, args)
-			if s.current() != cold || !primaryPageReady(cold) || s.pages.Len() != 2 || first == "file.blame" && cold.historyJob.Seq != generation {
-				t.Fatal("existing load replaced or duplicated", cold.historyJob.Seq, generation, s.pages.Len())
+			if s.current() != cold || !primaryPageReady(cold) || s.pages.Len() != 2 || first == "file.blame" && cold.primaryJob.Seq != generation {
+				t.Fatal("existing load replaced or duplicated", cold.primaryJob.Seq, generation, s.pages.Len())
 			}
 		})
 	}

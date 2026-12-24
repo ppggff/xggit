@@ -131,7 +131,7 @@ func TestFileTreeUIRealSSHMetadataFailureRetryDerivedCancelAndRestore(t *testing
 	dest.awaitRestore(&saved)
 	roots = len(a.commands.order)
 	a.readRestoredPage(s, dest)
-	for dest.historyJob.Busy || dest.detailJob.Busy || dest.fileJob.Busy {
+	for dest.primaryJob.Busy || dest.detailJob.Busy || dest.fileJob.Busy {
 		fileSelectionApply(t, q)
 	}
 	a.maintainDirectoryReads()

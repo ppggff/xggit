@@ -33,7 +33,7 @@ func pageHeaderRefreshBusy(s *session, p *page) bool {
 func (a *App) pageHeaderToken(s *session, p *page) string {
 	tabs := []any{}
 	for _, tab := range s.pages.All() {
-		identity := []any{tab.id, tab.commandInstance, tab.title, tab.scope, tab.notice, tab.comparison.Old, tab.comparison.New}
+		identity := []any{tab.id, tab.commandInstance, tab.title, tab.Scope, tab.notice, tab.Comparison.Old, tab.Comparison.New}
 		if name, revision := tabFileTarget(tab); name != "" {
 			identity = append(identity, name, revision)
 		}
@@ -45,7 +45,7 @@ func (a *App) pageHeaderToken(s *session, p *page) string {
 		if visit.page != nil {
 			id = visit.page.id
 		}
-		trail = append(trail, []any{id, visit.commit.OID, visit.comparison, []any{visit.query.Text, visit.query.Kind, visit.query.Path, visit.query.Since, visit.query.Until, visit.query.Order, visit.query.Regexp, len(visit.query.Tips), len(visit.query.Exact), len(visit.query.Filters)}, len(visit.selected), visit.cursor, visit.start, visit.historyGeneration, visit.selectionRevision})
+		trail = append(trail, []any{id, visit.commit.OID, visit.Comparison, []any{visit.query.Text, visit.query.Kind, visit.query.Path, visit.query.Since, visit.query.Until, visit.query.Order, visit.query.Regexp, len(visit.query.Tips), len(visit.query.Exact), len(visit.query.Filters)}, len(visit.selected), visit.cursor, visit.start, visit.historyGeneration, visit.selectionRevision})
 	}
 	focus := a.navigationFocus()
 	marks := a.activeCLIMarks(s, p)
@@ -125,7 +125,7 @@ func (a *App) projectPageHeader(c *ui.Context, s *session) pageHeaderFrame {
 			}
 		}
 		if tab.kind == "working" && counts[item.Title] > 1 {
-			item.Title += " · " + tr(c, worktreeCommentScopeLabel(tab.scope))
+			item.Title += " · " + tr(c, worktreeCommentScopeLabel(tab.Scope))
 		}
 		occurrence[item.Title]++
 		if n := occurrence[item.Title]; n > 1 {
@@ -265,8 +265,8 @@ func tabFileTarget(p *page) (string, string) {
 		}
 		return id.path, id.key
 	case "compare":
-		if p.comparison.Old == "" || p.comparison.Old == p.comparison.New {
-			return p.currentPath, p.comparison.New
+		if p.Comparison.Old == "" || p.Comparison.Old == p.Comparison.New {
+			return p.currentPath, p.Comparison.New
 		}
 	}
 	return "", ""

@@ -235,9 +235,9 @@ func TestClipboardDoesNotCancelUndoOrRetargetNamedObjects(t *testing.T) {
 	other.undo.cancel = func() { canceled++ }
 	a.sessions.Append(other)
 	before := cloneUIQuery(p.query)
-	seq := p.historyJob.Seq
+	seq := p.primaryJob.Seq
 	copyRun(t, a, cmdexec.Args{Kind: "hash"})
-	if canceled != 0 || !s.undo.busy || !reflect.DeepEqual(before, p.query) || seq != p.historyJob.Seq {
+	if canceled != 0 || !s.undo.busy || !reflect.DeepEqual(before, p.query) || seq != p.primaryJob.Seq {
 		t.Fatal("copy canceled pending undo")
 	}
 	old := tt.Clipboard()

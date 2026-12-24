@@ -14,7 +14,7 @@ func TestWorkspaceStableActivationCloseAndBackgroundTargets(t *testing.T) {
 	s := a.current()
 	q := newPage(p.repo, "Tag pending", "tag")
 	q.sourceRev = p.repo.Head
-	q.draft = q.draft.WithText(p.repo.Head)
+	q.nameTag(p.repo.Head)
 	s.pages.Append(q)
 	r2 := *p.repo
 	r2.Path = t.TempDir()
@@ -90,13 +90,13 @@ func TestWorkspaceActivationRestoresReadonlyWithoutCommandReplay(t *testing.T) {
 	queue := fileSelectionQueue(a)
 	count := len(a.commands.order)
 	r := a.ExecuteUICommand(a.pageCommandRequest("page.activate", string(cmdexec.EncodeArgs(cmdexec.Args{Page: q.id}))))
-	if r.Status != "completed" || len(r.Tasks) != 0 || s.current() != q || !q.historyJob.Busy {
+	if r.Status != "completed" || len(r.Tasks) != 0 || s.current() != q || !q.primaryJob.Busy {
 		t.Fatal("activation replayed or waited on recovery", r)
 	}
-	for q.historyJob.Busy || q.detailJob.Busy || q.fileJob.Busy {
+	for q.primaryJob.Busy || q.detailJob.Busy || q.fileJob.Busy {
 		fileSelectionApply(t, queue)
 	}
-	if len(a.commands.order) != count+1 || q.currentPath != saved.CurrentPath || q.commit.OID != saved.Commit || q.historyJob.Command != nil {
+	if len(a.commands.order) != count+1 || q.currentPath != saved.CurrentPath || q.commit.OID != saved.Commit || q.primaryJob.Command != nil {
 		t.Fatal("restore replayed or lost successful reading")
 	}
 }
@@ -223,19 +223,19 @@ func TestWorkspaceColdActivationFailureCanRefreshOriginalTarget(t *testing.T) {
 	git := a.prefs.GitExecutable
 	a.prefs.GitExecutable = "/missing/xggit-navigation-test-git"
 	activation := a.ExecuteUICommand(commandRequest("page.activate", string(cmdexec.EncodeArgs(cmdexec.Args{Page: q.id}))))
-	if activation.Status != "completed" || len(activation.Tasks) != 0 || len(activation.Receipts) != 1 || s.current() != q || !q.historyJob.Busy {
+	if activation.Status != "completed" || len(activation.Tasks) != 0 || len(activation.Receipts) != 1 || s.current() != q || !q.primaryJob.Busy {
 		t.Fatal("expected a completed navigation and an independent cold read", activation)
 	}
-	for q.historyJob.Busy || q.detailJob.Busy || q.fileJob.Busy {
+	for q.primaryJob.Busy || q.detailJob.Busy || q.fileJob.Busy {
 		fileSelectionApply(t, queue)
 	}
-	if q.historyJob.Err == "" || !q.restoring() || s.current() != q || q.draft.Text() != saved.Inputs.Text {
-		t.Fatalf("lost retry state on cold failure: error=%q restore=%v", q.historyJob.Err, q.restoring())
+	if q.primaryJob.Err == "" || !q.restoring() || s.current() != q || q.draft.Text() != saved.Inputs.Text {
+		t.Fatalf("lost retry state on cold failure: error=%q restore=%v", q.primaryJob.Err, q.restoring())
 	}
 	a.prefs.GitExecutable = git
 	refresh := waitReadLifecycle(t, a, queue, a.ExecuteUICommand(commandRequest("page.refresh", args)))
 	if refresh.Status != "completed" || q.commit.OID != saved.Commit || q.currentPath != saved.CurrentPath || q.draft.Text() != saved.Inputs.Text || q.id != saved.PageID || s.current() != q || len(a.commands.order) != count+2 {
-		t.Fatal("refresh failed to recover the original page and draft", refresh, q.historyJob.Err)
+		t.Fatal("refresh failed to recover the original page and draft", refresh, q.primaryJob.Err)
 	}
 }
 

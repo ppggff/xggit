@@ -162,7 +162,7 @@ func TestTagNativePoseSameDocumentInstallationAndIndependentSnapshot(t *testing.
 	q := fileSelectionQueue(b)
 	dest.awaitRestore(&saved)
 	b.readRestoredPage(owner, dest)
-	for dest.historyJob.Busy {
+	for dest.primaryJob.Busy {
 		fileSelectionApply(t, q)
 	}
 	ui.NewTester(func(c *ui.Context) { b.tagView(c, owner, dest) }, 700, 350).Frame()

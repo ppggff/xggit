@@ -132,7 +132,7 @@ func TestRealSSHFileDiffPerformance(t *testing.T) {
 	}()
 	a := &App{prefs: defaults()}
 	p := newPage(r, "SSH diff measurement", "history")
-	p.comparison = comp
+	p.Comparison = comp
 	p.commit = co
 	p.files = files
 	var samples []sshDiffSample

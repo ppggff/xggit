@@ -17,7 +17,7 @@ import (
 
 func externalDrain(t *testing.T, a *App, p *page, q chan func()) {
 	t.Helper()
-	for a.current().external.job.Busy || p.historyJob.Busy || p.detailJob.Busy || p.fileJob.Busy {
+	for a.current().external.job.Busy || p.primaryJob.Busy || p.detailJob.Busy || p.fileJob.Busy {
 		fileSelectionApply(t, q)
 	}
 }
@@ -70,7 +70,7 @@ func TestExternalHistoryRejectsLateDraftAndPanelChange(t *testing.T) {
 			p.externalDirty = true
 			original := p.body
 			a.maintainExternalReads()
-			if !p.historyJob.Busy || p.listTarget() != nil {
+			if !p.primaryJob.Busy || p.listTarget() != nil {
 				t.Fatal("auto read interfered with command restore state")
 			}
 			if change == "draft" {
@@ -92,8 +92,8 @@ func TestExternalWorkingRepeatedEditAndFailedReadPreserveBody(t *testing.T) {
 	a, p, q := historyReadFixture(t)
 	s := a.current()
 	p.kind = "working"
-	p.comparison = gitread.Comparison{New: "WORKTREE", Scope: "unstaged"}
-	p.scope = "unstaged"
+	p.Comparison = gitread.Comparison{New: "WORKTREE", Scope: "unstaged"}
+	p.Scope = "unstaged"
 	path := filepath.Join(p.repo.Path, "README.md")
 	for i, body := range []string{"first external edit\n", "second external edit\n"} {
 		var expected stdreader.DiffReadingState
@@ -157,9 +157,9 @@ func TestExternalDefersPendingFileSelection(t *testing.T) {
 	if r.Status != "accepted" {
 		t.Fatal(r)
 	}
-	seq := p.historyJob.Seq
+	seq := p.primaryJob.Seq
 	a.maintainExternalReads()
-	if p.historyJob.Seq != seq {
+	if p.primaryJob.Seq != seq {
 		t.Fatal("auto read started during command")
 	}
 	externalDrain(t, a, p, q)

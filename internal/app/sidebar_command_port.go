@@ -86,7 +86,7 @@ func (a *App) describeSidebarMenu(frame navigationFrame, target navigationcomman
 	// A different native menu or an intervening command (including A→B→A)
 	// cannot reuse a scope. Hash the ordered descriptions because native
 	// choices are delivered by index and label.
-	scope := cmdkernel.Key([]any{frame.token, target, plan.token, a.commands.admission, frame.page.historyJob.Seq, items})
+	scope := cmdkernel.Key([]any{frame.token, target, plan.token, a.commands.admission, frame.page.primaryJob.Seq, items})
 	return navigationcommand.Description{Scope: scope, Items: items}, plan
 }
 

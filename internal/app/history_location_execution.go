@@ -20,7 +20,7 @@ import (
 type historyLocationIntent struct {
 	latest, refreshScope                bool
 	activate                            bool
-	blame                               bool
+	line                                *blameOrigin // The Blame line that asked, when one did.
 	origin                              *page
 	focus                               navigationFocus
 	target, reference, refKind, sideKey string
@@ -30,10 +30,8 @@ type historyLocationIntent struct {
 	dormant                             *savedPage
 	originGuard                         cmdkernel.Guard
 	historyGuard                        cmdkernel.Guard
-	revision, path, oid                 string
+	oid                                 string
 	refsVersion                         string
-	row, line                           int
-	sourceGeneration                    uint64
 }
 
 func locateOf(e *cmdexec.Execution) *historyLocationIntent {
@@ -45,11 +43,10 @@ func (a *App) liveLocationOrigin(v *historyLocationIntent) cmdkernel.Guard {
 		return cmdkernel.Guard{}
 	}
 	live := a.liveHistoryGuard(&historySelectionIntent{owner: v.owner, page: v.source})
-	p := v.source
 	if !v.originGuard.Matches(live) || v.source.repo.Location() != v.history.repo.Location() {
 		return cmdkernel.Guard{}
 	}
-	if v.blame && (p.sourceRev != v.revision || p.currentPath != v.path || p.historyJob.Seq != v.sourceGeneration || v.row >= len(p.blame.Lines()) || p.blame.Lines()[v.row].OID != v.oid || p.blame.Lines()[v.row].Line != v.line) {
+	if v.line != nil && !v.line.shownBy(v.source) {
 		return cmdkernel.Guard{}
 	}
 	return live
@@ -142,7 +139,7 @@ func (a *App) typedTaskGuard(e *cmdexec.Execution, j *cmdexec.Slot, generation u
 			if g.Owner.PageID == "" {
 				return g
 			}
-			g.Requests = []cmdkernel.RequestFence{{Lane: "selection", Generation: v.history.selected.revision}, {Lane: "history", Generation: v.history.historyJob.Seq}, {Lane: "job", Generation: generation}}
+			g.Requests = []cmdkernel.RequestFence{{Lane: "selection", Generation: v.history.selected.revision}, {Lane: "history", Generation: v.history.primaryJob.Seq}, {Lane: "job", Generation: generation}}
 			return g
 		}
 	}
@@ -154,7 +151,10 @@ func (a *App) newHistoryLocationExecution(result cmdexec.Result, v *historyLocat
 	if err != nil {
 		return nil, err
 	}
-	target := cmdkernel.Target{Owner: v.originGuard.Owner, Path: v.path, Revision: v.revision, Line: v.line, Reference: v.reference}
+	target := cmdkernel.Target{Owner: v.originGuard.Owner, Reference: v.reference}
+	if v.line != nil {
+		target.Path, target.Revision, target.Line = v.line.path, v.line.revision, v.line.line
+	}
 	if v.oid != "" {
 		target.ObjectIDs = []string{v.oid}
 	}
@@ -170,10 +170,10 @@ func (a *App) newHistoryLocationExecution(result cmdexec.Result, v *historyLocat
 		if k.Result.Status == "canceled" && selectionOf(e) != nil {
 			p := selectionOf(e).page
 			if p != nil && p.detail.next.selected && historySelectionToken(p) == selectionOf(e).target.SelectionKey {
-				commit, comparison := p.commit, p.comparison
+				commit, comparison := p.commit, p.Comparison
 				p.clearCommitDetailsState("")
 				setFileIdentity(p, gitread.File{})
-				p.commit, p.comparison = commit, comparison
+				p.commit, p.Comparison = commit, comparison
 				p.message = "读取已取消，请刷新重试"
 			}
 		}
@@ -204,15 +204,8 @@ func (a *App) withLocationBinding(e *cmdexec.Execution, fn func()) {
 func (a *App) applyHistoryLocation(e *cmdexec.Execution) error {
 	v := locateOf(e)
 	s, p := v.owner, v.history
-	if v.blame {
-		before := e.Kernel.Result.Target.Clone()
-		before.Line = v.source.blame.SelectedLine()
-		before.ObjectIDs = nil
-		if line, ok := v.source.blame.Selected(); ok {
-			before.ObjectIDs = []string{line.OID}
-		}
-		err := e.Kernel.Commit(a.liveLocationOrigin(v), []cmdkernel.Effect{{Kind: "blame.line.selected", Before: before, After: e.Kernel.Result.Target}}, func() cmdkernel.StateToken { v.source.blame.Select(v.row); return a.uiStateToken() })
-		if err != nil {
+	if v.line != nil {
+		if err := a.selectBlameOrigin(e, v); err != nil {
 			return err
 		}
 	} else if v.sideKey != "" || v.searchInputs != nil {
@@ -258,7 +251,7 @@ func (a *App) applyHistoryLocation(e *cmdexec.Execution) error {
 		v.focus = a.navigationFocus()
 		a.cancelKeyboardTransfer()
 	}
-	if !v.blame && v.activate {
+	if v.line == nil && v.activate {
 		a.navPending = nil
 	}
 	for _, old := range a.commands.executions {
@@ -276,7 +269,7 @@ func (a *App) applyHistoryLocation(e *cmdexec.Execution) error {
 		v.refsVersion = p.historyRefsVersion(s)
 	} else {
 		q := scope.resolve(s, p.repo)
-		if hasHistory(p) && !p.historyJob.Busy && slices.Equal(p.query.Tips, q.Tips) {
+		if hasHistory(p) && !p.primaryJob.Busy && slices.Equal(p.query.Tips, q.Tips) {
 			for _, c := range p.commits {
 				if c.OID == v.oid {
 					return a.publishHistoryLocation(e, locatedHistory{keepWindow: true, commit: c, commits: p.commits, layout: p.graph, query: p.query, index: p.historyIndex, canFold: p.canFold, position: 0}, false)
@@ -290,7 +283,7 @@ func (a *App) applyHistoryLocation(e *cmdexec.Execution) error {
 	snapshot, folds, r := p.historyIndex, maps.Clone(p.folds), p.repo
 	all, auto := a.prefs.HistoryBatch == 0, a.prefs.AutoHistoryLimit
 	if hasHistory(p) && !v.refreshScope {
-		p.historyJob.Stop()
+		p.primaryJob.Stop()
 	}
 	latest, refreshScope := v.latest, v.refreshScope
 	target, wasHistory := v.oid, hasHistory(p)
@@ -418,7 +411,7 @@ func (a *App) publishHistoryLocation(e *cmdexec.Execution, prepared locatedHisto
 	// result, but ends the original request's permission to move focus.
 	originActive := v.activate && a.current() == s && s.current() == v.origin &&
 		a.navigationFocus() == v.focus
-	if v.refreshScope && (!originActive || a.workspacePanelOpen() || p.parkedReading() != v.dormant || p.historyJob.Busy) {
+	if v.refreshScope && (!originActive || a.workspacePanelOpen() || p.parkedReading() != v.dormant || p.primaryJob.Busy) {
 		return fmt.Errorf("view_changed")
 	}
 	if v.refreshScope && p.historyRefsVersion(s) != v.refsVersion {

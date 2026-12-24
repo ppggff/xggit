@@ -87,12 +87,12 @@ func TestFileSelectionStaleContextReplacementAndClosedOwner(t *testing.T) {
 					t.Fatal(done)
 				}
 			case "scope":
-				p.scope = "staged"
+				p.Scope = "staged"
 			case "side":
-				p.side++
+				p.Side++
 			case "single-file":
-				target := p.readingTarget
-				target.singlePath = "README.md"
+				target := p.ReadingTarget
+				target.SinglePath = "README.md"
 				p.installTarget(target)
 			case "context":
 				p.fullContext = !p.fullContext
@@ -164,7 +164,7 @@ func TestFileSelectionFailureAndPendingRestartDoNotReplay(t *testing.T) {
 	rq := fileSelectionQueue(b)
 	dest.awaitRestore(&restored)
 	b.readRestoredPage(owner, dest)
-	for dest.historyJob.Busy || dest.detailJob.Busy || dest.fileJob.Busy {
+	for dest.primaryJob.Busy || dest.detailJob.Busy || dest.fileJob.Busy {
 		fileSelectionApply(t, rq)
 	}
 	if dest.currentPath != "README.md" || dest.draft.Text() != p.draft.Text() || len(b.commands.executions) != 0 || b.fileRequestState(owner, dest) != nil || !reflect.DeepEqual(before, b.prefs.NavigatorRecent) {
@@ -281,7 +281,7 @@ func TestTagOpenStablePublicEntryFreezesObjectAndPalette(t *testing.T) {
 	dest := s.current()
 	count := s.pages.Len()
 	reused := a.ExecuteUICommand(a.pageCommandRequest("tag.open", string(cmdexec.EncodeArgs(cmdexec.Args{Target: ref.Name, Page: p.id, Revision: ref.ObjectOID}))))
-	if reused.Status != "completed" || len(reused.Tasks) != 0 || s.pages.Len() != count || !dest.historyJob.Busy || dest.tag != nil {
+	if reused.Status != "completed" || len(reused.Tasks) != 0 || s.pages.Len() != count || !dest.primaryJob.Busy || dest.tag != nil {
 		t.Fatal("reuse must only activate the existing pending page", reused)
 	}
 	// A ref refresh after admission cannot redirect the captured object read.
@@ -328,11 +328,11 @@ func TestTagOpenStablePublicEntryFreezesObjectAndPalette(t *testing.T) {
 	// Reusing a failed page also activates it; retry is an explicit refresh.
 	dest = s.current()
 	dest.tag = nil
-	dest.historyJob.Err = "prior read failed"
-	seq := dest.historyJob.Seq
+	dest.primaryJob.Err = "prior read failed"
+	seq := dest.primaryJob.Seq
 	args.Revision = ""
 	reused = a.ExecuteUICommand(a.pageCommandRequest(id, string(cmdexec.EncodeArgs(args))))
-	if reused.Status != "completed" || dest.historyJob.Busy || dest.historyJob.Seq != seq || dest.historyJob.Err != "prior read failed" {
+	if reused.Status != "completed" || dest.primaryJob.Busy || dest.primaryJob.Seq != seq || dest.primaryJob.Err != "prior read failed" {
 		t.Fatal("reuse unexpectedly replayed a failed read", reused)
 	}
 	_ = wait

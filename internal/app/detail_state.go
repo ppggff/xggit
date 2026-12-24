@@ -65,7 +65,7 @@ func setFileIdentity(p *page, f gitread.File) {
 	// Rebuilding the saved file is not a new selection. Keep a parent the user
 	// deliberately closed, even while the file's content remains on screen.
 	saved := p.detail.next.reading
-	restoring := saved != nil && saved.Comparison == p.comparison && saved.CurrentPath == f.Path && saved.Mode == p.mode && saved.Side == p.side && saved.Scope == p.scope
+	restoring := saved != nil && saved.Comparison == p.Comparison && saved.CurrentPath == f.Path && saved.Mode == p.mode && saved.Side == p.Side && saved.Scope == p.Scope
 	if !restoring {
 		p.revealFileParents(f.Path)
 	}
@@ -103,7 +103,7 @@ func installFileIdentity(p *page, f gitread.File) {
 }
 func detailMatchesSnapshot(p *page) bool {
 	old := p.detail.shown
-	return old != nil && p.commit.OID == old.commit.OID && p.comparison == old.comparison && p.mode == old.mode && p.scope == old.scope && p.side == old.side && p.fullContext == old.fullContext && (p.kind != "file" || p.onlyFile == old.onlyFile && p.follow == old.follow && p.query.Path == old.query.Path)
+	return old != nil && p.commit.OID == old.commit.OID && p.Comparison == old.Comparison && p.mode == old.mode && p.Scope == old.Scope && p.Side == old.Side && p.fullContext == old.fullContext && (p.kind != "file" || p.onlyFile == old.onlyFile && p.follow == old.follow && p.query.Path == old.query.Path)
 }
 
 // Context expansion, column layout and other display options do not change
@@ -111,7 +111,7 @@ func detailMatchesSnapshot(p *page) bool {
 // those options merely because the presentation snapshot differs.
 func detailFileBelongsToSelection(p *page) bool {
 	old := p.detail.shown
-	return old == nil || p.commit.OID == old.commit.OID && p.comparison == old.comparison && p.scope == old.scope && p.mode == old.mode
+	return old == nil || p.commit.OID == old.commit.OID && p.Comparison == old.Comparison && p.Scope == old.Scope && p.mode == old.mode
 }
 
 func hasDisplayedFile(p *page) bool {

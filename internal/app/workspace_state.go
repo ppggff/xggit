@@ -669,7 +669,7 @@ func captureReading(p *page) *pageReading {
 		}
 	}
 
-	if pending := p.detail.next.reading; pending != nil && pending.Reading != nil && pending.Comparison == p.comparison && pending.CurrentPath == p.currentPath && pending.Mode == p.mode && pending.Side == p.side && pending.Scope == p.scope && (p.sourceRev == "" || pending.SourceRev == "" || pending.SourceRev == p.sourceRev) {
+	if pending := p.detail.next.reading; pending != nil && pending.Reading != nil && pending.Comparison == p.Comparison && pending.CurrentPath == p.currentPath && pending.Mode == p.mode && pending.Side == p.Side && pending.Scope == p.Scope && (p.sourceRev == "" || pending.SourceRev == "" || pending.SourceRev == p.sourceRev) {
 		// The file payload has not installed its readers yet. Preserve reading
 		// from the same installed snapshot; this is data, never a pending action.
 		saved := pending.readingWithPageContext(p)

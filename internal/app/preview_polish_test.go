@@ -158,7 +158,7 @@ func TestPreviewPolishActivityScopeAndFixedHeader(t *testing.T) {
 	a.activity.open = true
 	for _, scope := range []string{"unstaged", "all", "untracked", "conflicts", "staged"} {
 		p := newPage(s.repo, "未提交 · repo", "working")
-		p.scope = scope
+		p.Scope = scope
 		p.fileJob = cmdexec.Slot{Busy: true, Seq: 7}
 		s.pages.Append(p)
 	}

@@ -65,9 +65,9 @@ func TestReferenceScopeModesPreserveUnsubmittedInputsAndReadonly(t *testing.T) {
 		t.Fatal("remove include")
 	}
 	runScope(t, a, wait, "all", "", nil)
-	generation := p.historyJob.Seq
+	generation := p.primaryJob.Seq
 	r = runScope(t, a, wait, "all", "", nil)
-	if len(r.Tasks)+len(r.Receipts) != 0 || p.historyJob.Seq != generation {
+	if len(r.Tasks)+len(r.Receipts) != 0 || p.primaryJob.Seq != generation {
 		t.Fatal("no-op reloaded")
 	}
 	if !reflect.DeepEqual(viewerFingerprint(t, p.repo.Path), baseline) || !reflect.DeepEqual(captureInputs(p), draft) {
@@ -81,10 +81,10 @@ func TestReferenceScopePureRejectionStaleRemovalAndBoundedCopies(t *testing.T) {
 		{Mode: "only", Target: "refs/tags/scope-blob"}, {Mode: "only", Target: "refs/heads/missing"},
 		{Mode: "only", Target: main, Enabled: cmdexec.Bool(false)}, {Mode: "all", Target: main}, {Mode: "include"},
 	} {
-		before, seq := a.UIState().Token, p.historyJob.Seq
+		before, seq := a.UIState().Token, p.primaryJob.Seq
 		args.Page = a.current().current().id
 		r := a.ExecuteUICommand(a.pageCommandRequest("history.scope", string(cmdexec.EncodeArgs(args))))
-		if r.Status != "rejected" || a.UIState().Token != before || p.historyJob.Seq != seq {
+		if r.Status != "rejected" || a.UIState().Token != before || p.primaryJob.Seq != seq {
 			t.Fatal(r)
 		}
 	}
@@ -194,7 +194,7 @@ func TestReferenceScopeInterruptsUndoFromRestoredPrestate(t *testing.T) {
 				}
 			}
 			undo, _ = a.UICommandResult(undo.RequestID)
-			if undo.Status != "canceled" || s.undo.busy || p.historyJob.Busy {
+			if undo.Status != "canceled" || s.undo.busy || p.primaryJob.Busy {
 				t.Fatal("old undo still owns work", undo)
 			}
 		})

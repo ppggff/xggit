@@ -302,7 +302,7 @@ func (a *App) objectUI(req automation.Request, r automation.ObjectRequest, t add
 			// A new highlight changes row output even before body delivery.
 			// Changing the viewer alone no longer changes the list.
 			key := cmdkernel.Key([]any{req.Run, repo.Source, repo.Location, t.String(), p.id, p.commandInstance,
-				p.comparison, p.mode, p.side, p.scope, p.treeProjection, fileTreeValue(p), list.selected})
+				p.Comparison, p.mode, p.Side, p.Scope, p.treeProjection, fileTreeValue(p), list.selected})
 			from, end, err = objectListPage(out, r, list.count(), 50, key)
 			if err != nil {
 				return cliFailure("cursor_expired", err)

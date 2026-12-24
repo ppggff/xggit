@@ -45,7 +45,7 @@ func TestMutableReadingThroughWorkspaceRestore(t *testing.T) {
 				}
 				readRun(t, a, wait, "file.select", cmdexec.Args{Page: p.id, Path: "README.md"})
 				if string(p.raw) != first || !p.hasDiff() {
-					t.Fatal("missing working file", p.scope, p.sourceRev, string(p.raw))
+					t.Fatal("missing working file", p.Scope, p.sourceRev, string(p.raw))
 				}
 				pose := p.body.Reading()
 				pos := stdreader.ReadingState{Selections: []editor.Selection{{Anchor: 7, Head: 10}}, Find: "needle", GoToText: "4", FindScope: []editor.Selection{{Anchor: 1, Head: 2}}, InSelection: true, AnchorLine: 1, Y: 17}
@@ -104,7 +104,7 @@ func TestMutableReadingThroughWorkspaceRestore(t *testing.T) {
 				q := s.current()
 				b.readRestoredPage(s, q)
 				deadline := time.After(10 * time.Second)
-				for q.historyJob.Busy || q.detailJob.Busy || q.fileJob.Busy {
+				for q.primaryJob.Busy || q.detailJob.Busy || q.fileJob.Busy {
 					checkpoint := pageSnapshot(q)
 					original := saved.Pages[saved.Active].Reading
 					if checkpoint.Reading == nil || checkpoint.Reading.SourceDigest != original.SourceDigest || checkpoint.Reading.DiffDigest != original.DiffDigest {
@@ -118,7 +118,7 @@ func TestMutableReadingThroughWorkspaceRestore(t *testing.T) {
 					}
 				}
 				if string(q.raw) != next || q.id != p.id || len(b.commands.order) != 0 {
-					t.Fatalf("restore target: %s/%q %s", q.scope, q.raw, b.error)
+					t.Fatalf("restore target: %s/%q %s", q.Scope, q.raw, b.error)
 				}
 				wantScroll := float32(0)
 				if change == "same" || change == "opposite-side" {

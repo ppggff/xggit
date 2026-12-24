@@ -79,7 +79,7 @@ func TestSavedRenderedPreviewRestoredAfterRealFileLoad(t *testing.T) {
 			p.detail.next.reading.CurrentPath = "other.md"
 		}
 		f := gitread.File{Path: "README.md"}
-		apply, err := readFile(context.Background(), r, p.comparison, p.mode, p.side, p.scope, false, f)
+		apply, err := readFile(context.Background(), r, p.Comparison, p.mode, p.Side, p.Scope, false, f)
 		if err != nil {
 			t.Fatal(err)
 		}

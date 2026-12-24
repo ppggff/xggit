@@ -6,13 +6,14 @@ import (
 
 	"xggit/internal/detailread"
 	"xggit/internal/gitread"
+	"xggit/internal/readtarget"
 )
 
 // A load is detached from the UI. Only the owning command may install it.
 // Addresses already checked by sourceread may resolve to an unchanged blob.
 // A recent comparison must still have its recorded change.
 type readingLoad struct {
-	readingTarget
+	readtarget.ReadingTarget
 	mode      int
 	commit    gitread.Commit
 	endpoints [2]gitread.Commit
@@ -28,16 +29,16 @@ type readingPolicy struct {
 }
 
 type workingReadingBase struct {
-	target readingTarget
+	target readtarget.ReadingTarget
 	commit gitread.Commit
 }
 
-func readWorkingBase(ctx context.Context, repo *gitread.Repo, target readingTarget, commit gitread.Commit) (*workingReadingBase, error) {
-	resolved, live := target.headScopedTarget()
+func readWorkingBase(ctx context.Context, repo *gitread.Repo, target readtarget.ReadingTarget, commit gitread.Commit) (*workingReadingBase, error) {
+	resolved, live := target.HeadScopedTarget()
 	if !live {
 		return nil, nil
 	}
-	resolved.comparison.Old = repo.WorkingBase()
+	resolved.Comparison.Old = repo.WorkingBase()
 	if repo.Head == "" {
 		commit = gitread.Commit{}
 	} else if commit.OID != repo.Head || commit.SummaryOnly {
@@ -50,60 +51,34 @@ func readWorkingBase(ctx context.Context, repo *gitread.Repo, target readingTarg
 	return &workingReadingBase{target: resolved, commit: commit}, nil
 }
 
-// Incremental operations reuse a file mapping from a completed comparison.
-func (t readingTarget) checkWorkingFileBase(ctx context.Context, repo *gitread.Repo) error {
-	if _, live := t.headScopedTarget(); !live {
-		return nil
-	}
-	if t.comparison.Old != "" && t.comparison.Old != repo.WorkingBase() {
-		return gitread.ErrReadHeadChanged
-	}
-	return repo.CheckReadHead(ctx)
-}
-
-func (t readingTarget) fileRequest(mode int, strict bool) detailread.FileRequest {
-	return detailread.FileRequest{Comparison: t.comparison, Mode: mode, Side: t.side, Scope: t.scope, Limit: gitread.MaxBlob, Strict: strict}
-}
-
-func (t readingTarget) listRequest(mode int) detailread.FilesRequest {
-	r := detailread.FilesRequest{Comparison: t.comparison, Scope: t.scope, Mode: mode}
-	if t.singlePath != "" {
-		r.FilterPath, r.OnlyFile = t.singlePath, true
-		if t.comparison.Old != "" && t.comparison.Old != t.comparison.New {
-			r.Mode, r.SingleChange = 0, true
-		}
-	}
-	return r
-}
-
 func (l *readingLoad) prepare(ctx context.Context, reader fileContentReader, repo *gitread.Repo, policy readingPolicy) error {
-	base, err := readWorkingBase(ctx, repo, l.readingTarget, l.commit)
+	base, err := readWorkingBase(ctx, repo, l.ReadingTarget, l.commit)
 	if err != nil {
 		return err
 	}
 	if base != nil {
 		// A file supplied by an address was already resolved before this load.
-		if policy.file.Path != "" && l.comparison.Old != base.target.comparison.Old {
+		if policy.file.Path != "" && l.Comparison.Old != base.target.Comparison.Old {
 			return gitread.ErrReadHeadChanged
 		}
-		l.readingTarget, l.commit = base.target, base.commit
+		l.ReadingTarget, l.commit = base.target, base.commit
 	}
 	if policy.sourceVersion != "" {
 		l.mode = 1
-		l.readingTarget = readingTarget{comparison: gitread.Comparison{Old: policy.sourceVersion, New: policy.sourceVersion}, singlePath: l.singlePath}
-		policy.file = gitread.File{Path: l.singlePath, OldPath: l.singlePath}
+		l.ReadingTarget = readtarget.ReadingTarget{Comparison: gitread.Comparison{Old: policy.sourceVersion, New: policy.sourceVersion}, SinglePath: l.SinglePath}
+		policy.file = gitread.File{Path: l.SinglePath, OldPath: l.SinglePath}
 	}
 	selection := detailread.Selection{File: policy.file}
 	if policy.file.Path == "" {
-		c := l.comparison
-		if l.singlePath != "" && (c.Old == "" || c.Old == c.New) {
+		c := l.Comparison
+		if l.SinglePath != "" && (c.Old == "" || c.Old == c.New) {
 			l.mode = 1
 		}
-		req := l.listRequest(l.mode)
+		req := l.ListRequest(l.mode)
 		req.WithoutStatistics, req.ListOnly = policy.listOnly, policy.listOnly
 		selection.Changes = &req
 	}
-	read := reader.readSelection(ctx, repo, selection, l.fileRequest(l.mode, true))
+	read := reader.readSelection(ctx, repo, selection, l.FileRequest(l.mode, true))
 	if read.failure != nil {
 		return read.failure
 	}
@@ -114,14 +89,14 @@ func (l *readingLoad) prepare(ctx context.Context, reader fileContentReader, rep
 	if policy.file.Path != "" {
 		l.files = []gitread.File{l.chosen}
 	}
-	if l.singlePath != "" {
+	if l.SinglePath != "" {
 		if l.chosen.Path == "" {
 			return fmt.Errorf("页面目标已变化，请重新选择")
 		}
-		l.singlePath = l.chosen.Path
+		l.SinglePath = l.chosen.Path
 	}
 	if policy.sourceVersion == "" {
-		l.endpoints = readFixedEndpoints(ctx, repo, l.comparison, l.commit)
+		l.endpoints = readFixedEndpoints(ctx, repo, l.Comparison, l.commit)
 	}
 	if base != nil {
 		return repo.CheckReadHead(ctx)
@@ -136,7 +111,7 @@ func newReadingPage(repo *gitread.Repo, title string, l readingLoad) *page {
 }
 
 func (l readingLoad) install(p *page) {
-	p.installTarget(l.readingTarget)
+	p.installTarget(l.ReadingTarget)
 	p.mode, p.commit = l.mode, l.commit
 	p.installComparisonEndpoints(l.endpoints)
 	if l.files != nil {
@@ -151,9 +126,9 @@ func (l readingLoad) install(p *page) {
 // A temporary inspection never changes the stored comparison's file scope.
 func (p *page) installReadingList(files []gitread.File) {
 	p.files = files
-	if p.kind == "compare" && p.comparisonInspection == nil && p.singlePath != "" && len(files) == 1 && files[0].OldPath == p.singlePath && files[0].Path != "" {
-		target := p.readingTarget
-		target.singlePath = files[0].Path
+	if p.kind == "compare" && p.comparisonInspection == nil && p.SinglePath != "" && len(files) == 1 && files[0].OldPath == p.SinglePath && files[0].Path != "" {
+		target := p.ReadingTarget
+		target.SinglePath = files[0].Path
 		p.installTarget(target)
 	}
 	p.buildTree()

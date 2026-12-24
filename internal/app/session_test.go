@@ -47,9 +47,9 @@ func TestSavedPagesRetainVersionsAndWorktree(t *testing.T) {
 	main := newPage(r, "history", "history")
 	other := &gitread.Repo{Path: "/other", Common: r.Common}
 	p := newPage(other, "comparison", "compare")
-	p.comparison = gitread.Comparison{Old: "old", New: "new"}
+	p.Comparison = gitread.Comparison{Old: "old", New: "new"}
 	p.currentPath = "src/renamed.go"
-	p.side = 1
+	p.Side = 1
 	p.mode = 1
 	s := &session{repo: r, pages: workspacenav.Restore([]*page{main, p}, 1)}
 	a := &App{sessions: workspacenav.Of(s), prefs: defaults()}
@@ -78,7 +78,7 @@ func TestRestoreSelectionAndExpandedDirectories(t *testing.T) {
 	p.selected.Add("new")
 	p.openDirs.Add("src")
 	p.openDirs.Add("src/internal")
-	p.comparison = gitread.Comparison{Old: "old", New: "new"}
+	p.Comparison = gitread.Comparison{Old: "old", New: "new"}
 	p.commit.OID = "new"
 	saved := capturePage(p)
 	fresh := newPage(p.repo, p.title, p.kind)
@@ -86,7 +86,7 @@ func TestRestoreSelectionAndExpandedDirectories(t *testing.T) {
 	if fresh.selected.Len() != 2 || !fresh.selected.Has("old") || !fresh.selected.Has("new") {
 		t.Fatal("comparison selection lost")
 	}
-	if !fresh.openDirs.Has("src/internal") || fresh.comparison.Old != "old" {
+	if !fresh.openDirs.Has("src/internal") || fresh.Comparison.Old != "old" {
 		t.Fatal("directory/comparison lost")
 	}
 }

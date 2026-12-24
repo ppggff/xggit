@@ -28,12 +28,12 @@ func typedRecentFixture(t *testing.T, a *App, kind string) navVisit {
 	}
 	s := a.current()
 	p := newPage(s.repo, kind, "compare")
-	p.comparison = gitread.Comparison{Old: s.current().commit.Parents[0], New: s.repo.Head}
+	p.Comparison = gitread.Comparison{Old: s.current().commit.Parents[0], New: s.repo.Head}
 	switch kind {
 	case "compare-empty":
-		p.comparison.Old = p.comparison.New
+		p.Comparison.Old = p.Comparison.New
 	case "source":
-		p.comparison.Old = ""
+		p.Comparison.Old = ""
 		p.currentPath = "other.txt"
 		p.mode = 1
 	case "search", "search-none", "search-blank", "search-subset", "search-regexp":
@@ -331,7 +331,7 @@ func TestRecentCompareSearchWorkspaceRestoreDoesNotReplay(t *testing.T) {
 			}
 			b.readRestoredPage(s, q)
 			deadline := time.After(10 * time.Second)
-			for q.historyJob.Busy || q.detailJob.Busy || q.fileJob.Busy || q.searchReading.job.Busy {
+			for q.primaryJob.Busy || q.detailJob.Busy || q.fileJob.Busy || q.searchReading.job.Busy {
 				select {
 				case fn := <-queue:
 					fn()

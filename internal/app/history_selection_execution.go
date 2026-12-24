@@ -56,7 +56,7 @@ func (a *App) historyReadGuard(e *cmdexec.Execution, generation uint64) cmdkerne
 func (a *App) applySelectedCommitState(p *page, c gitread.Commit) {
 	p.retargetDetail(false)
 	a.revealGraphLane(p)
-	p.commit, p.parent, p.mode, p.side, p.scope = c, 0, 0, 0, ""
+	p.commit, p.parent, p.mode, p.Side, p.Scope = c, 0, 0, 0, ""
 	old := p.repo.EmptyTree
 	if len(c.Parents) > 0 {
 		old = c.Parents[0]
@@ -64,7 +64,7 @@ func (a *App) applySelectedCommitState(p *page, c gitread.Commit) {
 	if c.Shallow {
 		old = ""
 	}
-	p.comparison = gitread.Comparison{Old: old, New: c.OID}
+	p.Comparison = gitread.Comparison{Old: old, New: c.OID}
 }
 
 func (a *App) applyHistorySelection(e *cmdexec.Execution, intent *historySelectionIntent) error {
@@ -112,8 +112,8 @@ func (a *App) applyHistorySelection(e *cmdexec.Execution, intent *historySelecti
 		case 2:
 			p.commit = intent.chosen[0]
 			p.mode = 0
-			p.scope = ""
-			p.comparison = gitread.Comparison{Old: intent.chosen[1].OID, New: intent.chosen[0].OID}
+			p.Scope = ""
+			p.Comparison = gitread.Comparison{Old: intent.chosen[1].OID, New: intent.chosen[0].OID}
 			p.comparisonEndpoints = [2]gitread.Commit{intent.chosen[1], intent.chosen[0]}
 		default:
 			p.clearCommitDetailsState("请选择一个或两个提交")
@@ -156,7 +156,7 @@ func (a *App) applyHistorySelection(e *cmdexec.Execution, intent *historySelecti
 }
 
 func historyReadReplacesDetail(p *page) bool {
-	return p.historyJob.Busy && (p.historyState() == nil || p.listTarget() != nil)
+	return p.primaryJob.Busy && (p.historyState() == nil || p.listTarget() != nil)
 }
 
 func displayedDetailPage(p *page) *page {

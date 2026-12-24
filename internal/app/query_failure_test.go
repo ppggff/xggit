@@ -39,7 +39,7 @@ func restoreQueryFixture(t *testing.T, a *App, p *page, wait func(cmdexec.Result
 	}
 	q := newPage(p.repo, p.title, p.kind)
 	applyPageInputs(q, saved)
-	q.primary.begin(primaryTarget{saved: &saved, unverified: true}, q.historyJob.Seq)
+	q.primary.begin(primaryTarget{saved: &saved, unverified: true}, q.primaryJob.Seq)
 	a.current().pages.Replace(a.current().pages.Index(), q)
 	readRun(t, a, wait, "page.refresh", cmdexec.Args{})
 	return q
@@ -125,7 +125,7 @@ func submitRecoveryCodeUI(t *testing.T, a *App, p *page, text string, regex bool
 		t.Fatal(err)
 	}
 	deadline := time.After(10 * time.Second)
-	for p.historyJob.Busy || p.fileJob.Busy || p.searchReading.job.Busy {
+	for p.primaryJob.Busy || p.fileJob.Busy || p.searchReading.job.Busy {
 		select {
 		case fn := <-queue:
 			fn()
@@ -189,16 +189,16 @@ func TestQueryFailureDetachedStateTokenAndUI(t *testing.T) {
 		t.Fatal("draft change absent")
 	}
 	// A history-only task must be cancelable using the stable page command.
-	p.historyJob.Busy = true
-	p.historyJob.Result = "running"
-	generation := p.historyJob.Seq
+	p.primaryJob.Busy = true
+	p.primaryJob.Result = "running"
+	generation := p.primaryJob.Seq
 	commit := p.commit.OID
 	draft := p.draft.Text()
 	themeRun(t, a, "page.cancel", cmdexec.Args{})
-	if p.historyJob.Busy || p.commit.OID != commit {
+	if p.primaryJob.Busy || p.commit.OID != commit {
 		t.Fatal("history query cancellation lost reading state")
 	}
-	a.completeTask(&p.historyJob, generation, func() { p.draft = p.draft.WithText("late result") }, errors.New("late error"), cmdkernel.DiscardCanceledRead)
+	a.completeTask(&p.primaryJob, generation, func() { p.draft = p.draft.WithText("late result") }, errors.New("late error"), cmdkernel.DiscardCanceledRead)
 	if p.draft.Text() != draft || failedQuery(p) == nil || failedQuery(p).Query.Text != "[" {
 		t.Fatal("late query replaced draft or saved failure")
 	}
@@ -213,7 +213,7 @@ func TestQueryFailureLegacyNoFailureAndCommandDraftNoReplay(t *testing.T) {
 	saved := a.snapshotCommandPanel()
 	b, _, q := operationFixture(t)
 	b.restoreCommandPanel(saved)
-	if q.historyJob.Busy || failedQuery(q) != nil || !b.commands.panel.open || len(b.actions.Snapshot()) != 0 {
+	if q.primaryJob.Busy || failedQuery(q) != nil || !b.commands.panel.open || len(b.actions.Snapshot()) != 0 {
 		t.Fatal("restoring command form replayed retry")
 	}
 	tt.Key(0, ui.KeyEscape)
@@ -253,13 +253,13 @@ func TestFailedQueryRetrySucceedsWithoutSubmittingNewDraft(t *testing.T) {
 }
 func TestQueryFailureErrorBoundAndClone(t *testing.T) {
 	p := newPage(&gitread.Repo{}, "", "search")
-	p.historyJob.Seq = 4
-	p.historyJob.Busy = true
-	p.historyJob.Err = strings.Repeat("错误", 2000)
-	p.historyJob.Result = "error"
+	p.primaryJob.Seq = 4
+	p.primaryJob.Busy = true
+	p.primaryJob.Err = strings.Repeat("错误", 2000)
+	p.primaryJob.Result = "error"
 	trackQuery(p, QueryFailure{Kind: "code", Query: gitread.Query{Text: "a", Limit: 17, Tips: []string{"tip"}}})
 	a := &App{}
-	a.completeTask(&p.historyJob, p.historyJob.Seq, nil, errors.New(p.historyJob.Err), cmdkernel.DiscardCanceledRead)
+	a.completeTask(&p.primaryJob, p.primaryJob.Seq, nil, errors.New(p.primaryJob.Err), cmdkernel.DiscardCanceledRead)
 	f := failedQuery(p)
 	if len(f.Error) > 8200 || !utf8.ValidString(f.Error) || f.Query.Limit != 17 {
 		t.Fatal("bounded failure invalid", len(f.Error), f.Query.Limit)
@@ -280,7 +280,7 @@ func TestFailedQueryTerminalStateSurvivesNavigation(t *testing.T) {
 	}
 	readRun(t, a, wait, "history.search", cmdexec.Args{Query: cmdexec.Text("Second"), Kind: "message", Regexp: cmdexec.Bool(false)})
 	readRun(t, a, wait, "history.locate", cmdexec.Args{Target: p.commit.OID})
-	p.historyJob.Stop()
+	p.primaryJob.Stop()
 	if failedQuery(p) != nil || capturePage(p).FailedQuery != nil {
 		t.Fatal("navigation resurrected old failure")
 	}
@@ -313,7 +313,7 @@ func TestFailedSearchCloseUndoAndFreshAppRestore(t *testing.T) {
 	q := s.current()
 	b.readRestoredPage(s, q)
 	deadline := time.After(10 * time.Second)
-	for q.historyJob.Busy || q.fileJob.Busy || q.searchReading.job.Busy {
+	for q.primaryJob.Busy || q.fileJob.Busy || q.searchReading.job.Busy {
 		select {
 		case fn := <-queue:
 			fn()

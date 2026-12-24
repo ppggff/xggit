@@ -331,7 +331,7 @@ func (a *App) projectComparison(n *navigationProjection, s *session, p *page) {
 		a.projectRecentPage(n, s, p)
 		return
 	}
-	if !fixedFileRevision(p.comparison.Old) || !fixedFileRevision(p.comparison.New) {
+	if !fixedFileRevision(p.Comparison.Old) || !fixedFileRevision(p.Comparison.New) {
 		return
 	}
 	q := a.comparisonVisitPage(p)

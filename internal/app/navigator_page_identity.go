@@ -108,7 +108,7 @@ func buildPageTarget(p *page) *navPageTarget {
 		q := canonicalPageQuery(p.query)
 		t.Query = &q
 	case "tag":
-		t.Name, t.Revision = p.draft.Text(), p.sourceRev
+		t.Name, t.Revision = p.tagName, p.sourceRev
 		if p.tag != nil && p.tag.OID != "" {
 			t.Revision = p.tag.OID
 		}
@@ -127,7 +127,7 @@ func buildPageTarget(p *page) *navPageTarget {
 		}
 	case "artifact":
 		t.Artifact = p.artifactKind
-		c := p.comparison
+		c := p.Comparison
 		t.Comparison = &c
 		if t.Artifact == "mail-patch" {
 			t.Revision = p.commit.OID
@@ -141,9 +141,9 @@ func buildPageTarget(p *page) *navPageTarget {
 			return nil
 		}
 	case "compare":
-		return p.navigationTarget().navigation()
+		return targetNavigation(p.navigationTarget())
 	case "working":
-		t.Scope = p.scope
+		t.Scope = p.Scope
 	case "search":
 		t.Revision = p.sourceRev
 		if p.searchReading.index != nil {

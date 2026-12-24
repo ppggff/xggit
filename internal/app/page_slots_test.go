@@ -100,7 +100,7 @@ func waitingHistoryCopy(t *testing.T, a *App, source *page, q chan func()) *page
 
 func settlePage(t *testing.T, q chan func(), p *page) {
 	t.Helper()
-	for p.historyJob.Busy || p.detailJob.Busy || p.fileJob.Busy || p.statsJob.Busy {
+	for p.primaryJob.Busy || p.detailJob.Busy || p.fileJob.Busy || p.statsJob.Busy {
 		fileSelectionApply(t, q)
 	}
 }
@@ -114,16 +114,16 @@ func reachRestoreStage(t *testing.T, a *App, q chan func(), p *page, stage strin
 		switch {
 		case p.detailJob.Busy:
 			at = "detail"
-		case p.listTarget() != nil && p.historyJob.Busy:
+		case p.listTarget() != nil && p.primaryJob.Busy:
 			at = "list"
-		case p.restoring() && p.historyJob.Busy:
+		case p.restoring() && p.primaryJob.Busy:
 			at = "identity"
 		}
 		if at == stage {
 			return
 		}
 		if at == "" {
-			t.Fatal("restore ended before", stage, p.historyJob.Err, p.detailJob.Err)
+			t.Fatal("restore ended before", stage, p.primaryJob.Err, p.detailJob.Err)
 		}
 		fileSelectionApply(t, q)
 	}
@@ -141,12 +141,12 @@ func TestHistoryStoppedRestoreKeepsSavedPageAndRetries(t *testing.T) {
 			if r := a.ExecuteUICommand(a.pageCommandRequest("page.cancel", `{}`)); r.Status != "completed" {
 				t.Fatal(r.Status, r.Error)
 			}
-			if p.historyJob.Busy || p.detailJob.Busy || p.primary.phase() == readwait.Reading || p.detail.phase() == readwait.Reading {
+			if p.primaryJob.Busy || p.detailJob.Busy || p.primary.phase() == readwait.Reading || p.detail.phase() == readwait.Reading {
 				t.Fatal("canceled read still runs", p.primary.phase(), p.detail.phase())
 			}
-			history, detail := p.historyJob.Seq, p.detailJob.Seq
+			history, detail := p.primaryJob.Seq, p.detailJob.Seq
 			a.maintainPageRestores()
-			if p.historyJob.Seq != history || p.detailJob.Seq != detail || p.restoreParked() {
+			if p.primaryJob.Seq != history || p.detailJob.Seq != detail || p.restoreParked() {
 				t.Fatal("canceled restore started again")
 			}
 			if stage != "detail" {
@@ -262,15 +262,15 @@ func TestExternalChangeLeavesAnUnfinishedListAlone(t *testing.T) {
 	a, source, q := listedHistory(t)
 	p := waitingHistoryCopy(t, a, source, q)
 	reachRestoreStage(t, a, q, p, "list")
-	p.historyJob.Stop()
+	p.primaryJob.Stop()
 	saved := p.listTarget()
 	if saved == nil || p.primary.phase() != readwait.Stopped {
 		t.Fatal("list target lost", p.primary.phase())
 	}
 	p.externalDirty = true
-	seq := p.historyJob.Seq
+	seq := p.primaryJob.Seq
 	a.maintainExternalReads()
-	if p.historyJob.Seq != seq || p.listTarget() != saved {
+	if p.primaryJob.Seq != seq || p.listTarget() != saved {
 		t.Fatal("external change read over a saved list")
 	}
 	r := runOnPage(t, a, q, p, "page.refresh", `{}`)
@@ -283,13 +283,13 @@ func TestPrimaryReadThatDidNotStartKeepsWaiting(t *testing.T) {
 	p := newPage(&gitread.Repo{}, "history", "history")
 	saved := &savedPage{Kind: "history", Path: "/repo", CurrentPath: "file.go"}
 	p.awaitRestore(saved)
-	p.historyJob.Seq++
+	p.primaryJob.Seq++
 	p.beginPrimary(p.primary.next, nil) // The job ended before it could run.
 	if p.primary.phase() != readwait.Stopped || p.restoreSnapshot() != saved || p.restoreLocation() != "/repo" {
 		t.Fatal("saved page lost", p.primary.phase())
 	}
 	p.primary.clear()
-	p.historyJob.Seq++
+	p.primaryJob.Seq++
 	p.beginPrimary(primaryTarget{}, nil)
 	if p.primary.phase() != readwait.Idle || p.restoreUnfinished() {
 		t.Fatal("an ordinary read left a target behind", p.primary.phase())
@@ -314,7 +314,7 @@ func TestRestoreReadEndsWithItsTarget(t *testing.T) {
 			reachRestoreStage(t, a, q, p, stage)
 			next := p.primary.next
 			p.primary.park(next)
-			finishRead(t, q, &p.historyJob)
+			finishRead(t, q, &p.primaryJob)
 			if p.primary.next != next || p.primary.phase() != readwait.Parked || p.primaryReady || len(p.commits) != 0 {
 				t.Fatal("read published for a target it no longer owns", p.primary.phase(), len(p.commits))
 			}
@@ -337,7 +337,7 @@ func TestRefusedResultsEndTheirSlots(t *testing.T) {
 				}
 				return
 			}
-			finishRead(t, q, &p.historyJob)
+			finishRead(t, q, &p.primaryJob)
 			if p.primary.phase() != readwait.Stopped || p.primary.next.saved == nil {
 				t.Fatal("refused restore still reads", p.primary.phase())
 			}
@@ -356,7 +356,7 @@ func TestReadThatIsNotAdmittedLeavesTheRunningOne(t *testing.T) {
 		t.Fatal("refused restore took over", err, p.primary.phase())
 	}
 	reachRestoreStage(t, a, q, p, "list")
-	saved, read := p.listTarget(), p.historyJob.Seq
+	saved, read := p.listTarget(), p.primaryJob.Seq
 	list := &historyReadPlan{owner: s, page: p, repo: p.repo, guard: a.historyOwnerGuard(s, p), execution: &cmdexec.Execution{}, resources: a.snapshotReadResources(p.repo.Location())}
 	a.beginHistoryRead(list, nil)
 	if list.generation != 0 || p.listTarget() != saved || !p.primary.reading(read) {
@@ -383,8 +383,8 @@ func TestVersionSideReadLeavesTheDetailTarget(t *testing.T) {
 	a, p, q := listedHistory(t)
 	p.reopenFile("other.txt")
 	r := runOnPage(t, a, q, p, "file.side", `{"side":"old"}`)
-	if r.Status != "completed" || p.side != 1 || p.detail.next.side != nil || p.detail.next.path != "other.txt" {
-		t.Fatal("version side changed the detail target", r.Status, r.Error, p.side, p.detail.next)
+	if r.Status != "completed" || p.Side != 1 || p.detail.next.side != nil || p.detail.next.path != "other.txt" {
+		t.Fatal("version side changed the detail target", r.Status, r.Error, p.Side, p.detail.next)
 	}
 }
 
@@ -397,14 +397,14 @@ func TestReplacedDetailTargetWithdrawsAVersionSide(t *testing.T) {
 	}
 	p.retargetDetail(false)
 	finishRead(t, q, &p.fileJob)
-	if p.side != 0 || string(p.raw) != raw || readingValue(p).PendingSide != "" {
-		t.Fatal("withdrawn version was installed", p.side, p.detail.next)
+	if p.Side != 0 || string(p.raw) != raw || readingValue(p).PendingSide != "" {
+		t.Fatal("withdrawn version was installed", p.Side, p.detail.next)
 	}
 }
 
 func TestShallowBoundaryKeepsTheFileToReopen(t *testing.T) {
 	a, p, _ := listedHistory(t)
-	p.commit.Shallow, p.comparison.Old = true, ""
+	p.commit.Shallow, p.Comparison.Old = true, ""
 	saved := &savedPage{CurrentPath: "other.txt"}
 	p.reopenAt(saved)
 	plan, err := a.prepareDetailRead(p, nil)
@@ -426,7 +426,7 @@ func TestSelectingAPairWithdrawsARequestedMode(t *testing.T) {
 		t.Fatal(r.Status, r.Error)
 	}
 	r := runOnPage(t, a, q, p, "history.select", `{"mode":"replace","commits":["`+p.commits[0].OID+`","`+p.commits[1].OID+`"]}`)
-	if r.Status != "completed" || p.mode != 0 || p.detail.next.mode != nil || p.comparison.Old != p.commits[1].OID {
+	if r.Status != "completed" || p.mode != 0 || p.detail.next.mode != nil || p.Comparison.Old != p.commits[1].OID {
 		t.Fatal("mode asked for the old selection was applied", r.Status, r.Error, p.mode)
 	}
 }
@@ -452,7 +452,7 @@ func TestReturningToAWorktreeRetriesItsStoppedRestore(t *testing.T) {
 	cold := newPage(home.repo, saved.Title, "history")
 	saved.PageID = cold.id
 	cold.awaitRestore(&saved)
-	cold.historyJob.Seq++
+	cold.primaryJob.Seq++
 	cold.beginPrimary(cold.primary.next, nil) // Ends at once, as a failed read does.
 	s.workPages[path] = cold
 	if cold.restoreParked() || !cold.restorePending() {
@@ -471,7 +471,7 @@ func TestUndoWaitsForAStoppedRestore(t *testing.T) {
 	saved := capturePage(p)
 	p.awaitRestore(&saved)
 	a.maintainPageRestores()
-	p.historyJob.Stop()
+	p.primaryJob.Stop()
 	if _, reason := a.undoReady(a.current(), false); reason == "" {
 		t.Fatal("undo would read over the saved page")
 	}
@@ -507,10 +507,10 @@ func TestStoppedSearchRestoreIsKeptUntilASearchSucceeds(t *testing.T) {
 				p := waitingCopy(t, a, saved)
 				reachRestoreStage(t, a, q, p, "list")
 				stop(a, p)
-				finishRead(t, q, &p.historyJob)
+				finishRead(t, q, &p.primaryJob)
 				a.maintainPageRestores()
-				if p.historyJob.Busy || p.primary.phase() != readwait.Stopped || p.listTarget() == nil || pageSnapshot(p).AppliedSearch != "e" {
-					t.Fatal("stopped search lost its target or restarted", p.primary.phase(), p.historyJob.Busy)
+				if p.primaryJob.Busy || p.primary.phase() != readwait.Stopped || p.listTarget() == nil || pageSnapshot(p).AppliedSearch != "e" {
+					t.Fatal("stopped search lost its target or restarted", p.primary.phase(), p.primaryJob.Busy)
 				}
 				if next == "refresh" {
 					if r := runOnPage(t, a, q, p, "page.refresh", `{}`); r.Status != "completed" || len(p.matches) != len(source.matches) || p.listTarget() != nil {
@@ -545,7 +545,7 @@ func TestSearchReadEndsWithItsTarget(t *testing.T) {
 		t.Fatal("refused search took over", plan.generation, p.primary.phase())
 	}
 	p.primary.park(p.primary.next)
-	finishRead(t, q, &p.historyJob)
+	finishRead(t, q, &p.primaryJob)
 	if len(p.matches) != 0 || p.primary.phase() != readwait.Parked {
 		t.Fatal("search published for a target it no longer owns", len(p.matches), p.primary.phase())
 	}
@@ -553,12 +553,12 @@ func TestSearchReadEndsWithItsTarget(t *testing.T) {
 
 func comparisonSnapshot(t *testing.T, a *App, p *page, q chan func()) savedPage {
 	t.Helper()
-	comparison := p.comparison
+	comparison := p.Comparison
 	if comparison.Old == "" {
 		t.Fatal("fixture commit has no parent")
 	}
 	c := newPage(p.repo, "compare", "compare")
-	c.comparison = comparison
+	c.Comparison = comparison
 	a.current().pages.Append(c)
 	a.current().pages.Select(c)
 	runOnPage(t, a, q, c, "page.refresh", `{}`)
@@ -628,9 +628,9 @@ func TestCanceledWorktreeFileRestoreCanBeRefreshed(t *testing.T) {
 	saved.Mode, saved.CurrentPath, saved.Comparison = 1, "README.md", gitread.Comparison{New: "WORKTREE"}
 	p := waitingCopy(t, a, saved)
 	a.maintainPageRestores()
-	finishRead(t, q, &p.historyJob)
+	finishRead(t, q, &p.primaryJob)
 	if !p.fileJob.Busy {
-		t.Fatal("file is not being read", p.historyJob.Err)
+		t.Fatal("file is not being read", p.primaryJob.Err)
 	}
 	cancelPageRead(p)
 	if r := runOnPage(t, a, q, p, "page.refresh", `{}`); r.Status != "completed" || p.currentPath != "README.md" || !p.hasSource() {

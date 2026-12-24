@@ -55,7 +55,7 @@ func TestProgressiveBranchHistoryRetainsLiveSelectionAndReading(t *testing.T) {
 	s := a.current()
 	p := s.current()
 	if len(p.commits) != 2100 {
-		t.Fatalf("open %d %s", len(p.commits), p.historyJob.Result)
+		t.Fatalf("open %d %s", len(p.commits), p.primaryJob.Result)
 	}
 	queue := make(chan func(), 60)
 	a.uiPost = func(fn func()) { queue <- fn }
@@ -65,7 +65,7 @@ func TestProgressiveBranchHistoryRetainsLiveSelectionAndReading(t *testing.T) {
 		case fn := <-queue:
 			fn()
 		case <-time.After(8 * time.Second):
-			t.Fatal("timeout awaiting history", len(p.commits), p.historyJob.Result)
+			t.Fatal("timeout awaiting history", len(p.commits), p.primaryJob.Result)
 		}
 	}
 	scope := func(name string) cmdexec.Result {
@@ -85,7 +85,7 @@ func TestProgressiveBranchHistoryRetainsLiveSelectionAndReading(t *testing.T) {
 		t.Fatal("initial summary read missing from trace")
 	}
 	initial := scope("topic-001")
-	for p.historyJob.Busy || p.detailJob.Busy {
+	for p.primaryJob.Busy || p.detailJob.Busy {
 		next()
 	}
 	if len(p.commits) != 2090 {
@@ -97,8 +97,8 @@ func TestProgressiveBranchHistoryRetainsLiveSelectionAndReading(t *testing.T) {
 	}
 	r := scope("topic-000")
 	next()
-	if len(p.commits) != 200 || p.historyIndex.Len() != 2090 || !p.historyJob.Busy {
-		t.Fatalf("first window %d %s %s", len(p.commits), p.historyJob.Result, r.Status)
+	if len(p.commits) != 200 || p.historyIndex.Len() != 2090 || !p.primaryJob.Busy {
+		t.Fatalf("first window %d %s %s", len(p.commits), p.primaryJob.Result, r.Status)
 	}
 	cursor := p.commits[37].OID
 	anchor := p.commits[49].OID
@@ -110,7 +110,7 @@ func TestProgressiveBranchHistoryRetainsLiveSelectionAndReading(t *testing.T) {
 	pos.Row = 49
 	pos.Offset = 4
 	p.restoreHistoryPosition(pos)
-	for p.historyJob.Busy || p.detailJob.Busy {
+	for p.primaryJob.Busy || p.detailJob.Busy {
 		next()
 	}
 	if view := p.historyViewportPosition(); view.Offset != 4 || p.graph.Rows[view.Row].Commit.OID != anchor {
@@ -118,7 +118,7 @@ func TestProgressiveBranchHistoryRetainsLiveSelectionAndReading(t *testing.T) {
 	}
 	if len(p.commits) != 2090 || p.commit.OID != cursor || !p.selected.Has(cursor) {
 		status, _ := a.UICommandResult(r.RequestID)
-		t.Fatalf("filled %d history=%s selected=%t error=%v tasks=%+v", len(p.commits), p.historyJob.Result, p.commit.OID == cursor, status.Error, status.Tasks)
+		t.Fatalf("filled %d history=%s selected=%t error=%v tasks=%+v", len(p.commits), p.primaryJob.Result, p.commit.OID == cursor, status.Error, status.Tasks)
 	}
 	// Queue a replacement before allowing the old full read to publish.
 	first := scope("main")
@@ -127,7 +127,7 @@ func TestProgressiveBranchHistoryRetainsLiveSelectionAndReading(t *testing.T) {
 		t.Fatalf("missing provisional rows: %d", len(p.commits))
 	}
 	newest := scope("topic-002")
-	for p.historyJob.Busy || p.detailJob.Busy {
+	for p.primaryJob.Busy || p.detailJob.Busy {
 		next()
 	}
 	result, _ := a.UICommandResult(newest.RequestID)
@@ -152,7 +152,7 @@ func TestProgressiveBranchHistoryRetainsLiveSelectionAndReading(t *testing.T) {
 	if p.historyStart == 0 || len(p.commits) != 200 || p.commit.OID != deep {
 		t.Fatal("deep cursor not installed in first window", p.historyStart, p.row)
 	}
-	for p.historyJob.Busy || p.detailJob.Busy {
+	for p.primaryJob.Busy || p.detailJob.Busy {
 		next()
 	}
 	if done, _ := a.UICommandResult(deepScope.RequestID); done.Status != "completed" || p.historyStart != 0 || p.commit.OID != deep || len(s.undo.past) != priorUndo+1 {
@@ -162,7 +162,7 @@ func TestProgressiveBranchHistoryRetainsLiveSelectionAndReading(t *testing.T) {
 		t.Fatalf("expected only ten missing IDs on stdin, got %d bytes", extra)
 	}
 	undo := a.ExecuteUICommand(a.pageExportRequest("history.undo", cmdexec.Args{}))
-	for p.historyJob.Busy || p.detailJob.Busy {
+	for p.primaryJob.Busy || p.detailJob.Busy {
 		next()
 	}
 	if done, _ := a.UICommandResult(undo.RequestID); done.Status != "completed" || !p.appliedFilter.Included["refs/heads/topic-002"] {

@@ -34,7 +34,7 @@ func (a *App) shortcutSearchRows(p *page) string {
 	if len(p.matches) > 0 {
 		first = fmt.Sprintf("%p", &p.matches[0])
 	}
-	return cmdkernel.Key([]any{p.commandInstance, p.historyJob.Seq, p.sourceRev, first, len(p.matches), p.searchReading.text, p.searchReading.regexp})
+	return cmdkernel.Key([]any{p.commandInstance, p.primaryJob.Seq, p.sourceRev, first, len(p.matches), p.searchReading.text, p.searchReading.regexp})
 }
 func (a *App) projectShortcuts() shortcutFrame {
 	f := shortcutFrame{run: a.commandRun(), owner: a.current(), bindings: map[string]shortcutBinding{}}

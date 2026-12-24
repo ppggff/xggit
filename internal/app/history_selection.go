@@ -80,8 +80,8 @@ func historyProjection(p *page) *historyProjectionState {
 		first = &p.graph.Rows[0]
 	}
 	rowsChanged := r.index == nil || r.rows != first || r.count != len(p.graph.Rows)
-	if rowsChanged || r.historyGeneration != p.historyJob.Seq {
-		r.historyGeneration = p.historyJob.Seq
+	if rowsChanged || r.historyGeneration != p.primaryJob.Seq {
+		r.historyGeneration = p.primaryJob.Seq
 		r.projection++
 	}
 	if rowsChanged {
@@ -386,5 +386,5 @@ func selectedCommitMatches(p *page, c gitread.Commit) bool {
 	if c.Shallow {
 		old = ""
 	}
-	return p.selected.Len() == 1 && p.selected.Has(c.OID) && p.commit.OID == c.OID && p.comparison.New == c.OID && p.comparison.Old == old && p.scope == "" && p.detailJob.Err == "" && p.fileJob.Err == ""
+	return p.selected.Len() == 1 && p.selected.Has(c.OID) && p.commit.OID == c.OID && p.Comparison.New == c.OID && p.Comparison.Old == old && p.Scope == "" && p.detailJob.Err == "" && p.fileJob.Err == ""
 }

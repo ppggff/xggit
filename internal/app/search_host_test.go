@@ -225,7 +225,7 @@ func TestSearchSnapshotRepeatedPendingRestoreKeepsDraftAnchorAndAppliedQuery(t *
 		q := fileSelectionQueue(b)
 		dest.awaitRestore(&saved)
 		b.readRestoredPage(owner, dest)
-		for dest.listTarget() == nil && dest.historyJob.Busy {
+		for dest.listTarget() == nil && dest.primaryJob.Busy {
 			fileSelectionApply(t, q)
 		}
 		if dest.listTarget() == nil {
@@ -239,7 +239,7 @@ func TestSearchSnapshotRepeatedPendingRestoreKeepsDraftAnchorAndAppliedQuery(t *
 			t.Fatal("pending restart lost accepted state", pending, b.error)
 		}
 		saved = pending
-		for dest.historyJob.Busy || dest.searchReading.job.Busy {
+		for dest.primaryJob.Busy || dest.searchReading.job.Busy {
 			fileSelectionApply(t, q)
 		}
 		ui.NewTester(func(c *ui.Context) { b.matchesView(c, owner, dest) }, 850, 330).Frame()
@@ -256,7 +256,7 @@ func TestSearchReadQueuedLateCompletionCannotReplaceCanceledClosedOrRevisedPage(
 			q := fileSelectionQueue(a)
 			original := append([]gitread.Match(nil), p.matches...)
 			started := a.ExecuteUICommand(a.pageCommandRequest("page.refresh", "{}"))
-			for !p.historyJob.Busy {
+			for !p.primaryJob.Busy {
 				fileSelectionApply(t, q)
 			}
 			var callback func()
@@ -267,7 +267,7 @@ func TestSearchReadQueuedLateCompletionCannotReplaceCanceledClosedOrRevisedPage(
 			}
 			switch change {
 			case "cancel":
-				a.cancelTaskFromUI(a.jobCancelRequest(&p.historyJob))
+				a.cancelTaskFromUI(a.jobCancelRequest(&p.primaryJob))
 			case "close":
 				themeRun(t, a, "page.close", cmdexec.Args{Page: p.id})
 			case "replace":
@@ -293,7 +293,7 @@ func TestSearchSnapshotMissingSelectedTargetDoesNotReuseOtherFileContextPose(t *
 	q := fileSelectionQueue(b)
 	next.awaitRestore(&saved)
 	b.readRestoredPage(s, next)
-	for next.historyJob.Busy || next.searchReading.job.Busy {
+	for next.primaryJob.Busy || next.searchReading.job.Busy {
 		fileSelectionApply(t, q)
 	}
 	if next.matchRow != 0 || next.searchContextX != 0 || next.searchContextY != 0 || len(b.commands.order) != 0 {
@@ -329,7 +329,7 @@ func TestSearchBindingPreparationFailureSettlesOriginalTask(t *testing.T) {
 			if got.Status != "failed" || len(got.Tasks) == 0 || got.Tasks[len(got.Tasks)-1].Status != "error" {
 				t.Fatal("preparation error silently succeeded", got.Status, got.Error, got.Tasks)
 			}
-			if kind == "grep" && p.historyJob.Err == "" || kind == "context" && p.searchReading.job.Err == "" {
+			if kind == "grep" && p.primaryJob.Err == "" || kind == "context" && p.searchReading.job.Err == "" {
 				t.Fatal("missing failure state")
 			}
 			if len(presentationFacts(got, "page.body.ready")) != 0 {
@@ -350,15 +350,15 @@ func TestSearchFailedSnapshotRefreshRetriesAppliedQueryWithoutSubmittingDraft(t 
 	q := fileSelectionQueue(b)
 	dest.awaitRestore(&saved)
 	b.readRestoredPage(s, dest)
-	for dest.listTarget() == nil && dest.historyJob.Busy {
+	for dest.listTarget() == nil && dest.primaryJob.Busy {
 		fileSelectionApply(t, q)
 	}
 	if dest.listTarget() == nil {
 		t.Fatal("missing pending snapshot", b.error)
 	}
 	// Retire the original worker; the installed snapshot remains retry data.
-	dest.historyJob.Stop()
-	dest.historyJob.Err = "transient grep failure"
+	dest.primaryJob.Stop()
+	dest.primaryJob.Err = "transient grep failure"
 	roots := len(b.commands.order)
 	got := waitReadLifecycle(t, b, q, b.ExecuteUICommand(b.pageCommandRequest("page.refresh", "{}")))
 	if got.Status != "completed" || len(dest.matches) != len(p.matches) || dest.searchReading.text != p.searchReading.text || dest.draft.Text() != "unsubmitted [ draft" || dest.listTarget() != nil || len(b.commands.order) != roots+1 || len(presentationFacts(got, "page.body.ready")) != 2 || len(b.prefs.Searches) != 0 {
@@ -431,7 +431,7 @@ func TestSearchNativeRefreshPreservesLaterViewportAndFailedDraft(t *testing.T) {
 	tt.Frame()
 	first := p.searchViewport()
 	pending := a.ExecuteUICommand(a.pageCommandRequest("page.refresh", "{}"))
-	for !p.historyJob.Busy {
+	for !p.primaryJob.Busy {
 		fileSelectionApply(t, q)
 	}
 	tt.Frame()
@@ -474,7 +474,7 @@ func TestSearchLoadedEmptyResultHasReadyFactsAndDirectSnapshot(t *testing.T) {
 	q := fileSelectionQueue(b)
 	dest.awaitRestore(&saved)
 	b.readRestoredPage(s, dest)
-	for dest.historyJob.Busy {
+	for dest.primaryJob.Busy {
 		fileSelectionApply(t, q)
 	}
 	if !primaryPageReady(dest) || len(b.commands.order) != 0 || dest.searchReading.text != "absent-needle" || dest.searchDelivery.Version != 0 {
@@ -488,7 +488,7 @@ func TestCatalogReloadConcreteBodiesKeepTaskAuthorityAndActualPageTarget(t *test
 		t.Run(kind, func(t *testing.T) {
 			a, source, wait := readingFixture(t)
 			if kind == "blame" {
-				readRun(t, a, wait, "file.blame", cmdexec.Args{Path: "README.md", Revision: source.comparison.New})
+				readRun(t, a, wait, "file.blame", cmdexec.Args{Path: "README.md", Revision: source.Comparison.New})
 			} else {
 				readRun(t, a, wait, "code.search", cmdexec.Args{Query: cmdexec.Text("hello")})
 				readRun(t, a, wait, "search.open", cmdexec.Args{Path: "README.md", Line: "3"})

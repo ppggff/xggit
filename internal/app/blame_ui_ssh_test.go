@@ -77,7 +77,7 @@ func TestBlameUIRealSSHRefreshFailureCancelLateReleaseAndSnapshot(t *testing.T) 
 	}
 	f.remote(t, "rm -f "+owned+"/ready\nprintf slow > "+owned+"/mode")
 	pending := a.ExecuteUICommand(a.pageExportRequest("page.refresh", cmdexec.Args{}))
-	for !p.historyJob.Busy {
+	for !p.primaryJob.Busy {
 		fileSelectionApply(t, q)
 	}
 	deadline := time.Now().Add(12 * time.Second)
@@ -95,7 +95,7 @@ func TestBlameUIRealSSHRefreshFailureCancelLateReleaseAndSnapshot(t *testing.T) 
 	clickShellProgressCancel(t, a, "history")
 	canceled := waitReadLifecycle(t, a, q, pending)
 	tt.Frame()
-	if canceled.Status != "canceled" || len(presentationFacts(canceled, "page.body.ready")) != 0 || p.historyJob.Busy || len(p.blame.Lines()) != 180 || p.blameViewport() != wanted {
+	if canceled.Status != "canceled" || len(presentationFacts(canceled, "page.body.ready")) != 0 || p.primaryJob.Busy || len(p.blame.Lines()) != 180 || p.blameViewport() != wanted {
 		t.Fatal("cancel accepted late Blame", canceled.Status, canceled.Error, a.error)
 	}
 	for _, pid := range pids {
@@ -113,11 +113,11 @@ func TestBlameUIRealSSHRefreshFailureCancelLateReleaseAndSnapshot(t *testing.T) 
 	s.pages.Append(dest)
 	roots := len(a.commands.order)
 	a.readRestoredPage(s, dest)
-	for dest.historyJob.Busy {
+	for dest.primaryJob.Busy {
 		fileSelectionApply(t, q)
 	}
-	if len(dest.blame.Lines()) != 180 || dest.blameViewport() != wanted || len(a.commands.order) != roots || dest.historyJob.Command != nil || dest.blame.Delivery().Version != 0 {
-		t.Fatal("snapshot replayed or lost remote state", dest.historyJob.Err, a.error)
+	if len(dest.blame.Lines()) != 180 || dest.blameViewport() != wanted || len(a.commands.order) != roots || dest.primaryJob.Command != nil || dest.blame.Delivery().Version != 0 {
+		t.Fatal("snapshot replayed or lost remote state", dest.primaryJob.Err, a.error)
 	}
 	t.Log("headless SDK Blame + owned real OpenSSH/native Git: actual refresh failure/ready receipts, original Binding, scroll preservation, frozen task cancel/late rejection/PID release, direct snapshot without command replay; original shared fixture Git fingerprint retained")
 }

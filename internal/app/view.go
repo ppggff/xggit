@@ -185,7 +185,7 @@ func historyScope(s *session, locale ...string) (string, string) {
 		case p.kind == "todo":
 			label = t("Todo · 不按历史范围筛选")
 		case p.kind == "working":
-			label = t("未提交") + " · " + t(worktreeCommentScopeLabel(p.scope))
+			label = t("未提交") + " · " + t(worktreeCommentScopeLabel(p.Scope))
 		case p.kind == "search":
 			label = t("代码搜索结果")
 		case p.kind == "blame":
@@ -207,7 +207,7 @@ func historyScope(s *session, locale ...string) (string, string) {
 			target = p.query.Tips[0]
 		}
 		if target == "" {
-			target = p.comparison.New
+			target = p.Comparison.New
 		}
 		return label, strings.Join([]string{p.repo.Path, target, p.query.Path, t("此页使用固定目标，不改变历史分支范围")}, "\n")
 	}
@@ -236,10 +236,10 @@ func historyScope(s *session, locale ...string) (string, string) {
 }
 
 func comparisonIdentity(p *page) string {
-	if p.comparison.Old == "" {
-		return p.comparison.New
+	if p.Comparison.Old == "" {
+		return p.Comparison.New
 	}
-	return p.comparison.Old + " → " + p.comparison.New
+	return p.Comparison.Old + " → " + p.Comparison.New
 }
 
 func jobErrorFor(c *ui.Context, j *cmdexec.Slot) string {

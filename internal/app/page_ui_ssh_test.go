@@ -79,7 +79,7 @@ func TestTagUIRealSSHReadFailureCancelPoseAndIndependentSnapshot(t *testing.T) {
 
 	f.remote(t, "rm -f "+owned+"/ready\nprintf slow > "+owned+"/mode")
 	pending := a.ExecuteUICommand(a.pageExportRequest("page.refresh", cmdexec.Args{}))
-	for !p.historyJob.Busy {
+	for !p.primaryJob.Busy {
 		fileSelectionApply(t, q)
 	}
 	deadline := time.Now().Add(12 * time.Second)
@@ -120,11 +120,11 @@ func TestTagUIRealSSHReadFailureCancelPoseAndIndependentSnapshot(t *testing.T) {
 	s.pages.Append(dest)
 	roots := len(a.commands.order)
 	a.readRestoredPage(s, dest)
-	for dest.historyJob.Busy {
+	for dest.primaryJob.Busy {
 		fileSelectionApply(t, q)
 	}
-	if !tagPayloadReady(dest) || dest.tag.OID != p.tag.OID || dest.tagReadingValue().Y != wanted || len(a.commands.order) != roots || dest.historyJob.Command != nil || s.current() != p {
-		t.Fatal("independent SSH snapshot replayed/steered/lost pose", dest.historyJob.Err, a.error, dest.tagReadingValue())
+	if !tagPayloadReady(dest) || dest.tag.OID != p.tag.OID || dest.tagReadingValue().Y != wanted || len(a.commands.order) != roots || dest.primaryJob.Command != nil || s.current() != p {
+		t.Fatal("independent SSH snapshot replayed/steered/lost pose", dest.primaryJob.Err, a.error, dest.tagReadingValue())
 	}
 	t.Log("owned actual SSH/native Git + SDK: failed/readied Tag facts, targeted task.cancel, original Binding, actual object clipboard, native scroll preserved, late cancel/PID release, independent fixed-object snapshot with zero user roots/foreground steering; original shared remote Git fingerprint retained")
 }

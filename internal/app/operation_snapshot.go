@@ -90,7 +90,7 @@ func (a *App) operationState(s *session, target ...*page) []byte {
 				state.AppliedQuery.Tips = nil
 				state.Complete = false
 			}
-			v := savedPage{PageID: p.id, Title: p.title, Kind: p.kind, Path: p.repo.Location(), Query: state.AppliedQuery, Commit: p.commit.OID, Comparison: p.comparison, CurrentPath: p.currentPath, SourceRev: p.sourceRev, Scope: p.scope, Mode: p.mode, Preview: p.preview, Side: p.side, Parent: p.parent, OnlyFile: p.onlyFile, FullContext: p.fullContext, SearchText: p.draft.Text(), SearchKind: p.draft.Kind(), SearchRegexp: p.draft.Regexp(), ArtifactKind: p.artifactKind}
+			v := savedPage{PageID: p.id, Title: p.title, Kind: p.kind, Path: p.repo.Location(), Query: state.AppliedQuery, Commit: p.commit.OID, Comparison: p.Comparison, CurrentPath: p.currentPath, SourceRev: p.sourceRev, Scope: p.Scope, Mode: p.mode, Preview: p.preview, Side: p.Side, Parent: p.parent, OnlyFile: p.onlyFile, FullContext: p.fullContext, SearchText: p.draft.Text(), SearchKind: p.draft.Kind(), SearchRegexp: p.draft.Regexp(), ArtifactKind: p.artifactKind}
 			v.Query.Text, v.Query.Kind, v.Query.Regexp = shownHistorySearch(p)
 			for _, field := range []*string{&state.AppliedQuery.Text, &v.Query.Text, &v.SearchText} {
 				if len(*field) > 4096 {
@@ -183,7 +183,7 @@ func (a *App) retirePage(s *session, p *page) {
 	p.metadataJob.Stop()
 	p.stopHistoryWorkers()
 	p.referenceJob.Stop()
-	p.historyJob.Stop()
+	p.primaryJob.Stop()
 	p.searchReading.job.Stop()
 	p.detailJob.Stop()
 	p.statsJob.Stop()

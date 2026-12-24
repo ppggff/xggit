@@ -70,11 +70,11 @@ func TestRemoteSummaryRefreshAfterReplacement(t *testing.T) {
 			t.Fatal("stale selection", p.commit)
 		}
 		if len(parents) == 0 {
-			if p.comparison.Old != p.repo.EmptyTree || len(p.files) != 1 || p.files[0].Path != "notes.txt" || p.files[0].Status != "A" {
-				t.Fatalf("expected a root diff, got %+v %+v", p.comparison, p.files)
+			if p.Comparison.Old != p.repo.EmptyTree || len(p.files) != 1 || p.files[0].Path != "notes.txt" || p.files[0].Status != "A" {
+				t.Fatalf("expected a root diff, got %+v %+v", p.Comparison, p.files)
 			}
-		} else if p.comparison.Old != parent || len(p.files) != 0 {
-			t.Fatal("expected original empty diff", p.comparison, p.files)
+		} else if p.Comparison.Old != parent || len(p.files) != 0 {
+			t.Fatal("expected original empty diff", p.Comparison, p.files)
 		}
 	}
 	run("clipboard.copy", cmdexec.Args{Kind: "message", Target: id})
@@ -89,15 +89,15 @@ func TestRemoteSummaryRefreshAfterReplacement(t *testing.T) {
 	// A user comparison remains pinned to its explicit endpoints even if
 	// the selected commit is replaced by a root with a different parent list.
 	run("history.select", cmdexec.Args{Mode: "replace", Commits: []string{tip, id}})
-	before := p.comparison
+	before := p.Comparison
 	if !p.explicitCommitComparison() {
 		t.Fatal("missing two-commit comparison")
 	}
 	git("branch", "keep-middle", id)
 	git("replace", tip, git("commit-tree", tip+"^{tree}", "-m", "New tip"))
 	run("page.refresh", cmdexec.Args{})
-	if p.comparison != before || p.selected.Len() != 2 || p.commit.Subject() != "New tip" {
-		t.Fatal("refresh replaced comparison endpoints", before, p.comparison, p.commit)
+	if p.Comparison != before || p.selected.Len() != 2 || p.commit.Subject() != "New tip" {
+		t.Fatal("refresh replaced comparison endpoints", before, p.Comparison, p.commit)
 	}
 }
 
@@ -405,7 +405,7 @@ func TestRemoteSummaryWindowAndFullActions(t *testing.T) {
 
 func TestCLIUIReportsSummaryProgress(t *testing.T) {
 	a, p, _, req, _ := cliUIFixture(t)
-	p.historyJob.Result = "timeout"
+	p.primaryJob.Result = "timeout"
 	p.more = true
 	p.metadataJob.Busy, p.treeJob.Busy, p.statsJob.Busy = true, true, true
 	view := cliUIViewFor(t, a, req)

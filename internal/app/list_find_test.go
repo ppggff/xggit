@@ -25,7 +25,7 @@ func TestHistoryListFindRevealsCompleteMatchesAndRestoresWithoutMoving(t *testin
 	readRun(t, a, wait, "history.search", cmdexec.Args{Query: cmdexec.Text("")})
 	before := cloneUIQuery(p.query)
 	commits := historyReadingRowsToken(p)
-	selection, job := historySelectionToken(p), p.historyJob.Seq
+	selection, job := historySelectionToken(p), p.primaryJob.Seq
 	queue := make(chan func(), 32)
 	a.uiPost = func(fn func()) { queue <- fn }
 	t.Cleanup(a.stopHistoryWake)
@@ -70,7 +70,7 @@ func TestHistoryListFindRevealsCompleteMatchesAndRestoresWithoutMoving(t *testin
 	if frame.model.Count() != 2 || frame.model.Values().FindStatus != "2 / 2" || !strings.Contains(frame.model.Row(0).FindPreview, "Reading Fixture") || len(frame.model.Row(0).AuthorMatches) != 1 {
 		t.Fatal("author match was not projected as a visible highlight", frame.model.Values().FindStatus)
 	}
-	if p.historyJob.Seq != job || !reflect.DeepEqual(p.query, before) || historyReadingRowsToken(p) != commits || historySelectionToken(p) != selection {
+	if p.primaryJob.Seq != job || !reflect.DeepEqual(p.query, before) || historyReadingRowsToken(p) != commits || historySelectionToken(p) != selection {
 		t.Fatal("locate changed the applied Git query, rows or selection")
 	}
 	tt.Frame()
@@ -408,7 +408,7 @@ func TestComparisonListSearchSharesToolbarAndKeepsOriginalRange(t *testing.T) {
 			} else {
 				readRun(t, a, wait, "layout.panel", cmdexec.Args{Panel: "comparison-items", Visible: cmdexec.Bool(true)})
 			}
-			before, job := p.comparison, p.historyJob.Seq
+			before, job := p.Comparison, p.primaryJob.Seq
 			s := a.current()
 			tt := ui.NewTester(func(c *ui.Context) { a.historyView(c, s, p) }, 1100, 670)
 			if err := tt.Click("搜索当前比较列表"); err != nil {
@@ -424,7 +424,7 @@ func TestComparisonListSearchSharesToolbarAndKeepsOriginalRange(t *testing.T) {
 				t.Fatal("locate should retain the comparison rows")
 			}
 			readRun(t, a, wait, "history.find", cmdexec.Args{Direction: "next"})
-			if p.comparisonFind.Current != old || p.comparison != before || p.historyJob.Seq != job {
+			if p.comparisonFind.Current != old || p.Comparison != before || p.primaryJob.Seq != job {
 				t.Fatal("search moved the comparison while locating the matching row", p.comparisonFind)
 			}
 			tt.Frame()

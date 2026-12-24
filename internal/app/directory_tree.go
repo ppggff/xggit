@@ -22,10 +22,10 @@ type directoryTree struct {
 }
 
 func treeKey(p *page) string {
-	if t, live := p.readingTarget.headScopedTarget(); live {
-		return p.repo.Path + "\x00" + t.comparison.New
+	if t, live := p.ReadingTarget.HeadScopedTarget(); live {
+		return p.repo.Path + "\x00" + t.Comparison.New
 	}
-	return p.repo.Path + "\x00" + p.comparison.New
+	return p.repo.Path + "\x00" + p.Comparison.New
 }
 func newDirectoryTree(key string) *directoryTree {
 	return &directoryTree{key: key, dirs: map[string][]gitread.File{}, failed: map[string]string{}}

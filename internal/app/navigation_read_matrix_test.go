@@ -74,7 +74,7 @@ func TestNavigationReadMatrix(t *testing.T) {
 					nav, focus := workspaceVisits(t, a), a.navigationFocus()
 					peerBefore, homeBefore := capturePage(peer), capturePage(home)
 					slices.Sort(homeBefore.Selected) // The comparison origin has an unordered set of two commits.
-					comparison := p.comparison
+					comparison := p.Comparison
 					expected := a.historyOwnerGuard(owner, p).Owner
 					r := a.ExecuteUICommand(commandRequest("file.select", string(cmdexec.EncodeArgs(cmdexec.Args{Repository: p.repo.Identity(), Page: p.id, Path: "other.txt"}))))
 					if scene == "headless" && r.Status != "completed" {
@@ -381,7 +381,7 @@ func TestDynamicHistoryAfterSideBranchAppears(t *testing.T) {
 	saved := decodeAppSavedPage(encodeAppSavedPage(capturePage(p)))
 	restored := newPage(p.repo, "restored", "history")
 	applyPageInputs(restored, saved)
-	if failure := queryFailureState(restored); failure == nil || failure.Status != "interrupted" || failure.Query.Text != "side-probe" || !failure.CanRetry || restored.historyJob.Busy {
+	if failure := queryFailureState(restored); failure == nil || failure.Status != "interrupted" || failure.Query.Text != "side-probe" || !failure.CanRetry || restored.primaryJob.Busy {
 		t.Fatalf("cold installation lost the retry or started a task: %+v", failure)
 	}
 	readRun(t, a, wait, "page.query.retry", cmdexec.Args{Page: p.id})

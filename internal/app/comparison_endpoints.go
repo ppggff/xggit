@@ -30,17 +30,17 @@ func (p *page) installComparisonEndpoints(pair [2]gitread.Commit) {
 		return
 	}
 	p.comparisonEndpoints = pair
-	if p.kind == "compare" && p.comparisonInspection == nil && pair[1].OID != "" && pair[1].OID == p.comparison.New {
+	if p.kind == "compare" && p.comparisonInspection == nil && pair[1].OID != "" && pair[1].OID == p.Comparison.New {
 		p.commit = pair[1]
 	}
 }
 
 func (p *page) explicitCommitComparison() bool {
-	return p.comparisonInspection == nil && (p.kind == "compare" || p.selected.Len() == 2) && fixedCommitPair(p.repo, p.comparison)
+	return p.comparisonInspection == nil && (p.kind == "compare" || p.selected.Len() == 2) && fixedCommitPair(p.repo, p.Comparison)
 }
 
 func (p *page) comparisonCommitPair() (pair [2]gitread.Commit) {
-	for i, id := range [2]string{p.comparison.Old, p.comparison.New} {
+	for i, id := range [2]string{p.Comparison.Old, p.Comparison.New} {
 		if p.commit.OID == id {
 			pair[i] = p.commit
 		}

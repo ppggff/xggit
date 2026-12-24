@@ -75,7 +75,7 @@ func TestReadingPresentationPagePanelsInputsAndExplicitOwner(t *testing.T) {
 	readRun(t, a, wait, "layout.panel", cmdexec.Args{Panel: "filters", Visible: cmdexec.Bool(true)})
 	readRun(t, a, wait, "layout.panel", cmdexec.Args{Panel: "conditions", Visible: cmdexec.Bool(false)})
 	readRun(t, a, wait, "layout.panel", cmdexec.Args{Panel: "commit-info", Visible: cmdexec.Bool(true)})
-	if !p.infoOpen || !p.filtersOpen || p.draft.Filter().Path != "draft/path" || !reflect.DeepEqual(p.query, applied) || p.historyJob.Busy {
+	if !p.infoOpen || !p.filtersOpen || p.draft.Filter().Path != "draft/path" || !reflect.DeepEqual(p.query, applied) || p.primaryJob.Busy {
 		t.Fatal("light controls executed a query")
 	}
 	saved := capturePage(p)
@@ -129,7 +129,7 @@ func restorePresentationPage(t *testing.T, p *page) *page {
 	queue := fileSelectionQueue(b)
 	q.awaitRestore(&saved)
 	b.readRestoredPage(s, q)
-	for q.historyJob.Busy || q.detailJob.Busy || q.fileJob.Busy || q.treeJob.Busy {
+	for q.primaryJob.Busy || q.detailJob.Busy || q.fileJob.Busy || q.treeJob.Busy {
 		fileSelectionApply(t, queue)
 	}
 	if len(b.commands.executions) != 0 {
@@ -188,7 +188,7 @@ func TestReadingPresentationImageAndMarkdownRestoreActualState(t *testing.T) {
 }
 func TestFileHistoryReadingOptionsKeepAppliedQueryAndDrafts(t *testing.T) {
 	a, source, wait := readingFixture(t)
-	readRun(t, a, wait, "file.history", cmdexec.Args{Path: "README.md", Revision: source.comparison.New})
+	readRun(t, a, wait, "file.history", cmdexec.Args{Path: "README.md", Revision: source.Comparison.New})
 	p := a.current().current()
 	p.draft = p.draft.WithText("unsubmitted history").WithFilter(gitread.HistoryFilter{Path: "unsubmitted/path"})
 	oldQuery := cloneUIQuery(p.query)

@@ -193,7 +193,7 @@ func TestKeyboardPendingFocusAndInputRestoreWithoutReplay(t *testing.T) {
 	a.resume.restoreFocus = saved.Focus
 	a.resume.restoreInputs = saved.Inputs
 	settleKeyboard(tt)
-	if !tt.Focused("历史搜索") || p.draft.Text() != "draft2" || p.query.Text != "" || p.historyJob.Busy {
+	if !tt.Focused("历史搜索") || p.draft.Text() != "draft2" || p.query.Text != "" || p.primaryJob.Busy {
 		t.Fatal("restoration submitted query")
 	}
 	state := a.UIState()

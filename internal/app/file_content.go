@@ -54,7 +54,7 @@ func (v *fileContent) install(a *App, p *page) {
 	a.configurePageDiff(p)
 	// Freshly reconstructed readers start on the requested file side.
 	// A saved reading pose, when present, is applied below.
-	if p.singlePath != "" && p.side == 1 && p.hasDiff() {
+	if p.SinglePath != "" && p.Side == 1 && p.hasDiff() {
 		pose := p.body.Reading()
 		pose.Diff.OldActive = true
 		p.body.Install(pose)

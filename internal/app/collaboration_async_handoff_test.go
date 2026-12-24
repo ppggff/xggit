@@ -263,7 +263,7 @@ func TestCollaborationPendingSameTargetKeepsEditor(t *testing.T) {
 	p.detail.next.selected = false
 	// Projection safety: a new comparison paired with an old patch may not
 	// expose editable line anchors while its replacement is loading.
-	p.comparison.New = p.comparison.Old
+	p.Comparison.New = p.Comparison.Old
 	p.detailJob.Busy = true
 	ui.NewTester(func(c *ui.Context) {
 		f, err := a.projectFileBodyText(c, a.current(), p)
@@ -296,13 +296,13 @@ func TestCollaborationExternalDirtyWaitsForInput(t *testing.T) {
 		a.maintainExternalReads()
 		tt.Frame()
 	}
-	if p.detailJob.Busy || p.historyJob.Busy || s.external.job.Busy || p.detailJob.Seq != before {
+	if p.detailJob.Busy || p.primaryJob.Busy || s.external.job.Busy || p.detailJob.Seq != before {
 		t.Fatal("blocked input restarted external read")
 	}
 	tt.Type("confirmed")
 	tt.Frame()
 	a.maintainExternalReads()
-	if !p.detailJob.Busy && !p.historyJob.Busy {
+	if !p.detailJob.Busy && !p.primaryJob.Busy {
 		t.Fatal("confirmed input did not permit retry")
 	}
 	externalDrain(t, a, p, q)

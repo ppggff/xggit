@@ -269,7 +269,7 @@ func (a *App) navigatorCandidateIdentity(candidate navCandidate) string {
 	} else if id == "page.cancel" {
 		if owner := a.current(); owner != nil && owner.current() != nil {
 			p := owner.current()
-			operation = fmt.Sprintf("%d:%d:%d:%d:%d", p.historyJob.Seq, p.detailJob.Seq, p.fileJob.Seq, p.treeJob.Seq, p.searchReading.job.Seq)
+			operation = fmt.Sprintf("%d:%d:%d:%d:%d", p.primaryJob.Seq, p.detailJob.Seq, p.fileJob.Seq, p.treeJob.Seq, p.searchReading.job.Seq)
 		}
 	}
 	return cmdkernel.Key([]any{operation, a.commandRun(), a.navigator.query, a.navigator.category, source(a.current()), source(candidate.Owner), pageKey, refs, candidate.ID, candidate.Kind, candidate.Target, candidate.Path, candidate.Command, candidate.Disabled, a.commands.definitions.key})

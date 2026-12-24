@@ -76,13 +76,13 @@ func TestVersionFilesFormalEmptyBlameAndRetainedSuccessfulRefreshCache(t *testin
 	readRun(t, a, wait, "navigation.files.load", cmdexec.Args{})
 	readRun(t, a, wait, "navigation.files.activate", cmdexec.Args{Path: "empty.txt", Kind: "blame"})
 	p := s.current()
-	if p == origin || len(p.blame.Lines()) != 0 || !primaryPageReady(p) || !p.primaryReady || p.historyJob.Completed {
+	if p == origin || len(p.blame.Lines()) != 0 || !primaryPageReady(p) || !p.primaryReady || p.primaryJob.Completed {
 		t.Fatal("valid empty primary data mistaken for missing task data")
 	}
 	// Preserve the actual successful empty snapshot despite a later refresh
 	// failure; activation can reuse it without falsely claiming a new read.
-	p.historyJob.Err = "owned refresh failure"
-	p.historyJob.Completed = false
+	p.primaryJob.Err = "owned refresh failure"
+	p.primaryJob.Completed = false
 	readRun(t, a, wait, "page.activate", cmdexec.Args{Page: origin.id})
 	readRun(t, a, wait, "navigation.files.open", cmdexec.Args{})
 	r := a.ExecuteUICommand(a.pageExportRequest("navigation.files.activate", cmdexec.Args{Path: "empty.txt", Kind: "blame"}))
@@ -116,22 +116,22 @@ func TestVersionFilesFormalFailedOrLoadingEmptyCacheRequiresPrimaryRead(t *testi
 			cached.query = gitread.Query{Tips: []string{s.repo.Head}, Path: "other.txt", Kind: "提交", Limit: 200}
 			s.pages.Append(cached)
 			if mode == "failed" {
-				cached.historyJob.Err = "owned first read failure"
+				cached.primaryJob.Err = "owned first read failure"
 			} else {
 				// A real read owns the completion that the second request joins.
 				saved := capturePage(cached)
 				cached.awaitRestore(&saved)
 				a.readRestoredPage(s, cached)
-				if !cached.historyJob.Busy {
+				if !cached.primaryJob.Busy {
 					t.Fatal("fixture did not start a snapshot read")
 				}
 			}
-			generation := cached.historyJob.Seq
+			generation := cached.primaryJob.Seq
 			r := a.ExecuteUICommand(a.pageExportRequest("navigation.files.activate", cmdexec.Args{Path: "other.txt"}))
 			if r.Status != "accepted" || s.current() != origin || !a.versionFiles.Open {
 				t.Fatal("empty cache counted as primary success", r.Status)
 			}
-			if mode == "loading" && cached.historyJob.Seq != generation {
+			if mode == "loading" && cached.primaryJob.Seq != generation {
 				t.Fatal("joining the existing load restarted it")
 			}
 			r = wait(r)

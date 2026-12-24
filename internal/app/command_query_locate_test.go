@@ -56,7 +56,7 @@ func checkFilterDetailDelivery(t *testing.T, source string) {
 	cliUICall(t, a, f.req, "find", automation.UIRequest{
 		View: hit.ViewToken, Operation: ticket, Find: &automation.UIFindRequest{Action: "convert"},
 	}, "")
-	for p.historyJob.Busy {
+	for p.primaryJob.Busy {
 		fileSelectionApply(t, f.queue)
 	}
 	var receipt cliUIFindView
@@ -451,7 +451,7 @@ func TestCommandQueryLocateRetryDuringFilter(t *testing.T) {
 		View: view.Find.ViewToken, Operation: ticket,
 		Find: &automation.UIFindRequest{Scope: "filter", Action: "set", Expr: cmdexec.Text("/message First")},
 	}, "")
-	if !p.historyJob.Busy || !p.filterRunning {
+	if !p.primaryJob.Busy || !p.filterRunning {
 		t.Fatal("expected pending filter")
 	}
 	view = f.locateState(t)

@@ -277,12 +277,12 @@ func TestReadingMissingBlobPreservesPreviousFileAndRejectsRestorePending(t *test
 		}
 	}
 	p.primary.clear()
-	p.historyJob.Busy = true
+	p.primaryJob.Busy = true
 	d, _ := findCommand("detail.mode")
 	if a.commandDisabled(d) == "" {
 		t.Fatal("history reload can overwrite mode command")
 	}
-	p.historyJob.Busy = false
+	p.primaryJob.Busy = false
 }
 
 func TestFileHistoryAndBlameUseDisplayedRevision(t *testing.T) {
@@ -301,7 +301,7 @@ func TestFileHistoryAndBlameUseDisplayedRevision(t *testing.T) {
 	creationGit(t, source.repo.Path, "commit", "--allow-empty", "-m", "Later commit")
 	source.file = gitread.File{Path: name, Status: "D"}
 	source.currentPath = name
-	source.comparison = gitread.Comparison{Old: base, New: deletion}
+	source.Comparison = gitread.Comparison{Old: base, New: deletion}
 	readRun(t, a, wait, "file.history", cmdexec.Args{})
 	history := s.current()
 	if len(history.query.Tips) != 1 || history.query.Tips[0] != deletion || len(history.commits) < 2 || history.commits[0].OID != deletion {

@@ -130,11 +130,11 @@ func navShowsKind(category, query string) bool {
 	return category == "" || category == "全部" || category == "收藏" || category == "最近"
 }
 func comparisonLabel(a *App, p *page) string {
-	if p.comparison.Old == "" {
-		return a.short(p.comparison.New)
+	if p.Comparison.Old == "" {
+		return a.short(p.Comparison.New)
 	}
-	if p.selected.Len() == 2 || p.kind == "compare" && p.comparisonInspection == nil || p.comparison.New != p.commit.OID || p.parent > 0 || len(p.commit.Parents) > 1 || p.kind == "stash" {
-		return a.short(p.comparison.Old) + " → " + a.short(p.comparison.New)
+	if p.selected.Len() == 2 || p.kind == "compare" && p.comparisonInspection == nil || p.Comparison.New != p.commit.OID || p.parent > 0 || len(p.commit.Parents) > 1 || p.kind == "stash" {
+		return a.short(p.Comparison.Old) + " → " + a.short(p.Comparison.New)
 	}
 	return a.short(p.commit.OID)
 }

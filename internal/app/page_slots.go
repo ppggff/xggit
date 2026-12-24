@@ -95,16 +95,16 @@ func (p *page) awaitRestore(saved *savedPage) {
 // repository that is already open.
 func (p *page) awaitList(saved *savedPage) { p.primary.park(primaryTarget{saved: saved}) }
 
-// beginPrimary follows the read that historyJob has just started. A saved
+// beginPrimary follows the read that primaryJob has just started. A saved
 // target outlives a failed read.
 func (p *page) beginPrimary(next primaryTarget, failed func(error)) {
-	read := p.historyJob.Seq
+	read := p.primaryJob.Seq
 	p.primary.begin(next, read)
-	if !p.historyJob.Busy {
+	if !p.primaryJob.Busy {
 		p.endPrimary(read)
 		return
 	}
-	p.historyJob.OnResult = func(err error) {
+	p.primaryJob.OnResult = func(err error) {
 		if err != nil {
 			p.endPrimary(read)
 			if failed != nil {

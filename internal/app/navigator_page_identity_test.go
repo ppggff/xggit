@@ -17,7 +17,7 @@ func TestPageTargetsUseSemanticFields(t *testing.T) {
 	oid := strings.Repeat("a", 64)
 	other := strings.Repeat("b", 64)
 	p := newPage(r, "tag", "tag")
-	p.draft = p.draft.WithText("refs/tags/a")
+	p.nameTag("refs/tags/a")
 	p.sourceRev = oid
 	first := navPageLocator(p)
 	p.title = "renamed label"
@@ -26,11 +26,11 @@ func TestPageTargetsUseSemanticFields(t *testing.T) {
 	if navPageLocator(p) != first {
 		t.Fatal("reading changed tag")
 	}
-	p.draft = p.draft.WithText("refs/tags/b")
+	p.nameTag("refs/tags/b")
 	if navPageLocator(p) == first {
 		t.Fatal("tag aliases collided")
 	}
-	p.draft = p.draft.WithText("refs/tags/a")
+	p.nameTag("refs/tags/a")
 	p.sourceRev = other
 	if navPageLocator(p) == first {
 		t.Fatal("moved tag object collided")
@@ -39,7 +39,7 @@ func TestPageTargetsUseSemanticFields(t *testing.T) {
 	p.commit.OID = oid
 	first = navPageLocator(p)
 	p.stashPart = 2
-	p.comparison = gitread.Comparison{Old: other, New: oid}
+	p.Comparison = gitread.Comparison{Old: other, New: oid}
 	if navPageLocator(p) != first {
 		t.Fatal("stash part became another target")
 	}
@@ -49,7 +49,7 @@ func TestPageTargetsUseSemanticFields(t *testing.T) {
 	}
 	p = newPage(r, "artifact", "artifact")
 	p.artifactKind = "diff"
-	p.comparison = gitread.Comparison{Old: other, New: oid}
+	p.Comparison = gitread.Comparison{Old: other, New: oid}
 	first = navPageLocator(p)
 	p.artifactKind = "patch"
 	if navPageLocator(p) == first {
@@ -63,19 +63,19 @@ func TestPageTargetsUseSemanticFields(t *testing.T) {
 		t.Fatal("mail patch commits collided")
 	}
 	p = newPage(r, "compare", "compare")
-	p.comparison = gitread.Comparison{Old: other, New: oid}
+	p.Comparison = gitread.Comparison{Old: other, New: oid}
 	first = navPageLocator(p)
 	p.currentPath = "different/reading.go"
 	p.mode = 1
-	p.side = 1
+	p.Side = 1
 	if navPageLocator(p) != first {
 		t.Fatal("whole comparison selection became identity")
 	}
-	p.comparison.Old = oid
+	p.Comparison.Old = oid
 	if navPageLocator(p) == first {
 		t.Fatal("comparison endpoints collided")
 	}
-	p.comparison = gitread.Comparison{New: oid}
+	p.Comparison = gitread.Comparison{New: oid}
 	p.currentPath = "one.go"
 	first = navPageLocator(p)
 	p.currentPath = "two.go"
@@ -107,14 +107,14 @@ func TestPageTargetsUseSemanticFields(t *testing.T) {
 		t.Fatal("topology ordering lost")
 	}
 	p = newPage(r, "working", "working")
-	p.scope = "staged"
+	p.Scope = "staged"
 	first = navPageLocator(p)
 	p.commit.OID = other
 	p.currentPath = "other.go"
 	if navPageLocator(p) != first {
 		t.Fatal("working reading became identity")
 	}
-	p.scope = "unstaged"
+	p.Scope = "unstaged"
 	if navPageLocator(p) == first {
 		t.Fatal("working scopes collided")
 	}
@@ -154,7 +154,7 @@ func TestSearchTargetAppliedFailedDraftAndPendingRestore(t *testing.T) {
 		t.Fatal("lazy restore lost applied target")
 	}
 	q.primary.clear()
-	q.primary.begin(primaryTarget{saved: &saved, unverified: true}, q.historyJob.Seq)
+	q.primary.begin(primaryTarget{saved: &saved, unverified: true}, q.primaryJob.Seq)
 	if navPageLocator(q) != subset {
 		t.Fatal("identity restore changed target")
 	}
@@ -182,7 +182,7 @@ func TestRecentTypedTargetsPersistDeduplicateAndExposeDetachedState(t *testing.T
 	for _, name := range []string{"a", "b"} {
 		p := newPage(s.repo, "Tag "+name, "tag")
 		p.sourceRev = oid
-		p.draft = p.draft.WithText("refs/tags/" + name)
+		p.nameTag("refs/tags/" + name)
 		s.pages.Append(p)
 		rememberRecentPage(t, a, p)
 	}
@@ -233,7 +233,7 @@ func TestRecentLegacyUnknownAndMalformedTargetsNeverGuess(t *testing.T) {
 	a := navFixture()
 	s := a.current()
 	p := newPage(s.repo, "Tag", "tag")
-	p.draft = p.draft.WithText("refs/tags/a")
+	p.nameTag("refs/tags/a")
 	p.sourceRev = strings.Repeat("a", 40)
 	s.pages.Append(p)
 	rememberRecentPage(t, a, p)

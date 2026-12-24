@@ -14,7 +14,7 @@ import (
 func TestWorkspaceReadMissingExecutionPreservesExistingWork(t *testing.T) {
 	a, p, _ := readingFixture(t)
 	canceled := 0
-	p.historyJob = cmdexec.Slot{Busy: true, Seq: 41, Cancel: func() { canceled++ }}
+	p.primaryJob = cmdexec.Slot{Busy: true, Seq: 41, Cancel: func() { canceled++ }}
 	p.detailJob = cmdexec.Slot{Busy: true, Seq: 43, Cancel: func() { canceled++ }}
 	p.fileJob = cmdexec.Slot{Busy: true, Seq: 47, Cancel: func() { canceled++ }}
 	model, path, roots := p.body, p.currentPath, len(a.commands.order)
@@ -22,14 +22,14 @@ func TestWorkspaceReadMissingExecutionPreservesExistingWork(t *testing.T) {
 	a.readCommandDetail(nil, p)
 	a.openJob.Seq = 99
 	a.readRepositoryHistory(&repositorySnapshotRead{generation: 99}, a.current(), p)
-	a.readSnapshotHistoryDetail(&historyReadPlan{owner: a.current(), page: p, repo: p.repo, guard: a.historyOwnerGuard(a.current(), p), generation: p.historyJob.Seq, snapshot: true, installed: true})
+	a.readSnapshotHistoryDetail(&historyReadPlan{owner: a.current(), page: p, repo: p.repo, guard: a.historyOwnerGuard(a.current(), p), generation: p.primaryJob.Seq, snapshot: true, installed: true})
 	observation := testUICommandExecution(t, "ui.state")
 	observation = cmdexec.New(observation.Result, observation.Kernel, &readLifecycleIntent{})
 	observation.Observation = true
 	a.commands.active = observation
 	a.history(a.current(), p, false)
 	a.commands.active = nil
-	if a.error == "" || canceled != 0 || !p.historyJob.Busy || !p.detailJob.Busy || !p.fileJob.Busy || p.historyJob.Seq != 41 || p.detailJob.Seq != 43 || p.fileJob.Seq != 47 || p.body != model || p.currentPath != path || len(a.commands.order) != roots {
+	if a.error == "" || canceled != 0 || !p.primaryJob.Busy || !p.detailJob.Busy || !p.fileJob.Busy || p.primaryJob.Seq != 41 || p.detailJob.Seq != 43 || p.fileJob.Seq != 47 || p.body != model || p.currentPath != path || len(a.commands.order) != roots {
 		t.Fatal("missing formal contract canceled or published existing work", a.error, canceled)
 	}
 }
@@ -47,12 +47,12 @@ func TestHistorySnapshotDiscardsRuntimeIntentWithoutReplayOrMRU(t *testing.T) {
 	q := fileSelectionQueue(a)
 	a.readRestoredPage(owner, p)
 	deadline := time.After(15 * time.Second)
-	for p.historyJob.Busy || p.detailJob.Busy || p.fileJob.Busy || p.treeJob.Busy {
+	for p.primaryJob.Busy || p.detailJob.Busy || p.fileJob.Busy || p.treeJob.Busy {
 		select {
 		case apply := <-q:
 			apply()
 		case <-deadline:
-			t.Fatal("snapshot history/detail did not settle", a.error, p.historyJob.Err, p.detailJob.Err)
+			t.Fatal("snapshot history/detail did not settle", a.error, p.primaryJob.Err, p.detailJob.Err)
 		}
 	}
 	after, _ := json.Marshal([]any{a.prefs.NavigatorRecent, a.prefs.Recent, a.prefs.Searches})
@@ -123,7 +123,7 @@ func snapshotDetailCandidateForTest(t *testing.T, a *App, p *page) (*detailReadP
 	}
 	result := detailReadResult{files: data.Files, chosen: data.Chosen}
 	if result.chosen.Path != "" {
-		result.content, result.contentError = readFilePolicy(ctx, plan.repo, plan.comparison, plan.mode, plan.side, plan.scope, plan.full, result.chosen, gitread.MaxBlob, false, a)
+		result.content, result.contentError = readFilePolicy(ctx, plan.repo, plan.Comparison, plan.mode, plan.Side, plan.Scope, plan.full, result.chosen, gitread.MaxBlob, false, a)
 		if result.contentError != nil {
 			t.Fatal(result.contentError)
 		}

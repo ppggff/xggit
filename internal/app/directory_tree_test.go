@@ -15,7 +15,7 @@ import (
 func directoryFixture() *page {
 	p := newPage(&gitread.Repo{Path: "/repo"}, "history", "history")
 	p.mode = 1
-	p.comparison.New = "one"
+	p.Comparison.New = "one"
 	d := newDirectoryTree(treeKey(p))
 	d.dirs[""] = []gitread.File{{Path: "src", Mode: "040000"}, {Path: "other", Mode: "040000"}, {Path: "top", Mode: "100644"}}
 	p.publishDirectory(d)
@@ -65,7 +65,7 @@ func TestDirectoryCacheVersionIsolationAndBound(t *testing.T) {
 	p := directoryFixture()
 	one := p.directory
 	for i := 0; i < 5; i++ {
-		p.comparison.New = fmt.Sprint(i)
+		p.Comparison.New = fmt.Sprint(i)
 		p.publishDirectory(newDirectoryTree(treeKey(p)))
 	}
 	if len(p.directoryCache) != 4 || p.directoryCache[one.key] != nil {
@@ -92,12 +92,12 @@ func TestDirectoryInputsSurvivePageRestore(t *testing.T) {
 	p.fileOptions = filelist.LayoutChange(true, false).Apply(p.fileOptions)
 	p.fileOptions = p.fileOptions.WithFilter("needle")
 	p.currentPath = "src/deep/file"
-	p.side = 1
+	p.Side = 1
 	p.openDirs.Add("src")
 	saved := capturePage(p)
 	q := newPage(p.repo, "history", "history")
 	applyPageInputs(q, saved)
-	if q.side != 1 || !q.fileOptions.Whole() || !q.fileOptions.Flat() || q.fileOptions.Filter() != "needle" || q.detail.next.path != "src/deep/file" || !reflect.DeepEqual(saved.OpenDirs, capturePage(q).OpenDirs) {
+	if q.Side != 1 || !q.fileOptions.Whole() || !q.fileOptions.Flat() || q.fileOptions.Filter() != "needle" || q.detail.next.path != "src/deep/file" || !reflect.DeepEqual(saved.OpenDirs, capturePage(q).OpenDirs) {
 		t.Fatal("restored tree intent changed", saved, capturePage(q))
 	}
 	if q.directory != nil {
@@ -137,7 +137,7 @@ func TestHistoryRefreshPreservesDirectoryReadingIntent(t *testing.T) {
 	p := directoryFixture()
 	p.commit = gitread.Commit{OID: "one"}
 	p.currentPath = "src/file.go"
-	p.side = 1
+	p.Side = 1
 	p.fileOptions = p.fileOptions.WithWhole(true)
 	p.fileOptions = filelist.LayoutChange(true, false).Apply(p.fileOptions)
 	p.openDirs.Add("src")
@@ -147,7 +147,7 @@ func TestHistoryRefreshPreservesDirectoryReadingIntent(t *testing.T) {
 	}
 	q := newPage(p.repo, "history", "history")
 	applyPageInputs(q, *p.listTarget())
-	if q.mode != 1 || q.side != 1 || q.detail.next.path != "src/file.go" || !q.fileOptions.Whole() || !q.fileOptions.Flat() || !q.openDirs.Has("src") {
+	if q.mode != 1 || q.Side != 1 || q.detail.next.path != "src/file.go" || !q.fileOptions.Whole() || !q.fileOptions.Flat() || !q.openDirs.Has("src") {
 		t.Fatal("refresh reset directory state", p.listTarget())
 	}
 }

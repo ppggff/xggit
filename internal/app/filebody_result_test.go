@@ -50,12 +50,12 @@ func TestFileBodyIndependentArtifactAndWorktreeSnapshotContinuation(t *testing.T
 			count := len(a.commands.order)
 			a.readRestoredPage(s, q)
 			deadline := time.After(10 * time.Second)
-			for q.historyJob.Busy || q.fileJob.Busy {
+			for q.primaryJob.Busy || q.fileJob.Busy {
 				select {
 				case callback := <-queue:
 					callback()
 				case <-deadline:
-					t.Fatal("snapshot body did not settle", q.historyJob.Err, q.fileJob.Err, a.error)
+					t.Fatal("snapshot body did not settle", q.primaryJob.Err, q.fileJob.Err, a.error)
 				}
 			}
 			if !q.hasSource() || !bytes.Equal(q.raw, want) || bodyTextForTest(t, q, "source") != string(want) || q.fileJob.Result != "ok" {

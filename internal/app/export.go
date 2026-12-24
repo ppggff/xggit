@@ -54,8 +54,8 @@ func exportName(prefix, ext string) string { return "xggit-" + prefix + "." + ex
 
 func (a *App) artifactPage(s *session, source artifactSource, kind string) {
 	p := newPage(source.repo, kind+" · "+a.short(source.comparison.New), "artifact")
-	p.comparison = source.comparison
-	p.comparison.IgnoreSpace = false
+	p.Comparison = source.comparison
+	p.Comparison.IgnoreSpace = false
 	p.commit = source.commit
 	p.artifactKind = kind
 	if kind == "patch" && source.mail {
@@ -78,7 +78,7 @@ func (a *App) prepareArtifactName(p *page) {
 	if p.artifactKind == "diff" {
 		name = "diff"
 	}
-	p.artifactName = exportName(a.short(p.comparison.Old)+"-"+a.short(p.comparison.New), name)
+	p.artifactName = exportName(a.short(p.Comparison.Old)+"-"+a.short(p.Comparison.New), name)
 }
 
 func (a *App) artifactView(c *ui.Context, p *page) {
@@ -86,9 +86,9 @@ func (a *App) artifactView(c *ui.Context, p *page) {
 }
 
 func cancelPageHistoryRead(p *page) {
-	p.historyJob.Stop()
+	p.primaryJob.Stop()
 	if p.restoring() || p.listTarget() != nil {
-		p.historyJob.Err = "读取已取消，请刷新重试"
+		p.primaryJob.Err = "读取已取消，请刷新重试"
 	}
 }
 
@@ -116,11 +116,11 @@ func cancelPageRead(p *page) {
 		p.fileJob.Err = ""
 		return
 	}
-	commit, comparison := p.commit, p.comparison
+	commit, comparison := p.commit, p.Comparison
 	p.clearCommitDetails("读取已取消，请重新选择")
 	if p.kind == "working" || p.kind == "compare" || p.kind == "stash" {
 		p.commit = commit
-		p.comparison = comparison
+		p.Comparison = comparison
 		p.message = "读取已取消，请刷新重试"
 	}
 	p.selected.Clear()
@@ -146,11 +146,11 @@ func artifactTitle(a *App, p *page) string {
 		return "评论创建时的工作区快照"
 	}
 	if p.artifactKind == "mail-patch" {
-		return a.tr("提交 Patch") + " · " + a.short(p.comparison.New)
+		return a.tr("提交 Patch") + " · " + a.short(p.Comparison.New)
 	}
 	label := "Diff"
 	if p.artifactKind == "patch" {
 		label = "Patch"
 	}
-	return label + " · " + a.short(p.comparison.Old) + " → " + a.short(p.comparison.New)
+	return label + " · " + a.short(p.Comparison.Old) + " → " + a.short(p.Comparison.New)
 }

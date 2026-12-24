@@ -134,7 +134,7 @@ func TestDirectoryRestoreUsesPublishedStateAndDraftDoesNotReplay(t *testing.T) {
 	q := fileSelectionQueue(b)
 	dest.awaitRestore(&decoded)
 	b.readRestoredPage(s, dest)
-	for dest.historyJob.Busy || dest.detailJob.Busy || dest.fileJob.Busy {
+	for dest.primaryJob.Busy || dest.detailJob.Busy || dest.fileJob.Busy {
 		fileSelectionApply(t, q)
 	}
 	if dest.openDirs.Has("deep") || !dest.openDirs.Has("deep/nested") || dest.currentPath != saved.CurrentPath || len(b.commands.executions) != 0 {
@@ -304,7 +304,7 @@ func TestDirectoryAdmissionRequiresCompletionChannelOnlyForReads(t *testing.T) {
 
 func TestDirectoryRestoreRevealRequiresSameComparison(t *testing.T) {
 	p := newPage(&gitread.Repo{}, "history", "history")
-	p.comparison = gitread.Comparison{Old: "parent", New: "B"}
+	p.Comparison = gitread.Comparison{Old: "parent", New: "B"}
 	saved := capturePage(p)
 	saved.CurrentPath = "deep/nested/file.go"
 	p.detail.next.reading = &saved
@@ -314,7 +314,7 @@ func TestDirectoryRestoreRevealRequiresSameComparison(t *testing.T) {
 	}
 	// A new selection can supersede restoration while its old file is pending.
 	// The saved path matches B's first file, but this is a different comparison.
-	p.comparison = gitread.Comparison{Old: "B", New: "C"}
+	p.Comparison = gitread.Comparison{Old: "B", New: "C"}
 	setFileIdentity(p, gitread.File{Path: saved.CurrentPath})
 	if !p.openDirs.Has("deep") || !p.openDirs.Has("deep/nested") {
 		t.Fatal("old restoration suppressed revealing a new commit's file")

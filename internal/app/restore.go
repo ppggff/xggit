@@ -100,7 +100,7 @@ func capturePage(p *page) savedPage {
 		openDirs = append([]string(nil), p.filterTreeOpen...)
 	}
 	v := savedPage{Collaboration: p.savedCollaborationView(), RelatedOrigin: p.relatedOrigin, RequestedQuery: savedRequestedQuery(p), AppliedFilter: cloneFilterState(p.appliedFilter), ReadingOptions: encodePageReadingOptions(p.readingOptions), Sidebar: capturePageSidebar(p), ReferenceMode: p.referenceMode, Included: cloneFlags(p.included), Hidden: cloneFlags(p.hidden), FailedQuery: failedQuery(p), BlameLine: p.blame.SelectedLine(), DetailFocus: p.detailFocus, DiffContext: p.diffContext, SearchApplied: p.searchReading.index != nil, LoadedCount: len(p.commits), AppliedSearch: p.searchReading.text, AppliedSearchRegexp: p.searchReading.regexp, Inputs: captureInputs(p), Reading: reading, PageID: p.id, ArtifactKind: p.artifactKind, SearchSubset: slices.Clone(p.searchSubset), SearchRegexp: p.draft.Regexp(), FilesHidden: p.filesHidden, DetailsHidden: p.detailsHidden, TreeCollapsed: p.treeCollapsed, Notice: p.notice, SearchKind: p.draft.Kind(), SearchText: p.draft.Text(), Selected: slices.Collect(p.selected.All()), OpenDirs: openDirs, TopCommit: top, Path: p.repo.Location(), Title: p.title, Kind: p.kind, Query: q, Commit: p.commit.OID, CurrentPath: p.currentPath, SourceRev: p.sourceRev, Mode: p.mode, Preview: p.preview, Parent: p.parent, StashPart: p.stashPart, BlameRow: p.blame.Row(), OnlyFile: p.onlyFile, FullContext: p.fullContext, InfoOpen: p.infoOpen, Folds: maps.Clone(p.folds)}
-	p.persistentTarget().save(&v)
+	saveTarget(&v, p.persistentTarget())
 	v.FileFilter, v.AppFilesLayout, v.AppFilesOrder = p.fileOptions.Saved()
 	v.OtherFilesMode = p.savedOtherFilesMode(1 - p.mode)
 	v.ComparisonOnly = hasHistory(p) && p.comparisonOnly && p.explicitCommitComparison()
@@ -176,13 +176,16 @@ func applyPageInputs(p *page, v savedPage) {
 	p.comparisonHistoryOpen, p.comparisonCommon, p.comparisonFileHistory = v.ComparisonHistoryOpen, v.ComparisonCommon, v.ComparisonFileHistory
 	p.otherFilesMode = nil
 	if other := v.OtherFilesMode; other != nil && (other.Mode == 0 || other.Mode == 1) && other.Mode != p.mode {
-		p.otherFilesMode = &otherFilesModeReading{comparison: p.comparison, value: *cloneFilesModeReading(other)}
+		p.otherFilesMode = &otherFilesModeReading{comparison: p.Comparison, value: *cloneFilesModeReading(other)}
 	}
 	p.onlyFile, p.fullContext, p.infoOpen = v.OnlyFile, v.FullContext, v.InfoOpen
 	p.sourceRev, p.currentPath = v.SourceRev, v.CurrentPath
 	p.stashPart = v.StashPart
 	p.blame.Select(v.BlameRow)
 	applyInputs(p, v.Inputs)
+	if p.kind == "tag" {
+		p.tagName = p.draft.Text()
+	}
 	p.draft = p.draft.WithFilter(savedFilterDraft(p, v))
 	restorePageReading(p, v.Reading)
 	// Blame restores its own lines through its content slot. Its
@@ -227,8 +230,8 @@ func restoreReadingPreview(p *page) {
 	}
 	p.dropReading()
 	sameRevision := saved.SourceRev == "" || saved.SourceRev == p.sourceRev
-	sameLiveTarget := saved.target().sameHeadScopedTarget(p.readingTarget)
-	if !sameLiveTarget && (saved.Comparison != p.comparison || !sameRevision) || saved.CurrentPath != p.currentPath || saved.Mode != p.mode || saved.Side != p.side || saved.Scope != p.scope || saved.Kind == "artifact" && (p.kind != "artifact" || saved.ArtifactKind != p.artifactKind) {
+	sameLiveTarget := saved.target().SameHeadScopedTarget(p.ReadingTarget)
+	if !sameLiveTarget && (saved.Comparison != p.Comparison || !sameRevision) || saved.CurrentPath != p.currentPath || saved.Mode != p.mode || saved.Side != p.Side || saved.Scope != p.Scope || saved.Kind == "artifact" && (p.kind != "artifact" || saved.ArtifactKind != p.artifactKind) {
 		return
 	}
 	if v := saved.readingWithPageContext(p); v != nil {
@@ -246,7 +249,7 @@ func restoreReadingPreview(p *page) {
 			}
 			if p.hasDiff() && v.Diff != nil {
 				reading.Diff = *v.Diff
-				if mutableReadingComparison(p.comparison, p.scope) && (diffDigest == "" || diffDigest != v.DiffDigest) {
+				if mutableReadingComparison(p.Comparison, p.Scope) && (diffDigest == "" || diffDigest != v.DiffDigest) {
 					reading.Diff = stdreader.DiffReadingState{OldActive: v.Diff.OldActive, ExpandUnchanged: v.Diff.ExpandUnchanged}
 					if saved.liveViewport {
 						reading.Diff.Y = v.Diff.Y

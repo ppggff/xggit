@@ -48,12 +48,12 @@ func refreshHistoryLoadFixture(t *testing.T, a *App, p *page) {
 
 func TestHistoryLoadCommandContinuesIndexPreservesDraftAndRestores(t *testing.T) {
 	a, p, wait := historyLoadFixture(t)
-	index, selected, comparison := p.historyIndex, p.commit.OID, p.comparison
+	index, selected, comparison := p.historyIndex, p.commit.OID, p.Comparison
 	p.draft = p.draft.WithText("unsubmitted load draft").WithFilter(gitread.HistoryFilter{Path: "draft/path"})
 	p.folds["unused"] = false
 	beforeRepo := viewerFingerprint(t, p.repo.Path)
 	r := readRun(t, a, wait, "history.load", cmdexec.Args{Mode: "next"})
-	if p.historyIndex != index || len(p.commits) != 4 || p.commit.OID != selected || p.comparison != comparison || p.query.Text != "" || p.draft.Text() != "unsubmitted load draft" || p.draft.Filter().Path != "draft/path" {
+	if p.historyIndex != index || len(p.commits) != 4 || p.commit.OID != selected || p.Comparison != comparison || p.query.Text != "" || p.draft.Text() != "unsubmitted load draft" || p.draft.Filter().Path != "draft/path" {
 		t.Fatal("continuation changed query/selection", r.Status)
 	}
 	facts := presentationFacts(r, "page.body.ready")
@@ -279,35 +279,35 @@ func TestHistoryLoadCommandBackgroundCancelAndRetiredSource(t *testing.T) {
 
 func TestComparisonSwapCommandRestoresAndRejectsRootAndBusy(t *testing.T) {
 	a, p, wait := readingFixture(t)
-	old := p.comparison
+	old := p.Comparison
 	file := p.currentPath
 	p.draft = p.draft.WithText("unsubmitted swap draft")
 	r := readRun(t, a, wait, "comparison.swap", cmdexec.Args{})
-	if p.comparison.Old != old.New || p.comparison.New != old.Old || p.currentPath != file || p.draft.Text() != "unsubmitted swap draft" || len(lifecycleFacts(r)) != 1 {
-		t.Fatal("swap", r.Status, p.comparison)
+	if p.Comparison.Old != old.New || p.Comparison.New != old.Old || p.currentPath != file || p.draft.Text() != "unsubmitted swap draft" || len(lifecycleFacts(r)) != 1 {
+		t.Fatal("swap", r.Status, p.Comparison)
 	}
 	if !comparisonOptions(p).SwapAvailable {
 		t.Fatal("missing availability")
 	}
 	fresh := restorePresentationPage(t, p)
-	if fresh.comparison != p.comparison || fresh.currentPath != p.currentPath || fresh.draft.Text() != p.draft.Text() {
+	if fresh.Comparison != p.Comparison || fresh.currentPath != p.currentPath || fresh.draft.Text() != p.draft.Text() {
 		t.Fatal("swapped comparison did not restore")
 	}
 	front := newPage(p.repo, "foreground", "tag")
 	a.current().pages.Append(front)
 	a.current().pages.SelectAt(1)
 	readRun(t, a, wait, "comparison.swap", cmdexec.Args{Page: p.id})
-	if p.comparison != old || a.current().current() != front {
+	if p.Comparison != old || a.current().current() != front {
 		t.Fatal("background swap")
 	}
 	a.current().pages.SelectAt(0)
-	p.comparison.Old = p.repo.EmptyTree
+	p.Comparison.Old = p.repo.EmptyTree
 	before := a.UIState().Token
 	r = a.ExecuteUICommand(a.pageCommandRequest("comparison.swap", `{}`))
 	if r.Status != "rejected" || a.UIState().Token != before {
 		t.Fatal("root swap changed model")
 	}
-	p.comparison = old
+	p.Comparison = old
 	p.fileJob.Busy = true
 	r = a.ExecuteUICommand(a.pageCommandRequest("comparison.swap", `{}`))
 	p.fileJob.Busy = false

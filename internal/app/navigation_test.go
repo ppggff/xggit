@@ -5,6 +5,7 @@ import (
 	"xggit/internal/cmdexec"
 	"xggit/internal/gitread"
 	"xggit/internal/graph"
+	"xggit/internal/readtarget"
 )
 
 func TestNavigationAcrossPages(t *testing.T) {
@@ -53,22 +54,22 @@ func TestNavigationLoadingAndLimit(t *testing.T) {
 func TestNavigationKeepsDistinctReadingTargetsOnSamePage(t *testing.T) {
 	p := newPage(&gitread.Repo{Path: "/repo"}, "comparison", "compare")
 	p.commit.OID = "new"
-	base := readingTarget{comparison: gitread.Comparison{Old: "old", New: "new"}, singlePath: "a.txt"}
+	base := readtarget.ReadingTarget{Comparison: gitread.Comparison{Old: "old", New: "new"}, SinglePath: "a.txt"}
 	p.installTarget(base)
 	trail := navigation{}
 	trail.push(currentVisit(p))
-	targets := []readingTarget{base}
+	targets := []readtarget.ReadingTarget{base}
 	otherSide := base
-	otherSide.side = 1
+	otherSide.Side = 1
 	targets = append(targets, otherSide)
 	otherFile := otherSide
-	otherFile.singlePath = "b.txt"
+	otherFile.SinglePath = "b.txt"
 	targets = append(targets, otherFile)
 	allFiles := otherFile
-	allFiles.singlePath = ""
+	allFiles.SinglePath = ""
 	targets = append(targets, allFiles)
 	otherScope := allFiles
-	otherScope.scope = "all"
+	otherScope.Scope = "all"
 	targets = append(targets, otherScope)
 	for i, target := range targets[1:] {
 		p.installTarget(target)
@@ -82,7 +83,7 @@ func TestNavigationKeepsDistinctReadingTargetsOnSamePage(t *testing.T) {
 	}
 	for i, want := range targets {
 		visit := trail.visits[i]
-		if got := visit.saved.target(); got != want || visit.readingTarget != want {
+		if got := visit.saved.target(); got != want || visit.ReadingTarget != want {
 			t.Fatalf("stop %d saved %+v, want %+v", i, got, want)
 		}
 	}
@@ -196,9 +197,9 @@ func TestNavigationReconcileSharesCompletedWindows(t *testing.T) {
 func TestNavigationComparisonAndClosedForwardPage(t *testing.T) {
 	p, other := &page{}, &page{}
 	n := navigation{}
-	first := visit{page: p, commit: gitread.Commit{OID: "new"}, readingTarget: readingTarget{comparison: gitread.Comparison{Old: "parent", New: "new"}}}
+	first := visit{page: p, commit: gitread.Commit{OID: "new"}, ReadingTarget: readtarget.ReadingTarget{Comparison: gitread.Comparison{Old: "parent", New: "new"}}}
 	pair := first
-	pair.comparison.Old = "another"
+	pair.Comparison.Old = "another"
 	n.push(first)
 	n.push(pair)
 	if len(n.visits) != 2 {
@@ -207,7 +208,7 @@ func TestNavigationComparisonAndClosedForwardPage(t *testing.T) {
 	n.push(visit{page: other})
 	n.index = 1
 	n.remove(other)
-	if n.can(1) || n.index != 1 || n.visits[1].comparison.Old != "another" {
+	if n.can(1) || n.index != 1 || n.visits[1].Comparison.Old != "another" {
 		t.Fatal("closed forward page was retained or comparison changed")
 	}
 	n.push(pair)
@@ -219,7 +220,7 @@ func TestNavigationComparisonAndClosedForwardPage(t *testing.T) {
 func TestEmptyHistoryDropsPreviousVersionIdentity(t *testing.T) {
 	p := newPage(&gitread.Repo{Path: "/repo"}, "history", "history")
 	p.commit = gitread.Commit{OID: "tip"}
-	p.comparison = gitread.Comparison{Old: "base", New: "tip"}
+	p.Comparison = gitread.Comparison{Old: "base", New: "tip"}
 	p.currentPath = "stale.go"
 	p.file = gitread.File{Path: "stale.go"}
 	p.files = []gitread.File{p.file}
@@ -258,10 +259,10 @@ func TestBackRestoresPaginationAndInvalidatesPendingHistory(t *testing.T) {
 	v := currentVisit(p)
 	p.historyStart = 194
 	p.more = false
-	p.historyJob.Busy = true
-	generation := p.historyJob.Seq
+	p.primaryJob.Busy = true
+	generation := p.primaryJob.Seq
 	restoreHistoryWindow(p, v)
-	if !p.more || p.historyStart != 0 || p.historyJob.Busy || p.historyJob.Seq == generation {
+	if !p.more || p.historyStart != 0 || p.primaryJob.Busy || p.primaryJob.Seq == generation {
 		t.Fatal("back lost pagination or kept pending completion")
 	}
 }

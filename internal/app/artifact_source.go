@@ -16,7 +16,7 @@ type artifactSource struct {
 }
 
 func prepareArtifactSource(p *page, target string) (*artifactSource, error) {
-	source := &artifactSource{repo: p.repo, commit: p.commit, comparison: p.comparison}
+	source := &artifactSource{repo: p.repo, commit: p.commit, comparison: p.Comparison}
 	if target != "" {
 		if !hasHistory(p) {
 			return nil, fmt.Errorf("当前页面不支持提交产物目标")
@@ -40,7 +40,7 @@ func prepareArtifactSource(p *page, target string) (*artifactSource, error) {
 			old = source.commit.Parents[0]
 		}
 		source.comparison = gitread.Comparison{Old: old, New: source.commit.OID}
-	} else if p.loadingSnapshot || p.fileJob.Busy || p.detailJob.Busy || p.comparison.Scope != "" {
+	} else if p.loadingSnapshot || p.fileJob.Busy || p.detailJob.Busy || p.Comparison.Scope != "" {
 		return nil, fmt.Errorf("请等待读取完成")
 	}
 	if source.comparison.Old == "" || source.comparison.New == "" {

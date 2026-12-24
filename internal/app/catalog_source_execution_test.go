@@ -344,12 +344,12 @@ func TestCatalogSourcePublicInstalledReadingFailureAndCancellationKeepInstalledP
 				}
 			}
 			validation()
-			if a.current() != s || !s.current().historyJob.Busy {
+			if a.current() != s || !s.current().primaryJob.Busy {
 				t.Fatal("source did not install required reading")
 			}
 			switch mode {
 			case "cancel":
-				x := a.ExecuteUICommand(a.pageExportRequest("task.cancel", a.cancelArguments(commandJobRef{job: &p.historyJob, owner: s, page: p, name: "history"})))
+				x := a.ExecuteUICommand(a.pageExportRequest("task.cancel", a.cancelArguments(commandJobRef{job: &p.primaryJob, owner: s, page: p, name: "history"})))
 				if x.Status != "completed" {
 					t.Fatal(x.Status, x.Error)
 				}

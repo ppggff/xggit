@@ -9,6 +9,7 @@ import (
 	"xggit/internal/feature"
 	"xggit/internal/gitread"
 	"xggit/internal/historyread"
+	"xggit/internal/readtarget"
 )
 
 func pageCreationDefinitions() []commandDefinition {
@@ -45,7 +46,7 @@ func pageCreationCommand(id string) bool {
 // mutable sidebar labels, editable inputs and prefs are not deferred targets.
 func (a *App) preparePageCreation(id string, args cmdexec.Args, s *session, p *page) (cmdexec.Args, *searchRecord, error) {
 	var record *searchRecord
-	if (id == "results.open" || id == "search.open") && p.historyJob.Busy {
+	if (id == "results.open" || id == "search.open") && p.primaryJob.Busy {
 		return args, nil, fmt.Errorf("请等待读取完成")
 	}
 	if id != "todo.open" && id != "workspace.open" && id != "stash.open" && id != "submodule.open" && id != "search.replay" && p.restorePending() {
@@ -120,7 +121,7 @@ func (a *App) preparePageCreation(id string, args cmdexec.Args, s *session, p *p
 			return args, nil, fmt.Errorf("请选择已提交的文件版本")
 		}
 	case "comparison.pin":
-		if p.selected.Len() != 2 || p.comparison.New == "" || p.comparison.Old == "" {
+		if p.selected.Len() != 2 || p.Comparison.New == "" || p.Comparison.Old == "" {
 			return args, nil, fmt.Errorf("请选择恰好两个提交进行比较")
 		}
 	case "artifact.open":
@@ -193,7 +194,7 @@ func (a *App) applyPageCreation(v *readLifecycleIntent) error {
 	case "workspace.open":
 		a.working(s, p)
 	case "code.search":
-		a.codeSearch(s, &page{pageQueryState: pageQueryState{draft: historyread.NewDraft().WithText(*args.Query).WithRegexp(*args.Regexp)}, repo: p.repo, kind: p.kind, readingSession: readingSession{readingTarget: p.readingTarget, sourceRev: p.sourceRev}})
+		a.codeSearch(s, &page{pageQueryState: pageQueryState{draft: historyread.NewDraft().WithText(*args.Query).WithRegexp(*args.Regexp)}, repo: p.repo, kind: p.kind, readingSession: readingSession{ReadingTarget: p.ReadingTarget, sourceRev: p.sourceRev}})
 	case "search.open":
 		if p.kind == "search" {
 			row, _ := searchRowForTarget(p, args)
@@ -205,7 +206,7 @@ func (a *App) applyPageCreation(v *readLifecycleIntent) error {
 	case "submodule.open":
 		a.openSubmodulePage(s, p, args.Revision, args.Path)
 	case "comparison.pin":
-		q := newReadingPage(p.repo, "比较", readingLoad{readingTarget: readingTarget{comparison: p.comparison}, commit: p.commit, endpoints: p.comparisonCommitPair()})
+		q := newReadingPage(p.repo, "比较", readingLoad{ReadingTarget: readtarget.ReadingTarget{Comparison: p.Comparison}, commit: p.commit, endpoints: p.comparisonCommitPair()})
 		if a.addReadingPage(s, q) {
 			a.readCommandDetail(a.commands.active, q)
 		}

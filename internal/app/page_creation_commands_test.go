@@ -187,7 +187,7 @@ func TestPageCreationPageOwnedFileAndRecordedOtherWorktree(t *testing.T) {
 	q := newPage(r, "other worktree source", "compare")
 	q.sourceRev = r.Head
 	q.currentPath = "README.md"
-	q.comparison.New = r.Head
+	q.Comparison.New = r.Head
 	s.pages.Append(q)
 	s.pages.SelectAt(1)
 	readRun(t, a, wait, "file.blame", cmdexec.Args{Repository: s.repo.Identity(), Page: q.id, Path: "README.md", Revision: r.Head})

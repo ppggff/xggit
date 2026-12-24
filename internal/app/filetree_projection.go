@@ -40,7 +40,7 @@ func (a *App) fileTreeScene(s *session, p *page) string {
 	return a.pageMountScene("files", s, detailMountPage(p))
 }
 func (a *App) fileTreeFrameToken(s *session, p *page) string {
-	return cmdkernel.Key([]any{a.fileTreeScene(s, p), a.navigationMenuToken(s), fileTreeToken(p), p.comparison, p.mode, p.side, p.scope, p.currentPath, p.fileOptions, p.loadingSnapshot, p.detailJob.Seq, p.detailJob.Busy, p.fileJob.Seq, p.fileJob.Busy, p.treeJob.Seq, p.treeJob.Busy, p.treeJob.Err, p.directoryLoading, p.directoryReadPaused, a.tabLayouts[p.kind].revision, p.filesReadingVersion})
+	return cmdkernel.Key([]any{a.fileTreeScene(s, p), a.navigationMenuToken(s), fileTreeToken(p), p.Comparison, p.mode, p.Side, p.Scope, p.currentPath, p.fileOptions, p.loadingSnapshot, p.detailJob.Seq, p.detailJob.Busy, p.fileJob.Seq, p.fileJob.Busy, p.treeJob.Seq, p.treeJob.Busy, p.treeJob.Err, p.directoryLoading, p.directoryReadPaused, a.tabLayouts[p.kind].revision, p.filesReadingVersion})
 }
 func (a *App) fileTreeFrameValid(f fileTreeFrame) bool {
 	return !a.closing && f.owner != nil && f.page != nil && a.current() == f.owner && f.owner.current() == f.page && f.guard.Matches(a.historyOwnerGuard(f.owner, f.page)) && f.token == a.fileTreeFrameToken(f.owner, f.page)
@@ -76,7 +76,7 @@ func (a *App) projectFileTree(c *ui.Context, s *session, p *page) fileTreeFrame 
 	text := func(key string) string { return tr(c, key) }
 	list := a.displayedFiles(s, p)
 	path := p.fileRowKey(list.selected)
-	v := filetreeview.Values{NoRowHover: a.prefs.noListHover("files"), Scene: f.scene, Token: f.token, TargetKey: cmdkernel.Key([]any{f.scene, p.repo.Location(), p.comparison, p.mode, p.side, p.scope, p.fileOptions.Order()}), SelectionToken: path, CurrentPath: path, Loading: p.loadingSnapshot, Directory: p.directory != nil, TreeMode: p.mode == 1, Whole: p.fileOptions.Whole(), Flat: p.fileOptions.Flat(), Collapsed: p.treeCollapsed, PendingRestore: p.restoreUnfinished() || p.placePending(), Expanded: slices.Collect(p.openDirs.All())}
+	v := filetreeview.Values{NoRowHover: a.prefs.noListHover("files"), Scene: f.scene, Token: f.token, TargetKey: cmdkernel.Key([]any{f.scene, p.repo.Location(), p.Comparison, p.mode, p.Side, p.Scope, p.fileOptions.Order()}), SelectionToken: path, CurrentPath: path, Loading: p.loadingSnapshot, Directory: p.directory != nil, TreeMode: p.mode == 1, Whole: p.fileOptions.Whole(), Flat: p.fileOptions.Flat(), Collapsed: p.treeCollapsed, PendingRestore: p.restoreUnfinished() || p.placePending(), Expanded: slices.Collect(p.openDirs.All())}
 	slices.Sort(v.Expanded)
 	placeholder := fmt.Sprintf(text("过滤 %d 个文件"), len(p.files))
 	if p.fileListPartial {
@@ -227,8 +227,8 @@ func (a *App) fileTreeRowMenu(f fileTreeFrame, target string) ([]filetreeview.Me
 	text := localeText([]string{f.locale})
 	f.requests = map[string]UICommandRequest{}
 	actions := func(side int) []filetreeview.MenuItem {
-		historyRev, historyPath := historyFileSource(p.repo, p.comparison, file, p.scope, side)
-		blameRev, blamePath := fileSource(p.repo, p.comparison, file, p.scope, side)
+		historyRev, historyPath := historyFileSource(p.repo, p.Comparison, file, p.Scope, side)
+		blameRev, blamePath := fileSource(p.repo, p.Comparison, file, p.Scope, side)
 		return []filetreeview.MenuItem{
 			f.item(text("文件历史"), "file.history", cmdexec.Args{Path: historyPath, Revision: historyRev}, !fileNavigationTarget(p.repo, historyRev, historyPath), false),
 			f.item("Blame", "file.blame", cmdexec.Args{Path: blamePath, Revision: blameRev}, !fileNavigationTarget(p.repo, blameRev, blamePath) || file.Mode == "160000" || file.Status == "submodule" || p.module != nil && file.Path == p.currentPath, false),
@@ -246,7 +246,7 @@ func (a *App) fileTreeRowMenu(f fileTreeFrame, target string) ([]filetreeview.Me
 	}
 	items = append(items, filetreeview.MenuItem{Separator: true})
 	items = append(items, actions(fileNavigationSide(p))...)
-	if p.scope != "conflicts" {
+	if p.Scope != "conflicts" {
 		items = append(items, filetreeview.MenuItem{Label: text("新版本"), Children: actions(0)}, filetreeview.MenuItem{Label: text("旧版本"), Children: actions(1)})
 	}
 	return items, f.requests

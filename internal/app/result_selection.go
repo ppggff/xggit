@@ -323,7 +323,7 @@ func (a *App) applyResultSelection(l *readLifecycleIntent) error {
 	}
 	if p.kind == "blame" && v.row != p.blame.Row() {
 		for _, e := range a.commands.executions {
-			if locateOf(e) != nil && locateOf(e).blame && locateOf(e).source == p && e.Kernel.Running() {
+			if opensFromBlame(e, p) {
 				a.cancelLocationExecution(e, "superseded", "Blame selection changed")
 			}
 		}

@@ -109,7 +109,7 @@ func taskOwnershipSource(r *Report, rel string, file *ast.File) {
 		}
 
 		if bodyReadCalls[call] && s.Sel.Name == "runTask" && call != nil && len(call.Args) == 8 && !call.Ellipsis.IsValid() && (rel == "internal/app/history_read_result.go" || rel == "internal/app/detail_read_result.go") {
-			slot, operation := "&p.historyJob", `"load-history"`
+			slot, operation := "&p.primaryJob", `"load-history"`
 			if rel == "internal/app/detail_read_result.go" {
 				slot, operation = "plan.job", "operation"
 			}

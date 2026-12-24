@@ -115,7 +115,7 @@ func TestViewerRealGitByteAndLineMatrix(t *testing.T) {
 			if got := git("show", p.sourceRev+":"+p.sourcePath); !bytes.Equal(got, p.raw) {
 				t.Fatal("selected version/path differ from Git show")
 			}
-			patch, err := p.repo.PatchContext(context.Background(), p.comparison, f, true)
+			patch, err := p.repo.PatchContext(context.Background(), p.Comparison, f, true)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -137,7 +137,7 @@ func TestViewerRealGitByteAndLineMatrix(t *testing.T) {
 				if result.Status != "rejected" || !bytes.Equal(p.raw, []byte(wantRaw)) {
 					t.Fatal("unavailable diff was accepted or replaced content", result.Status)
 				}
-				apply, err := readFile(context.Background(), p.repo, p.comparison, 0, 0, "", false, f, a)
+				apply, err := readFile(context.Background(), p.repo, p.Comparison, 0, 0, "", false, f, a)
 				if err != nil {
 					t.Fatal(err)
 				}
@@ -150,12 +150,12 @@ func TestViewerRealGitByteAndLineMatrix(t *testing.T) {
 					t.Fatal("fallback lost after restore")
 				}
 				if sample.name == "renamed.txt" {
-					apply, err := readFile(context.Background(), p.repo, p.comparison, 1, 1, "", false, f, a)
+					apply, err := readFile(context.Background(), p.repo, p.Comparison, 1, 1, "", false, f, a)
 					if err != nil {
 						t.Fatal(err)
 					}
 					apply.install(a, q)
-					if q.sourcePath != "before.txt" || q.sourceRev != p.comparison.Old || string(q.raw) != sample.old {
+					if q.sourcePath != "before.txt" || q.sourceRev != p.Comparison.Old || string(q.raw) != sample.old {
 						t.Fatal("rename old side lost revision/path identity")
 					}
 				}
@@ -242,7 +242,7 @@ func TestViewerRealGitByteAndLineMatrix(t *testing.T) {
 					}
 					q := newPage(p.repo, "history", "history")
 					applyPageInputs(q, state)
-					apply, err := readFile(context.Background(), p.repo, p.comparison, 0, 0, "", false, f, a)
+					apply, err := readFile(context.Background(), p.repo, p.Comparison, 0, 0, "", false, f, a)
 					if err != nil {
 						t.Fatal(err)
 					}
@@ -279,7 +279,7 @@ func TestViewerRealGitByteAndLineMatrix(t *testing.T) {
 		before := viewerFingerprint(t, r.Path)
 		readRun(t, a, wait, "history.search", cmdexec.Args{Query: &query, Kind: "message"})
 		readRun(t, a, wait, "file.select", cmdexec.Args{Path: "empty-added.txt"})
-		if p.file.Status != "D" || len(p.raw) != 0 || p.hasDiff() || !p.hasSource() || bodyTextForTest(t, p, "source") != "" || p.sourceRev != p.comparison.Old || p.preview != 1 {
+		if p.file.Status != "D" || len(p.raw) != 0 || p.hasDiff() || !p.hasSource() || bodyTextForTest(t, p, "source") != "" || p.sourceRev != p.Comparison.Old || p.preview != 1 {
 			t.Fatal("empty deletion lost old-side source or became a phantom diff")
 		}
 		if !reflect.DeepEqual(before, viewerFingerprint(t, r.Path)) {

@@ -59,7 +59,7 @@ func TestTextInputHistoryDraftAndEnterPublishActualState(t *testing.T) {
 	tt.Key(ui.Cmd, ui.KeyA)
 	before := len(a.commands.order)
 	tt.Type("First")
-	if p.draft.Text() != "First" || p.query.Text != "Second" || p.historyJob.Busy || len(a.commands.order) != before+1 {
+	if p.draft.Text() != "First" || p.query.Text != "Second" || p.primaryJob.Busy || len(a.commands.order) != before+1 {
 		t.Fatal("typing wrote applied query or bypassed command", p.draft.Text(), p.query.Text)
 	}
 	draft, _ := a.UICommandResult(a.commands.order[before])

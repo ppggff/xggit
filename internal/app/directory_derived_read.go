@@ -106,7 +106,7 @@ func (a *App) maintainDirectoryReads() {
 			p.directoryRead = read
 			p.directoryLoading = dir
 			p.directoryReadFull = false
-			repo, revision := p.repo, p.comparison.New
+			repo, revision := p.repo, p.Comparison.New
 			a.runTask(nil, nil, &p.treeJob, repo.Location(), "rebuild-directory", resources, cmdkernel.DiscardCanceledRead, func(ctx context.Context) (func(), error) {
 				if preparationErr != nil {
 					return func() { a.installDirectoryDerivedRead(read, nil, preparationErr) }, preparationErr

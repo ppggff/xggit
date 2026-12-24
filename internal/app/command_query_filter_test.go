@@ -22,7 +22,7 @@ func (f queryFixture) startFilterEdit(t *testing.T, expr string) (string, cmdexe
 		View: v.Find.ViewToken, Operation: ticket,
 		Find: &automation.UIFindRequest{Scope: "filter", Action: "set", Expr: &expr},
 	}, "")
-	if !p.filterRunning || !p.historyJob.Busy || len(a.commands.order) != roots+1 {
+	if !p.filterRunning || !p.primaryJob.Busy || len(a.commands.order) != roots+1 {
 		t.Fatal("filter was not left pending")
 	}
 	return ticket, mustUICommandResult(t, a, a.commands.order[roots])
@@ -54,15 +54,15 @@ func TestCommandQueryActiveFilterEdits(t *testing.T) {
 				}
 				// A filter must have one visible cancel control even when
 				// the search bar is displaying the independent locate input.
-				progress := a.shellProgressUIState(p.historyJob.Started.Add(time.Second))
+				progress := a.shellProgressUIState(p.primaryJob.Started.Add(time.Second))
 				if scope == "locate" {
-					if progress == nil || progress.Cancel.ID != "task.cancel" || progress.Generation != p.historyJob.Seq {
+					if progress == nil || progress.Cancel.ID != "task.cancel" || progress.Generation != p.primaryJob.Seq {
 						t.Fatal("locate mode hid the pending filter", progress)
 					}
 				} else if progress != nil {
 					t.Fatal("inline filter has a duplicate cancel control", progress)
 				}
-				seq, roots := p.historyJob.Seq, len(a.commands.order)
+				seq, roots := p.primaryJob.Seq, len(a.commands.order)
 				next := automation.NewCallID()
 				switch entry {
 				case "window":
@@ -81,8 +81,8 @@ func TestCommandQueryActiveFilterEdits(t *testing.T) {
 						t.Fatalf("wrong pending receipt: %s", data)
 					}
 				}
-				if len(a.commands.order) != roots+1 || !p.historyJob.Busy || (seq == p.historyJob.Seq) != (scope == "locate") {
-					t.Fatalf("wrong task after %s: %d -> %d, roots=%d", entry, seq, p.historyJob.Seq, len(a.commands.order)-roots)
+				if len(a.commands.order) != roots+1 || !p.primaryJob.Busy || (seq == p.primaryJob.Seq) != (scope == "locate") {
+					t.Fatalf("wrong task after %s: %d -> %d, roots=%d", entry, seq, p.primaryJob.Seq, len(a.commands.order)-roots)
 				}
 				cliUICall(t, a, f.req, "find.result", automation.UIRequest{Operation: ticket}, "view_changed")
 				f.rejectFindToken(t, current.Find.ViewToken)
@@ -146,7 +146,7 @@ func TestCommandQueryFilterAdmissionDuringLoad(t *testing.T) {
 				saved := roundTripFindPage(t, capturePage(p))
 				p = newPage(p.repo, p.title, p.kind)
 				applyPageInputs(p, saved)
-				p.primary.begin(primaryTarget{saved: &saved, unverified: true}, p.historyJob.Seq)
+				p.primary.begin(primaryTarget{saved: &saved, unverified: true}, p.primaryJob.Seq)
 				s := a.current()
 				s.pages.Replace(s.pages.Index(), p)
 				f.page = p
@@ -157,7 +157,7 @@ func TestCommandQueryFilterAdmissionDuringLoad(t *testing.T) {
 						fileSelectionApply(t, f.queue)
 					}
 				}
-				if pending.Status != "accepted" || phase == "refresh-source" && !p.sourceJob.Busy || phase != "refresh-source" && !p.historyJob.Busy {
+				if pending.Status != "accepted" || phase == "refresh-source" && !p.sourceJob.Busy || phase != "refresh-source" && !p.primaryJob.Busy {
 					t.Fatal(id, pending.Status, pending.Error)
 				}
 			}
@@ -178,7 +178,7 @@ func TestCommandQueryFilterAdmissionDuringLoad(t *testing.T) {
 					t.Fatal("join remained enabled")
 				}
 			}
-			roots, seq, saved := len(a.commands.order), p.historyJob.Seq, queryCheckpoint(p)
+			roots, seq, saved := len(a.commands.order), p.primaryJob.Seq, queryCheckpoint(p)
 			for _, op := range []struct{ command, scope string }{{"history.find", ""}, {"history.search", "filter"}} {
 				cliUICall(t, a, f.req, "find", automation.UIRequest{View: v.Find.ViewToken, Find: &automation.UIFindRequest{Scope: op.scope, Action: "join", Target: "1", Join: "and"}}, "view_not_ready")
 				r := a.ExecuteUICommand(a.pageExportRequest(op.command, cmdexec.Args{Mode: "join", Target: "1", Join: "and", Scope: "effective"}))
@@ -186,7 +186,7 @@ func TestCommandQueryFilterAdmissionDuringLoad(t *testing.T) {
 					t.Fatal(op.command, r.Status, r.Error)
 				}
 			}
-			if len(a.commands.order) != roots || p.historyJob.Seq != seq || queryCheckpoint(p) != saved {
+			if len(a.commands.order) != roots || p.primaryJob.Seq != seq || queryCheckpoint(p) != saved {
 				t.Fatal("busy rejection published an effect")
 			}
 			if phase == "restore" {
@@ -232,7 +232,7 @@ func TestCommandQueryFilterFailureRecovery(t *testing.T) {
 			}
 			cliUICall(t, a, f.req, "find", automation.UIRequest{View: pending.Find.ViewToken, Find: &automation.UIFindRequest{Scope: "filter", Action: "join", Join: "or", Target: "0"}}, "invalid_arguments")
 			cliUICall(t, a, f.req, "find.result", automation.UIRequest{Operation: ticket}, "")
-			if len(a.commands.order) != roots || !p.historyJob.Busy {
+			if len(a.commands.order) != roots || !p.primaryJob.Busy {
 				t.Fatal("a rejected operation replaced the active filter")
 			}
 			status := outcome
@@ -244,7 +244,7 @@ func TestCommandQueryFilterFailureRecovery(t *testing.T) {
 				s := a.current()
 				p = newPage(p.repo, p.title, p.kind)
 				applyPageInputs(p, saved)
-				p.primary.begin(primaryTarget{saved: &saved, unverified: true}, p.historyJob.Seq)
+				p.primary.begin(primaryTarget{saved: &saved, unverified: true}, p.primaryJob.Seq)
 				s.pages.Replace(s.pages.Index(), p)
 				f.page = p
 				roots = len(a.commands.order)
@@ -280,7 +280,7 @@ func TestCommandQueryFilterFailureRecovery(t *testing.T) {
 			f.rejectFindToken(t, pending.Find.ViewToken)
 			roots = len(a.commands.order)
 			cliUICall(t, a, f.req, "find", automation.UIRequest{View: state.Find.ViewToken, Find: &automation.UIFindRequest{Scope: "filter", Action: "retry"}}, "")
-			if len(a.commands.order) != roots+1 || !p.historyJob.Busy || f.pageState(t).HistorySearch.FilterAction != "cancel" {
+			if len(a.commands.order) != roots+1 || !p.primaryJob.Busy || f.pageState(t).HistorySearch.FilterAction != "cancel" {
 				t.Fatal("retry did not start one cancelable read")
 			}
 			finish := f.wait(mustUICommandResult(t, a, a.commands.order[roots]))

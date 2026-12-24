@@ -40,7 +40,7 @@ func historyLoadDisabled(p *page, mode string) string {
 	if !hasHistory(p) || p.restoreUnfinished() {
 		return "当前页面不支持加载历史"
 	}
-	if p.historyJob.Busy {
+	if p.primaryJob.Busy {
 		return "请等待历史读取完成"
 	}
 	if !p.more && (mode != "all" || p.historyStart == 0) {

@@ -113,7 +113,7 @@ func navigationUISource(r *Report, rel string, file *ast.File) {
 				"consumeNavigatorReport":        {"a.navigatorToken() != expected", "action.Scene != frame.scene", "action.Token != frame.token", "frame.candidates[action.Target]", "a.navigationMenuValid(plan)", "plan.requests[action.Target]"},
 				"sidebarFrameValid":             {"a.current() == owner", "owner.commandEpoch == frame.epoch", "frame.page.commandInstance == frame.pageInstance", "owner.current() == frame.page", "a.commandRun() == frame.run", "a.sidebarScene(owner) == frame.scene"},
 				"consumeSidebarReport":          {"!a.sidebarFrameValid(frame)", "a.sidebarProjectionToken(owner) != expected", "action.Scene != frame.scene", "action.Token != frame.token", "a.resolveSidebarAction(frame, action)", "a.ExecuteUICommand(request)"},
-				"describeSidebarMenu":           {"!a.sidebarFrameValid(frame)", "a.sidebarProjectionToken(frame.owner) != frame.token", "sidebarFrameRow(frame, target)", "a.commands.admission", "frame.page.historyJob.Seq"},
+				"describeSidebarMenu":           {"!a.sidebarFrameValid(frame)", "a.sidebarProjectionToken(frame.owner) != frame.token", "sidebarFrameRow(frame, target)", "a.commands.admission", "frame.page.primaryJob.Seq"},
 				"resolveSidebarAction":          {"menu.Scope == action.Scope", "a.navigationMenuValid(plan)", "enabledSidebarMenuItem(menu.Items, action.Target)", "plan.requests[action.Target]", "sidebarFrameRow(frame, action.SidebarTarget)", "quick.view.Key == action.Target"},
 				"sidebarFrameRow":               {"target.Index < 0", "target.Index >= len(frame.sidebarRows)", "target.Row == sidebarRowKey(row)"},
 				"navigationMenuValid":           {"a.current() != plan.owner", "plan.owner.commandEpoch != plan.epoch", "plan.owner.current() != plan.page", "plan.page.commandInstance != plan.pageInstance", "plan.primary.commandInstance != plan.primaryInstance", "a.navigationMenuToken(plan.owner) == plan.token"},
@@ -126,7 +126,7 @@ func navigationUISource(r *Report, rel string, file *ast.File) {
 			// must call it before deciding a replacement target is still loading.
 			if fn.Name.Name == "maintainSidebarReferenceReads" {
 				required[fn.Name.Name] = slices.DeleteFunc(required[fn.Name.Name], func(s string) bool { return s == "a.configuredExecutionForLocation" })
-				if strings.Index(body, "a.sidebarReferenceKey(owner)") > strings.Index(body, "if p.historyJob.Busy") || strings.Contains(body, ".OnResult =") {
+				if strings.Index(body, "a.sidebarReferenceKey(owner)") > strings.Index(body, "if p.primaryJob.Busy") || strings.Contains(body, ".OnResult =") {
 					issue("derived read loses early invalidation or final failure port")
 				}
 			}

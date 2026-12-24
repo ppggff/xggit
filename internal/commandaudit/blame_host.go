@@ -38,7 +38,7 @@ func blameHostSource(r *Report, rel string, file *ast.File) {
 		"Show":      {"blame_state.go:showBlame"},
 		"Begin":     {"blame_result.go:beginBlameRead"},
 		"Drop":      {"blame_result.go:beginBlameRead", "blame_result.go:publishBlameResult"},
-		"Select":    {"restore.go:applyPageInputs", "result_selection.go:applyResultSelection", "history_location_execution.go:applyHistoryLocation"},
+		"Select":    {"restore.go:applyPageInputs", "result_selection.go:applyResultSelection", "blame_open_execution.go:selectBlameOrigin"},
 		"Scrolled":  {"blame_reading.go:captureBlameComponentPose"},
 		"MoveTo":    {"page_list_reading.go:pageListTopPlan", "workspace_state.go:restorePageReading"},
 		"Reveal":    {"blame_reading.go:requestBlameReveal"},

@@ -139,7 +139,7 @@ func TestArtifactIntentAndExactHistorySelectionPersist(t *testing.T) {
 	p := newPage(r, "", "artifact")
 	p.commit = co
 	p.artifactKind = "mail-patch"
-	p.comparison = gitread.Comparison{Old: co.Parents[0], New: co.OID}
+	p.Comparison = gitread.Comparison{Old: co.Parents[0], New: co.OID}
 	if !artifactMailAvailableForTest(p) {
 		t.Fatal("ordinary commit unavailable")
 	}
@@ -156,7 +156,7 @@ func TestArtifactIntentAndExactHistorySelectionPersist(t *testing.T) {
 	p.query.Exact = []string{co.OID, co.Parents[0]}
 	q := newPage(r, "", "")
 	applyPageInputs(q, capturePage(p))
-	if q.artifactKind != "mail-patch" || q.comparison != p.comparison || !reflect.DeepEqual(q.query.Exact, p.query.Exact) {
+	if q.artifactKind != "mail-patch" || q.Comparison != p.Comparison || !reflect.DeepEqual(q.query.Exact, p.query.Exact) {
 		t.Fatal("lost export or selection descriptor")
 	}
 	p.query.Exact[0] = "changed"
@@ -170,7 +170,7 @@ func TestCancelArtifactPreservesRefreshAndRestoreDescriptor(t *testing.T) {
 	p := newPage(r, "", "artifact")
 	p.artifactKind = "mail-patch"
 	p.commit = gitread.Commit{OID: strings.Repeat("b", 40)}
-	p.comparison = gitread.Comparison{Old: strings.Repeat("a", 40), New: p.commit.OID}
+	p.Comparison = gitread.Comparison{Old: strings.Repeat("a", 40), New: p.commit.OID}
 	p.fileJob.Busy = true
 	stale := p.fileJob.Seq
 	cancelPageRead(p)
@@ -178,10 +178,10 @@ func TestCancelArtifactPreservesRefreshAndRestoreDescriptor(t *testing.T) {
 	q := newPage(r, "", "artifact")
 	saved := capturePage(p)
 	applyPageInputs(q, saved)
-	if p.fileJob.Busy || q.artifactKind != "mail-patch" || q.comparison != p.comparison || saved.Commit != p.commit.OID || saved.Commit == "" {
+	if p.fileJob.Busy || q.artifactKind != "mail-patch" || q.Comparison != p.Comparison || saved.Commit != p.commit.OID || saved.Commit == "" {
 		t.Fatal("cancel lost descriptor", saved)
 	}
-	if q.comparison.Old == "" || q.comparison.New == "" {
+	if q.Comparison.Old == "" || q.Comparison.New == "" {
 		t.Fatal("refresh cannot regenerate")
 	}
 }
@@ -189,7 +189,7 @@ func TestCancelArtifactPreservesRefreshAndRestoreDescriptor(t *testing.T) {
 func TestArtifactTabNamesDistinguishCommitFromEndpointComparison(t *testing.T) {
 	a := &App{prefs: defaults()}
 	p := newPage(nil, "", "artifact")
-	p.comparison = gitread.Comparison{Old: strings.Repeat("a", 40), New: strings.Repeat("b", 40)}
+	p.Comparison = gitread.Comparison{Old: strings.Repeat("a", 40), New: strings.Repeat("b", 40)}
 	p.artifactKind = "patch"
 	pair := artifactTitle(a, p)
 	p.artifactKind = "mail-patch"
@@ -202,8 +202,8 @@ func TestArtifactTabNamesDistinguishCommitFromEndpointComparison(t *testing.T) {
 func TestCancelSingleFileCommandKeepsReadingAndRejectsLateResult(t *testing.T) {
 	a, _, p := operationFixture(t)
 	p.kind = "working"
-	p.scope = "unstaged"
-	p.comparison = gitread.Comparison{Scope: "unstaged"}
+	p.Scope = "unstaged"
+	p.Comparison = gitread.Comparison{Scope: "unstaged"}
 	p.currentPath = "kept.txt"
 	p.file = gitread.File{Path: p.currentPath}
 	p.files = []gitread.File{p.file}
@@ -216,8 +216,8 @@ func TestCancelSingleFileCommandKeepsReadingAndRejectsLateResult(t *testing.T) {
 	canceled := false
 	p.fileJob.Cancel = func() { canceled = true }
 	result := a.ExecuteUICommand(a.pageCommandRequest("page.cancel", "{}"))
-	if result.Status != "completed" || !canceled || p.fileJob.Busy || len(p.files) != 1 || p.currentPath != "kept.txt" || string(p.raw) != "kept content" || !p.largeFile || p.comparison.Scope != "unstaged" {
-		t.Fatal(result, p.currentPath, p.comparison)
+	if result.Status != "completed" || !canceled || p.fileJob.Busy || len(p.files) != 1 || p.currentPath != "kept.txt" || string(p.raw) != "kept content" || !p.largeFile || p.Comparison.Scope != "unstaged" {
+		t.Fatal(result, p.currentPath, p.Comparison)
 	}
 	a.completeTask(&p.fileJob, stale, func() { p.raw = []byte("late wrong content") }, nil, cmdkernel.DiscardCanceledRead)
 	if string(p.raw) != "kept content" {
@@ -226,7 +226,7 @@ func TestCancelSingleFileCommandKeepsReadingAndRejectsLateResult(t *testing.T) {
 	saved := pageSnapshot(p)
 	q := newPage(p.repo, "restore", "working")
 	applyPageInputs(q, saved)
-	if q.currentPath != p.currentPath || q.comparison != p.comparison || q.draft.Text() != p.draft.Text() {
+	if q.currentPath != p.currentPath || q.Comparison != p.Comparison || q.draft.Text() != p.draft.Text() {
 		t.Fatal("cancel lost restore identity", saved)
 	}
 	if result := a.ExecuteUICommand(a.pageCommandRequest("page.cancel", "{}")); result.Error == nil {
@@ -236,12 +236,12 @@ func TestCancelSingleFileCommandKeepsReadingAndRejectsLateResult(t *testing.T) {
 func TestCancelWorkingDetailRetainsRefreshScope(t *testing.T) {
 	_, _, p := operationFixture(t)
 	p.kind = "working"
-	p.scope = "unstaged"
-	p.comparison = gitread.Comparison{Scope: "unstaged"}
+	p.Scope = "unstaged"
+	p.Comparison = gitread.Comparison{Scope: "unstaged"}
 	p.detailJob.Busy = true
 	cancelPageRead(p)
-	if p.comparison.Scope != "unstaged" || p.scope != "unstaged" || p.detailJob.Busy {
-		t.Fatal("working refresh lost scope", p.comparison, p.scope)
+	if p.Comparison.Scope != "unstaged" || p.Scope != "unstaged" || p.detailJob.Busy {
+		t.Fatal("working refresh lost scope", p.Comparison, p.Scope)
 	}
 }
 
@@ -251,9 +251,9 @@ func TestCancelCompareAndStashRetainRefreshDescriptors(t *testing.T) {
 			a, _, p := operationFixture(t)
 			p.kind = kind
 			p.commit = gitread.Commit{OID: strings.Repeat("b", 40)}
-			p.comparison = gitread.Comparison{Old: strings.Repeat("a", 40), New: p.commit.OID}
+			p.Comparison = gitread.Comparison{Old: strings.Repeat("a", 40), New: p.commit.OID}
 			p.detailJob.Busy = true
-			comp, commit := p.comparison, p.commit.OID
+			comp, commit := p.Comparison, p.commit.OID
 			result := a.ExecuteUICommand(a.pageCommandRequest("page.cancel", "{}"))
 			if result.Status != "completed" {
 				t.Fatal(result)
@@ -261,7 +261,7 @@ func TestCancelCompareAndStashRetainRefreshDescriptors(t *testing.T) {
 			saved := pageSnapshot(p)
 			q := newPage(p.repo, "restored", kind)
 			applyPageInputs(q, saved)
-			if p.comparison != comp || p.commit.OID != commit || saved.Commit != commit || q.comparison != comp {
+			if p.Comparison != comp || p.commit.OID != commit || saved.Commit != commit || q.Comparison != comp {
 				t.Fatal("cancel lost page descriptor", saved)
 			}
 		})
@@ -270,12 +270,12 @@ func TestCancelCompareAndStashRetainRefreshDescriptors(t *testing.T) {
 func TestCancelComparisonThenRefreshReadsSameEndpoints(t *testing.T) {
 	a, p, wait := readingFixture(t)
 	p.kind = "compare"
-	comp := p.comparison
+	comp := p.Comparison
 	p.detailJob.Busy = true
 	readRun(t, a, wait, "page.cancel", cmdexec.Args{})
 	readRun(t, a, wait, "page.refresh", cmdexec.Args{})
-	if p.comparison != comp || !p.hasDiff() || len(p.files) == 0 {
-		t.Fatal("canceled comparison cannot refresh", p.comparison, p.detailJob.Err, p.fileJob.Err)
+	if p.Comparison != comp || !p.hasDiff() || len(p.files) == 0 {
+		t.Fatal("canceled comparison cannot refresh", p.Comparison, p.detailJob.Err, p.fileJob.Err)
 	}
 }
 

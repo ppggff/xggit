@@ -237,7 +237,7 @@ func TestRecentHistoryOrdinaryEntriesRecordOnlySuccess(t *testing.T) {
 				}
 			}
 			deadline := time.After(10 * time.Second)
-			for s.current() == origin || s.current().historyJob.Busy || s.locateJob.Busy {
+			for s.current() == origin || s.current().primaryJob.Busy || s.locateJob.Busy {
 				select {
 				case fn := <-queue:
 					fn()
@@ -261,7 +261,7 @@ func TestRecentHistoryOrdinaryEntriesRecordOnlySuccess(t *testing.T) {
 			reading := capturePage(p)
 			p.awaitRestore(&reading)
 			a.readRestoredPage(s, p) // Explicit snapshot reload is not another visit.
-			for p.historyJob.Busy || p.detailJob.Busy || p.fileJob.Busy || p.treeJob.Busy {
+			for p.primaryJob.Busy || p.detailJob.Busy || p.fileJob.Busy || p.treeJob.Busy {
 				select {
 				case fn := <-queue:
 					fn()

@@ -48,7 +48,8 @@ func recentTagFixture(t *testing.T, a *App, kind string) navVisit {
 	}
 	info.Name = "refs/tags/" + name
 	p := newPage(a.current().repo, "Tag · "+name, "tag")
-	p.sourceRev, p.tag, p.draft = object, &info, p.draft.WithText(info.Name)
+	p.sourceRev, p.tag = object, &info
+	p.nameTag(info.Name)
 	a.current().pages.Append(p)
 	v := rememberRecentPage(t, a, p)
 	closePageForTest(t, a, a.current())
@@ -228,7 +229,7 @@ func TestRecentTagExplicitReuseSupersedesPendingRecentOpen(t *testing.T) {
 	}
 	s.refs = refs
 	p := newPage(s.repo, "comparison", "compare")
-	p.comparison = gitread.Comparison{Old: history.commit.Parents[0], New: s.repo.Head}
+	p.Comparison = gitread.Comparison{Old: history.commit.Parents[0], New: s.repo.Head}
 	s.pages.Append(p)
 	compare := rememberRecentPage(t, a, p)
 	closePageForTest(t, a, s)

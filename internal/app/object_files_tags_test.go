@@ -96,10 +96,10 @@ func TestObjectFileListPages(t *testing.T) {
 	a.commands.run = "another-run"
 	expired(uri, cursor)
 	a.commands.run = previousRun
-	previousComparison := p.comparison
-	p.comparison.Old = p.comparison.New
+	previousComparison := p.Comparison
+	p.Comparison.Old = p.Comparison.New
 	expired(uri, cursor)
-	p.comparison = previousComparison
+	p.Comparison = previousComparison
 	expired("xggit://ui/tabs/"+p.id+"/files", cursor)
 	p.currentPath = "bulk/001.txt"
 	expired(uri, cursor)

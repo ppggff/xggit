@@ -285,7 +285,7 @@ func (a *App) applyUndoReplay(e *cmdexec.Execution) error {
 	v.generation = s.undo.generation
 	s.undo.current, s.undo.busy, s.undo.notice = v, true, ""
 	if c.kind == "filter" || c.kind == "scope" {
-		s.undo.cancel = func() { p.historyJob.Stop() }
+		s.undo.cancel = func() { p.primaryJob.Stop() }
 		a.historyMode(s, p, false, a.prefs.HistoryBatch == 0, v.query)
 		return nil
 	}

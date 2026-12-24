@@ -138,7 +138,7 @@ func TestFixedComparisonDetailsSwapAndHistoryDisplay(t *testing.T) {
 	if !p.comparisonOnly || !tt.HasText("显示全部历史") || !tt.HasText("历史列表") {
 		t.Fatal("history presentation did not switch to the endpoints", a.error)
 	}
-	pair := p.comparison
+	pair := p.Comparison
 	if err := tt.Click("First"); err != nil {
 		t.Fatal(err)
 	}
@@ -157,7 +157,7 @@ func TestFixedComparisonDetailsSwapAndHistoryDisplay(t *testing.T) {
 		t.Fatal(err)
 	}
 	r, _ = a.UICommandResult(a.commands.order[len(a.commands.order)-1])
-	if done := wait(r); done.CommandID != "comparison.inspect" || done.Status != "completed" || p.comparison != pair || p.comparisonInspection != nil {
+	if done := wait(r); done.CommandID != "comparison.inspect" || done.Status != "completed" || p.Comparison != pair || p.comparisonInspection != nil {
 		t.Fatal("return did not restore the original pair", done, a.error)
 	}
 	settleKeyboard(tt)
@@ -234,7 +234,7 @@ func TestFixedComparisonDetailsSwapAndHistoryDisplay(t *testing.T) {
 	if state := comparisonOptions(q).History; state.Status != "ready" || !state.FilterFile || state.Path != q.currentPath || state.OldCount != 1 {
 		t.Fatal("comparison timeline did not filter by selected file", state)
 	}
-	base, path := q.comparison, q.currentPath
+	base, path := q.Comparison, q.currentPath
 	tabCount := a.current().pages.Len()
 	if err := tt.Click("Second"); err != nil {
 		t.Fatal(err)
@@ -251,7 +251,7 @@ func TestFixedComparisonDetailsSwapAndHistoryDisplay(t *testing.T) {
 		t.Fatal(err)
 	}
 	r, _ = a.UICommandResult(a.commands.order[len(a.commands.order)-1])
-	if done := wait(r); done.CommandID != "comparison.inspect" || done.Status != "completed" || q.comparison != base || q.currentPath != path || a.current().pages.Len() != tabCount || q.comparisonInspection != nil {
+	if done := wait(r); done.CommandID != "comparison.inspect" || done.Status != "completed" || q.Comparison != base || q.currentPath != path || a.current().pages.Len() != tabCount || q.comparisonInspection != nil {
 		t.Fatal("return lost the pinned comparison, file or tab", done, a.error)
 	}
 }
@@ -263,7 +263,7 @@ func TestComparisonInspectionSupersedesPendingReads(t *testing.T) {
 	wait(selectHistory(t, a, p, cmdexec.Args{Mode: "replace", Commits: []string{old, next}}))
 	readRun(t, a, wait, "comparison.pin", cmdexec.Args{})
 	p = a.current().current()
-	initial, path := p.comparison, p.currentPath
+	initial, path := p.Comparison, p.currentPath
 	inspect := func(oid string) cmdexec.Result {
 		return a.ExecuteUICommand(a.pageCommandRequest("comparison.inspect", string(cmdexec.EncodeArgs(cmdexec.Args{Target: oid}))))
 	}
@@ -279,8 +279,8 @@ func TestComparisonInspectionSupersedesPendingReads(t *testing.T) {
 		t.Fatal("a new row did not supersede the previous selection", second)
 	}
 	back := inspect("")
-	if done := wait(back); done.Status != "completed" || p.comparisonInspection != nil || p.comparison != initial || p.currentPath != path || !p.explicitCommitComparison() {
-		t.Fatal("pending inspection replaced the restored comparison", done, p.comparison, p.currentPath)
+	if done := wait(back); done.Status != "completed" || p.comparisonInspection != nil || p.Comparison != initial || p.currentPath != path || !p.explicitCommitComparison() {
+		t.Fatal("pending inspection replaced the restored comparison", done, p.Comparison, p.currentPath)
 	}
 	for _, request := range []cmdexec.Result{first, second} {
 		if done := wait(request); done.Status != "canceled" && done.Status != "superseded" {

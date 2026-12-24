@@ -68,7 +68,7 @@ func (a *App) cliViewToken(s *session, p *page) string {
 	// A newly loaded directory can change file.next without changing the
 	// selected file, sort or filter. Scrolling and folding keep this order.
 	return cmdkernel.Key([]any{a.fileBodyScene(s, p), a.fileBodyDocumentIdentity(p), p.preview, p.displayedReading().side, p.commit.OID, p.selected.revision, rows, p.row,
-		p.fileJob.Seq, p.fileJob.Busy, p.detailJob.Seq, p.detailJob.Busy, p.historyJob.Seq, p.historyJob.Busy, p.detail.next.selected,
+		p.fileJob.Seq, p.fileJob.Busy, p.detailJob.Seq, p.detailJob.Busy, p.primaryJob.Seq, p.primaryJob.Busy, p.detail.next.selected,
 		p.treeProjection, p.fileOptions, p.todoListValue().Selected, a.automation.ui.steering, p.detailsHidden, p.filesHidden, a.workspaceModalOpen()})
 }
 
@@ -119,7 +119,7 @@ func (a *App) cliUIState(req automation.Request, r automation.UIRequest, g cliSc
 	}
 	if p.kind != "todo" {
 		file := a.displayedFiles(s, p).selected
-		v.Selected = &cliUIViewTarget{Kind: "file", Path: file, Commit: p.commit.OID, Old: p.comparison.Old, New: p.comparison.New, Scope: p.scope}
+		v.Selected = &cliUIViewTarget{Kind: "file", Path: file, Commit: p.commit.OID, Old: p.Comparison.Old, New: p.Comparison.New, Scope: p.Scope}
 	}
 	if p.kind == "todo" && a.collaboration.store != nil {
 		selected := p.todoListValue().Selected
@@ -135,9 +135,9 @@ func (a *App) cliUIState(req automation.Request, r automation.UIRequest, g cliSc
 	switch {
 	case s.unavailable != nil:
 		v.Readiness, v.Reason = "unavailable", "repository_unavailable"
-	case p.historyJob.Busy || p.detailJob.Busy || p.fileJob.Busy || p.detail.next.selected || p.sourceRefreshing():
+	case p.primaryJob.Busy || p.detailJob.Busy || p.fileJob.Busy || p.detail.next.selected || p.sourceRefreshing():
 		v.Readiness, v.Reason = "loading", "reading_pending"
-	case p.historyJob.Err != "" || p.detailJob.Err != "" || p.fileJob.Err != "":
+	case p.primaryJob.Err != "" || p.detailJob.Err != "" || p.fileJob.Err != "":
 		v.Readiness, v.Reason = "failed", "reading_failed"
 	case p.restoreUnfinished() || p.placePending():
 		v.Readiness, v.Reason = "loading", "reading_pending"
@@ -159,7 +159,7 @@ func (a *App) cliUIState(req automation.Request, r automation.UIRequest, g cliSc
 			v.HistoryWindow = p.displayedHistory().window(p)
 		} else if hasHistory(p) {
 			v.HistoryWindow = historyWindow(p)
-			v.HistoryResult = p.historyJob.Result
+			v.HistoryResult = p.primaryJob.Result
 		}
 		// Only these four jobs may cross the CLI grant boundary.
 		slots := p.jobRefs(s)

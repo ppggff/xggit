@@ -275,7 +275,7 @@ func TestHistoryLocationOutsideFilterSupersessionAndRestore(t *testing.T) {
 	before := slices.Clone(b.prefs.NavigatorRecent)
 	b.readRestoredPage(owner, target)
 	deadline := time.After(10 * time.Second)
-	for target.historyJob.Busy || target.detailJob.Busy || target.fileJob.Busy {
+	for target.primaryJob.Busy || target.detailJob.Busy || target.fileJob.Busy {
 		select {
 		case fn := <-queue:
 			fn()

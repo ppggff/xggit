@@ -114,7 +114,7 @@ func (v *filesViewIntent) taskGuard(a *App, generation uint64) cmdkernel.Guard {
 func fileTreeValue(p *page) filelist.Summary { return p.fileOptions.Summary(p.mode == 1) }
 
 func (v *filesViewIntent) matches(p *page) bool {
-	return p.detail.next.mode == nil && !p.detail.next.selected && !p.detailJob.Busy && v.comparison == p.comparison && v.mode == p.mode && v.side == p.side && v.scope == p.scope && v.selection == p.selected.revision
+	return p.detail.next.mode == nil && !p.detail.next.selected && !p.detailJob.Busy && v.comparison == p.Comparison && v.mode == p.mode && v.side == p.Side && v.scope == p.Scope && v.selection == p.selected.revision
 }
 
 func (a *App) prepareFilesView(target filesTarget) (*filesViewIntent, error) {
@@ -134,7 +134,7 @@ func (a *App) prepareFilesView(target filesTarget) (*filesViewIntent, error) {
 	if target.ProjectionToken != "" && target.ProjectionToken != fileTreeToken(p) {
 		return nil, fmt.Errorf("目录视图已变化，请重新查询")
 	}
-	return &filesViewIntent{owner: s, page: p, guard: a.historyOwnerGuard(s, p), comparison: p.comparison, mode: p.mode, side: p.side, scope: p.scope, selection: p.selected.revision}, nil
+	return &filesViewIntent{owner: s, page: p, guard: a.historyOwnerGuard(s, p), comparison: p.Comparison, mode: p.mode, side: p.Side, scope: p.Scope, selection: p.selected.revision}, nil
 }
 
 func (a *App) resolveFilesFilter(_ string, r filesFilterRequest) (*filesViewIntent, error) {
@@ -375,7 +375,7 @@ func (a *App) filesViewState(p *page) *UIFilesViewState {
 	}
 	v := fileTreeValue(p)
 	out := &UIFilesViewState{Order: v.Order, View: v.View, PartialList: p.fileListPartial, StatisticsLoading: p.statsJob.Busy}
-	if p.mode == 1 && p.directory != nil && p.directory.comparison == p.comparison {
+	if p.mode == 1 && p.directory != nil && p.directory.comparison == p.Comparison {
 		out.StatisticsError = p.directory.statisticsError
 	} else if p.directory == nil && (p.mode == 1 || len(p.files) > 0) {
 		out.StatisticsError = p.fileStatisticsError

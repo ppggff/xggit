@@ -83,18 +83,18 @@ func (a *App) projectFileBodySurface(c *ui.Context, s *session, p *page) (fileBo
 		}
 	}
 	actions := func(side int) []filebodyview.MenuItem {
-		historyRev, historyPath := historyFileSource(p.repo, p.comparison, p.file, p.scope, side)
-		blameRev, blamePath := fileSource(p.repo, p.comparison, p.file, p.scope, side)
+		historyRev, historyPath := historyFileSource(p.repo, p.Comparison, p.file, p.Scope, side)
+		blameRev, blamePath := fileSource(p.repo, p.Comparison, p.file, p.Scope, side)
 		return []filebodyview.MenuItem{
 			f.item(text("文件历史"), "file.history", cmdexec.Args{Path: historyPath, Revision: historyRev}, !fileNavigationTarget(p.repo, historyRev, historyPath), false),
 			f.item("Blame", "file.blame", cmdexec.Args{Path: blamePath, Revision: blameRev}, !fileNavigationTarget(p.repo, blameRev, blamePath) || p.file.Mode == "160000" || p.file.Status == "submodule" || p.module != nil, false),
 		}
 	}
 	v.FileMenu = actions(fileNavigationSide(p))
-	if p.scope != "conflicts" {
+	if p.Scope != "conflicts" {
 		v.FileMenu = append(v.FileMenu, filebodyview.MenuItem{Label: text("新版本"), Children: actions(0)}, filebodyview.MenuItem{Label: text("旧版本"), Children: actions(1)})
 	}
-	if p.comparison.IgnoreSpace {
+	if p.Comparison.IgnoreSpace {
 		v.Ignore = f.control(text("忽略空白"), "", "", "comparison.configure", cmdexec.Args{IgnoreSpace: cmdexec.Bool(false)}, false, false)
 	}
 	if p.preview == 0 && p.hasDiff() {
@@ -129,17 +129,17 @@ func (a *App) projectFileBodySurface(c *ui.Context, s *session, p *page) (fileBo
 		f.item(text("单栏 Diff"), "editor.configure", cmdexec.Args{Columns: "1"}, false, pageOptions.Layout == 1),
 		f.item(text("Diff 自动换行"), "editor.configure", cmdexec.Args{WrapEditor: "diff", Wrap: cmdexec.Bool(!pageOptions.Wrap)}, false, pageOptions.Wrap),
 		f.item(text("源码自动换行"), "editor.configure", cmdexec.Args{WrapEditor: "source", Wrap: cmdexec.Bool(!pageOptions.SourceWrap)}, false, pageOptions.SourceWrap),
-		f.item(text("忽略空白"), "comparison.configure", cmdexec.Args{IgnoreSpace: cmdexec.Bool(!p.comparison.IgnoreSpace)}, false, p.comparison.IgnoreSpace),
+		f.item(text("忽略空白"), "comparison.configure", cmdexec.Args{IgnoreSpace: cmdexec.Bool(!p.Comparison.IgnoreSpace)}, false, p.Comparison.IgnoreSpace),
 		f.item(text("显示不可见字符"), "editor.configure", cmdexec.Args{Whitespace: cmdexec.Bool(!pageOptions.ShowWhitespace)}, false, pageOptions.ShowWhitespace),
 	)
-	if p.preview != 0 && (p.comparison.Old != "" || p.scope == "conflicts") {
+	if p.preview != 0 && (p.Comparison.Old != "" || p.Scope == "conflicts") {
 		labels := []string{text("新版本"), text("旧版本")}
-		if p.scope == "conflicts" {
+		if p.Scope == "conflicts" {
 			v.SidesLabel = text("版本")
 			labels = []string{text("工作区"), text("共同基准"), text("我方"), text("对方")}
 		}
 		for i, side := range availableFileSides(p) {
-			item := f.item(labels[i], "file.side", cmdexec.Args{Side: side}, false, p.side == i)
+			item := f.item(labels[i], "file.side", cmdexec.Args{Side: side}, false, p.Side == i)
 			v.Sides = append(v.Sides, filebodyview.Choice{Key: item.Key, Label: item.Label, Selected: item.Checked})
 		}
 	}
@@ -158,14 +158,14 @@ func (a *App) projectFileBodySurface(c *ui.Context, s *session, p *page) (fileBo
 			v.FileStats = ""
 		}
 		if p.kind == "working" && !p.detailJob.Busy && p.detailJob.Err == "" && p.message == "此范围没有文件改动" {
-			v.EmptyTitle = fmt.Sprintf(text("%s范围内没有文件改动"), text(worktreeCommentScopeLabel(p.scope)))
+			v.EmptyTitle = fmt.Sprintf(text("%s范围内没有文件改动"), text(worktreeCommentScopeLabel(p.Scope)))
 			v.Message = ""
 			counts := p.visibleWorkingCounts()
 			if len(counts) == 5 && counts["staged"] == 0 && counts["unstaged"] == 0 && counts["untracked"] == 0 && counts["conflicts"] == 0 && counts["all"] == 0 {
 				v.EmptyTitle = text("工作区干净")
 				v.Message = text("没有待提交的文件")
-			} else if counts["all"] > 0 && p.scope != "all" {
-				if p.scope == "conflicts" {
+			} else if counts["all"] > 0 && p.Scope != "all" {
+				if p.Scope == "conflicts" {
 					v.EmptyTitle = text("没有冲突")
 				}
 				label := fmt.Sprintf(text("查看全部 %d 个文件"), counts["all"])
@@ -273,9 +273,9 @@ func (a *App) projectArtifactSurface(c *ui.Context, f fileBodyFrame) fileBodyFra
 	} else if p.artifactKind == "mail-patch" {
 		label = tr(c, "提交 Patch")
 	}
-	title := label + " · " + a.short(p.comparison.Old) + " → " + a.short(p.comparison.New)
+	title := label + " · " + a.short(p.Comparison.Old) + " → " + a.short(p.Comparison.New)
 	v := filebodyview.Surface{Path: title, BasePath: title, Loading: p.loadingSnapshot, HideContent: !p.hasSource()}
-	if p.artifactKind == "mail-patch" && p.commit.OID != "" && p.commit.OID == p.comparison.New {
+	if p.artifactKind == "mail-patch" && p.commit.OID != "" && p.commit.OID == p.Comparison.New {
 		v.ArtifactSummary = strings.TrimSpace(p.commit.Subject())
 		if name := strings.TrimSpace(p.commit.Author); name != "" && v.ArtifactSummary != "" {
 			v.ArtifactSummary = name + " · " + v.ArtifactSummary

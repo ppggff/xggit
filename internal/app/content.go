@@ -23,10 +23,10 @@ func historyFileSource(r *gitread.Repo, c gitread.Comparison, f gitread.File, sc
 }
 
 func fileNavigationSide(p *page) int {
-	if p.preview == 0 && p.hasDiff() && p.scope != "conflicts" {
+	if p.preview == 0 && p.hasDiff() && p.Scope != "conflicts" {
 		return 0
 	}
-	return p.side
+	return p.Side
 }
 
 func fileNavigationTarget(r *gitread.Repo, revision, path string) bool {

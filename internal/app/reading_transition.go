@@ -46,21 +46,21 @@ func fileSideName(scope string, side int) string {
 	return "new"
 }
 func availableFileSides(p *page) []string {
-	if p.scope == "conflicts" {
+	if p.Scope == "conflicts" {
 		return []string{"worktree", "base", "ours", "theirs"}
 	}
-	if p.comparison.Old != "" {
+	if p.Comparison.Old != "" {
 		return []string{"new", "old"}
 	}
 	return []string{}
 }
 func readingValue(p *page) readingSummary {
-	v := readingSummary{Mode: detailModeName(p.mode), Side: fileSideName(p.scope, p.side), Path: p.currentPath, SourceRevision: p.sourceRev, SourcePath: p.sourcePath}
+	v := readingSummary{Mode: detailModeName(p.mode), Side: fileSideName(p.Scope, p.Side), Path: p.currentPath, SourceRevision: p.sourceRev, SourcePath: p.sourcePath}
 	if p.detail.next.mode != nil {
 		v.PendingMode = detailModeName(*p.detail.next.mode)
 	}
 	if p.detail.next.side != nil {
-		v.PendingSide = fileSideName(p.scope, *p.detail.next.side)
+		v.PendingSide = fileSideName(p.Scope, *p.detail.next.side)
 	}
 	return v
 }
@@ -71,7 +71,7 @@ func prepareReadingTransition(id string, args cmdexec.Args, p *page) (*readingTr
 	if reason := readingPageDisabled(p, id); reason != "" {
 		return nil, fmt.Errorf("%s", reason)
 	}
-	v := &readingTransitionIntent{comparison: p.comparison, scope: p.scope, path: p.currentPath, sourceRevision: p.sourceRev, sourcePath: p.sourcePath, mode: p.mode, side: p.side, nextMode: p.mode, nextSide: p.side, preview: p.preview, full: p.fullContext, selection: p.selected.revision}
+	v := &readingTransitionIntent{comparison: p.Comparison, scope: p.Scope, path: p.currentPath, sourceRevision: p.sourceRev, sourcePath: p.sourcePath, mode: p.mode, side: p.Side, nextMode: p.mode, nextSide: p.Side, preview: p.preview, full: p.fullContext, selection: p.selected.revision}
 	if id == "detail.mode" {
 		if args.Mode == "tree" {
 			v.nextMode = 1
@@ -93,7 +93,7 @@ func prepareReadingTransition(id string, args cmdexec.Args, p *page) (*readingTr
 	return v, nil
 }
 func (v *readingTransitionIntent) matches(p *page) bool {
-	return p != nil && p.comparison == v.comparison && p.scope == v.scope && p.currentPath == v.path && p.sourceRev == v.sourceRevision && p.sourcePath == v.sourcePath && p.mode == v.mode && p.side == v.side && p.fullContext == v.full && p.selected.revision == v.selection
+	return p != nil && p.Comparison == v.comparison && p.Scope == v.scope && p.currentPath == v.path && p.sourceRev == v.sourceRevision && p.sourcePath == v.sourcePath && p.mode == v.mode && p.Side == v.side && p.fullContext == v.full && p.selected.revision == v.selection
 }
 func (v *readingTransitionIntent) clearPending(p *page) {
 	if p == nil {

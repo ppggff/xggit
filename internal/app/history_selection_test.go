@@ -122,13 +122,13 @@ func TestHistorySelectionExplicitOwnerAndReadyReadingArePreserved(t *testing.T) 
 	if r.Status != "completed" {
 		t.Fatal(r)
 	}
-	p.mode, p.side, p.currentPath = 1, 1, "second.go"
+	p.mode, p.Side, p.currentPath = 1, 1, "second.go"
 	setBodySourceFixture(p, textCode("second.go", []byte("old-side source\n")))
 	rememberDetail(p)
 	seq := p.detailJob.Seq
 	ready := selectHistory(t, a, p, cmdexec.Args{Mode: "replace", Commits: []string{p.commits[0].OID}})
-	if ready.Status != "completed" || p.mode != 1 || p.side != 1 || p.currentPath != "second.go" || !p.hasSource() || p.detailJob.Seq != seq {
-		t.Fatal("ready path reset loaded reading", ready.Status, p.mode, p.side)
+	if ready.Status != "completed" || p.mode != 1 || p.Side != 1 || p.currentPath != "second.go" || !p.hasSource() || p.detailJob.Seq != seq {
+		t.Fatal("ready path reset loaded reading", ready.Status, p.mode, p.Side)
 	}
 	otherRepo := &gitread.Repo{Path: "/other", Common: "/other/.git", EmptyTree: strings.Repeat("0", 40)}
 	otherPage := newPage(otherRepo, "other", "history")
@@ -166,8 +166,8 @@ func TestHistorySelectionNativeTableGesturesUseCommandAndOldBefore(t *testing.T)
 	if err := clickCommitTitle(tt, "selection subject 2", ui.Cmd, false); err != nil {
 		t.Fatal(err)
 	}
-	if p.selected.Len() != 2 || p.comparison.New != p.commits[0].OID || p.comparison.Old != p.commits[2].OID {
-		t.Fatal("native pair/direction changed", p.comparison)
+	if p.selected.Len() != 2 || p.Comparison.New != p.commits[0].OID || p.Comparison.Old != p.commits[2].OID {
+		t.Fatal("native pair/direction changed", p.Comparison)
 	}
 	if err := clickCommitTitle(tt, "selection subject 4", ui.Shift, false); err != nil {
 		t.Fatal(err)

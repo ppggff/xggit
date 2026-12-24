@@ -70,9 +70,9 @@ func TestLargeFileOptInAndOldIdentityCleanup(t *testing.T) {
 	}
 	p := newPage(r, "file", "compare")
 	p.mode = 1
-	p.comparison.New = r.Head
+	p.Comparison.New = r.Head
 	f := gitread.File{Path: "large.txt"}
-	apply, err := readFile(context.Background(), r, p.comparison, 1, 0, "", false, f)
+	apply, err := readFile(context.Background(), r, p.Comparison, 1, 0, "", false, f)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -81,7 +81,7 @@ func TestLargeFileOptInAndOldIdentityCleanup(t *testing.T) {
 	if !p.largeFile || p.fileSize != size || len(p.raw) != 0 || p.hasSource() {
 		t.Fatal("automatic payload loaded")
 	}
-	apply, err = readFileLimit(context.Background(), r, p.comparison, 1, 0, "", false, f, gitread.MaxOutput)
+	apply, err = readFileLimit(context.Background(), r, p.Comparison, 1, 0, "", false, f, gitread.MaxOutput)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -131,11 +131,11 @@ func TestNonCommitTagCannotBecomeHistoryRoot(t *testing.T) {
 	}
 	p := newPage(s.repo, "Tag · blob", "tag")
 	p.sourceRev = "object"
-	p.draft = p.draft.WithText("refs/tags/blob")
+	p.nameTag("refs/tags/blob")
 	saved := pageSnapshot(p)
 	q := newPage(s.repo, saved.Title, saved.Kind)
 	applyPageInputs(q, saved)
-	if q.sourceRev != "object" || q.draft.Text() != "refs/tags/blob" {
+	if q.sourceRev != "object" || q.tagName != "refs/tags/blob" || q.draft.Text() != q.tagName {
 		t.Fatal("tag object identity lost")
 	}
 }
@@ -144,7 +144,7 @@ func TestTagAliasesAndFileOnlyRefreshIdentity(t *testing.T) {
 	r := &gitread.Repo{}
 	p := newPage(r, "Tag · first", "tag")
 	p.sourceRev = "same-object"
-	p.draft = p.draft.WithText("refs/tags/first")
+	p.nameTag("refs/tags/first")
 	s := &session{pages: workspacenav.Of(p)}
 	if tagPageIndex(s, "refs/tags/second", "same-object", r.Location()) != -1 {
 		t.Fatal("alias reused wrong tag name")
@@ -154,13 +154,13 @@ func TestTagAliasesAndFileOnlyRefreshIdentity(t *testing.T) {
 	}
 	p = newPage(r, "working result", "compare")
 	p.mode = 1
-	p.comparison.New = "WORKTREE"
+	p.Comparison.New = "WORKTREE"
 	p.currentPath = "chosen.go"
 	p.file = gitread.File{Path: p.currentPath}
 	if !refreshesSingleFile(p) {
 		t.Fatal("WORKTREE single file would be read as a tree")
 	}
-	p.comparison.New = "commit"
+	p.Comparison.New = "commit"
 	p.module = &gitread.SubmoduleInfo{Path: "modules/demo"}
 	if !refreshesSingleFile(p) {
 		t.Fatal("module would lose selected entry")

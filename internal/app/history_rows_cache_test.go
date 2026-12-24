@@ -96,7 +96,7 @@ func TestHistoryRowsCacheReusesValuesAcrossNativeUnmount(t *testing.T) {
 		t.Fatal("new references must update cached badges")
 	}
 	first = rendered
-	p.historyJob.Seq++
+	p.primaryJob.Seq++
 	tester.Frame()
 	if sameRows(first, rendered) || first.model.Values().Projection == rendered.model.Values().Projection {
 		t.Fatal("a refreshed history generation must replace the cached projection")
@@ -122,7 +122,7 @@ func TestHistoryRowsCacheKeepsOldGenerationAfterReplacement(t *testing.T) {
 	p.commits = []gitread.Commit{{OID: "replacement", Message: "new"}}
 	p.graph = graph.Build(p.commits, nil)
 	p.row = 0
-	p.historyJob.Seq++
+	p.primaryJob.Seq++
 	tester.Frame()
 	if first.OID(0) != id || frame.rows.OID(0) != "replacement" {
 		t.Fatal("native snapshot changed across graph replacement")

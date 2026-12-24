@@ -51,7 +51,7 @@ func TestHistoryFilterInterruptedSingleRetry(t *testing.T) {
 	a, p, _ := readingFixture(t)
 	p.filterRunning = true
 	p.failedQuery = &QueryFailure{Kind: "history", Status: "interrupted", Error: "context canceled", Query: p.query}
-	p.historyJob.Err = "context canceled"
+	p.primaryJob.Err = "context canceled"
 	var v historyview.Values
 	tt := ui.NewTester(func(c *ui.Context) { v = a.projectHistory(c, a.current(), p).model.Values() }, 1100, 400)
 	tt.Frame()
@@ -296,7 +296,7 @@ func TestCanceledLocateSurvivesHistoryReads(t *testing.T) {
 				}
 			case "filter-cancel":
 				got := a.ExecuteUICommand(a.pageCommandRequest("history.search", `{"query":"First","kind":"message"}`))
-				if got.Status != "accepted" || !p.historyJob.Busy {
+				if got.Status != "accepted" || !p.primaryJob.Busy {
 					t.Fatal(got.Status, got.Error)
 				}
 				readRun(t, a, wait, "task.cancel", a.cancelArguments(p.jobRefs(a.current())[pageHistorySlot]))

@@ -57,7 +57,7 @@ func detailsPanelAvailable(p *page) bool {
 }
 func (a *App) detailFrameToken(s *session, p *page) string {
 	d := renderedDetailPage(p)
-	return cmdkernel.Key([]any{a.detailScene(s, p), p.selected.revision, p.commit.OID, p.comparison, p.comparisonOnly, p.comparisonHistoryObservation(), p.scope, p.parent, p.stashPart, requestedDetailMode(p), p.currentPath, p.infoOpen, p.comparisonMetadata, p.collaboration.Open, p.filesHidden, p.detailsHidden, p.detailFocus, p.infoReadingVersion, p.restoreParked(), p.restoring(), p.listTarget() != nil, p.detail.next.selected, p.detailJob.Seq, p.detailJob.Busy, p.fileJob.Seq, p.fileJob.Busy, p.historyJob.Seq, p.historyJob.Busy, infoDocumentIdentity(d), d.loadingSnapshot, a.prefs.History, a.prefs.Files, a.layoutSize("commit-info", p), a.prefs.HashLength, bookmarkIndex(a.prefs.Stars[s.repo.Identity()], Bookmark{Kind: "commit", Target: d.commit.OID})})
+	return cmdkernel.Key([]any{a.detailScene(s, p), p.selected.revision, p.commit.OID, p.Comparison, p.comparisonOnly, p.comparisonHistoryObservation(), p.Scope, p.parent, p.stashPart, requestedDetailMode(p), p.currentPath, p.infoOpen, p.comparisonMetadata, p.collaboration.Open, p.filesHidden, p.detailsHidden, p.detailFocus, p.infoReadingVersion, p.restoreParked(), p.restoring(), p.listTarget() != nil, p.detail.next.selected, p.detailJob.Seq, p.detailJob.Busy, p.fileJob.Seq, p.fileJob.Busy, p.primaryJob.Seq, p.primaryJob.Busy, infoDocumentIdentity(d), d.loadingSnapshot, a.prefs.History, a.prefs.Files, a.layoutSize("commit-info", p), a.prefs.HashLength, bookmarkIndex(a.prefs.Stars[s.repo.Identity()], Bookmark{Kind: "commit", Target: d.commit.OID})})
 }
 func (a *App) parentShort(id string, parents []string) string {
 	n := len(a.short(id))
@@ -112,7 +112,7 @@ func (a *App) projectDetail(c *ui.Context, s *session, p *page, includeCommitInf
 		w.Notice = tr(c, p.notice)
 	}
 	if p.restoring() {
-		w.Restoring, w.RestorePath, w.RestoreError = true, tr(c, "恢复页面：")+p.restoreLocation(), jobErrorFor(c, &p.historyJob)
+		w.Restoring, w.RestorePath, w.RestoreError = true, tr(c, "恢复页面：")+p.restoreLocation(), jobErrorFor(c, &p.primaryJob)
 	}
 	disabled := detailTargetPending(p) || d.loadingSnapshot || p.restoreUnfinished()
 	v := detailview.Values{Scene: f.scene, Token: f.token, DocumentID: infoDocumentIdentity(d), ReadingVersion: d.infoReadingVersion, Reading: d.infoReadingValue(), HasHistory: w.HasHistory, Empty: hasHistory(d) && d.commit.OID == "", Disabled: disabled, Working: d.kind == "working", FilesHidden: p.filesHidden, InfoOpen: p.infoOpen, Files: a.prefs.Files, CommitInfoHeight: a.layoutSize("commit-info", p), Background: a.customThemeRegion(c.Theme(), "detail"), MenuBorder: paletteWidget(c, "action.border", a), MenuDecorated: widgetDecorated(c, "action.border", a), Comparison: comparisonLabel(a, d), ComparisonTooltip: comparisonIdentity(d), OID: d.commit.OID, Subject: d.commit.Subject(), Message: d.commit.Message, Author: d.commit.Author, AuthorEmail: d.commit.Identity().Email, Avatars: a.avatarProjection(c, p), AuthorTooltip: personTooltip(d.commit, c.Locale()), Date: time.Unix(d.commit.Time, 0).Format("2006-01-02"), DateTooltip: dateTooltip(d.commit, time.Now(), c.Locale()), Error: jobErrorFor(c, &p.detailJob)}
@@ -128,7 +128,7 @@ func (a *App) projectDetail(c *ui.Context, s *session, p *page, includeCommitInf
 		} else {
 			target := p.commit.Subject()
 			if p.explicitCommitComparison() {
-				target = a.short(p.comparison.Old) + " → " + a.short(p.comparison.New)
+				target = a.short(p.Comparison.Old) + " → " + a.short(p.Comparison.New)
 			}
 			if target == "" {
 				target = a.short(p.commit.OID)
@@ -152,9 +152,9 @@ func (a *App) projectDetail(c *ui.Context, s *session, p *page, includeCommitInf
 		v.Subject = tr(c, "版本比较")
 	}
 	if d.explicitCommitComparison() {
-		v.OID = d.comparison.New
+		v.OID = d.Comparison.New
 		commits := d.comparisonCommitPair()
-		for i, id := range [2]string{d.comparison.Old, d.comparison.New} {
+		for i, id := range [2]string{d.Comparison.Old, d.Comparison.New} {
 			commit := commits[i]
 			side := tr(c, [2]string{"旧侧", "新侧"}[i])
 			row := detailview.ComparisonRow{Side: side, Hash: a.short(id), OID: id, Subject: commit.Subject()}
@@ -197,7 +197,7 @@ func (a *App) projectDetail(c *ui.Context, s *session, p *page, includeCommitInf
 	}
 	if v.Working {
 		for _, scope := range []string{"staged", "unstaged", "untracked", "conflicts", "all"} {
-			addChoice("working", worktreeCommentScopeLabel(scope), "comparison.configure", cmdexec.Args{Scope: scope}, d.scope == scope)
+			addChoice("working", worktreeCommentScopeLabel(scope), "comparison.configure", cmdexec.Args{Scope: scope}, d.Scope == scope)
 			if n, ok := d.visibleWorkingCounts()[scope]; ok {
 				choices[len(choices)-1].Control.Count = strconv.Itoa(n)
 			}
@@ -242,7 +242,7 @@ func (a *App) projectDetail(c *ui.Context, s *session, p *page, includeCommitInf
 		v.Info.Marker = a.themeColor("search.match.background", background)
 		v.Info.IconColor = a.themeColor("search.match.text", foreground)
 	}
-	if (!disabled || v.Frozen) && (v.Working || fixedFileRevision(d.commit.OID) || fixedFileRevision(d.comparison.New)) {
+	if (!disabled || v.Frozen) && (v.Working || fixedFileRevision(d.commit.OID) || fixedFileRevision(d.Comparison.New)) {
 		raw, _ := json.Marshal(collaboration.Request{Repository: a.repositoryCommandKey(s), Page: p.id, Kind: "toggle"})
 		if !disabled {
 			f.requests["collaboration-toggle"] = UICommandRequest{Version: UICommandSchema, ID: "collaboration.view", Arguments: raw, Source: "button"}
@@ -272,7 +272,7 @@ func (a *App) projectDetail(c *ui.Context, s *session, p *page, includeCommitInf
 	if v.Working && v.Comments.Key != "" {
 		menus = append(menus, detailview.MenuItem{Menu: "working-overflow", Control: v.Comments}, detailview.MenuItem{Menu: "working-overflow", Separator: true})
 	}
-	exportOff := d.fileJob.Busy || d.detailJob.Busy || d.comparison.Scope != "" || d.comparison.Old == "" || d.comparison.New == ""
+	exportOff := d.fileJob.Busy || d.detailJob.Busy || d.Comparison.Scope != "" || d.Comparison.Old == "" || d.Comparison.New == ""
 	addMenu("commit", "生成 Diff…", "artifact.open", cmdexec.Args{Kind: "diff"}, exportOff)
 	addMenu("commit", "生成 Patch…", "artifact.open", cmdexec.Args{Kind: "patch"}, exportOff)
 	separator("commit")

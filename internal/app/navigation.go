@@ -9,6 +9,7 @@ import (
 	"xggit/internal/cmdexec"
 	"xggit/internal/gitread"
 	"xggit/internal/graph"
+	"xggit/internal/readtarget"
 )
 
 // One trail per repository, shared by all its content tabs. Page pointers keep
@@ -24,7 +25,7 @@ type visit struct {
 	more              bool
 	page              *page
 	commit            gitread.Commit
-	readingTarget
+	readtarget.ReadingTarget
 	selected []string
 	cursor   string
 	parent   int
@@ -35,7 +36,7 @@ type navigation struct {
 }
 
 func currentVisit(p *page) visit {
-	v := visit{commits: p.commits, query: cloneUIQuery(p.query), start: p.historyStart, more: p.more, page: p, commit: p.commit, readingTarget: p.persistentTarget(), parent: p.parent}
+	v := visit{commits: p.commits, query: cloneUIQuery(p.query), start: p.historyStart, more: p.more, page: p, commit: p.commit, ReadingTarget: p.persistentTarget(), parent: p.parent}
 	if view := p.comparisonInspection; view != nil {
 		v.commit, v.parent = view.commit, view.saved.Parent
 		v.selected = slices.Clone(view.saved.Selected)
@@ -44,7 +45,7 @@ func currentVisit(p *page) visit {
 	}
 	v.cursor = historyGraphCursor(p)
 	v.selectionRevision = p.selected.revision
-	v.historyGeneration = p.historyJob.Seq
+	v.historyGeneration = p.primaryJob.Seq
 	commits := p.commits
 	if small, ok := smallHistorySelection(p, &p.selected.Selection); ok {
 		commits = small
@@ -61,13 +62,13 @@ func sameVisit(a, b visit) bool {
 }
 
 func sameVisitTarget(a, b visit) bool {
-	return a.page == b.page && (a.readingTarget.sameHeadScopedTarget(b.readingTarget) ||
-		a.commit.OID == b.commit.OID && a.readingTarget == b.readingTarget)
+	return a.page == b.page && (a.ReadingTarget.SameHeadScopedTarget(b.ReadingTarget) ||
+		a.commit.OID == b.commit.OID && a.ReadingTarget == b.ReadingTarget)
 }
 
 func fillsUnloadedVisit(old, next visit) bool {
 	return old.page == next.page && old.commit.OID == "" &&
-		(old.readingTarget == (readingTarget{}) || old.readingTarget == next.readingTarget)
+		(old.ReadingTarget == (readtarget.ReadingTarget{}) || old.ReadingTarget == next.ReadingTarget)
 }
 
 func visitAlreadyObserved(n *navigation, p *page) bool {
@@ -75,11 +76,11 @@ func visitAlreadyObserved(n *navigation, p *page) bool {
 		return false
 	}
 	v := n.visits[n.index]
-	sameWindow := len(v.commits) == len(p.commits) && v.more == p.more && v.historyGeneration == p.historyJob.Seq && reflect.DeepEqual(v.query, p.query)
+	sameWindow := len(v.commits) == len(p.commits) && v.more == p.more && v.historyGeneration == p.primaryJob.Seq && reflect.DeepEqual(v.query, p.query)
 	if sameWindow && len(p.commits) > 0 {
 		sameWindow = &v.commits[0] == &p.commits[0]
 	}
-	current := visit{page: p, commit: p.commit, readingTarget: p.persistentTarget()}
+	current := visit{page: p, commit: p.commit, ReadingTarget: p.persistentTarget()}
 	if view := p.comparisonInspection; view != nil {
 		current.commit = view.commit
 	}
@@ -153,7 +154,7 @@ func (n *navigation) releaseSupersededWindows(p *page) {
 		if len(p.commits) != 0 && &stop.commits[0] == &p.commits[0] {
 			continue
 		}
-		if stop.saved.PageID != p.id || stop.saved.Path != p.repo.Location() || stop.saved.Commit != stop.commit.OID || stop.saved.target() != stop.readingTarget {
+		if stop.saved.PageID != p.id || stop.saved.Path != p.repo.Location() || stop.saved.Commit != stop.commit.OID || stop.saved.target() != stop.ReadingTarget {
 			continue
 		}
 		if !navigationContextChanged(p, *stop) {
@@ -328,7 +329,7 @@ func (a *App) applyVisit(e *cmdexec.Execution, s *session, next int, v visit, ve
 		}
 		snapshot.Query = cloneUIQuery(v.query)
 		snapshot.Commit = v.commit.OID
-		v.readingTarget.save(&snapshot)
+		saveTarget(&snapshot, v.ReadingTarget)
 		snapshot.Selected = append([]string(nil), v.selected...)
 		destination := newPage(repo, p.title+" · "+a.tr("历史访问"), "revision")
 		if p.kind != "history" {
@@ -362,7 +363,7 @@ func (a *App) applyVisit(e *cmdexec.Execution, s *session, next int, v visit, ve
 		s.workJob.Stop()
 	}
 	cancelResultOpen(s)
-	p.historyJob.Stop()
+	p.primaryJob.Stop()
 	if cold || !same {
 		p.detailJob.Stop()
 		p.statsJob.Stop()
@@ -378,7 +379,7 @@ func (a *App) applyVisit(e *cmdexec.Execution, s *session, next int, v visit, ve
 	}
 	before := a.lifecycleValue(s, s.current(), s.repo, "open")
 	after := a.lifecycleValue(s, p, repo, "navigated")
-	after.Revision = v.comparison.New
+	after.Revision = v.Comparison.New
 	if after.Revision == "" {
 		after.Revision = v.commit.OID
 	}
@@ -422,7 +423,7 @@ func (a *App) applyVisit(e *cmdexec.Execution, s *session, next int, v visit, ve
 			p.graph, p.canFold, p.folds = window.graph, window.canFold, window.folds
 		}
 		p.retargetDetail(p.detail.next.selected)
-		p.installTarget(v.readingTarget)
+		p.installTarget(v.ReadingTarget)
 		if comparisonReading != nil {
 			p.mode = comparisonReading.Mode
 			p.reopenAt(comparisonReading)
@@ -457,14 +458,14 @@ func (a *App) applyVisit(e *cmdexec.Execution, s *session, next int, v visit, ve
 	if same {
 		return nil
 	}
-	if v.commit.OID != "" || v.comparison.New != "" || p.kind == "working" {
+	if v.commit.OID != "" || v.Comparison.New != "" || p.kind == "working" {
 		a.readCommandDetail(a.commands.active, p)
 	}
 	return nil
 }
 
 func restoreHistoryWindow(p *page, v visit) {
-	p.historyJob.Stop()
+	p.primaryJob.Stop()
 	p.commits = v.commits
 	p.query = cloneUIQuery(v.query)
 	p.historyStart = v.start

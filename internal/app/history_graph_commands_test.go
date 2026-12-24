@@ -158,7 +158,7 @@ func TestHistoryFoldHiddenSelectionSurvivesAdditiveSelection(t *testing.T) {
 		t.Fatal("cursor-only selection lost hidden commit", r)
 	}
 	r = wait(selectHistory(t, a, p, cmdexec.Args{Mode: "toggle", Target: merge, Cursor: merge}))
-	if r.Status != "completed" || p.selected.Len() != 2 || !p.selected.Has(side) || !p.selected.Has(merge) || p.comparison.Old != side || p.comparison.New != merge || historyGraphCursor(p) != merge {
+	if r.Status != "completed" || p.selected.Len() != 2 || !p.selected.Has(side) || !p.selected.Has(merge) || p.Comparison.Old != side || p.Comparison.New != merge || historyGraphCursor(p) != merge {
 		t.Fatal("additive selection dropped hidden commit", r)
 	}
 	// Cmd-selecting the final visible row must not use the visible-only "all"
@@ -201,7 +201,7 @@ func TestHistoryFoldSavedTrailHasItsOwnCursorAndLegacyReading(t *testing.T) {
 	saved := trail.Visits[0]
 	q.awaitRestore(&saved)
 	b.readRestoredPage(s, q)
-	for q.historyJob.Busy || q.detailJob.Busy || q.fileJob.Busy || q.treeJob.Busy {
+	for q.primaryJob.Busy || q.detailJob.Busy || q.fileJob.Busy || q.treeJob.Busy {
 		fileSelectionApply(t, queue)
 	}
 	if q.commit.OID != side || historyGraphCursor(q) != side || len(b.commands.executions) != 0 {

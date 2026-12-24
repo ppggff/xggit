@@ -158,7 +158,7 @@ func TestExternalDisplayExpiresAcrossRoundTrip(t *testing.T) {
 				}
 				p.externalDirty = phase != "observation"
 				a.maintainExternalReads()
-				if !s.external.job.Busy && !p.historyJob.Busy && !p.detailJob.Busy {
+				if !s.external.job.Busy && !p.primaryJob.Busy && !p.detailJob.Busy {
 					t.Fatal("fixture did not start read")
 				}
 				deliver := receiveProfileCallback(t, q)

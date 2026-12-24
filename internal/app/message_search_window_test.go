@@ -60,7 +60,7 @@ func TestMessageSearchExportsFullFrozenQueryAfterCancelingPrefix(t *testing.T) {
 		t.Fatalf("misleading prefix: %+v", w)
 	}
 	cancel := a.ExecuteUICommand(a.pageExportRequest("page.cancel", cmdexec.Args{Page: p.id}))
-	if cancel.Status != "completed" || p.historyJob.Busy {
+	if cancel.Status != "completed" || p.primaryJob.Busy {
 		t.Fatal("failed to cancel pending fill", cancel.Error)
 	}
 	dest := filepath.Join(t.TempDir(), "all.json")
@@ -73,7 +73,7 @@ func TestMessageSearchExportsFullFrozenQueryAfterCancelingPrefix(t *testing.T) {
 	<-entered
 	latest := search("other")
 	close(release)
-	for p.historyJob.Busy || p.detailJob.Busy || a.exportJob.Busy {
+	for p.primaryJob.Busy || p.detailJob.Busy || a.exportJob.Busy {
 		fileSelectionApply(t, queue)
 	}
 	old, _ := a.UICommandResult(first.RequestID)

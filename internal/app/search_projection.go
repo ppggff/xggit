@@ -23,7 +23,7 @@ func (a *App) searchScene(s *session, p *page) string {
 	return a.pageMountScene("search", s, p)
 }
 func (a *App) searchFrameToken(s *session, p *page) string {
-	return cmdkernel.Key([]any{a.searchScene(s, p), resultProjectionToken(p), resultSelectionToken(p), p.searchReadingVersion, a.tabLayouts[p.kind].revision, p.draft.Text(), p.draft.Regexp(), p.historyJob.Seq, p.historyJob.Busy, p.historyJob.Err, p.failedQuery, p.searchRecords, a.exportJob.Seq, a.exportJob.Busy, p.fileJob.Seq, p.fileJob.Busy, p.fileJob.Err, a.prefs.Searches[recordKey(p.repo)], p.loadingSnapshot, a.prefs.SearchContextWrap})
+	return cmdkernel.Key([]any{a.searchScene(s, p), resultProjectionToken(p), resultSelectionToken(p), p.searchReadingVersion, a.tabLayouts[p.kind].revision, p.draft.Text(), p.draft.Regexp(), p.primaryJob.Seq, p.primaryJob.Busy, p.primaryJob.Err, p.failedQuery, p.searchRecords, a.exportJob.Seq, a.exportJob.Busy, p.fileJob.Seq, p.fileJob.Busy, p.fileJob.Err, a.prefs.Searches[recordKey(p.repo)], p.loadingSnapshot, a.prefs.SearchContextWrap})
 }
 func (a *App) searchFrameValid(f searchFrame) bool {
 	return !a.closing && f.owner != nil && f.page != nil && a.current() == f.owner && f.owner.current() == f.page && f.guard.Matches(a.liveOpenPageGuard(f.owner, f.page)) && f.document == resultProjectionToken(f.page)
@@ -60,7 +60,7 @@ func (a *App) searchResultMenu(f *searchFrame, text func(string) string) []searc
 		}
 		return label
 	}
-	items := []searchview.MenuItem{f.item(scoped(text("所选结果在新标签页打开")), "results.open", cmdexec.Args{}, selected || p.historyJob.Busy), {Separator: true}}
+	items := []searchview.MenuItem{f.item(scoped(text("所选结果在新标签页打开")), "results.open", cmdexec.Args{}, selected || p.primaryJob.Busy), {Separator: true}}
 	for _, format := range []string{"csv", "json"} {
 		for _, mode := range []string{"all", "selected"} {
 			label := "导出全部结果 · CSV…"
@@ -78,7 +78,7 @@ func (a *App) searchResultMenu(f *searchFrame, text func(string) string) []searc
 			if mode == "selected" {
 				caption = scoped(caption)
 			}
-			items = append(items, f.item(caption, "results.export", cmdexec.Args{Mode: mode, Format: format}, disabled || p.historyJob.Busy || a.exportJob.Busy))
+			items = append(items, f.item(caption, "results.export", cmdexec.Args{Mode: mode, Format: format}, disabled || p.primaryJob.Busy || a.exportJob.Busy))
 		}
 	}
 	return items
@@ -104,7 +104,7 @@ func (a *App) projectSearch(c *ui.Context, s *session, p *page) searchFrame {
 	}
 	text := func(key string) string { return tr(c, key) }
 	displayed := displayedSearchContext(p)
-	v := searchview.Values{NoRowHover: a.prefs.noListHover("search"), NoRecordHover: a.prefs.noListHover("search-records"), Scene: f.scene, Token: f.token, SelectionToken: resultSelectionToken(p), SelectedRow: p.matchRow, Files: p.searchReading.files, Disabled: p.loadingSnapshot || p.restoring(), Loading: p.historyJob.Busy, Ready: p.searchReading.index != nil, Stale: p.draft.Text() != p.searchReading.text || p.draft.Regexp() != p.searchReading.regexp, RecordsOpen: p.searchRecords.open, Delivery: p.searchDelivery, Error: jobErrorFor(c, &p.historyJob), ContextID: displayed.id, ContextReady: searchContextReady(p), ContextError: jobErrorFor(c, &p.searchReading.job), FileError: jobErrorFor(c, &p.fileJob)}
+	v := searchview.Values{NoRowHover: a.prefs.noListHover("search"), NoRecordHover: a.prefs.noListHover("search-records"), Scene: f.scene, Token: f.token, SelectionToken: resultSelectionToken(p), SelectedRow: p.matchRow, Files: p.searchReading.files, Disabled: p.loadingSnapshot || p.restoring(), Loading: p.primaryJob.Busy, Ready: p.searchReading.index != nil, Stale: p.draft.Text() != p.searchReading.text || p.draft.Regexp() != p.searchReading.regexp, RecordsOpen: p.searchRecords.open, Delivery: p.searchDelivery, Error: jobErrorFor(c, &p.primaryJob), ContextID: displayed.id, ContextReady: searchContextReady(p), ContextError: jobErrorFor(c, &p.searchReading.job), FileError: jobErrorFor(c, &p.fileJob)}
 	v.DetailsHidden = p.detailsHidden
 	key := pageFocusKey(p, "query")
 	v.Query = searchview.Field{Key: key, Lifetime: a.textLifetime(key), Value: p.draft.Text(), Label: text("代码搜索输入")}
@@ -116,11 +116,11 @@ func (a *App) projectSearch(c *ui.Context, s *session, p *page) searchFrame {
 	v.RegexpControl.Caption = ".*"
 	v.RegexpControl.Tooltip = text("正则表达式（POSIX ERE）；提交与身份忽略大小写，代码变更区分大小写，版本代码正则忽略大小写")
 	v.Records = f.control(text("搜索记录与收藏"), "clock", "layout.panel", cmdexec.Args{Panel: "search-records", Visible: cmdexec.Bool(!p.searchRecords.open)}, false, p.searchRecords.open)
-	v.Previous = f.control(text("上一个搜索结果"), "up", "search.navigate", cmdexec.Args{Direction: "previous"}, len(p.matches) == 0 || p.matchRow <= 0 || p.historyJob.Busy, false)
-	v.Next = f.control(text("下一个搜索结果"), "down", "search.navigate", cmdexec.Args{Direction: "next"}, len(p.matches) == 0 || p.matchRow >= len(p.matches)-1 || p.historyJob.Busy, false)
+	v.Previous = f.control(text("上一个搜索结果"), "up", "search.navigate", cmdexec.Args{Direction: "previous"}, len(p.matches) == 0 || p.matchRow <= 0 || p.primaryJob.Busy, false)
+	v.Next = f.control(text("下一个搜索结果"), "down", "search.navigate", cmdexec.Args{Direction: "next"}, len(p.matches) == 0 || p.matchRow >= len(p.matches)-1 || p.primaryJob.Busy, false)
 	v.Previous.Tooltip = text("上一个搜索结果 · ⇧F3")
 	v.Next.Tooltip = text("下一个搜索结果 · F3")
-	v.OpenResults = f.control(text("所选结果在新标签页打开"), "new-tab", "results.open", cmdexec.Args{}, p.matchSelected.Len() == 0 || p.historyJob.Busy, false)
+	v.OpenResults = f.control(text("所选结果在新标签页打开"), "new-tab", "results.open", cmdexec.Args{}, p.matchSelected.Len() == 0 || p.primaryJob.Busy, false)
 	for _, control := range []*searchview.Control{&v.Previous, &v.Next, &v.OpenResults} {
 		control.Scope = v.SelectionToken
 	}

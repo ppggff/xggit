@@ -11,7 +11,7 @@ import (
 
 func TestTreeStatisticsLoadThroughCommandAndDoNotChangeSourceIdentity(t *testing.T) {
 	a, p, wait := readingFixture(t)
-	before := p.comparison
+	before := p.Comparison
 	result := wait(a.ExecuteUICommand(a.pageCommandRequest("detail.mode", `{"mode":"tree"}`)))
 	if result.Status != "completed" {
 		t.Fatal(result)
@@ -30,7 +30,7 @@ func TestTreeStatisticsLoadThroughCommandAndDoNotChangeSourceIdentity(t *testing
 		t.Fatal("immutable comparison stats not reused", err)
 	}
 	// Even an otherwise matching directory cache cannot leak another comparison.
-	p.comparison.Old = p.comparison.New
+	p.Comparison.Old = p.Comparison.New
 	tt.Frame()
 	node, _ = model.Node("README.md")
 	if node.Stats.Known || node.Status != "" {
@@ -40,19 +40,19 @@ func TestTreeStatisticsLoadThroughCommandAndDoNotChangeSourceIdentity(t *testing
 	if err != nil || plan.treeRequest.CachedChanges != nil {
 		t.Fatal("different comparison reused statistics", err)
 	}
-	p.comparison = before
+	p.Comparison = before
 }
 
 func TestTreeStatisticsFailureDoesNotBlockSourceBrowsing(t *testing.T) {
 	_, p, _ := readingFixture(t)
-	bad := gitread.Comparison{Old: "missing-parent", New: p.comparison.New}
-	result, err := detailread.Tree(context.Background(), p.repo, detailread.TreeRequest{Revision: p.comparison.New, Comparison: &bad})
+	bad := gitread.Comparison{Old: "missing-parent", New: p.Comparison.New}
+	result, err := detailread.Tree(context.Background(), p.repo, detailread.TreeRequest{Revision: p.Comparison.New, Comparison: &bad})
 	if err != nil || len(result.Dirs[""]) == 0 || result.StatisticsError == "" || result.Changes != nil {
 		t.Fatal("statistics failure hid tree or fabricated data", result, err)
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
-	if _, err := detailread.Tree(ctx, p.repo, detailread.TreeRequest{Revision: p.comparison.New, Comparison: &bad}); err == nil {
+	if _, err := detailread.Tree(ctx, p.repo, detailread.TreeRequest{Revision: p.Comparison.New, Comparison: &bad}); err == nil {
 		t.Fatal("cancel ignored")
 	}
 }

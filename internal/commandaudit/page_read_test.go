@@ -27,7 +27,7 @@ func TestPageReadsShareOneStartCheckAndPublication(t *testing.T) {
 		{tag, "		plan.discard()\n", "", "publication acts before its admission"},
 		{tag, "!plan.publish(a, v)", "plan.task.Kernel.Commit(plan.task.Kernel.Guard, nil, nil) != nil", "bypasses the shared start or publication"},
 		{tag, "	plan.record = ", "	plan.guard = a.liveOpenPageGuard(plan.owner, plan.page)\n	plan.record = ", "changes its identity in loadTag"},
-		{tag, "pageRead: a.newPageRead(s, p, &p.historyJob, e)", "pageRead: pageRead{owner: s, page: p, execution: e}", "is assembled by hand"},
+		{tag, "pageRead: a.newPageRead(s, p, &p.primaryJob, e)", "pageRead: pageRead{owner: s, page: p, execution: e}", "is assembled by hand"},
 		{tag, "func (a *App) publishTagResult", "func (a *App) publishTag", "lost publishTagResult"},
 		{blame, "", "", ""},
 		{blame, "|| p.blame.Reading(plan.generation)", "|| true", "publication acts before its admission"},

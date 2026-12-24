@@ -36,11 +36,11 @@ func (a *App) loadBlame(p *page) {
 	}
 	p.captureBlameComponentPose()
 	next := blamestate.Target{Location: p.repo.Location(), Revision: p.sourceRev, Path: p.currentPath, Line: p.blame.SelectedLine(), Row: p.blame.Row()}
-	a.beginBlameRead(e, a.commands.activeTask, s, p, next, a.repositoryTaskResources(e, &p.historyJob, p.repo))
+	a.beginBlameRead(e, a.commands.activeTask, s, p, next, a.repositoryTaskResources(e, &p.primaryJob, p.repo))
 }
 
 func (a *App) beginBlameRead(e *cmdexec.Execution, parent *cmdexec.Task, s *session, p *page, next blamestate.Target, resources taskResources) {
-	plan := &blameRead{pageRead: a.newPageRead(s, p, &p.historyJob, e), common: s.repo.Identity(), next: next, record: p.recordReadingVisit}
+	plan := &blameRead{pageRead: a.newPageRead(s, p, &p.primaryJob, e), common: s.repo.Identity(), next: next, record: p.recordReadingVisit}
 	plan.resources = resources
 	p.recordReadingVisit = false
 	operation := "load-blame"
@@ -54,11 +54,11 @@ func (a *App) beginBlameRead(e *cmdexec.Execution, parent *cmdexec.Task, s *sess
 		return
 	}
 	p.blame.Begin(next, plan.generation)
-	if !p.historyJob.Busy {
+	if !p.primaryJob.Busy {
 		p.blame.Drop(plan.generation)
 		return
 	}
-	p.historyJob.OnResult = func(err error) {
+	p.primaryJob.OnResult = func(err error) {
 		if err != nil {
 			p.blame.Drop(plan.generation)
 		}

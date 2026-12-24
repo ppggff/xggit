@@ -35,7 +35,7 @@ func TestPageSlotRulesRejectForeignWriters(t *testing.T) {
 		{"internal/app/helper.go", `func helper(p *page){p.dropReading()}`, "changes outside its owner"},
 		{"internal/app/search_read_result.go", `func(a *App) beginSearchRead(){p.beginPrimary(next,nil)}`, "read is not followed"},
 		{"internal/app/helper.go", `func helper(p *page){p.retargetDetail(true)}`, "changes outside its owner"},
-		{"internal/app/page_restore_read.go", `func(a *App) beginPageRestore(){a.runTask(e,parent,&p.historyJob)}`, "read is not followed"},
+		{"internal/app/page_restore_read.go", `func(a *App) beginPageRestore(){a.runTask(e,parent,&p.primaryJob)}`, "read is not followed"},
 		{"internal/app/history_read_result.go", `func(a *App) beginHistoryRead(){p.beginPrimary(next,nil)}`, "read is not followed"},
 		{"internal/app/detail_read_result.go", `func(a *App) beginDetailRead(){p.detail.begin(p.detail.next,plan.generation)}`, "read is not followed"},
 	} {

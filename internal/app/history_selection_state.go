@@ -22,14 +22,14 @@ func populateHistoryReadingState(state *UIPageState, p *page) {
 	state.SelectionState = s
 	state.ReadingPending = p.detail.next.selected || p.detailJob.Busy || p.fileJob.Busy
 	if p.commit.OID != "" {
-		state.SelectedTarget = &UIReadingTarget{Commit: p.commit.OID, Comparison: p.comparison}
+		state.SelectedTarget = &UIReadingTarget{Commit: p.commit.OID, Comparison: p.Comparison}
 		if !state.ReadingPending && detailMatchesSnapshot(p) {
 			state.SelectedTarget.File = p.currentPath
 		}
 	}
 	display := renderedDetailPage(p)
 	if (!detailTargetPending(p) || display.loadingSnapshot) && display.commit.OID != "" && (display.detail.shown != nil || display.loadingSnapshot || display.currentPath != "" || display.message != "") {
-		state.DisplayedTarget = &UIReadingTarget{Commit: display.commit.OID, Comparison: display.comparison, File: display.currentPath}
+		state.DisplayedTarget = &UIReadingTarget{Commit: display.commit.OID, Comparison: display.Comparison, File: display.currentPath}
 	}
 	if !state.ReadingPending {
 		state.ReadingError = p.detailJob.Err

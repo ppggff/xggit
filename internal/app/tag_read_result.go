@@ -24,7 +24,7 @@ func (a *App) prepareTagRead(p *page, e *cmdexec.Execution) (*tagRead, error) {
 		return nil, fmt.Errorf("Tag读取缺少原固定对象页面")
 	}
 	p.captureTagComponentPose()
-	return &tagRead{pageRead: a.newPageRead(s, p, &p.historyJob, e), object: p.sourceRev, name: p.draft.Text()}, nil
+	return &tagRead{pageRead: a.newPageRead(s, p, &p.primaryJob, e), object: p.sourceRev, name: p.tagName}, nil
 }
 func (a *App) loadTag(p *page, remember ...bool) {
 	e := a.commands.active
@@ -41,7 +41,7 @@ func (a *App) loadTag(p *page, remember ...bool) {
 		return
 	}
 	plan.record = len(remember) > 0 && remember[0]
-	plan.resources = a.repositoryTaskResources(e, &p.historyJob, p.repo)
+	plan.resources = a.repositoryTaskResources(e, &p.primaryJob, p.repo)
 	a.beginTagRead(plan, a.commands.activeTask)
 }
 func (a *App) readRestoredTag(origin *pageRestoreRead) {
@@ -73,7 +73,7 @@ func (a *App) beginTagRead(plan *tagRead, parent *cmdexec.Task) {
 }
 func (a *App) tagReadCurrent(plan *tagRead) bool {
 	p := plan.page
-	return plan.current(a) && sameReadRepository(p.repo, plan.repo) && p.kind == "tag" && p.sourceRev == plan.object && p.draft.Text() == plan.name
+	return plan.current(a) && sameReadRepository(p.repo, plan.repo) && p.kind == "tag" && p.sourceRev == plan.object && p.tagName == plan.name
 }
 func (a *App) publishTagResult(plan *tagRead, result tagReadResult) bool {
 	if !a.tagReadCurrent(plan) {

@@ -30,7 +30,7 @@ func (a *App) refreshPage(e *cmdexec.Execution, s *session, p *page) {
 		return
 	}
 
-	if p.historyJob.Busy {
+	if p.primaryJob.Busy {
 		before := a.lifecycleValue(s, p, p.repo, "reading")
 		after := before
 		after.Phase = "refresh-deferred"
@@ -147,7 +147,7 @@ func (a *App) filePage(s *session, source *page, rev, path, kind string) {
 	}
 }
 func codeSearchRevision(s *session, source *page) string {
-	rev := source.comparison.New
+	rev := source.Comparison.New
 	if rev == "" {
 		rev = source.sourceRev
 	}
@@ -186,7 +186,7 @@ func (a *App) stashPage(s *session, source *page, target string) {
 			p := newPage(r, "Stash · "+a.short(commit.OID), "stash")
 			p.commit = commit
 			p.stashParts = parts
-			p.comparison = parts[0]
+			p.Comparison = parts[0]
 			if !a.addReadingPage(s, p) {
 				return
 			}
@@ -244,7 +244,7 @@ func (s *session) stop() {
 		p.stopHistoryWorkers()
 		p.referenceJob.Stop()
 		stopPreviewResources(p)
-		p.historyJob.Stop()
+		p.primaryJob.Stop()
 		p.detailJob.Stop()
 		p.statsJob.Stop()
 		p.fileJob.Stop()
@@ -276,7 +276,7 @@ func (a *App) retireRepository(target *session) {
 }
 
 func refreshesSingleFile(p *page) bool {
-	return p.module != nil || p.kind == "compare" && p.readingTarget.standaloneWorktreeFile(p.currentPath)
+	return p.module != nil || p.kind == "compare" && p.ReadingTarget.StandaloneWorktreeFile(p.currentPath)
 }
 
 // Capture reading intent now. The read plan resolves saved names once.

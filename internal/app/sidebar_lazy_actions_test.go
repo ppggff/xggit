@@ -132,7 +132,7 @@ func TestSidebarScopePublishesHistoryWithoutFlashingInstalledDetail(t *testing.T
 		if err := tt.Click(actionLabel); err != nil {
 			t.Fatal(err)
 		}
-		if len(a.commands.order) != order+1 || !p.historyJob.Busy {
+		if len(a.commands.order) != order+1 || !p.primaryJob.Busy {
 			t.Fatal("scope click did not start exactly one history read", actionLabel, a.error)
 		}
 		return a.commands.order[order]
@@ -140,7 +140,7 @@ func TestSidebarScopePublishesHistoryWithoutFlashingInstalledDetail(t *testing.T
 	for _, label := range []string{"加入/移出历史范围", "隐藏此引用"} {
 		id := click(refLabel(topic), label)
 		assertOldDiff()
-		for p.historyJob.Busy {
+		for p.primaryJob.Busy {
 			next()
 			assertOldDiff()
 		}
@@ -152,14 +152,14 @@ func TestSidebarScopePublishesHistoryWithoutFlashingInstalledDetail(t *testing.T
 	// Restore the topic and arrange for hiding main to leave only the older
 	// commit. Observe the published history before its new Diff can publish.
 	start := a.ExecuteUICommand(a.pageExportRequest("history.scope", cmdexec.Args{Page: p.id, Mode: "restore", Target: topic}))
-	for p.historyJob.Busy {
+	for p.primaryJob.Busy {
 		next()
 	}
 	if got := mustUICommandResult(t, a, start.RequestID); got.Status != "completed" {
 		t.Fatal(got)
 	}
 	id := click(refLabel(main), "隐藏此引用")
-	for p.historyJob.Busy {
+	for p.primaryJob.Busy {
 		assertOldDiff()
 		next()
 	}
@@ -201,7 +201,7 @@ func TestSidebarLazyMenuRejectsOldNativeChoiceAfterContextChanges(t *testing.T) 
 			case "range":
 				p.included["refs/heads/another"] = true
 			case "refresh":
-				p.historyJob.Seq++
+				p.primaryJob.Seq++
 			case "page-round-trip":
 				other := newPage(s.repo, "Todo", "todo")
 				s.pages.Append(other)

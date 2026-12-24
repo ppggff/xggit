@@ -78,7 +78,7 @@ func TestUIDetailsComparisonDirectionTracksSwap(t *testing.T) {
 	wait(selectHistory(t, a, p, cmdexec.Args{Mode: "replace", Commits: []string{p.commits[1].OID, p.commits[0].OID}}))
 	readRun(t, a, wait, "comparison.pin", cmdexec.Args{})
 	page := a.current().current()
-	old, newID := page.comparison.Old, page.comparison.New
+	old, newID := page.Comparison.Old, page.Comparison.New
 	tt := ui.NewTester(func(c *ui.Context) { a.workspace(c, a.current()) }, 555, 490)
 	for i := 0; i < 2; i++ {
 		settleKeyboard(tt)

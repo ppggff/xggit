@@ -292,7 +292,7 @@ func (a *App) commandFormDefaults(id string) map[string]string {
 	}
 	if id == "file.side" {
 		p.values["side"] = "old"
-		if a.current() != nil && a.current().current() != nil && a.current().current().scope == "conflicts" {
+		if a.current() != nil && a.current().current() != nil && a.current().current().Scope == "conflicts" {
 			p.values["side"] = "ours"
 		}
 	}
@@ -731,7 +731,7 @@ func (a *App) commandSuggestions(id, name string) []string {
 				}
 			}
 			if p := s.current(); p != nil && id != "tag.open" {
-				out.add(p.commit.OID, p.comparison.Old, p.comparison.New)
+				out.add(p.commit.OID, p.Comparison.Old, p.Comparison.New)
 			}
 		}
 	case "requestId":

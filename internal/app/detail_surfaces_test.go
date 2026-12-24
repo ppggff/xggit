@@ -161,7 +161,7 @@ func TestDetailNativeInfoPoseInstallSwitchAndSnapshotWithoutReplay(t *testing.T)
 	before := len(a.commands.order)
 	q := newPage(p.repo, "rebuilt", "history")
 	q.commit = p.commit
-	q.comparison = p.comparison
+	q.Comparison = p.Comparison
 	applyPageInputs(q, saved)
 	restorePageReading(q, saved.Reading)
 	s.pages.Replace(s.pages.Index(), q)
@@ -467,7 +467,7 @@ func TestDetailInfoCloseUndoAndFailedCheckpointRetainFinalNativePose(t *testing.
 	s.pages.Replace(s.pages.Index(), q)
 	queue := fileSelectionQueue(a)
 	tt.Frame()
-	for q.historyJob.Busy || q.detailJob.Busy || q.fileJob.Busy {
+	for q.primaryJob.Busy || q.detailJob.Busy || q.fileJob.Busy {
 		fileSelectionApply(t, queue)
 		tt.Frame()
 	}
@@ -521,7 +521,7 @@ func TestDetailNativeIdentityStashAndWorkingControlsShareSemanticImplementations
 	}
 	r = wait(mustUICommandResult(t, a, a.commands.order[len(a.commands.order)-1]))
 	tt.Frame()
-	if r.CommandID != "comparison.configure" || r.Status != "completed" || working.scope != "untracked" || capturePage(working).Scope != "untracked" {
+	if r.CommandID != "comparison.configure" || r.Status != "completed" || working.Scope != "untracked" || capturePage(working).Scope != "untracked" {
 		t.Fatal("native working scope did not publish actual target", r.Status, r.Error, a.error)
 	}
 }

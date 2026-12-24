@@ -64,9 +64,9 @@ func TestRefusedPageReadLeavesTheSlotToItsOwner(t *testing.T) {
 		"blame": func() *pageRead {
 			p := pageOf("blame")
 			p.currentPath = "README.md"
-			read := a.newPageRead(s, p, &p.historyJob, closed)
+			read := a.newPageRead(s, p, &p.primaryJob, closed)
 			return own(t, &read, func() {
-				a.beginBlameRead(closed, nil, s, p, blamestate.Target{Location: p.repo.Location(), Revision: p.sourceRev, Path: p.currentPath}, resources(&p.historyJob, p))
+				a.beginBlameRead(closed, nil, s, p, blamestate.Target{Location: p.repo.Location(), Revision: p.sourceRev, Path: p.currentPath}, resources(&p.primaryJob, p))
 			})
 		},
 	} {
@@ -92,7 +92,7 @@ func TestPageReadIsCurrentOnlyWhileNothingItStartedWithChanged(t *testing.T) {
 	s := a.current()
 	p := newPage(s.repo, "tag", "tag")
 	s.pages.Append(p)
-	slot := &p.historyJob
+	slot := &p.primaryJob
 	read := a.newPageRead(s, p, slot, nil)
 	read.resources = a.repositoryTaskResources(nil, slot, p.repo)
 	slot.Seq, read.generation = 3, 3

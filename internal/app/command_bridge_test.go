@@ -103,7 +103,7 @@ func TestCommandBridgeWorkerIgnoringCancelCannotPublish(t *testing.T) {
 	e := testUICommandExecution(t, "ignored-cancel")
 	a.commands.active = e
 	started := make(chan struct{})
-	a.taskNamed(&p.historyJob, p.repo.Location(), "ignored-cancel", func(ctx context.Context) (func(), error) {
+	a.taskNamed(&p.primaryJob, p.repo.Location(), "ignored-cancel", func(ctx context.Context) (func(), error) {
 		close(started)
 		<-ctx.Done()
 		return func() { t.Fatal("worker ignored cancellation and published") }, nil
@@ -111,15 +111,15 @@ func TestCommandBridgeWorkerIgnoringCancelCannotPublish(t *testing.T) {
 	a.commands.active = nil
 	e.Kernel.FinishBody(nil)
 	<-started
-	p.historyJob.Cancel() // No seq bump: test the context boundary, not job.stop.
+	p.primaryJob.Cancel() // No seq bump: test the context boundary, not job.stop.
 	select {
 	case apply := <-queue:
 		apply()
 	case <-time.After(5 * time.Second):
 		t.Fatal("worker did not acknowledge cancellation")
 	}
-	if executionResult(e).Status != "canceled" || p.historyJob.Busy || p.historyJob.Completed || p.historyJob.Result != "canceled" {
-		t.Fatal(executionResult(e), p.historyJob)
+	if executionResult(e).Status != "canceled" || p.primaryJob.Busy || p.primaryJob.Completed || p.primaryJob.Result != "canceled" {
+		t.Fatal(executionResult(e), p.primaryJob)
 	}
 }
 
@@ -156,7 +156,7 @@ func TestCommandBridgeTaskIdentityAndGenerationStayWithProducer(t *testing.T) {
 	queue, _ := gitSettingQueue(t, a)
 	e := testUICommandExecution(t, "producer")
 	a.commands.active = e
-	a.taskNamed(&p.historyJob, p.repo.Location(), "first", func(ctx context.Context) (func(), error) {
+	a.taskNamed(&p.primaryJob, p.repo.Location(), "first", func(ctx context.Context) (func(), error) {
 		return func() {
 			a.taskNamed(&p.fileJob, p.repo.Location(), "continuation", func(context.Context) (func(), error) {
 				return func() { p.currentPath = "ready.go" }, nil
@@ -227,17 +227,17 @@ func TestCommandBridgeCloseFreezesExecutionBeforeLateCallbacks(t *testing.T) {
 	e := testUICommandExecution(t, "closing")
 	a.commands.executions = map[string]*cmdexec.Execution{e.Result.RequestID: e}
 	a.commands.active = e
-	p.historyJob.Busy, p.fileJob.Busy = true, true
-	a.trackUICommandTask(a.commands.active, a.commands.activeTask, &p.historyJob, "history", "", 0, 0)
+	p.primaryJob.Busy, p.fileJob.Busy = true, true
+	a.trackUICommandTask(a.commands.active, a.commands.activeTask, &p.primaryJob, "history", "", 0, 0)
 	a.trackUICommandTask(a.commands.active, a.commands.activeTask, &p.fileJob, "file", "", 0, 0)
 	a.commands.active = nil
 	e.Kernel.FinishBody(nil)
 	a.closing = true
 	a.cancelUICommands()
 	frozen := executionResult(e)
-	p.historyJob.Stop()
+	p.primaryJob.Stop()
 	p.fileJob.Stop()
-	a.completeTask(&p.historyJob, 0, func() { t.Fatal("closed app published") }, nil, cmdkernel.DiscardCanceledRead)
+	a.completeTask(&p.primaryJob, 0, func() { t.Fatal("closed app published") }, nil, cmdkernel.DiscardCanceledRead)
 	if frozen.Status != "canceled" || frozen.Error.Code != "app_closed" || frozen.Tasks[0].Status != "canceled" || !reflect.DeepEqual(frozen, executionResult(e)) {
 		t.Fatal("shutdown did not freeze execution", frozen, executionResult(e))
 	}

@@ -246,7 +246,7 @@ func (a *App) cliMarkTarget(instance, repo, view string, p *page, ref string) (c
 		t.Side = "source"
 		return t, true
 	}
-	if t.Kind == "diff" && anchor.Old == p.comparison.Old && anchor.New == p.comparison.New {
+	if t.Kind == "diff" && anchor.Old == p.Comparison.Old && anchor.New == p.Comparison.New {
 		fresh, err := collaborationLineAnchor(p, anchor.Side, anchor.Line, anchor.EndLine)
 		if err == nil && sameCollaborationAnchor(fresh, anchor) {
 			return t, true

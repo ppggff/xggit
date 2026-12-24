@@ -195,7 +195,7 @@ func TestRepositorySnapshotReadSamePathDoesNotTurnCurrentSpecialPageIntoHistory(
 			for a.openJob.Busy || s.moduleJob.Busy {
 				fileSelectionApply(t, queue)
 			}
-			if s.current() != q || q.kind != kind || q.draft.Text() != "special page raw input" || q.commits != nil || q.historyJob.Seq != 0 || q.historyJob.Busy {
+			if s.current() != q || q.kind != kind || q.draft.Text() != "special page raw input" || q.commits != nil || q.primaryJob.Seq != 0 || q.primaryJob.Busy {
 				t.Fatal("startup duplicate started history in special page")
 			}
 		})

@@ -105,7 +105,7 @@ func TestFileBodyUIRealSSHReadingArtifactFailureCancelAndSnapshot(t *testing.T) 
 	s.pages.Append(q)
 	count := len(a.commands.order)
 	a.readRestoredPage(s, q)
-	for q.historyJob.Busy || q.fileJob.Busy {
+	for q.primaryJob.Busy || q.fileJob.Busy {
 		fileSelectionApply(t, queue)
 	}
 	if !q.hasSource() || !bytes.Equal(want, q.raw) || len(a.commands.order) != count || q.fileJob.Command != nil || q.bodyDelivery.Kind != "" {

@@ -126,7 +126,7 @@ func TestReadingLayoutMatrixKeepsControlsReachable(t *testing.T) {
 						p.commit = p.commits[0]
 						p.selected.Add(p.commit.OID)
 						p.row = 0
-						p.comparison = gitread.Comparison{Old: p.commits[1].OID, New: p.commit.OID}
+						p.Comparison = gitread.Comparison{Old: p.commits[1].OID, New: p.commit.OID}
 						p.files = []gitread.File{{Path: "src/long-directory/source_file.go", Status: "M", Stats: &gitread.LineStats{Added: 4, Deleted: 4}}}
 						p.buildTree()
 						setFileIdentity(p, p.files[0])

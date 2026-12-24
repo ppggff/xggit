@@ -46,9 +46,9 @@ func TestPageIsolationNewContractsRejectMissingPage(t *testing.T) {
 		{"editor.configure", cmdexec.Args{Scope: "page", Wrap: cmdexec.Bool(true)}},
 	} {
 		before := a.UIState().Token
-		seq := p.historyJob.Seq
+		seq := p.primaryJob.Seq
 		result := a.ExecuteUICommand(commandRequest(tc.id, string(cmdexec.EncodeArgs(tc.args))))
-		if result.Status != "rejected" || before != a.UIState().Token || p.historyJob.Seq != seq {
+		if result.Status != "rejected" || before != a.UIState().Token || p.primaryJob.Seq != seq {
 			t.Fatal("missing page borrowed foreground", tc.id, result.Status)
 		}
 	}

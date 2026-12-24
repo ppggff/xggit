@@ -24,7 +24,7 @@ func contextFixture(t *testing.T) (*App, *page, automation.Request) {
 	p.sourceRev = "fixed"
 	p.commit = gitread.Commit{OID: strings.Repeat("a", 40), Message: "subject\n\nbody\nend", Author: "A"}
 	p.file = gitread.File{Path: p.currentPath, OldPath: p.sourcePath}
-	p.comparison = gitread.Comparison{Old: "before", New: "after"}
+	p.Comparison = gitread.Comparison{Old: "before", New: "after"}
 	setBodySourceFixture(p, textCode(p.currentPath, []byte("new one\nnew two\nnew three\n")))
 	setBodyDiffFixture(p, &stdreader.DiffState{DiffState: editor.DiffState{Old: editor.NewBuffer("old one\nold two\n"), New: editor.NewBuffer("new one\nnew two\nnew three\n")}})
 	return a, p, automation.Request{Method: "context", Run: a.commandRun(), Repository: s.repo.Identity(), Page: p.id, Kind: "summary"}
@@ -192,7 +192,7 @@ func TestAutomationDiffContextSourcesIncludeRenameDeletionAndWorkingSnapshots(t 
 	a, p, q := contextFixture(t)
 	a.prefs.AutomationContentRead = true
 	for _, tc := range []struct{ scope, status, oldRev, newRev string }{{"", "D", "before", "after"}, {"", "A", "before", "after"}, {"unstaged", "M", "INDEX", "WORKTREE"}, {"staged", "M", "HEAD", "INDEX"}, {"all", "M", "HEAD", "WORKTREE"}} {
-		p.comparison.Scope = tc.scope
+		p.Comparison.Scope = tc.scope
 		p.file.Status = tc.status
 		q.Kind = "summary"
 		q.Revision = ""

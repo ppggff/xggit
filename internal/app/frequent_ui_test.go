@@ -48,7 +48,7 @@ func TestFrequentUIKeyboardFlowMatrix(t *testing.T) {
 					tt.Key(ui.Cmd, ui.KeyA)
 					tt.Type("history draft 未提交")
 					settleKeyboard(tt)
-					if history.draft.Text() != "history draft 未提交" || history.query.Text != "Second" || history.historyJob.Busy {
+					if history.draft.Text() != "history draft 未提交" || history.query.Text != "Second" || history.primaryJob.Busy {
 						t.Fatal("typing submitted history query or lost draft")
 					}
 					focus("file-filter", ui.Cmd|ui.Shift, ui.KeyF)
@@ -79,7 +79,7 @@ func TestFrequentUIKeyboardFlowMatrix(t *testing.T) {
 						t.Fatal("editor find escaped into history search")
 					}
 					tt.Key(0, ui.KeyEscape)
-					readRun(t, a, wait, "file.blame", cmdexec.Args{Path: "other.txt", Revision: history.comparison.New})
+					readRun(t, a, wait, "file.blame", cmdexec.Args{Path: "other.txt", Revision: history.Comparison.New})
 					settleKeyboard(tt)
 					blame := a.current().current()
 					focus("blame", ui.Cmd, ui.Key2)

@@ -141,7 +141,7 @@ func TestUndoRealSSHAllPayloadsFrozenBindingFailureAndCancellation(t *testing.T)
 	if len(pids) == 0 {
 		t.Fatal("actual inverse SSH process did not start")
 	}
-	run("task.cancel", a.cancelArguments(commandJobRef{job: &p.historyJob, owner: s, page: p, name: "history"}))
+	run("task.cancel", a.cancelArguments(commandJobRef{job: &p.primaryJob, owner: s, page: p, name: "history"}))
 	receiveProfileCallback(t, q)()
 	canceled, _ := a.UICommandResult(pending.RequestID)
 	if canceled.Status != "canceled" || s.undo.busy || s.undo.current != nil || !sameFilterState(before, currentFilter(s, p)) || !reflect.DeepEqual(payload, saveUndo(s.undo.past)) {

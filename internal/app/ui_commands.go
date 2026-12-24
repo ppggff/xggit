@@ -397,7 +397,7 @@ func commandFileSource(id string, p *page, args cmdexec.Args) (rev, file string)
 	if id == "file.history" {
 		source = historyFileSource
 	}
-	rev, file = source(p.repo, p.comparison, p.file, p.scope, fileNavigationSide(p))
+	rev, file = source(p.repo, p.Comparison, p.file, p.Scope, fileNavigationSide(p))
 	if rev == "" {
 		rev = p.sourceRev
 	}

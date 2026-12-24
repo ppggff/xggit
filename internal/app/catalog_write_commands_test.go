@@ -558,7 +558,7 @@ func TestCatalogWritePreparationFreezesParametersAndRetainsRunningUndo(t *testin
 	}
 	delete(args.Present, "git")
 	favorite = false
-	if !v.catalogWrite.args.Present["git"] || !*v.catalogWrite.args.Favorite || v.catalogWrite.validationBinding == nil || v.binding != nil || len(v.catalogWrite.reloads) != 1 || v.catalogWrite.reloads[0].owner != s || v.catalogWrite.reloads[0].page != p || a.catalog.job.Busy || s.workJob.Busy || p.historyJob.Busy {
+	if !v.catalogWrite.args.Present["git"] || !*v.catalogWrite.args.Favorite || v.catalogWrite.validationBinding == nil || v.binding != nil || len(v.catalogWrite.reloads) != 1 || v.catalogWrite.reloads[0].owner != s || v.catalogWrite.reloads[0].page != p || a.catalog.job.Busy || s.workJob.Busy || p.primaryJob.Busy {
 		t.Fatal("preparation borrowed parameters or executed a reload")
 	}
 	open := true

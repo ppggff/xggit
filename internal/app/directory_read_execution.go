@@ -25,7 +25,7 @@ type directorySummary struct {
 var directoryFact = cmdkernel.NewFact[directorySummary](390, "directory")
 
 func (a *App) directoryIntent(s *session, p *page) *treeDirectoryIntent {
-	v := &treeDirectoryIntent{owner: s, page: p, guard: a.historyOwnerGuard(s, p), comparison: p.comparison, mode: p.mode, side: p.side, scope: p.scope, selection: p.selected.revision}
+	v := &treeDirectoryIntent{owner: s, page: p, guard: a.historyOwnerGuard(s, p), comparison: p.Comparison, mode: p.mode, side: p.Side, scope: p.Scope, selection: p.selected.revision}
 	if p.directory != nil {
 		v.key = p.directory.key
 	}
@@ -107,7 +107,7 @@ func (a *App) directoryGuard(v *treeDirectoryIntent, generation *uint64) cmdkern
 		return cmdkernel.Guard{}
 	}
 	p := v.page
-	if p.loadingSnapshot || p.detailJob.Busy || p.detail.next.selected || p.detail.next.mode != nil || v.comparison != p.comparison || v.mode != p.mode || v.side != p.side || v.scope != p.scope || v.selection != p.selected.revision || v.key != "" && (p.directory == nil || p.directory.key != v.key) {
+	if p.loadingSnapshot || p.detailJob.Busy || p.detail.next.selected || p.detail.next.mode != nil || v.comparison != p.Comparison || v.mode != p.mode || v.side != p.Side || v.scope != p.Scope || v.selection != p.selected.revision || v.key != "" && (p.directory == nil || p.directory.key != v.key) {
 		return cmdkernel.Guard{}
 	}
 	g := a.liveHistoryGuard(&historySelectionIntent{owner: v.owner, page: p})

@@ -54,8 +54,8 @@ func TestSHA256ReadingCommandsAndRestoration(t *testing.T) {
 	}
 	tip := history.commit.OID
 	readRun(t, a, wait, "file.select", cmdexec.Args{Path: "other.txt"})
-	if history.comparison.New != tip || history.comparison.Old != history.commit.Parents[0] || !history.hasDiff() || string(history.raw) != "new\n" {
-		t.Fatal("diff has wrong versions or content", history.comparison)
+	if history.Comparison.New != tip || history.Comparison.Old != history.commit.Parents[0] || !history.hasDiff() || string(history.raw) != "new\n" {
+		t.Fatal("diff has wrong versions or content", history.Comparison)
 	}
 	frame := ui.NewTester(func(c *ui.Context) { c.SetTheme(a.theme); a.fileView(c, a.current(), history) }, 1000, 500)
 	frame.Frame()
@@ -118,7 +118,7 @@ func TestSHA256ReadingCommandsAndRestoration(t *testing.T) {
 	p := s.current()
 	b.readRestoredPage(s, p)
 	deadline := time.After(10 * time.Second)
-	for p.historyJob.Busy {
+	for p.primaryJob.Busy {
 		select {
 		case fn := <-queue:
 			fn()
@@ -126,8 +126,8 @@ func TestSHA256ReadingCommandsAndRestoration(t *testing.T) {
 			t.Fatal("restore timed out")
 		}
 	}
-	if p.historyJob.Err != "" || p.sourceRev != tip || len(p.blame.Lines()) != 1 || p.blame.Lines()[0].OID != tip || p.blame.SelectedLine() != 1 || len(b.commands.order) != 0 {
-		t.Fatal("restore lost identity or replayed a command", p.historyJob.Err, p.sourceRev, p.blame.Lines(), len(b.commands.order))
+	if p.primaryJob.Err != "" || p.sourceRev != tip || len(p.blame.Lines()) != 1 || p.blame.Lines()[0].OID != tip || p.blame.SelectedLine() != 1 || len(b.commands.order) != 0 {
+		t.Fatal("restore lost identity or replayed a command", p.primaryJob.Err, p.sourceRev, p.blame.Lines(), len(b.commands.order))
 	}
 	if !reflect.DeepEqual(before, fingerprint()) {
 		t.Fatal("read chain changed repository files")

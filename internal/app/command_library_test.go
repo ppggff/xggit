@@ -69,7 +69,7 @@ func TestCommandLibraryCommandsDoNotExecuteTargetsOrCancelReads(t *testing.T) {
 	a.selectPanelCommand("history.search")
 	a.commands.panel.values["query"] = "unsubmitted search"
 	values := a.snapshotCommandPanel().Values
-	seq := p.historyJob.Seq
+	seq := p.primaryJob.Seq
 	canceled := 0
 	a.current().undo.cancel = func() { canceled++ }
 	fp := viewerFingerprint(t, p.repo.Path)
@@ -83,13 +83,13 @@ func TestCommandLibraryCommandsDoNotExecuteTargetsOrCancelReads(t *testing.T) {
 		t.Fatal(state)
 	}
 	auxiliaryRun(t, a, "commands.library.select", cmdexec.Args{Target: "history.search", ProjectionToken: state.Token})
-	if canceled != 0 || p.historyJob.Seq != seq || !reflect.DeepEqual(values, a.commands.panel.values) || !reflect.DeepEqual(fp, viewerFingerprint(t, p.repo.Path)) {
+	if canceled != 0 || p.primaryJob.Seq != seq || !reflect.DeepEqual(values, a.commands.panel.values) || !reflect.DeepEqual(fp, viewerFingerprint(t, p.repo.Path)) {
 		t.Fatal("browsing executed target/canceled work/lost form")
 	}
 	// Return to the same form without resetting its unfinished query.
 	auxiliaryRun(t, a, "panel.close", cmdexec.Args{Panel: "command-library"})
 	r = a.ExecuteUICommand(a.pageCommandRequest("commands.open", "{}"))
-	if r.Status != "completed" || !a.commands.panel.open || a.commands.library.open || !reflect.DeepEqual(values, a.commands.panel.values) || p.historyJob.Seq != seq {
+	if r.Status != "completed" || !a.commands.panel.open || a.commands.library.open || !reflect.DeepEqual(values, a.commands.panel.values) || p.primaryJob.Seq != seq {
 		t.Fatal("opening existing form executed/reset draft", r)
 	}
 	a.current().undo.cancel = nil
@@ -138,7 +138,7 @@ func TestCommandLibraryWorkspaceRecoveryPreservesReadingAndDraftWithoutReplay(t 
 	auxiliaryRun(t, a, "commands.library.filter", cmdexec.Args{Query: cmdexec.Text("history"), Kind: "action"})
 	a.commands.library.list.Y, a.commands.library.details.Y = 31, 47
 	before := a.commands.library.snapshot()
-	seq := p.historyJob.Seq
+	seq := p.primaryJob.Seq
 	data, err := a.workspaceSnapshot()
 	if err != nil {
 		t.Fatal(err)
@@ -152,7 +152,7 @@ func TestCommandLibraryWorkspaceRecoveryPreservesReadingAndDraftWithoutReplay(t 
 	}
 	b := &App{prefs: a.prefs, sessions: workspacenav.Restore(a.sessions.Snapshot(), 0), resume: &workspaceRuntime{panels: &saved.Panels, inputs: saved.Inputs}}
 	b.restorePanels()
-	if !reflect.DeepEqual(before, b.commands.library.snapshot()) || b.commands.panel.values["query"] != "unsubmitted search" || b.commands.panel.open || len(b.commands.order) != 0 || p.historyJob.Seq != seq {
+	if !reflect.DeepEqual(before, b.commands.library.snapshot()) || b.commands.panel.values["query"] != "unsubmitted search" || b.commands.panel.open || len(b.commands.order) != 0 || p.primaryJob.Seq != seq {
 		t.Fatal("restore executed or lost state")
 	}
 	if a.commandLibraryToken() == b.commandLibraryToken() {

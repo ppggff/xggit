@@ -512,7 +512,8 @@ func TestCatalogActivationTagPrimaryRequiresActualOwnedRead(t *testing.T) {
 			}
 			s := a.current()
 			tag := newPage(p.repo, "owned tag", "tag")
-			tag.sourceRev, tag.draft = p.repo.Head, tag.draft.WithText("refs/tags/catalog-owned-tag")
+			tag.sourceRev = p.repo.Head
+			tag.nameTag("refs/tags/catalog-owned-tag")
 			if mode == "failure" {
 				tag.sourceRev = strings.Repeat("d", 40)
 			}
@@ -583,7 +584,7 @@ func TestCatalogActivationTreeContentFailureCannotDismissOriginalPanel(t *testin
 	s := a.current()
 	s.repo, p.repo = rr, rr
 	comparison := newPage(p.repo, "saved tree comparison", "compare")
-	comparison.comparison = gitread.Comparison{Old: p.repo.Head, New: p.repo.Head}
+	comparison.Comparison = gitread.Comparison{Old: p.repo.Head, New: p.repo.Head}
 	comparison.currentPath, comparison.mode = "broken-module", 1
 	s.pages.Append(comparison)
 	s.pages.SelectAt(1)

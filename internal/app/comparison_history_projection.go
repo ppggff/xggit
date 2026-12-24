@@ -87,7 +87,7 @@ func (p *page) historyListProjection() historyListProjection {
 func comparisonHistoryControls(f *historyFrame, v *historyview.Values, rows historyListProjection) {
 	p := f.page
 	if p.explicitCommitComparison() {
-		v.ComparisonOld, v.ComparisonNew = p.comparison.Old, p.comparison.New
+		v.ComparisonOld, v.ComparisonNew = p.Comparison.Old, p.Comparison.New
 		v.OldLabel, v.NewLabel = f.tr("旧"), f.tr("新")
 	}
 	if rows.mode == "" {

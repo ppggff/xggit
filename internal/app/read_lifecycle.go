@@ -699,7 +699,7 @@ func (a *App) readLifecycleGuard(e *cmdexec.Execution, j *cmdexec.Slot, generati
 			}
 			g.Requests = append(g.Requests, cmdkernel.RequestFence{Lane: target})
 			if ref.name != "history" {
-				g.Requests = append(g.Requests, cmdkernel.RequestFence{Lane: fmt.Sprint("content:", p.currentPath, p.comparison, p.mode, p.side, p.parent)})
+				g.Requests = append(g.Requests, cmdkernel.RequestFence{Lane: fmt.Sprint("content:", p.currentPath, p.Comparison, p.mode, p.Side, p.parent)})
 			}
 		}
 	}
@@ -750,7 +750,7 @@ func (a *App) lifecycleValue(s *session, p *page, r *gitread.Repo, phase string)
 			v.References = len(p.included)
 		}
 		if v.Revision == "" {
-			v.Revision = p.comparison.New
+			v.Revision = p.Comparison.New
 		}
 		if v.Path == "" {
 			v.Path = p.query.Path

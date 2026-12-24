@@ -167,7 +167,7 @@ func TestCommandQueryFindTokenFilterCancellation(t *testing.T) {
 	start := func() cmdexec.Result {
 		t.Helper()
 		r := a.ExecuteUICommand(a.pageExportRequest("history.search", cmdexec.Args{Mode: "set", Query: cmdexec.Text("/message First")}))
-		if r.Status != "accepted" || !p.historyJob.Busy {
+		if r.Status != "accepted" || !p.primaryJob.Busy {
 			t.Fatal("missing filter task", r.Status, r.Error)
 		}
 		return r
@@ -186,14 +186,14 @@ func TestCommandQueryFindTokenFilterCancellation(t *testing.T) {
 	}
 	second := start()
 	current := f.locateState(t)
-	before, generation := len(a.commands.order), p.historyJob.Seq
+	before, generation := len(a.commands.order), p.primaryJob.Seq
 	cancel(token, "view_changed")
-	if len(a.commands.order) != before || p.historyJob.Seq != generation || !p.historyJob.Busy {
+	if len(a.commands.order) != before || p.primaryJob.Seq != generation || !p.primaryJob.Busy {
 		t.Fatal("an older cancellation reached another filter with the same expression")
 	}
 	cancel(current.Find.ViewToken, "")
 	f.command(t, before, "task.cancel")
-	if r := f.wait(second); r.Status != "canceled" || p.historyJob.Busy {
+	if r := f.wait(second); r.Status != "canceled" || p.primaryJob.Busy {
 		t.Fatal(r.Status, r.Error)
 	}
 }

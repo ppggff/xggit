@@ -129,7 +129,7 @@ func TestSearchReplayDismissesOnlyAfterActualSuccess(t *testing.T) {
 			destination := s.current()
 			switch mode {
 			case "canceled":
-				a.ExecuteUICommand(a.pageCommandRequest("task.cancel", string(cmdexec.EncodeArgs(cmdexec.Args{Job: "history", Repository: a.repositoryCommandKey(s), Page: destination.id, Generation: fmt.Sprint(destination.historyJob.Seq)}))))
+				a.ExecuteUICommand(a.pageCommandRequest("task.cancel", string(cmdexec.EncodeArgs(cmdexec.Args{Job: "history", Repository: a.repositoryCommandKey(s), Page: destination.id, Generation: fmt.Sprint(destination.primaryJob.Seq)}))))
 			case "reopened", "reopened-restored-inputs":
 				a.invokeReadingPresentation(p, "layout.panel", "test", cmdexec.Args{Panel: "search-records", Visible: cmdexec.Bool(false)})
 				a.invokeReadingPresentation(p, "layout.panel", "test", cmdexec.Args{Panel: "search-records", Visible: cmdexec.Bool(true)})

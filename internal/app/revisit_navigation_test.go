@@ -201,7 +201,7 @@ func TestRevisitColdRecentLoadsExistingPageWithoutReplaying(t *testing.T) {
 			s.pages.Replace(s.pages.IndexOf(loaded), cold)
 			q := fileSelectionQueue(a)
 			r := a.ExecuteUICommand(a.pageExportRequest("navigation.recent.open", cmdexec.Args{Target: recentPageID(v)}))
-			if r.Status != "accepted" || len(presentationFacts(r, "page.activated")) != 0 || s.current() != origin || s.pages.Len() != 2 || !cold.historyJob.Busy {
+			if r.Status != "accepted" || len(presentationFacts(r, "page.activated")) != 0 || s.current() != origin || s.pages.Len() != 2 || !cold.primaryJob.Busy {
 				t.Fatal("cold recent moved focus before snapshot read", r.Status, s.current().kind, s.pages.Len())
 			}
 			if route == "switch" {

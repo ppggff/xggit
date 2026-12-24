@@ -10,7 +10,7 @@ func validateFileReadingOptions(id string, args cmdexec.Args, p *page) error {
 	if id != "file.history.configure" && id != "file.load" {
 		return nil
 	}
-	if p.restoreUnfinished() || p.historyJob.Busy || p.detailJob.Busy || p.fileJob.Busy {
+	if p.restoreUnfinished() || p.primaryJob.Busy || p.detailJob.Busy || p.fileJob.Busy {
 		return fmt.Errorf("请等待读取完成")
 	}
 	if id == "file.load" {

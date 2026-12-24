@@ -23,7 +23,7 @@ func (a *App) tagScene(s *session, p *page) string {
 	return a.pageMountScene("tag", s, p)
 }
 func (a *App) tagFrameToken(s *session, p *page) string {
-	return cmdkernel.Key([]any{a.tagScene(s, p), tagDocumentIdentity(p), p.tagReadingVersion, p.tag, p.historyJob.Busy, p.historyJob.Err})
+	return cmdkernel.Key([]any{a.tagScene(s, p), tagDocumentIdentity(p), p.tagReadingVersion, p.tag, p.primaryJob.Busy, p.primaryJob.Err})
 }
 func (a *App) projectTag(c *ui.Context, s *session, p *page) tagFrame {
 	f := tagFrame{owner: s, page: p, guard: a.historyOwnerGuard(s, p), scene: a.tagScene(s, p), document: tagDocumentIdentity(p), requests: map[string]UICommandRequest{}}
@@ -38,7 +38,7 @@ func (a *App) projectTag(c *ui.Context, s *session, p *page) tagFrame {
 		}
 		return pageview.Control{IconColor: color, Key: key, Label: tr(c, label), Tooltip: tr(c, label), Icon: icon}
 	}
-	v := pageview.TagValues{ReadingVersion: p.tagReadingVersion, Scene: f.scene, Token: f.token, DocumentID: f.document, Error: jobErrorFor(c, &p.historyJob), Reading: p.tagReadingValue()}
+	v := pageview.TagValues{ReadingVersion: p.tagReadingVersion, Scene: f.scene, Token: f.token, DocumentID: f.document, Error: jobErrorFor(c, &p.primaryJob), Reading: p.tagReadingValue()}
 	if tagPayloadReady(p) {
 		info := p.tag
 		v.Ready = true

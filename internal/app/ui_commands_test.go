@@ -145,21 +145,21 @@ func TestUIStateDistinguishesLoadedEmptyLoadingAndCancellation(t *testing.T) {
 	if state() != "unloaded" {
 		t.Fatal(state())
 	}
-	p.historyJob.Busy = true
+	p.primaryJob.Busy = true
 	if state() != "loading" {
 		t.Fatal(state())
 	}
-	a.completeTask(&p.historyJob, p.historyJob.Seq, nil, nil, cmdkernel.DiscardCanceledRead)
+	a.completeTask(&p.primaryJob, p.primaryJob.Seq, nil, nil, cmdkernel.DiscardCanceledRead)
 	if state() != "loaded" {
 		t.Fatal("successful empty read is not loaded", state())
 	}
-	p.historyJob.Completed = false
-	p.historyJob.Busy = true
-	p.historyJob.Stop()
+	p.primaryJob.Completed = false
+	p.primaryJob.Busy = true
+	p.primaryJob.Stop()
 	if state() != "canceled" {
 		t.Fatal(state())
 	}
-	p.historyJob.Err = context.DeadlineExceeded.Error()
+	p.primaryJob.Err = context.DeadlineExceeded.Error()
 	if state() != "error" {
 		t.Fatal(state())
 	}
@@ -190,14 +190,14 @@ func TestCommandFileSourcePreservesRenameOldSideAndExplicitTargets(t *testing.T)
 	a, _, p := operationFixture(t)
 	p.file = gitread.File{Path: "new.go", OldPath: "old.go", Status: "R"}
 	p.currentPath = "new.go"
-	p.side = 1
-	p.comparison = gitread.Comparison{Old: strings.Repeat("a", 40), New: strings.Repeat("b", 40)}
+	p.Side = 1
+	p.Comparison = gitread.Comparison{Old: strings.Repeat("a", 40), New: strings.Repeat("b", 40)}
 	rev, file := commandFileSource("file.history", p, cmdexec.Args{})
-	if rev != p.comparison.Old || file != "old.go" {
+	if rev != p.Comparison.Old || file != "old.go" {
 		t.Fatal(rev, file)
 	}
 	p.file.Mode = "160000"
-	args := cmdexec.Args{Revision: p.comparison.New, Path: "normal.go"}
+	args := cmdexec.Args{Revision: p.Comparison.New, Path: "normal.go"}
 	if _, _, err := a.preparePageCreation("file.blame", args, a.current(), p); err != nil {
 		t.Fatal("unrelated selected submodule blocked explicit file", err)
 	}

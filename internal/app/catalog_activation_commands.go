@@ -245,7 +245,7 @@ func (a *App) applyCatalogActivation(e *cmdexec.Execution) error {
 			saved := pageSnapshot(p)
 			p.awaitRestore(&saved)
 		}
-		p.historyJob.Stop()
+		p.primaryJob.Stop()
 		p.detailJob.Stop()
 		p.statsJob.Stop()
 		p.fileJob.Stop()

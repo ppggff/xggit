@@ -156,7 +156,7 @@ func TestFilesViewPendingSaveAndAppliedViewRestoreDoNotReplay(t *testing.T) {
 		queue := fileSelectionQueue(b)
 		dest.awaitRestore(&decoded)
 		b.readRestoredPage(owner, dest)
-		for dest.historyJob.Busy || dest.detailJob.Busy || dest.fileJob.Busy {
+		for dest.primaryJob.Busy || dest.detailJob.Busy || dest.fileJob.Busy {
 			fileSelectionApply(t, queue)
 		}
 		if dest.fileOptions.Filter() != snapshot.FileFilter || dest.fileOptions.Flat() != snapshot.FlatFiles || dest.fileOptions.Whole() != snapshot.WholeTree || dest.currentPath != snapshot.CurrentPath || len(b.commands.executions) != 0 || b.filesViewState(dest).Pending != nil {

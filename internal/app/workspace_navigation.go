@@ -135,7 +135,7 @@ func captureTrail(s *session) savedTrail {
 			saved.Query = v.query
 			saved.Inputs = nil
 			saved.Commit = v.commit.OID
-			v.readingTarget.save(&saved)
+			saveTarget(&saved, v.ReadingTarget)
 			saved.Parent = v.parent
 			saved.Selected = slices.Clone(v.selected)
 			saved.Query.Skip = v.start
@@ -173,7 +173,7 @@ func restoreTrail(s *session, v savedTrail) {
 				if saved.Reading != nil && saved.Reading.HistoryCursor != "" {
 					cursor = saved.Reading.HistoryCursor
 				}
-				s.navigation.visits = append(s.navigation.visits, visit{page: p, needsRestore: true, query: saved.Query, start: saved.Query.Skip, commit: gitread.Commit{OID: saved.Commit}, readingTarget: saved.target(), parent: saved.Parent, selected: slices.Clone(saved.Selected), cursor: cursor, saved: &copy})
+				s.navigation.visits = append(s.navigation.visits, visit{page: p, needsRestore: true, query: saved.Query, start: saved.Query.Skip, commit: gitread.Commit{OID: saved.Commit}, ReadingTarget: saved.target(), parent: saved.Parent, selected: slices.Clone(saved.Selected), cursor: cursor, saved: &copy})
 				if i <= v.Index {
 					s.navigation.index = len(s.navigation.visits) - 1
 				}

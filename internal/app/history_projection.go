@@ -62,7 +62,7 @@ func (a *App) historyFrameTokenForMenu(s *session, p *page, menuToken string) st
 	if p.historyFind.Enabled && !p.hasComparisonTable() {
 		locate = p.historyLocate()
 	}
-	return cmdkernel.Key([]any{a.historyScene(s, p), menuToken, historyProjectionToken(p), historySelectionToken(p), captureInputs(p), p.failedQuery, p.historyJob.Seq, p.historyFilter().editable, p.draft.Term(), p.termSelection.token(), locate.status, locate.failure, p.historyFindRevision, locate.generation, p.historyJob.Busy, p.historyJob.Err, a.exportJob.Seq, a.exportJob.Busy, a.prefs.HashLength, a.prefs.GraphLaneSpacing, a.prefs.Searches[recordKey(p.repo)], p.searchRecords, p.onlyFile, p.follow, p.historyReadingVersion, p.historyGraphReadingVersion, p.historyConditionReadingVersion, a.tabLayouts[p.kind].revision, p.comparison, p.comparisonOnly, p.comparisonHistoryObservation()})
+	return cmdkernel.Key([]any{a.historyScene(s, p), menuToken, historyProjectionToken(p), historySelectionToken(p), captureInputs(p), p.failedQuery, p.primaryJob.Seq, p.historyFilter().editable, p.draft.Term(), p.termSelection.token(), locate.status, locate.failure, p.historyFindRevision, locate.generation, p.primaryJob.Busy, p.primaryJob.Err, a.exportJob.Seq, a.exportJob.Busy, a.prefs.HashLength, a.prefs.GraphLaneSpacing, a.prefs.Searches[recordKey(p.repo)], p.searchRecords, p.onlyFile, p.follow, p.historyReadingVersion, p.historyGraphReadingVersion, p.historyConditionReadingVersion, a.tabLayouts[p.kind].revision, p.Comparison, p.comparisonOnly, p.comparisonHistoryObservation()})
 }
 func historyMenuValues(items []navigationview.MenuItem) []historyview.MenuItem {
 	out := make([]historyview.MenuItem, len(items))
@@ -114,7 +114,7 @@ func (a *App) historyIdentityMenu(f *historyFrame, co gitread.Commit, role strin
 func (a *App) historyResultMenu(f *historyFrame) []historyview.MenuItem {
 	p := f.page
 	empty, selected := len(p.commits) == 0, len(selectedHistory(p)) == 0
-	busy := p.historyJob.Busy
+	busy := p.primaryJob.Busy
 	items := []historyview.MenuItem{f.item(f.tr("所选结果在新标签页打开"), "results.open", cmdexec.Args{}, selected || busy, false), {Separator: true}}
 	for _, format := range []string{"csv", "json"} {
 		for _, mode := range []string{"all", "selected"} {
@@ -308,13 +308,13 @@ func (a *App) projectHistory(c *ui.Context, s *session, p *page) historyFrame {
 		v.Search = f.control(f.tr("下一个命中"), "down", "history.find", cmdexec.Args{Direction: "next"}, !canStep, false)
 		v.Navigation = []historyview.Control{f.control(f.tr("上一个命中"), "up", "history.find", cmdexec.Args{Direction: "previous"}, !canStep, false)}
 	} else if p.query.Text != "" || len(p.query.Exact) > 0 {
-		v.Navigation = []historyview.Control{f.control(f.tr("上一个搜索结果"), "up", "search.navigate", cmdexec.Args{Direction: "previous"}, len(p.graph.Rows) == 0 || p.row <= 0 || p.historyJob.Busy, false), f.control(f.tr("下一个搜索结果"), "down", "search.navigate", cmdexec.Args{Direction: "next"}, len(p.graph.Rows) == 0 || p.row >= len(p.graph.Rows)-1 && !p.more || p.historyJob.Busy, false)}
+		v.Navigation = []historyview.Control{f.control(f.tr("上一个搜索结果"), "up", "search.navigate", cmdexec.Args{Direction: "previous"}, len(p.graph.Rows) == 0 || p.row <= 0 || p.primaryJob.Busy, false), f.control(f.tr("下一个搜索结果"), "down", "search.navigate", cmdexec.Args{Direction: "next"}, len(p.graph.Rows) == 0 || p.row >= len(p.graph.Rows)-1 && !p.more || p.primaryJob.Busy, false)}
 	}
 	if p.more {
-		v.LoadControls = append(v.LoadControls, f.control(f.tr("加载更多"), "", "history.load", cmdexec.Args{Mode: "next"}, p.historyJob.Busy, false))
+		v.LoadControls = append(v.LoadControls, f.control(f.tr("加载更多"), "", "history.load", cmdexec.Args{Mode: "next"}, p.primaryJob.Busy, false))
 	}
 	if p.more || p.historyStart > 0 {
-		v.LoadControls = append(v.LoadControls, f.control(f.tr("加载全部"), "", "history.load", cmdexec.Args{Mode: "all"}, p.historyJob.Busy, false))
+		v.LoadControls = append(v.LoadControls, f.control(f.tr("加载全部"), "", "history.load", cmdexec.Args{Mode: "all"}, p.primaryJob.Busy, false))
 	}
 	if p.selected.Len() == 2 {
 		v.Compare = f.control(f.tr("固定比较"), "", "comparison.pin", cmdexec.Args{}, false, false)
@@ -324,7 +324,7 @@ func (a *App) projectHistory(c *ui.Context, s *session, p *page) historyFrame {
 	} else if p.selected.Len() > 2 {
 		v.SelectionWarning = fmt.Sprintf(f.tr("已选 %d 个提交 · 选 1 个查看详情，选 2 个比较"), p.selected.Len())
 	}
-	if len(p.commits) == 0 && !p.historyJob.Busy && p.historyJob.Err == "" {
+	if len(p.commits) == 0 && !p.primaryJob.Busy && p.primaryJob.Err == "" {
 		v.Empty = f.tr("没有匹配的提交 · 调整搜索或筛选条件")
 	}
 	// The active filter already owns a status and retry action in its input.
@@ -338,15 +338,15 @@ func (a *App) projectHistory(c *ui.Context, s *session, p *page) historyFrame {
 			}
 			v.JobControls = append(v.JobControls, f.control(label, "refresh", "page.query.retry", cmdexec.Args{}, filter.action != "retry", false))
 		}
-	} else if p.historyJob.Err != "" {
-		v.JobError = jobErrorFor(c, &p.historyJob)
+	} else if p.primaryJob.Err != "" {
+		v.JobError = jobErrorFor(c, &p.primaryJob)
 	}
 	palette := a.historyLaneColors(c)
 	a.historyDetails(&f, c, &v, palette)
 	a.historySearchBar(&f, &v, locate, count)
 	if v.Progress != "" {
 		progress := p.filterProgress
-		busy := p.historyJob.Busy
+		busy := p.primaryJob.Busy
 		if v.LocateMode {
 			progress = locate.progress
 			busy = progress != nil
@@ -373,7 +373,7 @@ func (a *App) projectHistory(c *ui.Context, s *session, p *page) historyFrame {
 	rowKey := cmdkernel.Key([]any{v.Reading.Rows, s.repo.Location(), p.repo.Location(), s.repo.Head, p.query.Kind, p.query.Text, p.query.Regexp, s.navigationReferencesToken(), s.repo.Branch, a.prefs.HashLength, a.displayTheme(), c.Theme().Dark, c.Locale(), now.Format("2006-01-02 15:04")})
 	owner := historyRowsOwner{epoch: f.epoch, instance: f.instance, comparison: comparing}
 	cached := a.historyRows.slot(owner)
-	rebuildRows := cached.key != rowKey || !p.historyJob.Busy && cached.generation != p.historyJob.Seq
+	rebuildRows := cached.key != rowKey || !p.primaryJob.Busy && cached.generation != p.primaryJob.Seq
 	if rebuildRows {
 		subject, author := p.historyFieldMatcher("subject"), p.historyFieldMatcher("author")
 		var doc historyrow.Document
@@ -435,7 +435,7 @@ func (a *App) projectHistory(c *ui.Context, s *session, p *page) historyFrame {
 		cached.cursor = v.Cursor
 		cached.focused = cached.model.WithCommitFocus(flags)
 	}
-	cached.generation = p.historyJob.Seq
+	cached.generation = p.primaryJob.Seq
 	f.rows = cached.commits
 	if !comparing {
 		if cached.hiddenOwner != "" && p.row < 0 && p.selected.Has(v.Cursor) {

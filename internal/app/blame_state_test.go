@@ -84,7 +84,7 @@ func TestBlameLateResultNeverReplacesAChangedTarget(t *testing.T) {
 		"repository": func(t *testing.T, a *App, p *page) {
 			p.repo = gitread.Placeholder(p.repo.Location() + "-moved")
 		},
-		"cancel":           func(t *testing.T, a *App, p *page) { p.historyJob.Stop() },
+		"cancel":           func(t *testing.T, a *App, p *page) { p.primaryJob.Stop() },
 		"close page":       func(t *testing.T, a *App, p *page) { closePageForTest(t, a, a.current()) },
 		"close repository": func(t *testing.T, a *App, p *page) { closeRepositoryForTest(t, a) },
 	}
@@ -105,8 +105,8 @@ func TestBlameLateResultNeverReplacesAChangedTarget(t *testing.T) {
 				if p.blame.Shown() != shown || !reflect.DeepEqual(shownBlame(p), before) {
 					t.Fatal("late result installed", p.blame.Shown(), len(p.blame.Lines()))
 				}
-				if p.blame.Phase() == readwait.Reading || p.historyJob.Busy || p.historyJob.Completed {
-					t.Fatal("page still waits for a finished read", p.blame.Phase(), p.historyJob.Result)
+				if p.blame.Phase() == readwait.Reading || p.primaryJob.Busy || p.primaryJob.Completed {
+					t.Fatal("page still waits for a finished read", p.blame.Phase(), p.primaryJob.Result)
 				}
 			})
 		}
@@ -117,7 +117,7 @@ func TestBlameLateResultNeverReplacesAChangedTarget(t *testing.T) {
 // it, and returns a function that delivers them.
 func finishBlameRead(t *testing.T, q chan func(), p *page) func() {
 	t.Helper()
-	for !p.historyJob.Busy {
+	for !p.primaryJob.Busy {
 		fileSelectionApply(t, q)
 	}
 	var late []func()
@@ -169,13 +169,13 @@ func TestBlameNewerReadWinsOverLateOne(t *testing.T) {
 	p := waitingBlameCopy(a, source)
 	a.maintainPageRestores()
 	first := finishBlameRead(t, q, p)
-	p.historyJob.Stop()
+	p.primaryJob.Stop()
 	r := a.ExecuteUICommand(a.pageCommandRequest("page.refresh", "{}"))
 	if r.Status != "accepted" {
 		t.Fatal(r)
 	}
 	first()
-	if p.blame.Shown() || !p.blame.Reading(p.historyJob.Seq) {
+	if p.blame.Shown() || !p.blame.Reading(p.primaryJob.Seq) {
 		t.Fatal("older read ended the newer one", p.blame.Phase())
 	}
 	if r = waitReadLifecycle(t, a, q, r); r.Status != "completed" || !p.blame.Shown() || p.draft.Text() != "draft" || len(presentationFacts(r, "page.restored")) != 1 {
@@ -189,8 +189,8 @@ func renameWaitingBlame(p *page, path string) {
 	p.currentPath, next.Path = path, path
 	p.blame.Park(next)
 	if stopped {
-		p.blame.Begin(next, p.historyJob.Seq)
-		p.blame.Drop(p.historyJob.Seq)
+		p.blame.Begin(next, p.primaryJob.Seq)
+		p.blame.Drop(p.primaryJob.Seq)
 	}
 }
 
@@ -213,14 +213,14 @@ func TestBlameStoppedRestoreKeepsSavedPageAndRetries(t *testing.T) {
 			}
 			a.maintainPageRestores()
 			if stop == "cancel" {
-				p.historyJob.Stop()
+				p.primaryJob.Stop()
 			}
-			for p.historyJob.Busy {
+			for p.primaryJob.Busy {
 				fileSelectionApply(t, q)
 			}
-			seq := p.historyJob.Seq
+			seq := p.primaryJob.Seq
 			a.maintainPageRestores()
-			if p.historyJob.Seq != seq || p.blame.Phase() != readwait.Stopped || !readingPending(p) || primaryPageReady(p) {
+			if p.primaryJob.Seq != seq || p.blame.Phase() != readwait.Stopped || !readingPending(p) || primaryPageReady(p) {
 				t.Fatal("stopped restore restarted or lost its state", p.blame.Phase())
 			}
 			if got := pageSnapshot(p); !reflect.DeepEqual(got, want) {
@@ -263,17 +263,17 @@ func TestBlameRestoreRejectsAnotherRepository(t *testing.T) {
 	p := waitingBlameCopy(a, source)
 	next, _ := p.blame.Restoring()
 	resources := taskResources{binding: gitread.NewBinding(gitread.Executor{})}
-	p.historyJob.Seq++
-	p.blame.Begin(next, p.historyJob.Seq)
-	plan := &blameRead{pageRead: a.newPageRead(a.current(), p, &p.historyJob, nil), common: a.current().repo.Identity(), next: next}
-	plan.resources, plan.generation = resources, p.historyJob.Seq
+	p.primaryJob.Seq++
+	p.blame.Begin(next, p.primaryJob.Seq)
+	plan := &blameRead{pageRead: a.newPageRead(a.current(), p, &p.primaryJob, nil), common: a.current().repo.Identity(), next: next}
+	plan.resources, plan.generation = resources, p.primaryJob.Seq
 	a.taskBinding = resources.binding
 	defer func() { a.taskBinding = nil }()
 	other := gitread.Placeholder(p.repo.Location() + "-other")
-	if a.publishBlameResult(plan, blameReadResult{repo: other, content: blamestate.Content{Lines: source.blame.Lines()}}) || p.blame.Shown() || p.repo == other || p.blame.Phase() != readwait.Stopped || p.historyJob.Err == "" {
-		t.Fatal("installed content of another repository", p.blame.Phase(), p.historyJob.Err)
+	if a.publishBlameResult(plan, blameReadResult{repo: other, content: blamestate.Content{Lines: source.blame.Lines()}}) || p.blame.Shown() || p.repo == other || p.blame.Phase() != readwait.Stopped || p.primaryJob.Err == "" {
+		t.Fatal("installed content of another repository", p.blame.Phase(), p.primaryJob.Err)
 	}
-	p.blame.Begin(next, p.historyJob.Seq)
+	p.blame.Begin(next, p.primaryJob.Seq)
 	if !a.publishBlameResult(plan, blameReadResult{repo: source.repo, content: blamestate.Content{Lines: source.blame.Lines()}}) || !p.blame.Shown() {
 		t.Fatal("matching repository rejected")
 	}
@@ -297,8 +297,8 @@ func TestBlameAsFirstSavedPageIsNotReadAsHistory(t *testing.T) {
 		fileSelectionApply(t, q)
 	}
 	p := a.current().pages.At(0)
-	if p.kind != "blame" || p.historyJob.Err != "" || p.historyJob.Busy || a.error != "" {
-		t.Fatal("saved Blame page was read as history", p.kind, p.historyJob.Err, a.error)
+	if p.kind != "blame" || p.primaryJob.Err != "" || p.primaryJob.Busy || a.error != "" {
+		t.Fatal("saved Blame page was read as history", p.kind, p.primaryJob.Err, a.error)
 	}
 	a.current().stop()
 }
@@ -340,7 +340,7 @@ func TestBlameEmptyFileCountsAsShown(t *testing.T) {
 	}
 	q := fileSelectionQueue(a)
 	a.ExecuteUICommand(a.pageCommandRequest("page.refresh", "{}"))
-	p.historyJob.Stop()
+	p.primaryJob.Stop()
 	for len(q) > 0 {
 		fileSelectionApply(t, q)
 	}
@@ -367,7 +367,7 @@ func TestBlameHeaderNamesTheFileBeforeItIsShown(t *testing.T) {
 				if v := f.model.Document().Values(); v.Path != p.currentPath || v.Revision != p.sourceRev || !strings.Contains(strings.Join(tt.Texts(), "\n"), title) {
 					t.Fatal("header lost the file while "+state, v.Path, v.Revision)
 				}
-				p.historyJob.Stop()
+				p.primaryJob.Stop()
 			}
 		})
 	}

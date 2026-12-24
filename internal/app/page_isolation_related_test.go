@@ -25,7 +25,7 @@ func TestPageIsolationRelatedReferencesCreatesIndependentHistory(t *testing.T) {
 	result := wait(a.ExecuteUICommand(commandRequest("history.related.open", string(cmdexec.EncodeArgs(cmdexec.Args{Page: p.id, Target: root})))))
 	q := s.current()
 	if result.Status != "completed" {
-		t.Fatalf("%s: error=%+v detail=%s comparison=%+v commit=%+v", result.Status, result.Error, q.detailJob.Err, q.comparison, q.commit)
+		t.Fatalf("%s: error=%+v detail=%s comparison=%+v commit=%+v", result.Status, result.Error, q.detailJob.Err, q.Comparison, q.commit)
 	}
 	if q == p || q.kind != "history" || q.referenceMode != "selected" || !q.included[main] || !q.included[topic] || len(q.included) != 2 || q.relatedOrigin != root || q.sidebar.Filter() != "" || q.sidebar.Mode() != "选定引用" || q.draft.Text() != "" || q.commit.OID != root {
 		t.Fatalf("wrong new page: kind=%s included=%v selected=%s result=%s", q.kind, q.included, q.commit.OID, result.Status)

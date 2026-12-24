@@ -28,7 +28,7 @@ func cloneFilesModeReading(v *workspacesnapshot.AppFilesModeReading) *workspaces
 }
 
 func (p *page) savedOtherFilesMode(mode int) *workspacesnapshot.AppFilesModeReading {
-	if v := p.otherFilesMode; v != nil && v.value.Mode == mode && v.comparison == p.comparison {
+	if v := p.otherFilesMode; v != nil && v.value.Mode == mode && v.comparison == p.Comparison {
 		return cloneFilesModeReading(&v.value)
 	}
 	return nil
@@ -42,7 +42,7 @@ func (p *page) changeFilesMode(mode int) *workspacesnapshot.AppFilesModeReading 
 		dirs = slices.Clone(p.filterTreeOpen)
 	}
 	slices.Sort(dirs)
-	p.otherFilesMode = &otherFilesModeReading{comparison: p.comparison, value: workspacesnapshot.AppFilesModeReading{
+	p.otherFilesMode = &otherFilesModeReading{comparison: p.Comparison, value: workspacesnapshot.AppFilesModeReading{
 		Mode: p.mode, Path: p.currentPath, Anchor: anchor, Position: encodeUiListPosition(position), OpenDirs: dirs, Collapsed: p.treeCollapsed,
 	}}
 	p.openDirs.Clear()

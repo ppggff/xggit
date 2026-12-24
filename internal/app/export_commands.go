@@ -86,14 +86,14 @@ func (a *App) resolveFileExport(id string, args cmdexec.Args) (*fileExportIntent
 			return nil, fmt.Errorf("产物内容已变化，请重新查询")
 		}
 		meta.Kind, meta.Mode, meta.Format = "artifact", "all", p.artifactKind
-		meta.Revision = p.comparison.New
+		meta.Revision = p.Comparison.New
 		v.name = p.artifactName
 		v.produce = func(context.Context) ([]byte, error) { return data, nil }
 	} else {
 		if args.Mode != "all" && args.Mode != "selected" || args.Format != "csv" && args.Format != "json" {
 			return nil, fmt.Errorf("导出范围或格式无效")
 		}
-		if p.historyJob.Busy {
+		if p.primaryJob.Busy {
 			return nil, fmt.Errorf("请等待当前结果读取完成")
 		}
 		if p.kind == "search" {

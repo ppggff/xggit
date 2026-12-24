@@ -104,7 +104,7 @@ func waitReadQueue(a *App, q chan func(), t *testing.T) func(cmdexec.Result) cmd
 func TestReadingConfigurationCommandsRestoreAndRejectPurely(t *testing.T) {
 	a, p, wait := readingFixture(t)
 	readRun(t, a, wait, "comparison.configure", cmdexec.Args{IgnoreSpace: cmdexec.Bool(true)})
-	if !p.comparison.IgnoreSpace {
+	if !p.Comparison.IgnoreSpace {
 		t.Fatal("ignore whitespace not applied")
 	}
 	saved := capturePage(p)
@@ -113,12 +113,12 @@ func TestReadingConfigurationCommandsRestoreAndRejectPurely(t *testing.T) {
 	json.Unmarshal(data, &copy)
 	restored := newPage(p.repo, "restored", p.kind)
 	applyPageInputs(restored, copy)
-	if restored.comparison != p.comparison || restored.parent != p.parent || restored.scope != p.scope {
+	if restored.Comparison != p.Comparison || restored.parent != p.parent || restored.Scope != p.Scope {
 		t.Fatal("comparison configuration was not persisted")
 	}
 	before := a.UIState().Token
 	r := a.ExecuteUICommand(a.pageCommandRequest("comparison.configure", `{"scope":"staged"}`))
-	if r.Status != "rejected" || a.UIState().Token != before || !p.comparison.IgnoreSpace {
+	if r.Status != "rejected" || a.UIState().Token != before || !p.Comparison.IgnoreSpace {
 		t.Fatal("rejected configuration mutated model", r)
 	}
 	readRun(t, a, wait, "history.order", cmdexec.Args{Sort: "topo"})
@@ -157,18 +157,18 @@ func TestReadingConfigurationWorkingAndStashScopes(t *testing.T) {
 	stash := a.current().current()
 	readRun(t, a, wait, "comparison.configure", cmdexec.Args{IgnoreSpace: cmdexec.Bool(true)})
 	r := readRun(t, a, wait, "comparison.configure", cmdexec.Args{Part: "staged"})
-	if stash.stashPart != 1 || !stash.comparison.IgnoreSpace || configurationFact.In(r.Receipts[0].Effects[0].After).Part != 1 {
+	if stash.stashPart != 1 || !stash.Comparison.IgnoreSpace || configurationFact.In(r.Receipts[0].Effects[0].After).Part != 1 {
 		t.Fatal("stash configuration/receipt incorrect")
 	}
 	saved := capturePage(stash)
-	if saved.StashPart != 1 || saved.Comparison != stash.comparison {
+	if saved.StashPart != 1 || saved.Comparison != stash.Comparison {
 		t.Fatal("stash state not saved")
 	}
 	readRun(t, a, wait, "workspace.open", cmdexec.Args{})
 	w := a.current().current()
 	for _, scope := range []string{"staged", "unstaged", "untracked", "conflicts", "all"} {
 		readRun(t, a, wait, "comparison.configure", cmdexec.Args{Scope: scope})
-		if w.scope != scope || capturePage(w).Scope != scope {
+		if w.Scope != scope || capturePage(w).Scope != scope {
 			t.Fatal(scope)
 		}
 	}
@@ -199,7 +199,7 @@ func TestReadingConfigurationMergeParentAndBackgroundOwnership(t *testing.T) {
 	}
 	baseline := viewerFingerprint(t, dir)
 	readRun(t, a, wait, "comparison.configure", cmdexec.Args{Parent: "2"})
-	if p.parent != 1 || p.comparison.Old != p.commit.Parents[1] || a.UIState().Repositories[0].Pages[0].ComparisonOptions.Parent != 2 {
+	if p.parent != 1 || p.Comparison.Old != p.commit.Parents[1] || a.UIState().Repositories[0].Pages[0].ComparisonOptions.Parent != 2 {
 		t.Fatal("merge parent did not apply")
 	}
 	other := newPage(p.repo, "background fixture", "compare")
@@ -207,7 +207,7 @@ func TestReadingConfigurationMergeParentAndBackgroundOwnership(t *testing.T) {
 	s.pages.SelectAt(1)
 	s.workJob.Busy, s.locateJob.Busy = true, true
 	readRun(t, a, wait, "comparison.configure", cmdexec.Args{Page: p.id, IgnoreSpace: cmdexec.Bool(true)})
-	if s.current() != other || !s.workJob.Busy || !s.locateJob.Busy || !p.comparison.IgnoreSpace {
+	if s.current() != other || !s.workJob.Busy || !s.locateJob.Busy || !p.Comparison.IgnoreSpace {
 		t.Fatal("background configuration interfered with foreground")
 	}
 	if !reflect.DeepEqual(baseline, viewerFingerprint(t, dir)) {
@@ -228,11 +228,11 @@ func TestReadingConfigurationMergeParentAndBackgroundOwnership(t *testing.T) {
 	count := len(a.commands.order)
 	queue := fileSelectionQueue(a)
 	a.readRestoredPage(s, q)
-	for q.historyJob.Busy || q.detailJob.Busy || q.fileJob.Busy || q.parkedReading() != nil {
+	for q.primaryJob.Busy || q.detailJob.Busy || q.fileJob.Busy || q.parkedReading() != nil {
 		fileSelectionApply(t, queue)
 	}
-	if len(a.commands.order) != count || q.parent != 1 || !q.comparison.IgnoreSpace || q.draft.Text() != saved.SearchText {
-		t.Fatalf("merge recovery: commands %d/%d parent %d ignore %t draft %q/%q", len(a.commands.order), count, q.parent, q.comparison.IgnoreSpace, q.draft.Text(), saved.SearchText)
+	if len(a.commands.order) != count || q.parent != 1 || !q.Comparison.IgnoreSpace || q.draft.Text() != saved.SearchText {
+		t.Fatalf("merge recovery: commands %d/%d parent %d ignore %t draft %q/%q", len(a.commands.order), count, q.parent, q.Comparison.IgnoreSpace, q.draft.Text(), saved.SearchText)
 	}
 }
 
@@ -247,10 +247,10 @@ func TestPageBodyEmptyHistoryClearsModelAndRestoringConfigRejects(t *testing.T) 
 		t.Fatal("empty body fact retained old identity", last)
 	}
 	p.awaitList(new(savedPage))
-	before, generation := a.UIState().Token, p.historyJob.Seq
+	before, generation := a.UIState().Token, p.primaryJob.Seq
 	for _, request := range []UICommandRequest{commandRequest("history.order", `{"sort":"topo"}`), commandRequest("history.condition.remove", `{"target":"all"}`)} {
 		r := a.ExecuteUICommand(request)
-		if r.Status != "rejected" || a.UIState().Token != before || p.historyJob.Seq != generation {
+		if r.Status != "rejected" || a.UIState().Token != before || p.primaryJob.Seq != generation {
 			t.Fatal("restoring inputs were changed", r)
 		}
 	}

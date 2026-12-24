@@ -189,7 +189,7 @@ func TestNavigationFrozenTipsHistoryCommandsAfterRestore(t *testing.T) {
 		s = a.current()
 		p = s.current()
 		a.maintainPageRestores()
-		for p.restoring() || p.historyJob.Busy || p.detailJob.Busy || p.fileJob.Busy || p.statsJob.Busy || s.moduleJob.Busy {
+		for p.restoring() || p.primaryJob.Busy || p.detailJob.Busy || p.fileJob.Busy || p.statsJob.Busy || s.moduleJob.Busy {
 			fileSelectionApply(t, queue)
 		}
 		if !primaryPageReady(p) || p.commit.OID != last || p.commit.SummaryOnly || p.draft.Text() != "unsubmitted" || !slices.Equal(tips, p.query.Tips) || s.navigation.index != index || len(s.navigation.visits) != n {
@@ -233,7 +233,7 @@ func TestNavigationColdStopLeavesRestoreSourceUntouched(t *testing.T) {
 			t.Fatal("cold visit shares changed input")
 		}
 	}
-	p.primary.begin(primaryTarget{saved: &saved, unverified: true}, p.historyJob.Seq)
+	p.primary.begin(primaryTarget{saved: &saved, unverified: true}, p.primaryJob.Seq)
 	another := n.freeze(navigationSnapshot(p))
 	if another.saved.Query.Tips[0] != "changed" || another.saved.RequestedQuery.Query.Tips[0] != "request changed" || another.saved.FailedQuery.Query.Tips[0] != "failure changed" {
 		t.Fatal("distinct restored queries were coalesced")

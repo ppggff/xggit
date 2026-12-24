@@ -32,10 +32,10 @@ func (p *page) historyFilter() historyFilterState {
 	v := historyFilterState{
 		status:   "complete",
 		inline:   p.filterRunning && !p.historyFind.Enabled && !p.hasComparisonTable(),
-		reading:  restoring || p.historyJob.Busy,
-		editable: !restoring && (!p.historyJob.Busy || p.filterRunning),
+		reading:  restoring || p.primaryJob.Busy,
+		editable: !restoring && (!p.primaryJob.Busy || p.filterRunning),
 	}
-	if p.historyJob.Busy {
+	if p.primaryJob.Busy {
 		v.status = "running"
 		if v.editable {
 			v.action = "cancel"

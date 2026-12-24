@@ -248,13 +248,13 @@ func (a *App) rememberLoadedReadingPage(p *page) {
 		if s.current() != p || p.restorePending() {
 			continue
 		}
-		if p.historyJob.Busy || p.detailJob.Busy || p.historyJob.Err != "" || p.detailJob.Err != "" {
+		if p.primaryJob.Busy || p.detailJob.Busy || p.primaryJob.Err != "" || p.detailJob.Err != "" {
 			return
 		}
 		if p.kind == "tag" && p.tag == nil {
 			return
 		}
-		if (p.kind == "file" || p.kind == "revision") && len(p.commits) == 0 && !p.historyJob.Completed {
+		if (p.kind == "file" || p.kind == "revision") && len(p.commits) == 0 && !p.primaryJob.Completed {
 			return
 		}
 		if p.kind == "blame" && !p.blame.Shown() {
@@ -272,7 +272,7 @@ func (a *App) rememberLoadedReadingPage(p *page) {
 }
 
 func (a *App) rememberExplicitComparison(p *page) {
-	if a.commands.active == nil || a.commands.active.OperationKind != "compare-commits" || !fixedFileRevision(p.comparison.Old) || !fixedFileRevision(p.comparison.New) {
+	if a.commands.active == nil || a.commands.active.OperationKind != "compare-commits" || !fixedFileRevision(p.Comparison.Old) || !fixedFileRevision(p.Comparison.New) {
 		return
 	}
 	for _, s := range a.sessions.All() {

@@ -10,6 +10,7 @@ import (
 	"strings"
 	"xggit/internal/cmdexec"
 	"xggit/internal/gitread"
+	"xggit/internal/readtarget"
 	"xggit/internal/searchread"
 )
 
@@ -81,7 +82,7 @@ func searchRowForTarget(p *page, args cmdexec.Args) (int, error) {
 	return -1, fmt.Errorf("此路径和行号不在当前搜索结果中")
 }
 func resultPageDisabled(s *session, p *page, id string) string {
-	if p.restoreUnfinished() || p.listTarget() != nil || p.historyJob.Busy {
+	if p.restoreUnfinished() || p.listTarget() != nil || p.primaryJob.Busy {
 		return "请等待读取完成"
 	}
 	if strings.HasPrefix(id, "blame.") {
@@ -150,7 +151,7 @@ func (a *App) openMatchedFile(v *readLifecycleIntent, hit gitread.Match) error {
 	r, rev := p.repo, p.sourceRev
 	reader := a.fileReader()
 	a.taskRepo(&p.fileJob, r, "open-search-result", func(ctx context.Context) (func(), error) {
-		load := readingLoad{readingTarget: readingTarget{comparison: gitread.Comparison{New: rev}, singlePath: hit.Path}}
+		load := readingLoad{ReadingTarget: readtarget.ReadingTarget{Comparison: gitread.Comparison{New: rev}, SinglePath: hit.Path}}
 		if err := load.prepare(ctx, reader, r, readingPolicy{sourceVersion: rev}); err != nil {
 			return nil, err
 		}

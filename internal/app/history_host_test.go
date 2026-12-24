@@ -136,8 +136,8 @@ func TestHistoryExplicitArtifactRowUsesFrozenLoadedCommit(t *testing.T) {
 		t.Fatal(r.Error)
 	}
 	artifact := s.current()
-	if artifact == p || artifact.commit.OID != target.OID || artifact.comparison.New != target.OID || artifact.comparison.Old != p.repo.EmptyTree || artifact.artifactKind != "mail-patch" {
-		t.Fatal("row artifact used ambient comparison", artifact.comparison, artifact.commit.OID, r.Error)
+	if artifact == p || artifact.commit.OID != target.OID || artifact.Comparison.New != target.OID || artifact.Comparison.Old != p.repo.EmptyTree || artifact.artifactKind != "mail-patch" {
+		t.Fatal("row artifact used ambient comparison", artifact.Comparison, artifact.commit.OID, r.Error)
 	}
 	r = wait(r)
 	if lifecycleOf(a.commands.executions[r.RequestID]).artifact != nil {
@@ -202,7 +202,7 @@ func TestHistorySnapshotCapturesFinalLayoutBeforeAnotherFrame(t *testing.T) {
 	}
 	// A pending read changes command admission, but leaves the displayed rows
 	// and their final native reading valid until actual row installation.
-	p.historyJob.Seq++
+	p.primaryJob.Seq++
 	frozen := capturePage(p)
 	copyPage := *p
 	copyPage.historyPosition = stdwidgets.ListPosition{Row: 3}
@@ -223,7 +223,7 @@ func TestHistoryEmptyNativeFrameCannotReplacePendingSnapshotPosition(t *testing.
 	a.refreshTheme()
 	saved := savedPage{Reading: &pageReading{History: stdwidgets.ListPosition{Row: 80, Offset: 3}, GraphX: 200}}
 	applyPageInputs(p, saved)
-	p.primary.begin(primaryTarget{saved: &saved, unverified: true}, p.historyJob.Seq)
+	p.primary.begin(primaryTarget{saved: &saved, unverified: true}, p.primaryJob.Seq)
 	_ = ui.NewTester(func(c *ui.Context) { a.historyView(c, s, p) }, 1100, 500)
 	snapshot := capturePage(p)
 	if snapshot.Reading.History.Row != 80 || snapshot.Reading.History.Offset != 3 || snapshot.Reading.GraphX != 200 || len(a.commands.order) != 0 {

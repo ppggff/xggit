@@ -129,7 +129,7 @@ func TestDetailUIRealSSHModeFailureRetryCancelAndOriginalMetadata(t *testing.T) 
 	rebuilt.awaitRestore(&saved)
 	s.pages.Replace(s.pages.Index(), rebuilt)
 	tt.Frame()
-	for rebuilt.historyJob.Busy || rebuilt.detailJob.Busy || rebuilt.fileJob.Busy {
+	for rebuilt.primaryJob.Busy || rebuilt.detailJob.Busy || rebuilt.fileJob.Busy {
 		fileSelectionApply(t, q)
 		tt.Frame()
 	}

@@ -38,11 +38,11 @@ func startAndStop(t *testing.T, a *App, p *page, wait func(cmdexec.Result) cmdex
 	}
 	args.Page = p.id
 	r := a.ExecuteUICommand(a.pageCommandRequest(id, string(cmdexec.EncodeArgs(args))))
-	if r.Status != "accepted" || !p.historyJob.Busy {
+	if r.Status != "accepted" || !p.primaryJob.Busy {
 		t.Fatal(id, r.Status, r.Error)
 	}
 	if stop == "cancel" {
-		p.historyJob.Stop()
+		p.primaryJob.Stop()
 	}
 	if r = wait(r); r.Status == "completed" {
 		t.Fatal(id, "read was not stopped")
@@ -212,7 +212,7 @@ func TestIdentitySearchReplacesAnAppliedExpression(t *testing.T) {
 func startHistoryRead(t *testing.T, a *App, p *page, id string, args cmdexec.Args) {
 	t.Helper()
 	args.Page = p.id
-	if r := a.ExecuteUICommand(a.pageCommandRequest(id, string(cmdexec.EncodeArgs(args)))); r.Status != "accepted" || !p.historyJob.Busy {
+	if r := a.ExecuteUICommand(a.pageCommandRequest(id, string(cmdexec.EncodeArgs(args)))); r.Status != "accepted" || !p.primaryJob.Busy {
 		t.Fatal(id, r.Status, r.Error)
 	}
 }
@@ -325,7 +325,7 @@ func TestStoppedRemovalReportsNoChange(t *testing.T) {
 	run := func(stop bool) cmdexec.Result {
 		r := a.ExecuteUICommand(a.pageCommandRequest("history.condition.remove", `{"target":"all"}`))
 		if stop {
-			p.historyJob.Stop()
+			p.primaryJob.Stop()
 		}
 		return wait(r)
 	}
@@ -346,9 +346,9 @@ func TestFirstFileHistoryEditsAreComplete(t *testing.T) {
 	if file == p || file.kind != "file" {
 		t.Fatal(r.Status, r.Error)
 	}
-	file.historyJob.Stop()
+	file.primaryJob.Stop()
 	wait(r)
-	for file.historyJob.Busy {
+	for file.primaryJob.Busy {
 		wait(mustUICommandResult(t, a, r.RequestID))
 	}
 	readRun(t, a, wait, "history.filter.add", cmdexec.Args{Since: "2001-01-01"})
@@ -485,7 +485,7 @@ func TestTextTypedDuringAnUndoStays(t *testing.T) {
 	a, p, wait := draftFixture(t)
 	readRun(t, a, wait, "history.search", cmdexec.Args{Kind: "message", Query: cmdexec.Text("First")})
 	r := a.ExecuteUICommand(a.pageCommandRequest("history.undo", `{}`))
-	if !p.historyJob.Busy {
+	if !p.primaryJob.Busy {
 		t.Fatal(r.Status, r.Error)
 	}
 	p.draft = p.draft.WithText("typed later")

@@ -346,11 +346,11 @@ func TestNavigatorCodeSearchUsesBoundPageVersion(t *testing.T) {
 		t.Fatal("Blame searched workspace HEAD")
 	}
 	p.kind = "file"
-	p.comparison.New = "selected-commit"
+	p.Comparison.New = "selected-commit"
 	if codeSearchRevision(s, p) != "selected-commit" {
 		t.Fatal("file history ignored selected version")
 	}
-	p.comparison.New = ""
+	p.Comparison.New = ""
 	p.sourceRev = ""
 	if codeSearchRevision(s, p) != "other-head" {
 		t.Fatal("wrong worktree fallback")

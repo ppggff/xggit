@@ -20,7 +20,7 @@ func (p *page) fileList() fileList {
 	if p.mode == 1 {
 		if p.directory == nil {
 			list.showStats = p.fileStatisticsError != ""
-		} else if p.directory.comparison == p.comparison {
+		} else if p.directory.comparison == p.Comparison {
 			list.changes = p.directory.changes
 			list.showStats = p.directory.statisticsError != ""
 		}
@@ -65,13 +65,13 @@ func (list fileList) count() int {
 func (list fileList) target(file gitread.File) displayedTarget {
 	p := list.page
 	if p.mode == 1 {
-		rev, path := p.comparison.New, file.Path
-		if p.directory == nil && p.singlePath != "" {
-			rev, path = fileSource(p.repo, p.comparison, file, p.scope, p.side)
+		rev, path := p.Comparison.New, file.Path
+		if p.directory == nil && p.SinglePath != "" {
+			rev, path = fileSource(p.repo, p.Comparison, file, p.Scope, p.Side)
 		}
 		return displayedTarget{kind: "source", version: rev, path: path}
 	}
-	return displayedTarget{kind: "file", old: p.comparison.Old, new: p.comparison.New, listPath: file.Path}
+	return displayedTarget{kind: "file", old: p.Comparison.Old, new: p.Comparison.New, listPath: file.Path}
 }
 
 // A filter can hide the selected path without changing the selection.

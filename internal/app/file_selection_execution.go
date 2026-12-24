@@ -8,12 +8,13 @@ import (
 	"xggit/internal/cmdkernel"
 	"xggit/internal/detailread"
 	"xggit/internal/gitread"
+	"xggit/internal/readtarget"
 )
 
 // The requested path never replaces the displayed identity until its payload
 // is ready. Retain only immutable context in the bounded completed-result cache.
 type fileSelectionIntent struct {
-	readingTarget
+	readtarget.ReadingTarget
 	readingSelectionFence
 	repo            *gitread.Repo
 	documentVersion uint64
@@ -110,7 +111,7 @@ func (a *App) resolveFileSelection(args cmdexec.Args) (*fileSelectionIntent, err
 		}
 	}
 	return &fileSelectionIntent{
-		readingTarget: p.readingTarget, readingSelectionFence: a.captureReadingSelection(s, p),
+		ReadingTarget: p.ReadingTarget, readingSelectionFence: a.captureReadingSelection(s, p),
 		repo: p.repo, documentVersion: p.bodyDocumentVersion, owner: s, page: p,
 		mode: p.mode, full: p.fullContext, expansion: p.openDirs.revision, path: args.Path,
 		ready: args.Path == p.currentPath && !p.fileJob.Busy && p.fileJob.Err == "" && p.fileJob.Result != "input_blocked",
@@ -118,7 +119,7 @@ func (a *App) resolveFileSelection(args cmdexec.Args) (*fileSelectionIntent, err
 }
 
 func (v *fileSelectionIntent) matches(p *page) bool {
-	return p.readingTarget == v.readingTarget && p.mode == v.mode && p.fullContext == v.full && v.matchesSelection(p)
+	return p.ReadingTarget == v.ReadingTarget && p.mode == v.mode && p.fullContext == v.full && v.matchesSelection(p)
 }
 
 // Source identity belongs to the captured endpoint and worktree. A fresh
@@ -138,7 +139,7 @@ func sameReadComparison(current, original *gitread.Repo, comparison gitread.Comp
 }
 
 func (a *App) fileSelectionGuard(v *fileSelectionIntent, generation *uint64) cmdkernel.Guard {
-	if v.page == nil || !sameReadComparison(v.page.repo, v.repo, v.comparison, v.scope) || v.page.bodyDocumentVersion != v.documentVersion || !v.matches(v.page) {
+	if v.page == nil || !sameReadComparison(v.page.repo, v.repo, v.Comparison, v.Scope) || v.page.bodyDocumentVersion != v.documentVersion || !v.matches(v.page) {
 		return cmdkernel.Guard{}
 	}
 	g := a.liveOpenPageGuard(v.owner, v.page)
@@ -157,7 +158,7 @@ func (a *App) newFileSelectionExecution(result cmdexec.Result, v *fileSelectionI
 			return nil, err
 		}
 	}
-	target := cmdkernel.Target{Owner: v.guard.Owner, ObjectIDs: []string{v.comparison.Old, v.comparison.New}, Path: v.path, Side: fmt.Sprintf("%d:%d:%s", v.mode, v.side, v.scope)}
+	target := cmdkernel.Target{Owner: v.guard.Owner, ObjectIDs: []string{v.Comparison.Old, v.Comparison.New}, Path: v.path, Side: fmt.Sprintf("%d:%d:%s", v.mode, v.Side, v.Scope)}
 	k, err := cmdkernel.New(context.Background(), cmdkernel.Start{ExecutionID: result.RequestID, CommandID: result.CommandID, Target: target, Guard: v.guard, Binding: binding})
 	if err != nil {
 		return nil, err
@@ -184,10 +185,10 @@ func (a *App) applyFileSelection(e *cmdexec.Execution) error {
 	if p.directory != nil {
 		selection.File = gitread.File{Path: v.path}
 		selection.Dirs = p.directory.dirs // Published directory models are immutable.
-		selection.Revision = v.comparison.New
+		selection.Revision = v.Comparison.New
 	}
-	req := v.fileRequest(v.mode, true)
-	req.Blobs = v.owner.mergeChanges.BlobHint(repo, v.comparison, chosen)
+	req := v.FileRequest(v.mode, true)
+	req.Blobs = v.owner.mergeChanges.BlobHint(repo, v.Comparison, chosen)
 	reader := a.fileReader()
 	p.dropReading()
 	binding := e.Kernel.Binding
@@ -200,7 +201,7 @@ func (a *App) applyFileSelection(e *cmdexec.Execution) error {
 		if result.contentError != nil {
 			return nil, result.contentError
 		}
-		if err := v.readingTarget.checkWorkingFileBase(ctx, repo); err != nil {
+		if err := v.ReadingTarget.CheckWorkingFileBase(ctx, repo); err != nil {
 			return nil, err
 		}
 		return func() {
@@ -229,7 +230,7 @@ func (a *App) commitFileSelection(e *cmdexec.Execution, result *selectedFileResu
 			return fmt.Errorf("文件选择读取已失效")
 		}
 		chosen, content := result.selection.File, result.content
-		rev, path := fileSource(v.repo, v.comparison, chosen, v.scope, v.side)
+		rev, path := fileSource(v.repo, v.Comparison, chosen, v.Scope, v.Side)
 		if result.selection.Dirs != nil && (p.directory == nil || p.directory.key != treeKey(p)) {
 			return fmt.Errorf("原文件树已变化")
 		}

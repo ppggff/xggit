@@ -207,7 +207,7 @@ func TestResultSelectionContextFailureCancellationStaleAndBackground(t *testing.
 }
 func TestBlameSelectionCandidateCommandsAndCancelPendingOpen(t *testing.T) {
 	a, source, wait := readingFixture(t)
-	readRun(t, a, wait, "file.blame", cmdexec.Args{Path: "README.md", Revision: source.comparison.New})
+	readRun(t, a, wait, "file.blame", cmdexec.Args{Path: "README.md", Revision: source.Comparison.New})
 	p := a.current().current()
 	s := a.current()
 	old := p.blame.Row()
@@ -254,7 +254,7 @@ func TestResultSelectionRestorationAndExplicitOwner(t *testing.T) {
 			if kind == "search" {
 				readRun(t, a, wait, "code.search", cmdexec.Args{Query: cmdexec.Text("e")})
 			} else {
-				readRun(t, a, wait, "file.blame", cmdexec.Args{Path: "README.md", Revision: source.comparison.New})
+				readRun(t, a, wait, "file.blame", cmdexec.Args{Path: "README.md", Revision: source.Comparison.New})
 			}
 			s, p := a.current(), a.current().current()
 			if kind == "search" {
@@ -274,7 +274,7 @@ func TestResultSelectionRestorationAndExplicitOwner(t *testing.T) {
 			rq := fileSelectionQueue(b)
 			dest.awaitRestore(&saved)
 			b.readRestoredPage(owner, dest)
-			for dest.historyJob.Busy || dest.detailJob.Busy || dest.fileJob.Busy || dest.searchReading.job.Busy {
+			for dest.primaryJob.Busy || dest.detailJob.Busy || dest.fileJob.Busy || dest.searchReading.job.Busy {
 				fileSelectionApply(t, rq)
 			}
 			if len(b.commands.executions) != 0 || dest.draft.Text() != p.draft.Text() {

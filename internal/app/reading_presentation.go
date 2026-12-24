@@ -473,7 +473,7 @@ func (a *App) readingPresentationPlan(id string, args cmdexec.Args, p *page) (be
 			}
 		}
 	case "image.zoom":
-		if !p.hasImage() || p.preview != 2 || p.fileJob.Busy || p.detailJob.Busy || p.historyJob.Busy {
+		if !p.hasImage() || p.preview != 2 || p.fileJob.Busy || p.detailJob.Busy || p.primaryJob.Busy {
 			return fail("请先打开图片预览")
 		}
 		before = presentationSummary{Kind: "image", Path: p.currentPath, Revision: p.sourceRev, Zoom: p.zoom, ImageFit: p.imageFit}
@@ -516,7 +516,7 @@ func (a *App) readingPresentationPlan(id string, args cmdexec.Args, p *page) (be
 		}
 		swap = func() { p.zoom, p.imageFit = after.Zoom, after.ImageFit }
 	case "markdown.toc":
-		if p.preview != 2 || p.toc == nil || p.md == nil || !strings.EqualFold(filepath.Ext(p.currentPath), ".md") || p.fileJob.Busy || p.detailJob.Busy || p.historyJob.Busy {
+		if p.preview != 2 || p.toc == nil || p.md == nil || !strings.EqualFold(filepath.Ext(p.currentPath), ".md") || p.fileJob.Busy || p.detailJob.Busy || p.primaryJob.Busy {
 			return fail("请先打开 Markdown 预览")
 		}
 		if args.Visible == nil && args.Query == nil && args.Target == "" {
@@ -552,7 +552,7 @@ func (a *App) readingPresentationPlan(id string, args cmdexec.Args, p *page) (be
 		}
 		swap = func() { p.toc.open = after.Visible; p.toc.filter = filter; p.toc.target = target }
 	case "diff.navigate":
-		if !p.hasDiff() || p.preview != 0 || p.fileJob.Busy || p.detailJob.Busy || p.historyJob.Busy {
+		if !p.hasDiff() || p.preview != 0 || p.fileJob.Busy || p.detailJob.Busy || p.primaryJob.Busy {
 			return fail("请先打开文本 Diff")
 		}
 		pose := p.fileBodyReadingValue()

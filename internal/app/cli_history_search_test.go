@@ -114,14 +114,14 @@ func testCLIHistorySearchRoundTrip(t *testing.T, frames bool) {
 				expr = "/regex /message ["
 			}
 			start := call("cli.ui.find", automation.UIRequest{Find: &automation.UIFindRequest{Scope: "filter", Action: "set", Expr: &expr}}, 0, "")
-			if start.Ready || !p.historyJob.Busy {
+			if start.Ready || !p.primaryJob.Busy {
 				t.Fatal("filter did not start", string(start.Data))
 			}
 			if status == "canceled" {
 				run("filter", "cancel", "", "", "")
 			}
 			deadline := time.After(5 * time.Second)
-			for p.historyJob.Busy || p.historyLocate().status == "running" {
+			for p.primaryJob.Busy || p.historyLocate().status == "running" {
 				select {
 				case f := <-queue:
 					f()
@@ -251,7 +251,7 @@ func testCLIHistorySearchRoundTrip(t *testing.T, frames bool) {
 	}
 	// Cancel an admitted filter before dispatching its Git completion.
 	v = call("cli.ui.find", automation.UIRequest{Find: &automation.UIFindRequest{Scope: "filter", Action: "set", Expr: cmdexec.Text("/message First")}}, 0, "")
-	if v.Ready || !p.historyJob.Busy {
+	if v.Ready || !p.primaryJob.Busy {
 		t.Fatal("expected pending filter", string(v.Data))
 	}
 	run("filter", "cancel", "", "", "")

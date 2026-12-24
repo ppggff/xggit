@@ -38,7 +38,7 @@ func readingPageDisabled(p *page, id string) string {
 			return "请先加载可查看的文件"
 		}
 	}
-	if id != "layout.detail" && (p.detailJob.Busy || p.historyJob.Busy || id != "file.select" && p.fileJob.Busy) {
+	if id != "layout.detail" && (p.detailJob.Busy || p.primaryJob.Busy || id != "file.select" && p.fileJob.Busy) {
 		return "请等待读取完成"
 	}
 	return ""

@@ -115,7 +115,7 @@ func TestTabBoundaryExplicitFile(t *testing.T) {
 	a, p, wait := readingFixture(t)
 	other := openOtherNavigationRepo(t, a, wait)
 	path := "other.txt"
-	comp := p.comparison
+	comp := p.Comparison
 	f, ok := loadedReadingFile(p, path)
 	if !ok || comp.New != p.repo.Head || comp.Old == "" {
 		t.Fatal("missing fixed comparison", comp, f)
@@ -124,7 +124,7 @@ func TestTabBoundaryExplicitFile(t *testing.T) {
 	req := commandRequest("file.select", string(cmdexec.EncodeArgs(target)))
 	owner := a.historyOwnerGuard(a.sessionForPage(p), p).Owner
 	// Read the exact same repository, comparison, side and file with no App.
-	payload, err := detailread.ReadFile(t.Context(), p.repo, detailread.FileRequest{Comparison: comp, Mode: p.mode, Side: p.side, Scope: p.scope, File: f, Limit: gitread.MaxBlob, Strict: true})
+	payload, err := detailread.ReadFile(t.Context(), p.repo, detailread.FileRequest{Comparison: comp, Mode: p.mode, Side: p.Side, Scope: p.Scope, File: f, Limit: gitread.MaxBlob, Strict: true})
 	if err != nil || payload.BlobError != nil || payload.Path != path || payload.Revision != comp.New || string(payload.Raw) != "new\n" {
 		t.Fatalf("headless fixed file: %v / %v, %s %s %q", err, payload.BlobError, payload.Path, payload.Revision, payload.Raw)
 	}

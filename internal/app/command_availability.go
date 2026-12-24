@@ -211,7 +211,7 @@ func buildCommandAvailabilityProfiles() map[feature.AvailabilityID]availabilityP
 		availablePageCancel: base(availabilityCheck(func(a availabilityContext, _ commandDefinition) string {
 			s := a.owner
 			p := a.page
-			if !p.sourceJob.Busy && !p.locationJob.Busy && !p.historyJob.Busy && !p.fileJob.Busy && !p.detailJob.Busy && !p.statsJob.Busy && !p.treeJob.Busy && !(s.recentJob.Busy && jobBelongsToPage(&s.recentJob, p)) && !(s.locateJob.Busy && jobBelongsToPage(&s.locateJob, p)) {
+			if !p.sourceJob.Busy && !p.locationJob.Busy && !p.primaryJob.Busy && !p.fileJob.Busy && !p.detailJob.Busy && !p.statsJob.Busy && !p.treeJob.Busy && !(s.recentJob.Busy && jobBelongsToPage(&s.recentJob, p)) && !(s.locateJob.Busy && jobBelongsToPage(&s.locateJob, p)) {
 				return "当前没有可取消的读取"
 			}
 			return ""

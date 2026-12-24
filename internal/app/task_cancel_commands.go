@@ -70,7 +70,7 @@ func (p *page) jobRefs(s *session) [pageJobCount]commandJobRef {
 		pageSourceSlot:     {&p.sourceJob, s, p, "page-source"},
 		pageLocationSlot:   {&p.locationJob, s, p, "page-location"},
 		pageReferencesSlot: {&p.referenceJob, s, p, "references"},
-		pageHistorySlot:    {&p.historyJob, s, p, "history"},
+		pageHistorySlot:    {&p.primaryJob, s, p, "history"},
 		pageDetailSlot:     {&p.detailJob, s, p, "detail"},
 		pageMetadataSlot:   {&p.metadataJob, s, p, "commit-info"},
 		pageFileSlot:       {&p.fileJob, s, p, "file"},
@@ -249,7 +249,7 @@ func (a *App) resolvePageCancel(args cmdexec.Args) (*taskCancelIntent, error) {
 	name := ""
 	switch args.Target {
 	case "tag":
-		if p.kind == "tag" && p.historyJob.Busy {
+		if p.kind == "tag" && p.primaryJob.Busy {
 			name = "history"
 		}
 	case "tree":
@@ -265,7 +265,7 @@ func (a *App) resolvePageCancel(args cmdexec.Args) (*taskCancelIntent, error) {
 			name = "page-location"
 		} else if p.sourceJob.Busy {
 			name = "page-source"
-		} else if p.historyJob.Busy {
+		} else if p.primaryJob.Busy {
 			name = "history"
 		} else if p.detailJob.Busy {
 			name = "detail"

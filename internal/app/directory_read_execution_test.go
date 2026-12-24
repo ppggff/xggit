@@ -65,7 +65,7 @@ func TestDirectoryReadContinuationsRetainOwnerBindingAndFacts(t *testing.T) {
 	queue := fileSelectionQueue(b)
 	dest.awaitRestore(&pendingSaved)
 	b.readRestoredPage(owner, dest)
-	for dest.historyJob.Busy || dest.detailJob.Busy || dest.fileJob.Busy {
+	for dest.primaryJob.Busy || dest.detailJob.Busy || dest.fileJob.Busy {
 		fileSelectionApply(t, queue)
 	}
 	b.maintainDirectoryReads()
@@ -113,9 +113,9 @@ func TestDirectoryBulkPreparedPublicationFailureAndCancellation(t *testing.T) {
 			case "mode":
 				p.mode = 0
 			case "side":
-				p.side++
+				p.Side++
 			case "scope":
-				p.scope = "staged"
+				p.Scope = "staged"
 			case "selection":
 				p.selected.Clear()
 			case "background":
@@ -236,7 +236,7 @@ func TestDirectoryReplacementExplicitOwnerAndRestoreWithoutReplay(t *testing.T) 
 	queue := fileSelectionQueue(b)
 	dest.awaitRestore(&saved)
 	b.readRestoredPage(owner, dest)
-	for dest.historyJob.Busy || dest.detailJob.Busy || dest.fileJob.Busy {
+	for dest.primaryJob.Busy || dest.detailJob.Busy || dest.fileJob.Busy {
 		fileSelectionApply(t, queue)
 	}
 	b.maintainDirectoryReads()

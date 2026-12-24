@@ -20,7 +20,7 @@ func TestFileSwitchPendingKeepsLiveDetailPixels(t *testing.T) {
 			a, s, p := operationFixture(t)
 			a.theme = appTheme(theme)
 			p.commit = gitread.Commit{OID: "old", Message: "Old selection"}
-			p.comparison = gitread.Comparison{Old: "parent", New: "old"}
+			p.Comparison = gitread.Comparison{Old: "parent", New: "old"}
 			p.files = []gitread.File{{Path: "src/a.go", Status: "M"}, {Path: "src/b.go", Status: "M"}}
 			p.buildTree()
 			setFileIdentity(p, p.files[0])

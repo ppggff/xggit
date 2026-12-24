@@ -16,7 +16,7 @@ func TestHistoryProjectionReusesOnlySameGenerationRowPositions(t *testing.T) {
 	if historyProjectionToken(p) != first {
 		t.Fatal("unchanged projection token advanced")
 	}
-	p.historyJob.Seq++
+	p.primaryJob.Seq++
 	second := historyProjectionToken(p)
 	if second == first || historyProjection(p).index != before {
 		t.Fatal("sequence must renew the token without replacing unchanged rows")

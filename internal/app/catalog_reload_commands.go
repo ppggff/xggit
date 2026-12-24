@@ -90,7 +90,7 @@ func catalogReloadTaskTarget(v *catalogReloadIntent, j *cmdexec.Slot) *catalogRe
 	}
 	for _, target := range v.targets {
 		p, s := target.page, target.owner
-		if s != nil && p != nil && (j == &s.workJob || j == &s.moduleJob || j == &p.historyJob || j == &p.detailJob || j == &p.fileJob || j == &p.treeJob || j == &p.searchReading.job) {
+		if s != nil && p != nil && (j == &s.workJob || j == &s.moduleJob || j == &p.primaryJob || j == &p.detailJob || j == &p.fileJob || j == &p.treeJob || j == &p.searchReading.job) {
 			return target
 		}
 	}
@@ -125,7 +125,7 @@ func (a *App) installCatalogReload(e *cmdexec.Execution, target *catalogReloadTa
 	if err != nil {
 		return err
 	}
-	for _, j := range []*cmdexec.Slot{&p.historyJob, &p.detailJob, &p.fileJob, &p.treeJob, &p.searchReading.job} {
+	for _, j := range []*cmdexec.Slot{&p.primaryJob, &p.detailJob, &p.fileJob, &p.treeJob, &p.searchReading.job} {
 		j.Stop()
 	}
 	before, after := a.lifecycleValue(s, p, p.repo, "reading"), a.lifecycleValue(s, p, prepared.Repo, "reloaded")

@@ -208,8 +208,8 @@ func TestCollaborationWorkingEmptyScopeAndOverview(t *testing.T) {
 	readRun(t, a, wait, "comment.locate", cmdexec.Args{Target: "thread:" + empty})
 	dest := s.current()
 	m = a.collaborationModel(s, dest, true, nil)
-	if dest.scope != "staged" || dest.collaboration.HistoryOpen || len(m.Threads) != 1 || m.Threads[0].ID != empty || len(m.WorkingOrigins) != 0 {
-		t.Fatalf("empty scope lost its comment after locating: %s %+v", dest.scope, m)
+	if dest.Scope != "staged" || dest.collaboration.HistoryOpen || len(m.Threads) != 1 || m.Threads[0].ID != empty || len(m.WorkingOrigins) != 0 {
+		t.Fatalf("empty scope lost its comment after locating: %s %+v", dest.Scope, m)
 	}
 	readRun(t, a, wait, "page.activate", cmdexec.Args{Page: w.id})
 	if err := os.WriteFile(path, []byte("new\n"), 0600); err != nil {
@@ -468,8 +468,8 @@ func TestCollaborationComparisonAnchorRoundTrip(t *testing.T) {
 	json.Unmarshal(b, &result)
 	readRun(t, a, wait, "comment.locate", cmdexec.Args{Target: "thread:" + result.ID})
 	dest := a.current().current()
-	if dest != q || dest.comparison.Old != old || dest.comparison.New != next {
-		t.Fatal(dest.comparison)
+	if dest != q || dest.Comparison.Old != old || dest.Comparison.New != next {
+		t.Fatal(dest.Comparison)
 	}
 	if !dest.collaboration.Open {
 		t.Fatal("comparison discussion not opened")

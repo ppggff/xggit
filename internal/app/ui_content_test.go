@@ -108,15 +108,15 @@ func TestPreviewCapabilitiesRetainVersionAndComparison(t *testing.T) {
 		t.Fatal("plain code has rendered preview")
 	}
 	p.commit = gitread.Commit{OID: strings.Repeat("a", 40), Parents: []string{strings.Repeat("b", 40)}}
-	p.comparison = gitread.Comparison{Old: p.commit.Parents[0], New: p.commit.OID}
+	p.Comparison = gitread.Comparison{Old: p.commit.Parents[0], New: p.commit.OID}
 	if strings.Contains(comparisonLabel(a, p), "→") {
 		t.Fatal("ordinary parent repeated")
 	}
-	p.comparison.Old, p.comparison.New = p.comparison.New, p.comparison.Old
+	p.Comparison.Old, p.Comparison.New = p.Comparison.New, p.Comparison.Old
 	if !strings.Contains(comparisonLabel(a, p), "→") {
 		t.Fatal("reversed comparison hidden")
 	}
-	p.comparison.Old, p.comparison.New = p.comparison.New, p.comparison.Old
+	p.Comparison.Old, p.Comparison.New = p.Comparison.New, p.Comparison.Old
 	p.kind = "compare"
 	if !strings.Contains(comparisonLabel(a, p), "→") {
 		t.Fatal("comparison direction hidden")

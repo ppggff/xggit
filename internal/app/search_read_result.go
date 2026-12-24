@@ -57,7 +57,7 @@ func (a *App) searchText(p *page, text string, regexp, record bool) {
 			plan.query.Text, plan.query.Regexp = savedSearchQuery(plan.saved)
 		}
 	}
-	plan.resources = a.repositoryTaskResources(e, &p.historyJob, p.repo)
+	plan.resources = a.repositoryTaskResources(e, &p.primaryJob, p.repo)
 	a.beginSearchRead(plan, a.commands.activeTask)
 	if record {
 		trackQuery(p, QueryFailure{Kind: "code", Query: gitread.Query{Text: plan.query.Text, Kind: "版本代码", Regexp: plan.query.Regexp}, Revision: plan.query.Revision})
@@ -69,7 +69,7 @@ func (a *App) prepareSearchRead(p *page, e *cmdexec.Execution) (*searchReadPlan,
 		return nil, fmt.Errorf("Search读取缺少原页面")
 	}
 	p.captureSearchComponentPose()
-	plan := &searchReadPlan{pageRead: a.newPageRead(s, p, &p.historyJob, e), query: searchread.Query{Revision: p.sourceRev}}
+	plan := &searchReadPlan{pageRead: a.newPageRead(s, p, &p.primaryJob, e), query: searchread.Query{Revision: p.sourceRev}}
 	for _, key := range p.searchSubset {
 		plan.query.Subset = append(plan.query.Subset, searchread.Target{Path: key.Path, Line: key.Line})
 	}

@@ -77,7 +77,7 @@ func TestCommandUIRealSSHSequenceActualResultAndOwnedCancel(t *testing.T) {
 		t.Fatal(err)
 	}
 	pending := a.commands.panel.result
-	if pending.Status != "accepted" || pending.CommandID != cancelRoot || !p.historyJob.Busy {
+	if pending.Status != "accepted" || pending.CommandID != cancelRoot || !p.primaryJob.Busy {
 		t.Fatal("actual remote cancel run was not pending", pending.Status, pending.Error)
 	}
 	deadline := time.Now().Add(12 * time.Second)
@@ -96,11 +96,11 @@ func TestCommandUIRealSSHSequenceActualResultAndOwnedCancel(t *testing.T) {
 		t.Fatal(err)
 	}
 	observed := mustUICommandResult(t, a, pending.RequestID)
-	t.Logf("after owned UI cancellation: status=%s error=%q busy=%v generation=%d queued=%d", observed.Status, a.error, p.historyJob.Busy, p.historyJob.Seq, len(q))
+	t.Logf("after owned UI cancellation: status=%s error=%q busy=%v generation=%d queued=%d", observed.Status, a.error, p.primaryJob.Busy, p.primaryJob.Seq, len(q))
 	receiveProfileCallback(t, q)()
 	final := mustUICommandResult(t, a, pending.RequestID)
 	view = sequenceView(t, final)
-	if final.Status != "partial" || view.Cause != "canceled" || view.Completed != 1 || len(view.Steps) != 2 || a.prefs.Layout != 1 || p.query.Text != "owned-no-such-message" || p.historyJob.Busy {
+	if final.Status != "partial" || view.Cause != "canceled" || view.Completed != 1 || len(view.Steps) != 2 || a.prefs.Layout != 1 || p.query.Text != "owned-no-such-message" || p.primaryJob.Busy {
 		t.Fatal("UI cancel lost actual prefix or published late remote result", final.Status, view.Cause, view.Completed)
 	}
 	for _, pid := range pids {

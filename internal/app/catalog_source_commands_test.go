@@ -32,7 +32,7 @@ func TestCatalogSourcePreparationOwnsParametersAndIgnoresForeignRawDraft(t *test
 	if v.candidate.Name == raw.Name || !v.candidate.Favorite || v.ownsDraft || !v.fromPanel || !*v.args.Favorite || v.args.Present["git"] || v.binding == nil || v.target.SourceID != "" || len(v.owners) != 1 || v.owners[0].owner != a.current() || v.owners[0].active != p || !a.catalogSourceOwnersValid(v) {
 		t.Fatal("preparation borrowed raw state or lost the original target")
 	}
-	if cmdkernel.Key(a.catalog.store.Snapshot()) != before || len(a.commands.executions) != roots || a.catalog.job.Busy || p.historyJob.Busy {
+	if cmdkernel.Key(a.catalog.store.Snapshot()) != before || len(a.commands.executions) != roots || a.catalog.job.Busy || p.primaryJob.Busy {
 		t.Fatal("preparation executed or published business state")
 	}
 }

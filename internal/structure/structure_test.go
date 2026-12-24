@@ -158,15 +158,17 @@ func TestNewFilesFieldsAndWritesAreRefused(t *testing.T) {
 		}
 	}
 	write("go.mod", "module xggit\n\ngo 1.27\n")
+	write("internal/target/target.go", "package target\ntype Target struct { Path string }\n")
 	write("internal/app/tag.go", `package app
+import "xggit/internal/target"
 type version int
 func (v *version) next() { *v++ }
-type page struct { tag []string; tagVersion version }
+type page struct { tag []string; tagVersion version; target.Target }
 type savedPage struct { Tag []string; Reading *reading }
 type reading struct { TagX float32 }
 func (p *page) openTag(name string) { p.tag = append(p.tag, name); p.tagVersion.next() }
 `)
-	table := []Field{{"page", "tag", "tag", "state", "Tag,Reading.TagX", 0}, {"page", "tagVersion", "tag", "runtime", "-", 0}}
+	table := []Field{{"page", "tag", "tag", "state", "Tag,Reading.TagX", 0}, {"page", "tagVersion", "tag", "runtime", "-", 0}, {"page", "Target", "tag", "state", "-", 0}}
 	check := func(source string) []string {
 		t.Helper()
 		write("internal/app/app.go", source)
@@ -179,6 +181,7 @@ func (p *page) openTag(name string) { p.tag = append(p.tag, name); p.tagVersion.
 	for source, want := range map[string]string{
 		"package app\nfunc read(p *page) int { return len(p.tag) + int(p.tagVersion) }\n":           "",
 		"package app\nfunc f(p *page) { p.tag = nil }\n":                                            "page.tag is written 1 times outside tag, was 0",
+		"package app\nfunc f(p *page) { p.Path = \"\" }\n":                                          "page.Target is written 1 times outside tag, was 0",
 		"package app\nfunc f(p *page) { p.tag[0] = \"\" }\n":                                        "page.tag is written 1 times outside tag, was 0",
 		"package app\nfunc f(p *page) *[]string { return &p.tag }\n":                                "page.tag is written 1 times outside tag, was 0",
 		"package app\nfunc f(p *page) { p.tagVersion.next() }\n":                                    "page.tagVersion is written 1 times outside tag, was 0",

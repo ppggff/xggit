@@ -58,7 +58,7 @@ func TestSSHDialogCloseAfterDiscoveryCancelsRequiredReadingAndLateCallbacks(t *t
 	result := a.ExecuteUICommand(a.pageCommandRequest("repo.ssh.open", string(cmdexec.EncodeArgs(cmdexec.Args{Host: "close-after-discovery", Path: repo, Adapter: "ssh-helper"}))))
 	callback := commandRecordCallback(t, queue)
 	callback()
-	if a.current() == nil || a.openJob.Busy || !a.current().current().historyJob.Busy || !a.ssh.Open {
+	if a.current() == nil || a.openJob.Busy || !a.current().current().primaryJob.Busy || !a.ssh.Open {
 		t.Fatal("fixture did not reach discovery/primary read window")
 	}
 	old := a.current().current()
@@ -69,7 +69,7 @@ func TestSSHDialogCloseAfterDiscoveryCancelsRequiredReadingAndLateCallbacks(t *t
 	late1()
 	late2()
 	result = wait(result.RequestID)
-	if result.Status != "canceled" || old.historyJob.Busy || len(old.commits) != commits || !a.ssh.Open || len(presentationFacts(result, "panel.closed")) != 0 {
+	if result.Status != "canceled" || old.primaryJob.Busy || len(old.commits) != commits || !a.ssh.Open || len(presentationFacts(result, "panel.closed")) != 0 {
 		t.Fatal("close accepted late primary result or closed replacement dialog", result.Status, result.Error)
 	}
 }

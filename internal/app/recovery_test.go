@@ -67,8 +67,8 @@ func TestRealConflictSourcesAbsentStagesAndRestore(t *testing.T) {
 	for _, f := range fs {
 		for side := 1; side <= 3; side++ {
 			p := newPage(r, "conflict", "working")
-			p.scope = "conflicts"
-			p.side = side
+			p.Scope = "conflicts"
+			p.Side = side
 			apply, err := readFile(context.Background(), r, gitread.Comparison{}, 0, side, "conflicts", false, f)
 			if err != nil {
 				t.Fatal(f.Path, side, err)
@@ -88,7 +88,7 @@ func TestRealConflictSourcesAbsentStagesAndRestore(t *testing.T) {
 			}
 			restored := newPage(r, "conflict", "working")
 			applyPageInputs(restored, capturePage(p))
-			if restored.scope != "conflicts" || restored.side != side || restored.detail.next.path != f.Path {
+			if restored.Scope != "conflicts" || restored.Side != side || restored.detail.next.path != f.Path {
 				t.Fatal("conflict identity lost")
 			}
 		}
@@ -104,7 +104,7 @@ func TestShallowBoundaryDoesNotInventRootDiff(t *testing.T) {
 	a, p, wait := readingFixture(t)
 	p.repo.Shallow = true
 	p.commit.Shallow = true
-	p.comparison.Old = ""
+	p.Comparison.Old = ""
 	for i := range p.commits {
 		if p.commits[i].OID == p.commit.OID {
 			p.commits[i].Shallow = true
@@ -124,11 +124,11 @@ func TestShallowBoundaryDoesNotInventRootDiff(t *testing.T) {
 func TestExplicitComparisonAtShallowBoundaryIsAllowed(t *testing.T) {
 	p := newPage(&gitread.Repo{}, "compare", "compare")
 	p.commit = gitread.Commit{OID: "boundary", Shallow: true}
-	p.comparison = gitread.Comparison{Old: "another-local-commit", New: "boundary"}
+	p.Comparison = gitread.Comparison{Old: "another-local-commit", New: "boundary"}
 	if p.selected.Len() != 0 || missingShallowParent(p) {
 		t.Fatal("fixed comparison rejected despite explicit local endpoint")
 	}
-	p.comparison.Old = ""
+	p.Comparison.Old = ""
 	if !missingShallowParent(p) {
 		t.Fatal("automatic shallow-parent comparison allowed")
 	}

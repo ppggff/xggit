@@ -23,7 +23,7 @@ import (
 func blameFixture(t *testing.T) (*App, *page, func(cmdexec.Result) cmdexec.Result) {
 	t.Helper()
 	a, source, wait := readingFixture(t)
-	readRun(t, a, wait, "file.blame", cmdexec.Args{Path: "README.md", Revision: source.comparison.New})
+	readRun(t, a, wait, "file.blame", cmdexec.Args{Path: "README.md", Revision: source.Comparison.New})
 	return a, a.current().current(), wait
 }
 func TestBlameColumnsFactsSaveFailureRetryAndSnapshotInstallation(t *testing.T) {
@@ -193,7 +193,7 @@ func TestBlameNativeScrollRefreshSuccessFailureAndSnapshotKeepViewport(t *testin
 	// A successful async result must not restore the older request-time pose.
 	queue := fileSelectionQueue(a)
 	pending := a.ExecuteUICommand(a.pageCommandRequest("page.refresh", "{}"))
-	for !p.historyJob.Busy {
+	for !p.primaryJob.Busy {
 		fileSelectionApply(t, queue)
 	}
 	tt.Frame()
@@ -229,7 +229,7 @@ func TestBlameNativeScrollRefreshSuccessFailureAndSnapshotKeepViewport(t *testin
 	dest.awaitRestore(&saved)
 	roots := len(b.commands.order)
 	b.readRestoredPage(owner, dest)
-	for dest.historyJob.Busy {
+	for dest.primaryJob.Busy {
 		fileSelectionApply(t, q)
 	}
 	ui.NewTester(func(c *ui.Context) { b.blameView(c, owner, dest) }, 850, 330).Frame()
@@ -248,7 +248,7 @@ func TestBlameReadQueuedLateResultCannotReplaceClosedOrSupersededPage(t *testing
 			if started.Status != "accepted" {
 				t.Fatal(started)
 			}
-			for !p.historyJob.Busy {
+			for !p.primaryJob.Busy {
 				fileSelectionApply(t, q)
 			}
 			var callback func()
@@ -259,7 +259,7 @@ func TestBlameReadQueuedLateResultCannotReplaceClosedOrSupersededPage(t *testing
 			}
 			switch change {
 			case "cancel":
-				request := a.jobCancelRequest(&p.historyJob)
+				request := a.jobCancelRequest(&p.primaryJob)
 				if request == nil {
 					t.Fatal("missing original task cancel")
 				}

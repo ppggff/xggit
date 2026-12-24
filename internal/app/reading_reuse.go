@@ -69,11 +69,11 @@ func sameReadingTarget(tab, candidate *page, content *fileContent) bool {
 			return false
 		}
 		if candidate.mode == 1 {
-			return tab.comparison.New == content.revision
+			return tab.Comparison.New == content.revision
 		}
-		return candidate.comparison.Fixed()
+		return candidate.Comparison.Fixed()
 	}
-	if candidate.comparison.Old != "" {
+	if candidate.Comparison.Old != "" {
 		return tab.explicitCommitComparison()
 	}
 	return (tab.file.Mode == "160000") == (len(candidate.files) == 1 && candidate.files[0].Mode == "160000")
@@ -94,7 +94,7 @@ func matchesReadingContent(tab, candidate *page, content *fileContent) bool {
 }
 
 func readingJob(p *page) *cmdexec.Slot {
-	for _, j := range []*cmdexec.Slot{&p.historyJob, &p.detailJob, &p.fileJob} {
+	for _, j := range []*cmdexec.Slot{&p.primaryJob, &p.detailJob, &p.fileJob} {
 		if j.Busy {
 			return j
 		}
