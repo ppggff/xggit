@@ -34,9 +34,8 @@ func fileBodyHostSource(r *Report, rel string, file *ast.File) {
 				"readCommandFileBody":      {"internal/app/app.go:loadFileLimit", "internal/app/export.go:loadArtifact"},
 				"readSnapshotFileBody":     {"internal/app/page_restore_read.go:continueRestoredPageRead"},
 				"beginFileBodyRead":        {"internal/app/filebody_result.go:readCommandFileBody", "internal/app/filebody_result.go:readSnapshotFileBody"},
-				"publishCommandFileBody":   {"internal/app/filebody_result.go:beginFileBodyRead"},
-				"installSnapshotFileBody":  {"internal/app/filebody_result.go:beginFileBodyRead"},
-				"installFileBodyResult":    {"internal/app/filebody_result.go:publishCommandFileBody", "internal/app/filebody_result.go:installSnapshotFileBody"},
+				"publishFileBody":          {"internal/app/filebody_result.go:beginFileBodyRead"},
+				"installFileBodyResult":    {"internal/app/filebody_result.go:publishFileBody"},
 			}
 			var name string
 			var expression ast.Expr
@@ -79,14 +78,12 @@ func fileBodyHostSource(r *Report, rel string, file *ast.File) {
 		}
 		if strings.HasPrefix(rel, "internal/app/filebody_") {
 			required := map[string][]string{
-				"consumeFileBodyReport":   {"report.Token != f.token", "!f.page.bodySource.native.Owns(report.Mount)", "!f.page.acceptsBodyPose(report)", "report.Scene != f.scene", "report.DocumentID != f.document", "!a.fileBodyFrameValid(f)", "action.Token != original", "f.requests[action.Key]", "a.ExecuteUICommand"},
-				"bindFileBodySource":      {"f.repoLifetime, f.pageLifetime", "a.fileBodyUI.Source(f.scene)"},
-				"fileBodyComponentPose":   {"p.bodySource.native.Read()", "p.acceptsBodyPose(report)"},
-				"acceptsBodyPose":         {"p.bodySource.owner != p", "p.bodySourceModel != p.body", "!p.bodyRepoLifetime.Current()", "!p.bodyPageLifetime.Current()", "!p.bodySource.native.Owns(report.Mount)", "report.Scene != p.bodySource.scene", "report.DocumentID != p.bodySource.document", "report.ReadingVersion != p.bodyReadingVersion", "validFileBodyPose"},
-				"fileBodyReadCurrent":     {"plan.resources.binding == nil", "plan.guard.Matches(a.liveOpenPageGuard(plan.owner, p))", "sameReadComparison(p.repo, plan.repo, plan.comparison, plan.scope)", "fileBodyPoseKey(p) == plan.sourceKey", "p.fileJob.Seq == plan.generation", "a.commands.active == plan.execution", "a.commands.activeTask == plan.task", "a.taskBinding == plan.resources.binding"},
-				"publishCommandFileBody":  {"!a.fileBodyReadCurrent(plan)", "plan.execution == nil", "plan.task == nil", "!fileBodyResultMatches(plan, result)", "plan.task.Kernel.Commit"},
-				"readSnapshotFileBody":    {"origin.execution != nil", "origin.task != nil", "!a.pageRestoreContinuationCurrent(origin)", "plan.snapshot, plan.resources = origin.snapshot, origin.resources"},
-				"installSnapshotFileBody": {"!a.fileBodyReadCurrent(plan)", "plan.execution != nil", "plan.task != nil", "plan.snapshot == nil", "!fileBodyResultMatches(plan, result)", "a.installFileBodyResult(plan, result)"},
+				"consumeFileBodyReport": {"report.Token != f.token", "!f.page.bodySource.native.Owns(report.Mount)", "!f.page.acceptsBodyPose(report)", "report.Scene != f.scene", "report.DocumentID != f.document", "!a.fileBodyFrameValid(f)", "action.Token != original", "f.requests[action.Key]", "a.ExecuteUICommand"},
+				"bindFileBodySource":    {"f.repoLifetime, f.pageLifetime", "a.fileBodyUI.Source(f.scene)"},
+				"fileBodyComponentPose": {"p.bodySource.native.Read()", "p.acceptsBodyPose(report)"},
+				"acceptsBodyPose":       {"p.bodySource.owner != p", "p.bodySourceModel != p.body", "!p.bodyRepoLifetime.Current()", "!p.bodyPageLifetime.Current()", "!p.bodySource.native.Owns(report.Mount)", "report.Scene != p.bodySource.scene", "report.DocumentID != p.bodySource.document", "report.ReadingVersion != p.bodyReadingVersion", "validFileBodyPose"},
+				"publishFileBody":       {"if (plan.execution != nil || result.failure == nil) && !fileBodyResultMatches(plan, result) {"},
+				"readSnapshotFileBody":  {"origin.execution != nil", "origin.task != nil", "!a.pageRestoreContinuationCurrent(origin)", "plan.snapshot, plan.resources = origin.snapshot, origin.resources"},
 			}
 			for _, guard := range required[fn.Name.Name] {
 				if !strings.Contains(body, guard) {

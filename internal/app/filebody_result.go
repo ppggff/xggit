@@ -7,7 +7,6 @@ import (
 
 	"github.com/egoist/mygo/ui/editor"
 	"xggit/internal/cmdexec"
-	"xggit/internal/cmdkernel"
 	"xggit/internal/detailread"
 	"xggit/internal/filebodyview"
 	"xggit/internal/filereading"
@@ -17,16 +16,9 @@ import (
 // fileBodyRead freezes the original execution or an explicit installed-snapshot
 // read. Neither result port accepts an arbitrary state-install callback.
 type fileBodyRead struct {
-	owner                             *session
-	page                              *page
-	guard                             cmdkernel.Guard
-	execution                         *cmdexec.Execution
-	task                              *cmdexec.Task
+	pageRead
 	snapshot                          *savedPage
-	resources                         taskResources
-	generation                        uint64
 	sourceKey                         string
-	repo                              *gitread.Repo
 	comparison                        gitread.Comparison
 	mode, side, limit                 int
 	scope, kind, artifactKind, commit string
@@ -49,7 +41,7 @@ func (a *App) prepareFileBodyRead(p *page, kind string, f gitread.File, limit in
 	if kind != "file" && kind != "artifact" {
 		return nil, fmt.Errorf("未知正文读取类型")
 	}
-	plan := &fileBodyRead{owner: s, page: p, guard: a.historyOwnerGuard(s, p), sourceKey: fileBodyPoseKey(p), repo: p.repo, comparison: p.comparison, mode: p.mode, side: p.side, limit: limit, scope: p.scope, kind: kind, artifactKind: p.artifactKind, commit: p.commit.OID, file: f}
+	plan := &fileBodyRead{pageRead: a.newPageRead(s, p, &p.fileJob, nil), sourceKey: fileBodyPoseKey(p), comparison: p.comparison, mode: p.mode, side: p.side, limit: limit, scope: p.scope, kind: kind, artifactKind: p.artifactKind, commit: p.commit.OID, file: f}
 	if p.artifactKind == "comment-snapshot" {
 		state := a.collaboration.snapshot()
 		th, ok := state.Threads[strings.TrimPrefix(p.collaboration.Thread, "thread:")]
@@ -111,7 +103,7 @@ func (a *App) beginFileBodyRead(plan *fileBodyRead, parent *cmdexec.Task) {
 	repo, reader := plan.repo, a.fileReader()
 	kind, artifactKind, commit, snapshotPatch := plan.kind, plan.artifactKind, plan.commit, plan.snapshotPatch
 	req := detailread.FileRequest{Comparison: plan.comparison, Mode: plan.mode, Side: plan.side, Scope: plan.scope, File: plan.file, Limit: plan.limit}
-	a.runTask(plan.execution, parent, &plan.page.fileJob, plan.repo.Location(), operation, plan.resources, cmdkernel.DiscardCanceledRead, func(ctx context.Context) (func(), error) {
+	plan.start(a, parent, plan.repo.Location(), operation, func(ctx context.Context) (func(), error) {
 		result := fileBodyResult{body: bodySummary{Kind: kind, Revision: req.Comparison.New, Path: req.File.Path, Status: "ready"}}
 		if kind == "file" {
 			result.content, result.failure = reader.read(ctx, repo, req)
@@ -136,27 +128,14 @@ func (a *App) beginFileBodyRead(plan *fileBodyRead, parent *cmdexec.Task) {
 			result.body.Status = "failed"
 			result.body.Bytes = 0
 		}
-		return func() {
-			if plan.execution != nil {
-				a.publishCommandFileBody(plan, result)
-			} else {
-				a.installSnapshotFileBody(plan, result)
-			}
-		}, result.failure
+		return func() { a.publishFileBody(plan, result) }, result.failure
 	})
-	plan.generation, plan.task = plan.page.fileJob.Seq, plan.page.fileJob.Command
 }
 func (a *App) fileBodyReadCurrent(plan *fileBodyRead) bool {
-	if plan == nil || a.closing || plan.owner == nil || plan.page == nil || plan.resources.binding == nil || plan.generation == 0 {
-		return false
-	}
 	p := plan.page
-	return plan.guard.Matches(a.liveOpenPageGuard(plan.owner, p)) && sameReadComparison(p.repo, plan.repo, plan.comparison, plan.scope) && fileBodyPoseKey(p) == plan.sourceKey && p.fileJob.Seq == plan.generation && a.commands.active == plan.execution && a.commands.activeTask == plan.task && a.taskBinding == plan.resources.binding
+	return plan.current(a) && sameReadComparison(p.repo, plan.repo, plan.comparison, plan.scope) && fileBodyPoseKey(p) == plan.sourceKey
 }
 func (a *App) installFileBodyResult(plan *fileBodyRead, result fileBodyResult) {
-	if result.failure != nil {
-		return
-	}
 	p := plan.page
 	p.captureBodyComponentPose()
 	if plan.kind == "file" {
@@ -172,59 +151,21 @@ func (a *App) installFileBodyResult(plan *fileBodyRead, result fileBodyResult) {
 		restoreReadingPreview(p)
 	}
 }
-func (a *App) publishCommandFileBody(plan *fileBodyRead, result fileBodyResult) bool {
-	if !a.fileBodyReadCurrent(plan) || plan.execution == nil || plan.task == nil {
-		discardFileBodyRead(plan)
+func (a *App) publishFileBody(plan *fileBodyRead, result fileBodyResult) bool {
+	if !a.fileBodyReadCurrent(plan) {
+		plan.discard()
 		return false
 	}
-	if !fileBodyResultMatches(plan, result) {
-		plan.page.fileJob.Result, plan.page.fileJob.Completed = "failed", false
-		plan.execution.Fail("missing_body_result", "正文结果与原请求合同不匹配")
-		return false
-	}
-	e, p := plan.execution, plan.page
-	before := a.lifecycleValue(plan.owner, p, p.repo, "reading")
-	after := before
-	before.Operation, after.Operation = e.Result.CommandID, e.Result.CommandID
-	after.Phase, after.Revision, after.Path = "body-"+result.body.Status, result.body.Revision, result.body.Path
-	fact := cmdkernel.Effect{Kind: "page.body." + result.body.Status, Before: cmdkernel.Target{Owner: plan.task.Kernel.Guard.Owner, Facts: cmdkernel.Facts{lifecycleFact.Of(&before)}}, After: cmdkernel.Target{Owner: plan.task.Kernel.Guard.Owner, Facts: cmdkernel.Facts{lifecycleFact.Of(&after), bodyFact.Of(&result.body)}}}
-	// The scheduler has already validated this exact task's request fences;
-	// fileBodyReadCurrent additionally proves its concrete page/document target.
-	err := plan.task.Kernel.Commit(plan.task.Kernel.Guard, []cmdkernel.Effect{fact}, func() cmdkernel.StateToken {
-		a.installFileBodyResult(plan, result)
-		if lifecycleOf(e) != nil {
-			lifecycleOf(e).state = after
+	if (plan.execution != nil || result.failure == nil) && !fileBodyResultMatches(plan, result) {
+		plan.slot.Result, plan.slot.Completed = "failed", false
+		if plan.execution != nil {
+			plan.execution.Fail("missing_body_result", "正文结果与原请求合同不匹配")
+		} else {
+			plan.slot.Err = "恢复正文结果与快照不匹配"
 		}
-		return a.uiStateToken()
-	})
-	if err != nil {
-		e.Fail("publication_failed", err.Error())
 		return false
 	}
-	return true
-}
-func (a *App) installSnapshotFileBody(plan *fileBodyRead, result fileBodyResult) bool {
-	if !a.fileBodyReadCurrent(plan) || plan.execution != nil || plan.task != nil || plan.snapshot == nil {
-		discardFileBodyRead(plan)
-		return false
-	}
-	if result.failure != nil {
-		return false
-	}
-	if !fileBodyResultMatches(plan, result) {
-		plan.page.fileJob.Result, plan.page.fileJob.Completed, plan.page.fileJob.Err = "failed", false, "恢复正文结果与快照不匹配"
-		return false
-	}
-	a.installFileBodyResult(plan, result)
-	a.reconcileNavigationPage(plan.page, true)
-	return true
-}
-
-func discardFileBodyRead(plan *fileBodyRead) {
-	if plan != nil && plan.page != nil && plan.page.fileJob.Seq == plan.generation {
-		plan.page.fileJob.Result = "canceled"
-		plan.page.fileJob.Completed = false
-	}
+	return plan.publish(a, pageReadResult{body: result.body, install: func() { a.installFileBodyResult(plan, result) }})
 }
 
 func fileBodyResultMatches(plan *fileBodyRead, result fileBodyResult) bool {

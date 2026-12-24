@@ -25,9 +25,9 @@ func TestSearchPackagesRejectWritableOwnersExecutorsAndSharedProjections(t *test
 		{"internal/app/helper.go", `type page struct{matchList ui.ListState}`, "Core retains native search state"},
 		{"internal/app/helper.go", `type resultSelected struct{ui.Selection[int]}`, "business state retains native SDK object"},
 		{"internal/app/helper.go", `import "xggit/internal/searchcommand";func helper(){_=searchcommand.Bind}`, "command callbacks escape Core assembly"},
-		{"internal/app/blame_result.go", `func(a *App)publishBlameResult(plan *blameRead,result blameReadResult)bool{_ = cmdkernel.Target{Owner:plan.guard.Owner};return true}`, "source or lifecycle guard missing"},
-		{"internal/app/search_context_result.go", `func(a *App)searchContextReadCurrent(plan *searchContextRead)bool{return true}`, "source or lifecycle guard missing"},
-		{"internal/app/search_read_result.go", `func(a *App)installSnapshotSearchResult(plan *searchReadPlan,result searchReadResult)bool{installSearchResult(plan,result);return true}`, "source or lifecycle guard missing"},
+		{"internal/app/blame_result.go", `func(a *App)publishBlameResult(plan *blameRead,result blameReadResult)bool{_ = cmdkernel.Target{Owner:plan.guard.Owner};return true}`, "publishes without the shared publication"},
+		{"internal/app/search_context_result.go", `func(a *App)searchContextReadCurrent(plan *searchContextRead)bool{return true}`, "guard missing searchContextReadCurrent"},
+		{"internal/app/search_read_result.go", `func(a *App)publishSearchResult(plan *searchReadPlan,result searchReadResult)bool{installSearchResult(plan,result);return true}`, "publication acts before its admission"},
 	} {
 		t.Run(tc.want, func(t *testing.T) {
 			root := t.TempDir()

@@ -265,7 +265,8 @@ func TestBlameRestoreRejectsAnotherRepository(t *testing.T) {
 	resources := taskResources{binding: gitread.NewBinding(gitread.Executor{})}
 	p.historyJob.Seq++
 	p.blame.Begin(next, p.historyJob.Seq)
-	plan := &blameRead{owner: a.current(), page: p, repo: p.repo, common: a.current().repo.Identity(), guard: a.historyOwnerGuard(a.current(), p), resources: resources, generation: p.historyJob.Seq, next: next}
+	plan := &blameRead{pageRead: a.newPageRead(a.current(), p, &p.historyJob, nil), common: a.current().repo.Identity(), next: next}
+	plan.resources, plan.generation = resources, p.historyJob.Seq
 	a.taskBinding = resources.binding
 	defer func() { a.taskBinding = nil }()
 	other := gitread.Placeholder(p.repo.Location() + "-other")

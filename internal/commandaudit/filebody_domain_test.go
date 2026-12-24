@@ -33,7 +33,7 @@ func TestFileBodyDomainAndHostRejectRetainedAuthorityAndSnapshotReplay(t *testin
 		{"internal/app/app.go", `type page struct{code *editor.State}`, "page retains native reader"},
 		{"internal/app/filebody_reading.go", `func(p *page)captureBodyComponentPose(){p.preview=1}`, "primitive capture writes business state"},
 		{"internal/app/filebody_reading.go", `func(p *page)captureBodyComponentPose(){hidden(p)}`, "primitive capture calls unbounded helper"},
-		{"internal/app/filebody_result.go", `func(a *App)installSnapshotFileBody(plan *fileBodyRead,result fileBodyResult)bool{a.installFileBodyResult(plan,result);return true}`, "source or result guard missing"},
+		{"internal/app/filebody_result.go", `func(a *App)publishFileBody(plan *fileBodyRead,result fileBodyResult)bool{a.installFileBodyResult(plan,result);return true}`, "source or result guard missing"},
 		{"internal/app/view.go", `func configureDiffEOF(){}`, "retired reader authority returned"},
 		{"internal/filebodyui/expansion.go", `func(n *native)helper(){n.diff.ExpandRegionAt(1,"up","above")}`, "executes business reading action"},
 		{"internal/filebodyui/expansion.go", `func(n *native)installExpansionGeometry(frame filebodyview.Snapshot)bool{n.diff.ExpandRegionAt(1,"up","above");return true}`, "native expansion geometry guard missing"},

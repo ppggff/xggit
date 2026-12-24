@@ -105,10 +105,8 @@ func blameHostSource(r *Report, rel string, file *ast.File) {
 		required := map[string][]string{
 			"blameFrameValid":    {"!a.closing", "a.current() == f.owner", "f.owner.current() == f.page", "f.guard.Matches(a.liveOpenPageGuard(f.owner, f.page))", "f.document == resultProjectionToken(f.page)", "f.token == a.blameFrameToken(f.owner, f.page)"},
 			"consumeBlameReport": {"report.Scene != f.scene", "report.DocumentID != f.document", "!a.blameFrameValid(f)", "action.Token != original", "f.requests[action.Key]", "a.ExecuteUICommand"},
-			"blameReadCurrent":   {"plan.resources.binding == nil", "plan.generation == 0", "(plan.execution == nil) != (plan.task == nil)", "plan.execution == nil && !plan.next.Unverified", "plan.guard.Matches(a.liveOpenPageGuard(plan.owner, p))", "sameReadRepository(p.repo, plan.repo)", "p.sourceRev == plan.next.Revision", "p.currentPath == plan.next.Path", "p.historyJob.Seq == plan.generation", "a.commands.active == plan.execution", "a.commands.activeTask == plan.task", "a.taskBinding == plan.resources.binding"},
-			"publishBlameResult": {"a.blameReadCurrent(plan) && (result.failure != nil || plan.page.blame.Reading(plan.generation))", "plan.next.Unverified && (result.repo == nil || result.repo.Identity() != plan.common)", "plan.page.showBlame(plan.next, result.content)", "plan.task.Kernel.Commit(plan.task.Kernel.Guard,"},
 			"loadBlame":          {"lifecycleOf(e) == nil", "p.captureBlameComponentPose()", "a.repositoryTaskResources", "a.beginBlameRead"},
-			"beginBlameRead":     {`operation := "load-blame"`, `operation = "restore-page"`, "p.historyJob.Seq == previous", "a.runTask", "a.publishBlameResult(plan, result)", "plan.generation, plan.task = p.historyJob.Seq, p.historyJob.Command", "p.blame.Begin(next, plan.generation)", "p.blame.Drop(plan.generation)"},
+			"beginBlameRead":     {`operation := "load-blame"`, `operation = "restore-page"`, "a.publishBlameResult(plan, result)", "plan.resources = resources", "p.blame.Begin(next, plan.generation)", "p.blame.Drop(plan.generation)"},
 			"readBlame":          {"if next.Unverified", "Common: plan.common", "plan.repo.Blame(ctx, next.Revision, next.Path)"},
 			"showBlame":          {"p.captureBlameComponentPose()"},
 			"blameComponentPose": {"p.blameSource.owner != p", "p.blameSource.native.Read()", "report.Scene != p.blameSource.scene", "report.DocumentID != resultProjectionToken(p)", "report.ReadingVersion != p.blame.Version()", "validHistoryCoordinate", "delivery := p.blame.Delivery().Version; delivery != 0 && report.DeliveryConsumed != delivery"},
@@ -136,15 +134,16 @@ func blameHostSource(r *Report, rel string, file *ast.File) {
 
 // The first statements must settle whether the result still belongs to the page.
 func blamePublicationAdmitted(fn *ast.FuncDecl) bool {
-	if fn.Body == nil || len(fn.Body.List) < 3 {
+	if fn.Body == nil || len(fn.Body.List) < 4 {
 		return false
 	}
-	failed, ok := fn.Body.List[0].(*ast.IfStmt)
-	current, ok2 := fn.Body.List[1].(*ast.AssignStmt)
-	reject, ok3 := fn.Body.List[2].(*ast.IfStmt)
-	return ok && ok2 && ok3 && nodePublicationText(failed.Cond) == "result.failure != nil && plan.next.Unverified" &&
-		nodePublicationText(current) == "current := a.blameReadCurrent(plan) && (result.failure != nil || plan.page.blame.Reading(plan.generation))" &&
-		nodePublicationText(reject.Cond) == "!current || plan.next.Unverified && (result.repo == nil || result.repo.Identity() != plan.common)"
+	names, ok0 := fn.Body.List[0].(*ast.AssignStmt)
+	failed, ok := fn.Body.List[1].(*ast.IfStmt)
+	current, ok2 := fn.Body.List[2].(*ast.AssignStmt)
+	reject, ok3 := fn.Body.List[3].(*ast.IfStmt)
+	return ok0 && ok && ok2 && ok3 && nodePublicationText(names) == "p, restoring := plan.page, plan.next.Unverified" && nodePublicationText(failed.Cond) == "result.failure != nil && restoring" &&
+		nodePublicationText(current) == "current := a.blameReadCurrent(plan) && (result.failure != nil || p.blame.Reading(plan.generation))" &&
+		nodePublicationText(reject.Cond) == "!current || restoring && (result.repo == nil || result.repo.Identity() != plan.common)"
 }
 
 // selectorText is the text of an expression without parentheses around any part

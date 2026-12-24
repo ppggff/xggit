@@ -1,0 +1,191 @@
+package commandaudit
+
+import (
+	"go/ast"
+	"go/token"
+	"slices"
+	"strings"
+)
+
+const pageReadFile = "internal/app/page_read.go"
+
+// pageReads lists the reads that run through pageRead: for each, the functions
+// that prepare it, start it, compare its target, publish it and install it, and
+// what its target has to match.
+var pageReads = map[string]struct {
+	prepare, start, current, publish, install string
+	target                                    []string
+}{
+	"internal/app/tag_read_result.go": {"prepareTagRead", "beginTagRead", "tagReadCurrent", "publishTagResult", "",
+		[]string{"sameReadRepository(p.repo, plan.repo)", `p.kind == "tag"`, "p.sourceRev == plan.object", "p.draft.Text() == plan.name"}},
+	"internal/app/blame_result.go": {"beginBlameRead", "beginBlameRead", "blameReadCurrent", "publishBlameResult", "",
+		[]string{"(plan.execution != nil || plan.next.Unverified)", `p.kind == "blame"`, "sameReadRepository(p.repo, plan.repo)", "p.sourceRev == plan.next.Revision", "p.currentPath == plan.next.Path"}},
+	"internal/app/search_read_result.go": {"prepareSearchRead", "beginSearchRead", "searchReadCurrent", "publishSearchResult", "installSearchResult",
+		[]string{"p.primary.owns(plan.generation)", "sameReadRepository(p.repo, plan.repo)", `p.kind == "search"`, "p.sourceRev == plan.query.Revision"}},
+	"internal/app/search_context_result.go": {"prepareSearchContext", "beginSearchContextRead", "searchContextReadCurrent", "publishSearchContext", "installSearchContextResult",
+		[]string{"sameReadRepository(p.repo, plan.repo)", "p.sourceRev == plan.revision", "resultProjectionToken(p) == plan.projection", "p.matchRow == plan.row", "p.searchReading.row == plan.row", "hit.Path == plan.hit.Path", "hit.Line == plan.hit.Line", "hit.Text == plan.hit.Text"}},
+	"internal/app/filebody_result.go": {"prepareFileBodyRead", "beginFileBodyRead", "fileBodyReadCurrent", "publishFileBody", "installFileBodyResult",
+		[]string{"sameReadComparison(p.repo, plan.repo, plan.comparison, plan.scope)", "fileBodyPoseKey(p) == plan.sourceKey"}},
+}
+
+// pageReadIdentity is what pageRead fixes when a read is prepared or started.
+var pageReadIdentity = []string{"owner", "page", "repo", "slot", "guard", "task", "generation"}
+
+func pageReadSource(r *Report, rel string, file *ast.File) {
+	if !application(rel) {
+		return
+	}
+	issue := func(reason string) { r.Violations = append(r.Violations, "page read "+reason+": "+rel) }
+	read, listed := pageReads[rel]
+	if listed {
+		for _, name := range []string{read.prepare, read.start, read.current, read.publish} {
+			if !slices.ContainsFunc(file.Decls, func(d ast.Decl) bool { fn, ok := d.(*ast.FuncDecl); return ok && fn.Name.Name == name }) {
+				issue("lost " + name)
+			}
+		}
+	}
+	for _, decl := range file.Decls {
+		fn, _ := decl.(*ast.FuncDecl)
+		name := ""
+		if fn != nil {
+			name = fn.Name.Name
+			if fn.Recv != nil && strings.TrimPrefix(nodePublicationText(fn.Recv.List[0].Type), "*") == "pageRead" && rel != pageReadFile {
+				issue("gains a method outside its file " + name)
+			}
+		}
+		ast.Inspect(decl, func(n ast.Node) bool {
+			switch x := n.(type) {
+			case *ast.CompositeLit:
+				if x.Type != nil && nodePublicationText(x.Type) == "pageRead" && !(rel == pageReadFile && name == "newPageRead") {
+					issue("is assembled by hand in " + name)
+				}
+			case *ast.SelectorExpr:
+				if x.Sel.Name == "newPageRead" && !(listed && name == read.prepare) {
+					issue("is prepared outside a listed read in " + name)
+				}
+				if listed && (x.Sel.Name == "Kernel" && strings.HasSuffix(selectorText(x.X), ".task") || x.Sel.Name == "runTask") {
+					issue("bypasses the shared start or publication in " + name)
+				}
+			case *ast.Ident:
+				if listed && read.install != "" && x.Name == read.install && name != read.install && name != read.publish {
+					issue("installs outside its publication in " + name)
+				}
+			case *ast.AssignStmt:
+				for _, lhs := range x.Lhs {
+					sel, ok := lhs.(*ast.SelectorExpr)
+					if listed && ok && (selectorText(sel.X) == "plan" || selectorText(sel.X) == "plan.pageRead") && (slices.Contains(pageReadIdentity, sel.Sel.Name) || sel.Sel.Name == "pageRead") {
+						issue("changes its identity in " + name)
+					}
+				}
+			}
+			return true
+		})
+		if fn == nil || fn.Body == nil {
+			continue
+		}
+		if rel == pageReadFile {
+			for _, guard := range map[string][]string{
+				"newPageRead": {"owner: s, page: p, repo: p.repo, slot: slot, guard: a.historyOwnerGuard(s, p), execution: e"},
+				"start":       {"previous := r.slot.Seq", "a.runTask(r.execution, parent, r.slot, location, operation, r.resources, cmdkernel.DiscardCanceledRead, work)", "if r.slot.Seq == previous {", "r.generation, r.task = r.slot.Seq, r.slot.Command"},
+				"discard":     {"if r.slot.Seq != r.generation {"},
+				"publish":     {"if r.execution == nil {", "if !ready {", "e, guard := r.execution, r.task.Kernel.Guard", "Before: cmdkernel.Target{Owner: guard.Owner,", "After: cmdkernel.Target{Owner: guard.Owner,", "r.task.Kernel.Commit(guard,"},
+			}[name] {
+				if !strings.Contains(nodePublicationText(fn.Body), guard) {
+					issue("guard missing " + name + ": " + guard)
+				}
+			}
+			if name == "current" {
+				held := requiredFacts(fn)
+				for _, fact := range []string{"!a.closing", "r.owner != nil", "r.page != nil", "r.resources.binding != nil", "r.generation != 0", "(r.execution == nil) == (r.task == nil)", "r.slot.Seq == r.generation", "r.guard.Matches(a.liveOpenPageGuard(r.owner, r.page))", "a.commands.active == r.execution", "a.commands.activeTask == r.task", "a.taskBinding == r.resources.binding"} {
+					if !slices.Contains(held, fact) {
+						issue("guard missing current: " + fact)
+					}
+				}
+			}
+		}
+		if !listed {
+			continue
+		}
+		body := nodePublicationText(fn.Body)
+		if name == read.start && !strings.Contains(body, "plan.start(a, parent, ") {
+			issue("starts without the shared start in " + name)
+		}
+		if name == read.current {
+			held := requiredFacts(fn)
+			for _, fact := range append([]string{"plan.current(a)"}, read.target...) {
+				if !slices.Contains(held, fact) {
+					issue("guard missing " + name + ": " + fact)
+				}
+			}
+		}
+		if name == read.publish {
+			if !strings.Contains(body, "plan.publish(a, ") {
+				issue("publishes without the shared publication in " + name)
+			}
+			if name != "publishBlameResult" && !pageReadAdmitted(fn, read.current) { // blamePublicationAdmitted checks Blame.
+				issue("publication acts before its admission in " + name)
+			}
+		}
+	}
+}
+
+// pageReadAdmitted reports whether the first statement gives up a result that
+// no longer belongs to the page.
+func pageReadAdmitted(fn *ast.FuncDecl, current string) bool {
+	if len(fn.Body.List) < 2 {
+		return false
+	}
+	stmt, ok := fn.Body.List[0].(*ast.IfStmt)
+	return ok && stmt.Init == nil && nodePublicationText(stmt.Cond) == "!a."+current+"(plan)" && len(stmt.Body.List) == 2 &&
+		nodePublicationText(stmt.Body.List[0]) == "plan.discard()" && nodePublicationText(stmt.Body.List[1]) == "return false"
+}
+
+// requiredFacts lists what must hold for a predicate to return true: the parts
+// of its last return, and the negation of what an earlier guard rejects.
+func requiredFacts(fn *ast.FuncDecl) []string {
+	var facts []string
+	for i, stmt := range fn.Body.List {
+		switch s := stmt.(type) {
+		case *ast.IfStmt:
+			if s.Init != nil || s.Else != nil || len(s.Body.List) != 1 || nodePublicationText(s.Body.List[0]) != "return false" {
+				return nil
+			}
+			for _, part := range operands(s.Cond, token.LOR) {
+				facts = append(facts, negated(part))
+			}
+		case *ast.ReturnStmt:
+			if i != len(fn.Body.List)-1 || len(s.Results) != 1 {
+				return nil
+			}
+			for _, part := range operands(s.Results[0], token.LAND) {
+				facts = append(facts, nodePublicationText(part))
+			}
+		case *ast.AssignStmt:
+			if s.Tok != token.DEFINE {
+				return nil
+			}
+		default:
+			return nil
+		}
+	}
+	return facts
+}
+
+func operands(expr ast.Expr, op token.Token) []ast.Expr {
+	if b, ok := expr.(*ast.BinaryExpr); ok && b.Op == op {
+		return append(operands(b.X, op), operands(b.Y, op)...)
+	}
+	return []ast.Expr{expr}
+}
+
+func negated(expr ast.Expr) string {
+	if u, ok := expr.(*ast.UnaryExpr); ok && u.Op == token.NOT {
+		return nodePublicationText(u.X)
+	}
+	if b, ok := expr.(*ast.BinaryExpr); ok {
+		if op := map[token.Token]string{token.NEQ: "==", token.EQL: "!=", token.LSS: ">=", token.GEQ: "<"}[b.Op]; op != "" {
+			return nodePublicationText(b.X) + " " + op + " " + nodePublicationText(b.Y)
+		}
+	}
+	return "!(" + nodePublicationText(expr) + ")"
+}

@@ -286,7 +286,7 @@ page.recordHistoryVisit history state - 2
 page.relatedOrigin history state RelatedOrigin 1
 page.requestedQuery history state RequestedQuery 1
 page.commandInstance page runtime - 4
-page.historyJob page runtime - 55
+page.historyJob page runtime - 47
 page.loadingSnapshot page runtime - 1
 page.observation page runtime - 3
 page.primary page runtime - 9

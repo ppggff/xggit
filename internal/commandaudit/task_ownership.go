@@ -18,7 +18,7 @@ func taskOwnershipSource(r *Report, rel string, file *ast.File) {
 	independentSnapshotCalls := map[*ast.CallExpr]bool{}
 	bodyReadCalls := map[*ast.CallExpr]bool{}
 	for _, decl := range file.Decls {
-		if fn, ok := decl.(*ast.FuncDecl); ok && (rel == "internal/app/history_read_result.go" && fn.Name.Name == "beginHistoryRead" || rel == "internal/app/detail_read_result.go" && fn.Name.Name == "beginDetailRead" || rel == "internal/app/filebody_result.go" && fn.Name.Name == "beginFileBodyRead" || rel == "internal/app/blame_result.go" && fn.Name.Name == "beginBlameRead" || rel == "internal/app/search_read_result.go" && fn.Name.Name == "beginSearchRead" || rel == "internal/app/search_context_result.go" && fn.Name.Name == "beginSearchContextRead" || rel == "internal/app/tag_read_result.go" && fn.Name.Name == "beginTagRead") {
+		if fn, ok := decl.(*ast.FuncDecl); ok && (rel == "internal/app/history_read_result.go" && fn.Name.Name == "beginHistoryRead" || rel == "internal/app/detail_read_result.go" && fn.Name.Name == "beginDetailRead" || rel == pageReadFile && fn.Name.Name == "start") {
 			ast.Inspect(fn.Body, func(n ast.Node) bool {
 				if call, ok := n.(*ast.CallExpr); ok {
 					bodyReadCalls[call] = true
@@ -104,23 +104,8 @@ func taskOwnershipSource(r *Report, rel string, file *ast.File) {
 		if independentSnapshotCalls[call] && s.Sel.Name == "runTask" && call != nil && len(call.Args) == arity && !call.Ellipsis.IsValid() && nodePublicationText(call.Args[0]) == "nil" && nodePublicationText(call.Args[1]) == "nil" {
 			valid = true
 		}
-		if bodyReadCalls[call] && s.Sel.Name == "runTask" && call != nil && len(call.Args) == 8 && !call.Ellipsis.IsValid() {
-			valid = nodePublicationText(call.Args[0]) == "plan.execution" && nodePublicationText(call.Args[1]) == "parent" && nodePublicationText(call.Args[2]) == "&plan.page.fileJob" && nodePublicationText(call.Args[3]) == "plan.repo.Location()" && nodePublicationText(call.Args[4]) == "operation" && nodePublicationText(call.Args[5]) == "plan.resources" && nodePublicationText(call.Args[6]) == "cmdkernel.DiscardCanceledRead"
-			if rel == "internal/app/blame_result.go" {
-				valid = nodePublicationText(call.Args[0]) == "e" && nodePublicationText(call.Args[1]) == "parent" && nodePublicationText(call.Args[2]) == "&p.historyJob" && nodePublicationText(call.Args[3]) == "next.Location" && nodePublicationText(call.Args[4]) == "operation" && nodePublicationText(call.Args[5]) == "resources" && nodePublicationText(call.Args[6]) == "cmdkernel.DiscardCanceledRead"
-			}
-
-		}
-		if bodyReadCalls[call] && s.Sel.Name == "runTask" && call != nil && len(call.Args) == 8 && !call.Ellipsis.IsValid() && (rel == "internal/app/search_read_result.go" || rel == "internal/app/search_context_result.go") {
-			slot, operation := "&p.historyJob", `"search-code"`
-			if rel == "internal/app/search_context_result.go" {
-				slot, operation = "&plan.page.searchReading.job", `"load-search-result"`
-			}
-			valid = nodePublicationText(call.Args[0]) == "plan.execution" && nodePublicationText(call.Args[1]) == "parent" && nodePublicationText(call.Args[2]) == slot && nodePublicationText(call.Args[3]) == "plan.repo.Location()" && nodePublicationText(call.Args[4]) == operation && nodePublicationText(call.Args[5]) == "plan.resources" && nodePublicationText(call.Args[6]) == "cmdkernel.DiscardCanceledRead"
-		}
-
-		if bodyReadCalls[call] && s.Sel.Name == "runTask" && call != nil && len(call.Args) == 8 && rel == "internal/app/tag_read_result.go" {
-			valid = nodePublicationText(call.Args[0]) == "plan.execution" && nodePublicationText(call.Args[1]) == "parent" && nodePublicationText(call.Args[2]) == "&plan.page.historyJob" && nodePublicationText(call.Args[3]) == "plan.repo.Location()" && nodePublicationText(call.Args[4]) == `"load-tags"` && nodePublicationText(call.Args[5]) == "plan.resources" && nodePublicationText(call.Args[6]) == "cmdkernel.DiscardCanceledRead"
+		if bodyReadCalls[call] && rel == pageReadFile && s.Sel.Name == "runTask" {
+			valid = nodePublicationText(call) == "a.runTask(r.execution, parent, r.slot, location, operation, r.resources, cmdkernel.DiscardCanceledRead, work)"
 		}
 
 		if bodyReadCalls[call] && s.Sel.Name == "runTask" && call != nil && len(call.Args) == 8 && !call.Ellipsis.IsValid() && (rel == "internal/app/history_read_result.go" || rel == "internal/app/detail_read_result.go") {

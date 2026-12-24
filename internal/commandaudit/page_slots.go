@@ -100,7 +100,7 @@ func pageSlotSource(r *Report, rel string, file *ast.File) {
 		for _, guard := range map[string][]string{
 			"beginPrimary":     {"read := p.historyJob.Seq", "p.primary.begin(next, read)", "p.historyJob.OnResult = func(err error)", "p.endPrimary(read)"},
 			"beginHistoryRead": {"p.historyJob.Seq == previous", "p.endPrimary(plan.generation)"},
-			"beginSearchRead":  {"p.historyJob.Seq == previous", "p.endPrimary(plan.generation)"},
+			"beginSearchRead":  {"if plan.start(a, parent,", "p.endPrimary(plan.generation)"},
 			"beginPageRestore": {"p.historyJob.Seq == previous", "p.endPrimary(plan.generation)"},
 			"beginDetailRead":  {"plan.job.Seq == previous", "p.detail.begin(p.detail.next, plan.generation)", "p.detail.stop(plan.generation)"},
 		}[fn.Name.Name] {

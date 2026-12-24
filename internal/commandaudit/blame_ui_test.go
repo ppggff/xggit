@@ -55,7 +55,7 @@ func TestBlameHostRejectsNativeOwnersAndMissingLifecycleFences(t *testing.T) {
 		{"internal/app/helper.go", `func helper(p *page){p.awaitRestore(saved)}`, "content slot changes outside its owner"},
 		{"internal/app/helper.go", `func helper(p *page){p.blame.MoveTo(top)}`, "content slot changes outside its owner"},
 		{"internal/app/blame_result.go", `func(a *App)publishBlameResult(plan *blameRead,result blameReadResult)bool{plan.page.showBlame(plan.next,result.content);return true}`, "publication acts before its admission"},
-		{"internal/app/blame_result.go", `func(a *App)blameReadCurrent(p *blameRead)bool{return true}`, "source or lifecycle guard missing"},
+		{"internal/app/blame_result.go", `func(a *App)blameReadCurrent(p *blameRead)bool{return true}`, "guard missing blameReadCurrent"},
 		{"internal/blameread/helper.go", `import "xggit/internal/app";func hidden(){_=app.Run}`, "domain imports UI or execution owner"},
 		{"internal/blameread/helper.go", `import "github.com/egoist/mygo/ui/editor";func hidden(){_=editor.NewBuffer("hidden")}`, "domain acquires native state"},
 	} {

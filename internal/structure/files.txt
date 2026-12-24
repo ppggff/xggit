@@ -1,6 +1,6 @@
 # Host file, the feature that owns it, and why it is still in internal/app.
 # split: has to move into the owner's package. mount: connects a native
-# component. coordination: one user action that spans features. registry: lists
+# component. coordination: one user action, or one mechanism, that spans features. registry: lists
 # the features. "page", "text" and "kernel" are packages shared by features.
 about_host.go about split
 activity.go activity split
@@ -254,6 +254,7 @@ page_header_host.go app mount
 page_history_state.go history split
 page_list_reading.go page split
 page_open.go navigator split
+page_read.go app coordination
 page_reading_options.go body split
 page_reference_scope.go history split
 page_restore_read.go workspace split

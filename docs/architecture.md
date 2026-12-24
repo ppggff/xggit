@@ -135,6 +135,8 @@ Blame 页的状态和内容是一个值 `page.blame`（`blamestate.State`），�
 
 需要判断页面是否在等待恢复时，用 `restorePending`、`restoreParked`、`restoreUnfinished` 等方法，写入存档用 `awaitRestore`，不直接读写槽位。
 
+tag、Blame、代码搜索、搜索上下文和单独读文件这五种读取共用 `pageRead`（`page_read.go`）。它在准备时取定页面、任务槽和守卫，负责启动、核对页面和任务是否还是原来那一组、提交回执和放弃过期结果。每种读取只写自己的目标核对和安装内容。历史、详情和页面恢复仍用各自的写法。
+
 其他页面有两个槽位，定义在 `page_slots.go`。它们只有「等待中」一格由 `slotWait` 管理，即一个目标加上与 Blame 共用的 `readwait.Wait`，已显示的内容仍在 `page` 原来的字段里，由各自唯一的安装函数替换。
 
 | 槽位 | 任务 | 等待中的目标 | 已显示 |
