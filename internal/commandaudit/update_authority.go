@@ -78,33 +78,10 @@ var updateSteps = map[string]map[string][]string{
 		"confirmUpdate":           {"updates_pages.go:*App.finishWorkspaceStartup"},
 		"captureUpdateStateFiles": {"updates_pages.go:updatesHost.Snapshot"},
 		"restartTask":             {"restart_pages.go:restartHost.Task"},
-		"PrepareLocal":            {}, "StageOnExit": {}, "CaptureRecovery": {}, "RevealRecovery": {}, "Healthy": {},
-	},
-}
-
-// controllerCalls says who in the application may do more with updates and
-// restarts than ask about them. Everything else on the two is a question.
-var controllerCalls = map[string]map[string][]string{
-	"updates": {
-		"Start":          {"updates_pages.go:*App.initUpdates"},
-		"Load":           {"updates_pages.go:*App.initUpdates"},
-		"StartChecking":  {"app.go:Run"},
-		"Reschedule":     {"reading.go:*App.syncReadingSettings"},
-		"WatchInbox":     {"external_host.go:*App.startExternalMonitor"},
-		"Confirm":        {"updates_pages.go:*App.confirmUpdate"},
-		"Confirmed":      {"updates_pages.go:*App.confirmUpdate"},
-		"StopConfirming": {},
-		"CheckDue":       {},
-		"Stop":           {"app.go:Run"},
-	},
-	"restarts": {
-		"Allow":      {"native_process_host.go:*App.initRestart"},
-		"Refuse":     {"native_process_host.go:*App.initRestart"},
-		"Closable":   {"restart_pages.go:*App.prepareApplicationClose"},
-		"Saved":      {"restart_pages.go:*App.prepareApplicationClose"},
-		"Shutdown":   {"app.go:Run"},
-		"HandedOver": {"app.go:Run"},
-		"Survives":   {"ui_command_execution.go:*App.cancelUICommands"},
+		// Which command work belongs to and how it settles is up to a feature.
+		"runWork":      {"feature_work.go:featureHost.Worker"},
+		"Worker":       {},
+		"PrepareLocal": {}, "StageOnExit": {}, "CaptureRecovery": {}, "RevealRecovery": {}, "Healthy": {},
 	},
 }
 
@@ -114,10 +91,6 @@ var updateQueries = map[string][]string{
 	"internal/feature/updates/": {"*Engine.Summary", "*Engine.Token", "*Engine.TaskToken", "*Engine.Unavailable", "*Engine.Offers", "*Engine.AvailableVersion", "*Engine.LatestCheck", "*Engine.InstallRunning", "*Engine.Confirming", "*Engine.Panel", "Panel.Resolve"},
 	"internal/feature/restart/": {"*Controller.Token", "*Controller.Status", "*Controller.Unavailable", "*Controller.Pending", "*Controller.Survives"},
 }
-
-// managerQueries is what the application may do with the update manager it
-// holds.
-var managerQueries = []string{"Close", "Load", "Metadata"}
 
 func updateAuthority(r *Report, fset *token.FileSet, rel string, file *ast.File) {
 	domain := path.Dir(rel) + "/"
@@ -200,9 +173,6 @@ func updateAuthority(r *Report, fset *token.FileSet, rel string, file *ast.File)
 				if app && v.Sel.Name == "Bind" && nodePublicationText(v.X) != "a.bindingFactory" && (fn == nil || !navigationNativeFocusBind(rel, fn, v) && !historyCommandBind(rel, fn, v) && !searchCommandBind(rel, fn, v)) {
 					issue("scope bound by the application: " + rel + ":" + owner)
 				}
-				if app {
-					controllerUse(issue, rel, owner, v, parent, called)
-				}
 				if !app && (v.Sel.Name == "control" || v.Sel.Name == "reveals") {
 					if method, ok := parent.(*ast.SelectorExpr); !(ok && called[method]) && !(owner == "check.go:*check.Start" && nodePublicationText(parent) == "&h.Updates().control") {
 						issue("controller copied or replaced: " + rel + ":" + owner)
@@ -257,27 +227,6 @@ func declares(n ast.Node, name *ast.Ident) bool {
 		return v.Key == name
 	}
 	return false
-}
-
-func controllerUse(issue func(string), rel, owner string, v *ast.SelectorExpr, parent ast.Node, called map[ast.Expr]bool) {
-	text := nodePublicationText(v.X)
-	for name, calls := range controllerCalls {
-		if v.Sel.Name == name && (text == "a" || strings.HasSuffix(text, ".a")) {
-			method, ok := parent.(*ast.SelectorExpr)
-			host := owner == "updates_pages.go:updatesHost.Updates" || owner == "restart_pages.go:restartHost.Restarts"
-			if !(ok && (called[method] || name == "updates" && method.Sel.Name == "State")) && !(host && nodePublicationText(parent) == "&h.a."+name) {
-				issue("controller copied or replaced: " + rel + ":" + owner)
-			}
-		}
-		if text == "a."+name || strings.HasSuffix(text, ".a."+name) {
-			if owners, limited := calls[v.Sel.Name]; limited && !slices.Contains(owners, owner) {
-				issue("controller driven outside its lifecycle: " + rel + ":" + owner + ":" + v.Sel.Name)
-			}
-		}
-	}
-	if (strings.HasSuffix(text, ".Manager()") || strings.HasSuffix(text, ".manager") || text == "manager") && !slices.Contains(managerQueries, v.Sel.Name) {
-		issue("manager used by the application: " + rel + ":" + owner + ":" + v.Sel.Name)
-	}
 }
 
 func updateQuery(issue func(string), owner string, fn *ast.FuncDecl) {

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -57,6 +58,7 @@ type fakeHost struct {
 	failed    string
 	onRequest func()
 	onSave    func()
+	saveErr   error
 	running   *running
 }
 
@@ -78,7 +80,7 @@ func (h *fakeHost) Checkpoint() error {
 	if h.onSave != nil {
 		h.onSave()
 	}
-	return nil
+	return h.saveErr
 }
 func (h *fakeHost) Snapshot() ([]selfupdate.StateFile, error) { return nil, nil }
 func (h *fakeHost) Announce(version string)                   { h.announced = append(h.announced, version) }
@@ -307,7 +309,8 @@ func TestCancelEndsOnlyTheTaskItNames(t *testing.T) {
 func TestADownloadCannotFinishWhileItIsBeingCanceled(t *testing.T) {
 	h := fixture(t)
 	u := &h.engine
-	reports, results := make(chan [2]int64), make(chan struct{})
+	// The buffer lets a report that comes too early fail instead of hanging.
+	reports, results := make(chan [2]int64), make(chan struct{}, 1)
 	h.offer(t, "1.1.0", func(ctx context.Context, report func(int64, int64)) error {
 		for v := range reports {
 			report(v[0], v[1])
@@ -425,7 +428,7 @@ func TestAutomaticChecksWaitForTheApplication(t *testing.T) {
 
 func TestConfirmationBelongsToItsWorkspace(t *testing.T) {
 	installed := selfupdate.Transaction{ID: "t", Version: "1.0.0", From: "0.9.0", Phase: "installed"}
-	for _, mode := range []string{"confirmed", "failed", "another result", "another workspace", "stopped"} {
+	for _, mode := range []string{"confirmed", "failed", "another result", "another workspace", "another transaction", "closed manager", "stopped"} {
 		h := fixture(t)
 		u := &h.engine
 		u.State = u.State.WithTransaction(installed)
@@ -448,6 +451,11 @@ func TestConfirmationBelongsToItsWorkspace(t *testing.T) {
 			healthy.ID, problem = "other", true
 		case "another workspace":
 			h.env.Workspace = "other"
+		case "another transaction":
+			want.ID = "newer"
+			u.State = u.State.WithTransaction(want)
+		case "closed manager":
+			u.manager.Close()
 		case "stopped":
 			u.StopConfirming()
 		}
@@ -578,4 +586,28 @@ func TestAnInstallationStopsWhenTheApplicationClosesWhileSaving(t *testing.T) {
 	if _, err := h.run(InstallCommand, `{}`); err == nil || h.running != nil || len(h.effects) != 0 {
 		t.Fatal(err, h.effects)
 	}
+}
+
+func TestARefusedInstallationSaysWhy(t *testing.T) {
+	h := fixture(t)
+	h.offer(t, "1.1.0", nil)
+	h.saveErr = errors.New("disk full")
+	_, _ = h.run(InstallCommand, `{}`)
+	if u := &h.engine; h.running != nil || u.State.Installing() || !strings.Contains(u.task.Err, "disk full") || !strings.Contains(h.failed, "disk full") {
+		t.Fatal(u.task.Err, h.failed)
+	}
+}
+
+func TestOnlyTheTaskOfAnInstallationSettlesIt(t *testing.T) {
+	h := fixture(t)
+	h.offer(t, "1.1.0", func(context.Context, func(int64, int64)) error { return errors.New("stopped") })
+	e, err := h.run(InstallCommand, `{}`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	v, seq := cmdexec.ValueOf[install](e), h.engine.task.Seq
+	if live, gone := v.TaskGuard(seq), feature.Gone(); !live.Matches(v.TaskGuard(seq)) || reflect.DeepEqual(live, gone) || !reflect.DeepEqual(v.TaskGuard(seq+1), gone) {
+		t.Fatal(v.TaskGuard(seq), v.TaskGuard(seq+1))
+	}
+	h.finish()
 }

@@ -231,6 +231,7 @@ func checkAppRosters(r *Report, root string) error {
 	}
 	checkPageTargets(r, packages)
 	checkFeatureExecutions(r, packages)
+	checkFeatureControllers(r, packages)
 	checkPageReads(r, packages)
 	checkPageKinds(r, packages)
 	checkAboutLinks(r, packages)
@@ -254,6 +255,7 @@ func checkAppRosters(r *Report, root string) error {
 		}
 		checkPageTargets(r, packages)
 		checkFeatureExecutions(r, packages)
+		checkFeatureControllers(r, packages)
 		checkPageReads(r, packages)
 		checkPageKinds(r, packages)
 		checkAboutLinks(r, packages)

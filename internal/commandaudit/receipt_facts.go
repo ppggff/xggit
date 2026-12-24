@@ -63,8 +63,10 @@ func receiptFactRead(call *ast.CallExpr) bool {
 
 func receiptFact(expr ast.Expr) bool {
 	expr = ast.Unparen(expr)
-	if sel, ok := expr.(*ast.SelectorExpr); ok && nodePublicationText(sel.X) == "feature" {
-		expr = sel.Sel
+	if sel, ok := expr.(*ast.SelectorExpr); ok {
+		if _, ok := sel.X.(*ast.Ident); ok {
+			expr = sel.Sel
+		}
 	}
 	id, ok := expr.(*ast.Ident)
 	return ok && receiptFacts[id.Name] != ""

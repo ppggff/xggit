@@ -468,8 +468,10 @@ func TestRestartQuitVetoDeadlineReleasesRequestAndRetainsWindow(t *testing.T) {
 	if got.Status != "failed" || got.Error == nil || got.Error.Code != "restart_quit_not_completed" || a.closing || a.restarts.Pending() || service.calls != 0 || host.callback != nil {
 		t.Fatal("quit veto did not release retained window", got.Status, got.Error)
 	}
-	if a.error != "退出未完成，当前窗口已保留" || got.AfterToken != a.uiStateToken() {
-		t.Fatal("the window does not say why it stayed", a.error, got.AfterToken, a.uiStateToken())
+	// Reading a result brings its token up to date, so look at what was kept.
+	kept := a.commands.executions[r.RequestID].Result.AfterToken
+	if a.error != "退出未完成，当前窗口已保留" || kept != a.uiStateToken() {
+		t.Fatal("the window does not say why it stayed", a.error, kept, a.uiStateToken())
 	}
 	late()
 	if service.calls != 0 {

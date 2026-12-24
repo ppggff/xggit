@@ -79,11 +79,13 @@ flowchart TD
 
 每个功能用一个 `Feature()` 列出它的命令、状态合同和存档部分，`app` 只在 `internal/app/features.go` 的 `registeredFeatures` 里接入。功能包不导入 `app` 和别的功能。
 
-更新和重启是有后台任务的功能，它们不直接接触执行对象。`feature.Answer` 是一份回执的写入口，`feature.Work` 是要在后台做的一段工作，写明名称以及取消后怎样结算：只读的工作丢弃结果，可能已经改动磁盘的工作按实际结果结算。任务只能经 `app` 的 `runWork` 启动，它用命令自己的 `TaskGuard` 核对结果仍属于谁。
+更新和重启是有后台任务的功能。命令的 `Apply` 会拿到执行对象，但只能检查它是否仍有效、要求影响和提交改动，读写其余内容会被门禁拒绝。`feature.Answer` 是一份回执的写入口，`feature.Work` 是要在后台做的一段工作，写明名称以及取消后怎样结算：只读的工作丢弃结果，可能已经改动磁盘的工作按实际结果结算。这类工作由功能指定自己的任务槽，经 `app` 的 `runWork` 启动，它用命令自己的 `TaskGuard` 核对结果仍属于谁。重启要活过应用关闭，不占任务槽，由 `restartTask` 直接向内核登记任务。
 
 `feature/updates` 的 `Engine` 是一次运行里更新功能的全部内容：窗口与安装记录是不可变的 `State`，另有任务槽、检查计划和 `updatecontrol` 的两个控制器。`updatecontrol` 仍负责检查、安装和恢复工具各一步的次序，它要的适配器在功能包里。检查和安装共用一个槽，恢复工具单用一个。启动后的健康确认是 `Confirmation`，不是命令，也不保存。
 
-`feature/restart` 的 `Controller` 持有唯一的重启。重启跨过应用关闭：命令先保存工作区和设置，再请求退出，关闭过程依次调用 `Closable`、`Saved`、`Shutdown` 和 `HandedOver`，事件循环结束后才创建新进程，每一步都写进同一份回执。能退出和启动进程的 `Authority` 只在启动时由 `native_process_host.go` 交给它。
+`feature/restart` 的 `Controller` 持有唯一的重启，并就地记录它进行到哪一步，因为同一次执行要贯穿整个关闭过程，没有可供替换的状态值。重启跨过应用关闭：命令先保存工作区和设置，再请求退出，关闭过程依次调用 `Closable`、`Saved`、`Shutdown` 和 `HandedOver`，事件循环结束后才创建新进程，每一步都写进同一份回执。能退出和启动进程的 `Authority` 只在启动时由 `native_process_host.go` 交给它。
+
+更新窗口是否打开仍由 `app` 的工作区存档统一保存和恢复，与其他窗口一起处理，更新功能没有自己的存档部分。
 
 `app` 里剩下的是 `updates_pages.go`、`updates_host.go`、`restart_pages.go`、`native_process_host.go` 和共用的 `feature_work.go`。
 

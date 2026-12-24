@@ -144,24 +144,9 @@ func TestUpdateWindowActsOnlyForTheFrameThatDrewIt(t *testing.T) {
 	}
 }
 
-func TestApplicationDrivesUpdatesAndRestartsOnlyInTheirLifecycle(t *testing.T) {
-	const driven, copied, manager = "controller driven outside its lifecycle", "controller copied or replaced", "manager used by the application"
+func TestApplicationTakesStepsOfUpdatesAndRestartsOnlyInTheirPlace(t *testing.T) {
 	var cases []authorityCase
 	for body, want := range map[string]string{
-		`func view(){a.updates.StartChecking(a.updatesHost())}`:             driven,
-		`func restorePanels(){a.updates.Confirm(a.updatesHost())}`:          driven,
-		`func helper(){a.updates.StopConfirming()}`:                         driven,
-		`func helper(){a.updates.CheckDue(a.updatesHost())}`:                driven,
-		`func helper(){a.restarts.Allow(nil)}`:                              driven,
-		`func helper(){a.restarts.HandedOver()}`:                            driven,
-		`func restorePanels(){a.restarts.Shutdown()}`:                       driven,
-		`func helper(){f := a.restarts.Shutdown; _ = f}`:                    copied,
-		`func helper(b *App){a.updates = b.updates}`:                        copied,
-		`func helper(){p := &a.restarts; _ = p}`:                            copied,
-		`func (h restartHost) again(){p := &h.a.restarts; _ = p}`:           copied,
-		`func helper(){_, _ = a.updates.Manager().Install(ctx, tx, nil)}`:   manager,
-		`func helper(manager *Manager){manager.Prepare(ctx, "", nil)}`:      manager,
-		`func helper(){_ = a.updates.Manager().Capture}`:                    manager,
 		`func helper(manager *Manager){_, _ = manager.StageOnExit(ctx, t)}`: outside,
 		`func helper(){_, _ = a.updates.Manager().Healthy(ctx, tx, "")}`:    outside,
 		`func view(){a.prepareApplicationClose()}`:                          outside,
@@ -180,6 +165,13 @@ func TestApplicationDrivesUpdatesAndRestartsOnlyInTheirLifecycle(t *testing.T) {
 		`func helper(){_ = updates.NewBackend(nil, nil)}`:                   outside,
 		`func helper(){_ = restart.NewAuthority(nil, nil)}`:                 outside,
 		`func (h restartHost) Prepare(){_ = &restartTask{}}`:                outside,
+		`func helper(){a.runWork(e, slot, feature.Work{Settles: true})}`:    outside,
+		`func helper(){b := a; run := b.runWork; _ = run}`:                  outside,
+		`func helper(){h.Worker(e, slot)(feature.Work{Settles: true})}`:     outside,
+		`func helper(){updates.CheckFact = other}`:                          "receipt fact replaced or hidden",
+		`func helper(){restart.RestartFact = other}`:                        "receipt fact replaced or hidden",
+		`func helper(){p := &updates.InstallFact; _ = p}`:                   "receipt fact replaced or hidden",
+		`func helper(){p := &tag.ObjectFact; _ = p}`:                        "receipt fact replaced or hidden",
 		`type Projection struct{ Backend *updates.Backend }`:                "authority held by the application",
 		`type Projection map[string]*updates.Confirmation`:                  "authority held by the application",
 		`type Projection struct{ Build func() *restart.Authority }`:         "authority held by the application",
