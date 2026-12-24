@@ -9,6 +9,7 @@ import (
 	"xggit/internal/feature"
 	"xggit/internal/gitread"
 	"xggit/internal/historyread"
+	"xggit/internal/pagekind"
 	"xggit/internal/repocatalog"
 )
 
@@ -24,7 +25,7 @@ func prepareCatalogSourceReading(saved savedSession, r *gitread.Repo) (savedSess
 		return savedSession{}, err
 	}
 	if len(v.Pages) == 0 {
-		v.Pages = []savedPage{capturePage(newPage(r, "历史", "history"))}
+		v.Pages = []savedPage{capturePage(newPage(r, "历史", pagekind.History))}
 		v.Path, v.Active = r.Location(), 0
 		return v, nil
 	}
@@ -32,7 +33,7 @@ func prepareCatalogSourceReading(saved savedSession, r *gitread.Repo) (savedSess
 		return v, nil
 	}
 	oldMain := v.Pages[0]
-	main := capturePage(newPage(r, "历史", "history"))
+	main := capturePage(newPage(r, "历史", pagekind.History))
 	var workPages []savedPage
 	oldCaptured := false
 	for _, page := range v.WorkPages {

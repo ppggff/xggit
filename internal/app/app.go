@@ -1,9 +1,5 @@
 package app
 
-import "xggit/internal/feature/sidebar"
-
-import "xggit/internal/stdwidgets"
-
 import (
 	"context"
 	"encoding/json"
@@ -20,49 +16,52 @@ import (
 	"xggit/internal/blamestate"
 	"xggit/internal/blameui"
 	"xggit/internal/buildinfo"
+	"xggit/internal/cmdexec"
+	"xggit/internal/cmdkernel"
 	"xggit/internal/collaboration"
 	"xggit/internal/collaborationui"
 	"xggit/internal/commandui"
+	"xggit/internal/connectionui"
 	"xggit/internal/detailui"
 	"xggit/internal/diagnostic"
 	"xggit/internal/durablefile"
 	"xggit/internal/feature/about"
+	"xggit/internal/feature/sidebar"
 	"xggit/internal/filebodyui"
 	"xggit/internal/filebodyview"
+	"xggit/internal/filelist"
 	"xggit/internal/filereading"
 	"xggit/internal/filetreeui"
+	"xggit/internal/gitread"
+	"xggit/internal/historyread"
 	"xggit/internal/historyui"
 	"xggit/internal/historyview"
 	"xggit/internal/keyboardui"
+	"xggit/internal/logui"
+	"xggit/internal/markdownui"
 	"xggit/internal/navigationui"
 	"xggit/internal/operation"
 	"xggit/internal/operationsui"
+	"xggit/internal/pagekind"
 	"xggit/internal/pageui"
+	"xggit/internal/previewexec"
+	"xggit/internal/previewrender"
 	"xggit/internal/searchread"
 	"xggit/internal/searchui"
 	"xggit/internal/searchview"
+	"xggit/internal/settingsui"
+	"xggit/internal/settingsview"
 	"xggit/internal/shellui"
+	"xggit/internal/stdwidgets"
+	"xggit/internal/themeui"
 	"xggit/internal/titlebar"
 	"xggit/internal/updatesui"
+	"xggit/internal/viewstate"
 	"xggit/internal/workspacenav"
 	"xggit/internal/workspacesnapshot"
 
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
-	"xggit/internal/cmdexec"
-	"xggit/internal/cmdkernel"
-	"xggit/internal/connectionui"
-	"xggit/internal/filelist"
-	"xggit/internal/gitread"
-	"xggit/internal/historyread"
-	"xggit/internal/logui"
-	"xggit/internal/markdownui"
-	"xggit/internal/previewexec"
-	"xggit/internal/previewrender"
-	"xggit/internal/settingsui"
-	"xggit/internal/settingsview"
-	"xggit/internal/themeui"
-	"xggit/internal/viewstate"
 )
 
 type Bookmark struct{ Kind, Target, Label, Path string }
@@ -126,7 +125,7 @@ type App struct {
 	avatars                                          *avatar.Loader
 	branchBudget                                     *historyread.BranchBudget
 	comparisonHistoryRead                            comparisonHistoryRun
-	tabLayouts                                       map[string]tabLayout
+	tabLayouts                                       map[pagekind.Kind]tabLayout
 	visibleMarkdown                                  *markdownui.Runtime
 	diagramBudget                                    markdownui.DiagramBudget
 	markdownRendered                                 bool
@@ -398,7 +397,8 @@ type page struct {
 	zoom                                     float32
 	imageFit                                 bool
 	repo                                     *gitread.Repo
-	title, kind                              string
+	title                                    string
+	kind                                     pagekind.Kind
 	primaryJob, detailJob, statsJob, fileJob cmdexec.Slot
 	metadataJob                              cmdexec.Slot
 	parent                                   int
@@ -449,7 +449,7 @@ type page struct {
 	pendingLine                    int
 }
 
-func newPage(r *gitread.Repo, title, kind string) *page {
+func newPage(r *gitread.Repo, title string, kind pagekind.Kind) *page {
 	p := &page{
 		id: operation.Token(), commandInstance: historyCommandIdentity.Add(1), repo: r, title: title, kind: kind,
 		onlyFile: true, zoom: 1, matchRow: -1,
@@ -460,10 +460,10 @@ func newPage(r *gitread.Repo, title, kind string) *page {
 		h.included, h.hidden = map[string]bool{}, map[string]bool{}
 		h.folds, h.canFold = map[string]bool{}, map[string]bool{}
 	}
-	if kind == "todo" {
+	if kind == pagekind.Todo {
 		p.todo = &todoPageState{}
 	}
-	if kind == "history" {
+	if kind == pagekind.History {
 		p.referenceMode = "all"
 	}
 	return p
@@ -1420,18 +1420,18 @@ func (a *App) working(s *session, source *page) {
 	}
 
 	if v := lifecycleOf(a.commands.active); a.canActivateDestination(v) {
-		if source.kind == "working" {
+		if source.kind == pagekind.Working {
 			a.activateLifecyclePage(s, source)
 			return
 		}
 		for _, existing := range s.pages.All() {
-			if existing.kind == "working" && existing.repo.Location() == source.repo.Location() {
+			if existing.kind == pagekind.Working && existing.repo.Location() == source.repo.Location() {
 				a.activateLifecyclePage(s, existing)
 				return
 			}
 		}
 	}
-	p := newPage(source.repo, "未提交 · "+filepath.Base(source.repo.Path), "working")
+	p := newPage(source.repo, "未提交 · "+filepath.Base(source.repo.Path), pagekind.Working)
 	p.Scope = "unstaged"
 	p.Comparison.Scope = p.Scope
 	if !a.addPage(s, p) {

@@ -1,16 +1,15 @@
 package app
 
-import "xggit/internal/stdreader"
-
-import "xggit/internal/stdwidgets"
-
 import (
 	"maps"
 	"slices"
 	"xggit/internal/filebodyview"
 	"xggit/internal/filelist"
 	"xggit/internal/gitread"
+	"xggit/internal/pagekind"
 	"xggit/internal/searchread"
+	"xggit/internal/stdreader"
+	"xggit/internal/stdwidgets"
 	"xggit/internal/workspacesnapshot"
 )
 
@@ -44,7 +43,8 @@ type savedPage struct {
 	SearchKind, SearchText                           string
 	Selected, OpenDirs                               []string
 	TopCommit                                        string
-	Path, Title, Kind                                string
+	Path, Title                                      string
+	Kind                                             pagekind.Kind
 	Query                                            gitread.Query
 	Commit                                           string
 	Comparison                                       gitread.Comparison
@@ -130,11 +130,11 @@ func applyPageInputs(p *page, v savedPage) {
 	restorePageSidebar(p, v.Sidebar)
 	// A legacy commit tab becomes a revision tab when its identity read
 	// starts. A checkpoint of the still-dormant tab also needs its range.
-	if hasHistory(p) || p.kind == "commit" && v.Commit != "" {
+	if hasHistory(p) || p.kind == pagekind.Commit && v.Commit != "" {
 		h := &p.historyPageState
 		h.appliedFilter = cloneFilterState(v.AppliedFilter)
 		h.referenceMode = v.ReferenceMode
-		if h.referenceMode == "" && p.kind == "history" {
+		if h.referenceMode == "" && p.kind == pagekind.History {
 			h.referenceMode = "all"
 		}
 		h.included, h.hidden = cloneFlags(v.Included), cloneFlags(v.Hidden)
@@ -171,7 +171,7 @@ func applyPageInputs(p *page, v savedPage) {
 	}
 	p.mode, p.preview, p.parent = v.Mode, v.Preview, v.Parent
 	p.comparisonOnly = hasHistory(p) && v.ComparisonOnly && p.explicitCommitComparison()
-	p.comparisonCompact = p.kind == "compare" && v.ComparisonCompact
+	p.comparisonCompact = p.kind == pagekind.Compare && v.ComparisonCompact
 	p.comparisonMetadata = v.ComparisonMetadata
 	p.comparisonHistoryOpen, p.comparisonCommon, p.comparisonFileHistory = v.ComparisonHistoryOpen, v.ComparisonCommon, v.ComparisonFileHistory
 	p.otherFilesMode = nil
@@ -183,14 +183,14 @@ func applyPageInputs(p *page, v savedPage) {
 	p.stashPart = v.StashPart
 	p.blame.Select(v.BlameRow)
 	applyInputs(p, v.Inputs)
-	if p.kind == "tag" {
+	if p.kind == pagekind.Tag {
 		p.tagName = p.draft.Text()
 	}
 	p.draft = p.draft.WithFilter(savedFilterDraft(p, v))
 	restorePageReading(p, v.Reading)
 	// Blame restores its own lines through its content slot. Its
 	// path identifies the annotation target, with no file body to await.
-	if v.Kind != "blame" && (v.CurrentPath != "" || v.Kind == "artifact") {
+	if v.Kind != pagekind.Blame && (v.CurrentPath != "" || v.Kind == pagekind.Artifact) {
 		reading := v
 		p.reopenAt(&reading)
 	}
@@ -231,7 +231,7 @@ func restoreReadingPreview(p *page) {
 	p.dropReading()
 	sameRevision := saved.SourceRev == "" || saved.SourceRev == p.sourceRev
 	sameLiveTarget := saved.target().SameHeadScopedTarget(p.ReadingTarget)
-	if !sameLiveTarget && (saved.Comparison != p.Comparison || !sameRevision) || saved.CurrentPath != p.currentPath || saved.Mode != p.mode || saved.Side != p.Side || saved.Scope != p.Scope || saved.Kind == "artifact" && (p.kind != "artifact" || saved.ArtifactKind != p.artifactKind) {
+	if !sameLiveTarget && (saved.Comparison != p.Comparison || !sameRevision) || saved.CurrentPath != p.currentPath || saved.Mode != p.mode || saved.Side != p.Side || saved.Scope != p.Scope || saved.Kind == pagekind.Artifact && (p.kind != pagekind.Artifact || saved.ArtifactKind != p.artifactKind) {
 		return
 	}
 	if v := saved.readingWithPageContext(p); v != nil {
@@ -306,7 +306,7 @@ func (v *savedPage) readingWithPageContext(p *page) *pageReading {
 // A file page saved before its first list arrived recorded the path only
 // among its inputs.
 func savedHistoryPath(v savedPage) string {
-	if v.Kind == "file" && v.Query.Path == "" && v.Inputs != nil {
+	if v.Kind == pagekind.File && v.Query.Path == "" && v.Inputs != nil {
 		return v.Inputs.Path
 	}
 	return v.Query.Path
@@ -319,7 +319,7 @@ func savedFilterDraft(p *page, v savedPage) gitread.HistoryFilter {
 	if v.Inputs == nil || !hasHistory(p) || draft != (gitread.HistoryFilter{}) {
 		return draft
 	}
-	if p.kind != "file" && v.Inputs.Path != v.Query.Path {
+	if p.kind != pagekind.File && v.Inputs.Path != v.Query.Path {
 		draft.Path = v.Inputs.Path
 	}
 	if v.Inputs.Since != v.Query.Since {
@@ -376,7 +376,7 @@ func restoreCodeSearch(v savedPage) bool {
 // Older lazy search pages stored only their submitted query fields. Preserve
 // that legacy meaning before adding a separate modern draft descriptor.
 func normalizeLegacySearch(v *savedPage) {
-	if v.Kind == "search" && v.Inputs == nil {
+	if v.Kind == pagekind.Search && v.Inputs == nil {
 		v.AppliedSearch = v.SearchText
 		if v.AppliedSearch == "" {
 			v.AppliedSearch = v.Query.Text

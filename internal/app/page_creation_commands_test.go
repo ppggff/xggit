@@ -10,10 +10,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/egoist/mygo/ui"
 	"xggit/internal/cmdexec"
 	"xggit/internal/gitread"
 	"xggit/internal/workspacenav"
+
+	"github.com/egoist/mygo/ui"
 )
 
 func creationGit(t *testing.T, dir string, args ...string) {
@@ -91,7 +92,7 @@ func TestPageCreationCommandsPublishAndKeepRepositoryReadonly(t *testing.T) {
 			before := viewerFingerprint(t, origin.repo.Path)
 			r := readRun(t, a, wait, id, args)
 			p := s.current()
-			if p == origin || p.kind != want || len(r.Receipts) == 0 || r.Receipts[0].Effects[0].Kind != "page.created" || origin.draft.Text() != "unsubmitted origin draft" {
+			if p == origin || string(p.kind) != want || len(r.Receipts) == 0 || r.Receipts[0].Effects[0].Kind != "page.created" || origin.draft.Text() != "unsubmitted origin draft" {
 				t.Fatal(r)
 			}
 			created := lifecycleFact.In(r.Receipts[0].Effects[0].After)

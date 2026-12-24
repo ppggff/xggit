@@ -6,6 +6,7 @@ import (
 
 	"xggit/internal/gitread"
 	"xggit/internal/graph"
+	"xggit/internal/pagekind"
 	"xggit/internal/workspacenav"
 )
 
@@ -41,7 +42,7 @@ func multiRepositoryObservationFixture() *App {
 		}
 		s.pages = workspacenav.Of(p)
 		for j, kind := range []string{"search", "artifact", "artifact"} {
-			page := newPage(r, kind, kind)
+			page := newPage(r, kind, pagekind.Kind(kind))
 			page.id = fmt.Sprintf("side-%d-%d", k, j)
 			s.pages.Append(page)
 		}

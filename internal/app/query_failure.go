@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"xggit/internal/gitread"
+	"xggit/internal/pagekind"
 )
 
 // QueryFailure records a submitted request, independently of successful results
@@ -75,7 +76,7 @@ func retryQueryDisabled(p *page) string {
 	if p.primaryJob.Busy || p.detailJob.Busy || p.fileJob.Busy || p.listTarget() != nil || p.historySourcePending() {
 		return "请等待读取或恢复完成"
 	}
-	if f.Kind == "code" && (p.kind != "search" || f.Revision != p.sourceRev || len(p.searchSubset) > 0) || f.Kind == "history" && !hasHistory(p) {
+	if f.Kind == "code" && (p.kind != pagekind.Search || f.Revision != p.sourceRev || len(p.searchSubset) > 0) || f.Kind == "history" && !hasHistory(p) {
 		return "失败查询与当前页面不匹配"
 	}
 	if f.Kind != "code" && f.Kind != "history" {
@@ -124,7 +125,7 @@ type UIAppliedCodeQuery struct {
 }
 
 func appliedCodeQueryState(p *page) *UIAppliedCodeQuery {
-	if p == nil || p.kind != "search" || p.searchReading.index == nil {
+	if p == nil || p.kind != pagekind.Search || p.searchReading.index == nil {
 		return nil
 	}
 	return &UIAppliedCodeQuery{Text: p.searchReading.text, Regexp: p.searchReading.regexp, Revision: p.sourceRev}

@@ -7,6 +7,7 @@ import (
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/gitread"
+	"xggit/internal/pagekind"
 	"xggit/internal/searchread"
 )
 
@@ -26,7 +27,7 @@ type searchContextResult struct {
 
 func (a *App) prepareSearchContext(p *page, e *cmdexec.Execution) (*searchContextRead, error) {
 	s := a.sessionForPage(p)
-	if s == nil || p.repo == nil || p.kind != "search" {
+	if s == nil || p.repo == nil || p.kind != pagekind.Search {
 		return nil, fmt.Errorf("搜索上下文缺少原页面")
 	}
 	if p.matchRow == p.searchReading.row {

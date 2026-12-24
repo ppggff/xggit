@@ -6,6 +6,7 @@ import (
 
 	"xggit/internal/detailread"
 	"xggit/internal/gitread"
+	"xggit/internal/pagekind"
 	"xggit/internal/readtarget"
 )
 
@@ -105,7 +106,7 @@ func (l *readingLoad) prepare(ctx context.Context, reader fileContentReader, rep
 }
 
 func newReadingPage(repo *gitread.Repo, title string, l readingLoad) *page {
-	p := newPage(repo, title, "compare")
+	p := newPage(repo, title, pagekind.Compare)
 	l.install(p)
 	return p
 }
@@ -126,7 +127,7 @@ func (l readingLoad) install(p *page) {
 // A temporary inspection never changes the stored comparison's file scope.
 func (p *page) installReadingList(files []gitread.File) {
 	p.files = files
-	if p.kind == "compare" && p.comparisonInspection == nil && p.SinglePath != "" && len(files) == 1 && files[0].OldPath == p.SinglePath && files[0].Path != "" {
+	if p.kind == pagekind.Compare && p.comparisonInspection == nil && p.SinglePath != "" && len(files) == 1 && files[0].OldPath == p.SinglePath && files[0].Path != "" {
 		target := p.ReadingTarget
 		target.SinglePath = files[0].Path
 		p.installTarget(target)

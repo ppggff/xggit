@@ -1,10 +1,10 @@
 package app
 
-import "xggit/internal/feature"
-
-import "xggit/internal/cmdexec"
-
-import "xggit/internal/cmdkernel"
+import (
+	"xggit/internal/cmdexec"
+	"xggit/internal/cmdkernel"
+	"xggit/internal/feature"
+)
 
 // Optional UI consequences are armed at admission. Reopening the panel or
 // editing its input after admission revokes that old dismissal intent.
@@ -60,22 +60,7 @@ func panelNavigationReady(p *page) bool {
 	if p == nil || p.restoreUnfinished() || p.primaryJob.Err != "" || p.detailJob.Err != "" {
 		return false
 	}
-	switch p.kind {
-	case "todo":
-		return true
-	case "history", "file", "revision":
-		return len(p.commits) > 0 || p.primaryJob.Completed
-	case "blame":
-		return p.blame.Shown()
-	case "tag":
-		return p.tag != nil
-	case "artifact":
-		return p.hasSource()
-	case "search":
-		return p.primaryJob.Completed
-	default:
-		return p.hasSource() || p.hasDiff() || p.detailJob.Completed
-	}
+	return p.behavior().settled(p)
 }
 
 func (a *App) coordinateCommittedPanels(e *cmdexec.Execution) {

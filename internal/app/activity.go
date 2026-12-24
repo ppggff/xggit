@@ -9,6 +9,7 @@ import (
 	"xggit/internal/buildinfo"
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
+	"xggit/internal/pagekind"
 )
 
 // Only Open is session state. Particles and clocks are paint-only runtime data;
@@ -117,7 +118,7 @@ func (a *App) activityJobsFor(refs []commandJobRef) []UIActivityJob {
 			p := ref.page
 			owner = p.id
 			titlePart := p.title
-			if p.kind == "working" {
+			if p.kind == pagekind.Working {
 				titlePart = a.tr(worktreeCommentScopeLabel(p.Scope))
 			}
 			if name == "file" && ref.owner != nil {
@@ -200,9 +201,9 @@ func (a *App) activityRecents() []activityRecent {
 		if visit.Kind == "page" {
 			v.RecentID = recentPageID(visit)
 			v.Page, v.Disabled = a.recentPageStatus(s, visit, index)
-			v.Detail = a.tr(navPageType(visit.PageKind)) + " · " + recentTargetDetail(visit)
-			if visit.PageKind == "file" || visit.PageKind == "blame" {
-				v.Title = a.tr(navPageType(visit.PageKind)) + " · " + filepath.Base(visit.Path)
+			v.Detail = a.tr(visit.PageKind.Traits().Name) + " · " + recentTargetDetail(visit)
+			if visit.PageKind.Traits().ByPath {
+				v.Title = a.tr(visit.PageKind.Traits().Name) + " · " + filepath.Base(visit.Path)
 			}
 		} else {
 			if visit.Kind != "branch" && visit.Kind != "remote" && visit.Kind != "tag" && visit.Kind != "commit" && visit.Kind != "worktree" {
@@ -221,7 +222,7 @@ func (a *App) activityRecents() []activityRecent {
 			continue
 		}
 		entry := UIActivityRecent{ID: navID("activity-recent", visit.Kind, recentPageID(visit)), Kind: visit.Kind, Title: v.Title, Detail: v.Detail, Command: id, Arguments: args, Disabled: a.tr(v.Disabled)}
-		entry.PageKind = visit.PageKind
+		entry.PageKind = string(visit.PageKind)
 		entry.Icon = activityRecentIcon(visit.Kind, visit.PageKind)
 		entry.Summary = a.activityRecentSummary(visit)
 		out = append(out, activityRecent{entry, v})
@@ -274,28 +275,11 @@ func activityJobIcon(name string) string {
 		return "recent"
 	}
 }
-func activityRecentIcon(kind, pageKind string) string {
+func activityRecentIcon(kind string, pageKind pagekind.Kind) string {
 	if kind != "page" {
 		return navIcon(kind)
 	}
-	switch pageKind {
-	case "blame":
-		return "blame"
-	case "file", "history", "revision":
-		return "branch"
-	case "compare", "artifact":
-		return "compare"
-	case "search":
-		return "search"
-	case "tag":
-		return "tag"
-	case "stash":
-		return "stash"
-	case "working":
-		return "working"
-	default:
-		return "file"
-	}
+	return pageKind.Traits().Icon
 }
 func (a *App) activityRecentSummary(v navVisit) string {
 	if v.Kind != "page" {
@@ -304,8 +288,8 @@ func (a *App) activityRecentSummary(v navVisit) string {
 		}
 		return a.tr(navKinds[v.Kind]) + " · " + v.Target
 	}
-	parts := a.tr(navPageType(v.PageKind))
-	if v.PageKind == "blame" || v.PageKind == "file" {
+	parts := a.tr(v.PageKind.Traits().Name)
+	if v.PageKind.Traits().ByPath {
 		parts = ""
 	}
 	rev := v.Target

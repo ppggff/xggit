@@ -6,10 +6,12 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/egoist/mygo/ui"
 	"xggit/internal/cmdexec"
 	"xggit/internal/gitread"
+	"xggit/internal/pagekind"
 	"xggit/internal/workspacenav"
+
+	"github.com/egoist/mygo/ui"
 )
 
 func TestTabLayoutSharesByKindAcrossRepositories(t *testing.T) {
@@ -150,7 +152,7 @@ func TestTabLayoutMigratesActiveCustomizationWithoutReplaying(t *testing.T) {
 	if a.tabLayouts["todo"].PaneSplit != 275 || a.tabLayouts["file"].DiffSplit != 40 || len(a.commands.order) != 0 {
 		t.Fatal("migration lost a stored layout or ran a command")
 	}
-	a.restoreTabLayouts(map[string]tabLayout{}, "legacy", []savedSession{
+	a.restoreTabLayouts(map[pagekind.Kind]tabLayout{}, "legacy", []savedSession{
 		{Path: "legacy", Pages: []savedPage{history(115, 57)}},
 	}, nil)
 	if len(a.tabLayouts) != 0 {

@@ -9,6 +9,7 @@ import (
 	"xggit/internal/cmdkernel"
 	"xggit/internal/gitread"
 	"xggit/internal/historyread"
+	"xggit/internal/pagekind"
 )
 
 const externalCheckInterval = 5 * time.Second
@@ -188,7 +189,7 @@ func (a *App) startExternalMonitor() {
 }
 
 func externalWorkingPage(p *page) bool {
-	return p != nil && (p.kind == "working" || p.Comparison.Scope != "" || p.Comparison.New == "WORKTREE")
+	return p != nil && (p.kind == pagekind.Working || p.Comparison.Scope != "" || p.Comparison.New == "WORKTREE")
 }
 
 // Called by application lifecycle maintenance, never by a view projection.
@@ -367,7 +368,7 @@ func (a *App) readExternalPage(s *session, p *page) {
 			return
 		}
 		plan.snapshot, plan.preserveOnFileError, plan.resources = true, true, resources
-		if p.kind == "compare" && p.ReadingTarget.StandaloneWorktreeFile(p.currentPath) {
+		if p.kind == pagekind.Compare && p.ReadingTarget.StandaloneWorktreeFile(p.currentPath) {
 			plan.kind = detailSide
 			plan.file = p.file
 		}

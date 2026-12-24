@@ -10,10 +10,12 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/egoist/mygo"
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/gitread"
+	"xggit/internal/pagekind"
+
+	"github.com/egoist/mygo"
 )
 
 type exportSummary struct {
@@ -75,10 +77,10 @@ func (a *App) resolveFileExport(id string, args cmdexec.Args) (*fileExportIntent
 		return nil, fmt.Errorf("请等待页面恢复完成")
 	}
 	v := &fileExportIntent{owner: s, generation: a.exportJob.Seq + 1, location: p.repo.Location(), handoff: &exportHandoff{}}
-	meta := &exportSummary{Kind: p.kind, Mode: args.Mode, Format: args.Format, Source: a.historyOwner(s, p)}
+	meta := &exportSummary{Kind: string(p.kind), Mode: args.Mode, Format: args.Format, Source: a.historyOwner(s, p)}
 	exportFact.Set(&v.target, meta) // The export is application-owned; its frozen source may close.
 	if id == "artifact.export" {
-		if p.kind != "artifact" || p.fileJob.Busy || !p.hasSource() {
+		if p.kind != pagekind.Artifact || p.fileJob.Busy || !p.hasSource() {
 			return nil, fmt.Errorf("Diff/Patch 尚未读取")
 		}
 		data := slices.Clone(p.raw)
@@ -96,7 +98,7 @@ func (a *App) resolveFileExport(id string, args cmdexec.Args) (*fileExportIntent
 		if p.primaryJob.Busy {
 			return nil, fmt.Errorf("请等待当前结果读取完成")
 		}
-		if p.kind == "search" {
+		if p.kind == pagekind.Search {
 			if args.ProjectionToken != "" && args.ProjectionToken != resultProjectionToken(p) || args.SelectionToken != "" && args.SelectionToken != resultSelectionToken(p) {
 				return nil, fmt.Errorf("结果或选集已变化，请重新查询")
 			}

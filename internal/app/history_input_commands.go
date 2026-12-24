@@ -7,6 +7,7 @@ import (
 	"xggit/internal/cmdkernel"
 	"xggit/internal/gitread"
 	"xggit/internal/historyread"
+	"xggit/internal/pagekind"
 )
 
 // A bounded fact identifies the exact accepted inputs, never a successful read.
@@ -46,7 +47,7 @@ func historyInputFact(v historyread.Inputs) *historyInputsSummary {
 	return &historyInputsSummary{Key: cmdkernel.Key(v), Kind: v.Kind, Filters: len(v.Filters), Regexp: v.Regexp}
 }
 func prepareHistoryInputs(id string, args cmdexec.Args, p *page) (*historyInputIntent, error) {
-	change := historyread.InputChange{File: p.kind == "file"}
+	change := historyread.InputChange{File: p.kind == pagekind.File}
 	switch id {
 	case "history.search":
 		change.Mode = "search"
@@ -82,7 +83,7 @@ func prepareHistoryInputs(id string, args cmdexec.Args, p *page) (*historyInputI
 		if err := p.historyFilter().checkEdit(); err != nil {
 			return nil, err
 		}
-	} else if id != "history.search" || p.kind != "search" || p.restoreUnfinished() {
+	} else if id != "history.search" || p.kind != pagekind.Search || p.restoreUnfinished() {
 		return nil, fmt.Errorf("当前页面不支持历史筛选")
 	}
 	request := p.conditionBase()
@@ -95,7 +96,7 @@ func prepareHistoryInputs(id string, args cmdexec.Args, p *page) (*historyInputI
 		base = historyread.Inputs{}
 	}
 	after, err := historyread.PrepareInputs(base, change)
-	if p.kind == "file" && (id == "history.filters.clear" || id == "history.search" && args.Mode == "set") {
+	if p.kind == pagekind.File && (id == "history.filters.clear" || id == "history.search" && args.Mode == "set") {
 		after.Path = p.query.Path
 	}
 	if err != nil {

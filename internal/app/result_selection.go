@@ -10,6 +10,7 @@ import (
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/feature"
+	"xggit/internal/pagekind"
 )
 
 type resultSelectionSummary struct {
@@ -107,8 +108,8 @@ func selectedResultRows(p *page) []int {
 	return out
 }
 func resultSelectionValue(p *page, row int, ids []int) resultSelectionSummary {
-	v := resultSelectionSummary{Kind: p.kind, Revision: p.sourceRev}
-	if p.kind == "blame" {
+	v := resultSelectionSummary{Kind: string(p.kind), Revision: p.sourceRev}
+	if p.kind == pagekind.Blame {
 		lines := p.blame.Lines()
 		v.Path, v.Count = p.currentPath, len(lines)
 		if row >= 0 && row < len(lines) {
@@ -151,7 +152,7 @@ func prepareResultSelection(id string, args cmdexec.Args, s *session, p *page) (
 		return nil, fmt.Errorf("结果选择已变化，请重新查询")
 	}
 	v := &resultSelectionIntent{projection: projection, beforeToken: token, row: p.matchRow, reveal: args.Reveal == nil || *args.Reveal}
-	if p.kind == "blame" {
+	if p.kind == pagekind.Blame {
 		v.row = p.blame.Row()
 		if id == "blame.select" {
 			row, err := blameRowForLine(p, args.Line)
@@ -308,40 +309,40 @@ func (v *resultSelectionIntent) matches(p *page) bool {
 	if p == nil || resultProjectionToken(p) != v.projection {
 		return false
 	}
-	if p.kind == "search" {
+	if p.kind == pagekind.Search {
 		return p.matchRow == v.row
 	}
 	return p.blame.Row() == v.row
 }
 func (v *resultSelectionIntent) needsContext(p *page) bool {
-	return p.kind == "search" && v.row >= 0 && v.row < len(p.matches) && p.searchReading.row != v.row && !(p.sourceRev != "WORKTREE" && p.searchReading.path == p.matches[v.row].Path && p.searchReading.lines != nil)
+	return p.kind == pagekind.Search && v.row >= 0 && v.row < len(p.matches) && p.searchReading.row != v.row && !(p.sourceRev != "WORKTREE" && p.searchReading.path == p.matches[v.row].Path && p.searchReading.lines != nil)
 }
 func (a *App) applyResultSelection(l *readLifecycleIntent) error {
 	v, p := l.result, l.origin
 	if !l.guard.Matches(a.liveOpenPageGuard(l.owner, p)) || v.projection != resultProjectionToken(p) || v.beforeToken != resultSelectionToken(p) {
 		return fmt.Errorf("结果选择已变化，请重新查询")
 	}
-	if p.kind == "blame" && v.row != p.blame.Row() {
+	if p.kind == pagekind.Blame && v.row != p.blame.Row() {
 		for _, e := range a.commands.executions {
 			if opensFromBlame(e, p) {
 				a.cancelLocationExecution(e, "superseded", "Blame selection changed")
 			}
 		}
 	}
-	if p.kind == "search" && (v.row != p.matchRow || v.row != p.searchReading.row) {
+	if p.kind == pagekind.Search && (v.row != p.matchRow || v.row != p.searchReading.row) {
 		p.fileJob.Stop()
 		p.fileJob.Err = ""
 	}
-	if v.before != v.after || p.kind == "blame" && v.reveal {
+	if v.before != v.after || p.kind == pagekind.Blame && v.reveal {
 		kind := "search.selection.applied"
-		if p.kind == "blame" {
+		if p.kind == pagekind.Blame {
 			kind = "blame.selection.applied"
 			if v.before == v.after {
 				kind = "reading.navigation.requested"
 			}
 		}
 		if !a.publishReadModel(a.commands.active, kind, cmdkernel.Target{Facts: cmdkernel.Facts{resultSelectionFact.Of(&v.before)}}, cmdkernel.Target{Facts: cmdkernel.Facts{resultSelectionFact.Of(&v.after)}}, func() {
-			if p.kind == "blame" {
+			if p.kind == pagekind.Blame {
 				p.blame.Select(v.row)
 				if v.reveal {
 					requestBlameReveal(p, v.row)
@@ -356,11 +357,11 @@ func (a *App) applyResultSelection(l *readLifecycleIntent) error {
 	}
 	v.rows = nil
 	if v.reveal {
-		if p.kind != "blame" {
+		if p.kind != pagekind.Blame {
 			requestSearchReveal(p, v.row)
 		}
 	}
-	if p.kind == "search" {
+	if p.kind == pagekind.Search {
 		a.searchContext(p)
 	}
 	return nil

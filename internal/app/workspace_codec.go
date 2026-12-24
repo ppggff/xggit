@@ -101,6 +101,18 @@ func snapshotSlice[A, B any](v []A, convert func(A) B) []B {
 	return out
 }
 
+// renameKeys also converts the keys between a named and a plain string.
+func renameKeys[Q, K ~string, A, B any](v map[K]A, convert func(A) B) map[Q]B {
+	if v == nil {
+		return nil
+	}
+	out := make(map[Q]B, len(v))
+	for key, value := range v {
+		out[Q(key)] = convert(value)
+	}
+	return out
+}
+
 func snapshotMap[K comparable, A, B any](v map[K]A, convert func(A) B) map[K]B {
 	if v == nil {
 		return nil

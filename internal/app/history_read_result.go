@@ -1,20 +1,20 @@
 package app
 
-import "xggit/internal/stdwidgets"
-
 import (
 	"context"
 	"fmt"
 	"maps"
 	"reflect"
 	"slices"
-
-	"github.com/egoist/mygo/ui"
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/gitread"
 	"xggit/internal/graph"
 	"xggit/internal/historyread"
+	"xggit/internal/pagekind"
+	"xggit/internal/stdwidgets"
+
+	"github.com/egoist/mygo/ui"
 )
 
 type historyReadPlan struct {
@@ -146,7 +146,7 @@ func (a *App) prepareHistoryRead(s *session, p *page, execution *cmdexec.Executi
 	saved := p.listTarget()
 	restoringQuery := saved != nil
 	recordQuery := execution != nil && execution.OperationKind != "refresh" && execution.OperationKind != "navigate-history" && execution.OperationKind != "undo" && execution.OperationKind != "redo"
-	recordPage := !more && !restoringQuery && !s.undo.busy && (p.kind == "revision" && (p.recordHistoryVisit || recordQuery) || p.kind == "file" && p.recordReadingVisit)
+	recordPage := !more && !restoringQuery && !s.undo.busy && (p.kind == pagekind.Revision && (p.recordHistoryVisit || recordQuery) || p.kind == pagekind.File && p.recordReadingVisit)
 	p.recordReadingVisit = false
 	p.recordHistoryVisit = false
 	retry := p.retryHistory
@@ -770,7 +770,7 @@ func (a *App) installHistoryReading(p *page, next historyInstallation, refresh b
 	}
 	sameTarget := chosen.OID == p.commit.OID && chosen.Shallow == p.commit.Shallow && slices.Equal(chosen.Parents, p.commit.Parents)
 	ready := detailMatchesSnapshot(p) && !p.detail.next.selected && !p.fileListPartial &&
-		(p.kind != "file" || !p.follow || slices.Equal(p.query.Tips, p.detail.shown.query.Tips))
+		(p.kind != pagekind.File || !p.follow || slices.Equal(p.query.Tips, p.detail.shown.query.Tips))
 	pair := refresh && chosen.OID == p.commit.OID && p.selected.Len() == 2 && p.explicitCommitComparison()
 	if (sameTarget || pair) && p.selected.Has(chosen.OID) && p.selected.Len() <= 2 && selectedInWindow == p.selected.Len() {
 		remapHistoryGraphCursor(p, next.cursor)

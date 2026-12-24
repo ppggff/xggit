@@ -3,6 +3,7 @@ package app
 import (
 	"slices"
 	"xggit/internal/gitread"
+	"xggit/internal/pagekind"
 )
 
 // A worktree owns exactly one first-slot page. The remaining visible pages
@@ -27,7 +28,7 @@ func (a *App) worktreeMain(s *session, r *gitread.Repo) *page {
 	if p := s.workPages[r.Path]; p != nil {
 		return p
 	}
-	p := newPage(r, "历史", "history")
+	p := newPage(r, "历史", pagekind.History)
 	a.initializePageReadingOptions(p, nil)
 	return p
 }

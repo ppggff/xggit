@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"slices"
 	"strings"
+	"xggit/internal/pagekind"
 	"xggit/internal/searchread"
 
 	"xggit/internal/gitread"
@@ -18,7 +19,7 @@ const pageTargetBudget = 16 << 10
 // This is target metadata, not a closed page snapshot or result payload.
 // Large queries/subsets keep their complete digest but omit the metadata.
 type navPageTarget struct {
-	Kind       string              `json:"kind"`
+	Kind       pagekind.Kind       `json:"kind"`
 	Side       int                 `json:"side,omitempty"`
 	Revision   string              `json:"revision,omitempty"`
 	Name       string              `json:"name,omitempty"`
@@ -103,92 +104,103 @@ func buildPageTarget(p *page) *navPageTarget {
 		return nil
 	}
 	t := &navPageTarget{Kind: p.kind}
-	switch p.kind {
-	case "history", "revision":
-		q := canonicalPageQuery(p.query)
-		t.Query = &q
-	case "tag":
-		t.Name, t.Revision = p.tagName, p.sourceRev
-		if p.tag != nil && p.tag.OID != "" {
-			t.Revision = p.tag.OID
-		}
-		if t.Name == "" || !fixedFileRevision(t.Revision) {
-			return nil
-		}
-	case "stash":
-		t.Revision = p.commit.OID
-		if t.Revision == "" {
-			if v := pendingPageTarget(p); v != nil {
-				t.Revision = v.Commit
-			}
-		}
-		if t.Revision == "" {
-			return nil
-		}
-	case "artifact":
-		t.Artifact = p.artifactKind
-		c := p.Comparison
-		t.Comparison = &c
-		if t.Artifact == "mail-patch" {
-			t.Revision = p.commit.OID
-			if t.Revision == "" {
-				if v := pendingPageTarget(p); v != nil {
-					t.Revision = v.Commit
-				}
-			}
-		}
-		if t.Artifact == "" {
-			return nil
-		}
-	case "compare":
-		return targetNavigation(p.navigationTarget())
-	case "working":
-		t.Scope = p.Scope
-	case "search":
-		t.Revision = p.sourceRev
-		if p.searchReading.index != nil {
-			t.Text, t.Regexp = p.searchReading.text, p.searchReading.regexp
-		} else if v := pendingPageTarget(p); v != nil && restoreCodeSearch(*v) {
-			copy := *v
-			normalizeLegacySearch(&copy)
-			t.Text, t.Regexp = copy.AppliedSearch, copy.AppliedSearchRegexp
-		} else if f := failedQuery(p); f != nil && f.Kind == "code" {
-			t.Text, t.Regexp = f.Query.Text, f.Query.Regexp
-		} else {
-			return nil
-		}
-		if t.Revision == "" {
-			return nil
-		}
-		t.Subset = slices.Clone(p.searchSubset)
-		slices.SortFunc(t.Subset, func(a, b searchread.Target) int {
-			if n := strings.Compare(a.Path, b.Path); n != 0 {
-				return n
-			}
-			return cmp.Compare(a.Line, b.Line)
-		})
-		t.Subset = slices.Compact(t.Subset)
-		if len(t.Subset) == 0 {
-			t.Subset = nil
-		}
-	default:
+	if describe := p.behavior().target; describe == nil || !describe(p, t) {
 		return nil
 	}
 	return t
 }
+
+func queryTarget(p *page, t *navPageTarget) bool {
+	q := canonicalPageQuery(p.query)
+	t.Query = &q
+	return true
+}
+func workingTarget(p *page, t *navPageTarget) bool {
+	t.Scope = p.Scope
+	return true
+}
+func comparisonTarget(p *page, t *navPageTarget) bool {
+	v := targetNavigation(p.navigationTarget())
+	if v == nil {
+		return false
+	}
+	*t = *v
+	return true
+}
+func stashTarget(p *page, t *navPageTarget) bool {
+	t.Revision = targetCommit(p)
+	return t.Revision != ""
+}
+
+// targetCommit is the commit a page shows, or will show once it is restored.
+func targetCommit(p *page) string {
+	if p.commit.OID == "" {
+		if v := pendingPageTarget(p); v != nil {
+			return v.Commit
+		}
+	}
+	return p.commit.OID
+}
+func artifactTarget(p *page, t *navPageTarget) bool {
+	c := p.Comparison
+	t.Artifact, t.Comparison = p.artifactKind, &c
+	if t.Artifact == "mail-patch" {
+		t.Revision = targetCommit(p)
+	}
+	return t.Artifact != ""
+}
+func tagTarget(p *page, t *navPageTarget) bool {
+	t.Name, t.Revision = p.tagName, p.sourceRev
+	if p.tag != nil && p.tag.OID != "" {
+		t.Revision = p.tag.OID
+	}
+	return t.Name != "" && fixedFileRevision(t.Revision)
+}
+func searchTarget(p *page, t *navPageTarget) bool {
+	t.Revision = p.sourceRev
+	if p.searchReading.index != nil {
+		t.Text, t.Regexp = p.searchReading.text, p.searchReading.regexp
+	} else if v := pendingPageTarget(p); v != nil && restoreCodeSearch(*v) {
+		copy := *v
+		normalizeLegacySearch(&copy)
+		t.Text, t.Regexp = copy.AppliedSearch, copy.AppliedSearchRegexp
+	} else if f := failedQuery(p); f != nil && f.Kind == "code" {
+		t.Text, t.Regexp = f.Query.Text, f.Query.Regexp
+	} else {
+		return false
+	}
+	if t.Revision == "" {
+		return false
+	}
+	t.Subset = slices.Clone(p.searchSubset)
+	slices.SortFunc(t.Subset, func(a, b searchread.Target) int {
+		if n := strings.Compare(a.Path, b.Path); n != 0 {
+			return n
+		}
+		return cmp.Compare(a.Line, b.Line)
+	})
+	t.Subset = slices.Compact(t.Subset)
+	if len(t.Subset) == 0 {
+		t.Subset = nil
+	}
+	return true
+}
+
+func fileLocator(p *page) (revision, path string) {
+	if len(p.query.Tips) == 1 {
+		return p.query.Tips[0], p.query.Path
+	}
+	return p.sourceRev, p.query.Path
+}
+func blameLocator(p *page) (revision, path string) { return p.sourceRev, p.currentPath }
+
 func pageIdentityFor(p *page) pageIdentity {
 	if p == nil {
 		return pageIdentity{}
 	}
-	switch p.kind {
-	case "file":
-		rev := p.sourceRev
-		if len(p.query.Tips) == 1 {
-			rev = p.query.Tips[0]
-		}
-		return pageIdentity{key: rev, path: p.query.Path}
-	case "blame":
-		return pageIdentity{key: p.sourceRev, path: p.currentPath}
+	if locate := p.behavior().locator; locate != nil {
+		revision, path := locate(p)
+		return pageIdentity{key: revision, path: path}
 	}
 	t := buildPageTarget(p)
 	if t == nil {
@@ -202,7 +214,7 @@ func validVisitTarget(v navVisit) string {
 		if v.PageTarget != nil {
 			return "最近页面目标无效"
 		}
-		if v.PageKind == "file" || v.PageKind == "blame" {
+		if v.PageKind.Traits().ByPath {
 			return ""
 		}
 		return "旧记录缺少完整页面目标，请重新访问页面"
@@ -210,7 +222,7 @@ func validVisitTarget(v navVisit) string {
 	if v.TargetVersion != pageTargetVersion {
 		return "页面目标版本不受支持"
 	}
-	if v.PageKind == "file" || v.PageKind == "blame" {
+	if v.PageKind.Traits().ByPath {
 		return "最近页面目标无效"
 	}
 	if !strings.HasPrefix(v.Target, "page:v1:") || len(v.Target) != len("page:v1:")+64 {
@@ -230,7 +242,7 @@ func validVisitTarget(v navVisit) string {
 
 func recentPageIndex(s *session, visits []navVisit) map[readingKey]*page {
 	out := map[readingKey]*page{}
-	kinds := map[string]bool{}
+	kinds := map[pagekind.Kind]bool{}
 	for _, v := range visits {
 		if v.Kind == "page" && v.Common == s.repo.Identity() && v.Worktree == s.repo.Path {
 			kinds[v.PageKind] = true
@@ -280,7 +292,7 @@ func (a *App) recentPageStatus(s *session, v navVisit, index map[readingKey]*pag
 	if p := index[v.readingKey()]; p != nil {
 		return p, ""
 	}
-	if v.PageKind == "file" || v.PageKind == "blame" {
+	if v.PageKind.Traits().ByPath {
 		return nil, ""
 	}
 	return nil, recentTypedRebuildReason(v)

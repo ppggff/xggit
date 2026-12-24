@@ -4,18 +4,12 @@ import (
 	"fmt"
 	"xggit/internal/cmdexec"
 	"xggit/internal/gitread"
+	"xggit/internal/pagekind"
 	"xggit/internal/repopath"
 )
 
 func readingPage(p *page) bool {
-	return p != nil && readingPageKind(p.kind)
-}
-func readingPageKind(kind string) bool {
-	switch kind {
-	case "history", "file", "revision", "working", "compare", "stash":
-		return true
-	}
-	return false
+	return p != nil && p.kind.Traits().Reading
 }
 func readingPageDisabled(p *page, id string) string {
 	if !readingPage(p) || p.restoreUnfinished() {
@@ -26,7 +20,7 @@ func readingPageDisabled(p *page, id string) string {
 	}
 	switch id {
 	case "detail.mode":
-		if p.kind == "working" {
+		if p.kind == pagekind.Working {
 			return "工作区使用暂存范围切换"
 		}
 	case "file.side":

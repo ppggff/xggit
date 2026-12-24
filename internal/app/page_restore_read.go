@@ -7,6 +7,7 @@ import (
 	"xggit/internal/cmdkernel"
 	"xggit/internal/gitread"
 	"xggit/internal/historyread"
+	"xggit/internal/pagekind"
 )
 
 // This is a runtime read of a saved page, not a saved command or a generic
@@ -117,13 +118,13 @@ func (a *App) beginPageRestore(e *cmdexec.Execution, parent *cmdexec.Task, s *se
 	if !p.inputsRestored {
 		applyPageInputs(p, saved)
 	}
-	if saved.Kind == "commit" && saved.Commit != "" {
-		saved.Kind = "revision"
+	if saved.Kind == pagekind.Commit && saved.Commit != "" {
+		saved.Kind = pagekind.Revision
 		saved.Query = gitread.Query{Tips: []string{saved.Commit}, Limit: 200}
 		saved.Notice = "此页显示目标提交及其祖先；原历史筛选条件已保留。"
 		p.kind = saved.Kind
 	}
-	request := historyread.RestoreRequest{Location: saved.Path, Common: s.repo.Identity(), Kind: saved.Kind, Commit: saved.Commit, Revision: saved.SourceRev, Path: saved.CurrentPath}
+	request := historyread.RestoreRequest{Location: saved.Path, Common: s.repo.Identity(), Kind: string(saved.Kind), Commit: saved.Commit, Revision: saved.SourceRev, Path: saved.CurrentPath}
 	if _, live := saved.target().HeadScopedTarget(); live {
 		request.Commit = "" // The previously displayed HEAD need not still exist.
 	}
@@ -252,41 +253,44 @@ func (a *App) continueRestoredPageRead(plan *pageRestoreRead) {
 		return
 	}
 	defer func() { plan.installedRepo = nil }()
-	p, v := plan.page, plan.snapshot
-	switch v.Kind {
-	case "todo":
-		// Repository identity is validated; collaboration data is already local.
+	behaviorOf(plan.snapshot.Kind).restore(a, plan)
+}
+
+func (a *App) restoreHistoryPage(plan *pageRestoreRead) { a.readRestoredHistory(plan) }
+func (a *App) restoreTagPage(plan *pageRestoreRead)     { a.readRestoredTag(plan) }
+
+// A Todo page shows only local records, so there is nothing to read.
+func (*App) restoreTodoPage(*pageRestoreRead) {}
+
+func (a *App) restoreArtifactPage(plan *pageRestoreRead) {
+	a.prepareArtifactName(plan.page)
+	if plan.execution == nil {
+		a.readSnapshotFileBody(plan, "artifact", gitread.File{})
+	} else {
+		a.loadArtifact(plan.page)
+	}
+}
+func (a *App) restoreSearchPage(plan *pageRestoreRead) {
+	p := plan.page
+	if !restoreCodeSearch(*plan.snapshot) {
+		p.matches = nil
+		p.matchRow = -1
+		p.matchSelected.Clear()
 		return
-	case "history", "file", "revision":
-		a.readRestoredHistory(plan)
-	case "tag":
-		a.readRestoredTag(plan)
-	case "artifact":
-		a.prepareArtifactName(p)
-		if plan.execution == nil {
-			a.readSnapshotFileBody(plan, "artifact", gitread.File{})
-		} else {
-			a.loadArtifact(p)
-		}
-	case "search":
-		if !restoreCodeSearch(*v) {
-			p.matches = nil
-			p.matchRow = -1
-			p.matchSelected.Clear()
-			return
-		}
-		a.readRestoredSearch(plan)
-	default:
-		if v.Kind == "compare" && p.ReadingTarget.StandaloneWorktreeFile(v.CurrentPath) {
-			p.files = []gitread.File{{Path: v.CurrentPath}}
-			p.buildTree()
-			if plan.execution == nil {
-				a.readSnapshotFileBody(plan, "file", p.files[0])
-			} else {
-				a.loadFile(p, p.files[0])
-			}
-		} else {
-			a.readRestoredDetail(plan)
-		}
+	}
+	a.readRestoredSearch(plan)
+}
+func (a *App) restoreDetailPage(plan *pageRestoreRead) {
+	p, v := plan.page, plan.snapshot
+	if v.Kind != pagekind.Compare || !p.ReadingTarget.StandaloneWorktreeFile(v.CurrentPath) {
+		a.readRestoredDetail(plan)
+		return
+	}
+	p.files = []gitread.File{{Path: v.CurrentPath}}
+	p.buildTree()
+	if plan.execution == nil {
+		a.readSnapshotFileBody(plan, "file", p.files[0])
+	} else {
+		a.loadFile(p, p.files[0])
 	}
 }

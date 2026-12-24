@@ -12,6 +12,7 @@ import (
 	"xggit/internal/cmdkernel"
 	"xggit/internal/gitread"
 	"xggit/internal/historyread"
+	"xggit/internal/pagekind"
 	"xggit/internal/repocatalog"
 	"xggit/internal/workspacenav"
 )
@@ -185,7 +186,7 @@ func TestRepositorySnapshotReadSamePathDoesNotTurnCurrentSpecialPageIntoHistory(
 		t.Run(kind, func(t *testing.T) {
 			a, p, _ := readingFixture(t)
 			s := a.current()
-			q := newPage(p.repo, kind, kind)
+			q := newPage(p.repo, kind, pagekind.Kind(kind))
 			q.draft = q.draft.WithText("special page raw input")
 			q.currentPath, q.sourceRev = p.currentPath, p.commit.OID
 			s.pages.Append(q)
@@ -195,7 +196,7 @@ func TestRepositorySnapshotReadSamePathDoesNotTurnCurrentSpecialPageIntoHistory(
 			for a.openJob.Busy || s.moduleJob.Busy {
 				fileSelectionApply(t, queue)
 			}
-			if s.current() != q || q.kind != kind || q.draft.Text() != "special page raw input" || q.commits != nil || q.primaryJob.Seq != 0 || q.primaryJob.Busy {
+			if s.current() != q || string(q.kind) != kind || q.draft.Text() != "special page raw input" || q.commits != nil || q.primaryJob.Seq != 0 || q.primaryJob.Busy {
 				t.Fatal("startup duplicate started history in special page")
 			}
 		})

@@ -1,23 +1,30 @@
 // Explicit workspace v2 conversions keep runtime/SDK fields out of the wire schema.
 package app
 
-import "xggit/internal/cmdkernel"
+import (
+	"slices"
+	"xggit/internal/cmdkernel"
+	"xggit/internal/pagekind"
+	"xggit/internal/stdreader"
+	"xggit/internal/stdwidgets"
+	"xggit/internal/workspacesnapshot"
 
-import "xggit/internal/stdreader"
+	ui "github.com/egoist/mygo/ui"
 
-import "slices"
+	editor "github.com/egoist/mygo/ui/editor"
 
-import "xggit/internal/stdwidgets"
+	catalogstate "xggit/internal/catalogstate"
 
-import "xggit/internal/workspacesnapshot"
-import ui "github.com/egoist/mygo/ui"
-import editor "github.com/egoist/mygo/ui/editor"
-import catalogstate "xggit/internal/catalogstate"
-import diagnostic "xggit/internal/diagnostic"
-import gitread "xggit/internal/gitread"
-import searchread "xggit/internal/searchread"
-import themeedit "xggit/internal/themeedit"
-import viewstate "xggit/internal/viewstate"
+	diagnostic "xggit/internal/diagnostic"
+
+	gitread "xggit/internal/gitread"
+
+	searchread "xggit/internal/searchread"
+
+	themeedit "xggit/internal/themeedit"
+
+	viewstate "xggit/internal/viewstate"
+)
 
 func encodeState(v workspaceState) workspacesnapshot.State {
 	return encodeStateWithSessions(v, encodeAppSavedSession)
@@ -25,7 +32,7 @@ func encodeState(v workspaceState) workspacesnapshot.State {
 
 func encodeStateWithSessions(v workspaceState, session func(savedSession) workspacesnapshot.AppSavedSession) workspacesnapshot.State {
 	var out workspacesnapshot.State
-	out.TabLayouts = snapshotMap(v.TabLayouts, func(v tabLayout) workspacesnapshot.AppTabLayout {
+	out.TabLayouts = renameKeys[string](v.TabLayouts, func(v tabLayout) workspacesnapshot.AppTabLayout {
 		return workspacesnapshot.AppTabLayout{Primary: encodeUiTableLayout(v.Primary), Files: encodeUiTableLayout(v.Files), DiffSplit: v.DiffSplit, PaneSplit: v.PaneSplit, CommitInfoHeight: v.CommitInfoHeight}
 	})
 	out.Notifications = snapshotSlice(v.Notifications, func(v0 notificationRecord) workspacesnapshot.AppNotificationRecord {
@@ -43,7 +50,7 @@ func encodeStateWithSessions(v workspaceState, session func(savedSession) worksp
 }
 func decodeState(v workspacesnapshot.State) workspaceState {
 	var out workspaceState
-	out.TabLayouts = snapshotMap(v.TabLayouts, func(v workspacesnapshot.AppTabLayout) tabLayout {
+	out.TabLayouts = renameKeys[pagekind.Kind](v.TabLayouts, func(v workspacesnapshot.AppTabLayout) tabLayout {
 		return tabLayout{Primary: decodeUiTableLayout(v.Primary), Files: decodeUiTableLayout(v.Files), DiffSplit: v.DiffSplit, PaneSplit: v.PaneSplit, CommitInfoHeight: v.CommitInfoHeight}
 	})
 	out.Notifications = snapshotSlice(v.Notifications, func(v0 workspacesnapshot.AppNotificationRecord) notificationRecord {
@@ -380,7 +387,7 @@ func encodeAppSavedPage(v savedPage) workspacesnapshot.AppSavedPage {
 	out.TopCommit = v.TopCommit
 	out.Path = v.Path
 	out.Title = v.Title
-	out.Kind = v.Kind
+	out.Kind = string(v.Kind)
 	out.Query = encodeGitreadQuery(v.Query)
 	out.Commit = v.Commit
 	out.Comparison = encodeGitreadComparison(v.Comparison)
@@ -444,7 +451,7 @@ func decodeAppSavedPage(v workspacesnapshot.AppSavedPage) savedPage {
 	out.TopCommit = v.TopCommit
 	out.Path = v.Path
 	out.Title = v.Title
-	out.Kind = v.Kind
+	out.Kind = pagekind.Kind(v.Kind)
 	out.Query = decodeGitreadQuery(v.Query)
 	out.Commit = v.Commit
 	out.Comparison = decodeGitreadComparison(v.Comparison)

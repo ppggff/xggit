@@ -7,6 +7,7 @@ import (
 	"xggit/internal/cmdexec"
 	"xggit/internal/gitread"
 	"xggit/internal/historyread"
+	"xggit/internal/pagekind"
 )
 
 // Called inside the original refresh or location commit. The page owns its
@@ -23,10 +24,8 @@ func (s *session) installPageMetadata(p *page, fresh historyread.Repository) {
 }
 
 func (a *App) refreshPage(e *cmdexec.Execution, s *session, p *page) {
-	if p.kind == "todo" {
-		p.collaborationIndexEpoch++
-		p.collaborationIndex = collaborationIndex{}
-		a.maintainCollaborationIndex(s, p)
+	if p.kind == pagekind.Todo {
+		p.behavior().refresh(a, s, p)
 		return
 	}
 
@@ -76,34 +75,38 @@ func (a *App) refreshPage(e *cmdexec.Execution, s *session, p *page) {
 			if s.repo.Path == fresh.Path {
 				a.loadModules(s)
 			}
-			switch p.kind {
-			case "history", "file", "revision":
-				prepareHistoryRefresh(p)
-				a.history(s, p, false)
-			case "tag":
-				a.loadTag(p)
-			case "blame":
-				a.loadBlame(p)
-			case "artifact":
-				a.loadArtifact(p)
-			case "search":
-				a.search(p, false)
-			default:
-				if refreshesSingleFile(p) {
-					file := p.file
-					if file.Path == "" {
-						file.Path = p.currentPath // A restore ended before the file was read.
-					}
-					a.loadFile(p, file)
-				} else {
-					if p.currentPath != "" {
-						p.reopenFile(p.currentPath)
-					}
-					a.readCommandDetail(a.commands.active, p)
-				}
-			}
+			p.behavior().refresh(a, s, p)
 		}, nil
 	})
+}
+
+func (a *App) refreshHistoryPage(s *session, p *page) {
+	prepareHistoryRefresh(p)
+	a.history(s, p, false)
+}
+func (a *App) refreshTagPage(_ *session, p *page)      { a.loadTag(p) }
+func (a *App) refreshBlamePage(_ *session, p *page)    { a.loadBlame(p) }
+func (a *App) refreshArtifactPage(_ *session, p *page) { a.loadArtifact(p) }
+func (a *App) refreshSearchPage(_ *session, p *page)   { a.search(p, false) }
+func (a *App) refreshDetailPage(_ *session, p *page) {
+	if refreshesSingleFile(p) {
+		file := p.file
+		if file.Path == "" {
+			file.Path = p.currentPath // A restore ended before the file was read.
+		}
+		a.loadFile(p, file)
+		return
+	}
+	if p.currentPath != "" {
+		p.reopenFile(p.currentPath)
+	}
+	a.readCommandDetail(a.commands.active, p)
+}
+
+func (a *App) refreshTodoPage(s *session, p *page) {
+	p.collaborationIndexEpoch++
+	p.collaborationIndex = collaborationIndex{}
+	a.maintainCollaborationIndex(s, p)
 }
 
 // Return true only when the caller needs to start a new page's initial read.
@@ -122,25 +125,25 @@ func (a *App) addReadingPage(s *session, candidate *page) bool {
 	return a.addPage(s, candidate)
 }
 
-func (a *App) filePage(s *session, source *page, rev, path, kind string) {
+func (a *App) filePage(s *session, source *page, rev, path string, kind pagekind.Kind) {
 
 	if len(rev) < 40 {
 		return
 	}
 	r := source.repo
-	p := newPage(r, kind+" · "+filepath.Base(path), kind)
+	p := newPage(r, string(kind)+" · "+filepath.Base(path), kind)
 	p.query.Tips = []string{rev}
 	p.sourceRev = rev
 	p.currentPath = path
-	if kind == "file" {
+	if kind == pagekind.File {
 		p.query.Path = path
 	}
 	p.recordReadingVisit = true
 	if !a.addReadingPage(s, p) {
 		return
 	}
-	a.recent(s, Bookmark{Kind: kind, Target: rev, Path: path, Label: kind + " · " + path})
-	if kind == "file" {
+	a.recent(s, Bookmark{Kind: string(kind), Target: rev, Path: path, Label: string(kind) + " · " + path})
+	if kind == pagekind.File {
 		a.history(s, p, false)
 	} else {
 		a.loadBlame(p)
@@ -158,14 +161,14 @@ func codeSearchRevision(s *session, source *page) string {
 			rev = s.repo.Head
 		}
 	}
-	if source.kind == "working" {
+	if source.kind == pagekind.Working {
 		rev = "WORKTREE"
 	}
 	return rev
 }
 func (a *App) codeSearch(s *session, source *page) {
 	rev := codeSearchRevision(s, source)
-	p := newPage(source.repo, "搜索 · "+source.draft.Text(), "search")
+	p := newPage(source.repo, "搜索 · "+source.draft.Text(), pagekind.Search)
 	p.draft = p.draft.WithText(source.draft.Text()).WithRegexp(source.draft.Regexp())
 	p.sourceRev = rev
 	if !a.addPage(s, p) {
@@ -183,7 +186,7 @@ func (a *App) stashPage(s *session, source *page, target string) {
 			return nil, err
 		}
 		return func() {
-			p := newPage(r, "Stash · "+a.short(commit.OID), "stash")
+			p := newPage(r, "Stash · "+a.short(commit.OID), pagekind.Stash)
 			p.commit = commit
 			p.stashParts = parts
 			p.Comparison = parts[0]
@@ -276,7 +279,7 @@ func (a *App) retireRepository(target *session) {
 }
 
 func refreshesSingleFile(p *page) bool {
-	return p.module != nil || p.kind == "compare" && p.ReadingTarget.StandaloneWorktreeFile(p.currentPath)
+	return p.module != nil || p.kind == pagekind.Compare && p.ReadingTarget.StandaloneWorktreeFile(p.currentPath)
 }
 
 // Capture reading intent now. The read plan resolves saved names once.

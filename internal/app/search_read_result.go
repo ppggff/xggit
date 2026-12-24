@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"xggit/internal/cmdexec"
 	"xggit/internal/gitread"
+	"xggit/internal/pagekind"
 	"xggit/internal/searchread"
 	"xggit/internal/searchview"
 )
@@ -65,7 +66,7 @@ func (a *App) searchText(p *page, text string, regexp, record bool) {
 }
 func (a *App) prepareSearchRead(p *page, e *cmdexec.Execution) (*searchReadPlan, error) {
 	s := a.sessionForPage(p)
-	if s == nil || p.repo == nil || p.kind != "search" {
+	if s == nil || p.repo == nil || p.kind != pagekind.Search {
 		return nil, fmt.Errorf("Search读取缺少原页面")
 	}
 	p.captureSearchComponentPose()
@@ -113,7 +114,7 @@ func (a *App) beginSearchRead(plan *searchReadPlan, parent *cmdexec.Task) {
 }
 func (a *App) searchReadCurrent(plan *searchReadPlan) bool {
 	p := plan.page
-	return plan.current(a) && p.primary.owns(plan.generation) && sameReadRepository(p.repo, plan.repo) && p.kind == "search" && p.sourceRev == plan.query.Revision
+	return plan.current(a) && p.primary.owns(plan.generation) && sameReadRepository(p.repo, plan.repo) && p.kind == pagekind.Search && p.sourceRev == plan.query.Revision
 }
 func installSearchResult(plan *searchReadPlan, result searchReadResult) {
 	p := plan.page

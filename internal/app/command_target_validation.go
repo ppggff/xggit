@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"strings"
 	"xggit/internal/cmdexec"
+	"xggit/internal/pagekind"
 )
 
 func (a *App) validateRepositoryOpen(id string, args cmdexec.Args) error {
@@ -51,13 +52,13 @@ func (a *App) validateHistorySearchTarget(args cmdexec.Args) error {
 	if args.Query != nil {
 		text = *args.Query
 	}
-	if p.kind == "search" && kind != "版本代码" {
+	if p.kind == pagekind.Search && kind != "版本代码" {
 		return fmt.Errorf("当前页面不支持历史筛选")
 	}
 	if kind == "提交 ID / 引用" && strings.TrimSpace(text) == "" {
 		return fmt.Errorf("请输入提交 ID、分支或 tag")
 	}
-	if kind == "版本代码" && text == "" && p.kind != "search" {
+	if kind == "版本代码" && text == "" && p.kind != pagekind.Search {
 		return fmt.Errorf("请输入要查找的代码文本")
 	}
 	return nil

@@ -5,11 +5,13 @@ import (
 	"slices"
 	"sort"
 	"strings"
+	"xggit/internal/pagekind"
 	"xggit/internal/viewui"
 
-	"github.com/egoist/mygo/ui"
 	"xggit/internal/cmdexec"
 	"xggit/internal/gitread"
+
+	"github.com/egoist/mygo/ui"
 )
 
 func (a *App) view(c *ui.Context) {
@@ -178,32 +180,17 @@ func historyScope(s *session, locale ...string) (string, string) {
 	t := localeText(locale)
 	p := s.current()
 	if p != nil && !p.dynamicReferences() {
-		label := t("固定目标")
+		label := t(p.kind.Traits().Fixed)
 		switch {
 		case len(p.query.Exact) > 0:
 			label = fmt.Sprintf(t("精确提交集 · %d"), len(p.query.Exact))
-		case p.kind == "todo":
-			label = t("Todo · 不按历史范围筛选")
-		case p.kind == "working":
+		case p.kind == pagekind.Working:
 			label = t("未提交") + " · " + t(worktreeCommentScopeLabel(p.Scope))
-		case p.kind == "search":
-			label = t("代码搜索结果")
-		case p.kind == "blame":
-			label = "Blame"
-		case p.kind == "tag":
-			label = t("标签对象")
-			if p.rawGitObject() {
-				label = t(p.objectLabel())
-			}
-		case p.kind == "compare":
-			label = t("固定比较")
-		case p.kind == "artifact":
-			label = t("固定产物")
-		default:
-			label = t("固定起点")
+		case p.rawGitObject():
+			label = t(p.objectLabel())
 		}
 		target := p.sourceRev
-		if (p.kind == "file" || target == "") && len(p.query.Tips) == 1 {
+		if (p.kind == pagekind.File || target == "") && len(p.query.Tips) == 1 {
 			target = p.query.Tips[0]
 		}
 		if target == "" {

@@ -9,6 +9,7 @@ import (
 	"slices"
 	"sort"
 	"time"
+	"xggit/internal/pagekind"
 	"xggit/internal/titlebar"
 
 	"xggit/internal/buildinfo"
@@ -611,16 +612,16 @@ func (a *App) observeState(mode uiObservationMode) uiStateObservation {
 				readerPage = nil
 			}
 			reading := readingValue(p)
-			page := UIPageState{Collaboration: p.collaborationValue(), RefreshPending: p.refreshPending, ExternalDirty: p.externalDirty, RelatedOrigin: p.relatedOrigin, RequestedQuery: cloneQueryFailure(p.requestedQuery), EffectiveOptions: a.effectiveReadingOptions(p), Sidebar: a.pageSidebarState(s, p, sidebarRefs), ReferenceScope: pageReferenceScopeState(p), PreviewResourceRead: p.previewResources.ID(), PreviewResourceError: p.previewResourceError, PrimaryReady: primaryPageReady(p), Graph: historyGraphState(p), HistoryColumns: a.historyColumnsState(p), FilesColumns: a.filesColumnsState(p), HistoryWindow: historyWindow(p), HistorySearch: historySearchState(s, p), InfoOpen: p.infoOpen, OnlyFile: p.onlyFile, Follow: p.follow, ImageZoom: p.zoom, ImageFit: p.imageFit, Markdown: markdownUIState(p), Reading: &reading, AvailableFileSides: availableFileSides(p), PendingDetailMode: pendingMode, AppliedCodeQuery: appliedCodeQueryState(p), FailedQuery: queryFailureState(p), Content: content, SearchColumns: a.searchColumnsState(p), BlameColumns: a.blameColumnsState(p), BlameNavigation: blameNavigationState(p), ResultNavigation: resultNavigationState(p), AvailableFileViews: availableReadingViews(p), Diff: a.diffUIState(p), ExpandedDirectories: directories, DetailFocused: p.detailFocus, DetailMode: detailMode, ContentMessage: p.message, ID: p.id, Kind: p.kind, Title: p.title, Worktree: p.repo.Path, Active: p == s.current(), Commit: p.commit.OID, Comparison: p.Comparison, File: p.currentPath, FileMode: fileMode, Scope: p.Scope, WorkingCounts: maps.Clone(p.visibleWorkingCounts()), Draft: captureInputs(p), HistoryState: loadState(p.primaryJob, p.commits != nil || p.blame.Lines() != nil || p.matches != nil || p.kind == "search" && p.searchReading.index != nil || tagPayloadReady(p), pending), DetailState: loadState(p.detailJob, p.files != nil, pending), FileState: loadState(p.fileJob, p.hasSource() || p.hasDiff() || p.hasImage() || p.md != nil || p.raw != nil, pending), TreeState: loadState(p.treeJob, p.directory != nil || p.files != nil, pending), LoadedCommits: len(p.commits), More: p.more, LoadedFiles: len(p.files), DetailsVisible: !p.detailsHidden, DetailsAvailable: s.unavailable == nil && detailsPanelAvailable(p), FilesVisible: !p.filesHidden, TreeCollapsed: p.treeCollapsed}
+			page := UIPageState{Collaboration: p.collaborationValue(), RefreshPending: p.refreshPending, ExternalDirty: p.externalDirty, RelatedOrigin: p.relatedOrigin, RequestedQuery: cloneQueryFailure(p.requestedQuery), EffectiveOptions: a.effectiveReadingOptions(p), Sidebar: a.pageSidebarState(s, p, sidebarRefs), ReferenceScope: pageReferenceScopeState(p), PreviewResourceRead: p.previewResources.ID(), PreviewResourceError: p.previewResourceError, PrimaryReady: primaryPageReady(p), Graph: historyGraphState(p), HistoryColumns: a.historyColumnsState(p), FilesColumns: a.filesColumnsState(p), HistoryWindow: historyWindow(p), HistorySearch: historySearchState(s, p), InfoOpen: p.infoOpen, OnlyFile: p.onlyFile, Follow: p.follow, ImageZoom: p.zoom, ImageFit: p.imageFit, Markdown: markdownUIState(p), Reading: &reading, AvailableFileSides: availableFileSides(p), PendingDetailMode: pendingMode, AppliedCodeQuery: appliedCodeQueryState(p), FailedQuery: queryFailureState(p), Content: content, SearchColumns: a.searchColumnsState(p), BlameColumns: a.blameColumnsState(p), BlameNavigation: blameNavigationState(p), ResultNavigation: resultNavigationState(p), AvailableFileViews: availableReadingViews(p), Diff: a.diffUIState(p), ExpandedDirectories: directories, DetailFocused: p.detailFocus, DetailMode: detailMode, ContentMessage: p.message, ID: p.id, Kind: string(p.kind), Title: p.title, Worktree: p.repo.Path, Active: p == s.current(), Commit: p.commit.OID, Comparison: p.Comparison, File: p.currentPath, FileMode: fileMode, Scope: p.Scope, WorkingCounts: maps.Clone(p.visibleWorkingCounts()), Draft: captureInputs(p), HistoryState: loadState(p.primaryJob, p.commits != nil || p.blame.Lines() != nil || p.matches != nil || p.kind == pagekind.Search && p.searchReading.index != nil || tagPayloadReady(p), pending), DetailState: loadState(p.detailJob, p.files != nil, pending), FileState: loadState(p.fileJob, p.hasSource() || p.hasDiff() || p.hasImage() || p.md != nil || p.raw != nil, pending), TreeState: loadState(p.treeJob, p.directory != nil || p.files != nil, pending), LoadedCommits: len(p.commits), More: p.more, LoadedFiles: len(p.files), DetailsVisible: !p.detailsHidden, DetailsAvailable: s.unavailable == nil && detailsPanelAvailable(p), FilesVisible: !p.filesHidden, TreeCollapsed: p.treeCollapsed}
 			if p.largeFile && !p.fileJob.Busy && p.fileJob.Err == "" {
 				page.FileState = "deferred"
 			}
 			page.FileRequest = a.fileRequestState(s, p)
 			page.FilesView = a.filesViewState(p)
-			if p.kind == "file" && len(p.query.Tips) == 1 {
+			if p.kind == pagekind.File && len(p.query.Tips) == 1 {
 				page.FileHistoryStart = p.query.Tips[0]
 			}
-			if p.kind == "blame" {
+			if p.kind == pagekind.Blame {
 				page.BlameRevision = p.sourceRev
 			}
 			page.ComparisonOptions = comparisonOptions(p)
@@ -652,10 +653,10 @@ func (a *App) observeState(mode uiObservationMode) uiStateObservation {
 				pageOwners = append(pageOwners, s)
 			}
 			page.WorkingComments = a.workingCommentsUIState(s, p, false)
-			if p.kind == "search" {
+			if p.kind == pagekind.Search {
 				page.SearchSplitPercent = a.layoutSize("search-results", p)
 			}
-			if p.kind == "todo" {
+			if p.kind == pagekind.Todo {
 				page.Collaboration.Split = a.tabLayouts[p.kind].PaneSplit
 			}
 			if readingPage(p) {
@@ -722,7 +723,7 @@ func (a *App) observeState(mode uiObservationMode) uiStateObservation {
 				p := pages[index]
 				index++
 				v.Repositories[ri].Pages[pi].CopyTargets = a.copyTargets(p)
-				if p.kind == "working" {
+				if p.kind == pagekind.Working {
 					v.Repositories[ri].Pages[pi].WorkingComments = a.workingCommentsUIState(pageOwners[index-1], p, true)
 				}
 				if mode == observePublicState {

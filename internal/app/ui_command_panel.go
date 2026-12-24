@@ -1,7 +1,5 @@
 package app
 
-import "xggit/internal/stdreader"
-
 import (
 	"bytes"
 	"crypto/sha256"
@@ -13,12 +11,13 @@ import (
 	"strconv"
 	"strings"
 	"time"
-
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/commandview"
 	"xggit/internal/feature"
 	"xggit/internal/gitread"
+	"xggit/internal/pagekind"
+	"xggit/internal/stdreader"
 )
 
 type uiCommandPanel struct {
@@ -137,7 +136,7 @@ func (a *App) commandFormDefaults(id string) map[string]string {
 	case "history.condition.remove":
 		p.values["target"] = "all"
 	case "history.search":
-		if s := a.current(); s != nil && s.current() != nil && s.current().kind == "search" {
+		if s := a.current(); s != nil && s.current() != nil && s.current().kind == pagekind.Search {
 			p.values["kind"] = "code"
 		}
 	case "identity.search":
@@ -230,7 +229,7 @@ func (a *App) commandFormDefaults(id string) map[string]string {
 		if line, ok := page.blame.Selected(); ok && strings.HasPrefix(id, "blame.") {
 			p.values["line"] = strconv.Itoa(line.Line)
 		}
-		if strings.HasPrefix(id, "search.") && page.kind == "search" && page.matchRow >= 0 && page.matchRow < len(page.matches) {
+		if strings.HasPrefix(id, "search.") && page.kind == pagekind.Search && page.matchRow >= 0 && page.matchRow < len(page.matches) {
 			p.values["path"] = page.matches[page.matchRow].Path
 			p.values["line"] = strconv.Itoa(page.matches[page.matchRow].Line)
 		}
@@ -281,7 +280,7 @@ func (a *App) commandFormDefaults(id string) map[string]string {
 	}
 	if id == "search.select" {
 		p.values["mode"] = "replace"
-		if a.current() != nil && a.current().current() != nil && a.current().current().kind == "search" {
+		if a.current() != nil && a.current().current() != nil && a.current().current().kind == pagekind.Search {
 			page := a.current().current()
 			p.values["projectionToken"], p.values["selectionToken"] = resultProjectionToken(page), resultSelectionToken(page)
 			if page.matchRow >= 0 && page.matchRow < len(page.matches) {

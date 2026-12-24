@@ -2,15 +2,17 @@ package app
 
 import (
 	"fmt"
-	"github.com/egoist/mygo/ui"
 	"sort"
 	"strings"
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/collaboration"
 	"xggit/internal/filebodyview"
+	"xggit/internal/pagekind"
 	"xggit/internal/workingcommentread"
 	"xggit/internal/workspacenav"
+
+	"github.com/egoist/mygo/ui"
 )
 
 // All writable owners and formal reader arguments remain in Core. The native
@@ -60,7 +62,7 @@ func (a *App) projectFileBodyText(c *ui.Context, owner *session, p *page) (fileB
 	frame.scene = a.fileBodyScene(owner, p)
 	frame.document = a.fileBodyDocumentIdentity(p)
 	frame.token = a.fileBodyFrameToken(owner, p)
-	values := filebodyview.Values{Scene: frame.scene, Token: frame.token, DocumentID: frame.document, ReadingVersion: p.bodyReadingVersion, TextAvailable: p.hasSource(), Disabled: p.loadingSnapshot || !(contentAvailable(p) || p.kind == "artifact" && p.hasSource() && !p.fileJob.Busy)}
+	values := filebodyview.Values{Scene: frame.scene, Token: frame.token, DocumentID: frame.document, ReadingVersion: p.bodyReadingVersion, TextAvailable: p.hasSource(), Disabled: p.loadingSnapshot || !(contentAvailable(p) || p.kind == pagekind.Artifact && p.hasSource() && !p.fileJob.Busy)}
 	if p.bodyDelivery.Version == p.bodyReadingVersion {
 		values.Delivery = p.bodyDelivery
 	}
@@ -70,7 +72,7 @@ func (a *App) projectFileBodyText(c *ui.Context, owner *session, p *page) (fileB
 		values.Kind = "preview"
 		targets = nil
 	}
-	if p.preview == 0 && p.kind != "artifact" {
+	if p.preview == 0 && p.kind != pagekind.Artifact {
 		values.Kind = "diff"
 		targets = []string{"new"}
 		if a.effectiveReadingOptions(p).Layout == 0 {
@@ -144,7 +146,7 @@ func (a *App) projectFileBodyText(c *ui.Context, owner *session, p *page) (fileB
 		locations := map[string]workingcommentread.Location{}
 		published, _ := a.collaborationViewState(owner)
 		var workingRows map[string]workingcommentread.Location
-		if p.kind == "working" {
+		if p.kind == pagekind.Working {
 			workingRows = a.currentWorkingCommentRows(owner, p)
 		}
 		for _, th := range published.Threads {

@@ -18,6 +18,7 @@ import (
 	"xggit/internal/detailui"
 	"xggit/internal/detailview"
 	"xggit/internal/gitread"
+	"xggit/internal/pagekind"
 	"xggit/internal/pageui"
 	"xggit/internal/viewui"
 )
@@ -41,19 +42,8 @@ func detailsPanelAvailable(p *page) bool {
 	if p == nil || p.restoreUnfinished() {
 		return false
 	}
-	switch p.kind {
-	case "working", "stash":
-		return len(p.roots) > 0
-	case "search":
-		return len(p.matches) > 0
-	case "todo":
-		return p.collaboration.Editing == "" || p.detailsHidden
-	case "compare":
-		return p.comparisonInspection != nil || p.explicitCommitComparison()
-	case "history", "file", "revision":
-		return renderedDetailPage(p).commit.OID != ""
-	}
-	return false
+	details := p.behavior().details
+	return details != nil && details(p)
 }
 func (a *App) detailFrameToken(s *session, p *page) string {
 	d := renderedDetailPage(p)
@@ -73,7 +63,7 @@ func (a *App) parentShort(id string, parents []string) string {
 }
 
 func (p *page) visibleWorkingCounts() map[string]int {
-	if p.kind != "working" || p.loadingSnapshot || p.detailJob.Busy || p.detailJob.Err != "" || p.externalDirty || p.refreshPending {
+	if p.kind != pagekind.Working || p.loadingSnapshot || p.detailJob.Busy || p.detailJob.Err != "" || p.externalDirty || p.refreshPending {
 		return nil
 	}
 	return p.workingCounts
@@ -103,19 +93,19 @@ func (a *App) projectDetail(c *ui.Context, s *session, p *page, includeCommitInf
 		}
 		return detailview.Control{Key: key, Label: tr(c, label), Tooltip: tr(c, label), Icon: icon, IconColor: color, Disabled: disabled}
 	}
-	w := detailview.Workspace{Scene: f.scene, Token: f.token, HasHistory: hasHistory(p) || p.kind == "compare" && (p.comparisonInspection != nil || p.explicitCommitComparison()), DetailsHidden: p.detailsHidden, DetailFocus: p.detailFocus, History: a.prefs.History}
-	w.CompactHistory = p.kind == "compare" && p.comparisonCompact && !p.comparisonHistoryOpen && p.hasComparisonTable()
-	if p.kind == "todo" {
+	w := detailview.Workspace{Scene: f.scene, Token: f.token, HasHistory: hasHistory(p) || p.kind == pagekind.Compare && (p.comparisonInspection != nil || p.explicitCommitComparison()), DetailsHidden: p.detailsHidden, DetailFocus: p.detailFocus, History: a.prefs.History}
+	w.CompactHistory = p.kind == pagekind.Compare && p.comparisonCompact && !p.comparisonHistoryOpen && p.hasComparisonTable()
+	if p.kind == pagekind.Todo {
 		w.MarkLayers = a.cliTodoMarkLayers(s, p)
 	}
-	if p.notice != "" && !(p.kind == "revision" && p.notice == "此页显示目标提交及其祖先；原历史筛选条件已保留。") {
+	if p.notice != "" && !(p.kind == pagekind.Revision && p.notice == "此页显示目标提交及其祖先；原历史筛选条件已保留。") {
 		w.Notice = tr(c, p.notice)
 	}
 	if p.restoring() {
 		w.Restoring, w.RestorePath, w.RestoreError = true, tr(c, "恢复页面：")+p.restoreLocation(), jobErrorFor(c, &p.primaryJob)
 	}
 	disabled := detailTargetPending(p) || d.loadingSnapshot || p.restoreUnfinished()
-	v := detailview.Values{Scene: f.scene, Token: f.token, DocumentID: infoDocumentIdentity(d), ReadingVersion: d.infoReadingVersion, Reading: d.infoReadingValue(), HasHistory: w.HasHistory, Empty: hasHistory(d) && d.commit.OID == "", Disabled: disabled, Working: d.kind == "working", FilesHidden: p.filesHidden, InfoOpen: p.infoOpen, Files: a.prefs.Files, CommitInfoHeight: a.layoutSize("commit-info", p), Background: a.customThemeRegion(c.Theme(), "detail"), MenuBorder: paletteWidget(c, "action.border", a), MenuDecorated: widgetDecorated(c, "action.border", a), Comparison: comparisonLabel(a, d), ComparisonTooltip: comparisonIdentity(d), OID: d.commit.OID, Subject: d.commit.Subject(), Message: d.commit.Message, Author: d.commit.Author, AuthorEmail: d.commit.Identity().Email, Avatars: a.avatarProjection(c, p), AuthorTooltip: personTooltip(d.commit, c.Locale()), Date: time.Unix(d.commit.Time, 0).Format("2006-01-02"), DateTooltip: dateTooltip(d.commit, time.Now(), c.Locale()), Error: jobErrorFor(c, &p.detailJob)}
+	v := detailview.Values{Scene: f.scene, Token: f.token, DocumentID: infoDocumentIdentity(d), ReadingVersion: d.infoReadingVersion, Reading: d.infoReadingValue(), HasHistory: w.HasHistory, Empty: hasHistory(d) && d.commit.OID == "", Disabled: disabled, Working: d.kind == pagekind.Working, FilesHidden: p.filesHidden, InfoOpen: p.infoOpen, Files: a.prefs.Files, CommitInfoHeight: a.layoutSize("commit-info", p), Background: a.customThemeRegion(c.Theme(), "detail"), MenuBorder: paletteWidget(c, "action.border", a), MenuDecorated: widgetDecorated(c, "action.border", a), Comparison: comparisonLabel(a, d), ComparisonTooltip: comparisonIdentity(d), OID: d.commit.OID, Subject: d.commit.Subject(), Message: d.commit.Message, Author: d.commit.Author, AuthorEmail: d.commit.Identity().Email, Avatars: a.avatarProjection(c, p), AuthorTooltip: personTooltip(d.commit, c.Locale()), Date: time.Unix(d.commit.Time, 0).Format("2006-01-02"), DateTooltip: dateTooltip(d.commit, time.Now(), c.Locale()), Error: jobErrorFor(c, &p.detailJob)}
 	v.Font, v.FontSize = a.prefs.regionFont("detail", "", 0)
 	if detailTargetPending(p) && d == p && !p.detailJob.Busy {
 		v.BodyPlaceholder = tr(c, "当前目标尚未载入")
@@ -140,7 +130,7 @@ func (a *App) projectDetail(c *ui.Context, s *session, p *page, includeCommitInf
 	}
 	if !disabled && !v.Working && d.commit.OID != "" && d.mode == 0 && requestedDetailMode(d) == 0 && len(d.files) == 0 && d.fileOptions.Filter() == "" && !d.filesHidden && !d.detailsHidden && d.message == "此范围没有文件改动" && d.detailJob.Err == "" && !d.detailJob.Busy && !d.fileJob.Busy && d.fileJob.Err == "" {
 		v.EmptyChanges = tr(c, d.message)
-		if hasHistory(d) && d.selected.Len() == 1 && len(d.commit.Parents) <= 1 && !(d.kind == "file" && d.onlyFile) && len(d.stashParts) == 0 {
+		if hasHistory(d) && d.selected.Len() == 1 && len(d.commit.Parents) <= 1 && !(d.kind == pagekind.File && d.onlyFile) && len(d.stashParts) == 0 {
 			v.EmptyChanges = tr(c, "此提交没有文件变更")
 		}
 	}
@@ -148,7 +138,7 @@ func (a *App) projectDetail(c *ui.Context, s *session, p *page, includeCommitInf
 	if v.ListOnly {
 		v.InfoOpen = false
 	}
-	if d.selected.Len() == 2 || d.kind == "compare" && d.comparisonInspection == nil {
+	if d.selected.Len() == 2 || d.kind == pagekind.Compare && d.comparisonInspection == nil {
 		v.Subject = tr(c, "版本比较")
 	}
 	if d.explicitCommitComparison() {
@@ -224,7 +214,7 @@ func (a *App) projectDetail(c *ui.Context, s *session, p *page, includeCommitInf
 			menus = append(menus, detailview.MenuItem{Menu: "working-overflow", Separator: true})
 		}
 	}
-	if !v.Working && len(d.stashParts) == 0 && len(d.commit.Parents) > 1 && d.selected.Len() != 2 && (d.kind != "compare" || d.comparisonInspection != nil) {
+	if !v.Working && len(d.stashParts) == 0 && len(d.commit.Parents) > 1 && d.selected.Len() != 2 && (d.kind != pagekind.Compare || d.comparisonInspection != nil) {
 		v.ParentMenu = detailview.Control{Key: "parents", Label: fmt.Sprintf(tr(c, "父版本 %d"), d.parent+1)}
 		for i, id := range d.commit.Parents {
 			addMenu("parent", fmt.Sprintf(tr(c, "父 %d · %s"), i+1, a.parentShort(id, d.commit.Parents)), "comparison.configure", cmdexec.Args{Parent: strconv.Itoa(i + 1)}, false)
@@ -503,22 +493,7 @@ func (a *App) workspace(c *ui.Context, s *session) {
 	slots.Content.Children(func() {
 		body, report := detailui.RenderWorkspace(c, f.workspace)
 		body.History.Children(func() { a.historyView(c, s, p) })
-		body.Detail.Children(func() {
-			switch p.kind {
-			case "todo":
-				a.collaborationView(c, s, p, false)
-			case "tag":
-				a.tagView(c, s, p)
-			case "blame":
-				a.blameView(c, s, p)
-			case "artifact":
-				a.artifactView(c, p)
-			case "search":
-				a.matchesView(c, s, p)
-			default:
-				a.detailView(c, s, p)
-			}
-		})
+		body.Detail.Children(func() { p.behavior().view(a, c, s, p) })
 		if len(report.Actions) > 0 {
 			if err := a.consumeDetailReport(f, report); err != nil {
 				a.error = err.Error()

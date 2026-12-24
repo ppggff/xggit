@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"xggit/internal/gitread"
+	"xggit/internal/pagekind"
 )
 
 type navigatorCommitScope uint8
@@ -100,7 +101,7 @@ func (a *App) collectNavigatorSources(mode navigatorCommitScope) ([]navCandidate
 		}
 		add(navCandidate{Kind: "repo", Title: repoName(s), Detail: s.repo.Path + a.tr(" · 已打开"), Target: s.repo.Location(), Owner: s, Default: true, Current: s == a.current(), Rank: 100})
 		for _, p := range s.pages.All() {
-			detail := repoName(s) + " · " + p.repo.Path + " · " + a.tr(navPageType(p.kind))
+			detail := repoName(s) + " · " + p.repo.Path + " · " + a.tr(p.kind.Traits().Name)
 			if p.currentPath != "" {
 				detail += " · " + p.currentPath
 			}
@@ -186,15 +187,15 @@ func (a *App) collectNavigatorSources(mode navigatorCommitScope) ([]navCandidate
 					v.Title = a.short(b.Target) + " " + v.Title
 				}
 				if b.Kind == "file" || b.Kind == "blame" {
-					target := navVisit{PageKind: b.Kind, Common: s.repo.Identity(), Worktree: s.repo.Path, Target: b.Target, Path: b.Path}
+					target := navVisit{PageKind: pagekind.Kind(b.Kind), Common: s.repo.Identity(), Worktree: s.repo.Path, Target: b.Target, Path: b.Path}
 					if p := recentPageMatch(s, target); p != nil {
 						v.Kind, v.Page, v.Title = "page", p, a.pageTitle(p)
 					}
 					if v.Page == nil {
 						for _, visit := range a.prefs.NavigatorRecent {
-							if visit.Kind == "page" && visit.PageKind == b.Kind && visit.Common == s.repo.Identity() && visit.Worktree == s.repo.Path && visit.Target == b.Target && visit.Path == b.Path {
+							if visit.Kind == "page" && visit.PageKind == target.PageKind && visit.Common == s.repo.Identity() && visit.Worktree == s.repo.Path && visit.Target == b.Target && visit.Path == b.Path {
 								v.Kind, v.RecentID = "page", recentPageID(visit)
-								v.Title = a.tr(navPageType(visit.PageKind)) + " · " + filepath.Base(visit.Path)
+								v.Title = a.tr(visit.PageKind.Traits().Name) + " · " + filepath.Base(visit.Path)
 								v.ID = navID("recent-page", v.RecentID)
 								if _, err := a.recentPageVisit(s, v.RecentID); err != nil {
 									v.Disabled = a.tr(err.Error())
@@ -235,9 +236,9 @@ func (a *App) collectNavigatorSources(mode navigatorCommitScope) ([]navCandidate
 			if visit.Kind == "page" {
 				v.RecentID = recentPageID(visit)
 				v.ID = navID("recent-page", v.RecentID)
-				v.Detail = context + " · " + a.tr(navPageType(visit.PageKind)) + " · " + recentTargetDetail(visit)
-				if visit.PageKind == "file" || visit.PageKind == "blame" {
-					v.Title = a.tr(navPageType(visit.PageKind)) + " · " + filepath.Base(visit.Path)
+				v.Detail = context + " · " + a.tr(visit.PageKind.Traits().Name) + " · " + recentTargetDetail(visit)
+				if visit.PageKind.Traits().ByPath {
+					v.Title = a.tr(visit.PageKind.Traits().Name) + " · " + filepath.Base(visit.Path)
 				}
 				p, reason := a.recentPageStatus(s, visit, pageIndex)
 				v.Disabled = a.tr(reason)
@@ -398,27 +399,6 @@ func (a *App) navigatorCommitRows(s *session, includeAll bool) []*gitread.Commit
 		}
 	}
 	return out
-}
-
-func navPageType(kind string) string {
-	switch kind {
-	case "history":
-		return "历史"
-	case "revision":
-		return "引用历史"
-	case "file":
-		return "文件历史"
-	case "blame":
-		return "Blame"
-	case "working":
-		return "未提交"
-	case "compare":
-		return "比较"
-	case "search":
-		return "代码搜索"
-	default:
-		return "页面"
-	}
 }
 
 // Typed hashes allow uppercase and abbreviations. Only user input

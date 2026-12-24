@@ -30,6 +30,25 @@ func appUIHostSource(r *Report, rel string, file *ast.File) {
 	}
 	values := []string{"Align", "Alt", "Center", "Cmd", "Color", "Context", "DarkTheme", "Element", "Hex", "Key", "Key1", "Key2", "Key3", "Key4", "KeyA", "KeyB", "KeyC", "KeyD", "KeyE", "KeyF", "KeyG", "KeyH", "KeyI", "KeyJ", "KeyK", "KeyL", "KeyM", "KeyN", "KeyO", "KeyP", "KeyR", "KeyS", "KeyT", "KeyU", "KeyW", "KeyX", "KeyY", "KeyZ", "KeyComma", "KeyF3", "LightTheme", "ListPosition", "Modifiers", "MustParseSVG", "RGBA", "SVG", "Selection", "Services", "Shift", "Start", "TableLayout", "Theme", "View"}
 	contextParameters := map[*ast.SelectorExpr]bool{}
+	if rel == pageKindFile {
+		// The table names the type of a page's view. It holds no Context.
+		ast.Inspect(file, func(n ast.Node) bool {
+			field, ok := n.(*ast.Field)
+			if !ok || len(field.Names) != 1 || field.Names[0].Name != "view" {
+				return true
+			}
+			if view, ok := field.Type.(*ast.FuncType); ok {
+				for _, param := range view.Params.List {
+					if star, ok := param.Type.(*ast.StarExpr); ok {
+						if sel, ok := star.X.(*ast.SelectorExpr); ok {
+							contextParameters[sel] = true
+						}
+					}
+				}
+			}
+			return true
+		})
+	}
 	for _, decl := range file.Decls {
 		fn, _ := decl.(*ast.FuncDecl)
 		name := ""

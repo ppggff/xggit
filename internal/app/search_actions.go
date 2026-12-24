@@ -5,6 +5,7 @@ import (
 	"slices"
 	"xggit/internal/cmdexec"
 	"xggit/internal/gitread"
+	"xggit/internal/pagekind"
 	"xggit/internal/searchread"
 )
 
@@ -62,7 +63,7 @@ func (a *App) selectedSearchTab(s *session, p *page) {
 	if len(hits) == 0 {
 		return
 	}
-	q := newPage(p.repo, "", "search")
+	q := newPage(p.repo, "", pagekind.Search)
 	q.sourceRev = p.sourceRev
 	q.draft = q.draft.WithText(p.searchReading.text).WithRegexp(p.searchReading.regexp)
 	for i, m := range hits {
@@ -83,7 +84,7 @@ func (a *App) selectedHistoryTab(s *session, p *page) {
 	if len(chosen) == 0 {
 		return
 	}
-	q := newPage(p.repo, fmt.Sprintf("结果选集 · %d", len(chosen)), "revision")
+	q := newPage(p.repo, fmt.Sprintf("结果选集 · %d", len(chosen)), pagekind.Revision)
 	q.recordHistoryVisit = true
 	for _, co := range chosen {
 		q.query.Exact = append(q.query.Exact, co.OID)

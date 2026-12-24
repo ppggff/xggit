@@ -3,13 +3,15 @@ package app
 import (
 	"bytes"
 	"encoding/json"
-	"github.com/egoist/mygo/ui"
 	"os"
 	"path/filepath"
 	"reflect"
 	"testing"
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
+	"xggit/internal/pagekind"
+
+	"github.com/egoist/mygo/ui"
 )
 
 func TestHistoryColumnsCommandActualFactsRestoreAndSaveFailure(t *testing.T) {
@@ -71,7 +73,7 @@ func TestHistoryColumnsCommandActualFactsRestoreAndSaveFailure(t *testing.T) {
 }
 func TestHistoryColumnsInstalledCurrentTitleKeysWithoutCommands(t *testing.T) {
 	for _, layout := range []ui.TableLayout{{Order: []string{"提交", "", "作者", "日期", "ID"}, Widths: map[string]float32{"提交": 333, "作者": 144}}, {Order: []string{"Commit", "", "Author", "Date", "ID"}, Widths: map[string]float32{"Commit": 333, "Author": 144}}} {
-		a := &App{tabLayouts: make(map[string]tabLayout)}
+		a := &App{tabLayouts: make(map[pagekind.Kind]tabLayout)}
 		a.importTabLayout(savedPage{Kind: "history", Reading: &pageReading{Columns: layout}})
 		columns := a.tabLayouts["history"].Primary
 		if columns.Order[0] != "subject" || columns.Order[1] != "graph" || columns.Widths["author"] != 144 {

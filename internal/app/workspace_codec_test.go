@@ -15,6 +15,7 @@ import (
 	"xggit/internal/cmdkernel"
 	"xggit/internal/collaboration"
 	"xggit/internal/gitread"
+	"xggit/internal/pagekind"
 	"xggit/internal/workspacenav"
 )
 
@@ -161,7 +162,7 @@ func TestWorkspaceSnapshotGrowthAndEncodingFailure(t *testing.T) {
 	if err != nil || len(second) >= len(first) || !bytes.Equal(first, want) {
 		t.Fatal("a later snapshot changed an earlier buffer", err)
 	}
-	v.TabLayouts = map[string]tabLayout{"history": {DiffSplit: float32(math.NaN())}}
+	v.TabLayouts = map[pagekind.Kind]tabLayout{"history": {DiffSplit: float32(math.NaN())}}
 	if data, err := v.marshalSnapshot(64 << 10); err == nil || data != nil {
 		t.Fatal("failed snapshot published partial data")
 	}

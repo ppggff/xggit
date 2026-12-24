@@ -2,6 +2,7 @@ package app
 
 import (
 	"xggit/internal/gitread"
+	"xggit/internal/pagekind"
 	"xggit/internal/workspacenav"
 )
 
@@ -20,7 +21,7 @@ func (a *App) addUnavailable(saved savedSession, err error, activate bool) *sess
 	}
 	r := gitread.Placeholder(saved.Path)
 	r.Bare = true
-	s := &session{commandEpoch: historyCommandIdentity.Add(1), repo: r, unavailable: &saved, unavailableError: err.Error(), pages: workspacenav.Of(newPage(r, "历史", "history"))}
+	s := &session{commandEpoch: historyCommandIdentity.Add(1), repo: r, unavailable: &saved, unavailableError: err.Error(), pages: workspacenav.Of(newPage(r, "历史", pagekind.History))}
 	a.installSessionState(s, saved.Path, false, activate)
 	return s
 }

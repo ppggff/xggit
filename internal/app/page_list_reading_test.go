@@ -4,10 +4,12 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/egoist/mygo/ui"
 	"xggit/internal/cmdexec"
 	"xggit/internal/gitread"
+	"xggit/internal/pagekind"
 	"xggit/internal/stdwidgets"
+
+	"github.com/egoist/mygo/ui"
 )
 
 func TestPageTopCommandPreservesSelectedTargetsAndStoresReadingPosition(t *testing.T) {
@@ -22,7 +24,7 @@ func TestPageTopCommandPreservesSelectedTargetsAndStoresReadingPosition(t *testi
 	s := a.current()
 	for _, kind := range []string{"search", "blame", "todo", "working", "compare", "tag"} {
 		t.Run(kind, func(t *testing.T) {
-			q := newPage(p.repo, kind+"-top", kind)
+			q := newPage(p.repo, kind+"-top", pagekind.Kind(kind))
 			s.pages.Append(q)
 			q.currentPath = "other.txt"
 			q.restoreSearchPosition(beyond)

@@ -13,12 +13,14 @@ import (
 	"testing"
 	"time"
 
-	"github.com/egoist/mygo/ui"
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/gitread"
+	"xggit/internal/pagekind"
 	"xggit/internal/searchread"
 	"xggit/internal/workspacenav"
+
+	"github.com/egoist/mygo/ui"
 )
 
 func longSearchFixture(t *testing.T) (*App, *page, func(cmdexec.Result) cmdexec.Result) {
@@ -123,7 +125,7 @@ func TestSearchColumnsSaveFailurePrefixRetryConversionAndDetachedQuery(t *testin
 		t.Fatal("restore layout")
 	}
 	for _, keys := range [][]string{{"文件", "行", "内容"}, {"File", "Line", "Content"}} {
-		legacy := &App{tabLayouts: make(map[string]tabLayout)}
+		legacy := &App{tabLayouts: make(map[pagekind.Kind]tabLayout)}
 		legacy.importTabLayout(savedPage{Kind: next.kind, Reading: &pageReading{MatchesColumns: ui.TableLayout{Order: keys, Widths: map[string]float32{keys[0]: 330}}}})
 		if !reflect.DeepEqual(legacy.tabLayouts[next.kind].Primary.Order, []string{"path", "line", "text"}) || legacy.tabLayouts[next.kind].Primary.Widths["path"] != 330 {
 			t.Fatal("current layout lost")

@@ -8,6 +8,7 @@ import (
 	"xggit/internal/gitread"
 	"xggit/internal/graph"
 	"xggit/internal/historyview"
+	"xggit/internal/pagekind"
 	"xggit/internal/stdwidgets"
 )
 
@@ -23,7 +24,7 @@ type historyListProjection struct {
 }
 
 func (p *page) hasComparisonTable() bool {
-	return (p.kind == "compare" || p.comparisonOnly) && (p.comparisonInspection != nil || p.explicitCommitComparison())
+	return (p.kind == pagekind.Compare || p.comparisonOnly) && (p.comparisonInspection != nil || p.explicitCommitComparison())
 }
 
 func (p *page) hasCommitTable() bool {
@@ -36,7 +37,7 @@ func (p *page) historyListProjection() historyListProjection {
 		return historyListProjection{layout: p.graph, key: base}
 	}
 	pair, commits, _ := p.comparisonListPair()
-	out := historyListProjection{fixed: p.kind == "compare", mode: "endpoints"}
+	out := historyListProjection{fixed: p.kind == pagekind.Compare, mode: "endpoints"}
 	if out.fixed && p.comparisonHistoryOpen {
 		status := p.comparisonHistoryObservation()
 		out.partial = status.Status != "ready" || status.Limited

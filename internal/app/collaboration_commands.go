@@ -13,6 +13,7 @@ import (
 	"xggit/internal/cmdkernel"
 	"xggit/internal/collaboration"
 	"xggit/internal/feature"
+	"xggit/internal/pagekind"
 	"xggit/internal/workingcommentread"
 	"xggit/internal/workspacesnapshot"
 )
@@ -237,14 +238,14 @@ func (a *App) resolveCollaboration(id string, r collaboration.Request) (*collabo
 				return nil, err
 			}
 		case "history-toggle":
-			if p.kind != "working" {
+			if p.kind != pagekind.Working {
 				return nil, fmt.Errorf("此页没有工作区历史评论")
 			}
 			view.HistoryOpen = !view.HistoryOpen
 			view.HistoryConfirm, view.HistoryConfirmRevision = "", 0
 		case "history-thread", "history-confirm":
 			th, ok := before.Threads[r.Target]
-			if p.kind != "working" || !view.HistoryOpen || !ok || th.Space != space || !isWorkingComment(th.Anchor) || th.Anchor.Worktree != "" && th.Anchor.Worktree != p.repo.Location() {
+			if p.kind != pagekind.Working || !view.HistoryOpen || !ok || th.Space != space || !isWorkingComment(th.Anchor) || th.Anchor.Worktree != "" && th.Anchor.Worktree != p.repo.Location() {
 				return nil, fmt.Errorf("历史讨论不可用")
 			}
 			row := a.workingCommentRow(s, p, th.ID)
@@ -277,7 +278,7 @@ func (a *App) resolveCollaboration(id string, r collaboration.Request) (*collabo
 				view.Expanded = map[string]bool{}
 			}
 			view.Expanded[r.Target] = r.Status == "true"
-			if p.kind != "todo" && r.Target == anchorEditor(collaborationAnchor(p)) {
+			if p.kind != pagekind.Todo && r.Target == anchorEditor(collaborationAnchor(p)) {
 				view.Open = r.Status == "true"
 			}
 		case "tag":
@@ -314,7 +315,7 @@ func (a *App) resolveCollaboration(id string, r collaboration.Request) (*collabo
 			}
 			if reading := r.Reading; reading != nil {
 				panel := "todo:" + view.Selected
-				if p.kind != "todo" {
+				if p.kind != pagekind.Todo {
 					if a.displayedLineDiscussion(s, p, r.Target) {
 						panel = r.Target
 					} else {
@@ -337,7 +338,7 @@ func (a *App) resolveCollaboration(id string, r collaboration.Request) (*collabo
 					view.DiscussionReading = make(map[string]workspacesnapshot.AppDiscussionPosition)
 				}
 				view.DiscussionReading[panel] = workspacesnapshot.AppDiscussionPosition{RowKey: reading.RowKey, Ordinal: reading.Ordinal, Offset: y}
-				if p.kind == "todo" {
+				if p.kind == pagekind.Todo {
 					view.ListScroll = float32(x)
 				}
 				break
@@ -396,11 +397,11 @@ func (a *App) resolveCollaboration(id string, r collaboration.Request) (*collabo
 					view.Expanded = map[string]bool{}
 				}
 				key := "todo:" + view.Selected
-				if p.kind != "todo" {
+				if p.kind != pagekind.Todo {
 					key = anchorEditor(collaborationAnchor(p))
 					view.Open = true
 				}
-				if p.kind != "todo" {
+				if p.kind != pagekind.Todo {
 					target, _, err := collaborationDraftTarget(before, collaboration.Draft{Kind: r.Target, Space: space})
 					if err == nil {
 						key = anchorEditor(target)
@@ -452,7 +453,7 @@ func (a *App) resolveCollaboration(id string, r collaboration.Request) (*collabo
 					}
 				}
 			}
-			if d.Page != p.id && p.kind != "todo" {
+			if d.Page != p.id && p.kind != pagekind.Todo {
 				return nil, fmt.Errorf("请从统一对话框的「草稿」恢复，原位置和正文将保留")
 			}
 			recoveredAnchor, thread, err := collaborationDraftTarget(before, d)
@@ -472,13 +473,13 @@ func (a *App) resolveCollaboration(id string, r collaboration.Request) (*collabo
 					view.Selected = "thread:" + thread
 				}
 			}
-			if p.kind == "todo" || recoveredAnchor.Kind != "line" {
+			if p.kind == pagekind.Todo || recoveredAnchor.Kind != "line" {
 				view.Open = true
 			}
 			if view.Expanded == nil {
 				view.Expanded = map[string]bool{}
 			}
-			if p.kind == "todo" {
+			if p.kind == pagekind.Todo {
 				view.Expanded["todo:"+view.Selected] = true
 			} else {
 				view.Expanded[anchorEditor(recoveredAnchor)] = true
@@ -586,7 +587,7 @@ func (a *App) resolveCollaboration(id string, r collaboration.Request) (*collabo
 			return nil, fmt.Errorf("草稿快照不匹配")
 		}
 		r.Anchor.Patch = d.Anchor.Patch
-		v.recovered = d.Recovered && p.kind == "todo" && actor.Kind == "user"
+		v.recovered = d.Recovered && p.kind == pagekind.Todo && actor.Kind == "user"
 	}
 	if id == "thread.create" && r.Anchor.Kind != "" {
 		expected := collaborationAnchor(p)
@@ -614,7 +615,7 @@ func (a *App) resolveCollaboration(id string, r collaboration.Request) (*collabo
 	}
 	if id == "thread.delete" {
 		th, ok := before.Threads[r.Target]
-		if p.kind != "working" || p.collaboration.HistoryConfirm != r.Target || !ok || th.Space != space || !isWorkingComment(th.Anchor) || th.Anchor.Worktree != "" && th.Anchor.Worktree != p.repo.Location() {
+		if p.kind != pagekind.Working || p.collaboration.HistoryConfirm != r.Target || !ok || th.Space != space || !isWorkingComment(th.Anchor) || th.Anchor.Worktree != "" && th.Anchor.Worktree != p.repo.Location() {
 			return nil, fmt.Errorf("请在工作区确认删除该历史话题")
 		}
 		if p.collaboration.HistoryConfirmRevision != th.Revision || r.ExpectedRevision != th.Revision {
@@ -828,7 +829,7 @@ func (a *App) applyCollaboration(e *cmdexec.Execution) error {
 		}
 		if v.view != nil {
 			v.page.installCollaborationView(*v.view)
-			if v.page.kind == "todo" && v.id == "collaboration.view" && (v.request.Kind == "new" || v.request.Kind == "edit" || v.request.Kind == "resume") && v.view.Editing != "" {
+			if v.page.kind == pagekind.Todo && v.id == "collaboration.view" && (v.request.Kind == "new" || v.request.Kind == "edit" || v.request.Kind == "resume") && v.view.Editing != "" {
 				v.page.detailsHidden = false
 			}
 			a.todoFindSerial = max(a.todoFindSerial, v.view.FindReveal)

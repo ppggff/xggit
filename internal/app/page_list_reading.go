@@ -2,7 +2,6 @@ package app
 
 import (
 	"fmt"
-
 	"xggit/internal/stdwidgets"
 )
 
@@ -10,49 +9,19 @@ func (p *page) pageListTopDisabled() string {
 	if p == nil || p.restoreUnfinished() || p.listTarget() != nil {
 		return "请等待页面恢复完成"
 	}
-	switch p.kind {
-	case "history", "revision", "file", "search", "blame", "todo", "working", "compare", "tag":
-		return ""
+	if p.behavior().top == nil {
+		return "当前页面没有可滚动的列表"
 	}
-	return "当前页面没有可滚动的列表"
+	return ""
 }
 
 func (p *page) pageListTopPlan() (before, after presentationSummary, swap func(), err error) {
 	if reason := p.pageListTopDisabled(); reason != "" {
 		return before, after, nil, fmt.Errorf("%s", reason)
 	}
-	top := stdwidgets.ListPosition{}
+	top := p.behavior().top(p)
+	before, swap = top.at, top.move
 	before.Kind = "page-list-position"
-	switch p.kind {
-	case "history", "revision", "file":
-		before.Field, before.Target, before.Serial = "history", p.historyViewportPosition().Row, p.historyReadingVersion
-		swap = func() { p.restoreHistoryPosition(top) }
-	case "search":
-		before.Field, before.Target, before.Serial = "search", p.searchViewport().Row, p.searchReadingVersion
-		swap = func() { p.restoreSearchPosition(top) }
-	case "blame":
-		before.Field, before.Target, before.Serial = "blame", p.blameViewport().Row, p.blame.Version()
-		swap = func() { p.blame.MoveTo(top) }
-	case "working", "compare":
-		position, _ := p.fileTreeViewport()
-		before.Field, before.Target, before.Serial = "files", position.Row, p.filesReadingVersion
-		swap = func() { p.restoreFilesPosition(top, "") }
-	case "todo":
-		todo := p.todoListValue()
-		before.Field, before.Size, before.Serial = "todo", todo.ListScroll, todo.FindReveal
-		swap = func() {
-			v := p.collaborationValue()
-			v.ListScroll, v.FindReveal = 0, 0
-			p.installCollaborationView(v)
-		}
-	case "tag":
-		reading := p.tagReadingValue()
-		before.Field, before.Size, before.Serial = "tag", reading.Y, p.tagReadingVersion
-		swap = func() {
-			p.tagX, p.tagY = reading.X, 0
-			p.tagReadingVersion++
-		}
-	}
 	after = before
 	after.Target, after.Size = 0, 0
 	after.Serial++
@@ -60,4 +29,46 @@ func (p *page) pageListTopPlan() (before, after presentationSummary, swap func()
 		after.Serial = 0
 	}
 	return
+}
+
+// listTop is the reading position of a page's main list, and how to move that
+// list back to its start.
+type listTop struct {
+	at   presentationSummary
+	move func()
+}
+
+func historyTop(p *page) listTop {
+	return listTop{at: presentationSummary{Field: "history", Target: p.historyViewportPosition().Row, Serial: p.historyReadingVersion},
+		move: func() { p.restoreHistoryPosition(stdwidgets.ListPosition{}) }}
+}
+func searchTop(p *page) listTop {
+	return listTop{at: presentationSummary{Field: "search", Target: p.searchViewport().Row, Serial: p.searchReadingVersion},
+		move: func() { p.restoreSearchPosition(stdwidgets.ListPosition{}) }}
+}
+func blameTop(p *page) listTop {
+	return listTop{at: presentationSummary{Field: "blame", Target: p.blameViewport().Row, Serial: p.blame.Version()},
+		move: func() { p.blame.MoveTo(stdwidgets.ListPosition{}) }}
+}
+func filesTop(p *page) listTop {
+	position, _ := p.fileTreeViewport()
+	return listTop{at: presentationSummary{Field: "files", Target: position.Row, Serial: p.filesReadingVersion},
+		move: func() { p.restoreFilesPosition(stdwidgets.ListPosition{}, "") }}
+}
+func todoTop(p *page) listTop {
+	todo := p.todoListValue()
+	return listTop{at: presentationSummary{Field: "todo", Size: todo.ListScroll, Serial: todo.FindReveal},
+		move: func() {
+			v := p.collaborationValue()
+			v.ListScroll, v.FindReveal = 0, 0
+			p.installCollaborationView(v)
+		}}
+}
+func tagTop(p *page) listTop {
+	reading := p.tagReadingValue()
+	return listTop{at: presentationSummary{Field: "tag", Size: reading.Y, Serial: p.tagReadingVersion},
+		move: func() {
+			p.tagX, p.tagY = reading.X, 0
+			p.tagReadingVersion++
+		}}
 }

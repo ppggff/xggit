@@ -1,10 +1,12 @@
 package app
 
 import (
-	"github.com/egoist/mygo/ui"
 	"strings"
 	"xggit/internal/keyboardui"
 	"xggit/internal/keyboardview"
+	"xggit/internal/pagekind"
+
+	"github.com/egoist/mygo/ui"
 )
 
 func (a *App) ensureKeyboardUI() {
@@ -92,10 +94,10 @@ func (a *App) prepareNativeKeyboardComponents() {
 		a.registerNativeKeyboard(pageFocusKey(p, "history-list"), "history", a.historyScene(s, p), "", "", 0)
 	}
 	a.registerNativeKeyboard(pageFocusKey(p, "file-list"), "files", a.fileTreeScene(s, p), "", "", 0)
-	if p.kind == "blame" {
+	if p.kind == pagekind.Blame {
 		a.registerNativeKeyboard(pageFocusKey(p, "blame-list"), "blame", a.blameScene(s, p), "", "", 0)
 	}
-	if p.kind == "search" {
+	if p.kind == pagekind.Search {
 		a.registerNativeKeyboard(pageFocusKey(p, "match-list"), "search-results", a.searchScene(s, p), "", "", 0)
 		a.registerNativeKeyboard(pageFocusKey(p, "search-context"), "search-context", a.searchScene(s, p), "", "", 0)
 	}

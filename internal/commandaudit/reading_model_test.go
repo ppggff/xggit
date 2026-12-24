@@ -69,7 +69,7 @@ var readingEdges = map[string][]string{
 	"cli_ui_show.go:cliShow":                             {"RequiresDiffLine"},
 	"cli_ui_show.go:readCLIShow":                         {"Read", "prepare", "RequiresDiffLine", "diffReadingRow", "ValidateReading"},
 	"reading_target.go:planReadingPosition":              {"diffReadingRow"},
-	"page_restore_read.go:continueRestoredPageRead":      {"StandaloneWorktreeFile", "readRestoredDetail"},
+	"page_restore_read.go:restoreDetailPage":             {"StandaloneWorktreeFile", "readRestoredDetail"},
 	"pages.go:refreshesSingleFile":                       {"StandaloneWorktreeFile"},
 	"external_observation.go:readExternalPage":           {"StandaloneWorktreeFile", "prepareDetailRead"},
 	"cli_ui_show.go:installCLIShow":                      {"newReadingPage", "openPreparedReading"},
@@ -78,7 +78,7 @@ var readingEdges = map[string][]string{
 	"result_navigation.go:openMatchedFile":               {"prepare", "newReadingPage", "openPreparedReading"},
 	"page_creation_commands.go:applyPageCreation":        {"newReadingPage", "addReadingPage"},
 	"tags.go:openSubmodulePage":                          {"newReadingPage", "addReadingPage"},
-	"navigator_recent_typed.go:readRecentTypedPage":      {"prepare", "install"},
+	"navigator_recent_typed.go:reopenComparison":         {"prepare", "install"},
 	"navigator_recent_typed.go:rebuildRecentTypedPage":   {"readingStillCurrent", "matches"},
 	"navigator_recent.go:recentPageMatch":                {"chooseReadingPage", "readingKey"},
 	"navigator_page_identity.go:recentPageIndex":         {"readingKey", "preferReader"},
@@ -208,7 +208,7 @@ func auditReadingFunc(name string, fn *ast.FuncDecl) []string {
 				case "Terms", "resolveFindTerms", "termIndex", "changeTerms", "editEffectiveTerms", "formatExpression", "parseHistoryExpression":
 					bad = append(bad, "edits or serializes terms before command admission")
 				}
-			case "cli_ui_show.go:readCLIShow", "navigator_recent_typed.go:readRecentTypedPage", "result_navigation.go:openMatchedFile":
+			case "cli_ui_show.go:readCLIShow", "navigator_recent_typed.go:reopenComparison", "result_navigation.go:openMatchedFile":
 				switch method {
 				case "Changes", "ChangedPaths", "FileEntry", "readFilePolicy", "readSelection", "readFixedEndpoints", "buildTree", "setFileIdentity":
 					bad = append(bad, "duplicates comparison loading: "+method)

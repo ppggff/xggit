@@ -1,6 +1,9 @@
 package app
 
-import "xggit/internal/readwait"
+import (
+	"xggit/internal/pagekind"
+	"xggit/internal/readwait"
+)
 
 // A page reads its primary content, such as the history list, before the
 // detail that depends on it. Each has a slot whose waiting half is a slotWait.
@@ -84,7 +87,7 @@ type detailSlot struct {
 func (p *page) awaitRestore(saved *savedPage) {
 	p.primary.clear()
 	p.detail.park(p.detail.next)
-	if p.kind == "blame" {
+	if p.kind == pagekind.Blame {
 		p.awaitBlame(*saved)
 		return
 	}
@@ -156,7 +159,7 @@ func (p *page) restorePending() bool {
 // restoreUnfinished also covers the history list that is read after that. A
 // search page stays usable then: a new search can replace the saved one.
 func (p *page) restoreUnfinished() bool {
-	return p.restorePending() || p.kind != "search" && p.listTarget() != nil
+	return p.restorePending() || p.kind != pagekind.Search && p.listTarget() != nil
 }
 
 func (p *page) restoreLocation() string {

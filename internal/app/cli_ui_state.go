@@ -5,12 +5,14 @@ import (
 	"slices"
 	"strconv"
 
-	"github.com/egoist/mygo/ui/editor"
 	"xggit/internal/automation"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/collaboration"
 	"xggit/internal/filebodyview"
+	"xggit/internal/pagekind"
 	"xggit/internal/sourceread"
+
+	"github.com/egoist/mygo/ui/editor"
 )
 
 type cliUIViewTarget struct {
@@ -110,18 +112,18 @@ func (a *App) cliUIState(req automation.Request, r automation.UIRequest, g cliSc
 	if p == nil {
 		return automationResponse(v, true)
 	}
-	v.Repository, v.Page, v.Kind = a.collaborationSpace(s), p.id, p.kind
+	v.Repository, v.Page, v.Kind = a.collaborationSpace(s), p.id, string(p.kind)
 	v.View = a.cliViewToken(s, p)
 	display := renderedDetailPage(p)
 	if (!detailTargetPending(p) || display.loadingSnapshot) && (display.hasSource() || display.hasDiff() || display.currentPath != "" || display.commit.OID != "") && !p.detailsHidden {
 		target := cliDisplayedTarget(display)
 		v.Displayed = &target
 	}
-	if p.kind != "todo" {
+	if p.kind != pagekind.Todo {
 		file := a.displayedFiles(s, p).selected
 		v.Selected = &cliUIViewTarget{Kind: "file", Path: file, Commit: p.commit.OID, Old: p.Comparison.Old, New: p.Comparison.New, Scope: p.Scope}
 	}
-	if p.kind == "todo" && a.collaboration.store != nil {
+	if p.kind == pagekind.Todo && a.collaboration.store != nil {
 		selected := p.todoListValue().Selected
 		kind, id := "todo", selected
 		if thread := threadIDFromEntry(selected); thread != "" {
@@ -149,7 +151,7 @@ func (a *App) cliUIState(req automation.Request, r automation.UIRequest, g cliSc
 		v.Targets = append(a.cliUIRegions(req.Instance, v.Repository, v.View, p), v.Selection...)
 	}
 	if slices.Contains(r.Include, "panels") {
-		v.Panels = map[string]bool{"fileList": !p.filesHidden && !p.detailsHidden && p.kind != "todo", "details": !p.detailsHidden, "todo": p.kind == "todo", "discussion": p.collaboration.Open}
+		v.Panels = map[string]bool{"fileList": !p.filesHidden && !p.detailsHidden && p.kind != pagekind.Todo, "details": !p.detailsHidden, "todo": p.kind == pagekind.Todo, "discussion": p.collaboration.Open}
 	}
 	if slices.Contains(r.Include, "focus") && v.View != "" {
 		v.Focus = a.cliUIFocus(s, p)
@@ -226,7 +228,7 @@ func threadIDFromEntry(key string) string {
 
 func (a *App) cliUIRegions(instance, repo, view string, p *page) []cliUIViewTarget {
 	targets := make([]cliUIViewTarget, 0, 2)
-	if p.kind == "todo" {
+	if p.kind == pagekind.Todo {
 		targets = append(targets, cliUIViewTarget{Kind: "todo-panel", Ref: cliUIRegionRef(instance, repo, view, "todo-panel")})
 	} else if !p.detailsHidden && (p.hasSource() || p.hasDiff()) {
 		targets = append(targets, cliUIViewTarget{Kind: "file-body", Ref: cliUIRegionRef(instance, repo, view, "file-body")})

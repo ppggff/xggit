@@ -8,6 +8,7 @@ import (
 	"xggit/internal/cmdkernel"
 	"xggit/internal/gitread"
 	"xggit/internal/graph"
+	"xggit/internal/pagekind"
 )
 
 type comparisonHistoryQuery struct {
@@ -41,7 +42,7 @@ func (a *App) comparisonHistoryQuery(p *page) comparisonHistoryQuery {
 }
 
 func comparisonHistoryVisible(p *page) bool {
-	return p != nil && p.kind == "compare" && p.comparisonHistoryOpen && (p.comparisonInspection != nil || p.explicitCommitComparison() && !detailTargetPending(p)) && !p.restoreUnfinished()
+	return p != nil && p.kind == pagekind.Compare && p.comparisonHistoryOpen && (p.comparisonInspection != nil || p.explicitCommitComparison() && !detailTargetPending(p)) && !p.restoreUnfinished()
 }
 
 // The timeline is read-only data derived from a visible, applied panel choice.
@@ -134,7 +135,7 @@ type UIComparisonHistory struct {
 
 func (p *page) comparisonHistoryObservation() *UIComparisonHistory {
 	pair, _, paired := p.comparisonListPair()
-	if p.kind != "compare" || !paired {
+	if p.kind != pagekind.Compare || !paired {
 		return nil
 	}
 	v := &UIComparisonHistory{Compact: p.comparisonCompact, Open: p.comparisonHistoryOpen, ShowCommon: p.comparisonCommon, FilterFile: p.comparisonFileHistory, Status: "closed"}

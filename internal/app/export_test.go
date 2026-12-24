@@ -10,13 +10,15 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+	"xggit/internal/pagekind"
 	"xggit/internal/searchread"
 	"xggit/internal/workspacenav"
 
-	"github.com/egoist/mygo/ui"
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/gitread"
+
+	"github.com/egoist/mygo/ui"
 )
 
 func TestSearchExportsPreserveSpecialTextAndAppliedQuery(t *testing.T) {
@@ -249,7 +251,7 @@ func TestCancelCompareAndStashRetainRefreshDescriptors(t *testing.T) {
 	for _, kind := range []string{"compare", "stash"} {
 		t.Run(kind, func(t *testing.T) {
 			a, _, p := operationFixture(t)
-			p.kind = kind
+			p.kind = pagekind.Kind(kind)
 			p.commit = gitread.Commit{OID: strings.Repeat("b", 40)}
 			p.Comparison = gitread.Comparison{Old: strings.Repeat("a", 40), New: p.commit.OID}
 			p.detailJob.Busy = true
@@ -259,7 +261,7 @@ func TestCancelCompareAndStashRetainRefreshDescriptors(t *testing.T) {
 				t.Fatal(result)
 			}
 			saved := pageSnapshot(p)
-			q := newPage(p.repo, "restored", kind)
+			q := newPage(p.repo, "restored", pagekind.Kind(kind))
 			applyPageInputs(q, saved)
 			if p.Comparison != comp || p.commit.OID != commit || saved.Commit != commit || q.Comparison != comp {
 				t.Fatal("cancel lost page descriptor", saved)

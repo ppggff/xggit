@@ -5,11 +5,13 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/egoist/mygo/ui"
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/filebodyview"
 	"xggit/internal/gitread"
+	"xggit/internal/pagekind"
+
+	"github.com/egoist/mygo/ui"
 )
 
 func (f *fileBodyFrame) item(label, id string, args cmdexec.Args, disabled, checked bool) filebodyview.MenuItem {
@@ -45,7 +47,7 @@ func (a *App) projectFileBodySurface(c *ui.Context, s *session, p *page) (fileBo
 		return f, err
 	}
 	f.requests = map[string]UICommandRequest{}
-	if p.kind == "artifact" {
+	if p.kind == pagekind.Artifact {
 		return a.projectArtifactSurface(c, f), nil
 	}
 	text := func(key string) string { return tr(c, key) }
@@ -98,7 +100,7 @@ func (a *App) projectFileBodySurface(c *ui.Context, s *session, p *page) (fileBo
 		v.Ignore = f.control(text("忽略空白"), "", "", "comparison.configure", cmdexec.Args{IgnoreSpace: cmdexec.Bool(false)}, false, false)
 	}
 	if p.preview == 0 && p.hasDiff() {
-		if p.kind == "compare" && p.explicitCommitComparison() {
+		if p.kind == pagekind.Compare && p.explicitCommitComparison() {
 			v.FileMenu = append(v.FileMenu, f.item(text("查看修改此文件的提交"), "layout.panel", cmdexec.Args{Panel: "comparison-file-history", Visible: cmdexec.Bool(true)}, false, false))
 		}
 		label, tip, icon, columns := text("双栏 Diff"), text("当前双栏 · 点击切换为单栏"), "diff-double", "1"
@@ -157,7 +159,7 @@ func (a *App) projectFileBodySurface(c *ui.Context, s *session, p *page) (fileBo
 		if p.message == "二进制文件 · 无文本差异预览" {
 			v.FileStats = ""
 		}
-		if p.kind == "working" && !p.detailJob.Busy && p.detailJob.Err == "" && p.message == "此范围没有文件改动" {
+		if p.kind == pagekind.Working && !p.detailJob.Busy && p.detailJob.Err == "" && p.message == "此范围没有文件改动" {
 			v.EmptyTitle = fmt.Sprintf(text("%s范围内没有文件改动"), text(worktreeCommentScopeLabel(p.Scope)))
 			v.Message = ""
 			counts := p.visibleWorkingCounts()
@@ -180,7 +182,7 @@ func (a *App) projectFileBodySurface(c *ui.Context, s *session, p *page) (fileBo
 		v.Markdown = false
 		v.TOC = false
 	}
-	if p.kind == "working" && p.fileOptions.Filter() != "" && len(p.roots) == 0 && len(p.files) > 0 && !p.loadingSnapshot && v.Error == "" && !p.detailJob.Busy && !p.fileJob.Busy {
+	if p.kind == pagekind.Working && p.fileOptions.Filter() != "" && len(p.roots) == 0 && len(p.files) > 0 && !p.loadingSnapshot && v.Error == "" && !p.detailJob.Busy && !p.fileJob.Busy {
 		v.EmptyTitle = text("没有匹配的文件")
 		v.EmptyAction = f.control(text("清除文件过滤"), text("清除文件过滤"), "", "files.filter", cmdexec.Args{Query: cmdexec.Text("")}, false, false)
 		v.HideContent = true

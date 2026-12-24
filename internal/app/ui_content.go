@@ -4,6 +4,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"xggit/internal/pagekind"
 )
 
 func groupedNumber(n int) string {
@@ -133,7 +134,7 @@ func comparisonLabel(a *App, p *page) string {
 	if p.Comparison.Old == "" {
 		return a.short(p.Comparison.New)
 	}
-	if p.selected.Len() == 2 || p.kind == "compare" && p.comparisonInspection == nil || p.Comparison.New != p.commit.OID || p.parent > 0 || len(p.commit.Parents) > 1 || p.kind == "stash" {
+	if p.selected.Len() == 2 || p.kind == pagekind.Compare && p.comparisonInspection == nil || p.Comparison.New != p.commit.OID || p.parent > 0 || len(p.commit.Parents) > 1 || p.kind == pagekind.Stash {
 		return a.short(p.Comparison.Old) + " → " + a.short(p.Comparison.New)
 	}
 	return a.short(p.commit.OID)

@@ -1,6 +1,9 @@
 package app
 
-import "context"
+import (
+	"context"
+	"xggit/internal/pagekind"
+)
 
 // The query is independent of the source's range and drafts. Only a successful
 // nonempty local result creates a normal, separately editable history page.
@@ -25,7 +28,7 @@ func (a *App) openRelatedReferences(s *session, source *page, oid string) {
 				a.publishReadLifecycle(a.commands.active, "history.references.empty", before, after, func() { a.error = a.tr("本地已知分支和标签中没有包含此提交的引用") })
 				return
 			}
-			p := newPage(repo, a.tr("相关分支")+" · "+a.short(oid), "history")
+			p := newPage(repo, a.tr("相关分支")+" · "+a.short(oid), pagekind.History)
 			p.relatedOrigin = oid
 			p.notice = a.tr("包含此提交的本地已知分支/tag；刷新保持引用名称集合") + " · " + oid
 			p.referenceMode = "selected"

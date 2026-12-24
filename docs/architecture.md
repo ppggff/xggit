@@ -45,12 +45,15 @@ flowchart TD
 | 页面显示选项 | `filelist` | 文件列表的过滤、范围、形态和排序，是不可变的值，负责修改规则、存档分组和公开描述，不依赖 `app` |
 | 页面部件状态 | `blamestate`、`readwait`、`historyread.Draft` | 页面某一部分的状态和内容。字段私有，只能经方法修改。只存值，不读仓库，不启动任务。`readwait` 判断哪次读取可以换上内容，`Draft` 是历史和代码搜索的输入框内容 |
 | 作者头像 | `avatar` | 在后台读取本地图片或下载头像并缓存，只向宿主交付解码后的图片 |
+| 页面类型 | `pagekind` | 页面有哪几种，以及每种的主列表、名称、图标、标题前缀、分隔条范围等固定特征，写成一张表。类型的文字值进入存档和回执，不能改 |
 | 预览 | `previewresource`、`previewexec`、`previewrender` | 组件侧的请求协议、执行归属和离屏渲染 |
 | 本机连接 | `automation`、`address`、`agentguide` | 连接与请求校验、对象地址、离线指南 |
 | 存储 | `sessionstate`、`collaboration`、`repocatalog`、`commanddefs`、`operation`、`diagnostic` | 各自管理一类持久数据，见[存储位置](#存储位置) |
 | 文件原语 | `durablefile`、`filelock` | 可靠写入和文件锁 |
 | 更新与进程 | `updatecheck`、`updatecontrol`、`selfupdate`、`updateexec`、`appexec`、`buildinfo` | 检查计划、更新的检查、安装过程与恢复工具定位、更新事务与恢复、更新执行能力、应用进程、构建信息 |
 | 源码检查 | `commandaudit`、`appsource`、`structure` | 静态检查命令入口、写入权限、包边界和共享字段的归属，不参与应用运行 |
+
+每种页面能做什么（何时算打开完成、怎样描述和找回、怎样画、刷新和恢复读什么）由 `app` 的 `behaviorOf` 给出，这是唯一按页面类型分派的地方。其他代码查表，或者只判断「是不是某一种」。功能搬出后，它那一行改为指向功能包。门禁拒绝用文字写类型、在表外按类型分支，以及绕过表直接调用刷新、恢复和重建的函数。
 
 `app` 正在按功能拆成 `internal/feature/` 下的独立包。[files.txt](../internal/structure/files.txt) 列出每个文件归哪个功能、是否还要搬走，[fields.txt](../internal/structure/fields.txt) 列出 `App`、`page`、`session` 每个字段的归属、类别和对应的存档字段。
 

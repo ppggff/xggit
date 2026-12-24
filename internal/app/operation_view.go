@@ -1,13 +1,12 @@
 package app
 
-import "xggit/internal/stdwidgets"
-
 import (
 	"encoding/json"
-
 	"strings"
 	"xggit/internal/gitread"
 	"xggit/internal/operation"
+	"xggit/internal/pagekind"
+	"xggit/internal/stdwidgets"
 )
 
 type operationView struct {
@@ -108,8 +107,8 @@ func operationSummary(data json.RawMessage, locale string) string {
 	}
 	if state.Page != nil {
 		v := state.Page
-		title := localizedPageTitle(v.Kind, v.Title, locale)
-		kind := localize(locale, navPageType(v.Kind))
+		title := localizedPageTitle(pagekind.Kind(v.Kind), v.Title, locale)
+		kind := localize(locale, pagekind.Kind(v.Kind).Traits().Name)
 		if title != kind {
 			title = kind + " · " + title
 		}

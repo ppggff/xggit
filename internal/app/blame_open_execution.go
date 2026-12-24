@@ -5,6 +5,7 @@ import (
 	"xggit/internal/blamestate"
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
+	"xggit/internal/pagekind"
 )
 
 func (a *App) resolveBlameOpen(args cmdexec.Args) (*historyLocationIntent, error) {
@@ -14,7 +15,7 @@ func (a *App) resolveBlameOpen(args cmdexec.Args) (*historyLocationIntent, error
 	if a.closing {
 		return nil, fmt.Errorf("应用正在关闭")
 	}
-	s, p, err := a.commandOwnerPage(args, func(p *page) bool { return p != nil && p.kind == "blame" })
+	s, p, err := a.commandOwnerPage(args, func(p *page) bool { return p != nil && p.kind == pagekind.Blame })
 	if err != nil {
 		return nil, err
 	}

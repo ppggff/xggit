@@ -7,12 +7,14 @@ import (
 	"slices"
 	"strings"
 	"xggit/internal/historyread"
+	"xggit/internal/pagekind"
 
-	"github.com/egoist/mygo/ui"
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/gitread"
 	"xggit/internal/graph"
+
+	"github.com/egoist/mygo/ui"
 )
 
 // One fixed location intent and its required reads. Blame adds a source-line
@@ -398,7 +400,7 @@ func (a *App) publishHistoryLocation(e *cmdexec.Execution, prepared locatedHisto
 		if strings.HasPrefix(v.reference, "refs/") {
 			label = refLabel(v.reference)
 		}
-		destination = newPage(p.repo, "筛选外 · "+label, "revision")
+		destination = newPage(p.repo, "筛选外 · "+label, pagekind.Revision)
 	}
 	detached := *destination
 	detached.folds = maps.Clone(destination.folds)

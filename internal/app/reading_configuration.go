@@ -7,6 +7,7 @@ import (
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/gitread"
+	"xggit/internal/pagekind"
 )
 
 type readingConfigurationSummary struct {
@@ -64,7 +65,7 @@ func comparisonOptions(p *page) *UIComparisonOptions {
 		if p.stashPart >= 0 && p.stashPart < len(v.Parts) {
 			v.Part = v.Parts[p.stashPart]
 		}
-	} else if len(p.commit.Parents) > 1 && p.selected.Len() != 2 && (p.kind != "compare" || p.comparisonInspection != nil) {
+	} else if len(p.commit.Parents) > 1 && p.selected.Len() != 2 && (p.kind != pagekind.Compare || p.comparisonInspection != nil) {
 		v.Parent, v.ParentCount = p.parent+1, len(p.commit.Parents)
 	}
 	return v
@@ -95,7 +96,7 @@ func validateReadingConfiguration(id string, args cmdexec.Args, s *session, p *p
 		if args.Scope == "" && args.Part == "" && args.Parent == "" && args.IgnoreSpace == nil {
 			return fmt.Errorf("请至少指定一项比较设置")
 		}
-		if args.Scope != "" && p.kind != "working" {
+		if args.Scope != "" && p.kind != pagekind.Working {
 			return fmt.Errorf("范围只适用于工作区页面")
 		}
 		if args.Part != "" {
@@ -103,13 +104,13 @@ func validateReadingConfiguration(id string, args cmdexec.Args, s *session, p *p
 			for i, part := range stashPartNames {
 				found = found || part == args.Part && i < len(p.stashParts)
 			}
-			if p.kind != "stash" || !found {
+			if p.kind != pagekind.Stash || !found {
 				return fmt.Errorf("当前 Stash 没有此分段")
 			}
 		}
 		if args.Parent != "" {
 			n, err := strconv.Atoi(args.Parent)
-			if err != nil || n < 1 || n > len(p.commit.Parents) || len(p.commit.Parents) < 2 || p.kind == "compare" && p.comparisonInspection == nil || p.kind == "stash" || p.selected.Len() == 2 {
+			if err != nil || n < 1 || n > len(p.commit.Parents) || len(p.commit.Parents) < 2 || p.kind == pagekind.Compare && p.comparisonInspection == nil || p.kind == pagekind.Stash || p.selected.Len() == 2 {
 				return fmt.Errorf("请选择有效的父版本序号")
 			}
 		}
@@ -169,7 +170,7 @@ func (a *App) applyReadingConfiguration(v *readLifecycleIntent) error {
 	if !a.publishReadLifecycle(a.commands.active, "reading.configuration.applied", before, after, func() {
 		switch v.id {
 		case "comparison.configure", "comparison.swap":
-			if v.id == "comparison.swap" && p.explicitCommitComparison() || p.kind == "working" && old.Scope != next.Scope {
+			if v.id == "comparison.swap" && p.explicitCommitComparison() || p.kind == pagekind.Working && old.Scope != next.Scope {
 				p.detail.next.selected = true
 			}
 			p.configureReading(next, v.id == "comparison.swap")

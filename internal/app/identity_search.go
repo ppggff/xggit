@@ -3,6 +3,7 @@ package app
 import (
 	"xggit/internal/cmdexec"
 	"xggit/internal/gitread"
+	"xggit/internal/pagekind"
 )
 
 func identityQuery(name, email string) string {
@@ -19,7 +20,7 @@ func prepareIdentitySearch(s *session, source *page, co gitread.Commit, kind str
 	}
 	p := source
 	if newTab {
-		p = newPage(source.repo, kind+" · "+name, "revision")
+		p = newPage(source.repo, kind+" · "+name, pagekind.Revision)
 		scope := source.appliedHistoryRange()
 		p.query = cloneSearchQuery(scope.query)
 		p.referenceMode = scope.mode
@@ -29,8 +30,8 @@ func prepareIdentitySearch(s *session, source *page, co gitread.Commit, kind str
 		} else if len(p.query.Tips) == 0 {
 			p.query.Tips = scope.resolve(s, source.repo).Tips
 		}
-		if source.kind == "file" {
-			p.kind = "file"
+		if source.kind == pagekind.File {
+			p.kind = pagekind.File
 			p.currentPath = source.query.Path
 			p.sourceRev = source.sourceRev
 		}
@@ -59,7 +60,7 @@ func (a *App) applyIdentitySearch(s *session, source *page, args cmdexec.Args) {
 	if args.Mode != "current" {
 		p = prepareIdentitySearch(s, source, co, kind, true)
 		q = showIdentitySearch(p, kind, *args.Query)
-		p.recordHistoryVisit = p.kind == "revision"
+		p.recordHistoryVisit = p.kind == pagekind.Revision
 		if !a.addPage(s, p) {
 			return
 		}

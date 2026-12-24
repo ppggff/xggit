@@ -121,10 +121,10 @@ func TestRecordedPageRestore(t *testing.T) {
 	results := map[string]map[string][]string{} // field, what changed, page kinds
 	seen := map[string]bool{}
 	for _, base := range state.Sessions[0].Pages {
-		if seen[base.Kind] {
+		if seen[string(base.Kind)] {
 			continue
 		}
-		seen[base.Kind] = true
+		seen[string(base.Kind)] = true
 		base.Path = repo.Path
 		before := restored(copied(base))
 		var paths []string
@@ -154,7 +154,7 @@ func TestRecordedPageRestore(t *testing.T) {
 			if results[want] == nil {
 				results[want] = map[string][]string{}
 			}
-			results[want][result] = append(results[want][result], base.Kind)
+			results[want][result] = append(results[want][result], string(base.Kind))
 		}
 	}
 	var out strings.Builder

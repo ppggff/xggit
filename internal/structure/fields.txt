@@ -171,7 +171,7 @@ session.unavailable workspace state - 0
 session.unavailableError workspace state - 0
 page.notice app state Notice 3
 page.blameSource blame runtime - 0
-page.blame blame state BlameLine,BlameRow,Reading.Blame 45
+page.blame blame state BlameLine,BlameRow,Reading.Blame 44
 page.body body content Reading.Code,Reading.Diff,Reading.SourceDigest,Reading.DiffDigest 3
 page.bodyImageData body content - 3
 page.diffSize body content - 3

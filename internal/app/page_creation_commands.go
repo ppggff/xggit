@@ -9,6 +9,7 @@ import (
 	"xggit/internal/feature"
 	"xggit/internal/gitread"
 	"xggit/internal/historyread"
+	"xggit/internal/pagekind"
 	"xggit/internal/readtarget"
 )
 
@@ -93,7 +94,7 @@ func (a *App) preparePageCreation(id string, args cmdexec.Args, s *session, p *p
 			args.Regexp = cmdexec.Bool(p.draft.Regexp())
 		}
 	case "search.open":
-		if p.kind == "search" {
+		if p.kind == pagekind.Search {
 			if _, err := searchRowForTarget(p, args); err != nil {
 				return args, nil, err
 			}
@@ -129,7 +130,7 @@ func (a *App) preparePageCreation(id string, args cmdexec.Args, s *session, p *p
 			return args, nil, err
 		}
 	case "results.open":
-		if p.kind == "search" {
+		if p.kind == pagekind.Search {
 			if !hasSelectedMatch(p) {
 				return args, nil, fmt.Errorf("请先选择搜索结果")
 			}
@@ -186,9 +187,9 @@ func (a *App) applyPageCreation(v *readLifecycleIntent) error {
 	case "history.related.open":
 		a.openRelatedReferences(s, p, args.Target)
 	case "file.history", "file.blame":
-		kind := "file"
+		kind := pagekind.File
 		if v.route == "file.blame" {
-			kind = "blame"
+			kind = pagekind.Blame
 		}
 		a.filePage(s, p, args.Revision, args.Path, kind)
 	case "workspace.open":
@@ -196,7 +197,7 @@ func (a *App) applyPageCreation(v *readLifecycleIntent) error {
 	case "code.search":
 		a.codeSearch(s, &page{pageQueryState: pageQueryState{draft: historyread.NewDraft().WithText(*args.Query).WithRegexp(*args.Regexp)}, repo: p.repo, kind: p.kind, readingSession: readingSession{ReadingTarget: p.ReadingTarget, sourceRev: p.sourceRev}})
 	case "search.open":
-		if p.kind == "search" {
+		if p.kind == pagekind.Search {
 			row, _ := searchRowForTarget(p, args)
 			return a.openMatchedFile(v, p.matches[row])
 		}
@@ -216,7 +217,7 @@ func (a *App) applyPageCreation(v *readLifecycleIntent) error {
 		}
 		a.artifactPage(s, *v.artifact, args.Kind)
 	case "results.open":
-		if p.kind == "search" {
+		if p.kind == pagekind.Search {
 			a.selectedSearchTab(s, p)
 		} else {
 			a.selectedHistoryTab(s, p)
@@ -396,7 +397,7 @@ func (a *App) openTodoPageDestination(s *session, origin *page, target string, n
 			return dest, nil
 		}
 	}
-	dest := newPage(origin.repo, "Todo", "todo")
+	dest := newPage(origin.repo, "Todo", pagekind.Todo)
 	dest.selectTodoEntry(target)
 	if comment != "" {
 		dest.selectTodoComment(target, comment)

@@ -1,13 +1,17 @@
 package app
 
-import "xggit/internal/cmdexec"
-
-import "fmt"
+import (
+	"fmt"
+	"xggit/internal/cmdexec"
+	"xggit/internal/pagekind"
+)
 
 type navVisit struct {
-	Common, Worktree, Kind, Target, Path, Label, PageKind, SourceID string
-	TargetVersion                                                   int            `json:",omitempty"`
-	PageTarget                                                      *navPageTarget `json:",omitempty"`
+	Common, Worktree, Kind, Target, Path, Label string
+	PageKind                                    pagekind.Kind
+	SourceID                                    string
+	TargetVersion                               int            `json:",omitempty"`
+	PageTarget                                  *navPageTarget `json:",omitempty"`
 }
 
 func navPageLocator(p *page) string { return pageIdentityFor(p).key }
@@ -251,16 +255,16 @@ func (a *App) rememberLoadedReadingPage(p *page) {
 		if p.primaryJob.Busy || p.detailJob.Busy || p.primaryJob.Err != "" || p.detailJob.Err != "" {
 			return
 		}
-		if p.kind == "tag" && p.tag == nil {
+		if p.kind == pagekind.Tag && p.tag == nil {
 			return
 		}
-		if (p.kind == "file" || p.kind == "revision") && len(p.commits) == 0 && !p.primaryJob.Completed {
+		if (p.kind == pagekind.File || p.kind == pagekind.Revision) && len(p.commits) == 0 && !p.primaryJob.Completed {
 			return
 		}
-		if p.kind == "blame" && !p.blame.Shown() {
+		if p.kind == pagekind.Blame && !p.blame.Shown() {
 			return
 		}
-		if p.kind == "history" {
+		if p.kind == pagekind.History {
 			if fixedFileRevision(p.commit.OID) {
 				a.rememberNavigator(navCandidate{Kind: "commit", Target: p.commit.OID, Title: p.commit.Subject(), Owner: s, Common: p.repo.Identity(), Worktree: p.repo.Path})
 			}

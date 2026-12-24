@@ -71,7 +71,7 @@ func TestRecentPagesRealGitReopenReuseAndPersistence(t *testing.T) {
 					t.Fatal(got)
 				}
 				p = s.current()
-				if p.kind != kind || navPageLocator(p) != rev || p.query.Path != "other.txt" || s.pages.Len() != before+1 {
+				if string(p.kind) != kind || navPageLocator(p) != rev || p.query.Path != "other.txt" || s.pages.Len() != before+1 {
 					t.Fatal("reopened another target", p.kind, navPageLocator(p), p.query.Path)
 				}
 				if kind == "blame" && (len(p.blame.Lines()) != 1 || p.blame.Lines()[0].OID != rev) || kind == "file" && (len(p.commits) != 2 || !p.hasDiff()) {

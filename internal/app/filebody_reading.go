@@ -1,15 +1,14 @@
 package app
 
-import "xggit/internal/stdreader"
-
 import (
 	"fmt"
 	"math"
-
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/filebodyui"
 	"xggit/internal/filebodyview"
+	"xggit/internal/pagekind"
+	"xggit/internal/stdreader"
 )
 
 func (p *page) hasSource() bool { return p != nil && p.body.HasSource() }
@@ -93,7 +92,7 @@ func (p *page) installBodyComponentPose(report filebodyui.Report) {
 	}
 }
 func (a *App) capturePageBodyReading(args cmdexec.Args) error {
-	owner, p, err := a.commandOwnerPage(args, func(p *page) bool { return contentAvailable(p) || p.kind == "artifact" && p.hasSource() })
+	owner, p, err := a.commandOwnerPage(args, func(p *page) bool { return contentAvailable(p) || p.kind == pagekind.Artifact && p.hasSource() })
 	if err != nil {
 		return err
 	}

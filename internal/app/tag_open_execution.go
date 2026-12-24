@@ -7,6 +7,7 @@ import (
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/gitread"
+	"xggit/internal/pagekind"
 )
 
 // Bounded object identity, never an annotation/body or an Undo payload.
@@ -85,7 +86,7 @@ func (a *App) tagReadGuard(v *tagOpenIntent, generation *uint64) cmdkernel.Guard
 		return cmdkernel.Guard{}
 	}
 	p := v.destination
-	if p.kind != "tag" || p.sourceRev != v.object || p.tagName != v.name || p.repo.Location() != v.location {
+	if p.kind != pagekind.Tag || p.sourceRev != v.object || p.tagName != v.name || p.repo.Location() != v.location {
 		return cmdkernel.Guard{}
 	}
 	g := a.liveHistoryGuard(&historySelectionIntent{owner: v.owner, page: p})
@@ -115,7 +116,7 @@ func (a *App) newTagExecution(result cmdexec.Result, v *tagOpenIntent) (*cmdexec
 		if err != nil {
 			return nil, err
 		}
-		v.destination = newPage(v.origin.repo, "Tag · "+refLabel(v.name), "tag")
+		v.destination = newPage(v.origin.repo, "Tag · "+refLabel(v.name), pagekind.Tag)
 		v.destination.sourceRev = v.object
 		v.destination.nameTag(v.name)
 	}
@@ -223,7 +224,7 @@ type UITagState struct {
 }
 
 func tagUIState(p *page) *UITagState {
-	if p.kind != "tag" {
+	if p.kind != pagekind.Tag {
 		return nil
 	}
 	v := &UITagState{Name: p.tagName, Revision: p.sourceRev, Loaded: p.tag != nil, Object: tagObjectValue(p.tag)}

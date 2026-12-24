@@ -2,13 +2,15 @@ package app
 
 import (
 	"fmt"
-	"github.com/egoist/mygo/ui"
 	"reflect"
 	"strings"
 	"testing"
 	"xggit/internal/cmdexec"
 	"xggit/internal/gitread"
+	"xggit/internal/pagekind"
 	"xggit/internal/workspacenav"
+
+	"github.com/egoist/mygo/ui"
 )
 
 func TestIdentitySearchKeepsAppliedScopeAndUsesLiteralEmail(t *testing.T) {
@@ -186,7 +188,7 @@ func TestSearchToolbarAndGeneratedTitlesAcrossLocalesAndWidths(t *testing.T) {
 	a := &App{prefs: defaults()}
 	a.prefs.Language = "en"
 	for _, tc := range []struct{ kind, title, want string }{{"revision", "作者 · 中文姓名", "Author · 中文姓名"}, {"revision", "结果选集 · 2", "Result Selection · 2"}, {"artifact", "提交 Patch · abc", "Commit Patch · abc"}} {
-		if got := a.pageTitle(newPage(nil, tc.title, tc.kind)); got != tc.want {
+		if got := a.pageTitle(newPage(nil, tc.title, pagekind.Kind(tc.kind))); got != tc.want {
 			t.Fatal(got, tc.want)
 		}
 	}

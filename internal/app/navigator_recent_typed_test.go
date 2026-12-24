@@ -10,12 +10,14 @@ import (
 	"testing"
 	"time"
 	"xggit/internal/operation"
+	"xggit/internal/pagekind"
 	"xggit/internal/searchread"
 	"xggit/internal/workspacenav"
 
-	"github.com/egoist/mygo/ui"
 	"xggit/internal/cmdexec"
 	"xggit/internal/gitread"
+
+	"github.com/egoist/mygo/ui"
 )
 
 func typedRecentFixture(t *testing.T, a *App, kind string) navVisit {
@@ -264,7 +266,7 @@ func TestRecentCompareSearchLatePublicationAndCancellation(t *testing.T) {
 					}
 				case "reuse-appeared":
 					appeared = newPage(s.repo, "appeared", v.PageKind)
-					init, err := a.readRecentTypedPage(context.Background(), s.repo, v.PageTarget, a.recentHistoryPolicy())
+					init, err := behaviorOf(v.PageKind).reopen(a, context.Background(), s.repo, v.PageTarget, a.recentHistoryPolicy())
 					if err != nil {
 						t.Fatal(err)
 					}
@@ -359,12 +361,12 @@ func TestRecentCompareSearchEnglishLabels(t *testing.T) {
 	a := &App{prefs: defaults()}
 	a.prefs.Language = "en"
 	for _, tc := range []struct{ kind, label, want string }{{"compare", "比较 · abc → def", "Compare · abc → def"}, {"compare", "文件 · 路径.go", "File · 路径.go"}, {"search", "结果选集 · 搜索内容", "Result Selection · 搜索内容"}} {
-		p := &page{kind: tc.kind, title: tc.label}
+		p := &page{kind: pagekind.Kind(tc.kind), title: tc.label}
 		want := tc.want
 		if got := a.pageTitle(p); got != want {
 			t.Fatal("untranslated generated prefix", got, want)
 		}
-		v := navVisit{Kind: "page", PageKind: tc.kind, Label: tc.label, TargetVersion: 1, Target: "label-only"}
+		v := navVisit{Kind: "page", PageKind: pagekind.Kind(tc.kind), Label: tc.label, TargetVersion: 1, Target: "label-only"}
 		a.prefs.NavigatorRecent = []navVisit{v}
 		if got := a.commandSuggestionLabel("navigation.recent.open", recentPageID(v)); got != want {
 			t.Fatal("untranslated menu label", got, want)

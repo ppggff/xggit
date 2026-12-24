@@ -8,6 +8,7 @@ import (
 	"time"
 	"xggit/internal/cmdexec"
 	"xggit/internal/gitread"
+	"xggit/internal/pagekind"
 	"xggit/internal/readtarget"
 )
 
@@ -101,7 +102,7 @@ func taggerLabel(raw string) string {
 
 func tagPageIndex(s *session, name, object, location string) int {
 	for i, p := range s.pages.All() {
-		if p.repo.Location() == location && p.kind == "tag" && p.sourceRev == object && p.tagName == name {
+		if p.repo.Location() == location && p.kind == pagekind.Tag && p.sourceRev == object && p.tagName == name {
 			return i
 		}
 	}
@@ -109,7 +110,7 @@ func tagPageIndex(s *session, name, object, location string) int {
 }
 
 func tagPayloadReady(p *page) bool {
-	return p != nil && p.kind == "tag" && p.tag != nil && strings.EqualFold(p.tag.OID, p.sourceRev) && p.tag.Name == p.tagName
+	return p != nil && p.kind == pagekind.Tag && p.tag != nil && strings.EqualFold(p.tag.OID, p.sourceRev) && p.tag.Name == p.tagName
 }
 
 // nameTag sets the tag a page shows. The search field starts with the same

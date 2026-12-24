@@ -29,7 +29,7 @@ func TestPageReadsShareOneStartCheckAndPublication(t *testing.T) {
 		{shared, "Before: cmdkernel.Target{Owner: guard.Owner", "Before: cmdkernel.Target{Owner: r.guard.Owner", "guard missing publish"},
 		{tag, "", "", ""},
 		{tag, "return plan.current(a) &&", "return plan.generation != 0 &&", "guard missing tagReadCurrent: plan.current(a)"},
-		{tag, `p.kind == "tag" &&`, "", `guard missing tagReadCurrent: p.kind == "tag"`},
+		{tag, "p.kind == pagekind.Tag &&", "", "guard missing tagReadCurrent: p.kind == pagekind.Tag"},
 		{tag, "		plan.discard()\n", "", "publication acts before its admission"},
 		{tag, "	plan.record = ", "	p.tag = nil\n	plan.record = ", "installs outside its publication in loadTag"},
 		{tag, "		if !plan.publish(a, v) {", "		p.tag = &result.info\n		if !plan.publish(a, v) {", "installs outside its publication in publishTagResult"},

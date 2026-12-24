@@ -7,6 +7,7 @@ import (
 	"xggit/internal/cmdkernel"
 	"xggit/internal/gitread"
 	"xggit/internal/historyread"
+	"xggit/internal/pagekind"
 )
 
 // historyRange pairs the query that produced an index with the reference
@@ -40,7 +41,7 @@ func (p *page) historyRangeFor(q gitread.Query, scope *filterState) historyRange
 	if scope != nil {
 		r.mode, r.included, r.hidden = scope.ReferenceMode, scope.Included, scope.Hidden
 	}
-	if p.kind == "file" {
+	if p.kind == pagekind.File {
 		r.mode = "fixed"
 	}
 	return r

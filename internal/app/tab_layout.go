@@ -3,6 +3,7 @@ package app
 import (
 	"maps"
 	"slices"
+	"xggit/internal/pagekind"
 
 	"github.com/egoist/mygo/ui"
 )
@@ -16,9 +17,9 @@ type tabLayout struct {
 	revision             uint64
 }
 
-func (a *App) setTabLayout(kind string, layout tabLayout) {
+func (a *App) setTabLayout(kind pagekind.Kind, layout tabLayout) {
 	if a.tabLayouts == nil {
-		a.tabLayouts = make(map[string]tabLayout)
+		a.tabLayouts = make(map[pagekind.Kind]tabLayout)
 	}
 	layout.revision = a.tabLayouts[kind].revision + 1
 	a.tabLayouts[kind] = layout
@@ -28,8 +29,8 @@ func tabColumnsEmpty(layout ui.TableLayout) bool {
 	return len(layout.Order) == 0 && len(layout.Widths) == 0
 }
 
-func (a *App) restoreTabLayouts(saved map[string]tabLayout, active string, sessions []savedSession, closed map[string]savedSession) {
-	a.tabLayouts = make(map[string]tabLayout)
+func (a *App) restoreTabLayouts(saved map[pagekind.Kind]tabLayout, active string, sessions []savedSession, closed map[string]savedSession) {
+	a.tabLayouts = make(map[pagekind.Kind]tabLayout)
 	if saved != nil {
 		for kind, layout := range saved {
 			if layout = normalizeTabLayout(kind, layout, 1, 1); !tabLayoutEmpty(layout) {
@@ -72,19 +73,19 @@ func (a *App) importTabLayout(p savedPage) {
 	if reading != nil {
 		layout.Files, filesVersion = reading.FilesColumns, reading.FilesColumnVersion
 		layout.DiffSplit = reading.DiffSplitPercent
-		switch p.Kind {
-		case "search":
+		switch p.Kind.Traits().List {
+		case pagekind.Matches:
 			layout.Primary, primaryVersion = reading.MatchesColumns, reading.MatchesColumnVersion
 			if reading.SearchSplit != 60 {
 				layout.PaneSplit = reading.SearchSplit
 			}
-		case "blame":
+		case pagekind.Lines:
 			layout.Primary, primaryVersion = reading.BlameColumns, reading.BlameColumnVersion
 		default:
 			layout.Primary, primaryVersion = reading.Columns, reading.HistoryColumnVersion
 		}
 	}
-	if p.Kind == "todo" {
+	if p.Kind == pagekind.Todo {
 		layout.PaneSplit = p.Collaboration.Split
 	}
 	layout = normalizeTabLayout(p.Kind, layout, primaryVersion, filesVersion)
@@ -111,12 +112,17 @@ func tabLayoutEmpty(v tabLayout) bool {
 }
 
 func supportsTabLayout(p *page) bool {
-	return p != nil && (readingPageKind(p.kind) || p.kind == "search" || p.kind == "blame" || p.kind == "todo")
+	if p == nil {
+		return false
+	}
+	t := p.kind.Traits()
+	return t.Reading || t.List != pagekind.NoList || t.HasPaneSplit()
 }
 
-func normalizeTabLayout(kind string, saved tabLayout, primaryVersion, filesVersion int) tabLayout {
+func normalizeTabLayout(kind pagekind.Kind, saved tabLayout, primaryVersion, filesVersion int) tabLayout {
 	var layout tabLayout
-	if readingPageKind(kind) {
+	t := kind.Traits()
+	if t.Reading {
 		layout.Files = installSavedFilesColumns(saved.Files, filesVersion)
 		if saved.CommitInfoHeight >= 100 && saved.CommitInfoHeight <= 10000 {
 			layout.CommitInfoHeight = saved.CommitInfoHeight
@@ -125,20 +131,16 @@ func normalizeTabLayout(kind string, saved tabLayout, primaryVersion, filesVersi
 			layout.DiffSplit = saved.DiffSplit
 		}
 	}
-	switch kind {
-	case "history", "file", "revision":
+	if t.HasPaneSplit() && saved.PaneSplit >= t.SplitMin && saved.PaneSplit <= t.SplitMax {
+		layout.PaneSplit = saved.PaneSplit
+	}
+	switch t.List {
+	case pagekind.Commits:
 		layout.Primary = installSavedHistoryColumns(saved.Primary, primaryVersion)
-	case "search":
+	case pagekind.Matches:
 		layout.Primary = installSavedSearchColumns(saved.Primary, primaryVersion)
-		if saved.PaneSplit >= 10 && saved.PaneSplit <= 90 {
-			layout.PaneSplit = saved.PaneSplit
-		}
-	case "blame":
+	case pagekind.Lines:
 		layout.Primary = installSavedBlameColumns(saved.Primary, primaryVersion)
-	case "todo":
-		if saved.PaneSplit >= 80 && saved.PaneSplit <= 4000 {
-			layout.PaneSplit = saved.PaneSplit
-		}
 	}
 	if tabColumnsEmpty(layout.Primary) {
 		layout.Primary = ui.TableLayout{}

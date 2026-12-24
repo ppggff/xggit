@@ -10,6 +10,7 @@ import (
 	"strings"
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
+	"xggit/internal/pagekind"
 )
 
 type referenceScopeSummary struct {
@@ -119,7 +120,7 @@ func prepareReferenceScope(id string, args cmdexec.Args, s *session, p *page) (*
 			mode, target, enabled = "include", strings.TrimPrefix(target, "include:"), false
 		case strings.HasPrefix(target, "hide:"):
 			mode, target, enabled = "hide", strings.TrimPrefix(target, "hide:"), false
-		case target == "all" && p.kind == "history" && (p.referenceMode == "selected" || len(p.included)+len(p.hidden) > 0):
+		case target == "all" && p.kind == pagekind.History && (p.referenceMode == "selected" || len(p.included)+len(p.hidden) > 0):
 			mode, target = "all", ""
 		default:
 			return nil, nil

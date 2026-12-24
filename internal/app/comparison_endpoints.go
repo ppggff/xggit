@@ -4,6 +4,7 @@ import (
 	"context"
 
 	"xggit/internal/gitread"
+	"xggit/internal/pagekind"
 )
 
 func fixedCommitPair(repo *gitread.Repo, c gitread.Comparison) bool {
@@ -30,13 +31,13 @@ func (p *page) installComparisonEndpoints(pair [2]gitread.Commit) {
 		return
 	}
 	p.comparisonEndpoints = pair
-	if p.kind == "compare" && p.comparisonInspection == nil && pair[1].OID != "" && pair[1].OID == p.Comparison.New {
+	if p.kind == pagekind.Compare && p.comparisonInspection == nil && pair[1].OID != "" && pair[1].OID == p.Comparison.New {
 		p.commit = pair[1]
 	}
 }
 
 func (p *page) explicitCommitComparison() bool {
-	return p.comparisonInspection == nil && (p.kind == "compare" || p.selected.Len() == 2) && fixedCommitPair(p.repo, p.Comparison)
+	return p.comparisonInspection == nil && (p.kind == pagekind.Compare || p.selected.Len() == 2) && fixedCommitPair(p.repo, p.Comparison)
 }
 
 func (p *page) comparisonCommitPair() (pair [2]gitread.Commit) {

@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"strings"
 	"xggit/internal/cmdexec"
+	"xggit/internal/pagekind"
 )
 
 type keyboardRuntime struct {
@@ -73,12 +74,12 @@ func (a *App) workspaceFocusKey(target string) (string, error) {
 	}
 	switch target {
 	case "blame":
-		if p.kind != "blame" {
+		if p.kind != pagekind.Blame {
 			return "", fmt.Errorf("请先打开 Blame 页面")
 		}
 		return pageFocusKey(p, "blame-list"), nil
 	case "search-results", "search-input", "search-context":
-		if p.kind != "search" {
+		if p.kind != pagekind.Search {
 			return "", fmt.Errorf("请先打开代码搜索结果")
 		}
 		if target == "search-results" {
@@ -107,7 +108,7 @@ func (a *App) workspaceFocusKey(target string) (string, error) {
 		if hasHistory(p) && p.commit.OID == "" {
 			return "", fmt.Errorf("请先选择提交")
 		}
-		if p.kind == "blame" || p.kind == "search" || p.kind == "tag" || p.kind == "artifact" || p.loadingSnapshot {
+		if p.kind == pagekind.Blame || p.kind == pagekind.Search || p.kind == pagekind.Tag || p.kind == pagekind.Artifact || p.loadingSnapshot {
 			return "", fmt.Errorf("当前页面没有可操作的文件列表")
 		}
 		name := "file-list"
@@ -162,7 +163,7 @@ func focusRegion(key string) string {
 }
 func (a *App) keyboardSnapshot() UIFocusState {
 	out := UIFocusState{RequestSerial: a.keyboard.serial, RequestedTarget: a.keyboard.pendingTarget, Error: a.keyboard.err, Key: a.keyboardCurrent(), Region: focusRegion(a.keyboardContext()), PendingKey: a.keyboard.pending, Targets: []UIFocusTarget{}}
-	if out.Region == "history-search" && a.current() != nil && a.current().current() != nil && a.current().current().kind == "search" {
+	if out.Region == "history-search" && a.current() != nil && a.current().current() != nil && a.current().current().kind == pagekind.Search {
 		out.Region = "search-input"
 	}
 	if a.resume != nil {

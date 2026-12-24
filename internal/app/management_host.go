@@ -7,15 +7,17 @@ import (
 	"strings"
 	"time"
 
-	"github.com/egoist/mygo/ui"
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/collaboration"
 	"xggit/internal/collaborationui"
 	"xggit/internal/connectionui"
 	"xggit/internal/managementui"
+	"xggit/internal/pagekind"
 	"xggit/internal/repocatalog"
 	"xggit/internal/settingsui"
+
+	"github.com/egoist/mygo/ui"
 )
 
 // The choice is runtime-only. Workspace restore still owns the catalog's
@@ -398,13 +400,13 @@ func (a *App) restoreManagementDraft(s *session, d collaboration.Draft) error {
 		return err
 	}
 	onOriginal := p.id == d.Page && sameCollaborationAnchor(anchor, collaborationAnchor(p))
-	if !onOriginal && p.kind != "todo" {
+	if !onOriginal && p.kind != pagekind.Todo {
 		result := a.invokeCommand("todo.open", "button", a.pageCommandArguments(s, p))
 		if result.Error != nil {
 			return fmt.Errorf("%s", result.Error.Message)
 		}
 		p = s.current()
-		if p == nil || p.kind != "todo" {
+		if p == nil || p.kind != pagekind.Todo {
 			return fmt.Errorf("未能打开草稿恢复页面")
 		}
 	}

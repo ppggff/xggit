@@ -6,6 +6,7 @@ import (
 
 	"xggit/internal/cmdexec"
 	"xggit/internal/gitread"
+	"xggit/internal/pagekind"
 )
 
 // Identity is independent of whether the reader has been materialized. Prefer
@@ -54,11 +55,11 @@ func sameReadingTarget(tab, candidate *page, content *fileContent) bool {
 	if !candidate.readingKey().matches(tab) || tab.comparisonInspection != nil {
 		return false
 	}
-	if tab.kind == "file" {
+	if tab.kind == pagekind.File {
 		q := tab.query
 		return q.Text == "" && q.Since == "" && q.Until == "" && len(q.Filters) == 0 && len(q.Exact) == 0 && len(q.Tips) == 1
 	}
-	if tab.kind != "compare" {
+	if tab.kind != pagekind.Compare {
 		return true
 	}
 	if tab.mode != candidate.mode {

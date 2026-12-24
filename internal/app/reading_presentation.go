@@ -4,7 +4,6 @@ import (
 	"crypto/sha256"
 	"encoding/json"
 	"fmt"
-	"github.com/egoist/mygo/ui"
 	"math"
 	"path/filepath"
 	"strconv"
@@ -13,6 +12,9 @@ import (
 	"xggit/internal/cmdkernel"
 	"xggit/internal/filebodyview"
 	"xggit/internal/gitread"
+	"xggit/internal/pagekind"
+
+	"github.com/egoist/mygo/ui"
 )
 
 // Small scalar facts describe changes to reading controls, never document text
@@ -160,11 +162,11 @@ func (a *App) readingPresentationPlan(id string, args cmdexec.Args, p *page) (be
 		if !supportsTabLayout(p) {
 			return fail("当前页面没有可恢复的标签布局")
 		}
-		before = presentationSummary{Kind: "tab-layout", Field: p.kind}
+		before = presentationSummary{Kind: "tab-layout", Field: string(p.kind)}
 		if layout := a.tabLayouts[p.kind]; !tabLayoutEmpty(layout) {
 			before.Value = cmdkernel.Key(layout)
 		}
-		after = presentationSummary{Kind: "tab-layout", Field: p.kind}
+		after = presentationSummary{Kind: "tab-layout", Field: string(p.kind)}
 		swap = func() { a.setTabLayout(p.kind, tabLayout{}) }
 		return
 	}
@@ -173,7 +175,7 @@ func (a *App) readingPresentationPlan(id string, args cmdexec.Args, p *page) (be
 		if e != nil {
 			return fail(e.Error())
 		}
-		if args.Panel == "search-results" && (p == nil || p.kind != "search" || p.restoreParked()) {
+		if args.Panel == "search-results" && (p == nil || p.kind != pagekind.Search || p.restoreParked()) {
 			return fail("当前页面没有搜索结果分隔区")
 		}
 		if args.Panel == "diff-sides" && (!contentAvailable(p) || p.preview != 0 || a.effectiveReadingOptions(p).Layout != 0) {
@@ -336,7 +338,7 @@ func (a *App) readingPresentationPlan(id string, args cmdexec.Args, p *page) (be
 			}
 			before.Visible = p.filtersOpen
 		case "search-records":
-			if !hasHistory(p) && p.kind != "search" {
+			if !hasHistory(p) && p.kind != pagekind.Search {
 				return fail("当前页面没有搜索输入")
 			}
 			before.Visible = p.searchRecords.open
@@ -351,7 +353,7 @@ func (a *App) readingPresentationPlan(id string, args cmdexec.Args, p *page) (be
 			}
 			before.Visible = p.comparisonMetadata
 		case "comparison-compact":
-			if _, _, ok := p.comparisonListPair(); p.kind != "compare" || !ok {
+			if _, _, ok := p.comparisonListPair(); p.kind != pagekind.Compare || !ok {
 				return fail("当前页面没有可读取的比较历史")
 			}
 			before.Visible = p.comparisonCompact
@@ -366,7 +368,7 @@ func (a *App) readingPresentationPlan(id string, args cmdexec.Args, p *page) (be
 		case "comparison-history", "comparison-common", "comparison-file-history":
 			_, _, paired := p.comparisonListPair()
 			path, _ := p.comparisonListFile()
-			if p.kind != "compare" || !paired || args.Panel == "comparison-file-history" && *args.Visible && path == "" {
+			if p.kind != pagekind.Compare || !paired || args.Panel == "comparison-file-history" && *args.Visible && path == "" {
 				return fail("当前页面没有可读取的比较历史")
 			}
 			before.ComparisonHistory, before.ComparisonCommon, before.ComparisonFile = p.comparisonHistoryOpen, p.comparisonCommon, p.comparisonFileHistory
@@ -582,7 +584,7 @@ func (a *App) readingPresentationPlan(id string, args cmdexec.Args, p *page) (be
 }
 func (a *App) searchInputPlan(p *page, args cmdexec.Args) (before, after presentationSummary, swap func(), stored *prefs, err error) {
 	swap = func() {}
-	if !hasHistory(p) && p.kind != "search" {
+	if !hasHistory(p) && p.kind != pagekind.Search {
 		err = fmt.Errorf("当前页面没有搜索输入")
 		return
 	}
@@ -620,7 +622,7 @@ func (a *App) searchInputPlan(p *page, args cmdexec.Args) (before, after present
 	if field == "" {
 		field = "text"
 	}
-	if args.Kind != "" && p.kind == "search" {
+	if args.Kind != "" && p.kind == pagekind.Search {
 		err = fmt.Errorf("代码结果页不切换搜索类型")
 		return
 	}
@@ -895,7 +897,7 @@ func (a *App) readingPresentationAvailability(id string, p *page) string {
 			return "请先打开 Markdown 预览"
 		}
 	case "search.input":
-		if !hasHistory(p) && p.kind != "search" {
+		if !hasHistory(p) && p.kind != pagekind.Search {
 			return "当前页面没有搜索输入"
 		}
 	case "page.top":
@@ -909,7 +911,7 @@ func (a *App) readingPresentationAvailability(id string, p *page) string {
 			return historyReadingReason
 		}
 	case "file.history.configure":
-		if p.kind != "file" {
+		if p.kind != pagekind.File {
 			return "请先打开文件历史"
 		}
 	case "file.load":
@@ -951,7 +953,7 @@ func (a *App) readingPresentationFormField(id, field string) bool {
 		return v["direction"] == "set"
 	}
 	if id == "search.input" {
-		if field == "kind" && a.panelOwnerContext() != nil && a.panelOwnerContext().current().kind == "search" {
+		if field == "kind" && a.panelOwnerContext() != nil && a.panelOwnerContext().current().kind == pagekind.Search {
 			return false
 		}
 		if field == "kind" || field == "regexp" {

@@ -7,12 +7,14 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/egoist/mygo/ui"
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/gitread"
+	"xggit/internal/pagekind"
 	"xggit/internal/searchview"
 	"xggit/internal/workspacenav"
+
+	"github.com/egoist/mygo/ui"
 )
 
 func resultFacts(r cmdexec.Result, kind string) []cmdkernel.Effect {
@@ -268,7 +270,7 @@ func TestResultSelectionRestorationAndExplicitOwner(t *testing.T) {
 			var saved savedPage
 			json.Unmarshal(data, &saved)
 			b := &App{prefs: defaults()}
-			dest := newPage(p.repo, "restored", kind)
+			dest := newPage(p.repo, "restored", pagekind.Kind(kind))
 			owner := &session{repo: p.repo, pages: workspacenav.Of(dest)}
 			b.sessions = workspacenav.Of(owner)
 			rq := fileSelectionQueue(b)

@@ -9,6 +9,7 @@ import (
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/filebodyview"
+	"xggit/internal/pagekind"
 )
 
 func (a *App) selectionToken(s *session, p *page) string {
@@ -220,7 +221,7 @@ func (a *App) objectUI(req automation.Request, r automation.ObjectRequest, t add
 	if p.hasDiff() || p.hasSource() {
 		add("viewer")
 	}
-	if p.kind == "todo" {
+	if p.kind == pagekind.Todo {
 		add("discussion")
 	}
 	if len(p.files) > 0 {

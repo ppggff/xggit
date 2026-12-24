@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"xggit/internal/gitread"
+	"xggit/internal/pagekind"
 )
 
 type searchRecord struct {
@@ -53,7 +54,7 @@ func recordKey(r *gitread.Repo) string {
 	return r.Location()
 }
 func makeSearchRecord(s *session, p *page, q gitread.Query, code bool) searchRecord {
-	v := searchRecord{Worktree: p.repo.Path, Query: cloneSearchQuery(q), Mode: "history", FileHistory: p.kind == "file"}
+	v := searchRecord{Worktree: p.repo.Path, Query: cloneSearchQuery(q), Mode: "history", FileHistory: p.kind == pagekind.File}
 	if code {
 		v.Mode = "code"
 		v.Revision = p.sourceRev
@@ -142,11 +143,11 @@ func (a *App) changeSearchRecord(r *gitread.Repo, id string, action string) {
 	a.save()
 }
 func prepareRecordedSearch(r *gitread.Repo, v searchRecord) *page {
-	kind := "revision"
+	kind := pagekind.Revision
 	if v.Mode == "code" {
-		kind = "search"
+		kind = pagekind.Search
 	} else if v.FileHistory {
-		kind = "file"
+		kind = pagekind.File
 	}
 	p := newPage(r, v.Query.Kind+" · "+v.Query.SearchLabel(), kind)
 	p.query = cloneSearchQuery(v.Query)

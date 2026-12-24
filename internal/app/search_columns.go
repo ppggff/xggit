@@ -2,13 +2,15 @@ package app
 
 import (
 	"fmt"
-	"github.com/egoist/mygo/ui"
 	"slices"
 	"strconv"
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/feature"
+	"xggit/internal/pagekind"
 	"xggit/internal/searchview"
+
+	"github.com/egoist/mygo/ui"
 )
 
 func searchColumnsDefinition() commandDefinition {
@@ -24,7 +26,7 @@ func searchColumnID(id string) bool {
 	return slices.Contains([]string{"path", "line", "text"}, id)
 }
 func (a *App) searchColumnsState(p *page) *UIHistoryColumns {
-	if p.kind != "search" {
+	if p.kind != pagekind.Search {
 		return nil
 	}
 	v := historyColumnValues(a.tabLayouts[p.kind].Primary)
@@ -38,7 +40,7 @@ func (a *App) prepareSearchColumns(p *page, args cmdexec.Args) (ui.TableLayout, 
 	if p.listTarget() != nil {
 		return ui.TableLayout{}, fmt.Errorf("请等待搜索恢复完成")
 	}
-	if p.kind != "search" {
+	if p.kind != pagekind.Search {
 		return ui.TableLayout{}, fmt.Errorf("当前页面不支持搜索列布局")
 	}
 	if args.ProjectionToken != "" && args.ProjectionToken != a.searchColumnsState(p).Token {

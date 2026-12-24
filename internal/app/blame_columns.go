@@ -2,13 +2,15 @@ package app
 
 import (
 	"fmt"
-	"github.com/egoist/mygo/ui"
 	"slices"
 	"strconv"
 	"xggit/internal/blameview"
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/feature"
+	"xggit/internal/pagekind"
+
+	"github.com/egoist/mygo/ui"
 )
 
 func blameColumnsDefinition() commandDefinition {
@@ -24,7 +26,7 @@ func blameColumnID(id string) bool {
 	return slices.Contains([]string{"commit", "author", "line", "text"}, id)
 }
 func (a *App) blameColumnsState(p *page) *UIHistoryColumns {
-	if p.kind != "blame" {
+	if p.kind != pagekind.Blame {
 		return nil
 	}
 	v := historyColumnValues(a.tabLayouts[p.kind].Primary)
@@ -35,7 +37,7 @@ func (a *App) blameColumnsState(p *page) *UIHistoryColumns {
 	return out
 }
 func (a *App) prepareBlameColumns(p *page, args cmdexec.Args) (ui.TableLayout, error) {
-	if p.kind != "blame" {
+	if p.kind != pagekind.Blame {
 		return ui.TableLayout{}, fmt.Errorf("当前页面不支持Blame列布局")
 	}
 	if args.ProjectionToken != "" && args.ProjectionToken != a.blameColumnsState(p).Token {

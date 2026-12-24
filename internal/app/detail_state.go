@@ -7,6 +7,7 @@ import (
 
 	"xggit/internal/filebodyview"
 	"xggit/internal/gitread"
+	"xggit/internal/pagekind"
 )
 
 // Keep the previous, internally consistent detail while the next selection is
@@ -103,7 +104,7 @@ func installFileIdentity(p *page, f gitread.File) {
 }
 func detailMatchesSnapshot(p *page) bool {
 	old := p.detail.shown
-	return old != nil && p.commit.OID == old.commit.OID && p.Comparison == old.Comparison && p.mode == old.mode && p.Scope == old.Scope && p.Side == old.Side && p.fullContext == old.fullContext && (p.kind != "file" || p.onlyFile == old.onlyFile && p.follow == old.follow && p.query.Path == old.query.Path)
+	return old != nil && p.commit.OID == old.commit.OID && p.Comparison == old.Comparison && p.mode == old.mode && p.Scope == old.Scope && p.Side == old.Side && p.fullContext == old.fullContext && (p.kind != pagekind.File || p.onlyFile == old.onlyFile && p.follow == old.follow && p.query.Path == old.query.Path)
 }
 
 // Context expansion, column layout and other display options do not change

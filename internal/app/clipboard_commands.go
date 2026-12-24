@@ -4,16 +4,18 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"github.com/egoist/mygo/ui/markdown/parser"
 	"slices"
 	"strconv"
 	"strings"
 	"time"
 
+	"github.com/egoist/mygo/ui/markdown/parser"
+
 	"xggit/internal/agentguide"
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/gitread"
+	"xggit/internal/pagekind"
 )
 
 // Metadata only: the result cache and operation history never retain copied text.
@@ -151,7 +153,7 @@ func (a *App) resolveClipboard(args cmdexec.Args) (*clipboardIntent, error) {
 						co.OID = target
 					}
 				}
-				if p.kind == "blame" && target != "" {
+				if p.kind == pagekind.Blame && target != "" {
 					co = gitread.Commit{}
 					for _, line := range p.blame.Lines() {
 						if line.OID == target {
@@ -236,7 +238,7 @@ func (a *App) resolveClipboard(args cmdexec.Args) (*clipboardIntent, error) {
 					return nil, fmt.Errorf("历史条件已变化")
 				}
 			case "artifact":
-				if p.kind != "artifact" || !p.hasSource() || p.fileJob.Busy {
+				if p.kind != pagekind.Artifact || !p.hasSource() || p.fileJob.Busy {
 					return nil, fmt.Errorf("Diff/Patch 尚未读取")
 				}
 				text, target = string(p.raw), p.id
@@ -458,7 +460,7 @@ func (a *App) clipboardSuggestions(field string) []string {
 		}
 		return out
 	}
-	if p.kind == "blame" {
+	if p.kind == pagekind.Blame {
 		for _, line := range p.blame.Lines() {
 			add(line.OID)
 		}

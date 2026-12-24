@@ -174,7 +174,7 @@ func TestRestoredPageReadPortsRejectMissingOrForeignPayloadAndStaleGeneration(t 
 	s := a.current()
 	saved := capturePage(p)
 	binding := gitread.NewBinding(a.gitExecutor())
-	plan := &pageRestoreRead{owner: s, page: p, snapshot: &saved, generation: p.primaryJob.Seq + 1, guard: a.historyOwnerGuard(s, p), resources: taskResources{binding: binding}, request: historyread.RestoreRequest{Location: p.repo.Location(), Common: p.repo.Identity(), Kind: p.kind, Commit: p.commit.OID}}
+	plan := &pageRestoreRead{owner: s, page: p, snapshot: &saved, generation: p.primaryJob.Seq + 1, guard: a.historyOwnerGuard(s, p), resources: taskResources{binding: binding}, request: historyread.RestoreRequest{Location: p.repo.Location(), Common: p.repo.Identity(), Kind: string(p.kind), Commit: p.commit.OID}}
 	p.primaryJob.Seq = plan.generation
 	p.primary.begin(primaryTarget{saved: &saved, unverified: true}, plan.generation)
 	a.taskBinding = binding

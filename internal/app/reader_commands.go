@@ -9,6 +9,7 @@ import (
 	"xggit/internal/cmdkernel"
 	"xggit/internal/filebodyview"
 	"xggit/internal/filereading"
+	"xggit/internal/pagekind"
 	"xggit/internal/readingcontrol"
 	"xggit/internal/stdreader"
 )
@@ -78,13 +79,13 @@ func readerArgs(id string, args cmdexec.Args) cmdexec.Args {
 }
 
 func acceptsPageReader(p *page) bool {
-	return contentAvailable(p) || p != nil && p.kind == "artifact" && p.hasSource()
+	return contentAvailable(p) || p != nil && p.kind == pagekind.Artifact && p.hasSource()
 }
 
 func (a *App) readerSideVisible(p *page, side string) bool {
 	switch side {
 	case "source":
-		return p.hasSource() && (p.kind == "artifact" || p.preview == 1)
+		return p.hasSource() && (p.kind == pagekind.Artifact || p.preview == 1)
 	case "old", "new":
 		return p.preview == 0 && p.hasDiff() && (side == "new" || a.effectiveReadingOptions(p).Layout != 1)
 	}

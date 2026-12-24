@@ -7,6 +7,7 @@ import (
 	"xggit/internal/cmdkernel"
 	"xggit/internal/collaboration"
 	"xggit/internal/gitread"
+	"xggit/internal/pagekind"
 )
 
 type collaborationIndex struct {
@@ -33,7 +34,7 @@ func (a *App) collaborationIndexKeyForProjection(s *session, p *page, projection
 // Materializes a derived Git-read cache. It never changes saved view intent or
 // history ranges; restore installs the intent and lifecycle maintenance reads it.
 func (a *App) maintainCollaborationIndex(s *session, p *page) {
-	if p == nil || p.kind != "todo" || p.todo.Branch == "" || a.collaboration.store == nil || p.sourceJob.Busy {
+	if p == nil || p.kind != pagekind.Todo || p.todo.Branch == "" || a.collaboration.store == nil || p.sourceJob.Busy {
 		return
 	}
 	_, projection := a.collaborationViewState(s)
@@ -166,7 +167,7 @@ func (a *App) openCollaborationLocation(v *readLifecycleIntent) error {
 			return nil, err
 		}
 		return func() {
-			q := newPage(repo, "评论位置 · "+a.short(anchor.OID), "history")
+			q := newPage(repo, "评论位置 · "+a.short(anchor.OID), pagekind.History)
 			restorePageSidebar(q, capturePageSidebar(p))
 			if !a.addPage(s, q) {
 				return
@@ -244,7 +245,7 @@ func (a *App) reuseCommentPage(v *readLifecycleIntent, location collaboration.An
 		case "commit":
 			return hasHistory(q) && saved.Commit == location.OID && len(saved.Selected) <= 1
 		case "comparison":
-			return (q.kind == "compare" || len(saved.Selected) == 2) && saved.Comparison.Old == location.Old && saved.Comparison.New == location.New
+			return (q.kind == pagekind.Compare || len(saved.Selected) == 2) && saved.Comparison.Old == location.Old && saved.Comparison.New == location.New
 		case "line":
 			if location.Old == location.New {
 				return saved.Mode == 1 && saved.CurrentPath == location.Path && saved.SourceRev == location.New

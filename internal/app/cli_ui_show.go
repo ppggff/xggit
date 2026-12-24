@@ -14,6 +14,7 @@ import (
 	"xggit/internal/collaboration"
 	"xggit/internal/feature"
 	"xggit/internal/gitread"
+	"xggit/internal/pagekind"
 	"xggit/internal/readtarget"
 	"xggit/internal/sourceread"
 )
@@ -275,11 +276,11 @@ func (a *App) applyCLIShow(v *readLifecycleIntent) error {
 	a.automation.ui.steering++
 	d.originalView = a.cliViewToken(s, p)
 	if !d.source {
-		dest, err := a.openTodoPageDestination(s, p, d.todoEntry, d.todoID != "" && p.kind == "todo", d.todoComment)
+		dest, err := a.openTodoPageDestination(s, p, d.todoEntry, d.todoID != "" && p.kind == pagekind.Todo, d.todoComment)
 		if err != nil {
 			return err
 		}
-		if dest.kind == "todo" && dest.todoListValue().Selected == d.todoEntry && a.foregroundPage(s, dest) {
+		if dest.kind == pagekind.Todo && dest.todoListValue().Selected == d.todoEntry && a.foregroundPage(s, dest) {
 			d.arrived = dest.id
 		}
 		return nil

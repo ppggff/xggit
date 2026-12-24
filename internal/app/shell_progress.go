@@ -1,8 +1,9 @@
 package app
 
-import "xggit/internal/cmdexec"
-
-import "time"
+import (
+	"time"
+	"xggit/internal/cmdexec"
+)
 
 const shellProgressDelay = 250 * time.Millisecond
 
@@ -29,16 +30,9 @@ func (a *App) shellProgress(now time.Time) (shellProgressTask, time.Duration) {
 	}
 	if s := a.current(); s != nil && s.repo != nil {
 		if p := s.current(); p != nil {
-			history := "读取历史"
-			switch {
-			case p.restoring():
+			history := p.kind.Traits().Loading
+			if p.restoring() {
 				history = "恢复页面"
-			case p.kind == "search":
-				history = "代码搜索"
-			case p.kind == "blame":
-				history = "读取 Blame"
-			case p.kind == "tag":
-				history = "读取标签"
 			}
 			slots := p.jobRefs(s)
 			// Suppress only the duplicate cancel button. In locate mode

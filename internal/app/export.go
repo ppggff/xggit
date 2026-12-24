@@ -6,8 +6,10 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/egoist/mygo/ui"
 	"xggit/internal/gitread"
+	"xggit/internal/pagekind"
+
+	"github.com/egoist/mygo/ui"
 )
 
 func csvBytes(header []string, rows [][]string) ([]byte, error) {
@@ -53,7 +55,7 @@ func historyExport(repo string, q gitread.Query, commits []gitread.Commit, forma
 func exportName(prefix, ext string) string { return "xggit-" + prefix + "." + ext }
 
 func (a *App) artifactPage(s *session, source artifactSource, kind string) {
-	p := newPage(source.repo, kind+" · "+a.short(source.comparison.New), "artifact")
+	p := newPage(source.repo, kind+" · "+a.short(source.comparison.New), pagekind.Artifact)
 	p.Comparison = source.comparison
 	p.Comparison.IgnoreSpace = false
 	p.commit = source.commit
@@ -103,7 +105,7 @@ func cancelPageRead(p *page) {
 		cancelDirectoryRead(p)
 		return
 	}
-	if p.kind == "artifact" {
+	if p.kind == pagekind.Artifact {
 		p.fileJob.Stop()
 		p.fileJob.Err = ""
 		p.message = "读取已取消，请刷新重试"
@@ -118,7 +120,7 @@ func cancelPageRead(p *page) {
 	}
 	commit, comparison := p.commit, p.Comparison
 	p.clearCommitDetails("读取已取消，请重新选择")
-	if p.kind == "working" || p.kind == "compare" || p.kind == "stash" {
+	if p.kind == pagekind.Working || p.kind == pagekind.Compare || p.kind == pagekind.Stash {
 		p.commit = commit
 		p.Comparison = comparison
 		p.message = "读取已取消，请刷新重试"

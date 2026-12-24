@@ -2,7 +2,6 @@ package app
 
 import (
 	"fmt"
-	"github.com/egoist/mygo/ui"
 	"slices"
 	"sort"
 	"strings"
@@ -11,7 +10,10 @@ import (
 	"xggit/internal/collaboration"
 	"xggit/internal/collaborationui"
 	"xggit/internal/collaborationview"
+	"xggit/internal/pagekind"
 	"xggit/internal/workingcommentread"
+
+	"github.com/egoist/mygo/ui"
 )
 
 func collaborationDraft(state collaboration.State, space, pageID, editing string) (collaboration.Request, string, error) {
@@ -118,7 +120,7 @@ func (a *App) collaborationModel(s *session, p *page, compact bool, override *co
 	t := localeText(locales)
 	todo := p.todoListValue()
 	m := collaborationui.Model{NoRowHover: a.prefs.noListHover("todo"), Scroll: todo.Scroll, ListScroll: todo.ListScroll, Scene: p.id + "/collaboration", Repository: a.repositoryCommandKey(s), Page: p.id, Compact: compact, Collapsed: cloneFlags(p.collaboration.Collapsed), Selected: todo.Selected, Thread: p.collaboration.Thread, Query: todo.Query, Filter: todo.Filter, Editing: commentEditorTarget(p.collaboration.Editing), Error: t(a.collaboration.err)}
-	m.DetailsHidden = !compact && p.kind == "todo" && p.detailsHidden
+	m.DetailsHidden = !compact && p.kind == pagekind.Todo && p.detailsHidden
 	if len(locales) > 0 && language(locales[0]) == "en" {
 		m.Labels = englishCollaborationLabels
 	}
@@ -136,7 +138,7 @@ func (a *App) collaborationModel(s *session, p *page, compact bool, override *co
 	state, projection := a.collaborationViewState(s)
 	var locations map[string]workingcommentread.Location
 	overview := false
-	if compact && override == nil && p.kind == "working" {
+	if compact && override == nil && p.kind == pagekind.Working {
 		m.WorkingHistory, m.HistoryOpen = true, p.collaboration.HistoryOpen
 		overview = anchor.Kind == "working" && anchor.Source == "all"
 		if overview {
@@ -212,7 +214,7 @@ func (a *App) collaborationModel(s *session, p *page, compact bool, override *co
 		m.ScrollKey = m.PanelKey
 		m.Scroll = p.collaboration.Positions[m.ScrollKey]
 	}
-	m.VirtualDiscussion = !compact && p.kind == "todo" || compact &&
+	m.VirtualDiscussion = !compact && p.kind == pagekind.Todo || compact &&
 		(override == nil && windowedWholeDiscussion(anchor) || override != nil && anchor.Kind == "line")
 	if m.VirtualDiscussion {
 		m.DiscussionGeneration = projection.generation

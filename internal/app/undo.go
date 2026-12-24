@@ -6,6 +6,7 @@ import (
 	"slices"
 	"xggit/internal/gitread"
 	"xggit/internal/operation"
+	"xggit/internal/pagekind"
 	"xggit/internal/workspacesnapshot"
 )
 
@@ -73,9 +74,9 @@ func currentFilter(s *session, p *page) filterState {
 	if hasHistory(p) {
 		source = ""
 	} // Displayed blob revision is not a query owner.
-	scope := []string{p.kind, p.repo.Path, source}
+	scope := []string{string(p.kind), p.repo.Path, source}
 	// Tips identify a frozen page. Elsewhere they only resolve the references.
-	if (p.kind == "file" || p.kind == "revision") && !p.dynamicReferences() {
+	if (p.kind == pagekind.File || p.kind == pagekind.Revision) && !p.dynamicReferences() {
 		scope = append(scope, p.query.Tips...)
 	}
 	return filterState{ReferenceMode: p.referenceMode, Context: scope, Query: filterQuery(q), Included: cloneFlags(p.included), Hidden: cloneFlags(p.hidden)}

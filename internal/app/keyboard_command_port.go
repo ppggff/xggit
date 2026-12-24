@@ -2,12 +2,14 @@ package app
 
 import (
 	"fmt"
-	"github.com/egoist/mygo/ui"
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/keyboardcommand"
 	"xggit/internal/keyboardui"
 	"xggit/internal/keyboardview"
+	"xggit/internal/pagekind"
+
+	"github.com/egoist/mygo/ui"
 )
 
 type shortcutBinding struct {
@@ -27,7 +29,7 @@ func (a *App) shortcutSearchRows(p *page) string {
 	if p != nil && p.hasCommitTable() && (p.hasComparisonTable() || p.historyFind.Enabled) {
 		return cmdkernel.Key([]any{p.historyListProjection().key, *p.activeHistoryFind()})
 	}
-	if p == nil || p.kind != "search" {
+	if p == nil || p.kind != pagekind.Search {
 		return ""
 	}
 	first := ""
@@ -86,14 +88,14 @@ func (a *App) projectShortcuts() shortcutFrame {
 			target := spec.target
 			if p := f.page; p != nil {
 				if target == "history" {
-					if p.kind == "blame" {
+					if p.kind == pagekind.Blame {
 						target = "blame"
 					}
-					if p.kind == "search" {
+					if p.kind == pagekind.Search {
 						target = "search-results"
 					}
 				}
-				if p.kind == "search" {
+				if p.kind == pagekind.Search {
 					if target == "history-search" {
 						target = "search-input"
 					}

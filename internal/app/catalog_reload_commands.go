@@ -7,6 +7,7 @@ import (
 	"xggit/internal/cmdkernel"
 	"xggit/internal/gitread"
 	"xggit/internal/historyread"
+	"xggit/internal/pagekind"
 	"xggit/internal/repocatalog"
 )
 
@@ -135,7 +136,7 @@ func (a *App) installCatalogReload(e *cmdexec.Execution, target *catalogReloadTa
 		s.refs, s.worktrees, s.stashes = prepared.Refs, prepared.Worktrees, prepared.Stashes
 		p.awaitRestore(&saved)
 		target.prepared = true
-		target.emptySearch = p.kind == "search" && !restoreCodeSearch(saved)
+		target.emptySearch = p.kind == pagekind.Search && !restoreCodeSearch(saved)
 	}) {
 		return cmdkernel.ErrClosed
 	}
@@ -163,7 +164,7 @@ func (a *App) coordinateCatalogReload(e *cmdexec.Execution) {
 		}
 		for _, receipt := range e.Kernel.Result.Receipts {
 			for _, effect := range receipt.Effects {
-				if lifecycleFact.In(effect.After) != nil && lifecycleFact.In(effect.After).PageID == target.page.id && (bodyFact.In(effect.After) != nil && bodyFact.In(effect.After).Status == "ready" || effect.Kind == "page.restored" && (target.emptySearch || target.page.kind == "todo")) {
+				if lifecycleFact.In(effect.After) != nil && lifecycleFact.In(effect.After).PageID == target.page.id && (bodyFact.In(effect.After) != nil && bodyFact.In(effect.After).Status == "ready" || effect.Kind == "page.restored" && (target.emptySearch || target.page.kind == pagekind.Todo)) {
 					target.ready = true
 				}
 			}

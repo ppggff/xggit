@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"slices"
 	"xggit/internal/gitread"
+	"xggit/internal/pagekind"
 )
 
 // Artifact sources are frozen at preparation; a clicked row is independent of
@@ -51,6 +52,6 @@ func prepareArtifactSource(p *page, target string) (*artifactSource, error) {
 	if len(source.commit.Parents) == 1 {
 		old = source.commit.Parents[0]
 	}
-	source.mail = source.commit.OID != "" && !source.commit.Shallow && len(source.commit.Parents) <= 1 && source.comparison.New == source.commit.OID && source.comparison.Old == old && source.comparison.Scope == "" && (target != "" || p.kind != "compare" && p.kind != "stash" && p.selected.Len() <= 1)
+	source.mail = source.commit.OID != "" && !source.commit.Shallow && len(source.commit.Parents) <= 1 && source.comparison.New == source.commit.OID && source.comparison.Old == old && source.comparison.Scope == "" && (target != "" || p.kind != pagekind.Compare && p.kind != pagekind.Stash && p.selected.Len() <= 1)
 	return source, nil
 }

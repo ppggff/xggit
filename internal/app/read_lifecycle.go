@@ -8,6 +8,7 @@ import (
 	"xggit/internal/cmdkernel"
 	"xggit/internal/feature"
 	"xggit/internal/gitread"
+	"xggit/internal/pagekind"
 	"xggit/internal/repocatalog"
 	"xggit/internal/versionfiles"
 )
@@ -155,7 +156,7 @@ func (a *App) resolveReadLifecycle(id string, args cmdexec.Args) (*readLifecycle
 		if err != nil {
 			return nil, err
 		}
-		if target.TargetVersion == 0 && (target.PageKind == "file" || target.PageKind == "blame") {
+		if target.TargetVersion == 0 && target.PageKind.Traits().ByPath {
 			return a.resolveFixedFileNavigation(id, args, target, s)
 		}
 		recent = &target
@@ -234,7 +235,7 @@ func (a *App) resolveReadLifecycle(id string, args cmdexec.Args) (*readLifecycle
 		if err != nil {
 			return nil, err
 		}
-		if v.inputs != nil && id == "history.search" && v.inputs.after.Kind == "版本代码" && p.kind != "search" {
+		if v.inputs != nil && id == "history.search" && v.inputs.after.Kind == "版本代码" && p.kind != pagekind.Search {
 			v.route = "code.search"
 			v.args.Query, v.args.Regexp = cmdexec.Text(v.inputs.after.Text), cmdexec.Bool(v.inputs.after.Regexp)
 			v.args, v.record, err = a.preparePageCreation(v.route, v.args, s, p)
@@ -272,7 +273,7 @@ func (a *App) resolveReadLifecycle(id string, args cmdexec.Args) (*readLifecycle
 				return nil, err
 			}
 		}
-		if id == "search.open" && p.kind != "search" {
+		if id == "search.open" && p.kind != pagekind.Search {
 			v.message, err = a.resolveMessageOpen(cmdexec.Args{Repository: a.repositoryCommandKey(s), Page: p.id, Target: p.graph.Rows[p.row].Commit.OID})
 			if err != nil {
 				return nil, err
@@ -508,7 +509,7 @@ func (a *App) applyReadLifecycle(e *cmdexec.Execution) error {
 		return a.applyHistoryInputs(e)
 	}
 	if v.message != nil {
-		if v.route != "search.open" || v.origin == nil || v.origin.kind == "search" {
+		if v.route != "search.open" || v.origin == nil || v.origin.kind == pagekind.Search {
 			return fmt.Errorf("消息准备目标无效")
 		}
 		if v.message.messageRead != nil {
@@ -693,9 +694,9 @@ func (a *App) readLifecycleGuard(e *cmdexec.Execution, j *cmdexec.Slot, generati
 			// A staged history window owns its query, not the revision of the
 			// displayed file. The first detail can arrive before the next batch.
 			// Keep the source revision fence for restores, search, blame and tags.
-			target := "page-target:" + p.kind + ":" + p.sourceRev
+			target := "page-target:" + string(p.kind) + ":" + p.sourceRev
 			if ref.name == "history" && j.Operation == "load-history" && hasHistory(p) {
-				target = "history-target:" + p.kind + ":" + p.query.Path
+				target = "history-target:" + string(p.kind) + ":" + p.query.Path
 			}
 			g.Requests = append(g.Requests, cmdkernel.RequestFence{Lane: target})
 			if ref.name != "history" {
@@ -743,7 +744,7 @@ func (a *App) lifecycleValue(s *session, p *page, r *gitread.Repo, phase string)
 		v.References, v.Worktrees, v.Stashes = len(s.refs), len(s.worktrees), len(s.stashes)
 	}
 	if p != nil {
-		v.PageID, v.PageKind = p.id, p.kind
+		v.PageID, v.PageKind = p.id, string(p.kind)
 		v.Revision, v.Path = p.sourceRev, p.currentPath
 		if p.relatedOrigin != "" && phase == "created" {
 			v.Revision = p.relatedOrigin
@@ -755,7 +756,7 @@ func (a *App) lifecycleValue(s *session, p *page, r *gitread.Repo, phase string)
 		if v.Path == "" {
 			v.Path = p.query.Path
 		}
-		if p.kind == "working" {
+		if p.kind == pagekind.Working {
 			v.Revision = "WORKTREE"
 		}
 	}

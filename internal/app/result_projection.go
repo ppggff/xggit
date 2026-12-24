@@ -3,12 +3,14 @@ package app
 import (
 	"fmt"
 	"xggit/internal/gitread"
+	"xggit/internal/pagekind"
 )
 
 type resultProjectionIdentity struct {
 	blame                 *gitread.BlameLine
 	match                 *gitread.Match
-	kind, revision, path  string
+	kind                  pagekind.Kind
+	revision, path        string
 	count                 int
 	generation            uint64
 	projection, selection uint64
@@ -26,7 +28,7 @@ func resultProjection(p *page) *resultProjectionIdentity {
 	var m *gitread.Match
 	n := len(p.matches)
 	row := p.matchRow
-	if p.kind == "blame" {
+	if p.kind == pagekind.Blame {
 		n, row = len(p.blame.Lines()), p.blame.Row()
 		if n > 0 {
 			b = &p.blame.Lines()[0]

@@ -9,6 +9,7 @@ import (
 	"xggit/internal/cmdkernel"
 	"xggit/internal/feature"
 	"xggit/internal/historyread"
+	"xggit/internal/pagekind"
 	"xggit/internal/repocatalog"
 )
 
@@ -254,7 +255,7 @@ func (a *App) installCatalogSource(e *cmdexec.Execution, p *catalogSourceInstall
 			v.owner, v.page, v.installed = p.target, p.page, true
 			v.navigation = kind != "repository.reloaded"
 			v.result.Installed, v.result.ReusedSession, v.result.Retired = true, p.reused, len(p.retired)
-			reading := &catalogReloadTarget{owner: p.target, page: p.page, guard: a.historyOwnerGuard(p.target, p.page), prepared: true, emptySearch: p.page.kind == "search" && !restoreCodeSearch(p.reading)}
+			reading := &catalogReloadTarget{owner: p.target, page: p.page, guard: a.historyOwnerGuard(p.target, p.page), prepared: true, emptySearch: p.page.kind == pagekind.Search && !restoreCodeSearch(p.reading)}
 			lifecycleOf(e).catalogReload = &catalogReloadIntent{store: v.store, ref: v.target, sourceKey: catalogActivationSourceKey(v.store.Snapshot(), v.target), targets: []*catalogReloadTarget{reading}}
 			a.fileCache.clear()
 			a.navigator.dirty = true

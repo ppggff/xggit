@@ -8,6 +8,7 @@ import (
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/gitread"
+	"xggit/internal/pagekind"
 	"xggit/internal/readwait"
 )
 
@@ -21,7 +22,7 @@ func TestRefusedPageReadLeavesTheSlotToItsOwner(t *testing.T) {
 		t.Fatal("fixture execution still runs")
 	}
 	pageOf := func(kind string) *page {
-		p := newPage(s.repo, kind, kind)
+		p := newPage(s.repo, kind, pagekind.Kind(kind))
 		p.sourceRev = s.repo.Head
 		s.pages.Append(p)
 		return p
@@ -137,7 +138,7 @@ func TestEveryPageReadComparesItsTarget(t *testing.T) {
 	other := *s.repo
 	other.Path, other.Common = t.TempDir(), "other"
 	pageOf := func(kind string) *page {
-		p := newPage(s.repo, kind, kind)
+		p := newPage(s.repo, kind, pagekind.Kind(kind))
 		p.sourceRev = s.repo.Head
 		s.pages.Append(p)
 		return p

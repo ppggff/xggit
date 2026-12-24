@@ -10,6 +10,7 @@ import (
 	"xggit/internal/cmdkernel"
 	"xggit/internal/gitread"
 	"xggit/internal/historyread"
+	"xggit/internal/pagekind"
 	"xggit/internal/repocatalog"
 	"xggit/internal/workspacenav"
 )
@@ -163,7 +164,7 @@ func (a *App) prepareCatalogActivation(args cmdexec.Args, admittedDefault *gitre
 			if s.unavailable == nil {
 				v.owner, v.page = s, s.current()
 				v.ready = panelNavigationReady(v.page)
-				v.emptySearch = v.page.kind == "search" && !restoreCodeSearch(pageSnapshot(v.page))
+				v.emptySearch = v.page.kind == pagekind.Search && !restoreCodeSearch(pageSnapshot(v.page))
 			} else {
 				v.placeholder, v.placeholderSnapshot = s, s.unavailable
 				saved, err := cloneCatalogReading(*s.unavailable)
@@ -314,7 +315,7 @@ func (a *App) installCatalogActivation(e *cmdexec.Execution, prepared historyrea
 		a.restoreSession(s, *v.saved)
 	}
 	v.owner, v.page = s, s.current()
-	v.emptySearch = v.page.kind == "search" && !restoreCodeSearch(pageSnapshot(v.page))
+	v.emptySearch = v.page.kind == pagekind.Search && !restoreCodeSearch(pageSnapshot(v.page))
 	before := a.lifecycleValue(nil, nil, nil, "closed")
 	after := a.lifecycleValue(s, v.page, prepared.Repo, "installed")
 	if !a.publishReadLifecycle(e, "repository.installed", before, after, func() {
@@ -343,7 +344,7 @@ func (a *App) installCatalogActivation(e *cmdexec.Execution, prepared historyrea
 
 func newRepositorySession(prepared historyread.Repository) *session {
 	r := prepared.Repo
-	p := newPage(r, "历史", "history")
+	p := newPage(r, "历史", pagekind.History)
 	p.sidebar = p.sidebar.WithSort("名称")
 	return &session{commandEpoch: historyCommandIdentity.Add(1), repo: r, refs: prepared.Refs, worktrees: prepared.Worktrees, stashes: prepared.Stashes, pages: workspacenav.Of(p), workPages: map[string]*page{r.Path: p}}
 }
@@ -365,7 +366,7 @@ func (a *App) coordinateCatalogActivation(e *cmdexec.Execution) {
 					continue
 				}
 				body := bodyFact.In(effect.After)
-				if body != nil && body.Status == "ready" || effect.Kind == "tag.loaded" || effect.Kind == "page.restored" && (v.emptySearch || v.page.kind == "todo") {
+				if body != nil && body.Status == "ready" || effect.Kind == "tag.loaded" || effect.Kind == "page.restored" && (v.emptySearch || v.page.kind == pagekind.Todo) {
 					v.ready = true
 				}
 			}

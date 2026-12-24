@@ -12,6 +12,7 @@ import (
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/operation"
+	"xggit/internal/pagekind"
 	"xggit/internal/workspacenav"
 )
 
@@ -300,7 +301,7 @@ func (a *App) repositoryPreferencePlan(v *repositoryPreferenceIntent) (*reposito
 		if order != nil {
 			p.favoriteOrder = order
 			sidebarFact.Set(&p.before, sidebarValue(s, "收藏"))
-			model := &session{pages: workspacenav.Of(newPage(nil, "history", "history"))}
+			model := &session{pages: workspacenav.Of(newPage(nil, "history", pagekind.History))}
 			model.current().sidebar = s.current().sidebar.WithOrder("收藏", *order)
 			sidebarFact.Set(&p.after, sidebarValue(model, "收藏"))
 			p.swap = func() {
@@ -345,7 +346,7 @@ func (a *App) repositoryPreferencePlan(v *repositoryPreferenceIntent) (*reposito
 		if args.Query == nil && args.Mode == "" && args.Sort == "" && args.Group == "" && args.FoldersFirst == nil {
 			return fail()
 		}
-		model := &session{pages: workspacenav.Of(newPage(nil, "history", "history"))}
+		model := &session{pages: workspacenav.Of(newPage(nil, "history", pagekind.History))}
 		model.current().sidebar = s.current().sidebar
 		group := sidebarGroupName(args.Group)
 		if args.Group != "" {

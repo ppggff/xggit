@@ -12,12 +12,14 @@ import (
 	"testing"
 	"time"
 
-	"github.com/egoist/mygo/ui"
 	"xggit/internal/blameui"
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/gitread"
+	"xggit/internal/pagekind"
 	"xggit/internal/workspacenav"
+
+	"github.com/egoist/mygo/ui"
 )
 
 func blameFixture(t *testing.T) (*App, *page, func(cmdexec.Result) cmdexec.Result) {
@@ -78,7 +80,7 @@ func TestBlameColumnsFactsSaveFailureRetryAndSnapshotInstallation(t *testing.T) 
 		t.Fatal("restoration replayed or lost columns")
 	}
 	for _, layout := range []ui.TableLayout{{Order: []string{"提交", "作者", "行", "内容"}, Widths: map[string]float32{"作者": 160}}, {Order: []string{"Commit", "Author", "Line", "Content"}, Widths: map[string]float32{"Author": 160}}} {
-		legacy := &App{tabLayouts: make(map[string]tabLayout)}
+		legacy := &App{tabLayouts: make(map[pagekind.Kind]tabLayout)}
 		legacy.importTabLayout(savedPage{Kind: next.kind, Reading: &pageReading{BlameColumns: layout}})
 		if !reflect.DeepEqual(legacy.tabLayouts[next.kind].Primary.Order, []string{"commit", "author", "line", "text"}) || legacy.tabLayouts[next.kind].Primary.Widths["author"] != 160 {
 			t.Fatal("valid current layout lost")

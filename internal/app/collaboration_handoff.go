@@ -4,6 +4,7 @@ import (
 	"xggit/internal/collaboration"
 	"xggit/internal/collaborationui"
 	"xggit/internal/feature"
+	"xggit/internal/pagekind"
 )
 
 // Handoff runs during formal preparation, before steering or navigation effects.
@@ -143,7 +144,7 @@ func lifecycleCommentHandoffPage(v *readLifecycleIntent) *page {
 			return v.origin
 		}
 	case "search.open":
-		if v.origin.kind == "search" {
+		if v.origin.kind == pagekind.Search {
 			return v.origin
 		}
 	case "navigation.back":

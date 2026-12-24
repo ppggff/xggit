@@ -48,7 +48,7 @@ func workspaceResultSource(r *Report, rel string, file *ast.File) {
 	owners := map[string][]string{
 		"prepareHistoryRead":            {h + "historyMode", h + "readRestoredHistory", h + "readRepositoryHistory"},
 		"beginHistoryRead":              {h + "beginHistoryRead", "internal/app/external_observation.go:readExternalPage", h + "historyMode", h + "readRestoredHistory", h + "readRepositoryHistory"},
-		"readRestoredHistory":           {"internal/app/page_restore_read.go:continueRestoredPageRead"},
+		"readRestoredHistory":           {"internal/app/page_restore_read.go:restoreHistoryPage"},
 		"readRepositoryHistory":         {"internal/app/repository_snapshot_read.go:publishRepositorySnapshotRead"},
 		"publishCommandHistoryResult":   {h + "beginHistoryRead"},
 		"installSnapshotHistoryResult":  {h + "beginHistoryRead"},
@@ -60,7 +60,7 @@ func workspaceResultSource(r *Report, rel string, file *ast.File) {
 		"continueSnapshotHistoryResult": {h + "installSnapshotHistoryResult"},
 		"prepareDetailRead":             {"internal/app/external_observation.go:readExternalPage", d + "readCommandDetail", d + "readRestoredDetail", d + "readSnapshotHistoryDetail", d + "readFileSide"},
 		"beginDetailRead":               {d + "beginDetailRead", "internal/app/external_observation.go:readExternalPage", d + "readCommandDetail", d + "readRestoredDetail", d + "readSnapshotHistoryDetail", d + "readFileSide"},
-		"readRestoredDetail":            {"internal/app/page_restore_read.go:continueRestoredPageRead"},
+		"readRestoredDetail":            {"internal/app/page_restore_read.go:restoreDetailPage"},
 		"readSnapshotHistoryDetail":     {h + "continueSnapshotHistoryResult"},
 		"readFileSide":                  {"internal/app/reading_transition.go:applyReadingTransition"},
 		"publishCommandDetailResult":    {d + "beginDetailRead"},

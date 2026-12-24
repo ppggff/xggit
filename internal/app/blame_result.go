@@ -7,6 +7,7 @@ import (
 	"xggit/internal/cmdexec"
 	"xggit/internal/gitread"
 	"xggit/internal/historyread"
+	"xggit/internal/pagekind"
 )
 
 // blameRead is one read of a Blame page, whether it opens, refreshes or
@@ -27,7 +28,7 @@ type blameReadResult struct {
 func (a *App) loadBlame(p *page) {
 	e := a.commands.active
 	s := a.sessionForPage(p)
-	if e == nil || e.Kernel == nil || lifecycleOf(e) == nil || s == nil || p.repo == nil || p.kind != "blame" {
+	if e == nil || e.Kernel == nil || lifecycleOf(e) == nil || s == nil || p.repo == nil || p.kind != pagekind.Blame {
 		a.error = "Blame读取缺少正式执行合同"
 		if e != nil {
 			e.Fail("missing_blame_contract", a.error)
@@ -82,7 +83,7 @@ func readBlame(ctx context.Context, plan *blameRead) blameReadResult {
 
 func (a *App) blameReadCurrent(plan *blameRead) bool {
 	p := plan.page
-	return plan.current(a) && (plan.execution != nil || plan.next.Unverified) && p.kind == "blame" && sameReadRepository(p.repo, plan.repo) && p.sourceRev == plan.next.Revision && p.currentPath == plan.next.Path
+	return plan.current(a) && (plan.execution != nil || plan.next.Unverified) && p.kind == pagekind.Blame && sameReadRepository(p.repo, plan.repo) && p.sourceRev == plan.next.Revision && p.currentPath == plan.next.Path
 }
 
 func (a *App) publishBlameResult(plan *blameRead, result blameReadResult) bool {

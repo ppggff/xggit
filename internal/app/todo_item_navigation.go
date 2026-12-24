@@ -10,10 +10,11 @@ import (
 	"xggit/internal/collaboration"
 	"xggit/internal/collaborationview"
 	"xggit/internal/feature"
+	"xggit/internal/pagekind"
 )
 
 func (a *App) resolveTodoItemOpen(args cmdexec.Args) (*readLifecycleIntent, error) {
-	s, p, err := a.commandOwnerPageByID(args, func(p *page) bool { return p.kind == "todo" })
+	s, p, err := a.commandOwnerPageByID(args, func(p *page) bool { return p.kind == pagekind.Todo })
 	if err != nil || !a.foregroundPage(s, p) || p.todoListValue().Selected != args.Source || a.workspaceModalOpen() || a.collaboration.store == nil {
 		return nil, &feature.Rejection{Code: "view_changed", Message: "原组合事项已离开前台"}
 	}

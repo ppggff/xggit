@@ -3,13 +3,15 @@ package app
 import (
 	"encoding/json"
 	"fmt"
-	"github.com/egoist/mygo/ui"
 	"strings"
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/collaboration"
+	"xggit/internal/pagekind"
 	"xggit/internal/pageui"
 	"xggit/internal/pageview"
+
+	"github.com/egoist/mygo/ui"
 )
 
 type pageHeaderFrame struct {
@@ -82,9 +84,12 @@ func (a *App) projectPageHeader(c *ui.Context, s *session) pageHeaderFrame {
 	}
 	tabs := []pageview.Tab{}
 	counts := map[string]int{}
-	type fileKey struct{ kind, path string }
+	type fileKey struct {
+		kind pagekind.Kind
+		path string
+	}
 	files := map[fileKey]int{}
-	paths := map[string][]string{}
+	paths := map[pagekind.Kind][]string{}
 	for _, tab := range s.pages.All() {
 		if name, _ := tabFileTarget(tab); name != "" {
 			key := fileKey{tab.kind, name}
@@ -93,11 +98,11 @@ func (a *App) projectPageHeader(c *ui.Context, s *session) pageHeaderFrame {
 			}
 			files[key]++
 		}
-		if tab.kind == "working" {
+		if tab.kind == pagekind.Working {
 			counts[a.pageTitle(tab)]++
 		}
 	}
-	hints := map[string]map[string]string{}
+	hints := map[pagekind.Kind]map[string]string{}
 	for kind, names := range paths {
 		hints[kind] = distinguishingSuffixes(names)
 	}
@@ -119,12 +124,12 @@ func (a *App) projectPageHeader(c *ui.Context, s *session) pageHeaderFrame {
 			if files[fileKey{tab.kind, name}] > 1 && revision != "" {
 				item.Title += " @ " + a.short(revision)
 			}
-		} else if tab.kind == "compare" {
+		} else if tab.kind == pagekind.Compare {
 			if pair, _, paired := tab.comparisonListPair(); paired {
 				item.Tooltip = pair.Old + " → " + pair.New
 			}
 		}
-		if tab.kind == "working" && counts[item.Title] > 1 {
+		if tab.kind == pagekind.Working && counts[item.Title] > 1 {
 			item.Title += " · " + tr(c, worktreeCommentScopeLabel(tab.Scope))
 		}
 		occurrence[item.Title]++
@@ -257,17 +262,15 @@ func (a *App) pageHeaderView(c *ui.Context, s *session) {
 
 // Keep the original query path and tip when a selected commit predates a rename.
 func tabFileTarget(p *page) (string, string) {
-	switch p.kind {
-	case "file", "blame":
+	if p.kind.Traits().ByPath {
 		id := pageIdentityFor(p)
 		if id.path == "" {
 			id.path = p.currentPath
 		}
 		return id.path, id.key
-	case "compare":
-		if p.Comparison.Old == "" || p.Comparison.Old == p.Comparison.New {
-			return p.currentPath, p.Comparison.New
-		}
+	}
+	if p.kind == pagekind.Compare && (p.Comparison.Old == "" || p.Comparison.Old == p.Comparison.New) {
+		return p.currentPath, p.Comparison.New
 	}
 	return "", ""
 }

@@ -10,6 +10,7 @@ import (
 	"xggit/internal/cmdkernel"
 	"xggit/internal/collaboration"
 	"xggit/internal/gitread"
+	"xggit/internal/pagekind"
 	"xggit/internal/workingcommentread"
 )
 
@@ -42,7 +43,7 @@ type UIWorkingComment struct {
 }
 
 func (a *App) workingCommentsUIState(s *session, p *page, full bool) *UIWorkingComments {
-	if p.kind != "working" || !p.collaboration.Open || a.collaboration.store == nil {
+	if p.kind != pagekind.Working || !p.collaboration.Open || a.collaboration.store == nil {
 		return nil
 	}
 	anchor := a.displayedCollaborationAnchor(s, p)
@@ -137,7 +138,7 @@ func (a *App) currentWorkingCommentRows(s *session, p *page) map[string]workingc
 }
 
 func (a *App) maintainWorkingCommentLocations(s *session, p *page) {
-	if p == nil || p.kind != "working" || p.sourceJob.Busy || p.detailJob.Busy || p.externalDirty || a.collaboration.store == nil {
+	if p == nil || p.kind != pagekind.Working || p.sourceJob.Busy || p.detailJob.Busy || p.externalDirty || a.collaboration.store == nil {
 		return
 	}
 	key := a.workingCommentLocationKey(s, p)
@@ -206,7 +207,7 @@ func (a *App) openWorkingCommentLocation(v *readLifecycleIntent) {
 					return
 				}
 			}
-			q := newPage(repo, "未提交 · "+filepath.Base(repo.Path), "working")
+			q := newPage(repo, "未提交 · "+filepath.Base(repo.Path), pagekind.Working)
 			q.Scope = anchor.Source
 			if !workingcommentread.ValidScope(q.Scope) {
 				q.Scope = "unstaged"

@@ -1,6 +1,9 @@
 package app
 
-import "xggit/internal/cmdkernel"
+import (
+	"xggit/internal/cmdkernel"
+	"xggit/internal/pagekind"
+)
 
 // Capture before dispatch, not after the first read has already completed.
 // This value holds no page or repository reference. A tab switch away and
@@ -20,7 +23,7 @@ type readingSelectionFence struct {
 
 func (a *App) captureReadingSelection(s *session, p *page) readingSelectionFence {
 	f := readingSelectionFence{guard: a.historyOwnerGuard(s, p), selection: p.selected.revision}
-	if p.kind == "search" || p.kind == "blame" {
+	if p.kind == pagekind.Search || p.kind == pagekind.Blame {
 		f.result = resultSelectionToken(p)
 	}
 	return f

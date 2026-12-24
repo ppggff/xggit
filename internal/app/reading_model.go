@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"xggit/internal/gitread"
+	"xggit/internal/pagekind"
 	"xggit/internal/readtarget"
 )
 
@@ -73,7 +74,7 @@ func targetNavigation(t readtarget.ReadingTarget) *navPageTarget {
 	if c.Old == "" && (c.New == "" || t.SinglePath == "") {
 		return nil
 	}
-	v := &navPageTarget{Kind: "compare", Comparison: &c, Scope: t.Scope, Path: t.SinglePath}
+	v := &navPageTarget{Kind: pagekind.Compare, Comparison: &c, Scope: t.Scope, Path: t.SinglePath}
 	if t.SinglePath != "" {
 		v.Side = t.Side
 	}
@@ -95,11 +96,13 @@ func (p *page) navigationTarget() readtarget.ReadingTarget {
 // locator is deliberately unchanged; older checkpoints can spell a file
 // as either {New: revision} or {Old: revision, New: revision}.
 type readingKey struct {
-	common, worktree, kind, locator, path string
+	common, worktree string
+	kind             pagekind.Kind
+	locator, path    string
 }
 
-func keyForReading(common, worktree, kind, locator, path string, value *navPageTarget) readingKey {
-	if kind == "compare" && path != "" && value != nil && value.Comparison != nil {
+func keyForReading(common, worktree string, kind pagekind.Kind, locator, path string, value *navPageTarget) readingKey {
+	if kind == pagekind.Compare && path != "" && value != nil && value.Comparison != nil {
 		c := *value.Comparison
 		if c.Old == c.New && c.Fixed() {
 			normalized := *value
@@ -138,11 +141,11 @@ func preferReader(s *session, best, p *page) bool {
 // Both explicit navigation and receipt-driven recents need the same virtual
 // target for a history selection. It never becomes an installed page.
 func (a *App) comparisonVisitPage(p *page) *page {
-	if p.kind == "compare" {
+	if p.kind == pagekind.Compare {
 		return p
 	}
 	t := readtarget.ReadingTarget{Comparison: p.persistentTarget().Comparison}
-	return &page{kind: "compare", repo: p.repo, readingSession: readingSession{ReadingTarget: t}, title: a.short(t.Comparison.Old) + " ↔ " + a.short(t.Comparison.New)}
+	return &page{kind: pagekind.Compare, repo: p.repo, readingSession: readingSession{ReadingTarget: t}, title: a.short(t.Comparison.Old) + " ↔ " + a.short(t.Comparison.New)}
 }
 
 // Move the scope with the ordered pair before any asynchronous read starts.

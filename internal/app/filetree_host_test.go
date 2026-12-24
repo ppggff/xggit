@@ -1,12 +1,9 @@
 package app
 
-import "xggit/internal/stdwidgets"
-
 import (
 	"bytes"
 	"encoding/json"
 	"fmt"
-	"github.com/egoist/mygo/ui"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -16,6 +13,10 @@ import (
 	"xggit/internal/cmdkernel"
 	"xggit/internal/filelist"
 	"xggit/internal/gitread"
+	"xggit/internal/pagekind"
+	"xggit/internal/stdwidgets"
+
+	"github.com/egoist/mygo/ui"
 )
 
 func TestFileTreeColumnsFactsSaveFailureRetryAndSnapshotInstallation(t *testing.T) {
@@ -70,7 +71,7 @@ func TestFileTreeColumnsFactsSaveFailureRetryAndSnapshotInstallation(t *testing.
 		t.Fatal("restore replay or lost columns")
 	}
 	for _, layout := range []ui.TableLayout{{Order: []string{"", "行数", "状态"}, Widths: map[string]float32{"": 180}}, {Order: []string{"", "Lines", "Status"}, Widths: map[string]float32{"": 180}}} {
-		legacy := &App{tabLayouts: make(map[string]tabLayout)}
+		legacy := &App{tabLayouts: make(map[pagekind.Kind]tabLayout)}
 		legacy.importTabLayout(savedPage{Kind: next.kind, Reading: &pageReading{FilesColumns: layout}})
 		if !reflect.DeepEqual(legacy.tabLayouts[next.kind].Files.Order, []string{"name", "stats", "status"}) || legacy.tabLayouts[next.kind].Files.Widths["name"] != 180 {
 			t.Fatal("current saved layout lost")

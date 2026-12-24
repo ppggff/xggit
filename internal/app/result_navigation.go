@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"xggit/internal/blamestate"
+	"xggit/internal/pagekind"
 
 	"path/filepath"
 	"strconv"
@@ -86,7 +87,7 @@ func resultPageDisabled(s *session, p *page, id string) string {
 		return "请等待读取完成"
 	}
 	if strings.HasPrefix(id, "blame.") {
-		if p.kind != "blame" {
+		if p.kind != pagekind.Blame {
 			return "请先打开 Blame 页面"
 		}
 		if len(p.blame.Lines()) == 0 {
@@ -96,13 +97,13 @@ func resultPageDisabled(s *session, p *page, id string) string {
 			return "此 Blame 属于其他工作区，请先切回来源工作区"
 		}
 	} else {
-		if p.kind != "search" && !hasHistory(p) {
+		if p.kind != pagekind.Search && !hasHistory(p) {
 			return "当前页面没有搜索结果"
 		}
-		if id == "search.select" && p.kind != "search" {
+		if id == "search.select" && p.kind != pagekind.Search {
 			return "请先打开代码搜索结果"
 		}
-		if p.kind == "search" && len(p.matches) == 0 || hasHistory(p) && len(p.graph.Rows) == 0 {
+		if p.kind == pagekind.Search && len(p.matches) == 0 || hasHistory(p) && len(p.graph.Rows) == 0 {
 			return "当前页面没有搜索结果"
 		}
 		if id == "search.navigate" && hasHistory(p) && p.query.Text == "" && len(p.query.Exact) == 0 {
@@ -120,7 +121,7 @@ func (a *App) validateResultCommand(id string, args cmdexec.Args) error {
 			return err
 		}
 	case "search.select", "search.open":
-		if p.kind == "search" {
+		if p.kind == pagekind.Search {
 			if _, err := searchRowForTarget(p, args); err != nil {
 				return err
 			}
@@ -133,7 +134,7 @@ func (a *App) validateResultCommand(id string, args cmdexec.Args) error {
 			}
 		}
 	}
-	if id == "search.open" && p.kind == "search" && a.win == nil && a.uiPost == nil {
+	if id == "search.open" && p.kind == pagekind.Search && a.win == nil && a.uiPost == nil {
 		return fmt.Errorf("此命令需要应用窗口")
 	}
 	return nil
@@ -179,7 +180,7 @@ func (a *App) openMatchedFile(v *readLifecycleIntent, hit gitread.Match) error {
 }
 
 func blameNavigationState(p *page) *UIBlameNavigation {
-	if p.kind != "blame" {
+	if p.kind != pagekind.Blame {
 		return nil
 	}
 	lines := p.blame.Lines()
@@ -199,7 +200,7 @@ func blameNavigationState(p *page) *UIBlameNavigation {
 	return v
 }
 func resultNavigationState(p *page) *UIResultNavigation {
-	if p.kind == "search" {
+	if p.kind == pagekind.Search {
 		v := &UIResultNavigation{ProjectionToken: resultProjectionToken(p), SelectionToken: resultSelectionToken(p), SelectionKey: resultProjection(p).value.SelectionKey, SelectedCount: p.matchSelected.Len(), Kind: "code", Count: len(p.matches), Revision: p.sourceRev, ContextState: loadState(p.searchReading.job, searchContextReady(p), false)}
 		display := displayedSearchContext(p)
 		v.DisplayedContextPath, v.DisplayedContextLine = display.hit.Path, display.hit.Line
@@ -263,7 +264,7 @@ func cancelResultOpen(s *session) {
 		s.recentJob.Stop()
 		s.recentJob.Err = ""
 	}
-	if s != nil && s.current() != nil && s.current().kind == "search" && s.current().fileJob.Busy {
+	if s != nil && s.current() != nil && s.current().kind == pagekind.Search && s.current().fileJob.Busy {
 		s.current().fileJob.Stop()
 	}
 }

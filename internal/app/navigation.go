@@ -9,6 +9,7 @@ import (
 	"xggit/internal/cmdexec"
 	"xggit/internal/gitread"
 	"xggit/internal/graph"
+	"xggit/internal/pagekind"
 	"xggit/internal/readtarget"
 )
 
@@ -331,8 +332,8 @@ func (a *App) applyVisit(e *cmdexec.Execution, s *session, next int, v visit, ve
 		snapshot.Commit = v.commit.OID
 		saveTarget(&snapshot, v.ReadingTarget)
 		snapshot.Selected = append([]string(nil), v.selected...)
-		destination := newPage(repo, p.title+" · "+a.tr("历史访问"), "revision")
-		if p.kind != "history" {
+		destination := newPage(repo, p.title+" · "+a.tr("历史访问"), pagekind.Revision)
+		if p.kind != pagekind.History {
 			destination.kind = p.kind
 		}
 		snapshot.Kind, snapshot.PageID = destination.kind, destination.id
@@ -346,7 +347,7 @@ func (a *App) applyVisit(e *cmdexec.Execution, s *session, next int, v visit, ve
 	cold := v.needsRestore
 	same := sameVisit(currentVisit(p), v)
 	var comparisonReading *savedPage
-	if p.kind == "compare" && v.saved != nil && v.saved.Kind == "compare" {
+	if p.kind == pagekind.Compare && v.saved != nil && v.saved.Kind == pagekind.Compare {
 		comparisonReading = v.saved
 		same = same && p.mode == comparisonReading.Mode && p.currentPath == comparisonReading.CurrentPath
 	}
@@ -458,7 +459,7 @@ func (a *App) applyVisit(e *cmdexec.Execution, s *session, next int, v visit, ve
 	if same {
 		return nil
 	}
-	if v.commit.OID != "" || v.Comparison.New != "" || p.kind == "working" {
+	if v.commit.OID != "" || v.Comparison.New != "" || p.kind == pagekind.Working {
 		a.readCommandDetail(a.commands.active, p)
 	}
 	return nil

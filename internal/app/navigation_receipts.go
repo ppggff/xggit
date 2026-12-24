@@ -5,6 +5,7 @@ import (
 	"slices"
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
+	"xggit/internal/pagekind"
 )
 
 // Runtime consumer cursor. Saved MRU/trails are snapshots, never rebuilt by
@@ -84,7 +85,7 @@ func (a *App) consumeNavigationReceipt(e *cmdexec.Execution, r cmdkernel.Receipt
 				}
 				a.projectRecent(n, v)
 				a.installRecent(s, Bookmark{Kind: "commit", Target: co.OID, Label: co.Subject()})
-				if p.kind == "revision" {
+				if p.kind == pagekind.Revision {
 					a.projectRecentPage(n, s, p)
 				}
 			}
@@ -95,7 +96,7 @@ func (a *App) consumeNavigationReceipt(e *cmdexec.Execution, r cmdkernel.Receipt
 			}
 		case "page.created", "page.rebuilt", "page.activated", "tag.page.created", "tag.page.activated", "tag.page.reused":
 			a.projectTrail(n, s, p)
-			if f.Kind == "page.rebuilt" && lifecycleOf(e) != nil && lifecycleOf(e).fixedFile != nil && len(f.After.ObjectIDs) == 1 && p.kind == "file" && p.commit.OID == f.After.ObjectIDs[0] {
+			if f.Kind == "page.rebuilt" && lifecycleOf(e) != nil && lifecycleOf(e).fixedFile != nil && len(f.After.ObjectIDs) == 1 && p.kind == pagekind.File && p.commit.OID == f.After.ObjectIDs[0] {
 				co := p.commit
 				a.projectRecent(n, navCandidate{Kind: "commit", Target: co.OID, Title: co.Subject(), Owner: s, Common: p.repo.Identity(), Worktree: p.repo.Path})
 				a.installRecent(s, Bookmark{Kind: "commit", Target: co.OID, Label: co.Subject()})
@@ -104,7 +105,7 @@ func (a *App) consumeNavigationReceipt(e *cmdexec.Execution, r cmdkernel.Receipt
 				a.projectReadingRecent(n, s, p)
 			}
 			// Search-result/selected-result pages can be fully prepared before creation.
-			if f.Kind == "page.created" && (p.raw != nil || p.hasDiff() || p.kind == "revision" && len(p.commits) > 0) {
+			if f.Kind == "page.created" && (p.raw != nil || p.hasDiff() || p.kind == pagekind.Revision && len(p.commits) > 0) {
 				a.projectRecentPage(n, s, p)
 			}
 		case "repository.activated", "repository.installed", "repository.reconfigured":
@@ -130,17 +131,17 @@ func (a *App) consumeNavigationReceipt(e *cmdexec.Execution, r cmdkernel.Receipt
 			a.projectTrail(n, s, p)
 			if bodyFact.In(f.After) != nil {
 				body := bodyFact.In(f.After)
-				if (body.Kind == "history" && (p.kind == "file" || p.kind == "revision")) || body.Kind == "blame" || body.Kind == "search" {
+				if (body.Kind == "history" && (p.kind == pagekind.File || p.kind == pagekind.Revision)) || body.Kind == "blame" || body.Kind == "search" {
 					a.projectRecentPage(n, s, p)
-					if p.kind == "file" || p.kind == "blame" {
+					if p.kind == pagekind.File || p.kind == pagekind.Blame {
 						revision, path := p.sourceRev, p.currentPath
-						if p.kind == "file" && len(p.query.Tips) > 0 {
+						if p.kind == pagekind.File && len(p.query.Tips) > 0 {
 							revision = p.query.Tips[0]
 						}
-						if p.kind == "file" {
+						if p.kind == pagekind.File {
 							path = p.query.Path
 						}
-						a.installRecent(s, Bookmark{Kind: p.kind, Target: revision, Path: path, Label: p.kind + " · " + path})
+						a.installRecent(s, Bookmark{Kind: string(p.kind), Target: revision, Path: path, Label: string(p.kind) + " · " + path})
 					}
 				}
 				if body.Kind == "history" && fixedFileRevision(p.commit.OID) {
@@ -318,7 +319,7 @@ func (a *App) projectRecentPage(n *navigationProjection, s *session, p *page) {
 	a.projectRecent(n, navCandidate{Kind: "page", Owner: s, Page: p, Common: p.repo.Identity(), Worktree: p.repo.Path, Title: p.title})
 }
 func (a *App) projectReadingRecent(n *navigationProjection, s *session, p *page) {
-	if p.kind == "history" {
+	if p.kind == pagekind.History {
 		if fixedFileRevision(p.commit.OID) {
 			a.projectRecent(n, navCandidate{Kind: "commit", Target: p.commit.OID, Title: p.commit.Subject(), Owner: s, Common: p.repo.Identity(), Worktree: p.repo.Path})
 		}
@@ -327,7 +328,7 @@ func (a *App) projectReadingRecent(n *navigationProjection, s *session, p *page)
 	}
 }
 func (a *App) projectComparison(n *navigationProjection, s *session, p *page) {
-	if p.kind == "compare" {
+	if p.kind == pagekind.Compare {
 		a.projectRecentPage(n, s, p)
 		return
 	}

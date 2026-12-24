@@ -250,6 +250,51 @@ func targetValue(info *types.Info, expr ast.Expr) *types.Var {
 	return nil
 }
 
+// pageBehaviorValues lists the functions the table of page kinds holds for each
+// of its abilities.
+func pageBehaviorValues(pkg *targetPackage) map[string][]ast.Expr {
+	values := map[string][]ast.Expr{}
+	for _, file := range pkg.Files {
+		ast.Inspect(file, func(n ast.Node) bool {
+			switch x := n.(type) {
+			case *ast.AssignStmt:
+				for i, lhs := range x.Lhs {
+					if name := pageBehaviorField(pkg.Info, lhs); name != "" && len(x.Rhs) == len(x.Lhs) {
+						values[name] = append(values[name], x.Rhs[i])
+					}
+				}
+			case *ast.CompositeLit:
+				if rosterTypeName(pkg.Info.TypeOf(x)) == pageBehaviorType {
+					for _, e := range x.Elts {
+						if kv, ok := e.(*ast.KeyValueExpr); ok {
+							name := kv.Key.(*ast.Ident).Name
+							values[name] = append(values[name], kv.Value)
+						}
+					}
+				}
+			}
+			return true
+		})
+	}
+	return values
+}
+
+const pageBehaviorType = "pageBehavior"
+
+func pageBehaviorField(info *types.Info, expr ast.Expr) string {
+	x, ok := ast.Unparen(expr).(*ast.SelectorExpr)
+	if !ok || info.Selections[x] == nil || info.Selections[x].Kind() != types.FieldVal || receiverName(info.TypeOf(x.X)) != pageBehaviorType {
+		return ""
+	}
+	return x.Sel.Name
+}
+
+// Reading the table runs nothing. A function runs where its ability is used.
+func readsPageBehavior(fn *types.Func) bool {
+	results := fn.Signature().Results()
+	return results.Len() == 1 && rosterTypeName(results.At(0).Type()) == pageBehaviorType
+}
+
 func checkPageTargets(r *Report, packages []*appsource.Package) {
 	functions := map[string]targetFunction{}
 	var graph []*targetPackage
@@ -281,6 +326,13 @@ func checkPageTargets(r *Report, packages []*appsource.Package) {
 	type inspection struct {
 		root  ast.Node
 		event bool
+	}
+	behaviors := map[string][]ast.Expr{}
+	var behaviorPackage *targetPackage
+	for _, pkg := range graph {
+		if values := pageBehaviorValues(pkg); len(values) > 0 {
+			behaviorPackage, behaviors = pkg, values
+		}
 	}
 	seen := map[inspection]bool{}
 	seenCallbacks := map[inspection]bool{}
@@ -338,13 +390,16 @@ func checkPageTargets(r *Report, packages []*appsource.Package) {
 				}
 			case *ast.SelectorExpr, *ast.Ident:
 				expr := node.(ast.Expr)
+				for _, v := range behaviors[pageBehaviorField(info, expr)] {
+					callback(behaviorPackage, v, owner, event)
+				}
 				fn := resolvedTargetFunc(info, expr)
 				if ambientSelection(fn) {
 					if !comparedSelection(expr, stack) && !navigationReadException(info, owner, expr, stack) {
 						diagnose(expr, owner+" obtains "+rosterFunction(fn))
 					}
 				} else if f, ok := functions[targetKey(fn)]; ok {
-					if !deliveryBoundary(owner, rosterFunction(fn)) {
+					if !readsPageBehavior(fn) && !deliveryBoundary(owner, rosterFunction(fn)) {
 						inspect(f.pkg, f.decl, rosterFunction(fn), event)
 					}
 				}

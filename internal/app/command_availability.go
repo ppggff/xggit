@@ -1,10 +1,11 @@
 package app
 
-import "xggit/internal/feature"
-
-import "xggit/internal/cmdexec"
-
-import "xggit/internal/gitread"
+import (
+	"xggit/internal/cmdexec"
+	"xggit/internal/feature"
+	"xggit/internal/gitread"
+	"xggit/internal/pagekind"
+)
 
 // The catalog uses the foreground owner. A bound form supplies its own
 // resolved page and arguments without temporarily activating that page.
@@ -238,7 +239,7 @@ func buildCommandAvailabilityProfiles() map[feature.AvailabilityID]availabilityP
 			if hasHistory(p) && !p.historyFilter().editable {
 				return historyReadingReason
 			}
-			if !hasHistory(p) && !(d.ID == "history.search" && p.kind == "search") {
+			if !hasHistory(p) && !(d.ID == "history.search" && p.kind == pagekind.Search) {
 				return "当前页面不支持历史筛选"
 			}
 			return ""

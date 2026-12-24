@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"strings"
 	"xggit/internal/collaboration"
+	"xggit/internal/pagekind"
 	"xggit/internal/workingcommentread"
 )
 
@@ -34,7 +35,7 @@ func collaborationAnchor(p *page) collaboration.Anchor {
 		if v.Source == "" {
 			v.Source = d.Comparison.Scope
 		}
-	} else if d.selected.Len() == 2 || d.kind == "compare" {
+	} else if d.selected.Len() == 2 || d.kind == pagekind.Compare {
 		v.Kind, v.OID = "comparison", d.Comparison.New
 	}
 	return v
@@ -67,7 +68,7 @@ func (a *App) displayedLineDiscussion(s *session, p *page, key string) bool {
 	anchor, err := parseAnchorEditor(key)
 	d := displayedDetailPage(p)
 	if err != nil || anchor.Kind != "line" || !p.collaboration.Expanded[key] ||
-		d.preview != 0 || d.kind == "artifact" || d.loadingSnapshot {
+		d.preview != 0 || d.kind == pagekind.Artifact || d.loadingSnapshot {
 		return false
 	}
 	if anchor.Worktree != "" {

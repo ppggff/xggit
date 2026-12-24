@@ -10,15 +10,17 @@ import (
 	"testing"
 	"time"
 
-	"github.com/egoist/mygo/ui"
 	"xggit/internal/buildinfo"
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/gitread"
+	"xggit/internal/pagekind"
 	"xggit/internal/selfupdate"
 	"xggit/internal/updatecontrol"
 	"xggit/internal/updateexec"
 	"xggit/internal/workspacenav"
+
+	"github.com/egoist/mygo/ui"
 )
 
 func TestActivitySettingsAndPanelRestoreWithoutReplay(t *testing.T) {
@@ -528,7 +530,7 @@ func TestActivityPanelHasSemanticIconsAndRecentDetails(t *testing.T) {
 		}
 	}
 	for _, kind := range []string{"blame", "compare", "tag", "search", "working"} {
-		if icon := activityRecentIcon("page", kind); appIcons[icon] == nil || icon == "worktree" {
+		if icon := activityRecentIcon("page", pagekind.Kind(kind)); appIcons[icon] == nil || icon == "worktree" {
 			t.Fatal(kind, icon)
 		}
 	}

@@ -3,8 +3,6 @@ package app
 import (
 	"context"
 	"fmt"
-	"github.com/egoist/mygo/ui"
-	"github.com/egoist/mygo/ui/editor"
 	"path/filepath"
 	"xggit/internal/blameread"
 	"xggit/internal/blamestate"
@@ -12,7 +10,11 @@ import (
 	"xggit/internal/cmdkernel"
 	"xggit/internal/gitread"
 	"xggit/internal/historyread"
+	"xggit/internal/pagekind"
 	"xggit/internal/versionfiles"
+
+	"github.com/egoist/mygo/ui"
+	"github.com/egoist/mygo/ui/editor"
 )
 
 type fixedFileNavigationIntent struct {
@@ -33,17 +35,8 @@ func primaryPageReady(p *page) bool {
 	if p == nil || p.restoreUnfinished() {
 		return false
 	}
-	switch p.kind {
-	case "history", "file", "revision":
-		return p.primaryReady || len(p.commits) > 0 || p.historyIndex != nil
-	case "blame":
-		return p.blame.Shown()
-	case "tag":
-		return tagPayloadReady(p)
-	case "search":
-		return p.listTarget() == nil && p.searchReading.index != nil
-	}
-	return false
+	ready := p.behavior().ready
+	return ready != nil && ready(p)
 }
 
 func (a *App) beginCachedFixedFileRestore(e *cmdexec.Execution, cached *page) error {
@@ -109,7 +102,7 @@ func (a *App) resolveFixedFileNavigation(id string, args cmdexec.Args, target na
 		}
 	}
 	guard := a.historyOwnerGuard(s, p)
-	f := &fixedFileNavigationIntent{fence: a.readingFence(s, p), steering: s.recentJob.Seq, owner: s, origin: p, target: target, request: historyread.FixedFileRequest{Location: s.repo.Location(), Common: target.Common, Revision: target.Target, Path: target.Path, Kind: target.PageKind, Batch: a.historyBatchSize(), AutoLimit: a.prefs.AutoHistoryLimit, All: a.prefs.HistoryBatch == 0}}
+	f := &fixedFileNavigationIntent{fence: a.readingFence(s, p), steering: s.recentJob.Seq, owner: s, origin: p, target: target, request: historyread.FixedFileRequest{Location: s.repo.Location(), Common: target.Common, Revision: target.Target, Path: target.Path, Kind: string(target.PageKind), Batch: a.historyBatchSize(), AutoLimit: a.prefs.AutoHistoryLimit, All: a.prefs.HistoryBatch == 0}}
 	if id == "navigation.files.activate" {
 		v := a.versionFilesFact()
 		f.picker = &v
@@ -142,9 +135,9 @@ func (a *App) resolveVersionFileActivation(args cmdexec.Args) (*readLifecycleInt
 	if kind != "history" && kind != "blame" {
 		return nil, fmt.Errorf("文件跳转方式无效")
 	}
-	pageKind := "file"
+	pageKind := pagekind.File
 	if kind == "blame" {
-		pageKind = "blame"
+		pageKind = pagekind.Blame
 	}
 	target := navVisit{Common: v.Common, Worktree: v.Worktree, SourceID: v.Source, Kind: "page", PageKind: pageKind, Target: v.Revision, Path: c.Path}
 	return a.resolveFixedFileNavigation("navigation.files.activate", args, target, v.owner)
@@ -222,7 +215,7 @@ func (a *App) applyFixedFileNavigation(e *cmdexec.Execution) error {
 				}
 				return
 			}
-			p := newPage(prepared.Repo, request.Kind+" · "+filepath.Base(request.Path), request.Kind)
+			p := newPage(prepared.Repo, request.Kind+" · "+filepath.Base(request.Path), pagekind.Kind(request.Kind))
 			p.primaryReady = true
 			p.sourceRev, p.currentPath = request.Revision, request.Path
 			p.query = prepared.Query
@@ -273,7 +266,7 @@ func (a *App) publishFixedFileNavigation(e *cmdexec.Execution, p *page, created 
 	if created {
 		bodyKind := "history"
 		count := len(p.commits)
-		if p.kind == "blame" {
+		if p.kind == pagekind.Blame {
 			bodyKind = "blame"
 			count = len(p.blame.Lines())
 		}
@@ -294,7 +287,7 @@ func (a *App) publishFixedFileNavigation(e *cmdexec.Execution, p *page, created 
 			return err
 		}
 		plan.State.Kind = "history"
-		if p.kind == "blame" {
+		if p.kind == pagekind.Blame {
 			plan.State.Kind = "blame"
 		}
 		pickerPlan = &plan

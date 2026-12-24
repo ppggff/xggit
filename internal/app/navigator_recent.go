@@ -22,9 +22,9 @@ type UIRecentPageState struct {
 
 func recentPageID(v navVisit) string {
 	if v.TargetVersion != 0 {
-		return navID("recent-page", v.Common, v.SourceID, v.Worktree, v.PageKind, fmt.Sprint(v.TargetVersion), v.Target, v.Path)
+		return navID("recent-page", v.Common, v.SourceID, v.Worktree, string(v.PageKind), fmt.Sprint(v.TargetVersion), v.Target, v.Path)
 	}
-	return navID("recent-page", v.Common, v.SourceID, v.Worktree, v.PageKind, v.Target, v.Path)
+	return navID("recent-page", v.Common, v.SourceID, v.Worktree, string(v.PageKind), v.Target, v.Path)
 }
 
 func (a *App) recentPageVisit(s *session, id string) (navVisit, error) {
@@ -44,7 +44,7 @@ func (a *App) recentPageVisit(s *session, id string) (navVisit, error) {
 		if reason := validVisitTarget(v); reason != "" {
 			return v, fmt.Errorf("%s", reason)
 		}
-		if v.PageKind != "file" && v.PageKind != "blame" {
+		if !v.PageKind.Traits().ByPath {
 			if recentPageMatch(s, v) != nil {
 				return v, nil
 			}
@@ -75,7 +75,7 @@ func (a *App) recentPageStates(s *session) []UIRecentPageState {
 		if v.Kind != "page" || v.Common != s.repo.Identity() || v.Worktree != s.repo.Path {
 			continue
 		}
-		state := UIRecentPageState{ID: recentPageID(v), Kind: v.PageKind, Target: v.Target, TargetVersion: v.TargetVersion, Path: v.Path, PageTarget: clonePageTarget(v.PageTarget), IdentityOnly: v.TargetVersion == pageTargetVersion && v.PageTarget == nil}
+		state := UIRecentPageState{ID: recentPageID(v), Kind: string(v.PageKind), Target: v.Target, TargetVersion: v.TargetVersion, Path: v.Path, PageTarget: clonePageTarget(v.PageTarget), IdentityOnly: v.TargetVersion == pageTargetVersion && v.PageTarget == nil}
 		if v.TargetVersion == 0 {
 			state.Revision = v.Target
 		} else if v.PageTarget != nil {

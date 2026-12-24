@@ -1,9 +1,5 @@
 package app
 
-import "xggit/internal/stdreader"
-
-import "xggit/internal/stdwidgets"
-
 import (
 	"encoding/json"
 	"errors"
@@ -16,17 +12,19 @@ import (
 	"strings"
 	"time"
 	"xggit/internal/durablefile"
-	"xggit/internal/searchread"
-
-	"github.com/egoist/mygo"
-	"github.com/egoist/mygo/ui"
-
 	"xggit/internal/gitread"
 	"xggit/internal/historyread"
 	"xggit/internal/historyview"
+	"xggit/internal/pagekind"
+	"xggit/internal/searchread"
 	"xggit/internal/sessionstate"
+	"xggit/internal/stdreader"
+	"xggit/internal/stdwidgets"
 	"xggit/internal/viewstate"
 	"xggit/internal/workspacesnapshot"
+
+	"github.com/egoist/mygo"
+	"github.com/egoist/mygo/ui"
 )
 
 const workspaceVersion = 2
@@ -109,9 +107,9 @@ type savedPanels struct {
 	MessageCommit                                                                                                   gitread.Commit
 }
 type workspaceState struct {
-	TabLayouts     map[string]tabLayout    `json:",omitzero"`
-	Notifications  []notificationRecord    `json:",omitempty"`
-	SourceReadings map[string]savedSession `json:",omitempty"`
+	TabLayouts     map[pagekind.Kind]tabLayout `json:",omitzero"`
+	Notifications  []notificationRecord        `json:",omitempty"`
+	SourceReadings map[string]savedSession     `json:",omitempty"`
 	Version        int
 	Sessions       []savedSession
 	ActiveRepo     string
@@ -602,7 +600,7 @@ func (w *workspaceRuntime) stopCheckpoint() {
 // versions can open the workspace. They are not inputs here.
 func captureInputs(p *page) *pageInputs {
 	d, path := p.draft, p.query.Path
-	if p.kind == "blame" {
+	if p.kind == pagekind.Blame {
 		path = p.currentPath
 	}
 	return &pageInputs{EditingTerm: d.Term(), Find: p.historyFind, ComparisonFind: p.comparisonFind, FileFilter: p.fileOptions.Filter(), Text: d.Text(), Kind: d.Kind(), Path: path, Since: p.query.Since, Until: p.query.Until, Regexp: d.Regexp(), Follow: p.follow, Filters: slices.Clone(p.query.Filters), FilterDraft: d.Filter(), FiltersOpen: p.filtersOpen, ConditionsHidden: p.conditionsHidden, CompareA: p.compareA, CompareB: p.compareB, SearchRecordsOpen: p.searchRecords.open, SearchRecordsFilter: p.searchRecords.filter}
@@ -630,11 +628,11 @@ func captureReading(p *page) *pageReading {
 	p.captureInfoComponentPose()
 	p.captureSearchComponentPose()
 	v := &pageReading{TagX: p.tagX, TagY: p.tagY, ImageX: p.imageX, ImageY: p.imageY, InfoX: p.infoX, InfoY: p.infoY, ConditionX: p.historyConditionX, ConditionY: p.historyConditionY, History: p.historyPosition, Files: p.filesPosition, FilesAnchor: p.filesAnchor, Blame: p.blameViewport(), Matches: p.searchViewport(), GraphX: p.graphX, SearchX: p.searchContextX, SearchY: p.searchContextY, MatchRow: p.matchRow, Zoom: p.zoom, ImageFit: p.imageFit}
-	if p.kind == "search" && v.Matches.Row >= 0 && v.Matches.Row < len(p.matches) {
+	if p.kind == pagekind.Search && v.Matches.Row >= 0 && v.Matches.Row < len(p.matches) {
 		hit := p.matches[v.Matches.Row]
 		v.MatchesAnchor = &searchread.Target{Path: hit.Path, Line: hit.Line}
 	}
-	if p.kind == "search" && p.searchReading.row != p.matchRow {
+	if p.kind == pagekind.Search && p.searchReading.row != p.matchRow {
 		v.SearchX, v.SearchY = 0, 0
 	}
 	v.Files, v.FilesAnchor = p.fileTreeViewport()
@@ -642,7 +640,7 @@ func captureReading(p *page) *pageReading {
 	if hasHistory(p) {
 		v.HistoryCursor = historyGraphCursor(p)
 	}
-	if p.kind == "search" && p.searchReading.index != nil {
+	if p.kind == pagekind.Search && p.searchReading.index != nil {
 		v.MatchSelectedTargets = []searchread.Target{}
 	}
 	for i := range p.matchSelected.All() {
@@ -654,7 +652,7 @@ func captureReading(p *page) *pageReading {
 	if p.matchRow >= 0 && p.matchRow < len(p.matches) {
 		v.MatchTarget = &searchread.Target{Path: p.matches[p.matchRow].Path, Line: p.matches[p.matchRow].Line}
 	}
-	if target := p.listTarget(); p.kind == "search" && target != nil && target.Reading != nil && v.MatchTarget == nil {
+	if target := p.listTarget(); p.kind == pagekind.Search && target != nil && target.Reading != nil && v.MatchTarget == nil {
 		saved := target.Reading
 		v.MatchRow = saved.MatchRow
 		v.MatchSelected = slices.Clone(saved.MatchSelected)

@@ -252,6 +252,7 @@ page_command_target.go kernel split
 page_creation_commands.go navigator split
 page_header_host.go app mount
 page_history_state.go history split
+page_kinds.go page registry
 page_list_reading.go page split
 page_open.go navigator split
 page_read.go app coordination

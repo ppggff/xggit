@@ -10,6 +10,7 @@ import (
 	"testing"
 	"xggit/internal/cmdexec"
 	"xggit/internal/gitread"
+	"xggit/internal/pagekind"
 	"xggit/internal/readwait"
 )
 
@@ -649,7 +650,7 @@ func TestLargeFileKeepsItsSavedPlaceUntilLoaded(t *testing.T) {
 			if err := os.WriteFile(filepath.Join(home.repo.Path, "README.md"), []byte(strings.Repeat(line, gitread.MaxBlob/len(line)+10)), 0600); err != nil {
 				t.Fatal(err)
 			}
-			saved.Kind, saved.Mode, saved.CurrentPath, saved.Comparison = kind, 1, "README.md", gitread.Comparison{New: "WORKTREE"}
+			saved.Kind, saved.Mode, saved.CurrentPath, saved.Comparison = pagekind.Kind(kind), 1, "README.md", gitread.Comparison{New: "WORKTREE"}
 			if strings.HasPrefix(kind, "history") {
 				cmd := exec.Command("git", "-C", home.repo.Path, "-c", "commit.gpgsign=false", "-c", "core.hooksPath=/dev/null", "commit", "-am", "large")
 				if out, err := cmd.CombinedOutput(); err != nil {

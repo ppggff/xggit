@@ -11,6 +11,7 @@ import (
 	"xggit/internal/cmdkernel"
 	"xggit/internal/detailread"
 	"xggit/internal/gitread"
+	"xggit/internal/pagekind"
 	"xggit/internal/readtarget"
 )
 
@@ -100,7 +101,7 @@ func (a *App) prepareDetailRead(p *page, e *cmdexec.Execution) (*detailReadPlan,
 	plan.files = plan.ReadingTarget.ListRequest(plan.mode)
 	plan.files.RestorePath, plan.files.ExactPath = path, modeChange
 	if plan.SinglePath == "" {
-		plan.files.FilterPath, plan.files.OnlyFile, plan.files.Follow = p.query.Path, p.kind == "file" && p.onlyFile, p.follow
+		plan.files.FilterPath, plan.files.OnlyFile, plan.files.Follow = p.query.Path, p.kind == pagekind.File && p.onlyFile, p.follow
 		plan.files.Tips = append([]string(nil), p.query.Tips...)
 	}
 	if missingShallowParent(p) {
@@ -210,7 +211,7 @@ func (a *App) beginDetailRead(plan *detailReadPlan, parent *cmdexec.Task) {
 	}
 	p := plan.page
 	stageMerge := plan.execution != nil && selectionOf(plan.execution) != nil && selectionOf(plan.execution).page == p
-	localMerge := plan.kind == detailChanges && p.kind == "history" && len(p.commit.Parents) > 1 &&
+	localMerge := plan.kind == detailChanges && p.kind == pagekind.History && len(p.commit.Parents) > 1 &&
 		p.selected.Len() == 1 && plan.mode == 0 && plan.Scope == "" && plan.files.RestorePath == "" && plan.repo.Endpoint.Host == ""
 	if plan.mergeStats == nil && localMerge {
 		if stageMerge && plan.owner.mergeChanges == nil {

@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
+	"xggit/internal/pagekind"
 )
 
 var jobsFact = cmdkernel.NewFactWith(110, "jobs", slices.Clone[[]jobSummary], slices.Equal[[]jobSummary])
@@ -249,7 +250,7 @@ func (a *App) resolvePageCancel(args cmdexec.Args) (*taskCancelIntent, error) {
 	name := ""
 	switch args.Target {
 	case "tag":
-		if p.kind == "tag" && p.primaryJob.Busy {
+		if p.kind == pagekind.Tag && p.primaryJob.Busy {
 			name = "history"
 		}
 	case "tree":
@@ -433,7 +434,7 @@ func (a *App) applyTaskCancel(e *cmdexec.Execution) error {
 			case "file":
 				p.fileJob.Stop()
 				p.fileJob.Err = ""
-				if p.kind == "artifact" {
+				if p.kind == pagekind.Artifact {
 					p.message = "读取已取消，请刷新重试"
 				}
 			case "open-repository":

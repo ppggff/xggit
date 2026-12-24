@@ -1,10 +1,10 @@
 package app
 
-import "xggit/internal/stdwidgets"
-
 import (
 	"sort"
 	"xggit/internal/gitread"
+	"xggit/internal/pagekind"
+	"xggit/internal/stdwidgets"
 )
 
 // Saved sessions intentionally contain query inputs, not cached Git objects.
@@ -167,7 +167,7 @@ func (a *App) restoreSession(s *session, snapshots ...savedSession) {
 				if v.Sidebar == nil {
 					v.Sidebar = &savedSidebar{Filter: saved.SideFilter, Sort: saved.SideSort, Mode: saved.SideMode, Cursor: saved.SideCursorKey, Position: saved.SidePosition, Collapsed: saved.Collapsed, FilterCollapsed: saved.FilterCollapsed, GroupSort: saved.GroupSort}
 				}
-				if v.ReferenceMode == "" && v.Kind == "history" {
+				if v.ReferenceMode == "" && v.Kind == pagekind.History {
 					v.ReferenceMode = "all"
 					if len(saved.Included) > 0 {
 						v.ReferenceMode = "selected"

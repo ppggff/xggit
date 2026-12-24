@@ -7,6 +7,7 @@ import (
 	"slices"
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
+	"xggit/internal/pagekind"
 )
 
 type workspaceSummary struct {
@@ -222,7 +223,7 @@ func (a *App) applyWorkspace(e *cmdexec.Execution) error {
 			// of this navigation command, nor a replay of saved actions.
 			a.readRestoredPage(s, p)
 		} else if v.id == "page.activate" {
-			if p.kind == "history" {
+			if p.kind == pagekind.History {
 				a.rememberLoadedReadingPage(p)
 			} else {
 				// Activation records the stable page target, not a claim that its

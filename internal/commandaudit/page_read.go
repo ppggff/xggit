@@ -20,11 +20,11 @@ var pageReads = map[string]struct {
 	target                                           []string
 }{
 	"internal/app/tag_read_result.go": {"prepareTagRead", "beginTagRead", "tagReadCurrent", "publishTagResult", "", "tag",
-		[]string{"sameReadRepository(p.repo, plan.repo)", `p.kind == "tag"`, "p.sourceRev == plan.object", "p.tagName == plan.name"}},
+		[]string{"sameReadRepository(p.repo, plan.repo)", "p.kind == pagekind.Tag", "p.sourceRev == plan.object", "p.tagName == plan.name"}},
 	"internal/app/blame_result.go": {"beginBlameRead", "beginBlameRead", "blameReadCurrent", "publishBlameResult", "showBlame", "",
-		[]string{"(plan.execution != nil || plan.next.Unverified)", `p.kind == "blame"`, "sameReadRepository(p.repo, plan.repo)", "p.sourceRev == plan.next.Revision", "p.currentPath == plan.next.Path"}},
+		[]string{"(plan.execution != nil || plan.next.Unverified)", "p.kind == pagekind.Blame", "sameReadRepository(p.repo, plan.repo)", "p.sourceRev == plan.next.Revision", "p.currentPath == plan.next.Path"}},
 	"internal/app/search_read_result.go": {"prepareSearchRead", "beginSearchRead", "searchReadCurrent", "publishSearchResult", "installSearchResult", "",
-		[]string{"p.primary.owns(plan.generation)", "sameReadRepository(p.repo, plan.repo)", `p.kind == "search"`, "p.sourceRev == plan.query.Revision"}},
+		[]string{"p.primary.owns(plan.generation)", "sameReadRepository(p.repo, plan.repo)", "p.kind == pagekind.Search", "p.sourceRev == plan.query.Revision"}},
 	"internal/app/search_context_result.go": {"prepareSearchContext", "beginSearchContextRead", "searchContextReadCurrent", "publishSearchContext", "installSearchContextResult", "",
 		[]string{"sameReadRepository(p.repo, plan.repo)", "p.sourceRev == plan.revision", "resultProjectionToken(p) == plan.projection", "p.matchRow == plan.row", "p.searchReading.row == plan.row", "hit.Path == plan.hit.Path", "hit.Line == plan.hit.Line", "hit.Text == plan.hit.Text"}},
 	"internal/app/filebody_result.go": {"prepareFileBodyRead", "beginFileBodyRead", "fileBodyReadCurrent", "publishFileBody", "installFileBodyResult", "",

@@ -8,6 +8,7 @@ import (
 	"xggit/internal/diagnostic"
 	"xggit/internal/gitread"
 	"xggit/internal/historyview"
+	"xggit/internal/pagekind"
 	"xggit/internal/titlebar"
 	"xggit/internal/updatecheck"
 	"xggit/internal/workspacesnapshot"
@@ -252,7 +253,7 @@ func historyConditions(s *session, p *page, locale ...string) []historyCondition
 		}
 		out = append(out, historyCondition{"text", label})
 	}
-	if p.query.Path != "" && p.kind != "file" {
+	if p.query.Path != "" && p.kind != pagekind.File {
 		out = append(out, historyCondition{"path", t("路径：") + p.query.Path})
 	}
 	if p.query.Since != "" {
@@ -276,7 +277,7 @@ func withoutHistoryConditions(p *page, q gitread.Query, keys ...string) gitread.
 		switch key {
 		case "all":
 			q.Text, q.Since, q.Until, q.Filters = "", "", "", nil
-			if p.kind != "file" {
+			if p.kind != pagekind.File {
 				q.Path = ""
 			}
 		case "text":

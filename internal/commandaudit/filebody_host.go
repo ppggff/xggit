@@ -32,7 +32,7 @@ func fileBodyHostSource(r *Report, rel string, file *ast.File) {
 			protected := map[string][]string{
 				"installBodyComponentPose": {"internal/app/filebody_reading.go:captureBodyComponentPose", "internal/app/filebody_host.go:consumeFileBodyReport", "internal/app/detail_component_reading.go:archiveDisplayedFilePose"},
 				"readCommandFileBody":      {"internal/app/app.go:loadFileLimit", "internal/app/export.go:loadArtifact"},
-				"readSnapshotFileBody":     {"internal/app/page_restore_read.go:continueRestoredPageRead"},
+				"readSnapshotFileBody":     {"internal/app/page_restore_read.go:restoreArtifactPage", "internal/app/page_restore_read.go:restoreDetailPage"},
 				"beginFileBodyRead":        {"internal/app/filebody_result.go:readCommandFileBody", "internal/app/filebody_result.go:readSnapshotFileBody"},
 				"publishFileBody":          {"internal/app/filebody_result.go:beginFileBodyRead"},
 				"installFileBodyResult":    {"internal/app/filebody_result.go:publishFileBody"},

@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"xggit/internal/cmdexec"
 	"xggit/internal/gitread"
+	"xggit/internal/pagekind"
 )
 
 type tagRead struct {
@@ -20,7 +21,7 @@ type tagReadResult struct {
 
 func (a *App) prepareTagRead(p *page, e *cmdexec.Execution) (*tagRead, error) {
 	s := a.sessionForPage(p)
-	if a.closing || s == nil || p.repo == nil || p.kind != "tag" || !fixedFileRevision(p.sourceRev) {
+	if a.closing || s == nil || p.repo == nil || p.kind != pagekind.Tag || !fixedFileRevision(p.sourceRev) {
 		return nil, fmt.Errorf("Tag读取缺少原固定对象页面")
 	}
 	p.captureTagComponentPose()
@@ -73,7 +74,7 @@ func (a *App) beginTagRead(plan *tagRead, parent *cmdexec.Task) {
 }
 func (a *App) tagReadCurrent(plan *tagRead) bool {
 	p := plan.page
-	return plan.current(a) && sameReadRepository(p.repo, plan.repo) && p.kind == "tag" && p.sourceRev == plan.object && p.tagName == plan.name
+	return plan.current(a) && sameReadRepository(p.repo, plan.repo) && p.kind == pagekind.Tag && p.sourceRev == plan.object && p.tagName == plan.name
 }
 func (a *App) publishTagResult(plan *tagRead, result tagReadResult) bool {
 	if !a.tagReadCurrent(plan) {

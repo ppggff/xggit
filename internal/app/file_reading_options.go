@@ -1,10 +1,11 @@
 package app
 
-import "xggit/internal/cmdexec"
-
-import "xggit/internal/cmdkernel"
-
-import "fmt"
+import (
+	"fmt"
+	"xggit/internal/cmdexec"
+	"xggit/internal/cmdkernel"
+	"xggit/internal/pagekind"
+)
 
 func validateFileReadingOptions(id string, args cmdexec.Args, p *page) error {
 	if id != "file.history.configure" && id != "file.load" {
@@ -19,7 +20,7 @@ func validateFileReadingOptions(id string, args cmdexec.Args, p *page) error {
 		}
 		return nil
 	}
-	if p.kind != "file" {
+	if p.kind != pagekind.File {
 		return fmt.Errorf("请先打开文件历史")
 	}
 	if args.OnlyFile == nil && args.Follow == nil {
