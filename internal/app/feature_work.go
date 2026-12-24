@@ -107,10 +107,10 @@ func (a *App) runWork(e *cmdexec.Execution, slot *cmdexec.Slot, w feature.Work) 
 	if w.Settles {
 		policy = cmdkernel.SettleCanceledTransaction
 	}
-	resources, location := taskResources{}, ""
+	resources, location := taskResources{}, w.Location
 	if w.Binding != nil {
 		resources = taskResources{binding: w.Binding, executor: w.Binding.Executor()}
-		if server := resources.executor.SSH; server.Host != "" {
+		if server := resources.executor.SSH; location == "" && server.Host != "" {
 			location = server.ID()
 		}
 	}

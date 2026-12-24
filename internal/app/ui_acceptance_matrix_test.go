@@ -8,9 +8,10 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/egoist/mygo/ui"
 	"xggit/internal/cmdexec"
 	"xggit/internal/collaboration"
+
+	"github.com/egoist/mygo/ui"
 )
 
 // TestUIAcceptanceMatrix exports review images from isolated fixtures. A new
@@ -184,12 +185,12 @@ func TestUIAcceptanceMatrix(t *testing.T) {
 		if r.Status != "completed" {
 			t.Fatal(r.Status)
 		}
-		tt := ui.NewTester(a.repositoryBrowserView, 735, 480)
+		tt := ui.NewTester(a.browseView, 735, 480)
 		if err := tt.Click("mobile-kit"); err != nil {
 			t.Fatal(err)
 		}
 		settleKeyboard(tt)
-		capture(t, "browser", a, a.repositoryBrowserView, "取消", "打开")
+		capture(t, "browser", a, a.browseView, "取消", "打开")
 	})
 	t.Run("ssh", func(t *testing.T) {
 		a, _, _ := appSSHFixture(t)

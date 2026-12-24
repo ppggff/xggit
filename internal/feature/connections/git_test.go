@@ -8,6 +8,7 @@ import (
 	"xggit/internal/cmdkernel"
 	"xggit/internal/connectionform"
 	"xggit/internal/feature"
+	"xggit/internal/featuretest"
 	"xggit/internal/gitread"
 	"xggit/internal/repocatalog"
 )
@@ -25,16 +26,16 @@ func TestProbeLearnsAboutAProgramWithoutUsingIt(t *testing.T) {
 	if !h.engine.VerifiesProgram() || h.engine.VerifiesSettings() {
 		t.Error("the settings wait for a probe")
 	}
-	h.finish(t)
-	expectKinds(t, e, "git.probed")
+	h.Finish(t)
+	featuretest.ExpectKinds(t, e, "git.probed")
 	got := h.engine.Program(h.settings.git)
 	if got.Loading || got.Verified || got.Probe == nil || got.Probe.Version != "git version 2.0" || got.Active != (gitread.Executor{Executable: h.settings.git}) || h.settings.writes != 0 {
 		t.Error("after it", got)
 	}
-	if info, ok := h.result.Data.(gitread.Executor); !ok || info != *got.Probe {
-		t.Error("reported", h.result.Data)
+	if info, ok := h.Result.Data.(gitread.Executor); !ok || info != *got.Probe {
+		t.Error("reported", h.Result.Data)
 	}
-	effect := effects(e)[0]
+	effect := featuretest.Effects(e)[0]
 	before, after := ProgramFact.In(effect.Before), ProgramFact.In(effect.After)
 	if before.Version != "" || before.Candidate != other || after.Version != "git version 2.0" || after.Path != other || after.Configured != h.settings.git || after.AppliedKey != before.AppliedKey {
 		t.Error("receipt", before, after)
@@ -48,8 +49,8 @@ func TestProbeLearnsAboutAProgramWithoutUsingIt(t *testing.T) {
 	}
 	// Without an argument it tests the one in use.
 	e = h.run(t, "git.probe", `{}`)
-	h.finish(t)
-	expectKinds(t, e, "git.probed")
+	h.Finish(t)
+	featuretest.ExpectKinds(t, e, "git.probed")
 	if got := h.engine.Program(h.settings.git); !got.Verified || got.Active.Version != "git version 1.0" || h.engine.State.Executor(h.settings.git) != got.Active {
 		t.Error("the program in use", got)
 	}
@@ -62,9 +63,9 @@ func TestProgramThatDoesNotRunChangesNothing(t *testing.T) {
 	h := newHost(t)
 	missing := t.TempDir() + "/missing"
 	e := h.run(t, "git.configure", executable(missing))
-	h.finish(t)
-	h.failed(t, "task_failed", false)
-	expectKinds(t, e)
+	h.Finish(t)
+	h.Failed(t, "task_failed", false)
+	featuretest.ExpectKinds(t, e)
 	if got := h.engine.Program(""); got.Error == "" || got.Probe != nil || got.Candidate != missing || h.settings.writes != 0 {
 		t.Error(got)
 	}
@@ -81,10 +82,10 @@ func TestConfigureSavesTheProgramAndTheCatalogFollows(t *testing.T) {
 	if h.settings.writes != 0 {
 		t.Fatal("saved before the program has run")
 	}
-	h.finish(t)
-	h.failed(t, "", false)
-	expectKinds(t, e, "git.probed", "git.configured", "catalog.execution.synced")
-	all := effects(e)
+	h.Finish(t)
+	h.Failed(t, "", false)
+	featuretest.ExpectKinds(t, e, "git.probed", "git.configured", "catalog.execution.synced")
+	all := featuretest.Effects(e)
 	before, after := ProgramFact.In(all[1].Before), ProgramFact.In(all[1].After)
 	if before.Configured != "" || before.Version != "git version 3.1" || after.Configured != value || after.AppliedKey != h.settings.Key() || after.AppliedKey == before.AppliedKey {
 		t.Error("receipt", before, after)
@@ -98,12 +99,12 @@ func TestConfigureSavesTheProgramAndTheCatalogFollows(t *testing.T) {
 	}
 	// The same program again: the settings are written, the catalog is not.
 	e = h.run(t, "git.configure", executable(value))
-	h.finish(t)
-	expectKinds(t, e, "git.probed", "git.configured")
+	h.Finish(t)
+	featuretest.ExpectKinds(t, e, "git.probed", "git.configured")
 	h.catalog.store = nil
 	e = h.run(t, "git.configure", executable(value))
-	h.finish(t)
-	expectKinds(t, e, "git.probed", "git.configured")
+	h.Finish(t)
+	featuretest.ExpectKinds(t, e, "git.probed", "git.configured")
 }
 
 func TestFailedSavesKeepWhatWasDone(t *testing.T) {
@@ -111,17 +112,17 @@ func TestFailedSavesKeepWhatWasDone(t *testing.T) {
 	value := gitProgram(t, "3.1")
 	h.settings.refuses = errDisk
 	e := h.run(t, "git.configure", executable(value))
-	h.finish(t)
-	h.failed(t, "settings_save_failed", false)
-	expectKinds(t, e, "git.probed")
+	h.Finish(t)
+	h.Failed(t, "settings_save_failed", false)
+	featuretest.ExpectKinds(t, e, "git.probed")
 	if got := h.engine.Program(""); got.Probe == nil || got.Verified || h.settings.git != "" {
 		t.Error(got)
 	}
 	h.settings.refuses, h.catalog.refuses = nil, errDisk
 	e = h.run(t, "git.configure", executable(value))
-	h.finish(t)
-	h.failed(t, "catalog_save_failed", false)
-	expectKinds(t, e, "git.probed", "git.configured")
+	h.Finish(t)
+	h.Failed(t, "catalog_save_failed", false)
+	featuretest.ExpectKinds(t, e, "git.probed", "git.configured")
 	if h.settings.git != value {
 		t.Error("the saved settings were lost")
 	}
@@ -131,21 +132,21 @@ func TestVerificationIsForTheSettingsItBeganWith(t *testing.T) {
 	for name, change := range map[string]func(*fakeHost){
 		"another program":  func(h *fakeHost) { h.settings.git = "/other" },
 		"another setting":  func(h *fakeHost) { h.settings.other = "+font" },
-		"the end of xggit": func(h *fakeHost) { h.closing = true },
+		"the end of xggit": func(h *fakeHost) { h.Closes = true },
 	} {
 		h := newHost(t)
 		e := h.run(t, "git.configure", executable(gitProgram(t, "3.1")))
-		publish := h.next(t)
+		publish := h.Next(t)
 		change(h)
 		h.engine.Retire("another command")
-		if !h.closing {
-			h.failed(t, "superseded", true)
+		if !h.Closes {
+			h.Failed(t, "superseded", true)
 			if h.engine.VerifiesProgram() {
 				t.Error(name, "leaves the work running")
 			}
 		}
 		publish()
-		expectKinds(t, e)
+		featuretest.ExpectKinds(t, e)
 		if h.settings.writes != 0 || h.engine.Program("").Probe != nil {
 			t.Error(name, "was ignored")
 		}
@@ -158,9 +159,9 @@ func TestVerificationIsForTheSettingsItBeganWith(t *testing.T) {
 	h.engine.Retire("another command")
 	h.settings.other = "+font"
 	h.engine.Retire("git.probe+")
-	h.failed(t, "", false)
+	h.Failed(t, "", false)
 	h.engine.Retire("another command")
-	h.failed(t, "superseded", true)
+	h.Failed(t, "superseded", true)
 }
 
 func TestVerificationRefusesWhatHasChangedBeforeItRuns(t *testing.T) {
@@ -171,18 +172,18 @@ func TestVerificationRefusesWhatHasChangedBeforeItRuns(t *testing.T) {
 	}
 	e := h.start(t, "git.probe", v)
 	h.settings.other = "+font"
-	if err := v.Apply(h, e); err == nil || len(h.work) != 0 || h.engine.Program("").Mode != "" {
+	if err := v.Apply(h, e); err == nil || h.Waiting() != 0 || h.engine.Program("").Mode != "" {
 		t.Error("ran for other settings", err)
 	}
 	h.settings.other = ""
 	slot, _ := h.engine.Slots()
 	slot.Seq++
-	if err := v.Apply(h, e); err == nil || len(h.work) != 0 || h.engine.Program("").Mode != "" {
+	if err := v.Apply(h, e); err == nil || h.Waiting() != 0 || h.engine.Program("").Mode != "" {
 		t.Error("ran after another test", err)
 	}
 	slot.Seq--
 	slot.Busy = true
-	if err := v.Apply(h, e); err == nil || len(h.work) != 0 {
+	if err := v.Apply(h, e); err == nil || h.Waiting() != 0 {
 		t.Error("ran beside another test", err)
 	}
 	h.refuses(t, "git.probe", `{}`, "请等待 Git 探测结束")
@@ -241,11 +242,11 @@ func TestSettingsWithTheSameProgramApplyAtOnce(t *testing.T) {
 	}
 	generation, _ := h.engine.Slots()
 	e, err := h.apply(t, v)
-	if err != nil || len(h.work) != 0 || settled != 1 || generation.Seq != 0 {
-		t.Fatal(err, len(h.work), settled)
+	if err != nil || h.Waiting() != 0 || settled != 1 || generation.Seq != 0 {
+		t.Fatal(err, h.Waiting(), settled)
 	}
-	expectKinds(t, e, "settings.applied", "settings.closed")
-	all := effects(e)
+	featuretest.ExpectKinds(t, e, "settings.applied", "settings.closed")
+	all := featuretest.Effects(e)
 	after := ProgramFact.In(all[0].After)
 	if after.SettingsVisible || after.SettingsSession != 8 || *after != withDraftKey(Describe(h), after.DraftKey) {
 		t.Error("receipt", after, Describe(h))
@@ -262,8 +263,8 @@ func TestSettingsWithTheSameProgramApplyAtOnce(t *testing.T) {
 	if e, err = h.apply(t, v); err == nil {
 		t.Error("a failed save was not told")
 	}
-	h.failed(t, "settings_save_failed", false)
-	expectKinds(t, e)
+	h.Failed(t, "settings_save_failed", false)
+	featuretest.ExpectKinds(t, e)
 	if !h.settings.form.Open {
 		t.Error("closed the window with unsaved settings")
 	}
@@ -299,8 +300,8 @@ func TestSettingsWithAnotherProgramWaitForIt(t *testing.T) {
 	if h.engine.Program("").Candidate != value {
 		t.Error("forgot a running test")
 	}
-	h.finish(t)
-	expectKinds(t, e, "git.probed", "settings.applied", "settings.closed", "catalog.execution.synced")
+	h.Finish(t)
+	featuretest.ExpectKinds(t, e, "git.probed", "settings.applied", "settings.closed", "catalog.execution.synced")
 
 	// Typing on ends it.
 	other := gitProgram(t, "3.2")
@@ -308,9 +309,9 @@ func TestSettingsWithAnotherProgramWaitForIt(t *testing.T) {
 	e = begin()
 	h.settings.form.Key = "typed more"
 	h.engine.Retire("")
-	h.finish(t)
-	h.failed(t, "superseded", true)
-	expectKinds(t, e)
+	h.Finish(t)
+	h.Failed(t, "superseded", true)
+	featuretest.ExpectKinds(t, e)
 
 	// Closing the window ends it, and nothing else.
 	begin()
@@ -321,7 +322,7 @@ func TestSettingsWithAnotherProgramWaitForIt(t *testing.T) {
 	if _, running := h.engine.SettingsProbe(); running {
 		t.Error("still told")
 	}
-	h.finish(t)
+	h.Finish(t)
 	h.run(t, "git.probe", `{}`)
 	h.engine.StopSettings()
 	if !slot.Busy {
@@ -340,27 +341,27 @@ func TestStartupLearnsAboutTheProgramWithoutACommand(t *testing.T) {
 	h := newHost(t)
 	h.settings.git = gitProgram(t, "1.0")
 	h.engine.VerifyStartup(h)
-	if h.background != "verify-startup-git" || h.engine.Program("").Mode != "startup" {
-		t.Error(h.background)
+	if h.Unasked != "verify-startup-git" || h.engine.Program("").Mode != "startup" {
+		t.Error(h.Unasked)
 	}
-	h.finish(t)
+	h.Finish(t)
 	if got := h.engine.Program(h.settings.git); !got.Verified || got.Probe == nil || got.Active.Version != "git version 1.0" {
 		t.Error(got)
 	}
-	for _, change := range []func(){func() { h.settings.git = "/other" }, func() { h.closing = true }} {
+	for _, change := range []func(){func() { h.settings.git = "/other" }, func() { h.Closes = true }} {
 		h.settings.git = gitProgram(t, "2.0")
 		h.engine.VerifyStartup(h)
-		publish := h.next(t)
+		publish := h.Next(t)
 		change()
 		publish()
 		if h.engine.Program("").Probe != nil {
 			t.Error("used a late result")
 		}
-		h.closing = false
+		h.Closes = false
 	}
 	h.settings.git = "/missing/git"
 	h.engine.VerifyStartup(h)
-	h.finish(t)
+	h.Finish(t)
 	if got := h.engine.Program("/missing/git"); got.Verified || got.Error == "" {
 		t.Error(got)
 	}
@@ -380,7 +381,7 @@ func TestFinishedCommandLetsGo(t *testing.T) {
 	if len(h.engine.running) != 1 {
 		t.Fatal("not counted among the running commands")
 	}
-	h.finish(t)
+	h.Finish(t)
 	if w := v.(*verification); w.binding != nil || w.change != nil || len(h.engine.running) != 0 {
 		t.Error("kept", w.binding, w.change, len(h.engine.running))
 	}
@@ -395,7 +396,7 @@ func TestFormerFindingsStayUntilTheyAreReplaced(t *testing.T) {
 	h := newHost(t)
 	h.settings.git = gitProgram(t, "1.0")
 	h.run(t, "git.probe", `{}`)
-	h.finish(t)
+	h.Finish(t)
 	h.engine.ForgetProgram()
 	if got := h.engine.Program(h.settings.git); got.Probe != nil || !got.Verified {
 		t.Error("only the last answer is forgotten", got)
@@ -407,7 +408,7 @@ func TestFormerFindingsStayUntilTheyAreReplaced(t *testing.T) {
 	if slot.Err == "" {
 		t.Error("a running test was forgotten")
 	}
-	h.finish(t)
+	h.Finish(t)
 	if got := h.engine.Program(h.settings.git); !got.Verified || got.Active.Version != "git version 1.0" || got.Probe.Version != "git version 2.0" {
 		t.Error("another program replaced the one in use", got)
 	}
@@ -420,7 +421,7 @@ func TestLateAnswerOfAProgram(t *testing.T) {
 	}{
 		"another test":     {func(_ *fakeHost, slot *cmdexec.Slot) { slot.Seq++ }, true},
 		"another setting":  {func(h *fakeHost, _ *cmdexec.Slot) { h.settings.other = "+font" }, true},
-		"the end of xggit": {func(h *fakeHost, _ *cmdexec.Slot) { h.closing = true }, true},
+		"the end of xggit": {func(h *fakeHost, _ *cmdexec.Slot) { h.Closes = true }, true},
 		"nothing":          {func(*fakeHost, *cmdexec.Slot) {}, false},
 	} {
 		h := newHost(t)
@@ -436,8 +437,8 @@ func TestLateAnswerOfAProgram(t *testing.T) {
 			t.Error(name, "accepts its work", !gone)
 		}
 		err = w.publish(h.Answer(e), e, &gitread.Executor{Executable: w.value, Version: "1"})
-		if err != nil || h.canceled != c.late || (h.settings.writes == 0) != c.late || (h.engine.State.git.found == nil) != c.late {
-			t.Error(name, err, h.canceled, h.settings.writes)
+		if err != nil || h.Canceled != c.late || (h.settings.writes == 0) != c.late || (h.engine.State.git.found == nil) != c.late {
+			t.Error(name, err, h.Canceled, h.settings.writes)
 		}
 		if !c.late && !w.valid() {
 			t.Error("its own change of the settings counts as one of another")
@@ -453,7 +454,7 @@ func TestRetiringLeavesTheWorkOfOthers(t *testing.T) {
 	slot.Command = &cmdexec.Task{Execution: other, Slot: slot, Generation: slot.Seq}
 	h.settings.other = "+font"
 	h.engine.Retire("")
-	if h.failed(t, "superseded", true); !slot.Busy {
+	if h.Failed(t, "superseded", true); !slot.Busy {
 		t.Error("stopped the work of another command")
 	}
 	slot.Command = nil
@@ -490,9 +491,9 @@ func TestEffectsHaveToBeAllowed(t *testing.T) {
 		e.Kernel.EffectContract = &contract
 		err = v.Apply(h, e)
 		e.Kernel.FinishBody(err)
-		h.finish(t)
-		if (err == nil && h.result.Error == nil) || h.settings.writes != 0 || opened {
-			t.Error(c.id, c.missing, err, h.result.Error, h.settings.writes, opened)
+		h.Finish(t)
+		if (err == nil && h.Result.Error == nil) || h.settings.writes != 0 || opened {
+			t.Error(c.id, c.missing, err, h.Result.Error, h.settings.writes, opened)
 		}
 	}
 }

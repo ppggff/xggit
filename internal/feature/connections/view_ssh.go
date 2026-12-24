@@ -68,10 +68,10 @@ func (c *Engine) Window(b *connectionform.Builder, v connectionview.Values, in W
 	v.OpenDisabled = err != nil || f.Path == "" || in.Opening
 	v.ProbeDisabled = testErr != nil || c.ssh.Busy || in.Opening
 	v.ProbeJob, v.OpenJob = in.Testing, in.Open
-	if serverOf(candidate) != s.server.at && !c.ssh.Busy {
+	if connectionform.ServerOf(candidate) != s.server.at && !c.ssh.Busy {
 		v.ProbeJob.Error, v.ProbeJob.ErrorDetail = "", ""
 	}
-	if s.server.found != nil && serverOf(candidate) == s.server.at {
+	if s.server.found != nil && connectionform.ServerOf(candidate) == s.server.at {
 		v.ProbeVersion = s.server.found.GitVersion
 	}
 	return Window{Model: b.Snapshot(v, nil, icons), servers: servers}

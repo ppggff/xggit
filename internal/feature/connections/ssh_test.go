@@ -9,6 +9,7 @@ import (
 	"xggit/internal/cmdexec"
 	"xggit/internal/connectionform"
 	"xggit/internal/feature"
+	"xggit/internal/featuretest"
 	"xggit/internal/gitread"
 )
 
@@ -20,24 +21,24 @@ func TestConnectingTellsAboutTheServer(t *testing.T) {
 	if _, slot := h.engine.Slots(); !slot.Busy || h.engine.State.server.found != nil || !h.engine.State.server.fromWindow {
 		t.Error("while it runs", h.engine.State.server)
 	}
-	h.finish(t)
-	expectKinds(t, e, "ssh.probed")
-	effect := effects(e)[0]
+	h.Finish(t)
+	featuretest.ExpectKinds(t, e, "ssh.probed")
+	effect := featuretest.Effects(e)[0]
 	before, after := ProgramFact.In(effect.Before), ProgramFact.In(effect.After)
 	last := h.engine.State.server
-	if before.Version != "" || !strings.HasPrefix(after.Version, "git version ") || after.Endpoint != last.at.config().ID() || last.found.GitVersion != after.Version || last.at != (server{host: "alpha", user: "me", port: 22, adapter: "ssh-native"}) {
+	if before.Version != "" || !strings.HasPrefix(after.Version, "git version ") || after.Endpoint != last.at.Config().ID() || last.found.GitVersion != after.Version || last.at != connectionform.ServerOf(gitread.SSHConfig{Host: "alpha", User: "me", Port: 22, Adapter: "ssh-native"}) {
 		t.Error("found", before, after, last)
 	}
 	if target := ProgramFact.In(*e.Result.Target); target.Endpoint != after.Endpoint || target.Version != "" {
 		t.Error("target", target)
 	}
-	if info, ok := h.result.Data.(gitread.Capabilities); !ok || info != *last.found {
-		t.Error("reported", h.result.Data)
+	if info, ok := h.Result.Data.(gitread.Capabilities); !ok || info != *last.found {
+		t.Error("reported", h.Result.Data)
 	}
 	h.run(t, "repo.ssh.probe", `{"host":"down"}`)
-	h.finish(t)
-	h.failed(t, "task_failed", false)
-	if _, slot := h.engine.Slots(); slot.Err == "" || h.engine.State.server.found != nil || h.engine.State.server.at.host != "down" {
+	h.Finish(t)
+	h.Failed(t, "task_failed", false)
+	if _, slot := h.engine.Slots(); slot.Err == "" || h.engine.State.server.found != nil || h.engine.State.server.at.Config().Host != "down" {
 		t.Error("a server that does not answer", h.engine.State.server)
 	}
 }
@@ -59,11 +60,11 @@ func TestConnectingRefusesWhatItCannotUse(t *testing.T) {
 	}
 	e := h.start(t, "repo.ssh.probe", v)
 	slot.Seq++
-	if err := v.Apply(h, e); err == nil || h.engine.State.server.at.host != "" {
+	if err := v.Apply(h, e); err == nil || h.engine.State.server.at.Config().Host != "" {
 		t.Error("ran after another test", err)
 	}
 	slot.Seq--
-	h.closing = true
+	h.Closes = true
 	if err := v.Apply(h, e); err == nil {
 		t.Error("ran while xggit closes")
 	}
@@ -89,13 +90,13 @@ func TestConnectingEndsWithTheWindowItWasFor(t *testing.T) {
 		if _, slot := h.engine.Slots(); slot.Busy == c.ends {
 			t.Error(name, "running", slot.Busy)
 		}
-		h.finish(t)
+		h.Finish(t)
 		if c.ends {
-			h.failed(t, "superseded", true)
-			expectKinds(t, e)
+			h.Failed(t, "superseded", true)
+			featuretest.ExpectKinds(t, e)
 		} else {
-			h.failed(t, "", false)
-			expectKinds(t, e, "ssh.probed")
+			h.Failed(t, "", false)
+			featuretest.ExpectKinds(t, e, "ssh.probed")
 		}
 		if len(h.engine.running) != 0 {
 			t.Error(name, "is still counted as running")
@@ -113,7 +114,7 @@ func TestClosingTheWindowEndsOnlyItsOwnTest(t *testing.T) {
 		if _, slot := h.engine.Slots(); slot.Busy == open {
 			t.Error("window", open, "running", slot.Busy)
 		}
-		h.finish(t)
+		h.Finish(t)
 	}
 	h.run(t, "repo.ssh.probe", `{"host":"alpha","adapter":"ssh-native"}`)
 	h.engine.Stop()
@@ -129,11 +130,11 @@ func TestGuideOpensForTheWindowThatAsked(t *testing.T) {
 	h.refuses(t, "repo.ssh.help", `{}`, "请先打开 SSH 仓库窗口")
 	h.window(true, connectionform.Address{})
 	e := h.run(t, "repo.ssh.help", `{}`)
-	expectKinds(t, e, "ssh.help.opened")
+	featuretest.ExpectKinds(t, e, "ssh.help.opened")
 	if opened != guideURL {
 		t.Error(opened)
 	}
-	if panel := feature.PanelFact.In(effects(e)[0].After); panel.Panel != "ssh" || !panel.Visible || panel.Session != h.engine.State.Session() {
+	if panel := feature.PanelFact.In(featuretest.Effects(e)[0].After); panel.Panel != "ssh" || !panel.Visible || panel.Session != h.engine.State.Session() {
 		t.Error(panel)
 	}
 	v, err := h.prepare("repo.ssh.help", `{}`)
@@ -155,7 +156,7 @@ func TestGuideOpensForTheWindowThatAsked(t *testing.T) {
 		t.Error("opened for an earlier window", err)
 	}
 	v, _ = h.prepare("repo.ssh.help", `{}`)
-	h.closing = true
+	h.Closes = true
 	if err := try(); err == nil || opened != "" {
 		t.Error("opened while xggit closes", err)
 	}
@@ -222,7 +223,7 @@ func TestStateChangesOnlyCopies(t *testing.T) {
 	h := newHost(t)
 	h.engine.State = h.engine.State.WithWindow(Form{}, 7).tried(gitread.Executor{Executable: "x"}, "x")
 	h.engine.Restore(window)
-	if h.engine.State.Save() != window || h.engine.State.Session() != 7 || !h.engine.Program("x").Verified || len(h.work) != 0 {
+	if h.engine.State.Save() != window || h.engine.State.Session() != 7 || !h.engine.Program("x").Verified || h.Waiting() != 0 {
 		t.Error("restored", h.engine.State)
 	}
 }

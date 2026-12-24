@@ -20,11 +20,14 @@ blame_projection.go blame split
 blame_reading.go blame split
 blame_result.go blame split
 blame_state.go blame split
+browse_host.go browse mount
+browse_pages.go browse coordination
 catalog_actions.go catalog split
 catalog_activation_commands.go catalog split
 catalog_closing_snapshot.go catalog split
 catalog_closure_commands.go catalog split
 catalog_commands.go catalog split
+catalog_folders.go catalog split
 catalog_host.go catalog split
 catalog_model.go catalog split
 catalog_panel_commands.go catalog split
@@ -277,9 +280,6 @@ reference_scope_commands.go history split
 reference_scope_undo.go history split
 refs.go history split
 related_references.go history split
-repository_browser.go repositories split
-repository_browser_catalog.go repositories split
-repository_browser_host.go repositories split
 repository_catalog.go catalog split
 repository_labels.go catalog split
 repository_preferences_commands.go settings split

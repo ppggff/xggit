@@ -96,9 +96,6 @@ func buildFormalCommandRoutes() map[commandHandler]commandRoute {
 		handleGraphSpacing:  argumentCommandRoute(commandIDs("history.graph.spacing"), []feature.ResultID{feature.ResultAuxiliary}, (*App).resolveGraphSpacing, (*App).newAuxiliaryExecution, (*App).applyGraphSpacing, applicationInvocation[auxiliaryIntent]),
 		handleInterfaceZoom: argumentCommandRoute(commandIDs("interface.zoom"), []feature.ResultID{feature.ResultAuxiliary}, (*App).resolveInterfaceZoom, (*App).newAuxiliaryExecution, (*App).applyInterfaceZoom, applicationInvocation[auxiliaryIntent]),
 		handleActivityPanel: activityPanelRoute(),
-		handleRepositoryBrowse: requestCommandRoute(commandIDs("repo.browse"), []feature.ResultID{feature.ResultAuxiliary},
-			(*App).resolveRepositoryBrowse, (*App).newAuxiliaryExecution, (*App).applyAuxiliary,
-			func(*auxiliaryIntent, repositoryBrowseRequest) commandInvocation { return commandInvocation{} }),
 		handleAuxiliary: typedCommandRoute(auxiliaryCommand, []feature.ResultID{feature.ResultAuxiliary, feature.ResultCatalog, feature.ResultTheme, feature.ResultDefinitions, feature.ResultUpdate, feature.ResultLog, feature.ResultReading, feature.ResultExternal}, (*App).resolveAuxiliary, (*App).newAuxiliaryExecution, (*App).applyAuxiliary, func(v *auxiliaryIntent, _ cmdexec.Args) commandInvocation {
 			return commandInvocation{applicationControl: v.catalogClosure != nil || v.step != nil}
 		}),

@@ -37,7 +37,7 @@ func (a *App) view(c *ui.Context) {
 	a.sshOpenView(c)
 	a.themeEditorView(c)
 	a.managementView(c)
-	a.repositoryBrowserView(c)
+	a.browseView(c)
 	a.aboutView(c)
 	a.observeLogSoak(c)
 }

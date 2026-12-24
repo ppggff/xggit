@@ -44,6 +44,22 @@ func (a Address) Resolve() (gitread.SSHConfig, string, error) {
 	return cfg, cfg.Location(path.Clean(a.Path)), nil
 }
 
+// Server is an SSH server and the programs to use there. What a connection to it
+// needs while it runs is no part of it, so it can be kept as state.
+type Server struct {
+	host, user           string
+	port                 int
+	git, python, adapter string
+}
+
+func ServerOf(c gitread.SSHConfig) Server {
+	return Server{c.Host, c.User, c.Port, c.Git, c.Python, c.Adapter}
+}
+
+func (s Server) Config() gitread.SSHConfig {
+	return gitread.SSHConfig{Host: s.host, User: s.user, Port: s.port, Git: s.git, Python: s.python, Adapter: s.adapter}
+}
+
 // NewProfile is the target of a profile that has not been saved.
 const NewProfile = "new"
 

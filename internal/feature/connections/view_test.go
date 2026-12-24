@@ -71,7 +71,7 @@ func TestWindowShowsATestOnlyForTheServerItWasFor(t *testing.T) {
 	if !h.draw(WindowInput{}).Model.Values().ProbeDisabled {
 		t.Error("offered a second test")
 	}
-	h.finish(t)
+	h.Finish(t)
 	if v := h.draw(failed).Model.Values(); !strings.HasPrefix(v.ProbeVersion, "git version ") || v.ProbeJob.Error != "failed" {
 		t.Error(v.ProbeVersion, v.ProbeJob)
 	}

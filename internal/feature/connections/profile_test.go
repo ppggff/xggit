@@ -7,6 +7,7 @@ import (
 
 	"xggit/internal/cmdkernel"
 	"xggit/internal/feature"
+	"xggit/internal/featuretest"
 	"xggit/internal/repocatalog"
 )
 
@@ -45,9 +46,9 @@ func TestProbingAConnectionChangesNoProfile(t *testing.T) {
 	if h.engine.State.Check() != nil || !h.catalog.slot.Busy || h.catalog.fromWindow {
 		t.Error("while it runs", h.engine.State.Check())
 	}
-	h.finish(t)
-	expectKinds(t, e, "connection.probed")
-	before, after := ProfileFact.In(effects(e)[0].Before), ProfileFact.In(effects(e)[0].After)
+	h.Finish(t)
+	featuretest.ExpectKinds(t, e, "connection.probed")
+	before, after := ProfileFact.In(featuretest.Effects(e)[0].Before), ProfileFact.In(featuretest.Effects(e)[0].After)
 	if before.Version != "" || before.Completed != 0 || before.Total != 1 || !before.Exists || after.Completed != 1 || after.ConnectionID != "alpha" || !strings.Contains(after.Endpoint, "other") || !strings.HasPrefix(after.Version, "git version ") || after.AppliedKey == after.Key {
 		t.Error("receipt", before, after)
 	}
@@ -62,13 +63,13 @@ func TestProbingAConnectionChangesNoProfile(t *testing.T) {
 	if !h.catalog.fromWindow || h.engine.State.Check() != nil {
 		t.Error("the window was not told", h.engine.State.Check())
 	}
-	h.finish(t)
+	h.Finish(t)
 	if check := h.engine.State.Check(); check == nil || check.Target != "new" {
 		t.Error("new profile", check)
 	}
 	h.run(t, "connection.probe", `{"host":"down"}`)
-	h.finish(t)
-	h.failed(t, "task_failed", false)
+	h.Finish(t)
+	h.Failed(t, "task_failed", false)
 	if h.engine.State.Check() != nil {
 		t.Error("the check of another profile stays")
 	}
@@ -82,10 +83,10 @@ func TestConnectionIsSavedOnceItsServerAnswers(t *testing.T) {
 		t.Fatal("saved before the server has answered")
 	}
 	h.catalog.changes = true
-	h.finish(t)
-	h.failed(t, "", false)
-	expectKinds(t, e, "connection.probed", "connection.configured", "catalog.panel.changed")
-	saved := effects(e)[1]
+	h.Finish(t)
+	h.Failed(t, "", false)
+	featuretest.ExpectKinds(t, e, "connection.probed", "connection.configured", "catalog.panel.changed")
+	saved := featuretest.Effects(e)[1]
 	after := ProfileFact.In(saved.After)
 	id := after.ID
 	if p := h.profiles().Connections[id]; p.Name != "New" || p.Host != "gamma" || p.Port != 2200 {
@@ -100,16 +101,16 @@ func TestConnectionIsSavedOnceItsServerAnswers(t *testing.T) {
 	// Another name needs no test, and a command from elsewhere leaves the draft.
 	h.catalog.settled, h.catalog.changes, h.catalog.shown = nil, false, false
 	e = h.run(t, "connection.configure", `{"target":"`+id+`","name":"Renamed"}`)
-	if len(h.work) != 0 {
+	if h.Waiting() != 0 {
 		t.Error("tested a server that is the same")
 	}
-	expectKinds(t, e, "connection.configured")
+	featuretest.ExpectKinds(t, e, "connection.configured")
 	if len(h.catalog.settled) != 1 || h.catalog.settled[0].Owned || h.profiles().Connections[id].Name != "Renamed" {
 		t.Error("settled", h.catalog.settled)
 	}
 	e = h.run(t, "connection.configure", `{"target":"`+id+`","port":""}`)
-	h.finish(t)
-	expectKinds(t, e, "connection.probed", "connection.configured")
+	h.Finish(t)
+	featuretest.ExpectKinds(t, e, "connection.probed", "connection.configured")
 	if h.profiles().Connections[id].Port != 0 {
 		t.Error("the port was not cleared")
 	}
@@ -132,14 +133,14 @@ func TestExecutionProfileWorksForAllItsSourcesOrIsNotSaved(t *testing.T) {
 	h.use(t, "beta")
 	program := gitProgram(t, "9.1")
 	e := h.run(t, "execution.configure", `{"target":"remote","git":"`+program+`"}`)
-	h.next(t)()
-	if check := h.engine.State.Check(); len(h.work) != 1 || check == nil || check.Target != "remote" || h.profiles().Executions["remote"].Git != "git" {
-		t.Fatal("after the first server", len(h.work), check)
+	h.Next(t)()
+	if check := h.engine.State.Check(); h.Waiting() != 1 || check == nil || check.Target != "remote" || h.profiles().Executions["remote"].Git != "git" {
+		t.Fatal("after the first server", h.Waiting(), check)
 	}
-	h.finish(t)
-	expectKinds(t, e, "execution.probed", "execution.probed", "execution.configured")
+	h.Finish(t)
+	featuretest.ExpectKinds(t, e, "execution.probed", "execution.probed", "execution.configured")
 	servers := map[string]bool{}
-	for i, effect := range effects(e)[:2] {
+	for i, effect := range featuretest.Effects(e)[:2] {
 		before, after := ProfileFact.In(effect.Before), ProfileFact.In(effect.After)
 		servers[after.ConnectionID] = true
 		if before.Completed != i || after.Completed != i+1 || after.Total != 2 {
@@ -157,10 +158,10 @@ func TestExecutionProfileWorksForAllItsSourcesOrIsNotSaved(t *testing.T) {
 	})
 	revision := h.profiles().Revision
 	e = h.run(t, "execution.configure", `{"target":"remote","git":"`+program+`","connection":"zeta"}`)
-	h.finish(t)
-	h.failed(t, "task_failed", false)
-	expectKinds(t, e, "execution.probed")
-	if after := ProfileFact.In(effects(e)[0].After); after.Completed != 1 || after.Total != 2 || after.ConnectionID != "alpha" {
+	h.Finish(t)
+	h.Failed(t, "task_failed", false)
+	featuretest.ExpectKinds(t, e, "execution.probed")
+	if after := ProfileFact.In(featuretest.Effects(e)[0].After); after.Completed != 1 || after.Total != 2 || after.ConnectionID != "alpha" {
 		t.Error("receipt", after)
 	}
 	if h.profiles().Revision != revision || len(h.catalog.settled) != 0 {
@@ -207,8 +208,8 @@ func TestRemovedProfileTakesItsCheckAlong(t *testing.T) {
 		return c.PutConnection(repocatalog.ConnectionProfile{ID: "unused", Host: "unused"})
 	})
 	e := h.run(t, "connection.remove", `{"target":"beta"}`)
-	expectKinds(t, e, "connection.removed")
-	before, after := ProfileFact.In(effects(e)[0].Before), ProfileFact.In(effects(e)[0].After)
+	featuretest.ExpectKinds(t, e, "connection.removed")
+	before, after := ProfileFact.In(featuretest.Effects(e)[0].Before), ProfileFact.In(featuretest.Effects(e)[0].After)
 	if !before.Exists || after.Exists || before.ID != "beta" || after.ID != "beta" || h.engine.State.Check() == nil {
 		t.Error("receipt", before, after, h.engine.State.Check())
 	}
@@ -244,12 +245,12 @@ func TestProfileCommandEndsWithItsCatalogOrDraft(t *testing.T) {
 		if h.catalog.slot.Busy == c.ends {
 			t.Error(name, "running", h.catalog.slot.Busy)
 		}
-		h.finish(t)
+		h.Finish(t)
 		if c.ends {
-			h.failed(t, "superseded", true)
-			expectKinds(t, e)
+			h.Failed(t, "superseded", true)
+			featuretest.ExpectKinds(t, e)
 		} else {
-			expectKinds(t, e, "connection.probed", "connection.configured")
+			featuretest.ExpectKinds(t, e, "connection.probed", "connection.configured")
 		}
 		if got := h.profiles().Connections["beta"].Host; got == "gamma" == c.ends {
 			t.Error(name, "saved", got)
@@ -268,14 +269,14 @@ func TestProfileCommandEndsWithItsCatalogOrDraft(t *testing.T) {
 	p := v.(*profiling)
 	e := h.start(t, "connection.configure", v)
 	h.catalog.draft = "typed"
-	if err := v.Apply(h, e); err == nil || len(h.work) != 0 {
+	if err := v.Apply(h, e); err == nil || h.Waiting() != 0 {
 		t.Error("ran for another draft", err)
 	}
-	if err := p.verified(h.Answer(e), "alpha", p.steps[0].binding.Executor(), "1"); err != nil || !h.canceled || p.completed != 0 {
+	if err := p.verified(h.Answer(e), "alpha", p.steps[0].binding.Executor(), "1"); err != nil || !h.Canceled || p.completed != 0 {
 		t.Error("recorded a late answer", err)
 	}
-	h.canceled = false
-	if err := p.advance(h.Answer(e), nil); err != nil || !h.canceled {
+	h.Canceled = false
+	if err := p.advance(h.Answer(e), nil); err != nil || !h.Canceled {
 		t.Error("went on for another draft", err)
 	}
 	if fmt.Sprint(p.TaskGuard(p.generation)) != fmt.Sprint(feature.Gone()) {
@@ -295,8 +296,8 @@ func TestProfileThatCannotBeSaved(t *testing.T) {
 	if err := v.Apply(h, e); err == nil {
 		t.Error("overwrote the catalog")
 	}
-	h.failed(t, "catalog_save_failed", false)
-	expectKinds(t, e)
+	h.Failed(t, "catalog_save_failed", false)
+	featuretest.ExpectKinds(t, e)
 	h.catalog.unavailable = "busy"
 	h.refuses(t, "connection.remove", `{"target":"beta"}`, "busy")
 }
@@ -327,7 +328,7 @@ func TestFinishedProfileCommandLetsGo(t *testing.T) {
 	h.catalog.settling = func() { valid = p.valid() }
 	h.catalog.open, h.catalog.changes, h.catalog.draft = false, true, "typed"
 	e.Kernel.FinishBody(nil)
-	h.finish(t)
+	h.Finish(t)
 	if !valid {
 		t.Error("its own change of the catalog counts as one of another")
 	}

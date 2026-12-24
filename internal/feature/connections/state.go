@@ -31,25 +31,9 @@ type Form struct {
 	connectionform.Address
 }
 
-// server is an SSH server and the programs to use there. What a connection to it
-// needs while it runs is no part of the state.
-type server struct {
-	host, user           string
-	port                 int
-	git, python, adapter string
-}
-
-func serverOf(c gitread.SSHConfig) server {
-	return server{c.Host, c.User, c.Port, c.Git, c.Python, c.Adapter}
-}
-
-func (s server) config() gitread.SSHConfig {
-	return gitread.SSHConfig{Host: s.host, User: s.user, Port: s.port, Git: s.git, Python: s.python, Adapter: s.adapter}
-}
-
 // tested is the last SSH server that was tried.
 type tested struct {
-	at         server
+	at         connectionform.Server
 	found      *gitread.Capabilities // nil until it has answered
 	fromWindow bool
 }
@@ -185,7 +169,7 @@ func (s State) ForgetProgram() State {
 }
 
 func (s State) connecting(cfg gitread.SSHConfig, fromWindow bool) State {
-	s.server = tested{at: serverOf(cfg), fromWindow: fromWindow}
+	s.server = tested{at: connectionform.ServerOf(cfg), fromWindow: fromWindow}
 	return s
 }
 

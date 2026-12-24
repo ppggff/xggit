@@ -6,6 +6,7 @@ import (
 	"xggit/internal/cmdkernel"
 	"xggit/internal/feature"
 	"xggit/internal/feature/about"
+	"xggit/internal/feature/browse"
 	"xggit/internal/feature/connections"
 	"xggit/internal/feature/logs"
 	"xggit/internal/feature/restart"
@@ -21,6 +22,7 @@ func registeredFeatures() []registeredFeature {
 		bindFeature(about.Feature(), func(t availabilityContext) about.Host { return aboutHost{featureHost{t.App}} }),
 		bindFeature(updates.Feature(), func(t availabilityContext) updates.Host { return t.updatesHost() }),
 		bindFeature(logs.Feature(), func(t availabilityContext) logs.Host { return t.logsHost() }),
+		bindFeature(browse.Feature(), func(t availabilityContext) browse.Host { return t.browseHost() }),
 		bindFeature(connections.Feature(), func(t availabilityContext) connections.Host { return t.connectionsHost() }),
 		bindFeature(restart.Feature(), func(t availabilityContext) restart.Host { return t.restartHost() }),
 		bindFeature(tag.Feature(), func(t availabilityContext) tag.Host { return newTagHost(t) }),

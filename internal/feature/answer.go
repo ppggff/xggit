@@ -37,7 +37,10 @@ type Work struct {
 	// cannot be taken back.
 	Settles bool
 	Binding *gitread.Binding // what it runs Git with, if it does
-	Do      func(context.Context) (publish func(Answer), err error)
+	// Location is what it reads, in the logs. It is the server of the Binding
+	// unless it is set.
+	Location string
+	Do       func(context.Context) (publish func(Answer), err error)
 }
 
 // TaskSummary names a task in receipts.

@@ -186,7 +186,7 @@ func (v guide) Apply(h Host, e *cmdexec.Execution) error {
 // Plain is the part of a configuration that identifies a server and the programs
 // to use there.
 func Plain(cfg gitread.SSHConfig) gitread.SSHConfig {
-	return serverOf(cfg).config()
+	return connectionform.ServerOf(cfg).Config()
 }
 
 // Remember saves a server that has opened a repository, so that the windows

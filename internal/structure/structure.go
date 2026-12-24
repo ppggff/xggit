@@ -37,7 +37,7 @@ var kinds = []string{"split", "mount", "coordination", "registry"}
 
 // Owners are the features, plus the parts shared by features: the pages, the
 // command kernel, text, and the application itself.
-var owners = strings.Fields(`about activity app avatars blame body catalog cli collaboration compare connections
+var owners = strings.Fields(`about activity app avatars blame body browse catalog cli collaboration compare connections
 	detail export external files history kernel keyboard logs navigator operations page palette
 	repositories restart search sequence settings sidebar tag text theme undo updates versions workspace`)
 
@@ -162,20 +162,21 @@ const (
 	kernel    = "xggit/internal/cmdkernel"
 	execution = "xggit/internal/cmdexec"
 	feature   = "xggit/internal/feature"
+	testHost  = "xggit/internal/featuretest" // carries out commands in the tests of features
 )
 
 // CheckImports enforces the direction host -> features -> feature contract ->
 // command execution -> command kernel -> everything else. Shared packages may use
-// none of these.
+// none of these. Only tests may use the host that is made for them.
 func CheckImports(graph map[string][]string) []string {
 	var issues []string
 	for owner, targets := range graph {
-		if owner == appsource.Path {
-			continue
-		}
 		for _, target := range targets {
 			allowed := true
 			switch {
+			case target == testHost:
+				allowed = false
+			case owner == appsource.Path || owner == testHost && (target == feature || target == kernel || target == execution):
 			case target == appsource.Path || strings.HasPrefix(target, appsource.Path+"/"):
 				allowed = false
 			case strings.HasPrefix(target, feature+"/"):

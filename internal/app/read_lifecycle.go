@@ -537,7 +537,7 @@ func (a *App) applyReadLifecycle(e *cmdexec.Execution) error {
 		if v.location == "" {
 			a.choose(e)
 		} else {
-			if err := a.finishRepositoryBrowserSelection(e, v.route, v.args); err != nil {
+			if err := a.closeBrowser(e, v.route, v.args); err != nil {
 				return err
 			}
 			a.openConfigured(e, v.location, nil)
@@ -547,7 +547,7 @@ func (a *App) applyReadLifecycle(e *cmdexec.Execution) error {
 		if err != nil {
 			return err
 		}
-		if err := a.finishRepositoryBrowserSelection(e, v.route, v.args); err != nil {
+		if err := a.closeBrowser(e, v.route, v.args); err != nil {
 			return err
 		}
 		a.openConfigured(e, location, &cfg)

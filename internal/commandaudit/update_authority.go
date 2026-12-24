@@ -12,6 +12,7 @@ const (
 	updatesFeature         = "xggit/internal/feature/updates"
 	restartFeature         = "xggit/internal/feature/restart"
 	logsFeature            = "xggit/internal/feature/logs"
+	browseFeature          = "xggit/internal/feature/browse"
 	connectionsFeature     = "xggit/internal/feature/connections"
 	updateExecutionPackage = "xggit/internal/updateexec"
 )

@@ -1,7 +1,6 @@
 package app
 
 import (
-	"github.com/egoist/mygo/ui"
 	"os"
 	"path/filepath"
 	"slices"
@@ -10,6 +9,8 @@ import (
 	"xggit/internal/gitread"
 	"xggit/internal/repocatalog"
 	"xggit/internal/workspacenav"
+
+	"github.com/egoist/mygo/ui"
 )
 
 func TestShellOpenMenuUsesCurrentRegisteredRepositories(t *testing.T) {
@@ -66,7 +67,7 @@ func TestShellOpenMenuUsesCurrentRegisteredRepositories(t *testing.T) {
 	if err := tt.ChooseMenuItem("新增…"); err != nil {
 		t.Fatal(err)
 	}
-	if !a.repositoryBrowserState().Open {
+	if !a.browse.Report(a.browseHost()).Open {
 		t.Fatal("new did not open the repository browser")
 	}
 }

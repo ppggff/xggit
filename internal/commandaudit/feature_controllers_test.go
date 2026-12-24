@@ -272,6 +272,32 @@ func (a *App) rememberSSHServer() { connections.Remember() }
 	}
 }
 
+func TestBrowserIsOpenedAndLeftByTheCommandsThatOpenARepository(t *testing.T) {
+	issues := judgeControllers(t, "internal/app/browse_pages.go", `package app
+import "xggit/internal/feature/browse"
+type App struct { browse browse.Engine; shown browse.State }
+type browseHost struct { a *App }
+func (h browseHost) Browser() *browse.Engine { return &h.a.browse }
+func (a *App) closeBrowser() { a.browse.HandOver() }
+`, []string{
+		`a.browse.HandOver()`,
+		`a.browse.Open()`,
+		`a.browse.Order()`,
+		`a.browse.Unlisted()`,
+		`a.browse = b.browse`,
+		`open := browseHost{a}.Browser().Open; open()`,
+		`a.shown.Unlisted()`,
+	}, []string{
+		`a.browse.Report(); a.browse.Validate()`,
+		`a.shown.Open(); a.shown.Session()`,
+	})
+	for _, name := range []string{"browseHost.Browser", "*App.closeBrowser"} {
+		if strings.Contains(issues, "browse_pages.go:"+name+"\n") {
+			t.Error(name, issues)
+		}
+	}
+}
+
 // The rules name methods and functions of this repository, so that a renamed
 // one cannot leave a rule that watches nothing.
 func TestControllerRulesNameWhatExists(t *testing.T) {

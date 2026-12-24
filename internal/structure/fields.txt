@@ -40,7 +40,7 @@ App.fileBodyMount body runtime - 2
 App.fileBodyUI body runtime - 0
 App.markdownRendered body runtime - 1
 App.visibleMarkdown body runtime - 1
-App.chooseJob catalog runtime - 13
+App.chooseJob catalog runtime - 10
 App.openJob catalog runtime - 23
 App.catalog catalog state Panels.Catalog,SourceReadings 11
 App.automation cli runtime - 0
@@ -93,8 +93,8 @@ App.actions operations runtime - 2
 App.operationsUI operations runtime - 0
 App.actionView operations state Panels.Operations,Panels.ActionsList,Panels.ActionResult,Panels.ActionFilter,Panels.ActionExpanded,Panels.ActionRepoOnly 15
 App.commandUI palette runtime - 0
-App.repoBrowserUI repositories runtime - 0
-App.repoBrowser repositories state - 0
+App.browseUI browse runtime - 0
+App.browse browse state - 0
 App.restarts restart state - 0
 App.searchMount search runtime - 2
 App.searchUI search runtime - 0

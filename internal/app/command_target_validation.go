@@ -9,7 +9,7 @@ import (
 
 func (a *App) validateRepositoryOpen(id string, args cmdexec.Args) error {
 	if args.ProjectionToken != "" {
-		if err := a.validateRepositoryBrowserOpen(id, args); err != nil {
+		if err := a.browse.Validate(a.browseHost(), browsedOpening(id, args)); err != nil {
 			return err
 		}
 	}

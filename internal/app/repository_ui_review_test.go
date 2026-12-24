@@ -33,7 +33,7 @@ func TestRepositoryBrowserSelectionRefreshAndFilter(t *testing.T) {
 		}
 	}
 	run("repo.open", cmdexec.Args{})
-	tt := ui.NewTester(a.repositoryBrowserView, 735, 480)
+	tt := ui.NewTester(a.browseView, 735, 480)
 	click := func(name string) {
 		t.Helper()
 		if err := tt.Click(name); err != nil {
@@ -52,17 +52,17 @@ func TestRepositoryBrowserSelectionRefreshAndFilter(t *testing.T) {
 	}
 	run("repo.browse", cmdexec.Args{Mode: "refresh"})
 	settleKeyboard(tt)
-	if b := a.repositoryBrowserState(); b.Ready || !b.MissingSelection || b.Target != "" {
+	if b := a.browse.Report(a.browseHost()); b.Ready || !b.MissingSelection || b.Target != "" {
 		t.Fatal("fell back to parent", b)
 	}
 	click("使用当前目录")
-	if b := a.repositoryBrowserState(); !b.Ready || b.Target != repo {
+	if b := a.browse.Report(a.browseHost()); !b.Ready || b.Target != repo {
 		t.Fatal("explicit parent", b)
 	}
 	click("按名称过滤文件夹")
 	tt.Type("missing")
 	settleKeyboard(tt)
-	if !tt.HasText("没有匹配的文件夹") || a.repositoryBrowserState().Ready {
+	if !tt.HasText("没有匹配的文件夹") || a.browse.Report(a.browseHost()).Ready {
 		t.Fatal("missing filter empty state", tt.Texts())
 	}
 	n := len(a.commands.order)
@@ -74,7 +74,7 @@ func TestRepositoryBrowserSelectionRefreshAndFilter(t *testing.T) {
 	click("按名称过滤文件夹")
 	tt.Type("mobile")
 	settleKeyboard(tt)
-	if b := a.repositoryBrowserState(); b.Selected != "mobile-test" || !b.Ready {
+	if b := a.browse.Report(a.browseHost()); b.Selected != "mobile-test" || !b.Ready {
 		t.Fatal("no unique selection", b)
 	}
 	n = len(a.commands.order)
@@ -85,7 +85,7 @@ func TestRepositoryBrowserSelectionRefreshAndFilter(t *testing.T) {
 	}
 	r := wait(a.commands.order[n])
 	settleKeyboard(tt)
-	if r.CommandID != "repo.browse" || r.Status != "completed" || filepath.Base(a.repoBrowser.directory.Path) != "mobile-test" || a.current() != nil || !tt.HasText("没有可见的子文件夹") {
+	if r.CommandID != "repo.browse" || r.Status != "completed" || filepath.Base(a.browse.Report(a.browseHost()).Path) != "mobile-test" || a.current() != nil || !tt.HasText("没有可见的子文件夹") {
 		t.Fatal(r.CommandID, r.Status, a.error, tt.Texts())
 	}
 }
@@ -105,7 +105,7 @@ func TestRepositoryBrowserKeyboardSortAndAddress(t *testing.T) {
 	if r.Status != "completed" {
 		t.Fatal(r.Error)
 	}
-	tt := ui.NewTester(a.repositoryBrowserView, 710, 435)
+	tt := ui.NewTester(a.browseView, 710, 435)
 	click := func(name string) {
 		t.Helper()
 		if err := tt.Click(name); err != nil {
@@ -118,8 +118,8 @@ func TestRepositoryBrowserKeyboardSortAndAddress(t *testing.T) {
 	settleKeyboard(tt)
 	tt.Key(0, ui.KeyDown)
 	settleKeyboard(tt)
-	if a.repoBrowser.selected != "Project-00" {
-		t.Fatal("down", a.repoBrowser.selected)
+	if a.browse.Report(a.browseHost()).Selected != "Project-00" {
+		t.Fatal("down", a.browse.Report(a.browseHost()).Selected)
 	}
 	tt.Key(0, ui.KeyDown)
 	settleKeyboard(tt)
@@ -131,18 +131,18 @@ func TestRepositoryBrowserKeyboardSortAndAddress(t *testing.T) {
 	}
 	settleKeyboard(tt)
 	rect, ok := tt.Find("Project-00")
-	if a.repoBrowser.selected != "Project-00" || !ok || rect.H == 0 || rect.Y+rect.H > 406 {
-		t.Fatal("selection offscreen", rect, a.repoBrowser.selected)
+	if a.browse.Report(a.browseHost()).Selected != "Project-00" || !ok || rect.H == 0 || rect.Y+rect.H > 406 {
+		t.Fatal("selection offscreen", rect, a.browse.Report(a.browseHost()).Selected)
 	}
 	click("仓库目录")
 	tt.Key(ui.Cmd, ui.KeyA)
 	tt.Type("relative")
 	settleKeyboard(tt)
-	if !tt.HasText("仓库目录须为绝对路径") || !tt.HasText("仍在浏览") || a.repositoryBrowserState().Ready {
+	if !tt.HasText("仓库目录须为绝对路径") || !tt.HasText("仍在浏览") || a.browse.Report(a.browseHost()).Ready {
 		t.Fatal(tt.Texts())
 	}
 	click("恢复地址")
-	if !a.repositoryBrowserState().Ready || a.repoBrowser.address != repo {
+	if !a.browse.Report(a.browseHost()).Ready || a.browse.Report(a.browseHost()).Address != repo {
 		t.Fatal("restore lost selection", a.error)
 	}
 }

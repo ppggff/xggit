@@ -61,7 +61,6 @@ const (
 	availableUndo           feature.AvailabilityID = "undo"
 	availableRedo           feature.AvailabilityID = "redo"
 	availableRepositoryOpen feature.AvailabilityID = "repository-open"
-	availableRepoBrowse     feature.AvailabilityID = "repository-browse"
 )
 
 var commandAvailabilityProfiles map[feature.AvailabilityID]availabilityProfile
@@ -288,12 +287,6 @@ func buildCommandAvailabilityProfiles() map[feature.AvailabilityID]availabilityP
 		availableRepositoryOpen: base(availabilityCheck(func(a availabilityContext, _ commandDefinition) string {
 			if a.chooseJob.Busy || a.exportJob.Busy {
 				return "请等待文件对话框结束"
-			}
-			return ""
-		})),
-		availableRepoBrowse: base(availabilityCheck(func(a availabilityContext, _ commandDefinition) string {
-			if !a.repoBrowser.open && !a.catalogBrowserAvailable() {
-				return "请先打开仓库浏览窗口"
 			}
 			return ""
 		})),

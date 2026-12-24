@@ -1,174 +1,44 @@
 package connections
 
 import (
-	"context"
 	"encoding/json"
 	"errors"
 	"maps"
 	"os"
 	"path/filepath"
-	"reflect"
-	"slices"
-	"strings"
 	"testing"
 
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/connectionform"
 	"xggit/internal/feature"
+	"xggit/internal/featuretest"
 	"xggit/internal/gitread"
 	"xggit/internal/repocatalog"
 )
 
-// fakeHost keeps the work that was started until a test takes it with next.
 type fakeHost struct {
+	featuretest.Host
 	engine     Engine
 	settings   fakeSettings
 	catalog    fakeCatalog
-	closing    bool
 	windowless bool
 	bindError  error
 	browser    func(string) error
-	work       []func() func()
-	background string
-	current    *cmdexec.Task  // whose result is being installed
-	result     cmdexec.Result // of the last command, as its work has left it
-	canceled   bool
-	requests   int
 }
 
-func (h *fakeHost) Closing() bool                    { return h.closing }
-func (h *fakeHost) Run() string                      { return "run" }
-func (h *fakeHost) Text(key string) string           { return key }
-func (h *fakeHost) StateToken() cmdkernel.StateToken { return cmdkernel.StateToken{} }
-func (h *fakeHost) Post(do func())                   { do() }
-func (h *fakeHost) Connections() *Engine             { return &h.engine }
-func (h *fakeHost) Settings() Settings               { return &h.settings }
-func (h *fakeHost) Catalog() Catalog                 { return &h.catalog }
-func (h *fakeHost) Windowed() bool                   { return !h.windowless }
-func (h *fakeHost) Browser() func(string) error      { return h.browser }
+func (h *fakeHost) Connections() *Engine        { return &h.engine }
+func (h *fakeHost) Settings() Settings          { return &h.settings }
+func (h *fakeHost) Catalog() Catalog            { return &h.catalog }
+func (h *fakeHost) Windowed() bool              { return !h.windowless }
+func (h *fakeHost) Browser() func(string) error { return h.browser }
 
 func (h *fakeHost) Bind(e gitread.Executor) (*gitread.Binding, error) {
 	return gitread.NewBinding(e), h.bindError
 }
 
-func (h *fakeHost) Answer(e *cmdexec.Execution) feature.Answer {
-	return answer{h, e, func() bool { return true }}
-}
-
-func (h *fakeHost) begin(slot *cmdexec.Slot) (context.Context, func() bool) {
-	ctx, cancel := context.WithCancel(context.Background())
-	slot.Seq++
-	slot.Busy, slot.Cancel, slot.Err = true, cancel, ""
-	seq := slot.Seq
-	return ctx, func() bool { return slot.Busy && slot.Seq == seq }
-}
-
-// Worker publishes only while the target of the command is what it was.
-func (h *fakeHost) Worker(e *cmdexec.Execution, slot *cmdexec.Slot) func(feature.Work) {
-	return func(w feature.Work) {
-		ctx, latest := h.begin(slot)
-		begin := e.Kernel.BeginTask
-		if h.current != nil {
-			begin = h.current.Kernel.ContinueTask
-		}
-		task, err := begin(w.Name, cmdkernel.Guard{}, true)
-		if err != nil {
-			panic(err)
-		}
-		command := &cmdexec.Task{Execution: e, Kernel: task, Index: -1, Kind: w.Name, Slot: slot, Generation: slot.Seq}
-		slot.Command = command
-		target, _ := cmdexec.IntentAs[feature.Reader](e)
-		seq := slot.Seq
-		live := func() bool { return latest() && !reflect.DeepEqual(target.TaskGuard(seq), feature.Gone()) }
-		if !live() {
-			panic(w.Name + " starts without its target")
-		}
-		h.work = append(h.work, func() func() {
-			publish, err := w.Do(ctx)
-			return func() {
-				if !live() {
-					command.Finish("canceled")
-					return
-				}
-				defer command.Finish("ok")
-				slot.Busy = false
-				if err != nil {
-					slot.Err = err.Error()
-					answer{h, e, nil}.Fail("task_failed", err.Error())
-					return
-				}
-				h.current = command
-				defer func() { h.current = nil }()
-				publish(answer{h, e, func() bool { return h.result.Error == nil }})
-			}
-		})
-	}
-}
-
-func (h *fakeHost) Background(name string, slot *cmdexec.Slot, do func(context.Context) (func(), error)) {
-	h.background = name
-	ctx, latest := h.begin(slot)
-	h.work = append(h.work, func() func() {
-		publish, err := do(ctx)
-		return func() {
-			if !latest() {
-				return
-			}
-			slot.Busy = false
-			if err != nil {
-				slot.Err = err.Error()
-				return
-			}
-			publish()
-		}
-	})
-}
-
-// next does the oldest work and returns what installs its result.
-func (h *fakeHost) next(t *testing.T) func() {
-	t.Helper()
-	if len(h.work) == 0 {
-		t.Fatal("nothing was started")
-	}
-	do := h.work[0]
-	h.work = h.work[1:]
-	return do()
-}
-
-func (h *fakeHost) finish(t *testing.T) {
-	t.Helper()
-	for len(h.work) > 0 {
-		h.next(t)()
-	}
-}
-
-type answer struct {
-	h    *fakeHost
-	e    *cmdexec.Execution
-	live func() bool
-}
-
-func (a answer) Request() string { return a.e.Result.RequestID }
-func (a answer) Live() bool      { return a.live() }
-func (a answer) Commit(effects []cmdkernel.Effect, apply func()) error {
-	return a.e.Kernel.CommitGuard(cmdkernel.Guard{}, cmdkernel.Guard{}, effects, func() cmdkernel.StateToken {
-		apply()
-		return cmdkernel.StateToken{}
-	})
-}
-func (a answer) Report(data any) { a.h.result.Data = data }
-
-func (a answer) Fail(code, message string) {
-	a.h.result.Error = &cmdkernel.Error{Code: code, Message: message}
-	a.e.Fail(code, message)
-}
-func (a answer) FailContent(code, message string) { a.Fail(code, message) }
-func (a answer) FailWork(code, message string)    { a.Fail(code, message) }
-func (a answer) Cancel(code, message string) {
-	a.h.canceled = true
-	a.h.result.Error = &cmdkernel.Error{Code: code, Message: message}
-	a.e.Kernel.Cancel(code, message)
+func (h *fakeHost) commands() featuretest.Commands[Host] {
+	return featuretest.Commands[Host]{Feature: Feature(), Host: h, Base: &h.Host}
 }
 
 // fakeSettings are the saved settings and the window that edits them.
@@ -270,82 +140,22 @@ func (h *fakeHost) edit(t *testing.T, change func(*repocatalog.Catalog) error) {
 }
 
 func (h *fakeHost) prepare(id, arguments string) (feature.Intent[Host], error) {
-	for _, c := range Feature().Commands {
-		if c.Definition().ID == id {
-			v, err := c.Prepare(h, []byte(arguments))
-			return v.Intent, err
-		}
-	}
-	panic("no command " + id)
+	return h.commands().Prepare(id, arguments)
 }
 
 func (h *fakeHost) start(t *testing.T, id string, v feature.Intent[Host]) *cmdexec.Execution {
 	t.Helper()
-	s, err := v.Start(h)
-	if err != nil {
-		t.Fatal(id, err)
-	}
-	h.requests++
-	h.result, h.canceled = cmdexec.Result{}, false
-	result := cmdexec.Result{RequestID: id + strings.Repeat("+", h.requests), CommandID: id, Target: &s.Target}
-	k, err := cmdkernel.New(context.Background(), cmdkernel.Start{ExecutionID: result.RequestID, CommandID: id, Target: s.Target, Guard: s.Guard})
-	if err != nil {
-		t.Fatal(id, err)
-	}
-	k.OnTerminal = s.Release
-	return cmdexec.New(result, k, v)
+	return h.commands().Start(t, id, v)
 }
 
-// run starts a command. Its work waits for next.
 func (h *fakeHost) run(t *testing.T, id, arguments string) *cmdexec.Execution {
 	t.Helper()
-	v, err := h.prepare(id, arguments)
-	if err != nil {
-		t.Fatal(id, err)
-	}
-	e := h.start(t, id, v)
-	if err := v.Apply(h, e); err != nil {
-		t.Fatal(id, err)
-	}
-	e.Kernel.FinishBody(nil)
-	return e
+	return h.commands().Run(t, id, arguments)
 }
 
 func (h *fakeHost) refuses(t *testing.T, id, arguments, reason string) {
 	t.Helper()
-	if v, err := h.prepare(id, arguments); err == nil || !strings.Contains(err.Error(), reason) {
-		t.Errorf("%s %s: got %v %v, want %q", id, arguments, v, err, reason)
-	}
-}
-
-func (h *fakeHost) failed(t *testing.T, code string, canceled bool) {
-	t.Helper()
-	got := ""
-	if h.result.Error != nil {
-		got = h.result.Error.Code
-	}
-	if got != code || h.canceled != canceled {
-		t.Errorf("ended with %q %+v, canceled %t", got, h.result.Error, h.canceled)
-	}
-}
-
-func effects(e *cmdexec.Execution) []cmdkernel.Effect {
-	var all []cmdkernel.Effect
-	for _, r := range e.Kernel.Snapshot().Receipts {
-		all = append(all, r.Effects...)
-	}
-	return all
-}
-
-func expectKinds(t *testing.T, e *cmdexec.Execution, want ...string) {
-	t.Helper()
-	var kinds []string
-	for _, effect := range effects(e) {
-		kinds = append(kinds, effect.Kind)
-	}
-	if !slices.Equal(kinds, want) {
-		t.Errorf("effects %v, want %v", kinds, want)
-	}
+	h.commands().Refuses(t, id, arguments, reason)
 }
 
 // gitProgram is a program that says it is Git, in a version of its own.

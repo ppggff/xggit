@@ -27,6 +27,7 @@ import (
 	"xggit/internal/durablefile"
 	"xggit/internal/feature/about"
 	"xggit/internal/feature/avatars"
+	"xggit/internal/feature/browse"
 	"xggit/internal/feature/connections"
 	"xggit/internal/feature/external"
 	"xggit/internal/feature/logs"
@@ -116,7 +117,7 @@ type prefs struct {
 	Layout                   int
 	Sidebar, History, Files  float32
 	RecentRepos              []string
-	RepositoryBrowserHistory []repositoryBrowserVisit `json:",omitempty"`
+	RepositoryBrowserHistory []browse.Visit `json:",omitempty"`
 	NavigatorRecent          []navVisit
 	Stars                    map[string][]Bookmark
 	Recent                   map[string][]Bookmark
@@ -167,7 +168,7 @@ type App struct {
 	openExternal                                     func(string) error
 	logsUI                                           *logui.Runtime
 	connectionUI                                     *connectionui.Runtime
-	repoBrowserUI                                    *connectionui.Runtime
+	browseUI                                         *connectionui.Runtime
 	automation                                       automationRuntime
 	activity                                         activityRuntime
 	shellUI                                          *shellui.Runtime
@@ -223,7 +224,7 @@ type App struct {
 	readerFocus                                      readerFocusRequest
 	openJob                                          cmdexec.Slot
 	chooseJob                                        cmdexec.Slot
-	repoBrowser                                      repositoryBrowser
+	browse                                           browse.Engine
 	exportJob                                        cmdexec.Slot
 	exportNotice                                     string
 	notices                                          notificationRuntime
@@ -1017,19 +1018,14 @@ func (a *App) choose(e *cmdexec.Execution) {
 		}
 		return
 	}
-	if a.repoBrowser.open || a.chooseJob.Busy || a.exportJob.Busy || a.closing {
+	if a.browse.State.Open() || a.chooseJob.Busy || a.exportJob.Busy || a.closing {
 		return
 	}
-	next := repositoryBrowser{open: true, session: a.repoBrowser.session + 1, source: "local"}
 	start := ""
 	if s := a.current(); s != nil && s.repo.Endpoint.Host == "" {
 		start = filepath.Dir(s.repo.Path)
 	}
-	if err := a.publishRepositoryBrowser(e, "repository.browse.opened", next); err != nil {
-		e.Fail("repository_browser_publication", err.Error())
-		return
-	}
-	a.loadRepositoryBrowser(e, start)
+	a.browse.Open(a.browseHost(), e, start)
 }
 
 func (a *App) openConfigured(e *cmdexec.Execution, path string, endpoint *gitread.SSHConfig) {

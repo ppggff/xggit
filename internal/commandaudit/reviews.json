@@ -758,8 +758,8 @@
     },
     "internal/app/view.go:*App.view": {
       "kind": "command-entry",
-      "digest": "49d0bad521cf784a7831a79c632d48b1b64c4f8e0869e37b59b70ec669b3f1a7",
-      "reason": "每帧调度当前已安装页的派生读取，工具栏输入、任务控制仍由原宿主发布命令。 Binds the clipboard and draws the logs at the same place."
+      "digest": "1377c8000026ddce425c155a85522e54c6f52f710f6e57931d970cc9ac99687a",
+      "reason": "每帧调度当前已安装页的派生读取，工具栏输入、任务控制仍由原宿主发布命令。 Binds the clipboard and draws the logs at the same place. The browser is drawn at the same place under a new name."
     },
     "internal/app/view.go:jobErrorFor": {
       "digest": "4bd60a26dee98225e447b6212b55ef7551f091fa3edb4377f33ece8ed3fc22a2",
@@ -1438,8 +1438,8 @@
     },
     "internal/app/read_lifecycle.go:*App.applyReadLifecycle": {
       "kind": "execution",
-      "digest": "3e0bf27d25cbf009e37e59c209f03c1933e9543418df661736f129b7dd4fb292",
-      "reason": "任务派发前集中捕获选择、页面实例及焦点，保留各类读取的原命令和任务所有权。 2026-12-24：逐项核对：读取改用按类型的取值函数读取，条件、写入和先后不变。 页面类型改用同名同值的具名常量，取值和比较不变。 Validates the SSH address with the shared function."
+      "digest": "0f8ca7748a00b4c17d3b004f116d156d4dce03dbaac19273ed689a3ab83b70e1",
+      "reason": "任务派发前集中捕获选择、页面实例及焦点，保留各类读取的原命令和任务所有权。 2026-12-24：逐项核对：读取改用按类型的取值函数读取，条件、写入和先后不变。 页面类型改用同名同值的具名常量，取值和比较不变。 Validates the SSH address with the shared function. Closes the browser through the package; the order of the steps is the same."
     },
     "internal/app/read_lifecycle.go:*App.readLifecycleGuard": {
       "digest": "37956b61522702934d6972c09bc7d9aa96aa3195210aa0cb312160c302617534",
@@ -3346,81 +3346,6 @@
       "kind": "execution",
       "reason": "已排序的连续引用组保留折叠计数优化，过滤按可见范围逐项计算。工作区用完整列表的后缀区分同名路径，分离 HEAD 不显示空分支。仅构建临时行，不改引用与选中项。 2026-12-24：首次默认展开状态和新远端分组由状态值的方法给出，写在调用方传入的脱离副本上。 2026-12-24：新出现的远端先收集，行算完后一次记入脱离页面的副本；默认收起、计数和行内容不变。"
     },
-    "internal/app/repository_browser.go:*App.finishRepositoryBrowserSelection": {
-      "digest": "956571398c8914bb6f7319336c8752b0bc6a939646be8d903452b61ddcef4a91",
-      "kind": "execution",
-      "reason": "只有核对路径与连接的原仓库打开执行可以关闭对应浏览面板。"
-    },
-    "internal/app/repository_browser.go:*App.repositoryBrowserSelection": {
-      "digest": "1be2bd398e1a9ab9a0a93533aec78bede570a2180c3be299c7a5965ec6067bb6",
-      "kind": "execution",
-      "reason": "选择丢失或过滤没有明确目标时拒绝回退到父目录，保留忙碌、地址与上级目录检查。"
-    },
-    "internal/app/repository_browser_catalog.go:*App.catalogBrowserAvailable": {
-      "digest": "762113a88ed8b4b1c5c1836b9e4d575cc9d26f1c197d0dd1b56b0de9f483eedc",
-      "kind": "execution",
-      "reason": "只读观察当前仓库管理面板、仓库页和编辑状态。"
-    },
-    "internal/app/repository_browser_catalog.go:*App.catalogBrowserCurrent": {
-      "digest": "f8082e4adc7c817eedb8cd4c6c1c3bd87538daafeeb78623eaec3f1cd41a20d9",
-      "kind": "execution",
-      "reason": "确认持有的存储、面板及草稿令牌仍匹配当前管理面板。"
-    },
-    "internal/app/repository_browser_catalog.go:*App.resolveCatalogBrowser": {
-      "digest": "cfd686331b4947aea9a45883721a46a8cacd29b91653e4d24e3713fede2ff648",
-      "kind": "execution",
-      "reason": "绑定管理草稿，解析原目录及来源，并发布同一浏览窗口。 使用专用请求中的仓库和投影标识检查当前管理草稿及会话。只准备临时选择面板，不保存或重放仓库操作。 Validates the address of the draft with the shared function."
-    },
-    "internal/app/repository_browser_catalog.go:*App.resolveCatalogBrowserSelection": {
-      "digest": "42f81347e08712d05ead8a41e2c15a997a0c18d46496f0b49f7a5c48f6306bb5",
-      "kind": "execution",
-      "reason": "在原命令执行中应用标准管理草稿变更并关闭选择器，保存仍由独立命令处理。"
-    },
-    "internal/app/repository_browser.go:*App.loadRepositoryBrowser": {
-      "digest": "caeee4fd731a84dcb019496fb91549c670fb8b574efdfbf1a1970e8f983bf608",
-      "kind": "execution",
-      "reason": "经原读取任务和会话来源检查安装目录，同路径按名称保留仍可见的选择。保护读取后新编辑的地址，原历史写入合同不变。"
-    },
-    "internal/app/repository_browser.go:*App.publishRepositoryBrowser": {
-      "digest": "fd586fb50d72f731e5ca62913cb9bc147cce94d7fa0e363b383be6a2b05b5d15",
-      "kind": "execution",
-      "reason": "由有效原根只提交浏览瞬时状态与实际收据。"
-    },
-    "internal/app/repository_browser.go:*App.repositoryBrowserOpenRequest": {
-      "digest": "8937f554e969a5e53d3e934b521102bf31a36515dfa512b8a8e4de6690b74fdc",
-      "kind": "execution",
-      "reason": "只读附带已显示目录或子项和原连接令牌，生成原打开命令。 父目录导航行不构成可打开的仓库。"
-    },
-    "internal/app/repository_browser.go:*App.resolveRepositoryBrowse": {
-      "digest": "3e665028679d8759cb73326a30237d580bae08a603b225633baa9c4feb787bdd",
-      "kind": "execution",
-      "reason": "键盘和鼠标共享 repo.browse 准备与发布，按唯一子目录设置候选。清除旧地址错误不触发读取或打开仓库。"
-    },
-    "internal/app/repository_browser.go:*App.validateRepositoryBrowserOpen": {
-      "digest": "a99c34848bd14f24c49948385fec17efdfc2e0d4b0279f03801e9ef8c1699579",
-      "kind": "execution",
-      "reason": "令牌、路径及全部连接参数须对应当前可打开目标。"
-    },
-    "internal/app/repository_browser_host.go:*App.consumeRepositoryBrowser": {
-      "digest": "1983488c1afba9316adad250697463cc5f5b39cc52fd8902af2e1f4ab87a54d7",
-      "kind": "execution",
-      "reason": "提交打开或选择前重新确认原目录及选中行，保持浏览器会话令牌和原始草稿校验。"
-    },
-    "internal/app/repository_browser_host.go:*App.repositoryBrowserProjection": {
-      "digest": "2ceb578a2ae0ca3fb0d235b33bc42a67660e901293d4fd4073fe6e11e7b96b48",
-      "kind": "execution",
-      "reason": "只投影目录计数、草稿与实际路径差异、目标可用性、错误摘要及排序文案。"
-    },
-    "internal/app/repository_browser_host.go:*App.repositoryBrowserView": {
-      "digest": "db6659196c87548aff45d835feb01b428359308d205ac6529ed2a1ce4a85b936",
-      "kind": "component",
-      "reason": "装配独立组件和脱离快照，有限报告交回宿主。"
-    },
-    "internal/app/repository_browser.go:*App.recordRepositoryBrowserVisit": {
-      "digest": "f3ad723ecb6fcf0ba86880aaa05c5618c562841d06a91b2992e159254d4783d4",
-      "kind": "execution",
-      "reason": "只在原目录读取成功后去重并保存该来源的路径历史，落盘成功后才发布历史；失败保留已显示目录和原历史。"
-    },
     "internal/connectionui/browser.go:*Runtime.browserColumns": {
       "digest": "a8619d921c400c1f9b25eab6f04d936af37a7e264658132ca3915d1a34b6dc63",
       "kind": "component",
@@ -3447,9 +3372,9 @@
       "reason": "区分无匹配与空目录，返回和清除只报告目录语义事件。选择或排序变化时仅调整列表可见位置。"
     },
     "internal/app/app.go:*App.choose": {
-      "digest": "c0cca7d9bbede49a6a16b1a9b419a5accda0366bb5399933057618159246c307",
+      "digest": "d650fb459d47d7a6e04aaa2b36c9c74f2d88ede07061a91974a1b526bd5140d6",
       "kind": "execution",
-      "reason": "H3b3b1：选择器入口显式接原e且先校验typed lifecycle/当前根/父任务，再开原生对话框；结果沿捕获原e打开，不另建根。 无路径打开沿原 repo.open 发布浏览面板，再读取本地一级目录。 2026-12-24：逐项核对：读取改用按类型的取值函数读取，条件、写入和先后不变。"
+      "reason": "H3b3b1：选择器入口显式接原e且先校验typed lifecycle/当前根/父任务，再开原生对话框；结果沿捕获原e打开，不另建根。 无路径打开沿原 repo.open 发布浏览面板，再读取本地一级目录。 2026-12-24：逐项核对：读取改用按类型的取值函数读取，条件、写入和先后不变。 Checks the running command and that no dialog is open as before, then lets the browser show the parent folder of the local repository in front. The browser publishes into the same command."
     },
     "internal/app/command_sequence_execution.go:*App.newSequenceFrame": {
       "digest": "d2de96ba54400ffd722902bd2544203bf14d950e1749dc181219ff72b97df5c4",
@@ -3658,8 +3583,8 @@
     },
     "internal/app/ui_commands.go:buildCommandDefinitions": {
       "kind": "execution",
-      "digest": "6be5b22553067e0020d3c0b772cabb144037b06b5997549a04023afa1c090b3c",
-      "reason": "history.find 声明 set、clear、step，history.search 声明 set。沿用原页面准入、阅读或过滤发布和撤销合同。 注册 files.sort 及排序枚举、目录优先与原有页面和投影约束。 history.search 与 history.find 增加可选 scope=effective、join=and/or，定位补充 append、replace，命令 ID、所有权、撤销和结果合同不变。 2026-12-23：四条 files.* 的定义移到各自函数，目录顺序、参数和合同不变。 about.link 的定义改由 about 包提供，位置不变；app.about 的状态合同引用同一标识；其余只改名。 tag.open keeps its place in the list and takes its definition from the tag package. The published definition is the same. The commands of updates and restarting take their definitions from their features. The published descriptions are the same. diagnostics.open and the list of the console come from the feature, at the same places. Four commands come from the connections feature in the same places; settings.apply names the availability of the feature."
+      "digest": "82037cdacf49847f9ef787ea9d66f80e59bb18bbb41090937d5523b13289a1ac",
+      "reason": "history.find 声明 set、clear、step，history.search 声明 set。沿用原页面准入、阅读或过滤发布和撤销合同。 注册 files.sort 及排序枚举、目录优先与原有页面和投影约束。 history.search 与 history.find 增加可选 scope=effective、join=and/or，定位补充 append、replace，命令 ID、所有权、撤销和结果合同不变。 2026-12-23：四条 files.* 的定义移到各自函数，目录顺序、参数和合同不变。 about.link 的定义改由 about 包提供，位置不变；app.about 的状态合同引用同一标识；其余只改名。 tag.open keeps its place in the list and takes its definition from the tag package. The published definition is the same. The commands of updates and restarting take their definitions from their features. The published descriptions are the same. diagnostics.open and the list of the console come from the feature, at the same places. Four commands come from the connections feature in the same places; settings.apply names the availability of the feature. repo.browse is listed at the same place from the declaration of its package."
     },
     "internal/feature/command.go:Admission.Foreground": {
       "digest": "6a8a6cfdd407fd03d9d51ffd0ae407c0f3ca60b031e3d6d2984059fba2efa91a",
@@ -10023,8 +9948,8 @@
     },
     "internal/app/command_availability.go:buildCommandAvailabilityProfiles": {
       "kind": "execution",
-      "digest": "45a46b20816251d27a5c1b82d5f1d5a57aafe11f30c299de5f078c9aacd94359",
-      "reason": "以只读关闭范围计算判断指定标签是否有可关闭的目标，保护主历史并保持原命令准入。 SSH 帮助仅在当前 SSH 面板打开时可用，由同一规则供查询和执行检查。 浏览命令查询与执行共用面板打开条件。 登记模式复用仓库管理面板的草稿可用性观察。普通历史的筛选输入命令沿用页面编辑准入。 2026-12-23：历史筛选的不可用条件改用统一的等待恢复查询，提示文字不变。 2026-12-23：历史筛选的不可用条件合并为一个只读查询，提示不变。 关于面板的规则移到 about 包；功能提供的可用条件按命令接在原来的公共规则（关闭中、归属、窗口）之间，顺序不变，重名直接报错。 功能的规则改为按规则标识登记一次，仍放在关闭中、归属之后和窗口之前；多条命令共用一条规则时不再可能缺条件，与已有规则重名直接报错。about-link 的结果逐项对照相同。 页面类型改用同名同值的具名常量，取值和比较不变。 The rules of the updates and of restarting are declared by their features, with the same checks before and after them. The three rules of the logs moved to their feature. The three rules of the connections come from their feature. A windowless rule checks closing and the owner and leaves the window to the rule itself. The former profiles had no owner check; none of these commands needs a repository or page, so it refuses nothing."
+      "digest": "86e07890d7ffb5c64ee74437808bdeb1faa60c4da42147741fbc20eb43824432",
+      "reason": "以只读关闭范围计算判断指定标签是否有可关闭的目标，保护主历史并保持原命令准入。 SSH 帮助仅在当前 SSH 面板打开时可用，由同一规则供查询和执行检查。 浏览命令查询与执行共用面板打开条件。 登记模式复用仓库管理面板的草稿可用性观察。普通历史的筛选输入命令沿用页面编辑准入。 2026-12-23：历史筛选的不可用条件改用统一的等待恢复查询，提示文字不变。 2026-12-23：历史筛选的不可用条件合并为一个只读查询，提示不变。 关于面板的规则移到 about 包；功能提供的可用条件按命令接在原来的公共规则（关闭中、归属、窗口）之间，顺序不变，重名直接报错。 功能的规则改为按规则标识登记一次，仍放在关闭中、归属之后和窗口之前；多条命令共用一条规则时不再可能缺条件，与已有规则重名直接报错。about-link 的结果逐项对照相同。 页面类型改用同名同值的具名常量，取值和比较不变。 The rules of the updates and of restarting are declared by their features, with the same checks before and after them. The three rules of the logs moved to their feature. The three rules of the connections come from their feature. A windowless rule checks closing and the owner and leaves the window to the rule itself. The former profiles had no owner check; none of these commands needs a repository or page, so it refuses nothing. The rule of repo.browse moved to its package. It keeps closing, the owner check and the same reason."
     },
     "internal/app/command_contracts.go:UICommandContract.clone": {
       "digest": "5d978ca56d95461a53b0860c19ab7e680e68c4ab7c3885d11a40a9a6bc8f39f5",
@@ -10092,9 +10017,9 @@
       "reason": "G2b2b：仅对已注册精确ID绑定原无ID参数typed resolver；共享最终正式绑定，不转旧分派或通用apply。"
     },
     "internal/app/command_routes.go:buildFormalCommandRoutes": {
-      "digest": "470c2dc4770825a4f852daef4a9f86beb483f1f2080465a634c6fa39e2a51150",
+      "digest": "d20adecc75e74d9ea31b2c99d5ccd026adef1d7c3af196fb635af42814180bd5",
       "kind": "execution",
-      "reason": "history.latest 与定位共用 location 处理器和选择结果。 files.sort 绑定现有文件视图解析、目标和提交路径，结果为 reading。 2026-12-23：四条 files.* 各自登记处理器和请求类型，共用执行构造、发布和 reading 结果。 2026-12-24：内核独立成包，自动化查询返回的错误写明字段名，内容不变，仍只读自动化上下文。 辅助路线不再需要判断关于链接；其余只改名。about.link 的面板控制属性由功能定义给出，值不变。 The tag route is gone because the feature's registration makes the same one: tag.open, repository result, resolved target, the action open-tag and the owner. updates.cancel and app.restart left this table for their features. The restart keeps its control over the application through its definition. Copying, exporting and canceling of the logs are routed by their feature. A step is a control of the application. The profile and configuration routes went to the feature; settings.apply keeps its handler and result."
+      "reason": "history.latest 与定位共用 location 处理器和选择结果。 files.sort 绑定现有文件视图解析、目标和提交路径，结果为 reading。 2026-12-23：四条 files.* 各自登记处理器和请求类型，共用执行构造、发布和 reading 结果。 2026-12-24：内核独立成包，自动化查询返回的错误写明字段名，内容不变，仍只读自动化上下文。 辅助路线不再需要判断关于链接；其余只改名。about.link 的面板控制属性由功能定义给出，值不变。 The tag route is gone because the feature's registration makes the same one: tag.open, repository result, resolved target, the action open-tag and the owner. updates.cancel and app.restart left this table for their features. The restart keeps its control over the application through its definition. Copying, exporting and canceling of the logs are routed by their feature. A step is a control of the application. The profile and configuration routes went to the feature; settings.apply keeps its handler and result. The route of repo.browse is gone; its package registers the command."
     },
     "internal/app/command_routes.go:candidateCommandRoute": {
       "digest": "c539adcc4867a208f3ebc26d09e84f483a9b3dba6517c2af84aab878d01d82f6",
@@ -10167,9 +10092,9 @@
       "reason": "条件命令核对实际目标页支持历史筛选，独立的跳转或代码输入不干预条件编辑。普通提交仍核对原字段和空值。 2026-12-23：缺省的文字和类型从 draft 取，校验规则不变，只读。 页面类型改用同名同值的具名常量，取值和比较不变。"
     },
     "internal/app/command_target_validation.go:*App.validateRepositoryOpen": {
-      "digest": "425db50b099a0a6441b6ca869c7e2943f5f532064597edc693432a966ce4f62b",
+      "digest": "af214c0c3a7dce4cca758b2b892ae3dc72a03e79d6f1df1ec9504c48e973ee3f",
       "kind": "execution",
-      "reason": "G2b2b：两精确打开ID校验归档/SSH绝对路径/选择器能力；未知目标失败，不保默认nil validator。 存在浏览令牌时核对完整路径和连接参数，普通显式路径沿原准入。 Validates the address with the shared function; the same messages."
+      "reason": "G2b2b：两精确打开ID校验归档/SSH绝对路径/选择器能力；未知目标失败，不保默认nil validator。 存在浏览令牌时核对完整路径和连接参数，普通显式路径沿原准入。 Validates the address with the shared function; the same messages. Compares the arguments with the folder in the window through the package. Command, path, token and every connection argument have to be equal, as before."
     },
     "internal/app/command_sequence_state.go:*App.formDefinition": {
       "digest": "a09813783fb4923933767537afa2638cd422af04d46f95199cadc91daf216896",
@@ -12708,8 +12633,8 @@
     },
     "internal/app/ui_state.go:*App.observeState": {
       "kind": "execution",
-      "digest": "dd4788140b01beabaf046e3614541f27b7d98d85eeb8c0cdd4f17b2fbe75df2f",
-      "reason": "页面历史搜索观察值只包含条件副本、读取状态和计数，不启动搜索或补全。 公开已生效的头像来源与形状，不包含文件夹、邮箱或图片。 2026-12-23：待恢复标志与归因摘要从查询方法取得，公开字段不变。 2026-12-23：待生效模式改从详情等待目标读取，公开字段不变。 2026-12-23：页面是否已有内容的判断改从 State.Lines 取归因行，公开字段不变。 2026-12-24：侧栏观察字段改从状态值读取，公开字段不变。 2026-12-24：状态标记写明字段名，运行标识、序号和指纹的计算不变。 2026-12-24：逐项核对：读取、历史定位改用按类型的取值函数读取，条件、写入和先后不变。 关于面板是否打开改从 about.State 读取，只读。 正在打开提交的 Blame 执行改由 opensFromBlame 判断，条件相同，公开字段不变。 页面状态仍输出相同的类型文字。 The history state of a tag page asks the content whether it is of the page's target. The published value is the same. About and freshness have types of their packages with the same JSON keys and values. The avatar settings are read through Known as before. The answers about updates and restarting come from their features with the same fields. The task slot is the same one. The logs summarize themselves. Their following slot is still left out of the tasks. Program, server, check and form come from the connections as copies; the answer has the same fields."
+      "digest": "7a3786cc30d278c88315f79824b2d2c1aeb91d5479705135c1cce3bb26fddb13",
+      "reason": "页面历史搜索观察值只包含条件副本、读取状态和计数，不启动搜索或补全。 公开已生效的头像来源与形状，不包含文件夹、邮箱或图片。 2026-12-23：待恢复标志与归因摘要从查询方法取得，公开字段不变。 2026-12-23：待生效模式改从详情等待目标读取，公开字段不变。 2026-12-23：页面是否已有内容的判断改从 State.Lines 取归因行，公开字段不变。 2026-12-24：侧栏观察字段改从状态值读取，公开字段不变。 2026-12-24：状态标记写明字段名，运行标识、序号和指纹的计算不变。 2026-12-24：逐项核对：读取、历史定位改用按类型的取值函数读取，条件、写入和先后不变。 关于面板是否打开改从 about.State 读取，只读。 正在打开提交的 Blame 执行改由 opensFromBlame 判断，条件相同，公开字段不变。 页面状态仍输出相同的类型文字。 The history state of a tag page asks the content whether it is of the page's target. The published value is the same. About and freshness have types of their packages with the same JSON keys and values. The avatar settings are read through Known as before. The answers about updates and restarting come from their features with the same fields. The task slot is the same one. The logs summarize themselves. Their following slot is still left out of the tasks. Program, server, check and form come from the connections as copies; the answer has the same fields. Reads the state of the browser from its package; the JSON fields are the same."
     },
     "internal/app/history_selection.go:historyProjection": {
       "kind": "execution",
@@ -15673,8 +15598,8 @@
     },
     "internal/app/feature_work.go:*App.runWork": {
       "kind": "execution",
-      "digest": "dc44743ae45b74c29cd9c060f65d6bd50551ebbfe7427a7c9d5a2d891819412f",
-      "reason": "The only place where work of a feature enters the task runner. The policy follows what the work declares: a canceled read is dropped, work that may have changed something settles with its outcome. The result is published by an answer bound to the same command and slot. Work with a binding runs with its executor and shows its server as location, as the former tasks of the connections did; work without one is unchanged."
+      "digest": "ba21a24149198241ed040ddb9222591cd974df8f0ce10b701bc3bd519def4efb",
+      "reason": "The only place where work of a feature enters the task runner. The policy follows what the work declares: a canceled read is dropped, work that may have changed something settles with its outcome. The result is published by an answer bound to the same command and slot. Work with a binding runs with its executor and shows its server as location, as the former tasks of the connections did; work without one is unchanged. Work may name what it reads, for the logs and the activity list. Without a name it is still the server of the binding."
     },
     "internal/feature/updates/cancel.go:*cancel.Start": {
       "kind": "execution",
@@ -18088,8 +18013,8 @@
     },
     "internal/feature/connections/ssh.go:Plain": {
       "kind": "execution",
-      "digest": "2e538479c99d572f040a998cd01a7da51fcb520ef7e6ee4c47344e8e7d419e71",
-      "reason": "Copies the fields that identify a server, without what a live connection needs; pure."
+      "digest": "d48e9ee8d49f01723a643eddcfdabb67f9b6fc84fc97e83660cc989f830b91db",
+      "reason": "Copies the fields that identify a server, without what a live connection needs; pure. Uses the shared server value; what it keeps is the same."
     },
     "internal/feature/connections/ssh.go:Remember": {
       "kind": "execution",
@@ -18208,8 +18133,8 @@
     },
     "internal/feature/connections/state.go:State.connecting": {
       "kind": "execution",
-      "digest": "6fda610d5b7fb49af6a13c4154cba1aaafeb72f5d3c72216afb2a31dc645f5a4",
-      "reason": "Notes on a copy which server is tried, without a former answer."
+      "digest": "ddfa87db9557c60dd7097448af42da5b6d63de3a265f19b4d64e3f2dd68c0364",
+      "reason": "Notes on a copy which server is tried, without a former answer. Uses the shared server value."
     },
     "internal/feature/connections/state.go:State.restored": {
       "kind": "execution",
@@ -18241,16 +18166,6 @@
       "digest": "0bfb891714ac2f2f6d7c70cb81f772edf96e0be921660373fabb739391513591",
       "reason": "The executor for a verified program; it names no server."
     },
-    "internal/feature/connections/state.go:server.config": {
-      "kind": "execution",
-      "digest": "f20ae53fa771aed4d96b0e77d914ad3d2173ee1e97f914129c5b42ccc71eb1f6",
-      "reason": "The configuration for a remembered server, without a live connection."
-    },
-    "internal/feature/connections/state.go:serverOf": {
-      "kind": "execution",
-      "digest": "af3f8e8665e3850e6559cdc5b22ce99f21a2f4c06136e8b26be7a856d881fa7e",
-      "reason": "Keeps only the identifying fields, so that the state holds no transport."
-    },
     "internal/feature/connections/summary.go:*Engine.Program": {
       "kind": "execution",
       "digest": "d28b8200b59ae4ad753b86c7e36617c00e7fdb726c8f4b157c3b9c69776f374e",
@@ -18263,8 +18178,8 @@
     },
     "internal/feature/connections/summary.go:State.Tested": {
       "kind": "execution",
-      "digest": "362d54287425ece2eda2e11113b75d622cd7521b36f2319749a729420e847a42",
-      "reason": "The last server and a copy of what it answered."
+      "digest": "0ef8804ceb6d7d56b1b4c4cdba26eab9e5b74e2a461ace4a507dc1adc56aa012",
+      "reason": "The last server and a copy of what it answered. Uses the shared server value."
     },
     "internal/feature/connections/summary.go:describeProfile": {
       "kind": "execution",
@@ -18278,8 +18193,8 @@
     },
     "internal/feature/connections/summary.go:describeServer": {
       "kind": "execution",
-      "digest": "eef835781bd2abd59681ce55b2a888eff9933866d9e196e0eb16a81b12a27290",
-      "reason": "The same summary with the server instead of a program."
+      "digest": "fa397886a1eb228eaa9fa94719e90733a2e491c8767f326bfda368d8a3a1d4c5",
+      "reason": "The same summary with the server instead of a program. Uses the shared server value; an empty one is still no server."
     },
     "internal/feature/connections/summary.go:programTarget": {
       "kind": "execution",
@@ -18308,13 +18223,413 @@
     },
     "internal/feature/connections/view_ssh.go:*Engine.Window": {
       "kind": "execution",
-      "digest": "3a552fc6a37a07fb34a1eb3cbcdec3eb922425efe70a838ad4ff4329ff2e4419",
-      "reason": "Draws the SSH window from the state and the values it is given. What a test found is shown only for the server that is typed."
+      "digest": "1e650560b6f3d8aebb0db05672d2d8c4aa550983c03590248c35e29efea9e5f7",
+      "reason": "Draws the SSH window from the state and the values it is given. What a test found is shown only for the server that is typed. Uses the shared server value to compare the form with the tested server."
     },
     "internal/feature/connections/view_ssh.go:Window.Order": {
       "kind": "execution",
       "digest": "6174ef7a791c5af67df931a16a153f0a0594f8aac3d9916541e462773cb5b346",
       "reason": "Translates a control into one stable command. Only fields and servers that were drawn are accepted."
+    },
+    "internal/app/browse_host.go:*App.browseComponent": {
+      "kind": "execution",
+      "digest": "71a89d60d3d0c2c06f39b194e36ae4cab8e471cfe33d16993e3f17da8c19e127",
+      "reason": "Creates the native component on first use, apart from the one of the windows that can be open behind it. It holds no business state."
+    },
+    "internal/app/browse_host.go:*App.browseFrame": {
+      "kind": "execution",
+      "digest": "937d463a119d60afc673f79a12c7331658d350a6904f3f8b56201a79a9875524",
+      "reason": "Adds style and icons to the drawing that the package makes of its state; it changes nothing."
+    },
+    "internal/app/browse_host.go:*App.browseView": {
+      "kind": "execution",
+      "digest": "c6e153184ebee447570bd0534a910f30d542a806049127273d151b27fc80ea20",
+      "reason": "Draws the window while it is open and hands its report to one function; it only writes the message of a refused control."
+    },
+    "internal/app/browse_host.go:*App.consumeBrowseReport": {
+      "kind": "execution",
+      "digest": "7203c26f87b9da884155d3ff254cde40573e8dfd37874128f51fa4bc98b88139",
+      "reason": "Leaves out a report that was drawn before the window changed, registers the two inputs, and submits each control as a command under its own source. The token is checked again before every control, because the one before may have changed the window."
+    },
+    "internal/app/browse_pages.go:*App.browseHost": {
+      "kind": "execution",
+      "digest": "8909aeac4973860102a1d79d24c72853567a09d8ee622b7d9eb701dd6cded152",
+      "reason": "Wraps the application for the package; it starts nothing."
+    },
+    "internal/app/browse_pages.go:*App.closeBrowser": {
+      "kind": "execution",
+      "digest": "b8d1dcafef49493a15a39569c59997a7b3066dfa96d0da7775989d8c65ad007f",
+      "reason": "Closes the window in the command that opens its folder. A command without a token of the window leaves it alone, as before."
+    },
+    "internal/app/browse_pages.go:browseHost.Bind": {
+      "kind": "execution",
+      "digest": "805e83cae2aea25ec70f1b0433ae5c5720e36ce69e013efd7e4be7181beb58a3",
+      "reason": "Resolves the binding with the shared function."
+    },
+    "internal/app/browse_pages.go:browseHost.Browser": {
+      "kind": "execution",
+      "digest": "e566b5b7ea8b1034bf10142e5f406e20b4b6d909a64d9a9f3bd9b9598de3c6af",
+      "reason": "The only place that hands the engine to its package."
+    },
+    "internal/app/browse_pages.go:browseHost.Catalog": {
+      "kind": "execution",
+      "digest": "9c376407247ed2aa70714ce464e3630e783e22b3e97117d4cc649e7a54828287",
+      "reason": "Wraps the draft of the management window; it changes nothing."
+    },
+    "internal/app/browse_pages.go:browseHost.Exporting": {
+      "kind": "execution",
+      "digest": "72876fe34b085a7a65b3af5da3bdd9667ef1541369f5a3b8aca5b7447cb8b090",
+      "reason": "Reports whether the dialog for writing a file is open."
+    },
+    "internal/app/browse_pages.go:browseHost.Settings": {
+      "kind": "execution",
+      "digest": "08efb89a3b983571cf331be55118ffc00ceb0407b568f68d54914656bf4f6f9c",
+      "reason": "Wraps the settings that the browser reads and the visits it keeps."
+    },
+    "internal/app/browse_pages.go:browseHost.Slot": {
+      "kind": "execution",
+      "digest": "d482db6523237861ea9ada083e1b61a1237dbe1cf641b4ebfa7b6729e6bbcda0",
+      "reason": "The task slot that dialogs for choosing something share, so that a theme import and the browser still exclude each other."
+    },
+    "internal/app/browse_pages.go:browseSettings.SaveVisits": {
+      "kind": "execution",
+      "digest": "5d9374e90c598827ffec2358f0d5894f5de8b85967604f96356527b332f3dd2f",
+      "reason": "Writes the settings with other visits. They are put to use only by the commit of the command, after the file has been written."
+    },
+    "internal/app/browse_pages.go:browseSettings.Servers": {
+      "kind": "execution",
+      "digest": "79cd51f3ab772e9dd1302323bf78b51784d147e78d51855e9868359122392ae5",
+      "reason": "Lists the servers used before in their fixed order."
+    },
+    "internal/app/browse_pages.go:browseSettings.Visits": {
+      "kind": "execution",
+      "digest": "013b8c0459cdb65bfc55a04d615412eb58e37e1fcb931f60993227185cf8ae9f",
+      "reason": "Reads the visits from the settings."
+    },
+    "internal/app/browse_pages.go:browsedOpening": {
+      "kind": "execution",
+      "digest": "b8b47a10626f3625faa268f006a7b31705bf22c51a58d7d882cb4d63909a7d0b",
+      "reason": "Copies the arguments of the command that opens a repository, so that they can be compared with what the window shows."
+    },
+    "internal/connectionform/form.go:Server.Config": {
+      "kind": "execution",
+      "digest": "d3afeb44914b397b4481c3da89b3dc495c700732b244e90b256e85205f3998fa",
+      "reason": "Gives back the configuration that was reduced to its fields, without a connection."
+    },
+    "internal/connectionform/form.go:ServerOf": {
+      "kind": "execution",
+      "digest": "21fe4503d868a001244da2687baaa3e8cd01e8094c8fe4fa6afe2b9e6a419e83",
+      "reason": "Keeps only the fields that identify a server and its programs, so that feature state holds no running connection."
+    },
+    "internal/app/catalog_folders.go:catalogFolders.Connections": {
+      "kind": "execution",
+      "digest": "116f93aa1ea4739329eeab8d1dc610ef8422640434b1fd352fdef3efb6cf2f46",
+      "reason": "Reads the shared connections of the catalog; without a catalog there are none."
+    },
+    "internal/app/catalog_folders.go:catalogFolders.Draft": {
+      "kind": "execution",
+      "digest": "d0d26547be4d643e7364419c5aa437a6341bcbe288a755584080387e14d41949",
+      "reason": "Names the repository draft that the management window can edit now, under the same conditions as before. The tokens change with the window and with the draft."
+    },
+    "internal/app/catalog_folders.go:catalogFolders.Fill": {
+      "kind": "execution",
+      "digest": "2e4c1aa924188f7135c9a639ed8b3afc788f85c8f086edde9df7201abec6a748",
+      "reason": "Prepares an edit of the draft with the function for edits by hand, including its token check. Programs are replaced only when the kind of the source changes. The caller commits the effect."
+    },
+    "internal/app/catalog_folders.go:catalogFolders.Location": {
+      "kind": "execution",
+      "digest": "9742397c1c007eae9a29ed686f239291934724386670304214dc7c13ec888f04",
+      "reason": "Reads where the draft says that its repository is."
+    },
+    "internal/app/catalog_folders.go:catalogFolders.Resolve": {
+      "kind": "execution",
+      "digest": "f51c0ec8fa1ae088f623679fd8e683dc25612e2f04bc7cfb76e4cc8d4c118fb9",
+      "reason": "Resolves another name of an entry to the one its draft has."
+    },
+    "internal/feature/browse/browse.go:*Engine.folder": {
+      "kind": "execution",
+      "digest": "3d86fcc5399beca3b6d181691aa13f1a673c28342dbaf6578b606c725db04065",
+      "reason": "Decides where a request goes. Relative paths, unknown visits and folders that are not listed are refused before anything changes."
+    },
+    "internal/feature/browse/browse.go:*change.Apply": {
+      "kind": "execution",
+      "digest": "d22c80a8c055761cf684df99d0d50d738a51f654ff74b33d64861cc99bdc67d4",
+      "reason": "Refuses an ended command and a window that has changed since preparation. It publishes the new state first, then stops or starts the reading, in the order used before."
+    },
+    "internal/feature/browse/browse.go:*change.Start": {
+      "kind": "execution",
+      "digest": "f7946675b617d9ba6da91d0031444cebc612fe004253e57c086b6e3bc6e718cd",
+      "reason": "Names the window as it will be. The state it has prepared is dropped once the command ends."
+    },
+    "internal/feature/browse/browse.go:*change.TaskGuard": {
+      "kind": "execution",
+      "digest": "7d6cfae4f2ca812db953f14d3483fcd2bb65259f746ecd0973889da1e35fbb20",
+      "reason": "Only the generation of the slot decides whether the result is delivered; whether it still belongs to the window is checked when it is shown."
+    },
+    "internal/feature/browse/browse.go:*change.apply": {
+      "kind": "execution",
+      "digest": "0ae9c339d5a479b5802836c5ee0abaf8c4654af80eae0cfd5233e76fb0c152b9",
+      "reason": "Works out the new state of one request without publishing it. A source is read again only if it or its server has changed; choosing or entering a folder is refused while one is read."
+    },
+    "internal/feature/browse/browse.go:*choosing.Apply": {
+      "kind": "execution",
+      "digest": "5ff4504783314ac2bef661b8c58dad2570c849c4390a8dde68770442993a26aa",
+      "reason": "Fills the draft and closes the window in one command, each with its own effect. A draft that already names the folder has none, as before."
+    },
+    "internal/feature/browse/browse.go:*choosing.Start": {
+      "kind": "execution",
+      "digest": "cf3e0e1e895865cea59d9a688643c97da5bcc1721c7ac081e133a1f3262fddcf",
+      "reason": "Names the draft that is filled, and drops the prepared change once the command ends."
+    },
+    "internal/feature/browse/browse.go:chooseFolder": {
+      "kind": "execution",
+      "digest": "04179cf7046ac0f5b2f58ff7fcdb82d89bb5f87a0c39a5d61f0a9d9ffc283624",
+      "reason": "Needs the draft it was opened for, unchanged, and a folder that can be chosen. The change is prepared by the function that also handles edits by hand."
+    },
+    "internal/feature/browse/browse.go:isFolder": {
+      "kind": "execution",
+      "digest": "270b1261ec2add9d7dfb3b71548d525156d714f3a11200fb6bfda7c1c169c084",
+      "reason": "Pure check of a path: absolute and on one line."
+    },
+    "internal/feature/browse/browse.go:pick": {
+      "kind": "execution",
+      "digest": "c29da9d808f26a53c1c414f9850ad62ae0c1dd1d63c99ae250af0623e0aef928",
+      "reason": "Refuses while another dialog or reading is active, or when the draft or the token of the management window is another one. The draft is checked again when the command is carried out."
+    },
+    "internal/feature/browse/browse.go:prepare": {
+      "kind": "execution",
+      "digest": "f4b7d45a64ea51ff0df665edd1f900e72f5f9d9b163c2e5c8033a0b6ce022dc2",
+      "reason": "Refuses while the application closes and for a token of an earlier window, then decodes one request into a prepared command."
+    },
+    "internal/feature/browse/browse.go:serverOf": {
+      "kind": "execution",
+      "digest": "52efddd48335020f298349b3e77c957d3482b36779aa7f012b17ab0d73f365ee",
+      "reason": "Checks the address in the draft with the shared function, without its path."
+    },
+    "internal/feature/browse/browse.go:unavailable": {
+      "kind": "execution",
+      "digest": "d7a0b1a9dedb0f1826ea1761575ce86ddfcc6409d9e15bc2ca814aa6bdeb3ccf",
+      "reason": "The window has to be open, or the management window has to edit a repository; the reason is the same."
+    },
+    "internal/feature/browse/engine.go:*Engine.HandOver": {
+      "kind": "execution",
+      "digest": "874d631e6408501fe215d6bf1ce5be708ae0b52fe864e58b386f6a457a915592",
+      "reason": "Closes the window only for the command that opens exactly what it shows."
+    },
+    "internal/feature/browse/engine.go:*Engine.Open": {
+      "kind": "execution",
+      "digest": "e838ec6b262bc92ce35bc822a838886b6059ca4aa666ba7927ed81c8f9544b5e",
+      "reason": "Shows the window in a new session for the command that asked, then reads the first folder in the same command."
+    },
+    "internal/feature/browse/engine.go:*Engine.Opening": {
+      "kind": "execution",
+      "digest": "a106b0329e165f2a622118a425cdf15f7ecc1f2c50fffa77c8aefe3935639cde",
+      "reason": "Describes the command that opens the folder. It is not available while a folder is read or for a draft."
+    },
+    "internal/feature/browse/engine.go:*Engine.Validate": {
+      "kind": "execution",
+      "digest": "ce26672ca4864f5aa9024221cf3d828f63999bef4a3ab81c745b9ed9ba3bf5cb",
+      "reason": "Compares every argument with what the window would open now."
+    },
+    "internal/feature/browse/engine.go:*Engine.commit": {
+      "kind": "execution",
+      "digest": "5e9f8cc032263cd067735bf71cba938c64b4797eeeef7d21ea2d56cd89a46b1d",
+      "reason": "The only place that changes the window. The command has to be live, and state and listing change together in its commit."
+    },
+    "internal/feature/browse/engine.go:*Engine.draftGone": {
+      "kind": "execution",
+      "digest": "3cde8086556c3199be0e62e672fbef9a09a2d5fdc81173f715467852496da161",
+      "reason": "Compares the draft as it is now with the one that the window was opened for; it changes nothing."
+    },
+    "internal/feature/browse/engine.go:*Engine.read": {
+      "kind": "execution",
+      "digest": "7493fc2ea0baba98442b15a2fb9e39ac0ef7e4f413994e1a0b5816cb04027df4",
+      "reason": "Reads one folder in the shared slot with a binding made for the source. A binding that cannot be made fails the reading, so the window stays and shows why."
+    },
+    "internal/feature/browse/engine.go:*Engine.remember": {
+      "kind": "execution",
+      "digest": "4ca2f782ffe017fc3ea080b81fabfbd9b0d39d243202b90ae0a67f43d26a8a0e",
+      "reason": "Saves the visit after the folder is shown. The settings are written before the effect is committed; a failure keeps the folder and the earlier visits."
+    },
+    "internal/feature/browse/engine.go:*Engine.show": {
+      "kind": "execution",
+      "digest": "b7b7b41dda2284791f30daf6679a717351546e4d0e39246f77873efbcfb8e570",
+      "reason": "Leaves a result out when the window, its session or its source is another one. It keeps what was typed meanwhile and sorts before publishing."
+    },
+    "internal/feature/browse/engine.go:*Engine.source": {
+      "kind": "execution",
+      "digest": "83d436fbebcd0a3918c744735082629db4836768d15eeb067e1fa6ce2236a8fd",
+      "reason": "Looks up a source by its ID among those that are listed now."
+    },
+    "internal/feature/browse/engine.go:*Engine.sources": {
+      "kind": "execution",
+      "digest": "80296b7f60fe5c31d5f8c21fffbc70a6330c5627f228b8e609ca04c5938bf5d0",
+      "reason": "Lists the same sources under the same names and in the same order as before; it changes nothing."
+    },
+    "internal/feature/browse/engine.go:*Engine.target": {
+      "kind": "execution",
+      "digest": "d0fe6835cbaa97974d841e763a8574d3687f0e9b654a8a1cfa43606eb37ce150",
+      "reason": "No folder can be opened while one is read."
+    },
+    "internal/feature/browse/engine.go:*Engine.token": {
+      "kind": "execution",
+      "digest": "e27c41ccb2938b0931897a64b9aba55228fc38ef8285b5e947996c8b2813f196",
+      "reason": "Changes with run, session and reading, in the format that callers keep."
+    },
+    "internal/feature/browse/engine.go:*Engine.visits": {
+      "kind": "execution",
+      "digest": "1b5f6ec949c2cce5621ffd1df045167bccf3ce25c706354fac0c893dbe5ef80c",
+      "reason": "Lists the visits of the source that is shown."
+    },
+    "internal/feature/browse/engine.go:address": {
+      "kind": "execution",
+      "digest": "ba177fff790e5fd50e5e1a95eb6f9dee5b9fa7556c490f0b655ed295893f2366",
+      "reason": "Formats the address of a server for a label."
+    },
+    "internal/feature/browse/engine.go:describe": {
+      "kind": "execution",
+      "digest": "0df7360abadffd0da41f6af72c4488b6a2b2b8feb86c11585080f03759bca98c",
+      "reason": "Describes the window in receipts with the same fields as before."
+    },
+    "internal/feature/browse/engine.go:port": {
+      "kind": "execution",
+      "digest": "a8735b750dcfb5e61ba8a757ddbde717e3a0519b9a322a07845dc4c04f948f20",
+      "reason": "Formats a port; none is an empty argument."
+    },
+    "internal/feature/browse/engine.go:source.visits": {
+      "kind": "execution",
+      "digest": "457c1ed2894df19a2a51adbf011af06629f64e449329a3519c510734ecab47a8",
+      "reason": "Names the source by its server, so that two profiles of one server share their visits."
+    },
+    "internal/feature/browse/feature.go:Feature": {
+      "kind": "execution",
+      "digest": "cab96824b73743b06a1d090ad3fb4ad09e810ad14a48fd14fff722e05c19ac93",
+      "reason": "Declares repo.browse with the title, parameters, admission, availability, state and result that it had. The package registers no other command."
+    },
+    "internal/feature/browse/state.go:State.Open": {
+      "kind": "execution",
+      "digest": "56f20ef0982d6230fb03173aa478dfeba131003f47c39147cbc3363b39cbaaf7",
+      "reason": "Reads whether the window is open."
+    },
+    "internal/feature/browse/state.go:State.Session": {
+      "kind": "execution",
+      "digest": "30d78219530f6925778872bbd75f96f68d5e058b1470ba3867d2e30c1b775f97",
+      "reason": "Reads the session of the window."
+    },
+    "internal/feature/browse/state.go:State.arrived": {
+      "kind": "execution",
+      "digest": "9ba38761e4ef25ce3f211949be3b0610322e0f782ce68655eb0e9c35306485a2",
+      "reason": "Returns the state for a folder that has been read: an address typed meanwhile stays, and filter and selection are dropped only for another folder."
+    },
+    "internal/feature/browse/state.go:State.at": {
+      "kind": "execution",
+      "digest": "db6ce5061983e3bacc0ddd0dd45191a64348cca5e91d73d7dda852b1bdc0d1dd",
+      "reason": "Returns the state for another source; session, order, hidden folders and the waiting draft stay."
+    },
+    "internal/feature/browse/state.go:State.choosing": {
+      "kind": "execution",
+      "digest": "7cb07dc5bd5bb57fb5c7bfc9301d8cb1a72a91143cdb6abfd95d8236c4135145",
+      "reason": "Returns a copy with another selection."
+    },
+    "internal/feature/browse/state.go:State.closed": {
+      "kind": "execution",
+      "digest": "f8ed8fd4b2510b36e303fa9ebab636118e836e68275a90e0033a8fe3aa6660b8",
+      "reason": "Returns a closed window that keeps only its session number."
+    },
+    "internal/feature/browse/state.go:State.contains": {
+      "kind": "execution",
+      "digest": "a2547270ee0e702fc29033da5e0eebd1599988fbb38c8e664438afa1386de19f",
+      "reason": "Checks that a name is listed and passes the filter; the parent row exists below the root only."
+    },
+    "internal/feature/browse/state.go:State.filtered": {
+      "kind": "execution",
+      "digest": "456a1ad045738695ce3b27938c9da13dff6b1fc3aee4f75c7615c08c8e995317",
+      "reason": "Returns the state after a filter: the only match is selected, and a cleared filter goes back to the folder itself."
+    },
+    "internal/feature/browse/state.go:State.kept": {
+      "kind": "execution",
+      "digest": "44c80213de811e0690632ab0669090157557ba50dfdc89c20e6e36519a5a8c59",
+      "reason": "Gives up a selection that is no longer shown and remembers that, so that the parent folder is not opened in its place."
+    },
+    "internal/feature/browse/state.go:State.picking": {
+      "kind": "execution",
+      "digest": "beb41fd7065edf076aed322b5183451ea0e0c59d7762c914d0e5eded4a08422b",
+      "reason": "Reads whether a draft waits for the folder."
+    },
+    "internal/feature/browse/state.go:State.shows": {
+      "kind": "execution",
+      "digest": "e9203ef94704563dda47e1ff628526e66c2fd5a0acb2a94b14f9645474e5f1fb",
+      "reason": "Pure filter by name and leading dot."
+    },
+    "internal/feature/browse/state.go:State.sortOrder": {
+      "kind": "execution",
+      "digest": "9b16246f015c3b017df73102b7a9974bb331b5c52d79db27f2e9763cc2059d91",
+      "reason": "Reads the order, by name unless another was chosen."
+    },
+    "internal/feature/browse/state.go:State.target": {
+      "kind": "execution",
+      "digest": "ac26b804c8719a9c8d82d14ea26220bd9f37ef59bcad332e8911e8fcd2b30c08",
+      "reason": "Names the folder to open, or none when the address is pending, the selection is lost, the parent row is selected or a filter leaves the choice open."
+    },
+    "internal/feature/browse/state.go:State.visible": {
+      "kind": "execution",
+      "digest": "0822cf74b49d960ebd266e36e00b3b89d0ca01ca6ab2022c1e0193940e9f3c07",
+      "reason": "Lists what passes the filter in a new slice."
+    },
+    "internal/feature/browse/state.go:listing.hasParent": {
+      "kind": "execution",
+      "digest": "c97a84dcc4fc0c1935608038fcd611991bf45a8685a4427c4ef50cd6a98bfa05",
+      "reason": "Pure check for a parent folder."
+    },
+    "internal/feature/browse/state.go:listing.sorted": {
+      "kind": "execution",
+      "digest": "5a7bc35c6fb4dc3f6c29049809b068780e8dbb5e814c9f5af384d63d5b1ed227",
+      "reason": "Sorts a copy, so that a listing that is shown never changes. The order is the same as before."
+    },
+    "internal/feature/browse/state.go:visited": {
+      "kind": "execution",
+      "digest": "92d1ca44a318339babed0d541fd1c5c13d5e8ef1d6e17250d5918ccc31312e80",
+      "reason": "Returns a new list of visits with the limits of 20 for each source and 160 in all."
+    },
+    "internal/feature/browse/view.go:*Engine.Order": {
+      "kind": "execution",
+      "digest": "60311117b241a144c4bbc00522f6bd5fc3922dde328dd7c7edf4c00d8e498af4",
+      "reason": "Turns one control into one command. A control of an earlier drawing asks for nothing; an unknown one is an error."
+    },
+    "internal/feature/browse/view.go:*Engine.Report": {
+      "kind": "execution",
+      "digest": "d2047f6ed2d9de313fc1ea9e6d2e3e85e9995df87753363b6d05c7e9e8ed8c71",
+      "reason": "Describes the window for ui.state with the fields it had; it changes nothing."
+    },
+    "internal/feature/browse/view.go:*Engine.Window": {
+      "kind": "execution",
+      "digest": "95bc9c0be56bdc09b94f5a516990a583ae3e30e3a6ba3a5d85959bb3a1973af8",
+      "reason": "Derives texts, counts, hints and errors from the state in each drawing and keeps none of them."
+    },
+    "internal/feature/browse/view.go:*Engine.fields": {
+      "kind": "execution",
+      "digest": "0a2c8a7f7a8db0187df02e14d14488e7730420b6f330b8f66bfb87f49847e301",
+      "reason": "Describes the menus and inputs of one drawing."
+    },
+    "internal/feature/browse/view.go:*Engine.rows": {
+      "kind": "execution",
+      "digest": "2603a576515ac8da34bcc3ef56959a7d1b5d5c165de92087a3f90e5d075dea09",
+      "reason": "Describes the listed folders of one drawing."
+    },
+    "internal/feature/browse/view.go:Inputs": {
+      "kind": "execution",
+      "digest": "5b0c12b6ae53a4c4748e6a150fbfaf8027fc80b93128c0f7b32a12de25f8db57",
+      "reason": "Names the two inputs of the window."
+    },
+    "internal/feature/browse/view.go:caption": {
+      "kind": "execution",
+      "digest": "7cb6f759c819867b9ba5351aadcc463ccfd1efcccc6eeb2467aa560335036fc4",
+      "reason": "Reads the label of a chosen entry."
+    },
+    "internal/feature/browse/view.go:summarize": {
+      "kind": "execution",
+      "digest": "f99b1c4444b62d2cabc91100829128ec8c1f14df7dd555d74f6489c63c326985",
+      "reason": "Maps three known errors to short texts."
     }
   },
   "commands": {
@@ -19829,14 +20144,14 @@
       "result": "repository"
     },
     "repo.browse": {
-      "handler": "repository-browse",
+      "handler": "feature:repo.browse",
       "admission": "resolved-target",
       "undo": "none",
       "availability": "repository-browse",
       "state": "repository-browser",
       "result": "auxiliary",
       "route": "dedicated",
-      "reason": "当前浏览窗口只读取所选来源的一层目录，绑定原面板和任务代次，过滤在内存执行，恢复不重放。 仓库管理打开时绑定管理草稿，选择提交标准草稿效果及浏览窗口关闭效果。 独立的浏览请求类型校验原有参数，通过相同的执行与取消机制发布。"
+      "reason": "当前浏览窗口只读取所选来源的一层目录，绑定原面板和任务代次，过滤在内存执行，恢复不重放。 仓库管理打开时绑定管理草稿，选择提交标准草稿效果及浏览窗口关闭效果。 独立的浏览请求类型校验原有参数，通过相同的执行与取消机制发布。 Moved to internal/feature/browse and registered by its package. Its admission, availability, state, result, parameters and place in the list are the same. The folder is still read in the slot shared with the theme import, and opening a repository closes the window in the command that opens it."
     },
     "repo.close": {
       "route": "dedicated",

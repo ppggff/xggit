@@ -10,6 +10,7 @@ import (
 	"sort"
 	"time"
 	"xggit/internal/feature/about"
+	"xggit/internal/feature/browse"
 	"xggit/internal/feature/connections"
 	"xggit/internal/feature/external"
 	"xggit/internal/feature/restart"
@@ -305,7 +306,7 @@ type UICommandOutputState struct {
 	Expanded        bool   `json:"expanded"`
 }
 type UIStateSnapshot struct {
-	RepositoryBrowser    UIRepositoryBrowser              `json:"repositoryBrowser"`
+	RepositoryBrowser    browse.Report                    `json:"repositoryBrowser"`
 	Collaboration        map[string]any                   `json:"collaboration"`
 	Restart              restart.Status                   `json:"restart"`
 	Readers              []UIReaderState                  `json:"readers"`
@@ -454,7 +455,7 @@ func (a *App) observeState(mode uiObservationMode) uiStateObservation {
 		v.ManagementClient = a.managementClientID
 	}
 	v.DraftForms = a.draftFormStates()
-	v.RepositoryBrowser = a.repositoryBrowserState()
+	v.RepositoryBrowser = a.browse.Report(a.browseHost())
 	v.Operations = a.operationsUIState()
 	v.CommitMessage = a.commitMessageState()
 	if a.settings {

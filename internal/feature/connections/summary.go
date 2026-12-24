@@ -2,6 +2,7 @@ package connections
 
 import (
 	"xggit/internal/cmdkernel"
+	"xggit/internal/connectionform"
 	"xggit/internal/gitread"
 	"xggit/internal/repocatalog"
 )
@@ -66,8 +67,8 @@ func Describe(h Host) ProgramSummary {
 func describeServer(h Host) ProgramSummary {
 	v, server := Describe(h), h.Connections().State.server
 	v.Candidate, v.Path, v.Version = "", "", ""
-	if server.at.host != "" {
-		v.Endpoint = server.at.config().ID()
+	if server.at != (connectionform.Server{}) {
+		v.Endpoint = server.at.Config().ID()
 	}
 	if server.found != nil {
 		v.Version = server.found.GitVersion
@@ -126,5 +127,5 @@ func (c *Engine) Program(configured string) ProgramState {
 
 // Tested is the server that was tried last, and what it answered, if it did.
 func (s State) Tested() (gitread.SSHConfig, *gitread.Capabilities) {
-	return s.server.at.config(), clone(s.server.found)
+	return s.server.at.Config(), clone(s.server.found)
 }

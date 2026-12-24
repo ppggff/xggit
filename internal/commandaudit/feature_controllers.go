@@ -96,6 +96,17 @@ var controllerRules = map[string]controllerRule{
 		},
 		host: true,
 	},
+	browseFeature + ".Engine": {
+		free: []string{"Report", "Opening", "Validate"},
+		steps: map[string][]string{
+			"Open":     {"app/app.go:*App.choose"},
+			"HandOver": {"app/browse_pages.go:*App.closeBrowser"},
+			"Window":   {"app/browse_host.go:*App.browseFrame"},
+			"Order":    {"app/browse_host.go:*App.consumeBrowseReport"},
+		},
+		keeper: "app/browse_pages.go:browseHost.Browser",
+	},
+	browseFeature + ".State": {free: []string{"Open", "Session"}, host: true},
 	// Cleaning and exporting take a cut of the store. The commands that asked
 	// for it keep it to themselves.
 	"xggit/internal/diagnostic.Store": {

@@ -57,7 +57,6 @@ const (
 	handleGraphSpacing                    commandHandler = "graph-spacing"
 	handleInterfaceZoom                   commandHandler = "interface-zoom"
 	handleActivityPanel                   commandHandler = "activity-panel"
-	handleRepositoryBrowse                commandHandler = "repository-browse"
 	handleCancel                          commandHandler = "cancel"
 	handleClipboard                       commandHandler = "clipboard"
 	handleExecutionConfiguration          commandHandler = "execution-configuration"
