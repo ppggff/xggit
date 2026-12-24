@@ -78,7 +78,7 @@ func TestControlledPopoverDismissalsUseCommands(t *testing.T) {
 			}
 			opened := func() bool {
 				if panel == "activity" {
-					return a.activity.open
+					return a.activity.State.Open()
 				}
 				return p.searchRecords.open
 			}

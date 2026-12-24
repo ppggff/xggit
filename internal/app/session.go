@@ -244,3 +244,14 @@ func pageSnapshot(p *page) savedPage {
 	p.saveWaitingBlame(&v)
 	return v
 }
+
+func (a *App) sessionForPage(p *page) *session {
+	for _, s := range a.sessions.All() {
+		for _, candidate := range s.pages.All() {
+			if candidate == p {
+				return s
+			}
+		}
+	}
+	return nil
+}

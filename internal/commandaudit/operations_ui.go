@@ -8,20 +8,17 @@ import (
 )
 
 func operationsUISource(r *Report, rel string, file *ast.File) {
-	if slices.Contains([]string{"internal/app/operations_host.go", "internal/app/operations_projection.go", "internal/app/operation_commands.go", "internal/app/panel_open_commands.go", "internal/app/auxiliary_commands.go"}, rel) {
+	if slices.Contains([]string{"internal/app/operations_host.go", "internal/app/panel_open_commands.go", "internal/app/auxiliary_commands.go"}, rel) {
 		for _, decl := range file.Decls {
 			fn, ok := decl.(*ast.FuncDecl)
 			if !ok {
 				continue
 			}
 			required := map[string][]string{
-				"applyStep":               {"v.validate != nil", "v.validate()"},
-				"consumeOperationsReport": {"a.actions != f.store", "view.session != f.panelSession", "a.operationProjectionToken() != expected", "a.current() != f.owner", "f.owner.commandEpoch != f.ownerEpoch", "a.undoState(f.owner).Token != inverse.Token", "a.ExecuteUICommand(", "reading.Position.Row < 0", "math.IsNaN", "math.IsInf"},
-				"operationsReadingValue":  {"scene == a.operationsScene()", "reading.Version == v.Version"},
-				"refreshOperationEntries": {"a.actionView.entriesStore != a.actions", "a.actionView.entriesStore = a.actions"},
-				"resolveOperationControl": {"prior := v.validate", "return prior()", "a.actions != store", "view.session != before.Session", "a.operationControlKey() != before.Key"},
-				"panelOpenKey":            {"a.actions == v.operationStore"},
-				"resolvePanelOpen":        {"a.recordedCommandForm(args.Operation)", "v.operationStore = a.actions", "args.Target != \"\" || len(args.Fields) != 0", "v.close = append(v.close, \"operations\")"},
+				"applyStep":         {"v.validate != nil", "v.validate()"},
+				"consumeOperations": {"a.operations.Check(h, p)", "a.operations.Install(report.Reading)", "a.operations.Resolve(h, p, action)", "a.current() != f.owner", "f.owner.commandEpoch != f.epoch", "a.undoState(f.owner).Token != action.Inverse", "ID: chosen.Command, Arguments: chosen.Arguments", "未知操作历史输入", "未知操作历史事件来源", "a.operations.Next(h, &p)"},
+				"panelOpenKey":      {"a.actions == v.operationStore"},
+				"resolvePanelOpen":  {"a.recordedCommandForm(args.Operation)", "v.operationStore = a.actions", "args.Target != \"\" || len(args.Fields) != 0", "v.close = append(v.close, \"operations\")"},
 			}
 			for _, text := range required[fn.Name.Name] {
 				if !strings.Contains(nodePublicationText(fn.Body), text) {
@@ -65,13 +62,13 @@ func operationsUISource(r *Report, rel string, file *ast.File) {
 				case *ast.FuncLit:
 					issue("assembly captures business closure")
 				case *ast.CallExpr:
-					if !slices.Contains([]string{"operationsui.New", "a.operationsProjection", "a.bindClipboard", "a.operationsUI.Render", "frame.model.Values", "a.consumeOperationsReport", "err.Error"}, nodePublicationText(x.Fun)) {
+					if !slices.Contains([]string{"operationsui.New", "a.operations.State.Open", "a.operations.Mount", "a.bindClipboard", "a.operationsPanel", "a.operationsUI.Render", "a.operations.Drawn", "a.consumeOperations", "err.Error"}, nodePublicationText(x.Fun)) {
 						issue("assembly executes unbounded helper")
 					}
 				case *ast.AssignStmt:
 					if x.Tok != token.DEFINE {
 						for _, lhs := range x.Lhs {
-							if !slices.Contains([]string{"a.operationsUI", "a.actionView.readingScene", "a.error"}, nodePublicationText(lhs)) {
+							if !slices.Contains([]string{"a.operationsUI", "a.error"}, nodePublicationText(lhs)) {
 								issue("assembly writes business state")
 							}
 						}

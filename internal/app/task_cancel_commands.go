@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"fmt"
+	"slices"
 	"strconv"
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
@@ -385,4 +386,41 @@ func jobBelongsToPage(j *cmdexec.Slot, p *page) bool {
 	}
 	e := j.Command.Execution
 	return e.Kernel != nil && e.Kernel.Result.Target.Owner.PageID == p.id
+}
+
+// Opaque native component identity includes the actual runtime owner, not just
+// a saved page ID or a list row. It is never persisted or given back as authority.
+func (a *App) jobIdentity(ref commandJobRef) string {
+	if ref.job == nil {
+		return ""
+	}
+	epoch, instance := uint64(0), uint64(0)
+	if ref.owner != nil {
+		epoch = ref.owner.commandEpoch
+	}
+	if ref.page != nil {
+		instance = ref.page.commandInstance
+	}
+	execution := ""
+	if ref.job.Command != nil && ref.job.Command.Execution != nil {
+		execution = ref.job.Command.Execution.Result.RequestID
+	}
+	return a.commandRun() + ":" + cmdkernel.Key(struct {
+		Slot, Name, Execution   string
+		Epoch, Page, Generation uint64
+	}{fmt.Sprintf("%p", ref.job), ref.name, execution, epoch, instance, ref.job.Seq})
+}
+
+// namedTask finds the running task with a name, and the request that cancels it.
+func (a *App) namedTask(name string) (identity string, cancel *UICommandRequest) {
+	for _, ref := range a.commandJobRefs() {
+		if ref.name == name && ref.job.Busy {
+			return a.jobIdentity(ref), a.taskCancelRequest(ref)
+		}
+	}
+	return "", nil
+}
+
+func (a *App) taskRuns(identity string) bool {
+	return slices.ContainsFunc(a.commandJobRefs(), func(ref commandJobRef) bool { return ref.job.Busy && a.jobIdentity(ref) == identity })
 }

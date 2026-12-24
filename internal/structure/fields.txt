@@ -5,7 +5,8 @@
 # state: the user's choice. content: read from a source. derived: computed from
 # the two. runtime: belongs to a task or a component.
 App.about about state - 3
-App.activity activity state Panels.Activity 5
+App.activity activity state Panels.Activity 3
+App.activityUI activity runtime - 0
 App.systemDark app derived - 0
 App.tabLayouts app state TabLayouts 5
 App.avatars avatars runtime - 0
@@ -26,7 +27,7 @@ App.shellUI app runtime - 0
 App.themeOpen app runtime - 0
 App.uiPost app runtime - 0
 App.win app runtime - 0
-App.error app state - 84
+App.error app state - 83
 App.palette app state Panels.Palette 2
 App.prefs app state prefs 31
 App.sessions app state Sessions,ActiveRepo 4
@@ -91,7 +92,7 @@ App.navPending navigator state - 1
 App.navigator navigator state Panels.NavigatorQuery,Panels.NavigatorCategory,Panels.NavigatorSelection 31
 App.actions operations runtime - 2
 App.operationsUI operations runtime - 0
-App.actionView operations state Panels.Operations,Panels.ActionsList,Panels.ActionResult,Panels.ActionFilter,Panels.ActionExpanded,Panels.ActionRepoOnly 15
+App.operations operations state Panels.Operations,Panels.ActionsList,Panels.ActionResult,Panels.ActionFilter,Panels.ActionExpanded,Panels.ActionRepoOnly 3
 App.commandUI palette runtime - 0
 App.browseUI browse runtime - 0
 App.browse browse state - 0
@@ -273,13 +274,13 @@ page.recordHistoryVisit history state - 2
 page.relatedOrigin history state RelatedOrigin 1
 page.requestedQuery history state RequestedQuery 1
 page.commandInstance page runtime - 4
-page.primaryJob page runtime - 46
+page.primaryJob page runtime - 45
 page.loadingSnapshot page runtime - 1
 page.observation page runtime - 3
 page.primary page runtime - 9
 page.primaryReady page runtime - 4
 page.refreshPending page runtime - 3
-page.sourceJob page runtime - 15
+page.sourceJob page runtime - 14
 page.pageState page state - 75
 page.matches search content - 2
 page.resultIdentity search derived - 0

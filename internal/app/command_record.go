@@ -5,6 +5,7 @@ import (
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/feature"
+	"xggit/internal/feature/operations"
 	"xggit/internal/operation"
 )
 
@@ -171,7 +172,7 @@ func (a *App) commandPublicationState(e *cmdexec.Execution, receipt cmdkernel.Re
 			break
 		}
 		if owner == nil {
-			value, _ := json.Marshal(operationState{Version: 1, Repository: identity.RepoIdentity, Worktree: identity.Worktree, PageID: identity.PageID, Complete: false})
+			value, _ := json.Marshal(operations.Snapshot[savedPage]{Version: 1, Repository: identity.RepoIdentity, Worktree: identity.Worktree, PageID: identity.PageID, Complete: false})
 			return value
 		}
 	}

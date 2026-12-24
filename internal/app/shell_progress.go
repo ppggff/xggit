@@ -3,6 +3,7 @@ package app
 import (
 	"time"
 	"xggit/internal/cmdexec"
+	"xggit/internal/feature/activity"
 )
 
 const shellProgressDelay = 250 * time.Millisecond
@@ -13,7 +14,7 @@ type shellProgressTask struct {
 }
 
 func (a *App) shellProgressCurrent(ref commandJobRef, identity string) bool {
-	if ref.job == nil || !ref.job.Busy || identity != a.activityJobIdentity(ref) {
+	if ref.job == nil || !ref.job.Busy || identity != a.jobIdentity(ref) {
 		return false
 	}
 	if ref.owner == nil {
@@ -76,7 +77,7 @@ func (a *App) shellProgress(now time.Time) (shellProgressTask, time.Duration) {
 	return shellProgressTask{}, next
 }
 
-func (a *App) shellProgressUIState(now time.Time) *UIActivityJob {
+func (a *App) shellProgressUIState(now time.Time) *activity.Job {
 	task, _ := a.shellProgress(now)
 	ref := task.ref
 	if ref.job == nil {
@@ -88,5 +89,5 @@ func (a *App) shellProgressUIState(now time.Time) *UIActivityJob {
 	} else if ref.owner != nil {
 		owner = ref.owner.repo.Identity()
 	}
-	return &UIActivityJob{Identity: a.activityJobIdentity(ref), Icon: activityJobIcon(ref.name), Name: ref.name, Title: a.tr(task.label), Owner: owner, Generation: ref.job.Seq, Cancel: a.taskCancelRequest(ref)}
+	return &activity.Job{Identity: a.jobIdentity(ref), Icon: activity.Icon(ref.name), Name: ref.name, Title: a.tr(task.label), Owner: owner, Generation: ref.job.Seq, Cancel: activityRequest(a.taskCancelRequest(ref))}
 }

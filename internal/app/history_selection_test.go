@@ -8,11 +8,13 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/egoist/mygo/ui"
 	"xggit/internal/cmdexec"
+	"xggit/internal/feature/operations"
 	"xggit/internal/gitread"
 	"xggit/internal/graph"
 	"xggit/internal/workspacenav"
+
+	"github.com/egoist/mygo/ui"
 )
 
 func selectionFixture(t *testing.T, n, width int) (*App, *session, *page) {
@@ -156,7 +158,7 @@ func TestHistorySelectionNativeTableGesturesUseCommandAndOldBefore(t *testing.T)
 		t.Fatal("native click did not commit selection", p.selected.Len(), a.error, len(a.commands.order))
 	}
 	firstRecord := a.actions.Snapshot()[0]
-	var before operationState
+	var before operations.Snapshot[savedPage]
 	if json.Unmarshal(firstRecord.Before, &before) != nil || before.Page == nil || len(before.Page.Selected) != 0 {
 		t.Fatal("before already contained widget candidate", string(firstRecord.Before))
 	}

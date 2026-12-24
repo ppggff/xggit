@@ -106,7 +106,7 @@ func (a *App) resolvePanelOpen(id string, args cmdexec.Args) (*auxiliaryIntent, 
 			target = id
 			args.Target, args.Fields = id, fields
 			v.operationStore = a.actions
-			if a.actionView.open {
+			if a.operations.State.Open() {
 				v.close = append(v.close, "operations")
 			}
 		}
@@ -283,8 +283,7 @@ func (a *App) applyPanelOpen(e *cmdexec.Execution, v *panelOpenIntent) error {
 			for _, panel := range v.close {
 				switch panel {
 				case "operations":
-					a.actionView.open = false
-					a.actionView.session++
+					a.operations.State = a.operations.State.WithOpen(false, a.operations.State.Session()+1)
 				case "commands":
 					if a.commands.panel.open {
 						a.commands.panel.panelSession++
@@ -299,9 +298,8 @@ func (a *App) applyPanelOpen(e *cmdexec.Execution, v *panelOpenIntent) error {
 				case "catalog":
 					a.installCatalogPanelPlan(v.catalogClose)
 				case "activity":
-					if a.activity.open {
-						a.activity.open = false
-						a.activity.panelRevision++
+					if s := a.activity.State; s.Open() {
+						a.activity.State = a.activity.State.WithOpen(false, s.Session()+1)
 					}
 				case "diagnostics":
 					a.logs.Close()
@@ -330,8 +328,7 @@ func (a *App) applyPanelOpen(e *cmdexec.Execution, v *panelOpenIntent) error {
 			case "ssh":
 				a.connections.State = a.connections.State.WithWindow(v.ssh, v.after.Session)
 			case "operations":
-				a.actionView.open = true
-				a.actionView.session = v.after.Session
+				a.operations.State = a.operations.State.WithOpen(true, v.after.Session)
 			case "updates":
 				a.updates.State = a.updates.State.WithTransaction(v.transaction).WithOpen(true, v.after.Session)
 			case "about":
@@ -354,7 +351,7 @@ func (a *App) applyPanelOpen(e *cmdexec.Execution, v *panelOpenIntent) error {
 		}
 	}
 	if v.panel == "operations" {
-		a.refreshOperationEntries()
+		a.operations.Refresh(a.operationsHost())
 	}
 	return nil
 }

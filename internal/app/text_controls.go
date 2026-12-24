@@ -64,7 +64,7 @@ func (a *App) textLifetime(key string) string {
 		return fmt.Sprintf("%s:command-library:%d", run, a.commands.library.panelSession)
 	}
 	if key == "operations/filter" {
-		return fmt.Sprintf("%s:operations:%d", run, a.actionView.session)
+		return fmt.Sprintf("%s:operations:%d", run, a.operations.State.Session())
 	}
 	if key == "diagnostic/query" {
 		return fmt.Sprintf("%s:diagnostic:%d", run, a.logs.State.Session())

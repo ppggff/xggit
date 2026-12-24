@@ -70,17 +70,5 @@ func (a *App) pageTitle(p *page) string {
 	if p.kind == pagekind.Search && p.title == "搜索" {
 		return a.tr("代码搜索")
 	}
-	return localizedPageTitle(p.kind, p.title, a.prefs.Language)
-}
-
-// localizedPageTitle translates only a generated prefix for this page kind. The
-// suffix can itself be a catalog key or contain another separator.
-func localizedPageTitle(kind pagekind.Kind, title, locale string) string {
-	prefix, suffix, ok := strings.Cut(title, " · ")
-	if ok {
-		if label := kind.Traits().Titles[prefix]; label != "" {
-			return localize(locale, label) + " · " + suffix
-		}
-	}
-	return title
+	return p.kind.Title(p.title, a.tr)
 }

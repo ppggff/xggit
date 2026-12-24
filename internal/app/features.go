@@ -6,10 +6,12 @@ import (
 	"xggit/internal/cmdkernel"
 	"xggit/internal/feature"
 	"xggit/internal/feature/about"
+	"xggit/internal/feature/activity"
 	"xggit/internal/feature/browse"
 	"xggit/internal/feature/connections"
 	"xggit/internal/feature/keyboard"
 	"xggit/internal/feature/logs"
+	"xggit/internal/feature/operations"
 	"xggit/internal/feature/restart"
 	"xggit/internal/feature/sidebar"
 	"xggit/internal/feature/tag"
@@ -22,11 +24,13 @@ import (
 func registeredFeatures() []registeredFeature {
 	return []registeredFeature{
 		bindFeature(about.Feature(), func(t availabilityContext) about.Host { return aboutHost{featureHost{t.App}} }),
+		bindFeature(activity.Feature(), func(t availabilityContext) activity.Host { return t.activityHost() }),
 		bindFeature(updates.Feature(), func(t availabilityContext) updates.Host { return t.updatesHost() }),
 		bindFeature(logs.Feature(), func(t availabilityContext) logs.Host { return t.logsHost() }),
 		bindFeature(browse.Feature(), func(t availabilityContext) browse.Host { return t.browseHost() }),
 		bindFeature(connections.Feature(), func(t availabilityContext) connections.Host { return t.connectionsHost() }),
 		bindFeature(keyboard.Feature(), func(t availabilityContext) keyboard.Host { return t.keyboardHost() }),
+		bindFeature(operations.Feature(), func(t availabilityContext) operations.Host { return t.operationsHost() }),
 		bindFeature(theme.Feature(), func(t availabilityContext) theme.Host { return t.themeHost() }),
 		bindFeature(restart.Feature(), func(t availabilityContext) restart.Host { return t.restartHost() }),
 		bindFeature(tag.Feature(), func(t availabilityContext) tag.Host { return newTagHost(t) }),

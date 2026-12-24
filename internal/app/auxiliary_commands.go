@@ -26,7 +26,7 @@ type UICommandFormState struct {
 type auxiliaryIntent struct {
 	messageRead    *historyMetadataRequest
 	titlebar       *titlebarSettingsIntent
-	step           *featureStep // instead of kind and swap
+	step           *feature.Step // instead of kind and swap
 	catalogClosure *catalogClosureIntent
 	catalogPanel   *catalogPanelIntent
 	versionFiles   *versionFilesStateIntent
@@ -46,7 +46,7 @@ func auxiliaryCommand(id string) bool {
 	if id == "notification.history" || id == "ui.mark.set" || id == "ui.mark.clear" {
 		return true
 	}
-	return titlebarSettingsCommand(id) || catalogClosureCommand(id) || catalogPanelCommand(id) || versionFilesStateCommand(id) || panelOpenCommand(id) || id == "commands.output" || id == "automation.configure" || id == "automation.report" || id == "commands.sequence.cancel" || id == "message.open" || id == "commands.form" || id == "panel.close" || definitionCommand(id) || commandLibraryCommand(id) || navigatorInputCommand(id) || draftCommand(id) || operationControlCommand(id)
+	return titlebarSettingsCommand(id) || catalogClosureCommand(id) || catalogPanelCommand(id) || versionFilesStateCommand(id) || panelOpenCommand(id) || id == "commands.output" || id == "automation.configure" || id == "automation.report" || id == "commands.sequence.cancel" || id == "message.open" || id == "commands.form" || id == "panel.close" || definitionCommand(id) || commandLibraryCommand(id) || navigatorInputCommand(id) || draftCommand(id)
 }
 func formState(id string, values map[string]string) UICommandFormState {
 	v := UICommandFormState{ID: id, Key: cmdkernel.Key(values), Fields: len(values)}
@@ -69,8 +69,8 @@ func (a *App) panelAux(panel string) (*feature.PanelSummary, error) {
 	v := &feature.PanelSummary{Panel: panel}
 	switch panel {
 	case "activity":
-		v.Visible = a.activity.open
-		v.Session = a.activity.panelRevision
+		x := a.activity.State.PanelSummary()
+		v = &x
 	case "command-library":
 		v = libraryAux(a.commands.library.snapshot())
 		v.Session = a.commands.library.panelSession
@@ -96,7 +96,7 @@ func (a *App) panelAux(panel string) (*feature.PanelSummary, error) {
 		v.Visible, v.Session = a.messageOpen, a.messageSession
 		v.Selected, v.Key = a.messageCommit.OID, a.commitMessageState().Key
 	case "operations":
-		v.Visible, v.Session = a.actionView.open, a.actionView.session
+		v.Visible, v.Session = a.operations.State.Open(), a.operations.State.Session()
 	case "updates":
 		v.Visible, v.Session = a.updates.State.Open(), a.updates.State.Session()
 		v.Key = cmdkernel.Key(a.updates.State.Transaction())
@@ -132,7 +132,7 @@ func (a *App) resolveAuxiliary(id string, args cmdexec.Args) (*auxiliaryIntent, 
 		if err != nil {
 			return nil, err
 		}
-		step, err := prepareStep(h, closing)
+		step, err := feature.NewStep(h, closing)
 		if err != nil {
 			return nil, err
 		}
@@ -191,9 +191,6 @@ func (a *App) resolveAuxiliary(id string, args cmdexec.Args) (*auxiliaryIntent, 
 	if draftCommand(id) {
 		return a.resolveDraft(id, args)
 	}
-	if operationControlCommand(id) {
-		return a.resolveOperationControl(id, args)
-	}
 	if navigatorInputCommand(id) {
 		return a.resolveNavigatorInput(id, args)
 	}
@@ -251,8 +248,7 @@ func (a *App) resolveAuxiliary(id string, args cmdexec.Args) (*auxiliaryIntent, 
 		v.swap = func() {
 			switch args.Panel {
 			case "activity":
-				a.activity.open = false
-				a.activity.panelRevision = after.Session
+				a.activity.State = a.activity.State.WithOpen(false, after.Session)
 			case "command-library":
 				a.captureCommandLayout()
 				a.commands.library.panelSession = after.Session
@@ -275,8 +271,7 @@ func (a *App) resolveAuxiliary(id string, args cmdexec.Args) (*auxiliaryIntent, 
 				a.messageOpen = false
 				a.messageSession = after.Session
 			case "operations":
-				a.actionView.open = false
-				a.actionView.session = after.Session
+				a.operations.State = a.operations.State.WithOpen(false, after.Session)
 			case "updates":
 				a.updates.State = a.updates.State.WithOpen(false, after.Session)
 			case "about":
@@ -408,9 +403,6 @@ func (a *App) applyAuxiliary(e *cmdexec.Execution) error {
 	if titlebarSettingsCommand(e.Result.CommandID) && (auxiliaryOf(e) == nil || auxiliaryOf(e).titlebar == nil) {
 		return fmt.Errorf("缺少正式标题栏设置合同")
 	}
-	if e.Result.CommandID == "operations.diagnostics" && (auxiliaryOf(e) == nil || auxiliaryOf(e).step == nil) {
-		return fmt.Errorf("缺少正式日志读取合同")
-	}
 	if catalogClosureCommand(e.Result.CommandID) && (auxiliaryOf(e) == nil || auxiliaryOf(e).catalogClosure == nil) {
 		return fmt.Errorf("缺少正式目录关闭合同")
 	}
@@ -438,20 +430,13 @@ func (a *App) applyAuxiliary(e *cmdexec.Execution) error {
 	if v := auxiliaryOf(e).panelOpen; v != nil {
 		return a.applyPanelOpen(e, v)
 	}
-	if e.Result.CommandID == "operations.clear" {
-		// The transient clear intent is included: clearing removes its own
-		// descriptive record too. Finish() never recreates a removed record.
-		_, n, _, failure := a.operationStore().Metadata()
-		feature.PanelFact.In(auxiliaryOf(e).before).Count = n
-		auxiliaryOf(e).changed = n > 0 || a.actionView.expanded != "" || failure != ""
-	}
 	if auxiliaryOf(e).messageRead != nil {
 		return a.loadMessageIntent(e, auxiliaryOf(e))
 	}
 	if err := a.publishAuxiliary(e, auxiliaryOf(e)); err != nil {
 		return err
 	}
-	closeCommands := e.Result.CommandID == "activity.panel" && feature.PanelFact.In(auxiliaryOf(e).after).Visible || e.Result.CommandID == "navigation.open" || e.Result.CommandID == "message.open" || e.Result.CommandID == "commands.library.open" || e.Result.CommandID == "commands.definition.new" || e.Result.CommandID == "commands.definition.edit"
+	closeCommands := e.Result.CommandID == "navigation.open" || e.Result.CommandID == "message.open" || e.Result.CommandID == "commands.library.open" || e.Result.CommandID == "commands.definition.new" || e.Result.CommandID == "commands.definition.edit"
 	if closeCommands {
 		if err := a.coordinatePanelClose(e, "commands"); err != nil {
 			return err
@@ -504,7 +489,7 @@ func applyStep(e *cmdexec.Execution, v *auxiliaryIntent) error {
 			return err
 		}
 	}
-	return v.step.apply(e)
+	return v.step.Apply(e)
 }
 
 func (a *App) coordinatePanelClose(e *cmdexec.Execution, panel string) error {

@@ -15,6 +15,8 @@ const (
 	browseFeature          = "xggit/internal/feature/browse"
 	themeFeature           = "xggit/internal/feature/theme"
 	keyboardFeature        = "xggit/internal/feature/keyboard"
+	operationsFeature      = "xggit/internal/feature/operations"
+	activityFeature        = "xggit/internal/feature/activity"
 	connectionsFeature     = "xggit/internal/feature/connections"
 	updateExecutionPackage = "xggit/internal/updateexec"
 )

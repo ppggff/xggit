@@ -83,7 +83,7 @@ func TestTaskCancelGenericViewWorktreeAndSearchContext(t *testing.T) {
 			}
 			*ref.job = cmdexec.Slot{Busy: true, Seq: 8}
 			s.recentJob = cmdexec.Slot{Busy: true}
-			a.activity.open = true
+			showActivity(a, true)
 			title := ""
 			for _, j := range a.activityJobs() {
 				if j.Name == mode {

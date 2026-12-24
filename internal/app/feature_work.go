@@ -73,25 +73,6 @@ func (h featureHost) Background(name string, slot *cmdexec.Slot, work func(conte
 	h.a.fileTask(slot, name, work)
 }
 
-// featureStep is what a feature does for a command of the application.
-type featureStep struct {
-	feature.Start
-	apply func(*cmdexec.Execution) error
-	guard func(generation uint64) cmdkernel.Guard // nil when it ends at once
-}
-
-func prepareStep[H feature.Host](h H, intent feature.Intent[H]) (*featureStep, error) {
-	start, err := intent.Start(h)
-	if err != nil {
-		return nil, err
-	}
-	v := &featureStep{Start: start, apply: func(e *cmdexec.Execution) error { return intent.Apply(h, e) }}
-	if reader, ok := intent.(feature.Reader); ok {
-		v.guard = reader.TaskGuard
-	}
-	return v, nil
-}
-
 func (h featureHost) Answer(e *cmdexec.Execution) feature.Answer {
 	return commandAnswer{a: h.a, e: e}
 }

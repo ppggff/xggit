@@ -12,8 +12,10 @@ import (
 	"strings"
 	"time"
 	"xggit/internal/durablefile"
+	"xggit/internal/feature/activity"
 	"xggit/internal/feature/connections"
 	"xggit/internal/feature/logs"
+	"xggit/internal/feature/operations"
 	"xggit/internal/feature/tag"
 	"xggit/internal/feature/theme"
 	"xggit/internal/gitread"
@@ -87,10 +89,10 @@ type inputPosition struct {
 	Focused       bool
 }
 type savedPanels struct {
-	CommandDefinitions         savedDefinitionDrafts `json:",omitempty"`
-	CommandSequences           []UISequenceRun       `json:",omitempty"`
-	CommandLibrary             savedCommandLibrary   `json:",omitempty"`
-	Activity                   bool
+	CommandDefinitions savedDefinitionDrafts `json:",omitempty"`
+	CommandSequences   []UISequenceRun       `json:",omitempty"`
+	CommandLibrary     savedCommandLibrary   `json:",omitempty"`
+	activity.SavedPanel
 	VersionFiles               savedVersionFiles
 	Catalog                    catalogPanelState
 	ThemeEditor                themeedit.State
@@ -98,18 +100,15 @@ type savedPanels struct {
 	connections.SavedWindow
 	Commands savedCommandPanel
 	logs.Saved
+	operations.SavedHistory
 	Updates                                                          bool
 	Numbers                                                          map[string]*viewstate.NumberInput
 	SettingsCategory                                                 string `json:",omitempty"`
 	SettingsX, SettingsY, MessageX, MessageY                         float32
-	ActionsList                                                      stdwidgets.ListPosition
 	PathInput, NavigatorQuery, NavigatorCategory, NavigatorSelection string
-	Palette, Settings, Operations, Message                           bool
+	Palette, Settings, Message                                       bool
 	SettingsDraft                                                    readingPrefs
 	AutoLimitText                                                    string
-	ActionResult                                                     string
-	ActionFilter, ActionExpanded                                     string
-	ActionRepoOnly                                                   bool
 	MessageCommit                                                    gitread.Commit
 }
 type workspaceState struct {
@@ -227,7 +226,7 @@ func (a *App) workspaceSnapshot() ([]byte, error) {
 	v.omitLegacyPageLayouts()
 	v.Notifications = a.notices.history
 	editor := a.themes.Saved(a.themeHost())
-	v.Panels = savedPanels{Activity: a.activity.open, VersionFiles: a.snapshotVersionFiles(), ThemeEditor: editor.Editor, ThemeEditorX: editor.X, ThemeEditorY: editor.Y, SavedWindow: a.connections.State.Save(), Commands: a.snapshotCommandPanel(), ActionResult: a.actionView.result, Saved: a.logs.Save(), Updates: a.updates.State.Open(), Numbers: cloneNumberDrafts(a.numberDrafts), SettingsCategory: a.settingsCategory, SettingsX: a.settingsReadingValue().X, SettingsY: a.settingsReadingValue().Y, MessageX: a.messageReadingValue().X, MessageY: a.messageReadingValue().Y, ActionsList: a.operationsReadingValue().Position, PathInput: a.pathInput, NavigatorQuery: n.query, NavigatorCategory: n.category, NavigatorSelection: n.selectedID, Palette: a.palette, Settings: a.settings, Operations: a.actionView.open, Message: a.messageOpen, SettingsDraft: a.settingsDraft, AutoLimitText: a.settingsDraft.autoLimitText, ActionFilter: a.actionView.filter, ActionExpanded: a.actionView.expanded, ActionRepoOnly: a.actionView.repoOnly, MessageCommit: a.messageCommit}
+	v.Panels = savedPanels{SavedPanel: a.activity.State.Save(), VersionFiles: a.snapshotVersionFiles(), ThemeEditor: editor.Editor, ThemeEditorX: editor.X, ThemeEditorY: editor.Y, SavedWindow: a.connections.State.Save(), Commands: a.snapshotCommandPanel(), Saved: a.logs.Save(), SavedHistory: a.operations.Save(a.operationsHost()), Updates: a.updates.State.Open(), Numbers: cloneNumberDrafts(a.numberDrafts), SettingsCategory: a.settingsCategory, SettingsX: a.settingsReadingValue().X, SettingsY: a.settingsReadingValue().Y, MessageX: a.messageReadingValue().X, MessageY: a.messageReadingValue().Y, PathInput: a.pathInput, NavigatorQuery: n.query, NavigatorCategory: n.category, NavigatorSelection: n.selectedID, Palette: a.palette, Settings: a.settings, Message: a.messageOpen, SettingsDraft: a.settingsDraft, AutoLimitText: a.settingsDraft.autoLimitText, MessageCommit: a.messageCommit}
 	if a.resume.restoreFocus != "" {
 		v.Focus = a.resume.restoreFocus
 	}
@@ -323,7 +322,7 @@ func (a *App) restorePanels() {
 		return
 	}
 	v := *w.panels
-	a.activity.open = v.Activity
+	a.activity.State = a.activity.State.Restored(v.SavedPanel)
 	a.commands.library.restore(v.CommandLibrary)
 	a.commands.definitions.restoreDrafts(v.CommandDefinitions)
 	a.restoreSequences(v.CommandSequences)
@@ -346,9 +345,6 @@ func (a *App) restorePanels() {
 	a.settingsScroll.Version++
 	a.messageX, a.messageY = v.MessageX, v.MessageY
 	a.messageSession++
-	a.actionView.position = v.ActionsList
-	a.actionView.readingVersion++
-	a.actionView.session++
 	a.pathInput = v.PathInput
 	a.navigator.inputSession++
 	a.navigator.focusSerial++
@@ -400,17 +396,7 @@ func (a *App) restorePanels() {
 		a.numberDrafts = a.prepareSettingsNumbers(a.settingsDraft, v.Numbers, true)
 	}
 	a.settings = v.Settings
-	a.actionView.result = v.ActionResult
-	a.actionView.filter = v.ActionFilter
-	a.actionView.expanded = v.ActionExpanded
-	if _, ok := a.retainedOperation(a.actionView.expanded); !ok {
-		a.actionView.expanded = ""
-	}
-	a.actionView.repoOnly = v.ActionRepoOnly
-	a.actionView.open = v.Operations
-	if v.Operations {
-		a.refreshOperationEntries()
-	}
+	a.operations.Restore(a.operationsHost(), v.SavedHistory)
 	a.logs.Restore(v.Saved)
 	if v.Diagnostics {
 		a.logs.Resume(a.logsHost())

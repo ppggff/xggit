@@ -159,23 +159,30 @@ func activityUISource(r *Report, rel string, file *ast.File) {
 				r.Violations = append(r.Violations, "activity native client lacks fixed target identity: "+key)
 			}
 		}
-		if host && fn != nil && slices.Contains([]string{"activityButton", "activityPanel"}, fn.Name.Name) {
+		if host && fn != nil && slices.Contains([]string{"activityButton", "mountActivity"}, fn.Name.Name) {
 			ast.Inspect(fn.Body, func(n ast.Node) bool {
 				if _, ok := n.(*ast.FuncLit); ok {
 					r.Violations = append(r.Violations, "activity assembly captures business closure: "+key)
 				}
-				if call, ok := n.(*ast.CallExpr); ok && !slices.Contains([]string{"activityui.New", "a.activityProjection", "a.activityJobs", "a.activity.view.Button", "a.activity.view.Panel", "a.consumeActivityActions", "err.Error"}, nodePublicationText(call.Fun)) {
+				if call, ok := n.(*ast.CallExpr); ok && !slices.Contains([]string{"activityui.New", "activity.Jobs", "a.activityHost", "a.mountActivity", "a.activity.Mount", "a.activityFrame", "a.activityUI.Button", "a.consumeActivity", "err.Error"}, nodePublicationText(call.Fun)) {
 					r.Violations = append(r.Violations, "activity assembly executes unbounded helper: "+key)
 				}
 				if write, ok := n.(*ast.AssignStmt); ok && write.Tok != token.DEFINE {
 					for _, lhs := range write.Lhs {
-						if !slices.Contains([]string{"a.activity.view", "a.error"}, nodePublicationText(lhs)) {
+						if !slices.Contains([]string{"a.activityUI", "a.error"}, nodePublicationText(lhs)) {
 							r.Violations = append(r.Violations, "activity assembly writes business state: "+key)
 						}
 					}
 				}
 				return true
 			})
+		}
+		if host && fn != nil && fn.Name.Name == "consumeActivity" {
+			for _, guard := range []string{"a.activity.Resolve(a.activityHost(), f.Panel, action)", "ID: chosen.Command, Arguments: chosen.Arguments", "f.recents[chosen.Recent]"} {
+				if !strings.Contains(nodePublicationText(fn.Body), guard) {
+					r.Violations = append(r.Violations, "activity control runs without its original panel: "+key)
+				}
+			}
 		}
 	}
 }

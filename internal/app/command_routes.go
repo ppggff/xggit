@@ -95,7 +95,6 @@ func buildFormalCommandRoutes() map[commandHandler]commandRoute {
 		handleSettingsDraft: settingsDraftRoute(),
 		handleGraphSpacing:  argumentCommandRoute(commandIDs("history.graph.spacing"), []feature.ResultID{feature.ResultAuxiliary}, (*App).resolveGraphSpacing, (*App).newAuxiliaryExecution, (*App).applyGraphSpacing, applicationInvocation[auxiliaryIntent]),
 		handleInterfaceZoom: argumentCommandRoute(commandIDs("interface.zoom"), []feature.ResultID{feature.ResultAuxiliary}, (*App).resolveInterfaceZoom, (*App).newAuxiliaryExecution, (*App).applyInterfaceZoom, applicationInvocation[auxiliaryIntent]),
-		handleActivityPanel: activityPanelRoute(),
 		handleAuxiliary: typedCommandRoute(auxiliaryCommand, []feature.ResultID{feature.ResultAuxiliary, feature.ResultCatalog, feature.ResultTheme, feature.ResultDefinitions, feature.ResultUpdate, feature.ResultLog, feature.ResultReading, feature.ResultExternal}, (*App).resolveAuxiliary, (*App).newAuxiliaryExecution, (*App).applyAuxiliary, func(v *auxiliaryIntent, _ cmdexec.Args) commandInvocation {
 			return commandInvocation{applicationControl: v.catalogClosure != nil || v.step != nil}
 		}),
@@ -170,14 +169,6 @@ func buildFormalCommandRoutes() map[commandHandler]commandRoute {
 				return v, nil
 			}
 			return nil, &cmdkernel.Error{Code: "unknown_request", Message: "命令结果已不存在"}
-		}},
-		handleQueryOperationsReceipts: {results: []feature.ResultID{feature.ResultObservation}, accepts: commandIDs("operations.receipts"), query: func(a *App, _ UIStateSnapshot, args cmdexec.Args) (any, *cmdkernel.Error) {
-			if a.actions != nil {
-				if v, ok := a.actions.ReceiptSnapshot(args.Target); ok {
-					return UIOperationReceipts{OperationID: args.Target, Summary: v.Summary(), History: v}, nil
-				}
-			}
-			return nil, &cmdkernel.Error{Code: "unknown_operation", Message: "操作记录已不再保留"}
 		}},
 		handleQueryCommandsSequenceResult: {results: []feature.ResultID{feature.ResultObservation}, accepts: commandIDs("commands.sequence.result"), query: func(a *App, _ UIStateSnapshot, args cmdexec.Args) (any, *cmdkernel.Error) {
 			if v, ok := a.sequenceResult(args.Target); ok {

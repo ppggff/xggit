@@ -8,6 +8,7 @@ import (
 
 	"xggit/internal/cmdexec"
 	"xggit/internal/feature/logs"
+	"xggit/internal/feature/operations"
 	"xggit/internal/logui"
 	"xggit/internal/logview"
 )
@@ -16,7 +17,9 @@ func (a *App) logsPanel(c *ui.Context) logs.Panel {
 	paint := a.paint(c)
 	f := logs.Frame{
 		Locale: c.Locale(), Text: func(key string) string { return localize(c.Locale(), key) },
-		Task:       func(operation string) string { return actionTaskLabel(operation, c.Locale()) },
+		Task: func(operation string) string {
+			return operations.Task(operation, func(key string) string { return localize(c.Locale(), key) })
+		},
 		NoRowHover: a.prefs.noListHover("diagnostics"), QueryLifetime: a.textLifetime("diagnostic/query"),
 		Style: logview.Style{
 			MenuDecorated: paint.Decorated("action.border"), InputDecorated: paint.Decorated("input.border"),

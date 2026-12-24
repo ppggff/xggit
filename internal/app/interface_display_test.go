@@ -39,7 +39,7 @@ func TestInterfaceZoomRestoresPreferencesAndKeepsNativeControlClickable(t *testi
 			t.Fatal("zoom retargeted the workspace")
 		}
 	}
-	if err := tt.Click("活动与最近浏览"); err != nil || !a.activity.open {
+	if err := tt.Click("活动与最近浏览"); err != nil || !a.activity.State.Open() {
 		t.Fatal("scaled native activity button did not receive the click", err)
 	}
 	var restored App

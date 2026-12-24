@@ -34,7 +34,7 @@ func (a *App) projectShellStatus(c *ui.Context) shellStatusFrame {
 	if task.ref.job != nil {
 		v.ProgressLabel = tr(c, task.label)
 		if request := a.taskCancelRequest(task.ref); request != nil {
-			key := a.activityJobIdentity(task.ref)
+			key := a.jobIdentity(task.ref)
 			f.requests[key] = *request
 			v.Cancel = shellview.Control{Key: key, Label: tr(c, "取消"), Tooltip: tr(c, "取消") + " · " + v.ProgressLabel}
 		}

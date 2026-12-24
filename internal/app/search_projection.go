@@ -5,6 +5,7 @@ import (
 	"strings"
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
+	"xggit/internal/gitread"
 	"xggit/internal/searchview"
 
 	"github.com/egoist/mygo/ui"
@@ -193,10 +194,10 @@ func (a *App) projectSearch(c *ui.Context, s *session, p *page) searchFrame {
 				recent++
 				v.CanClearRecords = true
 			}
-			if record.Starred != starred || !strings.Contains(strings.ToLower(text(searchKindLabel(record.Query.Kind))+" "+record.Query.Kind+" "+record.Query.SearchLabel()+" "+recordScope(record, c.Locale())), strings.ToLower(p.searchRecords.filter)) {
+			if record.Starred != starred || !strings.Contains(strings.ToLower(text(gitread.SearchKindLabel(record.Query.Kind))+" "+record.Query.Kind+" "+record.Query.SearchLabel()+" "+recordScope(record, c.Locale())), strings.ToLower(p.searchRecords.filter)) {
 				continue
 			}
-			entry := searchview.Record{Key: record.ID, Title: text(searchKindLabel(record.Query.Kind)) + " · " + record.Query.SearchLabel(), Detail: recordScope(record, c.Locale())}
+			entry := searchview.Record{Key: record.ID, Title: text(gitread.SearchKindLabel(record.Query.Kind)) + " · " + record.Query.SearchLabel(), Detail: recordScope(record, c.Locale())}
 			entry.Replay = f.control(text("执行搜索：")+record.Query.SearchLabel(), "", "search.replay", cmdexec.Args{Target: record.ID}, false, false)
 			mode, label := "star", "收藏搜索"
 			if record.Starred {

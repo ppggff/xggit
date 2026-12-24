@@ -349,6 +349,7 @@ func marshalText(t *testing.T, v reflect.Value) string {
 var savedChoices = map[string]string{
 	"Level": "WARN", "Section": "stdin", "Reading": "stdout",
 	"DiagnosticFilter": "仅异常", "DiagnosticSource": "上次运行", "DiagnosticKind": "Git 调用",
+	"ActionResult": "仅异常",
 }
 
 func fillSample(v reflect.Value, text string) {

@@ -6,6 +6,7 @@ import (
 	"testing"
 	"xggit/internal/cmdexec"
 	"xggit/internal/colors"
+	"xggit/internal/feature/operations"
 	"xggit/internal/gitread"
 	"xggit/internal/operation"
 	"xggit/internal/searchread"
@@ -44,14 +45,14 @@ func TestActivityHistoryModalExpandFilterAndClose(t *testing.T) {
 	toggleFavoriteForTest(t, a, s, Bookmark{Kind: "branch", Target: "refs/heads/main", Label: "main"})
 	installOperationsViewFixture(a)
 	tt := ui.NewTester(func(c *ui.Context) { c.SetTheme(colors.Theme("")); a.operationsView(c) }, 757, 480)
-	label := actionLabel("favorite-add", "zh-Hans") + " · " + actionStatus("succeeded", "zh-Hans")
-	if err := tt.Click(label); err != nil || a.actionView.expanded == "" {
+	label := operations.Kind("favorite-add", wordsIn("zh-Hans")) + " · " + operations.Status("succeeded", wordsIn("zh-Hans"))
+	if err := tt.Click(label); err != nil || a.operations.State.Expanded() == "" {
 		t.Fatal(err)
 	}
 	if _, ok := tt.Find("操作前"); !ok {
 		t.Fatal("missing expanded state")
 	}
-	if err := tt.Click("关闭操作历史"); err != nil || a.actionView.open {
+	if err := tt.Click("关闭操作历史"); err != nil || a.operations.State.Open() {
 		t.Fatal(err)
 	}
 }
@@ -78,8 +79,8 @@ func TestRepoSwitchFromCompactMenuIsRecordedAndFilterable(t *testing.T) {
 		t.Fatal(a.sessions.Index(), records)
 	}
 	installOperationsViewFixture(a)
-	a.actionView.repoOnly = true
-	if len(a.visibleOperations()) != 1 {
+	setHistory(a, func(v *operations.SavedHistory) { v.ActionRepoOnly = true })
+	if a.operations.Summary(a.operationsHost()).Visible != 1 {
 		t.Fatal("repo switch missing under repo filter")
 	}
 }
@@ -102,22 +103,22 @@ func TestFavoriteRecordDescribesActualChange(t *testing.T) {
 	b := Bookmark{Kind: "branch", Target: "refs/heads/main", Label: "main"}
 	toggleFavoriteForTest(t, a, s, b)
 	r := a.actions.Snapshot()[0]
-	if r.Kind != "favorite-add" || operationRecordSummary(r, true, "zh-Hans") != "未收藏" || operationRecordSummary(r, false, "zh-Hans") != "已收藏" {
+	if r.Kind != "favorite-add" || operations.Before(r, wordsIn("zh-Hans")) != "未收藏" || operations.After(r, wordsIn("zh-Hans")) != "已收藏" {
 		t.Fatal(r)
 	}
 	// The formal record target is the command ID. Neither that display text nor
 	// a later/omitted UI snapshot can substitute for the committed favorite fact.
 	r.Target, r.Before, r.After = "unrelated display text", r.After, nil
-	if operationRecordSummary(r, true, "zh-Hans") != "未收藏" || operationRecordSummary(r, false, "zh-Hans") != "已收藏" {
+	if operations.Before(r, wordsIn("zh-Hans")) != "未收藏" || operations.After(r, wordsIn("zh-Hans")) != "已收藏" {
 		t.Fatal("snapshot or display text replaced actual favorite facts")
 	}
 	r.Receipts = nil
-	if operationRecordSummary(r, false, "zh-Hans") != operationSummary(r.After, "zh-Hans") {
+	if operations.After(r, wordsIn("zh-Hans")) != operations.Describe(r.After, wordsIn("zh-Hans")) {
 		t.Fatal("missing receipts invented favorite success")
 	}
 	toggleFavoriteForTest(t, a, s, b)
 	r = a.actions.Snapshot()[1]
-	if r.Kind != "favorite-remove" || operationRecordSummary(r, false, "en") != "Not favorited" {
+	if r.Kind != "favorite-remove" || operations.After(r, wordsIn("en")) != "Not favorited" {
 		t.Fatal(r)
 	}
 }
@@ -137,7 +138,7 @@ func TestFormalFavoriteMoveDoesNotUseLegacyTargetText(t *testing.T) {
 	if r.Command == nil || r.Command.ID != "favorite.move" {
 		t.Fatal("move lost formal provenance")
 	}
-	if operationRecordSummary(r, true, "zh-Hans") != operationSummary(r.Before, "zh-Hans") || operationRecordSummary(r, false, "zh-Hans") != operationSummary(r.After, "zh-Hans") {
+	if operations.Before(r, wordsIn("zh-Hans")) != operations.Describe(r.Before, wordsIn("zh-Hans")) || operations.After(r, wordsIn("zh-Hans")) != operations.Describe(r.After, wordsIn("zh-Hans")) {
 		t.Fatal("formal move was reinterpreted as a legacy favorite toggle")
 	}
 }
@@ -171,7 +172,7 @@ func TestScopedRefMenuCapturesStateBeforeMutation(t *testing.T) {
 	if len(r) != 1 {
 		t.Fatal(r)
 	}
-	var before, after operationState
+	var before, after operations.Snapshot[savedPage]
 	_ = json.Unmarshal(r[0].Before, &before)
 	_ = json.Unmarshal(r[0].After, &after)
 	if len(before.Included) != 1 || len(after.Included) != 0 {
@@ -182,7 +183,7 @@ func TestScopedRefMenuCapturesStateBeforeMutation(t *testing.T) {
 func TestLazyClosedPageKeepsItsSavedDescriptor(t *testing.T) {
 	a, s, p := operationFixture(t)
 	p.awaitRestore(&savedPage{PageID: p.id, Kind: "search", Title: "results", Path: s.repo.Path, Commit: "saved-commit", SourceRev: "saved-revision", SearchSubset: []searchread.Target{{Path: "file.go", Line: 3}}, Selected: []string{"saved-commit"}, DetailsHidden: true})
-	var state operationState
+	var state operations.Snapshot[savedPage]
 	_ = json.Unmarshal(a.operationState(s), &state)
 	if state.Page.Commit != "saved-commit" || len(state.Page.SearchSubset) != 1 || !state.Page.DetailsHidden {
 		t.Fatal(state.Page)

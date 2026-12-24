@@ -1,0 +1,33 @@
+package app
+
+import (
+	"xggit/internal/feature"
+	"xggit/internal/feature/logs"
+	"xggit/internal/feature/operations"
+	"xggit/internal/operation"
+)
+
+// operationsHost serves the history of what the user has done.
+type operationsHost struct{ featureHost }
+
+func (a *App) operationsHost() operations.Host { return operationsHost{featureHost{a}} }
+
+func (h operationsHost) History() *operations.Engine { return &h.a.operations }
+func (h operationsHost) Store() *operation.Store     { return h.a.operationStore() }
+func (h operationsHost) Windowed() bool              { return h.a.win != nil || h.a.uiPost != nil }
+
+func (h operationsHost) Repository() string {
+	if s := h.a.current(); s != nil && s.repo != nil {
+		return s.repo.Location()
+	}
+	return ""
+}
+
+func (h operationsHost) Diagnostics(operation, task string) (*feature.Step, error) {
+	console := h.a.logsHost()
+	opening, err := logs.OpenLinked(console, operation, task)
+	if err != nil {
+		return nil, err
+	}
+	return feature.NewStep(console, opening)
+}

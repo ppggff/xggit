@@ -3,9 +3,9 @@
 # component. coordination: one user action, or one mechanism, that spans features. registry: lists
 # the features. "page", "text" and "kernel" are packages shared by features.
 about_host.go about mount
-activity.go activity split
-activity_host.go activity split
-activity_panel_commands.go activity split
+activity_host.go activity mount
+activity_pages.go activity coordination
+activity_recents.go activity coordination
 app.go app coordination
 app_icon.go app mount
 artifact_source.go export split
@@ -230,12 +230,10 @@ object_history.go cli split
 object_inspect.go cli split
 object_reading.go cli split
 object_ui.go cli split
-operation_commands.go operations split
-operation_inspection.go operations split
-operation_snapshot.go operations split
-operation_view.go operations split
-operations_host.go operations split
-operations_projection.go operations split
+operation_inspection.go operations coordination
+operation_snapshot.go operations coordination
+operations_host.go operations mount
+operations_pages.go operations coordination
 page_collaboration_state.go collaboration split
 page_command_target.go kernel split
 page_creation_commands.go navigator split

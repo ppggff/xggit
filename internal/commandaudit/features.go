@@ -95,9 +95,14 @@ func featureSideFiles(root string) (map[string]bool, error) {
 	return files, nil
 }
 
-// commandConstructors declare a command, by what it prepares: a change of its
-// own, a text to copy or a file to write. They share newCommand.
-var commandConstructors = []string{"NewCommand", "NewCopy", "NewExport"}
+// commandConstructors declare a command, by what it does: a change of its own,
+// a text to copy, a file to write or an answer. All but the last share
+// newCommand.
+var commandConstructors = []string{"NewCommand", "NewCopy", "NewExport", queryConstructor}
+
+// queryConstructor declares a command that only observes, whatever its
+// definition says.
+const queryConstructor = "NewQuery"
 
 // A feature declares each command in one call of a constructor, so that its
 // listing, availability and preparation can be reviewed together.
@@ -115,7 +120,7 @@ func featureCommands(r *Report, rel string, file *ast.File, line func(token.Pos)
 						issue("command is declared outside its feature")
 					}
 				case *ast.CompositeLit:
-					if v.Type != nil && strings.HasPrefix(nodePublicationText(v.Type), "Command[") && (fn == nil || fn.Name.Name != "newCommand") {
+					if v.Type != nil && strings.HasPrefix(nodePublicationText(v.Type), "Command[") && (fn == nil || fn.Name.Name != "newCommand" && fn.Name.Name != queryConstructor) {
 						issue("command is declared outside its feature")
 					}
 				}
@@ -173,6 +178,14 @@ func featureCommands(r *Report, rel string, file *ast.File, line func(token.Pos)
 				case "Result":
 					c.Result = declaredName(kv.Value)
 				}
+			}
+			if nodePublicationText(v.Fun) == "feature."+queryConstructor {
+				if c.State != "" || c.Result != "" {
+					issue("query declares a state or result of its own")
+				}
+				c.State, c.Result = "feature.StateObservation", "feature.ResultObservation"
+			} else if c.State == "feature.StateObservation" {
+				issue("command that is no query says it only observes")
 			}
 			if c.ID == "" || c.Title == "" {
 				issue("command has no literal identity")

@@ -209,7 +209,8 @@ func TestAuxiliaryPanelCloseIdempotentPreservesDraftsAndUndo(t *testing.T) {
 	a.commands.panel.open = true
 	a.selectPanelCommand("history.search")
 	a.commands.panel.values["query"] = "kept"
-	a.messageOpen, a.actionView.open, a.palette = true, true, true
+	a.messageOpen, a.palette = true, true
+	showHistory(a, true)
 	a.exportNotice = "/owned/saved.body"
 	installSettingsViewFixture(a)
 	a.settingsDraft.Font = "unsaved font"

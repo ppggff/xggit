@@ -140,7 +140,7 @@ func TestTitlebarUsageSaveFailureKeepsPrimaryFactAndDoesNotRetry(t *testing.T) {
 	}
 	t.Setenv("XGGIT_STATE_DIR", blocked)
 	r := a.ExecuteUICommand(a.pageCommandRequest("operations.open", `{}`))
-	if r.Status != "failed" || r.Error.Code != "settings_save_failed" || !a.actionView.open || len(presentationFacts(r, "panel.opened")) != 1 || len(presentationFacts(r, "titlebar.usage.saved")) != 0 || len(a.prefs.ToolbarUsage) != 0 {
+	if r.Status != "failed" || r.Error.Code != "settings_save_failed" || !a.operations.State.Open() || len(presentationFacts(r, "panel.opened")) != 1 || len(presentationFacts(r, "titlebar.usage.saved")) != 0 || len(a.prefs.ToolbarUsage) != 0 {
 		t.Fatal("save failure lost primary fact or applied failed statistics", r.Status, r.Error)
 	}
 	after, _ := os.ReadFile(storedPath)

@@ -7,9 +7,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/egoist/mygo/ui"
 	"xggit/internal/gitread"
 	"xggit/internal/repocatalog"
+
+	"github.com/egoist/mygo/ui"
 )
 
 func TestRepositorySnapshotReadRealSSHFailureRecoveryAndCancellation(t *testing.T) {
@@ -89,7 +90,7 @@ func TestRepositorySnapshotReadRealSSHFailureRecoveryAndCancellation(t *testing.
 	if len(pids) == 0 {
 		t.Fatal("actual SSH read did not start")
 	}
-	a.activity.open = true
+	showActivity(a, true)
 	tt := ui.NewTester(func(c *ui.Context) { a.activityPanel(c, a.activityJobs()) }, 420, 360)
 	if err := tt.Click("取消 · 读取仓库"); err != nil {
 		t.Fatal(err)

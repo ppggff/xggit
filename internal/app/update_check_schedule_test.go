@@ -139,9 +139,9 @@ func TestUpdateReminderRestoredActivityDoesNotReplayAnimation(t *testing.T) {
 	tt := ui.NewTester(func(c *ui.Context) { a.titleBarView(c, 1000) }, 1000, 300)
 	tt.SetTitleBar(ui.TitleBar{Left: 69, Height: 32})
 	settleKeyboard(tt)
-	phase := a.activity.view.Metrics().Phase
+	phase := a.activityUI.Metrics().Phase
 	tt.Advance(time.Second)
-	if !a.updates.Offers() || phase != a.activity.view.Metrics().Phase {
+	if !a.updates.Offers() || phase != a.activityUI.Metrics().Phase {
 		t.Fatal("restoring the available version replayed the animation")
 	}
 }

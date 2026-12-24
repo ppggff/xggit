@@ -6,7 +6,6 @@ import (
 	"testing"
 	"time"
 
-	"xggit/internal/cmdexec"
 	"xggit/internal/diagnostic"
 	"xggit/internal/feature/logs"
 )
@@ -164,9 +163,5 @@ func TestDiagnosticPublicReadUsesFormalContractAndOptionalFence(t *testing.T) {
 	before := a.logs.Console()
 	if rejected := a.ExecuteUICommand(a.pageCommandRequest("diagnostics.refresh", `{"projectionToken":"stale"}`)); rejected.Status != "rejected" || a.logs.Console() != before || logTask(a).Busy {
 		t.Fatal("stale refresh started IO")
-	}
-
-	if err := a.applyAuxiliary(&cmdexec.Execution{Result: cmdexec.Result{CommandID: "operations.diagnostics"}}); err == nil {
-		t.Fatal("missing operation-linked read contract accepted")
 	}
 }

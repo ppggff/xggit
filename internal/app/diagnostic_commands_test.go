@@ -9,11 +9,12 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/egoist/mygo"
-	"github.com/egoist/mygo/ui"
 	"xggit/internal/cmdexec"
 	"xggit/internal/diagnostic"
 	"xggit/internal/feature/logs"
+
+	"github.com/egoist/mygo"
+	"github.com/egoist/mygo/ui"
 )
 
 func diagnosticCommandFixture(t *testing.T) *App {
@@ -320,7 +321,7 @@ func TestDiagnosticPanelDestinationsCloseCommandOverlay(t *testing.T) {
 			if a.commands.panel.open || a.logs.State.Open() || a.logs.State.DetailOpen() {
 				t.Fatal("command overlay hid destination")
 			}
-			if id == "settings" && !a.settings || id == "operations" && !a.actionView.open {
+			if id == "settings" && !a.settings || id == "operations" && !a.operations.State.Open() {
 				t.Fatal("destination not opened")
 			}
 		})

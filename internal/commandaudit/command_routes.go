@@ -65,7 +65,7 @@ func commandRouteSource(r *Report, rel string, file *ast.File) {
 	constructors := []string{"newCollaborationExecution", "newFileSelectionExecution", "newUndoReplayExecution", "newTaskCancelExecution", "newAuxiliaryExecution", "newThemeImportExecution", "newHistorySelectionExecution", "newReaderExecution", "newSidebarInteractionExecution", "newHistoryLocationExecution", "newRepositoryPreferenceExecution", "newDirectoryExecution", "newFileExportExecution", "newClipboardExecution", "newWorkspaceExecution", "newFilesViewExecution", "newReadLifecycleExecution"}
 	for _, decl := range file.Decls {
 		fn, _ := decl.(*ast.FuncDecl)
-		domainFactory := fn != nil && (rel == "internal/app/settings_draft_commands.go" && fn.Name.Name == "settingsDraftRoute" || rel == "internal/app/activity_panel_commands.go" && fn.Name.Name == "activityPanelRoute")
+		domainFactory := fn != nil && rel == "internal/app/settings_draft_commands.go" && fn.Name.Name == "settingsDraftRoute"
 		routeOwner := routes || typedBridge || domainFactory
 		ast.Inspect(decl, func(n ast.Node) bool {
 			if id, ok := n.(*ast.Ident); ok {
@@ -161,24 +161,13 @@ func commandRouteSource(r *Report, rel string, file *ast.File) {
 			})
 			ast.Inspect(fn.Body, func(n ast.Node) bool {
 				if call, ok := n.(*ast.CallExpr); ok {
-					if !slices.Contains([]string{"a.queryCollaborationCommand", "a.UICommands", "a.automationState", "a.commandAutomationContext", "a.UICommandResult", "a.actions.ReceiptSnapshot", "v.Summary", "a.sequenceResult", "a.definitionValidation"}, nodePublicationText(call.Fun)) {
+					if !slices.Contains([]string{"a.queryCollaborationCommand", "a.UICommands", "a.automationState", "a.commandAutomationContext", "a.UICommandResult", "a.sequenceResult", "a.definitionValidation"}, nodePublicationText(call.Fun)) {
 						issue("query invokes non-observation authority")
 					}
 				}
 				if sel, ok := n.(*ast.SelectorExpr); ok {
-					if !slices.Contains([]string{"DomainRaw", "Commands", "actions", "Error", "Code", "Message", "RequestID", "Target"}, sel.Sel.Name) && !calls[sel] {
+					if !slices.Contains([]string{"DomainRaw", "Commands", "Error", "Code", "Message", "RequestID", "Target"}, sel.Sel.Name) && !calls[sel] {
 						issue("query retains a method value or non-projection authority")
-					}
-					if nodePublicationText(sel) == "a.actions" {
-						switch p := parents[sel].(type) {
-						case *ast.BinaryExpr:
-						case *ast.SelectorExpr:
-							if p.Sel.Name != "ReceiptSnapshot" || !calls[p] {
-								issue("query retains operation store")
-							}
-						default:
-							issue("query retains operation store")
-						}
 					}
 				}
 				if id, ok := n.(*ast.Ident); ok && id.Name == "a" {

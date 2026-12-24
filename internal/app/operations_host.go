@@ -1,20 +1,105 @@
 package app
 
 import (
-	"encoding/json"
 	"fmt"
+	"slices"
+
 	"github.com/egoist/mygo/ui"
-	"math"
-	"xggit/internal/cmdexec"
+
+	"xggit/internal/feature/operations"
 	"xggit/internal/operationsui"
 	"xggit/internal/operationsview"
 )
 
-func (a *App) consumeOperationsReport(f operationsFrame, report operationsui.Report) error {
-	v := f.model.Values()
-	view := &a.actionView
-	if a.closing || !view.open || a.commandRun() != f.run || a.actions != f.store || view.session != f.panelSession || a.operationProjectionToken() != v.Token {
-		return fmt.Errorf("操作历史视图已变化")
+// operationsFrame is the history as one frame offers it, with the repository
+// that its undo and redo belong to.
+type operationsFrame struct {
+	operations.Panel
+	owner *session
+	epoch uint64
+}
+
+func (a *App) operationsPanel(c *ui.Context) operationsFrame {
+	paint, theme := a.paint(c), c.Theme()
+	t := func(key string) string { return localize(c.Locale(), key) }
+	f := operations.Frame{
+		Text: t, NoRowHover: a.prefs.noListHover("operations"), QueryLifetime: a.textLifetime("operations/filter"),
+		Style: operations.Style{
+			MenuDecorated: paint.Decorated("action.border"), MenuBorder: paint.Widget("action.border"),
+			InputDecorated: paint.Decorated("input.border"), InputBorder: paint.Widget("input.border"),
+		},
+		Colors: operations.Colors{Running: logColor(theme, "info"), Failed: logColor(theme, "error"), Partial: logColor(theme, "warn"), Succeeded: logColor(theme, "success"), Other: theme.TextMuted},
+	}
+	for _, name := range []string{"close", "copy"} {
+		color := paint.Control(name)
+		f.Icons = append(f.Icons, operationsview.Icon{Name: name, Image: appIcons[name], Color: color})
+	}
+	owner := a.current()
+	frame := operationsFrame{owner: owner}
+	if owner != nil {
+		frame.epoch = owner.commandEpoch
+	}
+	f.Undo, f.Redo = a.operationsInverse(owner, false, t), a.operationsInverse(owner, true, t)
+	if owner != nil && owner.repo != nil {
+		f.Owner = t("当前仓库") + " · " + repositoryLabels(a.sessions)[owner]
+		f.Notice = t(a.undoNotice(owner))
+	}
+	frame.Panel = a.operations.Panel(a.operationsHost(), f)
+	return frame
+}
+
+// operationsInverse is a step back or forward as the history offers it.
+func (a *App) operationsInverse(owner *session, redo bool, text operations.Text) operationsview.Inverse {
+	cmd, reason := a.undoReady(owner, redo)
+	name, kind := "撤销", "undo"
+	if redo {
+		name, kind = "重做", "redo"
+	}
+	label, epoch := text(name), uint64(0)
+	switch {
+	case cmd.group != nil:
+		stack := owner.undo.past
+		if redo {
+			stack = owner.undo.future
+		}
+		label = fmt.Sprintf("%s · %s · %d/%d", label, cmd.group.Name, undoStackEntryState(stack).GroupRemaining, cmd.group.Count)
+	case cmd.kind == "favorite":
+		done := "favorite-add"
+		if cmd.wasStarred {
+			done = "favorite-remove"
+		}
+		label += " · " + operations.Kind(done, text) + " · " + operations.Favorite(cmd.bookmark).Name()
+	case cmd.kind != "":
+		label += " · " + operations.Kind(cmd.kind, text)
+	}
+	v := operationsview.Inverse{Label: label, Reason: text(reason), Enabled: reason == ""}
+	if owner != nil {
+		epoch = owner.commandEpoch
+		if owner.repo != nil {
+			v.Token = a.undoState(owner).Token
+		}
+	}
+	v.Identity = fmt.Sprintf("%p:%d:%s", owner, epoch, kind)
+	return v
+}
+
+// undoNotice says why the repository cannot step back or forward.
+func (a *App) undoNotice(owner *session) string {
+	if owner.undo.notice != "" {
+		return owner.undo.notice
+	}
+	for _, redo := range []bool{false, true} {
+		if cmd, why := a.undoReady(owner, redo); cmd.kind != "" && why != "" {
+			return why
+		}
+	}
+	return ""
+}
+
+func (a *App) consumeOperations(f operationsFrame, report operationsui.Report) error {
+	h, p := a.operationsHost(), f.Panel
+	if err := a.operations.Check(h, p); err != nil {
+		return err
 	}
 	for _, input := range report.Inputs {
 		if input.Key != "operations/filter" {
@@ -22,145 +107,51 @@ func (a *App) consumeOperationsReport(f operationsFrame, report operationsui.Rep
 		}
 		a.registerNativeInput(input.Key, input.Element)
 	}
-	reading := report.Reading
-	if reading.Version != view.readingVersion || reading.Position.Row < 0 || reading.Position.Offset < 0 || math.IsNaN(reading.Position.Offset) || math.IsInf(reading.Position.Offset, 0) {
-		return fmt.Errorf("无效操作历史阅读位置")
+	if err := a.operations.Install(report.Reading); err != nil {
+		return err
 	}
-	view.position = reading.Position
-	expected := v.Token
 	for _, action := range report.Actions {
-		if action.Scene != v.Scene || action.Token != v.Token || a.actions != f.store || view.session != f.panelSession || a.operationProjectionToken() != expected {
-			return fmt.Errorf("操作历史事件已失效")
-		}
-		if action.Source != "button" && action.Source != "menu" && action.Source != "internal" {
+		if !slices.Contains([]string{"button", "menu", "internal"}, action.Source) {
 			return fmt.Errorf("未知操作历史事件来源")
 		}
-		id := ""
-		args := map[string]any{}
-		continued := false
-		switch action.Kind {
-		case operationsview.Filter:
-			if action.Name != "query" && action.Name != "scope" && action.Name != "result" {
-				return fmt.Errorf("未知操作历史筛选")
-			}
-			id = "operations.filter"
-			args[action.Name], args["projectionToken"] = action.Value, expected
-			continued = true
-		case operationsview.ResetFilters:
-			id = "operations.filter"
-			args["query"], args["scope"], args["result"], args["projectionToken"] = "", "all", "all", expected
-		case operationsview.Clear:
-			if v.ClearLabel == "" || action.Source != "menu" || expected != v.Token {
-				return fmt.Errorf("操作历史已变化，请重新确认")
-			}
-			id = "operations.clear"
-			args["projectionToken"] = expected
-		case operationsview.Close:
-			id = "panel.close"
-			args["panel"] = "operations"
-		case operationsview.Undo, operationsview.Redo:
-			if a.current() != f.owner || f.owner == nil || f.owner.commandEpoch != f.ownerEpoch {
-				return fmt.Errorf("原逆向仓库已变化")
-			}
-			id = "history.undo"
-			inverse := v.Undo
-			if action.Kind == operationsview.Redo {
-				id = "history.redo"
-				inverse = v.Redo
-			}
-			if !inverse.Enabled || action.Inverse != inverse.Token || a.undoState(f.owner).Token != inverse.Token {
-				return fmt.Errorf("原逆向载荷已变化")
-			}
-			args["projectionToken"] = inverse.Token
-		case operationsview.Select, operationsview.Copy, operationsview.Diagnostics, operationsview.Inspect, operationsview.Receipts:
-			var row operationsview.Row
-			found := false
-			for _, candidate := range f.model.Rows() {
-				if candidate.ID == action.Target {
-					row, found = candidate, true
-					break
-				}
-			}
-			if !found {
-				return fmt.Errorf("操作记录已不在原视图")
-			}
-			switch action.Kind {
-			case operationsview.Select:
-				id = "operations.select"
-				args["target"], args["visible"], args["projectionToken"] = row.ID, action.Enabled, expected
-			case operationsview.Copy:
-				id = "clipboard.copy"
-				args["kind"], args["target"] = "operation", row.ID
-			case operationsview.Diagnostics:
-				if !row.Expanded || !row.HasTasks {
-					return fmt.Errorf("原任务诊断不可用")
-				}
-				if action.Task != "" {
-					found = false
-					for _, task := range row.Tasks {
-						if task.Key == action.Task {
-							found = true
-							break
-						}
-					}
-					if !found {
-						return fmt.Errorf("任务不属于原记录")
-					}
-				}
-				id = "operations.diagnostics"
-				args["target"], args["task"], args["projectionToken"] = row.ID, action.Task, expected
-			case operationsview.Inspect:
-				if !row.Expanded || !row.HasCommand {
-					return fmt.Errorf("原记录没有命令")
-				}
-				id = "commands.open"
-				args["operation"] = row.ID
-			case operationsview.Receipts:
-				if !row.Expanded || !row.HasReceipts {
-					return fmt.Errorf("原记录没有实际收据")
-				}
-				id = "commands.open"
-				args["target"] = "operations.receipts"
-				args["fields"] = []cmdexec.FormField{{Name: "target", Value: row.ID}}
-			}
-		default:
-			return fmt.Errorf("未知操作历史语义事件")
+		if action.Inverse != "" && (f.owner == nil || a.current() != f.owner || f.owner.commandEpoch != f.epoch || a.undoState(f.owner).Token != action.Inverse) {
+			return fmt.Errorf("原逆向仓库已变化")
 		}
-		raw, err := json.Marshal(args)
+		chosen, err := a.operations.Resolve(h, p, action)
 		if err != nil {
 			return err
 		}
-		result := a.ExecuteUICommand(UICommandRequest{Version: UICommandSchema, ID: id, Arguments: raw, Source: action.Source})
+		result := a.ExecuteUICommand(UICommandRequest{Version: UICommandSchema, ID: chosen.Command, Arguments: chosen.Arguments, Source: action.Source})
 		if result.Error != nil {
 			return fmt.Errorf("%s", result.Error.Message)
 		}
-		if result.Status == "completed" && (action.Kind == operationsview.Undo || action.Kind == operationsview.Redo) {
-			label := v.Undo.Label
-			if action.Kind == operationsview.Redo {
-				label = v.Redo.Label
-			}
-			view.inverseNotice = label
-			view.inverseToken = a.operationProjectionToken()
-		}
-		if !continued || result.Status != "completed" {
+		if result.Status != "completed" {
 			return nil
 		}
-		expected = a.operationProjectionToken()
+		if chosen.Step != "" {
+			a.operations.Undone(h, chosen.Step)
+		}
+		if !chosen.Continues {
+			return nil
+		}
+		a.operations.Next(h, &p)
 	}
 	return nil
 }
+
 func (a *App) operationsView(c *ui.Context) {
-	if !a.actionView.open {
+	if !a.operations.State.Open() {
 		return
 	}
 	if a.operationsUI == nil {
 		a.operationsUI = operationsui.New()
+		a.operations.Mount(a.operationsUI)
 	}
 	a.bindClipboard(c)
-	frame := a.operationsProjection(c)
-	report := a.operationsUI.Render(c, frame.model)
-	a.actionView.readingScene = frame.model.Values().Scene
-	if err := a.consumeOperationsReport(frame, report); err != nil {
+	f := a.operationsPanel(c)
+	report := a.operationsUI.Render(c, f.Model)
+	a.operations.Drawn(f.Panel)
+	if err := a.consumeOperations(f, report); err != nil {
 		a.error = err.Error()
 	}
 }

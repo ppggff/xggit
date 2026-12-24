@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"github.com/egoist/mygo/ui"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -13,9 +12,12 @@ import (
 	"time"
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
+	"xggit/internal/feature/operations"
 	"xggit/internal/operation"
 	"xggit/internal/operationsui"
 	"xggit/internal/operationsview"
+
+	"github.com/egoist/mygo/ui"
 )
 
 func operationsRecordFixture(t *testing.T) (*App, operation.Record, *ui.Tester) {
@@ -38,7 +40,7 @@ func operationsRecordFixture(t *testing.T) (*App, operation.Record, *ui.Tester) 
 }
 func TestOperationsUICopyInspectAndReceiptsRetainActualRoots(t *testing.T) {
 	a, record, tt := operationsRecordFixture(t)
-	if err := tt.Click(actionLabel(record.Kind, "") + " · " + actionStatus(record.Status, "")); err != nil {
+	if err := tt.Click(operations.Kind(record.Kind, wordsIn("")) + " · " + operations.Status(record.Status, wordsIn(""))); err != nil {
 		t.Fatal(err)
 	}
 	if err := tt.Click("复制操作记录"); err != nil {
@@ -54,8 +56,8 @@ func TestOperationsUICopyInspectAndReceiptsRetainActualRoots(t *testing.T) {
 		t.Fatal(err)
 	}
 	result, _ := a.UICommandResult(a.commands.order[len(a.commands.order)-1])
-	if len(a.commands.order) != roots+1 || result.CommandID != "commands.open" || result.Status != "completed" || a.actionView.open || a.commands.panel.id != "favorite.set" || cmdkernel.Key(a.prefs.Stars) != before || len(presentationFacts(result, "favorite.applied")) != 0 || len(presentationFacts(result, "panel.closed")) != 1 {
-		t.Fatal("record inspect replayed or detached close", result.Status, result.Error, a.error, result.CommandID, a.actionView.open, a.commands.panel.open, a.commands.panel.id, len(a.commands.order)-roots)
+	if len(a.commands.order) != roots+1 || result.CommandID != "commands.open" || result.Status != "completed" || a.operations.State.Open() || a.commands.panel.id != "favorite.set" || cmdkernel.Key(a.prefs.Stars) != before || len(presentationFacts(result, "favorite.applied")) != 0 || len(presentationFacts(result, "panel.closed")) != 1 {
+		t.Fatal("record inspect replayed or detached close", result.Status, result.Error, a.error, result.CommandID, a.operations.State.Open(), a.commands.panel.open, a.commands.panel.id, len(a.commands.order)-roots)
 	}
 	if tt.HasText("操作历史") {
 		t.Fatal("committed source close left its old projection onscreen")
@@ -67,21 +69,21 @@ func TestOperationsUICopyInspectAndReceiptsRetainActualRoots(t *testing.T) {
 	if err := tt.Click(fmt.Sprintf("实际收据 · %d", record.Receipts.Summary().Count)); err != nil {
 		t.Fatal(err)
 	}
-	if !a.actionView.open || a.commands.panel.id != "operations.receipts" || a.commands.panel.values["target"] != record.ID {
+	if !a.operations.State.Open() || a.commands.panel.id != "operations.receipts" || a.commands.panel.values["target"] != record.ID {
 		t.Fatal("receipt inspector changed source semantics", a.error)
 	}
 }
 func TestOperationsUIHeaderKeyboardKeepsItsOwnFocus(t *testing.T) {
 	a, record, tt := operationsRecordFixture(t)
-	label := actionLabel(record.Kind, "") + " · " + actionStatus(record.Status, "")
+	label := operations.Kind(record.Kind, wordsIn("")) + " · " + operations.Status(record.Status, wordsIn(""))
 	if err := tt.Click(label); err != nil {
 		t.Fatal(err)
 	}
-	if a.actionView.expanded != record.ID || !tt.Focused(label) {
-		t.Fatal("expanded header lost focus", a.actionView.expanded, a.error)
+	if a.operations.State.Expanded() != record.ID || !tt.Focused(label) {
+		t.Fatal("expanded header lost focus", a.operations.State.Expanded(), a.error)
 	}
 	tt.Key(0, ui.KeyEnter)
-	if a.actionView.expanded != "" {
+	if a.operations.State.Expanded() != "" {
 		t.Fatal("focused Enter could not collapse original row", a.error)
 	}
 	if err := tt.Click("搜索操作历史"); err != nil {
@@ -107,7 +109,7 @@ func TestOperationsUIStoreCacheAndReadingCannotCrossReplacement(t *testing.T) {
 	}
 	a.actions = replacement
 	tt.Frame()
-	if len(a.operationsUIState().Candidates) != 0 || a.actionView.entriesStore != replacement {
+	if len(a.operations.Summary(a.operationsHost()).Candidates) != 0 {
 		t.Fatal("old Store cache entered replacement projection")
 	}
 }
@@ -145,13 +147,13 @@ func TestOperationsUIOldStoreAndCloseReopenCannotAdoptPendingRow(t *testing.T) {
 	for _, mode := range []string{"store", "panel"} {
 		t.Run(mode, func(t *testing.T) {
 			a, record, tt := operationsRecordFixture(t)
-			label := actionLabel(record.Kind, "") + " · " + actionStatus(record.Status, "")
+			label := operations.Kind(record.Kind, wordsIn("")) + " · " + operations.Status(record.Status, wordsIn(""))
 			bounds, ok := tt.Find(label)
 			if !ok {
 				t.Fatal("row missing")
 			}
 			var frame operationsFrame
-			_ = ui.NewTester(func(c *ui.Context) { frame = a.operationsProjection(c) }, 1100, 800)
+			_ = ui.NewTester(func(c *ui.Context) { frame = a.operationsPanel(c) }, 1100, 800)
 			tt.Press(bounds.X+bounds.W/2, bounds.Y+bounds.H/2)
 			if mode == "store" {
 				dir := t.TempDir()
@@ -174,11 +176,11 @@ func TestOperationsUIOldStoreAndCloseReopenCannotAdoptPendingRow(t *testing.T) {
 			roots := len(a.commands.order)
 			tt.Release(bounds.X+bounds.W/2, bounds.Y+bounds.H/2)
 			tt.Frame()
-			if len(a.commands.order) != roots || a.actionView.expanded != "" {
+			if len(a.commands.order) != roots || a.operations.State.Expanded() != "" {
 				t.Fatal("pending row adopted replacement", a.error)
 			}
-			v := frame.model.Values()
-			if err := a.consumeOperationsReport(frame, operationsui.Report{Reading: v.Reading, Actions: []operationsui.Action{{Kind: operationsview.Select, Source: "button", Scene: v.Scene, Token: v.Token, Target: record.ID, Enabled: true}}}); err == nil {
+			v := frame.Model.Values()
+			if err := a.consumeOperations(frame, operationsui.Report{Reading: v.Reading, Actions: []operationsui.Action{{Kind: operationsview.Select, Source: "button", Scene: v.Scene, Token: v.Token, Target: record.ID, Enabled: true}}}); err == nil {
 				t.Fatal("old report crossed replacement")
 			}
 		})
@@ -224,12 +226,12 @@ func TestOperationsUIFailedInspectionKeepsSourceAndMalformedTargetsFail(t *testi
 		t.Fatal(err)
 	}
 	r, _ := a.UICommandResult(a.commands.order[len(a.commands.order)-1])
-	if !strings.Contains(a.error, "原命令定义已不可用") || !a.actionView.open || a.commands.panel.open || r.CommandID == "commands.open" {
-		t.Fatal("failed original command closed source", r.Status, r.Error, r.CommandID, a.actionView.open, a.commands.panel.open, a.commands.panel.id, a.error)
+	if !strings.Contains(a.error, "原命令定义已不可用") || !a.operations.State.Open() || a.commands.panel.open || r.CommandID == "commands.open" {
+		t.Fatal("failed original command closed source", r.Status, r.Error, r.CommandID, a.operations.State.Open(), a.commands.panel.open, a.commands.panel.id, a.error)
 	}
 	for _, args := range []string{`{"operation":"missing"}`, `{"operation":"` + id + `","target":"ui.state"}`, `{"operation":"` + id + `","fields":[{"name":"target","value":"x"}]}`} {
 		r := a.ExecuteUICommand(a.pageCommandRequest("commands.open", args))
-		if r.Status != "rejected" || !a.actionView.open || a.commands.panel.open {
+		if r.Status != "rejected" || !a.operations.State.Open() || a.commands.panel.open {
 			t.Fatal("malformed inspection redirected original intent", r.Status, r.Error)
 		}
 	}
@@ -253,10 +255,10 @@ func TestOperationsUIHistorySaveFailureRemainsVisibleAndMemoryRetained(t *testin
 	if a.UIState().Operations.Failure == "" || !tt.HasText("操作历史暂无法保存，当前记录仅保留在内存") {
 		t.Fatal("history failure invisible")
 	}
-	if _, ok := a.retainedOperation(id); !ok {
+	if _, ok := a.operations.Retained(a.operationsHost(), id); !ok {
 		t.Fatal("save failure discarded memory record")
 	}
-	if err := tt.Click(actionLabel("favorite", "") + " · " + actionStatus("succeeded", "")); err != nil {
+	if err := tt.Click(operations.Kind("favorite", wordsIn("")) + " · " + operations.Status("succeeded", wordsIn(""))); err != nil {
 		t.Fatal(err)
 	}
 	if err := tt.Click("复制操作记录"); err != nil || !strings.Contains(tt.Clipboard(), "memory retained") {
@@ -270,7 +272,7 @@ func TestOperationsUITaskDiagnosticsUsesOriginalRunAndSameRootClose(t *testing.T
 	a.actions.Task(record.ID, "load-history", "older-run", 7)
 	auxiliaryRun(t, a, "operations.select", cmdexec.Args{Target: record.ID, Visible: cmdexec.Bool(true)})
 	tt.Frame()
-	label := fmt.Sprintf("#7 %s · %s", actionTaskLabel("load-history", ""), actionTaskResult("running", ""))
+	label := fmt.Sprintf("#7 %s · %s", operations.Task("load-history", wordsIn("")), operations.Outcome("running", wordsIn("")))
 	roots := len(a.commands.order)
 	if err := tt.Click(label); err != nil {
 		t.Fatal(err)
@@ -280,37 +282,11 @@ func TestOperationsUITaskDiagnosticsUsesOriginalRunAndSameRootClose(t *testing.T
 	}
 	execution := a.commands.executions[a.commands.order[len(a.commands.order)-1]]
 	r := wait(execution.Result.RequestID)
-	if aux := auxiliaryOf(execution); aux.validate != nil || aux.afterApply != nil {
-		t.Fatal("terminal diagnostics retained source capability")
-	}
-	if r.Status != "completed" || a.actionView.open || !a.logs.Console().FromOperations || a.logs.Console().Action != record.ID || a.logs.Console().Task != "older-run/7" || len(presentationFacts(r, "operations.diagnostics.opened")) != 1 {
+	if r.Status != "completed" || a.operations.State.Open() || !a.logs.Console().FromOperations || a.logs.Console().Action != record.ID || a.logs.Console().Task != "older-run/7" || len(presentationFacts(r, "operations.diagnostics.opened")) != 1 {
 		t.Fatal("task link changed original run or close ownership", r.Status, r.Error, a.error)
 	}
 }
 
-func TestOperationDiagnosticsPreparationCannotAdoptNewSource(t *testing.T) {
-	for _, mode := range []string{"store", "panel", "filter"} {
-		t.Run(mode, func(t *testing.T) {
-			a, record, _ := operationsRecordFixture(t)
-			fileSelectionQueue(a)
-			intent, err := a.resolveOperationControl("operations.diagnostics", cmdexec.Args{Target: record.ID})
-			if err != nil || intent.step == nil || intent.validate() != nil {
-				t.Fatal("invalid original diagnostics preparation", err)
-			}
-			switch mode {
-			case "store":
-				a.actions = operation.New()
-			case "panel":
-				a.actionView.session++
-			case "filter":
-				a.actionView.filter = "replacement"
-			}
-			if intent.validate() == nil {
-				t.Fatal("prepared read adopted replacement source")
-			}
-		})
-	}
-}
 func TestOperationsUIReadingAndFilterRestoreWithoutReplay(t *testing.T) {
 	a, _, _ := operationFixture(t)
 	for i := 0; i < 100; i++ {
@@ -343,7 +319,164 @@ func TestOperationsUIReadingAndFilterRestoreWithoutReplay(t *testing.T) {
 	b.restorePanels()
 	roots := len(b.commands.order)
 	_ = ui.NewTester(b.operationsView, 1100, 800)
-	if b.actionView.filter != "saved-" || len(b.commands.order) != roots || !reflect.DeepEqual(b.operationsReadingValue().Position, saved.Panels.ActionsList) {
-		t.Fatal("restore replayed or lost native list reading", b.operationsReadingValue(), saved.Panels.ActionsList, b.error)
+	if b.operations.State.Query() != "saved-" || len(b.commands.order) != roots || !reflect.DeepEqual(b.operations.Save(b.operationsHost()).ActionsList, saved.Panels.ActionsList) {
+		t.Fatal("restore replayed or lost native list reading", b.operations.Save(b.operationsHost()), saved.Panels.ActionsList, b.error)
+	}
+}
+
+func TestUndoNoticeComesFromTheRepositoryFirst(t *testing.T) {
+	a, s, _ := operationFixture(t)
+	if got := a.undoNotice(s); got != "" {
+		t.Error("nothing to undo", got)
+	}
+	add := undoCommand{kind: "favorite", bookmark: Bookmark{Kind: "branch", Target: "refs/heads/main", Label: "main"}}
+	s.undo.past = []undoCommand{add}
+	if got := a.undoNotice(s); got != "收藏已变化，无法恢复此操作" {
+		t.Error("undo", got)
+	}
+	s.undo.past, s.undo.future = nil, []undoCommand{{kind: "unknown"}}
+	if got := a.undoNotice(s); got != "逆向载荷无效或不支持" {
+		t.Error("redo", got)
+	}
+	s.undo.future = []undoCommand{add}
+	if got := a.undoNotice(s); got != "" {
+		t.Error("redo is possible", got)
+	}
+	s.undo.notice = "stopped"
+	if got := a.undoNotice(s); got != "stopped" {
+		t.Error("own notice", got)
+	}
+	installOperationsViewFixture(a)
+	if tt := ui.NewTester(a.operationsView, 1100, 800); !tt.HasText("stopped") {
+		t.Error("the window hides the notice", tt.Texts())
+	}
+}
+
+func TestInverseNamesItsOperationAndOwner(t *testing.T) {
+	a, s, _ := operationFixture(t)
+	add := undoCommand{kind: "favorite", bookmark: Bookmark{Kind: "branch", Target: "refs/heads/main", Label: "main"}}
+	remove := add
+	remove.wasStarred = true
+	for _, tc := range []struct {
+		cmd  undoCommand
+		want string
+	}{{add, "撤销 · 添加收藏 · main"}, {remove, "撤销 · 取消收藏 · main"}, {undoCommand{kind: "close-page"}, "撤销 · " + operations.Kind("close-page", wordsIn(""))}} {
+		s.undo.past = []undoCommand{tc.cmd}
+		v := a.operationsInverse(s, false, wordsIn(""))
+		if v.Label != tc.want || v.Token == "" || v.Token != a.undoState(s).Token {
+			t.Error(v, tc.want)
+		}
+	}
+	s.undo.past = nil
+	v := a.operationsInverse(s, true, wordsIn(""))
+	if v.Label != "重做" || v.Enabled || v.Reason != "没有可撤销的操作" {
+		t.Error("nothing to redo", v)
+	}
+	s.commandEpoch++
+	if next := a.operationsInverse(s, true, wordsIn("")); next.Identity == v.Identity {
+		t.Error("another epoch has the same identity")
+	}
+	if none := a.operationsInverse(nil, false, wordsIn("")); none.Enabled || none.Token != "" {
+		t.Error("without a repository", none)
+	}
+}
+
+func inverseReport(frame operationsFrame, token string) operationsui.Report {
+	v := frame.Model.Values()
+	return operationsui.Report{Reading: v.Reading, Actions: []operationsui.Action{{Kind: operationsview.Undo, Source: "button", Scene: v.Scene, Token: v.Token, Inverse: token, Enabled: true}}}
+}
+
+func TestInverseNeedsItsRepositoryEpochAndState(t *testing.T) {
+	a, _, _ := operationsRecordFixture(t)
+	draw := func() (frame operationsFrame) {
+		_ = ui.NewTester(func(c *ui.Context) { frame = a.operationsPanel(c) }, 1100, 800)
+		return
+	}
+	frame := draw()
+	token := frame.Model.Values().Undo.Token
+	s := a.current()
+	refused := func(name string, f operationsFrame, token string) {
+		t.Helper()
+		if err := a.consumeOperations(f, inverseReport(f, token)); err == nil || err.Error() != "原逆向仓库已变化" {
+			t.Error(name, err)
+		}
+	}
+	none := frame
+	none.owner = nil
+	refused("no repository", none, token)
+	refused("another state", frame, "older")
+	s.commandEpoch++
+	refused("another epoch", frame, token)
+	s.commandEpoch--
+	copy := *s
+	a.sessions.Replace(a.sessions.Index(), &copy)
+	refused("another repository", frame, token)
+	a.sessions.Replace(a.sessions.Index(), s)
+	if err := a.consumeOperations(frame, inverseReport(frame, token)); err != nil || len(s.undo.past) != 0 {
+		t.Error("refused", err)
+	}
+}
+
+// Only a filter lets the controls behind it in the same frame go on.
+func TestControlsOfOneFrameGoOnAfterAFilter(t *testing.T) {
+	a, record, _ := operationsRecordFixture(t)
+	draw := func() (frame operationsFrame, v operationsview.Values) {
+		_ = ui.NewTester(func(c *ui.Context) { frame = a.operationsPanel(c) }, 1100, 800)
+		return frame, frame.Model.Values()
+	}
+	frame, v := draw()
+	query := operationsui.Action{Kind: operationsview.Filter, Name: "query", Source: "internal", Scene: v.Scene, Token: v.Token, Value: "main", Enabled: true}
+	open := operationsui.Action{Kind: operationsview.Select, Source: "button", Scene: v.Scene, Token: v.Token, Target: record.ID, Enabled: true}
+	if err := a.consumeOperations(frame, operationsui.Report{Reading: v.Reading, Actions: []operationsui.Action{query, open}}); err != nil {
+		t.Fatal(err)
+	}
+	if a.operations.State.Query() != "main" || a.operations.State.Expanded() != record.ID {
+		t.Error("the second control was dropped", a.operations.State)
+	}
+	frame, v = draw()
+	open.Token, open.Enabled, query.Token, query.Value = v.Token, false, v.Token, ""
+	if err := a.consumeOperations(frame, operationsui.Report{Reading: v.Reading, Actions: []operationsui.Action{open, query}}); err != nil {
+		t.Fatal(err)
+	}
+	if a.operations.State.Query() != "main" || a.operations.State.Expanded() != "" {
+		t.Error("a control went on after a record was closed", a.operations.State)
+	}
+}
+
+func TestDiagnosticsNeedAWindowOrItsPoster(t *testing.T) {
+	a, _, _ := operationFixture(t)
+	if a.operationsHost().Windowed() {
+		t.Error("no window")
+	}
+	a.uiPost = func(func()) {}
+	if !a.operationsHost().Windowed() {
+		t.Error("a poster is enough")
+	}
+}
+
+// The position on screen may be ahead of the one that the last frame reported.
+func TestWindowSavesThePositionOnScreen(t *testing.T) {
+	a, _, _ := operationFixture(t)
+	for i := range 100 {
+		seedOperation(a, "favorite", fmt.Sprint("saved-", i), "/repo")
+	}
+	installOperationsViewFixture(a)
+	drawn := true
+	tt := ui.NewTester(func(c *ui.Context) {
+		if drawn {
+			a.operationsView(c)
+			return
+		}
+		a.operationsUI.Render(c, a.operationsPanel(c).Model)
+	}, 1100, 800)
+	list, ok := tt.Find("用户操作列表")
+	if !ok {
+		t.Fatal("no list")
+	}
+	drawn = false
+	tt.Scroll(list.X+list.W/2, list.Y+list.H/2, 0, 240)
+	tt.Frame()
+	if at := a.operations.Save(a.operationsHost()).ActionsList; at.Row == 0 && at.Offset == 0 {
+		t.Error("the position on screen is not saved", at)
 	}
 }

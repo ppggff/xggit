@@ -13,6 +13,7 @@ import (
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/diagnostic"
+	"xggit/internal/feature/operations"
 	"xggit/internal/operation"
 )
 
@@ -149,7 +150,7 @@ func TestCommandRecordNoEffectAndSaveFailureDoNotInventApplication(t *testing.T)
 	if failed.Status != "failed" || record.Status != "failed" || record.AfterApplied || len(failed.Receipts) != 0 || len(a.prefs.Stars[s.repo.Identity()]) != 0 || len(record.Before) > operation.MaxStateBytes || strings.Contains(string(record.Before), "private full body") {
 		t.Fatal("save failure invented application", failed.Status, record.Status, record.AfterApplied)
 	}
-	var state operationState
+	var state operations.Snapshot[savedPage]
 	if err := json.Unmarshal(record.Before, &state); err != nil || state.Complete {
 		t.Fatal("unbounded snapshot claimed complete", err)
 	}
@@ -255,7 +256,7 @@ func TestCommandRecordBackgroundOpenSnapshotsActualRepository(t *testing.T) {
 	r, _ = a.UICommandResult(r.RequestID)
 	r = waitReadLifecycle(t, a, q, r)
 	record := retainedCommandRecord(t, a, r.ActionID)
-	var state operationState
+	var state operations.Snapshot[savedPage]
 	if err := json.Unmarshal(record.After, &state); err != nil {
 		t.Fatal(err)
 	}

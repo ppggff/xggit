@@ -97,7 +97,7 @@ func (a *App) consumeSettingsReport(frame settingsFrame, report settingsui.Repor
 			}
 			current := false
 			for _, ref := range a.commandJobRefs() {
-				if ref.name == "git-configuration" && a.activityJobIdentity(ref) == frame.gitIdentity {
+				if ref.name == "git-configuration" && a.jobIdentity(ref) == frame.gitIdentity {
 					current = true
 					break
 				}

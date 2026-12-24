@@ -187,7 +187,6 @@ func TestReviewNeedsClassificationAndReason(t *testing.T) {
 func TestKnownBypassesCannotBeBlessedByUpdatingHashes(t *testing.T) {
 	for _, source := range []string{
 		`func (a *App) view(c *u.Context){a.prefs.Sidebar=42}`,
-		`func (a *App) activityPanel(c *u.Context){a.activity.open=false}`,
 		`func (a *App) searchRecordsButton(c *u.Context){u.Popover(c,button,&panel.open,build)}`,
 		`func readingFindPanel(c *u.Context){f.Next()}`,
 		`func (a *App) mermaidViewWithCopier(c *u.Context){u.Segmented(c,&state.mode,"Graph","Source")}`,

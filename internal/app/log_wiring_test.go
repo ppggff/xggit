@@ -9,12 +9,14 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/egoist/mygo"
 	"xggit/internal/cmdexec"
 	"xggit/internal/diagnostic"
 	"xggit/internal/feature"
 	"xggit/internal/feature/logs"
+	"xggit/internal/feature/operations"
 	"xggit/internal/operation"
+
+	"github.com/egoist/mygo"
 )
 
 // The repository of a record is no open repository.
@@ -49,21 +51,21 @@ func TestLogRecordsOfAnOperationBelongToTheStoreTheyAreReadFrom(t *testing.T) {
 	store := diagnostic.Default
 	policy := store.Config()
 	defer store.Configure(policy)
-	a.actionView.open, a.activity.open = true, true
-	r := a.ExecuteUICommand(a.pageCommandRequest("operations.diagnostics", string(cmdexec.EncodeArgs(cmdexec.Args{Target: id, Task: operationTaskKey(operation.Task{Run: "older-run", ID: 7}), ProjectionToken: a.operationProjectionToken()}))))
+	showActivity(a, true)
+	showHistory(a, true)
+	r := a.ExecuteUICommand(a.pageCommandRequest("operations.diagnostics", string(cmdexec.EncodeArgs(cmdexec.Args{Target: id, Task: operations.TaskKey(operation.Task{Run: "older-run", ID: 7}), ProjectionToken: a.operations.Token(a.operationsHost())}))))
 	if r.Status != "accepted" {
 		t.Fatal(r.Status, r.Error)
 	}
 	e := a.commands.executions[r.RequestID]
-	if a.activity.open {
+	if a.activity.State.Open() {
 		t.Fatal("the activity panel stays over the console")
 	}
 	if !e.ApplicationControl {
 		t.Fatal("the command belongs to a page")
 	}
-	released, step := 0, auxiliaryOf(e).step
-	release := step.Release
-	step.Release = func() { released++; release() }
+	released, release := 0, e.Kernel.OnTerminal
+	e.Kernel.OnTerminal = func() { released++; release() }
 	version := logState(a).Snapshot.Version
 	late := awaitDiagnosticOwner(t, q)
 	next := policy
@@ -73,8 +75,8 @@ func TestLogRecordsOfAnOperationBelongToTheStoreTheyAreReadFrom(t *testing.T) {
 	if r := executionResult(e); r.Status == "completed" || logState(a).Snapshot.Version != version || len(presentationFacts(r, "log.snapshot.loaded")) != 0 {
 		t.Fatal("installed records read under another policy", r.Status)
 	}
-	if e.Kernel.Running() || released != 1 || auxiliaryOf(e).step != nil {
-		t.Fatal("the finished command holds on to its reading", released)
+	if e.Kernel.Running() || released != 1 {
+		t.Fatal("the finished command does not release its reading", released)
 	}
 }
 

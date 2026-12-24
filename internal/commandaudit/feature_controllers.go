@@ -22,7 +22,7 @@ type controllerRule struct {
 
 var controllerRules = map[string]controllerRule{
 	updatesFeature + ".Engine": {
-		free: []string{"Manager", "Task", "RevealTask", "InstallRunning", "Token", "TaskToken", "AvailableVersion", "Offers", "LatestCheck", "Confirming", "Panel", "Summary", "Unavailable"},
+		free: []string{"Manager", "Task", "RevealTask", "InstallRunning", "Token", "TaskToken", "AvailableVersion", "Offers", "LatestCheck", "Line", "Confirming", "Panel", "Summary", "Unavailable"},
 		steps: map[string][]string{
 			"Start":         {"app/updates_pages.go:*App.initUpdates"},
 			"Load":          {"app/updates_pages.go:*App.initUpdates"},
@@ -138,6 +138,50 @@ var controllerRules = map[string]controllerRule{
 		},
 		host: true,
 	},
+	operationsFeature + ".Engine": {
+		free: []string{"Summary", "Choices", "Token", "Listed", "Retained", "Names", "Save"},
+		steps: map[string][]string{
+			"Mount":   {"app/operations_host.go:*App.operationsView"},
+			"Panel":   {"app/operations_host.go:*App.operationsPanel"},
+			"Drawn":   {"app/operations_host.go:*App.operationsView"},
+			"Check":   {"app/operations_host.go:*App.consumeOperations"},
+			"Install": {"app/operations_host.go:*App.consumeOperations"},
+			"Resolve": {"app/operations_host.go:*App.consumeOperations"},
+			"Next":    {"app/operations_host.go:*App.consumeOperations"},
+			"Undone":  {"app/operations_host.go:*App.consumeOperations"},
+			"Refresh": {"app/panel_open_commands.go:*App.applyPanelOpen"},
+			"Restore": {"app/workspace_state.go:*App.restorePanels"},
+		},
+		keeper: "app/operations_pages.go:operationsHost.History",
+	},
+	operationsFeature + ".State": {
+		free:  []string{"Open", "Session", "Query", "Expanded", "Result", "Scope"},
+		steps: map[string][]string{"WithOpen": {"app/auxiliary_commands.go:*App.resolveAuxiliary", "app/panel_open_commands.go:*App.applyPanelOpen"}},
+		host:  true,
+	},
+	// The records follow what commands do. Only the command that clears the
+	// history takes them away.
+	"xggit/internal/operation.Store": {
+		free:  []string{"Snapshot", "Revision", "Metadata", "Status", "Enabled", "ReceiptSnapshot", "Begin", "Command", "LinkCommand", "Repository", "Capture", "AppendReceipt", "ObservePublication", "Task", "TaskResult", "Finish", "SetEnabled", "Close"},
+		steps: map[string][]string{"Clear": {"feature/operations/commands.go:*clearing.Apply"}},
+	},
+	activityFeature + ".Engine": {
+		free: []string{"Summary"},
+		steps: map[string][]string{
+			"Mount":   {"app/activity_host.go:*App.mountActivity"},
+			"Panel":   {"app/activity_host.go:*App.activityFrame"},
+			"Resolve": {"app/activity_host.go:*App.consumeActivity"},
+		},
+		keeper: "app/activity_pages.go:activityHost.Activity",
+	},
+	activityFeature + ".State": {
+		free: []string{"Open", "Session", "PanelSummary", "Save"},
+		steps: map[string][]string{
+			"WithOpen": {"app/auxiliary_commands.go:*App.resolveAuxiliary", "app/panel_open_commands.go:*App.applyPanelOpen"},
+			"Restored": {"app/workspace_state.go:*App.restorePanels"},
+		},
+		host: true,
+	},
 	// Cleaning and exporting take a cut of the store. The commands that asked
 	// for it keep it to themselves.
 	"xggit/internal/diagnostic.Store": {
@@ -175,7 +219,7 @@ var controllerRules = map[string]controllerRule{
 // openings are the commands of a feature that the application begins as part
 // of its own.
 var openings = map[string][]string{
-	logsFeature + ".OpenLinked":   {"app/operation_commands.go:*App.resolveOperationControl"},
+	logsFeature + ".OpenLinked":   {"app/operations_pages.go:operationsHost.Diagnostics"},
 	logsFeature + ".CloseConsole": {"app/auxiliary_commands.go:*App.resolveAuxiliary"},
 
 	connectionsFeature + ".ApplySettings": {"app/settings_apply.go:*App.resolveSettingsApply"},

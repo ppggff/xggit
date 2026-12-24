@@ -98,6 +98,16 @@ func bindFeature[H feature.Host](f feature.Feature[H], host func(availabilityCon
 	}
 	for _, c := range f.Commands {
 		d := c.Definition()
+		if c.Query() {
+			out.commands = append(out.commands, featureCommand{Definition: d, route: commandRoute{arguments: c.Arguments(), accepts: commandIDs(d.ID), results: []feature.ResultID{d.Result}, query: func(a *App, _ UIStateSnapshot, args cmdexec.Args) (any, *cmdkernel.Error) {
+				target, err := a.commandTarget(d.Needs != feature.NeedsNothing, args)
+				if err != nil {
+					return nil, &cmdkernel.Error{Code: "invalid_target", Message: err.Error()}
+				}
+				return c.Answer(host(target), args.DomainRaw)
+			}}})
+			continue
+		}
 		out.commands = append(out.commands, featureCommand{Definition: d, route: commandRoute{arguments: c.Arguments(), accepts: commandIDs(d.ID), results: []feature.ResultID{d.Result}, prepare: func(a *App, req UICommandRequest, args cmdexec.Args) (*preparedCommand, error) {
 			if a.closing {
 				return nil, fmt.Errorf("应用正在关闭")

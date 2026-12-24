@@ -141,14 +141,14 @@ func TestActivityPanelObservesPartialUndoWithoutCancelingIt(t *testing.T) {
 	}
 	for _, j := range a.activityJobs() {
 		if j.Cancel != nil && j.Name == "history" {
-			a.cancelTaskFromUI(j.Cancel)
+			a.cancelTaskFromUI(offered(j.Cancel))
 		}
 	}
 	for len(q) > 0 {
 		(<-q)()
 	}
 	current, _ := a.UICommandResult(run.RequestID)
-	if current.Status != "partial" || s.undo.busy || p.primaryJob.Busy || !a.activity.open {
+	if current.Status != "partial" || s.undo.busy || p.primaryJob.Busy || !a.activity.State.Open() {
 		t.Fatal("explicit activity stop failed", current)
 	}
 }

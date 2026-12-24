@@ -6,10 +6,11 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/egoist/mygo/ui"
 	"xggit/internal/buildinfo"
 	"xggit/internal/cmdexec"
 	"xggit/internal/workspacenav"
+
+	"github.com/egoist/mygo/ui"
 )
 
 func TestActivityWidthFollowsSidebarAndToggleStaysAtDivider(t *testing.T) {
@@ -27,7 +28,7 @@ func TestActivityWidthFollowsSidebarAndToggleStaysAtDivider(t *testing.T) {
 		if math.Abs(float64(strip.X+strip.W+5-toggle.X)) > .5 {
 			t.Fatal("unused gap before toggle", sidebar, strip, toggle)
 		}
-		if a.activity.view.Metrics().NameVisible != (sidebar >= 155) {
+		if a.activityUI.Metrics().NameVisible != (sidebar >= 155) {
 			t.Fatal("name priority", sidebar)
 		}
 		if sidebar >= 420 && strip.W <= 200 {
@@ -38,7 +39,7 @@ func TestActivityWidthFollowsSidebarAndToggleStaysAtDivider(t *testing.T) {
 
 func TestActivityEmptyRowsAlignAndNoRedundantHeading(t *testing.T) {
 	a, _, _ := operationFixture(t)
-	a.activity.open = true
+	showActivity(a, true)
 	tt := ui.NewTester(func(c *ui.Context) { a.titleBarView(c, 900) }, 900, 400)
 	settleKeyboard(tt)
 	idle, ok := tt.Find("后台空闲")
@@ -78,7 +79,7 @@ func TestActivityOrdinaryBrowsingPersistsWithoutRefreshOrRestoreReplay(t *testin
 	b.load()
 	b.sessions = workspacenav.Of(s)
 	loaded, _ := json.Marshal(b.prefs.NavigatorRecent)
-	if string(saved) != string(loaded) || len(b.activityUIState().Recent) < 2 || len(b.commands.order) != 0 {
+	if string(saved) != string(loaded) || len(b.activity.Summary(b.activityHost()).Recent) < 2 || len(b.commands.order) != 0 {
 		t.Fatal("recent did not survive settings reload or replayed commands")
 	}
 }

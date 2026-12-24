@@ -339,7 +339,6 @@ func (a *App) commandExecutionContext() (string, commandObservation) {
 	state.Error = ""
 	state.CommandOutput = UICommandOutputState{}
 	state.Readers = slices.DeleteFunc(slices.Clone(state.Readers), func(reader UIReaderState) bool { return reader.Scope == "command-output" })
-	operations := state.Operations
-	state.Operations = UIOperationsState{Open: operations.Open, Query: operations.Query, Scope: operations.Scope, Result: operations.Result, Expanded: a.actionView.expanded, Recording: operations.Recording}
+	state.Operations = a.operations.Choices(state.Operations)
 	return cmdkernel.Key(observed), commandObservation{builtins: observed.Builtins, users: state.Commands}
 }

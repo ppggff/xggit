@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"github.com/egoist/mygo/ui"
 	"image/png"
 	"os"
 	"os/exec"
@@ -16,6 +15,8 @@ import (
 	"xggit/internal/automation"
 	"xggit/internal/cmdexec"
 	"xggit/internal/gitread"
+
+	"github.com/egoist/mygo/ui"
 )
 
 func TestHistoryExpressionCommands(t *testing.T) {
@@ -253,7 +254,7 @@ func TestHistoryBackgroundFloatAndStaleActions(t *testing.T) {
 	var resume *UICommandRequest
 	for _, entry := range a.activityJobs() {
 		if entry.Name == "history-enrich" {
-			resume = entry.Cancel
+			resume = offered(entry.Cancel)
 		}
 	}
 	if resume == nil || wait(a.ExecuteUICommand(*resume)).Status != "completed" || s.enrichmentPaused || b.done != 100 || b.hidden {

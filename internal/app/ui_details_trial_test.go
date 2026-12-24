@@ -3,9 +3,11 @@ package app
 import (
 	"testing"
 
-	"github.com/egoist/mygo/ui"
 	"xggit/internal/cmdexec"
 	"xggit/internal/collaboration"
+	"xggit/internal/feature/operations"
+
+	"github.com/egoist/mygo/ui"
 )
 
 func TestUIDetailsTodoEmptySelectionClearsFilterWithoutReselect(t *testing.T) {
@@ -94,7 +96,7 @@ func TestUIDetailsComparisonDirectionTracksSwap(t *testing.T) {
 
 func TestUIDetailsOperationInspectionStaysBelowTarget(t *testing.T) {
 	_, record, tt := operationsRecordFixture(t)
-	label := actionLabel(record.Kind, "") + " · " + actionStatus(record.Status, "")
+	label := operations.Kind(record.Kind, wordsIn("")) + " · " + operations.Status(record.Status, wordsIn(""))
 	settleKeyboard(tt)
 	before, ok := tt.Find(label)
 	if !ok {

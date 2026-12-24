@@ -75,8 +75,8 @@ func (a *App) typedTaskGuard(e *cmdexec.Execution, j *cmdexec.Slot, generation u
 		return a.undoReplayTaskGuard(undoOf(e), j, generation)
 	}
 	if auxiliaryOf(e) != nil {
-		if step := auxiliaryOf(e).step; step != nil && step.guard != nil {
-			return step.guard(generation)
+		if step := auxiliaryOf(e).step; step != nil {
+			return step.TaskGuard(generation)
 		}
 		return cmdkernel.Guard{Requests: []cmdkernel.RequestFence{{Lane: "auxiliary-job", Generation: generation}}}
 	}

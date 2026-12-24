@@ -52,17 +52,9 @@ func (a *App) connectionIcons(c *ui.Context) []connectionview.Icon {
 // connectionJob shows a task with the request that cancels it.
 func (a *App) connectionJob(c *ui.Context, f *connectionFrame, name string, j *cmdexec.Slot) connectionview.Job {
 	value := connectionview.Job{Busy: j.Busy, Error: jobErrorFor(c, j), ErrorDetail: j.Err}
-	for _, task := range a.activityJobs() {
-		if task.Name != name {
-			continue
-		}
-		value.Identity, value.Cancel = task.Identity, task.Cancel != nil
-		if task.Cancel != nil {
-			request := *task.Cancel
-			request.Arguments = slices.Clone(request.Arguments)
-			f.jobs[value.Identity] = request
-		}
-		break
+	identity, cancel := a.namedTask(name)
+	if value.Identity = identity; cancel != nil {
+		value.Cancel, f.jobs[identity] = true, *cancel
 	}
 	return value
 }
@@ -195,11 +187,9 @@ func (a *App) cancelConnectionJob(f connectionFrame, identity string) error {
 	if !ok {
 		return fmt.Errorf("原任务已失效")
 	}
-	for _, task := range a.activityJobs() {
-		if task.Identity == identity && task.Cancel != nil {
-			a.cancelTaskFromUI(&request)
-			return nil
-		}
+	if !a.taskRuns(identity) {
+		return fmt.Errorf("任务已变化")
 	}
-	return fmt.Errorf("任务已变化")
+	a.cancelTaskFromUI(&request)
+	return nil
 }

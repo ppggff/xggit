@@ -12,6 +12,7 @@ import (
 	"sync"
 	"time"
 	"xggit/assets"
+	"xggit/internal/activityui"
 	"xggit/internal/avatar"
 	"xggit/internal/blamestate"
 	"xggit/internal/blameui"
@@ -27,12 +28,14 @@ import (
 	"xggit/internal/diagnostic"
 	"xggit/internal/durablefile"
 	"xggit/internal/feature/about"
+	"xggit/internal/feature/activity"
 	"xggit/internal/feature/avatars"
 	"xggit/internal/feature/browse"
 	"xggit/internal/feature/connections"
 	"xggit/internal/feature/external"
 	"xggit/internal/feature/keyboard"
 	"xggit/internal/feature/logs"
+	"xggit/internal/feature/operations"
 	"xggit/internal/feature/restart"
 	"xggit/internal/feature/sidebar"
 	"xggit/internal/feature/tag"
@@ -175,7 +178,8 @@ type App struct {
 	connectionUI                                     *connectionui.Runtime
 	browseUI                                         *connectionui.Runtime
 	automation                                       automationRuntime
-	activity                                         activityRuntime
+	activity                                         activity.Engine
+	activityUI                                       *activityui.Runtime
 	shellUI                                          *shellui.Runtime
 	keyboardUI                                       *keyboardui.Runtime
 	versionFiles                                     versionFileState
@@ -213,7 +217,7 @@ type App struct {
 	numberDrafts                                     map[string]*viewstate.NumberInput
 	resume                                           *workspaceRuntime
 	actions                                          *operation.Store
-	actionView                                       operationView
+	operations                                       operations.Engine
 	logs                                             logs.Engine
 	clipboard                                        clipboard
 	openQueue                                        []string

@@ -362,6 +362,51 @@ func (a *App) cancelKeyboardTransfer() { a.keyboard.GivenUp() }
 	}
 }
 
+func TestHistoryAndActivityAreDrivenByTheirWindows(t *testing.T) {
+	refused := []string{
+		`a.operations.Mount()`,
+		`a.operations.Panel()`,
+		`a.operations.Drawn()`,
+		`a.operations.Check()`,
+		`a.operations.Install()`,
+		`a.operations.Resolve()`,
+		`a.operations.Next()`,
+		`a.operations.Undone()`,
+		`a.operations.Refresh()`,
+		`a.operations.Restore()`,
+		`a.operations.Unlisted()`,
+		`p := &a.operations; p.Summary()`,
+		`a.operations.State = operations.Fresh()`,
+		`a.operations = b.operations`,
+		`a.history.WithOpen()`,
+		`a.records.Clear()`,
+		`c := a; c.records.Clear()`,
+		`f := a.records.Clear; f()`,
+		`a.activity.Mount()`,
+		`a.activity.Panel()`,
+		`a.activity.Resolve()`,
+		`a.activity.Unlisted()`,
+		`a.activity.State = activity.Fresh()`,
+		`a.places.WithOpen()`,
+		`a.places.Restored()`,
+		`open := logs.OpenLinked; open()`,
+	}
+	allowed := []string{
+		`a.operations.Summary(); a.operations.Choices(); a.operations.Token(); a.operations.Listed(); a.operations.Retained(); a.operations.Names(); a.operations.Save()`,
+		`a.operations.State = a.operations.State.With()`,
+		`a.history.Open(); a.history.Session(); a.history.Query(); a.history.Expanded(); a.history.Result(); a.history.Scope()`,
+		`a.records.Snapshot(); a.records.Begin(); a.records.Finish()`,
+		`a.activity.Summary()`,
+		`a.activity.State = a.activity.State.With()`,
+		`a.places.Open(); a.places.Session(); a.places.PanelSummary(); a.places.Save()`,
+	}
+	judgeControllers(t, "internal/app/operations_pages.go", `package app
+import ("xggit/internal/feature/activity"; "xggit/internal/feature/logs"; "xggit/internal/feature/operations"; "xggit/internal/operation")
+type App struct { operations operations.Engine; history operations.State; activity activity.Engine; places activity.State; records *operation.Store }
+var _ = logs.OpenLinked
+`, refused, allowed)
+}
+
 func TestSettingsOfAFeatureAreWrittenBeforeTheyAreInstalled(t *testing.T) {
 	for body, refused := range map[string]bool{
 		`next := s.a.prefs; if err := s.a.persistPrefs(next); err != nil { return nil, err }; return func() { s.a.prefs = next }, nil`:                                false,

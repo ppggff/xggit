@@ -5,8 +5,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/egoist/mygo/ui"
+	"xggit/internal/feature/operations"
 	"xggit/internal/gitread"
+
+	"github.com/egoist/mygo/ui"
 )
 
 func TestCombinedConditionsAreShownAsText(t *testing.T) {
@@ -35,15 +37,15 @@ func TestCombinedConditionsAreShownAsText(t *testing.T) {
 	}
 	p.draft = draft
 
-	state, _ := json.Marshal(operationState{Page: &savedPage{Title: page.title, Kind: page.kind, Query: q}})
-	if got := operationSummary(state, "en"); !strings.Contains(got, "\nCombined: "+q.SearchLabel()) || strings.Contains(got, "{") {
+	state, _ := json.Marshal(operations.Snapshot[savedPage]{Page: &savedPage{Title: page.title, Kind: page.kind, Query: q}})
+	if got := operations.Describe(state, wordsIn("en")); !strings.Contains(got, "\nCombined: "+q.SearchLabel()) || strings.Contains(got, "{") {
 		t.Error("operation summary", got)
 	} else if strings.Contains(got, "组合") {
 		t.Error("untranslated title", got)
 	}
 	q.Text = q.Text[:len(q.Text)-1]
-	state, _ = json.Marshal(operationState{Page: &savedPage{Title: "x", Kind: page.kind, Query: q}})
-	if got := operationSummary(state, "en"); !strings.Contains(got, "\nCombined: …") {
+	state, _ = json.Marshal(operations.Snapshot[savedPage]{Page: &savedPage{Title: "x", Kind: page.kind, Query: q}})
+	if got := operations.Describe(state, wordsIn("en")); !strings.Contains(got, "\nCombined: …") {
 		t.Error("summary of a condition cut short", got)
 	}
 	if got := recentTargetDetail(visit); got != "…" {

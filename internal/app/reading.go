@@ -247,7 +247,7 @@ func historyConditions(s *session, p *page, locale ...string) []historyCondition
 		}
 	}
 	if p.query.Text != "" {
-		label := t(searchKindLabel(p.query.Kind)) + t("：") + p.query.SearchLabel()
+		label := t(gitread.SearchKindLabel(p.query.Kind)) + t("：") + p.query.SearchLabel()
 		if p.query.Regexp {
 			label = t("正则 · ") + label
 		}
@@ -264,7 +264,7 @@ func historyConditions(s *session, p *page, locale ...string) []historyCondition
 	}
 	for _, filter := range p.query.Filters {
 		data, _ := json.Marshal(filter)
-		out = append(out, historyCondition{"filter:" + string(data), historyFilterLabel(filter, locale...)})
+		out = append(out, historyCondition{"filter:" + string(data), filter.Label(t)})
 	}
 	return out
 }

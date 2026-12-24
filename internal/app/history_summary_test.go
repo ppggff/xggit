@@ -8,9 +8,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/egoist/mygo/ui"
 	"xggit/internal/cmdexec"
 	"xggit/internal/gitread"
+
+	"github.com/egoist/mygo/ui"
 )
 
 // A replacement can change parents, or just the body, without changing the
@@ -143,7 +144,7 @@ func TestRemoteSummaryMetadataProgressCancelsOnlyOriginalRead(t *testing.T) {
 	if a.messageOpen || !p.metadataJob.Busy || p.commit.OID != selected {
 		t.Fatal("canceled read changed the page")
 	}
-	if stale := a.ExecuteUICommand(*progress.Cancel); stale.Status != "rejected" || !p.metadataJob.Busy {
+	if stale := a.ExecuteUICommand(*offered(progress.Cancel)); stale.Status != "rejected" || !p.metadataJob.Busy {
 		t.Fatal("stale button canceled replacement")
 	}
 	receiveProfileCallback(t, queue)()

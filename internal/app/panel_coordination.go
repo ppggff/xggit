@@ -30,7 +30,7 @@ type panelCoordination struct {
 func panelsOf(e *cmdexec.Execution) *panelCoordination { return cmdexec.ValueOf[panelCoordination](e) }
 
 func (a *App) preparePanelCoordination(e *cmdexec.Execution) {
-	v := &panelCoordination{navigator: e.DismissSource && a.palette, navigatorRevision: a.navigator.revision, navigatorQuery: a.navigator.query, navigatorCategory: a.navigator.category, activity: a.activity.open, activityRevision: a.activity.panelRevision, settings: a.settings, settingsSession: a.settingsSession}
+	v := &panelCoordination{navigator: e.DismissSource && a.palette, navigatorRevision: a.navigator.revision, navigatorQuery: a.navigator.query, navigatorCategory: a.navigator.category, activity: a.activity.State.Open(), activityRevision: a.activity.State.Session(), settings: a.settings, settingsSession: a.settingsSession}
 	if e.Result.CommandID == "search.replay" && lifecycleOf(e) != nil && lifecycleOf(e).origin != nil && lifecycleOf(e).origin.searchRecords.open {
 		v.sourceOwner, v.source = lifecycleOf(e).owner, lifecycleOf(e).origin
 		v.sourceGuard = a.historyOwnerGuard(v.sourceOwner, v.source)
@@ -110,7 +110,7 @@ func (a *App) coordinateCommittedPanels(e *cmdexec.Execution) {
 			}
 			if v.activity && closeActivity {
 				v.activity = false
-				if a.activity.open && a.activity.panelRevision == v.activityRevision {
+				if a.activity.State.Open() && a.activity.State.Session() == v.activityRevision {
 					a.coordinatePanelClose(e, "activity")
 				}
 			}

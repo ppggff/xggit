@@ -1,8 +1,9 @@
 package app
 
 import (
-	"github.com/egoist/mygo/ui"
 	"testing"
+
+	"github.com/egoist/mygo/ui"
 
 	"xggit/internal/cmdexec"
 	"xggit/internal/feature"
@@ -12,7 +13,7 @@ import (
 func TestActivityNativePendingCancelCannotCrossTaskReplacement(t *testing.T) {
 	a, s, p := operationFixture(t)
 	p.fileJob = cmdexec.Slot{Busy: true, Seq: 4}
-	a.activity.open = true
+	showActivity(a, true)
 	_ = s
 	replace := false
 	tt := ui.NewTester(func(c *ui.Context) {
@@ -37,7 +38,7 @@ func TestActivityNativePendingCancelCannotCrossTaskReplacement(t *testing.T) {
 func TestActivityNativePendingCancelCannotCrossSameSavedIDPageRebuild(t *testing.T) {
 	a, s, old := operationFixture(t)
 	old.fileJob = cmdexec.Slot{Busy: true, Seq: 4}
-	a.activity.open = true
+	showActivity(a, true)
 	replacement := newPage(s.repo, "replacement", "history")
 	replacement.id = old.id
 	replacement.fileJob = cmdexec.Slot{Busy: true, Seq: 4}
@@ -66,7 +67,7 @@ func TestActivityRecentUIUsesOneRootAndItsActualAuxiliaryClose(t *testing.T) {
 	a, p, wait := readingFixture(t)
 	readRun(t, a, wait, "file.blame", cmdexec.Args{Revision: p.commit.OID, Path: "README.md"})
 	readRun(t, a, wait, "page.activate", cmdexec.Args{Page: p.id})
-	a.activity.open = true
+	showActivity(a, true)
 	var recent activityRecent
 	for _, row := range a.activityRecents() {
 		if row.PageKind == "blame" && row.Disabled == "" {
@@ -88,8 +89,8 @@ func TestActivityRecentUIUsesOneRootAndItsActualAuxiliaryClose(t *testing.T) {
 	id := a.commands.order[len(a.commands.order)-1]
 	pending, _ := a.UICommandResult(id)
 	result := wait(pending)
-	if result.Status != "completed" || a.current().current().kind != "blame" || a.current().current().currentPath != "README.md" || a.activity.open {
-		t.Fatal("recent UI lost target or success dismissal", result.Status, result.Error, a.activity.open)
+	if result.Status != "completed" || a.current().current().kind != "blame" || a.current().current().currentPath != "README.md" || a.activity.State.Open() {
+		t.Fatal("recent UI lost target or success dismissal", result.Status, result.Error, a.activity.State.Open())
 	}
 	found := false
 	for _, receipt := range result.Receipts {

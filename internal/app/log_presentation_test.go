@@ -14,6 +14,7 @@ import (
 	"xggit/internal/colors"
 	"xggit/internal/diagnostic"
 	"xggit/internal/feature/logs"
+	"xggit/internal/feature/operations"
 	"xggit/internal/operation"
 	"xggit/internal/stdreader"
 
@@ -167,7 +168,7 @@ func TestOperationTaskLinkResetsUnrelatedFiltersAndIncludesDescendants(t *testin
 	task := operation.Task{Run: "old", ID: 1}
 	a.operationStore().Task(id, "load-history", task.Run, task.ID)
 	r := a.operationStore().Snapshot()[0]
-	a.invokeCommand("operations.diagnostics", "button", cmdexec.Args{Target: r.ID, Task: operationTaskKey(task)})
+	a.invokeCommand("operations.diagnostics", "button", cmdexec.Args{Target: r.ID, Task: operations.TaskKey(task)})
 	if result := wait(a.commands.order[len(a.commands.order)-1]); result.Status != "completed" {
 		t.Fatal(result)
 	}
@@ -176,7 +177,7 @@ func TestOperationTaskLinkResetsUnrelatedFiltersAndIncludesDescendants(t *testin
 	if len(got) != 3 || got[2].Key != "old/3" {
 		t.Fatal(got)
 	}
-	if a.actionView.open || !a.logs.Console().FromOperations || a.logs.State.Query() != "" {
+	if a.operations.State.Open() || !a.logs.Console().FromOperations || a.logs.State.Query() != "" {
 		t.Fatal("task link retains stale scope")
 	}
 }

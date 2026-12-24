@@ -6,10 +6,11 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/egoist/mygo/ui"
 	"xggit/internal/cmdexec"
 	"xggit/internal/feature"
 	"xggit/internal/gitread"
+
+	"github.com/egoist/mygo/ui"
 )
 
 func TestNavigatorOpenDefersOrdinaryCommitsAndPreservesSavedCandidates(t *testing.T) {
@@ -260,12 +261,12 @@ func TestCoordinatedCommandPrefillAndApplicationFactsStayWithParent(t *testing.T
 
 func TestRecordedCommandPrefillRestoresArraysWithoutRunning(t *testing.T) {
 	a, _, _ := operationFixture(t)
-	a.actionView.open = true
+	showHistory(a, true)
 	id := a.operationStore().Begin("select-commit", "", "", "", nil)
 	a.operationStore().Command(id, "history.select", "button", "recorded", json.RawMessage(`{"mode":"range","ranges":[{"first":"1","last":"2"}],"target":"pending"}`), 0)
 	a.operationStore().Finish(id, "succeeded", nil, true)
 	result := a.ExecuteUICommand(a.pageCommandRequest("commands.open", `{"operation":"`+id+`"}`))
-	if a.actionView.open || !a.commands.panel.open || a.commands.panel.id != "history.select" || !strings.Contains(a.commands.panel.values["ranges"], `"first":"1"`) || len(a.commands.executions) != 1 || result.Status != "completed" || len(presentationFacts(result, "panel.closed")) != 1 {
+	if a.operations.State.Open() || !a.commands.panel.open || a.commands.panel.id != "history.select" || !strings.Contains(a.commands.panel.values["ranges"], `"first":"1"`) || len(a.commands.executions) != 1 || result.Status != "completed" || len(presentationFacts(result, "panel.closed")) != 1 {
 		t.Fatal("record inspection executed/lost structured arguments", a.commands.panel.values, a.error, result.Status, result.Error)
 	}
 }

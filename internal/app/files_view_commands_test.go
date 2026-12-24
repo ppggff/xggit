@@ -12,6 +12,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"xggit/internal/cmdexec"
+	"xggit/internal/feature/operations"
 	"xggit/internal/workspacenav"
 )
 
@@ -252,7 +253,7 @@ func TestFilesViewRejectedFilterSubmitDoesNotSearchOldText(t *testing.T) {
 }
 
 func TestFilesViewOperationLabels(t *testing.T) {
-	if actionLabel("filter-files", "zh-Hans") != "过滤文件路径" || actionLabel("search-files", "en") != "Change file path scope" || actionTaskLabel("configure-files", "en") != "Read all file paths" {
+	if operations.Kind("filter-files", wordsIn("zh-Hans")) != "过滤文件路径" || operations.Kind("search-files", wordsIn("en")) != "Change file path scope" || operations.Task("configure-files", wordsIn("en")) != "Read all file paths" {
 		t.Fatal("new file actions leaked implementation names")
 	}
 }

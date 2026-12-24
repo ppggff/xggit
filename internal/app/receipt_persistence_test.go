@@ -8,9 +8,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/egoist/mygo/ui"
 	"xggit/internal/cmdexec"
+	"xggit/internal/feature/operations"
 	"xggit/internal/operation"
+
+	"github.com/egoist/mygo/ui"
 )
 
 func persistentReceiptStore(t *testing.T, a *App) string {
@@ -24,13 +26,13 @@ func persistentReceiptStore(t *testing.T, a *App) string {
 	})
 	return dir
 }
-func storedReceipts(t *testing.T, a *App, id string) UIOperationReceipts {
+func storedReceipts(t *testing.T, a *App, id string) operations.Receipts {
 	t.Helper()
 	r := a.ExecuteUICommand(a.pageCommandRequest("operations.receipts", string(cmdexec.EncodeArgs(cmdexec.Args{Target: id}))))
 	if r.Status != "completed" {
 		t.Fatal("query failed", r.Error)
 	}
-	return r.Data.(UIOperationReceipts)
+	return r.Data.(operations.Receipts)
 }
 
 func TestReceiptPersistenceDedicatedPanelQueryAndRestart(t *testing.T) {
@@ -132,7 +134,7 @@ func TestReceiptPersistenceDisabledAndPanelRecoveryDoNotReplay(t *testing.T) {
 	a.actions.SetEnabled(true)
 	r = auxiliaryRun(t, a, "panel.close", cmdexec.Args{Panel: "message"})
 	installOperationsViewFixture(a)
-	a.actionView.expanded = r.ActionID
+	setHistory(a, func(v *operations.SavedHistory) { v.ActionExpanded = r.ActionID })
 	a.resume = &workspaceRuntime{inputs: map[string]inputPosition{}}
 	a.commands.panel.open, a.commands.panel.id = true, "operations.receipts"
 	a.commands.panel.values = map[string]string{"target": r.ActionID}
@@ -145,7 +147,7 @@ func TestReceiptPersistenceDisabledAndPanelRecoveryDoNotReplay(t *testing.T) {
 	revision := a.actions.Revision()
 	b := &App{prefs: a.prefs, actions: a.actions, resume: &workspaceRuntime{panels: &w.Panels}}
 	b.restorePanels()
-	if b.actionView.expanded != r.ActionID || b.commands.panel.id != "operations.receipts" || b.commands.panel.values["target"] != r.ActionID || len(b.commands.order) != 0 || a.actions.Revision() != revision {
+	if b.operations.State.Expanded() != r.ActionID || b.commands.panel.id != "operations.receipts" || b.commands.panel.values["target"] != r.ActionID || len(b.commands.order) != 0 || a.actions.Revision() != revision {
 		t.Fatal("restoration executed query or replayed facts")
 	}
 	// The expanded-row entry prepares the same stable query form as the API.

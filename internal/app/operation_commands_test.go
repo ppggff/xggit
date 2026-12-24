@@ -14,6 +14,7 @@ import (
 	"xggit/internal/cmdexec"
 	"xggit/internal/feature"
 	"xggit/internal/feature/logs"
+	"xggit/internal/feature/operations"
 	"xggit/internal/operation"
 
 	"github.com/egoist/mygo/ui"
@@ -54,7 +55,7 @@ func TestOperationControlsStableTargetsTokensAndBoundedQueries(t *testing.T) {
 		t.Fatal(v)
 	}
 	r := auxiliaryRun(t, a, "operations.select", cmdexec.Args{Target: id, Visible: cmdexec.Bool(true), ProjectionToken: v.Token})
-	if a.actionView.expanded != id || len(presentationFacts(r, "operations.view.applied")) != 1 {
+	if a.operations.State.Expanded() != id || len(presentationFacts(r, "operations.view.applied")) != 1 {
 		t.Fatal(r)
 	}
 	view := a.UIState().Operations
@@ -64,7 +65,7 @@ func TestOperationControlsStableTargetsTokensAndBoundedQueries(t *testing.T) {
 			t.Fatal("rejected candidate changed view", r)
 		}
 	}
-	if r := a.ExecuteUICommand(a.pageCommandRequest("operations.select", `{"target":"missing"}`)); r.Status != "rejected" || a.actionView.expanded != id {
+	if r := a.ExecuteUICommand(a.pageCommandRequest("operations.select", `{"target":"missing"}`)); r.Status != "rejected" || a.operations.State.Expanded() != id {
 		t.Fatal(r)
 	}
 	// Expansion belongs to the record and survives a filter hiding its row.
@@ -74,7 +75,7 @@ func TestOperationControlsStableTargetsTokensAndBoundedQueries(t *testing.T) {
 	}
 	auxiliaryRun(t, a, "operations.filter", cmdexec.Args{Query: cmdexec.Text("")})
 	auxiliaryRun(t, a, "operations.select", cmdexec.Args{Target: id, Visible: cmdexec.Bool(false)})
-	if a.actionView.expanded != "" {
+	if a.operations.State.Expanded() != "" {
 		t.Fatal("collapse ignored")
 	}
 	// Descriptive recording does not fabricate a global UI model mutation.
@@ -89,9 +90,8 @@ func TestOperationControlsStableTargetsTokensAndBoundedQueries(t *testing.T) {
 		t.Fatal("query aliases")
 	}
 	auxiliaryRun(t, a, "panel.close", cmdexec.Args{Panel: "operations"})
-	a.actionView.entries = nil
 	closed := a.UIState().Operations
-	if closed.CandidatesAvailable || len(closed.Candidates) != 0 || closed.Retained == 0 || a.actionView.entries != nil {
+	if closed.CandidatesAvailable || len(closed.Candidates) != 0 || closed.Retained == 0 {
 		t.Fatal("closed query copied record payloads", closed)
 	}
 }
@@ -102,14 +102,14 @@ func TestOperationControlsClearRemovesOwnRecordPreservesUndoAndReads(t *testing.
 			a, s, p := operationFixture(t)
 			id := seedOperation(a, "favorite", "main", "/repo")
 			installOperationsViewFixture(a)
-			a.actionView.expanded = id
+			setHistory(a, func(v *operations.SavedHistory) { v.ActionExpanded = id })
 			a.actions.SetEnabled(enabled)
 			canceled := 0
 			s.undo.cancel = func() { canceled++ }
 			p.fileJob = cmdexec.Slot{Busy: true, Seq: 10}
 			undo := a.UIState().Repositories[0].Undo
-			r := auxiliaryRun(t, a, "operations.clear", cmdexec.Args{ProjectionToken: a.operationProjectionToken()})
-			if len(a.actions.Snapshot()) != 0 || a.actionView.expanded != "" || !p.fileJob.Busy || p.fileJob.Seq != 10 || canceled != 0 || a.UIState().Repositories[0].Undo.Digest != undo.Digest {
+			r := auxiliaryRun(t, a, "operations.clear", cmdexec.Args{ProjectionToken: a.operations.Token(a.operationsHost())})
+			if len(a.actions.Snapshot()) != 0 || a.operations.State.Expanded() != "" || !p.fileJob.Busy || p.fileJob.Seq != 10 || canceled != 0 || a.UIState().Repositories[0].Undo.Digest != undo.Digest {
 				t.Fatal("clear changed business state", r)
 			}
 			fs := presentationFacts(r, "operations.history.cleared")
@@ -147,7 +147,7 @@ func TestOperationControlsRecoveryDoesNotExecuteAndExpiredRecordIsSafe(t *testin
 	}
 	b := &App{prefs: a.prefs, actions: a.actions, resume: &workspaceRuntime{panels: &w.Panels}}
 	b.restorePanels()
-	if b.actionView.filter != "hidden draft" || b.actionView.result != "仅异常" || !b.actionView.repoOnly || b.actionView.expanded != id || len(b.commands.executions) != 0 || b.logs.State.Open() {
+	if b.operations.State.Query() != "hidden draft" || b.operations.State.Result() != "abnormal" || b.operations.State.Scope() != "repository" || b.operations.State.Expanded() != id || len(b.commands.executions) != 0 || b.logs.State.Open() {
 		t.Fatal("restored action replayed/lost")
 	}
 	if b.UIState().Operations.Token == a.UIState().Operations.Token {
@@ -156,7 +156,7 @@ func TestOperationControlsRecoveryDoesNotExecuteAndExpiredRecordIsSafe(t *testin
 	b.actions.Clear()
 	c := &App{prefs: a.prefs, actions: b.actions, resume: &workspaceRuntime{panels: &w.Panels}}
 	c.restorePanels()
-	if c.actionView.expanded != "" || c.actionView.filter != "hidden draft" {
+	if c.operations.State.Expanded() != "" || c.operations.State.Query() != "hidden draft" {
 		t.Fatal("expired ID reselected or drafts cleared")
 	}
 }
@@ -167,13 +167,13 @@ func TestOperationControlsDiagnosticsUsesRecordedRunAndRejectsForeignTask(t *tes
 	id := seedOperation(a, "search", "main", "/repo")
 	a.actions.Task(id, "load-history", "older-run", 7)
 	a.actions.Task(id, "load-history", "other-run", 7)
-	a.actionView.open = true
+	showHistory(a, true)
 	setLogs(a, func(v *logs.Saved) {
 		v.Logs.Query, v.DiagnosticRepository, v.DiagnosticFilter = "stale", "wrong", "仅异常"
 	})
-	token := a.operationProjectionToken()
+	token := a.operations.Token(a.operationsHost())
 	r := a.ExecuteUICommand(a.pageCommandRequest("operations.diagnostics", `{"target":"`+id+`","task":"foreign/7"}`))
-	if r.Status != "rejected" || !a.actionView.open || a.logs.State.Query() != "stale" {
+	if r.Status != "rejected" || !a.operations.State.Open() || a.logs.State.Query() != "stale" {
 		t.Fatal(r)
 	}
 	r = a.ExecuteUICommand(a.pageCommandRequest("operations.diagnostics", string(cmdexec.EncodeArgs(cmdexec.Args{Target: id, Task: "older-run/7", ProjectionToken: token}))))
@@ -183,12 +183,12 @@ func TestOperationControlsDiagnosticsUsesRecordedRunAndRejectsForeignTask(t *tes
 	if done := wait(r.RequestID); done.Status != "completed" {
 		t.Fatal(done)
 	}
-	if a.actionView.open || !a.logs.State.Open() || !a.logs.Console().FromOperations || a.logs.Console().Action != id || a.logs.Console().Task != "older-run/7" || a.logs.State.Query() != "" || logState(a).Source != "all" {
+	if a.operations.State.Open() || !a.logs.State.Open() || !a.logs.Console().FromOperations || a.logs.Console().Action != id || a.logs.Console().Task != "older-run/7" || a.logs.State.Query() != "" || logState(a).Source != "all" {
 		t.Fatal("wrong association")
 	}
 	result, _ := a.UICommandResult(r.RequestID)
-	if len(presentationFacts(result, "operations.diagnostics.opened")) != 1 || auxiliaryOf(a.commands.executions[r.RequestID]).afterApply != nil {
-		t.Fatal("lost fact or retained closure", result)
+	if len(presentationFacts(result, "operations.diagnostics.opened")) != 1 {
+		t.Fatal("lost fact", result)
 	}
 }
 
@@ -199,7 +199,7 @@ func TestOperationControlsCapacityRechecksSelectedRecord(t *testing.T) {
 		seedOperation(a, "favorite", "other", "/repo")
 	}
 	r := a.ExecuteUICommand(a.pageCommandRequest("operations.select", string(cmdexec.EncodeArgs(cmdexec.Args{Target: id}))))
-	if r.Status != "failed" || a.actionView.expanded != "" || len(r.Receipts) != 0 {
+	if r.Status != "failed" || a.operations.State.Expanded() != "" || len(r.Receipts) != 0 {
 		t.Fatal("own record eviction left stale selection", r)
 	}
 	installOperationsViewFixture(a)
@@ -258,7 +258,7 @@ func TestOperationControlsWidgetsAndUndoUseStableCommands(t *testing.T) {
 	r := bounds["operations/filter"]
 	tt.ClickAt(r.X+r.W/2, r.Y+r.H/2)
 	tt.Type("main")
-	if a.actionView.filter != "main" {
+	if a.operations.State.Query() != "main" {
 		t.Fatal("input")
 	}
 	last := func() string {
@@ -267,7 +267,7 @@ func TestOperationControlsWidgetsAndUndoUseStableCommands(t *testing.T) {
 	if last() != "operations.filter" {
 		t.Fatal("filter bypass")
 	}
-	if err := tt.Click("清除操作搜索"); err != nil || a.actionView.filter != "" {
+	if err := tt.Click("清除操作搜索"); err != nil || a.operations.State.Query() != "" {
 		t.Fatal(err)
 	}
 	auxiliaryRun(t, a, "operations.select", cmdexec.Args{Target: id})

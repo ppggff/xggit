@@ -53,7 +53,7 @@ func TestLogUIActualExportMenuWriteAndOwnedCancel(t *testing.T) {
 				t.Fatal("actual menu did not own export", a.error)
 			}
 			if cancel {
-				a.activity.open = true
+				showActivity(a, true)
 				activity := ui.NewTester(func(c *ui.Context) { a.activityPanel(c, a.activityJobs()) }, 420, 360)
 				if err := activity.Click(a.tr("取消") + " · " + a.tr("正在导出…")); err != nil {
 					t.Fatal(err)

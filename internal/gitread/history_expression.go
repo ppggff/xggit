@@ -130,6 +130,25 @@ func (q Query) Terms() []HistoryTerm {
 	}
 	return []HistoryTerm{{Kind: q.Kind, Text: q.Text, Regexp: q.Regexp}}
 }
+
+// SearchKindLabel is the message key that names a kind of search. The catalog
+// entry "组合" names a command sequence.
+func SearchKindLabel(kind string) string {
+	if kind == ExpressionKind {
+		return "组合条件"
+	}
+	return kind
+}
+
+// RecordedLabel marks a combined condition that was cut short when it was
+// recorded.
+func (q Query) RecordedLabel() string {
+	if label := q.SearchLabel(); label != "" || q.Text == "" {
+		return label
+	}
+	return "…"
+}
+
 func (q Query) SearchLabel() string {
 	if q.Kind != ExpressionKind {
 		return q.Text

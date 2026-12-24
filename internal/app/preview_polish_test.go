@@ -157,7 +157,7 @@ func TestPreviewPolishTOCNavigation(t *testing.T) {
 
 func TestPreviewPolishActivityScopeAndFixedHeader(t *testing.T) {
 	a, s, _ := operationFixture(t)
-	a.activity.open = true
+	showActivity(a, true)
 	for _, scope := range []string{"unstaged", "all", "untracked", "conflicts", "staged"} {
 		p := newPage(s.repo, "未提交 · repo", "working")
 		p.Scope = scope

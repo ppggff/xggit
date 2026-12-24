@@ -10,7 +10,7 @@
 | --- | --- | --- | --- | --- | --- | --- |
 | about.link | feature:about.link | resolved-target | none | about-link | about | external-output |
 | activity.configure | auxiliary | resolved-target | none | base | settings | auxiliary |
-| activity.panel | activity-panel | resolved-target | none | base | settings | auxiliary |
+| activity.panel | feature:activity.panel | resolved-target | none | base | settings | auxiliary |
 | app.about | auxiliary | resolved-target | none | base | about | auxiliary |
 | app.restart | feature:app.restart | resolved-target | none | restart | update-restart | update-restart |
 | app.updates | auxiliary | resolved-target | none | base | update-restart | update-restart |
@@ -170,12 +170,12 @@
 | navigation.recent.open | read-lifecycle | explicit-or-foreground | none | base | workspace | repository |
 | navigation.select | auxiliary | resolved-target | none | base | navigator | auxiliary |
 | notification.history | auxiliary | resolved-target | none | base | command-panel | auxiliary |
-| operations.clear | auxiliary | resolved-target | none | base | operation-history | auxiliary |
-| operations.diagnostics | auxiliary | resolved-target | none | base | operation-history | auxiliary |
-| operations.filter | auxiliary | resolved-target | none | base | operation-history | auxiliary |
+| operations.clear | feature:operations.clear | resolved-target | none | base | operation-history | auxiliary |
+| operations.diagnostics | feature:operations.diagnostics | resolved-target | none | base | operation-history | auxiliary |
+| operations.filter | feature:operations.filter | resolved-target | none | base | operation-history | auxiliary |
 | operations.open | auxiliary | resolved-target | none | base | operation-history | auxiliary |
-| operations.receipts | query:operations.receipts | foreground | none | base | observation | observation |
-| operations.select | auxiliary | resolved-target | none | base | operation-history | auxiliary |
+| operations.receipts | feature:operations.receipts | foreground | none | base | observation | observation |
+| operations.select | feature:operations.select | resolved-target | none | base | operation-history | auxiliary |
 | page.activate | workspace | resolved-target | none | base | workspace | repository |
 | page.cancel | cancel | resolved-target | none | page-cancel | task-lifetime | cancel |
 | page.close | workspace | resolved-target | close-page | page-close | workspace | repository |

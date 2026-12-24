@@ -61,7 +61,7 @@ func TestActivitySettingsAndPanelRestoreWithoutReplay(t *testing.T) {
 	b.load()
 	b.resume = &workspaceRuntime{panels: &saved.Panels}
 	b.restorePanels()
-	if !b.activity.open || !b.prefs.ActivityMotionDisabled || !*b.settingsDraft.ActivityMotion || len(b.commands.order) != 0 || b.activity.view.Metrics().HasClock || b.updates.Task().Busy {
+	if !b.activity.State.Open() || !b.prefs.ActivityMotionDisabled || !*b.settingsDraft.ActivityMotion || len(b.commands.order) != 0 || b.activityUI.Metrics().HasClock || b.updates.Task().Busy {
 		t.Fatal("restore replayed an action or applied a draft")
 	}
 	if !readingSettings(b.prefs, readingPrefs{}).ActivityMotionDisabled {
@@ -70,7 +70,7 @@ func TestActivitySettingsAndPanelRestoreWithoutReplay(t *testing.T) {
 	if r := a.ExecuteUICommand(a.pageCommandRequest("settings.apply", `{}`)); r.Status != "completed" || a.prefs.ActivityMotionDisabled {
 		t.Fatal(r)
 	}
-	if r := a.ExecuteUICommand(a.pageCommandRequest("activity.panel", `{"visible":false}`)); r.Status != "completed" || a.activity.open {
+	if r := a.ExecuteUICommand(a.pageCommandRequest("activity.panel", `{"visible":false}`)); r.Status != "completed" || a.activity.State.Open() {
 		t.Fatal(r)
 	}
 	// A failed atomic save leaves the effective preference alone.
@@ -90,7 +90,7 @@ func TestActivityUsesRuntimeJobsAndManualUpdateOnly(t *testing.T) {
 	a, s, p := operationFixture(t)
 	logTask(a).Busy = true
 	logFollow(a).Busy = true
-	if v := a.activityUIState(); v.Mode != "idle" || len(v.Jobs) != 0 {
+	if v := a.activity.Summary(a.activityHost()); v.Mode != "idle" || len(v.Jobs) != 0 {
 		t.Fatal(v)
 	}
 	p.fileJob.Busy = true
@@ -113,7 +113,7 @@ func TestActivityUsesRuntimeJobsAndManualUpdateOnly(t *testing.T) {
 		t.Fatal("query starts download")
 	}
 	a.updates.Task().Busy = true
-	if next := a.activityUIState(); next.Mode != "tasks" || len(next.Jobs) != len(v.Activity.Jobs) {
+	if next := a.activity.Summary(a.activityHost()); next.Mode != "tasks" || len(next.Jobs) != len(v.Activity.Jobs) {
 		t.Fatal("update row duplicated as a generic task", next)
 	}
 	a.updates.Task().Busy = false
@@ -130,7 +130,7 @@ func TestActivityDirectCancelTargetsBackgroundPageAndRejectsStale(t *testing.T) 
 	s.pages.SelectAt(1)
 	p.fileJob = cmdexec.Slot{Busy: true, Seq: 4}
 	q.fileJob = cmdexec.Slot{Busy: true, Seq: 9}
-	a.activity.open = true
+	showActivity(a, true)
 	jobs := a.activityJobs()
 	if len(jobs) != 2 || jobs[0].Cancel == nil || jobs[1].Cancel == nil {
 		t.Fatal(jobs)
@@ -140,7 +140,7 @@ func TestActivityDirectCancelTargetsBackgroundPageAndRejectsStale(t *testing.T) 
 		t.Fatal("background cancel lacks exact owner", args, err)
 	}
 	for _, j := range a.UIState().Jobs {
-		if j.Name == "file" && j.Owner == p.id && !reflect.DeepEqual(j.Cancel, jobs[0].Cancel) {
+		if j.Name == "file" && j.Owner == p.id && !reflect.DeepEqual(j.Cancel, offered(jobs[0].Cancel)) {
 			t.Fatal("activity and public job cancellation diverged")
 		}
 	}
@@ -150,12 +150,12 @@ func TestActivityDirectCancelTargetsBackgroundPageAndRejectsStale(t *testing.T) 
 		t.Fatal(err)
 	}
 	last, _ := a.UICommandResult(a.commands.order[len(a.commands.order)-1])
-	if p.fileJob.Busy || !q.fileJob.Busy || !a.activity.open || s.current() != q || last.CommandID != "task.cancel" || last.Status != "completed" || feature.TaskFact.In(last.Receipts[0].Effects[0].After).Owner != p.id {
+	if p.fileJob.Busy || !q.fileJob.Busy || !a.activity.State.Open() || s.current() != q || last.CommandID != "task.cancel" || last.Status != "completed" || feature.TaskFact.In(last.Receipts[0].Effects[0].After).Owner != p.id {
 		t.Fatal("row canceled foreground instead of captured background task", last)
 	}
 	p.fileJob = cmdexec.Slot{Busy: true, Seq: 5}
 	count := len(a.commands.order)
-	a.cancelTaskFromUI(jobs[0].Cancel)
+	a.cancelTaskFromUI(offered(jobs[0].Cancel))
 	if len(a.commands.order) != count || a.error != "任务已变化，请重新查询" || !p.fileJob.Busy || !q.fileJob.Busy {
 		t.Fatal("stale row canceled replacement", a.error)
 	}
@@ -178,7 +178,7 @@ func TestRepositoryReadCancelBannerAndActivityRestore(t *testing.T) {
 			p.currentPath = "README.md"
 			a.openJob = cmdexec.Slot{Busy: true, Seq: 6}
 			p.fileJob = cmdexec.Slot{Busy: true, Seq: 7}
-			a.activity.open = surface == "activity"
+			showActivity(a, surface == "activity")
 			settings := cmdkernel.Key(a.prefs)
 			tt := ui.NewTester(func(c *ui.Context) {
 				if surface == "banner" {
@@ -211,7 +211,7 @@ func TestRepositoryReadCancelBannerAndActivityRestore(t *testing.T) {
 			}
 			b := &App{prefs: defaults(), resume: &workspaceRuntime{panels: &saved.Panels}}
 			b.restorePanels()
-			if b.activity.open != a.activity.open || len(b.activityJobs()) != 0 || len(b.commands.order) != 0 || saved.Sessions[0].Text != "unsubmitted" || saved.Sessions[0].Pages[0].CurrentPath != "README.md" {
+			if b.activity.State.Open() != a.activity.State.Open() || len(b.activityJobs()) != 0 || len(b.commands.order) != 0 || saved.Sessions[0].Text != "unsubmitted" || saved.Sessions[0].Pages[0].CurrentPath != "README.md" {
 				t.Fatal("restoration replayed cancellation or lost reading")
 			}
 		})
@@ -294,45 +294,45 @@ func TestActivityPaintOnlyAnimationAndReducedMotion(t *testing.T) {
 	tt := ui.NewTester(func(c *ui.Context) { builds++; c.SetTheme(a.colors.Theme()); a.titleBarView(c, 1000) }, 1000, 300)
 	tt.SetTitleBar(ui.TitleBar{Left: 69, Height: 32})
 	settleKeyboard(tt)
-	phase := a.activity.view.Metrics().Phase
+	phase := a.activityUI.Metrics().Phase
 	count := builds
 	tt.Advance(400 * time.Millisecond)
-	if a.activity.view.Metrics().Phase != phase || builds != count {
+	if a.activityUI.Metrics().Phase != phase || builds != count {
 		t.Fatal("settled idle title bar scheduled work")
 	}
 	a.updates.Task().Busy = true
 	tt.Frame()
 	before := a.UIState().Token
 	count = builds
-	phase = a.activity.view.Metrics().Phase
+	phase = a.activityUI.Metrics().Phase
 	tt.Advance(400 * time.Millisecond)
-	if a.activity.view.Metrics().Phase <= phase || builds != count || a.UIState().Token != before {
-		t.Fatal("animation rebuilt UI or changed semantic state", builds, count, a.activity.view.Metrics().Phase, phase)
+	if a.activityUI.Metrics().Phase <= phase || builds != count || a.UIState().Token != before {
+		t.Fatal("animation rebuilt UI or changed semantic state", builds, count, a.activityUI.Metrics().Phase, phase)
 	}
 	a.updates.Task().Busy = false
 	tt.Frame()
 	for range 20 {
 		tt.Advance(80 * time.Millisecond)
 	}
-	phase = a.activity.view.Metrics().Phase
+	phase = a.activityUI.Metrics().Phase
 	tt.Advance(400 * time.Millisecond)
-	if a.activity.view.Metrics().Phase != phase {
+	if a.activityUI.Metrics().Phase != phase {
 		t.Fatal("activity motion did not settle")
 	}
 	a.updates.Task().Busy = true
 	tt.SetPreferences(ui.Preferences{ReduceMotion: true})
 	settleKeyboard(tt)
-	phase = a.activity.view.Metrics().Phase
+	phase = a.activityUI.Metrics().Phase
 	tt.Advance(400 * time.Millisecond)
-	if a.activity.view.Metrics().Phase != phase {
+	if a.activityUI.Metrics().Phase != phase {
 		t.Fatal("reduced motion still animates")
 	}
 	tt.SetPreferences(ui.Preferences{})
 	a.prefs.ActivityMotionDisabled = true
 	tt.Frame()
-	phase = a.activity.view.Metrics().Phase
+	phase = a.activityUI.Metrics().Phase
 	tt.Advance(time.Second)
-	if a.activity.view.Metrics().Phase != phase {
+	if a.activityUI.Metrics().Phase != phase {
 		t.Fatal("saved motion setting ignored")
 	}
 }
@@ -368,7 +368,7 @@ func TestActivityRecentsUseStableCommandsAndSourceIsolation(t *testing.T) {
 	if err := tt.Click(items[0].Title); err != nil {
 		t.Fatal(err)
 	}
-	if a.activity.open || s.current() != p || s.pages.Len() != 1 {
+	if a.activity.State.Open() || s.current() != p || s.pages.Len() != 1 {
 		t.Fatal("recent activation did not reuse page")
 	}
 }
@@ -411,13 +411,13 @@ func TestActivityCompactGeometryAndPopover(t *testing.T) {
 					if name.W < 24 || name.H > 24 || name.X < r.X || name.X+name.W > r.X+r.W {
 						t.Fatal("name clipped", name, r)
 					}
-					if math.Abs(float64(name.X-r.X-4)) > .5 || a.activity.view.Metrics().Canvas.X != r.X || a.activity.view.Metrics().Canvas.W != r.W {
-						t.Fatal("name inset or full particle field changed", name, r, a.activity.view.Metrics().Canvas)
+					if math.Abs(float64(name.X-r.X-4)) > .5 || a.activityUI.Metrics().Canvas.X != r.X || a.activityUI.Metrics().Canvas.W != r.W {
+						t.Fatal("name inset or full particle field changed", name, r, a.activityUI.Metrics().Canvas)
 					}
 					if err := tt.Click("xggit"); err != nil {
 						t.Fatal(err)
 					}
-					if !a.activity.open {
+					if !a.activity.State.Open() {
 						t.Fatal("name no longer shares hotspot")
 					}
 				} else {
@@ -432,7 +432,7 @@ func TestActivityCompactGeometryAndPopover(t *testing.T) {
 				if err := tt.Click(close); err != nil {
 					t.Fatal(err)
 				}
-				if a.activity.open {
+				if a.activity.State.Open() {
 					t.Fatal("panel did not close")
 				}
 			}
@@ -455,7 +455,7 @@ func TestActivityUpdateBadgeLeavesTitleBarGeometryAndParticlesInPlace(t *testing
 		}
 		name, named := tt.Find("xggit")
 		toggle, hasToggle := tt.Find("收起侧栏")
-		before := a.activity.view.Metrics()
+		before := a.activityUI.Metrics()
 		base := tt.Image()
 		checkGeometry := func() {
 			t.Helper()
@@ -463,8 +463,8 @@ func TestActivityUpdateBadgeLeavesTitleBarGeometryAndParticlesInPlace(t *testing
 			gotName, gotNamed := tt.Find("xggit")
 			gotToggle, gotHasToggle := tt.Find("收起侧栏")
 			if !gotShown || gotButton != button || gotName != name || gotNamed != named ||
-				gotToggle != toggle || gotHasToggle != hasToggle || a.activity.view.Metrics() != before {
-				t.Fatal("update state moved the title bar geometry", width, before, a.activity.view.Metrics())
+				gotToggle != toggle || gotHasToggle != hasToggle || a.activityUI.Metrics() != before {
+				t.Fatal("update state moved the title bar geometry", width, before, a.activityUI.Metrics())
 			}
 		}
 
@@ -513,7 +513,7 @@ func TestActivityPanelHasSemanticIconsAndRecentDetails(t *testing.T) {
 	p.sourceRev = p.query.Tips[0]
 	rememberRecentPage(t, a, p)
 	p.fileJob.Busy = true
-	v := a.activityUIState()
+	v := a.activity.Summary(a.activityHost())
 	if len(v.Jobs) != 1 || appIcons[v.Jobs[0].Icon] == nil {
 		t.Fatal(v.Jobs)
 	}
@@ -521,7 +521,7 @@ func TestActivityPanelHasSemanticIconsAndRecentDetails(t *testing.T) {
 		t.Fatal(v.Recent)
 	}
 	s.workJob.Busy = true
-	a.activity.open = true
+	showActivity(a, true)
 	tt := ui.NewTester(func(c *ui.Context) { a.titleBarView(c, 900) }, 900, 500)
 	settleKeyboard(tt)
 	for _, label := range []string{"应用更新", "任务图标 · 读取文件", "浏览类型图标 · blame"} {
@@ -546,7 +546,7 @@ func TestActivityRecentSnapshotDetachedAndBounded(t *testing.T) {
 		t.Fatal(len(v.Activity.Recent))
 	}
 	v.Activity.Recent[0].Title = "changed"
-	if reflect.DeepEqual(v.Activity.Recent, a.activityUIState().Recent) {
+	if reflect.DeepEqual(v.Activity.Recent, a.activity.Summary(a.activityHost()).Recent) {
 		t.Fatal("snapshot mutation affected runtime")
 	}
 }

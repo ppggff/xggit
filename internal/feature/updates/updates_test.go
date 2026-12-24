@@ -571,6 +571,41 @@ func TestAnInstalledVersionIsOfferedUntilItRuns(t *testing.T) {
 	}
 }
 
+func TestLineSaysWhatTheUpdatesAreDoing(t *testing.T) {
+	text := func(key string) string { return key }
+	version := "当前版本 · " + buildinfo.Version
+	for _, tc := range []struct {
+		name    string
+		state   Summary
+		offered bool
+		want    Line
+	}{
+		{"nothing", Summary{}, false, Line{Text: version}},
+		{"failed", Summary{Error: "offline"}, false, Line{Text: version, Error: "offline"}},
+		{"offered", Summary{AvailableVersion: "1.1.0"}, true, Line{Text: "1.1.0 · 可用版本"}},
+		{"checking", Summary{Checking: true, AvailableVersion: "1.1.0"}, true, Line{Text: "正在检查更新…"}},
+		{"preparing", Summary{Installing: true}, true, Line{Text: "正在备份与下载更新…"}},
+		{"downloading", Summary{Installing: true, Downloaded: 1 << 20, Total: 4 << 20}, true, Line{Text: "已下载 1.0 / 4.0 MiB", Progress: .25, Sized: true}},
+		{"downloaded", Summary{Installing: true, Downloaded: 4 << 20, Total: 4 << 20}, true, Line{Text: "正在校验并安装，请稍候…", Progress: 1, Sized: true}},
+		{"larger than announced", Summary{Installing: true, Downloaded: 5 << 20, Total: 4 << 20}, true, Line{Text: "正在校验并安装，请稍候…", Progress: 1, Sized: true}},
+		{"canceling", Summary{Installing: true, Downloaded: 1 << 20, Total: 4 << 20, CancelRequested: true}, true, Line{Text: "已请求取消，请等待更新事务结算", Progress: .25, Sized: true}},
+		{"for the exit", Summary{SwapOnExit: true, Version: "1.1.0"}, true, Line{Text: "更新已准备，退出后安装 · 1.1.0", Restart: true}},
+		{"installed", Summary{Phase: "installed", Version: "1.1.0"}, true, Line{Text: "更新已安装，重启后使用 · 1.1.0", Restart: true}},
+		{"running it", Summary{Phase: "installed", Version: buildinfo.Version}, false, Line{Text: version}},
+		{"another phase", Summary{Phase: "healthy", Version: "1.1.0"}, false, Line{Text: version}},
+	} {
+		if got := tc.state.line(tc.offered, text); got != tc.want {
+			t.Errorf("%s: got %+v, want %+v", tc.name, got, tc.want)
+		}
+	}
+	h := fixture(t)
+	h.offer(t, "1.1.0", nil)
+	h.engine.task.Err = "offline"
+	if got := h.engine.Line(h, text); got != (Line{Text: "1.1.0 · 可用版本", Error: "offline"}) {
+		t.Error(got)
+	}
+}
+
 func TestOnlyTheTaskOfACheckInstallsItsResult(t *testing.T) {
 	h := fixture(t)
 	e, err := h.run(CheckCommand, `{}`)

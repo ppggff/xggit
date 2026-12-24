@@ -26,9 +26,11 @@ func TestActivityBoundaryCannotRegainWritableOwnersOrNativeExecution(t *testing.
 		{"internal/activityview/helper.go", `type Values struct{Open bool;Owner *App}`, "projection leaks authority field"},
 		{"internal/activityview/snapshot.go", `func New(values Values,jobs []Job,recents []Recent,icons []Icon,labels map[string]string)Snapshot{return Snapshot{values:values,jobs:jobs,recents:recents,icons:icons,labels:labels}}`, "shares constructor container"},
 		{"internal/activityview/snapshot.go", `func(s Snapshot)Jobs()[]Job{return s.jobs}`, "returns shared container"},
-		{"internal/app/activity_host.go", `func(a *App)activityPanel(c *Context,jobs []UIActivityJob){helper(a)}`, "assembly executes unbounded helper"},
-		{"internal/app/activity_host.go", `func(a *App)activityButton(c *Context,w float32,keep bool){a.activity.open=true}`, "assembly writes business"},
+		{"internal/app/activity_host.go", `func(a *App)activityButton(c *Context,w float32,keep bool){helper(a)}`, "assembly executes unbounded helper"},
+		{"internal/app/activity_host.go", `func(a *App)activityButton(c *Context,w float32,keep bool){a.activity.State=x}`, "assembly writes business"},
+		{"internal/app/activity_host.go", `func(a *App)mountActivity(){a.activity=x}`, "assembly writes business"},
 		{"internal/app/activity_host.go", `func(a *App)activityButton(c *Context,w float32,keep bool){ui.Button(c,"x").OnClick(func(){a.invokeCommand(id,source,args)})}`, "assembly captures business closure"},
+		{"internal/app/activity_host.go", `func(a *App)consumeActivity(){a.ExecuteUICommand(request)}`, "without its original panel"},
 	} {
 		root := t.TempDir()
 		writeSource(t, root, "base.go", fixture)

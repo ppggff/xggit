@@ -9,7 +9,7 @@ import (
 // A recorded command is inspected as a form, never executed or reconstructed
 // from display text. Resolution freezes its exact retained argument values.
 func (a *App) recordedCommandForm(operationID string) (string, []cmdexec.FormField, error) {
-	r, ok := a.retainedOperation(operationID)
+	r, ok := a.operations.Retained(a.operationsHost(), operationID)
 	if !ok || r.Command == nil {
 		return "", nil, fmt.Errorf("操作记录或原命令已不再保留")
 	}

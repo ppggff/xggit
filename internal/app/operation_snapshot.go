@@ -3,23 +3,9 @@ package app
 import (
 	"encoding/json"
 	"sort"
-	"xggit/internal/cmdexec"
-	"xggit/internal/gitread"
+	"xggit/internal/feature/operations"
 	"xggit/internal/operation"
 )
-
-type operationState struct {
-	Version              int
-	Repository, Worktree string
-	RepositoryOpen       bool
-	ActivePage           int
-	PageID               string
-	Page                 *savedPage `json:",omitempty"`
-	AppliedQuery         gitread.Query
-	Included, Hidden     []string
-	Stars                []Bookmark
-	Complete             bool
-}
 
 func (a *App) operationStore() *operation.Store {
 	if a.actions == nil {
@@ -29,7 +15,7 @@ func (a *App) operationStore() *operation.Store {
 	return a.actions
 }
 func (a *App) operationState(s *session, target ...*page) []byte {
-	state := operationState{Version: 1, Complete: true}
+	state := operations.Snapshot[savedPage]{Version: 1, Complete: true}
 	if s == nil {
 		s = a.current()
 	}
@@ -45,7 +31,9 @@ func (a *App) operationState(s *session, target ...*page) []byte {
 		}
 		stars := a.prefs.Stars[s.repo.Identity()]
 		if len(stars) <= 128 {
-			state.Stars = append([]Bookmark(nil), stars...)
+			for _, star := range stars {
+				state.Stars = append(state.Stars, operations.Favorite(star))
+			}
 		} else {
 			state.Complete = false
 		}
@@ -167,43 +155,4 @@ func (a *App) operationState(s *session, target ...*page) []byte {
 		return []byte(`{"Version":1,"Complete":false}`)
 	}
 	return data
-}
-
-func (a *App) retirePage(s *session, p *page) {
-	a.cancelLocationPageCommands(p)
-	if s.current() == p {
-		cancelResultOpen(s)
-		s.workJob.Stop()
-		s.locateJob.Stop()
-	}
-	s.navigation.remove(p)
-	stopPreviewResources(p)
-	p.sourceJob.Stop()
-	p.locationJob.Stop()
-	p.metadataJob.Stop()
-	p.stopHistoryWorkers()
-	p.referenceJob.Stop()
-	p.primaryJob.Stop()
-	p.searchReading.job.Stop()
-	p.detailJob.Stop()
-	p.statsJob.Stop()
-	p.fileJob.Stop()
-	p.treeJob.Stop()
-}
-func (a *App) removeUserCondition(s *session, p *page, key string) {
-	a.invokePageCommand("history.condition.remove", "button", s, p, cmdexec.Args{Target: key})
-}
-func (a *App) userSearchCode(s *session, p *page) {
-	a.invokePageCommand("history.search", "button", s, p, cmdexec.Args{Kind: "code", Query: cmdexec.Text(p.draft.Text()), Regexp: cmdexec.Bool(p.draft.Regexp())})
-}
-
-func (a *App) sessionForPage(p *page) *session {
-	for _, s := range a.sessions.All() {
-		for _, candidate := range s.pages.All() {
-			if candidate == p {
-				return s
-			}
-		}
-	}
-	return nil
 }

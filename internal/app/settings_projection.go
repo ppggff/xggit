@@ -343,12 +343,7 @@ func (a *App) settingsProjection(c *ui.Context) settingsFrame {
 	program, _ := a.connections.Slots()
 	v.Git.JobError, v.Git.JobErrorDetail = jobErrorFor(c, program), git.Error
 	f := settingsFrame{updateCheckToken: a.updates.Token(a.commandRun())}
-	for _, task := range a.activityJobs() {
-		if task.Name == "git-configuration" {
-			f.gitCancel, f.gitIdentity = task.Cancel, task.Identity
-			break
-		}
-	}
+	f.gitIdentity, f.gitCancel = a.namedTask("git-configuration")
 	if f.gitCancel != nil {
 		v.Git.CancelKey = f.gitIdentity
 	}

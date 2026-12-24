@@ -20,6 +20,12 @@ const AvailableCatalog AvailabilityID = "shared-profile"
 type StateID string
 type ResultID string
 
+// StateObservation is the contract of queries.
+const StateObservation StateID = "observation"
+
+// StateSettings is the contract of the settings and of what is kept with them.
+const StateSettings StateID = "settings"
+
 // StateWorkspace is the contract of the open repositories and pages.
 const StateWorkspace StateID = "workspace"
 

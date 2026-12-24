@@ -92,19 +92,15 @@ func (a *App) resolveClipboard(args cmdexec.Args) (*clipboardIntent, error) {
 			}
 			text, target = p.resultJSON, p.result.RequestID
 		case "operation":
-			for _, r := range a.actionView.entries {
-				if r.ID == target {
-					b, err := json.MarshalIndent(r, "", "  ")
-					if err != nil {
-						return nil, err
-					}
-					text = string(b)
-					break
-				}
-			}
-			if text == "" {
+			r, ok := a.operations.Listed(target)
+			if !ok {
 				return nil, fmt.Errorf("操作记录已不可用")
 			}
+			b, err := json.MarshalIndent(r, "", "  ")
+			if err != nil {
+				return nil, err
+			}
+			text = string(b)
 		case "notification":
 			for _, entry := range a.notices.history {
 				if entry.ID == target {
@@ -383,14 +379,7 @@ func (a *App) clipboardSuggestions(field string) []string {
 		}
 		return nil
 	case "operation":
-		out := []string{}
-		for _, r := range a.actionView.entries {
-			out = append(out, r.ID)
-			if len(out) == 128 {
-				break
-			}
-		}
-		return out
+		return a.operations.Names(128)
 	case "notification":
 		out := make([]string, 0, len(a.notices.history))
 		for i := len(a.notices.history) - 1; i >= 0; i-- {

@@ -358,11 +358,11 @@ func (a *App) commandFormDefaults(id string) map[string]string {
 	}
 	switch id {
 	case "operations.filter":
-		p.values["query"], p.values["scope"], p.values["result"] = a.actionView.filter, a.operationScopeID(), operationResultID(a.actionView.result)
+		p.values["query"], p.values["scope"], p.values["result"] = a.operations.State.Query(), a.operations.State.Scope(), a.operations.State.Result()
 	case "operations.select":
-		p.values["target"], p.values["visible"] = a.actionView.expanded, "true"
+		p.values["target"], p.values["visible"] = a.operations.State.Expanded(), "true"
 	case "operations.diagnostics", "operations.receipts":
-		p.values["target"] = a.actionView.expanded
+		p.values["target"] = a.operations.State.Expanded()
 	case "repo.draft":
 		p.values["target"], p.values["fields"], p.values["projectionToken"] = "local", "[]", ""
 	case "theme.draft":

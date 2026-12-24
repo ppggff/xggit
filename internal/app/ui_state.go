@@ -11,10 +11,12 @@ import (
 	"time"
 	"xggit/internal/feature"
 	"xggit/internal/feature/about"
+	"xggit/internal/feature/activity"
 	"xggit/internal/feature/browse"
 	"xggit/internal/feature/connections"
 	"xggit/internal/feature/external"
 	"xggit/internal/feature/keyboard"
+	"xggit/internal/feature/operations"
 	"xggit/internal/feature/restart"
 	"xggit/internal/feature/theme"
 	"xggit/internal/feature/updates"
@@ -316,7 +318,7 @@ type UIStateSnapshot struct {
 	Automation           UIAutomationState                `json:"automation"`
 	UserShortcuts        []keyboard.UserShortcut          `json:"userShortcuts"`
 	CommitMessage        UICommitMessageState             `json:"commitMessage"`
-	Operations           UIOperationsState                `json:"operations"`
+	Operations           operations.Summary               `json:"operations"`
 	DraftForms           map[string]UIDraftFormState      `json:"draftForms"`
 	ManagementRepository string                           `json:"managementRepository,omitempty"`
 	ManagementClient     string                           `json:"managementClient,omitempty"`
@@ -331,7 +333,7 @@ type UIStateSnapshot struct {
 	Notifications        UINotificationState              `json:"notifications"`
 	ExportNotice         string                           `json:"exportNotice,omitempty"`
 	SettingsSession      uint64                           `json:"settingsSession,omitempty"`
-	Activity             UIActivityState                  `json:"activity"`
+	Activity             activity.Summary                 `json:"activity"`
 	VersionFiles         UIVersionFiles                   `json:"versionFiles"`
 	Diagnostics          logs.Summary                     `json:"diagnostics"`
 	Updates              updates.Summary                  `json:"updates"`
@@ -435,9 +437,9 @@ func (a *App) observeState(mode uiObservationMode) uiStateObservation {
 	v := UIStateSnapshot{Collaboration: a.collaborationUIState(), Restart: a.restarts.Status(a.restartHost()), UserShortcuts: a.userShortcutState(), CommandSequences: a.sequenceState(), CommandForm: a.commandFormState(), ExportNotice: a.exportNotice, Notifications: a.notificationUIState(), SettingsSession: a.settingsSession, CommandOutput: UICommandOutputState{ProjectionToken: a.commandOutputToken(), Bytes: len(runtime.panel.resultJSON), PreviewLimit: commandPreviewBytes, Limited: runtime.panel.outputLimited, Expanded: runtime.panel.outputExpanded}, Focus: a.keyboardSnapshot(), Themes: a.themeList(a.prefs.Language), ThemePreview: a.themes.State.Previewing(), SSHConnections: connections.Known(a.prefs.SSHProfiles), Git: a.connections.Program(a.prefs.GitExecutable), AppVersion: buildinfo.Version, Build: buildinfo.Build, Channel: buildinfo.Channel, Version: UICommandSchema, Repositories: make([]UIRepositoryState, 0, a.sessions.Len()), Jobs: []UIJobState{}, Commands: commands.users, Error: a.applicationError(),
 		Layout:         UILayoutState{InterfaceZoom: interfaceZoom(a.prefs.InterfaceZoom), Typefaces: maps.Clone(a.prefs.Typefaces), TitlebarToken: a.titlebarSettingsToken(), ToolbarSlots: titlebar.SlotCount(a.prefs.ToolbarSlots), ToolbarActions: a.toolbarActionStates(), ToolbarFixedActions: toolbarStates(a.fixedToolbarActions()), ToolbarRecentActions: toolbarStates(a.recentToolbarActions()), Font: a.prefs.Font, FontSize: a.prefs.FontSize, TabSize: a.prefs.TabSize, SidebarVisible: !a.sidebarHidden(), SidebarPreferredVisible: !a.prefs.SidebarHidden, SidebarWidth: a.prefs.Sidebar, HistoryHeight: a.prefs.History, GraphLaneSpacing: historyview.NormalizeGraphLaneSpacing(a.prefs.GraphLaneSpacing), FilesWidth: a.prefs.Files, Theme: a.prefs.Theme, Language: language(a.prefs.Language), ListHoverDisabled: slices.Clone(a.prefs.ListHoverDisabled), DiffMarkerPosition: normalizedDiffMarkerPosition(a.prefs.DiffMarkerPosition), AvatarSource: a.prefs.avatars().Known().Source, AvatarShape: a.prefs.avatars().Known().Shape, DiffColumns: columns, Wrap: a.prefs.Wrap, DiffWrap: a.prefs.Wrap, SourceWrap: sourceWrapValue(a.prefs.Wrap, a.prefs.SourceWrap), BlameWrap: a.prefs.BlameWrap, SearchContextWrap: a.prefs.SearchContextWrap, MarkdownCodeWrap: a.prefs.MarkdownCodeWrap, CommandOutputWrap: a.prefs.CommandOutputWrap, ShowWhitespace: a.prefs.ShowWhitespace, DiffContext: defaultDiffContext(a.prefs.DiffContext)},
 		CommandLibrary: a.commandLibraryStateFrom(commands), CommandDefinitions: a.definitionState(),
-		Panels: UIPanelState{a.commands.library.open, a.catalog.panel.Open, a.themes.State.Open(), a.connections.State.Open(), runtime.panel.open, a.settings, a.palette, a.actionView.open, a.logs.State.Open(), a.updates.State.Open(), a.messageOpen, a.about.state.Open()},
+		Panels: UIPanelState{a.commands.library.open, a.catalog.panel.Open, a.themes.State.Open(), a.connections.State.Open(), runtime.panel.open, a.settings, a.palette, a.operations.State.Open(), a.logs.State.Open(), a.updates.State.Open(), a.messageOpen, a.about.state.Open()},
 		About:  a.about.state.Summary(a.commandRun()),
-		Drafts: UIAppDrafts{RepositoryPath: a.pathInput, NavigatorQuery: a.navigator.query, OperationFilter: a.actionView.filter, DiagnosticQuery: a.logs.State.Query(), DiagnosticLevel: a.logs.State.Level(), CommandID: runtime.panel.id, CommandArguments: runtime.panel.values}}
+		Drafts: UIAppDrafts{RepositoryPath: a.pathInput, NavigatorQuery: a.navigator.query, OperationFilter: a.operations.State.Query(), DiagnosticQuery: a.logs.State.Query(), DiagnosticLevel: a.logs.State.Level(), CommandID: runtime.panel.id, CommandArguments: runtime.panel.values}}
 	v.Automation = a.automationState()
 	// Observe the current file once for this state. The reader catalog
 	// validates its own mount before using the resulting side values.
@@ -459,14 +461,14 @@ func (a *App) observeState(mode uiObservationMode) uiStateObservation {
 	}
 	v.DraftForms = a.draftFormStates()
 	v.RepositoryBrowser = a.browse.Report(a.browseHost())
-	v.Operations = a.operationsUIState()
+	v.Operations = a.operations.Summary(a.operationsHost())
 	v.CommitMessage = a.commitMessageState()
 	if a.settings {
 		v.SettingsNumbers = a.settingsNumbers()
 	}
 	v.Navigator = a.navigatorUIState()
 	refs := a.commandJobRefs()
-	v.Activity = a.activityUIStateFor(refs)
+	v.Activity = a.activity.Summary(activityHost{featureHost{a}, refs})
 	v.Updates = a.updates.Summary(a.updatesHost())
 	v.Catalog = a.catalogUIState()
 	v.Diagnostics = a.logs.Summary(a.logsHost())
@@ -682,7 +684,7 @@ func (a *App) observeState(mode uiObservationMode) uiStateObservation {
 	// Descriptive records change while a command is being recorded. Keep those
 	// observations out of the UI model token; operations has its own collection
 	// token. Its user-controlled filters/expansion still belong to UI state.
-	operations := v.Operations
+	history := v.Operations
 	readers := v.Readers
 	// The command output may itself display ui.state. Its document generation
 	// has a separate reader token; including it in the model revision would
@@ -691,7 +693,7 @@ func (a *App) observeState(mode uiObservationMode) uiStateObservation {
 	if slices.ContainsFunc(readers, isOutput) {
 		v.Readers = slices.DeleteFunc(slices.Clone(readers), isOutput)
 	}
-	v.Operations = UIOperationsState{Open: operations.Open, Query: operations.Query, Scope: operations.Scope, Result: operations.Result, Expanded: a.actionView.expanded, Recording: operations.Recording}
+	v.Operations = a.operations.Choices(history)
 	outputToken := v.CommandOutput.ProjectionToken
 	v.CommandOutput.ProjectionToken = ""
 	freshness := make([]external.Freshness, len(v.Repositories))
@@ -706,7 +708,7 @@ func (a *App) observeState(mode uiObservationMode) uiStateObservation {
 		v.Repositories[i].Freshness = freshness[i]
 	}
 	v.CommandOutput.ProjectionToken = outputToken
-	v.Operations = operations
+	v.Operations = history
 	v.Readers = readers
 	if !runtime.initialized || hash != runtime.fingerprint {
 		runtime.revision++

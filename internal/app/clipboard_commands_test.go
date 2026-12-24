@@ -6,11 +6,12 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/egoist/mygo/ui"
 	"xggit/internal/cmdexec"
 	"xggit/internal/feature"
 	"xggit/internal/gitread"
 	"xggit/internal/workspacenav"
+
+	"github.com/egoist/mygo/ui"
 )
 
 func clipboardFixture(t *testing.T) (*App, *page, *ui.Tester) {
@@ -145,7 +146,7 @@ func TestClipboardCommandsResultSnapshotUIAndRecoveryWithoutReplay(t *testing.T)
 	if tt.Clipboard() != a.commands.panel.resultJSON {
 		t.Fatal("copied preview instead of full output")
 	}
-	a.actionView.entries = records
+	a.operations.Refresh(a.operationsHost())
 	copyRun(t, a, cmdexec.Args{Kind: "operation", Target: records[len(records)-1].ID})
 	if !strings.Contains(tt.Clipboard(), "clipboard.copy") {
 		t.Fatal("operation not copied")

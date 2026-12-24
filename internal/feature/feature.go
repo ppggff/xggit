@@ -110,6 +110,7 @@ type Command[H Host] struct {
 	definition Definition
 	arguments  reflect.Type
 	prepare    func(H, json.RawMessage) (Prepared[H], error)
+	answer     func(H, json.RawMessage) (any, *cmdkernel.Error) // of a query
 }
 
 // Prepared is one of: work that the feature carries out, or something that the
@@ -133,3 +134,20 @@ func (c Command[H]) Arguments() reflect.Type { return c.arguments }
 func (c Command[H]) Definition() Definition { return c.definition }
 
 func (c Command[H]) Prepare(h H, raw json.RawMessage) (Prepared[H], error) { return c.prepare(h, raw) }
+
+// NewQuery declares a command that only reads what is there. It is not
+// recorded, and nobody can tell that it has run.
+func NewQuery[H Host, A any](d Definition, answer func(H, A) (any, *cmdkernel.Error)) Command[H] {
+	d.State, d.Result = StateObservation, ResultObservation
+	return Command[H]{definition: d, arguments: reflect.TypeFor[A](), answer: func(h H, raw json.RawMessage) (any, *cmdkernel.Error) {
+		args, err := Decode[A](raw)
+		if err != nil {
+			return nil, &cmdkernel.Error{Code: "invalid_arguments", Message: err.Error()}
+		}
+		return answer(h, args)
+	}}
+}
+
+func (c Command[H]) Query() bool { return c.answer != nil }
+
+func (c Command[H]) Answer(h H, raw json.RawMessage) (any, *cmdkernel.Error) { return c.answer(h, raw) }

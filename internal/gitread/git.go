@@ -371,6 +371,17 @@ func (r *Repo) Stashes(ctx context.Context) ([]Ref, error) {
 // The remaining Query fields constrain that union (e.g. text or file history).
 type HistoryFilter struct{ Path, Since, Until string }
 
+// Label describes the filter to the user; text translates a message key.
+func (f HistoryFilter) Label(text func(string) string) string {
+	var parts []string
+	for _, part := range []struct{ key, value string }{{"路径：", f.Path}, {"起始：", f.Since}, {"结束：", f.Until}} {
+		if part.value != "" {
+			parts = append(parts, text(part.key)+part.value)
+		}
+	}
+	return strings.Join(parts, " · ")
+}
+
 type Query struct {
 	Filters                        []HistoryFilter
 	Order                          string

@@ -1,5 +1,7 @@
 package pagekind
 
+import "strings"
+
 // List is the main list a kind of page shows.
 type List string
 
@@ -74,3 +76,14 @@ func (k Kind) Traits() Traits {
 
 // HasPaneSplit reports whether the page has a divider of its own to remember.
 func (t Traits) HasPaneSplit() bool { return t.SplitMax > 0 }
+
+// Title translates the prefix of a title that was made for this kind of page.
+// What follows may itself be a message key or hold another separator.
+func (k Kind) Title(title string, text func(string) string) string {
+	if prefix, rest, ok := strings.Cut(title, " · "); ok {
+		if label := k.Traits().Titles[prefix]; label != "" {
+			return text(label) + " · " + rest
+		}
+	}
+	return title
+}

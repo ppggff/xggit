@@ -3,7 +3,6 @@ package app
 import (
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
-	"xggit/internal/operation"
 )
 
 func (a *App) captureExecutionReceipts(e *cmdexec.Execution) {
@@ -20,10 +19,4 @@ func (a *App) captureExecutionReceipts(e *cmdexec.Execution) {
 			a.captureSequenceContext(sequenceOwnerOf(e), r, e.Result)
 		}
 	}
-}
-
-type UIOperationReceipts struct {
-	OperationID string                    `json:"operationId"`
-	Summary     operation.ReceiptSummary  `json:"summary"`
-	History     *operation.ReceiptHistory `json:"history"`
 }

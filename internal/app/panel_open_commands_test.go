@@ -13,6 +13,7 @@ import (
 	"xggit/internal/feature"
 	"xggit/internal/feature/connections"
 	"xggit/internal/feature/logs"
+	"xggit/internal/feature/operations"
 	"xggit/internal/selfupdate"
 )
 
@@ -28,8 +29,25 @@ func openTestPanel(t *testing.T, a *App, id string, args cmdexec.Args) cmdexec.R
 // A pre-existing visible log is fixture state, without an additional user root
 // in tests whose subject is the exact retained record collection.
 func installOperationsViewFixture(a *App) {
-	a.actionView.open = true
-	a.refreshOperationEntries()
+	showHistory(a, true)
+}
+
+func showHistory(a *App, open bool) {
+	a.operations.State = a.operations.State.WithOpen(open, a.operations.State.Session())
+	if open {
+		a.operations.Refresh(a.operationsHost())
+	}
+}
+
+// setHistory installs a changed view of the history, as a saved one.
+func setHistory(a *App, edit func(*operations.SavedHistory)) {
+	v := a.operations.State.Save()
+	edit(&v)
+	a.operations.Restore(a.operationsHost(), v)
+}
+
+func wordsIn(locale string) func(string) string {
+	return func(key string) string { return localize(locale, key) }
 }
 
 // Draft/widget tests start from an installed edit session, without toolbar-use
@@ -46,7 +64,8 @@ func TestPanelOpenActualDraftsEffectsAndNoUnrelatedCancellation(t *testing.T) {
 	for _, id := range []string{"settings.open", "repo.ssh.dialog", "operations.open", "app.updates"} {
 		t.Run(id, func(t *testing.T) {
 			a, s, p := operationFixture(t)
-			a.commands.panel.open, a.activity.open = true, true
+			a.commands.panel.open = true
+			showActivity(a, true)
 			editSSH(a, func(f *connections.Form) { f.Port, f.Path = "invalid draft", "/unfinished path" })
 			canceled := 0
 			s.undo.cancel = func() { canceled++ }
@@ -187,9 +206,10 @@ func TestPanelUpdateTransactionReadFailureAndLiveOwnership(t *testing.T) {
 	if err := os.WriteFile(path, []byte("invalid JSON"), 0600); err != nil {
 		t.Fatal(err)
 	}
-	a.commands.panel.open, a.activity.open = true, true
+	a.commands.panel.open = true
+	showActivity(a, true)
 	r := a.invokeCommand("app.updates", "test", cmdexec.Args{})
-	if r.Status != "failed" || len(r.Receipts) != 0 || a.updates.State.Open() || !a.commands.panel.open || !a.activity.open {
+	if r.Status != "failed" || len(r.Receipts) != 0 || a.updates.State.Open() || !a.commands.panel.open || !a.activity.State.Open() {
 		t.Fatal("failed disk read published or hid source", r)
 	}
 	setUpdateTransaction(a, selfupdate.Transaction{ID: "live", Phase: "installing"})
@@ -241,7 +261,7 @@ func TestPanelDiagnosticTransitionsKeepRootAndCancelOwnedReads(t *testing.T) {
 		t.Fatal("closed origin accepted", r)
 	}
 	setLogs(a, func(v *logs.Saved) { v.Diagnostics = true })
-	if r := a.invokeCommand("diagnostics.operations", "test", cmdexec.Args{}); r.Status != "rejected" || a.actionView.open {
+	if r := a.invokeCommand("diagnostics.operations", "test", cmdexec.Args{}); r.Status != "rejected" || a.operations.State.Open() {
 		t.Fatal("wrong origin accepted", r)
 	}
 }
@@ -307,7 +327,7 @@ func TestPanelSnapshotInstallationPreservesDraftsWithoutOpeningCommands(t *testi
 	}
 	setUpdateManager(b, m)
 	b.restorePanels()
-	if !b.settings || b.settingsDraft.Font != a.settingsDraft.Font || b.settingsDraft.autoLimitText != "invalid limit" || sshForm(b) != sshForm(a) || !b.actionView.open || b.actionView.filter != "kept filter" || !b.actionView.repoOnly || !b.updates.State.Open() || b.updates.Task().Busy || b.openJob.Busy || gitTask(b).Busy || sshTask(b).Busy || len(b.commands.executions) != 0 || b.settingsSession != 0 || b.connections.State.Session() != 0 || b.commands.panel.id != "updates.install" || b.commands.panel.result.RequestID != "" || b.keyboard.Waiting().Key != "" || (b.actions != nil && len(b.actions.Snapshot()) != 0) {
+	if !b.settings || b.settingsDraft.Font != a.settingsDraft.Font || b.settingsDraft.autoLimitText != "invalid limit" || sshForm(b) != sshForm(a) || !b.operations.State.Open() || b.operations.State.Query() != "kept filter" || b.operations.State.Scope() != "repository" || !b.updates.State.Open() || b.updates.Task().Busy || b.openJob.Busy || gitTask(b).Busy || sshTask(b).Busy || len(b.commands.executions) != 0 || b.settingsSession != 0 || b.connections.State.Session() != 0 || b.commands.panel.id != "updates.install" || b.commands.panel.result.RequestID != "" || b.keyboard.Waiting().Key != "" || (b.actions != nil && len(b.actions.Snapshot()) != 0) {
 		t.Fatal("snapshot replayed an opener, submitted a draft, or lost owned state")
 	}
 }

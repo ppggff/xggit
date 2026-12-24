@@ -228,3 +228,26 @@ func (p *page) retargetDetail(selected bool) {
 func (p *page) dropDetailMode() {
 	p.detail.park(detailTarget{selected: p.detail.next.selected})
 }
+
+// retirePage stops the work of a page that is closed.
+func (a *App) retirePage(s *session, p *page) {
+	a.cancelLocationPageCommands(p)
+	if s.current() == p {
+		cancelResultOpen(s)
+		s.workJob.Stop()
+		s.locateJob.Stop()
+	}
+	s.navigation.remove(p)
+	stopPreviewResources(p)
+	p.sourceJob.Stop()
+	p.locationJob.Stop()
+	p.metadataJob.Stop()
+	p.stopHistoryWorkers()
+	p.referenceJob.Stop()
+	p.primaryJob.Stop()
+	p.searchReading.job.Stop()
+	p.detailJob.Stop()
+	p.statsJob.Stop()
+	p.fileJob.Stop()
+	p.treeJob.Stop()
+}

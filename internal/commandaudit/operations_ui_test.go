@@ -9,10 +9,7 @@ import (
 
 func TestOperationsBoundaryRejectsBusinessOwnersAndNativeBypasses(t *testing.T) {
 	for _, tc := range []struct{ file, source, want string }{
-		{"internal/app/operations_host.go", `func(a *App)consumeOperationsReport(){a.ExecuteUICommand(request)}`, "original owner, reading or inspection guard missing"},
-		{"internal/app/operations_projection.go", `func(a *App)operationsReadingValue(){return a.operationsUI.Reading()}`, "original owner, reading or inspection guard missing"},
-		{"internal/app/operation_commands.go", `func(a *App)refreshOperationEntries(){a.actionView.entries=a.actions.Snapshot()}`, "original owner, reading or inspection guard missing"},
-		{"internal/app/operation_commands.go", `func(a *App)resolveOperationControl(){return plan}`, "original owner, reading or inspection guard missing"},
+		{"internal/app/operations_host.go", `func(a *App)consumeOperations(){a.ExecuteUICommand(request)}`, "original owner, reading or inspection guard missing"},
 		{"internal/app/panel_open_commands.go", `func(a *App)panelOpenKey(){return key}`, "original owner, reading or inspection guard missing"},
 		{"internal/operationsui/nested/helper.go", `import a "xggit/internal/app";var owner *a.App`, "imports authority"},
 		{"internal/operationsui/helper.go", `import d "xggit/internal/operation";var records []d.Record`, "imports authority"},
@@ -30,7 +27,7 @@ func TestOperationsBoundaryRejectsBusinessOwnersAndNativeBypasses(t *testing.T) 
 		{"internal/operationsview/snapshot.go", `func(s Snapshot)Rows()[]Row{return s.rows}`, "clone or fixed native identity missing"},
 		{"internal/operationsview/snapshot.go", `func cloneRows(rows []Row)[]Row{return rows}`, "clone or fixed native identity missing"},
 		{"internal/app/operations_host.go", `func(a *App)operationsView(c *Context){helper(a)}`, "assembly executes unbounded helper"},
-		{"internal/app/operations_host.go", `func(a *App)operationsView(c *Context){a.actionView.filter="x"}`, "assembly writes business state"},
+		{"internal/app/operations_host.go", `func(a *App)operationsView(c *Context){a.operations.State=x}`, "assembly writes business state"},
 		{"internal/app/operations_host.go", `func(a *App)operationsView(c *Context){ui.Button(c,"x").OnClick(func(){a.invokeCommand(id,source,args)})}`, "assembly captures business closure"},
 		{"internal/app/old.go", `func inspectRecordedCommand(c *Context,value *string){}`, "retired business text binding"},
 	} {
