@@ -2,6 +2,7 @@ package commandaudit
 
 import (
 	"go/ast"
+	"go/token"
 	"go/types"
 	"slices"
 	"strings"
@@ -151,6 +152,73 @@ var openings = map[string][]string{
 	connectionsFeature + ".Remember":      {"app/connections_pages.go:*App.rememberSSHServer"},
 }
 
+// settingsWriters save settings for a feature, which installs them together with
+// its own effects.
+var settingsWriters = []string{
+	"app/settings_apply.go:connectionSettings.write",
+	"app/browse_pages.go:browseSettings.SaveVisits",
+}
+
+// checkSettingsWriter refuses a writer that installs before the file is written
+// or without being asked to by what it returns.
+func checkSettingsWriter(r *Report, pkg *appsource.Package, owner string, fn *ast.FuncDecl) {
+	if !slices.Contains(settingsWriters, owner) {
+		return
+	}
+	saved := token.NoPos
+	ast.PreorderStack(fn.Body, nil, func(n ast.Node, stack []ast.Node) bool {
+		inside := slices.ContainsFunc(stack, func(n ast.Node) bool { _, ok := n.(*ast.FuncLit); return ok })
+		switch v := n.(type) {
+		case *ast.CallExpr:
+			if sel, ok := v.Fun.(*ast.SelectorExpr); ok && sel.Sel.Name == "persistPrefs" && !inside {
+				saved = v.Pos()
+			}
+		case *ast.AssignStmt:
+			for _, lhs := range v.Lhs {
+				if holdsSettings(pkg.Info, lhs) && (!inside || !saved.IsValid()) {
+					r.Violations = append(r.Violations, "settings installed before their feature asks for it: "+owner)
+				}
+			}
+		}
+		return true
+	})
+	if !saved.IsValid() {
+		r.Violations = append(r.Violations, "settings installed without being written: "+owner)
+	}
+}
+
+// holdsSettings reports the settings of the application, or a part of them.
+func holdsSettings(info *types.Info, expr ast.Expr) bool {
+	for {
+		sel, ok := ast.Unparen(expr).(*ast.SelectorExpr)
+		if !ok {
+			return false
+		}
+		if sel.Sel.Name == "prefs" && typeName(info.TypeOf(sel.X)) == "xggit/internal/app.App" {
+			return true
+		}
+		expr = sel.X
+	}
+}
+
+// succeeds reports whether a state is made from the state of the same feature
+// by the methods that change it.
+func succeeds(info *types.Info, value ast.Expr, state types.Type) bool {
+	made := false
+	for {
+		call, ok := ast.Unparen(value).(*ast.CallExpr)
+		if !ok {
+			sel, ok := ast.Unparen(value).(*ast.SelectorExpr)
+			return made && ok && sel.Sel.Name == "State" && types.Identical(info.TypeOf(sel), state)
+		}
+		sel, ok := call.Fun.(*ast.SelectorExpr)
+		if !ok || info.Selections[sel] == nil || !types.Identical(info.TypeOf(sel.X), state) {
+			return false
+		}
+		made, value = true, sel.X
+	}
+}
+
 // checkFeatureControllers judges by type, so that another name for the
 // application or for a controller does not get around it.
 func checkFeatureControllers(r *Report, packages []*appsource.Package) {
@@ -165,14 +233,38 @@ func checkFeatureControllers(r *Report, packages []*appsource.Package) {
 		for _, file := range pkg.Files {
 			rel := pkg.File(pkg.FileSet.PositionFor(file.Pos(), false).Filename)
 			for _, decl := range file.Decls {
+				if fn, ok := decl.(*ast.FuncDecl); ok {
+					checkSettingsWriter(r, pkg, strings.TrimPrefix(rel, "internal/")+":"+FunctionName(pkg.FileSet, fn), fn)
+				}
 				ast.PreorderStack(decl, nil, func(n ast.Node, stack []ast.Node) bool {
-					expr, ok := n.(ast.Expr)
-					if !ok {
-						return true
-					}
 					owner := strings.TrimPrefix(rel, "internal/") + ":" + declaredOwner(pkg, append(stack, n))
 					issue := func(what string) {
 						r.Violations = append(r.Violations, "feature controller "+what+": "+owner)
+					}
+					// state reports the state that a controller keeps.
+					state := func(expr ast.Expr) bool {
+						sel, ok := ast.Unparen(expr).(*ast.SelectorExpr)
+						if !ok || sel.Sel.Name != "State" {
+							return false
+						}
+						rule, ok := limited(pkg.Info.TypeOf(sel.X))
+						return ok && rule.keeper != ""
+					}
+					switch v := n.(type) {
+					case *ast.AssignStmt:
+						for i, lhs := range v.Lhs {
+							if state(lhs) && (len(v.Rhs) != len(v.Lhs) || !succeeds(pkg.Info, v.Rhs[i], pkg.Info.TypeOf(lhs))) {
+								issue("given a state that does not follow from its own")
+							}
+						}
+					case *ast.UnaryExpr:
+						if v.Op == token.AND && state(v.X) {
+							issue("state shared")
+						}
+					}
+					expr, ok := n.(ast.Expr)
+					if !ok {
+						return true
 					}
 					if sel, ok := expr.(*ast.SelectorExpr); ok {
 						if s := pkg.Info.Selections[sel]; s != nil && s.Kind() != types.FieldVal {

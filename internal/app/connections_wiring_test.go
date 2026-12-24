@@ -1,6 +1,9 @@
 package app
 
 import (
+	"context"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -12,6 +15,7 @@ import (
 	"xggit/internal/connectionui"
 	"xggit/internal/connectionview"
 	"xggit/internal/feature/connections"
+	"xggit/internal/gitread"
 	"xggit/internal/repocatalog"
 )
 
@@ -246,5 +250,61 @@ func TestAnotherGitProgramForgetsTheLastTest(t *testing.T) {
 	auxiliaryRun(t, a, "settings.edit", cmdexec.Args{Fields: []cmdexec.FormField{{Name: "gitExecutable", Value: "/another/git"}}})
 	if gitProgram(a).Probe != nil {
 		t.Fatal("shows the test of the earlier program")
+	}
+}
+
+func TestServerOfARefusedCommitIsNotRemembered(t *testing.T) {
+	a, _, _ := operationFixture(t)
+	begin := func() *cmdexec.Execution {
+		id := newCommandRequestID()
+		k, err := cmdkernel.New(context.Background(), cmdkernel.Start{ExecutionID: id, CommandID: "repo.ssh.open"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return cmdexec.New(cmdexec.Result{RequestID: id, CommandID: "repo.ssh.open"}, k, nil)
+	}
+	e := begin()
+	e.Kernel.Cancel("canceled", "test")
+	if a.rememberSSHServer(e, gitread.SSHConfig{Host: "late"}) || len(a.prefs.SSHProfiles) != 0 || len(e.Kernel.Snapshot().Receipts) != 0 {
+		t.Fatal("remembered a server that no receipt tells of", a.prefs.SSHProfiles)
+	}
+	if e = begin(); !a.rememberSSHServer(e, gitread.SSHConfig{Host: "kept"}) || len(a.prefs.SSHProfiles) != 1 {
+		t.Fatal("forgot the server", a.prefs.SSHProfiles)
+	}
+}
+
+func TestProfileThatFailsOnItsSecondServerIsRecordedAsPartial(t *testing.T) {
+	a, _, wait := sharedProfileFixture(t)
+	bin := t.TempDir()
+	if err := os.WriteFile(filepath.Join(bin, "ssh"), []byte("#!/bin/sh\ncase \"$*\" in *zeta*) exit 255;; esac\nfor last do :; done\nexec /bin/sh -c \"$last\"\n"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
+	t.Cleanup(func() { a.sshTransport.Close() })
+	if err := a.catalogUpdate(func(c *repocatalog.Catalog) error {
+		for _, name := range []string{"alpha", "zeta"} {
+			if err := c.PutConnection(repocatalog.ConnectionProfile{ID: name, Name: name, Host: name}); err != nil {
+				return err
+			}
+		}
+		if err := c.PutExecution(repocatalog.ExecutionProfile{ID: "remote", Name: "Remote", Backend: repocatalog.SSHGit, Git: "git", Adapter: "ssh-native"}); err != nil {
+			return err
+		}
+		_, err := c.RegisterObserved(repocatalog.Source{Kind: repocatalog.SSHGit, ExecutionID: "remote", CanonicalIdentity: "alpha", TargetObserved: true, SSH: &repocatalog.SSHLocation{ConnectionID: "alpha", Path: "/repo"}}, []string{"alpha:/repo"})
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	before := a.catalog.store.Snapshot().Revision
+	r := wait(a.ExecuteUICommand(a.pageCommandRequest("execution.configure", `{"target":"remote","name":"Other","connection":"zeta"}`)).RequestID)
+	if r.Status != "failed" || len(presentationFacts(r, "execution.probed")) != 1 || len(presentationFacts(r, "execution.configured")) != 0 || len(r.Tasks) != 2 || r.Tasks[0].Status != "ok" || r.Tasks[1].Status != "ssh-error" {
+		t.Fatal("lost what the first server answered", r.Status, r.Error, r.Tasks)
+	}
+	record := retainedCommandRecord(t, a, r.ActionID)
+	if record.Status != "partial" || !record.AfterApplied || record.Receipts == nil || len(record.Receipts.Items) != 1 || record.Receipts.Items[0].Effects[0].Kind != "execution.probed" {
+		t.Fatal("recorded something else", record.Status, record.Receipts)
+	}
+	if a.catalog.store.Snapshot().Revision != before {
+		t.Fatal("saved a profile that does not work everywhere")
 	}
 }

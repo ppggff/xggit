@@ -44,7 +44,12 @@ func loadControllers(t *testing.T, sources map[string]string) []*appsource.Packa
 		if rule.owners != nil {
 			receiver = typ
 		}
-		fmt.Fprintf(text, "type %s struct { State int; other *%s }\n", typ, typ)
+		state := "int"
+		if rule.keeper != "" {
+			state = "Condition"
+			text.WriteString("type Condition struct{}\nfunc (c Condition) With() Condition { return c }\nfunc Fresh() Condition { return Condition{} }\n")
+		}
+		fmt.Fprintf(text, "type %s struct { State %s; other *%s }\n", typ, state, typ)
 		for _, method := range slices.Concat([]string{"Unlisted"}, slices.Sorted(maps.Keys(rule.steps)), rule.free) {
 			result, body := results[typ+"."+method], ""
 			if result != "" {
@@ -122,11 +127,20 @@ func TestApplicationDrivesControllersOnlyInTheirLifecycle(t *testing.T) {
 		`m := a.updates.Manager(); m.Capture()`,
 		`f := a.updates.Manager().Install; _ = f`,
 		`hold(a.updates.Manager()).Install()`,
+		`a.updates.State = updates.Condition{}`,
+		`a.updates.State = updates.Fresh()`,
+		`a.updates.State = updates.Fresh().With()`,
+		`var s updates.Condition; a.updates.State = s.With()`,
+		`var s updates.Condition; _, a.updates.State = 0, s`,
+		`a.updates.State = b.updates.State`,
+		`s := &a.updates.State; *s = updates.Condition{}`,
+		`c := a; (c.restarts).State = restart.Condition{}`,
 		`var m interface{ Install() } = a.updates.Manager(); m.Install()`,
 	}
 	allowed := []string{
 		`a.updates.Offers()`,
-		`a.updates.State = 1; b.updates.State++`,
+		`a.updates.State = a.updates.State.With()`,
+		`a.updates.State = a.updates.State.With().With()`,
 		`a.updatesHost().Updates().Offers()`,
 		`a.restarts.Pending()`,
 		`m := a.updates.Manager(); m.Close(); m.Load()`,
@@ -197,7 +211,7 @@ type storeField struct { Store *d.Store }
 		`var s cutAlias; write := s.WriteBundle; write()`,
 	}, []string{
 		`a.logs.Save(); a.logs.Summary()`,
-		`a.logs.State = 1`,
+		`a.logs.State = a.logs.State.With()`,
 		`a.logsHost().Logs().Token()`,
 		`a.store.Snapshot(); d.Default.Archive(); d.Default.Close()`,
 		`var s interface{ Close() } = a.store; s.Close()`,
@@ -298,6 +312,31 @@ func (a *App) closeBrowser() { a.browse.HandOver() }
 	}
 }
 
+func TestSettingsOfAFeatureAreWrittenBeforeTheyAreInstalled(t *testing.T) {
+	for body, refused := range map[string]bool{
+		`next := s.a.prefs; if err := s.a.persistPrefs(next); err != nil { return nil, err }; return func() { s.a.prefs = next }, nil`:                                false,
+		`next := s.a.prefs; if err := s.a.persistPrefs(next); err != nil { return nil, err }; return func() { s.a.prefs.Git = next.Git }, nil`:                        false,
+		`next := s.a.prefs; s.a.prefs = next; if err := s.a.persistPrefs(next); err != nil { return nil, err }; return func() {}, nil`:                                true,
+		`next := s.a.prefs; if err := s.a.persistPrefs(next); err != nil { return nil, err }; s.a.prefs = next; return func() {}, nil`:                                true,
+		`next := s.a.prefs; s.a.prefs.Git = "x"; if err := s.a.persistPrefs(next); err != nil { return nil, err }; return func() {}, nil`:                             true,
+		`next := s.a.prefs; return func() { s.a.prefs = next }, nil`:                                                                                                  true,
+		`next := s.a.prefs; return func() { _ = s.a.persistPrefs(next); s.a.prefs = next }, nil`:                                                                      true,
+		`next := s.a.prefs; install := func() { s.a.prefs = next }; install(); if err := s.a.persistPrefs(next); err != nil { return nil, err }; return install, nil`: true,
+	} {
+		var r Report
+		checkFeatureControllers(&r, loadControllers(t, map[string]string{"internal/app/settings_apply.go": `package app
+type prefs struct { Git string }
+type App struct { prefs prefs }
+func (a *App) persistPrefs(prefs) error { return nil }
+type connectionSettings struct { a *App }
+func (s connectionSettings) write() (func(), error) { ` + body + ` }
+`}))
+		if (len(r.Violations) != 0) != refused {
+			t.Error(body, r.Violations)
+		}
+	}
+}
+
 // The rules name methods and functions of this repository, so that a renamed
 // one cannot leave a rule that watches nothing.
 func TestControllerRulesNameWhatExists(t *testing.T) {
@@ -350,6 +389,7 @@ func TestControllerRulesNameWhatExists(t *testing.T) {
 		}
 		exist(owners)
 	}
+	exist(settingsWriters)
 	for name, owners := range openings {
 		dot := strings.LastIndex(name, ".")
 		if !declares(strings.TrimPrefix(name[:dot], "xggit/")+"/*.go", "", name[dot+1:]) {
