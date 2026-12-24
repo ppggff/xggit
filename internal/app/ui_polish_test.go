@@ -6,6 +6,7 @@ import (
 
 	"github.com/egoist/mygo/ui"
 	"xggit/internal/cmdexec"
+	"xggit/internal/viewui"
 )
 
 func TestPolishDialogLinksUseReadableInk(t *testing.T) {
@@ -15,14 +16,14 @@ func TestPolishDialogLinksUseReadableInk(t *testing.T) {
 		link := a.aboutProjection().Values().LinkText
 		var ssh ui.Color
 		ui.NewTester(func(c *ui.Context) { c.SetTheme(th); ssh = a.connectionStyle(c).LinkText }, 700, 500)
-		ratio := themeContrast(link, th.Background)
+		ratio := viewui.Contrast(link, th.Background)
 		if link != ssh || ratio < 4.5 {
 			t.Fatalf("%s: link=%v, ssh=%v, contrast=%.2f", name, link, ssh, ratio)
 		}
 		t.Logf("%s %.2f", name, ratio)
 		custom := *th
 		custom.Background = link
-		if themeContrast(dialogLinkColor(&custom), custom.Background) < 4.5 {
+		if viewui.Contrast(dialogLinkColor(&custom), custom.Background) < 4.5 {
 			t.Fatal("custom background hid link", name)
 		}
 	}

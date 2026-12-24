@@ -96,11 +96,6 @@
       "digest": "ed4b2e0fb130e7e5bbf762ee0864967c2a382cf4dd06e816ade32bc3f3835879",
       "reason": "仅计算浮层可见整行数并跟踪当前过滤、游标和视口变化，不持有用户动作或业务对象。"
     },
-    "internal/app/about_host.go:*App.buildLabel": {
-      "kind": "component",
-      "digest": "02ef5d918439fba1ae6b41e6a187eb4905385bc0d1b0eef11c988767cfdd8e18",
-      "reason": "只读取构建号与渠道常量，复用界面翻译，未知渠道按原值显示，不修改更新配置。"
-    },
     "internal/stdreader/bars.go:*GoToLineBar.Status": {
       "kind": "component",
       "digest": "03869454bf00620e8878187d8800593f403cc98158bb4f955596ed16cd6a0e1f",
@@ -1118,8 +1113,8 @@
     },
     "internal/app/reading.go:settingsDraftFor": {
       "kind": "command-entry",
-      "digest": "70a21dd68ce08184341bc45e3846170d38af2f321bb6f0965efe8f9fd7db6784",
-      "reason": "为打开设置创建独立的悬停类型草稿，空列表表示全部启用，不共享设置切片。 从已生效的自动检查间隔创建草稿，未保存过间隔时沿用 24 小时默认值。 从应用设置创建独立字体草稿，空映射表示继承，避免草稿共享应用状态。 使用记录草稿从独立的偏好副本初始化，不访问调用记录。 反馈草稿来自已保存开关，不带任何记录。 从已生效的头像设置创建草稿，未知值显示为默认选项。"
+      "digest": "5063c1c093ea1e31616f0cac088fa0889962d7b11bc81b73ced77af2f93a94bd",
+      "reason": "为打开设置创建独立的悬停类型草稿，空列表表示全部启用，不共享设置切片。 从已生效的自动检查间隔创建草稿，未保存过间隔时沿用 24 小时默认值。 从应用设置创建独立字体草稿，空映射表示继承，避免草稿共享应用状态。 使用记录草稿从独立的偏好副本初始化，不访问调用记录。 反馈草稿来自已保存开关，不带任何记录。 从已生效的头像设置创建草稿，未知值显示为默认选项。 The draft takes the known avatar source and shape from avatars.Settings, with the same defaults."
     },
     "internal/app/workspace_state.go:*App.restorePanels": {
       "kind": "command-entry",
@@ -1727,9 +1722,9 @@
       "reason": "G2b2b：git/ssh探测与settings/catalog实际事实保持分步；保存前预检必要kind，避免合同拒绝导致磁盘/内存分裂，部分保存真实前缀保持。 2026-11-12：逐项核对：此发布/协调入口只把a.UIState().Token换成等价a.uiStateToken()；原目标、guard、实际效果、失败和任务归属均保持。 保存设置成功后，在同一次发布中先用旧默认值固定既有页面，再安装候选偏好。 2026-12-24：逐项核对：执行配置改用按类型的取值函数读取，条件、写入和先后不变。 2026-12-24：执行配置、辅助面板、仓库目录事实改为按登记的种类读写，内容、条件和先后不变。"
     },
     "internal/app/execution_configuration_commands.go:*App.resolveExecutionConfiguration": {
-      "digest": "6c51fded4a9f10ae1568fd22a408b215995b2f0fa153d5f4d9e02df3218e46db",
+      "digest": "99042f6774c7e67974caacb4d2be49f1372b977bbe7d6255163166017e2283fa",
       "kind": "execution",
-      "reason": "接纳前规范化候选、验证数字/上限原文和必要窗口，克隆设置草稿并冻结SSH Binding/会话/代次；缺显式configure值拒绝。 保存设置前拒绝非绝对路径的头像文件夹，与提交上限和数字校验同处一处。"
+      "reason": "接纳前规范化候选、验证数字/上限原文和必要窗口，克隆设置草稿并冻结SSH Binding/会话/代次；缺显式configure值拒绝。 保存设置前拒绝非绝对路径的头像文件夹，与提交上限和数字校验同处一处。 The folder check moved to avatars.Settings.DirectoryValid with the same condition and message."
     },
     "internal/app/execution_configuration_commands.go:*App.retireExecutionConfiguration": {
       "digest": "5aaa04b07918c06b7b3f877b62a85cd87481b8ba4034c9ef6d497f9355ac0235",
@@ -3007,14 +3002,14 @@
       "reason": "D3b-clean: 新纳入固定轮转数字纯格式审查，无状态/IO/命令执行。"
     },
     "internal/app/app.go:*App.load": {
-      "digest": "3fc6d3bfff191e79a1e1471c675de2625b843455640d182b47b179dccc53e763",
+      "digest": "0f19c11e95481d6fb85a2d2ae98dde844695513f375c58b03f2a700bc72cf837",
       "kind": "execution",
-      "reason": "第四阶段：仅恢复应用偏好；缺失固定顺序时从旧Rank可见前缀构造完整脱离顺序，数量含0不变。此处不写盘、不重放命令；后续正常偏好保存持久化。 UI第二批逐项复核：system 为合法应用主题设置；加载直接安装，不重放选择。 读取到缺省或未知的增删标记位置时，在内存中恢复为固定栏。 读取应用偏好时规范化分支间距，旧文件沿用 24 点。 读取应用设置后规范化八个已知区域的字体覆盖，旧文件按原默认样式恢复，不执行命令。 头像来源和形状缺失或未知时在内存中恢复为姓名缩写与圆角方形，不写盘也不读取图片。"
+      "reason": "第四阶段：仅恢复应用偏好；缺失固定顺序时从旧Rank可见前缀构造完整脱离顺序，数量含0不变。此处不写盘、不重放命令；后续正常偏好保存持久化。 UI第二批逐项复核：system 为合法应用主题设置；加载直接安装，不重放选择。 读取到缺省或未知的增删标记位置时，在内存中恢复为固定栏。 读取应用偏好时规范化分支间距，旧文件沿用 24 点。 读取应用设置后规范化八个已知区域的字体覆盖，旧文件按原默认样式恢复，不执行命令。 头像来源和形状缺失或未知时在内存中恢复为姓名缩写与圆角方形，不写盘也不读取图片。 The avatar source and shape are still replaced by the defaults in memory when unknown, now by Settings.Known. Nothing is written or read for it."
     },
     "internal/app/reading.go:readingSettings": {
       "kind": "execution",
-      "digest": "72b5a097a398ffd45981ab3475fe0960501159d11da4c1bc4787be4001c46f93",
-      "reason": "保存统一连接开关时同步可读正文，旧版启用状态不自动继承。 记录开关作为独立偏好，仅由已校验的草稿合入候选设置，缺省保留原值。 主动反馈独立保存，缺少该字段的草稿不会改变当前选择。 合入头像来源、文件夹和形状。旧草稿缺少字段时保留当前值，不读取图片。"
+      "digest": "a148a85877857337f2007975653b6df5ad649cf44bb6719bef45322a1ef7df8f",
+      "reason": "保存统一连接开关时同步可读正文，旧版启用状态不自动继承。 记录开关作为独立偏好，仅由已校验的草稿合入候选设置，缺省保留原值。 主动反馈独立保存，缺少该字段的草稿不会改变当前选择。 合入头像来源、文件夹和形状。旧草稿缺少字段时保留当前值，不读取图片。 The avatar values are made known by avatars.Settings with the same defaults; an absent draft field still keeps the current choice."
     },
     "internal/app/titlebar_commands.go:*App.applyTitlebarSettings": {
       "digest": "254eadc6a692c8a4127aa996693ca7938339e537dbab12e61713b775d1158360",
@@ -4708,8 +4703,8 @@
     },
     "internal/app/settings_draft_commands.go:*App.resolveSettingsFields": {
       "kind": "execution",
-      "digest": "af21216b78d1fbe4d459ddbda05146d0ba71e91dc5c74eacff9aad5369e5d467",
-      "reason": "唯一连接开关写入草稿，拒绝旧正文开关，不在编辑时启动服务。 cliUsageRecording 仅接受布尔草稿，提交设置前不生效。 cliFeedback 只校验并设置布尔草稿，未保存不改变接收能力。 头像来源和形状只接受列出的取值，文件夹只写入草稿。应用设置前不读取图片，也不联网。 2026-12-24：辅助面板事实改为按登记的种类读写，内容、条件和先后不变。"
+      "digest": "d39d09517019bba645c00be899920257724cc8a0fc0e2ea6289de5f54c0cd8aa",
+      "reason": "唯一连接开关写入草稿，拒绝旧正文开关，不在编辑时启动服务。 cliUsageRecording 仅接受布尔草稿，提交设置前不生效。 cliFeedback 只校验并设置布尔草稿，未保存不改变接收能力。 头像来源和形状只接受列出的取值，文件夹只写入草稿。应用设置前不读取图片，也不联网。 2026-12-24：辅助面板事实改为按登记的种类读写，内容、条件和先后不变。 A source or shape is accepted when Known leaves it alone, which is the same list as before. Only the draft changes."
     },
     "internal/app/settings_draft_commands.go:*App.settingsDraftKey": {
       "digest": "3751cc5d9e533e3fc8e62b1fad5e8ae215b98eb40171967a575fabd2d9973efc",
@@ -4988,8 +4983,8 @@
     },
     "internal/app/pages.go:*session.stop": {
       "kind": "execution",
-      "digest": "e2570739b79237e06347010b3a9995984a1b553b9b622f5c002e19ef58b56450",
-      "reason": "关闭仓库逐页停止补全及定位工作，代次隔离迟到回调。 关闭仓库时一并停止各页的头像作者读取。"
+      "digest": "bb8df9f46147712b94c9310e987a0468705789fa0810733d05cf952be71d8480",
+      "reason": "关闭仓库逐页停止补全及定位工作，代次隔离迟到回调。 关闭仓库时一并停止各页的头像作者读取。 The external slot belongs to the session itself now, so it is stopped without asking whether a check ever ran. Stopping an idle slot only advances its generation."
     },
     "internal/previewexec/image.go:DecodeImage": {
       "digest": "f9974d248253bd39dbeb3b654bfeab5efa982e438333a47c126615bdedcc958a",
@@ -5448,8 +5443,8 @@
     },
     "internal/app/settings_projection.go:*App.settingsProjection": {
       "kind": "execution",
-      "digest": "51c9b3ccbdd89924380420af6a47172c5a211c052c4aeecfdd7210d9d995ddca",
-      "reason": "投影连接开关、状态和本地化的本机及 SSH 提示，移除独立正文开关及安装结果。 记录字段展示草稿，状态和计数仅从生效服务读取，不读取记录明细。 仅本机当前预览展示不可信摘要和主动反馈；计数不改变设置表单令牌。 更新本地化提示，区分调用摘要窗口与不限条数的主动反馈，沿用原设置投影。 头像字段由 avatarSettings 投影，说明网络来源会收到的内容。文件夹字段仅在本地图片时显示，编辑仍走 settings.edit。 头像文件夹无效时与其他无效字段一样停用保存。"
+      "digest": "8b64c4fafa16113f960702c8e8c725a7f8b2f6ea4b06d22ae2e8a9540c3f5db7",
+      "reason": "投影连接开关、状态和本地化的本机及 SSH 提示，移除独立正文开关及安装结果。 记录字段展示草稿，状态和计数仅从生效服务读取，不读取记录明细。 仅本机当前预览展示不可信摘要和主动反馈；计数不改变设置表单令牌。 更新本地化提示，区分调用摘要窗口与不限条数的主动反馈，沿用原设置投影。 头像字段由 avatarSettings 投影，说明网络来源会收到的内容。文件夹字段仅在本地图片时显示，编辑仍走 settings.edit。 头像文件夹无效时与其他无效字段一样停用保存。 The avatar rows come from avatars.Settings.Fields in the same place and order. The host adds the text lifetime, which it owns."
     },
     "internal/app/settings_projection.go:updateCheckDescription": {
       "kind": "execution",
@@ -6242,9 +6237,9 @@
       "reason": "更新宿主投影和接收原面板有限事件，更新动作反馈留在原面板。"
     },
     "internal/app/updates_projection.go:*App.updatesProjection": {
-      "digest": "7175e571c9f9c67c453b300089e105a909444a68c0cb9b877f9da584c89f7701",
+      "digest": "c5cc4f569225ab6a4fb9abad66457def77a9b8426604f86c2fd54276b474f681",
       "kind": "execution",
-      "reason": "只读当前会话候选和最近检查结果，静默失败显示重试提示。检查、安装、重启和恢复入口继续使用原会话冻结的命令请求。 候选摘要只读取一次并按值使用。说明版本取候选版本号，与当前候选的版本相同。"
+      "reason": "只读当前会话候选和最近检查结果，静默失败显示重试提示。检查、安装、重启和恢复入口继续使用原会话冻结的命令请求。 候选摘要只读取一次并按值使用。说明版本取候选版本号，与当前候选的版本相同。 The build label comes from buildinfo.Label with the same texts."
     },
     "internal/app/updates_projection.go:*App.updatesScene": {
       "digest": "438562359ea4d7f57f1feaf13a00c414a30f29a6d49fd491835d32279b3a270b",
@@ -10707,9 +10702,9 @@
       "reason": "在原受控发布中一起安装已解析的工作区端点、提交、清单和正文，保留同一阅读目标的有效预览。 2026-12-23：范围改为替换选项值，仍在同一发布中安装。 2026-12-23：成功后清空等待目标；浅克隆边界没有读到文件，保留要打开的路径。版本侧结果不清除详情目标，失败分支的字段处理与原来一致。 2026-12-23：清空等待目标时只在有文件可显示或停在浅克隆边界时留下要回到的位置，正文安装随即使用；没有文件时随读取结束，页面不再一直等待。版本侧请求在成功或失败时撤下。 Completed commit, file statistics, mode, side and preview are installed by replacing the page state at the points where the fields were set. The order against the target, the list and the file content is unchanged."
     },
     "internal/app/detail_read_result.go:*App.installSnapshotDetailResult": {
-      "digest": "0961d6db634a974a9bb9f11dcb652685c886b70f1b4a8a64d15ba523b15433f5",
+      "digest": "a8e4c267d31f00fb8d4d9ebe9047132b53072b00ee0b39245d8f9b46ff8d2284",
       "kind": "lifecycle",
-      "reason": "快照与命令交付共用详情安装路径和已准备的阅读状态。后台刷新沿用原显示代次和草稿守卫。 2026-12-23：快照安装后丢弃要回到的位置改用 dropReading，时机不变。"
+      "reason": "快照与命令交付共用详情安装路径和已准备的阅读状态。后台刷新沿用原显示代次和草稿守卫。 2026-12-23：快照安装后丢弃要回到的位置改用 dropReading，时机不变。 A failed or finished read reports to the external state by replacing the value: Failed and Settled do what the two field writes did, at the same places."
     },
     "internal/app/detail_read_result.go:*App.prepareDetailRead": {
       "digest": "6f87132586163baa6e1d6bd221645dba12b9ad7846c2c6449c57fc5f096dd6e4",
@@ -10802,9 +10797,9 @@
       "reason": "原任务与定位共用范围安装，读取失败保留基线。冷恢复只补回详情和选择，不能用旧快照覆盖随分支更新的查询。固定范围、普通重载、搜索、分页、空结果和撤销保留原合同。从只读图行按值恢复提交，按目标与摘要来源保留完整身份和正文，不重放用户命令。 2026-12-23：安装时先取出存档目标再清空首层槽位，选择、位置和文件恢复的顺序不变。 2026-12-23：存档的文件和位置由 reopenAt 一次写入；存档没有文件时不留位置，与原赋值相同。 2026-12-23：把计划开始时的 draft 交给唯一安装处，其余安装顺序和恢复不变。 Restored comparison, path and commit, and the parent found after a shallow boundary moved, are installed by replacing the page state in the same order."
     },
     "internal/app/history_read_result.go:*App.installSnapshotHistoryResult": {
-      "digest": "199f020260536af790c18fdb4ef65e440816b498ea5a2372c0c8c0d8ff9d99bb",
+      "digest": "ef19af220430886bf41ac5c3256cabfea5e880b499c80e78cbb499cf3c2bb2f8",
       "kind": "lifecycle",
-      "reason": "Automatic history snapshot retains original guarded installation and follow-up; failures use shared transport-aware backoff and successful installation resets retries. Page scope, draft and reading restoration remain owned by the snapshot plan. 5b 显示：外部刷新不写访问快照；有效冷恢复仍可补全当前已访问的页。 2026-12-23：外部读取失败不再单独清列表目标：这类读取只在没有存档目标时启动。"
+      "reason": "Automatic history snapshot retains original guarded installation and follow-up; failures use shared transport-aware backoff and successful installation resets retries. Page scope, draft and reading restoration remain owned by the snapshot plan. 5b 显示：外部刷新不写访问快照；有效冷恢复仍可补全当前已访问的页。 2026-12-23：外部读取失败不再单独清列表目标：这类读取只在没有存档目标时启动。 A failed or finished read reports to the external state by replacing the value, at the same places as the field writes before."
     },
     "internal/app/history_read_result.go:*App.prepareHistoryInstallation": {
       "kind": "execution",
@@ -11480,51 +11475,6 @@
       "kind": "component",
       "digest": "ddfb0ec0055d5560679f9df18b5417d01e2d03dd2178079017aabb861ce0117f",
       "reason": "按可见别名和标签筛选命令，不将内部 ref 跳转键误当作引用过滤别名。"
-    },
-    "internal/app/external_observation.go:*App.externalCommandPending": {
-      "digest": "70dab0b387626d8eab0383929c5cf2c7d78be7c6c20caffcc623321df97a8576",
-      "kind": "lifecycle",
-      "reason": "Read-only admission/publication check for accepted formal executions; prevents background reads from canceling user intent."
-    },
-    "internal/app/external_observation.go:*App.installExternalObservation": {
-      "digest": "b65f80148315286ff4a4d35c05add1ad0283abebe07096284b236136dac46047",
-      "kind": "lifecycle",
-      "reason": "外部观测先验原显示与任务，再按来源及工作树分发已发现的元数据和页面刷新标志。"
-    },
-    "internal/app/external_observation.go:*App.maintainExternalReads": {
-      "digest": "4426e667222b4294c52a5e2361eedf1109580df268e84912125438a34ae1656a",
-      "kind": "lifecycle",
-      "reason": "Schedules historical location checks on the active worktree through lifecycle maintenance and the existing bound task worker. 5b 显示：原显示代次结束即重调度前台观察，继续尊重原退避；请求带原显示代次。 2026-12-23：外部变化检查跳过等待恢复的页面，只改查询写法。 2026-12-23：存有未读完的列表目标时不启动外部重读，留给用户刷新；否则会覆盖存档目标。其余调度不变。"
-    },
-    "internal/app/external_observation.go:*App.readExternalPage": {
-      "digest": "bb4b4946359ba1417ecc7d9de0525a0d9e5bdbb5d7d0fd8b0f273ee8ea78faf8",
-      "kind": "lifecycle",
-      "reason": "后台工作区重新读取沿用同一基准解析及已发布阅读位置，对待交付结果继续校验原页面和显示代次。 外部变化只从已应用筛选和保存的阅读锚点重建历史，沿快照通道交付，不提交页面草稿。 2026-12-23：工作区重读的文件路径写入详情等待目标，读取和交付核对不变。 页面类型改用同名同值的具名常量，取值和比较不变。 The page takes the repository of its session by replacing its state, after the page is captured and under the same path condition."
-    },
-    "internal/app/external_observation.go:*App.repositoryFreshness": {
-      "digest": "21c87b903f38886af6e8159322f745dc62a6f4aa7438509cf3a791c1f2b21d97",
-      "kind": "lifecycle",
-      "reason": "Read-only diagnostic projection reports local/SSH support, paused state and next retry time; fields remain outside durable state and UI token hash. 按导航顺序观察原仓库及页面的新鲜度。"
-    },
-    "internal/app/external_observation.go:*App.startExternalMonitor": {
-      "digest": "79ba8aef82ea74744ec0235aad861bac495bb7c03ff29c6187ae04491bf5ccf5",
-      "kind": "lifecycle",
-      "reason": "System lifecycle focus/blur/minimize events only gate observation and cancel observer jobs. Resume coalesces a current-owner check; timer never executes user operations or persists settings. 按导航顺序观察原仓库及页面的新鲜度。 复用原窗口维护时钟读取 Go 堆指标，仅调整进程回收参数或在空工作区执行一次后台回收。外部读取的焦点与取消规则不变，窗口关闭清除策略，后台回收不捕获 App 或仓库。 复用窗口维护时钟触发本地清单探测；探测不能直接安装或写入业务状态。"
-    },
-    "internal/app/external_observation.go:externalHistoryBoundary": {
-      "digest": "c18bb48b523d47bbae954add6c498a06369c3e5d03b6f87a5eb01499b60b9c75",
-      "kind": "lifecycle",
-      "reason": "Captures immutable OID boundaries for fresh-index window anchoring, no selection mutation."
-    },
-    "internal/app/external_observation.go:externalPageKey": {
-      "digest": "1d47f53065cd381727a5652a6ed5811aa6b303beeae42b186405f8c239d860b1",
-      "kind": "lifecycle",
-      "reason": "Captures complete saved-page presentation, inputs and reading plus scope flags as late-result rejection key; never replays commands. F1 2026-11-14: Guard external delivery with full captured page and page-owned range maps."
-    },
-    "internal/app/external_observation.go:externalWorkingPage": {
-      "digest": "1a146f39305db1c5f4e96cd06e701ffd235c62782bbaaa6db75b3f230ba8dff1",
-      "kind": "lifecycle",
-      "reason": "Classifies local working readers including WORKTREE comparison, no mutation. 页面类型改用同名同值的具名常量，取值和比较不变。"
     },
     "internal/app/repository_labels.go:repositoryLabels": {
       "digest": "4598796a415ca8526cfa65cbf062a13f590e4e5bf545188c254104a4d59637d8",
@@ -13362,19 +13312,14 @@
       "reason": "应用菜单保留原有系统角色，关于项使用本地化标题，将点击提交给 app.about。"
     },
     "internal/app/about_host.go:*App.aboutProjection": {
-      "digest": "2dbc1d9f77a59ccb1dfd26cf1d79355f2a05de0618b938b0bef4a2810163442f",
+      "digest": "54c4cd5baa8a0f70e17b1210395f04712dfc10d42b11b52a47f7f81f4628222d",
       "kind": "component",
-      "reason": "分开投影版本与构建渠道，链接颜色取可读前景。链接仅传固定动作键，保留随包说明与面板令牌。 窗口内容改从 about.State 读取，没有说明和失败提示的判断不变，仍只生成显示值。"
+      "reason": "分开投影版本与构建渠道，链接颜色取可读前景。链接仅传固定动作键，保留随包说明与面板令牌。 窗口内容改从 about.State 读取，没有说明和失败提示的判断不变，仍只生成显示值。 The about package builds the values from its state. The host only hands over the run, the link color and the translation, so nothing else of the application is read."
     },
     "internal/app/about_host.go:*App.aboutToken": {
       "digest": "2c0aa71a2ad8526123eb5d2f3ceb88d6d5199a9bab5f79e6e19118b4c4967a44",
       "kind": "execution",
       "reason": "由应用运行标识和关于面板代次组成；关闭时为空，重开时从新代次生成。 窗口标识改由 about.State 生成，格式和关闭时为空不变。"
-    },
-    "internal/app/about_host.go:*App.aboutUIState": {
-      "digest": "4ecf6320e74dead1754c8b9c11ad5ec8c01d7d1334eb02899a4f428469afdd4b",
-      "kind": "component",
-      "reason": "只查询随包说明可用性和面板动作令牌；启动后的查询无需读取磁盘或访问网络。 查询值改从 about.State 读取，字段不变。"
     },
     "internal/app/about_host.go:*App.aboutView": {
       "digest": "f3af085bc9942c98f83584db63fdbbfa89b154103ba66f1f00cd0f3653f9acd4",
@@ -13473,8 +13418,8 @@
     },
     "internal/app/task_cancel_commands.go:*page.jobRefs": {
       "kind": "execution",
-      "digest": "d7ecf0f843742571e154386d67925ecc62938e382867d9296a87bd23ea5e472d",
-      "reason": "固定映射十种页级读取到实际任务、仓库和页面。仅在当前调用中使用，CLI 和进度分别选择可见项。 登记头像作者读取，使其可查询、可取消，仍绑定原页面和仓库。"
+      "digest": "391b8b8c45844309569d2157f62a421261bfd5ed376c042812290050ce7a9b95",
+      "reason": "固定映射十种页级读取到实际任务、仓库和页面。仅在当前调用中使用，CLI 和进度分别选择可见项。 登记头像作者读取，使其可查询、可取消，仍绑定原页面和仓库。 The slot of the author lookup is a field of the page now. Its name, owner and page are the same."
     },
     "internal/cmdkernel/facts.go:StateFingerprint": {
       "kind": "execution",
@@ -13668,8 +13613,8 @@
     },
     "internal/app/ui_state.go:*App.observeState": {
       "kind": "execution",
-      "digest": "f98b15ed332fd06282488cc5dd89d1a46b024b397c08ee0507647475ea729fbc",
-      "reason": "页面历史搜索观察值只包含条件副本、读取状态和计数，不启动搜索或补全。 公开已生效的头像来源与形状，不包含文件夹、邮箱或图片。 2026-12-23：待恢复标志与归因摘要从查询方法取得，公开字段不变。 2026-12-23：待生效模式改从详情等待目标读取，公开字段不变。 2026-12-23：页面是否已有内容的判断改从 State.Lines 取归因行，公开字段不变。 2026-12-24：侧栏观察字段改从状态值读取，公开字段不变。 2026-12-24：状态标记写明字段名，运行标识、序号和指纹的计算不变。 2026-12-24：逐项核对：读取、历史定位改用按类型的取值函数读取，条件、写入和先后不变。 关于面板是否打开改从 about.State 读取，只读。 正在打开提交的 Blame 执行改由 opensFromBlame 判断，条件相同，公开字段不变。 页面状态仍输出相同的类型文字。 The history state of a tag page asks the content whether it is of the page's target. The published value is the same."
+      "digest": "9eeae6e2e3928189f5637e1baa8172282936c6598ac02446e6c3afb62e33080d",
+      "reason": "页面历史搜索观察值只包含条件副本、读取状态和计数，不启动搜索或补全。 公开已生效的头像来源与形状，不包含文件夹、邮箱或图片。 2026-12-23：待恢复标志与归因摘要从查询方法取得，公开字段不变。 2026-12-23：待生效模式改从详情等待目标读取，公开字段不变。 2026-12-23：页面是否已有内容的判断改从 State.Lines 取归因行，公开字段不变。 2026-12-24：侧栏观察字段改从状态值读取，公开字段不变。 2026-12-24：状态标记写明字段名，运行标识、序号和指纹的计算不变。 2026-12-24：逐项核对：读取、历史定位改用按类型的取值函数读取，条件、写入和先后不变。 关于面板是否打开改从 about.State 读取，只读。 正在打开提交的 Blame 执行改由 opensFromBlame 判断，条件相同，公开字段不变。 页面状态仍输出相同的类型文字。 The history state of a tag page asks the content whether it is of the page's target. The published value is the same. About and freshness have types of their packages with the same JSON keys and values. The avatar settings are read through Known as before."
     },
     "internal/app/history_selection.go:historyProjection": {
       "kind": "execution",
@@ -14715,11 +14660,6 @@
       "digest": "ee92c7e8117fbfd227a62007b7e08eeab5a2dc1fb737e95a84bfdb65af8b99e7",
       "kind": "execution",
       "reason": "只有取消错误、日志可读，并且未启动或已确认原应用且终态已保存，才算安全取消。"
-    },
-    "internal/app/avatars.go:*App.avatarProjection": {
-      "kind": "execution",
-      "digest": "6c4a8224f40949fd7aabfeb2d2593e14bf0ab2441c00f3438eb744798293bdfb",
-      "reason": "传入当前主题的分支图配色派生的缩写头像颜色，仍只读取已完成的图片。"
     },
     "internal/app/detail_host.go:*page.commitBodyMatches": {
       "kind": "execution",
@@ -16250,6 +16190,246 @@
       "kind": "execution",
       "digest": "201c411bdec3ce4c3310ac62142be65c3b7e0896a6c13acef742a9d35dba4604",
       "reason": "Fixes the arguments of each control when the page is described. It shows content only of the target, and returns the commands without running them."
+    },
+    "internal/app/external_pages.go:*App.externalCommandPending": {
+      "digest": "70dab0b387626d8eab0383929c5cf2c7d78be7c6c20caffcc623321df97a8576",
+      "kind": "lifecycle",
+      "reason": "Read-only admission/publication check for accepted formal executions; prevents background reads from canceling user intent."
+    },
+    "internal/app/external_pages.go:externalHistoryBoundary": {
+      "digest": "c18bb48b523d47bbae954add6c498a06369c3e5d03b6f87a5eb01499b60b9c75",
+      "kind": "lifecycle",
+      "reason": "Captures immutable OID boundaries for fresh-index window anchoring, no selection mutation."
+    },
+    "internal/app/external_pages.go:externalPageKey": {
+      "digest": "1d47f53065cd381727a5652a6ed5811aa6b303beeae42b186405f8c239d860b1",
+      "kind": "lifecycle",
+      "reason": "Captures complete saved-page presentation, inputs and reading plus scope flags as late-result rejection key; never replays commands. F1 2026-11-14: Guard external delivery with full captured page and page-owned range maps."
+    },
+    "internal/app/external_pages.go:externalWorkingPage": {
+      "digest": "1a146f39305db1c5f4e96cd06e701ffd235c62782bbaaa6db75b3f230ba8dff1",
+      "kind": "lifecycle",
+      "reason": "Classifies local working readers including WORKTREE comparison, no mutation. 页面类型改用同名同值的具名常量，取值和比较不变。"
+    },
+    "internal/app/avatars_host.go:*App.avatarProjection": {
+      "kind": "execution",
+      "digest": "17100e9fdb2ed19f3a9c4b0df6e8f45ce900aa1d790abd382dbbfee095033e5d",
+      "reason": "Builds the picture values of one frame from the known settings, the palette and finished pictures. It starts no lookup and keeps the host and address map of the page as they are."
+    },
+    "internal/app/external_host.go:*App.startExternalMonitor": {
+      "kind": "execution",
+      "digest": "0a6b8e5bdbd58676555fed5c0edeb4bcad6649ba43fbd35c0aa9493bc325a4ed",
+      "reason": "Binds the native focus, blur, minimize and close events and the timer. Every event only changes the window value or stops checks on the UI thread; the checks themselves stay in maintainExternalReads."
+    },
+    "internal/app/external_pages.go:*App.installExternalObservation": {
+      "kind": "execution",
+      "digest": "51778410165ce6999afbe8a1c036f3c58541836b99d52df119f4b51f01d83d41",
+      "reason": "Runs on the UI thread after the same guards as before: foreground, same selection, repository, path, epoch, slot generation and binding, no command active. External.Observed says what changed; this function installs references and marks pages dirty in the same order. A failure or another repository identity leaves every page and list as it was."
+    },
+    "internal/app/external_pages.go:*App.maintainExternalReads": {
+      "kind": "execution",
+      "digest": "882b11253000740d1d459752e81ffeeecd12e6f86dc98b430f5b30f96b4419bc",
+      "reason": "Lifecycle work, never a view. It checks only the current repository in the foreground and starts one read at a time in the session slot with frozen resources. When to check is decided by external.Repository; a dirty page is read before the next check, and unsent collaboration input still holds that back."
+    },
+    "internal/app/external_pages.go:*App.readExternalPage": {
+      "kind": "execution",
+      "digest": "7af5a5ffd0b15baea748dc56265c3d2429c3f72f45ecd79e93844151da1f2073",
+      "reason": "Unchanged apart from reporting a resource failure through externalFailed. The read keeps its display and page key, so a late result cannot replace a page the user touched."
+    },
+    "internal/app/external_pages.go:*App.repositoryFreshness": {
+      "kind": "execution",
+      "digest": "eab9014a0b3d5dab851e962342d6117896dc14fd578536725155b9cfdf7b1680",
+      "reason": "Reads the window, the slot and the dirty marks and lets the external package fill the public value. It starts nothing."
+    },
+    "internal/feature/about/view.go:State.Summary": {
+      "kind": "execution",
+      "digest": "be0f210686901727f55575384f8aae0c5c50168a497ccf628a5d64a296f2ddd8",
+      "reason": "Reads two facts of the state for the state query: whether notes exist and the token of this run."
+    },
+    "internal/feature/about/view.go:State.View": {
+      "kind": "execution",
+      "digest": "fa3421eaecd0229a6765ee2368b715feb880a3ee653d5349a25f3f19c6bb84f0",
+      "reason": "Pure projection of the window: version, notes, two fixed link actions and the failure. The token and scene are the ones a command has to present."
+    },
+    "internal/feature/avatars/authors.go:Authors.At": {
+      "kind": "execution",
+      "digest": "4415308c1ebcbcedfdd83aceccc05c581b20014a8b115b032266dc9f068383bd",
+      "reason": "Another repository starts with nothing known; the same one returns the value unchanged."
+    },
+    "internal/feature/avatars/authors.go:Authors.Emails": {
+      "kind": "execution",
+      "digest": "94507812c1c08340008efa233920ade63a678491f63f6f7f00e0732407f17c6b",
+      "reason": "Returns the map that With replaces as a whole and nobody writes afterwards."
+    },
+    "internal/feature/avatars/authors.go:Authors.Host": {
+      "kind": "execution",
+      "digest": "6da62b6a24d78c211f21ee6f6de5bf3799cd99730a1eacde4092c9e360c682d4",
+      "reason": "Plain read."
+    },
+    "internal/feature/avatars/authors.go:Authors.Location": {
+      "kind": "execution",
+      "digest": "9df96182626288fcceaa93aefaa158715c9bdbe61b45f3834460113abe179054",
+      "reason": "Plain read."
+    },
+    "internal/feature/avatars/authors.go:Authors.Next": {
+      "kind": "execution",
+      "digest": "34af5997ae056b01d304d1aa7c1bb7c0b093f8eefc6c8a552b25c4de7f3850f7",
+      "reason": "Decides without I/O which people can be requested and which commits a lookup needs. It copies the map of asked authors before writing, starts nothing while a lookup runs, and waits RetryAfter after a failure."
+    },
+    "internal/feature/avatars/authors.go:Authors.Stopped": {
+      "kind": "execution",
+      "digest": "fca91937c93027623da6406bd987ffe933f37b883351b8ef8d6f57097c699826",
+      "reason": "Forgets the waiting times of a lookup that was cut short. What is known stays."
+    },
+    "internal/feature/avatars/authors.go:Authors.With": {
+      "kind": "execution",
+      "digest": "11ca11381f96e830823e0c81ea5ccbbe24de08a69fdccf97757838e8e59d4acb",
+      "reason": "Adds an answer to a copy of the address map. The host is taken only when the lookup asked for it."
+    },
+    "internal/feature/avatars/authors.go:Lookup.Run": {
+      "kind": "execution",
+      "digest": "86816df31482b94bdce5148ddfbbf3425927e2ee20a5674096519f5943a34fed",
+      "reason": "Runs in the background slot of the page. It reads at most one commit per unknown author and the remote names; its caller installs the answer if the page still shows the repository."
+    },
+    "internal/feature/avatars/settings.go:Colors": {
+      "kind": "execution",
+      "digest": "3597e6b0b65e07a6d5c5de1ec029eb23664ed5446e976c582c5798e91bc15d0a",
+      "reason": "Pure color arithmetic, moved from the application."
+    },
+    "internal/feature/avatars/settings.go:Settings.DirectoryValid": {
+      "kind": "execution",
+      "digest": "ec4ec34b896c5ab8438f1456c9a2a40ddc2a5e2e9428c8ac6b4aa0181574b781",
+      "reason": "Only a local source needs an absolute folder; an empty one is allowed."
+    },
+    "internal/feature/avatars/settings.go:Settings.Fields": {
+      "kind": "execution",
+      "digest": "a8512f62bb7b516eb91dd8e2716b602fc122e17f0ec01fed14c052916f31cea0",
+      "reason": "Describes the three settings rows as values, with the notice of what a source sends out. Edits go through settings.edit like every other row."
+    },
+    "internal/feature/avatars/settings.go:Settings.Known": {
+      "kind": "execution",
+      "digest": "14b16f2ad70c62ebde633796afd9364455651b77bd611bc33f89508706837fc3",
+      "reason": "Replaces an unknown source or shape by the default. The folder is kept as typed."
+    },
+    "internal/feature/avatars/settings.go:Settings.Pictures": {
+      "kind": "execution",
+      "digest": "20fb0ab8c8b2949c3969b21085e36b42baea721082f9096b7c12907d7f291cea",
+      "reason": "Whether a known source reads pictures at all, so letters and none never start a loader."
+    },
+    "internal/feature/external/check.go:Change.Affects": {
+      "kind": "execution",
+      "digest": "42b504575c8b39df9f1a39e3615aba58da6d5a69da2e87aecafab78604b879ed",
+      "reason": "Pure condition: references concern histories and working pages, the worktree only working pages of the place that was checked."
+    },
+    "internal/feature/external/check.go:Check.Run": {
+      "kind": "execution",
+      "digest": "638b720c3e8372af566f6d8bfe41a586d8be1853bb4db898907e36b49a4244ea",
+      "reason": "Read-only Git work under one time limit, run in the slot of the session. References are listed only on the first look, on a refresh, or when their digest changed."
+    },
+    "internal/feature/external/check.go:Repository.Check": {
+      "kind": "execution",
+      "digest": "b2cb3da760b55550484584de654e6788b892063f622ad15ed2d083dd5b9cd613",
+      "reason": "Freezes what one check reads: repository, scope, path and the digest to compare with."
+    },
+    "internal/feature/external/check.go:Repository.Observed": {
+      "kind": "execution",
+      "digest": "9b241ae2dbb3ff823d8a0055af281a3484e9fb4bdeeb0a1ed85dba2dc364a39c",
+      "reason": "Turns a result into the next value and the change to install. An error keeps what was seen and delays the next check. A repository with another identity is refused with a message, and nothing is installed. The first check no longer needs its own condition for references: it always reads them in full, so the comparison with what the application lists replaces the one with the empty observation."
+    },
+    "internal/feature/external/state.go:Interval": {
+      "kind": "execution",
+      "digest": "bb6950a38f8bbe0c367b981bd2187429317a38361a0f95144d32da8624a004bb",
+      "reason": "5 seconds for a local repository and 15 over SSH, as before."
+    },
+    "internal/feature/external/state.go:NewWindow": {
+      "kind": "execution",
+      "digest": "00a298462931d908fb6e8c44c770578adb889c6f06301afed96faf80ac0b1a78",
+      "reason": "The first known window state. It does not start a generation, so a check that begins at once stays current."
+    },
+    "internal/feature/external/state.go:Repository.At": {
+      "kind": "execution",
+      "digest": "dd7255a8d506dde077354249ed99010400ae30dabb435ae0a731b9f2dd7eb1e4",
+      "reason": "Another worktree makes the last look worthless and is checked at once, unless a failure still delays it."
+    },
+    "internal/feature/external/state.go:Repository.CheckAt": {
+      "kind": "execution",
+      "digest": "484064899a1a3dba0f222b8d530741fd97a375d323e98c7992794a8da72bc27f",
+      "reason": "Sets the time of the next check on a copy."
+    },
+    "internal/feature/external/state.go:Repository.Checked": {
+      "kind": "execution",
+      "digest": "9157e9bd4097b32b9c73af8b4de13548077f62559d07d49f42ac520aa1e18ef2",
+      "reason": "Plain read."
+    },
+    "internal/feature/external/state.go:Repository.Due": {
+      "kind": "execution",
+      "digest": "c7f57b49affba21f9b549210377beb78644b5b8b52b97d304735be905f02c484",
+      "reason": "A refresh or a changed scope does not wait for the interval, but nothing skips the delay after a failure."
+    },
+    "internal/feature/external/state.go:Repository.Failed": {
+      "kind": "execution",
+      "digest": "95920d5b93e6131c8022eb26683f35ff6ff89293e62e44de5e9bdd75376894b0",
+      "reason": "Doubles the delay with each failure up to two minutes and keeps the message for the state query."
+    },
+    "internal/feature/external/state.go:Repository.Failures": {
+      "kind": "execution",
+      "digest": "063806ab7671c31e27f392229c36759c7f3ca42a02a5159ede9c1e3379dcfb6d",
+      "reason": "Plain read."
+    },
+    "internal/feature/external/state.go:Repository.Freshness": {
+      "kind": "execution",
+      "digest": "68441e6a64ccf5f18f551bcb88e12fd17ed111dc333a9102ae968dcfccc333f2",
+      "reason": "Fills the public value from the state and what the host knows. The JSON keys are the ones published before."
+    },
+    "internal/feature/external/state.go:Repository.Issue": {
+      "kind": "execution",
+      "digest": "867577feac205a865eda41a901081c3969f8195991d2f8ac4036ad2b9f205aed",
+      "reason": "Plain read."
+    },
+    "internal/feature/external/state.go:Repository.Location": {
+      "kind": "execution",
+      "digest": "e54d4f1c7d62ecd4a7929da4a1542ee5917bf7f41b6a3af8989163c6b1680c8e",
+      "reason": "Plain read."
+    },
+    "internal/feature/external/state.go:Repository.Next": {
+      "kind": "execution",
+      "digest": "23eb73f114c69278496a0c8c232011462b42427d91d680a525ea7d993b42ac24",
+      "reason": "Plain read."
+    },
+    "internal/feature/external/state.go:Repository.Seen": {
+      "kind": "execution",
+      "digest": "edad5ccc5d23b827d2e4e2d02ecf4b0613b2ba9f9b5ad59b5b2d3f1656db34ca",
+      "reason": "Returns a comparable value."
+    },
+    "internal/feature/external/state.go:Repository.Settled": {
+      "kind": "execution",
+      "digest": "b19ec24bc45a6a157c251cbc2dfb906544e66ee85cf5b41ba3e296aa8bb3e206",
+      "reason": "Clears the failure count once a page shows what was found. The message is cleared by the next good check."
+    },
+    "internal/feature/external/state.go:Repository.Soon": {
+      "kind": "execution",
+      "digest": "d977ca9071cc270e96113b5776100d8b04506a783ffe89c4946504201c68da48",
+      "reason": "A page that comes to the front is checked one second after the last check. A repository that was never checked has no time to wait for; a failure keeps its delay."
+    },
+    "internal/feature/external/state.go:Window.Display": {
+      "kind": "execution",
+      "digest": "05908410860bd6193c94b5462cfd30e5f9276fedbd10bf0e3f7f6472a8bd7a8e",
+      "reason": "Names one uninterrupted selection by window generation, repository and page selection."
+    },
+    "internal/feature/external/state.go:Window.Foreground": {
+      "kind": "execution",
+      "digest": "a4c14e6c8a90086687fcfc572d057769abaadddfd8a8df869e02f6551400e4b6",
+      "reason": "An application without a known window counts as in front, as headless runs always did."
+    },
+    "internal/feature/external/state.go:Window.WithForeground": {
+      "kind": "execution",
+      "digest": "2c9a935f684e836fc73f2807f059fbbcf027d95c7e5b4441cc84df73bc3adf5f",
+      "reason": "Starts a generation only on a change, so results from before the window went away are refused."
+    },
+    "internal/viewui/contrast.go:Contrast": {
+      "kind": "execution",
+      "digest": "04aa76e8e49bb7e6339597c46ac571ee0dfd9f4bfadccb5c0a038111bb3a0a36",
+      "reason": "Pure WCAG arithmetic, moved from the theme editor so that a feature package can use it."
     }
   },
   "commands": {

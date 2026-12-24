@@ -2,11 +2,9 @@ package app
 
 import (
 	"encoding/json"
-	"fmt"
 
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
-	"xggit/internal/buildinfo"
 	"xggit/internal/cmdexec"
 	"xggit/internal/feature/about"
 	"xggit/internal/updatesui"
@@ -19,17 +17,8 @@ type aboutState struct {
 	state    about.State
 }
 
-type UIAboutState struct {
-	HasReleaseNotes bool   `json:"hasReleaseNotes"`
-	Token           string `json:"token,omitempty"`
-}
-
 func (a *App) aboutToken() string {
 	return a.about.state.Token(a.commandRun())
-}
-
-func (a *App) aboutUIState() UIAboutState {
-	return UIAboutState{HasReleaseNotes: a.about.state.HasNotes(), Token: a.aboutToken()}
 }
 
 func (a *App) aboutAppMenu() *mygo.MenuItem {
@@ -53,39 +42,8 @@ func (a *App) aboutAppMenu() *mygo.MenuItem {
 	}}
 }
 
-func (a *App) buildLabel() string {
-	channel := buildinfo.Channel
-	switch channel {
-	case "stable":
-		channel = a.tr("稳定版")
-	case "beta":
-		channel = a.tr("测试版")
-	case "test":
-		channel = a.tr("验收版")
-	case "development":
-		channel = a.tr("开发版")
-	}
-	return fmt.Sprintf("%s %s · %s", a.tr("构建"), buildinfo.Build, channel)
-}
-
 func (a *App) aboutProjection() updatesview.Snapshot {
-	token := a.aboutToken()
-	values := updatesview.Values{
-		Open: a.about.state.Open(), Scene: token, Token: token, Width: 550,
-		Title: a.tr("关于 xggit"), NotesTitle: a.tr("本版本更新说明"),
-		Version: "xggit " + buildinfo.Version, BuildLabel: a.buildLabel(), LinkText: dialogLinkColor(a.theme),
-		Notes:    a.about.state.Notes(),
-		Project:  updatesview.Link{Kind: updatesview.OpenProject, Key: "repository", Label: "github.com/ppggff/xggit"},
-		Releases: updatesview.Link{Kind: updatesview.OpenReleases, Key: "releases", Label: a.tr("全部发布记录")},
-	}
-	var lines []updatesview.Line
-	if !a.about.state.HasNotes() {
-		lines = append(lines, updatesview.Line{Section: updatesview.Status, Text: a.tr("此构建未附带发布说明"), Muted: true, Small: true})
-	}
-	if failure := a.about.state.Failure(); failure != "" {
-		lines = append(lines, updatesview.Line{Section: updatesview.Errors, Text: failure, Danger: true})
-	}
-	return updatesview.New(values, lines, map[string]string{"关闭": a.tr("关闭"), "更新说明": a.tr("更新说明")})
+	return a.about.state.View(a.commandRun(), dialogLinkColor(a.theme), a.tr)
 }
 
 func (a *App) aboutView(c *ui.Context) {

@@ -200,7 +200,12 @@ func (a *App) settingsProjection(c *ui.Context) settingsFrame {
 	i = menu("hoverModifier", "提交悬停预览", hover, label, options, false)
 	fields[i].Header = t("提交与分支")
 	fields[len(fields)-1].Tooltip = t("普通按钮和完整文本提示直接显示；此设置仅控制提交与引用的丰富预览")
-	a.avatarSettings(d, t, menu, text, func(i int) *settingsview.Field { return &fields[i] })
+	for _, f := range d.avatars().Fields(t) {
+		if f.InputKey != "" {
+			f.Lifetime = a.textLifetime(f.InputKey)
+		}
+		fields = append(fields, f)
+	}
 	number("hashLength", "短 hash 长度")
 	number("graphLaneSpacing", "分支图横向间距")
 	options = nil
@@ -341,7 +346,7 @@ func (a *App) settingsProjection(c *ui.Context) settingsFrame {
 	if f.gitCancel != nil {
 		v.Git.CancelKey = f.gitIdentity
 	}
-	v.SaveDisabled = !v.AutoLimitValid || !avatarDirectoryValid(d) || !v.NumbersValid || a.git.job.Busy || pathError != nil
+	v.SaveDisabled = !v.AutoLimitValid || !d.avatars().DirectoryValid() || !v.NumbersValid || a.git.job.Busy || pathError != nil
 	invalidCount := 0
 	for i, field := range fields {
 		if field.Name == "gitExecutable" && pathError != nil {

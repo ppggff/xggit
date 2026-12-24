@@ -5,6 +5,7 @@ import "xggit/internal/stdreader"
 import "xggit/internal/stdwidgets"
 
 import (
+	"errors"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -12,12 +13,14 @@ import (
 	"testing"
 	"time"
 	"xggit/internal/cmdkernel"
+	"xggit/internal/feature/external"
 	"xggit/internal/gitread"
+	"xggit/internal/workingcommentread"
 )
 
 func externalDrain(t *testing.T, a *App, p *page, q chan func()) {
 	t.Helper()
-	for a.current().external.job.Busy || p.primaryJob.Busy || p.detailJob.Busy || p.fileJob.Busy {
+	for a.current().externalJob.Busy || p.primaryJob.Busy || p.detailJob.Busy || p.fileJob.Busy {
 		fileSelectionApply(t, q)
 	}
 }
@@ -48,7 +51,7 @@ func TestExternalHistoryPreservesDraftSelectionBodyAndReading(t *testing.T) {
 			t.Fatal(e, string(out))
 		}
 	}
-	s.external.next = time.Time{}
+	s.external = s.external.CheckAt(time.Time{})
 	a.maintainExternalReads()
 	externalDrain(t, a, p, q)
 	if !p.externalDirty {
@@ -65,8 +68,7 @@ func TestExternalHistoryRejectsLateDraftAndPanelChange(t *testing.T) {
 	for _, change := range []string{"draft", "panel"} {
 		t.Run(change, func(t *testing.T) {
 			a, p, q := historyReadFixture(t)
-			s := a.current()
-			s.external = &externalRepository{}
+
 			p.externalDirty = true
 			original := p.body
 			a.maintainExternalReads()
@@ -107,8 +109,8 @@ func TestExternalWorkingRepeatedEditAndFailedReadPreserveBody(t *testing.T) {
 		if err := os.WriteFile(path, []byte(body), 0600); err != nil {
 			t.Fatal(err)
 		}
-		if s.external != nil {
-			s.external.next = time.Time{}
+		if !s.external.Checked().IsZero() {
+			s.external = s.external.CheckAt(time.Time{})
 		}
 		a.maintainExternalReads()
 		externalDrain(t, a, p, q)
@@ -123,11 +125,45 @@ func TestExternalWorkingRepeatedEditAndFailedReadPreserveBody(t *testing.T) {
 	}
 	old := p.body
 	a.prefs.GitExecutable = "/missing/git"
-	s.external.next = time.Time{}
+	s.external = s.external.CheckAt(time.Time{})
 	a.maintainExternalReads()
 	externalDrain(t, a, p, q)
-	if p.body != old || s.external.issue == "" {
+	if p.body != old || s.external.Issue() == "" {
 		t.Fatal("failed observation destroyed body or lacked error")
+	}
+	a.prefs.GitExecutable = ""
+	look := func() {
+		s.external = s.external.CheckAt(time.Time{})
+		a.maintainExternalReads()
+		externalDrain(t, a, p, q)
+	}
+	if look(); s.external.Issue() != "" || s.external.Failures() != 0 {
+		t.Fatal("a page that is up to date kept the failures", s.external.Failures())
+	}
+	s.externalFailed(p.repo, errors.New("offline"))
+	if err := os.WriteFile(path, []byte("third external edit\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if look(); !p.externalDirty || s.external.Failures() != 1 {
+		t.Fatal("the failures were forgotten before the page was read", s.external.Failures())
+	}
+	a.maintainExternalReads()
+	externalDrain(t, a, p, q)
+	if p.externalDirty || s.external.Failures() != 0 || string(p.raw) != "third external edit\n" {
+		t.Fatal("reading the page did not settle the failures", s.external.Failures())
+	}
+}
+
+func TestCommentRowsWaitWhileTheRepositoryCannotBeChecked(t *testing.T) {
+	a, p, _ := collaborationFixture(t)
+	s := a.current()
+	p.workingCommentLocations = workingCommentLocations{key: a.workingCommentLocationKey(s, p), rows: map[string]workingcommentread.Location{"one": {Status: "found"}}}
+	if a.workingCommentRow(s, p, "one").Status != "found" {
+		t.Fatal("rows of the current state are not shown")
+	}
+	s.externalFailed(p.repo, errors.New("offline"))
+	if a.workingCommentRow(s, p, "one").Status != "pending" {
+		t.Fatal("rows are shown although the file may have changed")
 	}
 }
 
@@ -138,7 +174,7 @@ func TestExternalObservationDoesNotInvalidateStableUIToken(t *testing.T) {
 	a.maintainExternalReads()
 	externalDrain(t, a, p, q)
 	before := a.UIState().Token
-	a.current().external.next = time.Time{}
+	a.current().external = a.current().external.CheckAt(time.Time{})
 	a.maintainExternalReads()
 	if got := a.UIState().Token; got != before {
 		t.Fatal("poll admission invalidated token", before, got)
@@ -150,8 +186,7 @@ func TestExternalObservationDoesNotInvalidateStableUIToken(t *testing.T) {
 }
 func TestExternalDefersPendingFileSelection(t *testing.T) {
 	a, p, q := historyReadFixture(t)
-	s := a.current()
-	s.external = &externalRepository{}
+
 	p.externalDirty = true
 	r := a.ExecuteUICommand(a.pageCommandRequest("file.select", `{"path":"other.txt"}`))
 	if r.Status != "accepted" {
@@ -183,8 +218,7 @@ func TestExternalPresentationKeyStableForSelectionsAndDirectories(t *testing.T) 
 }
 func TestExternalHistoryKeepsFilteredExpansionAndActualWindowStart(t *testing.T) {
 	a, p, q := historyReadFixture(t)
-	s := a.current()
-	s.external = &externalRepository{}
+
 	p.query.Text = ""
 	p.query.Kind = ""
 	p.historyStart = 1
@@ -227,7 +261,7 @@ func TestExternalObservationKeepsMultipleBranchScope(t *testing.T) {
 func TestHeadlessWorkspaceFrameDoesNotStartObserver(t *testing.T) {
 	a, _, _ := historyReadFixture(t)
 	a.beginWorkspaceFrame()
-	if a.current().external != nil {
+	if !reflect.DeepEqual(a.current().external, external.Repository{}) || a.current().externalJob.Seq != 0 {
 		t.Fatal("headless frame started background Git observation")
 	}
 }

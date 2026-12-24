@@ -8,7 +8,7 @@ App.about about state - 3
 App.activity activity state Panels.Activity 5
 App.systemDark app derived - 0
 App.tabLayouts app state TabLayouts 5
-App.avatars profile runtime - 0
+App.avatars avatars runtime - 0
 App.clipboardGeneration text runtime - 0
 App.closing app runtime - 0
 App.exportSave app runtime - 0
@@ -70,10 +70,8 @@ App.messageCommit detail state Panels.MessageCommit 1
 App.messageOpen detail state Panels.Message 2
 App.exportJob export runtime - 7
 App.exportNotice export state - 1
-App.observedDisplay external derived - 0
-App.externalMonitor external runtime - 0
-App.externalOwner external runtime - 0
-App.externalPath external state - 0
+App.externalWindow external runtime - 0
+App.externalWatch external runtime - 0
 App.fileTreeRows files derived - 1
 App.fileTreeMount files runtime - 2
 App.fileTreeUI files runtime - 0
@@ -156,7 +154,8 @@ session.displayName catalog state - 0
 session.temporary catalog state Temporary 1
 session.collaborationProjection collaboration derived - 0
 session.mergeChanges detail content - 1
-session.external external content - 3
+session.external external content - 2
+session.externalJob external runtime - 1
 session.branchWindows history runtime - 1
 session.enrichmentPaused history runtime - 0
 session.locateJob history runtime - 15
@@ -276,7 +275,8 @@ page.filterTreeOpen files state OpenDirs 1
 page.openDirs files state OpenDirs 10
 page.otherFilesMode files state OtherFilesMode 4
 page.treeCollapsed files state TreeCollapsed 4
-page.avatars profile derived - 2
+page.avatars avatars content - 0
+page.avatarJob avatars runtime - 2
 page.historySource history runtime - 0
 page.referenceJob history runtime - 13
 page.retryHistory history runtime - 0

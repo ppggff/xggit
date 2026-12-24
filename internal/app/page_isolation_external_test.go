@@ -38,7 +38,7 @@ func TestPageIsolationExternalFetchKeepsBothPageContexts(t *testing.T) {
 	oldBody, count := p.body, len(p.commits)
 	git(peer, "-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid", "-c", "commit.gpgsign=false", "commit", "--allow-empty", "-m", "external fetched commit")
 	git(p.repo.Path, "fetch", peer, "HEAD:refs/remotes/fixture/tracked")
-	s.external.next = time.Time{}
+	s.external = s.external.CheckAt(time.Time{})
 	for i := 0; i < 2; i++ {
 		a.maintainExternalReads()
 		externalDrain(t, a, p, q)

@@ -47,7 +47,7 @@ func workspaceResultSource(r *Report, rel string, file *ast.File) {
 	h, d := "internal/app/history_read_result.go:", "internal/app/detail_read_result.go:"
 	owners := map[string][]string{
 		"prepareHistoryRead":            {h + "historyMode", h + "readRestoredHistory", h + "readRepositoryHistory"},
-		"beginHistoryRead":              {h + "beginHistoryRead", "internal/app/external_observation.go:readExternalPage", h + "historyMode", h + "readRestoredHistory", h + "readRepositoryHistory"},
+		"beginHistoryRead":              {h + "beginHistoryRead", "internal/app/external_pages.go:readExternalPage", h + "historyMode", h + "readRestoredHistory", h + "readRepositoryHistory"},
 		"readRestoredHistory":           {"internal/app/page_restore_read.go:restoreHistoryPage"},
 		"readRepositoryHistory":         {"internal/app/repository_snapshot_read.go:publishRepositorySnapshotRead"},
 		"publishCommandHistoryResult":   {h + "beginHistoryRead"},
@@ -58,8 +58,8 @@ func workspaceResultSource(r *Report, rel string, file *ast.File) {
 		"installPageMetadata":           {"internal/app/pages.go:refreshPage", "internal/app/history_location_execution.go:publishHistoryLocation"},
 		"continueCommandHistoryResult":  {h + "publishCommandHistoryResult"},
 		"continueSnapshotHistoryResult": {h + "installSnapshotHistoryResult"},
-		"prepareDetailRead":             {"internal/app/external_observation.go:readExternalPage", d + "readCommandDetail", d + "readRestoredDetail", d + "readSnapshotHistoryDetail", d + "readFileSide"},
-		"beginDetailRead":               {d + "beginDetailRead", "internal/app/external_observation.go:readExternalPage", d + "readCommandDetail", d + "readRestoredDetail", d + "readSnapshotHistoryDetail", d + "readFileSide"},
+		"prepareDetailRead":             {"internal/app/external_pages.go:readExternalPage", d + "readCommandDetail", d + "readRestoredDetail", d + "readSnapshotHistoryDetail", d + "readFileSide"},
+		"beginDetailRead":               {d + "beginDetailRead", "internal/app/external_pages.go:readExternalPage", d + "readCommandDetail", d + "readRestoredDetail", d + "readSnapshotHistoryDetail", d + "readFileSide"},
 		"readRestoredDetail":            {"internal/app/page_restore_read.go:restoreDetailPage"},
 		"readSnapshotHistoryDetail":     {h + "continueSnapshotHistoryResult"},
 		"readFileSide":                  {"internal/app/reading_transition.go:applyReadingTransition"},
@@ -68,7 +68,7 @@ func workspaceResultSource(r *Report, rel string, file *ast.File) {
 		"installDetailResult":           {d + "publishCommandDetailResult", d + "installSnapshotDetailResult"},
 	}
 	types := map[string][]string{
-		"historyReadPlan": {"internal/app/external_observation.go:readExternalPage", h + "", h + "history", h + "historyMode", h + "prepareHistoryRead", h + "readRestoredHistory", h + "readRepositoryHistory", h + "beginHistoryRead", h + "sourceCurrent", h + "historyReadCurrent", h + "prepareHistoryInstallation", h + "publishCommandHistoryResult", h + "installSnapshotHistoryResult", h + "installHistoryResult", h + "continueCommandHistoryResult", h + "continueSnapshotHistoryResult", h + "discardHistoryRead", d + "readSnapshotHistoryDetail"},
+		"historyReadPlan": {"internal/app/external_pages.go:readExternalPage", h + "", h + "history", h + "historyMode", h + "prepareHistoryRead", h + "readRestoredHistory", h + "readRepositoryHistory", h + "beginHistoryRead", h + "sourceCurrent", h + "historyReadCurrent", h + "prepareHistoryInstallation", h + "publishCommandHistoryResult", h + "installSnapshotHistoryResult", h + "installHistoryResult", h + "continueCommandHistoryResult", h + "continueSnapshotHistoryResult", h + "discardHistoryRead", d + "readSnapshotHistoryDetail"},
 	}
 	retired := []string{"publishPageBody", "pageBodyResult", "publishHistoryDetail", "publishDetailReading", "readingTransitionFailure", "loadDirectoryTree", "directoryFailure", "loadFiles", "publishReadingFile", "selectReadingFile", "readHistory", "readIndexedHistory", "selectionChanged", "selectCommit"}
 	for _, decl := range file.Decls {

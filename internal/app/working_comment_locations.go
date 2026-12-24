@@ -116,11 +116,7 @@ func workingCommentOrigin(anchor collaboration.Anchor, t func(string) string) st
 
 func (a *App) workingCommentLocationKey(s *session, p *page) string {
 	_, projection := a.collaborationViewState(s)
-	var observed string
-	if s.external != nil {
-		observed = s.external.observed.Worktree
-	}
-	return cmdkernel.Key([]any{p.repo.Location(), p.repo.Head, p.detailJob.Seq, observed, projection.generation})
+	return cmdkernel.Key([]any{p.repo.Location(), p.repo.Head, p.detailJob.Seq, s.external.Seen().Worktree, projection.generation})
 }
 
 func (a *App) workingCommentRow(s *session, p *page, id string) workingcommentread.Location {
@@ -131,7 +127,7 @@ func (a *App) workingCommentRow(s *session, p *page, id string) workingcommentre
 }
 
 func (a *App) currentWorkingCommentRows(s *session, p *page) map[string]workingcommentread.Location {
-	if p.externalDirty || p.refreshPending || p.detailJob.Busy || s.external != nil && s.external.issue != "" || p.workingCommentLocations.key != a.workingCommentLocationKey(s, p) {
+	if p.externalDirty || p.refreshPending || p.detailJob.Busy || s.external.Issue() != "" || p.workingCommentLocations.key != a.workingCommentLocationKey(s, p) {
 		return nil
 	}
 	return p.workingCommentLocations.rows
@@ -161,7 +157,7 @@ func (a *App) maintainWorkingCommentLocations(s *session, p *page) {
 	a.taskRepo(&p.sourceJob, repo, "check-comment-locations", func(ctx context.Context) (func(), error) {
 		rows := workingcommentread.Read(ctx, repo, anchors)
 		return func() {
-			if a.externalForeground() && display == a.externalDisplay() && a.foregroundPage(s, p) && key == a.workingCommentLocationKey(s, p) {
+			if a.externalWindow.Foreground() && display == a.externalDisplay() && a.foregroundPage(s, p) && key == a.workingCommentLocationKey(s, p) {
 				value := workingCommentLocations{key: key, rows: rows, revision: p.workingCommentLocations.revision + 1}
 				if len(rows) != len(anchors) {
 					value.retryAfter = time.Now().Add(15 * time.Second)

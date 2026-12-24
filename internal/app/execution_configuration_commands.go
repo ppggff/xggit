@@ -141,7 +141,7 @@ func (a *App) resolveExecutionConfiguration(id string, args cmdexec.Args) (*exec
 		if _, ok := parseAutoLimit(a.settingsDraft.autoLimitText, a.prefs.Language); !ok {
 			return nil, fmt.Errorf("提交上限格式无效")
 		}
-		if !avatarDirectoryValid(a.settingsDraft) {
+		if !a.settingsDraft.avatars().DirectoryValid() {
 			return nil, fmt.Errorf("请填写头像文件夹的绝对路径")
 		}
 		for _, number := range a.numberDrafts {

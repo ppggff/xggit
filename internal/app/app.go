@@ -26,6 +26,8 @@ import (
 	"xggit/internal/diagnostic"
 	"xggit/internal/durablefile"
 	"xggit/internal/feature/about"
+	"xggit/internal/feature/avatars"
+	"xggit/internal/feature/external"
 	"xggit/internal/feature/sidebar"
 	"xggit/internal/feature/tag"
 	"xggit/internal/filebodyui"
@@ -216,10 +218,8 @@ type App struct {
 	restoreActive                                    string
 	startupNavigated                                 bool
 	heap                                             desktopHeap
-	externalMonitor                                  *externalMonitor
-	externalOwner                                    *session
-	observedDisplay                                  externalDisplay
-	externalPath                                     string
+	externalWindow                                   external.Window
+	externalWatch                                    externalWatch
 	win                                              *mygo.Window
 	sessions                                         workspacenav.Tabs[*session]
 	readerFocus                                      readerFocusRequest
@@ -265,7 +265,8 @@ type session struct {
 	enrichmentPaused        bool
 	branchWindows           *historyread.BranchWindows
 	mergeChanges            *gitread.MergeChanges
-	external                *externalRepository
+	external                external.Repository
+	externalJob             cmdexec.Slot
 	commandEpoch            uint64
 	versionFilesJob         cmdexec.Slot
 	displayName             string
@@ -300,7 +301,8 @@ type page struct {
 	comparisonEndpoints  [2]gitread.Commit
 	pageQueryState
 	historyPageState
-	avatars pageAvatars
+	avatars   avatars.Authors
+	avatarJob cmdexec.Slot
 
 	collaborationRows       collaborationRowsCache
 	collaborationList       collaborationListCache
@@ -466,7 +468,7 @@ func newPage(r *gitread.Repo, title string, kind pagekind.Kind) *page {
 }
 func defaults() prefs {
 	cfg := diagnostic.Defaults()
-	return prefs{DiffMarkerPosition: diffMarkerFixed, ToolbarOrder: toolbarCommandIDs(), ToolbarSlots: 3, Diagnostics: &cfg, HoverModifier: "shift", AvatarSource: avatar.Letters, AvatarShape: avatarRounded, Font: "monospace", FontSize: 13, TabSize: 4, HashLength: 9, GraphLaneSpacing: historyview.DefaultGraphLaneSpacing, HistoryBatch: 200, AutoHistoryLimit: 100000, Sidebar: 235, History: 290, Files: 270, Stars: map[string][]Bookmark{}, Recent: map[string][]Bookmark{}}
+	return prefs{DiffMarkerPosition: diffMarkerFixed, ToolbarOrder: toolbarCommandIDs(), ToolbarSlots: 3, Diagnostics: &cfg, HoverModifier: "shift", AvatarSource: avatar.Letters, AvatarShape: avatars.Rounded, Font: "monospace", FontSize: 13, TabSize: 4, HashLength: 9, GraphLaneSpacing: historyview.DefaultGraphLaneSpacing, HistoryBatch: 200, AutoHistoryLimit: 100000, Sidebar: 235, History: 290, Files: 270, Stars: map[string][]Bookmark{}, Recent: map[string][]Bookmark{}}
 }
 func prefPath() string {
 	if d := buildinfo.FixedStateDirectory; d != "" {
@@ -525,8 +527,8 @@ func (a *App) load() {
 	a.prefs.ToolbarOrder = titlebar.FixedOrder(toolbarCommandIDs(), a.prefs.ToolbarOrder, a.prefs.ToolbarUsage, a.prefs.ToolbarSlots)
 	a.prefs.DiffMarkerPosition = normalizedDiffMarkerPosition(a.prefs.DiffMarkerPosition)
 	a.prefs.HoverModifier = normalizeHoverModifier(a.prefs.HoverModifier)
-	a.prefs.AvatarSource = normalizeAvatarSource(a.prefs.AvatarSource)
-	a.prefs.AvatarShape = normalizeAvatarShape(a.prefs.AvatarShape)
+	known := a.prefs.avatars().Known()
+	a.prefs.AvatarSource, a.prefs.AvatarShape = known.Source, known.Shape
 	a.prefs.HashLength = hashLength(a.prefs.HashLength)
 	a.prefs.GraphLaneSpacing = historyview.NormalizeGraphLaneSpacing(a.prefs.GraphLaneSpacing)
 	a.prefs.HistoryBatch = historyBatch(a.prefs.HistoryBatch)

@@ -159,7 +159,7 @@ func appUIHostSource(r *Report, rel string, file *ast.File) {
 				issue("widens native Context contract " + sel.Sel.Name)
 			}
 			scalarDrop := rel == "internal/app/log_projection.go" && nodePublicationText(sel) == "status.Dropped" || rel == "internal/app/log_soak_native.go" && nodePublicationText(sel) == "v.Storage.Dropped"
-			systemFocus := rel == "internal/app/external_observation.go" && name == "startExternalMonitor" && slices.Contains([]string{"a.win.OnFocus", "a.win.OnBlur", "a.win.OnMinimize"}, nodePublicationText(sel))
+			systemFocus := rel == "internal/app/external_host.go" && name == "startExternalMonitor" && slices.Contains([]string{"a.win.OnFocus", "a.win.OnBlur", "a.win.OnMinimize"}, nodePublicationText(sel))
 			if !systemFocus && !scalarDrop && slices.Contains([]string{"Access", "CopyData", "DragDataFrom", "OnPaste", "OnTextKey", "HandleInput", "Draw", "DrawOver", "ContextMenu", "OnClick", "OnChange", "OnSubmit", "OnKey", "OnShortcut", "OnTextInput", "OnFocus", "OnBlur", "OnMinimize", "OnMouseDown", "OnMouseUp", "OnDrag", "OnDrop", "Clicked", "DoubleClicked", "Changed", "Chosen", "Submitted", "Pressed", "Released", "Keyed", "Dragged", "Dropped"}, sel.Sel.Name) {
 				issue("registers or consumes native event " + sel.Sel.Name)
 			}
@@ -208,6 +208,8 @@ func appHostValueMember(rel, fn, member string) bool {
 		"command_shortcuts.go":           {"d.Shortcut", "other.Shortcut", "e.record.Shortcut"},
 		"command_projection.go":          {"lib.Shortcut"},
 		"keyboard_command_port.go":       {"keyboardview.Shortcut"},
+
+		"internal/feature/avatars/settings.go": {"settingsview.Menu"},
 	}
 	if slices.Contains(fields[file], member) {
 		return true

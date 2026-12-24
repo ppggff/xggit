@@ -72,7 +72,7 @@ var readingEdges = map[string][]string{
 	"reading_target.go:planReadingPosition":              {"diffReadingRow"},
 	"page_restore_read.go:restoreDetailPage":             {"StandaloneWorktreeFile", "readRestoredDetail"},
 	"pages.go:refreshesSingleFile":                       {"StandaloneWorktreeFile"},
-	"external_observation.go:readExternalPage":           {"StandaloneWorktreeFile", "prepareDetailRead"},
+	"external_pages.go:readExternalPage":                 {"StandaloneWorktreeFile", "prepareDetailRead"},
 	"cli_ui_show.go:installCLIShow":                      {"newReadingPage", "openPreparedReading"},
 	"cli_ui_state.go:cliDisplayedTarget":                 {"displayedReading"},
 	"cli_ui_state.go:cliViewToken":                       {"displayedReading"},

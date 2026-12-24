@@ -71,7 +71,7 @@ func settingsDraftFor(p prefs) readingPrefs {
 	autoUpdateChecks := !p.AutoUpdateChecksDisabled
 	automationEnabled := p.AutomationEnabled
 	contentRead := p.AutomationContentRead
-	draft := readingPrefs{AutomationEnabled: &automationEnabled, AutomationContentRead: &contentRead, ActivityMotion: &motion, ToolbarSlots: &slots, GitExecutable: p.GitExecutable, DiffContext: defaultDiffContext(p.DiffContext), DiffMarkerPosition: normalizedDiffMarkerPosition(p.DiffMarkerPosition), ShowWhitespace: p.ShowWhitespace, RecordOperations: !p.OperationsDisabled, Diagnostics: cfg, Font: p.Font, FontSize: p.FontSize, TabSize: p.TabSize, Wrap: p.Wrap, SourceWrap: p.SourceWrap, BlameWrap: p.BlameWrap, SearchContextWrap: p.SearchContextWrap, MarkdownCodeWrap: p.MarkdownCodeWrap, CommandOutputWrap: p.CommandOutputWrap, Layout: p.Layout, Theme: p.Theme, HoverModifier: p.HoverModifier, AvatarSource: normalizeAvatarSource(p.AvatarSource), AvatarDirectory: p.AvatarDirectory, AvatarShape: normalizeAvatarShape(p.AvatarShape), HashLength: p.HashLength, GraphLaneSpacing: historyview.NormalizeGraphLaneSpacing(p.GraphLaneSpacing), Language: language(p.Language), HistoryBatch: historyBatch(p.HistoryBatch), AutoHistoryLimit: autoHistoryLimit(p.AutoHistoryLimit)}
+	draft := readingPrefs{AutomationEnabled: &automationEnabled, AutomationContentRead: &contentRead, ActivityMotion: &motion, ToolbarSlots: &slots, GitExecutable: p.GitExecutable, DiffContext: defaultDiffContext(p.DiffContext), DiffMarkerPosition: normalizedDiffMarkerPosition(p.DiffMarkerPosition), ShowWhitespace: p.ShowWhitespace, RecordOperations: !p.OperationsDisabled, Diagnostics: cfg, Font: p.Font, FontSize: p.FontSize, TabSize: p.TabSize, Wrap: p.Wrap, SourceWrap: p.SourceWrap, BlameWrap: p.BlameWrap, SearchContextWrap: p.SearchContextWrap, MarkdownCodeWrap: p.MarkdownCodeWrap, CommandOutputWrap: p.CommandOutputWrap, Layout: p.Layout, Theme: p.Theme, HoverModifier: p.HoverModifier, AvatarSource: p.avatars().Known().Source, AvatarDirectory: p.AvatarDirectory, AvatarShape: p.avatars().Known().Shape, HashLength: p.HashLength, GraphLaneSpacing: historyview.NormalizeGraphLaneSpacing(p.GraphLaneSpacing), Language: language(p.Language), HistoryBatch: historyBatch(p.HistoryBatch), AutoHistoryLimit: autoHistoryLimit(p.AutoHistoryLimit)}
 	draft.CLIFeedback = &p.CLIFeedback
 	draft.CLIUsageRecording = &p.CLIUsageRecording
 	draft.autoLimitText = autoLimitText(draft.AutoHistoryLimit, p.Language)
@@ -143,10 +143,10 @@ func readingSettings(base prefs, d readingPrefs) prefs {
 	base.Theme = d.Theme
 	base.HoverModifier = normalizeHoverModifier(d.HoverModifier)
 	if d.AvatarSource != "" {
-		base.AvatarSource, base.AvatarDirectory = normalizeAvatarSource(d.AvatarSource), strings.TrimSpace(d.AvatarDirectory)
+		base.AvatarSource, base.AvatarDirectory = d.avatars().Known().Source, strings.TrimSpace(d.AvatarDirectory)
 	}
 	if d.AvatarShape != "" {
-		base.AvatarShape = normalizeAvatarShape(d.AvatarShape)
+		base.AvatarShape = d.avatars().Known().Shape
 	}
 	base.Language = language(d.Language)
 	return base

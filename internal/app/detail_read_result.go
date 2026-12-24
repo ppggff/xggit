@@ -528,7 +528,7 @@ func (a *App) installSnapshotDetailResult(plan *detailReadPlan, result detailRea
 		return false
 	}
 	if plan.external != nil && result.failure != nil {
-		plan.owner.external.failed(plan.repo, result.failure)
+		plan.owner.externalFailed(plan.repo, result.failure)
 		plan.page.externalDirty = true
 		return false
 	}
@@ -541,7 +541,7 @@ func (a *App) installSnapshotDetailResult(plan *detailReadPlan, result detailRea
 	}
 	a.installDetailResult(plan, result)
 	if plan.external != nil {
-		plan.owner.external.failures = 0
+		plan.owner.external = plan.owner.external.Settled()
 		plan.page.externalDirty = false
 		if v := plan.reading; v != nil && v.Reading != nil {
 			plan.page.restoreFilesPosition(v.Reading.Files, v.Reading.FilesAnchor)

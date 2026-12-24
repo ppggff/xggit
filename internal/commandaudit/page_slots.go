@@ -37,7 +37,7 @@ func pageSlotSource(r *Report, rel string, file *ast.File) {
 		".dropDetailMode": {"export.go:cancelPageRead", "reading_transition.go:clearPending"},
 		".reopenAt":       {history + "installHistoryReading", history + "installHistoryResult", "navigation.go:applyVisit", "restore.go:applyPageInputs"},
 		".dropReading":    {detail + "installDetailResult", detail + "installSnapshotDetailResult", history + "installHistoryResult", "file_reading_options.go:applyFileReadingOptions", "file_selection_execution.go:applyFileSelection", "history_location_execution.go:publishHistoryLocation", "restore.go:restoreReadingPreview"},
-		".reopenFile":     {slots + "reopenAt", "external_observation.go:readExternalPage", "file_reading_options.go:applyFileReadingOptions", "history_location_execution.go:publishHistoryLocation", "locate.go:clearRestoreForLocatedCommit", "pages.go:refreshDetailPage", "working_comment_locations.go:openWorkingCommentLocation"},
+		".reopenFile":     {slots + "reopenAt", "external_pages.go:readExternalPage", "file_reading_options.go:applyFileReadingOptions", "history_location_execution.go:publishHistoryLocation", "locate.go:clearRestoreForLocatedCommit", "pages.go:refreshDetailPage", "working_comment_locations.go:openWorkingCommentLocation"},
 	}
 	writers := map[string][]string{
 		".detail.shown":         {"app.go:clearCommitDetailsState", detail + "installDetailResult", "detail_state.go:rememberDetail"},

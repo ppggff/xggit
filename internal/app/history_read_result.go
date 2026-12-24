@@ -559,14 +559,14 @@ func (a *App) installSnapshotHistoryResult(plan *historyReadPlan, result history
 		return false
 	}
 	if plan.external != nil && result.failure != nil {
-		plan.owner.external.failed(plan.repo, result.failure)
+		plan.owner.externalFailed(plan.repo, result.failure)
 		plan.page.externalDirty = true
 		return false
 	}
 	next := a.prepareHistoryInstallation(plan, result)
 	follow := a.installHistoryResult(plan, next)
 	if plan.external != nil {
-		plan.owner.external.failures = 0
+		plan.owner.external = plan.owner.external.Settled()
 		plan.page.externalDirty = false
 	}
 	if plan.external == nil {

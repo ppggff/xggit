@@ -138,7 +138,6 @@ func TestExternalDisplayExpiresAcrossRoundTrip(t *testing.T) {
 				todo := s.current()
 				readRun(t, a, wait, "page.activate", cmdexec.Args{Page: p.id})
 				a.setExternalForeground(true)
-				s.external = &externalRepository{}
 				if phase == "working" {
 					readRun(t, a, wait, "workspace.open", cmdexec.Args{})
 					p = s.current()
@@ -158,7 +157,7 @@ func TestExternalDisplayExpiresAcrossRoundTrip(t *testing.T) {
 				}
 				p.externalDirty = phase != "observation"
 				a.maintainExternalReads()
-				if !s.external.job.Busy && !p.primaryJob.Busy && !p.detailJob.Busy {
+				if !s.externalJob.Busy && !p.primaryJob.Busy && !p.detailJob.Busy {
 					t.Fatal("fixture did not start read")
 				}
 				deliver := receiveProfileCallback(t, q)
@@ -173,16 +172,16 @@ func TestExternalDisplayExpiresAcrossRoundTrip(t *testing.T) {
 					a.setExternalForeground(false)
 					a.setExternalForeground(true)
 				}
-				before, focus, body, checked := workspaceVisits(t, a), a.navigationFocus(), p.body, s.external.checked
+				before, focus, body, checked := workspaceVisits(t, a), a.navigationFocus(), p.body, s.external.Checked()
 				count := len(p.commits)
 				deliver()
-				if p.body != body || len(p.commits) != count || !s.external.checked.Equal(checked) || phase != "observation" && !p.externalDirty || focus != a.navigationFocus() || before != workspaceVisits(t, a) {
+				if p.body != body || len(p.commits) != count || !s.external.Checked().Equal(checked) || phase != "observation" && !p.externalDirty || focus != a.navigationFocus() || before != workspaceVisits(t, a) {
 					t.Fatal("an expired external display updated the page, observation, or visits")
 				}
 				a.maintainExternalReads()
 				externalDrain(t, a, p, q)
-				if phase == "working" && string(p.raw) != "observed working edit\n" || phase == "history" && (len(p.commits) != 3 || p.externalDirty) || phase == "observation" && s.external.checked.IsZero() {
-					t.Fatal("current display did not receive fresh data", len(p.commits), p.externalDirty, p.currentPath, s.external.issue)
+				if phase == "working" && string(p.raw) != "observed working edit\n" || phase == "history" && (len(p.commits) != 3 || p.externalDirty) || phase == "observation" && s.external.Checked().IsZero() {
+					t.Fatal("current display did not receive fresh data", len(p.commits), p.externalDirty, p.currentPath, s.external.Issue())
 				}
 				if before != workspaceVisits(t, a) || focus != a.navigationFocus() {
 					t.Fatal("fresh external result changed visits or focus")

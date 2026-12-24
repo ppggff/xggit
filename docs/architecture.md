@@ -57,7 +57,9 @@ flowchart TD
 
 `app` 正在按功能拆成 `internal/feature/` 下的独立包。[files.txt](../internal/structure/files.txt) 列出每个文件归哪个功能、是否还要搬走，[fields.txt](../internal/structure/fields.txt) 列出 `App`、`page`、`session` 每个字段的归属、类别和对应的存档字段。
 
-已搬出的功能状态写成不可变的值：字段不导出，修改用 `With…` 方法返回新值，map 在出入时复制。`app` 在命令提交时把新值装进页面；窗口自己的提示，例如关于窗口的失败原因，由处理界面动作的代码在命令返回后写入。目前有 `feature/sidebar`（侧栏的过滤、排序、展开与选中）、`feature/about`（关于窗口的状态和链接命令，窗口的挂载还在 `app`）和 `feature/tag`（标签页）。
+已搬出的功能状态写成不可变的值：字段不导出，修改用 `With…` 方法返回新值，map 在出入时复制。`app` 在命令提交时把新值装进页面；窗口自己的提示，例如关于窗口的失败原因，由处理界面动作的代码在命令返回后写入。目前有 `feature/sidebar`（侧栏的过滤、排序、展开与选中）、`feature/about`（关于窗口的状态、显示模型和链接命令，窗口的挂载还在 `app`）、`feature/tag`（标签页）、`feature/external`（察觉仓库在应用之外的改动）和 `feature/avatars`（作者头像的设置项、作者查询和配色）。
+
+后两个没有命令，只有不可变的状态和它的规则。`external.Repository` 记着上次看到的内容、下次何时检查和失败次数，检查结果经 `Observed` 变成新的状态和一个 `Change`，说明引用或工作区有没有变；`app` 据此给页面做标记，并在合适的时候刷新。窗口是否在前台是另一个值 `external.Window`，每次来去都换一代，旧一代的结果不再安装。`avatars.Authors` 是页面已知的作者，查询由它的 `Next` 决定，图片的下载和缓存仍归 `avatar`。原生的焦点事件、定时器和任务槽留在 `app` 的 `external_host.go`、`external_pages.go` 和 `avatars_host.go`。
 
 `feature/tag` 是第一个完整搬出的功能，其余功能照它的分法：
 

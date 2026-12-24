@@ -289,14 +289,14 @@ func TestCollaborationExternalDirtyWaitsForInput(t *testing.T) {
 	a.setExternalForeground(true)
 	q := fileSelectionQueue(a)
 	s := a.current()
-	s.external = &externalRepository{location: p.repo.Location()}
+	s.external = s.external.At(p.repo.Location())
 	p.externalDirty = true
 	before := p.detailJob.Seq
 	for i := 0; i < 20; i++ {
 		a.maintainExternalReads()
 		tt.Frame()
 	}
-	if p.detailJob.Busy || p.primaryJob.Busy || s.external.job.Busy || p.detailJob.Seq != before {
+	if p.detailJob.Busy || p.primaryJob.Busy || s.externalJob.Busy || p.detailJob.Seq != before {
 		t.Fatal("blocked input restarted external read")
 	}
 	tt.Type("confirmed")

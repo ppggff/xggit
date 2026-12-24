@@ -28,7 +28,7 @@ func (a *App) updatesProjection(c *ui.Context) updatesFrame {
 	u := &a.updates
 	state := a.updateUIState()
 	t := func(key string) string { return localize(c.Locale(), key) }
-	v := updatesview.Values{Scene: a.updatesScene(), Token: state.Token, Open: u.open, Busy: u.job.Busy, Version: "xggit " + buildinfo.Version, BuildLabel: a.buildLabel()}
+	v := updatesview.Values{Scene: a.updatesScene(), Token: state.Token, Open: u.open, Busy: u.job.Busy, Version: "xggit " + buildinfo.Version, BuildLabel: buildinfo.Label(a.tr)}
 	lines := []updatesview.Line{}
 	add := func(section updatesview.Section, text string, danger, muted, bold bool) {
 		if text != "" {

@@ -224,9 +224,7 @@ func (s *session) releaseBranchWindows() {
 
 func (s *session) stop() {
 	s.releaseBranchWindows()
-	if s.external != nil {
-		s.external.job.Stop()
-	}
+	s.externalJob.Stop()
 	s.versionFilesJob.Stop()
 	s.recentJob.Stop()
 	s.locateJob.Stop()
@@ -250,7 +248,7 @@ func (s *session) stop() {
 		p.fileJob.Stop()
 		p.treeJob.Stop()
 		p.searchReading.job.Stop()
-		p.avatars.job.Stop()
+		p.avatarJob.Stop()
 	}
 	for _, p := range s.pages.All() {
 		stop(p)

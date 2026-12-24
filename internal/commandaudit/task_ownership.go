@@ -58,7 +58,7 @@ func taskOwnershipSource(r *Report, rel string, file *ast.File) {
 			})
 		}
 
-		if fn, ok := decl.(*ast.FuncDecl); ok && (rel == "internal/app/repository_snapshot_read.go" && fn.Name.Name == "readRepositorySnapshot" || rel == "internal/app/external_observation.go" && fn.Name.Name == "maintainExternalReads") {
+		if fn, ok := decl.(*ast.FuncDecl); ok && (rel == "internal/app/repository_snapshot_read.go" && fn.Name.Name == "readRepositorySnapshot" || rel == "internal/app/external_pages.go" && fn.Name.Name == "maintainExternalReads") {
 			ast.Inspect(fn.Body, func(n ast.Node) bool {
 				if call, ok := n.(*ast.CallExpr); ok {
 					independentSnapshotCalls[call] = true

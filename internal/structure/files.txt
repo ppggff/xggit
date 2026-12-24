@@ -2,7 +2,7 @@
 # split: has to move into the owner's package. mount: connects a native
 # component. coordination: one user action, or one mechanism, that spans features. registry: lists
 # the features. "page", "text" and "kernel" are packages shared by features.
-about_host.go about split
+about_host.go about mount
 activity.go activity split
 activity_host.go activity split
 activity_panel_commands.go activity split
@@ -12,7 +12,7 @@ artifact_source.go export split
 automation.go cli split
 automation_context.go cli split
 auxiliary_commands.go app split
-avatars.go profile split
+avatars_host.go avatars mount
 blame_columns.go blame split
 blame_host.go blame split
 blame_open_execution.go blame split
@@ -129,7 +129,8 @@ execution_configuration_commands.go connections split
 export.go export split
 export_commands.go export split
 export_prepared.go export split
-external_observation.go external split
+external_host.go external mount
+external_pages.go external coordination
 features.go app registry
 file_content.go body split
 file_list.go files split
@@ -268,9 +269,9 @@ panel_coordination.go app coordination
 panel_open_commands.go app split
 path_hints.go text split
 presentation.go text split
-profile_commands.go profile split
-profile_display.go profile split
-profile_model.go profile split
+profile_commands.go connections split
+profile_display.go connections split
+profile_model.go connections split
 query_failure.go history split
 read_lifecycle.go page split
 reader_commands.go body split
@@ -321,7 +322,7 @@ settings_draft_commands.go settings split
 settings_host.go settings split
 settings_numbers.go settings split
 settings_projection.go settings split
-shared_profile_commands.go profile split
+shared_profile_commands.go connections split
 shell_header_host.go app mount
 shell_host.go app mount
 shell_notices.go app mount

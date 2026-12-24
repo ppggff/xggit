@@ -6,22 +6,27 @@ import (
 	"image/png"
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 	"time"
 
 	"github.com/egoist/mygo/ui"
 	"xggit/internal/avatar"
 	"xggit/internal/cmdexec"
+	"xggit/internal/feature/avatars"
+	"xggit/internal/gitread"
+	"xggit/internal/settingsview"
+	"xggit/internal/viewui"
 )
 
 func TestAvatarSettingsKeepDraftAppliedAndRestartedValuesApart(t *testing.T) {
 	a, _, _ := operationFixture(t)
-	if state := a.UIState().Layout; state.AvatarSource != avatar.Letters || state.AvatarShape != avatarRounded {
+	if state := a.UIState().Layout; state.AvatarSource != avatar.Letters || state.AvatarShape != avatars.Rounded {
 		t.Fatal("defaults changed", state.AvatarSource, state.AvatarShape)
 	}
 	auxiliaryRun(t, a, "settings.open", cmdexec.Args{})
 	directory := t.TempDir()
-	auxiliaryRun(t, a, "settings.edit", cmdexec.Args{Fields: []cmdexec.FormField{{Name: "avatarSource", Value: avatar.Local}, {Name: "avatarDirectory", Value: directory}, {Name: "avatarShape", Value: avatarCircle}}})
+	auxiliaryRun(t, a, "settings.edit", cmdexec.Args{Fields: []cmdexec.FormField{{Name: "avatarSource", Value: avatar.Local}, {Name: "avatarDirectory", Value: directory}, {Name: "avatarShape", Value: avatars.Circle}}})
 	for _, field := range []string{"avatarSource", "avatarShape"} {
 		if r := a.submitSettingsEdit("test", settingsEditRequest{Fields: []cmdexec.FormField{{Name: field, Value: "unknown"}}}); r.Status != "rejected" {
 			t.Fatal("accepted an unknown value", field, r)
@@ -30,22 +35,31 @@ func TestAvatarSettingsKeepDraftAppliedAndRestartedValuesApart(t *testing.T) {
 	if a.UIState().Layout.AvatarSource != avatar.Letters || a.settingsDraft.AvatarSource != avatar.Local {
 		t.Fatal("editing the draft changed the applied source")
 	}
-	if got := decodeAppReadingPrefs(encodeAppReadingPrefs(a.settingsDraft)); got.AvatarSource != avatar.Local || got.AvatarDirectory != directory || got.AvatarShape != avatarCircle {
+	if got := decodeAppReadingPrefs(encodeAppReadingPrefs(a.settingsDraft)); got.AvatarSource != avatar.Local || got.AvatarDirectory != directory || got.AvatarShape != avatars.Circle {
 		t.Fatal("workspace draft lost the avatar fields", got)
 	}
 	auxiliaryRun(t, a, "settings.edit", cmdexec.Args{Fields: []cmdexec.FormField{{Name: "avatarDirectory", Value: "~/faces"}}})
 	if _, err := a.resolveExecutionConfiguration("settings.apply", cmdexec.Args{}); err == nil {
 		t.Fatal("applied a relative folder")
 	}
+	a.refreshTheme()
+	ui.NewTester(func(c *ui.Context) {
+		c.SetTheme(a.theme)
+		fields := a.settingsProjection(c).model.Fields()
+		i := slices.IndexFunc(fields, func(f settingsview.Field) bool { return f.Name == "avatarDirectory" })
+		if i < 0 || !fields[i].Invalid || fields[i].Hidden || fields[i].Lifetime == "" || fields[i].Lifetime != a.textLifetime(fields[i].InputKey) {
+			t.Error("folder field", fields[i])
+		}
+	}, 800, 600)
 	auxiliaryRun(t, a, "settings.edit", cmdexec.Args{Fields: []cmdexec.FormField{{Name: "avatarDirectory", Value: directory}}})
 	auxiliaryRun(t, a, "settings.apply", cmdexec.Args{})
 	restarted := &App{}
 	restarted.load()
-	if state := restarted.UIState().Layout; state.AvatarSource != avatar.Local || state.AvatarShape != avatarCircle || restarted.prefs.AvatarDirectory != directory {
+	if state := restarted.UIState().Layout; state.AvatarSource != avatar.Local || state.AvatarShape != avatars.Circle || restarted.prefs.AvatarDirectory != directory {
 		t.Fatal("restart lost the avatar settings", state)
 	}
 	restarted.prefs.AvatarSource, restarted.prefs.AvatarShape = "later-version", "star"
-	if state := restarted.UIState().Layout; state.AvatarSource != avatar.Letters || state.AvatarShape != avatarRounded {
+	if state := restarted.UIState().Layout; state.AvatarSource != avatar.Letters || state.AvatarShape != avatars.Rounded {
 		t.Fatal("unknown saved values were not normalized", state)
 	}
 }
@@ -64,7 +78,7 @@ func TestLocalAvatarsAreReadForVisibleAuthors(t *testing.T) {
 	}
 	email := commits[0].Identity().Email
 	a.requestAvatars(p)
-	if a.avatars != nil || p.avatars.job.Busy {
+	if a.avatars != nil || p.avatarJob.Busy {
 		t.Fatal("letters started a read")
 	}
 	directory := t.TempDir()
@@ -78,10 +92,11 @@ func TestLocalAvatarsAreReadForVisibleAuthors(t *testing.T) {
 		t.Fatal(err)
 	}
 	f.Close()
+	recentTagGit(t, a, "remote", "add", "origin", "https://example.test/owner/project.git")
 	a.prefs.AvatarSource, a.prefs.AvatarDirectory = avatar.Local, directory
 	defer a.stopAvatars()
 	deadline := time.After(20 * time.Second)
-	for a.avatarLoader().Images(p.avatars.host)[email] == nil {
+	for a.avatarLoader().Images(p.avatars.Host())[email] == nil {
 		a.requestAvatars(p)
 		select {
 		case fn := <-updates:
@@ -91,23 +106,56 @@ func TestLocalAvatarsAreReadForVisibleAuthors(t *testing.T) {
 			t.Fatal("picture never arrived", p.avatars)
 		}
 	}
-	p.avatars.job.Busy, p.avatars.job.Cancel = true, func() {}
+	known := p.avatars
+	if known.Host() != "example.test" {
+		t.Fatal("the host of the repository was not read", known.Host())
+	}
+	elsewhere := *s.repo
+	elsewhere.Path = filepath.Join(t.TempDir(), "other")
+	if err := os.Symlink(s.repo.Path, elsewhere.Path); err != nil {
+		t.Fatal(err)
+	}
+	canceled := false
+	p.repo, p.avatarJob.Busy, p.avatarJob.Cancel = &elsewhere, true, func() { canceled = true }
+	a.requestAvatars(p)
+	if !canceled || p.avatars.Location() != elsewhere.Location() || len(p.avatars.Emails()) != 0 || !p.avatarJob.Busy {
+		t.Fatal("another repository did not start over", canceled, p.avatars)
+	}
+	p.repo = s.repo
+	for p.avatarJob.Busy {
+		(<-updates)()
+	}
+	if p.avatarJob.Err != "" {
+		t.Fatal("the other repository could not be read", p.avatarJob.Err)
+	}
+	if p.avatars.Host() != "" || len(p.avatars.Emails()) != 0 || p.avatars.Location() != elsewhere.Location() {
+		t.Fatal("authors of the last repository were kept", p.avatars)
+	}
+	unknown := func(yield func(*gitread.Commit) bool) { yield(&gitread.Commit{OID: "1", Author: "Nobody yet"}) }
+	p.avatars, _, _, _ = known.Next(time.Now(), unknown, false)
+	if _, _, _, again := p.avatars.Next(time.Now(), unknown, false); again {
+		t.Fatal("an author was asked for twice")
+	}
+	p.avatarJob.Busy, p.avatarJob.Cancel = true, func() {}
 	a.prefs.AvatarSource = avatar.Letters
 	a.requestAvatars(p)
-	if p.avatars.job.Busy {
+	if p.avatarJob.Busy {
 		t.Fatal("a source without pictures kept reading")
 	}
+	if _, _, _, again := p.avatars.Next(time.Now(), unknown, false); !again {
+		t.Fatal("a stopped lookup cannot start again")
+	}
 	a.prefs.AvatarSource = avatar.Local
-	if v := p.avatars; v.emails[commits[0].Author] != email && p.graph.Rows[0].Commit.Identity().Email == "" {
-		t.Fatal("summary author has no address", v.emails)
+	if v := p.avatars; v.Emails()[commits[0].Author] != email && p.graph.Rows[0].Commit.Identity().Email == "" {
+		t.Fatal("summary author has no address", v.Emails())
 	}
 }
 
 func TestAvatarLettersFollowTheThemeAndStayReadable(t *testing.T) {
 	check := func(name string, theme *ui.Theme, palette historyLanePalette) (backgrounds [5]ui.Color) {
-		for i, color := range avatarColors(theme, palette) {
+		for i, color := range avatars.Colors(theme, palette) {
 			backgrounds[i] = color.Background
-			if ratio := themeContrast(color.Text, color.Background); ratio < 4.5 {
+			if ratio := viewui.Contrast(color.Text, color.Background); ratio < 4.5 {
 				t.Errorf("%s color %d has contrast %.2f", name, i, ratio)
 			}
 		}

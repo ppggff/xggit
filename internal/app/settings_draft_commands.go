@@ -9,10 +9,10 @@ import (
 	"strconv"
 	"strings"
 
-	"xggit/internal/avatar"
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/feature"
+	"xggit/internal/feature/avatars"
 	"xggit/internal/historyview"
 	"xggit/internal/settingsview"
 	"xggit/internal/updatecheck"
@@ -301,12 +301,12 @@ func (a *App) resolveSettingsFields(args settingsEditRequest, requireOpen bool) 
 			invalid = !slices.Contains([]string{"shift", "alt", "always"}, f.Value)
 			d.HoverModifier = f.Value
 		case "avatarSource":
-			invalid = !slices.Contains(avatar.Sources(), f.Value)
+			invalid = avatars.Settings{Source: f.Value}.Known().Source != f.Value
 			d.AvatarSource = f.Value
 		case "avatarDirectory":
 			d.AvatarDirectory = f.Value
 		case "avatarShape":
-			invalid = f.Value != avatarRounded && f.Value != avatarCircle
+			invalid = avatars.Settings{Shape: f.Value}.Known().Shape != f.Value
 			d.AvatarShape = f.Value
 		case "cliFeedback":
 			invalid = be
