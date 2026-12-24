@@ -12,7 +12,7 @@
 | activity.configure | auxiliary | resolved-target | none | base | settings | auxiliary |
 | activity.panel | activity-panel | resolved-target | none | base | settings | auxiliary |
 | app.about | auxiliary | resolved-target | none | base | about | auxiliary |
-| app.restart | auxiliary | resolved-target | none | restart | update-restart | update-restart |
+| app.restart | feature:app.restart | resolved-target | none | restart | update-restart | update-restart |
 | app.updates | auxiliary | resolved-target | none | base | update-restart | update-restart |
 | artifact.export | export | resolved-target | none | base | external-output | external-output |
 | artifact.open | read-lifecycle | explicit-or-foreground | none | page-creation | workspace | repository |
@@ -256,10 +256,10 @@
 | ui.result | query:ui.result | foreground | none | observation | observation | observation |
 | ui.show | read-lifecycle | resolved-target | none | base | workspace | repository |
 | ui.state | query:ui.state | foreground | none | observation | observation | observation |
-| updates.cancel | cancel | resolved-target | none | updates | update-restart | cancel |
-| updates.check | auxiliary | resolved-target | none | updates | update-restart | update-restart |
-| updates.install | auxiliary | resolved-target | none | updates | update-restart | update-restart |
-| updates.recovery.reveal | auxiliary | resolved-target | none | updates | update-restart | update-restart |
+| updates.cancel | feature:updates.cancel | resolved-target | none | updates | update-restart | cancel |
+| updates.check | feature:updates.check | resolved-target | none | updates | update-restart | update-restart |
+| updates.install | feature:updates.install | resolved-target | none | updates | update-restart | update-restart |
+| updates.recovery.reveal | feature:updates.recovery.reveal | resolved-target | none | updates | update-restart | update-restart |
 | workspace.open | read-lifecycle | explicit-or-foreground | none | working-tree | workspace | repository |
 | worktree.activate | read-lifecycle | explicit-or-foreground | none | base | workspace | repository |
 

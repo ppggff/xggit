@@ -8,7 +8,6 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/egoist/mygo/ui/editor"
 	"xggit/internal/detailread"
 	"xggit/internal/filebodyview"
 	"xggit/internal/filereading"
@@ -16,6 +15,8 @@ import (
 	"xggit/internal/patchread"
 	"xggit/internal/previewrender"
 	"xggit/internal/readingcontrol"
+
+	"github.com/egoist/mygo/ui/editor"
 )
 
 // fileContent is a concrete prepared reading result, never a caller-provided

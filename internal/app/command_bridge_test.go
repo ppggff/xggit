@@ -126,28 +126,27 @@ func TestCommandBridgeWorkerIgnoringCancelCannotPublish(t *testing.T) {
 func TestCommandBridgeCancellationCleanupPreservesRacingFailure(t *testing.T) {
 	a, _, _ := operationFixture(t)
 	queue, _ := gitSettingQueue(t, a)
-	e := testUICommandExecution(t, "updates.install")
+	e := testUICommandExecution(t, "producer")
+	var slot cmdexec.Slot
+	installing := true
 	a.commands.active = e
-	a.updates.installing = true
-	a.runTask(a.commands.active, a.commands.activeTask, &a.updates.job, "", "install-update", taskResources{}, cmdkernel.SettleCanceledTransaction, func(ctx context.Context) (func(), error) {
+	a.runTask(a.commands.active, a.commands.activeTask, &slot, "", "install-update", taskResources{}, cmdkernel.SettleCanceledTransaction, func(ctx context.Context) (func(), error) {
 		<-ctx.Done()
 		// The transaction failed, then the user's cancel arrived while the
 		// worker was loading its final state. Its cleanup must still publish.
-		return func() { a.updates.installing = false }, errors.New("installation failed before cancel")
+		return func() { installing = false }, errors.New("installation failed before cancel")
 	})
 	a.commands.active = nil
 	e.Kernel.FinishBody(nil)
-	// This synthetic bridge task exercises only the scheduler primitive. Public
-	// updates.cancel intentionally rejects tasks without a formal update intent.
-	a.updates.job.Cancel()
+	slot.Cancel()
 	select {
 	case apply := <-queue:
 		apply()
 	case <-time.After(5 * time.Second):
 		t.Fatal("transaction did not acknowledge cancel")
 	}
-	if a.updates.installing || a.updates.job.Busy || executionResult(e).Status != "failed" || !strings.Contains(a.updates.job.Err, "installation failed") {
-		t.Fatal("racing cancel swallowed failed transaction cleanup", executionResult(e), a.updates.job)
+	if installing || slot.Busy || executionResult(e).Status != "failed" || !strings.Contains(slot.Err, "installation failed") {
+		t.Fatal("racing cancel swallowed failed transaction cleanup", executionResult(e), slot.Err)
 	}
 }
 

@@ -2,12 +2,13 @@ package app
 
 import (
 	"fmt"
-	"github.com/egoist/mygo/ui"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/feature/tag"
 	"xggit/internal/pagekind"
 	"xggit/internal/pageui"
 	"xggit/internal/pageview"
+
+	"github.com/egoist/mygo/ui"
 )
 
 type tagFrame struct {

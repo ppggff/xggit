@@ -28,7 +28,6 @@ func TestCommandArgumentEncodingPreservesEveryField(t *testing.T) {
 			t.Fatal("new field needs a sample", value.Type().Field(i).Name)
 		}
 	}
-	args.AutomaticUpdate = true
 	args.DomainRaw = json.RawMessage(`{"private":true}`)
 	args.Present = map[string]bool{"line": true}
 	for _, line := range []string{"42", ""} {

@@ -131,6 +131,7 @@ export_commands.go export split
 export_prepared.go export split
 external_host.go external mount
 external_pages.go external coordination
+feature_work.go app coordination
 features.go app registry
 file_content.go body split
 file_list.go files split
@@ -301,7 +302,7 @@ repository_labels.go catalog split
 repository_preferences_commands.go settings split
 repository_preferences_state.go settings split
 repository_snapshot_read.go catalog split
-restart_commands.go restart split
+restart_pages.go restart coordination
 restore.go workspace split
 result_navigation.go search split
 result_projection.go search split
@@ -372,16 +373,8 @@ undo.go undo split
 undo_commands.go undo split
 undo_receipts.go undo split
 undo_replay_effects.go undo split
-update_cancel_commands.go updates split
-update_check_schedule.go updates split
-update_commands.go updates split
-update_health_lifetime.go updates split
-update_install_commands.go updates split
-update_recovery_commands.go updates split
-update_state.go updates split
-updates.go updates split
-updates_host.go updates split
-updates_projection.go updates split
+updates_host.go updates mount
+updates_pages.go updates coordination
 version_files.go versions split
 version_files_commands.go versions split
 version_files_coordination.go versions split

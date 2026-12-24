@@ -2,8 +2,9 @@ package app
 
 import (
 	"fmt"
-	"github.com/egoist/mygo/ui"
 	"strings"
+
+	"github.com/egoist/mygo/ui"
 
 	"xggit/internal/viewui"
 )

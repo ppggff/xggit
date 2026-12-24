@@ -28,8 +28,10 @@ import (
 	"xggit/internal/feature/about"
 	"xggit/internal/feature/avatars"
 	"xggit/internal/feature/external"
+	"xggit/internal/feature/restart"
 	"xggit/internal/feature/sidebar"
 	"xggit/internal/feature/tag"
+	"xggit/internal/feature/updates"
 	"xggit/internal/filebodyui"
 	"xggit/internal/filebodyview"
 	"xggit/internal/filelist"
@@ -189,8 +191,8 @@ type App struct {
 	taskExecutor                                     *gitread.Executor
 	uiPost                                           func(func()) // Optional UI-thread queue for isolated command integration tests.
 	commands                                         uiCommandRuntime
-	updates                                          updateState
-	restarts                                         restartState
+	updates                                          updates.Engine
+	restarts                                         restart.Controller
 	settingsCategory                                 string
 	settingsScroll                                   settingsview.Reading
 	settingsNavigation                               settingsNavigation
@@ -844,8 +846,8 @@ func Run(paths []string) error {
 	}
 	a.initUpdates()
 	a.initRestart()
-	if a.updates.manager != nil {
-		defer a.updates.manager.Close()
+	if a.updates.Manager() != nil {
+		defer a.updates.Manager().Close()
 	}
 	if a.resume.store != nil {
 		defer a.resume.store.Close()
@@ -923,7 +925,7 @@ func Run(paths []string) error {
 		a.renderer = previewrender.New(a.win)
 		a.restorePanels() // Install application state before exposing automation or accepting input.
 		a.reconcileAutomation()
-		a.startAutomaticUpdateChecks()
+		a.updates.StartChecking(a.updatesHost())
 		a.win.OnClose(func(e *mygo.CloseEvent) {
 			if len(a.collaboration.pending) > 0 {
 				a.error = "讨论草稿尚未保存，请重试保存或明确丢弃后再关闭"
@@ -931,14 +933,14 @@ func Run(paths []string) error {
 				a.win.Update(func() {})
 				return
 			}
-			if a.updates.installing && a.updates.job.Busy {
+			if a.updates.InstallRunning() {
 				e.PreventDefault()
-				a.updates.open = true
-				a.updates.job.Err = a.tr("请等待安装结束，或先取消下载")
+				a.updates.State = a.updates.State.WithOpen(true, a.updates.State.Session())
+				a.updates.Task().Err = a.tr("请等待安装结束，或先取消下载")
 				a.win.Update(func() {})
 				return
 			}
-			if a.resume.blocked && !a.restartPending() {
+			if a.resume.blocked && !a.restarts.Pending() {
 				return
 			}
 			if err := a.prepareApplicationClose(); err != nil {
@@ -954,7 +956,7 @@ func Run(paths []string) error {
 			a.stopAvatars()
 			a.resume.stopCheckpoint()
 			a.stopAllPreviewResources()
-			a.beginRestartShutdown()
+			a.restarts.Shutdown()
 			a.reconcileAutomation()
 			a.cancelUICommands()
 			a.fileCache.close()
@@ -964,10 +966,7 @@ func Run(paths []string) error {
 			a.comparisonHistoryRead.job.Stop()
 			a.diagnostic.job.Stop()
 			a.diagnostic.liveJob.Stop()
-			a.updates.job.Stop()
-			a.updates.revealJob.Stop()
-			a.stopUpdateHealth()
-			a.updates.checks.Stop()
+			a.updates.Stop()
 			a.git.job.Stop()
 			a.sshProbe.Stop()
 			a.catalog.job.Stop()
@@ -997,9 +996,9 @@ func Run(paths []string) error {
 				a.resume.store.Close()
 			}
 			a.collaboration.store.Close()
-			a.recordRestartWorkspaceRelease()
-			if a.updates.manager != nil {
-				a.updates.manager.Close()
+			a.restarts.HandedOver()
+			if a.updates.Manager() != nil {
+				a.updates.Manager().Close()
 			}
 			mygo.App.Quit()
 		})

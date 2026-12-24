@@ -6,9 +6,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/egoist/mygo/ui"
 	"xggit/internal/cmdexec"
 	"xggit/internal/shellui"
+
+	"github.com/egoist/mygo/ui"
 )
 
 func TestShellNoticeOverlayKeepsLayoutAndArchivesDismissedFailure(t *testing.T) {
@@ -136,8 +137,8 @@ func TestUpdatesToolbarKeepsBackgroundFileBodyWithoutFalseNotice(t *testing.T) {
 		t.Fatal(err)
 	}
 	settleKeyboard(tester)
-	if !a.updates.open || a.fileBodyMount.page != body || a.error != "" || a.UIState().Notifications.Count != 0 {
-		t.Fatal("opening updates failed or invalidated the background reader", a.updates.open, a.error)
+	if !a.updates.State.Open() || a.fileBodyMount.page != body || a.error != "" || a.UIState().Notifications.Count != 0 {
+		t.Fatal("opening updates failed or invalidated the background reader", a.updates.State.Open(), a.error)
 	}
 	result := a.ExecuteUICommand(a.pageExportRequest("reader.control", cmdexec.Args{Scope: "page", Mode: "find.open"}))
 	if result.Error == nil || !strings.Contains(result.Error.Message, "请先关闭当前面板") {
@@ -147,7 +148,7 @@ func TestUpdatesToolbarKeepsBackgroundFileBodyWithoutFalseNotice(t *testing.T) {
 		t.Fatal(err)
 	}
 	settleKeyboard(tester)
-	if a.updates.open || a.fileBodyMount.page != body || p.fileBodyReadingValue().Diff.Y != original.Diff.Y {
+	if a.updates.State.Open() || a.fileBodyMount.page != body || p.fileBodyReadingValue().Diff.Y != original.Diff.Y {
 		t.Fatal("closing updates changed the file reader")
 	}
 }

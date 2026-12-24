@@ -6,7 +6,6 @@ import (
 	"time"
 
 	"xggit/internal/activityui"
-	"xggit/internal/buildinfo"
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/pagekind"
@@ -148,17 +147,6 @@ func (a *App) activityJobsFor(refs []commandJobRef) []UIActivityJob {
 	}
 	return out
 }
-func (a *App) activityHasUpdate() bool {
-	u := &a.updates
-	if u.transaction.Phase == "installed" || u.swapArmed() {
-		return !u.transaction.MatchesRunning(buildinfo.Version, buildinfo.Build)
-	}
-	if offer, ok := u.checkControl.Available(); ok && offer.Build != "" {
-		return true
-	}
-	version := a.updateAvailableVersion()
-	return version != "" && version != buildinfo.Version
-}
 
 type activityRecent struct {
 	UIActivityRecent
@@ -237,10 +225,10 @@ func (a *App) activityUIState() UIActivityState {
 }
 
 func (a *App) activityUIStateFor(refs []commandJobRef) UIActivityState {
-	v := UIActivityState{Open: a.activity.open, AnimationEnabled: !a.prefs.ActivityMotionDisabled, Mode: "idle", UpdateAvailable: a.activityHasUpdate(), Jobs: a.activityJobsFor(refs), Recent: []UIActivityRecent{}}
+	v := UIActivityState{Open: a.activity.open, AnimationEnabled: !a.prefs.ActivityMotionDisabled, Mode: "idle", UpdateAvailable: a.updates.Offers(), Jobs: a.activityJobsFor(refs), Recent: []UIActivityRecent{}}
 	metrics := a.activity.view.Metrics()
 	v.NameVisible, v.Width = metrics.NameVisible, metrics.Width
-	if len(v.Jobs) > 0 || a.updates.job.Busy {
+	if len(v.Jobs) > 0 || a.updates.Task().Busy {
 		v.Mode = "tasks"
 	}
 	for _, recent := range a.activityRecents() {

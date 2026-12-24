@@ -80,7 +80,7 @@ func (a *App) panelOpenKey(v *panelOpenIntent) string {
 			Transaction      selfupdate.Transaction
 			Seq              uint64
 			Busy, Installing bool
-		}{fmt.Sprintf("%p", a.updates.manager), a.updates.transaction, a.updates.job.Seq, a.updates.job.Busy, a.updates.installing})
+		}{fmt.Sprintf("%p", a.updates.Manager()), a.updates.State.Transaction(), a.updates.Task().Seq, a.updates.Task().Busy, a.updates.State.Installing()})
 	}
 	if v.operationStore != nil {
 		key.Catalog += fmt.Sprintf(":operation-store:%p:%t", v.operationStore, a.actions == v.operationStore)
@@ -159,9 +159,9 @@ func (a *App) resolvePanelOpen(id string, args cmdexec.Args) (*auxiliaryIntent, 
 		}
 	case "app.updates":
 		v.panel, v.close = "updates", []string{"commands", "activity"}
-		v.manager, v.transaction = a.updates.manager, a.updates.transaction
+		v.manager, v.transaction = a.updates.Manager(), a.updates.State.Transaction()
 		// A live download/installation owns its transaction. Opening only observes it.
-		v.loadTransaction = v.manager != nil && !a.updates.job.Busy && !a.updates.installing
+		v.loadTransaction = v.manager != nil && !a.updates.Task().Busy && !a.updates.State.Installing()
 	case "app.about":
 		v.panel, v.close = "about", nil
 	default:
@@ -346,8 +346,7 @@ func (a *App) applyPanelOpen(e *cmdexec.Execution, v *panelOpenIntent) error {
 				a.actionView.open = true
 				a.actionView.session = v.after.Session
 			case "updates":
-				a.updates.open, a.updates.transaction = true, v.transaction
-				a.updates.panelSession = v.after.Session
+				a.updates.State = a.updates.State.WithTransaction(v.transaction).WithOpen(true, v.after.Session)
 			case "about":
 				a.about.state = a.about.state.WithOpen(true, v.after.Session)
 			}

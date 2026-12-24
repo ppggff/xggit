@@ -1,0 +1,46 @@
+package feature
+
+import (
+	"context"
+	"slices"
+
+	"xggit/internal/cmdkernel"
+)
+
+// Answer writes what a command has done into its receipt and result. The
+// application hands one out for a running command, and one for each result that
+// its work brings back.
+type Answer interface {
+	// Request identifies the command.
+	Request() string
+	// Live reports whether the command can still publish.
+	Live() bool
+	// Commit records the effects and runs apply, or refuses both when the
+	// command has lost its target.
+	Commit(effects []cmdkernel.Effect, apply func()) error
+	Report(data any)
+	Fail(code, message string)
+}
+
+// Work is what a command does in the background, in a slot of its feature.
+type Work struct {
+	Name string // in the logs
+	// Settles keeps the result of work that was canceled, because what it did
+	// cannot be taken back.
+	Settles bool
+	Do      func(context.Context) (publish func(Answer), err error)
+}
+
+// TaskSummary names a task in receipts.
+type TaskSummary struct {
+	Name        string `json:"name"`
+	Owner       string `json:"owner,omitempty"`
+	Generation  uint64 `json:"generation"`
+	ExecutionID string `json:"executionId,omitempty"`
+	Requested   bool   `json:"cancelRequested"`
+}
+
+var (
+	TasksFact = cmdkernel.NewFactWith(110, "jobs", slices.Clone[[]TaskSummary], slices.Equal[[]TaskSummary])
+	TaskFact  = cmdkernel.NewFact[TaskSummary](370, "task")
+)

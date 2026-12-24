@@ -1,49 +1,64 @@
 package app
 
 import (
+	"encoding/json"
 	"fmt"
+
 	"github.com/egoist/mygo/ui"
+
 	"xggit/internal/cmdexec"
+	"xggit/internal/feature/updates"
 	"xggit/internal/updatesui"
 	"xggit/internal/updatesview"
 )
 
-func (a *App) consumeUpdatesActions(f updatesFrame, actions []updatesui.Action) error {
-	v := f.model.Values()
+func (a *App) updatesPanel(c *ui.Context) updates.Panel {
+	return a.updates.Panel(a.updatesHost(), updates.Frame{
+		Text: func(key string) string { return localize(c.Locale(), key) },
+		Disabled: func(command string) string {
+			d, _ := findCommand(command)
+			return a.commandDisabled(d)
+		},
+		Restart: updates.Action{Command: "app.restart", Arguments: cmdexec.EncodeArgs(cmdexec.Args{ProjectionToken: a.restarts.Token(a.restartHost())})},
+		Style: updatesview.Values{
+			PrimaryDecorated:  widgetDecorated(c, "primary", a),
+			PrimaryBackground: paletteWidget(c, "primary.background", a), PrimaryHover: paletteWidget(c, "primary.hover", a),
+			PrimaryPressed: paletteWidget(c, "primary.pressed", a), PrimaryText: paletteWidget(c, "primary.text", a),
+		},
+	})
+}
+
+func (a *App) consumeUpdatesActions(p updates.Panel, actions []updatesui.Action) error {
 	for _, action := range actions {
-		if a.closing || !a.updates.open || a.commandRun() != f.run || a.updates.panelSession != f.session || a.updatesScene() != v.Scene || action.Scene != v.Scene {
-			return fmt.Errorf("原更新面板已变化")
-		}
 		if action.Source != "button" && (action.Source != "internal" || action.Kind != updatesview.Close) {
 			return fmt.Errorf("未知更新事件来源")
 		}
-		request := UICommandRequest{Version: UICommandSchema, ID: "panel.close", Arguments: cmdexec.EncodeArgs(cmdexec.Args{Panel: "updates"}), Source: action.Source}
-		if action.Kind != updatesview.Close {
-			original, ok := f.requests[action.Kind]
-			if !ok || action.Key != f.keys[action.Kind] || action.Token != v.Token || a.updateProjectionToken() != v.Token {
-				return fmt.Errorf("原更新动作已失效")
-			}
-			request = original
+		chosen, err := p.Resolve(a.updatesHost(), action.Kind, action.Scene, action.Token, action.Key)
+		if err != nil {
+			return err
 		}
-		result := a.ExecuteUICommand(request)
-		a.updates.actionErrorSession = f.session
-		a.updates.actionError = ""
+		session := a.updates.State.Session()
+		result := a.ExecuteUICommand(UICommandRequest{Version: UICommandSchema, ID: chosen.Command, Arguments: json.RawMessage(chosen.Arguments), Source: action.Source})
+		message := ""
 		if result.Error != nil {
-			a.updates.actionError = result.Error.Message
-			return fmt.Errorf("%s", result.Error.Message)
+			message = result.Error.Message
+		}
+		a.updates.State = a.updates.State.WithActionError(session, message)
+		if message != "" {
+			return fmt.Errorf("%s", message)
 		}
 		return nil
 	}
 	return nil
 }
+
 func (a *App) updatesView(c *ui.Context) {
-	if !a.updates.open {
+	if !a.updates.State.Open() {
 		return
 	}
 	if a.updatesUI == nil {
 		a.updatesUI = updatesui.New()
 	}
-	frame := a.updatesProjection(c)
-	actions := a.updatesUI.Render(c, frame.model)
-	a.consumeUpdatesActions(frame, actions)
+	panel := a.updatesPanel(c)
+	a.consumeUpdatesActions(panel, a.updatesUI.Render(c, panel.Model))
 }

@@ -273,11 +273,16 @@ func TestPrepareNeedsTheOriginalTargetsExecutor(t *testing.T) {
 	}
 }
 
+func running(c *Controller, v *Check) bool {
+	current, _ := c.Running()
+	return v != nil && current == v
+}
+
 func TestCancelMarkEndsWithItsCheck(t *testing.T) {
 	h, _ := fixture(t)
 	c := &Controller{}
 	v := start(t, c, h)
-	if !c.CurrentCheck(v) || c.CurrentCheck(nil) || !v.Owns(h.seq) || v.Owns(h.seq+1) || c.CancelRequested() {
+	if !running(c, v) || running(c, nil) || !v.Owns(h.seq) || v.Owns(h.seq+1) || c.CancelRequested() {
 		t.Fatal("started check has the wrong identity")
 	}
 	c.RequestCheckCancel(v)
@@ -285,13 +290,13 @@ func TestCancelMarkEndsWithItsCheck(t *testing.T) {
 		t.Fatal("cancel request was lost")
 	}
 	c.ReleaseCheck(v)
-	if c.CancelRequested() || c.CurrentCheck(v) || v.backend != nil || v.task != (binding{beforeToken: "original", generation: 1, started: true}) {
+	if c.CancelRequested() || running(c, v) || v.backend != nil || v.task != (binding{beforeToken: "original", generation: 1, started: true}) {
 		t.Fatal("released check kept authority")
 	}
 	h.busy = false
 	next := start(t, c, h)
 	c.ReleaseCheck(v)
-	if !c.CurrentCheck(next) {
+	if !running(c, next) {
 		t.Fatal("releasing an old check dropped the new one")
 	}
 }

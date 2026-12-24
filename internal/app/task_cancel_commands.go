@@ -3,24 +3,12 @@ package app
 import (
 	"context"
 	"fmt"
-	"slices"
 	"strconv"
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
+	"xggit/internal/feature"
 	"xggit/internal/pagekind"
 )
-
-var jobsFact = cmdkernel.NewFactWith(110, "jobs", slices.Clone[[]jobSummary], slices.Equal[[]jobSummary])
-
-type jobSummary struct {
-	Name        string `json:"name"`
-	Owner       string `json:"owner,omitempty"`
-	Generation  uint64 `json:"generation"`
-	ExecutionID string `json:"executionId,omitempty"`
-	Requested   bool   `json:"cancelRequested"`
-}
-
-var taskFact = cmdkernel.NewFact[jobSummary](370, "task")
 
 type commandJobRef struct {
 	job   *cmdexec.Slot
@@ -30,16 +18,15 @@ type commandJobRef struct {
 }
 
 type taskCancelIntent struct {
-	updateCancel *updateCancelTarget
-	related      []taskCancelTarget
-	logScope     string
-	logEpoch     uint64
-	logLifetime  *diagnosticReadLifetime
-	ref          commandJobRef
-	actor        *page
-	guard        cmdkernel.Guard
-	generation   uint64
-	cascade      bool
+	related     []taskCancelTarget
+	logScope    string
+	logEpoch    uint64
+	logLifetime *diagnosticReadLifetime
+	ref         commandJobRef
+	actor       *page
+	guard       cmdkernel.Guard
+	generation  uint64
+	cascade     bool
 }
 
 func cancelOf(e *cmdexec.Execution) *taskCancelIntent { return cmdexec.ValueOf[taskCancelIntent](e) }
@@ -293,9 +280,6 @@ func (a *App) resolvePageCancel(args cmdexec.Args) (*taskCancelIntent, error) {
 }
 
 func (a *App) taskCancelGuard(v *taskCancelIntent) cmdkernel.Guard {
-	if v != nil && v.updateCancel != nil {
-		return a.updateCancelGuard(v)
-	}
 	if v == nil || v.ref.job == nil || !v.ref.job.Busy || v.ref.job.Seq != v.generation {
 		return cmdkernel.Guard{}
 	}
@@ -339,8 +323,8 @@ func (a *App) taskCancelGuard(v *taskCancelIntent) cmdkernel.Guard {
 	return g
 }
 
-func taskCancelFact(ref commandJobRef, generation uint64) jobSummary {
-	task := jobSummary{Name: ref.name, Generation: generation}
+func taskCancelFact(ref commandJobRef, generation uint64) feature.TaskSummary {
+	task := feature.TaskSummary{Name: ref.name, Generation: generation}
 	if ref.page != nil {
 		task.Owner = ref.page.id
 	} else if ref.owner != nil {
@@ -353,26 +337,21 @@ func taskCancelFact(ref commandJobRef, generation uint64) jobSummary {
 }
 
 func (a *App) newTaskCancelExecution(result cmdexec.Result, v *taskCancelIntent) (*cmdexec.Execution, error) {
-	if v == nil || v.ref.job == nil || v.updateCancel != nil && result.CommandID != "updates.cancel" || len(v.related) > 0 && v.logScope != "read" || result.CommandID == "diagnostics.cancel" && !a.diagnosticCancelValid(v) || result.CommandID == "updates.cancel" && !a.updateCancelValid(v) {
+	if v == nil || v.ref.job == nil || len(v.related) > 0 && v.logScope != "read" || result.CommandID == "diagnostics.cancel" && !a.diagnosticCancelValid(v) {
 		return nil, fmt.Errorf("缺少正式任务取消合同")
 	}
-	facts := []jobSummary{taskCancelFact(v.ref, v.generation)}
+	facts := []feature.TaskSummary{taskCancelFact(v.ref, v.generation)}
 	for _, target := range v.related {
 		facts = append(facts, taskCancelFact(target.ref, target.generation))
 	}
 	task := facts[0]
-	target := cmdkernel.Target{Owner: v.guard.Owner, Facts: cmdkernel.Facts{taskFact.Of(&task), jobsFact.Of(&facts)}}
-	if v.updateCancel != nil {
-		fact := v.updateCancel.fact
-		updateFact.Set(&target, &fact)
-	}
+	target := cmdkernel.Target{Owner: v.guard.Owner, Facts: cmdkernel.Facts{feature.TaskFact.Of(&task), feature.TasksFact.Of(&facts)}}
 	k, err := cmdkernel.New(context.Background(), cmdkernel.Start{ExecutionID: result.RequestID, CommandID: result.CommandID, Guard: v.guard, Target: target})
 	if err != nil {
 		return nil, err
 	}
 	e := cmdexec.New(result, k, v)
 	k.OnTerminal = func() {
-		releaseUpdateCancel(v)
 		v.ref.job = nil
 		v.ref.page = nil
 		v.ref.owner = nil
@@ -384,18 +363,11 @@ func (a *App) newTaskCancelExecution(result cmdexec.Result, v *taskCancelIntent)
 }
 
 func (a *App) applyTaskCancel(e *cmdexec.Execution) error {
-	if e == nil || e.Kernel == nil || cancelOf(e) == nil || cancelOf(e).updateCancel != nil && e.Result.CommandID != "updates.cancel" || len(cancelOf(e).related) > 0 && cancelOf(e).logScope != "read" || e.Result.CommandID == "diagnostics.cancel" && !a.diagnosticCancelValid(cancelOf(e)) || e.Result.CommandID == "updates.cancel" && !a.updateCancelValid(cancelOf(e)) {
+	if e == nil || e.Kernel == nil || cancelOf(e) == nil || len(cancelOf(e).related) > 0 && cancelOf(e).logScope != "read" || e.Result.CommandID == "diagnostics.cancel" && !a.diagnosticCancelValid(cancelOf(e)) {
 		return fmt.Errorf("缺少正式任务取消合同")
 	}
 	v := cancelOf(e)
-	if v.updateCancel != nil {
-		unlock, err := a.lockUpdateCancellation(v)
-		if err != nil {
-			return err
-		}
-		defer unlock()
-	}
-	jobs := jobsFact.In(e.Kernel.Result.Target)
+	jobs := feature.TasksFact.In(e.Kernel.Result.Target)
 	if jobs == nil || len(*jobs) != 1+len(v.related) {
 		return fmt.Errorf("缺少取消目标合同")
 	}
@@ -403,19 +375,10 @@ func (a *App) applyTaskCancel(e *cmdexec.Execution) error {
 	for _, before := range *jobs {
 		after := before
 		after.Requested = true
-		effect := cmdkernel.Effect{Kind: "task.cancel.requested", Before: cmdkernel.Target{Owner: v.guard.Owner, Facts: cmdkernel.Facts{taskFact.Of(&before)}}, After: cmdkernel.Target{Owner: v.guard.Owner, Facts: cmdkernel.Facts{taskFact.Of(&after)}}}
-		if v.updateCancel != nil {
-			fact := v.updateCancel.fact
-			updateFact.Set(&effect.Before, &fact)
-			updateFact.Set(&effect.After, &fact)
-		}
+		effect := cmdkernel.Effect{Kind: "task.cancel.requested", Before: cmdkernel.Target{Owner: v.guard.Owner, Facts: cmdkernel.Facts{feature.TaskFact.Of(&before)}}, After: cmdkernel.Target{Owner: v.guard.Owner, Facts: cmdkernel.Facts{feature.TaskFact.Of(&after)}}}
 		effects = append(effects, effect)
 	}
 	return e.Kernel.Commit(a.taskCancelGuard(v), effects, func() cmdkernel.StateToken {
-		if v.updateCancel != nil {
-			a.applyUpdateCancelRequest(v, e.Result.RequestID)
-			return a.uiStateToken()
-		}
 		ref, p := v.ref, v.ref.page
 		if v.cascade && p != nil && (ref.name == "detail" || ref.name == "file" || ref.name == "tree") {
 			cancelPageRead(p)

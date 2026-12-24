@@ -10,11 +10,12 @@ import (
 	"testing"
 	"time"
 
-	"github.com/egoist/mygo/ui"
 	"xggit/internal/buildinfo"
 	"xggit/internal/cmdexec"
 	"xggit/internal/feature"
 	"xggit/internal/operation"
+
+	"github.com/egoist/mygo/ui"
 )
 
 func seedOperation(a *App, kind, target, path string) string {
@@ -330,9 +331,9 @@ func TestModalDismissalsShareFeatureCommandsAndKeepSideEffects(t *testing.T) {
 					draw = a.versionFilesView
 					want = "navigation.files.close"
 				case "updates":
-					a.updates.open = true
-					a.updates.installing = true
-					a.updates.job = owned
+					openUpdates(a, true)
+					a.updates.State = a.updates.State.WithInstalling(true)
+					*a.updates.Task() = owned
 					draw = a.updatesView
 					want = "panel.close"
 				}
@@ -378,7 +379,7 @@ func TestModalDismissalsShareFeatureCommandsAndKeepSideEffects(t *testing.T) {
 						t.Fatal("files close lost cancel")
 					}
 				case "updates":
-					if a.updates.open || !a.updates.installing || !a.updates.job.Busy {
+					if a.updates.State.Open() || !a.updates.State.Installing() || !a.updates.Task().Busy {
 						t.Fatal("close canceled update")
 					}
 				}

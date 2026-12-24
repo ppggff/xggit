@@ -6,8 +6,10 @@ import (
 	"xggit/internal/cmdkernel"
 	"xggit/internal/feature"
 	"xggit/internal/feature/about"
+	"xggit/internal/feature/restart"
 	"xggit/internal/feature/sidebar"
 	"xggit/internal/feature/tag"
+	"xggit/internal/feature/updates"
 )
 
 // registeredFeatures is the only place where a feature package joins the
@@ -15,6 +17,8 @@ import (
 func registeredFeatures() []registeredFeature {
 	return []registeredFeature{
 		bindFeature(about.Feature(), func(t availabilityContext) about.Host { return aboutHost{featureHost{t.App}} }),
+		bindFeature(updates.Feature(), func(t availabilityContext) updates.Host { return t.updatesHost() }),
+		bindFeature(restart.Feature(), func(t availabilityContext) restart.Host { return t.restartHost() }),
 		bindFeature(tag.Feature(), func(t availabilityContext) tag.Host { return newTagHost(t) }),
 		bindFeature(sidebar.Feature(), func(t availabilityContext) feature.Host { return featureHost{t.App} }),
 	}

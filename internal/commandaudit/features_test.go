@@ -158,3 +158,29 @@ func TestReviewScopeNamesExistingFiles(t *testing.T) {
 		}
 	}
 }
+
+// A reviewed name that no function has any more hides that its successor is
+// not reviewed.
+func TestReviewScopeNamesExistingFunctions(t *testing.T) {
+	root, err := FindRoot(".")
+	if err != nil {
+		t.Fatal(err)
+	}
+	r, err := Scan(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	declared := map[string]bool{}
+	for _, f := range r.Functions {
+		_, name, _ := strings.Cut(f.Key, ":")
+		declared[name] = true
+		if _, method, ok := strings.Cut(name, "."); ok {
+			declared[method] = true
+		}
+	}
+	for name := range executionAnchors {
+		if !declared[name] {
+			t.Error(name)
+		}
+	}
+}

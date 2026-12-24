@@ -8,12 +8,14 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"reflect"
 	"testing"
 	"time"
 
 	"xggit/internal/appexec"
 	"xggit/internal/buildinfo"
 	"xggit/internal/cmdexec"
+	"xggit/internal/feature/restart"
 	"xggit/internal/operation"
 	"xggit/internal/selfupdate"
 )
@@ -100,10 +102,10 @@ func restartCommandFixture(t *testing.T) (*App, *restartFixtureHost, *restartFix
 		return appexec.LaunchResult{Started: true, ProcessID: 4242}, nil
 	}
 	host := &restartFixtureHost{}
-	a.restarts.authority = &restartAuthority{service: service, host: host}
+	a.restarts.Allow(restart.NewAuthority(service, host))
 	t.Cleanup(func() {
-		if v := a.restarts.current; v != nil && v.root != nil {
-			v.root.Kernel.Cancel("test_cleanup", "test ended")
+		if e := a.commands.executions[a.UIState().Restart.RequestID]; e != nil {
+			e.Kernel.Cancel("test_cleanup", "test ended")
 		}
 	})
 	return a, host, service, q, output
@@ -114,17 +116,17 @@ func closeRestartFixture(t *testing.T, a *App) {
 		t.Fatal(err)
 	}
 	a.closing = true
-	a.beginRestartShutdown()
+	a.restarts.Shutdown()
 	a.cancelUICommands()
 	a.resume.store.Close()
-	a.recordRestartWorkspaceRelease()
+	a.restarts.HandedOver()
 }
 func TestRestartFormalCommandRetainsOriginalRootUntilActualLaunchAndPersistsIt(t *testing.T) {
 	a, host, service, _, output := restartCommandFixture(t)
 	before := a.UIState()
 	r := a.ExecuteUICommand(UICommandRequest{Version: 1, ID: "app.restart", Arguments: cmdexec.EncodeArgs(cmdexec.Args{ProjectionToken: before.Restart.Token})})
-	if r.Status != "accepted" || host.requests != 1 || service.calls != 0 || host.callback == nil || !a.UIState().Restart.Pending || len(r.Tasks) != 1 || r.Tasks[0].ExecutionID != r.RequestID || r.Tasks[0].Generation == 0 || r.Target == nil || restartFact.In(*r.Target) == nil || r.Target.Owner.SourceID != "" {
-		t.Fatal("restart did not retain original app task", r.Status, r.Error, r.Tasks, a.restartDisabled())
+	if r.Status != "accepted" || host.requests != 1 || service.calls != 0 || host.callback == nil || !a.UIState().Restart.Pending || len(r.Tasks) != 1 || r.Tasks[0].ExecutionID != r.RequestID || r.Tasks[0].Generation == 0 || r.Target == nil || restart.RestartFact.In(*r.Target) == nil || r.Target.Owner.SourceID != "" {
+		t.Fatal("restart did not retain original app task", r.Status, r.Error, r.Tasks, a.restarts.Unavailable(a.restartHost()))
 	}
 	if _, err := os.Stat(output); !errors.Is(err, os.ErrNotExist) {
 		t.Fatal("launch happened before native shutdown", err)
@@ -154,7 +156,7 @@ func TestRestartFormalCommandRetainsOriginalRootUntilActualLaunchAndPersistsIt(t
 	}
 	callback := host.callback
 	closeRestartFixture(t, a)
-	if got := mustUICommandResult(t, a, r.RequestID); got.Status != "accepted" || !a.restartPending() {
+	if got := mustUICommandResult(t, a, r.RequestID); got.Status != "accepted" || !a.restarts.Pending() {
 		t.Fatal("shutdown canceled original restart root", got.Status, got.Error)
 	}
 	if a.actions.Snapshot()[0].Status != "running" {
@@ -162,8 +164,8 @@ func TestRestartFormalCommandRetainsOriginalRootUntilActualLaunchAndPersistsIt(t
 	}
 	callback()
 	got := mustUICommandResult(t, a, r.RequestID)
-	fact, ok := got.Data.(restartSummary)
-	if got.Status != "completed" || !ok || !fact.CheckpointSaved || !fact.SettingsSaved || !fact.CloseSaved || !fact.WorkspaceReleased || !fact.ProcessStarted || fact.ProcessID != 4242 || fact.ResumeFingerprint != hex.EncodeToString(sum[:]) || fact.Executable != service.Metadata().Executable || fact.StateDir != service.Metadata().StateDir || fact.Version != buildinfo.Version || len(presentationFacts(got, "app.restart.process.created")) != 1 || service.calls != 1 || a.restartPending() {
+	fact, ok := got.Data.(restart.Summary)
+	if got.Status != "completed" || !ok || !fact.CheckpointSaved || !fact.SettingsSaved || !fact.CloseSaved || !fact.WorkspaceReleased || !fact.ProcessStarted || fact.ProcessID != 4242 || fact.ResumeFingerprint != hex.EncodeToString(sum[:]) || fact.Executable != service.Metadata().Executable || fact.StateDir != service.Metadata().StateDir || fact.Version != buildinfo.Version || len(presentationFacts(got, "app.restart.process.created")) != 1 || service.calls != 1 || a.restarts.Pending() {
 		t.Fatal("missing actual final launch facts", got.Status, got.Error, got.Data)
 	}
 	data, err := os.ReadFile(output)
@@ -174,12 +176,12 @@ func TestRestartFormalCommandRetainsOriginalRootUntilActualLaunchAndPersistsIt(t
 	if err := json.Unmarshal(data, &metadata); err != nil || metadata != service.Metadata() {
 		t.Fatal("launch was retargeted", metadata, err)
 	}
-	restartFact.In(*got.Target).Executable = "caller modified projection"
-	if restartFact.In(*mustUICommandResult(t, a, r.RequestID).Target).Executable != service.Metadata().Executable {
+	restart.RestartFact.In(*got.Target).Executable = "caller modified projection"
+	if restart.RestartFact.In(*mustUICommandResult(t, a, r.RequestID).Target).Executable != service.Metadata().Executable {
 		t.Fatal("result exposed writable target")
 	}
 	callback()
-	if service.calls != 1 || host.removed != 1 || auxiliaryOf(a.commands.executions[r.RequestID]).restart != nil {
+	if service.calls != 1 || host.removed != 1 {
 		t.Fatal("late callback replayed retained authority", service.calls, host.removed)
 	}
 	records = a.actions.Snapshot()
@@ -224,7 +226,7 @@ func TestRestartSaveFailuresRetainWindowSceneAndActualCompletedPrefix(t *testing
 			}
 			t.Cleanup(func() { os.Chmod(path, 0700) })
 			r := a.ExecuteUICommand(a.pageCommandRequest("app.restart", `{}`))
-			if r.Status != "failed" || a.closing || a.restartPending() || host.requests != 0 || service.calls != 0 || a.settingsDraft.GitExecutable != "unsubmitted restart draft" || a.pathInput != "unsubmitted local path" {
+			if r.Status != "failed" || a.closing || a.restarts.Pending() || host.requests != 0 || service.calls != 0 || a.settingsDraft.GitExecutable != "unsubmitted restart draft" || a.pathInput != "unsubmitted local path" {
 				t.Fatal("save failure lost live scene or requested quit", mode, r.Status, r.Error)
 			}
 			if (len(presentationFacts(r, "app.restart.checkpoint.saved")) == 1) != (mode == "settings") || len(presentationFacts(r, "app.restart.settings.saved")) != 0 || len(presentationFacts(r, "app.restart.process.created")) != 0 {
@@ -271,7 +273,7 @@ func TestRestartClosingSaveFailureCancelsHandoffAndAllowsExplicitRetry(t *testin
 		t.Fatal("closing checkpoint failure ignored")
 	}
 	got := mustUICommandResult(t, a, r.RequestID)
-	if got.Status != "failed" || a.restartPending() || a.closing || service.calls != 0 || host.callback != nil || a.sessions.At(0).pages.At(0).draft.Text() != "latest unsubmitted input" || len(presentationFacts(got, "app.restart.close.saved")) != 0 || len(presentationFacts(got, "app.restart.checkpoint.saved")) != 1 {
+	if got.Status != "failed" || a.restarts.Pending() || a.closing || service.calls != 0 || host.callback != nil || a.sessions.At(0).pages.At(0).draft.Text() != "latest unsubmitted input" || len(presentationFacts(got, "app.restart.close.saved")) != 0 || len(presentationFacts(got, "app.restart.checkpoint.saved")) != 1 {
 		t.Fatal("close failure did not retain window and real prefix", got.Status, got.Error)
 	}
 	late()
@@ -321,7 +323,7 @@ func TestRestartLaunchFailureAndCancellationKeepActualPrefix(t *testing.T) {
 			if mode == "canceled" {
 				want = "canceled"
 			}
-			if got.Status != want || service.calls != 1 || a.restartPending() || len(presentationFacts(got, "app.restart.workspace.released")) != 1 || (len(presentationFacts(got, "app.restart.process.created")) == 1) != (mode == "created-then-error") {
+			if got.Status != want || service.calls != 1 || a.restarts.Pending() || len(presentationFacts(got, "app.restart.workspace.released")) != 1 || (len(presentationFacts(got, "app.restart.process.created")) == 1) != (mode == "created-then-error") {
 				t.Fatal("launch outcome was fabricated or prefix lost", mode, got.Status, got.Error, got.Data)
 			}
 			if records := a.actions.Snapshot(); len(records) != 1 || records[0].Status == "succeeded" || records[0].Status == "running" {
@@ -351,15 +353,15 @@ func TestRestartCanceledOrReplacedRequestCannotLaunchFromLateQuit(t *testing.T) 
 			case "store":
 				a.resume.store = nil
 			case "authority":
-				a.restarts.authority = &restartAuthority{service: service, host: host}
+				a.restarts.Allow(restart.NewAuthority(service, host))
 			case "state-directory":
 				t.Setenv("XGGIT_STATE_DIR", t.TempDir())
 			case "generation":
-				a.restarts.generation++
+				*(*uint64)(reflect.ValueOf(&a.restarts).Elem().FieldByName("generation").Addr().UnsafePointer())++
 			case "update-transaction":
-				a.updates.transaction = selfupdate.Transaction{ID: "replacement", Version: "9.0.0", Phase: "installed"}
+				setUpdateTransaction(a, selfupdate.Transaction{ID: "replacement", Version: "9.0.0", Phase: "installed"})
 			case "update-manager":
-				a.updates.manager = &selfupdate.Manager{}
+				setUpdateManager(a, &selfupdate.Manager{})
 			case "early-quit":
 				late()
 			}
@@ -369,7 +371,7 @@ func TestRestartCanceledOrReplacedRequestCannotLaunchFromLateQuit(t *testing.T) 
 				}
 			}
 			late()
-			if service.calls != 0 || a.restartPending() {
+			if service.calls != 0 || a.restarts.Pending() {
 				t.Fatal("late callback reached replacement", mode, service.calls)
 			}
 			if got := mustUICommandResult(t, a, r.RequestID); got.Status != "failed" && got.Status != "canceled" {
@@ -384,11 +386,11 @@ func TestRestartMissingContractsAndOldFrameFailWithoutFallback(t *testing.T) {
 			a, host, service, _, _ := restartCommandFixture(t)
 			switch mode {
 			case "authority":
-				a.restarts.authority = nil
+				a.restarts.Allow(nil)
 			case "service":
-				a.restarts.authority.service = nil
+				a.restarts.Allow(restart.NewAuthority(nil, host))
 			case "host":
-				a.restarts.authority.host = nil
+				a.restarts.Allow(restart.NewAuthority(service, nil))
 			case "plan":
 				service.missingPlan = true
 			case "callback":
@@ -405,16 +407,11 @@ func TestRestartMissingContractsAndOldFrameFailWithoutFallback(t *testing.T) {
 			if mode == "callback" {
 				want = "failed"
 			}
-			if r.Status != want || a.restartPending() || host.requests != 0 || service.calls != 0 {
+			if r.Status != want || a.restarts.Pending() || host.requests != 0 || service.calls != 0 {
 				t.Fatal(mode, r.Status, r.Error)
 			}
 		})
 	}
-	a, _, _, _, _ := restartCommandFixture(t)
-	if err := a.applyAuxiliary(&cmdexec.Execution{Result: cmdexec.Result{CommandID: "app.restart"}}); err == nil {
-		t.Fatal("missing formal contract entered execution")
-	}
-
 	d, ok := findCommand("app.restart")
 	if !ok || !d.async || commandNeedsForm(d) {
 		t.Fatal("incorrect restart declaration", d)
@@ -422,7 +419,7 @@ func TestRestartMissingContractsAndOldFrameFailWithoutFallback(t *testing.T) {
 }
 func TestRestartSnapshotInstallationDoesNotReplayOrApplyDraft(t *testing.T) {
 	a, host, service, _, _ := restartCommandFixture(t)
-	a.updates.open = true
+	openUpdates(a, true)
 	r := a.ExecuteUICommand(a.pageCommandRequest("app.restart", `{}`))
 	if r.Status != "accepted" {
 		t.Fatal(r.Status, r.Error)
@@ -436,7 +433,7 @@ func TestRestartSnapshotInstallationDoesNotReplayOrApplyDraft(t *testing.T) {
 	b.loadWorkspace()
 	store := b.resume.store
 	t.Cleanup(store.Close)
-	b.restarts.authority = &restartAuthority{service: service, host: host}
+	b.restarts.Allow(restart.NewAuthority(service, host))
 	for i := 0; i < 2; i++ {
 		data, err := os.ReadFile(filepath.Join(workspacePath(), "session.json"))
 		if err != nil {
@@ -449,7 +446,7 @@ func TestRestartSnapshotInstallationDoesNotReplayOrApplyDraft(t *testing.T) {
 		b.resume.panels = &saved.Panels
 		b.restorePanels()
 		state := b.UIState()
-		if state.Restart.Pending || b.restartPending() || len(b.commands.executions) != 0 || service.calls != beforeCalls || host.requests != beforeRequests || b.settingsDraft.GitExecutable != "unsubmitted restart draft" || b.prefs.GitExecutable == b.settingsDraft.GitExecutable || !b.updates.open {
+		if state.Restart.Pending || b.restarts.Pending() || len(b.commands.executions) != 0 || service.calls != beforeCalls || host.requests != beforeRequests || b.settingsDraft.GitExecutable != "unsubmitted restart draft" || b.prefs.GitExecutable == b.settingsDraft.GitExecutable || !b.updates.State.Open() {
 			t.Fatal("snapshot replayed restart or applied draft", i, state.Restart)
 		}
 	}
@@ -468,8 +465,11 @@ func TestRestartQuitVetoDeadlineReleasesRequestAndRetainsWindow(t *testing.T) {
 		t.Fatal("quit veto stranded original root")
 	}
 	got := mustUICommandResult(t, a, r.RequestID)
-	if got.Status != "failed" || got.Error == nil || got.Error.Code != "restart_quit_not_completed" || a.closing || a.restartPending() || service.calls != 0 || host.callback != nil {
+	if got.Status != "failed" || got.Error == nil || got.Error.Code != "restart_quit_not_completed" || a.closing || a.restarts.Pending() || service.calls != 0 || host.callback != nil {
 		t.Fatal("quit veto did not release retained window", got.Status, got.Error)
+	}
+	if a.error != "退出未完成，当前窗口已保留" || got.AfterToken != a.uiStateToken() {
+		t.Fatal("the window does not say why it stayed", a.error, got.AfterToken, a.uiStateToken())
 	}
 	late()
 	if service.calls != 0 {
@@ -488,7 +488,7 @@ func TestRestartCanceledContextAtQuitReleasesWithoutCallingLauncher(t *testing.T
 	a.commands.executions[r.RequestID].Kernel.CancelCtx()
 	callback()
 	got := mustUICommandResult(t, a, r.RequestID)
-	if got.Status != "canceled" || service.calls != 0 || a.restartPending() || len(presentationFacts(got, "app.restart.workspace.released")) != 1 {
+	if got.Status != "canceled" || service.calls != 0 || a.restarts.Pending() || len(presentationFacts(got, "app.restart.workspace.released")) != 1 {
 		t.Fatal("canceled context called launcher or lost prefix", got.Status, got.Error, service.calls)
 	}
 }
@@ -506,18 +506,18 @@ func TestNativeCloseSettingsFailureReturnsBeforeWindowDestructionWithoutUserRoot
 	if err := a.prepareApplicationClose(); err == nil {
 		t.Fatal("normal close silently discarded a settings save failure")
 	}
-	if a.closing || a.restartPending() || len(a.commands.executions) != before || host.requests != 0 || service.calls != 0 || a.settingsDraft.GitExecutable != "unsubmitted restart draft" {
+	if a.closing || a.restarts.Pending() || len(a.commands.executions) != before || host.requests != 0 || service.calls != 0 || a.settingsDraft.GitExecutable != "unsubmitted restart draft" {
 		t.Fatal("lifecycle flush executed an action or discarded live inputs")
 	}
 }
 
 func TestRestartStagedUpdateDelegatesAfterCheckpoint(t *testing.T) {
 	a, host, service, _, _ := restartCommandFixture(t)
-	a.updates.transaction = selfupdate.Transaction{ID: "fixture", Phase: "staged", Version: "9.9.9"}
-	if reason := a.restartDisabled(); reason == "" {
+	setUpdateTransaction(a, selfupdate.Transaction{ID: "fixture", Phase: "staged", Version: "9.9.9"})
+	if reason := a.restarts.Unavailable(a.restartHost()); reason == "" {
 		t.Fatal("fresh old process offered update restart without helper")
 	}
-	a.updates.stagedHere = a.updates.transaction.ID
+	a.updates.State = a.updates.State.WithStaged(a.updates.State.Transaction().ID)
 	r := a.ExecuteUICommand(a.pageCommandRequest("app.restart", "{}"))
 	if r.Status != "accepted" || host.token == "" || host.token != a.resume.resumeToken || host.stateDir != service.Metadata().StateDir || host.requests != 0 {
 		t.Fatal(r.Status, r.Error, host)
@@ -526,7 +526,7 @@ func TestRestartStagedUpdateDelegatesAfterCheckpoint(t *testing.T) {
 	closeRestartFixture(t, a)
 	callback()
 	got := mustUICommandResult(t, a, r.RequestID)
-	fact := got.Data.(restartSummary)
+	fact := got.Data.(restart.Summary)
 	if got.Status != "completed" || !fact.UpdateRelaunchRequested || !fact.WorkspaceReleased || fact.TargetVersion != "9.9.9" || fact.ProcessStarted || service.calls != 0 || len(presentationFacts(got, "app.restart.process.created")) != 0 {
 		t.Fatal(got.Status, fact, service.calls)
 	}
@@ -534,8 +534,8 @@ func TestRestartStagedUpdateDelegatesAfterCheckpoint(t *testing.T) {
 
 func TestRestartCanceledAfterNativeUpdateRequestRetainsHandoffFact(t *testing.T) {
 	a, host, service, _, _ := restartCommandFixture(t)
-	a.updates.transaction = selfupdate.Transaction{ID: "fixture", Phase: "staged", Version: "9.9.9"}
-	a.updates.stagedHere = a.updates.transaction.ID
+	setUpdateTransaction(a, selfupdate.Transaction{ID: "fixture", Phase: "staged", Version: "9.9.9"})
+	a.updates.State = a.updates.State.WithStaged(a.updates.State.Transaction().ID)
 	r := a.ExecuteUICommand(a.pageCommandRequest("app.restart", "{}"))
 	if r.Status != "accepted" || host.token == "" {
 		t.Fatal(r.Status, r.Error)
@@ -545,7 +545,7 @@ func TestRestartCanceledAfterNativeUpdateRequestRetainsHandoffFact(t *testing.T)
 	a.commands.executions[r.RequestID].Kernel.CancelCtx()
 	callback()
 	got := mustUICommandResult(t, a, r.RequestID)
-	fact := got.Data.(restartSummary)
+	fact := got.Data.(restart.Summary)
 	if got.Status != "canceled" || !fact.UpdateRelaunchRequested || fact.ProcessStarted || service.calls != 0 {
 		t.Fatal(got.Status, fact, service.calls)
 	}

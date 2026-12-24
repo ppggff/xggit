@@ -6,9 +6,10 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/egoist/mygo/ui"
 	"xggit/internal/gitread"
 	"xggit/internal/historyrow"
+
+	"github.com/egoist/mygo/ui"
 )
 
 // Use suffixes from the full roster, so filtering or sorting never renames a checkout.

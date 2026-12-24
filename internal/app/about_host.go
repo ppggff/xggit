@@ -3,12 +3,13 @@ package app
 import (
 	"encoding/json"
 
-	"github.com/egoist/mygo"
-	"github.com/egoist/mygo/ui"
 	"xggit/internal/cmdexec"
 	"xggit/internal/feature/about"
 	"xggit/internal/updatesui"
 	"xggit/internal/updatesview"
+
+	"github.com/egoist/mygo"
+	"github.com/egoist/mygo/ui"
 )
 
 type aboutState struct {

@@ -92,15 +92,6 @@ func (a *App) typedTaskGuard(e *cmdexec.Execution, j *cmdexec.Slot, generation u
 		return a.themeImportGuard(themeImportOf(e))
 	}
 	if auxiliaryOf(e) != nil {
-		if v := auxiliaryOf(e).updateRecovery; v != nil {
-			return a.updateRecoveryTaskGuard(v, j, generation)
-		}
-		if v := auxiliaryOf(e).updateInstall; v != nil {
-			return a.updateInstallTaskGuard(v, j, generation)
-		}
-		if v := auxiliaryOf(e).updateCheck; v != nil {
-			return a.updateCheckTaskGuard(v, j, generation)
-		}
 		if v := auxiliaryOf(e).logMaintenance; v != nil {
 			return a.diagnosticMaintenanceTaskGuard(v, j, generation)
 		}

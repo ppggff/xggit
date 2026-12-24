@@ -173,33 +173,33 @@ func TestPanelUpdateTransactionReadFailureAndLiveOwnership(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(m.Close)
-	a.updates.manager = m
+	setUpdateManager(a, m)
 	path := filepath.Join(root, "updates", "transaction.json")
 	if err := os.WriteFile(path, []byte("invalid JSON"), 0600); err != nil {
 		t.Fatal(err)
 	}
 	a.commands.panel.open, a.activity.open = true, true
 	r := a.invokeCommand("app.updates", "test", cmdexec.Args{})
-	if r.Status != "failed" || len(r.Receipts) != 0 || a.updates.open || !a.commands.panel.open || !a.activity.open {
+	if r.Status != "failed" || len(r.Receipts) != 0 || a.updates.State.Open() || !a.commands.panel.open || !a.activity.open {
 		t.Fatal("failed disk read published or hid source", r)
 	}
-	a.updates.transaction = selfupdate.Transaction{ID: "live", Phase: "installing"}
-	a.updates.job = cmdexec.Slot{Busy: true, Seq: 8}
-	a.updates.installing = true
+	setUpdateTransaction(a, selfupdate.Transaction{ID: "live", Phase: "installing"})
+	*a.updates.Task() = cmdexec.Slot{Busy: true, Seq: 8}
+	a.updates.State = a.updates.State.WithInstalling(true)
 	r = openTestPanel(t, a, "app.updates", cmdexec.Args{})
-	if a.updates.transaction.ID != "live" || a.updates.transaction.Phase != "installing" || !a.updates.job.Busy || len(r.Tasks) != 0 {
+	if a.updates.State.Transaction().ID != "live" || a.updates.State.Transaction().Phase != "installing" || !a.updates.Task().Busy || len(r.Tasks) != 0 {
 		t.Fatal("opener resumed or replaced live transaction", r)
 	}
 	// Loading an owned on-disk transaction is observation, without update work.
-	a.updates.job.Busy = false
-	a.updates.installing = false
+	a.updates.Task().Busy = false
+	a.updates.State = a.updates.State.WithInstalling(false)
 	stored := selfupdate.Transaction{Schema: 1, ID: "00112233445566778899aabbccddeeff", Target: m.Target, Identity: m.Identity, Phase: "failed"}
 	data, _ := json.Marshal(stored)
 	if err := os.WriteFile(path, data, 0600); err != nil {
 		t.Fatal(err)
 	}
 	r = openTestPanel(t, a, "app.updates", cmdexec.Args{})
-	if a.updates.transaction != stored || len(presentationFacts(r, "panel.refreshed")) != 1 || a.updates.job.Busy {
+	if a.updates.State.Transaction() != stored || len(presentationFacts(r, "panel.refreshed")) != 1 || a.updates.Task().Busy {
 		t.Fatal("transaction observation missing actual effect", r)
 	}
 }
@@ -294,9 +294,9 @@ func TestPanelSnapshotInstallationPreservesDraftsWithoutOpeningCommands(t *testi
 	if err := os.WriteFile(filepath.Join(root, "updates", "transaction.json"), []byte("invalid"), 0600); err != nil {
 		t.Fatal(err)
 	}
-	b.updates.manager = m
+	setUpdateManager(b, m)
 	b.restorePanels()
-	if !b.settings || b.settingsDraft.Font != a.settingsDraft.Font || b.settingsDraft.autoLimitText != "invalid limit" || b.ssh != a.ssh || !b.actionView.open || b.actionView.filter != "kept filter" || !b.actionView.repoOnly || !b.updates.open || b.updates.job.Busy || b.openJob.Busy || b.git.job.Busy || b.sshProbe.Busy || len(b.commands.executions) != 0 || b.settingsSession != 0 || b.sshDialogSession != 0 || b.commands.panel.id != "updates.install" || b.commands.panel.result.RequestID != "" || b.keyboard.pending != "" || (b.actions != nil && len(b.actions.Snapshot()) != 0) {
+	if !b.settings || b.settingsDraft.Font != a.settingsDraft.Font || b.settingsDraft.autoLimitText != "invalid limit" || b.ssh != a.ssh || !b.actionView.open || b.actionView.filter != "kept filter" || !b.actionView.repoOnly || !b.updates.State.Open() || b.updates.Task().Busy || b.openJob.Busy || b.git.job.Busy || b.sshProbe.Busy || len(b.commands.executions) != 0 || b.settingsSession != 0 || b.sshDialogSession != 0 || b.commands.panel.id != "updates.install" || b.commands.panel.result.RequestID != "" || b.keyboard.pending != "" || (b.actions != nil && len(b.actions.Snapshot()) != 0) {
 		t.Fatal("snapshot replayed an opener, submitted a draft, or lost owned state")
 	}
 }

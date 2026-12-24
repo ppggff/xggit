@@ -9,7 +9,9 @@ import (
 
 	"xggit/internal/cmdkernel"
 	"xggit/internal/feature"
+	"xggit/internal/feature/restart"
 	"xggit/internal/feature/tag"
+	"xggit/internal/feature/updates"
 	"xggit/internal/filelist"
 	"xggit/internal/logconsole"
 	"xggit/internal/titlebar"
@@ -22,14 +24,14 @@ func TestReceiptFactsKeepTheirPublishedOrder(t *testing.T) {
 		sshConnectionFact.Of(new(sshConnectionSummary)),
 		historyInputsFact.Of(new(historyInputsSummary)),
 		sidebarInteractionFact.Of(new(sidebarInteractionSummary)),
-		restartFact.Of(new(restartSummary)),
-		recoveryFact.Of(new(updatecontrol.RevealFact)),
-		installationFact.Of(new(updatecontrol.InstallFact)),
-		updateFact.Of(new(updatecontrol.Fact)),
+		restart.RestartFact.Of(new(restart.Summary)),
+		updates.RevealFact.Of(new(updatecontrol.RevealFact)),
+		updates.InstallFact.Of(new(updatecontrol.InstallFact)),
+		updates.CheckFact.Of(new(updatecontrol.Fact)),
 		titlebarFact.Of(new(titlebar.Configuration)),
 		toolbarUseFact.Of(new(toolbarUseSummary)),
 		logMaintenanceFact.Of(new(logMaintenanceSummary)),
-		jobsFact.Of(new([]jobSummary)),
+		feature.TasksFact.Of(new([]feature.TaskSummary)),
 		logSnapshotFact.Of(new(logSnapshotSummary)),
 		logConsoleFact.Of(new(logconsole.State)),
 		profileFact.Of(new(profileSummary)),
@@ -55,7 +57,7 @@ func TestReceiptFactsKeepTheirPublishedOrder(t *testing.T) {
 		bodyFact.Of(new(bodySummary)),
 		lifecycleFact.Of(new(lifecycleSummary)),
 		workspaceFact.Of(new(workspaceSummary)),
-		taskFact.Of(new(jobSummary)),
+		feature.TaskFact.Of(new(feature.TaskSummary)),
 		tag.ObjectFact.Of(new(tag.Object)),
 		directoryFact.Of(new(directorySummary)),
 		fileTreeFact.Of(new(filelist.Summary)),

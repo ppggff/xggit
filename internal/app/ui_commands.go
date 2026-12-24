@@ -165,14 +165,14 @@ func buildCommandDefinitions() []commandDefinition {
 		def("theme.import", handleThemeImport, feature.AdmitForeground, undoNone, contract(availableThemeFile, stateTheme, feature.ResultTheme), "导入主题", "theme", false, false, true, str("path", "JSON 文件路径", false)),
 		def("theme.export", handleExport, feature.AdmitResolved, undoNone, contract(availableThemeFile, stateExternalOutput, feature.ResultExternal), "导出主题", "theme", false, false, true, str("target", "主题 ID", false), str("path", "JSON 文件路径", false)),
 		def("settings.apply", handleExecutionConfiguration, feature.AdmitForeground, undoNone, contract(availableExecution, stateExecution, feature.ResultExecution), "保存设置", "settings", false, false, true),
-		def("settings.open", handleAuxiliary, feature.AdmitResolved, undoNone, contract(availableSettingsOpen, stateSettingsDraft, feature.ResultAuxiliary), "设置", "open-panel", false, false, false, feature.Parameter{Name: "target", Title: "管理分类", Type: "string", Enum: []string{"settings", "drafts"}}), def("app.updates", handleAuxiliary, feature.AdmitResolved, undoNone, contract(availableBase, stateUpdate, feature.ResultUpdate), "版本与更新", "open-panel", false, false, false),
-		def("updates.check", handleAuxiliary, feature.AdmitResolved, undoNone, contract(availableUpdates, stateUpdate, feature.ResultUpdate), "检查更新", "check-update", false, false, true, str("projectionToken", "更新状态版本", false)),
+		def("settings.open", handleAuxiliary, feature.AdmitResolved, undoNone, contract(availableSettingsOpen, stateSettingsDraft, feature.ResultAuxiliary), "设置", "open-panel", false, false, false, feature.Parameter{Name: "target", Title: "管理分类", Type: "string", Enum: []string{"settings", "drafts"}}), def("app.updates", handleAuxiliary, feature.AdmitResolved, undoNone, contract(availableBase, feature.StateUpdate, feature.ResultUpdate), "版本与更新", "open-panel", false, false, false),
+		featureDefinition("updates.check"),
 		def("app.about", handleAuxiliary, feature.AdmitResolved, undoNone, contract(availableBase, about.StateID, feature.ResultAuxiliary), "关于 xggit", "open-panel", false, false, false),
 		featureDefinition("about.link"),
-		def("updates.install", handleAuxiliary, feature.AdmitResolved, undoNone, contract(availableUpdates, stateUpdate, feature.ResultUpdate), "下载并安装", "install-update", false, false, true, str("projectionToken", "更新状态版本", false)),
-		def("updates.cancel", handleCancel, feature.AdmitResolved, undoNone, contract(availableUpdates, stateUpdate, feature.ResultCancel), "取消更新任务", "cancel-update", false, false, false, str("taskToken", "更新任务版本", false), str("projectionToken", "更新状态版本", false)),
-		def("updates.recovery.reveal", handleAuxiliary, feature.AdmitResolved, undoNone, contract(availableUpdates, stateUpdate, feature.ResultUpdate), "打开恢复工具位置", "reveal-recovery", false, false, true, str("projectionToken", "更新状态版本", false)),
-		def("app.restart", handleAuxiliary, feature.AdmitResolved, undoNone, contract(availableRestart, stateUpdate, feature.ResultUpdate), "重启应用", "restart", false, false, true, str("projectionToken", "重启状态版本", false)), def("history.undo", handleUndo, feature.AdmitForeground, undoNone, contract(availableUndo, stateUndo, feature.ResultUndo), "撤销", "undo", true, false, true, str("projectionToken", "逆向栈版本", false)), def("history.redo", handleUndo, feature.AdmitForeground, undoNone, contract(availableRedo, stateUndo, feature.ResultUndo), "重做", "redo", true, false, true, str("projectionToken", "逆向栈版本", false)),
+		featureDefinition("updates.install"),
+		featureDefinition("updates.cancel"),
+		featureDefinition("updates.recovery.reveal"),
+		featureDefinition("app.restart"), def("history.undo", handleUndo, feature.AdmitForeground, undoNone, contract(availableUndo, stateUndo, feature.ResultUndo), "撤销", "undo", true, false, true, str("projectionToken", "逆向栈版本", false)), def("history.redo", handleUndo, feature.AdmitForeground, undoNone, contract(availableRedo, stateUndo, feature.ResultUndo), "重做", "redo", true, false, true, str("projectionToken", "逆向栈版本", false)),
 	}
 	for i := range out {
 		if themeEditCommand(out[i].ID) || themeFileCommand(out[i].ID) {
@@ -221,7 +221,7 @@ func (a *App) commandDisabled(d commandDefinition) string {
 
 // commandDisabledWith asks about the foreground, with the arguments entered.
 func (a *App) commandDisabledWith(d commandDefinition, args cmdexec.Args) string {
-	if a.restartPending() && !d.handler.query() {
+	if a.restarts.Pending() && !d.handler.query() {
 		return a.tr("重启请求正在处理")
 	}
 	if strings.HasPrefix(d.ID, "user.") {
@@ -382,7 +382,7 @@ func commandNeedsForm(d commandDefinition) bool {
 		if d.ID == "updates.cancel" && (param.Name == "taskToken" || param.Name == "projectionToken") {
 			continue
 		}
-		if (undoReplayCommand(d.ID) || d.ID == "app.restart" || d.ID == "updates.recovery.reveal" || d.ID == "updates.install" || updateReadCommand(d.ID) || diagnosticReadCommand(d.ID) || diagnosticConsoleCommand(d.ID) || themeEditCommand(d.ID) || versionFilesStateCommand(d.ID) || d.ID == "navigation.files.load" || d.ID == "navigation.files.activate") && param.Name == "projectionToken" {
+		if (undoReplayCommand(d.ID) || d.ID == "app.restart" || d.ID == "updates.recovery.reveal" || d.ID == "updates.install" || d.ID == "updates.check" || diagnosticReadCommand(d.ID) || diagnosticConsoleCommand(d.ID) || themeEditCommand(d.ID) || versionFilesStateCommand(d.ID) || d.ID == "navigation.files.load" || d.ID == "navigation.files.activate") && param.Name == "projectionToken" {
 			continue
 		}
 		return true

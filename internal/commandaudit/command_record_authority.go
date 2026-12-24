@@ -24,7 +24,7 @@ func commandObserverOwner(rel, name, capability string) bool {
 	case "retainCommandPublication", "commandPublicationState":
 		return key == "internal/app/command_record.go:"+capability || key == "internal/app/receipt_persistence.go:captureExecutionReceipts"
 	case "observeCommandTask":
-		return key == "internal/app/command_record.go:observeCommandTask" || key == "internal/app/ui_command_execution.go:trackUICommandTask" || key == "internal/app/history_selection_execution.go:applyHistorySelection" || key == "internal/app/restart_commands.go:applyRestart"
+		return key == "internal/app/command_record.go:observeCommandTask" || key == "internal/app/ui_command_execution.go:trackUICommandTask" || key == "internal/app/history_selection_execution.go:applyHistorySelection" || key == "internal/app/restart_pages.go:Begin"
 	case "OnTask":
 		return key == "internal/app/command_record.go:beginCommandRecord" || rel == "internal/cmdkernel/execution.go" && slices.Contains([]string{"Close", "Terminate"}, name)
 	case "bindCommandRepository":

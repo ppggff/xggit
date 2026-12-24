@@ -346,9 +346,6 @@ func (c *Controller) Progress() (downloaded, total int64) {
 	return c.downloaded, c.total
 }
 
-// CurrentInstall reports whether v is the installation that has been started.
-func (c *Controller) CurrentInstall(v *Install) bool { return v != nil && c.install == v }
-
 // LockProgress keeps v from finishing its download while a cancellation is
 // admitted. The caller must call the returned function.
 func (v *Install) LockProgress() func() {

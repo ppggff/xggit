@@ -6,8 +6,10 @@ import (
 	"strconv"
 	"testing"
 
-	"github.com/egoist/mygo/ui"
 	"xggit/internal/cmdexec"
+	"xggit/internal/feature"
+
+	"github.com/egoist/mygo/ui"
 )
 
 func TestTaskCancelQueryReferenceTargetsExactJobAndGeneration(t *testing.T) {
@@ -34,7 +36,7 @@ func TestTaskCancelQueryReferenceTargetsExactJobAndGeneration(t *testing.T) {
 	}
 	oldPath, oldCode := p.currentPath, p.body
 	result := a.ExecuteUICommand(*request)
-	if result.Status != "completed" || p.fileJob.Busy || !p.primaryJob.Busy || !a.current().recentJob.Busy || p.currentPath != oldPath || p.body != oldCode || result.Receipts[0].Effects[0].Kind != "task.cancel.requested" || taskFact.In(result.Receipts[0].Effects[0].After).ExecutionID != r.RequestID {
+	if result.Status != "completed" || p.fileJob.Busy || !p.primaryJob.Busy || !a.current().recentJob.Busy || p.currentPath != oldPath || p.body != oldCode || result.Receipts[0].Effects[0].Kind != "task.cancel.requested" || feature.TaskFact.In(result.Receipts[0].Effects[0].After).ExecutionID != r.RequestID {
 		t.Fatal(result)
 	}
 	fileSelectionApply(t, queue)
@@ -113,17 +115,17 @@ func TestTaskCancelGenericViewWorktreeAndSearchContext(t *testing.T) {
 		})
 	}
 	// The updater is stage-aware and never receives an unrestricted job cancel.
-	a.updates.job = cmdexec.Slot{Busy: true}
+	*a.updates.Task() = cmdexec.Slot{Busy: true}
 	for _, j := range a.UIState().Jobs {
 		if j.Name == "updates" && j.Cancel != nil {
 			t.Fatal("updater exposed unsafe cancellation")
 		}
 	}
 	bad := a.ExecuteUICommand(a.pageCommandRequest("task.cancel", `{"job":"updates"}`))
-	if bad.Status != "rejected" || !a.updates.job.Busy {
+	if bad.Status != "rejected" || !a.updates.Task().Busy {
 		t.Fatal(bad)
 	}
-	a.updates.job.Stop()
+	a.updates.Task().Stop()
 }
 
 func TestTaskCancelPendingUndoAndRedoPreserveOnlyMatchedReplay(t *testing.T) {

@@ -153,7 +153,7 @@ func readingSettings(base prefs, d readingPrefs) prefs {
 }
 func (a *App) syncReadingSettings() {
 	a.reconcileAutomation()
-	a.reconcileAutomaticUpdateChecks()
+	a.updates.Reschedule(a.updatesHost())
 	if a.actions != nil {
 		a.actions.SetEnabled(!a.prefs.OperationsDisabled)
 	}

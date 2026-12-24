@@ -63,7 +63,7 @@ func (a *App) executeUICommand(req UICommandRequest) cmdexec.Result {
 	d, ok := findCommand(req.ID)
 	if !ok {
 		if a.commands.definitions.entry(req.ID) != nil {
-			if a.restartPending() {
+			if a.restarts.Pending() {
 				return reject("unavailable", "重启请求正在处理")
 			}
 			if req.Expected != nil && *req.Expected != before.Token {
@@ -73,7 +73,7 @@ func (a *App) executeUICommand(req UICommandRequest) cmdexec.Result {
 		}
 		return reject("unknown_command", "未知命令")
 	}
-	if a.restartPending() && commandDefinitionInfo(d).Kind != "query" {
+	if a.restarts.Pending() && commandDefinitionInfo(d).Kind != "query" {
 		return reject("unavailable", "重启请求正在处理")
 	}
 	if req.Expected != nil && *req.Expected != before.Token {
@@ -83,7 +83,6 @@ func (a *App) executeUICommand(req UICommandRequest) cmdexec.Result {
 	if err != nil {
 		return reject("invalid_arguments", err.Error())
 	}
-	args.AutomaticUpdate = req.automaticUpdate
 	if commandNeedsPage(d, args) {
 		if args.Page == "" {
 			return reject("invalid_arguments", "请明确指定页面 ID")
@@ -320,7 +319,7 @@ func (a *App) cancelUICommands() {
 		a.stopSequence(run, "interrupted", &cmdkernel.Error{Code: "app_closed", Message: "application closed"})
 	}
 	for _, execution := range a.commands.executions {
-		if a.restartSurvivesShutdown(execution) {
+		if a.restarts.Survives(execution.Result.RequestID) {
 			continue
 		}
 		execution.Kernel.Cancel("app_closed", "application closed")

@@ -9,7 +9,7 @@ import (
 
 func TestUpdatesBoundaryRejectsBusinessOwnersAndNativeBypasses(t *testing.T) {
 	for _, tc := range []struct{ file, source, want string }{
-		{"internal/app/updates_host.go", `func(a *App)consumeUpdatesActions(){a.ExecuteUICommand(request)}`, "original panel or frozen action guard missing"},
+		{"internal/app/updates_host.go", `func(a *App)consumeUpdatesActions(){a.ExecuteUICommand(UICommandRequest{ID: action.Command})}`, "original panel or frozen action guard missing"},
 		{"internal/updatesui/nested/helper.go", `import a "xggit/internal/app";var owner *a.App`, "imports authority"},
 		{"internal/updatesui/helper.go", `import d "xggit/internal/selfupdate";var manager *d.Manager`, "imports authority"},
 		{"internal/updatesui/helper.go", `func New(hidden func())*Runtime{return nil}`, "API permits hidden"},

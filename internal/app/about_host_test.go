@@ -6,12 +6,13 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/egoist/mygo/ui"
 	"xggit/internal/buildinfo"
 	"xggit/internal/cmdexec"
 	"xggit/internal/feature/about"
 	"xggit/internal/updatesui"
 	"xggit/internal/updatesview"
+
+	"github.com/egoist/mygo/ui"
 )
 
 func TestAboutPanelUsesInstalledNotesAndStableLinkCommands(t *testing.T) {
@@ -85,7 +86,7 @@ func TestAboutPanelUsesInstalledNotesAndStableLinkCommands(t *testing.T) {
 				t.Fatal("closing About disturbed the underlying panel", r)
 			}
 			openTestPanel(t, a, "app.about", cmdexec.Args{})
-			if state := a.UIState(); !state.Panels.About || state.About.Token == old.Token || a.updates.open || a.updates.job.Busy {
+			if state := a.UIState(); !state.Panels.About || state.About.Token == old.Token || a.updates.State.Open() || a.updates.Task().Busy {
 				t.Fatal("reopening About reused an old session or touched the updater", state.About)
 			}
 			a.consumeAboutActions(oldFrame, []updatesui.Action{{Kind: updatesview.OpenProject, Scene: old.Scene, Token: old.Token, Key: "repository", Source: "link"}})

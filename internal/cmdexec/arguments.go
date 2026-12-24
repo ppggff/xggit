@@ -14,7 +14,6 @@ import (
 // Args are the parameters commands accept. Present names those the caller gave.
 type Args struct {
 	DomainRaw       json.RawMessage   `json:"-"`
-	AutomaticUpdate bool              `json:"-"`
 	TreeChanges     []DirectoryChange `json:"treeChanges,omitempty"`
 	ColumnOrder     []string          `json:"columnOrder,omitempty"`
 	ColumnWidths    []ColumnWidth     `json:"columnWidths,omitempty"`

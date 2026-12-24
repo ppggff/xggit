@@ -22,7 +22,7 @@ func TestTaskCancellationPolicyPreservesActualSettlementAndTrace(t *testing.T) {
 			store, prior := diagnostic.New(), diagnostic.Default
 			diagnostic.Default = store
 			t.Cleanup(func() { diagnostic.Default = prior; store.Close(context.Background()) })
-			e, err := a.newAuxiliaryExecution(cmdexec.Result{Version: 1, RequestID: newCommandRequestID(), CommandID: "updates.install"}, &auxiliaryIntent{})
+			e, err := a.newAuxiliaryExecution(cmdexec.Result{Version: 1, RequestID: newCommandRequestID(), CommandID: "producer"}, &auxiliaryIntent{})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -122,7 +122,7 @@ func TestTaskCancellationPolicyPreservesActualSettlementAndTrace(t *testing.T) {
 
 func TestTaskMissingCancellationContractRejectsBeforeReplacingExistingJob(t *testing.T) {
 	a, _, _ := operationFixture(t)
-	e := testUICommandExecution(t, "updates.install")
+	e := testUICommandExecution(t, "producer")
 	a.commands.active = e
 	j := cmdexec.Slot{Seq: 7, Busy: true}
 	called := false

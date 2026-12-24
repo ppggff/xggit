@@ -222,7 +222,7 @@ func (a *App) workspaceSnapshot() ([]byte, error) {
 	v.SourceReadings = a.catalog.readings
 	v.omitLegacyPageLayouts()
 	v.Notifications = a.notices.history
-	v.Panels = savedPanels{Activity: a.activity.open, VersionFiles: a.snapshotVersionFiles(), ThemeEditor: a.themeEditor, ThemeEditorX: a.themeReadingValue().X, ThemeEditorY: a.themeReadingValue().Y, SSH: a.ssh, Commands: a.snapshotCommandPanel(), ActionResult: a.actionView.result, Logs: a.snapshotLogView(), Updates: a.updates.open, Numbers: cloneNumberDrafts(a.numberDrafts), SettingsCategory: a.settingsCategory, SettingsX: a.settingsReadingValue().X, SettingsY: a.settingsReadingValue().Y, MessageX: a.messageReadingValue().X, MessageY: a.messageReadingValue().Y, DiagnosticX: d.scroll.X, DiagnosticY: d.scroll.Y, ActionsList: a.operationsReadingValue().Position, PathInput: a.pathInput, NavigatorQuery: n.query, NavigatorCategory: n.category, NavigatorSelection: n.selectedID, Palette: a.palette, Settings: a.settings, Operations: a.actionView.open, Diagnostics: d.open, Message: a.messageOpen, SettingsDraft: a.settingsDraft, AutoLimitText: a.settingsDraft.autoLimitText, ActionFilter: a.actionView.filter, ActionExpanded: a.actionView.expanded, ActionRepoOnly: a.actionView.repoOnly, DiagnosticFilter: d.filter, DiagnosticSource: d.source, DiagnosticRepository: d.repository, DiagnosticKind: d.kind, DiagnosticOperation: d.operation, DiagnosticAction: d.actionID, MessageCommit: a.messageCommit}
+	v.Panels = savedPanels{Activity: a.activity.open, VersionFiles: a.snapshotVersionFiles(), ThemeEditor: a.themeEditor, ThemeEditorX: a.themeReadingValue().X, ThemeEditorY: a.themeReadingValue().Y, SSH: a.ssh, Commands: a.snapshotCommandPanel(), ActionResult: a.actionView.result, Logs: a.snapshotLogView(), Updates: a.updates.State.Open(), Numbers: cloneNumberDrafts(a.numberDrafts), SettingsCategory: a.settingsCategory, SettingsX: a.settingsReadingValue().X, SettingsY: a.settingsReadingValue().Y, MessageX: a.messageReadingValue().X, MessageY: a.messageReadingValue().Y, DiagnosticX: d.scroll.X, DiagnosticY: d.scroll.Y, ActionsList: a.operationsReadingValue().Position, PathInput: a.pathInput, NavigatorQuery: n.query, NavigatorCategory: n.category, NavigatorSelection: n.selectedID, Palette: a.palette, Settings: a.settings, Operations: a.actionView.open, Diagnostics: d.open, Message: a.messageOpen, SettingsDraft: a.settingsDraft, AutoLimitText: a.settingsDraft.autoLimitText, ActionFilter: a.actionView.filter, ActionExpanded: a.actionView.expanded, ActionRepoOnly: a.actionView.repoOnly, DiagnosticFilter: d.filter, DiagnosticSource: d.source, DiagnosticRepository: d.repository, DiagnosticKind: d.kind, DiagnosticOperation: d.operation, DiagnosticAction: d.actionID, MessageCommit: a.messageCommit}
 	if a.resume.restoreFocus != "" {
 		v.Focus = a.resume.restoreFocus
 	}
@@ -330,8 +330,7 @@ func (a *App) restorePanels() {
 			a.resume.restoreFocus = definitionEditorKey(parts[1])
 		}
 	}
-	a.updates.open = v.Updates
-	a.updates.panelSession++
+	a.updates.State = a.updates.State.WithOpen(v.Updates, a.updates.State.Session()+1)
 	w.panels = nil
 	a.numberDrafts = nil
 	a.settingsCategory = v.SettingsCategory

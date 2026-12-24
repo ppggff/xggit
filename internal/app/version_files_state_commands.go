@@ -5,6 +5,7 @@ import (
 
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
+	"xggit/internal/feature"
 	"xggit/internal/stdwidgets"
 	"xggit/internal/versionfiles"
 )
@@ -139,12 +140,12 @@ func (a *App) applyVersionFilesState(e *cmdexec.Execution, p *versionFilesStateI
 	}
 	effects := []cmdkernel.Effect{{Kind: "version-files.changed", Before: cmdkernel.Target{Facts: cmdkernel.Facts{versionFilesFact.Of(&p.before)}}, After: cmdkernel.Target{Facts: cmdkernel.Facts{versionFilesFact.Of(&p.after)}}}}
 	if p.stopRunning {
-		before := cmdkernel.Target{Facts: cmdkernel.Facts{taskFact.Of(&jobSummary{Name: "version-files", Generation: p.stopGeneration})}}
+		before := cmdkernel.Target{Facts: cmdkernel.Facts{feature.TaskFact.Of(&feature.TaskSummary{Name: "version-files", Generation: p.stopGeneration})}}
 		if c := p.stopOwner.versionFilesJob.Command; c != nil {
-			taskFact.In(before).ExecutionID = c.Execution.Result.RequestID
+			feature.TaskFact.In(before).ExecutionID = c.Execution.Result.RequestID
 		}
 		after := before.Clone()
-		taskFact.In(after).Requested = true
+		feature.TaskFact.In(after).Requested = true
 		effects = append(effects, cmdkernel.Effect{Kind: "task.cancel.requested", Before: before, After: after})
 	}
 	err := e.Kernel.CommitGuard(cmdkernel.Guard{}, cmdkernel.Guard{}, effects, func() cmdkernel.StateToken {

@@ -557,9 +557,9 @@
       "reason": "统一管理对话框：Dismisses both open sections through existing formal close commands and stops on failure."
     },
     "internal/app/app.go:Run": {
-      "digest": "3dc749d0b605ba69242c6b70bedbd63d0b0c1288ac155c19605e23eee00a2eac",
+      "digest": "8f748ef685d04952b571f702a95cad9edd7014f8631352722df7e3bbdda5faaf",
       "kind": "lifecycle",
-      "reason": "Todo/comment phase A: Open/close isolated collaboration store with application lifetime; prevent normal close while failed-save draft candidates remain. 按导航顺序只读枚举仓库和页面，任务仍归原实例。 应用退出时取消页面所属的行数统计。 窗口启动后启动独立的自动检查定时器，关闭窗口时停止旧计时器。恢复面板仍只安装保存状态。 启动时读取正在运行的应用包发布说明，安装原生关于菜单和系统链接服务。 关闭窗口时取消当前比较历史只读任务，发布仍校验已打开页面和比较目标。 挂载带固定缩放命令的原生视图菜单，现有窗口与工作区启动顺序保持。 将原系统浏览器服务安装到应用，供关于和 SSH 说明共用。启动或恢复时不发起交接。 关闭时撤销定位定时器，已入队回调按原身份丢弃。 窗口关闭时停止头像读取，不改变退出保存的顺序。 发布说明改为启动时建立 about.State，读取位置和次数不变。"
+      "reason": "Todo/comment phase A: Open/close isolated collaboration store with application lifetime; prevent normal close while failed-save draft candidates remain. 按导航顺序只读枚举仓库和页面，任务仍归原实例。 应用退出时取消页面所属的行数统计。 窗口启动后启动独立的自动检查定时器，关闭窗口时停止旧计时器。恢复面板仍只安装保存状态。 启动时读取正在运行的应用包发布说明，安装原生关于菜单和系统链接服务。 关闭窗口时取消当前比较历史只读任务，发布仍校验已打开页面和比较目标。 挂载带固定缩放命令的原生视图菜单，现有窗口与工作区启动顺序保持。 将原系统浏览器服务安装到应用，供关于和 SSH 说明共用。启动或恢复时不发起交接。 关闭时撤销定位定时器，已入队回调按原身份丢弃。 窗口关闭时停止头像读取，不改变退出保存的顺序。 发布说明改为启动时建立 about.State，读取位置和次数不变。 Startup and closing call the engine of the updates and the controller of the restart at the same points and in the same order: checks start after the panels are restored, a running installation keeps the window open, the restart goes on before commands are canceled, and the workspace is handed over before the manager closes."
     },
     "internal/app/auxiliary_commands.go:*App.coordinatePanelClose": {
       "digest": "04d05878b492e6096ae5e59ccceaecba309fd36764bc501f8a093724d727b11e",
@@ -567,9 +567,9 @@
       "reason": "H3a：只解析既有panel.close计划并交显式原执行发布；错误结算同一根，不从ambient active借执行。"
     },
     "internal/app/auxiliary_commands.go:auxiliaryCommand": {
-      "digest": "9f1889394e45c89bb21b50f389bf08b3295d8062082e4659b9ac8ec571aca64c",
+      "digest": "67344fc980f7c657a4e33e2d5a06242d82e4594c8fc577a5d8edc2322617e798",
       "kind": "execution",
-      "reason": "D5正式重启：将app.restart关联明确专用计划，旧helper与旧分派已删；集中注册归并仍待F，不因该入口改类宣称整体完成。 2026-11-12：仅移除settings.edit/activity.panel旧辅助分派资格，两者有独立正式typed工厂。 Admits the new notification history intent on the existing auxiliary execution route. 第 5 步：登记标记设置和清除的正式辅助执行。两端共用 clear，状态归当前运行。 登记 about.link 并转入原辅助执行，其中 app.about 由受限面板打开域登记。 将 repo.ssh.help 加入正式辅助命令分派。 登记 repo.browse 的原辅助执行路线。 通用辅助路由不再接受 repo.browse，命令由唯一的专用声明接纳。 将 automation.report 列入既有辅助路线，未添加对外执行入口。 about.link 不再属于辅助路线，由功能登记接纳。"
+      "reason": "D5正式重启：将app.restart关联明确专用计划，旧helper与旧分派已删；集中注册归并仍待F，不因该入口改类宣称整体完成。 2026-11-12：仅移除settings.edit/activity.panel旧辅助分派资格，两者有独立正式typed工厂。 Admits the new notification history intent on the existing auxiliary execution route. 第 5 步：登记标记设置和清除的正式辅助执行。两端共用 clear，状态归当前运行。 登记 about.link 并转入原辅助执行，其中 app.about 由受限面板打开域登记。 将 repo.ssh.help 加入正式辅助命令分派。 登记 repo.browse 的原辅助执行路线。 通用辅助路由不再接受 repo.browse，命令由唯一的专用声明接纳。 将 automation.report 列入既有辅助路线，未添加对外执行入口。 about.link 不再属于辅助路线，由功能登记接纳。 Checking, installing, revealing and restarting left the auxiliary commands with their contracts, releases and branches. They are prepared, applied and released by their features. Closing the update window replaces its state as a whole."
     },
     "internal/app/command_definition_commands.go:definitionCommand": {
       "digest": "bd30217234aa2a567c4ba71198c48c8048184a362f45f77e302f7cad6bcd1da2",
@@ -752,9 +752,9 @@
       "reason": "先核对当前渲染主题与所属应用的一致性，沿用原有预览优先级和控件角色。只读当前配色，缺失或无效值沿用基础主题，不保存颜色表或发布操作。"
     },
     "internal/app/ui_command_execution.go:*App.executeUICommand": {
-      "digest": "84a68443024c96160bb386a584836c0e892173b99c689f03985e9c2297c53e52",
+      "digest": "f08407267ec1295c6d00abe6162d07d81cad0890e7c3a3ecd9de49a22dc3fcb5",
       "kind": "execution",
-      "reason": "正式路由准备原执行。无窗口下文件或历史选择在命令根结束后投递已登记任务，返回最终状态令牌。 传递调度器内部来源位到同一个命令准备流程。来源位不从 JSON 解码，保留原准入、任务与事实发布。 变更命令结算后依据当前页面协调定位，涵盖取消筛选和切换页面。只读查询和拒绝的请求不调度。 2026-12-24：执行对象的方法和字段随内核改名，合同、取消、收尾的先后不变；拒绝时的错误写明字段名。 2026-12-24：所属组合命令按类型附加，关闭来源面板的标志改名为 dismissSource，判断同步读取的两个目标改用取值函数。准入、执行和收尾的先后不变。 2026-12-24：结果改由 executionResult 取得，内容不变。 只有准入方法和拒绝错误改名，错误码和文字的取法不变。 准备被拒绝时错误码由 rejectionCode 取得，包装过的拒绝也保留原码；文字不变。 核对前台是否可用时带上已解析的参数，功能的规则可以据此判断；现有命令的规则结果不变，检查顺序、错误码和准备不变。"
+      "reason": "正式路由准备原执行。无窗口下文件或历史选择在命令根结束后投递已登记任务，返回最终状态令牌。 传递调度器内部来源位到同一个命令准备流程。来源位不从 JSON 解码，保留原准入、任务与事实发布。 变更命令结算后依据当前页面协调定位，涵盖取消筛选和切换页面。只读查询和拒绝的请求不调度。 2026-12-24：执行对象的方法和字段随内核改名，合同、取消、收尾的先后不变；拒绝时的错误写明字段名。 2026-12-24：所属组合命令按类型附加，关闭来源面板的标志改名为 dismissSource，判断同步读取的两个目标改用取值函数。准入、执行和收尾的先后不变。 2026-12-24：结果改由 executionResult 取得，内容不变。 只有准入方法和拒绝错误改名，错误码和文字的取法不变。 准备被拒绝时错误码由 rejectionCode 取得，包装过的拒绝也保留原码；文字不变。 核对前台是否可用时带上已解析的参数，功能的规则可以据此判断；现有命令的规则结果不变，检查顺序、错误码和准备不变。 Asks the controller whether a restart is going on. That a check was started by the application is no longer an argument: the engine knows it while it runs the command."
     },
     "internal/app/ui_command_execution.go:*App.trackUICommandTask": {
       "digest": "0caf9c7173c5262e26aea6f6c9d1c12a0d32861ba35b3d5b1565681b2d34855a",
@@ -797,9 +797,9 @@
       "reason": "对本帧隐藏的 Markdown 释放派生位图，原工作区读姿捕获和检查点仍在 UI 线程。 七个阅读组件经 readingMount 释放本帧未绘制的场景，正文和文件树仅在实际释放时清除附属状态。"
     },
     "internal/app/auxiliary_commands.go:*App.applyAuxiliary": {
-      "digest": "31a8f7d541cd96e7092480fa98b20cf3009454ef30026829206f6758d8565d4f",
+      "digest": "edbe818714d8cf0707c676ecd282e2b74bd65b77de5f358de2c9fb5450b66013",
       "kind": "execution",
-      "reason": "H3a：主发布成功后才沿显式原执行关闭命令来源；验证/保存失败保留来源面板，无新关闭根。专属领域处理合同保持。 关于链接仅转入专用执行准备与守卫，浏览器交接在实际收据之前完成。 SSH 说明在原运行执行内转入专用会话守卫和实际浏览器交接。消息摘要沿原辅助命令补读，成功发布后再关闭命令来源。 2026-12-24：逐项核对：辅助面板改用按类型的取值函数读取，条件、写入和先后不变。 2026-12-24：辅助面板事实改为按登记的种类读写，内容、条件和先后不变。 about.link 改由自己的功能路线执行，这里的分支删除；其余只改事实类型的名字。"
+      "reason": "H3a：主发布成功后才沿显式原执行关闭命令来源；验证/保存失败保留来源面板，无新关闭根。专属领域处理合同保持。 关于链接仅转入专用执行准备与守卫，浏览器交接在实际收据之前完成。 SSH 说明在原运行执行内转入专用会话守卫和实际浏览器交接。消息摘要沿原辅助命令补读，成功发布后再关闭命令来源。 2026-12-24：逐项核对：辅助面板改用按类型的取值函数读取，条件、写入和先后不变。 2026-12-24：辅助面板事实改为按登记的种类读写，内容、条件和先后不变。 about.link 改由自己的功能路线执行，这里的分支删除；其余只改事实类型的名字。 Checking, installing, revealing and restarting left the auxiliary commands with their contracts, releases and branches. They are prepared, applied and released by their features. Closing the update window replaces its state as a whole."
     },
     "internal/app/auxiliary_commands.go:*App.publishAuxiliary": {
       "digest": "ca2537de26fb32a17384162455b47187ba2dc4a9db09f04aed3f5238e00b97d9",
@@ -807,9 +807,9 @@
       "reason": "H3a：先校验原执行/内核身份和终态，再验证、保存及唯一kernel commit；删除无执行swap兜底，缺kind/swap明确失败。专属日志/目录仍显式透传原根。 2026-11-12：仅将原commitGuard中的token计算替换为轻量观察，原swap/guard/效果保持。"
     },
     "internal/app/auxiliary_commands.go:*App.resolveAuxiliary": {
-      "digest": "2e629b136cd2e91f22905cdc1ac03296da16c19dcfc174d5505a94d0f773b320",
+      "digest": "4e9e231451877154ad77f913f4a8ec79e8fceb59a9359c58912d136381dca049",
       "kind": "execution",
-      "reason": "通知关闭必须带原身份。沿现有面板关闭的准备及实际收据提交，只隐藏对应消息。历史、故障和任务均保留。旧导出关闭目标保持。 2026-11-12：删除设置草稿及活动面板旧分支，其余解析、目标校验和发布保持。 F1 2026-11-14: Bind command-form page incarnation only after explicit form selection or target edit; existing formal form publication remains owner. Resolves history intent as application-owned, and records an exported notice as read on its targeted dismissal. 第 5 步：AI 标记仅从已鉴权的运行时计划设置，本地清除解析原页、组和修订。沿用 auxiliary 发布，不恢复临时组。 关于关闭沿原面板发布并更新代次，有令牌时校验当前打开实例；固定外部链接转入专用准备。 SSH 说明在现有关闭检查后捕获打开中的 SSH 面板实例，不读取连接凭据。 将浏览交给专用准备器，捕获原会话和目标。 移出 repo.browse 的参数分派，原有辅助面板和命令的验证与提交保持原路径。 快速跳转只在原 panel.close 提交成功时解绑仓库。候选激活仍随原执行协调关闭，已有查询和选择保留。 automation.report 限定在当前连接设置会话，预览只记姿态，清空需已展开，原执行不保存报告正文。 2026-12-24：辅助面板事实改为按登记的种类读写，内容、条件和先后不变。 删除 about.link 分支；关闭关于面板改为换上 WithOpen(false) 的新值，会话和清除失败提示不变；其余只改名。"
+      "reason": "通知关闭必须带原身份。沿现有面板关闭的准备及实际收据提交，只隐藏对应消息。历史、故障和任务均保留。旧导出关闭目标保持。 2026-11-12：删除设置草稿及活动面板旧分支，其余解析、目标校验和发布保持。 F1 2026-11-14: Bind command-form page incarnation only after explicit form selection or target edit; existing formal form publication remains owner. Resolves history intent as application-owned, and records an exported notice as read on its targeted dismissal. 第 5 步：AI 标记仅从已鉴权的运行时计划设置，本地清除解析原页、组和修订。沿用 auxiliary 发布，不恢复临时组。 关于关闭沿原面板发布并更新代次，有令牌时校验当前打开实例；固定外部链接转入专用准备。 SSH 说明在现有关闭检查后捕获打开中的 SSH 面板实例，不读取连接凭据。 将浏览交给专用准备器，捕获原会话和目标。 移出 repo.browse 的参数分派，原有辅助面板和命令的验证与提交保持原路径。 快速跳转只在原 panel.close 提交成功时解绑仓库。候选激活仍随原执行协调关闭，已有查询和选择保留。 automation.report 限定在当前连接设置会话，预览只记姿态，清空需已展开，原执行不保存报告正文。 2026-12-24：辅助面板事实改为按登记的种类读写，内容、条件和先后不变。 删除 about.link 分支；关闭关于面板改为换上 WithOpen(false) 的新值，会话和清除失败提示不变；其余只改名。 Checking, installing, revealing and restarting left the auxiliary commands with their contracts, releases and branches. They are prepared, applied and released by their features. Closing the update window replaces its state as a whole."
     },
     "internal/cmdkernel/execution.go:*Execution.CommitGuard": {
       "digest": "de371265f598177ec26fdfcd0ce8b83630c0eeee513ccebeda57b996ad0334d5",
@@ -1072,19 +1072,19 @@
       "reason": "H17: Content focus targets are fenced by canonical document identity and accepted view, so replaced file models cannot consume an old focus request."
     },
     "internal/app/workspace_state.go:*App.workspaceSnapshot": {
-      "digest": "d4051417f84af35500548d61c9d8c2b8750463a9a40a84bbdd858495c008883e",
+      "digest": "125c1d66d84a8c02fad855f198f2cc60c6ba1d40c8d0497d0888da7ee4d5499c",
       "kind": "lifecycle",
-      "reason": "2026-11-13 UI第三阶段：workspace面板快照添加可选SettingsCategory，草稿/数字/页面/范围原字段保持；不是应用偏好。 附带工作区内按标签类型唯一保存的布局，避免逐页复制已提交的列宽或比例。 保存副本移除未激活或关闭仓库页面中的旧列宽和分隔字段，保持阅读快照、还原输入与逆向记录原样。 直接调用原工作区 v2 编码器，避免再次复制和扫描。捕获及恢复的字段和字节保持一致，不触发用户命令。 只在当前工作区运行时记录上次成功编码的字节数，用于预分配。仍从同一 v2 数据结构独立编码，不保存缓冲区或重放操作。"
+      "reason": "2026-11-13 UI第三阶段：workspace面板快照添加可选SettingsCategory，草稿/数字/页面/范围原字段保持；不是应用偏好。 附带工作区内按标签类型唯一保存的布局，避免逐页复制已提交的列宽或比例。 保存副本移除未激活或关闭仓库页面中的旧列宽和分隔字段，保持阅读快照、还原输入与逆向记录原样。 直接调用原工作区 v2 编码器，避免再次复制和扫描。捕获及恢复的字段和字节保持一致，不触发用户命令。 只在当前工作区运行时记录上次成功编码的字节数，用于预分配。仍从同一 v2 数据结构独立编码，不保存缓冲区或重放操作。 Reads whether the update window is open from the state of the feature."
     },
     "internal/app/auxiliary_commands.go:*App.newAuxiliaryExecution": {
-      "digest": "4e997b40c748d7b4cd82343b2b65c2176621b0b662888f0f74d71f3dd650e739",
+      "digest": "a41b1674ff518612d8b3b0664db2cd751a9a138f8c74066903cfd92bf160df7a",
       "kind": "command-entry",
-      "reason": "H10：终态除原日志Store外同时释放operations source Store；计划/原闭包照原规则释放，运行身份不保存。 2026-11-12：仅将重启释放后的AfterToken计算替换为等价轻量观察，任务和资源释放不变。命令终态解除消息读取对仓库、页面及提交的引用。 更新检查的终态清理改由 ReleaseCheck 完成：只在仍为当前检查时清除当前引用，并清空 manager、backend 和 scope。其余释放顺序不变。 恢复定位的终态清理改由 ReleaseReveal 完成，只在仍为当前请求时清除当前引用，并清空 manager、backend 和 scope。 安装的终态清理改由 ReleaseInstall 完成。只有它是当前安装且 manager 未被替换时才清除安装标志，与原条件相同。 2026-12-24：准备好的目标改存执行的唯一目标字段，合同、守卫和收尾不变。 执行改由 cmdexec.New 建立，交入同一个辅助状态目标，之后不能替换；内核、结果和收尾不变。"
+      "reason": "H10：终态除原日志Store外同时释放operations source Store；计划/原闭包照原规则释放，运行身份不保存。 2026-11-12：仅将重启释放后的AfterToken计算替换为等价轻量观察，任务和资源释放不变。命令终态解除消息读取对仓库、页面及提交的引用。 更新检查的终态清理改由 ReleaseCheck 完成：只在仍为当前检查时清除当前引用，并清空 manager、backend 和 scope。其余释放顺序不变。 恢复定位的终态清理改由 ReleaseReveal 完成，只在仍为当前请求时清除当前引用，并清空 manager、backend 和 scope。 安装的终态清理改由 ReleaseInstall 完成。只有它是当前安装且 manager 未被替换时才清除安装标志，与原条件相同。 2026-12-24：准备好的目标改存执行的唯一目标字段，合同、守卫和收尾不变。 执行改由 cmdexec.New 建立，交入同一个辅助状态目标，之后不能替换；内核、结果和收尾不变。 Checking, installing, revealing and restarting left the auxiliary commands with their contracts, releases and branches. They are prepared, applied and released by their features. Closing the update window replaces its state as a whole."
     },
     "internal/app/auxiliary_commands.go:*App.panelAux": {
-      "digest": "a482074a153eb0afa758c27fb7efc1a25160f565e29b2208ec579c84a77bd2f1",
+      "digest": "4b440091aa56667a788838872bc44d9fb8e7a31a9659cab91850f665c7619512",
       "kind": "command-entry",
-      "reason": "通知关闭目标为当前运行、未过期且实际可见的通知身份，读取不变更通知或故障。 统一管理对话框：Settings auxiliary facts carry the selected management destination, fenced by the existing form session. 关于面板的可见性和代次与其他面板分开投影。 2026-12-24：辅助面板事实的类型移回应用包，计算不变。 关于面板的打开和会话改从 about.State 读取；其余只改名。"
+      "reason": "通知关闭目标为当前运行、未过期且实际可见的通知身份，读取不变更通知或故障。 统一管理对话框：Settings auxiliary facts carry the selected management destination, fenced by the existing form session. 关于面板的可见性和代次与其他面板分开投影。 2026-12-24：辅助面板事实的类型移回应用包，计算不变。 关于面板的打开和会话改从 about.State 读取；其余只改名。 Reads whether the update window is open, its session and transaction from the state of the feature."
     },
     "internal/app/diagnostic_detail.go:diagnosticCommand": {
       "digest": "c11984049c6436531377bd4b03d215e2d23636e4353c487143d016ee349eb36d",
@@ -1092,19 +1092,19 @@
       "reason": "B3 anchor expansion: unchanged pure display predicate deciding which diagnostic detail sections expose a command; no execution or state mutation."
     },
     "internal/app/panel_open_commands.go:*App.applyPanelOpen": {
-      "digest": "4615054d453f052a29a7072eb566aeefd959fdc8361586fbed1044277b0c1fe4",
+      "digest": "5d3c8b381674ee2531abb6ff43c4165dc1f990b995b819cab8783a739cd8974a",
       "kind": "command-entry",
-      "reason": "H14：原commands打开执行中的版本文件query焦点延迟请求推进serial，保持已加载picker返回焦点；不是恢复重放或UI自行业务写入。 2026-11-12：逐项核对：此发布/协调入口只把a.UIState().Token换成等价a.uiStateToken()；原目标、guard、实际效果、失败和任务归属均保持。 统一管理对话框：Selects management destination within formal settings publication; does not reset an open settings draft. 关于只发布自身可见性和代次及清除上次链接错误，保留原面板和草稿。 2026-12-24：辅助面板事实改为按登记的种类读写，内容、条件和先后不变。 打开关于面板改为换上 WithOpen(true) 的新值，会话和清除失败提示不变；其余只改名。"
+      "reason": "H14：原commands打开执行中的版本文件query焦点延迟请求推进serial，保持已加载picker返回焦点；不是恢复重放或UI自行业务写入。 2026-11-12：逐项核对：此发布/协调入口只把a.UIState().Token换成等价a.uiStateToken()；原目标、guard、实际效果、失败和任务归属均保持。 统一管理对话框：Selects management destination within formal settings publication; does not reset an open settings draft. 关于只发布自身可见性和代次及清除上次链接错误，保留原面板和草稿。 2026-12-24：辅助面板事实改为按登记的种类读写，内容、条件和先后不变。 打开关于面板改为换上 WithOpen(true) 的新值，会话和清除失败提示不变；其余只改名。 Opening the update window reads manager, transaction and task from the engine and installs the transaction that was read together with the open window. A running installation still keeps its transaction."
     },
     "internal/app/panel_open_commands.go:*App.panelOpenKey": {
-      "digest": "54c015de9cecb6dee4b8caf0d2e746aca8cad492a2e5f07370d9966b25cbfd28",
+      "digest": "d2cb9934f90f50a1dc839ea1914e6aae02741b3002cffd971a47caffdfc7aeee",
       "kind": "command-entry",
-      "reason": "H10：检查记录命令的计划同时核原Store实例及当前一致性，沿原panel session/key守卫防ABA。 2026-12-24：辅助面板事实的类型移回应用包，计算不变。"
+      "reason": "H10：检查记录命令的计划同时核原Store实例及当前一致性，沿原panel session/key守卫防ABA。 2026-12-24：辅助面板事实的类型移回应用包，计算不变。 Opening the update window reads manager, transaction and task from the engine and installs the transaction that was read together with the open window. A running installation still keeps its transaction."
     },
     "internal/app/panel_open_commands.go:*App.resolvePanelOpen": {
-      "digest": "e037eb2d585ddae699b6210589e6568f9d99f1594c9e23756d5871d2f38d7a9f",
+      "digest": "bdf8405f90eafb1e4a9b0138d6b83a81b82e59c57779a6cb6e771a5a8e038a9c",
       "kind": "command-entry",
-      "reason": "设置只接受设置与草稿，客户端授权分类不再可打开。 2026-12-24：辅助面板事实改为按登记的种类读写，内容、条件和先后不变。"
+      "reason": "设置只接受设置与草稿，客户端授权分类不再可打开。 2026-12-24：辅助面板事实改为按登记的种类读写，内容、条件和先后不变。 Opening the update window reads manager, transaction and task from the engine and installs the transaction that was read together with the open window. A running installation still keeps its transaction."
     },
     "internal/app/panel_open_commands.go:panelOpenCommand": {
       "digest": "08172f86f4e39d78a0e17165eb0207f691b27e6e45b87c4f534d469f6dc3f133",
@@ -1118,8 +1118,8 @@
     },
     "internal/app/workspace_state.go:*App.restorePanels": {
       "kind": "command-entry",
-      "digest": "ceab8f054c60890bd3eff7907c979b11450f840e7957bbfaed1c3eb53f470418",
-      "reason": "旧设置草稿缺少列表字段时采用已保存偏好，新草稿保留明确的空列表，恢复不触发编辑命令。 恢复独立的字体设置草稿，旧快照继承应用设置，显式清空保留为独立空草稿。 仅打开的快速跳转在恢复时绑定当前仓库，继续等待原工作区恢复后校验目标。关闭时只恢复保存值，不保留仓库引用或执行跳转。"
+      "digest": "11ad8ca370ffe36d6d6069dfe89484b60e7048dedc35b0b69823ccd7b00dcfe0",
+      "reason": "旧设置草稿缺少列表字段时采用已保存偏好，新草稿保留明确的空列表，恢复不触发编辑命令。 恢复独立的字体设置草稿，旧快照继承应用设置，显式清空保留为独立空草稿。 仅打开的快速跳转在恢复时绑定当前仓库，继续等待原工作区恢复后校验目标。关闭时只恢复保存值，不保留仓库引用或执行跳转。 Opens or closes the update window as another session, by replacing the state of the feature. No update is started."
     },
     "internal/cmdkernel/values.go:Target.Clone": {
       "digest": "428eb4df00ceaa7bb1e4414d633c63929ac1d1282ed142bd5d4a98eba0b9ebcd",
@@ -1257,9 +1257,9 @@
       "reason": "C1: native-derived color defaults and keyed domain Role data only; no App/state/executor reference enters pure themeedit. Keyed literal required after moving Role ownership into the domain package; palette values unchanged."
     },
     "internal/app/ui_commands.go:commandNeedsForm": {
-      "digest": "9a138110047fd32e774d0698e75ed15f942b6fb594c776bc254ade9765098107",
+      "digest": "7a32a3201ca29dd7802620750575750c6063164ca953eb365abca47566e54986",
       "kind": "execution",
-      "reason": "F：逆向可选状态围栏不把无参菜单/快捷入口转成参数表单，所有入口语义共用原命令。 版本文件打开仍直接进入专用面板，该面板持有版本编辑入口。新增可选参数供命令调用，省略时保持原打开行为。"
+      "reason": "F：逆向可选状态围栏不把无参菜单/快捷入口转成参数表单，所有入口语义共用原命令。 版本文件打开仍直接进入专用面板，该面板持有版本编辑入口。新增可选参数供命令调用，省略时保持原打开行为。 Names updates.check directly instead of through a function of the application."
     },
     "internal/app/app.go:*App.completeTask": {
       "digest": "6becf9bd13a315653a4da2e0a3d45f7b6f2c033651a03972b45147d5da835bd3",
@@ -1322,9 +1322,9 @@
       "reason": "复核现有prepare/fsync/close/取消/清理边界，共用本地主题导出；准备不是业务成功，安装与实际收据在owner线程。"
     },
     "internal/app/history_location_execution.go:*App.typedTaskGuard": {
-      "digest": "2576670f95fa72704419f45fef9661c0707f89111a162d99fffcc6965b773ff1",
+      "digest": "cf9e8e082d1c665cee83eb810ea37776232fe5e39badc58694c3e0787fef30c9",
       "kind": "execution",
-      "reason": "Unified Todo comment index 2026-11-14: Collaboration source reads have explicit live owner and generation fences; all prior task domains retained.异步复制绑定原仓库页面和提交信息任务代次，防止跨页面交付。 2026-12-23：文件视图守卫改由 intent 提供，调用时机和请求代次相同。 2026-12-24：逐项核对：讨论、撤销、连接配置、执行配置、主题导入、辅助面板、剪贴板、导出、读取、标签、目录、文件选择、历史定位改用按类型的取值函数读取，条件、写入和先后不变。 执行目标成为私有字段，改用 cmdexec.IntentAs 按 guardedIntent 取用；取不到时仍走原来的各项判断。 Any feature that reads in the background supplies its own guard; the tag package's is the one tagReadGuard made, with the same lane and generation. No other intent has this method, so the order of the cases does not matter."
+      "reason": "Unified Todo comment index 2026-11-14: Collaboration source reads have explicit live owner and generation fences; all prior task domains retained.异步复制绑定原仓库页面和提交信息任务代次，防止跨页面交付。 2026-12-23：文件视图守卫改由 intent 提供，调用时机和请求代次相同。 2026-12-24：逐项核对：讨论、撤销、连接配置、执行配置、主题导入、辅助面板、剪贴板、导出、读取、标签、目录、文件选择、历史定位改用按类型的取值函数读取，条件、写入和先后不变。 执行目标成为私有字段，改用 cmdexec.IntentAs 按 guardedIntent 取用；取不到时仍走原来的各项判断。 Any feature that reads in the background supplies its own guard; the tag package's is the one tagReadGuard made, with the same lane and generation. No other intent has this method, so the order of the cases does not matter. The guards of update tasks are described by their own intents, which the branch for features asks."
     },
     "internal/app/theme_file_commands.go:*App.applyThemeImport": {
       "digest": "da8dbdb7baa7cd686d26d7613ac43a82c786907792e0185221bad0b5434d97b1",
@@ -1532,9 +1532,9 @@
       "reason": "缓存延续必须消费本root、目标page的实际history/Blame Body-ready，再验证完整快照与原导航身份；身份page.restored和任意completed不能提前抢焦点。 2026-12-24：逐项核对：读取改用按类型的取值函数读取，条件、写入和先后不变。 2026-12-24：读取过程、正文结果事实改为按登记的种类读写，内容、条件和先后不变。"
     },
     "internal/app/version_files_coordination.go:*App.coordinateVersionFilesContext": {
-      "digest": "8f8869079ce74e55fbe36316b01632cd0370fc5a5a5056259f460106018f79b5",
+      "digest": "12001aae3f40ede36a9aef46d045e3f1d7d5127884322a91f36a766290ab0259",
       "kind": "execution",
-      "reason": "H14：原执行失效owner前捕获组件阅读并撤销两种focus请求；原任务取消、实际context失效事实和同根协调保持。 2026-11-12：逐项核对：此发布/协调入口只把a.UIState().Token换成等价a.uiStateToken()；原目标、guard、实际效果、失败和任务归属均保持。依据原仓库是否仍是成员决定是否继续版本文件任务。 2026-12-24：版本文件、任务事实改为按登记的种类读写，内容、条件和先后不变。"
+      "reason": "H14：原执行失效owner前捕获组件阅读并撤销两种focus请求；原任务取消、实际context失效事实和同根协调保持。 2026-11-12：逐项核对：此发布/协调入口只把a.UIState().Token换成等价a.uiStateToken()；原目标、guard、实际效果、失败和任务归属均保持。依据原仓库是否仍是成员决定是否继续版本文件任务。 2026-12-24：版本文件、任务事实改为按登记的种类读写，内容、条件和先后不变。 The summary of a task and its facts moved to the feature package under other names. Order, names and content in the receipt are the same."
     },
     "internal/app/version_files_coordination.go:*App.retireFixedFileSource": {
       "digest": "f7c48fd1c7cafe121a79bef0eb1bca297415c15a4dc11291f772bfb504e59183",
@@ -1567,9 +1567,9 @@
       "reason": "原owner/source/page与readEpoch/RevisionDraft/实际job代次匹配，Query/Kind阅读偏好不重定向Git请求；缺失/退出/替换明确失效。"
     },
     "internal/app/version_files_state_commands.go:*App.applyVersionFilesState": {
-      "digest": "a2c242c420015620aee087386fd7ead28389b0613187bd8d597d422673c3cabe",
+      "digest": "04b0fe91358db78d0263eccff80d94716d21da1146890c813b64cd5c8db6947e",
       "kind": "execution",
-      "reason": "H14：原正式状态发布拥有两种focus请求/serial及reading/reveal版本；关闭先取组件位置，filter/newSession重置native reading；恢复不重放。 2026-11-12：逐项核对：此发布/协调入口只把a.UIState().Token换成等价a.uiStateToken()；原目标、guard、实际效果、失败和任务归属均保持。 既有命令安装文件列表位置，命令 ID 和保存层沿用原合同。 2026-12-24：版本文件、任务事实改为按登记的种类读写，内容、条件和先后不变。"
+      "reason": "H14：原正式状态发布拥有两种focus请求/serial及reading/reveal版本；关闭先取组件位置，filter/newSession重置native reading；恢复不重放。 2026-11-12：逐项核对：此发布/协调入口只把a.UIState().Token换成等价a.uiStateToken()；原目标、guard、实际效果、失败和任务归属均保持。 既有命令安装文件列表位置，命令 ID 和保存层沿用原合同。 2026-12-24：版本文件、任务事实改为按登记的种类读写，内容、条件和先后不变。 The summary of a task and its facts moved to the feature package under other names. Order, names and content in the receipt are the same."
     },
     "internal/app/version_files_state_commands.go:*App.resolveVersionFilesState": {
       "digest": "b52df41102bfb2b257a9afa287c757fce4d3bc2a63f387009e0767d6a4a106f2",
@@ -1797,9 +1797,9 @@
       "reason": "独立目录快照转换成纯排序数据，catalogstate返回IDs；不向纯域提供store/执行能力，无写入副作用。"
     },
     "internal/app/catalog_panel_commands.go:*App.applyCatalogPanel": {
-      "digest": "1cb271291d5948db8ceab3e156923331117d5ff2328e36604376bf0b50e74017",
+      "digest": "5ad8cf0f56e47a0496e4d875c45fb5aeb8dffd4a23943c1134eb2e6c0d4b5627",
       "kind": "execution",
-      "reason": "H3a：正式目录发布后的三个附带关闭均显式携带原e；原CAS/epoch/任务释放保持，不借当前active。 2026-11-12：逐项核对：此发布/协调入口只把a.UIState().Token换成等价a.uiStateToken()；原目标、guard、实际效果、失败和任务归属均保持。 统一管理对话框：Catalog selection publishes shared-dialog focus together with existing catalog facts; no repository mutation. 2026-12-24：仓库目录、辅助面板、任务事实改为按登记的种类读写，内容、条件和先后不变。"
+      "reason": "H3a：正式目录发布后的三个附带关闭均显式携带原e；原CAS/epoch/任务释放保持，不借当前active。 2026-11-12：逐项核对：此发布/协调入口只把a.UIState().Token换成等价a.uiStateToken()；原目标、guard、实际效果、失败和任务归属均保持。 统一管理对话框：Catalog selection publishes shared-dialog focus together with existing catalog facts; no repository mutation. 2026-12-24：仓库目录、辅助面板、任务事实改为按登记的种类读写，内容、条件和先后不变。 The summary of a task and its facts moved to the feature package under other names. Order, names and content in the receipt are the same."
     },
     "internal/app/catalog_panel_commands.go:*App.catalogPanelDisabled": {
       "digest": "6824e82f39da591b718f3d7ad9bd279a7a087caea80d5a1df84846ed8b6b07ae",
@@ -2477,9 +2477,9 @@
       "reason": "H24：日志查询只从唯一Reading与纯Text.View派生匹配数/当前/错误，不持native查找器或写业务；正文仍不泄漏到默认UIState。 查询仅投影日志列表锚点和选中正文。"
     },
     "internal/app/log_console_commands.go:*App.applyDiagnosticConsole": {
-      "digest": "045d504a0699088324d6de4c167d16e959d63e51f97925d096ea75a773c37431",
+      "digest": "69a90153219e40e3b809f82c68938234b4d5ca860070655cc6a7af822a850a7d",
       "kind": "execution",
-      "reason": "D3b-read: 正式关闭先发布原代次取消事实，再释放同一控制台派生生命周期；其它状态发布不启动额外用户根。 2026-11-12：逐项核对：此发布/协调入口只把a.UIState().Token换成等价a.uiStateToken()；原目标、guard、实际效果、失败和任务归属均保持。 2026-12-24：日志面板、任务事实改为按登记的种类读写，内容、条件和先后不变。"
+      "reason": "D3b-read: 正式关闭先发布原代次取消事实，再释放同一控制台派生生命周期；其它状态发布不启动额外用户根。 2026-11-12：逐项核对：此发布/协调入口只把a.UIState().Token换成等价a.uiStateToken()；原目标、guard、实际效果、失败和任务归属均保持。 2026-12-24：日志面板、任务事实改为按登记的种类读写，内容、条件和先后不变。 The summary of a task and its facts moved to the feature package under other names. Order, names and content in the receipt are the same."
     },
     "internal/app/log_console_commands.go:*App.diagnosticConsoleState": {
       "digest": "79cbd74966c31481fe5853ebf836cd5cc86cf2444053c4498ff3d2115a645260",
@@ -2642,9 +2642,9 @@
       "reason": "G2b2b：真实历史控制与receipts只读query分别明确合同；记录仍只消费实际效果/终态。"
     },
     "internal/app/ui_command_execution.go:*App.cancelUICommands": {
-      "digest": "8c8eb253ee1dc0c504ef8762c0d834b7ff4a38647189c69990263320f4767f94",
+      "digest": "bb39f3596f85d1bdbc09810a36472ef3c97667ef803467f2ea9df41e5e6be93c",
       "kind": "execution",
-      "reason": "D5重启关闭：仍取消所有其它根/组合，仅原已保存并确在关闭的restart必需任务由窄身份合同保留到OnQuit，不能以通用开关保存旧执行。"
+      "reason": "D5重启关闭：仍取消所有其它根/组合，仅原已保存并确在关闭的restart必需任务由窄身份合同保留到OnQuit，不能以通用开关保存旧执行。 Asks the controller which command survives closing. The restart that may go on is the same one."
     },
     "internal/app/clipboard_commands.go:clipboardCommand": {
       "digest": "fe6067f9c63fcd976136fefd5f3227a05de4ec718ffaf20de9fcd4ee45e10776",
@@ -2762,9 +2762,9 @@
       "reason": "D3c-cancel: 纯解析read当前活动组/原life与export原正式根，scope/token/可用条件验证；复用正式TaskCancel准备，无IO/stop，任务根和代次不落保存状态。"
     },
     "internal/app/task_cancel_commands.go:*App.applyTaskCancel": {
-      "digest": "1a04d33dca50887106607bfbbbe09e23d650fe09345498b894ade3ad13589a93",
+      "digest": "c17df4798b3377d9a018f8347dc3b43b72fdd5516405b8d59c72b2c213a30256",
       "kind": "execution",
-      "reason": "F：删除undoDone识别及专用回滚分支；正式逆向候选未修改模型，按固定owner/job/gen直接取消即可。 2026-11-12：逐项核对：此发布/协调入口只把a.UIState().Token换成等价a.uiStateToken()；原目标、guard、实际效果、失败和任务归属均保持。 2026-12-24：逐项核对：取消任务改用按类型的取值函数读取，条件、写入和先后不变。 2026-12-24：任务列表改从登记的事实读取，没有列表时按目标数不符拒绝，与原来空列表的结果相同。每个取消结果的内容和顺序不变。 页面类型改用同名同值的具名常量，取值和比较不变。"
+      "reason": "F：删除undoDone识别及专用回滚分支；正式逆向候选未修改模型，按固定owner/job/gen直接取消即可。 2026-11-12：逐项核对：此发布/协调入口只把a.UIState().Token换成等价a.uiStateToken()；原目标、guard、实际效果、失败和任务归属均保持。 2026-12-24：逐项核对：取消任务改用按类型的取值函数读取，条件、写入和先后不变。 2026-12-24：任务列表改从登记的事实读取，没有列表时按目标数不符拒绝，与原来空列表的结果相同。每个取消结果的内容和顺序不变。 页面类型改用同名同值的具名常量，取值和比较不变。 Canceling an update is a command of its feature now, so its branches, its lock and its fact left this intent. The other cancellations take the same path as before."
     },
     "internal/app/task_cancel_commands.go:*App.cancelArguments": {
       "digest": "6af53d317f6b355faa85caa46bf3dc8edd09e011b05cc6a570878993a01b707c",
@@ -2787,9 +2787,9 @@
       "reason": "D3c-cancel: 纳入既有固定目标引用审查：按确切job指针查命名ref，再由同factory发稳定请求，不重新按当前页猜目标。"
     },
     "internal/app/task_cancel_commands.go:*App.newTaskCancelExecution": {
-      "digest": "a63bd679b48275f7cbf9d40f4d9ddf801dab617a5b0632bf437e71ae9abff67a",
+      "digest": "be9e7937aeb9a0d29776d2e3d4ccdcbc4419ef93238449867a9c9d69ddd3787b",
       "kind": "execution",
-      "reason": "D5取消: 更新取消只能匹配updates.cancel及完整原正式scope合同，target包含准确Task/Update值；终态释放更新scope/执行/进度引用，不保留旧执行桥。 2026-12-24：准备好的目标改存执行的唯一目标字段，合同、守卫和收尾不变。 2026-12-24：任务、取消的任务列表、更新检查事实改为按登记的种类读写，内容、条件和先后不变。 执行改由 cmdexec.New 建立，交入同一个取消目标，之后不能替换；内核、结果和收尾不变。"
+      "reason": "D5取消: 更新取消只能匹配updates.cancel及完整原正式scope合同，target包含准确Task/Update值；终态释放更新scope/执行/进度引用，不保留旧执行桥。 2026-12-24：准备好的目标改存执行的唯一目标字段，合同、守卫和收尾不变。 2026-12-24：任务、取消的任务列表、更新检查事实改为按登记的种类读写，内容、条件和先后不变。 执行改由 cmdexec.New 建立，交入同一个取消目标，之后不能替换；内核、结果和收尾不变。 Canceling an update is a command of its feature now, so its branches, its lock and its fact left this intent. The other cancellations take the same path as before."
     },
     "internal/app/task_cancel_commands.go:*App.resolvePageCancel": {
       "digest": "1f1a622537d39f05b82df43ff64226d9357a81321b7858e690a44f5247f81c85",
@@ -2802,9 +2802,9 @@
       "reason": "D3c-cancel: 纳入既有单槽取消合同审查，未改源码：命名候选必须唯一/仍busy，校验显式代次和原owner/page；不是日志前缀switch兜底。 F1 2026-11-14: Require explicit PageID for page-owned job cancellation."
     },
     "internal/app/task_cancel_commands.go:*App.taskCancelGuard": {
-      "digest": "74d7d1ae5c922266b26c95f47617096cb4f6fa0691fe711b0a587e44ceb7f261",
+      "digest": "3b872861b8081a0c4bb567c22950b7517e1cda400eccadae8ee9179d6c0c0e6a",
       "kind": "execution",
-      "reason": "D5取消: 更新专用围栏委托原execution/plan/scope/代次校验，普通read/log组既有owner/epoch保持；不是允许generic task.cancel访问更新槽。"
+      "reason": "D5取消: 更新专用围栏委托原execution/plan/scope/代次校验，普通read/log组既有owner/epoch保持；不是允许generic task.cancel访问更新槽。 Canceling an update is a command of its feature now, so its branches, its lock and its fact left this intent. The other cancellations take the same path as before."
     },
     "internal/app/task_cancel_commands.go:*App.taskCancelRequest": {
       "digest": "ecd3e90594b206a77a8ecea32f0eb26143a047fe80d99ef24690ff6753e4f1ce",
@@ -2812,9 +2812,9 @@
       "reason": "D3c-cancel: job/activity/ui.state取消引用对诊断read组或原诊断export发相同diagnostics.cancel+scope taskToken，其余保持task.cancel+精确seq；没有UI/外部语义分叉。"
     },
     "internal/app/task_cancel_commands.go:taskCancelFact": {
-      "digest": "af4c6f4726e0c3ce504518a68f617edb750f82f72b6da36c482fdd0eaccf038b",
+      "digest": "ae76b3ffc631ccfa08302b8f2a307188aba6d21ed97fd99f943c33f4faac7005",
       "kind": "execution",
-      "reason": "D3c-cancel: 只取原任务命名/代次/owner和实际原execution ID，标量进入目标/收据，既不执行也不泄漏job写能力。 2026-12-24：任务事实的类型移回应用包，计算不变。"
+      "reason": "D3c-cancel: 只取原任务命名/代次/owner和实际原execution ID，标量进入目标/收据，既不执行也不泄漏job写能力。 2026-12-24：任务事实的类型移回应用包，计算不变。 The summary of a task and its facts moved to the feature package under other names. Order, names and content in the receipt are the same."
     },
     "internal/app/log_maintenance_commands.go:*App.applyDiagnosticMaintenance": {
       "digest": "528a3a1465eeac98c6917f0da2b6f72260547474189a5969322a6570f3efbe71",
@@ -3266,61 +3266,6 @@
       "kind": "execution",
       "reason": "先校验上下文、候选和当前目标。原事务内再次核对应用目标并调用框架安装，进度和回调仅属于执行层。"
     },
-    "internal/app/update_commands.go:*App.applyUpdateCheck": {
-      "digest": "c477690db92de11ecaf4b618227d8d48c0c04b3c84d7b964e8c794177b089146",
-      "kind": "command-entry",
-      "reason": "D5检查: 原scope/backend worker只检查不读App/Git，20秒内层期限结束后优先ctx错误，实际结果沿原根发布。 2026-11-12：逐项核对：此发布/协调入口只把a.UIState().Token换成等价a.uiStateToken()；原目标、guard、实际效果、失败和任务归属均保持。 手动和定时启动同一个检查任务。启动不清除上一份候选，不发起下载，原工作作用域与 20 秒期限仍适用。 同一任务接收本地拒绝标志和远程结果，继续沿原上下文及取消检查回交。 此处只核对正式命令执行，已启动与有效性由 ApplyCheck 拒绝，任务由 updateCheckHost.Start 启动。 应用事实另带原更新槽，检查只能使用该槽。"
-    },
-    "internal/app/update_commands.go:*App.resolveUpdateCheck": {
-      "digest": "e58e26cea3657b1a15e344b131ad50f6bbc98cd3f127a1d7095f7a3cd55627c9",
-      "kind": "command-entry",
-      "reason": "D5检查: 纯可用性/原manager Capture及原target执行器校验，可选旧token拒绝，应用任务不捕获仓库。 只携带内部调度来源的布尔值，执行仍绑定原 manager、scope、backend、令牌和任务代次。 关闭、可用性、窗口和旧令牌仍在此拒绝，manager Capture 与执行器目标核对移到 PrepareCheck，顺序不变。 应用事实另带原更新槽，代次与忙碌状态从该槽读取。 2026-12-24：更新检查事实改为按登记的种类读写，内容、条件和先后不变。"
-    },
-    "internal/app/update_commands.go:*App.updateCheckTaskGuard": {
-      "digest": "0b62f7b52108b6c3ef762365e924593db6d180dea98dea217d0bdd8b0e0ed558",
-      "kind": "command-entry",
-      "reason": "D5检查: 只允许原updates job和原代次，scope关闭、manager/backend替换使原任务失效；不借通用task.cancel绕过更新取消合同。 代次与已启动状态改由 Owns 核对，仍要求原 updates job 和有效检查。"
-    },
-    "internal/app/update_commands.go:*App.updateCheckValid": {
-      "digest": "5bcfd84d9c6a953edfe059fb3927e30bb9e2c44e0e7328b12a3c3817ca4fb079",
-      "kind": "command-entry",
-      "reason": "D5检查: 启动前校验准备版本/空闲/下代次，启动后校验原currentCheck及job代次，scope生命周期关闭立即失效。 判断移到 ValidCheck，此处只提供当前应用事实。 应用事实另带原更新槽，判断不变。"
-    },
-    "internal/app/update_commands.go:*App.updateProjectionToken": {
-      "digest": "82ea3b58307912c5e6a4d4720913dd049b2bdd29f7f38c139e59b891ebf70f6d",
-      "kind": "command-entry",
-      "reason": "D5定位：运行投影版本增加独立revealJob代次和忙碌状态，旧按钮不能提交替换后的定位目标；token不保存。 候选版本和检查标志改由 updatecontrol 查询，令牌的组成与字段不变。"
-    },
-    "internal/app/update_commands.go:updateReadCommand": {
-      "digest": "98d1224f909815063c7138dd677053a328eb342ae2d02ff04e2bf9462e75b61f",
-      "kind": "command-entry",
-      "reason": "D5检查: 唯一正式检查ID，安装/取消/揭示仍未迁移，不通过改分类提前销项。"
-    },
-    "internal/app/update_state.go:*App.updateUIState": {
-      "digest": "7266a7269adda647183c19ba1910892758e4c7330f76606d84d2c981af34c586",
-      "kind": "command-entry",
-      "reason": "只读投影更新事务、恢复能力、检查间隔及最新完成的结果。保留最后成功时间和已知新版字段的原含义，candidate 仍为本进程候选。 仅投影本进程可用候选的构建号，无更新执行能力。 查询返回最近检查的本地拒绝标志，生命周期限于本次运行。 拒绝标志和候选摘要改为按值查询，字段与取值不变。 下载数字改经 Progress 读取，字段与取值不变。"
-    },
-    "internal/app/updates.go:*App.initUpdates": {
-      "digest": "7369351099c0a8c7389f858d5d2359c16dd561d4107e3b528cf47fc48f7ce59a",
-      "kind": "command-entry",
-      "reason": "D5定位：启动执行所有者创建原目标Native并提供check/reveal两个受限能力，UI仅用查询和稳定命令；读取原交易不自动定位或重放更新。 在已取得原更新锁并加载事务后读取该渠道及更新源的检查记录。仅恢复值，窗口生命周期独立调度。 将管理器捕获的同一状态目录交给受限检查器，启动只安装配置与已落盘状态。 检查记录由 updatecheck 按状态目录读取。"
-    },
-    "internal/app/updates.go:*App.updateCommandDisabled": {
-      "digest": "7f148a94ef291debd5d565e7a09424b2b09c5a575632c5ed34a805ad9a47e470",
-      "kind": "command-entry",
-      "reason": "待退出换包、首次启动确认或需恢复时阻止重复更新，保留恢复工具入口。 安装是否缺少候选改用按值查询，提示与判断顺序不变。 下载数字改经 Progress 读取，判断不变。"
-    },
-    "internal/app/update_check_schedule.go:*App.maintainLocalUpdateInbox": {
-      "digest": "930aa2fbacfe97cf4d816e2d1a4cd610614b09cd50fc2bddda2fe49473444455",
-      "kind": "command-entry",
-      "reason": "窗口生命周期仅在固定清单的文件身份或修改变化时提交原 updates.check，命令受理后才记下该清单。变化判断由 updatecheck 完成，开关、任务与重启准入仍在应用侧，无安装能力。"
-    },
-    "internal/app/update_check_schedule.go:*App.recordUpdateCheck": {
-      "digest": "431df3fc4dee0bae72f58c84fdcb9546eccb3ddbc5e8e0b7b376b58fe5366519",
-      "kind": "command-entry",
-      "reason": "沿原检查结算把版本和构建号交给 updatecheck 保存，由它返回需要提醒的版本。应用侧仅重设已有定时器并发布通知，不缓存本地可用标记或执行能力。"
-    },
     "internal/selfupdate/local_install.go:InstallLocalRelease": {
       "digest": "3c095d4bececadc47ace151b0164ec5fab09a8f6441a9e167c01c7370b2a7df5",
       "kind": "execution",
@@ -3446,76 +3391,6 @@
       "kind": "execution",
       "reason": "D5任务结算: 仅settleCanceledTransaction允许在原任务围栏后应用已取消事务的实际清理/还原事实，普通读取保持丢弃；不自行结束根或执行恢复。"
     },
-    "internal/app/update_install_commands.go:*App.applyUpdateInstall": {
-      "digest": "95d644a7a771b11a3fcce5b86697ea005e90ad7ea58c6606b4fdb094c96c9b50",
-      "kind": "execution",
-      "reason": "安装命令冻结现场和候选能力。通过同步回调在本地复核完成后进入 PrepareLocal，远程仍在原事务内下载安装。沿原作用域和任务回交结算。 安装能力、版本、构建号和退出后换包标志改从已准入的原候选方法读取，工作内容与取消策略不变。 此处只核对正式命令执行。执行上下文、已启动与有效性由 ApplyInstall 拒绝，保存与启动经两个适配器完成。"
-    },
-    "internal/app/update_install_commands.go:*App.resolveUpdateInstall": {
-      "digest": "bedc5b51884cde7befb68c3933ea36711c08a5793a7bdd08f3b713a82a803cd0",
-      "kind": "execution",
-      "reason": "D5安装: 纯可用性/可选token、原manager开放scope及准确状态目录/候选版本校验，捕获原workspace/store、transaction和下一任务代次，不执行保存或下载。 原候选准入后记录构建号标量，仍只捕获原候选和任务作用域。 候选、安装能力、版本格式和候选版本四项检查合并到 InstallableOffer，任一不满足即拒绝。 关闭、可用性、窗口和旧令牌仍在此拒绝。scope 捕获、状态目录和候选核对及原目标的固定移到 PrepareInstall，顺序不变。 2026-12-24：更新安装事实改为按登记的种类读写，内容、条件和先后不变。"
-    },
-    "internal/app/update_install_commands.go:*App.updateInstallTaskGuard": {
-      "digest": "7041d00a54ebdb8e792abd5957f9c93034cef77687c4d994febafbf14fd2b4bd",
-      "kind": "execution",
-      "reason": "D5安装: 只对原更新slot和原代次签发安装lane，任一manager/txn/offer/workspace-store/progress变化均失效，关闭/重建不能接收旧结果。 代次与已启动状态改由 Owns 核对，围栏的名称和取值不变。"
-    },
-    "internal/app/update_install_commands.go:*App.updateInstallValid": {
-      "digest": "a22103d5c21552ee185fbf41353e7748700f101c86a8e29365fb343f00a673a8",
-      "kind": "execution",
-      "reason": "D5安装: 启动前比较准备token/空闲/下一代次，执行后固定原currentInstall、scope、transaction、候选、workspace/store及独立进度对象；不重新解析当前Git目标。 候选身份与版本比较改经 HoldsOffer，空候选仍无效。 判断移到 ValidInstall，此处只提供当前应用事实。"
-    },
-    "internal/app/updates.go:*App.captureUpdateStateFiles": {
-      "digest": "41f78cd4f441f704df9e15ccc81a6d7eba3604d9e2ff95a631cc024dcd5f8273",
-      "kind": "execution",
-      "reason": "Todo/comment phase A: Capture exact collaboration bytes for dedicated durable backup sidecar. 2026-11-17: Capture the current immutable collaboration revision for a separately archived worker export. Refuse to proceed when an existing store cannot be backed up; UI recovery does not install this export. 使用公开窗口边界及全屏、最大化标志；在特殊窗口状态优先保留上次保存的普通窗口几何。"
-    },
-    "internal/app/update_cancel_commands.go:*App.applyUpdateCancelRequest": {
-      "digest": "4588e85cc745ee767b804353dc0e46c616cde1a9d166ee27c3e638ba92115f0c",
-      "kind": "execution",
-      "reason": "D5取消: 仅在原TaskCancel提交及短锁保护内标记实际请求；安装记录cancelRequestID并只取消原ctx等待ack，检查stop原槽丢迟到候选，不把请求称已取消。 检查分支先由 RequestCheckCancel 标记请求，再停止原槽，先后不变。 安装分支改由 RequestInstallCancel 记录请求和请求 ID，再取消原 ctx，先后不变。"
-    },
-    "internal/app/update_cancel_commands.go:*App.lockUpdateCancellation": {
-      "digest": "0f10b6535029a8709700a5b654224cdb3fd773025a9e28a2f25efd6d9074bb44",
-      "kind": "execution",
-      "reason": "D5取消: 原进度对象短锁与report互斥，锁内再验原scope/root/代次/阶段，跨下载完成边界不发送请求；无IO且UI查询只读原子数，避免死锁。 短锁改由原安装的 LockProgress 取得，锁内仍重新核对。安装释放后不再有锁可取，随后的核对必定失败。"
-    },
-    "internal/app/update_cancel_commands.go:*App.prepareUpdateCancelTarget": {
-      "digest": "8e8936f26651db0f9af21bf397691dea9ce195b7fe8ef14d36b64e03732d71df",
-      "kind": "execution",
-      "reason": "D5取消: 纯解析共享可用性与执行准备，要求原正式check/install plan、当前真实job及kernel，固定manager scope/RootID/代次，不接收无主旧job或重解析新目标。 原检查须经 CurrentCheck 确认为当前检查，空值同样拒绝。scope 和事实由 updatecontrol 按值给出。 原安装须经 CurrentInstall 确认为当前安装，空值同样拒绝。进度对象归安装私有，不再单独携带。 2026-12-24：逐项核对：辅助面板改用按类型的取值函数读取，条件、写入和先后不变。"
-    },
-    "internal/app/update_cancel_commands.go:*App.resolveUpdateCancel": {
-      "digest": "8ffead9f9f1aa5527d8c9ad121a069e6bfedff6886cdb624c8b95e64b27cb159",
-      "kind": "execution",
-      "reason": "D5取消: 无副作用校验可用性/旧UI版本/原任务token，随后固定唯一原目标；未知或缺执行合同明确拒绝。"
-    },
-    "internal/app/update_cancel_commands.go:*App.updateCancelGuard": {
-      "digest": "74134978c9eb7bb5db436d71ba7b36fb2beb66616fe91cbb36a71876dffcf706",
-      "kind": "execution",
-      "reason": "D5取消: 原更新root/plan/scope/代次或阶段变化即失效，不能取消替换后的manager、候选或任务。"
-    },
-    "internal/app/update_cancel_commands.go:*App.updateCancelToken": {
-      "digest": "ae669bcc77c46320516af1865e7bb7c7957249f808c6a71f2b68fff4d26355c6",
-      "kind": "execution",
-      "reason": "D5取消: 纯值token覆盖原执行、run、任务代次、检查/安装、完成边界和请求状态；不随每字节抖动，不泄漏cap或写存储。 进度数字改经 Progress 读取，令牌的组成不变。"
-    },
-    "internal/app/update_cancel_commands.go:*App.updateCancelValid": {
-      "digest": "c85cb7628694be68d6f9ea2da58bed743df58a89a37ad497388434461af6a679",
-      "kind": "execution",
-      "reason": "D5取消: 明确原job、root/kernel、manager scope、原check/install、工作区/候选/进度与代次；重复请求/终态/关闭/越过阶段均拒绝，不走兜底。 当前检查的身份比较改经 CurrentCheck，仍与 updateCheckValid 同时成立才可取消。 进度归当前安装私有，不能单独替换，原进度对象的身份比较由 ValidInstall 对当前安装的比较接替。下载完成后仍不可取消。"
-    },
-    "internal/app/update_cancel_commands.go:*App.updateCancellationPending": {
-      "digest": "790ae74cb952edb2582e4b480f4b08e8376b62866817202f905dcaa52d058e32",
-      "kind": "execution",
-      "reason": "D5取消: 仅投影当前执行的请求标志，默认false、终态释放后false，不触发IO或恢复动作。 安装仍优先，检查的请求标志改由 updatecontrol 查询，无当前检查时为 false。 安装与检查的请求标志合并由 CancelRequested 查询，安装仍优先。"
-    },
-    "internal/app/update_cancel_commands.go:releaseUpdateCancel": {
-      "digest": "330983b1567945caef6a51bfbb6015ac8b4b88e1483db86b5d2525e93fed0dcc",
-      "kind": "execution",
-      "reason": "D5取消: 同根终态清manager/scope/原execution/plan/progress引用，纯元数据已复制到收据；不关闭别的manager或取消其它工作。 取消目标不再持有进度对象，其余引用照旧清除。"
-    },
     "internal/selfupdate/bundle.go:CopyBundle": {
       "digest": "91a2a3e5ef1ec2f41498f19f1c328a5057b27eaf581180b0c734b205cd94d70e",
       "kind": "execution",
@@ -3561,26 +3436,6 @@
       "kind": "execution",
       "reason": "共用只读的元数据、主程序和签名检查。签名验证的深度由维护入口固定选择，工具失败和原 context 取消按现有规则分别返回。"
     },
-    "internal/app/update_recovery_commands.go:*App.resolveUpdateRecovery": {
-      "kind": "execution",
-      "digest": "f1d84c45878c41fbe370501330b8a2d2286c972206edb889e9bc11e7ed02d77f",
-      "reason": "D5定位：只捕获原Manager Scope/backend/事务/任务代次并检查可用条件和原帧token，不从当前Git或恢复草稿解析目标，不进行文件或原生执行。 关闭、可用性、窗口和旧令牌仍在此拒绝。scope 捕获、执行器目标核对及事务和代次的固定移到 PrepareReveal，顺序不变。 2026-12-24：更新恢复事实改为按登记的种类读写，内容、条件和先后不变。"
-    },
-    "internal/app/update_recovery_commands.go:*App.updateRecoveryValid": {
-      "kind": "execution",
-      "digest": "2624da87d23bb92574fdecbfd920f9fb3c5c38a7cc23825eed70701f73956c89",
-      "reason": "D5定位：原manager/backend/确切事务/Scope及任务代次和原意图身份必须仍匹配；关闭或替换即失效。 判断移到 ValidReveal，此处只提供当前应用事实和恢复槽。"
-    },
-    "internal/app/update_recovery_commands.go:*App.updateRecoveryTaskGuard": {
-      "kind": "execution",
-      "digest": "a0116aefca064c267bbbbf8382df7f76cf5c153eb5345cfca25de60d7ab8a6f3",
-      "reason": "D5定位：原事务定位lane及管理器代次成为统一内核请求围栏；只给原独立定位槽发布。 代次与已启动状态改由 Owns 核对，两条围栏的名称和取值不变。"
-    },
-    "internal/app/update_recovery_commands.go:*App.applyUpdateRecovery": {
-      "digest": "bb7684461128d7ff254be5dcaba46c47e01a4c0cce573932123aea257ccf61f1",
-      "kind": "execution",
-      "reason": "H3b2a：恢复工具启动事务显式原e与父任务，实际pid/接受事实及settle取消合同保持，不扩为恢复重放动作。 此处只核对正式命令执行，已启动与有效性由 ApplyReveal 拒绝，任务由 updateRevealHost.Start 启动。"
-    },
     "internal/selfupdate/recovery_location.go:*Manager.CaptureRecovery": {
       "kind": "execution",
       "digest": "4707ea14ed2de2866e215da73d4fa713d23a6b11d130dc5fa4e2a64fd79016d2",
@@ -3610,36 +3465,6 @@
       "digest": "c772eb47a9c9e0ede7360f28b4733dd4d706eea04defda3f5eddb063e960e918",
       "kind": "execution",
       "reason": "H3b3b1：启动队列仅调用具体快照读取，不再走open旧别名或清活动环境；原队列顺序/restoreActive与面板安装保持。启动恢复按来源定位应显示的仓库，直接安装已保存下标。 启动队列依次读取；只有仍有效的已存选库意图才可选择最后目标。队列结束清理运行期标记。"
-    },
-    "internal/app/update_health_lifetime.go:*App.finishWorkspaceStartup": {
-      "kind": "execution",
-      "digest": "ffa5dc5267a2f8c6ed778b82316c3db1cb36017f63aae1712421c7d3a133f33d",
-      "reason": "D5健康生命周期：原启动队列完成后先独立安装面板快照，再尝试系统健康确认；快照安装自身不启动确认、不执行用户命令或提交草稿。"
-    },
-    "internal/app/update_health_lifetime.go:*App.startUpdateHealth": {
-      "kind": "execution",
-      "digest": "7539dc9afeae9dd7c18b57d6cd400694bbedd01be2c473dcaf351ccb9e0f7072",
-      "reason": "工作区恢复后由生命周期任务传入正在运行的构建号，核对本地事务版本与构建后才能确认健康。 带构建号的事务只由匹配的运行构建确认，旧进程的同版本不能发布健康结果。"
-    },
-    "internal/app/update_health_lifetime.go:*App.updateHealthLifetimeCurrent": {
-      "kind": "execution",
-      "digest": "354c6cf3053e554cb531e44a89b720cb5fda285cdba814bfd844d4477f14d016",
-      "reason": "D5健康生命周期：发布须仍是原manager/Scope/完整transaction/workspace/store/代次且未关闭；旧结果不能覆盖替换场景或恢复草稿。"
-    },
-    "internal/app/update_health_lifetime.go:*App.installUpdateHealth": {
-      "kind": "execution",
-      "digest": "c3fb980cdf9deb08891c765de66441258124e800d8468d29dc7899ecb63d433d",
-      "reason": "核对相同事务、窗口、工作区和管理器后，接收已持久化的 healthy 结果，包括清除经核验的旧版误报。"
-    },
-    "internal/app/update_health_lifetime.go:*App.releaseUpdateHealth": {
-      "kind": "execution",
-      "digest": "054bd394221e18029c48e083e4a3429de7cf9e5e72185c75b68b70f6d14b8350",
-      "reason": "D5健康生命周期：按原lifetime身份清理当前指针和cancel/manager/scope/workspace/store；不释放替换计划，真正IO租约在worker中已确认结束。"
-    },
-    "internal/app/update_health_lifetime.go:*App.stopUpdateHealth": {
-      "kind": "execution",
-      "digest": "6809312436ce381c1fde1a82fa0b0ab3833670af35b27caa65504bf7622a4f40",
-      "reason": "D5健康生命周期：关闭推进代次并取消清除原计划；不等待journal IO或依赖迟到UI回调，manager文件锁由实际IO结束释放。"
     },
     "internal/selfupdate/transaction_lifetime.go:*Manager.beginTransaction": {
       "kind": "execution",
@@ -3718,103 +3543,13 @@
     },
     "internal/app/native_process_host.go:*App.initRestart": {
       "kind": "execution",
-      "digest": "f281091570dbcdc097f1180e96c037dcc9b0213834f9a92c2eacd0c9faedee8d",
-      "reason": "D5原生拥有者：启动时固定原状态目录及本进程Native，私有authority仅供正式处理器；初始化失败明确不可用，无UI/恢复执行能力或旧链兜底。"
+      "digest": "ebc6fde0bcfef01cc889bdd0e7931b4c3b6bfc2bf9f8fc5a6f1fa15a3eb7da30",
+      "reason": "D5原生拥有者：启动时固定原状态目录及本进程Native，私有authority仅供正式处理器；初始化失败明确不可用，无UI/恢复执行能力或旧链兜底。 Hands the native service and runtime to the controller, or the reason why there is none."
     },
     "internal/app/native_process_host.go:awaitRestartStartup": {
       "kind": "execution",
       "digest": "b4ce27db265316ea0d32bc72010f741b5eff709152cba88b264970ad210c3057",
       "reason": "D5原生启动：独立30秒临时父退出等待在Run第一步执行，普通启动无事；不打开Store、不恢复/重放动作。"
-    },
-    "internal/app/native_process_host.go:nativeRestartHost.OnQuit": {
-      "kind": "execution",
-      "digest": "f9f4caa379bc201d8b5943fe961900704e677a3ccbb383bafc085f36e7f7cfb8",
-      "reason": "D5原生生命周期端口：只注册可解绑的真实事件循环退出回调，不能成为UI持有的执行接口；回调消费原计划沿原根发布。"
-    },
-    "internal/app/native_process_host.go:nativeRestartHost.RequestQuit": {
-      "kind": "execution",
-      "digest": "e01941048b255db3d9dd0495878187353892b40ba6b19fe5e3b881a5d2de3e3d",
-      "reason": "D5原生生命周期端口：MyGo.Quit仅异步请求退出，不重入提交；请求事实与OnQuit实际重开分别结算，不能以此视为重启成功。"
-    },
-    "internal/app/restart_commands.go:*App.applyRestart": {
-      "digest": "07cdf76b88b3eb8c212f5bf59cecac2357ea63c8d197ddddc91ff18209153462",
-      "kind": "execution",
-      "reason": "持原命令和任务，保存工作区与设置后请求关闭。仅当前进程已交付的事务可请求 MyGo 换包重启，记录请求事实。"
-    },
-    "internal/app/restart_commands.go:*App.beginRestartShutdown": {
-      "kind": "execution",
-      "digest": "d919d54b8c8529ccc5adbff22e9113d81f7737165abc216232d29eea10c01499",
-      "reason": "D5重启关闭：原计划、真实Quit请求与同步关闭保存皆匹配才进入closing；缺合同失败，不能借普通关闭把未保存计划带到OnQuit。"
-    },
-    "internal/app/restart_commands.go:*App.finishRestartAtQuit": {
-      "kind": "execution",
-      "digest": "81e5558fea45c710ee3b9b916485cf52ac680dc49fce267b181e3dc8ad563e25",
-      "reason": "在正常关闭并释放工作区后结算。框架已接管换包重启时保留请求事实，普通重启仅凭启动器返回的 PID 发布进程已创建。"
-    },
-    "internal/app/restart_commands.go:*App.prepareApplicationClose": {
-      "digest": "27e30f56115a1feaad8dbfdb6c73c1621579520b199f576502fd43f55421230e",
-      "kind": "execution",
-      "reason": "Todo/comment phase A: Reject orderly close/restart if collaboration draft failed to persist; preserve pending contents."
-    },
-    "internal/app/restart_commands.go:*App.publishRestartFact": {
-      "kind": "execution",
-      "digest": "478f66ee1d5a9812b5cc76c4fee2c7f6c4bc52ae1468312dfa6521e1e8ad4c0e",
-      "reason": "D5实际事实：IO在提交前完成，必需任务按原代次/现场围栏发布实际保存、请求、释放、进程创建标量事实；apply仅赋值，不在commit内执行IO。 2026-11-12：逐项核对：此发布/协调入口只把a.UIState().Token换成等价a.uiStateToken()；原目标、guard、实际效果、失败和任务归属均保持。 2026-12-24：重启事实改为按登记的种类读写，内容、条件和先后不变。"
-    },
-    "internal/app/restart_commands.go:*App.recordRestartWorkspaceRelease": {
-      "kind": "execution",
-      "digest": "d9a92627e847365e696fd4d695c4df3a7342135e1bc7c16ec9c54c82842d9099",
-      "reason": "D5重启关闭：仅原已确认关闭计划在原session Store.Close返回后发布workspace释放事实，不能把退出请求视为状态锁已释放。"
-    },
-    "internal/app/restart_commands.go:*App.releaseRestart": {
-      "digest": "fdbb481cb3b5f248d5cac28325aec27958b638d66aabb070ba080ac0c64bbca8",
-      "kind": "execution",
-      "reason": "G2c2：仅释放原formal kernel task/lease/runtime引用，无第二operationTask终态。"
-    },
-    "internal/app/restart_commands.go:*App.resolveRestart": {
-      "kind": "execution",
-      "digest": "6d633c1d4327fa56b29aa6eb4feb3fee5b4dd4eacdb828fc4f75250e332ea744",
-      "reason": "解析原状态目录、执行器和事务。当前进程已交付的更新及已安装事务绑定目标版本和事务 ID。 2026-12-24：重启事实改为按登记的种类读写，内容、条件和先后不变。"
-    },
-    "internal/app/restart_commands.go:*App.restartDisabled": {
-      "kind": "execution",
-      "digest": "218a590b80fd0e449b6bd522b0c709dc9320a3bddd3220f46501aa9a87d4af85",
-      "reason": "检查会话锁、当前任务与健康确认。重新打开旧版且缺少原进程换包助手时，提示使用恢复工具。"
-    },
-    "internal/app/restart_commands.go:*App.restartIntentCurrent": {
-      "kind": "execution",
-      "digest": "7d2ccda73267b8232ef7e881e05af06476f9209142d5d439af2f21485d6a7ee8",
-      "reason": "D5完整围栏：原authority/现场/store/状态目录/进程计划/任务代次/根及更新manager/完整事务不变；manager只有在本次关闭时允许唯一正常关闭代次，不能把替换manager或新版本当原目标。"
-    },
-    "internal/app/restart_commands.go:*App.restartPending": {
-      "kind": "execution",
-      "digest": "0b0f4de6c231438fe56416ef3e189f5bf5eadcf668e4f1d0e84d4e582f84b30b",
-      "reason": "D5只读运行查询：只返回原重启请求是否存在，不返回可写对象或执行能力，不保存。"
-    },
-    "internal/app/restart_commands.go:*App.restartProjectionToken": {
-      "kind": "execution",
-      "digest": "950e9749e4f7c09819192fcffaf8ce6a9794c1cac7dee36ca720a4fc1bb0c2ab",
-      "reason": "D5只读版本：纳入原更新manager身份及事务版本，再结合原现场/authority/重启代次/忙碌条件，使旧版本控件失效；token仅运行不保存、不执行。"
-    },
-    "internal/app/restart_commands.go:*App.restartSurvivesShutdown": {
-      "kind": "execution",
-      "digest": "336469d6e46ef2cd15aa06f6f33dc3697366c712e2b9c17e2749d35806590727",
-      "reason": "D5窄关闭例外：仅原重启根已真实保存、请求退出且处于本次closing/closed的必需任务可跨关闭继续；其它根及操作仍取消，不能泛保活旧执行。"
-    },
-    "internal/app/restart_commands.go:*App.restartTaskGuard": {
-      "kind": "execution",
-      "digest": "9de240640e3149893b491c5a895ec4dde761733d92900788c4711bcdc7db3746",
-      "reason": "D5原任务围栏：原进程run和重启代次构成任务lane，失效计划返回无效guard；不借Git/当前页面目标。"
-    },
-    "internal/app/restart_commands.go:*App.restartUIState": {
-      "kind": "execution",
-      "digest": "1b4c714a8aaf1b673d3c212f2679d64c50ce6847d58c3f6683f0e2719e1a268a",
-      "reason": "D5只读投影：仅token/pending/requestId/phase/unavailable标量副本，默认空/false不保存；UI看不到authority/Plan/store/回调，不会因查询重启。"
-    },
-    "internal/app/restart_commands.go:*App.settleRestart": {
-      "digest": "319d726ddf9a56ddc3e7b4bfa904739675df1e9511a3ee7bceaee875738b1e3a",
-      "kind": "execution",
-      "reason": "G2c2：实际父子重启结果关闭唯一formal task，不再计数或独立finish记录；原workspace-release/健康合同保持。"
     },
     "internal/app/detail_state.go:rememberDetail": {
       "digest": "9c3d1517e258422a91a48161ea426d87785e9f3d3c48664dfcfda1077eb4dfbd",
@@ -4388,8 +4123,8 @@
     },
     "internal/app/ui_commands.go:buildCommandDefinitions": {
       "kind": "execution",
-      "digest": "a51a1928fa6367548f3e6c2075860ad90421a8414088b3e8c8ae5245289a9cdc",
-      "reason": "history.find 声明 set、clear、step，history.search 声明 set。沿用原页面准入、阅读或过滤发布和撤销合同。 注册 files.sort 及排序枚举、目录优先与原有页面和投影约束。 history.search 与 history.find 增加可选 scope=effective、join=and/or，定位补充 append、replace，命令 ID、所有权、撤销和结果合同不变。 2026-12-23：四条 files.* 的定义移到各自函数，目录顺序、参数和合同不变。 about.link 的定义改由 about 包提供，位置不变；app.about 的状态合同引用同一标识；其余只改名。 tag.open keeps its place in the list and takes its definition from the tag package. The published definition is the same."
+      "digest": "95174c6ee77eae6c2a6be84606f36a765e396eafbbb7cb7272ba10d1e88d789d",
+      "reason": "history.find 声明 set、clear、step，history.search 声明 set。沿用原页面准入、阅读或过滤发布和撤销合同。 注册 files.sort 及排序枚举、目录优先与原有页面和投影约束。 history.search 与 history.find 增加可选 scope=effective、join=and/or，定位补充 append、replace，命令 ID、所有权、撤销和结果合同不变。 2026-12-23：四条 files.* 的定义移到各自函数，目录顺序、参数和合同不变。 about.link 的定义改由 about 包提供，位置不变；app.about 的状态合同引用同一标识；其余只改名。 tag.open keeps its place in the list and takes its definition from the tag package. The published definition is the same. The commands of updates and restarting take their definitions from their features. The published descriptions are the same."
     },
     "internal/feature/command.go:Admission.Foreground": {
       "digest": "6a8a6cfdd407fd03d9d51ffd0ae407c0f3ca60b031e3d6d2984059fba2efa91a",
@@ -5361,11 +5096,6 @@
       "kind": "execution",
       "reason": "H5：返回全标量可见/动画/更新行值，不泄漏容器/业务写对象。"
     },
-    "internal/app/activity.go:*App.activityHasUpdate": {
-      "digest": "9bd45fa34d68bc45b87aebedcda4744d5fe8617607e0068dedb646228c2cb7f8",
-      "kind": "execution",
-      "reason": "活动面板只读取本进程交给 MyGo 的事务或现有安装结果，提示对应候选版本。 更新标记只观察当前候选、事务和已保存版本摘要。恢复摘要没有执行能力。 比较事务或候选携带的构建号，同版本的新构建也点亮入口，仍由面板命令打开。 候选摘要改从 updatecontrol 按值读取，判断条件不变。"
-    },
     "internal/app/activity.go:*App.activityJobs": {
       "digest": "cc2bae924f4873e2e96148608af572a9a311e6355d5ce716a215d433cf3f4cc0",
       "kind": "execution",
@@ -5418,13 +5148,13 @@
     },
     "internal/app/activity_host.go:*App.activityProjection": {
       "kind": "execution",
-      "digest": "357f5afe9cb885596deaec2bea4aa0b863bf5703c171e1c3090fa96f62ece22e",
-      "reason": "传入纯文本动作名，继续、暂停及重试命令保留在宿主原请求表。 诊断入口图标改名为 diagnostics，投影的数据与命令绑定不变。"
+      "digest": "5aca3183f80d31d89b8bb188a246ab6f78c9d4012e83fce719d13cc1188d816a",
+      "reason": "传入纯文本动作名，继续、暂停及重试命令保留在宿主原请求表。 诊断入口图标改名为 diagnostics，投影的数据与命令绑定不变。 Updates now answer through the engine of their feature; the same values are read and nothing is changed."
     },
     "internal/app/activity_host.go:*App.activityUpdateProjection": {
-      "digest": "ca6fb86f8843848bda2767727db2068c46c6cf9c3b340384e64b74018a401537",
+      "digest": "bc149c835e7d276015791680bc293041fca138384d9eee2cecad1b1b18c88eed",
       "kind": "execution",
-      "reason": "从统一的只读更新状态显示可用版本、下载进度和待重启标记，入口固定为 app.updates，各实际操作留在更新面板。"
+      "reason": "从统一的只读更新状态显示可用版本、下载进度和待重启标记，入口固定为 app.updates，各实际操作留在更新面板。 Updates now answer through the engine of their feature; the same values are read and nothing is changed."
     },
     "internal/app/activity_host.go:*App.consumeActivityActions": {
       "digest": "6295c48400c0c78afaeadc123604d2d37e675a0115535b19c37042ce71636a58",
@@ -5443,8 +5173,8 @@
     },
     "internal/app/settings_projection.go:*App.settingsProjection": {
       "kind": "execution",
-      "digest": "8b64c4fafa16113f960702c8e8c725a7f8b2f6ea4b06d22ae2e8a9540c3f5db7",
-      "reason": "投影连接开关、状态和本地化的本机及 SSH 提示，移除独立正文开关及安装结果。 记录字段展示草稿，状态和计数仅从生效服务读取，不读取记录明细。 仅本机当前预览展示不可信摘要和主动反馈；计数不改变设置表单令牌。 更新本地化提示，区分调用摘要窗口与不限条数的主动反馈，沿用原设置投影。 头像字段由 avatarSettings 投影，说明网络来源会收到的内容。文件夹字段仅在本地图片时显示，编辑仍走 settings.edit。 头像文件夹无效时与其他无效字段一样停用保存。 The avatar rows come from avatars.Settings.Fields in the same place and order. The host adds the text lifetime, which it owns."
+      "digest": "cef76a56c80187345b7e55d43062aea80908bbdd14d348bd660c1e9b7f94b1a9",
+      "reason": "投影连接开关、状态和本地化的本机及 SSH 提示，移除独立正文开关及安装结果。 记录字段展示草稿，状态和计数仅从生效服务读取，不读取记录明细。 仅本机当前预览展示不可信摘要和主动反馈；计数不改变设置表单令牌。 更新本地化提示，区分调用摘要窗口与不限条数的主动反馈，沿用原设置投影。 头像字段由 avatarSettings 投影，说明网络来源会收到的内容。文件夹字段仅在本地图片时显示，编辑仍走 settings.edit。 头像文件夹无效时与其他无效字段一样停用保存。 The avatar rows come from avatars.Settings.Fields in the same place and order. The host adds the text lifetime, which it owns. Updates now answer through the engine of their feature; the same values are read and nothing is changed."
     },
     "internal/app/settings_projection.go:updateCheckDescription": {
       "kind": "execution",
@@ -6227,24 +5957,14 @@
       "reason": "H10：已移除原生目标清组件焦点string，组件不存ui.Element跨帧对象。"
     },
     "internal/app/updates_host.go:*App.consumeUpdatesActions": {
-      "digest": "752512226e42d1b6b289206dacd5a7bf0589a343a6cf36c38f22e56ec89eb7f5",
+      "digest": "254e79a78716903f07cdcd514341814028db7428002a2bc9d2fc6b302651c72a",
       "kind": "execution",
-      "reason": "原会话/原命令确认后显示实际动作失败，反馈局限原更新会话。迟到或未知事件继续拒绝。"
+      "reason": "原会话/原命令确认后显示实际动作失败，反馈局限原更新会话。迟到或未知事件继续拒绝。 The panel of the frame checks run, window, state and key and returns the command. This function checks the source, runs the command and keeps a refusal for the window that caused it."
     },
     "internal/app/updates_host.go:*App.updatesView": {
-      "digest": "846bdcd5f7cef591147c9c1cfe413c8fc2036c86c953d52f7ab274cffb919e98",
+      "digest": "8629ba0e9a0ff413db964c45adae259b435204d22ef4eda47d4ccae853d66a04",
       "kind": "execution",
-      "reason": "更新宿主投影和接收原面板有限事件，更新动作反馈留在原面板。"
-    },
-    "internal/app/updates_projection.go:*App.updatesProjection": {
-      "digest": "c5cc4f569225ab6a4fb9abad66457def77a9b8426604f86c2fd54276b474f681",
-      "kind": "execution",
-      "reason": "只读当前会话候选和最近检查结果，静默失败显示重试提示。检查、安装、重启和恢复入口继续使用原会话冻结的命令请求。 候选摘要只读取一次并按值使用。说明版本取候选版本号，与当前候选的版本相同。 The build label comes from buildinfo.Label with the same texts."
-    },
-    "internal/app/updates_projection.go:*App.updatesScene": {
-      "digest": "438562359ea4d7f57f1feaf13a00c414a30f29a6d49fd491835d32279b3a270b",
-      "kind": "execution",
-      "reason": "H11：纯应用运行+面板session技术身份，不捕获backend；业务按钮另以既有强执行token守原目标，关闭无需更新事务权限。"
+      "reason": "更新宿主投影和接收原面板有限事件，更新动作反馈留在原面板。 Draws the panel that the engine describes and passes its events on."
     },
     "internal/updatesui/view.go:*Runtime.Render": {
       "digest": "0c25f42876990e0adb0e81bb0baf042004aafd39e163895a8341300ddbf05272",
@@ -10908,8 +10628,8 @@
     },
     "internal/app/command_availability.go:buildCommandAvailabilityProfiles": {
       "kind": "execution",
-      "digest": "e5718538e1bbc7aa45229e7e3b7b3226f54cca0d9f957d6a704f9c761619aafa",
-      "reason": "以只读关闭范围计算判断指定标签是否有可关闭的目标，保护主历史并保持原命令准入。 SSH 帮助仅在当前 SSH 面板打开时可用，由同一规则供查询和执行检查。 浏览命令查询与执行共用面板打开条件。 登记模式复用仓库管理面板的草稿可用性观察。普通历史的筛选输入命令沿用页面编辑准入。 2026-12-23：历史筛选的不可用条件改用统一的等待恢复查询，提示文字不变。 2026-12-23：历史筛选的不可用条件合并为一个只读查询，提示不变。 关于面板的规则移到 about 包；功能提供的可用条件按命令接在原来的公共规则（关闭中、归属、窗口）之间，顺序不变，重名直接报错。 功能的规则改为按规则标识登记一次，仍放在关闭中、归属之后和窗口之前；多条命令共用一条规则时不再可能缺条件，与已有规则重名直接报错。about-link 的结果逐项对照相同。 页面类型改用同名同值的具名常量，取值和比较不变。"
+      "digest": "aaec99de7814099bb24d0f6f1463e332a3f29410e139ba7c64e94720a2a3c986",
+      "reason": "以只读关闭范围计算判断指定标签是否有可关闭的目标，保护主历史并保持原命令准入。 SSH 帮助仅在当前 SSH 面板打开时可用，由同一规则供查询和执行检查。 浏览命令查询与执行共用面板打开条件。 登记模式复用仓库管理面板的草稿可用性观察。普通历史的筛选输入命令沿用页面编辑准入。 2026-12-23：历史筛选的不可用条件改用统一的等待恢复查询，提示文字不变。 2026-12-23：历史筛选的不可用条件合并为一个只读查询，提示不变。 关于面板的规则移到 about 包；功能提供的可用条件按命令接在原来的公共规则（关闭中、归属、窗口）之间，顺序不变，重名直接报错。 功能的规则改为按规则标识登记一次，仍放在关闭中、归属之后和窗口之前；多条命令共用一条规则时不再可能缺条件，与已有规则重名直接报错。about-link 的结果逐项对照相同。 页面类型改用同名同值的具名常量，取值和比较不变。 The rules of the updates and of restarting are declared by their features, with the same checks before and after them."
     },
     "internal/app/command_contracts.go:UICommandContract.clone": {
       "digest": "5d978ca56d95461a53b0860c19ab7e680e68c4ab7c3885d11a40a9a6bc8f39f5",
@@ -10977,9 +10697,9 @@
       "reason": "G2b2b：仅对已注册精确ID绑定原无ID参数typed resolver；共享最终正式绑定，不转旧分派或通用apply。"
     },
     "internal/app/command_routes.go:buildFormalCommandRoutes": {
-      "digest": "214a92ff37de3b0ba103de8ebe8b9b7b1a48eb4661b00c834e9172f240f6b8d2",
+      "digest": "a4116d7877fe360b1d446f4b2837041f5427044e6878d137dfd00e17030d396a",
       "kind": "execution",
-      "reason": "history.latest 与定位共用 location 处理器和选择结果。 files.sort 绑定现有文件视图解析、目标和提交路径，结果为 reading。 2026-12-23：四条 files.* 各自登记处理器和请求类型，共用执行构造、发布和 reading 结果。 2026-12-24：内核独立成包，自动化查询返回的错误写明字段名，内容不变，仍只读自动化上下文。 辅助路线不再需要判断关于链接；其余只改名。about.link 的面板控制属性由功能定义给出，值不变。 The tag route is gone because the feature's registration makes the same one: tag.open, repository result, resolved target, the action open-tag and the owner."
+      "reason": "history.latest 与定位共用 location 处理器和选择结果。 files.sort 绑定现有文件视图解析、目标和提交路径，结果为 reading。 2026-12-23：四条 files.* 各自登记处理器和请求类型，共用执行构造、发布和 reading 结果。 2026-12-24：内核独立成包，自动化查询返回的错误写明字段名，内容不变，仍只读自动化上下文。 辅助路线不再需要判断关于链接；其余只改名。about.link 的面板控制属性由功能定义给出，值不变。 The tag route is gone because the feature's registration makes the same one: tag.open, repository result, resolved target, the action open-tag and the owner. updates.cancel and app.restart left this table for their features. The restart keeps its control over the application through its definition."
     },
     "internal/app/command_routes.go:candidateCommandRoute": {
       "digest": "c539adcc4867a208f3ebc26d09e84f483a9b3dba6517c2af84aab878d01d82f6",
@@ -10997,9 +10717,9 @@
       "reason": "G2b2b：从同一已准备意图取得owner/动作/受限应用控制，保原sideKey/message/identity语义；不查询新目标或重建执行。"
     },
     "internal/app/command_routes.go:prepareCancelCommand": {
-      "digest": "450a0eaea8b91786f64dbc8ac9a89efa6c35246cc0841b24302fe29310a1cd21",
+      "digest": "86e02b7add3cee3d1304d3d000aab13d04a163b21f80fb32ec2051d3b8649c9b",
       "kind": "execution",
-      "reason": "G2b2b：四种取消入口显式解析原目标/代次，统一原正式取消constructor/apply；未知ID失败，无通用取消兜底。"
+      "reason": "G2b2b：四种取消入口显式解析原目标/代次，统一原正式取消constructor/apply；未知ID失败，无通用取消兜底。 updates.cancel and app.restart left this table for their features. The restart keeps its control over the application through its definition."
     },
     "internal/app/command_routes.go:prepareClipboardCommand": {
       "digest": "4996fb29a9c2a0a2f54e33f11e926bd4c6fd64ab9b93d6d7a660864e0bc3ee66",
@@ -11062,9 +10782,9 @@
       "reason": "G2b2b：内置和用户表单只返回脱离UICommandSpec/参数与合同值，移除缺handler的伪commandDefinition；可执行route留内核。"
     },
     "internal/app/ui_command_panel.go:*App.commandFormDisabled": {
-      "digest": "8044ccf36819486affef957711bd0caf1ac7c0fa07be58dab17c736bf6b017b3",
+      "digest": "aba92b65db6fd3d0edc0aa9db13f6354853d11e9af1cb1c9ea65ed38b28c913c",
       "kind": "execution",
-      "reason": "表单以原仓库、页面实例和已解析参数求可用原因。失效实例拒绝执行，不改变前台。 功能命令的表单按填写的页面或仓库询问规则，并带上已填参数；其他命令走原来的分支。只读，不改状态。"
+      "reason": "表单以原仓库、页面实例和已解析参数求可用原因。失效实例拒绝执行，不改变前台。 功能命令的表单按填写的页面或仓库询问规则，并带上已填参数；其他命令走原来的分支。只读，不改状态。 Asks the controller whether a restart is going on."
     },
     "internal/app/ui_command_panel.go:commandValuesFor": {
       "digest": "1abc7c5e1b189527ee04087af618be34e6ba994dbd184af2bb9d6c2b3461b29c",
@@ -12951,16 +12671,6 @@
       "reason": "接收当前区域的纵向滚轮，在公开的滚动范围内调整本地位置并消费事件；其他输入沿原路径处理。",
       "digest": "2f4b93a772f0c59350451d5cdcfea0cd9832c63e243ba62da1817bc67a5701b8"
     },
-    "internal/app/native_process_host.go:nativeRestartHost.RequestUpdateRelaunch": {
-      "kind": "execution",
-      "digest": "a55cfbab301a82fbd750744b6a56f8def3ef0988ab354a4f86dfc78ec2db2ffa",
-      "reason": "正式重启命令的原生端口调用 MyGo.Relaunch，传递当前进程的恢复令牌和状态目录，由框架在退出换包后打开应用。"
-    },
-    "internal/app/updates.go:*updateState.swapArmed": {
-      "kind": "execution",
-      "digest": "ac1344546ad41e53d24e69c9705702d0e555591662a8e7336a83f5f30f51631c",
-      "reason": "只读比较当前日志与内存中已交付的事务 ID，重启不根据持久化阶段重建原生助手。"
-    },
     "internal/appexec/parent.go:ReceiveUpdateRelaunch": {
       "kind": "execution",
       "digest": "5488faaba364588301077594dc55481a60006a651fe4db8654c469a58ef17612",
@@ -13388,8 +13098,8 @@
     },
     "internal/app/activity.go:*App.activityUIStateFor": {
       "kind": "execution",
-      "digest": "523e87e790f124daaaba0ba2963c61bd6582d2baae2e5be9a1787f431c5169cd",
-      "reason": "仅由本次观测的任务表、最近记录和控件尺寸派生状态。安装更新沿专用路径处理，不发放通用取消权限。"
+      "digest": "77264caff01b906be9757ce3e30692fb91b89b5de8b140deed8c0dad6148b65f",
+      "reason": "仅由本次观测的任务表、最近记录和控件尺寸派生状态。安装更新沿专用路径处理，不发放通用取消权限。 Updates now answer through the engine of their feature; the same values are read and nothing is changed."
     },
     "internal/app/command_registry.go:commandObservationCount": {
       "kind": "execution",
@@ -13613,8 +13323,8 @@
     },
     "internal/app/ui_state.go:*App.observeState": {
       "kind": "execution",
-      "digest": "9eeae6e2e3928189f5637e1baa8172282936c6598ac02446e6c3afb62e33080d",
-      "reason": "页面历史搜索观察值只包含条件副本、读取状态和计数，不启动搜索或补全。 公开已生效的头像来源与形状，不包含文件夹、邮箱或图片。 2026-12-23：待恢复标志与归因摘要从查询方法取得，公开字段不变。 2026-12-23：待生效模式改从详情等待目标读取，公开字段不变。 2026-12-23：页面是否已有内容的判断改从 State.Lines 取归因行，公开字段不变。 2026-12-24：侧栏观察字段改从状态值读取，公开字段不变。 2026-12-24：状态标记写明字段名，运行标识、序号和指纹的计算不变。 2026-12-24：逐项核对：读取、历史定位改用按类型的取值函数读取，条件、写入和先后不变。 关于面板是否打开改从 about.State 读取，只读。 正在打开提交的 Blame 执行改由 opensFromBlame 判断，条件相同，公开字段不变。 页面状态仍输出相同的类型文字。 The history state of a tag page asks the content whether it is of the page's target. The published value is the same. About and freshness have types of their packages with the same JSON keys and values. The avatar settings are read through Known as before."
+      "digest": "d383465a5f7d763107d1325649f53c29a5f79e17bae66656e47654b9e8733b75",
+      "reason": "页面历史搜索观察值只包含条件副本、读取状态和计数，不启动搜索或补全。 公开已生效的头像来源与形状，不包含文件夹、邮箱或图片。 2026-12-23：待恢复标志与归因摘要从查询方法取得，公开字段不变。 2026-12-23：待生效模式改从详情等待目标读取，公开字段不变。 2026-12-23：页面是否已有内容的判断改从 State.Lines 取归因行，公开字段不变。 2026-12-24：侧栏观察字段改从状态值读取，公开字段不变。 2026-12-24：状态标记写明字段名，运行标识、序号和指纹的计算不变。 2026-12-24：逐项核对：读取、历史定位改用按类型的取值函数读取，条件、写入和先后不变。 关于面板是否打开改从 about.State 读取，只读。 正在打开提交的 Blame 执行改由 opensFromBlame 判断，条件相同，公开字段不变。 页面状态仍输出相同的类型文字。 The history state of a tag page asks the content whether it is of the page's target. The published value is the same. About and freshness have types of their packages with the same JSON keys and values. The avatar settings are read through Known as before. The answers about updates and restarting come from their features with the same fields. The task slot is the same one."
     },
     "internal/app/history_selection.go:historyProjection": {
       "kind": "execution",
@@ -14261,51 +13971,6 @@
       "digest": "fb0164be13e8c6196b7fac9b83289c28ecdf935c74f48f641ab59e1ad5b41138",
       "reason": "只读检查原失败请求、任务、恢复和页面匹配，不复制条件或发起重试。 2026-12-23：搜索存档未重建时仍拒绝重试，改从首层槽位读取。 页面类型改用同名同值的具名常量，取值和比较不变。"
     },
-    "internal/app/update_commands.go:*updateBackend.UpdateChecker": {
-      "digest": "8652a1830d3ab81b4c294793e0699253449a5a5331e00b3e78478c494c737e97",
-      "kind": "execution",
-      "reason": "只向检查控制器交出检查能力，不含恢复定位能力。"
-    },
-    "internal/app/update_commands.go:updateHost.Closing": {
-      "digest": "029cf1d52a0f260a0d48ebd4e3891eb86af8d18f220cd545c03220e11a6888a2",
-      "kind": "execution",
-      "reason": "只读返回应用是否正在关闭。"
-    },
-    "internal/app/update_commands.go:updateHost.ProjectionToken": {
-      "digest": "5092d5e5a55962b2cc9361a781bc30e84be94ee4ea55abdee63203a74c3c196e",
-      "kind": "execution",
-      "reason": "只读返回当前更新状态令牌，供启动前比较。"
-    },
-    "internal/app/update_commands.go:updateHost.Manager": {
-      "digest": "f0874fd9f68288b6bbc46b8723b4efc7e0d1d424fe5f595d4646315b53646ca1",
-      "kind": "execution",
-      "reason": "返回当前 manager，供检查和恢复定位核对身份、捕获 scope。updatecontrol 的门禁禁止安装和恢复执行，只有恢复定位可以读取保留的工具位置。"
-    },
-    "internal/app/update_commands.go:updateHost.Job": {
-      "digest": "8af8e5a7bbbedef26aa825b32457268a4c7d3deb99f0156eb8f64fd1ac0aa20c",
-      "kind": "execution",
-      "reason": "只读返回所绑定任务槽的代次和忙碌状态，检查用更新槽，恢复定位用独立的恢复槽。"
-    },
-    "internal/app/update_commands.go:updateHost.Backend": {
-      "digest": "aa4a370d66f3e5a5593bf35779e86db970f499054dd6cc4fad76a44fe8a6595e",
-      "kind": "execution",
-      "reason": "返回当前 backend 作为身份。空指针转换为空接口，避免被当作有效执行器。检查和恢复定位各自只能取用自己的能力。"
-    },
-    "internal/app/update_commands.go:updateCheckHost.Start": {
-      "digest": "1d83f46db9a83db3500fa68828b1b35eb6f2857cdd892ca63b00ad5a5022f126",
-      "kind": "execution",
-      "reason": "在原 updates job 上以只读任务启动检查。先清除安装标志，并把本次执行的返回数据设为空结果。没有发布函数时只交回错误。 发布对象绑定原执行、原槽和本次检查的守卫。 2026-12-24：更新检查事实改为按登记的种类读写，内容、条件和先后不变。"
-    },
-    "internal/app/update_commands.go:updateCheckHost.Recorded": {
-      "digest": "4c750967544279471621af19e3d60c5a48e88430be5892836189b6fa710867d4",
-      "kind": "execution",
-      "reason": "检查提交成功时记录结果。自动检查关闭后不再提醒，手动检查不受影响。沿用原实现，在提交内同步写检查记录。"
-    },
-    "internal/app/update_commands.go:updateCheckHost.Failed": {
-      "digest": "c9722be52154d85b8119df1e35c0ab18cd9377236b9abb9ef597141242d4fb4f",
-      "kind": "execution",
-      "reason": "自动检查失败时不显示任务错误，两种来源都记录失败时间。 错误清除作用于所绑定的更新槽，与原槽相同。"
-    },
     "internal/updatecontrol/check.go:*Check.Scope": {
       "digest": "e79917bcf00d76d77847aaa4c2add151c4cf90dda66851f409e508c2eac7fe3f",
       "kind": "execution",
@@ -14361,11 +14026,6 @@
       "kind": "execution",
       "reason": "先核对原任务和原目标。失败时只撤销本地候选，保留远程候选，提交被拒绝即停止。成功时在一次提交内替换候选、记录并返回结果。 改用带类型参数的 Run，判断与提交次序不变。"
     },
-    "internal/updatecontrol/check.go:*Controller.CurrentCheck": {
-      "digest": "45a091853e2100f448d7cb3627ff4ea37f1a93dad2f5d79782d6315816e0f479",
-      "kind": "execution",
-      "reason": "只比较传入检查是否为已启动的当前检查，不返回检查本身。"
-    },
     "internal/updatecontrol/check.go:*Controller.RequestCheckCancel": {
       "digest": "afc3dede937e40da71fc1c2c34dae59b08a6663d81083bd81d4354c60ca47556",
       "kind": "execution",
@@ -14375,41 +14035,6 @@
       "digest": "df022186b45ad96fe544d137716d20b46ecc8b6bf70d83eb54a65779d8484beb",
       "kind": "execution",
       "reason": "终态清除执行引用。旧检查的清理不影响新的当前检查。 引用清理由共用的 release 完成。 backend 由检查自己清除。"
-    },
-    "internal/app/update_commands.go:*updateBackend.RecoveryRevealer": {
-      "digest": "5784bc4364085047683bf28c49e4967d4648459ec0e0ba2dbe4d719227e535b3",
-      "kind": "execution",
-      "reason": "只向恢复定位控制器交出定位能力，不含检查能力。"
-    },
-    "internal/app/update_commands.go:updateHost.Transaction": {
-      "digest": "5e4220ef2b5e326365bad18179e2a5f68851edee5e6c5e61a851397d3e19bbd8",
-      "kind": "execution",
-      "reason": "按值返回当前更新事务，供恢复定位核对。"
-    },
-    "internal/app/update_commands.go:updateRun[F, R].Live": {
-      "digest": "8cbd73f4341f0d1463444e1cc521e9888a43033927e4ad7368c72edeb9d7e708",
-      "kind": "execution",
-      "reason": "要求原命令上下文有效，且当前任务属于原执行和所绑定的任务槽。"
-    },
-    "internal/app/update_commands.go:updateRun[F, R].Commit": {
-      "digest": "db46cbd08ee37257fcd685bd467a25b4beea51aaa2dc88120a24fd8616493d9c",
-      "kind": "execution",
-      "reason": "由应用用原请求的守卫构造提交，经原任务内核发布。提交被拒绝时报告内容错误并返回，控制器不再继续。"
-    },
-    "internal/app/update_commands.go:updateRun[F, R].Report": {
-      "digest": "2a26ce9d359445b55c64174f9059734f6640ed8569192da49881e19d90d46a2b",
-      "kind": "execution",
-      "reason": "只写原执行的返回数据。"
-    },
-    "internal/app/update_commands.go:updateRun[F, R].Fail": {
-      "digest": "62f9f7d22e4da9038a0406e7e018dad8adf252b94622f94621904209b4cf94da",
-      "kind": "execution",
-      "reason": "把控制器给出的失败写入原执行。"
-    },
-    "internal/app/update_recovery_commands.go:updateRevealHost.Start": {
-      "digest": "d4258f0392c187030e9a3c7444cee33fc55d96394d6d95f3e581a06ae2b6ced2",
-      "kind": "execution",
-      "reason": "以原执行和父任务在恢复槽启动，采用结算型取消策略，已启动的定位请求在取消后仍如实结算。没有发布函数时只交回错误。 2026-12-24：更新恢复事实改为按登记的种类读写，内容、条件和先后不变。"
     },
     "internal/updatecontrol/reveal.go:*Reveal.Scope": {
       "digest": "e39776ae4df39ce7d12f161a15aa8ab70b6b53132eb36f5cda6d17017d03b7ad",
@@ -14476,51 +14101,6 @@
       "kind": "execution",
       "reason": "清空 manager 和 scope，此后核对必定失败。backend 由使用它的任务自行清除。"
     },
-    "internal/app/update_commands.go:updateHost.Workspace": {
-      "digest": "8547e567578eca322d96d7e999bc40fea9c94676e35dd546f8d878dcf41ac2a6",
-      "kind": "execution",
-      "reason": "返回工作区运行时与存储组成的可比较身份。不存在、已阻止或没有存储时报告不可用。不向控制器提供工作区内容。"
-    },
-    "internal/app/update_install_commands.go:updateInstallAdmission.Live": {
-      "digest": "8c288e70af153f10dce09e44e64848de8ba4a27d0b7bd2e634c97dc11d30cb94",
-      "kind": "execution",
-      "reason": "要求原命令上下文有效，此时任务尚未创建。"
-    },
-    "internal/app/update_install_commands.go:updateInstallAdmission.Commit": {
-      "digest": "f7b1dfe715fdecebe8db067a4e543a7345db90ac5fc35fb8fbbd33c973a4e58c",
-      "kind": "execution",
-      "reason": "任务创建前的提交。存在活动任务或原目标已变化时拒绝，否则直接提交到原执行，状态令牌在发布后取得。 2026-12-24：更新安装事实改为按登记的种类读写，内容、条件和先后不变。"
-    },
-    "internal/app/update_install_commands.go:updateInstallAdmission.Report": {
-      "digest": "919d4db6c263df49e1b4f39b7a8b41a9c5c22cb28a052364ab2dde8e8bb4cc94",
-      "kind": "execution",
-      "reason": "只写原执行的返回数据，在提交内调用。"
-    },
-    "internal/app/update_install_commands.go:updateInstallAdmission.Fail": {
-      "digest": "9c79db346fc672a57d764774ff01c8bc8bdabc5212586aef62741a4bb4fd2361",
-      "kind": "execution",
-      "reason": "保存现场失败时把错误写入更新槽和原执行，此时没有任务可以结算。"
-    },
-    "internal/app/update_install_commands.go:updateInstallHost.Checkpoint": {
-      "digest": "35a9869a02eae76ddbc09c632a89221954fc77f853eee10adddee2eb4e3ac228",
-      "kind": "execution",
-      "reason": "同步保存工作区，沿用原检查点实现。"
-    },
-    "internal/app/update_install_commands.go:updateInstallHost.Snapshot": {
-      "digest": "c661997f67318d3e54fbc3c0e710534e8cf7c024ffd8427da16a5390b35bf5c4",
-      "kind": "execution",
-      "reason": "收集更新前的状态文件并计算快照标识，失败时不返回部分文件。"
-    },
-    "internal/app/update_install_commands.go:updateInstallHost.Start": {
-      "digest": "5ca9da9a0dc639ee4ec7e5791b204c4884dcca29c3c5e4f07745293f2b8d1f0f",
-      "kind": "execution",
-      "reason": "设置安装标志，以原执行和父任务在更新槽启动，采用结算型取消策略，已发生的替换在取消后仍如实结算。 2026-12-24：更新安装事实改为按登记的种类读写，内容、条件和先后不变。"
-    },
-    "internal/app/update_install_commands.go:updateInstallHost.Settled": {
-      "digest": "22c1696ebc9b02653e91a68e0a7c1523d2e2ca103158fc21718d97fd50df0d56",
-      "kind": "execution",
-      "reason": "在安装的终态发布中写当前事务、安装标志、已交付的事务和任务结果。安全取消、失败和完成互斥，其他情况保留任务原结果。"
-    },
     "internal/updatecontrol/check.go:*Controller.CancelRequested": {
       "digest": "aded101374a4150fd29006d7626e0e1a75299c4f7c9613eaf00c19a2261be8f9",
       "kind": "execution",
@@ -14580,11 +14160,6 @@
       "digest": "3fed54f9abc73ddb586865ad693e32b1cfbd95684caffb87f17c90cf3c7113a2",
       "kind": "execution",
       "reason": "选取实际读到、最后保存或已准备的事务，记录下载数字，安装或暂存完成时移除原候选，再把结果交给应用。"
-    },
-    "internal/updatecontrol/install.go:*Controller.CurrentInstall": {
-      "digest": "3935ce5d316b3d63b3c3b75fc62175200adf5752f8a61635f3cff1594f4220c1",
-      "kind": "execution",
-      "reason": "只读比较是否为已启动的当前安装，空值返回否。"
     },
     "internal/updatecontrol/install.go:*Controller.Progress": {
       "digest": "32ad6b12a7bda7b195e2aa9a8ca821b32bda0ea6bdc80dd8ff4be7f83abff859",
@@ -15708,8 +15283,8 @@
     },
     "internal/app/ui_commands.go:*App.commandDisabledWith": {
       "kind": "execution",
-      "digest": "4080361e7a193b4ecadf750106c2737ba6bb7b544fbaa998aa331264509c684d",
-      "reason": "由 commandDisabled 移来，重启检查、组合命令和声明策略的顺序不变，只多传本次参数；只读。"
+      "digest": "d3a9e0c11d026a8eb69f0ca6e1e5c95a9a32710886c271ef131b80cf70554db7",
+      "reason": "由 commandDisabled 移来，重启检查、组合命令和声明策略的顺序不变，只多传本次参数；只读。 Asks the controller whether a restart is going on."
     },
     "internal/app/navigator_recent_typed.go:*App.reopenComparison": {
       "kind": "execution",
@@ -16218,8 +15793,8 @@
     },
     "internal/app/external_host.go:*App.startExternalMonitor": {
       "kind": "execution",
-      "digest": "0a6b8e5bdbd58676555fed5c0edeb4bcad6649ba43fbd35c0aa9493bc325a4ed",
-      "reason": "Binds the native focus, blur, minimize and close events and the timer. Every event only changes the window value or stops checks on the UI thread; the checks themselves stay in maintainExternalReads."
+      "digest": "0a4e7a703e6e9a248658baf17b9cc7aef583111bb62a545d3e9e4c581842ca89",
+      "reason": "Binds the native focus, blur, minimize and close events and the timer. Every event only changes the window value or stops checks on the UI thread; the checks themselves stay in maintainExternalReads. Asks the engine of the updates to look at the inbox, at the same tick and after the same reads."
     },
     "internal/app/external_pages.go:*App.installExternalObservation": {
       "kind": "execution",
@@ -16530,6 +16105,856 @@
       "kind": "execution",
       "digest": "2f1d69e2893c6a68af1903f84f4d401e2877f5ca523ceea129d2e18860ba95ea",
       "reason": "Names the repository, worktree and page of the opened page for the receipt, with the owner fields that the history guard uses. It only reads."
+    },
+    "internal/feature/updates/install.go:*install.Start": {
+      "kind": "execution",
+      "digest": "4e09ca01d30301cac0d3bf7c0dfc8fecb4f49e01b01a179f01abf946b6493e05",
+      "reason": "Names the installation and releases it when the command ends. The state of installing ends with the installation that set it."
+    },
+    "internal/app/feature_work.go:commandAnswer.Report": {
+      "kind": "execution",
+      "digest": "c25944fac46a701f4c7a0f22cf4be7a2403153684bf18f45a6977d16c15b872c",
+      "reason": "Writes the data or the error of the one command it was made for."
+    },
+    "internal/feature/updates/engine.go:*Engine.InstallRunning": {
+      "kind": "execution",
+      "digest": "68eab27265ce591f9dc105db029d663d12248d3068d8a140395961a31c41108d",
+      "reason": "Answers from the current state. Changes nothing."
+    },
+    "internal/feature/restart/close.go:*Controller.Survives": {
+      "kind": "execution",
+      "digest": "f359ffe40baed4966556bb95559c2bdaafa46d05cf2af9f26b4f8dbca7691180",
+      "reason": "Only the command of the current restart, and only in the state in which it may outlive closing."
+    },
+    "internal/feature/updates/state.go:State.WithConfirmation": {
+      "kind": "execution",
+      "digest": "d40bf68655661a50e2942c3d38a60512fdbd57e70038c182d602890a2147616f",
+      "reason": "Returns a changed copy. The receiver stays as it was."
+    },
+    "internal/feature/restart/restart.go:*restart.TaskGuard": {
+      "kind": "execution",
+      "digest": "342657b96d8858ae53f00b8481365f7c45f6fd10b4267ae02f3dc533d8ade1b2",
+      "reason": "Publishes only for the current restart and its generation."
+    },
+    "internal/app/restart_pages.go:restartHost.Environment": {
+      "kind": "execution",
+      "digest": "b9af1eb9942399f722a48c67f41b62cbf32d8abc919c3af266cc82315540d91f",
+      "reason": "Reads what a restart depends on: window, state directory, workspace identity, last checkpoint token and the installation. Changes nothing."
+    },
+    "internal/app/updates_pages.go:*App.initUpdates": {
+      "kind": "execution",
+      "digest": "5ceac608cda0e2016ca801d3ec4cda9bb9e7e3a1e095eef1c8d135ef548f063f",
+      "reason": "Opens the update storage of this bundle at startup and gives the engine its manager and backend, or the reason why there are none. Called by Run only."
+    },
+    "internal/feature/updates/install.go:*install.TaskGuard": {
+      "kind": "execution",
+      "digest": "86000510b1a4cffc2d2b0a01a105e21a5a7ec7faab14858b682ed77a0d61a181",
+      "reason": "Publishes only for this installation and generation."
+    },
+    "internal/feature/restart/restart.go:*restart.finish": {
+      "kind": "execution",
+      "digest": "4995ec74e22e4d7b8fd98e3b838663dc1c6695a44f48d9ce9947c65c02f8708d",
+      "reason": "Ends the command once, if it is still the current restart."
+    },
+    "internal/feature/updates/host.go:facts.Transaction": {
+      "kind": "execution",
+      "digest": "5eaa2f2d59dd148e202c1653a8f8179b766ecc9fde53eb81df90bee9730d6452",
+      "reason": "Reads the live state for a controller. Changes nothing."
+    },
+    "internal/feature/updates/check.go:work": {
+      "kind": "execution",
+      "digest": "1a37e7b12413e6a6373f782d514639d58642c89b646dd4b6bb182e8782386ccd",
+      "reason": "Joins the work of a controller with the answer of its command and passes on whether a cancellation settles by its outcome."
+    },
+    "internal/feature/restart/controller.go:*Controller.Status": {
+      "kind": "execution",
+      "digest": "c86e254f7adadb3206cce918f7ccce5bc01068b1f68960e370fa19869d3227f4",
+      "reason": "Answers about the restart from the current state. Changes nothing."
+    },
+    "internal/feature/updates/cancel.go:*cancel.live": {
+      "kind": "execution",
+      "digest": "11373c8da975f22338d69525589fc3c76af063a82f5802f24408355a4895751d",
+      "reason": "The guard while the task is the same, otherwise the one that matches nothing."
+    },
+    "internal/feature/updates/engine.go:*Engine.Start": {
+      "kind": "execution",
+      "digest": "2c6a39d086bc4b316f34518abafbd4c70aa3372bd8fba2ef56c95ce83328a749",
+      "reason": "Startup gives the engine its manager and backend."
+    },
+    "internal/app/feature_work.go:commandAnswer.Request": {
+      "kind": "execution",
+      "digest": "7c8f5754fbabc49ba35c2436941b5bd556d711701bf21833d86a6835c09028b3",
+      "reason": "Names the command that is being answered. Reads its receipt only."
+    },
+    "internal/feature/updates/engine.go:*Engine.Manager": {
+      "kind": "execution",
+      "digest": "c1ce0416e32c59f1a0afa67a23adaf0ff93078e04df9264debe22871c808bad7",
+      "reason": "The application closes it, reads the journal when the window opens and compares it for a restart. The rules allow no more."
+    },
+    "internal/feature/restart/restart.go:target": {
+      "kind": "execution",
+      "digest": "554b4a966fcadccbb932ac665942315b918de0fd429975c603acfa7d103407f6",
+      "reason": "The receipt of a restart from its summary."
+    },
+    "internal/feature/updates/schedule.go:*Engine.Reschedule": {
+      "kind": "execution",
+      "digest": "fc3299dd4b769a89de30e2ea65479554c0bc52366e2393b97178b6eb916d1027",
+      "reason": "Follows the settings: stops the timer when automatic checks are not allowed, otherwise arms it for the next one."
+    },
+    "internal/feature/updates/check.go:*check.TaskGuard": {
+      "kind": "execution",
+      "digest": "efbc2fe7e985e7f8c1fbfcda041a593d0824b46e084dfeb4b7cf1f27dfd46470",
+      "reason": "Publishes only for the running check of this generation and target."
+    },
+    "internal/feature/updates/feature.go:Feature": {
+      "kind": "execution",
+      "digest": "11eed0b6865371fc3ab2f5fa7b2021f20723dc83c89a0cbc4be18df4d2cf2da9",
+      "reason": "Declares the four commands, their rule and the state contract, unchanged from the tables they came from."
+    },
+    "internal/app/restart_pages.go:*restartTask.endTrace": {
+      "kind": "execution",
+      "digest": "1f9137629b9c5807d67f776c2f4760261179d270c90ea4534a137a1db05ec6e5",
+      "reason": "Ends the trace at most once."
+    },
+    "internal/feature/updates/schedule.go:*Engine.CheckDue": {
+      "kind": "execution",
+      "digest": "8bba0f2bf55f3a95e279bf72dc520d0548d4c66fc294619d3fc26e40e2a7f61b",
+      "reason": "Runs a due check through the public command, or waits when something else has to finish first."
+    },
+    "internal/feature/updates/host.go:facts.Job": {
+      "kind": "execution",
+      "digest": "cece7cd3b5947231a3c1f011d566514d87dc4e05680b8de8db908eea81a38583",
+      "reason": "Reads the live state for a controller. Changes nothing."
+    },
+    "internal/app/updates_pages.go:*App.openWorkspace": {
+      "kind": "execution",
+      "digest": "31ae47f32cf747e33608a5a9338aec27d3d8acfda61ba2d07f9ab8c9f8b94649",
+      "reason": "Identity of a workspace that can be saved, or nil when there is none, it is blocked or it has no store. Both parts are compared, so a replaced store is another workspace."
+    },
+    "internal/app/feature_work.go:commandAnswer.Live": {
+      "kind": "execution",
+      "digest": "f18d3925270f2ad99d8c0ea30155eb1ea41ff2af48ed4e6bb4b3c0543d4879b6",
+      "reason": "A command is answered while its context lasts and, once its work has returned, only by the task of that command in the slot it was started in."
+    },
+    "internal/feature/updates/view.go:*Engine.scene": {
+      "kind": "execution",
+      "digest": "174047c7322a6bd635a78f774ded6807a96b1f721225817a141a732a29278fbe",
+      "reason": "Names one opening of the window."
+    },
+    "internal/feature/updates/engine.go:*Engine.RevealTask": {
+      "kind": "execution",
+      "digest": "e44168442a3c48de0ee45eb50c144969b0b88fad9bf45eb8d4c057b6235b30a1",
+      "reason": "The slots, for the lists of tasks and for stopping them."
+    },
+    "internal/feature/updates/state.go:State.WithActionError": {
+      "kind": "execution",
+      "digest": "91dc871bdf51f6fd1b1bb65bb8e314f08dd00032505e3df789f165c52f24ebd7",
+      "reason": "Returns a changed copy. The receiver stays as it was."
+    },
+    "internal/feature/updates/reveal.go:revealHost.Start": {
+      "kind": "execution",
+      "digest": "e96b99ebb560c3d6858e728d6755c53ff96be0a0de5b0c8aeb3f90d331031fc0",
+      "reason": "Starts work that settles by its outcome, because the system may already have the request."
+    },
+    "internal/app/restart_pages.go:*App.prepareApplicationClose": {
+      "kind": "execution",
+      "digest": "cd973e5cce4e166f17455719a5df98186e244dd86c3ea5c361e3bdb71f6a1eec",
+      "reason": "Runs before the window closes: refuses unsaved discussion drafts, lets the restart refuse a changed state, saves the workspace and the settings, and tells the restart how that went. Called by Run only."
+    },
+    "internal/app/feature_work.go:featureHost.Worker": {
+      "kind": "execution",
+      "digest": "787c7d88960b2de6bf77dd8bc217023af0682d9927601a14d2d3c0ee22c02a87",
+      "reason": "Binds the command and the slot, so a feature that starts work can choose neither another command nor another slot."
+    },
+    "internal/app/restart_pages.go:restartHost.Restarts": {
+      "kind": "execution",
+      "digest": "717344b2ac74bf435892e4cccddde039991e98e17f0b952c98e11c28ff2ee86f",
+      "reason": "The one controller of this run. The address is taken here only, for the feature that owns it."
+    },
+    "internal/feature/restart/restart.go:*restart.survives": {
+      "kind": "execution",
+      "digest": "4ba350d349ac238d25489c63992fa9004fd13a36d39ec7ea1507af8eb8021596",
+      "reason": "Quitting was requested, the last save recorded and the application is closing with the same state."
+    },
+    "internal/feature/updates/check.go:*check.Apply": {
+      "kind": "execution",
+      "digest": "3963323081f1c26210bcdc20a76138293fc6251e8d8761c5987a67fdda9b8d9e",
+      "reason": "Starts the admitted check with the answer of its command and work in the update slot."
+    },
+    "internal/feature/updates/state.go:State.SwapArmed": {
+      "kind": "execution",
+      "digest": "47f8239fe04e0e4b30523259ac2232dbeeba7dfaaff203c01096843f7d2275c7",
+      "reason": "Reads the value."
+    },
+    "internal/app/updates_host.go:*App.updatesPanel": {
+      "kind": "execution",
+      "digest": "797e857148dd36afa91114db4e05b30e49d2239117e1cb93a4799967265fb37b",
+      "reason": "Asks the engine for the window of this frame and adds texts, colors, why a control is disabled and the restart command with its token. Runs nothing."
+    },
+    "internal/app/feature_work.go:*App.runWork": {
+      "kind": "execution",
+      "digest": "46f42eeab21cb0edf404828813de7f3b64d01a3632c35230e8a60f69caf17723",
+      "reason": "The only place where work of a feature enters the task runner. The policy follows what the work declares: a canceled read is dropped, work that may have changed something settles with its outcome. The result is published by an answer bound to the same command and slot."
+    },
+    "internal/feature/updates/cancel.go:*cancel.Start": {
+      "kind": "execution",
+      "digest": "48dda9abcd36797a611346379df6a97d50b17b235298a5ade0f1fc3fabea96b7",
+      "reason": "Names the task and the update in the receipt, fenced by the task and the manager."
+    },
+    "internal/feature/updates/engine.go:*Engine.completing": {
+      "kind": "execution",
+      "digest": "38252e8b0f463579d024d2e5ccf7f35a73e12692bc02542d5d184c39235179f8",
+      "reason": "Answers from the current state. Changes nothing."
+    },
+    "internal/feature/updates/check.go:*check.Start": {
+      "kind": "execution",
+      "digest": "fe9ec079d911fe8bd7b641a743e56592bf418eba776f91a2b51229f738fee417",
+      "reason": "Names the update and releases the check when the command ends."
+    },
+    "internal/feature/updates/check.go:prepareCheck": {
+      "kind": "execution",
+      "digest": "fb3e32c807c0b015a32d862a2b0f7f28b44b1524b4c1e02b5d6f990e7febd867",
+      "reason": "Admits a check. Whether the application itself asked is known from the engine, never from the arguments."
+    },
+    "internal/feature/restart/controller.go:*Controller.Unavailable": {
+      "kind": "execution",
+      "digest": "aabdc5b049dc83c97bb45e2abe0062d08ffc92cef306070f7581d0976a9743b0",
+      "reason": "Answers about the restart from the current state. Changes nothing."
+    },
+    "internal/feature/restart/restart.go:*restart.Apply": {
+      "kind": "execution",
+      "digest": "70fffaae0438bf88eb1cda0445980742e521c3353c5f78b22f91a37e64433b18",
+      "reason": "Takes the generation, begins its task and asks the application to quit. An error ends the command and the application stays."
+    },
+    "internal/feature/updates/cancel.go:*Engine.cancelable": {
+      "kind": "execution",
+      "digest": "f4e9b11ca1585f5368ac0e4164ede23689d1ec4451b0b14bc0b796ba26e3c779",
+      "reason": "Binds the check or installation that the command in the slot started, with its scope and generation. Anything else is refused."
+    },
+    "internal/app/restart_pages.go:*restartTask.Running": {
+      "kind": "execution",
+      "digest": "3fe01c8482b68d0b0ca2b38eb44bfcc4aad6587e7aaa542630a6919b8c05d403",
+      "reason": "Reads the command of the restart."
+    },
+    "internal/app/feature_work.go:featureHost.Answer": {
+      "kind": "execution",
+      "digest": "cafea9c26433586d20ee62aa00c3c7d17de75e2245c6711feeac384c10824029",
+      "reason": "Gives a feature the answer of the command it was handed, without a slot, so it serves only while the command is carried out."
+    },
+    "internal/feature/updates/view.go:Panel.Resolve": {
+      "kind": "execution",
+      "digest": "01c5fd82e3740989e5d3fc72c5a8334e93428911edd541d73b6f68f6ad94d758",
+      "reason": "Returns the command of a control only while run, window, state token and key are those of the frame that drew it. The scene names the run and the session, so comparing the scene with the current one covers both; the separate comparisons are gone."
+    },
+    "internal/feature/updates/install.go:admittedInstall.Fail": {
+      "kind": "execution",
+      "digest": "fff2778b7fc3a072f6938e3bf9af1ea51bde66fb8328fb4b7c70d7b9158e036f",
+      "reason": "Shows the failure in the slot as well as in the receipt."
+    },
+    "internal/feature/restart/restart.go:*restart.Start": {
+      "kind": "execution",
+      "digest": "453bb46f85a75a6dfec5b44bc8b3bcbee074f9f81ec0edb48319114a5ab2d721",
+      "reason": "Names the receipt and what to release. The guard is empty because the restart fences itself with its own task."
+    },
+    "internal/feature/updates/install.go:*install.valid": {
+      "kind": "execution",
+      "digest": "ad2604fecfe8e1b0f7139051fd1f36dcb4644bc2bba7b15d6216db065b0f86a1",
+      "reason": "The offer, manager, transaction and workspace are still the ones it was admitted for."
+    },
+    "internal/feature/updates/reveal.go:prepareReveal": {
+      "kind": "execution",
+      "digest": "3a84d433d0850e5bcb6e96ebe4af0ecdb1c1ad73d7799d3a6fd44a0b3dc9a1b0",
+      "reason": "Admits showing the recovery tool that the current transaction kept."
+    },
+    "internal/feature/updates/schedule.go:*Engine.automaticWaits": {
+      "kind": "execution",
+      "digest": "3f959159218fa69f4bbb6de89e8c6e4daed2d40fdf9a2f37c574610e9895d93c",
+      "reason": "Reads whether an automatic check may run. Changes nothing."
+    },
+    "internal/app/updates_pages.go:*App.confirmUpdate": {
+      "kind": "execution",
+      "digest": "5112478d1772e2b2ea9db86fb932b004f109083a339c753dc360b04d9b6e6cde",
+      "reason": "Starts the confirmation the engine owes, if any, outside the goroutine of the application, traces it and returns its result to the engine. It is neither a command nor saved work."
+    },
+    "internal/feature/updates/confirm.go:*Engine.Confirmed": {
+      "kind": "execution",
+      "digest": "fefa8a9ccaba233af18664ca80889cb5254a3784a959bdbe590f597a4965c9cb",
+      "reason": "Installs the result only if manager, transaction and workspace are unchanged and the saved transaction is the expected one."
+    },
+    "internal/app/restart_pages.go:*restartTask.Finish": {
+      "kind": "execution",
+      "digest": "54439b8176f1f27d0024140a8fdfea433c6d73492e56977a9dda90682d324eea",
+      "reason": "Ends the trace and the task once with the outcome. A command whose task was never begun ends its body instead. A failure is shown unless the application is closing."
+    },
+    "internal/app/updates_pages.go:updatesHost.Updates": {
+      "kind": "execution",
+      "digest": "ede2ca6a43aaf8ae9dd107dc4b3eeb1619c34895c466a0afb3c49a109d98282b",
+      "reason": "The one engine of this run. The address is taken here only, for the feature that owns it."
+    },
+    "internal/feature/updates/state.go:State.WithStaged": {
+      "kind": "execution",
+      "digest": "522c37fbc970939d885cbf7306c942f1383387475aff823ca20054e0b2c509b0",
+      "reason": "Returns a changed copy. The receiver stays as it was."
+    },
+    "internal/feature/restart/close.go:*Controller.Closable": {
+      "kind": "execution",
+      "digest": "06393ffc358a246a0c7e0f64d948fac8cafab734b35a7b9a270e2e2e13e05f13",
+      "reason": "Before the last save: the restart must still be the one that was asked for, with its checkpoint token. Otherwise it ends and the window stays."
+    },
+    "internal/feature/updates/host.go:facts.Backend": {
+      "kind": "execution",
+      "digest": "43b72f3c72f35c1768cd6b3cda7065b274317d16fe182b87b52bb7ca39b3d7d0",
+      "reason": "Reads the backend, and keeps a missing one nil."
+    },
+    "internal/app/restart_pages.go:restartHost.SaveSettings": {
+      "kind": "execution",
+      "digest": "d0c528689e32e8e1fa10b622b0a0a88de578e7aea70f322b1057e2237a30ee35",
+      "reason": "Saves the settings as they are."
+    },
+    "internal/feature/updates/host.go:outlet[F, R].Report": {
+      "kind": "execution",
+      "digest": "4bb9dab428256970f5203ddefda1541e6ba1f4931b89a64ab09dee539e5474b8",
+      "reason": "Turns the values of a controller into the receipt of its command."
+    },
+    "internal/feature/feature.go:Gone": {
+      "kind": "execution",
+      "digest": "e7e7b4ca422be683c3b0ad09ac2cc9bc0a7652350df2779b91e5d290b7db30ae",
+      "reason": "The guard of a target that no longer exists. Its owner matches no page, so nothing is published under it."
+    },
+    "internal/feature/restart/host.go:lane": {
+      "kind": "execution",
+      "digest": "9af16e0d20bdae1c5fc8e45be001ffae531b959e3f18abc1ad4228bcc3564769",
+      "reason": "The guard lane of the only restart in a run."
+    },
+    "internal/feature/updates/state.go:State.WithTransaction": {
+      "kind": "execution",
+      "digest": "241d20b51fca9c281ef995183d5c3768347c10750fbb61ad81898ed2d0bd20e1",
+      "reason": "Returns a changed copy. The receiver stays as it was."
+    },
+    "internal/feature/restart/close.go:*Controller.Saved": {
+      "kind": "execution",
+      "digest": "755d1b4489b4f634744170308f1e452b5f8b4391561f098814d78e8c9fec4908",
+      "reason": "After the last save: records it for the restart, or ends the restart with the error of the save. Without a restart it returns that error."
+    },
+    "internal/cmdexec/execution.go:*Slot.Root": {
+      "kind": "execution",
+      "digest": "c9741e26d2e8d74537d144b0bf88bbd5a8c80a4cd3c3ad3fc8671d2d31aab618",
+      "reason": "Describes the command whose task runs in the slot as plain values, so a feature can recognize it without reaching its execution."
+    },
+    "internal/feature/updates/state.go:State.Pending": {
+      "kind": "execution",
+      "digest": "5b9313c58a76c244f02c7bed25705147e4fed66c0331a1c29f03584117091877",
+      "reason": "Reads the value."
+    },
+    "internal/feature/restart/feature.go:Feature": {
+      "kind": "execution",
+      "digest": "41b5d7fa9d60745553cce59ee13a0e17ef72eb88f58ef35bd715374832e5a4bf",
+      "reason": "Declares the one command with its rule. Its state belongs to the contract of the updates."
+    },
+    "internal/feature/updates/engine.go:*Engine.Task": {
+      "kind": "execution",
+      "digest": "b09213655290a80e98922e809df9fc281b0ea9ce5278aeb9e15c855d0d2ab9aa",
+      "reason": "The slots, for the lists of tasks and for stopping them."
+    },
+    "internal/app/restart_pages.go:*App.restartHost": {
+      "kind": "execution",
+      "digest": "ca8431666cc98849e667a8710609b1a303d5af10112fbf565c962d2fdd09771a",
+      "reason": "Wraps this application for the restart. Keeps no state."
+    },
+    "internal/feature/updates/view.go:*panel.problem": {
+      "kind": "execution",
+      "digest": "0631791c4dfbbd68226e9c65583cd83abab813c4c54d633d5ca5864da00b529e",
+      "reason": "Fills the frame being built. The engine is only read."
+    },
+    "internal/feature/updates/schedule.go:*Engine.record": {
+      "kind": "execution",
+      "digest": "6346b71106af40837db004fa61dcd961fb332d1317aa69f52c292f3c822dc054",
+      "reason": "Keeps a finished check, sets the next one and announces a version once."
+    },
+    "internal/feature/restart/controller.go:*Controller.Allow": {
+      "kind": "execution",
+      "digest": "cee9e38a0f0ce2589a64da92d4b0e7a4d6a5dcc93ae29bad80d366e56fbf1dc4",
+      "reason": "Startup gives the controller its authority or the reason why there is none."
+    },
+    "internal/feature/updates/state.go:State.HealthError": {
+      "kind": "execution",
+      "digest": "76955a4a0462ff134a6a7ce9699dd33729115e285fbc0f103ecf5c98a4e9ffd9",
+      "reason": "Reads the value."
+    },
+    "internal/app/feature_work.go:featureHost.Post": {
+      "kind": "execution",
+      "digest": "1535c6c88932c1048fe7d1b466ea0633386efe19415a4c278bc7a131979be80f",
+      "reason": "Returns to the goroutine that owns the application, through the test hook if there is one."
+    },
+    "internal/feature/updates/host.go:*Engine.Unavailable": {
+      "kind": "execution",
+      "digest": "5cbd42c44520dc917767ebb45a5759370b47fdbeda1bb51c6836ea5705c854a2",
+      "reason": "Says why a command cannot run now, in the order the application used before. Changes nothing."
+    },
+    "internal/app/updates_pages.go:*App.finishWorkspaceStartup": {
+      "kind": "execution",
+      "digest": "e1da41ab297ae3e38a6e5aa6ffa2432495b1e1f9e16949e613e9bb92d02d2062",
+      "reason": "Runs once the last repository has been opened: restores the panels and then confirms a new version. Starts no saved operation."
+    },
+    "internal/feature/updates/schedule.go:*Engine.automaticAllowed": {
+      "kind": "execution",
+      "digest": "2151ba9d3d3cd1423a1f519e1d092296e2f23ea5d63d98654f3f90ba39ea3140",
+      "reason": "Reads whether an automatic check may run. Changes nothing."
+    },
+    "internal/feature/restart/restart.go:*restart.current": {
+      "kind": "execution",
+      "digest": "1da08d035afbbfc6a9e0c3ab18a067e45d078f396959cc34558207f9611a7a13",
+      "reason": "The application, authority, workspace and installation are still those the restart was admitted for. A manager closed by quitting is the one allowed difference."
+    },
+    "internal/app/updates_pages.go:updatesHost.Snapshot": {
+      "kind": "execution",
+      "digest": "83df8ccfd2174ac0688a8db1a7f500a70eee1e51251683adfad6f9ffc9b058a2",
+      "reason": "Hands the copy of the state files to the installation that asked for it."
+    },
+    "internal/app/updates_pages.go:updatesHost.Environment": {
+      "kind": "execution",
+      "digest": "98e1af166916e602df38e706d26b19232ea5af98306b49eb57dad50e01ca76c0",
+      "reason": "Reads the window, state directory, workspace identity, settings and whether the application is starting or restarting. Changes nothing."
+    },
+    "internal/feature/updates/install.go:prepareInstall": {
+      "kind": "execution",
+      "digest": "f0ca94da6c9cb06ba7ebc2f14c3a42d8f6032c160137e0b0222740c89007227b",
+      "reason": "Admits the installation of the version the last check offered, for this state directory and build."
+    },
+    "internal/feature/updates/view.go:*panel.add": {
+      "kind": "execution",
+      "digest": "ab9b6450c70788e49394043607985f4b4a45e7373e556f94b23733b58fa4f7ce",
+      "reason": "Fills the frame being built. The engine is only read."
+    },
+    "internal/feature/updates/cancel.go:*cancel.Apply": {
+      "kind": "execution",
+      "digest": "4c1d5eef0d7b3c3862b2e72346ffeb086fe8757b7ca21b93b3acf056f229a9b0",
+      "reason": "Takes the progress lock of an installation first, checks again, and publishes the request together with stopping the task. An installation keeps its slot, because its outcome settles it."
+    },
+    "internal/app/updates_pages.go:*App.updatesHost": {
+      "kind": "execution",
+      "digest": "0702dfadfd1b13017bdef9d0e70c009c971bc8b1fba5e868b79d59cde5356aba",
+      "reason": "Wraps this application for the updates. Keeps no state."
+    },
+    "internal/feature/updates/check.go:checkHost.Start": {
+      "kind": "execution",
+      "digest": "920dd55c0a420456d8e50e44d595922ae93f4eca63206bad5d120bc80b09c36a",
+      "reason": "Leaves the state of installing and starts the read. A canceled check is dropped."
+    },
+    "internal/feature/updates/reveal.go:*reveal.Apply": {
+      "kind": "execution",
+      "digest": "fea7e4bded959171ae9c0fe040c36d8b84c966fb90d585f36c8b8fd04a3cd77b",
+      "reason": "Starts the admitted reveal in its own slot."
+    },
+    "internal/feature/updates/host.go:facts.ProjectionToken": {
+      "kind": "execution",
+      "digest": "b94df846cc6b9d8c7670c40b2da644a1e2e324a3b53dd67d59c80b14a83c66d1",
+      "reason": "Reads the live state for a controller. Changes nothing."
+    },
+    "internal/feature/updates/install.go:installHost.Settled": {
+      "kind": "execution",
+      "digest": "c0c89e893a5d788a16c764881bf4f1af29e6088a4cdefaa1237c0fa9e1a03a72",
+      "reason": "Installs the transaction that was really saved, also after a cancellation or an error, and what the slot shows."
+    },
+    "internal/feature/restart/controller.go:*Controller.Token": {
+      "kind": "execution",
+      "digest": "dd1bd11a4577433ff5cd5ec05bde724c3a5f90b5d2e78baf2e3c5f493882bba4",
+      "reason": "Names everything a restart was offered for: update, manager, workspace, authority, generation and whether something is going on. Changes nothing."
+    },
+    "internal/feature/restart/controller.go:NewAuthority": {
+      "kind": "execution",
+      "digest": "0b7ae87ebf396eb97fe280de28c19dc609e7b23880b23280fa23c58521f9a322",
+      "reason": "Joins what may start and quit the application. Built by initRestart only."
+    },
+    "internal/feature/updates/confirm.go:*Confirmation.Run": {
+      "kind": "execution",
+      "digest": "a5512a7eae39de8bccdf73469d0aef420f5c5f0f87c32532bf1f9664ec5c671d",
+      "reason": "Writes the journal under the bound scope, outside the goroutine of the application."
+    },
+    "internal/feature/restart/controller.go:*Controller.Pending": {
+      "kind": "execution",
+      "digest": "11a4964231b5dbbb520767b79bb56d80827217af23d2d0cfa2bc926040b5baa0",
+      "reason": "Answers about the restart from the current state. Changes nothing."
+    },
+    "internal/feature/updates/engine.go:*Engine.Stop": {
+      "kind": "execution",
+      "digest": "8c051a9584f62b1cbf5cecbd6ff7a02bc4634a4b5e840862f2892a4937ed1cfa",
+      "reason": "Stops tasks, confirmation and schedule when the application closes."
+    },
+    "internal/app/restart_pages.go:restartHost.Task": {
+      "kind": "execution",
+      "digest": "dfcb8beede12737ce9995a6f5f3f6ec6126d70499a39790d7075d467a5ba139e",
+      "reason": "Binds the command of the restart to a task without a slot, because it outlives everything that stops when the application closes."
+    },
+    "internal/feature/updates/state.go:State.WithOpen": {
+      "kind": "execution",
+      "digest": "abf61493996a18012c86a42715e52d5af2a21ccbc75f35e5e2eda6860e52a09f",
+      "reason": "Returns a changed copy. The receiver stays as it was."
+    },
+    "internal/app/feature_work.go:commandAnswer.Commit": {
+      "kind": "execution",
+      "digest": "f5ac8b0745c735051cacb293ba6bc5cd6e3f20516682990cf573378905550f5c",
+      "reason": "Publishes for a feature. While the command is carried out it commits with an empty guard, and not from inside a returning task; after that it needs the live task and the guard its intent describes for that generation. A refused commit is reported as changed content."
+    },
+    "internal/feature/restart/controller.go:*Controller.Refuse": {
+      "kind": "execution",
+      "digest": "94552331f768212136acd4faed399e356b9ac88effc94f87eaf0578568002c35",
+      "reason": "Startup gives the controller its authority or the reason why there is none."
+    },
+    "internal/feature/updates/host.go:facts.Closing": {
+      "kind": "execution",
+      "digest": "d2dff8efccce421d3f6c436adb4ba8d9648ce120534b44427d13d25d41eda2d3",
+      "reason": "Reads the live state for a controller. Changes nothing."
+    },
+    "internal/feature/updates/install.go:installHost.Checkpoint": {
+      "kind": "execution",
+      "digest": "115a4b7d3141947e8a7bdcefce5282304a1ab8c49e484d1a6a7c351664399d95",
+      "reason": "Reached only by the admitted installation, before its work starts."
+    },
+    "internal/feature/updates/engine.go:*Engine.Token": {
+      "kind": "execution",
+      "digest": "50e706c669fa83d10a562024138eee95ccea1312c80fa81289f51f710556816b",
+      "reason": "Answers from the current state. Changes nothing."
+    },
+    "internal/feature/updates/engine.go:*Engine.TaskToken": {
+      "kind": "execution",
+      "digest": "84e75bdba3c5dfc6d572ef473c5568b08911467f35221b963fe1eb441baba711",
+      "reason": "Answers from the current state. Changes nothing."
+    },
+    "internal/feature/restart/restart.go:prepare": {
+      "kind": "execution",
+      "digest": "56293c81a69ca41d64cb4fbf544e86c825f13482b9da4c5fa91bdff687297671",
+      "reason": "Admits a restart: available, offered for this state, and a launch plan that matches the application, its state directory and the bundle being updated. Nothing is changed yet."
+    },
+    "internal/feature/updates/reveal.go:revealTarget": {
+      "kind": "execution",
+      "digest": "503e4e2dc527befc68ee060322ff483e6b5b1f39e7f02929c7568e82933f834e",
+      "reason": "The receipt of a reveal from its fact."
+    },
+    "internal/feature/updates/install.go:installHost.Snapshot": {
+      "kind": "execution",
+      "digest": "36d2529e72321cf7b86bcce55edb7c9e98eb0e91ec5d1ce4c9b283f16bb8700f",
+      "reason": "Reached only by the admitted installation, before its work starts."
+    },
+    "internal/feature/updates/engine.go:configured": {
+      "kind": "execution",
+      "digest": "d59e28d5103283ccc846ea014c4a49c0e877ea6a43b6461ff232671531bda3ab",
+      "reason": "Answers from the current state. Changes nothing."
+    },
+    "internal/app/updates_pages.go:updatesHost.Check": {
+      "kind": "execution",
+      "digest": "fc3eb96255024112101843fe58f6d1e45072d355c9fc0ea0453c769a665f26d8",
+      "reason": "Runs the public command as the application itself, so an automatic check has the same admission and receipt as any other."
+    },
+    "internal/app/feature_work.go:commandAnswer.Fail": {
+      "kind": "execution",
+      "digest": "0b7b1ab711f068f6d2ce25ca1bd453e854b21218f4343b088c3c1cfff1b5b3aa",
+      "reason": "Writes the data or the error of the one command it was made for."
+    },
+    "internal/app/updates_pages.go:updatesHost.Checkpoint": {
+      "kind": "execution",
+      "digest": "041874967496bf5b56667d1d9131df50da27771451a31f3d08318713602f1573",
+      "reason": "Saves the workspace and window, as an installation needs before it starts."
+    },
+    "internal/feature/updates/schedule.go:*Engine.checkItself": {
+      "kind": "execution",
+      "digest": "bce2a284d97e5ece532286545e773e4675b1053c915d607f37f07c22a07355e5",
+      "reason": "Marks the check as asked for by the application only while the command is admitted."
+    },
+    "internal/feature/updates/confirm.go:*Engine.StopConfirming": {
+      "kind": "execution",
+      "digest": "3520bea789c2890a2045492bc766aaf4c95c57877cb46c6b7bd2c2513b6dcb4c",
+      "reason": "Cancels it when the application closes. Its result is then dropped."
+    },
+    "internal/app/restart_pages.go:*restartTask.Close": {
+      "kind": "execution",
+      "digest": "31b836a0db5ace6413352f82c158df2b57be30db02c76960d13df0cfecf2fed3",
+      "reason": "Ends an open trace and records the token of the state the restart left."
+    },
+    "internal/feature/updates/schedule.go:*Engine.StartChecking": {
+      "kind": "execution",
+      "digest": "4b291a8e9075343bd73c5367cc2dc3ca9342f79959d983e0ce0abe2d96fd49be",
+      "reason": "Starts the schedule after startup."
+    },
+    "internal/feature/updates/view.go:*Engine.Panel": {
+      "kind": "execution",
+      "digest": "75a9c737ac137f71325ba118324716666b0ed6cf3ab93f8b1836e2269e928cf2",
+      "reason": "Describes the window and binds each control to a command with the token shown. Runs nothing. The frame no longer keeps the run and session beside the scene, which already names both."
+    },
+    "internal/feature/updates/install.go:admittedInstall.Commit": {
+      "kind": "execution",
+      "digest": "a92577d350e6dab6e9cec5d3b04a6418b6fbdb87817425e02cfc2001a5f4ff45",
+      "reason": "Publishes the saved state before there is a task, only while the installation is still valid."
+    },
+    "internal/feature/restart/restart.go:*restart.release": {
+      "kind": "execution",
+      "digest": "30d7b6b43063efdb6799e675657f050e686a39e76e3d8352c63c13054ebe9183",
+      "reason": "Gives up the controller, the timer and the registration, and closes the task. Runs once when the command ends."
+    },
+    "internal/feature/updates/engine.go:*Backend.UpdateChecker": {
+      "kind": "execution",
+      "digest": "44dd6ef4e82a93d46a86677df6eadbbfbafd4871b71bdc7ef2f391c42e608d26",
+      "reason": "Gives a controller only the part it needs."
+    },
+    "internal/feature/updates/host.go:facts.Manager": {
+      "kind": "execution",
+      "digest": "15004d587556c69d38e6ec667a639ad914eb87abf685e97b2bff2f453180f737",
+      "reason": "Reads the live state for a controller. Changes nothing."
+    },
+    "internal/feature/restart/close.go:*Controller.Shutdown": {
+      "kind": "execution",
+      "digest": "f804ffb242f7795215687b2f3fa6ea4269eddce12fa44884cd7639b1ca96973f",
+      "reason": "Once the windows are gone: goes on only if quitting was requested and the last save was recorded."
+    },
+    "internal/app/updates_pages.go:*App.captureUpdateStateFiles": {
+      "kind": "execution",
+      "digest": "41f78cd4f441f704df9e15ccc81a6d7eba3604d9e2ff95a631cc024dcd5f8273",
+      "reason": "Copies settings, workspace, window, catalog and discussions for an older version, unchanged from before the move. Refuses when the discussions exist but cannot be read. Used by the installation only."
+    },
+    "internal/feature/updates/confirm.go:*Engine.Confirming": {
+      "kind": "execution",
+      "digest": "32dd26a24476fd69acdcad228e52dbafe30be5cb91f2b63c6b7cb3fa94f02740",
+      "reason": "Reports a confirmation that has not returned."
+    },
+    "internal/feature/restart/close.go:*Controller.HandedOver": {
+      "kind": "execution",
+      "digest": "8d484d828ddc4e23b9cdb9d237ea97ced046fc3053129c25ab8569b453da774c",
+      "reason": "Records that the workspace is free for the next process. Without that record nothing is started."
+    },
+    "internal/feature/updates/state.go:State.Session": {
+      "kind": "execution",
+      "digest": "30d78219530f6925778872bbd75f96f68d5e058b1470ba3867d2e30c1b775f97",
+      "reason": "Reads the value."
+    },
+    "internal/app/restart_pages.go:*restartTask.Begin": {
+      "kind": "execution",
+      "digest": "5f824eb01de0deae9bedbc63345c0eacf357f3ac8d6263b44762d2a761e94016",
+      "reason": "Begins the only task of the restart under the lane and generation the controller gives, lists it in the receipt and registers it with the command record, as the restart command did before."
+    },
+    "internal/app/restart_pages.go:*restartTask.Commit": {
+      "kind": "execution",
+      "digest": "55a87f1c63d71becc74e3a1d096b1b013b7c50ad1886138cb5153305a86162f1",
+      "reason": "Commits only through the task that was begun, with the guard of its intent for that generation."
+    },
+    "internal/feature/updates/state.go:State.Transaction": {
+      "kind": "execution",
+      "digest": "4371915134f60850d1f185d880a3626ec3d2189258fb71a31baea7e71beb38cd",
+      "reason": "Reads the value."
+    },
+    "internal/feature/updates/host.go:admit": {
+      "kind": "execution",
+      "digest": "c8f2627d1c445f016d949cc8b884700e3ef7a61135f897dae710c5b0a0e04c8d",
+      "reason": "The checks shared by the four commands: available, a window for those that show a result, and the state that was shown."
+    },
+    "internal/feature/updates/engine.go:NewBackend": {
+      "kind": "execution",
+      "digest": "ba12c851f6421cca6cb99d925c76fc7519b5945c776644c79a4765ebbdf07972",
+      "reason": "Joins what checks and what shows the tool. Built by initUpdates only."
+    },
+    "internal/feature/updates/engine.go:*Engine.Load": {
+      "kind": "execution",
+      "digest": "4ef38b72af3cbf39ade91b9e9c128434373d995742f99e061ca468ec0f6678a2",
+      "reason": "Reads the journal and the last checks at startup. An unreadable journal makes updates unavailable. Starts nothing."
+    },
+    "internal/feature/updates/view.go:*Engine.describeTask": {
+      "kind": "execution",
+      "digest": "07689126119dad3d80b229f5f5def979ceb3a3ae3495ed2085559c04073413c1",
+      "reason": "Fills the frame being built. The engine is only read."
+    },
+    "internal/feature/updates/state.go:State.WithInstalling": {
+      "kind": "execution",
+      "digest": "03f5fdf8762fc6a7dbc79095d647368f98ebf1e44bf89237ffff628a33a47cc6",
+      "reason": "Returns a changed copy. The receiver stays as it was."
+    },
+    "internal/feature/updates/host.go:outlet[F, R].Commit": {
+      "kind": "execution",
+      "digest": "c6dd0a175adc156f363d30046414eccf97754ee91efc4950618f6cecbf890bc8",
+      "reason": "Turns the values of a controller into the receipt of its command."
+    },
+    "internal/feature/updates/view.go:*Engine.describeVersion": {
+      "kind": "execution",
+      "digest": "45ce3df0f014959560707905ffc5c0ad3a70cb7e7f414c681b614cd87efa0061",
+      "reason": "Fills the frame being built. The engine is only read."
+    },
+    "internal/feature/updates/check.go:checkTarget": {
+      "kind": "execution",
+      "digest": "133f1edd2038352090d8d31e5176bcd8a99c21e16c8a1e2f9e6c7b2ea9937fc5",
+      "reason": "The receipt of a check from its fact."
+    },
+    "internal/feature/updates/schedule.go:*Engine.WatchInbox": {
+      "kind": "execution",
+      "digest": "1776c293dad5e48457872711f6e36358dbd61809eb88289bd8201ee85dc093ba",
+      "reason": "Checks once for each local update that has been put in place. It counts as seen only when the command was accepted."
+    },
+    "internal/feature/updates/install.go:installTarget": {
+      "kind": "execution",
+      "digest": "518d1f3269716f58ab4a0ab085c39b5859fdf0b886f1e3e5211506aa23eb52fd",
+      "reason": "The receipt of an installation from its fact."
+    },
+    "internal/feature/updates/engine.go:*Engine.LatestCheck": {
+      "kind": "execution",
+      "digest": "4aa5c3e7b613f7bdebf3e03016ab3ada137d4de1e976dc3913e3aef687245b31",
+      "reason": "Answers from the current state. Changes nothing."
+    },
+    "internal/feature/restart/restart.go:*restart.quit": {
+      "kind": "execution",
+      "digest": "8e20c3541a3732c30d4b1ff08b6932a75bd69928f72a7318f9a5243f46e26597",
+      "reason": "Called by the event loop after everything has closed. Starts the new process only after the workspace was released, and records the process that was really created."
+    },
+    "internal/app/restart_pages.go:restartHost.EndUndos": {
+      "kind": "execution",
+      "digest": "ec0be19561fcf7f303a2892b7f5f6d2363a011818e2fc6ee6ec8be653d75d7e6",
+      "reason": "Asks every running undo of every session to stop and counts them. Their own commands settle them."
+    },
+    "internal/feature/updates/confirm.go:*Engine.Confirm": {
+      "kind": "execution",
+      "digest": "828c64fc850915afa71447d6fcbee062b0b0bb6c7e3df18c2fe3a3eb263ee911",
+      "reason": "Begins the confirmation this run owes, once, bound to the manager, transaction and workspace, with a time limit. Not a command and not saved."
+    },
+    "internal/feature/updates/install.go:installHost.Start": {
+      "kind": "execution",
+      "digest": "eb7991988691f75b779ba36c2c089db0b8510565f0849304e39d57eac96a6a53",
+      "reason": "Marks the state of installing and starts work that settles by its outcome."
+    },
+    "internal/feature/restart/restart.go:*restart.request": {
+      "kind": "execution",
+      "digest": "a9697e097eab74c59ce271ed18a28f2910c98eaaa2c191868513b207e3a935e3",
+      "reason": "In order: end undos, save the workspace for the next process, save the settings, register for quitting, then ask to quit. Each step is recorded once it is done, and the first failure stops the rest. The end of the wait is now expire; the timer, its return to the application and the condition are the same."
+    },
+    "internal/feature/updates/state.go:State.WithUnavailable": {
+      "kind": "execution",
+      "digest": "ba0c7c2aff29d17480d63f0139f6c8c1cab52c7faf8442887df8a6ae8e6d4dcf",
+      "reason": "Returns a changed copy. The receiver stays as it was."
+    },
+    "internal/feature/updates/host.go:facts.Workspace": {
+      "kind": "execution",
+      "digest": "229840449106822f3f6e57eff61f17a8018549868ff02e049b18c92182a45882",
+      "reason": "Reads the live state for a controller. Changes nothing."
+    },
+    "internal/feature/updates/engine.go:*Engine.Offers": {
+      "kind": "execution",
+      "digest": "bf965f457a5715d090eaa21c81fffba18bad620f488fd9895f5c7294d6b0f51c",
+      "reason": "Answers from the current state. Changes nothing."
+    },
+    "internal/feature/updates/check.go:checkHost.Failed": {
+      "kind": "execution",
+      "digest": "be0429935b753b876a2c6e8cb4d92c0e89f8570cb363a05984bbc629feba97ee",
+      "reason": "Remembers the failure for the next check. One that nobody asked for shows no error."
+    },
+    "internal/feature/updates/cancel.go:prepareCancel": {
+      "kind": "execution",
+      "digest": "cba645bb9dfc982d0ead1d086f8e570c4974ded933c6dac574bd1b71f824d98c",
+      "reason": "Admits a cancellation for the task that was shown, if a token was given."
+    },
+    "internal/feature/updates/summary.go:*Engine.Summary": {
+      "kind": "execution",
+      "digest": "565a97441fea06ea9bf3fddf420987982e81037959d26a9751a72b9c511d3b41",
+      "reason": "The answer of ui.state from the live state, as plain values."
+    },
+    "internal/app/updates_pages.go:updatesHost.Announce": {
+      "kind": "execution",
+      "digest": "f156e196d72595b2436cf27b9eaed20a53a14683b3d3732f8bc8f1f9109210a4",
+      "reason": "Records a notice about a version. Which version is new is decided by the engine."
+    },
+    "internal/feature/updates/state.go:State.Unavailable": {
+      "kind": "execution",
+      "digest": "9f0a4b8875966b9a2834749c4843bceca710ddf3a62fc1ac04c94fbc45d3dde5",
+      "reason": "Reads the value."
+    },
+    "internal/feature/restart/restart.go:*restart.record": {
+      "kind": "execution",
+      "digest": "6a0e201256143448f067ed3d53103d3eab0a755f16ca3604f7cd66c1c82db8f1",
+      "reason": "Publishes one completed step with the summary before and after, only while current."
+    },
+    "internal/feature/updates/state.go:State.Installing": {
+      "kind": "execution",
+      "digest": "61e71e531976c1c0f0343589d3fab44fe58777c69842a4178400365df01b4315",
+      "reason": "Reads the value."
+    },
+    "internal/app/restart_pages.go:*restartTask.Context": {
+      "kind": "execution",
+      "digest": "3c1c4db6c9ed6a62eb2eb4030210ab0d4829616bcd72e0fe8867b752a8501180",
+      "reason": "Reads the command of the restart."
+    },
+    "internal/feature/updates/reveal.go:*reveal.TaskGuard": {
+      "kind": "execution",
+      "digest": "c6257d18891ba5c0c222dc37933a1fb42c53082521ed872da5ccd99da744cb5e",
+      "reason": "Publishes only for this transaction, manager and generation."
+    },
+    "internal/feature/updates/reveal.go:*reveal.Start": {
+      "kind": "execution",
+      "digest": "f47e87a966c1b77e8b600fe7a3c78f7c94ab27f03709f6c0f0a41b4d30727eb1",
+      "reason": "Names the tool and releases the reveal when the command ends."
+    },
+    "internal/feature/updates/state.go:State.Confirmed": {
+      "kind": "execution",
+      "digest": "1c1e2f3b37211744c68daf424e876de20e0663377bee44c1e19208cd98fac16c",
+      "reason": "Reads the value."
+    },
+    "internal/feature/updates/check.go:checkHost.Recorded": {
+      "kind": "execution",
+      "digest": "13e4b236d8dc5dc6c26c7bd07720733adf0fec935c4d6d7c03da4e06f7289bc4",
+      "reason": "Keeps a finished check. One that nobody asked for announces a version only if the settings still allow it."
+    },
+    "internal/feature/updates/install.go:*install.Apply": {
+      "kind": "execution",
+      "digest": "5621aa364d3f8aba64e69e8fd73f62458374a9f763b7c4709de4c4672192c681",
+      "reason": "Saves the state and starts the work, through the answer of its command."
+    },
+    "internal/app/restart_pages.go:restartHost.Checkpoint": {
+      "kind": "execution",
+      "digest": "7613d613a2c4bc08a6c7317807e4f62fc852fe55f10efabbb25bcb86e25fae92",
+      "reason": "Saves the workspace for the process that brings the token, and puts the previous token back if the save fails."
+    },
+    "internal/feature/updates/engine.go:*Engine.AvailableVersion": {
+      "kind": "execution",
+      "digest": "1d67067a55e14221fc630767e8a17dc92b02589c6df22d3151d1fa893a4b40c6",
+      "reason": "Answers from the current state. Changes nothing."
+    },
+    "internal/feature/updates/engine.go:*Backend.RecoveryRevealer": {
+      "kind": "execution",
+      "digest": "ed5461752d9f931de544564c3e99a58f97fba8faebf162cf5c8ccd4b188b8f39",
+      "reason": "Gives a controller only the part it needs."
+    },
+    "internal/feature/updates/cancel.go:*cancel.valid": {
+      "kind": "execution",
+      "digest": "0567310724d2a42745775cd714bdab39bf336f76ed74280db3667b99eaf7b212",
+      "reason": "The same task still runs in the same slot, has not been asked to stop, and an installation has not finished its download."
+    },
+    "internal/feature/updates/view.go:*panel.button": {
+      "kind": "execution",
+      "digest": "8337ebf771526e9a03aa4c4cd11edb5a9a7b12546f5b8de8e0207d1be66082d8",
+      "reason": "Fills the frame being built. The engine is only read."
+    },
+    "internal/feature/updates/state.go:State.Open": {
+      "kind": "execution",
+      "digest": "56f20ef0982d6230fb03173aa478dfeba131003f47c39147cbc3363b39cbaaf7",
+      "reason": "Reads the value."
+    },
+    "internal/updatecontrol/check.go:*Controller.Running": {
+      "kind": "execution",
+      "digest": "5004e4d42040a425a401f888479ccbd614247ba9fd03e371f685fdfa6be9bff3",
+      "reason": "Returns the tasks that occupy the controller. Only the cancellation of the updates may ask."
+    },
+    "internal/app/native_process_host.go:nativeRestartRuntime.OnQuit": {
+      "kind": "execution",
+      "digest": "04ba7595bd9f03e8f56dd446489bb9559849cf2fdf57613db12729486879836f",
+      "reason": "Registers the restart with the event loop and returns how to take it back. Reached only through the Authority that this file hands to the restart controller."
+    },
+    "internal/app/native_process_host.go:nativeRestartRuntime.RequestQuit": {
+      "kind": "execution",
+      "digest": "24b2c33f1a0768d31cf433e6f066ab032a291b9647c55988f270febccae8f4a0",
+      "reason": "Asks the event loop to quit. Reached only through the Authority; the restart calls it after the workspace and the settings are saved."
+    },
+    "internal/app/native_process_host.go:nativeRestartRuntime.RequestUpdateRelaunch": {
+      "kind": "execution",
+      "digest": "b6b5c3dabd58993ceecb2ae330664f235bd63bf3576dc30263a26d88883d29b5",
+      "reason": "Asks the event loop to open the replaced application after it ends, with the restore token and state folder of the restart. Reached only through the Authority, and only for an update that is installed on exit."
+    },
+    "internal/feature/restart/restart.go:*restart.expire": {
+      "kind": "execution",
+      "digest": "a1d4be7448f0dadc26061342f7417ff7c0f778e0a5795c6140979b69bf4c1b15",
+      "reason": "Runs on the goroutine of the application when the time to quit has passed. If the application is not closing by then, it ends the restart with the reason, which releases the callback and leaves the window. A close that has begun may take longer and is not interrupted."
     }
   },
   "commands": {
@@ -16555,8 +16980,8 @@
     },
     "app.restart": {
       "route": "dedicated",
-      "reason": "D5正式重启：原authority/现场/计划及必需任务，真实checkpoint/设置/关闭保存/状态释放/进程创建逐步发布；退出前失败保留窗口，OnQuit沿原根结算并保留记录Store，父退出屏障先于所有Store；旧helper/case/导航尾部已删除。隔离专项/race/原生仍按阶段记录，不据分派标签宣称全目标完成。 G2b1逐项核对：app.restart显式关联auxiliary，与迁移前实际正式分支一致；完整状态/效果/任务合同共置仍待后续，不据此销项。 G2b2a逐项核对：app.restart准入为resolved-target，逆向策略none，均与改动前实际分支/载荷合同一致；完整状态/效果/任务及菜单提示集中继续。 G2c2逐项复核：删除并行operationScope/task，正式required restart任务唯一终态；D5原生矩阵仍未完成。 H5逐项复核：活动行固定原restartProjectionToken，实际重启仍唯一正式处理器，恢复不会自动发起；原生完整矩阵仍D5/I待验。 H11逐项复核：主面板和活动摘要共用原restartProjectionToken/正式handler/可用条件；仅报告意图，根等原native宿主关闭后结算，不从绘制或恢复自动启动子进程。 G2b2b逐项核对：app.restart直接绑定auxiliary正式路线；可用restart、主要状态update-restart、实际结果update-restart，原执行附带合同单列；对应源码/生成合同清单及整域实际状态验证，不以此当成功或兼容销项。",
-      "handler": "auxiliary",
+      "reason": "D5正式重启：原authority/现场/计划及必需任务，真实checkpoint/设置/关闭保存/状态释放/进程创建逐步发布；退出前失败保留窗口，OnQuit沿原根结算并保留记录Store，父退出屏障先于所有Store；旧helper/case/导航尾部已删除。隔离专项/race/原生仍按阶段记录，不据分派标签宣称全目标完成。 G2b1逐项核对：app.restart显式关联auxiliary，与迁移前实际正式分支一致；完整状态/效果/任务合同共置仍待后续，不据此销项。 G2b2a逐项核对：app.restart准入为resolved-target，逆向策略none，均与改动前实际分支/载荷合同一致；完整状态/效果/任务及菜单提示集中继续。 G2c2逐项复核：删除并行operationScope/task，正式required restart任务唯一终态；D5原生矩阵仍未完成。 H5逐项复核：活动行固定原restartProjectionToken，实际重启仍唯一正式处理器，恢复不会自动发起；原生完整矩阵仍D5/I待验。 H11逐项复核：主面板和活动摘要共用原restartProjectionToken/正式handler/可用条件；仅报告意图，根等原native宿主关闭后结算，不从绘制或恢复自动启动子进程。 G2b2b逐项核对：app.restart直接绑定auxiliary正式路线；可用restart、主要状态update-restart、实际结果update-restart，原执行附带合同单列；对应源码/生成合同清单及整域实际状态验证，不以此当成功或兼容销项。 The command is declared and prepared in internal/feature/restart and registered by its package. Its admission, availability, state, result, parameters and place in the list are the same.",
+      "handler": "feature:app.restart",
       "admission": "resolved-target",
       "undo": "none",
       "availability": "restart",
@@ -18545,8 +18970,8 @@
     },
     "updates.cancel": {
       "route": "dedicated",
-      "reason": "D5取消: 原正式更新execution/scope/代次/阶段固定，复用唯一TaskCancel内核，检查丢迟到/安装等实际结算；旧cancelUpdate及case已删。公开目标/请求/终态/准备取消/UI/恢复/竞态、最终全包App339.008s、race/vet/真实SSH/两门禁通过；实际MyGo原生及整体F/G/H/I继续。 G2b1逐项核对：updates.cancel显式关联cancel，与迁移前实际正式分支一致；完整状态/效果/任务合同共置仍待后续，不据此销项。 G2b2a逐项核对：updates.cancel准入为resolved-target，逆向策略none，均与改动前实际分支/载荷合同一致；完整状态/效果/任务及菜单提示集中继续。 H5逐项复核：活动更新按钮冻结原task/projection token并纳入原生key；读取进度不发任务，不将旧点击转向新更新事务。 H11逐项复核：UI冻结原taskToken/projectionToken；pending下载点击不能进入校验阶段，fresh取消仅请求原执行，原worker确认前保持运行/事务结算。 G2b2b逐项核对：updates.cancel直接绑定cancel正式路线；可用updates、主要状态update-restart、实际结果cancel，原执行附带合同单列；对应源码/生成合同清单及整域实际状态验证，不以此当成功或兼容销项。",
-      "handler": "cancel",
+      "reason": "D5取消: 原正式更新execution/scope/代次/阶段固定，复用唯一TaskCancel内核，检查丢迟到/安装等实际结算；旧cancelUpdate及case已删。公开目标/请求/终态/准备取消/UI/恢复/竞态、最终全包App339.008s、race/vet/真实SSH/两门禁通过；实际MyGo原生及整体F/G/H/I继续。 G2b1逐项核对：updates.cancel显式关联cancel，与迁移前实际正式分支一致；完整状态/效果/任务合同共置仍待后续，不据此销项。 G2b2a逐项核对：updates.cancel准入为resolved-target，逆向策略none，均与改动前实际分支/载荷合同一致；完整状态/效果/任务及菜单提示集中继续。 H5逐项复核：活动更新按钮冻结原task/projection token并纳入原生key；读取进度不发任务，不将旧点击转向新更新事务。 H11逐项复核：UI冻结原taskToken/projectionToken；pending下载点击不能进入校验阶段，fresh取消仅请求原执行，原worker确认前保持运行/事务结算。 G2b2b逐项核对：updates.cancel直接绑定cancel正式路线；可用updates、主要状态update-restart、实际结果cancel，原执行附带合同单列；对应源码/生成合同清单及整域实际状态验证，不以此当成功或兼容销项。 The command is declared and prepared in internal/feature/updates and registered by its package. Its admission, availability, state, result, parameters and place in the list are the same.",
+      "handler": "feature:updates.cancel",
       "admission": "resolved-target",
       "undo": "none",
       "availability": "updates",
@@ -18555,8 +18980,8 @@
     },
     "updates.check": {
       "route": "dedicated",
-      "reason": "D5检查: 原manager/scope/backend/任务代次正式准备执行发布；原checkUpdates和旧switch已删，实际检查/撤销候选事实与失败取消明确。安装/取消/揭示/restart继续兼容待迁移。 G2b1逐项核对：updates.check显式关联auxiliary，与迁移前实际正式分支一致；完整状态/效果/任务合同共置仍待后续，不据此销项。 G2b2a逐项核对：updates.check准入为resolved-target，逆向策略none，均与改动前实际分支/载荷合同一致；完整状态/效果/任务及菜单提示集中继续。 H11逐项复核：主UI与其它入口共用原正式检查handler，UI冻结projectionToken及原buttonkey；绘制/只读查询不调用checker，失败无update.checked成功事实。 G2b2b逐项核对：updates.check直接绑定auxiliary正式路线；可用updates、主要状态update-restart、实际结果update-restart，原执行附带合同单列；对应源码/生成合同清单及整域实际状态验证，不以此当成功或兼容销项。 定时入口复用正式检查，所有成功结果由原任务发布并更新检查摘要；失败保留远程候选并撤销旧本地候选。按渠道和源持久去重消息，下载另经明确安装命令。",
-      "handler": "auxiliary",
+      "reason": "D5检查: 原manager/scope/backend/任务代次正式准备执行发布；原checkUpdates和旧switch已删，实际检查/撤销候选事实与失败取消明确。安装/取消/揭示/restart继续兼容待迁移。 G2b1逐项核对：updates.check显式关联auxiliary，与迁移前实际正式分支一致；完整状态/效果/任务合同共置仍待后续，不据此销项。 G2b2a逐项核对：updates.check准入为resolved-target，逆向策略none，均与改动前实际分支/载荷合同一致；完整状态/效果/任务及菜单提示集中继续。 H11逐项复核：主UI与其它入口共用原正式检查handler，UI冻结projectionToken及原buttonkey；绘制/只读查询不调用checker，失败无update.checked成功事实。 G2b2b逐项核对：updates.check直接绑定auxiliary正式路线；可用updates、主要状态update-restart、实际结果update-restart，原执行附带合同单列；对应源码/生成合同清单及整域实际状态验证，不以此当成功或兼容销项。 定时入口复用正式检查，所有成功结果由原任务发布并更新检查摘要；失败保留远程候选并撤销旧本地候选。按渠道和源持久去重消息，下载另经明确安装命令。 The command is declared and prepared in internal/feature/updates and registered by its package. Its admission, availability, state, result, parameters and place in the list are the same.",
+      "handler": "feature:updates.check",
       "admission": "resolved-target",
       "undo": "none",
       "availability": "updates",
@@ -18565,8 +18990,8 @@
     },
     "updates.install": {
       "route": "dedicated",
-      "reason": "D5安装: 原目标/候选/状态快照/任务正式准备执行发布及实际持久结果，旧installUpdate、applyUpdateCancellation、taskNamedCancellationCleanup和case已删；真实签名/Manager IO公开专项及全量App342.128s、全包/vet/race/门禁通过。实际MyGo下载与原生验收、cancel/reveal/restart/health及整体F/G/H/I继续。 G2b1逐项核对：updates.install显式关联auxiliary，与迁移前实际正式分支一致；完整状态/效果/任务合同共置仍待后续，不据此销项。 G2b2a逐项核对：updates.install准入为resolved-target，逆向策略none，均与改动前实际分支/载荷合同一致；完整状态/效果/任务及菜单提示集中继续。 H5逐项复核：活动行固定原更新ProjectionToken，原生pending身份随候选/阶段变化失效，正式处理器唯一执行下载/安装。 H11逐项复核：主UI冻结原offer/token，原required任务、真实签名验证/原子备份/快照/事务/保存失败前缀保持；UI无candidate.Install或文件服务。 G2b2b逐项核对：updates.install直接绑定auxiliary正式路线；可用updates、主要状态update-restart、实际结果update-restart，原执行附带合同单列；对应源码/生成合同清单及整域实际状态验证，不以此当成功或兼容销项。",
-      "handler": "auxiliary",
+      "reason": "D5安装: 原目标/候选/状态快照/任务正式准备执行发布及实际持久结果，旧installUpdate、applyUpdateCancellation、taskNamedCancellationCleanup和case已删；真实签名/Manager IO公开专项及全量App342.128s、全包/vet/race/门禁通过。实际MyGo下载与原生验收、cancel/reveal/restart/health及整体F/G/H/I继续。 G2b1逐项核对：updates.install显式关联auxiliary，与迁移前实际正式分支一致；完整状态/效果/任务合同共置仍待后续，不据此销项。 G2b2a逐项核对：updates.install准入为resolved-target，逆向策略none，均与改动前实际分支/载荷合同一致；完整状态/效果/任务及菜单提示集中继续。 H5逐项复核：活动行固定原更新ProjectionToken，原生pending身份随候选/阶段变化失效，正式处理器唯一执行下载/安装。 H11逐项复核：主UI冻结原offer/token，原required任务、真实签名验证/原子备份/快照/事务/保存失败前缀保持；UI无candidate.Install或文件服务。 G2b2b逐项核对：updates.install直接绑定auxiliary正式路线；可用updates、主要状态update-restart、实际结果update-restart，原执行附带合同单列；对应源码/生成合同清单及整域实际状态验证，不以此当成功或兼容销项。 The command is declared and prepared in internal/feature/updates and registered by its package. Its admission, availability, state, result, parameters and place in the list are the same.",
+      "handler": "feature:updates.install",
       "admission": "resolved-target",
       "undo": "none",
       "availability": "updates",
@@ -18575,8 +19000,8 @@
     },
     "updates.recovery.reveal": {
       "route": "dedicated",
-      "reason": "D5恢复定位：原Scope/确切磁盘事务及保留脚本校验后由正式独立任务调用冻结Revealer，发布实际启动/接收事实与失败前缀；旧helper和兼容case已删除，终态/迟到/关闭/恢复不重放/错误显示专项通过，原生Finder验收待D5整体。 G2b1逐项核对：updates.recovery.reveal显式关联auxiliary，与迁移前实际正式分支一致；完整状态/效果/任务合同共置仍待后续，不据此销项。 G2b2a逐项核对：updates.recovery.reveal准入为resolved-target，逆向策略none，均与改动前实际分支/载荷合同一致；完整状态/效果/任务及菜单提示集中继续。 H11逐项复核：UI只传原projectionToken，原工具hash/path/manager/任务归执行层；真实失败/部分启动和重试错误归属保持，不在UI调Finder或shell。 G2b2b逐项核对：updates.recovery.reveal直接绑定auxiliary正式路线；可用updates、主要状态update-restart、实际结果update-restart，原执行附带合同单列；对应源码/生成合同清单及整域实际状态验证，不以此当成功或兼容销项。",
-      "handler": "auxiliary",
+      "reason": "D5恢复定位：原Scope/确切磁盘事务及保留脚本校验后由正式独立任务调用冻结Revealer，发布实际启动/接收事实与失败前缀；旧helper和兼容case已删除，终态/迟到/关闭/恢复不重放/错误显示专项通过，原生Finder验收待D5整体。 G2b1逐项核对：updates.recovery.reveal显式关联auxiliary，与迁移前实际正式分支一致；完整状态/效果/任务合同共置仍待后续，不据此销项。 G2b2a逐项核对：updates.recovery.reveal准入为resolved-target，逆向策略none，均与改动前实际分支/载荷合同一致；完整状态/效果/任务及菜单提示集中继续。 H11逐项复核：UI只传原projectionToken，原工具hash/path/manager/任务归执行层；真实失败/部分启动和重试错误归属保持，不在UI调Finder或shell。 G2b2b逐项核对：updates.recovery.reveal直接绑定auxiliary正式路线；可用updates、主要状态update-restart、实际结果update-restart，原执行附带合同单列；对应源码/生成合同清单及整域实际状态验证，不以此当成功或兼容销项。 The command is declared and prepared in internal/feature/updates and registered by its package. Its admission, availability, state, result, parameters and place in the list are the same.",
+      "handler": "feature:updates.recovery.reveal",
       "admission": "resolved-target",
       "undo": "none",
       "availability": "updates",

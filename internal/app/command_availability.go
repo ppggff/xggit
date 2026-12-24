@@ -31,7 +31,6 @@ const (
 	availableDiagnosticRead feature.AvailabilityID = "diagnostic-read"
 	availableDiagnosticOpen feature.AvailabilityID = "diagnostic-open"
 	availableContent        feature.AvailabilityID = "content"
-	availableUpdates        feature.AvailabilityID = "updates"
 	availableCatalogClosure feature.AvailabilityID = "catalog-closure"
 	availableSharedProfile  feature.AvailabilityID = "shared-profile"
 	availableCatalogPanel   feature.AvailabilityID = "catalog-panel"
@@ -69,7 +68,6 @@ const (
 	availableRedo           feature.AvailabilityID = "redo"
 	availableRepositoryOpen feature.AvailabilityID = "repository-open"
 	availableRepoBrowse     feature.AvailabilityID = "repository-browse"
-	availableRestart        feature.AvailabilityID = "restart"
 )
 
 var commandAvailabilityProfiles map[feature.AvailabilityID]availabilityProfile
@@ -165,7 +163,6 @@ func buildCommandAvailabilityProfiles() map[feature.AvailabilityID]availabilityP
 		availableDiagnosticRead: {rules: []availabilityRule{closing, availabilityCheck(availableDiagnosticWindow), availabilityCheck(availableDiagnosticTarget), owner, window}},
 		availableDiagnosticOpen: {rules: []availabilityRule{closing, availabilityCheck(availableDiagnosticWindow), owner, window}},
 		availableContent:        {rules: []availabilityRule{closing, availabilityCheck(func(a availabilityContext, _ commandDefinition) string { return a.contentCommandDisabled() }), owner, window}},
-		availableUpdates:        {rules: []availabilityRule{closing, availabilityCheck(func(a availabilityContext, d commandDefinition) string { return a.updateCommandDisabled(d.ID) }), owner, window}},
 		availableCatalogClosure: terminal(func(a availabilityContext, _ commandDefinition) string { return a.catalogClosureDisabled() }),
 		availableSharedProfile:  terminal(func(a availabilityContext, _ commandDefinition) string { return a.sharedProfileDisabled() }),
 		availableCatalogPanel:   terminal(func(a availabilityContext, d commandDefinition) string { return a.catalogPanelDisabled(d.ID) }),
@@ -326,7 +323,6 @@ func buildCommandAvailabilityProfiles() map[feature.AvailabilityID]availabilityP
 			}
 			return ""
 		})),
-		availableRestart: {rules: []availabilityRule{closing, owner, availabilityFinish(func(a availabilityContext, _ commandDefinition) string { return a.restartDisabled() })}},
 	}
 	for _, id := range []feature.AvailabilityID{availableRepoClose, availablePageClose, availablePageRefresh} {
 		p := profiles[id]

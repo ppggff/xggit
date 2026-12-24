@@ -15,7 +15,6 @@ import (
 	"xggit/internal/feature"
 	"xggit/internal/logconsole"
 	"xggit/internal/repocatalog"
-	"xggit/internal/updatecontrol"
 )
 
 type UICommandFormState struct {
@@ -27,10 +26,6 @@ type UICommandFormState struct {
 }
 type auxiliaryIntent struct {
 	messageRead    *historyMetadataRequest
-	restart        *restartIntent
-	updateRecovery *updatecontrol.Reveal
-	updateInstall  *updatecontrol.Install
-	updateCheck    *updatecontrol.Check
 	titlebar       *titlebarSettingsIntent
 	logMaintenance *diagnosticMaintenanceIntent
 	logRead        *diagnosticReadIntent
@@ -55,7 +50,7 @@ func auxiliaryCommand(id string) bool {
 	if id == "notification.history" || id == "ui.mark.set" || id == "ui.mark.clear" || id == "repo.ssh.help" {
 		return true
 	}
-	return id == "app.restart" || id == "updates.recovery.reveal" || id == "updates.install" || updateReadCommand(id) || titlebarSettingsCommand(id) || id == "diagnostics.clean" || diagnosticReadCommand(id) || diagnosticConsoleCommand(id) || catalogClosureCommand(id) || catalogPanelCommand(id) || versionFilesStateCommand(id) || themeEditCommand(id) || panelOpenCommand(id) || id == "commands.output" || id == "automation.configure" || id == "automation.report" || id == "commands.sequence.cancel" || id == "message.open" || id == "commands.form" || id == "panel.close" || definitionCommand(id) || commandLibraryCommand(id) || navigatorInputCommand(id) || draftCommand(id) || operationControlCommand(id)
+	return titlebarSettingsCommand(id) || id == "diagnostics.clean" || diagnosticReadCommand(id) || diagnosticConsoleCommand(id) || catalogClosureCommand(id) || catalogPanelCommand(id) || versionFilesStateCommand(id) || themeEditCommand(id) || panelOpenCommand(id) || id == "commands.output" || id == "automation.configure" || id == "automation.report" || id == "commands.sequence.cancel" || id == "message.open" || id == "commands.form" || id == "panel.close" || definitionCommand(id) || commandLibraryCommand(id) || navigatorInputCommand(id) || draftCommand(id) || operationControlCommand(id)
 }
 func formState(id string, values map[string]string) UICommandFormState {
 	v := UICommandFormState{ID: id, Key: cmdkernel.Key(values), Fields: len(values)}
@@ -110,8 +105,8 @@ func (a *App) panelAux(panel string) (*feature.PanelSummary, error) {
 	case "operations":
 		v.Visible, v.Session = a.actionView.open, a.actionView.session
 	case "updates":
-		v.Visible, v.Session = a.updates.open, a.updates.panelSession
-		v.Key = cmdkernel.Key(a.updates.transaction)
+		v.Visible, v.Session = a.updates.State.Open(), a.updates.State.Session()
+		v.Key = cmdkernel.Key(a.updates.State.Transaction())
 	case "about":
 		v.Visible, v.Session = a.about.state.Open(), a.about.state.Session()
 	case "navigator":
@@ -137,18 +132,6 @@ func (a *App) resolveAuxiliary(id string, args cmdexec.Args) (*auxiliaryIntent, 
 	}
 	if id == "repo.ssh.help" {
 		return a.resolveSSHHelp()
-	}
-	if id == "app.restart" {
-		return a.resolveRestart(args)
-	}
-	if id == "updates.recovery.reveal" {
-		return a.resolveUpdateRecovery(args)
-	}
-	if updateReadCommand(id) {
-		return a.resolveUpdateCheck(args)
-	}
-	if id == "updates.install" {
-		return a.resolveUpdateInstall(args)
 	}
 	if titlebarSettingsCommand(id) {
 		return a.resolveTitlebarSettings(id, args)
@@ -313,8 +296,7 @@ func (a *App) resolveAuxiliary(id string, args cmdexec.Args) (*auxiliaryIntent, 
 				a.actionView.open = false
 				a.actionView.session = after.Session
 			case "updates":
-				a.updates.open = false
-				a.updates.panelSession = after.Session
+				a.updates.State = a.updates.State.WithOpen(false, after.Session)
 			case "about":
 				a.about.state = a.about.state.WithOpen(false, after.Session)
 			case "navigator":
@@ -406,30 +388,11 @@ func (a *App) newAuxiliaryExecution(result cmdexec.Result, v *auxiliaryIntent) (
 	}
 	e := cmdexec.New(result, k, v)
 	k.OnTerminal = func() {
-		if p := v.restart; p != nil {
-			a.releaseRestart(p)
-			v.restart = nil
-			e.Result.AfterToken = a.uiStateToken()
-		}
 		v.swap = nil
 		v.messageRead = nil
 		v.validate = nil
 		v.afterApply = nil
 		v.persist = nil
-		if p := v.updateCheck; p != nil {
-			a.updates.checkControl.ReleaseCheck(p)
-		}
-		v.updateCheck = nil
-		if p := v.updateInstall; p != nil {
-			if u := &a.updates; u.checkControl.ReleaseInstall(p, u.manager) {
-				u.installing = false
-			}
-		}
-		v.updateInstall = nil
-		if p := v.updateRecovery; p != nil {
-			a.updates.revealControl.ReleaseReveal(p)
-		}
-		v.updateRecovery = nil
 		if t := v.titlebar; t != nil {
 			t.next = prefs{}
 			t.key = ""
@@ -467,18 +430,6 @@ func (a *App) newAuxiliaryExecution(result cmdexec.Result, v *auxiliaryIntent) (
 	return e, nil
 }
 func (a *App) applyAuxiliary(e *cmdexec.Execution) error {
-	if e.Result.CommandID == "app.restart" && (auxiliaryOf(e) == nil || auxiliaryOf(e).restart == nil) {
-		return fmt.Errorf("缺少正式重启合同")
-	}
-	if e.Result.CommandID == "updates.recovery.reveal" && (auxiliaryOf(e) == nil || auxiliaryOf(e).updateRecovery == nil) {
-		return fmt.Errorf("缺少正式恢复定位合同")
-	}
-	if e.Result.CommandID == "updates.install" && (auxiliaryOf(e) == nil || auxiliaryOf(e).updateInstall == nil) {
-		return fmt.Errorf("缺少正式更新安装合同")
-	}
-	if updateReadCommand(e.Result.CommandID) && (auxiliaryOf(e) == nil || auxiliaryOf(e).updateCheck == nil) {
-		return fmt.Errorf("缺少正式更新检查合同")
-	}
 	if titlebarSettingsCommand(e.Result.CommandID) && (auxiliaryOf(e) == nil || auxiliaryOf(e).titlebar == nil) {
 		return fmt.Errorf("缺少正式标题栏设置合同")
 	}
@@ -502,18 +453,6 @@ func (a *App) applyAuxiliary(e *cmdexec.Execution) error {
 	}
 	if e.Result.CommandID == "repo.ssh.help" {
 		return a.applySSHHelp(e)
-	}
-	if v := auxiliaryOf(e).restart; v != nil {
-		return a.applyRestart(e, v)
-	}
-	if v := auxiliaryOf(e).updateRecovery; v != nil {
-		return a.applyUpdateRecovery(e, v)
-	}
-	if v := auxiliaryOf(e).updateInstall; v != nil {
-		return a.applyUpdateInstall(e, v)
-	}
-	if v := auxiliaryOf(e).updateCheck; v != nil {
-		return a.applyUpdateCheck(e, v)
 	}
 	if v := auxiliaryOf(e).titlebar; v != nil {
 		return a.applyTitlebarSettings(e, v)

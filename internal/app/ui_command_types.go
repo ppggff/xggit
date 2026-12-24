@@ -27,8 +27,6 @@ type UICommandRequest struct {
 	Source    string                `json:"source,omitempty"`
 	candidate *navCandidate
 	sequence  *sequenceInvocation
-
-	automaticUpdate bool
 }
 
 type uiCommandRuntime struct {

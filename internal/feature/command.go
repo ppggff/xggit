@@ -17,6 +17,9 @@ type ResultID string
 // StateWorkspace is the contract of the open repositories and pages.
 const StateWorkspace StateID = "workspace"
 
+// StateUpdate is the contract of updates and of the restart that ends them.
+const StateUpdate StateID = "update-restart"
+
 type StateContract struct {
 	ID          string   `json:"id"`
 	Owners      []string `json:"owners"`

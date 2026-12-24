@@ -134,7 +134,7 @@ App.themeUI theme runtime - 0
 App.themeEditor theme state Panels.ThemeEditor 3
 App.themeNotice theme state - 1
 App.themeNoticeToken theme state - 0
-App.updates updates runtime Panels.Updates 22
+App.updates updates runtime Panels.Updates 4
 App.updatesUI updates runtime - 0
 App.versionFiles versions state Panels.VersionFiles 9
 App.restoreActive workspace runtime - 1

@@ -4,12 +4,13 @@ import (
 	"fmt"
 	"slices"
 
-	"github.com/egoist/mygo/ui"
 	"xggit/internal/activityui"
 	"xggit/internal/activityview"
 	"xggit/internal/buildinfo"
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
+
+	"github.com/egoist/mygo/ui"
 )
 
 // The frame's executable targets stay in the host. Its component model contains
@@ -28,7 +29,7 @@ type activityFrame struct {
 
 func (a *App) activityUpdateProjection(locale string) activityview.Update {
 	t := func(key string) string { return localize(locale, key) }
-	u := a.updateUIState()
+	u := a.updates.Summary(a.updatesHost())
 	text := t("当前版本") + " · " + buildinfo.Version
 	restartReady := u.SwapOnExit || u.Phase == "installed" && u.Version != buildinfo.Version
 	if u.Checking {
@@ -45,14 +46,14 @@ func (a *App) activityUpdateProjection(locale string) activityview.Update {
 		text = t("更新已准备，退出后安装") + " · " + u.Version
 	} else if restartReady {
 		text = t("更新已安装，重启后使用") + " · " + u.Version
-	} else if a.activityHasUpdate() {
+	} else if a.updates.Offers() {
 		text = u.AvailableVersion + " · " + t("可用版本")
 	}
 	if u.CancelRequested {
 		text = t("已请求取消，请等待更新事务结算")
 	}
 	d, _ := findCommand("app.updates")
-	v := activityview.Update{Key: "app.updates", Text: text, Label: t("版本与更新"), Disabled: a.commandDisabled(d), Error: u.Error, Busy: a.updates.job.Busy, ShowProgress: u.Installing && u.Total > 0, RestartReady: restartReady}
+	v := activityview.Update{Key: "app.updates", Text: text, Label: t("版本与更新"), Disabled: a.commandDisabled(d), Error: u.Error, Busy: a.updates.Task().Busy, ShowProgress: u.Installing && u.Total > 0, RestartReady: restartReady}
 	if v.ShowProgress {
 		v.Progress = min(1, float64(u.Downloaded)/float64(u.Total))
 	}
@@ -70,7 +71,7 @@ func (a *App) activityProjection(c *ui.Context, jobs []UIActivityJob) activityFr
 		Source string
 		Epoch  uint64
 	}{f.panel, f.open, f.sourceKey, f.epoch})
-	v := activityview.Values{NoRecentHover: a.prefs.noListHover("recent"), Identity: identity, Open: a.activity.open, Active: len(jobs) > 0 || a.updates.job.Busy, HasUpdate: a.activityHasUpdate(), Motion: !a.prefs.ActivityMotionDisabled}
+	v := activityview.Values{NoRecentHover: a.prefs.noListHover("recent"), Identity: identity, Open: a.activity.open, Active: len(jobs) > 0 || a.updates.Task().Busy, HasUpdate: a.updates.Offers(), Motion: !a.prefs.ActivityMotionDisabled}
 	v.Font, v.FontSize = a.prefs.regionFont("chrome", "", 0)
 	v.Update = a.activityUpdateProjection(c.Locale())
 	rows := []activityview.Job{}

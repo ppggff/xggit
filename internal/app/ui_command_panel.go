@@ -837,7 +837,7 @@ func (a *App) commandFormDisabled(d UICommandSpec) string {
 	}
 	owned := featureOwned(d.ID)
 	named := a.commands.panel.values["page"] != "" || owned && a.commands.panel.values["repository"] != ""
-	if definition.admission != feature.AdmitForeground && named && !a.restartPending() {
+	if definition.admission != feature.AdmitForeground && named && !a.restarts.Pending() {
 		args, err := parseCommandArguments(definition, a.panelCommandArguments(d))
 		if err != nil {
 			return a.tr(err.Error())

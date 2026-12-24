@@ -100,7 +100,7 @@ func buildFormalCommandRoutes() map[commandHandler]commandRoute {
 			(*App).resolveRepositoryBrowse, (*App).newAuxiliaryExecution, (*App).applyAuxiliary,
 			func(*auxiliaryIntent, repositoryBrowseRequest) commandInvocation { return commandInvocation{} }),
 		handleAuxiliary: typedCommandRoute(auxiliaryCommand, []feature.ResultID{feature.ResultAuxiliary, feature.ResultCatalog, feature.ResultTheme, feature.ResultDefinitions, feature.ResultUpdate, feature.ResultLog, feature.ResultReading, feature.ResultExternal}, (*App).resolveAuxiliary, (*App).newAuxiliaryExecution, (*App).applyAuxiliary, func(v *auxiliaryIntent, _ cmdexec.Args) commandInvocation {
-			return commandInvocation{applicationControl: v.restart != nil || v.catalogClosure != nil || v.logConsole != nil || v.logRead != nil}
+			return commandInvocation{applicationControl: v.catalogClosure != nil || v.logConsole != nil || v.logRead != nil}
 		}),
 		handleUndo: typedCommandRoute(commandIDs("history.undo", "history.redo"), []feature.ResultID{feature.ResultUndo}, (*App).resolveUndoReplay, (*App).newUndoReplayExecution, (*App).applyUndoReplay, func(v *undoReplayIntent, _ cmdexec.Args) commandInvocation {
 			return commandInvocation{owner: v.owner, applicationControl: true}
@@ -129,7 +129,7 @@ func buildFormalCommandRoutes() map[commandHandler]commandRoute {
 		}),
 		handleReadLifecycle: {results: []feature.ResultID{feature.ResultReading, feature.ResultRepository, feature.ResultCatalog, feature.ResultSelection}, accepts: readLifecycleCommand, prepare: prepareLifecycleCommand, candidate: true},
 		handleWorkspace:     candidateCommandRoute(typedCommandRoute(workspaceCommand, []feature.ResultID{feature.ResultRepository}, (*App).resolveWorkspace, (*App).newWorkspaceExecution, (*App).applyWorkspace, func(v *workspaceIntent, _ cmdexec.Args) commandInvocation { return commandInvocation{owner: v.owner} })),
-		handleCancel:        {results: []feature.ResultID{feature.ResultCancel}, accepts: commandIDs("task.cancel", "page.cancel", "diagnostics.cancel", "updates.cancel"), prepare: prepareCancelCommand},
+		handleCancel:        {results: []feature.ResultID{feature.ResultCancel}, accepts: commandIDs("task.cancel", "page.cancel", "diagnostics.cancel"), prepare: prepareCancelCommand},
 		handleFilesFilter: requestCommandRoute(commandIDs("files.filter"), []feature.ResultID{feature.ResultReading},
 			(*App).resolveFilesFilter, (*App).newFilesViewExecution, (*App).applyFilesView,
 			func(v *filesViewIntent, _ filesFilterRequest) commandInvocation {
@@ -242,8 +242,6 @@ func prepareCancelCommand(a *App, req UICommandRequest, args cmdexec.Args) (*pre
 	var v *taskCancelIntent
 	var err error
 	switch req.ID {
-	case "updates.cancel":
-		v, err = a.resolveUpdateCancel(args)
 	case "diagnostics.cancel":
 		v, err = a.resolveDiagnosticCancel(args)
 	case "page.cancel":

@@ -13,6 +13,7 @@ import (
 	"xggit/internal/buildinfo"
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
+	"xggit/internal/feature"
 	"xggit/internal/gitread"
 	"xggit/internal/pagekind"
 	"xggit/internal/selfupdate"
@@ -60,7 +61,7 @@ func TestActivitySettingsAndPanelRestoreWithoutReplay(t *testing.T) {
 	b.load()
 	b.resume = &workspaceRuntime{panels: &saved.Panels}
 	b.restorePanels()
-	if !b.activity.open || !b.prefs.ActivityMotionDisabled || !*b.settingsDraft.ActivityMotion || len(b.commands.order) != 0 || b.activity.view.Metrics().HasClock || b.updates.job.Busy {
+	if !b.activity.open || !b.prefs.ActivityMotionDisabled || !*b.settingsDraft.ActivityMotion || len(b.commands.order) != 0 || b.activity.view.Metrics().HasClock || b.updates.Task().Busy {
 		t.Fatal("restore replayed an action or applied a draft")
 	}
 	if !readingSettings(b.prefs, readingPrefs{}).ActivityMotionDisabled {
@@ -108,17 +109,16 @@ func TestActivityUsesRuntimeJobsAndManualUpdateOnly(t *testing.T) {
 			t.Fatal("query advances animation")
 		}
 	}
-	if done, _ := a.updates.checkControl.Progress(); a.updates.job.Busy || a.updates.installing || done != 0 {
+	if done, _ := updateControl(a).Progress(); a.updates.Task().Busy || a.updates.State.Installing() || done != 0 {
 		t.Fatal("query starts download")
 	}
-	a.updates.job.Busy = true
+	a.updates.Task().Busy = true
 	if next := a.activityUIState(); next.Mode != "tasks" || len(next.Jobs) != len(v.Activity.Jobs) {
 		t.Fatal("update row duplicated as a generic task", next)
 	}
-	a.updates.job.Busy = false
-	a.updates.transaction.Phase = "installed"
-	a.updates.transaction.Version = buildinfo.Version
-	if a.activityHasUpdate() {
+	a.updates.Task().Busy = false
+	setUpdateTransaction(a, selfupdate.Transaction{Phase: "installed", Version: buildinfo.Version})
+	if a.updates.Offers() {
 		t.Fatal("current version marked as available")
 	}
 }
@@ -150,7 +150,7 @@ func TestActivityDirectCancelTargetsBackgroundPageAndRejectsStale(t *testing.T) 
 		t.Fatal(err)
 	}
 	last, _ := a.UICommandResult(a.commands.order[len(a.commands.order)-1])
-	if p.fileJob.Busy || !q.fileJob.Busy || !a.activity.open || s.current() != q || last.CommandID != "task.cancel" || last.Status != "completed" || taskFact.In(last.Receipts[0].Effects[0].After).Owner != p.id {
+	if p.fileJob.Busy || !q.fileJob.Busy || !a.activity.open || s.current() != q || last.CommandID != "task.cancel" || last.Status != "completed" || feature.TaskFact.In(last.Receipts[0].Effects[0].After).Owner != p.id {
 		t.Fatal("row canceled foreground instead of captured background task", last)
 	}
 	p.fileJob = cmdexec.Slot{Busy: true, Seq: 5}
@@ -300,7 +300,7 @@ func TestActivityPaintOnlyAnimationAndReducedMotion(t *testing.T) {
 	if a.activity.view.Metrics().Phase != phase || builds != count {
 		t.Fatal("settled idle title bar scheduled work")
 	}
-	a.updates.job.Busy = true
+	a.updates.Task().Busy = true
 	tt.Frame()
 	before := a.UIState().Token
 	count = builds
@@ -309,7 +309,7 @@ func TestActivityPaintOnlyAnimationAndReducedMotion(t *testing.T) {
 	if a.activity.view.Metrics().Phase <= phase || builds != count || a.UIState().Token != before {
 		t.Fatal("animation rebuilt UI or changed semantic state", builds, count, a.activity.view.Metrics().Phase, phase)
 	}
-	a.updates.job.Busy = false
+	a.updates.Task().Busy = false
 	tt.Frame()
 	for range 20 {
 		tt.Advance(80 * time.Millisecond)
@@ -319,7 +319,7 @@ func TestActivityPaintOnlyAnimationAndReducedMotion(t *testing.T) {
 	if a.activity.view.Metrics().Phase != phase {
 		t.Fatal("activity motion did not settle")
 	}
-	a.updates.job.Busy = true
+	a.updates.Task().Busy = true
 	tt.SetPreferences(ui.Preferences{ReduceMotion: true})
 	settleKeyboard(tt)
 	phase = a.activity.view.Metrics().Phase
@@ -476,7 +476,7 @@ func TestActivityUpdateBadgeLeavesTitleBarGeometryAndParticlesInPlace(t *testing
 			t.Fatal("available update did not draw", width)
 		}
 
-		a.updates.transaction = selfupdate.Transaction{Phase: "installed", Version: "9.1.0"}
+		setUpdateTransaction(a, selfupdate.Transaction{Phase: "installed", Version: "9.1.0"})
 		tt.Frame()
 		checkGeometry()
 		restart := tt.Image()
@@ -495,8 +495,8 @@ func TestActivityUpdateBadgeLeavesTitleBarGeometryAndParticlesInPlace(t *testing
 			}
 		}
 
-		a.updates.checkControl = updatecontrol.Controller{}
-		a.updates.transaction = selfupdate.Transaction{}
+		*updateControl(a) = updatecontrol.Controller{}
+		setUpdateTransaction(a, selfupdate.Transaction{})
 		tt.Frame()
 		checkGeometry()
 		if !bytes.Equal(base.Pix, tt.Image().Pix) {

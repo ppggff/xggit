@@ -48,10 +48,13 @@ func applicationProcessDependencies(root string) ([]string, error) {
 			if dependency == navigation && owner != "xggit/internal/app" && !strings.Contains(rel, "/testdata/") {
 				violations = append(violations, "workspace navigation used outside the application host: "+rel)
 			}
-			if dependency == updateControlPackage && owner != "xggit/internal/app" {
-				violations = append(violations, "update control used outside the application host: "+rel)
+			if dependency == updateControlPackage && owner != updatesFeature {
+				violations = append(violations, "update control used outside its feature: "+rel)
 			}
-			if (dependency == processPackage || strings.HasPrefix(dependency, processPackage+"/")) && owner != processPackage && !strings.HasPrefix(owner, processPackage+"/") && rel != "internal/app/restart_commands.go" && rel != "internal/app/native_process_host.go" {
+			if dependency == updateExecutionPackage && !slices.Contains([]string{updatesFeature, updateControlPackage}, owner) && rel != "internal/app/updates_pages.go" {
+				violations = append(violations, "update execution used outside its owners: "+rel)
+			}
+			if (dependency == processPackage || strings.HasPrefix(dependency, processPackage+"/")) && owner != processPackage && !strings.HasPrefix(owner, processPackage+"/") && owner != restartFeature && rel != "internal/app/native_process_host.go" {
 				violations = append(violations, "unowned application process dependency: "+rel+":"+dependency)
 			}
 		}

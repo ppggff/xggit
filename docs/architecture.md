@@ -57,9 +57,9 @@ flowchart TD
 
 `app` 正在按功能拆成 `internal/feature/` 下的独立包。[files.txt](../internal/structure/files.txt) 列出每个文件归哪个功能、是否还要搬走，[fields.txt](../internal/structure/fields.txt) 列出 `App`、`page`、`session` 每个字段的归属、类别和对应的存档字段。
 
-已搬出的功能状态写成不可变的值：字段不导出，修改用 `With…` 方法返回新值，map 在出入时复制。`app` 在命令提交时把新值装进页面；窗口自己的提示，例如关于窗口的失败原因，由处理界面动作的代码在命令返回后写入。目前有 `feature/sidebar`（侧栏的过滤、排序、展开与选中）、`feature/about`（关于窗口的状态、显示模型和链接命令，窗口的挂载还在 `app`）、`feature/tag`（标签页）、`feature/external`（察觉仓库在应用之外的改动）和 `feature/avatars`（作者头像的设置项、作者查询和配色）。
+已搬出的功能状态写成不可变的值：字段不导出，修改用 `With…` 方法返回新值，map 在出入时复制。`app` 在命令提交时把新值装进页面；窗口自己的提示，例如关于窗口的失败原因，由处理界面动作的代码在命令返回后写入。目前有 `feature/sidebar`（侧栏的过滤、排序、展开与选中）、`feature/about`（关于窗口的状态、显示模型和链接命令，窗口的挂载还在 `app`）、`feature/tag`（标签页）、`feature/external`（察觉仓库在应用之外的改动）、`feature/avatars`（作者头像的设置项、作者查询和配色）、`feature/updates`（检查、安装、取消、恢复工具和健康确认）和 `feature/restart`（重启应用）。
 
-后两个没有命令，只有不可变的状态和它的规则。`external.Repository` 记着上次看到的内容、下次何时检查和失败次数，检查结果经 `Observed` 变成新的状态和一个 `Change`，说明引用或工作区有没有变；`app` 据此给页面做标记，并在合适的时候刷新。窗口是否在前台是另一个值 `external.Window`，每次来去都换一代，旧一代的结果不再安装。`avatars.Authors` 是页面已知的作者，查询由它的 `Next` 决定，图片的下载和缓存仍归 `avatar`。原生的焦点事件、定时器和任务槽留在 `app` 的 `external_host.go`、`external_pages.go` 和 `avatars_host.go`。
+`external` 和 `avatars` 没有命令，只有不可变的状态和它的规则。`external.Repository` 记着上次看到的内容、下次何时检查和失败次数，检查结果经 `Observed` 变成新的状态和一个 `Change`，说明引用或工作区有没有变；`app` 据此给页面做标记，并在合适的时候刷新。窗口是否在前台是另一个值 `external.Window`，每次来去都换一代，旧一代的结果不再安装。`avatars.Authors` 是页面已知的作者，查询由它的 `Next` 决定，图片的下载和缓存仍归 `avatar`。原生的焦点事件、定时器和任务槽留在 `app` 的 `external_host.go`、`external_pages.go` 和 `avatars_host.go`。
 
 `feature/tag` 是第一个完整搬出的功能，其余功能照它的分法：
 
@@ -79,7 +79,13 @@ flowchart TD
 
 每个功能用一个 `Feature()` 列出它的命令、状态合同和存档部分，`app` 只在 `internal/app/features.go` 的 `registeredFeatures` 里接入。功能包不导入 `app` 和别的功能。
 
-`updatecontrol` 早于这套接口，用自己的小接口声明应用事实、任务启动和提交，适配器在 `internal/app/update_commands.go`、`update_install_commands.go` 和 `update_recovery_commands.go`。更新的取消命令和启动后的健康确认仍在 `app`。
+更新和重启是有后台任务的功能，它们不直接接触执行对象。`feature.Answer` 是一份回执的写入口，`feature.Work` 是要在后台做的一段工作，写明名称以及取消后怎样结算：只读的工作丢弃结果，可能已经改动磁盘的工作按实际结果结算。任务只能经 `app` 的 `runWork` 启动，它用命令自己的 `TaskGuard` 核对结果仍属于谁。
+
+`feature/updates` 的 `Engine` 是一次运行里更新功能的全部内容：窗口与安装记录是不可变的 `State`，另有任务槽、检查计划和 `updatecontrol` 的两个控制器。`updatecontrol` 仍负责检查、安装和恢复工具各一步的次序，它要的适配器在功能包里。检查和安装共用一个槽，恢复工具单用一个。启动后的健康确认是 `Confirmation`，不是命令，也不保存。
+
+`feature/restart` 的 `Controller` 持有唯一的重启。重启跨过应用关闭：命令先保存工作区和设置，再请求退出，关闭过程依次调用 `Closable`、`Saved`、`Shutdown` 和 `HandedOver`，事件循环结束后才创建新进程，每一步都写进同一份回执。能退出和启动进程的 `Authority` 只在启动时由 `native_process_host.go` 交给它。
+
+`app` 里剩下的是 `updates_pages.go`、`updates_host.go`、`restart_pages.go`、`native_process_host.go` 和共用的 `feature_work.go`。
 
 ## 命令路径
 

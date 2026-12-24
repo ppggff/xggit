@@ -19,15 +19,18 @@ import (
 	"testing"
 	"time"
 
-	"github.com/egoist/mygo/ui"
 	"xggit/internal/buildinfo"
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/diagnostic"
+	"xggit/internal/feature"
+	"xggit/internal/feature/updates"
 	"xggit/internal/selfupdate"
 	"xggit/internal/sessionstate"
 	"xggit/internal/updatecontrol"
 	"xggit/internal/updateexec"
+
+	"github.com/egoist/mygo/ui"
 )
 
 // The source/candidate transport is an explicit test service; bundle signing,
@@ -76,7 +79,7 @@ func managedUpdateCommandFixture(t *testing.T) (*App, *selfupdate.Manager, chan 
 	a, _, q, checker := updateCommandFixture(t)
 	// The check-only fixture's empty target is not an installable bundle. Close
 	// that exact owner, then admit this separate owned signed application.
-	a.updates.manager.Close()
+	a.updates.Manager().Close()
 	root := t.TempDir()
 	target, candidate := filepath.Join(root, "owned.app"), filepath.Join(root, "candidate.app")
 	writeSignedUpdateFixture(t, target, "1.0.0")
@@ -86,7 +89,7 @@ func managedUpdateCommandFixture(t *testing.T) (*App, *selfupdate.Manager, chan 
 		t.Fatal(err)
 	}
 	t.Cleanup(m.Close)
-	a.updates.manager = m
+	setUpdateManager(a, m)
 	checker.target = m.Metadata().Target
 	offered := &updateInstallFixtureCandidate{info: updateexec.Summary{Version: "1.1.0"}}
 	staged, aside := filepath.Join(root, "staged.app"), filepath.Join(root, "aside.app")
@@ -232,7 +235,7 @@ func TestLocalUpdateDetectsAndInstallsSignedSameVersionBuild(t *testing.T) {
 	if err := os.WriteFile(archivePath, contents, 0600); err != nil {
 		t.Fatal(err)
 	}
-	checker := a.updates.backend.checker.(*updateCheckFixtureClient)
+	checker := updateChecker(a)
 	checker.check = func(ctx context.Context) (updateexec.Candidate, error) {
 		offer, err := selfupdate.CheckLocalRelease(ctx, metadata.StateDir, running)
 		if offer == nil || err != nil {
@@ -243,14 +246,14 @@ func TestLocalUpdateDetectsAndInstallsSignedSameVersionBuild(t *testing.T) {
 				return selfupdate.InstallLocalRelease(ctx, metadata.StateDir, target, running, *offer, progress, transact)
 			}}, nil
 	}
-	a.updates.checks.Start(time.Now())
-	a.maintainLocalUpdateInbox()
+	updateSchedule(a).Start(time.Now())
+	a.updates.WatchInbox(a.updatesHost())
 	awaitDiagnosticOwner(t, queue)()
-	if a.updateUIState().CandidateBuild != "2" || !a.activityHasUpdate() {
-		t.Fatal("the inbox did not publish an update for the same version", a.updateUIState())
+	if a.updates.Summary(a.updatesHost()).CandidateBuild != "2" || !a.updates.Offers() {
+		t.Fatal("the inbox did not publish an update for the same version", a.updates.Summary(a.updatesHost()))
 	}
 	roots := len(a.commands.order)
-	a.maintainLocalUpdateInbox()
+	a.updates.WatchInbox(a.updatesHost())
 	if len(a.commands.order) != roots {
 		t.Fatal("the same manifest started another check")
 	}
@@ -268,7 +271,7 @@ func TestLocalUpdateDetectsAndInstallsSignedSameVersionBuild(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	a.updates.transaction = prior
+	setUpdateTransaction(a, prior)
 	run := func(id string) cmdexec.Result {
 		t.Helper()
 		r := a.ExecuteUICommand(a.pageCommandRequest(id, "{}"))
@@ -280,7 +283,7 @@ func TestLocalUpdateDetectsAndInstallsSignedSameVersionBuild(t *testing.T) {
 	}
 	originalCheck := checker.check
 	for _, mode := range []string{"offline", "manifest", "archive"} {
-		token := a.updateProjectionToken()
+		token := a.updates.Token(a.commandRun())
 		if mode == "archive" {
 			contents[0] ^= 1
 			if err := os.WriteFile(archivePath, contents, 0600); err != nil {
@@ -301,8 +304,8 @@ func TestLocalUpdateDetectsAndInstallsSignedSameVersionBuild(t *testing.T) {
 			}
 		}
 		got := run(id)
-		state := a.updateUIState()
-		if got.Status != "failed" || len(presentationFacts(got, "update.offer.invalidated")) != 1 || len(presentationFacts(got, "update.transaction.prepared")) != 0 || !state.LocalRejected || state.Candidate != "" || state.CandidateBuild != "" || a.activityHasUpdate() || a.updateCommandDisabled("updates.install") == "" || token == state.Token {
+		state := a.updates.Summary(a.updatesHost())
+		if got.Status != "failed" || len(presentationFacts(got, "update.offer.invalidated")) != 1 || len(presentationFacts(got, "update.transaction.prepared")) != 0 || !state.LocalRejected || state.Candidate != "" || state.CandidateBuild != "" || a.updates.Offers() || updateDisabled(a, "updates.install") == "" || token == state.Token {
 			t.Fatal(mode, got.Status, got.Error, state)
 		}
 		if current, err := manager.Load(); err != nil || current != prior || state.TransactionID != prior.ID || !state.RecoveryAvailable {
@@ -320,10 +323,10 @@ func TestLocalUpdateDetectsAndInstallsSignedSameVersionBuild(t *testing.T) {
 		}
 		checker.localRejected = false
 		checker.check = originalCheck
-		if retry := run("updates.check"); retry.Status != "completed" || a.updateUIState().CandidateBuild != "2" || a.updateUIState().LocalRejected {
-			t.Fatal(mode, retry.Status, retry.Error, a.updateUIState())
+		if retry := run("updates.check"); retry.Status != "completed" || a.updates.Summary(a.updatesHost()).CandidateBuild != "2" || a.updates.Summary(a.updatesHost()).LocalRejected {
+			t.Fatal(mode, retry.Status, retry.Error, a.updates.Summary(a.updatesHost()))
 		}
-		if _, err := a.resolveUpdateInstall(cmdexec.Args{ProjectionToken: token}); err == nil {
+		if _, err := prepareUpdate(a, "updates.install", cmdexec.Args{ProjectionToken: token}); err == nil {
 			t.Fatal("old install token accepted")
 		}
 	}
@@ -344,13 +347,13 @@ func TestLocalUpdateDetectsAndInstallsSignedSameVersionBuild(t *testing.T) {
 	if !tt.HasText("重启并使用新版本") {
 		t.Fatal("same-version update did not offer a restart")
 	}
-	a.startUpdateHealth()
-	if a.updates.health != nil {
+	a.confirmUpdate()
+	if a.updates.Confirming() {
 		t.Fatal("the old running build tried to confirm the update")
 	}
 	buildinfo.Build = "2"
-	a.updates.healthChecked = false
-	a.startUpdateHealth()
+	a.updates.State = updates.State{}.WithTransaction(a.updates.State.Transaction()).WithOpen(a.updates.State.Open(), a.updates.State.Session())
+	a.confirmUpdate()
 	awaitDiagnosticOwner(t, queue)()
 	tx, err = manager.Load()
 	if err != nil || tx.Phase != "healthy" || tx.Build != "2" {
@@ -367,7 +370,7 @@ func TestUpdateInstallPublishesRealOwnedBundleAndIndependentProgress(t *testing.
 		return original(ctx, target, progress)
 	}
 	r := a.ExecuteUICommand(a.pageCommandRequest("updates.install", `{}`))
-	if r.Status != "accepted" || a.updates.job.Binding != nil || !a.updates.installing || !a.resume.persisted {
+	if r.Status != "accepted" || a.updates.Task().Binding != nil || !a.updates.State.Installing() || !a.resume.persisted {
 		t.Fatal(r.Status, r.Error)
 	}
 	awaitDiagnosticOwner(t, q)()
@@ -384,18 +387,18 @@ func TestUpdateInstallPublishesRealOwnedBundleAndIndependentProgress(t *testing.
 	if err := selfupdate.VerifyBundle(t.Context(), m.Metadata().Target, m.Metadata().Identity, "1.1.0", m.Metadata().Architecture); err != nil {
 		t.Fatal(err)
 	}
-	if auxiliaryOf(a.commands.executions[r.RequestID]).updateInstall != nil || updateCandidateVersion(a) != "" || a.updates.installing {
+	if _, install := updateControl(a).Running(); install != nil || !reflect.DeepEqual(taskGuardOf(a.commands.executions[r.RequestID], a.updates.Task().Seq), feature.Gone()) || updateCandidateVersion(a) != "" || a.updates.State.Installing() {
 		t.Fatal("terminal retained installation authority")
 	}
-	before := a.updateUIState()
+	before := a.updates.Summary(a.updatesHost())
 	lateProgress(900, 900)
-	after := a.updateUIState()
+	after := a.updates.Summary(a.updatesHost())
 	if before.Downloaded != 64 || after.Downloaded != 64 || after.Total != 64 {
 		t.Fatal("late progress rewrote completed run", before, after)
 	}
 	facts := presentationFacts(got, "update.transaction.settled")
-	installationFact.In(facts[0].After).Version = "mutated"
-	if installationFact.In(presentationFacts(mustUICommandResult(t, a, r.RequestID), "update.transaction.settled")[0].After).Version != "1.1.0" {
+	updates.InstallFact.In(facts[0].After).Version = "mutated"
+	if updates.InstallFact.In(presentationFacts(mustUICommandResult(t, a, r.RequestID), "update.transaction.settled")[0].After).Version != "1.1.0" {
 		t.Fatal("installation receipt leaked shared state")
 	}
 }
@@ -434,8 +437,8 @@ func TestUpdateInstallCancellationSettlesActualBeforeAndAfterReplacement(t *test
 				t.Fatal("installer did not start")
 			}
 			c := a.ExecuteUICommand(a.pageCommandRequest("updates.cancel", `{}`))
-			if c.Status != "completed" || !a.updates.job.Busy || !a.updates.installing {
-				t.Fatal("cancel released unsettled transaction", c, a.updates.job.Busy)
+			if c.Status != "completed" || !a.updates.Task().Busy || !a.updates.State.Installing() {
+				t.Fatal("cancel released unsettled transaction", c, a.updates.Task().Busy)
 			}
 			select {
 			case <-acknowledged:
@@ -450,7 +453,7 @@ func TestUpdateInstallCancellationSettlesActualBeforeAndAfterReplacement(t *test
 			got := mustUICommandResult(t, a, r.RequestID)
 			data, ok := got.Data.(updatecontrol.InstallFact)
 			tx, err := m.Load()
-			if got.Status != "canceled" || !ok || data.Installed || !data.Prepared || !data.Started || !data.TerminalSaved || data.Phase != "failed" || data.Restored != replaced || data.PreviousVerified == replaced || err != nil || tx.Phase != "failed" || tx.ID != data.TransactionID || a.updates.job.Busy || a.updates.installing || a.updates.job.Completed || a.updates.job.Result != "canceled" {
+			if got.Status != "canceled" || !ok || data.Installed || !data.Prepared || !data.Started || !data.TerminalSaved || data.Phase != "failed" || data.Restored != replaced || data.PreviousVerified == replaced || err != nil || tx.Phase != "failed" || tx.ID != data.TransactionID || a.updates.Task().Busy || a.updates.State.Installing() || a.updates.Task().Completed || a.updates.Task().Result != "canceled" {
 				t.Fatal("cancellation did not describe actual rollback", got.Status, got.Error, got.Data, tx, err)
 			}
 			if err := selfupdate.VerifyBundle(t.Context(), m.Metadata().Target, m.Metadata().Identity, "1.0.0", m.Metadata().Architecture); err != nil {
@@ -499,7 +502,7 @@ func TestUpdateInstallFailurePreservesActualRestorationAndJournalFacts(t *testin
 			awaitDiagnosticOwner(t, q)()
 			got := mustUICommandResult(t, a, r.RequestID)
 			data, ok := got.Data.(updatecontrol.InstallFact)
-			if got.Status != "failed" || got.Error == nil || got.Error.Code != "update_install_failed" || !ok || !data.Prepared || !data.Started || data.Installed || a.updates.job.Completed || a.updates.installing || a.updates.job.Busy {
+			if got.Status != "failed" || got.Error == nil || got.Error.Code != "update_install_failed" || !ok || !data.Prepared || !data.Started || data.Installed || a.updates.Task().Completed || a.updates.State.Installing() || a.updates.Task().Busy {
 				t.Fatal("installation failure became success/cancellation", mode, got.Status, got.Error, got.Data)
 			}
 			actualVersion := "1.0.0"
@@ -510,12 +513,12 @@ func TestUpdateInstallFailurePreservesActualRestorationAndJournalFacts(t *testin
 				}
 			case "restore":
 				actualVersion = "1.1.0"
-				if data.PreviousVerified || data.Restored || !data.TerminalSaved || data.Phase != "recovery-failed" || a.updates.transaction.Phase != "recovery-failed" {
-					t.Fatal("rollback failure hidden", data, a.updates.transaction)
+				if data.PreviousVerified || data.Restored || !data.TerminalSaved || data.Phase != "recovery-failed" || a.updates.State.Transaction().Phase != "recovery-failed" {
+					t.Fatal("rollback failure hidden", data, a.updates.State.Transaction())
 				}
 			case "journal":
-				if !data.CandidateVerified || !data.Restored || data.TerminalSaved || data.LastSavedPhase != "installing" || data.Phase != "failed" || len(presentationFacts(got, "update.transaction.unsaved")) != 1 || a.updates.transaction.Phase != "installing" {
-					t.Fatal("failed journal became durable terminal", data, a.updates.transaction)
+				if !data.CandidateVerified || !data.Restored || data.TerminalSaved || data.LastSavedPhase != "installing" || data.Phase != "failed" || len(presentationFacts(got, "update.transaction.unsaved")) != 1 || a.updates.State.Transaction().Phase != "installing" {
+					t.Fatal("failed journal became durable terminal", data, a.updates.State.Transaction())
 				}
 			}
 			if err := selfupdate.VerifyBundle(t.Context(), m.Metadata().Target, m.Metadata().Identity, actualVersion, m.Metadata().Architecture); err != nil {
@@ -557,17 +560,17 @@ func TestUpdateInstallStagesForExitAndKeepsRunningVersion(t *testing.T) {
 			got := mustUICommandResult(t, a, r.RequestID)
 			data, ok := got.Data.(updatecontrol.InstallFact)
 			tx, err := m.Load()
-			state := a.updateUIState()
+			state := a.updates.Summary(a.updatesHost())
 			started := presentationFacts(got, "update.transaction.started")
-			if !ok || err != nil || tx.ID != data.TransactionID || a.updates.transaction != tx || data.Installed || !data.TerminalSaved || data.CandidateVerified || state.Installing || state.Downloaded != 64 ||
-				len(started) != 1 || installationFact.In(started[0].After).LastSavedPhase != "staging" || len(presentationFacts(got, "update.transaction.settled")) != 1 {
+			if !ok || err != nil || tx.ID != data.TransactionID || a.updates.State.Transaction() != tx || data.Installed || !data.TerminalSaved || data.CandidateVerified || state.Installing || state.Downloaded != 64 ||
+				len(started) != 1 || updates.InstallFact.In(started[0].After).LastSavedPhase != "staging" || len(presentationFacts(got, "update.transaction.settled")) != 1 {
 				t.Fatal("staging lost its actual state", got.Status, got.Error, data, tx, err, state)
 			}
 			if failed {
-				if got.Status != "failed" || data.Phase != "failed" || !data.PreviousVerified || state.SwapOnExit || updateCandidateVersion(a) != "1.1.0" || a.updates.job.Completed {
+				if got.Status != "failed" || data.Phase != "failed" || !data.PreviousVerified || state.SwapOnExit || updateCandidateVersion(a) != "1.1.0" || a.updates.Task().Completed {
 					t.Fatal("failed staging was armed", got.Status, data, state)
 				}
-			} else if got.Status != "completed" || data.Phase != "staged" || !state.SwapOnExit || updateCandidateVersion(a) != "" || !a.updates.job.Completed || a.updateCommandDisabled("updates.install") == "" {
+			} else if got.Status != "completed" || data.Phase != "staged" || !state.SwapOnExit || updateCandidateVersion(a) != "" || !a.updates.Task().Completed || updateDisabled(a, "updates.install") == "" {
 				t.Fatal("staged update was not armed", got.Status, got.Error, data, state)
 			}
 			if err := selfupdate.VerifyBundle(t.Context(), m.Metadata().Target, m.Metadata().Identity, "1.0.0", m.Metadata().Architecture); err != nil {
@@ -595,8 +598,8 @@ func TestUpdateInstallPreparationFailureKeepsTheOffer(t *testing.T) {
 	awaitDiagnosticOwner(t, q)()
 	got := mustUICommandResult(t, a, r.RequestID)
 	data, ok := got.Data.(updatecontrol.InstallFact)
-	if got.Status != "failed" || got.Error == nil || got.Error.Code != "update_install_failed" || !ok || !data.Checkpointed || data.Prepared || data.Started || a.updates.transaction.ID != "" ||
-		updateCandidateVersion(a) != "1.1.0" || a.updates.installing || a.updates.job.Completed || len(presentationFacts(got, "update.transaction.prepared")) != 0 {
+	if got.Status != "failed" || got.Error == nil || got.Error.Code != "update_install_failed" || !ok || !data.Checkpointed || data.Prepared || data.Started || a.updates.State.Transaction().ID != "" ||
+		updateCandidateVersion(a) != "1.1.0" || a.updates.State.Installing() || a.updates.Task().Completed || len(presentationFacts(got, "update.transaction.prepared")) != 0 {
 		t.Fatal("unprepared installation published a transaction", got.Status, got.Error, data)
 	}
 }
@@ -614,11 +617,11 @@ func TestUpdateInstallLateResultCannotPublishIntoReplacement(t *testing.T) {
 			replacement := updateexec.Summary{Version: "8.1.0"}
 			switch mode {
 			case "manager":
-				a.updates.manager = &selfupdate.Manager{}
-				a.updates.transaction = sentinel
+				setUpdateManager(a, &selfupdate.Manager{})
+				setUpdateTransaction(a, sentinel)
 				seedUpdateOffer(t, a, replacement)
 			case "transaction":
-				a.updates.transaction = sentinel
+				setUpdateTransaction(a, sentinel)
 			case "offer":
 				seedUpdateOffer(t, a, replacement)
 			case "workspace":
@@ -630,11 +633,11 @@ func TestUpdateInstallLateResultCannotPublishIntoReplacement(t *testing.T) {
 			case "blocked":
 				a.resume.blocked = true
 			case "generation":
-				a.updates.job.Stop()
+				a.updates.Task().Stop()
 			case "closing":
 				a.closing = true
 				a.cancelUICommands()
-				a.updates.job.Stop()
+				a.updates.Task().Stop()
 				m.Close()
 			}
 			late()
@@ -642,10 +645,10 @@ func TestUpdateInstallLateResultCannotPublishIntoReplacement(t *testing.T) {
 			if got.Status != "canceled" || len(presentationFacts(got, "update.transaction.settled")) != 0 {
 				t.Fatal("late install entered replacement", mode, got.Status, got.Error)
 			}
-			if a.updates.installing != (mode == "manager") {
+			if a.updates.State.Installing() != (mode == "manager") {
 				t.Fatal("late installation settled another manager or kept its own mark", mode)
 			}
-			if (mode == "manager" || mode == "transaction") && a.updates.transaction != sentinel {
+			if (mode == "manager" || mode == "transaction") && a.updates.State.Transaction() != sentinel {
 				t.Fatal("late journal replaced current transaction")
 			}
 			if (mode == "manager" || mode == "offer") && updateCandidateVersion(a) != replacement.Version {
@@ -657,25 +660,21 @@ func TestUpdateInstallLateResultCannotPublishIntoReplacement(t *testing.T) {
 
 func TestUpdateInstallFencesItsSlotAndDownload(t *testing.T) {
 	a, q, r, finish := blockingManagedInstall(t)
-	v, j := auxiliaryOf(a.commands.executions[r.RequestID]).updateInstall, &a.updates.job
-	want := cmdkernel.Guard{Requests: []cmdkernel.RequestFence{{Lane: "update-install:" + a.updates.manager.Metadata().Target, Generation: j.Seq}}}
-	if got := a.updateInstallTaskGuard(v, j, j.Seq); !reflect.DeepEqual(got, want) {
+	e, j := a.commands.executions[r.RequestID], a.updates.Task()
+	want := cmdkernel.Guard{Requests: []cmdkernel.RequestFence{{Lane: "update-install:" + a.updates.Manager().Metadata().Target, Generation: j.Seq}}}
+	if got := taskGuardOf(e, j.Seq); !reflect.DeepEqual(got, want) {
 		t.Fatal("installation lost its fence", got)
 	}
-	for _, got := range []cmdkernel.Guard{a.updateInstallTaskGuard(v, &a.updates.revealJob, j.Seq), a.updateInstallTaskGuard(v, j, j.Seq+1)} {
-		if !reflect.DeepEqual(got, invalidLifecycleGuard()) {
-			t.Fatal("installation fenced another task", got)
-		}
+	if got := taskGuardOf(e, j.Seq+1); !reflect.DeepEqual(got, feature.Gone()) {
+		t.Fatal("installation fenced another task", got)
 	}
 
-	cancel, err := a.resolveUpdateCancel(cmdexec.Args{})
+	p, err := prepareUpdate(a, "updates.cancel", cmdexec.Args{})
 	if err != nil {
 		t.Fatal(err)
 	}
-	unlock, err := a.lockUpdateCancellation(cancel)
-	if err != nil {
-		t.Fatal(err)
-	}
+	_, running := updateControl(a).Running()
+	unlock := running.LockProgress()
 	finished := make(chan struct{})
 	go func() { reportInstallProgress(a, 10, 10); close(finished) }()
 	select {
@@ -685,17 +684,20 @@ func TestUpdateInstallFencesItsSlotAndDownload(t *testing.T) {
 	}
 	unlock()
 	<-finished
-	if _, err := a.lockUpdateCancellation(cancel); err == nil {
+	if _, err := p.start(cmdexec.Result{RequestID: newCommandRequestID(), CommandID: "updates.cancel"}); err == nil {
 		t.Fatal("finished download was canceled")
 	}
 	reportInstallProgress(a, 1, 10)
 
-	transaction := a.updates.transaction
-	a.updates.transaction.ID = "other"
-	if a.updateCancelValid(cancel) {
+	cancel := startPrepared(t, p, "updates.cancel")
+	transaction := a.updates.State.Transaction()
+	other := transaction
+	other.ID = "other"
+	setUpdateTransaction(a, other)
+	if err := p.apply(a, cancel); err == nil || updateControl(a).CancelRequested() {
 		t.Fatal("cancellation outlived its installation's target")
 	}
-	a.updates.transaction = transaction
+	setUpdateTransaction(a, transaction)
 	j.Cancel()
 	finish()
 	awaitDiagnosticOwner(t, q)()
@@ -705,23 +707,21 @@ func TestUpdateInstallFencesItsSlotAndDownload(t *testing.T) {
 }
 
 func TestUpdateInstallAdmissionNeedsItsTargetAndNoTask(t *testing.T) {
-	a, _, _, _ := managedUpdateCommandFixture(t)
-	p, err := a.resolveUpdateInstall(cmdexec.Args{})
-	if err != nil {
-		t.Fatal(err)
-	}
-	r := updateInstallAdmission{updateInstallHost{updateHost{a, &a.updates.job}, &cmdexec.Execution{}, p.updateInstall}}
-	commit := func() error {
-		return r.Commit("update.checkpoint.saved", updatecontrol.InstallFact{}, updatecontrol.InstallFact{}, func() { t.Error("refused step was applied") })
-	}
-	a.commands.activeTask = &cmdexec.Task{}
-	if err := commit(); err == nil || err.Error() != "缺少原安装任务发布合同" {
-		t.Fatal("admission published from a task", err)
-	}
-	a.commands.activeTask = nil
-	a.updates.transaction.ID = "other"
-	if err := commit(); err == nil || err.Error() != "原安装目标已变化" {
-		t.Fatal("admission outlived its target", err)
+	for _, mode := range []string{"task", "target"} {
+		a, _, _, _ := managedUpdateCommandFixture(t)
+		p, err := prepareUpdate(a, "updates.install", cmdexec.Args{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		e := startPrepared(t, p, "updates.install")
+		if mode == "task" {
+			a.commands.activeTask = &cmdexec.Task{}
+		} else {
+			setUpdateTransaction(a, selfupdate.Transaction{ID: "other"})
+		}
+		if err := p.apply(a, e); err == nil || len(e.Kernel.Result.Receipts) != 0 || a.updates.Task().Busy || a.updates.State.Installing() {
+			t.Fatal("installation was admitted", mode, err)
+		}
 	}
 }
 
@@ -756,24 +756,20 @@ func TestUpdateInstallRejectsAnotherTransactionInItsJournal(t *testing.T) {
 	awaitDiagnosticOwner(t, q)()
 	got := mustUICommandResult(t, a, r.RequestID)
 	data, ok := got.Data.(updatecontrol.InstallFact)
-	if got.Status != "failed" || got.Error == nil || !strings.Contains(got.Error.Message, "原更新事务已变化") || !ok || data.TransactionID != a.updates.transaction.ID {
-		t.Fatal("another transaction was adopted", got.Status, got.Error, data, a.updates.transaction)
+	if got.Status != "failed" || got.Error == nil || !strings.Contains(got.Error.Message, "原更新事务已变化") || !ok || data.TransactionID != a.updates.State.Transaction().ID {
+		t.Fatal("another transaction was adopted", got.Status, got.Error, data, a.updates.State.Transaction())
 	}
 }
 
 func TestUpdateInstallRejectsOldProjectionAndMissingContracts(t *testing.T) {
 	a, _, _, _ := managedUpdateCommandFixture(t)
-	if got := a.ExecuteUICommand(a.pageCommandRequest("updates.install", `{"projectionToken":"old"}`)); got.Status != "rejected" || a.updates.job.Busy {
+	if got := a.ExecuteUICommand(a.pageCommandRequest("updates.install", `{"projectionToken":"old"}`)); got.Status != "rejected" || a.updates.Task().Busy {
 		t.Fatal("old projection started installation", got)
 	}
-	a.updates.checkControl = updatecontrol.Controller{}
-	if got := a.ExecuteUICommand(a.pageCommandRequest("updates.install", `{}`)); got.Status != "rejected" || a.updates.job.Busy {
+	*updateControl(a) = updatecontrol.Controller{}
+	if got := a.ExecuteUICommand(a.pageCommandRequest("updates.install", `{}`)); got.Status != "rejected" || a.updates.Task().Busy {
 		t.Fatal("missing offer started installation", got)
 	}
-	if err := a.applyAuxiliary(&cmdexec.Execution{Result: cmdexec.Result{CommandID: "updates.install"}}); err == nil {
-		t.Fatal("missing formal installation contract accepted")
-	}
-
 	d, ok := findCommand("updates.install")
 	if !ok || commandNeedsForm(d) {
 		t.Fatal("optional projection forced installation form")
@@ -813,7 +809,7 @@ func TestUpdateInstallActualSuccessWinsLateDownloadCancellation(t *testing.T) {
 		t.Fatal("replacement did not complete")
 	}
 	c := a.ExecuteUICommand(a.pageCommandRequest("updates.cancel", `{}`))
-	if c.Status != "completed" || !a.updates.job.Busy {
+	if c.Status != "completed" || !a.updates.Task().Busy {
 		t.Fatal(c)
 	}
 	releaseOnce.Do(func() { close(release) })
@@ -821,7 +817,7 @@ func TestUpdateInstallActualSuccessWinsLateDownloadCancellation(t *testing.T) {
 	got := mustUICommandResult(t, a, r.RequestID)
 	data, ok := got.Data.(updatecontrol.InstallFact)
 	actual, err := m.Load()
-	if got.Status != "completed" || !ok || !data.Installed || !data.TerminalSaved || err != nil || actual.Phase != "installed" || !a.updates.job.Completed || a.updates.job.Result != "ok" {
+	if got.Status != "completed" || !ok || !data.Installed || !data.TerminalSaved || err != nil || actual.Phase != "installed" || !a.updates.Task().Completed || a.updates.Task().Result != "ok" {
 		t.Fatal("late cancellation relabeled installed application", got.Status, got.Error, got.Data, actual, err)
 	}
 	if err := selfupdate.VerifyBundle(t.Context(), m.Metadata().Target, m.Metadata().Identity, "1.1.0", m.Metadata().Architecture); err != nil {
@@ -835,7 +831,7 @@ func TestUpdateInstallActualSuccessWinsLateDownloadCancellation(t *testing.T) {
 
 func TestUpdateInstallSnapshotRestoresPanelAndDraftWithoutRuntimeOrReplay(t *testing.T) {
 	a, m, q, _ := managedUpdateCommandFixture(t)
-	a.updates.open = true
+	openUpdates(a, true)
 	a.settingsDraft.GitExecutable = "owned unapplied input"
 	r := a.ExecuteUICommand(a.pageCommandRequest("updates.install", `{}`))
 	if r.Status != "accepted" {
@@ -857,7 +853,7 @@ func TestUpdateInstallSnapshotRestoresPanelAndDraftWithoutRuntimeOrReplay(t *tes
 	if err != nil {
 		t.Fatal(err)
 	}
-	checker := a.updates.backend.checker.(*updateCheckFixtureClient)
+	checker := updateChecker(a)
 	original := checker.check
 	var checks atomic.Int64
 	checker.check = func(ctx context.Context) (updateexec.Candidate, error) { checks.Add(1); return original(ctx) }
@@ -866,15 +862,15 @@ func TestUpdateInstallSnapshotRestoresPanelAndDraftWithoutRuntimeOrReplay(t *tes
 	// An executable check service is intentionally present: absence of replay
 	// cannot be explained by an unavailable backend. This isolates panel snapshot
 	// installation; complete native startup/health remains separate acceptance.
-	b.updates.manager = m
-	b.updates.backend = a.updates.backend
-	t.Cleanup(func() { b.updates.job.Stop(); b.cancelUICommands() })
+	setUpdateManager(b, m)
+	setUpdateBackend(b, *updatePart[*updates.Backend](a, "backend"))
+	t.Cleanup(func() { b.updates.Task().Stop(); b.cancelUICommands() })
 	for i := 0; i < 2; i++ {
 		b.resume.panels = &saved.Panels
 		b.restorePanels()
 		b.UIState()
-		if !b.updates.open || b.updates.job.Busy || b.updates.installing || updateCandidateVersion(b) != "" || b.updateCancellationPending() || b.settingsDraft.GitExecutable != "owned unapplied input" || len(b.commands.executions) != 0 || checks.Load() != 0 {
-			t.Fatal("snapshot replayed update or applied draft", i, b.updateUIState(), checks.Load())
+		if !b.updates.State.Open() || b.updates.Task().Busy || b.updates.State.Installing() || updateCandidateVersion(b) != "" || updateControl(b).CancelRequested() || b.settingsDraft.GitExecutable != "owned unapplied input" || len(b.commands.executions) != 0 || checks.Load() != 0 {
+			t.Fatal("snapshot replayed update or applied draft", i, b.updates.Summary(b.updatesHost()), checks.Load())
 		}
 	}
 	after, err := m.Load()

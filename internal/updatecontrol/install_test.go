@@ -82,6 +82,11 @@ func installFixture(t *testing.T, summary updateexec.Summary, install func(conte
 	return c, &installHost{host: base, workspace: "original", ctx: context.Background()}
 }
 
+func installing(c *Controller, v *Install) bool {
+	_, current := c.Running()
+	return v != nil && current == v
+}
+
 func startInstall(t *testing.T, c *Controller, h *installHost) *Install {
 	t.Helper()
 	v, err := c.PrepareInstall(h, h.manager.Metadata().StateDir, "6")
@@ -118,7 +123,7 @@ func TestInstallSavesStateBeforeItsTask(t *testing.T) {
 		}
 		h.last = v.Fact()
 		tc.change(h)
-		if c.ApplyInstall(h, h, v) == nil || h.publish != nil || c.CurrentInstall(v) {
+		if c.ApplyInstall(h, h, v) == nil || h.publish != nil || installing(c, v) {
 			t.Fatal("installation started without saved state", name)
 		}
 		wantCalls(t, h.host, tc.want...)
@@ -363,15 +368,15 @@ func TestInstallCancelAndRelease(t *testing.T) {
 	}
 	h.busy = false
 	next := startInstall(t, c, h)
-	if c.ReleaseInstall(v, h.manager) || !c.CurrentInstall(next) || v.task.manager != nil || v.offer != nil || v.progress != nil || v.workspace != nil {
+	if c.ReleaseInstall(v, h.manager) || !installing(c, next) || v.task.manager != nil || v.offer != nil || v.progress != nil || v.workspace != nil {
 		t.Fatal("releasing an old installation touched the new one or kept authority")
 	}
 	v.LockProgress()()
-	if !c.ReleaseInstall(next, h.manager) || c.CancelRequested() || c.CurrentInstall(next) {
+	if !c.ReleaseInstall(next, h.manager) || c.CancelRequested() || installing(c, next) {
 		t.Fatal("current installation was not released")
 	}
 	h.busy = false
-	if last := startInstall(t, c, h); c.ReleaseInstall(last, &selfupdate.Manager{}) || c.CurrentInstall(last) {
+	if last := startInstall(t, c, h); c.ReleaseInstall(last, &selfupdate.Manager{}) || installing(c, last) {
 		t.Fatal("installation was attributed to another manager")
 	}
 	if done, _ := c.Progress(); done != 0 {

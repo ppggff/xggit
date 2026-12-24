@@ -1,6 +1,7 @@
 package app
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -365,6 +366,40 @@ func fillSample(v reflect.Value) {
 	case reflect.Struct:
 		for i := range v.NumField() {
 			fillSample(v.Field(i))
+		}
+	}
+}
+
+// workIntent does its work in the background and publishes effect.
+type workIntent struct{ effect string }
+
+func (workIntent) Start(sampleHost) (feature.Start, error) { return feature.Start{}, nil }
+func (workIntent) TaskGuard(uint64) cmdkernel.Guard        { return cmdkernel.Guard{} }
+func (v workIntent) Apply(h sampleHost, e *cmdexec.Execution) error {
+	h.Worker(e, h.a.updates.RevealTask())(feature.Work{Name: "sample", Do: func(context.Context) (func(feature.Answer), error) {
+		return func(answer feature.Answer) {
+			answer.Commit([]cmdkernel.Effect{{Kind: v.effect}}, func() {})
+		}, nil
+	}})
+	return nil
+}
+
+func TestFeatureWorkThatCannotPublishFailsItsCommand(t *testing.T) {
+	for effect, want := range map[string]string{"about.link.opened": "completed", "": "failed"} {
+		a, _, _ := readingFixture(t)
+		installSample(t, feature.Feature[sampleHost]{Name: "sample",
+			Rules: []feature.Rule[sampleHost]{{ID: "sample", Unavailable: func(sampleHost, feature.Question) string { return "" }}},
+			Commands: []feature.Command[sampleHost]{feature.NewCommand(feature.Definition{ID: "sample.work", Title: "work", Action: "sample", Admission: feature.AdmitForeground, Availability: "sample", State: stateWorkspace, Result: feature.ResultExternal},
+				func(sampleHost, sampleRequest) (feature.Intent[sampleHost], error) { return workIntent{effect}, nil })},
+		})
+		q := fileSelectionQueue(a)
+		r := a.ExecuteUICommand(commandRequest("sample.work", `{}`))
+		if r.Status != "accepted" {
+			t.Fatal(r)
+		}
+		fileSelectionApply(t, q)
+		if got, _ := a.UICommandResult(r.RequestID); got.Status != want || (got.Error == nil) != (want == "completed") {
+			t.Error(effect, got.Status, got.Error)
 		}
 	}
 }

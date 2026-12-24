@@ -71,9 +71,9 @@ func TestUpdateControlKeepsStatePrivateAndInstallsOnlyInItsWorker(t *testing.T) 
 	}
 }
 
-func TestUpdateControlBelongsToApplicationHost(t *testing.T) {
+func TestUpdateControlBelongsToItsFeature(t *testing.T) {
 	issues := scanUpdateControl(t, "internal/updatesui", "view.go", `import "xggit/internal/updatecontrol"; var _ updatecontrol.Result`)
-	if !strings.Contains(issues, "update control used outside the application host") {
+	if !strings.Contains(issues, "update control used outside its feature") {
 		t.Fatal("UI package reached check control", issues)
 	}
 }
@@ -87,91 +87,6 @@ func scanAppViolations(t *testing.T, name, body string) string {
 		t.Fatal(err)
 	}
 	return strings.Join(report.Violations, "\n")
-}
-
-// Only the listed adapter methods may connect a controller to a task, and each
-// reaches no more than it needs.
-func TestUpdateAdaptersCannotGainAuthority(t *testing.T) {
-	const shared, install, recovery = "update_commands.go", "update_install_commands.go", "update_recovery_commands.go"
-	for _, tc := range []struct{ file, body string }{
-		{shared, `func (r updateRun[F, R]) Retry(){r.a.updates.checkControl.ApplyCheck(h, v)}`},
-		{shared, `func (h updateHost) Reset(){h.a.updates.checkControl.ReleaseInstall(v, m)}`},
-		{shared, `func (h updateHost) Closing() bool{h.a.updates.checkControl.RequestInstallCancel(v, "");return false}`},
-		{shared, `func (r updateRun[F, R]) Report(){r.a.updates.checkControl.ApplyCheck(h, v)}`},
-		{shared, `func (a *App) resolveUpdateCheck(){updateCheckHost{h, e, v}.Start(work)}`},
-		{shared, `func (a *App) applyUpdateCheck(){_ = updateRun[F, R]{}}`},
-		{install, `func (h updateInstallHost) Settled(){h.a.updates.checkControl.ReleaseInstall(v, m)}`},
-		{install, `func (h updateInstallHost) Checkpoint() error {_, err := h.a.captureUpdateStateFiles(); return err}`},
-		{install, `func (r updateInstallAdmission) Live() bool {return r.a.updateInstallValid(r.install)}`},
-		{install, `func (r updateInstallAdmission) Report(){_ = r.a.updateInstallValid(r.install)}`},
-		{install, `func (r updateInstallAdmission) Fail(){_, _ = r.a.captureUpdateStateFiles()}`},
-		{install, `func (h updateInstallHost) Snapshot(){_ = h.a.updateInstallValid(h.install)}`},
-		{install, `func (h updateInstallHost) Start(){_, _ = h.a.captureUpdateStateFiles()}`},
-		{install, `func (h updateInstallHost) Retry(){h.a.updates.checkControl.ApplyInstall(h, r, v)}`},
-		{install, `func (r updateInstallAdmission) Commit() error {return r.a.updates.checkControl.ApplyInstall(h, r, v)}`},
-		{install, `func (a *App) resolveUpdateInstall(){updateInstallHost{h, e, v}.Start(work)}`},
-		{install, `func (a *App) updateInstallValid(){_ = updateInstallAdmission{h}}`},
-		{install, `func (a *App) applyUpdateInstall(){_, _ = manager.StageOnExit(ctx, tx, stage)}`},
-		{install, `func (a *App) applyUpdateInstall(){_, _ = manager.PrepareLocal(ctx, "", "", "", files)}`},
-		{install, `func (a *App) applyUpdateInstall(){_, _ = a.captureUpdateStateFiles()}`},
-		{recovery, `func (h updateRevealHost) Start(){h.a.updates.revealControl.ReleaseReveal(v)}`},
-		{recovery, `func (h updateRevealHost) Start(){_ = h.a.updates.backend.revealer}`},
-		{recovery, `func (h updateRevealHost) Retry(){_ = updateRun[F, R]{}}`},
-		{recovery, `func (a *App) resolveUpdateRecovery(){updateRevealHost{h, e, v}.Start(work)}`},
-		{recovery, `func (a *App) resolveUpdateRecovery(){_ = updateRun[F, R]{}}`},
-		{recovery, `func (a *App) resolveUpdateRecovery(){_, _ = m.CaptureRecovery(tx)}`},
-		{recovery, `func (a *App) applyUpdateRecovery(){a.updates.backend.revealer.RevealRecovery(ctx, "", "")}`},
-		{recovery, `func (a *App) applyUpdateRecovery(){_ = a.updates.backend.RecoveryRevealer()}`},
-		{shared, `func (a *App) resolveUpdateCheck(){_ = a.updates.backend.checker}`},
-		{recovery, `func (a *App) resolveUpdateRecovery(){_ = a.updates.backend.revealer}`},
-		{recovery, `func (a *App) resolveUpdateRecovery(){a.updates.backend.UpdateChecker().Check(ctx)}`},
-	} {
-		if !strings.Contains(scanAppViolations(t, tc.file, tc.body), "captures update execution authority") {
-			t.Fatal("update adapter gained authority", tc.body)
-		}
-	}
-}
-
-func TestUpdateControlTypesCannotBeHeldElsewhere(t *testing.T) {
-	for _, name := range []string{"control.BackendFacts", "control.Install", "control.InstallFacts", "control.InstallHost", "control.Settlement", "updateInstallHost", "updateInstallAdmission", "control.RevealFacts", "control.RevealHost", "control.RevealController", "updateRun[F, R]", "updateRevealHost"} {
-		root := t.TempDir()
-		source := strings.Replace(fixture, "package app", "package app\nimport control \"xggit/internal/updatecontrol\"", 1)
-		writeSource(t, root, "view.go", source+"\ntype Projection struct{ held "+name+" }")
-		report, err := Scan(root)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if len(report.Violations) == 0 {
-			t.Fatal("application type holds update authority", name)
-		}
-	}
-}
-
-func TestUpdateStepBelongsToOneFunction(t *testing.T) {
-	const denied = "captures update execution authority"
-	for _, tc := range []struct{ file, body string }{
-		{"update_commands.go", `func (a *App) resolveUpdateCheck(){_, _ = a.updates.checkControl.PrepareInstall(h, "", "")}`},
-		{"update_cancel_commands.go", `func (a *App) applyUpdateCancelRequest(){a.updates.checkControl.ReleaseInstall(v, m)}`},
-		{"update_cancel_commands.go", `func (a *App) updateCancelValid(){a.updates.checkControl.RequestInstallCancel(v, "")}`},
-		{"update_cancel_commands.go", `func (a *App) updateCancelValid(){v.LockProgress()()}`},
-		{"update_cancel_commands.go", `func (a *App) updateCancelValid(){_ = a.updates.checkControl.CurrentInstall(v)}`},
-		{"update_commands.go", `func (a *App) applyUpdateCheck(){a.updates.revealControl.ApplyReveal(h, v)}`},
-		{"update_commands.go", `func (a *App) applyUpdateCheck(){_, _ = a.updates.checkControl.PrepareCheck(h, false)}`},
-		{"update_commands.go", `func (a *App) resolveUpdateCheck(){_ = a.updates.checkControl.ValidCheck(h, v)}`},
-		{"update_recovery_commands.go", `func (a *App) applyUpdateRecovery(){_, _ = a.updates.revealControl.PrepareReveal(h)}`},
-		{"update_recovery_commands.go", `func (a *App) resolveUpdateRecovery(){_ = a.updates.revealControl.ValidReveal(h, v)}`},
-		{"update_recovery_commands.go", `func (a *App) applyUpdateRecovery(){a.updates.checkControl.ApplyCheck(h, v)}`},
-		{"update_recovery_commands.go", `func (a *App) updateRecoveryValid(){a.updates.revealControl.ReleaseReveal(v)}`},
-		{"update_install_commands.go", `func (a *App) resolveUpdateInstall(){_ = a.updates.checkControl.ValidInstall(h, v)}`},
-		{"update_install_commands.go", `func (a *App) updateInstallValid(){a.updates.checkControl.ApplyInstall(h, r, v)}`},
-	} {
-		if !strings.Contains(scanAppViolations(t, tc.file, tc.body), denied) {
-			t.Fatal("update step left its owner", tc.body)
-		}
-	}
-	if issues := scanAppViolations(t, "update_install_commands.go", `func (a *App) applyUpdateInstall(){a.updates.checkControl.ApplyInstall(updateInstallHost{h, e, v}, r, v)}`); strings.Contains(issues, denied) {
-		t.Fatal("installation cannot start", issues)
-	}
 }
 
 // Both tasks share one backend and must not borrow each other's capability.
@@ -193,39 +108,6 @@ func TestUpdateTasksKeepToTheirOwnCapability(t *testing.T) {
 	}
 }
 
-func TestRevealTaskKeepsSettlementPolicy(t *testing.T) {
-	body := `func (h updateRevealHost) Start(){a, e := h.a, h.e; a.runTask(e, a.commands.activeTask, h.slot, "", "reveal-recovery", taskResources{}, cmdkernel.SettleCanceledTransaction, work)}`
-	if issues := scanAppViolations(t, "update_recovery_commands.go", body); issues != "" {
-		t.Fatal("reveal task was refused", issues)
-	}
-	for _, other := range []string{
-		strings.Replace(body, "h updateRevealHost", "a *App", 1),
-		strings.Replace(body, "Start()", "Retry()", 1),
-		`func (h updateRevealHost) Start(){h.a.fileTask(h.slot, "reveal-recovery", work)}`,
-		strings.Replace(body, "cmdkernel.SettleCanceledTransaction", "cmdkernel.DiscardCanceledRead", 1),
-	} {
-		if scanAppViolations(t, "update_recovery_commands.go", other) == "" {
-			t.Fatal("reveal settlement policy was not kept", other)
-		}
-	}
-}
-
-func TestInstallTaskKeepsSettlementPolicy(t *testing.T) {
-	body := `func (h updateInstallHost) Start(){a, e := h.a, h.e; a.runTask(e, a.commands.activeTask, h.slot, "", "install-update", taskResources{}, cmdkernel.SettleCanceledTransaction, work)}`
-	if issues := scanAppViolations(t, "update_install_commands.go", body); issues != "" {
-		t.Fatal("install task was refused", issues)
-	}
-	for _, other := range []string{
-		strings.Replace(body, "h updateInstallHost", "a *App", 1),
-		strings.Replace(body, "Start()", "Retry()", 1),
-		`func (h updateInstallHost) Start(){h.a.fileTask(h.slot, "install-update", work)}`,
-	} {
-		if scanAppViolations(t, "update_install_commands.go", other) == "" {
-			t.Fatal("install settlement policy was not kept", other)
-		}
-	}
-}
-
 func TestInstallWorkerIsTheOnlyInstaller(t *testing.T) {
 	worker := `func runInstall(){_ = o.capability.Install; _ = m.Install; _ = m.StageOnExit; _ = m.Prepare; _ = m.PrepareLocal; _ = m.Load}
 func (c *Controller) ApplyInstall(){runInstall()}`
@@ -242,49 +124,6 @@ func (c *Controller) ApplyInstall(){runInstall()}`
 		if !strings.Contains(scanUpdateControl(t, "internal/updatecontrol", "install.go", body), "outside its step") {
 			t.Fatal("installation left its worker", body)
 		}
-	}
-}
-
-func TestApplicationCannotInstallWithTheUpdateManager(t *testing.T) {
-	for _, body := range []string{
-		`func (a *App) applyUpdateInstall(){_, _ = a.updates.manager.Install(ctx, tx, apply)}`,
-		`func (a *App) initUpdates(){_, _ = a.updates.manager.Prepare(ctx, "", files)}`,
-	} {
-		if !strings.Contains(scanAppViolations(t, "update_install_commands.go", body), "installs outside update control") {
-			t.Fatal("application kept its own installer", body)
-		}
-	}
-}
-
-func TestUpdateAdaptersEmbedOnlyTheirOwnBase(t *testing.T) {
-	for file, body := range map[string]string{
-		"update_commands.go":          `type updateCheckHost struct{ updateInstallHost }`,
-		"update_install_commands.go":  `type updateInstallHost struct{ updateInstallAdmission }`,
-		"update_recovery_commands.go": `type updateRevealHost struct{ updateCheckHost }`,
-	} {
-		if !strings.Contains(scanAppViolations(t, file, body), "exposes owned update capability") {
-			t.Fatal("adapter gained another adapter's methods", body)
-		}
-	}
-}
-
-func TestUpdateControlCannotBeCopiedOrReplaced(t *testing.T) {
-	const denied = "update control copied or replaced"
-	for _, body := range []string{
-		`func helper(b *App){a.updates.checkControl = b.updates.checkControl}`,
-		`func restorePanels(){saved := a.updates.checkControl; _ = saved}`,
-		`func view(c *u.Context){p := &a.updates.checkControl; reset(p)}`,
-		`func helper(){f := a.updates.checkControl.Available; _ = f}`,
-		`func helper(){a.updates = updateState{checkControl: next}}`,
-		`func helper(b *App){a.updates.revealControl = b.updates.revealControl}`,
-		`func helper(){p := &a.updates.revealControl; reset(p)}`,
-	} {
-		if !strings.Contains(scanAppViolations(t, "view.go", body), denied) {
-			t.Fatal("check control left its owner", body)
-		}
-	}
-	if issues := scanAppViolations(t, "view.go", `func view(c *u.Context){_, _ = a.updates.checkControl.Available()}`); strings.Contains(issues, "update") {
-		t.Fatal("copied summary was refused", issues)
 	}
 }
 
@@ -310,7 +149,8 @@ func TestUpdateControlMethodsAreClassified(t *testing.T) {
 				continue
 			}
 			found++
-			if slices.Contains(readOnly, fn.Name.Name) == updateWriteCapability(fn.Name.Name) {
+			_, step := updateSteps["internal/feature/updates/"][fn.Name.Name]
+			if slices.Contains(readOnly, fn.Name.Name) == step {
 				t.Error("check control method needs exactly one classification", fn.Name.Name)
 			}
 		}
@@ -322,7 +162,7 @@ func TestUpdateControlMethodsAreClassified(t *testing.T) {
 
 func TestUpdateControlFunctionsNeedReview(t *testing.T) {
 	root := t.TempDir()
-	writeSource(t, root, "update_commands.go", fixture+"\nfunc (r updateRun[F, R]) Report(){}")
+	writeSource(t, root, "view.go", fixture)
 	dir := filepath.Join(root, "internal/updatecontrol")
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		t.Fatal(err)
@@ -338,7 +178,7 @@ func TestUpdateControlFunctionsNeedReview(t *testing.T) {
 	for _, fn := range report.Functions {
 		found[fn.Key] = true
 	}
-	for _, key := range []string{"internal/updatecontrol/check.go:*Controller.publish", "internal/app/update_commands.go:updateRun[F, R].Report"} {
+	for _, key := range []string{"internal/updatecontrol/check.go:*Controller.publish"} {
 		if !found[key] {
 			t.Fatal("check control function left review", key)
 		}

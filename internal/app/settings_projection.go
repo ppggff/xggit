@@ -2,13 +2,14 @@ package app
 
 import (
 	"fmt"
-	"github.com/egoist/mygo/ui"
 	"slices"
 	"strconv"
 	"strings"
 	"xggit/internal/gitread"
 	"xggit/internal/settingsview"
 	"xggit/internal/updatecheck"
+
+	"github.com/egoist/mygo/ui"
 )
 
 type settingsFrame struct {
@@ -179,10 +180,10 @@ func (a *App) settingsProjection(c *ui.Context) settingsFrame {
 	}
 	menu("autoUpdateCheckIntervalHours", "自动检查更新间隔", strconv.Itoa(interval), intervalLabel(interval), intervals, false)
 	checkCommand, _ := findCommand("updates.check")
-	v.UpdateResult = updateCheckDescription(a.updates.checks.Latest(), t)
+	v.UpdateResult = updateCheckDescription(a.updates.LatestCheck(), t)
 	v.UpdateCheckLabel = t("立即检查")
 	v.UpdateCheckReason = a.commandDisabled(checkCommand)
-	if a.updates.job.Busy && !a.updates.installing {
+	if a.updates.Task().Busy && !a.updates.State.Installing() {
 		v.UpdateCheckLabel = t("正在检查更新…")
 	}
 	for _, option := range listHoverOptions {
@@ -336,7 +337,7 @@ func (a *App) settingsProjection(c *ui.Context) settingsFrame {
 		v.Git.FailureDetail = a.git.job.Err
 	}
 	v.Git.JobError, v.Git.JobErrorDetail = jobErrorFor(c, &a.git.job), a.git.job.Err
-	f := settingsFrame{updateCheckToken: a.updateProjectionToken()}
+	f := settingsFrame{updateCheckToken: a.updates.Token(a.commandRun())}
 	for _, task := range a.activityJobs() {
 		if task.Name == "git-configuration" {
 			f.gitCancel, f.gitIdentity = task.Cancel, task.Identity

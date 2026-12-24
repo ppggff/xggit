@@ -225,8 +225,9 @@ func (c *Controller) publish(h Host, r Run[Fact, Result], v *Check, offered *Off
 	})
 }
 
-// CurrentCheck reports whether v is the check that has been started.
-func (c *Controller) CurrentCheck(v *Check) bool { return v != nil && c.current == v }
+// Running returns the check or the installation that has been started and not
+// released, if there is one.
+func (c *Controller) Running() (*Check, *Install) { return c.current, c.install }
 
 // CancelRequested covers whichever task occupies the update slot.
 func (c *Controller) CancelRequested() bool {

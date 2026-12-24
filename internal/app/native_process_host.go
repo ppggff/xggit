@@ -5,15 +5,17 @@ import (
 	"path/filepath"
 	"time"
 
-	"github.com/egoist/mygo"
 	"xggit/internal/appexec"
+	"xggit/internal/feature/restart"
+
+	"github.com/egoist/mygo"
 )
 
-type nativeRestartHost struct{}
+type nativeRestartRuntime struct{}
 
-func (nativeRestartHost) OnQuit(fn func()) func() { return mygo.App.OnQuit(fn) }
-func (nativeRestartHost) RequestQuit()            { mygo.App.Quit() }
-func (nativeRestartHost) RequestUpdateRelaunch(token, stateDir string) {
+func (nativeRestartRuntime) OnQuit(fn func()) func() { return mygo.App.OnQuit(fn) }
+func (nativeRestartRuntime) RequestQuit()            { mygo.App.Quit() }
+func (nativeRestartRuntime) RequestUpdateRelaunch(token, stateDir string) {
 	mygo.App.Relaunch(appexec.UpdateRelaunchArgs(token, stateDir)...)
 }
 func awaitRestartStartup() error {
@@ -25,8 +27,8 @@ func awaitRestartStartup() error {
 func (a *App) initRestart() {
 	service, err := appexec.NewNative(filepath.Dir(prefPath()))
 	if err != nil {
-		a.restarts.unavailable = err.Error()
+		a.restarts.Refuse(err.Error())
 		return
 	}
-	a.restarts.authority = &restartAuthority{service: service, host: nativeRestartHost{}}
+	a.restarts.Allow(restart.NewAuthority(service, nativeRestartRuntime{}))
 }

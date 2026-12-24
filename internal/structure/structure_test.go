@@ -20,7 +20,7 @@ var fieldsText string
 
 // Files that still have to move into a feature package. Lower it with every
 // file that leaves; it reaches zero when the division is complete.
-const unsplit = 371
+const unsplit = 360
 
 const root = "../.."
 
@@ -159,16 +159,17 @@ func TestNewFilesFieldsAndWritesAreRefused(t *testing.T) {
 	}
 	write("go.mod", "module xggit\n\ngo 1.27\n")
 	write("internal/target/target.go", "package target\ntype Target struct { Path string }\nfunc (t *Target) Clear() { t.Path = \"\" }\nfunc (t Target) Text() string { return t.Path }\n")
+	write("internal/feature/work/work.go", "package work\ntype Engine struct { Step int }\nfunc (e *Engine) Run() { e.Step++ }\n")
 	write("internal/app/tag.go", `package app
-import "xggit/internal/target"
+import ("xggit/internal/target"; "xggit/internal/feature/work")
 type version int
 func (v *version) next() { *v++ }
-type page struct { tag []string; tagVersion version; target.Target }
+type page struct { tag []string; tagVersion version; target.Target; work work.Engine }
 type savedPage struct { Tag []string; Reading *reading }
 type reading struct { TagX float32 }
 func (p *page) openTag(name string) { p.tag = append(p.tag, name); p.tagVersion.next() }
 `)
-	table := []Field{{"page", "tag", "tag", "state", "Tag,Reading.TagX", 0}, {"page", "tagVersion", "tag", "runtime", "-", 0}, {"page", "Target", "tag", "state", "-", 0}}
+	table := []Field{{"page", "tag", "tag", "state", "Tag,Reading.TagX", 0}, {"page", "tagVersion", "tag", "runtime", "-", 0}, {"page", "Target", "tag", "state", "-", 0}, {"page", "work", "tag", "runtime", "-", 0}}
 	check := func(source string) []string {
 		t.Helper()
 		write("internal/app/app.go", source)
@@ -193,6 +194,10 @@ func (p *page) openTag(name string) { p.tag = append(p.tag, name); p.tagVersion.
 		"package app\nfunc f() *page { return &page{tag: nil} }\n":                                  "page.tag is written 1 times outside tag, was 0",
 		"package app\nfunc f(p *page) { clear(p.tag) }\n":                                           "page.tag is written 1 times outside tag, was 0",
 		"package app\nfunc f(p *page) { copy([]string{}, p.tag) }\n":                                "",
+		"package app\nfunc f(p *page) { p.work.Run(); r := p.work.Run; r() }\n":                     "",
+		"package app\nfunc f(p *page) { p.work.Step++ }\n":                                          "page.work is written 1 times outside tag, was 0",
+		"package app\nfunc f(p, q *page) { q.work = p.work }\n":                                     "page.work is written 1 times outside tag, was 0",
+		"package app\nfunc f(p *page) { w := &p.work; w.Run() }\n":                                  "page.work is written 1 times outside tag, was 0",
 		"package app\ntype session struct { extra int }\n":                                          "new shared field has no owner: session.extra",
 		"package app\nfunc f(p *page) { p.tag = nil }\nfunc g(p *page) { p.tag, _ = nil, false }\n": "page.tag is written 2 times outside tag, was 0",
 	} {

@@ -1,15 +1,14 @@
-package app
+package updates
 
 import (
 	"time"
 
-	"xggit/internal/buildinfo"
 	"xggit/internal/selfupdate"
 	"xggit/internal/updatecheck"
 )
 
-// Detached display values for the settings, panel and installed update state.
-type UIUpdateState struct {
+// Summary is the answer of ui.state about updates.
+type Summary struct {
 	LocalRejected      bool   `json:"localRejected,omitempty"`
 	AutomaticChecks    bool   `json:"automaticChecks"`
 	CheckIntervalHours int    `json:"checkIntervalHours"`
@@ -46,27 +45,30 @@ type UIUpdateState struct {
 	Error             string `json:"error,omitempty"`
 }
 
-func (a *App) updateUIState() UIUpdateState {
-	u := &a.updates
-	t := u.transaction
-	done, total := u.checkControl.Progress()
-	v := UIUpdateState{LocalRejected: u.checkControl.LocalRejected(), SwapOnExit: u.swapArmed(), HealthChecking: u.health != nil, HealthError: u.healthError, RecoveryError: u.revealJob.Err, RecoveryRevealing: u.revealJob.Busy, Token: a.updateProjectionToken(), CancelToken: a.updateCancelToken(), CancelRequested: a.updateCancellationPending(), Configured: buildinfo.Feed != "" && buildinfo.PublicKey != "", Unavailable: u.unavailable, Phase: t.Phase, TransactionID: t.ID, From: t.From, Version: t.Version, FromBuild: t.FromBuild, Build: t.Build, Pending: selfupdate.Pending(t.Phase) || t.CanConfirm(buildinfo.Version), RecoveryAvailable: u.manager != nil && selfupdate.RecoveryAvailable(t), Checking: u.job.Busy && !u.installing, Installing: u.job.Busy && u.installing, Downloaded: done, Total: total, Error: u.job.Err}
+func (u *Engine) Summary(h Host) Summary {
+	run, now, t := h.Run(), h.Environment(), u.State.transaction
+	done, total := u.control.Progress()
+	v := Summary{
+		LocalRejected: u.control.LocalRejected(), SwapOnExit: u.State.SwapArmed(), HealthChecking: u.Confirming(), HealthError: u.State.healthError,
+		RecoveryError: u.reveal.Err, RecoveryRevealing: u.reveal.Busy, Token: u.Token(run), CancelToken: u.TaskToken(run), CancelRequested: u.control.CancelRequested(),
+		Configured: configured(), Unavailable: u.State.unavailable, Phase: t.Phase, TransactionID: t.ID, From: t.From, Version: t.Version, FromBuild: t.FromBuild, Build: t.Build,
+		Pending: u.State.Pending(), RecoveryAvailable: u.manager != nil && selfupdate.RecoveryAvailable(t),
+		Checking: u.task.Busy && !u.State.installing, Installing: u.InstallRunning(), Downloaded: done, Total: total, Error: u.task.Err,
+		AutomaticChecks: now.Automatic, CheckIntervalHours: updatecheck.Hours(now.Hours), AvailableVersion: u.AvailableVersion(),
+	}
 	if u.manager == nil && v.Unavailable == "" {
-		v.Unavailable = a.tr("更新存储暂不可用")
+		v.Unavailable = h.Text("更新存储暂不可用")
 	}
 	if v.Error == "" {
 		v.Error = t.Error
 	}
-	if offer, ok := u.checkControl.Available(); ok {
+	if offer, ok := u.control.Available(); ok {
 		v.Candidate, v.CandidateBuild = offer.Version, offer.Build
 	}
-	v.AutomaticChecks = !a.prefs.AutoUpdateChecksDisabled
-	v.CheckIntervalHours = updatecheck.Hours(a.prefs.AutoUpdateCheckIntervalHours)
 	if latest := u.checks.Latest(); !latest.At.IsZero() {
 		v.LatestCheckAt = latest.At.Format(time.RFC3339Nano)
 		v.LatestCheckOutcome, v.LatestCheckVersion = latest.Outcome, latest.Version
 	}
-	v.AvailableVersion = a.updateAvailableVersion()
 	if last := u.checks.LastSuccess(); !last.IsZero() {
 		v.LastCheckedAt = last.UTC().Format(time.RFC3339Nano)
 	}

@@ -3,7 +3,6 @@ package app
 import (
 	"context"
 	"encoding/json"
-	"github.com/egoist/mygo/ui"
 	"os"
 	"path/filepath"
 	"strings"
@@ -11,6 +10,8 @@ import (
 	"xggit/internal/selfupdate"
 	"xggit/internal/updatecontrol"
 	"xggit/internal/updateexec"
+
+	"github.com/egoist/mygo/ui"
 )
 
 func TestUpdateInstallSnapshotFailureReportsFailedCommand(t *testing.T) {
@@ -23,7 +24,7 @@ func TestUpdateInstallSnapshotFailureReportsFailedCommand(t *testing.T) {
 	result := a.ExecuteUICommand(a.pageCommandRequest("updates.install", `{}`))
 	data, ok := result.Data.(updatecontrol.InstallFact)
 	tx, err := m.Load()
-	if result.Status != "failed" || result.Error == nil || result.Error.Code != "update_snapshot_failed" || !ok || !data.Checkpointed || data.Prepared || called || a.updates.job.Busy || a.updates.installing || tx.ID != "" || err != nil {
+	if result.Status != "failed" || result.Error == nil || result.Error.Code != "update_snapshot_failed" || !ok || !data.Checkpointed || data.Prepared || called || a.updates.Task().Busy || a.updates.State.Installing() || tx.ID != "" || err != nil {
 		t.Fatal(result.Status, result.Error, result.Data, tx, err)
 	}
 	if a.UIState().Updates.Error == "" || len(presentationFacts(result, "update.checkpoint.saved")) != 1 || len(presentationFacts(result, "update.snapshot.captured")) != 0 {
@@ -33,10 +34,10 @@ func TestUpdateInstallSnapshotFailureReportsFailedCommand(t *testing.T) {
 
 func TestUpdateCommandsCancelWaitsAndStateRestoreDoesNotReplay(t *testing.T) {
 	a, q, original, finish := blockingManagedInstall(t)
-	a.updates.open = true
+	openUpdates(a, true)
 	canceled := 0
-	originalCancel := a.updates.job.Cancel
-	a.updates.job.Cancel = func() { canceled++; originalCancel() }
+	originalCancel := a.updates.Task().Cancel
+	a.updates.Task().Cancel = func() { canceled++; originalCancel() }
 	before := a.UIState()
 	reportInstallProgress(a, 2, 10)
 	if a.UIState().Token == before.Token {
@@ -48,7 +49,7 @@ func TestUpdateCommandsCancelWaitsAndStateRestoreDoesNotReplay(t *testing.T) {
 	}
 	reportInstallProgress(a, 2, 10)
 	result := a.ExecuteUICommand(a.pageCommandRequest("updates.cancel", `{}`))
-	if result.Status != "completed" || canceled != 1 || !a.updates.job.Busy || !a.UIState().Updates.Installing || !a.UIState().Updates.CancelRequested {
+	if result.Status != "completed" || canceled != 1 || !a.updates.Task().Busy || !a.UIState().Updates.Installing || !a.UIState().Updates.CancelRequested {
 		t.Fatal(result, canceled)
 	}
 	if result := a.ExecuteUICommand(a.pageCommandRequest("updates.cancel", `{}`)); result.Status != "rejected" || canceled != 1 {
@@ -67,7 +68,7 @@ func TestUpdateCommandsCancelWaitsAndStateRestoreDoesNotReplay(t *testing.T) {
 	}
 	b := &App{prefs: defaults(), resume: &workspaceRuntime{panels: &saved.Panels}}
 	b.restorePanels()
-	if !b.updates.open || b.updates.job.Busy || b.updates.installing || updateCandidateVersion(b) != "" || b.updates.job.Cancel != nil || b.updateUIState().CancelRequested || b.updateUIState().CancelToken != "" {
+	if !b.updates.State.Open() || b.updates.Task().Busy || b.updates.State.Installing() || updateCandidateVersion(b) != "" || b.updates.Task().Cancel != nil || b.updates.Summary(b.updatesHost()).CancelRequested || b.updates.Summary(b.updatesHost()).CancelToken != "" {
 		t.Fatal("restore replayed update")
 	}
 	if v := b.UIState().Updates; v.Downloaded != 0 || v.Total != 0 {
@@ -83,15 +84,15 @@ func TestUpdateCommandsCancelWaitsAndStateRestoreDoesNotReplay(t *testing.T) {
 func TestUpdatePersistentFailureIsVisibleAndBlocksResidualCandidate(t *testing.T) {
 	for _, phase := range []string{"preparing", "installing", "installed", "recovering", "recovery-failed"} {
 		a := &App{prefs: defaults()}
-		a.updates.open = true
-		a.updates.manager = &selfupdate.Manager{}
+		openUpdates(a, true)
+		setUpdateManager(a, &selfupdate.Manager{})
 		seedUpdateOffer(t, a, updateexec.Summary{Version: "1.1.0"})
-		a.updates.transaction = selfupdate.Transaction{ID: strings.Repeat("a", 32), Phase: phase, From: "1.0.0", Version: "1.1.0", Error: "fixture disk failure"}
+		setUpdateTransaction(a, selfupdate.Transaction{ID: strings.Repeat("a", 32), Phase: phase, From: "1.0.0", Version: "1.1.0", Error: "fixture disk failure"})
 		tt := ui.NewTester(func(c *ui.Context) { a.updatesView(c) }, 800, 800)
 		if !tt.HasText("fixture disk failure") {
 			t.Fatal("persisted transaction error is hidden", phase)
 		}
-		if a.updateCommandDisabled("updates.install") == "" {
+		if updateDisabled(a, "updates.install") == "" {
 			t.Fatal("pending recovery permits install", phase)
 		}
 		if a.UIState().Updates.Phase != phase {
@@ -104,31 +105,31 @@ func TestUnconfiguredUpdatePanelShowsVersionAndCloses(t *testing.T) {
 	for _, locale := range []string{"zh-Hans", "en"} {
 		a := &App{prefs: defaults()}
 		a.prefs.Language = locale
-		a.updates.open = true
+		openUpdates(a, true)
 		tt := ui.NewTester(func(c *ui.Context) { a.updatesView(c) }, 720, 680)
 		tt.SetLocale(locale)
 		if !tt.HasText(localize(locale, "此构建尚未配置更新源")) {
 			t.Fatal("missing disabled reason")
 		}
-		if a.updateCommandDisabled("updates.check") == "" {
+		if updateDisabled(a, "updates.check") == "" {
 			t.Fatal("unconfigured build can check updates")
 		}
 		if err := tt.Click(localize(locale, "关闭")); err != nil {
 			t.Fatal(err)
 		}
-		if a.updates.open {
+		if a.updates.State.Open() {
 			t.Fatal("modal did not close")
 		}
 	}
 }
 func TestDownloadCancelKeepsTaskAliveUntilWorkerAcknowledges(t *testing.T) {
 	a, q, original, finish := blockingManagedInstall(t)
-	a.updates.open = true
+	openUpdates(a, true)
 	tt := ui.NewTester(func(c *ui.Context) { a.updatesView(c) }, 720, 680)
 	if err := tt.Click("取消下载"); err != nil {
 		t.Fatal(err)
 	}
-	if !a.updateUIState().CancelRequested || !a.updates.job.Busy || !a.updateUIState().Installing {
+	if !a.updates.Summary(a.updatesHost()).CancelRequested || !a.updates.Task().Busy || !a.updates.Summary(a.updatesHost()).Installing {
 		t.Fatal("cancel hid in-flight installation")
 	}
 	if got := mustUICommandResult(t, a, original.RequestID); got.Status != "accepted" {

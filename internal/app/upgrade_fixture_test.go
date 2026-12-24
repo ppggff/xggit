@@ -67,7 +67,7 @@ func TestWriteUpgradeAcceptanceFixture(t *testing.T) {
 	s.current().included = map[string]bool{}
 	s.current().hidden = map[string]bool{}
 	a.sessions = workspacenav.Of(s)
-	a.updates.open = true
+	openUpdates(a, true)
 	data, err := a.workspaceSnapshot()
 	if err != nil {
 		t.Fatal(err)

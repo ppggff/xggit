@@ -48,7 +48,7 @@ func updatesUISource(r *Report, rel string, file *ast.File) {
 			}
 		}
 		if host && fn != nil && fn.Name.Name == "consumeUpdatesActions" {
-			for _, text := range []string{"a.commandRun() != f.run", "a.updates.panelSession != f.session", "a.updatesScene() != v.Scene", "a.updateProjectionToken() != v.Token", "action.Key != f.keys[action.Kind]", "f.requests[action.Kind]", "a.ExecuteUICommand(request)"} {
+			for _, text := range []string{"chosen, err := p.Resolve(a.updatesHost(), action.Kind, action.Scene, action.Token, action.Key)", "a.ExecuteUICommand(UICommandRequest{", "ID: chosen.Command", "json.RawMessage(chosen.Arguments)"} {
 				if !strings.Contains(nodePublicationText(fn.Body), text) {
 					issue("original panel or frozen action guard missing")
 				}
@@ -56,8 +56,8 @@ func updatesUISource(r *Report, rel string, file *ast.File) {
 		}
 		if host || aboutHost {
 			viewName := "updatesView"
-			allowedCalls := []string{"updatesui.New", "a.updatesProjection", "a.updatesUI.Render", "frame.model.Values", "a.consumeUpdatesActions", "err.Error"}
-			allowedWrites := []string{"a.updatesUI", "a.error"}
+			allowedCalls := []string{"updatesui.New", "a.updates.State.Open", "a.updatesPanel", "a.updatesUI.Render", "a.consumeUpdatesActions"}
+			allowedWrites := []string{"a.updatesUI"}
 			if aboutHost {
 				viewName = "aboutView"
 				allowedCalls = []string{"updatesui.New", "a.about.state.Open", "a.aboutProjection", "a.about.renderer.Render", "a.consumeAboutActions"}

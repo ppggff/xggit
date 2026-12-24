@@ -8,6 +8,7 @@ import (
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/diagnostic"
+	"xggit/internal/feature"
 	"xggit/internal/logconsole"
 )
 
@@ -104,10 +105,10 @@ func (a *App) applyDiagnosticConsole(e *cmdexec.Execution, v *diagnosticConsoleI
 		if !target.stop {
 			continue
 		}
-		before := jobSummary{Name: target.name, Generation: target.generation}
+		before := feature.TaskSummary{Name: target.name, Generation: target.generation}
 		after := before
 		after.Requested = true
-		effects = append(effects, cmdkernel.Effect{Kind: "task.cancel.requested", Before: cmdkernel.Target{Facts: cmdkernel.Facts{taskFact.Of(&before)}}, After: cmdkernel.Target{Facts: cmdkernel.Facts{taskFact.Of(&after)}}})
+		effects = append(effects, cmdkernel.Effect{Kind: "task.cancel.requested", Before: cmdkernel.Target{Facts: cmdkernel.Facts{feature.TaskFact.Of(&before)}}, After: cmdkernel.Target{Facts: cmdkernel.Facts{feature.TaskFact.Of(&after)}}})
 	}
 	if len(effects) == 0 {
 		return nil

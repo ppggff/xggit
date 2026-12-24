@@ -316,8 +316,10 @@ func structFields(pkg *types.Package, name string) []*types.Var {
 // A write is an assignment to the field or into it, setting it in a literal,
 // taking its address, or a call that can change it in place. It does not follow
 // a copied map, slice or pointer: neither passing one to a function, nor a
-// local alias, nor a method called on a field that is itself a pointer. Files
-// for other platforms are not read.
+// local alias, nor a method called on a field that is itself a pointer. A method
+// that a feature package declares is not a write either: it is the owner's code
+// that changes the owner's state, whoever calls it. Files for other platforms
+// are not read.
 func Outside(table []Field, fileOwner map[string]string, host *appsource.Package) map[string]int {
 	ids, owner := map[types.Object]string{}, map[string]string{}
 	for _, f := range table {
@@ -344,7 +346,7 @@ func Outside(table []Field, fileOwner map[string]string, host *appsource.Package
 		ast.PreorderStack(file, nil, func(n ast.Node, stack []ast.Node) bool {
 			if sel, ok := n.(*ast.SelectorExpr); ok {
 				// A promoted method writes the embedded value it belongs to.
-				if s := host.Info.Selections[sel]; s != nil && s.Kind() == types.MethodVal && changes(s) {
+				if s := host.Info.Selections[sel]; s != nil && s.Kind() == types.MethodVal && changes(s) && !featureMethod(s) {
 					for _, v := range selected(s) {
 						if field := ids[v]; field != "" && owner[field] != fileOwner[name] {
 							counts[field]++
@@ -358,7 +360,7 @@ func Outside(table []Field, fileOwner map[string]string, host *appsource.Package
 				return true
 			}
 			field := ids[host.Info.Uses[id]]
-			if field != "" && owner[field] != fileOwner[name] && writes(host.Info, id, stack) {
+			if field != "" && owner[field] != fileOwner[name] && writes(host.Info, id, stack, true) {
 				counts[field]++
 			}
 			return true
@@ -420,7 +422,7 @@ func CheckValues(host *appsource.Package) []string {
 					return true
 				}
 				for _, v := range selected(s) {
-					if value := owned[v]; value != "" && !(value == own && copied(host.Info, sel, stack, self)) && (writes(host.Info, sel, stack) || s.Kind() == types.MethodVal && changes(s)) {
+					if value := owned[v]; value != "" && !(value == own && copied(host.Info, sel, stack, self)) && (writes(host.Info, sel, stack, false) || s.Kind() == types.MethodVal && changes(s)) {
 						report(sel, "writes "+value+"."+v.Name()+" in place")
 						break
 					}
@@ -524,7 +526,15 @@ func changes(s *types.Selection) bool {
 	return !held
 }
 
-func writes(info *types.Info, at ast.Expr, stack []ast.Node) bool {
+// featureMethod reports a method declared in the package of a feature.
+func featureMethod(s *types.Selection) bool {
+	pkg := s.Obj().Pkg()
+	return pkg != nil && strings.HasPrefix(pkg.Path(), "xggit/internal/feature/")
+}
+
+// writes reports whether at is written where it stands. With ownersCode, a
+// change made by a method of a feature is left out.
+func writes(info *types.Info, at ast.Expr, stack []ast.Node, ownersCode bool) bool {
 	expr := at
 	for _, parent := range slices.Backward(stack) {
 		switch p := parent.(type) {
@@ -537,7 +547,7 @@ func writes(info *types.Info, at ast.Expr, stack []ast.Node) bool {
 				recv := s.Obj().(*types.Func).Signature().Recv().Type()
 				_, pointer := recv.(*types.Pointer)
 				_, held := info.TypeOf(expr).(*types.Pointer)
-				return pointer && !held
+				return pointer && !held && !(ownersCode && featureMethod(s))
 			}
 			expr = p
 		case *ast.IndexExpr:

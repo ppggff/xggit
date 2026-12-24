@@ -90,6 +90,12 @@ type Reader interface {
 	TaskGuard(generation uint64) cmdkernel.Guard
 }
 
+// Gone is the guard of a target that is no longer there. No effect of a command
+// belongs to it.
+func Gone() cmdkernel.Guard {
+	return cmdkernel.Guard{Owner: cmdkernel.Owner{PageID: "unavailable"}}
+}
+
 // Command joins a definition with the way the feature prepares it. The
 // application passes the host when it runs one, so a command keeps no
 // application state.

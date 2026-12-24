@@ -234,10 +234,10 @@ func (a *App) applyCatalogPanel(e *cmdexec.Execution, v *catalogPanelIntent) err
 		effects = append(effects, cmdkernel.Effect{Kind: kind, Before: cmdkernel.Target{Facts: cmdkernel.Facts{feature.PanelFact.Of(&v.beforeFact)}}, After: cmdkernel.Target{Facts: cmdkernel.Facts{feature.PanelFact.Of(&after)}}})
 	}
 	if v.stopJob {
-		before := jobSummary{Name: "catalog", Generation: v.jobGeneration}
+		before := feature.TaskSummary{Name: "catalog", Generation: v.jobGeneration}
 		after := before
 		after.Requested = true
-		effects = append(effects, cmdkernel.Effect{Kind: "task.cancel.requested", Before: cmdkernel.Target{Facts: cmdkernel.Facts{taskFact.Of(&before)}}, After: cmdkernel.Target{Facts: cmdkernel.Facts{taskFact.Of(&after)}}})
+		effects = append(effects, cmdkernel.Effect{Kind: "task.cancel.requested", Before: cmdkernel.Target{Facts: cmdkernel.Facts{feature.TaskFact.Of(&before)}}, After: cmdkernel.Target{Facts: cmdkernel.Facts{feature.TaskFact.Of(&after)}}})
 	}
 	if len(effects) > 0 {
 		if err := e.Kernel.CommitGuard(cmdkernel.Guard{}, cmdkernel.Guard{}, effects, func() cmdkernel.StateToken {

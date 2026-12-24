@@ -1,11 +1,13 @@
 package app
 
 import (
-	"github.com/egoist/mygo"
 	"os"
 	"path/filepath"
 	"testing"
 	"xggit/internal/cmdexec"
+	"xggit/internal/feature"
+
+	"github.com/egoist/mygo"
 )
 
 func TestDiagnosticCancelJobRequestUsesSameOwnedGroupContract(t *testing.T) {
@@ -53,7 +55,7 @@ func TestDiagnosticCancelUIReferenceOwnsReadGroupAndLateResult(t *testing.T) {
 	before := diagnosticSliceIdentity(a.diagnostic.entries)
 	done := a.ExecuteUICommand(*request)
 	facts := presentationFacts(done, "task.cancel.requested")
-	if done.Status != "completed" || len(facts) != 2 || len((*jobsFact.In(*done.Target))) != 2 || taskFact.In(facts[0].After).ExecutionID != r.RequestID || taskFact.In(facts[1].After).Name != "diagnostics-live" || taskFact.In(facts[1].After).Generation != 11 || a.diagnostic.job.Busy || a.diagnostic.liveJob.Busy || stopped != 1 || undoCanceled != 0 || a.diagnostic.lifetime != nil || life.ctx.Err() == nil || a.UIState().Diagnostics.Watching {
+	if done.Status != "completed" || len(facts) != 2 || len((*feature.TasksFact.In(*done.Target))) != 2 || feature.TaskFact.In(facts[0].After).ExecutionID != r.RequestID || feature.TaskFact.In(facts[1].After).Name != "diagnostics-live" || feature.TaskFact.In(facts[1].After).Generation != 11 || a.diagnostic.job.Busy || a.diagnostic.liveJob.Busy || stopped != 1 || undoCanceled != 0 || a.diagnostic.lifetime != nil || life.ctx.Err() == nil || a.UIState().Diagnostics.Watching {
 		t.Fatal("group cancellation lost original targets, scope or unrelated Undo", done.Status, done.Error)
 	}
 	late()
@@ -61,9 +63,9 @@ func TestDiagnosticCancelUIReferenceOwnsReadGroupAndLateResult(t *testing.T) {
 	if original.Status != "canceled" || len(presentationFacts(original, "log.snapshot.loaded")) != 0 || diagnosticSliceIdentity(a.diagnostic.entries) != before {
 		t.Fatal("canceled read installed late results", original.Status)
 	}
-	(*jobsFact.In(*done.Target))[1].Name = "mutate returned target"
+	(*feature.TasksFact.In(*done.Target))[1].Name = "mutate returned target"
 	cached, _ := a.UICommandResult(done.RequestID)
-	if (*jobsFact.In(*cached.Target))[1].Name != "diagnostics-live" || cancelOf(a.commands.executions[done.RequestID]).related != nil || cancelOf(a.commands.executions[done.RequestID]).logLifetime != nil {
+	if (*feature.TasksFact.In(*cached.Target))[1].Name != "diagnostics-live" || cancelOf(a.commands.executions[done.RequestID]).related != nil || cancelOf(a.commands.executions[done.RequestID]).logLifetime != nil {
 		t.Fatal("result shared targets or terminal retained job authority")
 	}
 }
@@ -125,7 +127,7 @@ func TestDiagnosticCancelExportKeepsScopeAfterConsoleCloseAndRejectsOtherExport(
 	// A live reading pulse must not invalidate an unrelated frozen export token.
 	a.diagnostic.liveJob.Seq++
 	result := a.ExecuteUICommand(*request)
-	if result.Status != "completed" || a.exportJob.Busy || len(presentationFacts(result, "task.cancel.requested")) != 1 || taskFact.In(*result.Target).ExecutionID != original.RequestID {
+	if result.Status != "completed" || a.exportJob.Busy || len(presentationFacts(result, "task.cancel.requested")) != 1 || feature.TaskFact.In(*result.Target).ExecutionID != original.RequestID {
 		t.Fatal("closed source lost its application export cancellation", result.Status, result.Error)
 	}
 	late()
@@ -172,7 +174,7 @@ func TestDiagnosticCancelReadOnlyAndFollowOnlyReleaseOriginalLifetime(t *testing
 			}
 			*j = cmdexec.Slot{Busy: true, Seq: 3}
 			r := a.ExecuteUICommand(a.pageCommandRequest("diagnostics.cancel", `{"target":"read"}`))
-			if r.Status != "completed" || len((*jobsFact.In(*r.Target))) != 1 || j.Busy || j.Seq != 4 || a.diagnostic.lifetime != nil || life.ctx.Err() == nil {
+			if r.Status != "completed" || len((*feature.TasksFact.In(*r.Target))) != 1 || j.Busy || j.Seq != 4 || a.diagnostic.lifetime != nil || life.ctx.Err() == nil {
 				t.Fatal("single original read was not canceled", mode, r.Status, r.Error)
 			}
 		})

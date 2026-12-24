@@ -180,6 +180,28 @@ type Slot struct {
 	Err       string             `json:"-"`
 }
 
+// Root is the command whose task runs in a slot.
+type Root struct {
+	RequestID, CommandID string
+	Ended                bool // the command or this task has settled
+	Running              bool // the command goes on and has not been canceled
+}
+
+// Root describes that command. It reports false for work without one.
+func (j *Slot) Root() (Root, bool) {
+	c := j.Command
+	if c == nil || c.Execution == nil {
+		return Root{}, false
+	}
+	e := c.Execution
+	r := Root{RequestID: e.Result.RequestID, CommandID: e.Result.CommandID, Ended: true}
+	if c.Kernel != nil && e.Kernel != nil {
+		r.Ended = c.Done || c.Kernel.Done
+		r.Running = !r.Ended && e.Kernel.Running() && e.Kernel.Ctx.Err() == nil
+	}
+	return r, true
+}
+
 // Stop cancels the running task and makes its result stale.
 func (j *Slot) Stop() {
 	if done := j.OnResult; done != nil {

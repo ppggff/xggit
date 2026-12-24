@@ -3,6 +3,7 @@ package app
 import (
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
+	"xggit/internal/feature"
 	"xggit/internal/versionfiles"
 )
 
@@ -24,12 +25,12 @@ func (a *App) coordinateVersionFilesContext(e *cmdexec.Execution) {
 	owner, generation, running := v.owner, v.owner.versionFilesJob.Seq, v.owner.versionFilesJob.Busy
 	effects := []cmdkernel.Effect{{Kind: "version-files.context.invalidated", Before: cmdkernel.Target{Facts: cmdkernel.Facts{versionFilesFact.Of(&before)}}, After: cmdkernel.Target{Facts: cmdkernel.Facts{versionFilesFact.Of(&after)}}}}
 	if running {
-		b := cmdkernel.Target{Facts: cmdkernel.Facts{taskFact.Of(&jobSummary{Name: "version-files", Generation: generation})}}
+		b := cmdkernel.Target{Facts: cmdkernel.Facts{feature.TaskFact.Of(&feature.TaskSummary{Name: "version-files", Generation: generation})}}
 		if c := owner.versionFilesJob.Command; c != nil {
-			taskFact.In(b).ExecutionID = c.Execution.Result.RequestID
+			feature.TaskFact.In(b).ExecutionID = c.Execution.Result.RequestID
 		}
 		z := b.Clone()
-		taskFact.In(z).Requested = true
+		feature.TaskFact.In(z).Requested = true
 		effects = append(effects, cmdkernel.Effect{Kind: "task.cancel.requested", Before: b, After: z})
 	}
 	err := e.Kernel.CommitGuard(cmdkernel.Guard{}, cmdkernel.Guard{}, effects, func() cmdkernel.StateToken {

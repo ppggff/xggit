@@ -2,11 +2,12 @@ package app
 
 import (
 	"bytes"
-	"github.com/egoist/mygo/ui/editor"
 	"strings"
 	"unicode/utf8"
 	"xggit/internal/detailread"
 	"xggit/internal/gitread"
+
+	"github.com/egoist/mygo/ui/editor"
 )
 
 func fileSource(r *gitread.Repo, c gitread.Comparison, f gitread.File, scope string, side int) (string, string) {

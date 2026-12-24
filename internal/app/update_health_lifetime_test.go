@@ -6,9 +6,10 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/egoist/mygo/ui"
 	"xggit/internal/buildinfo"
 	"xggit/internal/selfupdate"
+
+	"github.com/egoist/mygo/ui"
 )
 
 // Real signed installed bundle/journal from the formal check/install path, then
@@ -27,14 +28,14 @@ func startupHealthFixture(t *testing.T) (*App, *selfupdate.Manager, chan func())
 	version := buildinfo.Version
 	buildinfo.Version = "1.1.0"
 	t.Cleanup(func() { buildinfo.Version = version })
-	a.updates.manager = m
-	t.Cleanup(a.stopUpdateHealth)
+	setUpdateManager(a, m)
+	t.Cleanup(a.updates.StopConfirming)
 	return a, m, q
 }
 
 func TestUpdateHealthStartsFromCompletedStartupWithoutUserRootOrPaint(t *testing.T) {
 	a, m, q := startupHealthFixture(t)
-	original := a.updates.transaction
+	original := a.updates.State.Transaction()
 	before, err := m.Load()
 	if err != nil {
 		t.Fatal(err)
@@ -45,20 +46,20 @@ func TestUpdateHealthStartsFromCompletedStartupWithoutUserRootOrPaint(t *testing
 	tt := ui.NewTester(func(c *ui.Context) { a.updatesView(c) }, 800, 800)
 	_ = tt
 	actual, err := m.Load()
-	if err != nil || actual != before || a.updates.health != nil || a.updates.healthChecked {
+	if err != nil || actual != before || a.updates.Confirming() || a.updates.State.Confirmed() {
 		t.Fatal("projection or drawing started health", actual, err)
 	}
 	a.nextOpen()
-	if !a.updateUIState().HealthChecking || a.updates.health == nil || a.updates.health.transaction != original || a.updates.health.manager != m || a.updates.health.generation == 0 || len(a.commands.executions) != roots {
-		t.Fatal("startup did not own independent original health", a.updateUIState())
+	if !a.updates.Summary(a.updatesHost()).HealthChecking || !a.updates.Confirming() || len(a.commands.executions) != roots {
+		t.Fatal("startup did not own independent original health", a.updates.Summary(a.updatesHost()))
 	}
-	if restart := a.ExecuteUICommand(a.pageCommandRequest("app.restart", `{}`)); restart.Status != "rejected" || a.restartPending() {
+	if restart := a.ExecuteUICommand(a.pageCommandRequest("app.restart", `{}`)); restart.Status != "rejected" || a.restarts.Pending() {
 		t.Fatal("restart raced an unacknowledged health lifecycle", restart)
 	}
 	awaitDiagnosticOwner(t, q)()
 	actual, err = m.Load()
-	if err != nil || actual.Phase != "healthy" || actual.ID != original.ID || a.updates.transaction != actual || a.updates.health != nil || a.updateUIState().HealthChecking || a.updateUIState().HealthError != "" || len(a.commands.executions) != roots {
-		t.Fatal("actual health was not installed independently", actual, err, a.updateUIState())
+	if err != nil || actual.Phase != "healthy" || actual.ID != original.ID || a.updates.State.Transaction() != actual || a.updates.Confirming() || a.updates.Summary(a.updatesHost()).HealthChecking || a.updates.Summary(a.updatesHost()).HealthError != "" || len(a.commands.executions) != roots {
+		t.Fatal("actual health was not installed independently", actual, err, a.updates.Summary(a.updatesHost()))
 	}
 	saved, err := os.ReadFile(filepath.Join(m.Metadata().StateDir, "updates/transaction.json"))
 	if err != nil {
@@ -68,7 +69,7 @@ func TestUpdateHealthStartsFromCompletedStartupWithoutUserRootOrPaint(t *testing
 	a.finishWorkspaceStartup()
 	a.UIState()
 	after, err := os.ReadFile(filepath.Join(m.Metadata().StateDir, "updates/transaction.json"))
-	if err != nil || string(after) != string(saved) || a.updates.health != nil || len(a.commands.executions) != roots {
+	if err != nil || string(after) != string(saved) || a.updates.Confirming() || len(a.commands.executions) != roots {
 		t.Fatal("startup confirmation repeated", err)
 	}
 }
@@ -77,7 +78,7 @@ func TestUpdateHealthWaitsForStartupOwnersAndSnapshotInstallation(t *testing.T) 
 	for _, mode := range []string{"queue", "open", "panel", "blocked", "missing-store", "update-job"} {
 		t.Run(mode, func(t *testing.T) {
 			a, m, _ := startupHealthFixture(t)
-			expected := a.updates.transaction
+			expected := a.updates.State.Transaction()
 			switch mode {
 			case "queue":
 				a.openQueue = []string{"not opened"}
@@ -90,17 +91,17 @@ func TestUpdateHealthWaitsForStartupOwnersAndSnapshotInstallation(t *testing.T) 
 			case "missing-store":
 				a.resume.store = nil
 			case "update-job":
-				a.updates.job.Busy = true
+				a.updates.Task().Busy = true
 			}
-			a.startUpdateHealth()
+			a.confirmUpdate()
 			actual, err := m.Load()
-			if err != nil || actual != expected || a.updates.health != nil || a.updates.healthChecked {
+			if err != nil || actual != expected || a.updates.Confirming() || a.updates.State.Confirmed() {
 				t.Fatal("unfinished startup was confirmed", actual, err)
 			}
 		})
 	}
 	a, m, q := startupHealthFixture(t)
-	a.updates.open = true
+	openUpdates(a, true)
 	a.settingsDraft.GitExecutable = "unsubmitted startup input"
 	bytes, err := a.workspaceSnapshot()
 	if err != nil {
@@ -110,22 +111,22 @@ func TestUpdateHealthWaitsForStartupOwnersAndSnapshotInstallation(t *testing.T) 
 	if err := json.Unmarshal(bytes, &saved); err != nil {
 		t.Fatal(err)
 	}
-	a.updates.open = false
+	openUpdates(a, false)
 	a.settingsDraft.GitExecutable = ""
 	a.resume.panels = &saved.Panels
 	a.resume.inputs = saved.Inputs
-	original := a.updates.transaction
+	original := a.updates.State.Transaction()
 	roots := len(a.commands.executions)
 	// Direct snapshot installation remains separate from startup confirmation.
 	a.restorePanels()
 	a.UIState()
 	actual, err := m.Load()
-	if err != nil || actual != original || a.updates.health != nil || !a.updates.open || a.settingsDraft.GitExecutable != "unsubmitted startup input" {
+	if err != nil || actual != original || a.updates.Confirming() || !a.updates.State.Open() || a.settingsDraft.GitExecutable != "unsubmitted startup input" {
 		t.Fatal("snapshot executed health or lost restored state", actual, err)
 	}
 	a.nextOpen()
 	awaitDiagnosticOwner(t, q)()
-	if a.updates.transaction.Phase != "healthy" || len(a.commands.executions) != roots || a.prefs.GitExecutable == "unsubmitted startup input" {
+	if a.updates.State.Transaction().Phase != "healthy" || len(a.commands.executions) != roots || a.prefs.GitExecutable == "unsubmitted startup input" {
 		t.Fatal("startup submitted draft or created a command root")
 	}
 }
@@ -139,10 +140,10 @@ func TestUpdateHealthLateResultCannotInstallInReplacementScene(t *testing.T) {
 			sentinel := selfupdate.Transaction{ID: "replacement", Version: "8.0.0", Phase: "installed"}
 			switch mode {
 			case "manager":
-				a.updates.manager = &selfupdate.Manager{}
-				a.updates.transaction = sentinel
+				setUpdateManager(a, &selfupdate.Manager{})
+				setUpdateTransaction(a, sentinel)
 			case "transaction":
-				a.updates.transaction = sentinel
+				setUpdateTransaction(a, sentinel)
 			case "workspace":
 				a.resume = &workspaceRuntime{store: a.resume.store}
 			case "store":
@@ -150,17 +151,17 @@ func TestUpdateHealthLateResultCannotInstallInReplacementScene(t *testing.T) {
 			case "scope":
 				m.Close()
 			case "generation":
-				a.stopUpdateHealth()
+				a.updates.StopConfirming()
 			case "close":
 				a.closing = true
-				a.stopUpdateHealth()
+				a.updates.StopConfirming()
 				m.Close()
 			}
 			late()
-			if a.updates.transaction.Phase == "healthy" || a.updates.health != nil || a.updateUIState().HealthChecking {
-				t.Fatal("late health entered replacement", mode, a.updateUIState())
+			if a.updates.State.Transaction().Phase == "healthy" || a.updates.Confirming() || a.updates.Summary(a.updatesHost()).HealthChecking {
+				t.Fatal("late health entered replacement", mode, a.updates.Summary(a.updatesHost()))
 			}
-			if (mode == "manager" || mode == "transaction") && a.updates.transaction != sentinel {
+			if (mode == "manager" || mode == "transaction") && a.updates.State.Transaction() != sentinel {
 				t.Fatal("late result replaced current transaction")
 			}
 		})
@@ -177,14 +178,14 @@ func TestUpdateHealthActualSaveFailureVisibleWithoutChangingOriginalJournal(t *t
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { os.Chmod(path, 0700) })
-	original := a.updates.transaction
-	a.updates.job.Err = "original update error"
-	a.updates.open = true
+	original := a.updates.State.Transaction()
+	a.updates.Task().Err = "original update error"
+	openUpdates(a, true)
 	a.nextOpen()
 	awaitDiagnosticOwner(t, q)()
 	actual, err := m.Load()
-	state := a.updateUIState()
-	if err != nil || actual != original || a.updates.transaction != original || state.HealthChecking || state.HealthError == "" || state.Error != "original update error" {
+	state := a.updates.Summary(a.updatesHost())
+	if err != nil || actual != original || a.updates.State.Transaction() != original || state.HealthChecking || state.HealthError == "" || state.Error != "original update error" {
 		t.Fatal("failed health publication changed journal or hid error", actual, err, state)
 	}
 	tt := ui.NewTester(func(c *ui.Context) { a.updatesView(c) }, 800, 800)
@@ -200,12 +201,12 @@ func TestUpdateHealthActualSaveFailureVisibleWithoutChangingOriginalJournal(t *t
 		t.Fatal(err)
 	}
 	b := &App{prefs: a.prefs, resume: &workspaceRuntime{inputs: saved.Inputs}, uiPost: func(func()) {}}
-	b.updates.manager = m
-	b.updates.transaction = original
+	setUpdateManager(b, m)
+	setUpdateTransaction(b, original)
 	b.resume.panels = &saved.Panels
 	b.restorePanels()
 	b.UIState()
-	if b.updateUIState().HealthChecking || b.updateUIState().HealthError != "" || b.updates.health != nil || len(b.commands.executions) != 0 {
+	if b.updates.Summary(b.updatesHost()).HealthChecking || b.updates.Summary(b.updatesHost()).HealthError != "" || b.updates.Confirming() || len(b.commands.executions) != 0 {
 		t.Fatal("snapshot restored health execution or runtime failure")
 	}
 }

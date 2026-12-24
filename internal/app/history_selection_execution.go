@@ -4,10 +4,11 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/egoist/mygo/ui"
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/gitread"
+
+	"github.com/egoist/mygo/ui"
 )
 
 func (a *App) newHistorySelectionExecution(result cmdexec.Result, intent *historySelectionIntent) (*cmdexec.Execution, error) {
