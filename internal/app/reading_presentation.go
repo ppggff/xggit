@@ -10,6 +10,7 @@ import (
 	"strings"
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
+	"xggit/internal/feature"
 	"xggit/internal/filebodyview"
 	"xggit/internal/gitread"
 	"xggit/internal/pagekind"
@@ -17,45 +18,9 @@ import (
 	"github.com/egoist/mygo/ui"
 )
 
-// Small scalar facts describe changes to reading controls, never document text
-// or native views. Focus/heading facts describe requests, not rendered geometry.
-type presentationSummary struct {
-	Serial         uint64  `json:"requestSerial,omitempty"`
-	OnlyFile       bool    `json:"onlyFile"`
-	Follow         bool    `json:"follow"`
-	Regexp         bool    `json:"regexp"`
-	Kind           string  `json:"kind"`
-	Field          string  `json:"field,omitempty"`
-	Value          string  `json:"value,omitempty"`
-	Path           string  `json:"path,omitempty"`
-	Revision       string  `json:"revision,omitempty"`
-	TextKey        string  `json:"textKey,omitempty"`
-	Bytes          int     `json:"bytes,omitempty"`
-	Visible        bool    `json:"visible"`
-	DetailsVisible bool    `json:"detailsVisible"`
-	FilesVisible   bool    `json:"filesVisible"`
-	Focused        bool    `json:"focused"`
-	Wrap           bool    `json:"wrap"`
-	SourceWrap     bool    `json:"sourceWrap"`
-	Whitespace     bool    `json:"whitespace"`
-	Columns        int     `json:"columns,omitempty"`
-	TabWidth       int     `json:"tabWidth,omitempty"`
-	ImageFit       bool    `json:"imageFit,omitempty"`
-	Zoom           float32 `json:"zoom,omitempty"`
-	HeadingCount   int     `json:"headingCount,omitempty"`
-	Target         int     `json:"target"`
-	Size           float32 `json:"size,omitempty"`
-
-	ComparisonHistory bool `json:"comparisonHistory,omitempty"`
-	ComparisonCommon  bool `json:"comparisonCommon,omitempty"`
-	ComparisonFile    bool `json:"comparisonFile,omitempty"`
-}
-
-var presentationFact = cmdkernel.NewFact[presentationSummary](290, "presentation")
-
 func readingPresentationCommand(id string) bool {
 	switch id {
-	case "search.columns", "blame.columns", "files.columns", "history.columns", "ui.focus", "diff.context", "diff.expand", "markdown.diagram", "layout.resize", "layout.reset", "editor.configure", "layout.panel", "layout.detail", "file.view", "search.input", "history.background", "history.find", "page.top", "image.zoom", "markdown.toc", "diff.navigate":
+	case "search.columns", "blame.columns", "files.columns", "history.columns", "diff.context", "diff.expand", "markdown.diagram", "layout.resize", "layout.reset", "editor.configure", "layout.panel", "layout.detail", "file.view", "search.input", "history.background", "history.find", "page.top", "image.zoom", "markdown.toc", "diff.navigate":
 		return true
 	}
 	return false
@@ -63,17 +28,17 @@ func readingPresentationCommand(id string) bool {
 func globalReadingPresentation(id string, args cmdexec.Args) bool {
 	return id == "layout.resize" && !sharedLayoutPanel(args.Panel) || id == "editor.configure" && args.Scope == "defaults" || id == "layout.panel" && args.Panel == "sidebar"
 }
-func textPresentation(kind, field, value string) presentationSummary {
-	return presentationSummary{Kind: kind, Field: field, Bytes: len(value), TextKey: fmt.Sprintf("%x", sha256.Sum256([]byte(value)))}
+func textPresentation(kind, field, value string) feature.PresentationSummary {
+	return feature.PresentationSummary{Kind: kind, Field: field, Bytes: len(value), TextKey: fmt.Sprintf("%x", sha256.Sum256([]byte(value)))}
 }
-func editorPresentation(p prefs) presentationSummary {
+func editorPresentation(p prefs) feature.PresentationSummary {
 	columns := 2
 	if p.Layout == 1 {
 		columns = 1
 	}
-	return presentationSummary{Kind: "editor", Value: defaultDiffContext(p.DiffContext), Wrap: p.Wrap, SourceWrap: sourceWrapValue(p.Wrap, p.SourceWrap), Whitespace: p.ShowWhitespace, Columns: columns, TabWidth: p.TabSize}
+	return feature.PresentationSummary{Kind: "editor", Value: defaultDiffContext(p.DiffContext), Wrap: p.Wrap, SourceWrap: sourceWrapValue(p.Wrap, p.SourceWrap), Whitespace: p.ShowWhitespace, Columns: columns, TabWidth: p.TabSize}
 }
-func markdownPresentation(p *page) presentationSummary {
+func markdownPresentation(p *page) feature.PresentationSummary {
 	v := textPresentation("markdown", "filter", p.toc.filter)
 	v.Path, v.Revision = p.currentPath, p.sourceRev
 	v.Visible, v.HeadingCount, v.Target = p.toc.open, len(p.toc.headings), p.toc.target
@@ -82,9 +47,9 @@ func markdownPresentation(p *page) presentationSummary {
 
 // Validation and planning are pure. The swap runs only inside kernel.commit;
 // prefs are persisted outside that swap before publishing a successful change.
-func (a *App) readingPresentationPlan(id string, args cmdexec.Args, p *page) (before, after presentationSummary, swap func(), stored *prefs, err error) {
+func (a *App) readingPresentationPlan(id string, args cmdexec.Args, p *page) (before, after feature.PresentationSummary, swap func(), stored *prefs, err error) {
 	swap = func() {}
-	fail := func(message string) (presentationSummary, presentationSummary, func(), *prefs, error) {
+	fail := func(message string) (feature.PresentationSummary, feature.PresentationSummary, func(), *prefs, error) {
 		return before, after, swap, nil, fmt.Errorf("%s", message)
 	}
 	if id == "editor.configure" {
@@ -162,11 +127,11 @@ func (a *App) readingPresentationPlan(id string, args cmdexec.Args, p *page) (be
 		if !supportsTabLayout(p) {
 			return fail("当前页面没有可恢复的标签布局")
 		}
-		before = presentationSummary{Kind: "tab-layout", Field: string(p.kind)}
+		before = feature.PresentationSummary{Kind: "tab-layout", Field: string(p.kind)}
 		if layout := a.tabLayouts[p.kind]; !tabLayoutEmpty(layout) {
 			before.Value = cmdkernel.Key(layout)
 		}
-		after = presentationSummary{Kind: "tab-layout", Field: string(p.kind)}
+		after = feature.PresentationSummary{Kind: "tab-layout", Field: string(p.kind)}
 		swap = func() { a.setTabLayout(p.kind, tabLayout{}) }
 		return
 	}
@@ -184,7 +149,7 @@ func (a *App) readingPresentationPlan(id string, args cmdexec.Args, p *page) (be
 		if args.Panel == "commit-info" && (!readingPage(p) || !p.infoOpen || p.commit.OID == "" || p.detailsHidden || detailTargetPending(p) || p.restoreUnfinished()) {
 			return fail("请先打开已载入的完整提交信息")
 		}
-		before = presentationSummary{Kind: "layout-size", Field: args.Panel, Size: a.layoutSize(args.Panel, p)}
+		before = feature.PresentationSummary{Kind: "layout-size", Field: args.Panel, Size: a.layoutSize(args.Panel, p)}
 		after = before
 		after.Size = value
 		switch args.Panel {
@@ -221,7 +186,7 @@ func (a *App) readingPresentationPlan(id string, args cmdexec.Args, p *page) (be
 		return
 	}
 	if id == "layout.panel" && args.Panel == "sidebar" {
-		before = presentationSummary{Kind: "panel", Field: "sidebar", Visible: !a.prefs.SidebarHidden}
+		before = feature.PresentationSummary{Kind: "panel", Field: "sidebar", Visible: !a.prefs.SidebarHidden}
 		after = before
 		after.Visible = *args.Visible
 		candidate := a.prefs
@@ -304,7 +269,7 @@ func (a *App) readingPresentationPlan(id string, args cmdexec.Args, p *page) (be
 		if args.Mode == "source" && p.diagramModes[key] != "source" && len(p.diagramModes) >= 128 {
 			return fail("图表阅读状态已达到128项，请先将其他图表切回图形")
 		}
-		before = presentationSummary{Kind: "diagram-mode", Field: key, Value: diagramMode(p, diagram.Index, diagram.Key), Path: p.currentPath, Revision: p.sourceRev}
+		before = feature.PresentationSummary{Kind: "diagram-mode", Field: key, Value: diagramMode(p, diagram.Index, diagram.Key), Path: p.currentPath, Revision: p.sourceRev}
 		after = before
 		after.Value = args.Mode
 		swap = func() {
@@ -318,7 +283,7 @@ func (a *App) readingPresentationPlan(id string, args cmdexec.Args, p *page) (be
 			}
 		}
 	case "layout.panel":
-		before = presentationSummary{Kind: "panel", Field: args.Panel, DetailsVisible: !p.detailsHidden, FilesVisible: !p.filesHidden, Focused: p.detailFocus}
+		before = feature.PresentationSummary{Kind: "panel", Field: args.Panel, DetailsVisible: !p.detailsHidden, FilesVisible: !p.filesHidden, Focused: p.detailFocus}
 		switch args.Panel {
 		case "details":
 			if !detailsPanelAvailable(p) {
@@ -439,7 +404,7 @@ func (a *App) readingPresentationPlan(id string, args cmdexec.Args, p *page) (be
 		if reason := readingPageDisabled(p, id); reason != "" {
 			return fail(reason)
 		}
-		before = presentationSummary{Kind: id, DetailsVisible: !p.detailsHidden, Focused: p.detailFocus, Value: []string{"diff", "source", "preview"}[min(max(p.preview, 0), 2)]}
+		before = feature.PresentationSummary{Kind: id, DetailsVisible: !p.detailsHidden, Focused: p.detailFocus, Value: []string{"diff", "source", "preview"}[min(max(p.preview, 0), 2)]}
 		after = before
 		after.DetailsVisible = true
 		if id == "layout.detail" {
@@ -478,7 +443,7 @@ func (a *App) readingPresentationPlan(id string, args cmdexec.Args, p *page) (be
 		if !p.hasImage() || p.preview != 2 || p.fileJob.Busy || p.detailJob.Busy || p.primaryJob.Busy {
 			return fail("请先打开图片预览")
 		}
-		before = presentationSummary{Kind: "image", Path: p.currentPath, Revision: p.sourceRev, Zoom: p.zoom, ImageFit: p.imageFit}
+		before = feature.PresentationSummary{Kind: "image", Path: p.currentPath, Revision: p.sourceRev, Zoom: p.zoom, ImageFit: p.imageFit}
 		after = before
 		after.ImageFit = false
 		// When leaving fit mode, step from the actual mounted image rather
@@ -563,7 +528,7 @@ func (a *App) readingPresentationPlan(id string, args cmdexec.Args, p *page) (be
 		if args.Direction == "previous" {
 			next = max(0, current-1)
 		}
-		before = presentationSummary{Kind: "diff-navigation", Path: p.currentPath, Revision: p.sourceRev, Target: current}
+		before = feature.PresentationSummary{Kind: "diff-navigation", Path: p.currentPath, Revision: p.sourceRev, Target: current}
 		after = before
 		after.Target = next
 		nextReading, planErr := p.body.PlanHunk(next, pose)
@@ -582,7 +547,7 @@ func (a *App) readingPresentationPlan(id string, args cmdexec.Args, p *page) (be
 	}
 	return
 }
-func (a *App) searchInputPlan(p *page, args cmdexec.Args) (before, after presentationSummary, swap func(), stored *prefs, err error) {
+func (a *App) searchInputPlan(p *page, args cmdexec.Args) (before, after feature.PresentationSummary, swap func(), stored *prefs, err error) {
 	swap = func() {}
 	if !hasHistory(p) && p.kind != pagekind.Search {
 		err = fmt.Errorf("当前页面没有搜索输入")
@@ -740,7 +705,7 @@ func (a *App) searchInputPlan(p *page, args cmdexec.Args) (before, after present
 	} else if field != "text" {
 		draft = appliedFilterDraft(p)
 	}
-	before = presentationSummary{Kind: "filter-focus", Field: p.conditionFocus, Visible: p.filtersOpen}
+	before = feature.PresentationSummary{Kind: "filter-focus", Field: p.conditionFocus, Visible: p.filtersOpen}
 	after = before
 	after.Field = focus
 	if focus != "text" {
@@ -758,9 +723,6 @@ func (a *App) searchInputPlan(p *page, args cmdexec.Args) (before, after present
 	return
 }
 func (a *App) applyReadingPresentation(e *cmdexec.Execution, v *readLifecycleIntent) error {
-	if v.focusRequest != nil {
-		return a.applyWorkspaceFocus(e, v)
-	}
 	if v.diff != nil {
 		return a.applyDiffReading(v)
 	}
@@ -801,7 +763,7 @@ func (a *App) applyReadingPresentation(e *cmdexec.Execution, v *readLifecycleInt
 	if v.id == "diff.navigate" || v.id == "markdown.toc" && v.args.Target != "" || v.id == "search.input" && after.Kind == "filter-focus" {
 		kind = "reading.navigation.requested"
 	}
-	if !a.publishReadModel(e, kind, cmdkernel.Target{Facts: cmdkernel.Facts{presentationFact.Of(&before)}}, cmdkernel.Target{Facts: cmdkernel.Facts{presentationFact.Of(&after)}}, swap) {
+	if !a.publishReadModel(e, kind, cmdkernel.Target{Facts: cmdkernel.Facts{feature.PresentationFact.Of(&before)}}, cmdkernel.Target{Facts: cmdkernel.Facts{feature.PresentationFact.Of(&after)}}, swap) {
 		return fmt.Errorf("阅读操作已失效")
 	}
 	if v.id == "search.columns" || v.id == "blame.columns" || v.id == "history.columns" || v.id == "files.columns" {

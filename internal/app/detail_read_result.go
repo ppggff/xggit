@@ -10,6 +10,7 @@ import (
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/detailread"
+	"xggit/internal/feature"
 	"xggit/internal/gitread"
 	"xggit/internal/pagekind"
 	"xggit/internal/readtarget"
@@ -449,7 +450,7 @@ func (a *App) publishCommandDetailResult(plan *detailReadPlan, result detailRead
 		guard = plan.task.Kernel.Guard
 	}
 	var fact cmdkernel.Effect
-	var lifecycle *lifecycleSummary
+	var lifecycle *feature.LifecycleSummary
 	if lifecycleOf(e) != nil && lifecycleOf(e).reading != nil && lifecycleOf(e).origin == p {
 		before := readingValue(p)
 		after := before
@@ -487,7 +488,7 @@ func (a *App) publishCommandDetailResult(plan *detailReadPlan, result detailRead
 		before.Operation, after.Operation = e.Result.CommandID, e.Result.CommandID
 		after.Phase, after.Revision, after.Path = "body-"+status, plan.Comparison.New, result.chosen.Path
 		body := bodySummary{Kind: "detail", Status: status, Revision: plan.Comparison.New, Path: result.chosen.Path}
-		fact = cmdkernel.Effect{Kind: "page.body." + status, Before: cmdkernel.Target{Owner: guard.Owner, Facts: cmdkernel.Facts{lifecycleFact.Of(&before)}}, After: cmdkernel.Target{Owner: guard.Owner, Facts: cmdkernel.Facts{lifecycleFact.Of(&after), bodyFact.Of(&body)}}}
+		fact = cmdkernel.Effect{Kind: "page.body." + status, Before: cmdkernel.Target{Owner: guard.Owner, Facts: cmdkernel.Facts{feature.LifecycleFact.Of(&before)}}, After: cmdkernel.Target{Owner: guard.Owner, Facts: cmdkernel.Facts{feature.LifecycleFact.Of(&after), bodyFact.Of(&body)}}}
 		lifecycle = &after
 	}
 	swap := func() cmdkernel.StateToken {

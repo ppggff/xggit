@@ -426,14 +426,14 @@ func TestOpeningATagStopsOnlyWorkOfThePageOnScreen(t *testing.T) {
 		slot := func(name string) cmdexec.Slot {
 			return cmdexec.Slot{Busy: true, Cancel: func() { stopped[name]++ }}
 		}
+		a.invokeCommand("ui.focus", "test", cmdexec.Args{Page: s.current().id, Target: "sidebar"})
 		s.workJob, s.locateJob = slot("work"), slot("locate")
-		a.keyboard.pending = "files"
 		r := a.ExecuteUICommand(a.pageCommandRequest("tag.open", string(cmdexec.EncodeArgs(cmdexec.Args{Repository: s.repo.Identity(), Page: origin.id, Target: name}))))
 		if r.Status == "rejected" {
 			t.Fatal(r)
 		}
-		if front != (stopped["work"] == 1 && stopped["locate"] == 1) || front == s.workJob.Busy || front == s.locateJob.Busy || front != (a.keyboard.pending == "") {
-			t.Error("in front", front, stopped, s.workJob.Busy, s.locateJob.Busy, a.keyboard.pending)
+		if front != (stopped["work"] == 1 && stopped["locate"] == 1) || front == s.workJob.Busy || front == s.locateJob.Busy || front != (a.keyboard.Waiting().Key == "") {
+			t.Error("in front", front, stopped, s.workJob.Busy, s.locateJob.Busy, a.keyboard.Waiting())
 		}
 		s.stop()
 	}

@@ -18,7 +18,7 @@ func (a *App) resolveCatalogSourceLifecycle(id string, args cmdexec.Args) (*read
 	if err != nil {
 		return nil, err
 	}
-	return &readLifecycleIntent{id: id, route: id, args: v.args, application: true, location: v.location, binding: v.binding, catalogSource: v, state: lifecycleSummary{Operation: id, Phase: "prepared", SourceID: v.target.SourceID, Location: v.location, Repository: v.expected}}, nil
+	return &readLifecycleIntent{id: id, route: id, args: v.args, application: true, location: v.location, binding: v.binding, catalogSource: v, state: feature.LifecycleSummary{Operation: id, Phase: "prepared", SourceID: v.target.SourceID, Location: v.location, Repository: v.expected}}, nil
 }
 
 func (a *App) catalogSourceTaskGuard(v *catalogSourceIntent, j *cmdexec.Slot, generation uint64) cmdkernel.Guard {
@@ -221,12 +221,12 @@ func (a *App) installCatalogSource(e *cmdexec.Execution, p *catalogSourceInstall
 		b, z := a.lifecycleValue(prior, prior.current(), prior.repo, "open"), a.lifecycleValue(p.target, p.page, p.runtime.repo, "installed")
 		z.SourceID = v.target.SourceID
 		z.References, z.Worktrees, z.Stashes = len(p.runtime.refs), len(p.runtime.worktrees), len(p.runtime.stashes)
-		effects = append(effects, cmdkernel.Effect{Kind: kind, Before: cmdkernel.Target{Facts: cmdkernel.Facts{lifecycleFact.Of(&b)}}, After: cmdkernel.Target{Facts: cmdkernel.Facts{lifecycleFact.Of(&z)}}})
+		effects = append(effects, cmdkernel.Effect{Kind: kind, Before: cmdkernel.Target{Facts: cmdkernel.Facts{feature.LifecycleFact.Of(&b)}}, After: cmdkernel.Target{Facts: cmdkernel.Facts{feature.LifecycleFact.Of(&z)}}})
 		for _, old := range p.retired {
 			before := a.lifecycleValue(old, old.current(), old.repo, "open")
 			after := before
 			after.Phase = "closed"
-			effects = append(effects, cmdkernel.Effect{Kind: "repository.closed", Before: cmdkernel.Target{Facts: cmdkernel.Facts{lifecycleFact.Of(&before)}}, After: cmdkernel.Target{Facts: cmdkernel.Facts{lifecycleFact.Of(&after)}}})
+			effects = append(effects, cmdkernel.Effect{Kind: "repository.closed", Before: cmdkernel.Target{Facts: cmdkernel.Facts{feature.LifecycleFact.Of(&before)}}, After: cmdkernel.Target{Facts: cmdkernel.Facts{feature.LifecycleFact.Of(&after)}}})
 		}
 		if p.reused {
 			for _, j := range []*cmdexec.Slot{&p.page.primaryJob, &p.page.detailJob, &p.page.fileJob, &p.page.treeJob, &p.page.searchReading.job} {

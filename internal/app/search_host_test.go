@@ -15,6 +15,7 @@ import (
 
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
+	"xggit/internal/feature"
 	"xggit/internal/gitread"
 	"xggit/internal/pagekind"
 	"xggit/internal/searchread"
@@ -413,7 +414,7 @@ func TestSearchNativeMenuUsesAcceptedRowAndFrozenOpeningScope(t *testing.T) {
 				t.Fatal("menu opened wrong actual subset", got.Status, got.Error, dest.matches)
 			}
 			for _, fact := range presentationFacts(got, "search.context.target.applied") {
-				if lifecycleFact.In(fact.After) == nil || lifecycleFact.In(fact.After).PageID != dest.id || lifecycleFact.In(fact.After).Path != target.Path {
+				if feature.LifecycleFact.In(fact.After) == nil || feature.LifecycleFact.In(fact.After).PageID != dest.id || feature.LifecycleFact.In(fact.After).Path != target.Path {
 					t.Fatal("derived context lost destination", fact)
 				}
 			}
@@ -510,7 +511,7 @@ func TestCatalogReloadConcreteBodiesKeepTaskAuthorityAndActualPageTarget(t *test
 			}
 			actual := false
 			for _, fact := range append(presentationFacts(got, "page.body.ready"), presentationFacts(got, "page.restored")...) {
-				if lifecycleFact.In(fact.After) != nil && lifecycleFact.In(fact.After).PageID == p.id && bodyFact.In(fact.After) != nil && bodyFact.In(fact.After).Path == "README.md" {
+				if feature.LifecycleFact.In(fact.After) != nil && feature.LifecycleFact.In(fact.After).PageID == p.id && bodyFact.In(fact.After) != nil && bodyFact.In(fact.After).Path == "README.md" {
 					actual = true
 				}
 			}

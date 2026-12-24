@@ -7,6 +7,7 @@ import (
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/connectionform"
+	"xggit/internal/feature"
 	"xggit/internal/feature/connections"
 	"xggit/internal/gitread"
 )
@@ -104,7 +105,7 @@ func (a *App) coordinateSSHOpening(e *cmdexec.Execution) {
 }
 
 func (a *App) findSSHPage(v *sshOpening, effect cmdkernel.Effect) {
-	fact := lifecycleFact.In(effect.After)
+	fact := feature.LifecycleFact.In(effect.After)
 	if fact == nil || fact.Repository != v.repository || fact.Location != v.location || !slices.Contains([]string{"repository.installed", "repository.activated", "repository.worktree.applied"}, effect.Kind) {
 		return
 	}

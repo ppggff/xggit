@@ -5,18 +5,20 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/egoist/mygo/ui"
 	"xggit/internal/cmdexec"
 	"xggit/internal/commanddefs"
+	"xggit/internal/feature/keyboard"
+
+	"github.com/egoist/mygo/ui"
 )
 
 func TestUserShortcutValidationAndConflicts(t *testing.T) {
 	for _, text := range []string{"cmd+k", "cmd+alt+shift+q", "cmd+alt+shift+v", "cmd+alt+shift+aa", "cmd+cmd+shift+a"} {
-		if _, _, err := definitionShortcut(text); err == nil {
+		if _, _, err := keyboard.ParseChord(text); err == nil {
 			t.Fatal("accepted reserved or malformed", text)
 		}
 	}
-	chord, key, err := definitionShortcut("Shift+CMD+Alt+J")
+	chord, key, err := keyboard.ParseChord("Shift+CMD+Alt+J")
 	if err != nil || chord != "cmd+alt+shift+j" || key != ui.KeyJ {
 		t.Fatal(chord, key, err)
 	}

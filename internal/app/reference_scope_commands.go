@@ -10,6 +10,7 @@ import (
 	"strings"
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
+	"xggit/internal/feature"
 	"xggit/internal/pagekind"
 )
 
@@ -227,8 +228,8 @@ func (a *App) applyReferenceScope(v *readLifecycleIntent) error {
 		s.workJob.Stop()
 	}
 	before, after := a.lifecycleValue(s, p, p.repo, "reading"), a.lifecycleValue(s, p, p.repo, "scope-applied")
-	b := cmdkernel.Target{Facts: cmdkernel.Facts{lifecycleFact.Of(&before), referenceScopeFact.Of(&scope.before)}, Reference: scope.target}
-	z := cmdkernel.Target{Facts: cmdkernel.Facts{lifecycleFact.Of(&after), referenceScopeFact.Of(&scope.after)}, Reference: scope.target}
+	b := cmdkernel.Target{Facts: cmdkernel.Facts{feature.LifecycleFact.Of(&before), referenceScopeFact.Of(&scope.before)}, Reference: scope.target}
+	z := cmdkernel.Target{Facts: cmdkernel.Facts{feature.LifecycleFact.Of(&after), referenceScopeFact.Of(&scope.after)}, Reference: scope.target}
 	if !a.publishReadModel(a.commands.active, "history.scope.applied", b, z, func() {
 		p.included, p.hidden = scope.included, scope.hidden
 		p.referenceMode = scope.mode

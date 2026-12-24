@@ -425,8 +425,8 @@ func (a *App) publishHistoryLocation(e *cmdexec.Execution, prepared locatedHisto
 			fresh := a.lifecycleValue(s, p, metadata.Repo, "refreshed")
 			old.Operation, fresh.Operation = e.Result.CommandID, e.Result.CommandID
 			fresh.References, fresh.Worktrees, fresh.Stashes = len(metadata.Refs), len(metadata.Worktrees), len(metadata.Stashes)
-			lifecycleFact.Set(&before, &old)
-			lifecycleFact.Set(&after, &fresh)
+			feature.LifecycleFact.Set(&before, &old)
+			feature.LifecycleFact.Set(&after, &fresh)
 		}
 		return task.Kernel.Commit(live, []cmdkernel.Effect{{Kind: "history.location.applied", Before: before, After: after}}, func() cmdkernel.StateToken {
 			opening.install()

@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
+	"xggit/internal/feature"
 	"xggit/internal/gitread"
 	"xggit/internal/historyread"
 	"xggit/internal/pagekind"
@@ -232,7 +233,7 @@ func (a *App) publishCommandPageRestore(plan *pageRestoreRead, result historyrea
 	after := a.lifecycleValue(s, p, result.Repo, "restored")
 	before.Operation, after.Operation = e.Result.CommandID, e.Result.CommandID
 	guard := a.typedTaskGuard(e, &p.primaryJob, plan.generation)
-	b, z := cmdkernel.Target{Owner: guard.Owner, Facts: cmdkernel.Facts{lifecycleFact.Of(&before)}}, cmdkernel.Target{Owner: guard.Owner, Facts: cmdkernel.Facts{lifecycleFact.Of(&after)}}
+	b, z := cmdkernel.Target{Owner: guard.Owner, Facts: cmdkernel.Facts{feature.LifecycleFact.Of(&before)}}, cmdkernel.Target{Owner: guard.Owner, Facts: cmdkernel.Facts{feature.LifecycleFact.Of(&after)}}
 	err := plan.task.Kernel.Commit(guard, []cmdkernel.Effect{{Kind: "page.restored", Before: b, After: z}}, func() cmdkernel.StateToken {
 		a.installRestoredPageRead(plan, result)
 		if lifecycleOf(e) != nil {

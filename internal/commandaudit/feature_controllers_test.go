@@ -343,6 +343,25 @@ func (a *App) refreshTheme() { a.shown.Palette() }
 	}
 }
 
+func TestRequestForTheFocusEndsOnlyInTheWindow(t *testing.T) {
+	issues := judgeControllers(t, "internal/app/keyboard_pages.go", `package app
+import "xggit/internal/feature/keyboard"
+type App struct { keyboard keyboard.State }
+func (a *App) cancelKeyboardTransfer() { a.keyboard.GivenUp() }
+`, []string{
+		`a.keyboard.GivenUp()`,
+		`a.keyboard.Checked()`,
+		`a.keyboard.Done()`,
+		`a.keyboard.Unlisted()`,
+		`done := a.keyboard.Done; done()`,
+	}, []string{
+		`a.keyboard.Waiting(); a.keyboard.Serial(); a.keyboard.Summary()`,
+	})
+	if strings.Contains(issues, "cancelKeyboardTransfer") {
+		t.Error(issues)
+	}
+}
+
 func TestSettingsOfAFeatureAreWrittenBeforeTheyAreInstalled(t *testing.T) {
 	for body, refused := range map[string]bool{
 		`next := s.a.prefs; if err := s.a.persistPrefs(next); err != nil { return nil, err }; return func() { s.a.prefs = next }, nil`:                                false,

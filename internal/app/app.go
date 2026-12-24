@@ -31,6 +31,7 @@ import (
 	"xggit/internal/feature/browse"
 	"xggit/internal/feature/connections"
 	"xggit/internal/feature/external"
+	"xggit/internal/feature/keyboard"
 	"xggit/internal/feature/logs"
 	"xggit/internal/feature/restart"
 	"xggit/internal/feature/sidebar"
@@ -185,7 +186,7 @@ type App struct {
 	taskBinding                                      *gitread.Binding
 	taskSourceID                                     string
 	catalog                                          catalogRuntime
-	keyboard                                         keyboardRuntime
+	keyboard                                         keyboard.State
 	sshTransport                                     *gitread.SSHTransport
 	connections                                      connections.Engine
 	taskExecutor                                     *gitread.Executor

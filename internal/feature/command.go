@@ -8,6 +8,9 @@ type AvailabilityID string
 // AvailableBase asks for nothing beyond what the command Needs.
 const AvailableBase AvailabilityID = "base"
 
+// AvailableObservation asks for nothing. The command itself says what it misses.
+const AvailableObservation AvailabilityID = "observation"
+
 // AvailableCatalog asks for a repository catalog that nothing else is changing.
 const AvailableCatalog AvailabilityID = "shared-profile"
 

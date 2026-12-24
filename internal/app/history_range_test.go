@@ -6,6 +6,7 @@ import (
 
 	"xggit/internal/automation"
 	"xggit/internal/cmdexec"
+	"xggit/internal/feature"
 	"xggit/internal/gitread"
 )
 
@@ -183,9 +184,9 @@ func TestAppliedHistoryRangeMetadataPublication(t *testing.T) {
 	}
 	result := readRun(t, a, f.wait, "history.latest", cmdexec.Args{})
 	facts := presentationFacts(result, "history.location.applied")
-	if len(facts) != 1 || lifecycleFact.In(facts[0].Before) == nil || lifecycleFact.In(facts[0].After) == nil ||
-		lifecycleFact.In(facts[0].Before).Head != head || lifecycleFact.In(facts[0].After).Head != next ||
-		lifecycleFact.In(facts[0].After).Operation != "history.latest" || p.repo.Head != next ||
+	if len(facts) != 1 || feature.LifecycleFact.In(facts[0].Before) == nil || feature.LifecycleFact.In(facts[0].After) == nil ||
+		feature.LifecycleFact.In(facts[0].Before).Head != head || feature.LifecycleFact.In(facts[0].After).Head != next ||
+		feature.LifecycleFact.In(facts[0].After).Operation != "history.latest" || p.repo.Head != next ||
 		a.current().repo.Head != next || p.commit.OID != next || !p.historyIndex.Matches(p.repo, p.query) {
 		t.Fatal("the location receipt, repository and index must agree on HEAD")
 	}
@@ -193,7 +194,7 @@ func TestAppliedHistoryRangeMetadataPublication(t *testing.T) {
 	repo := p.repo
 	again := readRun(t, a, f.wait, "history.latest", cmdexec.Args{})
 	facts = presentationFacts(again, "history.location.applied")
-	if len(facts) != 1 || lifecycleFact.In(facts[0].After) != nil || p.repo != repo {
+	if len(facts) != 1 || feature.LifecycleFact.In(facts[0].After) != nil || p.repo != repo {
 		t.Fatal("unchanged metadata was published again")
 	}
 }

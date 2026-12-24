@@ -7,6 +7,7 @@ import (
 	"reflect"
 	"testing"
 	"xggit/internal/cmdexec"
+	"xggit/internal/feature"
 	"xggit/internal/gitread"
 )
 
@@ -47,7 +48,7 @@ func TestVersionFilesFormalFactsTargetsAndDetachedData(t *testing.T) {
 	p := a.current().current()
 	opened := presentationFacts(r, "page.rebuilt")
 	closed := presentationFacts(r, "version-files.activated")
-	if p == origin || p.sourceRev != origin.repo.Head || p.query.Path != "other.txt" || a.versionFiles.Open || len(opened) != 1 || len(closed) != 1 || versionFilesFact.In(closed[0].After).Open || lifecycleFact.In(opened[0].After).PageID != p.id || len(opened[0].After.ObjectIDs) != 1 || opened[0].After.ObjectIDs[0] != p.commit.OID {
+	if p == origin || p.sourceRev != origin.repo.Head || p.query.Path != "other.txt" || a.versionFiles.Open || len(opened) != 1 || len(closed) != 1 || versionFilesFact.In(closed[0].After).Open || feature.LifecycleFact.In(opened[0].After).PageID != p.id || len(opened[0].After.ObjectIDs) != 1 || opened[0].After.ObjectIDs[0] != p.commit.OID {
 		t.Fatal("fixed navigation fact wrong", r)
 	}
 	if len(a.prefs.Recent[p.repo.Identity()]) == 0 || a.prefs.Recent[p.repo.Identity()][0].Target != p.commit.OID {

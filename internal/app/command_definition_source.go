@@ -7,6 +7,7 @@ import (
 	"io"
 	"strconv"
 	"strings"
+	"xggit/internal/feature/keyboard"
 )
 
 // The editable document excludes storage identity and revision metadata. Keep
@@ -97,7 +98,7 @@ func compileDefinitionSource(d *definitionDraft) (*userCommandDefinition, []defi
 	out.Name, out.Parameters = doc.Name, doc.Parameters
 	out.Undo = doc.Undo
 	out.Shortcut = doc.Shortcut
-	if chord, _, err := definitionShortcut(doc.Shortcut); err == nil {
+	if chord, _, err := keyboard.ParseChord(doc.Shortcut); err == nil {
 		out.Shortcut = chord
 	}
 	if len(doc.Steps) > 1 {

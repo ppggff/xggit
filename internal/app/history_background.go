@@ -4,12 +4,14 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"github.com/egoist/mygo/ui"
 	"strconv"
 	"strings"
 	"time"
 	"xggit/internal/cmdexec"
+	"xggit/internal/feature"
 	"xggit/internal/gitread"
+
+	"github.com/egoist/mygo/ui"
 )
 
 type historyEnrichment struct {
@@ -78,7 +80,7 @@ func (b *historyEnrichment) status(s *session, now time.Time, locale ...string) 
 		return t("正在补全提交信息") + count, t("暂停"), "pause"
 	}
 }
-func (p *page) backgroundPlan(s *session, args cmdexec.Args) (before, after presentationSummary, swap func(), stored *prefs, err error) {
+func (p *page) backgroundPlan(s *session, args cmdexec.Args) (before, after feature.PresentationSummary, swap func(), stored *prefs, err error) {
 	if p.historyFilter().reading {
 		err = historyReadNotReady()
 		return
@@ -93,7 +95,7 @@ func (p *page) backgroundPlan(s *session, args cmdexec.Args) (before, after pres
 		err = fmt.Errorf("补全状态已变化")
 		return
 	}
-	before = presentationSummary{Kind: "history-background", Serial: b.version, Value: mode}
+	before = feature.PresentationSummary{Kind: "history-background", Serial: b.version, Value: mode}
 	after = before
 	after.Serial++
 	after.Value = args.Mode

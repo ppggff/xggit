@@ -7,7 +7,6 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"github.com/egoist/mygo/ui"
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/feature"
@@ -15,6 +14,8 @@ import (
 	"xggit/internal/graph"
 	"xggit/internal/historyview"
 	"xggit/internal/workspacesnapshot"
+
+	"github.com/egoist/mygo/ui"
 )
 
 type listFindHit struct {
@@ -207,7 +208,7 @@ func (p *page) filteredHistoryList(list historyListProjection, find workspacesna
 	return list
 }
 
-func (p *page) historyFindPlan(args cmdexec.Args, focus navigationFocus) (before, after presentationSummary, swap func(), stored *prefs, err error) {
+func (p *page) historyFindPlan(args cmdexec.Args, focus navigationFocus) (before, after feature.PresentationSummary, swap func(), stored *prefs, err error) {
 	swap = func() {}
 	if !p.hasCommitTable() {
 		err = fmt.Errorf("当前页面没有历史列表")

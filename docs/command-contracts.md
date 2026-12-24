@@ -250,7 +250,7 @@
 | tree.expand | tree | resolved-target | none | base | workspace | reading |
 | tree.retry | tree | resolved-target | none | files | workspace | reading |
 | ui.commands | query:ui.commands | foreground | none | observation | observation | observation |
-| ui.focus | read-lifecycle | resolved-target | none | observation | workspace | reading |
+| ui.focus | feature:ui.focus | resolved-target | none | observation | workspace | reading |
 | ui.mark.clear | auxiliary | resolved-target | none | base | cli-marks | auxiliary |
 | ui.mark.set | auxiliary | resolved-target | none | base | cli-marks | auxiliary |
 | ui.result | query:ui.result | foreground | none | observation | observation | observation |

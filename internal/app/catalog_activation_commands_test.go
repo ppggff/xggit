@@ -10,14 +10,16 @@ import (
 	"testing"
 	"time"
 
-	"github.com/egoist/mygo/ui"
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
+	"xggit/internal/feature"
 	"xggit/internal/feature/tag"
 	"xggit/internal/gitread"
 	"xggit/internal/historyread"
 	"xggit/internal/repocatalog"
 	"xggit/internal/workspacenav"
+
+	"github.com/egoist/mygo/ui"
 )
 
 func catalogActivationFixture(t *testing.T) (*App, *page, repocatalog.Reference, func(cmdexec.Result) cmdexec.Result) {
@@ -65,7 +67,7 @@ func TestCatalogActivationColdReopenWaitsForPrimaryAndKeepsRawReading(t *testing
 	q := fileSelectionQueue(a)
 	before := len(a.commands.executions)
 	r := catalogRun(t, a, "catalog.activate", map[string]any{"repository": ref.SourceID})
-	if r.Status != "accepted" || a.sessions.Len() != 0 || !a.catalog.panel.Open || lifecycleFact.In(*r.Target).SourceID != ref.SourceID {
+	if r.Status != "accepted" || a.sessions.Len() != 0 || !a.catalog.panel.Open || feature.LifecycleFact.In(*r.Target).SourceID != ref.SourceID {
 		t.Fatal("cold activation published before discovery", r.Status, r.Error)
 	}
 	fileSelectionApply(t, q)

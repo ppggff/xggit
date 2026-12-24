@@ -5,6 +5,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"xggit/internal/feature/keyboard"
 )
 
 func (a *App) definitionIssueText(message string) string {
@@ -69,7 +70,7 @@ func (a *App) savedDefinitionShortcut(id string) string {
 	if e == nil || e.record == nil || e.record.Archived || len(e.issues) > 0 {
 		return ""
 	}
-	chord, _, err := definitionShortcut(e.record.Shortcut)
+	chord, _, err := keyboard.ParseChord(e.record.Shortcut)
 	if err != nil || chord == "" {
 		return ""
 	}

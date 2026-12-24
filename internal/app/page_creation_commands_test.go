@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"xggit/internal/cmdexec"
+	"xggit/internal/feature"
 	"xggit/internal/gitread"
 	"xggit/internal/workspacenav"
 
@@ -95,7 +96,7 @@ func TestPageCreationCommandsPublishAndKeepRepositoryReadonly(t *testing.T) {
 			if p == origin || string(p.kind) != want || len(r.Receipts) == 0 || r.Receipts[0].Effects[0].Kind != "page.created" || origin.draft.Text() != "unsubmitted origin draft" {
 				t.Fatal(r)
 			}
-			created := lifecycleFact.In(r.Receipts[0].Effects[0].After)
+			created := feature.LifecycleFact.In(r.Receipts[0].Effects[0].After)
 			if created.PageID != p.id || created.PageKind != want {
 				t.Fatal("creation fact target differs", created)
 			}
@@ -351,7 +352,7 @@ func TestPageCreationMainRestoresCancellationAndNavigationFacts(t *testing.T) {
 	two := currentVisit(p)
 	s.navigation = navigation{visits: []visit{one, two}, index: 1}
 	r := a.ExecuteUICommand(a.pageCommandRequest("navigation.back", `{}`))
-	if r.Status != "accepted" || p.commit.OID != first || lifecycleFact.In(r.Receipts[0].Effects[0].After).Revision != first || !p.selected.Has(first) {
+	if r.Status != "accepted" || p.commit.OID != first || feature.LifecycleFact.In(r.Receipts[0].Effects[0].After).Revision != first || !p.selected.Has(first) {
 		t.Fatal("navigation receipt/model describe the old target", r)
 	}
 	if saved := capturePage(p); saved.Commit != first || saved.CurrentPath != "" {
@@ -361,7 +362,7 @@ func TestPageCreationMainRestoresCancellationAndNavigationFacts(t *testing.T) {
 		t.Fatal(done)
 	}
 	r = readRun(t, a, wait, "navigation.forward", cmdexec.Args{})
-	if lifecycleFact.In(r.Receipts[0].Effects[0].After).Revision != second || p.commit.OID != second {
+	if feature.LifecycleFact.In(r.Receipts[0].Effects[0].After).Revision != second || p.commit.OID != second {
 		t.Fatal(r)
 	}
 }

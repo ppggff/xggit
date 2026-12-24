@@ -22,7 +22,7 @@ func commandNeedsPage(d commandDefinition, args cmdexec.Args) bool {
 		return args.Scope == "page" || args.Scope == ""
 	case "tree.expand":
 		return true
-	case "history.select", "history.locate", "tag.open", "history.scope", "ui.focus", "workspace.open", "sidebar.configure", "sidebar.navigate", "message.open":
+	case "history.select", "history.locate", "tag.open", "history.scope", "workspace.open", "sidebar.configure", "sidebar.navigate", "message.open":
 		return true
 	}
 	return d.page

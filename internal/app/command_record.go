@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
+	"xggit/internal/feature"
 	"xggit/internal/operation"
 )
 
@@ -151,7 +152,7 @@ func (a *App) commandPublicationState(e *cmdexec.Execution, receipt cmdkernel.Re
 		if target.DestinationPageID != "" {
 			identity.PageID = target.DestinationPageID
 		}
-		if value := lifecycleFact.In(target); value != nil && value.Repository != "" {
+		if value := feature.LifecycleFact.In(target); value != nil && value.Repository != "" {
 			identity = cmdkernel.Owner{SourceID: value.SourceID, RepoIdentity: value.Repository, Worktree: value.Worktree, PageID: value.PageID}
 		}
 	}

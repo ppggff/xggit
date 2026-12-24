@@ -100,7 +100,7 @@ func TestKeyboardFocusRevealsPanelsAndRejectsUnavailableTargets(t *testing.T) {
 	}
 	tt.Key(ui.Cmd, ui.Key2)
 	settleKeyboard(tt)
-	if a.keyboard.pending != "" {
+	if a.keyboard.Waiting().Key != "" {
 		t.Fatal("modal shortcut escaped")
 	}
 	a.settings = false
@@ -210,7 +210,7 @@ func TestKeyboardPendingFocusAndInputRestoreWithoutReplay(t *testing.T) {
 	s.pages.Append(newPage(p.repo, "other", "history"))
 	s.pages.SelectAt(1)
 	settleKeyboard(tt)
-	if a.keyboard.pending != "" {
+	if a.keyboard.Waiting().Key != "" {
 		t.Fatal("deferred focus leaked across pages")
 	}
 }
@@ -224,19 +224,13 @@ func TestKeyboardEditorFindKeepsPriorityAndPendingIsBounded(t *testing.T) {
 	if got := a.UIState().Focus.Region; got != "content" {
 		t.Fatal("editor find was hijacked by history search", got)
 	}
-	a.keyboard.pending = "page/never/invalid"
-	settleKeyboard(tt)
-	if a.keyboard.pending != "" {
-		t.Fatal("invalid focus kept retrying")
-	}
-
 	// A missing current-pass native mount fails and releases the formal request;
 	// it cannot remain pending and steal a later component's focus.
 	themeRun(t, a, "ui.focus", cmdexec.Args{Target: "content"})
 	a.beginKeyboardInputs()
 	probe := ui.NewTester(func(c *ui.Context) { a.updateKeyboardFocus(c) }, 200, 100)
 	probe.Frame()
-	if a.keyboard.pending != "" || a.keyboard.err == "" {
+	if a.keyboard.Waiting().Key != "" || a.UIState().Focus.Error != "该区域当前无法获得焦点" {
 		t.Fatal("unmounted native focus was retained")
 	}
 

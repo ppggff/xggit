@@ -6,6 +6,7 @@ import (
 	"slices"
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
+	"xggit/internal/feature"
 	"xggit/internal/gitread"
 	"xggit/internal/pagekind"
 	"xggit/internal/searchread"
@@ -90,7 +91,7 @@ func (a *App) searchContext(p *page) {
 	afterTarget := beforeTarget
 	beforeTarget.Revision, beforeTarget.Path = p.sourceRev, p.searchReading.path
 	afterTarget.Phase, afterTarget.Revision, afterTarget.Path = "context-requested", plan.revision, plan.hit.Path
-	if !a.publishReadModel(e, "search.context.target.applied", cmdkernel.Target{Facts: cmdkernel.Facts{bodyFact.Of(&before), lifecycleFact.Of(&beforeTarget)}}, cmdkernel.Target{Facts: cmdkernel.Facts{bodyFact.Of(&after), lifecycleFact.Of(&afterTarget)}}, func() { installSearchContextTarget(plan) }) {
+	if !a.publishReadModel(e, "search.context.target.applied", cmdkernel.Target{Facts: cmdkernel.Facts{bodyFact.Of(&before), feature.LifecycleFact.Of(&beforeTarget)}}, cmdkernel.Target{Facts: cmdkernel.Facts{bodyFact.Of(&after), feature.LifecycleFact.Of(&afterTarget)}}, func() { installSearchContextTarget(plan) }) {
 		return
 	}
 	if plan.hit.Line > 0 && !plan.cached {

@@ -5,6 +5,7 @@ import (
 
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
+	"xggit/internal/feature"
 	"xggit/internal/gitread"
 )
 
@@ -96,8 +97,8 @@ func (r *pageRead) publish(a *App, v pageReadResult) bool {
 	}
 	before.Operation, after.Operation = e.Result.CommandID, e.Result.CommandID
 	fact := cmdkernel.Effect{Kind: kind,
-		Before: cmdkernel.Target{Owner: guard.Owner, Facts: cmdkernel.Facts{lifecycleFact.Of(&before), v.before}},
-		After:  cmdkernel.Target{Owner: guard.Owner, Facts: cmdkernel.Facts{lifecycleFact.Of(&after), bodyFact.Of(&v.body), v.after}}}
+		Before: cmdkernel.Target{Owner: guard.Owner, Facts: cmdkernel.Facts{feature.LifecycleFact.Of(&before), v.before}},
+		After:  cmdkernel.Target{Owner: guard.Owner, Facts: cmdkernel.Facts{feature.LifecycleFact.Of(&after), bodyFact.Of(&v.body), v.after}}}
 	effects, live := []cmdkernel.Effect{fact}, guard
 	if v.commandEffects != nil {
 		effects, live = v.commandEffects, v.commandGuard

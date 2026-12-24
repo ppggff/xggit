@@ -412,8 +412,8 @@ func TestCommandQueryLocateScanIdentity(t *testing.T) {
 		native, core, v := frame.model.Values(), f.pageState(t).HistorySearch, f.locateState(t)
 		loc := v.Search["locate"].(map[string]any)
 		bound := 0
-		for _, b := range a.projectShortcuts().bindings {
-			if b.request.ID == "history.find" {
+		for _, b := range a.shortcutFrame().entries {
+			if b.Command == "history.find" {
 				bound++
 			}
 		}

@@ -1,7 +1,12 @@
 package app
 
 import (
+	"strconv"
 	"strings"
+	"xggit/internal/cmdexec"
+	"xggit/internal/cmdkernel"
+	"xggit/internal/feature/keyboard"
+	"xggit/internal/keyboardcommand"
 	"xggit/internal/keyboardui"
 	"xggit/internal/keyboardview"
 	"xggit/internal/pagekind"
@@ -18,11 +23,8 @@ func (a *App) beginKeyboardInputs() { a.ensureKeyboardUI(); a.keyboardUI.Begin()
 func (a *App) registerNativeInput(key string, element ui.Element) {
 	a.ensureKeyboardUI()
 	identity := ""
-	for _, spec := range keyboardTargets {
-		if candidate, err := a.workspaceFocusKey(spec.id); err == nil && candidate == key {
-			identity = a.workspaceFocusIdentity(spec.id, key)
-			break
-		}
+	if target := a.keyboardPlace().Target(key); target != "" {
+		identity = a.workspaceFocusIdentity(target, key)
 	}
 	a.keyboardUI.RegisterInput(key, identity, element)
 }
@@ -54,11 +56,8 @@ func (a *App) installWorkspaceInputReading() {
 func (a *App) registerNativeKeyboard(key, kind, scene, lifetime, document string, version uint64) {
 	a.ensureKeyboardUI()
 	identity := key
-	for _, spec := range keyboardTargets {
-		if candidate, err := a.workspaceFocusKey(spec.id); err == nil && candidate == key {
-			identity = a.workspaceFocusIdentity(spec.id, key)
-			break
-		}
+	if target := a.keyboardPlace().Target(key); target != "" {
+		identity = a.workspaceFocusIdentity(target, key)
 	}
 	a.keyboardUI.Register(keyboardview.Binding{Key: key, Identity: identity, Kind: kind, Scene: scene, Lifetime: lifetime, Document: document, Version: version})
 }
@@ -84,7 +83,7 @@ func (a *App) prepareNativeKeyboardComponents() {
 		return
 	}
 	if !a.sidebarHidden() && s.unavailable == nil {
-		a.registerNativeKeyboard("repo/"+s.repo.Identity()+"/list", "sidebar", a.sidebarScene(s), "", "", 0)
+		a.registerNativeKeyboard(keyboard.ListKey(s.repo.Identity()), "sidebar", a.sidebarScene(s), "", "", 0)
 	}
 	p := s.current()
 	if p == nil {
@@ -119,14 +118,7 @@ func (a *App) keyboardContext() string {
 func (a *App) updateKeyboardFocus(c *ui.Context) {
 	a.ensureKeyboardUI()
 	a.prepareNativeKeyboardComponents()
-	k := &a.keyboard
-	if k.pending != "" {
-		s := a.current()
-		active := s != nil && (strings.HasPrefix(k.pending, "repo/"+s.repo.Identity()+"/") || s.current() != nil && strings.HasPrefix(k.pending, "page/"+s.current().id+"/"))
-		if !active || a.workspaceModalOpen() || a.commands.panel.open || k.pendingIdentity == "" || a.workspaceFocusIdentity(k.pendingTarget, k.pending) != k.pendingIdentity {
-			k.clearPending()
-		}
-	}
+	a.keyboard = a.keyboard.Checked(a.keyboardPlace(), a.workspaceFocusIdentity)
 	restore := ""
 	if a.resume != nil {
 		restore = a.resume.restoreFocus
@@ -134,7 +126,8 @@ func (a *App) updateKeyboardFocus(c *ui.Context) {
 			restore = ""
 		}
 	}
-	report := a.keyboardUI.FinishFocus(c, keyboardview.Request{Key: k.pending, Identity: k.pendingIdentity, Serial: k.serial}, restore)
+	request := a.keyboard.Waiting()
+	report := a.keyboardUI.FinishFocus(c, keyboardview.Request{Key: request.Key, Identity: request.Identity, Serial: a.keyboard.Serial()}, restore)
 	if a.resume != nil {
 		if report.Restored {
 			a.resume.restoreFocus = ""
@@ -143,10 +136,80 @@ func (a *App) updateKeyboardFocus(c *ui.Context) {
 			a.resume.focus = report.Current
 		}
 	}
-	if k.pending != "" && report.Consumed == k.serial && report.Identity == k.pendingIdentity {
-		k.clearPending()
-		if report.Failed {
-			k.err = a.tr("该区域当前无法获得焦点")
+	failure := ""
+	if report.Failed {
+		failure = a.tr("该区域当前无法获得焦点")
+	}
+	a.keyboard = a.keyboard.Done(report.Consumed, report.Identity, failure)
+}
+
+// shortcutFrame is what the shortcuts of one drawing were made for.
+type shortcutFrame struct {
+	run     string
+	owner   *session
+	page    *page
+	guard   cmdkernel.Guard
+	entries []keyboard.Shortcut
+}
+
+func (a *App) shortcutFrame() shortcutFrame {
+	f := shortcutFrame{run: a.commandRun(), owner: a.current(), entries: keyboard.Shortcuts(keyboardWindow{a})}
+	if f.owner != nil {
+		f.page = f.owner.current()
+		if f.page != nil {
+			f.guard = a.historyOwnerGuard(f.owner, f.page)
 		}
 	}
+	return f
+}
+
+func (f shortcutFrame) model() keyboardview.Shortcuts {
+	var entries []keyboardview.Shortcut
+	for i, v := range f.entries {
+		entries = append(entries, keyboardview.Shortcut{ID: strconv.Itoa(i), Mods: v.Mods, Key: v.Key})
+	}
+	return keyboardview.NewShortcuts(entries)
+}
+
+func (a *App) consumeShortcut(f shortcutFrame, key string) bool {
+	if a.closing || f.run != a.commandRun() || f.owner != a.current() {
+		return false
+	}
+	if f.owner != nil && (f.page != f.owner.current() || f.page != nil && !f.guard.Matches(a.liveOpenPageGuard(f.owner, f.page))) {
+		return false
+	}
+	i, err := strconv.Atoi(key)
+	if err != nil || i < 0 || i >= len(f.entries) {
+		a.error = "快捷键缺少已登记语义"
+		return false
+	}
+	shortcut := f.entries[i]
+	if !shortcut.Current(keyboardWindow{a}) {
+		return false
+	}
+	args := cmdexec.Args{Target: shortcut.Target, Direction: shortcut.Direction}
+	if f.page != nil {
+		definition, _ := findCommand(shortcut.Command)
+		for _, parameter := range definition.Parameters {
+			switch parameter.Name {
+			case "repository":
+				args.Repository = a.repositoryCommandKey(f.owner)
+			case "page":
+				args.Page = f.page.id
+			}
+		}
+	}
+	raw, _ := cmdexec.EncodeControlArgs(args)
+	result := a.ExecuteUICommand(UICommandRequest{Version: UICommandSchema, ID: shortcut.Command, Arguments: raw, Source: "shortcut"})
+	if result.Error != nil {
+		a.error = result.Error.Message
+		return false
+	}
+	return true
+}
+
+func (a *App) registerGlobalShortcuts(c *ui.Context) {
+	f := a.shortcutFrame()
+	client := keyboardcommand.NewClient(func(key string) bool { return a.consumeShortcut(f, key) })
+	keyboardui.RegisterShortcuts(c, f.model(), client)
 }

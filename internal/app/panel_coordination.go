@@ -132,9 +132,9 @@ func (a *App) closeReplayedSearchRecords(e *cmdexec.Execution, v *panelCoordinat
 	if !v.sourceGuard.Matches(live) {
 		return
 	}
-	before := cmdkernel.Target{Owner: v.sourceGuard.Owner, Facts: cmdkernel.Facts{presentationFact.Of(&presentationSummary{Kind: "panel", Field: "search-records", Visible: true})}}
+	before := cmdkernel.Target{Owner: v.sourceGuard.Owner, Facts: cmdkernel.Facts{feature.PresentationFact.Of(&feature.PresentationSummary{Kind: "panel", Field: "search-records", Visible: true})}}
 	after := before.Clone()
-	presentationFact.In(after).Visible = false
+	feature.PresentationFact.In(after).Visible = false
 	if err := e.Kernel.CommitGuard(v.sourceGuard, live, []cmdkernel.Effect{{Kind: "panel.closed", Before: before, After: after}}, func() cmdkernel.StateToken {
 		p.searchRecords.open = false
 		p.searchRecords.revision++

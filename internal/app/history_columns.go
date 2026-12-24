@@ -92,9 +92,9 @@ func prepareTableColumns(current ui.TableLayout, args cmdexec.Args, valid func(s
 	}
 	return layout, nil
 }
-func historyColumnsPresentation(layout ui.TableLayout) presentationSummary {
+func historyColumnsPresentation(layout ui.TableLayout) feature.PresentationSummary {
 	raw, _ := json.Marshal(historyColumnValues(layout))
-	return presentationSummary{Kind: "history-columns", Field: "columns", Value: string(raw)}
+	return feature.PresentationSummary{Kind: "history-columns", Field: "columns", Value: string(raw)}
 }
 
 // The installed workspace v2 predates stable table column IDs. Convert only
@@ -140,13 +140,13 @@ func historyColumnArguments(v historyview.ColumnLayout) cmdexec.Args {
 	return args
 }
 
-func (a *App) saveReadingColumns(e *cmdexec.Execution, after presentationSummary) error {
+func (a *App) saveReadingColumns(e *cmdexec.Execution, after feature.PresentationSummary) error {
 	if err := a.checkpoint(true); err != nil {
 		e.Fail("columns_save_failed", err.Error())
 		return fmt.Errorf("列布局已应用，会话保存失败：%w", err)
 	}
 	if a.resume != nil {
-		if !a.publishReadModel(e, e.Result.CommandID+".saved", cmdkernel.Target{}, cmdkernel.Target{Facts: cmdkernel.Facts{presentationFact.Of(&after)}}, func() {}) {
+		if !a.publishReadModel(e, e.Result.CommandID+".saved", cmdkernel.Target{}, cmdkernel.Target{Facts: cmdkernel.Facts{feature.PresentationFact.Of(&after)}}, func() {}) {
 			return fmt.Errorf("列布局保存结算已失效")
 		}
 	}

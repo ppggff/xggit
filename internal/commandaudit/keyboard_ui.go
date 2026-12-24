@@ -152,18 +152,13 @@ func keyboardHostSource(r *Report, rel string, file *ast.File) {
 	for _, imp := range file.Imports {
 		path := literal(imp.Path)
 		imports[path[strings.LastIndex(path, "/")+1:]] = path
-		if slices.Contains([]string{"xggit/internal/keyboardui", "xggit/internal/keyboardcommand"}, path) && (imp.Name != nil || !slices.Contains([]string{"internal/app/app.go", "internal/app/keyboard_host.go", "internal/app/keyboard_command_port.go"}, rel)) {
+		if slices.Contains([]string{"xggit/internal/keyboardui", "xggit/internal/keyboardcommand"}, path) && (imp.Name != nil || !slices.Contains([]string{"internal/app/app.go", "internal/app/keyboard_host.go"}, rel)) {
 			issue("native registry import escapes host")
 		}
 	}
 	ast.Inspect(file, func(n ast.Node) bool {
-		if typ, ok := n.(*ast.TypeSpec); ok && slices.Contains([]string{"keyboardRuntime", "workspaceRuntime"}, typ.Name.Name) {
-			allowed := map[string]string{}
-			if typ.Name.Name == "keyboardRuntime" {
-				allowed = map[string]string{"serial": "uint64", "pendingTarget": "string", "pendingIdentity": "string", "pending": "string", "err": "string"}
-			} else {
-				allowed = map[string]string{"navigatorSession": "*uint64", "versionFiles": "*pendingVersionFilesRestore", "legacySchema": "[]byte", "persisted": "bool", "store": "*sessionstate.Store", "checkpointTimer": "*time.Timer", "snapshotBytes": "int", "inputs": "map[string]inputPosition", "restoreInputs": "map[string]inputPosition", "focus": "string", "restoreFocus": "string", "panels": "*savedPanels", "resumeToken": "string", "blocked": "bool"}
-			}
+		if typ, ok := n.(*ast.TypeSpec); ok && typ.Name.Name == "workspaceRuntime" {
+			allowed := map[string]string{"navigatorSession": "*uint64", "versionFiles": "*pendingVersionFilesRestore", "legacySchema": "[]byte", "persisted": "bool", "store": "*sessionstate.Store", "checkpointTimer": "*time.Timer", "snapshotBytes": "int", "inputs": "map[string]inputPosition", "restoreInputs": "map[string]inputPosition", "focus": "string", "restoreFocus": "string", "panels": "*savedPanels", "resumeToken": "string", "blocked": "bool"}
 			ast.Inspect(typ.Type, func(n ast.Node) bool {
 				if field, ok := n.(*ast.Field); ok {
 					value := nodePublicationText(field.Type)
@@ -185,9 +180,9 @@ func keyboardHostSource(r *Report, rel string, file *ast.File) {
 		return true
 	})
 	guards := map[string][]string{
-		"consumeShortcut":              {"f.run != a.commandRun()", "f.owner != a.current()", "f.guard.Matches(a.liveOpenPageGuard", "f.bindings[key]", "binding.identity != a.workspaceFocusIdentity", "binding.searchRows != a.shortcutSearchRows", "a.ExecuteUICommand(binding.request)"},
+		"consumeShortcut":              {"f.run != a.commandRun()", "f.owner != a.current()", "f.guard.Matches(a.liveOpenPageGuard", "!shortcut.Current(keyboardWindow{a})", "a.ExecuteUICommand(UICommandRequest{"},
 		"registerGlobalShortcuts":      {"keyboardcommand.NewClient", "a.consumeShortcut(f, key)", "keyboardui.RegisterShortcuts"},
-		"updateKeyboardFocus":          {"a.workspaceFocusIdentity(k.pendingTarget, k.pending) != k.pendingIdentity", "a.keyboardUI.FinishFocus", "report.Consumed == k.serial", "report.Identity == k.pendingIdentity"},
+		"updateKeyboardFocus":          {"a.keyboard = a.keyboard.Checked(a.keyboardPlace(), a.workspaceFocusIdentity)", "a.keyboardUI.FinishFocus", "a.keyboard = a.keyboard.Done(report.Consumed, report.Identity, failure)"},
 		"installWorkspaceInputReading": {"keyboardview.NewInputInstall", "a.keyboardUI.InstallInputs", "w.inputs[pose.Key]"},
 	}
 	for _, decl := range file.Decls {
@@ -206,7 +201,7 @@ func keyboardHostSource(r *Report, rel string, file *ast.File) {
 				if fn.Name.Name == "installWorkspaceInputReading" && !slices.Contains([]string{"a.discardReplacedPickerRestore", "a.ensureKeyboardUI", "append", "keyboardview.NewInputInstall", "a.workspaceModalOpen", "a.keyboardUI.InstallInputs", "delete"}, callee) {
 					issue("snapshot input installer executes business helper")
 				}
-				if slices.Contains([]string{"keyboardui.New", "keyboardui.RegisterShortcuts", "keyboardcommand.NewClient"}, callee) && !slices.Contains([]string{"internal/app/keyboard_host.go", "internal/app/keyboard_command_port.go"}, rel) {
+				if slices.Contains([]string{"keyboardui.New", "keyboardui.RegisterShortcuts", "keyboardcommand.NewClient"}, callee) && !slices.Contains([]string{"internal/app/keyboard_host.go"}, rel) {
 					issue("registry or command port construction escapes host")
 				}
 				if callee == "keyboardcommand.NewClient" {
@@ -229,7 +224,7 @@ func keyboardHostSource(r *Report, rel string, file *ast.File) {
 						issue("native registry use escapes host")
 					}
 				}
-				if rel == "internal/app/keyboard_command_port.go" && strings.HasPrefix(fn.Name.Name, "project") && slices.Contains([]string{"a.ExecuteUICommand", "a.invokeCommand", "a.runTask", "a.persistPrefs"}, callee) {
+				if rel == "internal/app/keyboard_host.go" && slices.Contains([]string{"shortcutFrame", "model"}, fn.Name.Name) && slices.Contains([]string{"a.ExecuteUICommand", "a.invokeCommand", "a.runTask", "a.persistPrefs"}, callee) {
 					issue("projection executes business")
 				}
 			}

@@ -1,18 +1,17 @@
 package app
 
-import "xggit/internal/stdreader"
-
 import (
 	"encoding/json"
 	"reflect"
 	"strconv"
 	"testing"
-
-	"github.com/egoist/mygo/ui/editor"
-
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
+	"xggit/internal/feature"
+	"xggit/internal/stdreader"
 	"xggit/internal/workspacenav"
+
+	"github.com/egoist/mygo/ui/editor"
 )
 
 func TestDiffReadingPublishesActualTargetAndDetachedFacts(t *testing.T) {
@@ -26,7 +25,7 @@ func TestDiffReadingPublishesActualTargetAndDetachedFacts(t *testing.T) {
 	if r.Status != "completed" || r.Target == nil || r.Target.Owner.PageID != p.id || len(facts) != 1 || len(r.Tasks) != 0 {
 		t.Fatal("missing actual diff execution", r)
 	}
-	after := presentationFact.In(facts[0].After)
+	after := feature.PresentationFact.In(facts[0].After)
 	if after.Path != p.currentPath || after.Revision != p.sourceRev || after.TextKey != cmdkernel.Key(diffReadingState(p)) || bodyDiffViewForTest(t, a, p).Regions[0].HiddenLines != region.HiddenLines-20 {
 		t.Fatal("receipt differs from applied expansion", after, p.fileBodyReadingValue().Diff)
 	}
@@ -35,7 +34,7 @@ func TestDiffReadingPublishesActualTargetAndDetachedFacts(t *testing.T) {
 	}
 	after.Value = "corrupted returned result"
 	again, _ := a.UICommandResult(r.RequestID)
-	if presentationFact.In(presentationFacts(again, "reading.diff.applied")[0].After).Value == after.Value {
+	if feature.PresentationFact.In(presentationFacts(again, "reading.diff.applied")[0].After).Value == after.Value {
 		t.Fatal("result shared mutable receipt")
 	}
 	projection = a.diffUIState(p)
@@ -156,8 +155,8 @@ func TestDiffReadingExpansionReceiptsMatchNativeState(t *testing.T) {
 				}
 				for _, fact := range presentationFacts(r, "reading.diff.applied") {
 					actual := a.diffReadingPresentation(p, diffReadingState(p))
-					if presentationFact.In(fact.After) == nil || *presentationFact.In(fact.After) != actual || actual.Visible != p.fileBodyReadingValue().Diff.ExpandUnchanged {
-						t.Fatal("prepared receipt disagrees with installed native state", layout, context, direction, presentationFact.In(fact.After), actual)
+					if feature.PresentationFact.In(fact.After) == nil || *feature.PresentationFact.In(fact.After) != actual || actual.Visible != p.fileBodyReadingValue().Diff.ExpandUnchanged {
+						t.Fatal("prepared receipt disagrees with installed native state", layout, context, direction, feature.PresentationFact.In(fact.After), actual)
 					}
 				}
 			}
@@ -172,7 +171,7 @@ func TestDiffReadingReceiptIncludesInheritedFullContext(t *testing.T) {
 	a.configurePageDiff(p)
 	r := a.invokeDiffReading(p, "diff.expand", "test", cmdexec.Args{Direction: "collapse"})
 	facts := presentationFacts(r, "reading.diff.applied")
-	if r.Status != "completed" || len(facts) != 1 || !presentationFact.In(facts[0].Before).Visible || presentationFact.In(facts[0].After).Visible || a.pageDiffContext(p) != "3" || p.fileBodyReadingValue().Diff.ExpandUnchanged || a.prefs.DiffContext != "full" {
+	if r.Status != "completed" || len(facts) != 1 || !feature.PresentationFact.In(facts[0].Before).Visible || feature.PresentationFact.In(facts[0].After).Visible || a.pageDiffContext(p) != "3" || p.fileBodyReadingValue().Diff.ExpandUnchanged || a.prefs.DiffContext != "full" {
 		t.Fatal("inherited full context disagrees with actual receipt or changed the default", r)
 	}
 }

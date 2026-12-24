@@ -10,9 +10,9 @@ import (
 
 func TestGlobalShortcutOriginalDocumentRejectsReplacedContent(t *testing.T) {
 	a, p, wait := readingFixture(t)
-	f := a.projectShortcuts()
+	f := a.shortcutFrame()
 	client := keyboardcommand.NewClient(func(key string) bool { return a.consumeShortcut(f, key) })
-	tt := ui.NewTester(func(c *ui.Context) { keyboardui.RegisterShortcuts(c, f.model, client) }, 900, 500)
+	tt := ui.NewTester(func(c *ui.Context) { keyboardui.RegisterShortcuts(c, f.model(), client) }, 900, 500)
 	old := p.currentPath
 	next := "other.txt"
 	if old == next {
@@ -24,7 +24,7 @@ func TestGlobalShortcutOriginalDocumentRejectsReplacedContent(t *testing.T) {
 	}
 	roots := len(a.commands.order)
 	tt.Key(ui.Cmd, ui.Key4)
-	if len(a.commands.order) != roots || a.keyboard.pending != "" || p.currentPath != next {
+	if len(a.commands.order) != roots || a.keyboard.Waiting().Key != "" || p.currentPath != next {
 		t.Fatal("old shortcut targeted replacement document", a.keyboard, a.error)
 	}
 }

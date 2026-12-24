@@ -2,6 +2,7 @@ package app
 
 import (
 	"fmt"
+	"xggit/internal/feature"
 	"xggit/internal/pageview"
 	"xggit/internal/stdwidgets"
 )
@@ -16,7 +17,7 @@ func (p *page) pageListTopDisabled() string {
 	return ""
 }
 
-func (p *page) pageListTopPlan() (before, after presentationSummary, swap func(), err error) {
+func (p *page) pageListTopPlan() (before, after feature.PresentationSummary, swap func(), err error) {
 	if reason := p.pageListTopDisabled(); reason != "" {
 		return before, after, nil, fmt.Errorf("%s", reason)
 	}
@@ -35,30 +36,30 @@ func (p *page) pageListTopPlan() (before, after presentationSummary, swap func()
 // listTop is the reading position of a page's main list, and how to move that
 // list back to its start.
 type listTop struct {
-	at   presentationSummary
+	at   feature.PresentationSummary
 	move func()
 }
 
 func historyTop(p *page) listTop {
-	return listTop{at: presentationSummary{Field: "history", Target: p.historyViewportPosition().Row, Serial: p.historyReadingVersion},
+	return listTop{at: feature.PresentationSummary{Field: "history", Target: p.historyViewportPosition().Row, Serial: p.historyReadingVersion},
 		move: func() { p.restoreHistoryPosition(stdwidgets.ListPosition{}) }}
 }
 func searchTop(p *page) listTop {
-	return listTop{at: presentationSummary{Field: "search", Target: p.searchViewport().Row, Serial: p.searchReadingVersion},
+	return listTop{at: feature.PresentationSummary{Field: "search", Target: p.searchViewport().Row, Serial: p.searchReadingVersion},
 		move: func() { p.restoreSearchPosition(stdwidgets.ListPosition{}) }}
 }
 func blameTop(p *page) listTop {
-	return listTop{at: presentationSummary{Field: "blame", Target: p.blameViewport().Row, Serial: p.blame.Version()},
+	return listTop{at: feature.PresentationSummary{Field: "blame", Target: p.blameViewport().Row, Serial: p.blame.Version()},
 		move: func() { p.blame.MoveTo(stdwidgets.ListPosition{}) }}
 }
 func filesTop(p *page) listTop {
 	position, _ := p.fileTreeViewport()
-	return listTop{at: presentationSummary{Field: "files", Target: position.Row, Serial: p.filesReadingVersion},
+	return listTop{at: feature.PresentationSummary{Field: "files", Target: position.Row, Serial: p.filesReadingVersion},
 		move: func() { p.restoreFilesPosition(stdwidgets.ListPosition{}, "") }}
 }
 func todoTop(p *page) listTop {
 	todo := p.todoListValue()
-	return listTop{at: presentationSummary{Field: "todo", Size: todo.ListScroll, Serial: todo.FindReveal},
+	return listTop{at: feature.PresentationSummary{Field: "todo", Size: todo.ListScroll, Serial: todo.FindReveal},
 		move: func() {
 			v := p.collaborationValue()
 			v.ListScroll, v.FindReveal = 0, 0
@@ -67,6 +68,6 @@ func todoTop(p *page) listTop {
 }
 func tagTop(p *page) listTop {
 	reading := p.tagReadingValue()
-	return listTop{at: presentationSummary{Field: "tag", Size: reading.Y, Serial: p.tag.Moved()},
+	return listTop{at: feature.PresentationSummary{Field: "tag", Size: reading.Y, Serial: p.tag.Moved()},
 		move: func() { p.tag = p.tag.MovedTo(pageview.Reading{X: reading.X}) }}
 }

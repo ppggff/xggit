@@ -104,7 +104,7 @@ func (a *App) coordinateFixedFileRestore(e *cmdexec.Execution) {
 	if !v.cachedPrimaryPublished && len(e.Kernel.Result.Receipts) > 0 {
 		last := e.Kernel.Result.Receipts[len(e.Kernel.Result.Receipts)-1]
 		for _, effect := range last.Effects {
-			if lifecycleFact.In(effect.After) == nil || lifecycleFact.In(effect.After).PageID != p.id || bodyFact.In(effect.After) == nil {
+			if feature.LifecycleFact.In(effect.After) == nil || feature.LifecycleFact.In(effect.After).PageID != p.id || bodyFact.In(effect.After) == nil {
 				continue
 			}
 			body := bodyFact.In(effect.After)

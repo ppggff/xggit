@@ -546,8 +546,8 @@ func TestCLIInvalidLocatePreservesScrolledView(t *testing.T) {
 	if v.SyntaxHint == "" || !v.Search.Disabled || len(v.Navigation) == 0 || !v.Navigation[0].Disabled || len(frame.model.Row(0).SubjectMatches) == 0 {
 		t.Fatal("lost syntax hint, navigation guard or previous highlight", v.SyntaxHint, v.Search.Disabled)
 	}
-	for _, b := range a.projectShortcuts().bindings {
-		if b.request.ID == "history.find" {
+	for _, b := range a.shortcutFrame().entries {
+		if b.Command == "history.find" {
 			t.Fatal("F3 still bound")
 		}
 	}

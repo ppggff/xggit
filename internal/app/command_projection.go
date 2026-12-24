@@ -11,6 +11,7 @@ import (
 	"xggit/internal/commanddefs"
 	"xggit/internal/commandview"
 	"xggit/internal/feature"
+	"xggit/internal/feature/keyboard"
 
 	"github.com/egoist/mygo/ui"
 )
@@ -334,7 +335,7 @@ func (a *App) commandExecutionContext() (string, commandObservation) {
 	observed := a.observeState(observeForPanel)
 	state := &observed.State
 	state.Token = cmdkernel.StateToken{}
-	state.Focus = UIFocusState{}
+	state.Focus = keyboard.Summary{}
 	state.Error = ""
 	state.CommandOutput = UICommandOutputState{}
 	state.Readers = slices.DeleteFunc(slices.Clone(state.Readers), func(reader UIReaderState) bool { return reader.Scope == "command-output" })

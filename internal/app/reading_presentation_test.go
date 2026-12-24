@@ -14,6 +14,7 @@ import (
 
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
+	"xggit/internal/feature"
 	"xggit/internal/gitread"
 	"xggit/internal/workspacenav"
 )
@@ -33,7 +34,7 @@ func TestReadingPresentationPreferencesPersistAtomicallyAndDetach(t *testing.T) 
 	a, p, wait := readingFixture(t)
 	r := readRun(t, a, wait, "editor.configure", cmdexec.Args{Scope: "defaults", Columns: "1", Wrap: cmdexec.Bool(true), Whitespace: cmdexec.Bool(true), TabWidth: "7"})
 	facts := presentationFacts(r, "reading.presentation.applied")
-	if len(facts) != 1 || presentationFact.In(facts[0].After).Columns != 1 || !presentationFact.In(facts[0].After).Wrap || a.prefs.Layout != 1 || !a.prefs.Wrap || a.prefs.TabSize != 7 {
+	if len(facts) != 1 || feature.PresentationFact.In(facts[0].After).Columns != 1 || !feature.PresentationFact.In(facts[0].After).Wrap || a.prefs.Layout != 1 || !a.prefs.Wrap || a.prefs.TabSize != 7 {
 		t.Fatal("display settings", r)
 	}
 	raw, err := os.ReadFile(prefPath())
@@ -44,9 +45,9 @@ func TestReadingPresentationPreferencesPersistAtomicallyAndDetach(t *testing.T) 
 	if json.Unmarshal(raw, &saved) != nil || saved.Layout != 1 || saved.TabSize != 7 || !saved.Wrap {
 		t.Fatal("prefs not saved")
 	}
-	presentationFact.In(facts[0].After).Columns = 9
+	feature.PresentationFact.In(facts[0].After).Columns = 9
 	again, _ := a.UICommandResult(r.RequestID)
-	if presentationFact.In(presentationFacts(again, "reading.presentation.applied")[0].After).Columns != 1 {
+	if feature.PresentationFact.In(presentationFacts(again, "reading.presentation.applied")[0].After).Columns != 1 {
 		t.Fatal("receipt aliases")
 	}
 	// The preference is application-owned and does not require an active repo.
@@ -147,7 +148,7 @@ func TestReadingPresentationImageAndMarkdownRestoreActualState(t *testing.T) {
 	readRun(t, a, wait, "file.select", cmdexec.Args{Path: "pixel.png"})
 	readRun(t, a, wait, "file.view", cmdexec.Args{Mode: "preview"})
 	r := readRun(t, a, wait, "image.zoom", cmdexec.Args{Direction: "set", Value: "1.6"})
-	if p.zoom != 1.6 || presentationFact.In(presentationFacts(r, "reading.presentation.applied")[0].After).Zoom != 1.6 {
+	if p.zoom != 1.6 || feature.PresentationFact.In(presentationFacts(r, "reading.presentation.applied")[0].After).Zoom != 1.6 {
 		t.Fatal("zoom")
 	}
 	fresh := restorePresentationPage(t, p)
@@ -266,7 +267,7 @@ func TestReadingPresentationDiffNavigationReportsRequestAndKeepsActualReading(t 
 	current := bodyDiffViewForTest(t, a, p).Current
 	r := readRun(t, a, wait, "diff.navigate", cmdexec.Args{Direction: "next"})
 	facts := presentationFacts(r, "reading.navigation.requested")
-	if len(facts) != 1 || presentationFact.In(facts[0].Before).Target != current || presentationFact.In(facts[0].After).Target != current+1 || len(presentationFacts(r, "reading.presentation.applied")) != 0 {
+	if len(facts) != 1 || feature.PresentationFact.In(facts[0].Before).Target != current || feature.PresentationFact.In(facts[0].After).Target != current+1 || len(presentationFacts(r, "reading.presentation.applied")) != 0 {
 		t.Fatal("navigation claimed rendered position", r)
 	}
 	view := bodyDiffViewForTest(t, a, p)

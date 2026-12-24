@@ -219,7 +219,7 @@ func (a *App) resolveCatalogWrite(id string, args cmdexec.Args) (*readLifecycleI
 	// An application write may discover an existing managed choice through a
 	// previously unknown alias. Validation and post-save reading each own their
 	// frozen Binding; the root must not pretend they necessarily use one program.
-	return &readLifecycleIntent{id: id, route: id, args: args, application: true, location: v.location, catalogWrite: v, state: lifecycleSummary{Operation: id, Phase: "prepared", SourceID: v.ref.SourceID, Location: v.location, Repository: v.expectedIdentity}}, nil
+	return &readLifecycleIntent{id: id, route: id, args: args, application: true, location: v.location, catalogWrite: v, state: feature.LifecycleSummary{Operation: id, Phase: "prepared", SourceID: v.ref.SourceID, Location: v.location, Repository: v.expectedIdentity}}, nil
 }
 
 func (a *App) catalogWriteValid(v *catalogWriteIntent) error {
@@ -301,7 +301,7 @@ func catalogWriteTarget(c repocatalog.Catalog, ref repocatalog.Reference, v *cat
 		}
 	}
 	fact := feature.DescribeCatalog(c)
-	return cmdkernel.Target{Facts: cmdkernel.Facts{feature.CatalogFact.Of(&fact), lifecycleFact.Of(&lifecycleSummary{Operation: v.id, Phase: phase, SourceID: ref.SourceID, Location: v.location, Repository: v.expectedIdentity})}}
+	return cmdkernel.Target{Facts: cmdkernel.Facts{feature.CatalogFact.Of(&fact), feature.LifecycleFact.Of(&feature.LifecycleSummary{Operation: v.id, Phase: phase, SourceID: ref.SourceID, Location: v.location, Repository: v.expectedIdentity})}}
 }
 
 // The storage CAS succeeds before the non-failing business swap. Only a draft

@@ -8,6 +8,7 @@ import (
 
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
+	"xggit/internal/feature"
 	"xggit/internal/gitread"
 	"xggit/internal/historyread"
 	"xggit/internal/pagekind"
@@ -211,7 +212,7 @@ func (a *App) resolveCatalogActivation(args cmdexec.Args) (*readLifecycleIntent,
 	if err != nil {
 		return nil, err
 	}
-	state := lifecycleSummary{Phase: "requested", SourceID: v.ref.SourceID, Location: v.location, Repository: v.expectedIdentity}
+	state := feature.LifecycleSummary{Phase: "requested", SourceID: v.ref.SourceID, Location: v.location, Repository: v.expectedIdentity}
 	if v.owner != nil {
 		state = a.lifecycleValue(v.owner, v.page, v.page.repo, "requested")
 	}
@@ -362,7 +363,7 @@ func (a *App) coordinateCatalogActivation(e *cmdexec.Execution) {
 	if !v.ready {
 		for _, receipt := range e.Kernel.Result.Receipts {
 			for _, effect := range receipt.Effects {
-				if lifecycleFact.In(effect.After) == nil || lifecycleFact.In(effect.After).PageID != v.page.id {
+				if feature.LifecycleFact.In(effect.After) == nil || feature.LifecycleFact.In(effect.After).PageID != v.page.id {
 					continue
 				}
 				body := bodyFact.In(effect.After)

@@ -7,6 +7,7 @@ import (
 	"xggit/internal/blamestate"
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
+	"xggit/internal/feature"
 	"xggit/internal/feature/tag"
 	"xggit/internal/gitread"
 	"xggit/internal/pagekind"
@@ -265,7 +266,7 @@ func TestPageReadPublishesOnlyWithItsReceipt(t *testing.T) {
 					t.Fatal(ok, installed, k.Result)
 				}
 				effect := k.Result.Receipts[0].Effects[0]
-				before, after := lifecycleFact.In(effect.Before), lifecycleFact.In(effect.After)
+				before, after := feature.LifecycleFact.In(effect.Before), feature.LifecycleFact.In(effect.After)
 				if effect.Kind != "page.body."+status || before.Operation != "page.refresh" || after.Operation != "page.refresh" || after.Phase != "body-"+status || lifecycleOf(e).state != *after {
 					t.Error("receipt", effect.Kind, before, after, lifecycleOf(e).state)
 				}
@@ -330,7 +331,7 @@ func TestBlameReceiptReportsTheRepositoryItRead(t *testing.T) {
 	for _, receipt := range result.Receipts {
 		for _, effect := range receipt.Effects {
 			if effect.Kind == "page.body.ready" {
-				if before, after := lifecycleFact.In(effect.Before), lifecycleFact.In(effect.After); before.Head != head || after.Head != head {
+				if before, after := feature.LifecycleFact.In(effect.Before), feature.LifecycleFact.In(effect.After); before.Head != head || after.Head != head {
 					t.Fatal("receipt reports a repository it did not read", before.Head, after.Head)
 				}
 				return

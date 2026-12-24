@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
+	"xggit/internal/feature"
 	"xggit/internal/pagekind"
 )
 
@@ -40,7 +41,7 @@ func (a *App) applyFileReadingOptions(v *readLifecycleIntent) error {
 		a.loadFileLimit(p, p.file, 32<<20)
 		return nil
 	}
-	before := presentationSummary{Kind: "file-history", OnlyFile: p.onlyFile, Follow: p.follow}
+	before := feature.PresentationSummary{Kind: "file-history", OnlyFile: p.onlyFile, Follow: p.follow}
 	after := before
 	if args.OnlyFile != nil {
 		after.OnlyFile = *args.OnlyFile
@@ -51,7 +52,7 @@ func (a *App) applyFileReadingOptions(v *readLifecycleIntent) error {
 	if before == after {
 		return nil
 	}
-	if !a.publishReadModel(a.commands.active, "reading.options.applied", cmdkernel.Target{Facts: cmdkernel.Facts{presentationFact.Of(&before)}}, cmdkernel.Target{Facts: cmdkernel.Facts{presentationFact.Of(&after)}}, func() {
+	if !a.publishReadModel(a.commands.active, "reading.options.applied", cmdkernel.Target{Facts: cmdkernel.Facts{feature.PresentationFact.Of(&before)}}, cmdkernel.Target{Facts: cmdkernel.Facts{feature.PresentationFact.Of(&after)}}, func() {
 		p.pageState, p.follow = p.withOnlyFile(after.OnlyFile), after.Follow
 		p.reopenFile(p.currentPath)
 		p.dropReading()

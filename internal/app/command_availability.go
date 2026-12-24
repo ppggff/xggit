@@ -24,7 +24,7 @@ type availabilityProfile struct {
 const (
 	availableUserSequence   feature.AvailabilityID = "user-sequence-plan"
 	availableBase           feature.AvailabilityID = feature.AvailableBase
-	availableObservation    feature.AvailabilityID = "observation"
+	availableObservation    feature.AvailabilityID = feature.AvailableObservation
 	availableOutput         feature.AvailabilityID = "command-output"
 	availableVersionFiles   feature.AvailabilityID = "version-files"
 	availableContent        feature.AvailabilityID = "content"

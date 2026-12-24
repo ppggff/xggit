@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 	"xggit/internal/cmdexec"
+	"xggit/internal/feature"
 	"xggit/internal/gitread"
 	"xggit/internal/repocatalog"
 
@@ -52,7 +53,7 @@ func TestSourceSwitchRealGitReadingIsolationFailureAndReturn(t *testing.T) {
 	reconfigured := false
 	for _, receipt := range r.Receipts {
 		for _, effect := range receipt.Effects {
-			if effect.Kind == "repository.reconfigured" && lifecycleFact.In(effect.After).Location == a.current().repo.Location() {
+			if effect.Kind == "repository.reconfigured" && feature.LifecycleFact.In(effect.After).Location == a.current().repo.Location() {
 				reconfigured = true
 			}
 		}

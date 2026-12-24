@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
+	"xggit/internal/feature"
 	"xggit/internal/gitread"
 	"xggit/internal/historyread"
 	"xggit/internal/pagekind"
@@ -164,7 +165,7 @@ func (a *App) coordinateCatalogReload(e *cmdexec.Execution) {
 		}
 		for _, receipt := range e.Kernel.Result.Receipts {
 			for _, effect := range receipt.Effects {
-				if lifecycleFact.In(effect.After) != nil && lifecycleFact.In(effect.After).PageID == target.page.id && (bodyFact.In(effect.After) != nil && bodyFact.In(effect.After).Status == "ready" || effect.Kind == "page.restored" && (target.emptySearch || target.page.kind == pagekind.Todo)) {
+				if feature.LifecycleFact.In(effect.After) != nil && feature.LifecycleFact.In(effect.After).PageID == target.page.id && (bodyFact.In(effect.After) != nil && bodyFact.In(effect.After).Status == "ready" || effect.Kind == "page.restored" && (target.emptySearch || target.page.kind == pagekind.Todo)) {
 					target.ready = true
 				}
 			}

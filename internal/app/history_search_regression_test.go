@@ -349,8 +349,8 @@ func TestCanceledLocateDisablesNavigation(t *testing.T) {
 			t.Fatalf("canceled=%t, control state: %+v %+v", canceled, view.Navigation, view.Search)
 		}
 		bound := 0
-		for _, b := range a.projectShortcuts().bindings {
-			if b.request.ID == "history.find" {
+		for _, b := range a.shortcutFrame().entries {
+			if b.Command == "history.find" {
 				bound++
 			}
 		}

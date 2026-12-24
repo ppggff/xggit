@@ -28,26 +28,6 @@ type bodySummary struct {
 
 var bodyFact = cmdkernel.NewFact[bodySummary](340, "body")
 
-// A bounded publication summary, never a payload, saved command or Undo state.
-type lifecycleSummary struct {
-	Operation  string `json:"operation"`
-	Phase      string `json:"phase"`
-	Location   string `json:"location,omitempty"`
-	SourceID   string `json:"sourceId,omitempty"`
-	Repository string `json:"repository,omitempty"`
-	Worktree   string `json:"worktree,omitempty"`
-	PageID     string `json:"pageId,omitempty"`
-	PageKind   string `json:"pageKind,omitempty"`
-	Head       string `json:"head,omitempty"`
-	Revision   string `json:"revision,omitempty"`
-	Path       string `json:"path,omitempty"`
-	References int    `json:"referenceCount"`
-	Worktrees  int    `json:"worktreeCount"`
-	Stashes    int    `json:"stashCount"`
-}
-
-var lifecycleFact = cmdkernel.NewFact[lifecycleSummary](350, "lifecycle")
-
 // Repository discovery owns the application's open collection. Reads in an
 // already known source retain the stricter repository/page root owner.
 type readLifecycleIntent struct {
@@ -72,9 +52,8 @@ type readLifecycleIntent struct {
 	referenceScope                      *referenceScopeIntent
 	reading                             *readingTransitionIntent
 	result                              *resultSelectionIntent
-	presentation                        *presentationSummary
+	presentation                        *feature.PresentationSummary
 	diff                                *diffReadingIntent
-	focusRequest                        *workspaceFocusIntent
 	load                                *historyLoadIntent
 	fold                                *historyFoldIntent
 	swap                                *readingConfigurationSummary
@@ -89,7 +68,7 @@ type readLifecycleIntent struct {
 	guard                               cmdkernel.Guard
 	originGuard                         cmdkernel.Guard
 	binding                             *gitread.Binding
-	state                               lifecycleSummary
+	state                               feature.LifecycleSummary
 }
 
 func lifecycleOf(e *cmdexec.Execution) *readLifecycleIntent {
@@ -305,14 +284,7 @@ func (a *App) resolveReadLifecycle(id string, args cmdexec.Args) (*readLifecycle
 	if v.origin != nil {
 		v.origin.captureBodyComponentPose()
 	}
-	if id == "ui.focus" {
-		var err error
-		v.focusRequest, err = a.prepareWorkspaceFocus(v)
-		if err != nil {
-			return nil, err
-		}
-		v.presentation = &v.focusRequest.after
-	} else if diffReadingCommand(id) {
+	if diffReadingCommand(id) {
 		var err error
 		v.diff, err = a.prepareDiffReading(id, args, v.origin)
 		if err != nil {
@@ -334,12 +306,12 @@ func (a *App) resolveReadLifecycle(id string, args cmdexec.Args) (*readLifecycle
 			return nil, err
 		}
 	}
-	v.state = lifecycleSummary{Operation: id, Phase: "requested", Location: v.location}
+	v.state = feature.LifecycleSummary{Operation: id, Phase: "requested", Location: v.location}
 	return v, nil
 }
 
 func (a *App) newReadLifecycleExecution(result cmdexec.Result, v *readLifecycleIntent) (*cmdexec.Execution, error) {
-	target := cmdkernel.Target{Owner: v.guard.Owner, Facts: cmdkernel.Facts{lifecycleFact.Of(&v.state), presentationFact.Of(v.presentation)}}
+	target := cmdkernel.Target{Owner: v.guard.Owner, Facts: cmdkernel.Facts{feature.LifecycleFact.Of(&v.state), feature.PresentationFact.Of(v.presentation)}}
 	if v.artifact != nil {
 		target.Revision = v.artifact.comparison.New
 	}
@@ -349,11 +321,11 @@ func (a *App) newReadLifecycleExecution(result cmdexec.Result, v *readLifecycleI
 	}
 	if source := v.catalogSource; source != nil {
 		target = catalogClosureTarget(source.before, source.base, source.id, "prepared")
-		lifecycleFact.Set(&target, &v.state)
+		feature.LifecycleFact.Set(&target, &v.state)
 	}
 	if w := v.catalogWrite; w != nil {
 		target = catalogWriteTarget(w.before, w.ref, w, "prepared")
-		lifecycleFact.Set(&target, &v.state)
+		feature.LifecycleFact.Set(&target, &v.state)
 	}
 	if v.versionFilesLoad != nil {
 		versionFilesFact.Set(&target, &v.versionFilesLoad.before)
@@ -439,7 +411,7 @@ func (a *App) newReadLifecycleExecution(result cmdexec.Result, v *readLifecycleI
 		v.message = nil
 		v.commentLocation = nil
 		v.owner, v.origin, v.focus, v.binding, v.record, v.referenceScope = nil, nil, nil, nil, nil, nil
-		v.load, v.swap, v.fold, v.diff, v.focusRequest, v.inputs = nil, nil, nil, nil, nil, nil
+		v.load, v.swap, v.fold, v.diff, v.inputs = nil, nil, nil, nil, nil
 		if p := v.versionFilesLoad; p != nil {
 			p.owner = nil
 			p.origin = nil
@@ -732,8 +704,8 @@ func (a *App) liveOpenPageGuard(s *session, p *page) cmdkernel.Guard {
 	return cmdkernel.Guard{}
 }
 
-func (a *App) lifecycleValue(s *session, p *page, r *gitread.Repo, phase string) lifecycleSummary {
-	v := lifecycleSummary{Phase: phase}
+func (a *App) lifecycleValue(s *session, p *page, r *gitread.Repo, phase string) feature.LifecycleSummary {
+	v := feature.LifecycleSummary{Phase: phase}
 	if r != nil {
 		v.Location, v.Repository, v.Worktree, v.Head = r.Location(), r.Identity(), r.Path, r.Head
 		if ref, ok := a.catalogLookup(r.Location()); ok {
@@ -765,9 +737,9 @@ func (a *App) lifecycleValue(s *session, p *page, r *gitread.Repo, phase string)
 
 // Only the model swap belongs in apply. Callers prepare values and keep disk
 // writes, cancellation and required follow-on registration outside the commit.
-func (a *App) publishReadLifecycle(e *cmdexec.Execution, kind string, before, after lifecycleSummary, apply func(), config ...readingConfigurationSummary) bool {
-	b := cmdkernel.Target{Facts: cmdkernel.Facts{lifecycleFact.Of(&before)}}
-	z := cmdkernel.Target{Facts: cmdkernel.Facts{lifecycleFact.Of(&after)}}
+func (a *App) publishReadLifecycle(e *cmdexec.Execution, kind string, before, after feature.LifecycleSummary, apply func(), config ...readingConfigurationSummary) bool {
+	b := cmdkernel.Target{Facts: cmdkernel.Facts{feature.LifecycleFact.Of(&before)}}
+	z := cmdkernel.Target{Facts: cmdkernel.Facts{feature.LifecycleFact.Of(&after)}}
 	if len(config) == 2 {
 		configurationFact.Set(&b, &config[0])
 		configurationFact.Set(&z, &config[1])
@@ -792,16 +764,16 @@ func (a *App) publishReadModel(e *cmdexec.Execution, kind string, b, z cmdkernel
 		g = task.Kernel.Guard
 	}
 	b.Owner, z.Owner = g.Owner, g.Owner
-	if lifecycleFact.In(b) != nil {
-		lifecycleFact.In(b).Operation = e.Result.CommandID
+	if feature.LifecycleFact.In(b) != nil {
+		feature.LifecycleFact.In(b).Operation = e.Result.CommandID
 	}
-	if lifecycleFact.In(z) != nil {
-		lifecycleFact.In(z).Operation = e.Result.CommandID
+	if feature.LifecycleFact.In(z) != nil {
+		feature.LifecycleFact.In(z).Operation = e.Result.CommandID
 	}
 	commit := func() cmdkernel.StateToken {
 		apply()
-		if lifecycleFact.In(z) != nil && lifecycleOf(e) != nil {
-			lifecycleOf(e).state = *lifecycleFact.In(z)
+		if feature.LifecycleFact.In(z) != nil && lifecycleOf(e) != nil {
+			lifecycleOf(e).state = *feature.LifecycleFact.In(z)
 		}
 		return a.uiStateToken()
 	}

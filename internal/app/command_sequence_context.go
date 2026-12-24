@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
+	"xggit/internal/feature"
 )
 
 func (a *App) sequenceLeafOwner(r *commandSequenceRun, def commandDefinition, values map[string]json.RawMessage) (*session, *page, error) {
@@ -98,12 +99,12 @@ func sequenceOutputs(result cmdexec.Result) map[string]string {
 		if t.Path != "" {
 			out["path"] = t.Path
 		}
-		if lifecycleFact.In(t) != nil {
-			if lifecycleFact.In(t).PageID != "" {
-				out["page"] = lifecycleFact.In(t).PageID
+		if feature.LifecycleFact.In(t) != nil {
+			if feature.LifecycleFact.In(t).PageID != "" {
+				out["page"] = feature.LifecycleFact.In(t).PageID
 			}
-			if lifecycleFact.In(t).Repository != "" {
-				out["repository"] = lifecycleFact.In(t).Repository
+			if feature.LifecycleFact.In(t).Repository != "" {
+				out["repository"] = feature.LifecycleFact.In(t).Repository
 			}
 		}
 		if workspaceFact.In(t) != nil {
@@ -137,12 +138,12 @@ func (a *App) captureSequenceContext(r *commandSequenceRun, receipt cmdkernel.Re
 	for _, effect := range receipt.Effects {
 		t := effect.After
 		repository, pageID := t.Owner.RepoIdentity, t.DestinationPageID
-		if lifecycleFact.In(t) != nil {
-			if lifecycleFact.In(t).PageID != "" {
-				pageID = lifecycleFact.In(t).PageID
+		if feature.LifecycleFact.In(t) != nil {
+			if feature.LifecycleFact.In(t).PageID != "" {
+				pageID = feature.LifecycleFact.In(t).PageID
 			}
-			if lifecycleFact.In(t).Repository != "" {
-				repository = lifecycleFact.In(t).Repository
+			if feature.LifecycleFact.In(t).Repository != "" {
+				repository = feature.LifecycleFact.In(t).Repository
 			}
 		}
 		explicitWorkspace := workspaceFact.In(t) != nil && workspaceFact.In(t).ActivePage != "" && workspaceFact.In(t).RepositoryOpen

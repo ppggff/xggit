@@ -9,10 +9,12 @@ import (
 	"slices"
 	"sort"
 	"time"
+	"xggit/internal/feature"
 	"xggit/internal/feature/about"
 	"xggit/internal/feature/browse"
 	"xggit/internal/feature/connections"
 	"xggit/internal/feature/external"
+	"xggit/internal/feature/keyboard"
 	"xggit/internal/feature/restart"
 	"xggit/internal/feature/theme"
 	"xggit/internal/feature/updates"
@@ -31,18 +33,18 @@ import (
 )
 
 type UIJobState struct {
-	Lifecycle       *lifecycleSummary    `json:"lifecycle,omitempty"`
-	Cancel          *UICommandRequest    `json:"cancel,omitempty"`
-	ExecutionID     string               `json:"executionId,omitempty"`
-	ExecutionTaskID uint64               `json:"executionTaskId,omitempty"`
-	SourceID        string               `json:"sourceId,omitempty"`
-	Binding         *gitread.BindingInfo `json:"executionBinding,omitempty"`
-	Executor        gitread.Executor     `json:"gitExecutor"`
-	Name            string               `json:"name"`
-	Owner           string               `json:"owner,omitempty"`
-	Generation      uint64               `json:"generation"`
-	Loading         bool                 `json:"loading"`
-	Error           string               `json:"error,omitempty"`
+	Lifecycle       *feature.LifecycleSummary `json:"lifecycle,omitempty"`
+	Cancel          *UICommandRequest         `json:"cancel,omitempty"`
+	ExecutionID     string                    `json:"executionId,omitempty"`
+	ExecutionTaskID uint64                    `json:"executionTaskId,omitempty"`
+	SourceID        string                    `json:"sourceId,omitempty"`
+	Binding         *gitread.BindingInfo      `json:"executionBinding,omitempty"`
+	Executor        gitread.Executor          `json:"gitExecutor"`
+	Name            string                    `json:"name"`
+	Owner           string                    `json:"owner,omitempty"`
+	Generation      uint64                    `json:"generation"`
+	Loading         bool                      `json:"loading"`
+	Error           string                    `json:"error,omitempty"`
 }
 type UIPageState struct {
 	HistorySearch          *UIHistorySearch         `json:"historySearch,omitempty"`
@@ -312,7 +314,7 @@ type UIStateSnapshot struct {
 	Restart              restart.Status                   `json:"restart"`
 	Readers              []UIReaderState                  `json:"readers"`
 	Automation           UIAutomationState                `json:"automation"`
-	UserShortcuts        []UIUserShortcut                 `json:"userShortcuts"`
+	UserShortcuts        []keyboard.UserShortcut          `json:"userShortcuts"`
 	CommitMessage        UICommitMessageState             `json:"commitMessage"`
 	Operations           UIOperationsState                `json:"operations"`
 	DraftForms           map[string]UIDraftFormState      `json:"draftForms"`
@@ -337,7 +339,7 @@ type UIStateSnapshot struct {
 	FilePayloadCache     UIFilePayloadCache               `json:"filePayloadCache"`
 	Catalog              UICatalogState                   `json:"catalog"`
 	CommandOutput        UICommandOutputState             `json:"commandOutput"`
-	Focus                UIFocusState                     `json:"focus"`
+	Focus                keyboard.Summary                 `json:"focus"`
 	Themes               []theme.Listed                   `json:"themes"`
 	ThemePreview         bool                             `json:"themePreview"`
 	SSHProbe             SSHProbeState                    `json:"sshProbe"`

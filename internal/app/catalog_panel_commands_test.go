@@ -162,7 +162,7 @@ func TestCatalogPanelSnapshotInstallsDetachedAliasesAndInputPositionWithoutRepla
 	catalog := a.catalog.store.Snapshot()
 	token := a.catalogPanelToken()
 	a.installCatalogPanelSnapshot(original)
-	if a.catalog.panel.Selected != source || a.catalog.panel.Drafts[source].Name != "raw draft" || a.resume.inputs[newKey] != pos || a.resume.restoreInputs[newKey] != pos || a.resume.focus != newKey || a.resume.restoreFocus != newKey || a.keyboard.pending != "" || len(a.commands.order) != roots || a.catalogPanelToken() == token || !reflect.DeepEqual(a.catalog.store.Snapshot(), catalog) {
+	if a.catalog.panel.Selected != source || a.catalog.panel.Drafts[source].Name != "raw draft" || a.resume.inputs[newKey] != pos || a.resume.restoreInputs[newKey] != pos || a.resume.focus != newKey || a.resume.restoreFocus != newKey || a.keyboard.Waiting().Key != "" || len(a.commands.order) != roots || a.catalogPanelToken() == token || !reflect.DeepEqual(a.catalog.store.Snapshot(), catalog) {
 		t.Fatal("snapshot lost draft/input or submitted an action")
 	}
 	original.Drafts[entry].Name = "external mutation"

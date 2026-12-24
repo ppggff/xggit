@@ -76,7 +76,7 @@ func TestKeyboardUIRealSSHRefreshFocusDraftAndIndependentRestore(t *testing.T) {
 	saved := capturePage(p)
 	focus := a.resume.focus
 	positions := maps.Clone(a.resume.inputs)
-	serial := a.keyboard.serial
+	serial := a.keyboard.Serial()
 	roots := len(a.commands.order)
 	rebuilt := newPage(p.repo, p.title, p.kind)
 	applyPageInputs(rebuilt, saved)
@@ -90,7 +90,7 @@ func TestKeyboardUIRealSSHRefreshFocusDraftAndIndependentRestore(t *testing.T) {
 		tt.Frame()
 	}
 	settleKeyboard(tt)
-	if rebuilt.draft.Text() != "unsubmitted remote draft" || rebuilt.query.Text == rebuilt.draft.Text() || len(a.commands.order) != roots || a.keyboard.serial != serial || !tt.Focused("历史搜索") {
+	if rebuilt.draft.Text() != "unsubmitted remote draft" || rebuilt.query.Text == rebuilt.draft.Text() || len(a.commands.order) != roots || a.keyboard.Serial() != serial || !tt.Focused("历史搜索") {
 		t.Fatal("independent remote restore replayed/fresh-focused or lost draft", rebuilt.draft.Text(), rebuilt.query.Text, a.UIState().Focus, a.error)
 	}
 	t.Log("actual global/native SDK + real owned SSH: original refresh Binding, semantic focus, unsubmitted input, independent snapshot input/focus install without roots or fresh focus serial; remote Git unchanged")

@@ -45,7 +45,7 @@ func (a *App) prepareBlameColumns(p *page, args cmdexec.Args) (ui.TableLayout, e
 	}
 	return prepareTableColumns(a.tabLayouts[p.kind].Primary, args, blameColumnID)
 }
-func blameColumnsPresentation(layout ui.TableLayout) presentationSummary {
+func blameColumnsPresentation(layout ui.TableLayout) feature.PresentationSummary {
 	v := historyColumnsPresentation(layout)
 	v.Kind = "blame-columns"
 	return v

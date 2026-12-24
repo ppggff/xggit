@@ -8,6 +8,7 @@ import (
 	"xggit/internal/blamestate"
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
+	"xggit/internal/feature"
 	"xggit/internal/gitread"
 	"xggit/internal/historyread"
 	"xggit/internal/pagekind"
@@ -109,7 +110,7 @@ func (a *App) resolveFixedFileNavigation(id string, args cmdexec.Args, target na
 	} else {
 		f.recentID = args.Target
 	}
-	return &readLifecycleIntent{id: id, route: id, args: args, location: s.repo.Location(), owner: s, origin: p, guard: guard, originGuard: guard, binding: binding, fixedFile: f, state: lifecycleSummary{Operation: id, Phase: "requested", Location: s.repo.Location(), Revision: target.Target, Path: target.Path}}, nil
+	return &readLifecycleIntent{id: id, route: id, args: args, location: s.repo.Location(), owner: s, origin: p, guard: guard, originGuard: guard, binding: binding, fixedFile: f, state: feature.LifecycleSummary{Operation: id, Phase: "requested", Location: s.repo.Location(), Revision: target.Target, Path: target.Path}}, nil
 }
 
 func (a *App) resolveVersionFileActivation(args cmdexec.Args) (*readLifecycleIntent, error) {
@@ -262,7 +263,7 @@ func (a *App) publishFixedFileNavigation(e *cmdexec.Execution, p *page, created 
 		kind = "page.rebuilt"
 		after.Phase = "rebuilt"
 	}
-	base := cmdkernel.Effect{Kind: kind, Before: cmdkernel.Target{Owner: live.Owner, Facts: cmdkernel.Facts{lifecycleFact.Of(&before)}}, After: cmdkernel.Target{Owner: live.Owner, Facts: cmdkernel.Facts{lifecycleFact.Of(&after)}, Revision: v.target.Target, Path: v.target.Path}}
+	base := cmdkernel.Effect{Kind: kind, Before: cmdkernel.Target{Owner: live.Owner, Facts: cmdkernel.Facts{feature.LifecycleFact.Of(&before)}}, After: cmdkernel.Target{Owner: live.Owner, Facts: cmdkernel.Facts{feature.LifecycleFact.Of(&after)}, Revision: v.target.Target, Path: v.target.Path}}
 	if created {
 		bodyKind := "history"
 		count := len(p.commits)

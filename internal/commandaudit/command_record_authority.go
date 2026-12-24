@@ -36,10 +36,16 @@ func commandObserverOwner(rel, name, capability string) bool {
 func commandObserverSource(r *Report, rel string, file *ast.File) {
 	if rel == "internal/app/command_record.go" {
 		for _, imp := range file.Imports {
-			if !slices.Contains([]string{"encoding/json", kernelPackage, executionPackage, "xggit/internal/operation"}, literal(imp.Path)) || imp.Name != nil {
+			if !slices.Contains([]string{"encoding/json", kernelPackage, executionPackage, featurePackage, "xggit/internal/operation"}, literal(imp.Path)) || imp.Name != nil {
 				r.Violations = append(r.Violations, "record observer imports unrelated capability: "+rel)
 			}
 		}
+		ast.Inspect(file, func(n ast.Node) bool {
+			if sel, ok := n.(*ast.SelectorExpr); ok && nodePublicationText(sel.X) == "feature" && receiptFacts[sel.Sel.Name] == "" {
+				r.Violations = append(r.Violations, "record observer uses more than receipts: "+rel)
+			}
+			return true
+		})
 	}
 	capabilities := []string{"prepareCommandSteering", "prepareCommandInvocation", "beginCommandRecord", "finishCommandRecord", "recordCommandRepository", "recordOf", "commandRecord", "retainCommandPublication", "commandPublicationState", "observeCommandTask", "OnTask", "bindCommandRepository", "ObservePublication"}
 	observerCalls := []string{"operationStore", "repoName", "Location", "operationState", "Begin", "Command", "commandSource", "LinkCommand", "Capture", "TaskResult", "finishCommandRecord", "terminal", "Task", "Finish", "Repository", "append", "len", "Marshal", "ObservePublication", "Identity", "catalogSessionMatches"}

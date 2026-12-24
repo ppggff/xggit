@@ -1,13 +1,12 @@
 package app
 
-import "xggit/internal/stdwidgets"
-
 import (
 	"context"
 	"fmt"
-
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
+	"xggit/internal/feature"
+	"xggit/internal/stdwidgets"
 	"xggit/internal/versionfiles"
 )
 
@@ -48,7 +47,7 @@ func (a *App) resolveVersionFilesLoad(args cmdexec.Args) (*readLifecycleIntent, 
 	guard := a.historyOwnerGuard(s, p)
 	v := &versionFilesLoadIntent{owner: s, origin: p, guard: guard, key: a.versionFilesIdentity(), initial: state, before: a.versionFilesFact(), generation: s.versionFilesJob.Seq + 1, restoreRevision: a.versionFiles.Revision, restoreSelected: a.versionFiles.Selected}
 	v.requested = versionFilesDataFact(versionFileState{State: state, restoreList: a.versionFiles.restoreList, epoch: a.versionFiles.epoch + 1, readEpoch: a.versionFiles.readEpoch + 1})
-	return &readLifecycleIntent{id: "navigation.files.load", route: "navigation.files.load", args: args, location: s.repo.Location(), owner: s, origin: p, guard: guard, originGuard: guard, binding: binding, versionFilesLoad: v, state: lifecycleSummary{Operation: "navigation.files.load", Phase: "requested", Location: s.repo.Location()}}, nil
+	return &readLifecycleIntent{id: "navigation.files.load", route: "navigation.files.load", args: args, location: s.repo.Location(), owner: s, origin: p, guard: guard, originGuard: guard, binding: binding, versionFilesLoad: v, state: feature.LifecycleSummary{Operation: "navigation.files.load", Phase: "requested", Location: s.repo.Location()}}, nil
 }
 
 func (a *App) versionFilesLoadGuard(v *versionFilesLoadIntent, generation uint64) cmdkernel.Guard {

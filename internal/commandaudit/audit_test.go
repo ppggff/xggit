@@ -314,7 +314,8 @@ func TestSnapshotsCannotSubmitCommandsOrSavePendingFocus(t *testing.T) {
 		`func (a *App) restoreCommandPanel() { a.ExecuteUICommand(req) }`,
 		`func (a *App) restoreCommandPanel() { a.invokeCommand("ui.state", "restore", args) }`,
 		`func (a *App) workspaceSnapshot() { a.userOperation("focus", "saved", owner, run) }`,
-		`func (a *App) workspaceSnapshot() { snapshot.Focus = a.keyboard.pending }`,
+		`func (a *App) workspaceSnapshot() { snapshot.Focus = a.keyboard.Waiting() }`,
+		`func (a *App) workspaceSnapshot() { snapshot.Focus = a.keyboard }`,
 		`func (a *App) restorePanels() { a.ExecuteUICommand(req) }`,
 		`func pageSnapshot(p *page) { a.invokeCommand("app.restart", "restore", args) }`,
 		`func captureReading(p *page) { later(func(){ a.ExecuteUICommand(req) }) }`,
@@ -1370,9 +1371,9 @@ func TestSidebarStateCannotLeakThroughUIHelpersRestoreOrOldDispatch(t *testing.T
 func TestSidebarPageAndCursorQueriesCannotPublishState(t *testing.T) {
 	for _, tt := range []struct{ file, body string }{
 		{"page_sidebar_state.go", `func (a *App) pageSidebarState(s *session,p *page){p.sidebar=p.sidebar.WithCursor("x")}`},
-		{"keyboard_focus.go", `func sidebarCursorIndex(rows []sideRow,key string){rows[0]=replacement}`},
-		{"keyboard_focus.go", `func sidebarRowKey(r sideRow){a.save()}`},
-		{"keyboard_focus.go", `func sidebarKeyMatches(r sideRow,key string){s.sideCursor++}`},
+		{"sidebar_commands.go", `func sidebarCursorIndex(rows []sideRow,key string){rows[0]=replacement}`},
+		{"sidebar_commands.go", `func sidebarRowKey(r sideRow){a.save()}`},
+		{"sidebar_commands.go", `func sidebarKeyMatches(r sideRow,key string){s.sideCursor++}`},
 	} {
 		root := t.TempDir()
 		writeSource(t, root, tt.file, fixture+"\n"+tt.body)

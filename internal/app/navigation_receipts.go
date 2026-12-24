@@ -5,6 +5,7 @@ import (
 	"slices"
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
+	"xggit/internal/feature"
 	"xggit/internal/pagekind"
 )
 
@@ -24,7 +25,7 @@ func navigationOf(e *cmdexec.Execution) *navigationProjection {
 }
 
 func (a *App) prepareNavigationProjection(e *cmdexec.Execution) {
-	if !catalogClosureCommand(e.Result.CommandID) && selectionOf(e) == nil && locateOf(e) == nil && lifecycleOf(e) == nil && workspaceOf(e) == nil && tagOf(e) == nil && fileOf(e) == nil {
+	if !catalogClosureCommand(e.Result.CommandID) && selectionOf(e) == nil && locateOf(e) == nil && lifecycleOf(e) == nil && workspaceOf(e) == nil && tagOf(e) == nil && fileOf(e) == nil && !focusOf(e) {
 		return
 	}
 	n := &navigationProjection{owner: a.current(), recent: map[string]bool{}}
@@ -63,8 +64,8 @@ func (a *App) consumeNavigationReceipt(e *cmdexec.Execution, r cmdkernel.Receipt
 		case "reading.requested", "reading.failed":
 			continue
 		}
-		if (f.Kind == "repository.installed" || f.Kind == "repository.reconfigured") && lifecycleFact.In(f.After) != nil {
-			location := lifecycleFact.In(f.After).Location
+		if (f.Kind == "repository.installed" || f.Kind == "repository.reconfigured") && feature.LifecycleFact.In(f.After) != nil {
+			location := feature.LifecycleFact.In(f.After).Location
 			if location != "" && a.navigationReadVisible(e) {
 				a.projectRecentRepo(n, location)
 			}
@@ -195,7 +196,7 @@ func (a *App) navigationEffectPage(t cmdkernel.Target) (*session, *page) {
 	if t.DestinationPageID != "" {
 		pageID = t.DestinationPageID
 	}
-	if v := lifecycleFact.In(t); v != nil {
+	if v := feature.LifecycleFact.In(t); v != nil {
 		repository, source, worktree, pageID = v.Repository, v.SourceID, v.Worktree, v.PageID
 	}
 	if v := workspaceFact.In(t); v != nil {

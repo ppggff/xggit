@@ -9,6 +9,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"xggit/internal/cmdexec"
+	"xggit/internal/feature"
 	"xggit/internal/workspacenav"
 )
 
@@ -185,7 +186,7 @@ func TestSearchUIRealSSHFailureCancelContextAndSnapshotRetry(t *testing.T) {
 	}
 	contextFact := false
 	for _, fact := range presentationFacts(reloaded, "page.body.ready") {
-		if lifecycleFact.In(fact.After) != nil && lifecycleFact.In(fact.After).PageID == p.id && bodyFact.In(fact.After) != nil && bodyFact.In(fact.After).Kind == "search-context" {
+		if feature.LifecycleFact.In(fact.After) != nil && feature.LifecycleFact.In(fact.After).PageID == p.id && bodyFact.In(fact.After) != nil && bodyFact.In(fact.After).Kind == "search-context" {
 			contextFact = true
 		}
 	}

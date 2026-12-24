@@ -6,10 +6,12 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/egoist/mygo/ui"
 	"xggit/internal/cmdexec"
+	"xggit/internal/feature"
 	"xggit/internal/gitread"
 	"xggit/internal/workspacenav"
+
+	"github.com/egoist/mygo/ui"
 )
 
 func TestDiagramModesCommandAndFileScopedRestore(t *testing.T) {
@@ -156,7 +158,7 @@ func TestSearchReplayDismissesOnlyAfterActualSuccess(t *testing.T) {
 			closed := false
 			for _, receipt := range done.Receipts {
 				for _, effect := range receipt.Effects {
-					if effect.Kind == "panel.closed" && presentationFact.In(effect.After) != nil && presentationFact.In(effect.After).Field == "search-records" {
+					if effect.Kind == "panel.closed" && feature.PresentationFact.In(effect.After) != nil && feature.PresentationFact.In(effect.After).Field == "search-records" {
 						closed = true
 					}
 				}

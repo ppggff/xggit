@@ -74,13 +74,13 @@ func BenchmarkFrameCommandEncoding(b *testing.B) {
 	}
 	b.Run("shortcuts", func(b *testing.B) {
 		a := stateScaleFixture("history", 1)
-		n := len(a.projectShortcuts().bindings)
+		n := len(a.shortcutFrame().entries)
 		if n == 0 {
 			b.Fatal("no bindings")
 		}
 		b.ReportAllocs()
 		for b.Loop() {
-			if len(a.projectShortcuts().bindings) != n {
+			if len(a.shortcutFrame().entries) != n {
 				b.Fatal("changed shortcuts")
 			}
 		}

@@ -8,6 +8,7 @@ import (
 	"xggit/internal/feature/about"
 	"xggit/internal/feature/browse"
 	"xggit/internal/feature/connections"
+	"xggit/internal/feature/keyboard"
 	"xggit/internal/feature/logs"
 	"xggit/internal/feature/restart"
 	"xggit/internal/feature/sidebar"
@@ -25,6 +26,7 @@ func registeredFeatures() []registeredFeature {
 		bindFeature(logs.Feature(), func(t availabilityContext) logs.Host { return t.logsHost() }),
 		bindFeature(browse.Feature(), func(t availabilityContext) browse.Host { return t.browseHost() }),
 		bindFeature(connections.Feature(), func(t availabilityContext) connections.Host { return t.connectionsHost() }),
+		bindFeature(keyboard.Feature(), func(t availabilityContext) keyboard.Host { return t.keyboardHost() }),
 		bindFeature(theme.Feature(), func(t availabilityContext) theme.Host { return t.themeHost() }),
 		bindFeature(restart.Feature(), func(t availabilityContext) restart.Host { return t.restartHost() }),
 		bindFeature(tag.Feature(), func(t availabilityContext) tag.Host { return newTagHost(t) }),

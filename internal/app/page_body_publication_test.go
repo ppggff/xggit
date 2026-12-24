@@ -7,6 +7,7 @@ import (
 	"reflect"
 	"testing"
 	"xggit/internal/cmdexec"
+	"xggit/internal/feature"
 )
 
 func bodyFacts(r cmdexec.Result) []bodySummary {
@@ -243,7 +244,7 @@ func TestPageBodyEmptyHistoryClearsModelAndRestoringConfigRejects(t *testing.T) 
 		t.Fatal("empty history retained old selection")
 	}
 	last := r.Receipts[len(r.Receipts)-1].Effects[0]
-	if bodyFact.In(last.After) == nil || bodyFact.In(last.After).Kind != "history" || lifecycleFact.In(last.After).Revision != "" || lifecycleFact.In(last.After).Path != "" {
+	if bodyFact.In(last.After) == nil || bodyFact.In(last.After).Kind != "history" || feature.LifecycleFact.In(last.After).Revision != "" || feature.LifecycleFact.In(last.After).Path != "" {
 		t.Fatal("empty body fact retained old identity", last)
 	}
 	p.awaitList(new(savedPage))

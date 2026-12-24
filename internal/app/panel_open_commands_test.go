@@ -307,7 +307,7 @@ func TestPanelSnapshotInstallationPreservesDraftsWithoutOpeningCommands(t *testi
 	}
 	setUpdateManager(b, m)
 	b.restorePanels()
-	if !b.settings || b.settingsDraft.Font != a.settingsDraft.Font || b.settingsDraft.autoLimitText != "invalid limit" || sshForm(b) != sshForm(a) || !b.actionView.open || b.actionView.filter != "kept filter" || !b.actionView.repoOnly || !b.updates.State.Open() || b.updates.Task().Busy || b.openJob.Busy || gitTask(b).Busy || sshTask(b).Busy || len(b.commands.executions) != 0 || b.settingsSession != 0 || b.connections.State.Session() != 0 || b.commands.panel.id != "updates.install" || b.commands.panel.result.RequestID != "" || b.keyboard.pending != "" || (b.actions != nil && len(b.actions.Snapshot()) != 0) {
+	if !b.settings || b.settingsDraft.Font != a.settingsDraft.Font || b.settingsDraft.autoLimitText != "invalid limit" || sshForm(b) != sshForm(a) || !b.actionView.open || b.actionView.filter != "kept filter" || !b.actionView.repoOnly || !b.updates.State.Open() || b.updates.Task().Busy || b.openJob.Busy || gitTask(b).Busy || sshTask(b).Busy || len(b.commands.executions) != 0 || b.settingsSession != 0 || b.connections.State.Session() != 0 || b.commands.panel.id != "updates.install" || b.commands.panel.result.RequestID != "" || b.keyboard.Waiting().Key != "" || (b.actions != nil && len(b.actions.Snapshot()) != 0) {
 		t.Fatal("snapshot replayed an opener, submitted a draft, or lost owned state")
 	}
 }

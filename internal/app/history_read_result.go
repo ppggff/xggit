@@ -8,6 +8,7 @@ import (
 	"slices"
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
+	"xggit/internal/feature"
 	"xggit/internal/gitread"
 	"xggit/internal/graph"
 	"xggit/internal/historyread"
@@ -483,7 +484,7 @@ func (a *App) publishCommandHistoryResult(plan *historyReadPlan, result historyR
 	after.Phase, after.Revision, after.Path = "body-"+status, "", ""
 	body := bodySummary{Kind: "history", Status: status, Count: len(result.data.Commits)}
 	guard := plan.task.Kernel.Guard
-	fact := cmdkernel.Effect{Kind: "page.body." + status, Before: cmdkernel.Target{Owner: guard.Owner, Facts: cmdkernel.Facts{lifecycleFact.Of(&before)}}, After: cmdkernel.Target{Owner: guard.Owner, Facts: cmdkernel.Facts{lifecycleFact.Of(&after), bodyFact.Of(&body)}}}
+	fact := cmdkernel.Effect{Kind: "page.body." + status, Before: cmdkernel.Target{Owner: guard.Owner, Facts: cmdkernel.Facts{feature.LifecycleFact.Of(&before)}}, After: cmdkernel.Target{Owner: guard.Owner, Facts: cmdkernel.Facts{feature.LifecycleFact.Of(&after), bodyFact.Of(&body)}}}
 	if result.failure == nil {
 		historyWindowFact.Set(&fact.Before, historyWindow(p))
 		historyWindowFact.Set(&fact.After, &next.window)
@@ -496,8 +497,8 @@ func (a *App) publishCommandHistoryResult(plan *historyReadPlan, result historyR
 		configured := before
 		configured.Phase = "configured"
 		effects = append(effects, cmdkernel.Effect{Kind: "reading.configuration.applied",
-			Before: cmdkernel.Target{Owner: guard.Owner, Facts: cmdkernel.Facts{lifecycleFact.Of(&before), configurationFact.Of(&old)}},
-			After:  cmdkernel.Target{Owner: guard.Owner, Facts: cmdkernel.Facts{lifecycleFact.Of(&configured), configurationFact.Of(&ordered)}}})
+			Before: cmdkernel.Target{Owner: guard.Owner, Facts: cmdkernel.Facts{feature.LifecycleFact.Of(&before), configurationFact.Of(&old)}},
+			After:  cmdkernel.Target{Owner: guard.Owner, Facts: cmdkernel.Facts{feature.LifecycleFact.Of(&configured), configurationFact.Of(&ordered)}}})
 	}
 	var forward *undoCommand
 	if result.failure == nil && plan.recordUndo {

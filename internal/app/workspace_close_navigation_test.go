@@ -89,7 +89,7 @@ func TestWorkspaceBackgroundClosePreservesPendingFocusAndTrail(t *testing.T) {
 	readRun(t, a, wait, "repo.activate", cmdexec.Args{Repository: a.repositoryCommandKey(s)})
 	readRun(t, a, wait, "ui.focus", cmdexec.Args{Target: "sidebar-filter"})
 	focus := a.keyboard
-	if focus.pending == "" {
+	if focus.Waiting().Key == "" {
 		t.Fatal("expected a pending keyboard transfer")
 	}
 	generation, trail := a.navigationFocus(), captureTrail(s)

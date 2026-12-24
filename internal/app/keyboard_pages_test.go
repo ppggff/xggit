@@ -1,18 +1,19 @@
 package app
 
-import "xggit/internal/stdreader"
-
 import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
+	"xggit/internal/cmdexec"
+	"xggit/internal/feature"
+	"xggit/internal/feature/keyboard"
+	"xggit/internal/stdreader"
+	"xggit/internal/workspacenav"
 
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/editor"
-
-	"xggit/internal/cmdexec"
-	"xggit/internal/workspacenav"
 )
 
 func TestFocusCommandPublishesRequestAndPersistsReveal(t *testing.T) {
@@ -22,7 +23,7 @@ func TestFocusCommandPublishesRequestAndPersistsReveal(t *testing.T) {
 	a.current().undo.cancel = func() { undoCanceled++ }
 	r := a.invokeCommand("ui.focus", "test", cmdexec.Args{Page: p.id, Target: "sidebar"})
 	facts := presentationFacts(r, "focus.requested")
-	if r.Status != "completed" || r.Target == nil || r.Target.Owner.PageID != p.id || len(facts) != 1 || presentationFact.In(facts[0].Before).Visible || !presentationFact.In(facts[0].After).Visible || presentationFact.In(facts[0].After).Serial != 1 || a.keyboard.pendingTarget != "sidebar" || undoCanceled != 0 {
+	if r.Status != "completed" || r.Target == nil || r.Target.Owner.PageID != p.id || len(facts) != 1 || feature.PresentationFact.In(facts[0].Before).Visible || !feature.PresentationFact.In(facts[0].After).Visible || feature.PresentationFact.In(facts[0].After).Serial != 1 || a.keyboard.Waiting().Target != "sidebar" || undoCanceled != 0 {
 		t.Fatal("focus did not publish its fixed request", r)
 	}
 	data, err := os.ReadFile(prefPath())
@@ -31,7 +32,7 @@ func TestFocusCommandPublishesRequestAndPersistsReveal(t *testing.T) {
 		t.Fatal("revealed app preference was not saved before publication", err)
 	}
 	settleKeyboard(tt)
-	if a.keyboard.pending != "" || a.keyboard.pendingIdentity != "" || a.UIState().Focus.Region != "sidebar" || a.keyboard.serial != 1 {
+	if a.keyboard.Waiting().Key != "" || a.keyboard.Waiting().Identity != "" || a.UIState().Focus.Region != "sidebar" || a.keyboard.Serial() != 1 {
 		t.Fatal("native consumer did not settle one request", a.UIState().Focus)
 	}
 	again, _ := a.UICommandResult(r.RequestID)
@@ -49,7 +50,7 @@ func TestFocusPreferenceSaveFailureDoesNotRequestOrPublish(t *testing.T) {
 	}
 	t.Setenv("XGGIT_STATE_DIR", path)
 	r := a.invokeCommand("ui.focus", "test", cmdexec.Args{Page: p.id, Target: "sidebar"})
-	if r.Status != "failed" || len(r.Receipts) != 0 || !a.prefs.SidebarHidden || a.keyboard.pending != "" || a.keyboard.serial != 0 {
+	if r.Status != "failed" || !strings.HasPrefix(r.Error.Message, "保存设置失败：") || len(r.Receipts) != 0 || !a.prefs.SidebarHidden || a.keyboard.Waiting().Key != "" || a.keyboard.Serial() != 0 {
 		t.Fatal("failed save published layout or native focus request", r)
 	}
 }
@@ -59,7 +60,7 @@ func TestFocusRequestCannotReachReplacementBody(t *testing.T) {
 		t.Run(scenario, func(t *testing.T) {
 			a, _, p, _ := keyboardFixture(t)
 			r := a.invokeCommand("ui.focus", "test", cmdexec.Args{Page: p.id, Target: "content"})
-			if r.Status != "completed" || a.keyboard.pendingIdentity == "" {
+			if r.Status != "completed" || a.keyboard.Waiting().Identity == "" {
 				t.Fatal(r)
 			}
 			switch scenario {
@@ -75,7 +76,7 @@ func TestFocusRequestCannotReachReplacementBody(t *testing.T) {
 			a.beginKeyboardInputs()
 			probe := ui.NewTester(func(c *ui.Context) { a.updateKeyboardFocus(c) }, 200, 100)
 			probe.Frame()
-			if a.keyboard.err != "" || a.keyboard.pending != "" || a.keyboard.pendingIdentity != "" {
+			if a.UIState().Focus.Error != "" || a.keyboard.Waiting().Key != "" || a.keyboard.Waiting().Identity != "" {
 				t.Fatal("old request reached a native target or retained identity", a.keyboard)
 			}
 		})
@@ -84,12 +85,14 @@ func TestFocusRequestCannotReachReplacementBody(t *testing.T) {
 
 func TestFocusPreparedExecutionCannotPublishAfterCloseOrCancel(t *testing.T) {
 	for _, scenario := range []string{"close", "cancel"} {
-		a, s, _, _ := keyboardFixture(t)
-		v, err := a.resolveReadLifecycle("ui.focus", cmdexec.Args{Target: "history"})
+		a, s, p, _ := keyboardFixture(t)
+		h := availabilityContext{App: a, owner: s, page: p}.keyboardHost()
+		v, err := keyboard.Feature().Commands[0].Prepare(h, []byte(`{"target":"history"}`))
 		if err != nil {
 			t.Fatal(err)
 		}
-		e, err := a.newReadLifecycleExecution(cmdexec.Result{RequestID: newCommandRequestID(), CommandID: "ui.focus"}, v)
+		prepared := prepareFeatureIntent(h, v.Intent, commandInvocation{})
+		e, err := prepared.start(cmdexec.Result{RequestID: newCommandRequestID(), CommandID: "ui.focus"})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -99,7 +102,7 @@ func TestFocusPreparedExecutionCannotPublishAfterCloseOrCancel(t *testing.T) {
 		} else {
 			e.Kernel.Cancel("canceled", "test")
 		}
-		if err := a.applyWorkspaceFocus(e, v); err == nil || len(e.Kernel.Snapshot().Receipts) != 0 || a.keyboard.serial != 0 || a.keyboard.pending != "" {
+		if err := prepared.apply(a, e); err == nil || len(e.Kernel.Snapshot().Receipts) != 0 || a.keyboard.Serial() != 0 || a.keyboard.Waiting().Key != "" {
 			t.Fatal("invalidated focus published", scenario, err)
 		}
 	}

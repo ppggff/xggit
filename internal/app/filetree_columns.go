@@ -2,13 +2,14 @@ package app
 
 import (
 	"fmt"
-	"github.com/egoist/mygo/ui"
 	"slices"
 	"strconv"
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/feature"
 	"xggit/internal/filetreeview"
+
+	"github.com/egoist/mygo/ui"
 )
 
 func filesColumnsDefinition() commandDefinition {
@@ -42,7 +43,7 @@ func (a *App) prepareFilesColumns(p *page, args cmdexec.Args) (ui.TableLayout, e
 	}
 	return prepareTableColumns(a.tabLayouts[p.kind].Files, args, filesColumnID)
 }
-func filesColumnsPresentation(layout ui.TableLayout) presentationSummary {
+func filesColumnsPresentation(layout ui.TableLayout) feature.PresentationSummary {
 	v := historyColumnsPresentation(layout)
 	v.Kind = "files-columns"
 	return v

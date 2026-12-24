@@ -141,7 +141,7 @@ func sidebarSource(r *Report, rel string, file *ast.File) {
 		}
 		query := rel == "internal/app/sidebar_commands.go" && slices.Contains([]string{"sideRows", "sidebarEffectiveCursor", "sidebarRowsSnapshot", "cachedSidebarRows", "sidebarContainerRows", "sidebarProjectionToken", "sidebarTokenForRows", "sidebarPageToken", "sidebarPageTokenForRows", "sidebarInteractionValue"}, name) ||
 			rel == "internal/app/page_sidebar_state.go" && name == "pageSidebarState" ||
-			rel == "internal/app/keyboard_focus.go" && slices.Contains([]string{"sidebarRowKey", "sidebarCursorIndex", "sidebarKeyMatches"}, name)
+			rel == "internal/app/sidebar_commands.go" && slices.Contains([]string{"sidebarRowKey", "sidebarCursorIndex", "sidebarKeyMatches"}, name)
 		if name == "sidebarRowsSnapshot" && fn.Type.Results != nil {
 			ast.Inspect(fn.Type.Results, func(n ast.Node) bool {
 				if star, ok := n.(*ast.StarExpr); ok {

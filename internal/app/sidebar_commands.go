@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"maps"
 	"slices"
+	"strings"
 
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
@@ -330,4 +331,67 @@ func sidebarEffectiveCursor(rows []sideRow, requested string) string {
 		return sidebarRowKey(rows[index])
 	}
 	return ""
+}
+
+func sidebarRowKey(r sideRow) string {
+	return r.Group + ":" + r.Kind + ":" + r.Target + ":" + r.Path
+}
+
+// Compare the same key without formatting a temporary string per row.
+// Match entire fields so names and paths containing colons remain valid.
+func sidebarKeyMatches(r sideRow, key string) bool {
+	if len(key) != len(r.Group)+len(r.Kind)+len(r.Target)+len(r.Path)+3 {
+		return false
+	}
+	for _, field := range [...]string{r.Group, r.Kind, r.Target} {
+		if !strings.HasPrefix(key, field) || key[len(field)] != ':' {
+			return false
+		}
+		key = key[len(field)+1:]
+	}
+	return key == r.Path
+}
+
+func sidebarCursorIndex(rows []sideRow, key string) int {
+	if key == "" || len(rows) == 0 {
+		return -1
+	}
+	for i, row := range rows {
+		if sidebarKeyMatches(row, key) {
+			return i
+		}
+	}
+	return 0
+}
+
+func (a *App) validateSidebarNavigation(args cmdexec.Args) error {
+	if a.workspaceModalOpen() {
+		return fmt.Errorf("请先关闭当前面板")
+	}
+	s := a.current()
+	if a.closing || s == nil || s.current() == nil || args.Page != "" && args.Page != s.current().id || s.commandEpoch == 0 || s.repo == nil || s.unavailable != nil || args.Repository != "" && !a.catalogSessionMatches(s, args.Repository) {
+		return fmt.Errorf("侧栏仓库已变化，请重新选择")
+	}
+	if args.ProjectionToken != "" && args.ProjectionToken != a.sidebarProjectionToken(s) {
+		return fmt.Errorf("侧栏视图已变化，请重新查询")
+	}
+	rows, _ := a.sidebarRowsSnapshot(s)
+	key := args.Target
+	if key == "" {
+		if i := sidebarCursorIndex(rows, s.current().sidebar.Cursor()); i >= 0 {
+			key = sidebarRowKey(rows[i])
+		}
+	}
+	if args.Target == "" && (args.Direction == "next" || args.Direction == "previous") {
+		return nil
+	}
+	for _, r := range rows {
+		if sidebarRowKey(r) == key {
+			if args.Direction == "activate" && !r.Header && !r.Folder && a.win == nil && a.uiPost == nil {
+				return fmt.Errorf("此命令需要应用窗口")
+			}
+			return nil
+		}
+	}
+	return fmt.Errorf("侧栏条目已不可见，请重新选择")
 }

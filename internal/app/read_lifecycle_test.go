@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"xggit/internal/cmdexec"
+	"xggit/internal/feature"
 	"xggit/internal/workspacenav"
 )
 
@@ -67,13 +68,13 @@ func TestReadLifecycleRepositoryInstallBindingAndCatalogReuse(t *testing.T) {
 			t.Fatal("discovery/catalog sync redirected a continuation", task)
 		}
 	}
-	fact := lifecycleFact.In(r.Receipts[0].Effects[0].After)
+	fact := feature.LifecycleFact.In(r.Receipts[0].Effects[0].After)
 	if fact.SourceID == "" || fact.Repository != p.repo.Identity() || fact.PageID != a.current().current().id {
 		t.Fatal("missing discovered identity", fact)
 	}
 	fact.Head = "external"
 	copy, _ := a.UICommandResult(r.RequestID)
-	if lifecycleFact.In(copy.Receipts[0].Effects[0].After).Head != p.repo.Head {
+	if feature.LifecycleFact.In(copy.Receipts[0].Effects[0].After).Head != p.repo.Head {
 		t.Fatal("mutable lifecycle receipt")
 	}
 	a.prefs.GitExecutable = git
@@ -206,7 +207,7 @@ func TestReadLifecycleRecentRebuildAndReuseFacts(t *testing.T) {
 			v := typedRecentFixture(t, a, kind)
 			r := readRun(t, a, wait, "navigation.recent.open", cmdexec.Args{Target: recentPageID(v)})
 			p := a.current().current()
-			if p == origin || r.Receipts[0].Effects[0].Kind != "page.rebuilt" || lifecycleFact.In(r.Receipts[0].Effects[0].After).PageID != p.id {
+			if p == origin || r.Receipts[0].Effects[0].Kind != "page.rebuilt" || feature.LifecycleFact.In(r.Receipts[0].Effects[0].After).PageID != p.id {
 				t.Fatal(r)
 			}
 			r = readRun(t, a, wait, "navigation.recent.open", cmdexec.Args{Target: recentPageID(v)})

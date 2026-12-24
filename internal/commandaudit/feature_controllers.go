@@ -127,6 +127,17 @@ var controllerRules = map[string]controllerRule{
 		steps: map[string][]string{"Palette": {"app/theme_pages.go:*App.refreshTheme"}},
 		host:  true,
 	},
+	// The window carries out a request for the focus once, and only for what it
+	// was made for.
+	keyboardFeature + ".State": {
+		free: []string{"Serial", "Waiting", "Summary"},
+		steps: map[string][]string{
+			"GivenUp": {"app/keyboard_pages.go:*App.cancelKeyboardTransfer"},
+			"Checked": {"app/keyboard_host.go:*App.updateKeyboardFocus"},
+			"Done":    {"app/keyboard_host.go:*App.updateKeyboardFocus"},
+		},
+		host: true,
+	},
 	// Cleaning and exporting take a cut of the store. The commands that asked
 	// for it keep it to themselves.
 	"xggit/internal/diagnostic.Store": {
@@ -177,6 +188,7 @@ var settingsWriters = []string{
 	"app/settings_apply.go:connectionSettings.write",
 	"app/browse_pages.go:browseSettings.SaveVisits",
 	"app/theme_pages.go:themeSettings.Save",
+	"app/keyboard_pages.go:keyboardHost.Show",
 }
 
 // checkSettingsWriter refuses a writer that installs before the file is written

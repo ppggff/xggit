@@ -213,7 +213,7 @@ func prepareClipboardCommand(a *App, _ UICommandRequest, args cmdexec.Args) (*pr
 }
 
 func lifecycleInvocation(v *readLifecycleIntent, args cmdexec.Args) commandInvocation {
-	x := commandInvocation{owner: v.owner, applicationControl: v.catalogSource != nil || v.catalogWrite != nil || v.catalogActivation != nil || v.versionFilesLoad != nil || v.fixedFile != nil || v.id == "ui.focus" || v.message != nil || featureDismissCommand(v.id, args)}
+	x := commandInvocation{owner: v.owner, applicationControl: v.catalogSource != nil || v.catalogWrite != nil || v.catalogActivation != nil || v.versionFilesLoad != nil || v.fixedFile != nil || v.message != nil || featureDismissCommand(v.id, args)}
 	if v.route == "identity.search" && v.args.Mode != "current" {
 		x.action = "new-revision-tab"
 	}

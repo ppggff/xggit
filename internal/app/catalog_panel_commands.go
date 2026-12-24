@@ -289,7 +289,7 @@ func (a *App) installCatalogInputRenames(renames []catalogInputRename) {
 				}
 			}
 		}
-		for _, key := range []*string{&a.resume.focus, &a.resume.restoreFocus, &a.keyboard.pending} {
+		for _, key := range []*string{&a.resume.focus, &a.resume.restoreFocus} {
 			*key = catalogstate.RemapInputKey(*key, r.from, r.to)
 		}
 	}
