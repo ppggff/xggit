@@ -211,7 +211,7 @@ var executionAnchors = map[string]bool{
 	"themeEditFact": true, "themeEditKey": true, "resolveThemeEdit": true, "applyThemeEdit": true,
 	"parseThemeColor": true, "cloneTheme": true, "validateCustomTheme": true,
 	"visibleThemeRoles": true, "themeColorsDiffer": true,
-	"themeEditDisabled": true, "commandDisabled": true, "draftFormState": true, "resolveDraft": true,
+	"themeEditDisabled": true, "commandDisabled": true, "commandDisabledWith": true, "draftFormState": true, "resolveDraft": true,
 	"themeDefaults":    true,
 	"themeFileCommand": true, "themeFileDisabled": true, "themeImportIdentity": true,
 	"resolveThemeImport": true, "newThemeImportExecution": true, "applyThemeImport": true, "themeImportGuard": true, "commitThemeImport": true, "readThemeFile": true, "resolveThemeExport": true,

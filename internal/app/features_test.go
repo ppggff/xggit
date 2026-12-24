@@ -4,7 +4,9 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
@@ -12,6 +14,7 @@ import (
 	"xggit/internal/cmdkernel"
 	"xggit/internal/feature"
 	"xggit/internal/feature/about"
+	"xggit/internal/workspacenav"
 	"xggit/internal/workspacesnapshot"
 )
 
@@ -58,54 +61,178 @@ func TestAboutLinkAnswersForEveryStateOfItsWindow(t *testing.T) {
 
 type sampleHost struct {
 	featureHost
-	page string
+	owner *session
+	page  *page
 }
 
 type sampleIntent struct{}
 
-func (sampleIntent) Target() cmdkernel.Target                   { return cmdkernel.Target{} }
-func (sampleIntent) Apply(sampleHost, *cmdexec.Execution) error { return nil }
+func (sampleIntent) Target() cmdkernel.Target { return cmdkernel.Target{} }
+func (sampleIntent) Apply(_ sampleHost, e *cmdexec.Execution) error {
+	return e.Kernel.CommitGuard(cmdkernel.Guard{}, cmdkernel.Guard{}, []cmdkernel.Effect{{Kind: "about.link.opened"}}, func() cmdkernel.StateToken { return cmdkernel.StateToken{} })
+}
 
+type sampleRequest struct {
+	Repository string `json:"repository,omitempty"`
+	Page       string `json:"page,omitempty"`
+	Path       string `json:"path,omitempty"`
+}
+
+// installSample registers a feature next to the real ones for one test.
+func installSample(t *testing.T, f feature.Feature[sampleHost]) {
+	t.Helper()
+	routes, profiles, registry := maps.Clone(formalCommandRoutes), commandAvailabilityProfiles, builtinCommandRegistry
+	t.Cleanup(func() {
+		formalCommandRoutes, commandAvailabilityProfiles, builtinCommandRegistry = routes, profiles, registry
+	})
+	bound := bindFeature(f, func(target availabilityContext) sampleHost {
+		return sampleHost{featureHost{target.App}, target.owner, target.page}
+	})
+	definitions := buildCommandDefinitions()
+	for _, c := range bound.commands {
+		formalCommandRoutes[featureHandler(c.ID)] = c.route
+		definitions = append(definitions, c.command())
+	}
+	commandAvailabilityProfiles = maps.Clone(profiles)
+	for _, rule := range bound.rules {
+		like := profiles["about-link"] // A rule of a real feature, with its place among the checks.
+		like.rules = slices.Clone(like.rules)
+		like.rules[2] = availabilityCheck(rule.unavailable)
+		commandAvailabilityProfiles[rule.id] = like
+	}
+	builtinCommandRegistry = mustRegisterCommands(definitions)
+}
+
+// A rule and the preparation see the page and arguments that a command names,
+// in a menu, in the command's form and in a run.
 func TestFeatureRulesAndPreparationSeeTheNamedPage(t *testing.T) {
 	a, first, _ := readingFixture(t)
+	s := a.current()
 	second := newPage(first.repo, "second", "history")
-	a.current().pages.Append(second)
-	a.current().pages.SelectAt(0)
-	type request struct {
-		Page string `json:"page,omitempty"`
+	s.pages.Append(second)
+	s.pages.SelectAt(0)
+	asked, prepared := "", ""
+	see := func(h sampleHost) string {
+		if h.page == nil {
+			return "none"
+		}
+		return h.page.id
 	}
-	var prepared, asked string
-	bound := bindFeature(feature.Feature[sampleHost]{
-		Name: "sample",
-		Rules: []feature.Rule[sampleHost]{{ID: "sample", Unavailable: func(h sampleHost, q feature.Question) string {
-			asked = h.page + " " + q.Command + " " + q.Arguments.Path
-			return ""
-		}}},
-		Commands: []feature.Command[sampleHost]{feature.NewCommand(feature.Definition{ID: "sample.run", Result: feature.ResultAuxiliary}, func(h sampleHost, _ request) (feature.Intent[sampleHost], error) {
-			prepared = h.page
-			if h.page == second.id {
+	command := func(id string, admission feature.Admission, needs feature.Needs) feature.Command[sampleHost] {
+		return feature.NewCommand(feature.Definition{ID: id, Title: id, Action: "sample", Needs: needs, Admission: admission, Availability: "sample", State: stateWorkspace, Result: feature.ResultExternal,
+			Parameters: []feature.Parameter{{Name: "repository", Title: "r", Type: "string"}, {Name: "page", Title: "p", Type: "string", Required: needs == feature.NeedsPage}, {Name: "path", Title: "f", Type: "string"}},
+		}, func(h sampleHost, args sampleRequest) (feature.Intent[sampleHost], error) {
+			prepared = see(h) + " " + args.Path
+			if args.Path == "refused" {
 				return nil, fmt.Errorf("wrapped: %w", &feature.Rejection{Code: "sample_code", Message: "no"})
 			}
 			return sampleIntent{}, nil
-		})},
-	}, func(target availabilityContext) sampleHost {
-		return sampleHost{featureHost{target.App}, target.page.id}
+		})
+	}
+	installSample(t, feature.Feature[sampleHost]{
+		Name: "sample",
+		Rules: []feature.Rule[sampleHost]{{ID: "sample", Unavailable: func(h sampleHost, q feature.Question) string {
+			if q.Arguments == nil {
+				return "" // The command list, which every run also observes.
+			}
+			args, err := feature.Decode[sampleRequest](q.Arguments)
+			if err != nil {
+				t.Error(err)
+			}
+			asked = see(h) + " " + q.Command + " " + args.Path
+			if args.Path == "blocked" {
+				return "blocked"
+			}
+			return ""
+		}}},
+		Commands: []feature.Command[sampleHost]{
+			command("sample.page", feature.AdmitResolved, feature.NeedsPage),
+			command("sample.front", feature.AdmitForeground, feature.NeedsNothing),
+			command("sample.repository", feature.AdmitExplicitOwner, feature.NeedsRepository),
+		},
 	})
-	bound.rules[0].unavailable(availabilityContext{App: a, owner: a.current(), page: second, args: cmdexec.Args{Path: "file"}}, commandDefinition{UICommandSpec: UICommandSpec{ID: "sample.run"}})
-	if asked != second.id+" sample.run file" {
-		t.Fatal("the rule was asked about", asked)
+	repository := s.repo.Identity()
+	form := func(id string, values map[string]string) string {
+		asked = ""
+		a.commands.panel.values = values
+		d, _ := findCommand(id)
+		return a.commandFormDisabled(d.UICommandSpec)
 	}
-	prepare := bound.commands[0].route.prepare
-	if _, err := prepare(a, UICommandRequest{}, cmdexec.Args{}); err != nil || prepared != first.id {
-		t.Fatal(prepared, err)
+	if got := form("sample.page", map[string]string{"page": second.id, "path": "file"}); got != "" || asked != second.id+" sample.page file" {
+		t.Error("the form asked about", asked, got)
 	}
-	_, err := prepare(a, UICommandRequest{Arguments: json.RawMessage(`{"page":"second"}`)}, cmdexec.Args{Page: second.id})
-	if prepared != second.id || rejectionCode(err) != "sample_code" {
-		t.Fatal(prepared, err)
+	if got := form("sample.page", map[string]string{"page": second.id, "path": "blocked"}); got != "blocked" {
+		t.Error("the form offers a blocked command", got)
 	}
-	prepared = ""
-	if _, err := prepare(a, UICommandRequest{}, cmdexec.Args{Page: "gone"}); err == nil || prepared != "" {
-		t.Fatal("a closed page reached the feature", err)
+	if got := form("sample.repository", map[string]string{"repository": repository, "path": "file"}); got != "" || asked != first.id+" sample.repository file" {
+		t.Error("the form asked about", asked, got)
+	}
+	if got := form("sample.repository", map[string]string{"repository": "gone"}); got == "" || asked != "" {
+		t.Error("the form asked about a closed repository", asked, got)
+	}
+	if form("sample.front", map[string]string{"path": "file"}); asked != first.id+" sample.front file" {
+		t.Error("the form asked about", asked)
+	}
+	run := func(id, arguments string) (cmdexec.Result, string) {
+		asked, prepared = "", ""
+		r := a.ExecuteUICommand(commandRequest(id, arguments))
+		code := ""
+		if r.Error != nil {
+			code = r.Error.Code
+		}
+		return r, code
+	}
+	for _, tc := range []struct{ id, arguments, code, asked, prepared string }{
+		{"sample.front", `{"path":"file"}`, "", first.id + " sample.front file", first.id + " file"},
+		{"sample.front", `{"path":"blocked"}`, "unavailable", first.id + " sample.front blocked", ""},
+		{"sample.front", `{"path":"refused"}`, "sample_code", first.id + " sample.front refused", first.id + " refused"},
+		{"sample.page", `{}`, "invalid_arguments", "", ""},
+		{"sample.page", `{"page":"gone"}`, "invalid_target", "", ""},
+		{"sample.page", fmt.Sprintf(`{"page":%q,"path":"file"}`, second.id), "", "", second.id + " file"},
+		{"sample.repository", `{"path":"file"}`, "", first.id + " sample.repository file", first.id + " file"},
+		{"sample.repository", `{"repository":"gone"}`, "invalid_target", "", ""},
+		{"sample.repository", fmt.Sprintf(`{"repository":%q}`, repository), "", "", first.id + " "},
+	} {
+		if r, code := run(tc.id, tc.arguments); code != tc.code || asked != tc.asked || prepared != tc.prepared || (code == "") != (r.Status == "completed") {
+			t.Errorf("%s %s: %s %q asked %q prepared %q %v", tc.id, tc.arguments, r.Status, code, asked, prepared, r.Error)
+		}
+	}
+	// A repository without pages can still be named, and nothing asks a rule
+	// for a page or repository that is not there.
+	s.pages = workspacenav.Tabs[*page]{}
+	if _, code := run("sample.repository", fmt.Sprintf(`{"repository":%q}`, repository)); code != "" || prepared != "none " {
+		t.Error("a repository without pages", code, prepared)
+	}
+	page, _ := findCommand("sample.page")
+	named := cmdexec.Args{DomainRaw: json.RawMessage(`{}`)}
+	if asked = ""; a.commandDisabledWith(page, named) == "" || asked != "" {
+		t.Error("asked without a page", asked)
+	}
+	repo, _ := findCommand("sample.repository")
+	if asked = ""; (&App{}).commandDisabledWith(repo, named) == "" || asked != "" {
+		t.Error("asked without a repository", asked)
+	}
+}
+
+func TestFeatureRuleNeedsACondition(t *testing.T) {
+	defer func() {
+		if recover() == nil {
+			t.Fatal("accepted a rule that would fail when it is asked")
+		}
+	}()
+	bindFeature(feature.Feature[sampleHost]{Rules: []feature.Rule[sampleHost]{{ID: "sample"}}}, func(availabilityContext) sampleHost { return sampleHost{} })
+}
+
+// Arguments that a run passes to the application's own rules change nothing:
+// the rules that read them belong to commands that always name their page.
+func TestRulesReadingArgumentsBelongToCommandsThatNameTheirPage(t *testing.T) {
+	for _, d := range commandDefinitions() {
+		switch d.contract.availability {
+		case availablePageCreation, availablePageClose, availableHistoryLoad:
+			if d.admission == feature.AdmitForeground || d.admission == feature.AdmitExplicitOwner && !commandNeedsPage(d, cmdexec.Args{}) {
+				t.Error("asked about the foreground with arguments:", d.ID)
+			}
+		}
 	}
 }
 

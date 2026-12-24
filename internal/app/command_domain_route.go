@@ -62,6 +62,10 @@ type featureCommand struct {
 	route commandRoute
 }
 
+func (c featureCommand) command() commandDefinition {
+	return commandDefinition{handler: featureHandler(c.ID), contract: contract(c.Availability, c.State, c.Result), admission: c.Admission, undo: undoNone, UICommandSpec: UICommandSpec{ID: c.ID, Title: c.Title, Parameters: c.Parameters}, repository: c.Needs != feature.NeedsNothing, page: c.Needs == feature.NeedsPage, action: c.Action}
+}
+
 func featureHandler(id string) commandHandler { return commandHandler("feature:" + id) }
 
 // bindFeature gives the feature's functions their host. The host is made for the
@@ -69,8 +73,11 @@ func featureHandler(id string) commandHandler { return commandHandler("feature:"
 func bindFeature[H feature.Host](f feature.Feature[H], host func(availabilityContext) H) registeredFeature {
 	out := registeredFeature{name: f.Name, states: f.States, parts: f.Parts}
 	for _, rule := range f.Rules {
+		if rule.Unavailable == nil {
+			panic("availability rule without a condition: " + string(rule.ID))
+		}
 		out.rules = append(out.rules, featureRule{rule.ID, func(a availabilityContext, d commandDefinition) string {
-			return rule.Unavailable(host(a), feature.Question{Command: d.ID, Arguments: a.args})
+			return rule.Unavailable(host(a), feature.Question{Command: d.ID, Arguments: a.args.DomainRaw})
 		}})
 	}
 	for _, c := range f.Commands {
@@ -117,6 +124,16 @@ func (a *App) commandTarget(args cmdexec.Args) (availabilityContext, error) {
 		}
 		return target, nil
 	}
-	owner, page, err := a.commandOwnerPage(args, func(p *page) bool { return p != nil })
+	if args.Page == "" {
+		owner, err := a.commandOwner(args.Repository)
+		if err == nil && owner == nil {
+			err = fmt.Errorf("目标仓库或页面已关闭，请重新选择")
+		}
+		if err != nil {
+			return availabilityContext{}, err
+		}
+		return availabilityContext{App: a, owner: owner, page: owner.current(), args: args}, nil
+	}
+	owner, page, err := a.commandOwnerPageByID(args, func(*page) bool { return true })
 	return availabilityContext{App: a, owner: owner, page: page, args: args}, err
 }

@@ -106,7 +106,7 @@ func blameHostSource(r *Report, rel string, file *ast.File) {
 			"blameFrameValid":    {"!a.closing", "a.current() == f.owner", "f.owner.current() == f.page", "f.guard.Matches(a.liveOpenPageGuard(f.owner, f.page))", "f.document == resultProjectionToken(f.page)", "f.token == a.blameFrameToken(f.owner, f.page)"},
 			"consumeBlameReport": {"report.Scene != f.scene", "report.DocumentID != f.document", "!a.blameFrameValid(f)", "action.Token != original", "f.requests[action.Key]", "a.ExecuteUICommand"},
 			"loadBlame":          {"lifecycleOf(e) == nil", "p.captureBlameComponentPose()", "a.repositoryTaskResources", "a.beginBlameRead"},
-			"beginBlameRead":     {`operation := "load-blame"`, `operation = "restore-page"`, "a.publishBlameResult(plan, result)", "plan.resources = resources", "p.blame.Begin(next, plan.generation)", "p.blame.Drop(plan.generation)"},
+			"beginBlameRead":     {`operation := "load-blame"`, `operation = "restore-page"`, "a.publishBlameResult(plan, result)", "plan.resources = resources", "if !plan.start(a, parent, next.Location, operation,", "p.blame.Begin(next, plan.generation)", "p.blame.Drop(plan.generation)"},
 			"readBlame":          {"if next.Unverified", "Common: plan.common", "plan.repo.Blame(ctx, next.Revision, next.Path)"},
 			"showBlame":          {"p.captureBlameComponentPose()"},
 			"blameComponentPose": {"p.blameSource.owner != p", "p.blameSource.native.Read()", "report.Scene != p.blameSource.scene", "report.DocumentID != resultProjectionToken(p)", "report.ReadingVersion != p.blame.Version()", "validHistoryCoordinate", "delivery := p.blame.Delivery().Version; delivery != 0 && report.DeliveryConsumed != delivery"},

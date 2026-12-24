@@ -216,13 +216,18 @@ func buildCommandDefinitions() []commandDefinition {
 	return out
 }
 func (a *App) commandDisabled(d commandDefinition) string {
+	return a.commandDisabledWith(d, cmdexec.Args{})
+}
+
+// commandDisabledWith asks about the foreground, with the arguments entered.
+func (a *App) commandDisabledWith(d commandDefinition, args cmdexec.Args) string {
 	if a.restartPending() && !d.handler.query() {
 		return a.tr("重启请求正在处理")
 	}
 	if strings.HasPrefix(d.ID, "user.") {
 		return a.sequenceDisabled(d.ID)
 	}
-	return a.registeredCommandAvailability(d)
+	return a.registeredCommandAvailability(d, args)
 }
 
 // d owns an isolated copy of its parameters, obtained by index or ID.

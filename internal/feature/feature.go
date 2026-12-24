@@ -32,6 +32,7 @@ type Feature[H Host] struct {
 type Definition struct {
 	ID, Title, Action  string
 	Parameters         []Parameter
+	Needs              Needs
 	Admission          Admission
 	Availability       AvailabilityID
 	State              StateID
@@ -39,18 +40,31 @@ type Definition struct {
 	ApplicationControl bool
 }
 
+// Needs is what has to be open for a command. One that needs a page takes it as
+// its page argument, so its arguments declare page and repository.
+type Needs string
+
+const (
+	NeedsNothing    Needs = ""
+	NeedsRepository Needs = "repository"
+	NeedsPage       Needs = "page"
+)
+
 // Rule says when the commands whose Availability names it can run. The
-// application first checks that it is not closing and that the command's
-// repository and page are there; the host it passes answers for that page.
+// application first checks that it is not closing and that what the command
+// Needs is there; the host it passes answers for that page. A menu or the form
+// of a command always asks. A run asks when the Admission of the command judges
+// the foreground; otherwise its preparation decides about the target it names.
 type Rule[H Host] struct {
 	ID          AvailabilityID
 	Unavailable func(H, Question) string // the reason, or ""
 }
 
-// Question asks about one command, with the arguments entered so far.
+// Question asks about one command. Arguments is the JSON object entered so far,
+// or nil when nobody has entered any; Decode reads it.
 type Question struct {
 	Command   string
-	Arguments cmdexec.Args
+	Arguments json.RawMessage
 }
 
 // Intent is one admitted command: the target its receipts name, and its work.

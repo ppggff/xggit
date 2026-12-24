@@ -1,10 +1,12 @@
 package app
 
 import (
+	"fmt"
 	"testing"
 
 	"xggit/internal/blamestate"
 	"xggit/internal/cmdexec"
+	"xggit/internal/cmdkernel"
 	"xggit/internal/gitread"
 	"xggit/internal/readwait"
 )
@@ -82,6 +84,10 @@ func TestRefusedPageReadLeavesTheSlotToItsOwner(t *testing.T) {
 			if read.discard() || read.slot.Result != "running" {
 				t.Fatal("refused read discarded the running one", read.slot.Result)
 			}
+			read.slot = &cmdexec.Slot{Result: "unused"}
+			if read.discard() || read.slot.Result != "unused" {
+				t.Fatal("a read that never started discarded a slot nothing has used", read.slot.Result)
+			}
 		})
 	}
 }
@@ -121,6 +127,176 @@ func TestPageReadIsCurrentOnlyWhileNothingItStartedWithChanged(t *testing.T) {
 		}
 	}
 	a.taskBinding = nil
+}
+
+// Each read compares its own target, so a late result cannot fill a page that
+// has since moved on. Every comparison is needed by itself.
+func TestEveryPageReadComparesItsTarget(t *testing.T) {
+	a, _, _ := blameFixture(t)
+	s := a.current()
+	other := *s.repo
+	other.Path, other.Common = t.TempDir(), "other"
+	pageOf := func(kind string) *page {
+		p := newPage(s.repo, kind, kind)
+		p.sourceRev = s.repo.Head
+		s.pages.Append(p)
+		return p
+	}
+	prepared := func(read *pageRead, err error) {
+		t.Helper()
+		if err != nil {
+			t.Fatal(err)
+		}
+		read.resources = a.repositoryTaskResources(nil, read.slot, read.repo)
+		read.slot.Seq, read.generation = 3, 3
+	}
+	type change struct {
+		name string
+		make func()
+	}
+	check := func(kind string, read *pageRead, current func() bool, restore func(), changes ...change) {
+		t.Helper()
+		a.taskBinding = read.resources.binding
+		defer func() { a.taskBinding = nil }()
+		repo := read.repo
+		changes = append(changes, change{"repository", func() { read.repo = &other }})
+		for _, c := range changes {
+			if !current() {
+				t.Fatal(kind, "is late before", c.name, "changes")
+			}
+			c.make()
+			if current() {
+				t.Error(kind, "still current with another", c.name)
+			}
+			read.repo = repo
+			restore()
+		}
+	}
+
+	p := pageOf("tag")
+	p.nameTag("refs/tags/one")
+	tag, err := a.prepareTagRead(p, nil)
+	prepared(&tag.pageRead, err)
+	wantTag := *tag
+	check("tag", &tag.pageRead, func() bool { return a.tagReadCurrent(tag) }, func() { *tag = wantTag; p.kind = "tag" },
+		change{"object", func() { tag.object = "other" }}, change{"name", func() { tag.name = "other" }}, change{"kind of page", func() { p.kind = "commit" }})
+
+	p = pageOf("blame")
+	p.currentPath = "README.md"
+	blame := &blameRead{pageRead: a.newPageRead(s, p, &p.primaryJob, nil), next: blamestate.Target{Revision: p.sourceRev, Path: p.currentPath, Unverified: true}}
+	prepared(&blame.pageRead, nil)
+	wantBlame := *blame
+	check("blame", &blame.pageRead, func() bool { return a.blameReadCurrent(blame) }, func() { *blame = wantBlame; p.kind = "blame" },
+		change{"revision", func() { blame.next.Revision = "other" }}, change{"path", func() { blame.next.Path = "other" }}, change{"kind of page", func() { p.kind = "commit" }},
+		change{"owner", func() { blame.next.Unverified = false }})
+
+	p = pageOf("search")
+	search, err := a.prepareSearchRead(p, nil)
+	prepared(&search.pageRead, err)
+	wantSearch := *search
+	p.primary.begin(primaryTarget{}, 3)
+	check("search", &search.pageRead, func() bool { return a.searchReadCurrent(search) }, func() { *search = wantSearch; p.kind = "search"; p.primary.begin(primaryTarget{}, 3) },
+		change{"revision", func() { search.query.Revision = "other" }}, change{"kind of page", func() { p.kind = "commit" }}, change{"list to wait for", func() { p.primary.begin(primaryTarget{}, 2) }})
+
+	p = pageOf("search")
+	p.matches, p.matchRow = []gitread.Match{{Path: "README.md", Line: 1, Text: "text"}, {Path: "README.md", Line: 2}}, 0
+	p.searchReading.row = -1
+	hit, err := a.prepareSearchContext(p, nil)
+	prepared(&hit.pageRead, err)
+	p.searchReading.row = 0
+	wantHit := *hit
+	check("search context", &hit.pageRead, func() bool { return a.searchContextReadCurrent(hit) }, func() { *hit = wantHit; p.matchRow, p.searchReading.row = 0, 0 },
+		change{"revision", func() { hit.revision = "other" }}, change{"set of results", func() { hit.projection = "other" }},
+		change{"selected row", func() { p.matchRow = 1 }}, change{"requested row", func() { p.searchReading.row = 1 }},
+		change{"path", func() { hit.hit.Path = "other" }}, change{"line", func() { hit.hit.Line = 9 }}, change{"text", func() { hit.hit.Text = "other" }})
+
+	p = pageOf("commit")
+	body, err := a.prepareFileBodyRead(p, "file", gitread.File{Path: "README.md"}, 1)
+	prepared(&body.pageRead, err)
+	wantBody := *body
+	moved := *s.repo
+	moved.Head = "moved"
+	body.comparison.New, body.scope = s.repo.Head, "all"
+	wantBody.comparison, wantBody.scope = body.comparison, body.scope
+	check("file", &body.pageRead, func() bool { return a.fileBodyReadCurrent(body) }, func() { *body = wantBody },
+		change{"document", func() { body.sourceKey = "other" }}, change{"HEAD under a working scope", func() { body.repo = &moved }},
+		change{"HEAD under a working comparison", func() { body.repo, body.scope, body.comparison.New = &moved, "", "WORKTREE" }})
+}
+
+// A result reaches the page only inside the change its command commits.
+func TestPageReadPublishesOnlyWithItsReceipt(t *testing.T) {
+	a, _, _ := blameFixture(t)
+	s := a.current()
+	for _, refused := range []bool{false, true} {
+		for _, status := range []string{"ready", "failed"} {
+			t.Run(fmt.Sprint(status, " refused ", refused), func(t *testing.T) {
+				p := newPage(s.repo, "tag", "tag")
+				s.pages.Append(p)
+				guard := a.historyOwnerGuard(s, p)
+				k, err := cmdkernel.New(t.Context(), cmdkernel.Start{ExecutionID: "run", CommandID: "page.refresh", Target: cmdkernel.Target{Owner: guard.Owner}, Guard: guard})
+				if err != nil {
+					t.Fatal(err)
+				}
+				e := cmdexec.New(cmdexec.Result{RequestID: "run", CommandID: "page.refresh"}, k, &readLifecycleIntent{})
+				task, err := k.BeginTask("load-tags", guard, true)
+				if err != nil {
+					t.Fatal(err)
+				}
+				read := a.newPageRead(s, p, &p.primaryJob, e)
+				read.task = &cmdexec.Task{Kernel: task}
+				task.Done = refused
+				installed := 0
+				old, next := &objectSummary{OID: "old"}, &objectSummary{OID: "next"}
+				ok := read.publish(a, pageReadResult{body: bodySummary{Kind: "tag", Status: status}, before: old, after: next, install: func() {
+					installed++
+					if len(k.Result.Receipts) != 0 || !k.Applying {
+						t.Error("installed outside the commit")
+					}
+				}})
+				if refused {
+					if ok || installed != 0 || len(k.Result.Receipts) != 0 || lifecycleOf(e).state.Phase != "" || k.Result.Error == nil || k.Result.Error.Code != "publication_failed" {
+						t.Fatal("a refused commit left a trace", ok, installed, k.Result, lifecycleOf(e).state)
+					}
+					return
+				}
+				if !ok || (installed == 1) != (status == "ready") || len(k.Result.Receipts) != 1 {
+					t.Fatal(ok, installed, k.Result)
+				}
+				effect := k.Result.Receipts[0].Effects[0]
+				before, after := lifecycleFact.In(effect.Before), lifecycleFact.In(effect.After)
+				if effect.Kind != "page.body."+status || before.Operation != "page.refresh" || after.Operation != "page.refresh" || after.Phase != "body-"+status || lifecycleOf(e).state != *after {
+					t.Error("receipt", effect.Kind, before, after, lifecycleOf(e).state)
+				}
+				if objectFact.In(effect.Before).OID != "old" || objectFact.In(effect.After).OID != "next" {
+					t.Error("receipt loses an object", effect)
+				}
+			})
+		}
+	}
+}
+
+// Rebuilding a saved page has no command to report to. A failed read leaves
+// the page alone, and only the read of the whole page renews the current visit.
+func TestRestoredPageReadInstallsWithoutAReceipt(t *testing.T) {
+	a, _, _ := blameFixture(t)
+	s := a.current()
+	p := s.current()
+	for _, tc := range []struct {
+		status          string
+		nested          bool
+		installed       bool
+		visitGeneration uint64
+	}{{"ready", false, true, 9}, {"ready", true, true, 8}, {"failed", false, false, 8}} {
+		p.primaryJob.Seq = 8
+		s.navigation = navigation{visits: []visit{currentVisit(p)}}
+		p.primaryJob.Seq = 9
+		read := a.newPageRead(s, p, &p.primaryJob, nil)
+		installed := false
+		ok := read.publish(a, pageReadResult{body: bodySummary{Status: tc.status}, nested: tc.nested, install: func() { installed = true }})
+		if ok != tc.installed || installed != tc.installed || s.navigation.visits[0].historyGeneration != tc.visitGeneration {
+			t.Error(tc, ok, installed, s.navigation.visits[0].historyGeneration)
+		}
+	}
 }
 
 // own runs start while another read owns the slot.

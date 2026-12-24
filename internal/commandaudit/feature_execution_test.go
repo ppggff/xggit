@@ -30,11 +30,22 @@ func TestFeaturesUseExecutionsOnlyThroughTheirMethods(t *testing.T) {
 		"holder{e}.Pending = 1",
 		"h := struct{ *cmdexec.Execution }{e}; h.Admission = 1",
 		"var other alias = e; _ = other",
+		"var f failer = e; f.Fail()",
+		"failer(e).Fail()",
+		"settle(e)",
+		"generic(e)",
+		"many(e)",
+		"list := []*cmdexec.Execution{e}; _ = list",
+		"var f failer; f = e; f.Fail()",
+		"_ = map[string]any{\"e\": e}",
+		"go settle(e)",
 	}
 	allowed := []string{
 		"e.Kernel.CheckContext()",
 		"_ = e.Kernel.CommitGuard(cmdkernel.Guard{})",
 		"helper(e)",
+		"other := e; other.Kernel.CheckContext()",
+		"if e != nil { helper((e)) }",
 		"g := cmdkernel.Guard{}; g.Owner = 1; _ = g",
 	}
 	source := &strings.Builder{}
@@ -42,7 +53,12 @@ func TestFeaturesUseExecutionsOnlyThroughTheirMethods(t *testing.T) {
 import ("xggit/internal/cmdexec"; "xggit/internal/cmdkernel")
 type alias = *cmdexec.Execution
 type holder struct{ *cmdkernel.Execution }
+type failer interface{ Fail() }
+func settle(f failer) {}
+func generic[T failer](f T) {}
+func many(f ...any) {}
 func helper(e *cmdexec.Execution) {}
+func leaks(e *cmdexec.Execution) any { return e }
 func kernelOf(e *cmdexec.Execution) *cmdkernel.Execution { return nil }
 `)
 	for i, body := range append(append([]string{}, refused...), allowed...) {
@@ -53,8 +69,9 @@ func kernelOf(e *cmdexec.Execution) *cmdkernel.Execution { return nil }
 		"go.mod":                            "module xggit\n\ngo 1.27\n",
 		"internal/app/app.go":               "package app\n",
 		"internal/cmdkernel/kernel.go":      "package cmdkernel\ntype Guard struct{ Owner int }\ntype Execution struct { Pending int; Result struct{ Receipts []int } }\nfunc (e *Execution) CheckContext() bool { return true }\nfunc (e *Execution) CommitGuard(Guard) error { return nil }\nfunc (e *Execution) Cancel() {}\n",
-		"internal/cmdexec/exec.go":          "package cmdexec\nimport \"xggit/internal/cmdkernel\"\ntype Execution struct { Result struct{ Status string }; Kernel *cmdkernel.Execution; Admission int; ApplicationControl bool }\nfunc New(k *cmdkernel.Execution) *Execution { return nil }\nfunc ValueOf[T any](e *Execution) *T { return nil }\nfunc (e *Execution) Attach(v any) {}\n",
+		"internal/cmdexec/exec.go":          "package cmdexec\nimport \"xggit/internal/cmdkernel\"\ntype Execution struct { Result struct{ Status string }; Kernel *cmdkernel.Execution; Admission int; ApplicationControl bool }\nfunc New(k *cmdkernel.Execution) *Execution { return nil }\nfunc ValueOf[T any](e *Execution) *T { return nil }\nfunc (e *Execution) Attach(v any) {}\nfunc (e *Execution) Fail() {}\n",
 		"internal/feature/sample/sample.go": source.String(),
+		"internal/feature/shared.go":        "package feature\nimport \"xggit/internal/cmdexec\"\nfunc Settle(e *cmdexec.Execution) { e.Result.Status = \"completed\" }\n",
 	} {
 		path := filepath.Join(root, file)
 		if err := os.MkdirAll(filepath.Dir(path), 0700); err != nil {
@@ -79,6 +96,11 @@ func kernelOf(e *cmdexec.Execution) *cmdkernel.Execution { return nil }
 	for i, body := range allowed {
 		if strings.Contains(issues, fmt.Sprintf(":case%d\n", len(refused)+i)) {
 			t.Error("refused", body)
+		}
+	}
+	for _, name := range []string{"leaks", "Settle", "kernelOf"} {
+		if !strings.Contains(issues, ":"+name+"\n") {
+			t.Error("accepted", name)
 		}
 	}
 	if strings.Contains(issues, ":helper\n") {

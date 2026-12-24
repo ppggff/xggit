@@ -1,10 +1,13 @@
 package commandaudit
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"xggit/internal/appsource"
 )
 
 func TestPageReadsShareOneStartCheckAndPublication(t *testing.T) {
@@ -20,17 +23,22 @@ func TestPageReadsShareOneStartCheckAndPublication(t *testing.T) {
 		{shared, "	return !a.closing &&", "	if a.commands.active == nil {\n		return true\n	}\n	return !a.closing &&", "guard missing current"},
 		{shared, "	if r.slot.Seq == previous {\n		return false\n	}\n", "", "guard missing start"},
 		{shared, "a.runTask(r.execution, parent, r.slot,", "a.runTask(nil, parent, r.slot,", "guard missing start"},
+		{shared, "	e, guard := r.execution", "	v.install()\n	e, guard := r.execution", "installs outside its publication in publish"},
+		{shared, "	e, guard := r.execution", "	install := v.install\n	install()\n	e, guard := r.execution", "installs outside its publication in publish"},
+		{shared, "r.generation == 0 || ", "", "guard missing discard"},
 		{shared, "Before: cmdkernel.Target{Owner: guard.Owner", "Before: cmdkernel.Target{Owner: r.guard.Owner", "guard missing publish"},
 		{tag, "", "", ""},
 		{tag, "return plan.current(a) &&", "return plan.generation != 0 &&", "guard missing tagReadCurrent: plan.current(a)"},
 		{tag, `p.kind == "tag" &&`, "", `guard missing tagReadCurrent: p.kind == "tag"`},
 		{tag, "		plan.discard()\n", "", "publication acts before its admission"},
-		{tag, "!plan.publish(a, v)", "plan.task.Kernel.Commit(plan.task.Kernel.Guard, nil, nil) != nil", "bypasses the shared start or publication"},
-		{tag, "	plan.record = ", "	plan.guard = a.liveOpenPageGuard(plan.owner, plan.page)\n	plan.record = ", "changes its identity in loadTag"},
+		{tag, "	plan.record = ", "	p.tag = nil\n	plan.record = ", "installs outside its publication in loadTag"},
+		{tag, "		if !plan.publish(a, v) {", "		p.tag = &result.info\n		if !plan.publish(a, v) {", "installs outside its publication in publishTagResult"},
 		{tag, "pageRead: a.newPageRead(s, p, &p.primaryJob, e)", "pageRead: pageRead{owner: s, page: p, execution: e}", "is assembled by hand"},
 		{tag, "func (a *App) publishTagResult", "func (a *App) publishTag", "lost publishTagResult"},
 		{blame, "", "", ""},
 		{blame, "|| p.blame.Reading(plan.generation)", "|| true", "publication acts before its admission"},
+		{blame, "	if !plan.publish(a, v) {", "	p.showBlame(plan.next, result.content)\n	if !plan.publish(a, v) {", "installs outside its publication in publishBlameResult"},
+		{blame, "	if !plan.start(a,", "	if plan.start(a,", "source or lifecycle guard missing beginBlameRead"},
 		{blame, "p, restoring := plan.page, plan.next.Unverified", "p, restoring := plan.page, false", "publication acts before its admission"},
 		{context, "", "", ""},
 		{context, "|| p.matchRow != plan.row ", "", "guard missing searchContextReadCurrent: p.matchRow == plan.row"},
@@ -86,5 +94,93 @@ func TestPageReadsShareOneStartCheckAndPublication(t *testing.T) {
 		if issues := strings.Join(found, "\n"); tc.want == "" && issues != "" || !strings.Contains(issues, tc.want) {
 			t.Errorf("%s: %q -> %q\nwant %q\n%s", tc.file, tc.old, tc.new, tc.want, issues)
 		}
+	}
+}
+
+// The rules hold whatever a variable is called.
+func TestPageReadsCannotGoAroundTheSharedStartAndIdentity(t *testing.T) {
+	const identity, bypass = "changes its identity", "bypasses the shared start or publication"
+	refused := []struct{ body, want string }{
+		{"t := plan.task; t.Kernel.Commit()", bypass},
+		{"e.Kernel.CommitGuard()", bypass},
+		{"commit := e.Kernel.Commit; commit()", bypass},
+		{"a.runTask(nil)", bypass},
+		{"a.taskRepo(plan.slot, nil)", bypass},
+		{"start := a.taskRepo; start(plan.slot, nil)", bypass},
+		{"r := &plan.pageRead; r.guard = guard{}", identity},
+		{"other := plan; other.generation = 1", identity},
+		{"plan.generation++", identity},
+		{"(plan).generation += 1", identity},
+		{"plan.guard.owner = 1", identity},
+		{"n := &plan.generation; *n = 1", identity},
+		{"plan.pageRead = pageRead{}", identity},
+		{"*plan = tagRead{}", identity},
+		{"for plan.generation = range 3 {}", identity},
+		{"plan.page, plan.name = nil, \"\"", identity},
+	}
+	allowed := []string{
+		"plan.start(nil)",
+		"plan.name = \"\"",
+		"plan.slot.err = \"\"",
+		"plan.page.count++",
+		"plan.resources = 1",
+		"copied := plan.guard; copied.owner = 1",
+		"_ = &plan.name",
+	}
+	source := &strings.Builder{}
+	source.WriteString("package app\ntype tagRead struct { pageRead; name string }\n")
+	bodies := append([]string{}, allowed...)
+	for _, tc := range refused {
+		bodies = append(bodies, tc.body)
+	}
+	for i, body := range bodies {
+		fmt.Fprintf(source, "func (a *App) case%d_(plan *tagRead, e *execution) { %s }\n", i, body)
+	}
+	root := t.TempDir()
+	for file, text := range map[string]string{
+		"go.mod":                       "module xggit\n\ngo 1.27\n",
+		"internal/cmdkernel/kernel.go": "package cmdkernel\ntype Execution struct{}\nfunc (e *Execution) Commit() {}\nfunc (e *Execution) CommitGuard() {}\n",
+		pageReadFile: `package app
+import "xggit/internal/cmdkernel"
+type App struct{}
+type execution struct{ Kernel *cmdkernel.Execution }
+type guard struct{ owner int }
+type slot struct{ err string }
+type page struct{ count int }
+type pageRead struct { page *page; slot *slot; guard guard; task *execution; generation int; resources int }
+func (r *pageRead) start(work func() (func(), error)) { r.generation = 1 }
+func (a *App) runTask(work func() (func(), error)) {}
+func (a *App) taskRepo(s *slot, work func() (func(), error)) {}
+`,
+		"internal/app/tag_read_result.go": source.String(),
+		"internal/app/elsewhere.go":       "package app\nfunc rewind(plan *tagRead) { plan.generation-- }\nfunc other(a *App, e *execution) { a.runTask(nil); e.Kernel.Commit() }\n",
+	} {
+		path := filepath.Join(root, file)
+		if err := os.MkdirAll(filepath.Dir(path), 0700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte(text), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	packages, err := appsource.LoadOwned(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var r Report
+	checkPageReads(&r, packages)
+	issues := strings.Join(r.Violations, "\n")
+	for i, body := range bodies {
+		found := strings.Contains(issues, fmt.Sprintf("in case%d_:", i))
+		if i < len(allowed) {
+			if found {
+				t.Error("refused", body)
+			}
+		} else if want := refused[i-len(allowed)].want; !strings.Contains(issues, fmt.Sprintf("%s in case%d_:", want, i)) {
+			t.Error("accepted", body)
+		}
+	}
+	if !strings.Contains(issues, identity+" in rewind:") || strings.Contains(issues, "in other:") {
+		t.Error("other files are judged wrongly", issues)
 	}
 }

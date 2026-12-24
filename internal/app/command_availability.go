@@ -343,13 +343,13 @@ func buildCommandAvailabilityProfiles() map[feature.AvailabilityID]availabilityP
 	return profiles
 }
 
-func (a *App) registeredCommandAvailability(d commandDefinition) string {
+func (a *App) registeredCommandAvailability(d commandDefinition, args cmdexec.Args) string {
 	owner := a.current()
 	var target *page
 	if owner != nil {
 		target = owner.current()
 	}
-	return (availabilityContext{App: a, owner: owner, page: target}).reason(d)
+	return (availabilityContext{App: a, owner: owner, page: target, args: args}).reason(d)
 }
 
 func (a availabilityContext) reason(d commandDefinition) string {

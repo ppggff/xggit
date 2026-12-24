@@ -19,12 +19,12 @@ func checkFeatureExecutions(r *Report, packages []*appsource.Package) {
 	for _, pkg := range packages {
 		for _, file := range pkg.Files {
 			rel := pkg.File(pkg.FileSet.PositionFor(file.Pos(), false).Filename)
-			if featureName(rel) == "" {
+			if featureName(rel) == "" && !featureSupport(rel) {
 				continue
 			}
 			ast.PreorderStack(file, nil, func(n ast.Node, stack []ast.Node) bool {
 				expr, ok := n.(ast.Expr)
-				if ok && !executionUse(pkg.Info, expr, stack) {
+				if ok && (!executionUse(pkg.Info, expr, stack) || pkg.Info.Types[expr].IsValue() && executionType(pkg.Info.TypeOf(expr)) && !keepsExecutionType(pkg.Info, expr, stack)) {
 					r.Violations = append(r.Violations, "feature changes an execution directly: "+rel+":"+rosterOwner(stack))
 				}
 				return true
@@ -85,9 +85,9 @@ func executionUse(info *types.Info, expr ast.Expr, stack []ast.Node) bool {
 			if !executionType(o.Type()) {
 				return true
 			}
-			for _, n := range stack {
-				if _, ok := n.(*ast.FuncType); ok {
-					return true
+			for i, n := range stack {
+				if f, ok := n.(*ast.FuncType); ok {
+					return i+1 < len(stack) && stack[i+1] == f.Params
 				}
 			}
 			return false
@@ -107,6 +107,47 @@ func executionUse(info *types.Info, expr ast.Expr, stack []ast.Node) bool {
 		return ok && v.Sel.Name == "Kernel" && info.Selections[sel] != nil && info.Selections[sel].Kind() == types.MethodVal
 	}
 	return true
+}
+
+// keepsExecutionType reports whether an execution is used where it is still
+// seen as one. Behind an interface or a type parameter this check loses it.
+func keepsExecutionType(info *types.Info, expr ast.Expr, stack []ast.Node) bool {
+	switch p := stack[len(stack)-1].(type) {
+	case *ast.ParenExpr, *ast.SelectorExpr, *ast.BinaryExpr, *ast.ExprStmt:
+		return true
+	case *ast.StarExpr:
+		return true // judged by executionUse
+	case *ast.CallExpr:
+		sig, ok := info.TypeOf(p.Fun).(*types.Signature)
+		if !ok || instantiated(info, p.Fun) {
+			return false
+		}
+		i := slices.Index(p.Args, expr)
+		return i >= 0 && i < sig.Params().Len() && executionType(sig.Params().At(i).Type())
+	case *ast.AssignStmt:
+		if i := slices.Index(p.Rhs, expr); i >= 0 && len(p.Lhs) == len(p.Rhs) {
+			id, blank := p.Lhs[i].(*ast.Ident)
+			return blank && id.Name == "_" || executionType(info.TypeOf(p.Lhs[i]))
+		}
+		return slices.Contains(p.Lhs, expr)
+	case *ast.ValueSpec:
+		return p.Type == nil || executionType(info.TypeOf(p.Type))
+	case *ast.Field:
+		return true
+	}
+	return false
+}
+
+func instantiated(info *types.Info, fun ast.Expr) bool {
+	switch f := ast.Unparen(fun).(type) {
+	case *ast.IndexExpr, *ast.IndexListExpr:
+		return true
+	case *ast.SelectorExpr:
+		return info.Instances[f.Sel].Type != nil
+	case *ast.Ident:
+		return info.Instances[f].Type != nil
+	}
+	return false
 }
 
 // handlesExecution reports a function of the command kernel or of cmdexec that

@@ -3,28 +3,31 @@ package commandaudit
 import (
 	"go/ast"
 	"go/token"
+	"go/types"
 	"slices"
 	"strings"
+
+	"xggit/internal/appsource"
 )
 
 const pageReadFile = "internal/app/page_read.go"
 
 // pageReads lists the reads that run through pageRead: for each, the functions
-// that prepare it, start it, compare its target, publish it and install it, and
-// what its target has to match.
+// that prepare it, start it, compare its target, publish it and install it, the
+// page field it fills when no function does, and what its target has to match.
 var pageReads = map[string]struct {
-	prepare, start, current, publish, install string
-	target                                    []string
+	prepare, start, current, publish, install, field string
+	target                                           []string
 }{
-	"internal/app/tag_read_result.go": {"prepareTagRead", "beginTagRead", "tagReadCurrent", "publishTagResult", "",
+	"internal/app/tag_read_result.go": {"prepareTagRead", "beginTagRead", "tagReadCurrent", "publishTagResult", "", "tag",
 		[]string{"sameReadRepository(p.repo, plan.repo)", `p.kind == "tag"`, "p.sourceRev == plan.object", "p.tagName == plan.name"}},
-	"internal/app/blame_result.go": {"beginBlameRead", "beginBlameRead", "blameReadCurrent", "publishBlameResult", "",
+	"internal/app/blame_result.go": {"beginBlameRead", "beginBlameRead", "blameReadCurrent", "publishBlameResult", "showBlame", "",
 		[]string{"(plan.execution != nil || plan.next.Unverified)", `p.kind == "blame"`, "sameReadRepository(p.repo, plan.repo)", "p.sourceRev == plan.next.Revision", "p.currentPath == plan.next.Path"}},
-	"internal/app/search_read_result.go": {"prepareSearchRead", "beginSearchRead", "searchReadCurrent", "publishSearchResult", "installSearchResult",
+	"internal/app/search_read_result.go": {"prepareSearchRead", "beginSearchRead", "searchReadCurrent", "publishSearchResult", "installSearchResult", "",
 		[]string{"p.primary.owns(plan.generation)", "sameReadRepository(p.repo, plan.repo)", `p.kind == "search"`, "p.sourceRev == plan.query.Revision"}},
-	"internal/app/search_context_result.go": {"prepareSearchContext", "beginSearchContextRead", "searchContextReadCurrent", "publishSearchContext", "installSearchContextResult",
+	"internal/app/search_context_result.go": {"prepareSearchContext", "beginSearchContextRead", "searchContextReadCurrent", "publishSearchContext", "installSearchContextResult", "",
 		[]string{"sameReadRepository(p.repo, plan.repo)", "p.sourceRev == plan.revision", "resultProjectionToken(p) == plan.projection", "p.matchRow == plan.row", "p.searchReading.row == plan.row", "hit.Path == plan.hit.Path", "hit.Line == plan.hit.Line", "hit.Text == plan.hit.Text"}},
-	"internal/app/filebody_result.go": {"prepareFileBodyRead", "beginFileBodyRead", "fileBodyReadCurrent", "publishFileBody", "installFileBodyResult",
+	"internal/app/filebody_result.go": {"prepareFileBodyRead", "beginFileBodyRead", "fileBodyReadCurrent", "publishFileBody", "installFileBodyResult", "",
 		[]string{"sameReadComparison(p.repo, plan.repo, plan.comparison, plan.scope)", "fileBodyPoseKey(p) == plan.sourceKey"}},
 }
 
@@ -53,7 +56,7 @@ func pageReadSource(r *Report, rel string, file *ast.File) {
 				issue("gains a method outside its file " + name)
 			}
 		}
-		ast.Inspect(decl, func(n ast.Node) bool {
+		ast.PreorderStack(decl, nil, func(n ast.Node, stack []ast.Node) bool {
 			switch x := n.(type) {
 			case *ast.CompositeLit:
 				if x.Type != nil && nodePublicationText(x.Type) == "pageRead" && !(rel == pageReadFile && name == "newPageRead") {
@@ -63,18 +66,18 @@ func pageReadSource(r *Report, rel string, file *ast.File) {
 				if x.Sel.Name == "newPageRead" && !(listed && name == read.prepare) {
 					issue("is prepared outside a listed read in " + name)
 				}
-				if listed && (x.Sel.Name == "Kernel" && strings.HasSuffix(selectorText(x.X), ".task") || x.Sel.Name == "runTask") {
-					issue("bypasses the shared start or publication in " + name)
+				if rel == pageReadFile && x.Sel.Name == "install" && !(name == "publish" && installsInPublication(x, stack)) {
+					issue("installs outside its publication in " + name)
 				}
 			case *ast.Ident:
-				if listed && read.install != "" && x.Name == read.install && name != read.install && name != read.publish {
+				if listed && read.install != "" && x.Name == read.install && name != read.install && !(name == read.publish && installFunction(stack)) {
 					issue("installs outside its publication in " + name)
 				}
 			case *ast.AssignStmt:
 				for _, lhs := range x.Lhs {
 					sel, ok := lhs.(*ast.SelectorExpr)
-					if listed && ok && (selectorText(sel.X) == "plan" || selectorText(sel.X) == "plan.pageRead") && (slices.Contains(pageReadIdentity, sel.Sel.Name) || sel.Sel.Name == "pageRead") {
-						issue("changes its identity in " + name)
+					if listed && ok && read.field != "" && sel.Sel.Name == read.field && !(name == read.publish && installFunction(stack)) {
+						issue("installs outside its publication in " + name)
 					}
 				}
 			}
@@ -87,7 +90,7 @@ func pageReadSource(r *Report, rel string, file *ast.File) {
 			for _, guard := range map[string][]string{
 				"newPageRead": {"owner: s, page: p, repo: p.repo, slot: slot, guard: a.historyOwnerGuard(s, p), execution: e"},
 				"start":       {"previous := r.slot.Seq", "a.runTask(r.execution, parent, r.slot, location, operation, r.resources, cmdkernel.DiscardCanceledRead, work)", "if r.slot.Seq == previous {", "r.generation, r.task = r.slot.Seq, r.slot.Command"},
-				"discard":     {"if r.slot.Seq != r.generation {"},
+				"discard":     {"if r.generation == 0 || r.slot.Seq != r.generation {"},
 				"publish":     {"if r.execution == nil {", "if !ready {", "e, guard := r.execution, r.task.Kernel.Guard", "Before: cmdkernel.Target{Owner: guard.Owner,", "After: cmdkernel.Target{Owner: guard.Owner,", "r.task.Kernel.Commit(guard,"},
 			}[name] {
 				if !strings.Contains(nodePublicationText(fn.Body), guard) {
@@ -127,6 +130,164 @@ func pageReadSource(r *Report, rel string, file *ast.File) {
 			}
 		}
 	}
+}
+
+// installFunction reports whether the innermost function on the stack is the
+// install function of a pageReadResult.
+func installFunction(stack []ast.Node) bool {
+	for i := len(stack) - 1; i > 0; i-- {
+		if _, ok := stack[i].(*ast.FuncLit); !ok {
+			continue
+		}
+		switch holder := stack[i-1].(type) {
+		case *ast.KeyValueExpr:
+			return nodePublicationText(holder.Key) == "install"
+		case *ast.AssignStmt:
+			return len(holder.Lhs) == 1 && nodePublicationText(holder.Lhs[0]) == "v.install"
+		}
+		return false
+	}
+	return false
+}
+
+// installsInPublication accepts a call of install without an execution, or in
+// the change that the execution commits.
+func installsInPublication(sel *ast.SelectorExpr, stack []ast.Node) bool {
+	if call, ok := stack[len(stack)-1].(*ast.CallExpr); !ok || call.Fun != sel {
+		return false
+	}
+	for i := len(stack) - 1; i > 0; i-- {
+		switch n := stack[i].(type) {
+		case *ast.FuncLit:
+			call, ok := stack[i-1].(*ast.CallExpr)
+			return ok && nodePublicationText(call.Fun) == "r.task.Kernel.Commit"
+		case *ast.IfStmt:
+			if nodePublicationText(n.Cond) == "r.execution == nil" {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// checkPageReads follows types where pageReadSource only sees names: whatever a
+// variable is called, no code outside page_read.go changes what a read was
+// started with, and a listed read starts tasks and commits only through it.
+func checkPageReads(r *Report, packages []*appsource.Package) {
+	for _, pkg := range packages {
+		if pkg.Path != appsource.Path {
+			continue
+		}
+		read, _ := pkg.Host.Scope().Lookup("pageRead").(*types.TypeName)
+		if read == nil {
+			continue
+		}
+		identity := map[types.Object]bool{}
+		for f := range read.Type().Underlying().(*types.Struct).Fields() {
+			identity[f] = slices.Contains(pageReadIdentity, f.Name())
+		}
+		for _, file := range pkg.Files {
+			rel := pkg.File(pkg.FileSet.PositionFor(file.Pos(), false).Filename)
+			if rel == pageReadFile {
+				continue
+			}
+			_, listed := pageReads[rel]
+			ast.PreorderStack(file, nil, func(n ast.Node, stack []ast.Node) bool {
+				issue := func(reason string) {
+					r.Violations = append(r.Violations, "page read "+reason+" in "+rosterOwner(stack)+": "+rel)
+				}
+				switch x := n.(type) {
+				case *ast.Ident:
+					switch o := pkg.Info.Uses[x].(type) {
+					case *types.Var:
+						if (identity[o] || o.Embedded() && o.Type() == read.Type()) && replaced(pkg.Info, x, stack) {
+							issue("changes its identity")
+						}
+					case *types.Func:
+						if listed && (startsWork(o, read.Type()) || o.Pkg() != nil && o.Pkg().Path() == kernelPackage && (o.Name() == "Commit" || o.Name() == "CommitGuard")) {
+							issue("bypasses the shared start or publication")
+						}
+					}
+				case *ast.AssignStmt:
+					for _, lhs := range x.Lhs {
+						if star, ok := ast.Unparen(lhs).(*ast.StarExpr); ok && holdsPageRead(pkg.Info.TypeOf(star), read.Type()) {
+							issue("changes its identity")
+						}
+					}
+				}
+				return true
+			})
+		}
+	}
+}
+
+// startsWork reports a function that is given background work to run, other
+// than the methods of pageRead.
+func startsWork(f *types.Func, read types.Type) bool {
+	sig := f.Signature()
+	if recv := sig.Recv(); recv != nil {
+		if p, ok := recv.Type().(*types.Pointer); ok && p.Elem() == read {
+			return false
+		}
+	}
+	for v := range sig.Params().Variables() {
+		work, ok := v.Type().Underlying().(*types.Signature)
+		if !ok || work.Results().Len() != 2 {
+			continue
+		}
+		if _, ok := work.Results().At(0).Type().Underlying().(*types.Signature); ok {
+			return true
+		}
+	}
+	return false
+}
+
+func holdsPageRead(t, read types.Type) bool {
+	if t == read {
+		return true
+	}
+	if s, ok := t.Underlying().(*types.Struct); ok {
+		for f := range s.Fields() {
+			if f.Embedded() && f.Type() == read {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// replaced reports whether the field itself changes or its address is taken.
+// What a pointer field points at belongs to somebody else.
+func replaced(info *types.Info, id *ast.Ident, stack []ast.Node) bool {
+	expr := ast.Expr(id)
+	for _, parent := range slices.Backward(stack) {
+		switch p := parent.(type) {
+		case *ast.SelectorExpr:
+			if p.Sel != expr {
+				if _, pointer := info.TypeOf(expr).Underlying().(*types.Pointer); pointer {
+					return false
+				}
+				if s := info.Selections[p]; s != nil && s.Kind() == types.MethodVal {
+					_, pointer := s.Obj().(*types.Func).Signature().Recv().Type().(*types.Pointer)
+					return pointer
+				}
+			}
+			expr = p
+		case *ast.ParenExpr:
+			expr = p
+		case *ast.UnaryExpr:
+			return p.Op == token.AND
+		case *ast.IncDecStmt:
+			return true
+		case *ast.AssignStmt:
+			return slices.Contains(p.Lhs, expr)
+		case *ast.RangeStmt:
+			return p.Key == expr || p.Value == expr
+		default:
+			return false
+		}
+	}
+	return false
 }
 
 // pageReadAdmitted reports whether the first statement gives up a result that

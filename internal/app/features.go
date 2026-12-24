@@ -31,7 +31,7 @@ func featureDefinition(id string) commandDefinition {
 	for _, f := range registeredFeatures() {
 		for _, c := range f.commands {
 			if c.ID == id {
-				return commandDefinition{handler: featureHandler(id), contract: contract(c.Availability, c.State, c.Result), admission: c.Admission, undo: undoNone, UICommandSpec: UICommandSpec{ID: id, Title: c.Title, Parameters: c.Parameters}, action: c.Action}
+				return c.command()
 			}
 		}
 	}

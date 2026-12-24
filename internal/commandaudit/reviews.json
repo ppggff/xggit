@@ -757,9 +757,9 @@
       "reason": "先核对当前渲染主题与所属应用的一致性，沿用原有预览优先级和控件角色。只读当前配色，缺失或无效值沿用基础主题，不保存颜色表或发布操作。"
     },
     "internal/app/ui_command_execution.go:*App.executeUICommand": {
-      "digest": "5e71d43b6e7051f45ffffcc5f368149eecdad43bc9c6b2e8bdbb499e3335c6c3",
+      "digest": "84a68443024c96160bb386a584836c0e892173b99c689f03985e9c2297c53e52",
       "kind": "execution",
-      "reason": "正式路由准备原执行。无窗口下文件或历史选择在命令根结束后投递已登记任务，返回最终状态令牌。 传递调度器内部来源位到同一个命令准备流程。来源位不从 JSON 解码，保留原准入、任务与事实发布。 变更命令结算后依据当前页面协调定位，涵盖取消筛选和切换页面。只读查询和拒绝的请求不调度。 2026-12-24：执行对象的方法和字段随内核改名，合同、取消、收尾的先后不变；拒绝时的错误写明字段名。 2026-12-24：所属组合命令按类型附加，关闭来源面板的标志改名为 dismissSource，判断同步读取的两个目标改用取值函数。准入、执行和收尾的先后不变。 2026-12-24：结果改由 executionResult 取得，内容不变。 只有准入方法和拒绝错误改名，错误码和文字的取法不变。 准备被拒绝时错误码由 rejectionCode 取得，包装过的拒绝也保留原码；文字不变。"
+      "reason": "正式路由准备原执行。无窗口下文件或历史选择在命令根结束后投递已登记任务，返回最终状态令牌。 传递调度器内部来源位到同一个命令准备流程。来源位不从 JSON 解码，保留原准入、任务与事实发布。 变更命令结算后依据当前页面协调定位，涵盖取消筛选和切换页面。只读查询和拒绝的请求不调度。 2026-12-24：执行对象的方法和字段随内核改名，合同、取消、收尾的先后不变；拒绝时的错误写明字段名。 2026-12-24：所属组合命令按类型附加，关闭来源面板的标志改名为 dismissSource，判断同步读取的两个目标改用取值函数。准入、执行和收尾的先后不变。 2026-12-24：结果改由 executionResult 取得，内容不变。 只有准入方法和拒绝错误改名，错误码和文字的取法不变。 准备被拒绝时错误码由 rejectionCode 取得，包装过的拒绝也保留原码；文字不变。 核对前台是否可用时带上已解析的参数，功能的规则可以据此判断；现有命令的规则结果不变，检查顺序、错误码和准备不变。"
     },
     "internal/app/ui_command_execution.go:*App.trackUICommandTask": {
       "digest": "0caf9c7173c5262e26aea6f6c9d1c12a0d32861ba35b3d5b1565681b2d34855a",
@@ -1212,9 +1212,9 @@
       "reason": "C1: detached render defaults, role values and English search words; pure planner receives no native UI capabilities."
     },
     "internal/app/ui_commands.go:*App.commandDisabled": {
-      "digest": "5cfa6ed4896bdd803819075e14d85962ad817ed9f6d9a5a7c1642c44c6c985ad",
+      "digest": "e0368b074ab3ffdc9963900350a538d7489d129c8de8071715858d51c6c57987",
       "kind": "execution",
-      "reason": "G2b2b：只公共重启/用户编译入口和声明可用策略，不留按ID分派总条件链或新命令默认可用。"
+      "reason": "G2b2b：只公共重启/用户编译入口和声明可用策略，不留按ID分派总条件链或新命令默认可用。 改为不带参数调用 commandDisabledWith，条件和文字不变。"
     },
     "internal/themeedit/model.go:Clone": {
       "digest": "9909fe490cd8242d765070ceb050743780a8ba0506c25c60aed61e059d9ba769",
@@ -10882,9 +10882,9 @@
       "reason": "首次无过滤本地分支保留不限量、分页、恢复、选中锚点、折叠及只读布局。小批只读摘要可对完整本地索引做等价编码，不改查询、执行绑定与顺序。按原执行返回数据，不发布应用状态。"
     },
     "internal/app/command_availability.go:*App.registeredCommandAvailability": {
-      "digest": "9c73a1dc5412b8440782320f5a2e7819608dd6c8c9aaf2a4c9352b466e1a6d9a",
+      "digest": "5347f2856f7f2093d4f872651ea9bdf7632bb716294661bfa218ccfa5997989e",
       "kind": "execution",
-      "reason": "从前台仓库和页面构造目录的观察上下文，再求已注册规则的原因。"
+      "reason": "从前台仓库和页面构造目录的观察上下文，再求已注册规则的原因。 改为把本次的参数一并交给规则，目标仍是前台仓库和页面。读参数的三条现有规则只属于必须指明页面的命令，不经过这里，有用例核对；只读，不改状态。"
     },
     "internal/app/command_availability.go:availabilityCheck": {
       "digest": "59ec020279b5a699c0bdfd5adc0fda8ed07bc23a14b779f6a566e1d1e6de143b",
@@ -11092,9 +11092,9 @@
       "reason": "G2b2b：内置和用户表单只返回脱离UICommandSpec/参数与合同值，移除缺handler的伪commandDefinition；可执行route留内核。"
     },
     "internal/app/ui_command_panel.go:*App.commandFormDisabled": {
-      "digest": "2a8ea57832df47381b17595bf284351bf74511a68aa037e41afa6a4bf5c791e0",
+      "digest": "8044ccf36819486affef957711bd0caf1ac7c0fa07be58dab17c736bf6b017b3",
       "kind": "execution",
-      "reason": "表单以原仓库、页面实例和已解析参数求可用原因。失效实例拒绝执行，不改变前台。"
+      "reason": "表单以原仓库、页面实例和已解析参数求可用原因。失效实例拒绝执行，不改变前台。 功能命令的表单按填写的页面或仓库询问规则，并带上已填参数；其他命令走原来的分支。只读，不改状态。"
     },
     "internal/app/ui_command_panel.go:commandValuesFor": {
       "digest": "1abc7c5e1b189527ee04087af618be34e6ba994dbd184af2bb9d6c2b3461b29c",
@@ -15483,18 +15483,13 @@
     },
     "internal/app/command_domain_route.go:bindFeature": {
       "kind": "execution",
-      "digest": "4521ab8503b089e247baaea37ccdff909125b51bad472d769531d7bdb81cfe39",
-      "reason": "把功能的命令接到现有的正式路线：关闭中先拒绝，准备出目标后由 cmdexec.New 建立执行，再由功能执行；没有目标不能开始，也不建立第二套分派。 规则和准备都用命令指向的仓库、页面取得接口；关闭中仍最先拒绝，目标无效时不进入功能。执行、登记和应用级标志不变。"
+      "digest": "32d7d4f883bd7900c994ccd8254dd8aff32df92ec3f7c16989c8d5b0fd4055b9",
+      "reason": "把功能的命令接到现有的正式路线：关闭中先拒绝，准备出目标后由 cmdexec.New 建立执行，再由功能执行；没有目标不能开始，也不建立第二套分派。 规则和准备都用命令指向的仓库、页面取得接口；关闭中仍最先拒绝，目标无效时不进入功能。执行、登记和应用级标志不变。 没有条件的规则在登记时就失败；询问时交出功能自己的参数原文，不再交出解不出功能字段的公共参数表。准备与执行不变。"
     },
     "internal/app/command_domain_route.go:featureHandler": {
       "kind": "execution",
       "digest": "34e68efee520902fa9e19a8d4e9a59685243ada55515e322211e0055d554bea2",
       "reason": "每条功能命令一个处理器标识，只拼接名字。"
-    },
-    "internal/app/features.go:featureDefinition": {
-      "kind": "execution",
-      "digest": "23c003fd2a021860a2e833b8e5a0400c6b072a7ef3e90c5b97598031aec49a1d",
-      "reason": "按命令 ID 从登记清单取功能的定义，放在命令列表原来的位置；找不到时启动即报错。"
     },
     "internal/feature/about/link.go:*link.Apply": {
       "kind": "execution",
@@ -15563,8 +15558,8 @@
     },
     "internal/app/command_domain_route.go:*App.commandTarget": {
       "kind": "execution",
-      "digest": "7ab40d0b36aa337daeabdb62800b7830fe945aa9e4c375d4cc052fbc52ed4beb",
-      "reason": "参数写明页面或仓库时用原有的归属查找，找不到就拒绝；没有写明时取前台仓库和页面。只读。"
+      "digest": "07d3a5702ecf2fec67893b4ea8e4e102234c67766da2852038f80f87661fdbf3",
+      "reason": "参数写明页面或仓库时用原有的归属查找，找不到就拒绝；没有写明时取前台仓库和页面。只读。 只指明仓库时按仓库取得，不再要求它有当前页面；找不到时拒绝，指明页面时仍按页面标识核对。只取目标，不改状态。"
     },
     "internal/app/command_domain_route.go:featureOwned": {
       "kind": "execution",
@@ -15788,8 +15783,8 @@
     },
     "internal/app/page_read.go:*pageRead.discard": {
       "kind": "execution",
-      "digest": "28060beb37ae8e6bee6c1635657f3e76f710c15de55b4a752f2e395d2a06b14b",
-      "reason": "只在槽仍属于这次读取时标记取消。"
+      "digest": "38e388ad851ed800c5bcea712100c0def9d7c2cb8e8f2c7d4cd9fb75a57d6990",
+      "reason": "只在槽仍属于这次读取时标记取消。 没有启动过的读取代次为 0，明确不拥有任何槽，不再可能在空槽上写入取消。"
     },
     "internal/app/page_read.go:*pageRead.publish": {
       "kind": "execution",
@@ -15805,6 +15800,16 @@
       "kind": "execution",
       "digest": "3a07b99b3013a3b3232e9a25d3acd01eed957ebb4244aad615227ad172f1ddbc",
       "reason": "把读取结果换成回执里的状态字，只读。"
+    },
+    "internal/app/command_domain_route.go:featureCommand.command": {
+      "kind": "execution",
+      "digest": "d05296987fef1a513b4349309bf1f38d8b712571c2ef671f74dc271a9ce0392b",
+      "reason": "由原 featureDefinition 移来，并把功能声明的「需要仓库或页面」带入命令定义，由公共入口核对；其余字段取值不变，about.link 不声明需要，定义与原来相同。"
+    },
+    "internal/app/ui_commands.go:*App.commandDisabledWith": {
+      "kind": "execution",
+      "digest": "4080361e7a193b4ecadf750106c2737ba6bb7b544fbaa998aa331264509c684d",
+      "reason": "由 commandDisabled 移来，重启检查、组合命令和声明策略的顺序不变，只多传本次参数；只读。"
     }
   },
   "commands": {

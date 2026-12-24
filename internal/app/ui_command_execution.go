@@ -95,7 +95,7 @@ func (a *App) executeUICommand(req UICommandRequest) cmdexec.Result {
 	// Explicit owners are checked by the pure resolvers, independently
 	// from a potentially unavailable foreground repository/page.
 	if d.admission.Foreground(args.Repository != "" || args.Page != "") {
-		if reason := a.commandDisabled(d); reason != "" {
+		if reason := a.commandDisabledWith(d, args); reason != "" {
 			return reject("unavailable", reason)
 		}
 	}

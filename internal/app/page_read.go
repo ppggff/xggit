@@ -58,7 +58,7 @@ func (r *pageRead) current(a *App) bool {
 
 // discard reports whether the slot still belonged to this read.
 func (r *pageRead) discard() bool {
-	if r.slot.Seq != r.generation {
+	if r.generation == 0 || r.slot.Seq != r.generation {
 		return false
 	}
 	r.slot.Result, r.slot.Completed = "canceled", false
