@@ -223,8 +223,9 @@ func (a *App) projectFileBodySurface(c *ui.Context, s *session, p *page) (fileBo
 	} else if p.preview == 2 && !v.Markdown && !v.HasImage {
 		v.EmptyText = text("此类型没有渲染预览，请查看源码")
 	}
+	paint := a.paint(c)
 	for name, image := range appIcons {
-		v.Icons = append(v.Icons, filebodyview.Icon{Name: name, Image: image, Color: a.paint(c).Icon(name)})
+		v.Icons = append(v.Icons, filebodyview.Icon{Name: name, Image: image, Color: paint.Icon(name)})
 	}
 	f.model = f.model.WithSurface(v)
 	return f, nil
@@ -291,8 +292,9 @@ func (a *App) projectArtifactSurface(c *ui.Context, f fileBodyFrame) fileBodyFra
 	if p.message != "" {
 		v.Message = tr(c, p.message)
 	}
+	paint := a.paint(c)
 	for name, image := range appIcons {
-		v.Icons = append(v.Icons, filebodyview.Icon{Name: name, Image: image, Color: a.paint(c).Icon(name)})
+		v.Icons = append(v.Icons, filebodyview.Icon{Name: name, Image: image, Color: paint.Icon(name)})
 	}
 	f.model = f.model.WithSurface(v)
 	return f

@@ -11,6 +11,7 @@ import (
 	"syscall"
 	"testing"
 
+	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/feature"
 	"xggit/internal/featuretest"
@@ -161,7 +162,13 @@ func TestImportEndsWhenTheEditorChanges(t *testing.T) {
 		t.Error("goes on reading for a closed editor")
 	}
 	h = editing(t, "ocean")
-	h.files.slot.Busy = true
+	v, err := h.commands().Prepare("theme.import", encoded(t, map[string]any{"path": path}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	other := h.commands().Start(t, "theme.import", v)
+	other.Result.CommandID = "repo.browse"
+	h.files.slot.Busy, h.files.slot.Command = true, &cmdexec.Task{Execution: other}
 	h.do(t, "cancel", `{}`)
 	if !h.files.slot.Busy {
 		t.Error("stopped the dialog of another command")

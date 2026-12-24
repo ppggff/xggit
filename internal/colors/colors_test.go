@@ -58,6 +58,13 @@ func TestSmallTextIsReadableOnSelections(t *testing.T) {
 			if ratio := viewui.Contrast(linkForeground(theme.Dark, selected), bg); ratio < 4.5 {
 				t.Errorf("%s selected %v link %.3f", builtin.ID, selected, ratio)
 			}
+			minor := theme.TextMuted
+			if selected {
+				minor = theme.AccentText
+			}
+			if ratio := viewui.Contrast(minor, bg); ratio < 4.5 {
+				t.Errorf("%s selected %v minor text %.3f", builtin.ID, selected, ratio)
+			}
 			for _, status := range []string{"A", "M", "D", "R100", "C100", "U", "?", "submodule", ""} {
 				if ratio := viewui.Contrast(statusColor(status, theme.Dark, selected), bg); ratio < 4.5 {
 					t.Errorf("%s selected %v status %q %.3f", builtin.ID, selected, status, ratio)
@@ -365,6 +372,11 @@ func TestContrastNamesWhatIsHardToRead(t *testing.T) {
 	warning, fg, bg := Contrast(themeedit.Definition{Base: "gitweb", Colors: map[string]string{"ui.AccentText": "#111111", "ui.Accent": "#111111"}}, same)
 	if warning != "强调文字 / 强调色 1.00∶1 · 建议至少 4.5∶1" || fg != ui.Hex("#111111") || bg != ui.Hex("#111111") {
 		t.Error(warning, fg, bg)
+	}
+	// Between what large and small text need.
+	warning, _, _ = Contrast(themeedit.Definition{Base: "gitweb", Colors: map[string]string{"ui.AccentText": "#ffffff", "ui.Accent": "#808080"}}, same)
+	if warning != "强调文字 / 强调色 3.95∶1 · 建议至少 4.5∶1" {
+		t.Error(warning)
 	}
 }
 

@@ -83,7 +83,7 @@ func Code(t *ui.Theme) *editor.Theme {
 func Defaults(base string) (map[string]string, []themeedit.Role) {
 	colors := map[string]string{}
 	var roles []themeedit.Role
-	add := func(id, label, group string, c ui.Color) {
+	add := func(id, group string, c ui.Color) {
 		colors[id] = Hex(c)
 		roles = append(roles, themeedit.Role{ID: id, Label: RoleLabel(id, func(word string) string { return word }), Group: group})
 	}
@@ -93,7 +93,7 @@ func Defaults(base string) (map[string]string, []themeedit.Role) {
 		for i := 0; i < v.NumField(); i++ {
 			if v.Field(i).Type() == reflect.TypeOf(ui.Color{}) {
 				name := typ.Field(i).Name
-				add(prefix+name, name, group, v.Field(i).Interface().(ui.Color))
+				add(prefix+name, group, v.Field(i).Interface().(ui.Color))
 			}
 		}
 	}
@@ -102,18 +102,18 @@ func Defaults(base string) (map[string]string, []themeedit.Role) {
 	ct := Code(t)
 	fields("editor.", "代码与 Diff", ct)
 	for _, tok := range syntaxRoles {
-		add("syntax."+tok.name, tok.name, "语法", ct.Tokens[tok.kind].Color)
+		add("syntax."+tok.name, "语法", ct.Tokens[tok.kind].Color)
 	}
 	for _, region := range []string{"toolbar", "sidebar", "detail"} {
-		add("region."+region, region, "区域", builtinRegion(t, region))
+		add("region."+region, "区域", builtinRegion(t, region))
 	}
 	for i, c := range builtinGraph(t.Dark) {
-		add(fmt.Sprint("graph.", i+1), fmt.Sprint(i+1), "分支图", c)
+		add(fmt.Sprint("graph.", i+1), "分支图", c)
 	}
 	for _, kind := range []string{"branch", "remote", "tag", "tracking", "worktree"} {
 		bg, fg := builtinBadge(kind, t.Dark)
-		add("ref."+kind+".background", kind+" background", "引用", bg)
-		add("ref."+kind+".text", kind+" text", "引用", fg)
+		add("ref."+kind+".background", "引用", bg)
+		add("ref."+kind+".text", "引用", fg)
 	}
 	extendedDefaults(t, add)
 	return colors, roles
@@ -172,22 +172,22 @@ func builtinWidget(base *ui.Theme, role string) ui.Color {
 	return base.Border
 }
 
-func extendedDefaults(t *ui.Theme, add func(string, string, string, ui.Color)) {
+func extendedDefaults(t *ui.Theme, add func(string, string, ui.Color)) {
 	for _, r := range fileStatuses {
-		add("status."+r.id, r.id, "文件状态", statusColor(r.status, t.Dark, false))
-		add("status."+r.id+".selected", r.id+" selected", "文件状态", statusColor(r.status, t.Dark, true))
+		add("status."+r.id, "文件状态", statusColor(r.status, t.Dark, false))
+		add("status."+r.id+".selected", "文件状态", statusColor(r.status, t.Dark, true))
 	}
 	bg, fg := builtinMatch(t.Dark)
-	add("search.match.background", "match background", "搜索命中", bg)
-	add("search.match.text", "match text", "搜索命中", fg)
-	add("search.navigation.text", "navigation text", "搜索命中", t.Text)
-	add("search.navigation.text.selected", "navigation selected text", "搜索命中", t.AccentText)
+	add("search.match.background", "搜索命中", bg)
+	add("search.match.text", "搜索命中", fg)
+	add("search.navigation.text", "搜索命中", t.Text)
+	add("search.navigation.text.selected", "搜索命中", t.AccentText)
 	for _, name := range iconNames {
-		add("icon."+name, name, "图标", builtinIcon(t, name))
+		add("icon."+name, "图标", builtinIcon(t, name))
 	}
-	add("icon.selected", "selected", "图标", t.AccentText)
+	add("icon.selected", "图标", t.AccentText)
 	for _, r := range widgetRoles {
-		add("widget."+r, r, "控件点缀", builtinWidget(t, r))
+		add("widget."+r, "控件点缀", builtinWidget(t, r))
 	}
 }
 

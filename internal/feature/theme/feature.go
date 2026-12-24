@@ -44,7 +44,7 @@ func Feature() feature.Feature[Host] {
 			SaveFailure: "保旧有效主题/设置与未提交草稿；已完成外部前缀如实报告",
 			Restore:     "直接安装主题/草稿，Context只拿值副本；不apply/preview/save/import/export",
 		}},
-		Rules: []feature.Rule[Host]{{ID: editable, Unavailable: unavailable}, {ID: typeable, Unavailable: unavailable}, {ID: transferring, Unavailable: unavailable}},
+		Rules: []feature.Rule[Host]{{ID: editable, Unavailable: unavailable}, {ID: typeable, Unavailable: unavailable}, {ID: transferring, Unavailable: unavailable, Windowless: true}},
 		Commands: []feature.Command[Host]{
 			feature.NewCommand(feature.Definition{
 				ID: "theme.filter", Title: "筛选主题颜色", Action: "theme",

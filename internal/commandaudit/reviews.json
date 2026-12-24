@@ -2344,7 +2344,7 @@
     "internal/app/app.go:*App.load": {
       "digest": "0da3153be046b07d4821a1366f48b1da85584ed16426d5d4f3e98ba4d0be0351",
       "kind": "execution",
-      "reason": "第四阶段：仅恢复应用偏好；缺失固定顺序时从旧Rank可见前缀构造完整脱离顺序，数量含0不变。此处不写盘、不重放命令；后续正常偏好保存持久化。 UI第二批逐项复核：system 为合法应用主题设置；加载直接安装，不重放选择。 读取到缺省或未知的增删标记位置时，在内存中恢复为固定栏。 读取应用偏好时规范化分支间距，旧文件沿用 24 点。 读取应用设置后规范化八个已知区域的字体覆盖，旧文件按原默认样式恢复，不执行命令。 头像来源和形状缺失或未知时在内存中恢复为姓名缩写与圆角方形，不写盘也不读取图片。 The avatar source and shape are still replaced by the defaults in memory when unknown, now by Settings.Known. Nothing is written or read for it. An own theme that cannot be used still gives way to the system theme; the theme package judges it with the same rules. Fonts are normalized by their package. Nothing is saved or run."
+      "reason": "第四阶段：仅恢复应用偏好；缺失固定顺序时从旧Rank可见前缀构造完整脱离顺序，数量含0不变。此处不写盘、不重放命令；后续正常偏好保存持久化。 UI第二批逐项复核：system 为合法应用主题设置；加载直接安装，不重放选择。 读取到缺省或未知的增删标记位置时，在内存中恢复为固定栏。 读取应用偏好时规范化分支间距，旧文件沿用 24 点。 读取应用设置后规范化八个已知区域的字体覆盖，旧文件按原默认样式恢复，不执行命令。 头像来源和形状缺失或未知时在内存中恢复为姓名缩写与圆角方形，不写盘也不读取图片。 The avatar source and shape are still replaced by the defaults in memory when unknown, now by Settings.Known. Nothing is written or read for it. An own theme that cannot be used still gives way to the default built-in theme; the theme package judges it with the same rules. Fonts are normalized by their package. Nothing is saved or run."
     },
     "internal/app/reading.go:readingSettings": {
       "kind": "execution",
@@ -7307,9 +7307,9 @@
       "reason": "H27：移除noticeOnly的repo/binding豁免；所有正文或notice必须属于原计划的实际目标和Binding。"
     },
     "internal/app/filebody_surface_projection.go:*App.projectArtifactSurface": {
-      "digest": "a0ba324c9343b57568181c7e9eab5f096df8ecf714e8b8cf408b686b20447a03",
+      "digest": "7a74ad615ef1f97d059674b0a310def1655a5cca31efd9e3d02b02ceb5e7c30d",
       "kind": "execution",
-      "reason": "H17: Projects artifact name, readiness, copy and export controls and freezes the original raw-byte export revision; native UI gets no page writer. 统一 Diff 和 Patch 的读取使用主窗口原文件任务进度。复制、导出、错误和正文归属继续使用各自原投影。 仅给目标一致的邮件补丁附加只读提交摘要，保留导出主体和剪贴板来源字节。 It only draws. The colors come from the palette in use instead of functions of the application; the roles asked for, and their fallbacks, are the same."
+      "reason": "H17: Projects artifact name, readiness, copy and export controls and freezes the original raw-byte export revision; native UI gets no page writer. 统一 Diff 和 Patch 的读取使用主窗口原文件任务进度。复制、导出、错误和正文归属继续使用各自原投影。 仅给目标一致的邮件补丁附加只读提交摘要，保留导出主体和剪贴板来源字节。 It only draws. The colors come from the palette in use instead of functions of the application; the roles asked for, and their fallbacks, are the same. The palette is taken once instead of for every icon. It only draws."
     },
     "internal/app/filebody_surface_projection.go:*App.projectFileBodyModule": {
       "digest": "3a3dbf02ee2d27ede25375c305b3d1f2c7c253dc20858d25a719a78e1f023a41",
@@ -7318,8 +7318,8 @@
     },
     "internal/app/filebody_surface_projection.go:*App.projectFileBodySurface": {
       "kind": "execution",
-      "digest": "f594f6c4a2f67f64251820613e5b229b5ed1b1790c6c2882ab17f0ecc2914ee1",
-      "reason": "预览比例按钮沿用 fileBodyFrame 的冻结目标，点击只请求 image.zoom reset。 空范围与过滤无结果只提供原页 comparison.configure、files.filter 请求，冲突版本继续 file.side。 适合窗口提交 image.zoom fit，大文件按实际两侧大小决定是否提供 file.load，不扩大读取权限。 全文和收起上下文从图标改为菜单项，仍提交带正文令牌的 diff.expand，勾选状态来自原全文判断。 2026-12-23：空列表提示改读选项中的过滤文字，清除按钮仍提交 files.filter。 页面类型改用同名同值的具名常量，取值和比较不变。 It only draws. The colors come from the palette in use instead of functions of the application; the roles asked for, and their fallbacks, are the same."
+      "digest": "0d82ac69b8638531eae4d538fbf516195ce8e3306faee1c64d996407e1382fb2",
+      "reason": "预览比例按钮沿用 fileBodyFrame 的冻结目标，点击只请求 image.zoom reset。 空范围与过滤无结果只提供原页 comparison.configure、files.filter 请求，冲突版本继续 file.side。 适合窗口提交 image.zoom fit，大文件按实际两侧大小决定是否提供 file.load，不扩大读取权限。 全文和收起上下文从图标改为菜单项，仍提交带正文令牌的 diff.expand，勾选状态来自原全文判断。 2026-12-23：空列表提示改读选项中的过滤文字，清除按钮仍提交 files.filter。 页面类型改用同名同值的具名常量，取值和比较不变。 It only draws. The colors come from the palette in use instead of functions of the application; the roles asked for, and their fallbacks, are the same. The palette is taken once instead of for every icon. It only draws."
     },
     "internal/app/filebody_surface_projection.go:*fileBodyFrame.control": {
       "digest": "407e0d6ed55e9812773530bec72c52066b4d3dc20a43cace3a3b37c17a546f60",
@@ -18748,8 +18748,8 @@
     },
     "internal/feature/theme/feature.go:Feature": {
       "kind": "execution",
-      "digest": "4051c1724e332aa4495912ecc7ca200708d7cc388982baee221379ab84355aa3",
-      "reason": "Declares the 17 commands with literal IDs, their three conditions and the state contract. Every command goes through the common execution."
+      "digest": "c885c294cdb8e5f94316151e88d803f685fba755211701f446802799d860fe9a",
+      "reason": "Declares the 17 commands with literal IDs, their three conditions and the state contract. Every command goes through the common execution. Importing and exporting are offered without a window, as they were before the move; the command says when it needs one."
     },
     "internal/feature/theme/feature.go:unavailable": {
       "kind": "execution",
