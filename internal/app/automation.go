@@ -262,7 +262,7 @@ func (a *App) readAutomation(req automation.Request) automation.Response {
 		if e == nil {
 			return automationError("unknown_request")
 		}
-		r := e.snapshot()
+		r := executionResult(e)
 		tasks := []any{}
 		for i, t := range r.Tasks {
 			if i >= 64 {

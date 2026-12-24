@@ -198,7 +198,7 @@ func (a *App) applyWorkspace(e *uiCommandExecution) error {
 				a.retirePage(s, target)
 			}
 			for _, saved := range undo {
-				e.stageUndo(s, saved)
+				stageUndo(e, s, saved)
 			}
 		case "repo.close":
 			a.retireRepository(s)

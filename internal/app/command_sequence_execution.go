@@ -129,7 +129,7 @@ func (a *App) startSequencePlan(req UICommandRequest, result UICommandResult, pl
 	a.coordinatePanelClose(frame.execution, "navigator")
 	a.commands.active = prior
 	a.driveSequence(r)
-	return frame.execution.snapshot()
+	return executionResult(frame.execution)
 }
 func (a *App) newSequenceFrame(r *commandSequenceRun, d *userCommandDefinition, inputs map[string]json.RawMessage, result UICommandResult, parentStep int) (*sequenceFrame, error) {
 	k, err := cmdkernel.New(context.Background(), cmdkernel.Start{ExecutionID: result.RequestID, CommandID: result.CommandID})
@@ -193,7 +193,7 @@ func (a *App) driveSequence(r *commandSequenceRun) {
 			if r.active.kernel.Running() {
 				return
 			}
-			result := r.active.snapshot()
+			result := executionResult(r.active)
 			r.active = nil
 			if result.CommittedToken != nil && r.plan.replay == nil {
 				for _, f := range r.stack {
@@ -415,7 +415,7 @@ func (a *App) stopSequence(r *commandSequenceRun, cause string, reason *cmdkerne
 		child.kernel.Cancel(cause, reason.Message)
 		if r.waitingIndex >= 0 {
 			item := &r.view.Steps[r.waitingIndex]
-			result := child.snapshot()
+			result := executionResult(child)
 			item.Status = result.Status
 			item.Error = cmdkernel.CloneError(result.Error)
 			item.Effect = sequenceStepHasEffects(r, result)

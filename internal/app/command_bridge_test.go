@@ -29,9 +29,9 @@ func TestCommandBridgeVersionTokensAndIdentityWithoutLogging(t *testing.T) {
 	one.CommittedToken.Revision = 10000
 	one.OriginContext.PageID = "mutated"
 	e := a.commands.executions[r.RequestID]
-	frozen := e.snapshot()
+	frozen := executionResult(e)
 	e.fail("late_error", "late failure")
-	if !reflect.DeepEqual(frozen, e.snapshot()) || *e.snapshot().CommittedToken != committed || len(a.actions.Snapshot()) != 0 {
+	if !reflect.DeepEqual(frozen, executionResult(e)) || *executionResult(e).CommittedToken != committed || len(a.actions.Snapshot()) != 0 {
 		t.Fatal("result alias or late error changed frozen execution")
 	}
 }
@@ -73,8 +73,8 @@ func TestRequiredSiblingCancellationClosesOriginalExecution(t *testing.T) {
 			e.kernel.FinishBody(nil)
 			before := p.draft.Text()
 			first.stop()
-			if e.snapshot().Status != "canceled" || e.kernel.Pending != 0 || !second.command.kernel.Done {
-				t.Fatal("required cancellation did not seal the original root", e.snapshot().Status)
+			if executionResult(e).Status != "canceled" || e.kernel.Pending != 0 || !second.command.kernel.Done {
+				t.Fatal("required cancellation did not seal the original root", executionResult(e).Status)
 			}
 			var err error
 			if outcome == "failure" {
@@ -83,13 +83,13 @@ func TestRequiredSiblingCancellationClosesOriginalExecution(t *testing.T) {
 				err = context.Canceled
 			}
 			a.completeTask(&second, 0, func() { t.Error("late sibling applied after required cancellation") }, err, cmdkernel.DiscardCanceledRead)
-			if e.snapshot().Status != "canceled" || p.draft.Text() != before {
+			if executionResult(e).Status != "canceled" || p.draft.Text() != before {
 				t.Fatal("late sibling changed terminal fact")
 			}
 
-			frozen := e.snapshot()
+			frozen := executionResult(e)
 			a.completeTask(&first, 0, func() { t.Fatal("canceled sibling late apply") }, nil, cmdkernel.DiscardCanceledRead)
-			if !reflect.DeepEqual(frozen, e.snapshot()) {
+			if !reflect.DeepEqual(frozen, executionResult(e)) {
 				t.Fatal("late sibling rewrote terminal result")
 			}
 		})
@@ -117,8 +117,8 @@ func TestCommandBridgeWorkerIgnoringCancelCannotPublish(t *testing.T) {
 	case <-time.After(5 * time.Second):
 		t.Fatal("worker did not acknowledge cancellation")
 	}
-	if e.snapshot().Status != "canceled" || p.historyJob.busy || p.historyJob.completed || p.historyJob.result != "canceled" {
-		t.Fatal(e.snapshot(), p.historyJob)
+	if executionResult(e).Status != "canceled" || p.historyJob.busy || p.historyJob.completed || p.historyJob.result != "canceled" {
+		t.Fatal(executionResult(e), p.historyJob)
 	}
 }
 
@@ -145,8 +145,8 @@ func TestCommandBridgeCancellationCleanupPreservesRacingFailure(t *testing.T) {
 	case <-time.After(5 * time.Second):
 		t.Fatal("transaction did not acknowledge cancel")
 	}
-	if a.updates.installing || a.updates.job.busy || e.snapshot().Status != "failed" || !strings.Contains(a.updates.job.err, "installation failed") {
-		t.Fatal("racing cancel swallowed failed transaction cleanup", e.snapshot(), a.updates.job)
+	if a.updates.installing || a.updates.job.busy || executionResult(e).Status != "failed" || !strings.Contains(a.updates.job.err, "installation failed") {
+		t.Fatal("racing cancel swallowed failed transaction cleanup", executionResult(e), a.updates.job)
 	}
 }
 
@@ -164,7 +164,7 @@ func TestCommandBridgeTaskIdentityAndGenerationStayWithProducer(t *testing.T) {
 	})
 	a.commands.active = nil
 	e.kernel.FinishBody(nil)
-	before := e.snapshot()
+	before := executionResult(e)
 	jobState := a.UIState()
 	var found bool
 	for _, j := range jobState.Jobs {
@@ -178,11 +178,11 @@ func TestCommandBridgeTaskIdentityAndGenerationStayWithProducer(t *testing.T) {
 	// An unrelated command becomes current before this producer's callback.
 	other := a.ExecuteUICommand(a.pageCommandRequest("layout.panel", `{"panel":"sidebar","visible":false}`))
 	(<-queue)()
-	if e.snapshot().Status != "accepted" || len(e.snapshot().Tasks) != 2 {
-		t.Fatal("continuation did not keep the barrier", e.snapshot())
+	if executionResult(e).Status != "accepted" || len(executionResult(e).Tasks) != 2 {
+		t.Fatal("continuation did not keep the barrier", executionResult(e))
 	}
 	(<-queue)()
-	v := e.snapshot()
+	v := executionResult(e)
 	if v.Status != "completed" || v.CommittedToken != nil || p.currentPath != "ready.go" || len(v.Tasks) != 2 {
 		t.Fatal(v, p.currentPath)
 	}
@@ -192,7 +192,7 @@ func TestCommandBridgeTaskIdentityAndGenerationStayWithProducer(t *testing.T) {
 		}
 	}
 	v.Tasks[0].Binding.ConfigurationID = "mutated"
-	if e.snapshot().Tasks[0].Binding.ConfigurationID == "mutated" {
+	if executionResult(e).Tasks[0].Binding.ConfigurationID == "mutated" {
 		t.Fatal("task binding metadata aliases cached result")
 	}
 }
@@ -211,13 +211,13 @@ func TestCommandBridgeTaskDisplayBudgetDoesNotEndExecution(t *testing.T) {
 	for i := range jobs[:139] {
 		a.completeTask(&jobs[i], 0, nil, nil, cmdkernel.DiscardCanceledRead)
 	}
-	v := e.snapshot()
+	v := executionResult(e)
 	if v.Status != "accepted" || len(v.Tasks) != 128 || v.OmittedTasks != 12 {
 		t.Fatal("omitted task no longer mandatory", v)
 	}
 	a.completeTask(&jobs[139], 0, nil, nil, cmdkernel.DiscardCanceledRead)
-	if e.snapshot().Status != "completed" {
-		t.Fatal(e.snapshot())
+	if executionResult(e).Status != "completed" {
+		t.Fatal(executionResult(e))
 	}
 }
 
@@ -233,12 +233,12 @@ func TestCommandBridgeCloseFreezesExecutionBeforeLateCallbacks(t *testing.T) {
 	e.kernel.FinishBody(nil)
 	a.closing = true
 	a.cancelUICommands()
-	frozen := e.snapshot()
+	frozen := executionResult(e)
 	p.historyJob.stop()
 	p.fileJob.stop()
 	a.completeTask(&p.historyJob, 0, func() { t.Fatal("closed app published") }, nil, cmdkernel.DiscardCanceledRead)
-	if frozen.Status != "canceled" || frozen.Error.Code != "app_closed" || frozen.Tasks[0].Status != "canceled" || !reflect.DeepEqual(frozen, e.snapshot()) {
-		t.Fatal("shutdown did not freeze execution", frozen, e.snapshot())
+	if frozen.Status != "canceled" || frozen.Error.Code != "app_closed" || frozen.Tasks[0].Status != "canceled" || !reflect.DeepEqual(frozen, executionResult(e)) {
+		t.Fatal("shutdown did not freeze execution", frozen, executionResult(e))
 	}
 }
 
@@ -275,7 +275,7 @@ func TestQueryObservationAndUnpreparedExecutionCannotOwnOrReplaceTasks(t *testin
 		e := testUICommandExecution(t, "query-fixture")
 		e.intent = nil
 		e.observation = observation
-		if observation && e.snapshot().Target != nil {
+		if observation && executionResult(e).Target != nil {
 			t.Fatal("query observation claimed an action target")
 		}
 		a.commands.active = e

@@ -342,11 +342,11 @@ func TestHistorySearchOpenFreezesMessageAtPreparationAndReleasesIt(t *testing.T)
 	if err := a.applyReadLifecycle(e); err != nil {
 		t.Fatal(err)
 	}
-	if a.messageCommit.OID != p.commits[0].OID || p.row != 1 || len(presentationFacts(e.snapshot(), "message.opened")) != 1 {
+	if a.messageCommit.OID != p.commits[0].OID || p.row != 1 || len(presentationFacts(executionResult(e), "message.opened")) != 1 {
 		t.Fatal("message execution reread mutable row")
 	}
 	e.kernel.FinishBody(nil)
-	if v.message != nil || v.owner != nil || v.origin != nil || e.snapshot().Status != "completed" {
+	if v.message != nil || v.owner != nil || v.origin != nil || executionResult(e).Status != "completed" {
 		t.Fatal("terminal retained message owner or callback")
 	}
 }

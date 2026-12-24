@@ -128,7 +128,7 @@ func TestRestoredPageReadHasIndependentFirstBindingAndDetachedSnapshot(t *testin
 			t.Fatal("reading completion failed to restore outer environment")
 		}
 	}
-	if q.commit.OID != p.commit.OID || q.currentPath != p.currentPath || q.draft.Text() != originalText || q.query.Text == saved.Query.Text || s.current() != p || len(a.commands.order) != count || len(ambient.snapshot().Tasks) != 1 {
+	if q.commit.OID != p.commit.OID || q.currentPath != p.currentPath || q.draft.Text() != originalText || q.query.Text == saved.Query.Text || s.current() != p || len(a.commands.order) != count || len(executionResult(ambient).Tasks) != 1 {
 		t.Fatal("snapshot restoration lost identity/draft or created an unrelated user root", q.commit.OID, q.currentPath, q.draft.Text())
 	}
 	s.stop()
@@ -246,7 +246,7 @@ func TestCommandRestoreMissingSnapshotDoesNotReplaceExistingRead(t *testing.T) {
 	canceled := false
 	p.historyJob = job{seq: 500, busy: true, cancel: func() { canceled = true }}
 	a.restoreCommandPage(e, nil, s, p)
-	if canceled || !p.historyJob.busy || p.historyJob.seq != 500 || e.kernel.Result.Error == nil || e.kernel.Result.Error.Code != "missing_restore_contract" || len(e.snapshot().Tasks) != 0 || len(e.snapshot().Receipts) != 0 || p.restoring() {
+	if canceled || !p.historyJob.busy || p.historyJob.seq != 500 || e.kernel.Result.Error == nil || e.kernel.Result.Error.Code != "missing_restore_contract" || len(executionResult(e).Tasks) != 0 || len(executionResult(e).Receipts) != 0 || p.restoring() {
 		t.Fatal("missing snapshot silently succeeded or replaced another read")
 	}
 	s.stop()

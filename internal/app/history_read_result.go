@@ -525,7 +525,7 @@ func (a *App) publishCommandHistoryResult(plan *historyReadPlan, result historyR
 		}
 		follow = a.installHistoryResult(plan, next)
 		if forward != nil {
-			e.stageUndo(plan.owner, *forward)
+			stageUndo(e, plan.owner, *forward)
 		}
 		if inverse != nil {
 			inverse()

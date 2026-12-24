@@ -218,15 +218,24 @@ func (a *App) executeUICommand(req UICommandRequest) UICommandResult {
 	// Only mutations reach this point. In particular, cancel has now cleared
 	// the busy flag and either the old or the replacement list is authoritative.
 	a.reconcileHistoryScan()
-	return execution.snapshot()
+	return executionResult(execution)
 }
-func (e *uiCommandExecution) snapshot() UICommandResult {
-	v := e.result
-	if frozen, ok := e.result.Data.(UISequenceRun); ok {
+
+// executionResult is the detached result of an execution. A sequence reports
+// its current progress until it settles.
+func executionResult(e *uiCommandExecution) UICommandResult {
+	v := e.snapshot()
+	if frozen, ok := v.Data.(UISequenceRun); ok {
 		v.Data = cloneSequenceRun(frozen)
 	} else if sequenceOf(e) != nil {
 		v.Data = cloneSequenceRun(sequenceOf(e).view)
 	}
+	return v
+}
+
+// snapshot copies the result. Data is shared, since only its command knows it.
+func (e *uiCommandExecution) snapshot() UICommandResult {
+	v := e.result
 	v.Tasks = append([]UICommandTaskState(nil), v.Tasks...)
 	if v.Error != nil {
 		copy := *v.Error
@@ -268,7 +277,7 @@ func (a *App) UICommandResult(requestID string) (UICommandResult, bool) {
 	if e == nil {
 		return UICommandResult{}, false
 	}
-	result := e.snapshot()
+	result := executionResult(e)
 	result.AfterToken = a.uiStateToken()
 	return result, true
 }

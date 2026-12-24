@@ -89,7 +89,7 @@ func TestTaskCancellationPolicyPreservesActualSettlementAndTrace(t *testing.T) {
 				e.kernel.Cancel("canceled", "explicit root cancellation")
 			}
 			late()
-			got := e.snapshot()
+			got := executionResult(e)
 			expected := "completed"
 			if mode == "rolled-back" || mode == "read" || mode == "stale" || mode == "closing" || mode == "kernel-canceled" {
 				expected = "canceled"
@@ -128,7 +128,7 @@ func TestTaskMissingCancellationContractRejectsBeforeReplacingExistingJob(t *tes
 	a.runTask(a.commands.active, a.commands.activeTask, &j, "", "invalid-contract", taskResources{}, 0, func(context.Context) (func(), error) { called = true; return nil, nil })
 	a.commands.active = nil
 	e.kernel.FinishBody(nil)
-	got := e.snapshot()
+	got := executionResult(e)
 	if called || j.seq != 7 || !j.busy || got.Status != "failed" || got.Error.Code != "missing_task_contract" {
 		t.Fatal("missing contract started or superseded work", got, j.seq, j.busy, called)
 	}

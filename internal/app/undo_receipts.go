@@ -78,7 +78,7 @@ func (a *App) prepareUndoProjection(e *uiCommandExecution) {
 
 // Called inside a prepared swap. Admission or a failed/canceled read cannot
 // enqueue inverse data; installation waits until that exact receipt commits.
-func (e *uiCommandExecution) stageUndo(s *session, c undoCommand) bool {
+func stageUndo(e *uiCommandExecution, s *session, c undoCommand) bool {
 	if e == nil || e.kernel == nil || !e.kernel.Applying || undoProjectionOf(e) == nil || s == nil {
 		if e != nil && e.kernel != nil {
 			e.fail("missing_undo_contract", "缺少原撤销发布合同")

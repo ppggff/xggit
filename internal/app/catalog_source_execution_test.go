@@ -159,7 +159,7 @@ func TestCatalogSourcePublicPersistenceFailuresKeepExactCompletedPrefix(t *testi
 				observe := e.kernel.AfterCommit
 				e.kernel.AfterCommit = func() {
 					observe()
-					if len(presentationFacts(e.snapshot(), "catalog.source.bound")) > 0 {
+					if len(presentationFacts(executionResult(e), "catalog.source.bound")) > 0 {
 						block()
 						e.kernel.AfterCommit = observe
 					}
@@ -266,7 +266,7 @@ func TestCatalogSourcePublicSavedChoiceFailureRestoresDescriptorsWithoutReplayAn
 	var previous []byte
 	e.kernel.AfterCommit = func() {
 		observe()
-		if len(presentationFacts(e.snapshot(), "catalog.source.bound")) > 0 {
+		if len(presentationFacts(executionResult(e), "catalog.source.bound")) > 0 {
 			var err error
 			previous, err = os.ReadFile(path)
 			if err != nil {

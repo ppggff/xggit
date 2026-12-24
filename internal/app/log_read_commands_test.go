@@ -65,7 +65,7 @@ func TestDiagnosticReadCorePublishesActualOwnedStoreSnapshotAndReleases(t *testi
 	a := diagnosticCommandFixture(t)
 	a.diagnostic.open = false
 	e, v, q := startDiagnosticReadCore(t, a, "diagnostics.open")
-	r := waitReadLifecycle(t, a, q, e.snapshot())
+	r := waitReadLifecycle(t, a, q, executionResult(e))
 	if r.Status != "completed" || len(a.diagnostic.entries) == 0 || a.diagnostic.snapshotRun != store.Run() || !a.diagnostic.snapshotComplete || len(presentationFacts(r, "log.console.opened")) != 1 || len(presentationFacts(r, "log.snapshot.loaded")) != 1 || !r.Data.(diagnosticReadResult).Complete || v.store != nil || auxiliaryOf(e).logRead != nil {
 		t.Fatal("read core did not own and publish actual Store snapshot", r.Status, r.Error, r.Data)
 	}
@@ -93,7 +93,7 @@ func TestDiagnosticReadCoreArchiveFailurePublishesPartialMemoryAndFails(t *testi
 	}
 	a := diagnosticCommandFixture(t)
 	e, _, q := startDiagnosticReadCore(t, a, "diagnostics.refresh")
-	r := waitReadLifecycle(t, a, q, e.snapshot())
+	r := waitReadLifecycle(t, a, q, executionResult(e))
 	data := r.Data.(diagnosticReadResult)
 	if r.Status != "failed" || r.Error.Code != "log_read_failed" || !data.Refreshed || data.Complete || data.Records == 0 || len(presentationFacts(r, "log.snapshot.partial")) != 1 || len(presentationFacts(r, "log.snapshot.loaded")) != 0 || a.diagnostic.failure == "" {
 		t.Fatal("partial archive read invented full success or discarded actual memory", r.Status, r.Error, data)
@@ -125,7 +125,7 @@ func TestDiagnosticReadCoreLateResultCannotInstallNewConsoleOrStore(t *testing.T
 				defer store.Configure(prior)
 			}
 			late()
-			r := e.snapshot()
+			r := executionResult(e)
 			if r.Status == "completed" || r.Status == "accepted" || len(presentationFacts(r, "log.snapshot.loaded")) != 0 || diagnosticSliceIdentity(a.diagnostic.entries) != before {
 				t.Fatal("late read installed into a replaced owner", r.Status, r.Error)
 			}

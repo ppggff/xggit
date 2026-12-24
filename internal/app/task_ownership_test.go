@@ -34,11 +34,11 @@ func TestCommandTaskOwnershipUsesExplicitRootAndSealedParent(t *testing.T) {
 			}
 		}, nil
 	})
-	if second.command == nil || second.command.execution != original || len(unrelated.snapshot().Tasks) != 0 || original.kernel.Pending != 2 {
+	if second.command == nil || second.command.execution != original || len(executionResult(unrelated).Tasks) != 0 || original.kernel.Pending != 2 {
 		t.Fatal("registration borrowed unrelated root")
 	}
 	a.completeTask(&first, first.seq, nil, nil, cmdkernel.DiscardCanceledRead)
-	if original.snapshot().Status != "accepted" {
+	if executionResult(original).Status != "accepted" {
 		t.Fatal("sealed root ended before continuation")
 	}
 	select {
@@ -47,7 +47,7 @@ func TestCommandTaskOwnershipUsesExplicitRootAndSealedParent(t *testing.T) {
 	case <-time.After(5 * time.Second):
 		t.Fatal("completion missing")
 	}
-	if !applied || original.snapshot().Status != "completed" || len(original.snapshot().Tasks) != 2 || a.commands.active != unrelated || len(unrelated.snapshot().Tasks) != 0 {
+	if !applied || executionResult(original).Status != "completed" || len(executionResult(original).Tasks) != 2 || a.commands.active != unrelated || len(executionResult(unrelated).Tasks) != 0 {
 		t.Fatal("original completion or ambient restoration lost")
 	}
 }
@@ -82,7 +82,7 @@ func TestCommandTaskOwnershipRejectsForeignParentBeforeReplacingJob(t *testing.T
 			canceled, called := false, false
 			j := job{busy: true, seq: 42, cancel: func() { canceled = true }}
 			a.runTask(target, parent, &j, "", "rejected", taskResources{}, cmdkernel.DiscardCanceledRead, func(context.Context) (func(), error) { called = true; return nil, nil })
-			if canceled || called || !j.busy || j.seq != 42 || j.command != nil || len(foreign.snapshot().Tasks) != 1 {
+			if canceled || called || !j.busy || j.seq != 42 || j.command != nil || len(executionResult(foreign).Tasks) != 1 {
 				t.Fatal("rejected owner replaced existing job")
 			}
 		})
@@ -113,7 +113,7 @@ func TestIndependentTaskDoesNotBorrowAmbientExecution(t *testing.T) {
 	case <-time.After(5 * time.Second):
 		t.Fatal("completion missing")
 	}
-	if !applied || j.command != nil || j.result != "ok" || len(ambient.snapshot().Tasks) != 0 {
+	if !applied || j.command != nil || j.result != "ok" || len(executionResult(ambient).Tasks) != 0 {
 		t.Fatal("independent scheduler borrowed ambient task/context")
 	}
 }
@@ -181,7 +181,7 @@ func TestIndependentCompletionKeepsOwnBindingAcrossContinuationAndRestoresAmbien
 			t.Fatal("completion failed to restore outer environment")
 		}
 	}
-	if !onResult || !applied || !continued || len(ambient.snapshot().Tasks) != 1 || second.command != nil || second.binding != originalBinding {
+	if !onResult || !applied || !continued || len(executionResult(ambient).Tasks) != 1 || second.command != nil || second.binding != originalBinding {
 		t.Fatal("independent continuation joined unrelated execution")
 	}
 }

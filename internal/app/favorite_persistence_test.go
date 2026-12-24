@@ -171,7 +171,7 @@ func TestFavoriteForwardPublishedPrefixSurvivesWorkspaceSaveFailure(t *testing.T
 		e.fail("execution_failed", err.Error())
 	}
 	e.kernel.FinishBody(nil)
-	result := e.snapshot()
+	result := executionResult(e)
 	if err == nil || result.Status != "failed" || len(result.Receipts) != 1 || len(s.undo.past) != 1 || len(a.prefs.Stars[s.repo.Identity()]) != 1 || !a.resume.store.HasPairedSnapshot() {
 		t.Fatal("save failure discarded or hid actual published prefix", err)
 	}

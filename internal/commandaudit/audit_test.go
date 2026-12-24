@@ -1708,12 +1708,12 @@ func TestFavoritePairedDataCannotEscapeToHostHelperOrRestore(t *testing.T) {
 func TestInversePayloadCannotBypassOriginalPublication(t *testing.T) {
 	for _, tc := range []struct{ file, body string }{
 		{"restore.go", `func restorePage(){s.pushUndo(payload)}`},
-		{"settings_host.go", `func render(c *u.Context){f:=e.stageUndo;_ = f}`},
+		{"settings_host.go", `func render(c *u.Context){f:=stageUndo;_ = f}`},
 		{"undo.go", `func appliedHistoryFilter(){}`},
 		{"undo_receipts.go", `func helper(){s.pushUndo(payload)}`},
-		{"repository_preferences_commands.go", `func (a *App) applyRepositoryPreference(){e.stageUndo(s,payload)}`},
-		{"repository_preferences_commands.go", `func (a *App) applyRepositoryPreference(){e.kernel.Commit(g,f,func(){go e.stageUndo(s,payload)})}`},
-		{"workspace_commands.go", `func (a *App) applyWorkspace(){e.kernel.Commit(g,f,func(){x:=e.stageUndo;_ = x})}`},
+		{"repository_preferences_commands.go", `func (a *App) applyRepositoryPreference(){stageUndo(e,s,payload)}`},
+		{"repository_preferences_commands.go", `func (a *App) applyRepositoryPreference(){e.kernel.Commit(g,f,func(){go stageUndo(e,s,payload)})}`},
+		{"workspace_commands.go", `func (a *App) applyWorkspace(){e.kernel.Commit(g,f,func(){x:=stageUndo;_ = x})}`},
 	} {
 		root := t.TempDir()
 		writeSource(t, root, tc.file, fixture+"\n"+tc.body)

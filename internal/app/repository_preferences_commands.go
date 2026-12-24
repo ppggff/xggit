@@ -462,7 +462,7 @@ func (a *App) applyRepositoryPreference(e *uiCommandExecution) error {
 	err = e.kernel.Commit(live, []cmdkernel.Effect{{Kind: p.kind, Before: p.before, After: p.after}}, func() cmdkernel.StateToken {
 		p.swap()
 		if p.undo != nil {
-			e.stageUndo(v.owner, *p.undo)
+			stageUndo(e, v.owner, *p.undo)
 		}
 		return a.uiStateToken()
 	})

@@ -221,8 +221,8 @@ func TestUpdateCancelMissingOriginalContractOrWrongCommandFails(t *testing.T) {
 	reportInstallProgress(a, 10, 10)
 	err = a.applyTaskCancel(proper)
 	proper.kernel.FinishBody(err)
-	if err == nil || a.updateCancellationPending() || len(proper.snapshot().Receipts) != 0 || !a.updates.job.busy {
-		t.Fatal("prepared cancel crossed actual critical boundary", proper.snapshot(), err)
+	if err == nil || a.updateCancellationPending() || len(executionResult(proper).Receipts) != 0 || !a.updates.job.busy {
+		t.Fatal("prepared cancel crossed actual critical boundary", executionResult(proper), err)
 	}
 	reportInstallProgress(a, 1, 10)
 	if got := a.ExecuteUICommand(a.pageCommandRequest("updates.cancel", `{}`)); got.Status != "completed" {

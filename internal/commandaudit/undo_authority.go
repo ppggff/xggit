@@ -171,9 +171,10 @@ func undoStagingSource(r *Report, rel string, file *ast.File) {
 	}
 	for _, decl := range file.Decls {
 		name := ""
-		allowed := map[*ast.SelectorExpr]bool{}
+		allowed := map[*ast.Ident]bool{}
 		if f, ok := decl.(*ast.FuncDecl); ok {
 			name = f.Name.Name
+			allowed[f.Name] = rel == "internal/app/undo_receipts.go"
 			switch rel + ":" + name {
 			case "internal/app/history_read_result.go:publishCommandHistoryResult", "internal/app/repository_preferences_commands.go:applyRepositoryPreference", "internal/app/workspace_commands.go:applyWorkspace":
 				ast.Inspect(f.Body, func(n ast.Node) bool {
@@ -191,10 +192,8 @@ func undoStagingSource(r *Report, rel string, file *ast.File) {
 						case *ast.FuncLit, *ast.GoStmt, *ast.DeferStmt:
 							return false
 						case *ast.CallExpr:
-							if stage, ok := c.Fun.(*ast.SelectorExpr); ok && stage.Sel.Name == "stageUndo" {
-								if receiver, ok := stage.X.(*ast.Ident); ok && receiver.Name == "e" {
-									allowed[stage] = true
-								}
+							if stage, ok := c.Fun.(*ast.Ident); ok && stage.Name == "stageUndo" && len(c.Args) > 0 && nodePublicationText(c.Args[0]) == "e" {
+								allowed[stage] = true
 							}
 						}
 						return true
@@ -207,10 +206,10 @@ func undoStagingSource(r *Report, rel string, file *ast.File) {
 			if id, ok := n.(*ast.Ident); ok && (id.Name == "appliedHistoryFilter" || id.Name == "appliedFilterUndo") {
 				r.Violations = append(r.Violations, "retired history inverse fallback: "+rel+":"+name)
 			}
+			if id, ok := n.(*ast.Ident); ok && id.Name == "stageUndo" && !allowed[id] {
+				r.Violations = append(r.Violations, "inverse staging escaped original publication swap: "+rel+":"+name)
+			}
 			if sel, ok := n.(*ast.SelectorExpr); ok {
-				if sel.Sel.Name == "stageUndo" && !allowed[sel] {
-					r.Violations = append(r.Violations, "inverse staging escaped original publication swap: "+rel+":"+name)
-				}
 				if sel.Sel.Name == "pushUndo" && !(rel == "internal/app/undo_receipts.go" && name == "consumeUndoReceipt" || rel == "internal/app/repository_preferences_commands.go" && name == "persistForwardFavorite") {
 					r.Violations = append(r.Violations, "inverse stack insert bypasses receipt consumer: "+rel+":"+name)
 				}

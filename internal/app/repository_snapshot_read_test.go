@@ -52,7 +52,7 @@ func TestRepositorySnapshotReadDoesNotBorrowCommandAndDetachesSavedState(t *test
 	for a.openJob.busy || a.current() != nil && a.current().moduleJob.busy {
 		fileSelectionApply(t, queue)
 	}
-	if a.current() == nil || a.current().current().id != p.id || a.current().current().draft.Text() != want || len(a.commands.order) != count || a.commands.active != e || a.taskBinding != foreign || len(e.snapshot().Tasks) != 1 {
+	if a.current() == nil || a.current().current().id != p.id || a.current().current().draft.Text() != want || len(a.commands.order) != count || a.commands.active != e || a.taskBinding != foreign || len(executionResult(e).Tasks) != 1 {
 		t.Fatal("snapshot read lost saved values or borrowed root")
 	}
 	a.current().stop()

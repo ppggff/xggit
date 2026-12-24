@@ -115,12 +115,12 @@ func TestCommandResultsTrackDependentJobsAndRejectLateCompletion(t *testing.T) {
 			a.trackUICommandTask(a.commands.active, a.commands.activeTask, &first, "first", "r", 1, 0)
 			a.commands.active = nil
 			e.kernel.FinishBody(nil)
-			if e.snapshot().Status != "accepted" {
+			if executionResult(e).Status != "accepted" {
 				t.Fatal("running command reported completed")
 			}
 			a.completeTask(&first, 0, func() { a.trackUICommandTask(a.commands.active, a.commands.activeTask, &second, "second", "r", 2, 0) }, nil, cmdkernel.DiscardCanceledRead)
-			if e.snapshot().Status != "accepted" || len(e.result.Tasks) != 2 {
-				t.Fatal(e.snapshot())
+			if executionResult(e).Status != "accepted" || len(e.result.Tasks) != 2 {
+				t.Fatal(executionResult(e))
 			}
 			switch finish {
 			case "ok":
@@ -132,8 +132,8 @@ func TestCommandResultsTrackDependentJobsAndRejectLateCompletion(t *testing.T) {
 				a.completeTask(&second, 0, func() { t.Fatal("late apply") }, nil, cmdkernel.DiscardCanceledRead)
 			}
 			want := map[string]string{"ok": "completed", "error": "failed", "cancel": "canceled"}[finish]
-			if e.snapshot().Status != want {
-				t.Fatal(e.snapshot())
+			if executionResult(e).Status != want {
+				t.Fatal(executionResult(e))
 			}
 		})
 	}
@@ -223,8 +223,8 @@ func TestCommandKeepsLoadedListButReportsNestedContentError(t *testing.T) {
 		p.fileJob.err = "blob missing"
 		a.commandContentFailure(errors.New("blob missing"))
 	}, nil, cmdkernel.DiscardCanceledRead)
-	if len(p.files) != 1 || e.snapshot().Status != "failed" || e.result.Error.Code != "content_read_failed" || e.result.Tasks[0].Status != "content-error" {
-		t.Fatal(e.snapshot())
+	if len(p.files) != 1 || executionResult(e).Status != "failed" || e.result.Error.Code != "content_read_failed" || e.result.Tasks[0].Status != "content-error" {
+		t.Fatal(executionResult(e))
 	}
 }
 func TestRestoredCommandFormNeverReplaysMutation(t *testing.T) {

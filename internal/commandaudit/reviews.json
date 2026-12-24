@@ -757,9 +757,9 @@
       "reason": "先核对当前渲染主题与所属应用的一致性，沿用原有预览优先级和控件角色。只读当前配色，缺失或无效值沿用基础主题，不保存颜色表或发布操作。"
     },
     "internal/app/ui_command_execution.go:*App.executeUICommand": {
-      "digest": "66b4fcd442bd091f5e1d64f0c5d8a4eae1596c034aca9fb937c62a61ebe2886f",
+      "digest": "b7988961a311ca84d108085d1e0c6ae030723c5436fb690f90fa922dd7f44f8a",
       "kind": "execution",
-      "reason": "正式路由准备原执行。无窗口下文件或历史选择在命令根结束后投递已登记任务，返回最终状态令牌。 传递调度器内部来源位到同一个命令准备流程。来源位不从 JSON 解码，保留原准入、任务与事实发布。 变更命令结算后依据当前页面协调定位，涵盖取消筛选和切换页面。只读查询和拒绝的请求不调度。 2026-12-24：执行对象的方法和字段随内核改名，合同、取消、收尾的先后不变；拒绝时的错误写明字段名。 2026-12-24：所属组合命令按类型附加，关闭来源面板的标志改名为 dismissSource，判断同步读取的两个目标改用取值函数。准入、执行和收尾的先后不变。"
+      "reason": "正式路由准备原执行。无窗口下文件或历史选择在命令根结束后投递已登记任务，返回最终状态令牌。 传递调度器内部来源位到同一个命令准备流程。来源位不从 JSON 解码，保留原准入、任务与事实发布。 变更命令结算后依据当前页面协调定位，涵盖取消筛选和切换页面。只读查询和拒绝的请求不调度。 2026-12-24：执行对象的方法和字段随内核改名，合同、取消、收尾的先后不变；拒绝时的错误写明字段名。 2026-12-24：所属组合命令按类型附加，关闭来源面板的标志改名为 dismissSource，判断同步读取的两个目标改用取值函数。准入、执行和收尾的先后不变。 2026-12-24：结果改由 executionResult 取得，内容不变。"
     },
     "internal/app/ui_command_execution.go:*App.trackUICommandTask": {
       "digest": "c1f693adc76e789c956f681c044afce453acb4e253038179ab651a434b641c8d",
@@ -767,9 +767,9 @@
       "reason": "H3b2a：任务登记不读active/activeTask；显式父任务继续sealed根，否则beginTask；原真实任务ID/展示截断/required屏障和观察保持。"
     },
     "internal/app/ui_command_execution.go:*uiCommandExecution.snapshot": {
-      "digest": "70690f3b1bb32295ab88c7114ccc54ab79e44ae8ade427cc8b7fc304ad21ee30",
+      "digest": "7c2b1f49cb40b372f93afdb4abe6edfbf25eec973233c13e7fb6b06f6e9035e8",
       "kind": "execution",
-      "reason": "G2a：目标/收据脱离复制；query不宣称action目标；CommittedToken仅取实际receipt或组合实际子事实，保留较新原run子token，UI变化不计提交。 2026-12-24：逐项核对：组合命令改用按类型的取值函数读取，条件、写入和先后不变。"
+      "reason": "G2a：目标/收据脱离复制；query不宣称action目标；CommittedToken仅取实际receipt或组合实际子事实，保留较新原run子token，UI变化不计提交。 2026-12-24：逐项核对：组合命令改用按类型的取值函数读取，条件、写入和先后不变。 2026-12-24：组合命令的进度移到 executionResult 中加上，这里只复制通用部分，命令自己的数据不复制。"
     },
     "internal/app/ui_command_types.go:*App.invokeCommand": {
       "digest": "9851d776f3f438a17333d2072c1bfe5c39967b4ee8489ec20227ba260c10c0f5",
@@ -3852,9 +3852,9 @@
       "reason": "G2c2：删除并行operationTask.finish；仅取消实际job并通知原正式uiCommandTask，seq失效/迟到防护保持。"
     },
     "internal/app/command_sequence_execution.go:*App.stopSequence": {
-      "digest": "77de1233c353a1cc1f7cfe3bc3f14b802c2383d79c075dfa17561cc0b02823ee",
+      "digest": "794025665691ee57f39a9be9c9aea9be7e6203e9fba4042cea78dd320f2db658",
       "kind": "execution",
-      "reason": "F：组合取消直接停止原子步骤所属job，不再调用临时筛选回滚桥；实际完成前缀按逆向事实保留。"
+      "reason": "F：组合取消直接停止原子步骤所属job，不再调用临时筛选回滚桥；实际完成前缀按逆向事实保留。 2026-12-24：停止时读取当前子命令的结果改由 executionResult 取得，内容和时机不变。"
     },
     "internal/app/command_sequence_undo.go:sequenceStepHasEffects": {
       "digest": "a37fd0fb87e4179673cf11e4c04ee3efd65ce3677060bd88e4f266d2b2087b2b",
@@ -4772,9 +4772,9 @@
       "reason": "H2逐项复核：唯一原生数字原语只收scalar值与稳定field/scene，SDK NumberInputState仅局部副本，候选与reading返回独立值；不持App/Repo/Store、业务指针或callback。 公开单行输入和加减按钮编辑标量副本，无效草稿可读；业务层决定接受或回退。"
     },
     "internal/app/command_sequence_execution.go:*App.startSequencePlan": {
-      "digest": "f33d67dc3145c242d08ee63146c587745a772be86ae71a73b85ab0d06f83a7ef",
+      "digest": "2a835eb45105445005e1421366beef534234753e485a189bc0661bac00640e67",
       "kind": "execution",
-      "reason": "H3a：新纳入执行审查；组合根创建后两附带关闭显式frame.execution，原暂存active仅供收据观察，不是发布根来源；组合部分前缀/取消执行保持。枚举并核对原来源的页面，组合命令保留准入时的身份。 2026-12-23：去掉组合根对 App 的保存；该字段只写不读，来源、页面和取消清理不变。"
+      "reason": "H3a：新纳入执行审查；组合根创建后两附带关闭显式frame.execution，原暂存active仅供收据观察，不是发布根来源；组合部分前缀/取消执行保持。枚举并核对原来源的页面，组合命令保留准入时的身份。 2026-12-23：去掉组合根对 App 的保存；该字段只写不读，来源、页面和取消清理不变。 2026-12-24：组合命令的结果改由 executionResult 取得，内容和时机不变。"
     },
     "internal/app/message_commands.go:*App.resolveMessageOpen": {
       "digest": "9ab900158cb0bf6401d5b12b4ca3ce14523b5469898cf6fb07e7ae75ebeb2b66",
@@ -4898,8 +4898,8 @@
     },
     "internal/app/workspace_commands.go:*App.applyWorkspace": {
       "kind": "execution",
-      "digest": "cda5e874058a75d257ae8e00458aee1731f38cb5ae1472ea2dbd603cc92f3c9c",
-      "reason": "校验原标签和关闭范围，逐页交还原生状态和准备撤销，在一次应用事务中发布并登记每个关闭页面。 2026-12-23：激活页面或仓库时仍只为未开始的恢复启动读取。 2026-12-24：逐项核对：工作区、撤销投影改用按类型的取值函数读取，条件、写入和先后不变。 2026-12-24：工作区事实改为按登记的种类读写，内容、条件和先后不变。"
+      "digest": "339c0790c3a187d28056fb5f0fa5e4a60720fd5bdc3a35bb45d5b79392c62f29",
+      "reason": "校验原标签和关闭范围，逐页交还原生状态和准备撤销，在一次应用事务中发布并登记每个关闭页面。 2026-12-23：激活页面或仓库时仍只为未开始的恢复启动读取。 2026-12-24：逐项核对：工作区、撤销投影改用按类型的取值函数读取，条件、写入和先后不变。 2026-12-24：工作区事实改为按登记的种类读写，内容、条件和先后不变。 2026-12-24：登记撤销改为调用函数 stageUndo，仍在原发布的替换步骤内。"
     },
     "internal/historyread/restore.go:Restore": {
       "digest": "eb45146fb1caf19245dfd0fdf63e320732562ca9bd56f53fe95316775eeebaf8",
@@ -10907,9 +10907,9 @@
       "reason": "正式搜索使用校验后的输入。排序只修改计划中的顺序。区分引用编辑、重试、恢复与续页，筛选和排序按已生效的引用名解析。续页保留索引起点，另外捕获受理时的会话元数据用于交付校验。 2026-12-23：刷新与实时读取的区分改用统一的等待恢复查询，历史页答案不变。 2026-12-23：存档目标从首层槽位读取；页面身份尚未核对时拒绝普通列表读取，避免覆盖存档。实时刷新仍只借用锚点。 2026-12-23：默认查询取自已生效查询，不再从输入框拼出；排序从 conditionBase 出发，被取代的修改不丢。计划记下开始时的 draft 供安装比较。范围读取连带应用了被取代的筛选时，撤销类型按实际差异记为筛选。续页、重试和恢复分支不变。 2026-12-23：修改条件和排序的范围取自 scopeBase：正在读的范围被取代时一并沿用，取消或失败的选择不带入。撤销基线取已生效的条件与范围，不取侧栏选择。 2026-12-24：逐项核对：读取、撤销改用按类型的取值函数读取，条件、写入和先后不变。"
     },
     "internal/app/history_read_result.go:*App.publishCommandHistoryResult": {
-      "digest": "1edfddb1ff454bb9ea049bb5e7b70db7aeb469c07dcdeef0773f469da292c0a3",
+      "digest": "8adce435706870e1972a494e0d9097e231e615bf62a4bcb0ad3a9f27f5eec163",
       "kind": "execution",
-      "reason": "H27：匹配原索引/Query，沿原task同时发布真实窗口及Undo逆向移栈；配对保存失败保已应用前缀且停跟读，无空成功收据。 F1c逐项最终复审：原执行发布前校验必要逆向合同、准备真实筛选payload；只在原task commit交换内显式e暂存，实际body.ready消费，失败/快照无新栈。 2026-11-12：逐项核对：此发布/协调入口只把a.UIState().Token换成等价a.uiStateToken()；原目标、guard、实际效果、失败和任务归属均保持。 history.order 仅在主读取成功时与窗口一起提交 reading.configuration.applied，取消、失败和后续补读不伪造排序效果。 2026-12-23：删除条件的配置回执与排序一样，随成功的读取一次提交，取消和失败不再声称已应用；引用范围的删除仍由范围回执表示。提交守卫不变。 2026-12-23：撤销基线改为值，记录资格仍由 recordUndo 决定，发布内容与守卫不变。 2026-12-24：逐项核对：读取、撤销投影、撤销改用按类型的取值函数读取，条件、写入和先后不变。 2026-12-24：正文结果、读取过程、历史窗口、阅读配置事实改为按登记的种类读写，内容、条件和先后不变。"
+      "reason": "H27：匹配原索引/Query，沿原task同时发布真实窗口及Undo逆向移栈；配对保存失败保已应用前缀且停跟读，无空成功收据。 F1c逐项最终复审：原执行发布前校验必要逆向合同、准备真实筛选payload；只在原task commit交换内显式e暂存，实际body.ready消费，失败/快照无新栈。 2026-11-12：逐项核对：此发布/协调入口只把a.UIState().Token换成等价a.uiStateToken()；原目标、guard、实际效果、失败和任务归属均保持。 history.order 仅在主读取成功时与窗口一起提交 reading.configuration.applied，取消、失败和后续补读不伪造排序效果。 2026-12-23：删除条件的配置回执与排序一样，随成功的读取一次提交，取消和失败不再声称已应用；引用范围的删除仍由范围回执表示。提交守卫不变。 2026-12-23：撤销基线改为值，记录资格仍由 recordUndo 决定，发布内容与守卫不变。 2026-12-24：逐项核对：读取、撤销投影、撤销改用按类型的取值函数读取，条件、写入和先后不变。 2026-12-24：正文结果、读取过程、历史窗口、阅读配置事实改为按登记的种类读写，内容、条件和先后不变。 2026-12-24：登记撤销改为调用函数 stageUndo，仍在原发布的替换步骤内。"
     },
     "internal/app/history_read_result.go:*App.readRepositoryHistory": {
       "digest": "922ba56e2fea0b1e405beb6ae6d8c6256931d6080c2fde7e807bc94d504df2dc",
@@ -11207,9 +11207,9 @@
       "reason": " F1b逐项复核：只在脱离恢复候选按原身份标记外部写入可证明的步骤效果；live仍实际receipt消费，不伪造收据/终态或重放。"
     },
     "internal/app/repository_preferences_commands.go:*App.applyRepositoryPreference": {
-      "digest": "d4ac3962432744da164b1fe7ea0bd971726a63f19c0d47ddb8aa414c7cc2798b",
+      "digest": "4cbbd9e1b279d3bd56684fdce8b9adb861e1f7cc174a780cc590bf7aea12c200",
       "kind": "execution",
-      "reason": " F1b逐项复核：具体原偏好处理，实际effect先预检；favorite.set/move共享配对保存后同根交换/真实Undo，立即checkpoint；发布后失败保实际前缀/pair，sidebar/search既有语义保持。 F1c逐项最终复审：原favorite逆向投影缺失在配对写盘之前明确失败；正式交换显式原e暂存，不从ambient active借执行。 2026-11-12：逐项核对：此发布/协调入口只把a.UIState().Token换成等价a.uiStateToken()；原目标、guard、实际效果、失败和任务归属均保持。 F1 2026-11-14: Use live page incarnation guard for sidebar settings; repository-only settings retain repo guard. 2026-12-24：逐项核对：仓库偏好、撤销投影改用按类型的取值函数读取，条件、写入和先后不变。"
+      "reason": " F1b逐项复核：具体原偏好处理，实际effect先预检；favorite.set/move共享配对保存后同根交换/真实Undo，立即checkpoint；发布后失败保实际前缀/pair，sidebar/search既有语义保持。 F1c逐项最终复审：原favorite逆向投影缺失在配对写盘之前明确失败；正式交换显式原e暂存，不从ambient active借执行。 2026-11-12：逐项核对：此发布/协调入口只把a.UIState().Token换成等价a.uiStateToken()；原目标、guard、实际效果、失败和任务归属均保持。 F1 2026-11-14: Use live page incarnation guard for sidebar settings; repository-only settings retain repo guard. 2026-12-24：逐项核对：仓库偏好、撤销投影改用按类型的取值函数读取，条件、写入和先后不变。 2026-12-24：登记撤销改为调用函数 stageUndo，仍在原发布的替换步骤内。"
     },
     "internal/app/repository_preferences_commands.go:*App.invokeFavorite": {
       "digest": "a6f959b277e004d11b6b81ff46b248714b778a0d4500707be3c8e561a300e5d2",
@@ -11280,11 +11280,6 @@
       "digest": "4d3f5a5f25fc8a512bd196b54d2342f9be9c43ae70f64c50ecae7c2a4147a7e2",
       "kind": "execution",
       "reason": " F1c逐项最终复审：纯计算真实已应用筛选副本；只返回值，无App、栈、IO、回调或默认执行。"
-    },
-    "internal/app/undo_receipts.go:*uiCommandExecution.stageUndo": {
-      "digest": "60969a482ed4ab6e3ce0c9ce4a044ac0ef310d85c68bd907842fa581a80ea421",
-      "kind": "execution",
-      "reason": " F1c逐项最终复审：只有原kernel交换中和原投影可暂存匹配receipt序号；缺合同标失败或拒绝，删原App/无执行直接pushUndo分支。 2026-12-24：逐项核对：撤销投影改用按类型的取值函数读取，条件、写入和先后不变。"
     },
     "internal/app/workspace_commands.go:prepareClosedPageUndo": {
       "digest": "cc77b82468a13a7e42cc5c8a5363fee83d8875e1578e3bf946a41564a1fe85cb",
@@ -11378,8 +11373,8 @@
     },
     "internal/app/ui_command_execution.go:*App.UICommandResult": {
       "kind": "execution",
-      "digest": "f1bfc369701c750ab250befed7fa3970900396ddbf971d7bea86a1a39e5955e9",
-      "reason": "2026-11-12：既有执行快照仅刷新轻量AfterToken，不复制页面大集合。"
+      "digest": "5b3484f630ff6d53572adce6a35f39d5ae7904282785fe0e15b71a8986a28a16",
+      "reason": "2026-11-12：既有执行快照仅刷新轻量AfterToken，不复制页面大集合。 2026-12-24：结果改由 executionResult 取得，内容不变。"
     },
     "internal/app/ui_command_types.go:*App.invokeRawCommand": {
       "kind": "execution",
@@ -15490,6 +15485,11 @@
       "kind": "execution",
       "digest": "83ef7447e48be7317a7e8e16f35d132d8fdfc7a5c45aaab393fc3a07d78ce8e3",
       "reason": "拒绝函数、通道、接口和 map 进入回执。不给复制方式的事实还拒绝指针和切片。"
+    },
+    "internal/app/undo_receipts.go:stageUndo": {
+      "kind": "execution",
+      "digest": "2a977875d5d9ef92b4cbf31cc6f0846953a163fc1d89e27c5f06cc0d7c2fa762",
+      "reason": "由执行对象的方法改为函数，核对合同、登记待安装的撤销内容和原来相同。"
     }
   },
   "commands": {
